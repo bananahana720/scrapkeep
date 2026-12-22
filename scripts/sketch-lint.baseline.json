@@ -85,7 +85,7 @@
     "sketches/core-loop/src/combat/miniboss.gd": 2,
     "sketches/core-loop/src/combat/netcaster.gd": 2,
     "sketches/core-loop/src/combat/pit_jaw.gd": 2,
-    "sketches/core-loop/src/combat/plated_brute.gd": 2,
+    "sketches/core-loop/src/combat/plated_brute.gd": 1,
     "sketches/core-loop/src/combat/projectile.gd": 2,
     "sketches/core-loop/src/combat/prop_crew.gd": 2,
     "sketches/core-loop/src/combat/ramp_flipper.gd": 1,

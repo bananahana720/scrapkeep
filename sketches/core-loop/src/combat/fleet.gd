@@ -1,6 +1,7 @@
 extends Node
 
 const Roster := preload("res://src/combat/roster.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Holds := preload("res://src/combat/holds.gd")
 const Habits := preload("res://src/combat/habits.gd")
 const Swarm := preload("res://src/combat/swarm.gd")
@@ -143,7 +144,10 @@ func on_spawned(enemy: Node3D, kind: String) -> void:
 			var at := enemy.global_position
 			for i in range(1, swarm.size()):
 				var offset := Vector3(cos(TAU * i / swarm.size()), 0.0, sin(TAU * i / swarm.size())) * 1.8
-				combat.spawn_enemy("swarm_remnant", at + offset)
+				if enemy.leads_pack:
+					combat.muster(PackMuster.recruit(kind), at + offset)
+				else:
+					combat.spawn_enemy(kind, at + offset)
 			_joining = null
 	if not Roster.is_reinforcement(kind):
 		return

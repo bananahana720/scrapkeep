@@ -158,7 +158,7 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	live_seconds = PRIMARY_LIVE
 	clenched = false
 	var aim: Vector3 = _ball() + target.planar_velocity() * LEAD
-	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, JAW_RADIUS, 2.0, Palette.HAZARD, true))
+	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(JAW_RADIUS), 2.0, Palette.HAZARD, true))
 	_jaw.top_level = true
 	_jaw.global_position = Vector3(ring.center.x, Telegraph.ground_under(terrain, ring.center) + 0.06, ring.center.z)
 	_jaw_set = _jaw.global_position
@@ -233,7 +233,7 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float) -> void:
 		return
 	if clenched and _spring_spit:
 		var jaw_pos := _jaw.global_position if _jaw != null and _jaw.is_inside_tree() else global_position
-		if Vector2(at.x - jaw_pos.x, at.z - jaw_pos.z).length() <= CANNON_RADIUS:
+		if Vector2(at.x - jaw_pos.x, at.z - jaw_pos.z).length() <= grown(CANNON_RADIUS):
 			_fire_bench_skip_cannon(at)
 		return
 	if phase == Phase.LIVE and caught_live > 0:
@@ -241,7 +241,7 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float) -> void:
 	var ring := telegraph()
 	if ring == null:
 		return
-	if Vector2(at.x - ring.center.x, at.z - ring.center.z).length() <= JAW_RADIUS:
+	if Vector2(at.x - ring.center.x, at.z - ring.center.z).length() <= grown(JAW_RADIUS):
 		slam_kills += 1
 		if fleet != null:
 			fleet.discover("jaw_slam", at)
@@ -295,7 +295,7 @@ func _pose() -> void:
 		var lift := 0.04 * (1.0 - coil)
 		_jaw.global_position = _jaw_set + Vector3.UP * lift
 		_jaw.rotation.y = rattle
-		_jaw.scale = Vector3(1.0 - 0.15 * coil, 1.0 + 0.35 * coil, 1.0 - 0.15 * coil)
+		_jaw.scale = Vector3(1.0 - 0.15 * coil, 1.0 + 0.35 * coil, 1.0 - 0.15 * coil) * mark_size
 		_hardware.set_load(coil)
 		_hardware.plant(-1.0, lift)
 		return
@@ -321,5 +321,5 @@ func _pose() -> void:
 	_jaw.global_position = _jaw_set
 	_jaw.rotation.y = tremor
 	_jaw.scale = Vector3(1.0 + JAW_SPREAD * part + snap_squash * 0.5, maxf(0.55, 1.0 + JAW_GAPE * part - snap_squash),
-		1.0 + JAW_SPREAD * part + snap_squash * 0.5)
+		1.0 + JAW_SPREAD * part + snap_squash * 0.5) * mark_size
 	_hardware.plant(_t if phase == Phase.LIVE and motion > 0.0 else -1.0)
