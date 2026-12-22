@@ -15,6 +15,8 @@ const HELP = `Rides the Pit's blast with the real ball, headless, and prints eve
   node scripts/pit-blast-rides.mjs              all five parts
   node scripts/pit-blast-rides.mjs --part rail  one part only (crank, strips, plate, rail, stay; repeatable)
 
+  The crank part needs no baked maps and takes the shortest.
+
   --slots N     how many Godot processes run at once (default 5)
   --stale-ok    ride even when the Pit's baked maps do not match its layout file
 
@@ -111,7 +113,7 @@ async function main() {
     throw new Error(
       "the project is not imported yet: run node scripts/import-stamp.mjs import first",
     );
-  const stale = staleMaps(SKETCH, ["park_pit"]);
+  const stale = parts.some((part) => !part.test) ? staleMaps(SKETCH, ["park_pit"]) : [];
   if (stale.length > 0) {
     for (const { tool, reasons } of stale) console.log(`stale: ${tool}: ${reasons.join(", ")}`);
     if (!values["stale-ok"])
