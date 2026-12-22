@@ -118,12 +118,12 @@ func _build_tool() -> void:
 				mi.skin = part.skin
 				mi.skeleton = mi.get_path_to(_windup_rig)
 			for surface in part.flashes:
-				mi.set_surface_override_material(surface, _material)
+				Palette.override_surface(mi, surface, _material)
 			if part.name == "DiveChin":
 				_chin = mi
 				_beacon = mi.get_active_material(0).duplicate() as StandardMaterial3D
 				_beacon.emission = Palette.SODIUM
-				mi.set_surface_override_material(0, _beacon)
+				Palette.override_surface(mi, 0, _beacon)
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.mesh = preload("res://src/core/craft_prop_meshes.gd").bevel_prop_box(Vector3.ONE)
@@ -222,6 +222,10 @@ func _use_swoop(_to_ball: Vector3) -> bool:
 	var crossing_gap: bool = player.kit.gliding \
 		or (terrain != null and not player.state.grounded and ball.y - Telegraph.ground_under(terrain, ball) >= 6.0)
 	return dives > swoops and crossing_gap
+
+
+func attack_lead(to_ball: Vector3) -> float:
+	return SWOOP_WARN if _use_swoop(to_ball) else PRIMARY_WARN + DIVE
 
 
 func _commit(to_ball: Vector3) -> Node3D:

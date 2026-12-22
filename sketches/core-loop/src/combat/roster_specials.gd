@@ -14,7 +14,7 @@ const FITTINGS := {
 	"winch_drone": {"style": "HoistFins", "hinge": Vector3(0.59, 0.92, 0.32), "flutter": 0.28, "bank": 0.32},
 	"linker": {"style": "Receiver", "hinge": Vector3(0.48, 1.26, 0.12), "open": -0.66, "sweep": 0.74},
 	"jolt_layer": {"style": "Fork", "hinge": Vector3(0.43, 1.08, 0.33), "sweep": 0.48},
-	"ramp_flipper": {"style": "Paddles", "hinge": Vector3(0.47, 1.22, 0.21), "open": -1.24, "sweep": 1.26, "light": Paint.SODIUM},
+	"ramp_flipper": {"style": "Paddles", "size": 0.91, "hinge": Vector3(0.47, 1.22, 0.21), "open": -1.24, "sweep": 1.26, "light": Paint.SODIUM},
 	"boom_tender": {"style": "Floats", "hinge": Vector3(0.68, 0.47, 0.32), "open": -0.96, "sweep": 0.94},
 }
 

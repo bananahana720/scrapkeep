@@ -1,6 +1,8 @@
 # Brindle's arena through the spine; the mobs damage wire on the real combat
 extends SceneTree
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -50,22 +52,17 @@ func _run() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var fake := Node.new()
 
-	# Marked damage is a fixed fraction even with legacy dial overrides.
-	_game.run.armor_mode = false
+	# Damage: the slag and charge hits, by phase.
 	_boss.phase = 2
 	for mult in [1.0, 2.0]:
 		ChallengeDials.set_overrides({"brindle.damage_mult": mult, "brindle.damage_by_phase": [1.0, 1.5, 1.0, 1.0]})
 		_hits.clear()
 		_boss._slag_hit(fake, ball)
-		_t.near("slag hit x%.0f in phase 2" % mult, _last("brindle_slag"), _game.run.max_hp * 0.2)
+		_t.near("slag hit x%.0f in phase 2" % mult, _last("brindle_slag"), DamageRule.marked(mult * 1.5))
 	_boss.phase = 3
-	_game.run.mass = 300
-	for armored in [false, true]:
-		_game.run.armor_mode = armored
-		_hits.clear()
-		var health: float = _game.run.hp
-		_boss._charge_hit(fake, ball)
-		_t.near("marked charge with armour %s" % armored, health - _game.run.hp, _game.run.max_hp * (0.1 if armored else 0.2))
+	_hits.clear()
+	_boss._charge_hit(fake, ball)
+	_t.near("charge hit in phase 3 (damage_mult 2)", _last("brindle_charge"), DamageRule.marked(2.0))
 	fake.free()
 
 	# Tell: the committed hazards never drop under Hazard.MIN_WARN at tell_mult 0.1, and the slag's
@@ -124,12 +121,13 @@ func _run() -> void:
 	_t.eq("a stun drops the owed combo", _boss._combo_left, -1)
 
 	# Mobs: combat's enemy-hit door multiplies after damage_scale(); warden, vault and the hand are not.
-	# The stage list is held at identity so the global mult is what is read (the dam ships x2 by stage).
-	ChallengeDials.set_overrides({"mobs.damage_mult": 2.0, "mobs.damage_by_stage": ChallengeDials.ONES6})
+	# Every one of them costs the stage's ordinary share before the mult.
+	ChallengeDials.set_overrides({"mobs.damage_mult": 2.0})
+	var ordinary: float = DamageRule.ordinary(LandingBook.hit_share(_game.run.stage))
 	for source in ["chaser", "warden", "vault", "mind_hand"]:
 		_hits.clear()
 		_game.combat._on_player_hit(10.0, Vector3.ZERO, source)
-		var want_amount := 20.0 if source == "chaser" else 10.0
+		var want_amount := ordinary * 2.0 if source == "chaser" else ordinary
 		_t.near("%s hit with mobs.damage_mult 2" % source, _last(source), want_amount)
 	ChallengeDials.reset()
 	_game.free()

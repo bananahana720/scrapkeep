@@ -1,5 +1,6 @@
 extends SceneTree
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -357,7 +358,7 @@ func _run() -> void:
 		"hit=%s hit_delta=%.5f max_spd=%.1f (<= %.0f) max_y=%.1f (<= %.0f) max_r=%.1f escaped=%s"
 			% [r_end["ok"], r_end["hit_delta"], r_end["max_spd"], MAX_SPEED, r_end["max_y_rel"], MAX_Y_REL, r_end["max_r"], r_end["escaped"]])
 	_t.check("charge hit across hit-stop end still deals full damage, shoves out of lane, and clears exception",
-		r_end["ok"] and r_end["delta_ok"] and r_end["dmg"] >= Rules.CHARGE_DAMAGE - 0.01
+		r_end["ok"] and r_end["delta_ok"] and r_end["dmg"] >= DamageRule.marked() - 0.01
 			and r_end["post_lat_v"] >= Rules.CHARGE_SHOVE_SIDE * 0.75
 			and r_end["post_up_v"] >= Rules.CHARGE_SHOVE_UP * 0.75 and r_end["end_lat"] > r_end["lane_half"]
 			and r_end["exc_on_hit"] and r_end["exc_cleared"],
