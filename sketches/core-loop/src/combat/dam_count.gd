@@ -66,15 +66,15 @@ func _begin(next: int, delay: float) -> void:
 # The keeper can see an incoming roll before the fight banner. Count
 # down to one second short of the lip, then let the clock run normally.
 func approach(distance: float, across: float, velocity: Vector3) -> void:
-	if jammed or phase != 1 or turns != 0 or time >= COUNT or velocity.z < SKIM or distance < -22.0:
+	if jammed or phase != 1 or turns != 0 or time >= COUNT or velocity.z < 6.0 or distance < -22.0 or distance > 135.0:
 		return
 	var eta := maxf(0.0, distance / velocity.z)
-	var aim := across + velocity.x * eta
-	if eta > COUNT + 1.0 or absf(aim) > 34.0:
+	var aim := across + velocity.x * minf(eta, 2.0)
+	if absf(aim) > 42.0:
 		return
 	lane = clampi(roundi(aim / PITCH), -1, 1)
 	from_x = lane * PITCH
-	time = clampf(COUNT + 1.0 - eta, time, COUNT)
+	time = clampf(COUNT + 1.0 - eta, maxf(0.01, time), COUNT)
 
 
 func advance(dt: float, across: float) -> void:

@@ -79,7 +79,6 @@ func _run() -> void:
 	# Recorded diagonal entry from the yard. The ball crosses the seam
 	# between the left and middle lanes before it reaches the eye.
 	p.reset_to(game.ctx.terrain.drop_point(-15.24, 549.19, 1.05), Vector3(6.31, 3.22, 20.89))
-	game.ctx.spawner.strike(w, "ram", 400.0)
 	for i in Engine.physics_ticks_per_second * 2:
 		await physics_frame
 		if w.chunks_left() == 2:

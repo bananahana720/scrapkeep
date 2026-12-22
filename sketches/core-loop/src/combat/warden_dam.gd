@@ -55,6 +55,9 @@ func install(w) -> void:
 	w.posture_model().chunks = w.chunk_count()
 	w.set_meta("plate_name", "Dam Warden")
 	w.set_meta("guardless", true)
+	# At the outside doors the beacon circle starts halfway up the ride.
+	# Wake at the run-up so the first visible sheet already supports a roll.
+	w.set_meta("engage_radius", 82.0)
 	w.hide_placeholder_body()
 	for child in w.get_children():
 		if child is CollisionShape3D:
@@ -217,10 +220,11 @@ func _bank(player, at: Vector3, flat: Vector3) -> void:
 	var speed := flat.length()
 	var dir := flat.normalized()
 	if _curl == 0.0:
-		if at.z >= -10.0 and dir.z > -0.9:
+		if at.z >= -10.0 and not _returning:
 			_returning = true
-			_curl = -1.0 if at.x > 0.0 else 1.0
-		elif _returning and (at.z <= -90.0 or dir.z > 0.65):
+			if dir.z > -0.9 and speed >= 1.0:
+				_curl = -1.0 if at.x > 0.0 else 1.0
+		elif _returning and (at.z <= -90.0 or (at.z < -12.0 and dir.z > 0.65 and speed > 10.0)):
 			_returning = false
 			if dir.z <= 0.65:
 				_curl = 1.0 if at.x > 0.0 else -1.0
@@ -231,7 +235,7 @@ func _bank(player, at: Vector3, flat: Vector3) -> void:
 		var bend := Vector3(dir.z, 0.0, -dir.x) * _curl
 		player.add_external_accel(bend * clampf(speed * speed / 10.5, 0.0, 160.0))
 	if (in_backwash() or (count.phase > 1 and speed > 6.0)) and not player.intent.brake_held:
-		if speed < 1.0 and at.z >= -10.0:
+		if _returning and speed < 5.0:
 			dir = Vector3.FORWARD
 		player.add_external_accel(dir * clampf((25.0 - speed) * 5.0, 0.0, 35.0))
 

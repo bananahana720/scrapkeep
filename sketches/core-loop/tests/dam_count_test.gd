@@ -81,6 +81,8 @@ func _rise(hz: int, lane: int, speed: float) -> void:
 func _arrival(hz: int, lane: int, speed: float) -> void:
 	var c := Count.new()
 	var distance := speed * 4.0
+	c.approach(120.0, 22.0 * lane, Vector3.BACK * 14.0)
+	t.check("first stripe at 154 m", c.time > 0 and not c.live() and c.lane == lane)
 	var dt := 1.0 / hz
 	while distance > 0.0 and not c.live():
 		c.approach(distance, lane * Count.PITCH, Vector3.BACK * speed)

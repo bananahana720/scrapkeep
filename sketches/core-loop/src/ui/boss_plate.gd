@@ -303,7 +303,7 @@ func shows_guard() -> bool:
 func rest_size() -> Vector2:
 	if not shows_guard():
 		var room: float = _warden.chunk_count() * (PIP + PIP_GAP) - PIP_GAP
-		return Vector2(MARGIN * 2 + name_width() + room + stamp_room(), SIZE.y)
+		return Vector2(MARGIN * 2 + name_width() + room, SIZE.y)
 	var pips_room := 0.0 if not rogue() else BossPosture.CHUNKS * (PIP + PIP_GAP) - PIP_GAP + GAP
 	return SIZE + Vector2(name_width() - NAME_WIDTH - pips_room + stamp_room(), 0.0)
 
@@ -383,7 +383,7 @@ func _draw() -> void:
 		_hand_text(which, MARGIN, mid, rogue_label())
 	else:
 		_hand_text(which, MARGIN, mid, plate_name())
-	var x := MARGIN + name_width()
+	var x: float = MARGIN + name_width() if shows_guard() else size.x - MARGIN - _warden.chunk_count() * (PIP + PIP_GAP) + PIP_GAP
 	var right := size.x - MARGIN - stamp_room()
 	var drawn_pips := pips()
 	for pip in drawn_pips:
