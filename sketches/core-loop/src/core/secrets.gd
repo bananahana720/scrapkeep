@@ -10,7 +10,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 
 const ROOMS := {
 	"spillway_break_room": {
-		"world": 1, "map": "park_flume", "site": "bench_wash_7", "at": [-400, 720], "skill": "momentum",
+		"world": 1, "map": "park_flume", "site": "the_siphon", "at": [8, 196], "skill": "momentum",
 		"name": "Pump Crew Break Room",
 		"log": "Shift log, after hours: found the pump crew's break room behind the bench wash. Kettle still warm. Nobody admits to the kettle.",
 	},
@@ -94,7 +94,7 @@ const FINDS := {
 	},
 	"flume_trestle_seep": {
 		"world": 1, "map": "park_flume", "kind": "crack",
-		"spots": [{"site": "mesa_spill", "at": [-512, -528], "face": [0, -1]}, {"site": "field_bank_4", "at": [-528, -304], "face": [1, -1]}],
+		"spots": [{"site": "mesa_spill", "at": [-512, -528], "face": [0, -1]}, {"site": "butte_gap", "at": [-276, -220], "face": [1, -1]}],
 		"name": "Spill Cellar",
 		"log": "Flume log: cellar under the spill flooded twice, sealed once. Crew kept the key. Lock was never fitted.",
 		"codex": {"id": "spillway_flume_seep", "category": "world", "name": "Spill Cellar",
@@ -104,7 +104,7 @@ const FINDS := {
 	},
 	"flume_crew_radio": {
 		"world": 1, "map": "park_flume", "kind": "radio",
-		"spots": [{"site": "weir_pond", "at": [-576, -664], "face": [1, 0]}, {"site": "canal_wash_1", "at": [-104, -708], "face": [-1, 1]}],
+		"spots": [{"site": "weir_mesa", "at": [-480, -608], "face": [1, 0]}, {"site": "wasteway_chute", "at": [82, 332], "face": [-1, 1]}],
 		"name": "Pond Shift Wireless",
 		"log": "Pond shift: the wireless stays tuned to the dance hour. Requests are taken. None played since the Mind clocked in.",
 		"codex": {"id": "spillway_crew_radio", "category": "world", "name": "Requests Taken",

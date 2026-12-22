@@ -1704,66 +1704,6 @@
    "near": "mesa_entry_kicker: A yard of spare ties and pipe"
   },
   {
-   "id": "flume_v19",
-   "template": "tie_yard",
-   "at": [
-    -508,
-    -356
-   ],
-   "yaw_deg": -104,
-   "near": "mesa_ramp: A yard of spare ties and pipe"
-  },
-  {
-   "id": "flume_v22",
-   "template": "seep_edge",
-   "at": [
-    -400.0,
-    -310.0
-   ],
-   "yaw_deg": 164.1,
-   "near": "main_canal: Saltbush and a split plank where the canal seeps, left alone"
-  },
-  {
-   "id": "flume_v25",
-   "template": "canal_seep",
-   "at": [
-    -340.0,
-    -210.0
-   ],
-   "yaw_deg": -25.4,
-   "near": "butte_gap: Reeds and saltbush where the canal seeps"
-  },
-  {
-   "id": "flume_v27",
-   "template": "seep_edge",
-   "at": [
-    -340.0,
-    -130.0
-   ],
-   "yaw_deg": -111.2,
-   "near": "butte_gap: Saltbush and a split plank where the canal seeps, left alone"
-  },
-  {
-   "id": "flume_v32",
-   "template": "skiff_shore",
-   "at": [
-    -150.0,
-    -230.0
-   ],
-   "yaw_deg": 164.5,
-   "near": "bend_zip_pier_1: A rowboat left on blocks when the canal dropped, nets drying"
-  },
-  {
-   "id": "flume_v33",
-   "template": "sluice_station",
-   "at": [
-    -160.0,
-    -360.0
-   ],
-   "yaw_deg": 61.7,
-   "near": "flume_ride_pier_26: The sluice shed with its wheel"
-  },
-  {
    "id": "flume_v39",
    "template": "survey_marker",
    "at": [
@@ -1794,16 +1734,6 @@
    "near": "flume_ride_pier_22: A rowboat left on blocks when the canal dropped, nets drying"
   },
   {
-   "id": "flume_v45",
-   "template": "seep_edge",
-   "at": [
-    -310.0,
-    0.0
-   ],
-   "yaw_deg": -60.8,
-   "near": "lateral_canal: Saltbush and a split plank where the canal seeps, left alone"
-  },
-  {
    "id": "flume_v46",
    "template": "sluice_station",
    "at": [
@@ -1814,126 +1744,6 @@
    "near": "rim_road: The sluice shed with its wheel"
   },
   {
-   "id": "flume_v53",
-   "template": "seep_edge",
-   "at": [
-    -240.0,
-    20.0
-   ],
-   "yaw_deg": 119.2,
-   "near": "lateral_canal: Saltbush and a split plank where the canal seeps, left alone"
-  },
-  {
-   "id": "flume_v56",
-   "template": "tie_yard",
-   "at": [
-    -370.0,
-    -80.0
-   ],
-   "yaw_deg": -83.5,
-   "near": "field_bank_4: A yard of spare ties and pipe"
-  },
-  {
-   "id": "flume_v60",
-   "template": "canal_seep",
-   "at": [
-    -270.0,
-    -40.0
-   ],
-   "yaw_deg": 119.2,
-   "near": "lateral_canal: Reeds and saltbush where the canal seeps"
-  },
-  {
-   "id": "flume_v61",
-   "template": "tie_yard",
-   "at": [
-    -230.0,
-    -60.0
-   ],
-   "yaw_deg": -76.5,
-   "near": "trestle_hollow: A yard of spare ties and pipe"
-  },
-  {
-   "id": "flume_v62",
-   "template": "crane_yard",
-   "at": [
-    -70.0,
-    -90.0
-   ],
-   "yaw_deg": -27.0,
-   "near": "rim_road: Boom 3 on its blocks beside the winch cab, the lock still"
-  },
-  {
-   "id": "flume_v65",
-   "template": "skiff_shore",
-   "at": [
-    9.0,
-    -123.9
-   ],
-   "yaw_deg": 152.9,
-   "near": "bend_zip_pier_11: A rowboat left on blocks when the canal dropped, nets drying"
-  },
-  {
-   "id": "flume_v69",
-   "template": "washday",
-   "at": [
-    50.0,
-    -24.0
-   ],
-   "yaw_deg": -30.3,
-   "near": "bend_turn_pier: Laundry day by the trestles"
-  },
-  {
-   "id": "flume_v70",
-   "template": "sluice_station",
-   "at": [
-    -140.0,
-    60.0
-   ],
-   "yaw_deg": 103.5,
-   "near": "tally_field_kicker: The sluice shed with its wheel"
-  },
-  {
-   "id": "flume_v72",
-   "template": "tie_yard",
-   "at": [
-    186.0,
-    -70.0
-   ],
-   "yaw_deg": 118.3,
-   "near": "bend_overlook: A yard of spare ties and pipe"
-  },
-  {
-   "id": "flume_v73",
-   "template": "tie_yard",
-   "at": [
-    -170.0,
-    190.0
-   ],
-   "yaw_deg": -9.5,
-   "near": "turnout_kicker: A yard of spare ties and pipe"
-  },
-  {
-   "id": "flume_v75",
-   "template": "survey_marker",
-   "at": [
-    -120.0,
-    180.0
-   ],
-   "yaw_deg": -9.5,
-   "near": "siphon_approach_bank: A depth milepost"
-  },
-  {
-   "id": "flume_v76",
-   "template": "washday",
-   "at": [
-    120.0,
-    90.0
-   ],
-   "yaw_deg": 47.0,
-   "near": "pad_bank_7: Laundry day by the trestles"
-  },
-  {
    "id": "flume_v77",
    "template": "crane_yard",
    "at": [
@@ -1942,46 +1752,6 @@
    ],
    "yaw_deg": -131.7,
    "near": "siphon_ride_pier_1: Boom 3 on its blocks beside the winch cab, the lock still"
-  },
-  {
-   "id": "flume_v80",
-   "template": "tie_yard",
-   "at": [
-    131.0,
-    33.9
-   ],
-   "yaw_deg": 60.6,
-   "near": "bend_return_wash: A yard of spare ties and pipe"
-  },
-  {
-   "id": "flume_v81",
-   "template": "skiff_shore",
-   "at": [
-    70.0,
-    130.0
-   ],
-   "yaw_deg": 40.9,
-   "near": "siphon_ride_pier_1: A rowboat left on blocks when the canal dropped, nets drying"
-  },
-  {
-   "id": "flume_v82",
-   "template": "sluice_station",
-   "at": [
-    120.0,
-    -162.0
-   ],
-   "yaw_deg": 118.3,
-   "near": "bend_zip_pier_18: The sluice shed with its wheel"
-  },
-  {
-   "id": "flume_v84",
-   "template": "camp_corner",
-   "at": [
-    20.0,
-    60.0
-   ],
-   "yaw_deg": -126.9,
-   "near": "bend_return_wash: A crew camp corner"
   },
   {
    "id": "flume_v85",
@@ -2002,156 +1772,6 @@
    ],
    "yaw_deg": -131.7,
    "near": "siphon_ride_pier_1: A depth milepost"
-  },
-  {
-   "id": "flume_v88",
-   "template": "skiff_shore",
-   "at": [
-    140.0,
-    230.0
-   ],
-   "yaw_deg": 140.2,
-   "near": "bluff_ride_pier_7: A rowboat left on blocks when the canal dropped, nets drying"
-  },
-  {
-   "id": "flume_v89",
-   "template": "bent_debris",
-   "at": [
-    100.0,
-    280.0
-   ],
-   "yaw_deg": 135.0,
-   "near": "bluff_ride_pier_7: Fallen numbered bent planks"
-  },
-  {
-   "id": "flume_v94",
-   "template": "tie_yard",
-   "at": [
-    -230.0,
-    140.0
-   ],
-   "yaw_deg": -60.8,
-   "near": "turnout_kicker: A yard of spare ties and pipe"
-  },
-  {
-   "id": "flume_v95",
-   "template": "tie_yard",
-   "at": [
-    -110.0,
-    300.0
-   ],
-   "yaw_deg": -104.0,
-   "near": "bench_run_wash: A yard of spare ties and pipe"
-  },
-  {
-   "id": "flume_v96",
-   "template": "camp_corner",
-   "at": [
-    -48.1,
-    339.5
-   ],
-   "yaw_deg": 61.9,
-   "near": "bench_exit_grade: A crew camp corner"
-  },
-  {
-   "id": "flume_v98",
-   "template": "survey_marker",
-   "at": [
-    -140.0,
-    420.0
-   ],
-   "yaw_deg": -84.8,
-   "near": "bench_exit_grade: A depth milepost"
-  },
-  {
-   "id": "flume_v99",
-   "template": "washday",
-   "at": [
-    -130.0,
-    360.0
-   ],
-   "yaw_deg": -104.0,
-   "near": "bench_exit_grade: Laundry day by the trestles"
-  },
-  {
-   "id": "flume_v102",
-   "template": "sluice_station",
-   "at": [
-    -140.0,
-    450.0
-   ],
-   "yaw_deg": -60.9,
-   "near": "bench_return_pier: The sluice shed with its wheel"
-  },
-  {
-   "id": "flume_v103",
-   "template": "crane_yard",
-   "at": [
-    -90.0,
-    460.0
-   ],
-   "yaw_deg": -9.1,
-   "near": "bench_return_pier: Boom 3 on its blocks beside the winch cab, the lock still"
-  },
-  {
-   "id": "flume_v104",
-   "template": "tie_yard",
-   "at": [
-    -40.0,
-    460.0
-   ],
-   "yaw_deg": -33,
-   "near": "bench_return_pier: A yard of spare ties and pipe"
-  },
-  {
-   "id": "flume_v105",
-   "template": "camp_corner",
-   "at": [
-    164.5,
-    255.5
-   ],
-   "yaw_deg": 121.0,
-   "near": "bluff_ride_pier_9: A crew camp corner"
-  },
-  {
-   "id": "flume_v106",
-   "template": "skiff_shore",
-   "at": [
-    190.0,
-    270.0
-   ],
-   "yaw_deg": 140.2,
-   "near": "bluff_ride_pier_14: A rowboat left on blocks when the canal dropped, nets drying"
-  },
-  {
-   "id": "flume_v109",
-   "template": "sluice_station",
-   "at": [
-    250.0,
-    320.0
-   ],
-   "yaw_deg": 140.2,
-   "near": "bluff_ride_pier_20: The sluice shed with its wheel"
-  },
-  {
-   "id": "flume_v111",
-   "template": "crane_yard",
-   "at": [
-    30.0,
-    490.0
-   ],
-   "yaw_deg": -2.1,
-   "near": "bench_coping_pier: Boom 3 on its blocks beside the winch cab, the lock still"
-  },
-  {
-   "id": "flume_v114",
-   "template": "skiff_shore",
-   "at": [
-    90.0,
-    490.0
-   ],
-   "yaw_deg": -0.0,
-   "near": "bench_coping_pier: A rowboat left on blocks when the canal dropped, nets drying"
   },
   {
    "id": "flume_v116",
@@ -2194,26 +1814,6 @@
    "near": "verge of the line: A few fallen bent planks and a short stack of ties."
   },
   {
-   "id": "flume_m038",
-   "template": "mini_scrub",
-   "at": [
-    -31.7,
-    444.2
-   ],
-   "yaw_deg": -9.1,
-   "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
-  },
-  {
-   "id": "flume_m053",
-   "template": "mini_planks",
-   "at": [
-    23.1,
-    203.5
-   ],
-   "yaw_deg": 168.7,
-   "near": "verge of the line: A few fallen bent planks and a short stack of ties."
-  },
-  {
    "id": "flume_m054",
    "template": "mini_hearth",
    "at": [
@@ -2232,66 +1832,6 @@
    ],
    "yaw_deg": -39.8,
    "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
-  },
-  {
-   "id": "flume_m058",
-   "template": "mini_hearth",
-   "at": [
-    -44.2,
-    408.0
-   ],
-   "yaw_deg": -158.2,
-   "near": "verge of the line: A cold hearth, one cup and a cot left out."
-  },
-  {
-   "id": "flume_m060",
-   "template": "mini_scrub",
-   "at": [
-    2.2,
-    389.4
-   ],
-   "yaw_deg": -158.2,
-   "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
-  },
-  {
-   "id": "flume_m061",
-   "template": "mini_planks",
-   "at": [
-    32.7,
-    389.6
-   ],
-   "yaw_deg": 146.8,
-   "near": "verge of the line: A few fallen bent planks and a short stack of ties."
-  },
-  {
-   "id": "flume_m064",
-   "template": "mini_scrub",
-   "at": [
-    -150.3,
-    -195.0
-   ],
-   "yaw_deg": 164.5,
-   "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
-  },
-  {
-   "id": "flume_m065",
-   "template": "mini_planks",
-   "at": [
-    -127.8,
-    -188.9
-   ],
-   "yaw_deg": 174.9,
-   "near": "verge of the line: A few fallen bent planks and a short stack of ties."
-  },
-  {
-   "id": "flume_m066",
-   "template": "mini_hearth",
-   "at": [
-    -104.5,
-    -168.7
-   ],
-   "yaw_deg": -5.1,
-   "near": "verge of the line: A cold hearth, one cup and a cot left out."
   },
   {
    "id": "flume_m026",
@@ -2314,16 +1854,6 @@
    "near": "verge of the line: A few fallen bent planks and a short stack of ties."
   },
   {
-   "id": "flume_m051",
-   "template": "mini_hearth",
-   "at": [
-    85.5,
-    81.8
-   ],
-   "yaw_deg": 40.9,
-   "near": "verge of the line: A cold hearth, one cup and a cot left out."
-  },
-  {
    "id": "flume_m006",
    "template": "mini_scrub",
    "at": [
@@ -2332,16 +1862,6 @@
    ],
    "yaw_deg": -25.4,
    "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
-  },
-  {
-   "id": "flume_m024",
-   "template": "mini_planks",
-   "at": [
-    -207.7,
-    -325.7
-   ],
-   "yaw_deg": 67.6,
-   "near": "verge of the line: A few fallen bent planks and a short stack of ties."
   },
   {
    "id": "flume_m002",
@@ -2354,26 +1874,6 @@
    "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
   },
   {
-   "id": "flume_m014",
-   "template": "mini_scrub",
-   "at": [
-    -24.5,
-    463.7
-   ],
-   "yaw_deg": -9.1,
-   "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
-  },
-  {
-   "id": "flume_m032",
-   "template": "mini_planks",
-   "at": [
-    -212.7,
-    13.0
-   ],
-   "yaw_deg": -76.5,
-   "near": "verge of the line: A few fallen bent planks and a short stack of ties."
-  },
-  {
    "id": "flume_m044",
    "template": "mini_scrub",
    "at": [
@@ -2381,66 +1881,6 @@
     -226.5
    ],
    "yaw_deg": 152.7,
-   "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
-  },
-  {
-   "id": "flume_m048",
-   "template": "mini_planks",
-   "at": [
-    -16.5,
-    -64.9
-   ],
-   "yaw_deg": -27.1,
-   "near": "verge of the line: A few fallen bent planks and a short stack of ties."
-  },
-  {
-   "id": "flume_m049",
-   "template": "mini_hearth",
-   "at": [
-    5.8,
-    -53.5
-   ],
-   "yaw_deg": -27.1,
-   "near": "verge of the line: A cold hearth, one cup and a cot left out."
-  },
-  {
-   "id": "flume_m050",
-   "template": "mini_scrub",
-   "at": [
-    74.7,
-    -78.8
-   ],
-   "yaw_deg": 153.4,
-   "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
-  },
-  {
-   "id": "flume_n040",
-   "template": "mini_scrub",
-   "at": [
-    227.5,
-    347.9
-   ],
-   "yaw_deg": 140.2,
-   "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
-  },
-  {
-   "id": "flume_n041",
-   "template": "mini_planks",
-   "at": [
-    -205.0,
-    52.9
-   ],
-   "yaw_deg": 173.9,
-   "near": "verge of the line: A few fallen bent planks and a short stack of ties."
-  },
-  {
-   "id": "flume_n037",
-   "template": "mini_scrub",
-   "at": [
-    22.4,
-    -101.5
-   ],
-   "yaw_deg": 152.9,
    "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
   },
   {
@@ -2454,16 +1894,6 @@
    "near": "verge of the line: A few fallen bent planks and a short stack of ties."
   },
   {
-   "id": "flume_n003",
-   "template": "mini_hearth",
-   "at": [
-    79.7,
-    467.0
-   ],
-   "yaw_deg": -0.0,
-   "near": "verge of the line: A cold hearth, one cup and a cot left out."
-  },
-  {
    "id": "flume_s080",
    "template": "mini_scrub",
    "at": [
@@ -2471,16 +1901,6 @@
     229
    ],
    "yaw_deg": -24.0,
-   "near": "scan"
-  },
-  {
-   "id": "flume_s093",
-   "template": "mini_mixed",
-   "at": [
-    13,
-    187
-   ],
-   "yaw_deg": 140.4,
    "near": "scan"
   },
   {
@@ -2502,96 +1922,6 @@
    ],
    "yaw_deg": 100,
    "near": "scan"
-  },
-  {
-   "id": "flume_a03",
-   "template": "camp_corner",
-   "at": [
-    -502,
-    -425
-   ],
-   "yaw_deg": -95,
-   "near": "mesa_ramp: A crew camp corner"
-  },
-  {
-   "id": "flume_a06",
-   "template": "bent_debris",
-   "at": [
-    -494,
-    -298
-   ],
-   "yaw_deg": -55,
-   "near": "mesa_ramp: Fallen numbered bent planks"
-  },
-  {
-   "id": "flume_v29_r36_10",
-   "template": "crane_yard",
-   "at": [
-    108.0,
-    -221.2
-   ],
-   "yaw_deg": 131.4,
-   "near": "bend_zip_pier_16: Boom 3 on its blocks beside the winch cab, the lock still"
-  },
-  {
-   "id": "flume_v37_r20_3",
-   "template": "crane_yard",
-   "at": [
-    -120.0,
-    -480.0
-   ],
-   "yaw_deg": 104.5,
-   "near": "flume_ride_pier_17: Boom 3 on its blocks beside the winch cab, the lock still"
-  },
-  {
-   "id": "flume_v68_r8_2",
-   "template": "survey_marker",
-   "at": [
-    64.0,
-    -183.1
-   ],
-   "yaw_deg": 133.1,
-   "near": "bend_zip_pier_14: A depth milepost"
-  },
-  {
-   "id": "flume_m007_r20_4",
-   "template": "mini_scrub",
-   "at": [
-    -254.8,
-    95.9
-   ],
-   "yaw_deg": -60.8,
-   "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
-  },
-  {
-   "id": "flume_m008_r36_3",
-   "template": "mini_planks",
-   "at": [
-    -220.3,
-    158.2
-   ],
-   "yaw_deg": -48.1,
-   "near": "verge of the line: A few fallen bent planks and a short stack of ties."
-  },
-  {
-   "id": "flume_v51_r8_4",
-   "template": "canal_seep",
-   "at": [
-    -274.0,
-    66.9
-   ],
-   "yaw_deg": -60.8,
-   "near": "lateral_canal: Reeds and saltbush where the canal seeps"
-  },
-  {
-   "id": "flume_v47_r8_4",
-   "template": "washday",
-   "at": [
-    -248.0,
-    -103.1
-   ],
-   "yaw_deg": -66.0,
-   "near": "hollow_intake: Laundry day by the trestles"
   },
   {
    "id": "flume_c01",
@@ -2624,16 +1954,6 @@
    "near": "canal_wash_3: Laundry day by the trestles: a tub, a slack line, a cot"
   },
   {
-   "id": "flume_p003",
-   "template": "mini_mixed",
-   "at": [
-    -75.4,
-    414.2
-   ],
-   "yaw_deg": 142.8,
-   "near": "verge of the line: Odd scraps by the siphon verge: a milepost stub, ties, a"
-  },
-  {
    "id": "flume_p004",
    "template": "survey_marker",
    "at": [
@@ -2652,46 +1972,6 @@
    ],
    "yaw_deg": -122.4,
    "near": "spill_butte: A depth milepost, crossed out and painted deeper, with"
-  },
-  {
-   "id": "flume_p006",
-   "template": "seep_edge",
-   "at": [
-    -28.0,
-    -240.4
-   ],
-   "yaw_deg": -157.6,
-   "near": "canal_wash_5: Saltbush and a split plank where the canal seeps, left"
-  },
-  {
-   "id": "flume_p007",
-   "template": "shift_tally",
-   "at": [
-    -40.3,
-    531.0
-   ],
-   "yaw_deg": 131.8,
-   "near": "bench_lip_bank: A shift board nailed to a milepost: names, a tally of days"
-  },
-  {
-   "id": "flume_p008",
-   "template": "survey_marker",
-   "at": [
-    293.7,
-    336.5
-   ],
-   "yaw_deg": -61.6,
-   "near": "bluff_ride_pier_20: A depth milepost, crossed out and painted deeper, with"
-  },
-  {
-   "id": "flume_p009",
-   "template": "camp_corner",
-   "at": [
-    128.7,
-    197.0
-   ],
-   "yaw_deg": 20.6,
-   "near": "bluff_ride_pier_7: A crew camp corner: cots, a cold hearth, a washtub and the"
   },
   {
    "id": "flume_p010",
@@ -2714,116 +1994,6 @@
    "near": "flume_ride_pier_7: Laundry day by the trestles: a tub, a slack line, a cot"
   },
   {
-   "id": "flume_p012",
-   "template": "seep_edge",
-   "at": [
-    -113.8,
-    -357.4
-   ],
-   "yaw_deg": -52.8,
-   "near": "pad_bank_4: Saltbush and a split plank where the canal seeps, left"
-  },
-  {
-   "id": "flume_p013",
-   "template": "seep_edge",
-   "at": [
-    -652.4,
-    91.5
-   ],
-   "yaw_deg": 173.5,
-   "near": "canal_wash_9: Saltbush and a split plank where the canal seeps, left"
-  },
-  {
-   "id": "flume_p014",
-   "template": "crane_yard",
-   "at": [
-    241.2,
-    289.1
-   ],
-   "yaw_deg": -74.0,
-   "near": "bluff_ride_pier_16: Boom 3 on its blocks beside the winch cab, the lock still"
-  },
-  {
-   "id": "flume_p015",
-   "template": "tie_yard",
-   "at": [
-    -545.6,
-    456.7
-   ],
-   "yaw_deg": 109.9,
-   "near": "bench_wash_3: A yard of spare ties and pipe, bundled and left where the"
-  },
-  {
-   "id": "flume_p016",
-   "template": "sluice_station",
-   "at": [
-    -168.2,
-    -285.8
-   ],
-   "yaw_deg": -100.1,
-   "near": "flume_ride_pier_32: The sluice shed with its wheel, a gauge hut and a depth"
-  },
-  {
-   "id": "flume_p017",
-   "template": "shift_tally",
-   "at": [
-    -614.6,
-    56.9
-   ],
-   "yaw_deg": 41.8,
-   "near": "bench_wash_1: A shift board nailed to a milepost: names, a tally of days"
-  },
-  {
-   "id": "flume_p018",
-   "template": "mini_hearth",
-   "at": [
-    -62.5,
-    -153.1
-   ],
-   "yaw_deg": 150.3,
-   "near": "verge of the line: A cold hearth, one cup and a cot left out."
-  },
-  {
-   "id": "flume_p019",
-   "template": "shift_tally",
-   "at": [
-    -631.5,
-    -484.4
-   ],
-   "yaw_deg": 117.0,
-   "near": "mesa_spill: A shift board nailed to a milepost: names, a tally of days"
-  },
-  {
-   "id": "flume_p020",
-   "template": "crane_yard",
-   "at": [
-    -164.5,
-    -327.6
-   ],
-   "yaw_deg": -186.4,
-   "near": "flume_ride_pier_26: Boom 3 on its blocks beside the winch cab, the lock still"
-  },
-  {
-   "id": "flume_p021",
-   "template": "crane_yard",
-   "at": [
-    -601.0,
-    -581.2
-   ],
-   "yaw_deg": 1.8,
-   "near": "mesa_spill: Boom 3 on its blocks beside the winch cab, the lock still"
-  },
-  {
-   "id": "flume_p022",
-   "template": "shift_tally",
-   "at": [
-    -385.9,
-    202.7
-   ],
-   "yaw_deg": -12.0,
-   "near": "bench_wash_2: A shift board nailed to a milepost: names, a tally of days"
-  },
-  {
    "id": "flume_p023",
    "template": "cold_hearth",
    "at": [
@@ -2832,76 +2002,6 @@
    ],
    "yaw_deg": 138.3,
    "near": "bluff_ride_pier_20: A cold hearth and a dragged-out cot: the crew went up the"
-  },
-  {
-   "id": "flume_p024",
-   "template": "crane_yard",
-   "at": [
-    19.3,
-    -234.3
-   ],
-   "yaw_deg": -1.2,
-   "near": "bend_zip_pier_12: Boom 3 on its blocks beside the winch cab, the lock still"
-  },
-  {
-   "id": "flume_p025",
-   "template": "mini_cup",
-   "at": [
-    -251.6,
-    -240.8
-   ],
-   "yaw_deg": -38.8,
-   "near": "verge of the line: A cold cup of tea left by the siphon verge."
-  },
-  {
-   "id": "flume_p026",
-   "template": "crane_yard",
-   "at": [
-    -54.7,
-    -221.3
-   ],
-   "yaw_deg": -39.1,
-   "near": "bend_zip_pier_5: Boom 3 on its blocks beside the winch cab, the lock still"
-  },
-  {
-   "id": "flume_p027",
-   "template": "shift_tally",
-   "at": [
-    179.6,
-    464.9
-   ],
-   "yaw_deg": 114.2,
-   "near": "pour_channel: A shift board nailed to a milepost: names, a tally of days"
-  },
-  {
-   "id": "flume_p028",
-   "template": "shift_tally",
-   "at": [
-    -24.7,
-    355.8
-   ],
-   "yaw_deg": -123.7,
-   "near": "bench_exit_grade: A shift board nailed to a milepost: names, a tally of days"
-  },
-  {
-   "id": "flume_p029",
-   "template": "camp_corner",
-   "at": [
-    402.1,
-    384.6
-   ],
-   "yaw_deg": 144.1,
-   "near": "bluff_wash_1: A crew camp corner: cots, a cold hearth, a washtub and the"
-  },
-  {
-   "id": "flume_p030",
-   "template": "shift_tally",
-   "at": [
-    -453.0,
-    279.8
-   ],
-   "yaw_deg": 8.7,
-   "near": "bench_wash_3: A shift board nailed to a milepost: names, a tally of days"
   },
   {
    "id": "flume_p031",
@@ -2924,56 +2024,6 @@
    "near": "canal_wash_6: Laundry day by the trestles: a tub, a slack line, a cot"
   },
   {
-   "id": "flume_p033",
-   "template": "washday",
-   "at": [
-    -581.9,
-    -215.7
-   ],
-   "yaw_deg": 73.8,
-   "near": "field_bank_4: Laundry day by the trestles: a tub, a slack line, a cot"
-  },
-  {
-   "id": "flume_p034",
-   "template": "tie_yard",
-   "at": [
-    -141.4,
-    248.2
-   ],
-   "yaw_deg": 64.6,
-   "near": "bench_run_wash: A yard of spare ties and pipe, bundled and left where the"
-  },
-  {
-   "id": "flume_p035",
-   "template": "survey_marker",
-   "at": [
-    -189.7,
-    -607.7
-   ],
-   "yaw_deg": -59.6,
-   "near": "flume_weir_reach: A depth milepost, crossed out and painted deeper, with"
-  },
-  {
-   "id": "flume_p036",
-   "template": "washday",
-   "at": [
-    323.3,
-    -170.9
-   ],
-   "yaw_deg": 73.1,
-   "near": "bend_wash_1: Laundry day by the trestles: a tub, a slack line, a cot"
-  },
-  {
-   "id": "flume_p037",
-   "template": "washday",
-   "at": [
-    -534.8,
-    146.2
-   ],
-   "yaw_deg": -40.3,
-   "near": "fields_wash_2: Laundry day by the trestles: a tub, a slack line, a cot"
-  },
-  {
    "id": "flume_p038",
    "template": "survey_marker",
    "at": [
@@ -2982,36 +2032,6 @@
    ],
    "yaw_deg": -187.8,
    "near": "flume_ride_pier_9: A depth milepost, crossed out and painted deeper, with"
-  },
-  {
-   "id": "flume_p039",
-   "template": "shift_tally",
-   "at": [
-    -234.5,
-    -641.8
-   ],
-   "yaw_deg": -47.7,
-   "near": "weir_chute: A shift board nailed to a milepost: names, a tally of days"
-  },
-  {
-   "id": "flume_p040",
-   "template": "survey_marker",
-   "at": [
-    -670.4,
-    533.1
-   ],
-   "yaw_deg": -71.6,
-   "near": "bench_wash_4: A depth milepost, crossed out and painted deeper, with"
-  },
-  {
-   "id": "flume_p041",
-   "template": "seep_edge",
-   "at": [
-    -443.5,
-    -203.5
-   ],
-   "yaw_deg": 155.2,
-   "near": "main_canal: Saltbush and a split plank where the canal seeps, left"
   },
   {
    "id": "flume_p042",
@@ -3034,46 +2054,6 @@
    "near": "mesa_wash_1: A yard of spare ties and pipe, bundled and left where the"
   },
   {
-   "id": "flume_p044",
-   "template": "camp_corner",
-   "at": [
-    322.1,
-    364.6
-   ],
-   "yaw_deg": -91.1,
-   "near": "bluff_ride_pier_23: A crew camp corner: cots, a cold hearth, a washtub and the"
-  },
-  {
-   "id": "flume_p045",
-   "template": "survey_marker",
-   "at": [
-    -619.0,
-    589.2
-   ],
-   "yaw_deg": 76.1,
-   "near": "bench_wash_7: A depth milepost, crossed out and painted deeper, with"
-  },
-  {
-   "id": "flume_p046",
-   "template": "camp_corner",
-   "at": [
-    -588.7,
-    -365.4
-   ],
-   "yaw_deg": -177.8,
-   "near": "crew_ledges: A crew camp corner: cots, a cold hearth, a washtub and the"
-  },
-  {
-   "id": "flume_p047",
-   "template": "camp_corner",
-   "at": [
-    -102.2,
-    -234.6
-   ],
-   "yaw_deg": -32.3,
-   "near": "bend_zip_pier_1: A crew camp corner: cots, a cold hearth, a washtub and the"
-  },
-  {
    "id": "flume_p048",
    "template": "tie_yard",
    "at": [
@@ -3082,36 +2062,6 @@
    ],
    "yaw_deg": 10.3,
    "near": "canal_wash_4: A yard of spare ties and pipe, bundled and left where the"
-  },
-  {
-   "id": "flume_p049",
-   "template": "camp_corner",
-   "at": [
-    347.3,
-    332.5
-   ],
-   "yaw_deg": -118.2,
-   "near": "pad_bank_5: A crew camp corner: cots, a cold hearth, a washtub and the"
-  },
-  {
-   "id": "flume_p050",
-   "template": "survey_marker",
-   "at": [
-    -122.7,
-    -281.1
-   ],
-   "yaw_deg": 23.3,
-   "near": "rim_flow_drop: A depth milepost, crossed out and painted deeper, with"
-  },
-  {
-   "id": "flume_p051",
-   "template": "seep_edge",
-   "at": [
-    437.8,
-    -64.0
-   ],
-   "yaw_deg": 60.3,
-   "near": "bend_wash_2: Saltbush and a split plank where the canal seeps, left"
   },
   {
    "id": "flume_p052",
@@ -3124,76 +2074,6 @@
    "near": "siphon_span: Laundry day by the trestles: a tub, a slack line, a cot"
   },
   {
-   "id": "flume_p053",
-   "template": "washday",
-   "at": [
-    143.1,
-    -277.4
-   ],
-   "yaw_deg": -133.3,
-   "near": "canal_wash_8: Laundry day by the trestles: a tub, a slack line, a cot"
-  },
-  {
-   "id": "flume_p054",
-   "template": "mini_planks",
-   "at": [
-    -105.6,
-    140.0
-   ],
-   "yaw_deg": -46.6,
-   "near": "verge of the line: A few fallen bent planks and a short stack of ties."
-  },
-  {
-   "id": "flume_p055",
-   "template": "canal_seep",
-   "at": [
-    -383.8,
-    76.4
-   ],
-   "yaw_deg": 97.7,
-   "near": "lateral_canal: Reeds and saltbush where the canal seeps; only a spare"
-  },
-  {
-   "id": "flume_p056",
-   "template": "survey_marker",
-   "at": [
-    -241.1,
-    -437.7
-   ],
-   "yaw_deg": 124.8,
-   "near": "flume_ride_pier_15: A depth milepost, crossed out and painted deeper, with"
-  },
-  {
-   "id": "flume_p057",
-   "template": "tie_yard",
-   "at": [
-    -555.1,
-    263.0
-   ],
-   "yaw_deg": -152.7,
-   "near": "fields_wash_2: A yard of spare ties and pipe, bundled and left where the"
-  },
-  {
-   "id": "flume_p058",
-   "template": "mini_hearth",
-   "at": [
-    -78.4,
-    209.3
-   ],
-   "yaw_deg": 142.3,
-   "near": "verge of the line: A cold hearth, one cup and a cot left out."
-  },
-  {
-   "id": "flume_p059",
-   "template": "survey_marker",
-   "at": [
-    -55.4,
-    -299.3
-   ],
-   "yaw_deg": -27.4,
-   "near": "rim_road: A depth milepost, crossed out and painted deeper, with"
-  },
-  {
    "id": "flume_p060",
    "template": "camp_corner",
    "at": [
@@ -3202,16 +2082,6 @@
    ],
    "yaw_deg": -80.6,
    "near": "flume_ride_pier_22: A crew camp corner: cots, a cold hearth, a washtub and the"
-  },
-  {
-   "id": "flume_p061",
-   "template": "mini_scrub",
-   "at": [
-    259.0,
-    407.7
-   ],
-   "yaw_deg": 119.3,
-   "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
   },
   {
    "id": "flume_p062",
@@ -3234,56 +2104,6 @@
    "near": "canal_wash_3: A yard of spare ties and pipe, bundled and left where the"
   },
   {
-   "id": "flume_p064",
-   "template": "crane_yard",
-   "at": [
-    24.3,
-    10.8
-   ],
-   "yaw_deg": -72.1,
-   "near": "flume_hollow_reach: Boom 3 on its blocks beside the winch cab, the lock still"
-  },
-  {
-   "id": "flume_p065",
-   "template": "mini_cup",
-   "at": [
-    -441.5,
-    -320.0
-   ],
-   "yaw_deg": -45.4,
-   "near": "verge of the line: A cold cup of tea left by the siphon verge."
-  },
-  {
-   "id": "flume_p066",
-   "template": "shift_tally",
-   "at": [
-    -1.0,
-    -268.2
-   ],
-   "yaw_deg": -41.7,
-   "near": "rim_flow_drop: A shift board nailed to a milepost: names, a tally of days"
-  },
-  {
-   "id": "flume_p067",
-   "template": "survey_marker",
-   "at": [
-    -579.8,
-    -487.9
-   ],
-   "yaw_deg": -5.9,
-   "near": "crew_ledges: A depth milepost, crossed out and painted deeper, with"
-  },
-  {
-   "id": "flume_p068",
-   "template": "seep_edge",
-   "at": [
-    183.5,
-    126.0
-   ],
-   "yaw_deg": -97.8,
-   "near": "pad_bank_7: Saltbush and a split plank where the canal seeps, left"
-  },
-  {
    "id": "flume_p069",
    "template": "crane_yard",
    "at": [
@@ -3294,16 +2114,6 @@
    "near": "mesa_spill: Boom 3 on its blocks beside the winch cab, the lock still"
   },
   {
-   "id": "flume_p070",
-   "template": "tie_yard",
-   "at": [
-    361.7,
-    243.9
-   ],
-   "yaw_deg": -50.9,
-   "near": "pad_bank_5: A yard of spare ties and pipe, bundled and left where the"
-  },
-  {
    "id": "flume_g01",
    "template": "foreman_notice",
    "at": [
@@ -3312,16 +2122,6 @@
    ],
    "yaw_deg": -170.8,
    "near": "weir_mesa: the notice the drop-in faces"
-  },
-  {
-   "id": "flume_g02",
-   "template": "shift_break",
-   "at": [
-    64.0,
-    464.0
-   ],
-   "yaw_deg": -165.0,
-   "near": "forecourt turn: the table past the bank the floor line rides"
   },
   {
    "id": "chalk_fork_weir",
@@ -3364,16 +2164,6 @@
    "near": "butte gap: keeper bunting over the lateral canal's mouth"
   },
   {
-   "id": "chalk_fork_siphon",
-   "template": "chalk_fork",
-   "at": [
-    10,
-    186
-   ],
-   "yaw_deg": -5,
-   "near": "siphon fork: keeper chalk, the bench doubled, the flume entry beside it"
-  },
-  {
    "id": "chalk_arrow_siphon",
    "template": "chalk_arrow",
    "at": [
@@ -3384,16 +2174,6 @@
    "near": "siphon runout: keeper arrow toward the bench wash"
   },
   {
-   "id": "keeper_bunting_siphon",
-   "template": "keeper_bunting",
-   "at": [
-    18,
-    178
-   ],
-   "yaw_deg": 25,
-   "near": "siphon: keeper bunting over the flume entry's mouth"
-  },
-  {
    "id": "chalk_arrow_weir_drop",
    "template": "chalk_arrow",
    "at": [
@@ -3402,16 +2182,6 @@
    ],
    "yaw_deg": 0.0,
    "near": "weir_dropin_lane: keeper chalk marking the fast west canal line off the weir mesa"
-  },
-  {
-   "id": "chalk_arrow_canal_bend",
-   "template": "chalk_arrow",
-   "at": [
-    -42.0,
-    315.0
-   ],
-   "yaw_deg": -25.0,
-   "near": "siphon_bench_curve: keeper chalk guiding the fast bench curve south"
   }
  ],
  "litter": {
