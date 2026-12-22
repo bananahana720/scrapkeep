@@ -72,6 +72,7 @@ func _run() -> void:
 func _roll(w, d, i: int) -> void:
 	var p = game.player
 	var base: Vector3 = d.foot(w)
+	var top: float = d.crest(w).y
 	var hz := Engine.physics_ticks_per_second
 	var line := Vector3(base.x, 0, base.z - 15.0)
 	for tick in hz * 10:
@@ -96,5 +97,5 @@ func _roll(w, d, i: int) -> void:
 	p.source.hold.clear()
 	var label := "ride %d" % (i + 1)
 	t.check(label + " reaches water from rest", arrival >= 14.0, str(arrival))
-	t.check(label + " lift without velocity writes", peak > 4.0 and writes == 0, str([peak, writes]))
+	t.check(label + " lift without velocity writes", peak > top * 0.6 and writes == 0, str([peak, writes]))
 	t.check(label + " costs one chunk", (not game.flow.sealed if i == 2 else w.chunks_left() == start - 1), str(p.shown_position()))

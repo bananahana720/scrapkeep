@@ -211,10 +211,15 @@ func _clearance(driver) -> void:
 		return
 	var eye := camera.global_position
 	var nearest := INF
+	var loose := INF
 	for part in _rigid:
 		if not part.is_visible_in_tree():
 			continue
 		var bounds: AABB = part.get_aabb()
 		var local: Vector3 = part.to_local(eye)
-		nearest = minf(nearest, local.distance_to(local.clamp(bounds.position, bounds.end)))
-	print("CLEARANCE %d %d %.2f" % [Engine.get_process_frames(), driver.count.phase, nearest])
+		var distance: float = local.distance_to(local.clamp(bounds.position, bounds.end))
+		if part.get_parent() == _rack:
+			loose = minf(loose, distance)
+		else:
+			nearest = minf(nearest, distance)
+	print("CLEARANCE %d %d %.2f %.2f" % [Engine.get_process_frames(), driver.count.phase, nearest, loose])
