@@ -49,6 +49,22 @@ horde_sight_ball={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+world_ah={
+"type": "sampler2DArray",
+"value": ""
+}
+world_nr={
+"type": "sampler2DArray",
+"value": ""
+}
+world_beds={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+world_floor_layers={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 impact_stripe_focus={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
