@@ -62,10 +62,6 @@ var _open_arc := PI
 # The last spans, which the flood leaves standing for the fight at the end of the ride.
 var held_spans := 0
 var low_arc_deg := 115.0
-# Up to here the inside wall stands higher: the ground outside the first bend lies nearly level with a low rim, and a
-# ball that cuts the corner would be out of the ride before the water has come.
-var bank_arc_deg := 115.0
-var bank_until_m := 0.0
 # The lift that throws a fallen ball back up, or "".
 var lift_id := ""
 # Where the fast water runs, as an angle up the wall from the middle of the floor, positive to the right.
@@ -255,10 +251,6 @@ static func from_row(row: Dictionary) -> Self:
 	out.lean_deg = float(row["lean_deg"])
 	out.lift_id = String(row.get("lift", ""))
 	out.low_arc_deg = rad_to_deg(acos(1.0 - float(row["low_wall_m"]) / out.radius))
-	var bank: Dictionary = row.get("first_bank", {})
-	if not bank.is_empty():
-		out.bank_arc_deg = rad_to_deg(acos(1.0 - float(bank["wall_m"]) / out.radius))
-		out.bank_until_m = float(bank["until_m"])
 	out._lean_bends()
 	return out
 
@@ -339,8 +331,7 @@ func wall_height() -> float:
 func arcs(d: float) -> Vector2:
 	var full := lerpf(MOUTH_ARC_DEG, arc_deg, _closed(d))
 	var lean_share := lean(d) / deg_to_rad(maxf(lean_deg, 1.0))
-	var lowest := bank_arc_deg if d < bank_until_m else low_arc_deg
-	var low := func(share: float) -> float: return deg_to_rad(lerpf(full, minf(full, lowest), smoothstep(LOW_FROM_TO.x, LOW_FROM_TO.y, share)))
+	var low := func(share: float) -> float: return deg_to_rad(lerpf(full, minf(full, low_arc_deg), smoothstep(LOW_FROM_TO.x, LOW_FROM_TO.y, share)))
 	var out := Vector2(low.call(lean_share), low.call(-lean_share))
 	if break_span > 0 and d >= spans[break_span - 1].x and d <= spans[break_span].x:
 		var side := inner_side()
