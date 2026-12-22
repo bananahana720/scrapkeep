@@ -386,14 +386,13 @@ func _element_field():
 	return ctx.build.field if ctx != null and ctx.get("build") != null else null
 
 
-# What the watch tells is not yet sent: the moment_seen signal it goes to is not in this tree.
 func _watch_traces(delta: float, player) -> void:
 	if player.frozen():
 		return
 	var at: Vector3 = player.shown_position()
 	var velocity: Vector3 = player.state.velocity
 	for seen: Dictionary in trace_watch.step(delta, Vector2(at.x, at.z), Vector2(velocity.x, velocity.z)):
-		print_verbose("trace_seen %s" % seen)
+		ctx.events.moment_seen.emit("trace_seen", seen)
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:

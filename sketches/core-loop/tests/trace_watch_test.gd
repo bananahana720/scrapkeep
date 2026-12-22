@@ -4,6 +4,9 @@ extends SceneTree
 # that saw a trace coming and passes it is told of it once per run, at any speed and tick rate.
 const T := preload("res://tests/support/t.gd")
 const TraceWatch := preload("res://src/core/trace_watch.gd")
+const World := preload("res://src/world/world.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const BallState := preload("res://src/movement/ball_state.gd")
 
 var t := T.new("trace_watch_test")
 
@@ -15,7 +18,41 @@ func _initialize() -> void:
 	_speeds(park, rows[1])
 	_runs(park, rows[1])
 	_line()
+	_sent(park, rows[1])
 	quit(t.verdict())
+
+
+# The world asks the watch with the ball as it is drawn, and sends what it tells.
+func _sent(park: Dictionary, row: Dictionary) -> void:
+	var world := World.new()
+	var ctx := Ctx.new()
+	var sent := []
+	ctx.events.moment_seen.connect(func(moment: String, detail: Dictionary): sent.append([moment, detail["id"]]))
+	world.ctx = ctx
+	world.trace_watch.enter(park)
+	var player := Player.new()
+	player.at = Vector3(float(row["at"][0]), 40.0, float(row["at"][1]) - 90.0)
+	player.state.velocity = Vector3(0.0, 0.0, 24.0)
+	for i in 90 * 5:
+		player.at.z += 24.0 / 90.0
+		world._watch_traces(1.0 / 90.0, player)
+	t.check("the world sends a passed trace once, as trace_seen", sent == [["trace_seen", row["id"]]], str(sent))
+	world.free()
+
+
+class Ctx extends RefCounted:
+	var events := GameEvents.new()
+
+
+class Player extends RefCounted:
+	var at := Vector3.ZERO
+	var state := BallState.new()
+
+	func shown_position() -> Vector3:
+		return at
+
+	func frozen() -> bool:
+		return false
 
 
 # Rolls straight along +z from `from_m` before the trace to `to_m` past it, `off` metres to its side,
