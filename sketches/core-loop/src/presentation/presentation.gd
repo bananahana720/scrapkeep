@@ -93,6 +93,7 @@ func light_hole(ride: Node, on: bool) -> void:
 		return
 	if on:
 		GraphicsPreset.enter_world(ride, environment, WorldLook.HOLE, "hole")
+		load(CRATER_SCENERY).take_surface(ride)
 	else:
 		GraphicsPreset.clear_lighting(environment, "hole")
 

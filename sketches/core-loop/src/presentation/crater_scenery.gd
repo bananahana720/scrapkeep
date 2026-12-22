@@ -47,6 +47,18 @@ static func dress(crater: Node3D, environment: Environment, player) -> Node3D:
 	return scenery
 
 
+# The ending's pictures load their own scans between the hole being dressed and being ridden, and
+# clear them when they go: the hole takes the card again as the ride starts.
+static func take_surface(ride: Node) -> void:
+	var scenery := ride.find_child(NAME, true, false)
+	if scenery != null:
+		scenery._surface.activate()
+
+
+func holds_surface() -> bool:
+	return _surface.is_active()
+
+
 func _build(environment: Environment) -> void:
 	_surface = WorldSurface.new()
 	_surface.load_park(MAP, [])
