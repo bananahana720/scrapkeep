@@ -4,6 +4,8 @@ extends RefCounted
 # (--film-cover). Five sight lines, ten times a second: a row for every mesh
 # at least two of them cross, and for every small HUD panel over the ball.
 
+const Tuning := preload("res://src/movement/tuning.gd")
+
 const EVERY := 6
 const SPREAD := 0.7
 const NEEDED := 2
