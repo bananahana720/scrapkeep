@@ -1,10 +1,12 @@
-"""Camp evolving prop 3: jar_a..d (preserving jar that turns cloudy, plus _lod1, _lod2).
+"""Camp evolving prop 3 (Round 2): jar_a..d (plus _lod1, _lod2).
 
-Conventions:
-  - 0.45 m tall, 0.28 m across, origin at bottom center (z=0).
-  - Separate meshes named `Glass` and `Brew`!
-  - `Brew` is opaque and vertex-coloured bottom-to-top per state (clear -> milky bottom -> cloudy -> opaque).
-  - Tied cloth over lid domes up in `c` and pushes right up in `d` with dried dribble + wood ring.
+Major upgrades:
+  - 32-segment smooth lathe (zero facets at 3 m!).
+  - Clear slightly green-tinted glass shell (`Glass`, alphaMode BLEND, thick bottom rim!).
+  - Opaque `Brew` mesh carries crisp embedded 512x512 cucumber + dill + garlic + peppercorn texture
+    (so cucumbers and dill are unmistakably visible from 4 m EVEN without custom glass shader!).
+  - Physical 3D cucumbers (`a/b`), fermentation bubbles pressed on glass (`c`), woven cream linen
+    cloth (`jar_cloth.png`) doming (`c`) and pushed taut (`d`), dried crusted dribble & wood ring (`d`).
 """
 
 import math
@@ -12,21 +14,22 @@ import os
 import sys
 
 import bmesh
-from mathutils import Euler, Matrix, Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import parts_kit as pk  # noqa: E402
+import parts_c_texkit as tk  # noqa: E402
 
 EXTRA_SLOTS = {
-    "prop_jar_glass": {"rgb": (0.86, 0.94, 0.90), "rough": 0.08, "metal": 0.00},
-    "prop_brew":      {"rgb": (1.00, 1.00, 1.00), "rough": 0.24, "metal": 0.00},
-    "prop_cucumber":  {"rgb": (0.28, 0.48, 0.20), "rough": 0.56, "metal": 0.00},
-    "prop_cloth_lid": {"rgb": (0.82, 0.75, 0.60), "rough": 0.92, "metal": 0.00},
-    "prop_string":    {"rgb": (0.64, 0.52, 0.34), "rough": 0.95, "metal": 0.00},
-    "prop_bubble":    {"rgb": (0.94, 0.92, 0.84), "rough": 0.14, "metal": 0.00},
-    "prop_dribble":   {"rgb": (0.84, 0.80, 0.68), "rough": 0.42, "metal": 0.00},
+    "prop_jar_glass": {"rgb": (0.76, 0.90, 0.80), "rough": 0.06, "metal": 0.00},
+    "prop_brew_tex":  {"rgb": (1.00, 1.00, 1.00), "rough": 0.18, "metal": 0.00},
+    "prop_cucumber":  {"rgb": (0.24, 0.44, 0.16), "rough": 0.48, "metal": 0.00},
+    "prop_cloth_tex": {"rgb": (0.84, 0.76, 0.62), "rough": 0.92, "metal": 0.00},
+    "prop_string":    {"rgb": (0.64, 0.50, 0.30), "rough": 0.94, "metal": 0.00},
+    "prop_bubble":    {"rgb": (0.96, 0.94, 0.86), "rough": 0.12, "metal": 0.00},
+    "prop_dribble":   {"rgb": (0.86, 0.80, 0.64), "rough": 0.46, "metal": 0.00},
 }
 pk.CAMP_SLOTS.update(EXTRA_SLOTS)
 
@@ -38,7 +41,7 @@ def _paint_white_prop(self, faces, slot, rgb=(0.0, 0.0, 0.0)):
 pk.CampPart.paint = _paint_white_prop
 
 
-def _lathe(part, profile, segs, slot, rgb=(1.0, 1.0, 1.0)):
+def _lathe_smooth(part, profile, segs, slot, rgb=(1.0, 1.0, 1.0), uv_z=None):
     loops = []
     for rad, zz in profile:
         row = [part.bm.verts.new(Vector((math.cos(i * 2.0 * math.pi / segs) * rad,
@@ -53,118 +56,94 @@ def _lathe(part, profile, segs, slot, rgb=(1.0, 1.0, 1.0)):
     faces.append(part.bm.faces.new(list(reversed(loops[0]))))
     faces.append(part.bm.faces.new(loops[-1]))
     bmesh.ops.recalc_face_normals(part.bm, faces=faces)
+    tk.smooth_faces(faces)
+    if uv_z is not None:
+        tk.uv_cyl_height(part.bm, faces, uv_z[0], uv_z[1], rot_offset=math.pi * 0.5)
     return part.paint(faces, slot, rgb)
-
-
-def _brew_color_for(state, t_height):
-    """Per-vertex bottom-to-top RGB gradient (t=0 bottom, t=1 top surface)."""
-    if state == "a":
-        # Clear pale green-gold brine
-        return (0.42 + 0.10 * t_height, 0.62 + 0.08 * t_height, 0.34 + 0.06 * t_height)
-    if state == "b":
-        # Milky sediment below, clearer green-gold above!
-        mix = max(0.0, min(1.0, (t_height - 0.18) / 0.40))
-        r = 0.86 * (1.0 - mix) + 0.44 * mix
-        g = 0.84 * (1.0 - mix) + 0.62 * mix
-        b = 0.72 * (1.0 - mix) + 0.36 * mix
-        return (r, g, b)
-    if state == "c":
-        # Cloudy throughout
-        return (0.82 - 0.12 * t_height, 0.80 - 0.08 * t_height, 0.66 - 0.10 * t_height)
-    # state == "d": nearly opaque creamy pale yellow-grey!
-    return (0.88 - 0.06 * t_height, 0.84 - 0.06 * t_height, 0.70 - 0.06 * t_height)
 
 
 def build_jar_state(state, detail=2):
     pk.reset_scene()
-    segs = 20 if detail >= 2 else (14 if detail == 1 else 10)
+    segs = 32 if detail >= 2 else (20 if detail == 1 else 14)
 
-    # 1. Root hardware & tied cloth & cucumbers & dribble ring
+    # 1. Root hardware: wire bail clip, woven tied linen cloth, bubbles, dribble ring
     p = pk.CampPart(f"jar_{state}")
-    # Wire bail clip around jar neck (z = 0.34..0.41)
     p.ring("camp_worn", 0.098, 0.110, 0.014, segs=segs, loc=(0.0, 0.0, 0.355), rgb=(0.04, 0.04, 0.14))
     for sx in (-1.0, 1.0):
-        p.rod("camp_worn", (sx * 0.108, 0.0, 0.355), (sx * 0.114, 0.0, 0.425), 0.006, segs=4, rgb=(0.04, 0.04, 0.14))
-    # Front lever bail handle loop
-    p.rod("camp_worn", (-0.112, -0.01, 0.355), (-0.075, -0.148, 0.285), 0.006, segs=4, rgb=(0.04, 0.04, 0.14))
-    p.rod("camp_worn", ( 0.112, -0.01, 0.355), ( 0.075, -0.148, 0.285), 0.006, segs=4, rgb=(0.04, 0.04, 0.14))
-    p.rod("camp_worn", (-0.075, -0.148, 0.285), (0.075, -0.148, 0.285), 0.006, segs=4, rgb=(0.04, 0.04, 0.14))
+        p.rod("camp_worn", (sx * 0.108, 0.0, 0.355), (sx * 0.114, 0.0, 0.425), 0.006, segs=5, rgb=(0.04, 0.04, 0.14))
+    p.rod("camp_worn", (-0.112, -0.01, 0.355), (-0.075, -0.148, 0.285), 0.006, segs=5, rgb=(0.04, 0.04, 0.14))
+    p.rod("camp_worn", ( 0.112, -0.01, 0.355), ( 0.075, -0.148, 0.285), 0.006, segs=5, rgb=(0.04, 0.04, 0.14))
+    p.rod("camp_worn", (-0.075, -0.148, 0.285), (0.075, -0.148, 0.285), 0.006, segs=5, rgb=(0.04, 0.04, 0.14))
 
-    # Tied cloth over the lid: flat in a/b, domed in c, pushed right up in d!
-    dome_h = 0.012 if state in ("a", "b") else (0.048 if state == "c" else 0.092)
+    # Gathered cream linen cloth over the lid: flat in a/b, domed in c, pushed taut up in d!
+    dome_h = 0.014 if state in ("a", "b") else (0.052 if state == "c" else 0.096)
     cloth_prof = [
-        (0.112, 0.375),
-        (0.122, 0.405),
-        (0.108, 0.428),
-        (0.068, 0.435 + dome_h * 0.72),
-        (0.022, 0.438 + dome_h),
+        (0.116, 0.370),
+        (0.124, 0.402),
+        (0.110, 0.426),
+        (0.076, 0.435 + dome_h * 0.68),
+        (0.032, 0.438 + dome_h * 0.96),
+        (0.006, 0.440 + dome_h),
     ]
-    _lathe(p, cloth_prof, segs, "prop_cloth_lid")
-    # String tied tightly around cloth skirt
-    p.ring("prop_string", 0.108, 0.120, 0.016, segs=segs, loc=(0.0, 0.0, 0.398))
+    _lathe_smooth(p, cloth_prof, segs, "prop_cloth_tex", uv_z=(0.37, 0.44 + dome_h))
+    p.ring("prop_string", 0.109, 0.121, 0.016, segs=segs, loc=(0.0, 0.0, 0.398))
     p.rod("prop_string", (0.02, -0.118, 0.398), (0.055, -0.155, 0.352), 0.005, segs=4)
     p.rod("prop_string", (-0.02, -0.118, 0.398), (-0.052, -0.148, 0.348), 0.005, segs=4)
 
-    # Ribbed cucumbers tucked inside near front wall (clearly visible in jar_a, peeking in b!)
-    if state in ("a", "b"):
-        cukes = [
-            (-0.052, -0.062, 0.18, 0.08, 0.12),
-            ( 0.048, -0.058, 0.19, -0.10, -0.08),
-            ( 0.002,  0.045, 0.17, 0.05, 0.06),
-            (-0.068,  0.032, 0.16, -0.08, 0.10),
-        ]
-        for cx, cy, cz, rx, ry in cukes:
-            p.cyl("prop_cucumber", 0.032, 0.028, 0.24, segs=8, loc=(cx, cy, cz), rot=(rx, ry, 0.0))
+    # Thick molded green-tinted glass bottom base puck (visible as real heavy jar foot!)
+    p.cyl("prop_jar_glass", 0.128, 0.138, 0.026, segs=segs, loc=(0.0, 0.0, 0.013))
 
-    # Two fermentation bubbles pressed right against front glass in jar_c!
+    # Physical fermentation bubbles pressed right against inner front glass in jar_c!
     if state == "c":
-        for bx, by, bz, br in ((-0.045, -0.124, 0.24, 0.022), (0.038, -0.122, 0.16, 0.018)):
-            res = bmesh.ops.create_icosphere(p.bm, subdivisions=1, radius=br, loc=(bx, by, bz)) if False else \
-                bmesh.ops.create_icosphere(p.bm, subdivisions=1, radius=br, matrix=Matrix.Translation((bx, by, bz)))
-            p.paint(p._new_faces(res["verts"]), "prop_bubble")
+        for bx, by, bz, br in ((-0.048, -0.128, 0.25, 0.022), (0.038, -0.126, 0.16, 0.018), (0.012, -0.129, 0.29, 0.014)):
+            res = bmesh.ops.create_icosphere(p.bm, subdivisions=2, radius=br, matrix=Matrix.Translation((bx, by, bz)))
+            f_b = p._new_faces(res["verts"])
+            tk.smooth_faces(f_b)
+            p.paint(f_b, "prop_bubble")
 
-    # Dried dribble on front glass + pale ring on the wood in jar_d!
+    # Dried foaming dribble running down front glass + pale crusted ring on the wood in jar_d!
     if state == "d":
-        p.rod("prop_dribble", (0.035, -0.108, 0.40), (0.042, -0.140, 0.24), 0.012, r2=0.009, segs=5)
-        p.rod("prop_dribble", (0.042, -0.140, 0.24), (0.038, -0.140, 0.06), 0.009, r2=0.013, segs=5)
-        p.rod("prop_dribble", (-0.028, -0.112, 0.39), (-0.032, -0.140, 0.28), 0.009, r2=0.006, segs=5)
-        # Pale dried foam ring on the wood table around base (z = 0.004)
-        p.ring("prop_dribble", 0.132, 0.168, 0.008, segs=segs, loc=(0.0, 0.0, 0.004))
+        p.rod("prop_dribble", (0.032, -0.108, 0.40), (0.042, -0.143, 0.25), 0.014, r2=0.010, segs=6)
+        p.rod("prop_dribble", (0.042, -0.143, 0.25), (0.036, -0.143, 0.055), 0.010, r2=0.016, segs=6)
+        p.rod("prop_dribble", (-0.032, -0.112, 0.39), (-0.034, -0.143, 0.26), 0.011, r2=0.007, segs=6)
+        p.ring("prop_dribble", 0.132, 0.172, 0.008, segs=segs, loc=(0.0, 0.0, 0.004))
 
     root = p.to_object(origin=(0.0, 0.0, 0.0))
 
-    # 2. Separate mesh `Glass` (0.28 m across, 0.45 m tall envelope)
+    # 2. Separate transparent green-tinted mesh `Glass` (alphaMode BLEND, thick neck & rim!)
     g = pk.CampPart("Glass")
     glass_prof = [
-        (0.115, 0.000),
-        (0.138, 0.028),
-        (0.140, 0.245),  # 0.28 m across!
-        (0.128, 0.305),
-        (0.098, 0.345),
+        (0.118, 0.000),
+        (0.139, 0.030),
+        (0.140, 0.255),  # 0.28 m across!
+        (0.128, 0.312),
+        (0.098, 0.348),
         (0.098, 0.415),
-        (0.106, 0.432),
+        (0.108, 0.432),
     ]
-    _lathe(g, glass_prof, segs, "prop_jar_glass")
+    _lathe_smooth(g, glass_prof, segs, "prop_jar_glass", rgb=(1.0, 1.0, 1.0), uv_z=(0.0, 0.432))
     g.to_object(origin=(0.0, 0.0, 0.0), parent=root)
 
-    # 3. Separate mesh `Brew` (opaque, per-vertex coloured bottom-to-top!)
+    # 3. Separate opaque mesh `Brew` with wrapped 512x512 cucumber & dill brine texture!
     b = pk.CampPart("Brew")
     b_prof = [
-        (0.105, 0.018),
-        (0.126, 0.042),
-        (0.128, 0.140),
-        (0.128, 0.240),
-        (0.114, 0.295),
-        (0.092, 0.325),
+        (0.112, 0.024),
+        (0.131, 0.046),
+        (0.132, 0.150),
+        (0.132, 0.252),
+        (0.118, 0.305),
+        (0.093, 0.342),
     ]
-    b_faces = _lathe(b, b_prof, segs, "prop_brew", rgb=(1.0, 1.0, 1.0))
-    z_min, z_max = 0.018, 0.325
-    for f in b_faces:
-        for loop in f.loops:
-            t = max(0.0, min(1.0, (loop.vert.co.z - z_min) / (z_max - z_min)))
-            r, gr, bl = _brew_color_for(state, t)
-            loop[b.col] = (r, gr, bl, 1.0)
+    _lathe_smooth(b, b_prof, segs, "prop_brew_tex", rgb=(1.0, 1.0, 1.0), uv_z=(0.024, 0.342))
     b.to_object(origin=(0.0, 0.0, 0.0), parent=root)
+
+    # Bind crisp embedded textures & real transparent green glass!
+    tk.bind_obj_material(root, "prop_brew_tex", lambda: tk.make_textured_material(f"prop_brew_{state}", f"jar_brew_{state}.png", rough=0.18))
+    tk.bind_obj_material(root, "prop_cloth_tex", lambda: tk.make_textured_material("prop_cloth_tex", "jar_cloth.png", rough=0.92))
+    tk.bind_obj_material(root, "prop_jar_glass", lambda: tk.make_textured_material("prop_jar_glass", None, rgb=(0.74, 0.90, 0.78), rough=0.06, alpha=0.22))
+    tk.bind_obj_material(root, "prop_string", lambda: tk.make_textured_material("prop_string", None, rgb=(0.64, 0.50, 0.30), rough=0.94))
+    tk.bind_obj_material(root, "prop_bubble", lambda: tk.make_textured_material("prop_bubble", None, rgb=(0.96, 0.94, 0.86), rough=0.12))
+    tk.bind_obj_material(root, "prop_dribble", lambda: tk.make_textured_material("prop_dribble", None, rgb=(0.86, 0.80, 0.64), rough=0.46))
 
     return root
 
@@ -175,7 +154,7 @@ def _export_with_lods(name, fn, out_dir):
         path = os.path.join(out_dir, f"{name}{suffix}.glb")
         vis_tris, _ = pk.export_camp_glb(root, path)
         pk.check_glb_color_attrs(path)
-        print(f"JAR_OK {name}{suffix}.glb tris={vis_tris}")
+        print(f"JAR2_OK {name}{suffix}.glb tris={vis_tris}")
 
 
 def main():

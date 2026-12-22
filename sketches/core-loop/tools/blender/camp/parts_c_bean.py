@@ -1,14 +1,12 @@
-"""Camp evolving prop 2: bean_a..d (helmet planter climbing over a door, plus _lod1, _lod2).
+"""Camp evolving prop 2 (Round 2): bean_a..d (plus _lod1, _lod2).
 
-Conventions:
-  - Blender Z-up, front along -Y (-> glTF +Z), origin at bottom center (z=0).
-  - Hard hat upside down as pot: 0.50 m across, 0.30 m high, sitting on a brick.
-  - Wagon wall lies 0.25 m behind pot middle (Blender +Y = +0.25, glTF -Z = -0.25).
-  - States:
-    bean_a: earth + one bent shoot 0.12 m.
-    bean_b: 0.70 m on a stick, 4 large leaves (0.18-0.25 m).
-    bean_c: up a string along the door post, 2.0 m.
-    bean_d: 2.6 m up, then 1.6 m sideways to the left (-X) over the door frame, with pods.
+Major upgrades:
+  - Smooth 32-segment weathered upside-down hard hat with real front visor brim, raised center ribs,
+    faded red-white reflective safety stripe, and scratches (`helmet_albedo.png`).
+  - Thinner organic twining vine stem (r=0.008-0.011 m).
+  - Varied two-tone veined heart-shaped bean leaves (`bean_leaf.png`, varied size, twist, and droop).
+  - Exact climbing dimensions kept: a=0.12 m, b=0.70 m on stick (4 leaves), c=2.0 m up string,
+    d=2.6 m up + 1.6 m left (-X) over door frame with varied hanging curved green pods.
 """
 
 import math
@@ -22,15 +20,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import parts_kit as pk  # noqa: E402
+import parts_c_texkit as tk  # noqa: E402
 
 EXTRA_SLOTS = {
-    "prop_helmet": {"rgb": (0.82, 0.62, 0.16), "rough": 0.38, "metal": 0.00},
-    "prop_brick":  {"rgb": (0.50, 0.24, 0.16), "rough": 0.92, "metal": 0.00},
-    "prop_soil":   {"rgb": (0.20, 0.13, 0.09), "rough": 0.96, "metal": 0.00},
-    "prop_stem":   {"rgb": (0.24, 0.44, 0.16), "rough": 0.78, "metal": 0.00},
-    "prop_leaf":   {"rgb": (0.20, 0.48, 0.15), "rough": 0.68, "metal": 0.00},
-    "prop_pod":    {"rgb": (0.34, 0.56, 0.18), "rough": 0.62, "metal": 0.00},
-    "prop_string": {"rgb": (0.72, 0.62, 0.44), "rough": 0.94, "metal": 0.00},
+    "prop_helmet_tex": {"rgb": (0.82, 0.62, 0.16), "rough": 0.42, "metal": 0.00},
+    "prop_brick":      {"rgb": (0.50, 0.24, 0.16), "rough": 0.92, "metal": 0.00},
+    "prop_soil":       {"rgb": (0.20, 0.13, 0.09), "rough": 0.96, "metal": 0.00},
+    "prop_stem":       {"rgb": (0.22, 0.42, 0.15), "rough": 0.78, "metal": 0.00},
+    "prop_leaf_tex":   {"rgb": (0.24, 0.52, 0.16), "rough": 0.64, "metal": 0.00},
+    "prop_pod":        {"rgb": (0.34, 0.56, 0.18), "rough": 0.58, "metal": 0.00},
+    "prop_string":     {"rgb": (0.72, 0.62, 0.44), "rough": 0.94, "metal": 0.00},
 }
 pk.CAMP_SLOTS.update(EXTRA_SLOTS)
 
@@ -43,26 +42,29 @@ pk.CampPart.paint = _paint_white_prop
 
 
 def _add_helmet_pot(part, detail=2):
-    """Brick + upside-down hard hat pot (0.50 m wide across rim, top at z = 0.30 m)."""
-    # Supporting red brick laid flat at z=0..0.075
-    part.box("prop_brick", (0.26, 0.16, 0.075), loc=(0.0, 0.0, 0.0375), rot=(0.0, 0.0, 0.14), bevel=0.006 if detail >= 1 else 0.0)
+    """Brick + smooth weathered upside-down hard hat (0.50 m across, 0.30 m high, visor brim + ribs!)."""
+    part.box("prop_brick", (0.26, 0.16, 0.075), loc=(0.0, 0.0, 0.0375), rot=(0.0, 0.0, 0.14), bevel=0.008 if detail >= 1 else 0.0)
 
-    segs = 20 if detail >= 2 else (12 if detail == 1 else 8)
-    # Inverted dome profile: rounded bottom resting on brick (z=0.072) flaring to rolled brim (z=0.30, r=0.25)
+    segs = 32 if detail >= 2 else (20 if detail == 1 else 12)
     prof = [
-        (0.06, 0.072), (0.14, 0.092), (0.19, 0.148),
-        (0.21, 0.225), (0.22, 0.278), (0.25, 0.292),  # flared rim brim (0.50 m across!)
+        (0.055, 0.072), (0.142, 0.095), (0.194, 0.152),
+        (0.214, 0.228), (0.224, 0.278), (0.252, 0.292),
     ]
-    thick = 0.018
+    thick = 0.016
     out_l, in_l = [], []
     for rad, zz in prof:
         o_r, i_r = [], []
         for i in range(segs):
             a = i * (2.0 * math.pi / segs)
-            # Subtle elongated helmet oval along Y
-            rx, ry = rad * 0.94, rad * 1.06
-            o_r.append(part.bm.verts.new(Vector((math.cos(a) * rx, math.sin(a) * ry, zz))))
-            i_r.append(part.bm.verts.new(Vector((math.cos(a) * (rx - thick), math.sin(a) * (ry - thick), zz + 0.008))))
+            ca, sa = math.cos(a), math.sin(a)
+            # Subtle iconic hard-hat oval + extended front visor brim facing player (-Y)!
+            visor = 0.058 * max(0.0, -sa) ** 3 if zz > 0.27 else 0.0
+            rx = rad * 0.94
+            ry = rad * 1.06 + visor
+            # Subtle raised crown reinforcing rib along Y axis (underneath inverted hat!)
+            rib = -0.012 * (max(0.0, 1.0 - abs(ca) * 5.0) ** 2) if zz < 0.22 else 0.0
+            o_r.append(part.bm.verts.new(Vector((ca * rx, sa * ry, zz + rib))))
+            i_r.append(part.bm.verts.new(Vector((ca * (rx - thick), sa * (ry - thick), zz + 0.008))))
         out_l.append(o_r)
         in_l.append(i_r)
     faces = []
@@ -77,80 +79,107 @@ def _add_helmet_pot(part, detail=2):
         faces.append(part.bm.faces.new((out_l[0][i], in_l[0][i], in_l[0][i2], out_l[0][i2])))
     faces.append(part.bm.faces.new(list(reversed(out_l[0]))))
     faces.append(part.bm.faces.new(in_l[0]))
-    part.paint(faces, "prop_helmet")
+    tk.smooth_faces(faces)
+    tk.uv_cyl_height(part.bm, faces, 0.072, 0.295, v_flip=False)
+    part.paint(faces, "prop_helmet_tex")
 
-    # Dark potting soil mound inside the hard hat!
+    # Dark bumpy potting soil mound inside the hard hat!
     m = Matrix.LocRotScale(Vector((0.0, 0.0, 0.270)), Euler((0, 0, 0)).to_quaternion(), Vector((0.92, 1.02, 0.22)))
     res = bmesh.ops.create_icosphere(part.bm, subdivisions=2 if detail >= 2 else 1, radius=0.205, matrix=m)
-    part.paint(part._new_faces(res["verts"]), "prop_soil")
+    sf = part._new_faces(res["verts"])
+    tk.smooth_faces(sf)
+    part.paint(sf, "prop_soil")
 
 
-def _add_leaf(part, base_pt, dir_vec, length=0.22, width=0.17, droop=0.05):
-    """Big bold curved bean leaf (0.18-0.25 m) clearly readable from 40 m!"""
+def _add_veined_leaf(part, base_pt, dir_vec, length=0.22, width=0.17, droop=0.05, twist=0.0):
+    """Smooth heart-shaped veined bean leaf with UV mapping onto bean_leaf.png."""
     fwd = Vector(dir_vec).normalized()
     up = Vector((0.0, 0.0, 1.0))
     if abs(fwd.dot(up)) > 0.9:
         up = Vector((0.0, -1.0, 0.0))
     side = fwd.cross(up).normalized()
     nrm = side.cross(fwd).normalized()
-    b = Vector(base_pt)
-    thick = 0.010
+    # Organic leaf twist roll
+    ct, st = math.cos(twist), math.sin(twist)
+    side_t = side * ct + nrm * st
+    nrm_t = -side * st + nrm * ct
 
+    b = Vector(base_pt)
+    thick = 0.008
+    uv = tk.ensure_uv(part.bm)
     stations = [
-        (0.00, 0.08, 0.0),
-        (0.32, 0.50, 0.02),
-        (0.70, 0.36, -droop * 0.4),
-        (1.00, 0.04, -droop),
+        (0.00, 0.08, 0.00),
+        (0.22, 0.48, 0.018),
+        (0.52, 0.46, 0.008),
+        (0.80, 0.26, -droop * 0.55),
+        (1.00, 0.03, -droop),
     ]
-    top_l, bot_l = [], []
+    top_l, bot_l, uvs_l = [], [], []
     for t, wf, dz in stations:
-        c = b + fwd * (t * length) + nrm * dz
+        c = b + fwd * (t * length) + nrm_t * dz
         hw = width * wf
         if t in (0.0, 1.0):
             pts = [c]
+            uvs = [(0.5, t)]
         else:
-            pts = [c - side * hw, c + nrm * 0.012, c + side * hw]
-        top_l.append([part.bm.verts.new(p + nrm * (thick * 0.5)) for p in pts])
-        bot_l.append([part.bm.verts.new(p - nrm * (thick * 0.5)) for p in pts])
+            pts = [c - side_t * hw, c + nrm_t * 0.010, c + side_t * hw]
+            uvs = [(0.5 - wf, t), (0.5, t), (0.5 + wf, t)]
+        top_l.append([part.bm.verts.new(p + nrm_t * (thick * 0.5)) for p in pts])
+        bot_l.append([part.bm.verts.new(p - nrm_t * (thick * 0.5)) for p in pts])
+        uvs_l.append(uvs)
 
     faces = []
+    def add_f(vs, uvs_f):
+        f = part.bm.faces.new(vs)
+        for l, uv_pt in zip(f.loops, uvs_f):
+            l[uv].uv = uv_pt
+        faces.append(f)
+
     # Base fan (1 -> 3)
     for j in range(2):
-        faces.append(part.bm.faces.new((top_l[0][0], top_l[1][j + 1], top_l[1][j])))
-        faces.append(part.bm.faces.new((bot_l[0][0], bot_l[1][j], bot_l[1][j + 1])))
+        add_f((top_l[0][0], top_l[1][j + 1], top_l[1][j]), (uvs_l[0][0], uvs_l[1][j + 1], uvs_l[1][j]))
+        add_f((bot_l[0][0], bot_l[1][j], bot_l[1][j + 1]), (uvs_l[0][0], uvs_l[1][j], uvs_l[1][j + 1]))
     # Mid quads (3 -> 3)
-    for j in range(2):
-        faces.append(part.bm.faces.new((top_l[1][j], top_l[1][j + 1], top_l[2][j + 1], top_l[2][j])))
-        faces.append(part.bm.faces.new((bot_l[1][j], bot_l[2][j], bot_l[2][j + 1], bot_l[1][j + 1])))
+    for r in (1, 2):
+        for j in range(2):
+            add_f((top_l[r][j], top_l[r][j + 1], top_l[r + 1][j + 1], top_l[r + 1][j]),
+                  (uvs_l[r][j], uvs_l[r][j + 1], uvs_l[r + 1][j + 1], uvs_l[r + 1][j]))
+            add_f((bot_l[r][j], bot_l[r + 1][j], bot_l[r + 1][j + 1], bot_l[r][j + 1]),
+                  (uvs_l[r][j], uvs_l[r + 1][j], uvs_l[r + 1][j + 1], uvs_l[r][j + 1]))
     # Tip fan (3 -> 1)
     for j in range(2):
-        faces.append(part.bm.faces.new((top_l[2][j], top_l[2][j + 1], top_l[3][0])))
-        faces.append(part.bm.faces.new((bot_l[2][j], bot_l[3][0], bot_l[2][j + 1])))
-    # Close thin perimeter rim so leaf is watertight!
-    rim_pairs = [
+        add_f((top_l[3][j], top_l[3][j + 1], top_l[4][0]), (uvs_l[3][j], uvs_l[3][j + 1], uvs_l[4][0]))
+        add_f((bot_l[3][j], bot_l[4][0], bot_l[3][j + 1]), (uvs_l[3][j], uvs_l[4][0], uvs_l[3][j + 1]))
+    # Close thin perimeter rim
+    rim = [
         (top_l[0][0], top_l[1][0], bot_l[1][0], bot_l[0][0]),
         (top_l[1][0], top_l[2][0], bot_l[2][0], bot_l[1][0]),
         (top_l[2][0], top_l[3][0], bot_l[3][0], bot_l[2][0]),
-        (top_l[3][0], top_l[2][2], bot_l[2][2], bot_l[3][0]),
+        (top_l[3][0], top_l[4][0], bot_l[4][0], bot_l[3][0]),
+        (top_l[4][0], top_l[3][2], bot_l[3][2], bot_l[4][0]),
+        (top_l[3][2], top_l[2][2], bot_l[2][2], bot_l[3][2]),
         (top_l[2][2], top_l[1][2], bot_l[1][2], bot_l[2][2]),
         (top_l[1][2], top_l[0][0], bot_l[0][0], bot_l[1][2]),
     ]
-    for a, b0, c0, d0 in rim_pairs:
-        faces.append(part.bm.faces.new((a, b0, c0, d0)))
+    for q in rim:
+        add_f(q, ((0.5, 0.5), (0.5, 0.5), (0.5, 0.5), (0.5, 0.5)))
     bmesh.ops.recalc_face_normals(part.bm, faces=faces)
-    part.paint(faces, "prop_leaf")
+    tk.smooth_faces(faces)
+    part.paint(faces, "prop_leaf_tex")
 
 
 def _add_pod(part, anchor_pt, length=0.18, yaw=0.0):
     ax, ay, az = anchor_pt
-    dx, dy = math.sin(yaw) * 0.025, -math.cos(yaw) * 0.025
-    part.rod("prop_pod", (ax, ay, az), (ax + dx * 0.4, ay + dy * 0.4, az - length * 0.48), 0.013, r2=0.022, segs=6)
-    part.rod("prop_pod", (ax + dx * 0.4, ay + dy * 0.4, az - length * 0.48), (ax + dx, ay + dy, az - length), 0.022, r2=0.008, segs=6)
+    dx, dy = math.sin(yaw) * 0.032, -math.cos(yaw) * 0.024
+    f1 = part.rod("prop_pod", (ax, ay, az), (ax + dx * 0.4, ay + dy * 0.4, az - length * 0.48), 0.011, r2=0.019, segs=8)
+    f2 = part.rod("prop_pod", (ax + dx * 0.4, ay + dy * 0.4, az - length * 0.48), (ax + dx, ay + dy, az - length), 0.019, r2=0.006, segs=8)
+    tk.smooth_faces(f1 + f2)
 
 
-def _add_stem_path(part, pts, r=0.014, segs=6):
+def _add_stem_path(part, pts, r=0.0095, segs=6):
     for i in range(len(pts) - 1):
-        part.rod("prop_stem", pts[i], pts[i + 1], r, r2=max(0.007, r * 0.92), segs=segs)
+        f = part.rod("prop_stem", pts[i], pts[i + 1], r, r2=max(0.005, r * 0.90), segs=segs)
+        tk.smooth_faces(f)
 
 
 def build_bean_state(state, detail=2):
@@ -160,29 +189,26 @@ def build_bean_state(state, detail=2):
     soil_z = 0.285
 
     if state == "a":
-        # One tiny bent green shoot 0.12 m tall!
-        _add_stem_path(p, [(0.0, 0.0, soil_z), (0.01, -0.02, soil_z + 0.065), (-0.02, -0.055, soil_z + 0.118), (-0.035, -0.075, soil_z + 0.095)], r=0.012, segs=6)
-        _add_leaf(p, (-0.03, -0.065, soil_z + 0.10), (-0.6, -0.7, 0.3), length=0.09, width=0.07, droop=0.02)
+        _add_stem_path(p, [(0.0, 0.0, soil_z), (0.01, -0.02, soil_z + 0.065),
+                           (-0.02, -0.055, soil_z + 0.118), (-0.035, -0.075, soil_z + 0.095)], r=0.009)
+        _add_veined_leaf(p, (-0.03, -0.065, soil_z + 0.10), (-0.6, -0.7, 0.3), length=0.10, width=0.08, droop=0.02, twist=0.2)
 
     elif state == "b":
-        # 0.70 m tall on a wooden stick, 4 large leaves!
-        p.rod("camp_timber", (0.03, 0.02, soil_z - 0.02), (0.04, 0.04, 0.74), 0.013, segs=6, rgb=(0.12, 0.04, 0.16))
-        pts = [(0.0, 0.0, soil_z), (0.05, 0.01, 0.42), (0.01, 0.05, 0.56), (0.04, 0.00, 0.69), (0.02, 0.03, 0.70)]
-        _add_stem_path(p, pts, r=0.013, segs=6)
+        p.rod("camp_timber", (0.03, 0.02, soil_z - 0.02), (0.04, 0.04, 0.74), 0.011, segs=6, rgb=(0.12, 0.04, 0.16))
+        pts = [(0.0, 0.0, soil_z), (0.04, 0.01, 0.42), (0.01, 0.04, 0.56), (0.04, 0.00, 0.69), (0.02, 0.02, 0.70)]
+        _add_stem_path(p, pts, r=0.0095)
         leaves = [
-            (pts[1], ( 0.85, -0.5, 0.25), 0.20, 0.16),
-            (pts[2], (-0.85, -0.4, 0.30), 0.22, 0.17),
-            (pts[3], ( 0.65, -0.7, 0.22), 0.21, 0.16),
-            (pts[4], (-0.50, -0.8, 0.38), 0.19, 0.15),
+            (pts[1], ( 0.85, -0.45, 0.22), 0.19, 0.15,  0.22),
+            (pts[2], (-0.82, -0.42, 0.28), 0.24, 0.18, -0.18),
+            (pts[3], ( 0.62, -0.72, 0.18), 0.21, 0.16,  0.30),
+            (pts[4], (-0.48, -0.78, 0.36), 0.18, 0.14, -0.26),
         ]
-        for bpt, dvec, ll, ww in leaves:
-            _add_leaf(p, bpt, dvec, length=ll, width=ww, droop=0.05)
+        for bpt, dvec, ll, ww, tw in leaves:
+            _add_veined_leaf(p, bpt, dvec, length=ll, width=ww, droop=0.055, twist=tw)
 
     elif state in ("c", "d"):
-        # Taut climbing string anchored against wagon door post (wall at +Y = +0.25)
         max_h = 2.0 if state == "c" else 2.60
-        p.rod("prop_string", (0.0, 0.04, soil_z), (0.0, 0.21, max_h), 0.006, segs=4)
-        # Twining green vine spiralling up the string to max_h!
+        p.rod("prop_string", (0.0, 0.04, soil_z), (0.0, 0.21, max_h), 0.005, segs=5)
         n_steps = 12 if state == "c" else 16
         pts = []
         for i in range(n_steps + 1):
@@ -190,17 +216,16 @@ def build_bean_state(state, detail=2):
             z = soil_z + t * (max_h - soil_z)
             cy = 0.04 + t * 0.17
             a = t * math.pi * (4.0 if state == "c" else 5.2)
-            pts.append((math.sin(a) * 0.042, cy + math.cos(a) * 0.030, z))
-        _add_stem_path(p, pts, r=0.015, segs=6 if detail >= 2 else 4)
-
-        # Big leaves climbing up the post (0.18-0.25 m each, bold against wall!)
+            pts.append((math.sin(a) * 0.042, cy + math.cos(a) * 0.028, z))
+        _add_stem_path(p, pts, r=0.010, segs=6 if detail >= 2 else 4)
         for i in range(2, len(pts), 2 if detail >= 1 else 3):
             sx = 1.0 if (i // 2) % 2 == 0 else -1.0
-            _add_leaf(p, pts[i], (sx * 0.86, -0.45, 0.22), length=0.23, width=0.18, droop=0.06)
+            sc = 0.86 + 0.26 * ((i * 3) % 4) / 3.0
+            _add_veined_leaf(p, pts[i], (sx * 0.84, -0.46, 0.18 + 0.18 * math.sin(i)),
+                             length=0.22 * sc, width=0.17 * sc, droop=0.06, twist=0.28 * sx)
 
         if state == "d":
-            # Climbs 1.6 m sideways to the LEFT (-X) across the wagon door header at z = 2.60!
-            p.rod("prop_string", (0.0, 0.21, 2.60), (-1.62, 0.21, 2.58), 0.006, segs=4)
+            p.rod("prop_string", (0.0, 0.21, 2.60), (-1.62, 0.21, 2.58), 0.005, segs=5)
             h_pts = []
             for k in range(10):
                 t = k / 9.0
@@ -208,16 +233,26 @@ def build_bean_state(state, detail=2):
                 hz = 2.60 - 0.08 * math.sin(t * math.pi) + 0.04 * math.sin(t * math.pi * 4.0)
                 hy = 0.21 - 0.03 * math.cos(t * math.pi * 4.0)
                 h_pts.append((hx, hy, hz))
-            _add_stem_path(p, h_pts, r=0.014, segs=5)
+            _add_stem_path(p, h_pts, r=0.0095, segs=5)
             for k in range(1, len(h_pts)):
                 if detail == 0 and k % 2 == 0:
                     continue
-                up_down = 0.28 if k % 2 == 0 else -0.18
-                _add_leaf(p, h_pts[k], (-0.25, -0.88, up_down), length=0.24, width=0.19, droop=0.07)
+                up_down = 0.26 if k % 2 == 0 else -0.22
+                sc = 0.84 + 0.30 * ((k * 5) % 4) / 3.0
+                _add_veined_leaf(p, h_pts[k], (-0.25 + 0.18 * math.sin(k), -0.88, up_down),
+                                 length=0.23 * sc, width=0.18 * sc, droop=0.07, twist=0.25 * math.cos(k * 1.7))
                 if k in (2, 3, 5, 6, 7, 8, 9):
-                    _add_pod(p, h_pts[k], length=0.19 + 0.03 * (k % 2), yaw=k * 0.4)
+                    _add_pod(p, h_pts[k], length=0.17 + 0.05 * (k % 3), yaw=k * 0.65)
 
-    return p.to_object(origin=(0.0, 0.0, 0.0))
+    root = p.to_object(origin=(0.0, 0.0, 0.0))
+    tk.bind_obj_material(root, "prop_helmet_tex", lambda: tk.make_textured_material("prop_helmet_tex", "helmet_albedo.png", rough=0.40))
+    tk.bind_obj_material(root, "prop_leaf_tex", lambda: tk.make_textured_material("prop_leaf_tex", "bean_leaf.png", rough=0.64))
+    tk.bind_obj_material(root, "prop_brick", lambda: tk.make_textured_material("prop_brick", None, rgb=(0.50, 0.24, 0.16), rough=0.92))
+    tk.bind_obj_material(root, "prop_soil", lambda: tk.make_textured_material("prop_soil", None, rgb=(0.20, 0.13, 0.09), rough=0.96))
+    tk.bind_obj_material(root, "prop_stem", lambda: tk.make_textured_material("prop_stem", None, rgb=(0.22, 0.42, 0.15), rough=0.78))
+    tk.bind_obj_material(root, "prop_pod", lambda: tk.make_textured_material("prop_pod", None, rgb=(0.34, 0.56, 0.18), rough=0.58))
+    tk.bind_obj_material(root, "prop_string", lambda: tk.make_textured_material("prop_string", None, rgb=(0.72, 0.62, 0.44), rough=0.94))
+    return root
 
 
 def _export_with_lods(name, fn, out_dir):
@@ -226,7 +261,7 @@ def _export_with_lods(name, fn, out_dir):
         path = os.path.join(out_dir, f"{name}{suffix}.glb")
         vis_tris, _ = pk.export_camp_glb(root, path)
         pk.check_glb_color_attrs(path)
-        print(f"BEAN_OK {name}{suffix}.glb tris={vis_tris}")
+        print(f"BEAN2_OK {name}{suffix}.glb tris={vis_tris}")
 
 
 def main():
