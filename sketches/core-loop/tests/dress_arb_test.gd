@@ -160,8 +160,8 @@ func _check_dress(arena: Node3D, dressing: Node3D) -> void:
 			t.check("foreground keeps its vertex paint and texture: " + role, material.get_shader_parameter("vertex_paint")
 				and material.get_shader_parameter("pigment") is Texture2D and material.get_shader_parameter("double_sided"))
 		elif material is ShaderMaterial:
-			t.check("Spillway bank has explicit textures", material.get_shader_parameter("strata_map") is Texture2D
-				and material.get_shader_parameter("floor_map") is Texture2D and material.get_shader_parameter("cliff_only") == true)
+			t.check("foundry bowl has scanned surface arrays", material.get_shader_parameter("foundry_ah") is TextureLayered
+				and material.get_shader_parameter("foundry_nr") is TextureLayered)
 	for role in roles:
 		var expected := 4
 		if role in ["Floor", "Bank", "RimWall"]:

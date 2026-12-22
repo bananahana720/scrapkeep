@@ -83,11 +83,12 @@ const ARENAS := {
 }
 const BOWL_SCRIPT := "res://src/boss/arena.gd"
 const DAYLIT_ARENAS := {"brindle": {"world": 1, "time": "noon", "over": {
-	"ground_fill": 0.0, "sun_color": Color("ffe0a4"), "ambient": Color("e2d4b8"), "fog_tint": Color("e4cca0"),
-	"exposure": 1.05, "saturation": 1.20,
-	"grade": {"top": Color("e8e2d0"), "horizon": Color("ffdda4"), "recolor": 0.24, "highlight": 7.0,
-		"glow": Color("583414"), "energy": 1.05},
-	"fog": {"color": Color("b49a74"), "density": 0.0017, "aerial_perspective": 0.32}, "fill_color": Color("a6b8c8")}}}
+	"ground_fill": 0.0, "sun_rotation": Vector3(-28.0, -32.0, 0.0), "sun_color": Color("f6e8d4"), "sun_energy": 2.30,
+	"ambient": Color("96aec6"), "energy": 0.28, "fog_tint": Color("b8b8b8"),
+	"exposure": 1.06, "saturation": 1.12,
+	"grade": {"top": Color("9cb2c8"), "horizon": Color("e6dfd2"), "recolor": 0.24, "highlight": 6.0,
+		"glow": Color("48443e"), "energy": 1.02},
+	"fog": {"color": Color("9ea0a0"), "density": 0.0014, "aerial_perspective": 0.36}, "fill_color": Color("8daac8")}}}
 const CAMP := {"name": "camp", "sky": "hdri", "background": Color("15223e"),
 	"ambient": Color("7088b4"), "energy": 0.19, "ground_fill": 0.272, "horizon_fill": 0.20, "exposure": 1.10, "saturation": 1.30,
 	"fog": {"color": Color("476693"), "density": 0.0033, "light_energy": 0.54, "sun_scatter": 0.04}, "fog_sky_affect": 0.26,
