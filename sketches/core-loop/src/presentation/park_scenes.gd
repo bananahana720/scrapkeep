@@ -10,6 +10,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 # Slot -> [normal_rough_stem, albedo_stem ("" = solid tint), albedo_color, roughness, metallic, uv_scale, cull_disabled]
 const PBR_SLOTS := {
 	"scene_timber_long": ["w1_timber_beam", "w1_timber_beam", Color(0.95, 0.88, 0.78), 0.88, 0.0, Vector3(0.75, 0.75, 1.0), false],
+	"scene_timber_grey": ["w1_timber_beam", "w1_timber_beam", Color(0.68, 0.67, 0.63), 0.94, 0.0, Vector3(0.75, 0.75, 1.0), false],
 	"scene_wood_sawn": ["w1_timber_beam", "w1_timber_beam", Color(1.48, 1.34, 1.06), 0.90, 0.0, Vector3(1.1, 1.1, 1.0), false],
 	"scene_steel_pipe": ["nb3_w1_hot_steel", "nb3_w1_hot_steel", Color(0.46, 0.43, 0.41), 0.62, 0.78, Vector3(0.9, 0.9, 1.0), false],
 	"scene_paint_teal": ["nb3_w1_hot_steel", "", Color(0.24, 0.41, 0.40), 0.68, 0.14, Vector3(0.8, 0.8, 1.0), false],
@@ -17,6 +18,8 @@ const PBR_SLOTS := {
 	"scene_canvas_cream": ["nb3_w3_sailcloth_canopy", "", Color(0.95, 0.92, 0.84), 0.94, 0.0, Vector3(0.65, 0.65, 1.0), true],
 	"scene_canvas_blue": ["nb3_w3_sailcloth_canopy", "", Color(0.44, 0.56, 0.70), 0.94, 0.0, Vector3(0.65, 0.65, 1.0), true],
 	"scene_brass": ["w3_cast_bronze", "w3_cast_bronze", Color(1.15, 0.96, 0.62), 0.40, 0.86, Vector3(1.4, 1.4, 1.0), false],
+	"scene_net_mesh": ["", "scenes/net_mesh", Color(1.0, 1.0, 1.0), 0.95, 0.0, Vector3(2.2, 1.4, 1.0), true],
+	"scene_walker_chalk": ["", "scenes/walker_chalk", Color(1.0, 1.0, 1.0), 0.96, 0.0, Vector3(1.0, 1.0, 1.0), true],
 }
 
 const LOD_RANGES := [
@@ -212,16 +215,20 @@ static func _pbr_material(slot: String) -> StandardMaterial3D:
 	if bool(spec[6]):
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if not alb_stem.is_empty():
-		var alb := "res://assets/textures/pbr/%s_albedo.png" % alb_stem
+		var alb := ("res://assets/textures/%s.png" % alb_stem) if alb_stem.begins_with("scenes/") else ("res://assets/textures/pbr/%s_albedo.png" % alb_stem)
 		if ResourceLoader.exists(alb):
 			mat.albedo_texture = load(alb)
-	var nrm := "res://assets/textures/pbr/%s_normal.png" % nr_stem
-	var rgh := "res://assets/textures/pbr/%s_roughness.png" % nr_stem
-	if ResourceLoader.exists(nrm):
-		mat.normal_enabled = true
-		mat.normal_texture = load(nrm)
-		mat.normal_scale = 0.72
-	if ResourceLoader.exists(rgh):
-		mat.roughness_texture = load(rgh)
+	if slot == "scene_net_mesh":
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.alpha_scissor_threshold = 0.42
+	if not nr_stem.is_empty():
+		var nrm := "res://assets/textures/pbr/%s_normal.png" % nr_stem
+		var rgh := "res://assets/textures/pbr/%s_roughness.png" % nr_stem
+		if ResourceLoader.exists(nrm):
+			mat.normal_enabled = true
+			mat.normal_texture = load(nrm)
+			mat.normal_scale = 0.72
+		if ResourceLoader.exists(rgh):
+			mat.roughness_texture = load(rgh)
 	_mat_cache[slot] = mat
 	return mat
