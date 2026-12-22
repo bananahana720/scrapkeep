@@ -340,8 +340,10 @@ class Piece:
         half, out = self.row["half"], []
         for k in range(17):
             x = -half + 2 * half * k / 16
-            f, out_m, full = self.front(x) - FOOT_IN_M, self.row["foot_m"], self.row["foot_high"]
-            high = min(full, 0.9 + 0.95 * (half + x))
+            # At its two ends the stair is thinner and lower, so the solid draws back with it.
+            f = self.front(x) - FOOT_IN_M - 0.2 * min(1.0, max(0.0, x - 6.0) / 1.5)
+            out_m, full = self.row["foot_m"], self.row["foot_high"]
+            high = min(full, 0.7 + 0.9 * (half + x))
             for y, z in ((-0.6, f + out_m + 0.2), (0.5, f + out_m), (high, f + 0.3 + (out_m - 0.3) * (1.0 - high / full)), (high, -4.0), (-0.6, -4.0)):
                 out.append(self.bend(Vector((x, y, z))))
         return out
