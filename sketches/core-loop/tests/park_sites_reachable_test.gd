@@ -4,14 +4,22 @@ extends SceneTree
 # park stands on ground that stays (inside play_rect, not on a hole cell) and can be reached by
 # rolling (an open node in graph.bin within REACH_RADIUS_M with finite distance from spawn), in all
 # six parks, and that every ward names a row of a park in its own world.
-# Planted: a point outside the play area and a point under a rim wall.
+# Secrets and wards also stand off the road (tests/support/off_road.gd), a secret with its face turned
+# to where a ball comes from, and every field note of a park's zone has a row that carries its plate.
+# A park's reachable land stays under its cap, so no gap in its walls opens onto empty ground, and every place a ball
+# can roll or drop to has a way on to the landmark.
+# Planted: a point outside the play area, a point under a rim wall, a secret and a ward on a line, a
+# secret turned away from the road, a note whose row lost its fragment, a cap the land exceeds and a hollow
+# without a way on.
 
 const T := preload("res://tests/support/t.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const RiskSites := preload("res://src/world/park/risk_sites.gd")
+const LoreRows := preload("res://src/core/lore_rows.gd")
 const GraphLoader := preload("res://src/world/park/park_graph.gd")
+const OffRoad := preload("res://tests/support/off_road.gd")
 
 const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
 const REACH_RADIUS_M := 28.0
@@ -20,6 +28,20 @@ const CELLS := 800
 const HALF := 800.0
 
 const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
+const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2"}
+# Reachable land cap in km2 (nodes with finite d_land, 8 m x 8 m = 64 m2 each).
+# park_islands and park_crown get rows once their new ground is merged.
+const MAX_LAND_KM2 := {
+	"park_dam": 0.42,
+	"park_flume": 0.50,
+	"park_pit": 0.62,
+	"park_sinkhole": 0.62,
+}
+const NODE_AREA_KM2 := 64.0 / 1000000.0
+# Nodes stand 8 m apart. One alone is the foot of a steep wall, two or more are ground that holds a ball.
+const LONE_NODES := 1
+const HOLLOW_STEP_M := 12.0
+const DECK_KERB_M := 1.0
 
 var t := T.new("park_sites_reachable_test")
 var _wards_placed := {}
@@ -34,6 +56,12 @@ func _run() -> void:
 		var issues := _audit_park(map_id)
 		t.check("%s: every cache/relay/ward/crate/relic/secret stands on reachable ground" % map_id,
 			issues.is_empty(), "\n".join(issues))
+		if MAX_LAND_KM2.has(map_id):
+			var land_err := _check_land_cap(map_id, float(MAX_LAND_KM2[map_id]))
+			t.check("%s: reachable land with a way on stays within %.2f km2" % [map_id, float(MAX_LAND_KM2[map_id])],
+				land_err.is_empty(), land_err)
+		var hollows := _hollows(GraphLoader.read("res://assets/park/%s/graph.bin" % map_id))
+		t.check("%s: every place a ball can reach has a way on" % map_id, hollows.is_empty(), "\n".join(hollows))
 	for wid in Secrets.WARDS:
 		t.check("ward %s stands at a row of its world" % wid, _wards_placed.has(wid), str(Secrets.WARDS[wid]["site"]))
 
@@ -45,8 +73,103 @@ func _run() -> void:
 	t.check("plant: a buried/outside site fails", not outside_err.is_empty(), outside_err)
 	var rim_err := _check_point("planted_buried_rim", Vector2(0, -730), sink_park, sink_graph, sink_holes)
 	t.check("plant: a site buried under rim_wall_north fails", not rim_err.is_empty(), rim_err)
+	_planted_off_road(sink_park, sink_graph)
+	var cap_err := _check_land_cap("park_flume", 0.05)
+	t.check("plant: exceeding reachable land cap fails", not cap_err.is_empty(), cap_err)
+	var hollow_graph = GraphLoader.read("res://assets/park/park_sinkhole/graph.bin")
+	var start: Vector3 = hollow_graph.position(hollow_graph.spawn_node)
+	for n in hollow_graph.disc_nodes(Vector2(start.x, start.z), 20.0):
+		hollow_graph.d_land[n] = INF
+	t.check("plant: a hollow without a way on fails", not _hollows(hollow_graph).is_empty(), str(start))
 
 	quit(t.verdict())
+
+
+func _planted_off_road(park: Dictionary, graph) -> void:
+	var off := OffRoad.from_lines(graph)
+	var on_line := Vector2.ZERO
+	for n in graph.node_count():
+		if graph.flags(n) & GraphLoader.LINE != 0:
+			on_line = Vector2(graph.position(n).x, graph.position(n).z)
+			break
+	t.check("plant: a secret on a line fails", OffRoad.too_close("planted", on_line, OffRoad.FIND_M, graph, off) != "", str(on_line))
+	t.check("plant: a ward on a line fails", OffRoad.too_close("planted", on_line, OffRoad.WARD_M, graph, off) != "", str(on_line))
+	var ward: Array = Secrets.WARDS["sinkhole_cone_ward"]["at"]
+	var at := Vector2(float(ward[0]), float(ward[1]))
+	var away := Vector2.RIGHT
+	for i in 16:
+		var face := Vector2.RIGHT.rotated(TAU * i / 16.0)
+		if off[graph.nearest(at + face * OffRoad.FACE_LOOK_M)] > off[graph.nearest(at + away * OffRoad.FACE_LOOK_M)]:
+			away = face
+	t.check("plant: a secret turned away from the road fails", OffRoad.turned_away("planted", at, away, graph, off) != "", str(away))
+	t.check("plant: the same secret turned round passes", OffRoad.turned_away("planted", at, -away, graph, off) == "", str(-away))
+	var bare: Dictionary = park.duplicate(true)
+	for row: Dictionary in bare["park_rows"]:
+		row["fragment"] = ""
+	t.check("plant: a note whose row lost its fragment fails", _notes_without_a_plate("park_sinkhole", bare) != [], "")
+
+
+# The field notes of this park's zone that no row carries: a player can never find them.
+func _notes_without_a_plate(map_id: String, park: Dictionary) -> Array:
+	var carried := Secrets.plate_sites(park).map(func(p: Dictionary) -> String: return p["note"])
+	var out := []
+	for note: Dictionary in LoreRows.ROWS:
+		if note.has("fragment") and note.get("zone", "") == ZONE_OF[map_id] and not note["id"] in carried:
+			out.append("note %s (%s) has no row that carries its plate" % [note["id"], note["fragment"]])
+	return out
+
+
+func _check_land_cap(map_id: String, cap_km2: float) -> String:
+	var graph = GraphLoader.read("res://assets/park/%s/graph.bin" % map_id)
+	if graph == null:
+		return "%s: failed to load graph.bin" % map_id
+	var nodes := 0
+	for n in graph.node_count():
+		if graph.flags(n) & GraphLoader.OPEN != 0 and is_finite(graph.d_from[n]) and is_finite(graph.d_land[n]):
+			nodes += 1
+	var km2 := float(nodes) * NODE_AREA_KM2
+	if km2 > cap_km2:
+		return "%s: %.3f km2 reachable with a way on (> %.2f km2 cap)" % [map_id, km2, cap_km2]
+	print("%s: reachable land %.3f / %.2f km2" % [map_id, km2, cap_km2])
+	return ""
+
+
+# Ground a ball can reach from the start with no way from there to the landmark, neighbouring nodes as one hollow.
+func _hollows(graph) -> Array[String]:
+	var held := {}
+	for n in graph.node_count():
+		if graph.flags(n) & GraphLoader.OPEN != 0 and is_finite(graph.d_from[n]) and not is_finite(graph.d_land[n]) \
+				and not _rolls_off(graph, n):
+			held[n] = false
+	var out: Array[String] = []
+	for first: int in held:
+		if held[first]:
+			continue
+		held[first] = true
+		var hollow := [first]
+		var i := 0
+		while i < hollow.size():
+			var at: Vector3 = graph.position(hollow[i])
+			for near: int in graph.disc_nodes(Vector2(at.x, at.z), HOLLOW_STEP_M):
+				if held.get(near, true) == false:
+					held[near] = true
+					hollow.append(near)
+			i += 1
+		if hollow.size() > LONE_NODES:
+			out.append("%d nodes at %s row '%s' hold a ball" % [
+				hollow.size(), graph.position(first).round(), graph.node_row(first)])
+	return out
+
+
+# The graph has no edge from a deck to the ground right beside it. A ball just rolls over the kerb.
+func _rolls_off(graph, n: int) -> bool:
+	if graph.flags(n) & GraphLoader.DECK == 0:
+		return false
+	var at: Vector3 = graph.position(n)
+	for near: int in graph.disc_nodes(Vector2(at.x, at.z), HOLLOW_STEP_M):
+		if is_finite(graph.d_land[near]) and graph.position(near).y <= at.y + DECK_KERB_M:
+			return true
+	return false
 
 
 func _audit_park(map_id: String) -> Array[String]:
@@ -60,6 +183,8 @@ func _audit_park(map_id: String) -> Array[String]:
 		out.append("%s: failed to load park/graph/holes" % map_id)
 		return out
 
+	var off := OffRoad.from_lines(graph)
+	out.append_array(_notes_without_a_plate(map_id, park))
 	var sites := []
 	for act in park.get("activity_rows", []):
 		sites.append(["activity:" + String(act["id"]), Vector2(float(act["at"][0]), float(act["at"][1]))])
@@ -69,18 +194,17 @@ func _audit_park(map_id: String) -> Array[String]:
 		sites.append(["placement:" + String(place["id"]), place["at"] as Vector2])
 	if ParkDefs.PARK_RELIC_SPOTS.has(map_id):
 		sites.append(["relic_spot", ParkDefs.PARK_RELIC_SPOTS[map_id] as Vector2])
-	for fid in ParkDefs.WORLD_FINDS:
-		var f: Dictionary = ParkDefs.WORLD_FINDS[fid]
+	var finds := Secrets.all_finds()
+	for fid in finds:
+		var f: Dictionary = finds[fid]
 		if f.get("map") == map_id:
 			for i in (f.get("spots", []) as Array).size():
 				var sp: Dictionary = f["spots"][i]
-				sites.append(["find:%s[%d]" % [fid, i], Vector2(float(sp["at"][0]), float(sp["at"][1]))])
-	for fid in Secrets.FINDS:
-		var f: Dictionary = Secrets.FINDS[fid]
-		if f.get("map") == map_id:
-			for i in (f.get("spots", []) as Array).size():
-				var sp: Dictionary = f["spots"][i]
-				sites.append(["find:%s[%d]" % [fid, i], Vector2(float(sp["at"][0]), float(sp["at"][1]))])
+				var label := "find:%s[%d]" % [fid, i]
+				var at := Vector2(float(sp["at"][0]), float(sp["at"][1]))
+				sites.append([label, at])
+				out.append(OffRoad.too_close(label, at, OffRoad.FIND_M, graph, off))
+				out.append(OffRoad.turned_away(label, at, Vector2(float(sp["face"][0]), float(sp["face"][1])), graph, off))
 	var rooms := Secrets.all_rooms()
 	rooms["clock_door"] = Secrets.DOOR
 	for rid in rooms:
@@ -97,12 +221,11 @@ func _audit_park(map_id: String) -> Array[String]:
 		if ward["world"] == WORLD_OF[map_id]:
 			_wards_placed[ward["id"]] = true
 			sites.append(["ward:" + String(ward["id"]), ward["at"]])
+			out.append(OffRoad.too_close("ward:" + String(ward["id"]), ward["at"], OffRoad.WARD_M, graph, off))
 
 	for item in sites:
-		var err := _check_point(item[0], item[1], park, graph, holes)
-		if not err.is_empty():
-			out.append(err)
-	return out
+		out.append(_check_point(item[0], item[1], park, graph, holes))
+	return out.filter(func(line: String) -> bool: return line != "")
 
 
 func _check_point(label: String, at: Vector2, park: Dictionary, graph, holes: PackedByteArray) -> String:

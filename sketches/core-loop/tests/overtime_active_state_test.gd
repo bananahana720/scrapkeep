@@ -120,12 +120,14 @@ func _win_yard(game) -> void:
 	var locks = game.flow.gate
 	var row: Dictionary = LockRows.row("park_dam")["lock"]
 	var beacon: Vector3 = game.flow.beacon.global_position
-	var spot := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) + 20.0)
+	var spot := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) + 50.0)
 	game.player.reset_to(game.ctx.terrain.drop_point(spot.x, spot.z, 1.0), Vector3.ZERO)
+	game.player.source.hold = {"brake_held": true}
 	var ticks := 0
 	while locks.lock_state != "spent" and ticks < 60 * Engine.physics_ticks_per_second:
 		for enemy in locks.crew_alive():
 			game.ctx.spawner.strike(enemy, "ram", 1000000.0)
 		await physics_frame
 		ticks += 1
+	game.player.source.hold = {}
 	_t.check("dam yard won for real", locks.lock_state == "spent" and locks.lock_won)

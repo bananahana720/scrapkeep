@@ -751,6 +751,15 @@ func _free_body(body) -> void:
 		body.queue_free()
 
 
+# Sink through the floor as its warning advances. On the break frame
+# the new home takes over at the same height, including during a stagger.
+func mount_offset(body, elapsed: float) -> Vector3:
+	var offset := super(body, elapsed)
+	if _dropping != 0:
+		offset.y -= WakingFloors.SPACING * smoothstep(0.0, 1.0, floor_warning_fraction())
+	return offset
+
+
 func _seat_warden() -> void:
 	if is_instance_valid(warden):
 		var at: Vector3 = warden.global_position

@@ -96,8 +96,8 @@ func _surface_stats(node: Node3D, site: Dictionary) -> Dictionary:
 	for z in range(ceili(-half.y), floori(half.y) + 1):
 		for x in [-half.x + 0.1, half.x - 0.1]:
 			probes.append(Vector2(x, z).rotated(-yaw) + centre)
-	if site.id == "west_wash":
-		probes.append(Vector2(-77.996602, -69.957024))
+	if site.id == "corkscrew_slot":
+		probes.append(Vector2(-1.7, -69.957024))
 	var count := 0
 	var worst := INF
 	var deepest := -INF
@@ -129,8 +129,8 @@ func _check_surface(label: String, node: Node3D, site: Dictionary, kind := "mark
 	var stats := _surface_stats(node, site)
 	t.check(label + " dense 1 m rendered triangle probes exist", stats.count > 0, str(stats.count))
 	t.check(label + " vertical clearance", _valid_surface(kind, stats), "min=%s max=%s points=%s" % [stats.min, stats.max, stats.count])
-	if site.id == "west_wash" and kind == "marker":
-		var point := Vector2(-77.996602, -69.957024)
+	if site.id == "corkscrew_slot" and kind == "marker":
+		var point := Vector2(-1.7, -69.957024)
 		var ys := _heights(stats.bins, point)
 		t.check(label + " reported long-edge point stays above terrain", not ys.is_empty() and ys.all(func(y): return y >= _ground(point.x, point.y) + 0.1499), str(ys))
 
@@ -224,11 +224,11 @@ func _run() -> void:
 			var phase: String = "telegraph" if state.phase == "telegraph" else "land"
 			if not phases.has(phase):
 				phases[phase] = true
-				_check_surface("real Game west_wash " + phase, state.mark, state.site)
+				_check_surface("real Game slot " + phase, state.mark, state.site)
 		if phases.size() == 2:
 			break
 	Engine.time_scale = 1.0
-	t.check("real Game west_wash telegraph and landing both measured", phases.size() == 2, str(phases))
+	t.check("real Game slot telegraph and landing both measured", phases.size() == 2, str(phases))
 	# Supplement the reachable loop with every loaded natural row's actual prepared surfaces.
 	for row in game.ctx.terrain.map().park.event_rows:
 		if row.family != "natural":

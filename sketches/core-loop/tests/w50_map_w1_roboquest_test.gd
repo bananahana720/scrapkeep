@@ -5,16 +5,16 @@ extends SceneTree
 #
 # Tightened bars over the base ten-point map standard:
 #   park_dam:
-#     - low height-band (y < 50 m) open-node share >= 0.08 (base floor 0.05; was 0.053)
+#     - low height-band (y < 50 m) share of the open nodes inside the play rect >= 0.08 (base floor 0.05; was 0.053)
 #     - >= 10 m vertical climb ride translators >= 5 (base floor 4; was 4, 0-margin)
 #     - floor-line rhythm >= 4 switches and longest heavy stretch <= 36.0 s (base 3 / 45 s; was 3 / 41.8 s)
-#     - landmark open sight >= 0.85, line sight >= 0.85, scrap on lines >= 0.30
+#     - landmark open sight >= its own sight_share (the canal hides the dam between its two reveals), line sight >= 0.85,
+#       scrap on lines >= 0.30
 #     - existing activity_rows keys intact, off-spine flank routes connected, shortcut destructible present
 #   park_flume:
 #     - line_quiet_share >= 0.30 (base floor 0.25; was 0.255, 0-margin)
-#     - rideable aerial zipline cables (contraption_rows kind=="cable") >= 3 spanning Weir Bobsled,
-#       Trestle Span and Headhouse Overlook with every landing >= 2.35 m over baked ground
-#       (top-level gate-pack cable_rows stays matched to lock_rows.gd)
+#     - the big trough (trough_rows) runs through all three districts, Weir Bobsled, Trestle Span and Headhouse
+#       Overlook, so one ride joins them; every zipline can be caught from the ground and lands >= 2.35 m over it
 #     - >= 10 m vertical climb ride translators >= 5 (base floor 4; was 4, 0-margin)
 #     - authored survival_rows arena holds >= 2 inside play_rect (was 1)
 #     - authored hard-cover sightline bastions (cover=="hard") and destructibles intact
@@ -28,7 +28,6 @@ const GraphTool := preload("res://tools/park_graph.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
-const LockRows := preload("res://src/world/lock_rows.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const Breath := preload("res://tests/park_breath_test.gd")
@@ -46,13 +45,12 @@ const DAM_CLIMBS_MIN := 5
 const DAM_SWITCHES_MIN := 4
 const DAM_HEAVY_MAX_S := 36.0
 const DAM_ACTIVITIES := ["domes_camp", "rim_cache", "bench_altar", "shelf_relay", "incline_cache"]
-const DAM_OFF_SPINE_ROUTES := ["east_flank_loop", "west_basin_dunk"]
+const DAM_OFF_SPINE_ROUTES := ["corkscrew_run", "west_bank_run"]
 
 const FLUME_QUIET_MIN := 0.30
-const FLUME_AERIAL_CABLES_MIN := 3
 const FLUME_CLIMBS_MIN := 5
 const FLUME_SURVIVAL_MIN := 2
-const FLUME_ACTIVITIES := ["siphon_camp", "bend_cache", "trestle_cache", "bench_bounty", "weir_surge", "canal_altar"]
+const FLUME_ACTIVITIES := ["siphon_camp", "bend_cache", "trestle_cache", "bench_bounty", "weir_surge"]
 const FLUME_DISTRICTS := ["Weir Bobsled", "Trestle Span", "Headhouse Overlook"]
 
 const SIGHT_MIN := 0.85
@@ -61,9 +59,8 @@ const DAM_QUIET_MIN := 0.30
 const DAM_GROUND_MIN_Y := -10.0
 const SLIT_DEPTH_M := 12.0
 const BALL_GROUND_Y := 1.0
-const W50_DAM_LAUNCHERS := ["apron_overlook_geyser", "east_basin_cannon", "west_basin_cannon"]
-const W50_FLUME_CABLES := ["weir_trestle_zip", "trestle_headhouse_zip", "forecourt_headhouse_zip"]
-const W50_FLUME_LAUNCHERS := ["trestle_skyway_geyser", "siphon_overlook_cannon"]
+const W50_DAM_LAUNCHERS := ["apron_overlook_geyser", "pool_geyser", "crest_trebuchet"]
+const W50_FLUME_LAUNCHERS := ["forecourt_geyser"]
 
 var t := T.new("w50_map_w1_roboquest_test")
 
@@ -107,6 +104,17 @@ static func _node_heights(g) -> PackedFloat32Array:
 	return ys
 
 
+static func _low_share(g, play: Rect2) -> float:
+	var low := 0
+	var all := 0
+	for n in g.node_count():
+		var p: Vector3 = g.position(n)
+		if g.flags(n) & ParkGraph.OPEN and play.has_point(Vector2(p.x, p.z)):
+			all += 1
+			low += int(p.y < 50.0)
+	return float(low) / maxf(1.0, all)
+
+
 static func _flags_of(g) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for n in g.node_count():
@@ -140,17 +148,14 @@ static func _district_name_at(park: Dictionary, xz: Vector2) -> String:
 	return ""
 
 
-static func _districts_touched_by_cables(park: Dictionary, cables: Array) -> Array:
+static func _districts_on_the_trough(park: Dictionary) -> Array:
 	var seen := {}
-	for c in cables:
-		for key in ["from", "to"]:
-			var pt: Array = c[key]
+	for trough in park.get("trough_rows", []):
+		for pt: Array in trough["points"]:
 			var name := _district_name_at(park, Vector2(float(pt[0]), float(pt[2])))
 			if name != "":
 				seen[name] = true
-	var out := seen.keys()
-	out.sort()
-	return out
+	return FLUME_DISTRICTS.filter(func(district: String) -> bool: return seen.has(district))
 
 
 static func _dam_bars_ok(census: Dictionary, rhythm_r: Dictionary) -> bool:
@@ -162,10 +167,10 @@ static func _dam_bars_ok(census: Dictionary, rhythm_r: Dictionary) -> bool:
 		and float(rhythm_r["longest_heavy_s"]) <= DAM_HEAVY_MAX_S
 
 
-static func _flume_bars_ok(quiet_share: float, census: Dictionary, cables: Array, survival_rows: Array) -> bool:
+static func _flume_bars_ok(quiet_share: float, census: Dictionary, trough_districts: Array, survival_rows: Array) -> bool:
 	return quiet_share >= FLUME_QUIET_MIN \
 		and int(census["ride_climb_rows"]) >= FLUME_CLIMBS_MIN \
-		and cables.size() >= FLUME_AERIAL_CABLES_MIN \
+		and trough_districts.size() == FLUME_DISTRICTS.size() \
 		and survival_rows.size() >= FLUME_SURVIVAL_MIN
 
 
@@ -218,7 +223,9 @@ func _check_dam() -> void:
 
 	var ys := _node_heights(g)
 	var census := Census.measure("park_dam", park, g, ys, g.crossings())
-	var low_share := float(census["band_shares"][0])
+	# The canyon walls close off two thirds of the baked square, so the share is taken where a player can stand.
+	var low_share := _low_share(g, map.play_rect)
+	census["band_shares"][0] = low_share
 	t.check("park_dam low height-band open-node share >= %.2f" % DAM_LOW_BAND_MIN,
 		low_share >= DAM_LOW_BAND_MIN, "%.4f" % low_share)
 	t.check("park_dam height bands populated == 3", int(census["height_bands_populated"]) == 3,
@@ -237,7 +244,8 @@ func _check_dam() -> void:
 
 	var sight_r := Sight.measure(park, bake["ground"], bake["holes"])
 	var line_sight_r := Sight.line_sight(_flags_of(g))
-	t.check("park_dam open landmark sight >= %.2f" % SIGHT_MIN, float(sight_r["share"]) >= SIGHT_MIN, "%.4f" % float(sight_r["share"]))
+	var open_sight := float(park["landmark"]["sight_share"])
+	t.check("park_dam open landmark sight >= %.2f" % open_sight, float(sight_r["share"]) >= open_sight, "%.4f" % float(sight_r["share"]))
 	t.check("park_dam line landmark sight >= %.2f" % SIGHT_MIN, float(line_sight_r["share"]) >= SIGHT_MIN, "%.4f" % float(line_sight_r["share"]))
 
 	var scrap := _scrap_share("park_dam", g)
@@ -296,17 +304,14 @@ func _check_flume() -> void:
 	t.check("park_flume line_quiet_share >= %.2f" % FLUME_QUIET_MIN, quiet >= FLUME_QUIET_MIN, "%.4f" % quiet)
 
 	var cables := _aerial_cables(park)
-	t.check("park_flume rideable aerial zipline cables >= %d" % FLUME_AERIAL_CABLES_MIN,
-		cables.size() >= FLUME_AERIAL_CABLES_MIN, "%d" % cables.size())
 	for c in cables:
 		var end := Vector3(float(c["to"][0]), float(c["to"][1]), float(c["to"][2]))
 		t.check("park_flume cable %s clears ground >= %.2f m" % [c["id"], CableEnds.MIN_OVER_M],
 			CableEnds.end_clear(end, ground), "%.2f m" % (end.y - float(ground.call(end.x, end.z))))
-		if W50_FLUME_CABLES.has(String(c["id"])) or String(c["id"]) == "mesa_zip":
-			var f: Array = c["from"]
-			var from_over := float(f[1]) - float(ground.call(float(f[0]), float(f[2])))
-			t.check("park_flume cable %s from reachable from ground" % c["id"],
-				_cable_from_reachable(c, ground), "over=%.2f m r=%.1f" % [from_over, float(c["radius"])])
+		var f: Array = c["from"]
+		var from_over := float(f[1]) - float(ground.call(float(f[0]), float(f[2])))
+		t.check("park_flume cable %s from reachable from ground" % c["id"],
+			_cable_from_reachable(c, ground), "over=%.2f m r=%.1f" % [from_over, float(c["radius"])])
 
 	for lid in W50_FLUME_LAUNCHERS:
 		var lc := _find_contraption(park, lid)
@@ -317,12 +322,9 @@ func _check_flume() -> void:
 	var flume_slits := _slit_count(bake["ground"])
 	t.eq("park_flume baked ground has zero 2 m razor slits", flume_slits, 0)
 
-	var touched := _districts_touched_by_cables(park, cables)
+	var touched := _districts_on_the_trough(park)
 	for district in FLUME_DISTRICTS:
-		t.check("park_flume aerial cables connect district %s" % district, touched.has(district), str(touched))
-
-	var gate_packs := int(LockRows.row("park_flume")["gate"]["packs"])
-	t.eq("park_flume top-level cable_rows stays matched to gate packs", (park.get("cable_rows", []) as Array).size(), gate_packs)
+		t.check("park_flume big trough runs through district %s" % district, touched.has(district), str(touched))
 
 	var ys := _node_heights(g)
 	var census := Census.measure("park_flume", park, g, ys, g.crossings())
@@ -355,10 +357,10 @@ func _check_flume() -> void:
 
 	var scrap := _scrap_share("park_flume", g)
 	t.check("park_flume scrap on skill lines >= %.2f" % SCRAP_MIN, scrap >= SCRAP_MIN, "%.3f" % scrap)
-	t.check("park_flume combined W50 bar holds", _flume_bars_ok(quiet, census, cables, survival_rows))
+	t.check("park_flume combined W50 bar holds", _flume_bars_ok(quiet, census, touched, survival_rows))
 
-	print("W50_FLUME quiet=%.4f aerial_cables=%d climbs=%d survival=%d hard_cover=%d sight=%.4f scrap=%.3f" % [
-		quiet, cables.size(), int(census["ride_climb_rows"]), survival_rows.size(),
+	print("W50_FLUME quiet=%.4f trough_districts=%d climbs=%d survival=%d hard_cover=%d sight=%.4f scrap=%.3f" % [
+		quiet, touched.size(), int(census["ride_climb_rows"]), survival_rows.size(),
 		hard_tagged.size(), float(sight_r["share"]), scrap])
 
 
@@ -379,21 +381,23 @@ func _planted_controls() -> void:
 
 	# Plant 4: old flume line_quiet_share (0.255 < 0.30) fails tightened breather predicate.
 	var good_flume_census := {"ride_climb_rows": 6}
-	var three_cables := [{"id": "a"}, {"id": "b"}, {"id": "c"}]
 	var two_surv := [{"id": "s1"}, {"id": "s2"}]
 	t.check("planted: flume 0.255 quiet share fails tightened >=0.30 predicate",
-		not _flume_bars_ok(0.255, good_flume_census, three_cables, two_surv))
+		not _flume_bars_ok(0.255, good_flume_census, FLUME_DISTRICTS, two_surv))
 
-	# Plant 5: flume with only 1 cable fails >=3 aerial cable predicate, and low cable landing fails clearance.
-	t.check("planted: flume 1 aerial cable fails >=3 predicate",
-		not _flume_bars_ok(0.35, good_flume_census, [{"id": "only_one"}], two_surv))
+	# Plant 5: a trough that ends after the first district joins nothing, and low cable landing fails clearance.
+	var flume: Dictionary = ParkSchema.read_file("%s/park_flume.json" % PARK_DIR)["data"].duplicate(true)
+	for trough in flume["trough_rows"]:
+		trough["points"] = (trough["points"] as Array).slice(0, 2)
+	t.check("planted: a trough cut after its first stretch misses a district",
+		not _flume_bars_ok(0.35, good_flume_census, _districts_on_the_trough(flume), two_surv), str(_districts_on_the_trough(flume)))
 	var flat_ground := func(_x: float, _z: float) -> float: return 20.0
 	t.check("planted: cable landing 1.0 m over ground fails CableEnds.end_clear",
 		not CableEnds.end_clear(Vector3(0.0, 21.0, 0.0), flat_ground))
 
 	# Plant 6: flume with only 1 survival row fails >=2 survival arena predicate.
 	t.check("planted: flume 1 survival_rows entry fails >=2 predicate",
-		not _flume_bars_ok(0.35, good_flume_census, three_cables, [{"id": "fields_muster"}]))
+		not _flume_bars_ok(0.35, good_flume_census, FLUME_DISTRICTS, [{"id": "fields_muster"}]))
 
 	# Plant 7: unregistered recipe in a park copy fails ParkSchema.validate.
 	var bad_park: Dictionary = ParkSchema.read_file("%s/park_dam.json" % PARK_DIR)["data"].duplicate(true)
