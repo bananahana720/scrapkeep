@@ -87,7 +87,7 @@ func _run() -> void:
 	_t.eq("UI1-2 the footer is the Enter cap and start", screens._footer.text(), "Enter start")
 	_t.check("UI1-2 the footer shows", screens._footer.visible)
 	for row in [["name", func(c): return c.name_label()], ["role", func(c): return c.role_label()],
-			["words", func(c): return c.get_child(0).get_child(3)], ["keys", func(c): return c.key_cells()[0]]]:
+			["words", func(c): return c.fantasy_label()], ["keys", func(c): return c.key_cells()[0]]]:
 		var ys: Array = cards.map(func(c): return snappedf(row[1].call(c).global_position.y - c.global_position.y, 0.5))
 		_t.check("UI1-2 all seven cards share one %s baseline" % row[0], ys.all(func(y): return y == ys[0]), str(ys))
 

@@ -1,0 +1,123 @@
+{
+	"demolitions_caster": {
+		"image": "f832b065e707984e362adf5a1fdf235440e502c2860e33bb9783029a04101963",
+		"models": {
+			"res://assets/models/pilot_kest_anim.glb": "fe43ece23f42957720ae10264354cec6c6a90c29f375e4328b99f637dfee787f",
+			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
+			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
+			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
+			"res://assets/models/world_one/ball_look_cutaway_c4.glb": "f4ecaba2755319ff0830816f3509016f7c4efa1d7344293bb6207d4dcc662af4",
+			"res://assets/models/world_one/ball_look_cutaway_c5.glb": "39645e75816b59cc2c8c30995c7eefcc9ff9351fb5adcb6a7218d57696d15ea3",
+			"res://assets/models/world_one/ball_look_cutaway_cockpit.glb": "a76bc471b68c006bc4d1fde3ccd6b65af9b80fa20378dd1973414b5e1102031a",
+			"res://assets/models/world_one/kest_clacker.glb": "e8c459258e6119972123925f601d1de803b1dc5b7552f2c27bc516332dad6a2e",
+			"res://assets/models/world_one/shell_kest.glb": "2d77c25ccd52e5e9070f82466524b6843f998bfed3208ac702aa1003022c8ba4",
+			"res://assets/models/world_one/shell_kest_c2.glb": "c137ac0ce77a1c4422c473ce38b90656b38b500a72b80d05c43a39db69f2a350",
+			"res://assets/models/world_one/shell_kest_c3.glb": "56ba32218cf7195b972ffd395a0b1d3857f0a13366222162abe74da67181e91d",
+			"res://assets/models/world_one/shell_kest_c4.glb": "b41a4d3fd50e776f780764ee300c66b3d11bc944b51e310537590162c9acedce",
+			"res://assets/models/world_one/shell_kest_c5.glb": "da98a641f35532e5190386c640a27146d0325c50866c2e05d9ba2c54a32ddaf6"
+		}
+	},
+	"line_splicer": {
+		"image": "cf9224f8da958a48d8c442e252e0127353ac1623b4f9fb81de6034c303c17d5d",
+		"models": {
+			"res://assets/models/pilot_patch_anim.glb": "5d6b047aec3dc961a5f100f512b44cbf5b74a5f7ac8935390f71502e133cd22f",
+			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
+			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
+			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
+			"res://assets/models/world_one/ball_look_cutaway_c4.glb": "f4ecaba2755319ff0830816f3509016f7c4efa1d7344293bb6207d4dcc662af4",
+			"res://assets/models/world_one/ball_look_cutaway_c5.glb": "39645e75816b59cc2c8c30995c7eefcc9ff9351fb5adcb6a7218d57696d15ea3",
+			"res://assets/models/world_one/ball_look_cutaway_cockpit.glb": "a76bc471b68c006bc4d1fde3ccd6b65af9b80fa20378dd1973414b5e1102031a",
+			"res://assets/models/world_one/shell_patch.glb": "2d5d24696d62cfc078b596f9ae603ae2a5f1d011b871df91d8025b18ac0fe0f0",
+			"res://assets/models/world_one/shell_patch_c2.glb": "273f394530f54ef198db4bfb550a838d6530a2eb181b05d059952a9671a9bdbc",
+			"res://assets/models/world_one/shell_patch_c3.glb": "1ece4bb6921ea2a3b86ef0a4db42ee777c47ba3d5dae4b88ef693ada17389700",
+			"res://assets/models/world_one/shell_patch_c4.glb": "1fa62fc04475113175ad0af7cdb8167ac73d9065a64141866b00ca343ed204cd",
+			"res://assets/models/world_one/shell_patch_c5.glb": "2cf0dc7db6052b7f644a670997df7b33318cc121b3b03ae3bee878ca50b37673"
+		}
+	},
+	"pylon_engineer": {
+		"image": "09db7ba69fdee4e432f6e24fa8bad83edca610e8fc245ee6d1b6230981346412",
+		"models": {
+			"res://assets/models/pilot_sable_anim.glb": "845362cc2cccef13ddd84891320a645eb0e350f95b13993548db911565215dae",
+			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
+			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
+			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
+			"res://assets/models/world_one/ball_look_cutaway_c4.glb": "f4ecaba2755319ff0830816f3509016f7c4efa1d7344293bb6207d4dcc662af4",
+			"res://assets/models/world_one/ball_look_cutaway_c5.glb": "39645e75816b59cc2c8c30995c7eefcc9ff9351fb5adcb6a7218d57696d15ea3",
+			"res://assets/models/world_one/ball_look_cutaway_cockpit.glb": "a76bc471b68c006bc4d1fde3ccd6b65af9b80fa20378dd1973414b5e1102031a",
+			"res://assets/models/world_one/shell_sable.glb": "05726ca4581aeabc22253615474b5ddb381892d36736ddef0b5f00e05b052bdd",
+			"res://assets/models/world_one/shell_sable_c2.glb": "91c69c8415279fdf6aed778e83856c7fa8b3144cdbda2d0bbacf9d303b6993a2",
+			"res://assets/models/world_one/shell_sable_c3.glb": "cd51c6bd471add364b25b99e270f8f2176307c7f2738b39e441422154e2c7db0",
+			"res://assets/models/world_one/shell_sable_c4.glb": "b32c56a1eaeac800026242684530f1d0cde979430f93ffcde0fcfd46c453d3e9",
+			"res://assets/models/world_one/shell_sable_c5.glb": "9c0048e85faa1959639ad8a2ee67933b0ac8b29a14a6997338352113017b3b8c"
+		}
+	},
+	"remembered_cannon": {
+		"image": "dbeda400e992337d2014a505d6efb49c24fab1ad19d610ab5a25a583e1b79b06",
+		"models": {
+			"res://assets/models/pilot_cannon_anim.glb": "19d97941ebee0f835f4489f6e6629419d67c7a311ec17c79236b3a0d6da56ea7",
+			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
+			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
+			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
+			"res://assets/models/world_one/ball_look_cutaway_c4.glb": "f4ecaba2755319ff0830816f3509016f7c4efa1d7344293bb6207d4dcc662af4",
+			"res://assets/models/world_one/ball_look_cutaway_c5.glb": "39645e75816b59cc2c8c30995c7eefcc9ff9351fb5adcb6a7218d57696d15ea3",
+			"res://assets/models/world_one/ball_look_cutaway_cockpit.glb": "a76bc471b68c006bc4d1fde3ccd6b65af9b80fa20378dd1973414b5e1102031a",
+			"res://assets/models/world_one/shell_cannon.glb": "50e2a5328175d0081efb162b8c1737e06f38dfa9658cc7ea1d23ef5479a9a472",
+			"res://assets/models/world_one/shell_cannon_c2.glb": "b60ab880cefe801aca839e1717bca6b29b1a393fe4a5c3a4dde05b20e0b25f9d",
+			"res://assets/models/world_one/shell_cannon_c3.glb": "60948bff8d653d545e15d94cc630c5d5fde129aa07307eb5755b99954ae9d41b",
+			"res://assets/models/world_one/shell_cannon_c4.glb": "93ba7ae62fbe54c6b4713a694a2c8ce4fcec6ce84409fdf7d0a6d1ec85475a28",
+			"res://assets/models/world_one/shell_cannon_c5.glb": "4908d387addcef84c65a84e3cd513b9af18352a584b0f566ee17877eed067913"
+		}
+	},
+	"runner_gunner": {
+		"image": "bf5d6702b47bfd19ed6c87a5a6578cbd689f6d03a3583ea0bb4d79aa42392c5f",
+		"models": {
+			"res://assets/models/pilot_rivet_anim.glb": "5546c71b0f162f5a352984204d1be45034491bfc1416fb72df6873f5e447e08b",
+			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
+			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
+			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
+			"res://assets/models/world_one/ball_look_cutaway_c4.glb": "f4ecaba2755319ff0830816f3509016f7c4efa1d7344293bb6207d4dcc662af4",
+			"res://assets/models/world_one/ball_look_cutaway_c5.glb": "39645e75816b59cc2c8c30995c7eefcc9ff9351fb5adcb6a7218d57696d15ea3",
+			"res://assets/models/world_one/ball_look_cutaway_cockpit.glb": "a76bc471b68c006bc4d1fde3ccd6b65af9b80fa20378dd1973414b5e1102031a",
+			"res://assets/models/world_one/rivet_revolvers.glb": "cf4131eca0db33c310c14ba6c18a64d157246cc4cd8a3dcfc3363277d480ae74",
+			"res://assets/models/world_one/shell_rivet.glb": "020db5d71a91250803bf342050ebab3ee345e03b3ffc9e751d1c40a62fc76b5a",
+			"res://assets/models/world_one/shell_rivet_c2.glb": "d17a179e97f6653d4045c2ec87a85e5bf0cfbc1d35c44546ece83e32cbd7149d",
+			"res://assets/models/world_one/shell_rivet_c3.glb": "58584423e5cd4b31ac39ba6e4635ad3087b6111cb73826cc4112b2e443685e28",
+			"res://assets/models/world_one/shell_rivet_c4.glb": "0498ff56bdbc37d00c0d835d2148796eed73f3adf47006f729fcaa7ecc3e1c2f",
+			"res://assets/models/world_one/shell_rivet_c5.glb": "d4f822867efdf15e224c011565308cae360376f2bbb7a2d2d96ca43efec3d1a8"
+		}
+	},
+	"tally": {
+		"image": "70dcf09b7dffd3845008e9c141b6ef10df5f01592a1228d22b8edde95e861d51",
+		"models": {
+			"res://assets/models/pilot_tally_anim.glb": "562847d36872f23e63782c5cbbfe91dcff5a388cca2bc1f1c5cb46fc1e85fe0f",
+			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
+			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
+			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
+			"res://assets/models/world_one/ball_look_cutaway_c4.glb": "f4ecaba2755319ff0830816f3509016f7c4efa1d7344293bb6207d4dcc662af4",
+			"res://assets/models/world_one/ball_look_cutaway_c5.glb": "39645e75816b59cc2c8c30995c7eefcc9ff9351fb5adcb6a7218d57696d15ea3",
+			"res://assets/models/world_one/ball_look_cutaway_cockpit.glb": "a76bc471b68c006bc4d1fde3ccd6b65af9b80fa20378dd1973414b5e1102031a",
+			"res://assets/models/world_one/shell_tally.glb": "7f7fd5560c761b762df49f1fee975710af7360ebc050581217283938526fceb7",
+			"res://assets/models/world_one/shell_tally_c2.glb": "166e7cde016e88d8254f45976e17df0e213a28eaa4787af5867de9ba0b4170c3",
+			"res://assets/models/world_one/shell_tally_c3.glb": "39630c60479e5011a8922e9098913bf3c50f5811013d39f501d9ddf871c7b9d2",
+			"res://assets/models/world_one/shell_tally_c4.glb": "33af9890c6ab6e4dd00b86aacd097180d9b5f3537f3ac392396c984fc5a0b8fb",
+			"res://assets/models/world_one/shell_tally_c5.glb": "55e3f5dbb9acd8dfdf04abee0c651d0022e0e591df991f2ee9bc397e7a1fb675"
+		}
+	},
+	"tarn": {
+		"image": "d191b20e50355b0dc0a68509cfabf075b44a77b46c63254a05768a1351c1e2e1",
+		"models": {
+			"res://assets/models/pilot_tarn_anim.glb": "7514e4b06362d64c3d1c902c35cc72f8044d004d69840e4d07574df9c02e7cbf",
+			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
+			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
+			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
+			"res://assets/models/world_one/ball_look_cutaway_c4.glb": "f4ecaba2755319ff0830816f3509016f7c4efa1d7344293bb6207d4dcc662af4",
+			"res://assets/models/world_one/ball_look_cutaway_c5.glb": "39645e75816b59cc2c8c30995c7eefcc9ff9351fb5adcb6a7218d57696d15ea3",
+			"res://assets/models/world_one/ball_look_cutaway_cockpit.glb": "a76bc471b68c006bc4d1fde3ccd6b65af9b80fa20378dd1973414b5e1102031a",
+			"res://assets/models/world_one/shell_tarn.glb": "985eecc2cf72a20d2159313869425e2f48fd162c1515094471243e0008ba42d2",
+			"res://assets/models/world_one/shell_tarn_c2.glb": "91d7ff548a4c50b360f7032e3ba064cbef10e4ba284540f9deef206bf2cdbcc9",
+			"res://assets/models/world_one/shell_tarn_c3.glb": "3fabad8ff431cdc937273b2334f49e1758e6a3e6ef4bdda8e2e3d9058b1a695d",
+			"res://assets/models/world_one/shell_tarn_c4.glb": "29a40ff4b82eadce746f703761b21fcc587e3c06d3a4153d77e3e32ba2f5d842",
+			"res://assets/models/world_one/shell_tarn_c5.glb": "57732d8129cb933523f024d3845944b3a4225fca24b4818267fba084b2e0dcfb"
+		}
+	}
+}

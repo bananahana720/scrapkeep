@@ -1,0 +1,431 @@
+extends Node3D
+
+# The Flume's ride in the world: the trough and its trestle, the water, the spans that drop, and the push on the ball.
+# Activities talks to it as it talks to SurgeCourse. It keeps running after the ride is over, so the water drains
+# and the rest of the bridge comes down whether or not anybody is watching.
+
+const Trough := preload("res://src/world/trough.gd")
+const TroughRide := preload("res://src/world/trough_ride.gd")
+const EventDirector := preload("res://src/world/event_director.gd")
+const SHELL := preload("res://src/world/trough_shell.gdshader")
+const WATER := preload("res://src/world/trough_water.gdshader")
+
+const BENT_EVERY_M := 12.0
+const LEG_M := 0.9
+const LEG_SPLAY := 0.16
+const TIMBER := Color(0.50, 0.47, 0.44)
+const DECK := Color(0.58, 0.56, 0.52)
+# A dropped span breaks in two, and the stretch between the halves is gone, so the hollow can still be crossed.
+const WRECK_SHARE := 0.40
+const FALL_GRAVITY := 16.0
+const WRECK_ROLL := 0.20
+const WRECK_YAW := 0.16
+const RIDE_LEAD_S := 0.75
+const RIDE_LEAD_M := Vector2(13.0, 28.0)
+const RIDE_LOOK_S := 0.5
+const RIDE_TURN := 1.4
+const MISSED_M := 80.0
+const ROUND_M := 14.0
+const RECOCK_S := 6.0
+
+var model: TroughRide
+var trough: Trough
+
+var _ctx
+var _ground := Callable()
+var _spans: Array[Span] = []
+# One body carries the whole running surface. Between two bodies the physics keeps the edges of a joint, and a fast ball trips on them.
+var _deck: StaticBody3D
+var _water: ShaderMaterial
+var _water_views: Array[MeshInstance3D] = []
+var _task := -1
+var _baked := {}
+var _recock := 0.0
+
+
+class Span extends Node3D:
+	var deck: CollisionShape3D
+	var legs: StaticBody3D
+	var halves: Array[Node3D] = []
+	var rests: Array[Transform3D] = []
+	var wrecks: Array[StaticBody3D] = []
+	var smashed: Array[bool] = []
+	var falling := -1.0
+
+
+func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
+	name = "TroughCourse"
+	top_level = true
+	transform = Transform3D.IDENTITY
+	_ctx = ctx_ref
+	_ground = Callable(_ctx.terrain, "height")
+	trough = Trough.from_row(row)
+	trough.seat_mouth(_ground)
+	model = TroughRide.new(trough)
+	var bake := _bake.bind(trough, _wreck_frames(), _baked)
+	if threaded:
+		_task = WorkerThreadPool.add_task(bake, false, "trough")
+	else:
+		bake.call()
+		_attach()
+
+
+func _exit_tree() -> void:
+	if _task != -1:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+func _wreck_frames() -> Array:
+	var out := []
+	for i in trough.spans.size():
+		var span := trough.spans[i]
+		var length := span.y - span.x
+		for half in 2:
+			var from := span.x if half == 0 else span.y - length * WRECK_SHARE
+			var mid := from + length * WRECK_SHARE * 0.5
+			out.append({"from": from, "to": from + length * WRECK_SHARE, "frame": Transform3D(Basis.IDENTITY, trough.line.at(mid))})
+	return out
+
+
+static func _bake(of: Trough, frames: Array, out: Dictionary) -> void:
+	out["mouth"] = _shape_and_mesh(of.piece(of.mouth_m, of.spans[0].x))
+	out["spans"] = of.spans.map(func(span: Vector2) -> ConcavePolygonShape3D: return _shape(of.piece(span.x, span.y).faces))
+	out["halves"] = frames.map(func(f: Dictionary) -> Array: return _shape_and_mesh(of.piece(f.from, f.to, f.frame)))
+	out["middles"] = of.spans.map(func(span: Vector2) -> Array:
+		var length := span.y - span.x
+		return _shape_and_mesh(of.piece(span.x + length * WRECK_SHARE, span.y - length * WRECK_SHARE)))
+	out["water"] = [_mesh(Trough.sheet(of.line, 0.0, of.lean)), _mesh(Trough.sheet(of.ground_line, 0.0))]
+
+
+static func _shape(faces: PackedVector3Array) -> ConcavePolygonShape3D:
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	return shape
+
+
+static func _mesh(arrays: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+static func _shape_and_mesh(piece: Dictionary) -> Array:
+	return [_shape(piece.faces), _mesh(piece.arrays)]
+
+
+func ready_to_ride() -> bool:
+	return _deck != null
+
+
+func _attach() -> void:
+	var shell := ShaderMaterial.new()
+	shell.shader = SHELL
+	var deck := _solid("TroughDeck", _baked.mouth[0])
+	deck.add_child(_view(_baked.mouth[1], shell))
+	for i in trough.spans.size():
+		_spans.append(_build_span(i, shell))
+		deck.add_child(_spans[i].deck)
+	_deck = deck
+	add_child(_deck)
+	_build_return()
+	_water = ShaderMaterial.new()
+	_water.shader = WATER
+	_water.set_shader_parameter("radius_m", trough.radius)
+	_water.set_shader_parameter("flat_m", trough.flat)
+	_water.set_shader_parameter("body_m", TroughRide.BODY_M)
+	_water.set_shader_parameter("crest_deep_m", TroughRide.CREST_M)
+	_water.set_shader_parameter("body_deep_m", TroughRide.BODY_DEEP_M)
+	_water.set_shader_parameter("tongue_m", TroughRide.SURF_AHEAD_M)
+	for i in 2:
+		var view := _view(_baked.water[i], _water.duplicate())
+		view.name = ["TroughWater", "GroundWater"][i]
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		view.extra_cull_margin = 24.0
+		view.material_override.set_shader_parameter("wide_half_m", TroughRide.GROUND_HALF_M)
+		view.material_override.set_shader_parameter("wide_until_m", trough.mouth_m + trough.mouth_len_m if i == 0 else 1e6)
+		add_child(view)
+		_water_views.append(view)
+	_baked.clear()
+
+
+func _solid(title: String, shape: Shape3D) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = title
+	body.add_child(_holder(shape))
+	return body
+
+
+func _holder(shape: Shape3D) -> CollisionShape3D:
+	var holder := CollisionShape3D.new()
+	holder.shape = shape
+	return holder
+
+
+func _view(mesh: Mesh, material: Material) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	view.material_override = material
+	return view
+
+
+func _build_span(i: int, shell: ShaderMaterial) -> Span:
+	var span := Span.new()
+	span.name = "Span%d" % (i + 1)
+	add_child(span)
+	span.deck = _holder(_baked.spans[i])
+	span.legs = StaticBody3D.new()
+	span.legs.name = "Legs"
+	span.add_child(span.legs)
+	var reach := trough.spans[i]
+	var share := (reach.y - reach.x) * WRECK_SHARE
+	for half in 2:
+		var baked: Array = _baked.halves[i * 2 + half]
+		var from := reach.x if half == 0 else reach.y - share
+		var middle := trough.line.at(from + share * 0.5)
+		var node := Node3D.new()
+		node.name = "Half%d" % (half + 1)
+		span.add_child(node)
+		node.position = middle
+		node.add_child(_view(baked[1], shell))
+		_legs(from, from + share, node, span.legs)
+		var rest := _rest(from, share, i * 2 + half)
+		span.halves.append(node)
+		span.rests.append(rest)
+		var wreck := _solid("Wreck%d" % (half + 1), baked[0])
+		(wreck.get_child(0) as CollisionShape3D).disabled = true
+		span.add_child(wreck)
+		wreck.transform = rest
+		span.wrecks.append(wreck)
+		span.smashed.append(_across_the_way_down(rest, trough.line.tangent(from + share * 0.5), share))
+	var middle_view := _view(_baked.middles[i][1], shell)
+	middle_view.name = "Middle"
+	span.add_child(middle_view)
+	return span
+
+
+# Lying on the ground below, tipped over, following the slope it landed on.
+func _rest(from: float, length: float, seed_n: int) -> Transform3D:
+	var middle := trough.line.at(from + length * 0.5)
+	var along := trough.line.tangent(from + length * 0.5)
+	var flat := Vector3(along.x, 0.0, along.z).normalized()
+	var reach := flat * length * 0.42
+	var ahead: float = _ground.call(middle.x + reach.x, middle.z + reach.z)
+	var behind: float = _ground.call(middle.x - reach.x, middle.z - reach.z)
+	var way := 1.0 if seed_n % 2 == 0 else -1.0
+	var pitch := atan2(ahead - behind, reach.length() * 2.0) - asin(clampf(along.y, -1.0, 1.0))
+	var right := flat.cross(Vector3.UP).normalized()
+	var turn := Basis(Vector3.UP, WRECK_YAW * way) * Basis(right, pitch) * Basis(flat, WRECK_ROLL * way)
+	var floor_y := maxf((ahead + behind) * 0.5, _ground.call(middle.x, middle.z))
+	return Transform3D(turn, Vector3(middle.x, floor_y - 0.6, middle.z))
+
+
+# A half that would lie across the second ride goes to pieces instead, so the way down is never walled off.
+func _across_the_way_down(rest: Transform3D, along: Vector3, length: float) -> bool:
+	for i in 5:
+		var p := rest.origin + rest.basis * along * length * (i * 0.25 - 0.5)
+		if absf(trough.ground_line.locate(p).y) < TroughRide.GROUND_HALF_M + trough.radius:
+			return true
+	return false
+
+
+func _legs(from: float, to: float, view_parent: Node3D, body: StaticBody3D) -> void:
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	var beams: Array[Transform3D] = []
+	for bent in trough.bents(from, to, BENT_EVERY_M):
+		var at: Vector3 = bent[0]
+		var side: Vector3 = bent[1]
+		var foot_y: float = _ground.call(at.x, at.z)
+		var tall := at.y - foot_y
+		if tall < 1.5:
+			continue
+		for way: float in [-1.0, 1.0]:
+			var top := at + side * way * 5.2 + Vector3.UP * 1.1
+			var foot := at + side * way * (5.2 + tall * LEG_SPLAY)
+			foot.y = float(_ground.call(foot.x, foot.z)) - 0.5
+			var beam := _beam(foot, top, LEG_M)
+			beams.append(beam)
+			var shape := BoxShape3D.new()
+			shape.size = Vector3(LEG_M, foot.distance_to(top), LEG_M)
+			var holder := _holder(shape)
+			body.add_child(holder)
+			holder.transform = beam.orthonormalized()
+			var low := at + side * -way * (5.2 + tall * LEG_SPLAY)
+			low.y = foot_y + 0.5
+			beams.append(_beam(low, top + Vector3.DOWN * 2.0, 0.35))
+		beams.append(_beam(at - side * 7.0 + Vector3.DOWN * 0.4, at + side * 7.0 + Vector3.DOWN * 0.4, 0.7))
+	if beams.is_empty():
+		return
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = box
+	multi.instance_count = beams.size()
+	for i in beams.size():
+		multi.set_instance_transform(i, view_parent.transform.affine_inverse() * beams[i])
+	var view := MultiMeshInstance3D.new()
+	view.name = "Trestle"
+	view.multimesh = multi
+	var material := StandardMaterial3D.new()
+	material.albedo_color = TIMBER
+	material.roughness = 0.9
+	view.material_override = material
+	view_parent.add_child(view)
+
+
+static func _beam(a: Vector3, b: Vector3, thick: float) -> Transform3D:
+	var up := (b - a).normalized()
+	var across := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
+	return Transform3D(Basis(across * thick, b - a, across.cross(up) * thick), (a + b) * 0.5)
+
+
+# The way back to the mouth for a ball that fell: a plank ramp from the top of the hollow's lift.
+func _build_return() -> void:
+	for i in range(1, trough.return_points.size()):
+		var a: Vector3 = trough.return_points[i - 1]
+		var b: Vector3 = trough.return_points[i]
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(trough.return_width, 0.6, a.distance_to(b) + 0.5)
+		var body := _solid("ReturnRamp%d" % i, shape)
+		body.transform = Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) * 0.5 + Vector3.DOWN * 0.3)
+		var box := BoxMesh.new()
+		box.size = shape.size
+		var material := StandardMaterial3D.new()
+		material.albedo_color = DECK
+		body.add_child(_view(box, material))
+		add_child(body)
+
+
+func settle() -> void:
+	pass
+
+
+# Whether the ball is where the ride starts. Nothing starts while the last water is still running out.
+func starts(ball: Vector3) -> bool:
+	return ready_to_ride() and model.phase == TroughRide.DRY and model.enters(ball)
+
+
+# The ride pushes the ball from its own step, so Activities adds nothing.
+func shove(_ball: Vector3, _velocity: Vector3) -> Vector3:
+	return Vector3.ZERO
+
+
+func show_live(_live: bool, _pulse: float) -> void:
+	pass
+
+
+# Along the fast water, a little way ahead.
+func lead_point(ball: Vector3, ahead: float) -> Vector3:
+	var over := model.line()
+	var speed: float = _ctx.player.state.velocity.length()
+	var at := over.locate(ball)
+	# Beside the mouth, or already past it on the outside: back round to the front.
+	if not model.on_ground_line and at.x > trough.mouth_m - 4.0 and at.x < trough.mouth_m + MISSED_M and absf(at.y) > trough.inside_half(at.x):
+		return over.at(trough.mouth_m - ROUND_M)
+	var d := at.x + minf(ahead, clampf(speed * RIDE_LEAD_S, RIDE_LEAD_M.x, RIDE_LEAD_M.y))
+	if model.on_ground_line or d < trough.mouth_m + trough.mouth_len_m:
+		return over.at(d)
+	return trough.on_wall(d, trough.lean(d))
+
+
+# Which way a rider holds the stick to climb to the fast water and stay there, or zero for a ball outside the walls.
+# The bot rides by this; the game never does.
+func ride_wish(ball: Vector3) -> Vector3:
+	var over := model.line()
+	var at := over.locate(ball)
+	if not model.on_ground_line and (at.x < trough.mouth_m or absf(at.y) > maxf(trough.inside_half(at.x), trough.radius + trough.flat) or at.z < -1.0):
+		return Vector3.ZERO
+	var velocity: Vector3 = _ctx.player.state.velocity
+	var along := over.tangent(at.x)
+	var side := over.side(at.x)
+	var turn := clampf(-at.y * 0.12, -1.0, 1.0)
+	if not model.on_ground_line and at.x > trough.mouth_m + trough.mouth_len_m:
+		var angle := trough.angle_of(at)
+		var climb := velocity.dot(side * cos(angle) + Vector3.UP * sin(angle)) / trough.radius
+		turn = clampf((trough.lean(at.x + velocity.length() * RIDE_LOOK_S) - angle) * 2.0 - climb * 0.4, -1.0, 1.0)
+	return along.rotated(Vector3.UP, -turn * RIDE_TURN)
+
+
+func next_gate_point() -> Vector3:
+	var i: int = clampi(model.next_gate, 0, model.gates.size() - 1)
+	return Vector3(model.gates[i].x, model.gate_heights[i], model.gates[i].y)
+
+
+func _physics_process(delta: float) -> void:
+	if _task != -1:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		_attach()
+	if _deck == null:
+		return
+	_step_falls(delta)
+	var ball: Vector3 = _ctx.player.ball_position()
+	if model.phase == TroughRide.RUNNING:
+		var velocity: Vector3 = _ctx.player.state.velocity
+		_ctx.player.add_external_accel(EventDirector.never_brake(model.push(ball, velocity), velocity))
+		# Activities stops asking once the ride is decided. The water still has to run out.
+		if model.finished():
+			model.step(delta, ball, velocity)
+	if model.phase != TroughRide.DRY:
+		var dropped := model.drop_span(delta, ball)
+		if dropped >= 0:
+			_drop(dropped)
+	if model.over() and not model.fallen.has(0):
+		_recock += delta
+		if _recock >= RECOCK_S:
+			_recock = 0.0
+			model.ready_again()
+
+
+func _process(_delta: float) -> void:
+	for i in _water_views.size():
+		var live := model.phase == TroughRide.RUNNING and (i == 1) == model.on_ground_line
+		_water_views[i].material_override.set_shader_parameter("front_m", model.front if live else -1.0)
+
+
+func _drop(i: int) -> void:
+	var span := _spans[i]
+	span.falling = 0.0
+	span.deck.disabled = true
+	for child in span.legs.get_children():
+		(child as CollisionShape3D).disabled = true
+	(span.get_node("Middle") as Node3D).visible = false
+	var reach := trough.spans[i]
+	var middle := trough.line.at((reach.x + reach.y) * 0.5)
+	_ctx.events.world_fact.emit("trestle_landed", middle)
+
+
+func _step_falls(delta: float) -> void:
+	for span in _spans:
+		if span.falling < 0.0:
+			continue
+		span.falling += delta
+		var moving := false
+		for half in 2:
+			var node := span.halves[half]
+			var late := span.falling - half * 0.28
+			if late <= 0.0:
+				moving = true
+				continue
+			var from := trough.line.at(_half_middle(_spans.find(span), half))
+			var rest := span.rests[half]
+			var height := maxf(from.y - rest.origin.y, 0.1)
+			var share := clampf(0.5 * FALL_GRAVITY * late * late / height, 0.0, 1.0)
+			node.transform = Transform3D(Basis.IDENTITY.slerp(rest.basis, share * share), from.lerp(rest.origin, share))
+			if share < 1.0:
+				moving = true
+			elif node.visible and (span.wrecks[half].get_child(0) as CollisionShape3D).disabled:
+				(span.wrecks[half].get_child(0) as CollisionShape3D).disabled = span.smashed[half]
+				node.visible = not span.smashed[half]
+				_ctx.events.world_fact.emit("wall_crumbled", rest.origin + Vector3.UP * 2.0)
+		if not moving:
+			span.falling = -1.0
+
+
+func _half_middle(i: int, half: int) -> float:
+	var reach := trough.spans[i]
+	var share := (reach.y - reach.x) * WRECK_SHARE
+	return reach.x + share * 0.5 if half == 0 else reach.y - share * 0.5

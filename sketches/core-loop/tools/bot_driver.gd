@@ -21,7 +21,6 @@ const BotLoops := preload("res://tools/bot_loops.gd")
 
 
 const POLICIES := ["skipper", "completionist", "random", "camper", "hold_fire", "tap_fire", "traversal", "orbit", "terrain"]
-const GATE_HUNT := 140.0
 const PROFILES := {"brawler": "completionist", "camper": "camper", "skipper": "skipper"}
 const CAMP_RANGE := 30.0
 const CAMP_NEAR := 12.0
@@ -174,6 +173,7 @@ const CAP_REACH := 2.6
 const ACTIVITY_SECONDS := 40.0
 const SURGE_SECONDS := 80.0
 const SURGE_LEAD_M := 18.0
+const TROUGH_NEAR_M := 60.0
 const SURGE_GATE_AIM_M := 35.0
 const SURGE_RUNUP_M := 14.0
 const FIND_SECONDS := 60.0
@@ -763,23 +763,9 @@ func _stage_cap() -> float:
 
 
 func _lock_held_s() -> float:
-	var lock_at = _note.get("lock_s")
-	var engaged = _note.get("warden_engaged_s")
-	if lock_at == null and engaged == null:
-		return 0.0
-	var gate = game.flow.get("gate")
-	if gate == null:
-		return 0.0
-	var held := 0.0
-	if lock_at != null:
-		var unlock_at = _note.get("unlock_s")
-		var until := float(unlock_at) if unlock_at != null else float(game.run.stage_time)
-		held += clampf(until - float(lock_at), 0.0, float(gate.lock_row().get("max_s", 0.0)))
-	if engaged != null and gate.has_gate():
-		var open_at = _note.get("gate_open_s")
-		var until := float(open_at) if open_at != null else float(game.run.stage_time)
-		held += clampf(until - float(engaged), 0.0, float(gate.gate_row().get("max_s", 0.0)))
-	return held
+	var start = _note.get("lock_s")
+	var end = _note.get("unlock_s")
+	return float(end) - float(start) if start != null and end != null else 0.0
 
 
 static func fight_start_of(note: Dictionary):
@@ -1364,14 +1350,7 @@ func _gate_foe() -> Node3D:
 		_note_set("lock_s", snappedf(game.run.stage_time, 0.01))
 	if not gate.lock_active() and _note.get("lock_s") != null and _note.get("unlock_s") == null:
 		_note_set("unlock_s", snappedf(game.run.stage_time, 0.01))
-	if gate.has_gate() and not gate.locked() and _note.get("gate_open_s") == null:
-		_note_set("gate_open_s", snappedf(game.run.stage_time, 0.01))
-	var ball: Vector3 = game.player.ball_position()
-	if gate.lock_active():
-		return gate.foe_for(ball)
-	if gate.locked() and game.flow.engaged():
-		return gate.foe_for(ball, GATE_HUNT)
-	return null
+	return gate.yard_crew(game.player.shown_position())
 
 
 func _traverse(delta: float) -> void:
@@ -1801,14 +1780,23 @@ func _activity_goal(delta: float) -> bool:
 				_goal = "activity surge_run gate %d" % course.model.next_gate
 				var gate: Vector3 = course.next_gate_point()
 				var close := Vector2(gate.x - ball.x, gate.z - ball.z).length() < SURGE_GATE_AIM_M
-				_act(gate if close else course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+				if course.has_method("ride_wish"):
+					_ride_trough(course, ball, delta)
+				else:
+					_act(gate if close else course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+			elif s.started and course.has_method("ready_to_ride"):
+				_goal = "activity surge_run ride in"
+				_ride_trough(course, ball, delta)
 			elif s.started:
 				_goal = "activity surge_run head"
 				var head: Vector2 = course.model.route.points[0] - course.model.route.tangent(0.0) * SURGE_RUNUP_M
 				_act(Vector3(head.x, ball.y, head.y), _nearest_enemy(), delta)
 			else:
 				_goal = "activity surge_run ring"
-				_act(_approach(s, ball), _nearest_enemy(), delta)
+				if course.has_method("ready_to_ride") and _flat(ball, s.global_position) < TROUGH_NEAR_M:
+					_act(course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+				else:
+					_act(_approach(s, ball), _nearest_enemy(), delta)
 		"hauler_bounty":
 			if s.brute != null and is_instance_valid(s.brute) and not s.brute.is_dead():
 				_goal = "activity %s fight" % s.id
@@ -1822,6 +1810,13 @@ func _activity_goal(delta: float) -> bool:
 			_activity = ""
 			return false
 	return true
+
+
+func _ride_trough(course, ball: Vector3, delta: float) -> void:
+	_act(course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+	var wish: Vector3 = course.ride_wish(ball)
+	if wish != Vector3.ZERO:
+		source.hold["move"] = _world_to_stick(wish)
 
 
 func _site_has_authored_pack(s) -> bool:

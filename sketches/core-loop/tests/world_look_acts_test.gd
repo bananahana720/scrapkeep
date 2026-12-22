@@ -438,7 +438,7 @@ func _night_masts() -> void:
 			bad.append([row, fails.map(func(f): return f.rule)])
 	_t.check("every night floodlight mast passes the park prop placement rules as a tall prop", bad.is_empty() and floods.at.size() >= 10,
 		str(bad))
-	var on_line: Vector2 = Vector2(-150, -690)
+	var on_line: Vector2 = Vector2(128, -450)
 	_t.check("planted: a mast stood on the run's spawn fails the placement rules",
 		not ParkProps.check_one(mast_instance(on_line, world["ground"], floods), c).is_empty())
 
