@@ -1,7 +1,6 @@
 extends Node
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
-const DamageRule := preload("res://src/core/damage_rule.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
@@ -792,7 +791,7 @@ func _tug(ball: Vector3, magnet_at: Vector3) -> void:
 
 # What one of his blows does to the ball, never costing it speed.
 func shove_ball(kind: String, dv: Vector3) -> void:
-	_shove_ball(kind, DamageRule.shove(ctx.player.state.velocity, dv))
+	_shove_ball(kind, dv)
 
 
 # Keep Engine.time_scale transitions from skewing knockback (dividing by _delta during hit-stop scales by 1/HIT_STOP_SCALE).
@@ -807,10 +806,7 @@ func _shove_ball(kind: String, dv: Vector3, interrupts := true) -> void:
 	var kit = ctx.player.get("kit")
 	if kit != null and (bool(kit.get("mounted")) or float(kit.get("plant_time")) > 0.0):
 		return
-	if body.has_method("set_velocity_now"):
-		body.set_velocity_now(ctx.player.state.velocity + dv)
-	elif body is RigidBody3D:
-		body.apply_central_impulse(dv * body.mass)
+	ctx.player.shove(dv)
 
 
 func _drip(c: Dictionary) -> void:

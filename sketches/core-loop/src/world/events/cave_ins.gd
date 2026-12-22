@@ -164,9 +164,7 @@ func _hit_ball() -> void:
 	var ball: Vector3 = player.ball_position()
 	var taken: int = world.ctx.run.lose_scrap(DAMAGE, ball, "cave_in")
 	if taken < DAMAGE:
-		var velocity: Vector3 = player.state.velocity
-		velocity.y = maxf(velocity.y, LIFT_MPS)
-		player.set_velocity_now(velocity, "cave_in")
+		player.shove(Vector3.UP * maxf(0.0, LIFT_MPS - player.state.velocity.y))
 
 
 func release() -> void:
