@@ -32,10 +32,10 @@ const MATERIAL_SURFACES := {
 	},
 	3: {
 		"canvas": {"source": "w3", "kind": "canvas", "keep_vcol": true},
-		"deck": {"source": "w3", "kind": "ash_planks", "keep_vcol": true},
-		"ash_spar": {"source": "w3", "kind": "ash_spar", "keep_vcol": true},
-		"ash_beam": {"source": "w3", "kind": "ash_beam", "keep_vcol": true},
-		"ash_planks": {"source": "w3", "kind": "ash_planks", "keep_vcol": true},
+		"deck": {"source": "w3", "kind": "ash_planks", "keep_vcol": true, "grain": "plank"},
+		"ash_spar": {"source": "w3", "kind": "ash_spar", "keep_vcol": true, "grain": "vertical"},
+		"ash_beam": {"source": "w3", "kind": "ash_beam", "keep_vcol": true, "grain": "horizontal"},
+		"ash_planks": {"source": "w3", "kind": "ash_planks", "keep_vcol": true, "grain": "plank"},
 		"rope": {"source": "w3", "kind": "tarred_rope", "keep_vcol": true},
 		"tarred_rope": {"source": "w3", "kind": "tarred_rope", "keep_vcol": true},
 		"net": {"source": "w3", "kind": "net", "keep_vcol": true},
@@ -43,6 +43,9 @@ const MATERIAL_SURFACES := {
 		"cast_bronze": {"source": "w3", "kind": "cast_bronze", "keep_vcol": true},
 		"lamp": {"source": "lamp"},
 		"lightning": {"source": "lamp"},
+		"glass": {"source": "w3", "kind": "glass", "keep_vcol": true},
+		"dye": {"source": "w3", "kind": "dye", "keep_vcol": true},
+		"scorch": {"source": "w3", "kind": "scorch", "keep_vcol": true},
 	},
 }
 

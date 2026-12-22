@@ -684,6 +684,33 @@ test("L36 catches wood grain running across an elongated post or beam", () => {
     analyzeGlb(goodBeam, "assets/models/world_two/good_beam.glb", { grainMap }).findings,
     [],
   );
+
+  const w3GrainMap = {
+    ...grainMap,
+    3: { ash_spar: "vertical", ash_beam: "horizontal" },
+  };
+  const badW3Post = makeGlbWithMaterials({
+    nodes: [{ name: "WrongW3Post", mesh: 0 }],
+    meshes: [{ name: "WrongW3Post", ...makeBox(0, 0, 0, 1, 4, 1), material: 0 }],
+    materials: [{ name: "ash_beam" }],
+  });
+  assert.deepEqual(
+    analyzeGlb(badW3Post, "assets/models/world_three/bad_post.glb", {
+      grainMap: w3GrainMap,
+    }).findings.map((f) => f.rule),
+    ["L36"],
+  );
+  const goodW3Post = makeGlbWithMaterials({
+    nodes: [{ name: "GoodW3Post", mesh: 0 }],
+    meshes: [{ name: "GoodW3Post", ...makeBox(0, 0, 0, 1, 4, 1), material: 0 }],
+    materials: [{ name: "ash_spar" }],
+  });
+  assert.deepEqual(
+    analyzeGlb(goodW3Post, "assets/models/world_three/good_post.glb", {
+      grainMap: w3GrainMap,
+    }).findings,
+    [],
+  );
 });
 
 test("L37 catches backfaces seen from a registry inside point", () => {
