@@ -715,6 +715,7 @@ test("the baseline silences listed offenders and shrinks only", () => {
     L19: {},
     L20: {},
     L26: {},
+    L39: {},
   });
 });
 
