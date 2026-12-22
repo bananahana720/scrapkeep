@@ -19,7 +19,7 @@ const T := preload("res://tests/support/t.gd")
 # 2. AttackBudget + 0.2 s inter-warning gap compliance (all secondaries go through counter.gd).
 # 3. swatter Overhead Sky-Spank (0.75 s tell when jumping Primary / hovering < 7 m) -> air-slam
 #    springboard (+16 m/s launch) + gear stun; grounded fast ball is never hit.
-# 4. boom_tender Buoy Flail Throw (a short tell when >= 2 floats burst) -> cruise-ram return
+# 4. boom_tender Buoy Flail Throw (0.90 s tell when >= 2 floats burst) -> cruise-ram return
 #    knocks out Tender for double scrap (10 vs 5).
 # 5. netcaster Snap-Trap Ceiling Drop (0.80 s tell when camping grounded > 1.5 s under active net)
 #    -> smash/boost Conductive Tear triggers 10 m EMP arc stripping nearby Linker/Brute/Jolt/jam.
@@ -81,7 +81,8 @@ func _step_until(pred: Callable, max_frames := 360) -> bool:
 func _test_tell_floors() -> void:
 	_t.check("swatter SKY_WARN >= 0.60 s (0.75 s)", Swatter.SKY_WARN >= 0.60 and is_equal_approx(Swatter.SKY_WARN, 0.75),
 		"SKY_WARN=%.2f" % Swatter.SKY_WARN)
-	_t.check("boom_tender BUOY_WARN is the park machines' shortest mark", BoomTender.BUOY_WARN >= 0.60 and is_equal_approx(BoomTender.BUOY_WARN, TelegraphRecord.SHORT_WARN),
+	_t.check("boom_tender BUOY_WARN is the park machines' shortest mark, 0.90 s", BoomTender.BUOY_WARN >= 0.60
+		and is_equal_approx(BoomTender.BUOY_WARN, 0.90) and is_equal_approx(BoomTender.BUOY_WARN, TelegraphRecord.SHORT_WARN),
 		"BUOY_WARN=%.2f" % BoomTender.BUOY_WARN)
 	_t.check("netcaster DROP_WARN >= 0.60 s (0.80 s)", Netcaster.DROP_WARN >= 0.60 and is_equal_approx(Netcaster.DROP_WARN, 0.80),
 		"DROP_WARN=%.2f" % Netcaster.DROP_WARN)
