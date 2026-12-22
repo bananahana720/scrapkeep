@@ -136,7 +136,7 @@ func _open_sky(park: Dictionary) -> Array:
 		var at := ParkMap.place_of(park, id)
 		if ground.call(at.x, at.y) < float(park["air"]["net_y"]) + 10.0:
 			out.append("%s stands at %.1f, too near the net" % [id, ground.call(at.x, at.y)])
-	for gap in [Vector2(0, -545), Vector2(0, -300), Vector2(0, 230), Vector2(-205, -30), Vector2(185, -30)]:
+	for gap in [Vector2(0, -545), Vector2(0, -300), Vector2(0, 230), Vector2(-187, -30), Vector2(185, -30)]:
 		if ground.call(gap.x, gap.y) >= float(park["air"]["net_y"]):
 			out.append("ground at %s, where the sky should be open" % gap)
 	return out

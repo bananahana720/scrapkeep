@@ -53,9 +53,10 @@ func _run() -> void:
 	var sink_park = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_sinkhole.json"))
 	var sink_graph = GraphLoader.read("res://assets/park/park_sinkhole/graph.bin")
 	var sink_holes := FileAccess.get_file_as_bytes("res://assets/park/park_sinkhole/holes.bin")
-	var outside_err := _check_point("planted_outside", Vector2(-600, -700), sink_park, sink_graph, sink_holes)
+	var sink_ground := ParkGround.ground("park_sinkhole")
+	var outside_err := _check_point("planted_outside", Vector2(-600, -700), sink_park, sink_graph, sink_holes, sink_ground)
 	t.check("plant: a buried/outside site fails", not outside_err.is_empty(), outside_err)
-	var rim_err := _check_point("planted_buried_rim", Vector2(0, -730), sink_park, sink_graph, sink_holes)
+	var rim_err := _check_point("planted_buried_rim", Vector2(0, -730), sink_park, sink_graph, sink_holes, sink_ground)
 	t.check("plant: a site buried under rim_wall_north fails", not rim_err.is_empty(), rim_err)
 
 	quit(t.verdict())
@@ -131,6 +132,8 @@ func _audit_park(map_id: String) -> Array[String]:
 		rows[String(row["id"])] = row
 	for table in ["event_rows", "home_rows"]:
 		for row in park.get(table, []):
+			if row.get("kind") == "cave_in":
+				continue  # the event digs the hole its site is
 			if not rows.has(String(row["site"])):
 				out.append("%s %s names no park row: %s" % [table, row["id"], row["site"]])
 				continue
@@ -171,14 +174,15 @@ func _audit_park(map_id: String) -> Array[String]:
 			elif map_id == "park_sinkhole" and wid == "sinkhole_cone_ward":
 				out.append("ward:%s references missing site %s" % [wid, w["site"]])
 
+	var ground := ParkGround.ground(map_id)
 	for item in sites:
-		var err := _check_point(item[0], item[1], park, graph, holes)
+		var err := _check_point(item[0], item[1], park, graph, holes, ground)
 		if not err.is_empty():
 			out.append(err)
 	return out
 
 
-func _check_point(label: String, at: Vector2, park: Dictionary, graph, holes: PackedByteArray) -> String:
+func _check_point(label: String, at: Vector2, park: Dictionary, graph, holes: PackedByteArray, ground: Callable) -> String:
 	var pr: Array = park["play_rect"]
 	var rect := Rect2(float(pr[0]), float(pr[1]), float(pr[2]), float(pr[3]))
 	if not rect.has_point(at):
@@ -189,7 +193,8 @@ func _check_point(label: String, at: Vector2, park: Dictionary, graph, holes: Pa
 		return "%s at %s is outside terrain grid" % [label, at]
 	if holes[cz * CELLS + cx] != 0:
 		return "%s at %s sits on a hole cell" % [label, at]
-	var node: int = graph.nearest(Vector3(at.x, 0.0, at.y))
+	# Asked at the ground's own height: beside a cliff the nearest node to height 0 is the one at its foot.
+	var node: int = graph.nearest(Vector3(at.x, float(ground.call(at.x, at.y)), at.y))
 	if node < 0:
 		return "%s at %s has no graph node" % [label, at]
 	var np: Vector3 = graph.position(node)

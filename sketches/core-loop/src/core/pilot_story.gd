@@ -984,7 +984,7 @@ const PATCH_TRAIL := {
 		"spots": {
 			"park_islands": [
 				{"site": "tram_halt", "at": [-56, -470], "face": [1, 0],
-					"call": "Voided the Tender's service plan. Check the back corner of the tram halt."},
+					"call": "Voided the Tender's service plan. Check the tram halt's back corner."},
 				{"site": "loom_deck", "at": [126, -40], "face": [-1, 0],
 					"call": "Tender's stopped. Dish is on the loom deck's east edge."},
 			],

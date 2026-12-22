@@ -566,14 +566,15 @@ func _check_long_stamped(kit: Dictionary) -> void:
 	var pit_tall := _first_low([], pgrid, kit, pc, pit["ground"], 5.0)
 	_t.check("planted: a 5 m (tall) prop inside the unlisted pit bowl passes every rule", not pit_tall.is_empty(), "%d candidates" % pgrid.size())
 
-	# A narrow long stamped bank blocks: islands' 46 m mooring_bank_1.
+	# A narrow long stamped drop blocks: islands' 46 m mooring_bank_1, planted here as a step face.
 	var stepw := ParkProps.world_for("park_islands")
-	var stepmap = stepw["map"]
+	var stepmap = _copy(stepw["map"])
 	var step := _park_row(stepmap, "mooring_bank_1")
+	step["element"] = "drop"
 	var stepc := ParkProps.context(stepmap, stepw["ground"], stepw["stage"])
 	# mooring_mesa (a sky_island, always blocking) lies under the bank, so the control lists it: the bank is then the only blocker.
 	stepc.use_ground_rows(["mooring_mesa"])
-	_t.check("islands mooring_bank_1 is a narrow long stamped bank in the context", not step.is_empty() and step["element"] == "bank" and stepc.stamped.any(func(r: Dictionary) -> bool: return r["id"] == "mooring_bank_1"))
+	_t.check("planted: islands' mooring_bank_1 is a narrow long stamped drop in the context", not step.is_empty() and stepc.stamped.any(func(r: Dictionary) -> bool: return r["id"] == "mooring_bank_1"))
 	var in_step := _first_low(["keepout"], _row_grid(step, 6, 4), kit, stepc, stepw["ground"], low, func(inst: Dictionary) -> bool:
 		return _blocked_by(stepc, inst, "mooring_bank_1"))
 	_t.check("planted: a 0.8 m prop inside unlisted mooring_bank_1 (mooring_mesa listed), clear of lines and capsules, fails keepout from that row alone", not in_step.is_empty())
@@ -626,13 +627,18 @@ func _blocked_by(c, inst: Dictionary, id: String) -> bool:
 	return full != "" and rest == "" and full == "built row " + id
 
 
-# A copy of the map in which park row `id` is the site of a home.
-func _homed(map, id: String):
+func _copy(map):
 	var copy := ParkMap.new()
 	copy.park = map.park.duplicate(true)
 	copy.play_rect = map.play_rect
 	copy.spawn = map.spawn
 	copy.landmark = map.landmark
+	return copy
+
+
+# A copy of the map in which park row `id` is the site of a home.
+func _homed(map, id: String):
+	var copy = _copy(map)
 	_park_row(copy, id)["home"] = "planted_home"
 	copy.park["home_rows"].append((copy.park["home_rows"][0] as Dictionary).merged({"id": "planted_home", "site": id}, true))
 	return copy

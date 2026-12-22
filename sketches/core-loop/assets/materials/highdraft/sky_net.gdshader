@@ -3,12 +3,12 @@ render_mode cull_disabled, depth_draw_opaque;
 
 // A rope net over open sky. Fine cord close by, the heavy carrying ropes all the way out.
 uniform vec4 cord : source_color = vec4(0.86, 0.80, 0.68, 1.0);
-uniform vec4 carrier : source_color = vec4(0.55, 0.36, 0.20, 1.0);
+uniform vec4 carrier : source_color = vec4(0.74, 0.52, 0.32, 1.0);
 uniform vec4 flash : source_color = vec4(1.0, 0.93, 0.74, 1.0);
 uniform float cord_step = 4.0;
-uniform float cord_width = 0.34;
+uniform float cord_width = 0.16;
 uniform float carrier_step = 32.0;
-uniform float carrier_width = 1.1;
+uniform float carrier_width = 0.45;
 // World X/Z, how far the net is pushed down there, and how wide the dent is.
 uniform vec4 dent = vec4(0.0, 0.0, 0.0, 46.0);
 
