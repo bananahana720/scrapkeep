@@ -1981,8 +1981,8 @@
    "id": "survey_station_112",
    "template": "survey_station",
    "at": [
-    68,
-    242
+    66,
+    270
    ],
    "yaw_deg": 55,
    "near": "the_eye: A survey crew's tent"
@@ -2331,7 +2331,7 @@
    "id": "keeper_bunting_altar",
    "template": "keeper_bunting",
    "at": [
-    168,
+    175,
     232
    ],
    "yaw_deg": 72,
@@ -2439,8 +2439,8 @@
   },
   {
    "at": [
-    165,
-    -26
+    171,
+    -60
    ],
    "id": "crew_camp_canal_8",
    "near": "headrace_bank_east: a camp over the second drop",
@@ -2450,7 +2450,7 @@
   {
    "at": [
     88,
-    -20
+    -56
    ],
    "id": "tool_wall_canal_9",
    "near": "headrace_bank_west: a works wall over the canal",
@@ -2544,5 +2544,5 @@
   ],
   "seed": 11
  },
- "pin": 1465776704
+ "pin": 1313875502
 }

@@ -5,9 +5,9 @@
   {"id": "headrace_lower", "polygon": [[105, -90], [280, -90], [280, 110], [105, 110]], "purpose": "fight", "verbs": ["shoot", "jump"], "why": "The crew waits at the second drop, with the top of the dam behind them."},
   {"id": "corkscrew_slot", "polygon": [[-60, -240], [105, -240], [105, 110], [-60, 110]], "purpose": "route", "verbs": ["jump"], "why": "The step gives you one clean landing between the walls, until the flood comes."},
   {"id": "the_eye", "polygon": [[-155, 110], [105, 110], [105, 230], [-155, 230]], "purpose": "hub", "verbs": ["jump"], "why": "The chute splits at the old stone eye."},
-  {"id": "canal_lip", "polygon": [[105, 110], [280, 110], [280, 230], [105, 230]], "purpose": "route", "verbs": ["dash"], "why": "The canal ends here, and the whole face of the dam opens."},
+  {"id": "canal_lip", "polygon": [[105, 110], [195, 110], [195, 230], [105, 230]], "purpose": "route", "verbs": ["dash"], "why": "The canal ends here, and the whole face of the dam opens."},
   {"id": "west_rim", "polygon": [[-340, 230], [-75, 230], [-75, 550], [-340, 550]], "purpose": "reward", "verbs": ["roll", "shoot"], "why": "The canyon edge runs clear above the gun ledge, with a cache at the far end."},
-  {"id": "east_rim", "polygon": [[75, 230], [370, 230], [370, 310], [75, 310]], "purpose": "route", "verbs": ["roll"], "why": "The outside bank lets you keep the turn above the gorge."},
+  {"id": "east_rim", "polygon": [[75, 230], [195, 230], [195, 110], [370, 110], [370, 310], [75, 310]], "purpose": "route", "verbs": ["roll"], "why": "The outside bank lets you keep the turn above the gorge."},
   {"id": "river_canyon", "polygon": [[-75, 230], [75, 230], [75, 500], [-75, 500]], "purpose": "fight", "verbs": ["jump"], "why": "The apron kicker puts you above the yard."},
   {"id": "east_bench_canal", "polygon": [[75, 310], [290, 310], [290, 500], [75, 500]], "purpose": "route", "verbs": ["jump"], "why": "The haul grade climbs out beside the canal lips."},
   {"id": "dam_toe", "polygon": [[-75, 500], [250, 500], [250, 710], [-210, 710], [-210, 550], [-75, 550]], "purpose": "landmark", "verbs": ["roll"], "why": "The face starts here. Take the ramp at full roll."}

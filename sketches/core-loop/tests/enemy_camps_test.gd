@@ -375,7 +375,7 @@ func _test_reinforce_and_pressure() -> void:
 	var max_p_new := 0.0
 	var map_id := "park_dam"
 	var def: Dictionary = ParkDefs.of(1)
-	var pos := Vector2(128.0, -90.0) # up the canal from the chasers' camp (in HOME_WINDOW)
+	var pos := Vector2(128.0, -149.0) # up the canal from the chasers' camp (in HOME_WINDOW)
 	var fwd := Vector2(0.0, 1.0)
 	for s in seeds:
 		var d_base := Director.new(s)

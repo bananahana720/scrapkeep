@@ -261,6 +261,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_rows(out, park, "ring_rows", RING_FIELDS)
 	if park.has("far_rooms"):
 		_fields(out, "park", park, {"far_rooms": "b"})
+	if park.has("outer_places"):
+		_fields(out, "park", park, {"outer_places": "n"})
 	if park.has("rib_detour_m"):
 		_fields(out, "park", park, {"rib_detour_m": "n"})
 	if park.has("wear_rows"):

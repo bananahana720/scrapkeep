@@ -17,7 +17,7 @@ const BallState := preload("res://src/movement/ball_state.gd")
 
 # The complete unmodified layout of run seeds 0..3 on each park's own graph and room library.
 const GOLDEN := {
-	1: "18ea51f8e1aa05b720853959c05ab36f5b1fe5bcd206548a47f52448dff2e14b",
+	1: "1e75a5df94386ddce8ebfabfa30782cf9dce3710ece58dcebdb165bd24359ca3",
 	2: "01492139965d94f66008f984f1d79d5861eb6e4256b04d5e7f24587e4df397df",
 	3: "35bdbf99a64ac3852159ea1b2edd480216e47cd492f1c34350d98310b761d6d5",
 	4: "df067ac8cc2dd4773e546026d00c314e3ac7be3afcd149480af0281f9780c91b",
@@ -207,7 +207,7 @@ func _draws(stage: int) -> void:
 			price_ok = price_ok and drawn.metrics.remaining_credits >= 0 and spent + drawn.metrics.remaining_credits == drawn.metrics.initial_credits
 			for cache in drawn.vertical_caches:
 				reachable = reachable and (graph.flags(cache.node) & Graph.LINE) == 0 and cache.from_line >= 16.0 and cache.from_line <= 42.0 and cache.hook.y > cache.at3.y
-			cap_ok = cap_ok and count == Modifier.slots(row, stage, authored) and count + authored <= Modifier.CAP
+			cap_ok = cap_ok and count == Modifier.slots_in(map, row, stage) and count + authored <= Modifier.CAP
 			var cached = Run.new()
 			cached.stage = stage
 			cached.run_seed = s
@@ -230,9 +230,9 @@ func _draws(stage: int) -> void:
 	t.check(label + ": only rooms that fit consume credit", price_ok)
 	t.check(label + ": adding supplies keeps every room and cache and adds a destination", ordered)
 	t.check(label + ": caches stand off the road within hook range", reachable)
-	if Modifier.slots(_row("surplus"), stage, authored) > Modifier.base_slots(stage, authored):
+	if Modifier.slots_in(map, _row("surplus"), stage) > Modifier.base_slots(stage, authored):
 		t.check(label + ": Surplus Yard draws more pockets", counts.surplus > counts.base, "%d against %d over %d seeds" % [counts.surplus, counts.base, DRAW_SEEDS])
-	if Modifier.slots(_row("lean"), stage, authored) < Modifier.base_slots(stage, authored):
+	if Modifier.slots_in(map, _row("lean"), stage) < Modifier.base_slots(stage, authored):
 		t.check(label + ": Lean Haul draws fewer pockets", counts.lean < counts.base, "%d against %d" % [counts.lean, counts.base])
 	if Modifier.has_far_rooms(map):
 		t.check(label + ": Far Haul pockets sit only on the farthest anchors", far_ok and far_n > 0, "%d pockets, %d far anchors of %d" % [far_n, far_set.size(), prepared.anchors.size()])
