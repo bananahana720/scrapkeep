@@ -7,12 +7,13 @@ extends SceneTree
 # (e) of two machines met in one tick the nearer one throws, whichever row comes first;
 # (f) a ball at rest beside a machine, or leaving it, is let alone, and no machine throws slower than it was hit;
 # (g) a boost from 0.15 s before the touch to 0.1 s after it throws farther and along the aim; one outside that,
-#     or one of many in a row, changes nothing.
+#     or one of many in a row, changes nothing. Only the first machine of a line turns that aim toward the next one.
 # PLANT --plant-shut -> (b) the bin asks for more hits than the line has
 # PLANT --plant-deaf -> (g) the boost key never reaches the machine
 
 const T := preload("res://tests/support/t.gd")
 const ThrowLine := preload("res://src/world/throw_line.gd")
+const ThrowPlayer := preload("res://tests/support/throw_player.gd")
 const ThrowMachines := preload("res://src/world/throw_machines.gd")
 
 const G := 26.0
@@ -74,8 +75,8 @@ func _line(row: Dictionary) -> ThrowLine:
 # aiming at the machine after it.
 func _fly(line: ThrowLine, rate: int) -> Array:
 	var dt := 1.0 / rate
-	var ball := Vector3(111.0, 1.0, 100.0)
-	var velocity := Vector3(sin(deg_to_rad(-26.5)), 0.0, cos(deg_to_rad(-26.5))) * 26.0
+	var ball := Vector3(ThrowPlayer.ROAD.x, 1.0, ThrowPlayer.ROAD.y)
+	var velocity := Vector3(sin(deg_to_rad(ThrowPlayer.ROAD_DEG)), 0.0, cos(deg_to_rad(ThrowPlayer.ROAD_DEG))) * 26.0
 	var out := []
 	var all: Array = line.machines.machines
 	var pressed_for := -1
@@ -135,8 +136,12 @@ func _speeds() -> void:
 
 
 # One ball square on the first machine at 26 m/s, the keys pressed at these moments before (+) or after (-) the touch.
-func _hit(row: Dictionary, presses: Array, aim: Vector3) -> Dictionary:
+# `after` hits went before it.
+func _hit(row: Dictionary, presses: Array, aim: Vector3, after := 1) -> Dictionary:
 	var line := _line(row)
+	for k in after:
+		var other := deg_to_rad(float(row["machines"][k + 1]["face_deg"]))
+		line.step(1.0 / 90.0, line.machines.strike_point(k + 1), Vector3(sin(other), 0.0, cos(other)) * -20.0)
 	var first: Dictionary = row["machines"][0]
 	var face := deg_to_rad(float(first["face_deg"]))
 	var out := Vector3(sin(face), 0.0, cos(face))
@@ -164,6 +169,12 @@ func _timing(row: Dictionary) -> void:
 		var hit := _flat(_hit(row, [at], aim))
 		_t.check("a boost %+.2f s from the touch throws along the aim, and farther" % at,
 			hit.angle_to(aim) < 0.01 and hit.length() > plain.length() + 3.0, "%.1f deg off, %.1f against %.1f m/s" % [rad_to_deg(hit.angle_to(aim)), hit.length(), plain.length()])
+	var next := _line(row)
+	var way: Vector3 = next.machines.strike_point(1) - next.machines.strike_point(0)
+	next.queue_free()
+	var keys := way.normalized().rotated(Vector3.UP, deg_to_rad(20.0))
+	var first := _flat(_hit(row, [0.03], keys, 0))
+	_t.check("the first machine helps the aim along", rad_to_deg(first.angle_to(way)) > 9.0 and rad_to_deg(first.angle_to(way)) < 13.0, "%.1f of 20 deg left" % rad_to_deg(first.angle_to(way)))
 	for presses in [[0.25], [-0.15], range(12).map(func(i): return 0.9 - i * 0.1)]:
 		var hit := _hit(row, presses, aim)
 		_t.check("a boost at %s is no timing and costs nothing" % str(presses.slice(0, 2)), not hit["timed"] and absf(_flat(hit).length() - plain.length()) < 0.1)

@@ -11,8 +11,11 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const SKIN := 0.06
 const BEND_SHARE := 0.45
 const BEND_MAX := deg_to_rad(24.0)
-# How much of that bend the first, second, third and every later hit of a line gets: the end is the player's.
-const HELP := [1.0, 1.0, 0.5, 0.0]
+# How much of that bend the first, second, third and every later hit of a line gets. The first ball in comes from
+# anywhere, so it gets the most; the end is the player's.
+const HELP := [1.3, 1.0, 0.5, 0.0]
+# The same for the aim of a timed hit: keys alone point only every 45 degrees, so the first machine helps there too.
+const AIM_HELP := [1.0, 0.0, 0.0, 0.0]
 const EARLY_S := 0.15
 const LATE_S := 0.1
 # A press sooner than this after the last one is mashing, and mashing is no timing.
@@ -80,8 +83,9 @@ func step(delta: float, ball: Vector3, velocity: Vector3, aim := Vector3.ZERO, p
 		elif pressed and _press_counts:
 			_press_counts = false
 			var again: Dictionary = _late["hit"].duplicate()
+			var from: Dictionary = _late["machine"]
 			_late = {}
-			again.merge(timed_velocity(velocity, again["normal"], aim, again["velocity"].y), true)
+			again.merge(timed_velocity(velocity, again["normal"], _helped(aim, ball, again["level"], from), again["velocity"].y), true)
 			again["late"] = true
 			again["at"] = ball
 			return again
@@ -106,11 +110,28 @@ func step(delta: float, ball: Vector3, velocity: Vector3, aim := Vector3.ZERO, p
 	out["timed"] = _press_counts and _pressed_ago + float(best["t"]) <= EARLY_S + 0.0001
 	if out["timed"]:
 		_press_counts = false
-		out.merge(timed_velocity(velocity, best["normal"], aim, out["velocity"].y, Vector2(out["velocity"].x, out["velocity"].z).length()), true)
+		out.merge(timed_velocity(velocity, best["normal"], _helped(aim, met, level, m), out["velocity"].y, Vector2(out["velocity"].x, out["velocity"].z).length()), true)
 	chain += 1
 	_chain_left = CHAIN_S
 	out.merge({"id": m["row"]["id"], "kind": m["row"]["kind"], "level": level, "chain": chain, "at": ball, "normal": best["normal"]})
-	_late = {} if out["timed"] else {"left": LATE_S, "hit": out}
+	_late = {} if out["timed"] else {"left": LATE_S, "hit": out, "machine": m}
+	return out
+
+
+func _helped(aim: Vector3, ball: Vector3, level: int, m: Dictionary) -> Vector3:
+	var flat := Vector3(aim.x, 0.0, aim.z)
+	if AIM_HELP[level] <= 0.0 or flat.length() < 0.01:
+		return aim
+	return flat.rotated(Vector3.UP, _nearest(flat, ball, _aims(m))["bend"] * AIM_HELP[level] * help)
+
+
+# Of all aims the one this heading has to turn least for: where it is, how far off, and the turn a machine gives.
+static func _nearest(heading: Vector3, ball: Vector3, aims: Array[Vector3]) -> Dictionary:
+	var out := {"aim": Vector3.INF, "off": 0.0, "bend": 0.0}
+	for at in aims:
+		var turn := heading.signed_angle_to(Vector3(at.x - ball.x, 0.0, at.z - ball.z), Vector3.UP)
+		if absf(turn) <= AIM_REACH and (out["aim"] == Vector3.INF or absf(turn) < absf(out["off"])):
+			out = {"aim": at, "off": turn, "bend": clampf(turn * BEND_SHARE, -BEND_MAX, BEND_MAX)}
 	return out
 
 
@@ -209,20 +230,12 @@ static func throw_velocity(velocity: Vector3, normal: Vector3, ball: Vector3, le
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var free := flat.bounce(normal).normalized() if flat.length() > 0.5 else normal
 	var speed := maxf(velocity.length() + gain(velocity.length()), FLOOR_SPEEDS[level])
-	var bend := 0.0
-	var off := 0.0
-	var aim := Vector3.INF
-	for at in aims:
-		var to := Vector3(at.x - ball.x, 0.0, at.z - ball.z)
-		var turn := free.signed_angle_to(to, Vector3.UP)
-		if absf(turn) <= AIM_REACH and (aim == Vector3.INF or absf(turn) < absf(off)):
-			aim = at
-			off = turn
-	if aim != Vector3.INF:
-		bend = clampf(off * BEND_SHARE, -BEND_MAX, BEND_MAX) * share
+	var to := _nearest(free, ball, aims)
+	var aim: Vector3 = to["aim"]
+	var bend: float = to["bend"] * share
 	var heading := free.rotated(Vector3.UP, bend)
 	var lift := LIFT_MIN
 	if aim != Vector3.INF:
 		var far := Vector2(aim.x - ball.x, aim.z - ball.z).length()
 		lift = clampf(arc * g * 0.5 * far / speed, LIFT_MIN, LIFT_MAX)
-	return {"velocity": heading * speed + Vector3.UP * lift, "free": free, "bend": bend, "off": off, "aim": aim}
+	return {"velocity": heading * speed + Vector3.UP * lift, "free": free, "bend": bend, "off": to["off"], "aim": aim}

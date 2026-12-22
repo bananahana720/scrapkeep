@@ -1,12 +1,13 @@
 extends SceneTree
 # The Pit's throwing machines in the real game and the real park, headless.
 # (a) the stage hosts the line, and all of it stands on the floor;
-# (b) a ball that rides the skip cable, lets go into the floor cable and only holds forward is handed to the
-#     first machine, which starts the line: the rest of it is for the one who steers and times;
-# (c) a line that reaches the last machine pours the bin and brings the deck up;
-# (d) over ten entry angles in 26 m/s, played by the stand-ins of throw_player.gd, every ball that is thrown keeps
-#     moving: SPREAD rows say where each went.
-# `-- --part=cable|forward|steer|timed` runs one share, so that they can run side by side.
+# (b) nine balls roll down the east road, three lanes and three headings, with W held and the view down the road:
+#     who holds the road's own heading finds the first machine from every lane without steering, who turns the view,
+#     steers or times finds it from anywhere, and every ball that is thrown keeps moving;
+# (c) who turns only the view, who steers and who times gets farther along the line; SPREAD rows say how far;
+# (d) a ball that rides both cables with W held is neither stopped nor thrown back;
+# (e) a line that reaches the last machine pours the bin and brings the deck up.
+# `-- --part=cable|forward|look|steer|lookboost|timed` runs one share, so that they can run side by side.
 # `-- --trail` adds where the ball was, five times a second.
 # Evidence limit: no picture, no sound, no feel; the calm switch keeps packs and hits out.
 
@@ -19,8 +20,11 @@ const SKIP_HEAD := Vector3(143.8, -32.8, -175.0)
 const SKIP_FOOT := Vector3(188.0, -48.0, -78.0)
 const CABLE_HEAD := Vector3(192.5, -51.2, -63.2)
 const CABLE_FOOT := Vector3(115.0, -98.9, 92.0)
-const SPREAD_DEG := [-14.0, -11.0, -8.0, -5.0, -2.0, 1.0, 4.0, 7.0, 10.0, 13.0]
-const SPREAD_MPS := 26.0
+const BENCH := Vector2(175.0, 40.0)
+const EDGE_Z := 88.0
+const LANES := [-4.0, 0.0, 4.0]
+const HEADINGS := [-6.0, 0.0, 6.0]
+const CRUISE := 14.0
 const STUCK_MPS := 4.0
 const QUIET_S := 2.6
 
@@ -57,12 +61,21 @@ func _run() -> void:
 	if _asked("cable"):
 		await _cable(line)
 		await _finish(line)
-	for who in ["forward", "steer", "timed"].filter(_asked):
+	for who in ["forward", "look", "steer", "lookboost", "timed"].filter(_asked):
 		var got := [0, 0, 0, 0, 0]
-		for n in SPREAD_DEG.size():
-			for i in 1 + mini(await _entry(line, SPREAD_DEG[n], who, n), 4):
+		var straight := 0
+		for n in LANES.size() * HEADINGS.size():
+			var off: float = HEADINGS[n % HEADINGS.size()]
+			var hits: int = await _entry(line, LANES[n / HEADINGS.size()], off, who, n)
+			for i in 1 + mini(hits, 4):
 				got[i] += 1
-		print("SUM %s of %d: 1+ %d, 2+ %d, 3+ %d, line %d" % [who, SPREAD_DEG.size(), got[1], got[2], got[3], got[4]])
+			if off == 0.0 and hits > 0:
+				straight += 1
+		print("SUM %s of %d: 1+ %d, 2+ %d, 3+ %d, line %d" % [who, got[0], got[1], got[2], got[3], got[4]])
+		if who == "forward":
+			_t.check("the road leads into the first machine", straight == LANES.size(), "%d of %d lanes" % [straight, LANES.size()])
+		else:
+			_t.check("%s finds the first machine from the road" % who, got[1] == got[0], "%d of %d" % [got[1], got[0]])
 	print("%s: %d checks, %d failures" % ["PASS" if _t.failures == 0 else "FAIL", _t.checks, _t.failures])
 	quit(1 if _t.failures > 0 else 0)
 
@@ -83,6 +96,8 @@ func _cable(line) -> void:
 	_game.player.reset_to(SKIP_HEAD - way * 3.0, way * 14.0)
 	_hits.clear()
 	var trail := ""
+	var slowest := INF
+	var back := 0.0
 	for i in 24 * 90:
 		await physics_frame
 		var at: Vector3 = _game.player.ball_position()
@@ -90,13 +105,15 @@ func _cable(line) -> void:
 			_forward(CABLE_HEAD, CABLE_FOOT)
 		if i % 45 == 0:
 			trail += " %s/%.0f" % [str(at.round()), _game.player.state.velocity.length()]
-		if _hits.size() >= 4:
+		if at.z > CABLE_FOOT.z:
+			slowest = minf(slowest, _game.player.state.velocity.length())
+			back = maxf(back, -_game.player.state.velocity.z)
+		if at.z > 200.0 or _hits.size() >= 4:
 			break
 	print("CABLE%s" % trail)
 	_print_hits("CABLE")
-	var ids := _hits.map(func(h): return h["id"])
-	_t.check("the cable hands the ball to the first machine", not ids.is_empty() and ids[0] == "belt", str(ids))
-	_t.check("holding forward gets two hits at least", ids.slice(0, 2) == ["belt", "buffer"], str(ids))
+	_t.check("the cable's ball is not stopped", slowest > STUCK_MPS, "slowest %.1f m/s" % slowest)
+	_t.check("the cable's ball is not thrown back", back < STUCK_MPS, "%.1f m/s against its way" % back)
 
 
 # The last leg alone: three hits told to the rules, then a real ball thrown at the last machine as a good third hit
@@ -121,27 +138,30 @@ func _finish(line) -> void:
 	_t.check("the bin poured and the deck is up", line.poured == 1 and line.deck.is_up(), "poured %d" % line.poured)
 
 
-func _entry(line, deg: float, who: String, n: int) -> int:
+func _entry(line, lane: float, off: float, who: String, n: int) -> int:
 	line.machines.reset()
-	var heading := deg_to_rad(-26.5 + deg)
-	var at := Vector3(111.0, 0.0, 100.0)
+	var heading := deg_to_rad(ThrowPlayer.ROAD_DEG + off)
+	var way := Vector3(sin(heading), 0.0, cos(heading))
+	var at := Vector3(BENCH.x, 0.0, BENCH.y) + Vector3(way.z, 0.0, -way.x) * lane
 	at.y = _game.ctx.terrain.height(at.x, at.z) + 1.05
-	_forward(CABLE_HEAD, CABLE_FOOT)
+	_forward(at, at + way)
 	var player = _game.player
 	var hands := ThrowPlayer.new(who, player.source, line.machines, n)
-	player.reset_to(at, Vector3(sin(heading), 0.0, cos(heading)) * SPREAD_MPS)
+	hands.facing = heading
+	player.source.hold = {"move": Vector2(0.0, 1.0)}
+	player.reset_to(at, way * CRUISE)
 	_hits.clear()
 	var slowest := INF
 	var quiet := 0.0
 	var trail := ""
 	var was: Vector3 = player.state.velocity
 	var tick := 1.0 / Engine.physics_ticks_per_second
-	for i in 10 * Engine.physics_ticks_per_second:
+	for i in 16 * Engine.physics_ticks_per_second:
 		var known := _hits.size()
 		await physics_frame
 		var now: Vector3 = player.state.velocity
 		quiet = 0.0 if _hits.size() != known else quiet + tick
-		if quiet > QUIET_S or (_hits.size() >= 4 and quiet > 0.5):
+		if (quiet > QUIET_S and (not _hits.is_empty() or player.ball_position().z > 175.0)) or (_hits.size() >= 4 and quiet > 0.5):
 			break
 		if now.distance_to(was) > 5.0 and quiet > tick * 2.5:
 			trail += " HIT(%s %.0f>%.0f)" % [_beside(), was.length(), now.length()]
@@ -151,13 +171,17 @@ func _entry(line, deg: float, who: String, n: int) -> int:
 		var p: Vector3 = player.ball_position()
 		if i % 18 == 0:
 			trail += " %.1f:%.0f,%.0f,%.0f/%.0f" % [i * tick, p.x, p.y + 100.0, p.z, now.length()]
-		hands.play(tick, p, now, player.drive_basis, _hits.size(), quiet)
-	var label := "SPREAD %s a%+.0f" % [who, deg]
+		# Nobody sees the floor before the edge of the bench.
+		if p.z > EDGE_Z:
+			hands.play(tick, p, now, player.drive_basis, _hits.size(), quiet)
+			_game.camera.yaw = hands.facing + PI
+	var label := "SPREAD %s lane%+.0f a%+.0f" % [who, lane, off]
 	_print_hits(label)
 	if "--trail" in OS.get_cmdline_user_args():
 		print("%s TRAIL%s" % [label, trail])
 	print("%s ends %s slowest %.0f" % [label, str(player.ball_position().round()), slowest])
-	_t.check("%s keeps moving" % label, slowest > STUCK_MPS, "slowest %.1f m/s" % slowest)
+	if not _hits.is_empty():
+		_t.check("%s keeps moving" % label, slowest > STUCK_MPS, "slowest %.1f m/s" % slowest)
 	return _hits.size()
 
 

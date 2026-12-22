@@ -2,17 +2,29 @@ extends RefCounted
 # Stand-ins that play a line of throwing machines through the keys alone:
 #   none     no key at all
 #   forward  holds W and never turns
-#   steer    turns toward the next machine 0.2 s after each hit
+#   steer    pushes toward the next machine 0.2 to 0.4 s after each hit, up to 6 degrees beside it
 #   timed    steers, and boosts around each touch, 0.12 s early to 0.08 s late, aiming up to 4 degrees off
 #   mash     steers, and hammers the boost key all the way
+#   look     holds W and turns only the view, toward the next machine: a first player with a mouse
+#   lookboost  the same, and boosts on each touch with the view already on the machine after it
 
 const Machines := preload("res://src/world/throw_machines.gd")
 
+# The foot of the east road, where the ruts run out onto the floor, and the way they point.
+const ROAD := Vector2(142.85, 100.0)
+const ROAD_DEG := -28.2
 const REACT_S := 0.2
+const REACTS := [0.2, 0.35, 0.25, 0.4, 0.3]
+const STEER_OFF := [-6.0, 3.0, 0.0, 6.0, -3.0]
 const LEADS := [0.12, 0.05, 0.0, -0.05, -0.08]
 const AIM_OFF := [-4.0, 2.0, 0.0, 3.0, -2.0]
 const MASH_EVERY_S := 0.25
+const TURN_RATE := deg_to_rad(300.0)
+const LOOK_AHEAD_S := 0.4
 const AFTER_LAST := Vector3(0.0, 0.0, 255.0)
+
+# Which way the view points, as a heading: atan2(x, z). Only the two that look change it.
+var facing := 0.0
 
 var _who: String
 var _source
@@ -35,10 +47,16 @@ func _init(who: String, source, machines: Machines, n: int) -> void:
 func play(tick: float, at: Vector3, v: Vector3, basis: Basis, hits: int, quiet: float) -> void:
 	if _who in ["none", "forward"]:
 		return
+	if _who in ["look", "lookboost"]:
+		_look(tick, at, v, hits, quiet)
+		return
 	var last_row := _machines.machines.size()
 	var k := mini(hits, last_row)
 	var since := quiet if hits > 0 else INF
-	var way := _toward(at, v, _spot(k)) if since > REACT_S else Vector3.ZERO
+	var way := Vector3.ZERO
+	if since > REACTS[(_n + 2 * k) % REACTS.size()]:
+		var beside := deg_to_rad(STEER_OFF[(_n + k) % STEER_OFF.size()])
+		way = _toward(at, v, at + (_spot(k) - at).rotated(Vector3.UP, beside))
 	if _who == "timed":
 		# Around the touch the keys point where the ball shall go next.
 		var lead: float = LEADS[(_n + k) % LEADS.size()]
@@ -62,6 +80,21 @@ func play(tick: float, at: Vector3, v: Vector3, basis: Basis, hits: int, quiet: 
 	if way != Vector3.ZERO:
 		var local: Vector3 = basis.inverse() * way
 		_source.hold = {"move": Vector2(local.x, -local.z).normalized()}
+
+
+func _look(tick: float, at: Vector3, v: Vector3, hits: int, quiet: float) -> void:
+	var last_row := _machines.machines.size()
+	var k := mini(hits, last_row)
+	if hits > 0 and quiet < REACT_S:
+		return
+	if _who == "lookboost" and k < last_row:
+		if _pressed_for < k and _due(k, at, v, 0.05):
+			_source.press = {"shift_pressed": true}
+			_pressed_for = k
+		if _due(k, at, v, LOOK_AHEAD_S):
+			k += 1
+	var to := _spot(k) - at
+	facing = rotate_toward(facing, atan2(to.x, to.z), TURN_RATE * tick)
 
 
 func _spot(k: int) -> Vector3:

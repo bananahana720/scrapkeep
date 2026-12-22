@@ -1,7 +1,7 @@
 extends SceneTree
 # The real PlayerBall against the Pit's throwing machines on a flat floor, played by the stand-ins of throw_player.gd.
-# (a) at 26 m/s over 15 entry angles: everybody gets two hits, and the whole line goes to the one who plays:
-#     forward < steer < timed, with the bounds in GOAL, and no machine turns the fourth throw;
+# (a) from the foot of the road over 15 entry angles: everybody gets two hits, and the whole line goes to the one who plays:
+#     forward < look, forward < steer < timed, with the bounds in GOAL, and no machine turns the fourth throw;
 # (b) no throw leaves the ball slower than it came, whoever plays and however badly timed.
 # `--part=goal|60|90|120|weight|nohelp|mash` runs one share, `--rows=<file>` another layout.
 # PLANT --plant-help -> (a) every hit gets the full help, the fourth throw too
@@ -15,10 +15,9 @@ const Machines := preload("res://src/world/throw_machines.gd")
 const T := preload("res://tests/support/t.gd")
 const ThrowPlayer := preload("res://tests/support/throw_player.gd")
 
-const START := Vector2(111.0, 100.0)
-const HEADING_DEG := -26.5
-const GOAL_MPS := 26.0
-const GOAL := {"two": 14, "forward": 4, "steer": 6, "timed": 12}
+# What a ball has when it leaves the road.
+const GOAL_MPS := 17.0
+const GOAL := {"two": 14, "forward": 4, "look": 3, "steer": 6, "timed": 12}
 const FEW := [-12.0, -6.0, 0.0, 6.0, 12.0]
 const MASSES := {"light": 3.0, "game": 6.0, "heavy": 24.0}
 const RUN_S := 9.0
@@ -34,6 +33,8 @@ var _rows: Array
 var _least := {}
 var _last_bend := 0.0
 var _part := ""
+var _start := ThrowPlayer.ROAD
+var _heading := ThrowPlayer.ROAD_DEG
 
 
 func _initialize() -> void:
@@ -47,6 +48,10 @@ func _run() -> void:
 			_part = arg.trim_prefix("--part=")
 		elif arg.begins_with("--rows="):
 			file = arg.trim_prefix("--rows=")
+		elif arg.begins_with("--from="):
+			var from := arg.trim_prefix("--from=").split_floats(",")
+			_start = Vector2(from[0], from[1])
+			_heading = from[2]
 	_rows = JSON.parse_string(FileAccess.get_file_as_string(file))["throw_rows"][0]["machines"]
 	_world = Node3D.new()
 	root.add_child(_world)
@@ -70,17 +75,18 @@ func _run() -> void:
 	var wide := range(-14, 15, 2)
 	if _asked("goal"):
 		var got := {}
-		for who in ["forward", "steer", "timed"]:
+		for who in ["forward", "look", "steer", "timed"]:
 			got[who] = await _table(90, "game", who, [GOAL_MPS], wide)
 			_t.check("two hits for %s" % who, got[who][2] >= GOAL["two"], "%d of 15" % got[who][2])
 		_t.check("holding W seldom finishes", got["forward"][4] <= GOAL["forward"], "%d of 15" % got["forward"][4])
+		_t.check("turning only the view finishes some", got["look"][4] >= GOAL["look"] and got["look"][4] > got["forward"][4], "%d of 15" % got["look"][4])
 		_t.check("steering finishes more", got["steer"][4] >= GOAL["steer"] and got["steer"][4] > got["forward"][4], "%d of 15" % got["steer"][4])
 		_t.check("timing finishes most", got["timed"][4] >= GOAL["timed"] and got["timed"][4] > got["steer"][4], "%d of 15" % got["timed"][4])
 		_t.check("the fourth throw is the player's alone", _last_bend < 0.001, "bent by up to %.1f deg" % rad_to_deg(_last_bend))
 	for rate in [60, 90, 120]:
 		if _asked(str(rate)):
 			for who in ["none", "forward", "steer", "timed"]:
-				await _table(rate, "game", who, [14.0, 26.0, 35.0], FEW)
+				await _table(rate, "game", who, [14.0, 17.0, 26.0], FEW)
 	if _asked("weight"):
 		for mass in ["light", "heavy"]:
 			for who in ["forward", "steer", "timed"]:
@@ -130,14 +136,15 @@ func _table(rate: int, mass: String, who: String, speeds: Array, angles: Array) 
 	return reached
 
 
-# The entry angle turns the ball's line about the point where the cable lets go.
+# The entry angle turns the ball's line about the point where the road runs out.
 func _shot(speed: float, angle: float, who: String, n: int) -> Array:
 	_machines.reset()
-	var heading := deg_to_rad(HEADING_DEG + angle)
-	var look := deg_to_rad(HEADING_DEG)
+	var heading := deg_to_rad(_heading + angle)
+	var look := deg_to_rad(_heading)
 	_player.drive_basis = Basis.looking_at(Vector3(sin(look), 0.0, cos(look)))
 	var hands := ThrowPlayer.new(who, _source, _machines, n)
-	_player.reset_to(Vector3(START.x, 1.0, START.y), Vector3(sin(heading), 0.0, cos(heading)) * speed)
+	hands.facing = look
+	_player.reset_to(Vector3(_start.x, 1.0, _start.y), Vector3(sin(heading), 0.0, cos(heading)) * speed)
 	await physics_frame
 	var hits := []
 	var quiet := 0.0
@@ -164,5 +171,6 @@ func _shot(speed: float, angle: float, who: String, n: int) -> Array:
 		elif quiet > QUIET_S or (hits.size() >= 4 and quiet > 0.2):
 			break
 		hands.play(tick, at, v, _player.drive_basis, hits.size(), quiet)
+		_player.drive_basis = Basis.looking_at(Vector3(sin(hands.facing), 0.0, cos(hands.facing)))
 		await physics_frame
 	return hits
