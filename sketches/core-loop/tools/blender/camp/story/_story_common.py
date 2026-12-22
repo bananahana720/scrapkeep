@@ -41,6 +41,7 @@ MAT_DEF = {
     "cast_iron":      ((0.16, 0.16, 0.18), 0.52, 0.74),
     "clock_glass":    ((0.86, 0.88, 0.86), 0.10, 0.00),
     "card_stock":     ((0.80, 0.72, 0.56), 0.90, 0.00),
+    "card_face":      ((0.80, 0.72, 0.56), 0.90, 0.00),
     "wood_board":     ((0.42, 0.35, 0.28), 0.86, 0.00),
     "canvas_cloth":   ((0.64, 0.56, 0.43), 0.94, 0.00),
     "clay_brick":     ((0.52, 0.25, 0.17), 0.88, 0.00),
@@ -142,12 +143,13 @@ class Builder:
         )), ln
 
     def box(self, slot, size_g, center_g, rot_g=(0.0, 0.0, 0.0), ch=0.0, wear=(0.12, 0.0, 0.14)):
-        res = bmesh.ops.create_cube(self.bm, size=1.0, matrix=self._mtx(center_g, rot_g, size_g))
-        faces = list({f for v in res["verts"] for f in v.link_faces})
+        before = set(self.bm.faces)
+        bmesh.ops.create_cube(self.bm, size=1.0, matrix=self._mtx(center_g, rot_g, size_g))
+        faces = [f for f in self.bm.faces if f not in before]
         if ch > 0.0:
             edges = list({e for f in faces for e in f.edges})
-            bev = bmesh.ops.bevel(self.bm, geom=edges, offset=ch, segments=1, affect="EDGES", clamp_overlap=True)
-            faces = list({f for f in faces if f.is_valid} | set(bev.get("faces", [])))
+            bmesh.ops.bevel(self.bm, geom=edges, offset=ch, segments=1, affect="EDGES", clamp_overlap=True)
+            faces = [f for f in self.bm.faces if f not in before]
         self._paint(faces, slot, wear)
         return faces
 
@@ -195,21 +197,33 @@ class Builder:
         return faces
 
     def swept_tube(self, slot, pts_g, radius=0.004, segs=8, closed=False, wear=(0.08, 0.0, 0.10)):
+        """Sweep circular cross-section along pts_g with parallel-transported frame (zero twist/pinch!)."""
         rings = []
         n = len(pts_g)
+        tangents = []
+        for i in range(n):
+            if closed:
+                t = (Vector(pts_g[(i + 1) % n]) - Vector(pts_g[(i - 1) % n]))
+            elif i == 0:
+                t = Vector(pts_g[1]) - Vector(pts_g[0])
+            elif i == n - 1:
+                t = Vector(pts_g[-1]) - Vector(pts_g[-2])
+            else:
+                t = Vector(pts_g[i + 1]) - Vector(pts_g[i - 1])
+            tangents.append(t.normalized() if t.length > 1e-6 else Vector((0, 1, 0)))
+
+        t0 = tangents[0]
+        uh = Vector((0, 0, 1)) if abs(t0.z) < 0.90 else Vector((1, 0, 0))
+        u = t0.cross(uh).normalized()
+        v = t0.cross(u).normalized()
         for i, pg in enumerate(pts_g):
             p = Vector(pg) - self.origin
-            if closed:
-                t = (Vector(pts_g[(i + 1) % n]) - Vector(pts_g[(i - 1) % n])).normalized()
-            elif i == 0:
-                t = (Vector(pts_g[1]) - Vector(pts_g[0])).normalized()
-            elif i == n - 1:
-                t = (Vector(pts_g[-1]) - Vector(pts_g[-2])).normalized()
-            else:
-                t = (Vector(pts_g[i + 1]) - Vector(pts_g[i - 1])).normalized()
-            uh = Vector((0, 1, 0)) if abs(t.y) < 0.92 else Vector((1, 0, 0))
-            u = t.cross(uh).normalized()
-            v = t.cross(u).normalized()
+            ti = tangents[i]
+            if i > 0:
+                tp = tangents[i - 1]
+                q = tp.rotation_difference(ti)
+                u = (q @ u).normalized()
+                v = ti.cross(u).normalized()
             ring = [self.bm.verts.new(g(*(p + (u * math.cos(k * math.tau / segs) + v * math.sin(k * math.tau / segs)) * radius)))
                     for k in range(segs)]
             rings.append(ring)
@@ -228,8 +242,100 @@ class Builder:
         self._paint(faces, slot, wear)
         return faces
 
+    def corrugated_sheet_with_hole(self, slot, width, height, thick, hole_r=0.030, hole_xy=(0.0, 0.0),
+                                   amp=0.008, freq=52.0, nx=26, ny=18, rim_slot=None, uv_scale=2.6):
+        """True regular-grid corrugated sheet along X with ONE clean cylindrical through-hole (zero starburst!)."""
+        hw, hh = width * 0.5, height * 0.5
+        hx, hy = hole_xy
+        ht = thick * 0.5
+
+        def zw(x):
+            return amp * math.sin(x * freq)
+
+        # Build front & back regular grid vertices, snapping vertices inside hole_r outward onto the circle!
+        fgrid = [[None] * (ny + 1) for _ in range(nx + 1)]
+        bgrid = [[None] * (ny + 1) for _ in range(nx + 1)]
+        skip = set()
+        for i in range(nx):
+            for j in range(ny):
+                cx = -hw + (i + 0.5) * width / nx
+                cy = -hh + (j + 0.5) * height / ny
+                if math.hypot(cx - hx, cy - hy) < hole_r * 1.15:
+                    skip.add((i, j))
+
+        # Collect cell boundary loop around skipped hole cells
+        used_verts = {}
+        def get_fb(i, j):
+            if (i, j) in used_verts:
+                return used_verts[(i, j)]
+            px = -hw + i * width / nx
+            py = -hh + j * height / ny
+            # Check if vertex sits on boundary between skipped & kept cells
+            in_skip = sum(1 for di in (-1, 0) for dj in (-1, 0)
+                          if 0 <= i + di < nx and 0 <= j + dj < ny and (i + di, j + dj) in skip)
+            in_kept = sum(1 for di in (-1, 0) for dj in (-1, 0)
+                          if 0 <= i + di < nx and 0 <= j + dj < ny and (i + di, j + dj) not in skip)
+            if in_skip > 0 and in_kept > 0:
+                dx, dy = px - hx, py - hy
+                dl = max(1e-6, math.hypot(dx, dy))
+                px, py = hx + (dx / dl) * hole_r, hy + (dy / dl) * hole_r
+            wv = zw(px)
+            vf = self.bm.verts.new(g(*(Vector((px, py, ht + wv)) - self.origin)))
+            vb = self.bm.verts.new(g(*(Vector((px, py, -ht + wv)) - self.origin)))
+            used_verts[(i, j)] = (vf, vb)
+            fgrid[i][j] = vf
+            bgrid[i][j] = vb
+            return (vf, vb)
+
+        faces_main, faces_rim = [], []
+        edge_count = {}
+        def add_edge(a, b):
+            key = (min(a, b), max(a, b))
+            edge_count[key] = edge_count.get(key, []) + [(a, b)]
+
+        for i in range(nx):
+            for j in range(ny):
+                if (i, j) in skip:
+                    continue
+                vf00, vb00 = get_fb(i, j)
+                vf10, vb10 = get_fb(i + 1, j)
+                vf11, vb11 = get_fb(i + 1, j + 1)
+                vf01, vb01 = get_fb(i, j + 1)
+                ff = self.bm.faces.new((vf00, vf10, vf11, vf01))
+                fb = self.bm.faces.new((vb01, vb11, vb10, vb00))
+                ff.smooth = True
+                fb.smooth = True
+                faces_main.append(ff)
+                faces_main.append(fb)
+                for a, b in (((i, j), (i + 1, j)), ((i + 1, j), (i + 1, j + 1)),
+                             ((i + 1, j + 1), (i, j + 1)), ((i, j + 1), (i, j))):
+                    add_edge(a, b)
+
+        for key, uses in edge_count.items():
+            if len(uses) != 1:
+                continue
+            a, b = uses[0]
+            fa, ba = used_verts[a]
+            fb, bb = used_verts[b]
+            is_outer = (a[0] in (0, nx) and b[0] in (0, nx)) or (a[1] in (0, ny) and b[1] in (0, ny))
+            fr = self.bm.faces.new((fb, fa, ba, bb))
+            if is_outer:
+                faces_main.append(fr)
+            else:
+                fr.smooth = True
+                faces_rim.append(fr)
+
+        for f in faces_main + faces_rim:
+            for lp in f.loops:
+                vb = lp.vert.co
+                lp[self.uv].uv = (vb.x * uv_scale + 0.5, vb.z * uv_scale + 0.5)
+        self._paint(faces_main, slot, (0.10, 0.0, 0.12))
+        self._paint(faces_rim, rim_slot or slot, (0.06, 0.0, 0.04))
+        return faces_main + faces_rim
+
     def plate_with_round_hole(self, slot, width, height, thick, hole_r=0.030, hole_xy=(0.0, 0.0),
-                              segs=24, wave_fn=None, center_g=(0.0, 0.0, 0.0), wear=(0.14, 0.0, 0.16), rim_slot=None):
+                              segs=24, wave_fn=None, center_g=(0.0, 0.0, 0.0), wear=(0.14, 0.0, 0.16), rim_slot=None,
+                              flat_wave_normals=False, rings=1, uv_scale=3.0):
         """True watertight rectangular slab in XY plane with ONE clean cylindrical through-hole!"""
         hw, hh = width * 0.5, height * 0.5
         hx, hy = hole_xy
@@ -238,36 +344,71 @@ class Builder:
 
         def outer_pt(ang):
             dx, dy = math.cos(ang), math.sin(ang)
-            sx = (hw / abs(dx)) if abs(dx) > 1e-6 else 1e9
-            sy = (hh / abs(dy)) if abs(dy) > 1e-6 else 1e9
+            sx = ((hw - hx) / dx) if dx > 1e-6 else ((-hw - hx) / dx if dx < -1e-6 else 1e9)
+            sy = ((hh - hy) / dy) if dy > 1e-6 else ((-hh - hy) / dy if dy < -1e-6 else 1e9)
             s = min(sx, sy)
-            return (dx * s, dy * s)
+            return (hx + dx * s, hy + dy * s)
 
         def dz(x, y):
             return wave_fn(x, y) if wave_fn is not None else 0.0
 
-        f_in, f_out, b_in, b_out = [], [], [], []
-        for k in range(segs):
-            a = k * math.tau / segs
-            ix, iy = hx + math.cos(a) * hole_r, hy + math.sin(a) * hole_r
-            ox, oy = outer_pt(a)
-            wi, wo = dz(ix, iy), dz(ox, oy)
-            f_in.append(self.bm.verts.new(g(*(Vector((cx + ix, cy + iy, cz + ht + wi)) - self.origin))))
-            f_out.append(self.bm.verts.new(g(*(Vector((cx + ox, cy + oy, cz + ht + wo)) - self.origin))))
-            b_in.append(self.bm.verts.new(g(*(Vector((cx + ix, cy + iy, cz - ht + wi)) - self.origin))))
-            b_out.append(self.bm.verts.new(g(*(Vector((cx + ox, cy + oy, cz - ht + wo)) - self.origin))))
+        # Pin all 4 exact rectangular corners so silhouette corners are never clipped!
+        base_angles = [k * math.tau / segs for k in range(segs)]
+        corner_angles = [
+            math.atan2(hh - hy, hw - hx) % math.tau,
+            math.atan2(hh - hy, -hw - hx) % math.tau,
+            math.atan2(-hh - hy, -hw - hx) % math.tau,
+            math.atan2(-hh - hy, hw - hx) % math.tau,
+        ]
+        angles = []
+        for a in sorted(base_angles + corner_angles):
+            if not angles or (a - angles[-1]) > 1e-3:
+                angles.append(a)
+        if len(angles) > 1 and (math.tau - (angles[-1] - angles[0])) < 1e-3:
+            angles.pop()
+        n_ang = len(angles)
+        n_rings = max(1, int(rings))
+
+        front_rings, back_rings = [], []
+        for r_idx in range(n_rings + 1):
+            t = r_idx / float(n_rings)
+            fr, br = [], []
+            for a in angles:
+                ix, iy = hx + math.cos(a) * hole_r, hy + math.sin(a) * hole_r
+                ox, oy = outer_pt(a)
+                px = ix + (ox - ix) * t
+                py = iy + (oy - iy) * t
+                wp = dz(px, py)
+                fr.append(self.bm.verts.new(g(*(Vector((cx + px, cy + py, cz + ht + wp)) - self.origin))))
+                br.append(self.bm.verts.new(g(*(Vector((cx + px, cy + py, cz - ht + wp)) - self.origin))))
+            front_rings.append(fr)
+            back_rings.append(br)
+
+        f_in, b_in = front_rings[0], back_rings[0]
+        f_out, b_out = front_rings[-1], back_rings[-1]
 
         faces_main, faces_rim = [], []
-        for k in range(segs):
-            kn = (k + 1) % segs
-            # Front ring face, back ring face, outer edge
-            faces_main.append(self.bm.faces.new((f_in[k], f_out[k], f_out[kn], f_in[kn])))
-            faces_main.append(self.bm.faces.new((b_in[kn], b_out[kn], b_out[k], b_in[k])))
+        for k in range(n_ang):
+            kn = (k + 1) % n_ang
+            for r_idx in range(n_rings):
+                fi0, fi1 = front_rings[r_idx], front_rings[r_idx + 1]
+                bi0, bi1 = back_rings[r_idx], back_rings[r_idx + 1]
+                ff = self.bm.faces.new((fi0[k], fi1[k], fi1[kn], fi0[kn]))
+                fb = self.bm.faces.new((bi0[kn], bi1[kn], bi1[k], bi0[k]))
+                ff.smooth = not flat_wave_normals
+                fb.smooth = not flat_wave_normals
+                faces_main.append(ff)
+                faces_main.append(fb)
             faces_main.append(self.bm.faces.new((f_out[k], b_out[k], b_out[kn], f_out[kn])))
-            # Clean inner cylindrical bore (the 6 cm hole!)
+            # Clean inner cylindrical bore
             fr = self.bm.faces.new((f_in[kn], b_in[kn], b_in[k], f_in[k]))
             fr.smooth = True
             faces_rim.append(fr)
+        # Clean planar UVs so wood/brick/canvas/enamel textures map crisply without stretching!
+        for f in faces_main + faces_rim:
+            for lp in f.loops:
+                vb = lp.vert.co
+                lp[self.uv].uv = (vb.x * uv_scale + 0.5, vb.z * uv_scale + 0.5)
         self._paint(faces_main, slot, wear)
         self._paint(faces_rim, rim_slot or slot, (0.06, 0.0, 0.04))
         return faces_main + faces_rim
@@ -287,8 +428,39 @@ class Builder:
         fc.material_index = self._slot(slot)
         return fc
 
-    def to_object(self, parent=None, image_map=None, alpha_map=None):
+    def box_uv(self, faces, scale=2.5):
+        """Simple clean triplanar UV projection on created faces so wood/enamel textures map crisply."""
+        self.bm.normal_update()
+        for f in faces:
+            n = f.normal
+            ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+            for lp in f.loops:
+                p = lp.vert.co
+                if ax >= ay and ax >= az:
+                    lp[self.uv].uv = (p.y * scale + 0.5, p.z * scale + 0.5)
+                elif ay >= ax and ay >= az:
+                    lp[self.uv].uv = (p.x * scale + 0.5, p.z * scale + 0.5)
+                else:
+                    lp[self.uv].uv = (p.x * scale + 0.5, p.y * scale + 0.5)
+
+    def to_object(self, parent=None, image_map=None, alpha_map=None, uv_scale=2.5):
         _fix_winding_bm(self.bm)
+        # Preserve explicit uv_quad UVs if already non-zero; auto-project zeroed boxes/cyls!
+        if image_map:
+            self.bm.normal_update()
+            for f in self.bm.faces:
+                slot = self.slots[f.material_index] if f.material_index < len(self.slots) else ""
+                if slot in image_map and all(lp[self.uv].uv.length < 1e-5 for lp in f.loops):
+                    n = f.normal
+                    ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+                    for lp in f.loops:
+                        p = lp.vert.co
+                        if ax >= ay and ax >= az:
+                            lp[self.uv].uv = (p.y * uv_scale + 0.5, p.z * uv_scale + 0.5)
+                        elif ay >= ax and ay >= az:
+                            lp[self.uv].uv = (p.x * uv_scale + 0.5, p.z * uv_scale + 0.5)
+                        else:
+                            lp[self.uv].uv = (p.x * uv_scale + 0.5, p.y * uv_scale + 0.5)
         mesh = bpy.data.meshes.new(self.name)
         self.bm.to_mesh(mesh)
         self.bm.free()

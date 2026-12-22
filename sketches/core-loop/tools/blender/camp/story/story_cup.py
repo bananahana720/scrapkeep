@@ -27,38 +27,39 @@ def build():
     root = sc.make_root("story_cup")
     b = sc.Builder("cup_body", (0.0, 0.0, 0.0))
 
-    # Hollow lathe profile: outer wall -> thick rolled rim -> inner wall -> floor!
+    # Hollow lathe profile: outer wall -> smooth rolled rim -> inner wall -> floor (36 segs, zero jagged lip!)
     prof = [
         (0.001, 0.000),
         (0.044, 0.000),
         (0.047, 0.006),
         (0.048, 0.048),
-        (0.050, 0.098),
-        (0.054, 0.105),
-        (0.052, 0.111),
-        (0.047, 0.111),
-        (0.045, 0.104),
+        (0.0495, 0.098),
+        (0.0465, 0.104),
         (0.044, 0.050),
         (0.041, 0.009),
         (0.001, 0.008),
     ]
-    b.lathe("enamel_cream", prof, segs=24, smooth=True, close_caps=False)
-    # Dark rolled rim band ring over lip (closed torus via swept_tube so winding is strictly outward!)
+    b.lathe("enamel_cream", prof, segs=28, smooth=True, close_caps=False)
+    # Smooth 28-segment rolled dark rim band seated cleanly over the upper lip (zero scallop!)
     import math as _m
-    rim_pts = [(_m.cos(k * _m.tau / 28.0) * 0.0495, 0.1085, _m.sin(k * _m.tau / 28.0) * 0.0495) for k in range(28)]
-    b.swept_tube("enamel_rim", rim_pts, radius=0.0052, segs=8, closed=True)
-    # Tiny enamel chip patch on front-left rim revealing dark steel
-    b.box("tin_bare", (0.014, 0.011, 0.008), (-0.022, 0.103, 0.046), rot_g=(0.0, 0.45, 0.0))
-    # Sturdy D-handle on +X side
-    b.swept_tube("enamel_cream", [
-        (0.046, 0.088, 0.0), (0.072, 0.088, 0.0), (0.082, 0.070, 0.0),
-        (0.080, 0.036, 0.0), (0.068, 0.022, 0.0), (0.045, 0.024, 0.0),
-    ], radius=0.0075, segs=8)
+    rim_pts = [(_m.cos(k * _m.tau / 28.0) * 0.0485, 0.1055, _m.sin(k * _m.tau / 28.0) * 0.0485) for k in range(28)]
+    b.swept_tube("enamel_rim", rim_pts, radius=0.0046, segs=8, closed=True)
+    # Flush subtle enamel chip on outer front rim (reveals bare steel without sticking out like a brick!)
+    b.cyl("tin_bare", (-0.018, 0.1055, 0.0462), (-0.014, 0.1055, 0.0478), 0.0048, 0.0048, segs=8)
+    # Smooth 11-point semicircular D-handle on +X side (ZERO twisted/pinched bottom bend!)
+    handle_pts = []
+    for i in range(11):
+        t = i / 10.0
+        ang = -math.pi * 0.48 + t * math.pi * 0.96
+        hx = 0.044 + math.cos(ang) * 0.036
+        hy = 0.056 + math.sin(ang) * 0.034
+        handle_pts.append((hx, hy, 0.0))
+    b.swept_tube("enamel_cream", handle_pts, radius=0.0068, segs=8)
     b.to_object(parent=root)
 
     # Separate node `tea`: glossy liquid meniscus sitting at y = 0.076 m (about 2/3 full)!
     tb = sc.Builder("tea", (0.0, 0.076, 0.0))
-    tb.cyl("tea_liquid", (0.0, 0.073, 0.0), (0.0, 0.076, 0.0), 0.0435, 0.0438, segs=24, smooth=True)
+    tb.cyl("tea_liquid", (0.0, 0.073, 0.0), (0.0, 0.076, 0.0), 0.0435, 0.0438, segs=20, smooth=True)
     tb.to_object(parent=root)
 
     print(f"BUDGET story_cup near={sc.tri_count(root)} (400..1500)")

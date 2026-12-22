@@ -22,6 +22,7 @@ if HERE not in sys.path:
 import _story_common as sc  # noqa: E402
 
 TEX_SLATE = os.path.join(sc.TEX_DIR, "rota_slate.png")
+TEX_OAK = os.path.join(sc.TEX_DIR, "oak_wood.png")
 
 
 def build():
@@ -52,7 +53,7 @@ def build():
             # Tiny top hole eyelet on tag
             b.cyl("cast_iron", (hx, hy - 0.015, 0.017), (hx, hy - 0.015, 0.025), 0.0045, 0.0045, segs=8)
 
-    b.to_object(parent=root)
+    b.to_object(parent=root, image_map={"oak_wood": TEX_OAK, "oak_dark": TEX_OAK}, uv_scale=2.2)
 
     # UV-mapped dusty chalk slate panel inset inside frame
     sb = sc.Builder("rota_slate", (0.0, 0.0, 0.002))

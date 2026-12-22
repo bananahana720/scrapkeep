@@ -55011,6 +55011,17 @@
    }
   },
   {
+   "id": "oak_wood",
+   "path": "res://assets/textures/camp/story/oak_wood.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Story prop oak surfaces",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/time_clock.py",
+    "note": "Procedural 512px aged oak wood grain."
+   }
+  },
+  {
    "id": "punch_card",
    "path": "res://assets/textures/camp/story/punch_card.png",
    "class": "texture",
@@ -55033,6 +55044,28 @@
    }
   },
   {
+   "id": "story_brick",
+   "path": "res://assets/textures/camp/story/story_brick.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "hole_brick.glb clay surface",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/round_holes.py",
+    "note": "Procedural 512px kiln-fired clay brick surface."
+   }
+  },
+  {
+   "id": "story_canvas",
+   "path": "res://assets/textures/camp/story/story_canvas.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "hole_canvas.glb weave surface",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/round_holes.py",
+    "note": "Procedural 512px heavy woven canvas swatch."
+   }
+  },
+  {
    "id": "time_clock_dial",
    "path": "res://assets/textures/camp/story/time_clock_dial.png",
    "class": "texture",
@@ -55041,6 +55074,17 @@
    "provenance": {
     "recipe": "tools/blender/camp/story/time_clock.py",
     "note": "Procedural 1K aged cream clock dial with plain ticks (no text/numbers)."
+   }
+  },
+  {
+   "id": "tin_enamel",
+   "path": "res://assets/textures/camp/story/tin_enamel.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Story prop enamel tin surfaces",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "Procedural 512px speckled weathered enamel tin."
    }
   },
   {
@@ -58833,6 +58877,7 @@
   "net_shoe",
   "net_tile",
   "netcaster_clips",
+  "oak_wood",
   "orbital_flywheel_sat",
   "ordnance_lobber_mortar",
   "ordnance_sticky_satchel",
@@ -59327,6 +59372,8 @@
   "station_part_press",
   "station_scrapper",
   "station_tri_terminal",
+  "story_brick",
+  "story_canvas",
   "story_cup",
   "strut_bent",
   "strut_tall",
@@ -59360,6 +59407,7 @@
   "timber_portal_detail2",
   "time_clock",
   "time_clock_dial",
+  "tin_enamel",
   "trail_any_downbeat",
   "trail_atlas.png",
   "trail_cannon_recital",

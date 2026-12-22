@@ -42,13 +42,10 @@ def _add_body(b, open_lid=False):
         b.box("tin_bare", (W + 0.006, 0.007, 0.007), (0.0, BASE_H, sz * (D * 0.5)), ch=0.001)
     for sx in (-1.0, 1.0):
         b.box("tin_bare", (0.007, 0.007, D + 0.006), (sx * (W * 0.5), BASE_H, 0.0), ch=0.001)
-    # Subtle corner wear/dent patch on front-right bottom corner
-    b.box("tin_bare", (0.024, 0.016, 0.007), (W * 0.42, 0.016, D * 0.48), rot_g=(0.0, 0.0, 0.08))
     # Rear hinge barrels (two brass pins along -Z lip!)
     for hx in (-0.068, 0.068):
         b.cyl("tin_bare", (hx - 0.016, BASE_H + 0.002, -D * 0.5 - 0.003), (hx + 0.016, BASE_H + 0.002, -D * 0.5 - 0.003), 0.0045, 0.0045, segs=8)
-
-    # Twin front wire catches!
+    # Twin front wire catches! (removed glued-on brown corner postage-stamp patch!)
     for cx in (-0.072, 0.072):
         b.box("tin_bare", (0.014, 0.012, 0.006), (cx, BASE_H - 0.012, D * 0.5 + 0.003))
         if open_lid:
@@ -98,9 +95,9 @@ def _add_lid(b, open_deg=0.0):
         tilt = math.atan2(p1[1] - p0[1], p1[2] - p0[2])
         b.box("tin_enamel", (lid_w, 0.0055, seg_len + 0.004), mid, rot_g=(-tilt, 0.0, 0.0))
 
-    # Left/right domed lid end caps
+    # Left/right domed lid end caps (solid fill matching dome arch — no gap when lid opens!)
     for sx in (-1.0, 1.0):
-        b.box("tin_enamel", (0.005, LID_H * 0.85, D * 0.88), xform(sx * (W * 0.5), BASE_H + LID_H * 0.42, 0.0), rot_g=(ang, 0.0, 0.0), ch=0.001)
+        b.box("tin_enamel", (0.005, LID_H * 0.92, D * 0.94), xform(sx * (W * 0.5), BASE_H + LID_H * 0.44, 0.0), rot_g=(ang, 0.0, 0.0), ch=0.001)
 
     # Small recessed scratch mark near front-left lid top (bare metal dot mark, zero words!)
     b.cyl("tin_bare", xform(-0.072, BASE_H + LID_H + 0.001, 0.012), xform(-0.072, BASE_H + LID_H + 0.0035, 0.012), 0.0055, 0.0055, segs=10)
@@ -119,41 +116,51 @@ def _add_lid(b, open_deg=0.0):
 
 
 def _add_paper_and_string(b):
-    # Folded brown butcher paper sleeve wrapped snugly round the center of the closed tin!
-    b.box("butcher_paper", (W + 0.010, BASE_H + LID_H + 0.008, D + 0.012), (0.0, (BASE_H + LID_H) * 0.5 + 0.002, 0.0), ch=0.004)
-    # Crossed twine string (along X and along Z) + simple tied bow on top!
-    hw, hh, hd = W * 0.5 + 0.008, BASE_H + LID_H + 0.008, D * 0.5 + 0.008
+    # Folded brown butcher-paper belly band wrapped ONLY around middle so domed lid & latches stay readable!
+    band_w = 0.130
+    b.box("butcher_paper", (band_w, BASE_H + LID_H * 0.90, D + 0.018), (0.0, (BASE_H + LID_H * 0.90) * 0.5 + 0.001, 0.0), ch=0.003)
+    # Crossed twine string (along X around whole tin + along Z around band!) + tied bow on top!
+    hw, hh, hd = W * 0.5 + 0.010, BASE_H + LID_H + 0.007, D * 0.5 + 0.013
     b.swept_tube("twine_string", [
-        (-hw, 0.004, -0.002), (-hw, hh, -0.002), (hw, hh, -0.002), (hw, 0.004, -0.002), (-hw, 0.004, -0.002)
-    ], radius=0.0026, segs=6)
+        (-hw, 0.004, -0.002), (-hw, BASE_H + 0.010, -0.002), (-hw * 0.72, hh, -0.002),
+        (hw * 0.72, hh, -0.002), (hw, BASE_H + 0.010, -0.002), (hw, 0.004, -0.002), (-hw, 0.004, -0.002)
+    ], radius=0.0024, segs=6)
     b.swept_tube("twine_string", [
-        (0.0, 0.004, -hd), (0.0, hh + 0.002, -hd), (0.0, hh + 0.002, hd), (0.0, 0.004, hd), (0.0, 0.004, -hd)
-    ], radius=0.0026, segs=6)
-    # Twine bow knot loops on top
+        (0.0, 0.004, -hd), (0.0, hh + 0.002, -hd * 0.65), (0.0, hh + 0.002, hd * 0.65), (0.0, 0.004, hd), (0.0, 0.004, -hd)
+    ], radius=0.0024, segs=6)
     for sx in (-1.0, 1.0):
         b.swept_tube("twine_string", [
-            (0.0, hh + 0.004, 0.0), (sx * 0.024, hh + 0.015, 0.010),
-            (sx * 0.032, hh + 0.008, -0.006), (0.0, hh + 0.004, 0.0)
-        ], radius=0.0022, segs=5)
+            (0.0, hh + 0.004, 0.0), (sx * 0.022, hh + 0.014, 0.010),
+            (sx * 0.030, hh + 0.008, -0.006), (0.0, hh + 0.004, 0.0)
+        ], radius=0.0020, segs=5)
 
 
 def _add_loaf_and_dandelions(b):
-    # Crusty scored bread loaf sitting left-center inside open tin!
-    b.box("bread_crust", (0.115, 0.056, 0.068), (-0.044, 0.036, 0.002), rot_g=(0.0, 0.05, 0.0), ch=0.016)
+    # Crusty rounded bread loaf sitting proud left-center so it reads clearly over the rim!
+    b.box("bread_crust", (0.118, 0.068, 0.072), (-0.044, 0.052, 0.002), rot_g=(0.0, 0.05, 0.0), ch=0.016)
+    # 3 diagonal scoring crust slashes across top of loaf!
+    for si in (-0.028, 0.0, 0.028):
+        b.box("bread_crumb", (0.010, 0.008, 0.046), (-0.046 + si, 0.085, 0.002), rot_g=(0.0, 0.55, 0.0))
     # Pale sliced crumb end facing right
-    b.box("bread_crumb", (0.008, 0.044, 0.056), (0.014, 0.034, 0.002), rot_g=(0.0, 0.05, 0.0), ch=0.004)
-    # Wax paper fold tucked under loaf
-    b.box("butcher_paper", (0.105, 0.022, 0.072), (-0.050, 0.018, 0.002), rot_g=(0.0, 0.04, 0.0), ch=0.003)
+    b.box("bread_crumb", (0.008, 0.056, 0.060), (0.015, 0.050, 0.002), rot_g=(0.0, 0.05, 0.0))
+    # Wax paper fold tucked under loaf & peeking slightly over front edge
+    b.box("butcher_paper", (0.112, 0.024, 0.076), (-0.048, 0.024, 0.002), rot_g=(0.0, 0.04, 0.0))
 
-    # Fresh green leaves + golden dandelion heads tucked into right side of open tin!
+    # Fresh green serrated leaves + layered spiky golden dandelion petal florets (NO butter pucks!)
     for li, (lx, lz, yaw, pitch) in enumerate((
-        (0.048, -0.012, 0.3, 0.35), (0.066, 0.018, -0.5, 0.28),
-        (0.082, -0.004, 0.1, 0.42), (0.056, 0.024, 0.8, 0.32),
+        (0.048, -0.012, 0.3, 0.38), (0.066, 0.020, -0.5, 0.30),
+        (0.084, -0.004, 0.1, 0.44), (0.056, 0.024, 0.8, 0.34),
     )):
-        b.box("leaf_green", (0.046, 0.005, 0.018), (lx, 0.036 + li * 0.006, lz), rot_g=(pitch, yaw, 0.22), ch=0.002)
-    for fx, fy, fz in ((0.062, 0.072, 0.008), (0.088, 0.066, -0.016), (0.046, 0.064, -0.018)):
-        b.cyl("leaf_green", (fx - 0.008, 0.020, fz), (fx, fy, fz), 0.0035, 0.0028, segs=6)
-        b.cyl("flower_gold", (fx, fy - 0.005, fz), (fx, fy + 0.009, fz), 0.013, 0.018, segs=10, smooth=True)
+        b.box("leaf_green", (0.052, 0.005, 0.017), (lx, 0.052 + li * 0.008, lz), rot_g=(pitch, yaw, 0.22))
+    for fx, fy, fz in ((0.058, 0.098, 0.010), (0.088, 0.090, -0.014), (0.044, 0.086, -0.018)):
+        b.cyl("leaf_green", (fx - 0.008, 0.024, fz), (fx, fy, fz), 0.0032, 0.0026, segs=5)
+        b.cyl("flower_gold", (fx, fy - 0.004, fz), (fx, fy + 0.006, fz), 0.006, 0.008, segs=6)
+        for pk in range(8):
+            pa = pk * math.tau / 8.0 + (fx * 17.0)
+            tilt = 0.28 if pk % 2 == 0 else 0.56
+            b.box("flower_gold", (0.019, 0.003, 0.005),
+                  (fx + math.cos(pa) * 0.010, fy + (0.004 if pk % 2 else 0.001), fz + math.sin(pa) * 0.010),
+                  rot_g=(0.0, -pa, tilt))
 
 
 def build_state(name, wrapped=False, open_lid=False, filled=False):
@@ -166,7 +173,7 @@ def build_state(name, wrapped=False, open_lid=False, filled=False):
         _add_paper_and_string(b)
     if filled:
         _add_loaf_and_dandelions(b)
-    b.to_object(parent=root)
+    b.to_object(parent=root, image_map={"tin_enamel": os.path.join(sc.TEX_DIR, "tin_enamel.png")}, uv_scale=3.8)
     print(f"BUDGET {name} near={sc.tri_count(root)} (400..1500)")
     sc.export_with_lods(name, root, lod1_ratio=0.45, lod2_ratio=0.22)
 
