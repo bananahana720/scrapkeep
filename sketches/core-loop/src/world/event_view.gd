@@ -53,7 +53,7 @@ func setup(terrain_ref, player_ref = null) -> void:
 	add_child(_vault_pillar)
 	_vault_anchor = Node3D.new()
 	add_child(_vault_anchor)
-	_vault_seal = SalvageSignal.mount(_vault_anchor, Vector3.UP * 2.8, "diamond", 1.2)
+	_vault_seal = SalvageSignal.mount(_vault_anchor, Vector3.UP * 2.8, "diamond", 1.2, -3.0)
 	_vault_seal.hide()
 	vault_prompt = WorldPrompt.new()
 	vault_prompt.add_theme_color_override("font_color", Palette.AMBER)
@@ -102,7 +102,7 @@ func _build_offer(offer: Dictionary) -> Dictionary:
 	var hazard := EventKinds.color("event_started")
 	var ground := _ground(model.ring)
 	var shape := String(EventKinds.activity_row(offer["id"]).get("shape", "star"))
-	var seal := SalvageSignal.mount(root, ground + Vector3.UP * 4.8, shape, 1.3)
+	var seal := SalvageSignal.mount(root, ground + Vector3.UP * 4.8, shape, 1.3, ground.y)
 	root.hide()
 
 	var ring := MeshInstance3D.new()

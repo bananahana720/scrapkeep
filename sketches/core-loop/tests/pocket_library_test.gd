@@ -1,6 +1,7 @@
 extends SceneTree
 
 const CrewSign := preload("res://src/world/crew_sign.gd")
+const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -181,7 +182,7 @@ func _tell_on_entry(entry: Dictionary, s) -> void:
 
 func _glyph_matches(sign_post: Node3D, shape: String) -> bool:
 	var sheet: MeshInstance3D = sign_post.get_node("Lean/Head/Hinge/Plate/Sheet0")
-	return sign_post.visible and sign_post.shape == shape and sheet.mesh == CrewSign.plate_mesh(shape, CrewSign.WIDTH_M)
+	return sign_post.visible and sign_post.shape == shape and sheet.mesh == SignMeshes.plate(shape, CrewSign.WIDTH_M)
 
 func _wiring(entries: Array) -> void:
 	var index: int = game.ctx.terrain.stage - 1
