@@ -453,15 +453,19 @@ func _measure(place: String, row: Dictionary, hz: int) -> void:
 			if _table:
 				print("TABLE|%s|%d|%.0f|%s|%.1f|%.1f|%.0f" % [place, hz, speed, "" if speed == 0.0 else heading,
 					before.length(), after.length(), turn])
-	var label := "%s at %d Hz" % [place, hz]
-	t.check("%s: the world never takes a tenth of a rolling ball's speed in one step" % label, worst.lost <= MOST_LOST,
-		"%.0f%%" % (worst.lost * 100.0))
+	# Labels name the rule, so a planted fault is matched by it; the place is in the detail.
+	var at := "%s at %d Hz" % [place, hz]
+	t.check("the world never takes a tenth of a rolling ball's speed in one step", worst.lost <= MOST_LOST,
+		"%s: %.0f%%" % [at, worst.lost * 100.0])
 	# A net is a wall you can see and tear: it may stop a ball, a little each step.
 	if not net:
-		t.check("%s: a hit never turns a rolling ball" % label, worst.turned <= MOST_TURN_DEG, "%.1f deg in one step" % worst.turned)
-		t.check("%s: the world never brakes a rolling ball" % label, worst.against <= 0.01, "%.2f m/s against the roll" % worst.against)
+		t.check("a hit never turns a rolling ball", worst.turned <= MOST_TURN_DEG, "%s: %.1f deg in one step" % [at, worst.turned])
+		t.check("the world never brakes a rolling ball", worst.against <= 0.01, "%s: %.2f m/s against the roll" % [at, worst.against])
 	if row.get("lifts", false):
-		t.check("%s: it still lifts a standing ball" % label, lifted >= 3.0, "%.1f m/s up" % lifted)
+		t.check("a hit that lifts still lifts a standing ball", lifted >= 3.0, "%s: %.1f m/s up" % [at, lifted])
 	else:
-		t.check("%s: the ball still feels it" % label, moved >= 3.0, "%.1f m/s" % moved)
-	t.check("%s: the line stays" % label, await _line_kept(row, hz))
+		t.check("the ball still feels it", moved >= 3.0, "%s: %.1f m/s" % [at, moved])
+	var kept := await _line_kept(row, hz)
+	t.check("the line stays", kept, at)
+	if _table:
+		print("LINE|%s|%d|%s" % [place, hz, "kept" if kept else "cut"])
