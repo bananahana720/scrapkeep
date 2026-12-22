@@ -54,6 +54,7 @@ func install(w) -> void:
 	w.replace_posture(GatePosture.new())
 	w.posture_model().chunks = w.chunk_count()
 	w.set_meta("plate_name", "Dam Warden")
+	w.set_meta("guardless", true)
 	w.hide_placeholder_body()
 	for child in w.get_children():
 		if child is CollisionShape3D:
