@@ -160,6 +160,10 @@ func show_live(live: bool, pulse: float) -> void:
 		_front.basis = Basis.looking_at(Vector3(t.x, 0.0, t.y), Vector3.UP)
 
 
+func shove(ball: Vector3, velocity: Vector3) -> Vector3:
+	return model.push(ball, velocity)
+
+
 func lead_point(ball: Vector3, ahead: float) -> Vector3:
 	var flat := Vector2(ball.x, ball.z)
 	var head: Vector2 = model.route.points[0]

@@ -675,7 +675,7 @@ func _build_lights() -> void:
 	_environment.tonemap_exposure = WorldLook.TITLE.exposure
 	_environment.tonemap_agx_contrast = WorldLook.TITLE.contrast
 	_environment.adjustment_enabled = true
-	_environment.adjustment_saturation = 1.38
+	_environment.adjustment_saturation = WorldLook.TITLE.saturation
 	_environment.glow_intensity = WorldGrade.BASE.glow_intensity
 	_environment.glow_hdr_threshold = WorldGrade.BASE.glow_hdr_threshold
 	_environment.ssao_radius = 0.45
