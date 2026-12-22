@@ -31,5 +31,6 @@ void fragment() {
 	AO = rock.occlusion * COLOR.r;
 	ROUGHNESS = rock.roughness;
 	SPECULAR = 0.3;
-	EMISSION = rock.albedo * last_sun(place, rock.normal, COLOR.r * COLOR.r);
+	// Straight evening light washes the red out of the stone a little.
+	EMISSION = mix(vec3(dot(rock.albedo, vec3(0.30, 0.59, 0.11))), rock.albedo, 0.80) * last_sun(place, rock.normal, COLOR.r * COLOR.r);
 }

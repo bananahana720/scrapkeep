@@ -44,7 +44,7 @@ func pieces(under: Node3D, land) -> Array[Callable]:
 	root = under
 	ground = land
 	var out: Array[Callable] = [_gate, _table, _fire, _wagon, _lockers, _moss, _generator, _music, _radio, _trophies, _book, _board, _pen, _lane, _slab, _stools, _bulb_string,
-		_leaves]
+		_leaves, _dust]
 	for key: String in Kit.MATERIALS:
 		out.push_front(Kit.material.bind(key))
 	out.append_array(Scrap.pieces(root, ground))
@@ -103,12 +103,41 @@ func _leaves() -> void:
 	multi.instance_count = at.size()
 	for i in at.size():
 		multi.set_instance_transform(i, at[i])
-		multi.set_instance_color(i, Color(0.60, 0.40, 0.10).lerp(Color(0.24, 0.12, 0.06), rng.randf() * rng.randf_range(0.4, 1.0)))
+		multi.set_instance_color(i, Color(0.62, 0.27, 0.05).lerp(Color(0.22, 0.09, 0.05), rng.randf() * rng.randf_range(0.4, 1.0)))
 	var view := MultiMeshInstance3D.new()
 	view.name = "Leaves"
 	view.multimesh = multi
 	view.visibility_range_end = 75.0
 	view.visibility_range_end_margin = 12.0
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(view)
+
+
+# What the last ball stirred up still hangs over the road, thickest where the gate's lamps catch it.
+func _dust() -> void:
+	const BANKS := 16
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_custom_data = true
+	multi.mesh = QuadMesh.new()
+	multi.instance_count = BANKS
+	for k in BANKS:
+		var z := lerpf(18.0, -80.0, (k + rng.randf()) / BANKS)
+		var x := rng.randfn(0.0, 3.5)
+		var wide := rng.randf_range(13.0, 23.0)
+		var high := rng.randf_range(2.2, 4.4)
+		multi.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(wide, high, 1.0)), Vector3(x, ground.height(x, z) + high * 0.36, z)))
+		multi.set_instance_custom_data(k, Color(rng.randf(), 0.0, 0.0))
+	var haze := ShaderMaterial.new()
+	haze.shader = load("res://assets/park/camp/camp_dust.gdshader")
+	haze.set_shader_parameter("home", ground.global_position)
+	var view := MultiMeshInstance3D.new()
+	view.name = "Dust"
+	view.multimesh = multi
+	view.material_override = haze
+	view.custom_aabb = AABB(Vector3(-24.0, -2.0, -100.0), Vector3(48.0, 12.0, 130.0))
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(view)
 
@@ -369,7 +398,7 @@ func _fire() -> void:
 		var step := k if row == 0 else k - 6 if row == 1 else k - 11
 		kit.rod(Vector3(-2.7 + 0.05 * sin(k), 0.14 + row * 0.24, -0.9 + step * 0.29 + row * 0.14),
 			Vector3(-4.1 + 0.12 * sin(k * 2.0), 0.14 + row * 0.24, -0.9 + step * 0.29 + row * 0.14), 0.13, "timber", 8, 0.11)
-	var holder := _hold(kit, "fire", {"light_0": Vector3(0.0, 1.9, 0.0), "fire": Vector3(0.0, 0.75, 0.0)})
+	var holder := _hold(kit, "fire", {"light_0": Vector3(0.0, 1.9, 0.0), "fire": Vector3(0.0, 0.75, 0.0), "kettle": Vector3(0.45, 2.3, -0.1)})
 	_solid_box(holder, Vector3(2.4, 1.4, 3.2), Vector3(0.0, 0.7, 0.0))
 	var flames := MeshInstance3D.new()
 	flames.name = "Flames"

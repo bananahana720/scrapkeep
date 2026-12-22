@@ -3,7 +3,8 @@ extends RefCounted
 # Where everything in Camp stands, in metres from its middle: x east, z south, the gate north.
 # A place's front looks along its yaw (0 looks south, 90 east). tools/camp_land.py keeps the ground level there.
 
-const START := Vector2(0.0, 34.0)
+# A little beside the road, so that it runs from the start past the ball and off to the gate.
+const START := Vector2(5.5, 35.0)
 const PLACES := {
 	"gate": {"at": Vector2(0.0, -71.0), "yaw": 0.0},
 	"table": {"at": Vector2(-13.0, -4.0), "yaw": 16.0},

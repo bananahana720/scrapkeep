@@ -36,6 +36,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FEATURES: Array = [
 	preload("res://src/world/camp_skee.gd"),
 	preload("res://src/ui/camp_scrapbook.gd"),
+	preload("res://src/world/camp_company.gd"),
 ]
 
 const GLB_DIR := "res://assets/models/camp/"
@@ -530,6 +531,9 @@ func _crew_perk_up(class_id: String, _kind: String) -> void:
 	var figure: Node3D = _crew.get(class_id)
 	if not is_instance_valid(figure) or not figure.visible:
 		return
+	var sitter = figure.get_meta("sitter")
+	if sitter != null:
+		sitter.perk()
 	crew_reactions += 1
 
 
@@ -554,7 +558,7 @@ func _physics_process(delta: float) -> void:
 		_place_ball()
 
 
-func _puff(at: Vector3, many: int) -> void:
+func puff(at: Vector3, many: int) -> void:
 	if _motion_enabled():
 		FxLibrary.burst(root, "steam_puff", HUB_ORIGIN + at, many)
 
@@ -567,7 +571,7 @@ func _on_ring(at: Vector3, points: int) -> void:
 
 
 func _on_fence_broke(_panel: int, at: Vector3) -> void:
-	_puff(at, 5)
+	puff(at, 5)
 	var audio = game.audio()
 	if audio != null:
 		audio.play_at("bay_pins", root.position + at)
@@ -621,7 +625,7 @@ func _furnish() -> void:
 	gate = Gate.new()
 	root.add_child(gate)
 	gate.setup(yard)
-	gate.leaked.connect(_puff)
+	gate.leaked.connect(puff)
 	fence = Fence.new()
 	root.add_child(fence)
 	fence.setup(Layout.pose("fence", land.height(Layout.spot("fence").x, Layout.spot("fence").y)), land, camp_store)

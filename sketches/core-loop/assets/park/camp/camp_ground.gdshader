@@ -48,7 +48,7 @@ void fragment() {
 	float crumbs = world_patch(p * 6.1) - 0.5;
 	float bed = max(dust, smoothstep(0.16, 0.78, packed + 0.34 * grit + 0.22 * crumbs)) * (1.0 - steep);
 	WorldScan sand = world_scatter(world_floor_layers.y, p + 31.0, dx, dy, 2.53);
-	sand.ah.rgb *= dust_tint * mix(0.80, 1.0, packed);
+	sand.ah.rgb *= dust_tint * mix(0.80, 1.28, packed);
 	s = world_blend(s, sand, bed * 0.78);
 	// Broken stone on every slope, gravel where water or people put it.
 	float loose = max(mark.g * inside, steep * (0.20 + 0.55 * smoothstep(0.35, 0.75, mid + 0.4 * grit)));
@@ -62,8 +62,10 @@ void fragment() {
 	float wet = smoothstep(0.50, 0.78, damp);
 	if (damp > 0.02) {
 		WorldScan mud = world_flat(world_floor_layers.w, p, dx, dy, 2.0);
-		mud.ah.rgb *= dust_tint;
-		s = world_blend(s, mud, smoothstep(0.1, 0.45, damp) * 0.86);
+		// Where it dried it is nearly the soil's own colour, and its edge crumbles away.
+		mud.ah.rgb *= dust_tint * mix(vec3(0.86, 0.64, 0.54), vec3(1.0), wet);
+		float skin = smoothstep(0.12, 0.44, damp - 0.30 * (mid - 0.35) + 0.22 * crumbs);
+		s = world_blend(s, mud, skin * mix(0.62, 0.86, wet));
 	}
 	// A rut is a smooth dish with a little soil pushed out on both sides.
 	vec2 texel = vec2(1.0 / 2048.0, 0.0);
@@ -73,7 +75,7 @@ void fragment() {
 	s.slope *= 1.0 - 0.45 * rut;
 	// Little sky gets down into a rut, and the loose soil on its shoulders is the palest there is.
 	float shoulder = clamp((0.25 - mark.a) / 0.16, 0.0, 1.0) * inside;
-	s.ah.rgb *= (0.76 + 0.42 * wide) * (0.90 + 0.20 * mid) * (1.0 - 0.34 * rut) * (1.0 + 0.24 * shoulder);
+	s.ah.rgb *= (0.76 + 0.42 * wide) * (0.90 + 0.20 * mid) * (1.0 - 0.50 * rut) * (1.0 + 0.40 * shoulder);
 	Surface soil = world_finish(s, place, normal, pixel, 0.75 * wet);
 	NORMAL = normalize((VIEW_MATRIX * vec4(soil.normal, 0.0)).xyz);
 	ALBEDO = soil.albedo;

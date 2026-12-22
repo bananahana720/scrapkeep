@@ -17,7 +17,7 @@ vec3 wall_glow(vec3 place, vec3 normal) {
 	to.z *= 0.35;
 	float far_m = length(to);
 	float seen = max(dot(normal, to / far_m) * 0.75 + 0.25, 0.0);
-	return vec3(1.0, 0.46, 0.27) * last_sun_energy * 0.075 * seen / (1.0 + far_m * far_m / 9000.0);
+	return vec3(1.0, 0.46, 0.27) * last_sun_energy * 0.125 * seen / (1.0 + far_m * far_m / 9000.0);
 }
 
 vec3 last_sun(vec3 place, vec3 normal, float open) {

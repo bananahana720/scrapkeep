@@ -307,7 +307,12 @@ func _test_camp_crew_and_pet(t: T) -> void:
 
 		var reacts_before: int = hub.crew_reactions
 		var hit_count: int = hub.notify_purchase(rivet.global_position + Vector3(2.0, 0.0, 0.0))
+		var slumped: Array = pose.call()
+		hub._process(0.3)
+		var upright: Array = pose.call()
 		t.check("camp_hub: nearby purchase perks up crew", hit_count >= 1 and hub.crew_reactions > reacts_before)
+		t.check("camp_hub: a crew member who perks up can be seen to move", (slumped[1] as Quaternion).angle_to(upright[1]) > 0.08, str((slumped[1] as Quaternion).angle_to(upright[1])))
+		hub._process(2.0)
 
 		MotionPrefs.reduced_motion = true
 		hub._process(0.2)
