@@ -143,7 +143,10 @@ func _init(table = StageDefs) -> void:
 	var parks := _read_parks_together(table)
 	for row in table.DEFS:
 		var id := String(row["map"])
-		maps.append(parks.get(id) if parks.has(id) else map_named(id, int(row["stage"])))
+		if row.has("map_script"):
+			maps.append(row["map_script"].new())
+		else:
+			maps.append(parks.get(id) if parks.has(id) else map_named(id, int(row["stage"])))
 		parks.erase(id)
 		_is_park.append(maps[-1] is ParkMap)
 		_worlds.append(int(row.get("world", 1)))

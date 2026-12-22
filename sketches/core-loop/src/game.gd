@@ -169,6 +169,8 @@ const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const TABLES := {"default": StageDefs, "slice": SliceDefs, "alpha": AlphaDefs, "park": ParkDefs}
 const LAUNCH_TABLE := "park"
+const YARD_PATH := "res://src/dev/yard.gd"
+const YARD_TABLE_PATH := "res://src/dev/yard_table.gd"
 
 var test_mode := false:
 	set(value):
@@ -408,6 +410,8 @@ func _ready() -> void:
 			var controls = load("res://src/dev/agent_play.gd").new()
 			controls.inbox = inbox
 			add_child(controls)
+			if not yard_row().is_empty():
+				set_meta(&"yard_wait", true)
 	else:
 		prepare()
 
@@ -878,6 +882,9 @@ func _finish_gameplay_ready() -> void:
 		add_child(sitting_notes)
 	if dev and not test_mode:
 		load("res://src/dev/dev_console.gd").hook(self)
+	if not yard_row().is_empty():
+		load(YARD_PATH).hook(self, yard_row(), int(AppShell.flag_value("--yard-seed=", "1", true)))
+		return
 	if _pending_pilot >= 0:
 		var index := _pending_pilot
 		_pending_pilot = -1
@@ -1516,7 +1523,14 @@ func _on_tune_heard(id: String) -> void:
 	hud.tune_found(String((load(TUNE_ROWS_PATH) as Script).call("row", id).get("name", id)), String(credit.call("line", credit.call("of_track", id))))
 
 
+# A flat test ground with one pack on it, for people who build enemies (src/dev/yard.gd).
+static func yard_row() -> String:
+	return AppShell.flag_value("--yard=", "", true) if OS.has_feature("editor") else ""
+
+
 func _chosen_table():
+	if not yard_row().is_empty():
+		return load(YARD_TABLE_PATH)
 	var id := table
 	if id.is_empty():
 		id = AppShell.flag_value("--table=")

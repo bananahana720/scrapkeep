@@ -30,7 +30,7 @@ func _exit_tree() -> void:
 # Block the main loop before the first physics tick of the next movie frame.
 # The movie mixer advances only when the engine writes a frame.
 func _physics_process(_delta: float) -> void:
-	if get_parent().has_meta(&"intro_hold") or Engine.get_process_frames() == _frame:
+	if get_parent().has_meta(&"intro_hold") or get_parent().has_meta(&"yard_wait") or Engine.get_process_frames() == _frame:
 		return
 	_frame = Engine.get_process_frames()
 	if _left == 0:

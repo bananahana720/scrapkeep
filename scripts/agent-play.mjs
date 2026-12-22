@@ -29,6 +29,8 @@ Tap 1 to pick Sable, then choose a kit by number. Move with WASD. Shift boosts a
 Hold keys or LMB, RMB, MMB for seconds. Use + to combine. Tap releases after 0.1 s.
 Use "click 300 280" in screen pixels. Look uses degrees right/down. Use --debug on act for ball position.
 Start accepts --save <folder or reach name> and --size 1600x900. Only a copy is used.
+Start with --yard <row> for a flat test ground with one pack on it, rolling at once. Hold R 0.6 s to start it
+again. Rows: sketches/core-loop/src/dev/yard_table.gd. --seed <n> plays another fight.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
@@ -50,6 +52,8 @@ async function main() {
       size: { type: "string", default: "1600x900" },
       save: { type: "string" },
       stage: { type: "string" },
+      yard: { type: "string" },
+      seed: { type: "string", default: "1" },
       debug: { type: "boolean", default: false },
       help: { type: "boolean" },
     },
@@ -72,7 +76,10 @@ async function main() {
     const child = launch(out, {
       size: values.size,
       engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", String(fps)],
-      game: ["--agent-play=" + out],
+      game: [
+        "--agent-play=" + out,
+        ...(values.yard ? ["--yard=" + values.yard, "--yard-seed=" + values.seed] : []),
+      ],
     });
     child.unref();
     try {
