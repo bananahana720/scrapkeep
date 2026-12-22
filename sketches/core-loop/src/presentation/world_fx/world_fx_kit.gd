@@ -310,12 +310,14 @@ void fragment() {
 static var _shaders: Dictionary[bool, Shader] = {}
 static var _materials := {}
 static var _quad_meshes := {}
+static var _anchor_processes := {}
 
 
 static func reset_for_tests() -> void:
 	_shaders.clear()
 	_materials.clear()
 	_quad_meshes.clear()
+	_anchor_processes.clear()
 	reduced_motion = false
 
 
@@ -459,10 +461,25 @@ static func _emission(pm: ParticleProcessMaterial, s: Dictionary) -> void:
 		pm.emission_shape_offset = s.get("offset", Vector3.ZERO)
 
 
+# Releasing a waterfall or flood material can invalidate the transforms
+# of a live column or mist in Godot 4.7. Reuse each anchor's material only
+# after its owner is gone. Live anchors need independent grain and bounds.
+static func _anchor_process(id: String, owner: GPUParticles3D) -> ParticleProcessMaterial:
+	var slots: Array = _anchor_processes.get_or_add(id, [])
+	for slot in slots:
+		if slot.owner.get_ref() == null:
+			slot.owner = weakref(owner)
+			return slot.material
+	var pm := ParticleProcessMaterial.new()
+	slots.append({"owner": weakref(owner), "material": pm})
+	return pm
+
+
 static func build(id: String) -> GPUParticles3D:
 	var s: Dictionary = Specs.SPECS[id]
 	var burst: bool = s["attach"] == "burst"
-	var pm := ParticleProcessMaterial.new()
+	var p := GPUParticles3D.new()
+	var pm := _anchor_process(id, p) if s["attach"] == "anchor" else ParticleProcessMaterial.new()
 	pm.direction = s.get("dir", Vector3.UP)
 	pm.spread = s.get("spread", 180.0)
 	pm.initial_velocity_min = s["speed"][0]
@@ -518,7 +535,6 @@ static func build(id: String) -> GPUParticles3D:
 	if s["shape"] == "streak":
 		mesh.size = Vector2(s.get("width", 0.08) * 1.45, 1.0)
 	mesh.material = material(s["shape"], s.get("blend", "mix"), s.get("ambient", false), s.get("ink", 0.0), s.get("near_m", 2.5), style_of(id))
-	var p := GPUParticles3D.new()
 	p.name = "WorldFx_%s" % id
 	p.process_material = pm
 	p.draw_pass_1 = mesh
