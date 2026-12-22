@@ -1764,16 +1764,6 @@
    "near": "bluff_ride_pier_3: Boom 3 on its blocks beside the winch cab, the lock still"
   },
   {
-   "id": "flume_v86",
-   "template": "survey_marker",
-   "at": [
-    0.0,
-    120.0
-   ],
-   "yaw_deg": -131.7,
-   "near": "siphon_ride_pier_1: A depth milepost"
-  },
-  {
    "id": "flume_v116",
    "template": "sluice_station",
    "at": [
@@ -1792,16 +1782,6 @@
    ],
    "yaw_deg": -12.7,
    "near": "verge of the line: A cold hearth, one cup and a cot left out."
-  },
-  {
-   "id": "flume_m019",
-   "template": "mini_scrub",
-   "at": [
-    -289.3,
-    -566.8
-   ],
-   "yaw_deg": -36.7,
-   "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
   },
   {
    "id": "flume_m020",

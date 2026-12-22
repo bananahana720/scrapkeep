@@ -1,32 +1,32 @@
 {
-  "bake_sha256": "87fc4f8dbbff5e11bf4a0447ba5c6c9cac063932c83da45f6922616489869138",
+  "bake_sha256": "79d73214329526980cada67e3aa17f9e67f4f73eddb9345cf588f363f68f25c7",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 860912,
-  "edges": 308955,
+  "bytes": 861510,
+  "edges": 308817,
   "first_failed": "",
   "flags": {
     "deck": 327,
-    "door_ok": 40010,
-    "line": 274,
-    "open": 40611,
-    "sight_ok": 7385,
+    "door_ok": 40066,
+    "line": 220,
+    "open": 40613,
+    "sight_ok": 7307,
     "under": 0
   },
-  "full_visit_m": 2006,
+  "full_visit_m": 2024,
   "full_visit_ratio": "1.454",
-  "graph_sha256": "0806fe557f113baed4976e1ab6092c70d6f17c607b80c32149b50cffeb246c12",
+  "graph_sha256": "385e932aaf9719a158d179584a25a0f69c2181d848c068fd2a36719d18d768df",
   "line_errors": [],
   "line_path_nodes": 66,
   "longest_est_m": 2995,
   "map": "park_flume",
   "nodes": 40728,
-  "park_sha256": "abac4d02e388b56679a5d79086f0ad2c628c5bb55e24ee04ea8fdc60abeae127",
+  "park_sha256": "c9deda9ab0393f668045018b53f7b3f4420f1a82eed6f4be2d6a00367822647d",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 402,
-      "d_spawn": 978,
+      "d_landmark": 417,
+      "d_spawn": 976,
       "detour_m": 0,
       "door_at": [
         -24,
@@ -53,7 +53,7 @@
     {
       "clear_ring": [],
       "d_landmark": 341,
-      "d_spawn": 1157,
+      "d_spawn": 1154,
       "detour_m": 208,
       "door_at": [
         248,
@@ -79,8 +79,8 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 1091,
-      "d_spawn": 330,
+      "d_landmark": 1102,
+      "d_spawn": 327,
       "detour_m": 165,
       "door_at": [
         -256,
@@ -108,13 +108,13 @@
     {
       "clear_ring": [],
       "d_landmark": 545,
-      "d_spawn": 910,
-      "detour_m": 174,
+      "d_spawn": 907,
+      "detour_m": 183,
       "door_at": [
         72,
         0
       ],
-      "door_m": 174,
+      "door_m": 183,
       "flags": [
         "open",
         "door_ok",
@@ -135,7 +135,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 869,
+      "d_landmark": 874,
       "d_spawn": 536,
       "detour_m": 16,
       "door_at": [
@@ -164,13 +164,13 @@
     {
       "clear_ring": [],
       "d_landmark": 767,
-      "d_spawn": 759,
-      "detour_m": 245,
+      "d_spawn": 756,
+      "detour_m": 241,
       "door_at": [
         8,
         -192
       ],
-      "door_m": 245,
+      "door_m": 241,
       "flags": [
         "open",
         "door_ok",
@@ -192,7 +192,7 @@
     {
       "clear_ring": [],
       "d_landmark": 348,
-      "d_spawn": 1066,
+      "d_spawn": 1076,
       "detour_m": 53,
       "door_at": [
         -24,
@@ -215,8 +215,8 @@
       "site": "butte_gap"
     }
   ],
-  "reward_ratio": "0.660",
-  "ride_edges": 90,
+  "reward_ratio": "0.652",
+  "ride_edges": 88,
   "routes": {
     "annex_ramp_line": [],
     "bench_run": [],
@@ -239,13 +239,13 @@
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 1380,
-    "farther_share": "0.141",
+    "d_landmark": 1391,
+    "farther_share": "0.135",
     "ok": true,
     "run": true
   },
-  "spawn_beacon_m": 1380,
-  "spawn_beacon_share": "0.461",
+  "spawn_beacon_m": 1391,
+  "spawn_beacon_share": "0.464",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -262,7 +262,7 @@
   "zones": {
     "anchors": [
       {
-        "cost": 1441.0,
+        "cost": 1452.6,
         "d_landmark": 64.6,
         "name": "head_house_trusses",
         "on_route": false,
@@ -270,7 +270,7 @@
         "viable": true
       },
       {
-        "cost": 1333.9,
+        "cost": 1345.6,
         "d_landmark": 49.2,
         "name": "pour_channel",
         "on_route": false,
@@ -311,14 +311,14 @@
       },
       {
         "cost": 923.2,
-        "d_landmark": 483.8,
+        "d_landmark": 487.6,
         "name": "siphon_turn_coping",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 914.9,
+        "cost": 912.2,
         "d_landmark": 534.1,
         "name": "bend_turn_pier",
         "on_route": false,
@@ -326,32 +326,32 @@
         "viable": false
       },
       {
-        "cost": 496.2,
-        "d_landmark": 942.8,
+        "cost": 493.5,
+        "d_landmark": 947.5,
         "name": "flume_ride_pier_32",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 468.3,
-        "d_landmark": 968.2,
+        "cost": 465.5,
+        "d_landmark": 972.9,
         "name": "flume_ride_pier_30",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 464.0,
-        "d_landmark": 951.7,
+        "cost": 461.3,
+        "d_landmark": 963.5,
         "name": "flume_ride_pier_33",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 446.6,
-        "d_landmark": 969.2,
+        "cost": 443.9,
+        "d_landmark": 981.0,
         "name": "flume_ride_pier_31",
         "on_route": false,
         "rank": 0,
@@ -359,119 +359,119 @@
       },
       {
         "cost": 443.4,
-        "d_landmark": 998.9,
+        "d_landmark": 1008.7,
         "name": "main_canal_kicker",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 427.9,
-        "d_landmark": 1097.0,
+        "cost": 428.9,
+        "d_landmark": 1101.7,
         "name": "flume_ride_pier_22",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 417.2,
-        "d_landmark": 1071.1,
+        "cost": 418.1,
+        "d_landmark": 1075.8,
         "name": "flume_ride_pier_24",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 413.5,
-        "d_landmark": 995.2,
+        "cost": 410.8,
+        "d_landmark": 1007.1,
         "name": "gap_table",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 408.4,
-        "d_landmark": 1025.7,
+        "cost": 405.7,
+        "d_landmark": 1037.5,
         "name": "flume_ride_pier_27",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 357.0,
-        "d_landmark": 1105.5,
+        "cost": 358.1,
+        "d_landmark": 1110.1,
         "name": "flume_ride_pier_21",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 352.4,
-        "d_landmark": 1132.3,
+        "cost": 353.4,
+        "d_landmark": 1137.0,
         "name": "flume_ride_pier_19",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 336.2,
-        "d_landmark": 1129.2,
+        "cost": 337.3,
+        "d_landmark": 1133.9,
         "name": "flume_ride_pier_15",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 311.8,
-        "d_landmark": 1144.6,
+        "cost": 312.8,
+        "d_landmark": 1149.3,
         "name": "flume_ride_pier_13",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 287.5,
-        "d_landmark": 1146.6,
+        "cost": 285.7,
+        "d_landmark": 1158.4,
         "name": "flume_ride_pier_11",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 252.0,
-        "d_landmark": 1171.1,
+        "cost": 247.0,
+        "d_landmark": 1182.9,
         "name": "flume_ride_pier_9",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 242.3,
-        "d_landmark": 1210.9,
+        "cost": 245.3,
+        "d_landmark": 1222.7,
         "name": "flume_ride_pier_10",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 228.1,
-        "d_landmark": 1189.0,
+        "cost": 224.0,
+        "d_landmark": 1200.8,
         "name": "flume_ride_pier_7",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 207.1,
-        "d_landmark": 1238.4,
+        "cost": 200.4,
+        "d_landmark": 1277.9,
         "name": "flume_ride_pier_8",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 183.4,
-        "d_landmark": 1256.3,
+        "cost": 180.4,
+        "d_landmark": 1290.9,
         "name": "flume_ride_pier_6",
         "on_route": false,
         "rank": 0,
@@ -479,7 +479,7 @@
       },
       {
         "cost": 149.8,
-        "d_landmark": 1243.0,
+        "d_landmark": 1254.8,
         "name": "weir_head_watch",
         "on_route": false,
         "rank": 0,
@@ -487,7 +487,7 @@
       },
       {
         "cost": 147.1,
-        "d_landmark": 1235.6,
+        "d_landmark": 1247.4,
         "name": "mesa_entry_kicker",
         "on_route": false,
         "rank": 0,
@@ -495,7 +495,7 @@
       },
       {
         "cost": 135.2,
-        "d_landmark": 1244.3,
+        "d_landmark": 1256.2,
         "name": "flume_ride_pier_1",
         "on_route": false,
         "rank": 0,
@@ -503,7 +503,7 @@
       },
       {
         "cost": 75.9,
-        "d_landmark": 1404.3,
+        "d_landmark": 1416.2,
         "name": "spill_leap_kicker",
         "on_route": false,
         "rank": 0,
@@ -511,7 +511,7 @@
       },
       {
         "cost": 41.9,
-        "d_landmark": 1368.8,
+        "d_landmark": 1380.6,
         "name": "weir_gatehouse",
         "on_route": false,
         "rank": 0,
@@ -519,18 +519,18 @@
       },
       {
         "cost": 0.0,
-        "d_landmark": 1363.5,
+        "d_landmark": 1375.4,
         "name": "weir_deck",
         "on_route": true,
         "rank": 0,
         "viable": false
       }
     ],
-    "count": 106,
+    "count": 108,
     "crossings": {
-      "drop": 72,
+      "drop": 74,
       "ride": 58,
-      "walk": 151
+      "walk": 156
     },
     "hidden": [
       {

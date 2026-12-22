@@ -9,7 +9,6 @@
  "approach": {"to": "slag_bowl", "smoke": [900, 480]},
  "arrives": {"kind": "land", "speed_cruise": 1.0, "from": "dam gate", "drop_m": 26},
  "play_rect": [-780, -780, 1300, 1560],
- "far_rooms": false,
  "district_rows": [
   {"id": "weir", "name": "Weir Bobsled", "rect": [-780, -780, 1300, 540], "grade": "flume_weir"},
   {"id": "trestle", "name": "Trestle Span", "rect": [-780, -240, 1300, 440], "grade": "flume_trestle"},
@@ -99,7 +98,6 @@
   {"id": "bluff_outcrop_10", "element": "anchor_field", "landform": "butte", "society": "none", "at": [96, 467], "y": null, "size": [18, 8, 18], "yaw_deg": 0, "verb": "swing", "ride_fact": "", "home": "", "recipe": "", "stamp": "butte", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
   {"id": "canal_outcrop_1", "element": "anchor_field", "landform": "butte", "society": "none", "at": [-366, -628], "y": null, "size": [18, 8, 18], "yaw_deg": 0, "verb": "swing", "ride_fact": "", "home": "", "recipe": "", "stamp": "butte", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
   {"id": "canal_outcrop_2", "element": "anchor_field", "landform": "butte", "society": "none", "at": [-224, -502], "y": null, "size": [18, 8, 18], "yaw_deg": 0, "verb": "swing", "ride_fact": "", "home": "", "recipe": "", "stamp": "butte", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
-  {"id": "canal_outcrop_3", "element": "anchor_field", "landform": "butte", "society": "none", "at": [-144, -493], "y": null, "size": [18, 8, 18], "yaw_deg": 0, "verb": "swing", "ride_fact": "", "home": "", "recipe": "", "stamp": "butte", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
   {"id": "canal_outcrop_4", "element": "anchor_field", "landform": "butte", "society": "none", "at": [-425, -350], "y": null, "size": [18, 8, 18], "yaw_deg": 0, "verb": "swing", "ride_fact": "", "home": "", "recipe": "", "stamp": "butte", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
   {"id": "canal_outcrop_5", "element": "anchor_field", "landform": "butte", "society": "none", "at": [-423, -323], "y": null, "size": [18, 7, 18], "yaw_deg": 0, "verb": "swing", "ride_fact": "", "home": "", "recipe": "", "stamp": "butte", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
   {"id": "canal_outcrop_6", "element": "anchor_field", "landform": "butte", "society": "none", "at": [-375, -310], "y": null, "size": [18, 7, 18], "yaw_deg": 0, "verb": "swing", "ride_fact": "", "home": "", "recipe": "", "stamp": "butte", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
@@ -174,7 +172,9 @@
   {"id": "trestle_wall_east", "element": "ground", "landform": "mesa_rim", "society": "none", "at": [120.7, -182.0], "y": null, "size": [1180, 44, 90], "yaw_deg": 32.2, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "talus_mesa", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "weir_wall_west", "element": "ground", "landform": "mesa_rim", "society": "none", "at": [-585, -555], "y": null, "size": [560, 40, 80], "yaw_deg": 0.0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "mesa", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "trestle_wall_south", "element": "ground", "landform": "mesa_rim", "society": "none", "at": [150, 645], "y": null, "size": [60, 44, 1100], "yaw_deg": 0.0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "talus_mesa", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "trestle_wall_east_low", "element": "ground", "landform": "mesa_rim", "society": "none", "at": [-94.8, -300.7], "y": null, "size": [130, 44, 160], "yaw_deg": 32.2, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "talus_mesa", "hole": false, "budget": "landform", "routes": [], "fragment": ""}
+  {"id": "trestle_wall_east_low", "element": "ground", "landform": "mesa_rim", "society": "none", "at": [-94.8, -300.7], "y": null, "size": [130, 44, 160], "yaw_deg": 32.2, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "talus_mesa", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "weir_foot_ramp", "element": "ground", "landform": "mesa_rim", "society": "none", "at": [-335.0, -568.0], "y": null, "size": [90.0, 40.0, 48.0], "yaw_deg": -113.0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "siphon_foot_ramp", "element": "ground", "landform": "canal", "society": "none", "at": [-16.0, 152.0], "y": null, "size": [80.0, 26.0, 46.0], "yaw_deg": -148.0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""}
  ],
  "event_rows": [
   {"id": "wasteway_flash_flood", "kind": "flash_flood", "family": "natural", "site": "wasteway_chute", "trigger": {"on": "clock_tier", "value": 1}, "weight": 0.6, "telegraph": {"lead_s": 5.0, "form": "flood_rising", "on_bar": true}, "live_s": 30.0, "effect": {"depth_m": 1.2, "fill_s": 4.0, "material": "water"}, "route_change": {"closes": ["canal_lower"], "opens": ["wasteway_wall"]}, "hold_clear_m": 15.0, "cooldown_s": 120.0, "once": false, "music_cue": {"telegraph": "riser_natural", "land": "drop_flash_flood"}},

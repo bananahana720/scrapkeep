@@ -45,31 +45,33 @@ float ledge = smoothstep(0.52, 0.92, cos((layer - 0.08) * TAU));
 float wall_u = mix(p.x, p.z, axis_blend);
 float col_noise = texture(noise_texture, vec2(wall_u * 0.019, p.y * 0.004 + 0.37)).g;
 float col_fine = texture(noise_texture, vec2(wall_u * 0.061 + fold * 0.25, p.y * 0.011)).r;
-float fissure = (1.0 - smoothstep(0.14, 0.29, abs(fract(wall_u * 0.024 + col_noise * 0.78) - 0.5))) * steep;
+float fissure = 0.0;
 float rib = smoothstep(0.32, 0.78, col_noise * 0.65 + macro_buttress * 0.35) * bank;
 
 // Richer alternating terracotta oxide and warm cream limestone strata.
 float mineral = 0.5 + 0.5 * sin(bed * 0.58 + fold * 4.9 + 0.62 * sin(bed * 1.13));
 float cream_band = smoothstep(0.58, 0.74, mineral + chip * 0.11) * (1.0 - smoothstep(0.81, 0.94, mineral));
 float dark_band = smoothstep(0.55, 0.85, 1.0 - mineral) * bank;
-float varnish = smoothstep(0.46, 0.82, 0.62 * col_fine + 0.38 * bank_tile.r) * steep;
+float varnish = smoothstep(0.46, 0.82, 0.62 * bank_tile.r + 0.38 * eddy) * bank;
 float upper_cap = smoothstep(0.62, 0.94, bank_tile.g * 0.35 + smoothstep(32.0, 44.0, p.y) * 0.65) * bank;
 vec3 oxide = mix(vec3(0.245, 0.068, 0.042), vec3(0.64, 0.225, 0.108), mineral);
 vec3 rock = mix(oxide, vec3(0.95, 0.745, 0.52), cream_band * (0.45 + 0.52 * fold));
 rock = mix(rock, vec3(0.91, 0.76, 0.58), upper_cap * 0.26);
 rock = mix(rock, vec3(0.14, 0.052, 0.036), dark_band * 0.32);
-rock = mix(rock, vec3(0.105, 0.058, 0.062), varnish * (0.34 + 0.28 * fissure));
-rock *= max(0.14, 0.84 + 0.25 * ledge + 0.12 * rib - 0.56 * cleft - 0.34 * fissure + 1.38 * (chip - 0.47));
+rock = mix(rock, vec3(0.105, 0.058, 0.062), varnish * 0.34);
+rock *= max(0.14, 0.84 + 0.25 * ledge + 0.10 * rib - 0.56 * cleft + 1.38 * (chip - 0.47));
 
-// Recessed foot undercut and warm dark scree/talus band along cliff bases.
-float foot_h = clamp((p.y + 4.0) / 11.0, 0.0, 1.0);
-float undercut = (1.0 - smoothstep(0.05, 0.55, foot_h + (eddy - 0.5) * 0.28)) * steep;
-rock *= mix(1.0, 0.46, undercut * 0.78);
+// Recessed foot undercut and darker, damper lower sandstone (keeps the wooden trough brightest).
+float foot_h = clamp((p.y + 6.0) / 14.0, 0.0, 1.0);
+float undercut = (1.0 - smoothstep(0.05, 0.55, foot_h + (eddy - 0.5) * 0.28)) * bank;
+float lower_damp = (1.0 - smoothstep(0.0, 0.92, clamp((p.y + 4.0) / 16.0, 0.0, 1.0))) * bank;
+rock *= mix(1.0, 0.46, undercut * 0.72);
+rock *= mix(vec3(1.0), vec3(0.66, 0.60, 0.56), lower_damp * 0.65);
 
 // Windblown sand settles on the canyon floor; bedrock fans push out at cliff feet.
 float sand_depth = 0.14 * fold + 0.23 * eddy + 0.28 * floor_tile.r + 0.16 * gravel.r + 0.19 * (1.0 - mineral);
 float dust = smoothstep(0.34, 0.65, sand_depth);
-vec3 sand = mix(vec3(0.55, 0.27, 0.13), vec3(0.93, 0.68, 0.43), dust);
+vec3 sand = mix(vec3(0.49, 0.24, 0.115), vec3(0.84, 0.61, 0.39), dust);
 float drift = smoothstep(0.29, 0.69, 0.64 * eddy + 0.36 * floor_tile.r);
 vec3 silt = texture(noise_texture, crosswind.yx * vec2(0.18, 0.27) + 0.09 * floor_tile.r).rgb;
 float grain = mix(gravel.b, floor_tile.b, drift);
