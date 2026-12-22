@@ -1013,17 +1013,17 @@ static func patch_quip_text(visit: int) -> String:
 
 const YARD_HANDOFFS := [
 	{"id": "call.yard.relay_camp", "after": "hold_the_relay", "next_stop": "enemy_camp", "speaker": "caisson_crew",
-		"text": "Relay held. Clear the outpost and we'll open the yard."},
+		"text": "Relay held. Clear the outpost for double cogs."},
 	{"id": "call.yard.camp_relay", "after": "enemy_camp", "next_stop": "hold_the_relay", "speaker": "caisson_crew",
-		"text": "Outpost's clear. Hold the relay and we'll open the yard."},
+		"text": "Outpost's clear. Hold the relay for double cogs."},
 	{"id": "call.yard.hauler_camp", "after": "hauler_bounty", "next_stop": "enemy_camp", "speaker": "crown_watch",
-		"text": "Hauler down. Clear the outpost and the yard opens."},
+		"text": "Hauler down. Clear the outpost for double cogs."},
 	{"id": "call.yard.camp_hauler", "after": "enemy_camp", "next_stop": "hauler_bounty", "speaker": "crown_watch",
-		"text": "Outpost's clear. Stop the hauler and the yard opens."},
+		"text": "Outpost's clear. Stop the hauler for double cogs."},
 	{"id": "call.yard.relay_hauler", "after": "hold_the_relay", "next_stop": "hauler_bounty", "speaker": "crown_watch",
-		"text": "Relay held. Just the hauler between you and an open yard."},
+		"text": "Relay held. Stop the hauler for double cogs."},
 	{"id": "call.yard.hauler_relay", "after": "hauler_bounty", "next_stop": "hold_the_relay", "speaker": "crown_watch",
-		"text": "Hauler down. Hold the relay and we'll open the yard."},
+		"text": "Hauler down. Hold the relay for double cogs."},
 ]
 
 
@@ -1040,6 +1040,8 @@ const WORLD_CALLS := [
 		"text": ["Fleet landed on the east bench. There goes our lunch spot.", "Dropship on the east bench. Nobody here ordered one."]},
 	{"id": "call.spillway.wasteway", "on": "event_started", "arg": [0, "wasteway_flash_flood"], "world": 1, "speaker": "flume_crew",
 		"text": ["Dam water just hit the chute. Brindle can bill the river.", "Chute's running full. There goes Brindle's nice dry paperwork."]},
+	{"id": "call.spillway.bench_drop", "on": "event_started", "arg": [0, "bench_dropship"], "world": 1, "speaker": "flume_crew",
+		"text": ["Dropship on the canal bench. Mind the ramp.", "Fleet's down on the bench. They parked across the canal."]},
 	{"id": "call.dig.barge", "on": "event_started", "arg": [0, "bench3_drill_barge"], "world": 2, "speaker": "dig_crew",
 		"text": ["Drill crew's off the barge. Knocking started before they landed.", "Ore cage came up full. We sent it down empty."]},
 	{"id": "call.dig.west_roof", "on": "event_started", "arg": [0, "west_roof_cave_in"], "world": 2, "speaker": "caisson_crew",
@@ -1058,7 +1060,7 @@ const WORLD_CALLS := [
 		"text": ["Ambush over. Their boots are coming down the flume.", "We heard the trap spring. Then we heard you."]},
 	{"id": "call.spillway.plunge_pool", "on": "event_started", "arg": [0, "plunge_pool_flood"], "world": 1, "speaker": "pump_crew",
 		"text": ["Pool's filling. Someone put a price tag on the river.", "Intake's running backwards. So much for the new arrows."]},
-	{"id": "call.spillway.trestle", "on": "event_started", "arg": [0, "hollow_trestle_collapse"], "world": 1, "speaker": "flume_crew",
+	{"id": "call.spillway.trestle", "on": "world_fact", "arg": [0, "trestle_landed"], "world": 1, "speaker": "flume_crew",
 		"text": ["Trestle's down. We've still got the canal.", "Lost the trestle. Take the canal past the siphon."]},
 	{"id": "call.spillway.patch_maker", "on": "maker_set_completed", "world": 1, "speaker": "patch", "requires_chapter": "patch.ch2",
 		"text": ["Three from one maker. Warranty voided in chalk on your behalf.", "Nice rig splice. I added a paperclip so it hums better."]},

@@ -9,7 +9,7 @@ const T := preload("res://tests/support/t.gd")
 
 # Reservoir on the dam yard (src/world/overtime.gd, docs/design/loops.md Spec 2), on the real
 # park_dam: the flag is explicitly disabled and a won yard then offers nothing; with --overtime=on a won
-# yard (stage_locks.gd _unlock) offers the bell, the pot and the sluice; each ring lands the row's
+# yard (stage_locks.gd _pay_crew) offers the bell, the pot and the sluice; each ring lands the row's
 # last wave plus a plated brute as yard crew, three at most; a ram at speed rings the bell and a
 # slow touch does not; the pot pays by rings and ends the overtime; the sluice warns, floods for its
 # rung length, soaks the machines (wet armour) and carries the ball along the flow; an arc hit on a
@@ -69,20 +69,21 @@ func _rows() -> void:
 		{"panels": 1, "rares": 1, "cores": 0}, {"panels": 1, "rares": 2, "cores": 1}])
 
 
-# Wins the dam yard for real: the ball grounds inside the lock circle, the yard shuts, and each
-# wave is struck down as it lands until the last crew down opens it (stage_locks.gd).
+# Stop on the apron below the incline and clear each wave as it lands.
 func _win_yard(game) -> void:
 	var locks = game.flow.gate
 	var row: Dictionary = LockRows.row("park_dam")["lock"]
 	var beacon: Vector3 = game.flow.beacon.global_position
-	var spot := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) + 20.0)
+	var spot := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) + 50.0)
 	game.player.reset_to(game.ctx.terrain.drop_point(spot.x, spot.z, 1.0), Vector3.ZERO)
+	game.player.source.hold = {"brake_held": true}
 	var ticks := 0
 	while locks.lock_state != "spent" and ticks < 60 * Engine.physics_ticks_per_second:
 		for enemy in locks.crew_alive():
 			game.ctx.spawner.strike(enemy, "ram", 1000000.0)
 		await physics_frame
 		ticks += 1
+	game.player.source.hold = {}
 	_t.check("the yard is won for real", locks.lock_state == "spent" and locks.lock_won, "%s after %d ticks" % [locks.lock_state, ticks])
 
 

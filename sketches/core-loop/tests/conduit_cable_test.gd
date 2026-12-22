@@ -8,8 +8,8 @@ extends SceneTree
 #   (b) the tube is closed (every edge of every triangle shared by exactly two, castings and caps included), RADIUS
 #       thick, SIDES sided; the severed cable is closed too, in more pieces;
 #   (c) colour law: charcoal jacket, ANCIENT beads, never the live mint, saturation at most 0.65 on the jacket;
-#   (d) the gate's pips_lit() kills cables in pip order: a dead cable takes the severed mesh and the plain material and is
-#       marked visited ("cable:<id>", kind cable) on the site markers once; a lower count (retry) brings it back;
+#   (d) defeating the Warden cuts power: a dead cable takes the severed mesh and the plain material and is
+#       marked visited ("cable:<id>", kind cable) on the site markers once. Retry restores the live material.
 #   (e) reduced motion stops the beads, and lifting it starts them again;
 #   (f) cleared drops every cable, entry (retry) rebuilds them all alive, and freeing the node leaves no orphan;
 #       the script keeps no static state.
@@ -40,15 +40,8 @@ class FakeTerrain extends RefCounted:
 		return (ground.call(x, z, 0.0) as Vector3).y
 
 
-class FakeGate extends RefCounted:
-	var lit := 0
-
-	func pips_lit() -> int:
-		return lit
-
-
 class FakeFlow extends RefCounted:
-	var gate := FakeGate.new()
+	var sealed := true
 
 
 class FakeCtx extends RefCounted:
@@ -79,8 +72,8 @@ func _run() -> void:
 	_built(cable, rows, ctx)
 	_closed(cable)
 	_colours(cable)
-	await _pips(cable, ctx, markers)
 	await _motion(cable)
+	await _sever(cable, ctx, markers)
 	await _lifecycle(cable, ctx, rows)
 	cable.free()
 	markers.free()
@@ -96,7 +89,7 @@ func _run() -> void:
 func _built(cable, rows: Array, ctx) -> void:
 	var list: Array = cable.cables()
 	t.eq("one cable per cable_rows row", list.size(), rows.size())
-	t.check("the Dam names five cables, one per pack its gate asks for", list.size() == 5, "%d" % list.size())
+	t.check("the Dam names five cables", list.size() == 5, "%d" % list.size())
 	var pips := []
 	for c: Dictionary in list:
 		pips.append(int(c["pip"]))
@@ -130,7 +123,7 @@ func _closed(cable) -> void:
 	var flat := func(_x: float, _z: float) -> float: return 0.0
 	var line := PackedVector2Array([Vector2(0, 0), Vector2(20, 0), Vector2(40, 10)])
 	var live: ArrayMesh = ConduitCable.cable_mesh(line, flat, -1.0)
-	var dead: ArrayMesh = ConduitCable.cable_mesh(line, flat, ConduitCable.BREAK_FROM_CLAMP_M)
+	var dead: ArrayMesh = ConduitCable.cable_mesh(line, flat, ConduitCable.BREAK_FROM_BEACON_M)
 	var cap_height := ConduitCable.CASTING.y - ConduitCable.CAST_BURY_M + 0.16
 	t.check("both end caps sit on buried castings", is_equal_approx(live.get_aabb().end.y, cap_height) and is_equal_approx(dead.get_aabb().end.y, cap_height))
 	t.eq("a live cable is closed (open edges)", _open_edges(live.get_faces()), 0)
@@ -170,26 +163,18 @@ func _colours(cable) -> void:
 	t.check("no vertex of a cable is the live mint", not mint)
 
 
-func _pips(cable, ctx, markers) -> void:
-	ctx.flow.gate.lit = 2
+func _sever(cable, ctx, markers) -> void:
+	ctx.flow.sealed = false
 	cable.refresh()
 	for c: Dictionary in cable.cables():
-		var want_dead: bool = int(c["pip"]) <= 2
-		t.eq("pips lit 2: %s dead" % c["id"], bool(c["dead"]), want_dead)
-		if want_dead:
-			t.check("%s takes the plain severed material" % c["id"], c["view"].material_override is StandardMaterial3D)
-			t.check("%s is marked visited" % c["id"], markers.is_visited("cable:" + String(c["id"])))
-			t.eq("%s is marked severed" % c["id"], String(markers.visited_state("cable:" + String(c["id"]))["mark"]), "severed")
-	t.check("a dark pip's cable is not marked", not markers.is_visited("cable:" + String(cable.cables()[4]["id"])))
-	t.eq("refresh again marks nothing twice", markers.visited_sites().size(), 2)
-	ctx.flow.gate.lit = 5
+		t.check("%s breaks with the Warden" % c.id, c.dead and c.view.material_override is StandardMaterial3D)
+		t.check("%s is marked visited" % c.id, markers.is_visited("cable:" + String(c.id)))
+		t.eq("%s is marked severed" % c.id, String(markers.visited_state("cable:" + String(c.id))["mark"]), "severed")
+	cable.refresh()
+	t.eq("refresh marks nothing twice", markers.visited_sites().size(), cable.cables().size())
+	ctx.flow.sealed = true
 	await process_frame
-	var all_dead: bool = cable.cables().all(func(c: Dictionary) -> bool: return bool(c["dead"]))
-	t.check("every pip lit (the camp or the clock): every cable dead, read each frame", all_dead)
-	ctx.flow.gate.lit = 0
-	await process_frame
-	var all_live: bool = cable.cables().all(func(c: Dictionary) -> bool: return not bool(c["dead"]))
-	t.check("pips back to 0 (retry): every cable alive again", all_live)
+	t.check("retry powers the cables again", cable.cables().all(func(c): return not c.dead and c.view.material_override is ShaderMaterial))
 
 
 func _motion(cable) -> void:
@@ -208,7 +193,7 @@ func _lifecycle(cable, ctx, rows: Array) -> void:
 	await process_frame
 	t.eq("cleared: no cable stands", cable.cables().size(), 0)
 	t.eq("cleared: no cable view is left", cable.get_child_count(), 0)
-	ctx.flow.gate.lit = 0
+	ctx.flow.sealed = true
 	ctx.events.stage_entered.emit(1, true)
 	await process_frame
 	t.eq("retry: every cable is rebuilt", cable.cables().size(), rows.size())

@@ -48,17 +48,18 @@ const TEX_TARRED_ROPE_ROUGHNESS := "res://assets/textures/pbr/w3_tarred_rope_rou
 const NEEDLE_LIGHTNING_SHADER_CODE := """shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
-uniform vec3 core_color : source_color = vec3(0.96, 0.97, 1.0);
-uniform vec3 edge_color : source_color = vec3(0.56, 0.28, 0.98);
-uniform float core_energy = 2.6;
-uniform float edge_energy = 4.2;
+uniform vec3 core_color : source_color = vec3(0.86, 0.85, 0.94);
+uniform vec3 edge_color : source_color = vec3(0.56, 0.20, 0.98);
+uniform float core_energy = 1.45;
+uniform float edge_energy = 4.6;
 
 void fragment() {
-	float fresnel = pow(1.0 - max(dot(normalize(NORMAL), normalize(VIEW)), 0.0), 2.1);
-	vec3 col = mix(core_color, edge_color, smoothstep(0.18, 0.85, fresnel));
+	float fresnel = pow(1.0 - max(dot(normalize(NORMAL), normalize(VIEW)), 0.0), 1.45);
+	float rim = smoothstep(0.08, 0.64, fresnel);
+	vec3 col = mix(core_color, edge_color, rim);
 	ALBEDO = col;
-	EMISSION = mix(core_color * core_energy, edge_color * edge_energy, smoothstep(0.15, 0.82, fresnel));
-	ROUGHNESS = 0.14;
+	EMISSION = mix(core_color * core_energy, edge_color * edge_energy, rim);
+	ROUGHNESS = 0.16;
 	METALLIC = 0.0;
 }
 """
@@ -509,6 +510,24 @@ static func needle_lightning_material(live: bool) -> Material:
 	dead.emission_enabled = false
 	_pieces[key] = dead
 	return dead
+
+
+static func needle_collar_material(live: bool) -> Material:
+	var key := "__needle_collar_live" if live else "__needle_collar_dead"
+	if _pieces.has(key):
+		return _pieces[key] as Material
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "needle_collar_live" if live else "needle_collar_dead_soot"
+	if live:
+		mat.albedo_color = Color("b68d54")
+		mat.roughness = 0.50
+		mat.metallic = 0.64
+	else:
+		mat.albedo_color = Color("23201d")
+		mat.roughness = 0.94
+		mat.metallic = 0.08
+	_pieces[key] = mat
+	return mat
 
 
 static func prop_tint(file: String) -> Color:

@@ -83,6 +83,10 @@ func _planted_rows() -> void:
 	_plant("unknown home", "lip", "reference", func(p): _row(p, "park_rows", "lip")["home"] = "no_home")
 	_plant("unknown site", "ledge_lobbers", "reference", func(p): _row(p, "home_rows", "ledge_lobbers")["site"] = "nowhere")
 	_plant("unknown route", "deck", "reference", func(p): _row(p, "park_rows", "deck")["routes"].append("no_route"))
+	_plant("a second route down the same road", "copied_route", "same_road", func(p):
+		var copy: Dictionary = p["routes"][0].duplicate(true)
+		copy["id"] = "copied_route"
+		p["routes"].append(copy))
 	_plant("unknown waymark", "waymarks", "reference", func(p): p["waymarks"][1] = "no_mark")
 	_plant("unknown event_odds row", "test_monsoon", "reference",
 		func(p): _row(p, "weather_rows", "test_monsoon")["event_odds"]["no_event"] = 2.0)

@@ -25,7 +25,7 @@ const TIME_MIN := 0.0
 const TIME_MAX := 4.0
 const TIME_FLOOR := 0.05
 const STAGE_ALIASES := {"dam": 1, "flume": 2, "pit": 3, "sinkhole": 4, "islands": 5, "crown": 6}
-const YARD_APPROACH_M := 20.0
+const YARD_APPROACH_M := 50.0
 const YARD_LOOK_BACK_M := 18.0
 const YARD_STRIKE := 1000000.0
 
@@ -320,7 +320,7 @@ func register_extra(commands) -> void:
 	commands.add("press", "<action> [strength]", "hold a player action down through the real input path (forward, jump, boost, harpoon...)", _cmd_press)
 	commands.add("release", "[action|all]", "let go of a held player action, or every one", _cmd_release)
 	commands.add("mouse", "<dx> <dy>", "move the mouse by a relative amount through the real input path", _cmd_mouse)
-	commands.add("yard", "[state | go | win | look | ring | cash | sluice]", "drive the stage yard lock and its Overtime bell, pot and sluice", _cmd_yard)
+	commands.add("yard", "[state | go | win | look | ring | cash | sluice]", "drive the stage crew and its Overtime bell, pot and sluice", _cmd_yard)
 
 
 func held_actions() -> Array:
@@ -715,7 +715,7 @@ func _cmd_yard(args: Array[String]):
 		return "!start a run first"
 	var gate = _yard_gate()
 	if gate == null:
-		return "!this stage has no yard lock"
+		return "!this stage has no yard crew"
 	var ot = gate.overtime
 	var sub := DevCommands.word(args, 0, "state").to_lower()
 	var ok := true

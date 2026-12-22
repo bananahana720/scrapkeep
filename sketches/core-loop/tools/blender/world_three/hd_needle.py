@@ -31,27 +31,27 @@ def build():
     # Hinge pin bolt along X
     gcyl(base, "bronze", 0.14, 0.14, 1.15, segs=8, at=(0.0, 0.95, 0.0), rot=(0, math.pi / 2, 0), color=w3.C_BRONZE_LT)
 
-    # Bend: whole needle shaft above the clevis hinge (pivot EXACTLY at (0.0, 0.95, 0.0)!)
+    # Bend: lower & mid needle shaft above clevis hinge (pivot at (0.0, 0.95, 0.0))
     bend = Part("Bend")
-    # Heavy lower collar & tapered ribbed conductor mast rising to y = 26.0 m
-    gcyl(bend, "bronze", 0.64, 0.44, 8.5, segs=10, at=(0.0, 5.20, 0.0), color=w3.C_BRONZE_DK)
-    gcyl(bend, "bronze", 0.44, 0.28, 9.0, segs=10, at=(0.0, 13.85, 0.0), color=w3.C_BRONZE)
-    gcyl(bend, "bronze", 0.28, 0.09, 7.6, segs=8, at=(0.0, 22.15, 0.0), color=w3.C_BRONZE_LT)
-    # Stepped insulator collar rings catching storm glow
+    gcyl(bend, "cast_bronze", 0.64, 0.44, 8.5, segs=10, at=(0.0, 5.20, 0.0), color=w3.C_BRONZE_DK)
+    gcyl(bend, "cast_bronze", 0.44, 0.28, 9.0, segs=10, at=(0.0, 13.85, 0.0), color=w3.C_BRONZE)
+    gcyl(bend, "cast_bronze", 0.28, 0.19, 3.8, segs=8, at=(0.0, 20.25, 0.0), color=w3.C_BRONZE_LT)
     for hy, rr in ((4.2, 0.78), (8.8, 0.68), (13.4, 0.58), (17.8, 0.48)):
-        ring_g(bend, "bronze", rr * 0.55, rr, 0.34, segs=10, at=(0.0, hy, 0.0), color=w3.C_BRONZE_LT)
-    # Corona collector ring tied solidly into the shaft with radial spoke bars + four lightning tines
-    ring_g(bend, "bronze", 0.85, 1.12, 0.24, segs=12, at=(0.0, 22.6, 0.0), color=w3.C_BRONZE_LT)
-    for k in range(4):
-        a = k * math.pi * 0.5 + math.pi * 0.25
-        gbeam(bend, "bronze", (0.0, 22.6, 0.0), (math.cos(a) * 1.0, 22.6, math.sin(a) * 1.0), 0.14, w3.C_BRONZE)
-        gbeam(bend, "bronze", (math.cos(a) * 0.14, 21.8, math.sin(a) * 0.14),
-              (math.cos(a) * 1.48, 24.4, math.sin(a) * 1.48), 0.14, w3.C_BRONZE_LT)
-    # Short diagonal stay fins at foot
+        ring_g(bend, "cast_bronze", rr * 0.55, rr, 0.34, segs=10, at=(0.0, hy, 0.0), color=w3.C_BRONZE_LT)
     for k in range(4):
         a = k * math.pi * 0.5
-        gbeam(bend, "bronze", (math.cos(a) * 0.48, 1.25, math.sin(a) * 0.48),
+        gbeam(bend, "cast_bronze", (math.cos(a) * 0.48, 1.25, math.sin(a) * 0.48),
               (math.cos(a) * 1.12, 3.65, math.sin(a) * 1.12), 0.10, w3.C_BRONZE_DK)
+
+    # Collar: upper corona ring, tines & lightning tip (own node so dead state darkens tip collar with soot!)
+    collar = Part("Collar")
+    gcyl(collar, "cast_bronze", 0.19, 0.09, 3.85, segs=8, at=(0.0, 24.02, 0.0), color=w3.C_BRONZE_LT)
+    ring_g(collar, "cast_bronze", 0.85, 1.12, 0.24, segs=12, at=(0.0, 22.6, 0.0), color=w3.C_BRONZE_LT)
+    for k in range(4):
+        a = k * math.pi * 0.5 + math.pi * 0.25
+        gbeam(collar, "cast_bronze", (0.0, 22.6, 0.0), (math.cos(a) * 1.0, 22.6, math.sin(a) * 1.0), 0.14, w3.C_BRONZE)
+        gbeam(collar, "cast_bronze", (math.cos(a) * 0.14, 21.8, math.sin(a) * 0.14),
+              (math.cos(a) * 1.48, 24.4, math.sin(a) * 1.48), 0.14, w3.C_BRONZE_LT)
 
     # Lamp: live/dead switchable lightning conductor bulb cage near crown + ring band (parented under Bend!)
     lamp_p = Part("Lamp")
@@ -59,7 +59,8 @@ def build():
     lamp_p.cyl("lightning", 0.54, 0.46, 0.45, segs=10, loc=w3.g(0.0, 22.6, 0.0))
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)
     bend_obj = w3.finish_pivot(bend, (0.0, 0.95, 0.0), parent=root)
-    lamp_obj = w3.finish_pivot(lamp_p, (0.0, 0.95, 0.0), parent=bend_obj, weather=False)
+    w3.finish_pivot(collar, (0.0, 0.95, 0.0), parent=bend_obj)
+    w3.finish_pivot(lamp_p, (0.0, 0.95, 0.0), parent=bend_obj, weather=False)
     return root
 
 

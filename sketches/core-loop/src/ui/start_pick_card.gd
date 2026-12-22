@@ -6,6 +6,7 @@ signal tier_requested(tier: int)
 
 const RunTier := preload("res://src/core/run_tier.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const WhyCallout := preload("res://src/ui/why_callout.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
@@ -109,15 +110,18 @@ func _k() -> float:
 	return BRIEFING_SCALE if _briefing else 1.0
 
 
+func fight_live(flow) -> bool:
+	return WhyCallout.warden_fight_live(flow)
+
+
 func show_picks(run, profile = null) -> void:
 	_run = run
 	_profile = profile
 	var previous := _tiles
 	_tiles = []
 	_faces.clear()
-	var taken := String(run.start_pick.get("taken", ""))
 	var pilot: String = run.class_id()
-	if taken == "" and int(run.stage) == 1:
+	if run.start_pick_pending():
 		var options: Array = run.start_pick_options()
 		for i in mini(options.size(), KEYS.size()):
 			var row := StartPicks.row(pilot, String(options[i]))
