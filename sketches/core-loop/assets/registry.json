@@ -11720,6 +11720,18 @@
    }
   },
   {
+   "id": "gap_work_deck_far",
+   "path": "res://assets/models/park/gap_work_deck_far.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/flume_giants.py",
+    "note": "Far silhouette of gap_work_deck steel deck-truss bridge and splayed lattice bents for 500 m reads against the canyon sky."
+   }
+  },
+  {
    "id": "great_room_deck",
    "path": "res://assets/models/park/great_room_deck.glb",
    "class": "landform",
@@ -54603,6 +54615,7 @@
   "gap_work_deck",
   "gap_work_deck_detail1",
   "gap_work_deck_detail2",
+  "gap_work_deck_far",
   "gate_wheelhouse_a_lod1_tripo",
   "gate_wheelhouse_a_lod2_tripo",
   "gate_wheelhouse_a_tripo",
