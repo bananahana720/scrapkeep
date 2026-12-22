@@ -82,6 +82,8 @@ func _initialize() -> void:
 	await _open()
 	if t.check("the Pit's Warden rides the hoist", pit != null):
 		var parts := OS.get_cmdline_user_args()
+		if parts.is_empty() or "seated" in parts:
+			_seated()
 		if parts.is_empty() or "wake" in parts:
 			await _wakes()
 		for skip in pit.rig.skips.size():
@@ -218,6 +220,28 @@ func _misses() -> void:
 
 
 # The first blow on a skip is the fight begun, so nothing that waits for the Warden cuts in after it.
+# The iron stands on the ground the layout draws. A dish read wrong lifts it off it, and every ball passes under.
+func _seated() -> void:
+	var rig = pit.rig
+	var terrain = game.ctx.terrain
+	var dish: Dictionary = {}
+	for row: Dictionary in terrain.map().park["park_rows"]:
+		if row.get("id") == "collar_dish":
+			dish = row
+	t.check("the machine takes the headframe's own dish from the layout",
+		not dish.is_empty() and is_equal_approx(rig.dish_depth, float(dish["size"][1])) and is_equal_approx(rig.dish_radius, float(dish["size"][0]) * 0.5),
+		"machine %.1f deep %.1f out, layout %s" % [rig.dish_depth, rig.dish_radius, dish.get("size")])
+	var off := []
+	for out: Vector3 in rig.bearings:
+		var side: Vector3 = out.cross(Vector3.UP) * (Rig.HALF_WIDTH + 14.0)
+		var bare: Vector3 = rig.global_position + out * (Rig.DECK_RADIUS + 3.0) + side
+		var there := Vector2(bare.x - rig.global_position.x, bare.z - rig.global_position.z).length()
+		var lip: Vector3 = rig.global_position + out * (Rig.LIP + 0.05)
+		off.append(snappedf(rig.global_position.y + rig.dished(there) - terrain.height(bare.x, bare.z), 0.01))
+		off.append(snappedf(rig.surface(lip.x, lip.z) - terrain.height(lip.x, lip.z) - Rig.LIP_CLEAR, 0.01))
+	t.check("its dish and each skip's lip stand on the real ground", off.all(func(m): return absf(m) <= 0.3), "metres off %s" % str(off))
+
+
 # The Warden wakes when the ramps are first called, and a crew already on them walks away.
 func _wakes() -> void:
 	var rig = pit.rig

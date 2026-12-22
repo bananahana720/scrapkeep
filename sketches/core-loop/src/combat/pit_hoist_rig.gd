@@ -169,15 +169,20 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist) -> void:
 	pose()
 
 
+# The narrowest bowl of the layout round the headframe is the machine's own: a wider one is the mine itself.
+# Iron built on a guessed dish misses the ground by metres, so a layout with no such row is said aloud.
 func _read_dish(terrain, at: Vector3) -> void:
 	var map = terrain.map() if terrain.has_method("map") else null
-	if map == null or not map.has_method("warden_spec") or not map.ok:
-		return
-	for row in map.park["park_rows"]:
-		var size: Array = row["size"]
-		if row["element"] == "bowl" and Vector2(at.x - row["at"][0], at.z - row["at"][1]).length() < float(size[0]) * 0.5:
-			dish_radius = float(size[0]) * 0.5
-			dish_depth = float(size[1])
+	var rows: Array = map.park["park_rows"] if map != null and map.has_method("warden_spec") and map.ok else []
+	var narrowest := INF
+	for row: Dictionary in rows:
+		var wide := float(row["size"][0]) * 0.5
+		if row["element"] == "bowl" and wide < narrowest and Vector2(at.x - row["at"][0], at.z - row["at"][1]).length() < wide:
+			narrowest = wide
+			dish_radius = wide
+			dish_depth = float(row["size"][1])
+	if narrowest == INF:
+		push_error("pit hoist: no bowl row under the headframe at %s; the iron stands on a guessed %.1f m dish" % [at, dish_depth])
 
 
 # A ramp is a shell, and a lens inside it touches nothing that would push it out. The camera's own
