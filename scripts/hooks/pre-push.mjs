@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { filterFormatTargets } from "../ci/format-changed.mjs";
+import { lastPushed, localCommits, refusePush } from "../commit-identity.mjs";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
 import { REPO_ROOT, isMain } from "../lib/cli.mjs";
 import { gitLines } from "../lib/git.mjs";
@@ -105,15 +106,24 @@ export function checkPushedPrivate(
   return false;
 }
 
-function runStep(label, cmd, args, { cwd = root, spawn = spawnSync } = {}) {
+export function checkPushedIdentity(revisions, { cwd = root, errLog = console.error } = {}) {
+  const shas = localCommits(revisions, { cwd });
+  if (!shas.length) return true;
+  const tip = revisions[0].split("..").at(-1);
+  errLog(refusePush(shas, lastPushed(tip, { cwd })));
+  return false;
+}
+
+function runStep(label, cmd, args, { cwd = root, spawn = spawnSync, stdio = "inherit" } = {}) {
   const t0 = performance.now();
-  const ran = spawn(cmd, args, { cwd, stdio: "inherit" });
+  const ran = spawn(cmd, args, { cwd, stdio, encoding: "utf8" });
+  if (ran.stdout) process.stdout.write(ran.stdout);
   const ms = Math.round(performance.now() - t0);
   if (ran.error) {
     console.error(`pre-push[${label}]: failed to start ${cmd}: ${ran.error.message}`);
     return { ok: false, ms };
   }
-  return { ok: ran.status === 0, ms };
+  return { ok: ran.status === 0, ms, stdout: String(ran.stdout ?? "") };
 }
 
 function binPath(name, cwd = root) {
@@ -239,12 +249,15 @@ export function executeHookPlan(
   }
 
   if (plan.scripts?.length > 0) {
-    ranLabels.push(`load(${plan.scripts.length})`);
     const r = runStep(
       "load",
       process.execPath,
       [path.join(cwd, "scripts/load-check.mjs"), ...plan.scripts],
-      { cwd, spawn },
+      { cwd, spawn, stdio: ["inherit", "pipe", "inherit"] },
+    );
+    const unread = /(\d+) scripts NOT reached/.exec(r.stdout)?.[1];
+    ranLabels.push(
+      `load(${plan.scripts.length}${unread ? `, ${unread} scripts NOT reached` : ""})`,
     );
     loadMs = r.ms;
     if (!r.ok) ok = false;
@@ -339,9 +352,10 @@ if (isMain(import.meta.url)) {
     // quirk: pushed there, so only what these commits wrote themselves is loaded again.
     const written = writtenFiles(unpublished);
     plan.scripts = plan.scripts.filter((file) => written.has(file));
+    const named = checkPushedIdentity(unpublished);
     const clean = checkPushedPrivate(unpublished);
     const checked = executeHookPlan(plan);
-    const ok = clean && checked.ok;
+    const ok = named && clean && checked.ok;
     const ranLabels = [...(unpublished.length ? ["private"] : []), ...checked.ranLabels];
     const { loadMs } = checked;
     const loadEnd = os.loadavg()[0];
