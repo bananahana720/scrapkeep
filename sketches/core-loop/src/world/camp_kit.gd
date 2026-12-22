@@ -8,7 +8,7 @@ const Recipes := preload("res://src/world/park/park_recipes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const PBR := "res://assets/textures/pbr/%s_%s.png"
-# name: scan, metres a tile of it covers, tint, metal, roughness times
+# name: scan, metres a tile of it covers, tint, metal, roughness times, and whether it is one plain colour
 const MATERIALS := {
 	"iron": ["nb3_w1_sluice_iron", 2.6, Color(0.70, 0.56, 0.48), 0.35, 1.0],
 	"plate": ["nb3_rusted_salvaged_plate_worn", 3.2, Color(0.66, 0.46, 0.34), 0.30, 1.0],
@@ -17,9 +17,9 @@ const MATERIALS := {
 	"plank": ["w1_timber", 2.2, Color(1.25, 1.12, 1.0), 0.0, 1.0],
 	"new_plank": ["w1_timber", 2.6, Color(2.3, 1.85, 1.4), 0.0, 1.0],
 	"concrete": ["nb3_w1_dam_concrete", 4.0, Color(0.62, 0.50, 0.42), 0.0, 1.0],
-	"canvas": ["nb3_w3_sailcloth_canopy", 3.4, Color(0.62, 0.50, 0.37), 0.0, 1.0],
-	"leather": ["nb3_w3_sailcloth_canopy", 1.1, Color(0.30, 0.17, 0.10), 0.0, 0.75],
-	"denim": ["nb3_w3_sailcloth_canopy", 0.9, Color(0.20, 0.24, 0.32), 0.0, 1.0],
+	"canvas": ["nb3_w3_sailcloth_canopy", 3.4, Color(0.52, 0.41, 0.28), 0.0, 1.0, true],
+	"leather": ["nb3_w3_sailcloth_canopy", 1.1, Color(0.26, 0.145, 0.08), 0.0, 0.75, true],
+	"denim": ["nb3_w3_sailcloth_canopy", 0.9, Color(0.17, 0.205, 0.26), 0.0, 1.0, true],
 	"brass": ["w3_cast_bronze", 1.2, Color(1.1, 0.95, 0.70), 0.8, 0.8],
 }
 const GLOW := {"bulb": [Color("ffb45e"), 14.0], "lamp": [Color("ffe0ae"), 16.0], "dish": [Color("ffa045"), 1.5], "window": [Color("ff8a34"), 1.15], "ember": [Color("ff5a1c"), 3.0]}
@@ -43,10 +43,10 @@ static func material(key: String) -> Material:
 	elif MATERIALS.has(key):
 		var row: Array = MATERIALS[key]
 		var look := PBR % [row[0], "albedo"]
-		if ResourceLoader.exists(look):
-			made.albedo_texture = load(look)
-		elif key == "plate":
+		if key == "plate":
 			made.albedo_texture = load("res://assets/textures/rusted-salvaged-plate-worn.webp")
+		elif row.size() < 6:
+			made.albedo_texture = load(look)
 		made.albedo_color = row[2]
 		made.normal_enabled = true
 		made.normal_texture = load(PBR % [row[0], "normal"])

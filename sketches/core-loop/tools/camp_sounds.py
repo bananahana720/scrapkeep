@@ -101,6 +101,7 @@ def write(name, sound, peak):
 
 
 if __name__ == "__main__":
-    write("camp_fire", fire(), 0.8)
-    write("camp_generator", generator(), 0.7)
-    write("camp_wrench", wrench(), 0.7)
+    # Loops lie at -26 dBFS and strokes peak at -6, like every sound of the air; the rows in world_fx_specs.gd set how loud.
+    write("camp_fire", fire(), 0.33)
+    write("camp_generator", generator(), 0.16)
+    write("camp_wrench", wrench(), 0.49)

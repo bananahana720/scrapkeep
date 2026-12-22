@@ -40,6 +40,6 @@ vec3 evening(vec3 place, vec3 way) {
 	float up = place.y + way.y / west * max(place.x + 92.0, 1.0);
 	float along = place.z + way.z / west * max(place.x + 92.0, 1.0);
 	float wall = smoothstep(0.02, 0.10, -way.x) * smoothstep(47.0, 44.0, up + 5.0 * world_patch(vec2(along / 11.0, 2.0))) * smoothstep(-125.0, -100.0, along);
-	vec3 rock = mix(vec3(0.12, 0.085, 0.09), last_sun_colour * vec3(0.20, 0.115, 0.085) * last_sun_energy, smoothstep(shade_y - 2.0, shade_y + 2.0, up));
+	vec3 rock = mix(vec3(0.12, 0.085, 0.09), last_sun_colour * vec3(0.105, 0.072, 0.064) * last_sun_energy, smoothstep(shade_y - 2.0, shade_y + 2.0, up));
 	return mix(sky, rock, wall);
 }

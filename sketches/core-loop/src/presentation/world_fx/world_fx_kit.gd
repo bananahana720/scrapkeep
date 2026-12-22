@@ -350,7 +350,7 @@ static func style_of(id: String) -> int:
 	if id.begins_with("spill_") or id.begins_with("lm_dam"):
 		return 1
 	if id.begins_with("relay_") or id in ["dig_lamp_specks", "dig_drill_sparks", "lm_headframe_beam_dust",
-			"lm_headframe_sheave_sparks", "lm_island_tether_sparks", "camp_fire_embers", "camp_fireflies"]:
+			"lm_headframe_sheave_sparks", "lm_island_tether_sparks", "camp_fire_embers"]:
 		return 3
 	if id.begins_with("hd_") or id.begins_with("lm_spire") or id == "weather_storm_rain":
 		return 4

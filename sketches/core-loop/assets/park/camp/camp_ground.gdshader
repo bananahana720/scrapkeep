@@ -90,9 +90,9 @@ void fragment() {
 		float shiver = 0.010 * (world_patch(place.xz * 2.1 + TIME * vec2(0.16, 0.11)) - 0.5);
 		vec3 face = normalize(vec3(shiver, 1.0, shiver * 0.7));
 		vec3 back = reflect(toward, face);
-		float mirror = 0.03 + 0.97 * pow(1.0 - max(dot(-toward, face), 0.0), 5.0);
+		float mirror = 0.07 + 0.93 * pow(1.0 - max(dot(-toward, face), 0.0), 5.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(mix(soil.normal, face, water), 0.0)).xyz);
-		ALBEDO = mix(ALBEDO, soil.albedo * 0.30, water);
+		ALBEDO = mix(ALBEDO, soil.albedo * vec3(0.62, 0.56, 0.52), water);
 		ROUGHNESS = water > 0.6 ? 0.05 : ROUGHNESS;
 		AO = mix(AO, 1.0, water);
 		EMISSION = mix(EMISSION, evening(place, back) * mirror, water);

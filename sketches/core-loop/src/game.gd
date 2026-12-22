@@ -268,6 +268,7 @@ var _menu_music: AudioStreamPlayer
 var _menu_ready := false
 var _gameplay_ready := false
 var _pending_play_action := ""
+var _camp_wanted := false
 var _pending_pilot := -1
 var _gameplay_bg_queue: Array[String] = []
 var _gameplay_bg_inflight := ""
@@ -314,7 +315,7 @@ func gameplay_ready() -> bool:
 
 
 func play_pending() -> bool:
-	return _pending_pilot >= 0 or not _pending_play_action.is_empty()
+	return _pending_pilot >= 0 or _camp_wanted or not _pending_play_action.is_empty()
 
 
 func reduced_motion_on() -> bool:
@@ -358,6 +359,29 @@ func _step_roster() -> void:
 		flow.press_start()
 	if _bg_loaded.has(CLASS_PREVIEW_PATH):
 		screens.prepare_preview(_bg_loaded[CLASS_PREVIEW_PATH])
+
+
+# Camp goes up in short pieces on the title. Whoever wants in before it stands waits for the rest of them.
+func wait_for_camp() -> bool:
+	if camp_hub == null or camp_hub.built or not use_staged_boot():
+		return false
+	_camp_wanted = true
+	return true
+
+
+func _step_camp() -> void:
+	const FRAME_USEC := 9000
+	if flow.state_name() != "title":
+		_camp_wanted = false
+		return
+	var from := Time.get_ticks_usec()
+	var up: bool = camp_hub.build_a_little()
+	while not up and Time.get_ticks_usec() - from < FRAME_USEC:
+		up = camp_hub.build_a_little()
+	screens.sync_play_waiting(not up, camp_hub.how_built(), "Lighting the lamps")
+	if up:
+		_camp_wanted = false
+		screens.toggle_camp()
 
 
 func _run_play_action(action: String) -> void:
@@ -1727,6 +1751,8 @@ func _process(delta: float) -> void:
 		_step_roster()
 	if _menu_music != null:
 		_step_menu_music(delta)
+	if _camp_wanted:
+		_step_camp()
 	if test_mode:
 		return
 	_step_menu_modules_later()

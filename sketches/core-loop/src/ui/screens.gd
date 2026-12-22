@@ -1094,6 +1094,8 @@ func toggle_camp() -> void:
 	if game.has_method("gameplay_ready") and not game.gameplay_ready():
 		game.request_play("camp")
 		return
+	if game.has_method("wait_for_camp") and game.wait_for_camp():
+		return
 	_begin_walk()
 
 

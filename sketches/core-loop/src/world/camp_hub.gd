@@ -117,6 +117,7 @@ var fence: Fence
 var horizon: Horizon
 var _to_build: Array[Callable] = []
 var _read: Array[Resource] = []
+var _pieces_of_it := 0
 var _flames: Array[Light3D] = []
 var _spawn := Vector3.ZERO
 var _crew := {}
@@ -604,6 +605,7 @@ func build_a_little() -> bool:
 		_to_build.append(_furnish)
 		for feature in FEATURES:
 			_to_build.append(feature.attach.bind(self))
+		_pieces_of_it = _to_build.size()
 	else:
 		_to_build.pop_front().call()
 		if _to_build.is_empty():
@@ -618,6 +620,11 @@ func build_a_little() -> bool:
 # One file off the disk in a frame of its own, and kept until what is made of it stands.
 func _read_in(path: String) -> void:
 	_read.append(load(path))
+
+
+# How much of Camp stands, 0 to 1.
+func how_built() -> float:
+	return 1.0 if built else 1.0 - float(_to_build.size()) / maxf(_pieces_of_it, 1.0)
 
 
 func _furnish() -> void:
