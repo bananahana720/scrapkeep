@@ -1,30 +1,30 @@
 {
-  "bake_sha256": "b3fb74c4ba5a9557d23535db5bf480d844c5ece0d54d41fa8fcd11ba80f79d67",
+  "bake_sha256": "0f015edcd7cadb074f11de583b7b454923731bdc2d585effdf59ec778dcd7975",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 844996,
-  "edges": 307575,
+  "bytes": 845756,
+  "edges": 307494,
   "files": {
-    "deposits.bin": "6d7af5469820b0f2fa8beefbf8ecc37cf6cde58b17cbbdf5bcd577a6d524b004"
+    "deposits.bin": "210d47fb40cc03ae8e74aeb389c83c12fa5235d3a8833038860d782dcad7c165"
   },
   "first_failed": "",
   "flags": {
-    "deck": 37,
-    "door_ok": 40006,
+    "deck": 28,
+    "door_ok": 39997,
     "line": 319,
-    "open": 40420,
-    "sight_ok": 7797,
+    "open": 40411,
+    "sight_ok": 7796,
     "under": 18
   },
-  "full_visit_m": 1709,
-  "full_visit_ratio": "1.603",
-  "graph_sha256": "0ce5d12d049f3defb74e56704471be6f9ec443b9f186d1c029e68089a32d853f",
+  "full_visit_m": 1596,
+  "full_visit_ratio": "1.498",
+  "graph_sha256": "163a17707afdaae9cddf966b8d336fcade65ca1499a9d44b73e14a4223afb029",
   "line_errors": [],
   "line_path_nodes": 122,
   "longest_est_m": 2448,
   "map": "park_sinkhole",
-  "nodes": 40438,
-  "park_sha256": "d4d1b9acb0c3b3591d659086689ff5b381e0802e20ea5ee6a6e87a2e72408299",
+  "nodes": 40429,
+  "park_sha256": "145b020aeb1947e34dd4c8f2edc5f348bebc66731d6c1b8456dd704f958df754",
   "pockets": [
     {
       "clear_ring": [],
@@ -70,7 +70,7 @@
       ],
       "id": "east_chamber_bounty",
       "kind": "hauler_bounty",
-      "nearest_door": 303,
+      "nearest_door": 246,
       "nearest_door_id": "sealed_crosscut",
       "pay_named": "",
       "pay_rarities": [
@@ -98,7 +98,7 @@
       ],
       "id": "west_chamber_cache",
       "kind": "cracked_cache",
-      "nearest_door": 228,
+      "nearest_door": 205,
       "nearest_door_id": "sealed_crosscut",
       "pay_named": "",
       "pay_rarities": [
@@ -165,14 +165,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 238,
-      "d_spawn": 828,
-      "detour_m": 87,
+      "d_landmark": 308,
+      "d_spawn": 758,
+      "detour_m": 24,
       "door_at": [
-        -80,
-        152
+        -56,
+        72
       ],
-      "door_m": 79,
+      "door_m": 49,
       "flags": [
         "open",
         "door_ok",
@@ -180,7 +180,7 @@
       ],
       "id": "sealed_crosscut",
       "kind": "cracked_wall",
-      "nearest_door": 228,
+      "nearest_door": 205,
       "nearest_door_id": "west_chamber_cache",
       "pay_named": "",
       "pay_rarities": [],
@@ -189,8 +189,8 @@
       "site": "crosscut_drift"
     }
   ],
-  "reward_ratio": "0.775",
-  "ride_edges": 16,
+  "reward_ratio": "0.712",
+  "ride_edges": 15,
   "routes": {
     "bore_shaft": [],
     "breach_caps": [],
@@ -231,7 +231,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.603
+      "value": 1.498
     }
   ],
   "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
@@ -278,36 +278,12 @@
         "viable": true
       },
       {
-        "cost": 632.9,
-        "d_landmark": -1.0,
-        "name": "skylight_3",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
         "cost": 584.3,
         "d_landmark": 442.9,
         "name": "west_chamber",
         "on_route": false,
         "rank": 3,
         "viable": true
-      },
-      {
-        "cost": 581.2,
-        "d_landmark": 634.5,
-        "name": "skylight_2",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 524.6,
-        "d_landmark": -1.0,
-        "name": "skylight_1",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
       },
       {
         "cost": 406.4,
@@ -326,18 +302,19 @@
         "viable": false
       }
     ],
-    "count": 134,
+    "count": 133,
     "crossings": {
-      "drop": 31,
-      "ride": 16,
-      "walk": 291
+      "drop": 28,
+      "ride": 15,
+      "walk": 296
     },
     "hidden": [
       {
-        "count": 2,
+        "count": 3,
         "id": "sealed_crosscut",
         "zones": [
           "crosscut_drift",
+          "main_tube_lower_3",
           "open.2"
         ]
       }
