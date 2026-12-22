@@ -4,7 +4,7 @@ render_mode unshaded, cull_back, fog_disabled;
 
 // The cave's roof as the still lake shows it: the same meshes in a few plain colours, seen by the mirror's eye alone.
 // Rock with its lamplight baked in carries it in UV, as in rim_vault.gdshader. Other rock has only the cave's gloom.
-uniform float level = 0.0;
+uniform float water_y = 0.0;
 uniform vec3 stone = vec3(0.024, 0.0185, 0.0135);
 uniform float baked = 0.0;
 // The heights between which the wall of a hole goes from gloom to the day outside.
@@ -18,11 +18,11 @@ varying vec3 place;
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Every eye but the mirror's is above the water and gets nothing to draw.
-	POSITION = CAMERA_POSITION_WORLD.y < level ? PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+	POSITION = CAMERA_POSITION_WORLD.y < water_y ? PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 }
 
 void fragment() {
-	if (place.y < level || distance(place.xz, near.xy) > near.z) {
+	if (place.y < water_y || distance(place.xz, near.xy) > near.z) {
 		discard;
 	}
 	if (skim > 0.0 && abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW)) < skim) {

@@ -93,6 +93,19 @@ func _initialize() -> void:
 	BackgroundLoads.take(SCRIPTS[0])
 	BackgroundLoads.take(sound)
 
+	var mended := "user://background_loads_mended.tres"
+	_write(mended, "no resource yet")
+	Engine.print_error_messages = false
+	BackgroundLoads.request(mended)
+	await _arrived(mended)
+	Engine.print_error_messages = true
+	t.eq("a file that will not load says so", BackgroundLoads.status(mended), ResourceLoader.THREAD_LOAD_FAILED)
+	_write(mended, "[gd_resource type=\"Resource\" format=3]\n\n[resource]\n")
+	BackgroundLoads.request(mended)
+	await _arrived(mended)
+	t.check("asked again while the first asker still holds it, it is tried again", BackgroundLoads.take(mended) != null)
+	BackgroundLoads.drop(mended)
+
 	var left := _fresh(3)
 	for path in left:
 		BackgroundLoads.request(path)
@@ -103,6 +116,19 @@ func _initialize() -> void:
 		await process_frame
 	t.check("nothing starts after a reset", _with_the_engine(left).is_empty() and not ResourceLoader.has_cached(left[2]))
 	quit(t.verdict())
+
+
+func _arrived(path: String) -> void:
+	for i in WAIT_FRAMES_MAX:
+		if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+		await process_frame
+
+
+func _write(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
 
 
 func _fresh(count: int) -> Array:

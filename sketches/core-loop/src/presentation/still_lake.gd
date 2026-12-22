@@ -11,6 +11,7 @@ extends Node3D
 const Shoreline := preload("res://src/presentation/still_lake_edge.gd")
 const WATER := preload("res://src/presentation/still_lake_water.gdshader")
 const SHORE := preload("res://src/presentation/still_lake_shore.gdshader")
+const CABLE := preload("res://assets/materials/dig_mechanical/elastomer.tres")
 const LAMP := preload("res://src/presentation/still_lake_lamp.gdshader")
 const ROCK := preload("res://src/presentation/still_lake_rock.gdshader")
 const EDGE := preload("res://src/presentation/still_lake_edge.gdshader")
@@ -120,7 +121,7 @@ func _stands_near(rock: MeshInstance3D) -> bool:
 func _twin(mesh: Mesh, stands: Transform3D, baked: float, day := Vector2(1e6, 2e6)) -> MeshInstance3D:
 	var skin := ShaderMaterial.new()
 	skin.shader = ROCK
-	skin.set_shader_parameter("level", _level)
+	skin.set_shader_parameter("water_y", _level)
 	skin.set_shader_parameter("baked", baked)
 	skin.set_shader_parameter("day", day)
 	skin.set_shader_parameter("near", Vector4(_box.get_center().x, _box.get_center().y, _box.grow(CAVE_M).size.length() * 0.5, 0.0))
@@ -345,6 +346,7 @@ func _hang_lamps() -> void:
 	rng.seed = 5
 	var ropes := SurfaceTool.new()
 	ropes.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ropes.set_color(Color(0.05, 0.045, 0.04))
 	var hooks: Array[Transform3D] = []
 	var notes: Array[Color] = []
 	for string: Dictionary in _row["strings"]:
@@ -370,13 +372,10 @@ func _hang_lamps() -> void:
 				var dark := rng.randf() < 0.17
 				notes.append(Color(rng.randf(), 0.0 if dark else rng.randf_range(0.45, 1.0), rng.randf()))
 	_raise_posts(hooks, notes)
-	var cloth := StandardMaterial3D.new()
-	cloth.albedo_color = Color(0.05, 0.045, 0.04)
-	cloth.roughness = 1.0
 	var lines := MeshInstance3D.new()
 	lines.name = "Strings"
 	lines.mesh = ropes.commit()
-	lines.material_override = cloth
+	lines.material_override = CABLE
 	lines.layers = 1 | MIRROR_BIT
 	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lines)

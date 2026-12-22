@@ -86,6 +86,9 @@ func _run() -> void:
 		return
 	terrain.finish_scatter(stage)
 	game.presentation.park_props.finish()
+	# The game is still paused here, so nothing else would put the breakables' shapes up.
+	if is_instance_valid(game.ctx.destructibles):
+		game.ctx.destructibles.finish_build()
 	game.ctx.calm = true
 	game.run.set_max_hp(999999.0)
 	game.player.source = Intent.Scripted.new()
