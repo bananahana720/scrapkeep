@@ -818,6 +818,8 @@ func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
 		ctx.events.world_fact.emit(fact, ball)
 		if fact == CatchNet.THROW and not ctx.player.kit.gliding:
 			ctx.player.refresh_air()
+		elif fact == CatchNet.CATCH:
+			_discover(codex_world.note("net", {"at": ball}))
 
 
 # A machine that went through the net does not come back, however it got there.

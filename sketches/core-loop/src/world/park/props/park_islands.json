@@ -1935,16 +1935,6 @@
   },
   "spots": [
     {
-      "id": "i001",
-      "template": "lookout_post",
-      "at": [
-        -44.0,
-        -742.0
-      ],
-      "yaw_deg": 130.0,
-      "near": "lookout_mesa"
-    },
-    {
       "id": "i002",
       "template": "net_mending",
       "at": [
@@ -1998,8 +1988,8 @@
       "id": "i007",
       "template": "tuft_cairn",
       "at": [
-        -50.0,
-        -692.0
+        -48.0,
+        -698.0
       ],
       "yaw_deg": 100.0,
       "near": "lookout_mesa"
@@ -2008,7 +1998,7 @@
       "id": "i008",
       "template": "pine_ledge",
       "at": [
-        48.0,
+        44.0,
         -676.0
       ],
       "yaw_deg": -120.0,
@@ -2019,7 +2009,7 @@
       "template": "stone_nook",
       "at": [
         -30.0,
-        -668.0
+        -698.0
       ],
       "yaw_deg": 60.0,
       "near": "lookout_mesa"
@@ -2035,21 +2025,11 @@
       "near": "lookout_mesa"
     },
     {
-      "id": "i011",
-      "template": "tram_halt",
-      "at": [
-        -46.0,
-        -410.0
-      ],
-      "yaw_deg": 120.0,
-      "near": "tram_halt"
-    },
-    {
       "id": "i012",
       "template": "net_crew_corner",
       "at": [
-        56.0,
-        -460.0
+        -16.0,
+        -462.0
       ],
       "yaw_deg": -118.0,
       "near": "tram_halt"
@@ -2068,18 +2048,18 @@
       "id": "i014",
       "template": "patchwork_rock",
       "at": [
-        32.0,
-        -462.0
+        -16.0,
+        -444.0
       ],
-      "yaw_deg": 130.0,
+      "yaw_deg": -140.0,
       "near": "tram_halt"
     },
     {
       "id": "i015",
       "template": "stool_rest",
       "at": [
-        24.0,
-        -404.0
+        -10.0,
+        -402.0
       ],
       "yaw_deg": -38.0,
       "near": "tram_halt"
@@ -2088,7 +2068,7 @@
       "id": "i016",
       "template": "mooring_spares",
       "at": [
-        -60.0,
+        -52.0,
         -456.0
       ],
       "yaw_deg": 75.0,
@@ -2098,8 +2078,8 @@
       "id": "i017",
       "template": "net_scrap",
       "at": [
-        36.0,
-        -392.0
+        -10.0,
+        -420.0
       ],
       "yaw_deg": -148.0,
       "near": "tram_halt"
@@ -2119,7 +2099,7 @@
       "template": "net_crew_corner",
       "at": [
         -150.0,
-        96.0
+        36.0
       ],
       "yaw_deg": 140.0,
       "near": "loom_deck"
@@ -2138,30 +2118,10 @@
       "id": "i021",
       "template": "net_drying",
       "at": [
-        -120.0,
+        -84.0,
         102.0
       ],
       "yaw_deg": 103.0,
-      "near": "loom_deck"
-    },
-    {
-      "id": "i022",
-      "template": "balloon_landing",
-      "at": [
-        112.0,
-        -58.0
-      ],
-      "yaw_deg": -70.0,
-      "near": "loom_deck"
-    },
-    {
-      "id": "i023",
-      "template": "tram_wreck",
-      "at": [
-        118.0,
-        96.0
-      ],
-      "yaw_deg": -137.0,
       "near": "loom_deck"
     },
     {
@@ -2198,7 +2158,7 @@
       "id": "i027",
       "template": "rope_heap",
       "at": [
-        -96.0,
+        -84.0,
         84.0
       ],
       "yaw_deg": -118.0,
@@ -2228,8 +2188,8 @@
       "id": "i030",
       "template": "tuft_cairn",
       "at": [
-        70.0,
-        -68.0
+        42.0,
+        -66.0
       ],
       "yaw_deg": 28.0,
       "near": "loom_deck"
@@ -2248,20 +2208,10 @@
       "id": "i032",
       "template": "mooring_spares",
       "at": [
-        -252.0,
-        -20.0
+        -250.0,
+        -66.0
       ],
       "yaw_deg": -153.0,
-      "near": "mooring_mesa"
-    },
-    {
-      "id": "i033",
-      "template": "lookout_ruin",
-      "at": [
-        -248.0,
-        130.0
-      ],
-      "yaw_deg": -142.0,
       "near": "mooring_mesa"
     },
     {
@@ -2278,10 +2228,10 @@
       "id": "i035",
       "template": "pine_ledge",
       "at": [
-        -300.0,
-        -76.0
+        -262.0,
+        60.0
       ],
-      "yaw_deg": -20.0,
+      "yaw_deg": 70.0,
       "near": "mooring_mesa"
     },
     {
@@ -2293,16 +2243,6 @@
       ],
       "yaw_deg": -60.0,
       "near": "mooring_mesa"
-    },
-    {
-      "id": "i037",
-      "template": "balloon_graveyard",
-      "at": [
-        308.0,
-        36.0
-      ],
-      "yaw_deg": 150.0,
-      "near": "kite_roost"
     },
     {
       "id": "i038",
@@ -2328,8 +2268,8 @@
       "id": "i040",
       "template": "stone_nook",
       "at": [
-        276.0,
-        48.0
+        302.0,
+        18.0
       ],
       "yaw_deg": -74.0,
       "near": "kite_roost"
@@ -2338,18 +2278,18 @@
       "id": "i041",
       "template": "chart_stones",
       "at": [
-        250.0,
-        44.0
+        266.0,
+        -18.0
       ],
-      "yaw_deg": 106.0,
+      "yaw_deg": 16.0,
       "near": "kite_roost"
     },
     {
       "id": "i042",
       "template": "tuft_cairn",
       "at": [
-        -96.0,
-        350.0
+        -115.0,
+        345.0
       ],
       "yaw_deg": 40.0,
       "near": "net_bowl"
@@ -2358,8 +2298,8 @@
       "id": "i043",
       "template": "net_drying",
       "at": [
-        92.0,
-        352.0
+        89.0,
+        375.0
       ],
       "yaw_deg": -100.0,
       "near": "net_bowl"
@@ -2368,18 +2308,18 @@
       "id": "i044",
       "template": "rope_heap",
       "at": [
-        -60.0,
-        680.0
+        -61.0,
+        681.0
       ],
-      "yaw_deg": 140.0,
+      "yaw_deg": -40.0,
       "near": "net_bowl"
     },
     {
       "id": "i045",
       "template": "cobble_pair",
       "at": [
-        66.0,
-        684.0
+        59.0,
+        681.0
       ],
       "yaw_deg": -150.0,
       "near": "net_bowl"
@@ -2393,9 +2333,9 @@
     "lookout_mesa_fall",
     "kite_roost_fall",
     "mooring_mesa_fall",
-    "net_bowl_deck"
-  ],
-  "low_ground_rows": [
+    "net_bowl_deck",
+    "mooring_mesa",
+    "kite_roost",
     "lookout_mesa"
   ],
   "litter": {
@@ -2440,6 +2380,6 @@
     ],
     "seed": 5
   },
-  "pin": 938267222,
+  "pin": 228759929,
   "notes": "ground_rows are the flat decks and the slope row each one sits on (park_islands.json); the open sky between them takes no props."
 }

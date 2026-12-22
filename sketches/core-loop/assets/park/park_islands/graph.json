@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "99fe945e988d2baf532c3668f1ec7752d9a519aa3651e2f3d9b283604c34974f",
+  "bake_sha256": "22d3f6d8067634880f36eacf53a49912765f73c090e5fb494e8e18b7837e0ebd",
   "beacon_ok": true,
   "breaches": [
     {
@@ -15,7 +15,7 @@
       "rule": "sight"
     }
   ],
-  "bytes": 148030,
+  "bytes": 148160,
   "edges": 32455,
   "first_failed": "",
   "flags": {
@@ -28,13 +28,13 @@
   },
   "full_visit_m": -1,
   "full_visit_ratio": "unreachable",
-  "graph_sha256": "8444367d3ad93937fb45762bdf86b985b0b59540de406a9815b0ec63c2fc8bcd",
+  "graph_sha256": "6bc347c1f01c209481444d58c10ec75b43d1510cf38af4c988f7f7230934ed84",
   "line_errors": [],
   "line_path_nodes": 60,
   "longest_est_m": 1794,
   "map": "park_islands",
   "nodes": 40401,
-  "park_sha256": "91875ed293dc6767042d0a129c4ada615c053f3ef7fbda9c169589d5c7c7db0a",
+  "park_sha256": "2d550da70351225bef758d07a582f663ed83ee98d9e32787091644240d38e819",
   "pockets": [
     {
       "clear_ring": [],
@@ -272,13 +272,29 @@
         "on_route": false,
         "rank": 0,
         "viable": false
+      },
+      {
+        "cost": 53.4,
+        "d_landmark": 1302.0,
+        "name": "lookout_shoulder",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 0.0,
+        "d_landmark": 1256.7,
+        "name": "lookout_mesa_fall",
+        "on_route": true,
+        "rank": 0,
+        "viable": true
       }
     ],
-    "count": 47,
+    "count": 48,
     "crossings": {
       "drop": 17,
       "ride": 19,
-      "walk": 44
+      "walk": 45
     },
     "hidden": [
       {
