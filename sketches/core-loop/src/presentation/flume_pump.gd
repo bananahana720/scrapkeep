@@ -14,6 +14,8 @@ var _white := _paint("fffbd7", 1.0)
 var _water := _paint("318b9f", 0.14)
 var _lid := Node3D.new()
 var _eye := Node3D.new()
+var _shutters := Node3D.new()
+var _aperture := 0.0
 var _handle := Node3D.new()
 var _arm := Node3D.new()
 var _lamps: Array[MeshInstance3D] = []
@@ -108,6 +110,31 @@ func _bell() -> void:
 		_teeth.append(tooth)
 
 
+# The outer bell can stay partway up after a miss. The inner gate alone
+# tells the rider whether a pass or shot will count.
+func _gate() -> void:
+	_eye.name = "Glass"
+	_shutters.name = "Shutters"
+	_glow.name = "Pool"
+	var plate := _paint("19272a")
+	for i in 12:
+		var angle := i * TAU / 12.0
+		var leaf := _block(_shutters, Vector3(1.89, 4.6, 0.38), Vector3(0, 2.3, 3.45).rotated(Vector3.UP, angle), plate)
+		leaf.rotation.y = angle
+		for y in [-1.8, 1.8]:
+			_block(leaf, Vector3(1.68, 0.27, 0.15), Vector3(0, y, 0.2), _iron)
+		_block(leaf, Vector3(0.17, 4.3, 0.16), Vector3(-0.82, 0, 0.2), _brass)
+
+
+func _pose_gate(open: bool, dt: float) -> void:
+	_aperture = move_toward(_aperture, 1.0 if open else 0.0, dt / 0.13)
+	_shutters.visible = _aperture < 1.0
+	_shutters.scale.y = maxf(0.01, 1.0 - _aperture)
+	_eye.visible = open
+	_glow.visible = open
+	_glow.scale = Vector3(1.0 + _aperture, 0.55, 1.0 + _aperture)
+
+
 func _tower() -> void:
 	_drum(self, 1.2, 15.5, 12.25, _iron)
 	for i in 4:
@@ -192,12 +219,13 @@ func build(w) -> void:
 	name = "FlumePump"
 	top_level = true
 	global_position = w.mount_driver.pressure.origin
-	for node in [_lid, _eye, _arm, _handle, _pipe, _jet, _wave]:
+	for node in [_lid, _eye, _shutters, _arm, _handle, _pipe, _jet, _wave]:
 		add_child(node)
 	_drum(self, 4.5, 0.7, 0.35, _iron)
 	_drum(self, 3.9, 0.32, 0.75, _brass)
 	_bell()
 	_tower()
+	_gate()
 	_boiling_water()
 	_drum(_eye, 2.85, 3.4, 0, _cold, false)
 	for y in [-1.25, 0, 1.25]:
@@ -246,10 +274,7 @@ func pose(w, driver) -> void:
 	_lid.position.y = 0.65 + _lift * 9.85
 	_lid.rotation.y = _lift * PI / 2.0
 	_eye.global_position = driver.core_point()
-	_eye.visible = _lift > 0.04
-	_eye.scale.y = maxf(0.03, _lift)
-	_glow.visible = _lift > 0.03
-	_glow.scale = Vector3(1.0 + _lift, 0.55, 1.0 + _lift)
+	_pose_gate(w.staggered(), dt)
 	for steam in _steam:
 		steam.visible = _lift > 0.15
 	_handle.global_position = driver.grip_point()
@@ -333,7 +358,9 @@ func cue(event: String, driver) -> void:
 			var pop := _cap.create_tween()
 			pop.tween_property(_cap, "position:y", 22.2, 0.1)
 			pop.tween_property(_cap, "position:y", 21.8, 0.24)
-		"open": _play("sluice_valve_open", _eye.global_position)
+		"open":
+			_play("warden_gate_release", _eye.global_position)
+			_play("sluice_valve_open", _eye.global_position)
 		"rise": _play("sluice_gush_roar", global_position + Vector3(-26, 1, -22), 0.8)
 		"ride": _play("sluice_gush_roar", _eye.global_position)
 		"chunk", "win": _play("destructible_timber", _lid.global_position)
@@ -378,6 +405,7 @@ func break_span(phase: int, dropped: bool, root: Node3D) -> void:
 	for steam in _steam:
 		steam.hide()
 	_eye.hide()
+	_shutters.hide()
 	_wave.hide()
 	_lip.hide()
 	_flood.hide()
