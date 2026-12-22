@@ -28,9 +28,12 @@ const GLOW_M := 120.0
 # From the start of the way in to the crossing, less a moment, so that it is seen coming.
 const CROSS_S := 8.1
 
+# Half the way between two posts, from middle to middle.
+const GATE_HALF := 9.5
 var land := PackedFloat32Array()
 var stone
 var climb
+var _posts: Array[StaticBody3D] = []
 var climb_turns := 0
 var bout
 var _phase := 0
@@ -255,6 +258,11 @@ func _fight(plan: Dictionary) -> void:
 	bout.kindled.connect(func(at): _burst(to_global(at), FIRE, "HOT"))
 	bout.thrown.connect(func(at): _burst(to_global(at), Color(0.95, 0.97, 1.0), "UP"))
 	bout.landed.connect(_landed)
+	bout.barred.connect(func(at): _burst(to_global(at), CLAY, "BARRED"))
+	for gate in plan.get("gates", []):
+		var side := Vector3(gate[1], 0, -gate[0]).normalized() * GATE_HALF
+		for s: float in [-1.0, 1.0]:
+			_posts.append(_post(Vector3(gate[0], 0, gate[1]) + side * s))
 	bout.band_burst.connect(_band)
 	bout.body().let_go.connect(_slung)
 	_dress_stone(bout.body())
@@ -281,6 +289,28 @@ func _fight(plan: Dictionary) -> void:
 		_mouth_views.append(door)
 
 
+# One of the two posts of a way: a ball goes through between them, the stone does not.
+func _post(at: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var holder := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 2.2
+	shape.height = 24.0
+	holder.shape = shape
+	body.add_child(holder)
+	var view := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 1.8
+	mesh.bottom_radius = 2.2
+	mesh.height = 24.0
+	view.mesh = mesh
+	view.material_override = _paint(Color(0.62, 0.58, 0.52), 0.12)
+	body.add_child(view)
+	add_child(body)
+	body.position = Vector3(at.x, height(at.x, at.z) + 8.0, at.z)
+	return body
+
+
 # The worn ring on the floor, so the ball beside it says how far it is off.
 func _ring_mesh(ring: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -304,6 +334,12 @@ func _start_phase(phase: int) -> void:
 	if not fights:
 		climb.reset(climb_turns)
 	_ring_view.visible = phase == GreatBout.GROOVE
+	# Its landing breaks the posts of the way out, the last two.
+	for i in range(maxi(0, _posts.size() - 2), _posts.size()):
+		if not fights and _posts[i].visible:
+			_shards(_posts[i].global_position, 8, Color(0.62, 0.58, 0.52), Vector3(3.0, 2.2, 2.4))
+		_posts[i].visible = fights
+		_posts[i].process_mode = Node.PROCESS_MODE_INHERIT if fights else Node.PROCESS_MODE_DISABLED
 	bout.get_meta("view").material_override.set_shader_parameter("bands", 4 - phase)
 	for i in _mouth_views.size():
 		_mouth_views[i].visible = fights and bout.shut[i]
