@@ -18,6 +18,12 @@ const DUST := Color(0.62, 0.52, 0.42, 0.34)
 const FELT_M := 170.0
 const FELT := {"long": 0.34, "short": 0.16}
 const GRIND_EVERY_S := 1.1
+# Beyond this it sounds as if from here, only fainter, so its beat always tells where it is.
+const HEARD_M := 55.0
+const FAINTER_M := 45.0
+const UNDER_M := 3.0
+# Its glow on the walls round it.
+const GLOW_M := 120.0
 # From the start of the way in to the crossing, less a moment, so that it is seen coming.
 const CROSS_S := 8.1
 
@@ -169,7 +175,13 @@ func _roll(rows: Array) -> void:
 		print("[heat] STRUCK at ", to_local(game.player.shown_position()).round())
 		_throw(v))
 	stone.knocked.connect(_knock)
+	stone.body().let_go.connect(_slung)
 	_dress_stone(stone.body())
+
+
+func _slung(v: Vector3) -> void:
+	print("[heat] LET GO %.0f on, %.0f up" % [Vector2(v.x, v.z).length(), v.y])
+	_throw(v)
 
 
 func _dress_stone(on: Node3D) -> void:
@@ -177,10 +189,8 @@ func _dress_stone(on: Node3D) -> void:
 	_stone_view.mesh = _worn_ball()
 	_stone_view.material_override = _stone_look()
 	on.add_child(_stone_view)
-	_follower = OmniLight3D.new()
-	_follower.light_color = FIRE
-	_follower.light_energy = 6.0
-	_follower.omni_range = 26.0
+	on.add_child(_light(2.2, GLOW_M))
+	_follower = _light(6.0, 26.0)
 	add_child(_follower)
 	var dot := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
@@ -189,6 +199,14 @@ func _dress_stone(on: Node3D) -> void:
 	mesh.height = 2.0
 	dot.material_override = _paint(FIRE, 1.6)
 	_follower.add_child(dot)
+
+
+static func _light(energy: float, reach: float) -> OmniLight3D:
+	var out := OmniLight3D.new()
+	out.light_color = FIRE
+	out.light_energy = energy
+	out.omni_range = reach
+	return out
 
 
 func _heave(rows: Array, turns: int) -> void:
@@ -201,6 +219,7 @@ func _heave(rows: Array, turns: int) -> void:
 	climb.shoved.connect(_shoved)
 	climb.arrived.connect(func(): print("[heat] HOME"))
 	climb.knocked.connect(func(kind, at): _knock(kind, to_global(at)))
+	climb.body().let_go.connect(_slung)
 	_dress_stone(climb.body())
 
 
@@ -212,12 +231,18 @@ func _knock(kind: String, at: Vector3) -> void:
 	if kind == "long":
 		_hear(at, 4.0, 0.7, "crater_crump_sub_boom")
 		_dust(foot, 60, 9.0, Vector3.UP, 85.0)
+		# A column over the walls, warm from below: where it is, from anywhere.
+		_cloud_from(foot, 16, Vector2(11.0, 11.0), Color(0.75, 0.42, 0.2, 0.30), Color(0.4, 0.25, 0.2, 0.0), Vector3.UP, 9.0, Vector2(14.0, 34.0), 3.2)
 	else:
 		_hear(at, 0.0, 0.8, "rockfall_boom")
 		_dust(foot, 20, 5.0, Vector3.UP, 80.0)
 
 
 func _hear(at: Vector3, db: float, pitch: float, sound: String) -> void:
+	var here: Vector3 = game.player.shown_position()
+	var far: float = maxf(0.0, at.distance_to(here) - HEARD_M)
+	at = here + (at - here).limit_length(HEARD_M)
+	db -= far / FAINTER_M
 	game.audio().play_at("boss_phase_changed", at, db, pitch, "SFX", sound)
 
 
@@ -292,7 +317,7 @@ static func _worn_ball() -> ArrayMesh:
 static func _stone_look() -> ShaderMaterial:
 	var look := ShaderMaterial.new()
 	look.shader = Shader.new()
-	look.shader.code = "shader_type spatial;\nuniform float loose = 0.0;\nvarying vec3 p;\nvoid vertex() { p = VERTEX; }\nvoid fragment() {\n\tfloat band = step(abs(p.x), 1.2) + step(abs(abs(p.x) - 5.0), 0.5) + step(abs(p.z), 0.5) * 0.7;\n\tfloat worn = smoothstep(-6.7, -7.0, p.y);\n\tALBEDO = mix(mix(vec3(0.42, 0.38, 0.33), vec3(0.55, 0.36, 0.16), clamp(band, 0.0, 1.0)), vec3(0.85, 0.8, 0.7), worn);\n\tROUGHNESS = mix(0.85, 0.3, max(worn, clamp(band, 0.0, 1.0) * 0.8));\n\tEMISSION = vec3(0.5, 0.42, 0.3) * loose * clamp(band, 0.0, 1.0);\n}"
+	look.shader.code = "shader_type spatial;\n#include \"res://assets/shaders/chase_clearance.gdshaderinc\"\nuniform float loose = 0.0;\nvarying vec3 p;\nvoid vertex() { p = VERTEX; }\nvoid fragment() {\n\tif (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }\n\tfloat band = step(abs(p.x), 1.2) + step(abs(abs(p.x) - 5.0), 0.5) + step(abs(p.z), 0.5) * 0.7;\n\tfloat worn = smoothstep(-6.7, -7.0, p.y);\n\tALBEDO = mix(mix(vec3(0.42, 0.38, 0.33), vec3(0.55, 0.36, 0.16), clamp(band, 0.0, 1.0)), vec3(0.85, 0.8, 0.7), worn);\n\tROUGHNESS = mix(0.85, 0.3, max(worn, clamp(band, 0.0, 1.0) * 0.8));\n\tEMISSION = vec3(0.5, 0.42, 0.3) * loose * clamp(band, 0.0, 1.0);\n}"
 	return look
 
 
@@ -316,6 +341,19 @@ func place() -> void:
 	at.y = height(at.x, at.z) + Tuning.RADIUS + 0.1
 	game.player.reset_to(to_global(at), way * stone.now.speed)
 	game.camera.yaw = atan2(-way.x, -way.z)
+
+
+# Whoever is pressed through the ground comes up again on the spot, as fast as they were.
+func _physics_process(delta: float) -> void:
+	super(delta)
+	if works == null or land.is_empty():
+		return
+	var at: Vector3 = to_local(game.player.shown_position())
+	var top := height(at.x, at.z)
+	if absf(at.x) < HALF and absf(at.z) < HALF and at.y < top - UNDER_M:
+		print("[heat] UNDER THE GROUND at ", at.round())
+		var v: Vector3 = game.player.state.velocity
+		game.player.reset_to(to_global(Vector3(at.x, top + Tuning.RADIUS + 0.3, at.z)), Vector3(v.x, 0.0, v.z))
 
 
 func _process(delta: float) -> void:

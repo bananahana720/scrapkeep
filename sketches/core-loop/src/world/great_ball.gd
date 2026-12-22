@@ -4,6 +4,7 @@ extends Node3D
 # is slow, and the air beside and behind it carries you along.
 
 const GreatPath := preload("res://src/world/great_path.gd")
+const GreatBody := preload("res://src/world/great_body.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # "long" when the flat side comes down, "short" when it comes off it again.
@@ -11,7 +12,7 @@ signal knocked(kind: String, at: Vector3)
 # The ball was in its way. Whoever owns the ball applies the throw and the damage.
 signal struck(velocity: Vector3)
 
-const RADIUS := 8.0
+const RADIUS := GreatBody.RADIUS
 const FLAT_M := 1.0
 const TURN_M := TAU * RADIUS
 # Half the angle the flat side takes up: acos(1 - FLAT_M / RADIUS).
@@ -40,7 +41,7 @@ var clock := 0.0
 var ball
 var now := {}
 var in_wake := false
-var _body: AnimatableBody3D
+var _body: GreatBody
 var _gone := 0.0
 var _short_in := -1.0
 var _rest := 0.0
@@ -52,18 +53,12 @@ func setup(ball_ref, rows: Array, start_s := 0.0) -> void:
 	clock = start_s
 	now = path.where(clock)
 	_gone = now.gone
-	_body = AnimatableBody3D.new()
-	_body.sync_to_physics = false
-	var shape := CollisionShape3D.new()
-	var round_shape := SphereShape3D.new()
-	round_shape.radius = RADIUS
-	shape.shape = round_shape
-	_body.add_child(shape)
+	_body = GreatBody.new()
 	add_child(_body)
 	_place()
 
 
-func body() -> Node3D:
+func body() -> GreatBody:
 	return _body
 
 
@@ -91,13 +86,12 @@ func step(delta: float) -> void:
 	_place()
 	_step_knock(delta)
 	_step_ball(delta)
+	_body.step_line(ball)
 
 
 func _place() -> void:
 	var turn := turned(now.gone)
-	var side: Vector3 = Vector3.UP.cross(now.way).normalized()
-	var frame := Basis(side, Vector3.UP, side.cross(Vector3.UP))
-	_body.global_transform = global_transform * Transform3D(frame * Basis(Vector3.RIGHT, turn), now.at + Vector3.UP * height(turn))
+	_body.carry(to_global(now.at + Vector3.UP * height(turn)), global_basis * now.way, now.speed, turn)
 
 
 func _step_knock(delta: float) -> void:
@@ -118,8 +112,12 @@ func _step_ball(delta: float) -> void:
 	var off: Vector3 = ball.ball_position() - centre()
 	var velocity: Vector3 = ball.state.velocity
 	var closing: float = (way * now.speed - velocity).dot(off.normalized())
-	if closing > THROW_FROM and _rest <= 0.0 and off.length() < RADIUS + Tuning.RADIUS + 0.2 + closing * THROW_AHEAD_S:
+	# A line holds you beside it and behind it. In front it lets go, and you are thrown clear like anybody else.
+	var held: bool = _body.holds(ball)
+	if closing > THROW_FROM and (not held or _body.in_front(ball.ball_position())) and _rest <= 0.0 and off.length() < RADIUS + Tuning.RADIUS + 0.2 + closing * THROW_AHEAD_S:
 		_rest = THROW_REST_S
+		if held:
+			ball.release_grapple()
 		var side := Vector3.UP.cross(way).normalized()
 		if off.dot(side) < 0.0:
 			side = -side

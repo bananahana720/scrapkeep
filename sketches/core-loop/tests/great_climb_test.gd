@@ -18,6 +18,12 @@ class Hand:
 	var at := Vector3.ZERO
 	var state := {"velocity": Vector3.ZERO}
 	var pull := Vector3.ZERO
+	var kit := {"hooked": false, "anchor_body": null}
+	var let_go := 0
+
+	func release_grapple() -> void:
+		kit.hooked = false
+		let_go += 1
 
 	func add_external_accel(more: Vector3) -> void:
 		pull += more

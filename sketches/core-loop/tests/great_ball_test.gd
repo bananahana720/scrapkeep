@@ -1,6 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-clock-drift -> [60, 90 and 120 Hz end at the same place]
+# PLANT --plant-stiff-hook -> [hooked at the back, the line goes up with the skin and lets go near the top]
 # PLANT --plant-no-wake -> [the wake takes a slower ball along, beside it and behind it]
 
 const T := preload("res://tests/support/t.gd")
@@ -17,6 +18,12 @@ class Hand:
 	var at := Vector3.ZERO
 	var state := {"velocity": Vector3.ZERO}
 	var pull := Vector3.ZERO
+	var kit := {"hooked": false, "anchor_body": null}
+	var let_go := 0
+
+	func release_grapple() -> void:
+		kit.hooked = false
+		let_go += 1
 
 	func ball_position() -> Vector3:
 		return at
@@ -54,6 +61,8 @@ func _initialize() -> void:
 	t.check("the flat side's width fits its depth", absf(edge - GreatBall.FLAT_HALF) < 0.0001)
 	t.check("the flat side dips it by a metre", absf(GreatBall.height(0.0) - (GreatBall.RADIUS - GreatBall.FLAT_M)) < 0.001 and GreatBall.height(1.0) == GreatBall.RADIUS)
 	_check_wake(t)
+	for rate: int in [60, 90, 120]:
+		_check_hook(t, rate)
 	quit(t.verdict())
 
 
@@ -75,4 +84,56 @@ func _check_wake(t: T) -> void:
 	t.check("well behind it the air closes in from both sides", pull.call(-30.0, 8.0).x < -1.0 and pull.call(-30.0, -8.0).x > 1.0)
 	t.check("beside it nothing draws the ball under it", pull.call(0.0, 9.0).x == 0.0)
 	t.check("in front of it and far off there is no pull", pull.call(20.0, 0.0) == Vector3.ZERO and pull.call(-30.0, 20.0) == Vector3.ZERO and pull.call(-70.0, 0.0) == Vector3.ZERO)
+	stone.free()
+
+
+# On a straight at 20 m/s: a line on the back of the tread, and one on the side.
+func _check_hook(t: T, rate: int) -> void:
+	var hand := Hand.new()
+	var stone := GreatBall.new()
+	root.add_child(stone)
+	stone.set_physics_process(false)
+	stone.setup(hand, [[0, 0, 0, 20], [0, 0, 400, 20], [300, 0, 400, 20], [0, 0, 0, 20]], 5.0)
+	hand.at = stone.centre() + Vector3(0, -7, -25)
+	var hook := func(off: Vector3) -> Vector3:
+		hand.let_go = 0
+		hand.kit = {"hooked": true, "anchor_body": stone.body()}
+		return stone.body().anchor_point(stone.centre() + off.normalized() * GreatBall.RADIUS, hand.at)
+	var first: Vector3 = hook.call(Vector3(0.1, 0, -1))
+	var expect: Vector3 = first
+	var spent := 0.0
+	var off_skin := 0.0
+	var flown: Array[Vector3] = []
+	stone.body().let_go.connect(func(v: Vector3) -> void: flown.append(v))
+	hand.state.velocity = Vector3(0, 3, 60)
+	var top := first.y
+	while hand.let_go == 0 and spent < 3.0:
+		if not T.plant_active("--plant-stiff-hook"):
+			stone.step(1.0 / rate)
+		spent += 1.0 / rate
+		expect += stone.body().anchor_velocity() / rate
+		var now: Vector3 = stone.body().anchor_point(first)
+		top = maxf(top, now.y)
+		off_skin = maxf(off_skin, absf(now.distance_to(stone.centre()) - GreatBall.RADIUS))
+	t.check("%d Hz: hooked at the back, the line goes up with the skin and lets go near the top" % rate, hand.let_go == 1 and spent < 1.0 and top > first.y + 6.0, "%.2f s, %.1f m up" % [spent, top - first.y])
+	t.check("%d Hz: the spot stays on the skin, and moves as fast as it says" % rate, off_skin < 0.01 and expect.distance_to(stone.body().anchor_point(first)) < 1.5, "%.2f m apart" % expect.distance_to(stone.body().anchor_point(first)))
+	t.check("%d Hz: it lets you fly up, no faster on than you came" % rate, flown.size() == 1 and flown[0].y > 20.0 and absf(flown[0].z - 60.0) < 0.01, str(flown))
+	hand.state.velocity = Vector3(0, 0, 14)
+	var side: Vector3 = hook.call(Vector3(1, 0.3, 0.2))
+	t.check("%d Hz: hooked at the side, it holds the chain hole there" % rate, side.distance_to(stone.centre() + Vector3(GreatBall.RADIUS, 0, 0)) < 0.01, str(side - stone.centre()))
+	for i in 3 * rate:
+		stone.step(1.0 / rate)
+	var towed: Vector3 = stone.body().anchor_point(side) - stone.centre()
+	t.check("%d Hz: and is towed at the ball's own speed, for as long as you like" % rate, hand.let_go == 0 and towed.distance_to(Vector3(GreatBall.RADIUS, 0, 0)) < 0.01 and stone.body().anchor_velocity().distance_to(Vector3(0, 0, 20)) < 0.01)
+	hook.call(Vector3(0.1, 0, 1))
+	t.check("%d Hz: hooked in front it never pulls you under it" % rate, absf((stone.body().anchor_point(first) - stone.centre()).x) > 7.9)
+	var thrown: Array[Vector3] = []
+	stone.struck.connect(func(v: Vector3) -> void: thrown.append(v))
+	for run: float in [14.0, 0.0]:
+		hook.call(Vector3(1, 0.3, 0.2))
+		hand.state.velocity = Vector3(0, 0, run)
+		hand.at = stone.centre() + Vector3(3, -7, 4)
+		stone.step(1.0 / rate)
+		t.check("%d Hz: in front of it, rolling %.0f, the line lets go" % [rate, run], hand.let_go == 1)
+	t.check("%d Hz: and only the one it runs down is thrown clear" % rate, thrown.size() == 1)
 	stone.free()

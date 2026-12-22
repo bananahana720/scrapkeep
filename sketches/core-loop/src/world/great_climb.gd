@@ -16,6 +16,8 @@ signal knocked(kind: String, at: Vector3)
 # `carry` is the speed along the way the pusher goes on with. Whoever owns the player's ball applies it.
 signal pushed(turns_left: int, strength: float, steamed: bool, carry: float)
 signal shoved(strength: float)
+# Once, when it has left its steady speed for good. The music follows it down from here.
+signal slowed
 signal arrived
 
 enum { STUCK, ROLLING, HOME }
@@ -64,7 +66,7 @@ var glow: BallGlow
 var mate := Vector3.ZERO
 var _path := GreatPath.new()
 var _ground: Callable
-var _body: AnimatableBody3D
+var _body: GreatBall.GreatBody
 var _speed := 0.0
 var _from := 0.0
 var _to := 0.0
@@ -72,6 +74,7 @@ var _tip_from := 0.0
 var _tip_to := 0.0
 var _long := false
 var _short := false
+var _slowed := false
 var _slide := 0.0
 var _shove_in := 0.0
 var _run := 0.0
@@ -85,13 +88,7 @@ func setup(ball_ref, rows: Array, turns: int, ground: Callable) -> void:
 	ball = ball_ref
 	_ground = ground
 	_path.setup(rows)
-	_body = AnimatableBody3D.new()
-	_body.sync_to_physics = false
-	var shape := CollisionShape3D.new()
-	var round_shape := SphereShape3D.new()
-	round_shape.radius = RADIUS
-	shape.shape = round_shape
-	_body.add_child(shape)
+	_body = GreatBall.GreatBody.new()
 	add_child(_body)
 	reset(turns)
 
@@ -101,6 +98,7 @@ func reset(turns: int) -> void:
 	gone = _notch(turns)
 	clock = 0.0
 	state = STUCK
+	_slowed = false
 	_slide = 0.0
 	_shove_in = 0.0
 	_run = 0.0
@@ -109,12 +107,12 @@ func reset(turns: int) -> void:
 	mate = _behind(RADIUS + 1.5, MATE_SIDE_M)
 
 
-func body() -> Node3D:
+func body() -> GreatBall.GreatBody:
 	return _body
 
 
 func centre() -> Vector3:
-	return _body.position
+	return to_local(_body.global_position)
 
 
 func loose() -> bool:
@@ -125,11 +123,18 @@ func way() -> Vector3:
 	return _path.along(gone).way
 
 
+func speed() -> float:
+	return sqrt(lerpf(_speed * _speed, TURN_END * TURN_END, _into())) if state == ROLLING else 0.0
+
+
 func _physics_process(delta: float) -> void:
 	step(delta)
 
 
 func step(delta: float) -> void:
+	if not _slowed:
+		_slowed = true
+		slowed.emit()
 	_step_run(delta)
 	match state:
 		STUCK:
@@ -138,6 +143,7 @@ func step(delta: float) -> void:
 			_step_roll(delta)
 			_step_wake()
 	_place()
+	_body.step_line(ball)
 	_step_mate(delta)
 
 
@@ -152,10 +158,10 @@ func _settle() -> void:
 
 
 func _step_run(delta: float) -> void:
-	var speed: float = ball.state.velocity.dot(global_basis * way())
+	var run: float = ball.state.velocity.dot(global_basis * way())
 	_run_age += delta
-	if speed >= _run or _run_age > RUN_KEPT_S:
-		_run = speed
+	if run >= _run or _run_age > RUN_KEPT_S:
+		_run = run
 		_run_age = 0.0
 
 
@@ -198,8 +204,8 @@ func _step_slide(delta: float) -> void:
 func _push() -> float:
 	var off: Vector3 = to_local(ball.ball_position()) - centre()
 	var on: Vector3 = way()
-	var speed: float = ball.state.velocity.dot(global_basis * on)
-	if off.length() > RADIUS + Tuning.RADIUS + PUSH_REACH_M + maxf(0.0, speed) * 0.05 or off.dot(on) > -RADIUS * 0.3 or _run < PUSH_FROM:
+	var run: float = ball.state.velocity.dot(global_basis * on)
+	if off.length() > RADIUS + Tuning.RADIUS + PUSH_REACH_M + maxf(0.0, run) * 0.05 or off.dot(on) > -RADIUS * 0.3 or _run < PUSH_FROM:
 		return 0.0
 	return clampf(_run / PUSH_FULL, 0.02, 1.0)
 
@@ -228,7 +234,7 @@ func _send(strength: float) -> void:
 # The speed falls evenly over the metres of the way to the next place.
 func _step_roll(delta: float) -> void:
 	var before := _rolled()
-	gone += sqrt(lerpf(_speed * _speed, TURN_END * TURN_END, _into())) * delta
+	gone += speed() * delta
 	if gone >= _to:
 		gone = _to
 		clock = 0.0
@@ -250,9 +256,8 @@ func _step_wake() -> void:
 	var on := way()
 	var off: Vector3 = to_local(ball.ball_position()) - centre()
 	var behind := -off.dot(on)
-	var speed := sqrt(lerpf(_speed * _speed, TURN_END * TURN_END, _into()))
 	var then := _path.along(maxf(0.0, gone - behind))
-	var pull := GreatBall.wake(global_basis * then.way, speed, ball.state.velocity, behind, ball.ball_position() - to_global(then.at))
+	var pull := GreatBall.wake(global_basis * then.way, speed(), ball.state.velocity, behind, ball.ball_position() - to_global(then.at))
 	if pull.is_finite():
 		ball.add_external_accel(pull)
 
@@ -286,9 +291,7 @@ func tipped() -> float:
 func _place() -> void:
 	var spot := _path.along(gone)
 	var turn := tipped()
-	var side: Vector3 = Vector3.UP.cross(spot.way).normalized()
-	var frame := Basis(side, Vector3.UP, side.cross(Vector3.UP))
-	_body.transform = Transform3D(frame * Basis(Vector3.RIGHT, turn), spot.at + Vector3.UP * GreatBall.height(turn))
+	_body.carry(to_global(spot.at + Vector3.UP * GreatBall.height(turn)), global_basis * spot.way, speed(), turn)
 
 
 func _behind(back: float, beside: float) -> Vector3:

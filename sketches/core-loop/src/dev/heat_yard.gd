@@ -125,6 +125,9 @@ func _open() -> void:
 	top_level = true
 	global_position = game.player.shown_position() + Vector3.UP * UP_M
 	game.ctx.calm = true
+	# The park underneath sleeps: no goals, no events, no calls over the picture.
+	game.world.set_physics_process(false)
+	game.hud.quiet(true)
 	_build()
 	_dress_ball()
 	_night()
