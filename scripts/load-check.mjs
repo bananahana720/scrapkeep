@@ -151,9 +151,9 @@ export function readErrors(log) {
   return causes.length ? causes : errors;
 }
 
-// quirk: a script loads in about 30 ms on a busy PC; a change to a core file has over 1000 users.
+// quirk: a script loads in up to 80 ms on a loaded PC; a change to a core file has over 1000 users.
 export const budgetSeconds = (changed, users) =>
-  BUDGET_S + Math.ceil(changed / 4) + Math.ceil(users / 20);
+  BUDGET_S + Math.ceil(changed / 4) + Math.ceil(users / 10);
 
 function loadScripts({ work, name, sketchDir, texts, earlier, plan, godot, seconds }) {
   const shadow = path.join(work, name);
