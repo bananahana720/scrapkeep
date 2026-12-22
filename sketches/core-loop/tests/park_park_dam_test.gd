@@ -49,7 +49,7 @@ const WAYMARKS := ["drop_in", "domes_camp", "landmark"]
 const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 const ROLES := {"domes_camp": "online", "rim_cache": "reward", "bench_altar": "risk", "gallery_valve": "hidden"}
 const BEACON := [0, 575]
-const SIGHT_SHARE := 0.7
+const SIGHT_SHARE := 0.8
 # The marked line runs down the canal, 330 m east of the rim cache, so the graph's own sight rule cannot hold for that
 # pocket. _check_rim_cache_sight asks the same rule of the route the cache is seen from, the descent under the Eye.
 const OFF_LINE_SIGHT := ["rim_cache", "sight"]
