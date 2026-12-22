@@ -3,9 +3,9 @@ extends Node3D
 # The launch gate at work. Pressure climbs in its gauges as a ball comes near, steam leaks from the
 # cylinders, and a ball that rolls into the cradle at speed is thrown: the arms close over it and the run starts.
 
-const ROLL_IN_MPS := 7.0
+const ROLL_IN_MPS := 6.0
 # In the gate's own metres, its mouth towards +Z.
-const CRADLE_X := 1.9
+const CRADLE_X := 2.3
 const CRADLE_Z := [-3.4, 2.9]
 const HEARS_M := 34.0
 const OPEN_DEG := 44.0

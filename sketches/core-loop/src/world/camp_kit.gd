@@ -217,6 +217,10 @@ func ramp(rows: Array, of: String) -> void:
 	_solids.append({"shape": shape, "at": Transform3D.IDENTITY})
 
 
+func solid_bar(from: Vector3, to: Vector3, wide: float, deep: float) -> void:
+	solid_box(Vector3(wide, deep, from.distance_to(to)), Transform3D(_along(to - from, Vector3.UP), (from + to) * 0.5))
+
+
 func solid_box(size: Vector3, at: Transform3D) -> void:
 	var shape := BoxShape3D.new()
 	shape.size = size

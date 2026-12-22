@@ -200,6 +200,17 @@ func _gate() -> void:
 		kit.bar(Vector3(side * 1.42, 0.14, 7.4), Vector3(side * 1.42, 0.14, -4.2), 0.14, 0.2, "worn")
 		kit.bar(Vector3(side * 2.35, 0.42, 3.4), Vector3(side * 2.35, 0.42, -3.6), 0.34, 0.6, "iron", true)
 		kit.bar(Vector3(side * 2.35, 0.76, 3.5), Vector3(side * 2.35, 0.76, -3.7), 0.52, 0.09, "plate")
+		# Old rail on posts, laid like a funnel, so that a ball coming in askew runs along it into the bed.
+		var flare := [Vector3(side * 2.40, 0.0, 3.3), Vector3(side * 2.95, 0.0, 8.0), Vector3(side * 5.2, 0.0, 16.5)]
+		for k in 2:
+			var from: Vector3 = flare[k] + Vector3.UP * _drop("gate", flare[k].x, flare[k].z)
+			var to: Vector3 = flare[k + 1] + Vector3.UP * _drop("gate", flare[k + 1].x, flare[k + 1].z)
+			for high: float in [0.52, 1.12]:
+				kit.bar(from + Vector3.UP * high, to + Vector3.UP * high, 0.16, 0.24, "iron")
+				kit.bar(from + Vector3.UP * (high + 0.13), to + Vector3.UP * (high + 0.13), 0.12, 0.05, "worn")
+			kit.solid_bar(from + Vector3.UP * 0.62, to + Vector3.UP * 0.62, 0.24, 1.5)
+			for share: float in [0.08, 0.5, 0.92]:
+				kit.box(Vector3(0.28, 1.9, 0.28), Transform3D(Basis(Vector3.BACK, side * -0.06), from.lerp(to, share) + Vector3(side * 0.24, 0.42, 0.0)), "timber")
 		# Pressure cylinders along both sides, with their rods to the axle.
 		kit.rod(Vector3(side * 4.15, 0.62, 3.1), Vector3(side * 4.15, 0.62, -1.5), 0.44, "plate", 16, -1.0, true)
 		for z: float in [3.1, 1.5, 0.0, -1.5]:
