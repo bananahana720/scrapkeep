@@ -62,6 +62,9 @@ const HEAD_DOWN := 0.6
 const HEAD_RATE := 7.0
 const IDLE_LOOK_S := 2.3
 const IDLE_LOOK := 0.85
+# It stands on the slope under it, up to this steep, and gets there in about 0.15 s.
+const TILT_MAX := deg_to_rad(20.0)
+const TILT_RATE := 16.0
 
 static var enabled := true
 static var _stock := {}
@@ -105,6 +108,11 @@ var _lamp := 0.0
 var number := 0
 # Names of the parts that are off.
 var _gone := {}
+var _feet := 0.0
+var _yaw := 0.0
+# The ground's normal as it stands on it now, and what of the enemy touches the ground.
+var _up := Vector3.UP
+var _hull: Shape3D
 
 
 static func reset_for_tests() -> void:
@@ -123,8 +131,9 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body.name = "Machine"
 	body.kind = kind_name
 	body._row = row
-	body.position.y = feet
-	body.rotation.y = yaw
+	body._feet = feet
+	body._yaw = yaw
+	body.transform = body._upright()
 	var scene := (row.scene as PackedScene).instantiate()
 	body.skeleton = scene.find_child("Skeleton3D", true, false)
 	body.skin = scene.find_child("Machine*", true, false) as MeshInstance3D
@@ -226,8 +235,8 @@ static func _mirrored(names: PackedStringArray, off: PackedVector3Array, rot: Ar
 
 # One surface at rest, in the space of `pivot`, for a crowd's batch.
 func crowd_mesh(pivot: Node3D) -> ArrayMesh:
-	var at := Transform3D.IDENTITY
-	var up: Node = self
+	var at := _upright()
+	var up: Node = get_parent()
 	while up != null and up != pivot:
 		at = (up as Node3D).transform * at
 		up = up.get_parent()
@@ -285,6 +294,8 @@ func settle() -> void:
 	_load = 1.0
 	_burn(0.0)
 	_gone.clear()
+	_up = Vector3.UP
+	transform = _upright()
 	show_wear(0.0)
 	_write_sizes()
 	_write()
@@ -294,6 +305,7 @@ func settle() -> void:
 func seat(body: Node3D) -> void:
 	enemy = body
 	_clock = float(absi(hash(Vector3i(body.global_position.round()))) % 97) * 0.07
+	_hull = (body.find_children("*", "CollisionShape3D", false, false)[0] as CollisionShape3D).shape
 	if body.has_signal("attack_phase"):
 		body.connect("attack_phase", _on_attack_phase)
 	set_physics_process(true)
@@ -372,6 +384,7 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(enemy):
 		return
 	_clock += delta
+	_stand_on_ground(delta)
 	_travel(delta)
 	var next := _choose(delta)
 	if next != _pose:
@@ -391,6 +404,37 @@ func _physics_process(delta: float) -> void:
 	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
 	_write()
+
+
+func _upright() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, _yaw), Vector3(0.0, _feet, 0.0))
+
+
+# Only what is drawn tilts. The collision body stays upright, rests on a slope with its uphill edge
+# and hangs over the ground in the middle, so the machine goes down by that gap too.
+func _stand_on_ground(delta: float) -> void:
+	var want := Vector3.UP
+	if enemy.is_on_floor():
+		want = enemy.get_floor_normal()
+		var steep := want.angle_to(Vector3.UP)
+		if steep > TILT_MAX:
+			want = Vector3.UP.slerp(want, TILT_MAX / steep)
+	if _up == Vector3.UP and want.is_equal_approx(Vector3.UP):
+		return
+	_up = _up.lerp(want, 1.0 - exp(-TILT_RATE * delta)).normalized()
+	if want == Vector3.UP and _up.y > 0.99999:
+		_up = Vector3.UP
+	# The heading alone: a knock may be rocking the parent just now.
+	var ahead := (get_parent() as Node3D).global_basis.z
+	var up := _up.rotated(Vector3.UP, -atan2(ahead.x, ahead.z))
+	transform = Transform3D(Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, _yaw), Vector3(0.0, _feet - _gap(), 0.0))
+
+
+func _gap() -> float:
+	if _hull is BoxShape3D:
+		var across := enemy.global_basis.orthonormalized().inverse() * _up
+		return (absf(across.x) * _hull.size.x + absf(across.z) * _hull.size.z) * 0.5 / _up.y
+	return _hull.radius * (1.0 / _up.y - 1.0) if _hull is CapsuleShape3D else 0.0
 
 
 func _turn_head(delta: float) -> void:

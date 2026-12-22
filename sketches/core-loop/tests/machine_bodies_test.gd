@@ -163,12 +163,15 @@ func _faces_alike(kind: String) -> void:
 	var enemy := await _spawn(kind)
 	await _frames(45)
 	var near: Transform3D = enemy.machine.global_transform
+	enemy.set_lod_horde_context(12, true)
+	_t.check("%s keeps moving among many others" % kind, enemy.machine.is_physics_processing())
 	enemy.set_proxy_rendered(true)
 	var crowd: InstanceBuffer = enemy.soa_proxy_buffer()
 	if _t.check("%s goes into the crowd's draw" % kind, crowd != null):
 		var far := crowd.pose(enemy.proxy_slot)
 		var to_ball: Vector3 = (_game.player.ball_position() - enemy.global_position).normalized()
-		_t.near("%s faces the same way near and far" % kind, rad_to_deg(far.basis.z.angle_to(near.basis.z)), 0.0, 3.0)
+		var turned := Vector2(far.basis.z.x, far.basis.z.z).angle_to(Vector2(near.basis.z.x, near.basis.z.z))
+		_t.near("%s faces the same way near and far" % kind, rad_to_deg(turned), 0.0, 3.0)
 		_t.check("%s faces the ball from the crowd" % kind, -far.basis.z.dot(to_ball) > 0.9, str(-far.basis.z.dot(to_ball)))
 	enemy.free()
 
