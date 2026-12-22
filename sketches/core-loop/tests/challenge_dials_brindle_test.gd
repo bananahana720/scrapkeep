@@ -9,6 +9,9 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const T := preload("res://tests/support/t.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
+# How hard Brindle's row says his marked blows land (core/worlds.gd).
+const HIS_ROW := 1.5
 
 # The difficulty dials on the real Brindle (boss.gd) and on combat's enemy-hit door. Each wire
 # point is read at its use site, so removing one turns a check here red: the hazard damage of the
@@ -57,12 +60,14 @@ func _run() -> void:
 	for mult in [1.0, 2.0]:
 		ChallengeDials.set_overrides({"brindle.damage_mult": mult, "brindle.damage_by_phase": [1.0, 1.5, 1.0, 1.0]})
 		_hits.clear()
+		_game.run.advance(1.0)  # each is its own strike
 		_boss._slag_hit(fake, ball)
-		_t.near("slag hit x%.0f in phase 2" % mult, _last("brindle_slag"), DamageRule.marked(mult * 1.5))
+		_t.near("slag hit x%.0f in phase 2" % mult, _last("brindle_slag"), DamageRule.marked(mult * 1.5 * HIS_ROW))
 	_boss.phase = 3
 	_hits.clear()
+	_game.run.advance(1.0)
 	_boss._charge_hit(fake, ball)
-	_t.near("charge hit in phase 3 (damage_mult 2)", _last("brindle_charge"), DamageRule.marked(2.0))
+	_t.near("charge hit in phase 3 (damage_mult 2)", _last("brindle_charge"), DamageRule.marked(2.0 * HIS_ROW))
 	fake.free()
 
 	# Tell: the committed hazards never drop under Hazard.MIN_WARN at tell_mult 0.1, and the slag's
@@ -126,6 +131,8 @@ func _run() -> void:
 	var ordinary: float = DamageRule.ordinary(LandingBook.hit_share(_game.run.stage))
 	for source in ["chaser", "warden", "vault", "mind_hand"]:
 		_hits.clear()
+		_game.player.set_velocity_now(Vector3.ZERO)
+		AttackBudget.reset_tree(self)
 		_game.combat._on_player_hit(10.0, Vector3.ZERO, source)
 		var want_amount := ordinary * 2.0 if source == "chaser" else ordinary
 		_t.near("%s hit with mobs.damage_mult 2" % source, _last(source), want_amount)

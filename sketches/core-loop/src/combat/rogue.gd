@@ -444,12 +444,17 @@ func _trigger_perch_drop(at: Vector3) -> void:
 			world_node.ctx.events.world_fact.emit("perch_dropped", at)
 
 
+# The push a landed `id` attack asks for, pointing along `direction`.
+static func strike_push(id: String, direction: Vector3) -> Vector3:
+	return direction * float(ATTACKS[id].shove) + Vector3.UP * 4.0
+
+
 func _land(direction: Vector3) -> void:
 	if not attack in ["drop", "dump", "whip"]:
 		_hits_this_strike += 1
 	hits_landed += 1
 	landed_attack = String(ATTACK_IDS.get(attack, ""))
-	deal_big_hit(direction * float(ATTACKS[attack].shove) + Vector3.UP * 4.0)
+	deal_big_hit(strike_push(attack, direction))
 
 
 func _open_weak_window() -> void:

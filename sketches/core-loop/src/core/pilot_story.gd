@@ -915,14 +915,14 @@ const PATCH_TRAIL := {
 			"park_dam": [
 				{"site": "powerhouse", "at": [120, 530], "face": [0, -1],
 					"call": "Snipped that leash with kitchen shears. Check the powerhouse."},
-				{"site": "west_rim_bench", "at": [-236, 192], "face": [-1, -1],
+				{"site": "west_rim_bench", "at": [-224, 304], "face": [1, 0],
 					"call": "Crane 14 finally sat down. Kettle's on at the west rim."},
 			],
 			"park_flume": [
 				{"site": "weir_mesa", "at": [-560, -620], "face": [-1, 1],
 					"call": "That crane ate my jumper leads. Spares on the weir mesa."},
-				{"site": "south_bench", "at": [-200, 520], "face": [0, -1],
-					"call": "Crane's asleep. Follow the chirping on the south bench."},
+				{"site": "wasteway_chute", "at": [248, 280], "face": [-1, -1],
+					"call": "Crane's asleep. Follow the chirping, east of the wasteway."},
 			],
 		},
 		"name": "Warm Kettle Room", "workshop": "Kettle", "pilot": "line_splicer",
@@ -989,8 +989,8 @@ const PATCH_TRAIL := {
 					"call": "Tender's stopped. Dish is uphill from the ore tunnel."},
 			],
 			"park_crown": [
-				{"site": "signal_butte", "at": [-468, 340], "face": [1, 0],
-					"call": "Cut that spool myself. Check signal butte before the storm."},
+				{"site": "drop_ramp", "at": [-112, -472], "face": [0, -1],
+					"call": "Cut that spool myself. Check left of the drop before the storm."},
 				{"site": "watch_butte", "at": [-52, -680], "face": [0, -1],
 					"call": "Tender's out of cable. Try the watch butte's west side."},
 			],

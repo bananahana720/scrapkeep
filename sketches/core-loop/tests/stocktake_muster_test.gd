@@ -136,7 +136,8 @@ func _muster() -> void:
 	for frame in 30:
 		await _hold(_over(row.x - call_m - 40.0, row.y))
 	var far_quiet: bool = _announced.is_empty() and not s.started
-	var near: Vector3 = _over(row.x - call_m + 20.0, row.y)
+	# The western approach crosses a ridge. Roll east across the clear side of the fields.
+	var near: Vector3 = _over(row.x + 55.0, row.y)
 	# Engaged by the Warden, the ball is not called on.
 	_game.flow._engaged = true
 	for frame in 30:
@@ -234,8 +235,7 @@ func _waits() -> void:
 		hemmed != Vector2.INF and acts.ground_fault(PackedVector2Array([HOME]), ring, s) == "taken" and acts.ground_fault(PackedVector2Array([map.beacon]), ring, s) == "taken"
 		and acts.ground_fault(PackedVector2Array([map.play_rect.position + Vector2(5.0, 5.0)]), ring, s) == "edge", "hemmed at %s" % hemmed)
 	# Read here on a 3 m grid of this test's own: the ring of the spot found with a rise does hold ground past the
-	# line, and no spot that fits holds ground 4 m past it or a slope 0.2 past RING_SLOPE (the rule reads every 6 m at
-	# set angles, so a finer grid finds a little more).
+	# line, and no spot that fits holds ground 4 m past it or a slope 0.2 past RING_SLOPE on this independent grid.
 	var level := true
 	var steepest := 0.0
 	for at in open:
@@ -249,9 +249,17 @@ func _waits() -> void:
 	for other in acts.sites:
 		if other != s and other.visible:
 			others.append(Vector2(other.global_position.x, other.global_position.z))
-	# The grade wall, the weir valve's door and cache, a cable's foot and a launcher's landing (park_flume.json).
-	var built := [Vector2(-267.76, 187.76), Vector2(-152.0, -252.0), Vector2(-142.0, -238.0), Vector2(-290.0, -245.0), Vector2(-190.0, -20.0)]
-	var off_sites: bool = not others.is_empty()
+	# Read the grade wall, valve door and cache, cable foot and launcher landing from this layout.
+	var built := []
+	for row in map.park.contraption_rows:
+		match row.id:
+			"grade_wall": built.append(Vector2(row.at[0], row.at[1]))
+			"weir_valve":
+				built.append(Vector2(row.door.at[0], row.door.at[1]))
+				built.append(Vector2(row.cache.at[0], row.cache.at[1]))
+			"forecourt_headhouse_zip": built.append(Vector2(row.from[0], row.from[-1]))
+			"forecourt_geyser": built.append(Vector2(row.target[0], row.target[-1]))
+	var off_sites: bool = not others.is_empty() and built.size() == 5
 	for at in others + built:
 		off_sites = off_sites and acts.ground_fault(PackedVector2Array([at]), ring, s) == "taken"
 	_t.check("no ring fits on another site standing this run or on a place a contraption names", off_sites, "%d other sites" % others.size())

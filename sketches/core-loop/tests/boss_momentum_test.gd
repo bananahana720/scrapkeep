@@ -171,8 +171,8 @@ func _charge_check() -> void:
 	var fastest := 0.0
 	# Scuttle opens with the transition beat (fight_phases.gd), so the first charge comes that much later.
 	for i in int((6.0 + FightPhases.TRANSITION_SECONDS) * 90):
-		# The ball rests at the rim until the charge commits, through the beat too.
-		if _boss._charge.get("state", "") == "rest":
+		# The ball rests at the rim until the charge reaches it, through the beat too.
+		if hit_tick < 0:
 			Harness.put_ball(_game, spot)
 		await physics_frame
 		if _boss._charge.has("hazard") and is_instance_valid(_boss._charge["hazard"]):

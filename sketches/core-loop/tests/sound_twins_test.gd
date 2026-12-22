@@ -521,17 +521,17 @@ func _initialize() -> void:
 
 	# Planted: two call sites swapped in a made-up source. Ids follow the enclosing function, so each row
 	# still attaches to its own function, and a row keyed on the old place no longer matches.
-	var relay := {"WORLD_ROWS:arena_wave": "x", "WORLD_ROWS:arena_locked": "x"}
-	var source_a := "func alpha():\n\tctx.events.world_fact.emit(\"arena_wave\", c)\n\nfunc beta():\n\tctx.events.world_fact.emit(\"arena_locked\", c)\n"
-	var source_b := "func newcomer():\n\tctx.events.world_fact.emit(\"arena_locked\", c)\n\nfunc alpha():\n\tctx.events.world_fact.emit(\"arena_locked\", c)\n\nfunc beta():\n\tctx.events.world_fact.emit(\"arena_wave\", c)\n"
+	var relay := {"WORLD_ROWS:arena_wave": "x", "WORLD_ROWS:yard_started": "x"}
+	var source_a := "func alpha():\n\tctx.events.world_fact.emit(\"arena_wave\", c)\n\nfunc beta():\n\tctx.events.world_fact.emit(\"yard_started\", c)\n"
+	var source_b := "func newcomer():\n\tctx.events.world_fact.emit(\"yard_started\", c)\n\nfunc alpha():\n\tctx.events.world_fact.emit(\"yard_started\", c)\n\nfunc beta():\n\tctx.events.world_fact.emit(\"arena_wave\", c)\n"
 	var ids_a := scan_text("x.gd", source_a, relay, {}).keys()
 	var ids_b := scan_text("x.gd", source_b, relay, {}).keys()
-	_t.eq("planted: call sites in a made-up source take their function's name", ids_a, ["emit:arena_wave@x.gd:alpha", "emit:arena_locked@x.gd:beta"])
-	_t.check("planted: swapping two call sites and adding another moves only the ids that moved", ids_b.has("emit:arena_wave@x.gd:beta") and ids_b.has("emit:arena_locked@x.gd:alpha") and ids_b.has("emit:arena_locked@x.gd:newcomer") and not ids_b.has("emit:arena_wave@x.gd:alpha"), str(ids_b))
+	_t.eq("planted: call sites in a made-up source take their function's name", ids_a, ["emit:arena_wave@x.gd:alpha", "emit:yard_started@x.gd:beta"])
+	_t.check("planted: swapping two call sites and adding another moves only the ids that moved", ids_b.has("emit:arena_wave@x.gd:beta") and ids_b.has("emit:yard_started@x.gd:alpha") and ids_b.has("emit:yard_started@x.gd:newcomer") and not ids_b.has("emit:arena_wave@x.gd:alpha"), str(ids_b))
 	var swapped_facts := {}
 	for id in ids_b:
 		swapped_facts[id] = "arena_wave_whistle"
-	var stale_data := {"ACT": [], "OPEN": [], "RELAY": {}, "NOT_ACT": [{"why": "x", "traced": true, "facts": ["emit:arena_wave@x.gd:alpha", "emit:arena_locked@x.gd:alpha", "emit:arena_locked@x.gd:newcomer", "emit:arena_wave@x.gd:beta"]}]}
+	var stale_data := {"ACT": [], "OPEN": [], "RELAY": {}, "NOT_ACT": [{"why": "x", "traced": true, "facts": ["emit:arena_wave@x.gd:alpha", "emit:yard_started@x.gd:alpha", "emit:yard_started@x.gd:newcomer", "emit:arena_wave@x.gd:beta"]}]}
 	var stale: Array = audit(swapped_facts, stale_data, {"open": 0, "untraced": 99, "danger": 0}, [], toasts)["errors"]
 	_t.check("planted: a row still keyed on the old place of a moved call site is caught", stale.size() == 1 and String(stale[0]).contains("emit:arena_wave@x.gd:alpha is listed but"), str(stale))
 	quit(_t.verdict())

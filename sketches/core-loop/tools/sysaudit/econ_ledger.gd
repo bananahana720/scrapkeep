@@ -95,7 +95,7 @@ func _on_tree_offered(_class_id: String, depth: int, choices: Array) -> void:
 
 func _choose() -> void:
 	var run = _game.run
-	if run.stage == 1 and run.has_method("start_pick_options") and run._start_pick_open() and run._stage_entered:
+	if run.start_pick_pending():
 		var options: Array = run.start_pick_options()
 		var pick := -1
 		for want in ["core", "part"]:

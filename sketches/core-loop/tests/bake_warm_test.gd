@@ -31,8 +31,8 @@ var t := T.new("bake_warm_test")
 
 
 class LiveWarmer extends BakeWarm:
-	func mount(kind: String, frame: int) -> Node3D:
-		var view := _step_extra({"kind": kind, "map": "park_dam"})
+	func mount(kind: String, frame: int, id := "") -> Node3D:
+		var view := _step_extra({"kind": kind, "map": "park_dam", "id": id})
 		if view != null:
 			_show_holder(view, true, frame)
 		return view
@@ -244,6 +244,9 @@ func _check_covered_draw() -> void:
 	var flood := warmer.mount("flood", 10)
 	var planes := flood.find_children("*", "MeshInstance3D", true, false)
 	var foam := flood.find_children("*", "GPUParticles3D", true, false)
+	var powers := warmer.mount("combat_group", 10, "fx_player_1")
+	var previews := foam + powers.find_children("*", "GPUParticles3D", true, false)
+	var processes := previews.map(func(p): return weakref(p.process_material))
 	var water: WeakRef
 	for plane in planes:
 		var mat = plane.material_override
@@ -276,6 +279,8 @@ func _check_covered_draw() -> void:
 	await process_frame
 	t.check("the first flood retains its water shader after the preview is freed",
 		not is_instance_valid(flood) and water != null and water.get_ref() != null)
+	t.check("foam and player process materials survive the preview nodes",
+		not is_instance_valid(powers) and processes.size() == 4 and processes.all(func(ref): return ref.get_ref() != null))
 
 
 func _check_stage_extras(warmer: BakeWarm) -> void:
@@ -318,9 +323,9 @@ func _event_enemies(ctx: Context, warmer: BakeWarm) -> void:
 	var drawn := {}
 	var seen := {}
 	for stage in range(1, ParkDefs.COUNT + 1):
-		var expected := []
+		var expected := Director.kinds_sent(ParkDefs.of(stage), ParkDefs)
 		for event in ctx.terrain.map_for(stage).park.event_rows:
-			if event.kind == "machine_eruption" and event.effect.has("miniboss"):
+			if event.effect.has("miniboss") and event.effect.miniboss not in expected:
 				expected.append(event.effect.miniboss)
 		ctx.events.stage_entered.emit(stage, false)
 		for frame in 200:
@@ -340,7 +345,7 @@ func _event_enemies(ctx: Context, warmer: BakeWarm) -> void:
 		var ready := not expected.is_empty() and warmer.is_warmed()
 		for kind in expected:
 			ready = ready and drawn.get(kind, 0) == 1
-		t.check("stage %d prepares its eruption enemies once before the event" % stage,
+		t.check("stage %d prepares its roster and event enemies once before the event" % stage,
 			ready, "%s needed from %s" % [expected, drawn.keys()])
 	ctx.terrain = null
 

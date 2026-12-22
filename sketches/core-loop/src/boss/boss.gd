@@ -1,5 +1,6 @@
 extends Node
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
@@ -9,6 +10,7 @@ const CHARGE_REACH := 1.5
 const CHARGE_RIM_CLEAR := 1.0
 const CHARGE_MIN_LANE := 4.0
 const PICKUP_HULL_MARGIN := 0.25
+const PICKUP_PATH := "res://assets/models/bosses/boss_pickup.glb"
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -93,6 +95,10 @@ var _reel_plant := ""
 var brindle_cobalt_offers: Array = []
 var brindle_cobalt_picked := ""
 var _cobalt_gates: Node3D = null
+var _prepared_ship: Requisition
+var _arrival_frame := -1
+var _samples: Node3D
+var _surfaces: Array[Node] = []
 
 
 func setup(ctx_ref) -> void:
@@ -107,8 +113,9 @@ func setup(ctx_ref) -> void:
 			var declared: Dictionary = entry.duplicate()
 			declared["category"] = CodexEntries.CATEGORY
 			ctx.codex.declare(declared)
-	ctx.events.stage_entered.connect(func(_stage: int, _retry: bool):
+	ctx.events.stage_entered.connect(func(stage: int, _retry: bool):
 		exit_arena()
+		_schedule_arena(stage)
 		_sync_crest())
 	ctx.events.run_started.connect(func(_class_id: String):
 		exit_arena()
@@ -116,6 +123,100 @@ func setup(ctx_ref) -> void:
 	ctx.events.flow_changed.connect(_on_flow_changed)
 	ctx.events.enemy_struck.connect(_on_enemy_struck)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
+	set_process(false)
+	# The module can be loaded by the first stage_entered signal itself.
+	if not AppShell.headless() and ctx.run.stage > 0:
+		_schedule_arena(ctx.run.stage)
+
+
+func _schedule_arena(stage: int) -> void:
+	set_process(false)
+	if AppShell.headless() or not ctx.stages.is_world_last(stage):
+		_drop_preparation()
+	if AppShell.headless() or ctx.stages.BOSS == "":
+		return
+	var row: Dictionary = ctx.flow.boss_row(ctx.stages.world_of(stage))
+	if row.get("built", false) and row.get("script", "") == ctx.flow.SCENE_BOSS:
+		if (_pickup_mesh == null and ResourceLoader.exists(PICKUP_PATH)
+			and ResourceLoader.load_threaded_get_status(PICKUP_PATH) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE):
+			ResourceLoader.load_threaded_request(PICKUP_PATH)
+		# The crest changes stage in physics, before this frame's _process.
+		_arrival_frame = Engine.get_frames_drawn()
+		set_process(true)
+
+
+func _exit_tree() -> void:
+	_drop_preparation()
+
+
+func _drop_preparation() -> void:
+	set_process(false)
+	if is_instance_valid(_prepared_ship):
+		_prepared_ship.free()
+		_prepared_ship = null
+	_surfaces.clear()
+	if _samples != null:
+		_samples.queue_free()
+		_samples = null
+
+
+func _process(_delta: float) -> void:
+	if active() or not ctx.flow.in_stage() or ctx.flow.calm() or Engine.get_frames_drawn() == _arrival_frame:
+		return
+	# A short run through the Flume may end before the last ship sample.
+	if _pickup_mesh == null and ResourceLoader.load_threaded_get_status(PICKUP_PATH) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		_ensure_pickup_assets()
+		return
+	if ctx.stages.is_world_last(ctx.run.stage):
+		prepare_arena_frame()
+	elif Requisition.warm(true) and _pickup_mesh != null:
+		# Prepare individual meshes here. Assembly waits for the last park.
+		set_process(false)
+
+
+func prepare_arena_frame() -> void:
+	if _prepared_ship == null:
+		var started := Time.get_ticks_usec()
+		for i in 12:
+			if Arena.warm_ahead():
+				_prepared_ship = Requisition.new()
+				break
+			if Time.get_ticks_usec() - started >= 2000:
+				return
+		if _prepared_ship == null:
+			return
+	if _samples == null:
+		if not _prepared_ship.prepare_geometry_step(self):
+			return
+		_surfaces = Arena.prepared_geometry()
+		_surfaces.append_array(_prepared_ship.find_children("*", "GeometryInstance3D", true, false))
+		_samples = Node3D.new()
+		_samples.name = "ArenaSurfaceSamples"
+		add_child(_samples)
+		return
+	# Only render resources go into the live park. Keep collision bodies,
+	# combat groups and the arena's event bindings off the tree until entry.
+	for i in 12:
+		if _surfaces.is_empty():
+			if _pickup_mesh != null:
+				set_process(false)
+			return
+		var source := _surfaces.pop_back() as GeometryInstance3D
+		if source is MeshInstance3D and source.mesh != null:
+			var sample := MeshInstance3D.new()
+			sample.layers = 0
+			sample.mesh = source.mesh
+			sample.material_override = source.material_override
+			sample.material_overlay = source.material_overlay
+			for slot in source.get_surface_override_material_count():
+				sample.set_surface_override_material(slot, source.get_surface_override_material(slot))
+			_samples.add_child(sample)
+		elif source is MultiMeshInstance3D and source.multimesh != null:
+			var batch := MultiMeshInstance3D.new()
+			batch.layers = 0
+			batch.multimesh = source.multimesh
+			batch.material_override = source.material_override
+			_samples.add_child(batch)
 
 
 func state_name() -> String:
@@ -131,8 +232,13 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	arena = Arena.take_ahead()
 	arena.position = Arena.place_ahead(ctx.terrain, ctx.run.stage)
 	ctx.root.add_child(arena)
-	ship = Requisition.new()
+	ship = _prepared_ship if _prepared_ship != null else Requisition.new()
+	_prepared_ship = null
+	_drop_preparation()
 	arena.add_child(ship)
+	# Register the solids in their starting pose, including on retry.
+	_ship_angle = deg_to_rad(Arena.ENTRY_ANGLE) + PI
+	_move_ship_on_circle(0.0)
 	ship.build(self)
 	ctx.camera.set_contact_subject(ship)
 	state = FIGHT
@@ -144,8 +250,6 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	stuns = 0
 	clashes = 0
 	catches = 0
-	_ship_angle = deg_to_rad(Arena.ENTRY_ANGLE) + PI
-	_move_ship_on_circle(0.0)
 	_place_ball(entry_velocity)
 	ctx.flow.boss_active = true
 	ctx.flow.boss_plating = Rules.HULL_PLATING
@@ -211,6 +315,7 @@ func exit_arena() -> void:
 
 func _on_flow_changed(flow_state: String) -> void:
 	if flow_state in ["title", "class_select", "summary"]:
+		_drop_preparation()
 		exit_arena()
 		state = IDLE
 
@@ -684,6 +789,11 @@ func _tug(ball: Vector3, magnet_at: Vector3) -> void:
 	ctx.player.crowd_control("brindle_tug", (Vector3.UP * Rules.TUG_LIFT + pull * Rules.TUG_PULL) / step, false)
 
 
+# What one of his blows does to the ball, never costing it speed.
+func shove_ball(kind: String, dv: Vector3) -> void:
+	_shove_ball(kind, DamageRule.shove(ctx.player.state.velocity, dv))
+
+
 # Keep Engine.time_scale transitions from skewing knockback (dividing by _delta during hit-stop scales by 1/HIT_STOP_SCALE).
 func _shove_ball(kind: String, dv: Vector3, interrupts := true) -> void:
 	if not dv.is_finite() or dv == Vector3.ZERO:
@@ -788,7 +898,11 @@ func _place_pickup(at: Vector3, value: int, source: String) -> void:
 
 func _ensure_pickup_assets() -> void:
 	if _pickup_mesh == null:
-		var packed := load("res://assets/models/bosses/boss_pickup.glb") as PackedScene
+		var packed: PackedScene
+		if ResourceLoader.load_threaded_get_status(PICKUP_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			packed = ResourceLoader.load_threaded_get(PICKUP_PATH) as PackedScene
+		elif ResourceLoader.exists(PICKUP_PATH):
+			packed = load(PICKUP_PATH) as PackedScene
 		var scene := packed.instantiate() if packed != null else null
 		var part := scene.find_child("ScrapChunk", true, false) as MeshInstance3D if scene != null else null
 		if part != null and part.mesh != null and part.mesh.get_surface_count() == 1:
@@ -1225,7 +1339,7 @@ func _slag_hit(h, ball: Vector3, skim := false) -> void:
 			break
 	var v: Vector3 = ctx.player.state.velocity
 	var up := maxf(0.0, Rules.SLAG_BOUNCE_UP - v.y)
-	_shove_ball("brindle_slag", Vector3.UP * up + way * Rules.SLAG_BOUNCE_OUT)
+	shove_ball("brindle_slag", Vector3.UP * up + way * Rules.SLAG_BOUNCE_OUT)
 
 
 func _clear_arc(from: Vector3, launch: Vector3) -> bool:
@@ -1419,7 +1533,7 @@ func _charge_hit(h, ball: Vector3, skim := false) -> void:
 	var v: Vector3 = ctx.player.state.velocity
 	var along: float = v.dot(h.heading)
 	var up := maxf(0.0, Rules.CHARGE_SHOVE_UP - v.y)
-	_shove_ball("brindle_charge", away * Rules.CHARGE_SHOVE_SIDE + Vector3.UP * up - h.heading * minf(0.0, along))
+	shove_ball("brindle_charge", away * Rules.CHARGE_SHOVE_SIDE + Vector3.UP * up - h.heading * minf(0.0, along))
 	ship.hull.add_collision_exception_with(ctx.player.body())
 	ship.follow_shoved_rider(ctx.player.body())
 	_ghost_until = clock + Rules.CHARGE_GRACE
@@ -1545,6 +1659,13 @@ func _step_eject_mark(delta: float) -> void:
 		_eject.erase("mark")
 
 
+# Steer during the ejection arc. If the ball crosses the landing line
+# at the last moment, finish the turn on the ring at the same rate.
+func _scooter_facing(ahead: Vector3, delta: float) -> Basis:
+	var yaw := atan2(-ahead.x, -ahead.z)
+	return Basis(Vector3.UP, rotate_toward(scooter.rotation.y, yaw, TAU * delta / Rules.EJECT_FLIGHT))
+
+
 func _step_scooter(delta: float) -> void:
 	_step_eject_mark(delta)
 	if not is_instance_valid(scooter):
@@ -1554,7 +1675,12 @@ func _step_scooter(delta: float) -> void:
 		var f := clampf(_eject["t"] / Rules.EJECT_FLIGHT, 0.0, 1.0)
 		var to: Vector3 = arena.point_at(_eject["angle"], Rules.SCOOTER_RING, 0.7)
 		var at: Vector3 = (_eject["from"] as Vector3).lerp(to, f) + Vector3.UP * 14.0 * 4.0 * f * (1.0 - f)
-		scooter.move_to(at)
+		var ball_angle: float = arena.angle_of(ctx.player.ball_position())
+		_eject["dir"] = -signf(angle_difference(_eject["angle"], ball_angle))
+		if _eject["dir"] == 0.0:
+			_eject["dir"] = 1.0
+		var tangent: Vector3 = Arena.tangent(_eject["angle"]) * _eject["dir"]
+		scooter.move_to(at, _scooter_facing(tangent, delta))
 		if f >= 1.0:
 			_eject["landed"] = true
 			_eject["puff_t"] = 0.0
@@ -1563,10 +1689,6 @@ func _step_scooter(delta: float) -> void:
 			if is_instance_valid(arena):
 				FxLibrary.burst(arena, "slam_dust", to, 14)
 				FxLibrary.burst(arena, "brass_spark", to + Vector3.UP * 0.4, 10)
-			var ball_angle: float = arena.angle_of(ctx.player.ball_position())
-			_eject["dir"] = -signf(angle_difference(_eject["angle"], ball_angle))
-			if _eject["dir"] == 0.0:
-				_eject["dir"] = 1.0
 		return
 	var speed := scooter_speed()
 	_eject["angle"] += _eject["dir"] * speed / Rules.SCOOTER_RING * delta
@@ -1574,7 +1696,7 @@ func _step_scooter(delta: float) -> void:
 	var ahead: Vector3 = Arena.tangent(_eject["angle"]) * _eject["dir"]
 	var slowed: bool = clock < float(_eject.get("slow_until", -1.0))
 	var roll := sin(clock * 24.0) * 0.14 * EnemyMotion.motion_scale if slowed else 0.0
-	scooter.move_to(at, Basis.looking_at(ahead, Vector3.UP) * Basis(Vector3.FORWARD, roll))
+	scooter.move_to(at, _scooter_facing(ahead, delta) * Basis(Vector3.FORWARD, roll))
 	_eject["puff_t"] = float(_eject.get("puff_t", 0.0)) + delta
 	if float(_eject["puff_t"]) >= 0.22 and is_instance_valid(arena):
 		_eject["puff_t"] = 0.0

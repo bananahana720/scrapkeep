@@ -3497,7 +3497,6 @@ func _connect_all(events) -> void:
 		_guard_warned.clear()
 		_cadence_prev.clear()
 		_visited_sites_seen.clear()
-		_cable_flips = 0
 		_sync_rail_ids()
 		_synth_form_state = "closed"
 		_line_was = ""
@@ -3533,7 +3532,6 @@ func _connect_all(events) -> void:
 		_phase_music_done = 0
 		_cadence_prev.clear()
 		_visited_sites_seen.clear()
-		_cable_flips = 0
 		_sync_rail_ids()
 		_line_was = ""
 		_stop_hum()
@@ -3548,6 +3546,7 @@ func _connect_all(events) -> void:
 		play("rescue_completed")
 		_play_site_flip("cage:" + quest))
 	events.part_gained.connect(func(_part: String, _source: String): play("part_gained"))
+	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
 	events.player_died.connect(_on_died)
 	events.enemy_killed.connect(_on_kill)
@@ -3638,9 +3637,6 @@ func wire_optional() -> void:
 		_set_world_fact(kind)
 		if kind == "cache_spent":
 			_play_site_flip("cache_spent:%d,%d" % [roundi(at.x), roundi(at.z)])
-		elif kind == "warden_gate_pip" and _site_markers() == null:
-			_cable_flips += 1
-			_play_site_flip("cable:%d" % _cable_flips)
 		if kind == "bay_jukebox":
 			jukebox_flipped()
 		elif kind == "fabricator_used":
@@ -3735,7 +3731,6 @@ func wire_optional() -> void:
 		_chase_lead0 = -1.0
 		_cadence_prev.clear()
 		_visited_sites_seen.clear()
-		_cable_flips = 0
 		_sync_rail_ids()
 		# An arena starts its own armour measure, as a stage does, and a retry puts back the
 		# latch the arena was entered with.
@@ -4481,7 +4476,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_phase_music_done = 0
 	_cadence_prev.clear()
 	_visited_sites_seen.clear()
-	_cable_flips = 0
 	_sync_rail_ids()
 	_reset_stage_music(retry)
 	_set_incoming_at = -1.0
@@ -4568,7 +4562,14 @@ func _on_beacon(fraction: float) -> void:
 	play("beacon_charge_changed", 2.0 if rung == 10 else 0.0, Harmony.ratio(Harmony.pentatonic_step(rung)))
 
 
+# A marked blow cracks on top of whatever the hit sounds like.
+func _on_player_blow(blow: Dictionary) -> void:
+	if blow["marked"]:
+		play("slammed", 0.0, Harmony.ratio(-5.0), "SFX", "smash_crack")
+
+
 func _on_player_hit(amount: float, _source: String) -> void:
+	var run = ctx.get("run")
 	if _armor_on():
 		var hull := float(ctx.run.metrics.get("hull_damage", 0.0))
 		var took := hull if hull < _hull_seen else hull - _hull_seen
@@ -6912,7 +6913,6 @@ var _cadence_prev := {}
 var _rail_ids := {}
 var _rail_wired_buffs: Object = null
 var _visited_sites_seen := {}
-var _cable_flips := 0
 var voice_mode := VOICE_SYNTH
 var voice_dir := ""
 var _voice_clips := {}
