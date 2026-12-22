@@ -582,9 +582,10 @@ func _draw_post(f: Face) -> void:
 	add_child(post)
 	post.transform = Transform3D(f.basis, f.post)
 	_box(CRANK_SIZE, Color(0.62, 0.5, 0.3), post, Vector3(0.0, CRANK_SIZE.y * 0.5, 0.0))
-	_box(Vector3(0.25, 7.0, 0.25), Color(0.35, 0.27, 0.2), post, Vector3(1.6, 3.5, 0.0))
-	_box(Vector3(1.8, 1.1, 0.06), Color(0.75, 0.12, 0.1), post, Vector3(2.5, 6.3, 0.0))
-	_box(Vector3(1.2, 0.8, 0.8), Color(0.45, 0.34, 0.24), post, Vector3(3.2, 0.4, 0.0))
+	# Flag and powder box stand between the crank and the block, out of the line of a ball off the rail.
+	_box(Vector3(0.25, 7.0, 0.25), Color(0.35, 0.27, 0.2), post, Vector3(0.0, 3.5, 2.8))
+	_box(Vector3(1.8, 1.1, 0.06), Color(0.75, 0.12, 0.1), post, Vector3(-0.64, 6.3, 3.44)).rotation.y = PI * 0.25
+	_box(Vector3(1.2, 0.8, 0.8), Color(0.45, 0.34, 0.24), post, Vector3(1.4, 0.4, 3.2))
 
 
 # Where each stone leaves the face and where it ends, from the run's seed: same seed, same fall.
