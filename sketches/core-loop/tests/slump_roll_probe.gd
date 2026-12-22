@@ -3,6 +3,7 @@ extends SceneTree
 # Roll light (mass=0) and heavy (mass=5046.25) balls up (14 and 24 m/s) and down
 # (18 m/s) the landed tailings_slump ramp on park_pit's east shaft wall across
 # three lanes (z = 100, 136, 172).
+const Sample := preload("res://tests/support/park_sample.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -27,6 +28,8 @@ func _run() -> void:
 	game.events.event_started.connect(func(id):
 		if id == "tailings_slump":
 			landed[0] = true)
+	# The shipped row is off; this run's copy is switched on as the sample.
+	Sample.switch_on(game.ctx.terrain.map_for(3).park, ["tailings_slump"])
 	game.flow.press_start()
 	game.flow.choose_class(1)
 	game.flow.enter_stage(3, Vector3.ZERO, false)

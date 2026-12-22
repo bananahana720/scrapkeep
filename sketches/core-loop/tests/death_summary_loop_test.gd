@@ -27,8 +27,8 @@ const T := preload("res://tests/support/t.gd")
 #       with the release and the screen takes keys.
 #   (d) the pause menu asks before New run and Quit: N arms the row and restarts nothing, N
 #       again inside ARM_GUARD is ignored, N after it restarts; the ask lapses after ARM_SECONDS
-#       and when the focus leaves; Quit asks on Enter and quits on the second; the X hold quits
-#       with no ask, and a tap of X answers a Quit row that is asking.
+#       and when the focus leaves; Quit asks on Enter and quits on the second; X asks too,
+#       held or tapped, and a second X answers a Quit row that is asking.
 
 const DIR := "user://death_summary_loop_test/"
 const PATH := DIR + "run.json"
@@ -376,18 +376,19 @@ func _pause_asks() -> void:
 	_key(KEY_ENTER)
 	_t.check("Enter on the asking row quits", _quits == 1 and menu.armed() == "", "quits %d" % _quits)
 	_key(KEY_X)
-	menu.step_quit(menu.QUIT_HOLD + 0.01)
+	menu.step_arm(0.6)
 	_key(KEY_X, false)
-	_t.check("the X hold quits with no ask", _quits == 2 and menu.armed() == "", "quits %d, armed '%s'" % [_quits, menu.armed()])
+	_t.check("X held 0.6 s: the question stands, the game still runs",
+		_quits == 1 and menu.armed() == "quit" and menu.is_open(), "quits %d, armed '%s'" % [_quits, menu.armed()])
+	menu.step_arm(menu.ARM_SECONDS)
 	menu.press("quit")
 	_key(KEY_X)
 	_key(KEY_X, false)
-	_t.check("a tap of X inside the guard is not the second press", _quits == 2 and menu.armed() == "quit", "quits %d, armed '%s'" % [_quits, menu.armed()])
+	_t.check("a tap of X inside the guard is not the second press", _quits == 1 and menu.armed() == "quit", "quits %d, armed '%s'" % [_quits, menu.armed()])
 	menu.step_arm(menu.ARM_GUARD)
 	_key(KEY_X)
-	menu.step_quit(menu.QUIT_HOLD + 0.01)
 	_key(KEY_X, false)
-	_t.check("a tap of X on the asking Quit row quits, once", _quits == 3 and menu.armed() == "", "quits %d, armed '%s'" % [_quits, menu.armed()])
+	_t.check("a tap of X on the asking Quit row quits, once", _quits == 2 and menu.armed() == "", "quits %d, armed '%s'" % [_quits, menu.armed()])
 	_key(KEY_N)
 	menu.step_arm(menu.ARM_GUARD)
 	_key(KEY_N)
