@@ -7,6 +7,7 @@ extends Node3D
 const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
 const TroughBridge := preload("res://src/world/trough_bridge.gd")
+const TroughBurst := preload("res://src/world/trough_burst.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const SHELL := preload("res://src/world/trough_shell.gdshader")
 
@@ -47,6 +48,8 @@ const ROUND_M := 14.0
 const RECOCK_S := 6.0
 # A held span falls clear of where the ball and the camera are, and of where they will be this much later.
 const FALL_LOOK_S: Array[float] = [0.0, 0.6, 1.2, 1.8]
+# A half that lands across the way of the ball within this long bursts as if it had landed on it.
+const LAND_LOOK_S: Array[float] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
 
 # Makes the node that shows the flood. Presentation sets it, so a game without pictures runs the same ride.
 static var _flood_view := Callable()
@@ -63,6 +66,7 @@ var _spans: Array[Span] = []
 var _deck: StaticBody3D
 # The spans that break in front of the rider, or null. Their places in `_spans` stay empty.
 var _bridge: TroughBridge
+var _burst: TroughBurst
 var _flood: Node3D
 var _timber: RefCounted
 var _task := -1
@@ -124,8 +128,8 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 
 func _exit_tree() -> void:
 	_tell_the_screen(false)
-	if _ctx != null and is_instance_valid(_ctx.camera) and _ctx.camera.room == _keep_lens:
-		_ctx.camera.room = Callable()
+	if _ctx != null and is_instance_valid(_ctx.camera) and _ctx.camera.channel == _keep_lens:
+		_ctx.camera.channel = Callable()
 	if _task != -1:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
@@ -271,6 +275,7 @@ static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, walks: 
 	if of.break_span > 0:
 		var near := of.break_span - 1
 		out["bridge"] = TroughBridge.bake(of, bents.slice(near, near + 2), hoops.slice(near, near + 2), timber)
+	out["burst"] = TroughBurst.bake(of, timber)
 	out["fall"] = _mesh(of.fall_sheet(edge_drop)) if of.break_span >= 0 else null
 	out["water"] = [_mesh(Trough.sheet(of.line, 0.0, of.lean)), _mesh(Trough.sheet(of.ground_line, 0.0))]
 
@@ -311,6 +316,11 @@ func _attach() -> void:
 		_bridge = TroughBridge.new()
 		add_child(_bridge)
 		_bridge.setup(trough, _baked.bridge, deck, shell, _timber, _ground, func(fact: String, at: Vector3) -> void: _ctx.events.world_fact.emit(fact, at))
+	_burst = TroughBurst.new()
+	add_child(_burst)
+	_burst.setup(trough, _baked.burst, _timber, _ground)
+	if _bridge != null:
+		_bridge.bursts = _bursts
 	_deck = deck
 	add_child(_deck)
 	if _timber != null:
@@ -321,7 +331,7 @@ func _attach() -> void:
 		_flood.setup(trough, _baked.water, _baked.fall, shell)
 	_baked.clear()
 	if _ctx.camera != null:
-		_ctx.camera.room = _keep_lens
+		_ctx.camera.channel = _keep_lens
 
 
 func _keep_lens(eye: Vector3, ball: Vector3, looks: Vector3) -> Vector3:
@@ -522,6 +532,7 @@ func _physics_process(delta: float) -> void:
 		_attach()
 	if _deck == null:
 		return
+	_burst.step(delta)
 	_step_falls(delta)
 	if _bridge != null:
 		_bridge.step(delta, model)
@@ -645,6 +656,9 @@ func _step_falls(delta: float) -> void:
 			var at := from.lerp(rest.origin, share * share)
 			at.y = maxf(from.y - 0.5 * FALL_GRAVITY * late * late, rest.origin.y)
 			node.transform = Transform3D(Basis.IDENTITY.slerp(rest.basis, pow(share, 4.0)), at)
+			if node.visible and _bursts(_half_reach(i, half), Transform3D(Basis.IDENTITY, from), node.transform, share >= 1.0):
+				node.visible = false
+				_ctx.events.world_fact.emit("trestle_wrecked", _ctx.player.ball_position() + Vector3.UP * 2.0)
 			if share < 1.0:
 				moving = true
 			elif node.visible and (span.wrecks[half].get_child(0) as CollisionShape3D).disabled:
@@ -655,7 +669,23 @@ func _step_falls(delta: float) -> void:
 			span.falling = -1.0
 
 
-func _half_middle(i: int, half: int) -> float:
+# Whether this falling half has come down on the ball. Then it has gone to pieces, and the caller takes it away.
+func _bursts(reach: Vector2, stands: Transform3D, now: Transform3D, lands: bool) -> bool:
+	var ball: Vector3 = _ctx.player.ball_position()
+	var velocity: Vector3 = _ctx.player.state.velocity
+	for late in LAND_LOOK_S if lands else LAND_LOOK_S.slice(0, 1):
+		if TroughBurst.covers(trough, reach, stands, now, ball + Vector3(velocity.x, 0.0, velocity.z) * late):
+			_burst.burst(reach, stands, now, ball, velocity)
+			return true
+	return false
+
+
+func _half_reach(i: int, half: int) -> Vector2:
 	var reach := trough.spans[i]
 	var share := (reach.y - reach.x) * WRECK_SHARE
-	return reach.x + share * 0.5 if half == 0 else reach.y - share * 0.5
+	return Vector2(reach.x, reach.x + share) if half == 0 else Vector2(reach.y - share, reach.y)
+
+
+func _half_middle(i: int, half: int) -> float:
+	var reach := _half_reach(i, half)
+	return (reach.x + reach.y) * 0.5

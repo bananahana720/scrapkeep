@@ -325,6 +325,8 @@ func on_struck(hit_kind: String, part: String, result: Dictionary) -> void:
 	var weak_judge = spec.get("weak_judge")
 	if weak_judge is Callable and weak_judge.is_valid() and not staggered():
 		result = weak_judge.call(result, part, hit_kind)
+	if staggered() and _machine_runs() and mount_driver.has_method("machine_blow"):
+		result = mount_driver.machine_blow(result, hit_kind)
 	_judged += 1
 	_apply_posture(result)
 	_judged -= 1
@@ -352,7 +354,7 @@ func _step_encounter(delta: float) -> void:
 	_hook("step", [self, delta])
 	var inside := _flat_to_ball().length() <= reach
 	_step_posture(delta)
-	if family == Roster.SWARM:
+	if family == Roster.SWARM and not _machine_runs():
 		_step_guard(delta)
 	if not (_is_mounted_dam() or _is_mounted_flume()):
 		_step_pulse(delta, inside)
@@ -734,7 +736,7 @@ func _step_pulse(delta: float, inside: bool) -> void:
 		_charge_len = pulse_telegraph(stage)
 		_flaring = lined_hardpoint()
 		_flare_picked = _flaring >= 0
-		if spec.get("strike_relay", false):
+		if _strikes_relay():
 			_charge_len = mount_driver.MARK_S
 			_commit_ring(Threat.Type.INSTANT, mount_driver.aim(self), mount_driver.MARK_M, 3.0, Palette.HAZARD)
 			var crossing: Vector3 = mount_driver.crossing(self)
@@ -751,7 +753,7 @@ func _step_pulse(delta: float, inside: bool) -> void:
 
 
 func _step_counter(delta: float) -> void:
-	if spec.get("colossal", false) or counter_damage(stage) <= 0.0:
+	if spec.get("colossal", false) or counter_damage(stage) <= 0.0 or _machine_runs():
 		return
 	_stagger_time += delta
 	if is_instance_valid(_counter_ring):
@@ -859,10 +861,15 @@ static func pulse_telegraph(at_stage := 0) -> float:
 	return minf(base, pulse_cycle(at_stage))
 
 
+# The bolt is aimed by the mount driver. A Warden without one keeps the ordinary pulse.
+func _strikes_relay() -> bool:
+	return bool(spec.get("strike_relay", false)) and mount_driver != null
+
+
 func _pulse() -> void:
 	var ball := _ball()
 	var ring := telegraph()
-	var lightning: bool = spec.get("strike_relay", false)
+	var lightning := _strikes_relay()
 	if lightning and is_instance_valid(ring):
 		_strike_frames = STRIKE_FRAMES
 		mount_driver.strike_ground(self, ring, _core_ring)
@@ -1111,6 +1118,8 @@ func judge_hit(hit_kind: String, punch: float, smash: bool, tier: int, part := "
 		result["gain"] = GUARD_RACK_POSTURE if not staggered() and Engine.get_physics_frames() != _posture.shatter_frame else 0.0
 		result["glance"] = false
 		result["full"] = true
+	if _machine_runs() and mount_driver.has_method("machine_judge"):
+		return mount_driver.machine_judge(result, hit_kind)
 	return result
 
 
@@ -1179,6 +1188,14 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 		var weak_judge = spec.get("weak_judge")
 		if weak_judge is Callable and weak_judge.is_valid():
 			result = weak_judge.call(result, "", "")
+	var gate = spec.get("posture_gate")
+	if gate is Callable and gate.is_valid() and not _posture.staggered and gate.call():
+		result = result.duplicate()
+		result["gain"] = 0.0
+		result["crack"] = false
+		result["shatter"] = false
+	if _machine_runs() and not _posture.staggered:
+		return
 	var before := _posture_signature()
 	var was_staggered := _posture.staggered
 	var chunks_before: int = _posture.chunks
@@ -1191,6 +1208,27 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 		if fleet != null:
 			fleet.discover("warden_shatter", global_position)
 	if _posture.staggered and not was_staggered:
+		_begin_stagger()
+	_publish_posture(before)
+	_hook_posture()
+
+
+# True while the place's own machine decides when the guard opens. A blow on the body then only scratches.
+func _machine_runs() -> bool:
+	return mount_driver != null and mount_driver.has_method("machine_runs") and mount_driver.machine_runs()
+
+
+func show_guard(share: float) -> void:
+	var before := _posture_signature()
+	_posture.hold(share)
+	_publish_posture(before)
+
+
+func open_guard(seconds: float) -> void:
+	var before := _posture_signature()
+	var was_open := _posture.staggered
+	_posture.open(seconds, Engine.get_physics_frames())
+	if not was_open:
 		_begin_stagger()
 	_publish_posture(before)
 	_hook_posture()
@@ -1214,6 +1252,14 @@ func _ball_speed_ratio(hit_kind := "") -> float:
 	elif target.has_method("planar_velocity"):
 		vel_len = float(target.planar_velocity().length())
 	return vel_len / cruise
+
+
+func close_guard() -> void:
+	var before := _posture_signature()
+	_posture.close()
+	braced_kinds = []
+	_publish_posture(before)
+	_hook_posture()
 
 
 func _ball_latched() -> bool:

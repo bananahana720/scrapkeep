@@ -228,17 +228,6 @@ def box_col(s, W, L, H):
     block(s, -W / 2, W / 2, 0.0, H, -L / 2, L / 2, DARK)
 
 
-def base_weeds(s, W, L, k0, count=10, faces=FACES, color=SAGE):
-    """Weeds at the base: short sage cones leaning off the face, 0.12 m, within the hugging rule."""
-    items = []
-    for face in faces:
-        span = fspan(W, L, face)
-        for i in range(count if is_long(face) else max(3, count // 3)):
-            items.append((face, -span / 2 + span * (i + 0.5 + 0.3 * ((i * 5 + k0) % 3 - 1)) / (count if is_long(face) else max(3, count // 3))))
-    for j, (face, u) in enumerate(items):
-        fstud(s, W, L, face, u, 0.05 + 0.1 * (j % 3), 0.05 + 0.02 * (j % 2), 0.12, tone(color, JUNIPER, j + k0, 0.4), sides=3, lift=0.6)
-
-
 def streaks(s, W, L, k0, faces, y_lo, y_hi, count, color=VARNISH):
     for j in range(count):
         face = faces[j % len(faces)]
@@ -289,7 +278,8 @@ def bent_d1(s, H):
 
 
 def bent_d2(s, H):
-    base_weeds(s, 4.0, 12.0, int(H), 9)
+    W, L = 4.0, 12.0
+    streaks(s, W, L, int(H), ("px", "nx", "pz", "nz"), 1.5, H * 0.6, 16)
 
 
 def mast_body(s):
@@ -333,7 +323,6 @@ def mast_d1(s):
 def mast_d2(s):
     W, L, H = 4.0, 12.0, 40.0
     streaks(s, W, L, 7, ("px", "nx", "pz", "nz"), 0.3, 18.0, 18)
-    base_weeds(s, W, L, 4, 10)
 
 
 def pylon_body(s, H):
@@ -376,7 +365,6 @@ def pylon_d1(s, H):
 def pylon_d2(s, H):
     W, L = 4.0, 12.0
     streaks(s, W, L, int(H), ("px", "nx", "pz", "nz"), 1.0, H * 0.75, 18)
-    base_weeds(s, W, L, int(H), 10)
 
 
 def crib_layout(L, W):
@@ -425,7 +413,6 @@ def crib_d1(s, L, H, W):
 
 def crib_d2(s, L, H, W):
     streaks(s, W, L, int(L + H), ("px", "nx", "pz", "nz"), 1.0, H * 0.8, 24)
-    base_weeds(s, W, L, int(L), 8)
 
 
 def octa_pts(a, y):
@@ -489,7 +476,6 @@ def anchor_d1(s):
 def anchor_d2(s):
     W, L, H = 8.0, 16.0, 28.0
     streaks(s, W, L, 11, ("px", "nx", "pz", "nz"), 1.0, 20.0, 22)
-    base_weeds(s, W, L, 3, 9)
 
 
 def roof_tiles(s, W, L, H, t, nx, nz, base, other):
@@ -544,7 +530,6 @@ def gatehouse_d1(s):
 def gatehouse_d2(s):
     W, L, H = 12.0, 12.0, 10.0
     streaks(s, W, L, 9, ("px", "nx", "pz", "nz"), 0.5, 5.0, 14)
-    base_weeds(s, W, L, 6, 6)
 
 
 def annex_body(s):
@@ -598,7 +583,6 @@ def annex_d1(s):
 def annex_d2(s):
     W, L, H = 24.0, 40.0, 14.0
     streaks(s, W, L, 13, ("px", "nx", "pz", "nz"), 0.5, 9.0, 26)
-    base_weeds(s, W, L, 8, 12)
 
 
 def ledge_body(s):
@@ -652,11 +636,6 @@ def ledge_d2(s):
     for j in range(24):
         z = -57.0 + j * 4.7
         fslab(s, W, L, "px", z, z + 0.14, 0.1, 0.9, 0.0, 0.012, VARNISH)
-    for z in range(-60, 61, 12):
-        z = max(-59.7, min(59.7, z))
-        for sx in (-1, 1):
-            for i in range(3):
-                stud(s, (sx * 4.5 + 0.25 * (i - 1), -4.95, z + 0.1 * (i % 2)), (0, 0.8, 0.2), 0.05, 0.12, tone(SAGE, JUNIPER, z + i, 0.4), 3)
 
 
 def wy(L, H, z):
@@ -797,8 +776,6 @@ def apron_d2(s):
         x = min(max(x, -reach), reach - wide)
         pts = [(z, wy(L, H, z)), (z + 1.2, wy(L, H, z + 1.2)), (z + 1.2, wy(L, H, z + 1.2) + 0.01), (z, wy(L, H, z) + 0.01)]
         hull(s, [(x, y, zz) for zz, y in pts], [(x + wide, y, zz) for zz, y in pts], tone(SAND, VARNISH, n, 0.5))
-    for n in range(10):
-        stud(s, (-W / 2 + 0.5, 0.5 / k, -L / 2 + 4.0 + n * 4.0), (-1, 0.5, 0), 0.05, 0.1, tone(SAGE, JUNIPER, n, 0.4), 3)
 
 
 GAP = [272.9, 32.0, 24.0]
@@ -880,8 +857,6 @@ def gap_d2(s):
         x = -11.0 + (j * 7 % 22)
         pts = [(z, wy(L, H, z)), (z + 1.5, wy(L, H, z + 1.5)), (z + 1.5, wy(L, H, z + 1.5) + 0.012), (z, wy(L, H, z) + 0.012)]
         hull(s, [(x, y, zz) for zz, y in pts], [(x + 0.4, y, zz) for zz, y in pts], tone(SAND, VARNISH, j, 0.5))
-    for k in range(10):
-        stud(s, (-W / 2 - 0.02, 0.05, -hz + 3.0 + k * 3.0), (-1, 0.6, 0), 0.05, 0.1, tone(SAGE, JUNIPER, k, 0.4), 3)
 
 
 ROAD = [438.0, 24.0, 36.0]
@@ -944,11 +919,6 @@ def road_d2(s):
         x = -2.5 + (j * 5 % 5)
         pts = [(z, wy(L, H, z)), (z + 3.0, wy(L, H, z + 3.0)), (z + 3.0, wy(L, H, z + 3.0) + 0.012), (z, wy(L, H, z) + 0.012)]
         hull(s, [(x, y, zz) for zz, y in pts], [(x + 0.3, y, zz) for zz, y in pts], tone(SAND, VARNISH, j, 0.5))
-    for k in range(30):
-        z = -hz + 5.0 + k * 14.5
-        for sg in (-1, 1):
-            if wy(L, H, z) > 1.0 and k % 2 == (sg > 0):
-                stud(s, (sg * (W / 2 + 0.02), 0.08, z), (sg, 0.6, 0), 0.05, 0.1, tone(SAGE, JUNIPER, k, 0.4), 3)
 
 
 def smooth(t):
@@ -1132,8 +1102,8 @@ def flume_d2_2(spec):
                 block(s, side * 3.9 - 0.04, side * 3.9 + 0.04, f["under"] - 0.5 + dy, f["under"] - 0.05 + dy, z + 0.2, z + 0.3, tone(OXIDE, IRON, int(z)))
             if spec["legs"](z) < 0.5:
                 low = spec["legs"](z)
-                grind.tuft(s, 3.9 + 0.2 * (k % 3), low, z + 0.8, 0.9, k)
-                grind.tuft(s, -3.9 - 0.2 * (k % 3), low, z - 0.8, 0.8, k + 1)
+                grind.verge_rock(s, 3.9 + 0.2 * (k % 3), low, z + 0.8, 0.9, k)
+                grind.verge_rock(s, -3.9 - 0.2 * (k % 3), low, z - 0.8, 0.8, k + 1)
     return build
 
 
@@ -1365,7 +1335,7 @@ def liner_cap(rid):
 def tri_limit(rid):
     return liner_cap(rid)
 ROCKS_MAX = 48
-TUFTS_MAX = 60
+GRIT_MAX = 60
 CHECK_MIN, CHECK_MAX = -0.05, 0.30
 
 LINERS = {
@@ -1408,7 +1378,7 @@ LINER_NOTES = {
     "pond": "concrete rim ring and a stone pitched lining around a flush floor",
     "canal": "earthen bank berms, cobble armouring at the lip and a silt floor, a shaped reference to how an earth canal holds its lip",
     "rails": "a low light-rail bed: two rails 0.03 m proud of a gravel bed with flush colour bands for the tie sleepers, cobbles along the verges",
-    "haul": "a graded gravel haul surface with two tyre-rut bands, cobbles along both verges and sage tufts beyond them",
+    "haul": "a graded gravel haul surface with two tyre-rut bands, cobbles along both verges and grit beyond them",
 }
 LINER_NOTES_EXTRA = {"liner_wasteway_chute": "; a painted gauge staff on one wall"}
 
@@ -1478,7 +1448,7 @@ def hh(i, j, k=0):
     return ((i * 73856093) ^ (j * 19349663) ^ (k * 83492791)) % 1009 / 1009.0
 
 
-FLUSH_PROP_REACH = {"rock": 0.7, "tuft": 0.5}
+FLUSH_PROP_REACH = {"rock": 0.7, "grit": 0.5}
 _RIDES = {}
 
 
@@ -2640,7 +2610,7 @@ def rim_points(row, count, kind, salt):
     pts = []
     if row.style == "pond":
         a, b = row.hw, row.hl
-        lo, hi = {"rock": (0.5, 0.88), "chip": (1.0, 1.035), "tuft": (1.0, 1.036)}[kind]
+        lo, hi = {"rock": (0.5, 0.88), "chip": (1.0, 1.035), "grit": (1.0, 1.036)}[kind]
         for k in range(count):
             phi = math.tau * (k + 0.5 + 0.4 * (hh(k, salt) - 0.5)) / count
             rho = lo + (hi - lo) * hh(k, salt, 1)
@@ -2648,11 +2618,11 @@ def rim_points(row, count, kind, salt):
         return [p for p in pts if settled(row, *p)]
     hw = row.hw
     lo, hi = {
-        "sandstone": {"rock": (hw - 0.4, hw + 2.6), "tuft": (hw + 0.6, hw + 2.8)},
-        "concrete": {"rock": (hw + 1.3, hw + 2.8), "tuft": (hw + 1.3, hw + 2.8)},
-        "canal": {"rock": (hw - 1.3, hw + 0.1), "tuft": (hw + 2.0, hw + 2.8)},
-        "haul": {"rock": (hw - 0.8, hw + 0.4), "tuft": (hw + 1.2, hw + 2.8)},
-        "rails": {"rock": (hw - 0.8, hw + 0.4), "tuft": (hw + 1.2, hw + 2.8)},
+        "sandstone": {"rock": (hw - 0.4, hw + 2.6), "grit": (hw + 0.6, hw + 2.8)},
+        "concrete": {"rock": (hw + 1.3, hw + 2.8), "grit": (hw + 1.3, hw + 2.8)},
+        "canal": {"rock": (hw - 1.3, hw + 0.1), "grit": (hw + 2.0, hw + 2.8)},
+        "haul": {"rock": (hw - 0.8, hw + 0.4), "grit": (hw + 1.2, hw + 2.8)},
+        "rails": {"rock": (hw - 0.8, hw + 0.4), "grit": (hw + 1.2, hw + 2.8)},
     }[row.style][kind]
     if row.flush and kind == "rock":
         lo = max(lo, hw + 0.6 + FLUSH_RIM_GAP)
@@ -2707,19 +2677,18 @@ def liner_rocks(row):
     return build
 
 
-def liner_tufts(row):
+def liner_grit(row):
     def build(s):
-        pts = rim_points(row, TUFTS_MAX, "tuft", 13)
+        pts = rim_points(row, GRIT_MAX, "grit", 13)
         for k, (lx, lz) in enumerate(pts):
             bil, hi = row.sample(lx, lz)
             x, y, z = lx, bil - row.g0 - 0.02, lz
-            size = 0.45 + 0.3 * hh(k, 31)
-            for j in range(3):
-                a = math.tau * (j / 3.0 + 0.11 * (k % 5))
-                base = [(x + size * 0.12 * math.cos(math.tau * i / 4), y, z + size * 0.12 * math.sin(math.tau * i / 4)) for i in range(4)]
-                tip = (x + math.cos(a) * size * 0.28, y + size * (0.9 - 0.15 * j), z + math.sin(a) * size * 0.28)
-                s.add(base + [tip], [(3, 2, 1, 0)] + [(i, (i + 1) % 4, 4) for i in range(4)],
-                      tone(SAGE if (k + j) % 3 else JUNIPER, VARNISH, k + j, 0.3))
+            size = 0.14 + 0.2 * hh(k, 31)
+            turn = math.tau * hh(k, 17)
+            base = [(x + size * math.cos(turn + math.tau * i / 4), y, z + size * math.sin(turn + math.tau * i / 4)) for i in range(4)]
+            top = [(x + (p[0] - x) * 0.55, y + size * 0.6, z + (p[2] - z) * 0.55) for p in base]
+            s.add(base + top, [(3, 2, 1, 0), (4, 5, 6, 7)] + [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)],
+                  tone(SAND, VARNISH, k, 0.3))
     return build
 
 
@@ -2732,7 +2701,7 @@ def liner_build(rid, out_dir):
     if not row.flush:
         plans += [
             (rid + "_detail1", [(rid + "_detail1_mesh", liner_rocks(row))], "detail", Surf),
-            (rid + "_detail2", [(rid + "_detail2_mesh", liner_tufts(row))], "detail", Surf),
+            (rid + "_detail2", [(rid + "_detail2_mesh", liner_grit(row))], "detail", Surf),
         ]
     rows = []
     for name, builders, kind, surf_cls in plans:
@@ -3005,7 +2974,7 @@ def build_giant(rid, out_dir):
 
 
 def build(rid, out_dir):
-    if rid in ("gap_work_deck", "crib_pier_24x28x20", "flume_pour_spout"):
+    if rid in ("gap_work_deck", "crib_pier_24x28x20", "crib_wall_60x24x6", "flume_pour_spout"):
         return build_giant(rid, out_dir)
     if rid in LINERS:
         return liner_build(rid, out_dir)
@@ -3120,7 +3089,7 @@ def check(rid, out_dir):
             base_top = max(p[1] for p in mesh_positions(doc, binary, next(n for n in mesh_nodes(doc) if not n.endswith("-col"))))
             if abs(base_top - whi[1]) > 0.001:
                 fails.append("%s: drawn top %.4f != collider top %.4f" % (rid, base_top, whi[1]))
-        if rid in ("gap_work_deck", "crib_pier_24x28x20"):
+        if rid in ("gap_work_deck", "crib_pier_24x28x20", "crib_wall_60x24x6"):
             # Rebuilt giants keep the exact collider above; visual trusses/bents/notches may sit within 0.3 m of ride surfaces
             # and gap_work_deck bents reach concrete footings planted in park_flume/ground.bin below y = 0.
             return fails
@@ -3228,7 +3197,7 @@ def liner_registry(rid):
     if LINERS[rid].get("flush_lane"):
         text = ("Decoration only, conformed to the " + park + " bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. "
                 "No -col mesh: the stamped terrain stays the only collider. Ships " + FLUSH_NOTES[LINERS[rid]["style"]] + ". "
-                + "Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it inside any ride row's footprint and at least 0.03 m above it everywhere; walls, lips and verges outside a footprint may stand higher. The sheet ships no rim props (no rocks, no tufts) and no detail shells."
+                + "Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it inside any ride row's footprint and at least 0.03 m above it everywhere; walls, lips and verges outside a footprint may stand higher. The sheet ships no rim props (no rocks, no grit) and no detail shells."
                 + (" Registry class %s (%d triangles): cutting it to the ground mesh within that band needs more than the 8,000 triangles of landform; the park row's budget stays landform." % (liner_class(rid), liner_cap(rid)) if rid in LINER_CLASS else ""))
         return [{"id": rid, "path": "res://assets/models/park/%s.glb" % rid, "class": liner_class(rid), "origin": "centre",
                  "ships": True, "loader": "src/world/park/park_recipes.gd",
@@ -3238,7 +3207,7 @@ def liner_registry(rid):
     rows = []
     for name, base, text in ((rid, True, note),
                              (rid + "_detail1", False, "Decoration only, conformed to the %s bake; rebuild after a re-bake. Detail shell 1 of %s, drawn by range (the detail class): small rocks on the rims." % (park, rid)),
-                             (rid + "_detail2", False, "Decoration only, conformed to the %s bake; rebuild after a re-bake. Detail shell 2 of %s, drawn by range (the detail class): sage tufts on the rims." % (park, rid))):
+                             (rid + "_detail2", False, "Decoration only, conformed to the %s bake; rebuild after a re-bake. Detail shell 2 of %s, drawn by range (the detail class): loose grit on the rims." % (park, rid))):
         rows.append({"id": name, "path": "res://assets/models/park/%s.glb" % name, "class": "landform" if base else "detail", "origin": "centre",
                      "ships": True, "loader": "src/world/park/park_recipes.gd",
                      "provenance": {"recipe": "tools/blender/park/flume_works.py", "note": text}})

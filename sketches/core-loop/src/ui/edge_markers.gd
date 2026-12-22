@@ -1,5 +1,7 @@
 extends Control
 
+# Marks read the picture after every camera correction of the frame, or they trail their target.
+const AFTER_LENS := 120
 const SimClock := preload("res://src/core/sim_clock.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -44,7 +46,7 @@ const TAG_PAD := Vector2(8.0, 4.0)
 const TAG_GAP := 6.0
 const TAG_SLIDE := 0.45
 const TAG_CLEAR := 2.0
-const MOUNT_ROWS := ["ride_sheet", "line_fight"]
+const MOUNT_ROWS := ["ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
 
 var game
 var objective_id := ""
@@ -88,6 +90,7 @@ var _breath_bucket := -1
 
 func setup(game_ref) -> void:
 	game = game_ref
+	process_priority = AFTER_LENS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 1
@@ -167,6 +170,8 @@ func targets() -> Array[Dictionary]:
 				var job: Vector3 = game.world.warden_release().open_job_at(game.player.shown_position())
 				if job.is_finite():
 					out.append({"at": job, "kind": "route_opened", "icon": Objectives.glyph("find_activity"), "mark": true})
+			elif flow.sealed and not marks.is_empty() and objective_id in Objectives.MACHINE_ROWS:
+				pass
 			elif flow.sealed and is_instance_valid(flow.warden):
 				out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
 			elif game.beacon != null:
@@ -200,7 +205,7 @@ func targets() -> Array[Dictionary]:
 func _mount_marks() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var warden = game.flow.warden
-	if not engaged or objective_id not in MOUNT_ROWS or not is_instance_valid(warden):
+	if objective_id not in MOUNT_ROWS or not is_instance_valid(warden):
 		return out
 	var driver = warden.get("mount_driver")
 	if driver == null or not driver.has_method("plate_targets"):
@@ -781,6 +786,11 @@ func _process(delta: float) -> void:
 		_breath_bucket = breath_bucket
 		_shown = now
 		queue_redraw()
+
+
+# The marks of the last drawn frame.
+func shown() -> Array:
+	return _shown
 
 
 func _draw() -> void:

@@ -7,8 +7,8 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
-# FX-24: Waking and Mind share FightPhases phase transitions and harmless Palette.SAND
-# preview marks in phases 2 and 3, matching Brindle's contract (no threat group, no
+# FX-24: Waking and Mind share FightPhases phase transitions. The Mind shows its next phase with the room itself and
+# marks nothing in the beat. The Waking shows harmless Palette.SAND preview marks in phases 2 and 3, matching Brindle's contract (no threat group, no
 # active_hazards() membership, no telegraph event, no damage, cleared at beat end).
 
 const DT := 1.0 / 90.0
@@ -30,7 +30,7 @@ func _initialize() -> void:
 func _framework() -> void:
 	_t.check("FX-24: ChallengeDials defines waking and mind transition_mult",
 		ChallengeDials.DEFAULTS.has("waking.transition_mult") and ChallengeDials.DEFAULTS.has("mind.transition_mult"))
-	for id in ["waking", "mind"]:
+	for id in ["waking"]:
 		for p in [2, 3]:
 			var row: Dictionary = FightPhases.preview_row(id, p)
 			var desc: Dictionary = FightPhases.preview_descriptor(id, p, Vector3.ZERO, Vector3.FORWARD, 36.0)
@@ -115,6 +115,24 @@ func _check_boss_beats(world: int, expected: Array) -> void:
 	await physics_frame
 
 
+func _mind_beats() -> void:
+	Harness.enter_world(_game, 3)
+	var boss = Harness.module(_game, 3)
+	await physics_frame
+	_check_rescue(boss, 3)
+	for next in [2, 3, 4]:
+		_telegraphs.clear()
+		var hp_before: float = _game.run.hp
+		boss.jump_to_phase(next)
+		_advance_boss(boss, FightPhases.TRANSITION_SECONDS - 0.1, boss.rescue_point())
+		_t.check("mind phase %d beat shows no mark, commits no attacks and deals zero damage" % next,
+			boss.attacks.is_empty() and _telegraphs.is_empty() and _game.run.hp == hp_before,
+			"telegraphs=%s hp=%.1f->%.1f" % [_telegraphs, hp_before, _game.run.hp])
+		_advance_boss(boss, 0.25, boss.rescue_point())
+	boss.exit_arena()
+	await physics_frame
+
+
 func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
@@ -129,10 +147,7 @@ func _run() -> void:
 		{"boss": "waking", "phase": 2, "form": "radial", "id": "preview_cave_in"},
 		{"boss": "waking", "phase": 3, "form": "radial", "id": "preview_bore"},
 	])
-	await _check_boss_beats(3, [
-		{"boss": "mind", "phase": 2, "form": "lane", "id": "preview_split_lane"},
-		{"boss": "mind", "phase": 3, "form": "radial", "id": "preview_rush"},
-	])
+	await _mind_beats()
 	ChallengeDials.reset()
 	_game.free()
 	quit(_t.verdict())

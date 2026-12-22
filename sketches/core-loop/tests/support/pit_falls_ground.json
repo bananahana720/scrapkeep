@@ -1,0 +1,343 @@
+{
+ "schema": "scrapkeep-park/1",
+ "size_m": 1600,
+ "time_of_day": "dawn",
+ "landmark": {
+  "id": "test_dam",
+  "kind": "dam",
+  "at": [
+   0,
+   620
+  ],
+  "size": [
+   120,
+   120,
+   320
+  ],
+  "yaw_deg": 180,
+  "recipe": "landmark_dam",
+  "budget": "hero_landmark",
+  "sight_top": [
+   0,
+   141,
+   640
+  ],
+  "sight_share": 0.85,
+  "beacon": [
+   0,
+   575
+  ],
+  "reach_m": 30,
+  "warden": {
+   "mounting": "headframe",
+   "anchor": [
+    0,
+    22,
+    590
+   ],
+   "path": [],
+   "hardpoints": 3
+  },
+  "bay_dock": {
+   "at": [
+    0,
+    467
+   ],
+   "facing_deg": 0
+  },
+  "gate_slots": [
+   {
+    "at": [
+     -16,
+     528
+    ],
+    "facing_deg": 0
+   },
+   {
+    "at": [
+     0,
+     528
+    ],
+    "facing_deg": 90
+   },
+   {
+    "at": [
+     16,
+     528
+    ],
+    "facing_deg": 0
+   }
+  ],
+  "light": "ancient_beam",
+  "music": "landmark_hum",
+  "fragment": "test_dam_plaque"
+ },
+ "map": "park_pit_falls",
+ "spawn": {
+  "at": [
+   0,
+   -300
+  ],
+  "heading_deg": 0
+ },
+ "play_rect": [
+  -760,
+  -780,
+  1520,
+  1480
+ ],
+ "waymarks": [
+  "drop_in",
+  "flat",
+  "landmark"
+ ],
+ "routes": [
+  {
+   "id": "main",
+   "from": "drop_in",
+   "to": "landmark",
+   "via": [
+    "flat"
+   ]
+  }
+ ],
+ "park_rows": [
+  {
+   "id": "flat",
+   "element": "ground",
+   "landform": "slickrock",
+   "society": "none",
+   "at": [
+    0,
+    0
+   ],
+   "y": null,
+   "size": [
+    40,
+    0.1,
+    40
+   ],
+   "yaw_deg": 0,
+   "verb": "roll",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "",
+   "stamp": "plateau",
+   "hole": false,
+   "budget": "landform",
+   "routes": [
+    "main"
+   ],
+   "fragment": ""
+  },
+  {
+   "id": "upper",
+   "element": "ground",
+   "landform": "slickrock",
+   "society": "none",
+   "at": [
+    0,
+    -300
+   ],
+   "y": null,
+   "size": [
+    200,
+    20,
+    500
+   ],
+   "yaw_deg": 0,
+   "verb": "roll",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "",
+   "stamp": "plateau",
+   "hole": false,
+   "budget": "landform",
+   "routes": [],
+   "fragment": ""
+  },
+  {
+   "id": "shelf",
+   "element": "ground",
+   "landform": "slickrock",
+   "society": "none",
+   "at": [
+    0,
+    -70
+   ],
+   "y": null,
+   "size": [
+    60,
+    10,
+    60
+   ],
+   "yaw_deg": 0,
+   "verb": "roll",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "",
+   "stamp": "plateau",
+   "hole": false,
+   "budget": "landform",
+   "routes": [],
+   "fragment": ""
+  }
+ ],
+ "home_rows": [
+  {
+   "id": "under_cart",
+   "enemy": "burrower",
+   "site": "flat",
+   "landform": "slickrock",
+   "advantage": "",
+   "counter": "",
+   "reinforce": {
+    "from_tier": 1,
+    "every_s": 25.0,
+    "max_alive": 4,
+    "pack": "dig_shallow"
+   },
+   "break": {
+    "by": "slam",
+    "hp": 60,
+    "scrap": 12
+   },
+   "stops_kind": true,
+   "dormant": false,
+   "post": {
+    "at": [
+     -120,
+     -150
+    ],
+    "yaw_deg": 180
+   }
+  },
+  {
+   "id": "under_deck",
+   "enemy": "drill_crew",
+   "site": "flat",
+   "landform": "slickrock",
+   "advantage": "",
+   "counter": "",
+   "reinforce": {
+    "from_tier": 1,
+    "every_s": 25.0,
+    "max_alive": 4,
+    "pack": "dig_shallow"
+   },
+   "break": {
+    "by": "smash",
+    "hp": 80,
+    "scrap": 12
+   },
+   "stops_kind": true,
+   "dormant": false,
+   "post": {
+    "at": [
+     0,
+     -26
+    ],
+    "yaw_deg": 180
+   }
+  },
+  {
+   "id": "under_bin",
+   "enemy": "pit_jaw",
+   "site": "flat",
+   "landform": "slickrock",
+   "advantage": "",
+   "counter": "",
+   "reinforce": {
+    "from_tier": 1,
+    "every_s": 25.0,
+    "max_alive": 4,
+    "pack": "dig_shallow"
+   },
+   "break": {
+    "by": "slam",
+    "hp": 90,
+    "scrap": 12
+   },
+   "stops_kind": true,
+   "dormant": false,
+   "post": {
+    "at": [
+     90,
+     -120
+    ],
+    "yaw_deg": 180
+   }
+  }
+ ],
+ "event_rows": [],
+ "contraption_rows": [],
+ "weather_rows": [],
+ "activity_rows": [],
+ "cable_rows": [],
+ "destructible_rows": [],
+ "fall_rows": [
+  {
+   "id": "lip_cart",
+   "kind": "ore_cart",
+   "at": [
+    -120,
+    -207
+   ],
+   "yaw_deg": 0,
+   "falls_on": "under_cart"
+  },
+  {
+   "id": "deck",
+   "kind": "drop_deck",
+   "at": [
+    0,
+    -40
+   ],
+   "yaw_deg": 0,
+   "falls_on": "under_deck"
+  },
+  {
+   "id": "bin",
+   "kind": "ore_bin",
+   "at": [
+    90,
+    -135
+   ],
+   "yaw_deg": 0,
+   "falls_on": "under_bin"
+  },
+  {
+   "id": "brow",
+   "kind": "shored_brow",
+   "at": [
+    170,
+    -197.5
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "id": "rick",
+   "kind": "log_rick",
+   "at": [
+    -210,
+    -205
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "id": "rail",
+   "kind": "rail_cart",
+   "at": [
+    60,
+    60
+   ],
+   "yaw_deg": 0,
+   "roll_m": 160,
+   "via": [
+    66,
+    90
+   ],
+   "leaves_s": 3
+  }
+ ]
+}

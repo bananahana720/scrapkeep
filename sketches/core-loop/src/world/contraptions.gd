@@ -12,6 +12,8 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
 const Tuning := preload("res://src/movement/tuning.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
+const WaterTube := preload("res://src/world/water_tube.gd")
+const CatchWall := preload("res://src/world/catch_wall.gd")
 const Activities := preload("res://src/world/activities.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -337,6 +339,7 @@ var walls: Array[Dictionary] = []
 var thermals: Array[Dictionary] = []
 var cinders: Array[Dictionary] = []
 var glazes: Array[Dictionary] = []
+var tubes: Array[Dictionary] = []
 var test_no_warn := false
 var _cinder_mat: ShaderMaterial = null
 var _cinder_glow := 0.0
@@ -364,6 +367,9 @@ var _cache_rules
 var _puff_rng := RandomNumberGenerator.new()
 var _unbuilt: Array = []
 var _glaze_job: Dictionary = {}
+var _planned := {}
+var _lens_tube: Node3D
+var _tube_ball := Vector3.INF
 var _activated := false
 var _bite_collars: Array[Dictionary] = []
 var _fx_clock := 0.0
@@ -432,6 +438,13 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 		guide_marks.queue_free()
 		guide_marks = null
 	_unbuilt = map.contraptions.duplicate()
+	_planned.clear()
+	for spec in _unbuilt:
+		if spec["kind"] == WaterTube.KIND:
+			var tube := WaterTube.new()
+			add_child(tube)
+			tube.plan(spec, ground)
+			_planned[spec["id"]] = tube
 	if spawn_xz.is_finite():
 		_unbuilt.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return _spec_pos_xz(a).distance_squared_to(spawn_xz) < _spec_pos_xz(b).distance_squared_to(spawn_xz))
@@ -470,6 +483,8 @@ func activate_near(spawn_xz: Vector2, radius_m := 120.0) -> void:
 func next_ready() -> bool:
 	if not _glaze_job.is_empty():
 		return true
+	if not _unbuilt.is_empty() and _planned.has(_unbuilt[0]["id"]) and not _planned[_unbuilt[0]["id"]].planned():
+		return false
 	if _unbuilt.is_empty() or _loading_glbs.is_empty():
 		return true
 	_poll_glbs()
@@ -484,6 +499,8 @@ func build_next() -> void:
 		_step_glaze_job(Time.get_ticks_usec() + GLAZE_SLICE_USEC)
 		return
 	if _unbuilt.is_empty():
+		return
+	if _planned.has(_unbuilt[0]["id"]) and _planned[_unbuilt[0]["id"]].build_next():
 		return
 	var spec: Dictionary = _unbuilt.pop_front()
 	var kind := String(spec["kind"])
@@ -532,6 +549,14 @@ func _build_spec(spec: Dictionary, incremental := false) -> Dictionary:
 		"glaze":
 			item = _build_glaze(spec, incremental)
 			glazes.append(item)
+		WaterTube.KIND:
+			item = {"spec": spec, "tube": _planned[spec["id"]]}
+			item["tube"].build()
+			tubes.append(item)
+		CatchWall.KIND:
+			item = {"spec": spec, "wall": CatchWall.new()}
+			add_child(item["wall"])
+			item["wall"].build(spec, ground)
 	if spec.has("finish"):
 		_machine_frame(spec, item)
 	return item
@@ -790,7 +815,11 @@ func reset() -> void:
 			(w["bite_collar"] as Node3D).visible = true
 	for d in _sealed():
 		_seal_cache(d)
+	for t in tubes:
+		t["tube"].reset()
 	_slams.clear()
+	_lens_tube = null
+	_tube_ball = Vector3.INF
 	_pending_facts.clear()
 	for p in _puffs:
 		if is_instance_valid(p.get("node")):
@@ -913,7 +942,7 @@ func _delegated_to_grapple_sluice(id: String) -> bool:
 	return not (sv.valve_of(id) as Dictionary).is_empty()
 
 
-func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false) -> Array:
+func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false, held := Vector3.ZERO) -> Array:
 	_last_ball = ball
 	var facts := []
 	if not _pending_facts.is_empty():
@@ -1052,6 +1081,27 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			if _on_cinder(c, ball):
 				facts.append({"kind": "drag", "accel": -Vector3(velocity.x, 0.0, velocity.z) * float(c["spec"]["drag"])})
 				break
+	var lens: Node3D = null
+	for t in tubes:
+		t["tube"].light(ball, delta)
+		var found: Dictionary = t["tube"].takes(ball, velocity, delta)
+		if not found.is_empty():
+			facts.append(found.merged({"kind": "find", "id": t["spec"]["id"]}))
+	for t in tubes:
+		if _tube_ball.is_finite() and t["tube"].leaves(_tube_ball, ball):
+			facts.append({"kind": "off_water"})
+		var push: Vector3 = t["tube"].push(ball, velocity) + t["tube"].steer(ball, velocity, held)
+		if push != Vector3.ZERO:
+			facts.append({"kind": "water", "accel": push})
+		if t["tube"].steers(ball):
+			facts.append({"kind": "steered"})
+		if t["tube"].has_lens(ball):
+			lens = t["tube"]
+			break
+	if lens != _lens_tube:
+		_lens_tube = lens
+		facts.append({"kind": "lens_room", "room": lens})
+	_tube_ball = ball
 	_slams.clear()
 	return facts
 
@@ -1343,7 +1393,7 @@ func _step_glaze_job(deadline: int) -> void:
 			band.material_override = mat
 		add_child(band)
 		# The machine frame can arrive first when the sheen spans several slices.
-		move_child(band, _glaze_job["child_index"])
+		move_child(band, mini(int(_glaze_job["child_index"]), get_child_count() - 1))
 	_glaze_job.clear()
 
 
@@ -2825,12 +2875,6 @@ static func _world_for_map(stage_map) -> int:
 			if String(ParkDefs.PARKS[i].get("map", "")) == map_id:
 				return ParkDefs.world_of(i + 1)
 	return 1
-
-
-func sightline_pulse_phase(stream_idx := 0) -> float:
-	if guide_marks == null or not is_instance_valid(guide_marks):
-		return -1.0
-	return guide_marks.pulse_phase(stream_idx)
 
 
 func _dress_grapple_glb(model: Node3D) -> void:

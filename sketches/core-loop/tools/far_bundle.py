@@ -14,7 +14,7 @@ SHADERS = {"land": "far_land", "water": "far_water", "sky": "far_sky", "cloud": 
 
 def rows():
     text = (HERE / "src/presentation/far_land.gd").read_text()
-    for park, row in re.findall(r'^\t"(park_\w+)": \{(.*)\},$', text, re.M):
+    for park, row in re.findall(r'^\t"(\w+)": \{(.*)\},$', text, re.M):
         yield park, dict(re.findall(r'"(land|sky)": "(\w+)"', row)), '"lake"' in row, '"sea"' in row
 
 

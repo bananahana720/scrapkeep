@@ -25,6 +25,16 @@ const OFFER_LEAD := 4.0
 const FIRST_OFFER := Vector2(6.0, 10.0)
 const OFFER_GAP := Vector2(16.0, 24.0)
 const RETRY_COOLDOWN := 12.0
+# What a banner calls a park event, by the sign its telegraph draws. A sign with no entry has
+# nothing on the ground to point at, so it arrives with its sound and marks and no words.
+const CALLS := {
+	"flood_rising": "Flood", "sluice_siren": "Flood", "drain_gurgle": "Water draining",
+	"lightning_charge": "Lightning", "lightning_mark": "Lightning", "impact_incoming": "Strike",
+	"fleet_inbound": "Dropship", "zipline_inbound": "Raiders",
+	"boiler_pressure": "Boiler blast", "reactor_overload": "Reactor blast",
+	"cave_in_crumble": "Cave-in", "trestle_groan": "Collapse", "ground_slump": "Landslip",
+	"crust_crack": "Floor cracking", "cage_rising": "Cage",
+}
 const SQUALL_LEAD := 6.0
 const SQUALL_SECONDS := 16.0
 const SQUALL_FIRST := Vector2(25.0, 45.0)
@@ -81,6 +91,14 @@ var _park_opening := ""
 var _park_next_s := 0.0
 var _park_gap_s := Vector2i.ZERO
 var _park_fight := false
+
+
+# The banner's words for a park event: "" for a silent one, the id's own words for anything else.
+func call_of(id: String) -> String:
+	for row in _park.get("event_rows", []):
+		if row["id"] == id:
+			return String(CALLS.get(row.get("telegraph", {}).get("form", ""), ""))
+	return id.replace("_", " ").capitalize()
 
 
 func _init(seed_value: int, def: Dictionary, map, cruise: float, height: Callable) -> void:

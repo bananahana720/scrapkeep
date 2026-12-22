@@ -146,7 +146,7 @@ func _game() -> void:
 	var planar := Vector2(s.global_position.x - float(spot[0]), s.global_position.z - float(spot[1])).length()
 	_t.check("the door stands at its spot", planar <= 12.0, "%.1f m" % planar)
 	_t.check("the door stands on flat ground", _rise(game, s) <= FLAT_RISE_M, "%.2f m" % _rise(game, s))
-	_t.check("the door keeps its beacon", s.view.lit())
+	_t.check("the door uses its valve_door front without the cache beacon", not s.view.lit() and String(s.get_meta("front", "")) == "valve_door")
 	_t.check("the door shows its punch clock", s.wall.get_node_or_null("DoorClock") != null)
 	var board: Label3D = s.get_node_or_null("RoomLog")
 	_t.check("the door hangs the foreman's note", board != null and board.text.contains(String(Secrets.DOOR["log"])))

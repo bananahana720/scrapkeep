@@ -541,7 +541,7 @@ func _launch() -> void:
 		var args: Array = ChildRuns.home_env(folder) + [OS.get_executable_path(), "--headless", "--quiet", "--fixed-fps", "90", "--path",
 			ProjectSettings.globalize_path("res://"), "--log-file", folder.path_join("engine.log"),
 			"--script", "res://tools/bot_run.gd", "--",
-			"--out=" + folder, "--policy=" + trial["policy"], "--seeds=%d" % trial["seed"], "--ticks=%d" % trial["ticks"]]
+			"--out=" + folder, "--policy=" + trial["policy"], "--seeds=%d" % trial["seed"], "--table=default", "--ticks=%d" % trial["ticks"]]
 		trial["pid"] = OS.create_process("env", PackedStringArray(args))
 		trial["folder"] = folder
 		_active.append(trial)
