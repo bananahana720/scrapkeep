@@ -176,7 +176,7 @@
  ],
  "contraption_rows": [
   {"id": "rim_zip", "kind": "cable", "site": "east_haul_road", "recipe": "gauge", "finish": "sluice", "from": [110, 53.2, 300], "to": [60, 19.5, 533], "radius": 4.0, "floor": 18.0},
-  {"id": "crest_trebuchet", "kind": "launcher", "site": "east_abutment", "recipe": "trebuchet", "style": "trebuchet", "at": [192, 548], "radius": 3.5, "target": [60, 123, 655], "floor": 30.0, "min_flight": 3.2, "charge": 4.0},
+  {"id": "crest_trebuchet", "kind": "launcher", "site": "east_abutment", "recipe": "trebuchet", "style": "trebuchet", "at": [192, 548], "radius": 3.5, "target": [40, 101.5, 650], "floor": 30.0, "min_flight": 3.2, "charge": 4.0},
   {"id": "pool_geyser", "kind": "launcher", "site": "plunge_pool", "recipe": "geyser_vent", "style": "geyser", "at": [-110, 540], "radius": 3.5, "target": [-30, 32, 584], "floor": 16.0, "min_flight": 2.2, "charge": 3.0},
   {"id": "spray_thermal", "kind": "thermal", "site": "toe_apron", "recipe": "geyser_vent", "finish": "sluice", "at": [-40, 520], "radius": 6.0, "height": 60.0},
   {"id": "gallery_valve", "kind": "valve", "site": "service_ledge", "recipe": "gauge", "at": [-190, 535], "door": {"at": [-167, 545], "size": [12, 6, 1], "turn": 0.6}, "cache": {"at": [-196, 548]}, "codex": {"id": "spillway_gallery_cache", "title": "Spillway gallery cache", "category": "world", "name": "Spillway gallery cache", "hint": "A gauge on the service ledge ticks toward a sealed gallery."}},
@@ -329,7 +329,9 @@
  ],
  "dressing_rows": [
   {"id": "intake_lining_1", "model": "world_one/canal_lining", "from": [145.95, -264], "to": [145.95, -310], "lean_deg": 20},
-  {"id": "intake_lining_2", "model": "world_one/canal_lining_b", "from": [145.95, -310], "to": [145.95, -356], "lean_deg": 20}
+  {"id": "intake_lining_2", "model": "world_one/canal_lining_b", "from": [145.95, -310], "to": [145.95, -356], "lean_deg": 20},
+  {"id": "slot_hook", "model": "world_one/canal_slot_hook", "from": [-14, -84], "to": [48, -84], "lean_deg": 0},
+  {"id": "slot_lamp", "model": "world_one/canal_slot_lamp", "from": [-14, -174], "to": [-14, -170], "lean_deg": 0}
  ],
  "tank_rows": [
   {"id": "lip_tank", "run": [[142, 200, 4], [138, 232, 8], [133, 300, 12], [124, 400, 16], [112, 468, 16]]}
@@ -381,6 +383,12 @@
   {"id": "headrace_bar_3", "tier": 1, "at": [117.8, 126.40, -213.0], "size": [0.8, 9.0, 2.5], "yaw_deg": 0.0, "scrap_reward": 0, "model": "world_one/canal_trash_bar", "wreck": "world_one/canal_trash_bar_bent"},
   {"id": "headrace_bar_4", "tier": 1, "at": [138.2, 126.42, -213.0], "size": [0.8, 9.0, 2.5], "yaw_deg": 0.0, "scrap_reward": 0, "model": "world_one/canal_trash_bar", "wreck": "world_one/canal_trash_bar_bent"},
   {"id": "headrace_bar_5", "tier": 1, "at": [140.6, 126.85, -213.0], "size": [0.8, 9.0, 2.5], "yaw_deg": 0.0, "scrap_reward": 0, "model": "world_one/canal_trash_bar", "wreck": "world_one/canal_trash_bar_bent"},
-  {"id": "headrace_bar_6", "tier": 1, "at": [143, 127.72, -213.0], "size": [0.8, 9.0, 2.5], "yaw_deg": 0.0, "scrap_reward": 0, "model": "world_one/canal_trash_bar", "wreck": "world_one/canal_trash_bar_bent"}
+  {"id": "headrace_bar_6", "tier": 1, "at": [143, 127.72, -213.0], "size": [0.8, 9.0, 2.5], "yaw_deg": 0.0, "scrap_reward": 0, "model": "world_one/canal_trash_bar", "wreck": "world_one/canal_trash_bar_bent"},
+  {"id": "headrace_slam_plate", "tier": 1, "break_by": "slam", "at": [122.0, 92.83, 168.0], "size": [5.0, 0.24, 5.0], "yaw_deg": 0.0, "pitch_deg": 2.2, "scrap_reward": 2, "model": "world_one/cracked_plate", "parts": "world_one/cracked_plate_broken", "stays": ["PlateFrame"]},
+  {"id": "window_yard_box_1", "tier": 1, "at": [-17.0, -0.25, 500.0], "size": [4.0, 3.0, 3.0], "yaw_deg": 8, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "window_yard_box_2", "tier": 1, "at": [-14.0, -0.40, 509.0], "size": [4.0, 3.0, 3.0], "yaw_deg": -12, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "window_yard_box_3", "tier": 1, "at": [-21.0, -0.30, 514.0], "size": [4.0, 3.0, 3.0], "yaw_deg": 84, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "window_yard_box_4", "tier": 1, "at": [8.0, -0.40, 501.0], "size": [4.0, 3.0, 3.0], "yaw_deg": 15, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "window_yard_box_5", "tier": 1, "at": [14.0, -0.40, 509.0], "size": [4.0, 3.0, 3.0], "yaw_deg": -6, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"}
  ]
 }

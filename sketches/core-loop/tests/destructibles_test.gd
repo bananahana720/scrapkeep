@@ -1,4 +1,5 @@
 extends SceneTree
+# PLANT --plant-any-move -> [a ball at speed rolls over a slam plate]
 
 const T := preload("res://tests/support/t.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -78,6 +79,7 @@ func _run() -> void:
 	_rule()
 	_exclusions()
 	_blast_bonus()
+	_named_move()
 	await _under_tier()
 	await _zero_snag()
 	await _debris()
@@ -284,6 +286,28 @@ func _blast_bonus() -> void:
 	mod.on_ball(Vector3(0, 100, 0), Vector3(1, 0, 0), 4, DT)
 	mod.on_blast(Vector3(-3, 1, 100), 4.0, "rocket")
 	t.eq("a blast with no class given reads the ball's last class: Class IV, +1, breaks tier 2", mod.state_of("far"), "shattered")
+	_drop(mod)
+
+
+# ---- a piece that names its move ----------------------------------------------------------------
+
+func _named_move() -> void:
+	var plate := _row("plate", 1, Vector3(0, 0, 0))
+	plate["size"] = Vector3(5, 0.24, 5)
+	if not T.plant_active("--plant-any-move"):
+		plate["break_by"] = "slam"
+	var crate := _row("crate", 1, Vector3(0, 1, 20))
+	var mod := _make([plate, crate])
+	for step in 40:
+		mod.on_ball(Vector3(0, 1.12, -5.0 + step * 0.3), Vector3(0, 0, 27), 4, DT)
+	t.eq("a ball at speed rolls over a slam plate", mod.state_of("plate"), "intact")
+	for source in ["redline", "sticky", "second_bell", "tether_slam"]:
+		mod.on_blast(Vector3(0, 1, 0), 6.0, source, 1, 4)
+	t.eq("no other blast opens it", mod.state_of("plate"), "intact")
+	mod.on_blast(Vector3(0, 1, 0), 6.0, "slam", 1, 1)
+	t.eq("a slam opens it", mod.state_of("plate"), "shattered")
+	mod.on_blast(Vector3(0, 1, 20), 6.0, "redline", 1, 1)
+	t.eq("control: a piece that names no move opens to any", mod.state_of("crate"), "shattered")
 	_drop(mod)
 
 

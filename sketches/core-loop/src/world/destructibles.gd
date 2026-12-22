@@ -980,6 +980,9 @@ func _is_high_energy(speed: float, heft: int) -> bool:
 func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, source: String = "", heft: int = -1, chain_depth: int = 0) -> void:
 	if not p.intact:
 		return
+	# Without hit points there is no half damage: a piece that names its move opens to that move alone.
+	if p.max_hp <= 0.0 and p.break_by != "" and source != p.break_by:
+		return
 	p.intact = false
 	if p.max_hp > 0.0:
 		_moving.erase(p)
@@ -1284,7 +1287,7 @@ func _register(row: Dictionary) -> Piece:
 	p.tier = int(row["tier"])
 	p.centre = _vec(row["at"])
 	p.half = _vec(row["size"]) * 0.5
-	p.basis = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0))))
+	p.basis = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0)))) * Basis(Vector3.RIGHT, deg_to_rad(float(row.get("pitch_deg", 0.0))))
 	p.family = String(row.get("family", FAMILY_BY_TIER.get(p.tier, "scrap")))
 	p.max_hp = maxf(0.0, float(row.get("hp", 0.0)))
 	p.hp = p.max_hp

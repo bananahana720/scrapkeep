@@ -43668,6 +43668,52 @@
    "tris": 1632
   },
   {
+   "class": "park_large",
+   "collision_boxes": [],
+   "draws": 2,
+   "id": "canal_slot_hook",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "SlotHook"
+   ],
+   "path": "res://assets/models/world_one/canal_slot_hook.glb",
+   "pivot": "middle of the line between the wire's ends; x along the wire; bite_0 at the hook",
+   "provenance": {
+    "note": "A loaded wire between two concrete blocks, a two-wheel carriage and a yellow hook block; nothing to run into",
+    "recipe": "tools/blender/world_one/canal_slot_rig.py"
+   },
+   "ships": true,
+   "size_m": [
+    65.2,
+    10.91,
+    2.0
+   ],
+   "tris": 1636
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [],
+   "draws": 3,
+   "id": "canal_slot_lamp",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "SlotLamp"
+   ],
+   "path": "res://assets/models/world_one/canal_slot_lamp.glb",
+   "pivot": "floor at the post's foot; the arm towards -z",
+   "provenance": {
+    "note": "A leaning post with an iron arm, a lit storm lantern, a box to sit on and a tin mug; nothing to run into",
+    "recipe": "tools/blender/world_one/canal_slot_rig.py"
+   },
+   "ships": true,
+   "size_m": [
+    1.76,
+    4.5,
+    1.88
+   ],
+   "tris": 820
+  },
+  {
    "class": "prop",
    "collision_boxes": [
     {
@@ -53297,6 +53343,8 @@
   "canal_pig_rack",
   "canal_rail",
   "canal_rail_broken",
+  "canal_slot_hook",
+  "canal_slot_lamp",
   "canal_stoplog",
   "canal_stoplog_frame",
   "canal_stoplog_line",

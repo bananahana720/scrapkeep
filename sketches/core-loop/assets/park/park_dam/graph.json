@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "89e38f0b79588f8986aab7b75f29bce93857518749cf4d28e54c31e37170425b",
+  "bake_sha256": "32e5c76a53858b4540515968137fad656b6c1b750d83f321a8b375547be591ca",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,7 +9,7 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1128390,
+  "bytes": 1128395,
   "edges": 307154,
   "files": {
     "deposits.bin": "27defe83995afebc38b3343110070bb40c77a04d1a03113662f313cef6e5dcc3"
@@ -25,13 +25,13 @@
   },
   "full_visit_m": 1783,
   "full_visit_ratio": "1.627",
-  "graph_sha256": "2b12935b8d12204d3399f9f3fdb77474456db28a1a2f644916be0edcf3e93499",
+  "graph_sha256": "92cff55cd901a79863ca2646a772321cd1479bb6136dd93dbe2ab9b6f9bcd2b8",
   "line_errors": [],
   "line_path_nodes": 103,
-  "longest_est_m": 2427,
+  "longest_est_m": 2423,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "3c2ac1414d68d2896832a8591fd70fe1583de1bd1b5beb0cd20889b2ce9105f7",
+  "park_sha256": "f1fdc3f5c77d288831744f08aa82464f4ad5a1874ada5816c45a979897643f7a",
   "pockets": [
     {
       "clear_ring": [],
@@ -223,7 +223,7 @@
     "run": true
   },
   "spawn_beacon_m": 1096,
-  "spawn_beacon_share": "0.451",
+  "spawn_beacon_share": "0.452",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -248,6 +248,14 @@
         "viable": false
       },
       {
+        "cost": 1226.7,
+        "d_landmark": 156.1,
+        "name": "crest_rail",
+        "on_route": false,
+        "rank": 1,
+        "viable": true
+      },
+      {
         "cost": 1202.5,
         "d_landmark": 331.5,
         "name": "crest_east_bank",
@@ -260,7 +268,7 @@
         "d_landmark": 195.7,
         "name": "service_ledge",
         "on_route": false,
-        "rank": 1,
+        "rank": 2,
         "viable": true
       },
       {
@@ -276,7 +284,7 @@
         "d_landmark": 160.6,
         "name": "east_abutment",
         "on_route": false,
-        "rank": 2,
+        "rank": 3,
         "viable": true
       },
       {
@@ -300,7 +308,7 @@
         "d_landmark": 416.7,
         "name": "the_eye",
         "on_route": false,
-        "rank": 3,
+        "rank": 4,
         "viable": true
       },
       {
@@ -308,7 +316,7 @@
         "d_landmark": 448.1,
         "name": "headrace_bank_west.2",
         "on_route": false,
-        "rank": 4,
+        "rank": 5,
         "viable": true
       },
       {

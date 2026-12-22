@@ -14,7 +14,8 @@ extends SceneTree
 #         buried each fail; a ring of pieces round the drop-in breaks the walk.
 #         A row with a model of its own is a set piece: it stands on the line on purpose, so the rules for loose cover
 #         do not fit it. It is tier 1 without hit points instead, which the ball breaks before it touches it, and its
-#         middle is seated. Planted: a set piece with hit points and one in the air each fail.
+#         middle is seated; one that only a slam opens is rolled over, so it lies in the floor and follows
+#         its fall. Planted: a set piece with hit points, one in the air, a level slam plate and a proud one each fail.
 #   T8    every intact piece 2.0 m or taller stands on the cover layer (Projectile.COVER_MASK); a shattered one has
 #         collision_layer 0 and a disabled shape. Planted: an intact tall piece moved off layer 1 fails.
 #   Loot  the stage budget (BUDGET_SCRAP, BUDGET_COGS) is under the module's cap (35 / 20); breaking every piece pays
@@ -57,6 +58,8 @@ const RunState := preload("res://src/core/run_state.gd")
 const MAPS := ["park_dam", "park_flume"]
 const SEAT_M := 0.15
 const SET_SEAT_M := 0.35
+# A piece that only one move opens is rolled over, so it lies in the floor.
+const FLUSH_M := 0.06
 # The apron round a piece: ground within APRON_M of its footprint stays within APRON_RISE_M of its foot, so a ball
 # that grazes or rides past it rolls on open ground, not off a cliff edge or up a bank (the snag roll's lanes run
 # about 10 m past a piece).
@@ -237,6 +240,15 @@ static func set_piece_errors(row: Dictionary, w: Dictionary) -> Array[String]:
 	if int(row["tier"]) != 1 or float(row.get("hp", 0.0)) > 0.0:
 		out.append("stops the ball: a set piece is tier 1 without hit points")
 	var at := _v3(row["at"])
+	if row.has("break_by"):
+		var tilt := Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0)))) * Basis(Vector3.RIGHT, deg_to_rad(float(row.get("pitch_deg", 0.0))))
+		var half := _v3(row["size"]) * 0.5
+		for edge in [-1.0, 0.0, 1.0]:
+			var top := at + tilt * Vector3(0, half.y, half.z * edge)
+			var proud := top.y - ground_y(w, Vector2(top.x, top.z))
+			if absf(proud) > FLUSH_M:
+				out.append("flush: only a %s opens it and its top is %.2f m off the floor, want at most %.2f" % [row["break_by"], proud, FLUSH_M])
+				break
 	var off := absf(at.y - float(row["size"][1]) * 0.5 - ground_y(w, Vector2(at.x, at.z)))
 	if off > SET_SEAT_M:
 		out.append("seat: middle %.2f m off the ground, want at most %.2f" % [off, SET_SEAT_M])
@@ -468,7 +480,7 @@ func _t8_t10(map_id: String, w: Dictionary, rows: Array) -> void:
 	t.eq("%s intact tall pieces off the cover layer" % map_id, r["off_cover"], 0)
 	t.eq("%s intact pieces with a collider and no mesh" % map_id, r["no_mesh"], 0)
 	for id in pieces.ids():
-		pieces.on_blast(_v3(_row(rows, id)["at"]), 0.5, "test", 1, 5)
+		pieces.on_blast(_v3(_row(rows, id)["at"]), 0.5, String(_row(rows, id).get("break_by", "test")), 1, 5)
 	await physics_frame
 	var after := cover_read(pieces, rows)
 	t.eq("%s pieces left intact after breaking all" % map_id, pieces.intact_count(), 0)
@@ -567,7 +579,7 @@ static func _break_all(w: Dictionary, rows: Array, shared: RandomNumberGenerator
 	pieces.build({"destructible_rows": rows}, {"owned_ids": w["owned"], "no_visuals": true, "scrap": stub,
 		"run_seed": 2860, "run_id": "w1", "stage": int(w["stage"]), "enemies": func() -> Array: return []})
 	for id in pieces.ids():
-		pieces.on_blast(_v3(_row(rows, id)["at"]), 0.5, "test", 1, 5)
+		pieces.on_blast(_v3(_row(rows, id)["at"]), 0.5, String(_row(rows, id).get("break_by", "test")), 1, 5)
 	var out := {"scrap": stub.scrap, "cogs": stub.cogs}
 	pieces.teardown()
 	pieces.free()
@@ -657,6 +669,13 @@ func _planted(w: Dictionary) -> void:
 	set_piece["hp"] = 40.0
 	set_piece["at"] = [set_piece["at"][0], float(set_piece["at"][1]) + 1.0, set_piece["at"][2]]
 	t.check("planted: one with hit points in the air fails twice", set_piece_errors(set_piece, w).size() == 2, str(set_piece_errors(set_piece, w)))
+	var plate := _row(rows, "headrace_slam_plate").duplicate(true)
+	t.eq("planted: the slam plate passes as placed", set_piece_errors(plate, w), [] as Array[String])
+	plate["pitch_deg"] = 0.0
+	t.check("planted: a level slam plate on the falling floor fails", _has(set_piece_errors(plate, w), "flush"), str(set_piece_errors(plate, w)))
+	plate = _row(rows, "headrace_slam_plate").duplicate(true)
+	plate["size"][1] = 0.46
+	t.check("planted: a slam plate standing proud fails", _has(set_piece_errors(plate, w), "flush"), str(set_piece_errors(plate, w)))
 	var ridden := good.duplicate(true)
 	ridden["element"] = "kicker"
 	t.check("planted: a ridden-element row is refused", _has(placement_errors(ridden, w), "refused"))
@@ -761,7 +780,7 @@ func _snag(map_id: String) -> void:
 	var list := snag_pieces(pieces)
 	var intact := await _roll_all(probe, list)
 	for id in pieces.ids():
-		pieces.on_blast(pieces.bounds_of(id).get_center(), 0.5, "test", 1, 5)
+		pieces.on_blast(pieces.bounds_of(id).get_center(), 0.5, pieces.break_by_of(id) if pieces.break_by_of(id) != "" else "test", 1, 5)
 	for i in 4:
 		await physics_frame
 	t.eq("%s pieces intact after breaking all" % map_id, pieces.intact_count(), 0)
