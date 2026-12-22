@@ -552,19 +552,15 @@ func _step_bend(delta: float) -> void:
 	_bend = lerpf(_bend, turn, 1.0 - exp(-delta / BEND_SECONDS))
 
 
-# From the second phase on the glove slaps where the ball is going, and so does the hand: every other cycle in the
-# second, always in the third. A ball that only rolls on is never safe. Steer, brake or jump.
+# The first phase marks where the ball is. From the second on the hand and the glove both strike where it is going, so a
+# ball that only rolls on is never safe. Steer, brake or jump.
 func _commit_hand() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	var center := _hub()
 	var warn := (BANG - MARK) * beat.seconds
-	var out := _way_ahead(center, warn) if _hand_leads() else way_ahead(center, ball, ball)
+	var out := _way_ahead(center, warn) if phase >= 2 else way_ahead(center, ball, ball)
 	_aim = out if out != Vector3.ZERO else hand.heading
 	_lay(MindAttacks.hand_lane(center, _aim, MindRoom.rim_r(), warn), ball, MARK, BANG)
-
-
-func _hand_leads() -> bool:
-	return phase == 3 or (phase == 2 and _cycle % 2 == 0)
 
 
 func _hub() -> Vector3:
