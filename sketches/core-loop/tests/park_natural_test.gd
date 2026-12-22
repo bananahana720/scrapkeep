@@ -375,6 +375,8 @@ func _geometry_boundaries() -> void:
 		var inside := (half * 0.95).rotated(0.0 if kind == "collapse" else -yaw)
 		var outside := Vector2(half.x + 0.1, half.y * 0.95).rotated(0.0 if kind == "collapse" else -yaw)
 		if kind == "flood_fill":
+			t.check("no warning lines run across standing water, its border stays",
+				not state.mark.get_node("Style").visible and state.mark.get_node("Footprint").visible)
 			t.check("rotated water wets the long-axis corner", state.water.in_basin(Vector3(inside.x, 0, inside.y)))
 			t.check("rotated water excludes outside the width", not state.water.in_basin(Vector3(outside.x, 0, outside.y)))
 		else:

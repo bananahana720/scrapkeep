@@ -924,6 +924,9 @@ static func _mark_surfaces(world, row: Dictionary, geometry: Dictionary, landed:
 func _show_landing(row: Dictionary, state: Dictionary) -> void:
 	state.mark.free()
 	state.mark = _mark(row, state.geometry, true)
+	# Once the water stands there it shows itself. Only its border stays marked, no warning lines run across it.
+	if state.water != null:
+		state.mark.get_node("Style").hide()
 	if row.kind == "cave_in":
 		state.mark.position.y -= float(row.effect.depth_m) * float(_overlay_map.swaps[_prepared[row.id].swap].progress)
 
