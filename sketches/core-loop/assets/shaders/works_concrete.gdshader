@@ -77,6 +77,7 @@ void fragment() {
 	vec4 ah = mix(a, b, pick);
 	vec4 nr = mix(texture(surface_nr, vec3(a_at, scan)), texture(surface_nr, vec3(b_at, scan)), pick);
 	vec2 lean = nr.xy * 2.0 - 1.0;
+	float still = 0.0;
 	if (pick > 0.5) {
 		lean = vec2(-lean.y, lean.x);
 	}
@@ -124,6 +125,23 @@ void fragment() {
 		float silt = (1.0 - smoothstep(-0.02, 0.05, over)) * indoors * steep;
 		col = mix(col, col * vec3(0.62, 0.50, 0.38), silt * (0.55 + 0.45 * broad.g));
 		col = mix(col, vec3(0.62, 0.55, 0.44), indoors * steep * exp(-pow(over / 0.07, 2.0)) * smoothstep(0.25, 0.6, mid.g) * 0.75);
+		// The hall's floor: oil where machines dripped, black arcs of rolling balls, and water that came in and lies
+		// in the low places, as dark as what it mirrors.
+		float trodden = indoors * smoothstep(0.8, 0.95, dot(NORMAL, -fall));
+		vec4 wide = texture(wear_tex, world.xz / 17.0);
+		vec4 small = texture(wear_tex, world.zx / 5.3 + 0.4);
+		float oil = smoothstep(0.62, 0.80, wide.b * 0.35 + small.r * 0.75) * trodden;
+		float bend = length(world.xz - vec2(70.0, 470.0));
+		float arcs = smoothstep(0.74, 0.90, texture(wear_tex, vec2(bend / 2.3, atan(world.z - 470.0, world.x - 70.0) * 2.0)).b) * trodden;
+		col *= 1.0 - 0.55 * oil;
+		col *= 1.0 - 0.45 * arcs * smoothstep(0.35, 0.6, wide.g);
+		rough = mix(rough, 0.42, oil * 0.8);
+		float puddle = smoothstep(0.565, 0.60, wide.r * 0.78 + small.g * 0.22) * trodden;
+		float shore = smoothstep(0.50, 0.565, wide.r * 0.78 + small.g * 0.22) * trodden;
+		col *= 1.0 - 0.42 * shore;
+		rough = mix(rough, 0.03, puddle);
+		lean *= 1.0 - puddle;
+		still = puddle;
 	} else {
 		float run = way.x;
 		float s = way.y;
@@ -158,7 +176,7 @@ void fragment() {
 	NORMAL = normalize(NORMAL + TANGENT * lean.x * 0.9 + BINORMAL * lean.y * 0.9);
 	ALBEDO = col;
 	ROUGHNESS = rough;
-	SPECULAR = 0.35;
+	SPECULAR = mix(0.35, 0.75, still);
 	AO = panel.b * mix(0.75, 1.0, ah.a);
 	AO_LIGHT_AFFECT = mix(0.95, 0.2, smoothstep(0.35, 0.7, panel.b));
 	float skyward = dot(NORMAL, -fall) * 0.5 + 0.5;

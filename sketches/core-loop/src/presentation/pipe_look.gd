@@ -42,6 +42,7 @@ const MODELS := "res://assets/models/world_one/"
 const HALL_AMBIENT := Color(0.40, 0.36, 0.31)
 const HALL_AMBIENT_ENERGY := 0.75
 const FLOOR_LIFT_M := 0.03
+const LITTER := 70
 
 ## A place on the channel's section: `s` metres round it from the middle, negative on the left.
 class Spot:
@@ -210,6 +211,26 @@ func hall_floor(rows: Array, ground: Callable) -> void:
 				points.append(floor_stone.point(ends[k], up, Vector3.RIGHT, Vector3.BACK, Vector2(of.x if k in [1, 2] else 0.0, of.y if k > 1 else 0.0), of, look))
 			floor_stone.quad(points[0], points[1], points[2], points[3])
 	floor_stone.show(self, 0.0, Iron.concrete())
+	_litter(at, across, down)
+
+
+## Drains across the floor, and the thin plates that the magnet dropped on its way. All of it lies flat.
+func _litter(at: Callable, across: int, down: int) -> void:
+	var iron := Iron.new(_dice)
+	iron.daylight = HALL_DAYLIGHT
+	for j in range(3, down, 7):
+		for i in across:
+			var from: Vector3 = at.call(i, j) + Vector3.UP * 0.02
+			var to: Vector3 = at.call(i + 1, j) + Vector3.UP * 0.02
+			iron.flat(from - Vector3.BACK * 0.3, to - from, Vector3.BACK * 0.6, Vector3.UP, iron.tone(Iron.Rivets.GRID, Iron.Paint.IRON))
+	for k in LITTER:
+		var spot: Vector3 = at.call(_dice.randi_range(1, across - 1), _dice.randi_range(1, down - 1))
+		spot += Vector3(_dice.randf_range(-1.4, 1.4), 0.03, _dice.randf_range(-1.4, 1.4))
+		var x := Vector3.RIGHT.rotated(Vector3.UP, _dice.randf() * TAU) * _dice.randf_range(0.3, 1.1)
+		var y := x.rotated(Vector3.UP, 1.4) * _dice.randf_range(0.4, 0.9)
+		var paint: Iron.Paint = [Iron.Paint.TEAL, Iron.Paint.ORANGE, Iron.Paint.PRIMER, Iron.Paint.IRON][k % 4]
+		iron.torn(spot, spot + x, spot + y + Vector3.UP * _dice.randf_range(0.0, 0.14), spot + x * 0.7 + y * 1.1, Vector3.UP, paint)
+	iron.show(self, IRON_RANGE_M)
 
 
 ## A model of the kit at its place.
