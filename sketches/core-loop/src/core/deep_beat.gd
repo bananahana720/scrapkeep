@@ -7,11 +7,15 @@ extends RefCounted
 #   falls   as soon as it is certain, a moment ahead; `beat.first_s` and `beat.second_s` say how
 #           many real seconds are left until each blow, `beat.at` where the first one lies in the music
 #   struck  on the tick of each blow, 1 and then 2
+#   dropped the beat ends early, its blows or its free second do not come; whoever booked something
+#           ahead or opened something for it takes it back
 #   is_loose()  true for the free second after the second blow
 #   freed   something let go in that second and says where; whoever lets go calls let_go()
-# Anyone may let it fall with fall(). It takes the next beat of the music by itself.
+# Anyone may let it fall with fall(). It takes the next beat of the music by itself, and it says no
+# while another one falls or its free second runs.
 signal falls(beat: Dictionary)
 signal struck(blow: int, beat: Dictionary)
+signal dropped(beat: Dictionary)
 signal freed(place: String, at: Vector3)
 
 # Two beats of the band at 172, three eighths of the fight's 129.
@@ -26,10 +30,11 @@ var _beat := {}
 var _blow := 0
 var _left_s := 0.0
 var _loose_s := 0.0
+var _held := {}
 
 
 func fall(place := "", at := Vector3.INF) -> bool:
-	if falling():
+	if falling() or is_loose():
 		return false
 	var grid := upcoming()
 	_blow = 1
@@ -75,6 +80,31 @@ func step(delta: float, time_scale := 1.0) -> void:
 
 
 func drop() -> void:
+	_held = {}
+	_end_early()
+
+
+# The music plays on while the game is paused, so blows not yet struck would lie elsewhere in it
+# afterwards. The beat is dropped, and falls anew, from its first blow, when the game goes on.
+func hold() -> void:
+	if falling():
+		_held = _beat
+		_end_early()
+
+
+func go_on() -> void:
+	if _held.is_empty():
+		return
+	var held := _held
+	_held = {}
+	fall(held["place"], held["from"])
+
+
+func _end_early() -> void:
+	if not falling() and not is_loose():
+		return
+	var beat := _beat
 	_blow = 0
 	_loose_s = 0.0
 	_beat = {}
+	dropped.emit(beat)
