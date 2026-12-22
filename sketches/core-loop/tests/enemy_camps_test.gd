@@ -479,11 +479,26 @@ func _test_flume_body_specs() -> void:
 		var door := (row["visual"] as Node3D).find_child("Door", true, false) as MeshInstance3D
 		var shut := _middle_z(door)
 		probe.add_piece(row)
+		var wheel := (row.visual as Node3D).find_child("Spin", true, false) as Node3D
+		var axle := wheel.global_transform if wheel != null else Transform3D.IDENTITY
+		var hinge := door.global_position
 		probe.open_piece_door("door_" + k, 1.6)
 		for _i in 6:
 			probe.step_fx(0.1)
 		_t.check("GLB %s door opens towards the front" % k, _middle_z(door) > shut + 0.3, "z %.2f -> %.2f" % [shut, _middle_z(door)])
+		_t.check("%s holds its hinge" % k, door.global_position.is_equal_approx(hinge))
 		if EnemyCampBodies.world_for(k) == 2:
+			# The sloping auger runs between the low and high bearing centres.
+			var axis := Vector3.BACK
+			if k == "burrower":
+				axis = (Vector3(0, 4.45, -2.55) - Vector3(0, 1.05, 2.55)).normalized()
+			elif k == "pit_jaw":
+				axis = Vector3.RIGHT
+			_t.check("%s turns on its bearings" % k, wheel != null and wheel.global_position.is_equal_approx(axle.origin)
+				and (wheel.global_basis * axis).distance_to(axle.basis * axis) < 0.001 and not wheel.global_basis.is_equal_approx(axle.basis))
+			var stack := (row.visual as Node3D).find_child("Smoke", true, false) as Node3D
+			var source := EnemyCampBodies.smoke_world(k, Vector3(stand, 0, 0), 0.0)
+			_t.check("%s smoke starts at the stack" % k, source.distance_to(stack.global_position) < 0.01)
 			var exit := EnemyCampBodies.door_world(k, Vector3(stand, 0, 0), 0.0)
 			var gate := door.global_transform * door.get_aabb()
 			var gap := exit.z - probe.bounds_of(row.id).end.z
@@ -580,6 +595,7 @@ func _test_surfaces_and_world2_rows() -> void:
 	var ground := Vector3(8, 3, 12)
 	var yaw := 37.0
 	for k in ["burrower", "prop_crew", "drill_crew", "pit_jaw", "lamp_swarm"]:
+		_t.eq("%s uses Dig surfaces" % k, EnemyCampBodies.world_for(k), 2)
 		var row := EnemyCampBodies.make_piece_row(k, k, ground, yaw, 60, "ram", 12, true)
 		var body := row.visual as Node3D
 		var remains := row.remains as Node3D
