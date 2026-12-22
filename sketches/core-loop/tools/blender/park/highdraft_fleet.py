@@ -76,20 +76,28 @@ def ferry():
 
 
 def kite():
+    """Weathered timber-framed linen & ochre canvas wind-barge (no saffron, no teal, no petrol)."""
     s = Surf("Salvager")
     previous = None
-    for z, y, r, shade in [(-7, .5, .48, COPPER), (-4, 0, 1.68, PETROL),
-                            (1, -.3, 2.05, DARK), (4, -.03, 1.81, COPPER),
-                            (5.3, .36, 1.1, TRIM), (6.6, 1.1, .3, SAFFRON)]:
+    for z, y, r, shade in [(-7, .5, .48, TIMBER_DK), (-4, 0, 1.68, TIMBER),
+                            (1, -.3, 2.05, TIMBER_DK), (4, -.03, 1.81, TIMBER),
+                            (5.3, .36, 1.1, IRON), (6.6, 1.1, .3, IRON_DK)]:
         ring = [(x*r, y+h*r, z) for x, h in [(-1, .5), (1, .5), (.86, -.2), (.34, -.88), (-.34, -.88), (-.86, -.2)]]
         if previous:
             s.ring_solid(previous, ring, shade, caps=(z == -4, z == 6.6))
         previous = ring
-    s.cone((0, .2, 2.3), 1.85, 1.54, 8, GLASS, r_top=1.43)
-    s.cone((0, 1.66, 2.3), 1.58, .42, 8, PETROL, r_top=1.26)
+    # Iron-rimmed cockpit cupola & wooden spar keel (zero teal glass!)
+    s.cone((0, .2, 2.3), 1.85, 1.54, 8, IRON_DK, r_top=1.43)
+    s.cone((0, 1.66, 2.3), 1.58, .42, 8, TIMBER, r_top=1.26)
     for side in (-1, 1):
-        s.rope((0, .18, .6), (side*6.5, 1.5, .1), .74, .9, PETROL)
-        fan(s, (side*6.2, 1.52, .24), 2.4)
+        # Timber outrigger boom bracing twin wooden lift rotors
+        _beam(s, (0, .18, .6), (side*6.5, 1.5, .1), .38, .46, TIMBER_DK)
+        _beam(s, (side*6.2, 1.52, .24), (side*6.2, 1.52, 2.1), .28, .28, IRON)
+        # Wooden four-blade pinwheel rotor inside simple iron ring
+        for k in range(4):
+            ang = k * math.tau / 4.0 + side * 0.25
+            _beam(s, (side*6.2, 1.52, .24),
+                  (side*6.2 + math.cos(ang)*2.1, 1.52, .24 + math.sin(ang)*2.1), .22, .12, SAIL_DK)
         prev = None
         for i, (x, y, fore, aft) in enumerate([(0, 6.4, 4.7, -5.4), (1.7, 6.5, 4.2, -5.1),
                 (4, 6.1, 3.4, -5.3), (7.2, 5.7, 2.5, -6.5), (8.1, 5.3, 2.1, -6.8),
@@ -97,21 +105,22 @@ def kite():
             rib = [(side*x, y-1.1, fore), (side*x, y, fore*.65+aft*.35),
                    (side*x, y-.4, fore*.25+aft*.75), (side*x, y-1.44, aft)]
             if prev:
-                shade = (CLOTH, SAFFRON, SAFFRON, CLOTH, SAFFRON, COPPER, DARK)[i-1]
+                shade = (SAIL, SAIL_OCHRE, SAIL, SAIL_OCHRE, SAIL_DK, SAIL, TIMBER_LT)[i-1]
                 for k in range(3):
-                    paint = dim(shade, (1.0, .92, .76)[k])
+                    paint = dim(shade, (1.0, .92, .78)[k])
                     s.poly([prev[k], prev[k+1], rib[k+1], rib[k]], paint, up=(0, 1, 0))
-                s.rope(prev[0], rib[0], .21, .24, DARK)
+                _beam(s, prev[0], rib[0], .18, .20, TIMBER_DK)
             if i in (2, 4, 6):
-                s.rope(rib[0], (side*1.65, .03, 1.9), .14, .16, DARK)
-                s.rope(rib[-1], (side, .1, -4), .14, .16, DARK)
+                _beam(s, rib[0], (side*1.65, .03, 1.9), .12, .12, ROPE)
+                _beam(s, rib[-1], (side, .1, -4), .12, .12, ROPE)
             prev = rib
         for z in (-2.65, 1.0):
-            s.rope((side*1.63, -.31, z), (side*1.48, -4.28, z), .16, .16, TRIM)
-        s.box((side*1.33, -4.73, -.85), (.32, 1.62, 4.61), COPPER)
-    s.box((0, -4.92, -.82), (2.8, 1.45, 4.4), PETROL)
-    s.box((0, -4.85, -.8), (2.92, 1.42, .59), TRIM)
-    s.rope((0, .28, -.33), (0, 6.57, -.33), .32, .36, DARK)
+            _beam(s, (side*1.63, -.31, z), (side*1.48, -4.28, z), .14, .14, ROPE)
+        s.box((side*1.33, -4.73, -.85), (.32, 1.62, 4.61), TIMBER_LT)
+    # Slung timber cargo crate under the hull with iron corner straps
+    s.box((0, -4.92, -.82), (2.8, 1.45, 4.4), TIMBER)
+    s.box((0, -4.85, -.8), (2.92, 1.42, .59), IRON)
+    _beam(s, (0, .28, -.33), (0, 6.57, -.33), .26, .28, TIMBER_DK)
     return s
 
 
@@ -333,9 +342,10 @@ def harp_a_tower(far=False):
 
     # Winding drum with load cable dropping outward into rock/sky anchor (clear of stone pier)
     _drum_and_cable(s, (0.0, 14.5, 7.6), 1.65, 5.2, (-2.5, -14.0, 38.0), (18.0, -10.0, 22.0))
-    # Tie drum axle back into the front tower legs
+    # Tie drum axle solidly straight back through the front tower legs
     for sx in (-2.9, 2.9):
-        _beam(s, (sx * 1.9, 14.5, 5.4), (sx, 14.5, 7.6), 0.34, 0.34, IRON)
+        _beam(s, (sx * 2.55, 14.5, 4.8), (sx, 14.5, 7.6), 0.42, 0.42, IRON)
+    _beam(s, (-7.4, 14.5, 5.0), (7.4, 14.5, 5.0), 0.46, 0.46, TIMBER_DK)
     # One warm amber lamp on the front bearing head
     _lamp_box(s, (0.0, hy + 3.4, 4.6), r=1.15)
     _beam(s, (0.0, hy, 4.4), (0.0, hy + 2.8, 4.6), 0.24, 0.24, IRON)
@@ -357,50 +367,57 @@ def harp_b_wheel(far=False):
 
     arm_n = 6
     sail_states = (0, 1, 2, 0, 1, 2)  # 2 full, 2 half-reefed, 2 bare lattice
+    # Main tapered timber stock
+    stock_w = 1.85 if far else 1.25
+    stock_d = 1.45 if far else 1.05
+    str_w = 1.15 if far else 0.72
+    str_d = 0.95 if far else 0.58
+    rung_w = 0.92 if far else 0.56
+    rung_d = 0.78 if far else 0.50
     for i in range(arm_n):
         ang = i * math.tau / arm_n + _jitter(i, 7, 0.04)
         ca, sa = math.cos(ang), math.sin(ang)
         px, py = -sa, ca
         # Main tapered timber stock
-        _beam(s, (ca * 2.2, hy + sa * 2.2, 0.0), (ca * r_tip, hy + sa * r_tip, 0.0), 1.15, 0.96, TIMBER)
+        _beam(s, (ca * 2.2, hy + sa * 2.2, 0.0), (ca * r_tip, hy + sa * r_tip, 0.0), stock_w, stock_d, TIMBER)
         # Side lattice stringers (pitched slightly into the wind like Consuegra!)
-        half_w = 3.15
+        half_w = 3.25
         for side_s in (-1.0, 1.0):
             z_off = side_s * 0.85
             p_in = (ca * 7.5 + px * side_s * half_w, hy + sa * 7.5 + py * side_s * half_w, z_off)
             p_out = (ca * r_tip + px * side_s * half_w, hy + sa * r_tip + py * side_s * half_w, z_off)
-            _beam(s, p_in, p_out, 0.62, 0.52, TIMBER_LT if side_s > 0 else TIMBER_DK)
+            _beam(s, p_in, p_out, str_w, str_d, TIMBER_LT if side_s > 0 else TIMBER_DK)
         # Transverse lattice rungs (sky shows through!)
-        rungs = (11.0, 19.5, 27.2) if far else (8.0, 12.2, 16.4, 20.6, 24.4, 27.6)
+        rungs = (10.5, 19.0, 27.2) if far else (8.0, 12.2, 16.4, 20.6, 24.4, 27.6)
         for rr in rungs:
             _beam(s, (ca * rr - px * half_w, hy + sa * rr - py * half_w, -0.85),
-                  (ca * rr + px * half_w, hy + sa * rr + py * half_w, 0.85), 0.50, 0.45, TIMBER_DK)
+                  (ca * rr + px * half_w, hy + sa * rr + py * half_w, 0.85), rung_w, rung_d, TIMBER_DK)
         # Canvas sail cloth: full / half-reefed / bare open lattice
         st = sail_states[i]
         if st == 0:
             r0, r1 = 8.4, 27.4
             _sail_quad(s,
-                       (ca * r0 - px * 2.5, hy + sa * r0 - py * 2.5, -0.58),
-                       (ca * r1 - px * 2.5, hy + sa * r1 - py * 2.5, -0.58),
-                       (ca * r1 + px * 2.4, hy + sa * r1 + py * 2.4, 0.58),
-                       (ca * r0 + px * 2.4, hy + sa * r0 + py * 2.4, 0.58),
+                       (ca * r0 - px * 2.7, hy + sa * r0 - py * 2.7, -0.58),
+                       (ca * r1 - px * 2.7, hy + sa * r1 - py * 2.7, -0.58),
+                       (ca * r1 + px * 2.6, hy + sa * r1 + py * 2.6, 0.58),
+                       (ca * r0 + px * 2.6, hy + sa * r0 + py * 2.6, 0.58),
                        sag=0.95, color=SAIL if i == 0 else SAIL_OCHRE)
         elif st == 1:
-            r0, r1 = 15.0, 27.4
+            r0, r1 = 14.5, 27.4
             _sail_quad(s,
-                       (ca * r0 - px * 2.5, hy + sa * r0 - py * 2.5, -0.58),
-                       (ca * r1 - px * 2.5, hy + sa * r1 - py * 2.5, -0.58),
-                       (ca * r1 + px * 0.6, hy + sa * r1 + py * 0.6, 0.20),
-                       (ca * r0 + px * 0.6, hy + sa * r0 + py * 0.6, 0.20),
+                       (ca * r0 - px * 2.7, hy + sa * r0 - py * 2.7, -0.58),
+                       (ca * r1 - px * 2.7, hy + sa * r1 - py * 2.7, -0.58),
+                       (ca * r1 + px * 0.9, hy + sa * r1 + py * 0.9, 0.25),
+                       (ca * r0 + px * 0.9, hy + sa * r0 + py * 0.9, 0.25),
                        sag=0.65, color=SAIL)
             # Reefed roll bundle lashed tightly to stock
+            bundle_r = 0.88 if far else 0.58
             _beam(s, (ca * 8.0 + px * 0.6, hy + sa * 8.0 + py * 0.6, 0.55),
-                  (ca * 27.0 + px * 0.6, hy + sa * 27.0 + py * 0.6, 0.55), 0.52, 0.52, SAIL_DK)
+                  (ca * 27.0 + px * 0.6, hy + sa * 27.0 + py * 0.6, 0.55), bundle_r, bundle_r, SAIL_DK)
 
-    # Outer & inner polygonal guy-wire tension rings linking arm tips
-    for rr, thick, rcol in ((r_tip - 0.6, 0.72, ROPE), (r_mid, 0.52, ROPE)):
-        if far and rr < r_tip - 1.0:
-            continue
+    # Outer & inner polygonal guy-wire tension rings linking arm tips (keep both thick at >600 m!)
+    ring_specs = ((r_tip - 0.6, 1.32, ROPE), (r_mid, 0.92, ROPE)) if far else ((r_tip - 0.6, 0.88, ROPE), (r_mid, 0.62, ROPE))
+    for rr, thick, rcol in ring_specs:
         for i in range(arm_n):
             a0 = i * math.tau / arm_n + _jitter(i, 7, 0.04)
             a1 = (i + 1) * math.tau / arm_n + _jitter((i + 1) % arm_n, 7, 0.04)
@@ -413,28 +430,33 @@ def harp_b_tower(far=False):
     """Suspended slim timber gantry hung in visible taut cables, ballast box, drum, and one warm lamp."""
     s = Surf("WindHarpB_Far_Tower" if far else "WindHarpB_Tower")
     hy = HARP_B_HUB_Y
+    leg_r = 1.05 if far else 0.76
+    girt_r = 0.74 if far else 0.48
+    yard_r = 1.18 if far else 0.74
+    cab_hi = 1.06 if far else 0.66
+    cab_lo = 0.96 if far else 0.58
     # Narrow vertical spine frame extending above hub for suspension yard and below for ballast
     for zs in (-3.6, 3.6):
-        _beam(s, (-2.6, 10.0, zs), (-2.6, 54.0, zs), 0.52, 0.52, TIMBER)
-        _beam(s, (2.6, 10.0, zs), (2.6, 54.0, zs), 0.52, 0.52, TIMBER)
-        _beam(s, (-3.4, hy - 0.8, zs), (3.4, hy - 0.8, zs), 0.68, 0.68, IRON)
+        _beam(s, (-2.6, 10.0, zs), (-2.6, 54.0, zs), leg_r, leg_r, TIMBER)
+        _beam(s, (2.6, 10.0, zs), (2.6, 54.0, zs), leg_r, leg_r, TIMBER)
+        _beam(s, (-3.4, hy - 0.8, zs), (3.4, hy - 0.8, zs), 0.92 if far else 0.72, 0.92 if far else 0.72, IRON)
         for ty in (16.0, 28.0, 48.0):
-            _beam(s, (-2.6, ty, zs), (2.6, ty, zs), 0.34, 0.34, TIMBER_DK)
+            _beam(s, (-2.6, ty, zs), (2.6, ty, zs), girt_r, girt_r, TIMBER_DK)
     if not far:
         for ty in (16.0, 28.0):
-            _beam(s, (-2.6, ty, -3.6), (-2.6, ty, 3.6), 0.30, 0.30, TIMBER_DK)
-            _beam(s, (2.6, ty, -3.6), (2.6, ty, 3.6), 0.30, 0.30, TIMBER_DK)
+            _beam(s, (-2.6, ty, -3.6), (-2.6, ty, 3.6), 0.40, 0.40, TIMBER_DK)
+            _beam(s, (2.6, ty, -3.6), (2.6, ty, 3.6), 0.40, 0.40, TIMBER_DK)
     # Top suspension cross-yard set clear behind the turning wheel plane (z = -6.2)
-    _beam(s, (-9.4, 53.5, -5.2), (9.4, 53.5, -5.2), 0.58, 0.58, TIMBER_LT)
+    _beam(s, (-9.4, 53.5, -5.2), (9.4, 53.5, -5.2), yard_r, yard_r, TIMBER_LT)
     for sx in (-2.6, 2.6):
-        _beam(s, (sx, 53.5, -3.6), (sx, 53.5, -5.2), 0.44, 0.44, IRON)
+        _beam(s, (sx, 53.5, -3.6), (sx, 53.5, -5.2), 0.66 if far else 0.48, 0.66 if far else 0.48, IRON)
     # Four visible taut suspension cables flaring deep into clouds behind the wheel plane (zero blade collision!)
     for sx in (-1.0, 1.0):
-        _beam(s, (sx * 8.8, 53.5, -5.2), (sx * 38.0, -55.0, -28.0), 0.52, 0.52, ROPE)
-        _beam(s, (sx * 8.8, 53.5, -5.2), (sx * 44.0, -42.0, -14.0), 0.48, 0.48, ROPE)
+        _beam(s, (sx * 8.8, 53.5, -5.2), (sx * 38.0, -55.0, -28.0), cab_hi, cab_hi, ROPE)
+        _beam(s, (sx * 8.8, 53.5, -5.2), (sx * 44.0, -42.0, -14.0), cab_lo, cab_lo, ROPE)
         # Lower front/back anchor cables below the wheel sweep (wheel bottom is y=14)
-        _beam(s, (sx * 2.6, 12.0, -3.6), (sx * 28.0, -58.0, -24.0), 0.46, 0.46, ROPE)
-        _beam(s, (sx * 2.6, 12.0, 3.6), (sx * 28.0, -58.0, 24.0), 0.46, 0.46, ROPE)
+        _beam(s, (sx * 2.6, 12.0, -3.6), (sx * 28.0, -58.0, -24.0), cab_lo, cab_lo, ROPE)
+        _beam(s, (sx * 2.6, 12.0, 3.6), (sx * 28.0, -58.0, 24.0), cab_lo, cab_lo, ROPE)
     # Suspended timber-and-stone ballast counterweight box underneath
     s.box((0.0, 5.5, 0.0), (6.4, 6.2, 5.8), TIMBER_DK)
     s.box((0.0, 9.2, 0.0), (6.8, 0.85, 6.2), IRON)
@@ -451,18 +473,16 @@ def harp_b_tower(far=False):
 
 if __name__ == "__main__":
     out = Path(sys.argv[sys.argv.index("--")+1]) if "--" in sys.argv else MODELS.parent / "highdraft"
-    fleet_shapes = [
-        (kite(), "windwork"),
-        (harp_a_tower(False), "windwork"),
-        (harp_a_wheel(False), "windwork"),
-        (harp_a_tower(True), "windwork"),
-        (harp_a_wheel(True), "windwork"),
-        (harp_b_tower(False), "windwork"),
-        (harp_b_wheel(False), "windwork"),
-        (harp_b_tower(True), "windwork"),
-        (harp_b_wheel(True), "windwork"),
+    exports = [
+        ("wind_fleet", [(kite(), "windwork")], 4000),
+        ("wind_harp_a", [(harp_a_tower(False), "windwork"), (harp_a_wheel(False), "windwork")], 4000),
+        ("wind_harp_a_far", [(harp_a_tower(True), "windwork"), (harp_a_wheel(True), "windwork")], 4000),
+        ("wind_harp_b", [(harp_b_tower(False), "windwork"), (harp_b_wheel(False), "windwork")], 4000),
+        ("wind_harp_b_far", [(harp_b_tower(True), "windwork"), (harp_b_wheel(True), "windwork")], 4000),
+        ("ferry_cradle", [(ferry(), "windwork")], 1000),
     ]
-    for file, shapes, limit in (("wind_fleet", fleet_shapes, 9000), ("ferry_cradle", [(ferry(), "windwork")], 1000)):
+    for file, shapes, limit in exports:
         row = export(file, shapes, out)
         print(row["meshes"])
         assert sum(mesh["tris"] for mesh in row["meshes"].values()) <= limit
+        assert sum(mesh["draws"] for mesh in row["meshes"].values()) <= 2

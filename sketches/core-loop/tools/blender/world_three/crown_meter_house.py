@@ -52,18 +52,18 @@ def build():
     gbeam(base, "ash_beam", (0.0, 6.22, 3.50), (0.0, 7.10, 4.18), 0.24, w3.C_DECK)
     cbox(base, "cast_bronze", (0.62, 0.24, 0.48), (0.0, 6.94, 4.22), w3.C_BRONZE_DK, ch=0.02)
 
-    # Three lashed striped sailcloth walls (back -Z, left -X, right +X); +Z LONG SIDE COMPLETELY OPEN!
+    # Three lashed weathered linen/ochre sailcloth walls (back -Z, left -X, right +X); +Z LONG SIDE COMPLETELY OPEN!
     w3.canvas_sheet(base, "canvas", (-6.2, 0.32, -3.35), (6.2, 0.32, -3.35), (6.2, 6.08, -3.35), (-6.2, 6.08, -3.35),
-                    thick=0.16, sag=0.18, nx=8, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(0, 0, -1))
+                    thick=0.16, sag=0.18, nx=8, nz=4, stripe_v=None, color=w3.C_HD_CANVAS, sag_dir=(0, 0, -1))
     w3.canvas_sheet(base, "canvas", (-6.25, 0.32, -3.35), (-6.25, 0.32, 3.35), (-6.25, 6.08, 3.35), (-6.25, 6.08, -3.35),
-                    thick=0.16, sag=0.16, nx=6, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(-1, 0, 0))
+                    thick=0.16, sag=0.16, nx=6, nz=4, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(-1, 0, 0))
     w3.canvas_sheet(base, "canvas", (6.25, 0.32, 3.35), (6.25, 0.32, -3.35), (6.25, 6.08, -3.35), (6.25, 6.08, 3.35),
-                    thick=0.16, sag=0.16, nx=6, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(1, 0, 0))
-    # Pitched sailcloth roof planes with woven madder stripe & real overhanging thickness
+                    thick=0.16, sag=0.16, nx=6, nz=4, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(1, 0, 0))
+    # Pitched sailcloth roof planes with real overhanging thickness
     w3.canvas_sheet(base, "canvas", (-6.95, 6.32, -3.95), (6.95, 6.32, -3.95), (6.95, 9.62, 0.0), (-6.95, 9.62, 0.0),
-                    thick=0.22, sag=0.14, nx=8, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(0, -1, 0))
+                    thick=0.22, sag=0.14, nx=8, nz=4, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, -1, 0))
     w3.canvas_sheet(base, "canvas", (6.95, 6.32, 3.95), (-6.95, 6.32, 3.95), (-6.95, 9.62, 0.0), (6.95, 9.62, 0.0),
-                    thick=0.22, sag=0.14, nx=8, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(0, -1, 0))
+                    thick=0.22, sag=0.14, nx=8, nz=4, stripe_v=None, color=w3.C_HD_CANVAS, sag_dir=(0, -1, 0))
     # Bronze lightning ridge cap running full length along roof peak
     cbox(base, "cast_bronze", (13.8, 0.24, 0.42), (0.0, 9.78, 0.0), w3.C_BRONZE_DK, ch=0.03)
     # Bronze corner shackles + clerk's narrow ledger desk tucked flush against back wall (-Z)
