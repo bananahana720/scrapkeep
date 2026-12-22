@@ -9,6 +9,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const NextMorning := preload("res://src/ui/next_morning.gd")
 const MorningCard := preload("res://src/ui/morning_card.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const RunFacts := preload("res://src/core/run_facts.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -24,6 +25,7 @@ const T := preload("res://tests/support/t.gd")
 #      but the loop, which has the whole screen; the next run has a whole ball and its hud again.
 #   M10 after a death in a later park the first one is built behind the picture, while that park still stands
 #      in it. A press before it is there leaves the card moving and does not start the run.
+#   M11 the facts of the new run hold the morning, the last killer and its park.
 #   M8 the thing that did it is the nearest of its kind, and what is off screen has no loop.
 
 const DIR := "user://next_morning_test/"
@@ -111,6 +113,7 @@ func _run() -> void:
 	var profile = _game.ctx.profile
 	_t.eq("M1 a fresh save has no morning", LastDay.mornings(profile), 0)
 	_t.check("M2 and nothing is known of a day before", LastDay.last_killer(profile) == "" and LastDay.last_place(profile).is_empty())
+	_t.check("M11 nor told to the first run", RunFacts.of(_game.run).is_empty())
 	var first: String = _game.run.run_id
 	var spot: Vector3 = _game.player.ball_position()
 	await _die("chaser")
@@ -131,6 +134,8 @@ func _run() -> void:
 	print("TIMING last hit to rolling, left alone %.2f s" % alone)
 	_t.check("M3 left alone it rolls within 5 s", alone <= 5.0 and _game.flow.in_stage() and _game.run.run_id != first, "%.2f s" % alone)
 	_t.check("M4 and the world moves", not paused)
+	_t.check("M11 the next run knows the morning, what did it and in which park", RunFacts.happened(_game.run, "mornings=1")
+		and RunFacts.happened(_game.run, "last_killer=chaser") and RunFacts.happened(_game.run, "last_place=" + place["map"]), str(RunFacts.of(_game.run)))
 	_t.check("M9 and everything draws again", root.canvas_cull_mask == NextMorning.ALL_LAYERS)
 	_t.check("M9 the next run has a whole ball and its hud", not _game.presentation.ball_break.broken() and _shell().visible and _game.hud.visible)
 	await physics_frame

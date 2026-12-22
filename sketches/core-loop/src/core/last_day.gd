@@ -3,6 +3,8 @@ extends RefCounted
 # What a profile remembers of its days. A run is a day: when it is over, won or lost, it is the next
 # morning. Everything here reads an older or damaged save as "did not happen".
 
+const RunFacts := preload("res://src/core/run_facts.gd")
+
 const KEPT := 10
 
 
@@ -74,6 +76,21 @@ static func last_place(profile) -> Dictionary:
 # Where the ball broke in this park, oldest first.
 static func places(profile, map: String) -> Array:
 	return deaths(profile).filter(func(row): return row["map"] == map).map(func(row): return row["place"])
+
+
+# Gives a run that starts what came before it, so a line can ask for it. Nothing on the very first day. After a
+# day that was won they still name the last death there was.
+static func tell(profile, run) -> void:
+	var count := mornings(profile)
+	if count == 0:
+		return
+	RunFacts.note(run, "mornings", count)
+	var row := last_hit(profile)
+	if row.is_empty():
+		return
+	for fact: Array in [["last_killer", row["by"]], ["last_place", row["map"]]]:
+		if fact[1] != "":
+			RunFacts.note(run, fact[0], fact[1])
 
 
 static func _doc(profile) -> Dictionary:

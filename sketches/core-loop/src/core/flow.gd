@@ -517,6 +517,7 @@ func _begin_run(chosen: Resource, keep_kit := false) -> void:
 	ctx.run.route_seed = int(ctx.tuning.base("route_seed")) if ctx.tuning != null else 0
 	var previous := -1 if ctx.run.run_id.is_empty() else posmod(ParkDefs.rotation_seed(ctx.run), 2)
 	ctx.run.begin(chosen)
+	LastDay.tell(ctx.profile, ctx.run)
 	ctx.lamps.begin()
 	if ctx.stages == ParkDefs and not _is_bot():
 		ParkDefs.rotate_opening(ctx.run, previous)

@@ -117,7 +117,8 @@ func mend() -> void:
 
 
 func _blow_from() -> Vector3:
-	var blow: Dictionary = _ctx.spawner.last_player_hit if _ctx.spawner != null else {}
+	var last = _ctx.spawner.get("last_player_hit") if _ctx.spawner != null else null
+	var blow: Dictionary = last if last is Dictionary else {}
 	return blow["from"] if blow.get("from") is Vector3 else Vector3.INF
 
 
