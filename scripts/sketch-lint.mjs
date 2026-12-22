@@ -2387,6 +2387,36 @@ export function lintL39(file, rel, text) {
     );
 }
 
+export function lintL50(file, rel, text) {
+  if (rel === "src/core/background_loads.gd" || !text.includes("background_loads.gd")) return [];
+  const names = [
+    ...text.matchAll(
+      /\b(\w+)\s*:?=\s*(?:preload|load)\("res:\/\/src\/core\/background_loads\.gd"\)/g,
+    ),
+  ]
+    .map((match) => match[1])
+    .join("|");
+  if (!names) return [];
+  const code = maskGdStringsAndComments(text);
+  if (new RegExp(`\\b(?:${names})\\.request\\(`).test(code)) return [];
+  const leave = new RegExp(`\\b(?:${names})\\.(?:take|drop)\\(`);
+  return code
+    .split("\n")
+    .flatMap((line, i) =>
+      leave.test(line)
+        ? [
+            finding(
+              "L50",
+              file,
+              i + 1,
+              "takes or drops a background load this file never asked for, so another owner loses it and may freeze loading it again. Call request() for the path here first",
+              { unconditional: true },
+            ),
+          ]
+        : [],
+    );
+}
+
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
 
@@ -2522,6 +2552,7 @@ export function lintSketch(sketch) {
     findings.push(...lintL30(file.path, rel, file.text));
     findings.push(...lintL38(file.path, rel, file.text));
     findings.push(...lintL39(file.path, rel, file.text));
+    findings.push(...lintL50(file.path, rel, file.text));
   }
   if (sketch === "core-loop") {
     for (const file of sources(path.join(directory, "assets"), new Set([".import"])))

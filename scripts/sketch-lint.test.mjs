@@ -53,6 +53,7 @@ import {
   lintL31,
   lintL38,
   lintL39,
+  lintL50,
   lintSketch,
   loadCanonicalIds,
   parseBatchDriverRefs,
@@ -2309,4 +2310,11 @@ test("L38 rejects a planted stop, including an extra call inside a launcher", ()
     [3, 7],
   );
   assert.match(hits[1].message, /add_external_accel.*DamageRule\.shove/);
+});
+
+test("L50 rejects taking a background load the file never asked for", () => {
+  const head = 'const Loads := preload("res://src/core/background_loads.gd")\n';
+  const found = (body) => lintL50("a.gd", "src/a.gd", head + body);
+  assert.equal(found("func f():\n\tLoads.take(PATH)\n\tLoads.drop(PATH)\n").length, 2);
+  assert.deepEqual(found("func f():\n\tLoads.request(PATH)\n\tLoads.take(PATH)\n"), []);
 });
