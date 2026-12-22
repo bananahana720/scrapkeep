@@ -872,7 +872,7 @@ func _delegated_to_grapple_sluice(id: String) -> bool:
 	return not (sv.valve_of(id) as Dictionary).is_empty()
 
 
-func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false) -> Array:
+func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false, held := Vector3.ZERO) -> Array:
 	_last_ball = ball
 	var facts := []
 	if not _pending_facts.is_empty():
@@ -996,7 +996,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 	for t in tubes:
 		if _tube_ball.is_finite() and t["tube"].leaves(_tube_ball, ball):
 			facts.append({"kind": "off_water"})
-		var push: Vector3 = t["tube"].push(ball, velocity)
+		var push: Vector3 = t["tube"].push(ball, velocity) + t["tube"].steer(ball, velocity, held)
 		if push != Vector3.ZERO:
 			facts.append({"kind": "water", "accel": push})
 		if t["tube"].has_lens(ball):

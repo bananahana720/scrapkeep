@@ -94,7 +94,7 @@ func _arrive(change: Dictionary, speeds: Array, lanes: Array) -> Array:
 		await physics_frame
 		for ride in rides.filter(func(r): return r.in_s < 0.0):
 			var at: Vector3 = ride.ball.ball_position()
-			ride.ball.add_external_accel(tube.push(at, ride.ball.state.velocity))
+			ride.ball.add_external_accel(tube.push(at, ride.ball.state.velocity) + tube.steer(at, ride.ball.state.velocity, ride.ball.held_heading()))
 			if tube.course.locate(at).x > 0.0 and tube.contains(at):
 				ride.in_s = float(k) / hz
 				ride.ball.queue_free()

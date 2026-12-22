@@ -54,6 +54,9 @@ const APRON_SINK := 0.3
 const PUSH := 16.0
 const PUSH_UNTIL := 0.5
 const PUSH_REACH := 1.6
+const STEER := 44.0
+const STEER_UNTIL := 22.0
+const CRUISE := 14.0
 const LENS_INSET := 0.7
 const LENS_CALM := 0.4
 const SIDE_COUNTS := 0.35
@@ -596,16 +599,40 @@ func leaves(from: Vector3, to: Vector3) -> bool:
 # What the water adds to a ball that rests or creeps on it. It never slows a ball, and a ball
 # that climbs against the water only feels the wall.
 func push(ball: Vector3, velocity: Vector3) -> Vector3:
-	if not course.contains(ball):
+	if not _at_wall(ball):
 		return Vector3.ZERO
-	var at := course.locate(ball)
-	var size := course.half(at.x)
-	if (1.0 - Vector2(at.y / size.x, at.z / size.y).length()) * minf(size.x, size.y) > PUSH_REACH:
-		return Vector3.ZERO
-	var way := course.frame(at.x).basis.z
+	var way := course.frame(course.locate(ball).x).basis.z
 	var along := velocity.dot(way)
 	var want := course.water * PUSH_UNTIL
 	return way * PUSH * (1.0 - maxf(along, 0.0) / want) if along > -1.0 and along < want else Vector3.ZERO
+
+
+# Lets a player carve round the bore: holding to one side runs the ball up that wall and on over the
+# top. A ball's own drive fades once it is faster than its cruise. On open ground it soon slows down and
+# turns again, but in here the water keeps it fast, and a steep wall takes a level push for nothing.
+# `held` is the level way the player holds, up to length 1. It adds nothing without a held key, nothing along the tube,
+# and nothing to a ball that already goes round at STEER_UNTIL.
+func steer(ball: Vector3, velocity: Vector3, held: Vector3) -> Vector3:
+	if held == Vector3.ZERO or not _at_wall(ball):
+		return Vector3.ZERO
+	var at := course.locate(ball)
+	var f := course.frame(at.x)
+	var hold := held.dot(f.basis.x)
+	var size := course.half(at.x)
+	var q := atan2(at.y / size.x, -at.z / size.y)
+	var round := (f.basis * Basis(Vector3.BACK, course.twist(at.x)) * Vector3(cos(q) * size.x, sin(q) * size.y, 0.0)).normalized()
+	var wants := clampf(1.0 - velocity.dot(round) * signf(hold) / STEER_UNTIL, 0.0, 1.0)
+	# What the ball's own drive still does here: all of it on the floor, none on an upright wall.
+	var has := clampf(1.0 - velocity.dot(held) / CRUISE, 0.0, 1.0) * absf(round.dot(f.basis.x))
+	return round * hold * STEER * maxf(wants - has, 0.0)
+
+
+func _at_wall(ball: Vector3) -> bool:
+	if not course.contains(ball):
+		return false
+	var at := course.locate(ball)
+	var size := course.half(at.x)
+	return (1.0 - Vector2(at.y / size.x, at.z / size.y).length()) * minf(size.x, size.y) <= PUSH_REACH
 
 
 # How far down the tube a point is, 0 at the mouth and 1 at the lip.

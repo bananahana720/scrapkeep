@@ -292,6 +292,11 @@ func drive_heading() -> Vector3:
 	return Rules.wish_direction(intent, drive_basis, state)
 
 
+# The level way the player holds, whatever the ball rolls on: up to length 1, zero with no key held.
+func held_heading() -> Vector3:
+	return Vector3(drive_basis.x.x, 0.0, drive_basis.x.z) * intent.move.x - Vector3(drive_basis.z.x, 0.0, drive_basis.z.z) * intent.move.y
+
+
 func add_external_accel(accel: Vector3) -> void:
 	if _frozen:
 		return

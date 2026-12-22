@@ -3,10 +3,12 @@ extends SceneTree
 
 # The tray high on the wall of the Sinkhole's corkscrew (src/world/tube_find.gd). Rules:
 # - a ball that only rolls through never has what lies in it in its picture, and never takes it
-# - a ball that steers up the wall from the mouth sees it before it takes it, and takes it once
+# - a ball that holds W and A from the mouth on carves up the wall. Without ever aiming half of
+#   them reach it, all who do have seen it before, and nobody takes it twice
 # - it slows nobody, and it is back for the next visit
 # - the park pays one rare part for it
-# Plant: without its rims the thing in the tray is in the picture of a ball that only rolls through.
+# Plants: without its rims the thing in the tray is in the picture of a ball that only rolls through. Without
+# the tube's help in steering, holding W and A takes a fast ball nowhere near it.
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -21,7 +23,7 @@ const Events := preload("res://src/core/game_events.gd")
 const Chase := preload("res://src/movement/chase_camera.gd")
 
 const START_Z := -340.0
-const CLIMB := Vector2(-60.0, 0.0)
+const CLIMB := Vector2(-30.0, 80.0)
 const SEEN_S := 0.15
 const IN_VIEW_M := 45.0
 const GEM_HALF := 0.35
@@ -33,6 +35,7 @@ class Rider extends Node:
 	var tube: WaterTube
 	var find: TubeFind
 	var climbs := false
+	var helped := true
 	var seen_s := 0.0
 	var bare_s := 0.0
 	var seen_first := false
@@ -52,8 +55,10 @@ class Rider extends Node:
 	func roll(delta: float) -> void:
 		var at: Vector3 = ball.ball_position()
 		var s := tube.course.locate(at).x
-		ball.source.hold = {"move": Vector2(-1, 0) if climbs and s > CLIMB.x and s < CLIMB.y else Vector2(0, 1)}
+		ball.source.hold = {"move": Vector2(-0.7, 0.7) if climbs and s > CLIMB.x and s < CLIMB.y else Vector2(0, 1)}
 		ball.add_external_accel(tube.push(at, ball.state.velocity))
+		if helped:
+			ball.add_external_accel(tube.steer(at, ball.state.velocity, ball.held_heading()))
 		if find.step(at, ball.state.velocity, delta):
 			takes += 1
 			seen_first = seen_s > 0.0
@@ -100,10 +105,14 @@ func _run() -> void:
 	t.check("a ball that only rolls through never sees it", rolls.all(func(r): return r.seen_s == 0.0), str(rolls.map(_line)))
 	t.check("and never takes it", rolls.all(func(r): return r.takes == 0), str(rolls.map(_line)))
 	t.check("plant: with no rims it would be in the picture", rolls.any(func(r): return r.bare_s > SEEN_S), str(rolls.map(_line)))
-	var climbs := await _ride(tube, [[5.0, 36.0], [7.0, 36.0]], true)
-	t.check("a ball that climbs the wall sees it first", climbs.all(func(r): return r.seen_first and r.seen_s >= SEEN_S), str(climbs.map(_line)))
-	t.check("and takes it once", climbs.all(func(r): return r.takes == 1), str(climbs.map(_line)))
+	var climbs := await _ride(tube, [[-9.0, 28.0], [-3.0, 28.0], [0.0, 28.0], [3.0, 28.0], [9.0, 28.0], [-9.0, 36.0], [-3.0, 36.0], [0.0, 36.0], [3.0, 36.0], [9.0, 36.0]], true)
+	var took := climbs.filter(func(r): return r.takes > 0)
+	t.check("half the balls that only hold two keys reach it", took.size() * 2 >= climbs.size(), str(climbs.map(_line)))
+	t.check("they see it first", took.all(func(r): return r.seen_first and r.seen_s >= SEEN_S), str(climbs.map(_line)))
+	t.check("and take it once", climbs.all(func(r): return r.takes <= 1), str(climbs.map(_line)))
 	t.check("and rolls on", climbs.all(func(r): return r.slowest > 20.0), str(climbs.map(_line)))
+	var alone := await _ride(tube, [[-3.0, 28.0], [3.0, 28.0], [0.0, 36.0]], true, false)
+	t.check("plant: with no help in steering nobody gets there", alone.all(func(r): return r.takes == 0), str(alone.map(_line)))
 	var find: TubeFind = tube.get_node("Find")
 	find.step(find.place(), Vector3.ZERO, 0.0)
 	t.check("nothing is left where it was", tube.takes(find.place(), Vector3.ZERO, 0.0).is_empty())
@@ -113,7 +122,7 @@ func _run() -> void:
 
 
 # Every ball has its own tray, so one never takes another's.
-func _ride(tube: WaterTube, starts: Array, climbs: bool) -> Array:
+func _ride(tube: WaterTube, starts: Array, climbs: bool, helped := true) -> Array:
 	var riders := []
 	for start in starts:
 		var events := Events.new()
@@ -135,6 +144,7 @@ func _ride(tube: WaterTube, starts: Array, climbs: bool) -> Array:
 		r.lens.snap(Vector3.BACK, -0.30)
 		r.tube = tube
 		r.climbs = climbs
+		r.helped = helped
 		r.find = TubeFind.new()
 		world.add_child(r.find)
 		var row: Dictionary = tube.spec["find"]
