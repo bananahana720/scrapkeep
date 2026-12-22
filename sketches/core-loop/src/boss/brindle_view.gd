@@ -5,7 +5,7 @@ const CHASSIS := AABB(Vector3(-5.1, -1.0, -7.6), Vector3(10.2, 7.0, 15.2))
 const CLOSE_UP := 5.5
 # Metres over the rim's lip, and how low in the picture the ball may sink to get there.
 const LIP_ROOM := 0.35
-const LIP_LOW := 0.8
+const LIP_LOW := 0.48
 # The lens counts as outside the bowl past the first radius, and inside again below the second.
 const OUT_AT := 59.9
 const IN_AT := 59.5
@@ -34,6 +34,8 @@ func bind(arena, player, ship: Node3D) -> void:
 	_flat = curve.flat
 	_rise = curve.rise
 	_show_ground(_flat, _rise)
+	var lip: Vector3 = arena.global_position + Vector3.UP * arena.surface_height(arena.BANK_R)
+	RenderingServer.global_shader_parameter_set(&"bowl_rim", Vector4(lip.x, lip.y, lip.z, arena.BANK_R))
 	for child in arena.get_children():
 		if child is MeshInstance3D and child.get_meta("bowl_surface", "") in ["Ramp", "Kicker", "Mast", "Crossbar"]:
 			guard(child)
@@ -49,6 +51,7 @@ func bind(arena, player, ship: Node3D) -> void:
 
 func _exit_tree() -> void:
 	_show_ground(Vector4.ZERO, 0.0)
+	RenderingServer.global_shader_parameter_set(&"bowl_rim", Vector4.ZERO)
 
 
 # The see-through hole around the ball opens masts, ramps and hulls. It never opens the bowl itself.

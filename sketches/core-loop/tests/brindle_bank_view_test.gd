@@ -4,6 +4,7 @@ extends SceneTree
 # PLANT --plant-flat-curve -> [the shader's bowl is the bowl the ball rides on]
 # PLANT --plant-sunk-lens -> [the lens stays above the bank]
 # PLANT --plant-shut-lip -> [the bank never hides a ball at the rim]
+# PLANT --plant-blind-deck -> [everything behind the rim opens for a lens out there]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -43,6 +44,7 @@ func _run() -> void:
 	_t.check("the shader's bowl is the bowl the ball rides on", off < 0.05, "worst %.3f m" % off)
 	_lens(boss)
 	_rim(boss)
+	_beyond(boss)
 	_game.free()
 	quit(_t.verdict())
 
@@ -108,3 +110,59 @@ func _rim(boss) -> void:
 	view.clear_view(lens, arena.point_at(2.0, 34.0, 1.05))
 	_t.check("the bank is whole again once the lens is back inside", not view.looking_in(), "")
 	lens.free()
+
+
+# A lens outside the rim may stand below the yard deck or behind a stand. Whatever cuts its line to the
+# ball there has to wear the shared see-through paint, or the picture goes black.
+func _beyond(boss) -> void:
+	var arena = boss.arena
+	var deck: Node = arena.get_node_or_null("ArenaBowlDress/FleetYard/YardDeck")
+	if T.plant_active("--plant-blind-deck") and deck != null:
+		for i in deck.mesh.get_surface_count():
+			deck.set_surface_override_material(i, StandardMaterial3D.new())
+	var near := []
+	for part: MeshInstance3D in arena.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh == null or not part.is_visible_in_tree() or boss.ship.is_ancestor_of(part):
+			continue
+		var box: AABB = arena.global_transform.affine_inverse() * part.global_transform * part.get_aabb()
+		if box.end.y > arena.BANK_H:
+			near.append({"part": part, "tris": part.mesh.generate_triangle_mesh(), "to": part.global_transform.affine_inverse(), "opens": _opens(part)})
+	var view = boss.works.get_node("Sightline")
+	var lens := Camera3D.new()
+	lens.fov = 65.0
+	root.add_child(lens)
+	var views := 0
+	var under := 0
+	var blind := {}
+	for degrees in range(0, 360, 10):
+		var angle := deg_to_rad(degrees)
+		var out: Vector3 = arena.dir(angle)
+		for lift in [1.05, 3.0, 5.0]:
+			var ball: Vector3 = arena.point_at(angle, 58.8, lift)
+			for turn in [-45.0, 0.0, 45.0]:
+				for pitch in [-22.0, -8.0, 0.0, 12.0]:
+					lens.global_basis = Basis.from_euler(Vector3(deg_to_rad(pitch), atan2(out.x, out.z) + deg_to_rad(turn), 0.0))
+					lens.global_position = ball + lens.global_basis.z * 8.5
+					view.clear_view(lens, ball)
+					if arena.radius_of(lens.global_position) < arena.BANK_R:
+						continue
+					views += 1
+					var crossed := false
+					for row in near:
+						if row.tris.intersect_segment(row.to * lens.global_position, row.to * ball.lerp(lens.global_position, 0.15)).is_empty():
+							continue
+						crossed = crossed or row.part == deck
+						if not row.opens:
+							blind[String(row.part.name)] = blind.get(String(row.part.name), 0) + 1
+					under += int(crossed)
+	_t.check("everything behind the rim opens for a lens out there", blind.is_empty() and under > 0,
+		"%d views, %d through the deck, blind: %s" % [views, under, blind])
+	lens.free()
+
+
+func _opens(part: MeshInstance3D) -> bool:
+	for i in part.mesh.get_surface_count():
+		var paint := part.get_active_material(i) as ShaderMaterial
+		if paint == null or not "chase_clearance" in paint.shader.code:
+			return false
+	return true
