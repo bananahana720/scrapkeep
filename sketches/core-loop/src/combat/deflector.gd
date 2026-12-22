@@ -18,6 +18,7 @@ var _window := 0.0
 var _rebound_v := Vector3.ZERO
 var _dish: Node3D
 var _wall: MeshInstance3D
+var _shield: int
 var _body: MeshInstance3D
 var _wall_full := Transform3D.IDENTITY
 var _wall_rest := Transform3D.IDENTITY
@@ -59,6 +60,7 @@ func _build_tool() -> void:
 	_dish.add_child(_wall)
 	_wall_full = parts["wall_transform"]
 	_build_rim(parts["wall"])
+	_shield = preload("res://src/combat/enemy_footprint.gd").box(self, Vector3.ZERO, Vector3(3.38, 2.2, 0.44))
 	_wall_rest = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-42.0), deg_to_rad(35.0), deg_to_rad(-12.0))),
 		_wall_full.origin + Vector3(0.6, 0.55, -0.15))
 	_pose()
@@ -80,10 +82,16 @@ func _pose() -> void:
 		elif phase == Phase.LIVE:
 			progress = 1.0
 	var travel := smoothstep(0.0, 1.0, progress)
-	_wall.transform = _wall_rest.interpolate_with(_wall_full, travel)
+	_set_wall(_wall_rest.interpolate_with(_wall_full, travel))
 	_body.transform = Transform3D(Basis.from_scale(Vector3(1.0, lerpf(1.0, 0.85, travel), 1.0)),
 		Vector3(0.0, -0.165 * travel, 0.0))
 	_paint_rim()
+
+
+func _set_wall(pose: Transform3D) -> void:
+	if not _wall.transform.is_equal_approx(pose):
+		_wall.transform = pose
+		shape_owner_set_transform(_shield, pose)
 
 
 func vault_open() -> bool:
@@ -204,7 +212,7 @@ func reset_for_pool() -> void:
 	if holds != null and is_instance_valid(holds) and holds.ctx != null and holds.ctx.events.jumped.is_connected(_on_jumped):
 		holds.ctx.events.jumped.disconnect(_on_jumped)
 	if is_instance_valid(_wall):
-		_wall.transform = _wall_rest
+		_set_wall(_wall_rest)
 	if is_instance_valid(_body):
 		_body.transform = Transform3D.IDENTITY
 	super.reset_for_pool()
@@ -215,7 +223,7 @@ func _exit_tree() -> void:
 		_rim.free()
 	# A death clip can take the pivot and both meshes before this enemy exits.
 	if is_instance_valid(_wall) and is_ancestor_of(_wall):
-		_wall.transform = _wall_rest
+		_set_wall(_wall_rest)
 		_body.transform = Transform3D.IDENTITY
 	if holds != null and is_instance_valid(holds) and holds.ctx.events.jumped.is_connected(_on_jumped):
 		holds.ctx.events.jumped.disconnect(_on_jumped)
