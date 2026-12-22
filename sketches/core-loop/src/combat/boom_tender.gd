@@ -33,7 +33,7 @@ const PRIMARY_WARN := 1.1
 const PRIMARY_LIVE := SWEEP + PIN
 
 const BUOY_MIN_POPS := 2
-const BUOY_WARN := 0.9
+const BUOY_WARN := TelegraphRecord.SHORT_WARN
 const BUOY_FLIGHT := 0.85
 const BUOY_RETURN_S := 0.35
 const BUOY_RANGE := 16.0

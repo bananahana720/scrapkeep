@@ -14,7 +14,7 @@ const RIDE_TIER := SpeedTier.FAST
 const HP := 45.0
 
 const PRIMARY_WARN := 1.0
-const DOUBLE_SNAP_WARN := 0.9
+const DOUBLE_SNAP_WARN := TelegraphRecord.SHORT_WARN
 const DOUBLE_SNAP_LEAD := 0.55
 const DOUBLE_SNAP_JUMP_GRACE := 0.25
 const DOUBLE_SNAP_RIDE_UP := 15.0

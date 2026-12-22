@@ -1,6 +1,6 @@
 extends SceneTree
 
-# W47-E3 ramp_flipper secondary: Catapult Double-Snap (0.65 s double-ratchet steeper kicker when
+# W47-E3 ramp_flipper secondary: Catapult Double-Snap (double-ratchet steeper kicker when
 # approaching >= FAST) -> Jump on double-snap = +12 m/s forward boost + instant Blazing tier.
 # Verifies tell floor >= 0.60 s, Palette.HAZARD, AttackBudget + 0.2 s gap, ruling cu (FAST ball
 # never held/stopped), Sonic Turbo-Ramp payoff, and clean reset after attack end.
@@ -11,6 +11,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const RampFlipper := preload("res://src/combat/ramp_flipper.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const T := preload("res://tests/support/t.gd")
 
 var game
@@ -69,7 +70,7 @@ func _run() -> void:
 
 	# 1. Tell floor invariant >= 0.60 s.
 	t.check("Catapult Double-Snap warn >= 0.60 s", RampFlipper.DOUBLE_SNAP_WARN >= 0.60, str(RampFlipper.DOUBLE_SNAP_WARN))
-	t.near("Catapult Double-Snap warn is 0.65 s", RampFlipper.DOUBLE_SNAP_WARN, 0.65, 0.001)
+	t.near("Catapult Double-Snap warns as long as any park machine's shortest mark", RampFlipper.DOUBLE_SNAP_WARN, TelegraphRecord.SHORT_WARN, 0.001)
 
 	# 2. Slow/parked ball triggers primary 1.0 s warn, not double-snap.
 	_clear()
@@ -81,7 +82,7 @@ func _run() -> void:
 	t.near("primary warn stays 1.0 s", primary.warn_seconds, 1.0, 0.001)
 	primary.free()
 
-	# 3. Approaching >= FAST ball triggers Catapult Double-Snap with 0.65 s HAZARD ring and obeys AttackBudget.
+	# 3. Approaching >= FAST ball triggers Catapult Double-Snap with a HAZARD ring and obeys AttackBudget.
 	_clear()
 	var cruise: float = player.tuning.f("cruise")
 	var fast_speed := cruise * SpeedTier.MULTIPLES[SpeedTier.FAST] + 1.5
@@ -100,7 +101,7 @@ func _run() -> void:
 	unit._warn(player.ball_position() - unit.global_position)
 	var ring: Node3D = unit.telegraph()
 	t.eq("approaching FAST ball triggers Catapult Double-Snap", [unit.double_snaps, unit._double_snap], [1, true])
-	t.near("double-snap warn_seconds is 0.65 s", unit.warn_seconds, 0.65, 0.001)
+	t.near("the double-snap mark runs its own warning", unit.warn_seconds, RampFlipper.DOUBLE_SNAP_WARN, 0.001)
 	t.check("double-snap telegraph is Palette.HAZARD", ring != null and ring.color.is_equal_approx(Palette.HAZARD))
 
 	# 4. Double-ratchet pose increases steeply in two steps during WARN and snaps on LIVE.

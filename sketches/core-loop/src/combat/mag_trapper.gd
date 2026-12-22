@@ -11,7 +11,7 @@ const RATING_PER_THREAT := 0.4
 const HP := 50.0
 
 const BASE_LIVE_SECONDS := 3.0
-const REPULSE_WARN := 0.9
+const REPULSE_WARN := TelegraphRecord.SHORT_WARN
 const REPULSE_RADIUS := 6.0
 const REPULSE_REACH := 2.4
 const REPULSE_DAMAGE := 12.0
