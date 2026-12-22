@@ -52,6 +52,7 @@ func build(tile_x: int, tile_z: int, fineness: int, skirt: bool) -> bool:
 	if quads.is_empty():
 		return false
 	_place_points()
+	_hold_near_ground()
 	_make_faces(quads, skirt)
 	return not faces.is_empty()
 
@@ -238,6 +239,20 @@ func _place_points() -> void:
 		points[id] = at.clamp(low - spare, low + Vector3.ONE * LATTICE_M + spare) if at.distance_to(middle) < LATTICE_M * 1.5 else middle
 	_planes.clear()
 	_cell_ids.clear()
+
+
+# At a kink of the ground the shape's own measure of distance is off. Where a ball can be, no point may be.
+func _hold_near_ground() -> void:
+	const MOST_M := CliffShape.TIGHT_M + 0.04
+	for id in points.size():
+		var at := points[id]
+		shape.stand_at(at.x, at.z)
+		if at.y > shape.floor_y + CliffShape.TIGHT_TOP_M + 0.5 or absf(at.y - shape.h) < MOST_M * shape.steepness:
+			continue
+		var on := shape.on_ground(at)
+		var far := on.distance_to(at)
+		if far > MOST_M:
+			points[id] = on + (at - on) * (MOST_M / far)
 
 
 func _make_faces(quads: PackedInt32Array, skirt: bool) -> void:

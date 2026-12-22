@@ -60,6 +60,8 @@ func _measure(ground: CliffShape.Ground, tiles: Array, places: PackedVector3Arra
 			shape.stand_at(at.x, at.z)
 			if at.y > shape.floor_y + BALL_TOP_M or shape.hem < 1.0:
 				continue
+			if _is_buried(ground.heights, at):
+				continue
 			out.points += 1
 			at.x += push
 			var gap := absf(at.y - shape.h) / shape.steepness if push == 0.0 else INF
@@ -71,6 +73,17 @@ func _measure(ground: CliffShape.Ground, tiles: Array, places: PackedVector3Arra
 				out.worst = gap
 				out.at = at
 	return out
+
+
+# The wall runs on a little below the floor it stands on. Nobody sees it there.
+func _is_buried(heights: PackedFloat32Array, at: Vector3) -> bool:
+	var i := roundi((at.x + CliffShape.HALF) / CliffShape.STEP)
+	var j := roundi((at.z + CliffShape.HALF) / CliffShape.STEP)
+	for dj in range(-1, 2):
+		for di in range(-1, 2):
+			if heights[clampi(j + dj, 0, CliffShape.SIDE - 1) * CliffShape.SIDE + clampi(i + di, 0, CliffShape.SIDE - 1)] < at.y:
+				return false
+	return true
 
 
 # Metres to the nearest of the collider's triangles around this point.

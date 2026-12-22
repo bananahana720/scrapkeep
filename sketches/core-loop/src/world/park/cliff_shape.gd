@@ -106,7 +106,9 @@ class Ground extends RefCounted:
 					+ from[k - SIDE - 1] + from[k - SIDE + 1] + from[k + SIDE - 1] + from[k + SIDE + 1]) / 16.0
 		return out
 
-	# The floor a wall stands on, carried up the wall from its lowest neighbour.
+	# The floor a wall stands on, carried up the wall along its steepest way down. A
+	# point with no steep way down stands on the floor itself, so a floor that slopes
+	# along the wall keeps its own height at every step.
 	func _find_foot(steep: PackedByteArray) -> void:
 		foot = heights.duplicate()
 		var order: Array[Vector2] = []
@@ -118,14 +120,15 @@ class Ground extends RefCounted:
 			var k := int(entry.y)
 			var i := k % SIDE
 			var j := k / SIDE
-			var low := heights[k]
+			var fall := STEEP * 0.7 * STEP
 			for dj in range(-1, 2):
 				for di in range(-1, 2):
 					if i + di < 0 or i + di >= SIDE or j + dj < 0 or j + dj >= SIDE:
 						continue
 					var at := k + dj * SIDE + di
-					if heights[at] < low:
-						low = heights[at]
+					var drop := (heights[k] - heights[at]) * (0.7071 if di != 0 and dj != 0 else 1.0)
+					if drop > fall:
+						fall = drop
 						foot[k] = foot[at]
 
 
@@ -302,6 +305,37 @@ func _dip(at_x: float, at_z: float) -> float:
 func reach_at(y: float) -> float:
 	var loose := smoothstep(TIGHT_TOP_M, LOOSE_TOP_M, y - floor_y)
 	return lerpf(TIGHT_M, _reach, loose) * clampf((hem - 1.0) / (ON_WALL - 1), 0.0, 1.0)
+
+
+# The point of the solid ground nearest to this one, looked for one cell around.
+func on_ground(at: Vector3) -> Vector3:
+	var i := int((at.x + HALF) / STEP)
+	var j := int((at.z + HALF) / STEP)
+	var best := at
+	var far := INF
+	for cj in range(maxi(j - 1, 0), mini(j + 2, SIDE - 1)):
+		for ci in range(maxi(i - 1, 0), mini(i + 2, SIDE - 1)):
+			var k := cj * SIDE + ci
+			var ax := ci * STEP - HALF
+			var az := cj * STEP - HALF
+			var b := Vector3(ax + STEP, _heights[k + 1], az)
+			var c := Vector3(ax, _heights[k + SIDE], az + STEP)
+			for corner: Vector3 in [Vector3(ax, _heights[k], az), Vector3(ax + STEP, _heights[k + SIDE + 1], az + STEP)]:
+				var n := (b - corner).cross(c - corner).normalized()
+				var on := at - n * n.dot(at - corner)
+				var u := absf(on.x - corner.x) / STEP
+				var v := absf(on.z - corner.z) / STEP
+				var inward := signf(b.x + c.x - 2.0 * corner.x)
+				if u + v > 1.0 or (on.x - corner.x) * inward < 0.0 or (on.z - corner.z) * inward < 0.0:
+					on = Geometry3D.get_closest_point_to_segment(at, corner, b)
+					for other: Vector3 in [Geometry3D.get_closest_point_to_segment(at, b, c), Geometry3D.get_closest_point_to_segment(at, c, corner)]:
+						if other.distance_squared_to(at) < on.distance_squared_to(at):
+							on = other
+				var d := on.distance_squared_to(at)
+				if d < far:
+					far = d
+					best = on
+	return best
 
 
 # Metres outside the drawn rock, below zero inside. Leaves bed, part and the joint
