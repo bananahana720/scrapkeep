@@ -19,11 +19,11 @@ Surface basalt_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	WorldScan block = world_stone(world_beds.z, q, dx, dy, w, 4.7, scale + 0.5);
 	lava.ah.rgb *= vec3(1.54, 1.74, 2.10);
 	block.ah.rgb *= vec3(2.93, 3.77, 4.88);
-	WorldScan stone = world_blend(lava, block, upright + 0.36 * scale);
+	WorldScan face_rock = world_blend(lava, block, upright + 0.36 * scale);
 	// A long, uneven lip of oxidised lava runs across the smoother tube walls.
 	float wash = world_patch(vec2(flow.x * 0.08, -q.y * 1.1));
 	float iron = smoothstep(0.42, 0.86, wash + 0.31 * scale) * (1.0 - upright) * smoothstep(-0.25, 0.25, facet.y);
-	stone.ah.rgb *= mix(vec3(0.94, 0.97, 1.04), vec3(1.72, 1.27, 0.88), iron);
+	face_rock.ah.rgb *= mix(vec3(0.94, 0.97, 1.04), vec3(1.72, 1.27, 0.88), iron);
 	if (wall > 0.0) {
 		bool across = abs(facet.x) > abs(facet.z);
 		float run = across ? p.z : p.x;
@@ -37,18 +37,18 @@ Surface basalt_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 		float group = (x + 2.7 * fold + 0.65 * scale + 2.1 * shear + 6.4 * world_patch(vec2(x / 15.0, 0.0))) / 13.8;
 		float shaft = floor(group);
 		float mass = world_grain(vec2(shaft, 13.7));
-		float crown = p.y + 3.6 * scale + 9.1 * fold + 4.6 * shear + 1.32 * (stone.ah.a - 0.5);
+		float crown = p.y + 3.6 * scale + 9.1 * fold + 4.6 * shear + 1.32 * (face_rock.ah.a - 0.5);
 		float ledge = (crown + 24.0 * mass) / (12.0 + 21.0 * mass);
-		float relief = world_grain(vec2(shaft, floor(ledge)));
-		float bay = smoothstep(0.6, 0.87, relief + 0.27 * (shear - 0.5));
+		float bulge = world_grain(vec2(shaft, floor(ledge)));
+		float bay = smoothstep(0.6, 0.87, bulge + 0.27 * (shear - 0.5));
 		float height = mix(0.5, 3.0, mass) * (1.0 - 0.82 * bay);
 		float side = fract(group) - 0.5;
 		float lip = (0.5 - abs(side)) * 13.8;
-		float turn = (1.0 - smoothstep(0.11, height + pixel, lip)) * (0.12 + 0.81 * relief);
+		float turn = (1.0 - smoothstep(0.11, height + pixel, lip)) * (0.12 + 0.81 * bulge);
 		float top = 1.0 - smoothstep(0.0, 0.061, fract(-ledge));
 		vec3 axis = across ? WORLD_Z : WORLD_X;
-		stone.slope += wall * (axis * sign(side) * turn * 0.89 + WORLD_Y * top * 0.9);
-		stone.ah.rgb *= mix(1.0, (0.79 + 0.18 * height + 0.28 * top) * (1.0 - 0.40 * bay - 0.30 * turn), wall);
+		face_rock.slope += wall * (axis * sign(side) * turn * 0.89 + WORLD_Y * top * 0.9);
+		face_rock.ah.rgb *= mix(1.0, (0.79 + 0.18 * height + 0.28 * top) * (1.0 - 0.40 * bay - 0.30 * turn), wall);
 		float col = (x + 0.47 * fold + 0.13 * scale + 1.16 * world_patch(vec2(x / 3.8, 0.0))) / world_column_m;
 		float key = world_grain(vec2(floor(col), 0.27));
 		float edge = fract(col) - 0.5;
@@ -56,15 +56,15 @@ Surface basalt_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 		float joint = (0.5 - abs(edge)) * world_column_m;
 		float split = (p.y + 0.22 * scale) / (2.4 + key * 4.7) + key;
 		float end = abs(fract(split + 0.5) - 0.5) * (2.4 + key * 4.7);
-		float shade = 1.0 - smoothstep(0.014, 0.083 + pixel, min(joint, end));
+		float gloom = 1.0 - smoothstep(0.014, 0.083 + pixel, min(joint, end));
 		float weight = upright * (1.0 - smoothstep(0.025, 0.095, pixel));
 		float bevel = smoothstep(ridge - 0.065, ridge + 0.065, edge) - 0.5;
 		bevel *= 0.32 + 0.65 * key;
-		stone.slope += axis * bevel * weight;
-		stone.ah.rgb *= 1.0 + weight * (0.62 * (key - 0.5) - 0.67 * shade);
+		face_rock.slope += axis * bevel * weight;
+		face_rock.ah.rgb *= 1.0 + weight * (0.62 * (key - 0.5) - 0.67 * gloom);
 	}
-	stone.ah.rgb *= 1.0 + 0.34 * cover * smoothstep(0.52, 0.95, facet.y);
-	return world_finish(stone, shore, n, pixel, wet);
+	face_rock.ah.rgb *= 1.0 + 0.34 * cover * smoothstep(0.52, 0.95, facet.y);
+	return world_finish(face_rock, shore, n, pixel, wet);
 }
 
 Surface basalt_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {

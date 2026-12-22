@@ -14,6 +14,7 @@ var boost_buffer := 0.0
 var impact := 0.0
 var tier := 0
 var cruise_boost := 1.0
+var steer_boost := 1.0
 var grip_hold := 0.0
 var carving := false
 
@@ -54,5 +55,6 @@ func reset() -> void:
 	impact = 0.0
 	tier = 0
 	cruise_boost = 1.0
+	steer_boost = 1.0
 	grip_hold = 0.0
 	carving = false
