@@ -197,9 +197,13 @@ func prepare_next() -> void:
 			_preparing = 2
 		2:
 			_sync_variant()
-			_build_shell()
+			_build_shell(false)
 			_preparing = 3
 		3:
+			if not _shell_rec.is_empty():
+				_fit_pilot()
+			_preparing = 4
+		4:
 			_finish_preview()
 			_preparing = 0
 			set_process(true)
@@ -303,7 +307,7 @@ static func preview_lights(viewport: Node, tint: Color, rim_light: bool) -> Arra
 	return made
 
 
-func _build_shell() -> void:
+func _build_shell(seat := true) -> void:
 	if _painter == null:
 		_painter = HeroAssets.previewing()
 	ball = Node3D.new()
@@ -315,7 +319,8 @@ func _build_shell() -> void:
 		return
 	_core = _shell_rec.core
 	_pod = _shell_rec.pod
-	_fit_pilot()
+	if seat:
+		_fit_pilot()
 
 
 func _refit_shell() -> void:

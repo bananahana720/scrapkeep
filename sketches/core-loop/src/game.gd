@@ -93,16 +93,12 @@ const MOTION_STATIC_SPECS := [
 	[WORLD_FX_PATH, "preferred"],
 	[FLOURISH_PLAYER_PATH, "reduced_motion"],
 ]
-const GAMEPLAY_BG_PATHS := [
+const PARK_BG_PATHS := [
 	CLASS_CARD_PATH,
 	CLASS_PREVIEW_PATH,
+	PLAYER_BALL_PATH,
+	CHASE_CAMERA_PATH,
 	WORLD_PATH,
-	COMBAT_PATH,
-	BUILD_PATH,
-	PRESENTATION_PATH,
-	BAKE_WARM_PATH,
-	HUD_PATH,
-	BOSS_PATH,
 	CONTEXT_PATH,
 	RUN_STATE_PATH,
 	BEACON_PATH,
@@ -114,6 +110,14 @@ const GAMEPLAY_BG_PATHS := [
 	OPENING_PATH,
 	WORLD_LOOK_PATH,
 	WORLD_FX_PATH,
+]
+const GAMEPLAY_BG_PATHS := [
+	COMBAT_PATH,
+	BUILD_PATH,
+	PRESENTATION_PATH,
+	BAKE_WARM_PATH,
+	HUD_PATH,
+	BOSS_PATH,
 	SCREEN_BUSY_PATH,
 	GRAPHICS_PRESET_PATH,
 	RADIO_DECK_PATH,
@@ -265,6 +269,7 @@ var _pending_play_action := ""
 var _pending_pilot := -1
 var _gameplay_bg_queue: Array[String] = []
 var _gameplay_bg_inflight := ""
+var _park_scripts_total := 0
 var _gameplay_bg_total := 0
 var _gameplay_bg_done := 0
 var _gameplay_setup_step := -1
@@ -571,6 +576,14 @@ func _begin_gameplay_bg_load() -> void:
 		assets.start(ctx.stages, events)
 		_boot("park_assets=%d" % assets.assigned_count())
 	_gameplay_bg_queue.clear()
+	for path in PARK_BG_PATHS:
+		_gameplay_bg_queue.append(path)
+	var worlds: Array = ctx.stages.worlds()
+	if not worlds.is_empty():
+		var key := Worlds.scenery_of(int(worlds[0]))
+		if SCENERY_PATHS.has(key):
+			_gameplay_bg_queue.append(SCENERY_PATHS[key])
+	_park_scripts_total = _gameplay_bg_queue.size()
 	for path in GAMEPLAY_BG_PATHS:
 		_gameplay_bg_queue.append(path)
 	# The lantern is the first thing to use these shader and texture sets.
@@ -585,8 +598,14 @@ func _begin_gameplay_bg_load() -> void:
 func _step_gameplay_bg_load() -> void:
 	if _gameplay_ready or not _menu_ready:
 		return
-	if _gameplay_setup_step >= 0:
+	# The player and park can be assembled while the same loader continues
+	# through combat and presentation. Keep script requests serial.
+	var loaded := _gameplay_bg_done == _gameplay_bg_total
+	if _gameplay_setup_step < 0 and _gameplay_bg_done >= _park_scripts_total:
+		_gameplay_setup_step = 0
+	if _gameplay_setup_step >= 0 and (_gameplay_setup_step < 2 or loaded):
 		_run_gameplay_setup_step()
+	if loaded:
 		if play_pending() and not _gameplay_ready and screens != null:
 			screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 		return
@@ -598,6 +617,7 @@ func _step_gameplay_bg_load() -> void:
 				return
 			ResourceLoader.THREAD_LOAD_LOADED:
 				_bg_loaded[_gameplay_bg_inflight] = ResourceLoader.load_threaded_get(_gameplay_bg_inflight)
+				_boot("loaded " + _gameplay_bg_inflight.get_file())
 				_gameplay_bg_done += 1
 				_gameplay_bg_inflight = ""
 			_:
@@ -631,7 +651,6 @@ func _step_gameplay_bg_load() -> void:
 		# Read the workshop and pause menu while we build the world.
 		for step in RUN_MENU_STEPS:
 			_bg_queue.append(MENU_PATHS[step])
-		_gameplay_setup_step = 0
 
 
 func _run_gameplay_setup_step() -> void:
@@ -1239,7 +1258,7 @@ func workshop() -> Node:
 
 # Poll one ResourceLoader.load_threaded_request at a time; parallel preload requests deadlock in Godot.
 func _step_menu_modules_later() -> void:
-	if not _gameplay_ready and _gameplay_setup_step < 0:
+	if not _gameplay_ready and _gameplay_bg_done < _gameplay_bg_total:
 		return
 	if not _bg_inflight.is_empty():
 		match ResourceLoader.load_threaded_get_status(_bg_inflight):
