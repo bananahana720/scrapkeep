@@ -2612,6 +2612,10 @@ func screen_key(key: int) -> bool:
 				if summary_latched:
 					screens.latch_pressed()
 				return true
+			if flow.supper_due:
+				if key == KEY_SPACE or key == KEY_ENTER:
+					flow.go_to_supper()
+				return true
 			if key == KEY_K or key == KEY_ESCAPE:
 				screens.open_camp_from_summary()
 				return true
