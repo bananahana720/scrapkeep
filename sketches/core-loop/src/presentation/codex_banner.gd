@@ -200,6 +200,8 @@ func held() -> bool:
 
 func show_discovery(title: String, category: String, detail := "", kicker := "New synergy", id := "", kind := DEFAULT_KIND,
 		tint = null, every_time := false) -> void:
+	if title.strip_edges() == "":
+		return
 	var style := "banner"
 	var key := id if id != "" else "%s:%s" % [category, title]
 	if cards:

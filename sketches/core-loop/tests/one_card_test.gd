@@ -13,6 +13,9 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const CrestCeremony := preload("res://src/ui/crest_ceremony.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
+const CrewTicket := preload("res://src/presentation/crew_ticket.gd")
+const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
+const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 
 # Each card has its own test, so none of them sees two come up at once. This one plays the busiest
 # moments of a run on the real game, raising everything that can speak in the same frame, and looks
@@ -20,12 +23,14 @@ const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 #   - at most one card is up besides the job line;
 #   - no card is cut off by the screen's edge, and no line of one is clipped by its own plate;
 #   - no card covers the job line, the radio chip, another card or the ball;
-#   - the game is never stopped without a choice open.
+#   - the game is never stopped without a choice open;
+#   - a box without words is never drawn.
 #
 # PLANT --plant-two-cards -> [one card at a time]
 # PLANT --plant-cut-off -> [nothing is cut off]
 # PLANT --plant-on-ball -> [nothing covers the ball or other words]
 # PLANT --plant-stop -> [no stop without a choice]
+# PLANT --plant-empty-box -> [a box without words is never drawn]
 
 const WATCH_S := 8.0
 const SEEN_ALPHA := 0.05
@@ -35,6 +40,23 @@ class Faller extends Node:
 	func falling() -> bool:
 		return true
 
+class OpenCore extends Node3D:
+	func weak_points() -> Array:
+		return [{"at": global_position}]
+
+
+# Runs after every other node, so what it signals is the frame as the picture is drawn.
+class LastInFrame extends Node:
+	signal ran
+
+	func _init() -> void:
+		process_priority = 1 << 30
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+	func _process(_delta: float) -> void:
+		ran.emit()
+
+
 const STORY_KINDS := ["card", "caption", "panels", "stamp"]
 
 var _t := T.new("one_card_test")
@@ -43,6 +65,7 @@ var _faults := {"two": "", "cut": "", "cover": "", "stop": ""}
 var _seen := {}
 var _frames := 0
 var _crew: StageCard
+var _last := LastInFrame.new()
 
 
 # A screen that says yes to everything: every card comes up at once.
@@ -305,18 +328,123 @@ func _check_plate() -> void:
 	hud.clear_toasts()
 	_busy().drop_all()
 	flourish.play("flume_warden_reveal")
-	for i in 30:
+	# A few frames each: a held plate gives up after QUEUE_WAIT seconds, and a slow machine's frames are long.
+	for i in 5:
 		await process_frame
 	var hidden: bool = flourish.keep_clear_rects().is_empty()
 	var stood: float = flourish.clock
 	covered[0] = false
-	for i in 30:
+	for i in 5:
 		await process_frame
+	var frozen := paused
 	_t.check("a covered Warden plate waits and comes once there is room", wired and hidden and stood < 0.1 and not flourish.keep_clear_rects().is_empty() and flourish.clock > stood,
-		"wired %s, hidden %s, clock %.2f then %.2f, shown %s" % [wired, hidden, stood, flourish.clock, flourish.keep_clear_rects()])
+		"wired %s, hidden %s, clock %.2f then %.2f, shown %s, last %s, holder '%s', settling %s, paused %s" % [wired, hidden, stood, flourish.clock, flourish.keep_clear_rects(),
+			flourish.played.back() if not flourish.playing and not flourish.played.is_empty() else "playing", _busy().showing(), _busy().settling(), frozen])
 	flourish.in_the_way = hud.plate_in_the_way
 	flourish.stop_all()
 	_game.world.set_physics_process(true)
+
+
+# While a core is open numbers stand beside the middle third and sound words keep out of it.
+func _check_open_core() -> void:
+	var hud = _game.hud
+	var shut: Rect2 = hud.open_core_rect()
+	var real = _game.flow.warden
+	var core := OpenCore.new()
+	_game.add_child(core)
+	_game.flow.warden = core
+	var open: Rect2 = hud.open_core_rect()
+	var kept: bool = open in hud.keep_clear_rects()
+	_game.flow.warden = real
+	core.queue_free()
+	var width: float = root.get_visible_rect().size.x
+	var left := DamageNumbers.beside_x(Rect2(open.position.x + 10.0, 300.0, 60.0, 30.0), open, 4.0)
+	var right := DamageNumbers.beside_x(Rect2(open.end.x - 70.0, 300.0, 60.0, 30.0), open, 4.0)
+	var clear := DamageNumbers.beside_x(Rect2(40.0, 300.0, 60.0, 30.0), open, 4.0)
+	_t.check("an open core keeps the middle third to aim in", not shut.has_area() and is_equal_approx(open.size.x, width / 3.0) and kept
+			and left + 60.0 <= open.position.x and right >= open.end.x and clear == 40.0,
+		"shut %s, open %s, kept %s, numbers to %.0f, %.0f, %.0f" % [shut, open, kept, left, right, clear])
+
+
+# Every way a card or caption comes up, handed no words: none of them draws its box.
+func _check_empty_boxes() -> void:
+	var shop = _game.get_node("Workshop")
+	var hud = _game.hud
+	_game.presentation.flourish.stop_all()
+	ClearScreen.now(_game)
+	hud.clear_toasts()
+	hud.pickup_lines.lines.clear()
+	shop.bubble.stand_down()
+	shop.armed = false
+	_crew.queue_free()
+	_crew = StageCard.new()
+	_game.add_child(_crew)
+	await _settle()
+	var message: Control = hud.card_nodes()["message"]
+	var banner = _game.presentation.banner
+	var raises := {
+		"message": [func(): hud.toast("  "), func(): return message.is_visible_in_tree() and hud.toast_on_screen().strip_edges() == ""],
+		"crew line": [func(): shop.bubble.bark({"text": ""}, "shop_bought"), func(): return shop.bubble.is_visible_in_tree() and shop.bubble.text.strip_edges() == ""],
+		"world crew card": [func(): _crew.enqueue({"speaker": "Moss", "line": " ", "duration_s": 2.0}), func(): return not _crew.card_rects().is_empty()],
+		"find banner": [func(): banner.show_discovery("", "part", "", "Found", "blank"), func(): return banner.has_queued("blank")],
+		"pickup names": [func(): hud.pickup_lines.show_line(" ", Color.WHITE, 0, 2.0), func(): return hud.pickup_lines.lines.any(func(entry: Array): return String(entry[0]).strip_edges() == "")],
+	}
+	var drawn := []
+	for name in raises:
+		_busy().drop_all()
+		raises[name][0].call()
+		if name == "crew line" and T.plant_active("--plant-empty-box"):
+			shop.bubble.visible = true
+		for i in 20:
+			await process_frame
+			if raises[name][1].call() and not name in drawn:
+				drawn.append(name)
+	_t.check("a box without words is never drawn", drawn.is_empty(), "drawn %s" % [drawn])
+
+	# The opening crew ticket folds: its plate leaves with its words.
+	var line := Label.new()
+	line.text = "His boots are here."
+	var ticket := CrewTicket.new(line, 424.0, 64.0)
+	var blank := CrewTicket.new(Label.new(), 424.0, 64.0)
+	root.add_child(ticket)
+	root.add_child(blank)
+	ticket.advance(CrewTicket.READ + CrewTicket.FOLD * 0.5, false)
+	var half: float = ticket.box_alpha()
+	var same := is_equal_approx(half, line.modulate.a)
+	ticket.advance(CrewTicket.READ + CrewTicket.FOLD, false)
+	_t.check("the crew ticket's plate goes with its words", blank.box_alpha() == 0.0 and same and half > 0.0 and ticket.box_alpha() == 0.0,
+		"blank %.2f, half folded %.2f, folded %.2f" % [blank.box_alpha(), half, ticket.box_alpha()])
+	ticket.queue_free()
+	blank.queue_free()
+
+	var wordless := _wordless(FlourishRows.ROWS)
+	var planted := _wordless({"planted": {"full": [{"kind": "caption", "text": ["Words.", " "]}]}})
+	_t.check("every written card and caption has words", wordless.is_empty() and planted == ["planted"], "wordless %s, planted %s" % [wordless, planted])
+
+
+# Rows with a card, stamp, caption or panel that would come up blank.
+func _wordless(rows: Dictionary) -> Array:
+	var out := []
+	for id in rows:
+		for cut in ["full", "short"]:
+			for piece in rows[id].get(cut, []):
+				var words = null
+				match String(piece.get("kind", "")):
+					"card":
+						words = piece["card"][0]
+					"stamp", "caption":
+						words = piece["text"]
+					"panels":
+						words = piece["texts"]
+				if words != null and _blank(words) and not id in out:
+					out.append(id)
+	return out
+
+
+func _blank(words) -> bool:
+	if words is Array:
+		return words.is_empty() or words.any(_blank)
+	return String(words).strip_edges() == ""
 
 
 # Thrown or just hit, nothing new comes up but danger; at speed no sign stands ahead of the ball.
@@ -365,21 +493,26 @@ func _check_settling() -> void:
 
 
 func _check_bar() -> void:
-	var bar := Rect2(600, 750, 400, 90)
+	var home := Rect2(600, 750, 400, 90)
 	var clear := Rect2(700, 500, 160, 160)
 	var near := Rect2(700, 575, 160, 160)
 	var behind := Rect2(700, 620, 160, 160)
 	var hud = _game.hud
-	_t.check("the bar steps back for a ball behind it, and comes back with room to spare",
-		not hud.bar_behind(clear, bar, false) and hud.bar_behind(behind, bar, false) and not hud.bar_behind(near, bar, false)
-			and hud.bar_behind(near, bar, true) and not hud.bar_behind(clear, bar, true))
+	var spots := [1180.0, 150.0]
+	var moved: float = hud.bar_x(behind, home, spots, home.position.x)
+	_t.check("the bar leaves the middle for a ball behind it, and comes back with room to spare",
+		hud.bar_x(clear, home, spots, home.position.x) == home.position.x and moved == 1180.0
+			and hud.bar_x(near, home, spots, home.position.x) == home.position.x and hud.bar_x(near, home, spots, moved) == moved
+			and hud.bar_x(clear, home, spots, moved) == home.position.x
+			and hud.bar_x(Rect2(1150, 700, 260, 160).merge(behind), home, spots, moved) == 150.0, "moved to %.0f" % moved)
 
 
 func _watch(moment: String, seconds := WATCH_S) -> void:
 	var left := seconds
 	var frame := 0
 	while left > 0.0:
-		await process_frame
+		# At a frame's start the layout is last frame's and the camera already this one's.
+		await _last.ran
 		left -= maxf(_game.get_process_delta_time(), 1.0 / 240.0)
 		frame += 1
 		if _crew != null:
@@ -423,6 +556,7 @@ func _run() -> void:
 		await process_frame
 	for i in 5:
 		await process_frame
+	root.add_child(_last)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
@@ -509,6 +643,8 @@ func _run() -> void:
 	_check_bar()
 	_check_settling()
 	await _check_plate()
+	await _check_empty_boxes()
+	_check_open_core()
 
 	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "world crew card", "forge panel", "trophy words"]:
 		_t.check("the moments raised a %s" % name, _seen.has(name), "seen %s" % [_seen.keys()])

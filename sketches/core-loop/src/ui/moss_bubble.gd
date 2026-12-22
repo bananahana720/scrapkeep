@@ -792,6 +792,10 @@ func hush(spoken := false) -> void:
 func _say(line: String, fact: String, mood_now: String, level: float, grumbles: bool, hand: String, who := "", voice_s := 0.0) -> void:
 	position = Vector2(EDGE_PAD_X, get_viewport().get_visible_rect().size.y * 0.30)
 	var words := _seat_caller(who, line, voice_s)
+	# A box without words is never drawn.
+	if words.strip_edges() == "":
+		_clear_line()
+		return
 	text = line
 	kind = fact
 	mood = mood_now

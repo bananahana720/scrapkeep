@@ -88,6 +88,8 @@ func _init() -> void:
 
 
 func show_line(words: String, tint: Color, row: int, life: float) -> void:
+	if words.strip_edges() == "":
+		return
 	if busy != null and not busy.claim_note(SLOT):
 		return
 	for line in lines:

@@ -226,7 +226,7 @@ var _busy = null
 var _rode := false
 # True while the ball is behind the ability bar, which then lets it show through.
 var _fast := false
-var _bar_behind := false
+var _bar_home := Rect2()
 var _quiet := false
 var _quiet_hid: Array = []
 var _take_tiers := {}
@@ -585,6 +585,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	damage_numbers.project = _project_to_screen
 	damage_numbers.keep_off = func() -> Dictionary:
 		return {"ring": [reticle.rect(), ball_rect()], "tags": edge_markers.tag_rects()}
+	damage_numbers.open_core = open_core_rect
 	add_child(damage_numbers)
 	pickup_lines = PickupLines.new()
 	add_child(pickup_lines)
@@ -1371,7 +1372,7 @@ func _cancel_kit() -> void:
 
 
 func _offer_toast(text: String, color: Color, shape: String, priority: int, hold_s: float, kit_mark: Texture2D = null) -> void:
-	if text == "":
+	if text.strip_edges() == "":
 		return
 	var hold: float = hold_s if hold_s >= 0.0 else TOAST_HOLD.get(priority, TOAST_HOLD[2])
 	if not _toast.is_empty() and _toast["text"] == text:
@@ -1655,7 +1656,8 @@ func layout(size: Vector2) -> void:
 	if ability_bar != null:
 		var bar_size: Vector2 = ability_bar.bar_size(maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2))
 		var bar_y := bottom.position.y + (bottom.size.y - bar_size.y) * 0.5
-		ability_bar.position = Vector2((size.x - bar_size.x) * 0.5, bar_y)
+		_bar_home = Rect2(Vector2((size.x - bar_size.x) * 0.5, bar_y), bar_size)
+		ability_bar.position = _bar_home.position
 		var slot_mid := bar_y + AbilityBar.SLOT * 0.5
 		if _health != null and _armor != null and _companion != null and _speed != null and _cogs != null:
 			# Reserve the hook even while empty so pinning it never shrinks a live health bar.
@@ -1849,7 +1851,20 @@ func keep_clear_rects() -> Array[Rect2]:
 		out.append(rect)
 	out.append(part_name.rect())
 	out.append(danger_mark.rect())
+	out.append(open_core_rect())
 	return out
+
+
+# While a boss's core is open the middle third is for aiming: numbers go beside it and words stay out.
+func open_core_rect() -> Rect2:
+	if game == null or game.flow == null:
+		return Rect2()
+	var warden = game.flow.warden
+	var boss = game.ctx.boss
+	var open: bool = is_instance_valid(warden) and warden.has_method("weak_points") and not warden.weak_points().is_empty()
+	open = open or is_instance_valid(boss) and boss.has_method("weak_open") and not boss.weak_open().is_empty()
+	var size := _screen_size()
+	return Rect2(size.x / 3.0, 0.0, size.x / 3.0, size.y) if open else Rect2()
 
 
 # The job line and every card the HUD has up.
@@ -2656,9 +2671,40 @@ static func bar_behind(ball: Rect2, bar: Rect2, was: bool) -> bool:
 	return ball.has_area() and ball.intersects(bar.grow(BAR_RELEASE if was else 0.0))
 
 
+# Where the bar stands: home, or while the ball is behind home the first edge spot clear of it.
+static func bar_x(ball: Rect2, home: Rect2, spots: Array, at: float) -> float:
+	if not bar_behind(ball, home, at != home.position.x):
+		return home.position.x
+	if at in spots and not ball.intersects(Rect2(Vector2(at, home.position.y), home.size)):
+		return at
+	for x: float in spots:
+		if not ball.intersects(Rect2(Vector2(x, home.position.y), home.size).grow(BAR_RELEASE)):
+			return x
+	return at
+
+
 func _step_bar(delta: float) -> void:
-	_bar_behind = bar_behind(ball_rect(), _rect_of(ability_bar), _bar_behind)
-	ability_bar.modulate.a = move_toward(ability_bar.modulate.a, BAR_BEHIND_A if _bar_behind else 1.0, delta / BAR_FADE_S)
+	if not _bar_home.has_area() or _health == null or nixie_rail == null:
+		return
+	var ball := ball_rect()
+	var right := _screen_size().x - MARGIN
+	for piece in [consumable_slot, nixie_rail]:
+		if piece != null and piece.showing():
+			right = minf(right, piece.piece_rect().position.x - BOTTOM_GAP)
+	var left := _speed.position.x + _speed.size.x
+	if _companion.visible:
+		left = _companion.position.x + _companion.size.x
+	var x := bar_x(ball, _bar_home, [right - _bar_home.size.x, left + BOTTOM_GAP], ability_bar.position.x)
+	if x != ability_bar.position.x:
+		# It jumps and fades in: sliding there would cross the ball.
+		ability_bar.position.x = x
+		ability_bar.modulate.a = 0.0
+		if chain_counter != null:
+			chain_counter.position.x = x + _bar_home.size.x + BOTTOM_GAP if x == _bar_home.position.x \
+				else x - chain_counter.size.x - BOTTOM_GAP
+	# With no spot clear of the ball it stays and lets the ball show through.
+	var covering := ball.has_area() and ball.intersects(Rect2(ability_bar.position, _bar_home.size))
+	ability_bar.modulate.a = move_toward(ability_bar.modulate.a, BAR_BEHIND_A if covering else 1.0, delta / BAR_FADE_S)
 
 
 func _step_toast(delta: float) -> void:

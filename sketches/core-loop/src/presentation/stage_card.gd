@@ -66,6 +66,8 @@ func _notification(what: int) -> void:
 
 
 func enqueue(beat: Dictionary) -> void:
+	if String(beat.get("line", "")).strip_edges() == "":
+		return
 	_queue.append(beat)
 	if _left <= 0.0:
 		_advance()
