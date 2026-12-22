@@ -3,7 +3,7 @@ extends SceneTree
 # Rule (scrapkeep#494, flume entry stall): a Spillway park stage built ahead on worker threads takes its
 # park pass a step a frame (spillway_scenery.gd ParkBuild) instead of all in its entry tick, and the
 # result is the one the whole pass builds: the same mist and cottonwood batches at the same placements,
-# the same detail shells under the same holders, and the spillway effects. Entry's finish of a pass
+# the same near trees, and the spillway effects. Entry's finish of a pass
 # still running builds the rest. Fixture: a one-stage table of park_flume built whole (bot ticks); no
 # check here is timed.
 
@@ -49,8 +49,8 @@ func _run() -> void:
 	holder.add_child(whole_root)
 	Scenery.build_park(whole_root, map, ground, 1)
 	var whole := _read(whole_root)
-	t.check("the whole pass plants cottonwoods with their detail shells", not whole.batches.is_empty() and not whole.holders.is_empty() and whole.shells > 0,
-		"%s, %d holders, %d shells" % [whole.batches.keys(), whole.holders.size(), whole.shells])
+	t.check("the whole pass plants cottonwoods, near and far", whole.batches.has("Far") and whole.holders.size() == whole.batches.get("Far", []).size(),
+		"%s, %d near trees" % [whole.batches.keys(), whole.holders.size()])
 
 	var stepped_root := Node3D.new()
 	holder.add_child(stepped_root)
@@ -76,8 +76,8 @@ func _run() -> void:
 	var stepped := _read(stepped_root)
 	t.check("the stepped pass builds the whole pass's batches at the same placements", stepped.batches == whole.batches,
 		"%s vs %s" % [stepped.batches.keys(), whole.batches.keys()])
-	t.check("the stepped pass hangs the whole pass's detail shells under the same holders", stepped.holders == whole.holders and stepped.shells == whole.shells,
-		"%d vs %d shells" % [stepped.shells, whole.shells])
+	t.check("the stepped pass stands the same near trees as the whole pass", stepped.holders == whole.holders,
+		"%d vs %d" % [stepped.holders.size(), whole.holders.size()])
 	t.check("the stepped pass places the whole pass's effects", stepped.fx == whole.fx and not whole.fx.is_empty(), "%s vs %s" % [stepped.fx, whole.fx])
 
 	# The build-ahead hook leaves a stage built whole (a bot run) to its entry.
@@ -110,8 +110,8 @@ func _run() -> void:
 
 
 # What a pass left under a stage root (its Cottonwoods and SpillwayScenery only, as a terrain stage root
-# holds other batches): each MultiMesh batch's placements by name, the cottonwood holders'
-# frames, the shell count and the scenery's other children (the effects) by name.
+# holds other batches): each MultiMesh batch's placements by name, the near cottonwoods'
+# frames and the scenery's other children (the effects) by name.
 func _read(stage_root: Node) -> Dictionary:
 	var batches := {}
 	var views := []
@@ -126,14 +126,12 @@ func _read(stage_root: Node) -> Dictionary:
 			places.append(multi.get_instance_transform(i))
 		batches[String(view.name)] = places
 	var holders := []
-	var shells := 0
 	var group := stage_root.get_node_or_null("Cottonwoods")
 	if group != null:
 		for child in group.get_children():
-			if child is MultiMeshInstance3D:
+			if not String(child.name).begins_with("Cottonwood"):
 				continue
 			holders.append([String(child.name), child.transform])
-			shells += child.get_child_count()
 	var fx := []
 	var scenery := stage_root.get_node_or_null("SpillwayScenery")
 	if scenery != null:
@@ -141,4 +139,4 @@ func _read(stage_root: Node) -> Dictionary:
 			# Engine-named nodes ("@Node3D@12") differ per build.
 			if not child.is_queued_for_deletion() and not String(child.name).begins_with("@"):
 				fx.append(String(child.name))
-	return {"batches": batches, "holders": holders, "shells": shells, "fx": fx}
+	return {"batches": batches, "holders": holders, "fx": fx}

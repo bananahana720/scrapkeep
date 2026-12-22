@@ -102,10 +102,43 @@ func step(delta: float):
 	if not active:
 		return null
 	time += delta
-	if time >= flight - LET_GO:
+	if time >= flight - LET_GO or (_wants_off and time >= HOLD_ON_S):
 		active = false
 		return null
 	return velocity_at(time)
+
+
+# A rider may drop off a line on purpose once it has carried them this long. An earlier wish is kept until then.
+const HOLD_ON_S := 0.25
+var _wants_off := false
+
+
+func let_go() -> bool:
+	if mode != LINE or not active:
+		return false
+	_wants_off = true
+	active = time < HOLD_ON_S
+	return not active
+
+
+# True once something solid has kept the rider JAM_S behind where the line should have carried it.
+const JAM_S := 0.3
+# A line slower than this carries nobody, so it lets go at once.
+const CREEP_SPEED := 0.5
+var _boarded_at := Vector3.INF
+var _boarded_time := 0.0
+
+
+func jammed(rider: Vector3) -> bool:
+	if mode != LINE:
+		return false
+	var speed := velocity.length()
+	if speed < CREEP_SPEED:
+		return true
+	if _boarded_at == Vector3.INF:
+		_boarded_at = rider
+		_boarded_time = time
+	return speed * (time - _boarded_time) - (rider - _boarded_at).dot(velocity / speed) > speed * JAM_S
 
 
 const SET_DOWN := 10.0

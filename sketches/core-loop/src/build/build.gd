@@ -222,11 +222,15 @@ func setup(ctx_ref) -> void:
 	called_shot.setup(ctx)
 	gates.mark_for = offer_mark
 	gates.active_row = _active_row
-	gates.playing = func() -> bool: return ctx.flow == null or ctx.flow.in_play()
+	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.signs_wait())
 	gates.chosen.connect(_on_gate_chosen)
 	fabricators = Fabricators.new()
 	fabricators.name = "Fabricators"
 	ctx.root.add_child(fabricators)
+	fabricators.receipt.connect(func(text: String, color: Color):
+		var hud = ctx.root.get("hud")
+		if hud != null:
+			hud.toast(text, color))
 	field = ElementField.new()
 	field.name = "ElementField"
 	ctx.root.add_child(field)
@@ -1423,6 +1427,8 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 	if cur_stage != _stage_pay_stage:
 		_stage_pay_stage = cur_stage
 		_stage_pay_cached = float(ctx.flow.stage_def().get("kill_scrap", 1.0))
+	if ctx.terrain != null and ctx.terrain.has_method("loot_point"):
+		at = ctx.terrain.loot_point(at, ctx.player.ball_position())
 	var amount := int(round(scrap_value * sheet.kill_scrap * _stage_pay_cached)) if not scrapless() else 0
 	if ctx.run.override_on("double_packs_scrap") and kind not in ["warden", "vault"]:
 		amount *= 2

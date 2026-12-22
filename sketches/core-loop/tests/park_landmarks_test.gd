@@ -2,7 +2,7 @@ extends SceneTree
 
 # Rule (design-v3/park/LANDMARK-CARDS.md port notes P1 to P3, shared test (d)): every park stage places its hero
 # landmark once, after its rows, as Landmark_<id> under ParkRows, at its y datum: dam, tower and sinkhole 0, the
-# headframe on the pit floor (-100), the spire on the bowl floor (-12) and the isle's pivot (200) PIVOT_HEIGHT above
+# headframe on the pit floor (-100), the spire on the bowl floor (128) and the isle's pivot (200) PIVOT_HEIGHT above
 # its tip, with the hand hanging under the tip. Until a landmark's GLB lands it stands in as a visual-only proxy: no
 # collider of any kind, so no route, line or posture band moves. Each row marked for an ancient beam must keep it:
 # unshaded uranium green, fog off, no shadow, its bottom at least CLEAR_ABOVE_M over the Warden's anchor, its top over
@@ -11,6 +11,7 @@ extends SceneTree
 # to y 60 (the GLB recipe pins its own, tools/blender/park/landmarks.py).
 # The rows themselves place exactly as before: ParkRows holds placed_rows plus the one landmark.
 
+const LandmarkBeam := preload("res://src/presentation/landmark_beam.gd")
 const T := preload("res://tests/support/t.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraphTool := preload("res://tools/park_graph.gd")
@@ -20,7 +21,7 @@ const Palette := preload("res://src/core/palette.gd")
 
 const MAPS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
 # The card datums, measured against the committed bakes on cf63e622 and the GLB origins of PR #26.
-const DATUM := {"park_dam": 0.0, "park_flume": 0.0, "park_pit": -100.0, "park_sinkhole": 0.0, "park_islands": 200.0, "park_crown": -12.0}
+const DATUM := {"park_dam": 0.0, "park_flume": 0.0, "park_pit": -100.0, "park_sinkhole": 0.0, "park_islands": 200.0, "park_crown": 128.0}
 const WELL_HALF_M := 6.0
 const WELL_TOP_M := 38.0
 const LEG_HALF_M := 1.0
@@ -77,28 +78,9 @@ func _proxy(map_id: String, mark: Dictionary, node: Node3D) -> void:
 	t.eq("%s proxy has no collider" % map_id, node.find_children("*", "CollisionObject3D", true, false).size() + node.find_children("*", "CollisionShape3D", true, false).size(), 0)
 
 
-func _beam(map_id: String, mark: Dictionary, node: Node3D) -> void:
-	var beam = node.get_node_or_null("AncientBeam")
-	if String(mark.get("light", "")) != ParkRecipes.ANCIENT_BEAM:
-		t.check("%s has no beam (its light is %s)" % [map_id, JSON.stringify(mark.get("light", ""))], beam == null)
-		return
-	if not t.check("%s carries the ancient beam" % map_id, beam != null):
-		return
-	var anchor_y := float(mark["warden"]["anchor"][1])
-	t.check("%s beam starts clear of the fight" % map_id, beam.bottom.y >= anchor_y + beam.CLEAR_ABOVE_M - 0.001, "bottom %.1f, anchor %.1f" % [beam.bottom.y, anchor_y])
-	t.check("%s beam rises past sight_top" % map_id, beam.top_y > float(mark["sight_top"][1]))
-	if map_id == "park_pit":
-		var top := float(mark.sight_top[1])
-		if node.has_meta("landmark_proxy"):
-			var wheel := node.get_node("Sheave") as MeshInstance3D
-			top = node.position.y + (wheel.transform * wheel.get_aabb()).end.y
-		t.near("headframe beam clears the wheels", beam.bottom.y, top, 0.01)
-	var core := beam.get_node("Column/Core") as MeshInstance3D
-	var material := core.material_override as ShaderMaterial
-	var tint: Color = material.get_shader_parameter("tint")
-	t.check("%s beam is unshaded uranium green with fog off and no shadow" % map_id, material.shader.code.contains("unshaded")
-		and material.shader.code.contains("fog_disabled") and core.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		and tint.is_equal_approx(Palette.ANCIENT))
+# A landmark is read by its own shape: no column of light stands over it.
+func _beam(map_id: String, _mark: Dictionary, node: Node3D) -> void:
+	t.check("%s raises no light beam" % map_id, node.find_children("AncientBeam", "", true, false).is_empty())
 
 
 func _spire(node: Node3D) -> void:
@@ -135,7 +117,7 @@ func _headframe(node: Node3D, ground: Callable) -> void:
 # its top inside the far plane.
 func _impostor() -> void:
 	var holder := Node3D.new()
-	var beam = ParkRecipes.LandmarkBeam.make(holder, Vector3(0, 50, 0), 141.0, 0.0)
+	var beam = LandmarkBeam.make(holder, Vector3(0, 50, 0), 141.0, 0.0)
 	var eye := Vector3(0, 150, -1300)
 	var xf: Transform3D = beam.impostor(eye, 700.0)
 	t.near("impostor moves the column to 80% of the far plane", Vector2(xf.origin.x - eye.x, xf.origin.z - eye.z).length(), 560.0, 0.01)

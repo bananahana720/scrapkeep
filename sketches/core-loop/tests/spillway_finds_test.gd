@@ -243,7 +243,7 @@ func _game() -> void:
 				_t.check("%s raises its aerial" % id, s.get_node_or_null("FindAerial") != null)
 			else:
 				_t.check("%s seeps down its face" % id, s.wall.get_node_or_null("FindSeep0") != null and s.wall.get_node_or_null("FindGlint") != null)
-			_t.check("%s shows no beacon" % id, not s.view.lit() and not s.view.word.visible)
+			_t.check("%s shows no beacon" % id, not s.view.lit() and not s.view.sign_post.visible and not s.view.speaking)
 			# W1-22: the find draws its models (find_kit.glb, cracked_cache.glb), no Godot primitive.
 			var plain := []
 			for view: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false):

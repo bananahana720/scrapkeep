@@ -388,6 +388,7 @@ static var _scene_cache := {}
 static var _tex_cached: Texture2D = null
 static var _surface_applier: Callable = Callable()
 static var _damage_applier: Callable = Callable()
+static var _rock_applier: Callable = Callable()
 
 
 static func reset_for_tests() -> void:
@@ -396,6 +397,7 @@ static func reset_for_tests() -> void:
 	_tex_cached = null
 	_surface_applier = Callable()
 	_damage_applier = Callable()
+	_rock_applier = Callable()
 
 
 static func _reset() -> void:
@@ -406,8 +408,24 @@ static func set_surface_applier(cb: Callable) -> void:
 	_surface_applier = cb
 
 
+static func set_rock_applier(cb: Callable) -> void:
+	_rock_applier = cb
+
+
 static func set_damage_applier(cb: Callable) -> void:
 	_damage_applier = cb
+
+
+## Puts the world's surfaces on a model built outside this file, when presentation is up.
+static func dress(model: Node, world_num: int) -> void:
+	if _surface_applier.is_valid():
+		_surface_applier.call(model, world_num, false)
+
+
+## Draws a model's rock as the park's own, `slot` naming whether it stands or has fallen.
+static func dress_rock(model: Node, slot: String) -> void:
+	if _rock_applier.is_valid():
+		_rock_applier.call(model, slot)
 
 
 static func spec_for(enemy_kind: String) -> Dictionary:
@@ -545,6 +563,13 @@ static func _load_scene(path: String) -> PackedScene:
 	return packed
 
 
+static func apply_surfaces(model_root: Node3D, world_num: int, unique_materials: bool) -> void:
+	if _surface_applier.is_valid():
+		_surface_applier.call(model_root, world_num, unique_materials)
+	elif unique_materials:
+		_clone_mesh_materials(model_root)
+
+
 static func build_visual(enemy_kind: String, unique_materials := true) -> Node3D:
 	var spec := spec_for(enemy_kind)
 	var size: Vector3 = spec["size"]
@@ -560,10 +585,7 @@ static func build_visual(enemy_kind: String, unique_materials := true) -> Node3D
 			model_root.name = "Model"
 			model_root.position = -_box_centre(spec)
 			root.add_child(model_root)
-			if _surface_applier.is_valid():
-				_surface_applier.call(model_root, world_num, unique_materials)
-			elif unique_materials:
-				_clone_mesh_materials(model_root)
+			apply_surfaces(model_root, world_num, unique_materials)
 			set_lamp_lit(root, true)
 			var door := model_root.find_child("Door", true, false) as Node3D
 			if door != null:
@@ -594,8 +616,7 @@ static func build_remains(enemy_kind: String) -> Node3D:
 			model_root.name = "Remains"
 			model_root.position = -_box_centre(spec)
 			root.add_child(model_root)
-			if _surface_applier.is_valid():
-				_surface_applier.call(model_root, world_num, false)
+			apply_surfaces(model_root, world_num, false)
 			return root
 	# Fallback remains for Worlds 2 and 3 generic depot.
 	var body_root := Node3D.new()

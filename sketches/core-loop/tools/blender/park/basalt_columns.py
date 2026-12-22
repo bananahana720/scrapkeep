@@ -1,14 +1,17 @@
-"""Packed columnar basalt walls, corners, stepped ends, fallen prisms and hanging ceiling clusters
-for the Sinkhole (stage 4), modelled after Reynisfjara and Giant's Causeway.
+"""Packed columnar basalt ridges, curved corners, broken ends, fallen prisms and hanging clusters
+for the Sinkhole (stage 4), rebuilt after Reynisfjara (Part A).
 
-Uses Voronoi cells over a jittered triangular lattice to produce tightly packed 5- to 7-sided columns
-(0.6 to 1.4 m thick) with thin staggered cross-joints every 0.6 to 2.0 m that never line up between
-neighbours, stepped tops, slight face chamfering and a grounded skirt extending below y = 0.
+Geometry rules:
+  - Columns 1.2 to 1.8 m wide, 5 to 7 sides (Voronoi over jittered triangular lattice), 3+ rows deep.
+  - Long uninterrupted vertical shafts win: at most 1 column in 5 carries a single real break (2..4 cm offset).
+  - Neighbouring tops sit tight (0.2..0.6 m delta); only the broken end steps down to ground over 3..4 columns.
+  - Sculpted 0.5..1.5 m earthy soil & clinker cap sits over the upper crown.
+  - Every standing ridge is >= 3x as long as it is high, curves gently in one arc, and sinks deep into ground (-2.0 m).
 
 Materials:
-  - Standing walls, corners, ends, hanging clusters: slot "world_rock"
-  - Fallen prisms: slot "world_rock_loose"
-  - Single vertex color attribute COLOR_0 only: r = dust on upward faces, g = wet near foot, b = dark joint/seam varnish.
+  - Standing ridges, corners, ends, hanging clusters: slot "world_rock" (dressed with neutral basalt_columns.gdshader).
+  - Fallen prisms: slot "world_rock_loose" (neutral basalt_columns.gdshader).
+  - Single vertex color attribute COLOR_0 only: r = soil/clinker cap mask, g = damp base, b = crevice AO.
 
 Run:
   nice -n 10 /home/andrew/.local/bin/blender --background --threads 2 --python-exit-code 1 \
@@ -35,7 +38,6 @@ MODELS = SKETCH / "assets/models/park"
 
 
 def _clip_poly_halfplane(poly, px, pz, nx, nz):
-    """Clip 2D convex polygon to half-plane (p - p0) . n <= 0."""
     if not poly:
         return []
     out = []
@@ -53,7 +55,7 @@ def _clip_poly_halfplane(poly, px, pz, nx, nz):
     return out
 
 
-def _dedupe_poly(poly, min_edge=0.06):
+def _dedupe_poly(poly, min_edge=0.07):
     if len(poly) < 3:
         return []
     out = [poly[0]]
@@ -66,9 +68,7 @@ def _dedupe_poly(poly, min_edge=0.06):
 
 
 def _poly_centroid(poly):
-    cx = sum(p[0] for p in poly) / len(poly)
-    cz = sum(p[1] for p in poly) / len(poly)
-    return cx, cz
+    return sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
 
 
 def _shrink_poly(poly, gap):
@@ -85,8 +85,7 @@ def _shrink_poly(poly, gap):
     return out
 
 
-def voronoi_columns(seed_pts, gap=0.022, clip_r=2.2):
-    """Compute clipped 2D Voronoi cells for every seed point, naturally yielding 5..7 sided packed columns."""
+def voronoi_columns(seed_pts, gap=0.028, clip_r=2.8):
     cells = []
     for i, (sx, sz) in enumerate(seed_pts):
         poly = [
@@ -106,24 +105,18 @@ def voronoi_columns(seed_pts, gap=0.022, clip_r=2.2):
             poly = _clip_poly_halfplane(poly, mx, mz, dx, dz)
             if len(poly) < 3:
                 break
-        poly = _dedupe_poly(_shrink_poly(poly, gap), min_edge=0.05)
+        poly = _dedupe_poly(_shrink_poly(poly, gap), min_edge=0.06)
         if len(poly) >= 4:
-            # Ensure CCW winding in (x, z)
-            area = 0.0
-            for k in range(len(poly)):
-                x0, z0 = poly[k]
-                x1, z1 = poly[(k + 1) % len(poly)]
-                area += x0 * z1 - x1 * z0
+            area = sum(poly[k][0] * poly[(k + 1) % len(poly)][1] - poly[(k + 1) % len(poly)][0] * poly[k][1]
+                       for k in range(len(poly)))
             if area < 0.0:
                 poly.reverse()
-            # Keep strictly 5..8 sided crisp polygons by collapsing extra tiny corners if needed
             while len(poly) > 7:
                 lens = [math.hypot(poly[(k + 1) % len(poly)][0] - poly[k][0],
                                    poly[(k + 1) % len(poly)][1] - poly[k][1]) for k in range(len(poly))]
                 mi = lens.index(min(lens))
                 ni = (mi + 1) % len(poly)
-                mid = ((poly[mi][0] + poly[ni][0]) * 0.5, (poly[mi][1] + poly[ni][1]) * 0.5)
-                poly[mi] = mid
+                poly[mi] = ((poly[mi][0] + poly[ni][0]) * 0.5, (poly[mi][1] + poly[ni][1]) * 0.5)
                 poly.pop(ni)
             if len(poly) >= 4:
                 cells.append(((sx, sz), poly))
@@ -147,8 +140,6 @@ def _jittered_grid_points(nx, nz, spacing, jitter, rng, pred=None):
 
 
 class ColumnSoup:
-    """Godot-space mesh accumulator with single COLOR_0 vertex color mask."""
-
     def __init__(self):
         self.verts = []
         self.colors = []
@@ -178,53 +169,45 @@ class ColumnSoup:
         return out
 
 
-def _add_jointed_column(cs, poly, y_bot, y_top, rng, hanging=False, max_joints=5, wet_foot=0.14):
-    """Add one 5..7 sided basalt column with thin staggered cross-joints and a fractured bevelled cap."""
+def _add_column(cs, poly, y_bot, y_top, rng, hanging=False, bow_z=0.0):
+    """One 5..7 sided basalt column. Long vertical edges dominate: at most 1 in 5 has a single real break (2..4 cm)."""
     cx, cz = _poly_centroid(poly)
     n = len(poly)
     height = y_top - y_bot
     if height < 0.45:
         return
 
-    # Cross-joints every 0.7..2.0 m (staggered phase per column, capped to stay within triangle budget).
-    joint_ys = []
-    step_min = max(0.85, height / (max_joints + 1.0))
-    y = y_bot + rng.uniform(0.55, 1.85)
-    while y < y_top - 0.50 and len(joint_ys) < max_joints:
-        if y > y_bot + 0.35:
-            joint_ys.append(y)
-        y += rng.uniform(step_min, step_min + 1.25)
+    # Slight crevice darkening per shaft so adjacent faces separate cleanly without any drawn horizontal grid.
+    shaft_ao = rng.uniform(0.04, 0.20)
+    shaft_wet = rng.uniform(0.05, 0.16) if not hanging else 0.04
+    shaft_dust = 0.02 if hanging else 0.05
+    tilt_x = rng.uniform(-0.08, 0.08)
+    tilt_z = rng.uniform(-0.08, 0.08)
 
-    # Slight tilted fracture plane on the free end (top for standing, bottom for hanging)
-    tilt_x = rng.uniform(-0.18, 0.18)
-    tilt_z = rng.uniform(-0.18, 0.18)
-    # Build vertical stations: base, each joint (pinched thin groove!), tip.
-    # Keep shaft mask values uniform along flat faces so world_rock.gdshader never draws gradient bands;
-    # dark blue varnish sits strictly inside the thin cross-joint groove.
-    shaft_varnish = rng.uniform(0.06, 0.18)
-    shaft_dust = 0.08 if not hanging else 0.03
-    shaft_wet = (wet_foot * 0.55) if not hanging else 0.04
-    stations = [(y_bot, 1.0, 0.0, 0.0, shaft_dust, shaft_wet, shaft_varnish, False)]
-    ox, oz = 0.0, 0.0
-    for jy in joint_ys:
-        ox2 = ox + rng.uniform(-0.015, 0.015)
-        oz2 = oz + rng.uniform(-0.015, 0.015)
-        jy_frac = (jy - y_bot) / max(0.1, height)
-        wet = (0.0 if hanging else wet_foot * max(0.0, 1.0 - jy_frac * 2.4))
-        stations.append((jy - 0.030, 0.996, ox, oz, shaft_dust, wet, shaft_varnish, False))
-        stations.append((jy, 0.942, (ox + ox2) * 0.5, (oz + oz2) * 0.5, 0.02, wet, 0.64, False))
-        stations.append((jy + 0.030, 0.996, ox2, oz2, shaft_dust, wet, shaft_varnish, False))
-        ox, oz = ox2, oz2
+    has_break = (height > 3.2) and (rng.random() < 0.18)
+    stations = [(y_bot, 1.0, 0.0, bow_z, shaft_dust, shaft_wet, shaft_ao, False)]
+    if has_break:
+        by = y_bot + height * rng.uniform(0.32, 0.68)
+        ox = rng.uniform(0.020, 0.038) * rng.choice((-1.0, 1.0))
+        oz = rng.uniform(0.020, 0.038) * rng.choice((-1.0, 1.0))
+        # Single real geometric break: sharp 2..4 cm offset with slight neutral crevice AO right in the crack.
+        stations.append((by - 0.02, 0.99, 0.0, bow_z, shaft_dust, shaft_wet * 0.4, shaft_ao, False))
+        stations.append((by, 0.96, ox * 0.5, bow_z + oz * 0.5, shaft_dust, 0.02, min(0.65, shaft_ao + 0.38), False))
+        stations.append((by + 0.02, 0.99, ox, bow_z + oz, shaft_dust, 0.02, shaft_ao, False))
+        ox_end, oz_end = ox, oz
+    else:
+        ox_end, oz_end = 0.0, 0.0
 
     if hanging:
-        # Taper root slightly up into ceiling so edges tuck organically into the vault rock.
-        stations.append((y_top, 1.04, ox, oz, 0.02, 0.06, 0.48, False))
-        stations_bot = [(y_bot, 0.90, 0.0, 0.0, 0.03, 0.05, 0.42, True),
-                        (y_bot + 0.08, 1.0, 0.0, 0.0, shaft_dust, 0.04, shaft_varnish, True)]
+        stations.append((y_top, 1.05, ox_end, bow_z + oz_end, 0.0, 0.04, 0.25, False))
+        stations_bot = [
+            (y_bot, 0.92, 0.0, bow_z, 0.0, 0.04, 0.22, True),
+            (y_bot + 0.10, 1.0, 0.0, bow_z, 0.0, 0.04, shaft_ao, True),
+        ]
         stations = stations_bot + [s for s in stations[1:]]
     else:
-        stations.append((y_top - 0.09, 1.0, ox, oz, shaft_dust, 0.0, shaft_varnish, True))
-        stations.append((y_top, 0.90, ox, oz, 0.72, 0.0, 0.16, True))
+        stations.append((y_top - 0.10, 1.0, ox_end, bow_z + oz_end, shaft_dust, 0.0, shaft_ao, True))
+        stations.append((y_top, 0.94, ox_end, bow_z + oz_end, 0.55, 0.0, shaft_ao * 0.5, True))
 
     rings = []
     for sy, sc, dx, dz, r, g, b, is_tilt in stations:
@@ -241,44 +224,92 @@ def _add_jointed_column(cs, poly, y_bot, y_top, rng, hanging=False, max_joints=5
     for ri in range(len(rings) - 1):
         r0, y0 = rings[ri]
         r1, y1 = rings[ri + 1]
-        cen = Vector((cx + ox * 0.5, (y0 + y1) * 0.5, cz + oz * 0.5))
+        cen = Vector((cx + ox_end * 0.5, (y0 + y1) * 0.5, cz + bow_z + oz_end * 0.5))
         for k in range(n):
             k1 = (k + 1) % n
             cs.outward((r0[k], r0[k1], r1[k1], r1[k]), cen, smooth=False)
 
-    # Cap free end (and bury end to close volume cleanly).
-    cap_bot_cen = Vector((cx, mid_y, cz))
+    cap_cen = Vector((cx, mid_y, cz + bow_z))
     for k in range(1, n - 1):
-        cs.outward((rings[0][0][0], rings[0][0][k + 1], rings[0][0][k]), cap_bot_cen, smooth=False)
-        cs.outward((rings[-1][0][0], rings[-1][0][k], rings[-1][0][k + 1]), cap_bot_cen, smooth=False)
+        cs.outward((rings[0][0][0], rings[0][0][k + 1], rings[0][0][k]), cap_cen, smooth=False)
+        cs.outward((rings[-1][0][0], rings[-1][0][k], rings[-1][0][k + 1]), cap_cen, smooth=False)
+
+
+def _add_soil_cap(cs, length, depth, h_fn, bow_fn, cap_thick_lo=0.55, cap_thick_hi=1.35, seed=0):
+    """Sculpted 0.5..1.5 m earthy soil and clinker overburden cap resting across the top of a column ridge."""
+    rng = random.Random(seed + 771)
+    nx = max(10, int(round(length / 2.6)))
+    nz = 5
+    xs = [-length * 0.46 + (length * 0.92) * i / nx for i in range(nx + 1)]
+    zs = [-depth * 0.52 + (depth * 0.96) * j / nz for j in range(nz + 1)]
+    top_grid = []
+    bot_grid = []
+    for i, x in enumerate(xs):
+        t_row = []
+        b_row = []
+        edge_x = 1.0 - max(0.0, (abs(x) / max(1.0, length * 0.46) - 0.72) / 0.28)
+        edge_x = max(0.0, min(1.0, edge_x))
+        base_h = h_fn(x)
+        bow = bow_fn(x)
+        if base_h < 2.2:
+            edge_x *= max(0.0, (base_h - 0.8) / 1.4)
+        for j, z in enumerate(zs):
+            zf = j / nz  # 0 back (-Z) .. 1 front (+Z)
+            dome = math.sin(zf * math.pi) ** 0.35
+            thick = (cap_thick_lo + (cap_thick_hi - cap_thick_lo) * dome) * edge_x
+            # Slopes gently thicker toward the back (-Z) with an uneven cliff-top mantle (no balloon dome).
+            thick *= (1.10 - 0.22 * zf)
+            jit = rng.uniform(-0.18, 0.20) * edge_x
+            y_b = base_h - 0.38
+            y_t = base_h + thick + jit
+            if edge_x <= 0.05:
+                y_t = y_b + 0.05
+            w_z = z + bow
+            t_row.append(cs.add_vert((x, y_t, w_z), (0.92, 0.04, 0.10)))
+            b_row.append(cs.add_vert((x, y_b, w_z), (0.55, 0.06, 0.35)))
+        top_grid.append(t_row)
+        bot_grid.append(b_row)
+
+    cen_y = -20.0
+    for i in range(nx):
+        for j in range(nz):
+            c_top = Vector((xs[i], cen_y, zs[j] + bow_fn(xs[i])))
+            c_bot = Vector((xs[i], 200.0, zs[j] + bow_fn(xs[i])))
+            cs.outward((top_grid[i][j], top_grid[i + 1][j], top_grid[i + 1][j + 1], top_grid[i][j + 1]), c_top, smooth=True)
+            cs.outward((bot_grid[i][j], bot_grid[i][j + 1], bot_grid[i + 1][j + 1], bot_grid[i + 1][j]), c_bot, smooth=False)
+    # Close perimeter skirt cleanly.
+    mid = Vector((0.0, 2.0, 0.0))
+    for i in range(nx):
+        cs.outward((bot_grid[i][0], bot_grid[i + 1][0], top_grid[i + 1][0], top_grid[i][0]), mid, smooth=False)
+        cs.outward((bot_grid[i + 1][nz], bot_grid[i][nz], top_grid[i][nz], top_grid[i + 1][nz]), mid, smooth=False)
+    for j in range(nz):
+        cs.outward((bot_grid[0][j + 1], bot_grid[0][j], top_grid[0][j], top_grid[0][j + 1]), mid, smooth=False)
+        cs.outward((bot_grid[nx][j], bot_grid[nx][j + 1], top_grid[nx][j + 1], top_grid[nx][j]), mid, smooth=False)
 
 
 def _add_fallen_prism(cs, center, poly, length, rot_euler, rng):
-    """Single broken basalt column prism lying fallen on its side (world_rock_loose)."""
     cx, cz = _poly_centroid(poly)
     n = len(poly)
     rot = Euler(rot_euler, "YXZ").to_matrix()
     cen = Vector(center)
-    tilt0 = (rng.uniform(-0.14, 0.14), rng.uniform(-0.14, 0.14))
-    tilt1 = (rng.uniform(-0.14, 0.14), rng.uniform(-0.14, 0.14))
+    tilt0 = (rng.uniform(-0.10, 0.10), rng.uniform(-0.10, 0.10))
+    tilt1 = (rng.uniform(-0.10, 0.10), rng.uniform(-0.10, 0.10))
 
     def mk_ring(y_off, sc, tilt, dust_mul):
         out = []
         for px, pz in poly:
             lx, lz = (px - cx) * sc, (pz - cz) * sc
-            local = Vector((lx, y_off + lx * tilt[0] + lz * tilt[1], lz))
-            wp = cen + rot @ local
+            wp = cen + rot @ Vector((lx, y_off + lx * tilt[0] + lz * tilt[1], lz))
             up_n = max(0.0, (rot @ Vector((lx, 0.0, lz))).normalized().y)
-            r = (0.14 + 0.52 * up_n) * dust_mul
-            out.append(cs.add_vert(wp, (r, 0.05, 0.34 if dust_mul > 0.8 else 0.72)))
+            r = (0.14 + 0.56 * up_n) * dust_mul
+            out.append(cs.add_vert(wp, (r, 0.05, 0.14)))
         return out
 
     hl = length * 0.5
-    r0 = mk_ring(-hl, 0.90, tilt0, 0.85)
-    r1 = mk_ring(-hl + 0.06, 1.0, tilt0, 1.0)
-    r2 = mk_ring(hl - 0.06, 1.0, tilt1, 1.0)
-    r3 = mk_ring(hl, 0.90, tilt1, 0.85)
-
+    r0 = mk_ring(-hl, 0.92, tilt0, 0.85)
+    r1 = mk_ring(-hl + 0.08, 1.0, tilt0, 1.0)
+    r2 = mk_ring(hl - 0.08, 1.0, tilt1, 1.0)
+    r3 = mk_ring(hl, 0.92, tilt1, 0.85)
     for ra, rb in ((r0, r1), (r1, r2), (r2, r3)):
         for k in range(n):
             k1 = (k + 1) % n
@@ -334,122 +365,110 @@ def _export_column_glb(name, cs, out_dir, mat_name="world_rock"):
     return row
 
 
-def build_wall(seed, length, depth, h_min, h_max, spacing=1.08):
+def build_ridge(seed, length, depth, h_peak, spacing=1.54, bow_amp=2.4, sink_both=True):
+    """Long curved columnar basalt ridge >= 3x longer than high, tight tops (0.2..0.6 m delta),
+    3+ rows deep, soil/clinker cap across crown, and ends sinking down cleanly into the ground.
+    """
     rng = random.Random(seed)
-    nx = max(6, int(round(length / spacing)))
-    nz = max(3, int(round(depth / (spacing * 0.86))))
-    pts = _jittered_grid_points(nx, nz, spacing, spacing * 0.24, rng)
-    cells = voronoi_columns(pts, gap=0.022, clip_r=spacing * 1.15)
+    nx = max(14, int(round(length / spacing)))
+    nz = max(4, int(round(depth / (spacing * 0.86))))
+    pts = _jittered_grid_points(nx, nz, spacing, spacing * 0.22, rng)
+    cells = voronoi_columns(pts, gap=0.005, clip_r=spacing * 1.15)
     cs = ColumnSoup()
+
+    def bow_fn(x):
+        xn = x / max(1.0, length * 0.5)
+        return -bow_amp * (xn * xn)
+
+    def h_fn(x):
+        xn = x / max(1.0, length * 0.5)
+        if sink_both:
+            # Smooth plateau across middle 68%, sinking softly into ground at both ends.
+            edge = max(0.0, (abs(xn) - 0.66) / 0.34)
+            return h_peak * (1.0 - edge * edge * 0.86)
+        # Broken-end variant: flat across left 70%, steps down over final 3-4 columns on +X end.
+        if xn < 0.42:
+            return h_peak * (0.94 + 0.06 * (1.0 - abs(xn + 0.2)))
+        t = max(0.0, min(1.0, (xn - 0.42) / 0.58))
+        return h_peak * (1.0 - t ** 1.35 * 0.88)
+
     for (sx, sz), poly in cells:
         if abs(sx) > length * 0.52 or abs(sz) > depth * 0.55:
             continue
-        # Step heights up from front (+Z) toward back (-Z) and arch softly toward center, like Reynisfjara!
-        x_norm = abs(sx) / max(1.0, length * 0.5)
-        z_back = max(0.0, min(1.0, (depth * 0.5 - sz) / max(1.0, depth)))  # 0 at front, 1 at back
-        arch = 1.0 - 0.48 * (x_norm ** 1.65)
-        stair = 0.10 + 0.90 * (z_back ** 1.28)
-        # Discretize slightly into natural stepped ledges
-        h = (h_min * 0.55 + (h_max - h_min * 0.55) * arch * stair) * rng.uniform(0.72, 1.14)
-        h = max(0.85, h)
-        max_j = 4 if h > 9.5 else (3 if h > 5.0 else 2)
-        _add_jointed_column(cs, poly, -1.6, h, rng, hanging=False, max_joints=max_j)
+        base_h = h_fn(sx)
+        # Tight neighbour top variation: +/- 0.24 m (0.2..0.6 m steps across the whole main ridge).
+        if sink_both and abs(sx) > length * 0.40:
+            jitter = rng.uniform(-0.32, 0.20)
+        elif not sink_both and sx > length * 0.26:
+            jitter = rng.uniform(-0.45, 0.25)
+        else:
+            jitter = rng.uniform(-0.24, 0.24)
+        h = max(0.75, base_h + jitter)
+        _add_column(cs, poly, -2.0, h, rng, hanging=False, bow_z=bow_fn(sx))
+
+    _add_soil_cap(cs, length, depth, h_fn, bow_fn, cap_thick_lo=0.45, cap_thick_hi=0.88, seed=seed)
     return cs
 
 
-def build_corner(seed, arm_len=11.0, thickness=3.8, h_max=15.5, spacing=1.10):
-    rng = random.Random(seed)
-    n_arm = int(round(arm_len / spacing)) + 3
-
-    def in_L(x, z):
-        return (x >= -thickness * 0.5 and x <= arm_len and abs(z) <= thickness * 0.65) or \
-               (z >= -thickness * 0.5 and z <= arm_len and abs(x) <= thickness * 0.65)
-
-    pts = _jittered_grid_points(n_arm * 2, n_arm * 2, spacing, spacing * 0.23, rng, pred=in_L)
-    cells = voronoi_columns(pts, gap=0.022, clip_r=spacing * 1.15)
-    cs = ColumnSoup()
-    for (sx, sz), poly in cells:
-        d_corner = math.hypot(max(0.0, sx), max(0.0, sz)) / max(1.0, arm_len)
-        outer_back = max(0.0, min(1.0, 1.0 - (sx + sz) / (arm_len * 0.9)))
-        h = h_max * (1.0 - 0.52 * (d_corner ** 1.3)) * (0.62 + 0.38 * outer_back) * rng.uniform(0.80, 1.10)
-        h = max(1.6, h)
-        _add_jointed_column(cs, poly, -1.6, h, rng, hanging=False, max_joints=3 if h > 8.0 else 2)
-    return cs
+def build_corner(seed, span=20.0, depth=5.8, h_peak=8.8, spacing=1.56):
+    """Curved corner buttress >= 3:1 arc-length to height, tight tops with soil cap."""
+    return build_ridge(seed, span * 1.45, depth, h_peak, spacing=spacing, bow_amp=5.2, sink_both=True)
 
 
-def build_end_stair(seed, length=11.5, depth=3.6, h_max=12.5, spacing=1.08):
-    rng = random.Random(seed)
-    nx = max(6, int(round(length / spacing)))
-    nz = max(3, int(round(depth / (spacing * 0.86))))
-    pts = _jittered_grid_points(nx, nz, spacing, spacing * 0.24, rng)
-    cells = voronoi_columns(pts, gap=0.022, clip_r=spacing * 1.15)
-    cs = ColumnSoup()
-    for (sx, sz), poly in cells:
-        if abs(sx) > length * 0.52 or abs(sz) > depth * 0.55:
-            continue
-        t = max(0.0, min(1.0, (sx + length * 0.5) / max(1.0, length)))  # 0 tall left -> 1 low right stair
-        z_back = max(0.0, min(1.0, (depth * 0.5 - sz) / max(1.0, depth)))
-        h = h_max * ((1.0 - t) ** 1.35) * (0.55 + 0.45 * z_back) * rng.uniform(0.76, 1.15)
-        h = max(0.65, h)
-        _add_jointed_column(cs, poly, -1.6, h, rng, hanging=False, max_joints=2 if h > 5.0 else 1)
-    return cs
-
-
-def build_fallen(seed, count=7, spread=3.2):
+def build_fallen(seed, count=8, spread=3.8):
     rng = random.Random(seed)
     cs = ColumnSoup()
     for i in range(count):
         sides = rng.randint(5, 7)
-        rad = rng.uniform(0.32, 0.58)
-        poly = [(math.cos(a) * rad * rng.uniform(0.85, 1.15), math.sin(a) * rad * rng.uniform(0.85, 1.15))
+        rad = rng.uniform(0.45, 0.72)
+        poly = [(math.cos(a) * rad * rng.uniform(0.86, 1.14), math.sin(a) * rad * rng.uniform(0.86, 1.14))
                 for a in (k * math.tau / sides for k in range(sides))]
-        ln = rng.uniform(0.85, 2.45)
+        ln = rng.uniform(1.0, 2.1)
         ang = rng.uniform(0.0, math.tau)
-        dist = rng.uniform(0.1, spread * 0.55)
+        dist = rng.uniform(0.10, spread * 0.42)
         cx, cz = math.cos(ang) * dist, math.sin(ang) * dist
-        cy = rad * rng.uniform(0.18, 0.34)
-        # Lying on its side (pitch ~90 deg +/- slope)
-        pitch = math.radians(rng.uniform(72.0, 108.0))
+        cy = rad * rng.uniform(0.08, 0.22)
+        pitch = math.radians(rng.uniform(76.0, 104.0))
         yaw = rng.uniform(0.0, math.tau)
-        roll = math.radians(rng.uniform(-22.0, 22.0))
+        roll = math.radians(rng.uniform(-16.0, 16.0))
         _add_fallen_prism(cs, (cx, cy, cz), poly, ln, (pitch, yaw, roll), rng)
     return cs
 
 
-def build_hang_cluster(seed, radius=5.2, drop_max=9.5, spacing=1.05):
+def build_hang_cluster(seed, radius=5.6, drop_max=8.5, spacing=1.42):
     rng = random.Random(seed)
     n = int(round(radius * 2.1 / spacing)) + 1
 
     def in_blob(x, z):
         ex = x / max(0.5, radius)
-        ez = z / max(0.5, radius * rng.uniform(0.75, 1.0)) if False else z / max(0.5, radius * 0.86)
+        ez = z / max(0.5, radius * 0.86)
         return ex * ex + ez * ez <= 1.05
 
-    pts = _jittered_grid_points(n, n, spacing, spacing * 0.24, rng, pred=in_blob)
-    cells = voronoi_columns(pts, gap=0.022, clip_r=spacing * 1.15)
+    pts = _jittered_grid_points(n, n, spacing, spacing * 0.22, rng, pred=in_blob)
+    cells = voronoi_columns(pts, gap=0.026, clip_r=spacing * 1.15)
     cs = ColumnSoup()
     for (sx, sz), poly in cells:
         d = math.hypot(sx / max(0.5, radius), sz / max(0.5, radius * 0.86))
         if d > 1.05:
             continue
-        drop = drop_max * max(0.18, max(0.0, 1.0 - d * d) ** 0.72) * rng.uniform(0.68, 1.18)
-        _add_jointed_column(cs, poly, -drop, 2.2, rng, hanging=True, max_joints=2 if drop > 5.0 else 1)
+        drop = drop_max * max(0.16, max(0.0, 1.0 - d * d) ** 1.15) * rng.uniform(0.84, 1.08)
+        _add_column(cs, poly, -drop, 2.6, rng, hanging=True)
     return cs
 
 
 RECIPES = {
-    "sk_columns_wall_a": (lambda: build_wall(101, 14.0, 3.6, 4.5, 11.8, 1.18), "world_rock"),
-    "sk_columns_wall_b": (lambda: build_wall(202, 18.0, 4.0, 5.2, 15.2, 1.24), "world_rock"),
-    "sk_columns_wall_c": (lambda: build_wall(303, 12.5, 3.8, 4.0, 10.6, 1.12), "world_rock"),
-    "sk_columns_corner_a": (lambda: build_corner(404, 9.6, 3.6, 14.2, 1.24), "world_rock"),
-    "sk_columns_end_a": (lambda: build_end_stair(505, 11.0, 3.6, 11.5, 1.12), "world_rock"),
-    "sk_columns_end_b": (lambda: build_end_stair(606, 13.0, 3.8, 13.0, 1.18), "world_rock"),
-    "sk_columns_fallen_a": (lambda: build_fallen(707, 8, 3.4), "world_rock_loose"),
-    "sk_columns_fallen_b": (lambda: build_fallen(808, 11, 4.4), "world_rock_loose"),
-    "sk_columns_fallen_c": (lambda: build_fallen(909, 6, 2.8), "world_rock_loose"),
-    "sk_columns_hang_a": (lambda: build_hang_cluster(1010, 4.8, 8.5, 1.16), "world_rock"),
-    "sk_columns_hang_b": (lambda: build_hang_cluster(1111, 6.2, 11.5, 1.24), "world_rock"),
-    "sk_columns_hang_c": (lambda: build_hang_cluster(1212, 3.8, 6.2, 1.08), "world_rock"),
+    "sk_columns_wall_a": (lambda: build_ridge(101, 30.0, 5.8, 8.4, 1.54, bow_amp=2.0, sink_both=True), "world_rock"),
+    "sk_columns_wall_b": (lambda: build_ridge(202, 36.0, 6.2, 9.6, 1.58, bow_amp=2.8, sink_both=True), "world_rock"),
+    "sk_columns_wall_c": (lambda: build_ridge(303, 28.0, 5.6, 7.8, 1.50, bow_amp=1.8, sink_both=True), "world_rock"),
+    "sk_columns_corner_a": (lambda: build_corner(404, 21.0, 5.8, 8.8, 1.56), "world_rock"),
+    "sk_columns_end_a": (lambda: build_ridge(505, 22.0, 5.6, 8.2, 1.52, bow_amp=1.5, sink_both=False), "world_rock"),
+    "sk_columns_end_b": (lambda: build_ridge(606, 26.0, 6.0, 8.8, 1.56, bow_amp=2.1, sink_both=False), "world_rock"),
+    "sk_columns_fallen_a": (lambda: build_fallen(707, 8, 3.8), "world_rock_loose"),
+    "sk_columns_fallen_b": (lambda: build_fallen(808, 10, 4.6), "world_rock_loose"),
+    "sk_columns_fallen_c": (lambda: build_fallen(909, 6, 3.2), "world_rock_loose"),
+    "sk_columns_hang_a": (lambda: build_hang_cluster(1010, 5.4, 8.0, 1.38), "world_rock"),
+    "sk_columns_hang_b": (lambda: build_hang_cluster(1111, 6.8, 10.5, 1.44), "world_rock"),
+    "sk_columns_hang_c": (lambda: build_hang_cluster(1212, 4.4, 6.0, 1.30), "world_rock"),
 }
 
 

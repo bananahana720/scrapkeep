@@ -102,10 +102,14 @@ static func _finite(v: Vector3) -> Vector3:
 
 
 # An impulse reaches the solver immediately, unlike a queued velocity replacement.
+# A replacement already queued would wipe the impulse, so the push joins it.
 func add_velocity(push: Vector3) -> void:
 	if not push.is_finite():
 		return
-	apply_central_impulse(push * mass)
+	if _pending_velocity != null:
+		_pending_velocity += push
+	else:
+		apply_central_impulse(push * mass)
 	if _submitted.is_finite():
 		_submitted += push
 
@@ -444,6 +448,12 @@ func _note_enemies(body_state: PhysicsDirectBodyState3D) -> void:
 	_touching = now
 	if _met.size() > 1:
 		_met.sort_custom(Contact.meets_first.bind(body_state.transform.origin, landing))
+
+
+# True while the solver reports this body against the ball. No radius: a long box
+# meets the ball farther from its centre at a corner than on a face.
+func touching(other: Node) -> bool:
+	return is_instance_valid(other) and _touching.has(other.get_instance_id())
 
 
 func _land_held(body_state: PhysicsDirectBodyState3D) -> void:

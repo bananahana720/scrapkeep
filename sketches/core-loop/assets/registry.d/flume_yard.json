@@ -6,10 +6,7 @@
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
-   "provenance": {
-    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
-    "note": "512x512 seamless pale dry 3-strand helical manila/hemp rope albedo (runs along V, wraps U)."
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "Original surface built in tools/material_surfaces.py"}
   },
   {
    "id": "w1_mooring_rope_normal.png",
@@ -17,10 +14,7 @@
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
-   "provenance": {
-    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
-    "note": "512x512 seamless tangent-space normal map (+Y up) for mooring rope."
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "Original surface built in tools/material_surfaces.py"}
   },
   {
    "id": "w1_mooring_rope_roughness.png",
@@ -28,10 +22,7 @@
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
-   "provenance": {
-    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
-    "note": "512x512 seamless roughness map for mooring rope."
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "Original surface built in tools/material_surfaces.py"}
   },
   {
    "id": "yard_bollard",

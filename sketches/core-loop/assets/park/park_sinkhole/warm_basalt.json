@@ -13,5 +13,6 @@
   "res://assets/models/park/drift_wash_v2.glb",
   "res://assets/models/park/drift_wash_v3.glb",
   "res://assets/park/basalt_rides.gdshader",
-  "res://assets/park/bore_glaze.gdshader"
+  "res://assets/park/bore_glaze.gdshader",
+  "res://assets/park/basalt_columns.gdshader"
 ]

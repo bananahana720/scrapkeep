@@ -1,9 +1,9 @@
-# smoke: solo (builds the ending fly-over twice)
+# smoke: solo (builds the whole ending)
 extends SceneTree
 
-# Rule (src/ui/ending_sequence.gd, unit ST3): world k's fly-over shows world k's two ENDING lines
-# in order, the credits show close then sign, and the Dig fly-over carries built Dig scenery
-# even when the run never entered the Dig. Every ENDING line is at most 14 words.
+# Rule (src/ui/ending_sequence.gd, unit ST3): world k's picture shows world k's two ENDING lines
+# in order, then the credits show close and sign over supper. Every ENDING line is at most 14 words.
+# ending_pictures_test owns what each picture shows.
 
 const Game := preload("res://src/game.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
@@ -30,6 +30,8 @@ func _run() -> void:
 	_game.flow.enter_stage(StageDefs.COUNT, Vector3.ZERO, false)
 	await _frames(2)
 	_t.check("fixture has no Dig geometry", not _game.ctx.terrain.is_built(StageDefs.first_of(2)))
+	# Every closing line plays only for a run that brought Tally home.
+	_game.run.extra[_game.run.FREED_KEY] = ["isles"]
 	_force_win()
 	var seq = _game.screens.ending_sequence
 	if not _t.check("ending sequence starts", is_instance_valid(seq) and seq.active):
@@ -38,30 +40,10 @@ func _run() -> void:
 	seq.set_process(false)
 	_play_copy(seq)
 	seq.skip()
-	await _dig_case([], 3, false)
-	await _dig_case([3], 3, false)
-	await _dig_case([3, 4], 4, true)
 	_finish()
 
 
-# Fresh run that visits the given stages, then wins; the Dig fly-over must show the stage's rig.
-func _dig_case(visit: Array, want_stage: int, deep: bool) -> void:
-	await _boot()
-	await _frames(2)
-	for stage in visit:
-		_game.flow.enter_stage(stage, Vector3.ZERO, false)
-	_game.flow.enter_stage(StageDefs.COUNT, Vector3.ZERO, false)
-	await _frames(2)
-	_force_win()
-	var seq = _game.screens.ending_sequence
-	seq.set_process(false)
-	_dig_scenery(seq, "visit %s" % [visit], want_stage, deep)
-	seq.skip()
-
-
 func _boot() -> void:
-	if is_instance_valid(_game):
-		_game.free()
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "default"
@@ -85,6 +67,10 @@ func _copy_table() -> void:
 	lines.append_array(Worlds.ENDING.close)
 	lines.append(Worlds.ENDING.sign)
 	_t.eq("close has two lines", Worlds.ENDING.close.size(), 2)
+	_t.eq("each closing line says who it is about", Worlds.ENDING.close_about.size(), Worlds.ENDING.close.size())
+	_t.eq("with Tally home both closing lines play", Worlds.ending_close(["tally"]), Worlds.ENDING.close)
+	_t.eq("without Tally the Tally line stays unsaid", Worlds.ending_close(["runner_gunner"]), [Worlds.ENDING.close[0]])
+	_t.eq("with nobody home the empty place is named", Worlds.ending_close([]), [Worlds.ENDING.close[0], Worlds.BOSSES.mind.epitaph])
 	var longest := 0
 	var fragment := false
 	for line in lines:
@@ -113,32 +99,7 @@ func _play_copy(seq) -> void:
 	want.append_array(Worlds.ENDING.close)
 	want.append(Worlds.ENDING.sign)
 	_t.eq("ST3-1 copy plays each world's rows, then close, then sign, once each", seen, want)
-	_t.eq("phases run fly-over, copy, credits", phase_seen, ["flyover", "copy", "credits"])
-
-
-func _dig_scenery(seq, label: String, want_stage: int, deep: bool) -> void:
-	seq._enter_world(1)
-	_t.eq("ST3-2 %s: the Dig fly-over uses stage %d" % [label, want_stage], seq.stages[1], want_stage)
-	_t.eq("ST3-2 %s: deep rig is %s" % [label, deep], seq._dig_deep, deep)
-	var scenery: Node = seq.worlds[1].get_node_or_null("DigScenery")
-	_t.check("ST3-2 %s: the Dig holder has DigScenery" % label, scenery != null)
-	var meshes := 0
-	if scenery != null:
-		meshes = scenery.find_children("*", "MeshInstance3D", true, false).size() \
-			+ scenery.find_children("*", "MultiMeshInstance3D", true, false).size()
-	_t.check("ST3-2 %s: the Dig scenery has draw nodes" % label, meshes > 0, "%d draw nodes" % meshes)
-	_t.check("%s: the Dig holder is the visible world" % label, seq.worlds[1].visible)
-	for local in [2.5, 6.0, 11.0]:
-		seq.advance(Sequence.WORLD_SECONDS + local - seq.elapsed)
-		var inside := 0
-		var total := 0
-		for view in scenery.find_children("*", "MultiMeshInstance3D", true, false):
-			for origin in view.get_meta("origins", PackedVector3Array()):
-				total += 1
-				var world_at: Vector3 = view.global_transform * origin
-				if not seq.camera.is_position_behind(world_at) and seq.camera.is_position_in_frustum(world_at):
-					inside += 1
-		_t.check("ST3-2 %s: Dig scenery is in frame at %.1f s" % [label, local], inside > 0, "%d of %d placements in frame" % [inside, total])
+	_t.eq("phases run fly-over, copy, credits, supper", phase_seen, ["flyover", "copy", "credits", "supper"])
 
 
 func _tail_is(seen: Array, text: String) -> bool:
@@ -156,7 +117,7 @@ func _unique(lines: Array) -> Array:
 func _force_win() -> void:
 	_game.flow._set_state(_game.flow.BOSS)
 	_game.events.boss_defeated.emit()
-	_game.flow.physics_step(_game.flow.VICTORY_SECONDS + 0.01)
+	_game.flow.physics_step(_game.flow.VICTORY_SECONDS + _game.flow.victory_veil + 0.01)
 
 
 func _frames(count: int) -> void:

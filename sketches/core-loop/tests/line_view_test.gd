@@ -385,6 +385,12 @@ func _latch(view, player, camera) -> void:
 func _lock(view, player) -> void:
 	player.kit.aim = {"state": Augments.AIM_REACH, "point": Vector3(4.0, 0.0, 0.0), "normal": Vector3.UP}
 	player.events.line_state_changed.emit("locked", null, Vector3(4.0, 0.0, 0.0), "")
+	view.step(FRAME)
+	_t.check("a bare wall wears its ring, not the cage", not view.brackets.visible, "no cage on a plain surface")
+	player.events.line_state_changed.emit("searching", null, Vector3.ZERO, "")
+	view.step(FRAME)
+	player.kit.aim["socket"] = Vector3(4.0, 0.0, 0.0)
+	player.events.line_state_changed.emit("locked", null, Vector3(4.0, 0.0, 0.0), "")
 	var scales: Array[float] = []
 	for i in 60:
 		view.step(FRAME)

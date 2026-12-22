@@ -276,7 +276,7 @@ const SHIFT_ORDERS := {
 		"pays": {"license_stamp": "waking"},
 	},
 	"so_w2_waking_warden": {
-		"name": "Bench Sweep", "text": "Break a Swarm Warden in the Dig.",
+		"name": "Bench Sweep", "text": "Break a Hive Warden in the Dig.",
 		"track": "shift", "issuer": "moss", "maker": "waking", "world": 2,
 		"objective": {"on": "beacon_unsealed", "count": 1, "need": {"world": 2}},
 		"pays": {"license_stamp": "waking"},

@@ -90,6 +90,9 @@ func _reading() -> void:
 		and ChasePlate.said(done) == "Spillway secrets 2 of %d." % Secrets.WORLD_CODEX[1].size(), ChasePlate.said(done))
 	_t.check("a full board in a world with no secrets shows nothing", not ChasePlate.shows(ChasePlate.reading(full, 2, none, true)))
 	var plate := ChasePlate.new(ChasePlate.reading(profile, 1, two))
+	var kicker := plate.find_child("TryNext", true, false) as Label
+	_t.check("the rung is offered as the next thing to try", kicker != null and kicker.text == "Try next"
+		and kicker.get_index() == 0)
 	var pips: Array = plate.find_child("Pips", true, false).get_children()
 	_t.check("one pip per secret, the found ones first as stars", pips.size() == Secrets.WORLD_CODEX[1].size()
 		and pips.slice(0, 2).all(func(p): return p.texture == preload("res://src/ui/icons.gd").shape("star"))
