@@ -236,7 +236,7 @@ func _heavy(rate: int) -> void:
 	var tip := 0.0
 	var turn := 0.0
 	var rise := 0.0
-	for i in roundi(0.7 * rate):
+	for i in roundi(1.0 * rate):
 		await physics_frame
 		rise = maxf(rise, enemy.global_position.y - foot)
 		if enemy.reaction_pivot != null:
@@ -244,7 +244,8 @@ func _heavy(rate: int) -> void:
 			tip = maxf(tip, rad_to_deg(pose.y.angle_to(Vector3.UP)))
 			turn = maxf(turn, absf(rad_to_deg(Vector2(pose.z.z, pose.z.x).angle())))
 	var slid := Vector2(enemy.global_position.x - from.x, enemy.global_position.z - from.z).length()
-	_t.check("%d Hz a blast tips a heavy machine" % rate, tip > 10.0 and tip < 35.0, "%.1f degrees" % tip)
+	_t.check("%d Hz a blast tips a heavy machine" % rate, tip > 18.0 and tip < 34.0, "%.1f degrees" % tip)
+	_t.check("%d Hz it has caught itself a second later" % rate, _tilt(enemy) < 5.0, "%.1f degrees left" % _tilt(enemy))
 	_t.check("%d Hz a blast turns it" % rate, turn > 2.0, "%.1f degrees" % turn)
 	_t.check("%d Hz it keeps its feet down" % rate, rise < 0.35, "%.2f m up" % rise)
 	_t.check("%d Hz it staggers a step, it does not fly" % rate, slid > 0.5 and slid < 3.5, "%.2f m" % slid)
