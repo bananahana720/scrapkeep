@@ -618,6 +618,44 @@ func drop_point(x: float, z: float, clearance := 1.8) -> Vector3:
 	return Vector3(x, height(x, z) + clearance, z)
 
 
+const LOOT_STEP_M := 4.0
+const LOOT_REACH_M := 40.0
+const LOOT_WIDE_M := 240.0
+const LOOT_CLIMB_M := 3.0
+
+
+# Where the loot of something that broke at `at` comes to rest. Over ground that is `at` itself. Over open sky it is a
+# place a player at `ball` can roll to: near the edge of the deck the ball is on, or else on the deck nearest to `at`.
+func loot_point(at: Vector3, ball: Vector3) -> Vector3:
+	var sky: float = map().sky_below() if stage > 0 else -INF
+	if height(at.x, at.z) >= sky:
+		return at
+	var here := Vector2(ball.x, ball.z)
+	var level := height(here.x, here.y)
+	if level >= sky:
+		var way := (Vector2(at.x, at.z) - here).limit_length(LOOT_REACH_M)
+		var spot := here
+		for k in int(way.length() / LOOT_STEP_M):
+			var next := here + way.normalized() * LOOT_STEP_M * (k + 1)
+			var h := height(next.x, next.y)
+			if absf(h - level) > LOOT_CLIMB_M:
+				break
+			spot = here + way.normalized() * LOOT_STEP_M * k
+			level = h
+		return Vector3(spot.x, height(spot.x, spot.y), spot.y)
+	var reach := LOOT_STEP_M
+	while reach <= LOOT_WIDE_M:
+		var inside := reach + LOOT_STEP_M * 2.0
+		for k in SURFACE_RING:
+			var way := Vector2.from_angle(TAU * k / SURFACE_RING)
+			var edge := Vector2(at.x, at.z) + way * reach
+			var spot := Vector2(at.x, at.z) + way * inside
+			if height(edge.x, edge.y) >= sky and absf(height(spot.x, spot.y) - height(edge.x, edge.y)) <= LOOT_CLIMB_M:
+				return Vector3(spot.x, height(spot.x, spot.y), spot.y)
+		reach += LOOT_STEP_M
+	return ball
+
+
 const SURFACE_REACH_M := 40.0
 const SURFACE_BELOW_M := 0.05
 const SURFACE_SKIPS := 8

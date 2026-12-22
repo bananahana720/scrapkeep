@@ -15,6 +15,7 @@ extends SceneTree
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Game := preload("res://src/game.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const CatchNet := preload("res://src/world/catch_net.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const T := preload("res://tests/support/t.gd")
@@ -43,6 +44,7 @@ func _initialize() -> void:
 
 
 func _compare() -> void:
+	_decks_behind(CatchNet)
 	var base := OS.get_user_data_dir().path_join("open-sky-%d" % OS.get_process_id())
 	var jobs := RATES.map(func(hz: int) -> Dictionary:
 		return {"script": "res://tests/open_sky_test.gd", "home": base.path_join(str(hz)), "args": ["--hz=%d" % hz]})
@@ -65,6 +67,32 @@ func _compare() -> void:
 	quit(_t.verdict())
 
 
+# One deck somewhere behind a ball, 300 times over. No push may point against the ball's own way.
+func _decks_behind(net_script: GDScript) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var against := 0
+	for k in 300:
+		var deck := Vector2.from_angle(rng.randf_range(PI, TAU)) * rng.randf_range(110.0, 250.0)
+		var heights := func(points: PackedVector2Array) -> PackedFloat64Array:
+			var out := PackedFloat64Array()
+			for p in points:
+				out.append(75.0 if p.distance_to(deck) < 45.0 else 0.0)
+			return out
+		var net = net_script.new({"net_y": 30.0, "throw_up": 60.0, "throw_out": 24.0}, 50.0, heights)
+		var ball := Vector3(0.0, 29.0, 0.0)
+		var velocity := Vector3(0.0, -40.0, rng.randf_range(8.0, 55.0))
+		var looks := Vector3.BACK.rotated(Vector3.UP, rng.randf() * TAU)
+		var pushed := false
+		for i in 120:
+			var push: Vector3 = net.step(1.0 / 60.0, ball, velocity, looks)
+			pushed = pushed or push.z < -0.01
+			velocity += (push + Vector3.DOWN * 50.0) / 60.0
+			ball += velocity / 60.0
+		against += int(pushed)
+	_t.check("the net never pushes a ball back toward a deck behind it", against == 0, "%d of 300" % against)
+
+
 func _fly() -> void:
 	seed(1)
 	Engine.physics_ticks_per_second = _hz
@@ -85,6 +113,7 @@ func _fly() -> void:
 	_g.run.set_max_hp(99999.0)
 	await _never_touches_space()
 	await _keeps_its_way()
+	await _leaves_every_deck_behind()
 	await _clears_the_cliff()
 	await _sails()
 	await _lets_go()
@@ -126,14 +155,23 @@ func _never_touches_space() -> void:
 
 
 func _keeps_its_way() -> void:
-	var from := Vector3(6.0, 0.0, 34.0)
+	await _against_a_free_fall(Vector3(200.0, 60.0, -640.0), Vector3(6.0, 0.0, 34.0), "the net")
+
+
+# Every deck is behind this ball. The net swings it round to one of them and never pushes against its way.
+func _leaves_every_deck_behind() -> void:
+	for speed: float in [12.0, 40.0]:
+		await _against_a_free_fall(Vector3(110.0, 60.0, -690.0), Vector3(speed, 0.0, 0.0), "with every deck behind a ball at %d m/s, the net" % speed)
+
+
+func _against_a_free_fall(at: Vector3, from: Vector3, who: String) -> void:
 	var way := from.normalized()
 	var free := []
-	_start(Vector3(200.0, 300.0, -640.0), from)
+	_start(Vector3(at.x, 300.0, at.z), from)
 	for i in int(3.2 * _hz):
 		await physics_frame
 		free.append(_speed().dot(way))
-	_start(Vector3(200.0, 60.0, -640.0), from)
+	_start(at, from)
 	var taken := -INF
 	var last := _ball()
 	var jumped := 0.0
@@ -144,9 +182,9 @@ func _keeps_its_way() -> void:
 		jumped = maxf(jumped, last.distance_to(_ball()) - _speed().length() * 2.0 / _hz)
 		thrown = maxf(thrown, _speed().y)
 		last = _ball()
-	_t.check("the net never takes speed off the ball's own way", taken < 0.3, "%.2f less than a free fall" % taken)
-	_t.check("the net never moves the ball by hand", jumped <= 0.5, "%.2f m" % jumped)
-	_t.check("the throw is the park's own number", absf(thrown - float(_g.ctx.terrain.map().air()["throw_up"])) < 3.0, "%.1f" % thrown)
+	_t.check("%s never takes speed off the ball's own way" % who, taken < 0.3, "%.2f less than a free fall" % taken)
+	_t.check("%s never moves the ball by hand" % who, jumped <= 0.5, "%.2f m" % jumped)
+	_t.check("%s throws with the park's own number" % who, absf(thrown - float(_g.ctx.terrain.map().air()["throw_up"])) < 3.0, "%.1f" % thrown)
 	_out["throw_up"] = thrown
 
 
@@ -260,10 +298,29 @@ func _lets_go() -> void:
 
 
 func _loses_the_fallen() -> void:
-	_start(Vector3(0.0, 82.0, -440.0), Vector3.ZERO)
 	_g.ctx.calm = false
-	var enemy = _g.ctx.spawner.spawn_enemy("line_cutter", Vector3(0.0, 20.0, -560.0))
+	_start(Vector3(0.0, 82.0, -440.0), Vector3.ZERO)
+	await _pays_for_a_fall("falls beside the player's deck", Vector3(0.0, 20.0, -560.0), true)
+	_start(Vector3(0.0, 300.0, -560.0), Vector3.ZERO)
+	await _pays_for_a_fall("falls while the player is in the air", Vector3(0.0, 20.0, -590.0), false)
+	_g.ctx.calm = true
+
+
+# Its scrap lies on a deck, and one near the player where the player stands on it.
+func _pays_for_a_fall(how: String, at: Vector3, near: bool) -> void:
+	_g.build.scrap.clear()
+	var enemy = _g.ctx.spawner.spawn_enemy("line_cutter", at)
 	_g.ctx.calm = true
 	for i in _hz:
 		await physics_frame
-	_t.check("a machine that fell through the net is gone", not is_instance_valid(enemy) or enemy.is_dead())
+	_g.ctx.calm = false
+	_t.check("a machine that %s is gone" % how, not is_instance_valid(enemy) or enemy.is_dead())
+	var pieces: Array = _g.build.scrap._items.filter(func(item): return is_instance_valid(item))
+	_t.check("a machine that %s leaves scrap or has paid it" % how, not pieces.is_empty(), str(pieces.size()))
+	var sky: float = _g.ctx.terrain.map().sky_below()
+	var lost := []
+	for item in pieces:
+		var spot: Vector3 = item.global_position
+		if _g.ctx.terrain.height(spot.x, spot.z) < sky or spot.y < sky or (near and spot.distance_to(_ball()) > 60.0):
+			lost.append(spot)
+	_t.check("and all of it lies where a player can roll", lost.is_empty(), str(lost))

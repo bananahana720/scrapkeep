@@ -102,6 +102,7 @@ func _fan(row: Dictionary) -> void:
 					if lane == 0.0 or not _full:
 						line.append("%d:%s%.0f%%/%.1fs" % [v, "" if r["good"] else "BAD ", r["kept"] * 100.0, r["seconds"]])
 			print("CATCH %s %s %+.0f m  %s" % [row["id"], how, high, "  ".join(line)])
+		_t.check("%s, %s: the game was still being played after the last flight" % [row["id"], how], _g.flow.in_play() and not _g.player.frozen())
 		_t.check("%s, a ball that comes in on the %s: nine of ten stand on the deck" % [row["id"], how], good >= SHARE * all, "%d of %d" % [good, all])
 
 
@@ -117,6 +118,8 @@ func _land(row: Dictionary, over: float, v: float, lane: float, sink: float) -> 
 	var from := edge + along * s
 	var way := Vector3(along.x, 0.0, along.y)
 	_g.world.ride = null
+	# A ball that is always at top speed overheats and burns its own hull, which would end the game halfway through the fan.
+	_g.run.heal(_g.run.max_hp)
 	_g.player.source.hold = {"move": Vector2(0, 1)}
 	_g.player.reset_to(Vector3(from.x, deck + over + sink * s / v, from.y), way * v + Vector3.UP * sink)
 	_g.camera.snap(way)

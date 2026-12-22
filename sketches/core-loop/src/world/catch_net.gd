@@ -3,7 +3,8 @@ extends RefCounted
 # The net under a park with open sky. It takes a falling ball, slows it, and throws it back up
 # toward a deck it can land on. It only ever adds force, and the camera is never touched. A ball
 # that is heading for a deck keeps its own way, and one that would pass a deck's side is pushed over
-# to it with no speed taken off. If a cliff stands close ahead, the net holds the
+# to it with no speed taken off. With decks only behind it, the ball is pushed over to one side and swings round
+# to them, throw by throw, at full speed. If a cliff stands close ahead, the net holds the
 # ball's speed back until it is over the edge, and then gives all of it back.
 
 const CATCH := "net_catch"
@@ -32,6 +33,7 @@ const SIDE_SHARE := 0.25
 const OWN_WAY_DOT := 0.7
 const OWN_WAY_SPEED := 6.0
 const BOUNCE_SPEED := 26.0
+const BOUNCE_REACH_M := 45.0
 
 var state := IDLE
 var dir := Vector3.ZERO
@@ -108,9 +110,10 @@ func _choose_way(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var face := Vector3(facing.x, 0.0, facing.z)
 	face = face.normalized() if face.length_squared() > 0.0001 else Vector3.FORWARD
-	# A slow ball moving away from where it looks has just come off a wall: it wants to go on, not back.
-	var bounced := flat.length() < BOUNCE_SPEED and flat.dot(face) < 0.0
-	_own = flat.normalized() if flat.length() >= OWN_WAY_SPEED and not bounced else face
+	# A slow ball moving away from the wall it looks at has just come off that wall: it wants to go on, not back.
+	var bounced := flat.length() < BOUNCE_SPEED and flat.dot(face) < 0.0 and _wall_ahead(ball, face)
+	var has_way := flat.length() >= OWN_WAY_SPEED and not bounced
+	_own = flat.normalized() if has_way else face
 	var steps := int(REACH_M / STEP_M)
 	var points := PackedVector2Array()
 	for r in RAYS:
@@ -161,6 +164,11 @@ func _choose_way(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 				# Only a push from the side: all the speed it brought stays on its own way.
 				dir = (way - _own * way.dot(_own)).normalized()
 				_send_speed = minf(_out, flat.length() * tan(_own.angle_to(way)))
+			elif has_way and _own.dot(way) < 0.0:
+				var side := way - _own * way.dot(_own)
+				if side.length_squared() < 0.0001:
+					side = _own.rotated(Vector3.UP, TAU * 0.25 * (1.0 if far[r - 1] <= far[r + 1] else -1.0))
+				dir = side.normalized()
 			_send_above = high[r] + RIM_CLEAR_M if far[r] <= CLIFF_REACH_M * 0.5 else -INF
 	for i in range(cliff_from, points.size()):
 		var h := float(ground[i])
@@ -170,6 +178,18 @@ func _choose_way(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 			if flat.length() > _own_limit:
 				_send_above = maxf(_send_above, h + RIM_CLEAR_M)
 			break
+
+
+func _wall_ahead(ball: Vector3, face: Vector3) -> bool:
+	var points := PackedVector2Array()
+	for s in int(BOUNCE_REACH_M / CLIFF_STEP_M):
+		var p := ball + face * CLIFF_STEP_M * (s + 1)
+		points.append(Vector2(p.x, p.z))
+	var ground: Variant = _heights.call(points)
+	for i in points.size():
+		if float(ground[i]) > _net_y:
+			return true
+	return false
 
 
 # How long a ball caught here takes to come back up past `height`.

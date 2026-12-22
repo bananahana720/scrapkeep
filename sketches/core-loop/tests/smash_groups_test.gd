@@ -98,8 +98,8 @@ func _loom() -> void:
 	var solid := await _roll(Vector2(9, 24), Vector2(1, 0), 40.0, 64.0)
 	_t.check("the lid carries a ball across without a step", over["reached"] and over["kept"] > solid["kept"] - 0.01 and over["high"] < 0.12, "%s against %s" % [over, solid])
 
-	var beside := await _roll(Vector2(66, -74), Vector2(0, 1), 50.0, 100.0)
-	var through := await _roll(Vector2(0, -74), Vector2(0, 1), 50.0, 100.0)
+	var beside := await _roll(Vector2(66, -74), Vector2(0, 1), 50.0, 110.0)
+	var through := await _roll(Vector2(0, -74), Vector2(0, 1), 50.0, 110.0)
 	print("SMASH beside the frames ", beside, " through them ", through)
 	_t.check("a fast ball goes through all eight", groups.left_in(FRAMES) == 0, "%d left" % groups.left_in(FRAMES))
 	_t.check("and keeps its speed", through["reached"] and through["kept"] > beside["kept"] - 0.03, "%s against %s" % [through, beside])
@@ -111,7 +111,7 @@ func _loom() -> void:
 	_t.check("the net throws a ball back out of the hole onto the deck", back["out"] and back["seconds"] < 12.0, str(back))
 
 	var dry := await _roll(Vector2(-40, 36), Vector2(0, 1), 18.0, 36.0)
-	var wet := await _roll(Vector2(-7, 25), Vector2(0, 1), 18.0, 45.0)
+	var wet := await _roll(Vector2(-7, 35), Vector2(0, 1), 18.0, 45.0)
 	print("SMASH dry ", dry, " wet ", wet)
 	_t.check("a vat gives way", groups.left_in(DYE) < 5)
 	_t.check("the dye is slick", wet["speed"] > dry["speed"] + 3.0, "%.1f against %.1f m/s" % [wet["speed"], dry["speed"]])
