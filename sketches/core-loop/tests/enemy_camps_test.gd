@@ -551,9 +551,11 @@ func _test_surfaces_and_world2_rows() -> void:
 
 	# Planted fault: unmapped material name MUST fail and record an error.
 	CampSurfaces.clear_errors()
-	var bad_mat := CampSurfaces.resolve(1, "unmapped_banana_plastic", true)
+	var errors: Array[String] = []
+	var bad_mat := CampSurfaces.resolve(1, "unmapped_banana_plastic", true, errors.append)
 	_t.check("planted fault: unmapped material returns null and logs error",
-		bad_mat == null and not CampSurfaces.last_errors().is_empty(), str(CampSurfaces.last_errors()))
+		bad_mat == null and CampSurfaces.last_errors() == errors, str(CampSurfaces.last_errors()))
+	_t.eq("only the planted surface fails", errors, ["camp_surfaces: unmapped material 'unmapped_banana_plastic' for world 1"])
 	CampSurfaces.clear_errors()
 
 	# Verify intact visual AND remains AND flying parts get surfaces and darken on damage.
