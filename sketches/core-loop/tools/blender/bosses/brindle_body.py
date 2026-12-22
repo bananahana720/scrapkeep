@@ -25,6 +25,8 @@ CLAW = "e4d8bc"
 # Where the arms turn, how long they hang to the paw, and how they rest (x, z in Godot's frame).
 SHOULDER = V((0.82, 0.83, 0.0))
 PAW_DROP = 1.22
+# His right sleeve, the one he points with, is longer still.
+POINT_REACH = 0.25
 REST = (1.26, 0.15)
 
 
@@ -293,7 +295,9 @@ def sleeve(name, side):
     """Built hanging straight down from the shoulder; the joint turns it."""
     p = part(name)
     root = V((SHOULDER.x * side, SHOULDER.y, SHOULDER.z))
-    q = lambda x, y, z: root + V((x * side, y, z))
+    reach = POINT_REACH if side > 0 else 0.0
+    # Everything from the cuff down hangs that much lower.
+    q = lambda x, y, z: root + V((x * side, y - reach if y < -0.5 else y, z))
     faded = lambda c, v: blend(c, "5573a6", max(0.0, min(1.0, 1.0 - (V(v) - root).length / 0.5)) * 0.5)
     tube(p, [q(-0.06, 0.16, 0), q(0.02, 0.02, 0), q(0.08, -0.34, 0), q(0.08, -0.70, 0)],
          [0.14, 0.34, 0.29, 0.31], 10, COAT, shade=faded, amount=0.09)

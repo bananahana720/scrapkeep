@@ -33,8 +33,9 @@ def skull_point(row, deg):
     a = math.radians(deg)
     s, c = math.sin(a), math.cos(a)
     e = 0.86
-    # The crown is squarer than the rest, so that no daylight shows between it and the hat.
-    flat = 0.68 if c >= 0 and z > -0.3 else e
+    # The crown is squarer than the rest, so that no daylight shows between it and the hat. Behind the
+    # ears it rounds off again, or the back of his head is a box.
+    flat = 0.68 + 0.32 * max(0.0, min(1.0, (z - 0.12) / 0.28)) if c >= 0 and z > -0.3 else e
     return V((w * math.copysign(abs(s) ** flat, s), cy + (top if c >= 0 else bot) * math.copysign(abs(c) ** flat, c), z))
 
 
@@ -49,16 +50,16 @@ def on_muzzle(z, y, out=0.012):
 
 
 def pelt(c, q):
-    """The painted turns of his pelt: cream on top, tan towards the back and round the eyes,
-    the dark stripes deepest at the eye and greying out at the nape."""
+    """The painted turns of his pelt: cream on top, tan round the eyes, the dark stripes deepest
+    at the eye, and all of it running into one plain fur behind the ears."""
     base = common.srgb(c) if isinstance(c, str) else c
-    nape = max(0.0, min(1.0, (q[2] + 0.05) / 0.65))
+    nape = max(0.0, min(1.0, (q[2] - 0.02) / 0.28))
     socket = max(0.0, 1.0 - (V((abs(q[0]), q[1], q[2])) - V((EYE.x, EYE.y, EYE.z))).length / 0.40)
     if sum(base) < 1.2:
-        return blend(blend(base, FUR_DEEP, socket * 1.5), FUR_GREY, nape * 0.9)
+        return blend(blend(base, FUR_DEEP, socket * 1.5), FUR_NAPE, nape)
     under = max(0.0, min(1.0, (1.62 - q[1]) / 0.40)) if q[2] > -0.45 else 0.0
     warm = blend(blend(base, FUR_CREAM, under), FUR_TAN, min(1.0, socket * 1.3))
-    return blend(blend(warm, FUR_TAN, nape), FUR_GREY, max(0.0, min(1.0, (q[2] - 0.25) / 0.4)))
+    return blend(warm, FUR_NAPE, nape)
 
 
 def head():
@@ -83,16 +84,14 @@ def head():
         outline = [(0.42, 1.76, -0.10), (0.80, 1.80, -0.04), (1.06, 1.68, 0.08), (1.26, 1.57, 0.24),
                    (1.04, 1.45, 0.08), (1.16, 1.27, 0.18), (0.90, 1.22, 0.02), (0.84, 1.00, 0.08),
                    (0.58, 1.11, -0.08), (0.26, 1.16, -0.30)]
-        lock(p, [(x * side, y, z) for x, y, z in outline], (0.60 * side, 1.40, -0.08), 0.22, FUR_WHITE,
-             fade(FUR_GREY, 0.50, ((0.42 * side, 1.62, -0.2), 0.36)))
-    # His stripes run on down the back of his head as locks of fur, over the collar.
-    for x, top, low, width, colour in ((0.0, 2.14, 1.42, 0.24, FUR_TAN), (-0.33, 2.16, 1.52, 0.21, FUR_BLACK),
-                                       (0.33, 2.16, 1.52, 0.21, FUR_BLACK), (-0.58, 2.04, 1.50, 0.19, FUR_GREY),
-                                       (0.58, 2.04, 1.50, 0.19, FUR_GREY)):
-        back = 0.80 - abs(x) * 0.45
-        tube(p, [(x * 0.8, top, back - 0.20), (x, (top + low) / 2 + 0.06, back + 0.04), (x * 1.15, low, back + 0.05)],
-             [width, width * 0.8, 0.006], 7, colour, squash=0.42, up=(0, 0, 1), amount=0.08,
-             shade=fade(FUR_GREY, 0.45, ((x, top, back), 0.2)))
+        tips = fade(FUR_GREY, 0.50, ((0.42 * side, 1.62, -0.2), 0.36))
+        # Their backs are the nape's fur, so that nothing pale shows from behind.
+        behind = lambda c, q, tips=tips: blend(tips(c, q), FUR_NAPE, max(0.0, min(1.0, (q[2] + 0.06) / 0.12)))
+        lock(p, [(x * side, y, z) for x, y, z in outline], (0.60 * side, 1.40, -0.08), 0.22, FUR_WHITE, behind)
+    # From behind he is plain fur with one long stripe, from under the hat down into the collar.
+    spine = [(0.0, 2.34, 0.40), (0.0, 2.18, 0.60), (0.0, 1.96, 0.735), (0.0, 1.72, 0.755), (0.0, 1.50, 0.715),
+             (0.0, 1.32, 0.61), (0.0, 1.14, 0.48)]
+    tube(p, spine, [0.11, 0.15, 0.17, 0.17, 0.15, 0.11, 0.04], 8, FUR_BLACK, squash=0.3, up=(0, 0, 1), amount=0.06)
     nose(p)
     for side in (-1, 1):
         whiskers(p, side)
@@ -198,7 +197,7 @@ def ears():
     p = part("Head")
     for side in (-1, 1):
         torn = side > 0
-        centre = V((0.93 * side, 2.00, 0.00))
+        centre = V((1.02 * side, 1.95, 0.05))
         lean = Matrix.Rotation(math.radians(-48 * side), 3, "Z") @ Matrix.Rotation(math.radians(-10 * side), 3, "Y")
         # The ear's outline, counter-clockwise from the front; the torn one has a bite out of it.
         outline = [(-0.20, -0.10), (-0.24, 0.08), (-0.19, 0.24), (-0.08, 0.34), (0.06, 0.35), (0.18, 0.26),
@@ -216,7 +215,7 @@ def ears():
         tipped = fade(FUR_DEEP, 0.16, (centre - V((0, 0.2, 0)), 0.34))
         rings = [ring(0.55, 0.11), ring(0.94, 0.075), ring(1.04, 0.0), ring(0.96, -0.075), ring(0.70, -0.085),
                  ring(0.46, -0.035)]
-        colours = [FUR_BLACK, FUR_BLACK, FUR_WHITE, FUR_WHITE, SKIN]
+        colours = [FUR_BLACK, FUR_TAN, FUR_WHITE, FUR_WHITE, SKIN]
         skin(p, rings, lambda i, k: colours[i], caps=(True, True), shade=tipped)
 
 
