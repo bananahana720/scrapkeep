@@ -952,10 +952,9 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 		_lens_low = false
 		_opened = 0.0
 	_lens_way = way
-	if _in_rock and cut_rock.is_valid():
-		var deep := -_over(cam.global_position, floor_at)
-		if deep > 0.0:
-			cut_rock.call(cam.global_position, ball, deep)
+	# The picture's corners go behind the face before the lens does, so the cut hears of it a little earlier.
+	if (_in_rock or _lens_low) and cut_rock.is_valid():
+		cut_rock.call(cam.global_position, ball, -_over(cam.global_position, floor_at))
 	_lens_roofed = ground.is_valid() and _under_roof(cam.global_position, ball, ground)
 	_room_eye = cam.global_basis.inverse() * (cam.global_position - ball)
 	_land_eye = yaw_basis().inverse() * (cam.global_position - ball)
@@ -1169,8 +1168,8 @@ func _ground_along(ball: Vector3, at: Vector3, floor_at: Callable) -> PackedFloa
 			# On and behind a wall nothing counts any more, nor does the bit of its foot before it.
 			var steep := rise / gap
 			var share := smoothstep(0.5, 2.0, wall)
-			if share < 1.0 and steep > 0.15 and steep < WALL_FULL:
-				steep = maxf(steep, _steepness(x, z, floor_at))
+			if share < 1.0 and steep > 0.1 and steep < WALL_FULL:
+				steep = maxf(steep, _steepness(x, z, floor_at) * smoothstep(0.1, 0.3, steep))
 			share = maxf(share, smoothstep(WALL_FROM, WALL_FULL, steep))
 			if i > 1:
 				out[i - 2] -= foot * share
