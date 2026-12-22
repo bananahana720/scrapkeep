@@ -192,7 +192,8 @@ vec3 world_wind(vec2 p, float grade) {
 	vec2 along = mat2(vec2(0.91, -0.41), vec2(0.41, 0.91)) * p;
 	float sheet = 0.58 * world_patch(along / vec2(43.0, 13.0)) + 0.42 * world_patch(along / vec2(9.7, 3.4) + 5.3);
 	float level = 1.0 - smoothstep(0.09, 0.3, grade);
-	float shelf = 0.68 * world_patch(p / 7.3 + 2.1) + 0.32 * world_patch(p / 1.7 + 9.4);
+	// The finest term breaks the rim of a rock shelf, which is otherwise a clean oval.
+	float shelf = 0.68 * world_patch(p / 7.3 + 2.1) + 0.32 * world_patch(p / 1.7 + 9.4) + 0.09 * (world_patch(p * 1.9 + 2.7) - 0.5);
 	return level * vec3(smoothstep(0.47, 0.66, sheet), 1.0 - smoothstep(0.27, 0.47, sheet),
 			smoothstep(0.66, 0.79, shelf) * (1.0 - smoothstep(0.5, 0.62, sheet)));
 }
@@ -329,7 +330,7 @@ Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
 	}
 	if (masks.g > 0.0) {
 		WorldScan loose = world_gravel(p.xz, dx, dy, field.g < 8.0 ? 1.0 : 0.0);
-		loose.ah.rgb *= vec3(1.89, 1.36, 1.12);
+		loose.ah.rgb *= vec3(1.56, 1.27, 1.12);
 		float pebbles = masks.g * (0.38 + 1.16 * loose.ah.a);
 		s = world_blend(s, loose, pebbles);
 	}

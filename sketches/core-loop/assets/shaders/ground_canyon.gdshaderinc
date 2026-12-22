@@ -44,8 +44,8 @@ void canyon_floor(inout WorldScan s, vec3 p, vec4 field, vec4 masks, vec2 dx, ve
 	// Sand lies in long sheets, stones are left where the wind scoured it off.
 	// Tongues a couple of metres across, so a border stays broken seen from far off.
 	float tongue = (world_patch(bent / vec2(3.6, 1.9)) - 0.5) * (1.0 - smoothstep(0.6, 2.2, pixel));
-	float sheet = world_patch(bent / vec2(31.0, 15.0)) + 0.07 * tongue;
-	float lag = world_patch(bent / vec2(19.0, 25.0) + 31.4) - 0.09 * tongue;
+	float sheet = world_patch(bent / vec2(52.0, 13.0)) + 0.07 * tongue;
+	float lag = world_patch(bent / vec2(40.0, 15.0) + 31.4) - 0.09 * tongue;
 	float open_ground = flat_ground * off_road * (1.0 - max(masks.a, masks.b));
 	// A border is as soft as a pixel is long, or it crawls far off.
 	float soft = 0.012 + 0.05 * min(max(lx, ly), 3.0);
@@ -78,6 +78,9 @@ void canyon_floor(inout WorldScan s, vec3 p, vec4 field, vec4 masks, vec2 dx, ve
 	s.ah.rgb = mix(s.ah.rgb, light * vec3(0.78, 0.60, 0.52), 0.85 * pave);
 	s.ah.rgb = mix(s.ah.rgb, light * vec3(1.85, 1.66, 1.40) + vec3(0.03), 0.8 * silt);
 	s.slope *= 1.0 - 0.85 * silt;
+	// Dry mud and bare rock are the same red country as the sand round them, only paler.
+	s.ah.rgb = mix(s.ah.rgb, canyon_luma(s.ah.rgb) * vec3(1.62, 0.98, 0.52), 0.9 * smoothstep(0.0, 0.5, masks.a));
+	s.ah.rgb *= mix(vec3(1.0), vec3(1.16, 0.97, 0.78), masks.b);
 	s.ah.rgb *= 1.0 - 0.42 * cut_edge - 0.3 * under_wall;
 	s.ah.rgb = mix(s.ah.rgb, s.ah.rgb * vec3(0.72, 0.66, 0.66), bar);
 
@@ -126,6 +129,21 @@ void canyon_floor(inout WorldScan s, vec3 p, vec4 field, vec4 masks, vec2 dx, ve
 			float wall = smoothstep(0.08, 0.17, abs(lane)) * (1.0 - smoothstep(0.2, 0.34, abs(lane)));
 			vec2 side = climb / max(steep, 0.004) * sign(off) * sign(lane);
 			s.slope -= vec3(side.x, 0.0, side.y) * wall * 0.6 * seen;
+		}
+	}
+
+	// Bare rock shows as plates: a broken rim, sand blown over it and joints across.
+	float plate = masks.b * (1.0 - road) * (1.0 - silt);
+	if (plate > 0.05) {
+		float chip = plate + 0.5 * (world_patch(q / 0.62 + 3.1) - 0.5) * (1.0 - smoothstep(0.1, 0.5, pixel));
+		float rim = smoothstep(0.16, 0.3, chip) * (1.0 - smoothstep(0.36, 0.56, chip));
+		s.ah.rgb *= 1.0 - 0.36 * rim * (1.0 - smoothstep(0.15, 0.8, pixel));
+		float within = smoothstep(0.36, 0.56, chip) * (1.0 - smoothstep(0.05, 0.28, pixel));
+		if (within > 0.0) {
+			vec3 a = ground_noise(LIE * q / 2.3 + 5.0);
+			vec3 b = ground_noise(q.yx / 1.45 + 41.0);
+			float joint = min(abs(a.x - 0.5) / max(length(a.yz) / 2.3, 0.02), abs(b.x - 0.5) / max(length(b.yz) / 1.45, 0.05));
+			s.ah.rgb *= 1.0 - 0.42 * within * (1.0 - smoothstep(0.012, 0.03 + pixel, joint));
 		}
 	}
 
