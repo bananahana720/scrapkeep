@@ -1,7 +1,5 @@
 extends Node3D
 
-signal plume_created(key: String, material: ShaderMaterial)
-
 const Shade := preload("res://src/presentation/site_markers.gdshader")
 const Arena := preload("res://src/boss/arena.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -301,7 +299,6 @@ func _plume(kind: String, at: Vector3, key: String) -> MeshInstance3D:
 	var material: ShaderMaterial = _material(kind).duplicate()
 	material.set_shader_parameter("near_alpha", 0.0)
 	material.set_shader_parameter("seed", float(absi(hash(key)) % 1000) / 1000.0)
-	plume_created.emit(key, material)
 	view.material_override = material
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.extra_cull_margin = maxf(float(row["width"]), float(row["height"])) * 0.5 * GROW_MAX
