@@ -407,6 +407,8 @@ static func _verticality(ground: PackedFloat32Array, g) -> Dictionary:
 func _check_sight_and_verticality(map_id: String, park: Dictionary, ground: PackedFloat32Array, holes: PackedByteArray, g, gjson: Dictionary, spec: Dictionary) -> void:
 	var sight: Dictionary = SightTest.measure(park, ground, holes)
 	t.check("%s open-grid landmark sight >= %.2f" % [map_id, SIGHT_MIN], float(sight["share"]) >= SIGHT_MIN, "%.4f" % float(sight["share"]))
+	var stood: Dictionary = SightTest.measure(park, ground, holes, g)
+	t.check("%s landmark sight from the decks a ball reaches >= %.2f" % [map_id, SIGHT_MIN], float(stood["share"]) >= SIGHT_MIN, "%.4f of %d" % [float(stood["share"]), int(stood["counted"])])
 	var flags := PackedInt32Array()
 	for n in g.node_count():
 		flags.append(g.flags(n))
@@ -423,8 +425,8 @@ func _check_sight_and_verticality(map_id: String, park: Dictionary, ground: Pack
 		if r > 0:
 			ride_edges += 1
 	t.check("%s graph ride edges >= %d" % [map_id, int(spec["min_ride_edges"])], ride_edges >= int(spec["min_ride_edges"]), "%d" % ride_edges)
-	print("W3_SIGHT_VERT %s open_sight=%.4f line_sight=%.4f relief=%.2fm bands=[%.2f,%.2f,%.2f] ride_edges=%d" % [
-		map_id, float(sight["share"]), float(line_s["share"]), float(v["relief"]), shares[0], shares[1], shares[2], ride_edges])
+	print("W3_SIGHT_VERT %s open_sight=%.4f deck_sight=%.4f line_sight=%.4f relief=%.2fm bands=[%.2f,%.2f,%.2f] ride_edges=%d" % [
+		map_id, float(sight["share"]), float(stood["share"]), float(line_s["share"]), float(v["relief"]), shares[0], shares[1], shares[2], ride_edges])
 
 
 func _planted(loaded: Dictionary) -> void:
