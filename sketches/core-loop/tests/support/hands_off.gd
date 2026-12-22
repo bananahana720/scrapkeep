@@ -15,7 +15,11 @@ const LIFE := 1.0e6
 
 var game
 var pack: Array = []
+# Keeps the ball where it began: hits would otherwise knock it across the park
+# and leave the slow machines behind.
+var held := false
 var _tree: SceneTree
+var _start := Vector3.ZERO
 
 
 func boot(tree: SceneTree) -> void:
@@ -51,6 +55,7 @@ func begin(hz: int, warden_awake: bool) -> void:
 	var start: Vector3 = game.ctx.terrain.spawn_point(1)
 	var way := Vector3(start.x - beacon.x, 0.0, start.z - beacon.z).normalized()
 	var at: Vector3 = _on_ground(beacon + way * FROM_WARDEN_M, Tuning.RADIUS)
+	_start = at
 	game.player.reset_to(at)
 	game.run.set_max_hp(LIFE)
 	pack.clear()
@@ -65,6 +70,8 @@ func begin(hz: int, warden_awake: bool) -> void:
 
 func tick() -> void:
 	game.run.hp = game.run.max_hp
+	if held:
+		game.player.reset_to(_start)
 	await _tree.physics_frame
 
 
@@ -91,6 +98,13 @@ func free_to_go(enemy: Node3D) -> bool:
 	if "stun_left" in enemy and enemy.stun_left > 0.0 or "recover_left" in enemy and enemy.recover_left > 0.0:
 		return false
 	return not enemy.has_method("state_name") or enemy.state_name() != "recover"
+
+
+# Stands a machine `metres` from the ball, on the side it is on now.
+func put_off(enemy: Node3D, metres: float) -> void:
+	var ball: Vector3 = game.player.ball_position()
+	var out := Vector3(enemy.global_position.x - ball.x, 0.0, enemy.global_position.z - ball.z).normalized()
+	enemy.global_position = _on_ground(ball + out * metres, 1.6)
 
 
 func metres_off(enemy: Node3D) -> float:

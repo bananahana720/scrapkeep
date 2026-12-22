@@ -124,6 +124,15 @@ static func _fight_room(unit: Node, tree: SceneTree) -> bool:
 	return busy.has(unit.get_instance_id()) or busy.size() < cap
 
 
+# Whether one more would be let in now. A machine that has to be close to strike
+# only comes close while this holds.
+static func has_room(unit: Node) -> bool:
+	if not unit.is_inside_tree() or _off(unit):
+		return true
+	var tree := unit.get_tree()
+	return cap_for(unit) - attackers(tree) > 0 and _fight_room(unit, tree)
+
+
 # `lead` is the seconds from starting this attack to the earliest it can hurt.
 # A slow ball gets a landing time booked first, and true only once it is time to
 # start; keep asking with the latest lead until then. An attack that does no

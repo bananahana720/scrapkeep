@@ -360,7 +360,7 @@ func _physics_process(delta: float) -> void:
 					desired = _circle(to_ball)
 				elif ball_sq > reach * reach:
 					desired = to_ball.normalized() * _pace()
-				_move(step_dt, _pack_approach(desired))
+				_move(step_dt, _pack_approach(_give_room(desired)))
 				# A stopped ball's hits are paced by their bookings, so the rest after
 				# an attack runs inside the next one's warning.
 				var ready := _rest <= 0.0 or LandingBook.stopped()
@@ -503,7 +503,7 @@ func _pack_approach(desired: Vector3) -> Vector3:
 
 
 func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
-	_move(delta, _pack_approach(_toward(_intercept(lead))))
+	_move(delta, _pack_approach(_give_room(_toward(_intercept(lead)))))
 	if lod_tier != LodTier.NEAR:
 		AttackBudget.withdraw(self)
 		return
@@ -520,7 +520,7 @@ func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
 
 
 func _flank(delta: float, to_ball: Vector3) -> void:
-	_move(delta, _toward(_flat(_flank_point() - global_position)))
+	_move(delta, _give_room(_toward(_flat(_flank_point() - global_position))))
 	var ahead := _flat(PackPressure.predict(target, FLANK_CALL_S) - global_position)
 	var coming: bool = target.planar_velocity().dot(-to_ball) > 0.0
 	if _rest <= 0.0 and ahead.length() < LUNGE_RANGE and coming and is_on_floor() and _knocked_speed() < 1.0:
@@ -530,6 +530,13 @@ func _flank(delta: float, to_ball: Vector3) -> void:
 			pressure_cue.emit("flank_call", global_position, PackPressure.PRESSURE_CUE_S + WINDUP)
 	else:
 		AttackBudget.withdraw(self)
+
+
+# Beside an awake Warden or boss a chaser waits for its turn further out. Its
+# lunge reaches from there.
+func _give_room(desired: Vector3) -> Vector3:
+	var room := PackPressure.WAIT_M if LandingBook.fight_cap() > 0 else 0.0
+	return PackPressure.elbow_room(desired, global_position, target, _pace(), room)
 
 
 func _lunge_lead(to_ball: Vector3) -> float:

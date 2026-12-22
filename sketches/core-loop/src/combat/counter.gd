@@ -337,11 +337,23 @@ func _roam(to_ball: Vector3) -> Vector3:
 	if distance < 0.1:
 		return Vector3.ZERO
 	var toward := to_ball / distance
-	if distance > keep_far:
-		return toward * walk_speed
-	if distance < keep_near:
-		return -toward * walk_speed
-	return toward.cross(Vector3.UP) * _strafe * walk_speed * 0.5
+	var far_side := minf(keep_far, PackPressure.HOLD_M) if LandingBook.fight_cap() > 0 else keep_far
+	var go := toward.cross(Vector3.UP) * _strafe * walk_speed * 0.5
+	if distance > far_side:
+		go = toward * walk_speed
+	elif distance < keep_near:
+		go = -toward * walk_speed
+	return PackPressure.elbow_room(go, global_position, target, walk_speed, _waiting_room())
+
+
+# Zero outside a big fight. One that strikes from close up comes in only while
+# it could be let in.
+func _waiting_room() -> float:
+	if LandingBook.fight_cap() <= 0:
+		return 0.0
+	if attack_range > 0.0 and attack_range < PackPressure.WAIT_M and AttackBudget.has_room(self):
+		return attack_range - 0.5
+	return PackPressure.WAIT_M
 
 
 func break_attack() -> void:
