@@ -792,6 +792,9 @@ func _physics_process(delta: float) -> void:
 	var dest: Variant = ctx.get("destructibles")
 	if is_instance_valid(dest):
 		dest.on_ball(player.shown_position(), velocity, ctx.run.heft_class(), delta)
+	for at: Vector3 in terrain.roll_through_plants(ctx.flow.stage(), player.shown_position(), player.Tuning.RADIUS, velocity):
+		if ctx.root.get("presentation") != null:
+			ctx.root.presentation.audio.play_at("shrub_snap", at, -10.0, 1.4, "SFX", "smash_crack")
 	var riding: bool = ride != null or launch.flying()
 	if is_instance_valid(neutral_works):
 		neutral_works.set_calm(ctx.calm)

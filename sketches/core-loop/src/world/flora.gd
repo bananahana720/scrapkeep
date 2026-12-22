@@ -22,8 +22,14 @@ const NEAR_CELL_M := 32.0	# and a step that reaches less far is cut finer: all o
 const CELL_PAD_M := 8.0		# how far a plant stands out from its foot
 const SHRUB_REACH_M := 300.0	# what is drawn no further is low: far off, its shade is lost
 const LITTER_TILE := Rect2(0.5, 0.5, 0.25, 0.25)
+const SHRUB_CELL_M := 4.0
+const SNAP_SPEED := 4.0		# m/s: slower than this the ball only leans on a shrub
+const CRUSHED := Vector3(1.15, 0.2, 1.15)
+# What flies when one breaks, cut from w1_leaf: [its square, how many, metres across].
+const SCRAPS := [[Rect2(0.5, 0.75, 0.25, 0.25), 48, LEAF_M], [Rect2(0.0, 0.5, 0.25, 0.25), 12, 0.3]]
 
 var _materials: Array[ShaderMaterial] = []
+var _shrubs := {}		# Vector2i -> the shrubs still standing there
 
 
 static func stands_for(map) -> Array:
@@ -58,6 +64,84 @@ static func perch(parent: Node3D, placed: Dictionary) -> Node3D:
 func push_from(centre: Vector3, radius: float) -> void:
 	for material in _materials:
 		material.set_shader_parameter("ball", Vector4(centre.x, centre.y, centre.z, radius))
+
+
+# A rolling ball passes: plants give way to it, and a shrub it runs into at speed
+# breaks. Returns where shrubs broke.
+func roll_through(centre: Vector3, radius: float, velocity: Vector3) -> Array[Vector3]:
+	push_from(centre, radius)
+	var broken: Array[Vector3] = []
+	if Vector2(velocity.x, velocity.z).length() < SNAP_SPEED:
+		return broken
+	var home := Vector2i((Vector2(centre.x, centre.z) / SHRUB_CELL_M).floor())
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			var near: Array = _shrubs.get(home + Vector2i(x, y), [])
+			for i in range(near.size() - 1, -1, -1):
+				var shrub: Dictionary = near[i]
+				var off: Vector3 = centre - (shrub.stood as Transform3D).origin
+				if Vector2(off.x, off.z).length() > radius + float(shrub.half) or absf(off.y - radius) > 1.5:
+					continue
+				near.remove_at(i)
+				_crush(shrub, velocity)
+				broken.append((shrub.stood as Transform3D).origin)
+	return broken
+
+
+# One plant that can break, and every instance that draws it.
+func _shrub(stood: Transform3D, half: float, multi: MultiMesh, index: int) -> void:
+	var key := Vector2i((Vector2(stood.origin.x, stood.origin.z) / SHRUB_CELL_M).floor())
+	var near: Array = _shrubs.get_or_add(key, [])
+	for shrub: Dictionary in near:
+		if shrub.stood == stood:
+			shrub.parts.append([multi, index])
+			return
+	near.append({"stood": stood, "half": half * stood.basis.get_scale().x, "parts": [[multi, index]]})
+
+
+func _crush(shrub: Dictionary, velocity: Vector3) -> void:
+	var stood: Transform3D = shrub.stood
+	for part: Array in shrub.parts:
+		(part[0] as MultiMesh).set_instance_transform(part[1], Transform3D(stood.basis * Basis.from_scale(CRUSHED), stood.origin))
+	for scrap: Array in SCRAPS:
+		_puff(stood.origin, velocity, scrap[0], scrap[1], scrap[2])
+
+
+# Leaves and twigs thrown up and on, the way the ball was going.
+func _puff(at: Vector3, velocity: Vector3, tile: Rect2, count: int, across: float) -> void:
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = load(DIR + "w1_leaf.png")
+	material.uv1_scale = Vector3(tile.size.x, tile.size.y, 1.0)
+	material.uv1_offset = Vector3(tile.position.x, tile.position.y, 0.0)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.roughness = 1.0
+	material.albedo_color = Color(1.7, 1.55, 1.2)		# the sheet is painted dark, as for the plants
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * across
+	quad.material = material
+	var bits := CPUParticles3D.new()
+	bits.mesh = quad
+	bits.one_shot = true
+	bits.explosiveness = 0.95
+	bits.amount = count
+	bits.lifetime = 1.1
+	bits.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	bits.emission_sphere_radius = 0.35
+	bits.direction = (velocity * 0.12 + Vector3.UP * 2.0).normalized()
+	bits.spread = 55.0
+	bits.initial_velocity_min = 2.0
+	bits.initial_velocity_max = 5.5
+	bits.damping_min = 1.5
+	bits.damping_max = 3.0
+	bits.gravity = Vector3(WIND.x, -7.0, WIND.y)
+	bits.particle_flag_align_y = true		# each tumbles as its path bends
+	bits.scale_amount_min = 0.6
+	bits.scale_amount_max = 1.0		# no leaf flies bigger than it grew
+	bits.position = at + Vector3.UP * 0.4
+	add_child(bits)
+	bits.finished.connect(bits.queue_free)
+	bits.emitting = true
 
 
 # Another light than the one the plants were matched to: the leaves' colour, and the bark's, times these.
@@ -195,9 +279,12 @@ func _batch(species: String, xfs: Array) -> void:
 			multi.mesh = mesh
 			multi.instance_count = feet.size()
 			var box := AABB((feet[0] as Transform3D).origin, Vector3.ZERO)
+			var half := float(Rows.SPECIES[species].get("breaks", 0.0))
 			for i in feet.size():
 				multi.set_instance_transform(i, feet[i])
 				box = box.expand((feet[i] as Transform3D).origin)
+				if half > 0.0:
+					_shrub(feet[i], half, multi, i)
 			var view := MultiMeshInstance3D.new()
 			view.name = "%s_%d_%d_%d" % [species, step, key.x, key.y]
 			view.multimesh = multi
