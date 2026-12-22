@@ -41,6 +41,7 @@ const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const Contraptions := preload("res://src/world/contraptions.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -473,7 +474,7 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 				_extra_queue.append({"kind": "w50_prop", "path": wpath})
 		for group_id in [
 			"fx_element_0", "fx_element_1", "fx_element_2", "fx_element_3",
-			"fx_effects", "fx_horde", "fx_line",
+			"fx_effects", "fx_horde", "fx_steam", "fx_line",
 			"fx_armour", "fx_consumables", "fx_player_0", "fx_player_1", "fx_player_2", "fx_player_3", "fx_vfx",
 			"fx_accretion", "fx_scrap", "fx_machine_glyphs_0", "fx_machine_glyphs_1", "fx_machine_wave",
 			"crafted_chunks_0", "crafted_chunks_1", "crafted_chunks_2", "crafted_chunks_3",
@@ -814,7 +815,13 @@ func _step_combat_group(group_id: String) -> Node3D:
 			holder.add_child(roll_warm)
 			for pview in PanelShell.warm_multimesh_views():
 				roll_warm.add_child(pview)
+			# Scrap that sticks to the ball wears its window and its ink.
+			var stuck := Accretion.warm_views()
+			for view in stuck:
+				roll_warm.add_child(view)
 			BallLooks.ride("cutaway", roll_warm)
+			for view in stuck:
+				InkOutline.apply(view, "pilot")
 		"roll_warm_chunks_0", "roll_warm_chunks_1", "roll_warm_chunks_2":
 			var band_idx := int(group_id.trim_prefix("roll_warm_chunks_"))
 			if ResourceLoader.exists(HeroAssets.CHUNKS_PATH):
@@ -840,6 +847,8 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, Effects.warm_views())
 		"fx_horde":
 			_add_warm_views(holder, HordePool.warm_views())
+		"fx_steam":
+			_add_warm_views(holder, [Contraptions.steam_view()])
 		"fx_line":
 			_add_warm_views(holder, LineView.warm_views() + KillMark.warm_views())
 		"fx_armour":
