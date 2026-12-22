@@ -16,6 +16,7 @@ const ClockHand := preload("res://src/boss/mind_clock_hand.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 const Habits := preload("res://src/combat/habits.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 
 const BOSS_ID := "mind"
@@ -49,8 +50,7 @@ const SLAP_AT := deg_to_rad(55.0)
 const SLAP_RANGE := 19.0
 const SLAP_REST := 1.1
 const LOOSE_WARN := 1.0
-# An open Mind counts any honest roll. A ball that leans on its foot is told to back up.
-const RAM_FROM := 6.0
+# A ball that leans on its foot is too slow to hit it, and is told to back up.
 const FOOT_R := 7.0
 const FOOT_CLEAR := 9.0
 const FOOT_SECONDS := 0.5
@@ -338,15 +338,11 @@ func _rings_lit() -> Array:
 func _step_foot(delta: float) -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	var out := Vector2(ball.x - warden.global_position.x, ball.z - warden.global_position.z).length()
-	var slow: bool = ctx.player.planar_velocity().length() < RAM_FROM
+	var slow: bool = ctx.player.speed_tier() < SpeedTier.CRUISE
 	if out > FOOT_CLEAR or (_leaning < FOOT_SECONDS and not (slow and out < FOOT_R)):
 		_leaning = 0.0
 	elif slow:
 		_leaning += delta
-
-
-func ram_from() -> float:
-	return RAM_FROM
 
 
 func guard_open() -> bool:
@@ -370,7 +366,9 @@ func _step_clock(delta: float) -> void:
 	elif beat.running and beat.count() < BANG:
 		hand.cock(_aim, (beat.position - MARK) / (BANG - MARK))
 	if beat.held() and guard_open():
-		warden.open_guard(beat.seconds)
+		warden.open_guard((BANG + OPEN_COUNTS[phase - 1] - beat.position) * beat.seconds + GUARD_PAD)
+	elif hand.lying() and not guard_open():
+		_shut()
 
 
 func _on_count(count: int) -> void:
@@ -526,7 +524,7 @@ func _on_weight_fell(at: Vector3) -> void:
 		return
 	_clear_attacks()
 	_struck = false
-	beat.jam(BANG, JAM_COUNTS)
+	beat.jam(BANG, JAM_COUNTS - OPEN_COUNTS[phase - 1])
 	hand.slam()
 	warden.open_guard(JAM_COUNTS * beat.seconds)
 

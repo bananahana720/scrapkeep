@@ -1201,11 +1201,6 @@ func judge_hit(hit_kind: String, punch: float, smash: bool, tier: int, part := "
 	return result
 
 
-# The slowest roll that counts as a hit on it now.
-func ram_from() -> float:
-	return mount_driver.ram_from() if staggered() and _machine_runs() and mount_driver.has_method("ram_from") else INF
-
-
 func pilot_heft() -> float:
 	var run = fleet.ctx.run if fleet != null and fleet.ctx != null else null
 	if run != null and run.has_method("heft"):
