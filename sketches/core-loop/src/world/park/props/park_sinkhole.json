@@ -1606,8 +1606,8 @@
    "id": "s109_mid_shift_board",
    "template": "mid_shift_board",
    "at": [
-    0.0,
-    60.0
+    12.0,
+    55.0
    ],
    "yaw_deg": 41.9,
    "near": "main_tube_lower_1: lunch spot, tally strokes"
@@ -1656,7 +1656,7 @@
    "id": "s117_mid_shift_board",
    "template": "mid_shift_board",
    "at": [
-    -26.0,
+    -34.0,
     90.0
    ],
    "yaw_deg": 127.5,

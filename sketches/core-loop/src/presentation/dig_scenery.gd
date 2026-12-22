@@ -1721,16 +1721,13 @@ static func malpais_basalt_specs() -> Array:
 		{"stand": "lower_bend_west", "kind": "end_b", "at": Vector2(-107.0, 118.0), "yaw": 1.32, "scale": 1.0,
 			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
 			"fallen": [[Vector2(4.2, 1.4), 0.4, "fallen_c"]]},
-		# Stand F (3): lower bend east outer wall (clear of main_tube_lower_8/9, lift, and zip corridor)
+		# Stand F (2): lower bend east outer wall (clear of main_tube_lower_8/9, lift, and zip corridor)
 		{"stand": "lower_bend_east", "kind": "wall_a", "at": Vector2(112.0, 184.0), "yaw": -1.52, "scale": 1.0,
 			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
 			"fallen": [[Vector2(-4.5, 1.2), 1.6, "fallen_a"]]},
 		{"stand": "lower_bend_east", "kind": "wall_b", "at": Vector2(115.0, 212.0), "yaw": -1.60, "scale": 1.0,
 			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
 			"fallen": [[Vector2(-4.8, -1.6), 0.8, "fallen_b"]]},
-		{"stand": "lower_bend_east", "kind": "end_a", "at": Vector2(110.0, 238.0), "yaw": -1.80, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(-4.2, 0.8), 2.1, "fallen_c"]]},
 		# Stand G (4): the cut face of the corkscrew's hill, two either side of the way out, leaning back on the hill
 		{"stand": "tube_exit", "kind": "wall_b", "at": Vector2(-35.5, -99.5), "yaw": 0.08, "scale": 1.0,
 			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
