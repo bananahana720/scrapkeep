@@ -47,7 +47,7 @@ void fragment() {
 		ROUGHNESS = mix(0.58, 0.38, rub);
 		METALLIC = 0.78;
 	}
-	if (chase_cut(v_eye, VIEW_MATRIX, FRAGCOORD.xy)) {
+	if (!IN_SHADOW_PASS && chase_cut(v_eye, VIEW_MATRIX, FRAGCOORD.xy)) {
 		discard;
 	}
 }
