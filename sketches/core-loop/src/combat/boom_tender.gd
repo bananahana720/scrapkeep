@@ -234,6 +234,10 @@ func attack_lead(_to_ball: Vector3) -> float:
 	return BUOY_WARN if _burst_count() >= BUOY_MIN_POPS else PRIMARY_WARN
 
 
+func strike_lead(to_ball: Vector3) -> float:
+	return BUOY_WARN + BUOY_FLIGHT * 0.4 if _burst_count() >= BUOY_MIN_POPS else attack_lead(to_ball) + SWEEP * 0.5
+
+
 func _commit(to_ball: Vector3) -> Node3D:
 	var is_buoy := _burst_count() >= BUOY_MIN_POPS
 	_buoy_throw = is_buoy
@@ -244,7 +248,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 	live_seconds = BUOY_FLIGHT if is_buoy else PRIMARY_LIVE
 	var lead_t := (BUOY_WARN + BUOY_FLIGHT * 0.4) if is_buoy else (warn_seconds + SWEEP * 0.5)
 	var lead_cap := BUOY_LEAD_REACH if is_buoy else LEAD_REACH
-	var aim := _ahead(lead_t, lead_cap) - global_position
+	var aim := to_ball if _takes_turns() else _ahead(lead_t, lead_cap) - global_position
 	if Vector2(aim.x, aim.z).dot(Vector2(to_ball.x, to_ball.z)) <= 0.0 or Vector2(aim.x, aim.z).length() < 0.5:
 		aim = to_ball
 	_heading = Vector3(aim.x, 0.0, aim.z).normalized()

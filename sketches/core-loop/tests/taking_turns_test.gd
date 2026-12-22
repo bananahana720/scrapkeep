@@ -1,0 +1,197 @@
+# smoke: solo timeout=600s fixed-fps=360
+extends SceneTree
+
+# A pack takes turns. One goes down on its haunches, its mark appears where the ball will be and stays there,
+# and the others wait until the ball has answered it. So a pack never has more than two marks on the ground.
+# Whoever rams the one that is about to strike stops its blow, the others jolt, and nobody starts another until
+# that has been felt. The order comes from the run's seed and differs from one try to the next.
+# --only=60, 90, 120, ram or order runs one part.
+# PLANT --plant-nobody-waits -> [60 Hz, run_down: never more than two marks at once]
+# PLANT --plant-moving-mark -> [60 Hz, run_down: a mark stays where it appeared]
+# PLANT --plant-no-crouch -> [60 Hz, run_down: a chaser is down for 0.3 s before its mark]
+# PLANT --plant-no-pause -> [a stopped blow buys 0.4 s without another]
+# PLANT --plant-by-heart -> [another try gets another order]
+
+const Game := preload("res://src/game.gd")
+const Yard := preload("res://src/dev/yard.gd")
+const YardMap := preload("res://src/dev/yard_map.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const PackMind := preload("res://src/combat/pack_mind.gd")
+const SideStep := preload("res://src/combat/side_step.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+const T := preload("res://tests/support/t.gd")
+
+const RUN_UP := 50.0
+const PACE := 20.0
+const WARNS := ["windup", "warn"]
+
+var _t := T.new("taking_turns_test")
+var _game
+var _yard
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	var hz_before := Engine.physics_ticks_per_second
+	for row in ["run_down", "shield_wall", "trio"]:
+		await _open(row)
+		for hz in [60, 90, 120]:
+			if _asked(str(hz)):
+				Engine.physics_ticks_per_second = hz
+				await _rolls(row, hz)
+		Engine.physics_ticks_per_second = hz_before
+		if _asked("order"):
+			await _order(row)
+		if row == "run_down" and _asked("ram"):
+			await _ram()
+		_game.free()
+		await process_frame
+	quit(_t.verdict())
+
+
+func _asked(part: String) -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			return arg.trim_prefix("--only=") == part
+	return true
+
+
+func _open(row: String) -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	while _game.flow == null or _game.camera == null or _game.presentation == null:
+		await physics_frame
+	_yard = Yard.hook(_game, row)
+	_game.player.source = Intent.Scripted.new()
+
+
+func _again(retries: int) -> Array:
+	_yard.pack.clear()
+	_game.flow.retry_stage()
+	while _yard.pack.is_empty():
+		await physics_frame
+	_game.run.set_max_hp(9999.0)
+	for i in 20:
+		await physics_frame
+	PackMind.begin_stage(7, 1, retries)
+	SideStep.begin_stage(7, 1, retries)
+	return _yard.pack.duplicate()
+
+
+# Straight through the middle of the pack at one pace. Hands back who warned when, and what the marks did.
+func _roll(retries: int, side := 0.0) -> Dictionary:
+	var pack := await _again(retries)
+	if T.plant_active("--plant-nobody-waits"):
+		for i in pack.size():
+			pack[i].set_meta(AttackBudget.PACK_META, 100 + i)
+	var out := {"most": 0, "moved": 0.0, "low": INF, "order": []}
+	var hz := Engine.physics_ticks_per_second
+	_game.player.reset_to(_game.ctx.terrain.drop_point(YardMap.MIDDLE.x + side, YardMap.MIDDLE.y - RUN_UP, 1.0), Vector3.BACK * PACE)
+	var marks := {}
+	var low := {}
+	var warned := {}
+	for i in roundi(5.0 * hz):
+		if _game.player.ball_position().z < YardMap.MIDDLE.y + 20.0:
+			_game.player.set_velocity_now(Vector3(0.0, _game.player.state.velocity.y, PACE))
+		await physics_frame
+		var down := 0
+		for enemy in pack:
+			if not is_instance_valid(enemy) or enemy.is_dead():
+				continue
+			var id: int = enemy.get_instance_id()
+			var state: String = enemy.state_name()
+			if T.plant_active("--plant-no-crouch") and "aside" in enemy:
+				enemy.aside.gather = 0.0
+			if state == "gather":
+				low[id] = int(low.get(id, 0)) + 1
+			var starts: bool = state in WARNS
+			if starts and not warned.get(id, false):
+				out.order.append("%s %d" % [enemy.kind, pack.find(enemy)])
+				if enemy.kind == "chaser":
+					out.low = minf(out.low, int(low.get(id, 0)) / float(hz))
+				low.erase(id)
+			warned[id] = starts
+			var mark: Node3D = enemy.telegraph()
+			if mark == null:
+				marks.erase(id)
+				continue
+			down += 1
+			if T.plant_active("--plant-moving-mark"):
+				mark.center += Vector3.RIGHT * 0.05
+			if starts:
+				var was: Vector3 = marks.get_or_add(id, mark.center)
+				out.moved = maxf(out.moved, was.distance_to(mark.center))
+		out.most = maxi(out.most, down)
+	return out
+
+
+func _rolls(row: String, hz: int) -> void:
+	var most := 0
+	var moved := 0.0
+	var low := INF
+	var blows := 0
+	for i in 3:
+		var did := await _roll(i, (i - 1) * 4.0)
+		print("taking_turns %s, %d Hz: %s, marks %d, moved %.2f m, down for %.2f s" % [row, hz, did.order, did.most, did.moved, did.low])
+		most = maxi(most, did.most)
+		moved = maxf(moved, did.moved)
+		low = minf(low, did.low)
+		blows += did.order.size()
+	var label := "%d Hz, %s: " % [hz, row]
+	_t.check(label + "somebody strikes at a ball that rolls through", blows >= 3, "%d blows" % blows)
+	_t.check(label + "never more than two marks at once", most <= AttackBudget.MARKS_OF_A_PACK, "%d" % most)
+	_t.check(label + "a mark stays where it appeared", moved < 0.01, "%.2f m" % moved)
+	if row != "trio":
+		_t.check(label + "a chaser is down for 0.3 s before its mark", low > 0.28, "%.2f s" % low)
+
+
+func _order(row: String) -> void:
+	var orders := []
+	for retries in [0, 0, 1, 2, 3]:
+		orders.append((await _roll(0 if T.plant_active("--plant-by-heart") else retries)).order)
+	print("taking_turns %s orders: %s" % [row, orders])
+	_t.eq(row + ": the same try gets the same order", orders[0], orders[1])
+	_t.check(row + ": another try gets another order", orders.slice(2).any(func(order): return order != orders[0]), str(orders))
+
+
+# A slow ball drives into the chaser that has just gone down.
+func _ram() -> void:
+	var stopped := 0
+	var soonest := INF
+	var jolted := {}
+	for turn in 4:
+		var pack := await _again(turn)
+		var hz := Engine.physics_ticks_per_second
+		_game.player.reset_to(_game.ctx.terrain.drop_point(YardMap.MIDDLE.x, YardMap.MIDDLE.y - 9.0, 1.0), Vector3.BACK * 6.0)
+		var hit: Node3D = null
+		var at := 0
+		var struck_back := false
+		for i in 8 * hz:
+			await physics_frame
+			if hit == null:
+				for enemy in pack:
+					if is_instance_valid(enemy) and not enemy.is_dead() and enemy.state_name() == "gather":
+						hit = enemy
+				if hit != null:
+					_game.combat.strike(hit, "ram", 6.0)
+					at = i
+					if T.plant_active("--plant-no-pause"):
+						PackMind.forget_all()
+				continue
+			for enemy in pack:
+				if is_instance_valid(enemy) and enemy != hit and enemy.reaction_pivot != null and enemy.reaction_pivot.basis.get_euler().length() > deg_to_rad(8.0):
+					jolted[enemy.get_instance_id()] = true
+			struck_back = struck_back or (i < at + hz and is_instance_valid(hit) and not hit.is_dead() and hit.telegraph() != null)
+			var next := pack.any(func(enemy): return is_instance_valid(enemy) and not enemy.is_dead() and enemy != hit and enemy.state_name() in WARNS + ["gather"])
+			if next:
+				soonest = minf(soonest, (i - at) / float(hz))
+				break
+		stopped += int(hit != null and not struck_back)
+	_t.check("a ram on the one that is down takes its blow away", stopped == 4, "%d of 4" % stopped)
+	_t.check("a stopped blow buys 0.4 s without another", soonest >= PackMind.FELT_S - 0.02 and soonest < 3.0, "%.2f s" % soonest)
+	_t.check("and the others jolt", jolted.size() >= 4, "%d" % jolted.size())

@@ -3,6 +3,7 @@ extends "res://src/combat/enemy.gd"
 const Roster := preload("res://src/combat/roster.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const PackMind := preload("res://src/combat/pack_mind.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
@@ -287,6 +288,44 @@ func _seek(to_ball: Vector3) -> Vector3:
 	return Vector3(at.x, 0.0, at.z)
 
 
+# In a pack it aims at where the ball will be when the blow lands. The others hold
+# still for it, so rolling straight on is not a way out.
+func _strike_aim(to_ball: Vector3) -> Vector3:
+	if not _takes_turns():
+		return _seek(to_ball)
+	var at: Vector3 = PackPressure.predict(target, strike_lead(to_ball)) - global_position
+	return Vector3(at.x, 0.0, at.z)
+
+
+func _takes_turns() -> bool:
+	return int(get_meta(AttackBudget.PACK_META, -1)) >= 0
+
+
+# Seconds from starting the next blow to the middle of it.
+func strike_lead(to_ball: Vector3) -> float:
+	return attack_lead(to_ball)
+
+
+# Whoever rams one of a pack while it warns has stopped its blow.
+func on_struck(hit_kind: String, part: String, result: Dictionary) -> void:
+	super(hit_kind, part, result)
+	if phase == Phase.WARN and _takes_turns() and hit_kind in ["ram", "stomp", "slam"]:
+		PackMind.stopped(self, int(get_meta(AttackBudget.PACK_META)))
+		break_attack()
+
+
+func strike_point() -> Vector3:
+	return global_position + _strike_aim(_flat_to_ball())
+
+
+func strikes_in() -> float:
+	return maxf(0.0, warn_seconds - _t) if phase == Phase.WARN else 0.0
+
+
+func ready_to_strike() -> bool:
+	return phase == Phase.ROAM and _rest <= 0.0 and not stunned() and not recovering() and _knocked_speed() < 1.0 and is_on_floor()
+
+
 func is_bounty() -> bool:
 	return bounty_home != Vector3.INF
 
@@ -432,9 +471,10 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				_strode()
 			if _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
 				_gait.aim(_facing_yaw(seek))
-			if not working and not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(seek):
-				if AttackBudget.ask(self, attack_lead(seek), attack_hurts()):
-					_warn(seek)
+			var aim := _strike_aim(to_ball) if not working else seek
+			if not working and not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(aim):
+				if AttackBudget.ask(self, attack_lead(aim), attack_hurts()):
+					_warn(aim)
 			else:
 				AttackBudget.withdraw(self)
 		Phase.WARN:

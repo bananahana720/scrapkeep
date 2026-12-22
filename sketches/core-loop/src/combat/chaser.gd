@@ -8,6 +8,7 @@ const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const BodyWords := preload("res://src/combat/body_words.gd")
 const SideStep := preload("res://src/combat/side_step.gd")
+const PackMind := preload("res://src/combat/pack_mind.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const PackRat := preload("res://src/combat/pack_rat.gd")
@@ -114,8 +115,7 @@ var _interrupted_left := 0.0
 var aside := SideStep.new()
 var _words := BodyWords.new()
 var _hops_left := false
-# Seconds it gathers itself in plain sight before its next lane appears. 0: at once.
-var _gather := 0.0
+var attack_range := LUNGE_RANGE
 # How low it is as the wind-up begins: 1 when it has gathered itself.
 var _low := 0.0
 var _cue_clock := 0.0
@@ -142,7 +142,6 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_vault_parried = false
 	_interrupted_left = 0.0
 	aside.reset()
-	_gather = 0.0
 	_low = 0.0
 	_cue_clock = 0.0
 	_cue_painted = false
@@ -206,7 +205,6 @@ func reset_for_pool() -> void:
 	_vault_parried = false
 	_interrupted_left = 0.0
 	aside.reset()
-	_gather = 0.0
 	_low = 0.0
 	_cue_clock = 0.0
 	_cue_painted = false
@@ -406,14 +404,15 @@ func _physics_process(delta: float) -> void:
 				# A stopped ball's hits are paced by their bookings, so the rest after
 				# an attack runs inside the next one's warning.
 				var ready := _rest <= 0.0 or LandingBook.stopped()
+				var aim := _strike_aim(aside.gather)
 				# A vault takes longer to arrive, so a booking made for a lunge stays a lunge.
-				if ready and _wants_vault(to_ball) and not LandingBook.too_late(self, _gather + VAULT_WINDUP + VAULT_FLIGHT):
-					if AttackBudget.ask(self, _gather + VAULT_WINDUP + VAULT_FLIGHT):
+				if ready and _wants_vault(to_ball) and not LandingBook.too_late(self, aside.gather + VAULT_WINDUP + VAULT_FLIGHT):
+					if AttackBudget.ask(self, aside.gather + VAULT_WINDUP + VAULT_FLIGHT):
 						_begin_vault()
-				elif ready and ball_sq < LUNGE_RANGE * LUNGE_RANGE and (lod_tier != LodTier.NEAR or is_on_floor()) and _knocked_speed() < 1.0:
-					if AttackBudget.ask(self, _lunge_lead(to_ball)):
-						_begin_windup(to_ball)
-				elif LandingBook.entry_of(self).is_empty() or ball_sq >= LUNGE_RANGE * LUNGE_RANGE:
+				elif ready and aim.length_squared() < LUNGE_RANGE * LUNGE_RANGE and (lod_tier != LodTier.NEAR or is_on_floor()) and _knocked_speed() < 1.0:
+					if AttackBudget.ask(self, _lunge_lead(aim)):
+						_begin_windup(aim)
+				elif LandingBook.entry_of(self).is_empty() or aim.length_squared() >= LUNGE_RANGE * LUNGE_RANGE:
 					# A booked attacker a bump has lifted off the floor keeps its booking.
 					AttackBudget.withdraw(self)
 		State.CALL:
@@ -552,10 +551,10 @@ func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
 		AttackBudget.withdraw(self)
 		return
 	if _rest <= 0.0 and _wants_vault(to_ball):
-		if AttackBudget.ask(self, _gather + VAULT_WINDUP + VAULT_FLIGHT):
+		if AttackBudget.ask(self, aside.gather + VAULT_WINDUP + VAULT_FLIGHT):
 			_begin_vault()
 		return
-	var aim := _led_aim(lead)
+	var aim := _strike_aim(aside.gather)
 	if _rest <= 0.0 and aim.length() < LUNGE_RANGE and is_on_floor() and _knocked_speed() < 1.0:
 		if AttackBudget.ask(self, _lunge_lead(aim)):
 			_begin_windup(aim)
@@ -577,7 +576,7 @@ func _flank(delta: float, to_ball: Vector3) -> void:
 
 
 func _lunge_lead(to_ball: Vector3) -> float:
-	return _gather + WINDUP + maxf(0.0, to_ball.length() - hit_reach()) / LUNGE_SPEED
+	return aside.gather + WINDUP + maxf(0.0, to_ball.length() - hit_reach()) / LUNGE_SPEED
 
 
 # Close to the waiting ring and go round it, leaving the way out open.
@@ -617,7 +616,6 @@ func _step_aside(delta: float) -> void:
 			_:
 				state = State.CHASE
 				_clock = 0.0
-				_gather = aside.gather
 
 
 func _bumped() -> bool:
@@ -652,11 +650,37 @@ func _flank_point() -> Vector3:
 	return ahead + side * FLANK_SIDE
 
 
-func _led_aim(lead: float) -> Vector3:
+func strike_point() -> Vector3:
+	return global_position + _strike_aim(aside.gather)
+
+
+# Where to lunge at if the wind-up begins `before` seconds from now. One of a pack aims at where
+# the ball will be, so rolling straight on is not a way out.
+func _strike_aim(before: float) -> Vector3:
+	if LandingBook.slow():
+		return _flat_to_ball()
+	return _led_aim(1.0 if _in_pack() else PackPressure.lead_now(pressure, target), before)
+
+
+func _in_pack() -> bool:
+	return int(get_meta(AttackBudget.PACK_META, -1)) >= 0
+
+
+func strikes_in() -> float:
+	if state == State.GATHER:
+		return aside.gather - _clock + WINDUP
+	return maxf(0.0, WINDUP - _clock) if state == State.WINDUP else 0.0
+
+
+func ready_to_strike() -> bool:
+	return state == State.CHASE and _rest <= 0.0 and _knocked_speed() < 1.0 and is_on_floor()
+
+
+func _led_aim(lead: float, before := 0.0) -> Vector3:
 	var now := _ball()
-	var t := WINDUP + _flat(now - global_position).length() / LUNGE_SPEED
+	var t := before + WINDUP + _flat(now - global_position).length() / LUNGE_SPEED
 	var at := PackPressure.predict(target, t)
-	t = WINDUP + _flat(at - global_position).length() / LUNGE_SPEED
+	t = before + WINDUP + _flat(at - global_position).length() / LUNGE_SPEED
 	at = PackPressure.predict(target, t)
 	return _flat(now.lerp(at, lead) - global_position)
 
@@ -733,10 +757,9 @@ func _step_gather(delta: float) -> void:
 	_move(delta, Vector3.ZERO)
 	if _knocked_speed() >= INTERRUPT:
 		_end_attack(State.RECOVER)
-	elif _clock >= _gather:
-		_gather = 0.0
+	elif _clock >= aside.gather:
 		_low = 1.0
-		var aim := _flat_to_ball() if LandingBook.slow() else _led_aim(PackPressure.lead_now(pressure, target))
+		var aim := _strike_aim(0.0)
 		if _vaulting:
 			_begin_vault()
 		elif aim.length() < LUNGE_RANGE:
@@ -745,8 +768,9 @@ func _step_gather(delta: float) -> void:
 			_end_attack(State.CHASE)
 
 
+# Every attack starts with it, so the one whose turn it is stands out from the rest.
 func _gathers(for_vault: bool) -> bool:
-	if _gather <= 0.0:
+	if aside.gather <= 0.0 or state == State.GATHER:
 		return false
 	state = State.GATHER
 	cancel_rally()
@@ -850,6 +874,10 @@ func _check_air_parry() -> bool:
 
 
 func on_struck(hit_kind: String, _part: String, result: Dictionary) -> void:
+	if state == State.GATHER and hit_kind in ["ram", "stomp", "slam"]:
+		if _in_pack():
+			PackMind.stopped(self, int(get_meta(AttackBudget.PACK_META)))
+		_end_attack(State.RECOVER)
 	if state == State.LUNGE and _vaulting and not _vault_parried and hit_kind in ["ram", "stomp", "slam"]:
 		result["dealt"] = maxf(float(result.get("dealt", 0.0)), hp + 1.0)
 		_air_parry(false)
@@ -902,7 +930,6 @@ func _check_hit(lane: Node3D) -> void:
 func _end_attack(next: int) -> void:
 	if _vaulting:
 		_vault_cd = VAULT_COOLDOWN
-	_gather = 0.0
 	_low = 0.0
 	if state == State.LUNGE:
 		if _vaulting:
@@ -985,7 +1012,7 @@ func _pose() -> void:
 		flare = pose.flare
 		bank = pose.bank
 	elif state == State.GATHER and windup_pose_enabled and not _dead:
-		var t := smoothstep(0.0, 0.5, _clock / _gather)
+		var t := smoothstep(0.0, 0.5, _clock / maxf(aside.gather, 0.01))
 		shift = GATHER_SHIFT * t
 		pitch = deg_to_rad(GATHER_PITCH) * t
 		flare = deg_to_rad(GATHER_FLARE) * t
