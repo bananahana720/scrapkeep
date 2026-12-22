@@ -94,7 +94,7 @@ vec2 lake_stir(vec2 at, float pixel) {
 		float strong = smoothstep(0.4, 9.0, way[0].w) * exp(-since * 1.3) * mix(0.35, 1.0, smoothstep(-0.7, 0.5, front));
 		float out_m = max(far - 1.0 - since * 2.6, 0.0);
 		float k = 6.2832 / (0.75 + 0.12 * far);
-		slope += off / far * sin(k * (far - since * 2.6)) * exp(-out_m / 2.6) * exp(-0.5 * k * k * pixel * pixel * 0.35) * 0.20 * strong;
+		slope += off / far * sin(k * (far - since * 2.6)) * exp(-out_m / 2.6) * exp(-0.5 * k * k * pixel * pixel * 0.35) * 0.30 * strong;
 	}
 
 	for (int i = 0; i < ring_count; i++) {

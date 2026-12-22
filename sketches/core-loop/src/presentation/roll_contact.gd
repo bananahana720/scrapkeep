@@ -145,7 +145,7 @@ func _finish_roll(roll: RollResponse) -> void:
 		return
 	_end_spray()
 	_finish = roll.kind
-	var tone: Color = RollResponse.SPRAY[_finish]
+	var tone := roll.spray_tone()
 	var mat := _dust.material_override as ShaderMaterial
 	mat.set_shader_parameter("sand", tone)
 	mat.set_shader_parameter("finish", _finish)

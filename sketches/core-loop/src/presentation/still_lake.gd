@@ -18,7 +18,7 @@ const MIRROR_BIT := 1 << 19
 const MIRROR_SHARE := 0.5
 const NEAR_M := 90.0
 # What of the cave stands in the water: its lit air as it is, its rock in a plain dress.
-const LIT_AIR := ["SkylightShaft_*", "LightShafts"]
+const LIT_AIR := ["SkylightShaft_*", "LightShafts", "GantryLight", "BucketLight"]
 const ROOF := {"BrokenArch": 1.0, "PendantStone": 1.0, "Vault*": 0.0}
 const GLOOM := Color(0.016, 0.0135, 0.0135)
 const STANDING_TALL_M := 0.8

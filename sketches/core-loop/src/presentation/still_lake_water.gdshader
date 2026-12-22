@@ -26,7 +26,9 @@ void vertex() {
 vec4 mirrored(vec3 from, vec3 ray, float reach, mat4 projection) {
 	vec4 clip = projection * vec4(from + ray * reach, 1.0);
 	vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
-	vec2 rim = smoothstep(vec2(0.0), vec2(0.01), min(uv, 1.0 - uv));
+	// The last pixel of the picture serves a little beyond its edge, so the mirror does not go dark along the screen's.
+	vec2 rim = smoothstep(vec2(-0.12), vec2(-0.01), min(uv, 1.0 - uv));
+	uv = clamp(uv, 0.002, 0.998);
 	return vec4(textureLod(mirror, vec2(1.0 - uv.x, uv.y), 0.0).rgb, 1.0) * rim.x * rim.y;
 }
 
@@ -52,14 +54,16 @@ void fragment() {
 	}
 	vec3 seen = picture.rgb * mirror_gain;
 	float moved = smoothstep(0.01, 0.10, length(stir));
+	vec3 glint = vec3(0.0);
 	if (moved > 0.0) {
 		vec3 sky = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, up), 0.0)).xyz;
 		vec2 over = at + sky.xz / max(sky.y, 0.06) * lamp_high;
 		vec2 uv = (over - lamp_place.xy) * lamp_place.zw;
 		vec2 edge = step(vec2(0.0), uv) * step(uv, vec2(1.0));
-		// Sharp for the lamps, and very soft for the roof they light, so a swell shows as one unbroken line.
-		vec3 above = textureLod(lamp_map, uv, 0.6).rgb * (1.0 - picture.a) + textureLod(lamp_map, uv, 4.5).rgb * roof_gain * mix(1.0, 0.4, picture.a);
-		seen += above * moved * edge.x * edge.y;
+		// Sharp for the lamps where the picture does not reach, and soft for their light on the roof: a wave leans
+		// into it and shows as a line of its own, even where the picture is all gloom.
+		vec3 above = textureLod(lamp_map, uv, 0.6).rgb * (1.0 - picture.a) * shine;
+		glint = (above + textureLod(lamp_map, uv, 3.2).rgb * roof_gain * max(shine, 0.2)) * moved * edge.x * edge.y;
 	}
 
 	vec4 under = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(bed, SCREEN_UV, 0.0).r, 1.0);
@@ -71,6 +75,6 @@ void fragment() {
 	float edge_m = clamp(fwidth(deep) * 1.3, 0.012, 0.06);
 	float rim = (1.0 - smoothstep(edge_m * 0.4, edge_m, deep)) * (0.65 + 0.35 * sin(at.x * 1.7 + 2.0 * sin(at.y * 0.9)));
 	vec3 wet_rim = vec3(0.050, 0.043, 0.034) * (0.5 + 2.0 * lamplight.r);
-	ALBEDO = mix(body * (1.0 - shine) + seen * shine, wet_rim, rim);
+	ALBEDO = mix(body * (1.0 - shine) + seen * shine + glint, wet_rim, rim);
 	ALPHA = max(smoothstep(0.0, shallow_m * 0.8, deep), rim * 0.85);
 }
