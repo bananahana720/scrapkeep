@@ -226,6 +226,10 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 			var head := Rules.drive_head(state, tuning, wish) * Rules.drive_scale(state, tuning, intent)
 			body_state.apply_torque(Vector3.UP.cross(wish) * tuning.f("rigid_torque") * head)
 			body_state.apply_central_force(wish * tuning.f("drive_accel") * 0.3 * mass * head)
+			var side := Rules.side_push(state, tuning, wish, intent) * Rules.drive_scale(state, tuning, intent)
+			if side != Vector3.ZERO:
+				body_state.apply_torque(Vector3.UP.cross(side) * tuning.f("rigid_torque"))
+				body_state.apply_central_force(side * tuning.f("drive_accel") * 0.3 * mass)
 
 		if intent.brake_held and state.grounded:
 			body_state.apply_central_force(-state.velocity.normalized() * Tuning.BRAKE_RESISTANCE * mass)

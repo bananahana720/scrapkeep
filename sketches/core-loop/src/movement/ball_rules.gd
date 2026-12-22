@@ -162,7 +162,33 @@ static func drive_scale(state, tuning, intent) -> float:
 static func drive_accel(state, tuning, wish: Vector3, intent) -> Vector3:
 	if wish == Vector3.ZERO:
 		return Vector3.ZERO
-	return wish * tuning.f("drive_accel") * drive_head(state, tuning, wish) * drive_scale(state, tuning, intent)
+	var push: Vector3 = wish * tuning.f("drive_accel") * drive_head(state, tuning, wish) * drive_scale(state, tuning, intent)
+	return push + side_push(state, tuning, wish, intent) * tuning.f("drive_accel") * drive_scale(state, tuning, intent)
+
+
+# drive_head() fades the whole push with the speed along it, so above cruise a hand on W+D lost its
+# turn together with its drive. This is the part across the travel that drive_head() leaves out. It is
+# zero up to cruise and then grows until the keys push across as hard as they ask, never harder than
+# D alone. It belongs to W on the ground: a push without a forward part stays the old one, and so
+# does a fall.
+static func side_push(state, tuning, wish: Vector3, intent) -> Vector3:
+	if wish == Vector3.ZERO or not state.grounded or not tuning.on("steer_at_speed"):
+		return Vector3.ZERO
+	var n: Vector3 = state.contact_normal
+	var travel: Vector3 = state.velocity - n * state.velocity.dot(n)
+	var speed := travel.length()
+	var cruise: float = tuning.f("cruise") * state.cruise_boost
+	if speed <= cruise:
+		return Vector3.ZERO
+	travel /= speed
+	var ahead := wish.dot(travel)
+	var held := clampf(intent.move.y / (intent.move.length() * Tuning.STEER_FORWARD), 0.0, 1.0)
+	if ahead <= 0.0 or held <= 0.0:
+		return Vector3.ZERO
+	var across := wish - travel * ahead
+	var full := minf(Tuning.STEER_GAIN, 1.0 / maxf(across.length(), 0.001))
+	var hold := lerpf(1.0 - ahead, full, smoothstep(1.0, Tuning.STEER_FULL_AT, speed / cruise))
+	return across * maxf(0.0, hold - drive_head(state, tuning, wish)) * held
 
 
 static func slope_gravity(state, tuning) -> Vector3:
