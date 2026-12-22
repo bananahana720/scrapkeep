@@ -61,6 +61,10 @@ world_deposits={
 "type": "sampler2D",
 "value": ""
 }
+world_lava={
+"type": "sampler2D",
+"value": ""
+}
 world_bedding={
 "type": "sampler2D",
 "value": ""
@@ -68,6 +72,10 @@ world_bedding={
 world_dip={
 "type": "vec2",
 "value": Vector2(0, 0)
+}
+world_column_m={
+"type": "float",
+"value": 0.0
 }
 world_excavation={
 "type": "vec3",

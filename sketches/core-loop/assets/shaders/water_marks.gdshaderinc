@@ -10,6 +10,14 @@ float water_basin_radius(vec2 q) {
 	return length(q * (0.77 + 0.23 * abs(q)));
 }
 
+// Also used by the surface. Height limits the depth on the uphill side,
+// the footprint limits it on the dry flat. Both slopes are in metres.
+float water_bank_depth(vec3 p, vec2 q, float width_m, float level_m) {
+	float stain = 0.055 * sin(1.6 * p.x + 0.8 * p.z) + 0.034 * sin(4.8 * p.z - 3.1 * p.x);
+	float shelf = (0.85 - water_basin_radius(q)) * width_m * 0.33;
+	return min(level_m - p.y, shelf) - stain;
+}
+
 // Wet rock and the pale deposit above it. Only the visible park owns the datum.
 vec2 water_marks(vec3 p) {
 	float height = p.y - water_datum.z;
@@ -22,11 +30,9 @@ vec2 water_marks(vec3 p) {
 	if (max(abs(q.x), abs(q.y)) > 1.2) {
 		return vec2(0.0);
 	}
-	float bank = (water_basin_radius(q) - 0.85) * water_basin.z;
-	float stain = 0.09 * sin(1.6 * p.x + 0.8 * p.z) + 0.04 * sin(4.8 * p.z - 3.1 * p.x);
-	float shore = max(height + stain, bank * 0.32);
-	float wet = 1.0 - smoothstep(0.08, 0.72, shore);
-	float salt = 1.0 - smoothstep(0.04, 0.35, abs(height + 0.5 * stain - 1.12));
-	return vec2(wet, salt * (1.0 - smoothstep(0.0, 3.2, bank)));
+	float bank = -water_bank_depth(p, q, water_basin.z, water_datum.z);
+	float wet = 1.0 - smoothstep(0.10, 0.40, bank);
+	float salt = 1.0 - smoothstep(0.04, 0.24, abs(bank - 0.83));
+	return vec2(wet, salt);
 }
 #endif

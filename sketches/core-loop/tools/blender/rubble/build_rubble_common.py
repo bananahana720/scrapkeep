@@ -28,12 +28,12 @@ def reset_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def make_world_rock_material():
-    """Single shared textureless material named `world_rock` driven by COLOR_0 vertex colors."""
-    mat = bpy.data.materials.get("world_rock")
+def make_world_rock_material(mat_name="world_rock"):
+    """Single shared textureless material (`world_rock` or `world_rock_loose`) driven by COLOR_0."""
+    mat = bpy.data.materials.get(mat_name)
     if mat is not None:
         return mat
-    mat = bpy.data.materials.new("world_rock")
+    mat = bpy.data.materials.new(mat_name)
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
     links = mat.node_tree.links
@@ -199,7 +199,7 @@ def _fan_cap_loops(bm, boundary_edges):
     return created
 
 
-def decimate_to(obj, target_tris, keep_sharp=True):
+def decimate_to(obj, target_tris, keep_sharp=True, allow_voxel=True):
     """Collapse-decimate mesh cleanly to target_tris (always selects active object, guaranteed fast)."""
     me = obj.data
     bpy.ops.object.select_all(action="DESELECT")
@@ -216,7 +216,7 @@ def decimate_to(obj, target_tris, keep_sharp=True):
         bpy.ops.object.modifier_apply(modifier=mod.name)
     # Remove any loose/non-manifold debris if collapse got stuck above 1.25x target
     cur = sum(max(0, len(p.vertices) - 2) for p in me.polygons)
-    if cur > int(target_tris * 1.35):
+    if allow_voxel and cur > int(target_tris * 1.35):
         mod_r = obj.modifiers.new("Rem", "REMESH")
         mod_r.mode = "VOXEL"
         xs = [v.co.x for v in me.vertices]
@@ -360,14 +360,13 @@ def fracture_slab(obj, planes, undulate=0.06, rng_seed=1):
     bm.free()
 
 
-def paint_world_rock_vc(obj, wet_height=0.65, old_dir=None, fresh_override=False):
-    """Paint vertex colours for world_surface.gdshaderinc:
+def paint_world_rock_vc(obj, wet_height=0.65, old_dir=None, fresh_override=False, mat_name="world_rock"):
+    """Paint vertex colours for world_surface.gdshaderinc (EXACTLY ONE attr -> COLOR_0!):
       R = dust & soil on upward faces
       G = wet foot (near/below ground z=0)
       B = dark desert varnish on old faces (0.0 on fresh breaks!)
     """
     me = obj.data
-    # Remove any UV maps so rock meshes carry zero texture coords if unneeded? Keep minimal? Strip UV maps!
     while me.uv_layers:
         me.uv_layers.remove(me.uv_layers[0])
 
@@ -376,7 +375,6 @@ def paint_world_rock_vc(obj, wet_height=0.65, old_dir=None, fresh_override=False
     fresh_layer = bm.faces.layers.int.get("fresh")
     v_fresh = {}
     for v in bm.verts:
-        # Vertex is fresh if majority of adjacent faces are tagged fresh break (1)
         if fresh_override:
             v_fresh[v.index] = True
         elif fresh_layer is not None and v.link_faces:
@@ -387,13 +385,11 @@ def paint_world_rock_vc(obj, wet_height=0.65, old_dir=None, fresh_override=False
     bm.free()
 
     old_vec = Vector(old_dir).normalized() if old_dir is not None else None
-    if me.color_attributes:
-        for attr in list(me.color_attributes):
-            me.color_attributes.remove(attr)
+    while len(me.color_attributes) > 0:
+        me.color_attributes.remove(me.color_attributes[0])
     ca = me.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
     me.color_attributes.active_color = ca
     me.color_attributes.render_color_index = 0
-    # Compute smooth vertex positions/normals
     for poly in me.polygons:
         fn = poly.normal
         for li in poly.loop_indices:
@@ -402,11 +398,8 @@ def paint_world_rock_vc(obj, wet_height=0.65, old_dir=None, fresh_override=False
             vn = v.normal if v.normal.length_squared > 1e-6 else fn
             p = v.co
             nval = _noise3(p.x * 0.85, p.y * 0.85, p.z * 0.85)
-            # R = dust/soil on upward-facing planes
             r = max(0.0, min(1.0, (vn.z - 0.12) / 0.68 + nval * 0.14))
-            # G = wet foot near/below z = 0
             g_ch = max(0.0, min(1.0, (wet_height - p.z) / max(0.25, wet_height + 0.35) + nval * 0.08))
-            # B = dark varnish on old weathered vertical/rounded faces (ZERO on fresh breaks!)
             if v_fresh.get(vi, False):
                 b = 0.0
             else:
@@ -416,9 +409,7 @@ def paint_world_rock_vc(obj, wet_height=0.65, old_dir=None, fresh_override=False
                     old_bias = 0.25 + 0.75 * max(0.0, min(1.0, (vn.dot(old_vec) + 0.2) / 0.9))
                 b = max(0.0, min(1.0, (0.55 + 0.40 * vert + nval * 0.15) * old_bias))
             ca.data[li].color = (r, g_ch, b, 1.0)
-    # Assign single shared world_rock material with crease-aware shading:
-    # fresh breaks stay crisply flat; natural weathered scan faces stay smooth except hard >62 deg ridges.
-    mat = make_world_rock_material()
+    mat = make_world_rock_material(mat_name)
     me.materials.clear()
     me.materials.append(mat)
     v_polys = {}
@@ -475,24 +466,21 @@ def export_glb(obj, stem, out_dir=OUT_DIR):
     return tris
 
 
-def make_solid_copy(obj, stem, target_tris=180, out_dir=OUT_DIR):
-    """Create a tight closed simple solid `<id>_solid.glb` within 0.2 m of the visual mesh."""
+def make_solid_copy(obj, stem, target_tris=180, out_dir=OUT_DIR, mat_name="world_rock_loose"):
+    """Create a tight closed simple solid `<id>_solid.glb` within 0.2 m of the visual mesh (with COLOR_0)."""
     dup = obj.copy()
     dup.data = obj.data.copy()
     dup.name = f"{stem}_solid"
     bpy.context.collection.objects.link(dup)
     decimate_to(dup, target_tris)
     ensure_closed_manifold(dup)
-    # Keep solid super simple & clean (single world_rock material, flat shaded)
-    mat = make_world_rock_material()
-    dup.data.materials.clear()
-    dup.data.materials.append(mat)
+    paint_world_rock_vc(dup, wet_height=0.65, mat_name=mat_name)
     tris = export_glb(dup, f"{stem}_solid", out_dir=out_dir)
     bpy.data.objects.remove(dup, do_unlink=True)
     return tris
 
 
-def export_lods(base_obj, stem, lod_tris=(3000, 900, 200), wet_height=0.65, old_dir=None, solid=False, out_dir=OUT_DIR):
+def export_lods(base_obj, stem, lod_tris=(3000, 900, 200), wet_height=0.65, old_dir=None, solid=False, out_dir=OUT_DIR, mat_name="world_rock_loose"):
     """Export LOD0, _lod1, _lod2 (and optional _solid) from the high-res cut scan."""
     # LOD0
     l0 = base_obj.copy()
@@ -502,11 +490,10 @@ def export_lods(base_obj, stem, lod_tris=(3000, 900, 200), wet_height=0.65, old_
     decimate_to(l0, lod_tris[0])
     keep_largest_component(l0)
     ensure_closed_manifold(l0)
-    paint_world_rock_vc(l0, wet_height=wet_height, old_dir=old_dir)
+    paint_world_rock_vc(l0, wet_height=wet_height, old_dir=old_dir, mat_name=mat_name)
     t0 = export_glb(l0, stem, out_dir=out_dir)
 
-    # Solid (derived from LOD0 for tight <0.2 m fit!)
-    ts = make_solid_copy(l0, stem, target_tris=min(200, max(96, lod_tris[2])), out_dir=out_dir) if solid else 0
+    ts = make_solid_copy(l0, stem, target_tris=min(200, max(96, lod_tris[2])), out_dir=out_dir, mat_name=mat_name) if solid else 0
 
     # LOD1
     l1 = l0.copy()
@@ -516,7 +503,7 @@ def export_lods(base_obj, stem, lod_tris=(3000, 900, 200), wet_height=0.65, old_
     decimate_to(l1, lod_tris[1])
     keep_largest_component(l1)
     ensure_closed_manifold(l1)
-    paint_world_rock_vc(l1, wet_height=wet_height, old_dir=old_dir)
+    paint_world_rock_vc(l1, wet_height=wet_height, old_dir=old_dir, mat_name=mat_name)
     t1 = export_glb(l1, f"{stem}_lod1", out_dir=out_dir)
 
     # LOD2
@@ -527,7 +514,7 @@ def export_lods(base_obj, stem, lod_tris=(3000, 900, 200), wet_height=0.65, old_
     decimate_to(l2, lod_tris[2])
     keep_largest_component(l2)
     ensure_closed_manifold(l2)
-    paint_world_rock_vc(l2, wet_height=wet_height, old_dir=old_dir)
+    paint_world_rock_vc(l2, wet_height=wet_height, old_dir=old_dir, mat_name=mat_name)
     t2 = export_glb(l2, f"{stem}_lod2", out_dir=out_dir)
 
     for o in (l0, l1, l2):

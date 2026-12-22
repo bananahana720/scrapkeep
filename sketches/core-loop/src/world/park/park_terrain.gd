@@ -204,6 +204,14 @@ static func bite_multiplier(slot_mult: Color, n_y: float, w: float) -> Color:
 			float(COLOR_ALPHA_BYTE) / 255.0)
 
 
+static func overlay_material(finish: String) -> ShaderMaterial:
+	if finish != "tailings":
+		return Palette.ground_material()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/park/tailings.gdshader")
+	return mat
+
+
 static func board_multiplier(material: Vector3, ground: Vector3) -> Color:
 	var m := material / 255.0
 	var g := ground / 255.0
@@ -365,8 +373,6 @@ static func make_render(parent: Node, label: String, id := "", ahead := "") -> N
 
 
 const FLOOR_PATCHES := ParkDefs.FLOOR_PATCHES
-const SCARP := preload("res://assets/park/spillway_scarp.gdshaderinc")
-const PIT_STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 # For parks without banks of their own, whose walls are drawn as rock all the same.
@@ -425,7 +431,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	var slickrock := bool(row.get("slickrock", false))
 	var banks := _banks_of(row, id)
 	if banks != null:
-		var shader := _override_shader(material, slickrock, banks, true)
+		var shader := _override_shader(material, banks, true)
 		if material.shader_override != shader:
 			material.shader_override = shader
 		if not material.shader_override_enabled:
@@ -449,10 +455,9 @@ static func _banks_of(row: Dictionary, id: String) -> ShaderInclude:
 	return BARE if CliffSkin.has_bake(id) else null
 
 
-static func _override_shader(material: Object, slickrock: bool, banks: ShaderInclude, keep_enabled: bool) -> Shader:
-	var key := [slickrock, banks]
-	if _override_shaders.has(key):
-		return _override_shaders[key]
+static func _override_shader(material: Object, banks: ShaderInclude, keep_enabled: bool) -> Shader:
+	if _override_shaders.has(banks):
+		return _override_shaders[banks]
 	var shader: Shader
 	if _generated_shader_code.is_empty():
 		var was_enabled: bool = material.shader_override_enabled
@@ -485,16 +490,11 @@ static func _override_shader(material: Object, slickrock: bool, banks: ShaderInc
 		}
 	}
 """)
-	if banks == SLICKROCK or banks == PIT_STRATA:
-		code = code.insert(code.find("void vertex()"), '#include "res://assets/shaders/world_surface.gdshaderinc"\n')
-	if slickrock:
-		var vertex := code.find("void vertex()")
-		code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)
-		code = code.insert(vertex, "varying float v_scarp;\n")
+	code = code.insert(code.find("void vertex()"), '#include "res://assets/shaders/world_surface.gdshaderinc"\n')
 	shader.code = code.insert(code.rfind("}"), banks.code)
 	shader.set_meta(&"generated", _generated_shader_code)
 	shader.set_meta(&"banks", banks)
-	_override_shaders[key] = shader
+	_override_shaders[banks] = shader
 	return shader
 
 
@@ -522,7 +522,7 @@ static func _prime_override(material: Object, id: String) -> void:
 	var slickrock := bool(row.get("slickrock", false))
 	var banks := _banks_of(row, id)
 	if banks != null:
-		var shader := _override_shader(material, slickrock, banks, false)
+		var shader := _override_shader(material, banks, false)
 		if material.shader_override != shader:
 			material.shader_override = shader
 
@@ -781,7 +781,8 @@ static func _load_state(state: BuildState) -> void:
 	if state.cancel.is_stopped():
 		return
 	if state.surface != null:
-		state.surface.load_park(state.map_id)
+		var rows: Array = state.map.park.get("park_rows", []) if state.map != null and "park" in state.map else []
+		state.surface.load_park(state.map_id, rows)
 	var dir := bake_dir(state.map_id)
 	if state.baked:
 		state.heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
