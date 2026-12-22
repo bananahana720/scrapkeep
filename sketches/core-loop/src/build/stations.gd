@@ -293,7 +293,7 @@ func take(choice: String) -> bool:
 		"repair":
 			if not can_repair() or not run.spend_cogs(repair_price()):
 				return false
-			run.heal(run.max_hp * REPAIR_SHARE)
+			run.heal(run.max_hp * REPAIR_SHARE, "choice")
 			repaired = true
 		"reroll":
 			var cost := reroll_price()

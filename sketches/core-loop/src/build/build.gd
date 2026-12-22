@@ -1197,7 +1197,7 @@ func _on_part_gained(part_id: String, source: String) -> void:
 	_grant_evolutions()
 	var d: Resource = Parts.def(part_id)
 	if d != null and d.effect.get("do", "") == "ballast":
-		ctx.run.add_scrap(int(d.effect.get("mass", 0)), ctx.player.ball_position())
+		ctx.run.add_scrap(int(d.effect.get("mass", 0)), ctx.player.ball_position(), "part")
 	if source not in ["duplicator_spool", "alt_loadout", "evolution"] and not Relics.is_relic(part_id) \
 			and not Parts.maxed(part_id, ctx.run.parts):
 		Consumables.try_clone_pickup(ctx, ctx.spawner, "part", part_id, ctx.player.ball_position())
@@ -1834,7 +1834,7 @@ func _weld(count: int) -> void:
 		return
 	var repairs := floori(float(_weld_scrap) / _seam.every)
 	_weld_scrap %= int(_seam.every)
-	ctx.run.heal(repairs * _seam.heal)
+	ctx.run.heal(repairs * _seam.heal, "part")
 	if ctx.buffs != null:
 		ctx.buffs.post_short_flash("lenticular_rivet_seam", "cat_defense", Palette.AMBER, 1.2, "", _seam.name, true)
 
@@ -1988,7 +1988,7 @@ func _step_fabricators(ball: Vector3, delta: float) -> void:
 		if kind == Fabricators.KIND_REPAIR:
 			if ctx.run.hp < ctx.run.max_hp - 0.01 and ctx.run.spend_cogs(cost):
 				fabricators.sold(fab)
-				ctx.run.heal(ctx.run.max_hp * RingRows.REPAIR_SHARE)
+				ctx.run.heal(ctx.run.max_hp * RingRows.REPAIR_SHARE, "choice")
 		elif kind == Fabricators.KIND_DEAR:
 			var part_id := String(fab.get("part_id", ""))
 			if part_id != "" and ctx.run.spend_cogs(cost):

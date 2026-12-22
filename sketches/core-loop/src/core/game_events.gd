@@ -24,6 +24,10 @@ signal player_hit(amount: float, source: String)
 # player_hit: amount, source, from (Vector3.INF when it has no side), attack,
 # marked, shove and the physics frame.
 signal player_blow(blow: Dictionary)
+# A marked attack that draws no Telegraph or Hazard node: when its mark is laid
+# (at, r or form, warn) and when it strikes. Only the run recorder listens.
+signal mark_laid(id: String, mark: Dictionary)
+signal mark_struck(id: String)
 signal escape_window(seconds: float)
 signal player_died
 signal enemy_killed(kind: String, at: Vector3, scrap_value: int)

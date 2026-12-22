@@ -179,13 +179,17 @@ func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
 	var pilot = w.fleet.ctx.player
 	var before := pressure.warning
 	var spray := pressure.spray
-	if pressure.step_strike(dt, swing.phase, ball, v, swing.hooked):
+	var hit := pressure.step_strike(dt, swing.phase, ball, v, swing.hooked)
+	if before > 0.0 and pressure.warning == 0.0 and pressure.spray > spray:
+		w.fleet.events().mark_struck.emit("flume_stamp" if pressure.stamp else "flume_jet")
+	if hit:
 		if pressure.stamp:
 			_hurt(w, "stamp", Vector3.UP * 7.0)
 		else:
 			_hurt(w, "jet", pressure.heading * 9.0 + Vector3.UP * 3.0)
 	if before == 0.0 and pressure.warning > 0.0:
 		_cue(w, "stamp" if pressure.stamp else "jet")
+		w.fleet.events().mark_laid.emit("flume_stamp" if pressure.stamp else "flume_jet", pressure.mark())
 	if pressure.stamp and spray <= 0.0 and pressure.spray > 0.0:
 		_cue(w, "burst")
 	var warning: bool = pressure.surge != null and pressure.surge.elapsed == 0.0
@@ -232,7 +236,9 @@ func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
 
 func _hurt(w, kind: String, push: Vector3) -> void:
 	_source = kind
+	w.blow_name = "flume_" + kind
 	w.deal_big_hit(push)
+	w.blow_name = ""
 	_source = ""
 
 

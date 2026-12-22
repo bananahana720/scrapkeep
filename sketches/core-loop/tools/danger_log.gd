@@ -1,0 +1,404 @@
+extends RefCounted
+
+# What could have hurt the ball in a recorded run, for arc_log.gd:
+#   "hit"    one blow: which attack, what it was to cost, what health and armour lost
+#   "mark"   one marked attack: where it lay, where the ball was at the strike, how it ended
+#   "heal"   one healing that was not the slow mend, with its cause
+# and, added to each second's row, the slow mend and the armour that came back.
+# It only listens and reads. Nothing here may change the run.
+
+const Telegraph := preload("res://src/combat/telegraph.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
+const MarkRows := preload("res://src/combat/mark_rows.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Shape := preload("res://tools/mark_shape.gd")
+
+# A blow this long after a mark struck can still be that mark's.
+const BLOW_AFTER_S := 0.25
+# A mark that never goes away is closed this long after its strike.
+const LINGER_S := 6.0
+const TOUCH_M := 0.5
+
+var _game
+var _write: Callable
+var _place: Callable
+var _now := 0.0
+var _marks: Array[Dictionary] = []
+var _enemy_facts := {}
+var _mended := 0.0
+var _armour := {}
+var _kills := {}
+var _rolling := 0
+var _ticks := 0
+
+
+func setup(game, write: Callable, place: Callable) -> void:
+	_game = game
+	_write = write
+	_place = place
+	game.get_tree().node_added.connect(_on_node_added)
+	for node in game.get_tree().get_nodes_in_group("enemy"):
+		_on_node_added(node)
+	game.events.player_blow.connect(_on_blow)
+	game.events.player_died.connect(func(): _row("died", {}))
+	game.events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int): _kills[kind] = int(_kills.get(kind, 0)) + 1)
+	game.events.mark_laid.connect(_on_mark_laid)
+	game.events.mark_struck.connect(_on_mark_struck)
+	game.run.healed.connect(_on_healed)
+	game.run.armour_gained.connect(_on_armour)
+	game.run.blow_spared.connect(_on_spared)
+
+
+func step(now: float) -> void:
+	_now = now
+	var player = _game.player
+	if player == null or _game.run == null:
+		return
+	_ticks += 1
+	if player.speed_tier() >= SpeedTier.CRUISE or not _game.run.regen_needs_roll():
+		_rolling += 1
+	for mark in _marks.duplicate():
+		_step_mark(mark)
+
+
+# What the second that just ended healed, mended and could have mended.
+func second() -> Dictionary:
+	var run = _game.run
+	var out := {"mend": snappedf(run.mend_rate(_game.flow.big_fight_on()), 0.01), "wait": snappedf(run.mend_delay(), 0.01),
+		"roll": snappedf(float(_rolling) / maxi(1, _ticks), 0.01)}
+	if _mended > 0.0:
+		out["mended"] = snappedf(_mended, 0.01)
+	if not _armour.is_empty():
+		var back := {}
+		for cause in _armour:
+			back[cause] = snappedf(_armour[cause], 0.01)
+		out["armour_back"] = back
+	if not _kills.is_empty():
+		out["kills_by"] = _kills.duplicate()
+	_mended = 0.0
+	_armour.clear()
+	_kills.clear()
+	_rolling = 0
+	_ticks = 0
+	return out
+
+
+func close() -> void:
+	for mark in _marks.duplicate():
+		_finish(mark)
+	_game.get_tree().node_added.disconnect(_on_node_added)
+
+
+func _row(kind: String, row: Dictionary) -> void:
+	var out := {"t": snappedf(_now, 0.01), "row": kind, "stage": _game.run.stage, "place": _place.call(),
+		"fight": _game.flow.big_fight_on()}
+	out.merge(row)
+	_write.call(out)
+
+
+func _on_node_added(node: Node) -> void:
+	if node is EnemyBase and not node.attack_phase.is_connected(_on_attack_phase):
+		node.attack_phase.connect(_on_attack_phase)
+	elif node.get_script() == Telegraph or node.get_script() == Hazard:
+		var mark := {"node": node, "born": _now}
+		_marks.append(mark)
+		node.went_live.connect(_on_went_live.bind(node))
+
+
+# An enemy says which of its rows a Telegraph it just laid belongs to.
+func _on_attack_phase(facts: Dictionary) -> void:
+	var geometry: Dictionary = facts.get("geometry", {})
+	if geometry.is_empty():
+		return
+	for i in range(_marks.size() - 1, -1, -1):
+		var mark: Dictionary = _marks[i]
+		if mark.has("node") and not mark.has("facts") and is_instance_valid(mark.node) and mark.node is Telegraph \
+				and (mark.node.center as Vector3).distance_squared_to(geometry["centre"]) < 0.01:
+			mark["facts"] = facts
+			return
+
+
+func _on_mark_laid(id: String, data: Dictionary) -> void:
+	var mark := {"id": id, "born": _now, "warn": float(data.get("warn", 0.0))}
+	if data.has("at"):
+		if data.has("r"):
+			mark["shape"] = Shape.disc(data["at"], float(data["r"]))
+		else:
+			var half := float(data["length"]) * 0.5
+			mark["shape"] = Shape.lane(data["at"], data["heading"], half, half, float(data["width"]) * 0.5)
+	_marks.append(mark)
+	_open(mark)
+
+
+func _on_mark_struck(id: String) -> void:
+	for mark in _marks:
+		if not mark.has("node") and mark.id == id and not mark.has("struck"):
+			_strike(mark)
+			return
+
+
+func _on_went_live(node: Node) -> void:
+	for mark in _marks:
+		if mark.get("node") != node:
+			continue
+		if not mark.has("v0"):
+			_open(mark)
+		if not mark.has("struck"):
+			_strike(mark)
+		return
+
+
+# The first look at a mark: its name, its shape and the ball as it was.
+func _open(mark: Dictionary) -> void:
+	var player = _game.player
+	var ball: Vector3 = player.ball_position()
+	var velocity: Vector3 = player.planar_velocity()
+	if mark.has("node"):
+		var node = mark.node
+		if not node.is_hostile():
+			_marks.erase(mark)
+			return
+		mark["shape"] = node.descriptor()
+		if node is Hazard:
+			mark["id"] = MarkRows.base_id(node.attack_id)
+			mark["by"] = _boss_kind()
+		else:
+			mark["id"] = node.attack_id
+			mark["by"] = "warden" if node.attack_id.begins_with("warden_") else ""
+			if mark.has("facts"):
+				mark["by"] = mark.facts.owner
+				if mark.id == "":
+					mark["id"] = mark.facts.row
+			if mark.by == "":
+				mark["by"] = _enemy_near(node.center)
+			if mark.id == "":
+				var tag: String = node.mechanic_tag if node.mechanic_tag != "" else "mark"
+				mark["id"] = "%s %s" % [mark.by if mark.by != "" else "unnamed", tag]
+			if node.aerial:
+				mark["id"] += " (air)"
+	mark["v0"] = velocity.length()
+	mark["t0"] = _now
+	if mark.has("shape"):
+		mark["lay"] = Shape.edge(mark.shape, ball)
+		mark["was_in"] = mark.lay <= 0.0
+
+
+func _step_mark(mark: Dictionary) -> void:
+	if mark.has("node"):
+		if not is_instance_valid(mark.node):
+			_finish(mark)
+			return
+		if not mark.has("v0"):
+			_open(mark)
+			if not _marks.has(mark):
+				return
+		mark["shape"] = mark.node.descriptor()
+	var ball: Vector3 = _game.player.ball_position()
+	if not mark.has("struck"):
+		if mark.has("shape") and Shape.edge(mark.shape, ball) <= 0.0:
+			mark["was_in"] = true
+		# A mark nobody ever strikes, as when its fight ends under it.
+		if _now - mark.born > 20.0:
+			_finish(mark)
+		return
+	var live: bool = mark.has("node") and (mark.node.is_live() if mark.node is Hazard else true)
+	if live:
+		_meet(mark)
+	if _now - mark.struck > (LINGER_S if live else BLOW_AFTER_S):
+		_finish(mark)
+
+
+func _strike(mark: Dictionary) -> void:
+	var player = _game.player
+	var ball: Vector3 = player.ball_position()
+	mark["struck"] = _now
+	var at := {"t": snappedf(_now, 0.01), "ball": _spot(ball), "speed": snappedf(player.planar_velocity().length(), 0.1)}
+	if mark.has("node") and is_instance_valid(mark.node):
+		mark["shape"] = mark.node.descriptor()
+	if mark.has("shape"):
+		var edge := Shape.edge(mark.shape, ball)
+		var side := "on"
+		if edge > 0.0:
+			var velocity: Vector3 = player.planar_velocity()
+			var heading := velocity.normalized() if velocity.length() > 1.0 else Vector3.ZERO
+			var to := Shape.nearest(mark.shape, ball) - ball
+			var along := Vector3(to.x, 0.0, to.z).dot(heading)
+			side = "behind" if along < -0.7 * edge else ("ahead" if along > 0.7 * edge else "beside")
+		at["edge"] = snappedf(edge, 0.1)
+		at["side"] = side
+	mark["at"] = at
+	_meet(mark)
+
+
+# Whether the ball is in a striking mark right now, and if not held, what held it off.
+func _meet(mark: Dictionary) -> void:
+	if not mark.has("shape"):
+		return
+	var player = _game.player
+	var ball: Vector3 = player.ball_position()
+	if Shape.edge(mark.shape, ball) > 0.0:
+		return
+	mark["was_in"] = true
+	mark["met"] = true
+	if not player.state.grounded:
+		mark["airborne"] = true
+	if player.state.carving:
+		mark["rode"] = true
+	if mark.has("node") and is_instance_valid(mark.node) and mark.node.contains(ball):
+		mark["covered"] = true
+
+
+func _finish(mark: Dictionary) -> void:
+	_marks.erase(mark)
+	if not mark.has("v0"):
+		return
+	var id := String(mark.id)
+	var row := MarkRows.row(id)
+	var out := {"attack": _name(id), "id": id, "by": mark.get("by", ""), "aim": row.get("aim", ""), "boss": _is_boss(id, mark.get("by", "")),
+		"t0": snappedf(mark.t0, 0.01), "v0": snappedf(mark.v0, 0.1), "outcome": _outcome(mark)}
+	if mark.has("shape"):
+		out["mark"] = _spot(Shape.middle(mark.shape))
+		out["lay"] = snappedf(mark.lay, 0.1)
+	if mark.has("at"):
+		out["strike"] = mark.at
+	_row("mark", out)
+
+
+func _outcome(mark: Dictionary) -> String:
+	if mark.has("landed"):
+		return "landed"
+	if not mark.has("struck"):
+		return "never struck"
+	if mark.has("spared"):
+		return mark.spared
+	if not mark.has("shape"):
+		return "missed"
+	if not mark.has("met"):
+		return "left the mark" if mark.get("was_in", false) else "out of reach"
+	if mark.has("node") and not mark.has("covered"):
+		return "over or under it"
+	if mark.has("airborne"):
+		return "jumped"
+	if mark.has("rode"):
+		return "rode it"
+	return "inside, no blow"
+
+
+# The striking mark a blow from `source` most likely came from.
+func _striker(source: String, named: String) -> Dictionary:
+	var ball: Vector3 = _game.player.ball_position()
+	var best := {}
+	var score := -INF
+	for mark in _marks:
+		if not mark.has("struck") or not mark.has("id"):
+			continue
+		var fresh: bool = _now - mark.struck <= BLOW_AFTER_S
+		var live: bool = mark.has("node") and is_instance_valid(mark.node) and (not mark.node is Hazard or mark.node.is_live())
+		if not fresh and not live:
+			continue
+		var edge: float = Shape.edge(mark.shape, ball) if mark.has("shape") else 0.0
+		if edge > Tuning.RADIUS + TOUCH_M:
+			continue
+		var same: bool = named == mark.id or mark.get("by", "") == source or source.begins_with(String(mark.id)) \
+				or _boss_source(source) == mark.id
+		if named != "" and named != mark.id:
+			continue
+		if not same and mark.get("by", "") != "":
+			continue
+		var here: float = (100.0 if same else 0.0) + mark.struck - maxf(0.0, edge)
+		if here > score:
+			score = here
+			best = mark
+	return best
+
+
+func _on_blow(blow: Dictionary) -> void:
+	var player = _game.player
+	var source := String(blow.source)
+	var named := _blow_name(source)
+	var mark := _striker(source, named)
+	var id: String = mark.get("id", named)
+	if id == "":
+		id = source if String(blow.get("attack", "")) == "" else "%s %s" % [source, blow.attack]
+	if not mark.is_empty():
+		mark["landed"] = true
+	var from: Vector3 = blow.get("from", Vector3.INF)
+	var ball: Vector3 = player.ball_position()
+	var row := {"attack": _name(id), "id": id, "by": source, "boss": _is_boss(id, source),
+		"planned": snappedf(blow.get("planned", blow.amount), 0.01), "lost": snappedf(blow.get("lost", 0.0), 0.01),
+		"armoured": snappedf(blow.get("armoured", 0.0), 0.01), "speed": snappedf(player.planar_velocity().length(), 0.1),
+		"at": _spot(ball), "hp": snappedf(_game.run.hp, 0.1), "max": snappedf(_game.run.max_hp, 0.1),
+		"marked": not mark.is_empty()}
+	if from != Vector3.INF:
+		row["dist"] = snappedf(Vector2(ball.x - from.x, ball.z - from.z).length(), 0.1)
+	_row("hit", row)
+
+
+func _on_spared(source: String, why: String) -> void:
+	var mark := _striker(source, _blow_name(source))
+	if not mark.is_empty() and not mark.has("landed"):
+		mark["spared"] = why
+	_row("spared", {"by": source, "why": why, "attack": _name(mark.get("id", source))})
+
+
+func _on_healed(offered: float, gained: float, cause: String) -> void:
+	if cause == "time":
+		_mended += gained
+	elif offered > 0.0:
+		_row("heal", {"cause": cause, "offered": snappedf(offered, 0.01), "gained": snappedf(gained, 0.01),
+			"hp": snappedf(_game.run.hp, 0.1)})
+
+
+func _on_armour(health: float, cause: String) -> void:
+	_armour[cause] = float(_armour.get(cause, 0.0)) + health
+
+
+# The name a Warden's driver puts on a blow that draws no mark.
+func _blow_name(source: String) -> String:
+	var warden = _game.flow.warden
+	if source == "warden" and is_instance_valid(warden):
+		return String(warden.blow_name)
+	return ""
+
+
+func _boss_source(source: String) -> String:
+	return {"crane": "crane", "brindle_slag": "slag_ring", "brindle_charge": "charge"}.get(source, source)
+
+
+func _boss_kind() -> String:
+	return String(_place.call()) if _game.flow.state_name() == "boss" else ""
+
+
+func _is_boss(id: String, by: String) -> bool:
+	var row := MarkRows.row(id)
+	if not row.is_empty():
+		return true
+	return by == "warden" or by == "warden_counter" or id.begins_with("mind_") or (id.length() == 3 and (id[0] == "W" or id[0] == "B"))
+
+
+func _name(id: String) -> String:
+	var row := MarkRows.row(id)
+	if not row.is_empty():
+		return row.name
+	if EventKinds.ATTACK_ROWS.has(id):
+		return EventKinds.ATTACK_ROWS[id].label
+	return id.replace("_", " ")
+
+
+func _enemy_near(at: Vector3) -> String:
+	var best := 3.0
+	var kind := ""
+	for enemy in _game.get_tree().get_nodes_in_group("enemy"):
+		if enemy is EnemyBase and enemy.is_inside_tree():
+			var d := Vector2(enemy.global_position.x - at.x, enemy.global_position.z - at.z).length()
+			if d < best:
+				best = d
+				kind = enemy.kind
+	return kind
+
+
+func _spot(at: Vector3) -> Array:
+	return [snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1)]

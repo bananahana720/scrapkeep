@@ -170,7 +170,7 @@ func step(w, delta: float) -> void:
 		if absf(ball.x - log_at.x) < 8.0 and absf(ball.z - log_at.z) < bow and absf(ball.y - log_at.y) < 3.5:
 			timber = false
 			if riding or Count.skims(speed):
-				ctx.run.add_scrap(12, ball)
+				ctx.run.add_scrap(12, ball, "place")
 				if _view != null:
 					_view.break_timber(log_at)
 				_log(w, "smash")
@@ -271,7 +271,10 @@ func _pressure(w, delta: float, ball: Vector3, velocity: Vector3) -> void:
 	if count.phase == 1:
 		return
 	var active := vent.remaining > 0.0
-	if vent.step(delta, ball):
+	var struck := vent.step(delta, ball)
+	if active and vent.remaining == 0.0:
+		w.fleet.events().mark_struck.emit("dam_steam")
+	if struck:
 		_hurt(w, "steam")
 	if active and vent.remaining == 0.0 and _view != null:
 		_view.burst(vent.centre)
@@ -282,6 +285,7 @@ func _pressure(w, delta: float, ball: Vector3, velocity: Vector3) -> void:
 		return
 	at.y = w.terrain.height(at.x, at.z)
 	vent.arm(at)
+	w.fleet.events().mark_laid.emit("dam_steam", {"at": at, "r": Vent.RADIUS, "warn": Vent.WARNING})
 	if _view != null:
 		_view.whistle(at)
 	_log(w, "vent")
@@ -295,8 +299,10 @@ func _hurt(w, kind: String) -> void:
 		away.y = 0.0
 		push = away.normalized() * 9.0 + Vector3.UP * 4.0
 	_source = kind
+	w.blow_name = "dam_" + kind
 	if w.deal_big_hit(push) and kind != "steam":
 		_struck = true
+	w.blow_name = ""
 	_source = ""
 
 

@@ -93,6 +93,13 @@ func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: boo
 	return false
 
 
+# The mark now warning, as the recorder reads it.
+func mark() -> Dictionary:
+	if stamp:
+		return {"at": strike, "r": STAMP_RADIUS, "warn": WARN}
+	return {"at": strike, "heading": heading, "length": LENGTH, "width": WIDTH, "warn": WARN}
+
+
 func flood_level() -> float:
 	if surge == null:
 		return 0.0

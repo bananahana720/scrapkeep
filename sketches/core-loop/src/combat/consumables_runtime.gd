@@ -463,7 +463,7 @@ func _fire_moss_patch(at: Vector3) -> Dictionary:
 	var row := Consumables.row_of(Consumables.MOSS_PATCH)
 	var heal_amt: float = float(ctx.run.max_hp) * float(row.get("heal_share", 0.35))
 	var hp_before: float = float(ctx.run.hp)
-	ctx.run.heal(heal_amt)
+	ctx.run.heal(heal_amt, "item")
 	var grace_s := float(row.get("grace_s", 1.5))
 	ctx.run.grant_consumable_grace(grace_s)
 	var radius := float(row.get("knock_radius_m", 12.0))

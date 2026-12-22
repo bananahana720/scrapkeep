@@ -36,6 +36,8 @@ var air_only := false
 var color := Palette.HAZARD
 var owner_voice := ""
 var mechanic_tag := ""
+# The row in combat/mark_rows.gd, for a mark no enemy's own row names.
+var attack_id := ""
 
 var _painter
 var _flashed := false

@@ -887,7 +887,7 @@ func _on_neutral_harvest(pay: Dictionary) -> void:
 	if cogs > 0:
 		ctx.run.add_cogs(cogs)
 	if scrap > 0:
-		ctx.run.add_scrap(scrap, at)
+		ctx.run.add_scrap(scrap, at, "place")
 	if ctx.events != null and is_instance_valid(ctx.events):
 		ctx.events.world_fact.emit("shift_over", at)
 
@@ -1113,7 +1113,7 @@ func _publish(facts: Array) -> void:
 				var at: Vector2 = fact["at"]
 				ctx.run.add_event_core(terrain.drop_point(at.x, at.y, 1.0))
 			"scrap":
-				ctx.run.add_scrap(fact["amount"], fact["at"])
+				ctx.run.add_scrap(fact["amount"], fact["at"], "place")
 				ctx.run.add_cogs(int(fact["amount"]))
 			"progress":
 				bus.event_progress.emit(fact["id"], fact["fraction"])

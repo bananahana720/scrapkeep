@@ -67,6 +67,12 @@ var _watch_on := false
 var _watch
 var _arc_file := ""
 var _arc
+# A second's plain record of the ball, to show that recording changes nothing
+# (scripts/run-arc-check.mjs).
+var _trace_file: FileAccess
+var _trace_s := 0.0
+var _trace_due := 0.0
+var _arc_plant := false
 var _read_gap := 0.0
 var _stages: Array[int] = []
 var _watch_told := false
@@ -141,6 +147,12 @@ func _ready() -> void:
 			_watch_on = arg.trim_prefix("--self-play-watch=") == "1"
 		elif arg.begins_with("--self-play-arc="):
 			_arc_file = arg.trim_prefix("--self-play-arc=")
+		elif arg.begins_with("--self-play-trace="):
+			_trace_file = FileAccess.open(arg.trim_prefix("--self-play-trace="), FileAccess.WRITE)
+		elif arg.begins_with("--self-play-trace-s="):
+			_trace_s = float(arg.trim_prefix("--self-play-trace-s="))
+		elif arg == "--self-play-arc-plant":
+			_arc_plant = true
 		elif arg.begins_with("--self-play-film="):
 			_film_dir = arg.trim_prefix("--self-play-film=")
 		elif arg.begins_with("--self-play-film-every="):
@@ -191,6 +203,8 @@ func _headless_sim() -> bool:
 
 func _exit_tree() -> void:
 	_render_errors.finish(get_tree())
+	if _arc != null:
+		_arc.close()
 	if _probe != null:
 		_probe.write()
 
@@ -232,6 +246,11 @@ func _step(delta: float) -> void:
 		return
 	if _arc != null:
 		_arc.step(delta, _now())
+		# Planted fault: a recorder that touches the ball must fail the check.
+		if _arc_plant and _now() >= 5.0:
+			_arc_plant = false
+			game.player.body().apply_central_impulse(Vector3(0.5, 0.0, 0.0))
+	_trace_step()
 	if _quit_code >= 0:
 		if _now() >= _min:
 			get_tree().quit(_quit_code)
@@ -288,6 +307,20 @@ func _step(delta: float) -> void:
 	if _goal_at >= 0.0 and _now() >= maxf(_goal_at + _hold, _min):
 		print("self-play: done at %.2f s" % _now())
 		_end_run(0)
+
+
+func _trace_step() -> void:
+	if _trace_file == null or _now() < _trace_due:
+		return
+	_trace_due += 1.0
+	var run = game.run
+	var at: Vector3 = game.player.ball_position()
+	var v: Vector3 = game.player.state.velocity
+	_trace_file.store_line("%.2f %d %.4f %.4f %.4f %.4f %.4f %.4f %.3f %.3f %d" % [_now(), run.stage, at.x, at.y, at.z,
+		v.x, v.y, v.z, run.hp, run.mass, run.cogs])
+	_trace_file.flush()
+	if _trace_s > 0.0 and _now() >= _trace_s:
+		get_tree().quit(0)
 
 
 func _press_menus(state: String) -> void:

@@ -736,7 +736,7 @@ func _apply(id: String, d: Resource, fx: Dictionary, c, power: float, draw: floa
 		"heal_back":
 			if ctx.run.armor_mode:
 				return false
-			ctx.run.heal(c.amount * fx.get("share", 1.0))
+			ctx.run.heal(c.amount * fx.get("share", 1.0), "part")
 			return true
 		"brace":
 			if c.kind == Triggers.Kind.ON_LAND and c.amount < fx.get("min_impact", 0.0):
@@ -762,7 +762,7 @@ func _apply(id: String, d: Resource, fx: Dictionary, c, power: float, draw: floa
 			if _ward_used or not ctx.run.alive() or ctx.run.hp >= floor_hp:
 				return false
 			_ward_used = true
-			ctx.run.heal(floor_hp - ctx.run.hp)
+			ctx.run.heal(floor_hp - ctx.run.hp, "part")
 			return true
 		"bonus_scrap":
 			if not ctx.flow.in_stage():
@@ -849,7 +849,7 @@ func _soften(c) -> void:
 	if _clock < _brace_until and (_brace_source == "" or c.source == _brace_source):
 		share = 1.0 - (1.0 - share) * (1.0 - _brace_share)
 	if share > 0.0:
-		ctx.run.heal(c.amount * share)
+		ctx.run.heal(c.amount * share, "part")
 
 
 func _burst(at: Vector3, radius: float, damage: float, element: String, min_impact: float, c) -> bool:

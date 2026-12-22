@@ -3,8 +3,10 @@ extends RefCounted
 # What a run is like from second to second: one row a second (health, armour,
 # speed, machines near, blow strength, words on the screen) and one row for
 # each thing that happens for the first time or matters to the shape of a run.
+# danger_log.gd adds the blows, the marked attacks and the healing.
 # self_play.gd writes it with --self-play-arc=<file>, scripts/run-arc.mjs starts it.
 
+const DangerLog := preload("res://tools/danger_log.gd")
 const NEAR_M := 45.0
 const SAY_EVERY_S := 1.0
 const LATER := ["stage_entered", "stage_cleared", "world_entered", "warden_sighted", "warden_engaged", "boss_arena_entered",
@@ -29,6 +31,7 @@ var _far := 0.0
 var _last := Vector3.INF
 var _said := {}
 var _seen := {}
+var _danger := DangerLog.new()
 
 
 func setup(game, path: String) -> void:
@@ -39,6 +42,7 @@ func setup(game, path: String) -> void:
 		if id in LATER or id in FIRSTS:
 			game.events.connect(id, Callable(self, "_heard%d" % row.args.size()).bind(id))
 	game.events.enemy_killed.connect(func(_kind: String, _at: Vector3, _scrap: int): _kills += 1)
+	_danger.setup(game, _store, _place)
 
 
 # `now` is the run's own clock, so the rows line up with what self_play prints.
@@ -55,6 +59,7 @@ func step(delta: float, now: float) -> void:
 	if _last.is_finite() and ball.distance_to(_last) < 8.0:
 		_far += ball.distance_to(_last)
 	_last = ball
+	_danger.step(now)
 	if _t < _due:
 		return
 	_due = _t + SAY_EVERY_S
@@ -68,7 +73,21 @@ func step(delta: float, now: float) -> void:
 
 
 func close() -> void:
+	_danger.close()
 	_file.close()
+
+
+func _store(row: Dictionary) -> void:
+	_file.store_line(JSON.stringify(row))
+	_file.flush()
+
+
+# The park the ball is in, or the boss it is fighting.
+func _place() -> String:
+	var run = _game.run
+	if _game.flow.state_name() == "boss" or _game.flow.in_arena:
+		return String(_game.flow.boss_row(_game.ctx.stages.world_of(run.stage)).get("name", "boss")).trim_prefix("The ")
+	return String(_game.ctx.stages.of(run.stage).get("map", "stage%d" % run.stage)).trim_prefix("park_").capitalize()
 
 
 func _write_second(ball: Vector3, speed: float) -> void:
@@ -88,14 +107,15 @@ func _write_second(ball: Vector3, speed: float) -> void:
 		"at": [snappedf(ball.x, 0.1), snappedf(ball.y, 0.1), snappedf(ball.z, 0.1)], "near": near, "kinds": kinds,
 		"kills": _kills, "hits": _hits, "taken": snappedf(_taken, 0.1), "heft": snappedf(run.heft(), 0.01), "class": run.heft_class(),
 		"parts": run.parts.size(), "panels": run.panels.size(), "scrap": run.scrap, "cogs": run.cogs,
-		"tree": _game.player.tree.picks.size(), "fight": flow.big_fight_on(), "paused": _game.get_tree().paused}
+		"tree": _game.player.tree.picks.size(), "fight": flow.big_fight_on(), "paused": _game.get_tree().paused,
+		"place": _place()}
+	row.merge(_danger.second())
 	if flow.in_play():
 		row["punch"] = snappedf(flow.punch_now(), 0.1)
 		if is_instance_valid(flow.warden):
 			row["left"] = snappedf(flow.warden_integrity(), 0.01)
 	_words(row)
-	_file.store_line(JSON.stringify(row))
-	_file.flush()
+	_store(row)
 
 
 # Words the player could read this second: lines not seen in the second before.

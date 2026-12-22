@@ -485,7 +485,7 @@ static func try_clone_pickup(ctx, combat, kind: String, payload, at := Vector3.Z
 		"cogs":
 			ctx.run.add_cogs(int(payload))
 		"scrap":
-			ctx.run.add_scrap(int(payload), at)
+			ctx.run.add_scrap(int(payload), at, "item")
 	return {"cloned": true, "kind": kind, "payload": payload, "clones_total": int(st["duplicator_clones"])}
 
 

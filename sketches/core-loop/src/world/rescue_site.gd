@@ -559,5 +559,5 @@ func complete(quest: String) -> void:
 	if salvage > 0 and ctx.run != null and (ctx.build == null or not ctx.build.scrapless()):
 		var found = cage(quest)
 		var at: Vector3 = found.global_position if found != null else Vector3.ZERO
-		ctx.run.add_scrap(salvage, at)
+		ctx.run.add_scrap(salvage, at, "rescue")
 	ctx.events.rescue_completed.emit(quest)

@@ -42,6 +42,10 @@ signal armor_hit(removed: float, spill: int, source: String)
 signal wear_taken(removed: float)
 signal death_saved(hp: float)
 signal curses_changed(total_stacks: int, curse_id: String)
+# For the run recorder (tools/arc_log.gd). Nothing in the game listens.
+signal healed(offered: float, gained: float, cause: String)
+signal armour_gained(health: float, cause: String)
+signal blow_spared(source: String, why: String)
 
 var events
 var class_def: Resource
@@ -308,20 +312,36 @@ func advance(delta: float, rolling := true, big_fight := false) -> void:
 	consumable_grace_left = maxf(0.0, consumable_grace_left - maxf(0.0, delta))
 	since_damage += delta
 	_big_hit_wait = maxf(0.0, _big_hit_wait - delta)
-	if since_damage > REGEN_DELAY * ChallengeDials.f("pilot.regen_delay_mult") and hp < max_hp and (rolling or not regen_needs_roll()):
-		var share := DamageRule.FIGHT_MEND_SHARE if big_fight else 1.0
-		hp = minf(max_hp, hp + REGEN_RATE * share * ChallengeDials.f("pilot.regen_rate_mult") * delta)
+	if since_damage > mend_delay() and hp < max_hp and (rolling or not regen_needs_roll()):
+		_mend(mend_rate(big_fight) * delta, "time")
+
+
+# Seconds without a hit before health starts to come back, and how fast it does.
+func mend_delay() -> float:
+	return REGEN_DELAY * ChallengeDials.f("pilot.regen_delay_mult")
+
+
+func mend_rate(big_fight: bool) -> float:
+	var share := DamageRule.FIGHT_MEND_SHARE if big_fight else 1.0
+	return REGEN_RATE * share * ChallengeDials.f("pilot.regen_rate_mult")
+
+
+func _mend(amount: float, cause: String) -> void:
+	var before := hp
+	hp = minf(max_hp, hp + amount)
+	healed.emit(amount, hp - before, cause)
 
 
 func regen_needs_roll() -> bool:
 	return ChallengeDials.by_stage_or("pilot.regen_rolling_by_stage", stage, 0.0) > 0.0
 
 
-func add_scrap(amount: int, at: Vector3) -> void:
+func add_scrap(amount: int, at: Vector3, cause := "drops") -> void:
 	if amount <= 0 or not alive():
 		return
 	scrap += amount
 	mass += amount
+	armour_gained.emit(amount / scrap_per_hp, cause)
 	metrics["fresh"] += amount
 	events.scrap_collected.emit(amount, at, scrap)
 	_publish_heft_class()
@@ -709,17 +729,17 @@ static func _start_pick_from(value) -> Dictionary:
 func set_max_hp(value: float) -> void:
 	var gained := maxf(0.0, value - max_hp)
 	max_hp = maxf(1.0, value)
-	hp = minf(max_hp, hp + gained)
+	_mend(gained, "max_health")
 
 
-func heal(amount: float) -> void:
+func heal(amount: float, cause := "other") -> void:
 	if alive():
-		hp = minf(max_hp, hp + amount)
+		_mend(amount, cause)
 
 
 # A piece knocked off a Warden or boss: attacking is how you heal.
 func mend_piece() -> void:
-	heal(max_hp * DamageRule.PIECE_MEND_SHARE)
+	heal(max_hp * DamageRule.PIECE_MEND_SHARE, "piece")
 
 
 func big_hit_open() -> bool:
@@ -738,10 +758,18 @@ func claim_big_hit() -> bool:
 # A boss's or machine's marked blow. `harder` is for a harder run or a glancing
 # touch; armour, parts and pilots still apply. False when the blow was refused.
 func big_hit(source: String, harder := 1.0) -> bool:
-	if harder <= 0.0 or not claim_big_hit():
+	if harder <= 0.0:
+		return false
+	if not claim_big_hit():
+		note_spared(source, "shielded" if shielded() else "pause")
 		return false
 	damage(marked(harder), source, {"marked": true, "from": fight_at_hook.call() if fight_at_hook.is_valid() else Vector3.INF})
 	return true
+
+
+# A blow that reached the ball and cost nothing, and why.
+func note_spared(source: String, why: String) -> void:
+	blow_spared.emit(source, why)
 
 
 # `blow` is what is known about where it came from, for what the player is shown.
@@ -749,18 +777,22 @@ func damage(amount: float, source: String, blow := {}) -> void:
 	if not alive() or amount <= 0.0:
 		return
 	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
+		note_spared(source, "shielded")
 		return
+	var planned := amount
 	if taken_hook.is_valid():
 		amount *= float(taken_hook.call(source))
 	if defend_hook.is_valid():
 		amount = float(defend_hook.call(amount, hp))
 	if armor_mode:
-		_damage_armored(amount, source, blow)
+		_damage_armored(amount, source, blow, planned)
 		return
+	var before := hp
 	hp = _after_hit(amount)
+	var lost := before - hp
 	_try_death_save()
 	since_damage = 0.0
-	_tell(amount, source, blow)
+	_tell(amount, source, blow, {"planned": planned, "lost": lost, "armoured": 0.0})
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:
@@ -768,9 +800,11 @@ func damage(amount: float, source: String, blow := {}) -> void:
 
 
 # Sent before anything answers the hit, so what answers it knows where it came from.
-func _tell(amount: float, source: String, blow: Dictionary) -> void:
-	events.player_blow.emit({"amount": amount, "source": source, "from": blow.get("from", Vector3.INF), "attack": blow.get("attack", ""),
-		"marked": blow.get("marked", false), "shove": blow.get("shove", Vector3.ZERO), "frame": Engine.get_physics_frames()})
+func _tell(amount: float, source: String, blow: Dictionary, took := {}) -> void:
+	var told := {"amount": amount, "source": source, "from": blow.get("from", Vector3.INF), "attack": blow.get("attack", ""),
+		"marked": blow.get("marked", false), "shove": blow.get("shove", Vector3.ZERO), "frame": Engine.get_physics_frames()}
+	told.merge(took)
+	events.player_blow.emit(told)
 
 
 func _after_hit(amount: float, hit: float = -1.0) -> float:
@@ -780,7 +814,7 @@ func _after_hit(amount: float, hit: float = -1.0) -> float:
 	return maxf(0.0, hp - amount)
 
 
-func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
+func _damage_armored(amount: float, source: String, blow: Dictionary, planned: float) -> void:
 	var share := clampf(mitigation, 0.0, 1.0)
 	if brace_hook.is_valid():
 		var brace: float = clampf(float(brace_hook.call(source)), 0.0, 1.0)
@@ -789,7 +823,7 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 	var left := 0.0 if deflected else amount * (1.0 - share)
 	since_damage = 0.0
 	if left <= 0.0:
-		_tell(amount, source, blow)
+		_tell(amount, source, blow, {"planned": planned, "lost": 0.0, "armoured": 0.0})
 		_try_escape_window()
 		events.player_hit.emit(amount, source)
 		return
@@ -807,14 +841,16 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 		if metrics["heft_at_hits"].size() < 200:
 			metrics["heft_at_hits"].append(snappedf(heft(), 0.01))
 		armor_hit.emit(removed, spill, source)
+	var before := hp
 	if overflow > 0.0:
 		var after := _after_hit(overflow, amount)
 		if ward_hook.is_valid():
 			after = maxf(after, float(ward_hook.call(after)))
 		metrics["hull_damage"] += hp - after
 		hp = after
+	var lost := before - hp
 	_try_death_save()
-	_tell(amount, source, blow)
+	_tell(amount, source, blow, {"planned": planned, "lost": lost, "armoured": absorbed})
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:
@@ -829,6 +865,7 @@ func _try_death_save() -> void:
 		return
 	death_save_spent = true
 	hp = minf(max_hp, saved)
+	healed.emit(hp, hp, "death_save")
 	death_saved.emit(hp)
 
 
@@ -863,6 +900,7 @@ func recover_mass(amount: int) -> void:
 	if amount <= 0 or not alive():
 		return
 	mass += amount
+	armour_gained.emit(amount / scrap_per_hp, "reclaim")
 	metrics["recovered"] += amount
 	_publish_heft_class()
 
@@ -893,7 +931,9 @@ func wear_step(delta: float, speed: float, cruise: float, active: bool) -> void:
 
 func grant_start_mass(amount: float) -> void:
 	var previous_base := base_max_hp()
+	var before := mass
 	mass = maxf(0.0, amount)
+	armour_gained.emit(maxf(0.0, mass - before) / scrap_per_hp, "start")
 	_heft_class = raw_heft_class(heft())
 	set_max_hp(max_hp + base_max_hp() - previous_base)
 

@@ -229,10 +229,10 @@ static func take(o: Dictionary, run, at: Vector3) -> Dictionary:
 		"part":
 			run.add_part(String(o["win"]), String(o["kind"]))
 		"scrap":
-			run.add_scrap(int(o["win"]), at)
+			run.add_scrap(int(o["win"]), at, "choice")
 		"heal":
 			HullMark.lift(run)
-			run.heal(float(o["win"]))
+			run.heal(float(o["win"]), "choice")
 	return {"ok": true, "charged": cost, "won": o["win"]}
 
 

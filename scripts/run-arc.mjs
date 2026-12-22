@@ -5,18 +5,20 @@ import path from "node:path";
 import { isMain } from "./lib/cli.mjs";
 import { copySave, launch, savePath, userDir } from "./lib/play-runtime.mjs";
 
-const usage = `Usage: node scripts/run-arc.mjs <new folder> [--policy=skipper] [--seed=1] [--save=<folder>] [--minutes=90] [--self-play-...]
-The self-play bot plays the default game without a window. <folder>/arc.ndjson gets one row a second: health, armour, speed, machines near, words on screen. <folder>/play.log gets the bot's own words.`;
+const usage = `Usage: node scripts/run-arc.mjs <new folder> [--policy=skipper] [--seed=1] [--save=<folder>] [--table=park] [--minutes=90] [--no-arc] [--self-play-...]
+The self-play bot plays the default game without a window. <folder>/arc.ndjson gets one row a second (health, armour, speed, machines near, words on screen) and one for each blow, marked attack and healing; scripts/danger-table.mjs sums them. <folder>/play.log gets the bot's own words.`;
+
+const OWN = /^--(policy|seed|save|minutes|table)=./;
 
 export function plan(argv) {
   const [folder, ...rest] = argv;
   if (!folder || folder.startsWith("--")) throw new Error(usage);
   const own = Object.fromEntries(
     rest
-      .filter((a) => /^--(policy|seed|save|minutes)=./.test(a))
+      .filter((a) => OWN.test(a))
       .map((a) => [a.slice(2, a.indexOf("=")), a.slice(a.indexOf("=") + 1)]),
   );
-  const passed = rest.filter((a) => !/^--(policy|seed|save|minutes)=/.test(a));
+  const passed = rest.filter((a) => !OWN.test(a) && a !== "--no-arc");
   const unknown = passed.filter((a) => !a.startsWith("--self-play-"));
   if (unknown.length) throw new Error(`Unknown argument ${unknown[0]}`);
   const minutes = Number(own.minutes ?? 90);
@@ -26,7 +28,8 @@ export function plan(argv) {
     "--self-play",
     `--self-play-policy=${own.policy ?? "skipper"}`,
     `--self-play-seed=${own.seed ?? 1}`,
-    `--self-play-arc=${path.join(out, "arc.ndjson")}`,
+    ...(rest.includes("--no-arc") ? [] : [`--self-play-arc=${path.join(out, "arc.ndjson")}`]),
+    `--table=${own.table ?? "park"}`,
     "--self-play-save=arc",
     ...(own.save ? ["--self-play-continue=1"] : []),
     ...(passed.some((a) => a.startsWith("--self-play-until=")) ? [] : ["--self-play-until=win"]),

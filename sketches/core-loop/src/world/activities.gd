@@ -1971,7 +1971,7 @@ func _reward_parts(s: Site, suffix: String) -> Array:
 func _heal(s: Site) -> void:
 	if s.heal_paid or not "heal" in s.rule.get("bundle", []):
 		return
-	ctx.run.heal(ctx.run.max_hp * POCKET_HEAL_SHARE)
+	ctx.run.heal(ctx.run.max_hp * POCKET_HEAL_SHARE, "place")
 	s.heal_paid = true
 
 
@@ -2784,7 +2784,7 @@ func _yard_pay(s: Site, pay: Dictionary, ball: Vector3) -> void:
 		ctx.run.add_core(String(s.rule["pay"]["source"]), at)
 	var scrap := int(pay.get("scrap", 0))
 	if scrap > 0:
-		ctx.run.add_scrap(scrap, at)
+		ctx.run.add_scrap(scrap, at, "place")
 		ctx.run.add_cogs(scrap)
 	ctx.events.event_ended.emit(s.id, "won")
 	if s.yard_dress != null:
@@ -3105,7 +3105,7 @@ func _pay_scrap(s: Site, at: Vector3) -> void:
 	var pay: Dictionary = s.rule.pay
 	var amount := int(pay.get("scrap", 0))
 	if amount > 0:
-		ctx.run.add_scrap(amount, at)
+		ctx.run.add_scrap(amount, at, "place")
 	var cogs := int(pay.get("cogs", amount))
 	if pay.has("speed_bonus") and s.course != null:
 		var model = s.course.model
@@ -3312,7 +3312,7 @@ func _watch_ward(w: MendWard, delta: float, ball: Vector3) -> void:
 			_raise_guard(w, ball)
 			_ward_cue("event_announced")
 		"mend":
-			ctx.run.heal(ctx.run.max_hp * MendWard.HEAL_SHARE)
+			ctx.run.heal(ctx.run.max_hp * MendWard.HEAL_SHARE, "place")
 			_ward_cue("event_ended")
 	var s := maxf(w.share(), 0.001)
 	w.fill.scale = Vector3(s, 1.0, s)
