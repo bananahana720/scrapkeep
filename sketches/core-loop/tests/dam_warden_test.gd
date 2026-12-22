@@ -52,27 +52,7 @@ func _run() -> void:
 			break
 		await physics_frame
 	t.check("door is open", d.sheet_live())
-	p.reset_to(game.ctx.terrain.drop_point(0, 578, 1.1), Vector3.BACK * 34.0)
-	var entered := false
-	var returned := false
-	for tick in 3 * Engine.physics_ticks_per_second:
-		await physics_frame
-		entered = entered or p.shown_position().z > 580.0
-		if entered and p.shown_position().z < 578.0 and p.planar_velocity().z < -20.0:
-			returned = true
-			break
-	t.check("undertow returns a miss inside three seconds", returned, str([p.shown_position(), p.planar_velocity()]))
-	var quick := 0
-	var back := false
-	for tick in 7 * Engine.physics_ticks_per_second:
-		await physics_frame
-		if p.planar_velocity().length() >= 15.0:
-			quick += 1
-		if p.planar_velocity().z >= 20.0 and p.shown_position().z < 520.0:
-			back = true
-			t.check("bank carries speed", quick >= (tick + 1) * 0.8)
-			break
-	t.check("lower bank returns the ball uphill without input", back, str([p.shown_position(), p.planar_velocity()]))
+	await _roll_out(w, d)
 	game.run.damage(1000000.0, "warden")
 	await physics_frame
 	game.flow.retry_stage()
@@ -115,6 +95,37 @@ func _run() -> void:
 	t.check("choice returns after the quiet", game.flow.presenting_gates() and game.build.gates.visible)
 	game.free()
 	quit(t.verdict())
+
+
+# The yard's ground may turn a ball, the fight may not. Roll it out from the doors at 25 m/s with no key
+# held, once with the fight's driver taken off and then with it on, in the dry and in the flooded yard.
+func _roll_out(w, d) -> void:
+	w.set_mount_driver(null)
+	var ground: Dictionary = await _south(null)
+	w.set_mount_driver(d)
+	t.check("the open ground lets a ball roll out south", ground.at.z < 495.0 and ground.v.z < -15.0, str(ground))
+	for phase in [1, 2]:
+		d.count.phase = phase
+		var fight: Dictionary = await _south(d)
+		var label := "phase %d " % phase
+		t.check(label + "leaves a ball that rolls south alone", fight.at.distance_to(ground.at) < 1.5
+			and fight.v.distance_to(ground.v) < 1.5, str([fight, ground]))
+		t.check(label + "counts the way back from the doors and its end", fight.back and not d.in_backwash())
+	d.count.phase = 1
+
+
+func _south(d) -> Dictionary:
+	var p = game.player
+	p.reset_to(game.ctx.terrain.drop_point(13, 584, 1.05), Vector3.FORWARD * 25.0)
+	var back := false
+	for tick in 5 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if d != null:
+			d.vent.cooldown = 1.0
+			back = back or d.in_backwash()
+		if p.shown_position().z < 490.0:
+			break
+	return {"at": p.shown_position(), "v": p.planar_velocity(), "back": back}
 
 
 func _roll(w, d, i: int) -> void:
