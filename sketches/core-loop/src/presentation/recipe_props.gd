@@ -24,6 +24,8 @@ const ROWS := {
 
 
 const CINDER_LINER := {"map": "w2_cinder_slag", "metres": 9.0, "tint": Color(1.60, 1.72, 1.86)}
+# Pieces laid out from the baked basalt parts (tools/blender/park/basalt_crust.py), which share one atlas.
+const CRUST_PIECES := ["lava_wash", "gallery_wash", "basalt_stand"]
 const STONE_FINISHES := {
 	"lava_channel": CINDER_LINER,
 	"lava_trench_420x6x40": CINDER_LINER,
@@ -39,6 +41,9 @@ static func slot_material(slot_name: String, mesh_name := "") -> Material:
 		return null
 	var source := load(String(MaterialSlots.row(slot_name)["path"])) as Material
 	if source is BaseMaterial3D and not mesh_name.is_empty():
+		for prefix in CRUST_PIECES:
+			if mesh_name.begins_with(prefix):
+				return _basalt_crust()
 		for prefix in STONE_FINISHES:
 			if mesh_name.begins_with(prefix):
 				return _dig_stone(source, prefix)
@@ -52,6 +57,16 @@ static func scenery_finish(source: BaseMaterial3D) -> Material:
 	return PropMeshes.cached_material(key, func() -> Material:
 		var mat := source.duplicate() as BaseMaterial3D
 		Palette.fade_scenery(mat)
+		return mat)
+
+
+static func _basalt_crust() -> Material:
+	return PropMeshes.cached_material("dig:basalt_crust", func() -> Material:
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://assets/park/basalt_crust.gdshader")
+		mat.set_shader_parameter("albedo_tex", load("res://assets/textures/pbr/basalt_crust_albedo.png"))
+		mat.set_shader_parameter("normal_tex", load("res://assets/textures/pbr/basalt_crust_normal.png"))
+		mat.set_shader_parameter("grain_tex", load("res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png"))
 		return mat)
 
 

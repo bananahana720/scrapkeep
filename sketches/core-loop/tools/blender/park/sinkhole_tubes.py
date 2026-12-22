@@ -1,5 +1,5 @@
-"""The sinkhole's wash-fit tube pieces: lava_wash, lava_wash_short, gallery_wash and drift_wash (stage 4, the authored
-pass of 17 October 2026). Each id builds <id>.glb (the drawn mesh <id> and the collision mesh <id>-col) plus the two detail
+"""The sinkhole's timbered wash-fit piece, drift_wash (stage 4, the authored pass of 17 October 2026). The lava tubes and the
+gallery are basalt_crust.py's, which takes the collision mesh from here. Each id builds <id>.glb (the drawn mesh <id> and the collision mesh <id>-col) plus the two detail
 shells <id>_detail1.glb and <id>_detail2.glb that park_recipes.gd fades by range.
 
 Why these and not lava_tube_run: the sinkhole's tubes are `stamp: "wash"` rows 24 to 26 m wide, and the bake's wash is the
@@ -10,13 +10,11 @@ waymark 2, measured 17 October 2026). So these pieces dress the wash and never r
     above it, which hides the 2 m terrain grid (its chords sag up to about 0.13 m on a wall) without floating.
   - The -col mesh is two small blocks BURY m under the floor centre at the two authored ends, so the seat fit
     (park_recipes.gd PARK-SEAT) has authored ends and the ball never meets them.
-  - Nothing is drawn or collides inside the lane above the surface. Crest crust and fallen roof slabs stand only beyond the
+  - Nothing is drawn or collides inside the lane above the surface. Crest crust and timber sets stand only beyond the
     crest, |x| >= W/2 + 0.5.
 
-The carve band (Andrew, "one skill per park", 17 October 2026; the Dig floor rule, src/combat/floor_rule.gd): the wall
-where the wash is steeper than the floor rule's 25.8 degrees is drawn as polished glassy basalt with flow streaks, and its
-lower edge carries a pale lip line, so the safe lane reads from the camera. A drift (the miners' level tunnels) has no band:
-its walls are timber-lagged and its floor is where the crews work.
+The band: the wall where the wash is steeper than the floor rule's 25.8 degrees (src/combat/floor_rule.gd) is timber lagging,
+and a pale line runs along its lower edge.
 
 Convention (the park family's): +Y up, ride along +Z, origin on the entry lip at the floor centre (registry origin
 "entry_lip"), the piece runs z 0 to LENGTH. The wash's own end openings are not drawn: consecutive rows overlap there and
@@ -56,14 +54,6 @@ COL = dict(C)
 COL.update({
     "basalt": common.mix("charcoal", SLATE, .22),
     "basalt_dark": common.mix("charcoal", SLATE, .08),
-    "scoria": common.mix("charcoal", "oxide", .22),
-    "polish": common.mix("charcoal", SLATE, .36),
-    "polish_streak": common.mix(SLATE, "bone", .46),
-    "polish_lip": common.mix("bone", "sandstone", .18),
-    "lime": common.mix("bone", SLATE, .30),
-    "lime_dark": common.mix("charcoal", SLATE, .34),
-    "lime_stain": common.mix(SLATE, "oxide", .24),
-    "lime_polish": common.mix("bone", "petrol", .34),
     "iron": common.mix("charcoal", SLATE, .28),
     "iron_hi": common.mix(SLATE, "bone", .38),
     "iron_rust": common.mix("oxide", "charcoal", .42),
@@ -86,10 +76,7 @@ def chisel_slab(soup, center, size, side_col, top_col, yaw=0.0, roll=0.0, taper=
     soup.outward(tuple(reversed(bot)), center, COL["basalt_dark"])
 
 RECIPES = {
-    "lava_wash": {"length": 54.0, "depth": 4.0, "width": 26.0, "kind": "lava"},
-    "lava_wash_short": {"length": 24.0, "depth": 4.0, "width": 26.0, "kind": "lava"},
-    "gallery_wash": {"length": 54.0, "depth": 4.0, "width": 26.0, "kind": "gallery"},
-    "drift_wash": {"length": 54.0, "depth": 4.0, "width": 24.0, "kind": "drift"},
+    "drift_wash": {"length": 54.0, "depth": 4.0, "width": 24.0},
 }
 
 
@@ -134,8 +121,8 @@ def stations(length):
     return [length * k / n for k in range(n + 1)]
 
 
-def band(soup, spec, side, palette):
-    """The carve band on one wall: from band_start to 0.3 m under the crest, in lanes across so the streaks run along."""
+def band(soup, spec, side):
+    """The carve band on one wall: from band_start to 0.3 m under the crest, in lanes across so the boards run along."""
     half = spec["width"] / 2.0
     x0 = band_start(spec["width"], spec["depth"])
     x1 = half - 0.3
@@ -146,69 +133,33 @@ def band(soup, spec, side, palette):
     zs = stations(spec["length"])
     for li in range(lanes):
         rings = [[surface(side * xs[li], z, spec), surface(side * xs[li + 1], z, spec)] for z in zs]
-        soup.strip(rings, lambda r, i, li=li: palette(li, r), "out", lambda r: Vector((0, -50.0, zs[r])), closed=False, smooth=True)
+        soup.strip(rings, lambda r, i, li=li: drift_band(li, r), "out", lambda r: Vector((0, -50.0, zs[r])), closed=False, smooth=True)
     xa, xb = x0 - 0.18, x0 + 0.18
     rings = [[surface(side * xa, z, spec, LIFT + .02), surface(side * xb, z, spec, LIFT + .02)] for z in zs]
-    soup.strip(rings, lambda r, i: COL["polish_lip"] if palette is not drift_band else COL["timber_pale"], "out",
+    soup.strip(rings, lambda r, i: COL["timber_pale"], "out",
                lambda r: Vector((0, -50.0, zs[r])), closed=False, smooth=True)
-
-
-def lava_band(lane, r):
-    streak = hash01(lane, r // 3, 11) > .62
-    return tint(COL["polish_streak"] if streak else COL["polish"], .04, lane * 31 + r)
-
-
-def gallery_band(lane, r):
-    streak = hash01(lane, r // 3, 13) > .58
-    return tint(COL["lime_polish"] if streak else COL["lime_dark"], .05, lane * 17 + r)
 
 
 def drift_band(lane, r):
     return tint(COL["timber"] if lane % 2 == 0 else COL["timber_pale"], .07, lane * 7 + r // 2)
 
 
-def crest(soup, spec, side, kind):
+def crest(soup, spec, side):
     """Chiseled volcanic basalt crust ledges beyond the crest, never inside |x| < W/2 + 0.5."""
     half = spec["width"] / 2.0
     d = spec["depth"]
     z = 0.8
     k = 0
-    stone = {"lava": "basalt", "gallery": "lime_dark", "drift": "basalt"}[kind]
-    cap_c = {"lava": "polish_streak", "gallery": "lime", "drift": "iron_hi"}[kind]
     while z < spec["length"] - 0.8:
         seg = 2.4 + hash01(k, side, 21) * 3.0
         gap = 0.35 + hash01(k, side, 22) * 1.3
-        h = 0.55 + hash01(k, side, 23) * (1.55 if kind == "lava" else 0.95)
+        h = 0.55 + hash01(k, side, 23) * 0.95
         wdt = 1.3 + hash01(k, side, 24) * 1.7
         x = side * (half + 0.55 + wdt / 2)
         chisel_slab(soup, Vector((x, d + h / 2 - 0.15, z + seg / 2)), (wdt, h, seg),
-                    tint(COL[stone], .12, k * 3 + side), tint(COL[cap_c], .08, k * 5 + side),
+                    tint(COL["basalt"], .12, k * 3 + side), tint(COL["iron_hi"], .08, k * 5 + side),
                     yaw=(hash01(k, side, 25) - .5) * 9, roll=side * (hash01(k, side, 26) - .5) * 11)
         z += seg + gap
-        k += 1
-
-
-def roof_slabs(soup, spec, side, kind):
-    """Chiseled overhanging basalt column ribs + bolted stabilization braces leaning past the crest."""
-    if kind == "drift":
-        return
-    half = spec["width"] / 2.0
-    d = spec["depth"]
-    z = 4.0 + hash01(side, 3, 31) * 4
-    k = 0
-    stone = "basalt_dark" if kind == "lava" else "lime_stain"
-    top_c = "polish_streak" if kind == "lava" else "lime"
-    while z < spec["length"] - 4.0:
-        length = 3.0 + hash01(k, side, 32) * 3.8
-        tall = 2.2 + hash01(k, side, 33) * 3.0
-        x = side * (half + 2.3 + hash01(k, side, 34) * 1.1)
-        chisel_slab(soup, Vector((x, d + tall / 2 - 0.3, z)), (1.45, tall, length),
-                    tint(COL[stone], .10, k + side * 5), tint(COL[top_c], .08, k + 11),
-                    yaw=(hash01(k, side, 35) - .5) * 14, roll=side * (12 + hash01(k, side, 36) * 14), taper=0.68)
-        # Bolted iron anchor bracket pinning every other fallen rib
-        if k % 2 == 0:
-            soup.box(Vector((side * (half + 1.15), d + 0.9, z)), (0.38, 1.8, 0.38), COL["iron"], roll=-side * 18.0)
-        z += 9.5 + hash01(k, side, 37) * 5.5
         k += 1
 
 
@@ -235,10 +186,9 @@ def timber_sets(soup, spec, side):
 
 def base_mesh(spec):
     soup = Soup()
-    palette = {"lava": lava_band, "gallery": gallery_band, "drift": drift_band}[spec["kind"]]
     for side in (-1, 1):
-        band(soup, spec, side, palette)
-        crest(soup, spec, side, spec["kind"])
+        band(soup, spec, side)
+        crest(soup, spec, side)
     return soup
 
 
@@ -255,31 +205,19 @@ def col_mesh(spec):
 def shell1(spec):
     soup = Soup()
     for side in (-1, 1):
-        if spec["kind"] == "drift":
-            timber_sets(soup, spec, side)
-        else:
-            roof_slabs(soup, spec, side, spec["kind"])
+        timber_sets(soup, spec, side)
     return soup
 
 
 def shell2(spec):
-    """Small things only seen up close: chiseled basalt shards & iron tie-plates (lava), stalactite ribs (gallery), iron clamps & copper conduits (drift)."""
+    """Small things only seen up close: iron clamps and copper conduits."""
     soup = Soup()
     half = spec["width"] / 2.0
     d = spec["depth"]
-    for k in range(int(spec["length"] / 3)):
-        side = -1 if k % 2 else 1
+    for k in range(0, int(spec["length"] / 3), 2):
         z = 1.5 + k * 3 + hash01(k, 1, 41)
-        if spec["kind"] == "lava":
-            sz = .34 + hash01(k, 2, 42) * .54
-            chisel_slab(soup, Vector((side * (half + 0.65 + hash01(k, 3, 43) * 2.4), d + sz * .32, z)), (sz, sz * .65, sz * 1.1),
-                        tint(COL["basalt"], .16, k), tint(COL["polish_streak"], .10, k + 3), yaw=hash01(k, 4, 44) * 90)
-        elif spec["kind"] == "gallery":
-            soup.cone(Vector((side * (half + 1.2 + hash01(k, 5, 45) * 2.0), d + 2.4, z)), .26, 1.3, 6, COL["lime_stain"], down=True)
-        else:
-            if k % 2 == 0:
-                soup.box(Vector((side * (half + 0.60), d + 2.1, z)), (0.10, 0.52, 0.10), COL["copper"])
-                soup.box(Vector((side * (half + 0.70), d + 1.4, z)), (0.20, 0.20, 0.26), COL["iron_hi"])
+        soup.box(Vector((half + 0.60, d + 2.1, z)), (0.10, 0.52, 0.10), COL["copper"])
+        soup.box(Vector((half + 0.70, d + 1.4, z)), (0.20, 0.20, 0.26), COL["iron_hi"])
     return soup
 
 

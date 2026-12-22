@@ -126,12 +126,18 @@ func _run() -> void:
 
 
 func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
-	var view := scenery.get_node_or_null("BasaltHexBundles") as MultiMeshInstance3D
+	var views: Array[MultiMeshInstance3D] = []
+	var drawn_count := 0
+	for k in 2:
+		var view := scenery.get_node_or_null("BasaltHexBundles%d" % (k + 1)) as MultiMeshInstance3D
+		if view != null and view.multimesh != null and view.multimesh.mesh != null:
+			views.append(view)
+			drawn_count += view.multimesh.instance_count
 	var bodies := scenery.get_node_or_null("BasaltColumnColliders")
 	var specs := DigScenery.malpais_basalt_specs()
 	var count := specs.size()
-	if not _t.check("each Sinkhole basalt rib has one body", count == 24 and view != null and view.multimesh != null
-			and view.multimesh.instance_count == count and bodies != null and bodies.get_child_count() == count):
+	if not _t.check("each Sinkhole basalt rib has one body", count == 24 and views.size() == 2
+			and drawn_count == count and bodies != null and bodies.get_child_count() == count):
 		return 0
 	for i in count:
 		var body := bodies.get_child(i) as StaticBody3D
@@ -139,7 +145,7 @@ func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
 		var cylinder := shape.shape as CylinderShape3D if shape != null else null
 		var drawn := DigScenery.basalt_column_transform(specs[i], sites.height(specs[i].at))
 		if DisplayServer.get_name() != "headless":
-			_t.check("basalt rib %d is drawn at its mark" % i, view.multimesh.get_instance_transform(i).is_equal_approx(drawn))
+			_t.check("basalt rib %d is drawn at its mark" % i, views[i % 2].multimesh.get_instance_transform(floori(i / 2.0)).is_equal_approx(drawn))
 		var scale := float(specs[i].scale)
 		_t.check("basalt rib %d has its own matching solid cylinder" % i, cylinder != null and not shape.disabled
 			and body.collision_layer == 1 and body.transform.is_equal_approx(drawn.orthonormalized())
