@@ -13,11 +13,13 @@ extends SceneTree
 # (g) the mortar crew's machine is broken by the slab that reaches it;
 # (h) a run built again stands again;
 # (i) a ball rolling at cruise climbs the fallen ramp to the ledge, from a flat run-up and straight out of the trough.
+# (j) the real stage builds the run and the breakables on its own ground.
 # PLANT --plant-stop  -> (b) a slab stands in the trough, and (e) the ball runs into it
 # PLANT --plant-late  -> (c) the run takes longer than 9 s
 # PLANT --plant-short -> (d) the last slab falls short of the ledge
 
 const T := preload("res://tests/support/t.gd")
+const Game := preload("res://src/game.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
@@ -90,8 +92,9 @@ func _run() -> void:
 	yard.free()
 	await _parked()
 	_again()
+	await _stage()
 	# A script error ends only the function it is in, so a section cut short would leave its checks unmade and the run green.
-	t.eq("every section ran to its end", _ran, ["_rows", "_clear_of_the_trough", "_beat", "_ramp", "_machine", "_climbs", "_rides", "_parked", "_again"])
+	t.eq("every section ran to its end", _ran, ["_rows", "_clear_of_the_trough", "_beat", "_ramp", "_machine", "_climbs", "_rides", "_parked", "_again", "_stage"])
 	quit(t.verdict())
 
 
@@ -530,3 +533,40 @@ func _parked() -> void:
 	t.check("(f) nor left under a slab", trapped.is_empty(), str(trapped))
 	t.check("(f) and the run still finishes", unfinished.is_empty(), str(unfinished))
 	_ran.append("_parked")
+
+
+# Every check above hands the set pieces their ground itself. This one boots the game, so the world's own ground and
+# breakables are the ones they are built on.
+func _stage() -> void:
+	var game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	game.ground_behind_menu = false
+	root.add_child(game)
+	while game.flow == null:
+		await process_frame
+	game.ctx.calm = true
+	game.flow.force_warden = false
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	var waited := 0
+	while waited < 3000 and not (game.ctx.terrain.rows_ready(2) and game.ctx.terrain.is_ready(2) and game.flow.state_name() == "stage"):
+		await process_frame
+		waited += 1
+	for i in 30:
+		await physics_frame
+	var runs: Array = game.ctx.world.domino_runs
+	if t.check("(j) the real stage builds the slab run", runs.size() == 1, "%d runs" % runs.size()):
+		t.eq("(j) with all its slabs", runs[0].count(), row.slabs.size())
+		var astray := []
+		for i in runs[0].count():
+			var at: Vector3 = runs[0].transform_of(i).origin
+			if absf(at.y - float(ground.call(at.x, at.z))) > 6.0:
+				astray.append("slab %d at %.1f" % [i + 1, at.y])
+		t.check("(j) standing on the stage's ground", astray.is_empty(), str(astray))
+	var pieces = game.ctx.destructibles
+	for id in ["chute_board_1", "chute_rail_1", "chute_log_1", "window_strongbox_1", "camp_weir_lobbers"]:
+		t.check("(j) %s stands to be broken" % id, pieces.has_piece(id))
+	game.free()
+	_ran.append("_stage")

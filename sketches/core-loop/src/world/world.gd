@@ -605,7 +605,9 @@ func _host_set_pieces(stage: int, map) -> void:
 	if not "park" in map:
 		return
 	var park: Dictionary = map.park
-	var ground: Callable = terrain.ground_callable(stage)
+	# The terrain hands out a point at a clearance; the set pieces ask for a height.
+	var stand: Callable = terrain.ground_callable(stage)
+	var ground := func(x: float, z: float) -> float: return (stand.call(x, z, 0.0) as Vector3).y
 	var presentation = ctx.root.get("presentation")
 	var dress := Callable()
 	if ParkTerrain.draw_regions and presentation != null:
