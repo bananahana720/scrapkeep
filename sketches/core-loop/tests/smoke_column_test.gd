@@ -111,7 +111,7 @@ func _run() -> void:
 	var hidden := _share(column, eyes, height)
 	t.check("planted: the column hidden falls under the share", hidden["share"] < SIGHT_SHARE, "%.3f" % hidden["share"])
 	column.show()
-	t.eq("approach check count", t.checks + 1, 12)
+	t.eq("expected check count", t.checks + 1, 12)
 	_fight(game, stage_root, stage)
 	_parks(game)
 	game.queue_free()
