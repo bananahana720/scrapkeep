@@ -84,6 +84,8 @@ func _run() -> void:
 		await _goes_off_shift(kind)
 	await _ball_keeps_speed()
 	await _never_throws_a_resting_ball()
+	await _nothing_trails_the_ball()
+	await _leaves_a_spent_ball()
 	await _bump_at_every_rate()
 	await _shoved_into_a_pack()
 	await _signs_off_last()
@@ -189,6 +191,55 @@ func _never_throws_a_resting_ball() -> void:
 		fastest = maxf(fastest, game.player.state.velocity.length())
 	t.check("nor does a loose part", met < 1.6 and fastest <= 2.0 and fastest < alone + 0.05, "came within %.2f m, ball %.3f m/s, alone %.3f" % [met, fastest, alone])
 	await _frames(3.0)
+
+
+# Rammed at full speed: half a second later nothing of it keeps the ball company.
+func _nothing_trails_the_ball() -> void:
+	for kind in ["boom_tender", "plated_brute", "chaser", "lamp_swarm"]:
+		OffShift.clear(self)
+		game.player.reset_to(ball)
+		var enemy = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(ball.x + 3.4, ball.z + 0.3, 1.5))
+		await _frames(0.3)
+		game.player.reset_to(ball, Vector3.RIGHT * 28.0)
+		enemy.take_damage(99999.0)
+		game.combat.bowl_hulk(enemy, Vector3.RIGHT, 28.0)
+		await _frames(0.6)
+		var near := 0
+		var longest := 0
+		for i in ceili(1.6 * Engine.physics_ticks_per_second):
+			await physics_frame
+			near = near + 1 if _wreckage_gap(game.player.shown_position()) < 1.6 else 0
+			longest = maxi(longest, near)
+		t.check("nothing of the %s hangs about the ball" % kind, longest < 0.12 * Engine.physics_ticks_per_second, "longest %.2f s" % (float(longest) / Engine.physics_ticks_per_second))
+		await _frames(1.5)
+	game.player.reset_to(ball)
+	OffShift.clear(self)
+
+
+# The blow took all of the ball's speed: the way ahead is free all the same.
+func _leaves_a_spent_ball() -> void:
+	OffShift.clear(self)
+	game.player.reset_to(ball)
+	var body := await _beat("plated_brute", 3.6)
+	await _frames(1.2)
+	var beside := absf(body.global_position.z - game.player.shown_position().z) if body != null else 0.0
+	t.check("a beaten machine leaves the way ahead of a ball that stands", beside > body.radius + 1.8, "%.1f m to one side" % beside)
+	var worn := body.find_children("*", "MeshInstance3D", true, false).filter(func(view: MeshInstance3D) -> bool:
+		return view.mesh != null and view.is_visible_in_tree() and not view.get_active_material(0) is ShaderMaterial)
+	t.eq("all of its paint can come off", worn.map(func(view: MeshInstance3D) -> String: return view.name), [])
+
+
+func _wreckage_gap(at: Vector3) -> float:
+	var gap := INF
+	var holders := OffShift.standing(self)
+	holders.append_array(game.find_children("DeathScatter*", "Node3D", true, false))
+	holders.append_array(game.find_children("LooseParts*", "Node3D", true, false))
+	for holder in holders:
+		for view in holder.find_children("*", "MeshInstance3D", true, false):
+			if view.mesh != null and view.is_visible_in_tree():
+				var box: AABB = view.global_transform * view.get_aabb()
+				gap = minf(gap, at.distance_to(at.clamp(box.position, box.end)))
+	return gap
 
 
 func _bump_at_every_rate() -> void:

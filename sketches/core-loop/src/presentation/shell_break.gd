@@ -34,15 +34,15 @@ const KITS := {
 }
 
 
-# The motor stays on the bowling line. The doors peel off on opposite
-# sides, leaving the space behind the motor free for returning pickups.
+# Everything lets go in one moment and leaves the ball's line to one side or
+# the other, so that nothing hangs over the ball or runs along in front of it.
 const PARTS := [
-	{"part": "Motor", "side": 0.0, "lift": 5.0, "carry": 0.50, "spin": 11.0, "dust": true},
+	{"part": "Motor", "side": -4.8, "lift": 6.4, "carry": 0.34, "spin": 12.0, "dust": true},
 	{"part": "Louvers", "side": 6.6, "lift": 1.6, "carry": 0.46, "spin": -10.0, "dust": true},
 	{"part": "Visor", "side": -5.5, "lift": 5.2, "carry": 0.62, "spin": 13.0, "dust": false},
 	{"part": "Strut", "side": 7.8, "lift": 6.7, "carry": 0.27, "spin": 18.0, "dust": false},
 	{"part": "Guard", "side": -7.4, "lift": 0.9, "carry": 0.28, "spin": -8.0, "dust": true},
-	{"part": "Strut", "side": -2.9, "lift": 6.1, "carry": 0.42, "spin": -16.0, "dust": false},
+	{"part": "Strut", "side": -3.8, "lift": 6.1, "carry": 0.42, "spin": -16.0, "dust": false},
 	{"part": "Guard", "side": 5.2, "lift": 4.7, "carry": 0.73, "spin": 7.5, "dust": false},
 	{"part": "Bearing", "side": -4.4, "lift": 3.6, "carry": 0.34, "spin": -14.0, "dust": false},
 ]
@@ -51,7 +51,7 @@ const PARTS := [
 # Round parts land on their rims and run on along the way the hit went.
 # Radius and half the width.
 const ROLLS := {"Wheel": Vector2(0.62, 0.25), "Lamp": Vector2(0.77, 0.42), "Bearing": Vector2(0.77, 0.4), "Spool": Vector2(0.69, 0.86)}
-const ROLL_SIDE := [3.4, -4.6, 1.5]
+const ROLL_SIDE := [3.4, -4.6, 5.2]
 
 
 static func rolls(shell: Dictionary) -> Array:

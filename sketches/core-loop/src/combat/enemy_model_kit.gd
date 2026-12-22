@@ -286,6 +286,25 @@ static func shared_archetype_material(key: String, opts := {}) -> ShaderMaterial
 	return mat
 
 
+# The same finish in the shared shader, where paint can flake, eyes can fade and
+# whatever hides the ball is cut away. What has a shader already keeps its own.
+static func wear(view: GeometryInstance3D) -> void:
+	if view.material_override != null:
+		view.material_override = _wearable(view.material_override)
+	elif view is MeshInstance3D and view.mesh != null:
+		for surface in view.mesh.get_surface_count():
+			view.set_surface_override_material(surface, _wearable(view.get_active_material(surface)))
+
+
+static func _wearable(mat: Material) -> Material:
+	var plain := mat as StandardMaterial3D
+	if plain == null or plain.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		return mat
+	var tint := Color.WHITE if plain.vertex_color_use_as_albedo else plain.albedo_color
+	return shared_archetype_material("worn|%s|%s|%.2f|%.2f" % [tint.to_html(false), plain.vertex_color_use_as_albedo, plain.metallic, plain.roughness], {
+		"albedo": tint, "use_vertex_color": plain.vertex_color_use_as_albedo, "metallic": plain.metallic, "roughness": plain.roughness})
+
+
 static func local_transform(node: Node, root_node: Node) -> Transform3D:
 	var xf := Transform3D.IDENTITY
 	var walk: Node = node

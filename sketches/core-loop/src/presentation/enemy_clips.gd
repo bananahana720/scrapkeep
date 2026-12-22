@@ -698,7 +698,8 @@ func _physics_process(delta: float) -> void:
 				EnemyMotion.scatter(_holder, kind, _death_direction, _land, 0.0, _wreck.merged({"shed": OffShift.shed(kind)}))
 		if _split and not _stay.is_empty():
 			_rest(delta)
-		if _death_age >= death_len or (_split and _hulk.is_empty()):
+		# A body that stays leaves the bowling line with its shell: off shift takes it aside.
+		if _death_age >= death_len or (_split and (_hulk.is_empty() or not _stay.is_empty())):
 			if not _stay.is_empty() and _go_off_shift(speed):
 				_resting = maxf(_resting, 0.0)
 				return

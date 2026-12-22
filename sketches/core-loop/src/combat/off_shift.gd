@@ -5,6 +5,7 @@ extends StaticBody3D
 # How each people stops is a row here, picked by the world its kind lives in.
 const Roster := preload("res://src/combat/roster.gd")
 const Palette := preload("res://src/core/palette.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -33,13 +34,16 @@ const SHED := {
 # with it, and out altogether when the machine signs off.
 const PAINT_OFF_S := 0.35
 const CALM := {"old_job": 0.7, "break": 0.5, "adrift": 0.6}
-# Struck down in front of a fast ball it is thrown ahead of it and to the side,
-# so that it lands in sight.
-const THROWN := 1.32
+# Struck down in front of a fast ball it keeps up for a moment and goes out of
+# the way sideways: by all of its own length on that side, and some room more.
+const THROWN := 0.95
 const THROWN_MOST := 30.0
 const THROWN_UP := 5.6
-const THROWN_SIDE := 0.24
 const THROWN_FROM_M := 9.0
+const THROWN_SPENT_M := 5.0
+const CLEAR_S := 0.5
+const CLEAR_ROOM_M := 1.8
+const CLEAR_MOST_M := 13.0
 const MANNER_OF := {1: "old_job", 2: "break", 3: "adrift"}
 
 const BUMP_CARRY := 1.12
@@ -152,23 +156,46 @@ static func take(art: Node3D, facts: Dictionary) -> Node3D:
 	node._own_number = int(facts.get("number", -1)) >= 0
 	parent.add_child(node)
 	node.global_position = art.global_position
-	node._throw_ahead(ball, facts.player.planar_velocity())
 	node._settle_in(art)
+	node._throw_aside(ball, facts.player.planar_velocity())
 	if facts.has("arrived"):
 		facts.arrived.call(node.kind, node.global_position)
 	return node
 
 
-func _throw_ahead(ball: Vector3, speed: Vector3) -> void:
+func _throw_aside(ball: Vector3, speed: Vector3) -> void:
 	var to := (global_position - ball).slide(Vector3.UP)
-	if to.length() > THROWN_FROM_M or speed.length() < BUMP_FROM or to.dot(speed) < -1.0:
+	# A ball that spent its speed on the blow still wants to go on that way.
+	var spent := speed.length() < BUMP_FROM
+	if to.length() > (THROWN_SPENT_M if spent else THROWN_FROM_M) or to.dot(speed) < -1.0:
 		return
-	var way := speed.normalized()
-	var side := way.cross(Vector3.UP)
-	var fast := minf(speed.length() * THROWN, THROWN_MOST)
-	if velocity.dot(way) < fast:
-		velocity = way * fast + side * (1.0 if to.dot(side) >= 0.0 else -1.0) * fast * THROWN_SIDE
-		_fall = -THROWN_UP
+	var way := speed.normalized() if not spent else to.normalized()
+	if way == Vector3.ZERO:
+		return
+	var out := way.cross(Vector3.UP)
+	if to.dot(out) < 0.0:
+		out = -out
+	var need := _room_needed(out) - to.dot(out)
+	if not _ray(global_position, global_position + out * need).is_empty():
+		var other := _room_needed(-out) + to.dot(out)
+		if _ray(global_position, global_position - out * other).is_empty():
+			out = -out
+			need = other
+	velocity = way * minf(speed.length() * THROWN, THROWN_MOST) + out * need / CLEAR_S
+	_fall = -THROWN_UP
+
+
+# How far its middle has to be from the ball's line before nothing of it hangs
+# over the ball any more. An arm on the near side counts in full.
+func _room_needed(out: Vector3) -> float:
+	var reach := radius
+	for view in _art.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null or not view.is_visible_in_tree():
+			continue
+		var box: AABB = view.global_transform * view.get_aabb()
+		for i in 8:
+			reach = maxf(reach, (global_position - box.get_endpoint(i)).dot(out))
+	return minf(reach + Tuning.RADIUS + CLEAR_ROOM_M, CLEAR_MOST_M)
 
 
 func _init() -> void:
@@ -190,6 +217,8 @@ func _settle_in(art: Node3D) -> void:
 		view.visibility_range_end = SIGHT_M
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_skin.append(view)
+		if not _own_number:
+			EnemyModelKit.wear(view)
 	var col := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = radius

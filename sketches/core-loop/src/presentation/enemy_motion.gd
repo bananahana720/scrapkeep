@@ -35,7 +35,6 @@ var seconds := 0.5
 var style := "scatter"
 var t := 0.0
 var _pieces: Array = []
-var _carrier: Node3D
 var _gravity := GRAVITY
 var _power := 1.0
 var _finish := {}
@@ -488,7 +487,6 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 	if not shell.is_empty():
 		node._gravity = SHELL_GRAVITY
 		if speed > 0.0:
-			node._carrier = enemy
 			at = enemy.global_transform * HULK_PIVOT
 		elif node.ground.is_valid():
 			# A burrower can die halfway through its emergence.
@@ -523,10 +521,6 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 		var flight: Dictionary
 		if not shell.is_empty():
 			flight = ShellBreak.mount(piece, i, shell, throw, speed, motion_scale, crest if i == mini(2, count - 1) else null)
-			if i == 0 and speed > 0.0:
-				flight.mount = Transform3D(Basis.IDENTITY * float(shell.size), HULK_PIVOT)
-				piece.global_transform = enemy.global_transform * flight.mount
-				flight.velocity = throw * minf(speed * 0.4, 9.0) + Vector3.DOWN * 7.0
 		elif sources.size() >= 2:
 			var src: Dictionary = sources[i % sources.size()]
 			piece.mesh = src["mesh"]
@@ -552,7 +546,7 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 		if flight.is_empty():
 			# Segmented bodies shed their authored pieces in the same burst.
 			flight = {"velocity": _throw(node.style, out, throw), "spin": _spin_for(node.style, out), "dust": i < 2}
-		if not finish.is_empty() and not flight.has("mount"):
+		if not finish.is_empty():
 			flight.velocity *= Vector3(finish.peel, finish.lift, finish.peel)
 		if moving and flight.dust and (i == 0 or node.ground.is_valid()):
 			var burst := ShellBurst.new()
@@ -561,7 +555,7 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 			if i == 0:
 				burst.fire(at, node._power, false, finish)
 		var box := piece.mesh.get_aabb()
-		# The first piece carries the bowling line. The next ones are its own.
+		# The first piece is the heavy heart of it. The next ones are its own.
 		if i > 0 and i <= own.size() and piece.name != "AffixCrown":
 			box = _wear_own(piece, own[i - 1])
 		flight.merge({"node": piece, "turn": piece.basis, "aabb": box, "landed": false, "bounced": false})
@@ -592,7 +586,8 @@ static func fling(part: Node3D, parent: Node, direction: Vector3, land := Callab
 	return fling_parts([{"node": view, "weight": 1.0, "rolls": false}], parent, direction, land)
 
 
-const FLING_SIDE := [0.0, 5.4, -5.8, 2.6, -2.9, 7.0]
+# Nothing goes straight ahead: the ball is coming that way.
+const FLING_SIDE := [4.8, -5.6, 6.6, -3.9, 3.4, -7.0]
 const FLING_UP := [6.4, 5.0, 7.2, 8.6, 4.4, 6.0]
 
 
@@ -789,16 +784,9 @@ func _physics_process(delta: float) -> void:
 		else clampf((life() - t) / (seconds * SHRINK), SPECK, 1.0)
 	var spin_mult := 3.0 if style == "spin_down" else 1.0
 	var has_ground := ground.is_valid()
-	# Keep the scatter's origin fixed. Only the exposed motor has to follow
-	# the live bowling path, so its motion never dirties the other pieces.
-	var motor: MeshInstance3D = _pieces[0].node if is_instance_valid(_carrier) else null
 	var world := global_transform
 	for piece in _pieces:
 		var mi: MeshInstance3D = piece.node
-		if mi == motor:
-			mi.global_transform = _carrier.global_transform * piece.mount
-			piece.turn = mi.basis
-			continue
 		if piece.landed:
 			if size < 1.0:
 				mi.basis = (piece.turn as Basis) * size

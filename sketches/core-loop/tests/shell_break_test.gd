@@ -69,15 +69,17 @@ func _scaled_roll(hz: int) -> void:
 	scene.add_child(shell)
 	shell.scale = Vector3.ONE * 1.2
 	var wreck = EnemyMotion.scatter(shell, "plated_brute", Vector3.RIGHT, Callable(), 14.0)
-	var motor := wreck.get_node("Motor") as MeshInstance3D
-	var initial := motor.global_basis.get_scale()
-	for tick in roundi(0.2 * hz):
+	var sizes := wreck.get_children().map(func(piece: Node3D) -> Vector3: return piece.global_basis.get_scale())
+	for tick in roundi(0.3 * hz):
 		shell.rotate_z(0.1)
 		shell.position.x += 14.0 / hz
 		wreck._physics_process(1.0 / hz)
-	_t.check("the rolling motor keeps the size of its mount at %d Hz" % hz,
-		motor.global_basis.get_scale().is_equal_approx(initial)
-		and motor.global_position.is_equal_approx(shell.global_transform * EnemyMotion.HULK_PIVOT))
+	var line: float = shell.global_position.z
+	var pieces: Array = wreck.get_children()
+	_t.check("every piece lets go at once and keeps its size at %d Hz" % hz,
+		range(pieces.size()).all(func(i: int) -> bool: return pieces[i].global_basis.get_scale().is_equal_approx(sizes[i])))
+	_t.check("and leaves the line of the hit to one side at %d Hz" % hz,
+		pieces.all(func(piece: Node3D) -> bool: return absf(piece.global_position.z - line) > 1.5), str(pieces.map(func(p): return snappedf(p.global_position.z - line, 0.1))))
 	scene.free()
 
 
