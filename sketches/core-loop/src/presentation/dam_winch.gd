@@ -137,6 +137,13 @@ func build(w) -> void:
 	_broken = _mount(_rack, Broken)
 	for i in 3:
 		_slats.append(_broken.find_child("Third_%d" % (i + 1), true, false))
+	for chip: MeshInstance3D in _broken.find_children("*", "MeshInstance3D", true, false):
+		for surface in chip.mesh.get_surface_count():
+			var face := chip.get_active_material(surface) as BaseMaterial3D
+			if face != null:
+				var skin := face.duplicate() as BaseMaterial3D
+				skin.cull_mode = BaseMaterial3D.CULL_DISABLED
+				chip.set_surface_override_material(surface, skin)
 	for width in [Count.SPAN * 2, 84.0]:
 		_chutes.append(_flume(width))
 	pose(w, w.mount_driver)
@@ -260,6 +267,7 @@ func pose(w, driver) -> void:
 		for i in 3:
 			var side := i - 1
 			_slats[i].position = Vector3(side * (5.0 + 10.0 * u), 3.0 * sin(PI * u) - 4.0 * u, 12.0 * u)
+			_slats[i].visible = Fx.debris_clear(camera, _slats[i].global_position, 3.0)
 			_slats[i].rotation = Vector3(_split_angle + 2.4 * u, 0.9 * side * u, 1.2 * side * u)
 	elif _rack.visible:
 		_rack.global_position = driver.log_position(w)
