@@ -3,11 +3,13 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Red means danger. For every attack of the Waking: whoever stands in the mark when it falls loses
 # health on that very tick, whoever rolls in while it is still lit does too, whoever stands beside
 # it does not, and each mark hits once. No mark outlives the blow it stands for.
+# --plant-close-blows lets the machine forget when its last blow fell.
 # --plant-refused spends the player's big-hit slot on every tick, so no blow can land.
 #
 # Evidence limit: the ball is held in place, armour off. What the eye makes of a mark is for the film.
@@ -37,7 +39,8 @@ func _run() -> void:
 		await _stand_beside(attack)
 	await _broom()
 	await _floor_goes_first()
-	t.check("every check was reached", t.checks == 27, "%d of 27" % t.checks)
+	_far_apart()
+	t.check("every check was reached", t.checks == 28, "%d of 28" % t.checks)
 	game.free()
 	quit(t.verdict())
 
@@ -189,3 +192,30 @@ func _floor_goes_first() -> void:
 	await physics_frame
 	t.check("a floor that breaks takes the marked blow with it", marked and f.opening == 0 and boss.blow() == null and hits.is_empty(),
 		"marked %s, opening %d, mark left %s, hits %s" % [marked, f.opening, boss.blow() != null, hits])
+
+
+# The game takes one big hit in a while. No two blows may lie closer, or the second is red and harmless.
+func _far_apart() -> void:
+	var least := INF
+	var falls := 0
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	for warn in [0.9, 1.0]:
+		for deck in [1, 2, 4]:
+			var g := Floors.new()
+			if deck > 1:
+				g.descend(deck - 1)
+			g.warn = warn
+			g.chain = 2
+			var last := -INF
+			for i in 40 * Engine.physics_ticks_per_second:
+				g.slab_due = deck == 2
+				if deck == 4:
+					g.riding = true
+					g.ride_angle = Floors.RAMP_ARC
+				if T.plant_active("--plant-close-blows"):
+					g.landed = -INF
+				if g.tick(tick, Vector3.RIGHT * 14.0) in ["bite", "fall"]:
+					least = minf(least, g.age - last)
+					last = g.age
+					falls += 1
+	t.check("no blow falls so soon after another that it could not hurt", falls > 20 and least > DamageRule.BIG_HIT_GAP_S + 0.14, "%.2f s at the least, %d blows" % [least, falls])

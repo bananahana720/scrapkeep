@@ -206,7 +206,7 @@ func _sorter(hz: int) -> void:
 	var arm := Vector3.BACK.rotated(Vector3.UP, f.broom)
 	var run := arm.rotated(Vector3.UP, f.direction * PI * 0.5)
 	_t.check("brush catches slow roll", f.brush_hits(arm * 18, run * 11.0, 1.0))
-	_t.check("ride with or jump the brush", not f.brush_hits(arm * 18, run * 15.0, 1.0) and not f.brush_hits(arm * 18, Vector3.ZERO, 2.5))
+	_t.check("ride with or jump the brush", not f.brush_hits(arm * 18, run * (absf(f.broom_rate()) * 18.0 + 0.1), 1.0) and not f.brush_hits(arm * 18, Vector3.ZERO, 2.5))
 	f.descend(3)
 	_t.check("crest turns in from the wall", Floors.radius_at(Floors.RAMP_ARC) <= 13.0)
 	var crest := f.ramp_at(Floors.RAMP_ARC - 0.06) + Vector3.UP

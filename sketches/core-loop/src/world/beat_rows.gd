@@ -1,17 +1,20 @@
 extends RefCounted
 
 # Where the double beat comes, park by park. A row with `at` is a place it frees: the beat falls so
-# that the free second begins just before the ball gets there, in about CHANCE of the runs. A row
-# with `always` comes in every run and frees nothing: `after_s` seconds into the stage, or when the
-# ball comes within `near_m` of `at`. A row with `until_seen` comes every time the ball gets there,
-# fast or slow, until this player has once seen it free something; from then on it is like the others.
+# that the free second begins just before the ball gets there. It comes in about CHANCE of the runs
+# and a minute after the last of its kind.
+#   always      in every run, and without that minute
+#   after_s     so many seconds into the stage; it frees nothing, and nothing waits for it
+#   near_m      when the ball comes this near to `at`; it frees nothing
+#   rest_s      how long after the beat before, if not the usual few seconds
+#   until_seen  every time the ball gets there, until this player has once seen it free something
 const CHANCE := 0.67
 const ROWS := {
 	"park_dam": [
 		{"id": "opening", "after_s": 2.2, "always": true},
-		{"id": "stoplogs", "at": Vector2(128, 90), "until_seen": true},
+		{"id": "stoplogs", "at": Vector2(128, 90), "always": true, "until_seen": true},
 		{"id": "slot_bulkhead", "at": Vector2(20, 30)},
-		{"id": "last_quiet", "at": Vector2(125, 330), "near_m": 60.0, "always": true},
+		{"id": "last_quiet", "at": Vector2(125, 330), "near_m": 60.0, "always": true, "rest_s": 10.0},
 	],
 	"park_flume": [
 		{"id": "opening", "after_s": 2.2, "always": true},

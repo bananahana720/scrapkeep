@@ -350,9 +350,11 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 			_trace("throw_broom")
 			_went_past("broom", flat)
 		_broom_side = side
-		if clock - _last_broom > 2.0 and floors.brush_hits(flat, ctx.player.planar_velocity(), clearance):
+		if clock - _last_broom > DamageRule.BIG_HIT_GAP_S and floors.brush_hits(flat, ctx.player.planar_velocity(), clearance):
 			_last_broom = clock
-			_hurt("broom", along.rotated(Vector3.UP, floors.direction * PI * 0.5) * 11.0 + Vector3.UP * 4.0)
+			# It throws the ball ahead of itself, a little faster than it comes, so one pass strikes once.
+			var ahead := maxf(11.0, absf(floors.broom_rate()) * flat.length() + 2.0)
+			_hurt("broom", along.rotated(Vector3.UP, floors.direction * PI * 0.5) * ahead + Vector3.UP * 4.0)
 
 
 func _blow_point(bite: bool) -> Vector3:

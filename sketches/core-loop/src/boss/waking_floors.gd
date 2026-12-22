@@ -47,6 +47,9 @@ const CLIMB_SLABS := [0.14, 0.42, 0.68]
 const CLIMB_REACH := 3.4
 # Two big blows never land closer together than this.
 const BLOW_GAP := 0.8
+# The game takes one big hit in 0.8 s, and a mark is lit for 0.14 s. Blows land further apart
+# than both together, so none ever falls that could not hurt.
+const LANDING_GAP := 1.0
 # How long nothing may be struck before the arrow comes: sooner for whoever has struck nothing yet.
 const HELP_FIRST := 10.0
 const HELP_AFTER := 20.0
@@ -105,6 +108,7 @@ var bite_left := 0.0
 var debris := Vector3.ZERO
 var debris_left := 0.0
 var next_attack := 5.0
+var landed := -INF
 var age := 0.0
 var ball_at := Vector3.ZERO
 var bite_rise := 0.0
@@ -237,6 +241,7 @@ func descend(k: int) -> void:
 	bite_left = 0.0
 	debris_left = 0.0
 	next_attack = 5.0
+	landed = -INF
 	bite_rise = 0.0
 	bites = 0
 	slab_due = false
@@ -411,6 +416,7 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		bite_left -= dt
 		if bite_left < 0.00001:
 			bite_left = 0.0
+			landed = age
 			bite_rise = 1.0
 			_owed = cue
 			return "bite"
@@ -419,6 +425,7 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		debris_left -= dt
 		if debris_left < 0.00001:
 			debris_left = 0.0
+			landed = age
 			_owed = cue
 			return "fall"
 		return cue
@@ -428,6 +435,8 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	var ahead := ball + travel.limit_length(LEAD_SPEED) * warn
 	if k == 1:
 		_stalk(dt, ahead.limit_length(26.0))
+	if age + warn < landed + LANDING_GAP:
+		return cue
 	if slab_due and age + warn + BLOW_GAP < next_attack:
 		slab_due = false
 		debris = ahead.limit_length(28.0)
@@ -455,9 +464,10 @@ func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 		debris_left -= dt
 		if debris_left < 0.00001:
 			debris_left = 0.0
+			landed = age
 			return "fall"
 		return ""
-	if not riding or climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC:
+	if not riding or climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC or age + warn < landed + LANDING_GAP:
 		return ""
 	climb_slabs += 1
 	var speed := Vector2(travel.x, travel.z).length()

@@ -47,8 +47,8 @@ func _ready() -> void:
 func bind(events) -> void:
 	set_process(false)
 	_weather_yard_surfaces()
-	# These two stand right behind the rim, where a lens following a ball up the wall ends up.
-	for label: String in ["YardDeck", "FleetStands"]:
+	# These stand right behind the rim, where a lens following a ball up the wall ends up.
+	for label: String in ["YardDeck", "FleetStands", "CupolaFurnaces"]:
 		if has_node(label):
 			ClearViewProps.mark(get_node(label))
 	_set_melt(MELT[1])

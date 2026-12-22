@@ -70,6 +70,7 @@ var _drowsy := -1.0
 # In the last scene: where the ball was a tick ago, and on which side of its way it stands.
 var _rode := Vector3.ZERO
 var _side := 0.0
+var _high := 0.0
 
 
 static func prepare_models() -> void:
@@ -150,7 +151,7 @@ func build(steel: StandardMaterial3D, stone: StandardMaterial3D) -> void:
 	_brass.metallic = 0.62
 	_lamp = Palette.solid(Color("ff982e"), 1.35)
 	_jaw_lamp = Palette.solid(Color("c8842a"), 0.72)
-	_carriage_lamp = StandardMaterial3D.new()
+	_carriage_lamp = _iron.duplicate()
 	_carriage_lamp.albedo_color = Color("2a2622")
 	_carriage_lamp.roughness = 0.42
 	_carriage_lamp.metallic = 0.25
@@ -282,7 +283,7 @@ func _build_count() -> void:
 	_cream.albedo_color = Color("d9c9a0")
 	_cream.metallic = 0.12
 	_cream.roughness = 0.74
-	_lamp_off = StandardMaterial3D.new()
+	_lamp_off = _iron.duplicate()
 	_lamp_off.albedo_color = Color("23231f")
 	_lamp_off.roughness = 0.3
 	_lamp_on = Palette.solid(Color("fff1c4"), 2.2)
@@ -501,6 +502,10 @@ func finale_at() -> Vector3:
 	return _stage if _stage.is_finite() else _head.position
 
 
+func _facing() -> Vector3:
+	return (_head.basis.z * Vector3(1, 0, 1)).normalized()
+
+
 # One clock, one picture at a time: it brings the bolt, draws the ram back, strikes,
 # goes dark, picks up the small bolt that fell out of its own brow, puts it back, stops.
 func play_finale(f: Floors, scene: Finale, gaze: Vector3) -> void:
@@ -520,17 +525,17 @@ func play_finale(f: Floors, scene: Finale, gaze: Vector3) -> void:
 	if t < Finale.PLACE:
 		# Struck, it slumps. Out on the rim it slumps deeper, over the edge, or the bolt it
 		# puts back into its brow would be above the picture.
-		var rim := _bank(_head.position + _head.basis.z * 7.2)
+		var rim := _bank(_head.position + _facing() * 7.2)
+		_high = clampf(rim / 3.0, 0.0, 1.0)
 		var sag := (2.6 + rim * 0.6) * smoothstep(0.0, 1.1, struck) if struck > 0.0 else 0.0
 		# Beside the ball's way, never on it: a ball that rolls straight on passes the hammer.
 		var past := gaze.rotated(Vector3.UP, ASIDE * _side)
 		_head.position = _ahead(ball, past, clampf(_to_bank(ball, past), 18.0, 23.0), 7.0, _rode, 50.0)
-		_head.position.y = 7.4 - sag + _bank(_head.position + _head.basis.z * 7.2)
+		_head.position.y = 7.4 - sag + _bank(_head.position + _facing() * 7.2)
 		var axis := ball - _head.position
 		_head.rotation.y = lerp_angle(_head.rotation.y, atan2(axis.x, axis.z), 0.2)
 	_rode = ball
-	var front := _head.basis.z
-	var deck := _head.position * Vector3(1, 0, 1) + front * 7.2
+	var deck := _head.position * Vector3(1, 0, 1) + _facing() * 7.2
 	deck.y = _bank(deck)
 	_stage = deck
 	# The great bolt flies from the crest to the deck before its face.
@@ -543,14 +548,17 @@ func play_finale(f: Floors, scene: Finale, gaze: Vector3) -> void:
 	_ram.visible = true
 	_hand.visible = false
 	_ram.scale = Vector3.ONE
-	var above := 3.2 + 3.4 * Finale.drawn(t)
+	var swing := 3.4 * (1.0 - 0.45 * _high)
+	var above := 3.2 + swing * Finale.drawn(t)
 	if struck >= -0.07:
-		above = lerpf(6.6, 1.35, clampf((struck + 0.07) / 0.07, 0.0, 1.0))
+		above = lerpf(3.2 + swing, 1.35, clampf((struck + 0.07) / 0.07, 0.0, 1.0))
 	above += 0.7 * sin(PI * clampf(struck / 0.3, 0.0, 1.0)) if struck > 0.0 else 0.0
 	_ram.position = _ram.position.lerp(deck + Vector3.UP * above, 1.0 if t > 0.75 else fetch)
 	# The strike runs through the whole machine once. Then the light goes.
 	var jolt := exp(-struck * 5.0) * sin(struck * 26.0) if struck > 0.0 else 0.0
-	_head.rotation.x = -0.10 * jolt
+	# On the rim it bows, and brings its brow down to the eyes of whoever looks up from below.
+	var bow := 0.42 * _high * smoothstep(0.0, 1.1, struck) if struck > 0.0 else 0.0
+	_head.rotation.x = bow - 0.10 * jolt
 	_head.rotation.z = 0.05 * jolt
 	var dark := smoothstep(0.1, 1.2, struck)
 	var wakes := smoothstep(0.0, 0.3, scene.since_knock()) * 0.55
