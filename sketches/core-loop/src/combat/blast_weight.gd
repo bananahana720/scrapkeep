@@ -1,0 +1,285 @@
+extends Node3D
+
+# What makes a demolition charge look heavy from across the park: a burnt patch on the ground, a skirt of dust thrown
+# out to the edge of the blast, a standing head of dirty smoke and rubble tossed out of it. Nothing here gives off
+# light or appears at full strength in one frame. All of it is drawn under the danger marks, and it opens a window
+# wherever it would stand between the eye and the ball.
+
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Palette := preload("res://src/core/palette.gd")
+
+const SLOTS := 6
+const HEAD := 11
+const SKIRT := 14
+const RUBBLE := 12
+const PUFFS := HEAD + SKIRT
+const LIFE := 1.6
+const SCORCH_LIFE := 3.5
+const RISE_IN := 0.1
+const FALL := 24.0
+const GROUND_REACH := 2.5
+# Under every danger mark and combat line.
+const PRIORITY := -3
+
+const SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform float stand = 1.0;
+uniform vec3 ball = vec3(0.0, -100000.0, 0.0);
+varying vec3 world;
+varying float seed;
+void vertex() {
+	seed = INSTANCE_CUSTOM.x;
+	if (stand > 0.5) {
+		MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * length(MODEL_MATRIX[0].xyz),
+			INV_VIEW_MATRIX[1] * length(MODEL_MATRIX[1].xyz), INV_VIEW_MATRIX[2] * length(MODEL_MATRIX[2].xyz), MODEL_MATRIX[3]);
+	}
+	world = (INV_VIEW_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float turn = atan(p.y, p.x);
+	float lumpy = length(p) + 0.1 * sin(turn * 5.0 + seed) + 0.07 * sin(turn * 9.0 - seed * 3.0);
+	float body = 1.0 - smoothstep(0.82, 0.92, lumpy);
+	float lit = smoothstep(-0.55, 0.65, -p.y + 0.3 * sin(p.x * 4.0 + seed * 2.0));
+	vec3 tone = COLOR.rgb * mix(0.38, 1.0, mix(1.0, lit, stand));
+	ALBEDO = tone * mix(1.0, 0.5, smoothstep(0.62, 0.8, lumpy) * stand);
+	vec3 eye = INV_VIEW_MATRIX[3].xyz;
+	vec3 ray = normalize(world - eye);
+	float along = dot(ball - eye, ray);
+	float window = 1.0;
+	if (length(world - eye) < along + 1.2) {
+		window = smoothstep(1.1, 2.3, length(ball - eye - ray * along));
+	}
+	ALPHA = COLOR.a * body * mix(1.0, window * smoothstep(3.0, 8.0, length(world - eye)), stand);
+}
+"""
+
+# Where the ball is, asked each frame something is showing.
+var ball_at := Callable()
+
+var _blasts: Array = []
+var _next := 0
+var _rng := RandomNumberGenerator.new()
+var _puffs: MultiMesh
+var _scorches: MultiMesh
+var _rubble: MultiMesh
+var _puff_look: ShaderMaterial
+var _built := false
+
+
+func _init() -> void:
+	_rng.seed = 0xB1A57
+
+
+func build() -> void:
+	if _built:
+		return
+	_built = true
+	_puff_look = _look(1.0)
+	_puffs = _many(_square(), _puff_look, SLOTS * PUFFS)
+	_scorches = _many(_square(Basis(Vector3.RIGHT, -PI * 0.5)), _look(0.0), SLOTS)
+	var chunk := BoxMesh.new()
+	chunk.size = Vector3(1.0, 0.7, 0.85)
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Palette.CHARCOAL.lerp(Palette.RUST, 0.25)
+	stone.roughness = 1.0
+	_rubble = _many(chunk, stone, SLOTS * RUBBLE, false)
+	for slot in SLOTS:
+		_blasts.append({"t": LIFE + SCORCH_LIFE})
+		_hide(slot)
+	set_process(false)
+
+
+# A charge of this reach went off here.
+func blast(at: Vector3, reach: float) -> void:
+	build()
+	var slot := _next
+	_next = (_next + 1) % SLOTS
+	_hide(slot)
+	var ground = _ground(at)
+	var bits := []
+	for i in PUFFS:
+		bits.append({"turn": TAU * float(i) / float(SKIRT) + _rng.randf_range(-0.2, 0.2), "out": _rng.randf_range(0.0, 1.0),
+			"up": _rng.randf_range(0.0, 1.0), "seed": _rng.randf_range(0.0, TAU)})
+	var rocks := []
+	for i in RUBBLE:
+		var turn := _rng.randf_range(0.0, TAU)
+		rocks.append({"move": Vector3(cos(turn), 0.0, sin(turn)) * _rng.randf_range(2.0, 7.0) + Vector3.UP * _rng.randf_range(7.0, 13.0),
+			"size": _rng.randf_range(0.3, 0.7), "spin": Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0), 1.0).normalized()})
+	_blasts[slot] = {"t": 0.0, "at": at, "reach": reach, "ground": ground, "bits": bits, "rocks": rocks}
+	_draw_blast(slot)
+	set_process(true)
+
+
+# One view of each material, for the warm-up behind the loading cover.
+func warm_views() -> Array[Node3D]:
+	build()
+	var out: Array[Node3D] = []
+	for child in get_children():
+		var view := child.duplicate() as MultiMeshInstance3D
+		var one: MultiMesh = view.multimesh.duplicate()
+		one.instance_count = 1
+		one.set_instance_transform(0, Transform3D.IDENTITY)
+		view.multimesh = one
+		view.top_level = false
+		out.append(view)
+	return out
+
+
+func showing() -> int:
+	return _blasts.filter(func(b): return b["t"] < _length(b)).size()
+
+
+# The strongest opacity and the lightest tone anything standing was last drawn with.
+func drawn() -> Vector2:
+	var out := Vector2.ZERO
+	for b in _blasts:
+		if b["t"] < _length(b):
+			out = Vector2(maxf(out.x, b["strength"]), maxf(out.y, b["light"]))
+	return out
+
+
+func clear() -> void:
+	for slot in _blasts.size():
+		_blasts[slot]["t"] = LIFE + SCORCH_LIFE
+		_hide(slot)
+	set_process(false)
+
+
+func _process(delta: float) -> void:
+	var live := false
+	for slot in _blasts.size():
+		var b: Dictionary = _blasts[slot]
+		if b["t"] >= _length(b):
+			continue
+		b["t"] += delta
+		if b["t"] >= _length(b):
+			_hide(slot)
+			continue
+		live = true
+		_draw_blast(slot)
+	if ball_at.is_valid():
+		_puff_look.set_shader_parameter("ball", ball_at.call())
+	set_process(live)
+
+
+func _length(b: Dictionary) -> float:
+	return SCORCH_LIFE if b.get("ground") != null else LIFE
+
+
+func _draw_blast(slot: int) -> void:
+	var b: Dictionary = _blasts[slot]
+	var t: float = b["t"]
+	var reach: float = b["reach"]
+	var at: Vector3 = b["at"]
+	var ground = b["ground"]
+	var foot: Vector3 = ground["at"] if ground != null else at
+	var came := clampf(t / RISE_IN, 0.0, 1.0)
+	var thrown := 1.0 - pow(1.0 - clampf(t / 0.34, 0.0, 1.0), 3.0)
+	var climbed := 1.0 - pow(1.0 - clampf(t / LIFE, 0.0, 1.0), 2.5)
+	var strongest := 0.0
+	var lightest := 0.0
+	for i in PUFFS:
+		var bit: Dictionary = b["bits"][i]
+		var round_way := Vector3(cos(bit["turn"]), 0.0, sin(bit["turn"]))
+		var where: Vector3
+		var wide: float
+		var tone: Color
+		var strength: float
+		if i < SKIRT:
+			where = foot + round_way * reach * thrown * lerpf(0.75, 1.0, bit["out"]) + Vector3.UP * (0.25 + 0.3 * bit["up"])
+			wide = reach * lerpf(0.35, 0.75, thrown) * lerpf(0.8, 1.15, bit["up"])
+			tone = Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.15 + 0.2 * bit["out"])
+			strength = 0.85 * (1.0 - smoothstep(0.3, 0.75, t))
+		else:
+			var level := float(i - SKIRT) / float(HEAD - 1)
+			where = foot + round_way * reach * 0.3 * bit["out"] * (0.4 + climbed) \
+				+ Vector3.UP * (0.4 + reach * 1.9 * level * climbed + 0.3 * bit["up"])
+			wide = reach * lerpf(0.85, 1.35, level) * lerpf(0.55, 1.0, thrown) * lerpf(0.85, 1.15, bit["up"])
+			# Black at the root and pale at the crown, so one end of it stands out on any ground.
+			tone = Palette.CHARCOAL.lerp(Palette.SAND, 0.05 + 0.6 * level * level)
+			strength = 0.92 * (1.0 - smoothstep(0.7 + 0.3 * level, LIFE, t))
+		tone.a = FlashGuard.info(strength * came)
+		strongest = maxf(strongest, tone.a)
+		lightest = maxf(lightest, tone.get_luminance())
+		var index := slot * PUFFS + i
+		_puffs.set_instance_transform(index, Transform3D(Basis.from_scale(Vector3.ONE * wide * (1.0 if t < LIFE else 0.0)), where))
+		_puffs.set_instance_color(index, tone.srgb_to_linear())
+		_puffs.set_instance_custom_data(index, Color(bit["seed"], 0.0, 0.0, 0.0))
+	b["strength"] = strongest
+	b["light"] = lightest
+	for i in RUBBLE:
+		var rock: Dictionary = b["rocks"][i]
+		var size: float = rock["size"] * (1.0 - smoothstep(0.8, 1.2, t))
+		var where: Vector3 = foot + Vector3.UP * 0.3 + rock["move"] * t + Vector3.DOWN * 0.5 * FALL * t * t
+		if ground != null:
+			where.y = maxf(where.y, foot.y + size * 0.3)
+		_rubble.set_instance_transform(slot * RUBBLE + i, Transform3D(Basis(rock["spin"], t * 9.0).scaled(Vector3.ONE * size), where))
+	if ground != null:
+		var burnt := Palette.CHARCOAL.darkened(0.35)
+		burnt.a = FlashGuard.info(0.78 * came * (1.0 - smoothstep(SCORCH_LIFE * 0.6, SCORCH_LIFE, t)))
+		var up: Vector3 = ground["up"]
+		var lie := Basis(Quaternion(Vector3.UP, up))
+		_scorches.set_instance_transform(slot, Transform3D(lie.scaled(Vector3.ONE * reach * 1.7), foot + up * 0.07))
+		_scorches.set_instance_color(slot, burnt.srgb_to_linear())
+		_scorches.set_instance_custom_data(slot, Color(b["bits"][0]["seed"], 0.0, 0.0, 0.0))
+
+
+func _ground(at: Vector3) -> Variant:
+	if not is_inside_tree() or get_world_3d() == null:
+		return null
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.8, at + Vector3.DOWN * GROUND_REACH, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty():
+		return null
+	return {"at": hit["position"], "up": hit["normal"]}
+
+
+func _hide(slot: int) -> void:
+	var none := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
+	for i in PUFFS:
+		_puffs.set_instance_transform(slot * PUFFS + i, none)
+	for i in RUBBLE:
+		_rubble.set_instance_transform(slot * RUBBLE + i, none)
+	_scorches.set_instance_transform(slot, none)
+
+
+func _look(stand: float) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("stand", stand)
+	# The burnt patch lies under the smoke.
+	mat.render_priority = PRIORITY if stand > 0.5 else PRIORITY - 1
+	return mat
+
+
+func _square(facing := Basis()) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var corners := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]
+	for uv: Vector2 in corners:
+		st.set_uv(uv)
+		st.add_vertex(facing * Vector3(uv.x - 0.5, 0.5 - uv.y, 0.0))
+	return st.commit()
+
+
+func _many(mesh: Mesh, mat: Material, count: int, shaded := true) -> MultiMesh:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = shaded
+	many.use_custom_data = shaded
+	many.mesh = mesh
+	many.instance_count = count
+	var view := MultiMeshInstance3D.new()
+	view.multimesh = many
+	view.material_override = mat
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.top_level = true
+	view.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	# Instances move far from the node, so the engine must not cull them by the node's own box.
+	view.custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0)
+	add_child(view)
+	return many
