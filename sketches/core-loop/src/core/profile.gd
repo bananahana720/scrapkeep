@@ -31,6 +31,7 @@ const SHAPE := {
 	"tunes": SafeStore.STRINGS,
 	"radio": SafeStore.DICT,
 	"camp": SafeStore.DICT,
+	"supper_owed": SafeStore.DICT,
 }
 
 const LOCK_WAIT_MS := 250
@@ -496,6 +497,15 @@ func run_tallies(run_id: String) -> Dictionary:
 	return totals
 
 
+# What the supper of a won run still has to show; empty when none is owed (src/core/flow.gd).
+func supper_owed() -> Dictionary:
+	return _doc["supper_owed"].duplicate(true)
+
+
+func set_supper_owed(owed: Dictionary) -> void:
+	_doc["supper_owed"] = owed.duplicate(true)
+
+
 func last_pilot() -> String:
 	return String(_doc["last_pilot"])
 
@@ -767,6 +777,7 @@ func _defaults() -> Dictionary:
 		"tunes": [],
 		"radio": {},
 		"camp": {},
+		"supper_owed": {},
 	}
 
 

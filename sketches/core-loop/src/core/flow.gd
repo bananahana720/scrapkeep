@@ -534,6 +534,7 @@ func _forget_last_run(bosses_too := true) -> void:
 	run_won = false
 	supper_due = false
 	lap_stats = {}
+	_strike_supper()
 	if not bosses_too:
 		return
 	if "boss" in ctx and is_instance_valid(_home_boss):
@@ -1378,6 +1379,8 @@ func _begin_ending() -> bool:
 		return false
 	lap_stats = {}
 	_victory_left = INF
+	# Marked before the save ends, so no quit falls between the two.
+	_owe_supper()
 	_record_end(true)
 	ctx.events.run_ended.emit(true)
 	var screens = _screens()
@@ -1401,6 +1404,7 @@ func start_lap() -> void:
 func _close_lap() -> void:
 	if is_instance_valid(lap):
 		lap_stats = lap.stats()
+		_keep_ride_for_supper()
 	ctx.player.set_frozen(true)
 	_flush_pending()
 	supper_due = true
@@ -1412,11 +1416,54 @@ func go_to_supper() -> void:
 	if state != SUMMARY or not supper_due:
 		return
 	supper_due = false
+	_strike_supper()
 	var screens = _screens()
 	if screens != null and screens.has_method("start_supper"):
 		screens.start_supper()
 	else:
 		show_title()
+
+
+# The supper is owed from the win until it is shown, so it outlives a quit: what it shows of the run goes
+# into the profile, and a title with nothing to continue serves it from there.
+func supper_waits() -> bool:
+	return state == TITLE and not continue_ready and ctx.profile != null and not ctx.profile.supper_owed().is_empty()
+
+
+func serve_owed_supper() -> void:
+	if not supper_waits():
+		return
+	var screens = _screens()
+	if screens == null or not screens.has_method("start_supper"):
+		return
+	var owed: Dictionary = ctx.profile.supper_owed()
+	_strike_supper()
+	screens.start_supper(owed)
+
+
+func _owe_supper() -> void:
+	var screens = _screens()
+	var owed: Dictionary = screens.supper_company() if screens != null and screens.has_method("supper_company") else {}
+	owed["lap"] = {}
+	_write_supper(owed)
+
+
+func _keep_ride_for_supper() -> void:
+	var owed: Dictionary = ctx.profile.supper_owed() if ctx.profile != null else {}
+	if not owed.is_empty():
+		owed["lap"] = lap_stats
+		_write_supper(owed)
+
+
+func _strike_supper() -> void:
+	if ctx.profile != null and not ctx.profile.supper_owed().is_empty():
+		_write_supper({})
+
+
+func _write_supper(owed: Dictionary) -> void:
+	if ctx.profile != null:
+		ctx.profile.set_supper_owed(owed)
+		_save_profile("profile_supper_save")
 
 
 func _drop_lap() -> void:

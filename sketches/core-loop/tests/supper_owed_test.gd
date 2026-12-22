@@ -1,0 +1,169 @@
+# smoke: fixed-fps=60
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Harness := preload("res://tests/doubles/module_harness.gd")
+const WonRun := preload("res://tests/support/won_run.gd")
+const T := preload("res://tests/support/t.gd")
+
+# Whoever has won gets the supper. A quit after the last boss falls, by the menu, by closing the window or
+# by the game being killed, leaves a mark in the profile (src/core/flow.gd): the next title has no Continue,
+# serves the supper once, and never goes back into the ride. The win is written once.
+
+const DIR := "user://supper_owed_test/"
+const PATH := DIR + "run.json"
+const MOMENTS := ["during the pictures", "during the ride", "on the numbers"]
+const QUITS := ["by the menu", "by closing the window", "by the game being killed"]
+
+var _game
+var _runner := ""
+var _wins := 0
+var _t := T.new("supper_owed_test")
+
+
+func _initialize() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	for moment in MOMENTS:
+		for quit_way in QUITS:
+			await _quit_then_boot(moment, quit_way)
+	await _eaten_from_the_numbers()
+	await _play_waits_for_supper()
+	quit(_t.verdict())
+
+
+func _quit_then_boot(moment: String, quit_way: String) -> void:
+	var where := "%s, quit %s" % [moment, quit_way]
+	await _win_until(moment)
+	_quit(quit_way)
+	_game = await _boot()
+	await WonRun.frames(_game, 10)
+	_supper_is_served(where)
+	var seq = _game.screens.ending_sequence
+	if is_instance_valid(seq):
+		_t.eq("the pilot who won is at the table (%s)" % where, seq.runner_id, _runner)
+		_t.check("the ride's numbers are told only if it was ridden (%s)" % where,
+			seq.lap.has("top_speed") == (moment == "on the numbers"), str(seq.lap))
+	await _finish_supper(where)
+	_game = await _boot()
+	await WonRun.frames(_game, 10)
+	_t.check("supper is not served twice (%s)" % where, not is_instance_valid(_game.screens.ending_sequence))
+	_t.eq("the win is written once (%s)" % where, _wins, 1)
+	_game.free()
+
+
+func _eaten_from_the_numbers() -> void:
+	await _win_until("on the numbers")
+	_game.step_summary_latch()
+	_game.flow.go_to_supper()
+	await WonRun.frames(_game, 10)
+	_t.check("supper is served from the numbers", is_instance_valid(_game.screens.ending_sequence))
+	_quit("by the game being killed")
+	_game = await _boot()
+	await WonRun.frames(_game, 10)
+	_t.check("killed during supper, the title does not serve it again", not is_instance_valid(_game.screens.ending_sequence))
+	_game.free()
+
+
+# The title's Play cannot start another run past a supper still owed.
+func _play_waits_for_supper() -> void:
+	await _win_until("during the ride")
+	_quit("by the game being killed")
+	_game = await _boot()
+	_game.request_play("start")
+	await WonRun.frames(_game, 10)
+	_supper_is_served("asked to play")
+	await _finish_supper("after asking to play")
+
+
+func _win_until(moment: String) -> void:
+	_wipe()
+	_wins = 0
+	_game = await _boot()
+	_game.flow.press_start()
+	_game.flow.choose_class(1)
+	_runner = String(_game.run.class_def.id)
+	await WonRun.frames(_game, 5)
+	await WonRun.beat(_game, WonRun.final_world(_game))
+	match moment:
+		"during the pictures":
+			await WonRun.until(_game, func(): return _game.screens.ending_sequence != null)
+			_t.check("the pictures are up", _game.screens.ending_sequence != null and _game.screens.ending_sequence.prelude)
+		"during the ride":
+			await WonRun.until(_game, func(): return _game.screens.ending_sequence != null or _game.flow.state_name() == "lap")
+			await WonRun.skip_pictures(_game)
+			await WonRun.until(_game, func(): return _game.flow.state_name() == "lap")
+			_t.eq("the ride is on", _game.flow.state_name(), "lap")
+		_:
+			_t.check("the numbers are up", await WonRun.ride_to_summary(_game), _game.flow.state_name())
+	await WonRun.frames(_game, 30)
+
+
+# A killed game writes nothing more, so the disk goes back to how it stood at that moment.
+func _quit(way: String) -> void:
+	var disk := {}
+	for file in _saves():
+		disk[file] = FileAccess.get_file_as_bytes(file)
+	match way:
+		"by the menu":
+			var menu = _game.get_node("PauseMenu")
+			menu.open()
+			menu.confirm("quit")
+		"by closing the window":
+			_game.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	_game.free()
+	_game = null
+	if way == "by the game being killed":
+		_wipe()
+		for file in disk:
+			var out := FileAccess.open(file, FileAccess.WRITE)
+			out.store_buffer(disk[file])
+			out.close()
+
+
+# The run's save and the profile, wherever this process keeps them.
+func _saves() -> Array[String]:
+	var found: Array[String] = []
+	for dir in [DIR, _storage()]:
+		for file in DirAccess.get_files_at(dir):
+			found.append(dir.path_join(file))
+	return found
+
+
+func _storage() -> String:
+	return "user://test-%d/" % OS.get_process_id()
+
+
+func _supper_is_served(where: String) -> void:
+	var seq = _game.screens.ending_sequence
+	_t.check("supper is served (%s)" % where, is_instance_valid(seq) and seq.active and not seq.prelude and seq.phase == "credits",
+		"sequence %s" % (seq.phase if is_instance_valid(seq) else "missing"))
+	_t.check("with no Continue and no ride (%s)" % where, not _game.flow.continue_ready and _game.flow.lap == null
+		and _game.flow.state_name() == "title", "state %s" % _game.flow.state_name())
+
+
+func _finish_supper(where: String) -> void:
+	await WonRun.skip_pictures(_game)
+	_t.eq("supper ends at the title (%s)" % where, _game.flow.state_name(), "title")
+	_t.check("with no Continue after it (%s)" % where, not _game.flow.continue_ready)
+	_game.free()
+
+
+func _boot():
+	var game := Game.new()
+	game.test_mode = true
+	game.run_store_path = PATH
+	root.add_child(game)
+	_game = game
+	await WonRun.frames(game, 2)
+	game.ctx.events.run_ended.connect(func(won: bool): _wins += 1 if won else 0)
+	return game
+
+
+func _wipe() -> void:
+	for dir in [DIR, _storage()]:
+		for file in DirAccess.get_files_at(dir):
+			DirAccess.remove_absolute(dir.path_join(file))

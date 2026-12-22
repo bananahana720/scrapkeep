@@ -68,12 +68,16 @@ var cannon_answered := false
 var cannon_answer_at := -1.0
 var lap := {}
 var prelude := false
+# Who ran and who is home, for the pictures.
+var runner_id := ""
+var pilots_home: Array[String] = []
 var _opened_at := 0.0
 var _credits_source := CREDITS
 var _credits_pages: PackedStringArray = PackedStringArray()
 
 
-func start(game_ref, lap_stats := {}, prelude_only := false) -> void:
+# `owed` is what a run that was left kept for its supper (company()); it replaces the run in hand.
+func start(game_ref, lap_stats := {}, prelude_only := false, owed := {}) -> void:
 	game = game_ref
 	lap = lap_stats
 	prelude = prelude_only
@@ -83,15 +87,20 @@ func start(game_ref, lap_stats := {}, prelude_only := false) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var began := Time.get_ticks_usec()
 	_order = _world_order()
+	var told: Dictionary = owed if owed.has("runner") else company(game)
+	runner_id = String(told.runner)
+	pilots_home.assign(told.home)
+	# After the ride only the supper is left, whether or not the ride's numbers were kept.
+	var after_ride := not lap.is_empty() or not owed.is_empty()
 	_build_view()
 	_build_crew()
-	if lap.is_empty():
+	if not after_ride:
 		_build_worlds()
 	if not prelude:
 		supper = _build_picture("supper")
 	if prelude:
 		skip_hint.setup(PRELUDE_HINT)
-	elif not lap.is_empty():
+	elif after_ride:
 		skip_hint.setup(SUPPER_HINT)
 	prepare_usec = Time.get_ticks_usec() - began
 	active = true
@@ -99,7 +108,7 @@ func start(game_ref, lap_stats := {}, prelude_only := false) -> void:
 	_credits_source = credits_text(lap)
 	_credits_pages = _build_credits_pages(_credits_source)
 	_credits.text = _credits_source
-	if not lap.is_empty():
+	if after_ride:
 		elapsed = WORLD_SECONDS * 3.0
 		_opened_at = elapsed
 	advance(0.0)
@@ -315,10 +324,14 @@ static func home_pilots(of_game) -> Array[String]:
 	return home
 
 
+static func company(of_game) -> Dictionary:
+	return {"runner": _runner(of_game), "home": home_pilots(of_game)}
+
+
 func _build_picture(key) -> Node3D:
 	var picture := EndingStage.new()
 	_scene.add_child(picture)
-	picture.build(key, home_pilots(game), _runner(game), shell, Tuning.RADIUS)
+	picture.build(key, pilots_home, runner_id, shell, Tuning.RADIUS)
 	picture.visible = false
 	return picture
 
@@ -476,7 +489,7 @@ func _advance_supper(at: float) -> void:
 	_credits_clip.visible = rolling
 	_world_label.visible = false
 	_set_credits_copy(at)
-	supper.heed(Worlds.ending_close_to(home_pilots(game), int(at / CREDITS_LINE_SECONDS)))
+	supper.heed(Worlds.ending_close_to(pilots_home, int(at / CREDITS_LINE_SECONDS)))
 	if rolling:
 		_roll_credits(clampf(at / CREDITS_SECONDS, 0.0, 1.0))
 	_cut.color.a = 0.0 if UiTokens.reduced_motion else clampf(1.0 - at / 0.8, 0.0, 1.0)
@@ -501,7 +514,7 @@ func _roll_credits(p: float) -> void:
 
 
 func _set_credits_copy(credits_at: float) -> void:
-	var close := Worlds.ending_close(home_pilots(game))
+	var close := Worlds.ending_close(pilots_home)
 	var slot := int(credits_at / CREDITS_LINE_SECONDS)
 	_copy.visible = true
 	_copy.text = close[slot] if slot < close.size() else String(Worlds.ENDING.sign)
