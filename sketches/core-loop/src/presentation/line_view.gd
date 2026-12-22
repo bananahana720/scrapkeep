@@ -4,7 +4,6 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
-const Palette := preload("res://src/core/palette.gd")
 const GrappleSockets := preload("res://src/presentation/grapple_sockets.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -18,7 +17,7 @@ const CAST_MAX_TIME := 0.25
 
 const MIN_PX := 6.0
 const REF_HEIGHT := 1080.0
-const SLACK_RADIUS := 0.11
+const SLACK_RADIUS := 0.115
 const TAUT_RADIUS := 0.2
 const TAUT_LIGHTEN := 0.4
 const TAUT_MIN_PX := 16.0
@@ -1061,8 +1060,9 @@ func _draw_lock(kit, ball: Vector3) -> void:
 	mesh.clear_surfaces()
 	var casting := cast_progress < 1.0
 	var locked: bool = casting or (_state == "locked" and not kit.hooked)
-	# The ring already says where a wall will take the hook; the cage adds only the grip's kind.
-	var ringed: bool = not casting and Harpoon.marks_surface(kit.aim) and String(kit.aim.get("grip", "")) == ""
+	# The ring already says where a machine or a wall will take the hook; the cage adds only a wall grip's kind.
+	var ringed: bool = not casting and (int(kit.aim.get("state", Augments.AIM_NONE)) == Augments.AIM_BODY \
+		or Harpoon.marks_surface(kit.aim) and String(kit.aim.get("grip", "")) == "")
 	brackets.visible = locked and not ringed
 	if not brackets.visible:
 		lock_scale = 1.0
@@ -1074,7 +1074,7 @@ func _draw_lock(kit, ball: Vector3) -> void:
 	var depth := maxf(lens.global_position.distance_to(at), 0.5)
 	var half := (BRACKET_BASE + depth * BRACKET_PER_METRE) * lock_scale
 	# What can be used now is cream; what already holds is the teal of the cable.
-	_bracket_material.albedo_color = Palette.LEDGER_CREAM
+	_bracket_material.albedo_color = EventKinds.role_color("cream")
 	var right := lens.global_basis.x
 	var up := lens.global_basis.y
 	var width := MARK_PX * depth / focal_px(lens)
@@ -1110,18 +1110,13 @@ func _draw_lock(kit, ball: Vector3) -> void:
 	var lock_grip := String(kit.aim.get("grip", ""))
 	if lock_grip == "flail":
 		_hook_mark(mesh, at - up * half * HOOK_DROP, right, up, half * HOOK_SIZE, width)
-	elif lock_grip == "reel" or (lock_grip == "" and int(kit.aim.get("state", Augments.AIM_NONE)) == Augments.AIM_BODY):
+	elif lock_grip == "reel":
 		# Inward pull chevron ticks (colour-independent REEL carrier)
 		var che := half * 0.45
 		_bar(mesh, at + right * (half + che), at + right * half * 0.72 + up * che * 0.5, up, width)
 		_bar(mesh, at + right * (half + che), at + right * half * 0.72 - up * che * 0.5, up, width)
 		_bar(mesh, at - right * (half + che), at - right * half * 0.72 + up * che * 0.5, up, width)
 		_bar(mesh, at - right * (half + che), at - right * half * 0.72 - up * che * 0.5, up, width)
-	if Harpoon.warden_guarded(kit.aim):
-		# Crossed guard bars for unstaggered Warden lock
-		var diag := half * 0.68
-		_bar(mesh, at - right * diag - up * diag, at + right * diag + up * diag, (up - right).normalized(), width * 1.15)
-		_bar(mesh, at - right * diag + up * diag, at + right * diag - up * diag, (up + right).normalized(), width * 1.15)
 	mesh.surface_end()
 	if lock_grip == "pole":
 		_circle(mesh, at, half * POLE_RING, camera.global_position)

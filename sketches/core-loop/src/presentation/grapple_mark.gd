@@ -1,7 +1,8 @@
 extends Node3D
 
-# Where the hook will land: a ring in two toothed halves, painted cream. Far apart: too far
-# away. Nearly closed and breathing: in reach. Snapped whole: it holds. Flying apart: let go.
+# Where the hook will land: a cream ring. Broken into four short pieces: too far away. Two toothed
+# halves closed to a seam, breathing: in reach. Snapped whole: it holds. Halves flying apart: let go.
+# Red warnings are drawn above it.
 # It keeps its size on screen, and thins rather than cover the ball.
 
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -26,10 +27,13 @@ const BITE_TIME := 0.1
 const THUD_TIME := 0.18
 const LEAVE_TIME := 0.16
 
-# How far apart the halves stand while nothing is hooked: 1 is out of reach.
-const IN_REACH := 0.42
+# How far apart the two sides stand while nothing is hooked: 1 is where they fly to.
+const IN_REACH := 0.2
+const TOO_FAR := 0.3
+# Half of what one of the four pieces covers of the circle.
+const SHORT := 0.32
 
-var gap := IN_REACH
+var far := false
 var share := SHARE
 var width_m := WIDTH_M
 var spread := 1.0
@@ -37,6 +41,8 @@ var thin := false
 var _halves: Array[MeshInstance3D] = []
 var _full: ArrayMesh
 var _fine: ArrayMesh
+var _full_far: ArrayMesh
+var _fine_far: ArrayMesh
 var _steel: StandardMaterial3D
 var _bright: StandardMaterial3D
 var _bead: MeshInstance3D
@@ -66,6 +72,8 @@ func _init() -> void:
 	_bright.emission = Color(0.22, 0.23, 0.24)
 	_full = _half_mesh(BAR)
 	_fine = _half_mesh(THIN_BAR)
+	_full_far = _half_mesh(BAR, true)
+	_fine_far = _half_mesh(THIN_BAR, true)
 	_halves = [_piece("Starboard", _full, steel), _piece("Port", _full, steel)]
 	_halves[1].rotation.z = PI
 	var lit := StandardMaterial3D.new()
@@ -118,7 +126,7 @@ func step(delta: float, wanted: bool, holding: bool, ball: Vector3, still: bool)
 	if holding and not _seated:
 		_thud = 0.0 if still else THUD_TIME
 	_seated = holding
-	var goal := 0.0 if holding and wanted else (gap if wanted else 1.0)
+	var goal := 0.0 if holding and wanted else ((TOO_FAR if far else IN_REACH) if wanted else 1.0)
 	spread = goal if still else move_toward(spread, goal, delta / BITE_TIME)
 	_thud = maxf(0.0, _thud - delta)
 	_pose(ball, still)
@@ -144,7 +152,10 @@ func _pose(ball: Vector3, still: bool) -> void:
 	var lift := 0.3 + spread * 0.4 + gone * 2.0
 	for index in _halves.size():
 		var hand := 1.0 if index == 0 else -1.0
-		_halves[index].mesh = _fine if thin else _full
+		if far and not _seated:
+			_halves[index].mesh = _fine_far if thin else _full_far
+		else:
+			_halves[index].mesh = _fine if thin else _full
 		_halves[index].material_override = _bright if thin else _steel
 		_halves[index].position = Vector3(hand * apart, 0.0, lift)
 	# The lamp names the exact spot while aiming, and moves to the rim once the hook sits there.
@@ -186,17 +197,38 @@ func _piece(label: String, shape: Mesh, finish: Material) -> MeshInstance3D:
 
 
 # The right-hand half of a hammered ring, with two teeth that reach in and down into the
-# wall: flat facets, a little uneven, paler where the face is worn.
-static func _half_mesh(bar: float) -> ArrayMesh:
+# wall: flat facets, a little uneven, paler where the face is worn. Broken, it is two short
+# pieces of that half and has no teeth: nothing there can bite.
+static func _half_mesh(bar: float, broken := false) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var paint := Palette.LEDGER_CREAM.darkened(0.12)
-	var around := 8
+	if broken:
+		for middle: float in [PI * 0.25, -PI * 0.25]:
+			_bow(tool, bar, middle - SHORT, middle + SHORT, 3, paint)
+		return tool.commit()
+	_bow(tool, bar, -PI * 0.5, PI * 0.5, 8, paint)
+	for lean: float in [PI * 0.25, -PI * 0.25]:
+		var out := Vector3(cos(lean), sin(lean), 0.0)
+		var side := Vector3(-sin(lean), cos(lean), 0.0)
+		var root: Array[Vector3] = []
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			root.append(out * (RING + corner.y * bar) + side * corner.x * bar * 1.4)
+		var tip := out * (RING * 0.42) + Vector3.FORWARD * 0.55
+		var core := (out * RING + tip) * 0.5
+		for index in 4:
+			var shade := Color(0.78, 0.78, 0.76) if index % 2 == 0 else Color(0.4, 0.41, 0.44)
+			_face(tool, [root[index], root[(index + 1) % 4], tip, tip], core, shade)
+	return tool.commit()
+
+
+# A bent bar from one angle to another, closed at both ends.
+static func _bow(tool: SurfaceTool, bar: float, first: float, last: float, around: int, paint: Color) -> void:
 	var across := 6
 	var caps := {}
 	for i in around:
-		var from := -PI * 0.5 + PI * i / around
-		var to := -PI * 0.5 + PI * (i + 1) / around
+		var from := lerpf(first, last, float(i) / around)
+		var to := lerpf(first, last, float(i + 1) / around)
 		var core := Vector3(cos((from + to) * 0.5), sin((from + to) * 0.5), 0.0) * RING
 		for j in across:
 			var corners: Array[Vector3] = []
@@ -215,24 +247,12 @@ static func _half_mesh(bar: float) -> ArrayMesh:
 			if i == around - 1:
 				caps[[1, j]] = [corners[1], corners[2]]
 	for end in 2:
-		var turn := -PI * 0.5 if end == 0 else PI * 0.5
+		var turn := first if end == 0 else last
 		var hub := Vector3(cos(turn), sin(turn), 0.0) * RING
-		var inward := hub + Vector3.RIGHT * 0.5
+		var inward := hub + Vector3(-sin(turn), cos(turn), 0.0) * (0.5 if end == 0 else -0.5)
 		for j in across:
 			var edge: Array = caps[[end, j]]
 			_face(tool, [hub, edge[0], edge[1], hub], inward, Color(0.3, 0.31, 0.33))
-	for lean: float in [PI * 0.25, -PI * 0.25]:
-		var out := Vector3(cos(lean), sin(lean), 0.0)
-		var side := Vector3(-sin(lean), cos(lean), 0.0)
-		var root: Array[Vector3] = []
-		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			root.append(out * (RING + corner.y * bar) + side * corner.x * bar * 1.4)
-		var tip := out * (RING * 0.42) + Vector3.FORWARD * 0.55
-		var core := (out * RING + tip) * 0.5
-		for index in 4:
-			var shade := Color(0.78, 0.78, 0.76) if index % 2 == 0 else Color(0.4, 0.41, 0.44)
-			_face(tool, [root[index], root[(index + 1) % 4], tip, tip], core, shade)
-	return tool.commit()
 
 
 # One flat facet facing away from `core`, wound clockwise as seen from outside.

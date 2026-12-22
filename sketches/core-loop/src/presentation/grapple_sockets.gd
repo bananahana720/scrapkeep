@@ -17,9 +17,6 @@ const AIM_GRACE := 0.12
 const SIGNAL_SHOW := 68.0
 const SIGNAL_HIDE := 78.0
 const SCAN_PERIOD := 0.15
-# A machine this many times the rope away already carries the ring, wide open.
-const FAR_REACH := 1.7
-const FAR_CONE := 0.94
 # A socket built into the works is old iron with worn signal arms; only its lens is lit, with a small halo.
 const WORKS_IRON := Color("7d6f62")
 const WORKS_SIGNAL := Color("a87f34")
@@ -32,8 +29,6 @@ var _in_stage := false
 var _faces: Array[Socket] = []
 var _field: GrappleMark
 var _machine: GrappleMark
-var _ahead: Node3D
-var _look_left := 0.0
 var _aim_left := 0.0
 var _jaw: ArrayMesh
 var _lens: ArrayMesh
@@ -116,7 +111,6 @@ func _clear(_reason: String) -> void:
 	_scan_left = 0.0
 	_clock = 0.0
 	_drop_field()
-	_ahead = null
 	if _machine != null:
 		_machine.free()
 		_machine = null
@@ -209,7 +203,7 @@ func step(delta: float, state: Dictionary, reach: float, seated_tip: Vector3, fi
 			var angle := 1.48 * (1.0 - smoothstep(0.0, 1.0, face.travel)) if caught else sweep
 			vane.basis = Basis(Vector3.BACK, angle).scaled(Vector3(hand, 1.0, 1.0))
 	_step_field(delta, state, reach, seated_tip, fixed_eye)
-	_step_machine(delta, state, reach, still)
+	_step_machine(delta, state, still)
 
 
 func _step_signals(delta: float, ball: Vector3, still: bool) -> void:
@@ -294,24 +288,23 @@ func holding() -> bool:
 	return _field != null and _field.holding() or _machine != null and _machine.holding()
 
 
-# One ring on one machine: the one on the rope, else the one the hook would take, else the next
-# one ahead, with its halves apart until it comes into reach.
-func _step_machine(delta: float, state: Dictionary, reach: float, still: bool) -> void:
+# One ring on one machine: the one on the rope, else the one the hook would take, else the one it
+# would take if the rope were longer. The hook chooses; the ring only shows its choice.
+func _step_machine(delta: float, state: Dictionary, still: bool) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
 	var ball: Vector3 = state.shown_position
 	var held: bool = state.hooked and state.on_body and is_instance_valid(state.anchor_body) and not Augments.anchor_line(state.anchor_body)
 	var body: Node3D = state.anchor_body if held else null
+	var far := false
 	if body == null and not state.hooked:
 		if int(state.aim.get("state", Augments.AIM_NONE)) == Augments.AIM_BODY and is_instance_valid(state.aim.get("body")):
 			body = state.aim.body
 		else:
-			_look_left -= delta
-			if _look_left <= 0.0:
-				_look_left = SCAN_PERIOD
-				_ahead = _next_machine(cam, ball, reach * FAR_REACH)
-			body = _ahead if is_instance_valid(_ahead) and Augments.hookable_body(_ahead) else null
+			var out = state.aim.get("beyond", {}).get("body")
+			far = is_instance_valid(out)
+			body = out if far else null
 	if body == null and (_machine == null or not _machine.visible):
 		return
 	if _machine == null:
@@ -321,24 +314,9 @@ func _step_machine(delta: float, state: Dictionary, reach: float, still: bool) -
 		_machine.on_machine()
 	if body != null:
 		var at := body.get_global_transform_interpolated().origin
-		_machine.gap = lerpf(GrappleMark.IN_REACH, 1.0, clampf((at.distance_to(ball) / reach - 1.0) * 6.0, 0.0, 1.0))
+		_machine.far = far
 		_machine.seat(at, at.direction_to(cam.global_position))
 	_machine.step(delta, body != null, held, ball, still)
-
-
-func _next_machine(cam: Camera3D, ball: Vector3, far: float) -> Node3D:
-	var ahead := -cam.global_basis.z
-	var best: Node3D = null
-	var most := FAR_CONE
-	for enemy: Node in get_tree().get_nodes_in_group("enemy"):
-		var body := enemy as Node3D
-		if body == null or body.global_position.distance_squared_to(ball) > far * far:
-			continue
-		var straight := cam.global_position.direction_to(body.global_position).dot(ahead)
-		if straight > most and Augments.hookable_body(body):
-			most = straight
-			best = body
-	return best
 
 
 func _drop_field() -> void:
@@ -358,17 +336,23 @@ func _step_field(delta: float, state: Dictionary, reach: float, seated_tip: Vect
 	if fixed_eye or (hooked and not world) or (not hooked and aim.has("socket")):
 		_drop_field()
 		return
+	var beyond: Dictionary = {} if hooked else aim.get("beyond", {})
+	var far := not beyond.is_empty() and not beyond.has("body")
+	if far:
+		aim = beyond
+		world = true
 	var point: Vector3 = state.anchor if hooked else aim.get("point", Vector3.ZERO)
 	var normal: Vector3 = state.anchor_normal if hooked else aim.get("normal", Vector3.ZERO)
 	var ball: Vector3 = state.shown_position
 	if hooked and world and normal.is_zero_approx():
 		normal = point.direction_to(ball)
 	var margin := HIDE_MARGIN if _field != null and _field.visible and point.distance_squared_to(_field.global_position) < 4.0 else 0.0
-	if world and not normal.is_zero_approx() and (hooked or point.distance_squared_to(ball) <= (reach + margin) ** 2):
+	if world and not normal.is_zero_approx() and (hooked or far or point.distance_squared_to(ball) <= (reach + margin) ** 2):
 		if _field == null:
 			_field = GrappleMark.new()
 			_field.name = "FieldSocket"
 			add_child(_field)
+		_field.far = far
 		_field.seat(point, normal)
 		_aim_left = AIM_GRACE
 	elif _field == null or not _field.visible:

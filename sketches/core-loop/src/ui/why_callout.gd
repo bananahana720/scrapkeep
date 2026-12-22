@@ -1,7 +1,6 @@
 extends Control
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -283,12 +282,12 @@ class Piece extends Control:
 		return PackedStringArray([label]) if label != "" else PackedStringArray()
 
 	func word_colors() -> Array[Color]:
-		return [Palette.LEDGER_CREAM] if label != "" else []
+		return [UiTokens.STEEL_HAND.ink] if label != "" else []
 
 	func _draw() -> void:
 		# The mark wears the colour of what just happened in the world, everything else is cream.
 		var ink := UiTokens.lift_contrast(color, UiTokens.STEEL_FILL)
-		var text := Palette.LEDGER_CREAM
+		var text: Color = UiTokens.STEEL_HAND.ink
 		UiDraw.steel_plate(self, Rect2(Vector2.ZERO, SIZE).grow(-1.5))
 		var pop := 0.0 if UiTokens.reduced_motion else sin(minf(age / SNAP_S, 1.0) * PI)
 		if result != null and marks.size() == 2 and not marks.has(null):

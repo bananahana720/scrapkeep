@@ -741,6 +741,8 @@ static func role_color(role: String) -> Color:
 			return Palette.live()
 		"amber":
 			return Palette.AMBER
+		"cream":
+			return Palette.LEDGER_CREAM
 		"slate":
 			return Palette.SLATE
 		"rust":

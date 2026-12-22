@@ -10,12 +10,10 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
-const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 
 const RING := 13.0
-const DIAMOND := 15.0
 const GAUGE_RING := 24.0
 const GAUGE_WIDTH := 3.0
 const HARPOON_RING := 19.0
@@ -101,19 +99,12 @@ var _hit_tick_strength := 1.0
 var _deflect_pip_left := 0.0
 var _cover := 0.0
 var _reticle_poll_accum := 0.0
-const OUT_OF_RANGE_FRAMES := 6
-var _out_of_range_cached := false
-var _cast_frame := -1
-var _cast_camera := Transform3D()
-var _cast_ball := Vector3.INF
-var _cast_reach := -1.0
 var _prepared_frame := -1
 var _drawn_style := {}
 var _drawn_centre := Vector2.ZERO
 var _sight_offset := Vector2.ZERO
 var _has_drawn := false
 var _d_aim_state := -1
-var _d_far := false
 var _d_grip := ""
 var _d_warden_guarded := false
 var _d_grace_frac := 0.0
@@ -129,9 +120,6 @@ var _d_meter_active := false
 var _d_meter_color := Color.WHITE
 var _d_cover := 0.0
 var _d_view := Vector2.ZERO
-var _d_snap_point := Vector3.INF
-var _d_cam_xform := Transform3D()
-var _d_cam_fov := 0.0
 var _d_cadence := []
 var _d_cadence_color := Color.WHITE
 var _was_animating := false
@@ -187,7 +175,6 @@ func _process(delta: float) -> void:
 		_reticle_poll_accum = 0.0
 		step(delta)
 	var aim := reading()
-	_refresh_out_of_range(aim)
 	var view := get_viewport_rect().size
 	_sight_offset = _project_sight(view * 0.5)
 	var centre := _centre()
@@ -201,15 +188,10 @@ func _process(delta: float) -> void:
 	var pole_bracing := bool(snap.get("pole_bracing", false))
 	var hooked: bool = player.kit.hooked
 	var grapple: bool = player.kit.on(Augments.GRAPPLE)
-	if _drawn_style.is_empty() or aim_state != _d_aim_state or _out_of_range_cached != _d_far \
+	if _drawn_style.is_empty() or aim_state != _d_aim_state \
 			or grip != _d_grip or warden_guarded != _d_warden_guarded \
 			or grace_frac != _d_grace_frac:
-		_drawn_style = AimStyle.of(aim, _out_of_range_cached, grace_frac)
-	var shape := drawn_shape(_drawn_style)
-	var has_snap := shape == "brackets" or shape == "diamond"
-	var snap_point: Vector3 = aim.get("point", Vector3.INF) if has_snap and aim.get("point") is Vector3 else Vector3.INF
-	var cam_xform := camera.global_transform if has_snap and camera != null else Transform3D()
-	var cam_fov := camera.fov if has_snap and camera != null else 0.0
+		_drawn_style = AimStyle.of(aim, grace_frac)
 	var horde_on := horde_active
 	var animating := _shake_left > 0.0 or _ack_left > 0.0 or _hit_tick_left > 0.0 or _deflect_pip_left > 0.0
 	var cover_val := snappedf(_cover, 0.05)
@@ -237,20 +219,18 @@ func _process(delta: float) -> void:
 			else:
 				cadence_inst_diff = true
 	var instant_dirty := not _has_drawn \
-		or aim_state != _d_aim_state or _out_of_range_cached != _d_far \
+		or aim_state != _d_aim_state \
 		or grip != _d_grip or warden_guarded != _d_warden_guarded \
 		or pole_bracing != _d_pole_bracing \
 		or hooked != _d_hooked or grapple != _d_grapple \
 		or meter_active != _d_meter_active \
 		or meter_color != _d_meter_color or gauge_color != _d_gauge_color \
 		or view != _d_view or centre.round() != _drawn_centre.round() \
-		or cadence_inst_diff or cadence_color != _d_cadence_color \
-		or (has_snap and cam_fov != _d_cam_fov)
+		or cadence_inst_diff or cadence_color != _d_cadence_color
 	var smooth_dirty := grace_q != _d_grace_frac or pole_q != _d_pole_frac \
 		or harpoon_q != _d_harpoon_fill or gauge_q != _d_gauge \
 		or meter_q != _d_meter \
-		or cover_val != _d_cover or cadence_smooth_diff \
-		or (has_snap and (snap_point != _d_snap_point or cam_xform != _d_cam_xform))
+		or cover_val != _d_cover or cadence_smooth_diff
 	var now_ms := SimClock.display_msec()
 	var gap_ms := 48 if horde_on else 32
 	var smooth_due := (animating and (not horde_on or now_ms - _anim_redraw_ms >= gap_ms)) or (smooth_dirty and (not horde_on or now_ms - _anim_redraw_ms >= gap_ms))
@@ -261,7 +241,6 @@ func _process(delta: float) -> void:
 			_anim_redraw_ms = now_ms
 		_has_drawn = true
 		_d_aim_state = aim_state
-		_d_far = _out_of_range_cached
 		_d_grip = grip
 		_d_warden_guarded = warden_guarded
 		_d_grace_frac = grace_q
@@ -277,9 +256,6 @@ func _process(delta: float) -> void:
 		_d_meter_color = meter_color
 		_d_cover = cover_val
 		_d_view = view
-		_d_snap_point = snap_point
-		_d_cam_xform = cam_xform
-		_d_cam_fov = cam_fov
 		_d_cadence = cadence_now
 		_d_cadence_color = cadence_color
 		_redraws += 1
@@ -305,29 +281,6 @@ func _project_sight(middle: Vector2) -> Vector2:
 
 func _centre() -> Vector2:
 	return get_viewport_rect().size * 0.5 + _sight_offset + shake_offset()
-
-
-func _refresh_out_of_range(aim: Dictionary) -> void:
-	if camera == null or not camera.is_inside_tree() or not player.kit.on(Augments.GRAPPLE) \
-			or aim.get("state", Augments.AIM_NONE) != Augments.AIM_NONE:
-		_out_of_range_cached = false
-		_cast_frame = -1
-		return
-	var at := ChaseCamera.sight_view(camera).global_transform
-	var ball: Vector3 = player.shown_position()
-	var reach: float = player.grapple_range()
-	var now := Engine.get_physics_frames()
-	if _cast_frame >= 0 and now - _cast_frame < OUT_OF_RANGE_FRAMES:
-		if horde_active:
-			if at.origin.distance_squared_to(_cast_camera.origin) < 0.25 and at.basis.z.dot(_cast_camera.basis.z) > 0.998 and ball.distance_squared_to(_cast_ball) < 0.25 and is_equal_approx(reach, _cast_reach):
-				return
-		elif at == _cast_camera and ball == _cast_ball and reach == _cast_reach:
-			return
-	_cast_frame = now
-	_cast_camera = at
-	_cast_ball = ball
-	_cast_reach = reach
-	_out_of_range_cached = _out_of_range(aim)
 
 
 func step(delta: float) -> void:
@@ -441,40 +394,12 @@ func shake_offset() -> Vector2:
 	return Vector2(sin(_shake_clock * TAU * SHAKE_HZ) * DRY_SHAKE, 0.0)
 
 
-func _out_of_range(aim: Dictionary) -> bool:
-	if camera == null or not camera.is_inside_tree() or not player.kit.on(Augments.GRAPPLE):
-		return false
-	if aim.get("state", Augments.AIM_NONE) != Augments.AIM_NONE:
-		return false
-	var sight := ChaseCamera.sight_view(camera)
-	var from := sight.global_position
-	var query := PhysicsRayQueryParameters3D.create(from, from - sight.global_basis.z * Augments.AIM_CAST,
-		Augments.WORLD_MASK | Augments.ENEMY_MASK)
-	var hit: Dictionary = camera.get_world_3d().direct_space_state.intersect_ray(query)
-	return not hit.is_empty() and (hit["position"] as Vector3).distance_to(player.shown_position()) > player.grapple_range()
-
-
 func drawn_style() -> Dictionary:
 	return _drawn_style.duplicate()
 
 
 func redraw_count() -> int:
 	return _redraws
-
-
-func drawn_shape(style: Dictionary) -> String:
-	# The forged ring on the wall already says the hook will take there.
-	if player.kit.hooked or (style["shape"] == "ring" and Harpoon.marks_surface(reading())):
-		return "dot"
-	return style["shape"]
-
-
-# A swinging anchor is drawn between two physics steps. Keep the lock on the picture of it.
-func _drawn_point(aim: Dictionary) -> Vector3:
-	var body = aim.get("body")
-	if not is_instance_valid(body) or not body.is_in_group(Augments.WORLD_ANCHOR_GROUP):
-		return aim["point"]
-	return aim["point"] + body.get_global_transform_interpolated().origin - body.global_position
 
 
 func _draw() -> void:
@@ -494,7 +419,7 @@ func _draw() -> void:
 		style = _drawn_style
 		centre = _drawn_centre
 	else:
-		style = AimStyle.of(aim, _out_of_range(aim), grace_frac)
+		style = AimStyle.of(aim, grace_frac)
 		centre = _centre()
 		_cover = cover(centre)
 	var color: Color = style["color"]
@@ -515,46 +440,9 @@ func _draw() -> void:
 		var left := meter_span(meter)
 		draw_arc(centre, meter_radius(), whole.x, whole.y, 48, _back(Color(UiTokens.INK, BACKING_ALPHA)), METER_WIDTH + 2.0)
 		draw_arc(centre, meter_radius(), left.x, left.y, 48, _thin(meter_color), METER_WIDTH)
-	match drawn_shape(style):
-		"dot":
-			draw_circle(centre, 4.2, ink)
-			draw_circle(centre, 2.5, color)
-		"cross":
-			draw_circle(centre, 4.2, ink)
-			draw_circle(centre, 2.5, color)
-		"ring":
-			for i in 4:
-				var from := PI * 0.5 * i + 0.16
-				draw_arc(centre, RING, from - 0.03, from + PI * 0.5 - 0.29, 10, ink, 6.0, true)
-				draw_arc(centre, RING, from, from + PI * 0.5 - 0.32, 10, _thin(Palette.LEDGER_CREAM), 3.0, true)
-			draw_circle(centre, 4.0, ink)
-			draw_circle(centre, 2.5, color)
-		"hollow_ring":
-			draw_arc(centre, RING, 0.0, TAU, 20, ink, 5.0, false)
-			draw_arc(centre, RING, 0.0, TAU, 20, _thin(color), 2.5, false)
-		"brackets":
-			var at := centre
-			var point := _drawn_point(aim)
-			if camera != null and not camera.is_position_behind(point):
-				at = camera.unproject_position(point)
-			draw_line(centre, at, ink, 3.4)
-			draw_line(centre, at, Color(color, 0.72), 1.6)
-			draw_circle(centre, 3.6, ink)
-			draw_circle(centre, 2.0, color)
-		"diamond":
-			var at := centre
-			var point := _drawn_point(aim)
-			if camera != null and not camera.is_position_behind(point):
-				at = camera.unproject_position(point)
-			draw_line(centre, at, ink, 3.4)
-			draw_line(centre, at, Color(color, 0.72), 1.6)
-			draw_circle(centre, 3.6, ink)
-			draw_circle(centre, 2.0, color)
-			var points := PackedVector2Array([
-				at + Vector2(0.0, -DIAMOND), at + Vector2(DIAMOND, 0.0),
-				at + Vector2(0.0, DIAMOND), at + Vector2(-DIAMOND, 0.0), at + Vector2(0.0, -DIAMOND)])
-			draw_polyline(points, ink, 5.2, true)
-			draw_polyline(points, color, 2.6, true)
+	# What the hook will take wears the ring itself. Here is only where the aim points.
+	draw_circle(centre, 4.2, ink)
+	draw_circle(centre, 2.5, color)
 	_draw_cadence(centre)
 
 
