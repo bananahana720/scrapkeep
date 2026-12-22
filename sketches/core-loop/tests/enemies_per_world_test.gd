@@ -59,6 +59,12 @@ func _initialize() -> void:
 
 
 func _rows() -> void:
+	_t.eq("the Dam replaces a burrower, cutter and ballast with the same three jobs",
+		PackMuster.cast(["burrower", "line_cutter", "ballast_heavy"], 1, 1), ["chaser", "lobber", "plated_brute"])
+	_t.eq("the Dig replaces all four Spillway jobs",
+		PackMuster.cast(["chaser", "lobber", "mag_trapper", "plated_brute"], 2, 3), ["burrower", "lamp_swarm", "pit_jaw", "drill_crew"])
+	_t.eq("Highdraft replaces all four Spillway jobs",
+		PackMuster.cast(["chaser", "lobber", "mag_trapper", "plated_brute"], 3, 5), ["kite_drone", "line_cutter", "anchor_crew", "ballast_heavy"])
 	for table in [ParkDefs, AlphaDefs]:
 		var label := "park" if table == ParkDefs else "alpha"
 		for row: Dictionary in table.DEFS:
@@ -142,6 +148,9 @@ func _stage(stage: int) -> void:
 	_game.world.set_physics_process(false)
 	_director(stage, world)
 	await _live_director(stage, world)
+	_game.run.extra["overrides"] = ["code_double_shift"]
+	await _live_director(stage, world, true)
+	_game.run.extra.erase("overrides")
 	var site = null
 	for s in acts.sites:
 		if is_instance_valid(s) and s.id in ["enemy_camp", "hold_the_relay", "ambush_altar"]:
@@ -180,6 +189,12 @@ func _stage(stage: int) -> void:
 	var waking := preload("res://src/world/events/ancient.gd")
 	_t.check("stage %d waking machine is mustered" % stage, waking.crew_for("deflector", world, stage).all(func(rank: Dictionary) -> bool: return PackMuster.lives(rank.kind, world, stage)), "stranger")
 	var own: String = ParkSchema.WORLD_ANCIENTS[world]
+	_spawned.clear()
+	for rank in waking.crew_for(own, world, stage):
+		PackMuster.send(ctx.spawner, rank, here)
+	_judge("stage %d waking crew on the ground" % stage, world, stage, _spawned)
+	_t.eq("stage %d a waking swarm fills exactly one rack" % stage, _spawned.size(), 6 if own == "swarm_remnant" else 1)
+	_clear()
 	_t.eq("stage %d still wakes its own machine" % stage, waking.crew_for(own, world, stage).map(func(rank: Dictionary) -> String: return rank.kind), [own])
 	await physics_frame
 	_game.world.set_physics_process(true)
@@ -262,7 +277,7 @@ func _tour() -> Array:
 
 
 # Rank and kind must survive the trip from the director's arrival to the body.
-func _live_director(stage: int, world: int) -> void:
+func _live_director(stage: int, world: int, doubled := false) -> void:
 	var d = _game.world.director
 	d.arrivals.clear()
 	_spawned.clear()
@@ -277,6 +292,8 @@ func _live_director(stage: int, world: int) -> void:
 	await physics_frame
 	_game.world.set_physics_process(false)
 	d.paused = false
+	if doubled:
+		_t.eq("stage %d Double Shift fills a pack without doubling its leader" % stage, _spawned.size(), 6)
 	_judge("stage %d arrivals on the ground" % stage, world, stage, _spawned.duplicate())
 	_t.check("stage %d leader stands bigger than its crew" % stage, _spawned.is_empty() or _bigger(_spawned), str(_spawned.map(func(entry: Array) -> float: return entry[0].body_size)))
 	_clear()
