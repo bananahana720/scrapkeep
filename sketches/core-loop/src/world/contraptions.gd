@@ -278,6 +278,7 @@ const SKINS := {
 const STYLE_RECIPE := {"cannon": "cannon", "trebuchet": "trebuchet", "geyser": "geyser_vent"}
 const SKIN_LIFT_RADIUS := 4.5
 const LIFT_PROFILE := [Vector2(0.0, 0.5), Vector2(2.7, 0.5), Vector2(4.5, 0.2)]
+const PLATE_SPEED := 56.0
 const LIFT_SIDES := 32
 const LIFT_PLATE_FLOOR := -0.5
 const LIFT_REST_SINK := 0.45
@@ -572,6 +573,16 @@ func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
 	_skin_views(spec, recipe, frame, Transform3D(Basis.from_scale(Vector3.ONE * scale), offset), "base", false)
 	if spec.kind in ["thermal", "cable"]:
 		RecipeProps.place_effect(self, map.title, "contraption", spec.id, spec.from if spec.kind == "cable" else item.base)
+
+
+# A lift eases out quadratically and returns linearly. Scale both
+# strokes to the shaft to keep the peak below 56 m/s.
+static func _lift_cycle(spec: Dictionary) -> SteamCycle:
+	var cycle := SteamCycle.new(SteamCycle.WAITING if spec.get("waits", false) else SteamCycle.PERIODIC, spec.charge, spec.offset)
+	var travel := float(spec.rise) / PLATE_SPEED
+	cycle.rise = maxf(spec.get("rise_seconds", 0.85), 2.0 * travel)
+	cycle.sink = maxf(cycle.sink, travel)
+	return cycle
 
 
 func _reset_built_item(kind: String, d: Dictionary) -> void:
@@ -1660,8 +1671,7 @@ static func _lathe(st: SurfaceTool, outline: Array, shade_bottom := INF, shade_t
 
 
 func _rest_lift(l: Dictionary) -> void:
-	l["cycle"] = SteamCycle.new(SteamCycle.WAITING if l["spec"].get("waits", false) else SteamCycle.PERIODIC, l["spec"]["charge"], l["spec"]["offset"])
-	l["cycle"].rise = l["spec"].get("rise_seconds", 0.85)
+	l["cycle"] = _lift_cycle(l["spec"])
 	l["aim"] = {}
 	_place_lift(l)
 

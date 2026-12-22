@@ -84,6 +84,11 @@ func _run() -> void:
 	t.check("LS-2 bloom live", unit.phase == unit.Phase.LIVE and unit.blooms == 1, "phase %s blooms %d" % [unit.state_name(), unit.blooms])
 	var hp_before: float = game.run.hp
 	var before: int = unit.lured_ticks
+	# A pull is not a blow, so it is read off the swarm's own signal.
+	var hit := {}
+	unit.hit_player.connect(func(amount: float, shove: Vector3):
+		hit["amount"] = amount
+		hit["shove"] = shove)
 	# 2026-10-04 (wave 10): the lure now gates on the committed wave's contains(), so the front
 	# reaches the parked ball later than the old 20-frame radius check; wait up to 120 frames.
 	for frame in 120:
@@ -91,13 +96,12 @@ func _run() -> void:
 		await physics_frame
 		if unit.lured_ticks > before:
 			break
-	var hit: Dictionary = game.combat.last_player_hit
 	t.check("LS-3 slow ball lured", unit.lured_ticks > before, "lured_ticks %d -> %d" % [before, unit.lured_ticks])
 	var toward := false
 	if not hit.is_empty():
 		toward = (hit["shove"] as Vector3).dot(unit.global_position - ball) > 0.0
-	t.check("LS-4 lure steers toward the lamps without damage", toward and hit.get("source", "") == "lamp_swarm" and game.run.hp == hp_before,
-		"source %s toward %s hp %s -> %s" % [hit.get("source", ""), toward, hp_before, game.run.hp])
+	t.check("LS-4 lure steers toward the lamps without damage", toward and hit.get("amount", -1.0) == 0.0 and game.run.hp == hp_before,
+		"amount %s toward %s hp %s -> %s" % [hit.get("amount", -1.0), toward, hp_before, game.run.hp])
 	var cruise: float = game.ctx.tuning.f("cruise")
 	var settled: int = unit.lured_ticks
 	for frame in 10:

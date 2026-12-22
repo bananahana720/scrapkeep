@@ -5,6 +5,7 @@ import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { copySave, savePath, userDir, launch } from "./lib/play-runtime.mjs";
+import { checkRenderLog } from "./lib/render-errors.mjs";
 import { privateSink } from "./lib/film-sink.mjs";
 
 function gamescopeNode(pid, env) {
@@ -121,6 +122,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
     copySave(src, path.join(userDir(out), "self-play-film"));
     game.push("--self-play-save=film", "--self-play-continue=1");
   }
+  const logPath = path.join(out, "play.log");
   if (smooth) {
     if (fps !== 60) throw new Error("Smooth mode uses 60 fps");
     const film = path.join(out, "play.ogv");
@@ -136,6 +138,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
     process.once("SIGINT", stop);
     process.once("SIGTERM", stop);
     const [code] = await once(child, "exit");
+    checkRenderLog(logPath);
     if (code !== 0 || !existsSync(film))
       throw new Error("Smooth capture failed. See " + out + "/play.log");
     writeFileSync(path.join(out, "done.txt"), warning + "\n");
@@ -153,7 +156,6 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
       reason = signal;
     });
   const sink = await privateSink(env);
-  const logPath = path.join(out, "play.log");
   const film = path.join(out, "play.mkv");
   let recorder, finished, failed, started;
   try {
@@ -213,6 +215,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
       }
     } finally {
       await sink.close();
+      if (existsSync(logPath)) checkRenderLog(logPath);
     }
   }
   if (recorder.exitCode !== 0) throw new Error("Film did not finalize. See " + logPath);

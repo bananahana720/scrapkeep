@@ -1,0 +1,88 @@
+{
+  "assets": [
+    {
+      "id": "pilot_portrait_demolitions_caster.png",
+      "path": "res://assets/ui/pilots/demolitions_caster.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/class_card.gd",
+      "provenance": {
+        "recipe": "tools/bake_pilot_portraits.gd",
+        "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+        "note": "Seated pilot drawn from the game's own models for the choice cards"
+      }
+    },
+    {
+      "id": "pilot_portrait_line_splicer.png",
+      "path": "res://assets/ui/pilots/line_splicer.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/class_card.gd",
+      "provenance": {
+        "recipe": "tools/bake_pilot_portraits.gd",
+        "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+        "note": "Seated pilot drawn from the game's own models for the choice cards"
+      }
+    },
+    {
+      "id": "pilot_portrait_pylon_engineer.png",
+      "path": "res://assets/ui/pilots/pylon_engineer.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/class_card.gd",
+      "provenance": {
+        "recipe": "tools/bake_pilot_portraits.gd",
+        "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+        "note": "Seated pilot drawn from the game's own models for the choice cards"
+      }
+    },
+    {
+      "id": "pilot_portrait_remembered_cannon.png",
+      "path": "res://assets/ui/pilots/remembered_cannon.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/class_card.gd",
+      "provenance": {
+        "recipe": "tools/bake_pilot_portraits.gd",
+        "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+        "note": "Seated pilot drawn from the game's own models for the choice cards"
+      }
+    },
+    {
+      "id": "pilot_portrait_runner_gunner.png",
+      "path": "res://assets/ui/pilots/runner_gunner.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/class_card.gd",
+      "provenance": {
+        "recipe": "tools/bake_pilot_portraits.gd",
+        "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+        "note": "Seated pilot drawn from the game's own models for the choice cards"
+      }
+    },
+    {
+      "id": "pilot_portrait_tally.png",
+      "path": "res://assets/ui/pilots/tally.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/class_card.gd",
+      "provenance": {
+        "recipe": "tools/bake_pilot_portraits.gd",
+        "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+        "note": "Seated pilot drawn from the game's own models for the choice cards"
+      }
+    },
+    {
+      "id": "pilot_portrait_tarn.png",
+      "path": "res://assets/ui/pilots/tarn.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/class_card.gd",
+      "provenance": {
+        "recipe": "tools/bake_pilot_portraits.gd",
+        "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+        "note": "Seated pilot drawn from the game's own models for the choice cards"
+      }
+    }
+  ]
+}
