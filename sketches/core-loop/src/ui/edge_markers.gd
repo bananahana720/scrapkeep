@@ -64,6 +64,11 @@ const LEAD_GAIN := 0.7
 const LEAD_STEP_M := 12.0
 const PASSED_MPS := 8.0
 const PASSED_COST := 3.0
+# This near the Warden the way is clear and nothing else is offered, until the ball is well away again.
+const WARDEN_NEAR := Vector2(200.0, 240.0)
+# A side place this far behind the ball is not offered; it is again once clearly nearer or in front.
+const BEHIND_FAR := Vector2(260.0, 300.0)
+const BEHIND := 0.1
 const LAMP_NEAR := 30.0
 const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
@@ -126,6 +131,8 @@ var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
 var _foe_away := false
+var _by_warden := false
+var _left_behind := {}
 var _lead_at := Vector3.INF
 var _lead_kind := ""
 var _lead_since := 0.0
@@ -227,10 +234,16 @@ func targets() -> Array[Dictionary]:
 				out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
 			elif game.beacon != null:
 				out.append({"at": game.beacon.global_position, "kind": "beacon_charge_changed", "state": game.beacon.state_id(), "icon": _glyph("obj_beacon")})
-			out.append_array(incoming_targets())
+			if near_warden():
+				return out
+			for target in incoming_targets():
+				if worth_turning(target.at, _latch_key(target)):
+					out.append(target)
 			if not engaged:
 				var gate = flow.get("gate")
 				var stop: Dictionary = gate.job_target() if gate != null and gate.has_method("job_target") else {}
+				if not stop.is_empty() and not worth_turning(stop.at, "job"):
+					stop = {}
 				if not stop.is_empty():
 					out.append({"at": stop.at, "kind": stop.kind, "color": EventKinds.activity_color(stop.kind),
 						"icon": Objectives.glyph("find_activity"), "mark": true, "job_step": stop.step, "tag": Objectives.job_tag(stop)})
@@ -253,6 +266,34 @@ func targets() -> Array[Dictionary]:
 					out.append({"at": target["at"], "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true,
 						"tag": Objectives.tag(target["what"]) if target.get("show_tag", true) else ""})
 	return out
+
+
+# Whether the ball is so near the Warden that nothing else may call.
+func near_warden() -> bool:
+	var warden = game.flow.warden
+	if not is_instance_valid(warden) or game.player == null:
+		_by_warden = false
+		return false
+	var far: float = game.player.shown_position().distance_to(warden.global_position)
+	_by_warden = engaged or far < (WARDEN_NEAR.y if _by_warden else WARDEN_NEAR.x)
+	return _by_warden
+
+
+# False for a side place far behind the ball. `key` keeps the answer steady at the border.
+func worth_turning(at: Vector3, key: String) -> bool:
+	if not at.is_finite() or game.player == null:
+		return true
+	var way: Vector3 = (at - game.player.shown_position()).slide(Vector3.UP)
+	var ahead: Vector3 = game.player.planar_velocity() if game.player.has_method("planar_velocity") else Vector3.ZERO
+	if ahead.length() < PASSED_MPS:
+		ahead = -_projection_camera().global_basis.z.slide(Vector3.UP)
+	var held := _left_behind.has(key)
+	var side := way.normalized().dot(ahead.normalized())
+	if way.length() > (BEHIND_FAR.x if held else BEHIND_FAR.y) and side < (BEHIND if held else -BEHIND):
+		_left_behind[key] = true
+		return false
+	_left_behind.erase(key)
+	return true
 
 
 # The next place to roll to where rock stands between the ball and the Warden. INF: the Warden itself.
@@ -631,7 +672,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 
 
 func fighting() -> bool:
-	return engaged or game.flow.state_name() == "boss"
+	return engaged or is_instance_valid(foe)
 
 
 # Which head a machine carries: its own, or its family's.

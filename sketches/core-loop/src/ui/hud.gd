@@ -1849,6 +1849,9 @@ func objective_reading() -> Dictionary:
 	var gate = flow.gate
 	var activities = game.world.activities if game.world != null else null
 	var site = _site if is_instance_valid(_site) and not _site.done and not _site.failed else null
+	# By the Warden only a race already running keeps its line.
+	if site != null and not site.surge_live and edge_markers.near_warden():
+		site = null
 	var reading := {
 		"state": flow.state_name(),
 		"sealed": flow.sealed,

@@ -5,6 +5,7 @@ const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 # In a fight there is no goal lamp: the way to go is the machine. While it is in the picture nothing
 # points at it. Once it has left the picture its own head stands at the edge, and stays until the
 # machine is well back inside. A fight may hand over one place, "where now", and marks it.
+# Near the Warden nothing else is offered either, nor a side place far behind the ball.
 
 const SIZE := Vector2(1280.0, 720.0)
 
@@ -108,5 +109,23 @@ func _run() -> void:
 	_t.check("before the fight the amber lamp shows the way", shown.size() == 1 and not shown[0].has("head"), str(shown))
 	for id in ["reactor", "swarm", "mind"]:
 		_t.check("the family %s has a head" % id, EdgeMarkers.HEADS.has(EdgeMarkers.Roster.WARDEN_HEADS[id]))
+	_offers(plain)
 	_marks.free()
 	quit(_t.verdict())
+
+
+func _offers(warden: Node3D) -> void:
+	var calls := func(distance: float, event: Vector3) -> bool:
+		warden.global_position = Vector3(0.0, 1.0, -distance)
+		_shown(warden, false)
+		_marks.note_incoming("rockfall", 5.0, event)
+		return _marks.targets().any(func(t): return t.kind == "event_announced")
+	var ahead := Vector3(40.0, 1.0, -400.0)
+	_t.check("far from the Warden an event is shown", calls.call(500.0, ahead))
+	_t.check("near it nothing else calls", not calls.call(190.0, ahead))
+	_t.check("nor a little further out again", not calls.call(230.0, ahead))
+	_t.check("well away from it the event is back", calls.call(250.0, ahead))
+	_t.check("a place far behind is not offered", not calls.call(500.0, Vector3(0.0, 1.0, 310.0)))
+	_t.check("nor a little nearer", not calls.call(500.0, Vector3(0.0, 1.0, 280.0)))
+	_t.check("one nearer behind is", calls.call(500.0, Vector3(0.0, 1.0, 250.0)))
+	_t.check("and stays when it falls back a little", calls.call(500.0, Vector3(0.0, 1.0, 280.0)))
