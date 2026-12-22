@@ -447,6 +447,22 @@ static func _override_shader(material: Object, slickrock: bool, banks: ShaderInc
 	if shader == null:
 		shader = Shader.new()
 	var code := _generated_shader_code
+	# A concave bank can rise between a legal lens position and the pod,
+	# especially when looking up from below. Cut only rays through the
+	# sphere, only before the closest approach. Keep its floor and shadow.
+	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\n")
+	var fragment := code.find("{", code.find("void fragment()"))
+	code = code.insert(fragment + 1, """
+	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
+		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
+		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
+		float bank_dist_sq = dot(ray_to_bank, ray_to_bank);
+		if (dot(ray_to_bank, ray_to_ball) > bank_dist_sq) {
+			vec3 area = cross(ray_to_bank, ray_to_ball);
+			if (dot(area, area) < bank_dist_sq * horde_sight_ball.w * horde_sight_ball.w) { discard; }
+		}
+	}
+""")
 	if slickrock:
 		var vertex := code.find("void vertex()")
 		code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)

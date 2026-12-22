@@ -38,6 +38,8 @@ const SiteBeats := preload("res://src/world/events/site_beats.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 
 
+var _cliff_cut := Vector4.ZERO
+var _last_eye := Vector3.INF
 var ctx
 var audio
 var juice
@@ -211,11 +213,28 @@ func names_boss() -> bool:
 
 
 func _process(_delta: float) -> void:
+	var previous := _cliff_cut
+	_cliff_cut = Vector4.ZERO
 	if ctx != null and ctx.camera != null and ctx.flow != null and ctx.flow.in_play():
-		ctx.camera.frame_pod()
+		var stage: bool = ctx.flow.in_stage()
+		ctx.camera.frame_pod(ctx.terrain.floor_height if stage else Callable(), _cut_rock, _last_eye)
+		_last_eye = ctx.camera.cam.global_position - ctx.player.shown_position() if stage and ctx.camera.cam.current else Vector3.INF
+	else:
+		_last_eye = Vector3.INF
+	if previous != _cliff_cut:
+		RenderingServer.global_shader_parameter_set(&"cliff_cut", _cliff_cut)
+
+
+func _cut_rock(eye: Vector3, ball: Vector3, depth: float) -> void:
+	# Near-plane corners can be behind the face while the lens centre
+	# is still clear. Fade in across the probe radius on blocked arcs.
+	if depth > -0.3:
+		_cliff_cut = Vector4(eye.x, maxf(eye.y - ball.y + Tuning.RADIUS, 0.5), eye.z, smoothstep(-0.3, -0.05, depth))
 
 
 func _exit_tree() -> void:
+	if _cliff_cut.w > 0.0:
+		RenderingServer.global_shader_parameter_set(&"cliff_cut", Vector4.ZERO)
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
 

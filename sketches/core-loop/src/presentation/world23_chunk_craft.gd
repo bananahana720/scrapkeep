@@ -523,6 +523,7 @@ uniform float tile_scale = 8.0;
 uniform float fade_radius = 740.0;
 uniform bool reduce_flashes = false;
 
+global uniform vec4 cliff_cut;
 varying vec3 cloud_world_pos;
 
 float cloud_hash(vec2 p) {
@@ -543,6 +544,10 @@ float cloud_noise(vec2 p) {
 }
 
 void vertex() {
+	// The cloud sea is below the ground and would cover the cut rock.
+	if (cliff_cut.w > 0.0) {
+		VERTEX = vec3(0.0);
+	}
 	cloud_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
