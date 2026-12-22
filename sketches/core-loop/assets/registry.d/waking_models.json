@@ -27,6 +27,111 @@
     "draws": 28
    },
    "exception_why": "Separate moving Tooth_0..11 and Pin_0..11 nodes (24 draws) plus Shell/ShellLamp and Crown/CrownLamp (4 draws) so arena_waking_sieve.gd can rattle every tooth and pin independently."
+  },
+  {
+   "id": "waking_broom",
+   "path": "res://assets/models/bosses/waking_broom.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking sweeping broom arm)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_broom.py",
+    "note": "Sweep radius 27 m: Ø4.9 m hub, two 10 m spars, telescoping arms, separate Clutch knuckle Ø3.6 m at (0,1.65,9.1) axis +Y, 18 m timber brush beam, and 24 spring-steel tines."
+   }
+  },
+  {
+   "id": "waking_chute",
+   "path": "res://assets/models/bosses/waking_chute.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking discharge chute)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_broom.py",
+    "note": "11 m wide x 6 m deep angled steel discharge chute on +Z (tilted -0.38 rad)."
+   }
+  },
+  {
+   "id": "waking_fitter",
+   "path": "res://assets/models/bosses/waking_fitter.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking rail-riding fitter droid)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_fitter.py",
+    "note": "2.4 x 1.5 x 2.2 m rail-riding repair unit with worn mint-green cast body, work lamp, and 3 separate hex cap nodes (Cap_0 Ø0.84, Cap_1 Ø1.24, Cap_2 Ø1.64)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 5
+   },
+   "exception_why": "Separate FitterBody/FitterLamp plus 3 toggleable hex cap nodes (Cap_0..Cap_2) marking hit order."
+  },
+  {
+   "id": "waking_patch",
+   "path": "res://assets/models/bosses/waking_patch.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking repair patch straps)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_fitter.py",
+    "note": "Three 6.2 x 0.22 x 0.41 m straps 2 m apart with six graduated hex heads (Ø0.36..0.64 m)."
+   }
+  },
+  {
+   "id": "waking_steel_rib",
+   "path": "res://assets/models/bosses/waking_steel_rib.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking radial grating rib)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "29.8 m radial length x 0.42 m wide x 0.68 m high steel rib with Ø0.32 bolts every 2 m and underside cross-ties every 5 m."
+   }
+  },
+  {
+   "id": "waking_leaf_fastener",
+   "path": "res://assets/models/bosses/waking_leaf_fastener.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking grating leaf fastener)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "Ø2.26 m bolted cast anchor cap (leaves 3.8 m cue ring free)."
+   }
+  },
+  {
+   "id": "waking_climb_plank",
+   "path": "res://assets/models/bosses/waking_climb_plank.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking climb ramp modular plank)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "2.35 m (+X along run) x 0.80 m thick x 13.0 m wide (+Z across) mine timber plank with 1 m edge irons (no baked shear)."
+   }
+  },
+  {
+   "id": "waking_climb_bolt",
+   "path": "res://assets/models/bosses/waking_climb_bolt.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking final climb locking bolt)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "Ø2.4 m heavy pale-steel/brass hex locking bolt seated over 1.6 m radius seat."
+   }
+  },
+  {
+   "id": "waking_falling_slab",
+   "path": "res://assets/models/bosses/waking_falling_slab.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking falling grating/ore slab)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "6.0 x 0.6 x 5.0 m broken rock/iron slab chunk."
+   }
   }
  ]
 }

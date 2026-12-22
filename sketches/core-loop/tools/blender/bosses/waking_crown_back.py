@@ -59,14 +59,14 @@ def _build_shell(root):
     p = Part("Shell")
     lamp = Part("ShellLamp")
 
-    # Armoured cast-iron flywheel drum Ø15 m
-    mcyl(p, "steel", 7.35, 7.50, 3.10, 24, (0.0, -1.65, 0.0), color=C_CAST)
-    mcyl(p, "steel", 7.50, 7.15, 0.56, 24, (0.0, 0.02, 0.0), color=C_OIL)
-    w2.ring_g(p, "steel", 6.80, 7.62, 0.36, segs=24, at=(0.0, -0.18, 0.0), color=C_MINT_DK)
+    # Armoured cast-iron flywheel drum Ø15 m (recessed slightly so all 16 full overlapping scales read clearly!)
+    mcyl(p, "steel", 7.35, 7.50, 3.10, 24, (0.0, -1.78, 0.0), color=C_CAST)
+    mcyl(p, "steel", 7.50, 7.15, 0.56, 24, (0.0, -0.14, 0.0), color=C_OIL)
+    w2.ring_g(p, "steel", 6.80, 7.62, 0.36, segs=24, at=(0.0, -0.16, 0.0), color=C_MINT_DK)
 
-    # Three hot glowing sorting rings at radii 4.4, 5.6, 6.9 (exact step2/models.md!)
+    # Three hot glowing sorting rings at radii 4.4, 5.6, 6.9 seated solidly into drum!
     for r in (4.4, 5.6, 6.9):
-        w2.ring_g(lamp, "lamp", r - 0.14, r + 0.14, 0.22, segs=32, at=(0.0, 0.24, 0.0))
+        w2.ring_g(lamp, "lamp", r - 0.14, r + 0.14, 0.32, segs=32, at=(0.0, 0.18, 0.0))
 
     # 16 overlapping beveled cast-iron scales (1.54 x 0.65 x 5.6 m) pitched 0.26 rad
     for i in range(16):
@@ -75,11 +75,10 @@ def _build_shell(root):
         col = C_MINT if i % 4 == 0 else (C_RUST if i % 4 == 2 else C_CAST)
         mbox(p, "steel", (1.54, 0.56, 5.60), (sx * 5.4, 0.04, sz * 5.4), (0.26, a, 0.0), color=col)
         mbox(p, "steel", (0.48, 0.18, 5.30), (sx * 5.4, 0.34, sz * 5.4), (0.26, a, 0.0), color=C_BARE)
-        mcyl(lamp, "lamp", 0.30, 0.24, 0.24, 8, (sx * 5.3, 0.48, sz * 5.3))
-        # Flanking bare-steel anchor bolts
+        mcyl(lamp, "lamp", 0.30, 0.24, 0.28, 8, (sx * 5.3, 0.44, sz * 5.3))
         tx, tz = math.cos(a), -math.sin(a)
         for s in (-0.54, 0.54):
-            w2.hex_bolt(p, "steel", (sx * 6.45 + tx * s, 0.34, sz * 6.45 + tz * s), (0, 1, 0), r=0.10, h=0.12, color=C_BARE)
+            w2.hex_bolt(p, "steel", (sx * 6.45 + tx * s, 0.16, sz * 6.45 + tz * s), (0, 1, 0), r=0.10, h=0.28, color=C_BARE)
 
     bmesh.ops.recalc_face_normals(p.bm, faces=p.bm.faces[:])
     shell_obj = p.to_object(origin=g(0.0, 0.0, 0.0), parent=root)
