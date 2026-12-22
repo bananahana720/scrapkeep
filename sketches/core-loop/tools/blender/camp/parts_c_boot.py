@@ -216,22 +216,29 @@ def _add_broody_hen_body(part, loc, standing=False, detail=2):
     # Broad plump flattened torso
     _ico_smooth(part, "prop_hen_tex", 0.145, subdiv=sub, loc=(cx, cy, cz),
                 scale=(1.28, 1.15, 0.72), tex_sphere=True)
-    # Ragged overlapping wing feather cards tucked along flanks
+    # Ragged overlapping wing feather cards tucked along flanks (with UVs for barred plumage!)
+    uv_layer = tk.ensure_uv(part.bm)
+    def uv_box_feather(size, loc, rot):
+        f_list = part.box("prop_hen_tex", size, loc=loc, rot=rot, bevel=0.005)
+        for f in f_list:
+            for i_l, loop in enumerate(f.loops):
+                p = loop.vert.co
+                loop[uv_layer].uv = (((p.x + p.y) * 3.5) % 1.0, ((p.z + p.y * 0.5) * 3.5) % 1.0)
+
     for sy in (-1.0, 1.0):
         _ico_smooth(part, "prop_hen_tex", 0.115, subdiv=2, loc=(cx - 0.015, cy + sy * 0.112, cz + 0.012),
                     scale=(1.15, 0.42, 0.68), rot=(0.0, 0.12, sy * 0.15), tex_sphere=True)
         for k in range(4 if detail >= 1 else 2):
             fx = cx - 0.08 - k * 0.025
             fz = cz + 0.02 - k * 0.018
-            part.box("prop_hen_tex", (0.095, 0.020, 0.042), loc=(fx, cy + sy * 0.135, fz),
-                     rot=(sy * 0.20, 0.28, -sy * 0.18), bevel=0.005)
-    # Ragged fanned tail feathers rising at rear (-X)
+            uv_box_feather((0.095, 0.020, 0.042), (fx, cy + sy * 0.135, fz), (sy * 0.20, 0.28, -sy * 0.18))
+    # Ragged fanned tail feathers rising at rear (-X), UV-mapped!
     tail_n = 7 if detail >= 2 else 5
     for i in range(tail_n):
         frac = (i / (tail_n - 1)) - 0.5
-        part.box("prop_hen_tex", (0.14, 0.024, 0.056),
-                 loc=(cx - 0.165, cy + frac * 0.13, cz + 0.085 + (0.5 - abs(frac)) * 0.05),
-                 rot=(0.0, -0.58 - abs(frac) * 0.25, frac * 0.48), bevel=0.006)
+        uv_box_feather((0.14, 0.024, 0.056),
+                       (cx - 0.165, cy + frac * 0.13, cz + 0.085 + (0.5 - abs(frac)) * 0.05),
+                       (0.0, -0.58 - abs(frac) * 0.25, frac * 0.48))
     if standing:
         for sy in (-0.045, 0.045):
             part.rod("prop_beak", (cx + 0.01, cy + sy, cz - 0.08), (cx + 0.01, cy + sy, cz - 0.19), 0.011, segs=6)

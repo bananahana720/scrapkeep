@@ -23,13 +23,14 @@ import parts_kit as pk  # noqa: E402
 import parts_c_texkit as tk  # noqa: E402
 
 EXTRA_SLOTS = {
-    "prop_jar_glass": {"rgb": (0.76, 0.90, 0.80), "rough": 0.06, "metal": 0.00},
-    "prop_brew_tex":  {"rgb": (1.00, 1.00, 1.00), "rough": 0.18, "metal": 0.00},
-    "prop_cucumber":  {"rgb": (0.24, 0.44, 0.16), "rough": 0.48, "metal": 0.00},
+    "prop_jar_glass": {"rgb": (0.86, 0.90, 0.68), "rough": 0.06, "metal": 0.00},
+    "prop_brew_tex":  {"rgb": (1.00, 1.00, 1.00), "rough": 0.16, "metal": 0.00},
+    "prop_cucumber":  {"rgb": (0.24, 0.44, 0.14), "rough": 0.44, "metal": 0.00},
+    "prop_dill":      {"rgb": (0.44, 0.60, 0.18), "rough": 0.68, "metal": 0.00},
     "prop_cloth_tex": {"rgb": (0.84, 0.76, 0.62), "rough": 0.92, "metal": 0.00},
     "prop_string":    {"rgb": (0.64, 0.50, 0.30), "rough": 0.94, "metal": 0.00},
-    "prop_bubble":    {"rgb": (0.96, 0.94, 0.86), "rough": 0.12, "metal": 0.00},
-    "prop_dribble":   {"rgb": (0.86, 0.80, 0.64), "rough": 0.46, "metal": 0.00},
+    "prop_bubble":    {"rgb": (0.96, 0.94, 0.82), "rough": 0.12, "metal": 0.00},
+    "prop_dribble":   {"rgb": (0.86, 0.80, 0.62), "rough": 0.46, "metal": 0.00},
 }
 pk.CAMP_SLOTS.update(EXTRA_SLOTS)
 
@@ -90,8 +91,38 @@ def build_jar_state(state, detail=2):
     p.rod("prop_string", (0.02, -0.118, 0.398), (0.055, -0.155, 0.352), 0.005, segs=4)
     p.rod("prop_string", (-0.02, -0.118, 0.398), (-0.052, -0.148, 0.348), 0.005, segs=4)
 
-    # Thick molded green-tinted glass bottom base puck (visible as real heavy jar foot!)
+    # Thick molded warm olive-green glass bottom base puck (visible as real heavy jar foot!)
     p.cyl("prop_jar_glass", 0.128, 0.138, 0.026, segs=segs, loc=(0.0, 0.0, 0.013))
+
+    # FOUR REAL 3D BUMPY CUCUMBERS standing upright right inside the glass wall (visible at 1 m & 4 m!)
+    cukes = [
+        (-0.072, -0.056, 0.175, 0.036, 0.032, 0.255, (0.06,  0.09, 0.1)),
+        ( 0.006, -0.088, 0.180, 0.035, 0.033, 0.265, (0.05, -0.04, 0.0)),
+        ( 0.078, -0.048, 0.168, 0.034, 0.031, 0.242, (-0.05, -0.10, 0.2)),
+        (-0.018,  0.078, 0.172, 0.036, 0.033, 0.250, (-0.06,  0.06, 0.0)),
+    ]
+    c_segs = 12 if detail >= 2 else 8
+    for cx, cy, cz, r1, r2, ch, crot in cukes:
+        f_c = p.cyl("prop_cucumber", r1, r2, ch, segs=c_segs, loc=(cx, cy, cz), rot=crot)
+        tk.smooth_faces(f_c)
+        tk.uv_cyl_height(p.bm, f_c, cz - ch * 0.5, cz + ch * 0.5, center=(cx, cy))
+        # Rounded top & bottom cucumber ends
+        for end_s in (-1.0, 1.0):
+            r_end = r1 if end_s < 0 else r2
+            res = bmesh.ops.create_icosphere(
+                p.bm, subdivisions=1, radius=r_end * 0.96,
+                matrix=Matrix.Translation((cx, cy, cz + end_s * ch * 0.48))
+            )
+            f_e = p._new_faces(res["verts"])
+            tk.smooth_faces(f_e)
+            tk.uv_sphere(p.bm, f_e, center=(cx, cy, cz + end_s * ch * 0.48))
+            p.paint(f_e, "prop_cucumber")
+    # Two leafy dill sprigs pressed right against the front inner glass between cucumbers!
+    for dx, dy in ((-0.038, -0.105), (0.048, -0.098)):
+        p.rod("prop_dill", (dx, dy, 0.08), (dx + 0.012, dy, 0.30), 0.0045, segs=4)
+        for kz in (0.14, 0.19, 0.24, 0.28):
+            for s in (-1.0, 1.0):
+                p.rod("prop_dill", (dx + 0.004, dy, kz), (dx + s * 0.028, dy - 0.004, kz + 0.022), 0.003, segs=3)
 
     # Physical fermentation bubbles pressed right against inner front glass in jar_c!
     if state == "c":
@@ -137,13 +168,17 @@ def build_jar_state(state, detail=2):
     _lathe_smooth(b, b_prof, segs, "prop_brew_tex", rgb=(1.0, 1.0, 1.0), uv_z=(0.024, 0.342))
     b.to_object(origin=(0.0, 0.0, 0.0), parent=root)
 
-    # Bind crisp embedded textures & real transparent green glass!
-    tk.bind_obj_material(root, "prop_brew_tex", lambda: tk.make_textured_material(f"prop_brew_{state}", f"jar_brew_{state}.png", rough=0.18))
+    # Bind warm brine (alpha progresses clear -> milky -> cloudy -> opaque so 3D cucumbers shine through!),
+    # bumpy cucumber skin, dill sprigs, cream linen cloth, and very clear warm-tinted glass!
+    brew_alpha = {"a": 0.36, "b": 0.56, "c": 0.78, "d": 0.94}[state]
+    tk.bind_obj_material(root, "prop_brew_tex", lambda: tk.make_textured_material(f"prop_brew_{state}", f"jar_brew_{state}.png", rough=0.16, alpha=brew_alpha))
+    tk.bind_obj_material(root, "prop_cucumber", lambda: tk.make_textured_material("prop_cucumber", "cucumber_skin.png", rough=0.44))
+    tk.bind_obj_material(root, "prop_dill", lambda: tk.make_textured_material("prop_dill", None, rgb=(0.44, 0.62, 0.16), rough=0.68))
     tk.bind_obj_material(root, "prop_cloth_tex", lambda: tk.make_textured_material("prop_cloth_tex", "jar_cloth.png", rough=0.92))
-    tk.bind_obj_material(root, "prop_jar_glass", lambda: tk.make_textured_material("prop_jar_glass", None, rgb=(0.74, 0.90, 0.78), rough=0.06, alpha=0.22))
+    tk.bind_obj_material(root, "prop_jar_glass", lambda: tk.make_textured_material("prop_jar_glass", None, rgb=(0.86, 0.90, 0.66), rough=0.06, alpha=0.14))
     tk.bind_obj_material(root, "prop_string", lambda: tk.make_textured_material("prop_string", None, rgb=(0.64, 0.50, 0.30), rough=0.94))
-    tk.bind_obj_material(root, "prop_bubble", lambda: tk.make_textured_material("prop_bubble", None, rgb=(0.96, 0.94, 0.86), rough=0.12))
-    tk.bind_obj_material(root, "prop_dribble", lambda: tk.make_textured_material("prop_dribble", None, rgb=(0.86, 0.80, 0.64), rough=0.46))
+    tk.bind_obj_material(root, "prop_bubble", lambda: tk.make_textured_material("prop_bubble", None, rgb=(0.96, 0.94, 0.82), rough=0.12))
+    tk.bind_obj_material(root, "prop_dribble", lambda: tk.make_textured_material("prop_dribble", None, rgb=(0.86, 0.80, 0.62), rough=0.46))
 
     return root
 

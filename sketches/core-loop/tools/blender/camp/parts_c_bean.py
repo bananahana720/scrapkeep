@@ -168,6 +168,69 @@ def _add_veined_leaf(part, base_pt, dir_vec, length=0.22, width=0.17, droop=0.05
     part.paint(faces, "prop_leaf_tex")
 
 
+def _add_leaf_card(part, base_pt, dir_vec, length=0.15, width=0.11, droop=0.04, twist=0.0):
+    """Lightweight curved leaf card (10 tris, double-sided thin offset, UV-mapped to bean_leaf.png)."""
+    fwd = Vector(dir_vec).normalized()
+    up = Vector((0.0, 0.0, 1.0))
+    if abs(fwd.dot(up)) > 0.9:
+        up = Vector((0.0, -1.0, 0.0))
+    side = fwd.cross(up).normalized()
+    nrm = side.cross(fwd).normalized()
+    ct, st = math.cos(twist), math.sin(twist)
+    side_t = side * ct + nrm * st
+    nrm_t = -side * st + nrm * ct
+    b = Vector(base_pt)
+    uv = tk.ensure_uv(part.bm)
+    # 5-point curved heart-shaped leaf card (front & back offset 2 mm so never culled in Godot).
+    off = nrm_t * 0.0025
+    pts_uv = [
+        (b, (0.5, 0.0)),
+        (b + fwd * (0.35 * length) - side_t * (0.52 * width) + nrm_t * 0.012, (0.05, 0.35)),
+        (b + fwd * (0.35 * length) + side_t * (0.52 * width) + nrm_t * 0.012, (0.95, 0.35)),
+        (b + fwd * (0.72 * length) - side_t * (0.32 * width) - nrm_t * (droop * 0.45), (0.18, 0.72)),
+        (b + fwd * (0.72 * length) + side_t * (0.32 * width) - nrm_t * (droop * 0.45), (0.82, 0.72)),
+        (b + fwd * length - nrm_t * droop, (0.5, 1.0)),
+    ]
+    tf = [part.bm.verts.new(p + off) for p, _ in pts_uv]
+    bf = [part.bm.verts.new(p - off) for p, _ in pts_uv]
+    uvs = [u for _, u in pts_uv]
+    faces = []
+    def tri(vs, us):
+        f = part.bm.faces.new(vs)
+        for l, u in zip(f.loops, us):
+            l[uv].uv = u
+        faces.append(f)
+    # Front faces
+    tri((tf[0], tf[2], tf[1]), (uvs[0], uvs[2], uvs[1]))
+    tri((tf[1], tf[2], tf[4]), (uvs[1], uvs[2], uvs[4]))
+    tri((tf[1], tf[4], tf[3]), (uvs[1], uvs[4], uvs[3]))
+    tri((tf[3], tf[4], tf[5]), (uvs[3], uvs[4], uvs[5]))
+    # Back faces (flipped winding)
+    tri((bf[0], bf[1], bf[2]), (uvs[0], uvs[1], uvs[2]))
+    tri((bf[1], bf[4], bf[2]), (uvs[1], uvs[4], uvs[2]))
+    tri((bf[1], bf[3], bf[4]), (uvs[1], uvs[3], uvs[4]))
+    tri((bf[3], bf[5], bf[4]), (uvs[3], uvs[5], uvs[4]))
+    tk.smooth_faces(faces)
+    part.paint(faces, "prop_leaf_tex")
+
+
+def _add_leaf_cluster(part, anchor, base_dir, idx, is_top=False):
+    """Natural group of 2-3 smaller overlapping bean leaves, including one curling across the stem."""
+    bx, by, bz = anchor
+    d0 = Vector(base_dir).normalized()
+    # Pair 1: main outward leaf
+    sc1 = 0.85 + 0.25 * ((idx * 3) % 4) / 3.0
+    _add_leaf_card(part, (bx, by, bz), d0, length=0.145 * sc1, width=0.11 * sc1, droop=0.04, twist=0.28 * (1 if idx % 2 else -1))
+    # Pair 2: companion smaller leaf tilted & overlapping stem
+    d1 = (d0 * 0.45 + Vector((-d0.y * 0.7, d0.x * 0.7 - 0.5, 0.35 if idx % 2 == 0 else -0.25))).normalized()
+    _add_leaf_card(part, (bx, by - 0.012, bz + 0.025), d1, length=0.125 * sc1, width=0.095 * sc1, droop=0.035, twist=-0.35)
+    # Every other node gets a third leaf hugging/crossing right in front of the stem!
+    if idx % 2 == 0 or is_top:
+        d2 = (Vector((-d0.x * 0.35, -0.88, 0.28 if is_top else -0.18))).normalized()
+        _add_leaf_card(part, (bx + 0.01 * math.sin(idx), by - 0.018, bz - 0.015), d2,
+                       length=0.115 * sc1, width=0.09 * sc1, droop=0.03, twist=0.18)
+
+
 def _add_pod(part, anchor_pt, length=0.18, yaw=0.0):
     ax, ay, az = anchor_pt
     dx, dy = math.sin(yaw) * 0.032, -math.cos(yaw) * 0.024
@@ -218,11 +281,11 @@ def build_bean_state(state, detail=2):
             a = t * math.pi * (4.0 if state == "c" else 5.2)
             pts.append((math.sin(a) * 0.042, cy + math.cos(a) * 0.028, z))
         _add_stem_path(p, pts, r=0.010, segs=6 if detail >= 2 else 4)
-        for i in range(2, len(pts), 2 if detail >= 1 else 3):
-            sx = 1.0 if (i // 2) % 2 == 0 else -1.0
-            sc = 0.86 + 0.26 * ((i * 3) % 4) / 3.0
-            _add_veined_leaf(p, pts[i], (sx * 0.84, -0.46, 0.18 + 0.18 * math.sin(i)),
-                             length=0.22 * sc, width=0.17 * sc, droop=0.06, twist=0.28 * sx)
+        # Twice as many smaller leaves in natural overlapping clusters along the climbing vine!
+        step_v = 1 if detail >= 1 else 2
+        for i in range(1, len(pts), step_v):
+            sx = 1.0 if i % 2 == 0 else -1.0
+            _add_leaf_cluster(p, pts[i], (sx * 0.80, -0.52, 0.15 + 0.16 * math.sin(i)), i, is_top=False)
 
         if state == "d":
             p.rod("prop_string", (0.0, 0.21, 2.60), (-1.62, 0.21, 2.58), 0.005, segs=5)
@@ -237,10 +300,8 @@ def build_bean_state(state, detail=2):
             for k in range(1, len(h_pts)):
                 if detail == 0 and k % 2 == 0:
                     continue
-                up_down = 0.26 if k % 2 == 0 else -0.22
-                sc = 0.84 + 0.30 * ((k * 5) % 4) / 3.0
-                _add_veined_leaf(p, h_pts[k], (-0.25 + 0.18 * math.sin(k), -0.88, up_down),
-                                 length=0.23 * sc, width=0.18 * sc, droop=0.07, twist=0.25 * math.cos(k * 1.7))
+                up_down = 0.24 if k % 2 == 0 else -0.20
+                _add_leaf_cluster(p, h_pts[k], (-0.28 + 0.18 * math.sin(k), -0.86, up_down), k + 20, is_top=True)
                 if k in (2, 3, 5, 6, 7, 8, 9):
                     _add_pod(p, h_pts[k], length=0.17 + 0.05 * (k % 3), yaw=k * 0.65)
 
