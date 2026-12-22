@@ -214,10 +214,6 @@ uniform float base_metallic = 0.0;
 // 16 canal_timber.
 uniform int kind_id = 0;
 
-const vec3 W1_KEY_DIR = vec3(-0.48, 0.72, -0.50);
-const vec3 W1_COOL_SHADOW = vec3(0.40, 0.56, 0.76);
-const vec3 W1_INK = vec3(0.026, 0.032, 0.042);
-
 varying vec3 w_pos;
 varying vec3 w_nrm;
 
@@ -284,7 +280,6 @@ void fragment() {
 		float foam_ridge = smoothstep(0.58, 0.86, env_luma(water_a) * 0.65 + env_luma(water_b) * 0.55);
 		col = mix(vec3(0.06, 0.30, 0.34), col, 0.78);
 		col = mix(col, vec3(0.76, 0.90, 0.88), foam_ridge * 0.55);
-		col = env_cool_shadow_tint(col, wn, W1_KEY_DIR, vec3(0.18, 0.42, 0.56), 0.35);
 		vec3 bump = _sample_tri_nrm_delta(normal_tex, sp_a, w, sn) * (normal_strength * 0.42);
 		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(wn + bump), 0.0)).xyz);
 		ALBEDO = col;
@@ -294,6 +289,9 @@ void fragment() {
 	} else {
 		vec3 tex_alb = _sample_tri_rgb(albedo_tex, sp, w);
 		float tex_r = _sample_tri_r(rough_tex, sp, w);
+		// Dust settles where the tile is darker than its surroundings: joints, checks, pits.
+		float around = env_luma(textureLod(albedo_tex, plane * inv_tile, 5.0).rgb);
+		float low = smoothstep(0.02, 0.35, (around - env_luma(tex_alb)) / max(around, 0.02));
 		float bump_fade = env_footprint_fade(wp, inv_tile * 1.2, 0.25, 1.35);
 		vec3 wn_lit = wn;
 		if (bump_fade > 0.04) {
@@ -308,91 +306,40 @@ void fragment() {
 		}
 		vec3 alb = vc * tex_alb * tint_color.rgb;
 		float micro = env_micro_grain(wp, 1.6);
-		float seam = 0.0;
-		float plume = 0.0;
 		float ao_val = 1.0;
 
-		if (kind_id == 0 || kind_id == 1) {
-			// Poured concrete dam & flume masonry: crisp formwork course ink seams + mineral runoff plumes.
-			float bay_x = kind_id == 1 ? 0.085 : 0.18;
-			float bay_y = kind_id == 1 ? 0.12 : 0.28;
-			vec2 cell = vec2(plane.x * bay_x + floor(plane.y * bay_y) * 0.5 * (1.0 - w.y), plane.y * bay_y);
-			seam = env_ink_seam_mask(cell, kind_id == 1 ? 0.036 : 0.042, 0.22, 0.95);
-			plume = env_dam_plume(plane, kind_id == 1 ? 0.065 : 0.14, kind_id == 1 ? 0.022 : 0.045) * upright;
-			alb = env_concrete_patina(alb, plume * (kind_id == 1 ? 0.48 : 0.32), (1.0 - plume) * 0.18 * max(wn.y, 0.0));
-			alb = env_top_dust(alb, wn.y, 0.30);
-			alb = env_apply_ink_seam(alb, W1_INK, seam * (kind_id == 1 ? 0.84 : 0.72));
-			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.44);
-			ao_val = clamp(1.0 - seam * 0.26 - plume * 0.16, 0.54, 1.0);
-		} else if (kind_id == 2 || kind_id == 3) {
-			// Bolted sluice floodgate iron & riveted penstock columns.
-			float px = kind_id == 3 ? 0.16 : 0.28;
-			float py = kind_id == 3 ? 0.22 : 0.36;
-			seam = env_ink_seam_mask(vec2(plane.x * px, plane.y * py), 0.044, 0.22, 0.95);
-			plume = env_dam_plume(plane, 0.15, 0.04) * upright;
-			alb = mix(alb, alb * vec3(0.84, 0.78, 0.74), plume * 0.30);
-			alb = env_top_dust(alb, wn.y, 0.20);
-			alb = env_apply_ink_seam(alb, W1_INK, seam * 0.78);
-			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.46);
-			ao_val = clamp(1.0 - seam * 0.28 - plume * 0.12, 0.52, 1.0);
+		if (kind_id == 2 || kind_id == 3) {
+			alb = env_top_dust(alb, wn.y, 0.55 * low);
 		} else if (kind_id == 6) {
-			// Powerhouse brick infill: baked bond/mortar PBR texture multiplied with vertex-colour tide line & batch variation.
-			alb = env_top_dust(alb, wn.y, 0.22);
-			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.42);
+			// Powerhouse brick: the baked bond and mortar, times the vertex-colour tide line and batch.
+			alb = env_top_dust(alb, wn.y, 0.60 * low);
 			ao_val = clamp(0.88 + 0.12 * env_luma(tex_alb), 0.68, 1.0);
 		} else if (kind_id == 7) {
-			// Wired industrial window glass: cool reflective sheen, low roughness on clean glass.
+			// Wired industrial window glass.
 			alb = mix(alb, vec3(0.56, 0.68, 0.72), 0.22);
-			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, vec3(0.36, 0.56, 0.70), 0.30);
-			ao_val = 1.0;
 		} else if (kind_id == 8) {
-			// Weathered riveted teal painted steel frames, shutters, and skylights.
-			plume = env_dam_plume(plane, 0.18, 0.05) * upright;
-			alb = mix(alb, alb * vec3(0.86, 0.80, 0.76), plume * 0.24);
-			alb = env_top_dust(alb, wn.y, 0.18);
-			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.44);
-			ao_val = clamp(0.90 + 0.10 * env_luma(tex_alb) - plume * 0.10, 0.58, 1.0);
+			alb = env_top_dust(alb, wn.y, 0.50 * low);
+			ao_val = clamp(0.90 + 0.10 * env_luma(tex_alb), 0.58, 1.0);
 		} else if (kind_id == 9) {
-			// Bare hot steel: the pieces model their own plates and rivets, so no inked seam grid.
-			alb = env_top_dust(alb, wn.y, 0.16);
-			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.42);
+			alb = env_top_dust(alb, wn.y, 0.45 * low);
 		} else if (kind_id == 10 || kind_id == 11) {
-			// Soot and flat paint: matte, no dust or seams.
-			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.30);
-		} else if (kind_id == 16) {
-			// Canal timber: wet and water line are painted on the pieces, never read from world height.
-			alb = env_top_dust(alb, wn.y, 0.16);
-			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.30);
+			// Soot and flat paint: matte, no dust.
+		} else if (kind_id == 14 || kind_id == 16) {
+			// Timber. Wetness and water lines are painted on the pieces, never read from world height.
+			alb = env_top_dust(alb, wn.y, 0.60 * low);
 			ao_val = clamp(0.86 + 0.6 * env_luma(tex_alb), 0.70, 1.0);
-		} else if (kind_id == 14) {
-			// Old square-sawn redwood standing in water: silver-grey sun-bleached tops & upper grain, dark wet bases.
-			float top_silver = clamp(smoothstep(0.30, 0.85, wn.y) * 0.85 + smoothstep(3.0, 9.8, wp.y) * 0.58 * (0.65 + 0.35 * micro), 0.0, 1.0);
-			float wet_wave = 0.28 * sin(wp.x * 0.7 + wp.z * 0.5);
-			float low_wet = (1.0 - smoothstep(0.4, 3.2 + wet_wave, wp.y)) * upright;
-			float l_alb = env_luma(alb);
-			alb = mix(alb, vec3(l_alb * 1.06 + 0.06, l_alb * 1.05 + 0.055, l_alb * 1.04 + 0.05), top_silver * 0.68);
-			alb = mix(alb, alb * vec3(0.34, 0.31, 0.28), low_wet * 0.78);
-			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.42);
-			ao_val = clamp(0.84 + 0.16 * env_luma(tex_alb) - low_wet * 0.22, 0.48, 1.0);
-			plume = low_wet * 2.4;
 		} else if (kind_id == 15) {
-			// Pale dry 3-strand mooring rope: helical UV-mapped strands (zero world-space curb seams).
+			// Pale dry 3-strand mooring rope: helical UV-mapped strands.
 			alb = COLOR.rgb * texture(albedo_tex, UV).rgb * tint_color.rgb;
 			tex_r = texture(rough_tex, UV).r;
-			alb = env_cool_shadow_tint(alb, wn, W1_KEY_DIR, W1_COOL_SHADOW, 0.34);
 			ao_val = clamp(0.82 + 0.18 * env_luma(alb), 0.58, 1.0);
 		} else {
-			// Inked sandstone canyon curbing & slot walls: horizontal strata on upright faces, curb joints on top.
-			vec2 cell = w.y > 0.5 ? vec2(plane.x * 0.22, plane.y * 0.22) : vec2(plane.x * 0.14 + floor(plane.y * 0.38) * 0.5, plane.y * 0.38);
-			seam = env_ink_seam_mask(cell, 0.040, 0.22, 0.92);
-			alb = env_top_dust(alb, wn.y, 0.32);
-			alb = env_apply_ink_seam(alb, W1_INK, seam * 0.70);
-			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.44);
-			ao_val = clamp(1.0 - seam * 0.24, 0.58, 1.0);
+			// Concrete (0), landmark (1), canyon curb (4).
+			alb = env_top_dust(alb, wn.y, 0.60 * low);
 		}
 		ALBEDO = alb * (0.96 + micro * 0.05);
-		ROUGHNESS = clamp(base_roughness * mix(0.72, 1.12, tex_r) + seam * 0.08 - plume * 0.08, 0.36, 0.98);
-		METALLIC = base_metallic * (1.0 - seam * 0.65);
+		ROUGHNESS = clamp(base_roughness * mix(0.72, 1.12, tex_r), 0.36, 0.98);
+		METALLIC = base_metallic;
 		AO = ao_val;
 		AO_LIGHT_AFFECT = 0.34;
 	}
@@ -409,10 +356,6 @@ uniform int role_kind = 1;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
-
-const vec3 W1_KEY_DIR = vec3(-0.48, 0.72, -0.50);
-const vec3 W1_COOL_SHADOW = vec3(0.40, 0.56, 0.76);
-const vec3 W1_INK = vec3(0.022, 0.028, 0.036);
 
 varying vec3 local_at;
 varying vec3 local_nrm;
@@ -465,28 +408,21 @@ void fragment() {
 	float corner_d = dot(lw, vec3(max(edges.y, edges.z), max(edges.x, edges.z), max(edges.x, edges.y)));
 	float flange_w = clamp(min(half_extents.x, min(half_extents.y, half_extents.z)) * 0.26, 0.14, 0.45);
 	float flange = 1.0 - smoothstep(flange_w * 0.72, flange_w * 1.08, edge_d);
-	float edge_fade = env_footprint_fade(wp, 1.0, 0.25, 1.15);
-	float inner_ink = (1.0 - smoothstep(0.0, 0.065, abs(edge_d - flange_w))) * edge_fade;
-	float outer_ink = (1.0 - smoothstep(0.0, 0.055, edge_d)) * edge_fade;
 	float gusset = (1.0 - smoothstep(flange_w * 1.4, flange_w * 1.7, corner_d)) * flange;
-	float panel_seam = env_ink_seam_mask(plane * (role_kind == 0 ? 0.26 : 0.34), 0.046, 0.24, 1.0);
-	float plume = env_dam_plume(plane, 0.22, 0.08) * (1.0 - an.y);
 
 	vec3 base = base_color.rgb * COLOR.rgb;
 	vec3 col = base * mix(vec3(0.95), tex_alb * 1.24, 0.85);
 	vec3 flange_col = mix(col * 0.76, vec3(0.24, 0.22, 0.20), role_kind == 0 ? 0.18 : 0.36);
 	col = mix(col, flange_col, flange * 0.78);
 	col = mix(col, vec3(0.32, 0.24, 0.18), gusset * 0.42);
-	col = env_concrete_patina(col, plume * 0.28, (1.0 - plume) * 0.12 * max(wn.y, 0.0));
-	col = env_top_dust(col, wn.y, 0.28);
-	float ink_m = max(max(inner_ink * 0.88, outer_ink * 0.92), panel_seam * 0.78);
-	col = env_apply_ink_seam(col, W1_INK, ink_m);
-	col = env_cool_shadow_tint(col, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.46);
+	float around = env_luma(textureLod(albedo_tex, uv, 5.0).rgb);
+	float low = smoothstep(0.02, 0.35, (around - env_luma(tex_alb)) / max(around, 0.02));
+	col = env_top_dust(col, wn.y, 0.55 * low);
 
 	ALBEDO = col;
-	ROUGHNESS = clamp((role_kind == 0 ? 0.92 : 0.78) * mix(0.75, 1.12, tex_r) + ink_m * 0.08, 0.36, 0.98);
-	METALLIC = role_kind == 0 ? 0.0 : mix(0.24, 0.44, flange) * (1.0 - ink_m * 0.7);
-	AO = clamp(1.0 - ink_m * 0.28 - flange * 0.10, 0.52, 1.0);
+	ROUGHNESS = clamp((role_kind == 0 ? 0.92 : 0.78) * mix(0.75, 1.12, tex_r), 0.36, 0.98);
+	METALLIC = role_kind == 0 ? 0.0 : mix(0.24, 0.44, flange);
+	AO = clamp(1.0 - flange * 0.10, 0.52, 1.0);
 	AO_LIGHT_AFFECT = 0.34;
 }
 """
