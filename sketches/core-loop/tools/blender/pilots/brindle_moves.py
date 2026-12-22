@@ -11,7 +11,7 @@ import numpy as np
 
 import body
 import clay
-from clay import F, length, rot, v3
+from clay import F, rot, v3
 
 TABLE, EDGE = 0.70, 0.89  # the desk's upper face and its front edge
 W = (0.46, 0.33, 0.80)
@@ -172,7 +172,6 @@ def solve(c):
     put("pen", own=np.eye(3, dtype=F), size=c["pen"])
     # The strip hangs from his claws: every joint falls a bit further, and swings after the paw.
     for i in (1, 2, 3):
-        ahead = turn[JOINTS["strip.%d" % i][1]]
         put("strip.%d" % i, own=turned((c["droop"] + c["sway"] * (i - 1), 0, 0)), size=c["strip"] if i == 1 else 1.0)
     put("bill", own=np.eye(3, dtype=F), size=(1.0 if c["bill"] > 0.01 else 0.01, 1.0 if c["bill"] > 0.01 else 0.01, max(c["bill"], 0.01)))
     down = min(c["bill"], 1.0) * (TABLE - 0.02)

@@ -114,6 +114,7 @@ def mitt_clay():
     c.add(limb(w + v3((0, -0.09, 0)), w + v3((0, 0.015, 0)), 0.060, 0.061))
     c.add(egg(w + v3((0, 0.050, 0.0)), (0.074, 0.074, 0.051)), 0.03)
     c.add(limb(w + v3((-0.045, 0.040, -0.008)), w + v3((-0.074, 0.074, -0.020)), 0.029, 0.027), 0.015)
+    c.cut(block(w + v3((0, 0.186, 0)), (0.2, 0.1, 0.2), 0.002), 0.006)  # no fingers: the claws need room
     return c
 
 
@@ -418,7 +419,7 @@ boots = BOOTS.mesh("boots", (-0.26, -0.11, -0.01), (0.26, 0.27, 0.27), 0.006, 70
 bp = clay.points(boots.data)
 keep(gear, boots, {SIDE("foot", s): (bp[:, 0] * s > 0).astype(F) for s in (1, -1)}, BOOT)
 
-mitts = MITTS.mesh("mitts", (-0.62, 0.20, 0.70), (0.62, WRIST[1] + 0.088, 0.90), 0.0042, 900)
+mitts = MITTS.mesh("mitts", (-0.62, 0.20, 0.70), (0.62, 0.46, 0.90), 0.0042, 900)
 mp = clay.points(mitts.data)
 keep(gear, mitts, {SIDE("hand", s): (mp[:, 0] * s > 0) * (0.35 + 0.65 * ramp(mp[:, 1], WRIST[1] - 0.05, WRIST[1])) for s in (1, -1)}
      | {SIDE("lower_arm", s): (mp[:, 0] * s > 0) * 0.65 * ramp(mp[:, 1], WRIST[1], WRIST[1] - 0.05) for s in (1, -1)}, MITT)
@@ -785,9 +786,11 @@ heat = np.maximum.reduce([
     near(p, tuple(WRIST * v3((-1, 1, 1)) + v3((-0.05, -0.05, 0.03))), 0.115, 0.9) * 0.92,
     near(p, (-0.27, -0.12, 0.72), 0.13, 0.9) * 0.80])
 heat = np.clip(heat + (noise(p, 0.022) - 0.5) * 0.34 * (heat > 0.05), 0, 1) * S(WOOL)
-coat_faces = S(WOOL) & (length(p - COAT_CAST.find(p)[0]) < 0.02)
 TRUE = n.copy()
-TRUE[coat_faces] = COAT_CAST.find(p[coat_faces])[1]
+k = np.nonzero(S(WOOL))[0]
+hung_at, hung_n = COAT_CAST.find(p[k])
+on_it = length(p[k] - hung_at) < 0.003  # the coat itself, not the collar or a flap that lies on it
+TRUE[k[on_it]] = hung_n[on_it]
 flip = np.einsum("ij,ij->i", TRUE, n) < -0.2
 TRUE[flip] = n[flip]
 
