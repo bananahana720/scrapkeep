@@ -125,7 +125,7 @@ func _row_contracts() -> void:
 	var hired_kinds := [false, true].map(func(form): return Rows.pieces("mind_hired", form).map(func(p): return p.kind))
 	_t.eq("13 the Mind's end shows one line of speech and no stamp or card", hired_kinds, [["caption"], ["caption"]])
 	var hired_lines := [false, true].map(func(form): return Rows.pieces("mind_hired", form).filter(func(p): return p.kind == "caption").map(func(p): return p.text))
-	_t.eq("14 the beaten Foreman says one plain sentence, in every run", hired_lines, [["Foreman: \"That was never me. I was following.\""], ["Foreman: \"That was never me. I was following.\""]])
+	_t.eq("14 the beaten Foreman says one plain sentence, in every run", hired_lines, [["That was never me. I was following."], ["That was never me. I was following."]])
 	var waking_stamps := Rows.pieces("waking_rout", false).filter(func(p): return p.kind == "stamp").map(func(p): return p.text)
 	_t.eq("15 waking_rout stamps STILLED", waking_stamps, ["STILLED"])
 	for id in ["spillway_clear", "dig_clear", "highdraft_clear"]:

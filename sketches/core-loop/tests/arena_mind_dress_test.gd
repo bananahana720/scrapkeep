@@ -52,8 +52,8 @@ func _run() -> void:
 	if dress == null:
 		_finish()
 		return
-	_t.check("the crown remains over the summit", mod._dress != null and mod._dress.base.find_child("CrownFrame", true, false) != null
-		and mod._dress.global_position.is_equal_approx(dress.global_position))
+	_t.check("the crown remains over the summit", mod.find_child("MindDress", true, false).base.find_child("CrownFrame", true, false) != null
+		and mod.find_child("MindDress", true, false).global_position.is_equal_approx(dress.global_position))
 	_t.check("greybox floor mesh alone is hidden", not _floor(mod).visible and mod.pad.visible and not pad_shape.disabled)
 	_t.eq("dressing adds no physics body", dress.find_children("*", "CollisionObject3D", true, false).size(), 0)
 	_t.eq("dressing adds no collision shape", dress.find_children("*", "CollisionShape3D", true, false).size(), 0)

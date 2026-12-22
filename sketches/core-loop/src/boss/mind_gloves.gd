@@ -28,8 +28,9 @@ const ARROW_BOB := 0.7
 const OFFER_UP := 2.2
 const OFFER_SETTLE := 5.0
 const OFFER_FOLLOWS := 1.4
-# How close it comes to the line of sight, and from where on it starts to rise.
-const OFFER_CLEAR := Vector2(3.2, 8.0)
+# How high over the line of sight it rises, and between which distances beside that line the rise fades out.
+const OFFER_OVER := 3.2
+const OFFER_BESIDE := Vector2(1.2, 3.6)
 const KNOCK_OUT := 10.0
 const KNOCK_UP := 46.0
 const KNOCK_SECONDS := 2.2
@@ -381,8 +382,8 @@ static func _over_the_sight(at: Vector3, eye: Vector3, ball: Vector3) -> Vector3
 	var line := (ball - eye) * flat
 	var along := clampf(((at - eye) * flat).dot(line) / maxf(line.length_squared(), 0.01), 0.0, 1.0)
 	var near := eye.lerp(ball, along)
-	var close := 1.0 - smoothstep(OFFER_CLEAR.x, OFFER_CLEAR.y, ((at - near) * flat).length())
-	return at + Vector3.UP * maxf(0.0, near.y + OFFER_CLEAR.x - at.y) * close
+	var close := 1.0 - smoothstep(OFFER_BESIDE.x, OFFER_BESIDE.y, ((at - near) * flat).length())
+	return at + Vector3.UP * maxf(0.0, near.y + OFFER_OVER - at.y) * close
 
 
 # A blow that met the gloves: they light and hold.
