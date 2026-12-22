@@ -49,8 +49,8 @@ func _run() -> void:
 		var f: Floors = boss.floors
 		var at := Vector3.BACK * 18
 		f.strike(at, true, 0.0)
-		for i in 90 * 16:
-			f.tick(1.0 / 90.0, at)
+		for i in Engine.physics_ticks_per_second * 16:
+			f.tick(1.0 / Engine.physics_ticks_per_second, at)
 		ball.reset_to(deck_at + at + Vector3.UP, Vector3.RIGHT * speed)
 		game.events.slammed.emit(deck_at + at, 1.0, 1.0)
 		var passed := false

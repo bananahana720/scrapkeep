@@ -35,8 +35,8 @@ func _run() -> void:
 	game.events.player_hit.connect(func(amount: float, source: String): hits.append([source, amount, boss.clock]))
 	game.events.boss_attack_telegraphed.connect(func(id: String, seconds: float): tells.append([id, seconds, boss.clock]))
 	game.run.armor_mode = false
-	player.reset_to(top + Vector3.UP, Vector3.ZERO)
-	for tick in 90 * 12:
+	player.reset_to(top + Vector3(0, 1, -18), Vector3.ZERO)
+	for tick in Engine.physics_ticks_per_second * 12:
 		await physics_frame
 	t.eq("no timed drop", boss.phase, 1)
 	t.check("parked ball takes a bite and a falling leaf", hits.size() >= 2 and hits[0][0] == "waking_bite" and hits[1][0] == "waking_fall", str(hits))
