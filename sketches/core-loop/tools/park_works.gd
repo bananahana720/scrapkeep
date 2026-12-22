@@ -1,6 +1,6 @@
 extends SceneTree
 
-# What a mine drives, drips and spills on its ground. Reads the works_rows of a park file and the baked heights and
+# What a mine drives, drips and spills on its ground. Reads the works of a park file and the baked heights and
 # writes assets/park/<map_id>/works.bin, one byte per channel, zstd, layer 0 then layer 1, SIDE x SIDE texels each:
 #
 #   layer 0  R  distance to the nearest haul road's centre, 1.0 at two half widths
