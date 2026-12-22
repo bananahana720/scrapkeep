@@ -104,7 +104,7 @@ func _entrance(hz: int) -> void:
 			p.origin = Vector3(230, -14, 470)
 			var forward := Vector3(26, 0, 22).normalized()
 			var side := forward.cross(Vector3.UP)
-			var start := p.origin - forward * 35.0 + side * track + Vector3.UP
+			var start: Vector3 = p.origin - forward * 35.0 + side * track + Vector3.UP
 			var v: Vector3 = forward * speed
 			p.approach(start, v)
 			var elapsed := 0.0
@@ -118,6 +118,13 @@ func _entrance(hz: int) -> void:
 			t.check("wait two seconds before the first mark", elapsed >= 2.0 - 0.00001 and elapsed <= 2.0 + dt + 0.00001)
 			t.check("whole first mark clear of the entry", absf((p.jet - start).dot(side)) >= 23.99)
 			t.near("mark runs across the entry direction", p.heading.dot(forward), 0.0, 0.001)
+			var hit := false
+			for i in hz * 2:
+				elapsed += dt
+				hit = p.step_jet(dt, 1, start + v * elapsed, v, false) or hit
+				if p.spray > 0.0:
+					break
+			t.check("straight arrival clears the first blast", not hit and p.spray > 0.0)
 
 
 func _pressure(hz: int) -> void:
