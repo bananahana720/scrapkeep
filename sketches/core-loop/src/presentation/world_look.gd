@@ -337,6 +337,10 @@ static func arena_look(id: String) -> Dictionary:
 	return look
 
 
+# On a day without weather the air is clear, now that real land stands behind it. Weather rows keep all their fog.
+const CLEAR_AIR := 0.2
+
+
 static func park_fog(map: String, park_file := {}) -> Dictionary:
 	if _park_fog.has(map):
 		return _park_fog[map]
@@ -347,7 +351,7 @@ static func park_fog(map: String, park_file := {}) -> Dictionary:
 		data = JSON.parse_string(file.get_as_text()) if file != null else null
 	for weather in (data.get("weather_rows", []) if data is Dictionary else []):
 		if weather.get("trigger", {}).get("on") == "always" and weather.get("fog", {}).has("density"):
-			fog = {"density": float(weather.fog.density), "color": Color(String(weather.fog.color))}
+			fog = {"density": float(weather.fog.density) * CLEAR_AIR, "color": Color(String(weather.fog.color))}
 			break
 	_park_fog[map] = fog
 	return fog
