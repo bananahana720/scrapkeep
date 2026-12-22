@@ -96,6 +96,8 @@ func _fight(row: Dictionary, hz: int) -> void:
 	var lamps := relay.find_children("Lamp", "MeshInstance3D", true, false)
 	var signals := relay.find_children("Bulbs", "MeshInstance3D", true, false)
 	var trail := relay.find_children("*", "MeshInstance3D", true, false).filter(func(piece): return piece.mesh is BoxMesh)
+	var rings := relay.find_children("*", "MeshInstance3D", true, false).filter(func(piece): return piece.mesh is TorusMesh)
+	t.check("show the three foot rings before delivery", rings.size() == 3 and rings.all(func(ring): return ring.is_visible_in_tree()))
 	var receiving := signals.filter(func(piece): return piece.is_visible_in_tree())
 	t.check("light only the receiving post", lamps.size() == 3 and lamps[1].material_override.albedo_color == relay.Rig.ION \
 			and lamps[0].material_override.albedo_color != relay.Rig.ION and receiving.size() == 4)
@@ -115,6 +117,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	relay.step(dt, b + Vector3.LEFT * 14.1)
 	t.check("no delivery above or beyond ring", hand.chunks_left() == 4)
 	relay.step(dt, b + Vector3.LEFT * 14.0)
+	t.check("perched delivery clears the guide", _clear_view(rings, signals))
 	t.check("perched spend loses one", hand.hp == 1050 and carry.seconds_left() == 0)
 	roller.at = Vector3(0, 129, 400)
 	t.check("two fully warned shots fit the perch", hand.pulse_rest() >= 1.0 and hand.pulse_rest() < opening_rest \
@@ -127,13 +130,17 @@ func _fight(row: Dictionary, hz: int) -> void:
 		roller.at = foot
 		t.check("no strike on a foot", (mind.aim(hand) - Vector3(foot.x, 0, foot.z)).length() > 14 + mind.MARK_M)
 	mind.mount_offset(hand, 46.0)
+	t.check("next hop restores the guide", rings.all(func(ring): return ring.is_visible_in_tree()) \
+			and signals.filter(func(piece): return piece.is_visible_in_tree()).size() == 4)
 	t.check("first chunk reverses the next hop", relay.destination == a)
 	relay.step(dt, b)
 	mind.mount_offset(hand, 47.5)
 	relay.step(dt, relay.destination)
+	t.check("clear the guide before the fall", _clear_view(rings, signals))
 	t.check("airborne delivery falls first", mind.phase == "knocked" and hand.hp == 1050)
 	var crash: Vector3 = mind.mount_offset(hand, 48.5)
 	relay.step(dt, a)
+	t.check("keep the impact clear", _clear_view(rings, signals))
 	t.check("floor impact removes second", crash.y < -20 and hand.hp == 700 and mind.phase == "climb")
 	mind.mount_offset(hand, 50.5)
 	mind.mount_offset(hand, 58.5)
@@ -201,6 +208,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 		var toe := half.to_global(Vector3(0, -20, -7.5)) - roller.at
 		open = open and half.collision_layer == 1 and toe.z > 15 and toe.z < 60 and absf(toe.x) < 4.1 \
 				and toe.y < 0 and toe.y > -1.0 and half.basis.y.z > 0.9 and half.basis.y.y > 0.2
+	t.check("keep the road clear of guides", _clear_view(rings, signals))
 	t.check("road opens ahead of winner", open)
 	t.check("unseal clears the storm", not relay.active and carry.seconds_left() == 0)
 	relay.restore()
@@ -209,6 +217,10 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("restore returns the post collider", not post_shape.disabled)
 	relay.free()
 	arena.free()
+
+
+func _clear_view(rings: Array, signals: Array) -> bool:
+	return (rings + signals).all(func(piece): return not piece.is_visible_in_tree())
 
 
 func _mark(hand, roller, bowl, arena, hz: int) -> void:

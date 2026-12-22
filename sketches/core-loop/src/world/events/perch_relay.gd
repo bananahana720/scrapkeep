@@ -93,8 +93,10 @@ func _flash() -> void:
 
 
 func _show_feet() -> void:
+	var guiding := active and not _crashing and destination.is_finite()
 	for i in _feet.size():
-		var receiving := not _crashing and _feet[i] == destination
+		_rings[i].visible = guiding
+		var receiving := guiding and _feet[i] == destination
 		var giving: bool = _feet[i] == _carry.needle()
 		_rings[i].material_override.albedo_color = SINK if receiving else (SOURCE if giving else COLD)
 		_arrows[i].visible = receiving
