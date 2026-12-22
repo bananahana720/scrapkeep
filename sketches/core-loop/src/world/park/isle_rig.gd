@@ -210,7 +210,7 @@ func _land(delta: float) -> void:
 		return
 	# Never materialise a new collision surface through a rolling ball.
 	var p: Vector3 = _pilot.shown_position()
-	if (p - tip_point()).slide(Vector3.UP).length() < 5.0 and p.y < tip_point().y + 2.0:
+	if absf(p.x - tip_point().x) < 24.0 and absf(p.z - tip_point().z) < 30.0 and p.y < tip_point().y + 2.0:
 		return
 	_road = build_road(tip_point(), _ground, p)
 	landmark.add_child(_road)
@@ -226,27 +226,40 @@ static func build_road(crest: Vector3, ground, pilot: Vector3) -> StaticBody3D:
 	body.collision_mask = 0
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stations := range(-15, 34)
+	var lanes := range(-24, 25, 2)
+	var samples := PackedVector2Array()
+	for i in stations:
+		for x in lanes:
+			samples.append(Vector2(crest.x + x, crest.z + i * 4.0))
+	var heights: PackedFloat64Array = ground.heights(samples)
 	var prev := PackedVector3Array()
-	for i in range(-15, 34):
-		var z := 4.0 * i
+	var start := 0
+	for i in stations:
+		var z: float = 4.0 * i
 		var rise := 1.0 - smoothstep(0.0, 60.0 if z < 0.0 else 132.0, absf(z))
 		var row := PackedVector3Array()
-		for x in range(-16, 17, 2):
+		var middle := heights[start + lanes.find(0)]
+		var clearance := 1.0
+		if absf(pilot.x - crest.x) < 24.0 and pilot.y < crest.y + 2.0:
+			clearance = smoothstep(5.0, 30.0, absf(crest.z + z - pilot.z))
+		var level := lerpf(middle - 0.25, crest.y, rise * clearance)
+		for x in lanes:
 			var point := crest + Vector3(x, 0, z)
-			var floor_y: float = ground.height(point.x, point.z)
-			# Shape a gentle entry under a pilot already on the runout.
-			# The surface remains fixed for the rest of the stage.
-			var clearance := smoothstep(4.0, 20.0, (point - pilot).slide(Vector3.UP).length())
-			var bank := 1.0 - smoothstep(0.0, 16.0, absf(x))
-			point.y = lerpf(floor_y - 0.25, crest.y, rise * minf(bank, clearance))
+			var floor_y := heights[start + row.size()]
+			# Keep a level running surface across the full centre. A crown
+			# here rolls the pilot off the road even with straight input.
+			var bank := 1.0 - smoothstep(10.0, 24.0, absf(x))
+			point.y = lerpf(floor_y - 0.25, level, bank * clearance)
 			row.append(point)
 		if not prev.is_empty():
 			for j in range(row.size() - 1):
-				var color := Color("e5a044") if j < 3 or j >= row.size() - 4 else Color("846849") if i % 4 else Color("d2c5a5")
+				var color := Color("e5a044") if j == 6 or j == 17 else Color("846849") if i % 4 else Color("d2c5a5")
 				surface.set_color(color)
 				for vertex in [prev[j], prev[j + 1], row[j], row[j], prev[j + 1], row[j + 1]]:
 					surface.add_vertex(vertex)
 		prev = row
+		start += lanes.size()
 	surface.generate_normals()
 	var road := MeshInstance3D.new()
 	road.mesh = surface.commit()
