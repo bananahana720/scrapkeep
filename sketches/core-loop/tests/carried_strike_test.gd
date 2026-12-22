@@ -204,8 +204,12 @@ func _terraces() -> void:
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_crown.json"))
 	var schema := preload("res://src/world/park/park_schema.gd")
 	var broken := park.duplicate(true)
-	broken.event_rows.filter(func(r): return r.id == "needle_strikes")[0].effect.erase("needles")
+	var effect: Dictionary = broken.event_rows.filter(func(r): return r.id == "needle_strikes")[0].effect
+	effect.erase("needles")
 	t.check("refuse an unwinnable dark launcher", str(schema.validate(broken)).contains("needs a lightning event"))
+	for invalid in [null, [], [[10]], [[0, "x"]]]:
+		effect.needles = invalid
+		t.check("refuse invalid strike coordinates", str(schema.validate(broken)).contains("needs a lightning event"))
 	for id in ["thrower_landing", "thrower_yard", "thrower_drum"]:
 		var machines := Machines.new()
 		root.add_child(machines)
