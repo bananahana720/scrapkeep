@@ -41755,6 +41755,895 @@
    }
   },
   {
+   "id": "w2_block_a",
+   "path": "res://assets/models/rubble/w2_block_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_04",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp volcanic basalt/cinder block, textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w2_block_a_lod1",
+   "path": "res://assets/models/rubble/w2_block_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_04",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp volcanic basalt/cinder block, textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_block_a_lod2",
+   "path": "res://assets/models/rubble/w2_block_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_04",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp volcanic basalt/cinder block, textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_block_a_solid",
+   "path": "res://assets/models/rubble/w2_block_a_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_04",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w2_block_a (within 0.2 m of LOD0). W2 sharp volcanic basalt/cinder block, textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_block_b",
+   "path": "res://assets/models/rubble/w2_block_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp volcanic basalt/cinder block, textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w2_block_b_lod1",
+   "path": "res://assets/models/rubble/w2_block_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp volcanic basalt/cinder block, textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_block_b_lod2",
+   "path": "res://assets/models/rubble/w2_block_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp volcanic basalt/cinder block, textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_block_b_solid",
+   "path": "res://assets/models/rubble/w2_block_b_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w2_block_b (within 0.2 m of LOD0). W2 sharp volcanic basalt/cinder block, textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_block_c",
+   "path": "res://assets/models/rubble/w2_block_c.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp volcanic basalt/cinder block, textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w2_block_c_lod1",
+   "path": "res://assets/models/rubble/w2_block_c_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp volcanic basalt/cinder block, textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_block_c_lod2",
+   "path": "res://assets/models/rubble/w2_block_c_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp volcanic basalt/cinder block, textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_block_c_solid",
+   "path": "res://assets/models/rubble/w2_block_c_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w2_block_c (within 0.2 m of LOD0). W2 sharp volcanic basalt/cinder block, textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_column_a",
+   "path": "res://assets/models/rubble/w2_column_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 irregular 6-sided basalt columns, upright cluster of five (procedural columnar jointing), textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w2_column_a_lod1",
+   "path": "res://assets/models/rubble/w2_column_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 irregular 6-sided basalt columns, upright cluster of five (procedural columnar jointing), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_column_a_lod2",
+   "path": "res://assets/models/rubble/w2_column_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 irregular 6-sided basalt columns, upright cluster of five (procedural columnar jointing), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_column_a_solid",
+   "path": "res://assets/models/rubble/w2_column_a_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w2_column_a (within 0.2 m of LOD0). W2 irregular 6-sided basalt columns, upright cluster of five (procedural columnar jointing), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_column_b",
+   "path": "res://assets/models/rubble/w2_column_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 irregular 6-sided fallen basalt columns pair (procedural columnar jointing), textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w2_column_b_lod1",
+   "path": "res://assets/models/rubble/w2_column_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 irregular 6-sided fallen basalt columns pair (procedural columnar jointing), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_column_b_lod2",
+   "path": "res://assets/models/rubble/w2_column_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 irregular 6-sided fallen basalt columns pair (procedural columnar jointing), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_column_b_solid",
+   "path": "res://assets/models/rubble/w2_column_b_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w2_column_b (within 0.2 m of LOD0). W2 irregular 6-sided fallen basalt columns pair (procedural columnar jointing), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_column_c",
+   "path": "res://assets/models/rubble/w2_column_c.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 irregular 6-sided snapped basalt stubs (procedural columnar jointing), textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w2_column_c_lod1",
+   "path": "res://assets/models/rubble/w2_column_c_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 irregular 6-sided snapped basalt stubs (procedural columnar jointing), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_column_c_lod2",
+   "path": "res://assets/models/rubble/w2_column_c_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 irregular 6-sided snapped basalt stubs (procedural columnar jointing), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_column_c_solid",
+   "path": "res://assets/models/rubble/w2_column_c_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w2_column_c (within 0.2 m of LOD0). W2 irregular 6-sided snapped basalt stubs (procedural columnar jointing), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_column_d",
+   "path": "res://assets/models/rubble/w2_column_d.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 irregular 6-sided long fractured basalt column (5.8 m, procedural columnar jointing), textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w2_column_d_lod1",
+   "path": "res://assets/models/rubble/w2_column_d_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 irregular 6-sided long fractured basalt column (5.8 m, procedural columnar jointing), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_column_d_lod2",
+   "path": "res://assets/models/rubble/w2_column_d_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 irregular 6-sided long fractured basalt column (5.8 m, procedural columnar jointing), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_column_d_solid",
+   "path": "res://assets/models/rubble/w2_column_d_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "authored procedural (CC0 project source)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w2_column_d (within 0.2 m of LOD0). W2 irregular 6-sided long fractured basalt column (5.8 m, procedural columnar jointing), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_scree_a",
+   "path": "res://assets/models/rubble/w2_scree_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_rocks_01, namaqualand_stones_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp basalt/cinder scree heap (6x4 m, 76 shards, no solid), textureless world_rock."
+   },
+   "exception": {
+    "tris": 5100,
+    "verts": 15300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 5000 tris per brief (single draw)."
+  },
+  {
+   "id": "w2_scree_a_lod1",
+   "path": "res://assets/models/rubble/w2_scree_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_rocks_01, namaqualand_stones_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp basalt/cinder scree heap (6x4 m, 76 shards, no solid), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_scree_a_lod2",
+   "path": "res://assets/models/rubble/w2_scree_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_rocks_01, namaqualand_stones_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp basalt/cinder scree heap (6x4 m, 76 shards, no solid), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_scree_b",
+   "path": "res://assets/models/rubble/w2_scree_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_rocks_01, namaqualand_stones_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp basalt/cinder scree heap (8x5 m, 98 shards, no solid), textureless world_rock."
+   },
+   "exception": {
+    "tris": 5100,
+    "verts": 15300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 5000 tris per brief (single draw)."
+  },
+  {
+   "id": "w2_scree_b_lod1",
+   "path": "res://assets/models/rubble/w2_scree_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_rocks_01, namaqualand_stones_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp basalt/cinder scree heap (8x5 m, 98 shards, no solid), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_scree_b_lod2",
+   "path": "res://assets/models/rubble/w2_scree_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_rocks_01, namaqualand_stones_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp basalt/cinder scree heap (8x5 m, 98 shards, no solid), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_scree_c",
+   "path": "res://assets/models/rubble/w2_scree_c.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_rocks_01, namaqualand_stones_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp basalt/cinder scree heap (10x6 m, 120 shards, no solid), textureless world_rock."
+   },
+   "exception": {
+    "tris": 5100,
+    "verts": 15300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 5000 tris per brief (single draw)."
+  },
+  {
+   "id": "w2_scree_c_lod1",
+   "path": "res://assets/models/rubble/w2_scree_c_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_rocks_01, namaqualand_stones_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp basalt/cinder scree heap (10x6 m, 120 shards, no solid), textureless world_rock."
+   }
+  },
+  {
+   "id": "w2_scree_c_lod2",
+   "path": "res://assets/models/rubble/w2_scree_c_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_rocks_01, namaqualand_stones_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W2 sharp basalt/cinder scree heap (10x6 m, 120 shards, no solid), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_cap_a",
+   "path": "res://assets/models/rubble/w3_cap_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_05, namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 balanced cap rock on narrow neck (4.5 m), textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w3_cap_a_lod1",
+   "path": "res://assets/models/rubble/w3_cap_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_05, namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 balanced cap rock on narrow neck (4.5 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_cap_a_lod2",
+   "path": "res://assets/models/rubble/w3_cap_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_05, namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 balanced cap rock on narrow neck (4.5 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_cap_a_solid",
+   "path": "res://assets/models/rubble/w3_cap_a_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_05, namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w3_cap_a (within 0.2 m of LOD0). W3 balanced cap rock on narrow neck (4.5 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_cap_b",
+   "path": "res://assets/models/rubble/w3_cap_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 balanced cap rock on narrow neck (6.1 m), textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w3_cap_b_lod1",
+   "path": "res://assets/models/rubble/w3_cap_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 balanced cap rock on narrow neck (6.1 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_cap_b_lod2",
+   "path": "res://assets/models/rubble/w3_cap_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 balanced cap rock on narrow neck (6.1 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_cap_b_solid",
+   "path": "res://assets/models/rubble/w3_cap_b_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w3_cap_b (within 0.2 m of LOD0). W3 balanced cap rock on narrow neck (6.1 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_slab_a",
+   "path": "res://assets/models/rubble/w3_slab_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_05, namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 pale wind-worn slabs lying like books (2.8 m), textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w3_slab_a_lod1",
+   "path": "res://assets/models/rubble/w3_slab_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_05, namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 pale wind-worn slabs lying like books (2.8 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_slab_a_lod2",
+   "path": "res://assets/models/rubble/w3_slab_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_05, namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 pale wind-worn slabs lying like books (2.8 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_slab_a_solid",
+   "path": "res://assets/models/rubble/w3_slab_a_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_05, namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w3_slab_a (within 0.2 m of LOD0). W3 pale wind-worn slabs lying like books (2.8 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_slab_b",
+   "path": "res://assets/models/rubble/w3_slab_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: boulder_01, namaqualand_boulder_04, namaqualand_boulder_06",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 pale wind-worn slabs lying like books (4.0 m), textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w3_slab_b_lod1",
+   "path": "res://assets/models/rubble/w3_slab_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: boulder_01, namaqualand_boulder_04, namaqualand_boulder_06",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 pale wind-worn slabs lying like books (4.0 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_slab_b_lod2",
+   "path": "res://assets/models/rubble/w3_slab_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: boulder_01, namaqualand_boulder_04, namaqualand_boulder_06",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 pale wind-worn slabs lying like books (4.0 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_slab_b_solid",
+   "path": "res://assets/models/rubble/w3_slab_b_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: boulder_01, namaqualand_boulder_04, namaqualand_boulder_06",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w3_slab_b (within 0.2 m of LOD0). W3 pale wind-worn slabs lying like books (4.0 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_slab_c",
+   "path": "res://assets/models/rubble/w3_slab_c.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 pale wind-worn slabs lying like books (4.9 m), textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w3_slab_c_lod1",
+   "path": "res://assets/models/rubble/w3_slab_c_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 pale wind-worn slabs lying like books (4.9 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_slab_c_lod2",
+   "path": "res://assets/models/rubble/w3_slab_c_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 pale wind-worn slabs lying like books (4.9 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_slab_c_solid",
+   "path": "res://assets/models/rubble/w3_slab_c_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w3_slab_c (within 0.2 m of LOD0). W3 pale wind-worn slabs lying like books (4.9 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_slab_d",
+   "path": "res://assets/models/rubble/w3_slab_d.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_04, boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 pale wind-worn slabs lying like books (3.3 m), textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w3_slab_d_lod1",
+   "path": "res://assets/models/rubble/w3_slab_d_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_04, boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 pale wind-worn slabs lying like books (3.3 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_slab_d_lod2",
+   "path": "res://assets/models/rubble/w3_slab_d_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_04, boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W3 pale wind-worn slabs lying like books (3.3 m), textureless world_rock."
+   }
+  },
+  {
+   "id": "w3_slab_d_solid",
+   "path": "res://assets/models/rubble/w3_slab_d_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w2_w3_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_04, boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w3_slab_d (within 0.2 m of LOD0). W3 pale wind-worn slabs lying like books (3.3 m), textureless world_rock."
+   }
+  },
+  {
    "class": "prop",
    "id": "scrap_crate",
    "loader": "asset-forge pipeline proof; not game content",
@@ -54551,7 +55440,44 @@
   "w2_basalt_hex_albedo.png",
   "w2_basalt_hex_normal.png",
   "w2_basalt_hex_roughness.png",
+  "w2_block_a",
+  "w2_block_a_lod1",
+  "w2_block_a_lod2",
+  "w2_block_a_solid",
+  "w2_block_b",
+  "w2_block_b_lod1",
+  "w2_block_b_lod2",
+  "w2_block_b_solid",
+  "w2_block_c",
+  "w2_block_c_lod1",
+  "w2_block_c_lod2",
+  "w2_block_c_solid",
+  "w2_column_a",
+  "w2_column_a_lod1",
+  "w2_column_a_lod2",
+  "w2_column_a_solid",
+  "w2_column_b",
+  "w2_column_b_lod1",
+  "w2_column_b_lod2",
+  "w2_column_b_solid",
+  "w2_column_c",
+  "w2_column_c_lod1",
+  "w2_column_c_lod2",
+  "w2_column_c_solid",
+  "w2_column_d",
+  "w2_column_d_lod1",
+  "w2_column_d_lod2",
+  "w2_column_d_solid",
   "w2_dig_bore_thumper",
+  "w2_scree_a",
+  "w2_scree_a_lod1",
+  "w2_scree_a_lod2",
+  "w2_scree_b",
+  "w2_scree_b_lod1",
+  "w2_scree_b_lod2",
+  "w2_scree_c",
+  "w2_scree_c_lod1",
+  "w2_scree_c_lod2",
   "w2_timber_beam_albedo.png",
   "w2_timber_beam_normal.png",
   "w2_timber_beam_roughness.png",
@@ -54567,10 +55493,34 @@
   "w3_ash_spar_albedo.png",
   "w3_ash_spar_normal.png",
   "w3_ash_spar_roughness.png",
+  "w3_cap_a",
+  "w3_cap_a_lod1",
+  "w3_cap_a_lod2",
+  "w3_cap_a_solid",
+  "w3_cap_b",
+  "w3_cap_b_lod1",
+  "w3_cap_b_lod2",
+  "w3_cap_b_solid",
   "w3_cast_bronze_albedo.png",
   "w3_cast_bronze_normal.png",
   "w3_cast_bronze_roughness.png",
   "w3_highdraft_wind_pylon",
+  "w3_slab_a",
+  "w3_slab_a_lod1",
+  "w3_slab_a_lod2",
+  "w3_slab_a_solid",
+  "w3_slab_b",
+  "w3_slab_b_lod1",
+  "w3_slab_b_lod2",
+  "w3_slab_b_solid",
+  "w3_slab_c",
+  "w3_slab_c_lod1",
+  "w3_slab_c_lod2",
+  "w3_slab_c_solid",
+  "w3_slab_d",
+  "w3_slab_d_lod1",
+  "w3_slab_d_lod2",
+  "w3_slab_d_solid",
   "w3_tarred_rope_albedo.png",
   "w3_tarred_rope_normal.png",
   "w3_tarred_rope_roughness.png",
