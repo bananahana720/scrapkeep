@@ -115,6 +115,7 @@ var gate: Gate
 var fence: Fence
 var horizon: Horizon
 var _to_build: Array[Callable] = []
+var _read: Array[Resource] = []
 var _flames: Array[Light3D] = []
 var _spawn := Vector3.ZERO
 var _crew := {}
@@ -592,7 +593,9 @@ func build_a_little() -> bool:
 		land = Ground.new()
 		root.add_child(land)
 		yard = Yard.new()
-		_to_build = land.pieces(HUB_ORIGIN, WorldLook.CAMP.last_sun, WorldSurface.new())
+		for path: String in WorldSurface.files(Ground.ID) + Ground.files() + Yard.files():
+			_to_build.append(_read_in.bind(path))
+		_to_build.append_array(land.pieces(HUB_ORIGIN, WorldLook.CAMP.last_sun, WorldSurface.new()))
 		_to_build.append_array(yard.pieces(root, land))
 		_to_build.append(_furnish)
 		for feature in FEATURES:
@@ -603,8 +606,14 @@ func build_a_little() -> bool:
 			var lane := root.get_node_or_null("CampSkee")
 			if lane != null:
 				lane.scored.connect(_on_ring)
+			_read.clear()
 			built = true
 	return built
+
+
+# One file off the disk in a frame of its own, and kept until what is made of it stands.
+func _read_in(path: String) -> void:
+	_read.append(load(path))
 
 
 func _furnish() -> void:

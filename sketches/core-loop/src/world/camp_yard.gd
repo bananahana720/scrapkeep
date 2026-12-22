@@ -29,7 +29,6 @@ const RINGS := {"ring_30": [0.0, -0.6, 2.6], "ring_50": [-1.85, 4.2, 1.85], "rin
 const FLAMES := Vector3(2.1, 1.05, 2.7)
 
 var root: Node3D
-var flora: Node3D
 var ground
 var places := {}
 var bulbs: Array[Vector3] = []
@@ -45,14 +44,30 @@ func pieces(under: Node3D, land) -> Array[Callable]:
 	root = under
 	ground = land
 	var out: Array[Callable] = [_gate, _table, _fire, _wagon, _lockers, _moss, _generator, _music, _radio, _trophies, _book, _board, _pen, _lane, _slab, _stools, _bulb_string,
-		_grow, _leaves]
+		_leaves]
+	for key: String in Kit.MATERIALS:
+		out.push_front(Kit.material.bind(key))
 	out.append_array(Scrap.pieces(root, ground))
+	var stands := {}
+	for stand: Array in Layout.TREES + JSON.parse_string(FileAccess.get_file_as_string(BRUSH)):
+		stands.get_or_add(stand[0], []).append(stand)
+	for kind: String in stands:
+		out.append(_grow.bind(stands[kind]))
 	return out
 
 
-func _grow() -> void:
-	var brush: Array = JSON.parse_string(FileAccess.get_file_as_string(BRUSH))
-	flora = Flora.build(root, Layout.TREES + brush, func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, ground.height(x, z) + lift, z))
+# The files the plants are made of, for whoever reads them in beforehand.
+static func files() -> Array[String]:
+	var out: Array[String] = []
+	for stand: Array in Layout.TREES + JSON.parse_string(FileAccess.get_file_as_string(BRUSH)):
+		var model: String = Flora.Rows.SPECIES[stand[0]].model
+		if model not in out:
+			out.append(model)
+	return out
+
+
+func _grow(stands: Array) -> void:
+	var flora := Flora.build(root, stands, func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, ground.height(x, z) + lift, z))
 	flora.shade(Vector3(0.62, 0.52, 0.55), Vector3(0.74, 0.58, 0.46))
 	flora.hold_detail(2.4)
 

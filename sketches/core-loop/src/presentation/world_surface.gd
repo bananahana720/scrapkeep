@@ -83,6 +83,11 @@ static func rock_material(id: String) -> ShaderMaterial:
 	return rock
 
 
+# What load_park reads, for whoever reads it in beforehand.
+static func files(id: String) -> Array[String]:
+	return [STACK % [PARKS[id].stack, "ah"], STACK % [PARKS[id].stack, "nr"]]
+
+
 func load_park(id: String, rows: Array) -> void:
 	_row = PARKS.get(id, {})
 	if _row.is_empty() or not ResourceLoader.exists(STACK % [_row.stack, "ah"]):

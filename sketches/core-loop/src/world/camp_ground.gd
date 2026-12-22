@@ -31,6 +31,14 @@ func pieces(home: Vector3, last_sun: Dictionary, paints) -> Array[Callable]:
 	return [_make_solid, surface.load_park.bind(ID, []), _lay_ground, _hang_cliffs, _strew_stones]
 
 
+# The files the land is made of, for whoever reads them in beforehand.
+static func files() -> Array[String]:
+	var out: Array[String] = [MODEL, DIR + "marks.png"]
+	for model: String in Rubble.MODELS["w1"] + Rubble.SMALL:
+		out.append(Rubble.KIT % model)
+	return out
+
+
 func _lay_ground() -> void:
 	var ground := _paint("camp_ground.gdshader")
 	ground.set_shader_parameter("marks", load(DIR + "marks.png"))
