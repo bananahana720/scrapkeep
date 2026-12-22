@@ -18,7 +18,6 @@ var _spot := Vector3.ZERO
 func _initialize() -> void:
 	root.size = Vector2i(1280, 720)
 	_sides()
-	_heaviest()
 	_run.call_deferred()
 
 
@@ -53,6 +52,7 @@ func _heaviest() -> void:
 
 
 func _run() -> void:
+	_heaviest()
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -89,8 +89,23 @@ func _run() -> void:
 	scrape.step(1.0, cam, _spot)
 	await _blow(foe, float(_game.ctx.tuning.f("cruise")) + 4.0, left * -4.0)
 	_t.check("a blow that glances off a fast ball shows nothing", not scrape.shown() and not foe.strike_flashing())
+	await _boss_blow(scrape, cam)
 	_game.free()
 	quit(_t.verdict())
+
+
+# A boss has a hull of its own and no pack machine's light.
+func _boss_blow(scrape, cam: Camera3D) -> void:
+	Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
+	for i in 30:
+		await physics_frame
+	scrape.step(1.0, cam, _game.player.shown_position())
+	while not _game.run.big_hit_open():
+		await physics_frame
+	var ship = _game.boss.ship
+	_t.check("(premise) the boss is dark and nothing shows", not ship.strike_flashing() and not scrape.shown())
+	_t.check("a boss's blow lands", _game.run.big_hit("brindle_test"))
+	_t.check("it shows on the ball and keeps the boss lit", scrape.shown() and ship.strike_flashing())
 
 
 func _blow(foe: Node3D, speed: float, shove: Vector3) -> void:

@@ -95,11 +95,11 @@ var death_save_hook := Callable()
 var death_save_spent := false
 var defend_hook := Callable()
 var ride_hook := Callable()
-# The road out of a cleared stage, where nothing hurts, and how hard and from
-# where the fight in front of the ball hits. Flow answers all three.
+# The road out of a cleared stage, where nothing hurts, how hard the
+# fight in front of the ball hits, and which machine it is. Flow answers all three.
 var ride_out_hook := Callable()
 var fight_scale_hook := Callable()
-var fight_at_hook := Callable()
+var fight_body_hook := Callable()
 var taken_hook := Callable()
 var _wear_accum := 0.0
 var metrics := {}
@@ -759,7 +759,8 @@ func claim_big_hit() -> bool:
 func big_hit(source: String, harder := 1.0) -> bool:
 	if harder <= 0.0 or not claim_big_hit():
 		return false
-	damage(marked(harder), source, {"marked": true, "from": fight_at_hook.call() if fight_at_hook.is_valid() else Vector3.INF})
+	var by = fight_body_hook.call() if fight_body_hook.is_valid() else null
+	damage(marked(harder), source, {"marked": true, "by": by, "from": by.global_position if by != null else Vector3.INF})
 	return true
 
 
@@ -809,7 +810,7 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 	var left := 0.0 if deflected else amount * (1.0 - share)
 	since_damage = 0.0
 	if left <= 0.0:
-		_tell(amount, source, blow)
+		_tell(amount, source, blow.merged({"side": Vector3.INF}, true))
 		_try_escape_window()
 		events.player_hit.emit(amount, source)
 		return

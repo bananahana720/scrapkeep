@@ -124,7 +124,7 @@ func bind_gameplay(ctx_ref, beacon_ref) -> void:
 		classes = ClassDef.all()
 	ctx.run.ride_out_hook = calm
 	ctx.run.fight_scale_hook = func() -> float: return hit_scale()
-	ctx.run.fight_at_hook = func() -> Vector3: return fight_at()
+	ctx.run.fight_body_hook = fight_body
 	if start_card == null:
 		var layer := CanvasLayer.new()
 		layer.layer = 5
@@ -1009,17 +1009,17 @@ func hit_scale() -> float:
 	return float(row.get("big_hit", 1.0))
 
 
-# Where the machine the ball is fighting stands: the side a blow with no body of
-# its own comes from.
-func fight_at() -> Vector3:
+# The machine the ball is fighting, null while there is none: a blow with no body of its own comes
+# from there.
+func fight_body() -> Node3D:
 	var fight = _boss_body() if state == BOSS else warden
 	if not is_instance_valid(fight):
-		return Vector3.INF
+		return null
 	for part in ["ship", "warden"]:
 		var body = fight.get(part)
 		if body is Node3D and is_instance_valid(body):
-			return body.global_position
-	return fight.global_position if fight is Node3D else Vector3.INF
+			return body
+	return fight as Node3D
 
 
 func _boss_body() -> Object:

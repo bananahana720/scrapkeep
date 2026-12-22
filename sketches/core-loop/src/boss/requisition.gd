@@ -922,6 +922,11 @@ func trigger_strike_flash(color := Palette.HAZARD, duration := 0.22) -> void:
 	_apply_strike_flash(1.0)
 
 
+# Its blow cost the ball something: the red light stays, so the eye finds who it was.
+func hold_strike_light(seconds: float) -> void:
+	trigger_strike_flash(Palette.HAZARD, seconds)
+
+
 func strike_flashing() -> bool:
 	return _strike_flash_left > 0.0
 
