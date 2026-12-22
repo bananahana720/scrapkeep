@@ -18,6 +18,7 @@ const SLOT_MODES := {
 	"mn_sign_plate": 7,
 	"mn_sign_bar": 8,
 	"hall_ashlar_bank": 9,
+	"hall_rib_iron": 10,
 }
 
 static var _cache := {}
@@ -41,6 +42,7 @@ static func material_for(slot: String, tint := Color.WHITE) -> Material:
 		sm.set_shader_parameter("slot_mode", int(SLOT_MODES[slot]))
 		sm.set_shader_parameter("tint", tint)
 		sm.set_shader_parameter("dim_factor", 1.0)
+		sm.set_shader_parameter("chase_cut_max_dist", CHASE_CUT_MAX_DIST)
 		mat = sm
 	elif slot == "lamp_glass":
 		# Off state = dull dark red glass, zero shine. Fight code raises emission to #ff3420 only during attacks.
@@ -86,17 +88,15 @@ static func material_for(slot: String, tint := Color.WHITE) -> Material:
 	return mat
 
 
+const CHASE_CUT_MAX_DIST := 16.0
+
+
+static func cut_allowed(eye_pos: Vector3, ball_pos: Vector3, ball_radius: float, max_dist := CHASE_CUT_MAX_DIST) -> bool:
+	return ball_radius > 0.0 and eye_pos.distance_to(ball_pos) < max_dist
+
+
 static func solid_material_for(slot: String, tint := Color.WHITE) -> Material:
-	var key := "solid:%s:%s" % [slot, tint.to_html(true)]
-	if _cache.has(key):
-		return _cache[key]
-	var base := material_for(slot, tint)
-	if base is ShaderMaterial:
-		var solid := base.duplicate() as ShaderMaterial
-		solid.set_shader_parameter("allow_chase_cut", false)
-		_cache[key] = solid
-		return solid
-	return base
+	return material_for(slot, tint)
 
 
 static func dress(root: Node, cuff_tint := Color.WHITE) -> void:

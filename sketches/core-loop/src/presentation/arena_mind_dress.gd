@@ -313,20 +313,28 @@ func _build_outer_case(rim: Vector2) -> void:
 	var view := MeshInstance3D.new()
 	view.name = "OuterCase"
 	view.mesh = st.commit()
-	view.material_override = MindSurfaces.solid_material_for("hall_ashlar_bank")
+	view.material_override = MindSurfaces.material_for("hall_ashlar_bank")
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(view)
 
 
-# Twelve flush riveted iron ribs curving up the pale ashlar clock-case bank, one at every hour.
+# Twelve 3D riveted grey-brown iron buttress ribs (0.36 m proud, casting shadows) curving up the ashlar bank,
+# with raised rivet rows and bolted iron foot shoes seated cleanly on the dry floor at every hour.
 func _build_hour_ribs() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var steps := 12
+	var proud := 0.36
 	for hour in BELL_COUNT:
 		var ang := TAU * hour / float(BELL_COUNT)
 		var out := Vector3(-sin(ang), 0.0, cos(ang))
 		var tan_v := Vector3(cos(ang), 0.0, sin(ang))
+		# Bolted iron foot shoe resting on the dry dial floor at r=35.55..36.25
+		var foot_c := out * (BANK_R - 0.12) + Vector3.UP * 0.16
+		_add_box(st, foot_c, tan_v, out, Vector3(1.26, 0.28, 0.90))
+		for sgn_x: float in [-0.46, 0.46]:
+			for sgn_z: float in [-0.28, 0.28]:
+				_add_box(st, foot_c + tan_v * sgn_x + out * sgn_z + Vector3.UP * 0.16, tan_v, out, Vector3(0.11, 0.08, 0.11))
 		for j in steps:
 			var t0 := PI * 0.5 * float(j) / float(steps)
 			var t1 := PI * 0.5 * float(j + 1) / float(steps)
@@ -336,20 +344,33 @@ func _build_hour_ribs() -> void:
 			var r1 := BANK_R + BANK_TURN_R * sin(t1)
 			var y1 := BANK_TURN_R * (1.0 - cos(t1))
 			var n1 := (-out * sin(t1) + Vector3.UP * cos(t1)).normalized()
-			var lift := 0.024 # strictly under 3 cm so a 30 m/s ball never snags visually!
-			var p00 := out * r0 + Vector3.UP * y0 + n0 * lift - tan_v * RIB_HALF_W
-			var p01 := out * r0 + Vector3.UP * y0 + n0 * lift + tan_v * RIB_HALF_W
-			var p10 := out * r1 + Vector3.UP * y1 + n1 * lift - tan_v * RIB_HALF_W
-			var p11 := out * r1 + Vector3.UP * y1 + n1 * lift + tan_v * RIB_HALF_W
-			for v: Vector3 in [p00, p11, p10, p00, p01, p11]:
-				st.set_normal((n0 + n1).normalized())
-				st.set_uv(Vector2(v.dot(tan_v) * 0.5, float(j) * 0.5))
-				st.add_vertex(v)
+			var back0 := out * r0 + Vector3.UP * y0
+			var back1 := out * r1 + Vector3.UP * y1
+			var front0 := back0 + n0 * proud
+			var front1 := back1 + n1 * proud
+			var hw := RIB_HALF_W
+			var f00 := front0 - tan_v * hw
+			var f01 := front0 + tan_v * hw
+			var f10 := front1 - tan_v * hw
+			var f11 := front1 + tan_v * hw
+			var b00 := back0 - tan_v * hw
+			var b01 := back0 + tan_v * hw
+			var b10 := back1 - tan_v * hw
+			var b11 := back1 + tan_v * hw
+			var n_front := (n0 + n1).normalized()
+			# Front face (inward toward clock) + both side cheeks (throw & catch real shadows!)
+			_add_quad(st, f00, f01, f11, f10, n_front)
+			_add_quad(st, f00, f10, b10, b00, -tan_v)
+			_add_quad(st, b01, b11, f11, f01, tan_v)
+			# Pair of raised rivet heads on each segment near the front face edges
+			var rm := (front0 + front1) * 0.5
+			for sgn: float in [-0.30, 0.30]:
+				_add_box(st, rm + tan_v * sgn + n_front * 0.03, tan_v, n_front, Vector3(0.08, 0.08, 0.06))
 	var view := MeshInstance3D.new()
 	view.name = "HourRibs"
 	view.mesh = st.commit()
-	view.material_override = MindSurfaces.material_for("mn_oiled_iron")
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.material_override = MindSurfaces.material_for("hall_rib_iron")
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(view)
 
 
@@ -446,7 +467,7 @@ func _build_rock_collar(rim: Vector2) -> void:
 	var view := MeshInstance3D.new()
 	view.name = "RockCollar"
 	view.mesh = st.commit()
-	view.material_override = MindSurfaces.solid_material_for("hall_ashlar_bank")
+	view.material_override = MindSurfaces.material_for("hall_ashlar_bank")
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(view)
 

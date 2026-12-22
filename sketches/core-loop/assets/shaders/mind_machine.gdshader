@@ -25,7 +25,7 @@ uniform sampler2DArray mind_nr : filter_linear_mipmap_anisotropic, repeat_enable
 uniform int slot_mode = 0;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float dim_factor = 1.0;
-uniform bool allow_chase_cut = true;
+uniform float chase_cut_max_dist = 16.0;
 
 varying vec3 v_col;
 varying vec3 v_local;
@@ -46,7 +46,12 @@ void vertex() {
 }
 
 void fragment() {
-	if (allow_chase_cut && !IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
+	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
+		vec3 _cb = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+		if (length(_cb) < chase_cut_max_dist && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+			discard;
+		}
+	}
 
 	float edge = clamp(v_col.r, 0.0, 1.0);
 	float wet_rust = clamp(v_col.g, 0.0, 1.0);
@@ -184,6 +189,17 @@ void fragment() {
 		rough = clamp(st_nr.a * 0.92, 0.68, 0.94);
 		n_map = st_nr.rgb;
 		n_depth = 0.52;
+	} else if (slot_mode == 10) {
+		// Weathered grey-brown structural iron for hall hour ribs (reads like sunlit bell gallows, never flat black tape!).
+		vec4 plate = texture(mind_ah, vec3(UV * 1.1, 1.0));
+		vec4 nr = texture(mind_nr, vec3(UV * 1.1, 1.0));
+		vec4 rust = texture(mind_ah, vec3(UV * 0.8, 2.0));
+		vec3 base_iron = mix(vec3(0.145, 0.128, 0.114), plate.rgb * vec3(0.56, 0.50, 0.44), 0.45);
+		albedo = mix(base_iron, rust.rgb * vec3(0.36, 0.25, 0.19), clamp(rust.a * 0.28, 0.0, 0.35));
+		metal = 0.58;
+		rough = clamp(nr.a * 0.72, 0.44, 0.68);
+		n_map = nr.rgb;
+		n_depth = 0.24;
 	}
 
 	ALBEDO = albedo;
