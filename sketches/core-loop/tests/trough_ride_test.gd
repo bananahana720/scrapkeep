@@ -89,6 +89,11 @@ func _push() -> void:
 				push.length() < 0.01 or push.normalized().dot(along) > 0.999, str(push))
 			var against := EventDirector.never_brake(ride.push(_at(ride, d), -along * 10.0), -along * 10.0)
 			t.check("(b) rolling the wrong way it never brakes", against.dot(-along) >= -0.01, str(against))
+	var beside := ride.trough.on_wall(405.0, ride.trough.lean(405.0) + deg_to_rad(40.0))
+	var on := ride.trough.on_wall(405.0, ride.trough.lean(405.0))
+	t.check("(b) at the front the fast water pushes at least five times harder than the water beside it",
+		ride.push(on, Vector3.ZERO).length() > 5.0 * ride.push(beside, Vector3.ZERO).length(),
+		"%.1f and %.1f" % [ride.push(on, Vector3.ZERO).length(), ride.push(beside, Vector3.ZERO).length()])
 	t.eq("(b) no push over the cap", ride.push(_at(ride, 405.0), ride.line().tangent(405.0) * 41.0), Vector3.ZERO)
 	t.eq("(b) no push well ahead of the water", ride.push(_at(ride, 420.0), Vector3.ZERO), Vector3.ZERO)
 	t.check("(c) a stopped ball in the water is carried", ride.push(_at(ride, 350.0), Vector3.ZERO).length() > 5.0)
