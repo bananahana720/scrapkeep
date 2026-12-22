@@ -131,5 +131,5 @@ func _lit(light: GeometryInstance3D, canyon: Canyon, ball: Vector3) -> bool:
 	var floor_y := lerpf(posts[i], posts[i + 1], along - i)
 	var rise := (canyon.height(ball.x + 0.5, ball.z) - canyon.height(ball.x - 0.5, ball.z))
 	var upright := 1.0 / sqrt(1.0 + rise * rise)
-	var climb: Vector2 = GroundLight.shared_material().get_shader_parameter("climb")
+	var climb: Vector3 = GroundLight.shared_material().get_shader_parameter("climb")
 	return not (upright < climb.y and surface - floor_y > climb.x)
