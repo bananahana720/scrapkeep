@@ -11,6 +11,7 @@ const RunLog := preload("res://src/core/run_log.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 var _t := T.new("ending_sequence_test")
 var _game
@@ -87,6 +88,7 @@ func _run() -> void:
 	var crew_visible := [true, true, true]
 	var camera_moves := [false, false, false]
 	var supper_seen := false
+	var opened := false
 	var worlds_hidden := true
 	var ball_left := false
 	var supper_path := []
@@ -117,7 +119,14 @@ func _run() -> void:
 			ball_left = not seq.shell.visible
 			supper_path.append(seq.camera.position)
 		await process_frame
+		# The fights publish where the ball is every frame; in a picture that would cut a hole.
+		opened = opened or (is_instance_valid(seq) and seq.active and EnemyModelKit.ball_silhouette().w > 0.0)
 	Engine.time_scale = 1.0
+	await process_frame
+	await process_frame
+	_t.check("nothing is cut away round the game's ball while the pictures are up", not opened)
+	_t.check("the see-through comes back when they end", EnemyModelKit.ball_silhouette().w > 0.0,
+		str(EnemyModelKit.ball_silhouette()))
 	_t.check("supper shows under the credits", supper_seen)
 	_t.check("supper replaces the pictures", worlds_hidden)
 	_t.check("the runner has left the ball for the table", ball_left)

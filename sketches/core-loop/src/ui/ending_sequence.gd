@@ -12,6 +12,7 @@ const QUIET_GUN_PATH := "res://src/presentation/quiet_gun.gd"
 const EndingStage := preload("res://src/presentation/ending_stage.gd")
 const RescueSite := preload("res://src/world/rescue_site.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const MusicCredit := preload("res://src/presentation/music_credit.gd")
 
@@ -94,6 +95,7 @@ func start(game_ref, lap_stats := {}, prelude_only := false) -> void:
 		skip_hint.setup(SUPPER_HINT)
 	prepare_usec = Time.get_ticks_usec() - began
 	active = true
+	EnemyModelKit.hold_silhouette(true)
 	_credits_source = credits_text(lap)
 	_credits_pages = _build_credits_pages(_credits_source)
 	_credits.text = _credits_source
@@ -587,7 +589,13 @@ func _notification(what: int) -> void:
 		viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if active and visible else SubViewport.UPDATE_DISABLED
 
 
+func _exit_tree() -> void:
+	if active:
+		EnemyModelKit.hold_silhouette(false)
+
+
 func cancel() -> void:
+	_exit_tree()
 	active = false
 	visible = false
 	if viewport != null:
