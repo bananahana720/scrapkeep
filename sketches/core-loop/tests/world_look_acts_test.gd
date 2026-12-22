@@ -1,7 +1,7 @@
 extends SceneTree
 
 # World 1's three acts of light and the 2010 finish (W46-03; WORLD1-DEMO-CATALYST.md C1, ruling ei).
-#   - The dam (dawn), the flume (morning) and the Slag Bowl (noon's sun, its own gold light) are three looks, not one: every pair's
+#   - The dam (dawn), the flume (morning) and the Slag Bowl (its own low sun, warm light and cool shade) are three looks, not one: every pair's
 #     light colours (sun, ambient, fog lean, sky zenith, horizon and glow) sit ACT_MIN_DE or more apart, mean CIE76.
 #   - The colour law: HAZARD is for live danger only, so no colour in any act's row sits within HAZARD_MIN_DE of it.
 #   - Fleet paint takes the bone edge and rim layer, which glows a cool sky tint in shade; a casting (edge 0 bake, wear 0.5 everywhere) gets no bone;
@@ -69,7 +69,7 @@ const FLUME_ROWS := [
 	{"id": "trestle", "name": "Trestle Span", "rect": [-780, -280, 1300, 500], "grade": "flume_trestle"},
 	{"id": "headhouse", "name": "Headhouse Overlook", "rect": [-780, 220, 1300, 560], "grade": "flume_headhouse"},
 ]
-const EXPECTED_CHECKS := 90
+const EXPECTED_CHECKS := 91
 
 var _t := T.new("world_look_acts_test")
 
@@ -155,14 +155,17 @@ func _acts() -> void:
 	planted.grade.glow = Palette.HAZARD
 	_t.check("planted: a glow set to HAZARD fails the colour law", nearest_hazard(planted) < HAZARD_MIN_DE)
 	var over: Dictionary = WorldLook.DAYLIT_ARENAS.brindle.over
-	_t.check("the bowl's gold is its own arena row over noon's sun: its smoke, ambient and sky are its own, its sun angle noon's",
+	_t.check("the bowl's light is its own arena row over noon: its smoke, ambient, sky and sun angle are its own",
 		looks.bowl.fog.color == over.fog.color and looks.bowl.ambient == over.ambient and looks.bowl.grade.horizon == over.grade.horizon
-		and looks.bowl.ambient != WorldLook.TIME_ROWS.noon.ambient and looks.bowl.sun_rotation == WorldLook.TIME_ROWS.noon.sun_rotation)
+		and looks.bowl.ambient != WorldLook.TIME_ROWS.noon.ambient and looks.bowl.sun_rotation == over.sun_rotation
+		and looks.bowl.sun_rotation != WorldLook.TIME_ROWS.noon.sun_rotation)
+	_t.check("the bowl's open shade is cool: its ambient leans blue over green over red", (looks.bowl.ambient as Color).b > (looks.bowl.ambient as Color).g
+		and (looks.bowl.ambient as Color).g > (looks.bowl.ambient as Color).r)
 	_t.check("the dawn shade is violet-indigo: its ambient leans blue over red and green", (looks.dam.ambient as Color).b > (looks.dam.ambient as Color).r
 		and (looks.dam.ambient as Color).r >= (looks.dam.ambient as Color).g)
 	_t.check("the flume's ambient is turquoise: green and blue over red", (looks.flume.ambient as Color).g > (looks.flume.ambient as Color).r
 		and (looks.flume.ambient as Color).b > (looks.flume.ambient as Color).r)
-	_t.check("the bowl's sun is furnace gold: red over green over blue", (looks.bowl.sun_color as Color).r > (looks.bowl.sun_color as Color).g
+	_t.check("the bowl's sun is warm: red over green over blue", (looks.bowl.sun_color as Color).r > (looks.bowl.sun_color as Color).g
 		and (looks.bowl.sun_color as Color).g > (looks.bowl.sun_color as Color).b)
 
 

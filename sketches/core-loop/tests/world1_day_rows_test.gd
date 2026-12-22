@@ -3,7 +3,7 @@ extends SceneTree
 # World 1 day-cycle rows (world 1 unit 12): every world 1 scene the sitting walks through (title,
 # camp, dam, flume, Brindle's Slag Bowl) has a complete light row, the daylit ones carry a time of
 # day and a sky grade, and the run's scenes walk the day forward: dawn dam, morning flume, noon bowl.
-# Then the real fight entry: the bowl's arena row (noon's sun, its own gold) covers the flume's look on the arena slot and
+# Then the real fight entry: the bowl's arena row (its own low sun) covers the flume's look on the arena slot and
 # leaves with the arena. Evidence limit: headless values; the look is judged from rendered stills
 # (tools/day_arc_capture.gd) and frame times on the 4080.
 
@@ -16,6 +16,7 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 
 const LIGHT_KEYS := ["ambient", "energy", "sun_color", "sun_energy", "sun_rotation", "fill", "fill_color"]
 const EXPECTED_CHECKS := 20
+const BOWL_RAKE_DEG := 20.0
 var _t := T.new("world1_day_rows_test")
 var game
 
@@ -56,11 +57,13 @@ func _rows() -> void:
 	_t.eq("the Slag Bowl is noon", scenes.bowl.time, "noon")
 	var order := ["dam", "flume", "bowl"].map(func(id): return WorldLook.TIME_ORDER.find(scenes[id].time))
 	_t.check("the run walks the day forward", order[0] < order[1] and order[1] < order[2], str(order))
-	_t.check("the bowl's sun is the noon sun, higher than the flume's", scenes.bowl.sun_rotation == WorldLook.TIME_ROWS.noon.sun_rotation
-		and -scenes.bowl.sun_rotation.x > -scenes.flume.sun_rotation.x)
+	var bowl_sun: Vector3 = scenes.bowl.sun_rotation
+	_t.check("the bowl's sun rakes in at least %.0f degrees under noon's, and from another side than the flume's" % BOWL_RAKE_DEG,
+		-bowl_sun.x > 0.0 and -bowl_sun.x <= -WorldLook.TIME_ROWS.noon.sun_rotation.x - BOWL_RAKE_DEG
+		and absf(angle_difference(deg_to_rad(bowl_sun.y), deg_to_rad(scenes.flume.sun_rotation.y))) >= deg_to_rad(BOWL_RAKE_DEG), str(bowl_sun))
 	var pit := WorldLook.stage_look(3, 2, "park_pit")
 	var noon: Dictionary = WorldLook.TIME_ROWS.noon
-	_t.check("the Pit has its own noon while the bowl keeps the shared noon bearing",
+	_t.check("the Pit has its own noon and leaves the shared noon row as it was",
 		pit.time == "noon" and pit.sun_rotation != noon.sun_rotation and pit.fog_tint != noon.fog_tint
 		and pit.grade != noon.grade and noon.ambient == Color("dbe6ec") and noon.grade.horizon == Color("ffffff"), str(pit.ambient))
 	_t.check("the camp's grade is warm at the horizon", (scenes.camp.grade.horizon as Color).r > (scenes.camp.grade.horizon as Color).b)
