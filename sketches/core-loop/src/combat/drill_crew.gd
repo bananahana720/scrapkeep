@@ -241,7 +241,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 	live_seconds = PRIMARY_LIVE
 	var aim: Vector3 = _ball() + target.planar_velocity() * LEAD
 	_facing(aim - global_position)
-	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, BORE_RADIUS, 2.0, Palette.HAZARD, true))
+	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(BORE_RADIUS), 2.0, Palette.HAZARD, true))
 
 
 func _open_rubble_shortcuts() -> int:
@@ -265,7 +265,7 @@ func _open_rubble_shortcuts() -> int:
 			var along := rel.dot(_jet_dir)
 			if along < -1.0 or along > JET_LENGTH + 1.5:
 				continue
-			if (rel - _jet_dir * along).length() <= JET_WIDTH * 0.5 + 1.8:
+			if (rel - _jet_dir * along).length() <= grown(JET_WIDTH) * 0.5 + 1.8:
 				wall.set_meta("shortcut_opened", true)
 				if wall.has_method("open_shortcut"):
 					wall.open_shortcut("drill_core_jet")
@@ -286,7 +286,7 @@ func _go_live() -> void:
 		_jet_hit = false
 		var opened := _open_rubble_shortcuts()
 		shortcuts_opened += opened
-		last_jet = {"from": _jet_origin, "dir": _jet_dir, "length": JET_LENGTH, "width": JET_WIDTH,
+		last_jet = {"from": _jet_origin, "dir": _jet_dir, "length": JET_LENGTH, "width": grown(JET_WIDTH),
 			"opened": opened, "frame": Engine.get_physics_frames()}
 		if opened > 0 and fleet != null:
 			fleet.discover("bore_breach", _jet_origin + _jet_dir * minf(6.0, JET_LENGTH))
@@ -296,7 +296,7 @@ func _go_live() -> void:
 	var ring := telegraph()
 	if ring == null:
 		return
-	last_bore = {"at": ring.center, "radius": BORE_RADIUS, "frame": Engine.get_physics_frames()}
+	last_bore = {"at": ring.center, "radius": grown(BORE_RADIUS), "frame": Engine.get_physics_frames()}
 	var ball := _real_ball()
 	var player = _player()
 	if not ring.contains(ball) or player == null or not FloorRule.on_floor(player.state):
@@ -330,6 +330,7 @@ func _jet_hit_check() -> void:
 
 
 func on_struck(kind_hit: String, _part: String, result: Dictionary) -> void:
+	note_player_bait(kind_hit)
 	_plate_rattle = 1.0
 	if _gait != null:
 		_gait.flinch(_react_direction, 0.85)
@@ -357,5 +358,5 @@ func take_damage(amount: float) -> float:
 
 func _die() -> void:
 	bore_fact = {"breached": true, "kind": "drill_crew", "id": "drill_%d" % get_instance_id(),
-		"at": global_position, "radius": BORE_RADIUS, "last_bore": last_bore}
+		"at": global_position, "radius": grown(BORE_RADIUS), "last_bore": last_bore}
 	super._die()

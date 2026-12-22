@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 
 # The Warden, spawned at the beacon through ctx.spawner.spawn_enemy("warden", at).
 # 1. A stage-1 Warden fights on posture: a blazing ram at heft 1 fills its bar and takes no health.
@@ -175,8 +176,9 @@ func _finish_pulse() -> void:
 		"%d pulses in %.0f s, shortest telegraph %.3f s (needs >= 2.0)" % [_warden.pulses, PULSE_SIM, _warden.min_pulse_telegraph])
 	_report("pulse_planar", not _pulse_checks.is_empty() and worst < 0.03,
 		"planar speed across %d pulses changed by at most %.2f%% (needs < 3%%)" % [_pulse_checks.size(), worst * 100.0])
-	_report("pulse_lift", _pulse_checks.size() >= 3 and least_lift > 7.0,
-		"%d pulses caught the ball in the reach ring and each raised its vertical speed by at least %.2f m/s (+10 less gravity over the sample); %d fired with the ball outside the ring and lifted nothing"
+	# The ball circles at ORBIT_SPEED, so the damage rule caps the lift.
+	_report("pulse_lift", _pulse_checks.size() >= 3 and least_lift > DamageRule.KEEP_LIFT - 2.0,
+		"%d pulses caught the ball in the reach ring and each raised its vertical speed by at least %.2f m/s (the capped lift less gravity over the sample); %d fired with the ball outside the ring and lifted nothing"
 			% [_pulse_checks.size(), least_lift, _missed_pulses])
 	_report("immobile", _drift < 0.001, "the Warden moved %.4f m over %.0f s" % [_drift, PULSE_SIM])
 

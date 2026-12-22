@@ -15,6 +15,8 @@ var stage := 1
 var every := 90.0
 var turns := PackedFloat32Array([0.0, 115.0])
 var jitter := 0
+var travel := 0
+var rays := {}
 var hud := false
 var stay := 0.0
 var take := 1
@@ -37,6 +39,7 @@ func _initialize() -> void:
 			"--every": every = value.to_float()
 			"--turns": turns = PackedFloat32Array(Array(value.split(",")).map(func(t): return float(t)))
 			"--jitter": jitter = value.to_int()
+			"--travel": travel = value.to_int()
 			"--hud": hud = true
 			"--stay": stay = value.to_float()
 			"--size": size = Vector2i(value.get_slice("x", 0).to_int(), value.get_slice("x", 1).to_int())
@@ -146,8 +149,10 @@ func _draw_stop(index: int, terrain) -> void:
 		var id := "%02d%s%s" % [index, String.chr(97 + turn), "" if take == 1 else "-t%d" % take]
 		root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
 		print("look_walk: %s at %.0f %.0f heading %.0f" % [id, spot.x, spot.z, spot.y + turns[turn]])
-		if jitter > 0 and turn == 0 and index % jitter == 0:
-			await _shift(id)
+		var shifts := jitter > 0 and index % jitter == 0
+		var steps := travel > 0 and index % travel == 0
+		if turn == 0 and (shifts or steps):
+			await _probe(id, shifts, steps, point, terrain)
 
 
 # Waits for do.txt, carries out its lines and answers in done.txt.
@@ -155,10 +160,16 @@ func _serve(terrain) -> void:
 	var orders := out.path_join("do.txt")
 	var last := Time.get_ticks_msec()
 	print("look_walk: ready for orders")
+	var pace := Engine.max_fps
 	while Time.get_ticks_msec() - last < stay * 1000.0:
+		# Several sessions share one machine, so an idle one stands still and hardly draws.
+		paused = true
+		Engine.max_fps = 8
 		await process_frame
 		if not FileAccess.file_exists(orders):
 			continue
+		paused = false
+		Engine.max_fps = pace
 		var lines := FileAccess.get_file_as_string(orders).split("\n", false)
 		DirAccess.remove_absolute(orders)
 		var answers := PackedStringArray()
@@ -180,7 +191,7 @@ func _serve(terrain) -> void:
 # snap [stop]...                  draw these stops again, or all of them
 # view <x> <y> <z> <heading> <pitch> [fov] [frames]   stills from a free camera, y above the ground there;
 #                              frames > 1 saves that many in a row, for what moves
-# what <x> <y>                    names the nearest things drawn at this pixel of the last stop
+# what <x> <y> [id] [step]        names hits at the last stop or stored probe pose
 # run <script path> [word]...     calls its static run(game, terrain, words)
 func _obey(order: PackedStringArray, terrain) -> String:
 	if order.is_empty():
@@ -188,6 +199,13 @@ func _obey(order: PackedStringArray, terrain) -> String:
 	match order[0]:
 		"reload":
 			for path in order.slice(1):
+				# CACHE_MODE_REPLACE recompiles dependants while the include
+				# is still loading, so their #include directives fail.
+				if path.ends_with(".gdshaderinc") and FileAccess.file_exists(path):
+					var include := load(path) as ShaderInclude
+					if include != null:
+						include.code = FileAccess.get_file_as_string(path)
+						continue
 				if ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE) == null:
 					return "failed: reload %s" % path
 			await _frames(3)
@@ -220,7 +238,12 @@ func _obey(order: PackedStringArray, terrain) -> String:
 				return "failed: run %s" % order[1]
 			return str(script.call("run", game, terrain, order.slice(2)))
 		"what":
-			return _what(Vector2(order[1].to_float(), order[2].to_float()), terrain)
+			var key := ""
+			if order.size() > 3:
+				key = order[3] + ("-step" + order[4] if order.size() > 4 else "")
+				if not rays.has(key):
+					return "failed: unknown probe %s" % key
+			return _what(Vector2(order[1].to_float(), order[2].to_float()), terrain, key)
 		"quit":
 			return "bye"
 	return "failed: %s is not an order" % order[0]
@@ -259,7 +282,7 @@ func _view(row: PackedStringArray, terrain) -> String:
 
 # A frustum offset moves every pixel by the same amount at every depth, so a
 # steady picture only slides. The world's clock and the shaders stand still.
-func _shift(id: String) -> void:
+func _probe(id: String, shifts: bool, steps: bool, point: Vector3, terrain) -> void:
 	var lens: Camera3D = game.camera.cam
 	var probe := Camera3D.new()
 	probe.environment = lens.environment
@@ -271,21 +294,50 @@ func _shift(id: String) -> void:
 	Engine.time_scale = 0.0
 	paused = true
 	probe.current = true
-	for i in SHIFTS.size():
+	var home := probe.global_transform
+	rays[id] = [home, lens.fov]
+	for i in (SHIFTS.size() if shifts else 1):
 		probe.set_frustum(height, SHIFTS[i] * height / root.size.y, lens.near, lens.far)
-		for frame in 3:
-			await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(out.path_join("%s-shift%d.png" % [id, i]))
+		await _save_probe("%s-shift%d" % [id, i])
+	if steps:
+		probe.set_frustum(height, Vector2.ZERO, lens.near, lens.far)
+		var ahead := _flat(-home.basis.z).normalized()
+		for axis in ["side", "forward"]:
+			for mm in [1, 2]:
+				probe.position = home.origin + (home.basis.x if axis == "side" else ahead) * mm * 0.001
+				await _save_probe("%s-%s%d" % [id, axis, mm])
+		# Start above the ball so the camera never travels through its shell.
+		var clearance := maxf(2.5, home.origin.y - terrain.height(home.origin.x, home.origin.z))
+		for i in 61:
+			var eye := point + ahead * (i * 0.5)
+			eye.y = terrain.height(eye.x, eye.z) + clearance
+			probe.position = eye
+			var key := "%s-step%d" % [id, i]
+			rays[key] = [probe.global_transform, lens.fov]
+			await _save_probe(key)
 	lens.current = true
 	probe.queue_free()
 	paused = false
 	Engine.time_scale = 1.0
 
 
-func _what(pixel: Vector2, terrain) -> String:
+func _save_probe(key: String) -> void:
+	for frame in 3:
+		await RenderingServer.frame_post_draw
+	if root.get_texture().get_image().save_png(out.path_join(key + ".png")) != OK:
+		_fail("cannot write " + key)
+
+
+func _what(pixel: Vector2, terrain, key: String) -> String:
 	var lens: Camera3D = game.camera.cam
 	var from := lens.project_ray_origin(pixel)
 	var along := lens.project_ray_normal(pixel)
+	if not key.is_empty():
+		# Use the stored pose, even after looking elsewhere. A pixel refers to its centre.
+		var pose: Transform3D = rays[key][0]
+		var offset := (pixel + Vector2(0.5, 0.5) - Vector2(root.size) * 0.5) * (2.0 * tan(deg_to_rad(rays[key][1]) * 0.5) / root.size.y)
+		from = pose.origin
+		along = pose.basis * Vector3(offset.x, -offset.y, -1.0).normalized()
 	var found: Array[Array] = []
 	for metre in range(1, 1600):
 		var point := from + along * metre
@@ -300,12 +352,16 @@ func _what(pixel: Vector2, terrain) -> String:
 		if node is MultiMeshInstance3D and node.multimesh != null:
 			mesh = node.multimesh.mesh
 			places.clear()
-			for i in node.multimesh.instance_count:
+			var visible: int = node.multimesh.visible_instance_count
+			for i in (node.multimesh.instance_count if visible < 0 else visible):
 				places.append(node.global_transform * node.multimesh.get_instance_transform(i))
 		if mesh == null:
 			continue
 		var solid: TriangleMesh
 		for place in places:
+			# Pools also hide spare instances by scaling them to zero.
+			if place.basis.determinant() == 0.0:
+				continue
 			var back := place.affine_inverse()
 			var start := back * from
 			var aim := (back.basis * along).normalized()
