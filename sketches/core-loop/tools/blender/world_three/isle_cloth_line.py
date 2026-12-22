@@ -31,13 +31,13 @@ def build():
     w3.rope_sag(base, "tarred_rope", (-6.75, 3.55, 0.0), (6.75, 3.55, 0.0), sag=0.45, r=0.048, segs=6, steps=12, color=w3.C_ROPE_DK)
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)
 
-    # Five brightly dyed weaver's cloth pieces (`Cloth_1..Cloth_5`), each with its own top pivot
+    # Five weathered linen/ochre weaver's cloth pieces (`Cloth_1..Cloth_5`), no bright red/blue/teal!
     cloth_colors = [
-        (w3.C_STRIPE, w3.C_CANVAS),
-        (w3.C_BLUE_STRIPE, w3.C_CANVAS),
-        ((0.82, 0.62, 0.22), w3.C_STRIPE_DK),
-        (w3.C_CANVAS, w3.C_STRIPE),
-        ((0.30, 0.50, 0.42), w3.C_CANVAS_DK),
+        (w3.C_HD_CANVAS, w3.C_HD_CANVAS_DK),
+        (w3.C_HD_CANVAS_OCHRE, w3.C_HD_CANVAS_DK),
+        (w3.C_HD_CANVAS_WET, w3.C_HD_CANVAS_DK),
+        (w3.C_HD_CANVAS, w3.C_HD_CANVAS_OCHRE),
+        (w3.C_HD_CANVAS_OCHRE, w3.C_HD_CANVAS_WET),
     ]
     xs = [-4.6, -2.3, 0.0, 2.3, 4.6]
     # Per-cloth wind variation: (tilt_x_deg, twist_y_deg, sag_m, sag_dir_z) — two lifted high by wind!
