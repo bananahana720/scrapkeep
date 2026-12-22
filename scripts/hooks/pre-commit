@@ -2,4 +2,7 @@
 # Scripts and shaders that cannot load stay out of the history. Takes under a second, and nothing when none is staged.
 set -eu
 repo_root="$(git rev-parse --show-toplevel)"
+if [ -e "$(git rev-parse --git-path MERGE_HEAD)" ]; then
+  node "$repo_root/scripts/merge-replayed.mjs" || true
+fi
 exec node "$repo_root/scripts/source-names.mjs" --staged
