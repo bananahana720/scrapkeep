@@ -1,0 +1,167 @@
+extends SceneTree
+
+# Records where a ball flies around the hanging island when only the sail key is held. No rope stands here: the paths go
+# to a file, so that any placing of the ropes can be judged against the same flights.
+#   godot --headless --audio-driver Dummy --fixed-fps 90 --path sketches/core-loop --script res://tools/isle_rope_flights.gd \
+#     -- --out=/abs/flights.json --count=20
+# Real Jolt contacts, the real sail, drag and net, no enemies and no rescue.
+const Terrain := preload("res://src/world/terrain.gd")
+const CatchNet := preload("res://src/world/catch_net.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const RideRail := preload("res://src/world/ride_rail.gd")
+
+const HZ := 90
+const EVERY := 3
+const POOL := 60
+const SAMPLE_SEED := 412
+const SPEEDS := [14.0, 20.0, 27.0]
+const CENTRE := Vector3(0, 0, 520)
+const HANG := 1.3
+# The last cable of each way up, and the speed it carries at least.
+const RIDES := {
+	"tram": [Vector3(-67, 79, 45), Vector3(-46, 108, 193), 28.0],
+	"kite": [Vector3(284, 68, 18), Vector3(200, 113, 130), 34.0],
+	"roost": [Vector3(-285, 67, 115), Vector3(-165, 98, 330), 28.0],
+	"east_wheel": [Vector3(227, 84, 580.8), Vector3(183.5, 92, 569.2), 30.0],
+	"west_wheel": [Vector3(-61.25, 84, 298), Vector3(-49, 92, 342), 30.0]}
+const LATE_MOST := 0.6
+const SIDE_MOST := 3.0
+const TURN_MOST := 5.0
+const FLIGHT_S := 14.0
+const NET_S := 22.0
+
+class Park:
+	var DEFS := [{"map": "park_islands", "stage": 1, "world": 3}]
+
+var terrain
+var tuning
+var rng := RandomNumberGenerator.new()
+var count := 20
+var out := ""
+var jobs: Array[Dictionary] = []
+var done: Array[Dictionary] = []
+
+
+func _initialize() -> void:
+	rng.seed = SAMPLE_SEED
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			out = arg.trim_prefix("--out=")
+		if arg.begins_with("--count="):
+			count = int(arg.trim_prefix("--count="))
+	Engine.physics_ticks_per_second = HZ
+	physics_interpolation = false
+	_run.call_deferred()
+
+
+func _run() -> void:
+	tuning = Tuning.new()
+	terrain = Terrain.new(Park.new())
+	var world := Node3D.new()
+	root.add_child(world)
+	world.add_child(Camera3D.new())
+	terrain.build(world)
+	terrain.use(1)
+	while not terrain.is_ready(1) or not terrain.rows_ready(1):
+		await physics_frame
+	terrain.finish_scatter(1)
+	_plan()
+	var trials := []
+	for i in mini(POOL, jobs.size()):
+		var player := PlayerBall.new()
+		var events := GameEvents.new()
+		world.add_child(events)
+		world.add_child(player)
+		player.source = Intent.Scripted.new()
+		player.setup(tuning, events, terrain.spawn_point(1))
+		player.set_process(false)
+		player.kit.open_sky = true
+		trials.append(_start(player))
+	while not trials.is_empty():
+		await physics_frame
+		for i in range(trials.size() - 1, -1, -1):
+			if _over(trials[i]):
+				done.append(trials[i].row)
+				if jobs.is_empty():
+					trials[i].player.set_frozen(true)
+					trials.remove_at(i)
+				else:
+					trials[i] = _start(trials[i].player)
+	var file := FileAccess.open(out, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"hz": HZ / EVERY, "flights": done}))
+	file.close()
+	print("FLIGHTS %d %s" % [done.size(), out])
+	quit()
+
+
+func _plan() -> void:
+	for key: String in RIDES:
+		var row: Array = RIDES[key]
+		var cable: Vector3 = row[1] - row[0]
+		var flat := cable.slide(Vector3.UP)
+		for speed: float in SPEEDS + [row[2]]:
+			for i in count:
+				var way := flat.normalized().rotated(Vector3.UP, deg_to_rad(rng.randf_range(-TURN_MOST, TURN_MOST)))
+				var at: Vector3 = row[1] + Vector3.DOWN * HANG + flat.normalized().cross(Vector3.UP) * rng.randf_range(-SIDE_MOST, SIDE_MOST)
+				jobs.append({"way": key, "speed": speed, "at": at, "v": way * speed + Vector3.UP * speed * cable.y / flat.length(),
+					"look": way, "press": rng.randf_range(0.0, LATE_MOST), "net": false})
+	# Off the last deck: two jumps at its lip, the second one held.
+	for speed: float in SPEEDS:
+		for i in count:
+			var x := rng.randf_range(-20.0, 20.0)
+			var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(rng.randf_range(-TURN_MOST, TURN_MOST)))
+			var at := Vector3(x, 0.0, 170.0)
+			at.y = terrain.height(at.x, at.z) + Tuning.RADIUS * 1.5
+			jobs.append({"way": "lip", "speed": speed, "at": at, "v": way * speed + Vector3.UP * tuning.f("jump_speed"),
+				"look": way, "press": 0.5 + rng.randf_range(0.0, LATE_MOST), "net": false})
+	# Over the bowl's rim on any side, down into the net and back up. The pilot looks where the ball flies, or never turns.
+	for turned in [true, false]:
+		for speed: float in SPEEDS:
+			for i in count * 2:
+				var way := Vector3.BACK.rotated(Vector3.UP, TAU * (i + rng.randf()) / (count * 2))
+				var at := CENTRE + way * 185.0
+				at.y = terrain.height(at.x, at.z) + Tuning.RADIUS * 1.05
+				jobs.append({"way": "net_turned" if turned else "net_straight", "speed": speed, "at": at, "v": way * speed,
+					"look": way, "press": INF, "net": true, "turned": turned})
+
+
+func _start(player: PlayerBall) -> Dictionary:
+	var job: Dictionary = jobs.pop_front()
+	player.source.hold = {}
+	player.source.press = {}
+	player.reset_to(job.at, job.v)
+	player.drive_basis = Basis.looking_at(job.look)
+	return {"player": player, "job": job, "ticks": 0, "thrown": -1, "down": 0,
+		"net": CatchNet.made_for(terrain.map(), tuning.f("gravity"), terrain.heights, tuning.f("cruise")),
+		"row": {"way": job.way, "speed": job.speed, "path": [], "thrown": -1}}
+
+
+func _over(trial: Dictionary) -> bool:
+	var player: PlayerBall = trial.player
+	var job: Dictionary = trial.job
+	var p := player.shown_position()
+	var v: Vector3 = player.state.velocity
+	var now := float(trial.ticks) / HZ
+	if trial.ticks % EVERY == 0:
+		trial.row.path.append([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), int(player.kit.gliding), int(player.state.grounded)])
+	var push: Vector3 = trial.net.step(1.0 / HZ, p, v, -player.drive_basis.z, player.kit.gliding)
+	if push != Vector3.ZERO:
+		player.add_external_accel(push)
+	if CatchNet.THROW in trial.net.facts:
+		player.refresh_air()
+		if trial.thrown < 0:
+			trial.thrown = trial.ticks
+			trial.row.thrown = trial.ticks / EVERY
+	if job.net and job.turned and trial.thrown >= 0 and v.slide(Vector3.UP).length() > 4.0:
+		player.drive_basis = Basis.looking_at(v.slide(Vector3.UP).normalized())
+	# The key goes down at the top of the throw, or so long after the cable has ended.
+	var due: bool = now >= job.press if not job.net else trial.thrown >= 0 and v.y < 2.0 and trial.ticks > trial.thrown + HZ / 2
+	if due and player.source.hold.is_empty():
+		player.source.press = {"jump_pressed": true}
+		player.source.hold = {"jump_held": true}
+	trial.ticks += 1
+	trial.down = trial.down + 1 if player.state.on_floor() and (not job.net or trial.thrown >= 0) else 0
+	return trial.down > HZ or now > (NET_S if job.net else FLIGHT_S) or not terrain.contains(p)

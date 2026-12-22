@@ -1,0 +1,374 @@
+extends RefCounted
+
+const Moorings := preload("res://src/combat/island_moorings.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+
+# Each rope runs from a foot to the mountain, in the plane a ball flies in. So it meets every height of that flight.
+const FEET: Array[Vector3] = [Vector3(-23, 46, 359), Vector3(158, 46, 562), Vector3(-144, 46, 603)]
+const TOPS: Array[Vector3] = [Vector3(-11, 140, 441), Vector3(79, 140, 541), Vector3(-72, 154, 562)]
+const BRAID := 11.15
+const EYE := 13.0
+const RAM := 8.0
+# Nothing on the ground touches a rope: below this height above the deck there is only the drum.
+const OFF_THE_DECK := 7.0
+# How far the mountain leans with so many ropes gone, how soon it answers and how long it rocks.
+const LEAN_DEG: Array[float] = [0.0, 11.0, 17.0, 24.0]
+const SINK_M: Array[float] = [0.0, 3.0, 7.0, 10.0]
+const ROCK_RATE := 1.7
+const ROCK_DAMP := 0.24
+const CENTRE := Vector3(0, 0, 520)
+# After a cut the Warden hangs still for the lurch, then comes down on the line the ball rolls.
+const LURCH_S := 0.7
+const MEET_S := 3.6
+const ARRIVE_S := 2.9
+const ACROSS_MPS := 5.0
+const MEET_WITHIN := 172.0
+const MEET_HEIGHT := 9.0
+const MISSED_S := 2.2
+const FLUNG_S := 1.9
+const FALL := 2.2
+const PLUCK_WARN := 0.9
+const BEATS := [1.6, 1.1]
+const BALLAST_WARN := 1.15
+
+class Knots:
+	extends "res://src/combat/boss_posture.gd"
+	var mounted_warden: WeakRef
+
+	func apply(result: Dictionary, frame: int) -> void:
+		if result.get("knot", false) and chunks > 0:
+			chunks -= 1
+			shatter_frame = frame
+			posture = 0.0
+
+# What the mountain's rig reads.
+var island_tilt_deg := 0.0
+var island_sink := 0.0
+var tilt_away := Vector3.FORWARD
+var lean_deg := LEAN_DEG.duplicate()
+
+# Which ropes are gone, how many blows the Warden took for them, and how often each attack came.
+var gone: Array[bool] = [false, false, false]
+var hits := 0
+var plucks := 0
+var stones := 0
+var _view: Moorings
+var _rig
+var _lean := Vector3.ZERO
+var _lean_speed := Vector3.ZERO
+var _lean_side := Vector3.RIGHT
+var _since_cut := INF
+var _hang := Vector3.ZERO
+var _swing_from := Vector3.ZERO
+var _meet := Vector3.INF
+var _meet_way := Vector3.ZERO
+var _meet_side := 1.0
+var _swing := -1.0
+var _flung := -1.0
+var _fling := Vector3.ZERO
+var _fall := 0.0
+var _launch := Vector3.ZERO
+var _hazards: Array[Dictionary] = []
+var _reload := 2.0
+var _still := 0.0
+var _beats_left := 0
+var _next_string := 0
+
+
+func cuts() -> int:
+	return gone.count(true)
+
+
+# A rope has gone that the Warden has not paid for yet.
+func open() -> bool:
+	return cuts() > hits
+
+
+func charge_allowed(_warden) -> bool:
+	return false
+
+
+func mount_offset(_warden, _clock: float) -> Vector3:
+	if _fall <= 0.0:
+		return _hang
+	var t := minf(1.0, _fall / FALL)
+	# Leave in the direction of the hit, then fall beyond the gate with the loose chain.
+	var over_edge := Vector3.BACK * (222.0 - _hang.z)
+	var flight := _launch * (2.0 * t * (1.0 - t)) + over_edge * t * t
+	return _hang + flight - Vector3.UP * (93.0 * pow(t, 5.0))
+
+
+func install(w) -> void:
+	var knots := Knots.new()
+	w.replace_posture(knots)
+	knots.chunks = FEET.size()
+	w.target.body().add_collision_exception_with(w)
+	_view = Moorings.new()
+	w.add_child(_view)
+	_view.build(w.terrain, FEET, TOPS)
+
+
+func step(w, delta: float) -> void:
+	if not is_instance_valid(_rig):
+		_rig = w.get_tree().get_first_node_in_group("island_rig")
+		if is_instance_valid(_rig):
+			_rig.allow_passage(w.target.body())
+	var p = w.target
+	var at: Vector3 = p.shown_position()
+	var v: Vector3 = p.state.velocity
+	_rock(delta)
+	if _fall > 0.0:
+		_fall += delta
+		var t := minf(_fall / FALL, 1.0)
+		w.rotation = Vector3(-TAU * t, 0.0, PI * t)
+		_view.tumble(w.global_position, t)
+		if _fall >= FALL:
+			if is_instance_valid(_rig):
+				_rig.settle(w.terrain, p)
+			_pay(w)
+		return
+	_since_cut += delta
+	_swing_core(w, at, v, delta)
+	if at.distance_to(w.home) < 300.0 and (cuts() > 0 or open()):
+		_attack(w, at, v, delta)
+	_step_marks(w, at, delta)
+	_view.pose(w.global_position, at, gone, hits, open(), _rig)
+	if open() and _flung < 0.0 and at.distance_to(w.global_position) <= EYE + Tuning.RADIUS and v.length() >= RAM:
+		_strike(w, v)
+		return
+	var i := rope_at(w.terrain, at)
+	if i >= 0 and v.length() >= RAM:
+		_cut(w, i, at, v)
+
+
+# The uncut rope a ball at this place is in, or -1.
+func rope_at(terrain, at: Vector3) -> int:
+	for i in FEET.size():
+		if gone[i]:
+			continue
+		var along := inverse_lerp(FEET[i].y, TOPS[i].y, at.y)
+		if along < 0.0 or along > 1.0 or at.distance_to(slice_at(i, at.y)) > BRAID + Tuning.RADIUS:
+			continue
+		if at.y > terrain.height(at.x, at.z) + OFF_THE_DECK:
+			return i
+	return -1
+
+
+static func slice_at(index: int, height: float) -> Vector3:
+	var a: Vector3 = FEET[index]
+	var b: Vector3 = TOPS[index]
+	return a.lerp(b, clampf(inverse_lerp(a.y, b.y, height), 0.0, 1.0))
+
+
+# The mountain falls over sideways in the picture of whoever cut the rope: away from the side the rope stood on.
+func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
+	gone[i] = true
+	_since_cut = 0.0
+	_swing = -1.0
+	_meet = Vector3.INF
+	var way := v.slide(Vector3.UP).normalized()
+	var across := way.cross(Vector3.UP)
+	var rope := slice_at(i, at.y).slide(Vector3.UP) - CENTRE
+	_lean_side = across * (-1.0 if rope.dot(across) > 0.0 else 1.0)
+	_clear_marks()
+	_beats_left = 3 if cuts() < FEET.size() else 0
+	_next_string = _next_rope(i)
+	_reload = 1.1
+	_view.part_braid(i, at.y)
+	_signal_hit(w, v.length())
+	_sound(w, "warn_tether", at, 0.85)
+	var lane := Telegraph.lane(_view, w.terrain, Threat.Type.LANE, FEET[i], -(FEET[i] - CENTRE).slide(Vector3.UP).normalized(), 165.0, 12.0, 4.5, 1.0)
+	lane.name = "WhipLane"
+	_mark(lane, "whip", 1.0, i)
+
+
+func _next_rope(after: int) -> int:
+	for k in FEET.size():
+		var i := (after + 1 + k) % FEET.size()
+		if not gone[i]:
+			return i
+	return -1
+
+
+# A weight on a spring. It goes past where it will hang and rocks back, so that two seconds after a cut it leans farthest.
+func _rock(delta: float) -> void:
+	if _fall > 0.0:
+		return
+	var goal: Vector3 = _lean_side * lean_deg[cuts()]
+	var steps := maxi(1, ceili(delta * 120.0))
+	var h := delta / steps
+	for k in steps:
+		_lean_speed += ((goal - _lean) * ROCK_RATE * ROCK_RATE - _lean_speed * 2.0 * ROCK_DAMP * ROCK_RATE) * h
+		_lean += _lean_speed * h
+	island_tilt_deg = _lean.length()
+	if island_tilt_deg > 0.001:
+		tilt_away = _lean / island_tilt_deg
+	island_sink = move_toward(island_sink, SINK_M[cuts()], delta * 4.0)
+
+
+# Where the mountain's tip has carried the hand that holds on to it.
+func _under_the_tip(w) -> Vector3:
+	if is_instance_valid(_rig):
+		return _rig.tip_point() + Vector3.DOWN * (_rig.TETHER_LENGTH + _rig.GRIP.y) - w.home
+	return Vector3.ZERO
+
+
+func _swing_core(w, at: Vector3, v: Vector3, delta: float) -> void:
+	var rest := _under_the_tip(w)
+	if _flung >= 0.0:
+		_flung += delta
+		var t := minf(1.0, _flung / FLUNG_S)
+		_hang = _swing_from + _fling * sin(PI * 0.5 * minf(1.0, t * 1.6))
+		_hang = _hang.lerp(rest, smoothstep(0.35, 1.0, t))
+		w.rotation = Vector3(-TAU * smoothstep(0.0, 1.0, t), 0.0, 0.0)
+		if t >= 1.0:
+			_flung = -1.0
+			w.rotation = Vector3.ZERO
+			_swing = -1.0
+		return
+	if not open() or _since_cut < LURCH_S:
+		_hang = _hang.lerp(rest, 1.0 - exp(-5.0 * delta))
+		_swing = -1.0
+		return
+	if _swing < 0.0:
+		_swing = LURCH_S if _since_cut < MEET_S else 0.0
+		_swing_from = _hang
+		_meet_side = -signf(_lean_side.dot(v.cross(Vector3.UP))) if _lean_side.dot(v.cross(Vector3.UP)) != 0.0 else 1.0
+	_swing += delta
+	if _swing < ARRIVE_S:
+		# It keeps to the line the ball rolls until it is down, then the line may change.
+		_meet_way = v.slide(Vector3.UP).normalized() if v.slide(Vector3.UP).length() > 4.0 else _meet_way
+		var ahead := at + v.slide(Vector3.UP) * (MEET_S - _swing)
+		var from_middle := (ahead - CENTRE).slide(Vector3.UP).limit_length(MEET_WITHIN)
+		_meet = CENTRE + from_middle
+		_meet.y = w.terrain.height(_meet.x, _meet.z) + MEET_HEIGHT
+	var across := _meet_way.cross(Vector3.UP) * _meet_side
+	var down := smoothstep(LURCH_S, ARRIVE_S, _swing)
+	var spot := _meet + across * ACROSS_MPS * (_swing - MEET_S)
+	_hang = _swing_from.lerp(spot - w.home, down)
+	var passed := _meet_way.dot(at - w.global_position) > EYE * 2.0 and _swing > ARRIVE_S
+	if passed or _swing > MEET_S + MISSED_S:
+		# Missed. It swings up and through and comes down again on whatever line the ball has by then.
+		_swing = 0.0
+		_swing_from = _hang
+
+
+func _signal_hit(w, speed: float) -> void:
+	if w.fleet != null:
+		w.fleet.events().enemy_struck.emit(w, "ram", speed)
+
+
+func _strike(w, v: Vector3) -> void:
+	_signal_hit(w, v.length())
+	_sound(w, "smash_crack", w.global_position, 0.85)
+	hits += 1
+	var heading := v.slide(Vector3.UP).normalized()
+	if hits == FEET.size():
+		_fall = 0.001
+		_launch = heading * 92.0 + Vector3.BACK * 24.0
+		_view.break_chain(w.global_position)
+		_clear_marks()
+		if is_instance_valid(_rig):
+			_rig.detach_hand()
+		return
+	# The whole body goes the way the ball went, well ahead of it, and turns over once.
+	_flung = 0.0
+	_swing_from = _hang
+	_fling = heading * 62.0 + Vector3.UP * 34.0
+	_pay(w)
+
+
+func _pay(w) -> void:
+	var paid: float = w.hp - w.max_hp * (FEET.size() - hits) / FEET.size()
+	w.apply_posture_hit({"knot": true, "dealt": paid})
+	w.take_damage(paid)
+
+
+func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
+	_still = _still + delta if v.length() < 5.0 else 0.0
+	_reload = maxf(0.0, _reload - delta)
+	if _reload > 0.00001:
+		return
+	var deck: float = w.terrain.height(at.x, at.z)
+	var string := _next_string if _next_string >= 0 and not gone[_next_string] else _next_rope(0)
+	if _beats_left > 0 and string >= 0:
+		# Start on the way down. Once the string is played it keeps the beat, even if the pilot takes off again.
+		if _beats_left == 3 and (v.y > 4.0 or at.y + v.y * PLUCK_WARN > deck + 8.0):
+			return
+		var foot: Vector3 = FEET[string]
+		var lane := Telegraph.lane(_view, w.terrain, Threat.Type.LANE, foot, (at - foot + v * PLUCK_WARN).slide(Vector3.UP), 365.0, 13.0, 3.5, PLUCK_WARN)
+		lane.name = "Pluck%d" % (string + 1)
+		_mark(lane, "pluck", PLUCK_WARN, string)
+		plucks += 1
+		# The far drum can be beyond the audio pool's range. Let the string
+		# ring beside the pilot, still in the direction of the plucked foot.
+		_sound(w, "line_twang", at.move_toward(lane.center, 24.0), 0.85 if cuts() == 1 else 1.28, "threat_lane")
+		_next_string = _next_rope(string)
+		_beats_left -= 1
+		_reload = BEATS[clampi(cuts() - 1, 0, 1)] if _beats_left > 0 else 8.5
+		return
+	_beats_left = 0
+	if _still > 0.65:
+		return
+	_reload = 8.5
+	stones += 1
+	var ring := Telegraph.ring(_view, w.terrain, Threat.Type.INSTANT, at + v.slide(Vector3.UP) * BALLAST_WARN, 7.5, 4.0)
+	_mark(ring, "ballast", BALLAST_WARN)
+	_sound(w, "warn_tether", ring.center, 1.3)
+
+
+func _mark(mark: Node3D, kind: String, seconds: float, string_index := -1) -> void:
+	_hazards.append({"mark": mark, "kind": kind, "seconds": seconds, "age": 0.0, "index": string_index,
+			"stone": _view.weight() if kind == "ballast" else null})
+
+
+func _step_marks(w, at: Vector3, delta: float) -> void:
+	for i in range(_hazards.size() - 1, -1, -1):
+		var row := _hazards[i]
+		var mark = row.mark
+		row.age += delta
+		var t := minf(1.0, row.age / row.seconds)
+		mark.set_progress(t)
+		if row.kind == "pluck":
+			_view.pluck(row.index, mark.dir, t)
+		elif row.kind == "whip":
+			_view.fray(row.index, t, mark.center, mark.dir, mark.length)
+		elif row.kind == "ballast":
+			row.stone.global_position = mark.center + Vector3.UP * (2.5 + 55.0 * (1.0 - t * t))
+		if t < 1.0:
+			continue
+		if not mark.contains(at) or w.deal_big_hit(Vector3.UP * 4.0):
+			_sound(w, "line_twang" if row.kind == "whip" else "womp", mark.center, 0.85)
+		_erase(i)
+
+
+func _erase(i: int) -> void:
+	var row := _hazards[i]
+	if row.kind == "pluck":
+		_view.pluck(row.index, Vector3.ZERO, 1.0)
+	for node in [row.mark, row.stone]:
+		if is_instance_valid(node):
+			node.queue_free()
+	_hazards.remove_at(i)
+
+
+func _clear_marks() -> void:
+	while not _hazards.is_empty():
+		_erase(_hazards.size() - 1)
+
+
+func _sound(w, sound: String, point: Vector3, pitch: float, kind := "slammed") -> void:
+	if w.fleet != null and w.fleet.ctx != null:
+		var root = w.fleet.ctx.root
+		if root != null and root.presentation != null and root.presentation.audio != null:
+			root.presentation.audio.play_at(kind, point, 0.0, pitch, "SFX", sound)
+
+
+func chunk_count() -> int:
+	return FEET.size()
+
+
+func mooring_route() -> Dictionary:
+	return {"done": hits == FEET.size(), "gone": gone.duplicate(), "hits": hits, "open": open(), "feet": FEET}

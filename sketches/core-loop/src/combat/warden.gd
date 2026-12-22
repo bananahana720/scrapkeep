@@ -356,7 +356,7 @@ func _step_encounter(delta: float) -> void:
 	_step_posture(delta)
 	if family == Roster.SWARM and not _machine_runs():
 		_step_guard(delta)
-	if not (_is_mounted_dam() or _is_mounted_flume()):
+	if not (_is_mounted_dam() or _is_mounted_flume() or _is_moored_isle()):
 		_step_pulse(delta, inside)
 	_step_shrug(delta)
 	_step_slag(delta)
@@ -394,6 +394,10 @@ func _is_mounted_dam() -> bool:
 
 func _is_mounted_flume() -> bool:
 	return spec.get("park_landmark", false) and variant == "meltdown"
+
+
+func _is_moored_isle() -> bool:
+	return spec.get("park_landmark", false) and mounting == "under_island"
 
 
 func in_slag(point: Vector3) -> bool:
@@ -552,6 +556,8 @@ func _kind_driver():
 		return preload("res://src/combat/warden_flume.gd").new()
 	if _is_mounted_dam():
 		return preload("res://src/combat/warden_dam.gd").new()
+	if _is_moored_isle():
+		return preload("res://src/combat/warden_islands.gd").new()
 	var path := _driver_path(family)
 	if not ResourceLoader.exists(path):
 		return null
@@ -825,7 +831,7 @@ static func pulse_cycle(at_stage := 0) -> float:
 
 
 func chunk_count() -> int:
-	return 3 if _is_mounted_dam() or _is_mounted_flume() else BossPosture.CHUNKS
+	return 3 if _is_mounted_dam() or _is_mounted_flume() or _is_moored_isle() else BossPosture.CHUNKS
 
 
 func chunks_lost() -> int:

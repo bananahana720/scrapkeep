@@ -1,6 +1,7 @@
 extends Node
 
 
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
 const TETHER := "tether"
@@ -43,6 +44,16 @@ var warden: Node3D = null
 var tilt_deg := 0.0
 var sink := 0.0
 var _seek_left := 0.0
+var _release := -1.0
+var _from: Transform3D
+var _ground
+var _pilot
+var _road: StaticBody3D
+var _shade: Decal
+var _stamp: Decal
+const SHADE_REACH := 160.0
+const CREST_AHEAD := 80.0
+const LIFT_TIME := 3.25
 
 
 static func attach(node: Node3D, tip_shape: CollisionShape3D = null) -> Node:
@@ -71,6 +82,7 @@ static func attach(node: Node3D, tip_shape: CollisionShape3D = null) -> Node:
 
 
 func _ready() -> void:
+	add_to_group("island_rig")
 	if tip != null:
 		tip.global_transform = landmark.global_transform
 		tip._was = tip.global_transform
@@ -78,6 +90,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _release >= 0.0:
+		_land(delta)
+		return
 	if not _has_hand():
 		_seek_left -= delta
 		if _seek_left <= 0.0:
@@ -101,6 +116,10 @@ func pose(driver) -> void:
 		landmark.transform = posed
 	if tip != null and not tip.global_transform.is_equal_approx(landmark.global_transform):
 		tip.global_transform = landmark.global_transform
+	if is_instance_valid(_shade):
+		# The broad top throws it, so it runs ahead over the bowl the way the mountain leans.
+		var lead := away * SHADE_REACH * sin(deg_to_rad(tilt_deg))
+		_shade.global_position = rest.origin + Vector3(lead.x, -150.0, lead.z)
 	_aim_tether()
 
 
@@ -162,3 +181,142 @@ static func find_hand(tree: SceneTree, pivot: Vector3) -> Node3D:
 			best_d = d
 			best = node
 	return best
+
+
+func tie_point(top: Vector3) -> Vector3:
+	return landmark.global_transform * ((top - rest.origin).slide(Vector3.UP) * 0.68 + Vector3.DOWN * 23.0)
+
+
+func allow_passage(body: PhysicsBody3D) -> void:
+	ClearViewProps.mark(landmark, 10.0)
+	# A soft footprint follows the island. A decal projects down onto the bowl,
+	# including its uneven parts, without putting a surface under a rolling ball.
+	_shade = Decal.new()
+	_shade.name = "IslandShade"
+	var rim := GradientTexture2D.new()
+	rim.fill = GradientTexture2D.FILL_RADIAL
+	rim.fill_from = Vector2(0.5, 0.5)
+	rim.fill_to = Vector2(1.0, 0.5)
+	rim.gradient = Gradient.new()
+	rim.gradient.offsets = PackedFloat32Array([0.0, 0.76, 1.0])
+	rim.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	_shade.texture_albedo = rim
+	_shade.modulate = Color(0.065, 0.085, 0.16, 0.48)
+	_shade.size = Vector3(420, 74, 368)
+	_shade.top_level = true
+	landmark.add_child(_shade)
+	_shade.global_position = rest.origin + Vector3.DOWN * 150.0
+	_stamp = Decal.new()
+	_stamp.name = "StampShadow"
+	_stamp.texture_albedo = rim
+	_stamp.top_level = true
+	_stamp.visible = false
+	landmark.add_child(_stamp)
+	if tip != null:
+		body.add_collision_exception_with(tip)
+
+
+func stamp_shadow(point: Vector3, radius: float, progress: float) -> void:
+	_stamp.global_position = point
+	_stamp.visible = progress < 1.0
+	var span := radius * lerpf(4.0, 2.0, progress)
+	_stamp.size = Vector3(span, 16.0, span)
+	_stamp.modulate = Color(0.035, 0.045, 0.09, lerpf(0.12, 0.82, progress))
+
+
+func detach_hand() -> void:
+	if is_instance_valid(_stamp):
+		_stamp.visible = false
+	if tether != null:
+		tether.visible = false
+	if tip != null:
+		tip.collision_layer = 0
+
+
+func settle(terrain, player) -> void:
+	_release = 0.0
+	_from = landmark.transform
+	_ground = terrain
+	_pilot = player
+
+
+func _land(delta: float) -> void:
+	_release += delta
+	if _release <= 1.0:
+		return
+	var t := smoothstep(1.0, 1.0 + LIFT_TIME, _release)
+	if is_instance_valid(_shade):
+		_shade.global_position.z = rest.origin.z + smoothstep(1.0, 3.35, _release) * 400.0
+		if _release >= 3.35:
+			_shade.queue_free()
+	var end := rest
+	end.origin.z += CREST_AHEAD
+	end.origin.y = _ground.height(end.origin.x, end.origin.z) + 6.0 - TIP_LOCAL.y
+	landmark.transform = _from.interpolate_with(end, t)
+	tilt_deg = rad_to_deg(landmark.basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion()))
+	sink = rest.origin.y - landmark.position.y
+	if t < 1.0:
+		return
+	# Never materialise a new collision surface through a rolling ball.
+	var p: Vector3 = _pilot.shown_position()
+	if absf(p.x - tip_point().x) < 24.0 and absf(p.z - tip_point().z) < 30.0 and p.y < tip_point().y + 2.0:
+		return
+	_road = build_road(tip_point(), _ground, p)
+	landmark.add_child(_road)
+	_road.top_level = true
+	_road.global_transform = Transform3D.IDENTITY
+	set_physics_process(false)
+
+
+static func build_road(crest: Vector3, ground, pilot: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = "KeelRoad"
+	body.collision_layer = Augments.WORLD_MASK
+	body.collision_mask = 0
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stations := range(-33, 16)
+	var lanes := range(-24, 25, 2)
+	var samples := PackedVector2Array()
+	for i in stations:
+		for x in lanes:
+			samples.append(Vector2(crest.x + x, crest.z + i * 4.0))
+	var heights: PackedFloat64Array = ground.heights(samples)
+	var prev := PackedVector3Array()
+	var start := 0
+	for i in stations:
+		var z: float = 4.0 * i
+		var rise := 1.0 - smoothstep(0.0, 132.0 if z < 0.0 else 60.0, absf(z))
+		var row := PackedVector3Array()
+		var middle := heights[start + lanes.find(0)]
+		var clearance := 1.0
+		if absf(pilot.x - crest.x) < 24.0 and pilot.y < crest.y + 2.0:
+			clearance = smoothstep(5.0, 30.0, absf(crest.z + z - pilot.z))
+		var level := lerpf(middle - 0.25, crest.y, rise * clearance)
+		for x in lanes:
+			var point := crest + Vector3(x, 0, z)
+			var floor_y := heights[start + row.size()]
+			# Keep a level running surface across the full centre. A crown
+			# here rolls the pilot off the road even with straight input.
+			var bank := 1.0 - smoothstep(10.0, 24.0, absf(x))
+			point.y = lerpf(floor_y - 0.25, level, bank * clearance)
+			row.append(point)
+		if not prev.is_empty():
+			for j in range(row.size() - 1):
+				var color := Color("e5a044") if j == 6 or j == 17 else Color("846849") if i % 4 else Color("d2c5a5")
+				surface.set_color(color)
+				for vertex in [prev[j], prev[j + 1], row[j], row[j], prev[j + 1], row[j + 1]]:
+					surface.add_vertex(vertex)
+		prev = row
+		start += lanes.size()
+	surface.generate_normals()
+	var road := MeshInstance3D.new()
+	road.mesh = surface.commit()
+	var wood := StandardMaterial3D.new()
+	wood.vertex_color_use_as_albedo = true
+	road.material_override = wood
+	body.add_child(road)
+	var shape := CollisionShape3D.new()
+	shape.shape = road.mesh.create_trimesh_shape()
+	body.add_child(shape)
+	return body
