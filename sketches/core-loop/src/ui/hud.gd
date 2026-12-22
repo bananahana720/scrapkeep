@@ -1863,6 +1863,9 @@ func open_core_rect() -> Rect2:
 	var boss = game.ctx.boss
 	var open: bool = is_instance_valid(warden) and warden.has_method("weak_points") and not warden.weak_points().is_empty()
 	open = open or is_instance_valid(boss) and boss.has_method("weak_open") and not boss.weak_open().is_empty()
+	# A last boss with its guard broken lists no weak point, but the job line says smash.
+	var hull = _brindle_hull()
+	open = open or hull != null and hull.has_method("staggered") and hull.staggered()
 	var size := _screen_size()
 	return Rect2(size.x / 3.0, 0.0, size.x / 3.0, size.y) if open else Rect2()
 

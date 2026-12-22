@@ -13,6 +13,7 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const CrestCeremony := preload("res://src/ui/crest_ceremony.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
+const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const CrewTicket := preload("res://src/presentation/crew_ticket.gd")
 const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
@@ -43,6 +44,19 @@ class Faller extends Node:
 class OpenCore extends Node3D:
 	func weak_points() -> Array:
 		return [{"at": global_position}]
+
+
+# A last boss with its guard broken: it lists no weak point, and the job line says smash.
+class Reeling extends Node3D:
+	func staggered() -> bool:
+		return true
+
+
+class ReelingBoss extends Node:
+	var warden: Node3D
+
+	func active() -> bool:
+		return true
 
 
 # Runs after every other node, so what it signals is the frame as the picture is drawn.
@@ -359,8 +373,26 @@ func _check_open_core() -> void:
 	var kept: bool = open in hud.keep_clear_rects()
 	_game.flow.warden = real
 	core.queue_free()
+	var real_boss = _game.ctx.boss
+	var reeling := ReelingBoss.new()
+	reeling.warden = Reeling.new()
+	_game.add_child(reeling.warden)
+	_game.add_child(reeling)
+	_game.ctx.boss = reeling
+	var broken: Rect2 = hud.open_core_rect()
+	_game.ctx.boss = real_boss
+	reeling.warden.queue_free()
+	reeling.queue_free()
+	_t.check("a boss with its guard broken keeps the middle clear too", broken == open and open.has_area(), str(broken))
+	var ball := Rect2(760.0, 400.0, 100.0, 100.0)
+	var below := AimReticle.word_mid(Vector2(810.0, 300.0), 15.0, 70.0, ball)
+	var above := AimReticle.word_mid(Vector2(810.0, 385.0), 15.0, 70.0, ball)
+	var nowhere := AimReticle.word_mid(Vector2(810.0, 450.0), 15.0, 70.0, ball.grow(60.0))
+	_t.check("the reticle's word steps off the ball", below > 300.0 and not Rect2(775.0, below - 7.5, 70.0, 15.0).intersects(ball)
+			and above < 385.0 and not Rect2(775.0, above - 7.5, 70.0, 15.0).intersects(ball) and is_inf(nowhere),
+		"below %.0f, above %.0f, nowhere %.0f" % [below, above, nowhere])
 	var width: float = root.get_visible_rect().size.x
-	var left := DamageNumbers.beside_x(Rect2(open.position.x + 10.0, 300.0, 60.0, 30.0), open, 4.0)
+	var left :=DamageNumbers.beside_x(Rect2(open.position.x + 10.0, 300.0, 60.0, 30.0), open, 4.0)
 	var right := DamageNumbers.beside_x(Rect2(open.end.x - 70.0, 300.0, 60.0, 30.0), open, 4.0)
 	var clear := DamageNumbers.beside_x(Rect2(40.0, 300.0, 60.0, 30.0), open, 4.0)
 	_t.check("an open core keeps the middle third to aim in", not shut.has_area() and is_equal_approx(open.size.x, width / 3.0) and kept
