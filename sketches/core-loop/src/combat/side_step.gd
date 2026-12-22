@@ -61,8 +61,9 @@ var _gone := false
 var _came := false
 
 
-static func begin_stage(run_seed: int, stage: int) -> void:
-	_rng.seed = hash([run_seed, stage, "side_step"])
+# Another try at a stage gets other answers, so nobody learns them by heart.
+static func begin_stage(run_seed: int, stage: int, retries := 0) -> void:
+	_rng.seed = hash([run_seed, stage, retries, "side_step"])
 	_pack_from.clear()
 
 

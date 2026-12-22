@@ -7,6 +7,7 @@ extends SceneTree
 # never dodged, the hook beats it, and in a pack most rams still hit.
 # --only=60, 90, 120 or rest runs one part.
 # The body is told each pose by name, once.
+# PLANT --plant-by-heart -> [another try at the stage gives others]
 # PLANT --plant-old-pose -> [a body without a pose lets go of the last one]
 # PLANT --plant-timid -> [it lets a slow ball come]
 # PLANT --plant-all-at-once -> [a pack of four: three of four straight rams hit]
@@ -82,8 +83,8 @@ func _asked(part: String) -> bool:
 
 func _ways() -> void:
 	var runs := []
-	for again in 2:
-		SideStep.begin_stage(5, 1)
+	for retries in [0, 0, 1]:
+		SideStep.begin_stage(5, 1, 0 if T.plant_active("--plant-by-heart") else retries)
 		var step := SideStep.new()
 		var picks := []
 		for i in 40:
@@ -95,6 +96,7 @@ func _ways() -> void:
 	var twice := range(1, 40).filter(func(i): return runs[0][i] == runs[0][i - 1]).size()
 	_t.eq("never the same way twice in a row", twice, 0)
 	_t.eq("the same run gives the same answers", runs[0], runs[1])
+	_t.check("another try at the stage gives others", runs[0] != runs[2], "")
 
 
 class Body extends Node3D:

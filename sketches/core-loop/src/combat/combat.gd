@@ -6062,7 +6062,7 @@ func _start_attempt() -> void:
 	if relic_swaps != null: relic_swaps.reset()
 	if ctx != null and ctx.run != null:
 		consumables.seed_rng(int(ctx.run.run_seed), int(ctx.run.stage))
-		SideStep.begin_stage(int(ctx.run.run_seed), int(ctx.run.stage))
+		SideStep.begin_stage(int(ctx.run.run_seed), int(ctx.run.stage), int(ctx.run.retries))
 	_spring_until = -1.0
 	_warden_slam_hits = 0
 	_mounted_boost_left = 0.0
