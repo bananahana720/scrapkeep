@@ -15,6 +15,8 @@ const STONE_SCALE := 0.16
 const HELP_S := 20.0
 # Before the first delivery the help comes sooner.
 const FIRST_HELP_S := 8.0
+# A ball this near the bolt is coming for it.
+const COMING_M := 60.0
 const CALL_SLOW_S := 1.1
 const CALL_FAST_S := 0.5
 const SOURCE := Color("80faff")
@@ -185,7 +187,7 @@ func step(delta: float, ball: Vector3) -> void:
 	_idle += delta
 	var carrying: bool = _carry.seconds_left() > 0.0
 	# The hand stays on the post it was called to, or the ball would chase it round the bowl.
-	_hand.mount_driver.waits = carrying
+	_hand.mount_driver.waits = carrying or _wanted(ball)
 	if not destination.is_finite():
 		return
 	if carrying:
@@ -202,6 +204,13 @@ func step(delta: float, ball: Vector3) -> void:
 			_show_feet()
 	elif _inside(ball, destination, FOOT):
 		_deliver(ball, destination)
+
+
+# Each hop takes the bolt to another post. It lies still until the first delivery, and later while the ball comes for it.
+func _wanted(ball: Vector3) -> bool:
+	if not _carry.live() or not source.is_finite():
+		return false
+	return _hand.chunks_left() == BossPosture.CHUNKS or Vector2(ball.x - source.x, ball.z - source.z).length() < COMING_M
 
 
 func touch_hand(ball: Vector3) -> void:

@@ -26,6 +26,8 @@ const RIM_M := 126.0
 const FOOT_M := 14.0
 const GAP_M := 8.0
 const MARK_S := 1.45
+# The first hop comes soon, because it is what leaves the bolt.
+const FIRST_HOP_S := 2.5
 const PERCH_OFFSETS := [Vector3.ZERO, Vector3(39.0, 0.0, -67.5), Vector3(-39.0, 0.0, -67.5)]
 const ROWS := {
 	"pulse": {"charge": 2.0, "recovery": 0.0, "cooldown": 4.0},
@@ -60,7 +62,7 @@ var _target_perch := 0
 var _offset := Vector3.ZERO
 var _room := LENS_DROP
 var _waiting := false
-# Set while the ball carries the bolt: the hand stays on its post.
+# The relay sets this while the ball carries the bolt or comes for it: the hand stays on its post.
 var waits := false
 var _relay := false
 var _departed := -1
@@ -87,7 +89,7 @@ func start_relay(warden, center: Vector3) -> void:
 	if not _ready:
 		_read(warden)
 	_waiting = false
-	perch_clock = 0.0
+	perch_clock = _cycle - FIRST_HOP_S
 
 
 # Commit once. The rings never pursue a change of line after the tell.
