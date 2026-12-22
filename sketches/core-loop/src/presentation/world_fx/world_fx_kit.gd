@@ -14,7 +14,7 @@ render_mode unshaded, cull_disabled, %s;
 uniform int shape = 0;
 // 0 camera billboard, 1 axis billboard along the particle's Y (its velocity), 2 none, 3 flat
 uniform int facing = 0;
-// 0 tiny ambient midges, 1 spillway water/foam, 2 powerhouse/camp steam/smoke, 3 molten ember/sparks/relay, 4 highdraft wind/sky, 5 dig volcanic smoke/grit, 6 ochre dust squall, 7 gentle falls mist, 8 distant atmospheric camera haze
+// 0 tiny ambient midges, 1 spillway water/foam, 2 powerhouse/camp steam/smoke, 3 molten ember/sparks/relay, 4 highdraft wind/sky, 5 dig volcanic smoke/grit, 6 ochre dust squall, 7 gentle falls mist, 8 distant atmospheric camera haze, 9 water thrown up, in the colour its row names
 uniform int style = 0;
 uniform float ink = 0.0;
 uniform vec3 ink_colour : source_color = vec3(0.07, 0.07, 0.08);
@@ -22,6 +22,7 @@ uniform bool clear_zone = false;
 uniform vec3 clear_center = vec3(0.0, -10000.0, 0.0);
 uniform float clear_radius = 7.0;
 uniform float near_fade = 2.5;
+global uniform sampler2D water_foam : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D erosion_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform sampler2D radial_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
 uniform sampler2D wind_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
@@ -33,6 +34,16 @@ varying float v_seed;
 
 float seed_of(int id) {
 	return fract(sin(float(id) * 12.9898 + 78.233) * 43758.5453);
+}
+
+// Water in the air tears into clots and drops, thick in the middle and full of holes at its rim. x: what is there, y: how
+// thick, 0 to 1.
+vec2 torn_water(vec2 p, vec2 repeats, float luck, float age) {
+	float web = texture(water_foam, p * repeats + vec2(luck * 7.1, luck * 3.7)).r;
+	float field = web * 0.62 + (1.0 - dot(p, p)) * 0.70;
+	float aa = clamp(fwidth(field), 0.02, 0.12);
+	float thresh = mix(0.74, 1.12, age * age);
+	return vec2(smoothstep(thresh - aa, thresh + aa, field), smoothstep(thresh, thresh + 0.34, field));
 }
 
 void vertex() {
@@ -127,6 +138,10 @@ void fragment() {
 			rim = 1.0 - smoothstep(0.055, max(0.115, aa * 1.8), max(band, 0.0));
 			contour_ink = vec3(0.028, 0.044, 0.050);
 			edge_weight = 0.94;
+		} else if (style == 9) {
+			vec2 torn = torn_water(p, vec2(0.09), v_seed, v_life);
+			a = torn.x;
+			col *= mix(vec3(0.58, 0.56, 0.53), vec3(1.0), torn.y);
 		} else if (style == 4) {
 			// Highdraft soft atmospheric cloud wisps: smooth elliptical falloff (no spotted radial_mask holes or 2D sticker edge).
 			float ell = length(vec2(p.x * 0.78, p.y * 1.45));
@@ -192,19 +207,10 @@ void fragment() {
 			col = mix(vec3(0.68, 0.75, 0.79), vec3(0.88, 0.88, 0.84), face);
 			rim = 0.0;
 			edge_weight = 0.0;
-		} else if (style == 1) {
-			// Spillway curling water spray & splash crown: crisp opaque #E2E7D4 cream crest -> #5BA19C teal -> solid #343E41 ink!
-			float spray = texture(radial_mask, uv_p).b;
-			float foam = texture(wind_mask, uv_p * vec2(1.1, 1.4) + vec2(v_seed * 0.5, 0.0)).g;
-			float field = spray * (0.62 + 0.45 * foam);
-			float aa = clamp(fwidth(field), 0.015, 0.055);
-			float band = field - mix(0.10, 0.68, v_life);
-			a = smoothstep(-aa, aa * 1.1, band);
-			float crest = smoothstep(0.14 - aa, 0.26 + aa, max(band, 0.0));
-			col = mix(vec3(0.120, 0.365, 0.340), vec3(0.765, 0.805, 0.655), crest);
-			rim = 1.0 - smoothstep(0.055, max(0.115, aa * 1.8), max(band, 0.0));
-			contour_ink = vec3(0.028, 0.044, 0.050);
-			edge_weight = 0.94;
+		} else if (style == 9) {
+			vec2 torn = torn_water(vec2(p.x * 1.15, p.y), vec2(0.03, 0.11), v_seed, v_life);
+			a = torn.x;
+			col *= mix(vec3(0.58, 0.56, 0.53), vec3(1.0), torn.y);
 		} else if (style == 3) {
 			// Dig drill sparks & relay bursts: true-linear incandescent #D96E2C -> #F4C155 -> #FDEF98 needle spears!
 			float spark = texture(radial_mask, uv_p).b;
@@ -241,21 +247,15 @@ void fragment() {
 		rim = ink > 0.0 ? smoothstep(0.62, 0.80, chip - (grit - 0.5) * 0.25) : 0.0;
 		col *= FRONT_FACING ? 1.0 : 0.72;
 	} else if (shape == 3) {
-		// Scalloped hand-painted Spillway foam rings OR serrated shockwave/relay rings!
+		// Foam rings on water, or serrated shockwave and relay rings.
 		float ang = atan(p.y, p.x) / 6.283185 + 0.5;
-		if (style == 1) {
-			float foam = texture(wind_mask, vec2(ang * 2.0 + v_seed * 0.7, r * 1.4 + v_life * 0.3)).g;
-			float ring_band = 1.0 - smoothstep(0.04, 0.20, abs(r - 0.78));
-			float field = ring_band * (0.44 + 0.74 * foam) * step(r, 1.0);
-			float aa = max(fwidth(field), 0.015);
-			float thresh = mix(0.18, 0.74, pow(clamp(v_life, 0.0, 1.0), 1.25));
-			float band = field - thresh;
-			a = smoothstep(-aa, aa * 1.2, band);
-			float hi = smoothstep(0.14 - aa, 0.26 + aa, max(band, 0.0));
-			col = mix(vec3(0.36, 0.63, 0.61), vec3(0.89, 0.91, 0.83), hi);
-			rim = 1.0 - smoothstep(0.0, max(0.095, aa * 1.5), max(band, 0.0));
-			contour_ink = vec3(0.16, 0.21, 0.23);
-			edge_weight = 0.88;
+		if (style == 9) {
+			float web = texture(water_foam, p * 0.22 + vec2(v_seed * 7.1, v_seed * 3.7)).r;
+			float field = (1.0 - smoothstep(0.03, 0.26, abs(r - 0.72))) * (0.35 + web);
+			float aa = max(fwidth(field), 0.03);
+			float thresh = mix(0.45, 1.15, v_life);
+			a = smoothstep(thresh - aa, thresh + aa, field);
+			col *= mix(0.72, 1.0, web);
 		} else {
 			float shock = texture(wind_mask, uv_p).b;
 			float aa = max(fwidth(shock), 0.015);
@@ -300,7 +300,7 @@ void fragment() {
 	}
 	// Keep cel-inked splash/foam crisp while atmospheric clouds/wind (style 4) and steam/smoke (2, 5) respect translucent alpha.
 	float life_a = smoothstep(0.0, (style == 6) ? 0.015 : 0.22, COLOR.a);
-	float cel_boost = (style == 1 || style == 6 || style == 7) ? max(tint.a, 0.88) * life_a
+	float cel_boost = (style == 1 || style == 6 || style == 7 || style == 9) ? max(tint.a, 0.88) * life_a
 		: ((style == 2 || style == 5) ? max(tint.a, 0.42) * life_a : COLOR.a * tint.a * life_a);
 	ALBEDO = col;
 	ALPHA = clamp(a * cel_boost * fade, 0.0, 0.96);
@@ -333,7 +333,7 @@ static func facing_of(shape: String) -> int:
 
 
 static func style_of(id: String) -> int:
-	if id in ["spill_surge_mist", "spill_surge_plume", "spill_bridge_dust"]:
+	if id in ["spill_surge_plume", "spill_bridge_dust"]:
 		return 4
 	if id in ["spill_mist", "dig_haze"]:
 		return 8
@@ -349,7 +349,7 @@ static func style_of(id: String) -> int:
 			or id.begins_with("camp_kettle") or id in ["lm_island_dust_trail", "mod_hidden_haze"]:
 		return 2
 	if id.begins_with("spill_") or id.begins_with("lm_dam"):
-		return 1
+		return 9
 	if id.begins_with("relay_") or id in ["dig_lamp_specks", "dig_drill_sparks", "lm_headframe_beam_dust",
 			"lm_headframe_sheave_sparks", "lm_island_tether_sparks", "camp_fire_embers", "camp_fireflies"]:
 		return 3
