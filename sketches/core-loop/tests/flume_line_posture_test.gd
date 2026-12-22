@@ -112,8 +112,18 @@ func _swing(id: String, speed: float) -> void:
 	p.source.press = {"harpoon_released": true}
 	await _frames(3)
 	t.check(id + " release opens the core", w.staggered() and p.planar_velocity().length() > 8.0)
+	var full: float = w.hp
+	for i in 8:
+		game.ctx.spawner.strike(w, "bolt", 10000.0)
+	t.check(id + " no volley takes a whole chunk", w.chunks_left() == 3 and w.chunk_cracked())
+	t.near(id + " half a chunk comes off", w.hp, full * 5.0 / 6.0, 0.1)
+	p.reset_to(centre + Vector3(-32, 1.05, 0))
+	w.posture_model().step(8.1)
+	await physics_frame
+	w.apply_posture_hit({"gain": 100.0, "lift": true})
 	game.ctx.spawner.strike(w, "bolt", 110.0)
-	t.eq(id + " shoot through the opening", w.chunks_left(), 2)
+	t.eq(id + " second opening completes the chunk", w.chunks_left(), 2)
+	t.near(id + " two halves total one chunk", w.hp, full * 2.0 / 3.0, 0.1)
 
 
 func _bank(id: String) -> void:

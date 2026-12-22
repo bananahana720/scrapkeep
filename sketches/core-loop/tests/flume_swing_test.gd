@@ -12,6 +12,7 @@ func _initialize() -> void:
 		for speed in [14.0, 20.0, 27.0]:
 			_lift(hz, speed)
 		_release(hz)
+		_buy_time(hz)
 		_entrance(hz)
 		_pressure(hz)
 		_help(hz)
@@ -65,6 +66,30 @@ func _release(hz: int) -> void:
 			t.near("vent time %d Hz" % hz, (i + 1) * dt, 1.2)
 	t.eq("one vent", vents, 1)
 	t.near("partial drop", s.lift, 0.65)
+
+
+func _buy_time(hz: int) -> void:
+	var dt := 1.0 / hz
+	for degrees in [90, 180, 252]:
+		var s := Swing.new()
+		var seconds: float = degrees / 180.0
+		for i in roundi(seconds * hz) + 1:
+			var radial := Vector2.RIGHT.rotated(PI * i * dt)
+			s.step(dt, radial * 8.0, radial.orthogonal() * 27.0, true, 0.0, false)
+		var beat := s.step(dt, Vector2.RIGHT, Vector2.ZERO, false, 0.0, true)
+		t.eq("earned opening at %d degrees" % degrees, beat, Swing.Beat.OPEN)
+		t.near("arc buys time %d Hz" % hz, s.open_seconds(), minf(8.0, degrees / 30.0), 0.03)
+	var s := Swing.new()
+	for phase in 3:
+		s.lift = 1.0
+		var at := 0.0
+		for i in hz * 2:
+			at += dt
+			if s.step(dt, Vector2.RIGHT * 30, Vector2.ZERO, true, 0.0, false) == Swing.Beat.VENT:
+				break
+		t.near("shorter fuse on each break", at, 1.2 - phase * 0.14, dt + 0.0001)
+		if phase < 2:
+			s.advance()
 
 
 func _help(hz: int) -> void:
@@ -158,8 +183,16 @@ func _pressure(hz: int) -> void:
 		activities.free()
 		var point: Vector2 = p.surge.route.at(30.0).normalized() * (32.0 if high else 23.0)
 		var beats := []
-		for i in hz * 4:
+		var first := 0.0
+		for i in hz * 6:
 			var beat := p.step_surge(1.0 / hz, Vector3(point.x, 1, point.y), Vector3.ZERO)
 			if beat != Pressure.Wash.CLEAR:
+				if beats.is_empty():
+					first = float(i + 1) / hz
 				beats.append(beat)
-		t.eq("one crossing per surge", beats, [Pressure.Wash.HIGH if high else Pressure.Wash.LOW])
+		if high:
+			t.eq("one lift per crest", beats, [Pressure.Wash.HIGH])
+		else:
+			t.near("rise then half a second to escape", first, 2.0, 1.01 / hz)
+			t.eq("three burns, then a dry crossing", beats, [Pressure.Wash.LOW, Pressure.Wash.LOW, Pressure.Wash.LOW])
+			t.check("floor dries between pulses", not p.flooded())
