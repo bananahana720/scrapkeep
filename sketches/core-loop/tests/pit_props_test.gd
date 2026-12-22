@@ -60,7 +60,7 @@ func _run() -> void:
 		return
 	_game.ctx.terrain.maps[STAGE - 1] = ground
 	# The director reads nests from the stage's park by name, so hand it the test ground's.
-	Director._park_for("park_pit").map = ground
+	Director.use_park("park_pit", ground)
 	for row in ground.park.fall_rows:
 		_rows[row.id] = row
 	_check_schema()
