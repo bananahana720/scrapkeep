@@ -78,6 +78,24 @@ func _held_line(hud) -> void:
 	_t.eq("and its mark goes with the lead", hud.edge_markers.incoming_targets().size(), 0)
 
 
+# Far off and behind the camera there is only the mark: no words at the warning, none while it waits.
+func _unseen_line(hud) -> void:
+	var cam: Camera3D = root.get_viewport().get_camera_3d()
+	var ball: Vector3 = _game.player.shown_position()
+	var behind: Vector3 = ball + cam.global_basis.z * 200.0
+	_announce(hud, "dome_lightning", 4.0, behind)
+	var words := hud.toast_on_screen() as String
+	for i in 40:
+		_step(hud, 0.25)
+		words += hud.toast_on_screen()
+	_t.check("an event 200 m behind the ball never gets words", words == "", words.left(60))
+	_t.eq("and keeps its mark", hud.edge_markers.incoming_targets().size(), 1)
+	_game.events.event_announced.emit("powerhouse_boiler", 4.0, ball + Vector3(20.0, 0.0, 0.0))
+	hud.clear_toasts()
+	_step(hud, 1.0)
+	_t.check("a waiting event close by gets its words though an unseen one waits before it", "oiler" in hud.toast_on_screen(), hud.toast_on_screen())
+
+
 func _run() -> void:
 	for i in 5:
 		await process_frame
@@ -119,6 +137,7 @@ func _run() -> void:
 	var ended := _life(hud, 20.0)
 	_t.check("its own event's end ends the line too", ended >= 0.0 and ended < 0.5, "%.3f" % ended)
 	_held_line(hud)
+	_unseen_line(hud)
 	_t.eq("the announcement row stays hazard red for the arena cue and the marker", EventKinds.color("event_announced"), Palette.HAZARD)
 	_game.queue_free()
 	quit(_t.verdict())

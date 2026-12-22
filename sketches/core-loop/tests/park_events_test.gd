@@ -39,6 +39,7 @@ func _initialize() -> void:
 		_full_water_at_entry()
 		_overlap()
 		_held_announcements()
+		_given_up()
 		_called_by_an_activity()
 		_corridors()
 		_lifecycle()
@@ -628,6 +629,29 @@ func _overlap() -> void:
 				violations += int(d.stage_time < 2.55 + 20.0 - 0.000001)
 				resumed = true
 	_check("pending landing quiet window", violations == 0 and resumed, "break at 2.55 s, landing deferred until 22.55 s")
+
+
+# A ball that stays by the place: the warning ends, nothing falls, and the event comes back with a
+# full new warning once the ball has gone.
+func _given_up() -> void:
+	for on in ["clock_tier", "activity"]:
+		var row := _row("given_up")
+		if on == "activity":
+			row.trigger = {"on": on, "value": "ring"}
+		var d = _director([row])
+		if on == "activity":
+			d.notify_activity("ring")
+		var log := []
+		for i in 1200:
+			for f in _step(d, H, Vector3(15, 1, 0) if d.stage_time < 25.0 else FAR):
+				if f.kind in ["announced", "ended", "started"]:
+					log.append([f.kind, d.stage_time])
+		var kinds: Array = log.map(func(entry): return entry[0])
+		_check("%s: a warning whose place stays taken is called off and comes back later" % on,
+			kinds.slice(0, 4) == ["announced", "ended", "announced", "started"], str(log))
+		if kinds.slice(0, 4) == ["announced", "ended", "announced", "started"]:
+			_check("%s: called off within 20 s, nothing fell before the ball left, and the second warning is a full one" % on,
+				log[1][1] < 20.0 and log[3][1] > 25.0 and log[3][1] - log[2][1] >= 5.0 - 0.000001, str(log))
 
 
 func _held_announcements() -> void:

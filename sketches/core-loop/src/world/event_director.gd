@@ -53,6 +53,10 @@ const PARK_GROUND_CAP := 2
 const PARK_FAMILY_CAP := 1
 const PARK_CLOCK_SLACK_S := 0.00000001
 const PARK_FLOOD_HOLD_CAP_S := 2.0
+# A warned event waits this long past its time for the ball to leave the place, then it is called off
+# and may come again after PARK_RETRY_S.
+const PARK_WAIT_CAP_S := 6.0
+const PARK_RETRY_S := 30.0
 # A Warden fight is this wide. Inside it the park's own clock starts nothing; a player who runs
 # further than this from an awake Warden gets the park back.
 const PARK_FIGHT_M := 200.0
@@ -490,6 +494,15 @@ func _call_off(state: Dictionary, facts: Array) -> void:
 	state.holding = false
 
 
+# The place did not come free. The warning is taken back; what the clock did not call stays called.
+func _park_give_up(state: Dictionary, facts: Array) -> void:
+	_call_off(state, facts)
+	state.phase = WAITING
+	state.ready_s = stage_time + PARK_RETRY_S
+	if not state.weather and (state.row.trigger.on != "clock_tier" or _park_off(state)):
+		state.pending = maxi(1, int(state.pending))
+
+
 func _park_delay(id: String, span: Vector2i) -> int:
 	return span.x + posmod(hash([rng.seed, id, "park_delay"]), span.y - span.x + 1)
 
@@ -573,6 +586,10 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 			continue
 		if now < _park_quiet_until or not _park_capacity(state) or not _park_clear(state, ball, velocity, ctx) or not _park_route_safe(state):
 			state.holding = true
+			if now >= _park_quiet_until:
+				state.waited_s += delta
+				if state.waited_s >= PARK_WAIT_CAP_S - PARK_CLOCK_SLACK_S:
+					_park_give_up(state, facts)
 			continue
 		if state.holding and not state.weather and state.row.telegraph.on_bar:
 			state.due_s = _park_downbeat(stage_time, ctx)
@@ -622,6 +639,7 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 	selected.phase = ANNOUNCED
 	selected.pending = maxi(0, int(selected.pending) - 1)
 	selected.holding = false
+	selected.waited_s = 0.0
 	selected.due_s = stage_time + lead
 	if not selected.weather and selected.row.telegraph.on_bar:
 		selected.due_s = _park_downbeat(selected.due_s, ctx)

@@ -1264,7 +1264,7 @@ func _on_posture(enemy: Node3D, posture: float, staggered: bool) -> void:
 func _on_event_announced(event_id: String, seconds_until: float, at: Vector3) -> void:
 	if seconds_until > 0.0:
 		if event_id == "stocktake_muster":
-			_waiting_incoming[event_id] = true
+			_waiting_incoming[event_id] = at
 		var called := _call_of(event_id)
 		if called == "" or not _could_see(at):
 			return
@@ -1303,7 +1303,10 @@ func _keep_event_line(delta: float) -> void:
 		return
 	if _toast.is_empty():
 		if _held_toast.is_empty() and not launch_card.showing():
-			_on_event_announced(String(held[0]), TOAST_IN + TOAST_OUT, Vector3.INF)
+			for id in held:
+				_on_event_announced(String(id), TOAST_IN + TOAST_OUT, _waiting_incoming.get(id, edge_markers.incoming_at(id)))
+				if not _toast.is_empty():
+					break
 	elif String(_toast.get("event", "")) in held:
 		_toast["left"] = maxf(_toast["left"], TOAST_OUT + delta)
 
