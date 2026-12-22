@@ -13,6 +13,7 @@ const CaveVault := preload("res://src/presentation/cave_vault.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
 const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
+const CounterweightDress := preload("res://src/presentation/counterweight_dress.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -130,6 +131,8 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 					build(root, map, row["map"])
 			var fx := root.get_node("DigScenery/DigFx")
 			fx.bind_context(ctx, stage)
+			# The rescue sites stand on the same signal: dress theirs once they are all in.
+			CounterweightDress.dress.call_deferred(ctx)
 		return
 
 
@@ -240,11 +243,10 @@ func _park_step() -> bool:
 			_phase = 5
 		5:
 			var patch: Dictionary = ParkDefs.FLOOR_PATCHES.get(_sites.map.title, {})
-			var under_rock := patch.has("gallery")
-			if under_rock:
+			if patch.has("gallery"):
 				MineGallery.hang(_fx, patch.gallery, Transform3D.IDENTITY, _sites.height)
 			_fit_volumes(_scenery)
-			_fx.finish_build(under_rock)
+			_fx.finish_build()
 			_phase = 6
 		6:
 			if _vault == null or not _vault.build_next(_scenery):
@@ -372,12 +374,25 @@ func _park_carts(batches: Dictionary, sites: ParkSites, rng: RandomNumberGenerat
 			var yaw := ParkSites.yaw_toward(seat["inward"]) + PI * 0.5 + rng.randf_range(-0.2, 0.2)
 			var body := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(at.x, foot.x, at.y))
 			var body_path := cart_dir + "ore_cart_body.glb"
+			var wheels := _sockets(body_path, "socket_wheel_")
+			if not _wheels_on_ground(sites, body, wheels):
+				continue
 			if not _put(batches, body_path, body):
 				return
-			for socket: Transform3D in _sockets(body_path, "socket_wheel_"):
+			for socket: Transform3D in wheels:
 				_put(batches, cart_dir + "ore_cart_wheel.glb", body * socket)
 			_cart_bodies.append(body)
 			carts += 1
+
+
+const WHEEL_GAP_M := 0.25
+
+
+# A wagon only stands where no wheel is buried in the ground or hangs over it.
+static func _wheels_on_ground(sites: ParkSites, body: Transform3D, wheels: Array) -> bool:
+	return wheels.all(func(socket: Transform3D) -> bool:
+		var under := body * Vector3(socket.origin.x, 0.0, socket.origin.z)
+		return absf(sites.height(Vector2(under.x, under.z)) - under.y) <= WHEEL_GAP_M)
 
 
 const LAMP_WALL_M := 3.0
@@ -1177,7 +1192,7 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 	var frames := [
 		{"name": "swing_rim_to_chute", "at": Vector2(139.5, -181.5), "yaw_deg": 39.0, "height_m": 19.0, "span_half": 11.5},
 		{"name": "swing_ore_chutes", "at": Vector2(191.5, -70.5), "yaw_deg": 24.5, "height_m": 19.0, "span_half": 11.5},
-		{"name": "swing_floor_approach", "at": Vector2(107.0, 108.1), "yaw_deg": 153.5, "height_m": 19.0, "span_half": 11.5},
+		{"name": "swing_floor_approach", "at": Vector2(98.0, 108.1), "yaw_deg": 153.5, "height_m": 19.0, "span_half": 11.5},
 	]
 	var stage_root := scenery.get_parent() as Node3D
 	var col_holder := stage_root.get_node_or_null("PitSwingFrames") as Node3D if stage_root != null else null

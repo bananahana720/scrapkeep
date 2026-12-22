@@ -92,7 +92,6 @@ func _check_meshes() -> void:
 	_audit_mesh(EnemyBossCraft.dig_cable_coupler(0.48), "dig_cable_coupler")
 	_audit_mesh(EnemyBossCraft.dig_cable_segment(0.42, 0.24, 1.0), "dig_cable_segment")
 	_audit_mesh(EnemyBossCraft.dig_skylight_collar(6.0), "dig_skylight_collar")
-	_audit_mesh(EnemyBossCraft.dig_skylight_beam(6.0, 14.0, 46.0), "dig_skylight_beam", false)
 	_audit_mesh(EnemyBossCraft.swarm_pool_disc(40.0, 1.0), "swarm_pool_disc")
 	_audit_mesh(EnemyBossCraft.waking_arena_pad(36.0, 2.0), "waking_arena_pad")
 	_audit_mesh(EnemyBossCraft.pit_jaw_fallback_mesh(1.5, 0.12), "pit_jaw_fallback_mesh")
@@ -143,10 +142,20 @@ func _check_runtime() -> void:
 	await _frames(10)
 	var sink_root: Node3D = game.ctx.terrain.geometry_root(4)
 	var sink_scenery := sink_root.get_node_or_null("DigScenery")
-	# Daylight marks the drop, lamp road, tube mouth, great room and caisson.
+	# Daylight marks the drop, lamp road, tube mouth, great room and caisson, each through a hole in the vault.
 	var park: Dictionary = game.ctx.terrain.map_for(4).park
-	var stops := ["drop_in", "lava_channel_16", "tube_mouth", "great_room", "landmark"]
-	var beams: Array[Vector2] = []
+	var gallery := sink_root.find_child("MineGallery", true, false) as Node3D
+	var vault := gallery.find_child("BrokenArch", true, false) as MeshInstance3D if gallery != null else null
+	var rock := TriangleMesh.new()
+	if vault != null:
+		rock.create_from_faces(vault.global_transform * vault.mesh.get_faces())
+	var rifts: Array[Node] = gallery.find_children("Rift_*", "Node3D", true, false) if gallery != null else []
+	for stop in ["drop_in", "lava_channel_16", "tube_mouth", "great_room", "landmark"]:
+		var at := ParkMap.place_of(park, stop)
+		var open := rifts.filter(func(r: Node3D):
+			var from := r.global_position
+			return Vector2(from.x, from.z).distance_to(at) <= 20.0 and rock.intersect_segment(from, from + Vector3.UP * 400.0).is_empty())
+		t.check("open daylight at %s" % stop, vault != null and open.size() == 1, "openings=%d" % open.size())
 	var sink_prim_count := 0
 	if sink_scenery != null:
 		for mi: MeshInstance3D in sink_scenery.find_children("*", "MeshInstance3D", true, false):

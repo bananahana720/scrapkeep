@@ -350,7 +350,7 @@ func _runoff(game, stage: int, stage_root: Node3D) -> void:
 	var trees := stage_root.get_node_or_null("Cottonwoods")
 	if trees != null:
 		for tree: Node3D in trees.get_children():
-			if not tree is MultiMeshInstance3D:
+			if String(tree.name).begins_with("Cottonwood"):
 				trunks.append(Vector2(tree.position.x, tree.position.z))
 	for valve in works.sluice_valves:
 		var id: String = valve.spec.id

@@ -1,0 +1,18 @@
+[
+ "res://assets/plants/w1_bunchgrass_a.glb",
+ "res://assets/plants/w1_leaf.png",
+ "res://assets/plants/w1_leaf_n.png",
+ "res://assets/plants/w1_juniper_a.glb",
+ "res://assets/plants/w1_bark.png",
+ "res://assets/plants/w1_bark_n.png",
+ "res://assets/plants/w1_juniper_c.glb",
+ "res://assets/plants/w1_juniper_b.glb",
+ "res://assets/plants/w1_rabbitbrush_a.glb",
+ "res://assets/plants/w1_broad.png",
+ "res://assets/plants/w1_broad_n.png",
+ "res://assets/plants/w1_sagebrush_a.glb",
+ "res://assets/shaders/flora_leaf.gdshader",
+ "res://assets/shaders/flora_bark.gdshader",
+ "res://assets/shaders/flora_litter.gdshader",
+ "res://assets/shaders/flora_drift.gdshader"
+]

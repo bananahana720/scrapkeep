@@ -15,6 +15,7 @@ const HELP = `Keeps every park's baked maps in step with its layout file.
   --map park_dam     look at one park only (repeatable)
   --sketch-dir DIR   the Godot project (default sketches/core-loop)
 
+The drawn rock of the walls takes one to two minutes for a park. World 3 has none.
 Editing a park's layout file makes all of its maps out of date. Editing a
 file named in a bake tool's TOOL_FILES makes that map out of date in every park.`;
 
@@ -36,6 +37,12 @@ const STAGES = [
     meta: "works.json",
     hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
     needs: "works",
+  },
+  {
+    tool: "park_cliff_bake",
+    parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole"],
+    meta: "cliffs.json",
+    hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
   },
 ];
 
@@ -79,7 +86,8 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
     const layout = path.join(sketchDir, "src", "world", "park", `${id}.json`);
     const dir = path.join(sketchDir, "assets", "park", id);
     let rebuildRest = false;
-    for (const { tool, meta, hashes, needs } of STAGES) {
+    for (const { tool, meta, hashes, needs, parks = [id] } of STAGES) {
+      if (!parks.includes(id)) continue;
       if (needs && !(needs in JSON.parse(readFileSync(layout, "utf8")))) continue;
       tools[tool] ??= toolSha(sketchDir, tool);
       const metaFile = path.join(dir, meta);

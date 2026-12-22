@@ -129,20 +129,20 @@ func _run() -> void:
 	_game.screen_key(KEY_K)
 	await _frames(4)
 	var hub = _game.camp_hub
-	var settings_pos: Vector3 = hub.zone_position("settings")
-	var toward: Vector3 = (hub.root.global_position - settings_pos)
+	var radio_pos: Vector3 = hub.zone_position("radio")
+	var toward: Vector3 = (hub.root.global_position - radio_pos)
 	toward.y = 0.0
-	var at: Vector3 = settings_pos + toward.normalized() * 1.5
+	var at: Vector3 = radio_pos + toward.normalized() * 1.5
 	at.y = 1.3
 	_game.player.reset_to(at)
 	_game.player.body().global_position = at
 	for i in 5:
 		await physics_frame
-	_t.eq("KBM settings camp card displays key_s", hub.card_for("settings").key, "key_s")
+	_t.eq("KBM radio camp card displays key_r", hub.card_for("radio").key, "key_r")
 	Glyphs.device = "pad"
 	await _frames(2)
-	_t.eq("Pad settings camp card displays pad_a", hub.card_for("settings").key, "pad_a")
-	_t.eq("Pad settings confirm_key still resolves KEY_S cleanly", hub.confirm_key(), KEY_S)
+	_t.eq("Pad radio camp card displays pad_a", hub.card_for("radio").key, "pad_a")
+	_t.eq("Pad radio confirm_key still resolves KEY_R cleanly", hub.confirm_key(), KEY_R)
 	var pet_pos: Vector3 = hub.zone_position("pet")
 	var pet_at := Vector3(pet_pos.x, 1.3, pet_pos.z)
 	_game.player.reset_to(pet_at)

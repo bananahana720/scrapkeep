@@ -321,8 +321,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable vivid signal-orange painted surface albedo (no wood grain)."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -332,8 +332,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable normal map for signal-orange paint."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -343,8 +343,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable roughness map for signal-orange paint."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {

@@ -1,9 +1,9 @@
 {
-  "bake_sha256": "97b0f4ef58d1223bc832a343e2e58efeeda46d91c004d7851d266d7d411a610e",
+  "bake_sha256": "e88c04f0e8ae732b03813bb3e63bb3724d967bd735ba6d33ea19fc3bedc17dcc",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 838718,
-  "edges": 307184,
+  "bytes": 836845,
+  "edges": 307183,
   "files": {
     "deposits.bin": "57ac0f4b8b272536274d1f83e183dbee85043b29c42a8b6daa9d28f2c4278931"
   },
@@ -18,13 +18,13 @@
   },
   "full_visit_m": 1609,
   "full_visit_ratio": "1.510",
-  "graph_sha256": "4a65b27d0a87164a061239e7b143bb297e378bef82b89e940191fbfb199f5760",
+  "graph_sha256": "7e9e13466004799e4a05778586f054fd8ba0879cf6964963e426a4730150372f",
   "line_errors": [],
   "line_path_nodes": 93,
   "longest_est_m": 2448,
   "map": "park_sinkhole",
   "nodes": 40426,
-  "park_sha256": "c7bfcdf246d6709de69d2ae18f5c4435eb7071ec6af1230572302cd7e1a89de2",
+  "park_sha256": "a19e3e4000da06104995ec265590e8a7a60119f0fc7aa9cad1a02b200dde74bd",
   "pockets": [
     {
       "clear_ring": [],
@@ -190,7 +190,7 @@
     }
   ],
   "reward_ratio": "0.712",
-  "ride_edges": 12,
+  "ride_edges": 11,
   "routes": {
     "bore_shaft": [],
     "breach_caps": [],
@@ -260,6 +260,14 @@
         "viable": true
       },
       {
+        "cost": 685.9,
+        "d_landmark": 410.0,
+        "name": "skylight_2",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 584.3,
         "d_landmark": 442.9,
         "name": "west_chamber",
@@ -311,8 +319,8 @@
     "count": 126,
     "crossings": {
       "drop": 37,
-      "ride": 12,
-      "walk": 253
+      "ride": 11,
+      "walk": 252
     },
     "hidden": [
       {

@@ -14,7 +14,7 @@ func _initialize() -> void:
 	_t.check("the launch counts on Islands", RadioTakes.counts(launch, {}, 5))
 	_t.check("the launch does not count on Crown", not RadioTakes.counts(launch, {}, 6))
 	var flood: Dictionary = RadioTakes.take("take-flood-gates-submerged").found
-	for event in ["plunge_pool_flood", "west_wash_flash_flood", "wasteway_flash_flood", "sump_flood", "meander_flash_flood"]:
+	for event in ["plunge_pool_flood", "slot_flash_flood", "wasteway_flash_flood", "sump_flood"]:
 		var args := {"event_id": event, "outcome": "passed"}
 		_t.check("surviving %s counts" % event, RadioTakes.counts(flood, args, 1))
 		_t.eq("other listeners still see the park event", args.event_id, event)

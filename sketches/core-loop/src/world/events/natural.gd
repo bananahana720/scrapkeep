@@ -19,6 +19,7 @@ const Rows := preload("res://src/presentation/rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
+const StrikeField := preload("res://src/world/events/strike_field.gd")
 const StormSeek := preload("res://src/world/events/storm_seek.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -59,6 +60,7 @@ var _world_sound := Callable()
 var _next_checked := false
 var hits_enemies := false
 var seek := StormSeek.new()
+var field: StrikeField
 var _pending_key := 0
 var _pending_rows: Array = []
 var _pending_plan := {}
@@ -127,6 +129,10 @@ func setup(world_ref) -> void:
 	for row in _original_map.park.event_rows:
 		if row.family != "natural" or not KINDS.has(row.kind):
 			continue
+		if row.effect.has("needles"):
+			field = StrikeField.new()
+			add_child(field)
+			field.setup(world, row.effect.needles, row.effect.get("jars", []))
 		_adopt_row(row, planned[row.id])
 	_plan_marks(planned)
 	hits_enemies = HazardHits.applies_to(world.ctx.get("run"))
@@ -430,7 +436,8 @@ static func release_plans() -> void:
 
 
 func handle(action: String, row: Dictionary, ctx: Dictionary) -> void:
-	if not KINDS.has(row.kind):
+	# A carry row runs continuously. Never land the old fixed scrap hazard too.
+	if not KINDS.has(row.kind) or row.effect.has("needles"):
 		return
 	ensure_prepared()
 	match action:
@@ -726,9 +733,8 @@ func _strike_ball(row: Dictionary, ball: Vector3) -> void:
 	var amount := maxi(0, ceili(float(row.effect.get("damage", 0.0))))
 	var taken: int = world.ctx.run.lose_scrap(amount, ball, row.kind)
 	if taken < amount or amount == 0:
-		var velocity: Vector3 = world.ctx.player.state.velocity
-		velocity.y = maxf(velocity.y, float(KINDS[row.kind].lift_mps))
-		world.ctx.player.set_velocity_now(velocity, "natural_event")
+		var rise: float = world.ctx.player.state.velocity.y
+		world.ctx.player.shove(Vector3.UP * maxf(0.0, float(KINDS[row.kind].lift_mps) - rise))
 
 
 func _seek(row: Dictionary, state: Dictionary, ctx: Dictionary) -> void:
@@ -958,6 +964,9 @@ func _end(row: Dictionary) -> void:
 
 
 func release() -> void:
+	if field != null:
+		field.release()
+		field = null
 	seek.clear()
 	for id in active.keys():
 		_end({"id": id})

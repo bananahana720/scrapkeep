@@ -18,7 +18,7 @@ const T := preload("res://tests/support/t.gd")
 # Evidence limit: files, rows and the cue log; how the sounds read in play is the sitting's ear.
 
 const PARKS := {"park_dam": "1_1", "park_flume": "1_2"}
-# The family drops other worlds play, by the id _resolve returns. dome_lightning keeps stinger_lightning
+# The family drops other worlds play, by the id _resolve returns. rim_lightning keeps stinger_lightning
 # on purpose (unit 18 spec), so a land cue in KEPT passes check 02 and counts only in the union.
 const SHARED := ["drop_flood", "drop_fleet", "drop_ancient", "drop_industrial", "drop_collapse", "stinger_lightning"]
 const KEPT := ["stinger_lightning"]

@@ -191,9 +191,9 @@ def concrete_wedge(b, n, gap):
     points = shrunk(wedge(n), gap)
     top = [V(x, 0.0, z) for x, z in points]
     bottom = [V(x, -THICK, z) for x, z in points]
-    faces = b.poly_solid("dam_concrete", top, bottom, shade(c.CONCRETE_DARK, 1.0))
+    faces = b.poly_solid("dam_concrete", top, bottom, c.CONCRETE_WET)
     c.solid(b, faces)
-    b.p.paint([faces[0]], "dam_concrete", shade(c.CONCRETE, 0.94 + 0.1 * noise("wedge", n)))
+    b.p.paint([faces[0]], "dam_concrete", shade(c.CONCRETE_WET, 0.85 + 0.25 * noise("wedge", n)))
 
 
 def ring_paint(b, n):
@@ -206,13 +206,13 @@ def ring_paint(b, n):
     span = a1 - a0
     pts = [V(EYE[0] + 1.35 * math.cos(a0 + span * (0.12 + 0.76 * i / 5)), 0.0,
              EYE[1] + 1.35 * math.sin(a0 + span * (0.12 + 0.76 * i / 5))) for i in range(6)]
-    c.stroke(b, "dam_concrete", pts, 0.2, (0, 1, 0), c.PAINT_RED, key=("ring", n), wear=0.3)
+    c.stroke(b, "dam_concrete", pts, 0.2, (0, 1, 0), shade(c.PAINT_RED, 0.75), key=("ring", n), wear=0.6)
     mid = a0 + span / 2.0
     d = V(math.cos(mid), 0, math.sin(mid))
     side = V(-d.z, 0, d.x)
     eye = V(EYE[0], 0.0, EYE[1])
     c.stroke(b, "dam_concrete", [eye + d * 2.0 + side * 0.28, eye + d * 1.65, eye + d * 2.0 - side * 0.28], 0.14,
-             (0, 1, 0), c.PAINT_RED, key=("arrow", n), wear=0.25)
+             (0, 1, 0), shade(c.PAINT_RED, 0.75), key=("arrow", n), wear=0.5)
 
 
 def plate_frame(b, boxes=None):

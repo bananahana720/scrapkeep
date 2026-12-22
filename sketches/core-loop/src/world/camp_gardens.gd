@@ -1,7 +1,7 @@
 extends Node3D
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
-const Layout := preload("res://src/world/camp_layout.gd")
+const Layout := preload("res://src/world/camp_fair_layout.gd")
 const Meshes := preload("res://src/world/camp_garden_meshes.gd")
 const Play := preload("res://src/world/camp_play_meshes.gd")
 const Crossing := preload("res://src/world/camp_crossing.gd")

@@ -181,7 +181,6 @@ def lookout_hut(p, v, rng):
                   rot=(0.2 * (k % 2), 0.15, rng.uniform(-0.6, 0.6)), jit=0.006)
         for a in (0.3, 2.4, 4.4):
             p.rod((1.2, 0.5, 0.2), (1.2 + 0.8 * math.cos(a), 0.5 + 0.8 * math.sin(a), 1.2 + 0.4 * math.sin(a)), 0.07, BARK, segs=5)
-        p.ico(0.6, (1.3, 0.5, 1.5), C["leaf"], scale=(1.3, 1.2, 0.7))
     for i in range(4):
         rock(p, (rng.uniform(-3.0, 3.0), rng.uniform(-3.6, -2.4), 0.12), rng.uniform(0.2, 0.35), SLICK, rng, 0.5)
     if v == "a":
@@ -313,8 +312,6 @@ def tram_car_parked(p, v, rng):
     for i in range(7 if v != "a" else 4):
         rock(p, (rng.uniform(-3.2, 3.2), rng.choice((-1, 1)) * rng.uniform(1.8, 2.8), 0.1), rng.uniform(0.2, 0.4),
              mix(SLICK_D, C["concrete"], 0.4), rng, 0.5, sub=1)
-    if v == "c":
-        p.ico(0.8, (1.6, -2.0, 0.4), C["leaf"], scale=(1.5, 1.2, 0.7))
 
 
 @K.kind("net_bundle", tags=["rope", "ground"],
@@ -338,8 +335,6 @@ def net_bundle(p, v, rng):
     p.rod((-0.9, 0.3, 0.07), (-0.55, 0.45, 0.09), 0.035, C["bone"], segs=5, r2=0.015)
     if v == "a":
         coil(p, (1.0, 0.8, 0), 0.32, ROPE, rng, turns=2, tube=0.04)
-    if v == "c":
-        blades(p, (0.3, -0.5, 0), 22, 0.8, 0.4, rng, [C["dry_grass"], C["leaf"]])
 
 
 @K.kind("mender_stool", tags=["furniture", "crew"],
@@ -372,8 +367,6 @@ def mender_stool(p, v, rng):
     for k in range(3):
         p.torus(0.07, 0.02, (bx - 0.25 + k * 0.25, by + 0.1 * k - 0.1, 0.13), ROPE, major=8, minor=4, style="fine")
     coil(p, (-0.8, -0.5, 0), 0.3, ROPE, rng, turns=2, tube=0.035)
-    if v == "b":
-        blob(p, 0.3, (-0.5, 0.7, 0.18), C["leaf"], scale=(1.3, 1.1, 0.7))
 
 
 @K.kind("chart_post", tags=["marker"],
@@ -392,8 +385,6 @@ def chart_post(p, v, rng):
               rot=(tl, 0, 0.0))
     p.box((0.02, 0.4, 0.012), (0.12, 0.0, tz + 0.03), C["timber_grey"], style="flat", rot=(tl, 0, 0.0))
     p.beam((0.2, 0.0, h * 0.7), (0.9, -0.1, h * 0.65), 0.18, TIMBER_D, h=0.14)
-    if v == "c":
-        blob(p, 0.4, (0.6, 0.5, 0.2), C["leaf"], scale=(1.4, 1.2, 0.8))
     for i in range(3):
         rock(p, (rng.uniform(-0.9, 0.9), rng.uniform(-0.9, -0.5), 0.07), rng.uniform(0.12, 0.22), SLICK, rng, 0.5)
 
@@ -424,7 +415,6 @@ def ore_trolley(p, v, rng):
         p.torus(0.76, 0.05, (0.33, 0, zc), BONE, rot=(0, 1.3, 0), major=14, minor=5, style="fine")
         for k in range(4):
             rock(p, (0.9 + 0.25 * k, rng.uniform(-0.1, 0.1) * (k + 1), 0.12), rng.uniform(0.13, 0.26), SAND_D, rng, 0.6)
-        blades(p, (-0.2, 0.9, 0), 10, 0.7, 0.3, rng, [C["dry_grass"], C["leaf"]])
 
 
 @K.kind("stair_stones", tags=["marker", "ground"],
@@ -442,9 +432,6 @@ def stair_stones(p, v, rng):
             p.box((0.05, 0.28, 0.02), (x - 0.15 + s * 0.1, y, h + 0.005), SLICK_D if v != "c" else C["concrete_dark"], rot=(0, 0, a), style="flat")
         if v == "b" and k == 1:
             p.box((sx * 0.8, sx * 0.7, h * 0.7), (x + 0.55, y - 0.35, h * 0.3), SLICK_D, rot=(0.2, 0.1, 0.8), style="hard_smooth")
-    if v == "c":
-        for _ in range(3):
-            tuft_clump(p, (rng.uniform(-1.3, 1.3), rng.uniform(-0.6, 0.6), 0), rng, 0.5)
     for _ in range(4):
         rock(p, (rng.uniform(-1.6, 1.6), rng.uniform(-0.8, 0.8), 0.06), rng.uniform(0.08, 0.16), SLICK, rng, 0.5)
 
@@ -579,7 +566,6 @@ def patch_bolt(p, v, rng):
         p.box((0.52, 0.36, 0.035), (-0.12, 0.03, zr + 0.05), PATCH_C, rot=(0.04, -0.03, -0.18), style="hard")
         p.cyl(0.045, 0.042, (-0.42, -0.16, zr + 0.035), COPPER, segs=8, style="hard")
         p.cyl(0.09, 0.44, (-0.34, 0.26, zr + 0.09), PATCH_A, segs=8, rot=(0, math.pi / 2, 0.35), style="hard")
-        tuft_clump(p, (-0.54, -0.44, 0), rng, 0.45)
 
 
 @K.kind("stone_scatter", tags=["rock", "ground"],
@@ -614,8 +600,6 @@ def stone_scatter(p, v, rng):
     if v == "b":
         for k in range(3):
             slab(1.1 + 0.2 * k, -0.6 - 0.15 * k, 0.06, 0.34, 0.26, 0.18, SLICK_D, rot=(0.06, -0.05, 0.5 * k))
-    if v == "c":
-        tuft_clump(p, (0.55, 0.45, 0), rng, 0.72)
 
 
 if __name__ == "__main__":
