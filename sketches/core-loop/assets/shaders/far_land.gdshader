@@ -17,7 +17,7 @@ uniform vec3 fill_way = vec3(0.0, 1.0, 0.0);
 uniform vec3 fill_colour : source_color = vec3(0.55, 0.72, 0.89);
 uniform float fill_energy = 0.0;
 uniform vec3 bounce_colour : source_color = vec3(0.75, 0.45, 0.30);
-uniform vec3 plant_colour : source_color = vec3(0.27, 0.26, 0.17);
+uniform vec3 plant_colour : source_color = vec3(0.37, 0.36, 0.25);
 uniform float plant_share = 0.55;
 // The bed table of the near cliffs (src/core/rock_beds.gd): colour, and hardness in alpha.
 uniform sampler2D country_beds : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -108,6 +108,8 @@ void fragment() {
 	vec3 scan = textureGrad(world_ah, vec3(place.xz / 19.0, world_floor_layers.x), dx.xz / 19.0, dy.xz / 19.0).rgb
 			+ textureGrad(world_ah, vec3(place.zx / 73.0 + 0.4, world_floor_layers.x), dx.zx / 73.0, dy.zx / 73.0).rgb;
 	floor_c *= mix(vec3(1.0), scan / max(2.0 * soil, vec3(0.02)), 0.7);
+	// Dust in the pores takes the redness out of level ground.
+	floor_c = mix(vec3(dot(floor_c, vec3(0.3, 0.59, 0.11))), floor_c, 0.74) * 1.18;
 	// Dry washes run pale through darker ground, gravel gathers where water slows.
 	floor_c *= 0.82 + 0.42 * world_patch(vec2(dot(place.xz, vec2(0.8, 0.6)) / 38.0, dot(place.xz, vec2(-0.6, 0.8)) / 145.0));
 	// Sage and juniper stand apart from each other, thick in the hollows and thin on the rises.
@@ -145,15 +147,16 @@ void fragment() {
 	float open = open_sky * (0.60 + 0.40 * n.y) * (1.0 + 0.5 * relief);
 	vec3 light = sun_colour * sun_energy * sun + sky_colour * sky_energy * open
 			+ fill_colour * fill_energy * max(dot(n, fill_way), 0.0) * open_sky
-			+ bounce_colour * sun_colour * sun_energy * 0.10 * open_sky * (1.0 - 0.7 * n.y);
+			+ bounce_colour * sun_colour * sun_energy * 0.26 * (0.35 + 0.65 * open_sky) * (1.0 - 0.85 * n.y);
 	vec3 toward = normalize(place - CAMERA_POSITION_WORLD);
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place);
 	vec3 seen = base * light;
 	if (sea_level > -5000.0) {
 		// Cloud laps against the rock and thins out above its own top.
-		float over = place.y - sea_level - sea_top(place.xz, TIME, 130.0);
-		vec3 mist = 0.62 * (sun_colour * sun_energy * 0.42 + sky_colour * sky_energy);
-		seen = mix(mist, seen, 1.0 - exp(-max(over, 0.0) / 34.0));
+		float over = place.y - sea_level - sea_top(place.xz, TIME);
+		over -= 46.0 * world_patch(vec2(dot(place.xz, vec2(0.7, 0.7)) / 70.0 - 0.05 * TIME, place.y / 24.0)) - 12.0;
+		vec3 mist = cloud_light(sun_colour * sun_energy, sky_colour * sky_energy, 0.30);
+		seen = mix(mist, seen, 1.0 - exp(-max(over, 0.0) / 30.0));
 	}
-	ALBEDO = seen * through + air_light(toward) * (1.0 - through);
+	ALBEDO = under_park_fog(seen * through + air_light(toward) * (1.0 - through), toward, distance(CAMERA_POSITION_WORLD, place));
 }

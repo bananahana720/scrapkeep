@@ -80,6 +80,35 @@ def route(h, base, jitter):
 
 
 @nb.njit(cache=True)
+def gather(filled, to, order, dx, jitter):
+    """Like steepest, but water only goes to a cell that comes earlier in the order, so all of it
+    reaches the sea and channels grow. steepest loses water on flats, which keeps walls whole."""
+    ny, nx = filled.shape
+    flat, shake = filled.ravel(), jitter.ravel()
+    rank = np.full(flat.size, flat.size, np.int32)
+    for q in range(order.size):
+        rank[order[q]] = q
+    out = to.copy()
+    for y in range(1, ny - 1):
+        for x in range(1, nx - 1):
+            c = y * nx + x
+            if to[c] < 0:
+                continue
+            best = 0.0
+            for dy in range(-1, 2):
+                for dxx in range(-1, 2):
+                    j = c + dy * nx + dxx
+                    if j == c or rank[j] >= rank[c]:
+                        continue
+                    s = (flat[c] - flat[j]) / (1.41421 if dxx != 0 and dy != 0 else 1.0)
+                    s *= 1.0 + 0.55 * shake[(j * 7 + c) % shake.size]
+                    if s > best:
+                        best = s
+                        out[c] = j
+    return out
+
+
+@nb.njit(cache=True)
 def steepest(filled, to, dx, jitter):
     ny, nx = filled.shape
     flat = filled.ravel()

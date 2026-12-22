@@ -196,8 +196,12 @@ func _run() -> void:
 			var img := Image.load_from_file(ProjectSettings.globalize_path(path))
 			var grid := _layers(path)
 			var side := maxi(img.get_width() / grid.x, img.get_height() / grid.y) if img != null else -1
-			print("%-48s %-12s %-5s longest side %d, cap %d" % [path.trim_prefix(ROOT + "/"), "texture", str(e["ships"]), side, max_side])
-			_check(side > 0 and side <= max_side, "%s longest side %d within %d" % [path, side, max_side])
+			# As in scripts/budget-audit: a row may name its own limit and must then say why.
+			var own: Dictionary = e.get("exception", {})
+			var cap := int(own.get("max_side", max_side))
+			_check(own.is_empty() or not String(e.get("exception_why", "")).is_empty(), "%s says why it may be larger" % path)
+			print("%-48s %-12s %-5s longest side %d, cap %d" % [path.trim_prefix(ROOT + "/"), "texture", str(e["ships"]), side, cap])
+			_check(side > 0 and side <= cap, "%s longest side %d within %d" % [path, side, cap])
 			continue
 		if not classes.has(e["class"]):
 			continue

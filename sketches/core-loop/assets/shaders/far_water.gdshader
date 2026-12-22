@@ -98,5 +98,5 @@ void fragment() {
 
 	// Damp air lies over the water, so its far end has no edge.
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place) * (1.0 - smoothstep(3500.0, 10500.0, metres));
-	ALBEDO = c * through + air_light(toward) * (1.0 - through);
+	ALBEDO = under_park_fog(c * through + air_light(toward) * (1.0 - through), toward, distance(CAMERA_POSITION_WORLD, place));
 }

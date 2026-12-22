@@ -25,7 +25,7 @@ from PIL import Image
 from scipy import ndimage
 
 from far_import import settings
-from far_land_kernels import fail, horizon, incise, route, steepest, triangulate
+from far_land_kernels import fail, gather, horizon, incise, route, steepest, triangulate
 
 HERE = Path(__file__).resolve().parent.parent
 OUT = HERE / "assets" / "far"
@@ -399,6 +399,7 @@ class High:
     """Seen from the top of the world: a worn-down tableland a kilometre below the decks. What is
     left stands as tables, fins and needles in a sea of cloud."""
     name = "high"
+    share = 0.92  # the cloud sea needs the rest of the triangles
     parks = {"park_islands": {"sun": (-16.0, 20.0), "y": 0.0}, "park_crown": {"sun": (-6.0, 60.0), "turn": 1, "y": 0.0}}
     beds = Beds([(-2000, 0.9), (-560, 0.2), (-500, 0.85), (-430, 0.1), (-370, 0.95), (-255, 0.1), (-215, 0.9), (-120, 0.12),
                  (-84, 1.0), (30, 0.2), (55, 0.95), (150, 0.2), (190, 0.9)], 7)
@@ -435,6 +436,48 @@ class High:
 
     def base(self, h, to_river, x, z, dx):
         return h < -552
+
+
+def washes(h, x, z, dx, seed, lowest):
+    """Shallow branching washes on gentle ground. Swells turn the water, then each pass lets
+    it find its way again and cut a little wider and deeper where more of it runs."""
+    rng = np.random.default_rng(seed)
+    gz, gx = np.gradient(ndimage.gaussian_filter(h, 24 / dx), dx)
+    gentle = smooth(0.34, 0.16, np.hypot(gx, gz))
+    out = h + gentle * (ndimage.gaussian_filter(h, 14 / dx) - h + 17 * fbm(seed, x, z, 760, 4, 0.5) + 3.0 * fbm(seed + 1, x, z, 150, 2))
+    base = edge_mask(h.shape) | (h < lowest)
+    for turn in range(4):
+        jitter = rng.random(h.shape, np.float32)
+        flow = ndimage.gaussian_filter(out, 5 / dx).astype(np.float32)
+        to, order, filled = route(flow, base, jitter * 0.15)
+        to = gather(filled.reshape(h.shape), to, order, dx, jitter)
+        area = incise(flow.copy(), to, order, np.ones_like(flow), dx, 0.0, 0.0, base, 0.5, 0.0)
+        size = np.clip(np.log10(area) - 3.6, 0, 2.6)
+        cut = np.zeros_like(h)
+        # A brook is a crease, a stream has banks, the largest run on a floor of their own.
+        for least, reach, depth in ((0.0, 4.5, 2.2), (0.6, 10.0, 5.0), (1.3, 22.0, 10.0)):
+            line = np.clip(size - least, 0, 1).astype(np.float32)
+            wide = ndimage.gaussian_filter(line, reach / dx) * (reach / dx) * 2.0
+            cut = np.maximum(cut, np.minimum(wide, 1.0) * depth)
+        out = out - gentle * cut * 0.45
+    return (h + np.clip(out - h, -26, 26)).astype(np.float32)
+
+
+def ledges(h, lean, x, z, dx, seed):
+    """Thin hard beds that gentle ground lays bare: level treads and short risers along the
+    contours, here and there, as on slickrock."""
+    out = h.copy()
+    for rise, cell, at, salt in ((7.5, 620, 0.02, 0), (3.2, 260, 0.05, 1)):
+        if dx > rise * 0.9:
+            continue
+        bed = (h + lean + 5 * fbm(seed + salt, x, z, 300, 3)) / rise
+        whole = np.floor(bed)
+        part = bed - whole
+        worn = 0.18 + 0.16 * fbm(seed + 7 + salt, x, z, 90, 3)
+        tread = smooth(0, 1, np.clip(part / np.maximum(worn, 0.06), 0, 1))
+        bare = smooth(at, at + 0.22, fbm(seed + 3 + salt, x, z, cell, 4, 0.55))
+        out += bare * 0.82 * (tread - part) * rise
+    return out.astype(np.float32)
 
 
 def edge_mask(shape):
@@ -481,6 +524,9 @@ def make_world(world, quick=False):
     bend = world.bend(x, z).astype(np.float32)
     world.beds.lie(x, z)
     h3, d3, a3 = wear(near, dx, world.beds, bend, base, edge_mask(near.shape) | fixed, 8, 0.5, 0.10, 3, spring=3500.0)
+    if hasattr(world, "lake") or world.name == "high":
+        h3 = washes(h3, x, z, dx, 81, getattr(world, "lake", -600.0) - 6)
+        h3 = ledges(h3, world.beds.lean if world.beds.lean is not None else bend, x, z, dx, 61)
     # Both grids hold the same height where the fine one ends.
     keep = smooth(NEAR - 40, NEAR - 260, np.maximum(abs(x), abs(z)))
     h3 = h3 * keep + near * (1 - keep)
@@ -535,6 +581,11 @@ def make_collar(world, near, park, n=1401):
     world.beds.lie(x, z, drop)
     h = h.astype(np.float32) - drop
     h, debris, _ = wear(h, dx, world.beds, bend, edge_mask(h.shape) | inside, fixed, 5, 0.35, 0.05, 4, tick=5, slides=22)
+    if world.name != "mine":
+        low = (world.lake if hasattr(world, "lake") else -600.0) - 6
+        cut = washes(h, x, z, dx, 81, low)
+        cut = ledges(cut, world.beds.lean if world.beds.lean is not None else bend, x, z, dx, 61)
+        h = h + (cut - h) * smooth(6, 130, d) * ~fixed
     h += drop
     if getattr(world, "lake", None) is not None:
         # The dam leans on a ridge at both ends, or the lake would run around it.
@@ -546,7 +597,9 @@ def make_collar(world, near, park, n=1401):
     # Where that strip ends high in the air, a slope of rubble runs down from it.
     apart = np.maximum(np.abs(x), np.abs(z)) - 1016
     fall = np.maximum(apart, 0) * (0.62 + 0.16 * fbm(45, x, z, 90, 3))
-    h = np.where(d > 0, np.maximum(h, own + 3.0 * smooth(0, 26, d) - fall), h)
+    # On steep faces a few metres to the side count for more than three metres up.
+    over = ndimage.maximum_filter(own, 7) + 3.0
+    h = np.where(d > 0, np.maximum(h, own + (over - own) * smooth(0, 26, d) - fall), h)
     h = np.where(inside, own, h)
     keep = smooth(JOIN, JOIN - 70, np.maximum(np.abs(x), np.abs(z)))
     return (h * keep + beyond * (1 - keep)).astype(np.float32), land, debris
@@ -670,7 +723,7 @@ def sun_of(row):
 
 def dress(world, wide, near, quick=False):
     OUT.mkdir(parents=True, exist_ok=True)
-    scale = 0.5 if quick else 1.0
+    scale = (0.5 if quick else 1.0) * getattr(world, "share", 1.0)
     meshes = {"Wide": net(wide, WIDE, NEAR, 48, 384, int(27000 * scale), 0, 1e-4),
               "Near": net(near, NEAR, JOIN, 24 if not quick else 40, 48, int(29500 * scale), 0, 1e-4)}
     write_glb(OUT / f"{world.name}.glb", meshes)

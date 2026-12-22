@@ -462,7 +462,13 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py high: two rings of the tableland of mesas and fins below a cloud sea, 1.4 to 12 km out."
-   }
+   },
+   "exception": {
+    "tris": 114000,
+    "verts": 60000,
+    "draws": 2
+   },
+   "exception_why": "All ground from 1.4 to 12 km in two draws, without collision or shadow. far_land_test holds a park's whole far land to 150,000 triangles."
   },
   {
    "id": "far_high_near.webp",
@@ -473,7 +479,11 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py high: slope east, slope south and open sky as grey tiles."
-   }
+   },
+   "exception": {
+    "max_side": 8192
+   },
+   "exception_why": "Four grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
   },
   {
    "id": "far_high_wide.webp",
@@ -484,7 +494,11 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py high: slope east, slope south and open sky as grey tiles."
-   }
+   },
+   "exception": {
+    "max_side": 8192
+   },
+   "exception_why": "Four grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
   },
   {
    "id": "far_mine",
@@ -496,7 +510,13 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py mine: two rings of the mining district with terraces, dumps and cinder cones, 1.4 to 12 km out."
-   }
+   },
+   "exception": {
+    "tris": 114000,
+    "verts": 60000,
+    "draws": 2
+   },
+   "exception_why": "All ground from 1.4 to 12 km in two draws, without collision or shadow. far_land_test holds a park's whole far land to 150,000 triangles."
   },
   {
    "id": "far_mine_near.webp",
@@ -507,7 +527,11 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py mine: slope east, slope south and open sky as grey tiles."
-   }
+   },
+   "exception": {
+    "max_side": 8192
+   },
+   "exception_why": "Four grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
   },
   {
    "id": "far_mine_wide.webp",
@@ -518,7 +542,11 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py mine: slope east, slope south and open sky as grey tiles."
-   }
+   },
+   "exception": {
+    "max_side": 8192
+   },
+   "exception_why": "Four grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
   },
   {
    "id": "far_park_crown.webp",
@@ -529,7 +557,11 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py high: the stage sun's clearance over each ring, and the collar's slopes."
-   }
+   },
+   "exception": {
+    "max_side": 7168
+   },
+   "exception_why": "Seven grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
   },
   {
    "id": "far_park_crown_collar",
@@ -541,7 +573,13 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py high: the strip from the park's own rim to the shared rings."
-   }
+   },
+   "exception": {
+    "tris": 36000,
+    "verts": 36000,
+    "draws": 1
+   },
+   "exception_why": "All ground from a park's rim to 1.4 km in one draw, without collision or shadow. far_land_test holds a park's whole far land to 150,000 triangles."
   },
   {
    "id": "far_park_dam.webp",
@@ -552,7 +590,11 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py plateau: the stage sun's clearance over each ring, and the collar's slopes."
-   }
+   },
+   "exception": {
+    "max_side": 7168
+   },
+   "exception_why": "Seven grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
   },
   {
    "id": "far_park_dam_collar",
@@ -564,7 +606,13 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py plateau: the strip from the park's own rim to the shared rings."
-   }
+   },
+   "exception": {
+    "tris": 36000,
+    "verts": 36000,
+    "draws": 1
+   },
+   "exception_why": "All ground from a park's rim to 1.4 km in one draw, without collision or shadow. far_land_test holds a park's whole far land to 150,000 triangles."
   },
   {
    "id": "far_park_flume.webp",
@@ -575,7 +623,11 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py plateau: the stage sun's clearance over each ring, and the collar's slopes."
-   }
+   },
+   "exception": {
+    "max_side": 7168
+   },
+   "exception_why": "Seven grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
   },
   {
    "id": "far_park_flume_collar",
@@ -587,7 +639,13 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py plateau: the strip from the park's own rim to the shared rings."
-   }
+   },
+   "exception": {
+    "tris": 36000,
+    "verts": 36000,
+    "draws": 1
+   },
+   "exception_why": "All ground from a park's rim to 1.4 km in one draw, without collision or shadow. far_land_test holds a park's whole far land to 150,000 triangles."
   },
   {
    "id": "far_park_islands.webp",
@@ -598,7 +656,11 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py high: the stage sun's clearance over each ring, and the collar's slopes."
-   }
+   },
+   "exception": {
+    "max_side": 7168
+   },
+   "exception_why": "Seven grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
   },
   {
    "id": "far_park_islands_collar",
@@ -610,7 +672,13 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py high: the strip from the park's own rim to the shared rings."
-   }
+   },
+   "exception": {
+    "tris": 36000,
+    "verts": 36000,
+    "draws": 1
+   },
+   "exception_why": "All ground from a park's rim to 1.4 km in one draw, without collision or shadow. far_land_test holds a park's whole far land to 150,000 triangles."
   },
   {
    "id": "far_park_pit.webp",
@@ -621,7 +689,11 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py mine: the stage sun's clearance over each ring, and the collar's slopes."
-   }
+   },
+   "exception": {
+    "max_side": 7168
+   },
+   "exception_why": "Seven grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
   },
   {
    "id": "far_park_pit_collar",
@@ -633,7 +705,13 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py mine: the strip from the park's own rim to the shared rings."
-   }
+   },
+   "exception": {
+    "tris": 36000,
+    "verts": 36000,
+    "draws": 1
+   },
+   "exception_why": "All ground from a park's rim to 1.4 km in one draw, without collision or shadow. far_land_test holds a park's whole far land to 150,000 triangles."
   },
   {
    "id": "far_park_sinkhole.webp",
@@ -644,7 +722,11 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py mine: the stage sun's clearance over each ring, and the collar's slopes."
-   }
+   },
+   "exception": {
+    "max_side": 7168
+   },
+   "exception_why": "Seven grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
   },
   {
    "id": "far_park_sinkhole_collar",
@@ -656,7 +738,13 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py mine: the strip from the park's own rim to the shared rings."
-   }
+   },
+   "exception": {
+    "tris": 36000,
+    "verts": 36000,
+    "draws": 1
+   },
+   "exception_why": "All ground from a park's rim to 1.4 km in one draw, without collision or shadow. far_land_test holds a park's whole far land to 150,000 triangles."
   },
   {
    "id": "far_plateau",
@@ -668,7 +756,13 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py plateau: two rings of the red plateau with a river canyon and a drowned valley, 1.4 to 12 km out."
-   }
+   },
+   "exception": {
+    "tris": 114000,
+    "verts": 60000,
+    "draws": 2
+   },
+   "exception_why": "All ground from 1.4 to 12 km in two draws, without collision or shadow. far_land_test holds a park's whole far land to 150,000 triangles."
   },
   {
    "id": "far_plateau_near.webp",
@@ -679,7 +773,11 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py plateau: slope east, slope south and open sky as grey tiles."
-   }
+   },
+   "exception": {
+    "max_side": 8192
+   },
+   "exception_why": "Four grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
   },
   {
    "id": "far_plateau_wide.webp",
@@ -690,7 +788,26 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py plateau: slope east, slope south and open sky as grey tiles."
-   }
+   },
+   "exception": {
+    "max_side": 8192
+   },
+   "exception_why": "Four grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
+  },
+  {
+   "id": "far_sea.webp",
+   "path": "res://assets/far/sea.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original cloud tops made of domes upon domes in tools/far_sea.py",
+    "recipe": "python tools/far_sea.py: slope east, slope south, height and open sky as grey tiles."
+   },
+   "exception": {
+    "max_side": 4096
+   },
+   "exception_why": "Four grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
   },
   {
    "id": "far_sky_afternoon_fine.webp",
@@ -702,7 +819,11 @@
     "recipe": "python tools/far_sky.py afternoon sunflowers_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
-   }
+   },
+   "exception": {
+    "max_side": 8192
+   },
+   "exception_why": "One panorama round the whole horizon, 22 pixels a degree. Loaded with its own park only, one byte a pixel on the card."
   },
   {
    "id": "far_sky_afternoon_light.hdr",
@@ -726,7 +847,11 @@
     "recipe": "python tools/far_sky.py dawn kloppenheim_06_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
-   }
+   },
+   "exception": {
+    "max_side": 8192
+   },
+   "exception_why": "One panorama round the whole horizon, 22 pixels a degree. Loaded with its own park only, one byte a pixel on the card."
   },
   {
    "id": "far_sky_dawn_light.hdr",
@@ -750,7 +875,11 @@
     "recipe": "python tools/far_sky.py dusk industrial_sunset_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
-   }
+   },
+   "exception": {
+    "max_side": 8192
+   },
+   "exception_why": "One panorama round the whole horizon, 22 pixels a degree. Loaded with its own park only, one byte a pixel on the card."
   },
   {
    "id": "far_sky_dusk_light.hdr",
@@ -774,7 +903,11 @@
     "recipe": "python tools/far_sky.py golden table_mountain_2_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
-   }
+   },
+   "exception": {
+    "max_side": 8192
+   },
+   "exception_why": "One panorama round the whole horizon, 22 pixels a degree. Loaded with its own park only, one byte a pixel on the card."
   },
   {
    "id": "far_sky_golden_light.hdr",
@@ -798,7 +931,11 @@
     "recipe": "python tools/far_sky.py morning rustig_koppie_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
-   }
+   },
+   "exception": {
+    "max_side": 8192
+   },
+   "exception_why": "One panorama round the whole horizon, 22 pixels a degree. Loaded with its own park only, one byte a pixel on the card."
   },
   {
    "id": "far_sky_morning_light.hdr",
@@ -822,7 +959,11 @@
     "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
-   }
+   },
+   "exception": {
+    "max_side": 8192
+   },
+   "exception_why": "One panorama round the whole horizon, 22 pixels a degree. Loaded with its own park only, one byte a pixel on the card."
   },
   {
    "id": "far_sky_noon_light.hdr",
@@ -53012,6 +53153,7 @@
   "far_plateau",
   "far_plateau_near.webp",
   "far_plateau_wide.webp",
+  "far_sea.webp",
   "far_sky_afternoon_fine.webp",
   "far_sky_afternoon_light.hdr",
   "far_sky_dawn_fine.webp",
