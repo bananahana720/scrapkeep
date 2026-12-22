@@ -251,6 +251,7 @@ func begin(chosen_class: Resource) -> void:
 	stage_time = 0.0
 	since_damage = 99.0
 	_big_hit_wait = 0.0
+	_big_hit_tick = -1
 	retries = 0
 	over = false
 	anomalies.clear()
@@ -714,13 +715,13 @@ func mend_piece() -> void:
 
 
 func big_hit_open() -> bool:
-	return _big_hit_wait <= 0.0001
+	return alive() and not shielded() and _big_hit_wait <= 0.0001
 
 
 # Takes the one big-hit slot. False means the ball is shielded or another landed
 # too recently, and the caller drops this one whole: no damage, no shove.
 func claim_big_hit() -> bool:
-	if shielded() or not big_hit_open():
+	if not big_hit_open():
 		return false
 	_big_hit_wait = DamageRule.BIG_HIT_GAP_S
 	_big_hit_tick = Engine.get_physics_frames()
@@ -735,7 +736,7 @@ func big_hit_landing() -> bool:
 # A boss's or machine's marked blow. `harder` is for a harder run or a glancing
 # touch; armour, parts and pilots still apply. False when the blow was refused.
 func big_hit(source: String, harder := 1.0) -> bool:
-	if not claim_big_hit():
+	if harder <= 0.0 or not claim_big_hit():
 		return false
 	damage(marked(harder), source)
 	return true
@@ -1144,6 +1145,8 @@ func enter_stage(index: int) -> void:
 
 func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: float) -> void:
 	stage_time = 0.0
+	_big_hit_wait = 0.0
+	_big_hit_tick = -1
 	_snapshot = {
 		"stage": stage,
 		"trade_memory": trade_memory.duplicate(true),
@@ -1267,6 +1270,7 @@ func restore() -> void:
 	stage_time = 0.0
 	since_damage = 99.0
 	_big_hit_wait = 0.0
+	_big_hit_tick = -1
 	retries += 1
 	over = false
 	if armor_mode:
@@ -1664,6 +1668,7 @@ func from_entrance_doc(doc) -> bool:
 	stage_time = 0.0
 	since_damage = 99.0
 	_big_hit_wait = 0.0
+	_big_hit_tick = -1
 	_stage_starts = {}
 	part_offers = doc.get("part_offers", {}).duplicate()
 	pocket_draw_cache = PocketDraw.from_doc(doc.pocket_draw_cache) if doc.has("pocket_draw_cache") else {}

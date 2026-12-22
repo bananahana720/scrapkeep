@@ -97,6 +97,8 @@ const LAUNCH_SHOVE := 14.0
 
 # Above 0 while a marked blow is being dealt.
 var big_scale := 0.0
+# Set by whoever takes the blow being dealt.
+var blow_landed := false
 
 const PHASE_WINDUP := _TelegraphRecord.PHASE_STARTUP
 const PHASE_STRIKE := _TelegraphRecord.PHASE_ACTIVE
@@ -1347,11 +1349,17 @@ func shoved_off(from: Vector3) -> void:
 
 # A machine's marked blow. No attacker says how much it costs: the stage's row
 # does (core/alpha_defs.gd). `dial` names a harder-run setting other than the
-# body's own. Bosses without a body call RunState.big_hit instead.
-func deal_big_hit(shove: Vector3, dial := "") -> void:
-	big_scale = _harder(dial)
-	hit_player.emit(DamageRule.marked(big_scale), shove)
+# body's own. False when the blow was refused, so nothing that goes with it
+# happens either. Bosses without a body call RunState.big_hit instead.
+func deal_big_hit(shove: Vector3, dial := "") -> bool:
+	var harder := _harder(dial)
+	blow_landed = false
+	if harder <= 0.0:
+		return false
+	big_scale = harder
+	hit_player.emit(DamageRule.marked(harder), shove)
 	big_scale = 0.0
+	return blow_landed
 
 
 # What a harder run multiplies this body's marked blows by.

@@ -414,7 +414,7 @@ func _check_gap() -> void:
 		run.advance(1.0)
 		var first: bool = run.big_hit("test")
 		var waited := 0.0
-		while waited + 1.0 / hz < DamageRule.BIG_HIT_GAP_S - 0.001:
+		while waited + 1.0 / hz < 0.8 - 0.001:
 			run.advance(1.0 / hz)
 			waited += 1.0 / hz
 		if T.plant_active("--plant-no-gap"):
@@ -446,5 +446,5 @@ func _check_mending() -> void:
 		_t.near("a second of mending, big fight %s" % case[0], run.hp - 50.0, case[1] * run.max_hp / 100.0, 0.001)
 	run.hp = 50.0
 	run.mend_piece()
-	_t.near("a piece knocked off gives back 15% of full health", run.hp, 50.0 + run.max_hp * DamageRule.PIECE_MEND_SHARE, 0.001)
+	_t.near("a piece knocked off gives back 15% of full health", run.hp, 65.0, 0.001)
 	_t.check("no Warden and no boss is not a big fight", not _game.flow.big_fight_on())

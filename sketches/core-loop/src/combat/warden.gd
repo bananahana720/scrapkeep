@@ -1229,7 +1229,8 @@ func _apply_posture(result: Dictionary) -> void:
 	_posture.apply(result, Engine.get_physics_frames())
 	if _posture.chunks < chunks_before:
 		if fleet != null and fleet.ctx != null and fleet.ctx.get("run") != null:
-			fleet.ctx.run.mend_piece()
+			for i in chunks_before - _posture.chunks:
+				fleet.ctx.run.mend_piece()
 		_discharge.burst(CoreDischarge.Beat.BREAK)
 		_armed = float(result["dealt"])
 		if fleet != null:

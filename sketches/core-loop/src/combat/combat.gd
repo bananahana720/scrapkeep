@@ -1453,7 +1453,7 @@ func _escape_act() -> void:
 	if not last_player_hit.is_empty() and int(last_player_hit.get("frame", -1)) == Engine.get_physics_frames():
 		away = ball - Vector3(last_player_hit["from"])
 		away.y = 0.0
-	if away.length_squared() < 0.0001:
+	if speed >= DamageRule.KEEP_SPEED or away.length_squared() < 0.0001:
 		away = v
 	away = away.normalized() if away.length_squared() > 0.0001 else Vector3.FORWARD
 	if style == "shove":
@@ -5756,7 +5756,7 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 		_charge_assist("hull")
 	if ctx.calm or riding:
 		return
-	if big > 0.0:
+	if amount > 0.0:
 		shove = DamageRule.shove(ctx.player.state.velocity, shove)
 	ctx.player.crowd_control("knock", shove / get_physics_process_delta_time())
 
@@ -5984,6 +5984,8 @@ func _on_stage_content_cleared(_reason: String) -> void:
 
 
 func _start_attempt() -> void:
+	AttackBudget.reset_tree(get_tree())
+	last_player_hit = {}
 	_clear_fight()
 	_clear_input_buffers()
 	_deferred_procs.clear()
