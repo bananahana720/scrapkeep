@@ -20,6 +20,8 @@ const INWARD_M := 1.7
 const TIGHT_INWARD_M := 0.1
 const STEEP := 1.19
 const ON_WALL := 4
+# A bank lower than this is ground, not a wall.
+const LEAST_WALL_M := 3.5
 const SINK_M := 0.12
 const CALM_SINK_M := 0.1
 # From this many on the ground itself is left out, see mask().
@@ -75,6 +77,16 @@ static func rock_of(map_id: String) -> String:
 	return OF_PARK.get(map_id, "sandstone")
 
 
+# The same rock for a mesh with points this far apart. Columns thinner than that come out as
+# spikes, so whole bundles of them stand for one.
+static func coarse(kind: Dictionary, apart_m: float) -> Dictionary:
+	if not kind.has("column_m"):
+		return kind
+	var out := kind.duplicate()
+	out.joints_m = kind.joints_m.map(func(wide: float) -> float: return maxf(wide, apart_m * 2.6))
+	return out
+
+
 # The height map and what follows from it for every point of its grid. Shared by all tiles, never written after make().
 class Ground extends RefCounted:
 	var heights := PackedFloat32Array()
@@ -121,6 +133,7 @@ class Ground extends RefCounted:
 			g.gx = _soften(g.gx)
 			g.gz = _soften(g.gz)
 		g._find_foot(steep)
+		g._drop_banks(steep)
 		var left_out := func(i: int, j: int) -> bool:
 			return skip[j * cells + i] != 0 and skip[(j - 1) * cells + i - 1] != 0
 		# On a wall ON_WALL, past its rim one less with every point, at its foot 1 at once.
@@ -185,6 +198,26 @@ class Ground extends RefCounted:
 				out[k] = (from[k] * 4.0 + (from[k - 1] + from[k + 1] + from[k - SIDE] + from[k + SIDE]) * 2.0
 					+ from[k - SIDE - 1] + from[k - SIDE + 1] + from[k + SIDE - 1] + from[k + SIDE + 1]) / 16.0
 		return out
+
+	# Takes out every steep point with no wall of LEAST_WALL_M around it.
+	func _drop_banks(steep: PackedByteArray) -> void:
+		var high := PackedFloat32Array()
+		high.resize(steep.size())
+		for k in steep.size():
+			high[k] = heights[k] - foot[k] if steep[k] == 1 else 0.0
+		for turn in 2:
+			var from := high.duplicate()
+			for j in range(1, SIDE - 1):
+				for i in range(1, SIDE - 1):
+					var k := j * SIDE + i
+					if steep[k] == 0:
+						continue
+					for near: int in [k - 1, k + 1, k - SIDE, k + SIDE, k - SIDE - 1, k - SIDE + 1, k + SIDE - 1, k + SIDE + 1]:
+						high[k] = maxf(high[k], from[near])
+		for k in steep.size():
+			if steep[k] == 1 and high[k] < LEAST_WALL_M:
+				steep[k] = 0
+				foot[k] = heights[k]
 
 	# The floor a wall stands on, carried up the wall along its steepest way down. A
 	# point with no steep way down stands on the floor itself, so a floor that slopes
@@ -425,6 +458,16 @@ func reach_at(y: float) -> float:
 	return lerpf(TIGHT_M, _reach, loose * (1.0 - calm)) * clampf((hem - 1.0) / (ON_WALL - 1), 0.0, 1.0)
 
 
+# Where the ground is drawn too, the rock goes in below it by this much.
+func _sink() -> float:
+	return SINK_M * clampf(3.6 - hem, 0.0, 1.0)
+
+
+# How far the drawn rock may stand out before the solid here. Below zero it has to stay behind it.
+func most_out() -> float:
+	return OUT_M - _sink()
+
+
 # The point of the solid ground nearest to this one, looked for one cell around.
 func on_ground(at: Vector3) -> Vector3:
 	var i := int((at.x + HALF) / STEP)
@@ -461,15 +504,15 @@ func on_ground(at: Vector3) -> Vector3:
 func solid(y: float) -> float:
 	var away := (y - h) / steepness
 	var reach := reach_at(y)
-	var sunk := away + SINK_M * clampf(3.6 - hem, 0.0, 1.0)
+	var sink := _sink()
 	bed = 0
 	part = 0
 	scar = 0.0
 	var before := minf(reach, OUT_M)
 	if reach < 0.02 or away > before:
-		return sunk if reach < 0.02 else away - before * 0.999
+		return away + sink if reach < 0.02 else away - before * 0.999 + sink
 	if away < -reach:
-		return away + reach * 0.999
+		return away + reach * 0.999 + sink
 	level = y - dip
 	var near: Array
 	if _column > 0.0:
@@ -550,7 +593,7 @@ func solid(y: float) -> float:
 			if face > away - swell + INWARD_M * loose:
 				bed = -1
 				part = -1
-	return maxf(minf(face, away + reach), away - before) + CALM_SINK_M * calm
+	return maxf(minf(face, away + reach), away - before) + CALM_SINK_M * calm + sink
 
 
 # Metres inside the outline of a panel that came off, below zero outside it: a low arch on a level sill.

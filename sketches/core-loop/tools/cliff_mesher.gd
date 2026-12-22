@@ -332,12 +332,12 @@ func _hold_near_ground() -> void:
 			points[id] = on + (at - on) * (MOST_M / far)
 
 
-# No point stands out before the solid ground, or the camera could look into the rock from inside.
+# No point stands out before the solid ground, nor through the ground beside a wall, or the camera could look into the rock from inside.
 func _hold_behind_ground() -> void:
 	for id in points.size():
 		var at := points[id]
 		shape.stand_at(at.x, at.z)
-		var out := (at.y - shape.h) / shape.steepness - CliffShape.OUT_M
+		var out := (at.y - shape.h) / shape.steepness - shape.most_out()
 		if out > 0.0:
 			points[id] = at - Vector3(-shape.dhx, 1.0, -shape.dhz) / shape.steepness * out
 

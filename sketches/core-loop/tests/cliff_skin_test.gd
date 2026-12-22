@@ -19,6 +19,7 @@ const EVERY := 5
 const STRAY := 0
 # The camera keeps about this far from a steep face.
 const OUT_ALLOWED_M := 0.1
+const OVER_ALLOWED_M := 0.02
 const TILE_M := 40.0
 # One drawn mesh holds several tiles. Points this near the side of a tile belong to the next one too, points this near each other are one.
 const SIDE_M := 2.1
@@ -47,6 +48,8 @@ func _run() -> void:
 			"%d points, worst %.2f m at %s, %d beyond %.1f m" % [off.points, off.worst, off.at, off.beyond, ALLOWED_M])
 		var before := _standing_out(ground, tiles, places)
 		t.check("%s: no drawn rock stands before the solid, where the camera may be" % map_id, before < 0.002, "%.2f %% of the points" % (before * 100.0))
+		var over := _over_ground(ground, tiles, places)
+		t.check("%s: no drawn rock lies on the ground beside a wall" % map_id, over < 0.005, "%.2f %% of the points there" % (over * 100.0))
 		var bare := _bare_cells(ground, tiles, places)
 		t.check("%s: every steep cell has drawn rock" % map_id, bare == 0, "%d cells of 2 m without" % bare)
 		var gaps := _gaps(ground.mask(), tiles, places)
@@ -59,6 +62,7 @@ func _run() -> void:
 			var block := ArrayMesh.new()
 			block.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _loose_block())
 			t.check("a loose block is caught", _loose([block], PackedVector3Array([places[0]])).size() == 1)
+			t.check("rock pushed a hand up over the ground is caught", _over_ground(ground, tiles, places, 0.2) > 0.2)
 			t.check("rock pushed half a metre up is caught", _standing_out(ground, tiles, places, 0.5) > 0.2)
 			var pushed := _measure(ground, tiles, places, 0.5)
 			t.check("a skin half a metre off is caught", pushed.worst > ALLOWED_M, "%.2f m" % pushed.worst)
@@ -118,6 +122,28 @@ func _standing_out(ground: CliffShape.Ground, tiles: Array, places: PackedVector
 			shape.stand_at(at.x, at.z)
 			all += 1
 			if (at.y + push - shape.h) / shape.steepness > OUT_ALLOWED_M:
+				out += 1
+	return float(out) / maxi(all, 1)
+
+
+# Share of the points over the ground, where the ground is drawn and the rock should run on below it.
+func _over_ground(ground: CliffShape.Ground, tiles: Array, places: PackedVector3Array, push := 0.0) -> float:
+	var shape := CliffShape.new(ground, CliffShape.ROCKS.sandstone, 1)
+	var mask := ground.mask()
+	var out := 0
+	var all := 0
+	for i in tiles.size():
+		var points: PackedVector3Array = tiles[i].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for p in range(i % EVERY, points.size(), EVERY):
+			var at := points[p] + places[i]
+			if _at_map_edge(at):
+				continue
+			var k := int((at.z + CliffShape.HALF) / CliffShape.STEP) * CliffShape.SIDE + int((at.x + CliffShape.HALF) / CliffShape.STEP)
+			if maxi(maxi(mask[k], mask[k + 1]), maxi(mask[k + CliffShape.SIDE], mask[k + CliffShape.SIDE + 1])) > 0:
+				continue
+			shape.stand_at(at.x, at.z)
+			all += 1
+			if (at.y + push - shape.h) / shape.steepness > OVER_ALLOWED_M:
 				out += 1
 	return float(out) / maxi(all, 1)
 
