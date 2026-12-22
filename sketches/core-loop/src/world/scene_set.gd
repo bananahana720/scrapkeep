@@ -266,7 +266,10 @@ func _throw(p: Piece, way: Vector3, at: Vector3) -> void:
 	dice.seed = hash(p.name)
 	var speed := way.length()
 	var middle := p.view.transform * p.middle
+	# Aside from the ball's line, not from where the tick caught it on that line.
+	var line := (way * Vector3(1, 0, 1)).normalized()
 	var aside := (middle - at) * Vector3(1, 0, 1)
+	aside -= line * aside.dot(line)
 	p.from = p.view.transform
 	p.throw = Vector3(way.x, 0.0, way.z) * float(how["share"]) * dice.randf_range(0.7, 1.2)
 	p.throw += aside.limit_length(1.0) * minf(speed, 20.0) * 0.18
