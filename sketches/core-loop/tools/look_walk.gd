@@ -191,6 +191,7 @@ func _serve(terrain) -> void:
 # snap [stop]...                  draw these stops again, or all of them
 # view <x> <y> <z> <heading> <pitch> [fov]   a still from a free camera, y above the ground there
 # what <x> <y> [id] [step]        names hits at the last stop or stored probe pose
+# cost <node name>...             what these nodes cost at the last stop, drawn and hidden in turn
 func _obey(order: PackedStringArray, terrain) -> String:
 	if order.is_empty():
 		return ""
@@ -235,9 +236,42 @@ func _obey(order: PackedStringArray, terrain) -> String:
 				if not rays.has(key):
 					return "failed: unknown probe %s" % key
 			return _what(Vector2(order[1].to_float(), order[2].to_float()), terrain, key)
+		"cost":
+			return await _cost(order.slice(1))
 		"quit":
 			return "bye"
 	return "failed: %s is not an order" % order[0]
+
+
+func _cost(names: PackedStringArray) -> String:
+	var parts: Array[Node] = []
+	for name_of in names:
+		parts.append_array(root.find_children(name_of, "Node3D", true, false).filter(func(node: Node) -> bool: return node.is_visible_in_tree()))
+	if parts.is_empty():
+		return "failed: nothing visible is called %s" % " or ".join(names)
+	var screen := root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(screen, true)
+	var found := [[[], []], [[], []]]
+	var draws := [0, 0]
+	for turn in 8:
+		var hidden := turn % 2
+		for part in parts:
+			part.visible = hidden == 0
+		await _frames(10)
+		for frame in 40:
+			await process_frame
+			found[hidden][0].append(RenderingServer.viewport_get_measured_render_time_gpu(screen))
+			found[hidden][1].append(RenderingServer.viewport_get_measured_render_time_cpu(screen))
+		draws[hidden] = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	for part in parts:
+		part.visible = true
+	RenderingServer.viewport_set_measure_render_time(screen, false)
+	var say := func(hidden: int) -> String:
+		var middle: Array = found[hidden].map(func(times: Array) -> float:
+			times.sort()
+			return times[times.size() / 2])
+		return "gpu %.2f ms, cpu %.2f ms, %d draws" % [middle[0], middle[1], draws[hidden]]
+	return "cost of %s: drawn %s | hidden %s" % [" ".join(names), say.call(0), say.call(1)]
 
 
 func _view(row: PackedStringArray, terrain) -> String:
