@@ -60,8 +60,10 @@ const TROUGH_SIDE := 4
 const PUSH := 16.0
 const PUSH_UNTIL := 0.5
 const PUSH_REACH := 1.6
-const RISER_SLOPE := 0.72
-const RISER_DRAG := 4.0
+# How hard a return tube's current takes hold for each metre a second a ball is behind it, and
+# the most it gives. Full back pressure on a climb is 60 m/s², met at over 10 m/s.
+const CURRENT_DRAG := 9.0
+const CURRENT_MAX := 90.0
 const STEER := 44.0
 const STEER_UNTIL := 22.0
 const CRUISE := 14.0
@@ -708,13 +710,13 @@ func leaves(from: Vector3, to: Vector3) -> bool:
 func push(ball: Vector3, velocity: Vector3) -> Vector3:
 	if not course.contains(ball):
 		return Vector3.ZERO
-	var way := course.frame(course.locate(ball).x).basis.z
-	# The upright leg of a return tube is full of rising water. A roll that
-	# loses wall contact here would otherwise drop to the bottom on every lap.
-	# Buoyancy is vertical, leaves the cross-bore line alone and ends before the lip.
-	if course.return_m > 0.0 and way.y > RISER_SLOPE:
-		var rise := maxf(0.0, course.water * PUSH_UNTIL - velocity.y)
-		return Vector3.UP * minf(rise * RISER_DRAG, PUSH * 4.0)
+	var s := course.locate(ball).x
+	var way := course.frame(s).basis.z
+	# Past the flare of a return tube the water is a current that holds its own pace: up the bend,
+	# over the top and back, a ball that stops pushing or pushes against it still goes through.
+	if course.return_m > 0.0 and s >= 0.0:
+		var lack := course.water * PUSH_UNTIL - velocity.dot(way)
+		return way * clampf(lack * CURRENT_DRAG, 0.0, CURRENT_MAX)
 	if not _at_wall(ball):
 		return Vector3.ZERO
 	var along := velocity.dot(way)

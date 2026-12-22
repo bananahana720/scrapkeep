@@ -13,11 +13,22 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const WARN := 1.2
 const DANGER := 8.0
 const WARM := Color(1.0, 0.52, 0.12)
+const LINE_M := 6.0
+const LINE_SLACK_M := 1.5
+const FADED := 0.85
+const FADE_PER_S := 5.0
+const TUBE_OUT_S := 0.55
+const LAMP_OUT_S := 0.4
+# The frame over each mouth, metres from the middle of the trough and above its floor. Its shape
+# names the way before any lamp does: round goes in, pointed goes high.
+const ROUND_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(13.9, 12.4), Vector2(10.6, 15.4), Vector2(5.7, 17.3), Vector2(0, 18)]
+const POINTED_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(11.25, 13.5), Vector2(7.5, 18), Vector2(3.75, 22.5), Vector2(0, 27)]
 
 var water: MeshInstance3D
 var lamps := []
 var lantern: Node3D
 var strings := []
+var arches := []
 var spills := []
 var puffs := []
 var kicks := []
@@ -26,13 +37,16 @@ var _spray := QuadMesh.new()
 var deck := Deck.new()
 var flash := 0.0
 var level := 0.0
+var full := 19.6
 var dark := -1.0
 var falls := []
 var _box := BoxMesh.new()
 var _glow := StandardMaterial3D.new()
+var _iron := StandardMaterial3D.new()
+var _globe := SphereMesh.new()
 
 
-func build(centre: Vector3, ways: Array, terrain) -> void:
+func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 	top_level = true
 	global_position = centre
 	_glow.albedo_color = WARM
@@ -42,24 +56,31 @@ func build(centre: Vector3, ways: Array, terrain) -> void:
 	Palette.fade_scenery(_glow)
 	_glow.distance_fade_min_distance = 6.0
 	_glow.distance_fade_max_distance = 11.0
+	_iron.albedo_color = Color(0.15, 0.13, 0.12)
+	_iron.roughness = 0.7
+	Palette.fade_scenery(_iron)
+	_globe.radius = 0.6
+	_globe.height = 1.2
 	_make_dust()
 	deck.name = "CaissonDeck"
 	get_parent().add_child(deck)
-	deck.build(centre)
+	deck.build(centre, bowl.x)
 	var wet := Palette.water(Color(0.06, 0.54, 0.79))
 	wet.albedo_color.a = 0.29
-	water = _disc(39.5, 0.06, wet)
+	water = _disc(bowl.x - 0.5, 0.06, wet)
 	water.name = "Pool"
-	water.position.y = 19.6
-	level = water.position.y
+	full = bowl.y - 0.4
+	water.position.y = full
+	level = full
 	for i in 7:
-		var p := centre + Vector3(0, 0, 36.0 - 5.0 * i)
+		var p := centre + Vector3(0, 0, (36.0 - 5.0 * i) * bowl.x / 40.0)
 		p.y = terrain.height(p.x, p.z) + 1.5
 		lamps.append(_lamp(p, true, "LastLamp"))
 	_last_light()
 	for way in ways:
 		var lip: Transform3D = way.frame(-way.mouth_m)
 		spills.append(_spill(lip, terrain))
+		arches.append(_arch(way, terrain, arches.size() == 2))
 		kicks.append(1.0)
 		var puff := []
 		for k in 18:
@@ -107,6 +128,63 @@ func _last_light() -> void:
 			rib.basis = face
 			rib.scale = Vector3(2.4 * sqrt(2.0) + 0.16, 0.28, 0.28)
 	lantern.visible = false
+
+
+# An iron frame stands over the mouth, its lamps dark until this mouth is the answer.
+func _arch(way, terrain, pointed: bool) -> Array:
+	var holder := Node3D.new()
+	holder.name = "MouthArch%d" % (arches.size() + 1)
+	add_child(holder)
+	var lip: Transform3D = way.frame(-way.mouth_m)
+	var floor_y: float = way.ring(-way.mouth_m)[0].y
+	var crown := POINTED_CROWN if pointed else ROUND_CROWN
+	var points := PackedVector3Array()
+	for side: float in [-1.0, 1.0]:
+		var half_way := PackedVector3Array()
+		var foot := lip.origin + lip.basis.x * side * crown[0].x
+		foot.y = terrain.height(foot.x, foot.z) - 0.5
+		half_way.append(foot)
+		for at: Vector2 in crown:
+			var p := lip.origin + lip.basis.x * side * at.x
+			p.y = floor_y + at.y
+			half_way.append(p)
+		if side > 0.0:
+			half_way.reverse()
+			half_way = half_way.slice(1)
+		points.append_array(half_way)
+	var bulbs := []
+	for i in points.size():
+		if i > 0:
+			_beam(holder, points[i - 1], points[i])
+		# A lamp at every joint, and one half up each leg.
+		if i == 0 or i == points.size() - 1:
+			continue
+		bulbs.append(_bulb(holder, points[i]))
+	for end: int in [0, points.size() - 2]:
+		bulbs.append(_bulb(holder, (points[end] + points[end + 1]) * 0.5))
+	return bulbs
+
+
+func _beam(holder: Node3D, from: Vector3, to: Vector3) -> void:
+	var beam := MeshInstance3D.new()
+	beam.mesh = _box
+	beam.material_override = _iron
+	holder.add_child(beam)
+	var along := to - from
+	var up := Vector3.UP if absf(along.normalized().y) < 0.99 else Vector3.RIGHT
+	beam.global_transform = Transform3D(Basis.looking_at(along, up).scaled_local(Vector3(0.7, 0.7, along.length() + 0.5)), (from + to) * 0.5)
+
+
+func _bulb(holder: Node3D, at: Vector3) -> MeshInstance3D:
+	var bulb := MeshInstance3D.new()
+	bulb.name = "ArchLamp"
+	bulb.mesh = _globe
+	bulb.material_override = _glow
+	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bulb.visible = false
+	holder.add_child(bulb, true)
+	bulb.global_position = at
+	return bulb
 
 
 # Project the glow down the curved bank. The bright end is just inside the mouth.
@@ -215,7 +293,7 @@ func _lamp(at: Vector3, tall: bool, label: String) -> MeshInstance3D:
 func drain(left: int) -> void:
 	deck.set_stage(left)
 	lantern.visible = left <= 1
-	level = 0.0 if left <= 1 else (left - 1) * 19.6 / 3.0
+	level = 0.0 if left <= 1 else (left - 1) * full / 3.0
 	if left == 1:
 		for i in lamps.size() - 1:
 			lamps[i].visible = false
@@ -226,18 +304,68 @@ func drain(left: int) -> void:
 		falls.clear()
 
 
+# The last break: every light that was on goes out, one after another, tube by tube and then
+# down the line of lamps, and the seventh stays. It runs on its own, the fight being over.
+func _process(delta: float) -> void:
+	if dark < 0.0:
+		return
+	dark += delta
+	lantern.rotate_y(delta * 0.85)
+	for i in strings.size():
+		var on := dark < TUBE_OUT_S * (i + 1)
+		spills[i].visible = on
+		for bulb in arches[i]:
+			bulb.visible = on
+		for pair in strings[i]:
+			for bulb in pair:
+				bulb.visible = on
+		for dust in puffs[i]:
+			dust[0].visible = false
+	for i in lamps.size() - 1:
+		lamps[i].visible = dark < TUBE_OUT_S * strings.size() + LAMP_OUT_S * (i + 1)
+
+
+# Nothing of the Warden stands in the player's view of the ball: a part within LINE_M of the line
+# from the lens to the ball fades out, and comes back once it is well clear of it.
+func clear_view(body: Node3D, ball: Vector3, delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var lens := camera.global_position
+	# The reach around the line ends at the ball, so what stands behind the ball stays whole.
+	var end := ball.move_toward(lens, LINE_M)
+	for part: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false):
+		var reach := LINE_M + (LINE_SLACK_M if part.transparency > 0.0 else 0.0)
+		var box := (part.global_transform * part.get_aabb()).grow(reach)
+		var hides := box.has_point(lens) or box.intersects_segment(lens, end) != null
+		part.transparency = move_toward(part.transparency, FADED if hides else 0.0, delta * FADE_PER_S)
+
+
+# The pool closes over the floor once the fight is won. The lamps ride up with it.
+func float_on(surface: float) -> void:
+	for lamp in lamps:
+		var post: Node3D = lamp
+		while post.get_parent() != self:
+			post = post.get_parent()
+		post.global_position.y += maxf(0.0, surface + 1.5 - lamp.global_position.y)
+	lantern.global_position.y = lamps.back().global_position.y + 2.4
+
 func pose(delta: float, lit: int, age: float, alternate := -1) -> void:
-	if lantern.visible:
+	if lantern.visible and dark < 0.0:
 		lantern.rotate_y(delta * 0.85)
 	water.position.y = move_toward(water.position.y, level, delta * 5.0)
 	water.visible = water.position.y > 0.1
 	flash = maxf(0.0, flash - delta)
 	deck.light(_glow if flash > 0.0 else null)
+	if dark >= 0.0:
+		return
 	for i in strings.size():
 		var on := i == lit or i == alternate
 		var pulse := minf(1.0, kicks[i] + delta / 0.65)
 		kicks[i] = pulse
 		spills[i].visible = on
+		for bulb in arches[i]:
+			bulb.visible = on
 		spills[i].material_override.albedo_color.a = 0.43 + 0.47 * (1.0 - pulse)
 		for k in puffs[i].size():
 			var dust: Array = puffs[i][k]
@@ -247,10 +375,6 @@ func pose(delta: float, lit: int, age: float, alternate := -1) -> void:
 		for j in strings[i].size():
 			for bulb in strings[i][j]:
 				bulb.visible = on and age >= j * 0.065
-	if dark >= 0.0:
-		dark += delta
-		for i in lamps.size() - 1:
-			lamps[i].visible = dark < (i + 1) * 0.24
 
 
 func loosen(terrain, at: Vector3, vent := false) -> bool:

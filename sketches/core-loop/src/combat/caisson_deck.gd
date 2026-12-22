@@ -25,11 +25,14 @@ var _boards: Array[Node3D] = []
 var _current := 0
 
 
-func build(centre: Vector3) -> void:
+# The gallery and the floor boards are made for a bowl of 40 m radius.
+func build(centre: Vector3, radius: float) -> void:
 	global_position = centre
+	var wide := Vector3(radius / 40.0, 1.0, radius / 40.0)
 	var gallery := GALLERY.instantiate()
 	add_child(gallery)
 	gallery.position.y = -8.0
+	gallery.scale = wide
 	Paint.apply_paint(gallery)
 	for scene in PLATES:
 		var plate := scene.instantiate() as Node3D
@@ -38,6 +41,7 @@ func build(centre: Vector3) -> void:
 		_plates.append(plate.find_child("KnockPlate", true, false))
 	for pieces in BOARDS:
 		var ring := Node3D.new()
+		ring.scale = wide
 		add_child(ring)
 		_boards.append(ring)
 		for i in PATTERN.size():

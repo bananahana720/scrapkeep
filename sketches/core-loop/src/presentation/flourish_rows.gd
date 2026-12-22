@@ -119,7 +119,7 @@ const ROWS := {
 		"short": [
 			{"kind": "stamp", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 1.8, "text": "BENCH OPEN"},
 		]},
-	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2,
+	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "mounting": "headframe",
 		"full": [
 			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
 		],
@@ -128,12 +128,10 @@ const ROWS := {
 		]},
 	"brood_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "mounting": "sinkhole",
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 3.0, "slot": "left_top", "accent": "ANCIENT",
-				"card": ["BROOD WARDEN", "Caisson tender", "Ram", "the iron plate", "Listen", "for the reply"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["BROOD WARDEN"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT",
-				"card": ["BROOD WARDEN", "Ram the iron plate"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["BROOD WARDEN"]},
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [

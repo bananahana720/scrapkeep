@@ -31,6 +31,7 @@ var _last_mount := 0.0
 
 var pool_centre := Vector3.ZERO
 var pool_radius := POOL_RADIUS
+var pool_step := POOL_STEP
 var pool_floor := 0.0
 var pool_target := 0.0
 var _pool_base := 0.0
@@ -119,6 +120,13 @@ func _ready_pool(warden) -> void:
 		pool_centre = centre if centre is Vector3 else warden.home + POOL_OFFSET
 		pool_floor = float(spec.get("pool_floor", warden.home.y - POOL_BELOW_NEST))
 		pool_target = pool_floor
+		# The caisson stands in the layout's bowl: the pool is as deep and as wide as that is drawn.
+		if warden.terrain != null and Caisson.rows(warden).size() == 3:
+			var bowl := Caisson.dish(warden.terrain, pool_centre)
+			pool_radius = bowl.x
+			pool_floor = warden.home.y - bowl.y - 1.0
+			pool_target = pool_floor
+			pool_step = bowl.y / BossPosture.CHUNKS
 		_pool_base = pool_floor
 		pool_centre.y = pool_floor
 		_pool_ready = true
@@ -148,6 +156,7 @@ class _PostBreakPoolFlood extends Node:
 		# Once the fight ends the floor rises continuously, without the combat hold and toss.
 		if driver.caisson != null:
 			driver.caisson.rig.pose(delta, -1, 0.0)
+			driver.caisson.rig.float_on(driver._slab.global_position.y + driver.POOL_THICKNESS * 0.5)
 		driver._step_pool_rise(null, delta)
 		if driver.swell_left < 0.0 and driver.pool_floor >= driver.pool_target:
 			driver = null
@@ -195,7 +204,7 @@ func _build_slab(warden) -> void:
 
 
 func _persist_slab(warden, body: Node3D) -> void:
-	pool_target = maxf(pool_target, _pool_base + float(BossPosture.CHUNKS) * POOL_STEP)
+	pool_target = maxf(pool_target, _pool_base + float(BossPosture.CHUNKS) * pool_step)
 	if caisson != null:
 		caisson.lose(0)
 		swell_left = SWELL_SECONDS
@@ -234,8 +243,8 @@ func on_chunk_lost(warden, left: int) -> void:
 		return
 	_ready_pool(warden)
 	var lost_total := clampi(BossPosture.CHUNKS - maxi(0, left), 1, BossPosture.CHUNKS)
-	var ceiling := _pool_base + float(BossPosture.CHUNKS) * POOL_STEP
-	pool_target = clampf(maxf(pool_target + POOL_STEP, _pool_base + float(lost_total) * POOL_STEP), _pool_base, ceiling)
+	var ceiling := _pool_base + float(BossPosture.CHUNKS) * pool_step
+	pool_target = clampf(maxf(pool_target + pool_step, _pool_base + float(lost_total) * pool_step), _pool_base, ceiling)
 	swell_left = SWELL_SECONDS
 	swells += 1
 	_fact(warden, SWELL_FACT, Vector3(pool_centre.x, pool_floor, pool_centre.z))
@@ -265,7 +274,7 @@ func _step_pool_rise(target, delta: float) -> void:
 			held = 0.0
 		return
 	held = 0.0
-	pool_floor = minf(pool_target, pool_floor + POOL_STEP / RISE_SECONDS * delta)
+	pool_floor = minf(pool_target, pool_floor + pool_step / RISE_SECONDS * delta)
 	if is_instance_valid(_slab):
 		_slab.global_position.y = pool_floor - POOL_THICKNESS * 0.5
 

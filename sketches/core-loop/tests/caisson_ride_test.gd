@@ -56,6 +56,7 @@ func _courses() -> void:
 		await _side_entry(tube)
 		await _ride(tube)
 		await _slip(tube)
+		await _current(tube)
 	await _bank_entry(tubes[1], Vector3(44.87, -95.12, 334.80), Vector3(17.42, 7.86, -23.65),
 		"a jump wide of the east mouth")
 	await _bank_entry(tubes[1], _on_bank(Vector3(41.79, -96.54, 331.67)), Vector3(12.18, 5.13, 2.95),
@@ -273,4 +274,42 @@ func _slip(tube: WaterTube) -> void:
 	t.check("recovers from a fall inside " + tube.name + " within ten seconds", over > 0.0 and over < 10.0, str(over))
 	t.check("rides the upper return hands off", out > over, str(out))
 	ball.queue_free()
+	await physics_frame
+
+
+# From the first metre of the bore to the way out no ball falls under 8 m/s, whether the player
+# pushes on, lets go or holds back.
+func _current(tube: WaterTube) -> void:
+	var way := tube.course
+	var rides := []
+	var holds := {"pushing on": Vector2.DOWN, "hands off": Vector2.ZERO, "holding back": Vector2.UP}
+	for label: String in holds:
+		for speed in [9.0, 24.0]:
+			var ride := _start(way, 0.0, speed, 5046.25)
+			for other in rides:
+				ride.ball.body().add_collision_exception_with(other.ball.body())
+			var at := way.frame(1.0).origin
+			at.y = way.bed(at) + Tuning.RADIUS + 0.16
+			ride.ball.reset_to(at, way.first.z * speed)
+			ride.ball.source.hold.move = holds[label]
+			ride.merge({"label": "%s from %d m/s" % [label, int(speed)], "slow": INF, "where": 0.0, "last": at}, true)
+			rides.append(ride)
+	for tick in 20 * Engine.physics_ticks_per_second:
+		await physics_frame
+		for ride in rides:
+			if ride.out >= 0.0:
+				continue
+			var ball: Player = ride.ball
+			var p := ball.shown_position()
+			ball.add_external_accel(tube.push(p, ball.state.velocity))
+			if way.leaves(ride.last, p):
+				ride.out = float(tick) / Engine.physics_ticks_per_second
+			elif ball.state.velocity.length() < ride.slow:
+				ride.slow = ball.state.velocity.length()
+				ride.where = way.locate(p).x
+			ride.last = p
+	for ride in rides:
+		t.check("%s, %s: through at 8 m/s or more" % [tube.name, ride.label], ride.out > 0.0 and ride.slow >= 8.0,
+			"slowest %.1f m/s at %d m, out after %.1f s" % [ride.slow, int(ride.where), ride.out])
+		ride.ball.queue_free()
 	await physics_frame

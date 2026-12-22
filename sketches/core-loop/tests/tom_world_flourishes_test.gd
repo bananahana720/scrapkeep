@@ -3,6 +3,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Cues := preload("res://src/presentation/flourish_cues.gd")
 const Rows := preload("res://src/presentation/flourish_rows.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const SpillwayStory := preload("res://src/presentation/spillway_story.gd")
@@ -260,6 +261,11 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.check("46 swarm_warden_reveal plays once per run", not player.playing, player.id)
 	w2_stub.free()
 	_game.flow.warden = null
+	var pit: String = Cues.warden_card(2, "headframe")
+	var sinkhole: String = Cues.warden_card(2, "sinkhole")
+	_t.check("47 the Pit and the Sinkhole name different Wardens", pit != "" and sinkhole != ""
+		and Rows.pieces(pit, false)[0].card[0] != Rows.pieces(sinkhole, false)[0].card[0],
+		"%s and %s" % [pit, sinkhole])
 
 	events.rescue_completed.emit("dig")
 	_t.eq("47 World 2 rescue_completed('dig') plays kest_freed", player.id, "kest_freed")

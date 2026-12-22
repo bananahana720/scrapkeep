@@ -3,8 +3,11 @@ extends RefCounted
 const Enemy := preload("res://src/combat/enemy.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
 
-const BANK_RADIUS := 54.0
+const BANK_BEYOND := 14.0
 const LAST_GUARDS := 2
+# Radius and depth of the bowl the fight was first drawn in. The layout's `caisson_pit` row
+# sets the real ones, so the iron and the ground cannot disagree.
+const DISH := Vector2(40.0, 20.0)
 const KNOCK_REACH := 9.5
 const ANSWER := 0.65
 const ECHO := 0.36
@@ -18,6 +21,7 @@ const STEP_SPEED := 28.0
 const SLOW_BEND := 1.0
 
 var ways := []
+var bowl := DISH
 var rig: Rig
 var centre: Vector3
 var lit := -1
@@ -47,13 +51,31 @@ static func rows(warden) -> Array:
 	return warden.fleet.ctx.terrain.return_courses()
 
 
+# Radius and depth of the bowl the layout draws round `at`.
+static func dish(terrain, at: Vector3) -> Vector2:
+	var map = terrain.map() if terrain.has_method("map") else null
+	if map == null or not map.has_method("warden_spec") or not map.ok:
+		return DISH
+	for row: Dictionary in map.park["park_rows"]:
+		var size: Array = row["size"]
+		if row["stamp"] == "bowl" and Vector2(at.x - row["at"][0], at.z - row["at"][1]).length() < float(size[0]) * 0.5:
+			return Vector2(float(size[0]) * 0.5, float(size[1]))
+	return DISH
+
+
+# How much the floor rises for each square metre of distance from the middle.
+static func curve_of(round_bowl: Vector2) -> float:
+	return round_bowl.y / (round_bowl.x * round_bowl.x)
+
+
 func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
 	centre = floor_at
 	ways = tubes
+	bowl = dish(warden.terrain, floor_at)
 	rig = Rig.new()
 	rig.name = "Caisson"
 	base.add_child(rig)
-	rig.build(centre, ways, warden.terrain)
+	rig.build(centre, ways, warden.terrain, bowl)
 	warden.weight = 0.1
 	warden.set_harpoon_anchor(false)
 	_meet = centre + Vector3.UP * 10.0
@@ -120,8 +142,8 @@ func offset(warden, delta: float) -> Vector3:
 		# The tender comes up beside the route, leaving the line to the mouth clear.
 		var p: Vector3 = warden.target.shown_position()
 		var side: Vector3 = ways[lit].first.x if lit >= 0 else Vector3.RIGHT
-		var stride := ((p - centre) * Vector3(1, 0, 1) + side * 6.0).limit_length(33.0)
-		look = centre + stride + Vector3.UP * (11.0 + stride.length_squared() / 80.0)
+		var stride := ((p - centre) * Vector3(1, 0, 1) + side * 6.0).limit_length(bowl.x - 7.0)
+		look = centre + stride + Vector3.UP * (11.0 + stride.length_squared() * curve_of(bowl))
 	return warden.global_position.move_toward(look, delta * STEP_SPEED) - warden.home
 
 
@@ -136,6 +158,7 @@ func step(warden, delta: float) -> void:
 		if not _called:
 			return
 	_clear_bank()
+	rig.clear_view(warden, ball, delta)
 	_age += delta
 	rig.drop(delta, warden, _brood)
 	_ride(warden, ball, delta)
@@ -211,7 +234,7 @@ func _mark(warden, ball: Vector3) -> void:
 		aim = centre + ways[lit].first.z * 24.0
 	elif travel.length() < 5.0:
 		aim = ball
-	var stride := ((aim - centre) * Vector3(1, 0, 1)).limit_length(36.0)
+	var stride := ((aim - centre) * Vector3(1, 0, 1)).limit_length(bowl.x - 4.0)
 	aim = centre + stride
 	if not rig.loosen(warden.terrain, aim, _vent):
 		return
@@ -277,7 +300,7 @@ func _sound(warden, at: Vector3, speed: float) -> void:
 func _ride(warden, ball: Vector3, delta: float) -> void:
 	if flying >= 0:
 		if _age <= 0.55:
-			_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1)
+			_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1, curve_of(bowl))
 		if ball.distance_to(warden.global_position) <= TOUCH and warden.staggered():
 			warden.fleet.combat.strike(warden, "ram", warden.target.body().linear_velocity.length())
 		elif _age >= WINDOW:
@@ -303,7 +326,7 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 		flying = riding
 		riding = -1
 		_age = 0.0
-		_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1)
+		_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1, curve_of(bowl))
 		warden.open_guard(WINDOW)
 	elif s < -way.mouth_m - 1.0 or not way.contains(ball, 2.0):
 		riding = -1
@@ -317,24 +340,24 @@ static func bend_time(way, station: float, along: float, elapsed: float, delta: 
 
 
 # The tender steps into the descending arc. The ball is free to steer past it.
-static func landing(origin: Vector3, at: Vector3, velocity: Vector3, bottom: bool) -> Vector3:
+static func landing(origin: Vector3, at: Vector3, velocity: Vector3, bottom: bool, curve := 1.0 / 80.0) -> Vector3:
 	var here := at - origin
 	var height := 3.0 if bottom else 13.0
 	var reach := 15.0 if bottom else 30.0
-	# The bottom rises a metre for every 80 square metres of radial distance.
+	# The bottom rises `curve` metres for every square metre of radial distance.
 	# Find where the falling ball reaches the tender above that sloping floor.
 	var lo := 0.0
 	var hi := 4.0
 	for i in 9:
 		var t := (hi + lo) * 0.5
 		var arc := here + velocity * t - Vector3.UP * 13.0 * t * t
-		if arc.y > height + minf(reach * reach, arc.x * arc.x + arc.z * arc.z) / 80.0:
+		if arc.y > height + minf(reach * reach, arc.x * arc.x + arc.z * arc.z) * curve:
 			lo = t
 		else:
 			hi = t
 	var stride := (here + velocity * hi) * Vector3(1, 0, 1)
 	stride = stride.limit_length(reach)
-	return origin + stride + Vector3.UP * (height + stride.length_squared() / 80.0)
+	return origin + stride + Vector3.UP * (height + stride.length_squared() * curve)
 
 
 # Keep the first two guards in scene order, excluding machines that
@@ -345,7 +368,7 @@ func _clear_bank() -> void:
 		if not foe is Enemy or not Enemy.is_ordinary_kind(foe.kind) or foe.is_dead():
 			continue
 		var offset: Vector3 = foe.global_position - centre
-		var on_bank := offset.x * offset.x + offset.z * offset.z <= BANK_RADIUS * BANK_RADIUS
+		var on_bank := Vector2(offset.x, offset.z).length() <= bowl.x + BANK_BEYOND
 		# A fixed drill cannot plant its feet on a moving bank or inside
 		# a twist. Leave the crews on the dry gallery in service.
 		if foe.kind == "drill_crew" and (on_bank or ways.any(func(way): return way.contains(foe.global_position, 4.0))):
