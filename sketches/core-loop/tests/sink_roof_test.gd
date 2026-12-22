@@ -2,7 +2,8 @@ extends SceneTree
 
 # The Sinkhole's roof on six timbers, in the real park with the real ball and physics tick.
 # 1. Each slab, brought down at two speeds with a light and a heavy ball: the ball never drops below
-#    KEEP of the speed it had when the second timber went, the slab comes down and breaks.
+#    KEEP of what it keeps on the same drive with no fall, the slab comes down and breaks. A ball
+#    passing under the landing comes out the far side still moving.
 # 2. Planted fault: a break that stops the ball turns check 1 red.
 # 3. The crew under the first slab dies and its nest stops; daylight comes in and stays over a retry.
 # 4. A still ball at twelve places under each slab is never inside the pieces and can roll away.
@@ -14,7 +15,9 @@ const Destructibles := preload("res://src/world/destructibles.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STAGE := 4
-const KEEP := 0.85
+const KEEP := 0.95
+# Below this share of its speed a ball has been stopped, not slowed.
+const STOPPED := 0.4
 const SPEEDS := [10.0, 30.0]
 const NEST := "roof_prop_crew"
 const SLABS := ["great_roof_crew", "great_roof_east"]
@@ -62,6 +65,9 @@ func _run() -> void:
 		for speed: float in SPEEDS:
 			for heavy in [false, true]:
 				await _check_break(i, speed, heavy)
+	for i in SLABS.size():
+		for speed: float in SPEEDS:
+			await _check_under(i, speed)
 	await _check_planted_stop()
 	await _check_crew_and_retry()
 	for i in SLABS.size():
@@ -116,14 +122,17 @@ func _flat() -> float:
 	return Vector2(v.x, v.z).length()
 
 
-## Knocks out what the slab needs short of its last timber, then drives the ball through that one.
-func _drive(slab: int, speed: float) -> Dictionary:
+## Drives the ball through the timber that brings the slab down, or with `fall` off through the same
+## timber with the roof left one short. `ticks` is how long to watch after the timber goes; 0 watches
+## until the slab is down.
+func _drive(slab: int, speed: float, fall := true, ticks := 0) -> Dictionary:
 	var posts := _timbers()
-	for i in slab * 2:
-		_strike(posts[i])
-	if slab > 0:
-		await _until(func() -> bool: return _falls().state_of(SLABS[0]) == "down")
-	_strike(posts[slab * 2])
+	if fall:
+		for i in slab * 2:
+			_strike(posts[i])
+		if slab > 0:
+			await _until(func() -> bool: return _falls().state_of(SLABS[0]) == "down")
+		_strike(posts[slab * 2])
 	var last: String = posts[slab * 2 + 1]
 	var at: Vector3 = _dest().bounds_of(last).get_center()
 	var lead := 3.0 + speed * 0.12
@@ -139,34 +148,87 @@ func _drive(slab: int, speed: float) -> Dictionary:
 			went = true
 			break
 	var lowest := _flat()
+	var watched := 0
 	for i in 400:
 		await physics_frame
+		watched += 1
 		lowest = minf(lowest, _flat())
-		if _falls().state_of(SLABS[slab]) == "down":
+		if (ticks > 0 and watched >= ticks) or (ticks == 0 and _falls().state_of(SLABS[slab]) == "down"):
 			break
-	return {"went": went, "before": before, "lowest": lowest}
+	return {"went": went, "before": before, "lowest": lowest, "ticks": watched}
+
+
+func _heavy(heavy: bool) -> void:
+	if heavy:
+		_game.ctx.run.add_scrap(HEAVY_SCRAP, _game.player.shown_position())
 
 
 func _check_break(slab: int, speed: float, heavy: bool) -> void:
 	await _fresh()
-	if heavy:
-		_game.ctx.run.add_scrap(HEAVY_SCRAP, _game.player.shown_position())
+	_heavy(heavy)
 	var tag := "%s at %d, %s ball (class %d)" % [SLABS[slab], int(speed), "heavy" if heavy else "light", _game.ctx.run.heft_class()]
 	_t.check("%s: it hangs at the start" % tag, _falls().state_of(SLABS[slab]) == "held")
 	var got := await _drive(slab, speed)
 	_t.check("%s: the ball takes the second timber" % tag, got.went)
 	_t.check("%s: it comes down" % tag, _falls().state_of(SLABS[slab]) == "down", _falls().state_of(SLABS[slab]))
-	_t.check("%s: the ball is never stopped" % tag, got.lowest >= got.before * KEEP, "before %.1f lowest %.1f" % [got.before, got.lowest])
-	print("MEASURE %s: speed %.1f, lowest during the fall %.1f" % [tag, got.before, got.lowest])
+	await _fresh()
+	_heavy(heavy)
+	var coast := await _drive(slab, speed, false, got.ticks)
+	_t.check("%s: the control drive leaves the slab up" % tag, _falls().state_of(SLABS[slab]) == "held")
+	_t.check("%s: the fall costs the ball nothing" % tag, got.lowest >= coast.lowest * KEEP,
+		"lowest %.1f, with no fall %.1f" % [got.lowest, coast.lowest])
+	print("MEASURE %s: speed %.1f, lowest during the fall %.1f, same drive with no fall %.1f"
+		% [tag, got.before, got.lowest, coast.lowest])
 
 
+# A ball timed to be under the slab as it lands.
+func _check_under(slab: int, speed: float) -> void:
+	await _fresh()
+	for i in (slab + 1) * 2 - 1:
+		_strike(_timbers()[i])
+	if slab > 0:
+		await _until(func() -> bool: return _falls().state_of(SLABS[0]) == "down")
+	_strike(_timbers()[(slab + 1) * 2 - 1])
+	var lands := 0
+	while _falls().state_of(SLABS[slab]) != "down" and lands < 600:
+		await physics_frame
+		lands += 1
+	await _fresh()
+	for i in (slab + 1) * 2 - 1:
+		_strike(_timbers()[i])
+	if slab > 0:
+		await _until(func() -> bool: return _falls().state_of(SLABS[0]) == "down")
+	_strike(_timbers()[(slab + 1) * 2 - 1])
+	var mid: Vector3 = _falls().rest_of(SLABS[slab])
+	var lead := 12.0
+	var wait := maxi(0, lands - int(lead / speed * Engine.physics_ticks_per_second))
+	await _ticks(wait)
+	_game.player.reset_to(_on_ground(mid.x, mid.z + lead), Vector3.FORWARD * speed)
+	var lowest := speed
+	for i in int(2.0 * Engine.physics_ticks_per_second):
+		await physics_frame
+		lowest = minf(lowest, _flat())
+	var ball: Vector3 = _game.player.ball_position()
+	var past: float = mid.z - ball.z
+	_t.check("%s at %d under the landing: it comes out" % [SLABS[slab], int(speed)],
+		Vector2(ball.x - mid.x, ball.z - mid.z).length() > 8.0, "ball %s, slab %s" % [str(ball), str(mid)])
+	_t.check("%s at %d under the landing: it is never stopped" % [SLABS[slab], int(speed)], lowest >= speed * STOPPED,
+		"lowest %.1f of %.1f" % [lowest, speed])
+	print("MEASURE %s under the landing: in at %.1f, lowest %.1f, %.1f m past the middle" % [SLABS[slab], speed, lowest, past])
+
+
+# Planted faults: a break that stops the ball turns both speed checks red.
 func _check_planted_stop() -> void:
 	await _fresh()
 	var stop := func(_bounds: AABB) -> void: _game.player.set_velocity_now(Vector3.ZERO)
 	_dest().piece_shattered.connect(stop)
 	var got := await _drive(0, 30.0)
-	_t.check("planted fault: a break that stops the ball fails the speed check", not got.lowest >= got.before * KEEP,
-		"before %.1f lowest %.1f" % [got.before, got.lowest])
+	_dest().piece_shattered.disconnect(stop)
+	await _fresh()
+	var coast := await _drive(0, 30.0, false, got.ticks)
+	_t.check("planted fault: a stopped ball fails the cost check", not got.lowest >= coast.lowest * KEEP,
+		"lowest %.1f, with no fall %.1f" % [got.lowest, coast.lowest])
+	_t.check("planted fault: a stopped ball fails the stopped check", not got.lowest >= 30.0 * STOPPED, "lowest %.1f" % got.lowest)
 
 
 func _lamp_on() -> bool:

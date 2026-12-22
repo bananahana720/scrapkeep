@@ -468,6 +468,7 @@ func _on_enemy_dressed(enemy: Node3D, _kind: String) -> void:
 
 
 func _park_sfx(id: String, at: Vector3, db: float, pitch: float) -> void:
+	var presentation = ctx.root.get("presentation")
 	if presentation != null:
 		presentation.audio.play_at(id, at, db, pitch, "SFX", id)
 

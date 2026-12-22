@@ -3,8 +3,9 @@ extends RefCounted
 ## lamp. The lamps live under a host that outlives the stage and are hidden, never freed with it,
 ## because a Light3D freed with a stage crashes Godot 4.7.2 Forward+.
 
-const DigScenery := preload("res://src/presentation/dig_scenery.gd")
-const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+# Loaded at the first shaft: a title screen must not pull the Dig's scenery in behind Presentation.
+const DIG_SCENERY := "res://src/presentation/dig_scenery.gd"
+const BOSS_CRAFT := "res://src/presentation/craft/enemy_boss_craft.gd"
 
 ## White daylight: neither the warm of the crew's lamps nor the cold blue of water.
 const COLOUR := Color(1.0, 0.98, 0.95)
@@ -20,8 +21,8 @@ static func shaft(parent: Node3D, foot: Vector3, hole_h: float) -> Node3D:
 	var tall := hole_h + ABOVE_M
 	for layer in [[5.0, 7.5, 0.30], [2.6, 3.6, 0.34]]:
 		var beam := MeshInstance3D.new()
-		beam.mesh = EnemyBossCraft.dig_skylight_beam(layer[0], layer[1], tall, 20)
-		beam.material_override = DigScenery.shaft_material(COLOUR, layer[2])
+		beam.mesh = load(BOSS_CRAFT).dig_skylight_beam(layer[0], layer[1], tall, 20)
+		beam.material_override = load(DIG_SCENERY).shaft_material(COLOUR, layer[2])
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(beam)
 		beam.global_position = foot + Vector3.UP * tall * 0.48

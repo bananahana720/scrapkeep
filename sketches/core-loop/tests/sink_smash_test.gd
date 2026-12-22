@@ -100,8 +100,10 @@ func _check_nest(id: String) -> void:
 	await _ticks(2)
 	_t.check("%s: smashing the machine stops the nest" % id, not director.home_live(id))
 	var at: Vector2 = director.home_post(row)["at"]
-	_t.check("%s: no more %s arrive" % [id, row.enemy],
-		director.request_arrivals(String(row.enemy), 1, at + Vector2(40.0, 0.0), Vector2.UP) == 0)
+	# A nest that does not stop its kind shares it with a deeper one that does.
+	if row.get("stops_kind", false):
+		_t.check("%s: no more %s arrive" % [id, row.enemy],
+			director.request_arrivals(String(row.enemy), 1, at + Vector2(40.0, 0.0), Vector2.UP) == 0)
 
 
 ## Rolls the ball at a wall from 12 m out along `dir`; returns its speed before and lowest through.
