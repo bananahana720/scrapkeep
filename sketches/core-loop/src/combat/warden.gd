@@ -1012,6 +1012,14 @@ func _dress_hero_materials() -> void:
 				mi.set_surface_override_material(s, dressed)
 
 
+# How far what you see of it reaches under its middle.
+func foot_drop() -> float:
+	var shell := get_node_or_null("CameraShell")
+	if shell == null:
+		return half_height
+	return ((shell.get_child(0) as CollisionShape3D).shape as CylinderShape3D).height * 0.5 - shell.position.y
+
+
 func fit_camera_shell() -> void:
 	_hero_dress_dirty = true
 	_dress_hero_materials()
