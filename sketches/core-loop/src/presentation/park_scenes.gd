@@ -2,28 +2,25 @@ extends RefCounted
 
 # Loads real-size storytelling scenes declared under "scenes" in src/world/park/props/park_<name>.json.
 # Each scene preserves its Hit_<what> pivot child (origin on real hinge, local X axis) so touch/physics
-# code can swing, roll, spin, or snap it without rebuilding meshes, and binds named PBR material slots
-# directly to origin/t3/look-materials tiles.
+# code can swing, roll, spin, or snap it without rebuilding meshes, and maps named material slots to
+# clean, joint-free, real-scale PBR materials built from origin/t3/look-materials tiles.
 
+# Slot -> [normal_rough_stem, albedo_stem ("" = solid tint), albedo_color, roughness, metallic, uv_scale, cull_disabled]
 const PBR_SLOTS := {
-	"w1_timber": ["w1_timber", 0.88, 0.0, 1.0],
-	"w1_timber_beam": ["w1_timber_beam", 0.90, 0.0, 1.0],
-	"w1_teal_paint": ["w1_teal_paint", 0.68, 0.16, 1.0],
-	"w1_signal_orange": ["w1_signal_orange", 0.60, 0.08, 1.0],
-	"nb3_w1_sluice_iron": ["nb3_w1_sluice_iron", 0.72, 0.76, 1.0],
-	"nb3_rusted_salvaged_plate_worn": ["nb3_rusted_salvaged_plate_worn", 0.76, 0.72, 1.0],
-	"w1_concrete": ["w1_concrete", 0.92, 0.0, 1.0],
-	"w1_mooring_rope": ["w1_mooring_rope", 0.94, 0.0, 1.0],
-	"nb3_w3_sailcloth_canopy": ["nb3_w3_sailcloth_canopy", 0.92, 0.0, 1.0],
-	"w3_cast_bronze": ["w3_cast_bronze", 0.42, 0.88, 1.0],
-	"w1_window_glass": ["w1_window_glass", 0.22, 0.12, 1.0],
-	"nb3_w1_soot": ["nb3_w1_soot", 0.96, 0.0, 1.0],
+	"scene_timber_long": ["w1_timber_beam", "w1_timber_beam", Color(0.95, 0.88, 0.78), 0.88, 0.0, Vector3(0.75, 0.75, 1.0), false],
+	"scene_wood_sawn": ["w1_timber_beam", "w1_timber_beam", Color(1.48, 1.34, 1.06), 0.90, 0.0, Vector3(1.1, 1.1, 1.0), false],
+	"scene_steel_pipe": ["nb3_w1_hot_steel", "nb3_w1_hot_steel", Color(0.46, 0.43, 0.41), 0.62, 0.78, Vector3(0.9, 0.9, 1.0), false],
+	"scene_paint_teal": ["nb3_w1_hot_steel", "", Color(0.24, 0.41, 0.40), 0.68, 0.14, Vector3(0.8, 0.8, 1.0), false],
+	"scene_red_lead": ["nb3_w1_hot_steel", "nb3_w1_hot_steel", Color(0.62, 0.36, 0.28), 0.82, 0.24, Vector3(1.1, 1.1, 1.0), false],
+	"scene_canvas_cream": ["nb3_w3_sailcloth_canopy", "", Color(0.95, 0.92, 0.84), 0.94, 0.0, Vector3(0.65, 0.65, 1.0), true],
+	"scene_canvas_blue": ["nb3_w3_sailcloth_canopy", "", Color(0.44, 0.56, 0.70), 0.94, 0.0, Vector3(0.65, 0.65, 1.0), true],
+	"scene_brass": ["w3_cast_bronze", "w3_cast_bronze", Color(1.15, 0.96, 0.62), 0.40, 0.86, Vector3(1.4, 1.4, 1.0), false],
 }
 
 const LOD_RANGES := [
-	[0.0, 40.0, 0.0, 6.0],
-	[40.0, 95.0, 6.0, 8.0],
-	[95.0, 260.0, 8.0, 16.0],
+	[0.0, 48.0, 0.0, 6.0],
+	[48.0, 110.0, 6.0, 8.0],
+	[110.0, 280.0, 8.0, 16.0],
 ]
 
 static var _mat_cache := {}
@@ -114,19 +111,26 @@ static func _pbr_material(slot: String) -> StandardMaterial3D:
 	if not PBR_SLOTS.has(slot):
 		return null
 	var spec: Array = PBR_SLOTS[slot]
-	var stem := String(spec[0])
+	var nr_stem := String(spec[0])
+	var alb_stem := String(spec[1])
 	var mat := StandardMaterial3D.new()
 	mat.resource_name = slot
-	mat.roughness = float(spec[1])
-	mat.metallic = float(spec[2])
-	var alb := "res://assets/textures/pbr/%s_albedo.png" % stem
-	var nrm := "res://assets/textures/pbr/%s_normal.png" % stem
-	var rgh := "res://assets/textures/pbr/%s_roughness.png" % stem
-	if ResourceLoader.exists(alb):
-		mat.albedo_texture = load(alb)
+	mat.albedo_color = spec[2]
+	mat.roughness = float(spec[3])
+	mat.metallic = float(spec[4])
+	mat.uv1_scale = spec[5]
+	if bool(spec[6]):
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if not alb_stem.is_empty():
+		var alb := "res://assets/textures/pbr/%s_albedo.png" % alb_stem
+		if ResourceLoader.exists(alb):
+			mat.albedo_texture = load(alb)
+	var nrm := "res://assets/textures/pbr/%s_normal.png" % nr_stem
+	var rgh := "res://assets/textures/pbr/%s_roughness.png" % nr_stem
 	if ResourceLoader.exists(nrm):
 		mat.normal_enabled = true
 		mat.normal_texture = load(nrm)
+		mat.normal_scale = 0.72
 	if ResourceLoader.exists(rgh):
 		mat.roughness_texture = load(rgh)
 	_mat_cache[slot] = mat
