@@ -81,6 +81,12 @@ const PLANT_SPIN_DAMP := 0.5
 const MOUNT_OFFSET := 2.2
 const MOUNT_HOOK_REACH := 6.0
 const MOUNT_COOLDOWN := 0.25
+# A direction key held this long rolls the ball off its mount. A key still down from before the mount
+# counts once it was let go, or after MOUNT_KEY_OLD_S.
+const MOUNT_KEY_S := 0.25
+const MOUNT_KEY_OLD_S := 0.5
+const MOUNT_ROLL_MIN := 8.0
+const MOUNT_ROOM_M := 12.0
 const MOUNT_REPEL_RADIUS := 8.0
 const MOUNT_REPEL_KNOCK := 20.0
 
@@ -623,6 +629,13 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 			kit.facts.append(["gauge_released", ["slingshot", gauge.fired_fraction]])
 			body_state.linear_velocity = kit.dismount_velocity
 			return false
+		if _rolls_off(kit, intent, gauge.charging, step):
+			var roll := _roll_off(kit, tuning, intent, aim, body_state.get_space_state())
+			# Nothing launches the ball here, so this counts as letting go, not as a slingshot.
+			_dismount(kit, Vector3.ZERO)
+			body_state.linear_velocity = roll
+			body_state.angular_velocity = Vector3.UP.cross(roll) / Tuning.RADIUS
+			return false
 		kit.slingshot_aim = {"dir": mount_exit_direction(kit.mount_normal, aim, kit.hemmed_in),
 			"speed": _slingshot_shown(kit, tuning, aim, gauge.fraction()), "fill": gauge.fraction()}
 		_pin(body_state, kit.mount_point)
@@ -641,6 +654,11 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 	kit.mount_face = spot["point"]
 	kit.mount_normal = spot["normal"]
 	kit.mount_point = kit.mount_face + kit.mount_normal * MOUNT_OFFSET
+	kit.mount_rolls = true
+	kit.mount_age = 0.0
+	kit.mount_key_s = 0.0
+	kit.mount_key_old = _holds_way(intent)
+	kit.mount_along = body_state.linear_velocity
 	kit.mount_planted = true
 	kit.slamming = false
 	kit.slam_buffer = 0.0
@@ -650,6 +668,51 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 	state.air_actions = 1
 	_pin(body_state, kit.mount_point)
 	return true
+
+
+static func _holds_way(intent) -> bool:
+	return intent.move.length_squared() >= 0.02
+
+
+static func _rolls_off(kit, intent, charging: bool, step: float) -> bool:
+	kit.mount_age += step
+	if not kit.mount_rolls or charging or not _holds_way(intent):
+		kit.mount_key_s = 0.0
+		kit.mount_key_old = kit.mount_key_old and _holds_way(intent)
+		return false
+	kit.mount_key_s += step
+	# Half a step of slack, so that every tick rate lets go on the tick nearest to the time.
+	var slack := step * 0.5
+	return kit.mount_key_s + slack >= MOUNT_KEY_S and (not kit.mount_key_old or kit.mount_age + slack >= MOUNT_KEY_OLD_S)
+
+
+# The way the keys ask for as the camera sees it, or along the wall if they point into it. It keeps the
+# speed the ball came with.
+static func _roll_off(kit, tuning, intent, aim: Basis, space: PhysicsDirectSpaceState3D) -> Vector3:
+	var way := Rules.level_way(intent, aim).normalized()
+	var out := Vector3(kit.mount_normal.x, 0.0, kit.mount_normal.z).normalized()
+	var into := way.dot(out)
+	if kit.mount_normal.y < WALKABLE_Y and into < 0.0:
+		way -= out * into
+		if way.length() < 0.1:
+			way = _side_along(kit, aim, Vector3.UP.cross(out), space)
+		way = way.normalized()
+	return way * clampf(kit.mount_banked, MOUNT_ROLL_MIN, maxf(MOUNT_ROLL_MIN, tuning.f("cruise")))
+
+
+# With the keys straight into the wall the ball goes on the way it came along it. If it came in almost
+# square, it takes the side with more room, and with the same room on both the camera's right.
+static func _side_along(kit, aim: Basis, side: Vector3, space: PhysicsDirectSpaceState3D) -> Vector3:
+	var came: float = kit.mount_along.dot(side)
+	if absf(came) > 0.2 * kit.mount_along.length():
+		return side * signf(came)
+	var right := side if side.dot(aim.x) >= 0.0 else -side
+	return right if _room(space, kit.mount_point, right) >= _room(space, kit.mount_point, -right) - Tuning.RADIUS else -right
+
+
+static func _room(space: PhysicsDirectSpaceState3D, from: Vector3, way: Vector3) -> float:
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way * MOUNT_ROOM_M, WORLD_MASK | ENEMY_MASK))
+	return MOUNT_ROOM_M if hit.is_empty() else from.distance_to(hit["position"])
 
 
 static func _dismount(kit, velocity: Vector3) -> void:
@@ -923,6 +986,7 @@ static func mount_exit_direction(normal: Vector3, aim: Basis, away := false) -> 
 
 static func mount_outpost(kit, state, at: Vector3, normal: Vector3, speed: float) -> void:
 	kit.mounted = true
+	kit.mount_rolls = false
 	kit.mount_banked = speed
 	kit.mount_normal = normal
 	kit.mount_face = at
