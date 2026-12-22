@@ -28,6 +28,7 @@ const END := 0.7
 const WELD_M := 0.004
 # A leg snaps along a slant this steep, so its ends are long splinters and not sawn faces.
 const SLANT := 1.5
+const STAVE_M := Vector3(0.55, 5.0, 0.14)
 const SPLINTER_M := Vector3(0.09, 1.0, 0.03)
 # The cradle's own outrigger holds the walkway, right of the trough. This is how high its rail stands on a full wall, and
 # how far down a low wall takes it.
@@ -116,6 +117,14 @@ func bake_splinter() -> ArrayMesh:
 				splinter.grains.append(Vector2(corner.y, corner.x + corner.z))
 				splinter.lucks.append(Vector2(0.4, 0.0))
 	return mesh_of({"timber": splinter})
+
+
+# One stave of the trough, its length along Y and its width along X.
+func bake_stave() -> ArrayMesh:
+	var stave := empty()
+	board(stave, Transform3D(Basis.IDENTITY, Vector3.DOWN * STAVE_M.y * 0.5), Transform3D(Basis.IDENTITY, Vector3.UP * STAVE_M.y * 0.5),
+		Vector2(STAVE_M.x, STAVE_M.z) * 0.5, Vector2(STAVE_M.x, STAVE_M.z) * 0.5, 0.35, true)
+	return mesh_of({"timber": stave})
 
 
 func _cradle_into(by_slot: Dictionary, bent: Dictionary) -> void:

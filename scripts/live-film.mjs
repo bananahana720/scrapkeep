@@ -1,12 +1,22 @@
 #!/usr/bin/env node
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, openSync, closeSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  closeSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { copySave, savePath, userDir, launch } from "./lib/play-runtime.mjs";
 import { checkRenderLog } from "./lib/render-errors.mjs";
 import { privateSink } from "./lib/film-sink.mjs";
+import { STALL_SECONDS, stallWatch } from "./lib/film-stall.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 function gamescopeNode(pid, env) {
   const dump = JSON.parse(execFileSync("pw-dump", ["-N"], { env, maxBuffer: 1 << 28 }));
@@ -85,6 +95,7 @@ async function record([folder, seconds, ...rest]) {
     console.log(`node scripts/live-film.mjs <new folder> <seconds> [--smooth] [--save=folder] [--size=1920x1080] [--fps=60] [--self-play ...]
 Live Linux recording includes loading and hitches. Needs gamescope, PipeWire, pactl, GStreamer with nvh264enc, ffmpeg and ffprobe.
 Use --self-play --self-play-keys=1 --self-play-eyes=1 to play from the title. The time limit includes menus.
+A recorder that takes no new picture for ${STALL_SECONDS} s ends the film with an error.
 Read motion.txt before judging motion. Any 30 s play window under 50 new pictures/s marks the MKV unfit.
 Smooth uses the bot, counts seconds in play, and writes 60 fps Ogg video with sound. Loading times and hitches are not real.
   node scripts/live-film.mjs artifacts/local/live 180 --save=stage1
@@ -107,6 +118,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
   if (!Number.isSafeInteger(fps) || fps <= 0) throw new Error("Invalid fps");
   const src = opts.save && savePath(opts.save);
   if (src && !existsSync(path.join(src, "run.json"))) throw new Error("Missing run.json in " + src);
+  await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "film" });
   const out = path.resolve(folder);
   mkdirSync(path.dirname(out), { recursive: true });
   mkdirSync(out);
@@ -190,14 +202,25 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
       failed = e;
     });
     const deadline = Date.now() + seconds * 1000;
+    const stalled = stallWatch(fps);
     let ending;
     while (!stopped() && Date.now() < deadline) {
       if (recorder.exitCode !== null || recorder.signalCode)
         throw new Error("Recorder exited early. See " + logPath);
+      const text = readFileSync(logPath, "utf8");
+      const now = Date.now() / 1000;
+      if (stalled(now, text)) {
+        failed = new Error(
+          `The recorder took no new picture for ${STALL_SECONDS} s, so the film ends at ${(now - started).toFixed(0)} s. The game was still running.`,
+        );
+        appendFileSync(logPath, "live-film: " + failed.message + "\n");
+        reason = "recorder stalled";
+        break;
+      }
       if (
         !ending &&
         game.includes("--self-play") &&
-        /self-play: (run won|run ended|stalled|menus stalled)/.test(readFileSync(logPath, "utf8"))
+        /self-play: (run won|run ended|stalled|menus stalled)/.test(text)
       )
         ending = Date.now() + 75000;
       if (ending && Date.now() >= ending) {
