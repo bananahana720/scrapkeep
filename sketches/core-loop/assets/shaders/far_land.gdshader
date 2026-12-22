@@ -53,6 +53,17 @@ vec3 mean(float layer) {
 	return textureLod(world_ah, vec3(0.5, 0.5, layer), 9.0).rgb;
 }
 
+// One plant to a cell, most small and a few large. x leaf, y the shadow it throws, z its own tone.
+vec3 plant(vec2 at, float share, float least, float more, float ragged, vec2 shade_way) {
+	vec2 seat = floor(at);
+	vec2 off = fract(at) - 0.5 - 0.5 * (vec2(world_grain(seat + 5.0), world_grain(seat + 77.0)) - 0.5);
+	float size = world_grain(seat + 57.0);
+	float wide = least + more * size * size;
+	float here = step(world_grain(seat + 13.0), share);
+	return vec3(here * smoothstep(1.05, 0.75, length(off) / wide + ragged),
+			here * smoothstep(1.25, 0.60, length(off + shade_way * wide * 0.55) / wide + 0.6 * ragged), world_grain(seat + 31.0));
+}
+
 void fragment() {
 	// Two parks share a ring, turned, so its slopes turn with it. The sun is each park's own.
 	vec2 at = own / (2.0 * half_m) + 0.5;
@@ -132,31 +143,36 @@ void fragment() {
 	// Past the size of a pixel they become a dull stain of the same mean.
 	float thick_in = smoothstep(0.30, 0.75, 0.6 * world_patch(place.xz / 160.0 + 9.0) + 0.4 * world_patch(place.xz / 41.0));
 	thick_in = mix(max(thick_in, 0.34), 1.0, 0.7 * smoothstep(0.01, 0.07, wash)) * (1.0 - smoothstep(0.10, 0.25, wash));
-	thick_in = max(thick_in, 0.75 * mined) * (1.0 - spoil) * (1.0 - 0.8 * lava);
+	thick_in = mix(thick_in, 0.10 + 0.95 * smoothstep(0.32, 0.66, 0.6 * world_patch(place.xz / 130.0 + 9.0) + 0.4 * world_patch(place.xz / 27.0)), mined) * (1.0 - spoil) * (1.0 - 0.8 * lava);
 	float level_ground = smoothstep(mix(0.80, 0.70, mined), mix(0.95, 0.86, mined), n.y);
 	// Sand lies pale where water ran and where wheels went.
 	floor_c = mix(floor_c, vec3(0.56, 0.375, 0.235) * (0.85 + 0.3 * drift) * mix(vec3(1.0), scan / max(2.0 * soil, vec3(0.02)), 0.5), 0.68 * smoothstep(0.07, 0.34, wash) * smoothstep(0.86, 0.95, n.y));
-	vec2 cell = place.xz / 6.5;
-	vec2 seat = floor(cell);
-	vec2 off = fract(cell) - 0.5 - 0.6 * (vec2(world_grain(seat), world_grain(seat + 31.0)) - 0.5);
-	float size = world_grain(seat + 57.0);
-	float bush = step(size, 0.85 * thick_in) * smoothstep(0.30, 0.14, length(off) / (0.32 + 0.55 * size * size));
+	float ragged_edge = 0.55 * (world_patch(place.xz / 0.8) - 0.5) + 0.35 * (world_patch(place.xz / 2.1) - 0.5);
+	vec2 shade_way = sun_way.xz * min(0.55 / max(sun_way.y, 0.2), 1.6);
+	vec3 tuft = plant(place.xz / 2.3, 0.55 * thick_in, 0.10, 0.18, ragged_edge * 1.4, shade_way);
+	vec3 bush = plant(place.xz / 6.5, 0.85 * thick_in, 0.09, 0.27, ragged_edge, shade_way);
 	// Farther out only junipers stand out, one to a wider cell.
-	vec2 wide_cell = place.xz / 17.0;
-	vec2 wide_seat = floor(wide_cell);
-	vec2 wide_off = fract(wide_cell) - 0.5 - 0.6 * (vec2(world_grain(wide_seat + 5.0), world_grain(wide_seat + 77.0)) - 0.5);
-	float tree = step(world_grain(wide_seat + 13.0), 0.9 * thick_in) * smoothstep(0.155, 0.075, length(wide_off) + 0.05 * world_patch(place.xz / 1.7)) * smoothstep(0.12, 0.5, pixel);
+	vec3 tree = plant(place.xz / 17.0, 0.7 * thick_in, 0.07, 0.11, ragged_edge * 0.7, shade_way) * smoothstep(0.12, 0.5, pixel);
 	float stain = 0.16 * thick_in;
-	bush = mix(bush * 1.5, stain * 0.5, smoothstep(1.2, 3.6, pixel));
-	tree = mix(tree * 1.6, stain * 0.6, smoothstep(3.5, 9.0, pixel));
-	float brush_cover = mix(plant_share, 0.8, mined) * level_ground * max(bush, tree);
-	floor_c = mix(floor_c, plant_colour, clamp(brush_cover, 0.0, 0.9));
+	tuft.xy = mix(tuft.xy * 0.55, vec2(0.0), smoothstep(0.35, 1.1, pixel));
+	bush.xy = mix(bush.xy, vec2(stain * 0.5), smoothstep(1.2, 3.6, pixel));
+	tree.xy = mix(tree.xy, vec2(stain * 0.6), smoothstep(3.5, 9.0, pixel));
+	float growing = mix(min(plant_share * 1.5, 0.92), 0.92, mined) * level_ground;
+	float leaf = growing * max(max(bush.x, tree.x), tuft.x);
+	float shaded = growing * max(max(bush.y, tree.y), tuft.y);
+	// Some bushes are grey sage, some green, and the crown catches light the foot does not get.
+	vec3 leaves = mix(plant_colour, plant_colour * vec3(1.45, 1.30, 1.25) + 0.02, bush.z) * (0.75 + 0.9 * ragged_edge + 0.35 * bush.z);
+	floor_c = mix(floor_c * (1.0 - 0.6 * shaded), leaves, leaf);
 	float skirt = smoothstep(0.985, 0.90, n.y);
 	floor_c = mix(floor_c, mix(mean(world_beds.z) * vec3(1.09, 0.81, 0.78), plain, country_share)
 			* (0.75 + 0.5 * drift), 0.55 * skirt);
 	// Mining country: dry grey-green hills, pale dumps streaked with ochre, black lava.
 	vec3 hill = mix(vec3(0.200, 0.205, 0.125), vec3(0.300, 0.262, 0.175), drift) * (0.7 + 0.6 * dot(scan, vec3(0.17)) / max(dot(soil, vec3(0.33)), 0.02));
-	floor_c = mix(floor_c, mix(hill, plant_colour * 0.7, clamp(brush_cover, 0.0, 0.9)), mined);
+	// Straw grass lies over it in drifts, grit and pale silt show where it thins.
+	float straw = smoothstep(0.35, 0.68, 0.55 * world_patch(place.xz / vec2(120.0, 70.0) + 3.0) + 0.45 * world_patch(place.xz / 19.0));
+	hill = mix(hill * vec3(1.18, 1.02, 1.06), hill * vec3(0.86, 0.88, 0.74), straw);
+	hill = mix(hill, vec3(0.40, 0.355, 0.285) * (0.6 + 0.8 * dot(scan, vec3(0.17)) / max(dot(soil, vec3(0.33)), 0.02)), 0.6 * smoothstep(0.60, 0.80, world_patch(place.xz / vec2(64.0, 150.0) + 21.0)));
+	floor_c = mix(floor_c, mix(hill * (1.0 - 0.6 * shaded), leaves * 0.8, leaf), mined);
 	vec3 tip = mix(vec3(0.46, 0.435, 0.385), vec3(0.47, 0.345, 0.195), smoothstep(0.45, 0.70, world_patch(vec2(dot(place.xz, vec2(0.6, 0.8)) / 130.0, place.y / 55.0))));
 	tip *= 0.78 + 0.4 * world_patch(vec2(dot(place.xz, vec2(0.8, -0.6)) / 9.0, place.y / 70.0));
 	rock = mix(rock, mix(rock, hill * 1.1, 0.72), mined);

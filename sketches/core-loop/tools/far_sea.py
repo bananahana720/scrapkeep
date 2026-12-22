@@ -1,7 +1,7 @@
 """The top of the cloud sea as one repeating tile: `far_sea.py`.
 
 Heads of cloud are domes that carry smaller domes, down to a few metres. In some places they
-crowd and tower, in others they lie flat and wide. Written as four grey tiles side by side,
+crowd and tower, in others they lie flat and wide. Written as four grey tiles in one picture,
 like the land's own maps: slope to the east, slope to the south, height, open sky.
 """
 from pathlib import Path
@@ -66,7 +66,8 @@ def main():
     sky = np.ones_like(h)
     for s in (8, 24, 70, 200):
         sky -= 0.24 * np.clip((ndimage.gaussian_filter(h, s / dx, mode="wrap") - h) / (0.3 * s), -0.2, 1.0)
-    row = np.hstack([np.clip(a, 0, 1) for a in (0.5 - 0.5 * east * k, 0.5 - 0.5 * south * k, h / HIGH, sky)])
+    tiles = [np.clip(a, 0, 1) for a in (0.5 - 0.5 * east * k, 0.5 - 0.5 * south * k, h / HIGH, sky)]
+    row = np.vstack([np.hstack(tiles[:2]), np.hstack(tiles[2:])])
     Image.fromarray((row * 255 + 0.5).astype(np.uint8), "L").save(OUT, "WEBP", quality=84, method=4)
     settings(OUT, "raw")
     print(f"{OUT.name} {OUT.stat().st_size / 1e6:.2f} MB")
