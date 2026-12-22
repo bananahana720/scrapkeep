@@ -159,7 +159,7 @@ func _drive(rig, speed: float, slam: bool, heft := 1.0) -> Dictionary:
 		run["rise"] = maxf(run["rise"], rig.rise)
 		run["rope"] = maxf(run["rope"], _rope_drift(rig, length))
 		var local: Vector3 = ball - rig.skip_top()
-		if rig.spent and not run["left"] and (absf(local.dot(fwd)) > 4.3 or absf(local.dot(rig.side())) > 3.6):
+		if rig.spent and not run["left"] and (absf(local.dot(fwd)) > 4.3 or absf(local.dot(rig.side())) > 4.0):
 			run["left"] = true
 			var aim := HEADFRAME - Vector2(ball.x, ball.z)
 			run["out"] = Vector2(v.x, v.z).length()

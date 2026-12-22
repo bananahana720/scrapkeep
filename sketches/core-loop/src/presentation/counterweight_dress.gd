@@ -27,14 +27,19 @@ const KNOCK_EVERY := 3.4
 const KNOCKS := [1.0, 1.28, 1.56]
 const HEAR_M := 120.0
 const SHAKE := 0.45
-const PILOT_SCALE := 1.6
+const PILOT_SCALE := 2.2
 const LAMP_UP := 3.68
 const HALO_RADIUS := 1.5
-# The lip hides the hanging cage from the benches, so its lamp throws a shaft of light up past the edge.
-const SHAFT_OVER := 5.0
-const SHAFT_FOOT := 0.3
-const SHAFT_MOUTH := 1.1
-const SHAFT_SWAY := 2.0
+const CHEVRONS := [-1.9, -0.7, 0.5, 1.7]
+# The chute is a grate, so the camera behind it still sees the ball.
+const BARS := 9
+const BAR_WIDE := 0.5
+const RAIL_DEEP := 0.35
+# A flag over the gallows: what the eye finds from the far benches, by its shape and its flutter.
+const MAST := 9.0
+const FLAG_LONG := 5.0
+const FLAG_TALL := 2.6
+const FLUTTER := 0.35
 
 var _ctx
 var _rig: Rescue
@@ -47,10 +52,10 @@ var _knocked := 0
 var _cage_view: Node3D
 var _door: Node3D
 var _halo: StandardMaterial3D
-var _shaft: MeshInstance3D
+var _flag: Node3D
 var _wheel: Node3D
 var _ropes: Array[MeshInstance3D] = []
-var _plank_views: Array[Node3D] = []
+var _chevrons: MeshInstance3D
 var _wedge_views: Array[MeshInstance3D] = []
 var _drawn_tip := -1.0
 var _pilot: Node3D
@@ -140,19 +145,13 @@ func _dress_skip() -> void:
 	var gate := _rig.gate_body()
 	_box(gate, Vector3(Rescue.GATE_WIDE, Rescue.GATE_TALL, 0.24), Vector3(0.0, Rescue.GATE_TALL * 0.5, 0.12), steel)
 	_box(gate, Vector3(Rescue.GATE_WIDE, 0.24, 0.28), Vector3(0.0, Rescue.GATE_TALL - 0.12, 0.12), bright)
-	var run := 2.0 * Rescue.SKIP_HALF / _rig.planks().size()
 	for plank in _rig.planks():
 		var solid := Look.view(null, steel)
 		plank.add_child(solid)
 		_wedge_views.append(solid)
-		var bands := Node3D.new()
-		plank.add_child(bands)
-		for k in 2:
-			# The Warden's chevrons, pointing the way the chute throws.
-			var band := Look.stripe(Rescue.SKIP_WALL - 0.5, -run * 0.5 + run * (0.3 + 0.4 * k), 0.55, -0.35, 8,
-				func(along: float, off: float) -> Vector3: return Vector3(off, 0.02, along))
-			bands.add_child(Look.view(Look.skin(band), bright))
-		_plank_views.append(bands)
+	# The Warden's chevrons, pointing the way the chute throws.
+	_chevrons = Look.view(null, bright)
+	frame.add_child(_chevrons)
 	_box_skin(_rig.sill_body(), Rescue.slab(_rig.sill_quad(), 0.5), steel)
 
 
@@ -174,15 +173,6 @@ func _dress_cage() -> void:
 	glow.radius = HALO_RADIUS
 	glow.height = HALO_RADIUS * 2.0
 	_cage_view.add_child(Look.view(glow, _halo, Vector3.UP * LAMP_UP))
-	var beam := StandardMaterial3D.new()
-	beam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	beam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	beam.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	beam.cull_mode = BaseMaterial3D.CULL_DISABLED
-	beam.vertex_color_use_as_albedo = true
-	beam.albedo_color = Color(Palette.AMBER, 0.2)
-	_shaft = Look.view(_shaft_mesh(), beam)
-	add_child(_shaft)
 	var lamp: MeshInstance3D = _cage_view.find_child("Lamp", true, false)
 	if lamp != null:
 		var bright := StandardMaterial3D.new()
@@ -193,48 +183,57 @@ func _dress_cage() -> void:
 		lamp.material_override = bright
 
 
-# A unit of lamplight: narrow and bright at the foot, wide and gone at the top.
-static func _shaft_mesh() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sides := 10
-	for i in sides:
-		var corners := []
-		for k in [i, i + 1]:
-			var turn := Vector3(cos(TAU * k / sides), 0.0, sin(TAU * k / sides))
-			corners.append([turn * SHAFT_FOOT, 1.0])
-			corners.append([turn * SHAFT_MOUTH + Vector3.UP, 0.0])
-		for c: int in [0, 1, 2, 2, 1, 3]:
-			tool.set_color(Color(1.0, 1.0, 1.0, corners[c][1]))
-			tool.add_vertex(corners[c][0])
-	return tool.commit()
-
-
-# Timber: two legs on the bench, a jib out over the edge that carries the axle, a strut and two stays.
+# Timber astride the run-up: two posts and a head beam, a jib out over the edge that carries the axle, braces,
+# stays, and a flag on a mast above.
 func _build_frame() -> void:
 	var beam := _surface("timber_beam")
 	var post := _surface("timber_post")
+	var steel := _surface("steel")
 	var wheel_at := _rig.wheel_at()
 	var out := _rig.forward()
-	var across := _rig.side()
-	var lip := _rig.ledge().y
-	var head := wheel_at - out * (11.0 / maxf(0.2, out.z))
-	var top := Vector3(head.x, wheel_at.y, head.z)
-	for hand: float in [-1.0, 1.0]:
-		var foot := head + across * hand * 3.2
-		foot.y = lip
-		_strut(self, foot, top + across * hand * 0.6, 0.9, post)
-		var anchor := head - out * 9.0 + across * hand * 3.2
-		anchor.y = lip
-		_strut(self, anchor, top, 0.18, _surface("steel"))
-	_strut(self, top - out * 1.0, wheel_at - out * 0.9, 0.8, beam)
-	_strut(self, Vector3(head.x, lip + 4.0, head.z) + out * 1.0, wheel_at - out * 5.0 + Vector3.DOWN * 0.4, 0.5, beam)
+	var tops: Array[Vector3] = []
+	var feet := _rig.post_feet()
+	for foot in feet:
+		var top := Vector3(foot.x, wheel_at.y, foot.z)
+		tops.append(top)
+		_strut(self, foot, top, Rescue.POST_THICK, post)
+		var anchor := foot - out * 7.0
+		anchor.y = _ctx.terrain.height(anchor.x, anchor.z)
+		_strut(self, anchor, top, 0.18, steel)
+	_strut(self, tops[0], tops[1], 0.8, beam)
+	# The head beam's point straight behind the wheel.
+	var across := (tops[1] - tops[0]).normalized()
+	var head := tops[0] + across * (wheel_at - tops[0]).dot(across)
+	_strut(self, head, wheel_at - out * 0.9, 0.8, beam)
+	for i in 2:
+		_strut(self, feet[i].lerp(tops[i], 0.6), head.lerp(wheel_at, 0.55), 0.45, beam)
+	_build_flag(head)
 	_wheel = _model(WHEEL_MODEL)
 	add_child(_wheel)
 	for i in 6:
 		var rope := Look.view(Look.drum(Look.ROPE_RADIUS * (1.0 if i < 4 else 0.6), 1.0, 6), _paint.rope())
 		add_child(rope)
 		_ropes.append(rope)
+
+
+func _build_flag(head: Vector3) -> void:
+	var tip := head + Vector3.UP * MAST
+	_strut(self, head, tip, 0.35, _surface("timber_post"))
+	_flag = Node3D.new()
+	add_child(_flag)
+	_flag.global_position = tip
+	var along := _rig.side()
+	var corner := func(share: float, up: float) -> Vector3:
+		return along * FLAG_LONG * share + Vector3.UP * FLAG_TALL * ((up - 0.5) * (1.0 - share) - 0.5)
+	# Yellow with one dark band across it.
+	for part: Array in [[Palette.AMBER, 0.0, 0.95, 0.0], [Palette.CHARCOAL, 0.3, 0.52, 0.04]]:
+		var paint := StandardMaterial3D.new()
+		paint.albedo_color = part[0]
+		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var quad := [corner.call(part[1], 0.0), corner.call(part[2], 0.0), corner.call(part[2], 1.0), corner.call(part[1], 1.0)]
+		var faces := PackedVector3Array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+		for hand: float in [-1.0, 1.0]:
+			_flag.add_child(Look.view(Look.skin(faces), paint, _rig.forward() * part[3] * hand))
 
 
 func _build_pilot() -> void:
@@ -348,8 +347,8 @@ func _pose() -> void:
 		_door.rotation.y = -DOOR_SWING * smoothstep(0.0, 1.0, _door_open)
 	var knocking := not _rig.spent and _knocked > 0 and fmod(_knock, 0.28) < 0.1
 	_halo.albedo_color.a = FlashGuard.spike(0.22, 0.34 if knocking else 0.22)
-	_pose_shaft()
-	_wheel.global_transform = Transform3D(Basis(across, Vector3.UP, out) * Basis(Vector3.BACK, -_rig.rise / Rescue.WHEEL_RADIUS), wheel_at)
+	_wheel.global_transform = Transform3D(Basis(across, Vector3.UP, out) * Basis(Vector3.BACK, -_rig.rise / Rescue.WHEEL_RADIUS + _swing() * 3.0), wheel_at)
+	_flag.rotation.y = 0.0 if MotionPrefs.reduced_motion else (sin(_clock * 2.3) + sin(_clock * 5.1) * 0.3) * FLUTTER
 	_pose_ropes(wheel_at, across, out)
 	_pose_planks()
 	_pose_pilot()
@@ -359,10 +358,12 @@ func _pose_ropes(wheel_at: Vector3, across: Vector3, out: Vector3) -> void:
 	var cage_side := wheel_at - across * Rescue.WHEEL_RADIUS
 	var skip_side := wheel_at + across * Rescue.WHEEL_RADIUS
 	var clevis := _rig.cage_body().global_transform * (_cage_view.transform * (Vector3.UP * Rescue.CAGE_TOP))
-	var ring := Vector3(skip_side.x, _rig.skip_top().y + Rescue.RING_UP, skip_side.z)
+	var hung := Vector3(skip_side.x, _rig.skip_top().y + Rescue.RING_UP, skip_side.z)
+	# Slack, the ring drops onto the wall by the cage, clear of the way out.
+	var ring := hung.lerp(_rig.skip_top() - across * Rescue.SKIP_WALL + Vector3.UP * (Rescue.WALL_TOP + 0.2), _door_open)
 	# Slack: once the cage is against its stop the ropes hang in bows.
 	var bow_cage := cage_side.lerp(clevis, 0.5) + out * 0.8 * _door_open
-	var bow_skip := skip_side.lerp(ring, 0.5) + out * 2.2 * _door_open
+	var bow_skip := skip_side.lerp(ring, 0.5) - across * 1.2 * _door_open
 	Look.span(_ropes[0], clevis, bow_cage)
 	Look.span(_ropes[1], bow_cage, cage_side)
 	Look.span(_ropes[2], ring, bow_skip)
@@ -370,16 +371,7 @@ func _pose_ropes(wheel_at: Vector3, across: Vector3, out: Vector3) -> void:
 	for k in 2:
 		var eye := _rig.skip_top() + across * Rescue.SKIP_WALL * (k * 2.0 - 1.0) + Vector3.UP * (Rescue.WALL_TOP + 0.5)
 		Look.span(_ropes[4 + k], eye, ring)
-
-
-# It leans with the swing, more than the cage does, so the sway reads from across the Pit.
-func _pose_shaft() -> void:
-	var foot := _rig.cage_body().global_transform * (_cage_view.transform * (Vector3.UP * LAMP_UP))
-	var length := _rig.ledge().y + SHAFT_OVER - foot.y
-	_shaft.visible = not _rig.spent and length > SHAFT_OVER
-	if _shaft.visible:
-		var lean := Basis(_rig.forward(), _swing() * SHAFT_SWAY)
-		_shaft.global_transform = Transform3D(lean * Basis.from_scale(Vector3(1.0, length, 1.0)), foot)
+		_ropes[4 + k].visible = _door_open < 0.5
 
 
 func _pose_planks() -> void:
@@ -387,30 +379,36 @@ func _pose_planks() -> void:
 	if corners[-1].y == _drawn_tip:
 		return
 	_drawn_tip = corners[-1].y
-	var run := 2.0 * Rescue.SKIP_HALF / _plank_views.size()
-	for i in _plank_views.size():
-		var front: Vector2 = corners[i]
-		var back: Vector2 = corners[i + 1]
-		var tilt := Basis(Vector3.RIGHT, atan2(back.y - front.y, front.x - back.x))
-		var mid := (front + back) * 0.5
-		var long := Basis.from_scale(Vector3(1.0, 1.0, front.distance_to(back) / run))
-		_plank_views[i].transform = Transform3D(tilt * long, Vector3(0.0, mid.y, mid.x))
-		_wedge_views[i].mesh = Look.skin(_wedge_faces(Rescue.wedge(front, back)))
+	for i in _wedge_views.size():
+		_wedge_views[i].mesh = Look.skin(_grate(corners[i], corners[i + 1]))
+	var bands := PackedVector3Array()
+	for along: float in CHEVRONS:
+		bands.append_array(Look.stripe(Rescue.SKIP_WALL - 0.5, along, 0.55, -0.35, 8,
+			func(at: float, off: float) -> Vector3: return Vector3(off, _rig.floor_height(at) + 0.04, at)))
+	_chevrons.mesh = Look.skin(bands)
 
 
-# The wedge's six sides, each wound to face outward.
-static func _wedge_faces(points: PackedVector3Array) -> PackedVector3Array:
-	var middle := Vector3.ZERO
-	for point in points:
-		middle += point / points.size()
+# One length of the grate: bars on the floor's own line and a rail down each side, each seen from one face.
+static func _grate(front: Vector2, back: Vector2) -> PackedVector3Array:
 	var faces := PackedVector3Array()
-	for quad: Array in [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [0, 3, 7, 4], [1, 2, 6, 5]]:
-		var at: Array = quad.map(func(i: int): return points[i])
-		var face: Vector3 = (at[1] - at[0]).cross(at[2] - at[0])
-		if face.dot((at[0] + at[2]) * 0.5 - middle) > 0.0:
-			at.reverse()
-		faces.append_array([at[0], at[1], at[2], at[0], at[2], at[3]])
+	var half := Rescue.PLANK_WIDE * 0.5
+	var step := (Rescue.PLANK_WIDE - BAR_WIDE) / (BARS - 1)
+	for k in BARS:
+		var x := -half + step * k
+		_face(faces, [Vector3(x, front.y, front.x), Vector3(x + BAR_WIDE, front.y, front.x),
+			Vector3(x + BAR_WIDE, back.y, back.x), Vector3(x, back.y, back.x)], Vector3.UP)
+	for hand: float in [-1.0, 1.0]:
+		var x := hand * half
+		_face(faces, [Vector3(x, front.y, front.x), Vector3(x, back.y, back.x),
+			Vector3(x, back.y - RAIL_DEEP, back.x), Vector3(x, front.y - RAIL_DEEP, front.x)], Vector3(hand, 0.0, 0.0))
 	return faces
+
+
+# A four-cornered face wound to be seen from `toward`.
+static func _face(faces: PackedVector3Array, at: Array, toward: Vector3) -> void:
+	if ((at[1] - at[0]) as Vector3).cross(at[2] - at[0]).dot(toward) > 0.0:
+		at.reverse()
+	faces.append_array([at[0], at[1], at[2], at[0], at[2], at[3]])
 
 
 func _pose_pilot() -> void:

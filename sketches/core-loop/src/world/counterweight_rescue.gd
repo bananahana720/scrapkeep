@@ -20,7 +20,8 @@ const CAGE_CLEAR := 2.4
 const CAGE_HALF := 2.0
 const CAGE_TOP := 5.0
 const SKIP_HALF := 3.0
-const SKIP_WALL := 2.86
+# Wide enough that a ball a lane off the middle jumps in past the walls without touching them.
+const SKIP_WALL := 3.3
 # Low enough that a ball jumping in a lane or two off the middle clears them.
 const WALL_TOP := 2.1
 const FLOOR_THICK := 0.34
@@ -31,9 +32,6 @@ const GATE_WIDE := 2.0 * SKIP_WALL - 0.4
 # The chute's front lip rests this high over the mine floor: a ball on the floor fits under the skip, so it
 # is never squeezed there, and the cage comes level with the bench.
 const LIP_REST := 2.5
-# A ball this far off the middle can come down on a wall's top; falling at least this fast, that is a blow too.
-const RIM_FROM := SKIP_WALL - 1.1
-const RIM_BLOW := 8.0
 
 # An empty skip has no drum to drag, so the same blow drives it harder than one of the Warden's.
 const GEARING := 3.0
@@ -41,6 +39,12 @@ const TOUCH_RISE := 1.6
 # Once the machine is moving, only a blow this hard drives it on: a ball rattling in the skip does not.
 const REAL_BLOW := 8.0
 const HANG := 0.6
+# A struck machine takes up its rope before it runs, and waits as long as the slam still holds the ball down.
+const TAKE_UP := 0.05
+# The gallows stands astride the run-up: two posts a ball can hit, well outside the line onto the skip.
+const POST_BACK := 13.0
+const POST_SPREAD := 6.5
+const POST_THICK := 0.9
 const SINK := 2.5
 const HOME_SPEED := 6.0
 const TOUCH := 1.25
@@ -56,7 +60,7 @@ var quiet := true
 
 # The chute's slope from the lip backwards, one wedge each, once the skip is home: a curve that takes the
 # ball's fall at the back and lets it out at the lip.
-var chute_deg: Array = [30.0, 45.0, 55.0, 60.0, 65.0, 70.0]
+var chute_deg: Array = [15.0, 35.0, 50.0, 58.0, 62.0, 64.0, 66.0, 68.0, 70.0, 70.0, 70.0, 70.0]
 # The share of the travel over which the floor tips up.
 var tip_from := 0.35
 var tip_to := 1.0
@@ -77,6 +81,8 @@ var _ctx
 var _site
 var _spec := {}
 var _hang := 0.0
+var _take_up := 0.0
+var _waiting := false
 var _homing := false
 var _forward := Vector3.BACK
 var _side := Vector3.RIGHT
@@ -121,6 +127,7 @@ func setup(ctx, site, spec: Dictionary) -> void:
 	_build_skip()
 	_build_sill()
 	_build_cage()
+	_build_posts()
 	if site.is_done(quest):
 		rise = travel
 		spent = true
@@ -143,6 +150,16 @@ func side() -> Vector3:
 # The bench level behind the skip.
 func ledge() -> Vector3:
 	return _ledge
+
+
+# Where the two gallows posts stand, on whatever ground is under each.
+func post_feet() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for hand: float in [-1.0, 1.0]:
+		var foot := _skip_at - _forward * POST_BACK + _side * hand * POST_SPREAD
+		foot.y = _ctx.terrain.height(foot.x, foot.z)
+		out.append(foot)
+	return out
 
 
 # The middle of the skip's floor at its front lip's height.
@@ -195,6 +212,8 @@ func strike(punch: float, heft: float) -> float:
 	# The ball's weight alone moves a machine at rest a little, so a player who only rolls on sees it give.
 	if resting:
 		next = maxf(next, sqrt(2.0 * Hoist.SAG * TOUCH_RISE))
+		_take_up = TAKE_UP
+		_waiting = true
 	# A drive that will reach the top runs away with the skip: all the way in one go, with the ball left to fall.
 	if next * next >= 2.0 * Hoist.SAG * (travel * Hoist.CATCH_SHARE - rise):
 		next = top_speed
@@ -225,9 +244,7 @@ func _read_ball(delta: float) -> void:
 		return
 	var before := _last_velocity
 	_last_velocity = player.body().linear_velocity
-	var ball: Vector3 = player.shown_position()
-	var down := maxf(0.0, -before.y - _going)
-	if not touches(ball) and not (down >= RIM_BLOW and _on_rim(ball)):
+	if not touches(player.shown_position()):
 		_clear += delta
 		_armed = _armed or _clear >= CLEAR_SECONDS
 		return
@@ -235,8 +252,15 @@ func _read_ball(delta: float) -> void:
 	if not _armed:
 		return
 	_armed = false
+	var down := maxf(0.0, -before.y - _going)
 	var along := maxf(0.0, before.dot(_forward))
 	strike(Hoist.punch_of(down, down * RAIL.y + along * RAIL.x), player.heft())
+
+
+# Whether the slam still has the ball held down on the floor.
+func _planted() -> bool:
+	var player = _ctx.player
+	return player != null and player.kit != null and player.kit.plant_time > 0.0 and touches(player.shown_position())
 
 
 # Whether a ball here is down on the skip's floor.
@@ -247,15 +271,6 @@ func touches(ball: Vector3) -> bool:
 		return false
 	var above := local.y - floor_height(along)
 	return above <= TOUCH and above > -0.4
-
-
-# The walls are the skip as much as its floor is.
-func _on_rim(ball: Vector3) -> bool:
-	var local := ball - skip_top()
-	var out := absf(local.dot(_side))
-	if out < RIM_FROM or out > SKIP_WALL + 0.6 or absf(local.dot(_forward)) > SKIP_HALF:
-		return false
-	return local.y - WALL_TOP <= TOUCH and local.y - WALL_TOP > -0.4
 
 
 # How high the floor stands over the lip at `along` metres from the skip's middle, forward positive.
@@ -281,6 +296,11 @@ func profile() -> Array[Vector2]:
 func step(delta: float) -> void:
 	if spent:
 		return
+	if _waiting:
+		_take_up -= delta
+		if _take_up > 0.0 or _planted():
+			return
+		_waiting = false
 	if _homing:
 		rise = minf(travel, rise + maxf(speed, HOME_SPEED) * delta)
 	elif speed > 0.0:
@@ -409,6 +429,18 @@ func _build_sill() -> void:
 	var shape := CollisionShape3D.new()
 	shape.shape = skin
 	_sill.add_child(shape)
+
+
+func _build_posts() -> void:
+	for foot in post_feet():
+		var post := StaticBody3D.new()
+		post.name = "GallowsPost"
+		post.collision_layer = 1
+		post.collision_mask = 0
+		add_child(post)
+		var tall := _wheel_at.y - foot.y
+		_shape(post, Vector3(POST_THICK, tall, POST_THICK), Vector3.ZERO)
+		post.global_transform = Transform3D(Basis(_side, Vector3.UP, _forward), foot + Vector3.UP * tall * 0.5)
 
 
 func _build_cage() -> void:

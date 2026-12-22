@@ -9,6 +9,8 @@ extends "res://tools/capture_rig.gd"
 const STAGE := 3
 const RUN_UP := 34.0
 const CRUISE := 14.0
+# The game loads much in the background; starting a run or a stage on top of it can freeze it for good.
+const SETTLE_MS := 20000
 
 var film := false
 var rig
@@ -28,10 +30,23 @@ func _tool_tag() -> String:
 
 
 func _run() -> void:
-	if not await _boot_park(0):
-		return
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	await _settle("menu")
+	game.ctx.calm = true
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.run.set_max_hp(999999.0)
+	game.player.source = Intent.Scripted.new()
+	await _settle("first stage")
 	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
-	await _ticks(120)
+	await _settle("the Pit")
+	if game.hud.get("first_steps") != null:
+		game.hud.first_steps.modulate.a = 0.0
 	rig = game.world.rescue.cage("dig")
 	if rig == null:
 		_fail("the Pit stands no rescue")
@@ -47,6 +62,13 @@ func _run() -> void:
 	quit(0)
 
 
+func _settle(what: String) -> void:
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < SETTLE_MS:
+		await process_frame
+	print("CAPTURE settled at %s, %d ms" % [what, Time.get_ticks_msec()])
+
+
 # A spot `back` metres behind the skip on its line, `across` to the side, on whatever ground is there.
 func _spot(back: float, across := 0.0) -> Vector3:
 	var at: Vector3 = rig.skip_top() - rig.forward() * back + rig.side() * across
@@ -57,7 +79,8 @@ func _spot(back: float, across := 0.0) -> Vector3:
 func _stills() -> void:
 	for view in [["bench3", 110.0], ["bench4_far", 40.0], ["bench4_near", 13.0]]:
 		var at := _spot(view[1])
-		await _place(at, _flat(rig.skip_top() - at))
+		# The rig a little to one side, so the ball does not stand in front of it.
+		await _place(at, _flat(rig.skip_top() - at).rotated(Vector3.UP, 0.22))
 		await _save(view[0])
 	var middle: Vector3 = (rig.cage_base() + rig.skip_top()) * 0.5 + Vector3.UP * 5.0
 	await _free("side", middle - rig.side() * 34.0 + rig.forward() * 12.0 + Vector3.UP * 3.0, middle)
