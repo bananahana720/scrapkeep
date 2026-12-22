@@ -20,6 +20,8 @@ extends SceneTree
 #     the far half is out of the way, and the near half tips up under the ball without a jolt and without a step;
 # (l) the lens behind a ball on the outside wall of a bend stays between the walls, riding, sagging and tipping, and
 #     moves smoothly; looking across the trough, over the rim, or from the canyon floor it is left alone;
+# (r) the flood soaks a ball where water is drawn and nowhere else: not on the rock beside it, not under the trough, not
+#     through its wall, and not over the surface;
 # (j) the last three spans are kept from the flood and come down one a call, never one the player is near.
 
 const Trough := preload("res://src/world/trough.gd")
@@ -58,6 +60,7 @@ func _initialize() -> void:
 	_clear_of_machines()
 	_announced()
 	_held()
+	_soaked()
 	_lens()
 	for hz in [60, 90, 120]:
 		for speed: float in [14.0, 17.0, 24.0, 34.0]:
@@ -277,6 +280,57 @@ func _held() -> void:
 	t.check("(j) none of it counts as the flood's work", ride.standing() == first and ride.held_standing() == 0)
 
 
+# 60 m behind the front, where the water has levelled out, at every place along both lines. Right behind the front it
+# climbs the outside wall, and a ball up there is wet.
+func _soaked() -> void:
+	for below: bool in [false, true]:
+		var ride := _ride()
+		if below:
+			ride.fallen.fill(1)
+		ride.begin()
+		var trough := ride.trough
+		var wrong := {}
+		for d in range(int(trough.spans[0].x) + 40, int(ride.line().total) - 20, 7):
+			var over := ride.line()
+			var side := over.side(d)
+			var up := trough.lean(d)
+			var on_low_wall := trough.arcs(d)[0 if up > 0.0 else 1] * (-1.0 if up > 0.0 else 1.0)
+			var in_water := {"in the middle": over.at(d) + Vector3.UP}
+			var dry := {"over it": over.at(d) + Vector3.UP * 7.0}
+			for way: float in [-1.0, 1.0]:
+				if below:
+					in_water["8 m beside the middle"] = over.at(d) + side * way * 8.0 + Vector3.UP
+					for m: float in [18.0, 30.0, 74.0]:
+						dry["on the rock %d m beside" % m] = over.at(d) + side * way * m + Vector3.UP
+				else:
+					for m: float in [9.4, 12.0, 15.0]:
+						for high: float in [-1.0, 1.0, 2.5]:
+							dry["outside the wall, %.1f m beside and %.1f m up" % [m, high]] = over.at(d) + side * way * m + Vector3.UP * high
+			if not below:
+				in_water["low on the outside wall"] = trough.on_wall(d, up * 0.3) + trough.line.side(d) * -sin(up * 0.3) + Vector3.UP * cos(up * 0.3)
+				for m: float in [1.5, 5.0, 20.0]:
+					dry["%.1f m under the floor" % m] = over.at(d) + Vector3.DOWN * m
+				dry["over the rim of the low wall"] = trough.on_wall(d, on_low_wall) + side * signf(on_low_wall) * 1.5 + Vector3.UP
+				var high := trough.on_wall(d, up) + trough.line.side(d) * -sin(up) + Vector3.UP * cos(up)
+				if not _soaks(ride, d, high, 8.0):
+					wrong["dry on the fast line"] = wrong.get("dry on the fast line", 0) + 1
+				if up > 0.8 and _soaks(ride, d, trough.on_wall(d, on_low_wall) + side * -0.8 * signf(on_low_wall) + Vector3.UP, 8.0):
+					wrong["wet on the inside wall"] = wrong.get("wet on the inside wall", 0) + 1
+			for place: String in in_water:
+				if not _soaks(ride, d, in_water[place]):
+					wrong["dry " + place] = wrong.get("dry " + place, 0) + 1
+			for place: String in dry:
+				if _soaks(ride, d, dry[place]):
+					wrong["wet " + place] = wrong.get("wet " + place, 0) + 1
+		t.check("(r) %s it soaks a ball where water is drawn and nowhere else" % ("below" if below else "in the trough"), wrong.is_empty(), str(wrong))
+
+
+func _soaks(ride: TroughRide, d: float, ball: Vector3, behind := 60.0) -> bool:
+	ride.front = d + behind
+	ride.step(0.0, ball, Vector3.ZERO)
+	return ride.caught
+
+
 func _lens() -> void:
 	var trough := Trough.from_row(row)
 	var outside := 0
@@ -321,7 +375,8 @@ func _through_wall(trough: Trough, eye: Vector3, step: Vector2) -> float:
 
 func _shader() -> void:
 	var code: String = TroughFlood.WATER.code
-	for line in ["crest_deep_m * smoothstep(0.0, 5.0, back)", "smoothstep(5.0, 26.0, back)", "smoothstep(body_m - 40.0, body_m, back)"]:
+	for line in ["crest_deep_m * smoothstep(0.0, 5.0, back)", "smoothstep(5.0, 26.0, back)", "smoothstep(body_m - 40.0, body_m, back)", "smoothstep(wide_until_m - 12.0, wide_until_m, UV.x)",
+			"mix(1.0, 0.2, smoothstep(8.0, 40.0, back_m))", "1.0 - UV.y * UV.y * 0.35"]:
 		t.check("(g) the shader keeps %s" % line, code.contains(line))
 	t.check("(g) the depth peaks behind the front and runs out", is_equal_approx(TroughRide.depth_behind(5.0), TroughRide.CREST_M)
 		and TroughRide.depth_behind(0.0) == 0.0 and TroughRide.depth_behind(TroughRide.BODY_M) == 0.0 and TroughRide.depth_behind(80.0) > 2.0)
