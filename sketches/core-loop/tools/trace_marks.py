@@ -250,7 +250,12 @@ def chalk(tile, rng):
     for stroke in strokes:
         drawn = np.maximum(drawn, line([(u + rng.uniform(-0.01, 0.01), v) for u, v in stroke], half))
     grain = np.clip(0.75 + 0.9 * noise(rng, 0.016, 0.016) + 0.35 * noise(rng, 0.08, 0.08), 0.0, 1.0)
-    return np.full_like(UU, 0.82), 0.92 * drawn * grain, np.zeros_like(UU), np.ones_like(UU), np.full_like(UU, 0.95)
+    # A hand wiped the place first, and the dark of it carries the chalk on a pale wall.
+    r = np.hypot(UU / (0.47 * WIDE_M), (VV - LONG_M / 2) / (0.49 * LONG_M))
+    wiped = (1.0 - step(0.72, 1.0, r + 0.10 * pitted(rng, 0.12))) * np.clip(0.7 + 0.5 * pitted(rng, 0.05), 0.0, 1.0)
+    chalked = drawn * grain
+    tone = 0.10 * (1.0 - chalked) + 0.95 * chalked
+    return tone, np.maximum(0.96 * chalked, 0.55 * wiped), np.zeros_like(UU), np.ones_like(UU), np.full_like(UU, 0.95)
 
 
 def pressed(tile, rng):

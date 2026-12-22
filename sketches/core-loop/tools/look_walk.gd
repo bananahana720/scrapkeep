@@ -89,6 +89,9 @@ func _run() -> void:
 	game.ctx.calm = true
 	game.run.set_max_hp(999999.0)
 	game.player.source = Intent.Scripted.new()
+	# A machine that still builds its shaders holds the first park, and the ball and the ground with it.
+	while game.launch_take.busy():
+		await process_frame
 	await _frames(30)
 	var map: String = Parks.of(stage).map
 	for spot in _spots(map, terrain):
