@@ -547,10 +547,9 @@ func _enter_supper() -> void:
 	_light(supper.row["light"])
 	if quiet_gun != null:
 		quiet_gun.visible = false
-	# The runner is at the table, so the ball waiting behind them is empty.
-	var pod := shell.get_node_or_null("Pod") as Node3D
-	if pod != null:
-		pod.visible = false
+	# The runner is at the table, so neither the ball nor SPIL-9 is in this picture.
+	shell.visible = false
+	companion.visible = false
 
 
 func _light(light: Dictionary) -> void:

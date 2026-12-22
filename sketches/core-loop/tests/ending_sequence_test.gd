@@ -88,7 +88,7 @@ func _run() -> void:
 	var camera_moves := [false, false, false]
 	var supper_seen := false
 	var worlds_hidden := true
-	var ball_empty := false
+	var ball_left := false
 	var supper_path := []
 	var frames := 0
 	while is_instance_valid(_game.screens.ending_sequence) and frames < 1800:
@@ -114,14 +114,13 @@ func _run() -> void:
 		else:
 			supper_seen = supper_seen or seq.supper.visible
 			worlds_hidden = worlds_hidden and seq.worlds.all(func(w): return not w.visible)
-			var pod = seq.shell.get_node_or_null("Pod")
-			ball_empty = pod != null and not pod.visible
+			ball_left = not seq.shell.visible
 			supper_path.append(seq.camera.position)
 		await process_frame
 	Engine.time_scale = 1.0
 	_t.check("supper shows under the credits", supper_seen)
 	_t.check("supper replaces the pictures", worlds_hidden)
-	_t.check("the runner has left the ball for the table", ball_empty)
+	_t.check("the runner has left the ball for the table", ball_left)
 	_t.check("the camera eases in on supper", supper_path.size() > 1 and supper_path[0].distance_to(supper_path.back()) > 1.0,
 		str([supper_path.size(), supper_path.slice(0, 1)]))
 	_t.eq("END-1 all fly-overs play automatically", seen_worlds, [0, 1, 2])

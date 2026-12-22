@@ -23,12 +23,12 @@ const SEAT_HIGH := 0.62
 # Each picture is keyed by the world whose line it shows; "supper" is the one the credits roll over.
 # pieces: model, position, yaw, scale, and for an old machine at rest the enamel it wears.
 # paint: the finished surface each unpainted model slot takes in this world. ball: where it rolls from
-# and to, over the whole picture or in its first "arrives" seconds. camera: from, to, look, fov.
+# and to over the picture, and a row without it has no ball. camera: from, to, look, fov.
 # pilot: who is there if this run got them out, sitting on a crate of the "seat" surface because every
 # pilot clip is seated. subject: the point the picture is of.
 const ROWS := {
 	1: {"subject": Vector3(0.0, 6.0, 26.0), "pilot": "runner_gunner", "freed_at": Vector3(1.9, 0.0, 4.4), "seat": "concrete",
-		"ball": [Vector3(-8.6, 0.0, 6.0), Vector3(-2.2, 0.0, 4.0)],
+		"ball": [Vector3(-6.2, 0.0, 5.2), Vector3(-2.2, 0.0, 3.8)],
 		"camera": [Vector3(-0.9, 3.0, -8.0), Vector3(0.5, 2.8, -6.6), Vector3(0.0, 1.5, 14.0), 40.0],
 		"light": {"top": Color("3f6cb4"), "horizon": Color("f6bd8c"), "sun": Color("ffcf98"), "sun_energy": 1.05,
 			"sun_rotation": Vector3(-24.0, -138.0, 0.0), "ambient": Color("8a94c8"), "ambient_energy": 0.46,
@@ -45,7 +45,7 @@ const ROWS := {
 			["park/landmark_dam", Vector3(8.0, -6.0, 215.0), 3.14159, 0.5]],
 		"builders": ["spillway_ground", "head_drum", "flood_marks", "wheel_rail"]},
 	2: {"subject": Vector3(3.0, 3.0, 28.0), "pilot": "demolitions_caster", "freed_at": Vector3(1.9, 0.0, 4.2), "seat": "shoring",
-		"ball": [Vector3(-8.6, 0.0, 6.5), Vector3(-2.3, 0.0, 4.2)],
+		"ball": [Vector3(-6.2, 0.0, 5.0), Vector3(-2.3, 0.0, 3.8)],
 		"camera": [Vector3(0.9, 3.0, -8.0), Vector3(-0.5, 2.8, -6.6), Vector3(0.0, 1.5, 14.0), 40.0],
 		"light": {"top": Color("1d2946"), "horizon": Color("c4845c"), "sun": Color("ffc48c"), "sun_energy": 1.25,
 			"sun_rotation": Vector3(-32.0, -122.0, 0.0), "ambient": Color("6674a8"), "ambient_energy": 0.6,
@@ -63,7 +63,7 @@ const ROWS := {
 			["park/dam_pool_rock", Vector3(-36.0, -1.4, 42.0), 2.1, 0.9]],
 		"builders": ["dig_ground", "lamp_rack", "drill_floor"]},
 	3: {"subject": Vector3(3.0, 3.0, 30.0), "pilot": "tally", "freed_at": Vector3(1.9, 0.0, 4.4), "seat": "timber",
-		"ball": [Vector3(-8.6, 0.0, 5.0), Vector3(-2.3, 0.0, 4.0)],
+		"ball": [Vector3(-6.2, 0.0, 4.8), Vector3(-2.3, 0.0, 3.8)],
 		"camera": [Vector3(-0.8, 3.0, -8.0), Vector3(0.6, 2.8, -6.6), Vector3(0.0, 1.5, 14.0), 40.0],
 		"light": {"top": Color("1f3d78"), "horizon": Color("f2a272"), "sun": Color("ffbd86"), "sun_energy": 1.35,
 			"sun_rotation": Vector3(-24.0, -134.0, 0.0), "ambient": Color("8a9ad8"), "ambient_energy": 0.66,
@@ -75,13 +75,12 @@ const ROWS := {
 			["park/floating_island", Vector3(-48.0, 6.0, 108.0), 0.0, 0.2],
 			["park/landmark_sky_island_far", Vector3(46.0, 4.0, 300.0), 0.0, 0.42]],
 		"builders": ["deck", "resting_hand", "west_cable", "washer", "cloud_floor"]},
-	"supper": {"subject": Vector3(0.0, 1.5, 6.0), "arrives": 3.5,
+	"supper": {"subject": Vector3(0.0, 1.5, 6.0),
 		# Whoever laid the leaves by the repair sheet, if the run got them home.
 		"leaves_from": "tally",
-		"ball": [Vector3(-19.0, 0.0, 2.6), Vector3(-6.4, 0.0, 5.4)],
-		"camera": [Vector3(1.7, 4.3, -5.4), Vector3(2.0, 3.7, -3.2), Vector3(2.4, 2.0, 7.0), 40.0],
+		"camera": [Vector3(1.3, 4.3, -5.4), Vector3(1.6, 3.7, -3.2), Vector3(1.8, 2.0, 7.0), 40.0],
 		# A run that brought nobody home sits closer to the table, so it reads as one runner and a place held.
-		"camera_alone": [Vector3(1.8, 3.9, -3.6), Vector3(2.0, 3.5, -1.8), Vector3(2.3, 2.0, 6.0), 40.0],
+		"camera_alone": [Vector3(1.5, 3.9, -3.6), Vector3(1.7, 3.5, -1.8), Vector3(1.9, 2.0, 6.0), 40.0],
 		"light": {"top": Color("15265e"), "horizon": Color("e88a86"), "sun": Color("9db4ff"), "sun_energy": 0.7,
 			"sun_rotation": Vector3(-37.0, -145.0, 0.0), "ambient": Color("7088b4"), "ambient_energy": 0.5,
 			"fog": Color("4a5f94"), "haze": 0.0046},
@@ -130,8 +129,8 @@ func build(key, freed: Array[String], runner: String, ball: Node3D, radius: floa
 	camera_to = shot[1]
 	camera_look = shot[2]
 	fov = shot[3]
-	_ball = ball
-	_roll = ball.get_node_or_null("Roll") as Node3D if ball != null else null
+	_ball = ball if row.has("ball") else null
+	_roll = _ball.get_node_or_null("Roll") as Node3D if _ball != null else null
 	_radius = radius
 	for piece in row["pieces"]:
 		_piece(piece[0], piece[1], piece[2], piece[3], piece[4] if piece.size() > 4 else null)
@@ -140,8 +139,9 @@ func build(key, freed: Array[String], runner: String, ball: Node3D, radius: floa
 	var pilot := String(row.get("pilot", ""))
 	if pilot != runner and pilot in freed:
 		_figure(pilot, row["freed_at"], CHEER_CLIP)
-	_ball_shadow = _shadow(Vector3.ZERO, Vector2.ONE * radius * 2.6)
-	var rider := ball.get_node_or_null("Pod") as Node3D if ball != null else null
+	if _ball != null:
+		_ball_shadow = _shadow(Vector3.ZERO, Vector2.ONE * radius * 2.6)
+	var rider := _ball.get_node_or_null("Pod") as Node3D if _ball != null else null
 	if rider != null:
 		var found := rider.find_children("*", "Skeleton3D", true, false)
 		_rider = rider
@@ -158,11 +158,7 @@ func advance(t: float, p: float) -> void:
 	var path: Array = row["ball"]
 	var from: Vector3 = path[0]
 	var to: Vector3 = path[1]
-	var eased := p
-	if row.has("arrives"):
-		# It rolls up and stops.
-		eased = 1.0 - pow(1.0 - clampf(t / float(row["arrives"]), 0.0, 1.0), 2.0)
-	var at := from.lerp(to, eased)
+	var at := from.lerp(to, p)
 	_ball.position = at + Vector3.UP * _radius
 	_face_rider()
 	_ball_shadow.position = at + Vector3.UP * 0.07
@@ -170,7 +166,7 @@ func advance(t: float, p: float) -> void:
 		var travel := to - from
 		var axis := Vector3.UP.cross(travel.normalized())
 		if axis.length() > 0.5:
-			_roll.basis = Basis(axis.normalized(), travel.length() * eased / _radius)
+			_roll.basis = Basis(axis.normalized(), travel.length() * p / _radius)
 
 
 # The one in the ball looks out of the picture, whichever way the run left them heading.
@@ -721,7 +717,7 @@ func _build_supper_guests(freed: Array[String], runner: String) -> void:
 		if pilot != runner:
 			seats.append(pilot)
 	var alone := seats.size() == 1
-	var places := [1.5] if alone else [0.2, 2.1, -1.7, 3.8]
+	var places := [1.4] if alone else [-0.1, 1.8, -1.9, 3.5]
 	for k in mini(seats.size(), places.size()):
 		var x: float = places[k]
 		_stool(x, TABLE_Z + 1.55)
@@ -730,9 +726,9 @@ func _build_supper_guests(freed: Array[String], runner: String) -> void:
 	var leaves_from := String(row["leaves_from"])
 	if leaves_from != runner and leaves_from in freed:
 		_leaves(float(places[seats.find(leaves_from)]))
-	var empty_x := 0.1 if alone else -1.3
-	_empty_place(empty_x)
-	_mind_at_table(empty_x - 0.9)
+	# Far enough from the pot that neither the tin nor the glove sinks into it.
+	_empty_place(-1.5)
+	_mind_at_table(-2.4)
 
 
 # Three torn leaves laid beside the repair sheet, their edges toward each other.
@@ -824,7 +820,7 @@ func _empty_place(x: float) -> void:
 	for end in [-0.2, 0.2]:
 		_rod(0.03, Vector3(x + end, TABLE_TOP + 0.48, TABLE_Z - 0.3), Vector3(x + end, TABLE_TOP + 0.58, TABLE_Z - 0.3), bare)
 	var leather := _textured("nb3_pilot_illustrated_fabric", Color(0.54, 0.31, 0.15), 0.8)
-	var at := Vector3(x + 0.95, TABLE_TOP + 0.07, TABLE_Z - 0.42)
+	var at := Vector3(x + 0.76, TABLE_TOP + 0.07, TABLE_Z - 0.35)
 	_slab(Vector3(0.44, 0.11, 0.4), at, leather)
 	for k in 4:
 		_rod(0.052, at + Vector3(-0.16 + k * 0.108, 0.0, -0.2), at + Vector3(-0.18 + k * 0.118, 0.0, -0.48), leather)

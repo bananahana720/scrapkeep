@@ -101,6 +101,3 @@ func _check_supper(seq: Control, seated: int) -> void:
 			var head: Vector3 = person.global_position + Vector3.UP * 1.6
 			_t.check(label + ": %s is beside the credits, not under them" % person.name, _inside(seq.camera, head, left),
 				str(seq.camera.unproject_position(head)))
-		if local >= 4.0:
-			_t.check(label + ": the ball has rolled up in view", _inside(seq.camera, seq.shell.global_position, left),
-				str(seq.camera.unproject_position(seq.shell.global_position)))
