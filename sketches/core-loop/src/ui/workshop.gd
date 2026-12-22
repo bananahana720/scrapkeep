@@ -118,7 +118,9 @@ func setup(game_ref) -> void:
 			_offer_after_ride = false
 			_offer_later()
 		if retry:
-			close_all())
+			close_all()
+			# A turn not taken yet comes back with the ball, or it would wait a whole world.
+			_kit_waits = tree() != null and tree().turn_pending())
 	game.events.flow_changed.connect(func(_s: String):
 		if not game.flow.in_play():
 			close_all()
@@ -178,6 +180,8 @@ func _sync_pick() -> void:
 			close_pick()
 		else:
 			_resync_start_card()
+		return
+	if _turn_put_off and t.turn_pending():
 		return
 	# Keep the kit choice, but don't pause the river between impact and the crest.
 	if game.flow.riding_exit():
