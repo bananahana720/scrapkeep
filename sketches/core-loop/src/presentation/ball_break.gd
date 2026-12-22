@@ -10,6 +10,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 # Long enough to come down from a high flight.
 const LIFE_S := 4.0
+const ENAMEL := "res://assets/textures/pbr/nb3_workshop_enamel_painted"
 const GRAVITY := 26.0
 const THICK := 0.09
 const SMOOTH := 2
@@ -32,7 +33,7 @@ var _plates: Array[MeshInstance3D] = []
 var _speed: Array[Vector3] = []
 var _spin: Array[Vector3] = []
 var _burst: ShellBurst
-var _paint := StandardMaterial3D.new()
+var _paint: StandardMaterial3D
 var _shell: Node3D
 var _pod: Node3D
 var _pod_was := Transform3D.IDENTITY
@@ -48,10 +49,7 @@ func setup(ctx_ref) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_paint.vertex_color_use_as_albedo = true
-	_paint.vertex_color_is_srgb = true
-	_paint.roughness = 0.55
-	_paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_paint = _enamel()
 	set_process(false)
 	_ctx.events.player_died.connect(func(): burst(_blow_from()))
 	_ctx.events.flow_changed.connect(func(state: String):
@@ -183,6 +181,20 @@ func _make_plates(paint: Color) -> void:
 		_speed.append(Vector3.ZERO)
 		_spin.append(Vector3.ZERO)
 		add_child(plate)
+
+
+# The scanned enamel of the workshop, tinted by the colours of each plate.
+static func _enamel() -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.normal_enabled = true
+	paint.normal_texture = load(ENAMEL + "_normal.png")
+	paint.roughness_texture = load(ENAMEL + "_roughness.png")
+	paint.uv1_triplanar = true
+	paint.uv1_scale = Vector3.ONE * 0.8
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return paint
 
 
 # Eight eighths of a ball, each cut once from a corner to the far side, at a different place each time.
