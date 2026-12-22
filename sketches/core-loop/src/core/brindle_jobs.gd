@@ -8,7 +8,8 @@ const ROWS := {
 		"job": "scales",
 		# The hut stands ten metres right of the haul track, its plate in the track: the ball rolls over it toward +z.
 		"at": Vector2(-36.0, -335.0),
-		"looks_at": Vector2(-26.0, -335.0),
+		# Twenty degrees up the road from square: who rolls along it sees his face. tools/blender/weigh_hut.py turns plate and dial back.
+		"looks_at": Vector2(-26.0, -338.64),
 	},
 	"park_islands": {
 		"job": "desk",

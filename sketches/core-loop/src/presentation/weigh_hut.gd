@@ -3,12 +3,12 @@ extends Node3D
 # The weighing hut in the Pit: hut, plate in the road, and the tall arm that swings out as far as the ball is heavy.
 # Only to look at. Nothing here is solid, so nothing can slow, turn or stop the ball.
 
+const PaintedProp := preload("res://src/presentation/painted_prop.gd")
 const Scales := preload("res://src/core/brindle_scales.gd")
 
 const MODEL := "res://assets/models/weigh_hut.glb"
 const ART := "res://assets/textures/props/weigh_hut_%s.webp"
 const FONT := "res://assets/fonts/IBMPlexSans-SemiBold.ttf"
-const ART_KINDS := ["c", "n", "m"]
 const VIEW_END_M := 320.0
 # The marks on the fan are cut for this swing: tools/blender/weigh_hut.py.
 const REST_DEG := -48.0
@@ -27,32 +27,14 @@ var _skin := Vector3(INF, INF, INF)
 
 
 static func files() -> Array[String]:
-	var out: Array[String] = [MODEL]
-	for kind in ART_KINDS:
-		out.append(ART % kind)
-	return out
+	return PaintedProp.files(MODEL, ART)
 
 
 func build(scene: PackedScene, art: Dictionary) -> void:
 	name = "WeighHut"
 	var model := scene.instantiate() as Node3D
 	add_child(model)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = art.c
-	mat.normal_enabled = true
-	mat.normal_texture = art.n
-	mat.roughness_texture = art.m
-	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-	mat.metallic = 1.0
-	mat.metallic_texture = art.m
-	mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-	mat.ao_enabled = true
-	mat.ao_texture = art.m
-	mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		view.material_override = _flame(mat) if view.name == &"LampGlass" else mat
-		view.visibility_range_end = VIEW_END_M
-		view.set_meta("no_ink", true)
+	PaintedProp.dress(model, art, VIEW_END_M)
 	_arm = model.find_child("Arm", true, false)
 	_plate = model.find_child("PlateMiddle", true, false)
 	_arm_rest = _arm.basis
@@ -100,14 +82,6 @@ func weigh(heft: float, last: float) -> Dictionary:
 
 func _turn_arm() -> void:
 	_arm.basis = _arm_rest * Basis(Vector3.RIGHT, deg_to_rad(lerpf(REST_DEG, FULL_DEG, scales.beam)))
-
-
-# The same painted surface, giving off its own colour.
-func _flame(paint: StandardMaterial3D) -> StandardMaterial3D:
-	var mat := paint.duplicate() as StandardMaterial3D
-	mat.emission_enabled = true
-	mat.emission_texture = paint.albedo_texture
-	return mat
 
 
 func _chalk(at: Node3D, colour: Color, pixel: float) -> Label3D:

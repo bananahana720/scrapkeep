@@ -5,7 +5,7 @@ QUARRY=<folder of CC0 scans> blender -b -P ticket_stand.py -- <out glb> [texture
 Writes <out>.glb and beside it <out>_{c,n,m}.png. One texture, one material `ticket_stand`.
 
 Metres, on the ground under the middle of the desk: +Y toward the customer, +Z up, +X to the seller's right.
-Nodes: Stand, Stamp (his bone moves it: tools/blender/pilots/brindle_moves.py), LampGlass, and the empty Lamp.
+Nodes: Stand, Stamp (his bone moves it: tools/blender/pilots/brindle_moves.py), LampGlass, LampFlame, and the empty Lamp.
 """
 import math
 import os
@@ -36,8 +36,8 @@ RADIUS, GORES, LEAN = 2.50, 12, 50.0  # the parasol: five metres across, tipped 
 HEART = v3((0.0, -0.68, 2.36))
 DOME = 0.62
 
-WOOD, DARKWOOD, PAINT, CLOTH, LINING, IRON, BRASS, BOARD, PAPER, TIN, FELT, GLASS, ROPE = range(1, 14)
-STAND, STAMP, LAMP = range(3)
+WOOD, DARKWOOD, PAINT, CLOTH, LINING, IRON, BRASS, BOARD, PAPER, TIN, FELT, GLASS, FLAME, ROPE = range(1, 15)
+STAND, STAMP, LAMP, FIRE = range(4)
 for o in list(bpy.data.objects):  # the start scene
     bpy.data.objects.remove(o)
 b = joinery.Bench(STAND)
@@ -72,7 +72,7 @@ b.block(st + v3((0, 0, 0.008)), (0.068, 0.044, 0.016), DARKWOOD, STAMP, bevel=0.
 b.lathe(st, (0, 0, 1), [(0.0, 0.016), (0.013, 0.016), (0.011, 0.034), (0.021, 0.066), (0.023, 0.090), (0.016, 0.106), (0.0, 0.110)], 16, WOOD, STAMP)
 # The lantern stands on the side the ball goes by, at the front edge: it lights his face from below and hides none of it.
 LIGHT = v3((0.655, 0.12, TOP + 0.165))
-b.lantern(LIGHT, IRON, GLASS, LAMP)
+b.lantern(LIGHT, IRON, GLASS, FLAME, LAMP, FIRE)
 
 # ---------------------------------------------------------------- the price board, on the side away from the road
 
@@ -181,7 +181,8 @@ paint((IRON,), lay(flat("35322f"), srgb("6a4028"), ramp(grime + (fine - 0.5) * 0
 paint((BRASS,), lay(flat("a9803a"), srgb("4f4a2c"), ramp(fine * 0.6 + grime * 0.4, 0.5, 0.7) * 0.5), 0.34 + 0.2 * fine, 0.9)
 paint((TIN,), lay(flat("3d6470") * (0.9 + 0.2 * grime)[:, None], srgb("8a7458"), flakes * 0.7), 0.42)
 paint((FELT,), flat("16182a"), 0.95)
-paint((GLASS,), flat("ffcf8a"), 0.3)
+paint((GLASS,), flat("ffcf8a"), 0.15)
+paint((FLAME,), lay(flat("ff8a2a"), srgb("ffd27a"), ramp(p[:, 2], LIGHT[2] + 0.02, LIGHT[2] - 0.045)), 0.9)
 paint((ROPE,), flat("a08a62") * (0.8 + 0.4 * fine)[:, None], 0.95)
 paint((PAPER,), flat("eadfc2") * (0.92 + 0.10 * fine)[:, None], 0.9)
 
@@ -236,7 +237,7 @@ for i, shade_ in enumerate(("eadfc2", "9fb7b0", "d9a441", "b65a40")):
     for c in range(i + 1):
         tone = lay(tone, srgb("d9a441"), disc(bx, bz, 0.05 + c * 0.078, z_, 0.030) * face)
 paint((BOARD,), tone, 0.8)
-col *= (0.45 + 0.55 * ao)[:, None]
+col *= np.where(S(FLAME, GLASS), 1.0, 0.45 + 0.55 * ao)[:, None]
 
 
 def height(q_, m):
@@ -256,6 +257,6 @@ bake.save(sheet.image(sheet.bend(height, 0.0022), 0.5), STEM + "_n.png")
 print("STAND painted")
 
 body.slot(ALL, "ticket_stand")
-joinery.split(ALL, {STAND: "Stand", STAMP: "Stamp", LAMP: "LampGlass"}, {STAMP: (st, None)})
+joinery.split(ALL, {STAND: "Stand", STAMP: "Stamp", LAMP: "LampGlass", FIRE: "LampFlame"}, {STAMP: (st, None)})
 joinery.empty("Lamp", LIGHT)
 body.export(OUT)

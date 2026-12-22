@@ -240,7 +240,7 @@ WEIGH = SEATED | {
     "l_at": (-0.42, 0.42, TOP + 0.056), "l_point": (0.15, 1, -0.05), "l_curl": 4,
 } | SLIDE(0.0)
 BOOK = {"r_at": (0.27, 0.42, TOP + 0.112), "r_point": (-0.05, 1, -0.45), "r_palm": (-0.7, 0, -0.7), "r_curl": 40, "pen": 1.0}
-TO_ARM = {"spine": (2, 14, 0), "chest": (-2, 20, 0), "neck": (-4, 12, 0), "head": (-12, 32, 0)}  # the tall arm, far to his right and above him
+TO_ARM = {"spine": (2, 19, 0), "chest": (-2, 26, 0), "neck": (-4, 15, 0), "head": (-12, 36, 0)}  # the tall arm, far to his right and above him
 
 CLIPS = {
     # Nobody comes. He stamps, squares the pile, looks up and down an empty queue, sighs, takes the next one.
@@ -408,7 +408,7 @@ def _write():
         (0.0, ready), (0.10, {"head": (-4, 0, 0), "neck": (0, 0, 0), "spine": ready["spine"], "chest": ready["chest"], "brow": 0.014, "jaw": 0}),
         (0.32, TO_ARM | {"brow": 0.024, "ears": 20, "jaw": 9}), (0.75, TO_ARM),
         (1.00, {"spine": (3, 4, 0), "chest": (1, 6, 0), "neck": (0, 0, 0), "head": (-4, 4, 0)}), (1.35, {"spine": (3, 4, 0), "chest": (1, 6, 0), "neck": (0, 0, 0), "head": (-4, 4, 0), "jaw": 4}),
-        (1.60, TO_ARM | {"brow": 0.018}), (2.0, TO_ARM | {"jaw": 2, "ears": 12}), (2.2, {"head": (-8, 28, 0)})])
+        (1.60, TO_ARM | {"brow": 0.018}), (2.0, TO_ARM | {"jaw": 2, "ears": 12}), (2.2, {"head": (-8, 32, 0)})])
     seen = _end("scale_look")
     CLIPS["scale_write"] = (3.4, [
         (0.0, seen), (0.40, BOOK | {"spine": (11, 3, 0), "chest": (10, 5, 0), "neck": (0, 0, 0), "head": (8, 12, 0), "brow": -0.006, "jaw": 0, "ears": 4, "specs": 0.012}),

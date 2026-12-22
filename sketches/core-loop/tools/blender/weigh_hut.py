@@ -4,7 +4,8 @@ that swings out as far as the ball is heavy, and the small scale and book the we
 QUARRY=<folder of CC0 scans> blender -b -P weigh_hut.py -- <out glb> [texture size]
 Writes <out>.glb and beside it <out>_{c,n,m}.png. One texture, one material `weigh_hut`.
 
-Metres, standing on the ground in the middle of the hut: +Y out of the door toward the road, +Z up, +X downstream.
+Metres, standing on the ground in the middle of the hut: +Y out of the door, +Z up, +X to the right of who looks out.
+The hut is turned TURN degrees from square to the road, its face toward the ball that comes; plate and dial are placed by the road.
 Nodes: Hut, Plate, Arm (turns about its own X, 0 is level toward the road), Counter, Rider and Pebble1 (the weigher's
 bones move them: tools/blender/pilots/brindle_moves.py), Pebble2, Pebble3, and the empties SlateNow, SlateLast, Stand, PlateMiddle.
 """
@@ -22,6 +23,7 @@ from mathutils import Matrix, Vector
 import bake
 import body
 import clay
+import joinery
 from clay import F, lay, length, noise, ramp, rot, srgb, v3
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
@@ -30,17 +32,19 @@ SIZE = int(ARGS[1]) if len(ARGS) > 1 else 2048
 STEM = os.path.splitext(OUT)[0]
 
 LONG, DEEP, EAVES, RIDGE = 4.4, 3.2, 2.25, 4.50  # a steep roof: its point stands clear of the level bands in the rock behind
-PLATE_AT, PLATE_LONG, PLATE_WIDE = (0.0, 10.0), 6.0, 4.0
-PIVOT = v3((4.7, 3.7, 3.75))
-BEAM_YAW = -28.0  # the fan looks at the ball that comes down the road, not square across it
+TURN = 20.0
+ROAD = rot(z=-TURN)  # from the road's own directions (+X the way the ball rolls, +Y from the hut to the road) to the hut's
+PLATE_AT, PLATE_LONG, PLATE_WIDE = (0.0, 10.0), 6.0, 4.0  # by the road
+PIVOT = ROAD @ v3((4.7, 3.7, 3.75))
+BEAM_YAW = -48.0 - TURN  # by the road 48 degrees: the fan looks at the ball just when it is weighed
 ARM_LONG = 2.60
 REST_DEG, FULL_DEG = -48.0, 62.0
 DESK = v3((-0.75, 3.30, 0.0))  # the tall desk he works at; he stands behind it, back to the wall
 DESK_TOP = 0.88
 
-BRICK, LIME, ROOF, WOOD, PAINT, IRON, CAST, DARK, STONE, BRASS, SLATE, PAPER, PALE, PEBBLE, GLASS = range(1, 16)
-HUT, PLATE, ARM, COUNTER, RIDER, P1, P2, P3, LAMP = range(9)
-NODES = {HUT: "Hut", PLATE: "Plate", ARM: "Arm", COUNTER: "Counter", RIDER: "Rider", P1: "Pebble1", P2: "Pebble2", P3: "Pebble3", LAMP: "LampGlass"}
+BRICK, LIME, ROOF, WOOD, PAINT, IRON, CAST, DARK, STONE, BRASS, SLATE, PAPER, PALE, PEBBLE, GLASS, FLAME = range(1, 17)
+HUT, PLATE, ARM, COUNTER, RIDER, P1, P2, P3, LAMP, FIRE = range(10)
+NODES = {HUT: "Hut", PLATE: "Plate", ARM: "Arm", COUNTER: "Counter", RIDER: "Rider", P1: "Pebble1", P2: "Pebble2", P3: "Pebble3", LAMP: "LampGlass", FIRE: "LampFlame"}
 parts = []
 for o in list(bpy.data.objects):  # the start scene
     bpy.data.objects.remove(o)
@@ -233,16 +237,17 @@ for s in (1, -1):
 # ---------------------------------------------------------------- the plate in the ground
 
 PX, PY = PLATE_AT
+on_road = lambda x, y, z: ROAD @ v3((x, y, z))
 for s in (1, -1):  # two cast leaves in an angle frame
-    block((PX + s * PLATE_LONG * 0.2455, PY, 0.004), (PLATE_LONG * 0.485, PLATE_WIDE - 0.16, 0.034), CAST, PLATE, bevel=0.004, cell=0.5)
-    block((PX + s * (PLATE_LONG / 2 - 0.03), PY, 0.0), (0.06, PLATE_WIDE, 0.044), IRON, PLATE, bevel=0.006)
-    block((PX, PY + s * (PLATE_WIDE / 2 - 0.03), 0.0), (PLATE_LONG - 0.12, 0.06, 0.044), IRON, PLATE, bevel=0.006)
+    block(on_road(PX + s * PLATE_LONG * 0.2455, PY, 0.004), (PLATE_LONG * 0.485, PLATE_WIDE - 0.16, 0.034), CAST, PLATE, turn=ROAD, bevel=0.004, cell=0.5)
+    block(on_road(PX + s * (PLATE_LONG / 2 - 0.03), PY, 0.0), (0.06, PLATE_WIDE, 0.044), IRON, PLATE, turn=ROAD, bevel=0.006)
+    block(on_road(PX, PY + s * (PLATE_WIDE / 2 - 0.03), 0.0), (PLATE_LONG - 0.12, 0.06, 0.044), IRON, PLATE, turn=ROAD, bevel=0.006)
 for sx in (1, -1):
     for sy in (1, -1):  # lifting eyes, sunk
-        ring = [v3((PX + sx * 2.55 + 0.055 * math.cos(a), PY + sy * 1.5 + 0.055 * math.sin(a), 0.024)) for a in np.linspace(0, math.tau, 15)]
+        ring = [on_road(PX + sx * 2.55 + 0.055 * math.cos(a), PY + sy * 1.5 + 0.055 * math.sin(a), 0.024) for a in np.linspace(0, math.tau, 15)]
         keep(body.tube("eye", ring, [0.009] * 15, 6, cap=False), IRON, PLATE)
 # The cover over the rod from the plate to the post, flush like the rest.
-a, b = v3((PX + 2.6, PY - PLATE_WIDE / 2, 0)), v3((PIVOT[0], PIVOT[1], 0))
+a, b = on_road(PX + 2.6, PY - PLATE_WIDE / 2, 0), v3((PIVOT[0], PIVOT[1], 0))
 way = (b - a) / np.linalg.norm(b - a)
 turn = np.stack([way, np.cross(v3((0, 0, 1)), way), v3((0, 0, 1))], 1).astype(F)
 n_ = 5
@@ -306,18 +311,18 @@ for sx in (1, -1):
         block(D + v3((sx * 0.49, sy * 0.20, (DESK_TOP - 0.08) / 2)), (0.06, 0.06, DESK_TOP), WOOD, bevel=0.008)
     block(D + v3((sx * 0.49, 0, 0.20)), (0.035, 0.36, 0.05), WOOD)
 block(D + v3((0, 0.225, DESK_TOP - 0.11)), (0.96, 0.025, 0.14), WOOD)
-# One lantern on a bent hook, on the side the ball comes from: just above his cap's peak, so it lights his face and never
-# hangs before it, neither from the road nor from the plate.
-LIGHT = D + v3((-0.80, 0.02, 1.88))
-corner = D + v3((-0.53, 0.20, DESK_TOP - 0.03))
-keep(body.tube("hook", body.curve([corner, corner + v3((0, -0.01, 0.70)), corner + v3((-0.02, -0.03, 1.32)), corner + v3((-0.13, -0.10, 1.46)), LIGHT + v3((0.01, 0, 0.40)), LIGHT + v3((0, 0, 0.27))], 4), [0.013] * 21, 7), IRON)
-keep(body.lathe("lampfoot", LIGHT, (0, 0, 1), [(0.0, -0.165), (0.082, -0.165), (0.088, -0.150), (0.080, -0.105), (0.052, -0.090), (0.0, -0.090)], 18), IRON)
-keep(body.lathe("lamptop", LIGHT, (0, 0, 1), [(0.0, 0.088), (0.056, 0.088), (0.092, 0.098), (0.086, 0.112), (0.046, 0.150), (0.040, 0.190), (0.0, 0.198)], 18), IRON)
-keep(body.lathe("lampglass", LIGHT, (0, 0, 1), [(0.0, -0.090), (0.046, -0.090), (0.068, -0.030), (0.066, 0.030), (0.050, 0.088), (0.0, 0.088)], 18), GLASS, LAMP)
-for a in (45, 135, 225, 315):
-    way = v3((math.cos(math.radians(a)), math.sin(math.radians(a)), 0))
-    keep(body.tube("cage", [LIGHT + way * 0.076 + v3((0, 0, -0.12)), LIGHT + way * 0.084, LIGHT + way * 0.076 + v3((0, 0, 0.105))], [0.0045] * 3, 5), IRON)
-keep(body.tube("bail", [LIGHT + v3((0.075 * math.cos(a), 0, 0.12 + 0.15 * math.sin(a))) for a in np.linspace(0, math.pi, 11)], [0.0045] * 11, 5), IRON)
+# One lantern, on the side the ball comes from: just above his cap's peak, so it lights his face and never hangs before it.
+# Its pole stands back at the wall between slate and window, clear of him from the road and from the plate; the arm reaches out over the desk.
+LIGHT = D + v3((-0.80, 0.02, 1.82))
+POLE = D + v3((-0.75, -1.25, 0))
+block(POLE + v3((0, 0, 0.06)), (0.26, 0.26, 0.18), STONE, bevel=0.02)
+keep(body.tube("pole", [POLE, POLE + v3((0, 0, 1.2)), POLE + v3((0, 0, 2.20))], [0.021, 0.019, 0.017], 9), IRON)
+arm_line = body.curve([POLE + v3((0, 0, 2.17)), POLE + v3((-0.01, 0.10, 2.27)), POLE + v3((-0.03, 0.62, 2.31)), LIGHT + v3((0.0, -0.10, 0.45)), LIGHT + v3((0, 0, 0.40)), LIGHT + v3((0, 0, 0.262))], 4)
+keep(body.tube("arm", arm_line, [0.013] * len(arm_line), 7), IRON)
+keep(body.tube("brace", [POLE + v3((0, 0.0, 1.80)), POLE + v3((-0.02, 0.44, 2.30))], [0.009, 0.009], 6), IRON)
+lamp = joinery.Bench(HUT)
+lamp.parts = parts
+lamp.lantern(LIGHT, IRON, GLASS, FLAME, LAMP, FIRE)
 # Open book, by his right paw.
 bk = D + v3((0.29, -0.02, DESK_TOP))
 block(bk + v3((0, 0, 0.007)), (0.46, 0.31, 0.012), PAINT, bevel=0.003)
@@ -437,13 +442,15 @@ def studs(q_):
     return ramp(np.maximum(np.abs(long_) / 0.40, np.abs(short) / 0.17), 1.12, 0.86)
 
 
-stud = studs(p) * (n[:, 2] > 0.7)
-track = np.maximum(ramp(np.abs(p[:, 1] - PY - 1.3), 0.55, 0.15), ramp(np.abs(p[:, 1] - PY + 1.3), 0.55, 0.15)) * (p[:, 1] > PY - 2)
+by_road = p @ ROAD
+stud = studs(by_road) * (n[:, 2] > 0.7)
+track = np.maximum(ramp(np.abs(by_road[:, 1] - PY - 1.3), 0.55, 0.15), ramp(np.abs(by_road[:, 1] - PY + 1.3), 0.55, 0.15)) * (by_road[:, 1] > PY - 2)
 bed = lay(lay(flat("3a2f29"), srgb("704327"), ramp(grime, 0.38, 0.62)), srgb("9c6f4c"), ramp(grime + fine * 0.2, 0.55, 0.78) * 0.6)
 shine = stud * (0.35 + 0.65 * track)
 paint((CAST,), lay(lay(bed, srgb("5b4a3e"), stud * 0.7), srgb("a39a90"), shine * 0.8), 0.80 - 0.42 * shine, 0.75 * shine)
 paint((DARK,), flat("0d0c0b"), 0.35)
-paint((GLASS,), flat("ffcf8a"), 0.3)
+paint((GLASS,), flat("ffcf8a"), 0.15)
+paint((FLAME,), lay(flat("ff8a2a"), srgb("ffd27a"), ramp(p[:, 2], LIGHT[2] + 0.02, LIGHT[2] - 0.045)), 0.9)
 paint((BRASS,), lay(flat("a9803a"), srgb("4f4a2c"), ramp(fine * 0.6 + grime * 0.4, 0.5, 0.7) * 0.6), 0.34 + 0.2 * fine, 0.9)
 paint((SLATE,), lay(flat("23292b"), srgb("6d6f6b"), ramp(noise(p * v3((1, 1, 0.35)), 0.07), 0.55, 0.9) * 0.35), 0.72)
 paint((PALE,), lay(lay(flat("e6dcc4"), srgb("6a4028"), flakes * 0.7), srgb("b9a789"), ramp(grime, 0.45, 0.7) * 0.4), 0.60)
@@ -455,7 +462,7 @@ dusty = ramp(n[:, 2], 0.45, 0.95) * ramp(grime, 0.30, 0.65) * 0.55 * ~S(PAPER, B
 col = lay(col, srgb("a8714b"), np.clip(dusty, 0, 0.8))
 met *= 1 - np.clip(dusty * 1.4, 0, 1)
 rgh = np.clip(rgh + dusty * 0.2, 0.05, 1)
-col *= (0.42 + 0.58 * ao)[:, None]
+col *= np.where(S(FLAME, GLASS), 1.0, 0.42 + 0.58 * ao)[:, None]
 
 
 def height(q_, m):
@@ -465,7 +472,7 @@ def height(q_, m):
     k_ = tag == WOOD
     h[k_] = bake.lay_scan("weathered_planks", "Displacement", q_[k_], m[k_], 1.3, SIZE)[:, 0] * 0.004
     k_ = tag == CAST
-    h[k_] = studs(q_[k_]) * 0.007 * (m[k_, 2] > 0.7)
+    h[k_] = studs(q_[k_] @ ROAD) * 0.007 * (m[k_, 2] > 0.7)
     k_ = np.isin(tag, (STONE, IRON, PAINT, PEBBLE))
     h[k_] = noise(q_[k_], 0.035) * 0.0022 + noise(q_[k_], 0.012) * 0.0007
     return h
@@ -479,7 +486,7 @@ print("HUT painted")
 # ---------------------------------------------------------------- one mesh for each thing that moves
 
 body.slot(ALL, "weigh_hut")
-FRAMES = {ARM: (PIVOT, yaw), COUNTER: (PIN, None), RIDER: (RID, None), P1: (stones[0][0], None), P2: (stones[1][0], None), P3: (stones[2][0], None), PLATE: (v3((PX, PY, 0)), None)}
+FRAMES = {ARM: (PIVOT, yaw), COUNTER: (PIN, None), RIDER: (RID, None), P1: (stones[0][0], None), P2: (stones[1][0], None), P3: (stones[2][0], None), PLATE: (on_road(PX, PY, 0), ROAD)}
 for key, name in NODES.items():
     ob = ALL.copy()
     ob.data = ALL.data.copy()
@@ -501,8 +508,9 @@ for key, name in NODES.items():
     for a_ in [a_.name for a_ in ob.data.attributes if a_.name in ("part", "node", "big")]:
         ob.data.attributes.remove(ob.data.attributes[a_])
 bpy.data.objects.remove(ALL)
-for name, at in (("SlateNow", SL + v3((0, 0.018, 0.13))), ("SlateLast", SL + v3((0, 0.018, -0.16))), ("Lamp", LIGHT), ("Stand", D + v3((0, -0.62, 0))), ("PlateMiddle", (PX, PY, 0))):
+for name, at in (("SlateNow", SL + v3((0, 0.018, 0.13))), ("SlateLast", SL + v3((0, 0.018, -0.16))), ("Lamp", LIGHT), ("Stand", D + v3((0, -0.62, 0))), ("PlateMiddle", on_road(PX, PY, 0))):
     e = bpy.data.objects.new(name, None)
     e.location = [float(x) for x in at]
+    e.rotation_euler.z = math.radians(-TURN) if name == "PlateMiddle" else 0.0
     bpy.context.scene.collection.objects.link(e)
 body.export(OUT)

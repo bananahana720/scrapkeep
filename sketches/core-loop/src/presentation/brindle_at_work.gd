@@ -10,6 +10,7 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 const BallSense := preload("res://src/combat/ball_sense.gd")
 const Figure := preload("res://src/presentation/brindle_figure.gd")
 const Hut := preload("res://src/presentation/weigh_hut.gd")
+const PaintedProp := preload("res://src/presentation/painted_prop.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const VIEW_END_M := 220.0
@@ -161,7 +162,7 @@ func _stand(got: Dictionary) -> void:
 		hut = Hut.new()
 		add_child(hut)
 		hut.global_transform = place
-		hut.build(got[Hut.MODEL], _art(got, Hut.ART, Hut.ART_KINDS))
+		hut.build(got[Hut.MODEL], _art(got, Hut.ART, PaintedProp.KINDS))
 		hut.write(0.0, _last_weight())
 		furniture = hut
 		_lantern.global_position = hut.lamp().global_position

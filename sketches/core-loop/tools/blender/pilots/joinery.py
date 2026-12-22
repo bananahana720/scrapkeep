@@ -50,13 +50,15 @@ class Bench:
     def tube(self, points, radius, sides, part, node=None, cap=True):
         return self.keep(body.tube("tube", points, [radius] * len(points), sides, cap=cap), part, node)
 
-    def lantern(self, at, iron, glass, node):
-        """A storm lantern with its flame at `at`; it stands 0.165 below. The glass is a node of its own, so that it can burn."""
+    def lantern(self, at, iron, glass, flame, glass_node, flame_node):
+        """A storm lantern with its flame at `at`; it stands 0.165 below. Glass and flame are nodes of their own: one is seen through, one burns."""
         at = v3(at)
         up = (0, 0, 1)
         self.lathe(at, up, [(0.0, -0.165), (0.082, -0.165), (0.088, -0.150), (0.080, -0.105), (0.052, -0.090), (0.0, -0.090)], 18, iron)
         self.lathe(at, up, [(0.0, 0.088), (0.056, 0.088), (0.092, 0.098), (0.086, 0.112), (0.046, 0.150), (0.040, 0.190), (0.0, 0.198)], 18, iron)
-        self.lathe(at, up, [(0.0, -0.090), (0.046, -0.090), (0.068, -0.030), (0.066, 0.030), (0.050, 0.088), (0.0, 0.088)], 18, glass, node)
+        self.lathe(at, up, [(0.0, -0.090), (0.046, -0.090), (0.068, -0.030), (0.066, 0.030), (0.050, 0.088), (0.0, 0.088)], 18, glass, glass_node)
+        self.lathe(at, up, [(0.0, -0.088), (0.022, -0.088), (0.020, -0.062), (0.0, -0.058)], 10, iron)
+        self.lathe(at, (0.06, 0.03, 1), [(0.0, -0.060), (0.017, -0.048), (0.026, -0.020), (0.021, 0.012), (0.009, 0.044), (0.0, 0.066)], 12, flame, flame_node)
         for a in (45, 135, 225, 315):
             way = v3((math.cos(math.radians(a)), math.sin(math.radians(a)), 0))
             self.tube([at + way * 0.076 + v3((0, 0, -0.12)), at + way * 0.084, at + way * 0.076 + v3((0, 0, 0.105))], 0.0045, 5, iron)
