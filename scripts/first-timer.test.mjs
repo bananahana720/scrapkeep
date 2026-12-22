@@ -118,4 +118,3 @@ test("Brindle's park plate teaches the stagger: its phase 1 row is up from the a
   );
   assert.equal(judge(mechanic("boss"), p).verdict, "ok");
 });
-
