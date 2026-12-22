@@ -174,6 +174,10 @@ class Piece extends RefCounted:
 	var max_hp := 0.0
 	var hp := 0.0
 	var break_by := ""
+	# A move name: every other move passes over the piece and leaves it whole.
+	var only_by := ""
+	var drawn := true
+	var solid := true
 	var scrap_reward := -1
 	var on_break: Callable = Callable()
 	var on_hit_fx: Callable = Callable()
@@ -322,6 +326,11 @@ func prepare_frame() -> void:
 func prepare_reap() -> void:
 	set_process(false)
 	_queue.clear()
+	# A row's own models join the tree a slice at a time: free the ones still waiting.
+	for piece: Piece in _pieces.values():
+		for node in [piece.visual, piece.remains]:
+			if node != null and is_instance_valid(node) and node.get_parent() == null:
+				node.queue_free()
 	_pieces.clear()
 	_order.clear()
 	_grid.clear()
@@ -482,8 +491,8 @@ func hit_piece(id: String, move: String, base_damage: float, at: Vector3, dir: V
 	if not _pieces.has(id):
 		return {"hit": false, "broken": false, "dealt": 0.0, "hp": 0.0}
 	var p := _pieces[id] as Piece
-	if not p.intact:
-		return {"hit": false, "broken": false, "dealt": 0.0, "hp": 0.0}
+	if not p.intact or (p.only_by != "" and move != p.only_by):
+		return {"hit": false, "broken": false, "dealt": 0.0, "hp": p.hp}
 	if p.max_hp <= 0.0:
 		_shatter(p, at, dir, speed, radial, source, _last_heft)
 		return {"hit": true, "broken": true, "dealt": 0.0, "hp": 0.0}
@@ -499,6 +508,25 @@ func hit_piece(id: String, move: String, base_damage: float, at: Vector3, dir: V
 		return {"hit": true, "broken": true, "dealt": dealt, "hp": 0.0}
 	_damage_feedback(p, at, dir, speed)
 	return {"hit": true, "broken": false, "dealt": dealt, "hp": p.hp}
+
+
+## Marks a piece broken with no sound, debris or pay: it went with something else, or before a retry.
+func settle_broken(id: String) -> void:
+	var p := _pieces.get(id) as Piece
+	if p == null or not p.intact:
+		return
+	p.intact = false
+	_moving.erase(p)
+	_disarm(p)
+	_show_remains(p)
+	_unfile(p)
+
+
+func raise_dust(at: Vector3, half: Vector3, dust_kind: String, dir := Vector3.FORWARD, speed := 10.0) -> void:
+	if _no_visuals:
+		return
+	_ensure_camp_fx_pools()
+	_spawn_camp_dust(at.y - half.y, half, dust_kind, at, dir, speed)
 
 
 func on_damage(at: Vector3, radius: float, amount: float, source := "damage", dir := Vector3.FORWARD) -> String:
@@ -715,6 +743,8 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 		if not p.intact:
 			continue
 		if p.max_hp > 0.0:
+			if p.only_by != "" and p.only_by != _contact_move():
+				continue
 			var fraction := _contact_fraction(p, ball_pos, motion)
 			if fraction != INF:
 				contacts.append({"piece": p, "fraction": fraction})
@@ -744,9 +774,13 @@ func _resolve_contacts(contacts: Array[Dictionary], start: Vector3, motion: Vect
 			break
 		var at := _closest(p, start + motion * float(hit.fraction))
 		var damage := CAMP_BASE_HIT * minf(speed / maxf(_live_cruise(), 0.01), 1.5)
-		hit_piece(p.id, "smash" if _swing_heft_bonus > 0 else "ram", damage, at, motion.normalized(), speed)
+		hit_piece(p.id, _contact_move(), damage, at, motion.normalized(), speed)
 		if p.intact:
 			blocked = hit.fraction
+
+
+func _contact_move() -> String:
+	return "smash" if _swing_heft_bonus > 0 else "ram"
 
 
 # In box space, the nearest feature changes only at a face plane. Within
@@ -961,13 +995,7 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 	_breaks.append(p.id)
 	if not _break_gaps.has(p.id) and _last_ball_pos != Vector3.INF:
 		_break_gaps[p.id] = maxf(0.0, _last_ball_pos.distance_to(_closest(p, _last_ball_pos)) - BALL_RADIUS)
-	if p.body != null and is_instance_valid(p.body):
-		p.body.collision_layer = 0
-		p.body.collision_mask = 0
-	if p.shape != null and is_instance_valid(p.shape):
-		p.shape.set_deferred("disabled", true)
-	if p.mesh != null and is_instance_valid(p.mesh):
-		p.mesh.visible = false
+	_disarm(p)
 	var is_camp := p.max_hp > 0.0
 	var is_heavy := is_camp or p.tier >= 3 or p.dust_kind != ""
 	if is_camp:
@@ -977,17 +1005,14 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 	if is_camp and not _no_visuals and not p.fly_parts.is_empty():
 		_ensure_camp_fx_pools()
 		_launch_camp_parts(p, at, dir, speed)
-	if p.visual != null and is_instance_valid(p.visual):
-		p.visual.visible = false
-	if p.remains != null and is_instance_valid(p.remains):
-		p.remains.visible = true
+	_show_remains(p)
 	_unfile(p)
 	var resolved_heft := heft if heft >= 0 else _last_heft
 	var high_energy := chain_depth == 0 and _is_high_energy(speed, resolved_heft)
 	if not _no_visuals:
 		if is_heavy:
 			_ensure_camp_fx_pools()
-			_spawn_camp_dust(p, at, dir, speed)
+			_spawn_camp_dust(p.centre.y - p.half.y, p.half, _dust_kind_of(p), at, dir, speed)
 			spawn_sparks(at + Vector3.UP * 0.9, 12, dir, speed, false)
 		var n := SHARDS_LIGHT if p.tier <= 2 else SHARDS_HEAVY
 		for i in n:
@@ -1011,6 +1036,23 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 		_events.emit_signal("world_fact", "piece_shattered", at)
 	if high_energy and chain_depth < CHAIN_MAX_DEPTH:
 		_propagate_chain(p, at, dir, speed, radial, resolved_heft, chain_depth + 1)
+
+
+func _disarm(p: Piece) -> void:
+	if p.body != null and is_instance_valid(p.body):
+		p.body.collision_layer = 0
+		p.body.collision_mask = 0
+	if p.shape != null and is_instance_valid(p.shape):
+		p.shape.set_deferred("disabled", true)
+	if p.mesh != null and is_instance_valid(p.mesh):
+		p.mesh.visible = false
+
+
+func _show_remains(p: Piece) -> void:
+	if p.visual != null and is_instance_valid(p.visual):
+		p.visual.visible = false
+	if p.remains != null and is_instance_valid(p.remains):
+		p.remains.visible = true
 
 
 func _refuse(p: Piece, at: Vector3, dir: Vector3) -> void:
@@ -1217,6 +1259,9 @@ func _register(row: Dictionary) -> Piece:
 	p.max_hp = maxf(0.0, float(row.get("hp", 0.0)))
 	p.hp = p.max_hp
 	p.break_by = String(row.get("break_by", ""))
+	p.only_by = String(row.get("only_by", ""))
+	p.drawn = bool(row.get("drawn", true))
+	p.solid = bool(row.get("solid", true))
 	p.scrap_reward = int(row.get("scrap_reward", -1))
 	var cb_break: Variant = row.get("on_break", Callable())
 	p.on_break = cb_break if cb_break is Callable else Callable()
@@ -1254,7 +1299,8 @@ func _register(row: Dictionary) -> Piece:
 		if not _grid.has(cell):
 			_grid[cell] = []
 		(_grid[cell] as Array).append(p)
-	_build_collider(p)
+	if p.solid:
+		_build_collider(p)
 	return p
 
 
@@ -1335,7 +1381,7 @@ func _make_mesh(p: Piece) -> void:
 	if p.visual != null or p.remains != null:
 		_attach_custom_nodes(p)
 		return
-	if p.intact and is_instance_valid(p.body):
+	if p.drawn and p.intact and is_instance_valid(p.body):
 		var node := MeshInstance3D.new()
 		node.name = "Intact_" + p.id
 		var size := p.half * 2.0
@@ -1473,12 +1519,10 @@ func _ensure_camp_fx_pools() -> void:
 		_dust_clouds.append(s)
 
 
-func _dust_tint_for(p: Piece) -> Color:
-	var dk := p.dust_kind
-	if dk == "":
-		var fam := Kit.family_of(p.tier)
-		dk = "concrete" if fam in ["masonry", "wood"] else "iron"
-	return DUST_TINTS.get(dk, DUST_TINTS["iron"]) as Color
+func _dust_kind_of(p: Piece) -> String:
+	if p.dust_kind != "":
+		return p.dust_kind
+	return "concrete" if Kit.family_of(p.tier) in ["masonry", "wood"] else "iron"
 
 
 func _set_lamp_state(visual_root: Node3D, lit: bool, warning := false) -> void:
@@ -1574,7 +1618,7 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		_camp_debris.append(cd)
 
 
-func _spawn_camp_dust(p: Piece, at: Vector3, dir: Vector3, speed: float) -> void:
+func _spawn_camp_dust(ground_y: float, half: Vector3, dust_kind: String, at: Vector3, dir: Vector3, speed: float) -> void:
 	if _dust_clouds.is_empty():
 		return
 	var calm := MotionPrefs.reduced_motion
@@ -1582,8 +1626,7 @@ func _spawn_camp_dust(p: Piece, at: Vector3, dir: Vector3, speed: float) -> void
 	var flat_dir := Vector3(dir.x, 0.0, dir.z)
 	var fwd := flat_dir.normalized() if flat_dir.length_squared() > 0.0001 else Vector3.FORWARD
 	var right := fwd.cross(Vector3.UP).normalized()
-	var ground_y := p.centre.y - p.half.y
-	var tint := _dust_tint_for(p)
+	var tint := DUST_TINTS.get(dust_kind, DUST_TINTS["iron"]) as Color
 	var alpha_scale := 0.52 if calm else 0.78
 	for pick: Shard in _dust_clouds:
 		if pick.live:
@@ -1595,8 +1638,8 @@ func _spawn_camp_dust(p: Piece, at: Vector3, dir: Vector3, speed: float) -> void
 		pick.life = CAMP_DUST_LIFE * _fx.randf_range(0.75, 1.15)
 		pick.base = _fx.randf_range(1.15, 2.05)
 		pick.ground = ground_y
-		var side_off := _fx.randf_range(-p.half.x * 0.7, p.half.x * 0.7)
-		var back_off := _fx.randf_range(0.2, p.half.z * 0.85)
+		var side_off := _fx.randf_range(-half.x * 0.7, half.x * 0.7)
+		var back_off := _fx.randf_range(0.2, half.z * 0.85)
 		pick.pos = Vector3(at.x, ground_y + _fx.randf_range(0.85, 2.4), at.z) + right * side_off + fwd * back_off
 		# Start fast forward along the ball's path and roll slightly upward while thinning out.
 		var push := maxf(speed, 10.0) * (0.12 if calm else _fx.randf_range(0.32, 0.65))

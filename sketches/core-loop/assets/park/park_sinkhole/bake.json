@@ -2,23 +2,23 @@
   "cells": {
     "apron": 1631103,
     "ground": 641601,
-    "holes": 320,
+    "holes": 298,
     "surface": {
-      "basalt": 188044,
+      "basalt": 187173,
       "concrete": 0,
       "net": 0,
       "sand": 0,
       "sandstone": 447292,
-      "tailings": 4664
+      "tailings": 5535
     },
-    "under_fallback": 320
+    "under_fallback": 298
   },
   "files": {
     "apron.bin": "2b83b4cce7662c56b0ea5fa4aa3948b29ac85e2cd101f5611142d5e082c6ac1e",
-    "ground.bin": "7270d6740eaa753622e07a6e675d41742480c91cc423f7fac485bb5714b14111",
-    "holes.bin": "65772c14ae013b10c4e7cf81e8951a68a62d3f0fcee7e8687ee6267aaa9538df",
-    "surface.bin": "77615d6dbb0e75a784308f18ce1b898be2333e92ffcd803d0779cd31027906d0",
-    "under.bin": "c39957ec02bc661e73234cfaa63490a6619e135de9dfc1664b3e329291bffbf9"
+    "ground.bin": "23333041e201cf37f7f098fb7ba5e936bbe4bc2ebbee90d00f78a2bd6a3a71a3",
+    "holes.bin": "8effdd4b22b7221243c39ceee8fc46c462348659e2883a16c091b0859f0dda26",
+    "surface.bin": "2f03c894fb6c04e4052f9ee580f9ceea84595ac0d0cb2ccf044a817ebb79bd4d",
+    "under.bin": "d1c9f543fdb675aabdcade242b2f011400ee520fae3c8a0cf57c593c1b5d7a83"
   },
   "grid": {
     "apron_half_m": 1024,
@@ -52,7 +52,7 @@
     "min": -120.0
   },
   "map": "park_sinkhole",
-  "park_sha256": "d6074384c883c2724e73f30c729fd723b73afc1ff49b11eb67a282be592ca62a",
+  "park_sha256": "b75ac786b3372f21f6970dd9792b11782482dac034dab1065ea276c19d06047f",
   "schema": "scrapkeep-park-bake/1",
   "tool_sha256": "68236122187a8c69ffacfdde1a4a6df7e3881cc10d34ab5cf3c269b96362ba5e"
 }

@@ -30,6 +30,7 @@ static func reset_for_tests() -> void:
 	stone_dir = STONE_DIR
 	mech_dir = MECH_DIR
 	cart_dir = CART_DIR
+	_shaft_shader = null
 const SLOTS := {
 	"stone": MaterialSlots.SLOTS["stone"]["path"],
 	"steel": MaterialSlots.SLOTS["steel"]["path"],
@@ -1778,12 +1779,14 @@ static func basalt_glance_material() -> PhysicsMaterial:
 	return mat
 
 
-func _build_skylight_shafts(scenery: Node3D, sites: ParkSites) -> void:
-	var holder := Node3D.new()
-	holder.name = "SkylightShafts"
-	scenery.add_child(holder)
-	var shaft_shader := Shader.new()
-	shaft_shader.code = """
+static var _shaft_shader: Shader
+
+
+## A shaft of light in the dusty air: additive, soft at the foot, the head and the sides.
+static func shaft_material(colour: Color, alpha: float) -> ShaderMaterial:
+	if _shaft_shader == null:
+		_shaft_shader = Shader.new()
+		_shaft_shader.code = """
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
 uniform vec4 beam_color : source_color;
@@ -1796,6 +1799,17 @@ void fragment() {
 	ALPHA = v_fade * edge * rays * alpha_scale;
 }
 """
+	var mat := ShaderMaterial.new()
+	mat.shader = _shaft_shader
+	mat.set_shader_parameter("beam_color", colour)
+	mat.set_shader_parameter("alpha_scale", alpha)
+	return mat
+
+
+func _build_skylight_shafts(scenery: Node3D, sites: ParkSites) -> void:
+	var holder := Node3D.new()
+	holder.name = "SkylightShafts"
+	scenery.add_child(holder)
 	var specs := [
 		{"at": Vector2(-246.0, -614.0), "top_r": 7.5, "bot_r": 18.0, "h": 68.0, "alpha": 0.34, "phase": 0.0},
 		{"at": Vector2(-188.0, -456.0), "top_r": 4.8, "bot_r": 11.5, "h": 46.0, "alpha": 0.20, "phase": 1.1},
@@ -1810,10 +1824,7 @@ void fragment() {
 		var bot_r: float = float(spec["bot_r"])
 		var h: float = spec["h"]
 		var floor_y: float = sites.height(at)
-		var mat := ShaderMaterial.new()
-		mat.shader = shaft_shader
-		mat.set_shader_parameter("beam_color", Color(0.98, 0.91, 0.72, 1.0))
-		mat.set_shader_parameter("alpha_scale", float(spec["alpha"]))
+		var mat := shaft_material(Color(0.98, 0.91, 0.72, 1.0), float(spec["alpha"]))
 		var shaft := MeshInstance3D.new()
 		shaft.name = "SkylightShaft_%d" % i
 		shaft.mesh = EnemyBossCraft.dig_skylight_beam(top_r, bot_r, h, 20)

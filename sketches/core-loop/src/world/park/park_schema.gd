@@ -86,6 +86,7 @@ const RECIPES := [
 	"ore_bin", "ore_bin_row", "timber_portal",
 	"lava_wash", "lava_wash_short", "gallery_wash", "drift_wash",
 	"skylight_lip", "tube_mouth_lip", "breach_lip", "miners_cap", "great_room_deck", "haulage_bed",
+	"cavern_wall",
 ]
 const GREYBOX := "greybox:"
 const SCATTER := "scatter"
@@ -131,12 +132,20 @@ const PARK_FIELDS := {
 const FITS := ["seat", "tile", "drape"]
 const COVERS := ["hard", "soft", "surface"]
 const CLEAR_VIEW_FIELDS := {"depth_m": "n", "half_width_m": "n"}
+const WALL_FIELDS := {"radius_m": "n", "from_deg": "n", "to_deg": "n", "curl_m": "n", "height_m": "n"}
 const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
 const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
 const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "heading_deg": "n"}
+const FALL_KINDS := ["ore_cart", "drop_deck", "ore_bin", "shored_brow", "log_rick", "roof_slab", "shoring_set"]
+const FALL_FIELDS := {"id": "s", "kind": FALL_KINDS, "at": "v2", "yaw_deg": "n"}
+# Fields a falling load may add: the nest it lands on, the point it lands at, what it opens,
+# how many of its holds must go, a deck's tilt and hinge height, how far logs roll, and for a roof
+# the shared set of timbers it hangs on, where they stand and how high.
+const FALL_OPTIONS := {"falls_on": "s", "lands": "v2", "opens": "s", "needs": "n", "tilt_deg": "n", "y": "n", "roll_m": "n",
+	"group": "s", "posts": "a", "top_m": "n"}
 const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
 const CABLE_FIELDS := {"id": "s", "pip": "n", "to": "s", "via": "a"}
@@ -191,6 +200,7 @@ static func map_stage(stages = ParkDefs) -> Dictionary:
 	for row in stages.DEFS:
 		out[String(row["map"])] = int(row["stage"])
 	out["park_test"] = 1
+	out["park_pit_falls"] = 3
 	return out
 
 
@@ -268,6 +278,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_rows(out, park, "ring_rows", RING_FIELDS)
 	if park.has("far_rooms"):
 		_fields(out, "park", park, {"far_rooms": "b"})
+	if park.has("fall_rows"):
+		_fall_rows(out, park, homes)
 	if park.has("outer_places"):
 		_fields(out, "park", park, {"outer_places": "n"})
 	if park.has("rib_detour_m"):
@@ -588,6 +600,9 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		_add(out, id, "enum", "cover %s is not in its list" % str(row["cover"]))
 	if row.has("off_spine") and not row["off_spine"] is bool:
 		_add(out, id, "type", "off_spine %s is no bool" % str(row["off_spine"]))
+	if row.has("wall") and _fields(out, id, row["wall"], WALL_FIELDS) \
+			and (float(row["wall"]["radius_m"]) <= float(row["wall"]["curl_m"]) or float(row["wall"]["to_deg"]) <= float(row["wall"]["from_deg"])):
+		_add(out, id, "wall", "wall needs a radius over its curl and an arc that runs forward")
 	if row.has("lip_lamps") and not row["lip_lamps"] is bool:
 		_add(out, id, "type", "lip_lamps %s is no bool" % str(row["lip_lamps"]))
 	if row.has("clear_view"):
@@ -810,6 +825,44 @@ static func _rows(out: Array, park: Dictionary, table: String, spec: Dictionary)
 		if _fields(out, name, row, spec):
 			by_id[name] = row
 	return by_id
+
+
+static func _fall_rows(out: Array, park: Dictionary, homes: Dictionary) -> void:
+	var loads := _rows(out, park, "fall_rows", FALL_FIELDS)
+	var groups := {}
+	for id in loads:
+		var row: Dictionary = loads[id]
+		for key in row:
+			if FALL_FIELDS.has(key):
+				continue
+			if not FALL_OPTIONS.has(key):
+				_add(out, id, "unknown", "no falling load field " + key)
+			elif not _typed(row[key], FALL_OPTIONS[key]):
+				_add(out, id, "type", "%s %s is not %s" % [key, str(row[key]), FALL_OPTIONS[key]])
+		if row.has("falls_on") and not homes.has(row["falls_on"]):
+			_add(out, id, "reference", "falls_on %s is no home row" % row["falls_on"])
+		if row.get("kind", "") == "roof_slab":
+			_roof_row(out, id, row, groups)
+
+
+# The first slab of a group stands its timbers, so it must say where.
+static func _roof_row(out: Array, id: String, row: Dictionary, groups: Dictionary) -> void:
+	var group := String(row.get("group", ""))
+	if group == "":
+		_add(out, id, "missing", "a roof slab needs the group of timbers it hangs on")
+		return
+	var posts: Variant = row.get("posts", [])
+	if groups.has(group):
+		if row.has("posts"):
+			_add(out, id, "posts", "only the first slab of %s stands its timbers" % group)
+		return
+	groups[group] = true
+	if not posts is Array or posts.is_empty():
+		_add(out, id, "missing", "the first slab of %s needs posts" % group)
+		return
+	for post in posts:
+		if not _is_vec(post, 2):
+			_add(out, id, "type", "post %s is not v2" % str(post))
 
 
 static func _fields(out: Array, id: String, value, spec: Dictionary) -> bool:

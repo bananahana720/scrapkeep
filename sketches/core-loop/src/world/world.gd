@@ -32,6 +32,8 @@ const RunTier := preload("res://src/core/run_tier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const PitProps := preload("res://src/world/pit_props.gd")
+const SmashKits := preload("res://src/world/smash_kits.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
@@ -89,6 +91,8 @@ var layer := ""
 var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
+var falls: PitProps
+var _fallen := {}
 var _neutral_works_cache := {}
 var baited_kills := 0
 var baited_kill_log: Array[Dictionary] = []
@@ -391,6 +395,9 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	director.play_rect = map.play_rect
 	director.terrain = terrain
 	_host_camp_bodies()
+	if not retry:
+		_fallen.clear()
+	_host_falls(map, stage)
 	flood.cycle = events.flood
 	var basin: Dictionary = map.basin
 	if not basin.is_empty():
@@ -421,6 +428,7 @@ func _on_stage_content_cleared(_reason: String) -> void:
 	cinder_heat.unbind_field()
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
+	_release_falls()
 	_release_destructibles()
 	_release_neutral_works()
 	_home_alive.clear()
@@ -452,7 +460,9 @@ func _on_stage_content_cleared(_reason: String) -> void:
 
 func _host_destructibles(map) -> void:
 	_release_destructibles()
-	var rows := _destructible_rows(map)
+	var standing := {}
+	var park_rows := _destructible_rows(map)
+	var rows := SmashKits.rows(park_rows, Callable(terrain, "height"), ParkTerrain.draw_regions, standing)
 	if rows.is_empty():
 		return
 	var pieces := Destructibles.new()
@@ -464,6 +474,30 @@ func _host_destructibles(map) -> void:
 		pieces.finish_build()
 	ctx.destructibles = pieces
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
+	if not ctx.events.enemy_spawned.is_connected(_on_enemy_dressed):
+		ctx.events.enemy_spawned.connect(_on_enemy_dressed)
+	for post in SmashKits.walkers(park_rows, Callable(terrain, "height"), ParkTerrain.draw_regions,
+			Callable(ctx.player, "ball_position"), _wake_false_lamp):
+		pieces.add_child(post)
+	var noise := SmashKits.noise(park_rows, standing, Callable(terrain, "height"), _park_sfx)
+	if noise != null:
+		pieces.add_child(noise)
+
+
+func _wake_false_lamp(kind: String, at: Vector3) -> Node3D:
+	if ctx.spawner == null or ctx.calm:
+		return null
+	return ctx.spawner.spawn_enemy(kind, at + Vector3.UP)
+
+
+func _on_enemy_dressed(enemy: Node3D, _kind: String) -> void:
+	SmashKits.strip(enemy)
+
+
+func _park_sfx(id: String, at: Vector3, db: float, pitch: float) -> void:
+	var presentation = ctx.root.get("presentation")
+	if presentation != null:
+		presentation.audio.play_at(id, at, db, pitch, "SFX", id)
 
 
 func _ensure_destructibles(map):
@@ -620,6 +654,67 @@ func _release_destructibles(immediate := false) -> void:
 			pieces.queue_free()
 
 
+# The stage's falling loads. What a ball has knocked out stays out until the stage is left for good.
+func _host_falls(map, stage: int) -> void:
+	_release_falls()
+	var rows: Array = map.park.get("fall_rows", []) if "park" in map else []
+	if rows.is_empty():
+		return
+	falls = PitProps.new()
+	falls.name = "Falls"
+	ctx.root.add_child(falls)
+	var presentation = ctx.root.get("presentation")
+	falls.build(rows, {
+		"height": Callable(terrain, "height"),
+		"ground": terrain.ground_callable(stage),
+		"pieces": _ensure_destructibles(map),
+		"player": ctx.player,
+		"gravity": ctx.tuning.f("gravity"),
+		"combat": ctx.spawner,
+		"draw": ParkTerrain.draw_regions,
+		"sky_open": func(parent: Node3D, index: int, foot: Vector3, hole_h: float) -> void:
+			if presentation != null:
+				presentation.open_sky(parent, index, foot, hole_h),
+		"sky_close": func() -> void:
+			if is_instance_valid(presentation):
+				presentation.close_sky(),
+		"home_at": _home_at,
+		"flatten": flatten_home,
+		"sfx": _park_sfx,
+		"shake": func(at: Vector3) -> void:
+			if presentation != null:
+				presentation.juice.on_piece_shattered(5, at),
+	}, _fallen)
+
+
+func _release_falls() -> void:
+	if falls == null:
+		return
+	if is_instance_valid(falls):
+		falls.teardown()
+		falls.queue_free()
+	falls = null
+
+
+func _home_at(home_id: String) -> Variant:
+	var home: Dictionary = director.home_row(home_id) if director != null else {}
+	return home.get("at")
+
+
+## A nest something fell on: broken the same way a ball breaks it, or silently when it already was.
+func flatten_home(home_id: String, silent: bool) -> void:
+	var pieces = ctx.get("destructibles")
+	var piece_id := "camp_" + home_id
+	if is_instance_valid(pieces) and pieces.state_of(piece_id) == "intact":
+		if silent:
+			pieces.settle_broken(piece_id)
+		else:
+			pieces.hit_piece(piece_id, "slam", pieces.max_hp_of(piece_id) * 4.0, pieces.bounds_of(piece_id).get_center(), Vector3.DOWN, 20.0, true, "fall")
+			return
+	if director != null:
+		director.break_home(home_id)
+
+
 func _host_neutral_works(stage: int, map) -> void:
 	_release_neutral_works()
 	var works := NeutralWorks.new()
@@ -661,6 +756,7 @@ func _release_neutral_works(immediate := false) -> void:
 
 
 func _exit_tree() -> void:
+	_release_falls()
 	if _map_reader != null and _map_reader.is_started():
 		_map_reader.wait_to_finish()
 	_release_destructibles(true)
@@ -792,6 +888,8 @@ func _physics_process(delta: float) -> void:
 	var dest: Variant = ctx.get("destructibles")
 	if is_instance_valid(dest):
 		dest.on_ball(player.shown_position(), velocity, ctx.run.heft_class(), delta)
+	if falls != null:
+		falls.step(delta)
 	var riding: bool = ride != null or launch.flying()
 	if is_instance_valid(neutral_works):
 		neutral_works.set_calm(ctx.calm)
