@@ -27,8 +27,6 @@ func _initialize() -> void:
 
 func _run() -> void:
 	root.add_child(_bowl)
-	for i in 3:
-		_bowl.build_step()
 	var events := GameEvents.new()
 	root.add_child(events)
 	root.add_child(_player)
@@ -73,7 +71,7 @@ func _shape() -> void:
 	_t.check("one leading third leaves the opposite bank dry", good)
 	var h := _pour(0.0, 14.0)
 	var iron := h.get_node("MoltenIron") as MeshInstance3D
-	var lamp := iron.get_child(0) as OmniLight3D
+	var lamp := root.get_node("BrindlePour") as OmniLight3D
 	var mat := iron.material_override as ShaderMaterial
 	var shown := h.painter().visible and not iron.visible
 	h.step(h.warn_seconds + 0.5)
@@ -81,7 +79,7 @@ func _shape() -> void:
 	var hot := lamp.light_energy
 	if T.plant_active("--plant-red-pour"):
 		h.painter().show()
-	shown = shown and not h.painter().visible and iron.visible and not lamp.shadow_enabled and hot > 0.0
+	shown = shown and not h.painter().visible and iron.visible and not lamp.shadow_enabled and hot > 0.0 and lamp.visible
 	FlashGuard.on = true
 	h.step(0.1)
 	shown = shown and lamp.light_energy < hot
@@ -90,7 +88,7 @@ func _shape() -> void:
 	var closing := float(mat.get_shader_parameter("open_heat"))
 	h.step(1.01)
 	_t.check("the warning gives way to cooling iron and one dimmable light",
-		shown and is_equal_approx(closing, 0.5) and not iron.visible and not h.painter().visible)
+		shown and is_equal_approx(closing, 0.5) and not iron.visible and not h.painter().visible and not lamp.visible)
 	h.free()
 
 

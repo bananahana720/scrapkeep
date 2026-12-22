@@ -14,9 +14,11 @@ var _doors: Array[Node3D] = []
 var _open := false
 var _travel := 0.0
 var _audio
+var _world: Node
 
 
 func bind(world: Node, _environment: Environment) -> void:
+	_world = world
 	_audio = world.audio() if world.has_method("audio") else null
 
 
@@ -73,3 +75,18 @@ func extinguish() -> void:
 	if is_instance_valid(_fire):
 		_fire.emission_enabled = false
 		_lamp.hide()
+
+
+# Forward+ keeps light references across stage changes. Leave the one
+# bounce under the session root, dark between pours and on a retry.
+func pour_light() -> OmniLight3D:
+	var light := _world.get_node_or_null("BrindlePour") as OmniLight3D
+	if light == null:
+		light = OmniLight3D.new()
+		light.name = "BrindlePour"
+		light.light_color = Color("ff9b38")
+		light.omni_range = 15.0
+		light.shadow_enabled = false
+		light.hide()
+		_world.add_child(light)
+	return light

@@ -7,7 +7,7 @@ const Pour := preload("res://assets/park/foundry_pour.gdshader")
 
 @onready var _iron := MeshInstance3D.new()
 @onready var _material := ShaderMaterial.new()
-@onready var _glow := OmniLight3D.new()
+var _glow: OmniLight3D
 
 
 func _ready() -> void:
@@ -33,10 +33,8 @@ func _ready() -> void:
 	_iron.hide()
 	add_child(_iron)
 	_iron.global_position = centre
-	_glow.light_color = Color("ff9b38")
-	_glow.omni_range = 15.0
-	_glow.shadow_enabled = false
-	_iron.add_child(_glow)
+	_glow = get_parent().get_node("BowlLighting").pour_light()
+	tree_exiting.connect(_glow.hide, CONNECT_ONE_SHOT)
 
 
 # Replace the general impact flash with the advancing white lip of the pour.
@@ -47,6 +45,7 @@ func land() -> void:
 func step(delta: float) -> void:
 	super(delta)
 	_iron.visible = is_live()
+	_glow.visible = is_live()
 	if is_live():
 		var elapsed := age - warn_seconds
 		var aperture := smoothstep(0.0, 2.0, live_seconds - elapsed)
