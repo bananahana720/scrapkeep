@@ -131,7 +131,8 @@ func _check_roll(kind: String, ball: Vector3) -> void:
 			continue
 		var centre: Vector3 = mark.centre
 		var at: Vector3 = game.ctx.terrain.drop_point(centre.x, centre.z, 1.0)
-		game.player.reset_to(at, Vector3.RIGHT * 14.0 if roll else Vector3.ZERO)
+		# Back the way the debris came: the ground there is open, while a tank may have burst against a wall.
+		game.player.reset_to(at, Vector3.LEFT * 14.0 if roll else Vector3.ZERO)
 		var before: float = game.run.hp
 		await _frames(0.1)
 		t.check("%s marks the landing" % kind, mark.committed() and mark.hazard.is_hostile() == armed and mark.hazard.warn_seconds >= 1.0 and mark.global_position.is_zero_approx())
