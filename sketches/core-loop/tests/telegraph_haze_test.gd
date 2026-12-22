@@ -6,7 +6,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 
 # The telegraph row and the painter agree (every look but classic draws the haze fill). A repeated --telegraph flag resolves to its last
 # value in both (checked in child processes, which see real command-line args); the row
-# takes effect at the next hold-R, as the panel says; Threat.set_haze() still overrides
+# takes effect at the next retry, as the panel says; Threat.set_haze() still overrides
 # for tests and tools.
 
 var _failures := 0
@@ -56,7 +56,7 @@ func _row() -> void:
 	game.flow.retry_stage()
 	for i in 3:
 		await physics_frame
-	_check("row at hold-R", Threat.haze(), "after hold-R the painter follows the haze row")
+	_check("row after a retry", Threat.haze(), "after a retry the painter follows the haze row")
 	game.tuning.set_option("telegraph", "classic")
 	game.flow.retry_stage()
 	for i in 3:

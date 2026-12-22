@@ -21,6 +21,8 @@ var _settle := 0
 var _failures := 0
 var _case := 0
 var _cases := [
+	# First, with the ribbons as the game ships them.
+	{"label": "5 m/s entry, as shipped", "heading": Vector3.ZERO, "shipped": true},
 	{"label": "5 m/s entry, straight", "heading": Vector3.ZERO},
 	{"label": "5 m/s entry, turned", "heading": Vector3(0.6, 0.0, -0.8)},
 ]
@@ -72,6 +74,8 @@ func _fire() -> void:
 	var player = _game.player
 	var launch = _game.world.launch
 	var facing: Vector3 = _game.ctx.heading()
+	if not _cases[_case].has("shipped"):
+		_game.presentation.vfx.trails = true
 	player.set_velocity_now(facing * ENTRY)
 	launch.aim(_cases[_case]["heading"], _game.camera)
 	_game.world._on_reward_chosen("")
@@ -90,7 +94,11 @@ func _sample() -> bool:
 		return false
 	_report_case(_cases[_case]["label"])
 	for part in ["Trail", "SpeedLines"]:
-		_check_layering(_game.player.juice_node().get_node(part))
+		var view: MeshInstance3D = _game.player.juice_node().get_node(part)
+		if not _cases[_case].has("shipped"):
+			_check_layering(view)
+		elif view.mesh.get_surface_count() > 0:
+			_fail("%s draws beside a launched ball" % part)
 	_game.world.launch.stop()
 	_firing = false
 	_case += 1

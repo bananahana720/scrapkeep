@@ -22,7 +22,8 @@ const T := preload("res://tests/support/t.gd")
 #          the cold open start when the panel has gone.
 #   M1-M2  Moss waits for a first run's cold open (the shift card sits where his bubble goes),
 #          then says his hello.
-#   U1-U2  an unlock plate waits for Moss and for PLATE_AFTER seconds of rolling.
+#   U1-U3  an unlock plate waits for Moss, and for the end of the run: no unlock is read
+#          while rolling (hud.gd, _notes_time).
 #   O1     the turns came in order, each once.
 #   X1     a screen that pauses the drop on the frame the take ends (the briefing) holds every
 #          turn until it closes.
@@ -30,9 +31,14 @@ const T := preload("res://tests/support/t.gd")
 #   W1     a Warden fight ends the opening and every voice still waiting hears its turn.
 #   R1     a restart while the opening still holds everything goes straight in: the opening
 #          ends without a word, and the new run's stage card, cold open and Moss start at once.
+#   R1c    a ball rolling fast leaves his hello up long enough to be read (an untouched ball does
+#          21 m/s down the first park's ramp when he speaks).
 #   V1     an opening begun for a run the flow refused ends on the next frame.
 
 const STEP := 1.0 / 30.0
+const CARDS_AHEAD := 12.0
+const ROLLING_FAST := 21.0
+const MOSS_READS := 3.0
 
 var _t := T.new("run_opening_test")
 var _game
@@ -65,6 +71,22 @@ func _plate_up() -> bool:
 
 func _moss_up() -> bool:
 	return _bubble().visible and _bubble().text != ""
+
+
+# The screen holds one card (src/ui/screen_busy.gd): the driving lesson and the stage name go
+# before the crew's ticket. Waits for the game's own clock to get there, with the ball held still:
+# rolling counts toward the end of the opening.
+func _until(there: Callable, seconds := CARDS_AHEAD) -> bool:
+	var left := seconds
+	while left > 0.0 and not there.call():
+		_game.player.set_velocity_now(Vector3.ZERO)
+		await process_frame
+		left -= _game.get_process_delta_time()
+	return there.call()
+
+
+func _ticket_up() -> bool:
+	return _game.presentation.flourish.playing and _game.ctx.screen_busy.showing() == "flourish"
 
 
 func _start_run() -> void:
@@ -127,7 +149,7 @@ func _run() -> void:
 	var under_card: bool = _moss_up()
 	# Stopped, not read to its end: a cold open read through is the short form from then on.
 	flourish.stop_all()
-	await _frames(3)
+	await _until(_moss_up)
 	_t.check("B1 a run that does not come through the take has no opening: the cold open starts with the stage and Moss's hello follows its words",
 		not opening.live and cold_open and not under_card and _moss_up() and _turns.is_empty()
 			and not opening.waits("title") and not opening.waits("plate"),
@@ -148,7 +170,7 @@ func _run() -> void:
 	var hushed: bool = flow.in_stage() and not opening.live and not _game.presentation.reading() and not _moss_up()
 	paused = false
 	_game.player.set_velocity_now(Vector3.ZERO)
-	await _frames(3)
+	await _until(_moss_up)
 	_t.check("P1 without the take, Moss holds his hello while a screen pauses the drop", hushed and _moss_up(), "held %s, then Moss %s" % [hushed, _moss_up()])
 
 	# A hand on the controls, through the launch take.
@@ -175,8 +197,9 @@ func _run() -> void:
 	_t.check("the radio enters quietly", dial.is_visible_in_tree() and not dial.says(), "size %s" % dial.target_size())
 	_t.check("M1 Moss and the plate wait for a first run's cold open", opening.waits("moss") and not _moss_up() and not _plate_up(), "")
 
-	_game.player.set_velocity_now(Vector3.ZERO)
+	_t.check("M1b the ticket comes up once the lesson and the stage name have gone", await _until(_ticket_up) and not _moss_up(), "card '%s'" % _game.ctx.screen_busy.showing())
 	flourish.advance(flourish.length() + 0.1)
+	_game.player.set_velocity_now(Vector3.ZERO)
 	await _frames(3)
 	_t.check("M2 the cold open read, Moss says his hello", opening.turn() == "moss" and _moss_up() and not _plate_up(),
 		"turn '%s', Moss %s, plate %s" % [opening.turn(), _moss_up(), _plate_up()])
@@ -189,9 +212,13 @@ func _run() -> void:
 	_game.player.set_velocity_now(Vector3(6.0, 0.0, 0.0))
 	opening.step(Opening.PLATE_AFTER + 0.1)
 	await _frames(4)
-	_t.check("U2 the plate waits for the ball to roll, then comes up and the opening is over", held and not opening.live and _plate_up(),
-		"held %s, live %s, plate %s" % [held, opening.live, _plate_up()])
+	var over: bool = not opening.live
+	var early := await _until(_plate_up, 3.0)
+	_t.check("U2 a rolling ball ends the opening, and the plate stays away for the rest of the run", held and over and not early,
+		"held %s, over %s, plate in the run %s" % [held, over, early])
 	_t.eq("O1 the turns came in order, each once", _turns, Opening.VOICES)
+	flow.show_title()
+	_t.check("U3 the plate comes up at the title", await _until(_plate_up), "")
 
 	# The next run: a pause over the drop, the short cold open, a Warden fight.
 	_turns.clear()
@@ -206,6 +233,7 @@ func _run() -> void:
 	# is read on the release frame itself: 0 on the base and after the change.
 	var control_at := 0 if flow.in_play() and not _game.player.is_frozen() else -1
 	var start_frame := Engine.get_physics_frames()
+	var ticket: bool = await _until(_ticket_up)
 	var together := 0
 	var overlap := 0
 	var stamp_seen := false
@@ -230,13 +258,13 @@ func _run() -> void:
 			moss_during_stamp = _moss_up()
 		if not flourish.playing and i > 10:
 			break
-	_t.check("X1 a paused tree holds every turn until it closes", holds and holding_stamp, "held %s, stamp up after the pause %s, stage card %s" % [holds, holding_stamp, hud.launch_card.showing()])
+	_t.check("X1 a paused tree holds every turn until it closes", holds and ticket and holding_stamp, "held %s, stamp up after the pause %s, stage card %s" % [holds, holding_stamp, hud.launch_card.showing()])
 	_t.check("S2 the second run's CLOCKED IN stamp never shares the screen with Moss's message box (one voice at a time, ruling bw)",
 		stamp_seen and together == 0 and overlap == 0 and not moss_during_stamp,
 		"stamp seen %s, frames with both up %d, rectangles overlapping %d, Moss up 3 frames in %s" % [stamp_seen, together, overlap, moss_during_stamp])
 	_t.eq("S3 the ball answers the player on the frame the drop releases, as on the base", control_at, 0)
 	print("S2 frames from the drop's release to the ball's first control: %d (physics frames; stage card up %s)" % [control_at, hud.launch_card.showing()])
-	await _frames(4)
+	await _until(_moss_up, 1.0)
 	_t.check("S1 the short cold open: Moss speaks once the stamp is off, with the opening on his turn", flourish.short and opening.turn() == "moss" and _moss_up(),
 		"short %s, turn '%s', Moss %s" % [flourish.short, opening.turn(), _moss_up()])
 	hud.take_found("Cable Reach", "Moss's Back Room")
@@ -263,9 +291,16 @@ func _run() -> void:
 	_t.check("R1 a restart while the opening holds everything goes straight in", holding and not opening.live and _turns.is_empty()
 			and flourish.playing and flourish.id == "cold_open" and hud.launch_card.showing() and not (flourish.reading() and _moss_up()),
 		"holding %s, live %s, turns %s, flourish %s, stage card %s, Moss %s while the cold open reads %s" % [holding, opening.live, _turns, flourish.id, hud.launch_card.showing(), _moss_up(), flourish.reading()])
+	await _until(_ticket_up)
 	flourish.advance(flourish.length() + 0.1)
-	await _frames(4)
+	await _until(_moss_up, 1.0)
 	_t.check("R1b the restart's cold open read, Moss follows it", not flourish.playing and _moss_up(), "flourish %s, Moss %s" % [flourish.playing, _moss_up()])
+	var read_for := 0.0
+	while _moss_up() and read_for < MOSS_READS:
+		_game.player.set_velocity_now(Vector3(ROLLING_FAST, 0.0, 0.0))
+		await process_frame
+		read_for += _game.get_process_delta_time()
+	_t.check("R1c his hello stays up to be read while the ball rolls fast", read_for >= MOSS_READS, "%.2f s at %.0f m/s" % [read_for, ROLLING_FAST])
 	await _end_take()
 
 	opening.begin()

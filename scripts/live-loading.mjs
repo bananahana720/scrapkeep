@@ -5,7 +5,14 @@ import {
   pipelineTotals,
   rosterWindow,
 } from "./lib/live-loading.mjs";
-import { explain, filesUnder, parseSamples, standstills, threadLook } from "./lib/standstill.mjs";
+import {
+  explain,
+  filesUnder,
+  firstStartVerdict,
+  parseSamples,
+  standstills,
+  threadLook,
+} from "./lib/standstill.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -19,12 +26,20 @@ import {
 } from "./lib/godot-runtime.mjs";
 
 const args = process.argv.slice(2);
+const goal = args.find((a) => a.startsWith("--first-start="))?.slice(14);
+const plantStill = args.find((a) => a.startsWith("--plant-still="))?.slice(14);
+if (goal && !["park", "brindle"].includes(goal)) throw new Error("--first-start=park|brindle");
+if (goal) args.push("--cold-30");
+if (goal === "brindle") args.push("--boss", "--before-boss=45");
 if (args.includes("--help")) {
   console.log(
     "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss [--before-boss=SECONDS]] [--ride] [--early-play] [--why] [--film] [--plant-live-stall | --plant-menu-stall]",
   );
   console.log(
     "--why names what the game's threads and the driver did in every standstill over 0.3 s.",
+  );
+  console.log(
+    "--first-start=park|brindle judges a first start on empty stores up to that place: no picture stands still for more than a second. --plant-still=PLACE stops the game for 1.5 s there, so the run must fail. Exit 75 means the machine was too full to tell.",
   );
   console.log("Build the Linux proof executable with npm run sketch:export -- --self-play.");
   process.exit(0);
@@ -131,7 +146,6 @@ const lines = [];
 const looks = [];
 let gamePid, sampler, looking;
 function watchThreads(pid) {
-  gamePid = pid;
   sampler = spawn(
     "perf",
     [
@@ -271,7 +285,8 @@ for (const stream of [child.stdout, child.stderr])
     if (start) {
       started = performance.now();
       startedMs = Number(process.hrtime.bigint()) / 1e6;
-      if (why) watchThreads(+start[1]);
+      gamePid = +start[1];
+      if (why) watchThreads(gamePid);
     }
     if (started)
       for (const text of String(data).split("\n")) if (text) lines.push({ at: elapsed(), text });
@@ -286,6 +301,14 @@ for (const stream of [child.stdout, child.stderr])
           startup: name === "pilot" || name === "launch",
         });
         markers.delete(key);
+        if (plantStill === name) {
+          process.kill(gamePid, "SIGSTOP");
+          setTimeout(() => process.kill(gamePid, "SIGCONT"), 1500);
+        }
+        if (goal && name === (goal === "park" ? "change" : "retry")) {
+          finishCapture();
+          process.kill(-child.pid, "SIGKILL");
+        }
       }
     }
     if (data.includes("LIVE_DONE")) finishCapture();
@@ -353,6 +376,22 @@ writeFileSync(
   path.join(dir, "motion.json"),
   JSON.stringify({ changes, phases, stillByPhase, compilations }),
 );
+if (goal) {
+  const machines = [machineBefore, machine()];
+  const result = firstStartVerdict({
+    changes,
+    phases,
+    goal: goal === "park" ? "change" : "retry",
+    errors: output.match(/SCRIPT ERROR:|ERROR:/g)?.length ?? 0,
+    machines,
+    threads: os.availableParallelism(),
+  });
+  for (const reason of result.reasons) console.log(reason);
+  console.log(
+    `first start to ${goal}: ${result.verdict}, first picture ${changes[0]} ms, pilots ${ms("LIVE_PILOT")} ms, rolling ${control} ms, load ${machines.map((m) => m.load).join(" / ")}, free ${machines.map((m) => m.freeGb).join(" / ")} GB, ${dir}`,
+  );
+  process.exit({ PASS: 0, FAIL: 1 }[result.verdict] ?? 75);
+}
 console.log({
   dir,
   machine: [machineBefore, machine()],
