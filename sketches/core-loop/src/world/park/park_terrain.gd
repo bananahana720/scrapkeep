@@ -84,6 +84,8 @@ var _bite_mask := PackedByteArray()
 var holes := PackedByteArray()
 var under := PackedFloat32Array()
 var terrain3d: Node3D
+# Id of the camera terrain3d follows. Its get_camera() crashes once that camera is freed.
+var _followed := 0
 var tiles: Array[StaticBody3D] = []
 var worker_pieces := 0
 var phase := Phase.IDLE
@@ -99,6 +101,7 @@ var _apron := PackedFloat32Array()
 var _apron_rows := PackedInt32Array()
 var _hole_cells := PackedInt32Array()
 var _tints: Image
+var _sunk := []
 var _surface_slots := PackedByteArray()
 var _deck: Dictionary
 var _regions: Array = []
@@ -140,6 +143,7 @@ class BuildState extends RefCounted:
 	var apron_rows := PackedInt32Array()
 	var surface_slots := PackedByteArray()
 	var tints: Image
+	var sunk := []  # [Rect2i, metres] pairs, see sink_drawn
 	var deck: Dictionary = {}
 	var bite_masked := 0
 	var bite_mask := PackedByteArray()
@@ -587,6 +591,7 @@ func _adopt_load(state: BuildState) -> void:
 	_apron_rows = state.apron_rows
 	_hole_cells = state.hole_cells
 	_tints = state.tints
+	_sunk = state.sunk
 	_surface_slots = state.surface_slots
 	_deck = state.deck
 
@@ -629,11 +634,12 @@ func _align_on_cut() -> void:
 	var camera := terrain3d.get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	if camera.get_instance_id() != _followed:
+		_followed = camera.get_instance_id()
+		terrain3d.set_camera(camera)
 	var offset: Vector3 = camera.global_position - terrain3d.get_snapped_position()
 	if maxf(absf(offset.x), absf(offset.z)) < terrain3d.mesh_size * VERTEX_SPACING * 0.5:
 		return
-	if terrain3d.get_camera() != camera:
-		terrain3d.set_camera(camera)
 	terrain3d.notification(NOTIFICATION_PHYSICS_PROCESS)
 
 
@@ -842,6 +848,8 @@ static func _load_tints_state(state: BuildState, path: String) -> void:
 		var wear := paint_wear(state.tints, state.map.park.get("wear_rows", []) + patch.get("aprons", []), state.cancel)
 		if state.draw_regions and patch.get("ground", {}).get("deck_lanes", false):
 			state.deck = wear
+		for row: Dictionary in state.map.park.get("sunk_rows", []):
+			state.sunk.append([Rect2i(int(row.rect[0]), int(row.rect[1]), int(row.rect[2]) + 1, int(row.rect[3]) + 1), row.drop_m])
 
 
 static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null) -> Dictionary:
@@ -1080,6 +1088,7 @@ func _build_region(location: Vector2i) -> Array:
 	state.apron_rows = _apron_rows
 	state.hole_cells = _hole_cells
 	state.tints = _tints
+	state.sunk = _sunk
 	state.deck = _deck
 	return _build_region_state(state, location)
 
@@ -1156,6 +1165,7 @@ static func _build_region_state(state: BuildState, location: Vector2i) -> Array:
 				low = v
 			if v > high:
 				high = v
+	low = minf(low, sink_drawn(data, x0, z0, state.sunk))
 	var control := PackedInt32Array()
 	control.resize(REGION_SIZE * REGION_SIZE)
 	if state.deck.is_empty():
@@ -1180,6 +1190,20 @@ static func _build_region_state(state: BuildState, location: Vector2i) -> Array:
 	return [location, Image.create_from_data(REGION_SIZE, REGION_SIZE, false, Image.FORMAT_RF, data.to_byte_array()),
 		Image.create_from_data(REGION_SIZE, REGION_SIZE, false, Image.FORMAT_RF, control.to_byte_array()),
 		color_map(state.tints, -inner - FEATHER_MARGIN - x0, -inner - FEATHER_MARGIN - z0), Vector2(low, high)]
+
+
+# Far terrain rings skip vertices, so the drawn ground bridges a concave floor and shows through the thin skin laid on it.
+# A sunk row lowers the drawn ground under such a skin. Heights that the game reads and the ball rolls on stay as baked.
+static func sink_drawn(data: PackedFloat32Array, x0: int, z0: int, sunk: Array) -> float:
+	var low := INF
+	for spot: Array in sunk:
+		var rect := Rect2i((spot[0] as Rect2i).position - Vector2i(x0, z0), (spot[0] as Rect2i).size) \
+			.intersection(Rect2i(0, 0, REGION_SIZE, REGION_SIZE))
+		for z in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				data[z * REGION_SIZE + x] -= float(spot[1])
+				low = minf(low, data[z * REGION_SIZE + x])
+	return low
 
 
 static func color_map(tints: Image = null, x := 0, z := 0) -> Image:
