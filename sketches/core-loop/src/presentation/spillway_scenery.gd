@@ -177,7 +177,7 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false, "bank": true},
-		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true, "bank_surface": "Cutbank"},
+		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true, "bank_surface": "Cutbank", "dry": "Outlet"},
 		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true, "bank": true},
 		{"path": "res://assets/models/park/spillway_hanging_gardens.glb", "range_m": 187.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_seep.glb", "range_m": 222.0, "shadow": false},
@@ -1388,7 +1388,8 @@ static func _crossings(scenery: Node3D, recipe: String) -> void:
 		scenery.add_child(cut)
 
 
-# The models made for this park. Banks that dress a wall stay out where the wall itself is drawn as rock.
+# The models made for this park. A `dry` surface is never drawn: the Dam's Warden pours his own water where the
+# outlets' jets stood. Banks that dress a wall stay out where the wall itself is drawn as rock.
 static func relief_rows(map_id: String, landmark: String) -> Array:
 	var rows: Array = RELIEF.get(landmark, [])
 	if CliffSkin.has_bake(map_id):
@@ -1412,6 +1413,7 @@ static func drop_surface(works: Node, slot: String) -> void:
 static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictionary, water, sites: ParkSites) -> void:
 	var works := packed.instantiate()
 	drop_surface(works, relief.get("bank_surface", ""))
+	drop_surface(works, relief.get("dry", ""))
 	scenery.add_child(works)
 	for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
 		part.visibility_range_end = relief.range_m
