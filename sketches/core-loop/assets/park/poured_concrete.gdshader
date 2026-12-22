@@ -4,12 +4,14 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // World 1's concrete (world_concrete.gdshaderinc) for the built pieces that carry their tones in vertex
 // colour: abutments, ledges, training walls, tunnel mouths, halls. Grey vertex colour sets how light the
 // pour is; a saturated one is paint on it. Water runs down the upright faces and dry silt lies on the flats.
+// A piece that stands on level ground gives its foot height, and its foot is splashed and sanded there.
 
 #include "res://assets/shaders/world_concrete.gdshaderinc"
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 
 // Camp pieces copy this material and darken or light their copy through it.
 uniform vec4 tint_color : source_color = vec4(1.0);
+instance uniform float foot_y = -100000.0;
 
 varying vec3 world;
 varying vec3 world_normal;
@@ -46,10 +48,16 @@ void fragment() {
 	albedo *= 1.0 - 0.45 * joint * plain;
 	float silt = smoothstep(0.93, 0.99, n.y) * smoothstep(0.5, 0.75, world_patch(world.xz / 5.0) + 0.2 * (world_patch(world.xz * 1.3) - 0.5));
 	albedo = mix(albedo, vec3(0.33, 0.25, 0.16), silt * plain * 0.5);
+	// Rain splash has stained the foot, and the wind has banked sand against it.
+	float above = world.y - foot_y + 0.5 * (world_patch(vec2(along * 0.9, 3.0)) - 0.5) + 0.14 * (world_patch(vec2(along * 5.0, 9.0)) - 0.5);
+	float splash = (1.0 - smoothstep(0.2, 1.6, above)) * upright;
+	float sand = (1.0 - smoothstep(0.2, 0.55, above)) * upright;
+	albedo = mix(albedo, albedo * vec3(0.68, 0.54, 0.42), splash * 0.75);
+	albedo = mix(albedo, vec3(0.39, 0.215, 0.11) * (0.85 + 0.3 * world_patch(world.xz * 4.0 + world.y)), sand * 0.9);
 
 	ALBEDO = albedo * tint_color.rgb;
 	NORMAL = normalize((VIEW_MATRIX * vec4(s.normal, 0.0)).xyz);
-	ROUGHNESS = mix(s.roughness, 0.98, silt);
+	ROUGHNESS = mix(s.roughness, 0.98, max(silt, sand));
 	SPECULAR = 0.3;
 	AO = s.occlusion;
 	AO_LIGHT_AFFECT = 0.3;

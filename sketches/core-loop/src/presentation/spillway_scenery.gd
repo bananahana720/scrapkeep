@@ -55,6 +55,8 @@ const FOUNDRY := preload("res://assets/park/spillway_foundry.tres")
 const DECK := preload("res://assets/park/spillway_deck.tres")
 const CANAL := preload("res://assets/park/canal_lining.tres")
 const POURED := preload("res://assets/park/poured_concrete.tres")
+# Recipes whose origin is the level ground they stand on, so their concrete gets a dirty, sanded foot.
+const FOOTED := ["flume_bent_50", "flume_bent_32", "weir_gatehouse", "annex_hall", "anchor_block_16x28x8", "surge_pylon_28", "surge_pylon_48"]
 const FIELD_MATERIALS := {
 	"anchor_hoodoo": preload("res://assets/park/spillway_hoodoo.tres"),
 	"anchor_saguaro": preload("res://assets/park/spillway_saguaro.tres"),
@@ -738,6 +740,8 @@ static func _dress_park_row_node(row_node: Node) -> void:
 			if active == SANDSTONE or active == face or slot == "slickrock" or (face != null and slot == "enamel") or (face == FOUNDRY and slot == "steel"):
 				var finish := SANDSTONE if slot == "slickrock" or active == SANDSTONE else face
 				view.set_surface_override_material(i, finish)
+				if finish == POURED and recipe in FOOTED:
+					view.set_instance_shader_parameter(&"foot_y", (row_node as Node3D).position.y)
 				if face == SANDSTONE and slot == "enamel":
 					# Leave room for the terrain's finer triangles between baked samples.
 					view.set_instance_shader_parameter(&"skin_lift", 0.065)
