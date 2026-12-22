@@ -58,9 +58,10 @@ class Crew extends Node3D:
 	var kind := "chaser"
 	var last_damage_source := ""
 	var hp := 120.0
+	var taken := 1.0
 
 	func take_damage(amount: float) -> void:
-		hp = maxf(0, hp - amount)
+		hp = maxf(0, hp - amount * taken)
 
 
 func _initialize() -> void:
@@ -102,6 +103,9 @@ func _clock(hz: int) -> void:
 	t.check("still dark before twenty at %d" % hz, not charge.rescue_due())
 	charge.step(dt, Vector3(150, 1, 0), Vector3.RIGHT)
 	t.check("storm rescue at %d" % hz, charge.rescue_due())
+	charge.take()
+	charge.step(8.5, at, Vector3.ZERO)
+	t.check("last half-second jumps once at %d" % hz, charge.jump() and not charge.jump() and charge.seconds_left() == 0.0)
 
 
 func _target() -> void:
@@ -197,17 +201,26 @@ func _spend() -> void:
 	field.carry.take()
 	fixture.events.enemy_struck.emit(crew[0], "shot", 5)
 	t.check("a shot is not contact", field.carry.seconds_left() > 0)
+	crew[1].hp = 900
+	crew[1].taken = 0.1
 	fixture.events.enemy_struck.emit(crew[0], "ram", 20)
+	fixture.events.enemy_struck.emit(crew[0], "slam", 20)
+	t.eq("one ram takes one bite even across two contacts", field.carry.seconds_left(), 7.5)
 	await physics_frame
 	await physics_frame
 	var hp := crew.map(func(foe): return foe.hp)
 	print("CREW 0, 7, 15, 15.1 m: ", hp)
-	t.check("ram chains once within fifteen", not field.carry.spend() and hp == [0.0, 0.0, 0.0, 120.0])
-	field.carry.take()
+	t.check("ram chains once within fifteen", hp == [0.0, 0.0, 0.0, 120.0])
+	t.near("three jumps leave half the fuse", field.carry.seconds_left(), 4.5, 0.05)
+	t.check("the ring shows the torn section", field.bite_left > 0.0 and field.bite_from == 9.0)
 	fixture.destructibles.hit_piece("charge_jar_0_0", "ram", 50, Vector3.ZERO, Vector3.RIGHT, 20)
 	await physics_frame
 	await physics_frame
 	t.check("jar spends and bursts its neighbour", not field.carry.spend() and fixture.destructibles.intact_count() == 0)
+	field.carry.take()
+	crew[3].kind = "warden"
+	fixture.events.enemy_struck.emit(crew[3], "ram", 20)
+	t.eq("warden takes all remaining charge", field.carry.seconds_left(), 0.0)
 	field.carry.take()
 	fixture.events.player_died.emit()
 	t.check("death clears fuse and arcs", not field.carry.spend() and field.arcs.is_empty())

@@ -3,6 +3,7 @@ extends RefCounted
 const StormSeek := preload("res://src/world/events/storm_seek.gd")
 
 const FUSE_S := 9.0
+const JUMP_S := 1.5
 const HUM_S := 1.0
 const LIVE_S := 3.0
 const RESCUE_S := 20.0
@@ -60,6 +61,14 @@ func take() -> bool:
 	_dry = 0.0
 	_rescue = ""
 	_retry = false
+	return true
+
+
+# A last short jump empties the fuse without an expiry backlash.
+func jump() -> bool:
+	if _left <= 0.0:
+		return false
+	_left = maxf(0.0, _left - JUMP_S)
 	return true
 
 

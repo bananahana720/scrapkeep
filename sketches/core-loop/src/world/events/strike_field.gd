@@ -18,7 +18,9 @@ var _arc_left := 0.0
 var _world
 var _machines
 var _voice: AudioStreamPlayer3D
-var _pending := Vector3.INF
+var _contacts := {}
+var bite_from := 0.0
+var bite_left := 0.0
 var _pops: Array[Vector3] = []
 
 
@@ -76,7 +78,8 @@ func release() -> void:
 	carry.reset()
 	_pops.clear()
 	arcs.clear()
-	_pending = Vector3.INF
+	_contacts.clear()
+	bite_left = 0.0
 	if _voice != null:
 		_voice.stop()
 	set_physics_process(false)
@@ -92,15 +95,15 @@ func _physics_process(delta: float) -> void:
 		_arc_left -= delta
 		if _arc_left <= 0.0:
 			arcs.clear()
-	if _pending.is_finite():
-		_discharge(_pending, false)
-		_pending = Vector3.INF
+	bite_left = maxf(0.0, bite_left - delta)
+	if not _contacts.is_empty():
+		_jump_chain(ball)
 	# Resolve the next ring on the following tick, outside the damage transaction.
 	if not _pops.is_empty():
 		var batch := _pops
 		_pops = []
 		for at in batch:
-			_discharge(at, true)
+			_burst(at)
 	var rod := carry.needle()
 	var live := carry.live()
 	var held := carry.seconds_left() > 0.0
@@ -130,11 +133,41 @@ func _miss(ctx, ball: Vector3) -> void:
 	ctx.run.damage(ctx.run.max_hp * MISS_SHARE, "lightning")
 
 
-# enemy_struck precedes the ram's own damage. Reserve the charge once,
-# then resolve outside that transaction, even if the first target died.
+# Reserve direct hits first, before the ram itself deals damage.
+# A second shape on the same machine cannot take a second bite.
 func _contact(enemy: Node3D, kind: String, _force: float) -> void:
-	if kind in ["ram", "stomp", "slam"] and carry.spend():
-		_pending = enemy.global_position
+	if kind not in ["ram", "stomp", "slam"] or _contacts.has(enemy.get_instance_id()):
+		return
+	if enemy.get("kind") == "warden":
+		if carry.spend():
+			_arc(_world.ctx.player.shown_position(), enemy.global_position)
+			_crack(enemy.global_position)
+		return
+	var before := carry.seconds_left()
+	if carry.jump():
+		if _contacts.is_empty():
+			bite_from = before
+		_contacts[enemy.get_instance_id()] = enemy.global_position
+
+
+func _jump_chain(ball: Vector3) -> void:
+	var hits := _contacts
+	_contacts = {}
+	for at: Vector3 in hits.values():
+		_arc(ball, at)
+	HazardHits.lightning(get_tree(), func(id: int, feet: Vector3) -> bool:
+		if hits.has(id):
+			return true
+		for at: Vector3 in hits.values():
+			if at.distance_squared_to(feet) <= Strike.CHAIN_M * Strike.CHAIN_M and carry.jump():
+				_arc(at, feet + Vector3.UP)
+				return true
+		return false)
+	bite_left = ARC_S
+	if _voice != null:
+		var audio = _world.ctx.root.audio()
+		if is_instance_valid(audio):
+			audio.play_at("weapon_zap", ball, 2.0, 1.3, "SFX", "weapon_zap")
 
 
 func _pop(_id: String, at: Vector3) -> void:
@@ -146,18 +179,14 @@ func _smash(at: Vector3) -> void:
 		_arc(_world.ctx.player.shown_position(), at)
 
 
-func _discharge(at: Vector3, jar: bool) -> void:
-	if jar:
-		_arc(at, at + Vector3.UP * 8.0)
-	else:
-		_arc(_world.ctx.player.shown_position(), at)
+func _burst(at: Vector3) -> void:
+	_arc(at, at + Vector3.UP * 8.0)
 	HazardHits.strike(get_tree(), func(feet: Vector3) -> bool:
 		if at.distance_squared_to(feet) > Strike.CHAIN_M * Strike.CHAIN_M:
 			return false
 		_arc(at, feet + Vector3.UP)
 		return true, "lightning", SHOCK, 14.0, {})
-	if jar:
-		_world.ctx.destructibles.on_blast(at, Strike.CHAIN_M, "lightning", 1, 3)
+	_world.ctx.destructibles.on_blast(at, Strike.CHAIN_M, "lightning", 1, 3)
 	_crack(at)
 
 

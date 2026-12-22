@@ -11,6 +11,8 @@ const BOLT := [Vector2(3, -20), Vector2(13, -20), Vector2(3, -4), Vector2(12, -4
 
 var _radius := 0.0
 var _left := 0.0
+var _bite := 0.0
+var _fade := 0.0
 var _hot := 0.0
 var _lines := PackedVector2Array()
 var _target := Vector2.INF
@@ -19,6 +21,8 @@ var _live := false
 
 func track(cam: Camera3D, ball: Vector3, field) -> void:
 	var carry = field.carry
+	_bite = field.bite_from / carry.FUSE_S
+	_fade = field.bite_left / field.ARC_S
 	_hot = 1.0 - smoothstep(0.0, 2.0, carry.seconds_left())
 	_follow(cam, ball, carry.seconds_left() / carry.FUSE_S)
 	if not visible:
@@ -92,6 +96,11 @@ func _draw() -> void:
 	for side in [-1, 1]:
 		var start := PI * 0.5
 		var end: float = start + side * sweep
+		if _fade > 0.0 and _bite > _left:
+			var cut: float = start + side * PI * _bite
+			var torn := r + 18.0 * (1.0 - _fade)
+			draw_arc(Vector2.ZERO, torn, end, cut, 24, Color(INK, _fade), 12.0, true)
+			draw_arc(Vector2.ZERO, torn, end, cut, 24, Color(CORE, FlashGuard.info(_fade)), 6.0, true)
 		draw_arc(Vector2.ZERO, r, start, end, 48, INK, 10.0 + _hot * 5.0, true)
 		draw_arc(Vector2.ZERO, r, start, end, 48, ARC, 4.0 + _hot * 5.0, true)
 		var tip := Vector2.from_angle(end) * r
