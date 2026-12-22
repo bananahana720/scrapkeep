@@ -77,6 +77,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	warden.setup(ctx.player, self, ctx.root, Callable(ctx.flow, "in_play"), 1.0, _warden_spec())
 	warden.died.connect(_on_warden_died)
 	warden.set_meta("plate_name", String(_row().get("name", "Warden")))
+	warden.set_meta("head", String(_row().get("kind", "")))
 	if _row().get("quiet_hits", false):
 		warden.set_meta(BossRules.QUIET_HITS, true)
 	_posture_seen = _posture_signature()

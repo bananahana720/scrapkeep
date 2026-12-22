@@ -15,6 +15,7 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
+const Roster := preload("res://src/combat/roster.gd")
 
 
 const SIDE_INSET := 0.035
@@ -66,9 +67,22 @@ const PASSED_COST := 3.0
 const LAMP_NEAR := 30.0
 const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
-# In a fight the lamp stands over the thing itself, this high, with a point down to it.
+# In a fight the lamp is out: the way to go is the machine. While that is out of the picture, its
+# own head stands at the edge.
+const HEADS := {
+	"dam": preload("res://assets/ui/signs/heads/dam.svg"),
+	"reactor": preload("res://assets/ui/signs/heads/reactor.svg"),
+	"hive": preload("res://assets/ui/signs/heads/hive.svg"),
+	"hand": preload("res://assets/ui/signs/heads/hand.svg"),
+	"brindle": preload("res://assets/ui/signs/heads/brindle.svg"),
+	"waking": preload("res://assets/ui/signs/heads/waking.svg"),
+	"mind": preload("res://assets/ui/signs/heads/mind.svg"),
+}
+const HEAD_DISC := 29.0
+const HEAD_PX := 42.0
+const HEAD_LIFT_M := 2.0
+# The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
-const WHERE_POINT := 12.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
 const MOUNT_ROWS := ["ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
 
@@ -76,6 +90,8 @@ var game
 var objective_id := ""
 var objective_icon := ""
 var engaged := false
+# The boss or Warden being fought, null outside a fight.
+var foe: Node3D
 var yard_locked := false
 var gate_points: Array[Vector3] = []
 var keep_clear: Array[Rect2] = []
@@ -109,6 +125,7 @@ var _incoming := {}
 var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
+var _foe_away := false
 var _lead_at := Vector3.INF
 var _lead_kind := ""
 var _lead_since := 0.0
@@ -191,9 +208,11 @@ func targets() -> Array[Dictionary]:
 			var here = where_now()
 			if here != null:
 				if here.is_finite():
-					out.append({"at": here + Vector3.UP * WHERE_LIFT_M, "kind": "warden_engaged", "icon": _row_icon(), "on_it": true})
+					out.append({"at": here + Vector3.UP * WHERE_LIFT_M, "kind": "warden_engaged", "icon": _row_icon(), "mark": true})
 				return out
 			var marks := _mount_marks()
+			if engaged:
+				return marks
 			var next := _goal_stop()
 			if next.is_finite():
 				marks.clear()
@@ -528,7 +547,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
-			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at), "on_it": target.get("on_it", false)}
+			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
 	_edge_latched = next_latched
 	var room := view_rect(size)
 	var centre := size * 0.5
@@ -560,10 +579,11 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift})
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
-	if lit.get("on_it", false):
-		var room_for := Rect2(view.position + Vector2(0.0, LAMP_SIZE.y), view.size - Vector2(0.0, LAMP_SIZE.y))
-		out.append({"lamp": lit.lamp.clamp(room_for.position, room_for.end) - Vector2(0.0, WHERE_POINT + LAMP_SIZE.y * 0.5), "strength": 1.0, "on_it": true})
+	if fighting():
 		away.clear()
+		var head := _foe_mark(cam, screen, inner_screen)
+		if not head.is_empty():
+			away.append(head)
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
 		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
@@ -583,6 +603,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if cam.is_position_behind(at):
 			var local := cam.global_transform.affine_inverse() * at
 			dir = Vector2(local.x, -local.y)
+			# Straight behind, a hair to either side must not throw the mark across the picture.
+			if target.has("head"):
+				dir.y = maxf(dir.y, 0.0) + absf(local.z) * 0.5
 			if dir.length() < 0.001:
 				dir = Vector2.DOWN
 		else:
@@ -601,8 +624,31 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at))})
 		if target.has("job_step"):
 			out.back()["job_step"] = target.job_step
+		if target.has("head"):
+			out.back()["head"] = target.head
 	_slide = slid_now
 	return out
+
+
+func fighting() -> bool:
+	return engaged or game.flow.state_name() == "boss"
+
+
+# Which head a machine carries: its own, or its family's.
+static func head_of(body: Node) -> String:
+	var own := String(body.get_meta("head", ""))
+	return own if own in HEADS else String(Roster.WARDEN_HEADS.get(body.get("family"), "reactor"))
+
+
+# The machine itself, once it has left the picture and until it is well back in it.
+func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
+	if not is_instance_valid(foe):
+		_foe_away = false
+		return {}
+	var at := foe.global_position + Vector3.UP * HEAD_LIFT_M
+	var seen := not cam.is_position_behind(at) and (inner if _foe_away else screen).has_point(cam.unproject_position(at))
+	_foe_away = not seen
+	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": head_of(foe)}
 
 
 # Two lamps would be two answers. What is only announced never takes the lamp from the goal.
@@ -908,13 +954,6 @@ func shown() -> Array:
 
 func _draw() -> void:
 	for marker in _shown:
-		if marker.has("on_it"):
-			var foot: Vector2 = marker.lamp + Vector2(0.0, LAMP_SIZE.y * 0.5 + WHERE_POINT)
-			var down := PackedVector2Array([foot, foot + Vector2(-11.0, -16.0), foot + Vector2(11.0, -16.0)])
-			draw_polyline(PackedVector2Array([down[0], down[1], down[2], down[0], down[1]]), UiDraw.OUTLINE, 5.0, true)
-			draw_colored_polygon(down, Palette.SODIUM)
-			_draw_lamp(marker.lamp, 1.0, 1.0)
-			continue
 		if marker.has("lamp"):
 			var hook: Vector2 = marker.lamp - Vector2(0.0, LAMP_SIZE.y * marker.scale * 0.45)
 			# Its cable comes out of the sky and ends short of the plates above.
@@ -928,6 +967,9 @@ func _draw() -> void:
 		var at: Vector2 = marker["at"]
 		var dir: Vector2 = marker["dir"]
 		var side := Vector2(-dir.y, dir.x)
+		if marker.has("head"):
+			_draw_head(marker.head, at, dir, side)
+			continue
 		var body: Vector2 = at - dir * LAMP_POINT * marker.scale
 		var point := PackedVector2Array([at, at - dir * 20.0 + side * 11.0, at - dir * 20.0 - side * 11.0])
 		draw_polyline(PackedVector2Array([point[0], point[1], point[2], point[0], point[1]]), UiDraw.OUTLINE, 5.0, true)
@@ -948,6 +990,15 @@ func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
 	draw_texture_rect(GLOW, Rect2(at - Vector2.ONE * glow * 0.5, Vector2.ONE * glow), false, Color(Palette.SODIUM, 0.6 * strength))
 	var box := LAMP_SIZE * scaled
 	draw_texture_rect(LAMP, Rect2(at - box * 0.5, box), false, Color(1.0, 1.0, 1.0, strength))
+
+
+# Cream on steel, one plate cut to a point: a place is amber, a blow is red, a machine is neither.
+func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2) -> void:
+	var middle := at - dir * (HEAD_DISC + 14.0)
+	var point := PackedVector2Array([at, middle + dir * HEAD_DISC * 0.5 + side * HEAD_DISC * 0.8, middle + dir * HEAD_DISC * 0.5 - side * HEAD_DISC * 0.8])
+	draw_colored_polygon(point, Palette.LEDGER_CREAM)
+	draw_circle(middle, HEAD_DISC, UiTokens.STEEL_FILL, true, -1.0, true)
+	draw_texture_rect(HEADS[head], Rect2(middle - Vector2.ONE * HEAD_PX * 0.5, Vector2.ONE * HEAD_PX), false)
 
 
 # What to hit: two cream arrowheads over it, pointing down at it.

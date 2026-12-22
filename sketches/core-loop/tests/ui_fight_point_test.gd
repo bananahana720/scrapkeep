@@ -2,9 +2,9 @@ extends SceneTree
 
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 
-# A fight hands the display one place, "where now". The amber goal lamp stands over that place while
-# it is in the picture, and at the edge with its arrow while it is not. Nothing else in the fight
-# gets a goal mark then. A fight that names no place keeps its own marks.
+# In a fight there is no goal lamp: the way to go is the machine. While it is in the picture nothing
+# points at it. Once it has left the picture its own head stands at the edge, and stays until the
+# machine is well back inside. A fight may hand over one place, "where now", and marks it.
 
 const SIZE := Vector2(1280.0, 720.0)
 
@@ -54,8 +54,13 @@ func _shown(warden: Node3D, engaged := true) -> Array:
 	flow.warden = warden
 	_marks.game = {"flow": flow, "player": Ball.new(), "camera": {"cam": _cam}, "world": null, "beacon": null, "ctx": null, "hud": null}
 	_marks.engaged = engaged
+	_marks.foe = warden if engaged else null
 	_marks.objective_id = "find_warden"
 	return _marks.markers(SIZE)
+
+
+func _lamps(shown: Array) -> bool:
+	return shown.any(func(m): return not m.has("box") and not m.has("head"))
 
 
 func _run() -> void:
@@ -63,32 +68,45 @@ func _run() -> void:
 	root.add_child(warden)
 	warden.global_position = Vector3(-200.0, 20.0, 30.0)
 
+	var away := warden.global_position
 	warden.place = Vector3(6.0, 0.0, -20.0)
 	var shown := _shown(warden)
 	var over := _cam.unproject_position(warden.place + Vector3.UP * EdgeMarkers.WHERE_LIFT_M)
-	_t.check("in the picture one lamp stands over the place itself", shown.size() == 1 and shown[0].get("on_it", false)
-		and absf(shown[0].lamp.x - over.x) < 1.0 and shown[0].lamp.y < over.y and over.y - shown[0].lamp.y < 60.0, "%s, place at %s" % [shown, over])
+	_t.check("the place is marked where it is, and nothing in a fight is a lamp", shown.filter(func(m): return m.has("box") and m.box.has_point(over)).size() == 1
+		and not _lamps(shown), "%s, place at %s" % [shown, over])
 
 	warden.place = Vector3(60.0, 0.0, 0.0)
 	shown = _shown(warden)
-	_t.check("out of the picture one lamp waits at the edge toward it", shown.size() == 1 and not shown[0].has("on_it")
-		and shown[0].dir.x > 0.9 and shown[0].at.x > SIZE.x * 0.8, str(shown))
-	_t.check("and it is the place's lamp, not the Warden's", shown.size() == 1 and shown[0].dir.x > 0.0, str(shown))
-
-	warden.place = Vector3.INF
-	_t.eq("nowhere right now: no goal mark at all", _shown(warden).size(), 0)
+	_t.check("a place out of the picture gets no mark, only the machine does", shown.size() == 1 and shown[0].get("head", "") == "reactor" and shown[0].dir.x < 0.0, str(shown))
 
 	warden.place = null
-	shown = _shown(warden)
-	_t.check("a fight that names no place still points at the Warden", shown.size() == 1 and shown[0].dir.x < 0.0, str(shown))
 	var plain := Plain.new()
 	root.add_child(plain)
-	plain.global_position = warden.global_position
-	var old := _shown(plain)
-	_t.check("the same for a body that knows nothing of it", old.size() == 1 and old[0].dir.x < 0.0, str(old))
+	plain.global_position = away
+	plain.set_meta("head", "dam")
+	shown = _shown(plain)
+	_t.check("out of the picture its own head stands at the edge toward it", shown.size() == 1 and shown[0].get("head", "") == "dam"
+		and shown[0].dir.x < -0.5 and shown[0].at.x < SIZE.x * 0.2, str(shown))
 
-	warden.place = Vector3(6.0, 0.0, -20.0)
-	shown = _shown(warden, false)
-	_t.check("before the fight the place is not given away", shown.size() == 1 and shown[0].dir.x < 0.0, str(shown))
+	plain.global_position = Vector3(0.0, 0.0, -10.0)
+	_t.eq("in the picture nothing points at it", _shown(plain).size(), 0)
+
+	# Just inside the border: a head already there stays, one not there does not come.
+	var rim := _cam.project_position(Vector2(SIZE.x - EdgeMarkers.EDGE_HIDE_INSET * 0.5, SIZE.y * 0.5), 40.0) - Vector3.UP * EdgeMarkers.HEAD_LIFT_M
+	plain.global_position = rim
+	_t.eq("at the border no head comes", _shown(plain).size(), 0)
+	plain.global_position = away
+	_shown(plain)
+	plain.global_position = rim
+	_t.eq("at the border the head that is there stays", _shown(plain).size(), 1)
+
+	plain.global_position = Vector3(0.4, 0.0, 60.0)
+	shown = _shown(plain)
+	_t.check("straight behind it stands at the bottom", shown.size() == 1 and shown[0].dir.y > 0.8, str(shown))
+
+	shown = _shown(plain, false)
+	_t.check("before the fight the amber lamp shows the way", shown.size() == 1 and not shown[0].has("head"), str(shown))
+	for id in ["reactor", "swarm", "mind"]:
+		_t.check("the family %s has a head" % id, EdgeMarkers.HEADS.has(EdgeMarkers.Roster.WARDEN_HEADS[id]))
 	_marks.free()
 	quit(_t.verdict())
