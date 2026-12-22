@@ -7,6 +7,7 @@ const Panels := preload("res://src/build/panels.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const T := preload("res://tests/support/t.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # W1-11 (PF-14): a grey panel's pickup line rises at the HUD's edge, not over the fight. On a real
@@ -72,6 +73,7 @@ func _process(delta: float) -> bool:
 		"settle":
 			if _wait == 10:
 				_words_before = int(_game.presentation.machine_fx.spawned.get("word", 0))
+				ClearScreen.now(_game)
 				var ids: Array = Panels.ids()
 				_game.events.panel_gained.emit(ids[0], 1, _game.player.shown_position(), false)
 				_game.events.panel_gained.emit(ids[1], 1, _game.player.shown_position(), true)
