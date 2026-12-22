@@ -1530,7 +1530,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	_slide_body()
 	if is_on_floor() and velocity.y < 0.0:
 		velocity.y = 0.0
-	_wall_slam()
+	_wall_slam(Vector3(_knock.x, 0.0, _knock.z))
 	_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
 	if _rings_out(grounded):
 		return
@@ -1590,8 +1590,13 @@ func _knocked_speed() -> float:
 	return Vector2(_knock.x, _knock.z).length()
 
 
-func _wall_slam() -> void:
-	if _dead or _walled_knock == knocks or _knocked_speed() < Contact.WALL_SLAM_SPEED:
+## A body another system throws calls this after moving it, so a wall it flies into counts as for a knocked one.
+func slam_if_walled(flight: Vector3) -> void:
+	_wall_slam(Vector3(flight.x, 0.0, flight.z))
+
+
+func _wall_slam(flight: Vector3) -> void:
+	if _dead or _walled_knock == knocks or flight.length() < Contact.WALL_SLAM_SPEED:
 		return
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
@@ -1604,7 +1609,7 @@ func _wall_slam() -> void:
 		if n.length_squared() < 0.01:
 			continue
 		n = n.normalized()
-		var into := -Vector3(_knock.x, 0.0, _knock.z).dot(n)
+		var into := -flight.dot(n)
 		if into < Contact.WALL_SLAM_SPEED:
 			continue
 		_walled_knock = knocks
