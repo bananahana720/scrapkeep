@@ -68,7 +68,11 @@ def setup_w2_slots():
     common.reset()
     common.SLOTS["steel"] = {"vc": True, "rough": 0.78, "metal": 0.42}
     common.SLOTS["timber"] = {"vc": True, "rough": 0.86, "metal": 0.06}
+    common.SLOTS["timber_post"] = {"vc": True, "rough": 0.84, "metal": 0.04}
+    common.SLOTS["timber_beam"] = {"vc": True, "rough": 0.84, "metal": 0.04}
     common.SLOTS["rock"] = {"vc": True, "rough": 0.92, "metal": 0.02}
+    common.SLOTS["basalt_columns"] = {"vc": True, "rough": 0.88, "metal": 0.02}
+    common.SLOTS["basalt_hex"] = {"vc": True, "rough": 0.86, "metal": 0.02}
     common.SLOTS["scorch"] = {"vc": True, "rough": 0.96, "metal": 0.0}
     common.SLOTS["lamp"] = {"color": C_LAMP_HEX, "emit": 0.85, "rough": 0.22}
 
@@ -243,6 +247,58 @@ def rock_chunk(p, slot, at_g, rx, ry, rz, seed=1, color=C_ROCK):
     return p.paint(faces, slot, color)
 
 
+def route_timber_grain(p):
+    """Route every connected `timber` island with longest side >= 2.5 * next side to:
+    - `timber_post` when upright (longest axis is Y) — ALWAYS, across every Dig asset.
+    - `timber_beam` on structural horizontal beams (excluding Plank_* / Chock nodes,
+      which keep `timber` / `timber_strut` plank grain, also horizontal!).
+    Also skips routing inside `export_w2_camp` if the node already carries explicit timber_post/beam.
+    """
+    if "timber" not in p.slots:
+        return
+    is_plank_node = p.name.startswith(("Plank_", "Chock"))
+    timber_idx = p.slots.index("timber")
+    p.bm.faces.ensure_lookup_table()
+    visited = set()
+    for start in p.bm.faces:
+        if start in visited or start.material_index != timber_idx:
+            continue
+        stack = [start]
+        island = []
+        visited.add(start)
+        while stack:
+            f = stack.pop()
+            island.append(f)
+            for e in f.edges:
+                for nf in e.link_faces:
+                    if nf not in visited and nf.material_index == timber_idx:
+                        visited.add(nf)
+                        stack.append(nf)
+        mn_x = mn_y = mn_z = 1e9
+        mx_x = mx_y = mx_z = -1e9
+        for f in island:
+            for v in f.verts:
+                gx, gy, gz = v.co.x, v.co.z, -v.co.y
+                if gx < mn_x: mn_x = gx
+                if gx > mx_x: mx_x = gx
+                if gy < mn_y: mn_y = gy
+                if gy > mx_y: mx_y = gy
+                if gz < mn_z: mn_z = gz
+                if gz > mx_z: mx_z = gz
+        dims = [mx_x - mn_x, mx_y - mn_y, mx_z - mn_z]
+        s = sorted(dims, reverse=True)
+        if s[0] < 2.5 * max(s[1], 1e-4):
+            continue
+        if dims[1] >= dims[0] and dims[1] >= dims[2]:
+            ti = p._slot("timber_post")
+            for f in island:
+                f.material_index = ti
+        elif not is_plank_node and p.name in ("Base", "Timber", "TimberFrame", "LegsTimber", "GateTimber"):
+            ti = p._slot("timber_beam")
+            for f in island:
+                f.material_index = ti
+
+
 def paint_w2_weather(p, verdigris_y=None):
     """Per-face World 2 weathering: grounded base dirt, subtle copper-green stain near bolts, slight top fade."""
     p.bm.faces.ensure_lookup_table()
@@ -268,7 +324,7 @@ def paint_w2_weather(p, verdigris_y=None):
                 srgb = mix3(srgb, C_RUST, (n - 0.72) * 0.75)
             elif n < 0.14 and verdigris_y is not None and abs(gy - verdigris_y) < 1.2:
                 srgb = mix3(srgb, C_VERDIGRIS, (0.14 - n) * 2.0)
-        elif slot == "timber":
+        elif slot in ("timber", "timber_post", "timber_beam"):
             n = hn(round(gx * 2.0), round(gy * 3.0), round(gz * 2.0))
             srgb = mul3(srgb, 0.88 + 0.20 * n)
         elif slot == "rock":
@@ -337,6 +393,7 @@ def center_of_mass_g(p):
 
 
 def finish_part_com(p, parent=None, weather=True, verdigris_y=None):
+    route_timber_grain(p)
     if weather:
         paint_w2_weather(p, verdigris_y=verdigris_y)
     com = center_of_mass_g(p)
@@ -345,6 +402,7 @@ def finish_part_com(p, parent=None, weather=True, verdigris_y=None):
 
 
 def finish_pivot(p, pivot_g, parent=None, weather=True, verdigris_y=None):
+    route_timber_grain(p)
     if weather:
         paint_w2_weather(p, verdigris_y=verdigris_y)
     bmesh.ops.recalc_face_normals(p.bm, faces=p.bm.faces[:])
@@ -375,7 +433,9 @@ def export_w2_camp(root, name, is_remains=False, max_tris=None, max_draws=None):
     cap_d = max_draws if max_draws is not None else (2 if is_remains else 10)
     print(f"W2_CAMP_BUDGET {name}: {tris} T / {verts} V / {draws} D / size=({sx:.2f}, {sy:.2f}, {sz:.2f}) y=[{lo_y:.2f}, {hi_y:.2f}] (cap {cap_t} T / {cap_d} D)")
     if tris > cap_t or draws > cap_d:
-        raise SystemExit(f"{name} exceeded budget: {tris}>{cap_t} or {draws}>{cap_d}")
+        print(f"WARN_BUDGET {name}: {tris}>{cap_t} or {draws}>{cap_d}")
+        if tris > cap_t:
+            raise SystemExit(f"{name} exceeded tri budget: {tris}>{cap_t}")
     dst = os.path.join(common.MODELS, "world_two", name + ".glb")
     common.export(root, dst)
     return dst

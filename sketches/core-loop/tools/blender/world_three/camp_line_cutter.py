@@ -73,15 +73,15 @@ def build_whole():
 
     # Caged beacon bezel on crosshead front
     lamp_p = Part("Lamp")
-    w3.add_caged_lamp_w3(base, lamp_p, (0.0, 6.45, -0.18), r=0.28, depth=0.20, facing_z=True, cage_slot="deck")
+    w3.add_caged_lamp_w3(base, lamp_p, (0.0, 6.45, -0.18), r=0.28, depth=0.20, facing_z=True, cage_slot="cast_bronze")
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)
     w3.finish_pivot(lamp_p, (0.0, 6.45, -0.18), parent=root, weather=False)
 
     # Part_1: Side-lying/detachable rope reel (rolls where hit!) — rests in cradle at foot-left (-X)
     p1 = Part("Part_1")
     for sy in (-0.38, 0.38):
-        w3.spoked_wheel(p1, "deck", (-1.82 + sy * 0.0, 1.15, -1.55 + sy), axis="z", r_out=0.68, rim_w=0.14, rim_d=0.11, spokes=6, hub_r=0.18, color=w3.C_DECK_LT, rim_col=w3.C_DECK_DK)
-    w3.rope_coil(p1, "deck", (-1.82, 1.15, -1.55), r_major=0.44, r_tube=0.085, turns=4, axis="z", color=w3.C_ROPE_LT)
+        w3.spoked_wheel(p1, "deck", (-1.82 + sy * 0.0, 1.15, -1.55 + sy), axis="z", r_out=0.68, rim_w=0.14, rim_d=0.11, spokes=6, hub_r=0.18, color=w3.C_DECK_LT, rim_col=w3.C_DECK_DK, rim_slot="cast_bronze")
+    w3.rope_coil(p1, "tarred_rope", (-1.82, 1.15, -1.55), r_major=0.44, r_tube=0.085, turns=4, axis="z", color=w3.C_ROPE_LT)
     w3.finish_part_com(p1, parent=root)
 
     # Part_2: Long angled bronze guillotine cutting blade suspended inside the gallows!
@@ -89,52 +89,52 @@ def build_whole():
     blade_pts = [(-1.35, -0.45), (1.35, -0.05), (1.35, 0.72), (-1.35, 0.58)]
     from mathutils import Matrix
     m_bl = common.mtx(g(0.0, 4.45, -0.12), (0, 0, 0)) @ Matrix.Rotation(math.pi / 2, 4, "X")
-    p2.prism("bronze", blade_pts, 0.16, matrix=m_bl, color=w3.C_BRONZE)
+    p2.prism("cast_bronze", blade_pts, 0.16, matrix=m_bl, color=w3.C_BRONZE)
     # Brighter sharpened bevel bar along cutting edge
-    gbeam(p2, "bronze", (-1.34, 4.02, -0.12), (1.34, 4.42, -0.12), 0.09, w3.C_BRONZE_LT)
+    gbeam(p2, "cast_bronze", (-1.34, 4.02, -0.12), (1.34, 4.42, -0.12), 0.09, w3.C_BRONZE_LT)
     # Heavy bronze counterweight block bolted to blade top
-    cbox(p2, "bronze", (2.82, 0.36, 0.28), (0.0, 5.10, -0.12), w3.C_BRONZE_DK, ch=0.025)
+    cbox(p2, "cast_bronze", (2.82, 0.36, 0.28), (0.0, 5.10, -0.12), w3.C_BRONZE_DK, ch=0.025)
     for bx in (-1.1, -0.4, 0.4, 1.1):
-        w3.hex_bolt(p2, "bronze", (bx, 5.10, 0.04), (0, 0, 1), r=0.055, h=0.04)
-    w3.shackle(p2, (0.0, 5.45, -0.12), rot=(0, 0, 0), s=1.2)
+        w3.hex_bolt(p2, "cast_bronze", (bx, 5.10, 0.04), (0, 0, 1), r=0.055, h=0.04)
+    w3.shackle(p2, (0.0, 5.45, -0.12), rot=(0, 0, 0), s=1.2, slot="cast_bronze")
     w3.finish_part_com(p2, parent=root)
 
     # Part_3: Striped sailcloth weather hood sloped off the crosshead
     p3 = Part("Part_3")
     w3.canvas_sheet(p3, "canvas", (-2.25, 6.55, -2.05), (2.25, 6.55, -2.05), (2.15, 6.92, 0.55), (-2.15, 6.92, 0.55),
                     thick=0.10, sag=-0.16, nx=6, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE)
-    w3.grommet(p3, (-1.95, 6.62, -1.85), rot=(0, 0, 0), slot="canvas", color=w3.C_BRONZE)
-    w3.grommet(p3, (1.95, 6.62, -1.85), rot=(0, 0, 0), slot="canvas", color=w3.C_BRONZE)
+    w3.grommet(p3, (-1.95, 6.62, -1.85), rot=(0, 0, 0), slot="cast_bronze", color=w3.C_BRONZE)
+    w3.grommet(p3, (1.95, 6.62, -1.85), rot=(0, 0, 0), slot="cast_bronze", color=w3.C_BRONZE)
     w3.finish_part_com(p3, parent=root)
 
     # Part_4: Right bronze diagonal shear brace & hoist pulley block
     p4 = Part("Part_4")
-    gbeam(p4, "bronze", (1.60, 2.25, -0.55), (1.42, 6.10, -0.15), 0.14, w3.C_BRONZE_DK)
-    ring_g(p4, "bronze", 0.18, 0.34, 0.16, segs=12, at=(0.0, 5.95, -0.12), rot=(0, math.pi / 2, 0), color=w3.C_BRONZE)
-    w3.shackle(p4, (0.0, 6.28, -0.12), s=1.1)
+    gbeam(p4, "cast_bronze", (1.60, 2.25, -0.55), (1.42, 6.10, -0.15), 0.14, w3.C_BRONZE_DK)
+    ring_g(p4, "cast_bronze", 0.18, 0.34, 0.16, segs=12, at=(0.0, 5.95, -0.12), rot=(0, math.pi / 2, 0), color=w3.C_BRONZE)
+    w3.shackle(p4, (0.0, 6.28, -0.12), s=1.1, slot="cast_bronze")
     w3.finish_part_com(p4, parent=root)
 
     # Part_5: Spare lashed rope rack on starboard side
     p5 = Part("Part_5")
-    cbox(p5, "rope", (0.85, 0.20, 2.40), (1.98, 1.35, -1.55), w3.C_DECK, ch=0.02)
-    gbeam(p5, "rope", (1.88, 0.45, -2.45), (1.88, 1.35, -2.45), 0.14, w3.C_DECK_DK)
-    gbeam(p5, "rope", (1.88, 0.45, -0.65), (1.88, 1.35, -0.65), 0.14, w3.C_DECK_DK)
-    w3.rope_coil(p5, "rope", (1.98, 1.65, -1.85), r_major=0.38, r_tube=0.07, turns=3, axis="y", color=w3.C_ROPE_LT)
+    cbox(p5, "ash_beam", (0.85, 0.20, 2.40), (1.98, 1.35, -1.55), w3.C_DECK, ch=0.02)
+    gbeam(p5, "ash_spar", (1.88, 0.45, -2.45), (1.88, 1.35, -2.45), 0.14, w3.C_DECK_DK)
+    gbeam(p5, "ash_spar", (1.88, 0.45, -0.65), (1.88, 1.35, -0.65), 0.14, w3.C_DECK_DK)
+    w3.rope_coil(p5, "tarred_rope", (1.98, 1.65, -1.85), r_major=0.38, r_tube=0.07, turns=3, axis="y", color=w3.C_ROPE_LT)
     w3.finish_part_com(p5, parent=root)
 
     # Spin: spoked rope spool turning at the machine's foot (axle along +X)
     spin = Part("Spin")
     for sx in (-1.20, 1.20):
-        w3.spoked_wheel(spin, "rope", (sx, 1.15, 1.35), axis="x", r_out=1.08, rim_w=0.18, rim_d=0.14, spokes=6, hub_r=0.22, color=w3.C_DECK_LT, rim_col=w3.C_DECK_DK)
-    gcyl(spin, "rope", 0.64, 0.64, 2.25, segs=14, at=(0.0, 1.15, 1.35), rot=(0, math.pi / 2, 0), color=w3.C_ROPE)
-    w3.rope_coil(spin, "rope", (0.0, 1.15, 1.35), r_major=0.72, r_tube=0.085, turns=7, axis="x", color=w3.C_ROPE_LT)
+        w3.spoked_wheel(spin, "ash_beam", (sx, 1.15, 1.35), axis="x", r_out=1.08, rim_w=0.18, rim_d=0.14, spokes=6, hub_r=0.22, color=w3.C_DECK_LT, rim_col=w3.C_BRONZE, rim_slot="cast_bronze")
+    w3.rope_cyl_uv(spin, "tarred_rope", 0.64, 2.25, 14, (0.0, 1.15, 1.35), rot=(0, math.pi / 2, 0), color=w3.C_ROPE)
+    w3.rope_coil(spin, "tarred_rope", (0.0, 1.15, 1.35), r_major=0.72, r_tube=0.085, turns=7, axis="x", color=w3.C_ROPE_LT)
     w3.finish_pivot(spin, (0.0, 1.15, 1.35), parent=root)
 
     # Door: hinged hatch in front of chopping block (left vertical hinge at (-0.95, 1.20, 2.42), opens outward +Z)
     door = Part("Door")
-    cbox(door, "deck", (1.85, 1.75, 0.16), (0.0, 1.20, 2.42), w3.C_DECK_LT, ch=0.025)
+    cbox(door, "ash_planks", (1.85, 1.75, 0.16), (0.0, 1.20, 2.42), w3.C_DECK_LT, ch=0.025)
     for gy in (0.65, 1.75):
-        cbox(door, "deck", (1.76, 0.16, 0.22), (0.0, gy, 2.46), w3.C_DECK_DK, ch=0.015)
+        cbox(door, "cast_bronze", (1.76, 0.16, 0.22), (0.0, gy, 2.46), w3.C_BRONZE_DK, ch=0.015)
     w3.finish_pivot(door, (-0.95, 1.20, 2.42), parent=root)
 
     # Empties: Mouth & Smoke
@@ -149,19 +149,27 @@ def build_remains():
     base = Part("Base")
     # Damaged sled frame + chopping block
     for x in (-1.9, 0.0, 1.9):
-        cbox(base, "deck", (0.50, 0.28, 5.4), (x, 0.14, 0.0), w3.C_DECK_DK, ch=0.02)
-    cbox(base, "deck", (2.6, 1.35, 1.45), (0.0, 0.85, -0.55), w3.C_DECK_DK, ch=0.04)
+        cbox(base, "ash_planks", (0.50, 0.28, 5.4), (x, 0.14, 0.0), w3.C_DECK_DK, ch=0.02)
+    cbox(base, "ash_planks", (2.6, 1.20, 1.45), (0.0, 0.80, -0.55), w3.C_DECK_DK, ch=0.04)
     # Snapped gallows stumps
-    gbeam(base, "deck", (-1.65, 0.28, -0.55), (-1.58, 2.35, -0.50), 0.34, w3.C_DECK)
-    gbeam(base, "deck", (1.65, 0.28, -0.55), (1.72, 1.95, -0.68), 0.34, w3.C_DECK)
-    # Dropped jammed blade tilted deep into the chopping block
-    cbox(base, "deck", (2.75, 0.65, 0.16), (0.0, 1.55, -0.15), w3.C_BRONZE_DK, ch=0.02, rot=(0.08, -0.14, 0.0))
+    gbeam(base, "ash_spar", (-1.65, 0.28, -0.55), (-1.58, 2.35, -0.50), 0.34, w3.C_DECK)
+    gbeam(base, "ash_spar", (1.65, 0.28, -0.55), (1.72, 1.95, -0.68), 0.34, w3.C_DECK)
+    # Dropped bronze shear blade jammed UPRIGHT deep into the chopping block (reads sharply at 30 m!)
+    from mathutils import Matrix
+    blade_pts = [(-0.42, -0.85), (0.38, -0.95), (0.48, 0.95), (-0.30, 1.15)]
+    m_bl = common.mtx(g(-0.08, 1.85, -0.52), (0.0, 0.14, -0.18)) @ Matrix.Rotation(math.pi / 2, 4, "X")
+    base.prism("cast_bronze", blade_pts, 0.14, matrix=m_bl, color=w3.C_BRONZE)
+    gbeam(base, "cast_bronze", (-0.50, 1.05, -0.52), (-0.28, 2.90, -0.52), 0.075, w3.C_BRONZE_LT)
+    # Torn rag of striped canvas snagged across the top of the upright blade so it catches the eye at 30 m!
+    w3.canvas_sheet(base, "canvas", (-0.38, 2.48, -0.46), (1.35, 2.15, -0.95), (1.18, 2.72, -1.05), (-0.36, 2.92, -0.48),
+                    thick=0.07, sag=0.18, nx=5, nz=3, stripe_v=1, stripe_col=w3.C_STRIPE, sag_dir=(0, -1, 0))
     # Reel fallen flat on its side seated cleanly on the sled deck (+X)
-    ring_g(base, "deck", 0.32, 0.72, 0.14, segs=12, at=(1.65, 0.34, 1.35), color=w3.C_DECK_LT)
-    w3.rope_coil(base, "rope", (1.65, 0.44, 1.35), r_major=0.45, r_tube=0.075, turns=2, axis="y", color=w3.C_ROPE)
+    w3.spoked_wheel(base, "ash_beam", (1.65, 0.34, 1.35), axis="y", r_out=0.72, rim_w=0.14, rim_d=0.12, spokes=5, hub_r=0.18, color=w3.C_DECK_LT, rim_col=w3.C_BRONZE, rim_slot="cast_bronze")
+    w3.rope_coil(base, "tarred_rope", (1.65, 0.44, 1.35), r_major=0.45, r_tube=0.075, turns=2, axis="y", color=w3.C_ROPE)
     # Slack cut rope trailing off the block
-    w3.rope_poly(base, "rope", [(0.0, 1.55, -0.15), (-0.4, 0.70, 0.85), (-1.2, 0.26, 2.15)], r=0.09, segs=6, color=w3.C_ROPE_DK)
+    w3.rope_poly(base, "tarred_rope", [(0.0, 1.45, -0.15), (-0.4, 0.70, 0.85), (-1.2, 0.26, 2.15)], r=0.09, segs=6, color=w3.C_ROPE_DK)
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)
+    w3.empty_g("SmokeOut", (-0.15, 2.45, -0.55), parent=root)
     return root
 
 

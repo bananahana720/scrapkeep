@@ -42473,6 +42473,13 @@
    "path": "res://assets/models/world_one/head_gate_frame.glb",
    "class": "park_large",
    "ships": true,
+   "inside": [
+    [
+     1.5,
+     4.0,
+     0.0
+    ]
+   ],
    "loader": "src/world/trough.gd (World 1 Flume head gate frame)",
    "provenance": {
     "recipe": "tools/blender/world_one/head_gate.py",
@@ -43893,6 +43900,13 @@
    "path": "res://assets/models/world_one/trough_cradle.glb",
    "class": "park_large",
    "ships": true,
+   "inside": [
+    [
+     0.0,
+     3.0,
+     0.0
+    ]
+   ],
    "loader": "src/world/trough.gd (World 1 Flume trestle cradle)",
    "provenance": {
     "recipe": "tools/blender/world_one/trough_cradle.py",
@@ -44129,14 +44143,14 @@
    "loader": "src/world/enemy_camp_bodies.gd (World 3 anchor_crew mooring capstan)",
    "provenance": {
     "recipe": "tools/blender/world_three/camp_anchor_crew.py",
-    "note": "Octagonal mooring capstan with Base (deck+rope), Part_1..Part_5 (4 long brake levers), hinged locker Door (+Y), waisted capstan drum Spin (+Y), Lamp, and Mouth/Smoke empties."
+    "note": "Octagonal mooring capstan with Base, Part_1..Part_5 (4 long ash brake levers), hinged locker Door (+Y), waisted capstan drum Spin (+Y), Lamp, and Mouth/Smoke empties."
    },
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 10
+    "draws": 19
    },
-   "exception_why": "Destructible World 3 camp machine with 5 flying parts, hinged door, spinning capstan, lamp, and 2-material static base (10 draws total)."
+   "exception_why": "Destructible World 3 camp machine using separate wood-grain (ash_spar/ash_beam/ash_planks), cast_bronze, tarred_rope, and canvas surfaces (19 draws total)."
   },
   {
    "id": "camp_anchor_crew_remains",
@@ -44146,8 +44160,14 @@
    "loader": "src/world/enemy_camp_bodies.gd (World 3 anchor_crew remains)",
    "provenance": {
     "recipe": "tools/blender/world_three/camp_anchor_crew.py",
-    "note": "Damaged capstan drum stump, four bent brake levers flat on deck, and slack hawser."
-   }
+    "note": "Damaged capstan drum stump, three bent levers flat, one bent lever angled upright with bronze tip and striped rag, slack hawser, and SmokeOut empty."
+   },
+   "exception": {
+    "tris": 2500,
+    "verts": 4600,
+    "draws": 6
+   },
+   "exception_why": "Wreck uses distinct ash_spar, ash_beam, ash_planks, cast_bronze, canvas rag, and tarred_rope surfaces (6 draws)."
   },
   {
    "id": "camp_ballast_heavy",
@@ -44157,14 +44177,14 @@
    "loader": "src/world/enemy_camp_bodies.gd (World 3 ballast_heavy ballast crane)",
    "provenance": {
     "recipe": "tools/blender/world_three/camp_ballast_heavy.py",
-    "note": "Braced jib crane with Base (deck+rope), Part_1..Part_5 (twin hanging stone baskets), top-hinged Door (+X), spoked bronze hoist wheel Spin (+X), Lamp, and Mouth/Smoke empties."
+    "note": "Braced jib crane with Base, Part_1..Part_5 (twin hanging stone baskets), top-hinged Door (+X), spoked bronze hoist wheel Spin (+X), Lamp, and Mouth/Smoke empties."
    },
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 10
+    "draws": 24
    },
-   "exception_why": "Destructible World 3 camp machine with 5 flying parts, hinged door, spinning hoist wheel, lamp, and 2-material static base (10 draws total)."
+   "exception_why": "Destructible World 3 camp machine using separate wood-grain (ash_spar/ash_beam/ash_planks), cast_bronze, tarred_rope, and canvas surfaces (24 draws total)."
   },
   {
    "id": "camp_ballast_heavy_remains",
@@ -44174,8 +44194,14 @@
    "loader": "src/world/enemy_camp_bodies.gd (World 3 ballast_heavy remains)",
    "provenance": {
     "recipe": "tools/blender/world_three/camp_ballast_heavy.py",
-    "note": "Jib dropped forward as a 3.4 m wide ramp (y=0.0 at +Z to y=1.55 at -Z), tipped stone basket beside ramp, and RampLow/RampHigh empties."
-   }
+    "note": "Jib dropped forward as a 3.4 m wide ash-plank ramp (y=0.0 at +Z to y=1.55 at -Z), tipped stone basket beside ramp, RampLow/RampHigh and SmokeOut empties."
+   },
+   "exception": {
+    "tris": 2500,
+    "verts": 4600,
+    "draws": 6
+   },
+   "exception_why": "Wreck uses distinct ash_planks ramp, ash_beam curbs, ash_spar slats, cast_bronze hoops, canvas stone mound, and tarred_rope cable (6 draws)."
   },
   {
    "id": "camp_gap_net",
@@ -44185,14 +44211,14 @@
    "loader": "src/world/enemy_camp_bodies.gd (World 3 gap_net net loom)",
    "provenance": {
     "recipe": "tools/blender/world_three/camp_gap_net.py",
-    "note": "Two-tower gap-net loom with Base (deck+rope), Part_1..Part_5 (half-woven net curtain + toothed comb), side-hinged Door (+Y), spoked bronze crank wheel Spin (+X), Lamp, and Mouth/Smoke empties."
+    "note": "Two-tower gap-net loom with Base, Part_1 (woven net curtain), Part_2 (wooden toothed comb), Part_3..5, side-hinged Door (+Y), spoked bronze crank wheel Spin (+X), Lamp, and Mouth/Smoke empties."
    },
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 10
+    "draws": 17
    },
-   "exception_why": "Destructible World 3 camp machine with 5 flying parts, hinged door, spinning crank wheel, lamp, and 2-material static base (10 draws total)."
+   "exception_why": "Destructible World 3 camp machine using separate wood-grain (ash_spar/ash_beam/ash_planks), cast_bronze, tarred_rope, woven net, and canvas surfaces (17 draws total)."
   },
   {
    "id": "camp_gap_net_remains",
@@ -44202,8 +44228,14 @@
    "loader": "src/world/enemy_camp_bodies.gd (World 3 gap_net remains)",
    "provenance": {
     "recipe": "tools/blender/world_three/camp_gap_net.py",
-    "note": "Two battered loom posts wide apart with slack thread draped aside so the ball rolls straight through the middle."
-   }
+    "note": "Two battered loom posts wide apart with slack thread draped aside so the ball rolls straight through the middle, plus SmokeOut empty."
+   },
+   "exception": {
+    "tris": 2500,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Wreck uses distinct ash_planks pads, ash_spar posts, and tarred_rope snapped threads (3 draws)."
   },
   {
    "id": "camp_kite_drone",
@@ -44213,14 +44245,14 @@
    "loader": "src/world/enemy_camp_bodies.gd (World 3 kite_drone kite winch)",
    "provenance": {
     "recipe": "tools/blender/world_three/camp_kite_drone.py",
-    "note": "Wide A-frame drum winch with Base (deck+rope), Part_1..Part_5, top-hinged Door (+X), spinning kite drum Spin (+X), Lamp, and Mouth/Smoke empties."
+    "note": "Wide A-frame drum winch with Base, Part_1..Part_5, top-hinged Door (+X), spinning kite drum Spin (+X), Lamp, and Mouth/Smoke empties."
    },
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 10
+    "draws": 20
    },
-   "exception_why": "Destructible World 3 camp machine with 5 flying parts, hinged door, spinning drum, lamp, and 2-material static base (10 draws total)."
+   "exception_why": "Destructible World 3 camp machine using separate wood-grain (ash_spar/ash_beam/ash_planks), cast_bronze, tarred_rope, and canvas surfaces (20 draws total)."
   },
   {
    "id": "camp_kite_drone_remains",
@@ -44230,8 +44262,14 @@
    "loader": "src/world/enemy_camp_bodies.gd (World 3 kite_drone remains)",
    "provenance": {
     "recipe": "tools/blender/world_three/camp_kite_drone.py",
-    "note": "Bare wooden winch drum on low skids, snapped fairlead stub, and loose unspooled kite line."
-   }
+    "note": "Bare wooden winch drum on low skids, snapped fairlead stub, waving loose kite line (LineWave node) with torn pennant rag, and SmokeOut empty."
+   },
+   "exception": {
+    "tris": 2500,
+    "verts": 4600,
+    "draws": 7
+   },
+   "exception_why": "Wreck uses distinct ash_spar, ash_beam, ash_planks, cast_bronze, tarred_rope, and separate LineWave waving line + canvas rag (7 draws)."
   },
   {
    "id": "camp_line_cutter",
@@ -44246,9 +44284,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 10
+    "draws": 22
    },
-   "exception_why": "Destructible World 3 camp machine with 5 flying parts, hinged door, spinning spool, lamp, and 2-material static base (10 draws total)."
+   "exception_why": "Destructible World 3 camp machine with 5 flying parts, hinged door, spinning spool, lamp, and separate wood-grain (ash_spar/ash_beam/ash_planks), cast_bronze, tarred_rope, and canvas surfaces (22 draws total)."
   },
   {
    "id": "camp_line_cutter_remains",
@@ -44258,8 +44296,14 @@
    "loader": "src/world/enemy_camp_bodies.gd (World 3 line_cutter remains)",
    "provenance": {
     "recipe": "tools/blender/world_three/camp_line_cutter.py",
-    "note": "Snapped gallows stumps, chopping block, dropped jammed blade, reel lying flat on its side, and slack cut rope."
-   }
+    "note": "Snapped gallows stumps, chopping block, upright jammed bronze blade with striped canvas rag, fallen reel, cut rope, and SmokeOut empty."
+   },
+   "exception": {
+    "tris": 2500,
+    "verts": 4600,
+    "draws": 6
+   },
+   "exception_why": "Wreck uses distinct ash_spar, ash_beam, ash_planks, cast_bronze, canvas rag, and tarred_rope surfaces (6 draws)."
   },
   {
    "id": "anchor_crew_clips",
@@ -44395,9 +44439,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 8
+    "draws": 13
    },
-   "exception_why": "Base (3 mats), Spin wheel (1 mat bronze), and 4 separate breakable housing quadrants (4 draws canvas) = 8 draws."
+   "exception_why": "Base (4 mats), Spin wheel (1 mat cast_bronze), and 4 separate breakable housing quadrants (canvas + cast_bronze bracket = 8 draws) = 13 draws."
   },
   {
    "id": "hd_bullwheel_lod1",
@@ -44412,9 +44456,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 8
+    "draws": 13
    },
-   "exception_why": "Base (3 mats), Spin wheel (1 mat bronze), and 4 separate breakable housing quadrants (4 draws canvas) = 8 draws."
+   "exception_why": "Base (4 mats), Spin wheel (1 mat cast_bronze), and 4 separate breakable housing quadrants (canvas + cast_bronze bracket = 8 draws) = 13 draws."
   },
   {
    "id": "hd_canvas_apron",
@@ -44497,9 +44541,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 4
+    "draws": 6
    },
-   "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze)."
+   "exception_why": "Uses ash_spar, ash_beam, ash_planks, canvas, cast_bronze, and tarred_rope (6 draws)."
   },
   {
    "id": "hd_canvas_end_lod1",
@@ -44514,9 +44558,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 4
+    "draws": 6
    },
-   "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze)."
+   "exception_why": "Uses ash_spar, ash_beam, ash_planks, canvas, cast_bronze, and tarred_rope (6 draws)."
   },
   {
    "id": "hd_cradle",
@@ -44531,9 +44575,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 6
+    "draws": 8
    },
-   "exception_why": "Separate Base (4 mats), moving Arm (1 mat bronze), and Lamp (1 mat lamp) = 6 draws."
+   "exception_why": "Separate Base (6 mats: ash_spar/ash_beam/ash_planks/canvas/cast_bronze/tarred_rope), moving Arm (1 mat cast_bronze), and Lamp (1 mat lamp) = 8 draws."
   },
   {
    "id": "hd_cradle_lod1",
@@ -44548,9 +44592,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 6
+    "draws": 8
    },
-   "exception_why": "Separate Base (4 mats), moving Arm (1 mat bronze), and Lamp (1 mat lamp) = 6 draws."
+   "exception_why": "Separate Base (6 mats: ash_spar/ash_beam/ash_planks/canvas/cast_bronze/tarred_rope), moving Arm (1 mat cast_bronze), and Lamp (1 mat lamp) = 8 draws."
   },
   {
    "id": "hd_deck_edge",
@@ -44599,9 +44643,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 4
+    "draws": 7
    },
-   "exception_why": "Uses canvas, deck, rope, and emissive Lamp slots (4 draws)."
+   "exception_why": "Uses ash_spar, ash_beam, ash_planks, canvas, cast_bronze, tarred_rope, and emissive Lamp slots (7 draws)."
   },
   {
    "id": "hd_mast_lod1",
@@ -44616,9 +44660,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 4
+    "draws": 7
    },
-   "exception_why": "Uses canvas, deck, rope, and emissive Lamp slots (4 draws)."
+   "exception_why": "Uses ash_spar, ash_beam, ash_planks, canvas, cast_bronze, tarred_rope, and emissive Lamp slots (7 draws)."
   },
   {
    "id": "hd_needle",
@@ -44667,9 +44711,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 4
+    "draws": 7
    },
-   "exception_why": "Base (3 mats: deck, bronze, canvas) + separate Threads node (1 draw canvas) = 4 draws."
+   "exception_why": "Base (5 mats: ash_spar/ash_beam/ash_planks/cast_bronze/canvas) + separate Threads node (canvas + ash_beam lease rods) = 7 draws."
   },
   {
    "id": "hd_warp_frame_lod1",
@@ -44684,9 +44728,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 4
+    "draws": 7
    },
-   "exception_why": "Base (3 mats: deck, bronze, canvas) + separate Threads node (1 draw canvas) = 4 draws."
+   "exception_why": "Base (5 mats: ash_spar/ash_beam/ash_planks/cast_bronze/canvas) + separate Threads node (canvas + ash_beam lease rods) = 7 draws."
   },
   {
    "id": "camp_burrower",
@@ -44700,10 +44744,10 @@
    },
    "exception": {
     "tris": 16000,
-    "verts": 48000,
-    "draws": 10
+    "verts": 32000,
+    "draws": 12
    },
-   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged door, spinning helical screw, lamp, and 2-material static base (10 draws total)."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "camp_burrower_remains",
@@ -44714,7 +44758,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/camp_burrower.py",
     "note": "Trough lying as a plain 3.4 m wide slope (y=0.0 at front +Z to y=1.5 at back -Z), snapped screw beside it, trestle stubs, and RampLow/RampHigh empties."
-   }
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "camp_drill_crew",
@@ -44728,10 +44778,10 @@
    },
    "exception": {
     "tris": 16000,
-    "verts": 48000,
-    "draws": 10
+    "verts": 32000,
+    "draws": 11
    },
-   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged front plate, spinning drill bit, twin lamps, and 2-material static base (10 draws total)."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "camp_drill_crew_remains",
@@ -44756,10 +44806,10 @@
    },
    "exception": {
     "tris": 16000,
-    "verts": 48000,
-    "draws": 10
+    "verts": 32000,
+    "draws": 13
    },
-   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged counter flap, spinning gable fan, lit cap-lamps, and 2-material static base (10 draws total)."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "camp_lamp_swarm_remains",
@@ -44784,10 +44834,10 @@
    },
    "exception": {
     "tris": 16000,
-    "verts": 48000,
-    "draws": 10
+    "verts": 32000,
+    "draws": 11
    },
-   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged moving jaw plate, spinning 3 m flywheel, lamp, and 2-material static base (10 draws total)."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "camp_pit_jaw_remains",
@@ -44812,10 +44862,10 @@
    },
    "exception": {
     "tris": 16000,
-    "verts": 48000,
-    "draws": 10
+    "verts": 32000,
+    "draws": 14
    },
-   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged gate, spinning saw blade, lamp, and 2-material static base (10 draws total)."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "camp_prop_crew_log",
@@ -44837,7 +44887,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/camp_prop_crew.py",
     "note": "Collapsed saw bench, bent stopped blade, snapped hood, stakes, and chain heap."
-   }
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "burrower_clips",
@@ -44957,8 +45013,14 @@
    "loader": "src/world/pit_props.gd (World 2 Pit drop deck prop)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_drop_deck.py",
-    "note": "0.6 x 0.6 x 6.0 m square timber mine prop with iron shoe, cap, straps, and brace ears (2 draws)."
-   }
+    "note": "0.6 x 0.6 x 6.0 m square timber mine prop with iron shoe, cap, straps, and brace ears (3 draws)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws alongside steel hardware so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_deck_prop_snapped",
@@ -44969,7 +45031,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/pit_drop_deck.py",
     "note": "Splintered lower stump with fallen upper broken shaft beside it (2 draws)."
-   }
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_drop_deck",
@@ -44987,6 +45055,23 @@
    "path": "res://assets/models/world_two/pit_hoist_house.glb",
    "class": "park_large",
    "ships": true,
+   "inside": [
+    [
+     0.0,
+     2.2,
+     8.5
+    ],
+    [
+     14.0,
+     2.5,
+     0.0
+    ],
+    [
+     -14.0,
+     2.5,
+     0.0
+    ]
+   ],
    "loader": "src/world/pit_props.gd (World 2 Pit open hoist winding house)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_hoist_house.py",
@@ -44995,9 +45080,9 @@
    "exception": {
     "tris": 8000,
     "verts": 16000,
-    "draws": 4
+    "draws": 6
    },
-   "exception_why": "Four distinct nodes/materials: BrickWalls (brick_infill), TimberFrame (timber), RoofSteel (quarry_iron), and turning 9 m Drum."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_hoist_house_detail1",
@@ -45026,6 +45111,13 @@
    "path": "res://assets/models/world_two/pit_kest_cage.glb",
    "class": "park_large",
    "ships": true,
+   "inside": [
+    [
+     0.0,
+     2.2,
+     0.0
+    ]
+   ],
    "loader": "src/world/pit_props.gd (World 2 Pit Kest hoist cage)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_kest_rig.py",
@@ -45034,9 +45126,9 @@
    "exception": {
     "tris": 4000,
     "verts": 8000,
-    "draws": 4
+    "draws": 5
    },
-   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate hinged Door and emissive Lamp nodes (4 draws total)."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_kest_sheave",
@@ -45054,6 +45146,13 @@
    "path": "res://assets/models/world_two/pit_kest_skip.glb",
    "class": "park_large",
    "ships": true,
+   "inside": [
+    [
+     0.0,
+     2.0,
+     0.0
+    ]
+   ],
    "loader": "src/world/pit_props.gd (World 2 Pit Kest counterweight skip)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_kest_rig.py",
@@ -45062,9 +45161,9 @@
    "exception": {
     "tris": 4000,
     "verts": 8000,
-    "draws": 3
+    "draws": 4
    },
-   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate Floor node (3 draws total) required by brief."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_lamp_rack",
@@ -45079,9 +45178,9 @@
    "exception": {
     "tris": 8000,
     "verts": 24000,
-    "draws": 3
+    "draws": 4
    },
-   "exception_why": "Drop-edge beacon with timber, steel, and emissive lamp slots (3 draws total)."
+   "exception_why": "Drop-edge beacon with separate timber_post, timber_beam, steel, and emissive lamp slots so L36 grain direction matches every timber axis (4 draws total)."
   },
   {
    "id": "pit_lamp_rack_broken",
@@ -45092,7 +45191,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/pit_lamp_rack.py",
     "note": "Snapped leaning stump with fallen dark crossarm lamp head beside it (2 draws)."
-   }
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_log_rick",
@@ -45102,8 +45207,14 @@
    "loader": "src/world/pit_props.gd (World 2 Pit log rick)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_log_rick.py",
-    "note": "5 stacked logs (matching camp_prop_crew_log 0.55 x 3.6 m along X) between two pairs of chained stakes (2 draws)."
-   }
+    "note": "5 stacked logs (matching camp_prop_crew_log 0.55 x 3.6 m along X) between two pairs of chained stakes (4 draws)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 4
+   },
+   "exception_why": "Separate timber_post (vertical stakes), timber_beam (horizontal skids/logs), and timber_strut draws alongside steel chain so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_log_rick_broken",
@@ -45114,7 +45225,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/pit_log_rick.py",
     "note": "Splayed broken stakes on skids with snapped chain resting on ground (2 draws)."
-   }
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_ore_bin",
@@ -45129,9 +45246,9 @@
    "exception": {
     "tris": 8000,
     "verts": 24000,
-    "draws": 4
+    "draws": 6
    },
-   "exception_why": "Destructible ore bin with 3-material static base (timber+steel+rock) and separate hinged steel Gate node (4 draws total)."
+   "exception_why": "Destructible ore bin with separate timber_post, timber_beam, timber_strut, steel, and rock slots plus separate hinged steel Gate node (6 draws total)."
   },
   {
    "id": "pit_ore_bin_empty",
@@ -45142,7 +45259,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/pit_ore_bin.py",
     "note": "Emptied ore bin frame with gate lifted open (508 tris, 2 draws)."
-   }
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_ore_cart",
@@ -45235,8 +45358,14 @@
    "loader": "src/world/pit_props.gd (World 2 Pit shored rock brow)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_shored_brow.py",
-    "note": "20 x 8 x 5 m rock overhang held up by eight square timber props with wedges and iron straps (3 draws)."
-   }
+    "note": "20 x 8 x 5 m rock overhang held up by eight square timber props with wedges and iron straps (5 draws)."
+   },
+   "exception": {
+    "tris": 8000,
+    "verts": 24000,
+    "draws": 5
+   },
+   "exception_why": "Separate timber_post, timber_beam, timber_strut, rock, and steel draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_shored_brow_fallen",
@@ -45334,9 +45463,9 @@
    "exception": {
     "tris": 2000,
     "verts": 4600,
-    "draws": 3
+    "draws": 4
    },
-   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate emissive Lamp glass node (3 draws total) so game code can toggle the light."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_lamp_post_false",
@@ -45351,9 +45480,9 @@
    "exception": {
     "tris": 2000,
     "verts": 4600,
-    "draws": 3
+    "draws": 4
    },
-   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate emissive Lamp glass node (3 draws total) so game code can toggle the light."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_lamp_post_stump",
@@ -45364,7 +45493,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/sink_lamp_post.py",
     "note": "Bent snapped stump and fallen dead upper shaft with dark reflector dome."
-   }
+   },
+   "exception": {
+    "tris": 1200,
+    "verts": 2400,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_plank_dam",
@@ -45379,9 +45514,9 @@
    "exception": {
     "tris": 2000,
     "verts": 4000,
-    "draws": 6
+    "draws": 8
    },
-   "exception_why": "Base frame uses timber + quarry_iron (2 draws) plus four separate removable Plank_1..Plank_4 nodes (6 draws total)."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_roof_rim",
@@ -45431,7 +45566,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/sink_room_timber.py",
     "note": "1.2 x 18 x 1.2 m squared timber roof prop with lighter iron straps, yellow band, foot/cap shoes and wedges. Origin ground center."
-   }
+   },
+   "exception": {
+    "tris": 2600,
+    "verts": 5200,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_room_timber_snap",
@@ -45442,7 +45583,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/sink_room_timber.py",
     "note": "Two separate nodes: BotHalf (origin 0,0,0) and TopHalf (origin 0,18,0) with long pale splinters meeting at ~9 m."
-   }
+   },
+   "exception": {
+    "tris": 1800,
+    "verts": 3600,
+    "draws": 4
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_shoring_set",
@@ -45453,7 +45600,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/sink_shoring_set.py",
     "note": "8.0 x 7.0 x 1.0 m square timber tunnel frame with knee braces, iron gussets, and lagging boards. Origin ground center."
-   }
+   },
+   "exception": {
+    "tris": 2200,
+    "verts": 4400,
+    "draws": 4
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_shoring_set_collapsed",
@@ -45464,13 +45617,31 @@
    "provenance": {
     "recipe": "tools/blender/world_two/sink_shoring_set.py",
     "note": "Splayed broken legs, V-dropped cracked cap beam, and fallen lagging planks. Origin ground center."
-   }
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_tube_mouth",
    "path": "res://assets/models/world_two/sink_tube_mouth.glb",
    "class": "park_large",
    "ships": true,
+   "inside": [
+    [
+     0.0,
+     0.0,
+     -5.0
+    ],
+    [
+     0.0,
+     3.0,
+     -18.0
+    ]
+   ],
    "loader": "src/world/water_tube.gd (World 2 Sinkhole flared stone tube mouth)",
    "provenance": {
     "recipe": "tools/blender/world_two/sink_tube.py",
@@ -46463,6 +46634,308 @@
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
     "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
+   }
+  },
+  {
+   "id": "w2_basalt_columns_albedo.png",
+   "path": "res://assets/textures/pbr/w2_basalt_columns_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[basalt_columns]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable fluted vertical basalt columns albedo (zero level courses)."
+   }
+  },
+  {
+   "id": "w2_basalt_columns_normal.png",
+   "path": "res://assets/textures/pbr/w2_basalt_columns_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[basalt_columns]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable normal map for fluted vertical basalt columns."
+   }
+  },
+  {
+   "id": "w2_basalt_columns_roughness.png",
+   "path": "res://assets/textures/pbr/w2_basalt_columns_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[basalt_columns]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable roughness map for fluted vertical basalt columns."
+   }
+  },
+  {
+   "id": "w2_basalt_hex_albedo.png",
+   "path": "res://assets/textures/pbr/w2_basalt_hex_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[basalt_hex]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable 6-sided basalt column ends albedo (varied depth)."
+   }
+  },
+  {
+   "id": "w2_basalt_hex_normal.png",
+   "path": "res://assets/textures/pbr/w2_basalt_hex_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[basalt_hex]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable normal map for 6-sided basalt column ends."
+   }
+  },
+  {
+   "id": "w2_basalt_hex_roughness.png",
+   "path": "res://assets/textures/pbr/w2_basalt_hex_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[basalt_hex]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable roughness map for 6-sided basalt column ends."
+   }
+  },
+  {
+   "id": "w2_timber_beam_albedo.png",
+   "path": "res://assets/textures/pbr/w2_timber_beam_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable squared timber log albedo with horizontal grain."
+   }
+  },
+  {
+   "id": "w2_timber_beam_normal.png",
+   "path": "res://assets/textures/pbr/w2_timber_beam_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable normal map for horizontal timber beams."
+   }
+  },
+  {
+   "id": "w2_timber_beam_roughness.png",
+   "path": "res://assets/textures/pbr/w2_timber_beam_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable roughness map for horizontal timber beams."
+   }
+  },
+  {
+   "id": "w2_timber_post_albedo.png",
+   "path": "res://assets/textures/pbr/w2_timber_post_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable squared timber log albedo with vertical grain."
+   }
+  },
+  {
+   "id": "w2_timber_post_normal.png",
+   "path": "res://assets/textures/pbr/w2_timber_post_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable normal map for vertical timber posts."
+   }
+  },
+  {
+   "id": "w2_timber_post_roughness.png",
+   "path": "res://assets/textures/pbr/w2_timber_post_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable roughness map for vertical timber posts."
+   }
+  },
+  {
+   "id": "w3_ash_beam_albedo.png",
+   "path": "res://assets/textures/pbr/w3_ash_beam_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd (ash_beam level pale ash wood)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "u",
+    "note": "Pale silvery ash beam/lever texture, straight grain strictly level along U, no plank joints, no metal."
+   }
+  },
+  {
+   "id": "w3_ash_beam_normal.png",
+   "path": "res://assets/textures/pbr/w3_ash_beam_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd (ash_beam tangent-space normal)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "u"
+   }
+  },
+  {
+   "id": "w3_ash_beam_roughness.png",
+   "path": "res://assets/textures/pbr/w3_ash_beam_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd (ash_beam roughness)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "u"
+   }
+  },
+  {
+   "id": "w3_ash_planks_albedo.png",
+   "path": "res://assets/textures/pbr/w3_ash_planks_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd + src/presentation/highdraft_finishes.gd (weathered pale ash deck planks)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "u",
+    "note": "Six weathered pale ash deck planks side by side along U, tarred seams, wooden pegs, footworn middle."
+   }
+  },
+  {
+   "id": "w3_ash_planks_normal.png",
+   "path": "res://assets/textures/pbr/w3_ash_planks_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd + src/presentation/highdraft_finishes.gd (ash_planks tangent-space normal)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "u"
+   }
+  },
+  {
+   "id": "w3_ash_planks_roughness.png",
+   "path": "res://assets/textures/pbr/w3_ash_planks_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd + src/presentation/highdraft_finishes.gd (ash_planks roughness)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "u"
+   }
+  },
+  {
+   "id": "w3_ash_spar_albedo.png",
+   "path": "res://assets/textures/pbr/w3_ash_spar_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd (ash_spar upright pale ash wood)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "v",
+    "note": "Pale silvery ash post/mast texture, straight grain strictly upright along V, no plank joints, no metal."
+   }
+  },
+  {
+   "id": "w3_ash_spar_normal.png",
+   "path": "res://assets/textures/pbr/w3_ash_spar_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd (ash_spar tangent-space normal)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "v"
+   }
+  },
+  {
+   "id": "w3_ash_spar_roughness.png",
+   "path": "res://assets/textures/pbr/w3_ash_spar_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd (ash_spar roughness)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "v"
+   }
+  },
+  {
+   "id": "w3_cast_bronze_albedo.png",
+   "path": "res://assets/textures/pbr/w3_cast_bronze_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd (cast_bronze hammered bronze)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "none",
+    "note": "Plain cast hammered bronze, soft overlapping peen marks, subtle green patina in lows, bright worn highs. No panels or rivets."
+   }
+  },
+  {
+   "id": "w3_cast_bronze_normal.png",
+   "path": "res://assets/textures/pbr/w3_cast_bronze_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd (cast_bronze tangent-space normal)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "none"
+   }
+  },
+  {
+   "id": "w3_cast_bronze_roughness.png",
+   "path": "res://assets/textures/pbr/w3_cast_bronze_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd (cast_bronze roughness)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "none"
+   }
+  },
+  {
+   "id": "w3_tarred_rope_albedo.png",
+   "path": "res://assets/textures/pbr/w3_tarred_rope_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd (tarred_rope laid hemp rope)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "v",
+    "note": "Single thick 3-strand laid rope along V, near black tarred valleys with brown hemp strands."
+   }
+  },
+  {
+   "id": "w3_tarred_rope_normal.png",
+   "path": "res://assets/textures/pbr/w3_tarred_rope_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd (tarred_rope tangent-space normal)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "v"
+   }
+  },
+  {
+   "id": "w3_tarred_rope_roughness.png",
+   "path": "res://assets/textures/pbr/w3_tarred_rope_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/camp_surfaces.gd (tarred_rope roughness)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "v"
    }
   },
   {
@@ -48972,8 +49445,35 @@
   "w1_window_glass_albedo.png",
   "w1_window_glass_normal.png",
   "w1_window_glass_roughness.png",
+  "w2_basalt_columns_albedo.png",
+  "w2_basalt_columns_normal.png",
+  "w2_basalt_columns_roughness.png",
+  "w2_basalt_hex_albedo.png",
+  "w2_basalt_hex_normal.png",
+  "w2_basalt_hex_roughness.png",
   "w2_dig_bore_thumper",
+  "w2_timber_beam_albedo.png",
+  "w2_timber_beam_normal.png",
+  "w2_timber_beam_roughness.png",
+  "w2_timber_post_albedo.png",
+  "w2_timber_post_normal.png",
+  "w2_timber_post_roughness.png",
+  "w3_ash_beam_albedo.png",
+  "w3_ash_beam_normal.png",
+  "w3_ash_beam_roughness.png",
+  "w3_ash_planks_albedo.png",
+  "w3_ash_planks_normal.png",
+  "w3_ash_planks_roughness.png",
+  "w3_ash_spar_albedo.png",
+  "w3_ash_spar_normal.png",
+  "w3_ash_spar_roughness.png",
+  "w3_cast_bronze_albedo.png",
+  "w3_cast_bronze_normal.png",
+  "w3_cast_bronze_roughness.png",
   "w3_highdraft_wind_pylon",
+  "w3_tarred_rope_albedo.png",
+  "w3_tarred_rope_normal.png",
+  "w3_tarred_rope_roughness.png",
   "warden_mantle_brood",
   "warden_mantle_brood_MantleStripes025m.png",
   "warden_mantle_choir",

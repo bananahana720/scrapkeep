@@ -226,6 +226,10 @@ static func _finish_surfaces(cut: Node3D) -> void:
 			stone.shader = preload("res://src/presentation/rim_vault.gdshader")
 			stone.set_shader_parameter("stone", rock.get_shader_parameter("rock"))
 			view.material_override = stone
+			view.position.y += 28.0
+		elif view.name == &"SandstoneRoof":
+			view.material_override = rock
+			view.position.y += 18.0
 		elif String(view.name).begins_with("Sandstone"):
 			view.material_override = rock
 		elif view.name == &"OreSkip":

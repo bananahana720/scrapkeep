@@ -413,10 +413,14 @@ func _ground_beds(scenery: Node3D, stage_root: Node3D) -> void:
 
 
 const NB3_W2_PBR := {
-	"moab_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 6.0, "normal": 0.85, "rough": 0.92, "metal": 0.0, "tint": Color(1.16, 1.12, 1.06), "world": true},
-	"copper_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 5.0, "normal": 0.92, "rough": 0.86, "metal": 0.04, "tint": Color(1.14, 1.12, 1.08), "world": true},
+	"moab_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 17.0, "normal": 0.85, "rough": 0.92, "metal": 0.0, "tint": Color(1.16, 1.12, 1.06), "world": true},
+	"copper_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 17.0, "normal": 0.92, "rough": 0.86, "metal": 0.04, "tint": Color(1.14, 1.12, 1.08), "world": true},
 	"basalt_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 4.5, "normal": 0.96, "rough": 0.90, "metal": 0.02, "tint": Color(1.10, 1.12, 1.16), "world": true},
-	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(1.12, 1.08, 1.04), "world": false},
+	"basalt_columns": {"prefix": "w2_basalt_columns", "tile": 5.2, "normal": 1.05, "rough": 0.88, "metal": 0.02, "tint": Color(1.06, 1.08, 1.10), "world": true},
+	"basalt_hex": {"prefix": "w2_basalt_hex", "tile": 4.4, "normal": 1.08, "rough": 0.86, "metal": 0.02, "tint": Color(1.08, 1.08, 1.10), "world": true},
+	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(1.12, 1.08, 1.04), "world": false, "grain": "plank"},
+	"timber_post": {"prefix": "w2_timber_post", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "vertical"},
+	"timber_beam": {"prefix": "w2_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "horizontal"},
 	"quarry_iron": {"prefix": "nb3_w2_quarry_iron", "tile": 2.2, "normal": 0.90, "rough": 0.84, "metal": 0.42, "tint": Color(1.06, 1.05, 1.04), "world": false},
 }
 
@@ -894,6 +898,7 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 			[Vector2(175.0, -162.0), Vector2(155.0, -85.0), Vector2(128.0, 15.0), Vector2(96.0, 120.0),
 				Vector2(56.0, 205.0), Vector2(18.0, 250.0)],
 		])
+		_build_pit_waylamps(_scenery, sites)
 	elif landmark_kind == "sinkhole":
 		_place_malpais_basalt(sites)
 		_build_skylight_shafts(_scenery, sites)
@@ -904,6 +909,155 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 			[Vector2(-10.0, 18.0), Vector2(-58.0, 95.0), Vector2(-12.0, 148.0), Vector2(62.0, 196.0),
 				Vector2(44.0, 272.0), Vector2(12.0, 310.0)],
 		])
+
+
+# Pairs of warm steady lamps and pale worn stone strips mark every straight-fall lip;
+# one red lamp crowns the headframe so the whole line reads as one picture from start.
+func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
+	var lips: Array[Vector3] = []
+	for row: Dictionary in sites.map.park.get("park_rows", []):
+		var id := String(row.get("id", ""))
+		if id.begins_with("fall_hill_") and id.ends_with("_a"):
+			var cx := float(row.at[0])
+			var lip_z := float(row.at[1]) - float(row.size[2]) * 0.5
+			lips.append(Vector3(cx, sites.height(Vector2(cx, lip_z)), lip_z))
+	if not lips.is_empty():
+		var post_mesh := CylinderMesh.new()
+		post_mesh.top_radius = 0.22
+		post_mesh.bottom_radius = 0.34
+		post_mesh.height = 5.6
+		post_mesh.radial_segments = 8
+		var iron := StandardMaterial3D.new()
+		iron.albedo_color = Color("3a312c")
+		iron.metallic = 0.55
+		iron.roughness = 0.65
+
+		var bulb_mesh := SphereMesh.new()
+		bulb_mesh.radius = 0.58
+		bulb_mesh.height = 1.16
+		bulb_mesh.radial_segments = 12
+		bulb_mesh.rings = 8
+		var warm_core := StandardMaterial3D.new()
+		warm_core.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		warm_core.albedo_color = Color(1.0, 0.86, 0.56)
+
+		var halo_shader := Shader.new()
+		halo_shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, fog_disabled;
+uniform vec3 glow_color : source_color = vec3(1.0, 0.65, 0.22);
+uniform float intensity = 0.85;
+uniform float sharpness = 3.2;
+void fragment() {
+	float d = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float f = pow(d, sharpness);
+	ALBEDO = glow_color * f * intensity;
+	ALPHA = f;
+}
+"""
+		var halo_mesh := SphereMesh.new()
+		halo_mesh.radius = 2.6
+		halo_mesh.height = 5.2
+		halo_mesh.radial_segments = 12
+		halo_mesh.rings = 8
+		var warm_halo := ShaderMaterial.new()
+		warm_halo.shader = halo_shader
+		warm_halo.set_shader_parameter("glow_color", Color(1.0, 0.64, 0.20))
+		warm_halo.set_shader_parameter("intensity", 0.9)
+		warm_halo.set_shader_parameter("sharpness", 3.4)
+
+		var posts := MultiMesh.new()
+		var bulbs := MultiMesh.new()
+		var halos := MultiMesh.new()
+		for mm in [posts, bulbs, halos]:
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+		bulbs.use_custom_data = true
+		posts.mesh = post_mesh
+		posts.instance_count = lips.size() * 2
+		bulbs.mesh = bulb_mesh
+		bulbs.instance_count = lips.size() * 2
+		halos.mesh = halo_mesh
+		halos.instance_count = lips.size() * 2
+
+		var idx := 0
+		for i in lips.size():
+			var lip := lips[i]
+			for side: float in [-1.0, 1.0]:
+				var lx := lip.x + side * 10.0
+				var lz := lip.z - 1.25
+				var ly := sites.height(Vector2(lx, lz))
+				var bulb_pos := Vector3(lx, ly + 4.9, lz)
+				posts.set_instance_transform(idx, Transform3D(Basis.IDENTITY, Vector3(lx, ly + 1.8, lz)))
+				bulbs.set_instance_transform(idx, Transform3D(Basis.IDENTITY, bulb_pos))
+				bulbs.set_instance_custom_data(idx, Color(0.0, float(idx) * 0.37, 0.0, 1.0))
+				halos.set_instance_transform(idx, Transform3D(Basis.IDENTITY, bulb_pos))
+				if _fx != null:
+					_fx.lamp_centres.append(bulb_pos)
+				idx += 1
+
+		var bulb_mat: Material = _fx.lamp_material("glass", warm_core) if _fx != null and _fx.available else warm_core
+		for spec in [
+			["PitLipPosts", posts, iron],
+			["PitLipBulbs", bulbs, bulb_mat],
+			["PitLipHalos", halos, warm_halo],
+		]:
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = spec[0]
+			mmi.multimesh = spec[1]
+			mmi.material_override = spec[2]
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			scenery.add_child(mmi)
+			if spec[0] == "PitLipBulbs" and _fx != null and _fx.available:
+				_fx.lamp_views.append(mmi)
+
+	var st: Array = sites.map.park.get("landmark", {}).get("sight_top", [])
+	if st.size() >= 3:
+		var top := Vector3(float(st[0]), float(st[1]) + 2.8, float(st[2]))
+		var red_core := MeshInstance3D.new()
+		red_core.name = "HeadframeRedLamp"
+		var core_mesh := SphereMesh.new()
+		core_mesh.radius = 2.0
+		core_mesh.height = 4.0
+		core_mesh.radial_segments = 12
+		core_mesh.rings = 8
+		var core_mat := StandardMaterial3D.new()
+		core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		core_mat.albedo_color = Color(1.0, 0.24, 0.16)
+		core_mat.disable_fog = true
+		red_core.mesh = core_mesh
+		red_core.material_override = core_mat
+		red_core.position = top
+		red_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		scenery.add_child(red_core)
+
+		var red_halo := MeshInstance3D.new()
+		red_halo.name = "HeadframeRedHalo"
+		var h_mesh := SphereMesh.new()
+		h_mesh.radius = 11.5
+		h_mesh.height = 23.0
+		h_mesh.radial_segments = 14
+		h_mesh.rings = 10
+		var red_shader := Shader.new()
+		red_shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, fog_disabled;
+uniform vec3 glow_color : source_color = vec3(1.0, 0.18, 0.12);
+uniform float intensity = 1.25;
+uniform float sharpness = 3.0;
+void fragment() {
+	float d = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float f = pow(d, sharpness);
+	ALBEDO = glow_color * f * intensity;
+	ALPHA = f;
+}
+"""
+		var h_mat := ShaderMaterial.new()
+		h_mat.shader = red_shader
+		red_halo.mesh = h_mesh
+		red_halo.material_override = h_mat
+		red_halo.position = top
+		red_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		scenery.add_child(red_halo)
 
 
 # The ridge hides the relay until the rider has already turned. A quarry hoist
@@ -1064,15 +1218,11 @@ func _place_moab_arches(batches: Dictionary, sites: ParkSites) -> void:
 
 func _place_copper_benches(batches: Dictionary, sites: ParkSites) -> void:
 	var face_path := _stone("copper_vein_face.glb")
+	# Keep only the recessed sump west wall panel; standalone bench slabs read as masonry walls.
 	var benches := [
-		{"center": Vector2(0.0, 175.0), "r": 438.0, "angles": [-145.0, -110.0, -65.0, -20.0, 35.0, 145.0], "scale": 2.1},
-		{"center": Vector2(0.0, 185.0), "r": 366.0, "angles": [-155.0, -120.0, -75.0, -30.0, 20.0, 130.0], "scale": 2.0},
-		{"center": Vector2(0.0, 195.0), "r": 292.0, "angles": [-140.0, -95.0, -45.0, 5.0, 55.0, 150.0], "scale": 1.95},
-		{"center": Vector2(0.0, 205.0), "r": 218.0, "angles": [-130.0, -80.0, -25.0, 35.0, 125.0], "scale": 1.85},
 		# The sump's west wall is straight. Sample the toe, then recess the panel
 		# behind it with the patinated (+Z) face looking into the wash.
 		{"center": Vector2(-150.0, 140.0), "r": 0.0, "angles": [0.0], "scale": 1.75, "inset": 1.5},
-		{"center": Vector2(0.0, 215.0), "r": 146.0, "angles": [-90.0, -35.0, 30.0, 115.0], "scale": 1.75},
 	]
 	for b in benches:
 		var c: Vector2 = b["center"]
