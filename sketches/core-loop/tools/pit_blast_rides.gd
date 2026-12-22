@@ -78,7 +78,7 @@ func _run() -> void:
 		quit()
 		return
 	if "--rail" in OS.get_cmdline_user_args():
-		_row("post         rail entered at   hands          m/s at its end   lowest on it (m over ground)   nearest to the crank (m)   s to there   m/s there   cranked   slowest m/s in the 2 s after")
+		_row("post         rail entered at   hands          m/s at its end   over ground at z 30 (m)        nearest to the crank (m)   s to there   m/s there   cranked   slowest m/s in the 2 s after")
 		for post: Array in [[-246, 70], [-262, 74]]:
 			for speed: float in [14.0, 26.0]:
 				for steer: bool in [false, true]:
@@ -210,8 +210,8 @@ func _rail(post: Array, speed: float, steer: bool) -> void:
 	game.camera.snap(Vector3(0, 0, 1))
 	var hz := float(Engine.physics_ticks_per_second)
 	var end_speed := -1.0
-	# About 1 m means the ball rolled beside the rail or fell off it.
-	var low := INF
+	# The rail falls from 3 m to the ground at z 60. Over z 30 a ball on it is 1.75 m up, one beside it 1 m.
+	var up := -1.0
 	var near := INF
 	var near_s := 0.0
 	var near_mps := 0.0
@@ -220,8 +220,8 @@ func _rail(post: Array, speed: float, steer: bool) -> void:
 		var ball: Vector3 = player.shown_position()
 		var v: Vector3 = player.body().linear_velocity
 		var way := Vector3(0, 0, 1)
-		if absf(ball.z) < 55.0:
-			low = minf(low, ball.y - game.ctx.terrain.height(ball.x, ball.z))
+		if up < 0.0 and ball.z >= 30.0:
+			up = ball.y - game.ctx.terrain.height(ball.x, ball.z)
 		if ball.z >= 60.0:
 			if end_speed < 0.0:
 				end_speed = v.length()
@@ -242,5 +242,5 @@ func _rail(post: Array, speed: float, steer: bool) -> void:
 			print("   %s  v %5.1f" % [ball.round(), v.length()])
 		if left > 6.0:
 			break
-	_row("%-12s %4.0f m/s          %-14s %8.1f %22.1f %22.1f %18.1f %11.1f     %-4s %14.1f" % [str(post), speed, "steers at it" if steer else "forward only", end_speed, low, near, near_s, near_mps,
+	_row("%-12s %4.0f m/s          %-14s %8.1f %22.2f %22.1f %18.1f %11.1f     %-4s %14.1f" % [str(post), speed, "steers at it" if steer else "forward only", end_speed, up, near, near_s, near_mps,
 		"yes" if blasts.phase_of(FACE) != PitBlast.Phase.WHOLE else "no", after])
