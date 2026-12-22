@@ -206,6 +206,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 
 func _begin_exchange(stage: int, retry := false) -> void:
 	_hello_due = 0
+	if _hushed():
+		return
 	if stage != _game.run.stage or not _game.flow.in_stage() or _game.flow.engaged():
 		return
 	if _waits() or _reading() or _call_up():
@@ -265,6 +267,8 @@ func _on_boss_arena_entered() -> void:
 
 
 func _queue_intro(zone: String, warden: bool) -> void:
+	if _hushed():
+		return
 	var key := "%s/%s" % [zone, "warden" if warden else "boss"]
 	if _intros_played.has(key) or _intro_queue.any(func(queued): return queued["intro_key"] == key):
 		return
@@ -299,6 +303,13 @@ func _queue_intro(zone: String, warden: bool) -> void:
 		entry["carded"] = presentation != null and presentation.introducing(warden)
 		_intro_queue.append(entry)
 	_flush_intro()
+
+
+# A scene has asked everybody to be quiet (hush.gd): nothing starts, and nothing is kept for later.
+func _hushed() -> bool:
+	var ctx = _game.get("ctx") if _game != null else null
+	var lines = ctx.get("lines") if ctx != null else null
+	return lines != null and lines.hushed()
 
 
 # A danger call does not wait for a thrown or just-hit ball to settle.
@@ -696,7 +707,7 @@ func _call_may_speak(urgent := false) -> bool:
 
 
 func _deliver_call(row: Dictionary) -> void:
-	if not _call_holds(row):
+	if _hushed() or not _call_holds(row):
 		return
 	_calls_played[row["id"]] = true
 	if bool(row.get("consumes_pair_budget", false)):
@@ -792,7 +803,7 @@ func greeting() -> bool:
 
 
 func beat(record: Dictionary) -> void:
-	if record.is_empty():
+	if record.is_empty() or _hushed():
 		return
 	_end_exchange(false)
 	_intro_showing = false
@@ -808,7 +819,7 @@ func beat(record: Dictionary) -> void:
 
 
 func bark(line: Dictionary, fact: String) -> void:
-	if line.is_empty():
+	if line.is_empty() or _hushed():
 		return
 	_end_exchange(false)
 	_intro_showing = false

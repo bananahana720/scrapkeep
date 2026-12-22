@@ -49,7 +49,7 @@ var rng := RandomNumberGenerator.new()
 var calm := false
 var screen_busy: Node
 # Who speaks when (moment_watch.gd): notice() a moment, claim_sound() before a wordless sound,
-# freed() when a cage opens.
+# freed() when a cage opens, hush() to have everybody quiet for a scene.
 var lines: Node
 var dev := false
 
