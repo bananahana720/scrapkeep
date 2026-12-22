@@ -8,6 +8,7 @@ const Consumables := preload("res://src/build/consumables.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
+const SecondLunch := preload("res://src/core/second_lunch.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 
@@ -23,11 +24,17 @@ var _consumable_rng := RandomNumberGenerator.new()
 var consumable_uses := 0
 var overclock_skilled_shots := 0
 var last_consumable := {}
+var lunch := SecondLunch.new()
+var _item_press_s := 0.0
+# A key already down when an attempt starts was pressed for something else.
+var _item_stale := false
 
 
 func setup(context, owner_combat) -> void:
 	ctx = context
 	combat = owner_combat
+	lunch.setup(ctx)
+	ctx.lunch = lunch
 
 
 func seed_rng(run_seed: int, stage: int) -> void:
@@ -110,8 +117,7 @@ func step(delta: float, enemies: Array) -> void:
 	_consumable_drops = kept_drops
 	Consumables.step_w50(ctx, delta)
 
-	if ctx.run.has_consumable() and Bindings.consumable_just_pressed():
-		use()
+	_step_pocket_key(delta)
 
 	if nitro_left > 0.0:
 		nitro_left = maxf(0.0, nitro_left - delta)
@@ -149,6 +155,31 @@ func step(delta: float, enemies: Array) -> void:
 		_balloons = kept_balloons
 		if _balloons.is_empty():
 			combat.clear_buff("consumable_anchor_flare")
+
+
+# A tap uses the carried item as the key comes up; a hold eats the lunch. Each reads the
+# key for itself, so either can move to another key.
+func _step_pocket_key(delta: float) -> void:
+	var edge := Bindings.consumable_just_pressed()
+	var down := Bindings.consumable_down()
+	lunch.step(delta, down)
+	if _item_tapped(delta, down, edge) and ctx.run.has_consumable():
+		use()
+
+
+# Down and up again in less than the lunch's hold. `edge` is a press on the keys and a
+# release on the pad, where letting go after a chord gives none.
+func _item_tapped(delta: float, down: bool, edge: bool) -> bool:
+	if down:
+		_item_press_s += delta
+		return false
+	var held := _item_press_s
+	_item_press_s = 0.0
+	if _item_stale:
+		_item_stale = false
+		return false
+	var on_keys := InputMap.has_action(Bindings.CONSUMABLE_ACTION) and Input.is_action_just_released(Bindings.CONSUMABLE_ACTION)
+	return (edge or (on_keys and held > 0.0)) and held < SecondLunch.HOLD_S - 0.0001
 
 
 func use(override_id := "") -> Dictionary:
@@ -222,6 +253,9 @@ func post_buff(buff_id: String, icon: String, tone: Color, duration_s: float) ->
 
 
 func clear() -> void:
+	lunch.reset()
+	_item_press_s = 0.0
+	_item_stale = true
 	nitro_left = 0.0
 	overclock_left = 0.0
 	memo_left = 0.0

@@ -42,6 +42,7 @@ var run_log: Node
 var profile: RefCounted
 var progress: Node
 var boss: Node
+var lunch: RefCounted
 var stages = StageDefs
 var root: Node3D
 var destructibles: Node
