@@ -10,11 +10,10 @@ const LineView := preload("res://src/presentation/line_view.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
 const StatusMarks := preload("res://src/presentation/status_marks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
+const WarningLamps := preload("res://src/presentation/warning_lamps.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
 const TitleStage := preload("res://src/presentation/title_stage.gd")
-const WardenRing := preload("res://src/presentation/warden_ring.gd")
-const WardenScript := preload("res://src/combat/warden.gd")
 const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const SpillwayStory := preload("res://src/presentation/spillway_story.gd")
@@ -62,6 +61,7 @@ var line_view
 var grapple_rig
 var status_marks
 var armour_marks
+var warning_lamps
 var banner
 var hero_assets
 var ceremony
@@ -134,8 +134,8 @@ func setup(ctx_ref, staged := false) -> void:
 	PieceSurfaces.set_material_for(SpillwayScenery.w1_riding_material)
 	Stoplogs.set_foam_maker(WorldFxAnchor.make.bind("spill_flood"))
 	PieceSurfaces.set_visual_builder(DestructibleVisuals.build)
-	TroughCourse.set_flood_view(TroughFlood.new)
-	TroughCourse.set_timber_view(TroughTimber.new)
+	TroughCourse.set_flood_view(Callable(TroughFlood, "new"))
+	TroughCourse.set_timber_view(Callable(TroughTimber, "new"))
 	EnemyCampBodies.set_rock_applier(CampSurfaces.dress_rock)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
@@ -171,6 +171,9 @@ func setup(ctx_ref, staged := false) -> void:
 	armour_marks = ArmourMarks.new()
 	add_child(armour_marks)
 	armour_marks.setup(ctx, player_fx)
+	warning_lamps = WarningLamps.new()
+	add_child(warning_lamps)
+	warning_lamps.setup(ctx)
 	if staged:
 		await get_tree().process_frame
 	hero_assets = HeroAssets.new()
@@ -201,6 +204,7 @@ func setup(ctx_ref, staged := false) -> void:
 	banner = CodexBanner.new()
 	layer.add_child(banner)
 	banner.came_up.connect(_on_banner_up)
+	banner.clue_of = func(id: String) -> String: return String(_codex_entry(id).get("clue", ""))
 	var codex = ctx.get("codex")
 	if ctx.tuning != null and ctx.tuning.option(Tuning.DISCOVERY_KEY) == "cards" and codex != null:
 		banner.cards = true
@@ -239,13 +243,12 @@ func setup(ctx_ref, staged := false) -> void:
 	if not get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.connect(_on_node_added)
 	for enemy in get_tree().get_nodes_in_group("enemy"):
-		_ring_warden.call_deferred(enemy)
 		_read_windups(enemy)
 
 
 # A card for this part is up or in line, so nothing else needs to name it.
 func has_find_card(part_id: String) -> bool:
-	return ceremony.has_card(part_id) or banner.has_queued(RewardCeremony.FIND_CARD + part_id)
+	return ceremony != null and ceremony.has_card(part_id) or banner.has_queued(RewardCeremony.FIND_CARD + part_id)
 
 
 # The find's card or the trophy, and the codex card beside the play.
@@ -316,8 +319,6 @@ func _exit_tree() -> void:
 
 
 func _on_node_added(node: Node) -> void:
-	if node.get_script() == WardenScript or (node.get("role") == "hull" and node.get("boss") != null):
-		_ring_warden.call_deferred(node)
 	if node.has_signal("attack_phase"):
 		_read_windups.call_deferred(node)
 
@@ -408,21 +409,6 @@ func _physics_process(_delta: float) -> void:
 	_windup_states = active
 
 
-func _ring_warden(warden) -> void:
-	if not is_instance_valid(warden) or not (warden is Node) or not warden.is_inside_tree():
-		return
-	if warden.get_script() != WardenScript and not (warden.get("role") == "hull" and warden.get("boss") != null):
-		return
-	if warden.fight() != "posture" or warden.has_node("WardenRing"):
-		return
-	# The pump already marks its open eye and its next strike.
-	if warden is WardenScript and warden.mount_driver != null and warden.mount_driver.has_method("bind_pump"):
-		return
-	var ring := WardenRing.new()
-	warden.add_child(ring)
-	ring.bind(warden)
-
-
 func prepare_title(staged: bool) -> void:
 	if _building_title or title_stage != null:
 		return
@@ -498,7 +484,8 @@ func _show_synergy_banner(id: String, category: String, first_time: bool) -> voi
 
 
 func _on_part(part_id: String, source: String) -> void:
-	if not auto_banner or not banner.cards or source in EventKinds.CHOSEN_SOURCES or ceremony.has_card(part_id) or ceremony.full():
+	if not auto_banner or not banner.cards or source in EventKinds.CHOSEN_SOURCES \
+			or ceremony != null and (ceremony.has_card(part_id) or ceremony.full()):
 		return
 	var words := part_card(part_id)
 	banner.show_discovery(words["title"], "part", words["detail"], "Found", RewardCeremony.FIND_CARD + part_id, "part_gained")

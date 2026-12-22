@@ -166,10 +166,9 @@ const JUICE := {
 		"near_m": 6.0, "near_kick": 0.6},
 	"rocket_jumped": {"kick": 0.8, "punch_fov": 8.0, "squash": 0.35},
 	"near_miss": {"punch_fov": -5.0, "grace_ms": 250},
-	"player_hit": {"edge_s": 0.2, "edge_alpha": 0.33, "edge_band": 0.08, "squash": 0.18, "color": Palette.HAZARD,
-		# A big marked hit: a wider, stronger flash that is gone before the next mark has to be read, a larger notch on
-		# the side it came from, a knock from there and armour flying off.
-		"big_edge_s": 0.25, "big_edge_alpha": 0.48, "big_band": 0.13, "big_notch": 1.6, "big_kick": 0.8, "big_shards": 18},
+	"player_hit": {"squash": 0.18, "color": Palette.HAZARD,
+		# A big marked hit: a knock from the side it came from and armour flying off.
+		"big_kick": 0.8, "big_shards": 18},
 	"scrap_lost": {"pulse": -0.22},
 	"beacon_unsealed": {"punch_fov": 9.0},
 	"quick_break": {"fountain": 28, "rise": 7.0},
@@ -329,7 +328,7 @@ const WEIGHT_EXEMPT := {
 	"pack_arrived": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
 	"part_gained": "Reward and economy ladders own the cue; rewards never stop time.",
 	"panel_gained": "Reward and economy ladders own the cue; rewards never stop time.",
-	"player_blow": "A big hit's edge flash and arrow; the damage of the same hit is weighted through player_hit.",
+	"player_blow": "The scrape on the ball's rim toward the blow; the damage of the same hit is weighted through player_hit.",
 	"pressure_changed": "Run and stage lifecycle owns music and cleanup, not an impact.",
 	"rescue_completed": "Reward and economy ladders own the cue; rewards never stop time.",
 	"reward_chosen": "Reward and economy ladders own the cue; rewards never stop time.",
@@ -725,12 +724,12 @@ const TAG_GLYPHS := {
 
 const ACTIVITY_FIELDS := ["color", "motion", "shape", "sound", "word"]
 const ACTIVITY_ROWS := {
-	"enemy_camp": {"color": "amber", "motion": "steady", "shape": "cross", "sound": "found_chime", "word": "Outpost"},
-	"surge_run": {"color": "amber", "motion": "steady", "shape": "chevron", "sound": "found_chime", "word": "Surge"},
-	"ambush_altar": {"color": "amber", "motion": "steady", "shape": "cross", "sound": "found_chime", "word": "Ambush"},
-	"cracked_cache": {"color": "amber", "motion": "steady", "shape": "diamond", "sound": "found_chime", "word": "Cache"},
-	"hauler_bounty": {"color": "amber", "motion": "steady", "shape": "square", "sound": "found_chime", "word": "Bounty"},
-	"hold_the_relay": {"color": "amber", "motion": "steady", "shape": "cross", "sound": "found_chime", "word": "Relay"},
+	"enemy_camp": {"color": "amber", "motion": "steady", "shape": "machine", "sound": "found_chime", "word": "Outpost"},
+	"surge_run": {"color": "amber", "motion": "steady", "shape": "flood", "sound": "found_chime", "word": "Surge"},
+	"ambush_altar": {"color": "amber", "motion": "steady", "shape": "trap", "sound": "found_chime", "word": "Ambush"},
+	"cracked_cache": {"color": "amber", "motion": "steady", "shape": "crate", "sound": "found_chime", "word": "Cache"},
+	"hauler_bounty": {"color": "amber", "motion": "steady", "shape": "prize", "sound": "found_chime", "word": "Bounty"},
+	"hold_the_relay": {"color": "amber", "motion": "steady", "shape": "mast", "sound": "found_chime", "word": "Relay"},
 }
 
 
@@ -742,6 +741,8 @@ static func role_color(role: String) -> Color:
 			return Palette.live()
 		"amber":
 			return Palette.AMBER
+		"cream":
+			return Palette.LEDGER_CREAM
 		"slate":
 			return Palette.SLATE
 		"rust":

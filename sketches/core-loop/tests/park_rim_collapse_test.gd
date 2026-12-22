@@ -9,6 +9,7 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const Sample := preload("res://tests/support/park_sample.gd")
 
 const EVENT := "fin_rim_collapse"
 
@@ -31,6 +32,8 @@ func _run() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	game.ctx.calm = true
+	# The shipped row is off. This stage's copy is switched on, so the collapse stays checked.
+	Sample.switch_on(game.ctx.terrain.map_for(5).park, [EVENT])
 	game.flow.enter_stage(5, Vector3.ZERO, false)
 	for i in 60:
 		await physics_frame

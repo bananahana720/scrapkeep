@@ -189,6 +189,8 @@ var _struck_from := Vector3.ZERO
 var _struck_tick := -1
 var _last_inst_edge := Vector4.ZERO
 var _plain_meshes: Array[MeshInstance3D] = []
+# How long the strike's red light still burns after its blow cost the ball something.
+var _strike_held := 0.0
 var _dead := false
 var _material: StandardMaterial3D
 var _base_color := Palette.RUST
@@ -1853,7 +1855,15 @@ func _update_flash(delta: float) -> void:
 		sync_shader_instances()
 	if _material == null and _shader_instances.is_empty():
 		return
-	if _strike_frames > 0:
+	if _strike_held > 0.0:
+		_strike_held -= delta
+		_strike_frames = 0
+		if _flash <= 0.0:
+			if _strike_held > 0.0:
+				_show_strike()
+			else:
+				_apply_rest_look()
+	elif _strike_frames > 0:
 		_strike_frames -= 1
 		if _flash <= 0.0:
 			_show_strike()
@@ -1863,6 +1873,13 @@ func _update_flash(delta: float) -> void:
 		_strike_frames = 0
 		if _flash <= 0.0:
 			_apply_rest_look()
+
+
+# Its blow cost the ball something: the red light of the strike stays, so the eye finds who it was.
+func hold_strike_light(seconds: float) -> void:
+	_strike_held = seconds
+	if _flash <= 0.0 and not is_proxy_rendered():
+		_show_strike()
 
 
 # `mat` names a warning part, which fills. Without one the body lights its outline.
@@ -1892,11 +1909,12 @@ func flash_amount() -> float:
 
 
 func strike_flashing() -> bool:
-	return _flash <= 0.0 and (_strike_frames == STRIKE_DONE or (_strike_frames > 0 and _strike_frames < STRIKE_FRAMES))
+	return _flash <= 0.0 and (_strike_held > 0.0 or _strike_frames == STRIKE_DONE or (_strike_frames > 0 and _strike_frames < STRIKE_FRAMES))
 
 
 func _settle_look() -> void:
 	_flash = 0.0
+	_strike_held = 0.0
 	_strike_frames = STRIKE_DONE
 	_update_flash(0.0)
 
