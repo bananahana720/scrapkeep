@@ -71,3 +71,20 @@ export function explain({ from, to }, { looks, samples, lines, mainTid, hz }) {
     log: lines.filter(inside).map((l) => l.text),
   };
 }
+
+export const FIRST_START = { stillMs: 1000, firstPictureMs: 5000, freeGb: 12 };
+
+export function firstStartVerdict({ changes, phases, goal, errors, machines, threads }) {
+  const place = (at) => phases.findLast((phase) => phase.at <= at)?.name ?? phases[0].name;
+  const reasons = [];
+  if (!phases.some(({ name }) => name === goal)) reasons.push(`never reached ${goal}`);
+  if (errors) reasons.push(`${errors} errors in the log`);
+  if (!changes.length) reasons.push("no picture");
+  else if (changes[0] > FIRST_START.firstPictureMs)
+    reasons.push(`first picture after ${changes[0]} ms`);
+  for (const { from, to } of standstills(changes, FIRST_START.stillMs))
+    reasons.push(`${place(from)}: picture stood still ${to - from} ms at ${from} ms`);
+  const full = machines.some(({ load, freeGb }) => load > threads || freeGb < FIRST_START.freeGb);
+  if (!reasons.length) return { verdict: "PASS", reasons };
+  return { verdict: full ? "NOT MEASURABLE NOW" : "FAIL", reasons };
+}
