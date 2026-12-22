@@ -1380,7 +1380,13 @@ func _kept(id: String, fallback: Variant = null) -> Variant:
 func _loot_now() -> Dictionary:
 	return {"vaults": _vaults_paid, "overtimes": _overtimes_paid, "dry": dropper.dry,
 		"streams": [loot_rng, panel_rng, scrap_rng, chain_rng].map(func(rng): return str(rng.state)),
-		"caches": null if _caches_pending else scrap.caches().map(func(cache): return ParkGiven.spot(cache["foot"]))}
+		"caches": _caches_before() if _caches_pending else scrap.caches().map(func(cache): return ParkGiven.spot(cache["foot"]))}
+
+
+# The caches that waited when the run was closed, or null when all of them are still to come.
+func _caches_before() -> Variant:
+	var loot: Variant = _kept(LOOT)
+	return loot.get("caches") if loot is Dictionary else null
 
 
 func _loot_as_left(left: Variant) -> void:
@@ -1592,8 +1598,7 @@ func _place_rib_caches() -> void:
 			return
 		spots.append(at if ground == null else ground)
 	_caches_pending = false
-	var loot: Variant = _kept(LOOT)
-	var waiting: Variant = loot.get("caches") if loot is Dictionary else null
+	var waiting: Variant = _caches_before()
 	for at in spots:
 		var panel := Panels.draw(rng, _class_id())
 		if not waiting is Array or waiting.any(func(foot): return ParkGiven.at_spot(foot, Vector3.INF).distance_to(at) < CACHE_SAME_M):

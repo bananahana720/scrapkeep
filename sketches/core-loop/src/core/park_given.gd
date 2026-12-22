@@ -42,6 +42,7 @@ func left_of(id: String, fallback: Variant = null) -> Variant:
 
 
 # Something that changes all the time, such as a counter, is read when the list is written instead of being marked.
+# A reader answers null while its owner is not built yet; what was kept before then stays.
 func keep(id: String, reader: Callable) -> void:
 	_readers[id] = reader
 
@@ -58,7 +59,8 @@ func to_doc() -> Dictionary:
 	var now := {}
 	for id in _readers:
 		if (_readers[id] as Callable).is_valid():
-			now[id] = _readers[id].call()
+			var value: Variant = _readers[id].call()
+			now[id] = _kept.get(id) if value == null else value
 	return {"schema": SCHEMA, "taken": _taken.duplicate(true), "kept": now}
 
 
