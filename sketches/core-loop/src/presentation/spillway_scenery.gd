@@ -51,6 +51,8 @@ const CONDUIT := preload("res://assets/park/spillway_conduit.tres")
 const GALLERY := preload("res://assets/park/spillway_gallery.tres")
 const FOUNDRY := preload("res://assets/park/spillway_foundry.tres")
 const DECK := preload("res://assets/park/spillway_deck.tres")
+const CANAL := preload("res://assets/park/canal_lining.tres")
+const POURED := preload("res://assets/park/poured_concrete.tres")
 const FIELD_MATERIALS := {
 	"anchor_hoodoo": preload("res://assets/park/spillway_hoodoo.tres"),
 	"anchor_saguaro": preload("res://assets/park/spillway_saguaro.tres"),
@@ -136,6 +138,13 @@ const EXPOSED_FACES := {
 	"anchor_block_16x28x8": CONDUIT,
 	"dam_apron_kicker": DECK,
 	"landmark_dam": preload("res://assets/park/dam_concrete.tres"),
+	"dam_intake_deck": CANAL,
+	"dam_intake_chute": CANAL,
+	"dam_headrace": CANAL,
+	"dam_headrace_step_1": CANAL,
+	"dam_headrace_step_2": CANAL,
+	"dam_headrace_drop_1": CANAL,
+	"dam_headrace_drop_2": CANAL,
 }
 const SKY_LIGHT := preload("res://assets/park/spillway_skylight.tres")
 # Each cell holds the actual silhouette and height of the rock or steel overhead.
@@ -578,6 +587,9 @@ static func w1_pbr_texture(kind: String, channel: String, dir: String = W1_PBR_D
 static func w1_pbr_material(kind: String) -> ShaderMaterial:
 	if _w1_park_mats.has(kind):
 		return _w1_park_mats[kind]
+	if kind == "dam_concrete":
+		_w1_park_mats[kind] = POURED
+		return POURED
 	var spec: Dictionary = W1_PBR_SETS.get(kind, W1_PBR_SETS["dam_concrete"])
 	var tex_key := String(spec.get("tex", "dam_concrete"))
 	var tex_dir := String(spec.get("dir", W1_PBR_DIR))
