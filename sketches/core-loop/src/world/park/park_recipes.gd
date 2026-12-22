@@ -1433,7 +1433,7 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		var variant := (anchor_variant(row) + offset) % ANCHOR_VARIANTS.size()
 		var fit := anchor_fit_boxes(row, variant) if kit else []
 		var hulls := anchor_hulls(row, fit, variant) if not fit.is_empty() else []
-		var post := _anchor_mesh(_anchor_visual_path(recipe, variant)) if kit else []
+		var post := _anchor_mesh(_anchor_visual_path(recipe, variant), recipe) if kit else []
 		variants.append({"fit": fit, "hulls": hulls, "boxes": {}, "post": post})
 	for k in posts.size():
 		var p: Vector2 = posts[k]
@@ -1842,9 +1842,10 @@ static func anchor_draws(row: Dictionary, posts: PackedVector2Array, ground: Cal
 	return out
 
 
-static func _anchor_mesh(path: String) -> Array:
-	if _anchor_meshes.has(path):
-		return _anchor_meshes[path]
+static func _anchor_mesh(path: String, recipe: String = "") -> Array:
+	var key := path + "|" + recipe
+	if _anchor_meshes.has(key):
+		return _anchor_meshes[key]
 	var scene := (load(path) as PackedScene).instantiate()
 	var out: Array = [null, null]
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -1853,13 +1854,15 @@ static func _anchor_mesh(path: String) -> Array:
 		out[0] = source.mesh
 		var original := source.mesh.surface_get_material(0)
 		var slot := String(original.resource_name) if original != null else ""
-		if RecipeProps.is_slot_role(slot):
+		if recipe == "anchor_cairn":
+			out[1] = RecipeProps.WorldSurface.cairn_granite()
+		elif RecipeProps.is_slot_role(slot):
 			out[1] = RecipeProps.slot_material(slot, String(source.name))
 		else:
 			out[1] = RecipeProps.WorldSurface.post_rock(original)
 		break
 	scene.free()
-	_anchor_meshes[path] = out
+	_anchor_meshes[key] = out
 	return out
 
 

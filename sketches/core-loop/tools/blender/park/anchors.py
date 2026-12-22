@@ -669,51 +669,138 @@ def saguaro(base, variant):
     base.ring((cc[0] + d[0] * (lug1 + .3), ym, cc[1] + d[1] * (lug1 + .3)), .38, .08, IRON, segments=12, sides=4)
 
 
+# World 3 pale granite cairn palette (encoded cleanly for anchor_cairn.gdshader:
+# neutral pale granite blocks, dark warm tarred mast, cool dark iron eye, bright cream linen band).
+GRANITE_A = ("aeaba5", "a4a19b", "86837e")
+GRANITE_B = ("a2a09a", "989690", "7c7a75")
+GRANITE_C = ("b6b3ac", "aba8a2", "8e8b85")
+GRANITE_STONES = [GRANITE_A, GRANITE_B, GRANITE_C]
+TAR_MAST = ("2c251e", "241e18", "181410")
+CAIRN_IRON = ("4d525a", "42474f", "32363d")
+LINEN_CREAM = ("f5edd6", "efe4c8", "d6c9a8")
+
 CAIRN_V = {
-    "a": {"sides": 16, "h": [1.5, 1.1, 1.0, 1.05, .95, .9, .85, .8], "r": [3.6, 3.25, 2.95, 2.6, 2.3, 2.0, 1.7, 1.4], "drift": (0.0, 0.0), "pin": .9},
-    "b": {"sides": 13, "h": [1.4, .8, .75, .8, .7, .75, .7, .65, .7, .6], "r": [3.5, 3.0, 2.8, 2.55, 2.35, 2.15, 1.9, 1.7, 1.5, 1.3], "drift": (.2, .09), "pin": .85},
-    "c": {"sides": 16, "h": [1.9, 1.5, 1.4, 1.35, 1.2, 1.1], "r": [3.62, 3.3, 2.8, 2.35, 1.9, 1.5], "drift": (-.08, .12), "pin": 1.0},
+    "a": {
+        "sides": 9,
+        "h": [1.95, 1.75, 1.65, 1.45, 1.35],
+        "r": [3.55, 3.00, 2.55, 2.05, 1.65],
+        "drift": [(0.0, 0.0), (0.14, 0.04), (0.28, 0.08), (0.36, 0.06), (0.42, 0.04)],
+        "mast_bot": 6.85,
+        "mast_r": 0.28,
+        "tail_side": 1.0,
+        "tail_mode": "pennant",
+        "extra_stone": (-2.45, 0.05, 0.65, 0.95, 0.72, 0.85),
+    },
+    "b": {
+        "sides": 8,
+        "h": [1.65, 1.40, 1.35, 1.30, 1.30, 1.25],
+        "r": [3.45, 2.95, 2.65, 2.25, 1.95, 1.55],
+        "drift": [(0.0, 0.0), (0.22, 0.12), (0.50, 0.26), (0.78, 0.36), (0.98, 0.40), (1.10, 0.36)],
+        "mast_bot": 6.95,
+        "mast_r": 0.30,
+        "tail_side": -1.0,
+        "tail_mode": "drape",
+        "extra_stone": (-2.30, 0.10, -0.85, 1.05, 0.88, 0.92),
+    },
+    "c": {
+        "sides": 10,
+        "h": [2.45, 2.15, 1.75, 1.80],
+        "r": [3.65, 2.35, 2.98, 1.85],
+        "drift": [(0.0, 0.0), (-0.12, 0.08), (-0.28, 0.14), (-0.18, 0.06)],
+        "mast_bot": 6.80,
+        "mast_r": 0.34,
+        "tail_side": 1.0,
+        "tail_mode": "twin",
+        "extra_stone": (2.35, 0.10, 0.75, 0.92, 0.78, 0.88),
+    },
 }
 
 
 def cairn(base, variant):
+    """Hand-piled pale granite cairn (moss added on north face in shader) with
+    a single tarred-timber mast, iron eye ring, and worn cream linen band."""
     p = CAIRN_V[variant]
     r = base.rng
-    pin = p["pin"]
-    overlap = .05
-    span = TOP - pin + SINK + overlap * (len(p["h"]) - 1)
-    hs = [h * span / sum(p["h"]) for h in p["h"]]
+    overlap = 0.08
+    hs = p["h"]
+    span = (p["mast_bot"] + 0.18) + SINK + overlap * (len(hs) - 1)
+    hs = [h * span / sum(hs) for h in hs]
     y = -SINK
-    cx = cz = 0.0
-    base.look = {"bevel": .2, "sharp": 80.0}
     below_top = None
-    warm0 = base.crng.randrange(2)
-    for k, (h, rad) in enumerate(zip(hs, p["r"])):
-        sides = p["sides"] - k % 2
-        base.look = {"bevel": .2, "sharp": 80.0, "segments": 3 if k + 1 == len(hs) else 1}
-        taper = r.uniform(.9, .97)
-        pool = WARM_STONES if (k + warm0) % 2 == 0 else PALE_STONES
-        tone = pool[base.crng.randrange(len(pool))]
-        phase, radii = r.uniform(0, 2 * math.pi), jitter(r, sides, .08)
+    mast_x = mast_z = 0.0
+    for k, (h, rad, (dx, dz)) in enumerate(zip(hs, p["r"], p["drift"])):
+        sides = p["sides"]
+        base.look = {"bevel": 0.14, "sharp": 68.0, "segments": 1}
+        taper = r.uniform(0.88, 0.98) if variant != "c" or k != 2 else 1.02
+        tone = GRANITE_STONES[(k + (0 if variant == "a" else 1 if variant == "b" else 2)) % len(GRANITE_STONES)]
+        phase = r.uniform(0, 2 * math.pi)
+        radii = jitter(r, sides, 0.14)
+        cx = dx + r.uniform(-0.10, 0.10)
+        cz = dz + r.uniform(-0.10, 0.10)
+        # Keep footprint safely inside [-4, 4]
+        lim = max(0.0, POST_HALF - 0.18 - rad * max(radii))
+        cx = max(-lim, min(lim, cx))
+        cz = max(-lim, min(lim, cz))
         lo_ring, top_ring = base.frustum(y, y + h, rad, rad * taper, sides, tone, (cx, cz), (cx, cz),
-                                         phase=phase, radii=radii, caps=(False, True), mottle=.12)
+                                         phase=phase, radii=radii, caps=(False, True), mottle=0.05)
         if below_top is not None:
-            base.floor(lo_ring, tone, .12)
-            base.joints.append(("stone %d" % k, lo_ring, below_top, .2))
+            base.floor(lo_ring, tone, 0.05)
+            base.joints.append(("stone %d" % k, lo_ring, below_top, 0.25))
         below_top = top_ring
         y += h - overlap
-        if k + 1 < len(hs):
-            cx += max(-.2, min(.2, p["drift"][0] + r.uniform(-.12, .12)))
-            cz += max(-.2, min(.2, p["drift"][1] + r.uniform(-.12, .12)))
+        mast_x, mast_z = cx, cz
     ytop = y + overlap
-    base.look = ROCK_LOOK
-    for k in range(2):
-        a = r.uniform(0, 2 * math.pi)
-        base.rock((math.cos(a) * 2.6, .1, math.sin(a) * 2.6), (r.uniform(.6, .9), r.uniform(.4, .6), r.uniform(.6, .9)), STONES[base.crng.randrange(len(STONES))])
-    base.look = {"bevel": .04}
-    base.box((cx - .16, ytop - .1, cz - .16), (cx + .16, TOP, cz + .16), IRON, skip=("-y",), mottle=.04)
+
+    # Single loose counterbalance / buttress granite block wedged at base
+    ex, ey, ez, sx, sy, sz = p["extra_stone"]
+    base.look = {"bevel": 0.10, "sharp": 70.0}
+    base.rock((ex, ey, ez), (sx, sy, sz), GRANITE_B)
+
+    # Short tarred-timber mast wedged cleanly into the top granite block (ytop -> TOP 9.0)
+    mr = p["mast_r"]
+    base.look = {"bevel": 0.03, "sharp": 60.0}
+    base.frustum(ytop - 0.25, TOP, mr * 1.06, mr * 0.90, 8, TAR_MAST,
+                 (mast_x, mast_z), (mast_x, mast_z), caps=(False, True), mottle=0.03)
+    # Wooden wedges bracing the mast base inside the stone top
+    for wk in range(3 if variant == "c" else 2):
+        wa = wk * (2.0 * math.pi / (3 if variant == "c" else 2)) + 0.4
+        wx = mast_x + math.cos(wa) * (mr * 1.25)
+        wz = mast_z + math.sin(wa) * (mr * 1.25)
+        base.box((wx - 0.14, ytop - 0.12, wz - 0.14), (wx + 0.14, ytop + 0.36, wz + 0.14),
+                 TAR_MAST, skip=("-y",), mottle=0.02)
+
+    # Forged iron collar cap & thick eye ring near top (hook point stays ~y 8.45..8.55)
+    eye_y = TOP - 0.48
+    base.look = {"bevel": 0.02}
+    base.frustum(eye_y - 0.22, eye_y + 0.22, mr * 1.18, mr * 1.18, 8, CAIRN_IRON,
+                 (mast_x, mast_z), (mast_x, mast_z), caps=(True, True), mottle=0.02)
     base.look = {"bevel": 0.0}
-    base.ring((cx, ytop + pin * .45, cz), .5, .1, IRON, segments=12, sides=4)
+    base.ring((mast_x + mr * 0.95, eye_y, mast_z), 0.42, 0.10, CAIRN_IRON, segments=10, sides=4)
+
+    # Bold worn cream linen band tied right below the iron eye (reads at 80 m vs stone & cloud!)
+    band_lo = ytop + 0.34
+    band_hi = eye_y - 0.22
+    base.look = {"bevel": 0.02}
+    base.frustum(band_lo, band_hi, mr * 1.38, mr * 1.34, 8, LINEN_CREAM,
+                 (mast_x, mast_z), (mast_x, mast_z), caps=(True, True), mottle=0.02)
+    # Fluttering / draped cream cloth tail(s) for unmistakable silhouette sign
+    ts = p["tail_side"]
+    tmode = p["tail_mode"]
+    if tmode == "pennant":
+        base.box((mast_x + mr * 1.20 * ts, band_lo + 0.04, mast_z - 0.08),
+                 (mast_x + (mr * 1.20 + 0.95) * ts, band_hi - 0.06, mast_z + 0.08),
+                 LINEN_CREAM, mottle=0.02)
+    elif tmode == "drape":
+        base.box((mast_x + (mr * 1.20 + 0.62) * ts, band_lo - 0.26, mast_z - 0.09),
+                 (mast_x + mr * 1.15 * ts, band_hi - 0.04, mast_z + 0.09),
+                 LINEN_CREAM, mottle=0.02)
+    else:  # twin
+        for side_s in (-1.0, 1.0):
+            x0 = mast_x + mr * 1.18 * side_s
+            x1 = mast_x + (mr * 1.18 + 0.52) * side_s
+            base.box((min(x0, x1), band_lo - 0.16, mast_z - 0.08),
+                     (max(x0, x1), band_hi - 0.08, mast_z + 0.08),
+                     LINEN_CREAM, mottle=0.02)
 
 
 FAMILIES = {"hoodoo": (hoodoo, 1301), "basalt": (basalt, 1311), "timber": (timber, 1321), "saguaro": (saguaro, 1331), "cairn": (cairn, 1341)}

@@ -142,6 +142,17 @@ static func is_granite(id: String) -> bool:
 	return PARKS.get(id, {}).has("tops")
 
 
+# Single-draw granite + north-side moss + mast + iron eye + cream hook band for Islands anchor cairns.
+static func cairn_granite() -> ShaderMaterial:
+	var slot := "anchor_cairn_granite"
+	if not _model_materials.has(slot):
+		var material := ShaderMaterial.new()
+		material.resource_name = slot
+		material.shader = load("res://assets/shaders/anchor_cairn.gdshader")
+		_model_materials[slot] = material
+	return _model_materials[slot]
+
+
 static func rock_material(id: String) -> ShaderMaterial:
 	var row: Dictionary = PARKS.get(id, {})
 	if not row.has("rock_shader"):
