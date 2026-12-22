@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const ScatterRows := preload("res://src/world/scatter_rows.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
@@ -389,16 +390,16 @@ class Chunked extends Node3D:
 			var spec: String = group["spec"]
 			if loader and spec.begins_with("glb:") and ResourceLoader.exists(spec.trim_prefix("glb:")):
 				var path := spec.trim_prefix("glb:")
-				if ResourceLoader.load_threaded_request(path, "PackedScene", false, ResourceLoader.CACHE_MODE_IGNORE) == OK:
-					group["path"] = path
-					threaded_loads += 1
+				BackgroundLoads.request(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE)
+				group["path"] = path
+				threaded_loads += 1
 			if not group.has("path"):
 				group["source"] = Self._source(spec)
 			var slot_row: Dictionary = Colours.SLOT_TABLE.row(group["slot"])
 			if loader and String(slot_row.get("kind", "")) == "resource" and ResourceLoader.exists(String(slot_row["path"])):
-				if ResourceLoader.load_threaded_request(String(slot_row["path"]), "Material") == OK:
-					group["material_path"] = String(slot_row["path"])
-					threaded_materials += 1
+				BackgroundLoads.request(String(slot_row["path"]), "Material")
+				group["material_path"] = String(slot_row["path"])
+				threaded_materials += 1
 		if threaded:
 			if threaded_loads + threaded_materials > 0:
 				phase = Phase.LOADING
@@ -433,22 +434,22 @@ class Chunked extends Node3D:
 		for group: Dictionary in _groups:
 			if group.has("path"):
 				var path: String = group["path"]
-				var status := ResourceLoader.load_threaded_get_status(path)
+				var status := BackgroundLoads.status(path)
 				if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS and not block:
 					waiting = true
 				else:
 					group.erase("path")
 					if status != ResourceLoader.THREAD_LOAD_FAILED and status != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-						group["source"] = Self._scene_source(ResourceLoader.load_threaded_get(path) as PackedScene)
+						group["source"] = Self._scene_source(BackgroundLoads.take(path) as PackedScene)
 			if group.has("material_path"):
 				var mat_path: String = group["material_path"]
-				var mat_status := ResourceLoader.load_threaded_get_status(mat_path)
+				var mat_status := BackgroundLoads.status(mat_path)
 				if mat_status == ResourceLoader.THREAD_LOAD_IN_PROGRESS and not block:
 					waiting = true
 				else:
 					group.erase("material_path")
 					if mat_status != ResourceLoader.THREAD_LOAD_FAILED and mat_status != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-						group["material"] = ResourceLoader.load_threaded_get(mat_path) as Material
+						group["material"] = BackgroundLoads.take(mat_path) as Material
 						(group["material"] as Material).resource_name = String(group["slot"])
 		if not waiting:
 			_launch()
