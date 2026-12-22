@@ -182,7 +182,8 @@ func _wait_for_attack(enemy: Node3D, seconds: float) -> bool:
 
 
 func _no_rest(enemy: Node3D) -> void:
-	_player.state.grounded = true
+	# The line cutter goes for a ball in the air or on its hook, the diggers for one on the floor.
+	_player.state.grounded = enemy.kind != "line_cutter"
 	_player.state.contact_normal = Vector3.UP
 	if "jack_primed" in enemy:
 		enemy.jack_primed = true
