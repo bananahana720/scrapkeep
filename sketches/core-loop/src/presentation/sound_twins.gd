@@ -273,7 +273,7 @@ const NOT_ACT := [
 	{"why": "a menu move, confirm or back: the page in use shows it, and audio.gd's one frame step (menu_sounds.gd) fires all three for every page", "traced": true,
 		"facts": ["site:audio.gd:_step_menu_sounds:menu_move", "site:audio.gd:_step_menu_sounds:menu_confirm", "site:audio.gd:_step_menu_sounds:menu_back"]},
 	{"why": "lands after its warning, which sounded and showed first; the result is already in view", "traced": false,
-		"facts": ["WORLD_ROWS:ground_slump_landed", "WORLD_ROWS:flood_landed", "WORLD_ROWS:fleet_landed", "WORLD_ROWS:cage_landed", "WORLD_ROWS:zipline_landed", "WORLD_ROWS:ancient_erupted", "WORLD_ROWS:boiler_landed", "WORLD_ROWS:lightning_landed", "WORLD_ROWS:crust_crack_landed", "WORLD_ROWS:drain_landed", "WORLD_ROWS:trestle_landed", "WORLD_ROWS:lightning_mark_landed", "WORLD_ROWS:reactor_landed", "WORLD_ROWS:sluice_landed", "WORLD_ROWS:cave_in_swap", "WORLD_ROWS:impact_swap"]},
+		"facts": ["WORLD_ROWS:ground_slump_landed", "WORLD_ROWS:flood_landed", "WORLD_ROWS:fleet_landed", "WORLD_ROWS:cage_landed", "WORLD_ROWS:zipline_landed", "WORLD_ROWS:ancient_erupted", "WORLD_ROWS:boiler_landed", "WORLD_ROWS:lightning_landed", "WORLD_ROWS:crust_crack_landed", "WORLD_ROWS:drain_landed", "WORLD_ROWS:trestle_landed", "WORLD_ROWS:trestle_wrecked", "WORLD_ROWS:lightning_mark_landed", "WORLD_ROWS:reactor_landed", "WORLD_ROWS:sluice_landed", "WORLD_ROWS:cave_in_swap", "WORLD_ROWS:impact_swap"]},
 	{"why": "a successful sling moves the ball, stretches the shell and kicks the camera with the same impulse", "traced": true,
 		"facts": ["site:juice.gd:_on_swing_launched:sling_kick"]},
 	{"why": "the harpoon line's own state, drawn by the line as the player works it", "traced": false,

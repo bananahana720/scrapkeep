@@ -372,13 +372,13 @@ func bents(from: float, to: float, every_m: float) -> Array:
 # The water sheet: each vertex holds its floor point, the way across it, [metres along, -1 to 1 across]
 # and the lean of the fast water there.
 static func sheet(over: Line, from: float, lean_at := Callable()) -> Array:
-	const ACROSS := 8
+	const ACROSS := 14
 	var points := PackedVector3Array()
 	var sides := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var leans := PackedVector2Array()
 	var indices := PackedInt32Array()
-	var count := maxi(2, roundi((over.total - from) / STEP_M))
+	var count := maxi(2, roundi((over.total - from) / STEP_M * 2.0))
 	for i in count + 1:
 		var d := lerpf(from, over.total, float(i) / count)
 		for k in ACROSS + 1:
