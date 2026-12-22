@@ -38,6 +38,9 @@ const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const DestructibleVisuals := preload("res://src/presentation/destructible_visuals.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
+const TroughCourse := preload("res://src/world/trough_course.gd")
+const TroughFlood := preload("res://src/presentation/trough_flood.gd")
+const TroughTimber := preload("res://src/presentation/trough_timber.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 
 
@@ -101,6 +104,8 @@ func setup(ctx_ref, staged := false) -> void:
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
 	PieceSurfaces.set_material_for(SpillwayScenery.w1_piece_material)
 	PieceSurfaces.set_visual_builder(DestructibleVisuals.build)
+	TroughCourse.set_flood_view(TroughFlood.new)
+	TroughCourse.set_timber_view(TroughTimber.new)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
 	if staged:
@@ -223,6 +228,7 @@ func _process(_delta: float) -> void:
 	if ctx != null and ctx.camera != null and ctx.flow != null and ctx.flow.in_play():
 		var stage: bool = ctx.flow.in_stage()
 		ctx.camera.frame_pod(ctx.terrain.floor_height if stage else Callable(), _cut_rock, _last_eye)
+		ctx.camera.stay_in_room()
 		_last_eye = ctx.camera.cam.global_position - ctx.player.shown_position() if stage and ctx.camera.cam.current else Vector3.INF
 	else:
 		_last_eye = Vector3.INF

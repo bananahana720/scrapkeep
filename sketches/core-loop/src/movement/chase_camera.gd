@@ -116,6 +116,9 @@ var feel_mode := "snap"
 var arm: ChaseArm
 var cam: ChaseView
 
+# A channel the ball rides in takes the eye, the ball and where the eye looks, and gives the eye back inside its walls.
+var room := Callable()
+
 var _roll := 0.0
 var _bank_kick := 0.0
 var _previous_velocity := Vector3.ZERO
@@ -759,6 +762,12 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 	# With no free probe, keep the framed picture. The compressed arm
 	# can be inside the pod, so it cannot serve as the final fallback.
 	cam.global_position = desired
+
+
+# A channel's wall is a skin too: a lens wholly behind it touches nothing. Moves the eye only, never the aim.
+func stay_in_room() -> void:
+	if room.is_valid() and target != null and cam != null and cam.current:
+		cam.global_position = room.call(cam.global_position, target.shown_position(), -cam.global_basis.z)
 
 
 # A height map is a skin. The spring sphere can be wholly behind it and

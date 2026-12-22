@@ -1,0 +1,7 @@
+trough_staves_ah.webp and trough_staves_nr.webp
+Poly Haven texture "old_planks_02", https://polyhaven.com/a/old_planks_02
+Poly Haven texture "rough_wood", https://polyhaven.com/a/rough_wood
+Poly Haven texture "rusty_metal_sheet", https://polyhaven.com/a/rusty_metal_sheet
+Poly Haven texture "weathered_planks", https://polyhaven.com/a/weathered_planks
+Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
+Transforms: single boards cut from the 2K maps by tools/pack_staves.py, one mean brightness, WebP.
