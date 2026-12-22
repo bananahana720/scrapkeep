@@ -206,7 +206,7 @@ def site_box(asset, name, dented):
             c.stroke(b, "sluice_iron", pts, 0.09, (0, 0, -1), c.PAINT_WHITE, lift=0.02, key=("no", j))
     b.done(parent=root)
     boxes = c.Boxes()
-    boxes.add("box", [V(-2.0, 0.0, -1.5), V(2.0, 3.0, 1.5)], name)
+    boxes.add("box", [V(-2.0, 0.0, -1.5), V(2.0, 3.07 if dented else 3.0, 1.5)], name)
     c.ship(root, asset, "park_large", RECIPE,
            ("The site box stove in on its front and one side, lid sprung" if dented else
             "A steel site box on skids: riveted corners, strapped lid, hasp and padlock, stencil 47"),

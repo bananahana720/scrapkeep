@@ -104,8 +104,9 @@ def frame(b, boxes):
     b.cyl("sluice_iron", (HUB.x, HUB.y, -0.2), (-1.83, HUB.y, -0.2), 0.07, 8, c.IRON_DARK)
 
 
-def wheel(root):
+def wheel(root, boxes):
     b = c.Build("ShutterWheel")
+    boxes.add("wheel", [HUB + V(-0.47, -0.47, -0.18), HUB + V(0.47, 0.47, 0.06)], "ShutterWheel")
     rim = [HUB + V(0.42 * math.cos(TAU * k / 16), 0.42 * math.sin(TAU * k / 16), 0) for k in range(17)]
     b.tube("sluice_iron", rim, 0.048, 7, c.PAINT_RED, caps=False)
     for k in range(4):
@@ -128,7 +129,7 @@ def whole():
             slat(b, i, -HALF, HALF)
         bottom_bar(b)
     b.done(origin=(0.0, HEAD, 0.0), parent=root)
-    wheel(root)
+    wheel(root, boxes)
     c.ship(root, "gallery_shutter", "gate", RECIPE,
            "Roller shutter in two iron guides under a riveted head box; red hand wheel and shaft on the -x side; "
            "hazard paint on the bottom bar", "floor, middle; face towards -z (the approach)", boxes)
@@ -174,7 +175,7 @@ def torn():
             rings.append([mid + q + axis * jag[k] for k, q in enumerate(corners)])
         c.loft(b, "teal_paint", rings, lambda seg, sd, n=n: TEAL_EDGE if sd == 2 else shade(kit.TEAL, 0.95))
         b.done(origin=(x, y, z), parent=root)
-    wheel(root)
+    wheel(root, boxes)
     c.ship(root, "gallery_shutter_torn", "gate", RECIPE,
            "The frame and wheel as before; the top slats and ragged stubs still in the guides, the lower left "
            "peeled inward, five slats thrown through. Flap and slats are visual only",

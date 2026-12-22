@@ -202,6 +202,16 @@ class Boxes:
         points = [V(v.co.x, v.co.z, -v.co.y) for v in list(b.bm.verts)[start:]]
         self.add(name, points, node or b.p.name)
 
+    @contextlib.contextmanager
+    def hull(self, b, name, node=None):
+        """As around(), for a slanted part that a box would wrap far too loosely."""
+        b.bm.verts.ensure_lookup_table()
+        start = len(b.bm.verts)
+        yield
+        b.bm.verts.ensure_lookup_table()
+        points = [[round(x, 3) for x in (v.co.x, v.co.z, -v.co.y)] for v in list(b.bm.verts)[start:]]
+        self.shape(name, node or b.p.name, shape="convex", points=points)
+
     def add(self, name, points, node):
         lo = [min(p[i] for p in points) for i in range(3)]
         hi = [max(p[i] for p in points) for i in range(3)]

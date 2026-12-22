@@ -195,21 +195,22 @@ def post():
         c.slab(b, "dam_concrete", (-0.55, 0.0, -0.7), (0.55, 0.5, 2.8), c.CONCRETE_DARK, chamfer=0.07,
                edge=c.CONCRETE_EDGE)
     head_z = RAKE * HEAD_Y / HEIGHT
-    with boxes.around(b, "leg_front"):
+    with boxes.hull(b, "leg_front"):
         b.beam("teal_paint", (0, 0.45, -0.3), (0, HEAD_Y - 0.2, head_z + 0.1), 0.36, 0.36, color=kit.TEAL)
-    with boxes.around(b, "leg_back"):
+    with boxes.hull(b, "leg_back"):
         b.beam("teal_paint", (0, 0.45, 2.5), (0, HEAD_Y - 0.2, head_z + 0.6), 0.36, 0.36, color=kit.TEAL_DARK)
     for y in (2.6, 5.4):
         z0 = -0.3 + (head_z + 0.4) * (y - 0.45) / (HEAD_Y - 0.65)
         z1 = 2.5 + (head_z - 1.9) * (y - 0.45) / (HEAD_Y - 0.65)
         b.beam("teal_paint", (0, y, z0), (0, y, z1), 0.2, 0.2, color=kit.TEAL_DARK)
     b.beam("sluice_iron", (0.02, 0.6, 2.4), (0.02, 5.3, RAKE * 5.3 / HEIGHT), 0.14, 0.14, color=c.IRON)
-    c.slab(b, "sluice_iron", (-0.3, HEAD_Y - 0.36, head_z - 0.15), (0.3, HEAD_Y + 0.36, head_z + 0.85), c.IRON,
-           chamfer=0.03, edge=c.IRON_EDGE)
-    for x in (-0.3, 0.3):
-        for dy in (-0.2, 0.2):
-            for dz in (0.05, 0.65):
-                b.bolt("sluice_iron", (x, HEAD_Y + dy, head_z + dz), (x, 0, 0), 0.07, c.IRON_EDGE, h=0.05)
+    with boxes.around(b, "head"):
+        c.slab(b, "sluice_iron", (-0.3, HEAD_Y - 0.36, head_z - 0.15), (0.3, HEAD_Y + 0.36, head_z + 0.85), c.IRON,
+               chamfer=0.03, edge=c.IRON_EDGE)
+        for x in (-0.3, 0.3):
+            for dy in (-0.2, 0.2):
+                for dz in (0.05, 0.65):
+                    b.bolt("sluice_iron", (x, HEAD_Y + dy, head_z + dz), (x, 0, 0), 0.07, c.IRON_EDGE, h=0.05)
     for z in (-0.45, 0.25, 2.2, 2.6):
         b.bolt("sluice_iron", (0.0, 0.5, z), (0, 1, 0), 0.09, c.IRON_EDGE, h=0.07)
     b.done(parent=root)

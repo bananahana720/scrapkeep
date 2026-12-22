@@ -150,7 +150,7 @@ def rail_post(b, x, top=1.16):
     b.tube("dam_concrete", [(x, 0.52, 0.0), (x, 0.64, 0.0)], 0.096, 8, c.PAINT_WHITE, smooth=False)
 
 
-XS = [-4.91, -2.95, -0.98, 0.98, 2.95, 4.91]
+XS = [-4.8, -2.88, -0.96, 0.96, 2.88, 4.8]
 
 
 def rail():

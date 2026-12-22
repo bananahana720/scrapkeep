@@ -236,10 +236,11 @@ def frame():
         x0, x1 = span(5.5, 7.0)
         for face in (-1.0, 1.0):
             z0, z1 = sorted((face * 1.08, face * 1.16))
-            c.slab(b, "sluice_iron", (x0 + 0.08, 0.0, z0), (x1 - 0.08, 0.55, z1), c.IRON, chamfer=0.02,
-                   edge=c.IRON_EDGE)
-            for x in (x0 + 0.3, x1 - 0.3):
-                b.bolt("sluice_iron", (x, 0.3, face * 1.16), (0, 0, face), 0.11, c.IRON_EDGE, h=0.08)
+            with boxes.around(b, "foot_%s_%s" % (label, "front" if face < 0 else "back")):
+                c.slab(b, "sluice_iron", (x0 + 0.08, 0.0, z0), (x1 - 0.08, 0.55, z1), c.IRON, chamfer=0.02,
+                       edge=c.IRON_EDGE)
+                for x in (x0 + 0.3, x1 - 0.3):
+                    b.bolt("sluice_iron", (x, 0.3, face * 1.16), (0, 0, face), 0.11, c.IRON_EDGE, h=0.08)
     # Head girder, seating on both piers.
     with boxes.around(b, "head_girder"):
         for y0, y1, depth in ((10.2, 10.34, 1.5), (10.34, 10.86, 0.3), (10.86, 11.0, 1.5)):
@@ -252,17 +253,18 @@ def frame():
             b.bolt("sluice_iron", (x + 0.32, 10.27, face * 0.75), (0, 0, face), 0.055, c.IRON_EDGE)
             b.bolt("sluice_iron", (x - 0.32, 10.93, face * 0.75), (0, 0, face), 0.055, c.IRON_EDGE)
     # The hand winch that raised the logs: a drum on two cheeks on the girder's face, with its wheel.
-    for x in (5.05, 5.95):
-        c.slab(b, "sluice_iron", (x - 0.07, 9.45, -1.1), (x + 0.07, 10.45, -0.7), c.IRON, chamfer=0.02,
-               edge=c.IRON_EDGE)
-    b.cyl("sluice_iron", (4.9, 9.75, -0.95), (6.75, 9.75, -0.95), 0.1, 8, c.IRON_DARK)
-    b.cyl("sluice_iron", (5.12, 9.75, -0.95), (5.88, 9.75, -0.95), 0.24, 10, c.RUST)
-    wheel = [(6.65, 9.75 + 0.55 * math.sin(TAU * k / 14), -0.95 + 0.55 * math.cos(TAU * k / 14)) for k in range(15)]
-    b.tube("sluice_iron", wheel, 0.065, 6, c.PAINT_RED, caps=False)
-    for k in range(4):
-        a = TAU * k / 4 + 0.4
-        b.beam("sluice_iron", (6.65, 9.75, -0.95), (6.65, 9.75 + 0.55 * math.sin(a), -0.95 + 0.55 * math.cos(a)),
-               0.07, color=c.PAINT_RED)
+    with boxes.around(b, "winch"):
+        for x in (5.05, 5.95):
+            c.slab(b, "sluice_iron", (x - 0.07, 9.45, -1.1), (x + 0.07, 10.45, -0.7), c.IRON, chamfer=0.02,
+                   edge=c.IRON_EDGE)
+        b.cyl("sluice_iron", (4.9, 9.75, -0.95), (6.75, 9.75, -0.95), 0.1, 8, c.IRON_DARK)
+        b.cyl("sluice_iron", (5.12, 9.75, -0.95), (5.88, 9.75, -0.95), 0.24, 10, c.RUST)
+        wheel = [(6.65, 9.75 + 0.55 * math.sin(TAU * k / 14), -0.95 + 0.55 * math.cos(TAU * k / 14)) for k in range(15)]
+        b.tube("sluice_iron", wheel, 0.065, 6, c.PAINT_RED, caps=False)
+        for k in range(4):
+            a = TAU * k / 4 + 0.4
+            b.beam("sluice_iron", (6.65, 9.75, -0.95), (6.65, 9.75 + 0.55 * math.sin(a), -0.95 + 0.55 * math.cos(a)),
+                   0.07, color=c.PAINT_RED)
     # A slack chain off the drum, hooked back to the pier.
     for i in range(13):
         t = i / 12.0
