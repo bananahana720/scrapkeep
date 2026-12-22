@@ -57,6 +57,7 @@ func _run() -> void:
 		ground.free()
 	ParkTerrain.draw_regions = original
 	await _turn()
+	await _banks()
 	t.check("a free camera position is used whenever the wall permits one", missed == 0, str(missed))
 	t.check("the whole shell fits", framing == 0, str(framing))
 	t.check("neither arm nor aim was steered", altered == 0, str(altered))
@@ -113,7 +114,9 @@ func _track(at: Vector3, wall: Vector3, angle: float, hz: int, speed: float, cou
 		var eye := cam.global_position
 		var local := cam.to_local(ball.at)
 		var half := -local.z * tan(deg_to_rad(cam.fov) * 0.5)
-		if half < 3.49 or absf(local.y) + 1.1 > half or absf(local.x) + 1.1 > half * 1.6:
+		var bounds := _bounds(local.y, -local.z, tan(deg_to_rad(cam.fov) * 0.5))
+		var size := (bounds.y - bounds.x) * 0.5
+		if size < 0.04 or size > 0.25 or bounds.x < -1.0 or bounds.y > 1.0 or absf(local.x) + 1.1 > half * 1.6:
 			counts.framing += 1
 		if not basis.is_equal_approx(cam.global_basis) or arm != rig.arm.global_transform or sight != cam.sight.global_transform:
 			counts.altered += 1
@@ -136,9 +139,9 @@ func _track(at: Vector3, wall: Vector3, angle: float, hz: int, speed: float, cou
 # proves an avoidable failure even when the wall is too thin to hit a probe.
 func _has_exit(ball: Vector3, basis: Basis, fov: float) -> bool:
 	var space := ground.get_world_3d().direct_space_state
-	for half in [3.5, 4.6]:
+	for half in [4.5, 4.6]:
 		for x in [0.0, -0.85, 0.85, -0.425, 0.425]:
-			for y in [0.62, 0.0]:
+			for y in [0.45, 0.0]:
 				var eye: Vector3 = ball + basis * Vector3(x, y, 1.0 / tan(deg_to_rad(fov) * 0.5)) * half
 				if eye.y < _height(eye.x, eye.z) + Chase.CAM_FLOOR_CLEARANCE:
 					continue
@@ -193,3 +196,96 @@ func _turn() -> void:
 
 func _bench(x: float, _z: float) -> float:
 	return clampf(10.0 * x, 0.0, 20.0)
+
+
+# A point or a projected centre can pass while a tangent to the sphere
+# crosses the bottom edge. Measure both tangents, including perspective.
+func _bounds(c: float, depth: float, half: float) -> Vector2:
+	var spread := Tuning.RADIUS * sqrt(maxf(0.0, depth * depth + c * c - Tuning.RADIUS * Tuning.RADIUS))
+	return Vector2(c * depth - spread, c * depth + spread) / (half * (depth * depth - Tuning.RADIUS * Tuning.RADIUS))
+
+
+func _banks() -> void:
+	for degrees: int in [0, 15, 30, 45, 60]:
+		var grade := tan(deg_to_rad(degrees))
+		var bank := func(x: float, _z: float) -> float: return x * grade
+		var centre := Vector3(0, Tuning.RADIUS / cos(deg_to_rad(degrees)), 0)
+		await _bank(str(degrees), bank, centre, 0.0)
+	# The three Sinkhole bank reports. Use --bank-grid=/path/to/ground.bin
+	# to repeat a report against a bake from another branch.
+	var path := ParkTerrain.bake_dir("park_sinkhole") + "/ground.bin"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--bank-grid="):
+			path = arg.trim_prefix("--bank-grid=")
+	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	var data := file.get_buffer(ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
+	var bowl := func(x: float, z: float) -> float: return Terrain.grid_height(data, x, z)
+	for mark: Vector4 in [Vector4(9.180, -114.903, 364.287, -174.94), Vector4(14.079, -104.360, 323.270, 129.79), Vector4(-26.201, -98.909, 322.970, 176.47)]:
+		var at := Vector3(mark.x, mark.y, mark.z)
+		var floor_y: float = bowl.call(at.x, at.z)
+		if absf(at.y - floor_y) > 4.0:
+			at.y = floor_y + Tuning.RADIUS
+		await _bank("bowl %.1f" % mark.x, bowl, at, deg_to_rad(mark.w))
+
+
+func _bank(label: String, bank: Callable, at: Vector3, heading: float) -> void:
+	var body := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var map := HeightMapShape3D.new()
+	map.map_width = 33
+	map.map_depth = 33
+	var data := PackedFloat32Array()
+	var origin := Vector3(snappedf(at.x, 2), 0, snappedf(at.z, 2))
+	for z in range(-16, 17):
+		for x in range(-16, 17):
+			data.append(bank.call(origin.x + x * 2, origin.z + z * 2))
+	map.map_data = data
+	collider.shape = map
+	collider.scale = Vector3(2, 1, 2)
+	body.add_child(collider)
+	body.position = origin
+	root.add_child(body)
+	await physics_frame
+	var ball := Target.new()
+	ball.at = at
+	rig = Chase.new()
+	root.add_child(rig)
+	rig.setup(ball, Tuning.new())
+	var cam := rig.cam
+	cam.make_current()
+	var lo := 1.0
+	var hi := 0.0
+	var clipped := 0
+	var steered := 0
+	var frames := 0
+	for speed: float in [0.0, 30.0]:
+		for hz: int in [60, 90, 120]:
+			for bearing in 16:
+				var forward := Vector3.BACK.rotated(Vector3.UP, heading + bearing * TAU / 16.0)
+				ball.state.velocity = forward * speed
+				ball.state.grounded = true
+				for pitch: int in [-60, -30, -10, 0, 15, 30, 45, 60]:
+					rig.snap(forward, deg_to_rad(pitch))
+					rig.arm.rest.position = Vector3.BACK * rig.arm.spring_length
+					rig._process(1.0 / hz)
+					cam.fov = Chase.FOV_FAST if speed > 0.0 else Chase.FOV_REST
+					var arm := rig.arm.global_transform
+					var shot := cam.sight.global_transform
+					var axes := cam.global_basis
+					rig.frame_pod(bank)
+					if arm != rig.arm.global_transform or shot != cam.sight.global_transform or not axes.is_equal_approx(cam.global_basis):
+						steered += 1
+					var local := cam.to_local(at)
+					var half := tan(deg_to_rad(cam.fov) * 0.5)
+					var vertical := _bounds(local.y, -local.z, half)
+					var horizontal := _bounds(local.x, -local.z, half * 16.0 / 9.0)
+					var height := (vertical.y - vertical.x) * 0.5
+					lo = minf(lo, height)
+					hi = maxf(hi, height)
+					if -local.z <= Tuning.RADIUS or vertical.x < -1 or vertical.y > 1 or horizontal.x < -1 or horizontal.y > 1:
+						clipped += 1
+					frames += 1
+	print("BANK ", label, " frames=%d clipped=%d height=%.4f..%.4f steered=%d" % [frames, clipped, lo, hi, steered])
+	t.check(label + " bank shows the whole sphere at 4 to 25 percent", clipped == 0 and lo >= 0.04 and hi <= 0.25 and steered == 0)
+	rig.free()
+	body.free()

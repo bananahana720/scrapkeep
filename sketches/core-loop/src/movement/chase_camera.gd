@@ -709,16 +709,25 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 	var ball: Vector3 = target.shown_position()
 	var local := cam.to_local(ball)
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
-	var depth := maxf(-local.z, 4.6 / half)
+	var depth := clampf(-local.z, 4.6 / half, 24.0 / half)
 	var frame := depth * half
 	var shift := Vector3(clampf(-local.x, -frame * 0.85, frame * 0.85),
 		clampf(-local.y, -frame * 0.38, frame * 0.42), depth)
 	var rest := cam.global_position
 	var desired := ball + cam.global_basis * shift
-	if not desired.is_equal_approx(cam.global_position):
+	if not desired.is_equal_approx(rest):
 		cam.global_position = desired
 		_keep_above_floor()
-		desired = cam.global_position
+		# A world-up correction on a bank can put the shell below the
+		# frame or move the lens through it when looking up. Keep the
+		# corrected eye in the same cone as every other candidate.
+		shift = cam.global_basis.inverse() * (cam.global_position - ball)
+		shift.z = clampf(shift.z, 4.5 / half, 24.0 / half)
+		frame = shift.z * half
+		shift.y = clampf(shift.y, -frame * 0.45, frame * 0.45)
+		shift.x = clampf(shift.x, -frame * 0.85, frame * 0.85)
+		desired = ball + cam.global_basis * shift
+		cam.global_position = desired
 	var space := get_world_3d().direct_space_state
 	_query.motion = Vector3.ZERO
 	_query.transform = Transform3D(Basis.IDENTITY, desired)
@@ -738,7 +747,8 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 		for direction in [cam.global_basis.z, cam.global_basis.z + Vector3.UP, -cam.global_basis.z]:
 			var probe: Vector3 = desired + direction * offset
 			var offset_local := cam.global_basis.inverse() * (probe - ball)
-			if offset_local.z * half < 3.5 or absf(offset_local.y) > offset_local.z * half * 0.62:
+			var extent := offset_local.z * half
+			if extent < 4.5 or extent > 24.0 or absf(offset_local.y) > extent * 0.45 or absf(offset_local.x) > extent * 0.85:
 				continue
 			_query.transform.origin = probe
 			if space.intersect_shape(_query, 1).is_empty():
@@ -746,8 +756,9 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 					probe = _cliff_exit(ball, probe, half, floor_at, true, cut_rock, previous)
 				cam.global_position = probe
 				return
-	# In a completely enclosed space, retain the arm's last resolved position.
-	cam.global_position = rest
+	# With no free probe, keep the framed picture. The compressed arm
+	# can be inside the pod, so it cannot serve as the final fallback.
+	cam.global_position = desired
 
 
 # A height map is a skin. The spring sphere can be wholly behind it and
@@ -768,10 +779,10 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 		return Vector3.INF  # Leave non-terrain solids to the regular overlap probes.
 	var side := 1.0 if normal.dot(axes.x) >= 0.0 else -1.0
 	var back := axes.z / half
-	var high := back + axes.y * 0.62
+	var high := back + axes.y * 0.45
 	var across := axes.x * (0.85 * side)
-	var near := ball + high * 3.5
-	var edge := near + across * 3.5
+	var near := ball + high * 4.5
+	var edge := near + across * 4.5
 	# When facing away from the wall try the centre first. Sweeping
 	# from a shoulder can stop on a different rib of the same wall.
 	# For a glancing hit start at the edge to avoid a long sweep
@@ -779,7 +790,7 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 	var oblique := smoothstep(0.55, 0.9, absf(normal.dot(axes.x)))
 	var first := near if oblique == 0.0 else edge
 	var second := edge if oblique == 0.0 else near
-	for point: Vector3 in [first, second, near - across * 3.5, near + across * 1.75, near - across * 1.75,
+	for point: Vector3 in [first, second, near - across * 4.5, near + across * 2.25, near - across * 2.25,
 			ball + (high + across) * 4.6, ball + (high - across) * 4.6, ball + high * 4.6]:
 		if point.y < float(floor_at.call(point.x, point.z)) + CAM_FLOOR_CLEARANCE:
 			continue
@@ -807,7 +818,7 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 			var eased := previous.move_toward(stop - ball, step)
 			var view := axes.inverse() * eased
 			var extent := view.z * half
-			if extent >= 3.5 and absf(view.x) <= extent * 0.85 and absf(view.y) <= extent * 0.62:
+			if extent >= 4.5 and absf(view.x) <= extent * 0.85 and absf(view.y) <= extent * 0.45:
 				_query.transform.origin = ball + eased
 				if space.intersect_shape(_query, 1).is_empty() and ball.y + eased.y > float(floor_at.call(ball.x + eased.x, ball.z + eased.z)):
 					return ball + eased
@@ -817,7 +828,7 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 	var clearance := normal.dot(edge - face)
 	var lean := smoothstep(0.0, 0.32, absf(normal.dot(axes.x)))
 	var centre := ball + (back + axes.y * 0.25) * 4.6
-	var eye := centre.lerp(near.lerp(edge, lean), smoothstep(-2.1, PROBE_RADIUS, clearance))
+	var eye := centre.lerp(near.lerp(edge, lean), smoothstep(-2.85, PROBE_RADIUS, clearance))
 	if cut_rock.is_valid():
 		cut_rock.call(eye, ball, float(floor_at.call(eye.x, eye.z)) - eye.y)
 	return eye

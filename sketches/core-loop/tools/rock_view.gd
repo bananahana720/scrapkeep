@@ -44,7 +44,6 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	for stage in range(1, Parks.COUNT + 1):
 		if stage != 1:
-			await process_frame
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
 		var terrain = game.ctx.terrain
 		var waited := 0
