@@ -78,6 +78,7 @@ var _seen_wardens := {}
 var stage_time := 0.0
 var since_damage := 99.0
 var _big_hit_wait := 0.0
+var _big_hit_tick := -1
 var retries := 0
 var over := false
 var bot_driven := false
@@ -706,7 +707,13 @@ func claim_big_hit() -> bool:
 	if not big_hit_open():
 		return false
 	_big_hit_wait = DamageRule.BIG_HIT_GAP_S
+	_big_hit_tick = Engine.get_physics_frames()
 	return true
+
+
+# True on the tick a big hit landed, so it can look and sound apart from a knock.
+func big_hit_landing() -> bool:
+	return _big_hit_tick == Engine.get_physics_frames()
 
 
 # A boss's or machine's marked blow. `scale` is for a harder run or a glancing

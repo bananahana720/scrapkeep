@@ -57,10 +57,12 @@ func _run() -> void:
 	for mult in [1.0, 2.0]:
 		ChallengeDials.set_overrides({"brindle.damage_mult": mult, "brindle.damage_by_phase": [1.0, 1.5, 1.0, 1.0]})
 		_hits.clear()
+		_game.run.advance(1.0)  # each is its own strike
 		_boss._slag_hit(fake, ball)
 		_t.near("slag hit x%.0f in phase 2" % mult, _last("brindle_slag"), DamageRule.marked(mult * 1.5))
 	_boss.phase = 3
 	_hits.clear()
+	_game.run.advance(1.0)
 	_boss._charge_hit(fake, ball)
 	_t.near("charge hit in phase 3 (damage_mult 2)", _last("brindle_charge"), DamageRule.marked(2.0))
 	fake.free()

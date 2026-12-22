@@ -4569,6 +4569,9 @@ func _on_beacon(fraction: float) -> void:
 
 
 func _on_player_hit(amount: float, _source: String) -> void:
+	var run = ctx.get("run")
+	if run != null and run.has_method("big_hit_landing") and run.big_hit_landing():
+		play("slammed", 0.0, Harmony.ratio(-5.0), "SFX", "smash_crack")
 	if _armor_on():
 		var hull := float(ctx.run.metrics.get("hull_damage", 0.0))
 		var took := hull if hull < _hull_seen else hull - _hull_seen

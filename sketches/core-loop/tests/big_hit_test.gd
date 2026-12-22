@@ -1,9 +1,10 @@
 extends SceneTree
 # The rules every big marked hit shares. Each real attack is fired at a ball
 # rolling 8, 14 and 24 m/s with its push from eight sides: the ball keeps its
-# speed and line. Then the one-hit-per-0.8 s rule and mending in a big fight.
-# PLANT --plant-raw-shove -> [keeps 90% speed]
-# PLANT --plant-no-gap -> [refused]
+# speed and line. Then the one-hit-per-0.8 s rule, mending in a big fight, and
+# that a big hit looks apart from a pack hit.
+# PLANT --plant-raw-shove -> [rogue sweep keeps 90% speed]
+# PLANT --plant-no-gap -> [90 Hz: a second big hit inside 0.8 s is refused]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -58,6 +59,7 @@ func _run() -> void:
 	_check_gap()
 	await _check_refused_hit_does_not_push()
 	_check_mending()
+	await _check_big_hit_reads_apart()
 	await _check_warden_pulse()
 	_game.free()
 	quit(_t.verdict())
@@ -107,6 +109,26 @@ func _roster() -> Array:
 	else:
 		print("PENDING: %s has no public shove_ball, so Brindle's pushes are not measured here" % BOSS_PATH)
 	return rows
+
+
+func _check_big_hit_reads_apart() -> void:
+	var juice = _game.presentation.juice
+	var mini = _spawn("miniboss")
+	var seen := {}
+	for case in ["pack", "big", "big, reduced motion"]:
+		juice.set_reduced_motion(case == "big, reduced motion")
+		var shards := int(juice.vfx.spawned.get("burst_debris", 0))
+		var row := {"name": case, "push": false, "fire": func(dir: Vector3):
+			if case == "pack":
+				mini.hit_player.emit(10.0, dir)
+			else:
+				mini.deal_big_hit(Miniboss.charge_push(dir))}
+		await _strike(row, Vector3.RIGHT * 20.0, Vector3.BACK)
+		seen[case] = {"band": juice.vfx.edge.band_fraction(), "shards": int(juice.vfx.spawned.get("burst_debris", 0)) - shards}
+	juice.set_reduced_motion(false)
+	_t.check("a big hit flashes a wider edge than a pack hit", seen["big"]["band"] > seen["pack"]["band"], str(seen))
+	_t.check("a big hit throws armour shards and a pack hit none", seen["big"]["shards"] > 0 and seen["pack"]["shards"] == 0, str(seen))
+	_t.check("reduced motion keeps the shards still", seen["big, reduced motion"]["shards"] == 0, str(seen))
 
 
 # The Warden's own pulse, run by the Warden: it must reach a rolling ball, and

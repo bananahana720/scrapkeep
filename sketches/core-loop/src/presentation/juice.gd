@@ -1024,6 +1024,7 @@ func _on_near_miss(_kind: String, at: Vector3) -> void:
 
 func _on_player_hit(amount: float, source: String) -> void:
 	var row := EventKinds.juice("player_hit")
+	var big: bool = ctx.run != null and ctx.run.has_method("big_hit_landing") and ctx.run.big_hit_landing()
 	_log_push(hook_log, ["edge_flash", "player_hit"])
 	squash(float(row["squash"]), Vector3.ZERO)
 	rumble("player_hit", clampf(0.5 + amount / 30.0, 0.5, 1.0))
@@ -1036,7 +1037,16 @@ func _on_player_hit(amount: float, source: String) -> void:
 	var last: Dictionary = ctx.spawner.get("last_player_hit") if ctx.spawner != null and ctx.spawner.get("last_player_hit") != null else {}
 	if not last.is_empty() and Engine.get_physics_frames() - int(last.get("frame", -100)) <= 2:
 		from = last["from"]
-	vfx.edge_flash(_screen_direction(from), DamageNumbers.effect_colour("kinetic", team), float(row["edge_alpha"]) * clampf(0.6 + amount / 25.0, 0.6, 1.0), float(row["edge_s"]))
+	var colour := DamageNumbers.effect_colour("kinetic", team)
+	if not big:
+		vfx.edge_flash(_screen_direction(from), colour, float(row["edge_alpha"]) * clampf(0.6 + amount / 25.0, 0.6, 1.0), float(row["edge_s"]))
+		return
+	vfx.edge_flash(_screen_direction(from), colour, float(row["big_edge_alpha"]), float(row["big_edge_s"]), float(row["big_band"]))
+	var ball: Vector3 = player.shown_position()
+	var side := Vector3.ZERO if from == null else Vector3(from.x - ball.x, 0.0, from.z - ball.z).normalized()
+	_camera("kick", "player_hit", -side, float(row["big_kick"]))
+	if not _reduced_motion:
+		vfx.burst("debris", ball + side * 0.8 + player.planar_velocity() * 0.12, Palette.STEEL, int(row["big_shards"]))
 
 
 func _screen_direction(from) -> Vector2:
