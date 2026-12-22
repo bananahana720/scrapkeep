@@ -11,7 +11,7 @@ const BUILT := ["chaser", "lobber"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
-	"crouch": 0.16, "stumble": 0.10, "wave": 0.26, "brace": 0.2}
+	"crouch": 0.16, "stumble": 0.10, "wave": 0.26, "brace": 0.2, "hang": 0.16}
 const STRIKE_HOLD := 0.16
 const SPENT_HOLD := 0.60
 const NOTICE_HOLD := 0.7
@@ -23,7 +23,11 @@ const TURN_SPRING := 90.0
 const TURN_DAMP := 9.0
 # Poses with a side are built for the right. This is the same pose for the left.
 const LEFT := ":left"
-const WAVE_S := 0.34
+# These go to and fro between the two sides by themselves, this long on each.
+const SWING := {"wave": 0.34, "hang": 0.19}
+# A kind with no kicking pose of its own swings everything it has by this much.
+const FLAIL := 0.24
+const FREE_SPIN := 9.0
 const LEAN := 0.022
 const LEAN_MAX := 0.16
 const TREMBLE := 0.010
@@ -132,6 +136,9 @@ static func stock(kind_name: String) -> Dictionary:
 			rot.append(Quaternion(move[3], move[4], move[5], move[6]).normalized())
 		row.poses[pose_name] = [off, rot]
 		row.poses[pose_name + LEFT] = _mirrored(row.names, off, rot)
+	if not table.poses.has("hang"):
+		row.poses["hang"] = _flailing(row, 1.0)
+		row.poses["hang" + LEFT] = _flailing(row, -1.0)
 	built_scene.free()
 	var loose := (load(DIR + kind_name + "_parts.glb") as PackedScene).instantiate()
 	for piece in table.breaks:
@@ -141,6 +148,14 @@ static func stock(kind_name: String) -> Dictionary:
 	loose.free()
 	_stock[kind_name] = row
 	return row
+
+
+static func _flailing(row: Dictionary, side: float) -> Array:
+	var rot: Array[Quaternion] = (row.poses[REST][1] as Array[Quaternion]).duplicate()
+	for i in rot.size():
+		if row.rolls[i] <= 0.0:
+			rot[i] = Quaternion(Vector3.BACK if i == row.root else Vector3.RIGHT, FLAIL * side * (1.0 if i & 1 else -1.0)) * rot[i]
+	return [(row.poses[REST][0] as PackedVector3Array).duplicate(), rot]
 
 
 static func _mirrored(names: PackedStringArray, off: PackedVector3Array, rot: Array[Quaternion]) -> Array:
@@ -249,7 +264,8 @@ func show_wear(amount: float) -> void:
 
 
 # How it answers a ball that comes at it, until told "": "crouch" and "stumble" have a side,
-# "wave" swings from side to side by itself, "brace" digs in. False if this kind has no such pose.
+# "wave" swings from side to side by itself, "brace" digs in. Every kind
+# has "hang", kicking on a hook. False if this kind has no such pose.
 func answer(pose_name: String, left := false) -> bool:
 	if pose_name != "" and not _row.poses.has(pose_name):
 		return false
@@ -292,7 +308,7 @@ func _choose(delta: float) -> String:
 			return "spent"
 		_strike_age = -1.0
 	if _answer != "":
-		var left := fposmod(_clock, WAVE_S * 2.0) < WAVE_S if _answer == "wave" else _answer_left
+		var left := fposmod(_clock, SWING[_answer] * 2.0) < SWING[_answer] if SWING.has(_answer) else _answer_left
 		return _answer + LEFT if left else _answer
 	var working: bool = enemy.at_work()
 	if _was_working and not working:
@@ -340,7 +356,8 @@ func _travel(delta: float) -> void:
 		return
 	for i in _wheels.size():
 		if _row.rolls[i] > 0.0:
-			_wheels[i] = fposmod(_wheels[i] + step.z / _row.rolls[i], TAU)
+			var turned := FREE_SPIN * delta if _answer == "hang" else step.z / _row.rolls[i]
+			_wheels[i] = fposmod(_wheels[i] + turned, TAU)
 	var speed := -step.z / delta
 	var push := clampf((speed - _speed) / delta, -30.0, 30.0) if _last_at != Vector3.INF else 0.0
 	_speed = speed

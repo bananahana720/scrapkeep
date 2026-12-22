@@ -39,14 +39,16 @@ def chaser():
     b.plate([(-0.16, 0), (0.16, 0), (0.09, 0.20), (-0.09, 0.20)], 0.05, frame((-0.025, -0.5, 1.38), (0.025, -0.5, 1.38), (0, 0, 1))[0], "painted", "petrol", holes=[circle(0.032, 8, (0, 0.10))], edge=0.008)
     # Four sprung arms, as in the pipe, now spread to stand on open ground.
     for s in (-1, 1):
-        for y, lean, out in ((-0.72, -0.24, 0.78), (-0.16, 0.26, 0.92)):
+        for end, y, lean, out in (("R", -0.72, -0.24, 0.78), ("F", -0.16, 0.26, 0.92)):
             hub = (s * out, y + lean, 0.34)
-            b.beam((s * 0.27, y, 0.88), hub, 0.13, 0.09, "painted", "red_lead", up=(0, 1, 0))
-            b.disc((s * 0.27, y, 0.88), (0, 1, 0), 0.10, 0.17, 12, "cast")
-            b.spring((s * 0.30, y, 1.22), (s * (out - 0.1), y + lean * 0.8, 0.56), 0.055, 0.018, 4, 4, 6)
-            b.rod((s * 0.30, y, 1.22), (s * (out - 0.1), y + lean * 0.8, 0.56), 0.024, 8)
+            leg = m.part("ChaserLeg" + end + ("R" if s > 0 else "L"), (s * 0.27, y, 0.88), "ChaserBody")
+            leg.beam((s * 0.27, y, 0.88), hub, 0.13, 0.09, "painted", "red_lead", up=(0, 1, 0))
+            leg.disc((s * 0.27, y, 0.88), (0, 1, 0), 0.10, 0.17, 12, "cast")
+            leg.spring((s * 0.30, y, 1.22), (s * (out - 0.1), y + lean * 0.8, 0.56), 0.055, 0.018, 4, 4, 6)
+            leg.rod((s * 0.30, y, 1.22), (s * (out - 0.1), y + lean * 0.8, 0.56), 0.024, 8)
     spots = {"WheelRL": (-0.86, -0.96, 0.34), "WheelRR": (0.86, -0.96, 0.34), "WheelFL": (-1.0, 0.10, 0.34), "WheelFR": (1.0, 0.10, 0.34)}
-    wheels(m, spots, "ChaserBody", 0.34, 0.17, spokes=5, tyre="rubber", hub=0.08, rim=0.10, segs=14)
+    for name, at in spots.items():
+        wheels(m, {name: at}, "ChaserLeg" + name[-2:], 0.34, 0.17, spokes=5, tyre="rubber", hub=0.08, rim=0.10, segs=14)
     m.lamp("ChaserBody", (0, 0.0, 1.76), (0, 1, -0.3), 1.0, (0, -0.28, 1.36))
     b.number((0.365, -0.27, 1.05), (1, 0, 0), 0.2)
     b.number((-0.365, -0.27, 1.05), (-1, 0, 0), 0.2)
@@ -83,8 +85,11 @@ def chaser():
     m.pose("off", ChaserBody=((0, 0, -0.06), (-5, 0, 7)), ChaserRam=((0, 0.55, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-70, 0, 20)))
     # Answers to a ball that comes at it. Down on the springs of its right side, tool tucked in: that is the way it will jump.
     m.pose("crouch", ChaserBody=((0.10, 0, -0.16), (0, 11, 0)), ChaserRam=((0, -0.34, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-66, 0, 0)),
-           WheelFR=((0.05, 0, 0.35), (0, 0, 0)), WheelRR=((0.05, 0, 0.33), (0, 0, 0)), WheelFL=((0, 0, -0.03), (0, 0, 0)), WheelRL=((0, 0, 0), (0, 0, 0)))
-    m.pose("stumble", ChaserBody=((0, 0.08, 0.10), (-13, -17, 12)), ChaserRam=((0, 0.45, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-70, 0, 26)))
+           ChaserLegFR=((0, 0, 0), (0, -32, 0)), ChaserLegRR=((0, 0, 0), (0, -32, 0)))
+    m.pose("stumble", ChaserBody=((0, 0.08, 0.10), (-13, -17, 12)), ChaserRam=((0, 0.45, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-70, 0, 26)), ChaserLegFR=((0, 0, 0), (0, 24, 0)))
+    # On a hook. The game goes to and fro between this and its mirror, so opposite legs kick.
+    m.pose("hang", ChaserBody=((0, 0, 0), (0, 0, -9)), ChaserRam=((0, 0.35, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-58, 0, 12)),
+           ChaserLegFR=((0, 0, 0), (0, -42, 0)), ChaserLegRL=((0, 0, 0), (0, 42, 0)), ChaserLegFL=((0, 0, 0), (0, -20, 0)), ChaserLegRR=((0, 0, 0), (0, 20, 0)))
     return m
 
 
