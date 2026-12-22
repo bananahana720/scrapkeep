@@ -233,6 +233,9 @@ func _check_crew_and_retry() -> void:
 	_t.check("one timber holds the roof", _falls().state_of(SLABS[0]) == "held")
 	_strike(_timbers()[5])
 	_t.check("any two bring the first slab down", await _until(func() -> bool: return _falls().state_of(SLABS[0]) == "down"))
+	var light: Array = _game.get_tree().root.find_children("DayShaft*", "Node3D", true, false)
+	var drawn: Array = light[0].get_children().filter(func(n: Node) -> bool: return (n as MeshInstance3D).mesh != null) if not light.is_empty() else []
+	_t.check("daylight falls through the new hole: a shaft, its core and a lit floor", light.size() == 1 and drawn.size() == 3 and _lamp_on(), "shafts=%d drawn=%d" % [light.size(), drawn.size()])
 	await _ticks(3)
 	_t.check("the second slab still hangs", _falls().state_of(SLABS[1]) == "held")
 	_t.check("what stood under it dies", not is_instance_valid(crew) or crew.is_dead())
