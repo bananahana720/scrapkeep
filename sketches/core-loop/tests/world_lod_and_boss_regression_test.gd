@@ -75,7 +75,7 @@ func _check_post_batches(park: String, landform: String) -> void:
 	t.check("%s splits into more than one post batch" % id, near.size() > 1 and lods.size() == near.size(), "near %d lod %d" % [near.size(), lods.size()])
 	t.eq("%s batches draw every post once" % id, drawn, int(node.get_meta("anchor_posts", -1)))
 	t.check("%s every post within %.0f m of the camera stays inside its batch's near range" % [id, NEAR_M], tight == "" and worst > NEAR_M, tight if tight != "" else "worst %.1f m" % worst)
-	# Rock spires stop at the distance their row names, so no row of posts stands on the horizon. The range counts from
+	# Spires and cacti stop at the distance their row names, so no row of posts stands on the horizon. The range counts from
 	# the middle of a batch: every post must still be fully drawn from its own full_m.
 	var full_m := float(ParkRecipes.ROWS[row.recipe].get("field_lod", {}).get(landform, {}).get("end", 0.0))
 	var stays := not lods.is_empty()
@@ -92,8 +92,8 @@ func _check_post_batches(park: String, landform: String) -> void:
 			stays = stays and view.visibility_range_end - view.visibility_range_end_margin >= full_m + out - 0.01
 		stays = stays and view.visibility_range_end < full_m + 160.0
 	t.check("%s far posts stay as long as their row says" % id, stays)
-	if landform == "hoodoo_field":
-		t.eq("%s spires are drawn to 250 m" % id, full_m, 250.0)
+	if landform in ["hoodoo_field", "saguaro_stand"]:
+		t.eq("%s posts are drawn to 250 m" % id, full_m, 250.0)
 	var source: Mesh = (near[0] as MultiMeshInstance3D).multimesh.mesh if not near.is_empty() else null
 	var lod: Mesh = (lods[0] as MultiMeshInstance3D).multimesh.mesh if not lods.is_empty() else null
 	if source != null and lod != null:

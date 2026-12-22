@@ -92,7 +92,7 @@ const ROWS := {
 	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"sides": 5}, "hoodoo_field": {"end": 250.0, "fade": 40.0}}},
 	"anchor_basalt": {"family": "anchors", "budget": "detail"},
 	"anchor_timber": {"family": "anchors", "budget": "detail"},
-	"anchor_saguaro": {"family": "anchors", "budget": "detail"},
+	"anchor_saguaro": {"family": "anchors", "budget": "detail", "field_lod": {"saguaro_stand": {"end": 250.0, "fade": 40.0}}},
 	"anchor_cairn": {"family": "anchors", "budget": "detail"},
 	"ore_bin": {"family": "workings", "budget": "landform"},
 	"ore_bin_row": {"family": "workings", "budget": "landform"},

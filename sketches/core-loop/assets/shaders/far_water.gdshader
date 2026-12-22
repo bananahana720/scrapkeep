@@ -9,13 +9,16 @@ uniform sampler2DArray shape_wide : filter_linear_mipmap_anisotropic, repeat_dis
 uniform sampler2DArray clear : filter_linear_mipmap, repeat_disable;
 uniform vec2 sheet_at = vec2(0.0);
 uniform vec3 deep_colour : source_color = vec3(0.075, 0.215, 0.235);
-uniform vec3 shoal_colour : source_color = vec3(0.36, 0.42, 0.33);
+uniform vec3 shoal_colour : source_color = vec3(0.33, 0.35, 0.27);
 uniform vec3 shore_rock = vec3(0.29, 0.16, 0.11);
 uniform vec3 sun_way = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_colour : source_color = vec3(1.0, 0.85, 0.65);
 uniform float sun_energy = 1.5;
 uniform vec3 sky_colour : source_color = vec3(0.55, 0.62, 0.80);
 uniform float sky_energy = 0.4;
+uniform vec3 fill_way = vec3(0.0, 1.0, 0.0);
+uniform vec3 fill_colour : source_color = vec3(0.55, 0.72, 0.89);
+uniform float fill_energy = 0.0;
 uniform vec2 breeze = vec2(0.91, 0.41);
 #include "res://assets/shaders/far_air.gdshaderinc"
 #include "res://assets/shaders/far_depth.gdshaderinc"
@@ -81,8 +84,8 @@ void fragment() {
 	float wall = (1.0 - smoothstep(0.03, 0.17, back.y + crowd)) * (0.75 - 0.6 * rough);
 	sky = mix(sky, rock, wall * (1.0 - smoothstep(2500.0, 7000.0, metres)));
 
-	vec3 day = sun_colour * sun_energy * lit * max(sun_way.y, 0.04) + sky_colour * sky_energy;
-	vec3 body = mix(shoal_colour, deep_colour, 1.0 - exp(-depth / 3.2)) * day;
+	vec3 day = sun_colour * sun_energy * lit * max(sun_way.y, 0.04) + sky_colour * sky_energy + fill_colour * fill_energy * fill_way.y;
+	vec3 body = mix(shoal_colour, deep_colour, 1.0 - exp(-depth / 2.0)) * day;
 	vec3 c = mix(body, sky, mirror);
 	// The sun's path: many small mirrors, fewer the farther they must lean.
 	vec3 halfway = normalize(sun_way - toward);
@@ -91,7 +94,7 @@ void fragment() {
 	c += sun_colour * sun_energy * lit * mirror * min(exp(-lean / wide) * 0.055 / wide, 5.0);
 	// A thin pale line where wavelets break on the rock, a few metres wide at most.
 	float lap = sea_noise(place.xz / 9.0 + TIME * 0.12);
-	c = mix(c, vec3(0.55) * day, 0.45 * smoothstep(0.75, 0.15, depth + 0.35 * lap) * (1.0 - smoothstep(4.0, 14.0, pixel)));
+	c = mix(c, vec3(0.5) * day, 0.3 * smoothstep(0.75, 0.15, depth + 0.35 * lap) * (1.0 - smoothstep(4.0, 14.0, pixel)));
 
 	// Damp air lies over the water, so its far end has no edge.
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place) * (1.0 - smoothstep(3500.0, 10500.0, metres));

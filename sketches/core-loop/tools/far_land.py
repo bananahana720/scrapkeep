@@ -33,7 +33,6 @@ PARK = 800.0      # half width of a park's ground
 JOIN = 1400.0     # a collar reaches from the rim to here
 NEAR = 3072.0     # half width of the fine grid
 WIDE = 12288.0    # half width of the coarse grid
-LAKE_SEED = (300, 3000)  # a place in the middle of the drowned valley
 LEVEL = 2500.0    # beds dip less and less beyond this
 
 
@@ -545,7 +544,7 @@ def make_collar(world, near, park, n=1401):
         h = np.maximum(h, h + (crest - h) * ridge)
     # The park's old crumbled strip still lies there. The new land covers it.
     cover = (d > 0) & (d < 224)
-    h = np.where(cover, np.maximum(h, own + 0.35 * smooth(0, 6, d)), h)
+    h = np.where(cover, np.maximum(h, own + 3.0 * smooth(0, 26, d)), h)
     h = np.where(inside, own, h)
     keep = smooth(JOIN, JOIN - 70, np.maximum(np.abs(x), np.abs(z)))
     return (h * keep + beyond * (1 - keep)).astype(np.float32), land, debris
@@ -640,15 +639,9 @@ def shore_of(h, half, lake):
     """The lake and the strip it wets: 0.3 is the water's edge, one step of 0.01 is 0.6 m of depth. 0 is dry country."""
     if lake is None:
         return np.zeros_like(h)
-    near = h < lake + 14
     c = np.linspace(-half, half, h.shape[0])
     x, z = np.meshgrid(c, c)
-    near &= z > PARK - 20
-    spots, _ = ndimage.label(near)
-    deep = near & (np.hypot(x - LAKE_SEED[0], z - LAKE_SEED[1]) < 260)
-    if half < LAKE_SEED[1]:
-        deep = near & (z > half - 40) & (np.abs(x) < 700)
-    wet = np.isin(spots, np.unique(spots[deep]))
+    wet = (h < lake + 14) & (z > PARK - 20) & (np.abs(x - 700) < 4500)
     return np.where(wet, 0.3 + (lake - h) / 60.0, 0.0)
 
 

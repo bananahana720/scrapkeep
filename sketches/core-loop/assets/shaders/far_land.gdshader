@@ -13,6 +13,9 @@ uniform vec3 sun_colour : source_color = vec3(1.0, 0.85, 0.65);
 uniform float sun_energy = 1.5;
 uniform vec3 sky_colour : source_color = vec3(0.55, 0.62, 0.80);
 uniform float sky_energy = 0.4;
+uniform vec3 fill_way = vec3(0.0, 1.0, 0.0);
+uniform vec3 fill_colour : source_color = vec3(0.55, 0.72, 0.89);
+uniform float fill_energy = 0.0;
 uniform vec3 bounce_colour : source_color = vec3(0.75, 0.45, 0.30);
 uniform vec3 plant_colour : source_color = vec3(0.27, 0.26, 0.17);
 uniform float plant_share = 0.55;
@@ -87,19 +90,32 @@ void fragment() {
 	// The scan gives the grain, the table the colour. Whole formations differ a little in tone.
 	vec3 grain = wall.rgb / max(mix(mean(world_beds.y), mean(world_beds.z), hard), vec3(0.02));
 	vec3 country = bed.rgb * clamp(grain, 0.35, 2.2) * (0.86 + 0.28 * world_patch(vec2(level / 92.0, 2.3)));
+	// Sheer walls break in upright joints and weep dark varnish, which hides much of the banding there.
+	float sheer = smoothstep(0.52, 0.80, 1.0 - n.y);
+	vec3 plain = textureLod(country_beds, vec2(0.5), 9.0).rgb;
+	country = mix(country, plain * clamp(grain, 0.35, 2.2) * (0.9 + 0.55 * bed.a), 0.55 * sheer);
 	rock = mix(rock, country, country_share);
+	float joint = side.x * world_patch(vec2(place.z / 11.0, y / 130.0)) + side.y * world_patch(vec2(place.x / 11.0, y / 130.0));
+	float weep = side.x * world_patch(vec2(place.z / 37.0, y / 260.0 + 3.0)) + side.y * world_patch(vec2(place.x / 37.0, y / 260.0 + 3.0));
+	rock *= 1.0 - sheer * (0.46 * smoothstep(0.50, 0.85, weep) + 0.30 * smoothstep(0.62, 0.92, joint) * (1.0 - smoothstep(3.0, 9.0, pixel)));
+	rock *= 1.0 + 0.22 * sheer * smoothstep(0.45, 0.12, weep);
 	// Rubble skirts carry the rock's colour, bleached and mixed with soil.
 	vec3 soil = mean(world_floor_layers.x);
 	vec3 dust = mean(world_floor_layers.y);
 	float drift = world_patch(place.xz / 210.0) * 0.6 + world_patch(place.xz / 47.0) * 0.4;
 	vec3 floor_c = mix(soil, dust, 0.25 + 0.6 * drift);
-	vec3 scan = textureGrad(world_ah, vec3(place.xz / 61.0, world_floor_layers.z), dx.xz / 61.0, dy.xz / 61.0).rgb;
-	floor_c = mix(floor_c, floor_c * scan / max(mean(world_floor_layers.z), vec3(0.02)), 0.55);
+	// Two sizes of the same scan, so neither its tile nor its stones can be read from here.
+	vec3 scan = textureGrad(world_ah, vec3(place.xz / 19.0, world_floor_layers.x), dx.xz / 19.0, dy.xz / 19.0).rgb
+			+ textureGrad(world_ah, vec3(place.zx / 73.0 + 0.4, world_floor_layers.x), dx.zx / 73.0, dy.zx / 73.0).rgb;
+	floor_c *= mix(vec3(1.0), scan / max(2.0 * soil, vec3(0.02)), 0.7);
+	// Dry washes run pale through darker ground, gravel gathers where water slows.
+	floor_c *= 0.82 + 0.42 * world_patch(vec2(dot(place.xz, vec2(0.8, 0.6)) / 38.0, dot(place.xz, vec2(-0.6, 0.8)) / 145.0));
 	// Sage and juniper, seen from here as a dull stain that likes the hollows.
 	float brush = smoothstep(0.42, 0.72, 0.55 * world_patch(place.xz / 130.0 + 9.0) + 0.45 * world_patch(place.xz / 19.0));
 	floor_c = mix(floor_c, plant_colour, plant_share * brush * smoothstep(0.80, 0.95, n.y));
+	// Level ground on top of a wall is swept bare and pale.
 	float skirt = smoothstep(0.985, 0.90, n.y);
-	floor_c = mix(floor_c, mix(mean(world_beds.z) * vec3(1.09, 0.81, 0.78), textureLod(country_beds, vec2(0.5), 9.0).rgb, country_share)
+	floor_c = mix(floor_c, mix(mean(world_beds.z) * vec3(1.09, 0.81, 0.78), plain, country_share)
 			* (0.75 + 0.5 * drift), 0.55 * skirt);
 	vec3 base = mix(floor_c, rock, face);
 	// A lake that rises and falls leaves a pale crust on its walls, and a dark wet line below it.
@@ -120,6 +136,7 @@ void fragment() {
 	sun *= 1.0 - cloud_shade * smoothstep(0.52, 0.64, cloud) * smoothstep(900.0, 1700.0, length(place.xz));
 	float open = open_sky * (0.60 + 0.40 * n.y) * (1.0 + 0.5 * relief);
 	vec3 light = sun_colour * sun_energy * sun + sky_colour * sky_energy * open
+			+ fill_colour * fill_energy * max(dot(n, fill_way), 0.0) * open_sky
 			+ bounce_colour * sun_colour * sun_energy * 0.10 * open_sky * (1.0 - 0.7 * n.y);
 	vec3 toward = normalize(place - CAMERA_POSITION_WORLD);
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place);

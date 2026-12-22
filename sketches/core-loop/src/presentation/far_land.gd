@@ -97,7 +97,7 @@ static func _unpack(paths: Array[String], into: Dictionary) -> void:
 			into[path] = ImageTexture.create_from_image(sky)
 			continue
 		var tiles: Array[Image] = []
-		for i in picture.get_width() / high:
+		for i in roundi(float(picture.get_width()) / high):
 			var tile := picture.get_region(Rect2i(i * high, 0, high, high))
 			tile.convert(Image.FORMAT_L8)
 			tile.generate_mipmaps()
@@ -253,9 +253,14 @@ func follow_light() -> void:
 	if _seen.size() == now.size() and _seen.slice(1) == now.slice(1):
 		return
 	_seen = now
+	var fill := sun.get_parent().get_node_or_null("SkyFill") as DirectionalLight3D
 	for paint in _paints:
 		paint.set_shader_parameter("sun_colour", sun.light_color)
 		paint.set_shader_parameter("sun_energy", sun.light_energy)
 		paint.set_shader_parameter("sun_way", sun.global_basis.z)
+		if fill != null:
+			paint.set_shader_parameter("fill_colour", fill.light_color)
+			paint.set_shader_parameter("fill_energy", fill.light_energy if fill.visible else 0.0)
+			paint.set_shader_parameter("fill_way", fill.global_basis.z)
 		paint.set_shader_parameter("sky_turn", SKIES[_row.sky] + atan2(sun.global_basis.z.x, sun.global_basis.z.z) / TAU)
 		paint.set_shader_parameter("sky_colour", _environment.ambient_light_color)
