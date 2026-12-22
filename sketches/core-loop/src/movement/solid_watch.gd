@@ -31,5 +31,8 @@ static func verify(state: PhysicsDirectBodyState3D, tree: SceneTree) -> bool:
 	if message.is_empty():
 		return true
 	push_error(message)
+	# A watched game goes on, a headless run ends red.
+	if DisplayServer.get_name() != "headless":
+		return true
 	tree.quit(1)
 	return false
