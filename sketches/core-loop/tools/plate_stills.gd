@@ -123,11 +123,13 @@ func _top(x: float, z: float) -> float:
 
 
 func _plate(fragment: String) -> Node3D:
-	for row in Secrets.plate_sites(_game.ctx.terrain.map().park):
-		if row.fragment == fragment:
-			for p in _game.world.activities.plates:
-				if p.note == row.note:
-					return p
+	var note := ""
+	for site: Dictionary in Secrets.plate_sites(_game.ctx.terrain.map().park):
+		if site["fragment"] == fragment:
+			note = site["note"]
+	for p in _game.world.activities.plates:
+		if p.note == note:
+			return p
 	return null
 
 

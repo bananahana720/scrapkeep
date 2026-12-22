@@ -496,7 +496,6 @@ func _begin_run(chosen: Resource) -> void:
 		_owed_entrance = {}
 	in_arena = false
 	boss_active = false
-	lap_stats = {}
 	_world = 0
 	death_cause = ""
 	death_tip = ""
@@ -506,7 +505,7 @@ func _begin_run(chosen: Resource) -> void:
 		ctx.run_log.abandon_open_run()
 	if ctx.profile != null and ctx.profile.settle_previous_run_tallies() and ctx.profile.can_save and not ctx.profile.save():
 		warn_once("profile_tally_save", "flow: earlier run tallies not saved: %s" % ctx.profile.last_error)
-	run_won = false
+	_forget_last_run()
 	if ctx.profile != null:
 		ctx.profile.set_last_pilot(chosen.id)
 	(load(SECRETS_PATH) as Script).call("roll_door", ctx.profile)
@@ -527,6 +526,19 @@ func _begin_run(chosen: Resource) -> void:
 	var heading: Vector3 = ctx.terrain.entry_heading(1)
 	enter_stage(1, heading * ctx.tuning.f("cruise") * _park_speed(1, "arrives", FIRST_DROP_SPEED), false)
 	show_start_card()
+
+
+# Nothing of the run before is left standing when another one begins: no victory, no supper owed, no
+# boss still fallen, and the first world's boss back where the others stood in for it.
+func _forget_last_run() -> void:
+	run_won = false
+	supper_due = false
+	lap_stats = {}
+	if "boss" in ctx and is_instance_valid(_home_boss):
+		ctx.boss = _home_boss
+	for module in _row_modules.values() + ([ctx.boss] if "boss" in ctx else []):
+		if is_instance_valid(module) and module.has_method("forget_run"):
+			module.forget_run()
 
 
 func _stage_fit_error(doc: Dictionary) -> String:
@@ -590,7 +602,9 @@ func resume_run() -> bool:
 	var chosen: Resource = ClassDef.by_id(String(doc["class_id"]))
 	in_arena = false
 	boss_active = false
-	run_won = false
+	# Continuing the run that was just left for the title keeps what it did to its bosses.
+	if String(doc.get("run_id", "")) != ctx.run.run_id:
+		_forget_last_run()
 	_world = 0
 	if ctx.run_log != null:
 		ctx.run_log.abandon_open_run()
