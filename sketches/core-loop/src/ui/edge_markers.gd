@@ -53,6 +53,13 @@ const GLOW := preload("res://assets/ui/signs/glow.svg")
 const LAMP_SIZE := Vector2(56.0, 64.0)
 const CABLE_S := 0.3
 const CABLE := 64.0
+# The lamp at the edge keeps its goal this long, and leaves it only for one clearly nearer. A place
+# the ball has just rolled past counts as further away than it is.
+const LEAD_S := 2.0
+const LEAD_GAIN := 0.7
+const LEAD_STEP_M := 12.0
+const PASSED_MPS := 8.0
+const PASSED_COST := 3.0
 const LAMP_NEAR := 30.0
 const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
@@ -99,6 +106,9 @@ var _incoming := {}
 var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
+var _lead_at := Vector3.INF
+var _lead_kind := ""
+var _lead_since := 0.0
 
 
 func setup(game_ref) -> void:
@@ -543,10 +553,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if strength > 0.0:
 			out.append({"lamp": Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * 0.5), "strength": strength})
 		away.clear()
-	elif away.size() > 1:
-		# The nearest one only. Two lamps would be two answers.
-		away.sort_custom(func(a, b): return a.at.distance_squared_to(ball_at) < b.at.distance_squared_to(ball_at))
-		away.resize(1)
+	elif not away.is_empty():
+		away = [_one_lead(away, ball_at)]
 	var slid_now := {}
 	var ball: Vector3 = game.player.shown_position()
 	for target in away:
@@ -575,6 +583,33 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			out.back()["job_step"] = target.job_step
 	_slide = slid_now
 	return out
+
+
+# Two lamps would be two answers. What is only announced never takes the lamp from the goal.
+func _one_lead(away: Array[Dictionary], ball: Vector3) -> Dictionary:
+	var goals := away.filter(func(target): return target.kind != "event_announced")
+	var from: Array = goals if not goals.is_empty() else away
+	var rolling: Vector3 = game.player.planar_velocity() if game.player.has_method("planar_velocity") else Vector3.ZERO
+	var cost := func(target: Dictionary) -> float:
+		var way: Vector3 = target.at - ball
+		var passed := rolling.length() > PASSED_MPS and rolling.dot(way) < 0.0
+		return way.length() * (PASSED_COST if passed else 1.0)
+	var best: Dictionary = from[0]
+	var held := {}
+	for target in from:
+		if cost.call(target) < cost.call(best):
+			best = target
+		if _latch_key(target) == _lead_kind and target.at.distance_to(_lead_at) < LEAD_STEP_M \
+				and (held.is_empty() or target.at.distance_to(_lead_at) < held.at.distance_to(_lead_at)):
+			held = target
+	var now := float(Engine.get_physics_frames()) / Engine.physics_ticks_per_second
+	if not held.is_empty() and (now - _lead_since < LEAD_S or cost.call(best) > cost.call(held) * LEAD_GAIN):
+		best = held
+	else:
+		_lead_since = now
+	_lead_at = best.at
+	_lead_kind = _latch_key(best)
+	return best
 
 
 static func _latch_key(target: Dictionary) -> String:

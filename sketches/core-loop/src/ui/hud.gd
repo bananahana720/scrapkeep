@@ -2489,6 +2489,7 @@ func _step_ride() -> void:
 	if riding == _rode:
 		return
 	_rode = riding
+	_objective.unseen = riding
 	for piece in [_heading, key_glyphs, _corner_chip]:
 		if piece != null:
 			piece.modulate.a = 0.0 if riding or (_quiet and piece == _corner_chip) else 1.0
