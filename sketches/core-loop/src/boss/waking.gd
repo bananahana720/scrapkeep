@@ -35,6 +35,8 @@ var _finishing := 0.0
 var _silenced := false
 var _falling := false
 var _last_speed := 0.0
+var _trace_enabled := OS.get_environment("WAKING_TRACE") == "1"
+var _swing_pass := -1
 
 
 func setup(ctx_ref) -> void:
@@ -72,6 +74,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 		_sieve.build_floor(body, k, PAD_THICK * 0.5, PAD_RADIUS)
 		_floor_bodies[k] = body
 	_sieve.build_tools()
+	_sieve.pose(floors, floors.floor_height(1))
 	warden.collision_layer = 0
 	warden.collision_mask = 0
 	warden.set_physics_process(false)
@@ -102,6 +105,7 @@ func exit_arena() -> void:
 	_dropped_at = -INF
 	_drop_height = 0.0
 	_last_broom = -INF
+	_swing_pass = -1
 	_finishing = 0.0
 	_falling = false
 	_slam = Vector3.INF
@@ -119,12 +123,12 @@ func _physics_process(delta: float) -> void:
 	var ball: Vector3 = ctx.player.shown_position()
 	var flat := ball - _center
 	flat.y = 0.0
-	var height := ball.y - _top()
+	var clearance := ball.y - _top()
 	if _finishing > 0.0:
 		_finishing += delta
 		_sieve.seat_bolt(_finishing / LAST_BOLT)
 		if _finishing >= LAST_BOLT:
-			_sound("seal_ratchet", _center + Vector3.UP * 5.0, 0.9)
+			_sound("clank", _center - floors.ramp_line + Vector3.UP * 5.0, 0.9)
 			_restore_music()
 			_discover(CodexEntries.WAKING_FINAL_FLOOR, ball)
 			_trace("win")
@@ -132,16 +136,16 @@ func _physics_process(delta: float) -> void:
 			warden.queue_free()
 			_on_warden_died(ball, 0)
 		return
-	if _falling and height < 2.0 and ctx.player.state.grounded:
+	if _falling and clearance < 2.0 and ctx.player.state.grounded:
 		_falling = false
 		_trace("land")
 	var cue := floors.tick(delta, flat)
 	_seat()
 	if floors.opening >= 0:
-		if height < -1.0:
+		if clearance < -1.0:
 			_advance(phase + 1)
 	elif not _in_transition():
-		_cue(cue, flat, height)
+		_cue(cue, flat, clearance)
 		if not active():
 			return
 		if phase == 4:
@@ -149,9 +153,12 @@ func _physics_process(delta: float) -> void:
 				_finish()
 		elif not _falling:
 			var slam := _slam.is_finite() and absf(_slam.y - _top()) < 2.5
-			if slam or (height < 2.0 and ctx.player.state.grounded):
+			# Clear a primed seam before the stock slam can plant the ball on it.
+			var diving: bool = ctx.player.kit.slamming and ctx.player.state.velocity.y < 0.0
+			var burst: bool = diving and clearance < 2.4 and floors.ready(WakingFloors.sector(flat))
+			if burst or slam or (clearance < 2.0 and ctx.player.state.grounded):
 				var at := Vector3(_slam.x - _center.x, 0, _slam.z - _center.z) if slam else flat
-				if floors.strike(at, slam, ctx.player.planar_velocity().length()):
+				if floors.strike(at, slam or burst, ctx.player.planar_velocity().length()):
 					_struck(at)
 	_last_speed = ctx.player.planar_velocity().length()
 	_slam = Vector3.INF
@@ -163,7 +170,7 @@ func _physics_process(delta: float) -> void:
 func _struck(at: Vector3) -> void:
 	var broken := floors.opening >= 0
 	_trace("break" if broken else "crack")
-	_sound("seal_ratchet", _deck() + at, 0.55 if broken else 1.25)
+	_sound("breach_crack" if broken else "armor_crack", _deck() + at, 0.8 if broken else 1.1)
 	_sieve.scatter(at, _top() - _center.y, broken)
 	if broken:
 		# Clear the rim and neighbouring edges too. A fast ball can cross
@@ -176,24 +183,29 @@ func _struck(at: Vector3) -> void:
 			_discover(CodexEntries.WAKING_FLOOR_CHAIN, _deck() + at)
 
 
-func _cue(cue: String, flat: Vector3, height: float) -> void:
+func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 	var at := _deck()
 	match cue:
 		"rattle", "loose":
 			var point := floors.hump if cue == "rattle" else floors.debris
 			ctx.events.boss_attack_telegraphed.emit("waking_" + cue, FLOOR_WARN)
-			_sound("seal_ratchet", at + point, 1.4)
+			_sound("grown_rattle", at + point, 1.12)
 		"bite", "fall":
 			var point := floors.hump if cue == "bite" else floors.debris
-			_sound("seal_ratchet", at + point, 0.6)
-			if flat.distance_to(point) < 5.0 and height < 2.2:
+			_sound("slam_boom", at + point, 0.84)
+			if flat.distance_to(point) < 5.0 and clearance < 2.2:
 				_hurt(cue)
 		"patch", "sweep", "guide":
-			_sound("seal_ratchet", at + _sieve.focus(floors), 1.1)
+			_sound("seal_ratchet", at + floors.work_at(), 1.1)
 	if phase == 3 and floors.age >= 3.0:
 		var along := Vector3(sin(floors.broom), 0, cos(floors.broom))
 		var near := flat.distance_to(along * clampf(flat.dot(along), 9, 27)) < 1.65
-		if near and height < 2.0 and clock - _last_broom > 2.0:
+		var turn := floori(floors.broom / TAU)
+		if turn > _swing_pass:
+			_swing_pass = turn
+			_sound("scrap_rip", at + along * WakingFloors.RING, 0.7)
+		var riding_with: bool = ctx.player.planar_velocity().dot(along.rotated(Vector3.UP, PI * 0.5)) >= 13.5
+		if near and not riding_with and clearance < 2.0 and clock - _last_broom > 2.0:
 			_last_broom = clock
 			_hurt("broom")
 
@@ -206,7 +218,7 @@ func _hurt(kind: String) -> void:
 
 
 func _trace(event: String) -> void:
-	if OS.get_environment("WAKING_TRACE") == "1":
+	if _trace_enabled:
 		print("SIEVE %d %.3f %d %s %.2f %.2f %s" % [Engine.get_process_frames(), clock, phase, event,
 			ctx.run.hp, _last_speed if event == "break" else ctx.player.planar_velocity().length(), str(ctx.player.shown_position() - _center)])
 
@@ -322,6 +334,16 @@ func _warden_spec() -> Dictionary:
 	return spec
 
 
+# The shared plate reader defaults to the ship's guard/core instructions.
+# The sorter gives its goals on the floor, with no plate label or edge target.
+func plate_reading() -> Dictionary:
+	return {"state": ""} if active() else {}
+
+
+func plate_targets() -> Array[Dictionary]:
+	return []
+
+
 func objective_text() -> String:
 	return "The Waking" if state == FIGHT else super()
 
@@ -335,12 +357,12 @@ func _boss_id() -> String:
 
 
 func music_state() -> Dictionary:
-	var state := super()
-	if not state.is_empty():
-		state["id"] = String(_row().get("music", BOSS_ID))
-		state["phase"] = floors.music_phase()
-		state["anthem_bpm_delta"] = floors.anthem_bpm_delta()
-	return state
+	var score := super()
+	if not score.is_empty():
+		score["id"] = String(_row().get("music", BOSS_ID))
+		score["phase"] = floors.music_phase()
+		score["anthem_bpm_delta"] = floors.anthem_bpm_delta()
+	return score
 
 
 func _in_transition() -> bool:

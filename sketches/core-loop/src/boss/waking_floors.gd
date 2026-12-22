@@ -275,6 +275,16 @@ func tick(dt: float, ball: Vector3) -> String:
 	return cue
 
 
+func work_at() -> Vector3:
+	if current_floor() == 0:
+		return ramp_line * ENTRY
+	if current_floor() == 2 and not repairs.is_empty():
+		return target(repairs.front())
+	if current_floor() == 3:
+		return Vector3.BACK.rotated(Vector3.UP, broom) * RING
+	return hump
+
+
 func ramp_height(p: Vector3) -> float:
 	var along := ENTRY - p.dot(ramp_line)
 	if absf(p.dot(ramp_line.cross(Vector3.UP))) > RAMP_WIDTH * 0.5 or along < 0.0 or along > RAMP_RUN:

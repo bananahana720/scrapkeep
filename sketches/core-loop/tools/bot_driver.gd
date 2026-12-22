@@ -3357,7 +3357,7 @@ func _fight_sorter(boss, delta: float) -> void:
 			_sieve_approach = true
 		if flat.dot(line) < 0 or lateral > 8:
 			_sieve_approach = false
-		target = line * (-5.0 if _sieve_approach else 27.0)
+		target = line * (-24.0 if _sieve_approach or f.riding else 27.0)
 		_goal = "ride wreckage" if _sieve_approach else "line up ramp"
 	else:
 		if boss.phase == 1 and f.leaves.has(f.CRACK):
@@ -3380,8 +3380,11 @@ func _fight_sorter(boss, delta: float) -> void:
 		slam = f.ready(_sieve_leaf) or (boss.phase == 2 and f.leaves[_sieve_leaf] == f.CRACK)
 		if boss.phase == 1 and not slam and f.leaves[_sieve_leaf] == f.CRACK:
 			target += f.spoke(_sieve_leaf).cross(Vector3.UP) * (8.0 if fmod(f.age, 4.0) < 2.0 else -8.0)
-		elif not slam and flat.distance_to(target) < 4.5:
-			target = -target
+		elif not slam and flat.distance_to(target) < 6.0:
+			if f.leaves[_sieve_leaf] == f.WHOLE and player.planar_velocity().length() < 14.0:
+				slam = true
+			else:
+				target = -target
 		_goal = "slam leaf" if slam else "ram rivet"
 	_drive(boss.arena_center() + target, null, delta)
 	if slam and flat.distance_to(target) < 8.0 and f.opening < 0:
