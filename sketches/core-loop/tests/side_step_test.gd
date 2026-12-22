@@ -238,6 +238,7 @@ func _gathers(hz: int) -> void:
 	var pace := 15.0
 	var up := -1
 	var blow := -1
+	var low := 0
 	for i in 9 * hz:
 		if enemy.state_name() == "aside" or up >= 0:
 			pace = maxf(5.0, pace - 24.0 / hz)
@@ -246,11 +247,13 @@ func _gathers(hz: int) -> void:
 		await physics_frame
 		if was == "aside" and enemy.state_name() != "aside":
 			up = i
+		low += int(enemy.state_name() == "gather")
 		if up >= 0 and was == "windup" and enemy.state_name() == "lunge":
 			blow = i
 			break
 	var waited := (blow - up) / float(hz)
-	print("side_step gathers: %d Hz, %.2f s from standing open to the blow" % [hz, waited])
+	print("side_step gathers: %d Hz, %.2f s low, %.2f s from standing open to the blow" % [hz, low / float(hz), waited])
+	_t.check("%d Hz: it gathers itself before the lane" % hz, absf(low / float(hz) - SideStep.GATHER_S) < 0.03, "%.2f s" % (low / float(hz)))
 	_t.check("%d Hz: it attacks again, 0.9 s or more after standing open" % hz, up >= 0 and blow > up and waited >= 0.89, "%.2f s" % waited)
 
 

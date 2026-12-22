@@ -27,8 +27,8 @@ const CLOSE_M := 1.0
 const GRAZE_M := 0.6
 # Lower than this it rolls, higher it flies over.
 const OVERHEAD_M := 2.4
-# After standing open it gathers itself this long before it may wind up. With a
-# chaser's wind-up 0.9 s go by before its next blow.
+# After standing open it gathers itself this long before it winds up. With a
+# chaser's wind-up its next blow shows for 0.9 s.
 const GATHER_S := 0.3
 const REST_S := 4.0
 # One of a pack at a time, and then nobody for a while: most rams have to hit.

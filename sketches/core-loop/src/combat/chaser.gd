@@ -41,6 +41,10 @@ const BODY_PAINT := Color("3c658c")
 
 const REAR_SHIFT := Vector3(0.0, 0.3, 0.7)
 const REAR_PITCH := 42.0
+# Haunches down and head low, the opposite of the rearing wind-up that follows.
+const GATHER_SHIFT := Vector3(0.0, -0.42, 0.4)
+const GATHER_PITCH := -22.0
+const GATHER_FLARE := -26.0
 const VAULT_WINDUP := 0.70
 const VAULT_FLIGHT := 0.42
 const VAULT_AIR_MIN := 1.5
@@ -60,7 +64,7 @@ const AIR_PARRY_REACH := 2.6
 const VAULT_COIL_SHIFT := Vector3(0.0, -0.32, 0.28)
 const VAULT_COIL_PITCH := -18.0
 
-enum State { CHASE, WINDUP, LUNGE, RECOVER, CALL, ASIDE }
+enum State { CHASE, WINDUP, LUNGE, RECOVER, CALL, ASIDE, GATHER }
 
 var pressure := {}
 signal pressure_cue(cue: String, at: Vector3, seconds_until: float)
@@ -110,6 +114,10 @@ var _interrupted_left := 0.0
 var aside := SideStep.new()
 var _words := BodyWords.new()
 var _hops_left := false
+# Seconds it gathers itself in plain sight before its next lane appears. 0: at once.
+var _gather := 0.0
+# How low it is as the wind-up begins: 1 when it has gathered itself.
+var _low := 0.0
 var _cue_clock := 0.0
 var _cue_painted := false
 
@@ -134,6 +142,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_vault_parried = false
 	_interrupted_left = 0.0
 	aside.reset()
+	_gather = 0.0
+	_low = 0.0
 	_cue_clock = 0.0
 	_cue_painted = false
 	_parts_off_rest = false
@@ -196,6 +206,8 @@ func reset_for_pool() -> void:
 	_vault_parried = false
 	_interrupted_left = 0.0
 	aside.reset()
+	_gather = 0.0
+	_low = 0.0
 	_cue_clock = 0.0
 	_cue_painted = false
 	_parts_off_rest = false
@@ -306,7 +318,7 @@ func _pace() -> float:
 
 
 func state_name() -> String:
-	return ["chase", "windup", "lunge", "recover", "call", "aside"][state]
+	return ["chase", "windup", "lunge", "recover", "call", "aside", "gather"][state]
 
 
 func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
@@ -317,6 +329,7 @@ func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
 	_rest = maxf(_rest, seconds)
 	_interrupted_left = maxf(_interrupted_left, seconds)
 	_vaulting = false
+	_low = 0.0
 	aside.stop()
 	super(seconds, direction, force)
 
@@ -394,8 +407,8 @@ func _physics_process(delta: float) -> void:
 				# an attack runs inside the next one's warning.
 				var ready := _rest <= 0.0 or LandingBook.stopped()
 				# A vault takes longer to arrive, so a booking made for a lunge stays a lunge.
-				if ready and _wants_vault(to_ball) and not LandingBook.too_late(self, VAULT_WINDUP + VAULT_FLIGHT):
-					if AttackBudget.ask(self, VAULT_WINDUP + VAULT_FLIGHT):
+				if ready and _wants_vault(to_ball) and not LandingBook.too_late(self, _gather + VAULT_WINDUP + VAULT_FLIGHT):
+					if AttackBudget.ask(self, _gather + VAULT_WINDUP + VAULT_FLIGHT):
 						_begin_vault()
 				elif ready and ball_sq < LUNGE_RANGE * LUNGE_RANGE and (lod_tier != LodTier.NEAR or is_on_floor()) and _knocked_speed() < 1.0:
 					if AttackBudget.ask(self, _lunge_lead(to_ball)):
@@ -412,6 +425,8 @@ func _physics_process(delta: float) -> void:
 					_begin_windup(_led_aim(1.0))
 				else:
 					_end_attack(State.RECOVER)
+		State.GATHER:
+			_step_gather(step_dt)
 		State.WINDUP:
 			_move(step_dt, Vector3.ZERO)
 			var tele := telegraph()
@@ -537,7 +552,7 @@ func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
 		AttackBudget.withdraw(self)
 		return
 	if _rest <= 0.0 and _wants_vault(to_ball):
-		if AttackBudget.ask(self, VAULT_WINDUP + VAULT_FLIGHT):
+		if AttackBudget.ask(self, _gather + VAULT_WINDUP + VAULT_FLIGHT):
 			_begin_vault()
 		return
 	var aim := _led_aim(lead)
@@ -562,7 +577,7 @@ func _flank(delta: float, to_ball: Vector3) -> void:
 
 
 func _lunge_lead(to_ball: Vector3) -> float:
-	return WINDUP + maxf(0.0, to_ball.length() - hit_reach()) / LUNGE_SPEED
+	return _gather + WINDUP + maxf(0.0, to_ball.length() - hit_reach()) / LUNGE_SPEED
 
 
 # Close to the waiting ring and go round it, leaving the way out open.
@@ -602,7 +617,7 @@ func _step_aside(delta: float) -> void:
 			_:
 				state = State.CHASE
 				_clock = 0.0
-				_rest = maxf(_rest, aside.gather)
+				_gather = aside.gather
 
 
 func _bumped() -> bool:
@@ -617,7 +632,7 @@ func break_attack() -> void:
 	if state == State.ASIDE:
 		aside.stop()
 		_end_attack(State.RECOVER)
-	elif state == State.WINDUP or state == State.LUNGE or state == State.CALL:
+	elif state == State.WINDUP or state == State.LUNGE or state == State.CALL or state == State.GATHER:
 		_end_attack(State.RECOVER)
 
 
@@ -708,7 +723,35 @@ func _wants_vault(to_ball: Vector3) -> bool:
 	return (not grounded or clearance > VAULT_AIR_MIN + 1.0) and clearance > VAULT_AIR_MIN
 
 
+# Down on its haunches, head low, towards the ball: whoever looks sees who strikes next.
+func _step_gather(delta: float) -> void:
+	_move(delta, Vector3.ZERO)
+	if _knocked_speed() >= INTERRUPT:
+		_end_attack(State.RECOVER)
+	elif _clock >= _gather:
+		_gather = 0.0
+		_low = 1.0
+		var aim := _flat_to_ball() if LandingBook.slow() else _led_aim(PackPressure.lead_now(pressure, target))
+		if _vaulting:
+			_begin_vault()
+		elif aim.length() < LUNGE_RANGE:
+			_begin_windup(aim)
+		else:
+			_end_attack(State.CHASE)
+
+
+func _gathers(for_vault: bool) -> bool:
+	if _gather <= 0.0:
+		return false
+	state = State.GATHER
+	_vaulting = for_vault
+	_clock = 0.0
+	return true
+
+
 func _begin_windup(to_ball: Vector3) -> void:
+	if _gathers(false):
+		return
 	state = State.WINDUP
 	_vaulting = false
 	_vault_parried = false
@@ -721,6 +764,8 @@ func _begin_windup(to_ball: Vector3) -> void:
 
 
 func _begin_vault() -> void:
+	if _gathers(true):
+		return
 	state = State.WINDUP
 	_vaulting = true
 	_vault_parried = false
@@ -851,6 +896,8 @@ func _check_hit(lane: Node3D) -> void:
 func _end_attack(next: int) -> void:
 	if _vaulting:
 		_vault_cd = VAULT_COOLDOWN
+	_gather = 0.0
+	_low = 0.0
 	if state == State.LUNGE:
 		if _vaulting:
 			vaults += 1
@@ -884,8 +931,8 @@ func proxy_transform() -> Transform3D:
 func _tell_body() -> void:
 	if state == State.ASIDE and aside.phase == SideStep.Phase.LEAN:
 		_hops_left = aside.way.dot(_mesh.global_basis.x) < 0.0
-	var pose := aside.pose_name() if state == State.ASIDE else ""
-	_words.tell(get("machine"), pose, _hops_left and pose != "")
+	var pose := aside.pose_name() if state == State.ASIDE else ("gather" if state == State.GATHER else "")
+	_words.tell(get("machine"), pose, _hops_left and state == State.ASIDE)
 
 
 func _pose() -> void:
@@ -916,9 +963,9 @@ func _pose() -> void:
 				flare = deg_to_rad(20.0) * (1.0 - arc_t)
 		elif state == State.WINDUP:
 			var t := smoothstep(0.0, 1.0, clampf(_clock / WINDUP, 0.0, 1.0))
-			shift = REAR_SHIFT * t
-			pitch = deg_to_rad(REAR_PITCH) * t
-			flare = deg_to_rad(32.0) * t
+			shift = (GATHER_SHIFT * _low).lerp(REAR_SHIFT, t)
+			pitch = deg_to_rad(lerpf(GATHER_PITCH * _low, REAR_PITCH, t))
+			flare = deg_to_rad(lerpf(GATHER_FLARE * _low, 32.0, t))
 		elif state == State.LUNGE:
 			var snap := smoothstep(0.0, 1.0, clampf(_clock / 0.08, 0.0, 1.0))
 			shift = REAR_SHIFT.lerp(Vector3(0.0, -0.08, -0.25), snap)
@@ -931,6 +978,11 @@ func _pose() -> void:
 		pitch = pose.pitch
 		flare = pose.flare
 		bank = pose.bank
+	elif state == State.GATHER and windup_pose_enabled and not _dead:
+		var t := smoothstep(0.0, 0.5, _clock / _gather)
+		shift = GATHER_SHIFT * t
+		pitch = deg_to_rad(GATHER_PITCH) * t
+		flare = deg_to_rad(GATHER_FLARE) * t
 	var ears := Transform3D.IDENTITY
 	var hips := Transform3D.IDENTITY
 	if _boots != null:
