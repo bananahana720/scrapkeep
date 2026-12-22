@@ -759,7 +759,8 @@ static func _load_state(state: BuildState) -> void:
 	if state.cancel.is_stopped():
 		return
 	if state.surface != null:
-		state.surface.load_park(state.map_id)
+		var rows: Array = state.map.park.get("park_rows", []) if state.map != null and "park" in state.map else []
+		state.surface.load_park(state.map_id, rows)
 	var dir := bake_dir(state.map_id)
 	if state.baked:
 		state.heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()

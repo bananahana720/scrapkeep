@@ -6,6 +6,7 @@
 global uniform sampler2DArray world_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2DArray world_nr : filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2D world_deposits : filter_linear_mipmap, repeat_disable;
+global uniform sampler2D world_lava : filter_linear, repeat_disable;
 global uniform sampler2D world_bedding : filter_linear, repeat_enable;
 global uniform vec2 world_dip;
 global uniform vec3 world_excavation;

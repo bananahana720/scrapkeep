@@ -61,6 +61,10 @@ world_deposits={
 "type": "sampler2D",
 "value": ""
 }
+world_lava={
+"type": "sampler2D",
+"value": ""
+}
 world_bedding={
 "type": "sampler2D",
 "value": ""

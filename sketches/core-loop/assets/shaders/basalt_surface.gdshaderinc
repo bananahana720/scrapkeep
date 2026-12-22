@@ -25,17 +25,24 @@ Surface basalt_rock(vec3 p, vec3 n, float cover, float wet) {
 	stone.ah.rgb *= mix(vec3(0.94, 0.97, 1.04), vec3(1.72, 1.27, 0.88), iron);
 	if (upright > 0.0) {
 		bool across = abs(facet.x) > abs(facet.z);
-		float x = (across ? p.z : p.x) + 0.053 * p.y;
-		float col = (x + 0.23 * fold + 0.059 * scale + 0.46 * world_patch(vec2(x / 3.8, 0.0))) / world_column_m;
+		float run = across ? p.z : p.x;
+		// Cooling fronts fan out as they rise. Shorter breaks knock
+		// chunks out of a shaft without bending it into a corrugation.
+		float fan = world_patch(vec2(run / 19.0, p.y / 24.0)) - 0.5;
+		float x = run + 3.45 * fan + 0.036 * p.y;
+		float col = (x + 0.47 * fold + 0.13 * scale + 1.16 * world_patch(vec2(x / 3.8, 0.0))) / world_column_m;
 		float key = world_grain(vec2(floor(col), 0.27));
 		float edge = fract(col) - 0.5;
+		float ridge = 0.43 * (world_grain(vec2(floor(col), 2.6)) - 0.5);
 		float joint = (0.5 - abs(edge)) * world_column_m;
 		float split = (p.y + 0.22 * scale) / (2.4 + key * 4.7) + key;
 		float end = abs(fract(split + 0.5) - 0.5) * (2.4 + key * 4.7);
 		float shade = 1.0 - smoothstep(0.014, 0.083 + pixel, min(joint, end));
-		float weight = upright * (1.0 - smoothstep(0.08, 0.38, pixel));
-		stone.slope += (across ? WORLD_Z : WORLD_X) * 0.48 * sign(edge) * weight;
-		stone.ah.rgb *= 1.0 + weight * (0.44 * (key - 0.5) - 0.71 * shade);
+		float weight = upright * (1.0 - smoothstep(0.043, 0.21, pixel));
+		float bevel = smoothstep(ridge - 0.065, ridge + 0.065, edge) - 0.5;
+		bevel *= 0.32 + 0.65 * key;
+		stone.slope += (across ? WORLD_Z : WORLD_X) * bevel * weight;
+		stone.ah.rgb *= 1.0 + weight * (0.62 * (key - 0.5) - 0.67 * shade);
 	}
 	stone.ah.rgb *= 1.0 + 0.34 * cover * smoothstep(0.52, 0.95, facet.y);
 	return world_finish(stone, p, n, pixel, wet);
@@ -66,4 +73,27 @@ Surface basalt_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 	float damp = smoothstep(0.37, 0.87, pool + grain * 0.31 - 0.13 * floor_scan.ah.a);
 	damp *= (1.0 - smoothstep(0.07, 0.46, field.b)) * (1.0 - 0.64 * trail);
 	return world_finish(floor_scan, p, n, pixel, max(wet, damp * 0.75));
+}
+
+// Cold rafts of crust split above the flowing core. Let the finest cracks
+// disappear when their width falls below the camera footprint.
+vec3 basalt_lava(vec2 p, float pixel, inout vec3 albedo, inout float roughness) {
+	vec2 uv = (p * 0.5 + 400.5) / 801.0;
+	float heat = textureLod(world_lava, uv, 0.0).r;
+	if (heat <= 0.0) { return vec3(0.0); }
+	vec2 warp = vec2(world_patch(p * 0.18), world_patch(p * 0.13 + 1.8)) - 0.5;
+	vec2 q = p + warp * 3.9 + (world_patch(p * 0.67) - 0.5) * 0.82;
+	float distance_m = (1.0 - textureLod(world_lava, (q * 0.5 + 400.5) / 801.0, 0.0).r) * 8.0;
+	float crust = world_patch(q * 0.64) + 0.35 * world_patch(q * 2.3) + 0.15 * (world_patch(p * 5.8) - 0.5) * (1.0 - smoothstep(0.03, 0.12, pixel));
+	float flow = 1.0 - smoothstep(0.8, 2.4, distance_m + crust - 0.7);
+	float lip = abs(distance_m + 0.76 * crust - 1.64);
+	float rim = (1.0 - smoothstep(0.021, 0.115 + pixel, lip)) * (1.0 - smoothstep(0.15, 0.51, pixel));
+	float split = abs(world_patch(q * 0.38) + 0.15 * crust - 0.56);
+	float crack = (1.0 - smoothstep(0.004, 0.019 + 0.15 * pixel, split)) * (1.0 - smoothstep(0.06, 0.24, pixel));
+	float edge = 1.0 - smoothstep(1.5, 5.1, distance_m);
+	float lava = max(max(rim, crack * edge), flow * (1.0 - smoothstep(0.23, 0.42, crust)));
+	lava *= smoothstep(0.0, 0.28, heat);
+	albedo *= 1.0 - edge * (0.46 + 0.39 * flow);
+	roughness = mix(roughness, 0.51, edge);
+	return mix(vec3(0.97, 0.063, 0.004), vec3(1.70, 0.29, 0.024), flow * lava) * lava;
 }

@@ -25,7 +25,7 @@ void fragment() {
 	vec3 lit;
 	if (world_column_m > 0.0) {
 		Surface basalt = world_rock(point, normalize(face), 0.08, 0.0);
-		vec3 vein = normalize(mat3(VIEW_MATRIX) * basalt.normal);
+		vec3 vein = basalt.normal;
 		float rake = 0.42 + 0.58 * max(dot(vein, vec3(-0.66, -0.59, 0.42)), 0.0);
 		vec3 lamps = vec3(2.6, 1.48, 0.69) * UV.x + vec3(1.07, 0.93, 0.82) * UV.y;
 		lit = basalt.albedo * (vec3(0.275, 0.251, 0.22) + lamps) * rake * basalt.occlusion;

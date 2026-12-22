@@ -34,6 +34,7 @@ var _ah: TextureLayered
 var _nr: TextureLayered
 var _bedding: Texture2D
 var _deposits: Texture2D
+var _lava: Texture2D
 
 
 static func rock_material(id: String) -> ShaderMaterial:
@@ -45,7 +46,7 @@ static func rock_material(id: String) -> ShaderMaterial:
 	return rock
 
 
-func load_park(id: String) -> void:
+func load_park(id: String, rows: Array) -> void:
 	_row = PARKS.get(id, {})
 	if _row.is_empty() or not ResourceLoader.exists(STACK % [_row.stack, "ah"]):
 		return
@@ -53,6 +54,34 @@ func load_park(id: String) -> void:
 	_nr = load(STACK % [_row.stack, "nr"])
 	_bedding = _bed_texture()
 	_deposits = _read_deposits(id)
+	if _row.has("column_m"):
+		_lava = _lava_field(rows)
+
+
+# Store proximity to the flow on the same two-metre grid as deposits.
+# One continuous seam crosses the joints of the stamped half-pipes.
+static func _lava_field(rows: Array) -> Texture2D:
+	const RADIUS := 8.0
+	const END_OVERLAP_M := 7.0
+	var map := Image.create(DEPOSIT_SIDE, DEPOSIT_SIDE, false, Image.FORMAT_R8)
+	for row: Dictionary in rows:
+		if row.get("recipe") != "lava_channel" or row.get("stamp") != "wash":
+			continue
+		var centre := Vector2(row.at[0], row.at[1]) * 0.5 + Vector2.ONE * (DEPOSIT_SIDE >> 1)
+		var angle := deg_to_rad(float(row.yaw_deg))
+		# Stop at the midpoint of the overlap so the seam turns at the joint.
+		var span := Vector2(sin(angle), cos(angle)) * ((float(row["size"][0]) * 0.5 - END_OVERLAP_M) * 0.5)
+		var extent := span.abs() + Vector2.ONE * (RADIUS * 0.5)
+		var lo := (centre - extent).floor().max(Vector2.ZERO)
+		var hi := (centre + extent).ceil().min(Vector2.ONE * (DEPOSIT_SIDE - 1))
+		for z in range(int(lo.y), int(hi.y) + 1):
+			for x in range(int(lo.x), int(hi.x) + 1):
+				var p := Vector2(x, z)
+				var bed := Geometry2D.get_closest_point_to_segment(p, centre - span, centre + span)
+				var heat := 1.0 - 2.0 * bed.distance_to(p) / RADIUS
+				if heat > map.get_pixel(x, z).r:
+					map.set_pixel(x, z, Color(heat, 0.0, 0.0))
+	return ImageTexture.create_from_image(map)
 
 
 static func _read_deposits(id: String) -> Texture2D:
@@ -104,6 +133,7 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_ah", _ah)
 	RenderingServer.global_shader_parameter_set(&"world_nr", _nr)
 	RenderingServer.global_shader_parameter_set(&"world_deposits", _deposits)
+	RenderingServer.global_shader_parameter_set(&"world_lava", _lava)
 	RenderingServer.global_shader_parameter_set(&"world_bedding", _bedding)
 	RenderingServer.global_shader_parameter_set(&"world_dip", RockBeds.DIP)
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", _row.floor)
@@ -125,6 +155,7 @@ static func reset() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_beds", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_deposits", null)
+	RenderingServer.global_shader_parameter_set(&"world_lava", null)
 	RenderingServer.global_shader_parameter_set(&"world_bedding", null)
 	RenderingServer.global_shader_parameter_set(&"world_dip", Vector2.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_ah", null)

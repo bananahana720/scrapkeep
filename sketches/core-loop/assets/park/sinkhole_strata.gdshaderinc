@@ -14,3 +14,5 @@ ROUGHNESS = mix(floor_scan.roughness, wall_scan.roughness, rock);
 SPECULAR = 0.32;
 AO = mix(floor_scan.occlusion, wall_scan.occlusion, rock);
 AO_LIGHT_AFFECT = 0.42;
+float pixel = max(length(dFdx(p.xz)), length(dFdy(p.xz)));
+EMISSION = basalt_lava(p.xz, pixel, ALBEDO, ROUGHNESS);
