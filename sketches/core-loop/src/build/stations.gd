@@ -100,7 +100,7 @@ func step() -> void:
 	vent = Vector2(offset.x, offset.z).length() <= beacon.radius + (HYSTERESIS if vent else 0.0)
 	var reach := PREVIEW_RANGE + (SHELF_EXTENSION if game.progress.shelf_preview_unlocked() else 0.0)
 	var gate_distance := INF
-	for offer in game.build.gates.offers:
+	for offer in game.build.gates.offers if game.build.gates.visible else []:
 		gate_distance = minf(gate_distance, ball.distance_to(offer.at))
 	var site_distance := INF
 	var next_site: Node3D

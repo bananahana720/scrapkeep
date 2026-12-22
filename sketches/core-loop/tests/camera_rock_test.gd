@@ -58,6 +58,7 @@ func _run() -> void:
 	ParkTerrain.draw_regions = original
 	await _turn()
 	await _banks()
+	_retracting_hook()
 	t.check("a free camera position is used whenever the wall permits one", missed == 0, str(missed))
 	t.check("the whole shell fits", framing == 0, str(framing))
 	t.check("neither arm nor aim was steered", altered == 0, str(altered))
@@ -289,3 +290,28 @@ func _bank(label: String, bank: Callable, at: Vector3, heading: float) -> void:
 	t.check(label + " bank shows the whole sphere at 4 to 25 percent", clipped == 0 and lo >= 0.04 and hi <= 0.25 and steered == 0)
 	rig.free()
 	body.free()
+
+
+func _retracting_hook() -> void:
+	var ball := Target.new()
+	ball.at = Vector3(230, -13, 480)
+	var floor_at := func(_x: float, _z: float) -> float: return -14.0
+	rig = Chase.new()
+	root.add_child(rig)
+	rig.setup(ball, Tuning.new())
+	var cam := rig.cam
+	cam.make_current()
+	for hz: int in [60, 90, 120]:
+		rig.snap(Vector3.FORWARD, 0.5)
+		rig._process(1.0 / hz)
+		var axes := cam.global_basis
+		for angle: float in [63.5, 70.33, 74.5, 78.0]:
+			cam.fov = angle
+			cam.global_position = ball.at + axes.z * 9.0
+			cut = false
+			rig.frame_pod(floor_at, _cut_rock)
+			var local := cam.to_local(ball.at)
+			var bounds := _bounds(local.y, -local.z, tan(deg_to_rad(angle) * 0.5))
+			t.check("%d Hz hook clears the drum floor" % hz, not cut and cam.global_position.y >= -13.71)
+			t.check("upward aim and whole pod survive", axes.is_equal_approx(cam.global_basis) and bounds.x > -1.0 and bounds.y < 1.0 and bounds.y - bounds.x <= 0.50)
+	rig.free()

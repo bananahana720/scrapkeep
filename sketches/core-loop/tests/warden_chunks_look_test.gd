@@ -151,6 +151,16 @@ func _flight(rec: Dictionary, index: int) -> void:
 	var node: MeshInstance3D = flight.node
 	_t.check("flying copy is a mesh with no collision or physics", node is MeshInstance3D and node.get_child_count() == 0 and node.find_children("*", "CollisionObject3D", true, false).is_empty())
 	var centre: Vector3 = flight.centre
+	for surface in node.mesh.get_surface_count():
+		var skin := node.get_active_material(surface) as BaseMaterial3D
+		_t.check("the flying shell is painted inside too", skin != null and skin.cull_mode == BaseMaterial3D.CULL_DISABLED)
+	var lens := Camera3D.new()
+	root.add_child(lens)
+	lens.global_position = centre + Vector3.BACK * 5.0
+	var fx := preload("res://src/presentation/fx_library.gd")
+	_t.check("no chip at centre or grazing the cone", not fx.debris_clear(lens, centre, 1.0) and not fx.debris_clear(lens, centre + Vector3.RIGHT * 3.0, 1.0))
+	_t.check("outward fragments stay visible", fx.debris_clear(lens, centre + Vector3.LEFT * 6.0, 1.0))
+	lens.free()
 	await _seconds(0.1)
 	if _t.check("break-off exists during its outward flight", is_instance_valid(node)):
 		var now: Vector3 = node.global_transform * node.mesh.get_aabb().get_center()

@@ -32,6 +32,8 @@ const EXPECTED := {
 	"actives": ["actives", "on", "bogus", "launch"],
 	"profile": ["profile", "sitting", "bogus", "launch"],
 	"grip": ["grip", "off", "bogus", "launch"],
+	"steer-at-speed": ["steer_at_speed", "off", "bogus", "launch"],
+	"steer-look": ["steer_look", "0.5", "half", "launch"],
 	"heat": ["heat", "on", "bogus", "launch"],
 	"overtime": ["overtime", "on", "bogus", "launch"],
 	"called-shot": ["called_shot", "on", "bogus", "launch"],
@@ -43,7 +45,7 @@ const EXPECTED := {
 
 # The lab's winners are the shipping defaults: a bare Tuning reports each one.
 const DEFAULTS := {"scrap_mode": "armor", "wear": "on", "music": "ace", "warden_form": "form", "discovery": "cards", "telegraph": "tape",
-	"world_one_builds": "on", "hotwire_shell": "on", "hotwire_tread": "on", "grip": "on",
+	"world_one_builds": "on", "hotwire_shell": "on", "hotwire_tread": "on", "grip": "on", "steer_at_speed": "on",
 	"heat": "on", "posts": "on", "overtime": "on", "approach": "on", "set_director": "on",
 	"called_shot": "on", "carry_core": "on", "marked_hull": "off"}
 

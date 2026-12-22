@@ -20,6 +20,8 @@ const Density := preload("res://src/presentation/density.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Rows := preload("res://src/presentation/flourish_rows.gd")
+# No flourish row carries a shout, so the checks of where a word lands plant their own.
+const SHOUT := {"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "HONK", "at_share": Vector2(0.70, 0.32)}
 
 var t := T.new("word_room_test")
 var _game
@@ -216,12 +218,16 @@ func _run() -> void:
 	await _frames(2)
 	var played: bool = _fl.play("bowl_handoff", 1, {}, "short")
 	_fl.advance(0.7)
+	var handoff_kinds: PackedStringArray = _fl.live_kinds()
+	_fl.stop_all()
+	_force_row([SHOUT])
+	_fl.advance(0.1)
 	var words: Array = _fl.live_nodes().filter(func(n): return n.name == "FlourishWord")
 	var over := 0
 	for w in words:
 		if w.is_visible_in_tree() and Rect2(w.position, w.size).intersects(plate.rects[0]):
 			over += 1
-	t.check("c: bowl_handoff played and its stamp shows (played %s, kinds %s)" % [played, _fl.live_kinds()], played and "stamp" in _fl.live_kinds())
+	t.check("c: bowl_handoff played and its stamp shows (played %s, kinds %s)" % [played, handoff_kinds], played and "stamp" in handoff_kinds)
 	t.check("c: the HONK is not visible over a member's rect (%d over it)" % over, over == 0)
 	print("c: HONK ", "dropped" if words.is_empty() else "drawn at %s" % [words[0].position])
 	plate.remove_from_group("word_keep_clear")
@@ -371,7 +377,7 @@ func _run() -> void:
 	# f8: through the HUD's own keep-off hook, a real reticle and a real ball
 	layer.set("keep_off", real_off)
 	var real_ring: Rect2 = _game.hud.reticle.rect()
-	var real_ball: Rect2 = _game.hud._ball_rect()
+	var real_ball: Rect2 = _game.hud.ball_rect()
 	layer.add("real", 20.0, _view * 0.5, "kinetic", "player")
 	var real_start := _starts(layer)
 	t.check("f: the HUD's real hook has a reticle and a ball rect (%s, %s)" % [real_ring, real_ball], real_off.is_valid() and real_ring.has_area() and real_ball.has_area())
@@ -402,12 +408,12 @@ func _run() -> void:
 	_reset()
 	var pa: bool = _fx.word("smash", _world(Vector2(0.2, 0.45)))
 	var ma: bool = _mfx.word("KLANG", _world(Vector2(0.8, 0.45)), Palette.BRASS)
-	var fa: bool = _fl.play("bowl_handoff", 1, {}, "short")
-	_fl.advance(0.7)
+	_force_row([SHOUT])
+	_fl.advance(0.1)
 	var fw: Array = _fl.live_nodes().filter(func(n): return n.name == "FlourishWord")
 	t.check("h: a player word on clear screen is drawn (%s)" % pa, pa and _player_rects().size() == 1)
 	t.check("h: a machine word on clear screen is drawn (%s)" % ma, ma and _machine_rects().size() == 1)
-	t.check("h: a flourish word with nothing in the way is drawn (%s, %d)" % [fa, fw.size()], fa and fw.size() == 1 and fw[0].is_visible_in_tree())
+	t.check("h: a flourish word with nothing in the way is drawn (%d)" % fw.size(), fw.size() == 1 and fw[0].is_visible_in_tree())
 	layer.clear()
 	layer.add("z", 7.0, Vector2(_view.x * 0.8, _view.y * 0.7), "kinetic", "player")
 	var lone := _starts(layer)

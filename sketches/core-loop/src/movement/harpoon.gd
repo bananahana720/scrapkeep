@@ -20,6 +20,7 @@ const BEYOND := 0.4
 const CHAIN_GRACE_S := 0.8
 const DEFAULT_SWING_GRAVITY := 26.0
 const CHAIN_SNAP_RADIUS_M := 6.5
+const HANDLE_CONE_DEG := 24.0
 const CABLE_EYES := {
 	"intake_headworks": {"centre": Vector3(0.0, 19.33, 0.0), "radius": 1.89, "barrel": 2.52, "hub": 2.98},
 }
@@ -32,6 +33,10 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 	var reach: float = tuning.f("rope_range")
 	var cone := deg_to_rad(tuning.f("harpoon_lock_deg"))
 	forward = forward.normalized()
+	var handle := _handle(enemies, space, from, forward, ball, reach)
+	if not handle.is_empty():
+		kit.lock_body = null
+		return handle
 	var held = kit.lock_body if is_instance_valid(kit.lock_body) else null
 	var found := _in_lock(enemies, held, cone, from, forward, ball, reach)
 	var pick := _first_free(space, found.near, from, ball)
@@ -192,6 +197,36 @@ static func _line_free(space: PhysicsDirectSpaceState3D, enemy: Node3D, from: Ve
 static func _radius(enemy: Node3D) -> float:
 	var radius = enemy.get("radius")
 	return maxf(float(radius), 0.8) if radius != null else 0.8
+
+
+# The nearest handle to the crosshair wins over every other target in a wide cone.
+static func _handle(enemies: Array, space: PhysicsDirectSpaceState3D, from: Vector3, forward: Vector3,
+		ball: Vector3, reach: float) -> Dictionary:
+	var best := {}
+	var limit := deg_to_rad(HANDLE_CONE_DEG)
+	for enemy in enemies:
+		for handle in Augments.handles_of(enemy):
+			if not is_instance_valid(handle) or (handle.collision_layer & Augments.GRAPPLE_HANDLE_MASK) == 0:
+				continue
+			var point: Vector3 = handle.global_position
+			var angle := forward.angle_to(point - from)
+			if angle > limit or ball.distance_to(point) > reach or forward.dot(point - ball) <= 0.0:
+				continue
+			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, point, Augments.WORLD_MASK)).is_empty():
+				continue
+			var cover := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, point, Augments.WORLD_MASK))
+			if not cover.is_empty() and from.distance_to(cover["position"]) > from.distance_to(ball) + 0.5:
+				continue
+			limit = angle
+			best = {"state": Augments.AIM_ASSIST, "point": point, "normal": point.direction_to(ball), "body": handle}
+	return best
+
+
+# Whether the aim is at a surface the hook can bite, which the forged ring marks. A cable
+# eye wears its own jaws.
+static func marks_surface(aim: Dictionary) -> bool:
+	var state := int(aim.get("state", Augments.AIM_NONE))
+	return not aim.has("socket") and (state in [Augments.AIM_REACH, Augments.AIM_ASSIST] or Augments.anchor_line(aim.get("body")))
 
 
 static func warden_guarded(aim: Dictionary) -> bool:
