@@ -3,8 +3,16 @@ extends RefCounted
 const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const CORE_RADIUS := 4.6
 const TIMBER_TIME := 1.2
+# The yard before the gates, and how low a ball has to be to have rolled into it.
+const YARD_WIDE := 48.0
+const YARD_LOW := 4.0
+# The last blow throws its helpers this far off and keeps them down until the river has come.
+const CLEARS := 70.0
+const CLEAR_FORCE := 46.0
+const CLEAR_SECONDS := 4.0
 
 # The winch yields to the rider. Use the combat door for the hit, but
 # don't leave a solid kinematic body across the takeoff or the runout.
@@ -55,6 +63,8 @@ func install(w) -> void:
 	# At the outside doors the beacon circle starts halfway up the ride.
 	# Wake at the run-up so the first visible sheet already supports a roll.
 	w.set_meta("engage_radius", 82.0)
+	# The beacon stands between the yard and the gates, right in front of its face.
+	w.set_meta("hides_beacon", true)
 	w.hide_placeholder_body()
 	for child in w.get_children():
 		if child is CollisionShape3D:
@@ -64,6 +74,14 @@ func install(w) -> void:
 
 func bind_winch(view) -> void:
 	_view = view
+
+
+# The fight begins with a ball on the ground of the yard and the drum before its camera.
+func in_sight_of(w, ball: Vector3) -> bool:
+	if absf(ball.x - w.home.x) > YARD_WIDE or ball.y - w.terrain.height(ball.x, ball.z) > YARD_LOW:
+		return false
+	var camera: Camera3D = w.get_viewport().get_camera_3d()
+	return camera == null or camera.is_position_in_frustum(w.family_point_at())
 
 
 func jam_gates(seconds: float) -> void:
@@ -224,12 +242,26 @@ func on_chunk_lost(w, left: int) -> void:
 	_log(w, "win" if left == 0 else "chunk")
 	riding = false
 	if left == 0:
+		_clear_yard(w)
 		if _view != null:
-			_view.release(w.world_root)
+			_view.release(w.world_root, w.fleet.ctx.player.shown_position())
 		return
 	_recoil = 1.0
 	count.lose_chunk()
 	_reset_sheet(w)
+
+
+# Nothing stands between the player and the fall.
+func _clear_yard(w) -> void:
+	var ball: Vector3 = w.fleet.ctx.player.shown_position()
+	for helper in AttackBudget.nearby_units(ball, CLEARS, w.get_tree()):
+		if helper == w or not helper.has_method("knockdown"):
+			continue
+		var away: Vector3 = helper.global_position - ball
+		away.y = 0.0
+		if away.length_squared() < 0.01:
+			away = Vector3.FORWARD
+		helper.knockdown(CLEAR_SECONDS, away.normalized() + Vector3.UP * 0.4, CLEAR_FORCE)
 
 
 func _reset_sheet(w) -> void:

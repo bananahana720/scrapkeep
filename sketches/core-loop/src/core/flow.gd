@@ -1104,6 +1104,7 @@ func _place_beacon() -> void:
 	sealed = (not ctx.calm) or force_warden
 	warden = _spawn_warden() if sealed else null
 	_warden_at = warden.global_position if warden != null else Vector3.ZERO
+	beacon.visible = warden == null or not bool(warden.get_meta("hides_beacon", false))
 	if warden == null:
 		sealed = false
 
@@ -1189,7 +1190,8 @@ func physics_step(delta: float) -> void:
 				var to_warden := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length()
 				var yard_waiting: bool = gate != null and gate.yard_ahead()
 				var on_runup := not yard_waiting and to_warden <= float(warden.get_meta("engage_radius", -1.0))
-				if on_runup or beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting)):
+				var called: bool = on_runup or beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting))
+				if called and (not warden.has_method("in_sight_of") or warden.in_sight_of(ball)):
 					_engage()
 				else:
 					_read_sighting(ball)

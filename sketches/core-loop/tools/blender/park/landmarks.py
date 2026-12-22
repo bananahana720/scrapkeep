@@ -780,29 +780,6 @@ def build_dam():
     hy, hz = DAM_HINGE
     for x in (-12.4, 0.0, 12.4):
         beam(e, (x, hy, fz), (x, hy, hz - 0.8), 1.2, 2.0, WHITE)
-    ax, ay, az = DAM_ANCHOR
-    r0, r1, dep = DAM_HALO
-    segs = 24
-    for k in range(segs):
-        a0, a1 = TAU * k / segs, TAU * (k + 1) / segs
-        ring = lambda r, a, z: (ax + r * math.sin(a), ay + r * math.cos(a), z)
-        c = WHITE
-        q = lambda r, z: [ring(r, a0, z), ring(r, a1, z)]
-        for (ra, za), (rb, zb) in (((r1, az - dep / 2), (r1, az + dep / 2)), ((r0, az + dep / 2), (r0, az - dep / 2)),
-                                   ((r0, az + dep / 2), (r1, az + dep / 2)), ((r1, az - dep / 2), (r0, az - dep / 2))):
-            pa, pb = q(ra, za), q(rb, zb)
-            exempt["enamel"].poly([pa[0], pa[1], pb[1], pb[0]], c, inside=ring((r0 + r1) / 2, (a0 + a1) / 2, az))
-        if k % 3 == 0:
-            for z in (az - dep / 2 - 0.05, az + dep / 2 + 0.05):
-                beam(exempt["steel"], ring(r0 - 0.05, a0, z), ring(r1 + 0.05, a0, z), 0.5, 0.08, col("iron"))
-    for sx in (-1, 1):
-        stud = (ax + sx * (r0 + r1) / 2, ay, az + dep / 2 + 0.02)
-        for k in range(8):
-            a0, a1 = TAU * k / 8, TAU * (k + 1) / 8
-            p = lambda r, a: (stud[0] + r * math.cos(a), stud[1] + r * math.sin(a), stud[2])
-            exempt["ancient_lens"].poly([p(0.8, a0), p(1.25, a0), p(1.25, a1), p(0.8, a1)], col("lens"), up=(0.0, 0.0, 1.0))
-        top = (ax + sx * r1 * math.sin(0.5), ay + r1 * math.cos(0.5), az)
-        tube(exempt["steel"], top, (sx * 1.2, DAM_JIB_TIP[1] - 1.4, az), 0.3, 6, col("cable"))
     tip = DAM_JIB_TIP
     for sx in (-1, 1):
         roots = [(sx * 22.0, 76.0, fz + 0.3), (sx * 22.0, 52.0, fz + 0.3)]
@@ -874,16 +851,9 @@ def build_dam():
     box(ms, (-DAM_TOWER[0], 138.0, gz - 1.5), (DAM_TOWER[0], DAM_TOP, gz + 1.5), col("iron"))
     for x0, x1 in ((-11.6, -0.4), (0.4, 11.6)):
         box(ms, (x0, 37.3, fz + 0.1), (x1, 50.7, fz + 1.4), col("iron_hi"))
-    ax, ay, az = DAM_ANCHOR
-    r0, r1, dep = DAM_HALO
-    for k in range(16):
-        a0, a1 = TAU * k / 16, TAU * (k + 1) / 16
-        ring = lambda r, a: (ax + r * math.sin(a), ay + r * math.cos(a), az + dep / 2)
-        me.poly([ring(r0, a0), ring(r1, a0), ring(r1, a1), ring(r0, a1)], WHITE, up=(0.0, 0.0, 1.0))
     for sx in (-1, 1):
         beam(ms, (sx * 22.0, 76.0, fz + 0.3), DAM_JIB_TIP, 1.4, 1.4, col("iron"))
         beam(ms, (sx * 22.0, 52.0, fz + 0.3), DAM_JIB_TIP, 1.4, 1.4, col("iron"))
-        tube(ms, (ax + sx * r1 * math.sin(0.5), ay + r1 * math.cos(0.5), az), (0.0, DAM_JIB_TIP[1], az), 0.4, 4, col("cable"))
 
     fe = far["enamel"]
     fx = dam_columns((0.0,), 35.0)
@@ -903,11 +873,8 @@ def build_dam():
     for sx in (-1, 1):
         beam(far["steel"], (sx * 22.0, 76.0, fz + 0.3), DAM_JIB_TIP, 2.0, 2.0, col("iron"))
         beam(far["steel"], (sx * 22.0, 52.0, fz + 0.3), DAM_JIB_TIP, 2.0, 2.0, col("iron"))
-    for k in range(8):
-        a0, a1 = TAU * k / 8, TAU * (k + 1) / 8
-        ring = lambda r, a: (ax + r * math.sin(a), ay + r * math.cos(a), az + dep / 2)
-        fe.poly([ring(r0, a0), ring(r1, a0), ring(r1, a1), ring(r0, a1)], WHITE, up=(0.0, 0.0, 1.0))
 
+    ax, ay, az = DAM_ANCHOR
     empties = {
         "sight_top": (0.0, DAM_TOP, gz), "beam_root": DAM_ANCHOR, "warden_anchor": DAM_ANCHOR,
         "hp_0": (ax, ay + 1.6, az), "hp_1": (ax + 10.0, ay, az), "hp_2": (ax - 10.0, ay, az),

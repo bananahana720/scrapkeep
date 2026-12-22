@@ -6,6 +6,7 @@ const Winch := preload("res://src/presentation/dam_winch.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
 const Flume := preload("res://src/combat/warden_flume.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 var t := T.new("dam_warden_test")
 var game
@@ -80,21 +81,41 @@ func _run() -> void:
 	w = game.flow.warden
 	d = w.mount_driver
 	t.check("new stage resets the count", d != next and d.count.lane == 0 and not d.count.broken and d.count.phase == 1)
+	await _wakes(w)
 	p.body().velocity_setting.connect(func(): writes += 1)
 	game.events.fight_phase_changed.connect(func(_fight, phase, total): phases.append([phase, total]))
 	game.ctx.spawner.strike(w, "ram", 400.0)
-	for i in 3:
+	for i in 2:
 		await _roll(w, d, i)
+	var helper = game.ctx.spawner.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(9, 556, 1.2))
+	await _roll(w, d, 2)
+	t.check("the last blow throws the helpers down", is_instance_valid(helper) and helper.knockdown_left() > DamRide.STILL)
 	t.eq("boiler after second chunk", phases, [[1, 3], [2, 3], [3, 3]])
 	t.check("no draft on the last impact", not game.build.gates.visible and not game.flow.presenting_gates())
-	for i in int(0.72 * Engine.physics_ticks_per_second):
+	var dry := true
+	for i in int((DamRide.STILL - 0.1) * Engine.physics_ticks_per_second):
 		await physics_frame
-	t.check("eye falls and opening stays empty", not game.build.gates.visible and game.build.gates.keep_clear_rects().is_empty())
-	for i in int(0.14 * Engine.physics_ticks_per_second):
+		dry = dry and not game.flow.ride_carrying()
+	t.check("the Warden falls and the opening stays empty", not game.build.gates.visible and game.build.gates.keep_clear_rects().is_empty())
+	t.check("no water takes the ball while the wreck lies there", dry)
+	for i in int(0.2 * Engine.physics_ticks_per_second):
 		await physics_frame
 	t.check("choice returns after the quiet", game.flow.presenting_gates() and game.build.gates.visible)
 	game.free()
 	quit(t.verdict())
+
+
+# The bar and the fight begin with a ball that has rolled into the yard and has the Warden before it.
+func _wakes(w) -> void:
+	var p = game.player
+	t.check("the beacon does not stand before the Warden's face", not game.beacon.visible)
+	for row in [["in the air", 24.0, Vector3.BACK, false], ["with its back to it", 1.05, Vector3.FORWARD, false], ["and sees it", 1.05, Vector3.BACK, true]]:
+		p.reset_to(game.ctx.terrain.drop_point(0, 530, row[1]))
+		game.camera.snap(row[2])
+		for i in 6:
+			await physics_frame
+		t.check("a ball in the yard %s %s the fight" % [row[0], "starts" if row[3] else "does not start"],
+			game.flow.engaged() == row[3], str(w.family_point_at()))
 
 
 # The yard's ground may turn a ball, the fight may not. Roll it out from the doors at 25 m/s with no key

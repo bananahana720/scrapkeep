@@ -2,10 +2,11 @@ extends RefCounted
 
 # A current, in metres relative to the foot of the spillway. Leave either
 # bank and gravity takes over. Only the idle pickup reaches beyond the banks.
-# The eye drops for 0.3 s. Let the player see the empty opening
-# for another half second before presenting the rewards.
 const APRON := -38.0
 var reveal_in := 0.8
+# Over a crest the yard first lies still: the wreck comes down, then the river. A channel fills at once.
+const STILL := 2.6
+var still := 0.0
 var foot: Vector3
 var axis: String
 var profile: String
@@ -53,6 +54,9 @@ func _init(exit: Dictionary, cruise: float, rig, heading: Vector3, ground := Cal
 	spill = maxf(row["spill_mps"], cruise * float(exit["speed_cruise"]))
 	pickup = row["pickup_s"]
 	objective = String(row.get("objective", ""))
+	if profile != "channel":
+		still = STILL
+		reveal_in = STILL
 	_ground = ground
 	_rig = rig
 	if _rig != null:
@@ -104,6 +108,9 @@ func carrying() -> bool:
 func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	reveal_in = maxf(0.0, reveal_in - delta)
 	_carrying = false
+	still = maxf(0.0, still - delta)
+	if still > 0.0:
+		return false
 	var pos: Vector3 = player.shown_position() - foot
 	var v: Vector3 = player.state.velocity
 	var gravity: float = player.tuning.f("gravity")

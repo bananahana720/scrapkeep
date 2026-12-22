@@ -20,6 +20,31 @@ const SignalBox := preload(MODELS + "dw_count_box.glb")
 const Timber := preload(MODELS + "dw_timber.glb")
 const Broken := preload(MODELS + "dw_timber_broken.glb")
 
+# The Warden is the one bright thing against the grey face. Everything else in its yard stays iron.
+const COAT := "f2b52c"
+const FACE := "ffe6a6"
+# The open part is its eye: a dark slot while a blow would only bounce off, wide and lit while one counts.
+const EYE_SHUT := 0.6
+const EYE_WIDE := 1.75
+# Two headlamps on its shoulders, dark until the fight begins.
+const SHOULDER := Vector3(3.9, 4.6, 0.0)
+const LAMP_WIDE := 1.25
+const BEAM_LONG := 26.0
+const BEAM := 2.2
+# The wreck comes down this far to the side of the ball, a little ahead of it, and lies there until the river takes it.
+const FALL_SIDE := 15.0
+const FALL_AHEAD := 9.0
+const FALL_SECONDS := 0.9
+const LIES := preload("res://src/world/park/dam_ride.gd").STILL
+
+var _coat := _paint(COAT)
+var _face := _paint(FACE)
+var _glass := _paint("fff1cf", BEAM)
+var _heads := Node3D.new()
+var _shells: Array[MeshInstance3D] = []
+var _cones: Array[MeshInstance3D] = []
+var _awake := 0.0
+var _clock := 0.0
 var _iron := _paint("283943")
 var _warm := _paint("bc6c27", 0.14)
 var _lamp := _paint("ffbd38", 1.05)
@@ -52,6 +77,7 @@ var _chutes: Array[MeshInstance3D] = []
 var _spray := 0.0
 var _live := false
 var _rigid: Array[MeshInstance3D] = []
+var _terrain
 
 
 static func _paint(hex: String, glow := 0.0) -> StandardMaterial3D:
@@ -91,6 +117,7 @@ func _mount(parent: Node3D, scene: PackedScene, at := Vector3.ZERO) -> Node3D:
 
 func build(w) -> void:
 	name = "GateWinch"
+	_terrain = w.terrain
 	top_level = true
 	global_position = Vector3(w.home.x, 0, w.home.z)
 	for node in [_core, _frame, _rack, _ground]:
@@ -100,6 +127,7 @@ func build(w) -> void:
 		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		glass.render_priority = 10
 	_ground.build(w, _lamp, _warm)
+	add_child(_heads)
 	_frame.add_child(_hoist)
 	_frame.add_child(_bar)
 	_mount(_frame, Rail, Vector3(0, 24, 19))
@@ -120,7 +148,11 @@ func build(w) -> void:
 	var wire := BoxMesh.new()
 	wire.size = Vector3(0.26, 0.26, 1.0)
 	for side in [-1.0, 1.0]:
-		_drums.append(_mount(_hoist, CableDrum, Vector3(side * 5.0, 24, -2.8)))
+		var spool := _mount(_hoist, CableDrum, Vector3(side * 5.0, 24, -2.8))
+		# The spools have the Warden's shape. Bare iron keeps anybody from aiming at them.
+		for piece: MeshInstance3D in spool.find_children("*", "MeshInstance3D", true, false):
+			piece.material_override = _iron
+		_drums.append(spool)
 		_cables.append(_part(self, wire, Vector3.ZERO, _iron))
 		var pin := Node3D.new()
 		_hoist.add_child(pin)
@@ -128,8 +160,16 @@ func build(w) -> void:
 		_claws.append(pin)
 		_mount(pin, Hook).scale.x = side
 	var clock := _mount(_core, Eye)
+	for piece: MeshInstance3D in clock.find_children("*", "MeshInstance3D", true, false):
+		if piece.name.begins_with("Drum"):
+			piece.material_override = _coat
+		elif piece.name.begins_with("Dial"):
+			piece.material_override = _face
+		elif piece.name.begins_with("Hand"):
+			piece.material_override = _iron
 	for face in ["Lens_Front", "Lens_Back"]:
 		_eyes.append(clock.find_child(face, true, false))
+	_headlamps()
 	var signals := _mount(_bar, SignalBox)
 	for i in 3:
 		_bulbs.append(signals.find_child("Lens_%d" % (i + 1), true, false))
@@ -147,6 +187,66 @@ func build(w) -> void:
 	for width in [Count.SPAN * 2, 84.0]:
 		_chutes.append(_flume(width))
 	pose(w, w.mount_driver)
+
+
+func _headlamps() -> void:
+	var shell := CylinderMesh.new()
+	shell.top_radius = LAMP_WIDE * 0.75
+	shell.bottom_radius = LAMP_WIDE * 1.15
+	shell.height = 1.9
+	var glass := SphereMesh.new()
+	glass.radius = LAMP_WIDE
+	glass.height = LAMP_WIDE
+	var light := _paint("ffffff")
+	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	light.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	light.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	light.vertex_color_use_as_albedo = true
+	light.cull_mode = BaseMaterial3D.CULL_DISABLED
+	light.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	light.distance_fade_min_distance = 5.0
+	light.distance_fade_max_distance = 14.0
+	for side in [-1.0, 1.0]:
+		var at := Vector3(SHOULDER.x * side, SHOULDER.y, 0.0)
+		_part(_heads, shell, at, _coat).rotation.x = PI * 0.5
+		var pane := _part(_heads, glass, at + Vector3.FORWARD * 0.95, _iron)
+		pane.rotation.x = PI * 0.5
+		_shells.append(pane)
+		_cones.append(_part(_heads, _cone(), at + Vector3.FORWARD * 1.2, light))
+
+
+# A beam that is brightest at the glass and gone at its end.
+static func _cone() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 20:
+		var rim: Array[Vector3] = []
+		for j in [i, i + 1]:
+			var a: float = TAU * j / 20.0
+			rim.append(Vector3(cos(a), sin(a), 0.0))
+		var near := [rim[0] * LAMP_WIDE * 0.8, rim[1] * LAMP_WIDE * 0.8]
+		var far := [rim[0] * 4.0 + Vector3.FORWARD * BEAM_LONG, rim[1] * 4.0 + Vector3.FORWARD * BEAM_LONG]
+		for corner in [[near[0], 0.3], [far[0], 0.0], [near[1], 0.3], [near[1], 0.3], [far[0], 0.0], [far[1], 0.0]]:
+			st.set_color(Color(1.0, 0.93, 0.76, corner[1]))
+			st.add_vertex(corner[0])
+	return st.commit()
+
+
+# The lamps go on with the fight and swing onto the ball.
+func _look_for(w, dt: float) -> void:
+	var fighting: bool = w.fleet != null and w.fleet.ctx.flow.engaged()
+	if fighting and _awake == 0.0:
+		_play("quick_sync_horn", _core.global_position, 0.6)
+	_awake = move_toward(_awake, 1.0 if fighting else 0.0, dt * 4.0)
+	_heads.global_position = _core.global_position
+	var ball: Vector3 = w.fleet.ctx.player.shown_position() if w.fleet != null else _core.global_position + Vector3.FORWARD * 60.0
+	var sight := ball - _heads.global_position
+	if sight.length() > 6.0 and absf(sight.normalized().y) < 0.98:
+		_heads.global_basis = _heads.global_basis.orthonormalized().slerp(Basis.looking_at(sight), 1.0 - exp(-6.0 * dt))
+	_glass.emission_energy_multiplier = FlashGuard.emit(BEAM) * _awake
+	for i in 2:
+		_shells[i].material_override = _glass if _awake > 0.0 else _iron
+		_cones[i].visible = _awake > 0.0
 
 
 func _flume(width: float) -> MeshInstance3D:
@@ -194,6 +294,7 @@ func pose(w, driver) -> void:
 	if camera != null and w.fleet != null:
 		var ball: Vector3 = w.fleet.ctx.player.shown_position()
 		_core.global_position = framed_eye(camera, ball, _core.global_position)
+	_look_for(w, get_physics_process_delta_time())
 	_hoist.position = Vector3(point.x, 0, 11)
 	_bar.position = Vector3(c.travel(), 27, -13)
 	_ground.pose(w, driver, base)
@@ -230,8 +331,11 @@ func pose(w, driver) -> void:
 			source = camera.global_position + (source - camera.global_position).limit_length(18.0)
 		_play("quick_sync_horn" if beat == 1 else "sluice_gush_roar", source, 0.68 + 0.12 * beat)
 	_beat = beat
+	_clock += get_physics_process_delta_time()
+	var breath := 0.0 if MotionPrefs.reduced_motion else 0.07 * sin(_clock * 9.0)
 	for eye in _eyes:
-		eye.material_override = _lens if open else (_lamp if counting else _warm)
+		eye.material_override = _lens if open else (_warm if counting else _iron)
+		eye.scale = Vector3.ONE * (EYE_WIDE * (1.0 + breath) if open else lerpf(EYE_SHUT, 1.0, smoothstep(0.0, 3.0, c.time)))
 	for i in 3:
 		var active: bool = c.jammed or i == c.lane + 1
 		_stripes[i].material_override = _lamp if active and counting else null
@@ -323,13 +427,53 @@ func burst(at: Vector3) -> void:
 		_splash(at + Vector3.RIGHT * 4.0 * side, side)
 
 
-func release(root: Node3D) -> void:
-	# The drum drops under the rider. Keep it alive past the enemy's removal.
-	_core.reparent(root, true)
-	var fall := _core.create_tween()
-	fall.tween_property(_core, "global_position:y", -6.0, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	fall.parallel().tween_property(_core, "rotation:x", 1.25, 0.3)
-	fall.tween_callback(_core.queue_free)
+# The last blow tears the drum off the face. It lands beside the ball, never between the ball and its camera,
+# and its lamps go out one after the other. What is left of the machine goes when the river breaks through.
+func release(root: Node3D, ball: Vector3) -> void:
+	reparent(root, true)
+	for sheet in _chutes:
+		sheet.visible = false
+	_ground.visible = false
+	_rack.visible = false
+	for cable in _cables:
+		cable.visible = false
+	_play("boiler_burst", _core.global_position, 0.6)
+	Fx.burst(self, "brass_spark", _core.global_position, 24, Color("ffc078"), Vector3.UP, true)
+	_heads.reparent(_core, true)
+	var from := _core.position
+	var side := signf(from.x - to_local(ball).x)
+	var rest := Vector3(to_local(ball).x + (side if side != 0.0 else 1.0) * FALL_SIDE, 0.0, minf(to_local(ball).z + FALL_AHEAD, 6.0))
+	rest.y = _floor_under(to_global(rest)) + 3.2
+	var fall := create_tween()
+	fall.tween_method(func(u: float):
+		_core.position = Vector3(lerpf(from.x, rest.x, u), lerpf(from.y, rest.y, u * u) + 5.0 * u * (1.0 - u), lerpf(from.z, rest.z, u))
+		_core.rotation = Vector3(-0.9 * u, _core.rotation.y, -side * 1.9 * u), 0.0, 1.0, FALL_SECONDS)
+	fall.tween_callback(func():
+		_play("destructible_timber", _core.global_position, 0.6)
+		_play("warden_gate_refused", _core.global_position, 0.55)
+		Fx.burst(self, "brass_spark", _core.global_position + Vector3.DOWN * 2.0, 18, Color("ffc078"), Vector3.UP, true))
+	var dark := create_tween()
+	dark.tween_interval(FALL_SECONDS + 0.25)
+	for i in 2:
+		dark.tween_callback(_put_out.bind([_shells[i]], _cones[i]))
+		dark.tween_interval(0.35)
+	dark.tween_callback(_put_out.bind(_eyes, null))
+	var gone := create_tween()
+	gone.tween_interval(LIES)
+	gone.tween_property(self, "position:y", position.y - 40.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	gone.tween_callback(queue_free)
+
+
+func _put_out(panes: Array, cone) -> void:
+	for pane: MeshInstance3D in panes:
+		pane.material_override = _iron
+	if cone != null:
+		cone.visible = false
+	_play("ride_cable_clink", _core.global_position, 0.7)
+
+
+func _floor_under(at: Vector3) -> float:
+	return to_local(Vector3(at.x, _terrain.height(at.x, at.z), at.z)).y
 
 
 func clunk(driver, w) -> void:
