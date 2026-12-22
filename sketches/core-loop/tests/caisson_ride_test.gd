@@ -1,0 +1,205 @@
+extends SceneTree
+# smoke: solo fixed-fps=90
+
+const Augments := preload("res://src/movement/augments.gd")
+const Fight := preload("res://src/combat/caisson_fight.gd")
+const T := preload("res://tests/support/t.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const Parks := preload("res://src/core/park_defs.gd")
+const WaterTube := preload("res://src/world/water_tube.gd")
+const Player := preload("res://src/movement/player_ball.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const Events := preload("res://src/core/game_events.gd")
+const Run := preload("res://src/core/run_state.gd")
+
+const CENTRE := Vector3(0, -120, 350)
+
+var t := T.new("caisson_ride_test")
+var world := Node3D.new()
+var terrain
+var tubes := []
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	ParkTerrain.draw_regions = false
+	root.add_child(world)
+	world.add_child(Camera3D.new())
+	terrain = Terrain.new({"DEFS": Parks.DEFS.filter(func(d): return d["map"] == "park_sinkhole")})
+	terrain.build(world)
+	terrain.use(1)
+	for row in terrain.map().contraptions:
+		if row.has("return_m"):
+			var tube := WaterTube.new()
+			world.add_child(tube)
+			tube.plan(row, terrain.ground_callable(1))
+			tubes.append(tube)
+	t.eq("three mouths at the caisson", tubes.size(), 3)
+	for tube in tubes:
+		tube.build()
+	for tube in tubes:
+		await _side_entry(tube)
+		await _ride(tube)
+		await _slip(tube)
+	await _bank_jump(tubes[1])
+	quit(t.verdict())
+
+
+func _start(way: WaterTube.Course, lane: float, speed: float, mass: float) -> Dictionary:
+	var events := Events.new()
+	world.add_child(events)
+	var run := Run.new(events)
+	run.mass = mass
+	var ball := Player.new()
+	world.add_child(ball)
+	var at := way.frame(-way.mouth_m + 1.0).origin + way.first.x * lane
+	at.y = way.bed(at) + Tuning.RADIUS + 0.16
+	ball.setup(Tuning.new(), events, at)
+	ball.mass_of = func(): return run.mass
+	ball.heft_of = run.heft
+	ball.source = Intent.Scripted.new()
+	ball.drive_basis = way.first * Basis(Vector3.UP, PI)
+	ball.set_process(false)
+	ball.reset_to(at, way.first.z * speed)
+	return {"ball": ball, "mass": mass, "speed": speed, "lane": lane, "over": false, "out": -1.0, "miss": INF,
+		"back": -1.0, "land": -1.0, "last": at, "near": INF, "low": INF}
+
+
+# Roll across the bank where a closed collar used to turn a near miss away.
+func _side_entry(tube: WaterTube) -> void:
+	var way := tube.course
+	for side: float in [-1.0, 1.0]:
+		var ball: Player = _start(way, 0.0, 14.0, 5046.25).ball
+		var p := way.frame(-way.mouth_m + 3.0).origin + way.first.x * side * 16.0
+		# The dry apron can stand above the terrain underneath it.
+		p.y = terrain.height(p.x, p.z)
+		var ray := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 6.0, p - Vector3.UP, Augments.WORLD_MASK)
+		var floor_hit := world.get_world_3d().direct_space_state.intersect_ray(ray)
+		if not floor_hit.is_empty():
+			p = floor_hit.position
+		p.y += Tuning.RADIUS + 0.15
+		ball.reset_to(p, -way.first.x * side * 14.0)
+		var entered := false
+		for tick in 2 * Engine.physics_ticks_per_second:
+			await physics_frame
+			p = ball.shown_position()
+			if way.contains(p) and absf(way.locate(p).y) < 6.0:
+				entered = true
+				break
+		t.check("%s rolls in from side %d" % [tube.name, side], entered, str(way.locate(p)))
+		ball.queue_free()
+		await physics_frame
+
+
+# A jump that cleared the east shoulder and sailed along the outside of the tube.
+func _bank_jump(tube: WaterTube) -> void:
+	var way := tube.course
+	var ball: Player = _start(way, 0.0, 14.0, 5046.25).ball
+	ball.reset_to(Vector3(44.87, -95.12, 334.80), Vector3(17.42, 7.86, -23.65))
+	var at := Vector3.ZERO
+	var caught := false
+	for tick in 4 * Engine.physics_ticks_per_second:
+		await physics_frame
+		var p := ball.shown_position()
+		at = way.locate(p)
+		if at.x >= way.lead and way.contains(p):
+			caught = true
+			break
+	t.check("a jump wide of the east mouth lands inside the bore", caught, str(at))
+	ball.queue_free()
+	await physics_frame
+
+
+func _ride(tube: WaterTube) -> void:
+	var way := tube.course
+	var rides := []
+	for mass in [0.0, 5046.25]:
+		for speed in [14.0, 24.0]:
+			for lane in [-6.0, -3.5, -1.0, 1.0, 3.5, 6.0]:
+				var ride := _start(way, lane, speed, mass)
+				for other in rides:
+					ride.ball.body().add_collision_exception_with(other.ball.body())
+				rides.append(ride)
+	var hz := Engine.physics_ticks_per_second
+	for tick in 24 * hz:
+		await physics_frame
+		for ride in rides:
+			if ride.back >= 0.0:
+				continue
+			var ball: Player = ride.ball
+			var p := ball.shown_position()
+			var at := way.locate(p)
+			var seconds := float(tick) / hz
+			ball.add_external_accel(tube.push(p, ball.state.velocity))
+			var previous: Vector3 = ride.last
+			ride.last = p
+			if at.x >= way.lead and at.x < way.straight:
+				ride.over = ride.over or p.y > way.start.y + 2.0
+			if ride.out < 0.0:
+				if way.leaves(previous, p):
+					ride.out = seconds
+					ride.meet = CENTRE + Vector3.UP * 11 + way.first.z * 6
+					ride.bottom = CENTRE + Vector3.UP * 4 + Vector3.BACK * 6
+				continue
+			if ride.land < 0.0:
+				if seconds - ride.out <= 0.55 + 1.0 / hz:
+					ride.high_goal = Fight.landing(CENTRE, p, ball.body().linear_velocity, false)
+					ride.low_goal = Fight.landing(CENTRE, p, ball.body().linear_velocity, true)
+				ride.meet = ride.meet.move_toward(ride.high_goal, Fight.STEP_SPEED / hz)
+				ride.bottom = ride.bottom.move_toward(ride.low_goal, Fight.STEP_SPEED / hz)
+				ride.near = minf(ride.near, p.distance_to(ride.meet))
+				ride.low = minf(ride.low, p.distance_to(ride.bottom))
+				ride.miss = minf(ride.miss, p.distance_to(CENTRE + Vector3.UP * 15.0))
+				if p.y < -96.0 and ball.state.grounded:
+					ride.land = seconds
+					ride.touch = p
+				continue
+			var mouth := way.frame(-way.mouth_m + 6.0).origin
+			var wish: Vector3 = mouth - p - ball.planar_velocity() * 0.48
+			ball.source.hold.shift_held = true
+			ball.source.hold.move = Vector2(-wish.dot(way.first.x), wish.dot(way.first.z)).normalized()
+			if way.contains(p) and at.x >= -way.mouth_m:
+				ride.back = seconds - ride.land
+		if rides.all(func(r): return r.back >= 0.0):
+			break
+	for r in rides:
+		r.ball.queue_free()
+		r.erase("ball")
+		print("RIDE ", tube.name, " ", JSON.stringify(r))
+	t.check("clears " + tube.name, rides.all(func(r): return r.over and r.out > 0.0))
+	t.check("most flights intercept the tender", rides.filter(func(r): return r.near <= Fight.TOUCH).size() >= 13)
+	await physics_frame
+
+
+# Reproduce a slow entry that falls away from the outside wall in the elbow.
+func _slip(tube: WaterTube) -> void:
+	var way := tube.course
+	var ride := _start(way, 0.0, 14.0, 5046.25)
+	var ball: Player = ride.ball
+	var station := way.straight + way.bend_r * PI / 2.0
+	var prev := way.frame(station).origin
+	var falling := Vector3.DOWN * 12.0
+	t.check("a slipping ball gets only lift", tube.push(prev, falling).normalized() == Vector3.UP)
+	ball.reset_to(prev, falling)
+	var over := -1.0
+	var out := -1.0
+	var hz := Engine.physics_ticks_per_second
+	for i in 14 * hz:
+		await physics_frame
+		var p := ball.shown_position()
+		ball.add_external_accel(tube.push(p, ball.state.velocity))
+		if over < 0.0 and way.locate(p).x >= way.total - way.return_m:
+			over = float(i) / hz
+		if way.leaves(prev, p):
+			out = float(i) / hz
+			break
+		prev = p
+	t.check("recovers from a fall inside " + tube.name + " within ten seconds", over > 0.0 and over < 10.0, str(over))
+	t.check("rides the upper return hands off", out > over, str(out))
+	ball.queue_free()
+	await physics_frame

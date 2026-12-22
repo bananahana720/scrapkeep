@@ -273,10 +273,16 @@ func _on_warden_sighted(stage: int) -> void:
 	var rows := matching_world("warden_reveal", world)
 	if rows.is_empty():
 		return
+	var warden = ctx.flow.warden
 	var id := rows[0]
+	if is_instance_valid(warden):
+		for candidate in rows:
+			var mount := String(FlourishRows.row(candidate).get("mounting", ""))
+			if mount != "" and mount == warden.get("mounting"):
+				id = candidate
+				break
 	if player != null and player.has(id):
 		return
-	var warden = ctx.flow.warden
 	var extra := {"warden": warden} if is_instance_valid(warden) and warden is Node3D else {}
 	_asked_reveals[id] = world
 	_play(id, 0.0, extra)

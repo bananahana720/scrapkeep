@@ -1,6 +1,8 @@
 shader_type spatial;
 
 #include "res://src/world/tube_window.gdshaderinc"
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+uniform bool cut_bore = false;
 
 // The inside of a water tube: riveted iron segments with wet stone where one is missing, the water
 // running down it and lamps that light one after another ahead of the ball. UV.x is metres down
@@ -51,6 +53,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (cut_bore && !IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+		discard;
+	}
 	vec2 pane;
 	float edge = window_edge(world, pane);
 	if (edge < 1.0 && !window_bar(pane)) {

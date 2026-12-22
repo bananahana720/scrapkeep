@@ -43,6 +43,16 @@ const LOST_SOME := 0.1
 const LOST_S := 0.2
 
 
+# Rays to this many points of the ball's outline, ring by ring: [share of the radius, points].
+const DISC := [[0.35, 5], [0.7, 9], [0.95, 12]]
+const RAY_AT := [0.15, 0.3, 0.45, 0.58, 0.7, 0.8, 0.88, 0.95]
+const TURNED := [-25.0, 0.0, 25.0]
+const LOST_MOST := 0.25
+const LOST_STEEP := 0.5
+const LOST_SOME := 0.1
+const LOST_S := 0.2
+
+
 class NearLens extends Chase:
 	func _in_picture(_ball: Vector3, desired: Vector3) -> Vector3:
 		return desired
@@ -186,7 +196,7 @@ func _pieces(spec: Dictionary) -> void:
 	var most := 0
 	var tube: WaterTube
 	for child in rig.get_children():
-		if child is WaterTube:
+		if child is WaterTube and child.spec.id == spec.id:
 			tube = child
 	await _until_planned(tube)
 	var had := 0
@@ -197,7 +207,7 @@ func _pieces(spec: Dictionary) -> void:
 		most = maxi(most, tube.get_child_count() - had)
 		had = tube.get_child_count()
 		frames += 1
-	t.eq("the park's builder makes the tube", rig.tubes.size(), 1)
+	t.eq("the park's builder makes the tube", rig.tubes.size(), 4)
 	t.check("one frame never makes more than one piece of it", had >= 6 and most == 1, "%d pieces, %d at once" % [had, most])
 	t.eq("and it is the park's row", rig.tubes[0]["spec"]["id"], spec["id"])
 	rig.free()
