@@ -38,6 +38,10 @@ const FOOT_AIR_M := 17.0
 const CURTAIN_M := 12.0
 const CURTAIN_FROM_M := 15.0
 const CURTAIN_LOW_M := 7.0
+## A shadow begins a few metres behind what casts it, so the sun drew a line on the wall right under the roof.
+## A second sheet, never seen, casts the shadow there from higher up.
+const LID_LIFT_M := 8.0
+const LID_REACH_M := 32.0
 const LEDGE_M := 4.5
 const RIM_SIDES := 48
 ## The opening a loose slab fills, hidden behind the slab's ragged rim, and how far the low roof round it reaches.
@@ -111,6 +115,8 @@ func build_next(parent: Node3D) -> bool:
 		view.set_meta("tall", hole["tall"])
 		_shafts.append(view)
 		_aim(view)
+	elif part.has("lid"):
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	else:
 		var skin := ShaderMaterial.new()
 		skin.shader = VaultSkin
@@ -341,6 +347,7 @@ func _sheet(land: bool) -> void:
 			var norms := PackedVector3Array()
 			var order := PackedInt32Array()
 			var seen := {}
+			var lid := PackedVector3Array()
 			for j in range(cj, mini(cj + CHUNK, deep - 1)):
 				for i in range(ci, mini(ci + CHUNK, wide - 1)):
 					var quad := [j * wide + i, j * wide + i + 1, (j + 1) * wide + i + 1, (j + 1) * wide + i]
@@ -354,6 +361,8 @@ func _sheet(land: bool) -> void:
 							verts.append(points[k])
 							norms.append(normals[k])
 						order.append(seen[k])
+						if not land and _read(_wall, points[quad[0]].x, points[quad[0]].z) < LID_REACH_M:
+							lid.append(points[k] + Vector3.UP * LID_LIFT_M)
 			if order.is_empty():
 				continue
 			var arrays := []
@@ -362,6 +371,13 @@ func _sheet(land: bool) -> void:
 			arrays[Mesh.ARRAY_NORMAL] = norms
 			arrays[Mesh.ARRAY_INDEX] = order
 			_made.append({"name": ("Land%d_%d" if land else "Vault%d_%d") % [ci, cj], "arrays": arrays, "casts": not land})
+			if not lid.is_empty():
+				# Turned over, so its front looks at the sun.
+				lid.reverse()
+				var over := []
+				over.resize(Mesh.ARRAY_MAX)
+				over[Mesh.ARRAY_VERTEX] = lid
+				_made.append({"name": "Lid%d_%d" % [ci, cj], "arrays": over, "lid": true})
 
 
 func _land(x: float, z: float) -> float:
