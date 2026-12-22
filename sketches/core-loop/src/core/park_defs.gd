@@ -101,7 +101,7 @@ const FLOOR_PATCHES := {
 
 const PARK_PLACEMENTS := {
 	"park_dam": [
-		{"id": "dam_bet_crate", "device": "bet_crate", "at": Vector2(-360.0, -496.0), "face": Vector2(0.0, -1.0)},
+		{"id": "dam_bet_crate", "device": "bet_crate", "at": Vector2(-40.0, -328.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_flume": [
 		{"id": "penstock_salvage", "device": "salvage_lock", "at": Vector2(332.0, 618.0), "face": Vector2(-0.5, -0.8660254)},
@@ -122,7 +122,7 @@ const PARK_PLACEMENTS := {
 }
 
 const PARK_RELIC_SPOTS := {
-	"park_dam": Vector2(168.0, -496.0),
+	"park_dam": Vector2(88.0, -400.0),
 	"park_flume": Vector2(-325.0, -485.0),
 	"park_pit": Vector2(200.0, -160.0),
 	"park_sinkhole": Vector2(-75.0, -395.0),
