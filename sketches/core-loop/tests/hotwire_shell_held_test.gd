@@ -1,5 +1,6 @@
 extends SceneTree
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -110,7 +111,9 @@ func _run() -> void:
 		"mass %.0f, hp %.0f, max hp %.0f, moved %s, cues %s" % [run.mass, run.hp, run.max_hp, moved, _cues])
 	var hp_before: float = run.hp
 	run.damage(12.0, "t")
-	_t.check("a 12 HP hit on 200 mass costs 30, none of it hull", is_equal_approx(run.mass, 170.0) and is_equal_approx(run.hp, hp_before),
+	var taken := 12.0 * DamageRule.ARMOUR_SHARE
+	_t.check("a 12 HP hit on 200 mass pays for the armour's share at the shell's price, the hull takes the rest",
+		is_equal_approx(run.mass, 200.0 - taken * run.scrap_per_hp) and is_equal_approx(run.hp, hp_before - (12.0 - taken)),
 		"mass %.0f, hp %.0f" % [run.mass, run.hp])
 	build.recompute()
 	build.recompute()
