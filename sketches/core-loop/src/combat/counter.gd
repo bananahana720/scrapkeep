@@ -215,6 +215,10 @@ func interrupt_speed() -> float:
 	return INTERRUPT * impact_resist if interruptible else INF
 
 
+func _braced() -> bool:
+	return phase != Phase.ROAM or super()
+
+
 func state_priority() -> int:
 	return STATE_PRIORITY[phase]
 
