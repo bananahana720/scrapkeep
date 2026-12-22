@@ -133,9 +133,19 @@ func _drive() -> void:
 	if not rig.spent:
 		_fail("the drive did not free Kest")
 		return
+	var landing: Vector3 = rig.get_node("CounterweightDress").landing()
+	var seat: Vector3 = landing - rig.forward() * 7.0 + rig.side() * 4.0 + Vector3.UP * 3.0
 	if not film:
-		var landing: Vector3 = rig.get_node("CounterweightDress").landing()
-		await _free("kest_out", landing - rig.forward() * 7.0 + rig.side() * 4.0 + Vector3.UP * 4.0, landing + Vector3.UP * 1.5)
+		await _free("kest_out", seat, landing)
+		return
+	# The film turns back to the bench, to see what Kest does.
+	var eye: Camera3D = root.get_camera_3d()
+	cam.global_position = seat
+	cam.look_at(landing)
+	cam.make_current()
+	for i in 180:
+		await process_frame
+	eye.make_current()
 
 
 # What the player sees.

@@ -28,9 +28,14 @@ const KNOCKS := [1.0, 1.28, 1.56]
 const HEAR_M := 120.0
 const SHAKE := 0.45
 const PILOT_SCALE := 2.2
+# The pilot model's middle stands this far over its own feet.
+const PILOT_MIDDLE := 0.55
+# Long enough that a player who turns back from the mine floor still sees it.
+const CHEERS := 4
 const LAMP_UP := 3.68
 const HALO_RADIUS := 1.5
-const CHEVRONS := [-1.9, -0.7, 0.5, 1.7]
+# Three, swept back deep enough to read as arrows from a bench, where the floor is seen almost edge on.
+const CHEVRONS := [-0.8, 0.6, 2.0]
 # The chute is a grate, so the camera behind it still sees the ball.
 const BARS := 9
 const BAR_WIDE := 0.5
@@ -60,6 +65,7 @@ var _grate_view: MeshInstance3D
 var _drawn_tip := -1.0
 var _pilot: Node3D
 var _animator: AnimationPlayer
+var _cheers := 0
 var _knocker: AudioStreamPlayer3D
 var _creak: AudioStreamPlayer3D
 var _paint := Look.new()
@@ -247,6 +253,10 @@ func _build_pilot() -> void:
 	_animator = assets.fit_pilot_into(_pilot, class_id, Palette.ANCIENT).get("animator")
 	if shared == null:
 		assets.free()
+	if _animator != null:
+		_animator.animation_finished.connect(func(clip: StringName) -> void:
+			if clip == &"big_cheer":
+				_cheers += 1)
 	_play_pose("big_cheer" if _rig.spent else "slump")
 
 
@@ -383,7 +393,7 @@ func _pose_floor() -> void:
 	_grate_view.mesh = Look.skin(grate)
 	var bands := PackedVector3Array()
 	for along: float in CHEVRONS:
-		bands.append_array(Look.stripe(Rescue.SKIP_WALL - 0.5, along, 0.55, -0.35, 8,
+		bands.append_array(Look.stripe(Rescue.SKIP_WALL - 0.5, along, 0.6, -0.7, 8,
 			func(at: float, off: float) -> Vector3: return Vector3(off, _rig.floor_height(at) + 0.04, at)))
 	_chevrons.mesh = Look.skin(bands)
 
@@ -415,20 +425,21 @@ func _pose_pilot() -> void:
 	if _pilot == null:
 		return
 	var seat := _rig.cage_body().global_transform * _cage_view.transform
-	var inside := seat * Vector3(0.0, 0.3, -0.5)
-	var facing := seat.basis.orthonormalized().scaled(Vector3.ONE * PILOT_SCALE)
+	var inside := seat * Vector3(0.0, 0.3 + PILOT_MIDDLE * PILOT_SCALE, -0.5)
+	# The model looks down its -Z: turned about, it looks out of the door.
+	var facing := (seat.basis.orthonormalized() * Basis(Vector3.UP, PI)).scaled(Vector3.ONE * PILOT_SCALE)
 	if _out <= 0.0:
 		_pilot.global_transform = Transform3D(facing, inside)
 		return
 	var t := 1.0 if EnemyMotion.motion_scale <= 0.0 else _out
 	_pilot.global_transform = Transform3D(facing, inside.lerp(landing(), t) + Vector3.UP * sin(t * PI) * 2.5)
-	_play_pose("big_cheer" if t >= 1.0 else "unlock")
+	_play_pose(("idle_loop" if _cheers >= CHEERS else "big_cheer") if t >= 1.0 else "unlock")
 
 
 # Where Kest comes down on the bench.
 func landing() -> Vector3:
 	var at := _rig.cage_base() - _rig.forward() * 13.0
-	return Vector3(at.x, _rig.ledge().y, at.z)
+	return Vector3(at.x, _rig.ledge().y + PILOT_MIDDLE * PILOT_SCALE, at.z)
 
 
 func _play_pose(pose_name: String) -> void:
