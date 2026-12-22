@@ -141,14 +141,16 @@ const TIME_ROWS := {
 }
 # Hours no stage of the run is set in. A park names its own in "time_of_day".
 const NIGHT_ROWS := {
-	"night": {"sun_rotation": Vector3(-52.0, 140.0, 0.0), "sun_color": Color("8fa8dc"), "sun_energy": 1.6,
-		"ambient": Color("4e6394"), "energy": 0.5, "fog_tint": Color("1f3152"),
-		"grade": {"top": Color("0c1630"), "horizon": Color("24405e"), "recolor": 0.8, "highlight": 1.0,
-			"glow": Color("152436"), "energy": 0.35}},
-	"before_dawn": {"sun_rotation": Vector3(-46.0, 125.0, 0.0), "sun_color": Color("c3cddb"), "sun_energy": 1.5,
-		"ambient": Color("74829e"), "energy": 0.40, "fog_tint": Color("79839a"),
-		"grade": {"top": Color("26365c"), "horizon": Color("a59aa6"), "recolor": 0.75, "highlight": 1.0,
-			"glow": Color("5a4450"), "energy": 0.5}},
+	"night": {"sun_rotation": Vector3(-52.0, 140.0, 0.0), "sun_color": Color("7894d8"), "sun_energy": 1.65,
+		"ambient": Color("4e6394"), "energy": 0.55, "exposure": 1.02, "saturation": 1.1, "fog_tint": Color("1f3152"),
+		"fog": {"color": Color("2c3c5c"), "density": 0.0005, "aerial_perspective": 0.45}, "fill": 0.86, "fill_color": Color("5a72a8"),
+		"grade": {"top": Color("0c1630"), "horizon": Color("34446a"), "recolor": 0.85, "highlight": 1.0,
+			"glow": Color("2a2c40"), "energy": 0.26}},
+	"before_dawn": {"sun_rotation": Vector3(-46.0, 125.0, 0.0), "sun_color": Color("8ea6dc"), "sun_energy": 1.3,
+		"ambient": Color("5a6e9c"), "energy": 0.46, "exposure": 1.02, "saturation": 0.95, "fog_tint": Color("465678"),
+		"fog": {"color": Color("465678"), "density": 0.0009, "aerial_perspective": 0.45}, "fill": 0.75, "fill_color": Color("5c74a8"),
+		"grade": {"top": Color("101b38"), "horizon": Color("6c7690"), "recolor": 0.85, "highlight": 1.0,
+			"glow": Color("5a3e48"), "energy": 0.32}},
 }
 const WEATHER_SKY := {
 	"clear": {"cloud": 0.0, "tint": Color("ffffff")},
