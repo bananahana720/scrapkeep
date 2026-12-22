@@ -46,6 +46,21 @@ func spot() -> Vector3:
 	return Vector3(_at.x, _at.y, _r + RIM)
 
 
+# The room the open mark takes, arrowheads and their bob included. Empty while it is not open.
+func mark_box() -> Rect2:
+	if not shown() or not open():
+		return Rect2()
+	var up := _r * 2.1 + 24.0
+	return Rect2(_at - Vector2(_r + RIM, up), Vector2((_r + RIM) * 2.0, up + _r + RIM))
+
+
+# A plate that would lie across the mark stands on top of it.
+static func over_mark(plate: Rect2, mark: Rect2) -> Rect2:
+	if mark.has_area() and plate.intersects(mark):
+		plate.position.y = mark.position.y - plate.size.y
+	return plate
+
+
 # `guard` is how far the guard is broken, `left` the share of its open time still to run. Nothing
 # here may cover the ball (`ball`, its box on screen): the guard ring waits, for the plate says the
 # same, and the open mark slides until it stands clear.

@@ -5,6 +5,7 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
+const BossSpot := preload("res://src/ui/boss_spot.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -354,6 +355,10 @@ func _placements() -> Array:
 			point -= cam.global_basis.x * Tuning.RADIUS
 		var at: Vector2 = cam.unproject_position(point) + lesson["offset"]
 		at.x -= row_width(lesson["parts"]) * (1.0 if lesson["align"] == "end" else 0.5)
+		if not lesson["parts"].back().has("cluster"):
+			var room := Vector2(PLATE_PAD, KEY_H * 0.5 + PLATE_PAD * 0.7)
+			var plate := Rect2(at - room, Vector2(row_width(lesson["parts"]) + PLATE_PAD * 2.0, room.y * 2.0))
+			at.y = BossSpot.over_mark(plate, game.hud.boss_spot.mark_box()).position.y + room.y
 		out.append({"at": at.round(), "parts": lesson["parts"]})
 	return out
 

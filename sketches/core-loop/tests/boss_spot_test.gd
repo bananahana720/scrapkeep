@@ -45,6 +45,14 @@ func _run() -> void:
 			if not _spot.shown() or Vector2(at.x, at.y).distance_to(ball) < HALF + at.z - 0.5:
 				covered.append(Vector2(x, y))
 	_t.eq("open, it always shows and never covers the ball", covered, [])
+	_hold(away, 0.0, 0.6)
+	var mark: Rect2 = _spot.mark_box()
+	var plate := Rect2(mark.get_center() - Vector2(60.0, 10.0), Vector2(120.0, 30.0))
+	_t.check("a key plate stands on top of the mark, not across it", mark.has_area() and not BossSpot.over_mark(plate, mark).intersects(mark))
+	var clear := Rect2(mark.end + Vector2(5.0, 5.0), Vector2(20.0, 20.0))
+	_t.eq("one beside it stays where it is", BossSpot.over_mark(clear, mark), clear)
+	_hold(away, 0.5, 0.0)
+	_t.check("a guard ring takes no room from a plate", not _spot.mark_box().has_area())
 	for node in [_cam, _boss, _spot]:
 		node.free()
 	quit(_t.verdict())
