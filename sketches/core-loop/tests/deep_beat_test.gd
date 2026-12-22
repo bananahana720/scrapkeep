@@ -27,6 +27,9 @@ func _run() -> void:
 	_rests()
 	_stoplogs()
 	_owed()
+	_one_at_a_time()
+	_leaving_the_stage()
+	await _pause()
 	await _view()
 	quit(t.verdict())
 
@@ -133,8 +136,10 @@ class Seen:
 class Flow:
 	extends Node
 
+	var stage := true
+
 	func in_stage() -> bool:
-		return true
+		return stage
 
 
 class Ball:
@@ -224,6 +229,7 @@ func _roll_dam(run_seed: int, seen: bool, from: Vector3, velocity: Vector3, seco
 
 # The ball is at the second place from the start on, and the beat there waits for its rest and no longer.
 func _rests() -> void:
+	var whole_beat := DeepBeat.LEAD_S + DeepBeat.GAP_S + DeepBeat.LOOSE_S
 	var quiet: Dictionary = BeatRows.of("park_dam").filter(func(row): return row["id"] == "last_quiet")[0]
 	var lake := {"id": "black_lake", "at": Vector2(5, 167), "near_m": 45.0, "always": true, "rest_s": 6.0}
 	var sure := {"id": "sure", "at": Vector2(5, 167), "near_m": 45.0, "always": true}
@@ -237,8 +243,8 @@ func _rests() -> void:
 		t.check("%s: once, %d s after the beat before" % [row["id"], case[1]], beats.size() == 2 and beats[1][0] == row["id"]
 			and gap >= case[1] - 0.001 and gap < case[1] + 0.05, str(beats))
 		var after := _roll_dam(1, true, here, Vector3.ZERO, 5.0, [{"id": "opening", "after_s": 0.0, "always": true}, row])
-		t.check("%s does not wait for the opening beat" % row["id"], after.map(func(beat): return beat[0]) == ["opening", row["id"]]
-			and after[1][1] < 1.5, str(after))
+		t.check("%s waits only until the opening beat and its free second are over" % row["id"], after.map(func(beat): return beat[0]) == ["opening", row["id"]]
+			and after[1][1] - after[0][1] < whole_beat + 0.05, str(after))
 
 
 # Twenty runs, the ball at the stoplogs 20 s after the opening beat, for a player who has seen them freed and one who has not.
@@ -284,6 +290,176 @@ func _owed() -> void:
 	ctx.flow.free()
 	ctx.events.free()
 	watch.free()
+
+
+# What a listener does that books both blows ahead, as the sound does, on a clock that never stops.
+class Booker:
+	extends RefCounted
+
+	var booked := []
+	var told := []
+	var off := []
+	var dropped := []
+
+	func _init(beat: DeepBeat) -> void:
+		beat.falls.connect(func(row: Dictionary):
+			told.append(row["place"])
+			booked = [now() + row["first_s"], now() + row["second_s"]])
+		beat.struck.connect(func(blow: int, _row: Dictionary): off.append(absf(now() - booked[blow - 1]) if booked.size() == 2 else INF))
+		beat.dropped.connect(func(row: Dictionary):
+			dropped.append(row["place"])
+			booked = [])
+
+	func now() -> float:
+		return float(Engine.get_physics_frames()) / Engine.physics_ticks_per_second
+
+
+func _one_at_a_time() -> void:
+	var beat := DeepBeat.new()
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var second := []
+	var places := []
+	beat.struck.connect(func(blow: int, _row: Dictionary): second.append(beat.fall("from blow %d" % blow)))
+	beat.struck.connect(func(_blow: int, row: Dictionary): places.append(row["place"]))
+	beat.fall("here")
+	var both := 0
+	var loose := 0
+	for i in roundi(5.0 / tick):
+		if not beat.falling() and not beat.is_loose():
+			break
+		beat.step(tick)
+		both += int(beat.falling() and beat.is_loose())
+		if beat.is_loose() and not beat.fall("in the free second"):
+			loose += 1
+	t.check("no beat falls into another one's blows or free second", second == [false, false] and places == ["here", "here"] and both == 0
+		and absf(loose * tick - DeepBeat.LOOSE_S) < 0.05, "%s %s both %d loose %d" % [second, places, both, loose])
+	t.check("after it the next one may", beat.fall("next"))
+
+	var ctx := Ctx.new()
+	var watch := _watch(ctx)
+	watch.rows = [{"id": "row", "at": Vector2.ZERO, "near_m": 5.0, "always": true}]
+	ctx.player.at = Vector3(100, 0, 0)
+	ctx.deep_beat.fall("asked for by somebody")
+	for i in ceili((DeepBeat.LEAD_S + DeepBeat.GAP_S) / tick) + 1:
+		watch._physics_process(tick)
+	ctx.player.at = Vector3.ZERO
+	watch._physics_process(tick)
+	t.check("a place met in that second keeps its beat", watch.fallen.is_empty() and ctx.deep_beat.is_loose() and not ctx.deep_beat.falling())
+	for i in roundi(1.2 / tick):
+		watch._physics_process(tick)
+	t.eq("and gets it afterwards", watch.fallen.map(func(row): return row["id"]), ["row"])
+	_end(ctx, watch)
+
+
+# A stage that has begun, with no rows of its own, and a watch that steps only when told.
+func _watch(ctx: Ctx) -> BeatWatch:
+	var watch := BeatWatch.new()
+	root.add_child(watch)
+	watch.setup(ctx)
+	watch.set_physics_process(false)
+	ctx.events.stage_entered.emit(1, false)
+	watch.rows = []
+	return watch
+
+
+func _end(ctx: Ctx, watch: BeatWatch) -> void:
+	ctx.flow.free()
+	ctx.events.free()
+	watch.free()
+
+
+func _leaving_the_stage() -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	for state in ["boss", "dead", "title", "stage tried again"]:
+		for moment: Array in [["before the first blow", 0.05, 0], ["between the blows", 0.4, 1], ["in the free second", 1.2, 2]]:
+			var ctx := Ctx.new()
+			var watch := _watch(ctx)
+			var booker := Booker.new(ctx.deep_beat)
+			ctx.deep_beat.fall("here")
+			for i in roundi(moment[1] / tick):
+				watch._physics_process(tick)
+			var before := booker.off.size()
+			if state == "stage tried again":
+				ctx.events.stage_entered.emit(1, true)
+				watch.rows = []
+			else:
+				ctx.flow.stage = false
+				ctx.events.flow_changed.emit(state)
+			var ended := not ctx.deep_beat.falling() and not ctx.deep_beat.is_loose()
+			for i in roundi(2.0 / tick):
+				watch._physics_process(tick)
+			var what := "%s, %s" % [state, moment[0]]
+			t.check(what + ": the beat ends at once and no blow follows", before == moment[2] and booker.off.size() == before and ended,
+				"%d blows, then %d" % [before, booker.off.size()])
+			t.check(what + ": whoever booked it is told, once", booker.dropped == ["here"] and booker.booked.is_empty(), str(booker.dropped))
+			_end(ctx, watch)
+	_asked_for_outside()
+	_nothing_left()
+
+
+func _asked_for_outside() -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var ctx := Ctx.new()
+	var watch := _watch(ctx)
+	ctx.flow.stage = false
+	var asked := Booker.new(ctx.deep_beat)
+	ctx.deep_beat.fall("at a boss")
+	for i in roundi(1.0 / tick):
+		watch._physics_process(tick)
+	t.check("asked for outside a stage: taken back at once", asked.off.is_empty() and asked.dropped == ["at a boss"] and not ctx.deep_beat.falling())
+	_end(ctx, watch)
+
+
+func _nothing_left() -> void:
+	var beat := DeepBeat.new()
+	var idle := Booker.new(beat)
+	beat.drop()
+	beat.fall("here")
+	_times(beat, 90)
+	beat.drop()
+	t.check("nobody is told when nothing was left of it", idle.dropped.is_empty())
+
+
+# The game's own pause: the tree stops, the listener's clock does not.
+func _pause() -> void:
+	for moment: Array in [["before the first blow", 0.05, 0], ["between the blows", 0.4, 1]]:
+		var ctx := Ctx.new()
+		var watch := _watch(ctx)
+		watch.set_physics_process(true)
+		var booker := Booker.new(ctx.deep_beat)
+		await physics_frame
+		ctx.deep_beat.fall("here", Vector3.ONE)
+		await _frames(moment[1])
+		paused = true
+		var early := booker.off.size()
+		var silent := booker.booked.is_empty() and not ctx.deep_beat.falling()
+		await _frames(0.6)
+		t.check("paused %s: nothing stays booked over the pause, no blow falls in it" % moment[0], early == moment[2] and silent
+			and booker.off.size() == early, "%d blows, booked %s" % [booker.off.size(), booker.booked])
+		paused = false
+		await _frames(1.0)
+		t.check("paused %s: it falls anew afterwards, both blows where they were booked" % moment[0], booker.told == ["here", "here"]
+			and booker.off.size() == early + 2 and booker.off.max() < 2.5 / Engine.physics_ticks_per_second and ctx.deep_beat.is_loose(), "%s off %s" % [booker.told, booker.off])
+		_end(ctx, watch)
+	_left_in_the_pause()
+
+
+func _left_in_the_pause() -> void:
+	var ctx := Ctx.new()
+	var watch := _watch(ctx)
+	var booker := Booker.new(ctx.deep_beat)
+	ctx.deep_beat.fall("here")
+	paused = true
+	ctx.flow.stage = false
+	ctx.events.flow_changed.emit("title")
+	paused = false
+	t.check("left for the title out of the pause: it does not come back", booker.told == ["here"] and booker.dropped == ["here"] and not ctx.deep_beat.falling())
+	_end(ctx, watch)
+
+
+func _frames(seconds: float) -> void:
+	for i in roundi(seconds * Engine.physics_ticks_per_second):
+		await physics_frame
 
 
 func _view() -> void:

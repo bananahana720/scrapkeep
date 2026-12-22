@@ -33,9 +33,25 @@ func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "BeatWatch"
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	ctx.events.flow_changed.connect(_on_flow_changed)
 	ctx.events.warden_engaged.connect(func(_stage: int): _fight = true)
 	ctx.events.beacon_unsealed.connect(func(_stage: int): _fight = false)
 	ctx.deep_beat.freed.connect(_on_freed)
+
+
+func _notification(what: int) -> void:
+	if ctx == null:
+		return
+	if what == NOTIFICATION_PAUSED:
+		ctx.deep_beat.hold()
+	elif what == NOTIFICATION_UNPAUSED:
+		ctx.deep_beat.go_on()
+
+
+# No blow follows the player to a boss, the summary or the title.
+func _on_flow_changed(_state: String) -> void:
+	if not ctx.flow.in_stage():
+		ctx.deep_beat.drop()
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
@@ -64,11 +80,14 @@ static func roll(map_id: String, run_seed: int, stage: int, still_owed := Callab
 func _physics_process(delta: float) -> void:
 	if ctx == null:
 		return
+	if not ctx.flow.in_stage():
+		ctx.deep_beat.drop()
+		return
 	ctx.deep_beat.step(delta, Engine.time_scale)
-	if not ctx.flow.in_stage() or ctx.player == null or ctx.player.frozen():
+	if ctx.player == null or ctx.player.frozen():
 		return
 	clock_s += delta
-	if rows.is_empty() or _fight or ctx.deep_beat.falling():
+	if rows.is_empty() or _fight or ctx.deep_beat.falling() or ctx.deep_beat.is_loose():
 		return
 	var ball: Vector3 = ctx.player.shown_position()
 	var velocity: Vector3 = ctx.player.state.velocity
