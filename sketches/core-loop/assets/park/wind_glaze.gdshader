@@ -70,7 +70,7 @@ void fragment() {
 	// Weathered unbleached doped sailcloth tuned for full golden sun (never blows out to white!)
 	vec3 canvas = vec3(0.46, 0.41, 0.33) * (0.90 + 0.16 * cloth_var + weave);
 	canvas *= (0.92 + 0.12 * wave);
-	vec3 stripe_col = vec3(0.09, 0.25, 0.29);
+	vec3 stripe_col = vec3(0.17, 0.12, 0.07);
 	vec3 seam_col = vec3(0.24, 0.20, 0.15);
 	vec3 rope_col = vec3(0.36, 0.27, 0.16) * (0.76 + 0.38 * twist);
 	vec3 peg_col = vec3(0.11, 0.10, 0.10);

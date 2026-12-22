@@ -575,6 +575,10 @@ func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
 	match spec.kind:
 		"cable":
 			at = ground.call(spec.from.x, spec.from.z, 0)
+			if map.has_method("sky_below") and at.y < map.sky_below():
+				# A rope that hangs over the cloud has no ground for its machine.
+				RecipeProps.place_effect(self, map.title, "contraption", spec.id, spec.from)
+				return
 			width = 1.45
 			height = 1.8
 		"thermal":
