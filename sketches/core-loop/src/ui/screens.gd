@@ -65,7 +65,7 @@ const ENDING_HOLD := 1.0
 const PILOT_LINE := "Loose cannons, all of them. Pick one."
 const COMIC_PAGE_PATH := "res://src/ui/comic_page.gd"
 const COMIC_HEIGHT := 0.5
-const STAT_WORD_FONT := UiTokens.CAPTION
+const STAT_WORD_FONT := UiTokens.BODY
 const COMIC_MAX_HEIGHT := 540.0
 const COMIC_BODY_LINES := 3
 const COMIC_MIN_HEIGHT := 240.0
@@ -158,6 +158,7 @@ var _screen_busy_hooked := false
 var _hud_hooked := false
 var _run_moments_hooked := false
 var _ending: VBoxContainer
+var _home_after_ending := false
 var _ending_title: Label
 var _ending_body: Label
 var _ending_left := 0.0
@@ -809,14 +810,19 @@ func _on_flow_changed(state: String) -> void:
 				_show_tip(game.flow.death_tip)
 			_show_chase()
 			_summary_stats()
-			_show_results_pilot()
-			_action("again", "key_n", "New run")
-			_action("class", "key_c", "Choose pilot")
-			if not game.run.companion.is_empty():
-				_action("companion", "key_m", "Companion")
-			_action("camp", "key_k", "Camp")
-			if ending:
-				_open_ending()
+			if not game.flow.supper_due:
+				_show_results_pilot()
+			if game.flow.supper_due:
+				# The won run ends on people, so its numbers lead on to supper and nowhere else.
+				_action("supper", "key_enter", "To supper")
+			else:
+				_action("again", "key_n", "New run")
+				_action("class", "key_c", "Choose pilot")
+				if not game.run.companion.is_empty():
+					_action("companion", "key_m", "Companion")
+				_action("camp", "key_k", "Camp")
+				if ending:
+					_open_ending()
 	_veil_wait = game.flow.victory_veil if state == "victory" and "victory_veil" in game.flow else 0.0
 	_still_wait = state in END_STATES and game.run_moments != null and game.run_moments.still_pending()
 	if _veil_wait > 0.0 or _still_wait or state not in MENU_STATES:
@@ -1093,7 +1099,14 @@ func toggle_camp() -> void:
 	if game.has_method("gameplay_ready") and not game.gameplay_ready():
 		game.request_play("camp")
 		return
+	if game.has_method("wait_for_camp") and game.wait_for_camp():
+		return
 	_begin_walk()
+
+
+# The page over Camp takes a while to make, so Camp has it made while it goes up.
+func prepare_camp_page() -> void:
+	_ensure_camp()
 
 
 func _begin_walk() -> void:
@@ -1553,6 +1566,14 @@ func start_ending_sequence() -> void:
 	ending_sequence.start(game, game.flow.lap_stats)
 
 
+# The supper that closes a won run. When it ends the player is back at the title.
+func start_supper() -> void:
+	_home_after_ending = true
+	start_ending_sequence()
+	if not is_instance_valid(ending_sequence):
+		_close_ending()
+
+
 func start_ending_prelude() -> void:
 	if is_instance_valid(ending_sequence):
 		return
@@ -1582,7 +1603,8 @@ func _open_ending() -> void:
 	var ending_lines := PackedStringArray()
 	for row in Worlds.ROWS:
 		ending_lines.append_array(PackedStringArray(row.get("ending_log", [])))
-	ending_lines.append_array(PackedStringArray(Worlds.ENDING["close"]))
+	var home: Array = _ending_sequence_script().call("home_pilots", game)
+	ending_lines.append_array(PackedStringArray(Worlds.ending_close(home)))
 	_ending_body.text = "\n".join(ending_lines) + "\n\n" + String(Worlds.ENDING["sign"])
 	_ending.visible = true
 	_ending_left = ENDING_HOLD
@@ -1604,6 +1626,10 @@ func _close_ending() -> void:
 	_stats.visible = true
 	_comic_row.visible = true
 	_actions.visible = true
+	if _home_after_ending:
+		_home_after_ending = false
+		game.flow.show_title()
+		return
 	game.arm_summary_latch()
 	_fade(true)
 	_update_enabled()
@@ -2079,10 +2105,10 @@ func _stat_cell(chip: Array) -> VBoxContainer:
 	icon.modulate = icons.call("tint", chip[0], Palette.SAND)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size = Vector2(30.0, 30.0)
+	icon.custom_minimum_size = Vector2(36.0, 36.0)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(icon)
-	var value := _label(UiTokens.LABEL)
+	var value := _label(UiTokens.HEADING)
 	value.add_theme_font_override("font", UiFonts.mono())
 	value.text = chip[1]
 	row.add_child(value)

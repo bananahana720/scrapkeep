@@ -6,6 +6,7 @@ const MAX_SHORT_SECONDS := 2.5
 const PANEL_STEP := 0.6
 const LAND := 0.84
 const LAND_SHORT := 0.58
+const GLOVE_OUT := 4.2
 const COLLAPSE := {"full": [{"kind": "collapse", "seconds": LAND}], "short": [{"kind": "collapse", "seconds": LAND_SHORT}]}
 const LINE_WORD_CAP := 14
 const SLOTS := ["ticket", "left_top", "left_low", "column", "centre"]
@@ -32,10 +33,10 @@ const ROWS := {
 		]},
 	"flume_warden_reveal": {"priority": 2,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Slag lane: jump it"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Hook the yellow ring"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Slag lane: jump it"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Hook the yellow ring"]},
 		]},
 	"bowl_handoff": {"priority": 1,
 		"full": [
@@ -84,10 +85,10 @@ const ROWS := {
 			"short": [{"kind": "glance", "anchor": "scooter", "at": 0.6, "seconds": 1.2}]},
 		"full": [{"kind": "speed_lines", "at": 0.0, "for": 1.0}],
 		"short": [{"kind": "speed_lines", "at": 0.0, "for": 0.8}]},
-	"brindle_rout": {"priority": 3, "on": "rout", "boss": "brindle", "settle": 0.64, "quiet": 0.48,
+	"brindle_rout": {"priority": 3, "on": "rout", "boss": "brindle", "settle": 0.56, "quiet": 0.48,
 		"world": COLLAPSE,
-		"full": [{"kind": "stamp", "at": LAND, "for": 0.92, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}],
-		"short": [{"kind": "stamp", "at": LAND_SHORT, "for": 0.68, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
+		"full": [{"kind": "stamp", "at": LAND + 0.55, "for": 0.55, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}],
+		"short": [{"kind": "stamp", "at": LAND_SHORT + 0.55, "for": 0.55, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 	"cannon_sign_on": {"pilot": "cannon", "priority": 3, "on": "sign_on", "boss": "mind", "earned": "mind_quieted",
 		"full": [
 			{"kind": "stamp", "at": 0.0, "for": 2.0, "text": "BACK IN SERVICE", "colour": "ARC"},
@@ -120,10 +121,10 @@ const ROWS := {
 		]},
 	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Guard rack: bowl through"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Guard rack: bowl through"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [
@@ -221,42 +222,14 @@ const ROWS := {
 		"short": [
 			{"kind": "stamp", "at": 0.0, "for": 1.2, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 		]},
-	"mind_arrival": {"priority": 3, "on": "arrival", "boss": "mind",
-		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.9}],
-			"short": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}]},
+	# The ball is the player's until the row ends. Nothing is written until the last glove is held out.
+	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 0.3, "hold_cap": 3.6, "play_out": true,
 		"full": [
-			{"kind": "speed_lines", "at": 0.0, "for": 0.9, "colour": "ANCIENT"},
-			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "accent": "ANCIENT", "card": ["THE MIND", "The Foreman · Crown Works", "Likes", "you"]},
+			{"kind": "stamp", "at": GLOVE_OUT, "for": 1.4, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"},
+			{"kind": "caption", "at": GLOVE_OUT, "for": 1.4, "slot": "left_low",
+				"text": ["Foreman: \"Humbled to announce I'm crew.\"", "Foreman: \"Humbled to announce my demotion.\""]},
 		],
-		"short": [
-			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "accent": "ANCIENT", "card": ["THE MIND", "On schedule", "Likes", "you"]},
-		]},
-	"mind_phase_2": {"priority": 3, "on": "phase", "boss": "mind", "phases": [2],
-		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}], "short": [{"kind": "glance", "anchor": "warden", "seconds": 0.6}]},
-		"full": [
-			{"kind": "caption", "at": 0.0, "for": 1.6, "slot": "left_low",
-				"text": ["Finger 04 clocks out. The Foreman adjusts the forecast.", "It learned your favourite turn. Polite of it.", "Foreman: \"Pivot noted. Realigning the deck.\""]},
-		],
-		"short": [
-			{"kind": "caption", "at": 0.0, "for": 1.2, "slot": "left_low",
-				"text": ["Finger 04 clocks out. The Foreman adjusts the forecast.", "It learned your favourite turn. Polite of it.", "Foreman: \"Pivot noted. Realigning the deck.\""]},
-		]},
-	"mind_phase_3": {"priority": 3, "on": "phase", "boss": "mind", "phases": [3],
-		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}], "short": [{"kind": "glance", "anchor": "warden", "seconds": 0.6}]},
-		"full": [
-			{"kind": "caption", "at": 0.0, "for": 1.6, "slot": "left_low",
-				"text": ["Key change. Even the Foreman heard the band lift.", "One finger left on the glove. No action required.", "Foreman: \"Scaling output. Thank you for your patience.\""]},
-		],
-		"short": [
-			{"kind": "caption", "at": 0.0, "for": 1.2, "slot": "left_low",
-				"text": ["Key change. Even the Foreman heard the band lift.", "One finger left on the glove. No action required.", "Foreman: \"Scaling output. Thank you for your patience.\""]},
-		]},
-	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 0.64, "quiet": 0.48,
-		"world": COLLAPSE, "fall": {"twist": -0.65, "tilt": 1.42, "travel": 4.8, "lift": 1.35, "sink": 0.12},
-		"full": [
-			{"kind": "stamp", "at": LAND, "for": 0.92, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"},
-		],
-		"short": [{"kind": "stamp", "at": LAND_SHORT, "for": 0.68, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
+		"short": [{"kind": "stamp", "at": GLOVE_OUT, "for": 1.4, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 }
 
 
@@ -281,6 +254,18 @@ static func length(id: String, short: bool) -> float:
 	for piece in pieces(id, short):
 		end = maxf(end, float(piece.at) + float(piece["for"]))
 	return end + float(row(id).get("settle", 0.0))
+
+
+# Seconds a row's words are up. A play_out row leaves the ball to the player, so its short form is
+# held to this and not to its length.
+static func short_hold(id: String) -> float:
+	var span := length(id, true)
+	if not row(id).get("play_out", false):
+		return span
+	var first := span
+	for piece in pieces(id, true):
+		first = minf(first, float(piece.at))
+	return span - first
 
 
 static func pick(value, run_seed: int, salt: String):

@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
+#include "res://assets/shaders/far_depth.gdshaderinc"
+
 uniform sampler2D erosion : filter_linear_mipmap, repeat_enable;
 uniform vec4 shade : source_color;
 uniform vec4 light_side : source_color;
@@ -37,12 +39,8 @@ void vertex() {
 	float radius = spread * (0.74 + 0.43 * UV2.y);
 	vec4 eye = MODELVIEW_MATRIX * vec4(centre, 1.0);
 	eye.xy += VERTEX.xz * 2.0 * radius * length(MODEL_MATRIX[0].xyz);
-	POSITION = PROJECTION_MATRIX * eye;
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	POSITION.z = POSITION.w * 0.999999;
-#else
-	POSITION.z = 0.0;
-#endif
+	// True depth, so the land behind it stays behind it.
+	POSITION = far_place(eye, PROJECTION_MATRIX);
 	light_dir = mat3(VIEW_MATRIX) * to_sun;
 	offset = vec2(seed + sin(h * 6.0 + seed) * 0.09, UV2.y - h * 0.43);
 	warmth = 1.0 - smoothstep(0.02, mix(0.26, 0.105 + 0.05 * pressure, heat), h);

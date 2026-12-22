@@ -1,0 +1,628 @@
+{
+ "assets": [
+  {
+   "id": "w2_stone_a",
+   "path": "res://assets/models/rubble/w2_stone_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_boulder_05, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Small loose rockfall stone filling size gap for set_dressing, textureless world_rock_loose, COLOR_0 only."
+   }
+  },
+  {
+   "id": "w2_stone_a_lod1",
+   "path": "res://assets/models/rubble/w2_stone_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_boulder_05, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Small loose rockfall stone filling size gap for set_dressing, textureless world_rock_loose, COLOR_0 only."
+   }
+  },
+  {
+   "id": "w2_stone_a_lod2",
+   "path": "res://assets/models/rubble/w2_stone_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_boulder_05, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Small loose rockfall stone filling size gap for set_dressing, textureless world_rock_loose, COLOR_0 only."
+   }
+  },
+  {
+   "id": "w2_stone_b",
+   "path": "res://assets/models/rubble/w2_stone_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_boulder_05, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Small loose rockfall stone filling size gap for set_dressing, textureless world_rock_loose, COLOR_0 only."
+   }
+  },
+  {
+   "id": "w2_stone_b_lod1",
+   "path": "res://assets/models/rubble/w2_stone_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_boulder_05, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Small loose rockfall stone filling size gap for set_dressing, textureless world_rock_loose, COLOR_0 only."
+   }
+  },
+  {
+   "id": "w2_stone_b_lod2",
+   "path": "res://assets/models/rubble/w2_stone_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_boulder_05, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Small loose rockfall stone filling size gap for set_dressing, textureless world_rock_loose, COLOR_0 only."
+   }
+  },
+  {
+   "id": "w3_stone_a",
+   "path": "res://assets/models/rubble/w3_stone_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_boulder_05, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Small loose rockfall stone filling size gap for set_dressing, textureless world_rock_loose, COLOR_0 only."
+   }
+  },
+  {
+   "id": "w3_stone_a_lod1",
+   "path": "res://assets/models/rubble/w3_stone_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_boulder_05, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Small loose rockfall stone filling size gap for set_dressing, textureless world_rock_loose, COLOR_0 only."
+   }
+  },
+  {
+   "id": "w3_stone_a_lod2",
+   "path": "res://assets/models/rubble/w3_stone_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_boulder_05, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Small loose rockfall stone filling size gap for set_dressing, textureless world_rock_loose, COLOR_0 only."
+   }
+  },
+  {
+   "id": "w3_stone_b",
+   "path": "res://assets/models/rubble/w3_stone_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_boulder_05, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Small loose rockfall stone filling size gap for set_dressing, textureless world_rock_loose, COLOR_0 only."
+   }
+  },
+  {
+   "id": "w3_stone_b_lod1",
+   "path": "res://assets/models/rubble/w3_stone_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_boulder_05, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Small loose rockfall stone filling size gap for set_dressing, textureless world_rock_loose, COLOR_0 only."
+   }
+  },
+  {
+   "id": "w3_stone_b_lod2",
+   "path": "res://assets/models/rubble/w3_stone_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "Poly Haven CC0 scans: rock_07, rock_09, namaqualand_boulder_05, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Small loose rockfall stone filling size gap for set_dressing, textureless world_rock_loose, COLOR_0 only."
+   }
+  },
+  {
+   "id": "w1_scrap_angle",
+   "path": "res://assets/models/litter/w1_scrap_angle.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w1_scrap_angle_lod1",
+   "path": "res://assets/models/litter/w1_scrap_angle_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w1_scrap_angle_lod2",
+   "path": "res://assets/models/litter/w1_scrap_angle_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w1_scrap_pipe",
+   "path": "res://assets/models/litter/w1_scrap_pipe.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w1_scrap_pipe_lod1",
+   "path": "res://assets/models/litter/w1_scrap_pipe_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w1_scrap_pipe_lod2",
+   "path": "res://assets/models/litter/w1_scrap_pipe_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w1_scrap_plate",
+   "path": "res://assets/models/litter/w1_scrap_plate.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w1_scrap_plate_lod1",
+   "path": "res://assets/models/litter/w1_scrap_plate_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w1_scrap_plate_lod2",
+   "path": "res://assets/models/litter/w1_scrap_plate_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w1_scrap_rebar_slab",
+   "path": "res://assets/models/litter/w1_scrap_rebar_slab.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w1_scrap_rebar_slab_lod1",
+   "path": "res://assets/models/litter/w1_scrap_rebar_slab_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w1_scrap_rebar_slab_lod2",
+   "path": "res://assets/models/litter/w1_scrap_rebar_slab_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w2_scrap_chain",
+   "path": "res://assets/models/litter/w2_scrap_chain.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w2_scrap_chain_lod1",
+   "path": "res://assets/models/litter/w2_scrap_chain_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w2_scrap_chain_lod2",
+   "path": "res://assets/models/litter/w2_scrap_chain_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w2_scrap_lamp",
+   "path": "res://assets/models/litter/w2_scrap_lamp.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w2_scrap_lamp_lod1",
+   "path": "res://assets/models/litter/w2_scrap_lamp_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w2_scrap_lamp_lod2",
+   "path": "res://assets/models/litter/w2_scrap_lamp_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w2_scrap_timber",
+   "path": "res://assets/models/litter/w2_scrap_timber.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w2_scrap_timber_lod1",
+   "path": "res://assets/models/litter/w2_scrap_timber_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w2_scrap_timber_lod2",
+   "path": "res://assets/models/litter/w2_scrap_timber_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w2_scrap_wedge",
+   "path": "res://assets/models/litter/w2_scrap_wedge.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w2_scrap_wedge_lod1",
+   "path": "res://assets/models/litter/w2_scrap_wedge_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w2_scrap_wedge_lod2",
+   "path": "res://assets/models/litter/w2_scrap_wedge_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w3_scrap_block",
+   "path": "res://assets/models/litter/w3_scrap_block.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w3_scrap_block_lod1",
+   "path": "res://assets/models/litter/w3_scrap_block_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w3_scrap_block_lod2",
+   "path": "res://assets/models/litter/w3_scrap_block_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w3_scrap_canvas",
+   "path": "res://assets/models/litter/w3_scrap_canvas.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w3_scrap_canvas_lod1",
+   "path": "res://assets/models/litter/w3_scrap_canvas_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w3_scrap_canvas_lod2",
+   "path": "res://assets/models/litter/w3_scrap_canvas_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w3_scrap_rope",
+   "path": "res://assets/models/litter/w3_scrap_rope.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w3_scrap_rope_lod1",
+   "path": "res://assets/models/litter/w3_scrap_rope_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w3_scrap_rope_lod2",
+   "path": "res://assets/models/litter/w3_scrap_rope_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w3_scrap_spar",
+   "path": "res://assets/models/litter/w3_scrap_spar.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w3_scrap_spar_lod1",
+   "path": "res://assets/models/litter/w3_scrap_spar_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  },
+  {
+   "id": "w3_scrap_spar_lod2",
+   "path": "res://assets/models/litter/w3_scrap_spar_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "set_dressing.gd (PBR tile binding)",
+   "provenance": {
+    "recipe": "tools/blender/litter/build_litter_scrap.py",
+    "source": "authored procedural (CC0 project source; textures from existing assets/textures/pbr/)",
+    "licence": "CC0 1.0 Universal",
+    "note": "Per-world scrap litter with real thickness and metre-scale UV0, placed only near worked sites."
+   }
+  }
+ ]
+}

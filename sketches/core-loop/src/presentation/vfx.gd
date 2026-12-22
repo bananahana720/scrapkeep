@@ -2282,7 +2282,7 @@ func _draw_pips(delta: float) -> void:
 			centre + Vector3(cos(angle) * orbit_r, bob, sin(angle) * orbit_r))
 
 
-func edge_flash(direction: Vector2, color: Color, strength: float, seconds: float, band := EdgeFlash.BAND) -> void:
+func edge_flash(direction: Vector2, color: Color, strength: float, seconds: float, band := EdgeFlash.BAND, notch := 1.0) -> void:
 	if edge != null:
-		edge.flash(direction, color, strength, seconds, band)
+		edge.flash(direction, color, strength, seconds, band, notch)
 	spawned["edge_flash"] = spawned.get("edge_flash", 0) + 1

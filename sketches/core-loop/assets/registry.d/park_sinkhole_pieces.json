@@ -359,6 +359,258 @@
     "recipe": "tools/blender/park/sinkhole_slabs.py",
     "notes": "Sinkhole authored pass (2026-10-17): the miners' haulage rail bed (box W 16 L 4): sleepers and two copper rails. Its -col is exactly the greybox solid it replaces (park_recipes.gd place_greybox). Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
    }
+  },
+  {
+   "id": "lava_wash_v1",
+   "path": "res://assets/models/park/lava_wash_v1.glb",
+   "class": "landform",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (chosen deterministically by row position)",
+   "provenance": {
+    "recipe": "tools/blender/park/sinkhole_tubes.py",
+    "notes": "Natural lava tube wash variant: continuous glass skin bank with tide lines and shingled crust levee. Seeded variant 1; -col is two blocks buried 6 m under the floor ends. Procedural, no external mesh or texture."
+   }
+  },
+  {
+   "id": "lava_wash_v2",
+   "path": "res://assets/models/park/lava_wash_v2.glb",
+   "class": "landform",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (chosen deterministically by row position)",
+   "provenance": {
+    "recipe": "tools/blender/park/sinkhole_tubes.py",
+    "notes": "Natural lava tube wash variant: continuous glass skin bank with tide lines and shingled crust levee. Seeded variant 2; -col is two blocks buried 6 m under the floor ends. Procedural, no external mesh or texture."
+   }
+  },
+  {
+   "id": "lava_wash_v3",
+   "path": "res://assets/models/park/lava_wash_v3.glb",
+   "class": "landform",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (chosen deterministically by row position)",
+   "provenance": {
+    "recipe": "tools/blender/park/sinkhole_tubes.py",
+    "notes": "Natural lava tube wash variant: continuous glass skin bank with tide lines and shingled crust levee. Seeded variant 3; -col is two blocks buried 6 m under the floor ends. Procedural, no external mesh or texture."
+   }
+  },
+  {
+   "id": "gallery_wash_v1",
+   "path": "res://assets/models/park/gallery_wash_v1.glb",
+   "class": "landform",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (chosen deterministically by row position)",
+   "provenance": {
+    "recipe": "tools/blender/park/sinkhole_tubes.py",
+    "notes": "Flooded gallery wash variant: glass skin bank with mineral tide lines and shingled crust levee. Seeded variant 1; -col is two blocks buried 6 m under the floor ends. Procedural, no external mesh or texture."
+   }
+  },
+  {
+   "id": "gallery_wash_v2",
+   "path": "res://assets/models/park/gallery_wash_v2.glb",
+   "class": "landform",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (chosen deterministically by row position)",
+   "provenance": {
+    "recipe": "tools/blender/park/sinkhole_tubes.py",
+    "notes": "Flooded gallery wash variant: glass skin bank with mineral tide lines and shingled crust levee. Seeded variant 2; -col is two blocks buried 6 m under the floor ends. Procedural, no external mesh or texture."
+   }
+  },
+  {
+   "id": "gallery_wash_v3",
+   "path": "res://assets/models/park/gallery_wash_v3.glb",
+   "class": "landform",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (chosen deterministically by row position)",
+   "provenance": {
+    "recipe": "tools/blender/park/sinkhole_tubes.py",
+    "notes": "Flooded gallery wash variant: glass skin bank with mineral tide lines and shingled crust levee. Seeded variant 3; -col is two blocks buried 6 m under the floor ends. Procedural, no external mesh or texture."
+   }
+  },
+  {
+   "id": "drift_wash_v1",
+   "path": "res://assets/models/park/drift_wash_v1.glb",
+   "class": "landform",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (chosen deterministically by row position)",
+   "provenance": {
+    "recipe": "tools/blender/park/sinkhole_tubes.py",
+    "notes": "Miners' drift wash variant: pick-marked basalt bank with timber sets and low rock shoulder. Seeded variant 1; -col is two blocks buried 6 m under the floor ends. Procedural, no external mesh or texture."
+   }
+  },
+  {
+   "id": "drift_wash_v2",
+   "path": "res://assets/models/park/drift_wash_v2.glb",
+   "class": "landform",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (chosen deterministically by row position)",
+   "provenance": {
+    "recipe": "tools/blender/park/sinkhole_tubes.py",
+    "notes": "Miners' drift wash variant: pick-marked basalt bank with timber sets and low rock shoulder. Seeded variant 2; -col is two blocks buried 6 m under the floor ends. Procedural, no external mesh or texture."
+   }
+  },
+  {
+   "id": "drift_wash_v3",
+   "path": "res://assets/models/park/drift_wash_v3.glb",
+   "class": "landform",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (chosen deterministically by row position)",
+   "provenance": {
+    "recipe": "tools/blender/park/sinkhole_tubes.py",
+    "notes": "Miners' drift wash variant: pick-marked basalt bank with timber sets and low rock shoulder. Seeded variant 3; -col is two blocks buried 6 m under the floor ends. Procedural, no external mesh or texture."
+   }
+  },
+  {
+   "id": "sk_columns_wall_a",
+   "path": "res://assets/models/park/sk_columns_wall_a.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (_place_malpais_basalt via WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_columns.py",
+    "notes": "Packed 5- to 7-sided columnar basalt wall (16 m x 14 m), staggered cross-joints, stepped top. Procedural Voronoi packing, COLOR_0 mask only, world_rock/world_rock_loose slot."
+   }
+  },
+  {
+   "id": "sk_columns_wall_b",
+   "path": "res://assets/models/park/sk_columns_wall_b.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (_place_malpais_basalt via WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_columns.py",
+    "notes": "Packed 5- to 7-sided columnar basalt wall (21 m x 17 m), staggered cross-joints, stepped top. Procedural Voronoi packing, COLOR_0 mask only, world_rock/world_rock_loose slot."
+   }
+  },
+  {
+   "id": "sk_columns_wall_c",
+   "path": "res://assets/models/park/sk_columns_wall_c.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (_place_malpais_basalt via WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_columns.py",
+    "notes": "Packed 5- to 7-sided columnar basalt wall (15 m x 11 m), staggered cross-joints, stepped top. Procedural Voronoi packing, COLOR_0 mask only, world_rock/world_rock_loose slot."
+   }
+  },
+  {
+   "id": "sk_columns_corner_a",
+   "path": "res://assets/models/park/sk_columns_corner_a.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (_place_malpais_basalt via WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_columns.py",
+    "notes": "Packed columnar basalt corner buttress (14 m x 14 m x 16 m), staggered cross-joints. Procedural Voronoi packing, COLOR_0 mask only, world_rock/world_rock_loose slot."
+   }
+  },
+  {
+   "id": "sk_columns_end_a",
+   "path": "res://assets/models/park/sk_columns_end_a.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (_place_malpais_basalt via WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_columns.py",
+    "notes": "Stepped end stair of packed basalt columns (13 m x 12 m), tapering down to the floor. Procedural Voronoi packing, COLOR_0 mask only, world_rock/world_rock_loose slot."
+   }
+  },
+  {
+   "id": "sk_columns_end_b",
+   "path": "res://assets/models/park/sk_columns_end_b.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (_place_malpais_basalt via WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_columns.py",
+    "notes": "Stepped end stair of packed basalt columns (15 m x 12 m), tapering down to the floor. Procedural Voronoi packing, COLOR_0 mask only, world_rock/world_rock_loose slot."
+   }
+  },
+  {
+   "id": "sk_columns_fallen_a",
+   "path": "res://assets/models/park/sk_columns_fallen_a.glb",
+   "class": "prop",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (_place_malpais_basalt via WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_columns.py",
+    "notes": "Cluster of fallen basalt column prisms lying at the foot of standing walls. Procedural Voronoi packing, COLOR_0 mask only, world_rock/world_rock_loose slot."
+   }
+  },
+  {
+   "id": "sk_columns_fallen_b",
+   "path": "res://assets/models/park/sk_columns_fallen_b.glb",
+   "class": "prop",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (_place_malpais_basalt via WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_columns.py",
+    "notes": "Cluster of fallen basalt column prisms lying at the foot of standing walls. Procedural Voronoi packing, COLOR_0 mask only, world_rock/world_rock_loose slot."
+   }
+  },
+  {
+   "id": "sk_columns_fallen_c",
+   "path": "res://assets/models/park/sk_columns_fallen_c.glb",
+   "class": "prop",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (_place_malpais_basalt via WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_columns.py",
+    "notes": "Cluster of fallen basalt column prisms lying at the foot of standing walls. Procedural Voronoi packing, COLOR_0 mask only, world_rock/world_rock_loose slot."
+   }
+  },
+  {
+   "id": "sk_columns_hang_a",
+   "path": "res://assets/models/park/sk_columns_hang_a.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (_place_malpais_basalt via WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_columns.py",
+    "notes": "Packed hanging basalt column cluster grown from cavern ceiling. Procedural Voronoi packing, COLOR_0 mask only, world_rock/world_rock_loose slot."
+   }
+  },
+  {
+   "id": "sk_columns_hang_b",
+   "path": "res://assets/models/park/sk_columns_hang_b.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (_place_malpais_basalt via WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_columns.py",
+    "notes": "Packed hanging basalt column cluster grown from cavern ceiling. Procedural Voronoi packing, COLOR_0 mask only, world_rock/world_rock_loose slot."
+   }
+  },
+  {
+   "id": "sk_columns_hang_c",
+   "path": "res://assets/models/park/sk_columns_hang_c.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (_place_malpais_basalt via WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_columns.py",
+    "notes": "Packed hanging basalt column cluster grown from cavern ceiling. Procedural Voronoi packing, COLOR_0 mask only, world_rock/world_rock_loose slot."
+   }
   }
  ]
 }

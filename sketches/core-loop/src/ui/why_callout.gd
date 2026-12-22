@@ -20,8 +20,6 @@ const NAME_USES := 1
 const SLOT := "why:card"
 const CALM_SECONDS := 3.0
 const SIZE := Vector2(176.0, 62.0)
-# After a run's first telling, a combination is only its symbol, at the part.
-const SYMBOL_SIZE := Vector2(30.0, 30.0)
 const RETICLE_CLEAR := 70.0
 const BESIDE := 34.0
 const GAP := 8.0
@@ -37,7 +35,6 @@ var ball_box := Callable()
 var _pieces: Array = []
 var _since := {}
 var _calm_left := 0.0
-var _told := {}
 
 
 static func callout_icons(id: String, held: Array) -> Array:
@@ -92,12 +89,6 @@ func setup(game_ref, profile_ref) -> void:
 		game.build.field_rig.reacted.connect(_on_reaction)
 	game.events.player_hit.connect(func(_amount: float, _source: String): _calm_left = CALM_SECONDS)
 	game.events.stage_entered.connect(func(_stage: int, _retry: bool): clear())
-	game.events.run_started.connect(func(_class_id: String): forget_told())
-
-
-# A new run tells each combination once again.
-func forget_told() -> void:
-	_told.clear()
 
 
 func callouts() -> Array:
@@ -119,12 +110,12 @@ func _busy():
 
 
 # One card at a time, under everything else: a trick that cannot be shown now is taught next time.
-func _may_teach(key: String, symbol := false) -> bool:
-	if not _pieces.is_empty() or not symbol and profile != null and profile.uses(key) >= NAME_USES:
+func _may_teach(key: String) -> bool:
+	if not _pieces.is_empty() or profile != null and profile.uses(key) >= NAME_USES:
 		return false
 	if _busy() != null and not _busy().claim_note(SLOT):
 		return false
-	if not symbol and profile != null:
+	if profile != null:
 		profile.add_use(key)
 	return true
 
@@ -191,7 +182,7 @@ func _on_fired(id: String, target: Node3D, at: Vector3) -> void:
 	if row.is_empty():
 		return
 	var pair := _partners(id, game.run.parts)
-	if pair.is_empty() or not _may_teach(USE_PREFIX + id, _told.has(id)):
+	if pair.is_empty() or not _may_teach(USE_PREFIX + id):
 		return
 	_since[id] = 0.0
 	var piece := Piece.new()
@@ -201,17 +192,11 @@ func _on_fired(id: String, target: Node3D, at: Vector3) -> void:
 	piece.part_icons = pair.map(Parts.icon_of)
 	piece.marks = pair.map(EquipmentMarks.for_id)
 	piece.result = EquipmentMarks.for_id(id)
-	piece.symbol = _told.has(id)
-	_told[id] = true
-	if not piece.symbol:
-		piece.label = Synergies.row(id).name
-	piece.size = SYMBOL_SIZE if piece.symbol else SIZE
-	piece.custom_minimum_size = piece.size
+	piece.label = Synergies.row(id).name
+	piece.size = SIZE
+	piece.custom_minimum_size = SIZE
 	add_child(piece)
-	if piece.symbol:
-		_place_at_part(piece, pair[0])
-	else:
-		_place(piece, target, at)
+	_place(piece, target, at)
 	_pieces.append(piece)
 
 
@@ -279,17 +264,6 @@ func _place(piece: Piece, target: Node3D, at: Vector3) -> void:
 	piece.position = place(anchor, piece.size, screen, blocked, clear)
 
 
-func _place_at_part(piece: Piece, part_id: String) -> void:
-	var part: Node3D = game.player.find_child("Part_" + part_id, true, false)
-	var at: Vector3 = part.global_position if part != null else game.player.shown_position() + Vector3.UP
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var screen := get_viewport_rect().size if is_inside_tree() else Vector2(1600.0, 900.0)
-	var spot := screen * 0.5
-	if cam != null and not cam.is_position_behind(at):
-		spot = cam.unproject_position(at)
-	piece.position = (spot - piece.size * 0.5).round()
-
-
 class Piece extends Control:
 	var id := ""
 	var shape := ""
@@ -298,7 +272,6 @@ class Piece extends Control:
 	var marks: Array = []
 	var result: Texture2D
 	var label := ""
-	var symbol := false
 	var age := 0.0
 
 	func _init() -> void:
@@ -315,11 +288,6 @@ class Piece extends Control:
 		var fill := UiTokens.hand_fill(UiTokens.Hand.KEEPER)
 		var ink := UiTokens.lift_contrast(color, fill)
 		var text := UiTokens.lift_contrast(color.lightened(0.35), fill)
-		if symbol:
-			var middle := size * 0.5
-			draw_circle(middle, middle.x, Color(fill, 0.8))
-			draw_texture_rect(result if result != null else Icons.shape(shape), Rect2(Vector2.ZERO, size).grow(-4.0), false, ink)
-			return
 		UiDraw.pill(self, Rect2(Vector2.ZERO, SIZE).grow(-1.5), fill, ink)
 		var pop := 0.0 if UiTokens.reduced_motion else sin(minf(age / SNAP_S, 1.0) * PI)
 		if result != null and marks.size() == 2 and not marks.has(null):

@@ -169,7 +169,10 @@ func _first_run() -> void:
 	_t.check("23b the fall holds the crest without a word over the catch", flow.state_name() == "victory" and player.id == "brindle_rout" and player.live_kinds().is_empty() and player.reading("brindle_rout"),
 		"%s %s %s" % [flow.state_name(), player.id, player.live_kinds()])
 	player.advance(Rows.LAND - 0.1 + DT)
-	_t.check("23c the stamp calls the landing", player.live_kinds() == ["stamp"] and player.reading("brindle_rout"), str(player.live_kinds()))
+	_t.check("23c the stamp and gate cards leave the skid clear", player.live_kinds().is_empty()
+		and boss.arena.get_node_or_null("BrindleCobaltGates") == null)
+	player.advance(0.55)
+	_t.check("23d the stamp waits until the skid ends", player.live_kinds() == ["stamp"] and player.reading("brindle_rout"), str(player.live_kinds()))
 	var prop = boss.arena.find_child("RoutScooter", true, false) if boss.arena != null else null
 	_t.check("24 the wreck stays in the bowl", prop != null, "")
 	screens._step_veil_wait(flow.victory_veil + 0.01)

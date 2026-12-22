@@ -288,8 +288,45 @@ def buttress(rock, rng, root, foot, width, beds):
     salt(rock, rng, base, beds[-1])
 
 
+def _hanging_column_cluster(rock, rng, cap_pt, drop_len, width, beds):
+    """Tightly packed hanging 5- and 6-sided basalt columns grown down from the ceiling vault."""
+    # Build concentric rings of tightly packed prismatic shafts, tall in center, stepped shorter outward.
+    hex_dx = width * 0.24
+    hex_dz = hex_dx * 0.8660254
+    slots = []
+    for iz in range(-2, 3):
+        off = hex_dx * 0.5 if (iz % 2) else 0.0
+        for ix in range(-2, 3):
+            ox = ix * hex_dx + off
+            oz = iz * hex_dz
+            dist = hypot(ox, oz) / max(0.5, width * 0.56)
+            if dist <= 1.02:
+                slots.append((ox, oz, dist))
+    for ox, oz, dist in slots:
+        sides = 5 if rng.random() < 0.28 else 6
+        rad = hex_dx * rng.uniform(0.52, 0.59)
+        ang0 = rng.uniform(0.0, tau)
+        col_drop = drop_len * max(0.14, (max(0.0, 1.0 - dist * dist) ** 1.35)) * rng.uniform(0.76, 1.12)
+        top_z = cap_pt.z + 6.0
+        bot_z = cap_pt.z - col_drop
+        mid_z = top_z - (top_z - bot_z) * rng.uniform(0.45, 0.72)
+        tilt_x = rng.uniform(-0.14, 0.14)
+        tilt_y = rng.uniform(-0.14, 0.14)
+        tint = beds[rng.randrange(len(beds))]
+        poly = [(cos(ang0 + k * tau / sides) * rad, sin(ang0 + k * tau / sides) * rad) for k in range(sides)]
+        r_top = [rock.bm.verts.new(Vector((cap_pt.x + ox + px * 1.08, cap_pt.y + oz + py * 1.08, top_z))) for px, py in poly]
+        r_mid = [rock.bm.verts.new(Vector((cap_pt.x + ox + px, cap_pt.y + oz + py, mid_z))) for px, py in poly]
+        r_bot = [rock.bm.verts.new(Vector((cap_pt.x + ox + px * 0.94, cap_pt.y + oz + py * 0.94, bot_z + px * tilt_x + py * tilt_y))) for px, py in poly]
+        for k in range(sides):
+            k1 = (k + 1) % sides
+            salt(rock, rng, [r_top[k], r_top[k1], r_mid[k1], r_mid[k]], tint, 1.0)
+            salt(rock, rng, [r_mid[k], r_mid[k1], r_bot[k1], r_bot[k]], tint, 0.88)
+        salt(rock, rng, r_bot, beds[-1], 0.82)
+        salt(rock, rng, r_top[::-1], beds[0], 0.75)
+
+
 def seam(rock, floor, ceiling, rng, roots, beds, glows, holder):
-    """Grow dense fans off real contacts. A spill socket sits amongst the fractured blue tips."""
+    """Grow dense fans off real contacts. For basalt, build tightly packed hanging column clusters."""
     for i, (x, z) in enumerate(roots):
         # Find the rim if the line goes through a skylight.
         for j in range(55):
@@ -311,6 +348,15 @@ def seam(rock, floor, ceiling, rng, roots, beds, glows, holder):
         foot = start + UP * rng.uniform(10, 22)
         foot.z = min(foot.z, top.z - 10)
         cap = top + UP * 19
+        if beds == BASALT:
+            # Hanging packed basalt column clusters grown from the ceiling, never lonely bulbous lumps.
+            drop_len = max(24.0, (cap.z - foot.z) * rng.uniform(0.75, 1.05))
+            _hanging_column_cluster(rock, rng, cap, drop_len, w * 1.15, beds)
+            n = foot + site(-0.07, -0.35, 0.06) * w
+            glows.append((n + site(-2, -6, -6), w * 2.4))
+            if i % 3 != 2:
+                common.empty("OreLode_%02d" % i, n - UP * 6, holder)
+            continue
         buttress(rock, rng, cap, foot, w, beds)
         for k in range(2):
             side = site((-1 if k else 1) * 0.79, rng.uniform(-0.5, 0.52), 0.12) * w

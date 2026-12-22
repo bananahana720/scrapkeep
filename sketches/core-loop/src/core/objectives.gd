@@ -16,7 +16,18 @@ const ROWS := {
 	"break_brindle": {"glyph": "fac_fleet", "words": "Break Brindle's Requisition"},
 	"break_yard_crew": {"glyph": "cat_damage", "words": "Beat crew for a panel"},
 	"ride_sheet": {"glyph": "cat_defense", "words": "Ride the water sheet up"},
-	"line_fight": {"glyph": "cat_defense", "words": "Hook, shoot, smash core"},
+	"line_fight": {"glyph": "cat_defense", "words": "Swing, release, shoot core"},
+	"slam_skip": {"glyph": "cat_damage", "words": "Slam the empty skip"},
+	"clear_skip": {"glyph": "cat_defense", "words": "Knock its swarm off"},
+	"ram_warden": {"glyph": "obj_warden", "words": "Ram the Warden"},
+	"knock_prop": {"glyph": "cat_damage", "words": "Knock out the prop"},
+	"mind_dodge": {"glyph": "cat_defense", "words": "Dodge the clock's hand", "once": true},
+	"mind_strike": {"glyph": "cat_damage", "words": "Hit it now", "once": true},
+	"mind_run_up": {"glyph": "cat_mobility", "words": "Back up, then ram it", "once": true},
+	"mind_over": {"glyph": "cat_damage", "words": "Go over the gloves", "once": true},
+	"mind_side": {"glyph": "cat_damage", "words": "Go under, hit its side", "once": true},
+	"mind_weight": {"glyph": "cat_damage", "words": "Hook a hanging weight", "once": true},
+	"mind_behind": {"glyph": "cat_mobility", "words": "Get behind the glove", "once": true},
 	"shoot_magnets": {"glyph": "fac_fleet", "words": "Shoot magnets, then cockpit"},
 	"slam_caps": {"glyph": "fac_fleet", "words": "Slam caps, then cockpit"},
 	"bait_charge": {"glyph": "fac_fleet", "words": "Bait into walls, then cockpit"},
@@ -68,16 +79,18 @@ const TAGS := {
 	"cap": "VENT CAP",
 	"cockpit": "COCKPIT",
 	"scooter": "SCOOTER",
-	"sheet": "RIDE UP",
-	"sheet_soon": "WATER SOON",
 	"latch": "HOOK",
+	"bank": "BANK",
 	"shoot": "SHOOT",
 	"core": "CORE",
+	"skip": "SLAM",
+	"ram": "RAM",
+	"prop": "KNOCK OUT",
 }
 
 const EMPTY_READING := {"state": "", "sealed": false, "engaged": false, "fight": "plating", "staggered": false,
 	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "yard_locked": false,
-	"mount": "", "phase": 0, "open": false}
+	"mount": "", "job": "", "phase": 0, "open": false, "quiet": false, "stuck": false}
 
 
 static func glyph(id: String) -> String:
@@ -88,12 +101,19 @@ static func words(id: String) -> String:
 	return ROWS[id]["words"] if ROWS.has(id) else ""
 
 
+# A row the fight shows by itself: its words are for the first time a player meets it, and for one who is stuck.
+static func once(id: String) -> bool:
+	return ROWS.has(id) and bool(ROWS[id].get("once", false))
+
+
 static func activity_words(kind: String, called := "") -> String:
 	if ACTIVITY_WORDS.has(kind):
 		return String(ACTIVITY_WORDS[kind])
 	return called if called != "" else String(ROWS["find_activity"]["words"])
 
 
+# Rows a place's machine may ask for by name.
+const MACHINE_ROWS := ["slam_skip", "clear_skip", "ram_warden", "knock_prop"]
 const JOB_TAGS := {
 	"hold_the_relay": "Hold relay",
 	"hauler_bounty": "Stop hauler",
@@ -185,15 +205,17 @@ static func choose(reading: Dictionary) -> String:
 				return "find_activity"
 			if r["fight"] == "posture":
 				if not r["engaged"]:
-					return "find_warden"
+					return r["job"] if r["job"] in MACHINE_ROWS else "find_warden"
+				if r["job"] in MACHINE_ROWS:
+					return r["job"]
+				if r["mount"] == "dam_face":
+					return "ride_sheet" if r["open"] else ""
 				if r["mount"] == "flume" and (r["staggered"] or not r["struggling"]):
 					return "line_fight"
 				if r["staggered"]:
 					return "smash_core"
 				if r["struggling"]:
 					return "grow_return"
-				if r["mount"] == "dam_face":
-					return "ride_sheet"
 				return "break_guard"
 			return "break_warden"
 		"gates":
@@ -201,6 +223,10 @@ static func choose(reading: Dictionary) -> String:
 		"launch":
 			return "" if r["card"] else "hold_line"
 		"boss":
+			if r["quiet"]:
+				return ""
+			if r["job"] != "":
+				return r["job"]
 			match int(r["phase"]):
 				1:
 					return "shoot_magnets"

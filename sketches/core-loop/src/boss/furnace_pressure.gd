@@ -89,29 +89,31 @@ class Wave extends MeshInstance3D:
 		var shader := Shader.new()
 		shader.code = """
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_opaque;
 uniform float clock = 0.0;
 uniform float gain = 1.0;
 uniform float rise = 1.0;
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+uniform vec4 quenched = vec4(0.0);
 void vertex() {
+	float a = UV.x * 6.2831853;
 	float h = UV.y;
-	float ang = UV.x * 6.2831853;
-	float wave = 0.65 + 0.35 * sin(ang * 18.0 + clock * 9.5) * cos(ang * 7.0 - clock * 5.2);
-	float tongue = pow(max(0.0, sin(ang * 24.0 - clock * 7.0)), 4.0);
-	VERTEX.y *= rise * (0.72 + 0.36 * wave + 0.48 * tongue * h);
+	float swell = sin(a * 17.0 + clock * 2.4) * cos(a * 9.0 - clock * 1.9);
+	float lip = sin(a * 43.0 - clock * 3.6 + h);
+	VERTEX.xz *= 1.0 + 0.033 * sin(h * 3.8 + swell) + 0.009 * lip;
+	VERTEX.y *= 0.45 + 0.19 * swell + 0.16 * lip;
 }
 void fragment() {
+	if (quenched[min(3, int(UV.x * 4.0))] > 0.5) { discard; }
+	float a = UV.x * 6.2831853;
 	float h = UV.y;
-	float ang = UV.x * 6.2831853;
-	float streak = 0.55 + 0.45 * sin(ang * 32.0 + clock * 12.0 - h * 5.0);
-	float crown = pow(max(0.0, sin(ang * 16.0 - clock * 6.5)), 2.0);
-	float base = 1.0 - smoothstep(0.0, 0.24, h);
-	float crest = (1.0 - smoothstep(0.0, 0.14, abs(h - 0.88))) * (0.55 + 0.45 * crown);
-	float body = (1.0 - smoothstep(0.15, 1.0, h)) * streak;
-	vec3 hot_base = vec3(3.6, 2.2, 0.72) * base;
-	vec3 fire_body = mix(vec3(2.8, 0.62, 0.08), vec3(1.8, 0.24, 0.03), h) * body * 1.18;
-	vec3 gold_rim = vec3(3.2, 1.85, 0.55) * crest * 1.15;
-	ALBEDO = (hot_base + fire_body + gold_rim) * gain * rise;
+	float flow = a * 37.0 + sin(a * 19.0 - clock * 2.0) + h * 3.0;
+	float clots = sin(flow + clock * 3.4) * cos(a * 51.0 - h * 7.0 - clock);
+	float cracks = 1.0 - smoothstep(0.02, 0.21, abs(clots - 0.33 + 0.09 * sin(h * 14.0)));
+	float heat = (1.0 - smoothstep(0.0, 0.68, h)) + 0.52 * cracks;
+	vec3 crust = mix(vec3(0.22,0.027,0.012), vec3(0.78,0.12,0.016), clots * 0.5 + 0.5);
+	ALBEDO = (crust + vec3(1.5,0.58,0.055) * heat) * gain;
+	ALPHA = chase_coverage(VERTEX, VIEW_MATRIX) * rise * (1.0 - smoothstep(0.68 + clots * 0.16, 1.0, h));
 }
 """
 		var mat := ShaderMaterial.new()
@@ -121,7 +123,7 @@ void fragment() {
 	static func _build_wall_mesh() -> ArrayMesh:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var segs := 96
+		var segs := 192
 		var rows := 4
 		for r_i in rows:
 			var v0 := float(r_i) / float(rows)
@@ -208,8 +210,16 @@ void fragment() {
 		_ensure_mounted()
 		if not _mounted:
 			return
+		var quenched := Vector4.ZERO
+		if ring.excluded.is_valid():
+			for i in 4:
+				var radial := Vector3.RIGHT.rotated(Vector3.UP, -(i + 0.5) * PI / 2)
+				if ring.excluded.call(ring.centre + radial * ring.r_in):
+					quenched[i] = 1.0
+		_wall_mat.set_shader_parameter("quenched", quenched)
 		var live: bool = ring.is_live()
-		var floor_y: float = ring.centre.y + 0.08
+		var floor_y: float = ring.ground_at(ring.centre + Vector3.RIGHT * ring.r_in) + 0.08
+		var outer_y: float = ring.ground_at(ring.centre + Vector3.RIGHT * ring.r_out) + 0.08
 		if live:
 			var live_age: float = maxf(0.0, ring.age - ring.warn_seconds)
 			var remain: float = maxf(0.0, ring.live_seconds - live_age)
@@ -219,7 +229,7 @@ void fragment() {
 			_wall_mat.set_shader_parameter("gain", FlashGuard.spike(0.35, 1.05))
 			_wall_mat.set_shader_parameter("rise", rise)
 			_wall_in.global_transform = Transform3D(Basis.from_scale(Vector3(ring.r_in, maxf(0.05, wall_h), ring.r_in)), Vector3(ring.centre.x, floor_y, ring.centre.z))
-			_wall_out.global_transform = Transform3D(Basis.from_scale(Vector3(ring.r_out, maxf(0.05, wall_h * 1.18), ring.r_out)), Vector3(ring.centre.x, floor_y, ring.centre.z))
+			_wall_out.global_transform = Transform3D(Basis.from_scale(Vector3(ring.r_out, maxf(0.05, wall_h * 1.18), ring.r_out)), Vector3(ring.centre.x, outer_y, ring.centre.z))
 			_wall_in.visible = rise > 0.02
 			_wall_out.visible = rise > 0.02
 		else:
@@ -231,7 +241,7 @@ void fragment() {
 			_wall_mat.set_shader_parameter("gain", FlashGuard.spike(0.22, lerpf(0.48, 0.85, warn)))
 			_wall_mat.set_shader_parameter("rise", warn_rise)
 			_wall_in.global_transform = Transform3D(Basis.from_scale(Vector3(ring.r_in, maxf(0.05, wall_h), ring.r_in)), Vector3(ring.centre.x, floor_y, ring.centre.z))
-			_wall_out.global_transform = Transform3D(Basis.from_scale(Vector3(ring.r_out, maxf(0.05, wall_h * 1.15), ring.r_out)), Vector3(ring.centre.x, floor_y, ring.centre.z))
+			_wall_out.global_transform = Transform3D(Basis.from_scale(Vector3(ring.r_out, maxf(0.05, wall_h * 1.15), ring.r_out)), Vector3(ring.centre.x, outer_y, ring.centre.z))
 			_wall_in.visible = warn_rise > 0.02
 			_wall_out.visible = warn_rise > 0.02
 		var elapsed: float = ring.age - ring.warn_seconds if live else ring.age
