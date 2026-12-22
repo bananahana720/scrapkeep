@@ -15,16 +15,16 @@ const VaultSkin := preload("res://src/presentation/cave_vault.gdshader")
 const PARKS := {
 	# A hole stands where the sun through it lands on the start, the lamp road, the tube's mouth, the
 	# rooms and the bends, and the widest over the shaft at the end, so daylight marks the way.
-	# The land above is drawn in cells of 8 m from the box's corner. A hole with r under 12 has its middle in the
-	# middle of a cell, or a piece of that land closes it.
+	# The land above is drawn in cells of 8 m from the box's corner. A small hole with its middle on a corner of
+	# that grid can be closed by a piece of land; in the middle of a cell it stays open.
 	"park_sinkhole": {
 		"bed": [Vector2(-640, -74), Vector2(395, -102)], "seed": Vector2(0, -20), "box": Rect2(-404, -664, 712, 1088),
 		"low": 27.0, "high": 43.0, "top": 66.0,
 		"domes": [{"at": Vector2(0, -10), "r": 150.0, "high": 60.0}, {"at": Vector2(0, 350), "r": 150.0, "high": 58.0},
 			{"at": Vector2(-235, -590), "r": 120.0, "high": 56.0}],
-		"holes": [{"at": Vector2(-256, -582), "r": 50.0, "open": true}, {"at": Vector2(-184, -436), "r": 11.0}, {"at": Vector2(-7, -336), "r": 17.0},
+		"holes": [{"at": Vector2(-256, -582), "r": 50.0, "open": true}, {"at": Vector2(-188, -440), "r": 11.0}, {"at": Vector2(-7, -336), "r": 17.0},
 			{"at": Vector2(-318, -190), "r": 20.0}, {"at": Vector2(205, -180), "r": 14.0}, {"at": Vector2(-12, 34), "r": 25.0},
-			{"at": Vector2(68, -8), "r": 13.0, "open": true}, {"at": Vector2(172, 62), "r": 12.0}, {"at": Vector2(-226, 6), "r": 13.0},
+			{"at": Vector2(64, -4), "r": 13.0, "open": true}, {"at": Vector2(172, 62), "r": 12.0}, {"at": Vector2(-226, 6), "r": 13.0},
 			{"at": Vector2(-84, 128), "r": 13.0}, {"at": Vector2(74, 236), "r": 15.0}, {"at": Vector2(-10, 372), "r": 50.0}]},
 }
 const CELL_M := 4.0
