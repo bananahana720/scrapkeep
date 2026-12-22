@@ -3503,6 +3503,204 @@
    }
   },
   {
+   "id": "seat_drum",
+   "path": "res://assets/models/camp/seat_drum.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp & ending cable reel seat (2.4x scale)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "Flanged cable reel seat (0.90x1.14x0.90 m) on end."
+   }
+  },
+  {
+   "id": "seat_drum_lod1",
+   "path": "res://assets/models/camp/seat_drum_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "seat_drum LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD1 for seat_drum."
+   }
+  },
+  {
+   "id": "seat_drum_lod2",
+   "path": "res://assets/models/camp/seat_drum_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "seat_drum LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD2 for seat_drum."
+   }
+  },
+  {
+   "id": "seat_rail",
+   "path": "res://assets/models/camp/seat_rail.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp & ending rail bench (2.4x scale)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "Railway rail head-up bench (4.60x1.14x0.60 m) on cut sleepers."
+   }
+  },
+  {
+   "id": "seat_rail_lod1",
+   "path": "res://assets/models/camp/seat_rail_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "seat_rail LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD1 for seat_rail."
+   }
+  },
+  {
+   "id": "seat_rail_lod2",
+   "path": "res://assets/models/camp/seat_rail_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "seat_rail LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD2 for seat_rail."
+   }
+  },
+  {
+   "id": "table_top",
+   "path": "res://assets/models/camp/table_top.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Camp & ending sluice-gate table top (2.4x scale)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "Old sluice gate table top (12.4x0.26x1.65 m) with downward steel ribs, 3 planks 0.52 m wide with 0.03 m gaps, spoked guide wheel on +X end."
+   }
+  },
+  {
+   "id": "table_top_lod1",
+   "path": "res://assets/models/camp/table_top_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "table_top LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD1 for table_top."
+   }
+  },
+  {
+   "id": "table_top_lod2",
+   "path": "res://assets/models/camp/table_top_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "table_top LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD2 for table_top."
+   }
+  },
+  {
+   "id": "table_trestle",
+   "path": "res://assets/models/camp/table_trestle.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp & ending table trestle (2.4x scale)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "Timber trestle (0.50x1.24x1.90 m) with iron dogs and knee braces."
+   }
+  },
+  {
+   "id": "table_trestle_lod1",
+   "path": "res://assets/models/camp/table_trestle_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "table_trestle LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD1 for table_trestle."
+   }
+  },
+  {
+   "id": "table_trestle_lod2",
+   "path": "res://assets/models/camp/table_trestle_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "table_trestle LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD2 for table_trestle."
+   }
+  },
+  {
+   "id": "table_ware",
+   "path": "res://assets/models/camp/table_ware.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp & ending table ware (2.4x scale)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "Combined table ware nodes: kettle (spout +X, empty steam), pan, cup_a, cup_b (upside down), bowl, lantern, bread_board, tin."
+   }
+  },
+  {
+   "id": "table_ware_lod1",
+   "path": "res://assets/models/camp/table_ware_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "table_ware LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD1 for table_ware."
+   }
+  },
+  {
+   "id": "table_ware_lod2",
+   "path": "res://assets/models/camp/table_ware_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "table_ware LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD2 for table_ware."
+   }
+  },
+  {
+   "id": "wagon",
+   "path": "res://assets/models/camp/wagon.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Camp workshop wagon (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/wagon.py",
+    "note": "Dam railway machine wagon (9.5x4.8x3.6 m), missing +X axle propped on sleepers, plank walls, corrugated tin roof, chimney, hinged door node, window_glass node, empties window_light/door_light/chimney/bench, colonly."
+   }
+  },
+  {
+   "id": "wagon_lod1",
+   "path": "res://assets/models/camp/wagon_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Camp workshop wagon LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/wagon.py",
+    "note": "LOD1 (~37% tris) for wagon."
+   }
+  },
+  {
+   "id": "wagon_lod2",
+   "path": "res://assets/models/camp/wagon_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Camp workshop wagon LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/wagon.py",
+    "note": "LOD2 (~22% tris) for wagon."
+   }
+  },
+  {
    "id": "cannon_launcher_body",
    "path": "res://assets/models/cannon_launcher_body.glb",
    "class": "landmark",
@@ -54577,6 +54775,17 @@
    }
   },
   {
+   "id": "gate_gauge_glass",
+   "path": "res://assets/textures/camp/gate_gauge_glass.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "gate_gauge.glb front lens",
+   "provenance": {
+    "recipe": "tools/blender/camp/gate_pylon.py",
+    "note": "Procedural 1K dusty gauge glass alpha texture with canyon dust settled along lower rim."
+   }
+  },
+  {
    "id": "combat_floor_apron_detail.png",
    "path": "res://assets/textures/craft/combat_floor_apron_detail.png",
    "class": "texture",
@@ -57976,6 +58185,7 @@
   "gate_cradle_lod2",
   "gate_gauge",
   "gate_gauge_face",
+  "gate_gauge_glass",
   "gate_gauge_lod1",
   "gate_gauge_lod2",
   "gate_pylon",
@@ -58695,6 +58905,12 @@
   "scrap_crate",
   "scrap_pickups",
   "scrapkeep_splash.png",
+  "seat_drum",
+  "seat_drum_lod1",
+  "seat_drum_lod2",
+  "seat_rail",
+  "seat_rail_lod1",
+  "seat_rail_lod2",
   "shaft_drop",
   "shaft_drop_detail1",
   "shaft_drop_detail2",
@@ -58845,6 +59061,15 @@
   "survey_tent_a_tripo",
   "swarm_remnant_clips",
   "swatter_clips",
+  "table_top",
+  "table_top_lod1",
+  "table_top_lod2",
+  "table_trestle",
+  "table_trestle_lod1",
+  "table_trestle_lod2",
+  "table_ware",
+  "table_ware_lod1",
+  "table_ware_lod2",
   "tailings_lip",
   "tailings_lip_detail1",
   "tailings_lip_detail2",
@@ -59072,6 +59297,9 @@
   "w3_tarred_rope_albedo.png",
   "w3_tarred_rope_normal.png",
   "w3_tarred_rope_roughness.png",
+  "wagon",
+  "wagon_lod1",
+  "wagon_lod2",
   "warden_mantle_brood",
   "warden_mantle_brood_MantleStripes025m.png",
   "warden_mantle_choir",
