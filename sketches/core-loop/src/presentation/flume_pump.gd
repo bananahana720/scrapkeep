@@ -17,6 +17,8 @@ var _handle := Node3D.new()
 var _arm := Node3D.new()
 var _lamps: Array[MeshInstance3D] = []
 var _glow: MeshInstance3D
+var _light := OmniLight3D.new()
+var _cap: MeshInstance3D
 var _pipe := Node3D.new()
 var _steam: Array[Node3D] = []
 var _lift := 0.0
@@ -34,6 +36,7 @@ var _spans: Array[Node3D] = []
 var _tracks: Array[Node3D] = []
 var _rigid: Array[MeshInstance3D] = []
 var _note := 0
+var _note_at := 0.0
 var _ended := false
 var _trace := OS.has_environment("PUMP_TRACE")
 
@@ -116,7 +119,7 @@ func _tower() -> void:
 			_lamps.append(lamp)
 	_drum(self, 1.65, 0.55, 19.8, _brass)
 	_drum(self, 0.8, 1.9, 20.95, _iron)
-	_drum(self, 1.1, 0.42, 21.8, _grip)
+	_cap = _drum(self, 1.1, 0.42, 21.8, _grip)
 	_drum(_arm, 1.75, 0.9, 0, _brass)
 	_block(_arm, Vector3(4.8, 0.65, 0.8), Vector3(2.4, 0, 0), _brass)
 	_block(_handle, Vector3(0.44, 2.5, 0.44), Vector3.UP * 1.25, _brass)
@@ -133,6 +136,11 @@ func _tower() -> void:
 	ring.inner_radius = 4.5
 	ring.outer_radius = 5.1
 	_glow = _part(self, ring, Vector3.UP * 0.14, _grip, false)
+	add_child(_light)
+	_light.position.y = 3.8
+	_light.light_color = _grip.albedo_color
+	_light.omni_range = 15.0
+	_light.shadow_enabled = false
 	for i in 4:
 		var steam: Node3D = preload("res://src/presentation/world_fx/world_fx_anchor.gd").make("dig_vent")
 		add_child(steam)
@@ -229,6 +237,7 @@ func pose(w, driver) -> void:
 	_eye.global_position = driver.core_point()
 	_eye.visible = _lift > 0.04
 	_eye.scale.y = maxf(0.03, _lift)
+	_light.light_energy = FlashGuard.emit(1.6 * _lift)
 	_glow.visible = _lift > 0.03
 	_glow.scale = Vector3(1.0 + _lift, 0.55, 1.0 + _lift)
 	for steam in _steam:
@@ -248,13 +257,19 @@ func pose(w, driver) -> void:
 	for i in _lamps.size():
 		var n := i % 10
 		var lit := n < _heat * 10
+		# The lamps telescope above the raised skirt so the hot end
+		# stays visible even when looking straight down the rope.
+		_lamps[i].position.y = lerpf(6.8 + n * 1.35, 15.95 + n * 0.39, _lift)
+		_lamps[i].scale.y = 1.0 - 0.62 * _lift
 		_lamps[i].material_override = (_hot if n >= 5 else _grip) if lit else _iron
 		_lamps[i].scale.x = 1.4 if lit else 0.75
+	_cap.material_override = _hot if swing.ready() else _grip
 	_ring.material_override = _hot if swing.ready() else _grip
 	for i in _teeth.size():
 		_teeth[i].material_override = _grip if i < swing.lift * _teeth.size() else _brass
 	var note := floori(swing.heat * 10)
-	if note > _note:
+	if note > _note and driver.clock >= _note_at:
+		_note_at = driver.clock + 0.07
 		_play("ride_cable_clink", _lid.global_position, 0.72 + note * 0.105)
 	_note = note
 	for i in _tracks.size():
@@ -303,7 +318,11 @@ func _play(sound_id: String, at: Vector3, pitch := 1.0) -> void:
 func cue(event: String, driver) -> void:
 	match event:
 		"jet": _play("sluice_valve_warning", driver.pressure.jet)
-		"vent": _play("boiler_burst", _lid.global_position)
+		"vent":
+			_play("boiler_burst", _cap.global_position)
+			var pop := _cap.create_tween()
+			pop.tween_property(_cap, "position:y", 22.2, 0.1)
+			pop.tween_property(_cap, "position:y", 21.8, 0.24)
 		"open": _play("sluice_valve_open", _eye.global_position)
 		"rise": _play("sluice_gush_roar", global_position + Vector3(-26, 1, -22), 0.8)
 		"ride": _play("sluice_gush_roar", _eye.global_position)
@@ -334,6 +353,9 @@ func break_span(phase: int, dropped: bool, root: Node3D) -> void:
 	_handle.hide()
 	_arm.hide()
 	_glow.hide()
+	_light.hide()
+	for lamp in _lamps:
+		lamp.material_override = _iron
 	for steam in _steam:
 		steam.hide()
 	_eye.hide()

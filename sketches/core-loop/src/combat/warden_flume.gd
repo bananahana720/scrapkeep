@@ -116,7 +116,6 @@ func step(w, dt: float) -> void:
 		if ball.distance_to(core_point()) <= 5.0 and v.length() >= 14.0:
 			var posture: PumpPosture = w.posture_model()
 			posture.passing = true
-			_cue(w, "pass")
 			w.fleet.combat.strike(w, "ram", v.length() * pilot.heft(), w.family_point())
 			posture.passing = false
 		return
@@ -217,6 +216,11 @@ func on_stagger(w, opened: bool) -> void:
 
 
 func on_chunk_lost(w, left: int) -> void:
+	if w.posture_model().passing:
+		_cue(w, "pass")
+	if left == 0 and _trace:
+		var tick := w.get_tree().create_timer(0.12, false, true)
+		tick.timeout.connect(_exit_speed.bind(w.fleet.ctx.player), CONNECT_ONE_SHOT)
 	_cue(w, "win" if left == 0 else "chunk")
 	var activities = w.fleet.ctx.root.world.activities
 	var dropped: bool = activities.drop_next_span()
@@ -225,6 +229,11 @@ func on_chunk_lost(w, left: int) -> void:
 	if left > 0:
 		swing.advance()
 		pressure.change(activities.pump_loop(pressure.origin) if swing.phase == 3 else null)
+
+
+func _exit_speed(pilot) -> void:
+	if is_instance_valid(pilot) and pilot.is_inside_tree():
+		print("EXIT_SPEED %.2f" % pilot.planar_velocity().length())
 
 
 func on_exit(w) -> void:

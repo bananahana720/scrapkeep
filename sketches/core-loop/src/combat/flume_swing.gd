@@ -45,6 +45,7 @@ func advance() -> void:
 	lift = 0.0
 	_banked = false
 	_wait = 0.0
+	_extra = 0.0
 	_offered = false
 	_clear_line()
 
@@ -54,7 +55,6 @@ func _clear_line() -> void:
 	taut = false
 	_caught = false
 	_burn = 0.0
-	_extra = 0.0
 	heat = 0.0
 
 
@@ -68,10 +68,8 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 	if not attached:
 		if hooked:
 			var opened := ready() and released
-			var banked_arc := _extra
 			_clear_line()
 			if opened:
-				_extra = banked_arc
 				return Beat.OPEN
 			lift = minf(lift, 0.8)
 			return Beat.EARLY

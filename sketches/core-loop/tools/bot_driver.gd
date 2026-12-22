@@ -387,6 +387,7 @@ var _anchor_last_y := INF
 var _anchor_vy := 0.0
 var _anchor_lined := false
 var _bell_raised := 0.0
+var _short_pull := false
 var _anchor_below := 0.0
 var _haul_made := false
 var _haul_above := false
@@ -2629,6 +2630,8 @@ func _swing_pump(target, delta: float) -> void:
 	var high: bool = driver.swing.phase == 3
 	var orbit := 32.5 if high else 28.0
 	var wish := along * 17.0 + inward * clampf((distance - orbit) * 2.0, -21.0, 23.0) - v
+	if not pilot.kit.hooked:
+		_short_pull = driver.swing.lift >= 0.6
 	if not pilot.kit.hooked or not driver.swing.ready():
 		_bell_raised = 0.0
 	_goal = "round the bank"
@@ -2644,7 +2647,7 @@ func _swing_pump(target, delta: float) -> void:
 		if driver.swing.ready():
 			_bell_raised += delta
 		var earned: bool = driver.swing.open_seconds() >= 5.5 and driver.swing.ready()
-		var take_it := _bell_raised >= _reaction() and (earned or _bell_raised >= 0.7 + _reaction())
+		var take_it := _bell_raised >= _reaction() and (_short_pull or earned or _bell_raised >= 0.7 + _reaction())
 		if pilot.kit.anchor_body != target or take_it or (distance < 5.0 and not driver.swing.taut and not driver.swing.ready()):
 			source.press["harpoon_released"] = true
 		else:
