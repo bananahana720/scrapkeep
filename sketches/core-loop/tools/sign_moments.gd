@@ -84,12 +84,18 @@ func _facts() -> Dictionary:
 		"ball": _spot(cam, ball), "ball_px": _spot(cam, ball + cam.global_basis.x * Tuning.RADIUS), "fighting": game.ctx.screen_busy.fighting(),
 		"goal": game.hud.objective_reading().get("words", ""), "goal_id": game.hud.objective_reading().get("id", ""),
 		"targets": [], "threats": [], "enemies": [], "slots": [], "prompts": []}
+	out["hooked"] = game.player.kit.hooked
+	out["hooked_to"] = "" if not game.player.kit.hooked else "machine" if game.player.kit.on_body else "world"
+	var soonest := INF
 	for target in game.hud.edge_markers.targets():
 		out.targets.append({"at": _spot(cam, target.at), "m": ball.distance_to(target.at), "kind": String(target.kind)})
 	for node in get_tree().get_nodes_in_group(THREAT):
 		if node.get("shape") == null or node.get("center") == null:
 			continue
-		out.threats.append({"shape": int(node.shape), "progress": float(node.progress), "radius": float(node.radius), "length": float(node.length),
+		var lands: float = node.remaining_warn() if node.has_method("remaining_warn") else node.warn_seconds * (1.0 - node.progress)
+		if lands > 0.0 and node.color.is_equal_approx(node.Palette.HAZARD) and node.has_method("contains") and node.contains(ball):
+			soonest = minf(soonest, lands)
+		out.threats.append({"lands_in": lands, "shape": int(node.shape), "progress": float(node.progress), "radius": float(node.radius), "length": float(node.length),
 			"width": float(node.width), "warn": float(node.warn_seconds), "m": ball.distance_to(node.center),
 			"hostile": node.color.is_equal_approx(node.Palette.HAZARD), "rim": _on_floor(cam, node, _outline(node, 1.0)),
 			"front": _on_floor(cam, node, _outline(node, node.progress)), "bars": _bars(cam, node)})
@@ -103,10 +109,12 @@ func _facts() -> Dictionary:
 	for entry in game.hud.ability_bar.slots:
 		out.slots.append({"id": String(entry.id), "state": String(entry.state), "key": String(entry.key), "charges": int(entry.charges),
 			"most": int(entry.max_charges), "cool": float(entry.cooldown_frac), "picked": bool(entry.get("selected", false))})
+	# Null while the ball stands in no warning.
+	out["hit_in"] = soonest if is_finite(soonest) else null
 	out["near"] = _near(ball)
 	if game.hud.boss_plate != null and game.hud.boss_plate.active():
 		var plate = game.hud.boss_plate
-		out["boss"] = {"name": plate.plate_name(), "pips": plate.pips(), "bar": plate.bar_fraction(), "phases": plate.phase_pips()}
+		out["boss"] = {"name": plate.plate_name(), "pips": plate.pips(), "health": plate.health(), "broken": plate.wear(), "plate_up": plate.in_mind(), "bar": plate.bar_fraction(), "phases": plate.phase_pips()}
 	return out
 
 
