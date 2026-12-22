@@ -41,7 +41,8 @@
    "id": "crown_west_alcove",
    "route": "side_raft",
    "hazards": [
-    "needle_strikes"
+    "needle_strikes",
+    "raft_drop"
    ],
    "reward": "kite_raft",
    "payload": {

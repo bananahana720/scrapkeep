@@ -2,6 +2,7 @@
  "schema": "scrapkeep-park/1",
  "map": "park_crown",
  "size_m": 1600,
+ "far_rooms": false,
  "time_of_day": "dusk",
  "spawn": {
   "at": [
@@ -582,9 +583,10 @@
   }
  ],
  "event_rows": [
-  {"id": "needle_strikes", "kind": "lightning", "family": "natural", "site": "yard", "trigger": {"on": "clock_tier", "value": 1}, "weight": 1.0, "telegraph": {"lead_s": 3.5, "form": "lightning_mark", "on_bar": true}, "live_s": 20.0, "effect": {"strike_m": 8.0, "needles": [[-14, -535], [5, -535], [-6, -240], [6, -240], [14, -172], [-5, -172], [6, 92], [-14, 138], [5, 138]], "throwers": [{"id": "thrower_landing", "wants": "strike_once"}, {"id": "thrower_yard", "wants": "strike"}, {"id": "thrower_drum", "wants": "strike"}], "jars": [[16, 160], [27, 160], [38, 160]]}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 0.0, "cooldown_s": 40.0, "once": false, "music_cue": {"telegraph": "riser_natural", "land": "drop_lightning"}},
+  {"id": "needle_strikes", "kind": "lightning", "family": "natural", "site": "yard", "trigger": {"on": "clock_tier", "value": 1}, "weight": 1.0, "telegraph": {"lead_s": 3.5, "form": "lightning_mark", "on_bar": true}, "live_s": 20.0, "effect": {"strike_m": 8.0, "needles": [[-14, -535], [5, -535], [-6, -240], [6, -240], [14, -172], [-5, -172], [6, 92], [-14, 138], [5, 138]], "throwers": [{"id": "thrower_landing", "wants": "strike_once"}, {"id": "thrower_yard", "wants": "strike"}, {"id": "thrower_drum", "wants": "strike"}], "jars": [[41, 137], [41, 143], [45, 137], [45, 143], [-52, 202], [-52, 208], [-48, 202], [-48, 208]]}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 0.0, "cooldown_s": 40.0, "once": false, "music_cue": {"telegraph": "riser_natural", "land": "drop_lightning"}},
   {"id": "gauntlet_dropship", "kind": "zipline_drop", "family": "fleet", "site": "drum", "trigger": {"on": "clock_tier", "value": 1}, "weight": 1.0, "telegraph": {"lead_s": 10.0, "form": "zipline_inbound", "on_bar": true}, "live_s": 0.0, "effect": {"trolley": "barge_zipline", "home": "drum_nets", "footprint_m": [20, 16], "anchor_m": [60.0, 40.0], "anchor_up_m": 35.0}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 25.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_fleet", "land": "drop_fleet_anvil"}},
-  {"id": "collector_burst", "kind": "boiler_burst", "family": "industrial", "site": "crown_collector", "trigger": {"on": "warden_phase", "value": "chunk_2"}, "weight": 1.0, "telegraph": {"lead_s": 5.0, "form": "boiler_pressure", "on_bar": true}, "live_s": 8.0, "effect": {"hazard": "arc_steam_cone", "hazard_m": [24, 10], "damage": 6.0, "swap": "collector_catwalk_ramp"}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 14.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_industrial", "land": "drop_boiler"}}
+  {"id": "collector_burst", "kind": "boiler_burst", "family": "industrial", "site": "crown_collector", "trigger": {"on": "warden_phase", "value": "chunk_2"}, "weight": 1.0, "telegraph": {"lead_s": 5.0, "form": "boiler_pressure", "on_bar": true}, "live_s": 8.0, "effect": {"hazard": "arc_steam_cone", "hazard_m": [24, 10], "damage": 6.0, "swap": "collector_catwalk_ramp"}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 14.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_industrial", "land": "drop_boiler"}},
+  {"id": "raft_drop", "kind": "zipline_drop", "family": "fleet", "site": "kite_raft", "trigger": {"on": "clock_tier", "value": 1}, "weight": 1.0, "telegraph": {"lead_s": 10.0, "form": "zipline_inbound", "on_bar": true}, "live_s": 0.0, "effect": {"trolley": "barge_zipline", "home": "needle_kites", "footprint_m": [20, 16], "anchor_m": [-34, 12], "anchor_up_m": 35.0}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 25.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_fleet", "land": "drop_fleet_anvil"}}
  ],
  "home_rows": [
   {"id": "mast_cutters", "enemy": "line_cutter", "site": "landing", "landform": "sky_island", "advantage": "Cutters work the east rigging on the Landing sheet while the storm wakes the middle row of needles.", "counter": "Ram them off the edge into cloud, or carry a live strike through the crew on your way to the first thrower.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "crown_cut"}, "break": {"by": "ram", "hp": 65, "scrap": 30}, "stops_kind": true, "dormant": false, "post": {"at": [44, -635], "yaw_deg": 0}},
@@ -835,6 +837,22 @@
   {"id": "yard_peg_1", "tier": 1, "family": "lacing_peg", "at": [-76, 0, -198], "size": [1.6, 2.5, 1.6], "sheet": {"home": "alcove_anchor_crew", "hinge": [-88, -185], "length_m": 27, "width_m": 28, "drop_m": 8}},
   {"id": "yard_peg_2", "tier": 1, "family": "lacing_peg", "at": [-76, 0, -189], "size": [1.6, 2.5, 1.6]},
   {"id": "yard_peg_3", "tier": 1, "family": "lacing_peg", "at": [-76, 0, -180], "size": [1.6, 2.5, 1.6]},
-  {"id": "yard_peg_4", "tier": 1, "family": "lacing_peg", "at": [-76, 0, -171], "size": [1.6, 2.5, 1.6]}
+  {"id": "yard_peg_4", "tier": 1, "family": "lacing_peg", "at": [-76, 0, -171], "size": [1.6, 2.5, 1.6]},
+  {"id": "freight_bale_1", "tier": 1, "family": "freight_bale", "at": [22, 0, -656], "size": [3, 3, 3]},
+  {"id": "freight_bale_2", "tier": 1, "family": "freight_bale", "at": [35, 0, -656], "size": [3, 3, 3]},
+  {"id": "freight_bale_3", "tier": 1, "family": "freight_bale", "at": [48, 0, -656], "size": [3, 3, 3]},
+  {"id": "freight_barrel_1", "tier": 1, "family": "freight_barrel", "at": [17, 0, -646], "size": [3, 3, 3]},
+  {"id": "freight_barrel_2", "tier": 1, "family": "freight_barrel", "at": [30, 0, -646], "size": [3, 3, 3]},
+  {"id": "freight_barrel_3", "tier": 1, "family": "freight_barrel", "at": [43, 0, -646], "size": [3, 3, 3]},
+  {"id": "storm_kite_1", "tier": 1, "family": "storm_kite", "at": [-252, 0, -169], "size": [2, 3, 2]},
+  {"id": "storm_kite_2", "tier": 1, "family": "storm_kite", "at": [-258, 0, -169], "size": [2, 3, 2]},
+  {"id": "storm_kite_3", "tier": 1, "family": "storm_kite", "at": [-264, 0, -169], "size": [2, 3, 2]},
+  {"id": "storm_kite_4", "tier": 1, "family": "storm_kite", "at": [-270, 0, -169], "size": [2, 3, 2]},
+  {"id": "meter_cabinet_1", "tier": 1, "family": "meter_cabinet", "at": [37, 0, 87], "size": [2.2, 3, 2.2], "house": [40, 90]},
+  {"id": "meter_cabinet_2", "tier": 1, "family": "meter_cabinet", "at": [37, 0, 90], "size": [2.2, 3, 2.2]},
+  {"id": "meter_cabinet_3", "tier": 1, "family": "meter_cabinet", "at": [37, 0, 93], "size": [2.2, 3, 2.2]},
+  {"id": "meter_cabinet_4", "tier": 1, "family": "meter_cabinet", "at": [43, 0, 87], "size": [2.2, 3, 2.2]},
+  {"id": "meter_cabinet_5", "tier": 1, "family": "meter_cabinet", "at": [43, 0, 90], "size": [2.2, 3, 2.2]},
+  {"id": "meter_cabinet_6", "tier": 1, "family": "meter_cabinet", "at": [43, 0, 93], "size": [2.2, 3, 2.2]}
  ]
 }

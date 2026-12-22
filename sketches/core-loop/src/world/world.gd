@@ -112,6 +112,7 @@ var _on_cinder := false
 var _director_scan_tick := 0
 var _director_alive_cached := -1
 var crown_works: CrownWorks
+var _loose_chunk := false
 var _home_alive := {}
 var _home_enemy_map := {}
 var _home_alive_scans := 0
@@ -325,6 +326,7 @@ func _element_field():
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	_loose_chunk = false
 	cinder_heat.reset()
 	cinder_heat.bind_field(_element_field())
 	if retry:
@@ -405,7 +407,14 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_cut_gov_air_refilled = false
 
 
-func _on_stage_content_cleared(_reason: String) -> void:
+# Arena entry tears down the stage before the boss can read the meters.
+func warden_chunk_loose() -> bool:
+	return crown_works.warden_chunk_loose() if crown_works != null else _loose_chunk
+
+
+func _on_stage_content_cleared(reason: String) -> void:
+	if reason == "arena":
+		_loose_chunk = warden_chunk_loose()
 	cinder_heat.unbind_field()
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
@@ -445,7 +454,7 @@ func _host_destructibles(map) -> void:
 		return
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
-	var plain := rows.filter(func(row): return row.get("family") != "lacing_peg")
+	var plain := rows.filter(func(row): return not CrownWorks.owns(row))
 	pieces.build({"destructible_rows": plain}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds()})
 	crown_works = CrownWorks.install(rows, pieces, self, ParkTerrain.draw_regions)

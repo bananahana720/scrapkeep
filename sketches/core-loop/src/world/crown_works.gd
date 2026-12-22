@@ -2,6 +2,7 @@ extends Node3D
 
 # These pieces live under the stage's destructible host. Its teardown
 # removes the ropes, both collision decks and all release state together.
+const Cargo := preload("res://src/world/crown_cargo.gd")
 const Crews := preload("res://src/world/crown_crews.gd")
 const CANVAS := Color("317986")
 const SEAM := Color("fff0c2")
@@ -17,11 +18,16 @@ var _fall := 0.0
 var _lowered := false
 var _angle := 0.0
 var _draw := false
+var _cargo := Cargo.new()
 var _crews := Crews.new()
 var _world
 var _snaps := []
 var _tails := []
 var _time := 0.0
+
+
+static func owns(row: Dictionary) -> bool:
+	return row.get("family") == "lacing_peg" or Cargo.owns(row)
 
 
 static func install(rows: Array, pieces, world, draw: bool):
@@ -40,6 +46,8 @@ func build(rows: Array, pieces, world, draw: bool, sheet: Dictionary) -> void:
 	_draw = draw
 	_world = world
 	_crews.build(world, draw, self)
+	add_child(_cargo)
+	_cargo.build(rows, pieces, world, draw, _box)
 	_winch = sheet["home"]
 	var at := Vector3(sheet["hinge"][0], 0, sheet["hinge"][1])
 	var span := float(sheet["length_m"])
@@ -128,12 +136,17 @@ func ledge_open() -> bool:
 	return _lowered and _sheet.collision_layer == 1 and _ledge.collision_layer == 1
 
 
+func warden_chunk_loose() -> bool:
+	return _cargo.meter_silenced()
+
+
 func quiet() -> bool:
 	return _crews.quiet()
 
 
 func step(delta: float) -> void:
 	_crews.step(delta)
+	_cargo.step(delta)
 	_time += delta
 	if _lowered and _fall < 0.62:
 		var previous := _fall

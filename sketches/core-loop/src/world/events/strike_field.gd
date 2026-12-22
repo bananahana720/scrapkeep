@@ -19,7 +19,7 @@ var _world
 var _machines
 var _voice: AudioStreamPlayer3D
 var _pending := Vector3.INF
-var _jar := false
+var _pops: Array[Vector3] = []
 
 
 func setup(world, needles: Array, jars := [], throwers := []) -> void:
@@ -65,15 +65,17 @@ func _add_jar(pieces, at: Vector3) -> void:
 	if not AppShell.headless():
 		shell = Node3D.new()
 		var jar := Jar.instantiate() as Node3D
+		jar.name = "crown_charge_jar"
 		jar.scale = Vector3(3.35, 6.85, 3.35)
 		jar.position.y = -2.0
 		shell.add_child(jar)
 	pieces.add_piece({"id": "charge_jar_%d_%d" % [at.x, at.z], "family": "charge_jar", "tier": 1,
-		"at": at, "size": Vector3(2, 4, 2), "visual": shell})
+		"at": at, "size": Vector3(2, 4, 2), "visual": shell, "on_break": _pop})
 
 
 func release() -> void:
 	carry.reset()
+	_pops.clear()
 	arcs.clear()
 	_pending = Vector3.INF
 	if _voice != null:
@@ -92,7 +94,14 @@ func _physics_process(delta: float) -> void:
 		if _arc_left <= 0.0:
 			arcs.clear()
 	if _pending.is_finite():
-		_discharge()
+		_discharge(_pending, false)
+		_pending = Vector3.INF
+	# Resolve the next ring on the following tick, outside the damage transaction.
+	if not _pops.is_empty():
+		var batch := _pops
+		_pops = []
+		for at in batch:
+			_discharge(at, true)
 	var rod := carry.needle()
 	var live := carry.live()
 	var held := carry.seconds_left() > 0.0
@@ -127,25 +136,28 @@ func _miss(ctx, ball: Vector3) -> void:
 func _contact(enemy: Node3D, kind: String, _force: float) -> void:
 	if kind in ["ram", "stomp", "slam"] and carry.spend():
 		_pending = enemy.global_position
-		_jar = false
+
+
+func _pop(_id: String, at: Vector3) -> void:
+	_pops.append(at)
 
 
 func _smash(at: Vector3) -> void:
 	if carry.spend():
-		_pending = at
-		_jar = true
+		_arc(_world.ctx.player.shown_position(), at)
 
 
-func _discharge() -> void:
-	var at := _pending
-	_pending = Vector3.INF
-	_arc(_world.ctx.player.shown_position(), at)
+func _discharge(at: Vector3, jar: bool) -> void:
+	if jar:
+		_arc(at, at + Vector3.UP * 8.0)
+	else:
+		_arc(_world.ctx.player.shown_position(), at)
 	HazardHits.strike(get_tree(), func(feet: Vector3) -> bool:
 		if at.distance_squared_to(feet) > Strike.CHAIN_M * Strike.CHAIN_M:
 			return false
 		_arc(at, feet + Vector3.UP)
 		return true, "lightning", SHOCK, 14.0, {})
-	if _jar:
+	if jar:
 		_world.ctx.destructibles.on_blast(at, Strike.CHAIN_M, "lightning", 1, 3)
 	_crack(at)
 

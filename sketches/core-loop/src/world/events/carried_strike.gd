@@ -13,6 +13,7 @@ const CLOCK_EPS := 0.000001
 
 var _needles: Array[Vector3] = []
 var _needle := Vector3.INF
+var _rate := 1.0
 var _age := 0.0
 var _left := 0.0
 var _dry := 0.0
@@ -33,6 +34,10 @@ func reset() -> void:
 	_needle = Vector3.INF
 	_latched.clear()
 	_retry = false
+
+
+func free_kites() -> void:
+	_rate = 2.0
 
 
 func needle() -> Vector3:
@@ -82,7 +87,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> bool:
 		if not _needle.is_finite():
 			return false
 		_retry = false
-	_age += delta
+	_age += delta * _rate
 	if _age + CLOCK_EPS >= HUM_S + LIVE_S:
 		_needle = Vector3.INF
 	elif live():
