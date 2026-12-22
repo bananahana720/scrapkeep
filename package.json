@@ -8,6 +8,7 @@
     "lint:js": "oxlint -c scripts/ci/oxlint.json scripts tests tools project-guide/handoff/sitting-kit .agents/hooks",
     "format": "node scripts/ci/format-changed.mjs --all --write",
     "format:check": "node scripts/ci/format-changed.mjs --all",
+    "preflight": "node scripts/preflight.mjs",
     "hooks:install": "node scripts/hooks/install.mjs",
     "worktree:deps": "node scripts/ensure-node-modules.mjs",
     "prepare": "node scripts/hooks/install.mjs",
