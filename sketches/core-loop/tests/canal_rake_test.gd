@@ -6,7 +6,8 @@ extends SceneTree
 # (c) with its machine wrecked the load falls, the magnet stops and hangs no more;
 # (d) destructibles.move_piece moves the body, the bounds and what a shot finds, and leaves a broken piece alone;
 # (e) a row's own model fills the piece's box;
-# (f) a row's parts wait hidden in the model's place and fly when it breaks, one node each.
+# (f) a row's parts wait hidden in the model's place and fly when it breaks, one node each; those it names to stay do;
+# (g) a piece that sets others off takes them with it, a machine too, and two that name each other go once.
 
 const Rake := preload("res://src/world/canal_rake.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -142,4 +143,15 @@ func _pieces() -> void:
 	pieces.hit_piece("board", "ram", INF, Vector3(0, 1, 19.8), Vector3.BACK, 20.0)
 	t.check("(f) and fly from where they were", planks.all(func(p): return p.is_visible_in_tree() and p.global_position.distance_to(Vector3(0, 2, 20)) < 3.0),
 		str(planks.map(func(p): return p.global_position)))
+	pieces.add_piece({"id": "gauge", "tier": 1, "at": Vector3(0, 1, 40), "size": Vector3(3, 2, 0.5),
+		"model": "world_one/canal_gauge_board_1", "parts": "world_one/canal_gauge_board_1_broken", "stays": ["GaugeStumps"]})
+	pieces.finish_build()
+	pieces.hit_piece("gauge", "ram", INF, Vector3(0, 1, 39.8), Vector3.BACK, 20.0)
+	var stumps: Array = pieces.find_children("GaugeStumps", "MeshInstance3D", true, false).filter(func(p): return p.is_visible_in_tree())
+	t.check("(f) the stumps stay", stumps.size() == 1 and stumps[0].global_position.distance_to(Vector3(0, 0, 40)) < 0.2, str(stumps.size()))
+	pieces.add_piece({"id": "mortar", "tier": 3, "at": Vector3(6, 2, 60), "size": Vector3(5, 4, 5), "hp": 80.0, "break_by": "slam"})
+	pieces.add_piece({"id": "crate_1", "tier": 1, "at": Vector3(0, 1, 60), "size": Vector3.ONE, "sets_off": ["crate_2", "mortar"]})
+	pieces.add_piece({"id": "crate_2", "tier": 1, "at": Vector3(2, 1, 60), "size": Vector3.ONE, "sets_off": ["crate_1", "mortar"]})
+	pieces.hit_piece("crate_1", "ram", INF, Vector3(0, 1, 59), Vector3.BACK, 14.0)
+	t.eq("(g) all three go", ["crate_1", "crate_2", "mortar"].map(func(id): return pieces.state_of(id)), ["shattered", "shattered", "shattered"])
 	pieces.free()

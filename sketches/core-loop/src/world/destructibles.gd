@@ -195,6 +195,8 @@ class Piece extends RefCounted:
 	var spin_rate := 0.0
 	var spin_stopping := false
 	var dust_kind := ""
+	# Pieces that go up with this one.
+	var sets_off: Array = []
 	var lamp_lit := true
 
 
@@ -1023,6 +1025,8 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 	_pay(p)
 	if p.on_break.is_valid():
 		p.on_break.call(p.id, p.centre)
+	for id in p.sets_off:
+		hit_piece(id, "blast", INF, p.centre, (_pieces[id] as Piece).centre - p.centre if _pieces.has(id) else Vector3.UP, speed, false, "blast")
 	piece_shattered.emit(p.bounds)
 	if is_instance_valid(_events) and _events.has_signal("world_fact"):
 		_events.emit_signal("world_fact", "piece_shattered", at)
@@ -1241,11 +1245,21 @@ static func _model_view(model: String, foot: Vector3) -> Node3D:
 
 
 # The same model in the pieces it breaks into, hidden in place until the hit throws them.
-static func _hang_parts(visual: Node3D, model: String, foot: Vector3) -> Array:
+static func _hang_parts(visual: Node3D, model: String, foot: Vector3, stays: Array) -> Array:
 	var loose := _model_view(model, foot)
 	loose.visible = false
 	visual.add_child(loose)
-	return loose.find_children("*", "MeshInstance3D", true, false).map(func(part: Node) -> Dictionary: return {"node": part.name})
+	return loose.find_children("*", "MeshInstance3D", true, false).map(func(part: Node) -> Dictionary: return {"node": String(part.name)}).filter(
+		func(part: Dictionary) -> bool: return part.node not in stays)
+
+
+# What of the broken model is left standing.
+static func _model_stump(model: String, foot: Vector3, stays: Array) -> Node3D:
+	var stump := _model_view(model, foot)
+	for part: Node in stump.find_children("*", "MeshInstance3D", true, false):
+		if String(part.name) not in stays:
+			part.free()
+	return stump
 
 
 static func _model_foot(model: String) -> Vector3:
@@ -1284,12 +1298,16 @@ func _register(row: Dictionary) -> Piece:
 		add_child(p.visual)
 		if row.has("wreck"):
 			p.remains = _model_view(row["wreck"], foot)
+		elif row.has("stays"):
+			p.remains = _model_stump(row["parts"], foot, row["stays"])
+		if p.remains != null:
 			add_child(p.remains)
 		_attach_custom_nodes(p)
 	var fly: Variant = row.get("fly_parts", [])
 	p.fly_parts = (fly as Array).duplicate(true) if fly is Array else []
 	if row.has("parts") and p.visual != null:
-		p.fly_parts = _hang_parts(p.visual, row["parts"], _model_foot(row["model"]))
+		p.fly_parts = _hang_parts(p.visual, row["parts"], _model_foot(row["model"]), row.get("stays", []))
+	p.sets_off = row.get("sets_off", [])
 	p.door_axis = String(row.get("door_axis", "y"))
 	p.spin_axis = (row.get("spin_axis", Vector3.UP) as Vector3).normalized()
 	p.dust_kind = String(row.get("dust_kind", ""))
