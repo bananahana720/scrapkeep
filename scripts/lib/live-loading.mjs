@@ -1,5 +1,4 @@
-// The staged boot reports slow menu frames before the self-play probe exists.
-// Keep both clocks in microseconds and charge a boundary-spanning frame in full.
+// quirk: Boot timestamps frame ends in milliseconds before the microsecond play probe starts.
 export function frameWindow(log, startMs, endMs, limitMs) {
   if (!(endMs > startMs)) return { passed: false };
   let maxUs = 0;
