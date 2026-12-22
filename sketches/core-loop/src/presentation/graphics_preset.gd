@@ -301,7 +301,6 @@ static func _apply_world(world: Dictionary) -> void:
 	sun.light_color = look.sun_color
 	sun.directional_shadow_split_1 = 0.18
 	sun.light_angular_distance = 0.0
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 	sun.shadow_blur = 1.0
 	_apply_fill(sun, look)
 	sun.light_energy = look.sun_energy
