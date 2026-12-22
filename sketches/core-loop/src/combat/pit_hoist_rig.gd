@@ -31,6 +31,11 @@ const DECK_SIDES := 40
 const HATCH := 3.4
 const LEAVES := 8
 const TOUCH := 1.25
+# The lens stands this far over the iron, comes no nearer the ball than this to get out of it, and goes back this fast.
+const EYE_CLEAR := 0.6
+const EYE_NEAR := 3.5
+const EYE_RISE := 0.35
+const EYE_BACK := 3.0
 const CLEAR_SECONDS := 0.2
 const RAIL := Vector2(0.45, 0.893)
 const STEPS := 26
@@ -78,6 +83,9 @@ var _ropes: Array[Array] = []
 var _cage_rope: MeshInstance3D
 var _leaves: Array[MeshInstance3D] = []
 var _pieces: Array = []
+var _camera
+var _outer := Callable()
+var _eye_share := 1.0
 
 
 # What a mark or a drone should stand on near the hoist: the land, the ramps, the skips and the deck.
@@ -160,6 +168,56 @@ func _read_dish(terrain, at: Vector3) -> void:
 		if row["element"] == "bowl" and Vector2(at.x - row["at"][0], at.z - row["at"][1]).length() < float(size[0]) * 0.5:
 			dish_radius = float(size[0]) * 0.5
 			dish_depth = float(size[1])
+
+
+# A ramp is a shell, and a lens inside it touches nothing that would push it out. The camera's own
+# last word on where the eye stands is kept out of the iron here. Aim and view direction are not touched.
+func watch(camera) -> void:
+	if camera == null:
+		return
+	_camera = camera
+	_outer = camera.channel
+	camera.channel = keep_eye_out
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_camera) and _camera.channel == keep_eye_out:
+		_camera.channel = _outer
+
+
+# `eye` drawn back along its line to the ball until it looks at the ball over the iron.
+func keep_eye_out(eye: Vector3, ball: Vector3, looks: Vector3) -> Vector3:
+	if _outer.is_valid():
+		eye = _outer.call(eye, ball, looks)
+	# A ball in the shaft or under the plates is not one the iron can be kept clear of.
+	var share := 1.0 if ball.y < surface(ball.x, ball.z) - 0.5 else _clear_share(ball, eye)
+	_eye_share = share if share < _eye_share else lerpf(_eye_share, share, 1.0 - exp(-EYE_BACK * get_process_delta_time()))
+	var out := ball.lerp(eye, _eye_share)
+	if ball.y >= surface(ball.x, ball.z) - 0.5:
+		out.y = maxf(out.y, surface(out.x, out.z) + EYE_CLEAR)
+	return out
+
+
+func _clear_share(ball: Vector3, eye: Vector3) -> float:
+	var nearest := minf(1.0, EYE_NEAR / maxf(ball.distance_to(eye), 0.01))
+	var share := 1.0
+	while share > nearest:
+		var at := ball.lerp(eye, share)
+		var lifted := maxf(at.y, surface(at.x, at.z) + EYE_CLEAR)
+		var rise := lifted - at.y
+		at.y = lifted
+		if rise <= Vector2(at.x - ball.x, at.z - ball.z).length() * EYE_RISE and _sees(at, ball):
+			return share
+		share -= 0.1
+	return nearest
+
+
+func _sees(eye: Vector3, ball: Vector3) -> bool:
+	for k in range(1, 9):
+		var at := ball.lerp(eye, k / 8.0)
+		if at.y < surface(at.x, at.z):
+			return false
+	return true
 
 
 func _build_lane(deg: float) -> void:

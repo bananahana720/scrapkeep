@@ -84,6 +84,8 @@ func _initialize() -> void:
 			await _sides()
 		if parts.is_empty() or "misses" in parts:
 			await _misses()
+		if parts.is_empty() or "lens" in parts:
+			_lens()
 		if parts.is_empty() or "ore" in parts:
 			_ore_marks()
 			_ore_damage()
@@ -202,6 +204,25 @@ func _misses() -> void:
 			free_lift.append(str(row))
 	t.eq("a mistimed roll is never slow for longer than the slam's own landing", stuck, [])
 	t.eq("rolling through without a slam never brings the Warden level", free_lift, [])
+
+
+# Low on a skip with the camera behind, its usual place is inside the ramp.
+func _lens() -> void:
+	var rig = pit.rig
+	var out: Vector3 = rig.bearings[0]
+	var ball: Vector3 = rig.global_position + out * 30.0 + Vector3.UP * (rig.dish_depth + rig.profile(30.0) + 1.05)
+	var free: Vector3 = ball + out * 3.0 + Vector3.UP * 6.0
+	t.check("a lens in the open stays where it was put", rig.keep_eye_out(free, ball, -out).is_equal_approx(free), "")
+	var inside: Vector3 = ball + out * 8.0 + Vector3.UP * 0.5
+	t.check("behind a ball low on a skip is inside the ramp", inside.y < rig.surface(inside.x, inside.z), "")
+	var eye: Vector3 = rig.keep_eye_out(inside, ball, -out)
+	var under := 0
+	for k in range(1, 21):
+		var at := ball.lerp(eye, k / 20.0)
+		under += 1 if at.y < rig.surface(at.x, at.z) else 0
+	t.check("the lens comes out of the iron and sees the ball", eye.y >= rig.surface(eye.x, eye.z) + 0.5 and under == 0,
+		"eye %.1f over the iron, %d of 20 under it" % [eye.y - rig.surface(eye.x, eye.z), under])
+	t.check("and does not crowd the ball", eye.distance_to(ball) >= Rig.EYE_NEAR - 0.1, "%.1f m" % eye.distance_to(ball))
 
 
 func _fresh() -> void:
