@@ -4,8 +4,10 @@ extends SceneTree
 # (a) with the ball near, the trolley waits over the middle and the machine swings across the road, alike at 60, 90 and 120 Hz;
 # (b) killed where it hangs: the scrap follows it down, once;
 # (c) a ball hanging on its line tears it off after a while, no sooner, and the scrap follows;
+# (h) a ball that reels itself in does not tear it off, and killed so, it throws the ball on along its way; a shot throws nobody;
 # (d) a ball that only passes: it drops alone, behind the ball, and the magnet has a load again;
 # (e) killed on the launcher, it takes the launcher along, and pigs run ahead of the ball; passed by, it leaves it standing;
+# (i) hung low on a trolley it slides into the ball's way, alike at 60, 90 and 120 Hz, no farther than its row lets it;
 # (g) on a cable it sways over the way and ends as the others do;
 # (f) a real enemy stays where it is held, neither walking nor falling, and falls once let go.
 
@@ -16,6 +18,7 @@ const HungMachine := preload("res://src/world/hung_machine.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const Context := preload("res://src/core/context.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const AugmentKit := preload("res://src/movement/augment_kit.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 
 const RAKE := {"id": "rake", "at": [0, 0], "yaw_deg": 0, "span": 50, "rise": 19, "travel": 14, "period_s": 7.5, "scrap": 10, "crew": "crew",
@@ -51,15 +54,20 @@ class FakeState:
 class FakeKit:
 	var hooked := false
 	var anchor_body
+	var smash_left := 0.0
 
 
 class FakePlayer:
 	var at := Vector3(0, 1, -120)
 	var state := FakeState.new()
 	var kit := FakeKit.new()
+	var shoved := []
 
 	func ball_position() -> Vector3:
 		return at
+
+	func shove(push: Vector3) -> void:
+		shoved.append(push)
 
 
 class FakeBody extends Node3D:
@@ -103,9 +111,11 @@ func _initialize() -> void:
 	_waits()
 	_killed()
 	_torn()
+	_smashed()
 	_passed()
 	_launcher()
 	_line()
+	_slides()
 	await _real()
 	quit(t.verdict())
 
@@ -210,6 +220,30 @@ func _torn() -> void:
 	_drop(made)
 
 
+func _smashed() -> void:
+	var made := _stand(Rake, RAKE)
+	_go(made, 1.0)
+	var player: FakePlayer = made[1].player
+	var body: FakeBody = made[1].spawner.made[0]
+	player.kit.hooked = true
+	player.kit.anchor_body = body
+	player.kit.smash_left = 1.0
+	_go(made, HungMachine.BEAR_S * 2.0)
+	t.check("(h) it holds while the ball reels itself in", body.held, str(told))
+	player.state.velocity = Vector3(6, 22, 8)
+	body.died.emit(body.position, 5)
+	t.check("(h) the ball flies on the way it was going, not up", player.shoved.size() == 1 and player.shoved[0].is_equal_approx(Vector3(0.6, 0, 0.8) * HungMachine.THROW_MPS), str(player.shoved))
+	_drop(made)
+	made = _stand(Rake, RAKE)
+	_go(made, 1.0)
+	made[1].player.state.velocity = Vector3(0, 0, 20)
+	made[1].spawner.made[0].died.emit(Vector3.UP * 9.0, 5)
+	t.eq("(h) a shot throws nobody", made[1].player.shoved, [])
+	_drop(made)
+	var real := AugmentKit.new()
+	t.check("(h) the game's own kit counts a smash the same way", "smash_left" in real and "hooked" in real and "anchor_body" in real)
+
+
 func _passed() -> void:
 	var made := _stand(Rake, RAKE)
 	made[1].player.state.velocity = Vector3(0, 0, 24)
@@ -257,6 +291,26 @@ func _line() -> void:
 	_go(made, 5.0)
 	t.check("(g) and drops behind a ball that passed", not body.held and told == [["line", "let_go"]], str(told))
 	_drop(made)
+
+
+func _slides() -> void:
+	var low := LINE.merged({"up_m": 1.9, "slides": 12}, true)
+	for hz: int in [60, 90, 120]:
+		for x: float in [-7.0, 0.0, 9.0]:
+			var made := _stand(HungLine, low)
+			made[1].player.at = Vector3(x + 3.0, 1, -120)
+			made[1].player.state.velocity = Vector3(-0.75, 0, 30)
+			while made[1].player.at.z < -0.4:
+				_go(made, 1.0 / hz, hz)
+			var gap: Vector3 = made[0].machine_point() - made[1].player.at
+			t.check("(i) %d Hz, the ball at %+.0f m: it meets it" % [hz, x], absf(gap.x) < 1.5 and absf(gap.y) < 1.2, str(gap))
+			_drop(made)
+	var wide := _stand(HungLine, low)
+	wide[1].player.at = Vector3(30, 1, -120)
+	wide[1].player.state.velocity = Vector3(0, 0, 30)
+	_go(wide, 3.9)
+	t.check("(i) a ball outside its reach stays free of it", wide[0].machine_point().x < 12.0 + HungLine.LOW_SWAY_M + 0.1, str(wide[0].machine_point()))
+	_drop(wide)
 
 
 func _real() -> void:

@@ -10,6 +10,7 @@ const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const HungMachine := preload("res://src/world/hung_machine.gd")
+const Props := preload("res://src/core/craft_prop_meshes.gd")
 const MAGNET := preload("res://assets/models/world_one/ph_magnet_frame.glb")
 
 enum { CARRYING, FALLING, EMPTY, STOPPED, HOLDING, LOOSENED }
@@ -36,6 +37,11 @@ const CALM_MPS := 2.5
 const PARK_M := 190.0
 const PARK_EASE := 3.0
 const LOOSEN_S := 0.25
+# The dark cloth that hangs from the scrap behind the machine: against the pale channel the machine alone is lost at 50 m.
+const RAG_M := Vector2(6.4, 6.0)
+const RAG_BEHIND_M := 1.5
+const RAG_CELLS := Vector2i(8, 6)
+const RAG_COLOUR := Color("17130f")
 
 var phase := CARRYING
 
@@ -58,6 +64,7 @@ var _fall_from := Vector3.ZERO
 var _hanger: Node3D
 var _load: Node3D
 var _chain: Node3D
+var _rag: Node3D
 var _machine: HungMachine
 var _machine_below := 0.0
 var _beat := 0.0
@@ -206,6 +213,9 @@ func _land(at: Vector3) -> void:
 	phase = EMPTY
 	if _load != null:
 		_load.visible = false
+	if _rag != null:
+		_rag.queue_free()
+		_rag = null
 	_ctx.events.world_fact.emit("rake_load_landed", at)
 	HazardHits.strike(get_tree(), func(feet: Vector3) -> bool: return Vector2(feet.x - at.x, feet.z - at.z).length() < HIT_M and absf(feet.y - at.y) < LOAD_M.y,
 		_id, HIT_DAMAGE, HIT_TOSS, {}, func(feet: Vector3) -> Vector3: return Vector3(feet.x - at.x, 2.0, feet.z - at.z))
@@ -272,3 +282,37 @@ func _build_chain() -> void:
 	for side: float in [-0.5, 0.5]:
 		IndustrialKit.beam(kit.steel, Vector3(side * 1.6, -CABLE_M, 0.0), Vector3(side * 0.5, -_machine_below, 0.0), 0.14)
 	_chain = kit.mount(_hanger, "Chain", "sluice")
+	_build_rag()
+
+
+func _build_rag() -> void:
+	var top := Vector3(0.0, -_machine_below + RAG_M.y * 0.55, RAG_BEHIND_M)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(_id)
+	var points := []
+	for x in RAG_CELLS.x + 1:
+		var column := []
+		var torn := rng.randf_range(0.68, 1.0)
+		for y in RAG_CELLS.y + 1:
+			var down := float(y) / RAG_CELLS.y
+			var across := float(x) / RAG_CELLS.x - 0.5
+			var droop := 0.5 * (1.0 - pow(absf(across) * 2.0, 2.0)) * (1.0 - down)
+			column.append(top + Vector3(across * RAG_M.x * (1.0 - 0.12 * down), -down * torn * RAG_M.y - droop, 0.35 * sin(across * 11.0) * down))
+		points.append(column)
+	var cloth := SurfaceTool.new()
+	cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for x in RAG_CELLS.x:
+		for y in RAG_CELLS.y:
+			var corners := [points[x][y], points[x + 1][y], points[x + 1][y + 1], points[x][y + 1]]
+			for i: int in [0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0]:
+				cloth.add_vertex(corners[i])
+	cloth.generate_normals()
+	cloth.set_material(Props.weathered_material(RAG_COLOUR, 0.95, 0.0, 0.0, "rake_rag", false))
+	var ropes := IndustrialKit.new()
+	for side: int in [0, RAG_CELLS.x]:
+		IndustrialKit.beam(ropes.steel, Vector3(signf(side - 0.5) * 1.4, -CABLE_M - LOAD_BELOW_M, 0.6), points[side][0], 0.12)
+	_rag = ropes.mount(_load, "Rag", "sluice")
+	_rag.transform = _load.transform.affine_inverse()
+	var view := MeshInstance3D.new()
+	view.mesh = cloth.commit()
+	_rag.add_child(view)

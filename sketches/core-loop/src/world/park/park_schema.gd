@@ -65,6 +65,8 @@ const CONTRAPTION_KEYS := {
 		"rise_deg", "yaw_deg", "bend_r", "water", "grip"],
 	"catch_wall": ["from", "heading_deg", "radius", "turn_deg", "lead", "height", "foot", "lean"],
 }
+# A rope drawn lower than this leaves the ball riding on thin air.
+const ROPE_SAG_M := 2.0
 const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve", "water_tube", "catch_wall"]
 const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge"]
 
@@ -218,6 +220,8 @@ const PIG_FIELDS := {"id": "s", "muzzle": "v2", "period_s": "n", "crew": "s", "r
 const HUNG_LOW_M := 7.0
 const HUNG_ROOM_M := 8.0
 const HUNG_SPAN_M := 24.0
+# Or it hangs in the ball's way on purpose, with its feet just off the ground, and slides to where the ball comes.
+const HUNG_IN_WAY_M := 2.6
 const HUNG_FIELDS := {"kind": "s", "up_m": "n"}
 const HUNG_LINE_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "span": "n", "kind": "s", "up_m": "n", "beat": "n"}
 const TANK_FIELDS := {"id": "s", "run": "a"}
@@ -374,7 +378,12 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_run_points(out, id, pigs[id]["run"])
 	var lines := _rows(out, park, "hung_rows", HUNG_LINE_FIELDS) if park.has("hung_rows") else {}
 	for id in lines:
-		if float(lines[id]["up_m"]) < HUNG_LOW_M or float(lines[id]["span"]) < HUNG_SPAN_M:
+		var slides = lines[id].get("slides", 0.0)
+		if not _is_num(slides) or float(slides) < 0.0 or float(slides) * 2.0 + HUNG_ROOM_M > float(lines[id]["span"]):
+			_add(out, id, "range", "slides is how far the machine runs to either side, %d m clear of both posts together" % HUNG_ROOM_M)
+		elif float(slides) > 0.0 and float(lines[id]["up_m"]) > HUNG_IN_WAY_M:
+			_add(out, id, "range", "a machine that slides into the ball's way hangs %.1f m up or less" % HUNG_IN_WAY_M)
+		elif (float(slides) <= 0.0 and float(lines[id]["up_m"]) < HUNG_LOW_M) or float(lines[id]["span"]) < HUNG_SPAN_M:
 			_add(out, id, "range", "the machine hangs %d m up or more, between posts %d m apart or more" % [HUNG_LOW_M, HUNG_SPAN_M])
 	for id in rescues:
 		var holder := String(rescues[id].get("quiet_until", ""))
@@ -455,6 +464,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_site(out, id, row, rows)
 		if row.has("finish") and not IndustrialKit.FINISHES.has(row.finish):
 			_add(out, id, "finish", "unknown machinery finish")
+		if row.has("sag_m") and not (row["kind"] == "cable" and _is_num(row["sag_m"]) and float(row["sag_m"]) >= 0.0 and float(row["sag_m"]) <= ROPE_SAG_M):
+			_add(out, id, "sag", "sag_m draws a cable as a steel rope that hangs 0 to %s m" % ROPE_SAG_M)
 		for key in CONTRAPTION_KEYS[row["kind"]]:
 			if not row.has(key):
 				_add(out, id, "missing", "%s contraption needs %s" % [row["kind"], key])

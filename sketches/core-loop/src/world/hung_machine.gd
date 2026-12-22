@@ -10,6 +10,8 @@ enum { ABSENT, HANGING, GONE }
 const AWAKE_M := 260.0
 # How long a line may hold before the ball's weight tears the machine off.
 const BEAR_S := 0.8
+# What a ball that smashed it by its line is thrown on with. It strikes upward, so without this it would land slower than it came.
+const THROW_MPS := 7.0
 # It drops once the ball has been this near and is this much farther off again.
 const NEAR_M := 40.0
 const PASSED_M := 14.0
@@ -23,6 +25,7 @@ var _ctx
 var _holder := ""
 var _body: Node3D
 var _borne := 0.0
+var _reeled := false
 var _nearest := INF
 
 
@@ -65,7 +68,8 @@ func hold(at: Vector3, lean: Basis, delta: float) -> void:
 		_body.died.connect(_on_died, CONNECT_ONE_SHOT)
 		phase = HANGING
 	_body.hang(at, lean, delta)
-	_borne = _borne + delta if hooked() else 0.0
+	_reeled = hooked() and _ctx.player.kit.smash_left > 0.0
+	_borne = _borne + delta if hooked() and not _reeled else 0.0
 	if _borne >= BEAR_S:
 		_release("torn", Vector3.ZERO)
 		return
@@ -90,6 +94,9 @@ func _release(how: String, velocity: Vector3) -> void:
 
 func _on_died(at: Vector3, _scrap: int) -> void:
 	phase = GONE
+	if _reeled:
+		var way: Vector3 = _ctx.player.state.velocity * Vector3(1.0, 0.0, 1.0)
+		_ctx.player.shove(way.normalized() * THROW_MPS)
 	_end("killed", at)
 
 

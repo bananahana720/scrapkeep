@@ -505,8 +505,8 @@
    "carry": {"from": [128, 222], "lip": [127, 301], "mps": 34, "toss_mps": 8}}
  ],
  "hung_rows": [
-  {"id": "slope_line_1", "at": [128, 330], "yaw_deg": 0, "span": 44, "kind": "chaser", "up_m": 9, "beat": 0.0},
-  {"id": "slope_line_2", "at": [127, 362], "yaw_deg": 0, "span": 44, "kind": "chaser", "up_m": 9, "beat": 1.6}
+  {"id": "slope_line_1", "at": [114, 250], "yaw_deg": 0, "span": 42, "kind": "chaser", "up_m": 1.9, "slides": 11, "beat": 0.0},
+  {"id": "slope_line_2", "at": [112, 380], "yaw_deg": 0, "span": 52, "kind": "chaser", "up_m": 1.9, "slides": 14, "beat": 1.6}
  ],
  "destructible_rows": [
   {"id": "dam_camp_crates", "tier": 1, "at": [49.0, 123.94, -333.0], "size": [1.4, 1.0, 1.4], "yaw_deg": 0.0},
