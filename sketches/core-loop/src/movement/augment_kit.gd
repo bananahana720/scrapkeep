@@ -35,6 +35,8 @@ var pole_time := 0.0
 var rewind_left := 0.0
 
 var gliding := false
+# Set by the place: over open sky every ball has a sail.
+var open_sky := false
 
 var slamming := false
 var slam_fall := 0.0
@@ -103,6 +105,15 @@ func knob(name: String):
 
 func on(key: String) -> bool:
 	return enabled.get(key, false)
+
+
+func can_glide() -> bool:
+	return on(Augments.GLIDE) or open_sky
+
+
+# A pilot who brings their own glide to an open sky can also hold the sail on the way up.
+func climbs_on_sail() -> bool:
+	return open_sky and on(Augments.GLIDE)
 
 
 func set_on(key: String, value: bool) -> void:

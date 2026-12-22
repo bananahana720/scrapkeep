@@ -791,7 +791,7 @@
     "sketches/core-loop/tests/park_dressing_pin_test.gd": 1,
     "sketches/core-loop/tests/park_event_forms_test.gd": 1,
     "sketches/core-loop/tests/park_events_game_test.gd": 7,
-    "sketches/core-loop/tests/park_fin_chute_hide_test.gd": 1,
+    "sketches/core-loop/tests/park_rim_collapse_test.gd": 1,
     "sketches/core-loop/tests/park_flume_lip_notch_probe_test.gd": 1,
     "sketches/core-loop/tests/park_ground_bite_test.gd": 1,
     "sketches/core-loop/tests/park_landmarks_test.gd": 2,

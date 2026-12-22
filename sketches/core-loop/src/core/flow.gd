@@ -1557,7 +1557,8 @@ func _rescue_if_fallen(ball: Vector3) -> void:
 			return
 	if ctx.terrain.contains(ball) and ball.y > ctx.terrain.floor_height(ball.x, ball.z) - RESCUE_DEPTH:
 		return
-	ctx.player.reset_to(ctx.terrain.rescue_point(ball), Vector3(v.x, 0.0, v.z))
+	var back: Dictionary = ctx.terrain.way_back(ball, v)
+	ctx.player.reset_to(back["at"], back["velocity"])
 
 
 func _rescue_lost_ball() -> void:

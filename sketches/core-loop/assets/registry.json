@@ -5307,6 +5307,45 @@
    }
   },
   {
+   "id": "hr_ledge_bush",
+   "path": "res://assets/models/highdraft/hr_ledge_bush.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (ledge plants on the granite pillars)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_ledge_plants.py",
+    "source": "Poly Haven CC0 scans (pine_tree_01, island_tree_01..03, grass_medium_01/02, shrub_02..04)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 ledge vegetation instance."
+   }
+  },
+  {
+   "id": "hr_ledge_grass",
+   "path": "res://assets/models/highdraft/hr_ledge_grass.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (ledge plants on the granite pillars)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_ledge_plants.py",
+    "source": "Poly Haven CC0 scans (pine_tree_01, island_tree_01..03, grass_medium_01/02, shrub_02..04)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 ledge vegetation instance."
+   }
+  },
+  {
+   "id": "hr_pine_bent",
+   "path": "res://assets/models/highdraft/hr_pine_bent.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (ledge plants on the granite pillars)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_ledge_plants.py",
+    "source": "Poly Haven CC0 scans (pine_tree_01, island_tree_01..03, grass_medium_01/02, shrub_02..04)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 ledge vegetation instance."
+   }
+  },
+  {
    "id": "island_large",
    "path": "res://assets/models/highdraft/island_large.glb",
    "class": "landform",
@@ -13390,7 +13429,7 @@
    "loader": "src/world/park/park_recipes.gd (place_over_greybox: drawn over its row's greybox collider, which it keeps exactly; no -col mesh)",
    "provenance": {
     "recipe": "tools/blender/park/isle_pieces.py",
-    "notes": "keel_rib_w and keel_rib_e's riveted keel rib (park_islands collider-locked rows, #149 2026-10-19 02:18Z); built by this script, no external mesh"
+    "notes": "keel_rib_w and keel_rib_e's wooden keel rib, a lapped hull side with bronze straps (park_islands collider-locked rows, #149 2026-10-19 02:18Z); built by this script, no external mesh"
    }
   },
   {
@@ -58248,6 +58287,9 @@
   "highdraft_wind_horizon",
   "highdraft_wind_mesas",
   "hooker_clips",
+  "hr_ledge_bush",
+  "hr_ledge_grass",
+  "hr_pine_bent",
   "impeller_hub",
   "impeller_rim_sector",
   "impeller_vane",

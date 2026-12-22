@@ -15,7 +15,7 @@
   },
   "files": {
     "apron.bin": "b42174f3b1c5b7cb57d66200ef3affefdad4b5de9737cdb853f891b4df7c49fc",
-    "ground.bin": "b1c755294e38e5ed0a5183d2bd579a6c8e43c1502b34fac4c784f2a13fcc37cb",
+    "ground.bin": "21e12383196470cb645520682c51fe2957371086b1c2984a4744d27afe76e637",
     "holes.bin": "3d00ed86b663cd1b8ac82b105257cd109412f92dca442048532439f920a7f645",
     "surface.bin": "a05326f5d0d446f6dd0313248330d09e12c0ffaa998b9a56c0e95205a8d2f081",
     "under.bin": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -52,7 +52,7 @@
     "min": -109.991836547852
   },
   "map": "park_pit",
-  "park_sha256": "0f809eeccd48877b3ad8489af2e86b034b84cf948f778fa2e6ac5bb15afae287",
+  "park_sha256": "00bb1be6edb509ae12bcd564c492505fa0a31ddb0ea7785543f3517f594f403d",
   "schema": "scrapkeep-park-bake/1",
-  "tool_sha256": "92cbd01a0730fd0efaaddb0a8503b5d09bc7148d9ff363aed825956f6397324b"
+  "tool_sha256": "a7c23fe68639336c4c0f348e34933415833ed5106dcbaaaf10c63ee7575daf6f"
 }

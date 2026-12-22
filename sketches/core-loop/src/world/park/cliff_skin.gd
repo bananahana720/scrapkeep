@@ -12,7 +12,7 @@ const FRAME_USEC := 1500
 var _path := ""
 var _pack: Resource
 var _next := 0
-static var _paint: ShaderMaterial
+var _paint := ShaderMaterial.new()
 
 
 static func has_bake(map_id: String) -> bool:
@@ -31,12 +31,20 @@ func start(map_id: String, threaded: bool) -> void:
 	name = "Cliffs"
 	# A park behind the menu or a pause goes on loading.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_paint.shader = load(ROCK)
 	_path = "res://assets/park/%s/cliffs.res" % map_id
 	if not threaded or ResourceLoader.load_threaded_request(_path) != OK:
 		_pack = load(_path)
 		_path = ""
 		_hang(-1)
 	set_process(not is_ready())
+
+
+# The heights tell the rock what a lens inside it would see from behind.
+func set_solid(heights: PackedFloat32Array) -> void:
+	if heights.size() == SIDE * SIDE:
+		_paint.set_shader_parameter("solid", ImageTexture.create_from_image(
+			Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, heights.to_byte_array())))
 
 
 func is_ready() -> bool:
@@ -74,9 +82,6 @@ func _hang(until: int) -> void:
 	if _pack == null:
 		push_warning("cliff_skin: no drawn rock")
 		return
-	if _paint == null:
-		_paint = ShaderMaterial.new()
-		_paint.shader = load(ROCK)
 	var meshes: Array = _pack.get_meta(&"tiles")
 	var places: PackedVector3Array = _pack.get_meta(&"places")
 	while _next < meshes.size():
@@ -90,7 +95,3 @@ func _hang(until: int) -> void:
 		if until >= 0 and Time.get_ticks_usec() > until:
 			return
 	_pack = null
-
-
-static func reset_for_tests() -> void:
-	_paint = null

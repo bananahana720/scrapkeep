@@ -327,10 +327,14 @@ static func surface_lifts(rows: Array) -> Dictionary:
 	return out
 
 
+# The floor a row's box covers, along its own x and z. A row's size is length, height, width: the length runs along z.
+static func floor_of(row: Dictionary) -> Vector2:
+	return Vector2(row["size"][2], row["size"][0])
+
+
 static func _footprint(row: Dictionary, margin: float) -> Array:
-	var size: Array = row["size"]
 	var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
-	return [_v2(row["at"]), Vector2(float(size[2]) * 0.5 + margin, float(size[0]) * 0.5 + margin),
+	return [_v2(row["at"]), floor_of(row) * 0.5 + Vector2.ONE * margin,
 		Vector2(cos(yaw), -sin(yaw)), Vector2(sin(yaw), cos(yaw))]
 
 
@@ -361,7 +365,22 @@ static func fits_drape(row: Dictionary) -> bool:
 # A natural ridge or spire of the height map that carries a rock model over it. Where
 # cliff_skin.gd draws the park's walls, the model would be the same wall a second time.
 static func rock_over_ground(row: Dictionary) -> bool:
-	return fits_drape(row) and String(row.get("society", "")) == "none" and String(row["stamp"]) in ["ridge", "spire"]
+	return _is_ridge(row) and String(row.get("society", "")) == "none"
+
+
+# A wall somebody built. Its model is the wall, so no rock is drawn below it.
+static func wall_of_its_own(row: Dictionary) -> bool:
+	return _is_ridge(row) and String(row.get("society", "")) != "none"
+
+
+static func _is_ridge(row: Dictionary) -> bool:
+	return fits_drape(row) and String(row["stamp"]) in ["ridge", "spire"]
+
+
+# A model that lies on the ground like a skin. A stone on the ground below would stick out through it.
+static func lines_ground(row: Dictionary) -> bool:
+	return row["at"] is Array and String(row["recipe"]) != "" and not rock_over_ground(row) \
+		and (String(row.get("fit", "")) != "" or String(row["recipe"]).begins_with("liner_"))
 
 
 static func fits_tile(row: Dictionary) -> bool:
@@ -1054,7 +1073,7 @@ static func clear_zones(park: Dictionary) -> Array:
 		ends[row["id"]] = [_v2(row["at"]) - half, _v2(row["at"]) + half]
 		if is_anchor_field(row):
 			fields[row.id] = _zone(row)
-		elif row["element"] != "ground" and row["element"] != "anchor_field" and not spans_park(row, park):
+		elif row["element"] != "ground" and row["element"] != "anchor_field" and not spans_park(row, park) and not is_deck(row):
 			out.append(_zone(row))
 	for row: Dictionary in park.get("activity_rows", []):
 		places[row["id"]] = [_v2(row["at"])]
@@ -1088,6 +1107,11 @@ static func clear_zones(park: Dictionary) -> Array:
 			if best > 0.001:
 				out.append({"a": leg[0], "b": leg[1], "half": ROUTE_LANE_HALF_M, "fields": fields})
 	return out
+
+
+# A canvas deck over open sky is the ground there, not a feature to keep clear.
+static func is_deck(row: Dictionary) -> bool:
+	return row["element"] == "sky_island" and String(row.get("stamp", "")) == "canopy"
 
 
 static func spans_park(row: Dictionary, park: Dictionary) -> bool:
