@@ -191,10 +191,12 @@ func _page_open() -> void:
 		for i in 10:
 			await physics_frame
 	_t.check("nothing starts while a page is open", open and not _game.launch_take.busy() and _game.flow.state_name() == "title", _game.flow.state_name())
+	# Back in the yard before the page shuts: past the line the ball would rightly leave.
+	_set_down(Vector2(0.0, 20.0))
+	await physics_frame
 	_game.screens.toggle_achievements()
 	await process_frame
-	_t.check("the page is shut again", not _game.screens.page_open())
-	_set_down(Vector2(0.0, 20.0))
+	_t.check("the page is shut again, and Camp goes on", not _game.screens.page_open() and _hub.walking and _game.flow.state_name() == "title")
 
 
 func _fall() -> void:
