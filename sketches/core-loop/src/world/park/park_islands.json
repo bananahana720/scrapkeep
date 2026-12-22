@@ -80,8 +80,6 @@
     {"id": "lookout_cairn_1", "element": "anchor_field", "landform": "mesa_rim", "society": "net_weaver", "at": [-24, -748], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": "net_weaver_cairn_count"},
     {"id": "lookout_cairn_2", "element": "anchor_field", "landform": "mesa_rim", "society": "net_weaver", "at": [24, -748], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
     {"id": "lookout_cairn_3", "element": "anchor_field", "landform": "mesa_rim", "society": "net_weaver", "at": [0, -762], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
-    {"id": "keel_rib_w", "element": "ledge", "landform": "sky_island", "society": "ancient", "at": [-27.9, 465.8], "y": null, "size": [50, 12, 3], "yaw_deg": -156.5, "verb": "swing", "ride_fact": "", "home": "", "recipe": "isle_keel_rib", "stamp": "", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-    {"id": "keel_rib_e", "element": "ledge", "landform": "sky_island", "society": "ancient", "at": [27.9, 465.8], "y": null, "size": [50, 12, 3], "yaw_deg": 156.5, "verb": "swing", "ride_fact": "", "home": "", "recipe": "isle_keel_rib", "stamp": "", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
     {"id": "isle_post_5", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [-126, 444], "y": null, "size": [8, 30, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "spire", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
     {"id": "isle_post_6", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [126, 444], "y": null, "size": [8, 30, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "spire", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
     {"id": "isle_post_9", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [-100, 398], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
@@ -156,7 +154,7 @@
     {"id": "kite_carve", "points": [[232, -34], [270, -30], [296, -8], [284, 18]], "width_m": 5.8}
   ],
   "ring_rows": [
-    {"id": "ring_line", "kind": "line", "at": [-46, 200], "heading_deg": 8, "y": 103.5},
+    {"id": "ring_line", "kind": "line", "at": [-64, 22], "heading_deg": -6},
     {"id": "ring_repair", "kind": "repair", "at": [0, 362], "heading_deg": 0}
   ],
   "trace_rows": [
