@@ -113,7 +113,6 @@ void fragment() {
 	// Sage and juniper, seen from here as a dull stain that likes the hollows.
 	float brush = smoothstep(0.42, 0.72, 0.55 * world_patch(place.xz / 130.0 + 9.0) + 0.45 * world_patch(place.xz / 19.0));
 	floor_c = mix(floor_c, plant_colour, plant_share * brush * smoothstep(0.80, 0.95, n.y));
-	// Level ground on top of a wall is swept bare and pale.
 	float skirt = smoothstep(0.985, 0.90, n.y);
 	floor_c = mix(floor_c, mix(mean(world_beds.z) * vec3(1.09, 0.81, 0.78), plain, country_share)
 			* (0.75 + 0.5 * drift), 0.55 * skirt);
