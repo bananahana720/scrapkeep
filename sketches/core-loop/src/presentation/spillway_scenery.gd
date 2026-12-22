@@ -40,6 +40,8 @@ const W1_PBR_SETS := {
 	# multiplier (dry, wet, fresh split), so each piece paints its own water line.
 	"canal_timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(2.06, 2.02, 1.86)},
 }
+# The sets whose pieces are masonry or curb: they take the poured concrete, whose vertex colour keeps their paint.
+const W1_POURED_KINDS := ["dam_concrete", "dam_landmark", "concrete", "canyon_curb"]
 const W1_CONCRETE_ROWS := ["headrace", "intake_deck", "intake_chute", "gatehouse", "annex", "powerhouse", "west_wash", "half_pipe_concrete", "wasteway_chute", "weir_chute", "weir_apron", "main_canal", "lateral_canal", "butte_gap", "plunge_pool", "training_wall", "abutment", "service_ledge", "lobber_ledge", "dam_spillway_tunnel", "spillway_tunnel", "anchor_block"]
 const W1_IRON_ROWS := ["kicker", "mast", "pylon", "crane", "bridge", "rail", "truss", "intake", "spout", "reach", "siphon_span", "crib", "valve", "survey", "flume_ride_pier", "bend_zip_pier", "bluff_ride_pier", "siphon_ride_pier", "gap_work_deck", "crew_ledges"]
 const W1_CURB_ROWS := ["slot_canyon", "upper_slot", "corkscrew_slot", "fin", "spire", "pool_rock", "cliff_rooms", "viga", "trestle_hollow", "bench_run_wash", "gap_wash", "mesa_spill", "bend_return_wash", "tailwater", "eye_mouth", "the_eye", "toe_vent"]
@@ -545,7 +547,7 @@ static func w1_pbr_texture(kind: String, channel: String, dir: String = W1_PBR_D
 static func w1_pbr_material(kind: String) -> ShaderMaterial:
 	if _w1_park_mats.has(kind):
 		return _w1_park_mats[kind]
-	if kind == "dam_concrete":
+	if kind in W1_POURED_KINDS:
 		_w1_park_mats[kind] = POURED
 		return POURED
 	var spec: Dictionary = W1_PBR_SETS.get(kind, W1_PBR_SETS["dam_concrete"])
