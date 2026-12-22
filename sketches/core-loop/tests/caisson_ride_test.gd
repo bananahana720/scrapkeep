@@ -46,7 +46,10 @@ func _run() -> void:
 		await _side_entry(tube)
 		await _ride(tube)
 		await _slip(tube)
-	await _bank_jump(tubes[1])
+	await _east_entry(tubes[1], Vector3(44.87, -95.12, 334.80), Vector3(17.42, 7.86, -23.65),
+		"a jump wide of the east mouth")
+	await _east_entry(tubes[1], _on_bank(Vector3(41.79, -96.54, 331.67)), Vector3(12.18, 5.13, 2.95),
+		"a roll that slides along the east edge")
 	await _west_bank(tubes[0])
 	quit(t.verdict())
 
@@ -128,11 +131,11 @@ func _west_bank(tube: WaterTube) -> void:
 	await physics_frame
 
 
-# A jump that cleared the east shoulder and sailed along the outside of the tube.
-func _bank_jump(tube: WaterTube) -> void:
+# Two hand approaches that carried the ball outside the closed bore.
+func _east_entry(tube: WaterTube, start: Vector3, velocity: Vector3, label: String) -> void:
 	var way := tube.course
 	var ball: Player = _start(way, 0.0, 14.0, 5046.25).ball
-	ball.reset_to(Vector3(44.87, -95.12, 334.80), Vector3(17.42, 7.86, -23.65))
+	ball.reset_to(start, velocity)
 	var at := Vector3.ZERO
 	var caught := false
 	for tick in 4 * Engine.physics_ticks_per_second:
@@ -142,7 +145,7 @@ func _bank_jump(tube: WaterTube) -> void:
 		if at.x >= way.lead and way.contains(p):
 			caught = true
 			break
-	t.check("a jump wide of the east mouth lands inside the bore", caught, str(at))
+	t.check(label + " lands inside the bore", caught, str(at))
 	ball.queue_free()
 	await physics_frame
 

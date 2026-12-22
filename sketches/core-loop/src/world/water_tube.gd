@@ -412,13 +412,15 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 			if s < -course.mouth_m and course.open_m <= 0.0:
 				var depth := -course.mouth_m - s
 				var cross_slope := smoothstep(6.0, 10.0, absf((point - course.start).dot(course.first.x)))
-				var crown := smoothstep(0.0, 4.5, depth) * smoothstep(8.0, 4.5, depth)
+				var crown := smoothstep(0.0, 4.2, depth) * smoothstep(5.6, 4.2, depth)
 				point.y += 1.4 * crown * cross_slope * smoothstep(1.0, 0.4, distance)
 			# Round the outside of the bank back towards the water.
 			if course.open_m > 0.0 and distance > 0.0:
-				var shoulder := 4.0 * distance * (1.0 - distance)
+				var shoulder := smoothstep(0.25, 0.69, distance) * smoothstep(1.0, 0.69, distance)
 				var rim := smoothstep(-course.mouth_m - course.apron_m, -course.mouth_m, s)
-				point.y += 2.5 * shoulder * shoulder * rim * smoothstep(seam, course.throat(), s)
+				var height := lerpf(2.5, 4.4, smoothstep(-course.mouth_m, -course.mouth_m + 7.0, s))
+				var bank := height * shoulder * rim * smoothstep(seam, course.throat(), s)
+				point.y = minf(course.start.y - course.bore.y * 0.55, point.y + bank)
 			row.append(point)
 		out.append(row)
 	return out
