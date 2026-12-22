@@ -62,9 +62,8 @@ func _process(_delta: float) -> bool:
 			var key: int = _game.pad_screen_key(_pad(JOY_BUTTON_A))
 			_t.eq("S1-5 A on the title is Space", key, KEY_SPACE)
 			_game.screen_key(key)
-			_t.eq("S1-5 A starts from the title", flow.state_name(), "class_select")
+			_t.eq("S1-5 A on the title rolls straight in", flow.state_name(), "stage")
 		"play":
-			flow.choose_class(0)
 			_t.check("S1-5 a run is on", flow.in_play(), "state %s" % flow.state_name())
 			_t.eq("S1-5 A in play maps to no screen key", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_NONE)
 			_retry()

@@ -8,6 +8,7 @@ const MossMornings := preload("res://src/core/moss_mornings.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const NextMorning := preload("res://src/ui/next_morning.gd")
 const MorningCard := preload("res://src/ui/morning_card.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const T := preload("res://tests/support/t.gd")
 
 # From the last hit to rolling again.
@@ -62,6 +63,7 @@ func _boot() -> void:
 func _keep_profile_over(old) -> void:
 	var path: String = old.storage_dir.path_join("profile.json")
 	var kept := FileAccess.get_file_as_bytes(path)
+	BackgroundLoads.settle()
 	old.free()
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var file := FileAccess.open(path, FileAccess.WRITE)
@@ -160,6 +162,7 @@ func _run() -> void:
 
 	await _boot()
 	_t.eq("M1 the mornings are there after a new launch", LastDay.mornings(_game.ctx.profile), 4)
+	BackgroundLoads.settle()
 	_game.free()
 	_profiles()
 	_lines()

@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Profile := preload("res://src/core/profile.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Play means rolling.
@@ -49,6 +50,7 @@ func _boot() -> void:
 func _keep_profile_over(old) -> void:
 	var path: String = old.storage_dir.path_join("profile.json")
 	var kept := FileAccess.get_file_as_bytes(path)
+	BackgroundLoads.settle()
 	old.free()
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var file := FileAccess.open(path, FileAccess.WRITE)
@@ -135,6 +137,7 @@ func _run() -> void:
 	_t.eq("S2 and so does the pilot", _game.run.class_id(), sable)
 
 	_old_profile()
+	BackgroundLoads.settle()
 	_game.free()
 	_wipe()
 	quit(_t.verdict())

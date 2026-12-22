@@ -81,7 +81,7 @@ func _walk() -> void:
 	_t.check("fresh profile has no Brindle row", not profile.earned(ROW), ROW)
 	_t.check("fresh profile has no Tarn", not profile.has_pilot(TARN), TARN)
 	_t.eq("boots on the title", flow.state_name(), "title")
-	game.screen_key(KEY_SPACE)
+	game.screen_key(KEY_P)
 	if not await _settle_select("fresh"):
 		return
 	_t.eq("fresh: Sable only selectable, Tarn not", _selectable(), [SABLE])
