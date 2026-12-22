@@ -98,6 +98,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, run) -> void:
 	_ball_mps = velocity.length()
 	_jet.step(delta, ball, velocity, run)
 	_step_plate(delta)
+	if _view != null:
+		_view.follow(ball)
 
 
 func on_piece_shattered(id: String) -> void:

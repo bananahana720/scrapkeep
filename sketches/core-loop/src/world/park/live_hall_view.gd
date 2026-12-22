@@ -14,6 +14,12 @@ const WAY_OUT := Color("f2cf3a")
 const STEAM := Color("eef2ee")
 const WARN_STEAM := Color("ff5a3c")
 
+# A part of the runner that comes between the lens and the ball thins out. It stays thin until it is a little further
+# off than where it began, so a passing blade never flickers.
+const COVER_M := 1.0
+const UNCOVER_M := 1.8
+const COVER_ALPHA := 0.12
+
 const BELT := """shader_type spatial;
 render_mode cull_disabled, diffuse_lambert;
 uniform vec3 body : source_color;
@@ -34,6 +40,10 @@ var _row := {}
 var _jet
 var _steam: MeshInstance3D
 var _runner: Node3D
+var _covers: Array[MeshInstance3D] = []
+var _solid := {}
+var _thin := {}
+var _ball := Vector3.INF
 var _belt_shader: Shader
 
 
@@ -46,16 +56,19 @@ func build(row: Dictionary, jet) -> void:
 	_runner = Node3D.new()
 	add_child(_runner)
 	_runner.position = Vector3(float(turbine.at[0]), 0.0, float(turbine.at[1]))
-	_drum(float(turbine.shaft_m), float(turbine.shaft_height_m), float(turbine.floor_m), STILL)
+	_covers.append(_drum(float(turbine.shaft_m), float(turbine.shaft_height_m), float(turbine.floor_m), STILL))
 	var across := float(turbine.across_m)
 	var tall := float(turbine.height_m)
 	var low := float(turbine.floor_m)
-	_drum(across * 0.62, tall, low, STILL)
+	_covers.append(_drum(across * 0.62, tall, low, STILL))
 	for k in int(turbine.blades):
 		var hub := Node3D.new()
 		_runner.add_child(hub)
 		hub.rotation.y = TAU * float(k) / float(turbine.blades)
-		_box(hub, Vector3(across * 0.4, low + tall * 0.5, 0.0), Vector3(across * 0.2, tall, 0.5), MOVES)
+		_covers.append(_box(hub, Vector3(across * 0.4, low + tall * 0.5, 0.0), Vector3(across * 0.2, tall, 0.5), MOVES))
+	for part in _covers:
+		_solid[part] = part.material_override
+		_thin[part] = _thinned(part.material_override)
 	_steam = _box(self, jet.box.get_center(), jet.box.size, STEAM)
 	_steam.visible = false
 
@@ -98,9 +111,28 @@ func show_plate(plate: Node3D, size: Vector3) -> void:
 	_box(plate, Vector3.ZERO, size, MOVES)
 
 
+func follow(ball: Vector3) -> void:
+	_ball = ball
+
+
+# Thins every part of the runner that stands between the lens and the ball and gives back how many do.
+func clear_sight(lens: Vector3, ball: Vector3) -> int:
+	var thin := 0
+	for part in _covers:
+		var here := part.global_transform.affine_inverse()
+		var margin := UNCOVER_M if part.material_override == _thin[part] else COVER_M
+		var covering := part.mesh.get_aabb().grow(margin).intersects_segment(here * lens, here * ball) != null
+		part.material_override = _thin[part] if covering else _solid[part]
+		thin += int(covering)
+	return thin
+
+
 func _process(delta: float) -> void:
 	if not MotionPrefs.reduced_motion:
 		_runner.rotation.y -= float(_row.turbine.spin_rad_s) * delta
+	var camera := get_viewport().get_camera_3d()
+	if camera != null and _ball.is_finite():
+		clear_sight(camera.global_position, _ball)
 	var phase: String = _jet.phase()
 	_steam.visible = phase != _jet.IDLE
 	if not _steam.visible:
@@ -116,12 +148,20 @@ func _process(delta: float) -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if warn else BaseMaterial3D.TRANSPARENCY_ALPHA
 
 
-func _drum(across: float, height: float, floor_m: float, tint: Color) -> void:
+static func _thinned(mat: StandardMaterial3D) -> StandardMaterial3D:
+	var thin: StandardMaterial3D = mat.duplicate()
+	thin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	thin.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	thin.albedo_color.a = COVER_ALPHA
+	return thin
+
+
+func _drum(across: float, height: float, floor_m: float, tint: Color) -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = across * 0.5
 	mesh.bottom_radius = across * 0.5
 	mesh.height = height
-	_part(_runner, mesh, Vector3(0.0, floor_m + height * 0.5, 0.0), tint)
+	return _part(_runner, mesh, Vector3(0.0, floor_m + height * 0.5, 0.0), tint)
 
 
 func _box(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
