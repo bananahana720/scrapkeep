@@ -577,6 +577,9 @@ func _rescue_ball() -> void:
 	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(dark)
+	var audio = game.audio()
+	if audio != null:
+		audio.play_at("ring_out_fall", ball.ball_position(), 0.0, 1.0, "SFX", "ring_out_fall")
 	_rescue = create_tween()
 	_rescue.tween_property(dark, "modulate:a", 1.0, RESCUE_FADE_S[0])
 	_rescue.tween_callback(func():

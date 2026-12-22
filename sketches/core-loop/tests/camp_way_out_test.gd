@@ -8,7 +8,7 @@ extends SceneTree
 #     slides over the line while its player steers it back;
 #   - on every other side the ground climbs until the ball rolls back, at full boost and with jumps, and nobody is
 #     put back at the start;
-#   - a ball that does fall out of the world comes back behind a short dark.
+#   - a ball that does fall out of the world comes back behind a short dark, with the sound of a fall.
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -146,11 +146,14 @@ func _turn_round() -> void:
 
 func _fall() -> void:
 	_set_down(Vector2(0.0, 20.0))
+	var audio = _game.audio()
+	var mark: int = audio.cue_log_total
 	_game.player.reset_to(_hub.HUB_ORIGIN + Vector3(0.0, -40.0, 20.0))
 	_game.player.body().global_position = _hub.HUB_ORIGIN + Vector3(0.0, -40.0, 20.0)
 	await physics_frame
 	await physics_frame
 	_t.check("a ball that fell out goes dark first", _hub.has_node("CampRescue") and _here().y < -20.0)
+	_t.eq("and is heard once", audio.cues_since(mark).filter(func(cue: Array): return cue[1] == "ring_out_fall").size(), 1)
 	for i in 3 * Engine.physics_ticks_per_second:
 		await physics_frame
 		if not _hub.has_node("CampRescue"):
