@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode diffuse_burley;
+render_mode diffuse_burley, world_vertex_coords;
 
 uniform vec4 glow_color : source_color;
 uniform float face_energy = 0.06;
@@ -10,6 +10,20 @@ uniform float ink_strength = 0.86;
 uniform float glint_strength = 0.28;
 uniform float body_tone = 1.0;
 uniform float flash_scale = 1.0;
+// A dropped piece's fall: INSTANCE_CUSTOM is where it burst, seen from where it lies, and when.
+// The same path as ScrapField._flight.
+uniform float fall_clock = 0.0;
+
+void vertex() {
+	if (INSTANCE_CUSTOM.w > 0.0) {
+		float u = clamp((fall_clock - INSTANCE_CUSTOM.w) / 0.5, 0.0, 1.0);
+		float left = (1.0 - u) * (1.0 - u);
+		float v = u / 0.72;
+		float w = (u - 0.72) / 0.28;
+		float up = u < 0.72 ? INSTANCE_CUSTOM.y * (1.0 - v * v) + 4.0 * v * (1.0 - v) : 1.2 * w * (1.0 - w);
+		VERTEX += vec3(INSTANCE_CUSTOM.x * left, up, INSTANCE_CUSTOM.z * left);
+	}
+}
 
 void fragment() {
 	ALBEDO = COLOR.rgb;

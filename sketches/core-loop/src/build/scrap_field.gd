@@ -117,6 +117,26 @@ var panel_takes: Array[Dictionary] = []
 var _panel_mesh: Mesh
 var _panel_material: Material
 const GROUND_PLATE := 2.0
+# What a beaten machine drops bursts up, falls, hops once and lies. The path is a formula of time
+# that the pickup shader and `_flight` both follow; change one and change the other.
+const FALL_S := 0.5
+const FALL_PART := 0.72
+const FALL_RISE_M := 1.0
+const FALL_HOP_M := 0.3
+const FALL_PENDING := 1.0e9
+const FALL_FROM := 1.2
+const FALL_DEEPEST_M := 14.0
+const FALL_SKIN_M := 0.03
+const BURST_NEAR_M := 1.1
+const BURST_FAR_M := 2.8
+const BURST_FAN := PI * 0.85
+const GROUND_LOOKS_PER_STEP := 12
+const WORLD_MASK := 1
+var _fall_clock := 1.0
+var _fall_ends := 0.0
+var _looks: Array[PickupItem] = []
+var _ball_at := Vector3.INF
+var _ball_was := Vector3.INF
 static var _ground_plates := {}
 var _caches := {}
 var _trail := {}
@@ -157,6 +177,11 @@ class PickupItem:
 	var in_grid := false
 	var items_slot := -1
 	var moving_slot := -1
+	# Where the burst started, seen from where the piece comes to lie, and when; 0 is no flight.
+	var fall_from := Vector3.ZERO
+	var born := 0.0
+	var lies := false
+	var place_height := 0.0
 	var global_position: Vector3:
 		get:
 			if _field != null and is_instance_valid(_field) and _field.is_inside_tree():
@@ -308,6 +333,7 @@ static func extra_warm_views() -> Array[Node3D]:
 static func _warm_mm_node(mesh: Mesh, material: Material) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
 	mm.mesh = mesh
 	mm.instance_count = 1
 	mm.visible_instance_count = 1
@@ -496,6 +522,7 @@ func _exit_tree() -> void:
 func _make_multimesh_node(mesh: Mesh, material: Material, capacity: int) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
 	mm.mesh = mesh
 	InstanceBuffer.reserve(mm, maxi(1, capacity))
 	var node := MultiMeshInstance3D.new()
@@ -813,6 +840,8 @@ func _sync_multimeshes_now() -> void:
 		mm.set_instance_transform(item.mm_slot, xf)
 		if item.upload == Upload.PLACE:
 			mm.reset_instance_physics_interpolation(item.mm_slot)
+			var from := item.fall_from
+			mm.set_instance_custom_data(item.mm_slot, Color(from.x, from.y, from.z, item.born))
 		item.upload = Upload.CURRENT
 	_dirty_items.clear()
 	_mm_dirty = false
@@ -886,6 +915,9 @@ func clear() -> void:
 	_trail.clear()
 	_idle_step = 0
 	_idle_cursor = 0
+	_looks.clear()
+	_ball_at = Vector3.INF
+	_ball_was = Vector3.INF
 	_sync_multimeshes()
 
 
@@ -912,6 +944,8 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 	for item in _items:
 		if not is_instance_valid(item):
 			continue
+		if item is PickupItem and _in_flight(item as PickupItem):
+			_end_flight(item as PickupItem)
 		var closest := Geometry3D.get_closest_point_to_segment(item.global_position, from, to)
 		if closest.distance_to(item.global_position) <= radius:
 			item.global_position = item.global_position.move_toward(from, step_dist)
@@ -933,7 +967,7 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 func carry(drift: Callable, ground: Callable, delta: float) -> int:
 	var moved := 0
 	for item in _items:
-		if not is_instance_valid(item) or _caught.has(item) or (item is PickupItem and (item as PickupItem).is_caught):
+		if not is_instance_valid(item) or _caught.has(item) or (item is PickupItem and ((item as PickupItem).is_caught or _in_flight(item as PickupItem))):
 			continue
 		var from: Vector3 = item.global_position
 		var by: Vector3 = drift.call(from) * delta
@@ -1104,12 +1138,15 @@ func cog_value() -> int:
 
 func drop_cogs(at: Vector3, amount: int) -> void:
 	begin_batch()
+	var way := _burst_way(at)
 	if horde_active and amount > 0:
-		_add_cog(at + Vector3.UP * 1.2, amount)
+		_burst(_add_cog(at + Vector3.UP * FALL_FROM, amount), at, _burst_spot(at, way, 0))
 	else:
 		for i in amount:
 			var angle := TAU * i / float(amount)
-			_add_cog(at + Vector3(cos(angle) * COG_RING, 1.2, sin(angle) * COG_RING), 1)
+			var cog := _add_cog(at + Vector3(cos(angle) * COG_RING, FALL_FROM, sin(angle) * COG_RING), 1)
+			# Cogs take their places between the pieces'.
+			_burst(cog, at, _burst_spot(at, way, i + 97))
 	_finish_drop()
 
 
@@ -1120,7 +1157,8 @@ func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int) -
 	var side := flat.cross(Vector3.UP).normalized() * COG_LINE_SIDE
 	for i in amount:
 		var t := (i + 0.5) / float(maxi(1, amount))
-		_add_cog(at + flat * length * t + side + Vector3.UP * 1.2, 1)
+		var spot := at + flat * length * t + side
+		_burst(_add_cog(spot + Vector3.UP * FALL_FROM, 1), at, spot)
 	_fold_gears()
 	_batch_depth -= 1
 	_sync_multimeshes()
@@ -1169,11 +1207,13 @@ func drop_recovery(terrain, from: Vector3, heading: Vector3, amount: int, count:
 func drop(at: Vector3, amount: int, rng: RandomNumberGenerator) -> void:
 	begin_batch()
 	var pieces := mini(amount, HORDE_SCRAP_BURST) if horde_active else amount
+	var way := _burst_way(at)
 	# Roll every unit, so crowd size cannot change the next spill or reward.
 	for i in amount:
 		var offset := Vector3(rng.randf_range(-2.0, 2.0), 1.2, rng.randf_range(-2.0, 2.0))
 		if i < pieces:
 			var piece := _add(at + offset)
+			_burst(piece, at, _burst_spot(at, way, i))
 			if i + pieces < amount:
 				_units[piece] = floori(float(amount - 1 - i) / pieces)
 	_finish_drop()
@@ -1186,6 +1226,111 @@ func _finish_drop() -> void:
 		_fold_pieces()
 		_fold_gears()
 	end_batch()
+
+
+# Pieces still falling, or waiting for their ground.
+func airborne() -> int:
+	var total := 0
+	for item in _items:
+		if item is PickupItem and _in_flight(item as PickupItem):
+			total += 1
+	return total
+
+
+# Away from the ball, so a burst never covers it; with the ball right on top, the way it was going.
+func _burst_way(at: Vector3) -> Vector3:
+	if _ball_at == Vector3.INF:
+		return Vector3.ZERO
+	var way := Vector3(at.x - _ball_at.x, 0.0, at.z - _ball_at.z)
+	if way.length_squared() < 0.25:
+		way = Vector3(_ball_at.x - _ball_was.x, 0.0, _ball_at.z - _ball_was.z)
+	return way.normalized() if way.length_squared() > 0.000001 else Vector3.ZERO
+
+
+# Where piece number `n` of a burst goes: a fan about the blow, or all round when there is none.
+func _burst_spot(at: Vector3, way: Vector3, n: int) -> Vector3:
+	var turn := fposmod(n * 0.618034 + 0.5, 1.0) - 0.5
+	var far := lerpf(BURST_NEAR_M, BURST_FAR_M, fposmod(n * 0.754878 + 0.25, 1.0))
+	var ahead := way if way != Vector3.ZERO else Vector3.FORWARD
+	return at + ahead.rotated(Vector3.UP, turn * (BURST_FAN if way != Vector3.ZERO else TAU)) * far
+
+
+# Sends a new piece from the machine's place to lie at `spot`. It waits where it burst until its ground is known.
+func _burst(item: PickupItem, at: Vector3, spot: Vector3) -> void:
+	var start := at + Vector3.UP * FALL_FROM
+	_grid_remove(item)
+	item.position = Vector3(spot.x, start.y, spot.z)
+	_grid_add(item)
+	item.fall_from = start - item.position
+	item.born = FALL_PENDING
+	item.lies = true
+	item.place_height = start.y
+	item.rotation = Vector3(0.0, item.phase, 0.0)
+	_looks.append(item)
+	_mark_mm_dirty(item, Upload.PLACE)
+
+
+# One look at the ground for each piece, a few pieces a step.
+func _look_down() -> void:
+	var done := 0
+	while done < _looks.size() and done < GROUND_LOOKS_PER_STEP:
+		var item := _looks[done]
+		done += 1
+		if item.items_slot < 0 or item.born != FALL_PENDING or item.is_caught:
+			continue
+		var start := item.position + item.fall_from
+		var rest := _rest_height(item)
+		item.position.y = rest
+		item.base_y = rest
+		item.fall_from = start - item.position
+		item.born = 0.0 if MotionPrefs.reduced_motion else _fall_clock
+		_fall_ends = maxf(_fall_ends, _fall_clock + FALL_S)
+		_mark_mm_dirty(item, Upload.PLACE)
+	if done > 0:
+		_looks = _looks.slice(done)
+		_mm_dirty = true
+
+
+# On what is solid under it. Over nothing, far below or up inside something, at the machine's height, as it always was.
+func _rest_height(item: PickupItem) -> float:
+	var height := item.place_height
+	if not is_inside_tree():
+		return height
+	var from := item.global_position
+	from.y = height
+	var to := Vector3(from.x, height - FALL_DEEPEST_M, from.z)
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK))
+	if hit.is_empty():
+		return height
+	return (hit["position"] as Vector3).y - global_position.y - item.mesh.get_aabb().position.y + FALL_SKIN_M
+
+
+func _in_flight(item: PickupItem) -> bool:
+	return item.born == FALL_PENDING or (item.born > 0.0 and _fall_clock < item.born + FALL_S)
+
+
+# How far from its resting place a falling piece is now.
+func _flight(item: PickupItem) -> Vector3:
+	var from := item.fall_from
+	var u := clampf((_fall_clock - item.born) / FALL_S, 0.0, 1.0)
+	var left := (1.0 - u) * (1.0 - u)
+	var up: float
+	if u < FALL_PART:
+		var v := u / FALL_PART
+		up = from.y * (1.0 - v * v) + FALL_RISE_M * 4.0 * v * (1.0 - v)
+	else:
+		var w := (u - FALL_PART) / (1.0 - FALL_PART)
+		up = FALL_HOP_M * 4.0 * w * (1.0 - w)
+	return Vector3(from.x * left, up, from.z * left)
+
+
+# Takes a piece out of its fall where it is now.
+func _end_flight(item: PickupItem) -> void:
+	item.position += _flight(item)
+	item.born = 0.0
+	item.fall_from = Vector3.ZERO
+	_move_to_dynamic(item)
+	_mark_mm_dirty(item, Upload.PLACE)
 
 
 # The heft part of the reach, monotonic in heft and capped at 18 m.
@@ -1208,7 +1353,8 @@ func drop_line(at: Vector3, heading: Vector3, length: float, amount: int, rng: R
 	var flat := Vector3(heading.x, 0.0, heading.z).normalized()
 	for i in amount:
 		var t := (i + 0.5) / float(maxi(1, amount))
-		_add(at + flat * length * t + Vector3(rng.randf_range(-1.5, 1.5), 1.2, rng.randf_range(-1.5, 1.5)))
+		var spot := at + flat * length * t + Vector3(rng.randf_range(-1.5, 1.5), FALL_FROM, rng.randf_range(-1.5, 1.5))
+		_burst(_add(spot), at, spot)
 	_fold_pieces()
 	_batch_depth -= 1
 	_sync_multimeshes()
@@ -1217,6 +1363,16 @@ func drop_line(at: Vector3, heading: Vector3, length: float, amount: int, rng: R
 # Returns where each piece was taken this tick; the run state owns the total.
 func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	_flush_pending_folds()
+	_ball_was = _ball_at if _ball_at != Vector3.INF else ball
+	_ball_at = ball
+	var flying := _fall_clock < _fall_ends
+	_fall_clock += delta
+	_look_down()
+	# The last tick past the end is told to the shader too, so nothing stays short of its place.
+	if flying or _fall_clock < _fall_ends:
+		for material in [_material, _cog_material]:
+			if material is ShaderMaterial:
+				(material as ShaderMaterial).set_shader_parameter("fall_clock", _fall_clock)
 	var motion_on := not MotionPrefs.reduced_motion
 	if motion_on:
 		_spin += delta * 2.4
@@ -1278,6 +1434,8 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 			is_caught = pi.is_caught
 			is_recovery = pi.is_recovery
 			var ip := pi.position
+			if pi.born > 0.0 and _fall_clock < pi.born + FALL_S:
+				ip += _flight(pi)
 			if not is_caught and not is_recovery:
 				var dx := ball_local.x - ip.x
 				var dz := ball_local.z - ip.z
@@ -1338,7 +1496,10 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 				_caught[item] = _catch_side(item)
 				is_caught = true
 				if pi != null:
+					if _in_flight(pi):
+						_end_flight(pi)
 					pi.is_caught = true
+					pi.lies = false
 					_move_to_dynamic(pi)
 			var phase: float = pi.phase if pi != null else float(_phase.get(item, 0.0))
 			var is_panel := pi == null and _panels.has(item)
@@ -1355,7 +1516,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 				if pi != null:
 					_mark_mm_dirty(pi)
 				changed = true
-			elif not motion_on and (pi != null or _base_y.has(item)):
+			elif not motion_on and ((pi != null and not pi.lies) or _base_y.has(item)):
 				var want_y: float = pi.base_y if pi != null else float(_base_y[item])
 				if item.position.y != want_y:
 					item.position.y = want_y
@@ -1363,7 +1524,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 						_mark_mm_dirty(pi)
 					changed = true
 			# A panel turns upright so its light column stays a column.
-			if is_caught or (not motion_on and not _motion_snapped):
+			if is_caught or (not motion_on and not _motion_snapped and (pi == null or not pi.lies)):
 				if motion_on:
 					var lean_t := 1.0 if is_caught else clampf(1.0 - (distance - reach) / aware_span, 0.0, 1.0)
 					var spin_now := _spin * (1.0 + 0.85 * lean_t) + phase
@@ -1403,7 +1564,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 				_idle_cursor += 1
 				var pi := item as PickupItem
 				if pi != null:
-					if pi.is_caught:
+					if pi.is_caught or pi.lies:
 						continue
 					var ip := pi.position
 					var dx := ball_local.x - ip.x
@@ -1586,8 +1747,10 @@ func _fold_gears() -> void:
 			_items_remove_at(to_remove[k])
 
 
-func _add_cog(at: Vector3, value: int) -> void:
-	_cogs[_add(at, _cog_mesh, _cog_material, PickupItem.KIND_COG)] = value
+func _add_cog(at: Vector3, value: int) -> PickupItem:
+	var cog := _add(at, _cog_mesh, _cog_material, PickupItem.KIND_COG)
+	_cogs[cog] = value
+	return cog
 
 
 func _add_panel(at: Vector3, mesh: Mesh = null, material: Material = null) -> MeshInstance3D:
@@ -1611,6 +1774,9 @@ func _add(at: Vector3, mesh: Mesh = null, material: Material = null, explicit_ki
 	item.scale = Vector3.ONE
 	item.is_caught = false
 	item.is_recovery = false
+	item.fall_from = Vector3.ZERO
+	item.born = 0.0
+	item.lies = false
 	item.mm_slot = -1
 	item.upload = Upload.CURRENT
 	item.mesh = mesh if mesh != null else _mesh

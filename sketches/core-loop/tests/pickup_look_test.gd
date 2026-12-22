@@ -26,7 +26,11 @@ func _pickup(material: Material, color: Color, label: String) -> void:
 	t.near(label + " emission ceiling", mat.get_shader_parameter("emission_ceiling"), 1.35)
 	var code := mat.shader.code
 	t.check(label + " original opaque painted faces", code.contains("ALBEDO = COLOR.rgb;")
-		and not code.contains("ALPHA") and not code.contains("unshaded") and not code.contains("void vertex"))
+		and not code.contains("ALPHA") and not code.contains("unshaded"))
+	# The vertex stage is there for one thing: a dropped piece's fall.
+	var vertex_stage := code.get_slice("void vertex()", 1).get_slice("void fragment()", 0)
+	t.check(label + " vertices move only along a fall", vertex_stage.contains("INSTANCE_CUSTOM")
+		and vertex_stage.count("VERTEX") == 1 and vertex_stage.contains("VERTEX +="))
 	t.check(label + " view-dependent glow with a ceiling", code.contains("dot(normalize(NORMAL), normalize(VIEW))")
 		and code.contains("EMISSION = glow_color.rgb * min(") and code.contains("emission_ceiling"))
 	t.check(label + " gentle pulse cannot extinguish rim", code.contains("0.9 + 0.1 * sin(TIME * 2.0)"))
