@@ -98,8 +98,15 @@ func _run() -> void:
 	game.presentation.flourish.stop_all()
 	game.events.achievement_earned.emit("first_win")
 	game.hud._step_ach(0.1)
-	_t.check("UI1-3 a toast is up before the ending", not game.hud.ach_toasts().is_empty())
+	_t.check("UI1-3 a note earned in a run waits, it is not up while playing",
+		game.hud.ach_toasts().is_empty() and not game.hud.ach_waiting().is_empty())
+	game.flow.new_run()
+	await _frames(2)
+	_t.check("UI1-3 a note from the run before never comes up in the next one",
+		game.hud.ach_toasts().is_empty() and game.hud.ach_waiting().is_empty(), str(game.hud.ach_waiting()))
+	game.presentation.flourish.stop_all()
 	game.events.achievement_earned.emit("first_win")
+	_t.check("UI1-3 a note is waiting when the ending starts", not game.hud.ach_waiting().is_empty())
 	# test_mode sets bot_driven, and screens.gd closes a bot's ending after ENDING_HOLD (1 s of
 	# frame time). The credits loop below waits 30 frames: under a second alone, over it on a
 	# loaded box, where the roll was freed mid-loop and the next call on it crashed (signal 11).

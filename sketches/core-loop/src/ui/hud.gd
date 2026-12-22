@@ -690,6 +690,8 @@ func setup(game_ref, menu_profile = null) -> void:
 			var tint: Color = EventKinds.color("boss_arena_entered") if bool(row.get("card_event_tint", true)) else Palette.ANCIENT
 			launch_card.show_card(icon, title, tint))
 	game.events.run_started.connect(func(_class_id: String):
+		# A note still waiting belongs to the run before this one.
+		clear_achievement_toasts()
 		_cancel_kit()
 		_title_stage = 0
 		_threat = 0
@@ -1071,6 +1073,9 @@ func clear_toasts() -> void:
 
 
 func _step_ach(delta: float) -> void:
+	if game.screens != null and game.screens.ending_open():
+		clear_achievement_toasts()
+		return
 	if not _notes_time():
 		if not _ach_entry.is_empty():
 			_yield_card()
