@@ -254,23 +254,27 @@ func _late(w) -> void:
 
 func _roll(w, d, i: int) -> void:
 	var p = game.player
+	var hz := Engine.physics_ticks_per_second
+	# Drive out from the doors like a player: back down the yard, then the brake.
+	for tick in hz * 20:
+		var out: bool = p.shown_position().z < d.foot(w).z
+		if out and not d.in_backwash():
+			break
+		game.camera.yaw = PI
+		p.source.hold = {"brake_held": true} if out else {"move": Vector2.UP}
+		await physics_frame
+	t.check("ride %d starts once the way back from the doors has ended" % (i + 1),
+		p.shown_position().z < d.foot(w).z and not d.in_backwash(), str(p.shown_position()))
+	# The gate moves on after every opening, so the lane counts once its lamps are lit.
+	for tick in hz * 20:
+		if d.count.lit_steps() > 0 and d.count.time < maxf(Count.COUNT, Count.COUNT + d.count.duration - 5.0):
+			break
+		await physics_frame
 	var base: Vector3 = d.foot(w)
 	var top: float = d.crest(w).y
-	var hz := Engine.physics_ticks_per_second
-	var line := Vector3(base.x, 0, base.z - d.count.LAMP_RUN)
+	var line := Vector3(base.x, 0, base.z - Count.LAMP_RUN)
 	if i == 2:
 		line.x += -20.0 if "--left" in OS.get_cmdline_user_args() else 20.0
-	# The last ride's water still carries the ball back down the yard, and a ball at rest cannot
-	# climb against it. A player starts the next run once it lets go.
-	for tick in hz * 20:
-		if p.shown_position().z < base.z and not d.in_backwash():
-			break
-		await physics_frame
-	t.check("ride %d starts once the water has let go" % (i + 1), p.shown_position().z < base.z and not d.in_backwash(), str(p.shown_position()))
-	for tick in hz * 10:
-		if d.count.lit_steps() > 0:
-			break
-		await physics_frame
 	p.reset_to(game.ctx.terrain.drop_point(line.x, line.z, 1.05))
 	game.camera.yaw = PI
 	p.source.hold = {"move": Vector2.UP * -1.0}
