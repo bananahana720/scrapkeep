@@ -54,7 +54,6 @@ func install(w) -> void:
 	pressure.origin = w.terrain.drop_point(w.home.x, w.home.z, 0.0)
 	w.replace_posture(PumpPosture.new())
 	w.posture_model().chunks = w.chunk_count()
-	w.set_meta("plate_name", "Flume Warden")
 	w.set_meta("warden_hint", "")
 	w.hide_placeholder_body()
 	for child in w.get_children():

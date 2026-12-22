@@ -36,13 +36,13 @@ const ROWS := {
 	"flume_warden_reveal": {"priority": 2,
 		"full": [
 			{"kind": "card", "at": 0.0, "for": 4.2, "slot": "left_top",
-				"card": ["MELTDOWN WARDEN", "Reactor · flume shift", "Core temp", "yes", "Slag lane", "hot. Jump it.", "Overtime", "unpaid"]},
+				"card": ["MELTDOWN WARDEN", "Flume pump", "Yellow ring", "hook it", "Hot line", "let go", "Overtime", "unpaid"]},
 			{"kind": "sfx_word", "at": 0.2, "for": 1.2, "text": "FWOOMP", "anchor": "warden"},
 			{"kind": "caption", "at": 2.6, "for": 2.2, "slot": "left_low",
-				"text": ["Nobody told it the shift ended.", "It runs hot. It means well.", "Reactor family. Never misses a shift."]},
+				"text": ["Nobody told it the shift ended.", "It runs hot. It means well.", "Still pumping for Brindle."]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Slag lane: jump it"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Hook the yellow ring"]},
 			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "FWOOMP", "anchor": "warden"},
 		]},
 	"bowl_handoff": {"priority": 1,
