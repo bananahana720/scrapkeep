@@ -42,6 +42,7 @@ const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const GrappleMark := preload("res://src/presentation/grapple_mark.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -851,6 +852,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, [Contraptions.steam_view()])
 		"fx_line":
 			_add_warm_views(holder, LineView.warm_views() + KillMark.warm_views())
+			holder.add_child(GrappleMark.warm_view())
 		"fx_armour":
 			_add_warm_views(holder, ArmourMarks.warm_views())
 		"fx_consumables":

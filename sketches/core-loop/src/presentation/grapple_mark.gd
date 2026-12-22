@@ -78,6 +78,14 @@ func _init() -> void:
 	visible = false
 
 
+# Both forms at once, for whoever compiles them before the first aim.
+static func warm_view() -> Node3D:
+	var mark := new()
+	mark._piece("Fine", mark._fine, mark._bright)
+	mark.show()
+	return mark
+
+
 # Where the hook would bite, and the wall's outward normal.
 func seat(point: Vector3, normal: Vector3) -> void:
 	_point = point

@@ -76,7 +76,15 @@ func is_ready() -> bool:
 	return not _paints.is_empty()
 
 
+func is_coming() -> bool:
+	return not _bundle.is_empty()
+
+
 func _process(_delta: float) -> void:
+	prepare_frame()
+
+
+func prepare_frame() -> void:
 	if not is_ready():
 		if _bundle.is_empty():
 			return

@@ -176,6 +176,9 @@ func setup(ctx, staged := false) -> void:
 		var warm := ctx.root.get_node_or_null("BakeWarm") as Node
 		if warm != null:
 			warm.prepare_first_park()
+		var assets := ctx.root.get_node_or_null("ParkAssets") as Node
+		if assets != null:
+			assets.ask_covered()
 		while is_instance_valid(draws) and not draws.settled():
 			await get_tree().process_frame
 		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS

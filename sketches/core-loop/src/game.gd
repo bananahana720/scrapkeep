@@ -462,6 +462,9 @@ func _show_first_draws() -> void:
 		return
 	first_draws.finish()
 	first_draws = null
+	var assets := get_node_or_null("ParkAssets")
+	if assets != null:
+		assets.end_covered()
 	cover_park(false)
 
 
@@ -626,6 +629,7 @@ func _step_menu_music(delta: float) -> void:
 func _begin_gameplay_bg_load() -> void:
 	if not test_mode and not AppShell.headless():
 		var assets := preload("res://src/presentation/park_assets.gd").new()
+		assets.name = "ParkAssets"
 		add_child(assets)
 		assets.start(ctx.stages, events)
 		_boot("park_assets=%d" % assets.assigned_count())
@@ -2194,6 +2198,16 @@ func _dam_drawn() -> bool:
 			launch_take.show_preparation(built + 2, total)
 		var effects := get_node_or_null("WorldFx")
 		if first_draws != null:
+			var assets := get_node_or_null("ParkAssets")
+			if assets != null:
+				assets.ask_covered()
+				if not assets.is_asked():
+					return false
+			var far := root.get_node_or_null("FarLand")
+			if far != null and far.is_coming():
+				if not far.can_process():
+					far.prepare_frame()
+				return false
 			if warm != null and not warm.is_asked():
 				return false
 			if not _park_asked:
