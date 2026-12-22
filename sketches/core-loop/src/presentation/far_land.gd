@@ -9,12 +9,18 @@ const DIR := "res://assets/far/"
 const LAND := "res://assets/shaders/far_land.gdshader"
 const WATER := "res://assets/shaders/far_water.gdshader"
 const SKY := "res://assets/shaders/far_sky.gdshader"
+const CLOUD := "res://assets/shaders/far_cloud.gdshader"
 # The scans and where in their width the sun stands (tools/far_sky.py prints it).
-const SKIES := {"dawn": 0.6068}
-# land: the world's shared rings. y and turn place them for this park.
+const SKIES := {"dawn": 0.6068, "morning": 0.5972, "noon": 0.5951, "afternoon": 0.6003, "golden": 0.6383, "dusk": 0.6012}
+# land: the world's shared rings, turned by quarter turns and set at a height to suit the park.
+# lake: height of the drowned valley's water on that land. sea: height of the cloud sea.
 const ROWS := {
-	"park_dam": {"land": "plateau", "y": 0.0, "turn": 0.0, "lake": 124.0, "sky": "dawn"},
-	"park_flume": {"land": "plateau", "y": -92.0, "turn": 90.0, "lake": 124.0, "sky": "dawn"},
+	"park_dam": {"land": "plateau", "sky": "dawn", "lake": 124.0},
+	"park_flume": {"land": "plateau", "sky": "morning", "turn": 1, "y": -92.0, "lake": 124.0},
+	"park_pit": {"land": "mine", "sky": "noon"},
+	"park_sinkhole": {"land": "mine", "sky": "afternoon", "turn": 2, "y": -100.0},
+	"park_islands": {"land": "high", "sky": "golden", "sea": -330.0},
+	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -300.0},
 }
 const LEVELS := {"Collar": ["collar", 1400.0], "Near": ["near", 3072.0], "Wide": ["wide", 12288.0]}
 
@@ -42,7 +48,7 @@ func start(map: String, environment: Environment) -> void:
 	var paths: Array[String] = [LAND, DIR + _row.land + ".glb", DIR + map + "_collar.glb"]
 	for level in LEVELS.values():
 		paths.append(DIR + "%s_%s.png" % [map, level[0]])
-	paths.append_array([SKY, WATER, DIR + "sky/%s_fine.png" % _row.sky, DIR + "sky/%s_light.hdr" % _row.sky])
+	paths.append_array([SKY, WATER, CLOUD, DIR + "sky/%s_fine.png" % _row.sky, DIR + "sky/%s_light.hdr" % _row.sky])
 	for path in paths:
 		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
 			_waiting.append(path)
@@ -80,38 +86,47 @@ func finish() -> void:
 			paint.set_shader_parameter("form", got.get(DIR + "%s_%s.png" % [_map, level[0]]))
 			paint.set_shader_parameter("half_m", level[1])
 			view.material_override = paint
-			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			view.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-			# It lies on every side of the lens and past its clip plane, so it is never culled.
-			view.custom_aabb = AABB(Vector3(-1500, -1500, -1500), Vector3(3000, 3000, 3000))
+			_always_drawn(view)
 			_paints.append(paint)
 		if file == _row.land:
-			model.position.y = _row.y
-			model.rotation_degrees.y = _row.turn
+			model.transform = _placed()
 		add_child(model)
-	_lake(got[WATER])
+	if _row.has("lake"):
+		_sheet("Lake", got[WATER], Vector2(9000, 11500), Vector2i(11, 13), _placed() * Vector3(700, _row.lake, 6560))
+	if _row.has("sea"):
+		_sheet("CloudSea", got[CLOUD], Vector2(26000, 26000), Vector2i(150, 150), Vector3.ZERO)
+		for paint in _paints:
+			paint.set_shader_parameter("sea_level", _row.sea)
 	_dome(got)
 	follow_light()
 
 
-func _lake(shader: Shader) -> void:
+func _placed() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, -0.5 * PI * _row.get("turn", 0)), Vector3(0, _row.get("y", 0.0), 0))
+
+
+func _sheet(label: String, shader: Shader, size: Vector2, cuts: Vector2i, at: Vector3) -> void:
 	var sheet := PlaneMesh.new()
-	sheet.size = Vector2(9000, 11500)
-	sheet.subdivide_width = 11
-	sheet.subdivide_depth = 13
+	sheet.size = size
+	sheet.subdivide_width = cuts.x
+	sheet.subdivide_depth = cuts.y
 	var paint := ShaderMaterial.new()
 	paint.shader = shader
-	var water := MeshInstance3D.new()
-	water.name = "Lake"
-	water.mesh = sheet
-	water.material_override = paint
-	var place := Transform3D(Basis(Vector3.UP, deg_to_rad(_row.turn)), Vector3(0, _row.y, 0))
-	water.transform = place * Transform3D(Basis.IDENTITY, Vector3(700, _row.lake, 6560))
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	water.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	water.custom_aabb = AABB(Vector3(-9000, -1500, -9000), Vector3(18000, 3000, 18000))
-	add_child(water)
+	var view := MeshInstance3D.new()
+	view.name = label
+	view.mesh = sheet
+	view.material_override = paint
+	view.transform = Transform3D(_placed().basis, at)
+	_always_drawn(view)
+	add_child(view)
 	_paints.append(paint)
+
+
+# These surround the lens and reach past its clip plane, so they are never culled.
+func _always_drawn(view: MeshInstance3D) -> void:
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	view.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0)
 
 
 func _dome(got: Dictionary) -> void:
@@ -128,9 +143,7 @@ func _dome(got: Dictionary) -> void:
 	dome.name = "Sky"
 	dome.mesh = box
 	dome.material_override = paint
-	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	dome.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	dome.custom_aabb = AABB(Vector3(-1500, -1500, -1500), Vector3(3000, 3000, 3000))
+	_always_drawn(dome)
 	add_child(dome)
 	_paints.append(paint)
 	for each in _paints:

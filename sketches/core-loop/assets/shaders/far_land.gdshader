@@ -16,6 +16,7 @@ uniform float plant_share = 0.55;
 #include "res://assets/shaders/far_air.gdshaderinc"
 #include "res://assets/shaders/world_surface.gdshaderinc"
 #include "res://assets/shaders/far_depth.gdshaderinc"
+#include "res://assets/shaders/far_cloud.gdshaderinc"
 
 varying vec3 place;
 
@@ -81,5 +82,12 @@ void fragment() {
 			+ bounce_colour * sun_colour * sun_energy * 0.10 * map.a * (1.0 - 0.7 * n.y);
 	vec3 toward = normalize(place - CAMERA_POSITION_WORLD);
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place);
-	ALBEDO = base * light * through + air_light(toward) * (1.0 - through);
+	vec3 seen = base * light;
+	if (sea_level > -5000.0) {
+		// Cloud laps against the rock and thins out above its own top.
+		float over = place.y - sea_level - sea_top(place.xz, TIME, 130.0);
+		vec3 mist = 0.62 * (sun_colour * sun_energy * 0.42 + sky_colour * sky_energy);
+		seen = mix(mist, seen, 1.0 - exp(-max(over, 0.0) / 34.0));
+	}
+	ALBEDO = seen * through + air_light(toward) * (1.0 - through);
 }
