@@ -88,6 +88,8 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	warden.set_meta("plate_name", objective_text())
 	_dress = WakingDress.attach(self)
 	_arena_dress = ArenaWakingDress.attach(self)
+	if _arena_dress != null:
+		_sieve.light_machine(_arena_dress.get_node("Eye"), _arena_dress.get_node("Furnace"))
 	_trace("start")
 
 

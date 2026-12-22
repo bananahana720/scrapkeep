@@ -364,6 +364,8 @@ func _build() -> void:
 	_core_key.light_specular = 1.35
 	_core_key.shadow_enabled = true
 	_follow_reactor()
+	_sorter_light("Eye", Color("ffd58c"), 13.0, 2.4)
+	_sorter_light("Furnace", Color("ff7023"), 39.0, 4.0)
 	var lights := []
 	for light in find_children("*", "Light3D", true, false):
 		_dress_lights.append(light)
@@ -376,6 +378,21 @@ func _build() -> void:
 	var look: Dictionary = WorldLook.ARENAS.waking
 	GraphicsPreset.set_lighting(self, module.ctx.terrain.environment,
 		WorldLook.environment(look, GraphicsPreset.PRESETS[GraphicsPreset.current].air), lights, "arena", look)
+
+
+func _sorter_light(id: String, tint: Color, reach: float, energy: float) -> void:
+	var lamp := _light_pool.get_node_or_null(id) as OmniLight3D
+	if lamp == null:
+		lamp = OmniLight3D.new()
+		lamp.name = id
+		_light_pool.add_child(lamp)
+	lamp.reparent(self, false)
+	lamp.light_color = tint
+	lamp.light_energy = FlashGuard.info(energy)
+	lamp.omni_range = reach
+	if id == "Furnace":
+		lamp.omni_attenuation = 0.78
+		lamp.light_volumetric_fog_energy = 1.3
 
 
 func _lighting_entry(light: Light3D) -> Dictionary:

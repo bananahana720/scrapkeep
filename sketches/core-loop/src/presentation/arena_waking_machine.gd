@@ -21,8 +21,8 @@ var _rail := Node3D.new()
 var _jaws: Array[Node3D] = []
 var _lamps: Array[Node3D] = []
 var _parts := {}
-var _glow := OmniLight3D.new()
-var _look := OmniLight3D.new()
+var _glow: OmniLight3D
+var _look: OmniLight3D
 var _ram := Node3D.new()
 var _hand := Node3D.new()
 
@@ -44,21 +44,20 @@ func build(steel: StandardMaterial3D, stone: StandardMaterial3D) -> void:
 			for view in scene.find_children("*", "MeshInstance3D", true, false):
 				_parts[String(view.name)] = view.mesh
 			scene.free()
-	for part in [_hub, _head, _rail, _hand, _ram, _glow]:
+	for part in [_hub, _head, _rail, _hand, _ram]:
 		add_child(part)
 	_head.add_child(_rotor)
-	_head.add_child(_look)
-	_look.position = Vector3(0, 0, 5.4)
-	_look.omni_range = 13.0
-	_look.light_color = Color("ffd58c")
-	_look.light_energy = Guard.info(2.4)
-	_glow.light_color = Color("ff7023")
-	_glow.omni_range = 39.0
-	_glow.omni_attenuation = 0.78
-	_glow.light_volumetric_fog_energy = 1.3
 	_build_face()
 	_build_rail()
 	_build_hub()
+
+
+func light(eye: OmniLight3D, furnace: OmniLight3D) -> void:
+	_look = eye
+	_glow = furnace
+	_look.reparent(_head, false)
+	_look.position = Vector3(0, 0, 5.4)
+	_glow.reparent(self, false)
 
 
 func _view(at: Node3D, mesh: Mesh, p: Vector3, mat: Material) -> MeshInstance3D:
@@ -184,9 +183,10 @@ func work(f: Floors, floor_y: float) -> void:
 	_rail.rotation.y = t * 0.082
 	_hub.visible = k == 3
 	_hub.rotation.y = f.broom
-	_glow.visible = k < 3 and k > 0
-	_glow.position = f.hump + Vector3.UP * 3.4
-	_glow.light_energy = Guard.spike(3.0, 4.0 + 3.2 * f.bite_rise)
+	if _glow != null:
+		_glow.visible = k < 3 and k > 0
+		_glow.position = f.hump + Vector3.UP * 3.4
+		_glow.light_energy = Guard.spike(3.0, 4.0 + 3.2 * f.bite_rise)
 	var press := maxf(f.bite_rise, f.bite_left)
 	var look := f.ball_at
 	_hand.visible = k == 0
@@ -235,6 +235,7 @@ func seat(t: float) -> void:
 	_ram.rotation.y = t * PI
 	for i in _lamps.size():
 		_lamps[i].visible = t < (i + 1) * 0.14
-	_lens.emission_energy_multiplier = Guard.emit(3.1) * (1.0 - t)
-	_look.light_energy = Guard.info(2.4) * (1.0 - t)
+	Guard.set_emission(_lens, 1.0 - t, 3.1 * (1.0 - t))
+	if _look != null:
+		_look.light_energy = Guard.info(2.4) * (1.0 - t)
 	_head.position.y = Floors.RAMP_HEIGHT + 6.8 - 2.8 * smoothstep(0.3, 1, t)

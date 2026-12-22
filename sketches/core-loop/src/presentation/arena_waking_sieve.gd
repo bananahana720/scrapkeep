@@ -365,6 +365,10 @@ func _build_brood() -> void:
 			_nut(bug, 0.18, Vector3(side * 0.53, 0.37, 0.8), gold)
 
 
+func light_machine(eye: OmniLight3D, furnace: OmniLight3D) -> void:
+	_machine.light(eye, furnace)
+
+
 func build_tools() -> void:
 	_tools = Node3D.new()
 	add_child(_tools)
