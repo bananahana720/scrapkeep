@@ -15,6 +15,8 @@ const HUSHED_ALPHA := 0.3
 const HUSHED_SIZE := 0.65
 # Marks that show how far an attack reaches keep their size and stay readable.
 const HUSHED_REACH_ALPHA := 0.6
+# A lamp on the player's gear is off closer to the lens than x, and full past y.
+const LAMP_NEAR := Vector2(4.0, 11.0)
 # Glyphs this close in time and space are one moment drawn in several pieces.
 const SAME_S := 0.05
 const SAME_M := 3.0
@@ -97,6 +99,11 @@ static func hushed() -> bool:
 
 static func alpha(value: float) -> float:
 	return value * lerpf(1.0, HUSHED_ALPHA, _hush)
+
+
+# How bright a small standing light may be at this distance from the lens.
+static func lamp(value: float, depth: float) -> float:
+	return alpha(value) * smoothstep(LAMP_NEAR.x, LAMP_NEAR.y, depth)
 
 
 static func under_warning(screen: Rect2) -> bool:

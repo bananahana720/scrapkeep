@@ -3,6 +3,7 @@ extends Node3D
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
+const GrappleMark := preload("res://src/presentation/grapple_mark.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -12,8 +13,6 @@ const OPEN_TIME := 0.42
 const BITE_TIME := 0.1
 const JAW_STROKE := 1.16
 const RIM_RADIUS := 2.68
-const FIELD_SCALE := 0.41
-const FIELD_OPEN_TIME := 0.16
 const AIM_GRACE := 0.12
 const SIGNAL_SHOW := 68.0
 const SIGNAL_HIDE := 78.0
@@ -23,7 +22,7 @@ var _terrain
 var _rows: Node
 var _in_stage := false
 var _faces: Array[Socket] = []
-var _field: Socket
+var _field: GrappleMark
 var _aim_left := 0.0
 var _jaw: ArrayMesh
 var _lens: ArrayMesh
@@ -290,11 +289,10 @@ func _step_field(delta: float, state: Dictionary, reach: float, seated_tip: Vect
 	var margin := HIDE_MARGIN if _field != null and _field.visible and point.distance_squared_to(_field.global_position) < 4.0 else 0.0
 	if world and not normal.is_zero_approx() and (hooked or point.distance_squared_to(ball) <= (reach + margin) ** 2):
 		if _field == null:
-			_field = _make_face()
+			_field = GrappleMark.new()
 			_field.name = "FieldSocket"
-		var facing := Basis.looking_at(-normal, Vector3.UP if absf(normal.y) < 0.99 else Vector3.FORWARD)
-		_field.place(Transform3D(facing.scaled(Vector3.ONE * FIELD_SCALE), point))
-		_field.visible = true
+			add_child(_field)
+		_field.seat(point, normal)
 		_aim_left = AIM_GRACE
 	elif _field == null or not _field.visible:
 		return
@@ -302,8 +300,8 @@ func _step_field(delta: float, state: Dictionary, reach: float, seated_tip: Vect
 		_aim_left -= delta
 		if aim_state == Augments.AIM_BODY or ball.distance_squared_to(_field.global_position) > (reach + HIDE_MARGIN) ** 2:
 			_aim_left = 0.0
-	_step_jaws(_field, delta, _aim_left > 0.0, hooked and seated_tip != Vector3.INF, FIELD_OPEN_TIME)
-	_field.visible = _aim_left > 0.0 or _field.travel > 0.0
+	var still := HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion)
+	_field.step(delta, _aim_left > 0.0, hooked and seated_tip != Vector3.INF, ball, still)
 
 
 static func lead_over_rim(points: Array[Vector3], normal: Vector3) -> void:
