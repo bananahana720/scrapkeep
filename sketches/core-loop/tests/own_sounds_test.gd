@@ -137,7 +137,7 @@ func _w46_own(tables: Dictionary, blip: int) -> void:
 			_t.check("%s and %s differ" % [id, other], buf != bakes[other])
 		bakes[id] = buf
 	_t.check("sluice cues differ from arena stand-ins", SfxBank.samples("sluice_valve_warning") != SfxBank.samples("arena_wave_whistle")
-		and SfxBank.samples("sluice_valve_open") != SfxBank.samples("arena_lock_slam"))
+		and SfxBank.samples("sluice_valve_open") != SfxBank.samples("yard_arrival"))
 	_t.check("the w46 loop ran over all 5", looped == W46_OWN.size() and looped == 5, str(looped))
 
 

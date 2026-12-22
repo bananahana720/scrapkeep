@@ -93,30 +93,30 @@ const GOLDEN_HASHES := {
 	"event_kinds.ACTIVITY_ROWS": "24c6ab907f0ebebb0591f5ab134f7dac72002f2617c8dc541de7facf7cc89768",
 	"event_kinds.LOOT_ROWS": "d4c8f52197ece082a337887a4d5358e6b611be8856bd10b61d534e43b53c76b3",
 	"event_kinds.UI_ROWS": "b74acb43d11edb7aceb1a4ed67e538be4ed51533f17e5fc2db1d3a44f882c609",
-	"event_kinds.WORLD_ROWS": "a4f48901be9823a0cf6dc31ddc2bacf43d46653fa2bd3a61d492cab7c2f7b75c",
+	"event_kinds.WORLD_ROWS": "7b9bba4ae101232bd85a9be027b28a3041d125fe3a6604e29dda0280168e58a7",
 	"event_kinds.THREAT_ROWS": "416e903fae944310bd492312f6fb7630c62b3f16f9f05f2789d7206019d431ad",
 	"event_kinds.ATTACK_ROWS": "a038dd726cd7a6352c5386c342036c7c8977aab25b5086adce81d85a86bd9b99",
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
 	"event_kinds.REACTIONS": "d69f61edda9075f25e0724226f87be0d35cb9688f1d840b76da4003371b92189",
 	"event_kinds.CODEX_CATEGORIES": "4a61092895a1a12b1981249a32217abfacddc1bdec293c03948ca9f245700016",
-	"objectives.ROWS": "a887964229ec9426c029ea0ed333d7d1886bf59caded859c9bac5d51c78fbc37",
+	"objectives.ROWS": "c3031526ee90fb5dfbaa738d3be0da7f29612ab3e4f1f346892fd58d45c5fc84",
 	"lore_rows.ROWS": "04000143dc4b011ace3b301f8c998e8d379cb3bf3f7b83ed005c85550c899637",
 	"music_rows.ROWS": "c4fed9fb2ee5b44c992e89878321dcd019a0e19b870d90c79d505ae017b946e2",
 	"windup_rows.ROWS": "5869d6d2acd2f9ce4d16a348006614d9f2366d4ed23a2d154d69621305464aba",
 	"upgrade_tree.TREES": "c65015964594faa547f6f4d8b26da21ec2e2d270ea9d19d07f718fb0897a13c6",
 	"upgrade_tree.WORLD_ONE_NODES": "5bd3158b783a1554c20fc60813d5000aa968a78a4b60b4b5c7cf4e2ce5b72f70",
-	"combat.codex_entries.ENTRIES": "7b132008e26d9c6a57f5a231e726bb97d84f15a0edfff08c3ecb75a10aa681e0",
+	"combat.codex_entries.ENTRIES": "0a85ae68440f13e9af91881e333cd315548d4a9e388a19664689e530c6404bab",
 	"boss.codex_entries.ENTRIES": "af05664d7996e33b627540ccdcfb68e2639bced90ef24adb219023a105843b88",
 	"boss.codex_entries.WAKING": "cf77e5e481614790c0c581cf2ffc7cc7ad206802fb7f7adf41ca682c345e808f",
 	"boss.codex_entries.MIND": "6acfd19449f8802b806ba76093fe15bd0c938c0a2f110230d9d38a5cbd004d87",
 	"parts.rows": "ac6173aab242389180dd8c6bf6f6ae5278c8772ce56e83472ea79e8d8520d934",
 	"item_gen.RARITY": "2d1781de2528d605c781d9dbb96366c3fec9b75ec0944e75e35997bd31f6ebab",
 	"worlds.ROWS": "0b98f965ab2a8087648eeff77741a9421b93508c43aeddecef06f01bc4b0a843",
-	"worlds.BOSSES": "3b5017ee75a74448939a96442ce223c6724e2fad73a2556a3c778ab8c7b0c398",
-	"alpha_defs.DEFS": "e1363d5ac5875b6c84a16e9cd6814a823ff6c8e386c0cbc233ed4024dc8dd32c",
-	"park_defs.DEFS": "efc8c69ca4000e6a14cbe5817a51fce35c6d752a9b4f5febadbd4b8a4fa4c30a",
-	"slice_defs.DEFS": "07f1063c887db1ebb5dd62af276e99458cb6ca7ba2d4dffdcf563c2cc2fe491a",
-	"roster.ROWS": "2f1604ee0b9b942e57dd41a18c55f4b06e0e0b427ab6b6d333b4a1a4c4db6572",
+	"worlds.BOSSES": "e3bdea02b238a23387369b26672c2a04d258b1da4a777949f3f396b82d27b259",
+	"alpha_defs.DEFS": "81a554aef0ad105782a14c48c053de4faf85c84d4eb09e3947ee67a2dddb58d2",
+	"park_defs.DEFS": "78b5ae442709499da2382da2733af8dd0eeb8ab5f4ef0a5971e2be0b46402533",
+	"slice_defs.DEFS": "b989f790856077878ed3920909c48714f921fd9c5faab0331e2aa998c9977c35",
+	"roster.ROWS": "cb439def3be66c04ca7dd0a23e0f6bd8527a547b5731c2c3d0fbd97a9f3634c7",
 	"pockets.ROWS": "0b0ec94881fb4120daeb6f187a43702d607db57fa26f8fc0602fa26af2da4158",
 }
 
@@ -608,7 +608,7 @@ static func _objective_ids() -> Array:
 	var ids := []
 	for state in ["stage", "beacon", "gates", "launch", "boss"]:
 		for fight in ["plating", "posture"]:
-			for mask in 256:
+			for mask in 128:
 				for lesson in ["plate", "caps", "magnet", "unknown"]:
 					for extra in [{}, {"mount": "dam_face"}, {"mount": "flume"}, {"job": "slam_skip"}, {"job": "clear_skip"},
 							{"job": "ram_warden"}, {"job": "knock_prop"},
@@ -616,7 +616,7 @@ static func _objective_ids() -> Array:
 						var reading := {"state": state, "fight": fight, "sealed": bool(mask & 1),
 							"engaged": bool(mask & 2), "staggered": bool(mask & 4), "struggling": bool(mask & 8),
 							"distance": 5.0 if mask & 16 else 90.0, "card": bool(mask & 32), "lesson": lesson, "site_at_hand": bool(mask & 32),
-							"yard_locked": bool(mask & 64), "clamp_shut": bool(mask & 128)}
+							"yard_locked": bool(mask & 64)}
 						reading.merge(extra, true)
 						var id := Objectives.choose(reading)
 						if id != "" and not ids.has(id):

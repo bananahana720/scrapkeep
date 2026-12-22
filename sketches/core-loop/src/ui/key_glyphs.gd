@@ -33,6 +33,7 @@ const LINE_STAND := 1.5
 const RELEASE_GAIN := 0.8
 const FAIL_RETURN := 3.0
 const IDLE_RETURN := 90.0
+const URGENT_SCALE := 2.0
 const KEY_H := 28.0
 const BALL_OFFSET := Vector2(52.0, -34.0)
 # The visible cage extends past the collider, especially during a bank or a landing.
@@ -239,6 +240,10 @@ func step(delta: float, view: Dictionary) -> void:
 		for verb in ["harpoon", "interact"]:
 			if _forced[verb] <= 0.0:
 				ready[verb] = false
+	urgent = game.hud.stop_warning.urgent if game.hud.stop_warning != null else ""
+	if urgent != "" and view["ready"].get(urgent, false):
+		ready[urgent] = true
+		_revived[urgent] = true
 	var vault_open: bool = _vault != Vector3.INF and view.get("jump_possible", true)
 	var vault_only: bool = vault_open and not ready["jump"]
 	if vault_open:
@@ -444,6 +449,8 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 		previous = rect
 
 
+# The verb a closing hit makes urgent: its key is drawn double size.
+var urgent := ""
 var _phys_accum := 0.0
 
 
@@ -535,6 +542,7 @@ func _process(_delta: float) -> void:
 			continue
 		var item: Dictionary = _placed[i]
 		label.position = item.at
+		label.scale = Vector2.ONE * (URGENT_SCALE if item.verb == urgent else 1.0)
 		if i >= previous.size() or item.glyph != previous[i].glyph or item.word != previous[i].word \
 				or item.icon != previous[i].icon or item.verb != previous[i].verb:
 			label.queue_redraw()

@@ -52,13 +52,14 @@ const STINGER_BEATS := {
 	"stinger_world_up5": 2,
 }
 
+const REV_SECONDS := 1.3
 const WORLD_STINGER := "stinger_world"
 const WORLD_STEPS := [0, -5, 5]
 
 const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
-	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
+	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
 	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
@@ -116,10 +117,10 @@ const TRIM_DB := {
 	"ice_form": -7.0, "zap_hum": -8.0, "shatter": -5.0, "slag_sizzle": -6.0, "armor_crack": -5.0, "bat_return_clang": -4.0, "warden_theme_in": -6.0, "class_down": -6.0,
 	"boss_arena_in": -3.0, "boss_phase": -4.0, "boss_telegraph": -4.0, "ratchet_cue": -4.0, "boss_weak_hit": -7.0,
 	"stinger_boss_defeated": -1.0,
-	"womp": -8.0, "build_riser": -4.0, "stage_fade": -12.0,
+	"womp": -8.0, "valve_womp_hiss": -8.0, "build_riser": -4.0, "stage_fade": -12.0,
 	"vault_rise": -6.0, "vault_drop": -2.0, "synergy_hit": -10.0,
 	"slow_dip": -9.0, "slow_rise": -9.0,
-	"threat_tick": -7.0, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -7.0, "threat_tear": -7.0,
+	"threat_tick": -7.0, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -7.0, "threat_tear": -7.0, "stop_rev": -5.0,
 	"warn_burrow": -7.0, "warn_bore": -7.0, "warn_lure": -7.0,
 	"warn_cut": -7.0, "warn_winch": -7.0, "warn_dive": -7.0,
 	"warn_tether": -7.0, "warn_flap": -7.0, "warn_reel": -7.0,
@@ -149,8 +150,8 @@ const TRIM_DB := {
 	"pilot_unlocked_tarn": -9.0, "pilot_unlocked_tally": -9.0, "pilot_unlocked_cannon": -9.0, "pilot_unlocked_patch": -9.0,
 	"kill_chain_tier": 0.0, "chain_crash": -12.0, "drop_landing": -3.0, "door_tick": -9.0,
 	"return_launch_arpeggio": -4.0, "lift_hiss": -9.0, "crater_hold": -12.0,
-	"arena_lock_slam": -2.0, "arena_wave_whistle": -6.0, "arena_unlock_bells": -4.0, "warden_gate_pip": -7.0,
-	"warden_gate_clunk": -10.0, "warden_gate_release": -3.0,
+	"yard_arrival": -2.0, "arena_wave_whistle": -6.0, "yard_bells": -4.0, "call_tick": -7.0,
+	"dam_leaf_clunk": -10.0, "call_success": -3.0,
 	"call_ink": -6.0, "call_drop": -8.0, "heat_kettle": -9.0,
 	"overtime_offer": -8.0, "overtime_ring": -5.0, "overtime_pay": -6.0,
 	"heat_rise": -8.0, "heat_cool": -10.0, "heat_hot_hit": -6.0,
@@ -1234,6 +1235,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _warden_in()
 		"womp":
 			return _womp()
+		"valve_womp_hiss":
+			return _mix([[_womp(), 0, 0.85], [_noise(0.72, 4300.0, 760.0, 4.5, 0.012), Synth.seconds(0.055), 0.65]], true)
 		"build_riser":
 			return _build_riser()
 		"ice_form":
@@ -1300,6 +1303,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _threat_hum()
 		"threat_tear":
 			return _threat_tear()
+		"stop_rev":
+			return _stop_rev()
 		"warn_burrow":
 			return _warn_burrow()
 		"warn_bore":
@@ -1442,18 +1447,18 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _lift_hiss()
 		"crater_hold":
 			return hold("crater", _ctx_step() * Harmony.STEPS_PER_BEAT * 2)
-		"arena_lock_slam":
-			return _arena_lock_slam()
+		"yard_arrival":
+			return _yard_arrival()
 		"arena_wave_whistle":
 			return _arena_wave_whistle()
-		"arena_unlock_bells":
-			return _arena_unlock_bells()
-		"warden_gate_pip":
-			return _warden_gate_pip()
-		"warden_gate_clunk":
-			return _warden_gate_clunk()
-		"warden_gate_release":
-			return _warden_gate_release()
+		"yard_bells":
+			return _yard_bells()
+		"call_tick":
+			return _call_tick()
+		"dam_leaf_clunk":
+			return _dam_leaf_clunk()
+		"call_success":
+			return _call_success()
 		"call_ink":
 			return _call_ink()
 		"call_drop":
@@ -2292,6 +2297,24 @@ static func _threat_tear() -> PackedFloat32Array:
 	return _mix([[_noise(0.18, 1800.0, 5200.0, 10.0), 0, 0.9], [_tone(0.18, _hz(56), _hz(51), "saw", 12.0), 0, 0.6]], true)
 
 
+# An engine winding up: uneven firing strokes and exhaust noise that climb in
+# rate and loudness. It has no held note to clash with the music.
+static func _stop_rev() -> PackedFloat32Array:
+	var n := Synth.seconds(REV_SECONDS)
+	var buf := Synth.buffer(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4177
+	var stroke := 0.0
+	var low := 0.0
+	for i in n:
+		var climb := float(i) / n
+		stroke = fposmod(stroke + lerpf(26.0, 92.0, climb * climb) * Synth.INV_RATE, 1.0)
+		low += (rng.randf_range(-1.0, 1.0) - low) * lerpf(0.08, 0.3, climb)
+		var bang := exp(-stroke * 7.0)
+		buf[i] = (bang * (0.55 * sin(TAU * stroke * 3.0) + 1.4 * low) + 0.25 * (stroke * 2.0 - 1.0)) * lerpf(0.35, 1.0, climb)
+	return _mix([[buf, 0, 1.0]], true)
+
+
 static func _warn_burrow() -> PackedFloat32Array:
 	return _mix([[_tone(0.38, _hz(39), _hz(51), "saw_dark", 3.0), 0, 0.8],
 		[_noise(0.09, 350.0, 180.0, 35.0), 0, 0.7],
@@ -2845,7 +2868,7 @@ static func _return_launch_arpeggio() -> PackedFloat32Array:
 	return _arpeggio(Harmony.LAUNCH_TUNE, 0.07, "mallet", 0.5)
 
 
-static func _arena_lock_slam() -> PackedFloat32Array:
+static func _yard_arrival() -> PackedFloat32Array:
 	return _mix([[_noise(0.5, 180.0, 60.0, 7.0), 0, 1.0],
 		[_tone(0.7, _hz(38), _hz(31), "sine", 4.0), 0, 0.9],
 		[_tone(0.18, _hz(62), 0.0, "square_dark", 9.0), Synth.seconds(0.06), 0.45],
@@ -2858,22 +2881,22 @@ static func _arena_wave_whistle() -> PackedFloat32Array:
 		[_noise(0.04, 1400.0, 900.0, 60.0), 0, 0.4], [_noise(0.04, 1400.0, 900.0, 60.0), Synth.seconds(0.45), 0.4]])
 
 
-static func _arena_unlock_bells() -> PackedFloat32Array:
+static func _yard_bells() -> PackedFloat32Array:
 	var score := [[0, 69, 1, "mallet", 0.62], [1, 72, 1, "mallet", 0.68], [2, 74, 4, "bell", 0.82],
 		[2, 86, 4, "bell", 0.32], [2, 62, 4, "keys", 0.28], [2, 69, 4, "keys", 0.24]]
 	return _mix([[_noise(0.04, 2800.0, 1400.0, 80.0), 0, 0.5],
 		[Synth.render_score(score, 0.05), Synth.seconds(0.04), 1.0]])
 
 
-static func _warden_gate_pip() -> PackedFloat32Array:
+static func _call_tick() -> PackedFloat32Array:
 	return _mix([[_fm(0.32, _hz(74), 2.0, 1.4, 9.0), 0, 1.0], [_noise(0.03, 3600.0, 2400.0, 90.0), 0, 0.3]])
 
 
-static func _warden_gate_clunk() -> PackedFloat32Array:
+static func _dam_leaf_clunk() -> PackedFloat32Array:
 	return _mix([[_noise(0.12, 420.0, 260.0, 30.0), 0, 1.0], [_tone(0.14, _hz(45), _hz(43), "square_dark", 22.0), 0, 0.6]])
 
 
-static func _warden_gate_release() -> PackedFloat32Array:
+static func _call_success() -> PackedFloat32Array:
 	var parts := []
 	for i in 6:
 		parts.append([_noise(0.03, 2200.0 + 300.0 * i, 1200.0, 80.0), Synth.seconds(0.05 * i), 0.5])

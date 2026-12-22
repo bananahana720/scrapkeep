@@ -1,6 +1,7 @@
 extends SceneTree
 
 const SurvivalCount := preload("res://src/world/survival_count.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Director := preload("res://src/world/director.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 
@@ -32,7 +33,7 @@ const ItemGen := preload("res://src/build/item_gen.gd")
 #     COURSE_STEP_M, and matches where the ground is at that share of a lap; the holding way's course is one point.
 
 const DT := 0.1
-const EXPECTED_REPORTS := 13
+const EXPECTED_REPORTS := 15
 
 var _failures := 0
 var _reports := 0
@@ -94,15 +95,17 @@ func _clear_to(rule, n: int) -> void:
 
 
 func _opening() -> void:
-	var rule := SurvivalCount.new()
-	var ok := true
-	for n in range(1, 6):
-		var pack: Array = rule.pack(n)
-		ok = ok and _kinds(pack) == n
-		for kind in pack:
-			ok = ok and kind in Director.KIND_NAMES
-	ok = ok and rule.pack(0).is_empty()
-	_report("(a) counts 1 to 5 hold 1 to 5 kinds the director knows", ok, str(rule.pack(5)))
+	for world in [1, 2, 3]:
+		var rule := SurvivalCount.new(world)
+		var ok := SurvivalCount.supports(world)
+		if ok:
+			for n in range(1, 6):
+				var pack: Array = rule.pack(n)
+				ok = ok and _kinds(pack) == n and pack.size() <= PackMuster.MAX_PACK
+				for kind in pack:
+					ok = ok and kind in Director.KIND_NAMES and PackMuster.lives(kind, world)
+			ok = ok and rule.pack(0).is_empty()
+		_report("(a) world %d counts 1 to 5 hold 1 to 5 local kinds the director knows" % world, ok, str(rule.pack(5)) if ok else "missing local count")
 
 
 func _gate_banks() -> void:

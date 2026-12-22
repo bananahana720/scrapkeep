@@ -703,26 +703,42 @@ static func _seeded_shake_rng() -> RandomNumberGenerator:
 # Final picture pass, after shake and any boss dolly. Only the presentation
 # with foreground cutaways can pull back through an obstruction. Leave the
 # spring arms (including the shot origin) and both aim bases alone.
-func frame_pod() -> void:
+func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vector3.INF) -> void:
 	if target == null or cam == null or not cam.current:
 		return
 	var ball: Vector3 = target.shown_position()
 	var local := cam.to_local(ball)
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
-	var depth := maxf(-local.z, 4.6 / half)
+	var depth := clampf(-local.z, 4.6 / half, 24.0 / half)
 	var frame := depth * half
 	var shift := Vector3(clampf(-local.x, -frame * 0.85, frame * 0.85),
 		clampf(-local.y, -frame * 0.38, frame * 0.42), depth)
 	var rest := cam.global_position
 	var desired := ball + cam.global_basis * shift
-	if not desired.is_equal_approx(cam.global_position):
+	if not desired.is_equal_approx(rest):
 		cam.global_position = desired
 		_keep_above_floor()
-		desired = cam.global_position
+		# A world-up correction on a bank can put the shell below the
+		# frame or move the lens through it when looking up. Keep the
+		# corrected eye in the same cone as every other candidate.
+		shift = cam.global_basis.inverse() * (cam.global_position - ball)
+		shift.z = clampf(shift.z, 4.5 / half, 24.0 / half)
+		frame = shift.z * half
+		shift.y = clampf(shift.y, -frame * 0.45, frame * 0.45)
+		shift.x = clampf(shift.x, -frame * 0.85, frame * 0.85)
+		desired = ball + cam.global_basis * shift
+		cam.global_position = desired
 	var space := get_world_3d().direct_space_state
 	_query.motion = Vector3.ZERO
 	_query.transform = Transform3D(Basis.IDENTITY, desired)
-	if space.intersect_shape(_query, 1).is_empty():
+	var clear := space.intersect_shape(_query, 1).is_empty()
+	var buried := floor_at.is_valid() and desired.y < float(floor_at.call(desired.x, desired.z))
+	if floor_at.is_valid() and (not clear or buried):
+		var exit := _cliff_exit(ball, desired, half, floor_at, buried, cut_rock, previous)
+		if exit.is_finite():
+			cam.global_position = exit
+			return
+	if clear:
 		return
 	# A sphere cast ignores initial overlaps. Check the destination itself,
 	# including a moving hull arriving between physics and presentation.
@@ -731,11 +747,116 @@ func frame_pod() -> void:
 		for direction in [cam.global_basis.z, cam.global_basis.z + Vector3.UP, -cam.global_basis.z]:
 			var probe: Vector3 = desired + direction * offset
 			var offset_local := cam.global_basis.inverse() * (probe - ball)
-			if offset_local.z * half < 3.5 or absf(offset_local.y) > offset_local.z * half * 0.62:
+			var extent := offset_local.z * half
+			if extent < 4.5 or extent > 24.0 or absf(offset_local.y) > extent * 0.45 or absf(offset_local.x) > extent * 0.85:
 				continue
 			_query.transform.origin = probe
 			if space.intersect_shape(_query, 1).is_empty():
+				if floor_at.is_valid() and probe.y < float(floor_at.call(probe.x, probe.z)):
+					probe = _cliff_exit(ball, probe, half, floor_at, true, cut_rock, previous)
 				cam.global_position = probe
 				return
-	# In a completely enclosed space, retain the arm's last resolved position.
-	cam.global_position = rest
+	# With no free probe, keep the framed picture. The compressed arm
+	# can be inside the pod, so it cannot serve as the final fallback.
+	cam.global_position = desired
+
+
+# A height map is a skin. The spring sphere can be wholly behind it and
+# report no overlap. Work in camera space so every point between a safe
+# corner and the requested picture still fits the pod at the same bearing.
+func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callable, buried: bool, cut_rock: Callable, previous: Vector3) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var axes := cam.global_basis
+	# The sphere touches a grazing wall before the centre ray does.
+	var hit := {} if buried else space.get_rest_info(_query)
+	if hit.is_empty():
+		_floor_ray.from = ball
+		_floor_ray.to = desired
+		hit = space.intersect_ray(_floor_ray)
+	var normal: Vector3 = hit.get("normal", Vector3.UP)
+	var face: Vector3 = hit.get("point", hit.get("position", desired))
+	if not buried and face.y > float(floor_at.call(face.x, face.z)) + CAM_FLOOR_CLEARANCE:
+		return Vector3.INF  # Leave non-terrain solids to the regular overlap probes.
+	var side := 1.0 if normal.dot(axes.x) >= 0.0 else -1.0
+	var back := axes.z / half
+	var high := back + axes.y * 0.45
+	var across := axes.x * (0.85 * side)
+	var near := ball + high * 4.5
+	var edge := near + across * 4.5
+	# When facing away from the wall try the centre first. Sweeping
+	# from a shoulder can stop on a different rib of the same wall.
+	# For a glancing hit start at the edge to avoid a long sweep
+	# nearly parallel to the face.
+	var oblique := smoothstep(0.55, 0.9, absf(normal.dot(axes.x)))
+	var opposite := near - across * 4.5
+	var edge_gap := 0.0
+	var opposite_gap := 0.0
+	var first := near if oblique == 0.0 else edge
+	var second := edge if oblique == 0.0 else near
+	for point: Vector3 in [first, second, opposite, near + across * 2.25, near - across * 2.25,
+			ball + (high + across) * 4.6, ball + (high - across) * 4.6, ball + high * 4.6]:
+		var gap := point.y - float(floor_at.call(point.x, point.z))
+		if point == edge:
+			edge_gap = gap
+		elif point == opposite:
+			opposite_gap = gap
+		if gap < CAM_FLOOR_CLEARANCE:
+			continue
+		_query.transform.origin = point
+		if not space.intersect_shape(_query, 1).is_empty():
+			continue
+		# Leave only the lateral shift needed to clear the face. Neighbouring
+		# triangles can have opposite normals even on a straight canyon.
+		var start := point
+		if point != near and oblique < 1.0:
+			_query.motion = near - point
+			start = point.lerp(near, clampf(space.cast_motion(_query)[0] - 0.01, 0.0, 1.0 - oblique))
+			_query.transform.origin = start
+		_query.motion = desired - start
+		var fraction := space.cast_motion(_query)[0]
+		_query.motion = Vector3.ZERO
+		var stop := start.lerp(desired, fraction)
+		if stop.y < float(floor_at.call(stop.x, stop.z)):
+			return point
+		# At a seam the nearest clear point can change abruptly. Ease
+		# small jumps only if the intermediate picture is also legal.
+		var travel := previous.distance_to(stop - ball)
+		var step := 14.0 * get_process_delta_time()
+		if travel > step and travel < 2.0:
+			var eased := previous.move_toward(stop - ball, step)
+			var view := axes.inverse() * eased
+			var extent := view.z * half
+			if extent >= 4.5 and extent <= 24.0 and absf(view.x) <= extent * 0.85 and absf(view.y) <= extent * 0.45:
+				_query.transform.origin = ball + eased
+				if space.intersect_shape(_query, 1).is_empty() and ball.y + eased.y > float(floor_at.call(ball.x + eased.x, ball.z + eased.z)):
+					return ball + eased
+		return stop
+	# Straight out from a sheer wall there may be no viable picture.
+	# Ease across the blocked arc instead of snapping between shoulders.
+	var clearance := normal.dot(edge - face)
+	var lean := smoothstep(0.0, 0.32, absf(normal.dot(axes.x)))
+	var centre := ball + (back + axes.y * 0.25) * 4.6
+	var eye := centre.lerp(near.lerp(edge, lean), smoothstep(-2.85, PROBE_RADIUS, clearance))
+	# On broken banks a single triangle can point across the canyon.
+	# Use the actual height difference across the framing window there.
+	# Keep the contact plane for cliffs whose top is far above both eyes.
+	var bank := smoothstep(-12.0, -6.0, minf(edge_gap, opposite_gap))
+	if bank > 0.0:
+		var slope := clampf((edge_gap - opposite_gap) / 2.5, -1.0, 1.0)
+		var shoulder := near + across * (4.5 * slope)
+		var reach := smoothstep(-3.5, PROBE_RADIUS, maxf(edge_gap, opposite_gap))
+		eye = eye.lerp(centre.lerp(shoulder, reach), bank)
+	# Every exit was blocked. Ease the offset in the current framing
+	# window, even if a turn puts the last eye just outside its edge.
+	if previous.is_finite():
+		var view := axes.inverse() * previous
+		var extent := clampf(view.z * half, 4.5, 24.0)
+		view.z = extent / half
+		view.x = clampf(view.x, -extent * 0.85, extent * 0.85)
+		view.y = clampf(view.y, -extent * 0.45, extent * 0.45)
+		var prior := axes * view
+		if prior.distance_to(previous) < 1.0:
+			eye = ball + prior.move_toward(eye - ball, 16.0 * get_process_delta_time())
+	if cut_rock.is_valid():
+		cut_rock.call(eye, ball, float(floor_at.call(eye.x, eye.z)) - eye.y)
+	return eye

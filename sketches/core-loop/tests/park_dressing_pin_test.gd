@@ -20,6 +20,8 @@ const PinHash := preload("res://tests/support/pin_hash.gd")
 # stamps rebake the dam ground under the scatter; stages 2 to 6 re-record byte-identical.
 # 2026-11-23 stage 1 re-recorded (E1-05a review r1 fix, w46/e1-05a-dam-takeoff on stage/alpha-w46 05e941165): the takeoff kicker
 # joins the scatter keep-out and the takeoff's launch slot rebakes the dam ground; stages 2 to 6 re-record byte-identical.
+# 2026-12-21 stage 1 re-recorded: the canal, the filled west basin and the cut dome field rebake the dam ground and move the
+# scatter keep-outs; stages 2 to 6 re-record byte-identical.
 # 2026-11-17 flume butte gap table re-pin (W1-102): tests/fixtures/pins/park_dressing_2.pin re-recorded with PIN_RECORD=1
 # on the Mac, because gap_table's plateau rebakes the flume ground and it and its kicker join the scatter keep-out; the
 # pin is rounded to hold on both machines (pin_hash.gd), stages 1 and 3 to 6 unchanged.
@@ -59,6 +61,8 @@ const PinHash := preload("res://tests/support/pin_hash.gd")
 # unchanged.
 # 2026-11-26 park_dam floor line + prop clear re-pin (w52 correct): stage 1 park_dressing_1 re-pinned because
 # moving the park_dam floor scrap line off slot_fin_east shifts scatter keep-outs along that corridor. The others unchanged.
+# 2026-12-21 flume ride re-pin: stage 2 park_dressing_2 re-recorded, because the old hollow trestle rows left the map and
+# their scatter keep-outs went with them. The others unchanged.
 const PINS := {
 	1: ["park_dam", 13],
 	2: ["park_flume", 13],

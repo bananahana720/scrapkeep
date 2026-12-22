@@ -149,9 +149,11 @@ func _run() -> void:
 
 
 func _launch() -> void:
-	_game.player.reset_to(_game.ctx.terrain.spawn_point(_game.flow.stage()) + Vector3.UP * 2.0, Vector3(0.0, 0.0, 6.0))
-	_game.flow._set_state(_game.flow.GATES)
-	_game.ctx.events.launched.emit(Vector3(0.0, 8.0, 12.0))
+	var player = _game.player
+	player.reset_to(_game.ctx.terrain.drop_point(0.0, 581.0, player.tuning.RADIUS + 0.05), Vector3.BACK * 30)
+	_game.flow.unseal()
+	_game.build.gates.close()
+	_game.events.reward_chosen.emit("")
 
 
 func _bodies_in_space(node: Node) -> int:

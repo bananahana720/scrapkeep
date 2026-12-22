@@ -74,7 +74,7 @@ func _rack_voices() -> void:
 		and Synth.ride() == Synth.ride() and Synth.crash() == Synth.crash())
 	var bad_cues: Array = []
 	for cue_id in ["menu_move", "menu_confirm", "menu_back", "lounge_flip", "found_twinkle",
-			"panel_jackpot", "gates_open", "warden_gate_release", "overtime_pay", "arena_unlock_bells",
+			"panel_jackpot", "gates_open", "call_success", "overtime_pay", "yard_bells",
 			"synergy_fired", "evolution_fired", "ceremony_resolve", "ultimate_ready"]:
 		if cue_id in SfxBank.EVENT_CUES:
 			bad_cues.append("%s(shadowed_by_event_set)" % cue_id)

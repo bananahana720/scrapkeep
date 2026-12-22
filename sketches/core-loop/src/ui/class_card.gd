@@ -9,7 +9,7 @@ const KeycapView := preload("res://src/ui/keycap_view.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ClassKit := preload("res://src/ui/class_kit.gd")
-const ClassPreview := preload("res://src/ui/class_preview.gd")
+const PICTURE := "res://assets/ui/pilots/%s.png"
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
@@ -103,8 +103,20 @@ static var reduced_motion := false
 
 var def: Resource
 var key := ""
+# Which column of the row the card stands in.
+var column := 0
 var openness := 0.0
-var preview
+class Portrait extends TextureRect:
+	var paint_id := ""
+
+	func playing() -> bool:
+		return false
+
+
+var _portrait: Portrait
+var _live
+var preview:
+	get: return _live if _live != null else _portrait
 var _details: Array[CanvasItem] = []
 var _cells: Array = []
 var _compact_moves: Array[String] = []
@@ -133,6 +145,14 @@ var _sitting := false
 var _shake := 0.0
 var _styles := {}
 var _backing: PageShell.PlateBacking
+# The card's width glides; its words and picture are laid out for one of two widths and clipped to whatever it is.
+var _closed_w := 0.0
+var _open_w := 0.0
+var _face_w := 0.0
+var _faded_in := 1.0
+var _window: Control
+var _spacer: Control
+var _heading: HBoxContainer
 
 
 func _init(class_def: Resource = null, key_id := "", width := 420.0, height := HEIGHT) -> void:
@@ -142,6 +162,9 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	custom_minimum_size = Vector2(width, height)
 	_compact = height < HEIGHT
+	_closed_w = width
+	_open_w = width
+	_face_w = width
 	if _compact:
 		_preview_h = height - PREVIEW_TOP - PAD - PITCH_H - TRADEOFF_H - 2.0 * ROW_GAP
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -157,32 +180,44 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 	pressed.connect(_on_pressed)
 	if def == null:
 		return
+	_window = Control.new()
+	_window.clip_contents = true
+	_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_window.position = Vector2(PAD, PREVIEW_TOP)
+	add_child(_window)
+	_portrait = Portrait.new()
+	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_portrait.custom_minimum_size = Vector2(width - 2.0 * PAD, _preview_h)
+	var path := PICTURE % def.id
+	if ResourceLoader.exists(path):
+		_portrait.texture = load(path)
+	_window.add_child(_portrait)
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = PAD
-	box.offset_right = -PAD
-	box.offset_top = PREVIEW_TOP
-	box.offset_bottom = -PAD
 	box.add_theme_constant_override("separation", int(ROW_GAP))
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(box)
+	_window.add_child(box)
 	_box = box
-	preview = ClassPreview.new(def, Vector2(width - 2.0 * PAD, _preview_h), _compact)
-	box.add_child(preview)
+	_spacer = Control.new()
+	_spacer.custom_minimum_size.y = _preview_h
+	_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_spacer)
 	_fade_rect = _fade(width)
 	add_child(_fade_rect)
 	_backing = PageShell.attach_plate_backing(self, UiTokens.Hand.KEEPER)
 	_backing.accent_override = color
-	var heading := _name_row(color.lightened(0.22) if _compact else color, width)
+	_heading = _name_row(color.lightened(0.22) if _compact else color)
 	if _compact:
-		add_child(heading)
-		heading.size = Vector2(width - 2.0 * (PAD + KEY_H), PREVIEW_TOP)
-		heading.position.x = PAD + KEY_H
+		add_child(_heading)
+		_heading.position.x = PAD + KEY_H
 	else:
-		box.add_child(heading)
-		_build_role(box, width, color)
+		# The name keeps its line whatever size it is set in.
+		_heading.custom_minimum_size.y = PORTRAIT
+		box.add_child(_heading)
+		_build_role(box, color)
 	var fantasy_text := ClassKit.fantasy(def)
-	var line := _text(fantasy_text, _fantasy_size(fantasy_text, width - 2.0 * PAD), Palette.SAND)
+	var line := _text(fantasy_text, UiTokens.BODY, Palette.SAND)
 	line.custom_minimum_size.y = PITCH_H
 	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_line = line
@@ -217,6 +252,8 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 		for record in ClassKit.card_keys(def):
 			if record.row == "bar":
 				_compact_moves.append(record.icon)
+		_fit_face()
+		_lay_out()
 		_apply()
 		return
 	var moves := VBoxContainer.new()
@@ -231,10 +268,93 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 	for record in ClassKit.card_keys(def):
 		var chip: bool = record["row"] != "bar"
 		var parent: BoxContainer = chips if chip else moves
-		parent.add_child(_cell(record, color, chip, width - PAD * 2.0))
+		parent.add_child(_cell(record, color, chip))
 	_details.append(moves)
 	_details.append(chips)
+	_fit_face()
+	_lay_out()
 	_apply()
+
+
+# The row's widths: what the card takes when another is chosen, and when it is.
+func span(closed_width: float, open_width: float) -> void:
+	_closed_w = closed_width
+	_open_w = open_width
+	_face_w = closed_width
+	if def == null:
+		return
+	_portrait.custom_minimum_size.x = open_width - 2.0 * PAD
+	_fit_face()
+	set_width(closed_width)
+
+
+func set_width(width: float) -> void:
+	if width == custom_minimum_size.x and width == size.x:
+		return
+	custom_minimum_size.x = width
+	size.x = width
+	_lay_out()
+	queue_redraw()
+
+
+func set_wide(wide: bool, now: bool) -> void:
+	var face := _open_w if wide else _closed_w
+	if face == _face_w:
+		return
+	_face_w = face
+	_faded_in = 1.0 if now or still() else 0.0
+	_fit_face()
+	_lay_out()
+	_apply()
+
+
+func still() -> bool:
+	return reduced_motion
+
+
+func _lay_out() -> void:
+	if _box == null:
+		return
+	var height := custom_minimum_size.y
+	var inner := custom_minimum_size.x - 2.0 * PAD
+	_window.size = Vector2(inner, height - PREVIEW_TOP - PAD)
+	_box.size = Vector2(_face_w - 2.0 * PAD, _window.size.y)
+	_box.position.x = floorf((inner - _box.size.x) * 0.5)
+	_portrait.size = Vector2(_open_w - 2.0 * PAD, _preview_h)
+	_portrait.position.x = floorf((inner - _portrait.size.x) * 0.5)
+	if _live != null:
+		_live.size = _portrait.size
+		_live.position = _portrait.position
+		_live.set_window(inner)
+	_fade_rect.size.x = inner
+	if _compact:
+		_heading.size = Vector2(custom_minimum_size.x - 2.0 * (PAD + KEY_H), PREVIEW_TOP)
+	if _paint_row != null:
+		_paint_row.size.x = inner
+
+
+func _fit_face() -> void:
+	if _box == null:
+		return
+	var room := _face_w - 2.0 * PAD
+	_fit_name(_face_w)
+	_line.add_theme_font_size_override("font_size", _fantasy_size(_line.text, room))
+	_hint.add_theme_font_size_override("font_size", _fantasy_size(_hint.text, room - 12.0))
+	if _role_label != null:
+		_role_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_role_label.custom_minimum_size.x = 0.0
+		if _role_label.get_combined_minimum_size().x > room:
+			_role_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_role_label.custom_minimum_size.x = room
+	# A card that will widen keeps its move names for then, so they never wrap and the picture keeps its height.
+	var named := _open_w <= _closed_w or room >= MOVE_WIDTH
+	for cell in _cells:
+		if not cell.has("label_node"):
+			continue
+		var label: Label = cell["label_node"]
+		label.visible = named
+		label.text = _move_name(cell["words"])
+		label.get_parent().custom_minimum_size.x = minf(floorf(room), MOVE_WIDTH) if named else 0.0
 
 
 func keys_shown() -> Array:
@@ -282,7 +402,12 @@ func shrink_preview(by: float) -> void:
 	if preview == null or by <= 0.0 or _compact:
 		return
 	_preview_h = maxf(PREVIEW_MIN, PREVIEW_H - by)
-	preview.custom_minimum_size.y = _preview_h
+	_portrait.custom_minimum_size.y = _preview_h
+	_spacer.custom_minimum_size.y = _preview_h
+	_portrait.size.y = _preview_h
+	if _live != null:
+		_live.custom_minimum_size.y = _preview_h
+		_live.size.y = _preview_h
 	var top := PREVIEW_TOP + _preview_h - 40.0
 	_paint_row.position.y = top
 	_fade_rect.position.y = PREVIEW_TOP + _preview_h - UiTokens.EDGE
@@ -297,26 +422,72 @@ func reset() -> void:
 	openness = 0.0
 	_shake = 0.0
 	rotation = 0.0
+	_faded_in = 1.0
 	_apply()
 	queue_redraw()
-	if preview != null:
-		preview.reset()
+	if _live != null:
+		if _live.prepared():
+			_live.reset()
+		else:
+			retire_preview()
+
+
+func retire_preview() -> void:
+	if _live != null:
+		_live.free()
+		_live = null
+		_portrait.show()
+
+
+func prepare_preview(script: Script) -> void:
+	if locked:
+		return
+	if _live == null:
+		_live = script.new(def, _portrait.size, false, true)
+		_window.add_child(_live)
+		_window.move_child(_live, 0)
+		_live.paint_id = _portrait.paint_id
+		_live.open = openness
+		_lay_out()
+		return
+	if not _live.prepared():
+		_live.prepare_next()
+	elif is_inside_tree() and _portrait.visible:
+		# The live viewport drew beneath the portrait on the preceding frame.
+		_portrait.hide()
+
+
+func portrait_texture() -> Texture2D:
+	return _portrait.texture
+
+
+# The shot owns the already fitted cockpit until the run starts or the player backs out.
+func move_to_shot(shot: Control) -> void:
+	if _live == null or not _live.prepared():
+		return
+	_live.reparent(shot, false)
+	_live.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_live.set_window(shot.size.x)
+	_live.open = 1.0
+	_live = null
+	_portrait.show()
+
+
+func preview_visible() -> bool:
+	return _live != null and not _portrait.visible
 
 
 func words() -> String:
 	return "%s, %s. %s" % [def.display_name, ClassKit.role_line(def), ClassKit.fantasy(def)] if def != null else ""
 
 
-func _build_role(box: VBoxContainer, width: float, color: Color) -> void:
+func _build_role(box: VBoxContainer, color: Color) -> void:
 	var tags := HBoxContainer.new()
 	tags.alignment = BoxContainer.ALIGNMENT_CENTER
 	tags.add_theme_constant_override("separation", UiTokens.GAP_S)
 	tags.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(tags)
 	var role := _tagged(_text(ClassKit.role_line(def), UiTokens.CAPTION, Color(Palette.SAND, 0.8)), color, _serial + 1)
-	if role.get_combined_minimum_size().x > width - 2.0 * PAD:
-		role.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		role.custom_minimum_size.x = width - 2.0 * PAD
 	_role_label = role
 	tags.add_child(role)
 	_details.append(role)
@@ -383,8 +554,8 @@ func hint_rect() -> Rect2:
 
 func set_locked(is_locked: bool, hint := "") -> void:
 	locked = is_locked
-	if preview != null:
-		preview.set_locked(locked)
+	if locked:
+		retire_preview()
 	hint_text = hint
 	if def == null:
 		return
@@ -404,7 +575,7 @@ func set_locked(is_locked: bool, hint := "") -> void:
 	_glyph.visible = not locked
 	_lock.visible = locked
 	_hint.text = hint_text if hint_text != "" else "Locked"
-	_hint.add_theme_font_size_override("font_size", _fantasy_size(_hint.text, custom_minimum_size.x - 2.0 * PAD - 12.0))
+	_hint.add_theme_font_size_override("font_size", _fantasy_size(_hint.text, _face_w - 2.0 * PAD - 12.0))
 	accessibility_description = _hint.text if locked else ""
 	_hint.visible = locked
 	if locked:
@@ -415,11 +586,11 @@ func set_locked(is_locked: bool, hint := "") -> void:
 		shade.set_shader_parameter("level", LOCK_DIM)
 		shade.set_shader_parameter("colour", LOCK_COLOUR)
 		shade.set_shader_parameter("rim", color.lightened(0.2))
-		preview.material = shade
+		_portrait.material = shade
 		if _backing != null:
 			_backing.modulate = Color(0.68, 0.68, 0.72, 0.92)
 	else:
-		preview.material = null
+		_portrait.material = null
 		if _backing != null:
 			_backing.modulate = Color.WHITE
 	if _paint_row != null:
@@ -551,7 +722,9 @@ func cycle_paint() -> String:
 
 func _show_paint() -> void:
 	var id := paint_shown()
-	preview.paint_id = id
+	_portrait.paint_id = id
+	if _live != null:
+		_live.paint_id = id
 	if id == "":
 		_swatch.color = Color(Palette.SAND, 0.15)
 		_swatch.edge = Color(Palette.SAND, 0.7)
@@ -587,7 +760,7 @@ func _on_pressed() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if _look_input(event):
+	if preview_visible() and preview.look_input(event):
 		accept_event()
 		return
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X and is_open() and not locked:
@@ -607,28 +780,7 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-func _look_input(event: InputEvent) -> bool:
-	if preview == null or not preview.has_method("look_drag"):
-		return false
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_RIGHT:
-			preview.look_dragging = event.pressed
-			preview.look_drag(Vector2.ZERO)
-			return true
-		if preview.look_dragging and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			preview.look_zoom(1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
-			return true
-	elif event is InputEventMouseMotion and preview.look_dragging:
-		preview.look_drag(event.relative)
-		return true
-	elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y] and absf(event.axis_value) > 0.2:
-		var push := Vector2(event.axis_value, 0.0) if event.axis == JOY_AXIS_RIGHT_X else Vector2(0.0, event.axis_value)
-		preview.look_drag(push * 18.0)
-		return true
-	return false
-
-
-func _name_row(color: Color, width: float) -> HBoxContainer:
+func _name_row(color: Color) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
@@ -641,26 +793,17 @@ func _name_row(color: Color, width: float) -> HBoxContainer:
 	glyph.modulate = Icons.tint(icon_id, color) if portrait else color
 	glyph.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	glyph.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var available := width - 2.0 * PAD - 8.0 - (2.0 * KEY_H if _compact else 0.0)
-	var side := clampf(available - UiFonts.width(def.display_name, UiTokens.LABEL), MIN_ICON_SIDE, 38.0 if _compact else PORTRAIT)
-	glyph.custom_minimum_size = Vector2.ONE * side
 	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(glyph)
 	_lock = LockGlyph.new()
 	_lock.portrait = glyph.texture
 	_lock.accent = color
 	_lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_lock.custom_minimum_size = Vector2.ONE * side
 	_lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lock.visible = false
 	row.add_child(_lock)
-	var font_size := UiTokens.HEADING
-	if _compact or UiFonts.width(def.display_name, font_size) + side > available:
-		font_size = UiTokens.LABEL
-		while font_size > UiTokens.CAPTION and UiFonts.width(def.display_name, font_size) + side > available:
-			font_size -= 1
 	# A neighbour taking focus dims the whole card, including the pilot's name.
-	var name_label := _text(def.display_name, font_size, UiTokens.lift_contrast(color, Palette.CHARCOAL, 7.0))
+	var name_label := _text(def.display_name, UiTokens.HEADING, UiTokens.lift_contrast(color, Palette.CHARCOAL, 7.0))
 	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_name_label = name_label
@@ -668,11 +811,24 @@ func _name_row(color: Color, width: float) -> HBoxContainer:
 	return row
 
 
+func _fit_name(width: float) -> void:
+	var available := width - 2.0 * PAD - 8.0 - (2.0 * KEY_H if _compact else 0.0)
+	var side := clampf(available - UiFonts.width(def.display_name, UiTokens.LABEL), MIN_ICON_SIDE, 38.0 if _compact else PORTRAIT)
+	_glyph.custom_minimum_size = Vector2.ONE * side
+	_lock.custom_minimum_size = Vector2.ONE * side
+	var font_size := UiTokens.HEADING
+	if _compact or UiFonts.width(def.display_name, font_size) + side > available:
+		font_size = UiTokens.LABEL
+		while font_size > UiTokens.CAPTION and UiFonts.width(def.display_name, font_size) + side > available:
+			font_size -= 1
+	_name_label.add_theme_font_size_override("font_size", font_size)
+
+
 func _move_name(words: String) -> String:
-	return words if custom_minimum_size.x - 2.0 * PAD >= MOVE_WIDTH else "\n".join(words.split(" ", false, 1))
+	return words if _face_w - 2.0 * PAD >= MOVE_WIDTH else "\n".join(words.split(" ", false, 1))
 
 
-func _cell(record: Dictionary, color: Color, chip: bool, room: float) -> BoxContainer:
+func _cell(record: Dictionary, color: Color, chip: bool) -> BoxContainer:
 	var cell: BoxContainer = VBoxContainer.new() if chip else HBoxContainer.new()
 	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cell.add_theme_constant_override("separation", 2 if chip else 5)
@@ -693,13 +849,13 @@ func _cell(record: Dictionary, color: Color, chip: bool, room: float) -> BoxCont
 	var data := {"key": key_id, "chip": chip, "icon": record["icon"], "icon_node": icon, "cap_node": cap, "color": color, "words": ""}
 	if not chip:
 		var words: String = record["words"]
-		var label := _text(_move_name(words), WORD_SIZE, Palette.SAND)
+		var label := _text(words, WORD_SIZE, Palette.SAND)
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		label.add_theme_constant_override("line_spacing", -2)
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.custom_minimum_size = Vector2(minf(floorf(room), MOVE_WIDTH), CELL_ICON)
+		cell.custom_minimum_size.y = CELL_ICON
 		cell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cell.add_child(label)
 		data["label_node"] = label
@@ -815,6 +971,7 @@ func _process(delta: float) -> void:
 		_swatch.mouse_filter = Control.MOUSE_FILTER_STOP if openness > 0.5 else Control.MOUSE_FILTER_IGNORE
 	if _alt_button != null:
 		_alt_button.mouse_filter = Control.MOUSE_FILTER_STOP if openness > 0.5 else Control.MOUSE_FILTER_IGNORE
+	_faded_in = move_toward(_faded_in, 1.0, delta * 7.0)
 	_apply()
 	if before != openness:
 		queue_redraw()
@@ -827,8 +984,12 @@ func _apply() -> void:
 	modulate = Color(0.78, 0.78, 0.78) if rival else Color.WHITE
 	for item in _details:
 		item.modulate.a = 0.0 if locked else k
-	if preview != null:
-		preview.open = openness
+	if _live != null:
+		_live.open = openness
+	if _heading != null:
+		var seen := lerpf(0.2, 1.0, _faded_in)
+		_heading.modulate.a = seen
+		_line.modulate.a = seen
 	if _line != null:
 		var show_hint := locked and (is_open() or _compact)
 		_line.self_modulate.a = float(not show_hint)
@@ -889,7 +1050,7 @@ func _draw() -> void:
 # Closed cards keep the four equipped moves side by side, in the same order as the HUD.
 func _draw_kit(tint: Color, alpha: float) -> void:
 	var count := ClassKit.BAR_ROW.size()
-	var top := size.y - PAD - TRADEOFF_H if _compact else _box.position.y + _line.position.y + _line.size.y
+	var top := size.y - PAD - TRADEOFF_H if _compact else PREVIEW_TOP + _line.position.y + _line.size.y
 	var pad := minf((size.x - 2.0 * PAD) / count, 59.0)
 	if (_compact_moves.size() if _compact else _cells.size()) < count:
 		return

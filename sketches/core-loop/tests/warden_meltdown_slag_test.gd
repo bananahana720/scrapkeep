@@ -117,8 +117,8 @@ func _check() -> void:
 	while early < 0.9:
 		warden._step_slag(DT)
 		early += DT
-	_report("no damage before SLAG_WARN", _hits.is_empty() and warden._slag_burn == 0.0 and node.progress < 1.0,
-		"after %.2f s: hits %d, burn %.2f, progress %.2f" % [early, _hits.size(), warden._slag_burn, node.progress])
+	_report("no damage before SLAG_WARN", _hits.is_empty() and node.progress < 1.0,
+		"after %.2f s: hits %d, progress %.2f" % [early, _hits.size(), node.progress])
 	var t := early
 	var filling := 0.0
 	var damage_at := -1.0

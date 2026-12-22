@@ -115,7 +115,7 @@
       "L35": 8
     },
     "sketches/core-loop/assets/models/dig/sinkhole_lodes.glb": {
-      "L35": 23
+      "L35": 22
     },
     "sketches/core-loop/assets/models/dig/sinkhole_vault.glb": {
       "L35": 1
@@ -221,6 +221,12 @@
     "sketches/core-loop/assets/models/park/dam_eye_fall_spire_east.glb": {
       "L35": 1
     },
+    "sketches/core-loop/assets/models/park/dam_headrace.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/dam_headrace_step_2.glb": {
+      "L35": 1
+    },
     "sketches/core-loop/assets/models/park/dam_lobber_ledge.glb": {
       "L35": 1
     },
@@ -240,7 +246,7 @@
       "L34": 3
     },
     "sketches/core-loop/assets/models/park/dam_the_eye.glb": {
-      "L35": 34
+      "L35": 7
     },
     "sketches/core-loop/assets/models/park/dam_toe_vent_pits.glb": {
       "L35": 1
@@ -276,11 +282,10 @@
       "L35": 3
     },
     "sketches/core-loop/assets/models/park/landmark_dam.glb": {
-      "L34": 8,
-      "L35": 30
+      "L34": 8
     },
     "sketches/core-loop/assets/models/park/landmark_dam_far.glb": {
-      "L35": 17
+      "L35": 8
     },
     "sketches/core-loop/assets/models/park/landmark_dam_mid.glb": {
       "L35": 3
@@ -2067,9 +2072,6 @@
     "sketches/core-loop/assets/models/park/spillway_dome_gardens.glb": {
       "L35": 28
     },
-    "sketches/core-loop/assets/models/park/spillway_escarpment.glb": {
-      "L35": 5
-    },
     "sketches/core-loop/assets/models/park/spillway_exchanger.glb": {
       "L35": 6
     },
@@ -2085,7 +2087,7 @@
       "L35": 238
     },
     "sketches/core-loop/assets/models/park/spillway_outfall.glb": {
-      "L35": 18
+      "L35": 15
     },
     "sketches/core-loop/assets/models/park/spillway_penstock.glb": {
       "L35": 7
@@ -2096,7 +2098,7 @@
     },
     "sketches/core-loop/assets/models/park/spillway_seep.glb": {
       "L33": 54,
-      "L35": 51
+      "L35": 46
     },
     "sketches/core-loop/assets/models/park/spillway_shingle.glb": {
       "L35": 71

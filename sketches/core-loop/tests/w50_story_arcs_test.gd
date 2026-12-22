@@ -321,9 +321,9 @@ func _test_patch_trail_determinism() -> void:
 	)
 	_t.eq("P6 rogue_crane fires unsigned Patch call", String(patch_call.get("speaker", "")), "unsigned")
 	_t.eq("P6 rogue_crane call id", String(patch_call.get("id", "")), "patch.rogue.w1")
-	var places := {"powerhouse": "powerhouse", "west_rim_bench": "west rim", "weir_mesa": "weir mesa", "south_bench": "south bench",
+	var places := {"powerhouse": "powerhouse", "west_rim_bench": "west rim", "weir_mesa": "weir mesa", "wasteway_chute": "wasteway",
 		"barge_apron": "barge apron", "switchback_camp": "switchback camp", "bore_apron": "bore apron", "west_cenote": "west cenote",
-		"fin_west": "west fin", "ore_adit": "ore tunnel", "signal_butte": "signal butte", "watch_butte": "watch butte"}
+		"fin_west": "west fin", "ore_adit": "ore tunnel", "drop_ramp": "the drop", "watch_butte": "watch butte"}
 	for stage in ParkDefs.DEFS:
 		var enemy: String = ["rogue_crane", "rogue_skip", "rogue_tender"][stage.world - 1]
 		var rogue: Dictionary = PilotStory.PATCH_TRAIL["patch.rogue.w%d" % stage.world]
