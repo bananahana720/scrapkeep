@@ -59,7 +59,8 @@ func _initialize() -> void:
 	t.check("a ball that stands goes straight up", still.quench(Vector3.ZERO).x == 0.0)
 	# A tipped draught stands on its foot, blows up its own length, and leans the way its yaw points.
 	var works := Works.new()
-	var flue: Dictionary = works._build(Works.on_ground({"kind": "draught", "at": [100, -50], "y": 9, "size": [18, 18, 26], "yaw_deg": 134, "pitch_deg": 80, "push": 40}, func(_x, _z): return 0.0))
+	works.setup(null, [Works.on_ground({"kind": "draught", "at": [100, -50], "y": 9, "size": [18, 18, 26], "yaw_deg": 134, "pitch_deg": 80, "push": 40}, func(_x, _z): return 0.0)])
+	var flue: Dictionary = works.rows[0]
 	var blow: Vector3 = flue.frame.basis.z
 	var foot: Vector3 = flue.frame * Vector3(0, 0, -13)
 	works.free()
