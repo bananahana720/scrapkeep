@@ -3,10 +3,12 @@ extends SceneTree
 # In a park with a net the land under it is never ground to look at: there is cloud. So nothing stands down there.
 #   - no plant, no litter, no bullwheel;
 #   - a tower that hangs its rope there stands on legs that end under the cloud's lowest top (far_cloud.gdshaderinc);
+#   - a rope's machine stands on a deck or not at all;
 #   - no butte grows up through the net from the baked land around the square;
 #   - a park without a net keeps every plant and gets no such legs.
 
 const T := preload("res://tests/support/t.gd")
+const Contraptions := preload("res://src/world/contraptions.gd")
 const Flora := preload("res://src/world/flora.gd")
 const Parks := preload("res://src/core/park_defs.gd")
 const Scenery := preload("res://src/presentation/highdraft_scenery.gd")
@@ -79,6 +81,20 @@ func _park(terrain, stage: int, map, stands: Array) -> void:
 			var foot: float = hung[0].y + legs.multimesh.mesh.get_aabb().position.y
 			_t.check("%s: the %s end under the cloud" % [map.title, pair[1]], foot < CLOUD_LOWEST_TOP, "%.1f m" % foot)
 	stood.free()
+	var works := Contraptions.new()
+	root.add_child(works)
+	works.setup(map, ground, 14.0, 26.0)
+	var framed := 0
+	var hung := 0
+	for spec: Dictionary in map.contraptions:
+		if spec.kind == "cable" and spec.has("finish"):
+			framed += int((ground.call(spec.from.x, spec.from.z, 0.0) as Vector3).y >= net)
+	for view: Node in works.get_children():
+		if String(view.name).begins_with("gauge"):
+			hung += int(view.position.y < net)
+			framed -= int(view.position.y >= net)
+	_t.eq("%s: no rope's machine under the net, one on every deck" % map.title, [hung, framed], [0, 0])
+	works.free()
 	var ring := FileAccess.open_compressed("res://assets/park/%s/apron.bin" % map.title, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	var land := ring.get_buffer((APRON_SIDE * APRON_SIDE - SQUARE_SIDE * SQUARE_SIDE) * 4).to_float32_array()
 	var high := -INF
