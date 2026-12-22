@@ -229,7 +229,6 @@ export function splitBatch(output, tests, elapsedMs = 0) {
   return finishBatch(tests, done, open, lines.join("\n"), outsideLines.join("\n"), elapsedMs);
 }
 
-// A script error ends a batch without BATCH END. Keep that test red and leave later tests pending.
 export function finishBatch(tests, done, open, output, outside, elapsedMs) {
   if (open && scriptErrorCount(output)) {
     const ms = Math.max(0, elapsedMs - done.reduce((sum, row) => sum + row.ms, 0));
@@ -1041,8 +1040,7 @@ export async function importWithRetry(name, base, run = runImport, log = console
   return { ok: false, results: tries, tries };
 }
 
-// A GDScript exception can unwind the only coroutine that would quit the tree.
-// Watch each pipe separately so split writes and interleaved output cannot hide it.
+// quirk: A GDScript exception can unwind the only coroutine that would quit the tree.
 export function stopOnScriptError(child) {
   let failed = false;
   for (const input of [child.stdout, child.stderr]) {
