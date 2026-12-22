@@ -1,6 +1,6 @@
 extends Node
 
-const DamageRule := preload("res://src/core/damage_rule.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
@@ -138,8 +138,8 @@ func _schedule_arena(stage: int) -> void:
 	var row: Dictionary = ctx.flow.boss_row(ctx.stages.world_of(stage))
 	if row.get("built", false) and row.get("script", "") == ctx.flow.SCENE_BOSS:
 		if (_pickup_mesh == null and ResourceLoader.exists(PICKUP_PATH)
-			and ResourceLoader.load_threaded_get_status(PICKUP_PATH) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE):
-			ResourceLoader.load_threaded_request(PICKUP_PATH)
+			and BackgroundLoads.status(PICKUP_PATH) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE):
+			BackgroundLoads.request(PICKUP_PATH)
 		# The crest changes stage in physics, before this frame's _process.
 		_arrival_frame = Engine.get_frames_drawn()
 		set_process(true)
@@ -164,7 +164,7 @@ func _process(_delta: float) -> void:
 	if active() or not ctx.flow.in_stage() or ctx.flow.calm() or Engine.get_frames_drawn() == _arrival_frame:
 		return
 	# A short run through the Flume may end before the last ship sample.
-	if _pickup_mesh == null and ResourceLoader.load_threaded_get_status(PICKUP_PATH) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	if _pickup_mesh == null and BackgroundLoads.status(PICKUP_PATH) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		_ensure_pickup_assets()
 		return
 	if ctx.stages.is_world_last(ctx.run.stage):
@@ -791,7 +791,7 @@ func _tug(ball: Vector3, magnet_at: Vector3) -> void:
 
 # What one of his blows does to the ball, never costing it speed.
 func shove_ball(kind: String, dv: Vector3) -> void:
-	_shove_ball(kind, DamageRule.shove(ctx.player.state.velocity, dv))
+	_shove_ball(kind, dv)
 
 
 # Keep Engine.time_scale transitions from skewing knockback (dividing by _delta during hit-stop scales by 1/HIT_STOP_SCALE).
@@ -806,10 +806,7 @@ func _shove_ball(kind: String, dv: Vector3, interrupts := true) -> void:
 	var kit = ctx.player.get("kit")
 	if kit != null and (bool(kit.get("mounted")) or float(kit.get("plant_time")) > 0.0):
 		return
-	if body.has_method("set_velocity_now"):
-		body.set_velocity_now(ctx.player.state.velocity + dv)
-	elif body is RigidBody3D:
-		body.apply_central_impulse(dv * body.mass)
+	ctx.player.shove(dv)
 
 
 func _drip(c: Dictionary) -> void:
@@ -899,8 +896,8 @@ func _place_pickup(at: Vector3, value: int, source: String) -> void:
 func _ensure_pickup_assets() -> void:
 	if _pickup_mesh == null:
 		var packed: PackedScene
-		if ResourceLoader.load_threaded_get_status(PICKUP_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			packed = ResourceLoader.load_threaded_get(PICKUP_PATH) as PackedScene
+		if BackgroundLoads.status(PICKUP_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			packed = BackgroundLoads.take(PICKUP_PATH) as PackedScene
 		elif ResourceLoader.exists(PICKUP_PATH):
 			packed = load(PICKUP_PATH) as PackedScene
 		var scene := packed.instantiate() if packed != null else null

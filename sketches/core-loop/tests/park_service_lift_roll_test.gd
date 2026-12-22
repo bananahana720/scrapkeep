@@ -1,9 +1,8 @@
 extends "res://tests/park_hollow_lift_roll_test.gd"
 # smoke: timeout=900s
 
-# The dam's service_lift and a ball at cruise at the PHASES even places of its cycle and the fire place, read exactly as
-# park_hollow_lift_roll_test.gd reads the flume's hollow_lift (its header has the method, the readings and the guard), in a
-# process of its own.
+# The dam's service_lift and a ball at cruise at the PHASES even places of its cycle, across the end of its sink and at the
+# fire place, with the reader's controls. park_hollow_lift_roll_test.gd has the method, the readings and the guard.
 
 
 func _test_name() -> String:
@@ -11,4 +10,8 @@ func _test_name() -> String:
 
 
 func _lift() -> Array:
-	return ["service_lift", 1, "park_dam", false]
+	return ["service_lift", 1, "park_dam", true]
+
+
+func _aimed_by_a_ride() -> bool:
+	return false

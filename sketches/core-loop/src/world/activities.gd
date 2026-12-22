@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
@@ -427,7 +428,9 @@ func setup(ctx_ref) -> void:
 
 
 func _exit_tree() -> void:
-	_settle_glbs()
+	for path: String in _loading_glbs:
+		BackgroundLoads.drop(path)
+	_loading_glbs.clear()
 	StageReaper.flush(self)
 	for id in _prep:
 		_settle(id)
@@ -588,23 +591,23 @@ func _prefetch_activity_glbs() -> void:
 		return
 	for path in [POCKET_KIT, WARD_MODEL, CrackedCache.MODEL, AmbushAltar.MODEL, "res://assets/models/world_one/bet_crate.glb", FindKit.ROOMS, FindKit.MODEL, "res://assets/models/world_one/enemy_plated_brute.glb"]:
 		if not _loading_glbs.has(path) and not ResourceLoader.has_cached(path) and ResourceLoader.exists(path):
-			if ResourceLoader.load_threaded_request(path) == OK:
-				_loading_glbs.append(path)
+			BackgroundLoads.request(path)
+			_loading_glbs.append(path)
 
 
 func _poll_glbs() -> void:
 	for path: String in _loading_glbs.duplicate():
-		var status := ResourceLoader.load_threaded_get_status(path)
+		var status := BackgroundLoads.status(path)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			ResourceLoader.load_threaded_get(path)
+			BackgroundLoads.take(path)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_loading_glbs.erase(path)
 
 
 func _settle_glbs() -> void:
 	for path: String in _loading_glbs:
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(path)
+		if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			BackgroundLoads.take(path)
 	_loading_glbs.clear()
 
 
@@ -2465,6 +2468,27 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 		s.relay_cooldown = float(s.rule["retry_s"])
 
 
+func drop_next_span() -> bool:
+	for site in sites:
+		if is_instance_valid(site.course) and site.course.has_method("drop_next_span"):
+			site.course.drop_next_span()
+			return true
+	return false
+
+
+func pump_loop(origin: Vector3):
+	# Continue the mouth around the drum, along the inside of the bank.
+	var centre := Vector2(origin.x, origin.z)
+	var mouth := Vector2(-26, -22).normalized()
+	var route := PackedVector2Array()
+	for i in 49:
+		route.append(centre + mouth.rotated(-TAU * i / 48.0) * 26.0)
+	var surge := SurgeCourse.SurgeRun.new({"route": route, "ring": route[0]}, 24.0)
+	surge.front_start = -1.5 * surge.front_speed
+	surge.begin()
+	return surge
+
+
 func _build_surge(s: Site, spec: Dictionary) -> void:
 	var map = ctx.terrain.map()
 	if not "park" in map or map.park.is_empty():
@@ -2528,7 +2552,7 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 			_surge_begin(s)
 			return
 		s.surge_wait = float(s.rule["fallback_s"])
-		s.view.word.text = SURGE_WORDS.open
+		s.view.word.text = SURGE_WORDS.open if not s.course is TroughCourse else ""
 		sluice_opened.emit(s.surge_row)
 		return
 	if not s.surge_live:
@@ -2540,7 +2564,7 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 	var outcome: String = model.step(delta, ball, velocity)
 	ctx.player.add_external_accel(EventDirector.never_brake(s.course.shove(ball, velocity), velocity))
 	s.course.show_live(outcome == "", fmod(model.elapsed * 2.0, 1.0))
-	s.view.word.text = model.status()
+	s.view.word.text = model.status() if not s.course is TroughCourse else ""
 	if model.progress() - s.surge_shown >= RELAY_PROGRESS_STEP:
 		s.surge_shown = model.progress()
 		ctx.events.event_progress.emit(s.id, s.surge_shown)

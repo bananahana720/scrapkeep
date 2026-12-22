@@ -1747,8 +1747,8 @@
    "id": "flume_v77",
    "template": "crane_yard",
    "at": [
-    -10.0,
-    90.0
+    27.0,
+    74.7
    ],
    "yaw_deg": -131.7,
    "near": "siphon_ride_pier_1: Boom 3 on its blocks beside the winch cab, the lock still"
@@ -1827,8 +1827,8 @@
    "id": "flume_m034",
    "template": "mini_planks",
    "at": [
-    -65.6,
-    177.7
+    -69.3,
+    179.2
    ],
    "yaw_deg": -12.2,
    "near": "verge of the line: A few fallen bent planks and a short stack of ties."
@@ -1837,8 +1837,8 @@
    "id": "flume_m006",
    "template": "mini_scrub",
    "at": [
-    -300.6,
-    -222.0
+    -312.6,
+    -228.0
    ],
    "yaw_deg": -25.4,
    "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
@@ -1914,16 +1914,6 @@
    "near": "weir_intake: The head-gate crew's post beside the sluice ring"
   },
   {
-   "id": "flume_p001",
-   "template": "mini_mixed",
-   "at": [
-    94.6,
-    222.1
-   ],
-   "yaw_deg": -58.2,
-   "near": "verge of the line: Odd scraps by the siphon verge: a milepost stub, ties, a"
-  },
-  {
    "id": "flume_p002",
    "template": "washday",
    "at": [
@@ -1977,8 +1967,8 @@
    "id": "flume_p023",
    "template": "cold_hearth",
    "at": [
-    231.8,
-    385.9
+    215.0,
+    320.0
    ],
    "yaw_deg": 138.3,
    "near": "bluff_ride_pier_20: A cold hearth and a dragged-out cot: the crew went up the"
@@ -2047,7 +2037,7 @@
    "id": "flume_p052",
    "template": "washday",
    "at": [
-    57.6,
+    61.6,
     163.4
    ],
    "yaw_deg": -53.2,
@@ -2074,16 +2064,6 @@
    "near": "flume_ride_pier_9: A crew camp corner: cots, a cold hearth, a washtub and the"
   },
   {
-   "id": "flume_p063",
-   "template": "tie_yard",
-   "at": [
-    83.6,
-    -486.6
-   ],
-   "yaw_deg": 125.0,
-   "near": "canal_wash_3: A yard of spare ties and pipe, bundled and left where the"
-  },
-  {
    "id": "flume_p069",
    "template": "crane_yard",
    "at": [
@@ -2107,8 +2087,8 @@
    "id": "chalk_fork_gap",
    "template": "chalk_fork",
    "at": [
-    -297,
-    -217
+    -303,
+    -190
    ],
    "yaw_deg": 45,
    "near": "butte gap fork: keeper chalk, the canal doubled, the trestles beside it"
@@ -2117,7 +2097,7 @@
    "id": "keeper_bunting_gap",
    "template": "keeper_bunting",
    "at": [
-    -323,
+    -330,
     -201
    ],
    "yaw_deg": -8,
@@ -2127,8 +2107,8 @@
    "id": "chalk_arrow_siphon",
    "template": "chalk_arrow",
    "at": [
-    -6,
-    228
+    -2.0,
+    228.0
    ],
    "yaw_deg": -40,
    "near": "siphon runout: keeper arrow toward the bench wash"
@@ -2170,5 +2150,5 @@
   ],
   "seed": 1021
  },
- "pin": 2430762717
+ "pin": 1028214637
 }

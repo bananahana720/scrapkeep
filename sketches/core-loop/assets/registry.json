@@ -9849,12 +9849,12 @@
     ],
     "max": [
      21.227,
-     1.1835,
+     1.3683,
      226.0811
     ],
     "size": [
      41.636,
-     17.47,
+     17.6548,
      136.0955
     ]
    }
@@ -9984,7 +9984,7 @@
    "bounds": {
     "min": [
      -23,
-     -0.5901,
+     -0.3351,
      -15
     ],
     "max": [
@@ -9994,7 +9994,7 @@
     ],
     "size": [
      46,
-     27.7463,
+     27.4913,
      30
     ]
    }
@@ -10012,7 +10012,7 @@
    "bounds": {
     "min": [
      -23,
-     0.6149,
+     0.6604,
      -10.07
     ],
     "max": [
@@ -10022,7 +10022,7 @@
     ],
     "size": [
      46,
-     25.7483,
+     25.7028,
      20.14
     ]
    }
@@ -10040,7 +10040,7 @@
    "bounds": {
     "min": [
      -22.5257,
-     -0.5364,
+     -0.2821,
      -14.8621
     ],
     "max": [
@@ -10050,7 +10050,7 @@
     ],
     "size": [
      40.471,
-     25.271,
+     25.0167,
      29.8468
     ]
    }
@@ -10123,19 +10123,19 @@
    },
    "bounds": {
     "min": [
-     -22.6285,
+     -22.7759,
      -9.4865,
-     -131.9846
+     -146.0404
     ],
     "max": [
-     17.6298,
-     12.8654,
+     17.9125,
+     13.6088,
      157.3874
     ],
     "size": [
-     40.2583,
-     22.3519,
-     289.372
+     40.6884,
+     23.0953,
+     303.4278
     ]
    }
   },
@@ -10381,12 +10381,12 @@
     ],
     "max": [
      24.2626,
-     25.3323,
+     25.4485,
      29.8159
     ],
     "size": [
      48.3813,
-     26.7246,
+     26.8408,
      59.1726
     ]
    }
@@ -10401,21 +10401,25 @@
     "recipe": "tools/blender/park/dam_dressing.py",
     "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
    },
+   "exception": {
+    "draws": 2
+   },
+   "exception_why": "The deck's drape and the haunch in its back corner are two primitives, so the drape's flush contract reads without the haunch; the landform class allows one draw.",
    "bounds": {
     "min": [
      -24.5,
-     12.5015,
+     12.6091,
      -28.5
     ],
     "max": [
      24.5,
      81.3925,
-     28.5
+     29.5
     ],
     "size": [
      49.0,
-     68.891,
-     57.0
+     68.7834,
+     58.0
     ]
    }
   },
@@ -10459,19 +10463,19 @@
    },
    "bounds": {
     "min": [
-     -23.4763,
-     26.5134,
+     -23.3509,
+     26.3581,
      -27.8946
     ],
     "max": [
-     24.1587,
+     24.3003,
      61.6598,
-     27.954
+     29.2151
     ],
     "size": [
-     47.635,
-     35.1464,
-     55.8486
+     47.6512,
+     35.3017,
+     57.1097
     ]
    }
   },
@@ -12019,19 +12023,19 @@
    },
    "bounds": {
     "min": [
-     -25,
-     -0.8908,
-     -25
+     -17,
+     -0.9185,
+     -17
     ],
     "max": [
-     25,
-     102.0702,
-     25
+     17,
+     5.9751,
+     17
     ],
     "size": [
-     50,
-     102.961,
-     50
+     34,
+     6.8936,
+     34
     ]
    }
   },
@@ -12047,19 +12051,19 @@
    },
    "bounds": {
     "min": [
-     -16,
-     -0.5955,
-     -20.8394
+     -12.6542,
+     -0.6599,
+     -14.1781
     ],
     "max": [
-     21.3308,
-     101.3365,
-     20.477
+     14.5123,
+     4.609,
+     13.9317
     ],
     "size": [
-     37.3308,
-     101.932,
-     41.3164
+     27.1665,
+     5.2689,
+     28.1098
     ]
    }
   },
@@ -12075,19 +12079,19 @@
    },
    "bounds": {
     "min": [
-     -19.5834,
-     -0.7653,
-     -24.3357
+     -16.7387,
+     -0.8575,
+     -16.6092
     ],
     "max": [
-     23.5227,
-     101.965,
-     24.2427
+     15.7338,
+     5.358,
+     15.6249
     ],
     "size": [
-     43.1061,
-     102.7303,
-     48.5784
+     32.4725,
+     6.2155,
+     32.2341
     ]
    }
   },
@@ -12746,7 +12750,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. the flume crews' plank-sheathed timber bent tower, 32 m, with bent number board and speed-tick band. Collider identical to the grey box it replaces."
+    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. poured concrete flume pier, 32 m, with corner pilasters, corbelled cap and maintenance ladder. Collider identical to the grey box it replaces."
    }
   },
   {
@@ -12782,7 +12786,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. the flume crews' plank-sheathed timber bent tower, 50 m, with bent number board and speed-tick band. Collider identical to the grey box it replaces."
+    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. poured concrete flume pier, 50 m, with corner pilasters, corbelled cap and maintenance ladder. Collider identical to the grey box it replaces."
    }
   },
   {
@@ -13177,23 +13181,23 @@
    "loader": "src/world/park/park_recipes.gd place_parts",
    "provenance": {
     "recipe": "tools/blender/park/intake.py",
-    "notes": "Spillway intake on the Top Shelf drop. The hoist spans the worn lane."
+    "notes": "The Dam's intake: concrete piers, a riveted lifting gate, its crane and one lamp. The hoist block spans the worn lane."
    },
    "bounds": {
     "min": [
-     -19.75,
-     -2,
-     -5.13
+     -19.5,
+     -8.0,
+     -5.0604
     ],
     "max": [
-     19.75,
+     19.5,
      43.6,
-     5.13
+     5.0
     ],
     "size": [
-     39.5,
-     45.6,
-     10.26
+     39.0,
+     51.6,
+     10.0604
     ]
    }
   },
@@ -13205,23 +13209,23 @@
    "loader": "src/world/park/park_recipes.gd place_parts",
    "provenance": {
     "recipe": "tools/blender/park/intake.py",
-    "notes": "Spillway intake on the Top Shelf drop. The hoist spans the worn lane."
+    "notes": "The Dam's intake: concrete piers, a riveted lifting gate, its crane and one lamp. The hoist block spans the worn lane."
    },
    "bounds": {
     "min": [
-     -18.425,
-     5.545,
-     -4.61
+     -18.4395,
+     3.214,
+     -4.1683
     ],
     "max": [
-     18.425,
-     35.45,
-     4.61
+     18.4356,
+     34.6356,
+     4.0171
     ],
     "size": [
-     36.85,
-     29.905,
-     9.22
+     36.8751,
+     31.4216,
+     8.1854
     ]
    }
   },
@@ -13233,23 +13237,23 @@
    "loader": "src/world/park/park_recipes.gd place_parts",
    "provenance": {
     "recipe": "tools/blender/park/intake.py",
-    "notes": "Spillway intake on the Top Shelf drop. The hoist spans the worn lane."
+    "notes": "The Dam's intake: concrete piers, a riveted lifting gate, its crane and one lamp. The hoist block spans the worn lane."
    },
    "bounds": {
     "min": [
-     -17.1996,
-     6.57,
-     -4.66
+     -11.0563,
+     21.255,
+     -1.93
     ],
     "max": [
-     17.1996,
-     22.8943,
-     4.66
+     11.0563,
+     25.545,
+     1.93
     ],
     "size": [
-     34.3992,
-     16.3243,
-     9.32
+     22.1126,
+     4.29,
+     3.86
     ]
    }
   },
@@ -46068,7 +46072,7 @@
    "collision_boxes": [
     {
      "center": [
-      0.037,
+      0.0,
       2.007,
       -0.016
      ],
@@ -46076,7 +46080,7 @@
      "node": "IntakeBoard",
      "shape": "box",
      "size": [
-      5.024,
+      4.95,
       4.014,
       0.234
      ]
@@ -46111,11 +46115,11 @@
    },
    "ships": true,
    "size_m": [
-    5.02,
+    4.95,
     4.01,
     0.39
    ],
-   "tris": 1504
+   "tris": 1360
   },
   {
    "class": "chunk",
@@ -46139,11 +46143,82 @@
    },
    "ships": true,
    "size_m": [
-    5.02,
+    4.95,
     4.01,
     0.39
    ],
-   "tris": 1668
+   "tris": 1524
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      -0.017,
+      1.287,
+      0.058
+     ],
+     "name": "fence",
+     "node": "LaneFence",
+     "shape": "box",
+     "size": [
+      20.017,
+      2.574,
+      0.383
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "canal_lane_fence",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "LaneFence"
+   ],
+   "path": "res://assets/models/world_one/canal_lane_fence.glb",
+   "pivot": "floor, middle; painted face towards -z (upstream)",
+   "provenance": {
+    "note": "Twenty upright planks on two rails with red and white slashes",
+    "recipe": "tools/blender/world_one/canal_lane_fence.py"
+   },
+   "ships": true,
+   "size_m": [
+    20.02,
+    2.57,
+    0.38
+   ],
+   "tris": 1728
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 20,
+   "id": "canal_lane_fence_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "LaneFencePiece1",
+    "LaneFencePiece10",
+    "LaneFencePiece2",
+    "LaneFencePiece3",
+    "LaneFencePiece4",
+    "LaneFencePiece5",
+    "LaneFencePiece6",
+    "LaneFencePiece7",
+    "LaneFencePiece8",
+    "LaneFencePiece9"
+   ],
+   "path": "res://assets/models/world_one/canal_lane_fence_broken.glb",
+   "pivot": "model origin as the whole fence; each piece's node sits at its own middle",
+   "provenance": {
+    "note": "The fence in ten pieces, in place, to be thrown; visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_lane_fence.py"
+   },
+   "ships": true,
+   "size_m": [
+    20.02,
+    2.57,
+    0.38
+   ],
+   "tris": 1944
   },
   {
    "class": "park_large",
@@ -46338,16 +46413,16 @@
    "path": "res://assets/models/world_one/canal_pig.glb",
    "pivot": "middle of its axis, nose towards +z; lay it across the canal (yaw 90) to roll it",
    "provenance": {
-    "note": "A pipe pig: two scraper cups, two wire brush rings, teal body, a painted face on a red nose, a hauling eye at the tail",
+    "note": "A pipe pig: two scraper cups, two wire brush rings, iron body, a red nose, a hauling eye at the tail",
     "recipe": "tools/blender/world_one/canal_pig.py"
    },
    "ships": true,
    "size_m": [
     2.01,
     2.01,
-    2.99
+    2.98
    ],
-   "tris": 3696
+   "tris": 3524
   },
   {
    "class": "park_large",
@@ -46470,7 +46545,7 @@
      ]
     }
    ],
-   "draws": 3,
+   "draws": 2,
    "id": "canal_pig_rack",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -46479,7 +46554,7 @@
    "path": "res://assets/models/world_one/canal_pig_rack.glb",
    "pivot": "floor, middle; the ramp is on -z (upstream)",
    "provenance": {
-    "note": "A poured hump with painted arrows up its ramp and a steel lip, a teal cradle for five pigs on top. The hump stays when the pigs go; use the convex shape for it",
+    "note": "A poured hump with painted arrows up its ramp and a steel lip, a iron cradle for five pigs on top. The hump stays when the pigs go; use the convex shape for it",
     "recipe": "tools/blender/world_one/canal_pig.py"
    },
    "ships": true,
@@ -46555,6 +46630,52 @@
     0.9
    ],
    "tris": 1632
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [],
+   "draws": 2,
+   "id": "canal_slot_hook",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "SlotHook"
+   ],
+   "path": "res://assets/models/world_one/canal_slot_hook.glb",
+   "pivot": "middle of the line between the wire's ends; x along the wire; bite_0 at the hook",
+   "provenance": {
+    "note": "A loaded wire between two concrete blocks, a two-wheel carriage and a yellow hook block; nothing to run into",
+    "recipe": "tools/blender/world_one/canal_slot_rig.py"
+   },
+   "ships": true,
+   "size_m": [
+    65.2,
+    10.91,
+    2.0
+   ],
+   "tris": 1636
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [],
+   "draws": 3,
+   "id": "canal_slot_lamp",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "SlotLamp"
+   ],
+   "path": "res://assets/models/world_one/canal_slot_lamp.glb",
+   "pivot": "floor at the post's foot; the arm towards -z",
+   "provenance": {
+    "note": "A leaning post with an iron arm, a lit storm lantern, a box to sit on and a tin mug; nothing to run into",
+    "recipe": "tools/blender/world_one/canal_slot_rig.py"
+   },
+   "ships": true,
+   "size_m": [
+    1.76,
+    4.5,
+    1.88
+   ],
+   "tris": 820
   },
   {
    "class": "prop",
@@ -46783,7 +46904,7 @@
      ]
     }
    ],
-   "draws": 3,
+   "draws": 2,
    "id": "canal_stoplog_frame",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -46792,7 +46913,7 @@
    "path": "res://assets/models/world_one/canal_stoplog_frame.glb",
    "pivot": "floor, middle of the opening; unrotated, front towards -z (upstream)",
    "provenance": {
-    "note": "Two three-pour concrete piers with teal steel log slots, a riveted head girder, hand winch and chain; numbers 1 to 8 for the gauge. Stays when the logs go",
+    "note": "Two three-pour concrete piers with iron log slots, a riveted head girder, hand winch and chain; numbers 1 to 8 for the gauge. Stays when the logs go",
     "recipe": "tools/blender/world_one/canal_stoplog.py"
    },
    "ships": true,
@@ -47228,7 +47349,7 @@
      ]
     }
    ],
-   "draws": 3,
+   "draws": 2,
    "id": "canal_trash_post",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -47314,7 +47435,7 @@
      ]
     }
    ],
-   "draws": 3,
+   "draws": 2,
    "id": "canal_trash_sill",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -47658,7 +47779,7 @@
     0.39,
     5.0
    ],
-   "tris": 1188
+   "tris": 1092
   },
   {
    "class": "chunk",
@@ -47686,7 +47807,7 @@
     0.39,
     5.0
    ],
-   "tris": 1176
+   "tris": 1080
   },
   {
    "path": "res://assets/models/world_one/dam.glb",
@@ -48639,7 +48760,7 @@
    "path": "res://assets/models/world_one/flume_pump_arm.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_arm.py",
     "solid_box": [
@@ -48655,7 +48776,7 @@
    "path": "res://assets/models/world_one/flume_pump_arm_lod60.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48671,7 +48792,7 @@
    "path": "res://assets/models/world_one/flume_pump_bell.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_bell.py",
     "solid_box": [
@@ -48687,7 +48808,7 @@
    "path": "res://assets/models/world_one/flume_pump_bell_lod60.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48703,7 +48824,7 @@
    "path": "res://assets/models/world_one/flume_pump_column.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_column.py",
     "solid_box": [
@@ -48719,7 +48840,7 @@
    "path": "res://assets/models/world_one/flume_pump_column_lod60.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48735,7 +48856,7 @@
    "path": "res://assets/models/world_one/flume_pump_core.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_core.py",
     "solid_box": [
@@ -48751,7 +48872,7 @@
    "path": "res://assets/models/world_one/flume_pump_core_lod60.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48767,7 +48888,7 @@
    "path": "res://assets/models/world_one/flume_pump_handle.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_handle.py",
     "solid_box": [
@@ -48783,7 +48904,7 @@
    "path": "res://assets/models/world_one/flume_pump_handle_lod60.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48799,7 +48920,7 @@
    "path": "res://assets/models/world_one/flume_pump_lamp.glb",
    "class": "prop",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lamp.py",
     "solid_box": [
@@ -48815,7 +48936,7 @@
    "path": "res://assets/models/world_one/flume_pump_lamp_lod60.glb",
    "class": "prop",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48831,7 +48952,7 @@
    "path": "res://assets/models/world_one/flume_pump_outlet.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_outlet.py",
     "solid_box": [
@@ -48847,7 +48968,7 @@
    "path": "res://assets/models/world_one/flume_pump_outlet_lod60.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48863,7 +48984,7 @@
    "path": "res://assets/models/world_one/flume_pump_whistle.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_whistle.py",
     "solid_box": [
@@ -48879,7 +49000,7 @@
    "path": "res://assets/models/world_one/flume_pump_whistle_lod60.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48969,7 +49090,7 @@
      ]
     }
    ],
-   "draws": 5,
+   "draws": 3,
    "id": "gallery_shutter",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -49055,7 +49176,7 @@
      ]
     }
    ],
-   "draws": 10,
+   "draws": 9,
    "id": "gallery_shutter_torn",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -50969,7 +51090,7 @@
      ]
     }
    ],
-   "draws": 3,
+   "draws": 2,
    "id": "slot_bulkhead",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -50978,7 +51099,7 @@
    "path": "res://assets/models/world_one/slot_bulkhead.glb",
    "pivot": "floor, middle; face towards -z (the slot's approach)",
    "provenance": {
-    "note": "Riveted teal plate on five beams between two posts, sill with hazard paint, a rusted split with two branches where it will give",
+    "note": "Riveted iron plate on five beams between two posts, sill with hazard paint, a rusted split with two branches where it will give",
     "recipe": "tools/blender/world_one/canal_bulkhead.py"
    },
    "ships": true,
@@ -50992,7 +51113,7 @@
   {
    "class": "chunk",
    "collision_boxes": [],
-   "draws": 16,
+   "draws": 9,
    "id": "slot_bulkhead_broken",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -51109,7 +51230,7 @@
      "shape": "cylinder"
     }
    ],
-   "draws": 3,
+   "draws": 2,
    "id": "surge_tank",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -51118,7 +51239,7 @@
    "path": "res://assets/models/world_one/surge_tank.glb",
    "pivot": "middle of the drum's axis, which lies along x; it rolls towards +z",
    "provenance": {
-    "note": "Riveted teal drum: three courses, strapped seams with rivets, rust bloom, dished ends with a manway and a drain, hazard band, stencilled 4 twice, torn pipe stubs",
+    "note": "Riveted iron drum: three courses, strapped seams with rivets, rust bloom, dished ends with a manway and a drain, hazard band, stencilled 4 twice, torn pipe stubs",
     "recipe": "tools/blender/world_one/canal_surge_tank.py"
    },
    "ships": true,
@@ -51688,7 +51809,7 @@
      ]
     }
    ],
-   "draws": 2,
+   "draws": 1,
    "id": "yard_box",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -51727,7 +51848,7 @@
      ]
     }
    ],
-   "draws": 2,
+   "draws": 1,
    "id": "yard_box_dented",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -54757,8 +54878,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_normal()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -54768,8 +54889,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_roughness()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -54779,8 +54900,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_normal()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -54790,8 +54911,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_roughness()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -54801,8 +54922,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_normal()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -54812,8 +54933,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_roughness()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -54933,8 +55054,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + seamless tile PBR post-process (1024x1024, mipmapped lossless)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -54944,8 +55065,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + Sobel height-to-normal (1024x1024, compress/normal_map=1, mipmapped)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -54955,8 +55076,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + gouache roughness map (1024x1024, mipmapped)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55098,8 +55219,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + tools/nano_banana/process_pbr_suite.py",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55109,8 +55230,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55120,8 +55241,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55131,8 +55252,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + tools/nano_banana/process_pbr_suite.py",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55142,8 +55263,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55153,8 +55274,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55520,7 +55641,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/timber_pbr_bake.py (1024x1024 seamless square-sawn redwood timber bake)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55530,8 +55652,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_one/timber_pbr_bake.py",
-    "note": "1024x1024 tileable horizontal-grain World 1 timber albedo map (90-deg twin of w1_timber)."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55541,8 +55663,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_one/timber_pbr_bake.py",
-    "note": "1024x1024 tileable horizontal-grain World 1 timber normal map (90-deg twin of w1_timber)."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55552,8 +55674,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_one/timber_pbr_bake.py",
-    "note": "1024x1024 tileable horizontal-grain World 1 timber roughness map (90-deg twin of w1_timber)."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55563,7 +55685,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/timber_pbr_bake.py (1024x1024 seamless Sobel normal)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55573,7 +55696,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/timber_pbr_bake.py (1024x1024 seamless roughness)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55723,8 +55847,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable squared timber log albedo with horizontal grain."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55734,8 +55858,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable normal map for horizontal timber beams."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55745,8 +55869,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable roughness map for horizontal timber beams."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55756,8 +55880,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable squared timber log albedo with vertical grain."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55767,8 +55891,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable normal map for vertical timber posts."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55778,8 +55902,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable roughness map for vertical timber posts."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55789,9 +55913,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_beam level pale ash wood)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u",
-    "note": "Pale silvery ash beam/lever texture, straight grain strictly level along U, no plank joints, no metal."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55801,8 +55924,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_beam tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55812,8 +55935,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_beam roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55823,9 +55946,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd + src/presentation/highdraft_finishes.gd (weathered pale ash deck planks)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u",
-    "note": "Six weathered pale ash deck planks side by side along U, tarred seams, wooden pegs, footworn middle."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55835,8 +55957,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd + src/presentation/highdraft_finishes.gd (ash_planks tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55846,8 +55968,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd + src/presentation/highdraft_finishes.gd (ash_planks roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55857,9 +55979,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_spar upright pale ash wood)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v",
-    "note": "Pale silvery ash post/mast texture, straight grain strictly upright along V, no plank joints, no metal."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55869,8 +55990,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_spar tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -55880,8 +56001,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_spar roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56066,6 +56187,30 @@
     "source": "drawn by the recipe",
     "licence": "CC0 1.0 Universal",
     "note": "slabs, joints and hollows of the Highdraft's granite table tops, 128 m wide"
+   }
+  },
+  {
+   "id": "trough_staves_ah.webp",
+   "path": "res://assets/textures/surfaces/trough_staves_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/trough_timber.gd",
+   "provenance": {
+    "recipe": "tools/pack_staves.py",
+    "source": "assets/textures/surfaces/trough_staves.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of single scanned boards for the Flume's trough and its trestles"
+   }
+  },
+  {
+   "id": "trough_staves_nr.webp",
+   "path": "res://assets/textures/surfaces/trough_staves_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/trough_timber.gd",
+   "provenance": {
+    "recipe": "tools/pack_staves.py",
+    "source": "assets/textures/surfaces/trough_staves.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of single scanned boards for the Flume's trough and its trestles"
    }
   },
   {
@@ -56528,6 +56673,8 @@
   "canal_gauge_board_4_broken",
   "canal_intake_board",
   "canal_intake_board_broken",
+  "canal_lane_fence",
+  "canal_lane_fence_broken",
   "canal_lining",
   "canal_lining_b",
   "canal_lip",
@@ -56539,6 +56686,8 @@
   "canal_pig_rack",
   "canal_rail",
   "canal_rail_broken",
+  "canal_slot_hook",
+  "canal_slot_lamp",
   "canal_stoplog",
   "canal_stoplog_frame",
   "canal_stoplog_line",
@@ -58960,6 +59109,8 @@
   "trough_legs_24_detail1",
   "trough_legs_48",
   "trough_legs_48_detail1",
+  "trough_staves_ah.webp",
+  "trough_staves_nr.webp",
   "trough_wreck_a",
   "trough_wreck_b",
   "trough_wreck_c",
