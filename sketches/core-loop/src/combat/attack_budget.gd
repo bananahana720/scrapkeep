@@ -316,7 +316,8 @@ static func _drop_reservation(unit: Node) -> void:
 
 
 # For a moment that deserves a look: nobody starts anything new. What is under way goes on. It ends by
-# itself, and asking again while it holds does not make it longer.
+# itself, and asking again while it holds does not make it longer. Wardens, the Drop Hammer, Rogues and bosses never
+# ask, so it does not hold them. None of them stands close enough to a cage to matter there.
 static func hold_new(seconds: float) -> void:
 	if LandingBook.now() >= _hold_until:
 		_hold_until = LandingBook.now() + LandingBook.ticks(minf(seconds, HOLD_MOST_S))
