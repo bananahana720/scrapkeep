@@ -10,6 +10,7 @@ const CHAIN_GRACE_S := 0.8
 const DEFAULT_SWING_GRAVITY := 26.0
 const CHAIN_SNAP_RADIUS_M := 6.5
 const HANDLE_CONE_DEG := 24.0
+const WORN_CONE_DEG := 5.0
 const CABLE_EYES := {
 	"intake_headworks": {"centre": Vector3(0.0, 19.33, 0.0), "radius": 1.89, "barrel": 2.52, "hub": 2.98},
 }
@@ -25,6 +26,9 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 		kit.lock_body = null
 		return handle
 	var locked := _lock(kit, tuning, space, enemies, from, forward, ball, reach)
+	var worn := _worn(enemies, space, from, forward, ball, reach, locked)
+	if not worn.is_empty():
+		return worn
 	if not locked.is_empty():
 		return locked
 	var world := Augments.grapple_target(space, from, forward, ball, reach, assist,
@@ -140,6 +144,33 @@ static func _handle(enemies: Array, space: PhysicsDirectSpaceState3D, from: Vect
 			limit = angle
 			best = {"state": Augments.AIM_ASSIST, "point": point, "normal": point.direction_to(ball), "body": handle}
 	return best
+
+
+# A part an enemy wears, in a narrow cone. It must be in sight past every body, its wearer's too, and
+# nearer to the crosshair than the point a locked body would give.
+static func _worn(enemies: Array, space: PhysicsDirectSpaceState3D, from: Vector3, forward: Vector3,
+		ball: Vector3, reach: float, locked: Dictionary) -> Dictionary:
+	var best := {}
+	var limit := deg_to_rad(WORN_CONE_DEG)
+	if not locked.is_empty():
+		limit = minf(limit, forward.angle_to(locked["point"] - from))
+	for enemy in enemies:
+		for part in Augments.worn_by(enemy):
+			var point: Vector3 = part.global_position
+			var angle := forward.angle_to(point - from)
+			if angle >= limit or ball.distance_to(point) > reach or forward.dot(point - ball) <= 0.0:
+				continue
+			# The camera's own look begins level with the ball: what stands behind that hides nothing.
+			var eye := from.move_toward(point, from.distance_to(ball) + 0.5)
+			if _covered(space, ball, point) or _covered(space, eye, point):
+				continue
+			limit = angle
+			best = {"state": Augments.AIM_ASSIST, "point": point, "normal": point.direction_to(ball), "body": part}
+	return best
+
+
+static func _covered(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
+	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Augments.WORLD_MASK | Augments.ENEMY_MASK)).is_empty()
 
 
 # Whether the aim is at a surface the hook can bite, which the forged ring marks. A cable
