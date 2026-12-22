@@ -131,6 +131,11 @@ func _screen() -> Vector2:
 	return get_viewport_rect().size if is_inside_tree() else Vector2(1600.0, 900.0)
 
 
+# Where a crowned win's emblem stands, over the ball; INF when no win is crowned.
+func emblem_at(screen: Vector2) -> Vector2:
+	return CrestCeremony.crown_layout(screen, ceremony).centre if ceremony.has("victor") else Vector2.INF
+
+
 func card_rest(screen: Vector2) -> Vector2:
 	var band := ScreenRegions.rect("toasts", screen)
 	var beside := MARGIN + CARD.x + MARGIN <= (screen.x - TOAST_COLUMN) * 0.5 and CARD.y <= band.size.y

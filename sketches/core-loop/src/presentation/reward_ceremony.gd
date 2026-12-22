@@ -621,10 +621,10 @@ func _frame_victor() -> void:
 	view.ceremony["victor_top"] = camera.unproject_position(ball + Vector3.UP * VICTOR_TOP_M)
 
 
-static func ember_at(origin: Vector2, screen: Vector2, phase: float, strand: int) -> Vector2:
+static func ember_at(origin: Vector2, screen: Vector2, phase: float, strand: int, to := Vector2.INF) -> Vector2:
 	var curl := Vector2.from_angle(phase * TAU * 1.35 + strand * TAU / 3.0)
 	var span := minf(screen.x / 1600.0, screen.y / 900.0)
-	return origin.lerp(screen * 0.5, phase) + (curl * Vector2(81, 35) + Vector2.UP * 116) * sin(PI * phase) * span
+	return origin.lerp(screen * 0.5 if to == Vector2.INF else to, phase) + (curl * Vector2(81, 35) + Vector2.UP * 116) * sin(PI * phase) * span
 
 
 func _draw_handoff() -> void:
@@ -638,12 +638,14 @@ func _draw_handoff() -> void:
 	var origin := camera.unproject_position(badge.global_position)
 	var screen := get_viewport().get_visible_rect().size
 	var span := minf(screen.x / 1600.0, screen.y / 900.0)
+	# The embers fly to where the emblem stands: over the ball when it is crowned.
+	var emblem_at: Vector2 = view.emblem_at(screen)
 	for index in 30:
 		var phase := (seconds - index * 0.012) / 0.49
 		if phase < 0.0 or phase > 1.0:
 			continue
-		var at := ember_at(origin, screen, phase, index % 3)
-		var tail := ember_at(origin, screen, maxf(0.0, phase - 0.035), index % 3)
+		var at := ember_at(origin, screen, phase, index % 3, emblem_at)
+		var tail := ember_at(origin, screen, maxf(0.0, phase - 0.035), index % 3, emblem_at)
 		var alpha := FlashGuard.alpha(1.0 - smoothstep(0.8, 1.0, phase))
 		Crest.glow(_embers, at, Vector2.ONE * 30 * span, Color(Crest.GOLD, alpha * 0.64))
 		_embers.draw_line(tail, at, Color(Crest.GOLD, alpha), 4.0 * span, true)

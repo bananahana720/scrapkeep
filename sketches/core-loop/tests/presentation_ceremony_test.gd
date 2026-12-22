@@ -101,8 +101,8 @@ func _check_crest() -> void:
 		"the complete crest stays still through reveal")
 	var headroom_ok := true
 	for screen in [Vector2(1280, 720), Vector2(1600, 900), Vector2(1920, 1080)]:
-		var low := CrestCeremony.crown_layout(screen, {"victor": screen * Vector2(0.5, 0.55), "victor_top": screen * Vector2(0.5, 0.37)}, 1.0)
-		var high := CrestCeremony.crown_layout(screen, {"victor": screen * Vector2(0.5, 0.25), "victor_top": screen * Vector2(0.5, 0.08)}, 1.0)
+		var low := CrestCeremony.crown_layout(screen, {"victor": screen * Vector2(0.5, 0.55), "victor_top": screen * Vector2(0.5, 0.37)})
+		var high := CrestCeremony.crown_layout(screen, {"victor": screen * Vector2(0.5, 0.25), "victor_top": screen * Vector2(0.5, 0.08)})
 		var half_h: float = 220.0 * float(low.crown_size) * float(low.scale)
 		headroom_ok = headroom_ok and low.centre.y - half_h >= 20.0 * float(low.scale) and high.centre.y - half_h >= 20.0 * float(high.scale)
 		headroom_ok = headroom_ok and is_equal_approx(low.crown_size, CrestCeremony.CROWN_SCALE) and low.centre.y < low.top.y

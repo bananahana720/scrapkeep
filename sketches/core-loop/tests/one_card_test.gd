@@ -10,6 +10,7 @@ const StageCard := preload("res://src/presentation/stage_card.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const T := preload("res://tests/support/t.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
+const CrestCeremony := preload("res://src/ui/crest_ceremony.gd")
 
 # Each card has its own test, so none of them sees two come up at once. This one plays the busiest
 # moments of a run on the real game, raising everything that can speak in the same frame, and looks
@@ -205,9 +206,27 @@ func _look(moment: String) -> void:
 		for other in _standing_words() + cards.slice(i + 1):
 			if other["rect"].has_area() and rect.intersects(other["rect"]):
 				_note("cover", moment, "%s at %s covers %s at %s" % [card["name"], rect, other["name"], other["rect"]])
+	_look_at_trophy(moment, screen, ball)
 	var shop = _game.get_node_or_null("Workshop")
 	if paused and not _game.menu_held() and not (shop != null and shop.pausing()):
 		_note("stop", moment, "the game is stopped with nothing to choose")
+
+
+# The trophy veils the screen while the ball still rolls: its words stay off the ball, and the
+# signs in the world wait behind it.
+func _look_at_trophy(moment: String, screen: Rect2, ball: Rect2) -> void:
+	var ceremony = _game.presentation.ceremony
+	if not ceremony.active() or ceremony.view.card_alpha() <= SEEN_ALPHA:
+		return
+	for sign in _game.build.gates.keep_clear_rects():
+		_note("cover", moment, "a gate sign at %s shows through the trophy" % [sign])
+	if not ceremony.view.ceremony.has("victor"):
+		return
+	_seen["trophy words"] = true
+	var layout := CrestCeremony.crown_layout(screen.size, ceremony.view.ceremony)
+	for part in [layout.words, layout.footer]:
+		if ball.has_area() and part.intersects(ball):
+			_note("cover", moment, "the trophy's words at %s cover the ball at %s" % [part, ball])
 
 
 func _watch(moment: String, seconds := WATCH_S) -> void:
@@ -287,6 +306,8 @@ func _run() -> void:
 	await _watch("the boss arrives")
 
 	flourish.play("brindle_rout")
+	# Under test a trophy comes up as a small card unless its staging is switched on.
+	_game.presentation.ceremony.crest_armed = true
 	_game.run.add_part(BossRules.CREST_PART, "boss")
 	_everything()
 	await _watch("the boss falls", WATCH_S * 1.5)
@@ -325,7 +346,7 @@ func _run() -> void:
 	_everything()
 	await _watch("a forge within reach")
 
-	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "world crew card", "forge panel"]:
+	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "world crew card", "forge panel", "trophy words"]:
 		_t.check("the moments raised a %s" % name, _seen.has(name), "seen %s" % [_seen.keys()])
 	_t.check("one card at a time", _faults["two"] == "", _faults["two"])
 	_t.check("nothing is cut off", _faults["cut"] == "", _faults["cut"])

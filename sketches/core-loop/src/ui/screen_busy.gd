@@ -133,6 +133,11 @@ func claim_note(key: String) -> bool:
 	return claim(key, Rank.NOTE)
 
 
+# The boss's trophy has the whole screen, so signs in the world wait behind it.
+func trophy_up() -> bool:
+	return _holder != "" and _rank == Rank.VICTORY
+
+
 # A crew line: it takes an empty screen and nothing else, and no fight.
 func claim_line(key: String) -> bool:
 	if _holder == key:
