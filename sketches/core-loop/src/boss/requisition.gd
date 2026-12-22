@@ -166,7 +166,8 @@ func prepare_geometry_step(boss) -> bool:
 		1: _build_cranes(boss)
 		2: _dress()
 		3: _build_phase_assemblies()
-		4: _finish_rigging()
+		4: _build_ignition_fx()
+		5: _finish_rigging()
 		_: return true
 	_geometry_step += 1
 	return false
@@ -1172,7 +1173,6 @@ func _build_phase_assemblies() -> void:
 		petal.position = Vector3(0.12, 0.28, 0.0)
 		pivot.add_child(petal)
 		_exposed_petals.append(petal)
-	_build_ignition_fx()
 
 
 func _build_ignition_fx() -> void:

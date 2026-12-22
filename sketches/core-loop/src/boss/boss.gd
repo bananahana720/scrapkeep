@@ -94,6 +94,7 @@ var brindle_cobalt_offers: Array = []
 var brindle_cobalt_picked := ""
 var _cobalt_gates: Node3D = null
 var _prepared_ship: Requisition
+var _arrival_frame := -1
 var _samples: Node3D
 var _surfaces: Array[Node] = []
 
@@ -134,6 +135,8 @@ func _schedule_arena(stage: int) -> void:
 		return
 	var row: Dictionary = ctx.flow.boss_row(ctx.stages.world_of(stage))
 	if row.get("built", false) and row.get("script", "") == ctx.flow.SCENE_BOSS:
+		# The crest changes stage in physics, before this frame's _process.
+		_arrival_frame = Engine.get_frames_drawn()
 		set_process(true)
 
 
@@ -153,7 +156,7 @@ func _drop_preparation() -> void:
 
 
 func _process(_delta: float) -> void:
-	if active() or not ctx.flow.in_stage() or ctx.flow.calm():
+	if active() or not ctx.flow.in_stage() or ctx.flow.calm() or Engine.get_frames_drawn() == _arrival_frame:
 		return
 	if ctx.stages.is_world_last(ctx.run.stage):
 		prepare_arena_frame()
