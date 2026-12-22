@@ -1,0 +1,254 @@
+{
+ "assets": [
+  {
+   "id": "iw_strand_a",
+   "path": "res://assets/models/world_three/iw_strand_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant A)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "24 m x Ø10.7 m straight strand segment (37 twisted ropes, 24 Y-rings <=1.0 m), spiral plank walkway + hand line, ladder rungs, cage lamp. Origin bottom center."
+   }
+  },
+  {
+   "id": "iw_strand_a_lod1",
+   "path": "res://assets/models/world_three/iw_strand_a_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant A LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "Coarser LOD1 of iw_strand_a (4,086 T / 3 D)."
+   }
+  },
+  {
+   "id": "iw_strand_a_lod2",
+   "path": "res://assets/models/world_three/iw_strand_a_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant A LOD2)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "Coarser LOD2 of iw_strand_a (932 T / 2 D)."
+   }
+  },
+  {
+   "id": "iw_strand_b",
+   "path": "res://assets/models/world_three/iw_strand_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant B)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "24 m x Ø10.7 m straight strand segment variant B: bleached manila + steel mix, mended splice patch, bosun's chair, ladder rungs, cage lamp. Origin bottom center."
+   }
+  },
+  {
+   "id": "iw_strand_b_lod1",
+   "path": "res://assets/models/world_three/iw_strand_b_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant B LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "Coarser LOD1 of iw_strand_b (4,424 T / 3 D)."
+   }
+  },
+  {
+   "id": "iw_strand_b_lod2",
+   "path": "res://assets/models/world_three/iw_strand_b_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant B LOD2)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "Coarser LOD2 of iw_strand_b (932 T / 2 D)."
+   }
+  },
+  {
+   "id": "iw_strand_c",
+   "path": "res://assets/models/world_three/iw_strand_c.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant C)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "24 m x Ø10.7 m straight strand segment variant C: oxblood/charcoal/steel mix, triangular pennant flag, lashed folded sail bundle, ladder rungs. Origin bottom center."
+   }
+  },
+  {
+   "id": "iw_strand_c_lod1",
+   "path": "res://assets/models/world_three/iw_strand_c_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant C LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "Coarser LOD1 of iw_strand_c (3,780 T / 3 D)."
+   }
+  },
+  {
+   "id": "iw_strand_c_lod2",
+   "path": "res://assets/models/world_three/iw_strand_c_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring strand variant C LOD2)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "Coarser LOD2 of iw_strand_c (932 T / 2 D)."
+   }
+  },
+  {
+   "id": "iw_strand_torn",
+   "path": "res://assets/models/world_three/iw_strand_torn.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden severed strand end)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "24 m parted mooring strand bursting open like a flower: intact lower end matching iw_strand, splayed ropes & fibre tufts, second snapped open steel band. Origin bottom center."
+   }
+  },
+  {
+   "id": "iw_winch",
+   "path": "res://assets/models/world_three/iw_winch.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring winch drum whole)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_winch.py",
+    "note": "Ø22.3 x 5 m flanged winch drum (center Y=0, deck Y=-2.0 m), timber & iron bed, brake band, pawl, bull-gear, stacked rope wraps, separate Tooth (Y=-1.25) and Tooth2 (Y=+1.75) weak-point bands."
+   },
+   "exception": {
+    "tris": 10500,
+    "verts": 31500,
+    "draws": 6
+   },
+   "exception_why": "Separate Bed (2), Drum (2), Tooth (1), and Tooth2 (1) nodes for independent tipping/breaking."
+  },
+  {
+   "id": "iw_winch_one_broken",
+   "path": "res://assets/models/world_three/iw_winch_one_broken.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring winch one band broken)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_winch.py",
+    "note": "One weak-point band (Tooth) snapped & sprung open, Drum tipped 20 deg."
+   },
+   "exception": {
+    "tris": 10500,
+    "verts": 31500,
+    "draws": 6
+   },
+   "exception_why": "Separate Bed (2), Drum (2), Tooth (1), and Tooth2 (1) nodes."
+  },
+  {
+   "id": "iw_winch_both_broken",
+   "path": "res://assets/models/world_three/iw_winch_both_broken.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden mooring winch both bands broken)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_winch.py",
+    "note": "Both weak-point bands snapped open, Drum tipped 20 deg."
+   },
+   "exception": {
+    "tris": 10500,
+    "verts": 31500,
+    "draws": 6
+   },
+   "exception_why": "Separate Bed (2), Drum (2), Tooth (1), and Tooth2 (1) nodes."
+  },
+  {
+   "id": "iw_tie",
+   "path": "res://assets/models/world_three/iw_tie.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden upper rock-eye splice)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "Ø9 m upper rope throat wrapped around forged iron eye & rock anchor pin. Origin mid-Y."
+   }
+  },
+  {
+   "id": "iw_whip",
+   "path": "res://assets/models/world_three/iw_whip.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden 165 m falling whip strand)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "165 m x Ø5.6 m fast-moving parted bundle, hinge at foot (0,0,0), 2,070 T / 2 D."
+   }
+  },
+  {
+   "id": "iw_ballast",
+   "path": "res://assets/models/world_three/iw_ballast.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden netted stone & scrap ballast)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "Ø7 x 5 m netted stone/scrap ballast sack with separate mid-height Band node. Centre pivot."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 4500,
+    "draws": 4
+   },
+   "exception_why": "Separate Ballast (3) and Band (1) nodes for independent burst animation."
+  },
+  {
+   "id": "iw_ballast_burst",
+   "path": "res://assets/models/world_three/iw_ballast_burst.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden burst ballast sack)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "Burst net sack with spilled boulders and snapped waist Band node. Centre pivot."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 4500,
+    "draws": 4
+   },
+   "exception_why": "Separate Ballast (3) and Band (1) nodes."
+  },
+  {
+   "id": "iw_eye_ring_26",
+   "path": "res://assets/models/world_three/iw_eye_ring_26.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden forged tether eye Ø26 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "Forged Ø26 m outer eye ring (1.5 m thick, normal +Z), bright worn inner groove."
+   }
+  },
+  {
+   "id": "iw_eye_ring_22",
+   "path": "res://assets/models/world_three/iw_eye_ring_22.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden forged tether eye Ø22 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "Forged Ø22 m outer eye ring (1.5 m thick, normal +Z), bright worn inner groove."
+   }
+  },
+  {
+   "id": "iw_eye_ring_18",
+   "path": "res://assets/models/world_three/iw_eye_ring_18.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/islands_warden.gd (Islands Warden forged tether eye Ø18 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "Forged Ø18 m outer eye ring (1.5 m thick, normal +Z), bright worn inner groove."
+   }
+  }
+ ]
+}
