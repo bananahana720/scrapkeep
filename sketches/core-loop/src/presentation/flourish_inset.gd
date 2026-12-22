@@ -60,6 +60,14 @@ func frame(subject: Node3D, home: Vector3, toward: Vector3, extent: Vector2, bor
 	_focus.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_focus.clip_contents = true
 	add_child(_focus)
+	# A new viewport texture has no picture until its first draw. Keep the
+	# container in the tree and rendering while that picture is made.
+	modulate.a = 0.0
+	RenderingServer.frame_post_draw.connect(_reveal, CONNECT_ONE_SHOT)
+
+
+func _reveal() -> void:
+	modulate.a = 1.0
 
 
 func looks_at() -> Vector3:
