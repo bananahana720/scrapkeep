@@ -1,10 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { coldLaunch, pictureGaps, pipelineTotals } from "./lib/live-loading.mjs";
+import { coldLaunch, frameWindow, pictureGaps, pipelineTotals } from "./lib/live-loading.mjs";
 
 const probe = "LIVE_PIPELINES per_frame=1\nSCRAPKEEP_FIRST_CONTROL ms=1000\n";
 const frame = (end, gap, draw) =>
   `LIVE_FRAME t=${end} gap=${gap} draw=500 canvas=0 mesh=0 surface=2 on_demand=${draw} background=3 build_us=0\n`;
+test("the startup limit includes slow title frames and the draw crossing control", () => {
+  const menu = "SCRAPKEEP_BOOT menu frame gap=251000 draw=900 surface=4 ms=1800\n";
+  assert.deepEqual(frameWindow(menu, 1500, 3000, 250), { maxMs: 251, passed: false });
+  assert.equal(frameWindow(frame(3200000, 250001, 0), 1500, 3000, 250).passed, false);
+  assert.equal(frameWindow(frame(3200000, 250000, 0), 1500, 3000, 250).passed, true);
+});
+test("the ride limit covers ascent and excludes a later boss frame", () => {
+  const slow = frame(8500000, 100001, 0);
+  const boss = frame(13000000, 850000, 0);
+  assert.equal(frameWindow(slow + boss, 8000, 11000, 100).passed, false);
+  assert.equal(frameWindow(boss, 8000, 11000, 100).passed, true);
+  assert.equal(frameWindow(boss, NaN, 11000, 100).passed, false);
+});
 test("a draw-time compile fails even when the frame takes only 5 ms", () => {
   const check = (draw) => coldLaunch(probe + frame(1006000, 5000, draw), 1000, 31000);
   assert.equal(check(0).passed, true);

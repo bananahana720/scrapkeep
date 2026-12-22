@@ -1,4 +1,4 @@
-import { coldLaunch, pictureGaps, pipelineTotals } from "./lib/live-loading.mjs";
+import { coldLaunch, frameWindow, pictureGaps, pipelineTotals } from "./lib/live-loading.mjs";
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -219,6 +219,8 @@ const menu = ms("SCRAPKEEP_MENU_READY"),
   title = ms("LIVE_TITLE") - ms("LIVE_RETURN"),
   arena = boss ? ms("LIVE_ARENA stage=" + stage) - ms("LIVE_BOSS") : undefined;
 const cold = cold30 ? coldLaunch(output, control, change) : undefined;
+const startupFrames = frameWindow(output, menu, control, 250);
+const rideFrames = ride ? frameWindow(output, ms("LIVE_RIDE"), roll, 100) : undefined;
 const plays = [...output.matchAll(/LIVE_PLAY stage=(\d+) samples=(\d+) max_us=(\d+)/g)].map(
   (m) => ({ stage: +m[1], samples: +m[2], maxMs: +m[3] / 1000 }),
 );
@@ -232,6 +234,8 @@ console.log({
   dir,
   stillByPhase,
   startupStill,
+  startupFrames,
+  rideFrames,
   compilations,
   firstMotion,
   menu,
@@ -257,6 +261,7 @@ if (
   !firstMotion ||
   firstMotion > 2000 ||
   !(menu <= 5000) ||
+  !startupFrames.passed ||
   (earlyPlay &&
     (!/LIVE_PRESS ms=\d+ pending_load=1/.test(output) ||
       !(accepted >= press && accepted <= 5000))) ||
@@ -266,7 +271,10 @@ if (
   (warm && (rolling - pick > 2000 || output.includes("SCRAPKEEP_BOOT first_start=true"))) ||
   !(roll > change) ||
   (ride &&
-    (!(change > ms("LIVE_RIDE")) || roll - change >= 1000 || !(stillByPhase.change < 100))) ||
+    (!(change > ms("LIVE_RIDE")) ||
+      roll - change >= 1000 ||
+      !rideFrames.passed ||
+      !(stillByPhase.ride <= 100 && stillByPhase.change < 100))) ||
   !compilations.stage1 ||
   startupStill > 500 ||
   still > 500 ||

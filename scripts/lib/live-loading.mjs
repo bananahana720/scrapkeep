@@ -1,3 +1,19 @@
+// The staged boot reports slow menu frames before the self-play probe exists.
+// Keep both clocks in microseconds and charge a boundary-spanning frame in full.
+export function frameWindow(log, startMs, endMs, limitMs) {
+  if (!(endMs > startMs)) return { passed: false };
+  let maxUs = 0;
+  for (const m of log.matchAll(
+    /LIVE_FRAME t=(\d+) gap=(\d+)|SCRAPKEEP_BOOT menu frame gap=(\d+)[^\n]*? ms=(\d+)/g,
+  )) {
+    const endUs = m[1] === undefined ? +m[4] * 1000 : +m[1];
+    const gapUs = +(m[2] ?? m[3]);
+    if (endUs >= startMs * 1000 && endUs - gapUs < (endMs + 1) * 1000)
+      maxUs = Math.max(maxUs, gapUs);
+  }
+  return { maxMs: maxUs / 1000, passed: maxUs <= limitMs * 1000 };
+}
+
 export function coldLaunch(output, control, change) {
   const start = output.indexOf("SCRAPKEEP_FIRST_CONTROL ms=");
   if (start < 0 || !output.includes("LIVE_PIPELINES per_frame=1") || !(change - control >= 30000))
