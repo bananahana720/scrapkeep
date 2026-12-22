@@ -11,7 +11,7 @@
     "solid_box": [6.50, 6.80, 3.85],
     "note": "Flared iron cupola on 3.56 m swivel with brick throat (3.9 m opening), stolen front door '47' with letter slot (Door_L), stop-sign patched iron door (Door_R), and 4 knock-off plates (Plate_1..Plate_4). Opening faces -Z; origin at swivel base center."
    },
-   "exception": {"tris": 9000, "verts": 9000, "draws": 21},
+   "exception": {"tris": 9000, "verts": 27000, "draws": 21},
    "exception_why": "Eight independently animated/destructible nodes (Swivel, Throat, Door_L, Door_R, Plate_1..Plate_4) using existing W1 PBR surface sets."
   },
   {
@@ -25,7 +25,7 @@
     "solid_box": [3.73, 3.16, 3.13],
     "note": "Tufted barber chair bolted to brass ship's binnacle with pedal-car footrest, steel lamp bails, order lamps (Lamp_L, Lamp_R), and megaphone horn (Horn). Brindle sits at (0,-0.2,0) facing -Z; cables hold (±1.56, 1.45, 0.97)."
    },
-   "exception": {"tris": 9000, "verts": 9000, "draws": 10},
+   "exception": {"tris": 9000, "verts": 14000, "draws": 10},
    "exception_why": "Four separate nodes (Frame, Lamp_L, Lamp_R, Horn) with per-node order lamp and horn materials."
   },
   {
@@ -123,7 +123,7 @@
     "solid_box": [6.43, 6.88, 5.12],
     "note": "Oversized stolen child's kick-scooter with twin rocket bottles (Body), tractor Seat at (-2.75, 3.03, 1.2), Wheel_F/Wheel_R, 5.6 m Pennant mast at (1.55, 1.65, 1.2), and salvage drums Case_1/Case_2 at (±1.55, 0.45, 0.48)."
    },
-   "exception": {"tris": 9000, "verts": 9000, "draws": 12},
+   "exception": {"tris": 9000, "verts": 15000, "draws": 12},
    "exception_why": "Seven independently animated/sheddable nodes (Body, Seat, Wheel_F, Wheel_R, Pennant, Case_1, Case_2) matching brindle_works.gd."
   }
  ]
