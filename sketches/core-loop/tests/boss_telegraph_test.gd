@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Ship := preload("res://src/boss/requisition.gd")
+const Rules := preload("res://src/boss/boss_rules.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -22,6 +24,8 @@ const FAMILIES := {"brindle_slag": "slag", "brindle_charge": "charge", "crane": 
 var _game
 var _boss
 var _failures := 0
+var _rewinds: Array[float] = []
+var _lifts: Array[float] = []
 var _started := false
 var _hits := {"crane": [], "slag": [], "charge": []}
 var _announced: Array = []
@@ -53,9 +57,17 @@ func _physics_process(_delta: float) -> bool:
 	_game.ctx.calm = false
 	_game.player.source = Intent.Scripted.new()
 	_game.events.player_hit.connect(func(_a: float, source: String): _record(source))
-	_game.events.scrap_lost.connect(func(_a: int, _at: Vector3, _t: int, cause: String): _record(cause))
+	# Health is lost on the sweep. The hook takes its load after the rewind, even on a dodge.
+	_game.events.scrap_lost.connect(func(_a: int, _at: Vector3, _t: int, cause: String):
+		if cause == "crane":
+			_lifts.append(_boss.clock)
+	)
 	_game.events.attack_cued.connect(func(_fight: String, id: String, s: float): _cues[id] = [_boss.clock, s])
-	_game.events.boss_attack_telegraphed.connect(func(id: String, s: float): _announced.append([id, _ahead(id, s)]))
+	_game.events.boss_attack_telegraphed.connect(func(id: String, s: float):
+		_announced.append([id, _ahead(id, s)])
+		if id == "crane_sweep":
+			_rewinds.append(_boss.clock + s + Rules.CRANE_SWEEP + Ship.REWIND_SECONDS)
+	)
 	Harness.start_run(_game)
 	Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
 	for phase in 3:
@@ -108,7 +120,7 @@ func _record(source: String) -> void:
 	if not FAMILIES.has(source):
 		return
 	var family: String = FAMILIES[source]
-	var ball: Vector3 = _game.player.ball_position()
+	var ball: Vector3 = _game.player.shown_position()
 	var drawn := -1.0
 	for h in _boss.active_hazards():
 		if h.attack_id.begins_with(family) and h.is_live() and h.contains(ball):
@@ -127,6 +139,10 @@ func _ahead(id: String, seconds: float) -> float:
 
 
 func _finish() -> void:
+	var on_time := _lifts.size() == _rewinds.size() and _lifts.size() >= 2
+	for i in mini(_lifts.size(), _rewinds.size()):
+		on_time = on_time and absf(_lifts[i] - _rewinds[i]) < 2.0 * DT
+	_report("loads rise after a complete rewind", on_time, "loads %s, expected %s" % [_lifts, _rewinds])
 	_report("cued follow-ups", _cued["slag"] >= 1 and _cued["charge"] >= 1 and _short_cued == 0,
 		"%d Furnace reprises and %d Scuttle hook turns, %d drawn under %.1f s"
 			% [_cued["slag"], _cued["charge"], _short_cued, FightPhases.CUED_WARN])

@@ -9,6 +9,7 @@ const T := preload("res://tests/support/t.gd")
 const MAGNET := Vector3(0, 5, 0)
 const THROAT := Vector3(14, 7, 0)
 const AWAY := Vector3(0, 1, -10)
+# PLANT --plant-short-ram -> [90 Hz a ram at first surface contact releases the handle]
 var _t := T.new("brindle_load_test")
 
 
@@ -79,7 +80,13 @@ func _fling(hz: int, hooked: bool) -> void:
 	else:
 		bundle.step(dt, MAGNET, THROAT, bundle.global_position, Vector3.ZERO, kit)
 		_t.check("%d Hz resting overlap cannot launch cargo" % hz, not bundle.is_dead())
-		bundle.step(dt, MAGNET, THROAT, bundle.global_position, drive, kit)
+		var edge := bundle.global_position - Vector3.RIGHT * 3.0
+		bundle.step(dt, MAGNET, THROAT, edge - Vector3.RIGHT, drive, kit)
+		_t.check("%d Hz a moving ball still short of the handle misses" % hz, not bundle.is_dead())
+		if hz == 90 and T.plant_active("--plant-short-ram"):
+			edge -= Vector3.RIGHT
+		bundle.step(dt, MAGNET, THROAT, edge, drive, kit)
+		_t.check("%d Hz a ram at first surface contact releases the handle" % hz, bundle.airborne())
 	var contacts := 0
 	var arrival := 0.0
 	for i in hz * 4:

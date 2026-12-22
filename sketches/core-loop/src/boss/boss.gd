@@ -1288,7 +1288,7 @@ func _commit_charge(cued := false) -> void:
 	var ball: Vector3 = ctx.player.shown_position()
 	var to_ball := Vector3(ball.x - from.x, 0.0, ball.z - from.z)
 	var ball_heading := _aim_at(ball)
-	var into_wall := (works.hits + 1) * 7.5 <= phase_clock or to_ball.length() + Rules.CHARGE_OVERSHOOT >= _travel_to_rim(from, ball_heading)
+	var into_wall := to_ball.length() + Rules.CHARGE_OVERSHOOT >= _travel_to_rim(from, ball_heading)
 	var aim := ball
 	if not into_wall or to_ball.length() > 20.0:
 		aim = PackPressure.lead_aim(ctx.player, from, warn, Rules.CHARGE_SPEED, half + CHARGE_REACH, half + Tuning.RADIUS)
@@ -1298,6 +1298,7 @@ func _commit_charge(cued := false) -> void:
 	if into_wall and to_wall < CHARGE_MIN_LANE:
 		heading = -heading
 		to_wall = _travel_to_rim(from, heading)
+		into_wall = false
 	var wanted := to_aim.length() + Rules.CHARGE_OVERSHOOT
 	var length := to_wall if into_wall else maxf(0.0, minf(wanted, to_wall - CHARGE_RIM_CLEAR))
 	if not into_wall and length < CHARGE_MIN_LANE:

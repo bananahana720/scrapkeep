@@ -3,6 +3,9 @@ extends AnimatableBody3D
 const Augments := preload("res://src/movement/augments.gd")
 const Gear := preload("res://src/build/crafted_ball_gear.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const HANDLE_RADIUS := 2.05
+const RAM_REACH := HANDLE_RADIUS + Tuning.RADIUS
 const SURGE := 0.75
 const SWING := 3.4
 const FLIGHT := 1.05
@@ -39,7 +42,7 @@ func build(events) -> void:
 	add_to_group(Augments.ANCHOR_GROUP)
 	var bite := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
-	sphere.radius = 2.05
+	sphere.radius = HANDLE_RADIUS
 	bite.shape = sphere
 	add_child(bite)
 	_bundle = Node3D.new()
@@ -178,7 +181,7 @@ func step(dt: float, magnet: Vector3, mouth: Vector3, ball: Vector3, velocity: V
 		if f >= 1.0:
 			_state = HANG
 			collision_layer = Augments.GRAPPLE_HANDLE_MASK
-			var ram := not attached and velocity.length() >= 5.0 and ball.distance_squared_to(global_position) < 8.41
+			var ram := not attached and _rams(ball, velocity, dt)
 			if _released or ram:
 				_start = global_position
 				_duration = FLIGHT if _released else FLIGHT + 1.6
@@ -198,6 +201,15 @@ func step(dt: float, magnet: Vector3, mouth: Vector3, ball: Vector3, velocity: V
 	_time = 0.0
 	hide()
 	return true
+
+
+# Count contact at the two surfaces. Sweep the next tick so a fast
+# approach can release the handle before the rigid body meets it.
+func _rams(ball: Vector3, velocity: Vector3, dt: float) -> bool:
+	if velocity.length_squared() < 25.0:
+		return false
+	var closest := Geometry3D.get_closest_point_to_segment(global_position, ball, ball + velocity * dt)
+	return closest.distance_squared_to(global_position) <= RAM_REACH * RAM_REACH
 
 
 func _cable(at: Vector3) -> void:
