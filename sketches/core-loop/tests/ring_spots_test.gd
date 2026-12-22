@@ -42,7 +42,7 @@ const ROAD_CLEAR_M := 20.0
 # Parks whose line ring still stands on the road, with whoever builds the park. It may only shrink.
 const ON_THE_ROAD := {
 	"park_dam": "the Dam's builder", "park_flume": "the Flume's builder", "park_pit": "the Pit's builder",
-	"park_islands": "the Islands' builder", "park_crown": "the Crown's builder",
+	"park_islands": "the Islands' builder",
 }
 
 var _failures := 0
