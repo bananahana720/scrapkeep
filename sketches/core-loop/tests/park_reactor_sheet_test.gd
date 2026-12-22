@@ -25,6 +25,7 @@ class Ball extends RefCounted:
 	func body(): return rigid
 	func set_velocity_now(_v: Vector3) -> void: line_cuts+=1
 	func add_external_accel(a: Vector3) -> void: accel+=a
+	func add_velocity(push: Vector3) -> void: rigid.linear_velocity+=push
 	func _on_enemy_touched(enemy: Node3D, _normal: Vector3) -> void:
 		struck.emit(enemy,"ram",Vector2(rigid.linear_velocity.x,rigid.linear_velocity.z).length())
 class Mount extends Node3D:

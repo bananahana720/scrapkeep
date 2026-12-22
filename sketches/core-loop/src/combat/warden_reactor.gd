@@ -343,16 +343,17 @@ func _ride(warden, delta: float) -> void:
 	var gravity: float = target.tuning.f("gravity") if "tuning" in target and target.tuning != null else 9.8
 	var lift_cap := sqrt(2.0 * gravity * maxf(0.0, core + RIDE_TOP_MARGIN - ball.y)) if mounted else INF
 	var want_vy := minf(rise + RIDE_GAIN * (height - ball.y), lift_cap)
-	var up := (want_vy - v.y) / delta + gravity
-	var push := Vector3.ZERO
+	var regain := Vector3.ZERO
 	var speed := planar.length()
 	if speed > 0.01 and speed < _entry_speed:
-		push = planar / speed * (_entry_speed - speed) / delta
-	if mounted and target.has_method("body") and target.body().has_method("set_velocity_now"):
-		var held: Vector3 = planar.normalized() * maxf(speed, _entry_speed)
-		target.body().set_velocity_now(Vector3(held.x, maxf(v.y, want_vy), held.z))
+		regain = planar / speed * (_entry_speed - speed)
+	if mounted:
+		# Under a pump the climb has to land within the tick, so it is added to the motion at
+		# once, and only ever upward.
+		target.add_velocity(regain + Vector3.UP * maxf(0.0, want_vy - v.y))
 	else:
-		target.add_external_accel(Vector3(push.x, maxf(up, 0.0), push.z))
+		var up := (want_vy - v.y) / delta + gravity
+		target.add_external_accel(Vector3(regain.x / delta, maxf(up, 0.0), regain.z / delta))
 
 
 func _show_sheet(warden, alpha := SHEET_ALPHA) -> void:
