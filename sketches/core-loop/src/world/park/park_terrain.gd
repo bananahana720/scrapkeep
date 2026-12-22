@@ -795,14 +795,17 @@ static func _load_tints_state(state: BuildState, path: String) -> void:
 		return
 	if state.map != null and "park" in state.map:
 		var patch: Dictionary = FLOOR_PATCHES.get(state.map_id, {})
-		var wear := paint_wear(state.tints, state.map.park.get("wear_rows", []) + patch.get("aprons", []), state.cancel)
-		if state.draw_regions and patch.get("ground", {}).get("deck_lanes", false):
+		var ground_cfg: Dictionary = patch.get("ground", {})
+		var wear := paint_wear(state.tints, state.map.park.get("wear_rows", []) + patch.get("aprons", []), state.cancel, bool(ground_cfg.get("cloth_load", false)))
+		if bool(ground_cfg.get("cloth_load", false)):
+			paint_cloth_load(state.tints, state.map.park.get("park_rows", []), state.cancel)
+		if state.draw_regions and ground_cfg.get("deck_lanes", false):
 			state.deck = wear
 		for row: Dictionary in state.map.park.get("sunk_rows", []):
 			state.sunk.append([Rect2i(int(row.rect[0]), int(row.rect[1]), int(row.rect[2]) + 1, int(row.rect[3]) + 1), row.drop_m])
 
 
-static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null) -> Dictionary:
+static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null, brighten := false) -> Dictionary:
 	var origin := Vector2i.ONE * (int(HALF) + FEATHER_MARGIN)
 	var size := tints.get_size()
 	var strength := {}
@@ -851,8 +854,55 @@ static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null) ->
 			return {}
 		count += 1
 		var amount := float(strength[pixel]) * WEAR_DARKEN
-		tints.set_pixelv(pixel, tints.get_pixelv(pixel).darkened(amount))
+		var old_c := tints.get_pixelv(pixel)
+		tints.set_pixelv(pixel, old_c.lerp(Color(1.0, 0.96, 0.88), float(strength[pixel]) * 0.45) if brighten else old_c.darkened(amount))
 	return strength
+
+
+# Darker sagging pools along canopy sides and subtle seams along the pull (zero extra draw calls).
+static func paint_cloth_load(tints: Image, rows: Array, cancel: BuildCancel = null) -> void:
+	var origin := Vector2i.ONE * (int(HALF) + FEATHER_MARGIN)
+	var size := tints.get_size()
+	var pool_tint := Color(0.30, 0.33, 0.46)
+	var seam_tint := Color(0.36, 0.31, 0.27)
+	for row: Dictionary in rows:
+		if String(row.get("stamp", "")) != "canopy":
+			continue
+		var sz: Array = row.get("size", [0.0, 0.0, 0.0])
+		if sz.size() < 3 or float(sz[0]) < 160.0:
+			continue
+		var f := ParkStamps.frame(row)
+		var box := ParkStamps.bounds(f)
+		var half_w := maxf(float(sz[2]) * 0.5, 1.0)
+		var x0 := maxi(0, int(floor(float(box[0]))) + origin.x)
+		var x1 := mini(size.x - 1, int(ceil(float(box[2]))) + origin.x)
+		var z0 := maxi(0, int(floor(float(box[1]))) + origin.y)
+		var z1 := mini(size.y - 1, int(ceil(float(box[3]))) + origin.y)
+		for z in range(z0, z1 + 1):
+			if (z & 15) == 0 and cancel != null and cancel.is_stopped():
+				return
+			var wz := float(z - origin.y)
+			for x in range(x0, x1 + 1):
+				var wx := float(x - origin.x)
+				var loc := ParkStamps.local(f, wx, wz)
+				if absf(loc.x) > 0.5 or absf(loc.y) > 0.5:
+					continue
+				var across_m := loc.y * float(sz[2])
+				var t_side := clampf(absf(across_m) / half_w, 0.0, 1.0)
+				# Bright center lane; darker indigo-slate sagging pools toward the edges.
+				var pool := smoothstep(0.14, 0.92, t_side)
+				pool = pool * pool * 0.34
+				# Subtle tension seams running along the pull every 16 m across width.
+				var seam_d := absf(fposmod(across_m + 8.0, 16.0) - 8.0)
+				var seam := (1.0 - smoothstep(0.0, 0.9, seam_d)) * 0.14
+				if pool <= 0.001 and seam <= 0.001:
+					continue
+				var c := tints.get_pixel(x, z)
+				if pool > 0.001:
+					c = c.lerp(pool_tint, pool)
+				if seam > 0.001:
+					c = c.lerp(seam_tint, seam)
+				tints.set_pixel(x, z, c)
 
 
 static func _normal_y_state(heights_buf: PackedFloat32Array, i: int, j: int) -> float:

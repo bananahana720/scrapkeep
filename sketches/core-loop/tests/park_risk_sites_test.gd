@@ -121,10 +121,10 @@ func _run() -> void:
 	_red("a waymark row named as hazard turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"hazards": ["loom_deck"]})]), isle_park, null), true, "hazard loom_deck is no event row")
 	var crown_park: Dictionary = parks["park_crown"]
 	var crown_row: Dictionary = sites["park_crown"]["risk_rows"][0]
-	_red("park row as hazard turns red", RiskSites.validate(_with_risk(sites["park_crown"], [_with(crown_row, {"route": "gauntlet", "hazards": ["gauntlet_west"], "reward": "gauntlet_net"})]), crown_park, null), true, "hazard gauntlet_west is no event row")
+	_red("park row as hazard turns red", RiskSites.validate(_with_risk(sites["park_crown"], [_with(crown_row, {"route": "side_raft", "hazards": ["kite_raft"], "reward": "kite_raft"})]), crown_park, null), true, "hazard kite_raft is no event row")
 	var waymarked: Dictionary = crown_park.duplicate(true)
-	waymarked["waymarks"].append("needles")
-	_red("hazard whose site is a waymark turns red", RiskSites.validate(_with_risk(sites["park_crown"], [crown_row]), waymarked, null), true, "needle_strikes is on the shared path")
+	waymarked["waymarks"].append("kite_raft")
+	_red("hazard whose site is a waymark turns red", RiskSites.validate(_with_risk(sites["park_crown"], [crown_row]), waymarked, null), true, "raft_drop is on the shared path")
 	_red("hazard also on an alternative route stays green", RiskSites.validate(_with_risk(sites["park_islands"], [isle_row]), _with_via(isle_park, "east", "mooring_pad"), null), false)
 	_red("reward on an alternative route turns red", RiskSites.validate(_with_risk(sites["park_islands"], [isle_row]), _with_via(isle_park, "east", "mooring_mesa"), null), true, "reward mooring_mesa is also on route")
 	_red("risk row with no hazards turns red", RiskSites.validate(_with_risk(sites["park_pit"], [_with(pit_good, {"hazards": []})]), pit_park, null), true, "no hazards")

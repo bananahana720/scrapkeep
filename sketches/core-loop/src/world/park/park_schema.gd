@@ -23,7 +23,7 @@ const LANDFORMS := ["slot_canyon", "arroyo", "dry_wash", "slickrock", "canal", "
 const SOCIETIES := ["none", "hohokam", "ancestral_puebloan", "mining", "dam_era", "fleet", "ancient", "net_weaver"]
 const VERBS := ["roll", "pump", "grind", "launch", "drop", "swing", "glide", "lift", "bank", "slam", "cast"]
 const STAMPS := ["", "wash", "channel", "ridge", "mesa", "butte", "spire", "bowl", "terrace", "crater",
-	"sinkhole", "ramp", "talus_ramp", "talus_mesa", "plateau", "catch"]
+	"sinkhole", "ramp", "talus_ramp", "talus_mesa", "plateau", "catch", "canopy"]
 const BUDGETS := ["landform", "park_large", "hero_landmark", "detail"]
 const LANDMARK_KINDS := ["dam", "penstock_tower", "headframe", "sinkhole", "sky_island", "spire"]
 const LIGHTS := ["ancient_beam", ""]
@@ -151,6 +151,8 @@ const RUNNER_MARKS := ["chevron", "diamond", "bar"]
 const RUNNER_FIELDS := {"colour": RUNNER_COLOURS, "mark": RUNNER_MARKS}
 # Small things that give a secret away: a mat a ball came down on, one new square on old cloth, a torn sail on a mast.
 const TRACE_FIELDS := {"id": "s", "kind": ["dent", "patch", "split_sail"], "at": "v2", "yaw_deg": "n"}
+const CANOPY_FIELDS := {"y_end": "n"}
+const CANOPY_OPT_NUMS := ["sag", "sag_ramp_m", "end_lip_m", "end_slope", "gap_side", "gap_at", "gap_inner", "gap_outer"]
 const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const COUNTERWEIGHT_FIELDS := {"by": ["counterweight"], "skip": "v2", "wheel": "v2", "skip_yaw_deg": "n"}
@@ -382,12 +384,29 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 
 	for id in rows:
 		_park_row(out, id, rows[id], homes, routes, events)
+	var has_needles := false
 	for id in events:
 		_event_row(out, id, events[id], rows, homes, routes, activities)
+		var event: Dictionary = events[id]
+		if event.effect.has("needles"):
+			var points = event.effect.needles
+			if event.kind != "lightning" or not points is Array or points.is_empty() or not points.all(func(point): return _is_vec(point, 2)):
+				_add(out, id, "needles", "needles require a lightning event and a list of ground positions")
+			else:
+				has_needles = true
+	if landmark.get("warden") is Dictionary and landmark.warden.has("strike_relay"):
+		var hand: Dictionary = landmark.warden
+		var path = hand.get("path")
+		if not hand.strike_relay is bool or (hand.strike_relay and (not has_needles or hand.get("mounting") != "spires" \
+				or not hand.get("harpoon_anchor", false) or not path is Array or path.size() != 3 \
+				or not path.all(func(point): return _is_vec(point, 3)) or path[0] != hand.get("anchor"))):
+			_add(out, "landmark", "strike_relay", "a lightning relay needs needles and three perches starting at the anchor")
 	for id in homes:
 		_home_row(out, id, homes[id], rows, ctx)
 	for id in contraptions:
 		var row: Dictionary = contraptions[id]
+		if row.has("wants") and (row.kind != "launcher" or row.wants not in ["strike", "strike_once"] or not has_needles):
+			_add(out, id, "wants", "a strike launcher needs a lightning event with needles")
 		_site(out, id, row, rows)
 		if row.has("finish") and not IndustrialKit.FINISHES.has(row.finish):
 			_add(out, id, "finish", "unknown machinery finish")
@@ -715,6 +734,11 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		_add(out, id, "catch", "the catch stamp and the catch field need each other")
 	elif row.has("catch"):
 		_fields(out, id, row["catch"], CATCH_FIELDS)
+	if row.has("canopy"):
+		if _fields(out, id, row["canopy"], CANOPY_FIELDS):
+			for key in row["canopy"]:
+				if key != "y_end" and not (CANOPY_OPT_NUMS.has(key) and _is_num(row["canopy"][key])):
+					_add(out, id, "canopy", "canopy.%s %s is not a valid canopy parameter" % [str(key), str(row["canopy"][key])])
 	if row.has("music_layer"):
 		var layer = row["music_layer"]
 		if not layer is String or not String(layer).begins_with(MUSIC_LAYER_PREFIX) or not EventKinds.WORLD_ROWS.has(layer):
@@ -874,7 +898,8 @@ static func _home_row(out: Array, id: String, row: Dictionary, rows: Dictionary,
 	if _fields(out, id, row["reinforce"], REINFORCE_FIELDS) and not ctx.is_empty():
 		if not ctx["packs"].has(row["reinforce"]["pack"]):
 			_add(out, id, "pack", "pack %s is not one of world %s's packs %s" % [row["reinforce"]["pack"], ctx["world"], str(ctx["packs"])])
-	_fields(out, id, row["break"], BREAK_FIELDS)
+	if _fields(out, id, row["break"], BREAK_FIELDS) and row["break"].has("only_by"):
+		_fields(out, id, row["break"], {"only_by": HOME_BREAK})
 	if row.has("post"):
 		_fields(out, id, row["post"], POST_FIELDS)
 

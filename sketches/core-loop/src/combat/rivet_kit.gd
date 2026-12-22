@@ -258,6 +258,7 @@ func setup(owner) -> void:
 		_stop_watching()
 		_clear())
 	ctx.events.player_died.connect(_clear)
+	ctx.events.rail_fell.connect(func(rail: Dictionary): _extra_rails.append(rail))
 	ctx.events.ultimate_started.connect(func(id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
 		_clear_piece()
 		if id in SET_PIECES:

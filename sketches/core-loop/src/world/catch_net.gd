@@ -182,7 +182,8 @@ func _choose_way(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 		if high[r] == -INF:
 			continue
 		# A way with deck on both sides of it leads onto the deck, not along its edge.
-		var cost := far[r] - (REACH_M * SIDE_RAYS if _own.dot(_own.rotated(Vector3.UP, TAU * r / RAYS)) >= OWN_WAY_DOT else 0.0)
+		var ahead := _own.dot(_own.rotated(Vector3.UP, TAU * r / RAYS)) >= OWN_WAY_DOT and high[0] != -INF and far[0] <= far[r] + STEP_M
+		var cost := far[r] - (REACH_M * SIDE_RAYS if ahead else 0.0)
 		for k in range(1, SIDE_RAYS + 1):
 			cost += SIDE_SHARE * (far[(r + k) % RAYS] + far[r - k])
 		if cost < best:
@@ -197,7 +198,7 @@ func _choose_way(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 		if not has_way:
 			_own = way
 			_own_send = _out
-		elif ahead >= OWN_WAY_DOT and high[0] > -INF:
+		elif ahead >= OWN_WAY_DOT and high[0] > -INF and far[0] <= far[pick] + STEP_M:
 			_own_send = _out
 		else:
 			# Only a push from the side: all the speed it brought stays on its own way.

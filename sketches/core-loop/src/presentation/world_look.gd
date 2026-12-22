@@ -1,5 +1,6 @@
 extends RefCounted
 
+const StrikeGlow := preload("res://src/presentation/strike_glow.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
@@ -563,6 +564,12 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	NightShift.enter(root, terrain, look, ctx.player)
 	_record_fog(ctx)
 	DistrictGrade.attach(root, park, look, ctx)
+	# Light RIDs belong to the session, including across retries and stage reaping.
+	if park.get("event_rows", []).any(func(row): return row.effect.has("needles")) and not ctx.root.has_node("StrikeGlow"):
+		var glow := StrikeGlow.new()
+		glow.name = "StrikeGlow"
+		glow.setup(ctx, LampPool.lamp(), LampPool.lamp())
+		ctx.root.add_child(glow)
 	if look.has("lamps") and ctx.player != null:
 		var pool := LampPool.find(root)
 		if pool == null:
@@ -584,13 +591,19 @@ class LampPool extends Node3D:
 		var holder := stage_root.get_node_or_null(NODE)
 		return holder.get_node_or_null("LampPool") if holder != null else null
 
+	static func lamp() -> OmniLight3D:
+		var light := OmniLight3D.new()
+		light.shadow_enabled = false
+		light.light_specular = 0.2
+		return light
+
 	func setup(spec: Dictionary, stage_root: Node3D, player) -> void:
 		_spec = spec
 		_stage = stage_root
 		_player = player
 		var colour: Color = spec.get("colour", load("res://src/presentation/dig_scenery.gd").LAMP_LIGHT)
 		for i in int(spec.count):
-			var light := OmniLight3D.new()
+			var light := lamp()
 			light.name = "Lamp%d" % i
 			light.light_color = colour
 			light.light_energy = spec.energy

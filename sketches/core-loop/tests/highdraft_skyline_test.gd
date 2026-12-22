@@ -157,8 +157,8 @@ func _shelves(park: String, light: Dictionary, batch: MultiMesh) -> void:
 			Vector3(-346, 72, 30), Vector3(330, 68, -15), Vector3(-206, 48, 520), Vector3(206, 48, 520),
 		],
 		"park_crown": [
-			Vector3(8, 189, -520), Vector3(110, 55, -185), Vector3(55, 47, -62), Vector3(-411, 188, 281),
-			Vector3(249, 65, 321), Vector3(98, 118, 363), Vector3(90, 38, 370),
+			Vector3(-75, 44, -710), Vector3(0, 24, -412), Vector3(0, 48, -342), Vector3(105, 66, -195),
+			Vector3(0, 74, 18), Vector3(0, 92, 315), Vector3(0, 88, 635),
 		],
 	}
 	for point: Vector3 in coverage[park]:

@@ -65,12 +65,12 @@ const CABLE_END_M := 12.0
 const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
 const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2"}
 # Reachable land cap in km2 (nodes with finite d_land, 8 m x 8 m = 64 m2 each).
-# park_islands and park_crown get rows once their new ground is merged.
 const MAX_LAND_KM2 := {
 	"park_dam": 0.42,
 	"park_flume": 0.50,
 	"park_pit": 0.62,
 	"park_sinkhole": 0.62,
+	"park_crown": 0.27,
 }
 const NODE_AREA_KM2 := 64.0 / 1000000.0
 

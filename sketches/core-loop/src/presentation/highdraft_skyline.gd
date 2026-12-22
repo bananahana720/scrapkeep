@@ -68,13 +68,23 @@ static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: 
 		rock.set_shader_parameter("sunlight", light.sunlight)
 		rock.set_shader_parameter("mist_level", light.get("mist_level", 190.0))
 		var far := horizon if horizon != null else formations
+		var clear_x := float(light.get("clear_corridor_x", 0.0))
+		var drop_y := float(light.get("mist_y_shift", 0.0))
 		for spec in [["Mesa", "HangingMesas", MESAS, "mesas"], ["Needle", "WindNeedles", NEEDLES, "needles"]]:
 			var group := Node3D.new()
 			group.name = spec[1]
 			parent.add_child(group)
 			var distant := far.find_child(spec[0], true, false) as MeshInstance3D
-			var shared := _lowered(spec[2], float(light.get("lower_m", 0.0)))
-			var fringe: Array = shared + light.get("spurs", []) if spec[0] == "Needle" else shared
+			var base_rows := []
+			for r in _lowered(spec[2], float(light.get("lower_m", 0.0))):
+				var pos: Vector3 = r[0]
+				if clear_x > 0.0 and absf(pos.x) < clear_x and pos.z < 520.0:
+					continue
+				if drop_y != 0.0:
+					base_rows.append([pos + Vector3(0.0, drop_y * 0.65, 0.0), r[1], r[2], r[3]])
+				else:
+					base_rows.append(r)
+			var fringe: Array = base_rows + light.get("spurs", []) if spec[0] == "Needle" else base_rows
 			_outcrops(group, distant, rock, fringe, horizon != null)
 			_outcrops(group, formations.find_child(spec[0], true, false), rock, light.get(spec[3], []))
 	var cloud := ShaderMaterial.new()
@@ -158,7 +168,7 @@ static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material
 
 
 static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts: PackedVector3Array) -> void:
-	var lower := float(light.get("lower_m", 0.0))
+	var lower := float(light.get("lower_m", 0.0)) - float(light.get("mist_y_shift", 0.0))
 	var rows := _lowered(BANKS, lower)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 19373
