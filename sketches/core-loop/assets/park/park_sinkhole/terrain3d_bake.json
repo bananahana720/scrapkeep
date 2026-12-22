@@ -1,5 +1,5 @@
 {
-  "bake_json_sha256": "6074e87601497d66f65e7e5dafb225244dddebf467a0e00bc2694f7d62573133",
+  "bake_json_sha256": "7c8404135c7b6409d06de06eba7a18349641e4f25878c79e30581f450be5f293",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
@@ -14,7 +14,7 @@
     "region_h_3.bin": "83335b6ec2aa7b9af9c2a23af3ba787d99e39ba0107c81ca1e8ef971b8b0e07c"
   },
   "map": "park_sinkhole",
-  "park_sha256": "76998bb918c8815e1a8b73bada4e2de479190e24cb57d8759bae0b06d2bda3de",
+  "park_sha256": "15fcc200232ee1845e649b3a2586cb98a59f56dcc7b7c3f7cc89f2d3a658c9eb",
   "region_size": 1024,
   "regions": [
     {

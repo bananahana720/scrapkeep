@@ -18,8 +18,9 @@ const SweptRock := preload("res://src/world/swept_rock.gd")
 const KIND := "catch_wall"
 const STEP_M := 3.0
 const TAPER_M := 20.0
-const FOOT_STEPS := 7
+const FOOT_STEPS := 12
 const FACE_STEPS := 5
+# The foot starts this deep: the ground beside it is uneven, and a shallower one leaves a seam that holds a ball.
 const SUNK_M := 0.35
 const BACK_M := 7.0
 
