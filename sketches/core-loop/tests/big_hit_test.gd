@@ -16,6 +16,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tools/support/boss_harness.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const PitOreFall := preload("res://src/combat/pit_ore_fall.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
@@ -39,7 +40,7 @@ const STAGE_SCALES := [1.0, 1.35, 1.4, 1.6, 1.6, 1.6]
 const BOSS_SCALES := {"brindle": 1.5, "waking": 1.6, "mind": 1.6}
 # How this test drives each machine that pushes with a marked blow, and the ones
 # whose blows are damage alone. A machine in neither fails the test.
-const FIRED := ["boss/boss.gd", "combat/miniboss.gd", "combat/rogue.gd", "combat/warden.gd"]
+const FIRED := ["boss/boss.gd", "combat/miniboss.gd", "combat/pit_ore_fall.gd", "combat/rogue.gd", "combat/warden.gd"]
 const DAMAGE_ONLY := ["boss/mind.gd", "boss/waking.gd"]
 # Out in his charge's reach and still on the flat floor, where no slope takes speed.
 const CHARGE_SPOT_R := 36.0
@@ -220,7 +221,9 @@ func _roster() -> Array:
 		mini.deal_big_hit(Miniboss.slam_push(dir))})
 	rows.append({"name": "miniboss charge", "push": true, "fire": func(dir: Vector3):
 		mini.deal_big_hit(Miniboss.charge_push(dir))})
-	_t.check("the roster has the rogue's and the mini-boss's attacks", rows.size() == Rogue.ATTACKS.size() + 2 and not Rogue.ATTACKS.is_empty(), "%d rows" % rows.size())
+	rows.append({"name": "hoist ore", "push": true, "fire": func(dir: Vector3):
+		mini.deal_big_hit(PitOreFall.rock_push(dir))})
+	_t.check("the roster has the attacks of the rogue, the mini-boss and the hoist", rows.size() == Rogue.ATTACKS.size() + 3 and not Rogue.ATTACKS.is_empty(), "%d rows" % rows.size())
 	return rows
 
 

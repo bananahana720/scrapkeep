@@ -1,5 +1,6 @@
 extends Node
 
+const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Arena := preload("res://src/boss/arena.gd")
@@ -10,6 +11,7 @@ const WeakPart := preload("res://src/boss/weak_part.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
 
 enum { IDLE, FIGHT, DEFEATED }
 const PAD_RADIUS := 36.0
@@ -24,6 +26,7 @@ var state := IDLE
 var clock := 0.0
 var pad: StaticBody3D
 var warden: Node3D
+var _opening := OpeningBeat.new()
 var _dress
 var _posture_seen: Array = []
 var phase := 1
@@ -74,6 +77,8 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	warden.setup(ctx.player, self, ctx.root, Callable(ctx.flow, "in_play"), 1.0, _warden_spec())
 	warden.died.connect(_on_warden_died)
 	warden.set_meta("plate_name", String(_row().get("name", "Warden")))
+	if _row().get("quiet_hits", false):
+		warden.set_meta(BossRules.QUIET_HITS, true)
 	_posture_seen = _posture_signature()
 	state = FIGHT
 	clock = 0.0
@@ -110,17 +115,26 @@ func exit_arena() -> void:
 func _physics_process(delta: float) -> void:
 	if active():
 		clock += delta
-		if is_instance_valid(pad) and ctx != null and ctx.player != null:
-			var ball_p: Vector3 = ctx.player.ball_position()
-			var set_piece: bool = ctx.player.in_set_piece()
-			if not set_piece and Vector2(ball_p.x - pad.global_position.x, ball_p.z - pad.global_position.z).length() > PAD_RADIUS + 6.0:
-				var vel: Vector3 = ctx.player.state.velocity
-				ctx.player.reset_to(rescue_point(ball_p), Vector3(vel.x, 0.0, vel.z))
+		hold_ball_in()
 		weak.step(clock)
 		if weak.active():
 			_step_parts()
 		ctx.flow.boss_plating = live_plating()
 		_publish_posture()
+
+
+func hold_ball_in() -> void:
+	if not is_instance_valid(pad) or ctx == null or ctx.player == null or ctx.player.in_set_piece():
+		return
+	var ball: Vector3 = ctx.player.ball_position()
+	if Vector2(ball.x - pad.global_position.x, ball.z - pad.global_position.z).length() > bound_r():
+		var vel: Vector3 = ctx.player.state.velocity
+		ctx.player.reset_to(rescue_point(ball), Vector3(vel.x, 0.0, vel.z))
+
+
+# How far out a ball may go before it is set back in the arena.
+func bound_r() -> float:
+	return PAD_RADIUS + 6.0
 
 
 func _boss_id() -> String:

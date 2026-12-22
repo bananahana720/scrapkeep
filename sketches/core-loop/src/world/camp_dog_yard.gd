@@ -37,6 +37,9 @@ func invitation(parent: Node3D) -> MeshInstance3D:
 	paper.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	paper.billboard_keep_scale = true
 	paper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paper.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_OBJECT_DITHER
+	paper.distance_fade_min_distance = 4.0
+	paper.distance_fade_max_distance = 6.0
 	bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return bubble
 

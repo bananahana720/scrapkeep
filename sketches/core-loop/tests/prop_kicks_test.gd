@@ -32,7 +32,7 @@ func _run() -> void:
 	root.add_child(built)
 	var views: Array = []
 	_collect(built, views)
-	var eligible := func(inst: Dictionary) -> bool: return inst["class"] != ParkProps.HERO and ParkProps.tier_of(inst) != "tall"
+	var eligible: Callable = ParkProps.kickable
 	var kicks := PropKicks.new()
 	kicks.index(list, eligible, views)
 	var ground: Callable = world["ground"]

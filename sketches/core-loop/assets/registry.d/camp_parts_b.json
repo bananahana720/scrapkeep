@@ -1,0 +1,1012 @@
+{
+ "assets": [
+  {
+   "id": "fire_boiler",
+   "path": "res://assets/models/camp/fire_boiler.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fire_boiler.py",
+    "note": "Deep riveted boiler drum on CC0 Poly Haven boulder scans (namaqualand_boulder_02..06, rock_07, rock_09, stone_01; world_rock_loose) with grate, kettle crane, split logs, and w1_drift_b branch (fire_boiler.LICENSE.txt)."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Separate child nodes (grate, crane, wood_pile) plus boiler shell, rock cradle, and concrete/wood splits."
+  },
+  {
+   "id": "fire_boiler_lod1",
+   "path": "res://assets/models/camp/fire_boiler_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fire_boiler.py",
+    "note": "Deep riveted boiler drum on CC0 Poly Haven boulder scans (namaqualand_boulder_02..06, rock_07, rock_09, stone_01; world_rock_loose) with grate, kettle crane, split logs, and w1_drift_b branch (fire_boiler.LICENSE.txt). LOD1."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Separate child nodes (grate, crane, wood_pile) plus boiler shell, rock cradle, and concrete/wood splits."
+  },
+  {
+   "id": "fire_boiler_lod2",
+   "path": "res://assets/models/camp/fire_boiler_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fire_boiler.py",
+    "note": "Deep riveted boiler drum on CC0 Poly Haven boulder scans (namaqualand_boulder_02..06, rock_07, rock_09, stone_01; world_rock_loose) with grate, kettle crane, split logs, and w1_drift_b branch (fire_boiler.LICENSE.txt). LOD2."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Separate child nodes (grate, crane, wood_pile) plus boiler shell, rock cradle, and concrete/wood splits."
+  },
+  {
+   "id": "fence_stave_a",
+   "path": "res://assets/models/camp/fence_stave_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave a (16-26 cm wide, splintered/rotted top, water-dark inside)."
+   }
+  },
+  {
+   "id": "fence_stave_a_lod1",
+   "path": "res://assets/models/camp/fence_stave_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave a (16-26 cm wide, splintered/rotted top, water-dark inside). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_a_lod2",
+   "path": "res://assets/models/camp/fence_stave_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave a (16-26 cm wide, splintered/rotted top, water-dark inside). LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_a_split",
+   "path": "res://assets/models/camp/fence_stave_a_split.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave a with separate low grounded stub and high flying piece."
+   }
+  },
+  {
+   "id": "fence_stave_a_split_lod1",
+   "path": "res://assets/models/camp/fence_stave_a_split_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave a with separate low grounded stub and high flying piece. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_a_split_lod2",
+   "path": "res://assets/models/camp/fence_stave_a_split_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave a with separate low grounded stub and high flying piece. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_a_mended",
+   "path": "res://assets/models/camp/fence_stave_a_mended.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave a with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap."
+   }
+  },
+  {
+   "id": "fence_stave_a_mended_lod1",
+   "path": "res://assets/models/camp/fence_stave_a_mended_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave a with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_a_mended_lod2",
+   "path": "res://assets/models/camp/fence_stave_a_mended_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave a with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_b",
+   "path": "res://assets/models/camp/fence_stave_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave b (16-26 cm wide, splintered/rotted top, water-dark inside)."
+   }
+  },
+  {
+   "id": "fence_stave_b_lod1",
+   "path": "res://assets/models/camp/fence_stave_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave b (16-26 cm wide, splintered/rotted top, water-dark inside). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_b_lod2",
+   "path": "res://assets/models/camp/fence_stave_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave b (16-26 cm wide, splintered/rotted top, water-dark inside). LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_b_split",
+   "path": "res://assets/models/camp/fence_stave_b_split.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave b with separate low grounded stub and high flying piece."
+   }
+  },
+  {
+   "id": "fence_stave_b_split_lod1",
+   "path": "res://assets/models/camp/fence_stave_b_split_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave b with separate low grounded stub and high flying piece. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_b_split_lod2",
+   "path": "res://assets/models/camp/fence_stave_b_split_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave b with separate low grounded stub and high flying piece. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_b_mended",
+   "path": "res://assets/models/camp/fence_stave_b_mended.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave b with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap."
+   }
+  },
+  {
+   "id": "fence_stave_b_mended_lod1",
+   "path": "res://assets/models/camp/fence_stave_b_mended_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave b with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_b_mended_lod2",
+   "path": "res://assets/models/camp/fence_stave_b_mended_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave b with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_c",
+   "path": "res://assets/models/camp/fence_stave_c.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave c (16-26 cm wide, splintered/rotted top, water-dark inside)."
+   }
+  },
+  {
+   "id": "fence_stave_c_lod1",
+   "path": "res://assets/models/camp/fence_stave_c_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave c (16-26 cm wide, splintered/rotted top, water-dark inside). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_c_lod2",
+   "path": "res://assets/models/camp/fence_stave_c_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave c (16-26 cm wide, splintered/rotted top, water-dark inside). LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_c_split",
+   "path": "res://assets/models/camp/fence_stave_c_split.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave c with separate low grounded stub and high flying piece."
+   }
+  },
+  {
+   "id": "fence_stave_c_split_lod1",
+   "path": "res://assets/models/camp/fence_stave_c_split_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave c with separate low grounded stub and high flying piece. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_c_split_lod2",
+   "path": "res://assets/models/camp/fence_stave_c_split_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave c with separate low grounded stub and high flying piece. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_c_mended",
+   "path": "res://assets/models/camp/fence_stave_c_mended.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave c with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap."
+   }
+  },
+  {
+   "id": "fence_stave_c_mended_lod1",
+   "path": "res://assets/models/camp/fence_stave_c_mended_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave c with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_c_mended_lod2",
+   "path": "res://assets/models/camp/fence_stave_c_mended_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave c with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_d",
+   "path": "res://assets/models/camp/fence_stave_d.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave d (16-26 cm wide, splintered/rotted top, water-dark inside)."
+   }
+  },
+  {
+   "id": "fence_stave_d_lod1",
+   "path": "res://assets/models/camp/fence_stave_d_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave d (16-26 cm wide, splintered/rotted top, water-dark inside). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_d_lod2",
+   "path": "res://assets/models/camp/fence_stave_d_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave d (16-26 cm wide, splintered/rotted top, water-dark inside). LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_d_split",
+   "path": "res://assets/models/camp/fence_stave_d_split.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave d with separate low grounded stub and high flying piece."
+   }
+  },
+  {
+   "id": "fence_stave_d_split_lod1",
+   "path": "res://assets/models/camp/fence_stave_d_split_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave d with separate low grounded stub and high flying piece. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_d_split_lod2",
+   "path": "res://assets/models/camp/fence_stave_d_split_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave d with separate low grounded stub and high flying piece. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_d_mended",
+   "path": "res://assets/models/camp/fence_stave_d_mended.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave d with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap."
+   }
+  },
+  {
+   "id": "fence_stave_d_mended_lod1",
+   "path": "res://assets/models/camp/fence_stave_d_mended_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave d with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_d_mended_lod2",
+   "path": "res://assets/models/camp/fence_stave_d_mended_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave d with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_e",
+   "path": "res://assets/models/camp/fence_stave_e.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave e (16-26 cm wide, splintered/rotted top, water-dark inside)."
+   }
+  },
+  {
+   "id": "fence_stave_e_lod1",
+   "path": "res://assets/models/camp/fence_stave_e_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave e (16-26 cm wide, splintered/rotted top, water-dark inside). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_e_lod2",
+   "path": "res://assets/models/camp/fence_stave_e_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave e (16-26 cm wide, splintered/rotted top, water-dark inside). LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_e_split",
+   "path": "res://assets/models/camp/fence_stave_e_split.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave e with separate low grounded stub and high flying piece."
+   }
+  },
+  {
+   "id": "fence_stave_e_split_lod1",
+   "path": "res://assets/models/camp/fence_stave_e_split_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave e with separate low grounded stub and high flying piece. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_e_split_lod2",
+   "path": "res://assets/models/camp/fence_stave_e_split_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split flume stave e with separate low grounded stub and high flying piece. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_e_mended",
+   "path": "res://assets/models/camp/fence_stave_e_mended.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave e with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap."
+   }
+  },
+  {
+   "id": "fence_stave_e_mended_lod1",
+   "path": "res://assets/models/camp/fence_stave_e_mended_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave e with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_e_mended_lod2",
+   "path": "res://assets/models/camp/fence_stave_e_mended_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended flume stave e with smooth curved iron plate, 4 uneven nails, lifted corner, and wire wrap. LOD2."
+   }
+  },
+  {
+   "id": "fence_post",
+   "path": "res://assets/models/camp/fence_post.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Dark tarred creosote railway sleeper fence post with cracked top end and iron band."
+   }
+  },
+  {
+   "id": "fence_post_lod1",
+   "path": "res://assets/models/camp/fence_post_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Dark tarred creosote railway sleeper fence post with cracked top end and iron band. LOD1."
+   }
+  },
+  {
+   "id": "fence_post_lod2",
+   "path": "res://assets/models/camp/fence_post_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Dark tarred creosote railway sleeper fence post with cracked top end and iron band. LOD2."
+   }
+  },
+  {
+   "id": "fence_hoop",
+   "path": "res://assets/models/camp/fence_hoop.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Flattened flume iron hoop strap with hammered waviness and tension lug shoe."
+   }
+  },
+  {
+   "id": "fence_hoop_lod1",
+   "path": "res://assets/models/camp/fence_hoop_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Flattened flume iron hoop strap with hammered waviness and tension lug shoe. LOD1."
+   }
+  },
+  {
+   "id": "fence_hoop_lod2",
+   "path": "res://assets/models/camp/fence_hoop_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Flattened flume iron hoop strap with hammered waviness and tension lug shoe. LOD2."
+   }
+  },
+  {
+   "id": "lane_chute_a",
+   "path": "res://assets/models/camp/lane_chute_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Spillway skee lane chute section A (concrete trough in steel half-pipe with ribs)."
+   }
+  },
+  {
+   "id": "lane_chute_a_lod1",
+   "path": "res://assets/models/camp/lane_chute_a_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Spillway skee lane chute section A (concrete trough in steel half-pipe with ribs). LOD1."
+   }
+  },
+  {
+   "id": "lane_chute_a_lod2",
+   "path": "res://assets/models/camp/lane_chute_a_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Spillway skee lane chute section A (concrete trough in steel half-pipe with ribs). LOD2."
+   }
+  },
+  {
+   "id": "lane_chute_b",
+   "path": "res://assets/models/camp/lane_chute_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Spillway skee lane chute section B (broken edge concrete showing rusted rebar)."
+   }
+  },
+  {
+   "id": "lane_chute_b_lod1",
+   "path": "res://assets/models/camp/lane_chute_b_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Spillway skee lane chute section B (broken edge concrete showing rusted rebar). LOD1."
+   }
+  },
+  {
+   "id": "lane_chute_b_lod2",
+   "path": "res://assets/models/camp/lane_chute_b_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Spillway skee lane chute section B (broken edge concrete showing rusted rebar). LOD2."
+   }
+  },
+  {
+   "id": "lane_chute_lip",
+   "path": "res://assets/models/camp/lane_chute_lip.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Spillway skee lane launch lip section rising 1.6 m."
+   }
+  },
+  {
+   "id": "lane_chute_lip_lod1",
+   "path": "res://assets/models/camp/lane_chute_lip_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Spillway skee lane launch lip section rising 1.6 m. LOD1."
+   }
+  },
+  {
+   "id": "lane_chute_lip_lod2",
+   "path": "res://assets/models/camp/lane_chute_lip_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Spillway skee lane launch lip section rising 1.6 m. LOD2."
+   }
+  },
+  {
+   "id": "lane_ring_s",
+   "path": "res://assets/models/camp/lane_ring_s.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Penstock flange goal ring (3.2 m) with bolted rim and swinging clapper node."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Ring body uses camp_iron, camp_plate, camp_worn plus separate swinging clapper child node."
+  },
+  {
+   "id": "lane_ring_s_lod1",
+   "path": "res://assets/models/camp/lane_ring_s_lod1.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Penstock flange goal ring (3.2 m) with bolted rim and swinging clapper node. LOD1."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Ring body uses camp_iron, camp_plate, camp_worn plus separate swinging clapper child node."
+  },
+  {
+   "id": "lane_ring_s_lod2",
+   "path": "res://assets/models/camp/lane_ring_s_lod2.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Penstock flange goal ring (3.2 m) with bolted rim and swinging clapper node. LOD2."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Ring body uses camp_iron, camp_plate, camp_worn plus separate swinging clapper child node."
+  },
+  {
+   "id": "lane_ring_m",
+   "path": "res://assets/models/camp/lane_ring_m.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Penstock flange goal ring (4.4 m) with bolted rim and swinging clapper node."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Ring body uses camp_iron, camp_plate, camp_worn plus separate swinging clapper child node."
+  },
+  {
+   "id": "lane_ring_m_lod1",
+   "path": "res://assets/models/camp/lane_ring_m_lod1.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Penstock flange goal ring (4.4 m) with bolted rim and swinging clapper node. LOD1."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Ring body uses camp_iron, camp_plate, camp_worn plus separate swinging clapper child node."
+  },
+  {
+   "id": "lane_ring_m_lod2",
+   "path": "res://assets/models/camp/lane_ring_m_lod2.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Penstock flange goal ring (4.4 m) with bolted rim and swinging clapper node. LOD2."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Ring body uses camp_iron, camp_plate, camp_worn plus separate swinging clapper child node."
+  },
+  {
+   "id": "lane_ring_l",
+   "path": "res://assets/models/camp/lane_ring_l.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Penstock flange goal ring (6.0 m) with bolted rim and swinging clapper node."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Ring body uses camp_iron, camp_plate, camp_worn plus separate swinging clapper child node."
+  },
+  {
+   "id": "lane_ring_l_lod1",
+   "path": "res://assets/models/camp/lane_ring_l_lod1.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Penstock flange goal ring (6.0 m) with bolted rim and swinging clapper node. LOD1."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Ring body uses camp_iron, camp_plate, camp_worn plus separate swinging clapper child node."
+  },
+  {
+   "id": "lane_ring_l_lod2",
+   "path": "res://assets/models/camp/lane_ring_l_lod2.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Penstock flange goal ring (6.0 m) with bolted rim and swinging clapper node. LOD2."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Ring body uses camp_iron, camp_plate, camp_worn plus separate swinging clapper child node."
+  },
+  {
+   "id": "lane_frame",
+   "path": "res://assets/models/camp/lane_frame.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Trash-rack and sluice-post goal frame holding three penstock rings and crown bell."
+   }
+  },
+  {
+   "id": "lane_frame_lod1",
+   "path": "res://assets/models/camp/lane_frame_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Trash-rack and sluice-post goal frame holding three penstock rings and crown bell. LOD1."
+   }
+  },
+  {
+   "id": "lane_frame_lod2",
+   "path": "res://assets/models/camp/lane_frame_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/skee_lane.py",
+    "note": "Trash-rack and sluice-post goal frame holding three penstock rings and crown bell. LOD2."
+   }
+  },
+  {
+   "id": "lockers",
+   "path": "res://assets/models/camp/lockers.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/lockers.py",
+    "note": "Six crew lockers under pipe/corrugated lean-to with hinged doors (2 & 5 dented), glove, hooks, and lamp."
+   },
+   "exception": {
+    "draws": 16
+   },
+   "exception_why": "Six separately hinged door nodes plus base cabinet, roof, interior lamp, and hardware."
+  },
+  {
+   "id": "lockers_lod1",
+   "path": "res://assets/models/camp/lockers_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/lockers.py",
+    "note": "Six crew lockers under pipe/corrugated lean-to with hinged doors (2 & 5 dented), glove, hooks, and lamp. LOD1."
+   },
+   "exception": {
+    "draws": 16
+   },
+   "exception_why": "Six separately hinged door nodes plus base cabinet, roof, interior lamp, and hardware."
+  },
+  {
+   "id": "lockers_lod2",
+   "path": "res://assets/models/camp/lockers_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/lockers.py",
+    "note": "Six crew lockers under pipe/corrugated lean-to with hinged doors (2 & 5 dented), glove, hooks, and lamp. LOD2."
+   },
+   "exception": {
+    "draws": 16
+   },
+   "exception_why": "Six separately hinged door nodes plus base cabinet, roof, interior lamp, and hardware."
+  },
+  {
+   "id": "lockers_turntable",
+   "path": "res://assets/models/camp/lockers_turntable.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/lockers.py",
+    "note": "Mine cart turning plate with concrete curb and rotating steel plate node."
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Base curb and hub plus rotating plate node with worn rail guides."
+  },
+  {
+   "id": "lockers_turntable_lod1",
+   "path": "res://assets/models/camp/lockers_turntable_lod1.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/lockers.py",
+    "note": "Mine cart turning plate with concrete curb and rotating steel plate node. LOD1."
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Base curb and hub plus rotating plate node with worn rail guides."
+  },
+  {
+   "id": "lockers_turntable_lod2",
+   "path": "res://assets/models/camp/lockers_turntable_lod2.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/lockers.py",
+    "note": "Mine cart turning plate with concrete curb and rotating steel plate node. LOD2."
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Base curb and hub plus rotating plate node with worn rail guides."
+  },
+  {
+   "id": "board_frame",
+   "path": "res://assets/models/camp/board_frame.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/board_frame.py",
+    "note": "Control-house steel door hung from two rails with pinned bent-corner paper node."
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Steel door frame, concrete footings, and separate bent-corner paper node."
+  },
+  {
+   "id": "board_frame_lod1",
+   "path": "res://assets/models/camp/board_frame_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/board_frame.py",
+    "note": "Control-house steel door hung from two rails with pinned bent-corner paper node. LOD1."
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Steel door frame, concrete footings, and separate bent-corner paper node."
+  },
+  {
+   "id": "board_frame_lod2",
+   "path": "res://assets/models/camp/board_frame_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/board_frame.py",
+    "note": "Control-house steel door hung from two rails with pinned bent-corner paper node. LOD2."
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Steel door frame, concrete footings, and separate bent-corner paper node."
+  }
+ ]
+}

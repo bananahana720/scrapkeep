@@ -73,8 +73,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + tools/nano_banana/process_pbr_suite.py",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -84,8 +84,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -95,8 +95,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -106,8 +106,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + tools/nano_banana/process_pbr_suite.py",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -117,8 +117,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -128,8 +128,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   }
  ]

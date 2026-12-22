@@ -90,6 +90,8 @@ func _receive() -> bool:
 	var response := {"ready": true, "pid": OS.get_process_id()}
 	if _debug and get_parent().player != null:
 		response["ball"] = str(get_parent().player.shown_position())
+		if get_parent().camera != null:
+			response["heading"] = rad_to_deg(get_parent().camera.yaw)
 		response["play"] = _read()
 	_heard.clear()
 	SafeStore.write_atomic(_reply, JSON.stringify(response))

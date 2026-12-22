@@ -6,6 +6,7 @@ const Records := preload("res://src/world/camp_records.gd")
 const SurvivalCount := preload("res://src/world/survival_count.gd")
 const CampRing := preload("res://src/world/camp_ring.gd")
 const Picker := preload("res://src/ui/camp_enemy_picker.gd")
+const Practice := preload("res://tests/support/camp_practice.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The camp ring (camp_ring.gd): the best count per pilot in the camp's records, and the ring
@@ -50,9 +51,9 @@ func _ring() -> void:
 	await physics_frame
 	var hub = game.camp_hub
 	hub.ensure_built()
-	var sandbox: Node = hub.root.get_node("CampSandbox")
+	var sandbox: Node = Practice.stand(hub)
 	var ring: Node = hub.root.get_node_or_null("CampRing")
-	_t.check("the ring is a feature of the camp", ring != null, "CampRing")
+	_t.check("the ring stands in the practice yard", ring != null, "CampRing")
 	if ring == null:
 		return
 	# Records of this test's own, so the saved best cannot colour it.

@@ -47,12 +47,10 @@ void fragment() {
 	vec3 hit = eye + ray * stop;
 	float pool = max(0.0, 1.0 - dot(hit, hit));
 	if (lamp > .5) {
-		float cone = 1.0 - smoothstep(.29, 1.0, length(p.xz) / max(.18, .6 - p.y * .45));
-		dust *= cone * 1.98;
-		if (clearance > 0.0) {
-			dust *= .58 * smoothstep(.14, .65, gaps);
-		}
-		streak = (.58 + .65 * gaps) * (.72 + .5 * haze);
+		// Lit dust, not a beam: thickest under the hood, thinning downward, with no side to see.
+		float cone = 1.0 - smoothstep(0.0, 1.0, length(p.xz) / max(.18, .6 - p.y * .45));
+		dust *= cone * smoothstep(-.35, 1.0, p.y) * 1.6;
+		streak = (.8 + .3 * gaps) * (.72 + .5 * haze);
 	}
 	ALBEDO = mix(vec3(1.0, .69, .41), vec3(1.0, .54, .18), lamp);
 	float weight = smoothstep(0.0, max(.02, clearance * 1.5), thickness);

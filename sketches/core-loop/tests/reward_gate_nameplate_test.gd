@@ -26,6 +26,7 @@ const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 const FRAMES := 120
 # The project's canvas is 1600x900; a 1280x720 window draws it at 0.8.
@@ -558,6 +559,8 @@ func _game_part() -> void:
 	var bubble = workshop.bubble
 	var base_y := view.y * 0.30
 
+	# The stage card holds the screen at a stage's start, and a crew line waits its turn behind it.
+	ClearScreen.now(game)
 	bubble.bark({"text": "Pump crew: mind the gates"}, "moss_beat")
 	await process_frame
 	_t.check("G. the bubble sits at the 30 percent line", is_equal_approx(bubble.position.y, base_y), "y %.1f, seat %.1f" % [bubble.position.y, base_y])

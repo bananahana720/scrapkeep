@@ -198,10 +198,16 @@ func _raise_near(ball: Vector3) -> void:
 		if at.distance_to(Vector2(ball.x, ball.z)) <= BUILD_M:
 			_spots.erase(spot)
 			if spot["kind"] != GIFT:
-				hang_shop(_shoulder(at, spot["facing"]), spot["facing"], _stage)
+				hang_shop(_glide(at, spot["y"], spot["facing"]) if spot.has("y") else _shoulder(at, spot["facing"]), spot["facing"], _stage)
 			elif ctx.run.start_pick_pending():
 				hang_gift(ctx.terrain.drop_point(at.x, at.y, 0.0), spot["facing"], _stage)
 			return
+
+
+# A spot in the air: the parts hang level with the middle of the glide, and the glide itself runs through a gap.
+func _glide(line: Vector2, foot: float, facing: Vector3) -> Vector3:
+	var middle := foot + Fabricators.RING - Fabricators.SINK
+	return Vector3(line.x, middle - (BEAM_Y - ROPE), line.y) + facing.cross(Vector3.UP).normalized() * HOOK_GAP * 0.5
 
 
 # Beside the driving line, never on it: rolling past costs nothing.

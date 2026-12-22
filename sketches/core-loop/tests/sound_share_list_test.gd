@@ -57,6 +57,9 @@ const SHARED := {
 	"callout_chime": {"count": 4, "why": "the callout card's chime for a lesson (scrap, gates, notes, a wall bait); the card's words say which"},
 	"shop_bell": {"count": 2, "why": "the shop bell for a buy and for a charge"},
 	"bench_clank": {"count": 2, "why": "the bench: a reroll and a sale"},
+	"core_slam": {"count": 2, "why": "the ball's own hardest blow: a slam into the ground and a blow the Mind takes"},
+	"anchor_clunk": {"count": 2, "why": "iron biting home: the harpoon in a wall and the Mind's hand locking back up; neither pays or warns"},
+	"breach_crack": {"count": 2, "why": "the ball breaking through something that stood: a breach wall and the Mind's card cabinet"},
 	"rarity_bell": {"count": 2, "why": "a rare reward and a payoff: both the rarity bell"},
 }
 

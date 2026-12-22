@@ -171,10 +171,19 @@ func pips() -> Array:
 	var list: Array = []
 	if not active() or rogue():
 		return list
-	var left: int = _warden.chunks_left()
-	for i in BossPosture.CHUNKS:
+	var count := _tally()
+	var left: int = count.left
+	for i in count.of:
 		list.append({"filled": i < left, "cracked": i == left - 1 and _warden.chunk_cracked()})
 	return list
+
+
+# A fight may count something nearer than its phases, like the crashes left in this one.
+func _tally() -> Dictionary:
+	var own: Dictionary = _warden.tally() if _warden.has_method("tally") else {}
+	if not own.is_empty():
+		return own
+	return {"of": _warden.chunk_count() if _warden.has_method("chunk_count") else BossPosture.CHUNKS, "left": int(_warden.chunks_left())}
 
 
 func bar_fraction() -> float:
@@ -295,7 +304,14 @@ static func _stencil_face() -> Font:
 	return UiFonts.face(UiTokens.Hand.ROGUE, true)
 
 
+func shows_guard() -> bool:
+	return not is_instance_valid(_warden) or not _warden.get_meta("guardless", false)
+
+
 func rest_size() -> Vector2:
+	if not shows_guard():
+		var room: float = _warden.chunk_count() * (PIP + PIP_GAP) - PIP_GAP
+		return Vector2(MARGIN * 2 + name_width() + room, SIZE.y)
 	var pips_room := 0.0 if not rogue() else BossPosture.CHUNKS * (PIP + PIP_GAP) - PIP_GAP + GAP
 	return SIZE + Vector2(name_width() - NAME_WIDTH - pips_room + stamp_room(), 0.0)
 
@@ -342,7 +358,7 @@ func _process(delta: float) -> void:
 	var g := glyph_id()
 	var ph := phase()
 	var bk := snappedf(bank_cap(), 0.01)
-	var ch: int = -1 if rogue() else int(_warden.chunks_left())
+	var ch: int = -1 if rogue() else int(_tally().left)
 	if anim_active or h != _sig_hand or b != _sig_bar or g != _sig_glyph or ph != _sig_phase or bk != _sig_bank or ch != _sig_chunks:
 		_was_active = true
 		_sig_hand = h
@@ -375,12 +391,15 @@ func _draw() -> void:
 		_hand_text(which, MARGIN, mid, rogue_label())
 	else:
 		_hand_text(which, MARGIN, mid, plate_name())
-	var x := MARGIN + name_width()
+	var x: float = MARGIN + name_width() if shows_guard() else size.x - MARGIN - _warden.chunk_count() * (PIP + PIP_GAP) + PIP_GAP
 	var right := size.x - MARGIN - stamp_room()
 	var drawn_pips := pips()
 	for pip in drawn_pips:
 		_draw_pip(Rect2(Vector2(x, mid - PIP * 0.5), Vector2(PIP, PIP)), pip, neutral)
 		x += PIP + PIP_GAP
+	if not shows_guard():
+		_draw_phases()
+		return
 	if not drawn_pips.is_empty():
 		x += GAP - PIP_GAP
 	var bar := Rect2(Vector2(x, mid - BAR_HEIGHT * 0.5), Vector2(right - GLYPH - GAP - x, BAR_HEIGHT))

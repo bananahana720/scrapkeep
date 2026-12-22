@@ -1,7 +1,7 @@
 # smoke: solo (checks fresh-process script cache before lazy load)
 extends SceneTree
 
-# Verifies Question D: ending_sequence.gd, victory_lap.gd, and World 2/3 sceneries + quiet_gun
+# Verifies Question D: ending_sequence.gd, its staged pictures, victory_lap.gd, and World 2/3 sceneries + quiet_gun
 # stay out of the main.tscn static preload graph and boot cache, and load cleanly on demand when
 # the ending sequence or victory lap runs.
 
@@ -9,11 +9,12 @@ const T := preload("res://tests/support/t.gd")
 
 const ENDING_PATH := "res://src/ui/ending_sequence.gd"
 const VICTORY_LAP_PATH := "res://src/world/victory_lap.gd"
+const STAGE_PATH := "res://src/presentation/ending_stage.gd"
 const DIG_SCENERY_PATH := "res://src/presentation/dig_scenery.gd"
 const HIGHDRAFT_SCENERY_PATH := "res://src/presentation/highdraft_scenery.gd"
 const SPILLWAY_SCENERY_PATH := "res://src/presentation/spillway_scenery.gd"
 const QUIET_GUN_PATH := "res://src/presentation/quiet_gun.gd"
-const FAR_FILES := ["res://src/presentation/far_land.gd", "res://assets/far/plateau.glb", "res://assets/far/park_dam.webp", "res://assets/far/sky/dawn_light.hdr"]
+const FAR_FILES := ["res://src/presentation/far_land.gd", "res://assets/far/park_dam.tres", "res://assets/far/plateau/wide_0.glb", "res://assets/far/park_dam/own_0.webp", "res://assets/far/sky/dawn_light.hdr"]
 
 var _t := T.new("boot_ending_lazy_test")
 
@@ -43,6 +44,7 @@ func _run() -> void:
 	_t.check("main.tscn loads", scene != null)
 	_t.check("ending_sequence.gd is not cached after loading main.tscn", not ResourceLoader.has_cached(ENDING_PATH))
 	_t.check("victory_lap.gd is not cached after loading main.tscn", not ResourceLoader.has_cached(VICTORY_LAP_PATH))
+	_t.check("ending_stage.gd is not cached after loading main.tscn", not ResourceLoader.has_cached(STAGE_PATH))
 	_t.check("dig_scenery.gd is not cached after loading main.tscn", not ResourceLoader.has_cached(DIG_SCENERY_PATH))
 	_t.check("highdraft_scenery.gd is not cached after loading main.tscn", not ResourceLoader.has_cached(HIGHDRAFT_SCENERY_PATH))
 	_t.check("quiet_gun.gd is not cached after loading main.tscn", not ResourceLoader.has_cached(QUIET_GUN_PATH))
@@ -57,13 +59,14 @@ func _run() -> void:
 
 	_t.check("ending_sequence.gd stays uncached at title", not ResourceLoader.has_cached(ENDING_PATH))
 	_t.check("victory_lap.gd stays uncached at title", not ResourceLoader.has_cached(VICTORY_LAP_PATH))
+	_t.check("ending_stage.gd stays uncached at title", not ResourceLoader.has_cached(STAGE_PATH))
 	_t.check("dig_scenery.gd stays uncached at World 1 title", not ResourceLoader.has_cached(DIG_SCENERY_PATH))
 	_t.check("highdraft_scenery.gd stays uncached at World 1 title", not ResourceLoader.has_cached(HIGHDRAFT_SCENERY_PATH))
 	_t.check("quiet_gun.gd stays uncached at World 1 title", not ResourceLoader.has_cached(QUIET_GUN_PATH))
 	for path: String in FAR_FILES:
 		_t.check("%s exists and stays unloaded at the title" % path.get_file(), ResourceLoader.exists(path) and not ResourceLoader.has_cached(path))
 
-	# 3. Runtime lazy-load path: trigger ending prelude (all 3 worlds + quiet_gun) and VictoryLap crater.
+	# 3. Runtime lazy-load path: trigger ending prelude (all 3 pictures + quiet_gun) and the hole.
 	game.ctx.calm = true
 	game.flow.press_start()
 	game.flow.choose_class(1)
@@ -74,13 +77,12 @@ func _run() -> void:
 		is_instance_valid(seq) and bool(seq.active))
 	if is_instance_valid(seq):
 		_t.check("ending prelude loads ending_sequence.gd", ResourceLoader.has_cached(ENDING_PATH))
-		_t.check("ending prelude builds 3 world flyovers", seq.worlds.size() == 3, str(seq.worlds.size()))
-		_t.check("ending prelude lazily loads dig_scenery.gd", ResourceLoader.has_cached(DIG_SCENERY_PATH))
-		_t.check("ending prelude lazily loads highdraft_scenery.gd", ResourceLoader.has_cached(HIGHDRAFT_SCENERY_PATH))
+		_t.check("ending prelude builds 3 pictures", seq.worlds.size() == 3, str(seq.worlds.size()))
+		_t.check("ending prelude lazily loads ending_stage.gd", ResourceLoader.has_cached(STAGE_PATH))
 		_t.check("ending prelude lazily loads quiet_gun.gd", ResourceLoader.has_cached(QUIET_GUN_PATH))
 		_t.check("ending prelude creates quiet_gun for non-Cannon pilot", is_instance_valid(seq.quiet_gun))
 		seq.advance(float(seq.WORLD_SECONDS) * 2.0 + 0.5)
-		_t.eq("ending prelude enters World 3 sky via HighdraftScenery", int(seq.world_index), 2)
+		_t.eq("ending prelude reaches the World 3 picture", int(seq.world_index), 2)
 		seq.cancel()
 		seq.free()
 		game.screens.ending_sequence = null
@@ -92,12 +94,9 @@ func _run() -> void:
 		var lap: Node3D = lap_script.new()
 		game.add_child(lap)
 		var built: bool = lap.build(game.ctx)
-		_t.check("VictoryLap.build() resolves crater row lazily and places crater", built and lap.crater != null)
+		_t.check("VictoryLap.build() lazily builds the hole", built and lap.crater != null)
 		lap.free()
-		lap_script.call("reset_for_tests")
 
-	if ResourceLoader.has_cached(ENDING_PATH):
-		(load(ENDING_PATH) as Script).call("reset_for_tests")
 	if ResourceLoader.has_cached(HIGHDRAFT_SCENERY_PATH):
 		(load(HIGHDRAFT_SCENERY_PATH) as Script).call("reset_for_tests")
 	game.free()

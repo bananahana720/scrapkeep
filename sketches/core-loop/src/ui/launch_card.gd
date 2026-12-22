@@ -33,6 +33,7 @@ var line := ""
 var color := Color.WHITE
 var _part: Texture2D
 var _tween: Tween
+var _waiting := false
 var _memo_box: StyleBox = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, SERIAL)
 
 
@@ -100,7 +101,21 @@ func extent() -> Vector2:
 
 
 func showing() -> bool:
-	return visible
+	return visible and not _waiting
+
+
+# A bigger card has the screen: keep the whole card and its time for after it.
+func wait(on: bool) -> void:
+	if on == _waiting:
+		return
+	_waiting = on
+	self_modulate.a = 0.0 if on else 1.0
+	if _tween != null and _tween.is_valid():
+		if on:
+			_tween.pause()
+		else:
+			_tween.play()
+	queue_redraw()
 
 
 # The full discovery waits for Drive and the crew. Stamp the existing
@@ -121,6 +136,7 @@ func show_stage(table, stage: int, tint: Color, subline: String) -> void:
 
 
 func show_card(icon: String, text: String, tint: Color, subline := "", world_name := "") -> void:
+	wait(false)
 	_part = null
 	icon_id = icon
 	title = text
@@ -145,7 +161,7 @@ func extend() -> void:
 
 
 func drawn_words() -> PackedStringArray:
-	if not visible:
+	if not showing():
 		return PackedStringArray()
 	var words := heading()
 	if not line.is_empty():
@@ -154,7 +170,7 @@ func drawn_words() -> PackedStringArray:
 
 
 func word_colors() -> Array[Color]:
-	if not visible:
+	if not showing():
 		return []
 	var out: Array[Color] = [word_colour(color)]
 	if memo_text() != "":

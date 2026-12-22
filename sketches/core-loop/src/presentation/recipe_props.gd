@@ -4,6 +4,7 @@ const HighdraftFinishes := preload("res://src/presentation/highdraft_finishes.gd
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
@@ -40,6 +41,12 @@ static func slot_material(slot_name: String, mesh_name := "") -> Material:
 		push_error("recipe_props: '%s' is not a material slot role" % slot_name)
 		return null
 	if slot_name == "enamel" and mesh_name in BASALT_RIDES:
+		if mesh_name == "drift_wash":
+			return PropMeshes.cached_material("dig:basalt_drift", func() -> Material:
+				var mat := ShaderMaterial.new()
+				mat.shader = load("res://assets/park/basalt_rides.gdshader")
+				mat.set_shader_parameter("drift_picks", true)
+				return mat)
 		return PropMeshes.cached_material("dig:basalt_rides", func() -> Material:
 			var mat := ShaderMaterial.new()
 			mat.shader = load("res://assets/park/basalt_rides.gdshader")
@@ -89,6 +96,10 @@ static func _dig_stone(source: BaseMaterial3D, prefix: String) -> Material:
 		mat.uv1_triplanar = true
 		mat.uv1_scale = Vector3.ONE / float(finish.metres)
 		return mat)
+
+
+static func dress_rock(root: Node) -> void:
+	WorldSurface.dress(root)
 
 
 static func is_slot_role(slot_name: String) -> bool:
