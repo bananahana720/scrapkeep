@@ -78,7 +78,9 @@ func _bite() -> void:
 	while unit.bitten == 0 and frames < 240:
 		await physics_frame
 		frames += 1
-	t.eq("it bit the ball once", unit.bitten, 1)
+	if not t.eq("it bit the ball once", unit.bitten, 1):
+		unit.free()
+		return
 	t.check("and does not hold it", unit.caught == 0, "caught %d" % unit.caught)
 	t.check("the bite stung", hits == 1, "hits %d" % hits)
 	game.events.slammed.emit(unit.telegraph().center, 1.0, 1.0)
