@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Props := preload("res://src/core/craft_prop_meshes.gd")
-const FINISHES := {"sluice": Color("4d8982"), "bore": Color("c47a39"), "wind": Color("c2d4cb"), "brass": Color("d39a50")}
+const FINISHES := {"sluice": Color("4d8982"), "bore": Color("c47a39"), "wind": Color("9c907b"), "brass": Color("d39a50")}
 const LINES := {
 	"sluice_trestle": ["flume_bent_32", 0.14],
 	"sluice_conduit": ["flume_pour_spout", 0.28],
@@ -30,7 +30,7 @@ static func beam(surface: SurfaceTool, a: Vector3, b: Vector3, width: float) -> 
 func mount(parent: Node3D, label: String, finish: String, at := Vector3.ZERO) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	var mesh := ArrayMesh.new()
-	steel.set_material(Props.weathered_material(Color("493f37"), 0.75, 0.48))
+	steel.set_material(Props.weathered_material(Color("6e6357"), 0.78, 0.34))
 	paint.set_material(Props.weathered_material(FINISHES[finish], 0.64, 0.38))
 	steel.commit(mesh)
 	paint.commit(mesh)
@@ -69,8 +69,8 @@ func line(parent: Node3D, row: Dictionary, ground: Callable) -> Transform3D:
 		if i > 0:
 			if recipe == "wind_mooring":
 				var sag := (last + head) * 0.5 - Vector3.UP * 0.85
-				beam(steel, last, sag, 0.11)
-				beam(steel, sag, head, 0.11)
+				beam(steel, last, sag, 0.16)
+				beam(steel, sag, head, 0.16)
 			else:
 				beam(paint, last, head, 0.5 if recipe == "sluice_conduit" else 0.23)
 				if recipe in ["sluice_trestle", "bore_portal"]:

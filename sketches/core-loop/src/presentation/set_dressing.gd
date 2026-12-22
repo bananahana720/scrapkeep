@@ -12,6 +12,8 @@ const Reach := preload("res://src/world/map_reach.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const TARGET_AIR_SHADER := preload("res://assets/shaders/target_air.gdshader")
+const DUST_SHADER := preload("res://assets/shaders/air_dust.gdshader")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const KIT_PATH := "res://assets/models/world_one/clutter_kit.glb"
 const ROUTES := "res://src/world/reach_routes.json"
 const KIT_ORDER := ["rock_a", "rock_b", "rock_c", "slab_a", "slab_b", "plate_a", "plate_b", "stub_a", "tuft_a", "tuft_b"]
@@ -67,9 +69,14 @@ class Plan:
 	var ground: Callable
 	var spacing := 0.0
 	var stop: Array = []
+	# Land lower than this lies under a catch net, where nobody rolls.
+	var sky := -INF
 
 	func stopped() -> bool:
 		return not stop.is_empty() and stop[0]
+
+	func over_sky(x: float, z: float) -> bool:
+		return sky > -INF and (ground.call(x, z, 0.0) as Vector3).y < sky
 
 func setup(context) -> void:
 	ctx = context
@@ -129,7 +136,7 @@ func _build_stage(defer := false) -> void:
 	_ground = ctx.terrain.ground_callable(stage)
 	if planned.is_empty() and not from_worker:
 		var map = ctx.terrain.map_for(stage)
-		planned = plan(map_rows(map), keepouts(map, stage), _ground, seed_value, _flags())
+		planned = plan(map_rows(map), keepouts(map, stage), _ground, seed_value, _flags(map_id))
 	_keep(key, planned)
 	if defer and Terrain.worker_builds() and not from_kept:
 		_queue_batches(planned)
@@ -139,7 +146,6 @@ func _build_stage(defer := false) -> void:
 		_build_props(planned)
 	if planned.has("dust"):
 		_dust = _batch("DustMotes", _quad(Vector2.ONE), planned.dust, Palette.SAND, true)
-		_dust.material_override.set_shader_parameter("opacity", 0.025)
 		_air_materials.append(_dust.material_override)
 	if planned.has("streaks"):
 		var streaks := _batch("SandStreaks", _quad(Vector2(1.8, 0.10)), planned.streaks, Palette.SAND, true)
@@ -219,7 +225,6 @@ func _run_batch_step(step: Dictionary) -> void:
 			_batch("BrokenRock", _broken_rock, _pending_planned.rock, Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.28), false)
 		"dust":
 			_dust = _batch("DustMotes", _quad(Vector2.ONE), _pending_planned.dust, Palette.SAND, true)
-			_dust.material_override.set_shader_parameter("opacity", 0.025)
 			_air_materials.append(_dust.material_override)
 		"streaks":
 			var streaks := _batch("SandStreaks", _quad(Vector2(1.8, 0.10)), _pending_planned.streaks, Palette.SAND, true)
@@ -264,12 +269,16 @@ func _clear_children() -> void:
 func _key(stage: int, root: Node3D) -> Array:
 	return [stage, ctx.stages.of(stage).map, Preset.current, root.get_instance_id()]
 
-func _flags() -> Dictionary:
+func _flags(park := "") -> Dictionary:
 	var preset: Dictionary = Preset.PRESETS[Preset.current]
-	return {"props": preset.get("set_dressing", false), "dust": preset.get("air_motes", false), "streaks": preset.get("air_streaks", false)}
+	# A park with a gallery is under rock: no wind, so neither dust nor sand hangs or runs in its air.
+	var open_air: bool = not ParkDefs.FLOOR_PATCHES.get(park, {}).has("gallery")
+	return {"props": preset.get("set_dressing", false), "dust": open_air and preset.get("air_motes", false),
+		"streaks": open_air and preset.get("air_streaks", false)}
 
 static func map_rows(map) -> Dictionary:
-	return {"play_rect": map.play_rect, "scatter": map.scatter.duplicate(true), "structures": structure_points(map)}
+	return {"play_rect": map.play_rect, "scatter": map.scatter.duplicate(true), "structures": structure_points(map),
+		"sky_below": map.sky_below()}
 
 func _take_plan(key: Array) -> Dictionary:
 	if _prep.is_empty() or _prep.key != key:
@@ -307,7 +316,7 @@ func _prepare_next() -> void:
 	var keep := keepouts(map, next)
 	var ground: Callable = terrain.ground_callable(next)
 	var seed_next: int = String(ctx.stages.of(next).map).hash()
-	var flags := _flags()
+	var flags := _flags(String(ctx.stages.of(next).map))
 	var out := {}
 	var stop := [false]
 	_prep = {"key": key, "out": out, "stop": stop,
@@ -333,6 +342,7 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 	p.rng.seed = seed_number
 	p.ground = ground
 	p.stop = stop
+	p.sky = float(map.get("sky_below", -INF))
 	var out := {}
 	if p.stopped():
 		return out
@@ -377,7 +387,7 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 				return out
 			var x := p.rng.randf_range(rect.position.x, rect.end.x)
 			var z := p.rng.randf_range(rect.position.y, rect.end.y)
-			if _normal(p, x, z).y < 0.98 or _normal(p, x + WIND.x * 4.0, z + WIND.y * 4.0).y < 0.98 or blocked(rows, Vector2(x, z), 0.0) != "":
+			if _normal(p, x, z).y < 0.98 or _normal(p, x + WIND.x * 4.0, z + WIND.y * 4.0).y < 0.98 or blocked(rows, Vector2(x, z), 0.0) != "" or p.over_sky(x, z):
 				continue
 			var basis := Basis(Vector3.UP, wind_angle) * Basis(Vector3.RIGHT, -PI / 2.0)
 			transforms.append(Transform3D(basis, p.ground.call(x, z, 0.07)))
@@ -470,7 +480,7 @@ static func _cluster_centres(p: Plan, map: Dictionary, rect: Rect2, rows: Array)
 	return centres
 
 static func _try_centre(p: Plan, centres: Array[Vector2], at: Vector2, rect: Rect2, rows: Array, margin: float) -> void:
-	if not rect.grow(-6.0).has_point(at) or _normal(p, at.x, at.y).y < 0.9 or blocked(rows, at, margin) != "":
+	if not rect.grow(-6.0).has_point(at) or _normal(p, at.x, at.y).y < 0.9 or blocked(rows, at, margin) != "" or p.over_sky(at.x, at.y):
 		return
 	for other in centres:
 		if other.distance_to(at) < p.spacing:
@@ -505,7 +515,7 @@ static func _place_piece(p: Plan, kit_name: String, at: Vector2, span: Vector2, 
 	var size := p.rng.randf_range(span.x, span.y)
 	var stretch := Vector3(p.rng.randf_range(0.9, 1.15), p.rng.randf_range(0.9, 1.15), p.rng.randf_range(0.9, 1.15)) * size
 	var footprint: float = KIT_FOOTPRINT[kit_name] * size * 0.5
-	if not rect.grow(-4.0).has_point(at) or _normal(p, at.x, at.y).y < 0.85 or blocked(rows, at, footprint) != "":
+	if not rect.grow(-4.0).has_point(at) or _normal(p, at.x, at.y).y < 0.85 or blocked(rows, at, footprint) != "" or p.over_sky(at.x, at.y):
 		return false
 	for other: Vector3 in placed:
 		if Vector2(other.x, other.y).distance_to(at) < (other.z + footprint) * 0.75:
@@ -547,6 +557,9 @@ static func keepouts(map, stage: int) -> Array:
 			var ramp := Stamps.frame(row)
 			var half_run: Vector2 = ramp.along * ramp.length * 0.5
 			rows.append(_row("talus ramp", [ramp.at - half_run, ramp.at + half_run], ParkMap.LANE_REACH_M))
+		for group in map.park.get("smash_rows", []):
+			for spot in group["at"]:
+				rows.append(_row("thing to smash", [Vector2(float(spot[0]), float(spot[1]))], 6.0))
 		for el in map.park.get("elements", []):
 			if not (el is Dictionary):
 				continue
@@ -683,6 +696,8 @@ func _batch(label: String, mesh: Mesh, buffer: PackedFloat32Array, color: Color,
 	multi.buffer = buffer
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/shaders/target_air.gdshader") if air else preload("res://assets/shaders/target_dressing.gdshader")
+	if label == "DustMotes":
+		material.shader = DUST_SHADER
 	material.set_shader_parameter("base_color", color)
 	var view := MultiMeshInstance3D.new()
 	view.name = label

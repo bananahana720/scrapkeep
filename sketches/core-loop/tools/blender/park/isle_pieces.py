@@ -4,12 +4,13 @@ greybox node, seat, ride sensor and box collider, or none where its stamp replac
 Only the adit portal carries a -col, for its own uprights (adit_collider), which park_recipes.gd puts on a separate
 PieceCollider body; nothing else the ball can reach stands more than FLUSH over a surface it rolls on.
 
-  isle_keel_rib     keel_rib_w and keel_rib_e ([50, 12, 3], element ledge, no stamp): a rusted hull rib that fills the
-                    live 3 x 12 x 50 box (x +-1.5, y 0 to 12, z +-25) so no face of the collider stands in open air: top
-                    and bottom flanges and 0.4 m stiffeners every 5 m at the box faces, flaking-paint web panels between
-                    them set in only 0.1 m, end plates on the box ends, rivet rows proud by 0.04 m. The bottom flange
-                    skirts down to the ground under the flat-bottomed box (the bake's ground there is y = 0.024 + 0.0166 z
-                    in the row frame, -0.39 to +0.44 over the rib; both rows sit mirrored on the same profile).
+  isle_keel_rib     keel_rib_w and keel_rib_e ([50, 12, 3], element ledge, no stamp): a side of an old wooden hull that
+                    fills the live 3 x 12 x 50 box (x +-1.5, y 0 to 12, z +-25) so no face of the collider stands in open
+                    air: eight courses of lapped ash planks whose high edges tuck in only 0.1 m, dark ribs every 5 m at
+                    the box faces, bronze straps and nails proud by at most 0.04 m, canvas patches in the decks' colours.
+                    The foot skirts down to the ground under the flat-bottomed box (the bake's ground there is
+                    y = 0.024 + 0.0166 z in the row frame, -0.39 to +0.44 over the rib; both rows sit mirrored on the
+                    same profile).
   isle_tram_head    tram_head ([30, 3, 30], element ledge, stamp plateau): the plateau stamp replaces the box, so the
                     stamped top is the collider. Its flat top is y = 3.0 - 0.05 z for z -14 to 8 and |x| <= 14 in the
                     row frame (the node stands on the plain under the stamp); past z 8 a neighbour cuts it lower. A
@@ -29,7 +30,7 @@ centre on the ground the row stands on); park_recipes.gd draws each GLB at the n
 common.Part under polish (POLISH.md: bevels, smooth shading with hard creases, baked AO and edge wear into the vertex
 colours), one "enamel" surface (the slot role whose material reads vertex colour as albedo), one draw.
 
-Palette: Highdraft mine timber, black iron, rust and flaking petrol hull paint, copper b77843 for the lamp (never brass),
+Palette: Highdraft mine timber, black iron, pale ash and bronze for the hull, copper b77843 for the lamp (never brass),
 bone for the number board. No texture, no light, no mesh from any other source.
 
   prlimit -v12884901888 blender -b --factory-startup --threads 2 --python-exit-code 1 -P \\
@@ -65,14 +66,19 @@ IRON = "2b2724"
 IRON_HI = "3d3732"
 RUST = "8a4e36"
 RUST_DK = "5e3424"
-RUST_LT = "a8603c"
-PAINT = "365754"
-PAINT_DK = "2a4543"
 COPPER = "b77843"
 BONE = "d2c5a5"
 STENCIL = "2b2724"
 HAZARD = "e5a044"
 STONE = "8a7a68"
+ASH_LT = "d8bb8a"
+ASH_DK = "7d5b3c"
+PLANKS = ("c9a674", "b98f5e", "d2b486", "a97f52")
+BRONZE = "b8813f"
+BRONZE_HI = "dca85a"
+MADDER = "b0452e"
+INDIGO = "3f5f86"
+CANVAS = "e6d6b0"
 
 
 def g(x, y, z):
@@ -134,11 +140,26 @@ RIB_HX, RIB_TOP, RIB_HZ = 1.5, 12.0, 25.0
 RIB_FLANGE = 0.8
 RIB_INSET = 0.1
 RIB_BAY = 5.0
-RIB_STIFF = 0.4
+HULL_COURSES = 8
+HULL_PATCHES = ((-17.4, 3.2, 3.0, 2.3), (-8.1, 6.6, 2.2, 3.0), (2.6, 2.1, 3.4, 1.9), (12.3, 5.6, 2.6, 2.6), (21.6, 3.0, 2.0, 3.2))
 
 
 def rib_ground(z):
     return 0.024 + 0.0166 * z
+
+
+def lapped(part, z0, z1, y0, y1, color):
+    """One plank of a lapped hull through the whole width: its low edge stands at the box face, its high edge tucks in."""
+    lo, hi = RIB_HX, RIB_HX - RIB_INSET
+    solid(part, [(-lo, y0, z0), (lo, y0, z0), (lo, y0, z1), (-lo, y0, z1),
+                 (-hi, y1, z0), (hi, y1, z0), (hi, y1, z1), (-hi, y1, z1)], color)
+
+
+def on_sides(part, z0, z1, y0, y1, proud, color):
+    """The same flat piece on both long faces, reaching `proud` past the box face."""
+    for side in (-1, 1):
+        x0, x1 = sorted((side * (RIB_HX - RIB_INSET - 0.02), side * (RIB_HX + proud)))
+        block(part, (x0, y0, z0), (x1, y1, z1), color)
 
 
 def keel_rib(root, rng):
@@ -147,42 +168,35 @@ def keel_rib(root, rng):
     for k in range(n):
         z0, z1 = -RIB_HZ + k * RIB_BAY, -RIB_HZ + (k + 1) * RIB_BAY
         foot = min(rib_ground(z0), rib_ground(z1), 0.0) - 0.15
-        block(rib, (-RIB_HX, foot, z0), (RIB_HX, RIB_FLANGE, z1), shade(RUST_DK, rng))
-        za, zb = z0 + RIB_STIFF / 2, z1 - RIB_STIFF / 2
-        paint = PAINT if rng.random() < 0.55 else RUST
-        block(rib, (-RIB_HX + RIB_INSET, RIB_FLANGE, za), (RIB_HX - RIB_INSET, RIB_TOP - RIB_FLANGE, zb), shade(paint, rng))
-        h = rng.uniform(1.6, 3.4)
-        block(rib, (-RIB_HX + RIB_INSET - 0.01, RIB_FLANGE, za + 0.3), (RIB_HX - RIB_INSET + 0.01, RIB_FLANGE + h, zb - 0.3),
-              shade(RUST_LT if paint == PAINT else RUST_DK, rng))
-    block(rib, (-RIB_HX, RIB_TOP - RIB_FLANGE, -RIB_HZ), (RIB_HX, RIB_TOP, RIB_HZ), shade(RUST, rng, 0.03))
+        block(rib, (-RIB_HX, foot, z0), (RIB_HX, RIB_FLANGE, z1), shade(ASH_DK, rng))
+    # Lapped planks, five to ten metres long, no two butts above each other.
+    high = (RIB_TOP - 2 * RIB_FLANGE) / HULL_COURSES
+    for c in range(HULL_COURSES):
+        y = RIB_FLANGE + c * high
+        z = -RIB_HZ
+        while z < RIB_HZ - 0.01:
+            step = rng.choice((5.0, 7.5, 10.0)) if z > -RIB_HZ else (4.0, 7.0, 5.5)[c % 3]
+            end = RIB_HZ if RIB_HZ - z - step < 3.0 else z + step
+            tone = PLANKS[rng.randrange(len(PLANKS))]
+            lapped(rib, z, end - (0.03 if end < RIB_HZ else 0.0), y, y + high - 0.02, shade(tone, rng, 0.09))
+            z = end
+    block(rib, (-RIB_HX, RIB_TOP - RIB_FLANGE, -RIB_HZ), (RIB_HX, RIB_TOP, RIB_HZ), shade(ASH_LT, rng, 0.03))
     for k in range(n + 1):
-        z = -RIB_HZ + k * RIB_BAY
-        z0, z1 = max(-RIB_HZ, z - RIB_STIFF / 2), min(RIB_HZ, z + RIB_STIFF / 2)
-        block(rib, (-RIB_HX, RIB_FLANGE, z0), (RIB_HX, RIB_TOP - RIB_FLANGE, z1), shade(RUST_DK if k % 2 else RUST, rng))
-        # Structural steel corner gusset knees tying each vertical stiffener into top and bottom flanges
-        for dir_z in (-1, 1):
-            gz0, gz1 = sorted((z + dir_z * (RIB_STIFF / 2), z + dir_z * (RIB_STIFF / 2 + 0.72)))
-            if gz0 >= -RIB_HZ + 0.05 and gz1 <= RIB_HZ - 0.05:
-                block(rib, (-RIB_HX + 0.03, RIB_FLANGE, gz0), (RIB_HX - 0.03, RIB_FLANGE + 0.65, gz1), shade(IRON_HI, rng))
-                block(rib, (-RIB_HX + 0.03, RIB_TOP - RIB_FLANGE - 0.65, gz0), (RIB_HX - 0.03, RIB_TOP - RIB_FLANGE, gz1), shade(IRON_HI, rng))
-    # Bolted steel chord splice plates along the top flange for crisp silhouette contrast
-    for k in range(n):
-        zm = -RIB_HZ + (k + 0.5) * RIB_BAY
-        block(rib, (-RIB_HX + 0.02, RIB_TOP - RIB_FLANGE - 0.02, zm - 0.45), (RIB_HX - 0.02, RIB_TOP, zm + 0.45), shade(IRON, rng))
+        z = max(-RIB_HZ + 0.42, min(RIB_HZ - 0.42, -RIB_HZ + k * RIB_BAY))
+        on_sides(rib, z - 0.3, z + 0.3, RIB_FLANGE, RIB_TOP - RIB_FLANGE, 0.0, shade(ASH_DK, rng))
+        for y in (RIB_FLANGE - 0.35, RIB_TOP - RIB_FLANGE - 0.45):
+            on_sides(rib, z - 0.42, z + 0.42, y, y + 0.8, 0.03, shade(BRONZE, rng))
+        block(rib, (-RIB_HX + 0.02, RIB_TOP - 0.06, z - 0.42), (RIB_HX - 0.02, RIB_TOP, z + 0.42), shade(BRONZE, rng))
+    # Canvas sewn over old damage, in the colours of the decks.
+    for k, (z, y, w, h) in enumerate(HULL_PATCHES):
+        on_sides(rib, z - w / 2, z + w / 2, y, y + h, 0.02, shade((MADDER, CANVAS, INDIGO)[k % 3], rng))
+        on_sides(rib, z - w / 2 + 0.12, z + w / 2 - 0.12, y + 0.12, y + h - 0.12, 0.035, shade((MADDER, CANVAS, INDIGO)[k % 3], rng, 0.1))
     with rib.region(bevel=0):
-        for side in (-1, 1):
-            x0, x1 = sorted((side * RIB_HX, side * (RIB_HX + 0.04)))
-            z = -RIB_HZ + 0.75
-            while z < RIB_HZ - 0.5:
-                y = RIB_TOP - 0.25
-                block(rib, (x0, y - 0.06, z - 0.06), (x1, y + 0.06, z + 0.06), IRON_HI)
-                z += 1.5
-            for k in range(n + 1):
-                z = max(-RIB_HZ + 0.12, min(RIB_HZ - 0.12, -RIB_HZ + k * RIB_BAY))
-                y = RIB_FLANGE + 1.2
-                while y < RIB_TOP - RIB_FLANGE - 0.5:
-                    block(rib, (x0, y - 0.06, z - 0.06), (x1, y + 0.06, z + 0.06), IRON_HI)
-                    y += 2.4
+        for k in range(n + 1):
+            z = max(-RIB_HZ + 0.42, min(RIB_HZ - 0.42, -RIB_HZ + k * RIB_BAY))
+            for c in range(HULL_COURSES):
+                y = RIB_FLANGE + (c + 0.28) * high
+                on_sides(rib, z - 0.07, z + 0.07, y, y + 0.14, 0.04, BRONZE_HI)
     rib.to_object(parent=root)
 
 

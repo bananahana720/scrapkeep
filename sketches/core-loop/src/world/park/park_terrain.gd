@@ -13,6 +13,8 @@ const PylonBite := preload("res://src/world/pylon_bite.gd")
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ThreadGuard := preload("res://src/core/thread_guard.gd")
+const Rubble := preload("res://src/world/park/rubble.gd")
+const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const GROUND_FLOOR_ID := 0
 const GROUND_STRATA_ID := 1
 const GROUND_FLOOR_METRES := 5.0
@@ -105,6 +107,7 @@ var _sunk := []
 var _surface_slots := PackedByteArray()
 var _deck: Dictionary
 var _regions: Array = []
+var _skin: CliffSkin
 var _collision_tiles: Array[CollisionTile] = []
 # Loading, surface building and Jolt preparation can all be interrupted by a stage switch.
 class BuildCancel extends RefCounted:
@@ -126,6 +129,7 @@ class BuildCancel extends RefCounted:
 # Worker-safe snapshot of build data: avoids capturing `self` (Node3D) in WorkerThreadPool tasks.
 class BuildState extends RefCounted:
 	var map_id := ""
+	var surface: RefCounted
 	var baked := false
 	var map: RefCounted
 	var berm_rows: Dictionary = {}
@@ -198,6 +202,14 @@ static func bite_multiplier(slot_mult: Color, n_y: float, w: float) -> Color:
 			clampf(lerpf(slot_mult.g, tint.g / d.g, w), 0.0, 1.0),
 			clampf(lerpf(slot_mult.b, tint.b / d.b, w), 0.0, 1.0),
 			float(COLOR_ALPHA_BYTE) / 255.0)
+
+
+static func overlay_material(finish: String) -> ShaderMaterial:
+	if finish != "tailings":
+		return Palette.ground_material()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/park/tailings.gdshader")
+	return mat
 
 
 static func board_multiplier(material: Vector3, ground: Vector3) -> Color:
@@ -326,7 +338,7 @@ static func build_region_maps(id: String, map: RefCounted) -> Dictionary:
 
 
 func is_ready() -> bool:
-	return phase == Phase.READY
+	return phase == Phase.READY and (_skin == null or _skin.is_ready())
 
 
 static func make_render(parent: Node, label: String, id := "", ahead := "") -> Node3D:
@@ -337,6 +349,8 @@ static func make_render(parent: Node, label: String, id := "", ahead := "") -> N
 	node.visible = false
 	var material: Object = ClassDB.instantiate("Terrain3DMaterial")
 	material.auto_shader = true
+	# No endless flat plane past the last region. Real land stands there (far_land.gd).
+	material.world_background = 0
 	# Terrain3D rewrites its live shader even for a disabled override.
 	# Attach the next floor's shader before the slot has any pipelines.
 	if not ahead.is_empty() and not _generated_shader_code.is_empty():
@@ -361,10 +375,10 @@ static func make_render(parent: Node, label: String, id := "", ahead := "") -> N
 
 
 const FLOOR_PATCHES := ParkDefs.FLOOR_PATCHES
-const SCARP := preload("res://assets/park/spillway_scarp.gdshaderinc")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const PATCH_NOISE_PX := 256
+const WORLD_PAINT := "res://assets/shaders/world_surface.gdshaderinc"
 static var _patch_noise: Texture2D
 static var _generated_shader_code := ""
 static var _override_shaders: Dictionary = {}
@@ -418,7 +432,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	var slickrock := bool(row.get("slickrock", false))
 	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
 	if banks != null:
-		var shader := _override_shader(material, slickrock, banks, true)
+		var shader := _override_shader(material, banks, true)
 		if material.shader_override != shader:
 			material.shader_override = shader
 		if not material.shader_override_enabled:
@@ -431,12 +445,12 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	elif material.shader_override_enabled:
 		material.shader_override_enabled = false
 	material.set_shader_param("noise_texture", EROSION_TILE if banks != null else patch_noise())
+	material.set_shader_param("cliff_mask", CliffSkin.mask(id) if banks != null and CliffSkin.has_bake(id) else null)
 
 
-static func _override_shader(material: Object, slickrock: bool, banks: ShaderInclude, keep_enabled: bool) -> Shader:
-	var key := [slickrock, banks]
-	if _override_shaders.has(key):
-		return _override_shaders[key]
+static func _override_shader(material: Object, banks: ShaderInclude, keep_enabled: bool) -> Shader:
+	if _override_shaders.has(banks):
+		return _override_shaders[banks]
 	var shader: Shader
 	if _generated_shader_code.is_empty():
 		var was_enabled: bool = material.shader_override_enabled
@@ -454,9 +468,11 @@ static func _override_shader(material: Object, slickrock: bool, banks: ShaderInc
 	# A concave bank can rise between a legal lens position and the pod,
 	# especially when looking up from below. Cut only rays through the
 	# sphere, only before the closest approach. Keep its floor and shadow.
-	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\n")
+	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nuniform sampler2D cliff_mask : filter_linear, repeat_disable, hint_default_black;\n")
 	var fragment := code.find("{", code.find("void fragment()"))
 	code = code.insert(fragment + 1, """
+	// Steep rock is drawn by cliff_skin.gd, see CliffShape.Ground.mask().
+	if (texture(cliff_mask, (v_vertex.xz + 801.0) / 1602.0).r * 255.0 > 220.0) { discard; }
 	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
 		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
 		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
@@ -467,14 +483,13 @@ static func _override_shader(material: Object, slickrock: bool, banks: ShaderInc
 		}
 	}
 """)
-	if slickrock:
-		var vertex := code.find("void vertex()")
-		code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)
-		code = code.insert(vertex, "varying float v_scarp;\n")
+	# A park with a stone of its own brings its functions in a second include, named on the first line.
+	var paint := WORLD_PAINT if not banks.code.begins_with("// Paint: ") else banks.code.get_slice("\n", 0).trim_prefix("// Paint: ")
+	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % paint)
 	shader.code = code.insert(code.rfind("}"), banks.code)
 	shader.set_meta(&"generated", _generated_shader_code)
 	shader.set_meta(&"banks", banks)
-	_override_shaders[key] = shader
+	_override_shaders[banks] = shader
 	return shader
 
 
@@ -501,7 +516,7 @@ static func _prime_override(material: Object, row: Dictionary) -> void:
 	var slickrock := bool(row.get("slickrock", false))
 	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
 	if banks != null:
-		var shader := _override_shader(material, slickrock, banks, false)
+		var shader := _override_shader(material, banks, false)
 		if material.shader_override != shader:
 			material.shader_override = shader
 
@@ -543,6 +558,11 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 			RenderingServer.frame_pre_draw.connect(_align_on_cut)
 	baked = has_bake(id)
 	name = "Ground"
+	if terrain3d != null and CliffSkin.has_bake(id):
+		hang_rock(id, threaded)
+		var stones := Rubble.new()
+		add_child(stones)
+		stones.start(id, threaded)
 	_regions.resize(REGION_COUNT)
 	_collision_tiles.resize(COLLISION_PIECES)
 	_build = _make_build_state()
@@ -561,6 +581,8 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 func _make_build_state() -> BuildState:
 	var state := BuildState.new()
 	state.map_id = map_id
+	if terrain3d != null:
+		state.surface = MaterialSlots.row("ground").park_surface.new()
 	state.baked = baked
 	state.map = _map
 	state.berm_rows = berm_rows
@@ -574,7 +596,12 @@ func _make_build_state() -> BuildState:
 
 
 func _adopt_load(state: BuildState) -> void:
+	if state.surface != null:
+		terrain3d.visibility_changed.connect(_show_surface)
+		_show_surface()
 	heights = state.heights
+	if _skin != null:
+		_skin.set_solid(heights)
 	holes = state.holes
 	under = state.under
 	bite_masked = state.bite_masked
@@ -585,6 +612,11 @@ func _adopt_load(state: BuildState) -> void:
 	_sunk = state.sunk
 	_surface_slots = state.surface_slots
 	_deck = state.deck
+
+
+func _show_surface() -> void:
+	if terrain3d.is_visible_in_tree():
+		_build.surface.activate()
 
 
 func _adopt_build(state: BuildState) -> void:
@@ -599,9 +631,18 @@ func _start_build(tasks: int) -> void:
 	_group = WorkerThreadPool.add_group_task(_build_piece_state.bind(_build), PIECES, workers, tasks < 0, "park_terrain build %s" % map_id)
 
 
+func hang_rock(map_id: String, threaded: bool) -> CliffSkin:
+	_skin = CliffSkin.new()
+	add_child(_skin)
+	_skin.start(map_id, threaded)
+	return _skin
+
+
 func finish() -> void:
 	while phase != Phase.IDLE and phase != Phase.READY:
 		_pump(true)
+	if _skin != null:
+		_skin.finish()
 
 
 func _ready() -> void:
@@ -630,6 +671,8 @@ func _align_on_cut() -> void:
 
 
 func stop_build() -> void:
+	if is_instance_valid(terrain3d) and terrain3d.visibility_changed.is_connected(_show_surface):
+		terrain3d.visibility_changed.disconnect(_show_surface)
 	if RenderingServer.frame_pre_draw.is_connected(_align_on_cut):
 		RenderingServer.frame_pre_draw.disconnect(_align_on_cut)
 	_cancel.stop()
@@ -640,6 +683,8 @@ func stop_build() -> void:
 	if _group != -1:
 		WorkerThreadPool.wait_for_group_task_completion(_group)
 		_group = -1
+	if _build != null and _build.surface != null:
+		_build.surface.release()
 	_end_shape_build()
 	for holder_group in _holders:
 		if holder_group is Array:
@@ -731,6 +776,9 @@ func _load() -> void:
 static func _load_state(state: BuildState) -> void:
 	if state.cancel.is_stopped():
 		return
+	if state.surface != null:
+		var rows: Array = state.map.park.get("park_rows", []) if state.map != null and "park" in state.map else []
+		state.surface.load_park(state.map_id, rows)
 	var dir := bake_dir(state.map_id)
 	if state.baked:
 		state.heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
@@ -825,14 +873,17 @@ static func _load_tints_state(state: BuildState, path: String) -> void:
 		return
 	if state.map != null and "park" in state.map:
 		var patch: Dictionary = FLOOR_PATCHES.get(state.map_id, {})
-		var wear := paint_wear(state.tints, state.map.park.get("wear_rows", []) + patch.get("aprons", []), state.cancel)
-		if state.draw_regions and patch.get("ground", {}).get("deck_lanes", false):
+		var ground_cfg: Dictionary = patch.get("ground", {})
+		var wear := paint_wear(state.tints, state.map.park.get("wear_rows", []) + patch.get("aprons", []), state.cancel, bool(ground_cfg.get("cloth_load", false)))
+		if bool(ground_cfg.get("cloth_load", false)):
+			paint_cloth_load(state.tints, state.map.park.get("park_rows", []), state.cancel)
+		if state.draw_regions and ground_cfg.get("deck_lanes", false):
 			state.deck = wear
 		for row: Dictionary in state.map.park.get("sunk_rows", []):
 			state.sunk.append([Rect2i(int(row.rect[0]), int(row.rect[1]), int(row.rect[2]) + 1, int(row.rect[3]) + 1), row.drop_m])
 
 
-static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null) -> Dictionary:
+static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null, brighten := false) -> Dictionary:
 	var origin := Vector2i.ONE * (int(HALF) + FEATHER_MARGIN)
 	var size := tints.get_size()
 	var strength := {}
@@ -881,8 +932,55 @@ static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null) ->
 			return {}
 		count += 1
 		var amount := float(strength[pixel]) * WEAR_DARKEN
-		tints.set_pixelv(pixel, tints.get_pixelv(pixel).darkened(amount))
+		var old_c := tints.get_pixelv(pixel)
+		tints.set_pixelv(pixel, old_c.lerp(Color(1.0, 0.96, 0.88), float(strength[pixel]) * 0.45) if brighten else old_c.darkened(amount))
 	return strength
+
+
+# Darker sagging pools along canopy sides and subtle seams along the pull (zero extra draw calls).
+static func paint_cloth_load(tints: Image, rows: Array, cancel: BuildCancel = null) -> void:
+	var origin := Vector2i.ONE * (int(HALF) + FEATHER_MARGIN)
+	var size := tints.get_size()
+	var pool_tint := Color(0.30, 0.33, 0.46)
+	var seam_tint := Color(0.36, 0.31, 0.27)
+	for row: Dictionary in rows:
+		if String(row.get("stamp", "")) != "canopy":
+			continue
+		var sz: Array = row.get("size", [0.0, 0.0, 0.0])
+		if sz.size() < 3 or float(sz[0]) < 160.0:
+			continue
+		var f := ParkStamps.frame(row)
+		var box := ParkStamps.bounds(f)
+		var half_w := maxf(float(sz[2]) * 0.5, 1.0)
+		var x0 := maxi(0, int(floor(float(box[0]))) + origin.x)
+		var x1 := mini(size.x - 1, int(ceil(float(box[2]))) + origin.x)
+		var z0 := maxi(0, int(floor(float(box[1]))) + origin.y)
+		var z1 := mini(size.y - 1, int(ceil(float(box[3]))) + origin.y)
+		for z in range(z0, z1 + 1):
+			if (z & 15) == 0 and cancel != null and cancel.is_stopped():
+				return
+			var wz := float(z - origin.y)
+			for x in range(x0, x1 + 1):
+				var wx := float(x - origin.x)
+				var loc := ParkStamps.local(f, wx, wz)
+				if absf(loc.x) > 0.5 or absf(loc.y) > 0.5:
+					continue
+				var across_m := loc.y * float(sz[2])
+				var t_side := clampf(absf(across_m) / half_w, 0.0, 1.0)
+				# Bright center lane; darker indigo-slate sagging pools toward the edges.
+				var pool := smoothstep(0.14, 0.92, t_side)
+				pool = pool * pool * 0.34
+				# Subtle tension seams running along the pull every 16 m across width.
+				var seam_d := absf(fposmod(across_m + 8.0, 16.0) - 8.0)
+				var seam := (1.0 - smoothstep(0.0, 0.9, seam_d)) * 0.14
+				if pool <= 0.001 and seam <= 0.001:
+					continue
+				var c := tints.get_pixel(x, z)
+				if pool > 0.001:
+					c = c.lerp(pool_tint, pool)
+				if seam > 0.001:
+					c = c.lerp(seam_tint, seam)
+				tints.set_pixel(x, z, c)
 
 
 static func _normal_y_state(heights_buf: PackedFloat32Array, i: int, j: int) -> float:

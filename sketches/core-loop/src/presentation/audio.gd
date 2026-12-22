@@ -2487,7 +2487,9 @@ func _ace_named(id: String, at: int, boss := false, won := true, start := _START
 	var band_bar := _band_bar()
 	_select_ace_manifest(manifest)
 	if ace_ready():
-		if keep and not boss:
+		# A queued menu carries the gains it was scheduled with. Rebuild it
+		# if leaving play cleared the readings that shaped those gains.
+		if keep and not boss and ace.parameters == engine.parameter_committed_values:
 			return {}
 		_ace_flight = false
 		_handover_at = -1
@@ -3636,6 +3638,8 @@ func wire_optional() -> void:
 		play_at("world_fact", at, lerpf(-9.0, 4.0, clampf(speed / 35.0, 0.0, 1.0)), 1.0, "SFX", "fleet_anvil", 2))
 	_listen_optional(events, "world_fact", func(kind: String, at: Vector3):
 		var row := EventKinds.world_row(kind)
+		if kind in ["lightning_mark_landed", "crust_crack_landed"]:
+			_duck(0.48, 0.55)
 		if kind == "kindness_offered" and not row.is_empty():
 			_play_kindness_chime(row)
 		elif not row.is_empty():
