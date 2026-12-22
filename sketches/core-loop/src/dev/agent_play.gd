@@ -59,6 +59,7 @@ func _receive() -> bool:
 	var response := {"ready": true, "pid": OS.get_process_id()}
 	if _debug and get_parent().player != null:
 		response["ball"] = str(get_parent().player.shown_position())
+		response["near"] = _near()
 	SafeStore.write_atomic(_reply, JSON.stringify(response))
 	var dir := inbox.path_join("in")
 	while true:
@@ -78,6 +79,19 @@ func _receive() -> bool:
 			return true
 		OS.delay_msec(15)
 	return false
+
+
+# Which way the ball rolls and looks, and the eight nearest machines, so a script can steer at them.
+func _near() -> Dictionary:
+	var game := get_parent()
+	var ball: Vector3 = game.player.shown_position()
+	var speed: Vector3 = game.player.planar_velocity()
+	var aim: Vector3 = game.ctx.aim_forward()
+	var machines := []
+	for enemy in game.combat.nearest_enemies(ball, 120.0, 8):
+		var at: Vector3 = enemy.global_position
+		machines.append({"kind": enemy.get("kind"), "at": [at.x, at.y, at.z]})
+	return {"at": [ball.x, ball.y, ball.z], "speed": [speed.x, speed.z], "aim": [aim.x, aim.z], "machines": machines}
 
 
 func _keys(keys: Array) -> void:
