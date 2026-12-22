@@ -17,6 +17,10 @@ const RUN := 14.0
 class Hand:
 	var at := Vector3.ZERO
 	var state := {"velocity": Vector3.ZERO}
+	var pull := Vector3.ZERO
+
+	func add_external_accel(more: Vector3) -> void:
+		pull += more
 
 	func ball_position() -> Vector3:
 		return at
@@ -73,6 +77,15 @@ func _initialize() -> void:
 			_lean(hand, climb)
 			climb.step(tick)
 		t.check("%d Hz: a glowing push is three turns and spends the glow" % rate, climb.turns_left == 2 and climb.glow.value == 0.0, "%d left" % climb.turns_left)
+		hand.at = climb.centre() - climb.way() * 20.0
+		hand.pull = Vector3.ZERO
+		climb.step(tick)
+		t.check("%d Hz: rolling, it takes the ball behind it along" % rate, climb.state == GreatClimb.ROLLING and hand.pull.dot(climb.way()) > 1.0, str(hand.pull))
+		climb.reset(5)
+		hand.at = climb.centre() - climb.way() * 20.0
+		hand.pull = Vector3.ZERO
+		climb.step(tick)
+		t.check("%d Hz: lying still, it does not" % rate, hand.pull == Vector3.ZERO)
 		climb.free()
 	quit(t.verdict())
 

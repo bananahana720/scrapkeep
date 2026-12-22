@@ -126,19 +126,22 @@ func _step_ball(delta: float) -> void:
 		struck.emit(way * now.speed * 0.6 + side * THROW_SIDE + Vector3.UP * THROW_UP)
 		return
 	var behind := -off.dot(way)
-	if behind < WAKE_NEAR or behind > WAKE_FAR:
-		return
 	# The air follows the way the ball has rolled, round the bends.
 	var then := path.where(maxf(0.0, clock - behind / maxf(now.speed, 1.0)))
-	var here: Vector3 = to_global(then.at)
-	var along: Vector3 = global_basis * then.way
-	var beside: Vector3 = ball.ball_position() - here
+	var pull := wake(global_basis * then.way, now.speed, velocity, behind, ball.ball_position() - to_global(then.at))
+	in_wake = pull.is_finite()
+	if in_wake:
+		ball.add_external_accel(pull)
+
+
+# How the air beside and behind a rolling ball of this size pulls a small one, INF where there is none. `along` is the way
+# at that spot, `behind` how far back it is, `beside` how far off the way.
+static func wake(along: Vector3, speed: float, velocity: Vector3, behind: float, beside: Vector3) -> Vector3:
 	beside -= along * beside.dot(along)
 	var out := Vector3(beside.x, 0.0, beside.z)
-	if out.length() > WAKE_WIDE or beside.y > RADIUS * 2.0:
-		return
-	in_wake = true
-	var pull := along * clampf((now.speed - velocity.dot(along)) * WAKE_GRIP, 0.0, WAKE_MOST)
+	if behind < WAKE_NEAR or behind > WAKE_FAR or out.length() > WAKE_WIDE or beside.y > RADIUS * 2.0:
+		return Vector3.INF
+	var pull := along * clampf((speed - velocity.dot(along)) * WAKE_GRIP, 0.0, WAKE_MOST)
 	if behind > WAKE_CLOSE_FROM:
 		pull -= (out * WAKE_CLOSE).limit_length(WAKE_CLOSE_MOST)
-	ball.add_external_accel(pull)
+	return pull

@@ -3,6 +3,7 @@ extends Node3D
 # is stuck. It rocks there: the first knock is the flat side coming down, the second is the ball tipping onto the edge of
 # it. For one second it stands on that edge and weighs nothing. Whoever is behind it in that second sends it on a turn,
 # and whoever comes glowing sends it on three. At any other time a push grinds it a little way on: no push does nothing.
+# While it rolls, the air behind it takes the pusher along, as on the round.
 # It waits on and on, it never rolls back, and it never takes the player's ball.
 
 const GreatPath := preload("res://src/world/great_path.gd")
@@ -135,6 +136,7 @@ func step(delta: float) -> void:
 			_step_stuck(delta)
 		ROLLING:
 			_step_roll(delta)
+			_step_wake()
 	_place()
 	_step_mate(delta)
 
@@ -242,6 +244,17 @@ func _step_roll(delta: float) -> void:
 	if not _short and fposmod(now, TAU) >= GreatBall.FLAT_HALF:
 		_short = true
 		knocked.emit("short", centre())
+
+
+func _step_wake() -> void:
+	var on := way()
+	var off: Vector3 = to_local(ball.ball_position()) - centre()
+	var behind := -off.dot(on)
+	var speed := sqrt(lerpf(_speed * _speed, TURN_END * TURN_END, _into()))
+	var then := _path.along(maxf(0.0, gone - behind))
+	var pull := GreatBall.wake(global_basis * then.way, speed, ball.state.velocity, behind, ball.ball_position() - to_global(then.at))
+	if pull.is_finite():
+		ball.add_external_accel(pull)
 
 
 func _rest() -> void:
