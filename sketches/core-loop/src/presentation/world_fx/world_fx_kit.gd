@@ -14,7 +14,7 @@ render_mode unshaded, cull_disabled, %s;
 uniform int shape = 0;
 // 0 camera billboard, 1 axis billboard along the particle's Y (its velocity), 2 none, 3 flat
 uniform int facing = 0;
-// 0 tiny ambient midges, 1 spillway water/foam, 2 powerhouse/camp steam/smoke, 3 molten ember/sparks/relay, 4 highdraft wind/sky, 5 dig volcanic smoke/grit, 6 ochre dust squall, 7 gentle falls mist, 8 distant atmospheric camera haze, 9 water thrown up, in the colour its row names
+// 0 tiny ambient midges, 1 a ripple on water, 2 powerhouse/camp steam/smoke, 3 molten ember/sparks/relay, 4 highdraft wind/sky, 5 dig volcanic smoke/grit, 6 ochre dust squall, 7 gentle falls mist, 8 distant atmospheric camera haze, 9 water thrown up, in the colour its row names
 uniform int style = 0;
 uniform float ink = 0.0;
 uniform vec3 ink_colour : source_color = vec3(0.07, 0.07, 0.08);
@@ -250,7 +250,22 @@ void fragment() {
 	} else if (shape == 3) {
 		// Foam rings on water, or serrated shockwave and relay rings.
 		float ang = atan(p.y, p.x) / 6.283185 + 0.5;
-		if (style == 9) {
+		if (style == 1) {
+			// A ripple on water, never a drawn hoop: short uneven arcs from the first
+			// frame, which shorten and thin away as they spread.
+			float turn = atan(p.y, p.x);
+			float seed = v_seed * 6.283185;
+			float age = clamp(v_life, 0.0, 1.0);
+			float wobble = 0.045 * sin(3.0 * turn + seed) + 0.025 * sin(7.0 * turn - 2.0 * seed);
+			float foam = texture(wind_mask, vec2(ang * 2.0 + v_seed * 0.7, r * 1.4 + v_life * 0.3)).g;
+			float crest = abs(r - 0.78 - wobble);
+			float aa = max(fwidth(crest), 0.01);
+			float line = 1.0 - smoothstep(mix(0.055, 0.015, age), mix(0.055, 0.015, age) + aa * 1.5, crest);
+			float arcs = 0.5 + 0.34 * sin(3.0 * turn + 1.7 * seed) + 0.16 * sin(5.0 * turn - seed);
+			float open = 0.34 + 0.44 * age;
+			a = line * smoothstep(open, open + 0.22, arcs + 0.5 * (foam - 0.5)) * (1.0 - smoothstep(0.15, 1.0, age));
+			col = mix(vec3(0.36, 0.63, 0.61), vec3(0.89, 0.91, 0.83), 0.35 + 0.65 * foam);
+		} else if (style == 9) {
 			float web = texture(water_foam, p * 0.22 + vec2(v_seed * 7.1, v_seed * 3.7)).r;
 			float field = (1.0 - smoothstep(0.03, 0.26, abs(r - 0.72))) * (0.35 + web);
 			float aa = max(fwidth(field), 0.03);
@@ -348,6 +363,8 @@ static func style_of(id: String) -> int:
 		return 5
 	if id.begins_with("spill_powerhouse") or id.begins_with("lm_penstock") or id in ["lm_island_dust_trail", "mod_hidden_haze"]:
 		return 2
+	if id in ["spill_ripples", "spill_splash_ring", "spill_wake_foam"]:
+		return 1
 	if id.begins_with("spill_") or id.begins_with("lm_dam"):
 		return 9
 	if id.begins_with("relay_") or id in ["dig_lamp_specks", "dig_drill_sparks", "lm_headframe_beam_dust",

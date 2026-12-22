@@ -352,7 +352,6 @@ const SETS := {
 	"landmark_headframe": ["lm_headframe_beam_dust", "lm_headframe_sheave_sparks"],
 	"landmark_sinkhole": ["lm_sinkhole_vortex", "lm_sinkhole_grit"],
 	"landmark_sky_island": ["lm_island_shed", "lm_island_dust_trail", "lm_island_tether_sparks"],
-	"landmark_spire": ["lm_spire_ribbons"],
 	"relay": ["relay_charge_motes", "relay_charge_column"],
 	"secret": ["secret_glint"],
 	"camp": ["camp_fire_embers"],

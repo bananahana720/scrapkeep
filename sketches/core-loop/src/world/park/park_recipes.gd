@@ -537,7 +537,8 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 	if row.has("edge_kit"):
 		var line := _node(row, parent, ground)
 		var terminal := IndustrialKit.new().line(line, row, ground)
-		for scene: Node in _load(GLB_DIR + recipe + ".glb"):
+		var term_dir := "res://assets/models/world_three/" if recipe.begins_with("hd_") else GLB_DIR
+		for scene: Node in _load(term_dir + recipe + ".glb"):
 			for view in _views(scene, line, null, terminal):
 				_range(view, 0, 260, 22)
 			scene.free()
@@ -1854,6 +1855,8 @@ static func _anchor_mesh(path: String) -> Array:
 		var slot := String(original.resource_name) if original != null else ""
 		if RecipeProps.is_slot_role(slot):
 			out[1] = RecipeProps.slot_material(slot, String(source.name))
+		else:
+			out[1] = RecipeProps.WorldSurface.post_rock(original)
 		break
 	scene.free()
 	_anchor_meshes[path] = out

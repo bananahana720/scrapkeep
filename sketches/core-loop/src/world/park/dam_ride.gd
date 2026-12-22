@@ -177,7 +177,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 			_push_toward(player, Vector3(-pos.x, 0.0, -pos.z - 20.0), v)
 		return false
 	_collecting = false
-	_carrying = wet or _entered or pos.z >= 0.0
+	_carrying = _entered or pos.z >= 0.0
 	if wet and not _entered:
 		spill = maxf(spill, v.z)
 	if not _entered and pos.z >= 0.0:
