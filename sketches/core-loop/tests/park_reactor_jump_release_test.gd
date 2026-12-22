@@ -1,55 +1,65 @@
-# smoke: solo timeout=90s
+# smoke: solo fixed-fps=90 timeout=180s
 extends SceneTree
-const SheetTest = preload("res://tests/park_reactor_sheet_test.gd")
-const Reactor = preload("res://src/combat/warden_reactor.gd")
-const Tuning = preload("res://src/movement/tuning.gd")
-const Game = preload("res://src/game.gd")
-const Intent = preload("res://src/movement/intent.gd")
-const T = preload("res://tests/support/t.gd")
-var t = T.new("park_reactor_jump_release_test")
-func _initialize() -> void: _run.call_deferred()
+
+const Game := preload("res://src/game.gd")
+const Count := preload("res://src/combat/dam_count.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
+var t := T.new("park_reactor_jump_release_test")
+var game
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+# The water carries a ball from below and never holds it: a jump leaves it, and above it only gravity rules.
 func _run() -> void:
-	var m = SheetTest.Mount.new()
-	var d = Reactor.new()
-	d.sheet_left = Reactor.SHEET_SECONDS
-	d.sheet_dir = Vector3.FORWARD
-	var jump := Tuning.new().f("jump_speed")
-	for above in [false, true]:
-		m.target.at = m.home + d.sheet_dir * (Reactor.SHEET_TOP - Tuning.RADIUS)
-		var progress := 1.0 - (Reactor.SHEET_TOP - Tuning.RADIUS) / Reactor.SHEET_RUN
-		var profile := Tuning.RADIUS + (m.family_point_at().y - Tuning.RADIUS) * progress * progress
-		m.target.at.y = m.family_point_at().y + Tuning.RADIUS if above else profile + Tuning.RADIUS
-		m.target.rigid.linear_velocity = -d.sheet_dir * Reactor.RIDE_MIN_SPEED + Vector3.UP * jump
-		d._ride(m, 1.0 / Engine.physics_ticks_per_second)
-		t.near("rising jump retained " + ("above core" if above else "above profile below core"), m.target.rigid.linear_velocity.y, jump)
-		t.eq("core height releases ride" if above else "below core remains a ride", d.riding, not above)
-	var along := Reactor.SHEET_RUN - Tuning.RADIUS
-	m.target.at = m.home + d.sheet_dir * along
-	var progress := 1.0 - along / Reactor.SHEET_RUN
-	m.target.at.y = Tuning.RADIUS + (m.family_point_at().y - Tuning.RADIUS) * progress * progress + Reactor.SHEET_DEPTH - Tuning.RADIUS
-	m.target.rigid.linear_velocity = -d.sheet_dir * Reactor.RIDE_MIN_SPEED + Vector3.DOWN * Reactor.RIDE_MIN_SPEED
-	d._ride(m, 1.0 / Engine.physics_ticks_per_second)
-	t.near("gravity owns descent above the ride profile", m.target.rigid.linear_velocity.y, -Reactor.RIDE_MIN_SPEED)
-	m.free()
-	var game = Game.new()
+	for along in [4.0, 17.0, 30.0]:
+		var height := Count.RISE * pow(along / Count.RUN, 2.0)
+		var climb: float = 2.0 * Count.RISE * along / (Count.RUN * Count.RUN) * 24.0
+		var on := Vector3(0, climb, 24.0)
+		t.check("the water holds a ball at %d m" % along, Count.lift(Count.RUN - along, height, on, 26.0).y > 0.0)
+		t.eq("it leaves a jumping ball alone at %d m" % along, Count.lift(Count.RUN - along, height + 0.5, on + Vector3.UP * 13.0, 26.0), Vector3.ZERO)
+	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
 	root.add_child(game)
 	game.ctx.calm = true
 	game.flow.force_warden = true
+	game.player.source = Intent.Scripted.new()
 	game.flow.press_start()
 	game.flow.choose_class(1)
-	game.player.source = Intent.Scripted.new()
-	for i in 40: await physics_frame
-	var w = game.flow.warden
-	var sheet = w.mount_driver
-	sheet.on_pulse(w, false)
-	var at: Vector3 = w.home + Vector3.FORWARD * (Reactor.SHEET_TOP - Tuning.RADIUS)
-	at.y = w.family_point_at().y + Tuning.RADIUS
-	game.player.reset_to(at, Vector3.UP * jump - Vector3.FORWARD * Reactor.RIDE_MIN_SPEED)
-	for i in 2: await physics_frame
-	var start: float = game.player.ball_position().y
-	for i in 10: await physics_frame
-	t.check("ordinary jump arc rises after sheet release", game.player.ball_position().y > start and game.player.body().linear_velocity.y > 0.0, str(game.player.body().linear_velocity))
+	await physics_frame
+	await physics_frame
+	game.player.reset_to(game.ctx.terrain.drop_point(0, 520, 1.05))
+	game.ctx.spawner.strike(game.flow.warden, "ram", 1.0)
+	var plain := await _ride(false)
+	var jumped := await _ride(true)
+	t.check("both balls ride the sheet", plain.rode and jumped.rode)
+	t.check("a jump off the sheet rises clear of the ride", jumped.high >= plain.high + 1.5, str([plain, jumped]))
+	t.check("and keeps its speed", jumped.speed >= plain.speed - 1.0, str([plain, jumped]))
 	game.free()
 	quit(t.verdict())
+
+
+# How high the ball is, half a second after the foot of the ride.
+func _ride(jump: bool) -> Dictionary:
+	var p = game.player
+	var d = game.flow.warden.mount_driver
+	var hz := Engine.physics_ticks_per_second
+	for tick in hz * 12:
+		if d.sheet_live() and d.count.time < Count.COUNT + 0.5:
+			break
+		await physics_frame
+	var foot: Vector3 = d.foot(game.flow.warden)
+	p.reset_to(game.ctx.terrain.drop_point(foot.x, foot.z + 1.0, 1.05), Vector3.BACK * 24.0)
+	var rode := false
+	for tick in hz / 2:
+		if jump and tick == hz / 5:
+			p.source.press["jump_pressed"] = true
+		await physics_frame
+		rode = rode or d.riding
+	var out := {"rode": rode, "high": p.shown_position().y, "speed": p.planar_velocity().length()}
+	p.reset_to(game.ctx.terrain.drop_point(0, 500, 1.05))
+	return out

@@ -8,7 +8,7 @@ extends SceneTree
 # bake.json and graph.bin exist. The grid is 33 by 33 points over -800..800. A point is skipped
 # when it lies outside the play rect, where no player stands, when its 2 m cell is a hole (holes.bin) or roofed: under the footprint of a deck row (y set)
 # whose y is more than ROOF_M above the ground there, the reading tools/park_graph.gd uses for
-# its open flag. From EYE_M above the baked ground a ray runs to sight_top, sampled every
+# its open flag. From EYE_M above the baked ground (over open sky: above the net, `air.net_y`) a ray runs to sight_top, sampled every
 # SAMPLE_M of planar distance against the bilinear ground; a sample where the ground stands above
 # the ray blocks it. share = clear / counted, and the map passes when share >= sight_share.
 #
@@ -171,6 +171,8 @@ static func measure(park: Dictionary, ground: PackedFloat32Array, holes: PackedB
 	var points := int(round(2.0 * HALF_M / GRID_M)) + 1
 	var box: Array = park["play_rect"]
 	var play := Rect2(box[0], box[1], box[2], box[3])
+	# Over open sky nobody is ever lower than the net: the eye rises to it, and no point is left out.
+	var net_y := float(park.get("air", {}).get("net_y", -INF))
 	var r := {"share": 0.0, "counted": 0, "skipped": 0, "holes": 0, "roofed": 0, "clear": 0}
 	for gj in points:
 		for gi in points:
@@ -199,7 +201,7 @@ static func measure(park: Dictionary, ground: PackedFloat32Array, holes: PackedB
 				r["skipped"] += 1
 				continue
 			r["counted"] += 1
-			if clear_ray(ground, Vector3(x, h + EYE_M, z), top):
+			if clear_ray(ground, Vector3(x, maxf(h, net_y) + EYE_M, z), top):
 				r["clear"] += 1
 	if r["counted"] > 0:
 		r["share"] = float(r["clear"]) / float(r["counted"])
