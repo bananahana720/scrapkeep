@@ -41473,6 +41473,17 @@
    "exception_why": "Opt-in device with independently controlled state parts; existing prop class covers one small static mesh. Limits asserted by device_props_asset_test."
   },
   {
+   "id": "boom_log",
+   "path": "res://assets/models/world_one/boom_log.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume chained drift log)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_small_props.py",
+    "note": "6.6 x 1.2 x 1.0 m debarked drift log with iron collars and chain lugs. Origin on ground."
+   }
+  },
+  {
    "id": "camp_chaser",
    "path": "res://assets/models/world_one/camp_chaser.glb",
    "class": "park_large",
@@ -41940,6 +41951,138 @@
    "exception_why": "landmark dam: ceilings 3,000 T / 9,000 V / 3 D in dam_asset_test"
   },
   {
+   "id": "domino_num_1",
+   "path": "res://assets/models/world_one/domino_num_1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 1)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 1 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_2",
+   "path": "res://assets/models/world_one/domino_num_2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 2)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 2 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_3",
+   "path": "res://assets/models/world_one/domino_num_3.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 3)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 3 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_4",
+   "path": "res://assets/models/world_one/domino_num_4.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 4)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 4 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_5",
+   "path": "res://assets/models/world_one/domino_num_5.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 5)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 5 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_6",
+   "path": "res://assets/models/world_one/domino_num_6.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 6)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 6 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_7",
+   "path": "res://assets/models/world_one/domino_num_7.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 7)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 7 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_8",
+   "path": "res://assets/models/world_one/domino_num_8.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 8)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 8 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_9",
+   "path": "res://assets/models/world_one/domino_num_9.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 9)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 9 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_slab",
+   "path": "res://assets/models/world_one/domino_slab.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume concrete domino slab)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "12 x 50 x 4 m poured-lift concrete pier (5 seams, straps, ladder, beam seat, undercut foot). Origin at tipping edge (0,0,0); rotate -90 deg X to fall toward -Z."
+   }
+  },
+  {
+   "id": "domino_slab_fallen",
+   "path": "res://assets/models/world_one/domino_slab_fallen.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume fallen concrete domino slab)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Lying concrete pier (34 + 12 m) with broken top third, bent rebar, and flat driveable road top at y=4.0. Same origin & axis as domino_slab."
+   }
+  },
+  {
+   "id": "domino_wedge",
+   "path": "res://assets/models/world_one/domino_wedge.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino slab 1 wedge)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "3.1 x 4.2 x 4.2 m oak and iron wedge with painted warning pennant and nose strike stripe."
+   }
+  },
+  {
    "path": "res://assets/models/world_one/enemy_bola_thrower.glb",
    "class": "enemy",
    "ships": true,
@@ -42307,6 +42450,28 @@
     "draws": 4
    },
    "exception_why": "A kit of four independently placed parts, one draw each; a field find draws at most three of them. Limits asserted by the recipe and activities_test."
+  },
+  {
+   "id": "head_gate_board",
+   "path": "res://assets/models/world_one/head_gate_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume breakable stop-log board)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/head_gate.py",
+    "note": "3.0 x 5.0 x 0.34 m stop-log board split into Half_L and Half_R child mesh nodes. Origin at center."
+   }
+  },
+  {
+   "id": "head_gate_frame",
+   "path": "res://assets/models/world_one/head_gate_frame.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume head gate frame)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/head_gate.py",
+    "note": "20.4 x 12.3 x 3.4 m timber sluice gate frame with overhead hoists, screw stems, mullions, and spoked iron hand wheel. Origin on floor line."
+   }
   },
   {
    "id": "keeper_flag",
@@ -42991,6 +43156,17 @@
    "exception_why": "Three independently driven parts (mast, blinking lamp, widening pulse ring), one draw each. Limits asserted by the recipe."
   },
   {
+   "id": "rail_run",
+   "path": "res://assets/models/world_one/rail_run.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume breakable walkway handrail)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_small_props.py",
+    "note": "10.0 x 1.25 x 0.36 m timber handrail with iron anchor plates and splice brackets. Origin on ground."
+   }
+  },
+  {
    "id": "relay_mast",
    "path": "res://assets/models/world_one/relay_mast.glb",
    "class": "prop",
@@ -43646,6 +43822,17 @@
    }
   },
   {
+   "id": "siphon_board",
+   "path": "res://assets/models/world_one/siphon_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume leaking siphon stop-board)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_small_props.py",
+    "note": "4.0 x 4.3 x 0.46 m timber plank stop-board with battens, corner straps, and lift lugs. Origin at center."
+   }
+  },
+  {
    "id": "slag_bowl_kit",
    "path": "res://assets/models/world_one/slag_bowl_kit.glb",
    "class": "prop",
@@ -43671,6 +43858,149 @@
    "provenance": {
     "recipe": "tools/blender/stake_shrine_pedestal.py",
     "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
+   "id": "trough_band",
+   "path": "res://assets/models/world_one/trough_band.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume iron barrel band)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_band.py",
+    "note": "Curved iron strap r=7.35 m, 115 deg each side with tensioning lugs and tie bolts. Origin on floor line."
+   }
+  },
+  {
+   "id": "trough_break",
+   "path": "res://assets/models/world_one/trough_break.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume torn trough end)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_break.py",
+    "note": "Torn cross-section matching trough.gd profile: uneven split staves up to 3.75 m, hanging plank, and bent iron band. Origin on floor line pointing +Z."
+   }
+  },
+  {
+   "id": "trough_cradle",
+   "path": "res://assets/models/world_one/trough_cradle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume trestle cradle)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_cradle.py",
+    "note": "20.2 x 11.9 x 1.5 m curved timber saddle hugging outer shell r=7.35 m with cheek posts, cap beam, knee braces, and +X walkway. Origin on floor line, ride -Z."
+   }
+  },
+  {
+   "id": "trough_cradle_detail1",
+   "path": "res://assets/models/world_one/trough_cradle_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume trestle cradle detail overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_cradle.py",
+    "note": "Bolted iron gusset heads and cleat overlay for trough_cradle (culled past 150 m)."
+   }
+  },
+  {
+   "id": "trough_legs_12",
+   "path": "res://assets/models/world_one/trough_legs_12.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 12 m trestle legs)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "12 m tall raking open timber trestle bent (12 m wide top, splay 0.16/m, X-bracing, mudsill). Origin at top centre under trough_cradle."
+   }
+  },
+  {
+   "id": "trough_legs_12_detail1",
+   "path": "res://assets/models/world_one/trough_legs_12_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 12 m trestle leg detail overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "Splice and X-brace bolt heads overlay for trough_legs_12."
+   }
+  },
+  {
+   "id": "trough_legs_24",
+   "path": "res://assets/models/world_one/trough_legs_24.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 24 m trestle legs)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "24 m tall raking open timber trestle bent (12 m wide top, splay 0.16/m, girts every 8 m, X-bracing, mudsill). Origin at top centre."
+   }
+  },
+  {
+   "id": "trough_legs_24_detail1",
+   "path": "res://assets/models/world_one/trough_legs_24_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 24 m trestle leg detail overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "Splice and X-brace bolt heads overlay for trough_legs_24."
+   }
+  },
+  {
+   "id": "trough_legs_48",
+   "path": "res://assets/models/world_one/trough_legs_48.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 48 m trestle legs)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "48 m tall raking open timber trestle bent (12 m wide top, splay 0.16/m, girts every 8 m, X-bracing, mudsill). Origin at top centre."
+   }
+  },
+  {
+   "id": "trough_legs_48_detail1",
+   "path": "res://assets/models/world_one/trough_legs_48_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 48 m trestle leg detail overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "Splice and X-brace bolt heads overlay for trough_legs_48."
+   }
+  },
+  {
+   "id": "trough_wreck_a",
+   "path": "res://assets/models/world_one/trough_wreck_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume canyon wreck A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_wreck.py",
+    "note": "15.6 x 6.2 x 13.3 m crushed trough half-pipe, crossed legs, loose staves, and bent iron strap on canyon floor."
+   }
+  },
+  {
+   "id": "trough_wreck_b",
+   "path": "res://assets/models/world_one/trough_wreck_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume canyon wreck B)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_wreck.py",
+    "note": "16.5 x 3.5 x 14.3 m flattened broken trough slab with collapsed X-braced bay and loose staves."
+   }
+  },
+  {
+   "id": "trough_wreck_c",
+   "path": "res://assets/models/world_one/trough_wreck_c.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume canyon wreck C)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_wreck.py",
+    "note": "16.3 x 5.8 x 12.7 m collapsed cradle ribs, crossed squared legs, and fanned staves on canyon floor."
    }
   },
   {
@@ -45221,6 +45551,50 @@
    }
   },
   {
+   "id": "w1_trough_staves_albedo.png",
+   "path": "res://assets/textures/pbr/w1_trough_staves_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[trough_staves]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_staves_bake.py",
+    "note": "1024x1024 tileable dry silver-weathered redwood trough staves albedo (8 planks per 3.5 m)."
+   }
+  },
+  {
+   "id": "w1_trough_staves_normal.png",
+   "path": "res://assets/textures/pbr/w1_trough_staves_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[trough_staves]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_staves_bake.py",
+    "note": "1024x1024 tileable tangent-space normal map for trough staves."
+   }
+  },
+  {
+   "id": "w1_trough_staves_roughness.png",
+   "path": "res://assets/textures/pbr/w1_trough_staves_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[trough_staves]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_staves_bake.py",
+    "note": "1024x1024 tileable roughness map for trough staves."
+   }
+  },
+  {
+   "id": "w1_trough_staves_wet_albedo.png",
+   "path": "res://assets/textures/pbr/w1_trough_staves_wet_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[trough_staves]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_staves_bake.py",
+    "note": "1024x1024 tileable dark wet redwood trough staves albedo for waterline shader blending."
+   }
+  },
+  {
    "id": "w1_window_glass_albedo.png",
    "path": "res://assets/textures/pbr/w1_window_glass_albedo.png",
    "class": "texture",
@@ -45491,6 +45865,7 @@
   "boom_crane_wreck_a_lod1_tripo",
   "boom_crane_wreck_a_lod2_tripo",
   "boom_crane_wreck_a_tripo",
+  "boom_log",
   "boom_tender_clips",
   "boss_brindle",
   "boss_brindle_scooter",
@@ -45808,6 +46183,18 @@
   "dig_moab_arch",
   "dig_timber_rock_strut",
   "dispatcher_clips",
+  "domino_num_1",
+  "domino_num_2",
+  "domino_num_3",
+  "domino_num_4",
+  "domino_num_5",
+  "domino_num_6",
+  "domino_num_7",
+  "domino_num_8",
+  "domino_num_9",
+  "domino_slab",
+  "domino_slab_fallen",
+  "domino_wedge",
   "dprop_crown_billing_booth_a",
   "dprop_crown_billing_booth_a_lod1",
   "dprop_crown_billing_booth_a_lod2",
@@ -46896,6 +47283,8 @@
   "haulage_bed",
   "haulage_bed_detail1",
   "haulage_bed_detail2",
+  "head_gate_board",
+  "head_gate_frame",
   "highdraft_clouds",
   "highdraft_ferry_cradle",
   "highdraft_w3_balanced_hoodoo",
@@ -47436,6 +47825,7 @@
   "pump_relay",
   "quarry_bellows",
   "radio_cache",
+  "rail_run",
   "ram_prow",
   "ram_prow__escape_rail",
   "ram_prow__escape_vent",
@@ -47523,6 +47913,7 @@
   "shell_tarn_c4",
   "shell_tarn_c5",
   "shell_tarn_redjaw_teeth",
+  "siphon_board",
   "skiff_on_blocks_a_lod1_tripo",
   "skiff_on_blocks_a_lod2_tripo",
   "skiff_on_blocks_a_tripo",
@@ -47637,6 +48028,19 @@
   "trebuchet_launcher_detail2",
   "trebuchet_launcher_frame",
   "trebuchet_launcher_glass",
+  "trough_band",
+  "trough_break",
+  "trough_cradle",
+  "trough_cradle_detail1",
+  "trough_legs_12",
+  "trough_legs_12_detail1",
+  "trough_legs_24",
+  "trough_legs_24_detail1",
+  "trough_legs_48",
+  "trough_legs_48_detail1",
+  "trough_wreck_a",
+  "trough_wreck_b",
+  "trough_wreck_c",
   "tube_mouth_lip",
   "tube_mouth_lip_detail1",
   "tube_mouth_lip_detail2",
@@ -47661,6 +48065,10 @@
   "w1_timber_albedo.png",
   "w1_timber_normal.png",
   "w1_timber_roughness.png",
+  "w1_trough_staves_albedo.png",
+  "w1_trough_staves_normal.png",
+  "w1_trough_staves_roughness.png",
+  "w1_trough_staves_wet_albedo.png",
   "w1_window_glass_albedo.png",
   "w1_window_glass_normal.png",
   "w1_window_glass_roughness.png",
