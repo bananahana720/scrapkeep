@@ -6,10 +6,10 @@ extends SceneTree
 #   timed    steers, and boosts around each touch, 0.12 s early to 0.08 s late, aiming up to 4 degrees off
 #   mash     steers, and hammers the boost key all the way
 # (a) at 26 m/s over 15 entry angles: everybody gets two hits, and the whole line goes to the one who plays:
-#     forward < steer < timed, with the bounds in GOAL;
+#     forward < steer < timed, with the bounds in GOAL, and no machine turns the fourth throw;
 # (b) no throw leaves the ball slower than it came, whoever plays and however badly timed.
 # `--part=goal|60|90|120|weight|nohelp|mash` runs one share, `--rows=<file>` another layout.
-# PLANT --plant-help -> (a) every hit gets the full help, and steering or timing adds too little
+# PLANT --plant-help -> (a) every hit gets the full help, the fourth throw too
 # Evidence limit: flat floor, no park, no feel. The stand-ins say what the rules allow, not what is fun.
 
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -39,6 +39,7 @@ var _source := Intent.Scripted.new()
 var _machines
 var _rows: Array
 var _least := {}
+var _last_bend := 0.0
 var _part := ""
 
 
@@ -82,6 +83,7 @@ func _run() -> void:
 		_t.check("holding W seldom finishes", got["forward"][4] <= GOAL["forward"], "%d of 15" % got["forward"][4])
 		_t.check("steering finishes more", got["steer"][4] >= GOAL["steer"] and got["steer"][4] > got["forward"][4], "%d of 15" % got["steer"][4])
 		_t.check("timing finishes most", got["timed"][4] >= GOAL["timed"] and got["timed"][4] > got["steer"][4], "%d of 15" % got["timed"][4])
+		_t.check("the fourth throw is the player's alone", _last_bend < 0.001, "bent by up to %.1f deg" % rad_to_deg(_last_bend))
 	for rate in [60, 90, 120]:
 		if _asked(str(rate)):
 			for who in ["none", "forward", "steer", "timed"]:
@@ -126,6 +128,8 @@ func _table(rate: int, mass: String, who: String, speeds: Array, angles: Array) 
 			var line := ""
 			for h in hits:
 				_least[h.id] = minf(_least.get(h.id, INF), h.left - h.came)
+				if h.level == 3:
+					_last_bend = maxf(_last_bend, absf(h.bend))
 				line += " %s%s(%.0f>%.0f t%.2f off%+.0f bend%+.0f)" % [h.id, "*" if h.timed else "", h.came, h.left, h.tick / float(rate),
 					rad_to_deg(h.off), rad_to_deg(h.bend)]
 			print("ROW %s%d %s %s v%.0f a%+.0f n%d%s" % [tag, rate, mass, who, speed, angle, hits.size(), line])
