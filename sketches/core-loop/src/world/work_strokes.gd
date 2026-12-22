@@ -11,9 +11,10 @@ const Palette := preload("res://src/core/palette.gd")
 #   trade  goes `by` on every other tick, from the start or (`odd`) one tick later. `line` hangs a rope of
 #          that thickness from the part's top to where it hung before
 #   cross  runs from `from` to `to` on one tick and back on the next
-#   sway   a dark arm with two crossed pale blades, next to the part `beside`, that stands at `at` and flies to its other side on every tick, like a
-#          metronome, fastest on the tick itself, where the knock sounds. It swings on until the next one, so it
-#          stands still only when a tick is late. The blades stay above any jump
+#   sway   a dark arm with two crossed pale blades, next to the part `beside`, that stands at `at` and flies to
+#          its other side on every tick, like a metronome, fastest on the tick itself, where the knock sounds.
+#          It swings on until the next one, so it stands still only when a tick is late. The blades stay above
+#          any jump
 # The blow takes STRIKE of a turn. A part is wound up at the whole turn, which is where a late tick finds it.
 const STRIKE := 0.24
 const CREEP := 0.16
@@ -23,6 +24,10 @@ const ARM_M := Vector3(0.32, 5.6, 0.32)
 const BLADE_M := Vector3(1.8, 1.9, 0.14)
 const ARM_LEAN := 0.6
 const ARM_BLOW := 0.65
+const IRON := "nb3_w1_sluice_iron"
+const LINEN := "nb3_w3_sailcloth_canopy"
+const SCAN := "res://assets/textures/pbr/%s_%s.png"
+const SCAN_M := 2.6
 # Neither straight at the door nor along the wall, so the arm shows from every side.
 const ARM_AXIS := Vector3(0.57, 0.0, 0.82)
 
@@ -153,20 +158,24 @@ static func _arm(visual: Node3D, row: Dictionary) -> Node3D:
 	arm.name = "Arm"
 	var mesh := ArrayMesh.new()
 	var blade := Vector3.UP * (ARM_M.y - BLADE_M.y * 0.5)
-	_paint_boxes(mesh, ARM_M, [Transform3D(Basis.IDENTITY, Vector3.UP * ARM_M.y * 0.5)], Palette.CABLE)
-	_paint_boxes(mesh, BLADE_M, [Transform3D(Basis.IDENTITY, blade), Transform3D(Basis(Vector3.UP, PI * 0.5), blade)], Palette.LEDGER_CREAM)
+	_paint_boxes(mesh, ARM_M, [Transform3D(Basis.IDENTITY, Vector3.UP * ARM_M.y * 0.5)], Palette.CABLE, IRON)
+	_paint_boxes(mesh, BLADE_M, [Transform3D(Basis.IDENTITY, blade), Transform3D(Basis(Vector3.UP, PI * 0.5), blade)], Palette.LEDGER_CREAM, LINEN)
 	arm.mesh = mesh
 	arm.position = row["at"]
 	beside.get_parent().add_child(arm)
 	return arm
 
 
-static func _paint_boxes(mesh: ArrayMesh, size: Vector3, places: Array[Transform3D], paint: Color) -> void:
+static func _paint_boxes(mesh: ArrayMesh, size: Vector3, places: Array[Transform3D], paint: Color, scan: String) -> void:
 	var box := BoxMesh.new()
 	box.size = size
 	var coat := StandardMaterial3D.new()
 	coat.albedo_color = paint
-	coat.roughness = 0.8
+	coat.normal_enabled = true
+	coat.normal_texture = load(SCAN % [scan, "normal"])
+	coat.roughness_texture = load(SCAN % [scan, "roughness"])
+	coat.uv1_triplanar = true
+	coat.uv1_scale = Vector3.ONE / SCAN_M
 	var part := SurfaceTool.new()
 	for place in places:
 		part.append_from(box, 0, place)
