@@ -217,6 +217,7 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 					return {"at": at, "foot": _sites.height(at), "high": float(row.get("top_m", PitProps.ROOF_H))})
 		_vault = CaveVault.new(cave, map.park["park_rows"], _sites.height, slabs)
 		_vault.start()
+		_fx.vault = _vault
 	return _scenery
 
 

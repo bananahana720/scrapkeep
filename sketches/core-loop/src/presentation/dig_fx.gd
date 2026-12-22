@@ -27,6 +27,8 @@ var lamp_views: Array[MultiMeshInstance3D] = []
 # Lamps the park's own rows stand and the ball can knock out; they join and leave lamp_centres.
 var _post_lamps: Array[Vector3] = []
 var _post_wait := 0.0
+## The cave roof of a park under ground, null under open sky.
+var vault: RefCounted
 var faces: Array[Vector3] = []
 var cable_pulses: Array = []
 var ruptures: Array = []
