@@ -199,6 +199,7 @@ func _under_attack(rate: int) -> void:
 	var life := died_at - first_hit
 	_test.check("%d Hz: death comes %.0f to %.0f s after the first hit" % [rate, LIFE_S.x, LIFE_S.y],
 		died_at >= 0.0 and life >= LIFE_S.x and life <= LIFE_S.y, "%.2f s, %d hits" % [life if died_at >= 0.0 else -1.0, _hits.size()])
+	_game.ctx.calm = true
 	_game.flow.retry_stage()
 	await _frames(3)
 

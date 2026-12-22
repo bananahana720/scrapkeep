@@ -562,8 +562,6 @@ func _hand_struck(hand: Node3D, kind: String, force: float) -> void:
 			kit.reel_left = 0.0
 	if float(answer["damage"]) > 0.0 or bool(answer["broke"]):
 		ctx.events.boss_weak_point_hit.emit(id)
-	if bool(answer["broke"]):
-		ctx.run.mend_piece()
 		hands.erase(hand)
 		hand.button_bound = false
 		hand.take_damage(hand.hp + 1.0)

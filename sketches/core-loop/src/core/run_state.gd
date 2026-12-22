@@ -78,7 +78,6 @@ var _seen_wardens := {}
 var stage_time := 0.0
 var since_damage := 99.0
 var _big_hit_wait := 0.0
-var _big_hit_tick := -1
 var retries := 0
 var over := false
 var bot_driven := false
@@ -95,6 +94,11 @@ var death_save_hook := Callable()
 var death_save_spent := false
 var defend_hook := Callable()
 var ride_hook := Callable()
+# The road out of a cleared stage, where nothing hurts, and how hard and from
+# where the fight in front of the ball hits. Flow answers all three.
+var ride_out_hook := Callable()
+var fight_scale_hook := Callable()
+var fight_at_hook := Callable()
 var taken_hook := Callable()
 var _wear_accum := 0.0
 var metrics := {}
@@ -247,7 +251,6 @@ func begin(chosen_class: Resource) -> void:
 	stage_time = 0.0
 	since_damage = 99.0
 	_big_hit_wait = 0.0
-	_big_hit_tick = -1
 	retries = 0
 	over = false
 	anomalies.clear()
@@ -626,6 +629,18 @@ func consumable_grace_active() -> bool:
 	return consumable_grace_left > 0.0 and alive()
 
 
+# Nothing counts during a grace time or on the ride out.
+func shielded() -> bool:
+	return consumable_grace_active() or (ride_out_hook.is_valid() and bool(ride_out_hook.call()))
+
+
+# What a big marked hit costs here. `harder` is a harder-run setting or a
+# glancing touch; how hard the fight hits is its stage or boss row.
+func marked(harder := 1.0) -> float:
+	var fight := float(fight_scale_hook.call()) if fight_scale_hook.is_valid() else 1.0
+	return DamageRule.marked(fight * harder)
+
+
 func add_relic(relic_id: String, source: String) -> bool:
 	if not Relics.can_hold(relic_id, class_id(), relics):
 		return false
@@ -708,52 +723,54 @@ func mend_piece() -> void:
 
 
 func big_hit_open() -> bool:
-	return alive() and not consumable_grace_active() and _big_hit_wait <= 0.0001
+	return alive() and not shielded() and _big_hit_wait <= 0.0001
 
 
-# Takes the one big-hit slot. False means another landed too recently, and the
-# caller drops this one whole: no damage, no shove.
+# Takes the one big-hit slot. False means the ball is shielded or another landed
+# too recently, and the caller drops this one whole: no damage, no shove.
 func claim_big_hit() -> bool:
 	if not big_hit_open():
 		return false
 	_big_hit_wait = DamageRule.BIG_HIT_GAP_S
-	_big_hit_tick = Engine.get_physics_frames()
 	return true
 
 
-# True on the tick a big hit landed, so it can look and sound apart from a knock.
-func big_hit_landing() -> bool:
-	return _big_hit_tick == Engine.get_physics_frames()
-
-
-# A boss's or machine's marked blow. `scale` is for a harder run or a glancing
+# A boss's or machine's marked blow. `harder` is for a harder run or a glancing
 # touch; armour, parts and pilots still apply. False when the blow was refused.
-func big_hit(source: String, scale := 1.0) -> bool:
-	if scale <= 0.0 or not claim_big_hit():
+func big_hit(source: String, harder := 1.0) -> bool:
+	if harder <= 0.0 or not claim_big_hit():
 		return false
-	damage(DamageRule.marked(scale), source)
+	damage(marked(harder), source, {"marked": true, "from": fight_at_hook.call() if fight_at_hook.is_valid() else Vector3.INF})
 	return true
 
 
-func damage(amount: float, source: String) -> void:
+# `blow` is what is known about where it came from, for what the player is shown.
+func damage(amount: float, source: String, blow := {}) -> void:
 	if not alive() or amount <= 0.0:
 		return
-	if consumable_grace_active() and amount < SCRIPTED_KILL and source != "foreman_memo":
+	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
 		return
 	if taken_hook.is_valid():
 		amount *= float(taken_hook.call(source))
 	if defend_hook.is_valid():
 		amount = float(defend_hook.call(amount, hp))
 	if armor_mode:
-		_damage_armored(amount, source)
+		_damage_armored(amount, source, blow)
 		return
 	hp = _after_hit(amount)
 	_try_death_save()
 	since_damage = 0.0
+	_tell(amount, source, blow)
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:
 		events.player_died.emit()
+
+
+# Sent before anything answers the hit, so what answers it knows where it came from.
+func _tell(amount: float, source: String, blow: Dictionary) -> void:
+	events.player_blow.emit({"amount": amount, "source": source, "from": blow.get("from", Vector3.INF), "attack": blow.get("attack", ""),
+		"marked": blow.get("marked", false), "shove": blow.get("shove", Vector3.ZERO), "frame": Engine.get_physics_frames()})
 
 
 func _after_hit(amount: float, hit: float = -1.0) -> float:
@@ -763,7 +780,7 @@ func _after_hit(amount: float, hit: float = -1.0) -> float:
 	return maxf(0.0, hp - amount)
 
 
-func _damage_armored(amount: float, source: String) -> void:
+func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 	var share := clampf(mitigation, 0.0, 1.0)
 	if brace_hook.is_valid():
 		var brace: float = clampf(float(brace_hook.call(source)), 0.0, 1.0)
@@ -772,6 +789,7 @@ func _damage_armored(amount: float, source: String) -> void:
 	var left := 0.0 if deflected else amount * (1.0 - share)
 	since_damage = 0.0
 	if left <= 0.0:
+		_tell(amount, source, blow)
 		_try_escape_window()
 		events.player_hit.emit(amount, source)
 		return
@@ -796,6 +814,7 @@ func _damage_armored(amount: float, source: String) -> void:
 		metrics["hull_damage"] += hp - after
 		hp = after
 	_try_death_save()
+	_tell(amount, source, blow)
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:
@@ -1139,7 +1158,6 @@ func enter_stage(index: int) -> void:
 func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: float) -> void:
 	stage_time = 0.0
 	_big_hit_wait = 0.0
-	_big_hit_tick = -1
 	_snapshot = {
 		"stage": stage,
 		"trade_memory": trade_memory.duplicate(true),
@@ -1263,7 +1281,6 @@ func restore() -> void:
 	stage_time = 0.0
 	since_damage = 99.0
 	_big_hit_wait = 0.0
-	_big_hit_tick = -1
 	retries += 1
 	over = false
 	if armor_mode:
@@ -1661,7 +1678,6 @@ func from_entrance_doc(doc) -> bool:
 	stage_time = 0.0
 	since_damage = 99.0
 	_big_hit_wait = 0.0
-	_big_hit_tick = -1
 	_stage_starts = {}
 	part_offers = doc.get("part_offers", {}).duplicate()
 	pocket_draw_cache = PocketDraw.from_doc(doc.pocket_draw_cache) if doc.has("pocket_draw_cache") else {}

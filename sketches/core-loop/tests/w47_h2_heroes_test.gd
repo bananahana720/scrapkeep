@@ -16,6 +16,7 @@ extends SceneTree
 #   experiment receipt.
 # - Hygiene: zero Overwatch hero names, zero forbidden wording, clean runtime resets.
 
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -217,9 +218,15 @@ func _test_tarn() -> void:
 	# while rear hits (shove = Vector3.FORWARD) take full damage.
 	_game.run.hp = 135.0
 	_game.run.max_hp = 135.0
+	# A pack's strike glances off a ball at cruise, and the field takes one strike at a
+	# time: the two are dealt to a slowed ball, each with its own booking.
+	_player.state.velocity = Vector3.ZERO
+	AttackBudget.reset_tree(self)
 	var hp_front_before: float = _game.run.hp
 	_combat._on_player_hit(20.0, Vector3.BACK * 10.0, "chaser")
 	var front_lost: float = hp_front_before - float(_game.run.hp)
+	_player.state.velocity = Vector3.ZERO
+	AttackBudget.reset_tree(self)
 	var hp_rear_before: float = _game.run.hp
 	_combat._on_player_hit(20.0, Vector3.FORWARD * 10.0, "chaser")
 	var rear_lost: float = hp_rear_before - float(_game.run.hp)
