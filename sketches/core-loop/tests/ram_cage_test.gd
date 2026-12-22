@@ -65,7 +65,7 @@ func _roll(cage, speed: float, run: float) -> Dictionary:
 	for tick in ticks:
 		await physics_frame
 		var ball: Vector3 = _game.player.ball_position()
-		var away := (ball - cage.global_position).dot(-into)
+		var away: float = (ball - cage.global_position).dot(-into)
 		least_away = minf(least_away, away)
 		back = back or away > least_away + 0.15
 		var shell := cage.find_child("Shell", true, false) as Node3D
