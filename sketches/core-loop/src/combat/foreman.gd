@@ -377,7 +377,7 @@ func _physics_process(delta: float) -> void:
 	if _overtime_cd <= 0.0 and not _horned:
 		var injured := _injured_ally()
 		if injured != null:
-			if AttackBudget.ask(self):
+			if AttackBudget.ask(self, OVERTIME_WARN):
 				_start_overtime(injured)
 				_draw_tethers()
 				return
@@ -470,6 +470,11 @@ func _complete_overtime() -> void:
 		if world_root != null and is_inside_tree():
 			FxLibrary.burst(world_root, "brass_spark", ally.global_position + Vector3.UP * 0.8, 12)
 		overtime_primed.emit(ally)
+
+
+func break_attack() -> void:
+	if _overtime_active:
+		_interrupt_overtime()
 
 
 func _interrupt_overtime() -> void:
@@ -707,7 +712,7 @@ func _tick_hand(_delta: float) -> void:
 
 func _face(to_ball: Vector3) -> void:
 	if to_ball.length() > 0.5:
-		rotation.y = atan2(-to_ball.x, -to_ball.z)
+		_turn_body(atan2(-to_ball.x, -to_ball.z), HORN_LEAD)
 
 
 func _draw_tethers() -> void:

@@ -84,6 +84,8 @@ var _bite_mask := PackedByteArray()
 var holes := PackedByteArray()
 var under := PackedFloat32Array()
 var terrain3d: Node3D
+# Id of the camera terrain3d follows. Its get_camera() crashes once that camera is freed.
+var _followed := 0
 var tiles: Array[StaticBody3D] = []
 var worker_pieces := 0
 var phase := Phase.IDLE
@@ -629,11 +631,12 @@ func _align_on_cut() -> void:
 	var camera := terrain3d.get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	if camera.get_instance_id() != _followed:
+		_followed = camera.get_instance_id()
+		terrain3d.set_camera(camera)
 	var offset: Vector3 = camera.global_position - terrain3d.get_snapped_position()
 	if maxf(absf(offset.x), absf(offset.z)) < terrain3d.mesh_size * VERTEX_SPACING * 0.5:
 		return
-	if terrain3d.get_camera() != camera:
-		terrain3d.set_camera(camera)
 	terrain3d.notification(NOTIFICATION_PHYSICS_PROCESS)
 
 

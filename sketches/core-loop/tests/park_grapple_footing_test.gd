@@ -14,13 +14,11 @@ const Footings := preload("res://src/world/park/footings.gd")
 const FLUME_ROWS := "res://src/world/park/park_flume.json"
 # A tower's legs stand this far in from the ends of its length (flume_works.py), along its own z axis.
 const END_INSET_M := 1.05
-# An end's gap is measured to the lowest ground under the leg: across the tower's width and this far
+# An end's gap is measured to the lowest ground under the leg: across the flared base and this far
 # either side of the leg along its length.
-const END_SPAN_M := 1.0
+const BASE_HALF: Vector2 = Footings.TOWER.top + Footings.TOWER.flare_max
 # A bare end hanging more than this is listed in the gap check's detail for the owner.
 const HANG_NOTE_M := 0.3
-# The count of footed towers in today's rows. A pin on the data, not a rule: a new hanging tower moves it.
-const FOOTED_TODAY := 5
 # A tower is crossed this far either side of its middle, beside its end footings.
 const CROSSING_Z_M := 3.0
 const CROSSING_HALF_M := 3.3
@@ -70,6 +68,7 @@ func _run() -> void:
 	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(FLUME_ROWS))["park_rows"]:
 		rows[String(row["id"])] = row
 	var towers := 0
+	var expected: Array[String] = []
 	var footed_ids: Array[String] = []
 	var wrong: Array[String] = []
 	var hanging_bare: Array[String] = []
@@ -86,6 +85,8 @@ func _run() -> void:
 		if footed:
 			footed_ids.append(id)
 		var gaps := _end_gaps(node, rows[id], ground)
+		if gaps.max() > Footings.TOWER_MIN_GAP_M:
+			expected.append(id)
 		for side in 2:
 			var gap: float = gaps[side]
 			var has := view != null and _has_end(view, side)
@@ -97,7 +98,8 @@ func _run() -> void:
 	_t.check("the flume's tower rows were found", towers > 0)
 	_t.check("each tower end is footed exactly when its gap exceeds %.2f m" % Footings.TOWER_MIN_GAP_M, wrong.is_empty() and towers > 0,
 		"%d towers; wrong: %s; bare ends hanging more than %.1f m: %s" % [towers, wrong, HANG_NOTE_M, hanging_bare])
-	_t.check("today's rows have %d footed towers" % FOOTED_TODAY, footed_ids.size() == FOOTED_TODAY, "footed: %s" % [footed_ids])
+	_t.check("all towers needing support have both mesh and collider", not expected.is_empty() and footed_ids == expected,
+		"footed: %s, expected: %s" % [footed_ids, expected])
 	var swept := 0
 	var open_crossings := 0
 	for id in footed_ids:
@@ -123,10 +125,10 @@ func _end_gaps(node: Node3D, row: Dictionary, ground: Callable) -> Array[float]:
 	var gaps: Array[float] = []
 	for side: float in [-1.0, 1.0]:
 		var lowest := INF
-		for across: float in [-1.0, 0.0, 1.0]:
+		for across: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
 			for along: float in [-1.0, 0.0, 1.0]:
-				var spot := at + node.global_basis.z * (side * reach + along * END_SPAN_M) \
-						+ node.global_basis.x * across * float(row["size"][2]) * 0.5
+				var spot := at + node.global_basis.z * (side * reach + along * BASE_HALF.y) \
+						+ node.global_basis.x * across * BASE_HALF.x
 				lowest = minf(lowest, _floor(ground, spot))
 		gaps.append(underside - lowest)
 	return gaps

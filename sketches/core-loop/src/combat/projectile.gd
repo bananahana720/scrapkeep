@@ -34,6 +34,7 @@ var terrain
 var world_root: Node
 var live := Callable()
 var lobber: Node3D
+var claim_cluster_hit := Callable()
 var origin := Vector3.ZERO
 var landing := Vector3.ZERO
 var flight := 1.9
@@ -165,7 +166,8 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	var hit := false
-	if is_instance_valid(ring) and target != null and ring.contains(target.ball_position()):
+	if is_instance_valid(ring) and target != null and ring.contains(target.ball_position()) \
+			and (not claim_cluster_hit.is_valid() or claim_cluster_hit.call()):
 		hit = true
 		var away: Vector3 = target.ball_position() - landing
 		away.y = 0.0
