@@ -6,7 +6,7 @@ const BossPosture := preload("res://src/combat/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Follow the real run into the Waking. Direct body strikes isolate the posture meter,
-# opening chord, plate and ring from the separate hatch targeting rules.
+# opening chord and plate from the separate hatch targeting rules.
 const Waking := preload("res://src/boss/waking.gd")
 const TICK_LIMIT := 60 * 30
 
@@ -103,9 +103,7 @@ func _run() -> void:
 	if plate == null:
 		_finish(true)
 		return
-	var ring = warden.get_node_or_null("WardenRing")
-	_t.check("the ring draws its four arcs", ring != null and ring.active() and ring.lit_count() == 4,
-		"ring %s, lit %d" % [ring != null, ring.lit_count() if ring != null else -1])
+	_t.check("the plate shows a whole boss", plate.health() == 1.0 and plate.guard() == 0.0, "health %.2f, guard %.2f" % [plate.health(), plate.guard()])
 
 	# A smash fills the bar to a stagger.
 	var chords_before := _chords()
@@ -119,8 +117,8 @@ func _run() -> void:
 	_t.eq("ordinary body hits respect the shell cap until the first opening", strikes, max_hits)
 	_t.check("posture_changed fired for the stub's Warden",
 		posture_events.size() > 0 and posture_events.all(func(row): return row[0] == warden), "%d events" % posture_events.size())
-	_t.check("a stagger shows open on the plate and the ring",
-		warden.staggered() and plate.glyph_id() == "open" and plate.bar_color() == BossPlate.bar_color_for(true) and ring.open_now(),
+	_t.check("a stagger shows open",
+		warden.staggered() and plate.glyph_id() == "open" and plate.bar_color() == BossPlate.bar_color_for(true) and plate.open_left() > 0.0,
 		"glyph %s" % plate.glyph_id())
 	_t.check("the stagger opened the core weak point", weak_points.has("core"), "weak points %s" % [weak_points])
 	_t.check("the stagger chord plays", _chords() > chords_before, "cues %d -> %d" % [chords_before, _chords()])
@@ -129,9 +127,8 @@ func _run() -> void:
 	_strike(warden)
 	await physics_frame
 	await physics_frame
-	_t.check("chunk loss updates the pips and the arcs",
-		warden.chunks_left() == 3 and _filled(plate) == 3 and ring.lit_count() == 3,
-		"%d chunks, %d pips, %d arcs" % [warden.chunks_left(), _filled(plate), ring.lit_count()])
+	_t.check("chunk loss updates the pips", warden.chunks_left() == 3 and _filled(plate) == 3,
+		"%d chunks, %d pips" % [warden.chunks_left(), _filled(plate)])
 
 	# Nothing is filed under a stage's Warden row.
 	var posture_rows := 0

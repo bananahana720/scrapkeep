@@ -126,6 +126,11 @@ func step() -> void:
 	var beacon = game.flow.beacon
 	var offset: Vector3 = ball - beacon.global_position
 	vent = Vector2(offset.x, offset.z).length() <= beacon.radius + (HYSTERESIS if vent else 0.0)
+	if _fight_on():
+		station = ""
+		preview = ""
+		_site = null
+		return
 	var reach := PREVIEW_RANGE + (SHELF_EXTENSION if game.progress.shelf_preview_unlocked() else 0.0)
 	var gate_distance := INF
 	for offer in game.build.gates.offers if game.build.gates.visible else []:
@@ -311,8 +316,13 @@ func price() -> int:
 	return PREMIUM_MULTIPLIER * Fabricators.price(pick, st)
 
 
+# Nobody buys while a Warden fight is on: it is sealed from the first blow until it is broken.
+func _fight_on() -> bool:
+	return game.flow.engaged() and game.flow.sealed
+
+
 func can_repair() -> bool:
-	return vent and not repaired and run.hp < run.max_hp
+	return vent and not _fight_on() and not repaired and run.hp < run.max_hp
 
 
 func take(choice: String) -> bool:
