@@ -19,7 +19,11 @@ var _exhaust: GPUParticles3D
 static func line_bank(bank: MeshInstance3D) -> void:
 	var lining := MeshInstance3D.new()
 	lining.name = "BankLining"
-	lining.mesh = bank.mesh
+	# A second copy of the sloping surface clips the near plane on a
+	# tight bank turn. Keep the backing below even the lowest lens.
+	var slab := PlaneMesh.new()
+	slab.size = Vector2.ONE * bank.mesh.get_aabb().size.x * 1.25
+	lining.mesh = slab
 	var stone := StandardMaterial3D.new()
 	stone.albedo_texture = Spillway.w1_pbr_texture("canyon_curb", "albedo")
 	stone.uv1_triplanar = true

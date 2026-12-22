@@ -136,5 +136,16 @@ func _bank_eye(camera: Camera3D, lens: Vector3, ball: Vector3) -> Vector3:
 	if local.y <= ceiling and depth == local.z:
 		return lens
 	var eye := ball + camera.global_basis * Vector3(local.x, minf(local.y, ceiling), depth)
-	eye.y = maxf(eye.y, _arena.global_position.y + 0.42)
+	# On a cross-slope pass, slide downhill in the picture plane. The
+	# straight inward view has no lateral clearance and uses the cutaway.
+	var ground: float = _arena.ground(eye) + 0.42
+	if eye.y < ground:
+		var across := camera.global_basis.x
+		var radial: Vector3 = (eye - _arena.global_position).slide(Vector3.UP)
+		var dot := radial.normalized().dot(across)
+		var room := depth * half * 0.52
+		var slide := minf(room, (ground - eye.y) / maxf(absf(dot), 0.25))
+		eye -= across * signf(dot) * slide * smoothstep(0.15, 0.55, absf(dot))
+		eye.y = clampf(_arena.ground(eye) + 0.42, eye.y, eye.y + depth * half * 0.09)
+		eye.y = maxf(eye.y, _arena.global_position.y + 0.42)
 	return eye

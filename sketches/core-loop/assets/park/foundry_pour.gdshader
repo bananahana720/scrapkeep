@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded;
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
 
 // Sand-cast iron. Hot channels advect downhill, leaving a still, blue-black
 // skin. Use the attack clock so cooling stops when the fight pauses.
@@ -32,6 +33,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (!IN_SHADOW_PASS && (VERTEX.z > -0.45 || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
 	float radius = max(1.0, length(bowl));
 	float drop = rim - radius;
 	vec2 radial = bowl / radius;

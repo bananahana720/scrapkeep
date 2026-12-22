@@ -10,6 +10,7 @@ const T := preload("res://tests/support/t.gd")
 # A charge hit shoves the ball through Brindle's hull and cuts away the hull parts over it. If the last chunk is
 # caught inside the shove's grace, the cutaway must end with the fight: no hull part stays see-through over the ball.
 
+# PLANT --plant-cross-bank -> [D10 a cross-bank turn clears the sandstone without losing the ball]
 # PLANT --plant-short-dolly -> [D9 the winner can roll past without taking the lens through Brindle]
 # PLANT --plant-tall-post -> [all four valve lips stay below the rolling centre and fade on the sightline]
 var _t := T.new("brindle_defeat_cutaway_test")
@@ -145,5 +146,17 @@ func _run() -> void:
 		lens.global_position = start + Vector3.BACK * 18.0
 	_t.check("D9 the winner can roll past without taking the lens through Brindle",
 		-lens.to_local(dummy.global_position).z >= 6.49 and lens.global_basis == Basis.IDENTITY)
+	view.rout = false
+	bank = boss.arena.point_at(0.0, 54.0, 1.25)
+	lens.global_position = bank + Vector3(4.5, 6.0, 7.0)
+	lens.look_at(lens.global_position + Vector3(-4.5, 0.0, -7.0))
+	aim = lens.global_basis
+	view.clear_view(lens, bank)
+	if T.plant_active("--plant-cross-bank"):
+		lens.global_position = bank + Vector3(4.5, 1.8, 7.0)
+	centre = lens.unproject_position(bank).y / root.get_visible_rect().size.y
+	var gap: float = lens.global_position.y - boss.arena.ground(lens.global_position)
+	_t.check("D10 a cross-bank turn clears the sandstone without losing the ball",
+		gap > 0.2 and centre < 0.75 and lens.global_basis.is_equal_approx(aim), "gap %.3f centre %.3f" % [gap, centre])
 	game.free()
 	quit(_t.verdict())
