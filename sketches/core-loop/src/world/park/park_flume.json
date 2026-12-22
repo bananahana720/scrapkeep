@@ -3,7 +3,7 @@
  "map": "park_flume",
  "size_m": 1600,
  "time_of_day": "morning",
- "spawn": {"at": [-460, -650], "heading_deg": 31},
+ "spawn": {"at": [-448, -652], "heading_deg": 32.0},
  "atlas": {"origin": [460, 1600], "heading_deg": 0},
  "exit": {"kind": "launch", "speed_cruise": 1.0, "opens": "warden_broken"},
  "approach": {"to": "slag_bowl", "smoke": [900, 480]},
@@ -15,7 +15,7 @@
   {"id": "headhouse", "name": "Headhouse Overlook", "rect": [-780, 200, 1300, 580], "grade": "flume_headhouse"}
  ],
  "cable_rows": [
-  {"id": "weir_cable", "pip": 1, "to": "weir_lobbers", "via": [[208, 444], [176, 436], [130, 440], [95, 440], [115, 380], [85, 301], [32, 216], [-21, 132], [-75, 47], [-128, -38], [-181, -122], [-225, -193], [-250, -265], [-320, -300], [-362, -326]]}
+  {"id": "weir_cable", "pip": 1, "to": "weir_lobbers", "via": [[208, 444], [176, 436], [130, 440], [95, 440], [72, 420], [45, 360], [-10, 290], [-65, 220], [-125, 130], [-185, 35], [-240, -60], [-290, -145], [-330, -215], [-350, -280], [-362, -326]]}
  ],
  "landmark": {"id": "penstock_tower", "kind": "penstock_tower", "at": [270, 510], "size": [140, 90, 120], "yaw_deg": 31, "recipe": "landmark_penstock_tower", "budget": "hero_landmark", "sight_top": [300, 90.0, 560], "sight_share": 0.85, "beacon": [230, 480], "reach_m": 30, "warden": {"family": "reactor", "mounting": "flume", "anchor": [230, -2.0, 470], "path": [], "hardpoints": 3, "hardpoint_offsets": [[0, 1.6, 0], [-3.1, 4, 3.9], [3.1, 4, -3.9]], "harpoon_anchor": true}, "bay_dock": {"at": [239, 480], "facing_deg": 90}, "gate_slots": [{"at": [300, 466], "facing_deg": 90}, {"at": [300, 480], "facing_deg": 90}, {"at": [300, 494], "facing_deg": 90}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "headhouse_relic_plate"},
  "waymarks": ["drop_in", "butte_gap", "siphon_camp", "headhouse_overlook", "landmark"],

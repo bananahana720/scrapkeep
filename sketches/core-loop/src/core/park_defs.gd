@@ -90,7 +90,7 @@ const LOOKOUT_DECK := [
 const LOOKOUT_LAMP := {"post": "hoodoo_post_23", "mount": Vector3(-0.85, 4.5, -2.1), "scale": 4.0}
 const FLOOR_PATCHES := {
 	"park_dam": {"slickrock": true, "scour": Color(0.72, 0.64, 0.57), "stain": Color(0.88, 0.76, 0.64), "scour_scale": 0.05, "stain_scale": 0.11},
-	"park_flume": {"slickrock": true, "scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
+	"park_flume": {"slickrock": true, "banks": preload("res://assets/park/flume_canyon.gdshaderinc"), "scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
 	"park_pit": {"ground": QUARRY_GROUND, "gallery": COPPER_GALLERY, "banks": preload("res://assets/park/pit_strata.gdshaderinc"),
 		"scour": Color(0.52, 0.60, 0.69), "stain": Color(0.71, 0.76, 0.83), "scour_scale": 0.045, "stain_scale": 0.095},
 	"park_sinkhole": {"ground": SINKHOLE_GROUND, "gallery": BASALT_GALLERY, "cartway": SINKHOLE_CARTWAY,

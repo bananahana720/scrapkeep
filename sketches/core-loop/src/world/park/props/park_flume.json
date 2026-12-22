@@ -2124,26 +2124,6 @@
    "near": "weir_mesa: the notice the drop-in faces"
   },
   {
-   "id": "chalk_fork_weir",
-   "template": "chalk_fork",
-   "at": [
-    -446,
-    -612
-   ],
-   "yaw_deg": 30,
-   "near": "weir deck fork: keeper chalk, the canal doubled, the flume chute beside it"
-  },
-  {
-   "id": "keeper_bunting_weir",
-   "template": "keeper_bunting",
-   "at": [
-    -420,
-    -646
-   ],
-   "yaw_deg": 62,
-   "near": "weir deck: keeper bunting over the flume chute's mouth"
-  },
-  {
    "id": "chalk_fork_gap",
    "template": "chalk_fork",
    "at": [
