@@ -1863,6 +1863,12 @@ func strike_flashing() -> bool:
 	return _flash <= 0.0 and (_strike_frames == STRIKE_DONE or (_strike_frames > 0 and _strike_frames < STRIKE_FRAMES))
 
 
+# For a picture that stands still: drawn as itself and not in a crowd's batch, without the flash of a blow.
+func stand_clear() -> void:
+	set_proxy_rendered(false)
+	_settle_look()
+
+
 func _settle_look() -> void:
 	_flash = 0.0
 	_strike_frames = STRIKE_DONE

@@ -562,6 +562,13 @@ func dress_world_rock(root: Node) -> void:
 	WorldSurface.dress(root)
 
 
+# While the world stands still behind a picture, sparks and splinters burn out instead of hanging in it.
+func play_out(on: bool) -> void:
+	for layer: Node in [vfx, player_fx, ctx.spawner.get("effects") if ctx.spawner != null else null]:
+		if layer != null:
+			layer.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_INHERIT
+
+
 func hide_ui() -> void:
 	ui_hidden = true
 	var scope: Node = ctx.root if ctx != null and ctx.root != null else self

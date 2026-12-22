@@ -1,115 +1,237 @@
 extends Control
 
-# On the held picture of a lost run: a hand-drawn loop round the thing that did it, or an arrow in the same
-# stroke at the edge when it is out of the picture. The camera stays where the player left it.
+# On the held picture of a lost run: what did it keeps its colours, everything else steps back, and a loop is
+# drawn by hand round the whole of it. A thing out of the picture gets an arrow in the same stroke at the edge.
+# The camera stays where the player left it.
 
 const Palette := preload("res://src/core/palette.gd")
 const StopRing := preload("res://src/ui/stop_ring.gd")
+const CutOut := preload("res://src/ui/cut_out.gd")
+const LOOK := preload("res://assets/shaders/last_hit.gdshader")
 
+enum { NOBODY, BODY, FLOOR, SELF, AWAY }
+
+# The sparks of the blow burn out while the rest steps back. Then the loop closes.
+const BACK_S := 0.3
+const LOOP_AT_S := 0.42
 const DRAW_S := 0.28
-const SHADE := Color(0.02, 0.03, 0.04, 0.42)
 const STROKE := 7.0
 const UNDER := Color(0.02, 0.03, 0.04, 0.7)
-const ROOM := 1.15
+const ROOM := 1.08
 const LOOP_MIN := 44.0
-const LOOP_MAX_SHARE := 0.42
+const LOOP_MAX_SHARE := 0.47
 const LOOP_STEPS := 56
-# Flags and beams may stick out of the loop, so a figure counts as at most this many times its own radius.
+# Flags and beams may stick out of the loop, so a part counts up to this many times the figure's own radius.
 const TALLEST := 4.0
 const FLAT := 0.08
-# What nobody stands behind and what comes up this close is where the ball is.
+# What nobody stands behind and what comes up this close is the ground under the ball.
 const UNDER_BALL := 3.0
+const FLOOR_REACH := 2.6
 const BALL_REACH := 1.7
-# A body this far over the edge, in shares of its loop, still counts as in the picture.
+# These are no thing in the world: the ball's own heat, and what sits on it.
+const ITS_OWN := ["heat_cook_off", "cut_governor"]
+# A thing this far over the edge, in shares of its loop, still counts as in the picture.
 const LOOP_OVER := 0.4
 # The pencil overshoots where it began, as a hand does.
 const LOOP_TURN := TAU * 1.08
 const EDGE := 96.0
 const ARROW := 74.0
 
+var kind := NOBODY
+var cut: CutOut
 var _game
 var _body: Node3D
 var _from := Vector3.INF
-# The middle of the whole figure, and how far it goes from there.
-var _middle := Vector3.INF
-var _reach := 1.0
+# Points round all of its parts.
+var _hull := PackedVector3Array()
+var _spot := Vector3.INF
+var _reach := 0.0
 var _t := 0.0
+var _rest: ColorRect
+var _look := ShaderMaterial.new()
 
 
 func setup(game) -> void:
 	_game = game
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_look.shader = LOOK
+	_rest = ColorRect.new()
+	_rest.material = _look
+	_rest.show_behind_parent = true
+	_rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_rest)
+	_rest.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 # `row` is the day as it was kept, `blow` the last blow that landed, if it was the one that ended the run.
 func show_hit(row: Dictionary, blow: Dictionary) -> void:
-	_t = 0.0
+	clear()
 	var source := String(row.get("by", ""))
 	_from = Vector3(blow["from"]) if source != "" and String(blow.get("source", "")) == source and blow.get("from") is Vector3 else Vector3.INF
 	_body = _culprit(source)
-	_measure()
+	_measure(source)
+	_play_out(true)
+	_look_again()
 	queue_redraw()
 
 
 func clear() -> void:
+	_play_out(false)
+	kind = NOBODY
+	_t = 0.0
 	_body = null
 	_from = Vector3.INF
-	_middle = Vector3.INF
+	_spot = Vector3.INF
+	_reach = 0.0
+	_hull.clear()
+	if cut != null:
+		cut.let_go()
+		cut.queue_free()
+		cut = null
+	_look.set_shader_parameter("cut", null)
+	_look.set_shader_parameter("cut_steps_back", false)
+	_look.set_shader_parameter("reach", 0.0)
+	_look.set_shader_parameter("on", 0.0)
 	queue_redraw()
 
 
 func step(delta: float) -> void:
-	_t = minf(_t + delta, DRAW_S)
+	var was := _t
+	_t += delta
+	_look.set_shader_parameter("on", clampf(_t / BACK_S, 0.0, 1.0))
+	# The figure may still have carried a flash of the blow in the first look.
+	# The plates of the ball still fly.
+	if kind in [SELF, FLOOR] or (was < LOOP_AT_S and _t >= LOOP_AT_S):
+		_look_again()
 	queue_redraw()
 
 
 # Where the thing is, or INF when nobody can point at it.
 func place() -> Vector3:
-	return _body.global_position if is_instance_valid(_body) and _body.is_inside_tree() else _from
+	if kind == SELF:
+		return _game.ctx.player.shown_position()
+	return _body.global_position if is_instance_valid(_body) and _body.is_inside_tree() else (_spot if _spot.is_finite() else _from)
 
 
-# {centre, radius} on screen while the thing is in the picture, else an empty one.
+# {centre, half} of the loop on screen while the thing is in the picture, else an empty one. Every part of the
+# thing is inside.
 func loop_on(cam: Camera3D, frame: Vector2) -> Dictionary:
-	var at := _middle
-	if not at.is_finite() or cam.is_position_behind(at):
+	if _hull.is_empty() or cam.is_position_behind(_middle()):
 		return {}
-	var centre := cam.unproject_position(at)
-	var px := (cam.unproject_position(at + cam.global_basis.x * _reach) - centre).length()
-	var radius := clampf(px * ROOM, LOOP_MIN, frame.y * LOOP_MAX_SHARE)
-	if not Rect2(Vector2.ZERO, frame).grow(radius * LOOP_OVER).has_point(centre):
+	var seen := PackedVector2Array()
+	for at in _hull:
+		if not cam.is_position_behind(at):
+			seen.append(cam.unproject_position(at))
+	var box := Rect2(seen[0], Vector2.ZERO)
+	for at in seen:
+		box = box.expand(at)
+	var centre := box.get_center()
+	var half := (box.size * 0.5).max(Vector2.ONE)
+	var far := 1.0
+	for at in seen:
+		far = maxf(far, ((at - centre) / half).length())
+	half = (half * far * ROOM).clamp(Vector2.ONE * LOOP_MIN, Vector2(frame.x, frame.y) * LOOP_MAX_SHARE)
+	if not Rect2(Vector2.ZERO, frame).grow(minf(half.x, half.y) * LOOP_OVER).has_point(centre):
 		return {}
-	return {"centre": centre, "radius": radius}
+	return {"centre": centre, "half": half}
 
 
 func arrow_way(cam: Camera3D) -> Vector2:
 	return StopRing.ground_dir(cam, _game.ctx.player.shown_position(), place())
 
 
-func _measure() -> void:
-	_middle = place()
-	_reach = 1.0
-	if not is_instance_valid(_body):
-		var ball: Vector3 = _game.ctx.player.shown_position()
-		if _from.is_finite() and Vector2(_from.x - ball.x, _from.z - ball.z).length() < UNDER_BALL:
-			_middle = ball
-			_reach = BALL_REACH
-		return
-	var own = _body.get("radius")
-	_reach = maxf(0.5, float(own)) if own is float else 1.0
-	var figure: Node = _body.visual_root() if _body.has_method("visual_root") else _body
-	var box := AABB()
+func _middle() -> Vector3:
+	var box := AABB(_hull[0], Vector3.ZERO)
+	for at in _hull:
+		box = box.expand(at)
+	return box.get_center()
+
+
+func _measure(source: String) -> void:
+	var ball: Vector3 = _game.ctx.player.shown_position()
+	if is_instance_valid(_body):
+		kind = BODY
+		# Its own body, not a place in a crowd's batch, and without the white of the last blow.
+		if _body.has_method("stand_clear"):
+			_body.stand_clear()
+		var own = _body.get("radius")
+		var figure: Node = _body.visual_root() if _body.has_method("visual_root") else _body
+		_cut_out(figure, maxf(0.5, float(own)) if own is float else 1.0)
+	elif source in ITS_OWN:
+		kind = SELF
+		for root in _ball():
+			_cut_out(root, 1.0)
+		# Its plates still fly, so the loop goes round where it broke.
+		_hull.clear()
+		for side in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+			_hull.append_array([ball + side * BALL_REACH, ball - side * BALL_REACH])
+	elif _from.is_finite():
+		var mark: Dictionary = _game.combat.ground_mark(source)
+		if mark.is_empty() and Vector2(_from.x - ball.x, _from.z - ball.z).length() < UNDER_BALL:
+			mark = {"at": Vector3(ball.x, _game.ctx.terrain.ground_below(ball), ball.z), "reach": FLOOR_REACH}
+		kind = AWAY if mark.is_empty() else FLOOR
+		if kind == FLOOR:
+			_spot = mark["at"]
+			_reach = mark["reach"]
+			# Here the ball is what lies in front: it steps back, the ground does not.
+			for root in _ball():
+				_cut_out(root, 1.0)
+			_hull.clear()
+			for i in LOOP_STEPS:
+				_hull.append(_spot + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / LOOP_STEPS) * _reach)
+	if _hull.is_empty() and place().is_finite() and kind != AWAY:
+		_hull.append(place())
+
+
+func _cut_out(figure: Node, radius: float) -> void:
+	var parts := []
 	for view: MeshInstance3D in figure.find_children("*", "MeshInstance3D", true, false):
 		if view.mesh == null or not view.is_visible_in_tree():
 			continue
-		var part := view.global_transform * view.get_aabb()
+		var box := view.get_aabb()
+		var part := view.global_transform * box
 		# Marks painted on the ground and long beams are not the figure.
-		if part.size.y < FLAT or part.get_longest_axis_size() > _reach * TALLEST * 2.0:
+		if part.size.y < FLAT or part.get_longest_axis_size() > radius * TALLEST * 2.0:
 			continue
-		box = part if box.size == Vector3.ZERO else box.merge(part)
-	if box.size != Vector3.ZERO:
-		_middle = box.get_center()
-		_reach = clampf(box.get_longest_axis_size() * 0.5, _reach, _reach * TALLEST)
+		parts.append(view)
+		for i in 8:
+			_hull.append(view.global_transform * box.get_endpoint(i))
+	if parts.is_empty():
+		return
+	if cut == null:
+		cut = CutOut.new()
+		add_child(cut)
+		_look.set_shader_parameter("cut", cut.get_texture())
+	cut.take(cut.views() + parts)
+
+
+# What is left of the ball: the cage with the pilot, and the plates.
+func _ball() -> Array:
+	var fall = _game.presentation.get("ball_break") if _game.presentation != null else null
+	return [_game.ctx.player.visual_root(), fall].filter(func(root): return root != null)
+
+
+func _look_again() -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return
+	if cut != null:
+		cut.draw_through(cam, Vector2i(get_viewport().get_visible_rect().size))
+	_look.set_shader_parameter("cut_steps_back", kind == FLOOR)
+	if kind == FLOOR:
+		var up := tan(deg_to_rad(cam.fov) * 0.5)
+		var frame := get_viewport().get_visible_rect().size
+		_look.set_shader_parameter("opening", Vector2(up * frame.x / frame.y, up))
+		_look.set_shader_parameter("lens", cam.get_camera_transform().basis.orthonormalized())
+		_look.set_shader_parameter("spot", _spot - cam.get_camera_transform().origin)
+		_look.set_shader_parameter("reach", _reach)
+
+
+# The world stands still, but the sparks and splinters of the blow burn out.
+func _play_out(on: bool) -> void:
+	if _game.presentation != null and _game.presentation.has_method("play_out"):
+		_game.presentation.play_out(on)
 
 
 # Several of a kind may stand about: the one that hit is the nearest to where the blow came from.
@@ -127,13 +249,13 @@ func _culprit(source: String) -> Node3D:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, SHADE.a * _t / DRAW_S))
 	var cam := get_viewport().get_camera_3d()
-	if cam == null or not place().is_finite():
+	if cam == null or _t < LOOP_AT_S or not place().is_finite():
 		return
+	var drawn := minf(1.0, (_t - LOOP_AT_S) / DRAW_S)
 	var seen := loop_on(cam, size)
 	if not seen.is_empty():
-		_stroke(_loop(seen["centre"], seen["radius"]))
+		_stroke(_ground_loop(cam, drawn) if kind == FLOOR else _loop(seen["centre"], seen["half"], drawn))
 		return
 	var way := arrow_way(cam)
 	var half := size * 0.5 - Vector2.ONE * EDGE
@@ -142,13 +264,26 @@ func _draw() -> void:
 	_stroke(PackedVector2Array([tip - way.rotated(0.62) * ARROW, tip, tip - way.rotated(-0.62) * ARROW]))
 
 
-func _loop(centre: Vector2, radius: float) -> PackedVector2Array:
+static func _hand(turn: float) -> float:
+	return 1.0 + 0.02 * sin(turn * 2.0 + 0.7) + 0.05 * turn / LOOP_TURN
+
+
+func _loop(centre: Vector2, half: Vector2, drawn: float) -> PackedVector2Array:
 	var points := PackedVector2Array()
-	var shown := int(ceilf(LOOP_STEPS * _t / DRAW_S))
-	for i in shown + 1:
+	for i in int(ceilf(LOOP_STEPS * drawn)) + 1:
 		var turn := LOOP_TURN * i / LOOP_STEPS
-		var wobble := 1.0 + 0.035 * sin(turn * 2.0 + 0.7) + 0.05 * turn / LOOP_TURN
-		points.append(centre + Vector2.from_angle(turn - 2.2) * radius * wobble * Vector2(1.06, 0.97))
+		points.append(centre + Vector2.from_angle(turn - 2.2) * half * _hand(turn))
+	return points
+
+
+# Lies on the ground, so it cannot be read as a loop round the ball.
+func _ground_loop(cam: Camera3D, drawn: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in int(ceilf(LOOP_STEPS * drawn)) + 1:
+		var turn := LOOP_TURN * i / LOOP_STEPS
+		var at := _spot + Vector3.RIGHT.rotated(Vector3.UP, turn) * _reach * ROOM * _hand(turn)
+		if not cam.is_position_behind(at):
+			points.append(cam.unproject_position(at))
 	return points
 
 

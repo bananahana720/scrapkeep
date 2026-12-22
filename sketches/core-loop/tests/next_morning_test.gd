@@ -83,7 +83,9 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
+# Somebody steered in this run: a run nobody touched is next_morning_hands_test's.
 func _die(source: String) -> void:
+	root.push_input(_key(KEY_W))
 	_game.run.damage(9999.0, source)
 	await _frames(1)
 
@@ -271,19 +273,28 @@ func _culprit() -> void:
 			var box := view.global_transform * view.get_aabb()
 			low = minf(low, cam.unproject_position(Vector3(made[1].global_position.x, box.end.y, made[1].global_position.z)).y)
 			high = maxf(high, cam.unproject_position(Vector3(made[1].global_position.x, box.position.y, made[1].global_position.z)).y)
-	_t.check("M8 from its feet to its head", is_finite(low) and maxf(absf(low - loop["centre"].y), absf(high - loop["centre"].y)) < loop["radius"] * 1.1,
-		"%.0f to %.0f in %s" % [low, high, loop])
+	_t.check("M8 from its feet to its head", is_finite(low) and maxf(absf(low - loop["centre"].y), absf(high - loop["centre"].y)) < loop["half"].y
+		and high - low > loop["half"].y * 0.8, "%.0f to %.0f in %s" % [low, high, loop])
+	var alone: Array = hit.cut.views() if hit.cut != null else []
+	_t.check("M8 it is seen alone in its colours", not alone.is_empty() and alone.all(func(view): return made[1].is_ancestor_of(view) and view.layers & hit.CutOut.LAYER != 0))
+	_t.check("M8 and the sparks of the blow burn out", _game.presentation.vfx.process_mode == Node.PROCESS_MODE_ALWAYS)
 	cam.look_at_from_position(made[1].global_position + Vector3(0.0, 2.0, 14.0), made[1].global_position + Vector3(0.0, 0.0, 40.0))
 	_t.check("M8 behind the camera it gets none", hit.loop_on(cam, frame).is_empty())
 	cam.look_at_from_position(made[1].global_position + Vector3(0.0, 9.0, 4.0), made[1].global_position + Vector3(0.0, 3.0, 24.0))
 	_game.player.reset_to(made[1].global_position + Vector3(0.0, 0.0, 14.0))
 	_t.check("M8 what stands behind is shown at the bottom, however the camera is tilted", hit.arrow_way(cam).y > 0.95, str(hit.arrow_way(cam)))
 	var under: Vector3 = _game.player.shown_position()
+	under.y = _game.ctx.terrain.ground_below(under) + 1.0
+	_game.player.reset_to(under)
 	hit.show_hit({"by": "silt_boil"}, {"source": "silt_boil", "from": under + Vector3.DOWN * 4.0})
 	cam.look_at_from_position(under + Vector3(0.0, 3.0, 8.0), under)
 	loop = hit.loop_on(cam, frame)
-	_t.check("M8 what comes up under the ball gets the loop where the ball is", not loop.is_empty() and loop["centre"].distance_to(cam.unproject_position(under)) < 2.0, str(loop))
+	var ground := Vector3(under.x, _game.ctx.terrain.ground_below(under), under.z)
+	_t.check("M8 what comes up under the ball gets a loop on the ground, wider than high", hit.kind == hit.FLOOR and not loop.is_empty()
+		and absf(loop["centre"].x - cam.unproject_position(ground).x) < 2.0 and loop["half"].x > loop["half"].y * 1.5, str(loop))
+	_t.check("M8 the other thing is let go", alone.all(func(view): return view.layers & hit.CutOut.LAYER == 0))
 	hit.clear()
+	_t.check("M8 afterwards the effects stand and fall with the game again", _game.presentation.vfx.process_mode == Node.PROCESS_MODE_INHERIT and hit.cut == null)
 	_t.check("M8 nothing is pointed at when nothing is known", not hit.place().is_finite())
 	cam.free()
 
