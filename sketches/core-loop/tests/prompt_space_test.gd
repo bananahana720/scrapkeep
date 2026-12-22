@@ -20,7 +20,12 @@ class Controls:
 		return ball
 
 
+class Warnings:
+	var stop_warning = null
+
+
 class Play:
+	var hud := Warnings.new()
 	var camera := Controls.new()
 	var flow := camera
 	var player := camera
