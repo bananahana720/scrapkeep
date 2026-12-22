@@ -54,13 +54,16 @@ static func _iron() -> StandardMaterial3D:
 	return iron
 
 
-static func _dome() -> SphereMesh:
+static func _dome() -> ArrayMesh:
 	var dome := SphereMesh.new()
 	dome.radius = 0.36
 	dome.height = 0.72
 	dome.radial_segments = 20
 	dome.rings = 10
-	return dome
+	# Baked like the cage around it.
+	var st := SurfaceTool.new()
+	st.append_from(dome, 0, Transform3D.IDENTITY)
+	return st.commit()
 
 
 static func _cage() -> ArrayMesh:
