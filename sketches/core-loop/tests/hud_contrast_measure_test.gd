@@ -13,7 +13,6 @@ const LaunchCard := preload("res://src/ui/launch_card.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const RunStatus := preload("res://src/ui/run_status.gd")
 const Gauge := preload("res://src/ui/gauge.gd")
-const RestartMeter := preload("res://src/ui/restart_meter.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
@@ -279,11 +278,6 @@ func _initialize() -> void:
 	gg.set_reading(1.0, Palette.ARC, "100")
 	_t.check("W1-118: Gauge word_colors matches gauge color", Capture._word_colors(gg)[0].is_equal_approx(Palette.ARC))
 	gg.free()
-
-	var rm := RestartMeter.new()
-	rm.set_fraction(0.5)
-	_t.check("W1-118: RestartMeter word_colors matches ACCENT", Capture._word_colors(rm)[0].is_equal_approx(UiTokens.ACCENT))
-	rm.free()
 
 	var ab := AbilityBar.new()
 	ab.slots = [{"id": "a", "key": "key_1", "state": "ready", "selected": true, "icon": "res_scrap", "cooldown_frac": 0.0}]

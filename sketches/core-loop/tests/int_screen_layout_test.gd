@@ -101,8 +101,7 @@ static func _span(r: Rect2) -> String:
 	return "%d-%d" % [int(r.position.y), int(r.end.y)]
 
 
-# Worst case per band: the stage card over the toast row, then a long toast, each with
-# the restart meter under it; the objective with its punch and plating bars and three
+# Worst case per band: the stage card over the toast row, then a long toast; the objective with its punch and plating bars and three
 # cores; every bottom gauge beside the full ability bar.
 func _check_pieces() -> void:
 	_hud.toast("Warden broken: gates open")
@@ -115,8 +114,6 @@ func _check_pieces() -> void:
 		else:
 			_hud.launch_card.visible = false
 		_hud._process(0.0)
-		_hud._restart.set_fraction(1.0)
-		_hud._restart.visible = true
 		for size in SIZES:
 			_hud.layout(size)
 			var outside := []
@@ -133,7 +130,6 @@ func _check_pieces() -> void:
 			var prompt := Rect2(ScreenRegions.clamp_prompt(Vector2(0.0, size.y), low, size), low)
 			_report("a prompt stays out of the gauge's corner %dx%d" % [size.x, size.y], not prompt.intersects(ScreenRegions.corner(size))
 				and Rect2(Vector2.ZERO, size).encloses(prompt), "prompt %s" % prompt)
-	_hud._restart.set_fraction(0.0)
 	for size in SIZES:
 		_check_bottom_apart(size)
 	_hud.layout(_hud._screen_size())

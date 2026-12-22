@@ -36,7 +36,7 @@ const Keycap := preload("res://src/ui/keycap.gd")
 #   - the Q prompt follows LEGIBILITY's rules: first full meter of a run, retired after 3 uses,
 #     back after a refused press and after 90 s unused;
 #   - during the set piece the bar dims to 40 percent;
-#   - Q does nothing on the pause menu and X held 0.6 s quits;
+#   - Q does nothing on the pause menu and X held 0.6 s only asks;
 #   - the field notes retire the special row and add select and ultimate;
 #   - with a full meter in a fight the HUD reads 25 words or fewer.
 
@@ -389,7 +389,7 @@ func _check_notes() -> void:
 			menu = r["does"]
 	_report("field notes", not "special" in verbs and "select" in verbs and "ultimate" in verbs
 			and String(rows.get("fire", "")).contains("picked") and String(rows.get("harpoon", "")).contains("line skill loaded")
-			and menu.contains("X (hold)"),
+			and menu.contains("X (twice)"),
 		"verbs %s; pause row \"%s\"" % [verbs, menu])
 
 
@@ -492,19 +492,17 @@ func _check_pause() -> void:
 	_key(KEY_Q, false)
 	var q_quit := _quits
 	_key(KEY_X, true)
-	menu.step_quit(0.2)
+	menu.step_arm(0.6)
+	var echo := InputEventKey.new()
+	echo.physical_keycode = KEY_X
+	echo.keycode = KEY_X
+	echo.pressed = true
+	echo.echo = true
+	root.push_input(echo)
 	_key(KEY_X, false)
-	menu.step_quit(1.0)
-	var short_quit := _quits
-	_key(KEY_X, true)
-	menu.step_quit(0.3)
-	var mid := _quits
-	var fill: float = menu.quit_fill()
-	menu.step_quit(0.31)
-	_key(KEY_X, false)
-	_report("pause quit", open_before and q_quit == 0 and short_quit == 0 and mid == 0 and fill > 0.45 and fill < 0.55 and _quits == 1
-			and menu.QUIT_HOLD == 0.6 and menu.row("quit").key == "key_x",
-		"Q quit %d; a short X %d; X held 0.3 s %d at fill %.2f; X held 0.61 s %d" % [q_quit, short_quit, mid, fill, _quits])
+	_report("pause quit", open_before and q_quit == 0 and _quits == 0 and menu.armed() == "quit" and menu.row("quit").key == "key_x",
+		"Q quit %d; X held 0.6 s with its echo: quits %d, armed '%s'" % [q_quit, _quits, menu.armed()])
+	menu.step_arm(menu.ARM_SECONDS)
 
 
 # One HUD tick: the bar and the reticle read the record now.
