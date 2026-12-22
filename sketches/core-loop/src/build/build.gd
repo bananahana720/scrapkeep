@@ -1488,6 +1488,11 @@ func yard_cleared(at: Vector3) -> void:
 	Companion.on_yard_cleared(ctx.run, ctx.spawner, at)
 
 
+func job_paid(at: Vector3) -> void:
+	if not scrapless():
+		scrap.drop_panel(at, Panels.draw(panel_rng, _class_id()))
+
+
 func overtime_paid(at: Vector3, rings: int, finds: Array = []) -> void:
 	if scrapless() or rings <= 0:
 		return

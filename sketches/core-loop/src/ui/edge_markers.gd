@@ -163,6 +163,10 @@ func targets() -> Array[Dictionary]:
 			out.append_array(marks)
 			if is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
 				pass
+			elif game.world.warden_asleep():
+				var job: Vector3 = game.world.warden_release().open_job_at(game.player.shown_position())
+				if job.is_finite():
+					out.append({"at": job, "kind": "route_opened", "icon": Objectives.glyph("find_activity"), "mark": true})
 			elif flow.sealed and is_instance_valid(flow.warden):
 				out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
 			elif game.beacon != null:
@@ -210,7 +214,12 @@ func _mount_marks() -> Array[Dictionary]:
 func unfinished_sites() -> Array:
 	if game == null or game.world == null or game.world.activities == null:
 		return []
-	return game.world.activities.on_offer()
+	var sites: Array = game.world.activities.on_offer()
+	var release = game.world.warden_release()
+	if release == null:
+		return sites
+	var jobs: Array = release.activity_ids()
+	return sites.filter(func(site): return not jobs.has(String(site.id)))
 
 
 func cage_targets() -> Array[Dictionary]:

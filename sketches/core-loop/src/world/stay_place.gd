@@ -93,7 +93,7 @@ func can_raise() -> bool:
 		return false
 	if _row.has("event") and step == 0:
 		return _ctx.flow.in_stage()
-	return _standing() and not _ctx.flow.engaged() and _ctx.player.tuning.option("overtime") == "on"
+	return _standing() and not _ctx.flow.engaged() and not _ctx.flow.warden_held() and _ctx.player.tuning.option("overtime") == "on"
 
 
 func raise() -> bool:

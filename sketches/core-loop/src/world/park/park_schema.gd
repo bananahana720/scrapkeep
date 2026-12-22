@@ -226,6 +226,19 @@ const STAY_CALL_FIELDS := {"from_step": "n", "event": "s", "every_s": "n"}
 const STAY_STAND_FIELDS := {"at": "v2", "size": "v3"}
 const STAY_MAX_STEPS := 3
 const STAY_MIN_EVERY_S := 10.0
+# Some jobs wake the Warden (warden_release.gd). release: how many jobs it takes, where the Warden hangs, the yard
+# ([x, z, width, length] from its low corner) that a ball has to be in for it to come down, and how long that takes.
+# A job row: its ways, any of which finishes it, what it pays, and the outlet it sets running ("at" is the mouth,
+# "size" the fall below it). A way names a piece to break, a valve, an activity, or a line to cross
+# ("from" and "to" lie on the floor of the channel, "high_m" is how high above it still counts).
+const RELEASE_FIELDS := {"need": "n", "hang": "v3", "down_s": "n", "yard": "v4"}
+const JOB_FIELDS := {"id": "s", "ways": "a", "outlet": "o", "pays": ["none", "panel"]}
+const JOB_WAY_FIELDS := {
+	"break": {"on": "s", "id": "s"}, "valve": {"on": "s", "id": "s"}, "activity": {"on": "s", "id": "s"},
+	"pass": {"on": "s", "from": "v3", "to": "v3", "high_m": "n"},
+}
+const JOB_OUTLET_FIELDS := {"at": "v3", "size": "v3", "yaw_deg": "n"}
+const RELEASE_MIN_HANG_M := 30.0
 const DOMINO_FIELDS := {
 	"id": "s", "slabs": "a", "first_s": "n", "quicken": "n", "ram_mps": "v2", "pace": "v2", "ramp_deg": "n",
 	"wedge": "v3", "wedge_reach_m": "v2", "stay_m": "n",
@@ -391,6 +404,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 
 	var landmark: Dictionary = park["landmark"]
 	_landmark(out, landmark, ctx)
+	if park.has("release") or park.has("job_rows"):
+		_release(out, park, contraptions, activities)
 
 	var places := {DROP_IN: true, LANDMARK: true}
 	for id in rows:
@@ -667,6 +682,55 @@ static func _stay_row(out: Array, id: String, row: Dictionary, events: Dictionar
 	for entry in row["company"] + row["calls"]:
 		if entry is Dictionary and _is_num(entry.get("from_step")) and (int(entry["from_step"]) < 1 or int(entry["from_step"]) > steps):
 			_add(out, id, "range", "from_step %s is no step" % str(entry["from_step"]))
+
+
+static func _release(out: Array, park: Dictionary, contraptions: Dictionary, activities: Dictionary) -> void:
+	if not park.has("release") or not park.has("job_rows"):
+		_add(out, "release", "missing", "release and job_rows come together")
+		return
+	var jobs := _rows(out, park, "job_rows", JOB_FIELDS)
+	if not _fields(out, "release", park["release"], RELEASE_FIELDS):
+		return
+	var need := float(park["release"]["need"])
+	if need < 1.0 or need > jobs.size() or need != floorf(need):
+		_add(out, "release", "range", "%s of %d jobs is no count" % [str(need), jobs.size()])
+	if float(park["release"]["down_s"]) <= 0.0:
+		_add(out, "release", "range", "the Warden needs time to come down")
+	var warden = park["landmark"].get("warden")
+	if not warden is Dictionary or not _is_vec(warden.get("anchor"), 3):
+		_add(out, "release", "reference", "a release needs a landmark warden with an anchor")
+	elif float(park["release"]["hang"][1]) - float(warden["anchor"][1]) < RELEASE_MIN_HANG_M:
+		_add(out, "release", "reach", "the Warden hangs at least %d m above its stand, out of a ball's reach" % int(RELEASE_MIN_HANG_M))
+	var yard: Array = park["release"]["yard"]
+	var stand = warden.get("anchor") if warden is Dictionary else null
+	if float(yard[2]) <= 0.0 or float(yard[3]) <= 0.0:
+		_add(out, "release", "range", "the yard needs a width and a length")
+	elif _is_vec(stand, 3) and not Rect2(yard[0], yard[1], yard[2], yard[3]).has_point(Vector2(stand[0], stand[2])):
+		_add(out, "release", "yard", "the Warden's stand is not in its yard")
+	var pieces: Array = park.get("destructible_rows", []).map(func(piece): return piece.get("id", ""))
+	for id in jobs:
+		_fields(out, id, jobs[id]["outlet"], JOB_OUTLET_FIELDS)
+		if (jobs[id]["ways"] as Array).is_empty():
+			_add(out, id, "missing", "a job needs a way to be done")
+		for way in jobs[id]["ways"]:
+			if not way is Dictionary or not JOB_WAY_FIELDS.has(way.get("on")):
+				_add(out, id, "enum", "a way is on one of %s" % str(JOB_WAY_FIELDS.keys()))
+				continue
+			if not _fields(out, id, way, JOB_WAY_FIELDS[way["on"]]):
+				continue
+			var known := true
+			match way["on"]:
+				"break":
+					known = pieces.has(way["id"])
+				"valve":
+					known = contraptions.has(way["id"]) and contraptions[way["id"]]["kind"] == "valve"
+				"activity":
+					known = activities.has(way["id"])
+				"pass":
+					if way["from"][0] == way["to"][0] and way["from"][2] == way["to"][2]:
+						_add(out, id, "range", "a line to cross needs two ends")
+			if not known:
+				_add(out, id, "reference", "no %s %s in this park" % [way["on"], way.get("id")])
 
 
 static func _domino_row(out: Array, id: String, row: Dictionary, homes: Dictionary) -> void:

@@ -45,6 +45,7 @@ const Stoplogs := preload("res://src/world/stoplogs.gd")
 const SurgeTank := preload("res://src/world/surge_tank.gd")
 const KitDressing := preload("res://src/world/kit_dressing.gd")
 const StayPlace := preload("res://src/world/stay_place.gd")
+const WardenRelease := preload("res://src/world/warden_release.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 const CanalRake := preload("res://src/world/canal_rake.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
@@ -561,7 +562,7 @@ func _host_park_works(map) -> void:
 	_release_park_works()
 	if not "park" in map:
 		return
-	for kind in [Stoplogs, CanalRake, PigRun, SurgeTank, KitDressing, StayPlace]:
+	for kind in [Stoplogs, CanalRake, PigRun, SurgeTank, KitDressing, StayPlace, WardenRelease]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
 			var work: Node3D = kind.new()
@@ -905,6 +906,21 @@ func _on_neutral_player_hit(amount: float, push: Vector3, source: String) -> voi
 		ctx.run.damage(amount, source)
 	if ctx.player != null and ctx.player.has_method("shove"):
 		ctx.player.shove(push)
+
+
+func warden_release() -> WardenRelease:
+	for work in _park_works:
+		if work is WardenRelease:
+			return work
+	return null
+
+
+func warden_asleep() -> bool:
+	return ctx.flow.warden_held() and warden_release() != null and not warden_release().is_awake()
+
+
+func valve_open(id: String) -> bool:
+	return contraptions.has(ctx.run.stage) and contraptions[ctx.run.stage].valve_open(id)
 
 
 static func _destructible_rows(map) -> Array:

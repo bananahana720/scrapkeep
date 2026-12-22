@@ -216,6 +216,8 @@ func _physics_process(delta: float) -> void:
 	if not ctx.flow.sealed or not is_instance_valid(ctx.flow.warden):
 		_retire_crew()
 		return
+	if ctx.flow.warden_held():
+		return
 	var ball: Vector3 = ctx.player.shown_position()
 	if lock_active():
 		_step_crew(delta, ball)

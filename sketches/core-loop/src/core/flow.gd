@@ -63,6 +63,7 @@ var _engaged := false
 var _sighted := false
 const SIGHT_SHARE := 3.5
 var _warden_at := Vector3.ZERO
+var _held := false
 const SEALED_CAP := 0.99
 const WARDEN_MATCH := 6.0
 var _warned := {}
@@ -1067,6 +1068,7 @@ func _place_beacon() -> void:
 	if is_instance_valid(warden):
 		warden.queue_free()
 	_engaged = false
+	_held = false
 	_arrival = {}
 	_sighted = false
 	sealed = (not ctx.calm) or force_warden
@@ -1074,6 +1076,27 @@ func _place_beacon() -> void:
 	_warden_at = warden.global_position if warden != null else Vector3.ZERO
 	if warden == null:
 		sealed = false
+
+
+# A park can keep its Warden out of the stage until enough of its jobs are done (world/warden_release.gd). A held
+# Warden is no part of the fight, and rolling into its yard starts nothing.
+func hold_warden() -> void:
+	if _engaged or not sealed or not is_instance_valid(warden):
+		return
+	_held = true
+	ctx.spawner.set_aside(warden)
+
+
+func wake_warden() -> void:
+	if not _held:
+		return
+	_held = false
+	if is_instance_valid(warden):
+		ctx.spawner.bring_back(warden)
+
+
+func warden_held() -> bool:
+	return _held
 
 
 func _spawn_warden() -> Node3D:
@@ -1148,6 +1171,9 @@ func physics_step(delta: float) -> void:
 		STAGE, BEACON:
 			if sealed and not is_instance_valid(warden):
 				_warden_vanished()
+				return
+			if _held:
+				_rescue_if_fallen(ball)
 				return
 			var done: bool = beacon.advance(delta, ball, sealed)
 			if sealed:
