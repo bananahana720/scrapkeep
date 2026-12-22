@@ -55,7 +55,8 @@ var director
 var events
 var event_families := {}
 var _park_warden_staggered := false
-var _park_warden_chunks := 4
+var _park_warden_chunks := BossPosture.CHUNKS
+var _warden_total := BossPosture.CHUNKS
 var _warden_phase := 0
 var view
 var launch
@@ -324,7 +325,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 		_publish(events.end_all())
 	EventFamilies.release(events, event_families, self if Terrain.worker_builds() and is_inside_tree() else null)
 	_park_warden_staggered = false
-	_park_warden_chunks = 4
+	_warden_total = BossPosture.CHUNKS
+	_park_warden_chunks = _warden_total
 	_warden_phase = 0
 	launch.stop()
 	ride = null
@@ -838,6 +840,10 @@ func _step_cut_governor(delta: float, _ball: Vector3, velocity: Vector3) -> void
 
 
 func _on_park_warden_engaged(_stage: int) -> void:
+	var enemy = ctx.flow.warden
+	if is_instance_valid(enemy) and enemy.has_method("chunk_count"):
+		_warden_total = enemy.chunk_count()
+		_park_warden_chunks = _warden_total
 	_warden_phase_to(1)
 	if events != null:
 		events.notify_warden_phase("engaged")
@@ -851,19 +857,19 @@ func _on_park_warden_posture(enemy: Node3D, _posture: float, staggered: bool) ->
 	_park_warden_staggered = staggered
 	var phase_left: int = enemy.phase_chunks_left() if enemy.has_method("phase_chunks_left") else enemy.chunks_left()
 	var left: int = mini(_park_warden_chunks, phase_left)
-	for lost in range(4 - _park_warden_chunks + 1, 4 - left + 1):
-		if lost <= 3 and events != null:
+	for lost in range(_warden_total - _park_warden_chunks + 1, _warden_total - left + 1):
+		if lost < _warden_total and events != null:
 			events.notify_warden_phase("chunk_%d" % lost)
 	_park_warden_chunks = left
-	if left < BossPosture.CHUNKS:
-		_warden_phase_to(BossPosture.CHUNKS - maxi(left, 1) + 1)
+	if left < _warden_total:
+		_warden_phase_to(_warden_total - maxi(left, 1) + 1)
 
 
 func _warden_phase_to(phase: int) -> void:
-	while _warden_phase < mini(phase, BossPosture.CHUNKS):
+	while _warden_phase < mini(phase, _warden_total):
 		_warden_phase += 1
-		assert(_warden_phase <= BossPosture.CHUNKS)
-		ctx.events.fight_phase_changed.emit(WARDEN_FIGHT, _warden_phase, BossPosture.CHUNKS)
+		assert(_warden_phase <= _warden_total)
+		ctx.events.fight_phase_changed.emit(WARDEN_FIGHT, _warden_phase, _warden_total)
 
 
 func _awake_warden() -> Dictionary:

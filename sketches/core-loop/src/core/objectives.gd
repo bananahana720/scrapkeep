@@ -68,8 +68,6 @@ const TAGS := {
 	"cap": "VENT CAP",
 	"cockpit": "COCKPIT",
 	"scooter": "SCOOTER",
-	"sheet": "RIDE UP",
-	"sheet_soon": "WATER SOON",
 	"latch": "HOOK",
 	"shoot": "SHOOT",
 	"core": "CORE",
@@ -186,14 +184,14 @@ static func choose(reading: Dictionary) -> String:
 			if r["fight"] == "posture":
 				if not r["engaged"]:
 					return "find_warden"
+				if r["mount"] == "dam_face":
+					return "ride_sheet"
 				if r["mount"] == "flume" and (r["staggered"] or not r["struggling"]):
 					return "line_fight"
 				if r["staggered"]:
 					return "smash_core"
 				if r["struggling"]:
 					return "grow_return"
-				if r["mount"] == "dam_face":
-					return "ride_sheet"
 				return "break_guard"
 			return "break_warden"
 		"gates":

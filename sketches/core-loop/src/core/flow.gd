@@ -754,6 +754,10 @@ func riding_exit() -> bool:
 	return _exit_ride != null
 
 
+func presenting_gates() -> bool:
+	return not riding_exit() or _exit_ride.reveal_in <= 0.0
+
+
 func _clear_exit_ride() -> void:
 	if riding_exit():
 		_exit_ride.clear()
@@ -1584,7 +1588,7 @@ func objective_text() -> String:
 		"percent": percent,
 		"punch": int(punch_now()),
 		"plating": int(warden_plating()),
-		"hint": stage_def()["warden_hint"],
+		"hint": warden.get_meta("warden_hint", stage_def()["warden_hint"]) if is_instance_valid(warden) else stage_def()["warden_hint"],
 	}
 	match state:
 		STAGE, BEACON:

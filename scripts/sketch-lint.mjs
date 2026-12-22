@@ -1976,10 +1976,6 @@ export function lintL26(file, text) {
 }
 
 export const CONTACT_OWNERS = {
-  "src/combat/warden_reactor.gd": {
-    sites: 1,
-    why: "order-independent membership check (.get_colliding_bodies().has(warden))",
-  },
   "src/experimental/dynamic_setpieces.gd": {
     sites: 1,
     why: "legacy experimental pad overlap loop; sort bodies deterministically before promoting out of experimental",
