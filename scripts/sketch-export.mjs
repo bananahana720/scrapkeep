@@ -110,16 +110,18 @@ export function parseArgs(argv) {
   let runWinProof = false;
   let bossSmokeOnly = false;
   let selfPlay = false;
+  let archive = true;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--win-proof") runWinProof = true;
     else if (arg === "--boss-smoke-only") bossSmokeOnly = true;
     else if (arg === "--self-play") selfPlay = true;
+    else if (arg === "--no-archive") archive = false;
     else if (arg.startsWith("--stems-from=")) stemsFrom = arg.slice("--stems-from=".length);
     else if (arg === "--stems-from" && i + 1 < argv.length) stemsFrom = argv[++i];
     else throw new Error("unknown argument: " + arg);
   }
-  return { stemsFrom, winProof: runWinProof, bossSmokeOnly, selfPlay };
+  return { stemsFrom, winProof: runWinProof, bossSmokeOnly, selfPlay, archive };
 }
 
 export function defaultStemsFrom(gitCommonDir) {
@@ -803,18 +805,20 @@ async function main() {
   );
   await copyNotices(outDir);
   await writeFile(path.join(outDir, "HOW-TO-RUN.txt"), howToRun({ sha7: version }));
-  const tar = run("tar", tarArgs(outDir, sha7, dirty, args.selfPlay));
-  if (tar.status !== 0) fail("tar failed\n" + tar.stderr);
-  const tarball = path.join(
-    path.dirname(outDir),
-    packageName(sha7, dirty, args.selfPlay) + ".tar.gz",
-  );
+  let packageLine = "package: none (--no-archive)";
+  if (args.archive) {
+    const tar = run("tar", tarArgs(outDir, sha7, dirty, args.selfPlay));
+    if (tar.status !== 0) fail("tar failed\n" + tar.stderr);
+    const tarball = path.join(
+      path.dirname(outDir),
+      packageName(sha7, dirty, args.selfPlay) + ".tar.gz",
+    );
+    packageLine = `package: ${tarball} (${((await stat(tarball)).size / 1048576).toFixed(1)} MiB)`;
+  }
 
   const size = (await stat(exe)).size;
   console.log("version: " + version + " " + stamp);
-  console.log(
-    "package: " + tarball + " (" + ((await stat(tarball)).size / 1048576).toFixed(1) + " MiB)",
-  );
+  console.log(packageLine);
   console.log("executable: " + exe);
   console.log(
     "pack size: " + size + " bytes (" + (size / 1048576).toFixed(1) + " MiB, pack embedded)",
@@ -827,7 +831,7 @@ async function main() {
     console.log(
       "self-play: pack carries tools/ (launch with -- --self-play); not the shipped pack",
     );
-  console.log(nextStepLine());
+  if (args.archive) console.log(nextStepLine());
 }
 
 async function winProof(outDir) {

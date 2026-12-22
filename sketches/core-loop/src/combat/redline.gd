@@ -145,7 +145,9 @@ func fuse_left() -> float:
 
 
 const KETTLE_S := 2.0
-const KETTLE_HZ := Vector2(4.0, 10.0)
+# The shell's beat quickens as the fuse runs out, and never passes three a second: faster flashing
+# can bring on a seizure.
+const KETTLE_HZ := Vector2(1.5, 3.0)
 
 
 func kettle_live() -> bool:
