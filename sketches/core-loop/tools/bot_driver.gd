@@ -1343,8 +1343,11 @@ func _roam(delta: float) -> void:
 				_goal = "carry lightning"
 				var field = game.world.strike_field()
 				var distance: float = game.player.shown_position().distance_to(target)
+				var approach: float = game.player.planar_velocity().length()
+				# A 46 m/s landing takes much more room to brake than a rolling start.
+				var braking := distance < maxf(24.0, approach * 1.15) and approach > 12.0
 				if field != null and field.carry.seconds_left() <= 0.0 and target != field.carry.needle() \
-						and (distance < 6.0 or (distance < 24.0 and game.player.planar_velocity().length() > 12.0)):
+						and (distance < 6.0 or braking):
 					source.hold = {"brake_held": true}
 					return
 				_drive(target, null, delta)
