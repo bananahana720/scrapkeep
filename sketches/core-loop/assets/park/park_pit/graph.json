@@ -1,11 +1,11 @@
 {
-  "bake_sha256": "fcfed4f9448096466b66f4cbe6a1986e666f6e9e5aa724f85a59ce37499ba376",
+  "bake_sha256": "45d9d88b6c0fbc18022e90da838a1792c770219f7cb08b5cc53a806b562442f1",
   "beacon_ok": true,
   "breaches": [],
   "bytes": 782788,
   "edges": 306281,
   "files": {
-    "deposits.bin": "f2764834bbff6b8fb5d0fed4863a375c8b992b00da8f5396fd399115d334cd57"
+    "deposits.bin": "8617246c22318146ee71df3a50488f6708b5c318cce4754433a6fc8822e2ed9f"
   },
   "first_failed": "",
   "flags": {
@@ -24,7 +24,7 @@
   "longest_est_m": 3203,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "3cdaf79bc414ecd9ef8246b48bbdbf1eff3c641dfffac4d4f7ae67e5352ee047",
+  "park_sha256": "0909db971464d9e8bcf37f1427b27d11844d19f8a680117dcbf6fe70d985c81d",
   "pockets": [
     {
       "clear_ring": [],
