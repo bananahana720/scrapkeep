@@ -5,7 +5,6 @@ extends SceneTree
 # of a park without a net.
 
 const T := preload("res://tests/support/t.gd")
-const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const Parks := preload("res://src/core/park_defs.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -26,7 +25,7 @@ func _run() -> void:
 	terrain.build(world)
 	for i in terrain.maps.size():
 		var map = terrain.maps[i]
-		if map.sky_below() > -INF and not CliffSkin.has_bake(map.title):
+		if map.sky_below() > -INF:
 			_land(map, terrain.ground_callable(i + 1))
 	_land_without_a_net(terrain)
 	quit(_t.verdict())

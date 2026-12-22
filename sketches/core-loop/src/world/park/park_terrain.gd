@@ -894,9 +894,7 @@ static func _load_tints_state(state: BuildState, path: String) -> void:
 			state.deck = wear
 		for row: Dictionary in state.map.park.get("sunk_rows", []):
 			state.sunk.append([Rect2i(int(row.rect[0]), int(row.rect[1]), int(row.rect[2]) + 1, int(row.rect[3]) + 1), row.drop_m])
-		# Where a park's walls are models (cliff_skin.gd), its terrain is already undrawn beside them.
-		if not CliffSkin.has_bake(state.map_id):
-			state.open_sky = state.map.sky_below()
+		state.open_sky = state.map.sky_below()
 
 
 static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null, brighten := false) -> Dictionary:
