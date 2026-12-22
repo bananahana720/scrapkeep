@@ -8,6 +8,7 @@ const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MindDial := preload("res://src/boss/mind_dial.gd")
+const MindPlateOff := preload("res://src/boss/mind_plate_off.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -52,6 +53,11 @@ const JERK_BACK := 1.1
 const JERK_LEAN := 0.13
 const JERK_SECONDS := 0.7
 const JERK_SWINGS := 2.6
+# Where a broken plate leaves the machine, beside its middle and over the ball, and how fast, in metres a second.
+const PLATE_FROM_UP := 5.0
+const PLATE_FROM_SIDE := 2.5
+const PLATE_ACROSS := 7.0
+const PLATE_NEARER := 1.0
 const REST_SINK := 0.7
 const REST_LEAN := 0.09
 const REST_DIAL_SINK := 0.6
@@ -256,6 +262,20 @@ func _physics_process(delta: float) -> void:
 		BossModel.play(_kit_anim, "final_quiet")
 		if not module.ctx.flow.victory_plan.is_valid():
 			show_hired()
+
+
+# One of its plates flies off, seen from where the player stands: beside the ball and past it, `side` 1 to the right.
+func throw_plate(broken: int, ball: Vector3, looking: Vector3, side: float) -> Node3D:
+	var plate := base.find_child("Mantle%d" % (broken - 1), true, false) as MeshInstance3D
+	if plate == null:
+		return null
+	var across := looking.cross(Vector3.UP).normalized() * side
+	var off := MindPlateOff.new()
+	module.ctx.root.add_child(off)
+	var from: Vector3 = module.warden.global_position
+	from.y = ball.y + PLATE_FROM_UP
+	off.throw(plate, from + across * PLATE_FROM_SIDE, across * PLATE_ACROSS - looking * PLATE_NEARER)
+	return off
 
 
 # Thrown back the way the ball was going.

@@ -47,6 +47,8 @@ const LATE_SPEED := 4.0
 # A blow that counted: how long nothing calls the machine guarded. One that did not: how often it rings, and how near the
 # machine a flash would read as a blow on it.
 const STRUCK_SECONDS := 1.0
+# How long the plate that flies off has the picture before anything new comes.
+const PLATE_SECONDS := 0.7
 const CLANG_APART := 0.25
 const FLASH_NEAR := 6.0
 # A slower ball has no line to read.
@@ -136,6 +138,7 @@ var _blow_at := -INF
 var _blow_tick := -1
 var _bounce_tick := -1
 var _clang_at := -INF
+var _plate_left := 0.0
 var _aim := Vector3.FORWARD
 var _loose_since := 0.0
 var _step_off := Vector3.FORWARD
@@ -214,6 +217,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_late = 0.0
 	_blow_at = -INF
 	_clang_at = -INF
+	_plate_left = 0.0
 	if not ctx.events.strike_deflected.is_connected(_on_bounced):
 		ctx.events.strike_deflected.connect(_on_bounced)
 	_behind = false
@@ -384,6 +388,7 @@ func _physics_process(delta: float) -> void:
 		_struck = _struck and (phase == LAST_PHASE or beat.count() >= BANG)
 	if not guard_open():
 		warden.show_guard(guard.share())
+	_step_plate(delta)
 	_step_attacks()
 	if not active() or not is_instance_valid(warden) or _opening.holding(ctx, warden, clock, Rules.INTRO_SECONDS) \
 			or _in_transition():
@@ -413,7 +418,7 @@ func _step_room(delta: float) -> void:
 	for attack in attacks:
 		if attack["family"] == "plate" and is_instance_valid(attack["hazards"][0]):
 			gloves.reach_out(attack["hazards"][0], attack["out"])
-	gloves.step(delta, guard.cover if state == FIGHT else "", guard.gloves, state == FIGHT and phase == LAST_PHASE, guard_open() and not _struck)
+	gloves.step(delta, guard.cover if state == FIGHT and _plate_left <= 0.0 else "", guard.gloves, state == FIGHT and phase == LAST_PHASE and _plate_left <= 0.0, guard_open() and not _struck)
 	gloves.nudge(ball, ctx.player.state.velocity)
 	if beat.running:
 		room.show_beat(_rings_lit(), shows_open(), 1.0 - beat.within())
@@ -1003,11 +1008,11 @@ func _enter_phase(next: int) -> void:
 	beat.tempo(phase)
 	if _phases != null:
 		_phases.enter(mini(phase, FightPhases.BOSS_MAX), clock)
-	room.raise_kickers(phase == 2)
+	room.raise_kickers(false)
+	_throw_plate()
 	room.hang_weights(false)
 	if phase == 2:
 		guard.cover_habit(warden.fleet.habits if warden.fleet != null else null)
-		_show_habit()
 	elif phase >= 3:
 		guard.gloves = 1
 		gloves.keep_one()
@@ -1026,6 +1031,26 @@ func _enter_phase(next: int) -> void:
 		below.keep_beating(WALK_OUT_COUNTS * beat.seconds)
 	_music_phase_emitted = phase
 	ctx.events.emit_signal("boss_phase_changed", MindAttacks.anthem_phase(phase), "")
+
+
+# The player first sees what broke, then what comes for it.
+func _throw_plate() -> void:
+	_plate_left = PLATE_SECONDS
+	if not is_instance_valid(_dress):
+		return
+	var plate = _dress.throw_plate(phase - 1, ctx.player.ball_position(), looking(), 1.0 if phase % 2 == 0 else -1.0)
+	if plate != null:
+		plate.ground = room.surface
+		plate.landed.connect(func(at: Vector3): ctx.events.world_fact.emit("mind_plate", at))
+
+
+func _step_plate(delta: float) -> void:
+	if _plate_left <= 0.0:
+		return
+	_plate_left -= delta
+	if _plate_left <= 0.0 and phase == 2:
+		room.raise_kickers(true)
+		_show_habit()
 
 
 func _step_husk_takeover(delta: float) -> void:

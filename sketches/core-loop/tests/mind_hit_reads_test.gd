@@ -49,6 +49,7 @@ func _run() -> void:
 	_plate.bind(_mod.warden)
 	await _reads()
 	await _late()
+	await _breaks()
 	await _last_piece()
 	_plate.free()
 	_game.free()
@@ -179,3 +180,37 @@ func _last_piece() -> void:
 	await physics_frame
 	_t.eq("the last piece wants two blows and starts empty", _plate.guard_fields(), {"of": 2, "done": 0})
 	_t.eq("so its bar has two fields", _plate.ticks(), [0.5])
+
+
+# What broke has the picture first. The plate flies past the ball, never over it, and the gloves come after it.
+func _breaks() -> void:
+	var gloves: Node3D = _mod.gloves
+	_put(5.0)
+	_game.camera.yaw = PI * 0.5
+	await _seconds(0.5)
+	_facts.clear()
+	_mod.jump_to_phase(2)
+	var plate: Node3D = _game.ctx.root.find_child("MindPlateOff", true, false)
+	if not _t.check("a plate leaves the machine when a piece breaks", plate != null):
+		return
+	var cam: Camera3D = _game.camera.cam
+	var clock := 0.0
+	var seen := 0.0
+	var near := INF
+	var came := -1.0
+	var raised := -1.0
+	while clock < 1.9:
+		await physics_frame
+		clock += 1.0 / Engine.physics_ticks_per_second
+		if is_instance_valid(plate):
+			seen += 1.0 / Engine.physics_ticks_per_second if cam.is_position_in_frustum(plate.global_position) else 0.0
+			near = minf(near, plate.global_position.distance_to(_game.player.ball_position()))
+		if came < 0.0 and gloves.get_children().any(func(hand): return hand.has_node("mind_glove_stop") and hand.visible):
+			came = clock
+		raised = clock if raised < 0.0 and _mod.room.kickers_up() else raised
+	_t.check("it is in the picture for half a second or more", seen >= 0.5, "%.2f s" % seen)
+	_t.check("and never comes near the ball", near > 3.5, "%.1f m" % near)
+	_t.check("the gloves and the ramps come after it", came >= Mind.PLATE_SECONDS - 0.02 and raised >= Mind.PLATE_SECONDS - 0.02, "gloves %.2f s, ramps %.2f s" % [came, raised])
+	_t.eq("it lands once", _facts.count("mind_plate"), 1)
+	await _seconds(1.5)
+	_t.check("and is gone a moment later", not is_instance_valid(plate))
