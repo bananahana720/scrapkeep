@@ -434,12 +434,16 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 				_done.erase(quest)
 	var map = ctx.terrain.map()
 	var specs: Array = []
+	var given = ctx.get("given")
 	if "rescue_sites" in map:
 		specs.append_array(map.rescue_sites)
 	var map_id := String(map.park.get("map", "")) if "park" in map and map.park is Dictionary else ""
 	specs.append_array(ShiftVariants.extra_cages(map_id, ctx.run))
 	_settle_loads()
 	for spec in specs:
+		var quest := String(spec.get("quest", ""))
+		if given != null and given.taken("cage/" + quest):
+			_done[quest] = true
 		_spawn_cage(spec)
 
 
@@ -568,6 +572,8 @@ func complete(quest: String) -> void:
 	if is_done(quest):
 		return
 	_done[quest] = true
+	if ctx.get("given") != null:
+		ctx.given.take("cage/" + quest)
 	var salvage := ShiftVariants.cage_salvage_scrap(quest)
 	if salvage > 0 and ctx.run != null and (ctx.build == null or not ctx.build.scrapless()):
 		var found = cage(quest)

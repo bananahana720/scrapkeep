@@ -150,6 +150,13 @@ func tick(delta: float) -> void:
 		_resolve()
 
 
+func stand_spent() -> void:
+	super()
+	_signal.finish(false)
+	_hopper.settle(false)
+	_sync_state_visuals()
+
+
 func _sync_state_visuals() -> void:
 	if _beacon_mat == null:
 		return

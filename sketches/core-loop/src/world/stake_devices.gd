@@ -464,6 +464,14 @@ func fire() -> bool:
 	return took
 
 
+func stand_spent() -> void:
+	super()
+	if _signal != null:
+		_signal.finish(false)
+	if _lid != null:
+		_open_lid(1.0)
+
+
 func _open_lid(fraction: float) -> void:
 	_lid.rotation.x = -1.65 * fraction
 	_lid.position = Vector3(0.0, 1.45, -0.7) + _lid.basis.z * 0.7

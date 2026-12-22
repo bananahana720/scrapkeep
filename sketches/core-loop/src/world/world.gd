@@ -124,6 +124,7 @@ var _chute_clock := 0.0
 var _skylight_clock := 0.0
 var _glide_clock := 0.0
 var _air_clock := 0.0
+const PICKS := "tree_picks"
 var _picks_opened := {}
 var _picks_waiting: Array[int] = []
 var _class_picks_owed := 0
@@ -212,6 +213,7 @@ func setup(ctx_ref, staged := false) -> void:
 		_picks_opened.clear()
 		_picks_waiting.clear()
 		_class_picks_owed = 0)
+	ctx.given.keep(PICKS, func() -> Dictionary: return {"owed": _class_picks_owed, "waiting": _picks_waiting.duplicate(), "opened": _picks_opened.keys()})
 	ctx.events.heft_class_changed.connect(_on_class_rise)
 	ctx.events.stage_cleared.connect(_open_pick)
 	ctx.events.warden_engaged.connect(_on_park_warden_engaged)
@@ -389,6 +391,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	cinder_heat.bind_field(_element_field())
 	if retry:
 		_class_picks_owed = 0
+	_owe_picks(ctx.given.kept(PICKS))
 	Threat.follow_row(ctx.tuning)
 	Threat.Painter.warm_up(ctx.root)
 	if events != null:
@@ -1637,6 +1640,18 @@ func _open_pick(stage: int) -> void:
 		return
 	tree.open_checkpoint()
 	ctx.run.pick_opened = ctx.run.pick_opened or stage == ctx.run.stage
+
+
+# Picks that were earned but had not been dealt when the run was closed.
+func _owe_picks(left: Variant) -> void:
+	if not left is Dictionary:
+		return
+	_class_picks_owed = maxi(0, int(left.get("owed", 0)))
+	for stage in left.get("opened", []):
+		_picks_opened[int(stage)] = true
+	for stage in left.get("waiting", []):
+		if not int(stage) in _picks_waiting:
+			_picks_waiting.append(int(stage))
 
 
 func _first_of_world(stage: int) -> bool:

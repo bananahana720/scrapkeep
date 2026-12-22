@@ -11,6 +11,7 @@ const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const REFUSE_NONE := "empty"
 const REFUSE_COOLING := "cooling"
 const REFUSE_JAMMED := "jammed"
+const GIVEN := "active"
 const PICKUP := 2.5
 const REARM := 4.0
 
@@ -47,6 +48,8 @@ func setup(context, owner_combat) -> void:
 		_clear_dropped()
 		_attempt(retry))
 	ctx.events.player_died.connect(_clear_flight)
+	if ctx.get("given") != null:
+		ctx.given.keep(GIVEN, _now)
 
 
 func enabled() -> bool:
@@ -110,18 +113,29 @@ func held() -> Array:
 	return out
 
 
+func _now() -> Dictionary:
+	return {"id": active_id, "charges": charges + (1 if winding > 0.0 else 0), "progress": progress, "bonus": bonus, "granted": _granted}
+
+
 func _attempt(retry: bool) -> void:
 	if not retry:
-		_saved = {"id": active_id, "charges": charges, "progress": progress, "bonus": bonus, "granted": _granted}
+		var left: Variant = ctx.given.kept(GIVEN) if ctx.get("given") != null else null
+		if left is Dictionary and (left.get("id") == "" or not _row(String(left.get("id"))).is_empty()):
+			_take_back(left)
+		_saved = _now()
 		return
 	if _saved.is_empty():
 		return
 	_cancel_windup()
-	active_id = _saved["id"]
-	charges = _saved["charges"]
-	progress = _saved["progress"]
-	bonus = _saved["bonus"]
-	_granted = _saved["granted"]
+	_take_back(_saved)
+
+
+func _take_back(left: Dictionary) -> void:
+	active_id = String(left["id"])
+	charges = int(left.get("charges", 0))
+	progress = float(left.get("progress", 0.0))
+	bonus = int(left.get("bonus", 0))
+	_granted = bool(left.get("granted", false))
 
 
 func row_of(id: String) -> Dictionary:

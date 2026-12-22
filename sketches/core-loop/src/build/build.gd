@@ -91,6 +91,7 @@ var dropper = Panels.Dropper.new()
 var panel_rng := RandomNumberGenerator.new()
 var scrap_rng := RandomNumberGenerator.new()
 var chain_rng := RandomNumberGenerator.new()
+const GATE_CARDS := "gate_cards"
 var _vaults_paid := 0
 var _overtimes_paid := 0
 var called_shot: Node3D
@@ -259,6 +260,8 @@ func setup(ctx_ref) -> void:
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
 	ctx.events.flow_changed.connect(_on_flow_changed)
+	if ctx.get("given") != null:
+		ctx.given.keep(GATE_CARDS, func() -> Array: return gates.offers.map(func(offer): return offer["part_id"]))
 	ctx.events.part_gained.connect(_on_part_gained)
 	ctx.events.part_gained.connect(_on_relic_gained)
 	ctx.events.panel_gained.connect(func(_id: String, _count: int, _at: Vector3, _jackpot: bool):
@@ -1640,9 +1643,11 @@ func _active_row(id: String) -> Dictionary:
 
 
 func _on_flow_changed(state: String) -> void:
-	if state != "gates" or gates.is_open():
+	if state != "gates" or gates.is_open() or gate_taken():
 		return
 	var stage: int = ctx.flow.stage()
+	if _open_same_gates(stage):
+		return
 	var rarities: Array = called_shot.gate_rarities()
 	var call_met: bool = called_shot.high_impact_met()
 	var gate_rng := _offer_rng("gates")
@@ -1686,6 +1691,28 @@ func _on_flow_changed(state: String) -> void:
 			ctx.events.quick_break.emit(stage, clock.fight_seconds(), offer["at"])
 
 
+# The cards that hung there when the run was closed.
+func _open_same_gates(stage: int) -> bool:
+	var before: Variant = ctx.given.kept(GATE_CARDS) if ctx.get("given") != null else null
+	if not before is Array or before.is_empty() or not before.all(func(id): return id is String and _is_offer(id)):
+		return false
+	var offers: Array = gates.open(before.duplicate(), ctx.player.ball_position(), _heading(), ctx.run.parts)
+	gates.visible = ctx.flow.presenting_gates()
+	if gates.visible:
+		_open_dear_ring(offers, stage)
+		ctx.events.reward_offered.emit(offers)
+	return true
+
+
+static func _is_offer(id: String) -> bool:
+	return ActiveOffers.is_offer(id) or Consumables.is_offer(id) or Parts.def(id) != null
+
+
+# Whether the park's card has been taken already.
+func gate_taken() -> bool:
+	return ctx.get("given") != null and ctx.given.taken(GATE_CARDS)
+
+
 func _offer_rng(source: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([ctx.rng.seed, ctx.flow.run_key(), ctx.flow.stage(), source])
@@ -1693,6 +1720,8 @@ func _offer_rng(source: String) -> RandomNumberGenerator:
 
 
 func _on_gate_chosen(part_id: String) -> void:
+	if ctx.get("given") != null:
+		ctx.given.take(GATE_CARDS)
 	if ActiveOffers.is_offer(part_id):
 		var rack = active_rack()
 		if rack != null and not scrapless():
