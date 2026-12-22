@@ -59,6 +59,10 @@ func setup(ctx) -> void:
 		if reason != "arena_retry":
 			_fights.clear())
 	events.run_ended.connect(func(_won: bool): drop_all())
+	# A run left in the middle of a boss fight ends that fight.
+	events.flow_changed.connect(func(state: String):
+		if state == "title":
+			fight_over())
 	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0)
 
 

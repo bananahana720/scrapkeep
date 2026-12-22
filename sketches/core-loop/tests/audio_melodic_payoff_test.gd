@@ -1,5 +1,6 @@
 extends SceneTree
 
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Music := preload("res://src/presentation/music_engine.gd")
@@ -293,8 +294,8 @@ func _set_chime(game: Node, audio) -> void:
 		var row: Dictionary = Synergies.ROWS[case[0]]
 		_pump_to(audio, engine.clock + 3000)
 		banner.dismiss(true)
-		# The stage's own cards hold the screen at a run's start; a set's banner waits for them.
-		game.ctx.screen_busy.drop_all()
+		# The stage's own cards and the driving lesson hold the screen at a run's start.
+		ClearScreen.now(game)
 		audio.cue_log.clear()
 		engine.stinger_starts.clear()
 		var head := engine.clock

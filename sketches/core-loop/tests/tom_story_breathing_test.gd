@@ -90,7 +90,12 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	for i in 4:
 		await physics_frame
-	_game.presentation.flourish.stop_all()
+	# The stage card and the driving lesson hold the screen at a run's start, and lines wait for them.
+	var lessons = _game.hud.first_steps
+	while not lessons.retired("roll"):
+		lessons.profile.add_use("roll")
+	lessons.new_run()
+	_stage_card_gone()
 	_bubble._process(0.1)
 
 	_check_w1_no_prologue_prepend()
@@ -104,6 +109,12 @@ func _run() -> void:
 
 	_game.free()
 	quit(_t.verdict())
+
+
+func _stage_card_gone() -> void:
+	_game.presentation.flourish.stop_all()
+	_game.hud.launch_card.hide()
+	_game.ctx.screen_busy.drop_all()
 
 
 func _check_w1_no_prologue_prepend() -> void:
@@ -222,7 +233,7 @@ func _check_wire_hint() -> void:
 
 	_game.flow.enter_stage(2, Vector3.ZERO, false)
 	await physics_frame
-	_game.presentation.flourish.stop_all()
+	_stage_card_gone()
 	_bubble._process(0.1)
 	_t.check("The Flume crew is still talking", _bubble.visible and _bubble.caller() != "patch", _bubble.text)
 	events.pressure_changed.emit(0.85)
@@ -239,7 +250,7 @@ func _check_w2_w3_act_briefings() -> void:
 	_quiet()
 	_game.flow.enter_stage(3, Vector3.ZERO, false)
 	await physics_frame
-	_game.presentation.flourish.stop_all()
+	_stage_card_gone()
 	_bubble._process(0.1)
 	var w2_rows := PrologueRows.for_world(2)
 	_t.check("Stage 3 first entry opens with PrologueRows.for_world(2)[0]",
@@ -254,7 +265,7 @@ func _check_w2_w3_act_briefings() -> void:
 	_bubble._acts_played.erase(2)
 	_game.flow.enter_stage(3, Vector3.ZERO, true)
 	await physics_frame
-	_game.presentation.flourish.stop_all()
+	_stage_card_gone()
 	_bubble._process(0.1)
 	_t.check("Stage 3 retry skips PrologueRows.for_world(2)",
 		_bubble.text != "%s: %s" % [w2_rows[0]["speaker"], w2_rows[0]["text"]],
@@ -263,7 +274,7 @@ func _check_w2_w3_act_briefings() -> void:
 
 	_game.flow.enter_stage(5, Vector3.ZERO, false)
 	await physics_frame
-	_game.presentation.flourish.stop_all()
+	_stage_card_gone()
 	_bubble._process(0.1)
 	var w3_rows := PrologueRows.for_world(3)
 	_t.check("Stage 5 first entry opens with PrologueRows.for_world(3)[0]",
@@ -278,7 +289,7 @@ func _check_w2_w3_act_briefings() -> void:
 	_bubble._acts_played.erase(3)
 	_game.flow.enter_stage(5, Vector3.ZERO, true)
 	await physics_frame
-	_game.presentation.flourish.stop_all()
+	_stage_card_gone()
 	_bubble._process(0.1)
 	_t.check("Stage 5 retry skips PrologueRows.for_world(3)",
 		_bubble.text != "%s: %s" % [w3_rows[0]["speaker"], w3_rows[0]["text"]],
@@ -319,8 +330,17 @@ func _check_stage6_foreman_crown_line() -> void:
 	_game.ctx.profile = p_vet
 	_game.flow.enter_stage(6, Vector3.ZERO, false)
 	await physics_frame
-	_game.presentation.flourish.stop_all()
+	_stage_card_gone()
 	_bubble.dismiss_exchange()
+	_game.events.boss_arena_entered.emit()
+	_bubble._process(0.1)
+	_t.check("MossBubble 3-2 a name card is introducing the boss, so the line is not written as well",
+		_game.presentation.introducing(false) and not _bubble.visible, "bubble '%s'" % _bubble.text)
+
+	# A retry at the arena plays no name card, so the line is written.
+	_game.presentation.flourish.stop_all()
+	_bubble.stand_down()
+	_bubble.hide()
 	_bubble._intros_played.clear()
 	_game.events.boss_arena_entered.emit()
 	_bubble._process(0.1)
