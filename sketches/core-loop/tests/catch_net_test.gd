@@ -6,6 +6,7 @@ extends SceneTree
 #   - with a place ahead and one behind, the ball goes to the one ahead;
 #   - with every place behind it swings round and comes back;
 #   - what the arc did not need of its speed it has back after a second on the deck;
+#   - it has back what the impact took, also when the impact shows a tick after the touch;
 #   - a ball that flew out over the gate comes down rolling toward it;
 #   - planted: a place that stands over open sky is never thrown at.
 
@@ -39,6 +40,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_goes_ahead()
+	_pays_after_the_impact()
 	_swings_round()
 	_never_over_open_sky()
 	_falls_over_the_islands()
@@ -65,7 +67,7 @@ func _falls_over_the_islands() -> void:
 		_t.check("%d Hz: none leaves the map or stays in the air" % hz, falls.all(func(f: Array) -> bool: return f[7] == "deck"))
 		_few(falls, "%d Hz: one throw is enough" % hz, spare, func(f: Array) -> bool: return f[8] <= 1)
 		_few(falls, "%d Hz: it lands within 8 seconds" % hz, spare, func(f: Array) -> bool: return f[9] <= LONGEST_S)
-		_few(falls, "%d Hz: it lands fast" % hz, spare, func(f: Array) -> bool: return f[10] >= minf(FAST_ENOUGH, KEEPS * f[4]))
+		_few(falls, "%d Hz: a second later it is fast" % hz, spare, func(f: Array) -> bool: return f[19] >= minf(FAST_ENOUGH, KEEPS * f[4]))
 
 
 func _drops(result: Dictionary) -> Array:
@@ -97,8 +99,9 @@ func _ground(points: PackedVector2Array, decks: Array) -> PackedFloat64Array:
 	return out
 
 
-# Flies a point through gravity, the air's drag and the net's push until it stands on a deck for a second.
-func _fly(net: CatchNet, velocity: Vector3, decks: Array) -> Dictionary:
+# Flies a point through gravity, the air's drag and the net's push until it stands on a deck for a second. The impact
+# leaves it this share of its flat speed, and may show so many ticks after the ball first touches the deck.
+func _fly(net: CatchNet, velocity: Vector3, decks: Array, leaves := 1.0, late := 0) -> Dictionary:
 	var ball := Vector3(0.0, 29.0, 0.0)
 	var throws := 0
 	var clock := 0.0
@@ -117,7 +120,11 @@ func _fly(net: CatchNet, velocity: Vector3, decks: Array) -> Dictionary:
 				landed = ball
 				way = velocity
 			ball.y = DECK_Y + 1.0
-			velocity.y = 0.0
+			if late > 0:
+				late -= 1
+				continue
+			velocity = Vector3(velocity.x, 0.0, velocity.z) * leaves
+			leaves = 1.0
 			rolled += TICK
 	return {"at": landed, "way": way, "throws": throws, "speed": Vector2(velocity.x, velocity.z).length()}
 
@@ -141,6 +148,18 @@ func _goes_ahead() -> void:
 	_t.check("one throw lands on a deck", lost == 0, "%d of 60 do not" % lost)
 	_t.check("a deck ahead always goes before one behind", back == 0, "%d of 60 went back" % back)
 	_t.check("after a second on the deck it has its speed back", short == 0, "%d of 60 are slower" % short)
+
+
+# The physics tells of the touch a tick before the impact at some clocks. The ball gets back what the impact took either way.
+func _pays_after_the_impact() -> void:
+	var decks := [Vector2(0.0, 200.0)]
+	for late: int in [0, 1, 2]:
+		var slow := []
+		for speed: float in range(16, 56, 4):
+			var flown := _fly(_net(decks, decks, Vector2(0.0, 600.0)), Vector3(0.0, -30.0, speed), decks, 0.6, late)
+			if flown["speed"] < speed * 0.95:
+				slow.append([speed, flown["speed"]])
+		_t.check("an impact that shows %d ticks after the touch costs no speed for good" % late, slow.is_empty(), str(slow))
 
 
 func _swings_round() -> void:

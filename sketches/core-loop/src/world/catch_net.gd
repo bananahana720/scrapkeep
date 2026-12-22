@@ -100,6 +100,7 @@ const LEAD_TICKS := 40
 const SAME_DECK_M := 12.0
 # A ball this far from where it was a tick ago was set down there by something else, a rescue for one.
 const MOVED_M := 8.0
+const PAY_FALL := 8.0
 const PAY_S := 1.0
 const PAY_ACCEL := 90.0
 const TOUCH_M := 1.6
@@ -293,6 +294,9 @@ func _pay(delta: float, ball: Vector3, velocity: Vector3) -> Vector3:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var speed := flat.length()
 	var owed := _brought.length() - speed
+	# The ball can touch the deck a tick before the impact takes its speed. Until then it is not clear what it is owed.
+	if _pay_left > 0.0 and velocity.y < -PAY_FALL:
+		return Vector3.ZERO
 	if _pay_left <= 0.0 or owed <= 0.5 or speed < 1.0 or _ground(ball) < _net_y:
 		state = IDLE
 		return Vector3.ZERO
