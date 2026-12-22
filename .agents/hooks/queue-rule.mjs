@@ -14,45 +14,6 @@ const ONE_TEST = /^(?:res:\/\/)?tests\/[\w-]+_test\.gd$/;
 const INFO_FLAGS = new Set(["--version", "--help", "-h"]);
 
 const has = (args, ...flags) => flags.some((flag) => args.includes(flag));
-const verb = (args) => args.find((arg) => !arg.startsWith("-"));
-
-const SCRIPTS = {
-  "import-stamp": (args) => args[0] === "import" && ["import", 3],
-  "sketch-fast": (args) => !has(args, "--dry-run", "--help", "--fold-timings") && ["fast", 4],
-  "sketch-smoke": () => ["smoke", 4],
-  "park-bakes": (args) => has(args, "--write") && ["bake", 2],
-  "dev-console": (args) => {
-    if (!["bench", "recipe", "run", "serve"].includes(verb(args))) return false;
-    const drawn =
-      has(args, "--drawn", "--windowed") || (verb(args) === "recipe" && !has(args, "--headless"));
-    return [verb(args), drawn ? 4 : 2];
-  },
-  play: (args) => ![undefined, "help", "list"].includes(verb(args)) && ["play", 4],
-  "agent-play": (args) =>
-    (verb(args) === "start" && ["agent-play", 4]) || (verb(args) === "reach" && ["reach", 2]),
-  "live-film": (args) => args.length > 0 && !has(args, "--help") && ["film", 4],
-  "look-walk": (args) =>
-    args.length > 0 &&
-    !has(args, "--do", "--help") &&
-    !args.some((a) => a.startsWith("--do=")) && ["look-walk", 4],
-  "pacing-check": (args) => has(args, "--run") && ["pacing", 4],
-  "frametime-check": (args) => !has(args, "--help") && ["frametime", 4],
-  eyes: (args) => ["capture", "lane"].includes(args[0]) && ["eyes", 4],
-};
-
-const NPM_SCRIPTS = {
-  "dev:console": ["dev-console"],
-  "gauntlet:eyes": ["eyes"],
-  "park:bake": ["park-bakes", "--write"],
-  play: ["play"],
-  "sketch:bots": ["sketch-smoke"],
-  "sketch:fast": ["sketch-fast"],
-  "sketch:frametime": ["frametime-check"],
-  "sketch:gate": ["sketch-smoke"],
-  "sketch:pacing": ["pacing-check"],
-  "sketch:smoke": ["sketch-smoke"],
-  "sketch:test": ["play", "test"],
-};
 
 function withoutHereDocuments(text) {
   const kept = [];
@@ -70,13 +31,13 @@ function withoutHereDocuments(text) {
 
 export function splitCommand(command) {
   const text = withoutHereDocuments(String(command).replace(/\\\n/g, " "));
-  const segments = [];
+  const parts = [];
   let current = "";
   let quote = "";
-  let background = false;
-  const cut = () => {
-    if (current.trim()) segments.push(current.trim());
+  const cut = (separator) => {
+    if (current.trim()) parts.push({ text: current.trim() });
     current = "";
+    if (separator) parts.push({ separator });
   };
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
@@ -92,18 +53,14 @@ export function splitCommand(command) {
       while (i + 1 < text.length && text[i + 1] !== "\n") i++;
     } else if (ch === "&" && (/[<>]/.test(text[i - 1] ?? "") || text[i + 1] === ">")) {
       current += ch;
-    } else if (ch === "&" && text[i + 1] === "&") {
-      cut();
-      i++;
-    } else if (ch === "&") {
-      background = true;
-      cut();
-    } else if ("\n;|()`".includes(ch)) {
-      cut();
+    } else if ((ch === "&" || ch === "|") && text[i + 1] === ch) {
+      cut(ch + text[++i]);
+    } else if ("\n;&|()`".includes(ch)) {
+      cut(ch === "\n" ? ";" : ch);
     } else current += ch;
   }
   cut();
-  return { segments, background };
+  return parts;
 }
 
 export function shellWords(segment) {
@@ -124,12 +81,7 @@ function unwrap(tokens, isGodot) {
   let fanned = false;
   const startsSomething = (at) => {
     const name = path.posix.basename(words[at]);
-    return (
-      isGodot(words[at]) ||
-      isQueue(words.slice(at)) ||
-      SHELLS.has(name) ||
-      ["env", "node", "npm"].includes(name)
-    );
+    return isGodot(words[at]) || isQueue(words.slice(at)) || SHELLS.has(name) || name === "env";
   };
   const jump = () => {
     const at = words.findIndex((_, i) => i > 0 && startsSomething(i));
@@ -158,37 +110,29 @@ function unwrap(tokens, isGodot) {
   return { env, words, fanned };
 }
 
-function scriptRun(words) {
-  const name = path.posix.basename(words[0]);
-  if (name === "node") {
-    const at = words.findIndex((word, i) => i > 0 && !word.startsWith("-"));
-    if (at < 0 || words.slice(1, at).some((flag) => /^--(test|check)$|^-c$/.test(flag))) {
-      return null;
-    }
-    const script = path.posix.basename(words[at], ".mjs");
-    return words[at].endsWith(".mjs") ? (SCRIPTS[script]?.(words.slice(at + 1)) ?? null) : null;
-  }
-  if (name !== "npm") return null;
-  const rest = words.slice(1).filter((word) => !["-s", "--silent"].includes(word));
-  if (!["run", "run-script"].includes(rest[0])) return null;
-  const known = NPM_SCRIPTS[rest[1]];
-  if (!known) return null;
-  const [script, ...fixed] = known;
-  const passed = rest.includes("--") ? rest.slice(rest.indexOf("--") + 1) : [];
-  return SCRIPTS[script]([...fixed, ...passed]) || null;
-}
-
 function singleTest(args) {
   const named = args.flatMap((arg, i) => (arg === "-s" || arg === "--script" ? [args[i + 1]] : []));
   return named.length === 1 && ONE_TEST.test(named[0] ?? "") && !has(args, "--editor", "--import");
 }
 
 function scan(command, tools, inherited, found) {
-  const { segments, background } = splitCommand(command);
-  if (background) found.fanned = true;
-  for (const segment of segments) {
+  const parentheses = [];
+  const blocks = [];
+  let list = found.launches.length;
+  for (const { text: segment, separator } of splitCommand(command)) {
+    if (separator) {
+      if (separator === "(") parentheses.push(found.launches.length);
+      else if (separator === ")") list = parentheses.pop() ?? list;
+      else if (separator === "&") {
+        for (const launch of found.launches.slice(list)) launch.fanned = true;
+      }
+      if (separator === "&" || separator === ";") list = found.launches.length;
+      continue;
+    }
     const tokens = shellWords(segment);
-    if (LOOPS.has(tokens[0])) found.fanned = true;
+    if (LOOPS.has(tokens[0]) || tokens[0] === "{") {
+      blocks.push({ start: found.launches.length, loop: LOOPS.has(tokens[0]) });
+    } else if (tokens[0] === "done" || tokens[0] === "}") list = blocks.pop()?.start ?? list;
     const { env, words, fanned } = unwrap(tokens, tools.isGodot);
     const isolated = inherited || [...env].some((key) => tools.isolation.test(key));
     if (words[0] === "export") {
@@ -196,7 +140,7 @@ function scan(command, tools, inherited, found) {
       continue;
     }
     if (!words.length) continue;
-    if (fanned) found.fanned = true;
+    const repeated = fanned || blocks.some((block) => block.loop);
     const name = path.posix.basename(words[0]);
     if (isQueue(words)) {
       const inner = unwrap(words.slice(words.indexOf("--") + 1), tools.isGodot);
@@ -206,20 +150,21 @@ function scan(command, tools, inherited, found) {
       }
     } else if (SHELLS.has(name)) {
       const at = words.findIndex((word) => /^-[a-z]*c$/.test(word));
-      if (at > 0 && words[at + 1]) scan(words[at + 1], tools, isolated, found);
+      if (at > 0 && words[at + 1]) {
+        const before = found.launches.length;
+        scan(words[at + 1], tools, isolated, found);
+        if (repeated) for (const launch of found.launches.slice(before)) launch.fanned = true;
+      }
     } else if (tools.isGodot(words[0])) {
       if (words.some((word) => INFO_FLAGS.has(word))) continue;
       const cores = words.includes("--import") ? 3 : words.includes("--headless") ? 2 : 4;
       const single = singleTest(words.slice(1));
-      found.launches.push({ segment, label: "godot", cores, single, isolated, godot: true });
-    } else {
-      const run = scriptRun(words);
-      if (run) found.launches.push({ segment, label: run[0], cores: run[1], isolated });
+      found.launches.push({ segment, cores, single, isolated, fanned: repeated });
     }
   }
 }
 
-function queued(segment, label, cores, tree, isolate) {
+function queued(segment, cores, tree, isolate) {
   const [, assigned, rest] = /^((?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S)*\s+)*)(.*)$/s.exec(
     segment.replace(/^(?:(?:do|then|else|if|while|until|!|\{)\s+)+/, ""),
   );
@@ -228,11 +173,11 @@ function queued(segment, label, cores, tree, isolate) {
         .map((kind) => `XDG_${kind}_HOME="$PWD/artifacts/local/h/${kind.toLowerCase()}" `)
         .join("")
     : "";
-  return `${home}${assigned}~/.local/bin/cpuq --cores ${cores} --name ${tree}-${label} -- ${rest}`;
+  return `${home}${assigned}~/.local/bin/cpuq --cores ${cores} --name ${tree}-godot -- ${rest}`;
 }
 
 export function queueRefusal(command, { isGodot, isolation, root, held = false }) {
-  const found = { launches: [], fanned: false, unisolated: null };
+  const found = { launches: [], unisolated: null };
   scan(command, { isGodot, isolation }, false, found);
   const tree = path.basename(root ?? "worktree").slice(0, 11);
   if (found.unisolated) {
@@ -244,16 +189,11 @@ export function queueRefusal(command, { isGodot, isolation, root, held = false }
   }
   const [first] = found.launches;
   if (!first || held) return null;
-  if (found.launches.length === 1 && first.single && !found.fanned) return null;
-  if (found.fanned || found.launches.length > 1) {
-    return `Refused: several Godot starts past the queue. Put them all into one queued job: XDG_DATA_HOME="$PWD/artifacts/local/h/data" ~/.local/bin/cpuq --cores ${first.cores} --name ${tree}-${first.label} -- bash -c '<your whole loop or list>'   (one test by name may run directly)`;
+  const several = found.launches.length > 1 || found.launches.some((launch) => launch.fanned);
+  if (!several && first.single) return null;
+  if (several) {
+    return `Refused: several Godot starts past the queue. Put them all into one queued job: XDG_DATA_HOME="$PWD/artifacts/local/h/data" ~/.local/bin/cpuq --cores ${first.cores} --name ${tree}-godot -- bash -c '<your whole loop or list>'   (one test by name may run directly)`;
   }
-  const line = queued(
-    first.segment,
-    first.label,
-    first.cores,
-    tree,
-    first.godot && !first.isolated,
-  );
+  const line = queued(first.segment, first.cores, tree, !first.isolated);
   return `Refused: this starts Godot past the queue, and the PC runs out of memory that way. Run it as: ${line}`;
 }
