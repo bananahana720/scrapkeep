@@ -3369,6 +3369,10 @@ func _fight_sorter(boss, delta: float) -> void:
 		if not f.riding and angle > 0.9 and angle < TAU - 0.45:
 			_sieve_approach = false
 		if _sieve_approach:
+			# A retry starts just before zero, across the angle wrap.
+			# Aim through the entrance until the ball actually climbs.
+			if not f.riding and angle > PI:
+				angle -= TAU
 			target = f.ramp_at(minf(angle + 0.49, f.RAMP_ARC))
 			if angle >= f.RAMP_ARC - 0.25:
 				target = f.ramp_at(f.RAMP_ARC + 0.16) * 0.68
