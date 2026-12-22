@@ -481,9 +481,9 @@
     "recipe": "python tools/far_land.py high: slope east, slope south and open sky as grey tiles."
    },
    "exception": {
-    "max_side": 8192
+    "max_side": 10240
    },
-   "exception_why": "Four grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
+   "exception_why": "Five grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
   },
   {
    "id": "far_high_wide.webp",
@@ -496,9 +496,9 @@
     "recipe": "python tools/far_land.py high: slope east, slope south and open sky as grey tiles."
    },
    "exception": {
-    "max_side": 8192
+    "max_side": 10240
    },
-   "exception_why": "Four grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
+   "exception_why": "Five grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
   },
   {
    "id": "far_mine",
@@ -529,9 +529,9 @@
     "recipe": "python tools/far_land.py mine: slope east, slope south and open sky as grey tiles."
    },
    "exception": {
-    "max_side": 8192
+    "max_side": 10240
    },
-   "exception_why": "Four grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
+   "exception_why": "Five grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
   },
   {
    "id": "far_mine_wide.webp",
@@ -544,9 +544,9 @@
     "recipe": "python tools/far_land.py mine: slope east, slope south and open sky as grey tiles."
    },
    "exception": {
-    "max_side": 8192
+    "max_side": 10240
    },
-   "exception_why": "Four grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
+   "exception_why": "Five grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
   },
   {
    "id": "far_park_crown.webp",
@@ -559,9 +559,9 @@
     "recipe": "python tools/far_land.py high: the stage sun's clearance over each ring, and the collar's slopes."
    },
    "exception": {
-    "max_side": 7168
+    "max_side": 8192
    },
-   "exception_why": "Seven grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
+   "exception_why": "Eight grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
   },
   {
    "id": "far_park_crown_collar",
@@ -592,9 +592,9 @@
     "recipe": "python tools/far_land.py plateau: the stage sun's clearance over each ring, and the collar's slopes."
    },
    "exception": {
-    "max_side": 7168
+    "max_side": 8192
    },
-   "exception_why": "Seven grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
+   "exception_why": "Eight grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
   },
   {
    "id": "far_park_dam_collar",
@@ -625,9 +625,9 @@
     "recipe": "python tools/far_land.py plateau: the stage sun's clearance over each ring, and the collar's slopes."
    },
    "exception": {
-    "max_side": 7168
+    "max_side": 8192
    },
-   "exception_why": "Seven grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
+   "exception_why": "Eight grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
   },
   {
    "id": "far_park_flume_collar",
@@ -658,9 +658,9 @@
     "recipe": "python tools/far_land.py high: the stage sun's clearance over each ring, and the collar's slopes."
    },
    "exception": {
-    "max_side": 7168
+    "max_side": 8192
    },
-   "exception_why": "Seven grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
+   "exception_why": "Eight grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
   },
   {
    "id": "far_park_islands_collar",
@@ -691,9 +691,9 @@
     "recipe": "python tools/far_land.py mine: the stage sun's clearance over each ring, and the collar's slopes."
    },
    "exception": {
-    "max_side": 7168
+    "max_side": 8192
    },
-   "exception_why": "Seven grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
+   "exception_why": "Eight grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
   },
   {
    "id": "far_park_pit_collar",
@@ -709,9 +709,9 @@
    "exception": {
     "tris": 36000,
     "verts": 36000,
-    "draws": 1
+    "draws": 2
    },
-   "exception_why": "All ground from a park's rim to 1.4 km in one draw, without collision or shadow. far_land_test holds a park's whole far land to 150,000 triangles."
+   "exception_why": "All ground from a park's rim to 1.4 km in one draw, with a headframe and poles in another, without collision or shadow. far_land_test holds a park's whole far land to 150,000 triangles."
   },
   {
    "id": "far_park_sinkhole.webp",
@@ -724,9 +724,9 @@
     "recipe": "python tools/far_land.py mine: the stage sun's clearance over each ring, and the collar's slopes."
    },
    "exception": {
-    "max_side": 7168
+    "max_side": 8192
    },
-   "exception_why": "Seven grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
+   "exception_why": "Eight grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
   },
   {
    "id": "far_park_sinkhole_collar",
@@ -775,9 +775,9 @@
     "recipe": "python tools/far_land.py plateau: slope east, slope south and open sky as grey tiles."
    },
    "exception": {
-    "max_side": 8192
+    "max_side": 10240
    },
-   "exception_why": "Four grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
+   "exception_why": "Five grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
   },
   {
    "id": "far_plateau_wide.webp",
@@ -790,9 +790,9 @@
     "recipe": "python tools/far_land.py plateau: slope east, slope south and open sky as grey tiles."
    },
    "exception": {
-    "max_side": 8192
+    "max_side": 10240
    },
-   "exception_why": "Four grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
+   "exception_why": "Five grey layers of 2048 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 2048."
   },
   {
    "id": "far_sea.webp",

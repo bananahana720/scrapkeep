@@ -43,10 +43,18 @@ func _run() -> void:
 func _park(park: String) -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
-	FarLand.stand(stage, park, Environment.new())
-	FarLand.stand(stage, park, Environment.new())
-	t.eq(park + " has one far land however often its stage is entered", stage.get_child_count(), 1)
-	var land := stage.get_child(0)
+	var sun := DirectionalLight3D.new()
+	var bounce := Node3D.new()
+	bounce.name = "GroundBounce"
+	sun.add_child(bounce)
+	stage.add_child(sun)
+	var air := Environment.new()
+	air.fog_enabled = true
+	air.fog_density = 0.0002
+	FarLand.stand(stage, park, air)
+	FarLand.stand(stage, park, air)
+	t.eq(park + " has one far land however often its stage is entered", stage.get_child_count(), 2)
+	var land := stage.get_child(1)
 	for i in 3:
 		await process_frame
 	land.finish()
@@ -75,8 +83,17 @@ func _park(park: String) -> void:
 			var level: Array = FarLand.LEVELS[String(view.name)]
 			for map: String in LAYERS:
 				var stack := view.material_override.get_shader_parameter(map) as Texture2DArray
-				var last: int = level[1] + LAYERS.shape - 1 if map == "shape" else level[2]
+				var last: int = maxi(level[1] + LAYERS.shape - 1, level[3]) if map == "shape" else level[2]
 				t.check("%s %s reads layers its %s map has" % [park, view.name, map], stack != null and stack.get_layers() > last)
+	air.fog_density = 0.003
+	land.follow_light()
+	var clear := PackedStringArray()
+	for view: MeshInstance3D in views:
+		if view.material_override is ShaderMaterial and not is_equal_approx(view.material_override.get_shader_parameter("park_fog"), 0.003):
+			clear.append(view.name)
+		if row.has("sea") and String(view.name) in ["CloudSea", "Collar", "Near", "Wide"]:
+			t.check("%s %s knows the shape of the cloud sea" % [park, view.name], view.material_override.get_shader_parameter("sea_shape") is Texture2DArray)
+	t.check(park + " a dust storm in the park reaches all the land and sky beyond it", clear.is_empty(), ", ".join(clear))
 	t.check("%s far land stays in its budget" % park, triangles <= MOST_TRIANGLES and views.size() <= MOST_DRAWS,
 		"%d triangles, %d draws" % [triangles, views.size()])
 	t.eq(park + " far land throws no shadow into the park", shadows, 0)
