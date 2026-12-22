@@ -11,9 +11,9 @@ const PROFILE := 20
 const LEAN_OVER_M := 15.0
 const LEAN_FULL_RADIUS_M := 90.0
 const MOUTH_FLAT_M := 44.0
-const MOUTH_ARC_DEG := 42.0
+const MOUTH_ARC_DEG := 80.0
 # Over these first metres the mouth rises out of the ground, so there is no step to climb.
-const APRON_M := 16.0
+const APRON_M := 10.0
 const APRON_SUNK_M := 0.25
 # How far up the curl still counts as inside, as a share of the radius.
 const INSIDE_SHARE := 0.5
