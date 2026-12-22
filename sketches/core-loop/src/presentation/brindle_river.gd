@@ -5,6 +5,8 @@ const Fx := preload("res://src/presentation/fx_library.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
+# Keep the last wet seam inside the marked runoff at 41.75 m.
+const WATER_EDGE := 41.5
 const Parts := preload("res://src/presentation/brindle_parts.gd")
 const Perch := preload("res://src/presentation/brindle_perch.gd")
 var chair := Perch.new()
@@ -62,7 +64,7 @@ func build(arena: Node3D) -> void:
 		0.0, TAU, Spillway.w1_pbr_material("canyon_curb"), true)
 	for i in 4:
 		var arc := _strip(self, [Vector2(14.5, 0.08), Vector2(21, 0.10), Vector2(30, 0.08),
-			Vector2(37.5, 0.10), Vector2(43.8, 0.06)], i * PI / 2.0, PI / 2.0, _water)
+			Vector2(37.5, 0.10), Vector2(WATER_EDGE, 0.06)], i * PI / 2.0, PI / 2.0, _water)
 		arc.name = "Tailwater%d" % i
 		arc.hide()
 		_river.append(arc)

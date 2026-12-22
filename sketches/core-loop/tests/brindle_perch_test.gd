@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Perch := preload("res://src/presentation/brindle_perch.gd")
+const River := preload("res://src/presentation/brindle_river.gd")
 const Works := preload("res://src/boss/brindle_works.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Arena := preload("res://src/boss/arena.gd")
@@ -79,7 +80,11 @@ func _run() -> void:
 		_t.check("%d Hz hoist clears the ball at warning size without changing aim" % hz,
 			good and missed <= 0.15 * 2 * hz, "%d misses, %.3f minimum" % [missed, lowest])
 		_t.check("%d Hz raised slag spares the river and gives a full warning" % hz,
-			mark.warn_seconds >= Rules.SLAG_WARN and not mark.contains(Vector3.RIGHT * 43.0) and mark.contains(Vector3.RIGHT * 51.0))
+			mark.warn_seconds >= Rules.SLAG_WARN and River.WATER_EDGE >= 41.5
+			and not mark.contains(Vector3.RIGHT * River.WATER_EDGE)
+			and mark.contains(Vector3.RIGHT * 43.0) and mark.contains(Vector3.RIGHT * 51.0)
+			and not mark.contains(Vector3.LEFT * 43.0),
+			"water %.2f, marked runoff %.2f" % [River.WATER_EDGE, mark.r_in])
 		_rig(seat, camera, ball, hz)
 		_clearance(arena, ship, camera, steel, hz)
 		mark.free()
