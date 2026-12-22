@@ -52,6 +52,7 @@ const HullMark := preload("res://src/world/hull_mark.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 class CogChip extends Control:
 	const IconShapes := preload("res://src/core/icon_shapes.gd")
@@ -467,6 +468,7 @@ func setup(game_ref) -> void:
 	layer = 1
 	Icons.warm_common()
 	add_to_group(PlayerFx.KEEP_GROUP)
+	add_to_group(ScreenCards.GROUP)
 	profile = UiProfile.new(game.storage_dir)
 
 	var instruments := Control.new()
@@ -1822,6 +1824,21 @@ func keep_clear_rects() -> Array[Rect2]:
 	out.append(part_name.rect())
 	out.append(danger_mark.rect())
 	return out
+
+
+# The job line and every card the HUD has up.
+func card_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = [objective_rect()]
+	for control in [_toast_plate, _ach_panel, _lore_panel, _corner_chip, launch_card]:
+		if control != null and control.is_visible_in_tree():
+			out.append(control.get_global_rect())
+	if pickup_lines.showing():
+		out.append(pickup_lines.rect())
+	if part_name.visible:
+		out.append(part_name.rect())
+	for piece in why_callout.callouts():
+		out.append(piece.get_global_rect())
+	return out.filter(func(rect: Rect2): return rect.has_area())
 
 
 func _ball_rect() -> Rect2:

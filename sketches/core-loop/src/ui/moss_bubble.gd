@@ -12,6 +12,7 @@ const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 
 const TEXT_WIDTH := 330.0
@@ -133,6 +134,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	_game = get_parent().game
+	add_to_group(ScreenCards.GROUP)
 	_install_exchange_input.call_deferred()
 	_game.events.run_started.connect(_on_run_started)
 	_game.events.stage_entered.connect(_on_stage_entered)
@@ -287,6 +289,13 @@ func _waits() -> bool:
 		return true
 	var opening = _game.get("opening")
 	return opening != null and opening.waits("moss")
+
+
+func card_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if is_visible_in_tree():
+		out.append(get_global_rect())
+	return out
 
 
 func _busy():

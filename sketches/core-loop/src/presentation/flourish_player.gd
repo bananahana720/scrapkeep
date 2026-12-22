@@ -13,6 +13,7 @@ const CrestMark := preload("res://src/core/crest_mark.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Inset := preload("res://src/presentation/flourish_inset.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 const LAYER := 39
 const SKIP_GRACE := 1.5
@@ -75,6 +76,7 @@ func setup(ctx_ref) -> void:
 	name = "FlourishPlayer"
 	add_to_group(PlayerFx.KEEP_GROUP)
 	add_to_group(PlayerFx.FLOURISH_GROUP)
+	add_to_group(ScreenCards.GROUP)
 	ctx = ctx_ref
 	if ctx != null and ctx.get("events") != null:
 		ctx.events.achievement_earned.connect(func(earned: String):
@@ -819,6 +821,10 @@ func keep_clear_rects() -> Array[Rect2]:
 		if node.is_visible_in_tree():
 			out.append(node.get_global_rect())
 	return out
+
+
+func card_rects() -> Array[Rect2]:
+	return keep_clear_rects()
 
 
 func word_rects(exclude = null) -> Array[Rect2]:

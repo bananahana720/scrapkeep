@@ -36,6 +36,7 @@ const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 
 var ctx
@@ -149,6 +150,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ceremony = RewardCeremony.new()
 	add_child(ceremony)
 	ceremony.setup(ctx, audio, juice, vfx)
+	add_to_group(ScreenCards.GROUP)
 	ceremony.carded.connect(func(part_id: String): banner.mark_seen(RewardCeremony.FIND_CARD + part_id))
 	panel_fx = PanelFx.new()
 	add_child(panel_fx)
@@ -186,6 +188,18 @@ func setup(ctx_ref, staged := false) -> void:
 # A card for this part is up or in line, so nothing else needs to name it.
 func has_find_card(part_id: String) -> bool:
 	return ceremony.has_card(part_id) or banner.has_queued(RewardCeremony.FIND_CARD + part_id)
+
+
+# The find's card or the trophy, and the codex card beside the play.
+func card_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if ceremony != null and not ceremony.view.card.is_empty():
+		var screen: Vector2 = ceremony.view.get_viewport_rect().size
+		# The trophy takes the whole screen.
+		out.append(Rect2(Vector2.ZERO, screen) if ceremony.active() else Rect2(ceremony.view.card_rest(screen), ceremony.view.CARD))
+	if banner != null and banner.showing():
+		out.append(banner.get_global_rect())
+	return out
 
 
 # A name card for this fight is up or in line: the Warden's reveal, or the boss's arrival.
