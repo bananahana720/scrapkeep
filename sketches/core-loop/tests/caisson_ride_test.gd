@@ -42,6 +42,7 @@ func _run() -> void:
 	for tube in tubes:
 		tube.build()
 	for tube in tubes:
+		await _side_entry(tube)
 		await _ride(tube)
 		await _slip(tube)
 	quit(t.verdict())
@@ -65,6 +66,26 @@ func _start(way: WaterTube.Course, lane: float, speed: float, mass: float) -> Di
 	ball.reset_to(at, way.first.z * speed)
 	return {"ball": ball, "mass": mass, "speed": speed, "lane": lane, "over": false, "out": -1.0, "miss": INF,
 		"back": -1.0, "land": -1.0, "last": at, "near": INF, "low": INF}
+
+
+# Roll across the bank where a closed collar used to turn a near miss away.
+func _side_entry(tube: WaterTube) -> void:
+	var way := tube.course
+	for side: float in [-1.0, 1.0]:
+		var ball: Player = _start(way, 0.0, 14.0, 5046.25).ball
+		var p := way.frame(-way.mouth_m + 3.0).origin + way.first.x * side * 16.0
+		p.y = terrain.height(p.x, p.z) + Tuning.RADIUS + 0.15
+		ball.reset_to(p, -way.first.x * side * 14.0)
+		var entered := false
+		for tick in 2 * Engine.physics_ticks_per_second:
+			await physics_frame
+			p = ball.shown_position()
+			if way.contains(p) and absf(way.locate(p).y) < 6.0:
+				entered = true
+				break
+		t.check("%s rolls in from side %d" % [tube.name, side], entered, str(way.locate(p)))
+		ball.queue_free()
+		await physics_frame
 
 
 func _ride(tube: WaterTube) -> void:
