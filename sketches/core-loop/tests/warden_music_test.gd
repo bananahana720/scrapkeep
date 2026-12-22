@@ -103,7 +103,7 @@ func _dam() -> void:
 	t.eq("no voice ran out", band.misses, 0)
 
 
-# Every park with a row, one shape: a quiet start, a fight with room above it, a breath with the park's tune
+# Six parks, one shape: a quiet start, a fight with room above it, a breath with the park's tune
 # and a drop above the fight. Only the dam brings a tune from another pack into its drop.
 func _every_park() -> void:
 	WardenMusic.reset_for_tests()
