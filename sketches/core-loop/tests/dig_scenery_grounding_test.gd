@@ -67,6 +67,19 @@ func _check_stage(stage: int) -> void:
 				var air := _arch_max_air(xf, ground_h)
 				if air > MAX_AIR_M:
 					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
+		elif nm.begins_with("old_workings_"):
+			for xf: Transform3D in _placements(mmi):
+				checked += 1
+				var air := _box_foot_max_air(xf, mmi.multimesh.mesh.get_aabb(), ground_h, true)
+				if air > MAX_AIR_M:
+					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
+		elif nm.begins_with("w2_block_") or nm.begins_with("w2_scree_") or nm.begins_with("ml_"):
+			var kit_aabb := mmi.multimesh.mesh.get_aabb()
+			for xf: Transform3D in _placements(mmi):
+				checked += 1
+				var air := _box_foot_max_air(xf, kit_aabb, ground_h, false)
+				if air > MAX_AIR_M:
+					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
 		elif nm.begins_with("cut_face_") or nm.begins_with("copper_vein_face_") or nm.begins_with("rubble_cluster_") \
 				or nm.begins_with("strut_") or nm.begins_with("shell_") or nm.begins_with("timber_rock_strut_"):
 			var mesh_aabb := mmi.multimesh.mesh.get_aabb()
@@ -90,20 +103,6 @@ func _check_stage(stage: int) -> void:
 				var air := (xf.origin.y - 2.3) - float(ground_h.call(xf.origin.x, xf.origin.z))
 				if air > MAX_AIR_M:
 					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
-		elif nm == "BasaltHexBundles":
-			var specs := DigScenery.malpais_basalt_specs()
-			for spec: Dictionary in specs:
-				checked += 1
-				var at: Vector2 = spec["at"]
-				var s := float(spec["scale"])
-				var xf := DigScenery.basalt_column_transform(spec, float(ground_h.call(at.x, at.y)))
-				var bot := xf.origin.y - 0.6 * s
-				var worst := -INF
-				for off: Vector2 in [Vector2(-1.5, 0), Vector2(1.5, 0), Vector2(0, -1.5), Vector2(0, 1.5)]:
-					var pt: Vector2 = at + off * s
-					worst = maxf(worst, bot - float(ground_h.call(pt.x, pt.y)))
-				if worst > MAX_AIR_M:
-					bad.append("BasaltHexBundles@%s air=%.2fm" % [_xz(xf.origin), worst])
 		elif nm == "dig_lamp_stilt":
 			for xf: Transform3D in _placements(mmi):
 				checked += 1
@@ -112,6 +111,23 @@ func _check_stage(stage: int) -> void:
 				var air := foot.y - float(ground_h.call(foot.x, foot.z))
 				if air > MAX_AIR_M:
 					bad.append("%s@%s air=%.2fm" % [nm, _xz(foot), air])
+
+	var walls := scenery.get_node_or_null("BasaltColumnWalls")
+	if walls != null:
+		var specs := DigScenery.malpais_basalt_specs()
+		for i in specs.size():
+			checked += 1
+			var spec: Dictionary = specs[i]
+			var at: Vector2 = spec["at"]
+			var s := float(spec["scale"])
+			var xf := DigScenery.basalt_column_transform(spec, float(ground_h.call(at.x, at.y)))
+			var bot := xf.origin.y - 1.6 * s
+			var worst := -INF
+			for off: Vector2 in [Vector2(-3.0, 0), Vector2(3.0, 0), Vector2(0, -1.5), Vector2(0, 1.5)]:
+				var pt: Vector2 = at + off * s
+				worst = maxf(worst, bot - float(ground_h.call(pt.x, pt.y)))
+			if worst > MAX_AIR_M:
+				bad.append("BasaltColumnWalls@%s air=%.2fm" % [_xz(xf.origin), worst])
 
 	var gantries := scenery.get_node_or_null("PitSwingGantries")
 	if gantries != null:

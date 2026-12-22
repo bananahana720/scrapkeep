@@ -45,11 +45,8 @@ func _check_step5_mesh_topology_and_wear_masks() -> void:
 		"sable_stake_body": [func(): return PropMeshes.sable_stake_body(), true],
 		"sable_stake_ring": [func(): return PropMeshes.sable_stake_ring(), false],
 		"activity_column_spire": [func(): return PropMeshes.activity_column_spire(1.4, 70.0), false],
-		"activity_glyph_cross": [func(): return PropMeshes.activity_glyph_cross(3.2), false],
 		"activity_glyph_diamond": [func(): return PropMeshes.activity_glyph_diamond(3.2), false],
-		"activity_glyph_cube": [func(): return PropMeshes.activity_glyph_cube(3.2), false],
 		"activity_ring_dash": [func(): return PropMeshes.activity_ring_dash(0.9), false],
-		"activity_pay_beam": [func(): return PropMeshes.activity_pay_beam(0.35, 14.0), false],
 		"rescue_ring_dash": [func(): return PropMeshes.rescue_ring_dash(0.62), false],
 		"rescue_cage_bar": [func(): return PropMeshes.rescue_cage_bar(0.08, 3.0), true],
 		"rescue_cage_rail": [func(): return PropMeshes.rescue_cage_rail(2.8, 0.08), true],
@@ -149,7 +146,7 @@ func _check_activity_view_zero_prims() -> void:
 		var pay := ActivityView.gem(id)
 		holder.add_child(pay)
 	var prims := _prims_under(holder)
-	t.check("ActivityView columns, glyphs (cross/diamond/cube), rings, and pay beams build zero PrimitiveMesh",
+	t.check("ActivityView signs, lamps, rings, and pay stakes build zero PrimitiveMesh",
 		prims.is_empty(), str(prims))
 	holder.free()
 

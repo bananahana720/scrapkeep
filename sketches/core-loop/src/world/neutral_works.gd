@@ -526,7 +526,7 @@ func _discharge(h: Hauler, ball_pos: Vector3, ball_vel: Vector3, planar: float, 
 		var dir := away.normalized() if away.length() > 0.05 else Vector3.FORWARD
 		var toss := dir * SURGE_BALL_TOSS + Vector3.UP * SURGE_BALL_LIFT
 		if _on_player_hit.is_valid():
-			_on_player_hit.call(SURGE_BALL_DAMAGE, ball_vel + toss, SURGE_SOURCE)
+			_on_player_hit.call(SURGE_BALL_DAMAGE, toss, SURGE_SOURCE)
 	if _on_discharge.is_valid():
 		_on_discharge.call({"id": h.id, "at": origin, "source": SURGE_SOURCE, "cause": h.trigger_cause,
 			"warn_seconds": h.warn_elapsed, "enemies_struck": hit_count})

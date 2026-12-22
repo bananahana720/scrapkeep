@@ -21,6 +21,7 @@ const SpillwayStory := preload("res://src/presentation/spillway_story.gd")
 const FlourishCues := preload("res://src/presentation/flourish_cues.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const WorldLook := preload("res://src/presentation/world_look.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
@@ -31,11 +32,13 @@ const Parts := preload("res://src/build/parts.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
+const TubeSound := preload("res://src/presentation/tube_sound.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 
 var _cliff_cut := Vector4.ZERO
@@ -75,6 +78,26 @@ var _phase_windups := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
+# Loaded when the hole is opened: it brings the far land, and none of that belongs at the title.
+const CRATER_SCENERY := "res://src/presentation/crater_scenery.gd"
+
+
+func dress_hole(crater: Node3D) -> void:
+	var environment: Environment = ctx.terrain.environment if ctx.terrain != null else null
+	if environment != null:
+		load(CRATER_SCENERY).dress(crater, environment, ctx.player)
+
+
+# The very old hole's evening light, held while the ride's node is up.
+func light_hole(ride: Node, on: bool) -> void:
+	var environment: Environment = ctx.terrain.environment if ctx.terrain != null else null
+	if environment == null:
+		return
+	if on:
+		GraphicsPreset.enter_world(ride, environment, WorldLook.HOLE, "hole")
+		load(CRATER_SCENERY).take_surface(ride)
+	else:
+		GraphicsPreset.clear_lighting(environment, "hole")
 
 
 func setup(ctx_ref, staged := false) -> void:
@@ -84,6 +107,9 @@ func setup(ctx_ref, staged := false) -> void:
 	audio = Audio.new()
 	add_child(audio)
 	audio.setup(ctx)
+	var tube_sound := TubeSound.new()
+	add_child(tube_sound)
+	tube_sound.setup(ctx.player, audio)
 	juice = Juice.new()
 	add_child(juice)
 	juice.setup(ctx)
@@ -96,6 +122,7 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
+	EnemyCampBodies.set_rock_applier(CampSurfaces.dress_rock)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
 	if staged:
@@ -167,6 +194,8 @@ func setup(ctx_ref, staged := false) -> void:
 	ceremony = RewardCeremony.new()
 	add_child(ceremony)
 	ceremony.setup(ctx, audio, juice, vfx)
+	add_to_group(ScreenCards.GROUP)
+	ceremony.carded.connect(func(part_id: String): banner.mark_seen(RewardCeremony.FIND_CARD + part_id))
 	panel_fx = PanelFx.new()
 	add_child(panel_fx)
 	panel_fx.setup(ctx, audio)
@@ -179,7 +208,7 @@ func setup(ctx_ref, staged := false) -> void:
 	spillway_story.setup(ctx, flourish)
 	flourish_cues = FlourishCues.new()
 	flourish_cues.crash_spray = vfx.impact_spray.bind(1.12)
-	flourish_cues.reward_held = ceremony.holding
+	flourish_cues.reward_pending = ceremony.pending
 	add_child(flourish_cues)
 	flourish_cues.setup(ctx, flourish)
 	site_markers = SiteMarkers.new()
@@ -198,6 +227,33 @@ func setup(ctx_ref, staged := false) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		_ring_warden.call_deferred(enemy)
 		_read_windups(enemy)
+
+
+# A card for this part is up or in line, so nothing else needs to name it.
+func has_find_card(part_id: String) -> bool:
+	return ceremony.has_card(part_id) or banner.has_queued(RewardCeremony.FIND_CARD + part_id)
+
+
+# The find's card or the trophy, and the codex card beside the play.
+func card_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if ceremony != null and not ceremony.view.card.is_empty():
+		var screen: Vector2 = ceremony.view.get_viewport_rect().size
+		# The trophy takes the whole screen.
+		out.append(Rect2(Vector2.ZERO, screen) if ceremony.active() else Rect2(ceremony.view.card_rest(screen), ceremony.view.CARD))
+	if banner != null and banner.showing():
+		out.append(banner.get_global_rect())
+	return out
+
+
+# A name card for this fight is up or in line: the Warden's reveal, or the boss's arrival.
+func introducing(warden: bool) -> bool:
+	if flourish == null:
+		return false
+	var suffix := "_reveal" if warden else "_arrival"
+	var ids: Array = flourish.queued()
+	ids.append(flourish.id)
+	return ids.any(func(id): return String(id).ends_with(suffix))
 
 
 func reading() -> bool:
@@ -423,8 +479,8 @@ func _show_synergy_banner(id: String, category: String, first_time: bool) -> voi
 	banner.show_discovery(title, category, String(entry.get("text", "")), "New synergy" if first_time else "Synergy", id, "synergy_discovered")
 
 
-func _on_part(part_id: String, _source: String) -> void:
-	if not auto_banner or not banner.cards:
+func _on_part(part_id: String, source: String) -> void:
+	if not auto_banner or not banner.cards or source in EventKinds.CHOSEN_SOURCES or ceremony.has_card(part_id) or ceremony.full():
 		return
 	var words := part_card(part_id)
 	banner.show_discovery(words["title"], "part", words["detail"], "Found", RewardCeremony.FIND_CARD + part_id, "part_gained")

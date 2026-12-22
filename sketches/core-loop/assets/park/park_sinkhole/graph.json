@@ -1,11 +1,11 @@
 {
-  "bake_sha256": "49ab4efcdd6e1c20786412cc234c469e4ab684262a4e1e8e01622cae6ebb71a1",
+  "bake_sha256": "35191c65a52683302af6a5bdb75868b23a81955bbb09323dfbc440ada4d0e5e0",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 881679,
-  "edges": 306329,
+  "bytes": 881822,
+  "edges": 306342,
   "files": {
-    "deposits.bin": "38421925ff1a72c25038da5b296a120a0d1eacff71d26150873bda5c421f7464"
+    "deposits.bin": "aceaae77e3827158facf37b8bd9cfcc451eb7982688a0a303620bbbeb9654f31"
   },
   "first_failed": "",
   "flags": {
@@ -18,13 +18,13 @@
   },
   "full_visit_m": 1721,
   "full_visit_ratio": "1.615",
-  "graph_sha256": "f1b85ff9afbf8a80ce11cca57c7b246f1acc0974b406e51ffc9729651d531451",
+  "graph_sha256": "d51a83bca41863a823e074b13bc8fef726534aea2f95010254152616ef6ff1d1",
   "line_errors": [],
   "line_path_nodes": 93,
   "longest_est_m": 2443,
   "map": "park_sinkhole",
   "nodes": 40435,
-  "park_sha256": "b9d63a50634e7c0504296a2120eaa0bb2f11d64f957104de2324b098fac37210",
+  "park_sha256": "3da1e90722c0b87d4b8f57a72818b88bd49d3728ea3977dc22fc655f408462f8",
   "pockets": [
     {
       "clear_ring": [],
@@ -232,7 +232,7 @@
       "value": 1.615
     }
   ],
-  "tool_sha256": "622c49df9866d7aba7afebdd559336b35c41012af9ff113aa419272e238fda80",
+  "tool_sha256": "4df54bff76d0a04f96a33c40b1d947ce39213aa9f93ff439ceb584e7e4b21f93",
   "zones": {
     "anchors": [
       {
@@ -244,7 +244,7 @@
         "viable": false
       },
       {
-        "cost": 898.0,
+        "cost": 898.1,
         "d_landmark": -1.0,
         "name": "haulage_rails",
         "on_route": false,
@@ -277,7 +277,7 @@
       },
       {
         "cost": 580.2,
-        "d_landmark": 634.5,
+        "d_landmark": 633.9,
         "name": "skylight_2",
         "on_route": false,
         "rank": 0,
@@ -332,11 +332,11 @@
         "viable": false
       }
     ],
-    "count": 124,
+    "count": 125,
     "crossings": {
-      "drop": 36,
+      "drop": 35,
       "ride": 12,
-      "walk": 245
+      "walk": 248
     },
     "hidden": [
       {

@@ -184,7 +184,7 @@ const ROWS := {
 }
 
 const MASTERY_ROWS := {
-	"dig_warden_broken": {"name": "Swarm Breaker", "text": "Break a Swarm Warden in the Dig.", "on": "beacon_unsealed",
+	"dig_warden_broken": {"name": "Swarm Breaker", "text": "Break a Hive Warden in the Dig.", "on": "beacon_unsealed",
 		"count": 1, "need": "world", "min": 2, "max": 2, "reward": {}},
 	"highdraft_warden_broken": {"name": "Crown Breaker", "text": "Break a Mind Warden in the Highdraft.", "on": "beacon_unsealed",
 		"count": 1, "need": "world", "min": 3, "max": 3, "reward": {}},

@@ -7,18 +7,7 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 
-# The Scuttle tells a light build what to do. Phase 3's hull plating is 110 and a light
-# build's punch is about 37, so its hits are turned and the only way in is a stun: a charge
-# baited into the rim wall. Nothing on screen said so and such a build stalled. Now, once a
-# try has come up short, the HUD toasts the hint's row, again every SCUTTLE_HINT_GAP seconds,
-# until he is first stunned.
-#
-# The fight runs through the real boss module and HUD with the spawner double fixing the
-# punch. The ball is held high over the bowl's middle, so every charge runs out short of the
-# rim and none hits: no stun happens that the test did not ask for.
-#
-# Evidence limit: the toast's words are read from the HUD's toast row, not from pixels, and
-# the chime is not listened for here.
+# The stalled player gets a physical signal, even with a heavy build.
 
 const LIGHT := 37.0
 const HEAVY := 160.0
@@ -92,9 +81,18 @@ func _run() -> void:
 	await physics_frame
 	_check_row()
 	await _check_other_phases()
-	await _check_glance()
-	await _check_missed_charge()
-	await _check_heavy()
+	for punch in [LIGHT, HEAVY]:
+		_scuttle(punch)
+		await _fight(2.5)
+		_ram_hull(punch)
+		await _fight(1.0)
+		_report("the hull never gives text instructions", _hints() == 0 and _boss.take_hint() == "", str(_prompts))
+		var motion: int = _boss.works.reminders
+		_boss.works.nudge(15.0, _boss.ship.hull)
+		_report("no early nudge", _boss.works.reminders == motion, str(_boss.works.reminders))
+		_boss.works.nudge(1.6, _boss.ship.hull)
+		_boss.works.nudge(1.0, _boss.ship.hull)
+		_report("one nudge after twenty seconds without progress", _boss.works.reminders == motion + 1, str(_boss.works.reminders))
 	print("brindle_scuttle_hint_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
 
@@ -122,76 +120,3 @@ func _check_other_phases() -> void:
 		await _fight(1.0)
 	_report("no hint outside the Scuttle", turned == 2 and _hints() == 0 and _boss.take_hint() == "",
 		"%d hull hits turned in phases 1 and 2, %d hints" % [turned, _hints()])
-
-
-func _check_glance() -> void:
-	await _scuttle(LIGHT)
-	await _fight(0.5)
-	var in_beat: bool = _boss._in_transition()
-	var early := _ram_hull(LIGHT)
-	await _fight(0.3)
-	_report("the hint waits for the transition beat to end", in_beat and not early["full"] and _hints() == 0,
-		"a turned hit %.1f s into the beat (in transition %s) raised %d hints" % [0.5, in_beat, _hints()])
-	# The hint also waits for the HUD's toast row: the phase's own name is still up when the beat ends.
-	await _fight(FightPhases.TRANSITION_SECONDS + 3.0, func(): return _hints() > 0)
-	var after_beat: bool = not _boss._in_transition()
-	_report("a hit the plating turned brings the hint", _hints() == 1 and after_beat and _game.hud.toast_texts() == [_words()],
-		"punch %.0f against plating %.0f: %d hint, toast %s" % [early["punch"], early["plating"], _hints(), _game.hud.toast_texts()])
-	var told_at: float = _boss.clock
-	await _fight(Rules.SCUTTLE_HINT_GAP - 2.0)
-	_ram_hull(LIGHT)
-	await _fight(0.5)
-	_report("it does not nag inside its gap", _hints() == 1 and _boss.stuns == 0,
-		"%d hint in the %.1f s after the first, with another turned hit and %d stuns" % [_hints(), _boss.clock - told_at, _boss.stuns])
-	await _fight(4.0, func(): return _hints() > 1)
-	_report("it comes back after the gap while he is still unstunned", _hints() == 2 and _boss.clock - told_at >= Rules.SCUTTLE_HINT_GAP,
-		"second hint %.1f s after the first (gap %.0f s)" % [_boss.clock - told_at, Rules.SCUTTLE_HINT_GAP])
-	_boss._stun(0.5)
-	await _fight(Rules.SCUTTLE_HINT_GAP + 3.0)
-	_ram_hull(LIGHT)
-	await _fight(1.0)
-	_report("the first stun ends it for the fight", _hints() == 2 and _boss.stuns == 1,
-		"%d hints after a stun and another %.0f s with a turned hit" % [_hints(), Rules.SCUTTLE_HINT_GAP + 4.0])
-
-
-# A light build that never touches the hull still gets it, once a charge has run out with no stun.
-func _check_missed_charge() -> void:
-	await _scuttle(LIGHT)
-	var before_charge := 0
-	var charged := false
-	for i in 12 * TICKS:
-		Harness.put_ball(_game, _aloft())
-		await physics_frame
-		var state: String = _boss._charge.get("state", "")
-		if state == _boss.CHARGE_RUN:
-			charged = true
-		if not charged:
-			before_charge = maxi(before_charge, _hints())
-		if _hints() > 0:
-			break
-	_report("a charge that runs out with no stun brings the hint to a ball that never hit", charged and before_charge == 0 and _hints() == 1
-			and _boss.stuns == 0,
-		"charged %s, hints before the first charge ran %d, hints after it ran out %d, stuns %d" % [charged, before_charge, _hints(), _boss.stuns])
-
-
-# A build whose punch meets the plating can hit its way in: it is never told to bait the wall,
-# not for a charge that runs out and not for a stray light hit the plating turns.
-func _check_heavy() -> void:
-	await _scuttle(HEAVY)
-	await _fight(FightPhases.TRANSITION_SECONDS + 0.5)
-	var landed := _ram_hull(HEAVY)
-	await _fight(10.0)
-	_report("a build that meets the plating gets no hint", landed["full"] and _hints() == 0,
-		"punch %.0f against plating %.0f landed %s; %d hints over 12 s of charges" % [landed["punch"], landed["plating"], landed["full"], _hints()])
-	var stray := _ram_hull(LIGHT)
-	await _fight(3.0)
-	_report("its stray light hit is not a short try", not stray["full"] and _hints() == 0 and _boss.take_hint() == "",
-		"a punch %.0f hit turned by plating %.0f after the build showed punch %.0f: %d hints" % [stray["punch"], stray["plating"], HEAVY, _hints()])
-	# A light build that showed a heavy hit once is no longer told.
-	await _scuttle(LIGHT)
-	await _fight(FightPhases.TRANSITION_SECONDS + 0.5)
-	_ram_hull(HEAVY)
-	_ram_hull(LIGHT)
-	await _fight(3.0)
-	_report("a ball whose punch has met the plating once is not told", _hints() == 0,
-		"a punch %.0f hit, then a turned punch %.0f hit: %d hints" % [HEAVY, LIGHT, _hints()])

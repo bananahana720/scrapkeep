@@ -71,6 +71,7 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 
 
 func _exit_tree() -> void:
+	_tell_the_screen(false)
 	if _task != -1:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
@@ -363,6 +364,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_step_falls(delta)
 	var ball: Vector3 = _ctx.player.ball_position()
+	_tell_the_screen(model.phase == TroughRide.RUNNING and not model.finished())
 	if model.phase == TroughRide.RUNNING:
 		var velocity: Vector3 = _ctx.player.state.velocity
 		_ctx.player.add_external_accel(EventDirector.never_brake(model.push(ball, velocity), velocity))
@@ -378,6 +380,12 @@ func _physics_process(delta: float) -> void:
 		if _recock >= RECOCK_S:
 			_recock = 0.0
 			model.ready_again()
+
+
+func _tell_the_screen(on: bool) -> void:
+	var screen = _ctx.get("screen_busy") if _ctx != null else null
+	if is_instance_valid(screen):
+		screen.ride("trough %d" % get_instance_id(), on)
 
 
 func _process(_delta: float) -> void:

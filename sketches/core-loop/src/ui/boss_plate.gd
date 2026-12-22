@@ -171,10 +171,17 @@ func pips() -> Array:
 	var list: Array = []
 	if not active() or rogue():
 		return list
-	var left: int = _warden.chunks_left()
-	for i in BossPosture.CHUNKS:
+	var count := _tally()
+	var left: int = count.left
+	for i in count.of:
 		list.append({"filled": i < left, "cracked": i == left - 1 and _warden.chunk_cracked()})
 	return list
+
+
+# A fight may count something nearer than its phases, like the crashes left in this one.
+func _tally() -> Dictionary:
+	var own: Dictionary = _warden.tally() if _warden.has_method("tally") else {}
+	return own if not own.is_empty() else {"of": BossPosture.CHUNKS, "left": int(_warden.chunks_left())}
 
 
 func bar_fraction() -> float:
@@ -342,7 +349,7 @@ func _process(delta: float) -> void:
 	var g := glyph_id()
 	var ph := phase()
 	var bk := snappedf(bank_cap(), 0.01)
-	var ch: int = -1 if rogue() else int(_warden.chunks_left())
+	var ch: int = -1 if rogue() else int(_tally().left)
 	if anim_active or h != _sig_hand or b != _sig_bar or g != _sig_glyph or ph != _sig_phase or bk != _sig_bank or ch != _sig_chunks:
 		_was_active = true
 		_sig_hand = h

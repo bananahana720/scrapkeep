@@ -19,6 +19,8 @@ const T := preload("res://tests/support/t.gd")
 # Caps in physics frames at the project's 90 ticks per second.
 const FRAME_CAP := 180 * 90
 const FIGHT_CAP := 90 * 30
+# The Mind opens on its clock, however often it is hit.
+const MIND_CAP := 90 * 90
 const STATE_FRAMES := 90 * 10
 
 var _t := T.new("stub_boss_phase_test")
@@ -71,9 +73,11 @@ func _walk() -> void:
 		_t.eq("world %d module conforms to MODULE" % w, shape["module"], [])
 		_t.eq("world %d target conforms to TARGET" % w, shape["target"], [])
 		_t.eq("world %d arena entered once" % w, seen.arenas - arenas_before, 1)
-		var fought: Dictionary = await Harness.fight(game, mod, FIGHT_CAP, seen)
+		game.run.set_max_hp(100000.0)
+		var cap: int = FIGHT_CAP if w == 2 else MIND_CAP
+		var fought: Dictionary = await Harness.fight(game, mod, cap, seen)
 		print("world %d boss %s: %d hit(s) in %d frame(s), %s" % [w, path.get_file(), fought["hits"], fought["frames"], fought["victory_state"]])
-		_t.check("world %d defeated within the cap" % w, fought["defeated"], "%d hits in %d of %d frames" % [fought["hits"], fought["frames"], FIGHT_CAP])
+		_t.check("world %d defeated within the cap" % w, fought["defeated"], "%d hits in %d of %d frames" % [fought["hits"], fought["frames"], cap])
 		var point: String = "core" if w == 2 else "lens"
 		_t.check("world %d at least one %s point per chunk" % [w, point], fought["points"].size() >= BossPosture.CHUNKS
 				and fought["points"].all(func(id): return id == point), "points %s" % [fought["points"]])

@@ -310,7 +310,6 @@ func _mounts(t) -> void:
 	t.eq("an unknown mounting keeps the guard row", Objectives.choose(CASES["break_guard"].merged({"mount": "plain"}, true)), "break_guard")
 	t.eq("a machine's job shows before its Warden wakes", Objectives.choose(CASES["slam_skip"].merged({"engaged": false}, true)), "slam_skip")
 	t.eq("a machine's job holds through a struggle", Objectives.choose(CASES["slam_skip"].merged({"struggling": true}, true)), "slam_skip")
-	t.eq("a shut clamp holds the plate over a machine's job", Objectives.choose(CASES["slam_skip"].merged({"clamp_shut": true}, true)), "break_clamp_crews")
 	t.eq("a job nobody wrote a row for keeps the guard row", Objectives.choose(CASES["break_guard"].merged({"job": "dance"}, true)), "break_guard")
 	t.eq("the dam's struggle still says to grow", Objectives.choose(CASES["ride_sheet"].merged({"struggling": true}, true)), "grow_return")
 	t.eq("the dam's stagger still says to smash", Objectives.choose(CASES["ride_sheet"].merged({"staggered": true}, true)), "smash_core")

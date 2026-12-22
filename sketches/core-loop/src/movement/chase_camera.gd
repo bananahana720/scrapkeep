@@ -1,7 +1,8 @@
 extends Node3D
 
 # In a closed room the lens slides to where the ball is best seen: the ball's outline inside
-# ROOM_FRAME of the half picture, no wall before it, and near its usual place for the rest.
+# ROOM_FRAME of the half picture, no wall before it, no nearer than ROOM_CLEAR_M, and close to its
+# usual place for the rest.
 const ROOM_FRAME := 0.7
 const ROOM_BALL_R := 1.0
 const ROOM_FRAME_COST := 10.0
@@ -12,10 +13,17 @@ const ROOM_SLIDE_MAX := 40.0
 const ROOM_FEEL_M := 0.35
 const ROOM_AHEAD_S := 0.15
 const ROOM_NEAR_M := 3.0
+const ROOM_CLEAR_M := 7.0
+const ROOM_CROWD_COST := 4.0
 const ROOM_LET_GO := 4.0
-# Looking steeply down, a ball on the ceiling needs a taller picture.
-const ROOM_WIDE_DEG := 12.0
-const ROOM_WIDE_TILT := Vector2(-0.20, -0.45)
+const ROOM_SEAM := 4.0
+# The arms feel the rock again only from their next physics step, so the eye waits for them.
+const ROOM_SETTLE_S := 0.05
+# On the ceiling, with the view turned far to a side or steeply down, no place in the room has the
+# whole ball in the picture. The picture opens just far enough to keep it inside ROOM_EDGE of the half.
+const ROOM_EDGE := 0.87
+const ROOM_WIDE_DEG := 28.0
+const ROOM_WIDE_RATE := 25.0
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -105,6 +113,7 @@ class ChaseArm extends SpringArm3D:
 		add_child(rest)
 
 	func reset_pose(angle: float) -> void:
+		collision_mask = WORLD_BIT | CAMERA_BODY_BIT
 		rotation = Vector3(angle, 0.0, 0.0)
 		tight = 0.0
 		lift = 0.0
@@ -158,6 +167,12 @@ var _contact_subject: Node3D
 var _room: Node3D
 var _room_slip := Vector3.ZERO
 var _room_wide := 0.0
+# Where the lens stood in the last picture, seen from the ball in its own directions, whether a
+# room held it then, and what is left of the step between the two ways of holding it.
+var _room_eye := Vector3.INF
+var _room_had := false
+var _room_seam := Vector3.ZERO
+var _room_settle := 0.0
 var _query := PhysicsShapeQueryParameters3D.new()
 var _fov_add := 0.0
 var _glance_subject: Node3D
@@ -270,6 +285,13 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 	if flat.length_squared() > 0.0001:
 		yaw = atan2(-flat.x, -flat.z)
 	pitch = pitch_value
+	# A retry or return to Camp can land before the old room gets another step.
+	_room = null
+	_room_slip = Vector3.ZERO
+	_room_wide = 0.0
+	_room_eye = Vector3.INF
+	_room_seam = Vector3.ZERO
+	_room_settle = 0.0
 	global_position = target.shown_position() + Vector3.UP * 0.8
 	rotation = Vector3(0.0, yaw, 0.0)
 	if arm != null:
@@ -277,6 +299,7 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 		_sight.global_position = global_position
 		_sight.rotation = rotation
 		_sight_arm.reset_pose(pitch)
+		cam.sight.position = Vector3.ZERO
 		cam.sight.rotation = Vector3.ZERO
 	_sight_lead = Vector3.ZERO
 	_previous_velocity = target.state.velocity
@@ -469,7 +492,15 @@ func _in_picture(ball: Vector3, desired: Vector3) -> Vector3:
 	var lens: Vector3 = room().hold_lens(ball + view * at)
 	# Half of what the wall took back is forgotten, so the lens never winds up behind it.
 	_room_slip = at.lerp(view.inverse() * (lens - ball), 0.5) - wanted
+	_open_picture(view.inverse() * (ball - lens))
 	return lens
+
+
+func _open_picture(seen: Vector3) -> void:
+	var view := get_viewport().get_visible_rect().size
+	var tall := maxf(absf(seen.y) + ROOM_BALL_R, (absf(seen.x) + ROOM_BALL_R) * view.y / view.x) / maxf(-seen.z, 0.5)
+	var needed := rad_to_deg(2.0 * atan(tall / ROOM_EDGE)) - (cam.fov - _room_wide)
+	_room_wide = lerpf(_room_wide, clampf(needed, 0.0, ROOM_WIDE_DEG), 1.0 - exp(-ROOM_WIDE_RATE * get_process_delta_time()))
 
 
 func _lens_cost(ball: Vector3, at: Vector3, usual: Vector3) -> float:
@@ -478,7 +509,8 @@ func _lens_cost(ball: Vector3, at: Vector3, usual: Vector3) -> float:
 
 func _room_cost(ball: Vector3, lens: Vector3) -> float:
 	var hidden: float = room().hides(ball, lens)
-	return _room_miss(ball, lens) + hidden * hidden * ROOM_HIDDEN_COST
+	var crowd := maxf(0.0, 1.0 - ball.distance_to(lens) / ROOM_CLEAR_M)
+	return _room_miss(ball, lens) + hidden * hidden * ROOM_HIDDEN_COST + crowd * crowd * ROOM_CROWD_COST
 
 
 # How far the ball's outline reaches past the part of the picture kept for it, seen from `lens`.
@@ -750,8 +782,8 @@ func _process(delta: float) -> void:
 	cam.sight.position = Vector3.ZERO
 	if room() != null:
 		cam.sight.global_position = _inside(cam.sight.global_position)
-	var steep := ROOM_WIDE_DEG * smoothstep(ROOM_WIDE_TILT.x, ROOM_WIDE_TILT.y, pitch) if room() != null else 0.0
-	_room_wide = lerpf(_room_wide, steep, ease)
+	if room() == null:
+		_room_wide = lerpf(_room_wide, 0.0, ease)
 	cam.fov = minf(_base_fov + _fov_add + _punch + _surge_fov, FOV_CAP) + _room_wide
 	cam.sight.fov = minf(_sight_fov + _fov_add, FOV_CAP)
 
@@ -797,8 +829,45 @@ static func _seeded_shake_rng() -> RandomNumberGenerator:
 # spring arms (including the shot origin) and both aim bases alone.
 func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vector3.INF) -> void:
 	if target == null or cam == null or not cam.current:
+		_room_eye = Vector3.INF
 		return
 	var ball: Vector3 = target.shown_position()
+	_frame_ball(ball, floor_at, cut_rock, previous)
+	_ease_room(ball, floor_at)
+
+
+# A room and the open air hold the lens in different places. The step between them is walked off
+# after the change, in the lens's own directions, so the player looks round freely meanwhile.
+func _ease_room(ball: Vector3, floor_at: Callable) -> void:
+	var view := cam.global_basis
+	var held := room() != null
+	var at := cam.global_position
+	var delta := get_process_delta_time()
+	if held != _room_had and _room_eye.is_finite():
+		_room_settle = ROOM_SETTLE_S
+	_room_had = held
+	if _room_settle > 0.0 and _room_eye.is_finite():
+		_room_settle -= delta
+		_room_seam = _room_eye - view.inverse() * (at - ball)
+	if _room_seam != Vector3.ZERO:
+		_room_seam *= exp(-ROOM_SEAM * delta)
+		if _room_seam.length_squared() < 0.0001:
+			_room_seam = Vector3.ZERO
+		var motion := view * _room_seam
+		if held:
+			cam.global_position = _inside(at + motion)
+		else:
+			_query.transform = Transform3D(Basis.IDENTITY, at)
+			_query.motion = motion
+			var free := get_world_3d().direct_space_state.cast_motion(_query)
+			at += motion * (free[0] if free.size() > 0 else 0.0)
+			if floor_at.is_valid():
+				at.y = maxf(at.y, minf(cam.global_position.y, float(floor_at.call(at.x, at.z)) + CAM_FLOOR_CLEARANCE))
+			cam.global_position = at
+	_room_eye = view.inverse() * (cam.global_position - ball)
+
+
+func _frame_ball(ball: Vector3, floor_at: Callable, cut_rock: Callable, previous: Vector3) -> void:
 	var local := cam.to_local(ball)
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	var depth := clampf(-local.z, 4.6 / half, 24.0 / half)

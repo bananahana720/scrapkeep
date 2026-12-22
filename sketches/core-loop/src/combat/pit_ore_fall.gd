@@ -11,7 +11,6 @@ const WARN := 1.0
 const RADIUS := 5.0
 const BESIDE := 9.5
 const DROP := 34.0
-const SHARE := 0.2
 const SHOVE := 4.0
 const ROCK := 2.2
 const REST := 2.5
@@ -90,14 +89,18 @@ func _step_fall(fall: Dictionary, delta: float) -> void:
 		falls.erase(fall)
 
 
+# A boulder pushes along the ball's own line, never against it.
+static func rock_push(dir: Vector3) -> Vector3:
+	return dir * SHOVE
+
+
 func _land(fall: Dictionary) -> void:
 	landed += 1
 	var target = _warden.target
 	if is_instance_valid(fall["ring"]):
 		if fall["ring"].contains(target.ball_position()):
 			hits += 1
-			var run: Vector3 = target.planar_velocity()
-			_warden.hit_player.emit(_warden.fleet.ctx.run.max_hp * SHARE, run.normalized() * SHOVE)
+			_warden.deal_big_hit(rock_push(target.planar_velocity().normalized()))
 		fall["ring"].queue_free()
 	_rig.shatter_rock(fall["rock"])
 	_fact(FACT, fall["at"])

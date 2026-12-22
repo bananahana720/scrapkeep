@@ -1,9 +1,12 @@
 extends SceneTree
 
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
+const Works := preload("res://src/boss/brindle_works.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
@@ -29,6 +32,9 @@ const MAX_Y_REL := 20.0
 const MAX_R := Arena.BANK_R + 1.5
 const PRESS := 25.0
 
+# PLANT --plant-unscaled-hit -> [90 Hz crane lands on a stopped bare ball]
+# PLANT --plant-late-paint -> [90 Hz crane clears the entire strip at 14 m/s]
+# PLANT --plant-early-bank -> [90 Hz overlapping bank burns wait for landing and share one hit]
 var _t := T.new("brindle_rim_throw_test")
 var _game
 var _boss
@@ -117,7 +123,8 @@ func _run_charge_case(label: String, ship_r: float, ball_dist: float, ball_lat: 
 	_reset_fight(3)
 	var arena = _boss.arena
 	var ship = _boss.ship
-	# 20 deg is an open radial corridor clear of the 0/180 deck ramps, 45/135/225/315 masts, and 90/270 kickers.
+	# The 10 m/s approach reaches the 45 degree mast at 27 m radius.
+	# Fire outwards from farther up the same spoke so the whole shove clears it.
 	var angle := deg_to_rad(20.0)
 	var dir := Arena.dir(angle)
 	var ship_pos: Vector3 = arena.point_at(angle, ship_r)
@@ -276,11 +283,11 @@ func _check_slag_hitstop_end() -> void:
 	var max_y_rel := 0.0
 	var escaped := false
 	_arm_hit_flip("brindle_slag", 1.0)
-	for tick in 90 * 12:
+	for tick in 90 * 18:
 		if hit_tick < 0:
 			Harness.put_ball(_game, spot)
 			for h in _boss.active_hazards():
-				if h.attack_id == "slag_ring_a" and h.age >= h.warn_seconds - 0.04:
+				if h.attack_id == "slag_ring_a" and h.age >= h.warn_seconds + 0.46:
 					Engine.time_scale = HIT_STOP_SCALE
 		await process_frame
 		if hit_tick < 0 and _hits.any(func(h): return h["source"] == "brindle_slag"):
@@ -305,19 +312,17 @@ func _check_slag_hitstop_end() -> void:
 			% [hit_tick >= 0, hit_delta, HIT_STOP_DELTA_MAX, cleared_ring, r_end, escaped, max_spd, max_y_rel])
 
 
-# Tests Phase 1 crane tug across a hit-stop end transition (0.05 -> 1.0): bounded external_accel, no launch.
-func _check_tug_hitstop_end() -> void:
+# Tests Phase 1 crane theft across a hit-stop end transition (0.05 -> 1.0): bounded external_accel, no launch.
+func _check_lift_hitstop_end() -> void:
 	_reset_fight(1)
 	var arena = _boss.arena
 	var ball: Vector3 = arena.point_at(deg_to_rad(20.0), 20.0, Tuning.RADIUS + 0.02)
 	Harness.put_ball(_game, ball)
 	await process_frame
 	# Wait until Main::iteration() has actually stepped boss._delta under HIT_STOP_SCALE.
-	var tug_delta := await _wait_for_scale(HIT_STOP_SCALE)
-	# At process_frame we sit between the hit-stop tick and the next frame's Main::iteration():
-	# _tug() computes external_accel with _boss._delta == tug_delta, then Engine.time_scale = 1.0
-	# makes the very next physics step integrate external_accel over 1/90.
-	_boss._tug(ball, ball + Vector3(5.0, 3.0, 0.0))
+	var lift_delta := await _wait_for_scale(HIT_STOP_SCALE)
+	# The cable must only lift the cargo, even across the clock change.
+	_boss.works.lift(0, ball, _game.run)
 	Engine.time_scale = 1.0
 	var max_spd := 0.0
 	var max_y_rel := 0.0
@@ -326,10 +331,10 @@ func _check_tug_hitstop_end() -> void:
 		var pos: Vector3 = _game.player.ball_position()
 		max_spd = maxf(max_spd, _game.player.state.velocity.length())
 		max_y_rel = maxf(max_y_rel, pos.y - arena.global_position.y)
-	_t.check("Phase 1 crane tug across hit-stop end stays bounded and never launches",
-		tug_delta > 0.0 and tug_delta < HIT_STOP_DELTA_MAX and max_spd <= 15.0 and max_y_rel <= 8.0,
-		"tug_delta=%.5f (< %.3f) max_spd=%.1f (<= 15) max_y=%.1f (<= 8)"
-			% [tug_delta, HIT_STOP_DELTA_MAX, max_spd, max_y_rel])
+	_t.check("Phase 1 crane theft across hit-stop end stays bounded and never launches",
+		lift_delta > 0.0 and lift_delta < HIT_STOP_DELTA_MAX and max_spd <= 1.0 and max_y_rel <= 1.2,
+		"lift_delta=%.5f (< %.3f) max_spd=%.1f (<= 1) max_y=%.1f (<= 1.2)"
+			% [lift_delta, HIT_STOP_DELTA_MAX, max_spd, max_y_rel])
 
 
 func _run() -> void:
@@ -385,7 +390,7 @@ func _run() -> void:
 			% [r_start["hit_delta"], r_start["post_lat_v"], r_start["post_up_v"], r_start["max_spd"], r_start["max_y_rel"], r_start["exc_cleared"]])
 
 	# 3. Direct nose/side hit near the bank/rim (r = 55 m) under hit-stop end transition.
-	var r_rim := await _run_charge_case("near rim bank (r=55, 0.05 -> 1.0)", 38.0, 17.0, 0.5, 16.0, HIT_STOP_SCALE, 1.0)
+	var r_rim := await _run_charge_case("near rim bank (r=55, 0.05 -> 1.0)", 38.0, 17.0, 0.5, 10.0, HIT_STOP_SCALE, 1.0)
 	_t.check("direct nose hit near the Slag Bowl bank/rim stays inside the bowl and never throws over the rim",
 		r_rim["ok"] and r_rim["delta_ok"] and not r_rim["escaped"] and r_rim["max_spd"] <= MAX_SPEED
 			and r_rim["max_y_rel"] <= MAX_Y_REL and r_rim["max_r"] <= MAX_R and r_rim["exc_cleared"],
@@ -403,11 +408,142 @@ func _run() -> void:
 	# 5. Ball leaning on the hull flank through brace, turn, and live charge run.
 	await _check_flank_lean_through_charge()
 
-	# 6. Furnace slag hit and Phase 1 crane tug across hit-stop end transitions.
+	# 6. Furnace slag hit and Phase 1 crane theft across hit-stop end transitions.
 	await _check_slag_hitstop_end()
-	await _check_tug_hitstop_end()
+	await _check_lift_hitstop_end()
 
 	Engine.time_scale = 1.0
+	for hz in [60, 90, 120]:
+		_check_orbit(hz)
+		_check_bank(hz)
+		for phase in [1, 2, 3]:
+			_check_marks(hz, phase, false)
+			_check_marks(hz, phase, true)
+			_check_marks(hz, phase, false, true)
 	ChallengeDials.reset()
 	_game.free()
 	quit(_t.verdict())
+
+
+# Leave a bare ball in the middle of each committed mark through impact.
+# Re-run at the cruising threshold on the very same spot. This isolates
+# the speed rule from the simpler case of rolling off the painted lane.
+func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
+	_reset_fight(phase)
+	var source: String = ["", "crane", "brindle_slag", "brindle_charge"][phase]
+	var at: Vector3 = _boss.arena.point_at(0.4, 18.5, 1.0)
+	var mark
+	var scale_hook: Callable = _game.run.fight_scale_hook
+	if hz == 90 and phase == 1 and not cruise and not armored and T.plant_active("--plant-unscaled-hit"):
+		_game.run.fight_scale_hook = Callable()
+	var drive := Vector3.RIGHT * 14.1 if cruise else Vector3.ZERO
+	# A spill pickup on contact can grant a hull upgrade, raising both
+	# current and maximum health. Compare missing health across the hit.
+	var missing := 0.0
+	for tick in 13 * hz:
+		_game.run.mass = 400.0 if armored else 0.0
+		missing = _game.run.max_hp - _game.run.hp
+		Harness.put_ball(_game, at, drive)
+		_boss.advance(1.0 / hz)
+		if mark == null:
+			for h in _boss.active_hazards():
+				if h.attack_id.begins_with("preview"):
+					continue
+				mark = h
+				match phase:
+					1:
+						at = h.centre + Arena.dir((h.a_from + h.a_to) * 0.5) * (h.r_in + h.r_out) * 0.5
+					2:
+						at = h.centre + Vector3.RIGHT * (h.r_in + h.r_out) * 0.5
+					3:
+						at = h.centre + h.heading * (h.length * 0.65)
+				at.y = _boss.arena.ground(at) + 1.0
+				break
+		elif not _hits.is_empty() or mark.is_done():
+			break
+	_game.run.fight_scale_hook = scale_hook
+	var cost: float = _game.run.max_hp - _game.run.hp - missing
+	var landed: bool = not _hits.is_empty() and _hits[0].source == source
+	var valid: bool = mark != null and mark.warn_seconds >= 0.9
+	var share := 1.0 - DamageRule.ARMOUR_SHARE if armored else 1.0
+	var expected: float = DamageRule.marked(Worlds.BOSSES.brindle.big_hit) * share * (1.0 - _game.run.mitigation if _game.run.armor_mode else 1.0)
+	valid = valid and landed and is_equal_approx(cost, expected)
+	if cruise and mark != null and phase != 2:
+		_cross(hz, mark, source)
+	var verdict := "halves damage through armour" if armored else "lands on a stopped bare ball"
+	_t.check("%d Hz %s %s" % [hz, source, "lands at cruise in the mark" if cruise else verdict],
+		valid, "at %s, hits %s, lost %.1f of %.1f" % [at, _hits, cost, _game.run.max_hp])
+
+
+# Put a second burn under the ball one tick later. Leaving a stopped
+# ball on two simultaneous marks must still cost just one hit.
+func _check_bank(hz: int) -> void:
+	_reset_fight(4)
+	var at: Vector3 = _boss.arena.point_at(0.4, 50.0, 1.0)
+	var tick_seconds := 1.0 / hz
+	var doubled := false
+	var first := -1.0
+	for tick in 6 * hz:
+		Harness.put_ball(_game, at)
+		_boss.advance(tick_seconds)
+		if not doubled and not _boss.active_hazards().is_empty():
+			var twin := preload("res://src/boss/bank_flood.gd").new()
+			twin.ground = _boss.arena.ground
+			Works.heat_bank(twin, _boss.arena, at, Vector3.ZERO)
+			if hz == 90 and T.plant_active("--plant-early-bank"):
+				twin.warn_seconds = Hazard.MIN_WARN
+			_boss.arena.add_child(twin)
+			_boss.hazards.append(twin)
+			doubled = true
+		if first < 0.0 and not _hits.is_empty():
+			first = (tick + 1) * tick_seconds
+	_t.check("%d Hz overlapping bank burns wait for landing and share one hit" % hz,
+		doubled and absf(first - Rules.EJECT_FLIGHT - Rules.SLAG_WARN - 0.5) <= 3 * tick_seconds and _hits.size() == 1
+			and _hits[0].source == "brindle_slag", "first %.3f, hits %s" % [first, _hits])
+
+
+# Cross straight through the entire width, from either far edge as well
+# as the middle. Include the shortest cued charge and round down a tick.
+func _cross(hz: int, mark: Hazard, source: String) -> void:
+	var sector := mark.shape == Hazard.Shape.SECTOR
+	var warn := mark.warn_seconds if sector else minf(0.9, mark.warn_seconds)
+	if hz == 90 and T.plant_active("--plant-late-paint"):
+		warn = 0.3
+	var distance := 14.0 * floorf(warn * hz - 1.0) / hz
+	var width := mark.r_out - mark.r_in if sector else 2.0 * mark.half_width
+	var safe := true
+	for i in 17:
+		var f := i / 16.0
+		var way := Arena.dir(lerpf(mark.a_from, mark.a_to, f)) if sector else mark.side()
+		var mid := mark.centre + (way * (mark.r_in + mark.r_out) * 0.5 if sector else mark.heading * mark.length * f)
+		for sign_x in [-1.0, 1.0]:
+			for offset in [0.0, width * 0.5]:
+				var finish: Vector3 = mid + way * sign_x * (distance - offset)
+				finish.y = mark.ground_at(finish) + Tuning.RADIUS
+				safe = safe and not mark.contains(finish)
+	_t.check("%d Hz %s clears the entire strip at 14 m/s" % [hz, source], safe,
+		"%.2f m travel across %.2f m in %.2f s of warning" % [distance, width, warn])
+
+
+# The old clock forced a wall crash every 7.5 s, even if Brindle aimed
+# at a ball deep inside the bowl and no fallen crane lay on his line.
+func _check_orbit(hz: int) -> void:
+	_reset_fight(3)
+	var dt := 1.0 / hz
+	var heading := 0.0
+	var charges := 0
+	var running := false
+	for i in 32 * hz:
+		var radius := 18.0 if i < 16 * hz else 47.0
+		heading += 14.0 * dt / radius
+		Harness.put_ball(_game, _boss.arena.point_at(heading, radius, Tuning.RADIUS), Arena.tangent(heading) * 14.0)
+		_game.run.heal(1000.0)
+		_boss.advance(dt)
+		if _boss.charging() and not running:
+			charges += 1
+		running = _boss.charging()
+		if i + 1 == 16 * hz:
+			_t.check("%d Hz circling the flat never gives free wall hits" % hz,
+				charges >= 2 and _boss.works.hits == 0, "%d charges, %d hits" % [charges, _boss.works.hits])
+	_t.check("%d Hz moving out to the bank can bait a wall hit" % hz, _boss.works.hits > 0,
+		"%d charges, %d hits" % [charges, _boss.works.hits])

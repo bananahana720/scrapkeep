@@ -385,7 +385,7 @@ def build_mesa_d1(k):
             s.chunk((cx, tier * 0.34, cz), (r, 0.3, r), tier + 3 * c, 90 + tier, col("bone"), top=0.75)
     for q in range(10):
         sg = -1 if q % 2 else 1
-        s.tuft((sg * (hw + 2.4 + 1.5 * rnd(q, 8)), 0.0, k["L"] * (q + 0.5) / 10), 0.9, 6, col("dry_sage" if q % 3 else "sage"), 70 + q)
+        s.scree((sg * (hw + 2.4 + 1.5 * rnd(q, 8)), 0.0, k["L"] * (q + 0.5) / 10), 0.9, 70 + q)
     assert len(s.t) <= SHELL_BUDGET[0], (s.name, len(s.t))
     return s
 
@@ -477,7 +477,7 @@ def build_shelf_d2(k):
     for q in range(60):
         x = -hw + k["W"] * (q + 0.5) / 60
         if q % 3:
-            s.tuft((x, 0.0, -0.8), 0.7, 5, col("dry_sage" if q % 2 else "sage"), 500 + q)
+            s.scree((x, 0.0, -0.8), 0.7, 500 + q)
         else:
             z = SHELF["L"] + 0.72
             s.poly([(x, -0.2, z), (x + 0.3, -0.2, z), (x + 0.22, -2.2, z), (x + 0.06, -2.2, z)], col("varnish"), up=(0.0, 0.0, 1.0))

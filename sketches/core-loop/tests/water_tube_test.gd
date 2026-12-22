@@ -30,6 +30,7 @@ const CEILING_M := 2.0
 const RIDE_S := 12.0
 const LENS_BACK := Vector3(0.0, 4.0, -9.0)
 const BOOSTED := 38.0
+const FASTEST := 55.0
 
 
 # Rays to this many points of the ball's outline, ring by ring: [share of the radius, points].
@@ -59,12 +60,15 @@ class Picture extends Node:
 	var tube: WaterTube
 	var most := 0.0
 	var some_s := 0.0
+	var ground: Callable
+	var _eye := Vector3.INF
 
 	func _process(delta: float) -> void:
 		var ball: Vector3 = lens.target.shown_position()
 		lens.cam.current = true
 		lens.set_room(tube if tube.has_lens(ball) else null)
-		lens.frame_pod()
+		lens.frame_pod(ground, Callable(), _eye)
+		_eye = lens.cam.global_position - ball
 		if tube.contains(ball) and tube.has_lens(ball):
 			var gone := _lost(ball)
 			most = maxf(most, gone)
@@ -115,6 +119,8 @@ func _run() -> void:
 	tube.build()
 	_cover(tube.course)
 	_lens(tube)
+	t.check("a boosted ball passes fewer than three rings of lamps a second", FASTEST / WaterTube.LAMP_GAP_M < 3.0)
+	t.check("the lamps come on ahead of the ball", WaterTube.LAMP_AHEAD_M > WaterTube.LAMP_GAP_M)
 	var rate := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -197,7 +203,37 @@ func _pieces(spec: Dictionary) -> void:
 	t.eq("the park's builder makes the tube", rig.tubes.size(), 4)
 	t.check("one frame never makes more than one piece of it", had >= 6 and most == 1, "%d pieces, %d at once" % [had, most])
 	t.eq("and it is the park's row", rig.tubes[0]["spec"]["id"], spec["id"])
+	rig.finish()
+	await _retry_lens(rig, tube)
 	rig.free()
+
+
+# A retry may place the ball elsewhere before its next physics step.
+func _retry_lens(rig: Contraptions, tube: WaterTube) -> void:
+	var inside := tube.course.frame(70.0).origin
+	var events := Events.new()
+	world.add_child(events)
+	var ball := Player.new()
+	world.add_child(ball)
+	ball.setup(Tuning.new(), events, inside)
+	var lens := Chase.new()
+	world.add_child(lens)
+	lens.setup(ball, ball.tuning)
+	var step := 1.0 / Engine.physics_ticks_per_second
+	lens.set_room(tube)
+	rig.step(step, inside, Vector3.ZERO, ball.kit, false)
+	await process_frame
+	await process_frame
+	t.eq("the tube has the lens", lens.arm.collision_mask, 0)
+	rig.reset()
+	ball.reset_to(terrain.spawn_point(1))
+	lens.snap(Vector3.BACK)
+	t.check("the first retry picture uses the rock camera", lens.room() == null and lens.arm.collision_mask != 0)
+	var again := rig.step(step, inside, Vector3.ZERO, ball.kit, false)
+	t.check("the same tube can take the lens again", again.any(func(f): return f.kind == "lens_room" and f.room == tube))
+	lens.free()
+	ball.free()
+	events.free()
 
 
 func _cover(way: WaterTube.Course) -> void:
@@ -242,6 +278,7 @@ func _pictures(tube: WaterTube, tilt: float, make: Callable, calm := false) -> A
 			var picture := Picture.new()
 			picture.lens = lens
 			picture.tube = tube
+			picture.ground = terrain.floor_height
 			world.add_child(picture)
 			pictures.append(picture)
 	var starts := []
@@ -300,7 +337,7 @@ func _ride(tube: WaterTube, starts: Array, seconds := RIDE_S, begin := Callable(
 				continue
 			var p: Vector3 = ride.ball.ball_position()
 			# The body's push is the park's own, so a bench without a park adds it here.
-			ride.ball.add_external_accel(tube.push(p, ride.ball.state.velocity))
+			ride.ball.add_external_accel(tube.push(p, ride.ball.state.velocity) + tube.steer(p, ride.ball.state.velocity, ride.ball.held_heading()))
 			var at := way.locate(p)
 			ride.over = ride.over or (at.x > way.lead and p.y > way.frame(at.x).origin.y + CEILING_M)
 			ride.out = at.x >= way.total - 0.5

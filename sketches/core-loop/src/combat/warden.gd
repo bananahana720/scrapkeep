@@ -1,6 +1,7 @@
 extends "res://src/combat/enemy.gd"
 
 const MOUNT_SPEED_MAX: float = preload("res://src/movement/contact.gd").SOFT_CAP_SPEED
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const WardenLook := preload("res://src/combat/warden_look.gd")
@@ -340,6 +341,8 @@ func on_struck(hit_kind: String, part: String, result: Dictionary) -> void:
 	var weak_judge = spec.get("weak_judge")
 	if weak_judge is Callable and weak_judge.is_valid() and not staggered():
 		result = weak_judge.call(result, part, hit_kind)
+	if staggered() and _machine_runs() and mount_driver.has_method("machine_blow"):
+		result = mount_driver.machine_blow(result, hit_kind)
 	_judged += 1
 	_apply_posture(result)
 	_judged -= 1
@@ -628,7 +631,7 @@ static func _request_drivers() -> void:
 	for fam in Roster.WARDEN_FAMILIES:
 		var path := _driver_path(fam)
 		if ResourceLoader.exists(path) and not ResourceLoader.has_cached(path):
-			ResourceLoader.load_threaded_request(path)
+			BackgroundLoads.request(path)
 
 
 func _kind_driver():
@@ -1184,6 +1187,8 @@ func judge_hit(hit_kind: String, punch: float, smash: bool, tier: int, part := "
 		result["gain"] = GUARD_RACK_POSTURE if not staggered() and Engine.get_physics_frames() != _posture.shatter_frame else 0.0
 		result["glance"] = false
 		result["full"] = true
+	if _machine_runs() and mount_driver.has_method("machine_judge"):
+		return mount_driver.machine_judge(result, hit_kind)
 	return result
 
 
@@ -1252,6 +1257,12 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 		var weak_judge = spec.get("weak_judge")
 		if weak_judge is Callable and weak_judge.is_valid():
 			result = weak_judge.call(result, "", "")
+	var gate = spec.get("posture_gate")
+	if gate is Callable and gate.is_valid() and not _posture.staggered and gate.call():
+		result = result.duplicate()
+		result["gain"] = 0.0
+		result["crack"] = false
+		result["shatter"] = false
 	if _machine_runs() and not _posture.staggered:
 		return
 	var before := _posture_signature()
@@ -1308,6 +1319,14 @@ func _ball_speed_ratio(hit_kind := "") -> float:
 	elif target.has_method("planar_velocity"):
 		vel_len = float(target.planar_velocity().length())
 	return vel_len / cruise
+
+
+func close_guard() -> void:
+	var before := _posture_signature()
+	_posture.close()
+	braced_kinds = []
+	_publish_posture(before)
+	_hook_posture()
 
 
 func _ball_latched() -> bool:

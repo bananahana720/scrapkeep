@@ -45,6 +45,9 @@ class FakeBall:
 	func body() -> RigidBody3D:
 		return rigid
 
+	func shown_position() -> Vector3:
+		return rigid.global_position
+
 	func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 		rigid.global_position = point
 		rigid.linear_velocity = velocity

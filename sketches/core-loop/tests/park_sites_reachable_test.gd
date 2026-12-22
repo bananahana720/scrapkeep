@@ -4,13 +4,6 @@ extends SceneTree
 # park stands on ground that stays (inside play_rect, not on a hole cell) and can be reached by
 # rolling (an open node in graph.bin within REACH_RADIUS_M with finite distance from spawn), in all
 # six parks, and that every ward names a row of a park in its own world.
-# Planted: a point outside the play area and a point under a rim wall.
-# Every contraption a ball has to get to (KINDS, and each strip of a glaze) is held to more, in all six parks: its start must be met by a ball
-# without a hook, in plan and in height. A ball meets a start when it
-#   - rolls or jumps into it from ground or a row the graph reaches, or drops onto it from reached ground above;
-#   - is handed to it by a lift, a launcher's landing, an updraft or a cable's end that is itself met.
-# UNMET names the starts no ball meets today, each with who fixes it. It is printed on every run and can only
-# shrink: a start that is not on it fails, and so does a name on it that is met again.
 # In a park with open sky a ball reaches most places on its sail, so the graph's glide edges must be flights a ball can
 # make: a glide row starts on a deck's lip or at the end of a cable, and its far end is a deck no higher than the sail
 # still holds there (SAIL_SINK measured over 71, 145 and 237 m from a 20 m/s start; AIR_JUMP_M is the jump that opens it).
@@ -23,6 +16,13 @@ extends SceneTree
 # Planted: a point outside the play area, a point under a rim wall, a secret and a ward on a line, a
 # secret turned away from the road, a note whose row lost its fragment, a cap the land exceeds and a hollow
 # without a way on.
+#
+# Every contraption a ball has to get to (KINDS, and each strip of a glaze) is held to more, in all six
+# parks: its start must be met by a ball without a hook, in plan and in height. A ball meets a start when it
+#   - rolls or jumps into it from ground or a row the graph reaches, or drops onto it from reached ground above;
+#   - is handed to it by a lift, a launcher's landing, an updraft or a cable's end that is itself met.
+# UNMET names the starts no ball meets today, each with who fixes it. It is printed on every run and can only
+# shrink: a start that is not on it fails, and so does a name on it that is met again.
 
 const T := preload("res://tests/support/t.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
@@ -40,6 +40,9 @@ const REACH_RADIUS_M := 28.0
 const STEP := 2.0
 const CELLS := 800
 const HALF := 800.0
+const SAIL_SINK := 0.135
+const AIR_JUMP_M := 4.0
+const CABLE_END_M := 12.0
 const KINDS := ["cable", "launcher", "lift", "thermal"]
 const JUMP_M := 3.25
 const BALL_R := 1.0
@@ -59,10 +62,6 @@ const UNMET := {
 	"park_crown/needle_thermal_wire": "the Crown's builder",
 	"park_crown/gauntlet_dunk_wire": "the Crown's builder",
 }
-const ParkGround := preload("res://tests/support/park_ground.gd")
-const SAIL_SINK := 0.135
-const AIR_JUMP_M := 4.0
-const CABLE_END_M := 12.0
 
 const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
 const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2"}
@@ -126,6 +125,49 @@ func _run() -> void:
 
 	_audit_starts()
 	quit(t.verdict())
+
+
+func _glides(map_id: String) -> void:
+	var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
+	var ground := ParkGround.ground(map_id)
+	var glides: Array = map.park["park_rows"].filter(func(row: Dictionary) -> bool: return row["verb"] == "glide")
+	t.check("%s: its open sky has glides" % map_id, not glides.is_empty())
+	for row: Dictionary in glides:
+		var why := _glide_error(row, map, ground)
+		t.check("%s: %s is a flight a ball can make" % [map_id, row["id"]], why == "", why)
+	var long: Dictionary = glides[0].duplicate(true)
+	long["size"][0] = float(long["size"][0]) + 400.0
+	t.check("plant: a glide that ends over open sky fails", _glide_error(long, map, ground) != "")
+	var back: Dictionary = glides[0].duplicate(true)
+	back["yaw_deg"] = float(back["yaw_deg"]) + 180.0
+	t.check("plant: a glide up to a higher deck fails", _glide_error(back, map, ground) != "")
+	var adrift: Dictionary = glides[0].duplicate(true)
+	adrift["at"][0] = float(adrift["at"][0]) + 150.0
+	t.check("plant: a glide that starts over open sky fails", _glide_error(adrift, map, ground) != "")
+
+
+func _glide_error(row: Dictionary, map, ground: Callable) -> String:
+	var way: Vector3 = ParkMap.facing(float(row["yaw_deg"]))
+	var half := Vector2(way.x, way.z) * float(row["size"][0]) * 0.5
+	var from: Vector2 = _at(row) - half
+	var to: Vector2 = _at(row) + half
+	var start := float(ground.call(from.x, from.y))
+	if start < map.sky_below():
+		start = -INF
+	for line in map.contraptions:
+		if line["kind"] == "cable" and Vector2(line["to"].x, line["to"].z).distance_to(from) <= CABLE_END_M:
+			start = maxf(start, line["to"].y)
+	if start == -INF:
+		return "starts at %s over open sky, with no cable end there" % from
+	var end := float(ground.call(to.x, to.y))
+	if end < map.sky_below():
+		return "ends at %s over open sky" % to
+	var held := start + AIR_JUMP_M - half.length() * 2.0 * SAIL_SINK
+	return "" if end <= held else "ends on a deck at %.1f, and the sail is down to %.1f there" % [end, held]
+
+
+static func _at(row: Dictionary) -> Vector2:
+	return Vector2(float(row["at"][0]), float(row["at"][1]))
 
 
 func _audit_starts() -> void:
@@ -211,47 +253,37 @@ static func _rolls_in(graph, start: Vector3, radius: float) -> bool:
 		if up < 0.0 and up >= -DROP_MAX_M and flat <= radius + DROP_FROM_M:
 			return true
 	return false
-func _glides(map_id: String) -> void:
-	var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
-	var ground := ParkGround.ground(map_id)
-	var glides: Array = map.park["park_rows"].filter(func(row: Dictionary) -> bool: return row["verb"] == "glide")
-	t.check("%s: its open sky has glides" % map_id, not glides.is_empty())
-	for row: Dictionary in glides:
-		var why := _glide_error(row, map, ground)
-		t.check("%s: %s is a flight a ball can make" % [map_id, row["id"]], why == "", why)
-	var long: Dictionary = glides[0].duplicate(true)
-	long["size"][0] = float(long["size"][0]) + 400.0
-	t.check("plant: a glide that ends over open sky fails", _glide_error(long, map, ground) != "")
-	var back: Dictionary = glides[0].duplicate(true)
-	back["yaw_deg"] = float(back["yaw_deg"]) + 180.0
-	t.check("plant: a glide up to a higher deck fails", _glide_error(back, map, ground) != "")
-	var adrift: Dictionary = glides[0].duplicate(true)
-	adrift["at"][0] = float(adrift["at"][0]) + 150.0
-	t.check("plant: a glide that starts over open sky fails", _glide_error(adrift, map, ground) != "")
 
 
-func _glide_error(row: Dictionary, map, ground: Callable) -> String:
-	var way: Vector3 = ParkMap.facing(float(row["yaw_deg"]))
-	var half := Vector2(way.x, way.z) * float(row["size"][0]) * 0.5
-	var from: Vector2 = _at(row) - half
-	var to: Vector2 = _at(row) + half
-	var start := float(ground.call(from.x, from.y))
-	if start < map.sky_below():
-		start = -INF
-	for line in map.contraptions:
-		if line["kind"] == "cable" and Vector2(line["to"].x, line["to"].z).distance_to(from) <= CABLE_END_M:
-			start = maxf(start, line["to"].y)
-	if start == -INF:
-		return "starts at %s over open sky, with no cable end there" % from
-	var end := float(ground.call(to.x, to.y))
-	if end < map.sky_below():
-		return "ends at %s over open sky" % to
-	var held := start + AIR_JUMP_M - half.length() * 2.0 * SAIL_SINK
-	return "" if end <= held else "ends on a deck at %.1f, and the sail is down to %.1f there" % [end, held]
+# What a met contraption carries a ball to: a lift's column, an updraft's column, a launcher's or a cable's landing.
+static func _hands_over(row: Dictionary, start: Vector3, to: Vector3, radius: float) -> bool:
+	var flat := Vector2(to.x - start.x, to.z - start.z).length()
+	match row["kind"]:
+		"glaze":
+			return false
+		"lift":
+			return flat <= float(row["radius"]) + radius and to.y >= start.y and to.y <= start.y + float(row["rise"]) + radius
+		"thermal":
+			return flat <= float(row["radius"]) + radius and to.y >= start.y and to.y <= start.y + float(row["height"]) + radius
+	var end: Array = row["target"] if row["kind"] == "launcher" else row["to"]
+	return Vector3(end[0], end[1], end[2]).distance_to(to) <= radius + NODE_GAP_M
 
 
-static func _at(row: Dictionary) -> Vector2:
-	return Vector2(float(row["at"][0]), float(row["at"][1]))
+static func _reached(graph, node: int) -> bool:
+	var from_spawn: float = graph.d_spawn_node(node)
+	return is_finite(from_spawn) and from_spawn >= 0.0
+
+
+static func _how_far(graph, start: Vector3) -> String:
+	var best := INF
+	var near := Vector3.ZERO
+	for node: int in graph.disc_nodes(Vector2(start.x, start.z), REACH_RADIUS_M):
+		var at: Vector3 = graph.position(node)
+		if _reached(graph, node) and at.distance_to(start) < best:
+			best = at.distance_to(start)
+			near = at
+	return "starts at %s, no reached ground within %.0f m" % [start, REACH_RADIUS_M] if best == INF \
+		else "starts at %s, %.1f m over the nearest reached ground, %.1f m to the side" % [start, start.y - near.y, Vector2(near.x - start.x, near.z - start.z).length()]
 
 
 func _planted_off_road(park: Dictionary, graph) -> void:
@@ -340,37 +372,6 @@ func _rolls_off(graph, n: int) -> bool:
 		if is_finite(graph.d_land[near]) and graph.position(near).y <= at.y + DECK_KERB_M:
 			return true
 	return false
-
-
-# What a met contraption carries a ball to: a lift's column, an updraft's column, a launcher's or a cable's landing.
-static func _hands_over(row: Dictionary, start: Vector3, to: Vector3, radius: float) -> bool:
-	var flat := Vector2(to.x - start.x, to.z - start.z).length()
-	match row["kind"]:
-		"glaze":
-			return false
-		"lift":
-			return flat <= float(row["radius"]) + radius and to.y >= start.y and to.y <= start.y + float(row["rise"]) + radius
-		"thermal":
-			return flat <= float(row["radius"]) + radius and to.y >= start.y and to.y <= start.y + float(row["height"]) + radius
-	var end: Array = row["target"] if row["kind"] == "launcher" else row["to"]
-	return Vector3(end[0], end[1], end[2]).distance_to(to) <= radius + NODE_GAP_M
-
-
-static func _reached(graph, node: int) -> bool:
-	var from_spawn: float = graph.d_spawn_node(node)
-	return is_finite(from_spawn) and from_spawn >= 0.0
-
-
-static func _how_far(graph, start: Vector3) -> String:
-	var best := INF
-	var near := Vector3.ZERO
-	for node: int in graph.disc_nodes(Vector2(start.x, start.z), REACH_RADIUS_M):
-		var at: Vector3 = graph.position(node)
-		if _reached(graph, node) and at.distance_to(start) < best:
-			best = at.distance_to(start)
-			near = at
-	return "starts at %s, no reached ground within %.0f m" % [start, REACH_RADIUS_M] if best == INF \
-		else "starts at %s, %.1f m over the nearest reached ground, %.1f m to the side" % [start, start.y - near.y, Vector2(near.x - start.x, near.z - start.z).length()]
 
 
 func _audit_park(map_id: String) -> Array[String]:
