@@ -218,6 +218,7 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 					return {"at": at, "foot": _sites.height(at), "high": float(row.get("top_m", PitProps.ROOF_H))})
 		_vault = CaveVault.new(cave, map.park["park_rows"], _sites.height, slabs)
 		_vault.start()
+		_fx.vault = _vault
 	return _scenery
 
 
@@ -258,7 +259,6 @@ func _park_step() -> bool:
 			if _vault == null or not _vault.build_next(_scenery):
 				if _vault != null:
 					_vault.sun(WorldLook.sun_way(WorldLook.MAP_LIGHT[_sites.map.title]))
-					_fx.skylight_shafts.append_array(_vault.shafts())
 				_phase = 7
 	return _phase < 7
 

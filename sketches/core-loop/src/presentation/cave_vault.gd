@@ -20,14 +20,16 @@ const PARKS := {
 		"low": 27.0, "high": 43.0, "top": 66.0,
 		"domes": [{"at": Vector2(0, -10), "r": 150.0, "high": 60.0}, {"at": Vector2(0, 350), "r": 150.0, "high": 58.0},
 			{"at": Vector2(-235, -590), "r": 120.0, "high": 56.0}],
-		"holes": [{"at": Vector2(-256, -582), "r": 50.0}, {"at": Vector2(-188, -440), "r": 11.0}, {"at": Vector2(-7, -336), "r": 17.0},
+		"holes": [{"at": Vector2(-256, -582), "r": 50.0, "open": true}, {"at": Vector2(-188, -440), "r": 11.0}, {"at": Vector2(-7, -336), "r": 17.0},
 			{"at": Vector2(-318, -190), "r": 20.0}, {"at": Vector2(205, -180), "r": 14.0}, {"at": Vector2(-12, 34), "r": 25.0},
-			{"at": Vector2(68, -8), "r": 13.0}, {"at": Vector2(172, 62), "r": 12.0}, {"at": Vector2(-226, 6), "r": 13.0},
+			{"at": Vector2(68, -8), "r": 13.0, "open": true}, {"at": Vector2(172, 62), "r": 12.0}, {"at": Vector2(-226, 6), "r": 13.0},
 			{"at": Vector2(-84, 128), "r": 13.0}, {"at": Vector2(74, 236), "r": 15.0}, {"at": Vector2(-4, 368), "r": 54.0}]},
 }
 const CELL_M := 4.0
 const COARSE_M := 8.0
 const CHUNK := 40
+## How far round a place `roof_at` looks for the lowest rock and then evens it out, in cells of the roof.
+const SMOOTH_CELLS := 2
 const WALL_RISE_M := 24.0
 const INTO_ROCK_M := 22.0
 const FOOT_AIR_M := 17.0
@@ -36,6 +38,10 @@ const FOOT_AIR_M := 17.0
 const CURTAIN_M := 12.0
 const CURTAIN_FROM_M := 15.0
 const CURTAIN_LOW_M := 7.0
+## A shadow begins a few metres behind what casts it, so the sun drew a line on the wall right under the roof.
+## A second sheet, never seen, casts the shadow there from higher up.
+const LID_LIFT_M := 8.0
+const LID_REACH_M := 32.0
 const LEDGE_M := 4.5
 const RIM_SIDES := 48
 ## The opening a loose slab fills, hidden behind the slab's ragged rim, and how far the low roof round it reaches.
@@ -59,6 +65,7 @@ var _deep := 0
 var _wall := PackedFloat32Array()
 var _road := PackedFloat32Array()
 var _out := PackedFloat32Array()
+var _roof := PackedFloat32Array()
 var _big := FastNoiseLite.new()
 var _small := FastNoiseLite.new()
 var _shafts: Array[Node3D] = []
@@ -108,6 +115,8 @@ func build_next(parent: Node3D) -> bool:
 		view.set_meta("tall", hole["tall"])
 		_shafts.append(view)
 		_aim(view)
+	elif part.has("lid"):
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	else:
 		var skin := ShaderMaterial.new()
 		skin.shader = VaultSkin
@@ -137,12 +146,6 @@ func _aim(view: Node3D) -> void:
 	view.basis = Basis(Vector3.RIGHT, -fall, Vector3.BACK)
 
 
-## One row for each shaft, for whoever lets the light in them breathe.
-func shafts() -> Array:
-	return range(_shafts.size()).map(func(i: int) -> Dictionary:
-		return {"node": _shafts[i], "phase": i * 0.9, "base_alpha": SHAFT_ALPHA})
-
-
 ## The lowest rock over a place, in world height.
 func ceiling(x: float, z: float) -> float:
 	var wall := _read(_wall, x, z)
@@ -169,6 +172,19 @@ func ceiling(x: float, z: float) -> float:
 			var share := (off - 11.0) / (SLAB_REACH_M - 11.0) + 0.10 * _small.get_noise_2d(x, z)
 			y = lerpf(held, y, smoothstep(0.0, 1.0, share))
 	return y
+
+
+## A smooth height under the drawn roof, cheap enough for every frame, for whoever has to stay below it.
+## INF until the roof stands and in a hole marked `open`, where a ball gets out; any other hole counts as shut.
+func roof_at(x: float, z: float) -> float:
+	if _task >= 0 or _roof.is_empty():
+		return INF
+	for hole: Dictionary in _holes:
+		if hole.has("open"):
+			var off: Vector2 = Vector2(x, z) - hole["at"]
+			if off.length() < rim(hole, off.angle()):
+				return INF
+	return _read(_roof, x, z, CELL_M)
 
 
 func floor_at(z: float) -> float:
@@ -257,14 +273,32 @@ func _spread(field: PackedFloat32Array) -> void:
 			field[i] = best
 
 
-func _read(field: PackedFloat32Array, x: float, z: float) -> float:
+func _read(field: PackedFloat32Array, x: float, z: float, step := COARSE_M) -> float:
 	var box: Rect2 = _row["box"]
-	var u := clampf((x - box.position.x) / COARSE_M, 0.0, _wide - 1.001)
-	var v := clampf((z - box.position.y) / COARSE_M, 0.0, _deep - 1.001)
-	var i := int(v) * _wide + int(u)
+	var wide := int(box.size.x / step) + 1
+	var deep := int(box.size.y / step) + 1
+	var u := clampf((x - box.position.x) / step, 0.0, wide - 1.001)
+	var v := clampf((z - box.position.y) / step, 0.0, deep - 1.001)
+	var i := int(v) * wide + int(u)
 	var fu := u - int(u)
 	var fv := v - int(v)
-	return lerpf(lerpf(field[i], field[i + 1], fu), lerpf(field[i + _wide], field[i + _wide + 1], fu), fv)
+	return lerpf(lerpf(field[i], field[i + 1], fu), lerpf(field[i + wide], field[i + wide + 1], fu), fv)
+
+
+# The lowest rock near every place, then the mean of those. Every value that goes into a place's mean
+# is a lowest over a patch that holds the place, so the result never stands above the rock there.
+func _smooth(field: PackedFloat32Array, wide: int, deep: int) -> void:
+	for lowest: bool in [true, false]:
+		for along: int in [1, wide]:
+			var from := field.duplicate()
+			var steps := wide if along == 1 else deep
+			for k in field.size():
+				var here := k % wide if along == 1 else k / wide
+				var got := INF if lowest else 0.0
+				for n in range(-SMOOTH_CELLS, SMOOTH_CELLS + 1):
+					var value := from[k + (clampi(here + n, 0, steps - 1) - here) * along]
+					got = minf(got, value) if lowest else got + value
+				field[k] = got if lowest else got / (2 * SMOOTH_CELLS + 1)
 
 
 # The roof seen from below, or the land on top of it. Points inside a hole move out to its rim,
@@ -278,10 +312,14 @@ func _sheet(land: bool) -> void:
 	points.resize(wide * deep)
 	var kind := PackedByteArray()
 	kind.resize(wide * deep)
+	var heights := PackedFloat32Array()
+	heights.resize(0 if land else wide * deep)
 	for j in deep:
 		for i in wide:
 			var at := box.position + Vector2(i, j) * step
 			var k := j * wide + i
+			if not land:
+				heights[k] = ceiling(at.x, at.y)
 			if _read(_out, at.x, at.y) > INTO_ROCK_M:
 				kind[k] = 2
 				continue
@@ -293,6 +331,9 @@ func _sheet(land: bool) -> void:
 						kind[k] = 1
 						at = hole["at"] + (off.normalized() if off.length() > 0.01 else Vector2.RIGHT) * reach
 			points[k] = Vector3(at.x, _land(at.x, at.y) if land else ceiling(at.x, at.y), at.y)
+	if not land:
+		_smooth(heights, wide, deep)
+		_roof = heights
 	var normals := PackedVector3Array()
 	normals.resize(points.size())
 	for j in range(1, deep - 1):
@@ -306,6 +347,7 @@ func _sheet(land: bool) -> void:
 			var norms := PackedVector3Array()
 			var order := PackedInt32Array()
 			var seen := {}
+			var lid := PackedVector3Array()
 			for j in range(cj, mini(cj + CHUNK, deep - 1)):
 				for i in range(ci, mini(ci + CHUNK, wide - 1)):
 					var quad := [j * wide + i, j * wide + i + 1, (j + 1) * wide + i + 1, (j + 1) * wide + i]
@@ -319,6 +361,8 @@ func _sheet(land: bool) -> void:
 							verts.append(points[k])
 							norms.append(normals[k])
 						order.append(seen[k])
+						if not land and _read(_wall, points[quad[0]].x, points[quad[0]].z) < LID_REACH_M:
+							lid.append(points[k] + Vector3.UP * LID_LIFT_M)
 			if order.is_empty():
 				continue
 			var arrays := []
@@ -327,6 +371,13 @@ func _sheet(land: bool) -> void:
 			arrays[Mesh.ARRAY_NORMAL] = norms
 			arrays[Mesh.ARRAY_INDEX] = order
 			_made.append({"name": ("Land%d_%d" if land else "Vault%d_%d") % [ci, cj], "arrays": arrays, "casts": not land})
+			if not lid.is_empty():
+				# Turned over, so its front looks at the sun.
+				lid.reverse()
+				var over := []
+				over.resize(Mesh.ARRAY_MAX)
+				over[Mesh.ARRAY_VERTEX] = lid
+				_made.append({"name": "Lid%d_%d" % [ci, cj], "arrays": over, "lid": true})
 
 
 func _land(x: float, z: float) -> float:
