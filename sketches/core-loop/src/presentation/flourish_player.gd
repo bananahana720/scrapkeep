@@ -60,6 +60,7 @@ var _live: Array = []
 var _anchors := {}
 var _queue: Array = []
 var _seen_key := ""
+var _wait := 0.0
 var _layer: CanvasLayer
 var _overlay: Control
 var _lines: Control
@@ -186,6 +187,7 @@ func _start(row_id: String, seed_value: int, anchors: Dictionary, form: String) 
 	_anchors = anchors
 	clock = 0.0
 	_wall = 0.0
+	_wait = Rows.wait(row_id)
 	playing = true
 	set_process(true)
 	started.emit(row_id)
@@ -256,6 +258,13 @@ func advance(delta: float) -> void:
 
 
 func _advance(delta: float) -> void:
+	# What is queued behind a row that holds back does not grow old meanwhile.
+	if _wait > 0.0:
+		_wait -= delta
+		if _wait > 0.0:
+			return
+		delta = -_wait
+		_wait = 0.0
 	clock += delta
 	_wall += delta / maxf(Engine.time_scale, 0.01)
 	for entry in _queue:

@@ -80,6 +80,8 @@ var reach := DEFAULT_REACH
 var pulses := 0
 var counters := 0
 var last_pulse_lifted := false
+# Which of its attacks the blow it deals belongs to; the blow carries the name on.
+var landed_attack := ""
 var min_pulse_telegraph := INF
 var family := Roster.REACTOR
 var fleet
@@ -94,6 +96,10 @@ var hardpoints: Array = []
 var pulse_radius := DEFAULT_REACH
 var shrug_delay := 0.0
 var mount_driver = null
+# Given by a fight that sends the ball from place to place: where to go now, from where the ball is.
+var goal := Callable()
+# What the goal line says while the guard holds, or empty for the usual words.
+var guard_words := ""
 var home := Vector3.ZERO
 var mount_velocity := Vector3.ZERO
 var shrugs := 0
@@ -829,6 +835,9 @@ func _step_pulse(delta: float, inside: bool) -> void:
 func _step_counter(delta: float) -> void:
 	if spec.get("colossal", false) or counter_damage(stage) <= 0.0:
 		return
+	# The counter answers a ball that hammers the open core. Here the machine takes the piece before one could land.
+	if spec.get("strike_relay", false):
+		return
 	_stagger_time += delta
 	if is_instance_valid(_counter_ring):
 		_counter_time += delta
@@ -1217,10 +1226,17 @@ func apply_posture_hit(result: Dictionary) -> void:
 	_apply_posture(result)
 
 
+# The one place the ball should go to now, or INF for none. Null: this fight has no such place.
+func where_now():
+	return goal.call(target.shown_position()) if goal.is_valid() and not _dead else null
+
+
 # Until the first delivery a lost bolt costs nothing: the ball is still learning where it goes.
 func strike_expired() -> void:
 	if spec.get("strike_relay", false) and not _dead and chunks_left() < BossPosture.CHUNKS:
+		landed_attack = "bolt_lost"
 		deal_big_hit(Vector3.UP * 4.0)
+		landed_attack = ""
 
 
 # Use the normal stagger, chunk and death hooks. In flight the charge stays

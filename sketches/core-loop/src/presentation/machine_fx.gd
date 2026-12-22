@@ -709,7 +709,10 @@ func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
 		var vent := follow(key, enemy, int(spec[key]), _lift(enemy), seconds)
 		var halo := follow("daze_halo", enemy, 6, _lift(enemy) * 2.0 + 1.0, seconds, Color.TRANSPARENT, DAZE_SPIN)
 		_dazes[id] = {"until": _clock + seconds, "emitters": [vent, halo]}
-		word(WORDS["stagger"], at + Vector3.UP * WORD_HEIGHT, WORD_TINT[family], true)
+		# Where a carried bolt brings the Warden down, the bolt shows the hit and no word stands before it.
+		var rules = enemy.get("spec")
+		if not (rules is Dictionary and rules.get("strike_relay", false)):
+			word(WORDS["stagger"], at + Vector3.UP * WORD_HEIGHT, WORD_TINT[family], true)
 		_note("stagger", family, at)
 	elif not staggered and _dazes.has(id):
 		for p in _dazes[id]["emitters"]:

@@ -3,6 +3,7 @@ extends RefCounted
 # The same enemies work the machine and defend it. Spawn on approach,
 # outside the throw corridor. A released worker never returns to the post.
 const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const WAKE_M := 108.0
 const NOTICE_M := 17.0
 
@@ -125,7 +126,7 @@ func _animate(s: Station) -> void:
 		s.moving.position.x = stroke
 
 
-func _bar(parent: Node3D, at: Vector3, size: Vector3, color := Color("efd79c")) -> void:
+func _bar(parent: Node3D, at: Vector3, size: Vector3, color := Color("a9824f")) -> void:
 	var part := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
@@ -133,7 +134,7 @@ func _bar(parent: Node3D, at: Vector3, size: Vector3, color := Color("efd79c")) 
 	mat.albedo_color = color
 	mat.emission_enabled = true
 	mat.emission = color * 0.27
-	mesh.material = mat
+	mesh.material = ClearViewProps.material(mat)
 	part.mesh = mesh
 	parent.add_child(part)
 	part.position = at

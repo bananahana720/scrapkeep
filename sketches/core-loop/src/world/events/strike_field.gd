@@ -14,6 +14,10 @@ const SHOCK := 160.0
 const CHAIN_LINKS := 6
 const ARC_S := 0.36
 
+const HUM_UNIT_M := 30.0
+const HUM_FAR_M := 170.0
+const HUM_PITCH := 0.5
+
 const HINGE := 0.95
 const RAM_M := 2.0
 const RAM_SPEED := 10.0
@@ -27,6 +31,8 @@ var _arc_left := 0.0
 var _world
 var _machines
 var _voice: AudioStreamPlayer3D
+# The post that waits for the bolt hums while the ball carries it.
+var _hum: AudioStreamPlayer3D
 var _contacts := {}
 var bite_from := 0.0
 var bite_left := 0.0
@@ -59,16 +65,22 @@ func setup(world, needles: Array, jars := []) -> void:
 			var at := Vector3(xz[0], world.terrain.height(xz[0], xz[1]) + 2.0, xz[1])
 			_add_jar(world.ctx.destructibles, at)
 	if not AppShell.headless():
-		_voice = AudioStreamPlayer3D.new()
-		var loop := Whine.duplicate() as AudioStreamWAV
-		loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		loop.loop_begin = int(loop.mix_rate * 0.2)
-		loop.loop_end = int(loop.mix_rate * (loop.get_length() - 0.2))
-		_voice.stream = loop
-		_voice.bus = "SFX"
-		_voice.unit_size = 18
-		_voice.max_distance = 95
-		add_child(_voice)
+		_voice = _loop_voice(18, 95)
+		_hum = _loop_voice(HUM_UNIT_M, HUM_FAR_M)
+
+
+func _loop_voice(unit_m: float, far_m: float) -> AudioStreamPlayer3D:
+	var voice := AudioStreamPlayer3D.new()
+	var loop := Whine.duplicate() as AudioStreamWAV
+	loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	loop.loop_begin = int(loop.mix_rate * 0.2)
+	loop.loop_end = int(loop.mix_rate * (loop.get_length() - 0.2))
+	voice.stream = loop
+	voice.bus = "SFX"
+	voice.unit_size = unit_m
+	voice.max_distance = far_m
+	add_child(voice)
+	return voice
 
 
 func _add_jar(pieces, at: Vector3) -> void:
@@ -93,6 +105,7 @@ func _engage(stage: int) -> void:
 	relay.called.connect(_post_calls)
 	relay.fracture.connect(func(at): _world.ctx.events.world_fact.emit("crust_crack_landed", at))
 	_world.ctx.events.beacon_unsealed.connect(relay.won.unbind(1))
+	relay.inside_foot = _world.ctx.flow.get("beacon")
 	relay.start(hand, carry, _world.terrain, _world.terrain.park_rows(stage))
 	if _world.warden_chunk_loose():
 		hand.receive_strike()
@@ -122,6 +135,7 @@ func release() -> void:
 	bite_left = 0.0
 	if _voice != null:
 		_voice.stop()
+		_hum.stop()
 	set_physics_process(false)
 	visible = false
 
@@ -314,6 +328,14 @@ func _sound(ball: Vector3) -> void:
 	if _voice == null:
 		return
 	var holding := carry.seconds_left() > 0.0
+	var post := relay.target() if holding and relay != null else Vector3.INF
+	if not post.is_finite():
+		_hum.stop()
+	else:
+		_hum.global_position = post + Vector3.UP * 3.0
+		_hum.pitch_scale = HUM_PITCH
+		if not _hum.playing:
+			_hum.play()
 	if not holding and not carry.needle().is_finite():
 		_voice.stop()
 		return

@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "469fdaa17ce2b939abddcf9c00f6db5da54c732e608fa345c231c911242dc897",
+  "bake_sha256": "31b3076990296506fddff872374aa3e1a20dcab2df231ef55f6fee8cd8e7cf5c",
   "beacon_ok": true,
   "breaches": [
     {
@@ -23,15 +23,15 @@
     "sight_ok": 4206,
     "under": 36285
   },
-  "full_visit_m": 2464,
-  "full_visit_ratio": "2.052",
+  "full_visit_m": 2455,
+  "full_visit_ratio": "2.044",
   "graph_sha256": "7b5a493b323b735d189566ca3ba09cac225fa4952e07f647df9fa365e68eb649",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 1444,
   "map": "park_crown",
   "nodes": 40401,
-  "park_sha256": "bb44dfe2f34b6d927df990a7081805af401df5d449281aab33e6a1c6c1e153c7",
+  "park_sha256": "e56317807d2033da3727591acb87f871420fb969e94ff835a5de3e1cc644d993",
   "pockets": [
     {
       "clear_ring": [],
@@ -157,7 +157,7 @@
       ],
       "id": "storm_raft_cache",
       "kind": "cracked_cache",
-      "nearest_door": 855,
+      "nearest_door": 840,
       "nearest_door_id": "drum_locker",
       "pay_named": "",
       "pay_rarities": [
@@ -184,7 +184,7 @@
       ],
       "id": "drum_raft_bounty",
       "kind": "hauler_bounty",
-      "nearest_door": 322,
+      "nearest_door": 309,
       "nearest_door_id": "drum_locker",
       "pay_named": "",
       "pay_rarities": [
@@ -197,14 +197,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 418,
-      "d_spawn": 872,
-      "detour_m": 108,
+      "d_landmark": 406,
+      "d_spawn": 857,
+      "detour_m": 58,
       "door_at": [
-        -72,
-        96
+        -64,
+        104
       ],
-      "door_m": 87,
+      "door_m": 67,
       "flags": [
         "open",
         "door_ok",
@@ -212,7 +212,7 @@
       ],
       "id": "drum_locker",
       "kind": "cracked_wall",
-      "nearest_door": 322,
+      "nearest_door": 309,
       "nearest_door_id": "drum_raft_bounty",
       "pay_named": "",
       "pay_rarities": [],
@@ -221,7 +221,7 @@
       "site": "drum"
     }
   ],
-  "reward_ratio": "0.726",
+  "reward_ratio": "0.713",
   "ride_edges": 4,
   "routes": {
     "last_drum": [],
@@ -246,7 +246,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 2.052
+      "value": 2.044
     }
   ],
   "tool_sha256": "b70ac79e771f516640a831c4cf32eaefe2f9d6c303ea3606d4350660e88fc9a7",

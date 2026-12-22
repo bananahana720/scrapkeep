@@ -291,20 +291,21 @@ const ROWS := {
 			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: THE CROWN", "colour": "ARC"},
 			{"kind": "sfx_word", "at": 0.6, "for": 1.0, "text": "HMMMM", "at_share": Vector2(0.70, 0.32)},
 		]},
-	"highdraft_clear": {"priority": 0, "on": "stage_clear", "world_id": 3,
+	# The spire leans and the road rises first. Nothing is written over them.
+	"highdraft_clear": {"priority": 0, "on": "stage_clear", "world_id": 3, "after": 4.0,
 		"full": [
 			{"kind": "card", "at": 0.0, "for": 2.6, "slot": "left_top", "accent": "ANCIENT",
 				"card": ["THE HIGHDRAFT", "World three · shift log", "Cables", "holding a note", "Nets", "caught three spoons", "Crown gate", "open above"]},
 			{"kind": "stamp", "at": 2.6, "for": 1.4, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 			{"kind": "caption", "at": 4.0, "for": 1.8, "slot": "left_low", "text": [
-				"Highdraft watch: west cable hums. Crown Spire ahead.",
+				"Highdraft watch: west cable hums. The spire leans.",
 				"Highdraft watch: wind took a wrench. Sent back spoons.",
 				"Highdraft watch: last net rigged. The Foreman is waiting."]},
 		],
 		"short": [
 			{"kind": "stamp", "at": 0.0, "for": 1.2, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 			{"kind": "caption", "at": 1.2, "for": 1.3, "slot": "left_low", "text": [
-				"Highdraft watch: west cable hums. Crown Spire ahead.",
+				"Highdraft watch: west cable hums. The spire leans.",
 				"Highdraft watch: wind took a wrench. Sent back spoons.",
 				"Highdraft watch: last net rigged. The Foreman is waiting."]},
 		]},
@@ -377,6 +378,11 @@ static func length(id: String, short: bool) -> float:
 	for piece in pieces(id, short):
 		end = maxf(end, float(piece.at) + float(piece["for"]))
 	return end + float(row(id).get("settle", 0.0))
+
+
+# How long the screen stays empty before the first piece.
+static func wait(id: String) -> float:
+	return float(row(id).get("after", 0.0))
 
 
 static func pick(value, run_seed: int, salt: String):
