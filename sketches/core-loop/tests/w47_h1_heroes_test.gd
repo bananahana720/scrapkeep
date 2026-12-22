@@ -322,6 +322,15 @@ func _test_rivet() -> void:
 	_combat._fire(Weapons.RAPID_LASER, "weapon", {"kind": WeaponDriver.SHOT_PLAIN, "damage_mult": 1.0})
 	_t.eq("Rivet can fire his twin revolvers while rail-grinding", _combat.volleys, volleys_before + 1)
 
+	_kit_rivet._end_rail_ride(false)
+	_kit_rivet._rail_regrab_cd = 0.0
+	# A ball rolling off the end of a rail, from either side, keeps its way.
+	for end: Array in [[rail_end, 1.0], [rail_start, -1.0]]:
+		_player.reset_to(end[0] + Vector3(-end[1], 0.5, 0.0), Vector3(40.0 * end[1], 0.0, 0.0))
+		_player.kit.sprinting = true
+		_kit_rivet.step(DT)
+		_t.check("the end of a rail never turns a rolling ball back", _kit_rivet.rail_ride.is_empty(), str(_kit_rivet.last_rail_ride))
+
 	# 2f. line_drive Haul onto existing zip cable rides it at +20% speed.
 	_kit_rivet._end_rail_ride(false)
 	_kit_rivet._rail_regrab_cd = 0.0
