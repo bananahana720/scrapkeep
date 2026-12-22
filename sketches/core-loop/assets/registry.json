@@ -44531,6 +44531,90 @@
    }
   },
   {
+   "id": "pit_hoist_house",
+   "path": "res://assets/models/world_two/pit_hoist_house.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit open hoist winding house)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_hoist_house.py",
+    "note": "44 x 16 x 26 m open winding house: brick walls to 4 m (brick_infill), open timber frame, steel roof, separate 9 m turning Drum node at (0, 5.4, 0) axis +X."
+   },
+   "exception": {
+    "tris": 8000,
+    "verts": 16000,
+    "draws": 4
+   },
+   "exception_why": "Four distinct nodes/materials: BrickWalls (brick_infill), TimberFrame (timber), RoofSteel (quarry_iron), and turning 9 m Drum."
+  },
+  {
+   "id": "pit_hoist_house_detail1",
+   "path": "res://assets/models/world_two/pit_hoist_house_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit hoist house detail1 overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_hoist_house.py",
+    "note": "Window mullions and operator yellow safety railing overlay for pit_hoist_house."
+   }
+  },
+  {
+   "id": "pit_hoist_house_detail2",
+   "path": "res://assets/models/world_two/pit_hoist_house_detail2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit hoist house detail2 overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_hoist_house.py",
+    "note": "Roof ridge louver ventilator, lamp hoods, and cable guide rollers overlay for pit_hoist_house."
+   }
+  },
+  {
+   "id": "pit_kest_cage",
+   "path": "res://assets/models/world_two/pit_kest_cage.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit Kest hoist cage)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_kest_rig.py",
+    "note": "4 x 5 x 4 m barred hoist cage with hinged Door node at (-1.82, 0.30, 1.90) axis +Y, interior bench, and Lamp node."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 4
+   },
+   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate hinged Door and emissive Lamp nodes (4 draws total)."
+  },
+  {
+   "id": "pit_kest_sheave",
+   "path": "res://assets/models/world_two/pit_kest_sheave.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit Kest headframe sheave)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_kest_rig.py",
+    "note": "5.0 m diameter spoked headframe pulley wheel with grooved rim; origin at axle (0,0,0), spins around +Z."
+   }
+  },
+  {
+   "id": "pit_kest_skip",
+   "path": "res://assets/models/world_two/pit_kest_skip.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit Kest counterweight skip)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_kest_rig.py",
+    "note": "6 x 4 x 6 m steel/timber counterweight skip with separate flat Floor node at y=0..0.34."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate Floor node (3 draws total) required by brief."
+  },
+  {
    "id": "pit_lamp_rack",
    "path": "res://assets/models/world_two/pit_lamp_rack.glb",
    "class": "prop",
@@ -44714,6 +44798,78 @@
    }
   },
   {
+   "id": "sink_caisson_plate",
+   "path": "res://assets/models/world_two/sink_caisson_plate.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole caisson plate whole)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_caisson_plate.py",
+    "note": "6 x 5 m riveted iron plate curved to radius 14 m with raised flanges and yellow boss. Origin arc center."
+   }
+  },
+  {
+   "id": "sink_caisson_plate_dented",
+   "path": "res://assets/models/world_two/sink_caisson_plate_dented.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole caisson plate dented)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_caisson_plate.py",
+    "note": "Inward-dented curved caisson plate (r=14 m). Same origin and axis as whole."
+   }
+  },
+  {
+   "id": "sink_caisson_plate_torn",
+   "path": "res://assets/models/world_two/sink_caisson_plate_torn.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole caisson plate torn off)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_caisson_plate.py",
+    "note": "Peeled jagged torn caisson plate resting on ground y=0."
+   }
+  },
+  {
+   "id": "sink_crust_wall",
+   "path": "res://assets/models/world_two/sink_crust_wall.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole dried-lava crust wall)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_crust_wall.py",
+    "note": "10 x 8 x 1 m thin basalt lava skin with crack gaps letting light through. Origin ground bottom center."
+   }
+  },
+  {
+   "id": "sink_crust_wall_plates",
+   "path": "res://assets/models/world_two/sink_crust_wall_plates.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole breakable crust wall plates)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_crust_wall.py",
+    "note": "Seven separate basalt plate nodes (Plate_1..Plate_7) fitting the 10 x 8 m opening. Origin ground bottom center."
+   },
+   "exception": {
+    "tris": 1800,
+    "verts": 3600,
+    "draws": 7
+   },
+   "exception_why": "Seven separate plate nodes (Plate_1..Plate_7) required so game code can burst each lava plate individually."
+  },
+  {
+   "id": "sink_crust_wall_ring",
+   "path": "res://assets/models/world_two/sink_crust_wall_ring.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole breached crust wall ring)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_crust_wall.py",
+    "note": "Ragged jagged stone perimeter collar staying around the breached 10 x 8 m tunnel mouth."
+   }
+  },
+  {
    "id": "sink_lamp_post",
    "path": "res://assets/models/world_two/sink_lamp_post.glb",
    "class": "prop",
@@ -44757,6 +44913,23 @@
     "recipe": "tools/blender/world_two/sink_lamp_post.py",
     "note": "Bent snapped stump and fallen dead upper shaft with dark reflector dome."
    }
+  },
+  {
+   "id": "sink_plank_dam",
+   "path": "res://assets/models/world_two/sink_plank_dam.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole cenote plank dam)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_plank_dam.py",
+    "note": "12 x 4 m leaking timber stop-plank dam with Base frame and four separate plank nodes (Plank_1..Plank_4)."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4000,
+    "draws": 6
+   },
+   "exception_why": "Base frame uses timber + quarry_iron (2 draws) plus four separate removable Plank_1..Plank_4 nodes (6 draws total)."
   },
   {
    "id": "sink_roof_rim",
@@ -44839,6 +45012,28 @@
    "provenance": {
     "recipe": "tools/blender/world_two/sink_shoring_set.py",
     "note": "Splayed broken legs, V-dropped cracked cap beam, and fallen lagging planks. Origin ground center."
+   }
+  },
+  {
+   "id": "sink_tube_mouth",
+   "path": "res://assets/models/world_two/sink_tube_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/water_tube.gd (World 2 Sinkhole flared stone tube mouth)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_tube.py",
+    "note": "Flared stone mouth tapering 40x28 m at z=-30 to 8x16 m at z=0 with level floor matching water_tube.gd. Origin throat center."
+   }
+  },
+  {
+   "id": "sink_tube_rib",
+   "path": "res://assets/models/world_two/sink_tube_rib.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/water_tube.gd (World 2 Sinkhole tube iron rib)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_tube.py",
+    "note": "Open riveted iron rib hugging strictly outside (4.0, 8.0) oval bore (min normalized oval 1.005). Origin oval center."
    }
   },
   {
@@ -47846,7 +48041,13 @@
   "pit_haul_ramp",
   "pit_haul_ramp_detail1",
   "pit_haul_ramp_detail2",
+  "pit_hoist_house",
+  "pit_hoist_house_detail1",
+  "pit_hoist_house_detail2",
   "pit_jaw_clips",
+  "pit_kest_cage",
+  "pit_kest_sheave",
+  "pit_kest_skip",
   "pit_lamp_rack",
   "pit_lamp_rack_broken",
   "pit_log_rick",
@@ -48041,9 +48242,16 @@
   "shell_tarn_c4",
   "shell_tarn_c5",
   "shell_tarn_redjaw_teeth",
+  "sink_caisson_plate",
+  "sink_caisson_plate_dented",
+  "sink_caisson_plate_torn",
+  "sink_crust_wall",
+  "sink_crust_wall_plates",
+  "sink_crust_wall_ring",
   "sink_lamp_post",
   "sink_lamp_post_false",
   "sink_lamp_post_stump",
+  "sink_plank_dam",
   "sink_roof_rim",
   "sink_roof_slab",
   "sink_roof_slab_broken",
@@ -48051,6 +48259,8 @@
   "sink_room_timber_snap",
   "sink_shoring_set",
   "sink_shoring_set_collapsed",
+  "sink_tube_mouth",
+  "sink_tube_rib",
   "siphon_board",
   "skiff_on_blocks_a_lod1_tripo",
   "skiff_on_blocks_a_lod2_tripo",
