@@ -96,8 +96,8 @@ def _build_head_body(root):
     # Heavy bolted equatorial belly flange ring
     w2.ring_g(p, "steel", 4.85, 5.62, 0.54, segs=20, at=(0.0, 0.10, 0.0), color=C_BRASS_WARM)
     _add_hex_ring_bolts(p, 0.0, 0.38, 0.0, 5.32, 16, normal_axis="y", bolt_r=0.14, bolt_h=0.14, color=C_BARE)
-    # Glowing upper crown ring matching stand-in identity hoop at y=+2.0
-    w2.ring_g(lamp, "lamp", 5.10, 5.46, 0.28, segs=24, at=(0.0, 1.98, 0.0))
+    # Recessed dark iron upper collar band (removed protruding glowing hoop ears)
+    w2.ring_g(p, "steel", 4.65, 5.02, 0.24, segs=24, at=(0.0, 1.98, 0.0), color=C_OIL)
 
     # 8 radial vertical cast stiffening ribs around the bell back & flanks
     for i in range(8):

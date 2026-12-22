@@ -50,9 +50,6 @@ var _tip: Node3D
 var _shell: Node3D
 var _clutch: Node3D
 var _ore: Array[Node3D] = []
-var _hot := Palette.solid(Color("ff8736"), 2.4)
-var _glb_cache := {}
-
 var _trail: Node3D
 var _bolts: Array[Node3D] = []
 var _teeth: Array[Node3D] = []
@@ -98,18 +95,16 @@ func _surface(k: int) -> ShaderMaterial:
 	return m
 
 
-# One draw per cast frame, including its bolted flanges and the underside ties.
-static func _frame() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var edge := Transform3D(Basis(Vector3.UP, Floors.ARC * 0.5), Vector3.ZERO)
-	Props.bevel_box(st, Vector3(-0.17, -0.24, 15), Vector3(0.42, 0.68, 29.8), 0.055, 1.0, edge)
-	for n in range(3, 30, 2):
-		Props.bevel_cyl(st, Vector3(-0.17, 0.13, n), 0.16, 0.16, 0.11, 6, 0.018, 1.0, edge)
-	for n in range(5, 28, 5):
-		Props.bevel_box(st, Vector3(0, -0.73, n), Vector3(n * 1.12, 0.18, 0.55), 0.04)
-	st.index()
-	return st.commit()
+static func prepare_models() -> void:
+	Machine.prepare_models()
+
+
+static func warm_models() -> bool:
+	return Machine.warm_models()
+
+
+static func settle_models() -> void:
+	Machine.settle_models()
 
 
 func _vc_mat(base: StandardMaterial3D, rough := -1.0, metal := -1.0) -> StandardMaterial3D:
@@ -124,12 +119,7 @@ func _vc_mat(base: StandardMaterial3D, rough := -1.0, metal := -1.0) -> Standard
 
 
 func _load_waking_glb(stem: String) -> PackedScene:
-	if _glb_cache.has(stem):
-		return _glb_cache[stem]
-	var path := "res://assets/models/bosses/%s.glb" % stem
-	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
-	_glb_cache[stem] = packed
-	return packed
+	return Machine.take_model(stem)
 
 
 func _put_waking_glb(stem: String, parent: Node3D, at := Vector3.ZERO, fade := false) -> Node3D:
@@ -298,7 +288,6 @@ func build_floor(body: StaticBody3D, k: int, y: float, radius: float) -> void:
 		_deck_mesh = wedge_faces(points)
 		_planks = _metalwork("timber_strut")
 	_ensure_vc_mats()
-	var frame := Props.cached_mesh("waking_leaf_frame", _frame)
 	var rib_packed := _load_waking_glb("waking_steel_rib")
 	var shell := _surface(k)
 	# The layer beneath the visible grating stays dark until the fall.
@@ -326,8 +315,6 @@ func build_floor(body: StaticBody3D, k: int, y: float, radius: float) -> void:
 		if rib_packed != null:
 			var rib := _put_waking_glb("waking_steel_rib", screen, Vector3(-0.17, 0.0, 0.0))
 			rib.rotation.y = Floors.ARC * 0.5
-		else:
-			_mesh(screen, frame, Vector3.ZERO, _iron)
 		screen.rotation.y = i * Floors.ARC
 		var center := Floors.spoke(i) * Floors.RING
 		var nut := _put_waking_glb("waking_leaf_fastener", leaf, center)

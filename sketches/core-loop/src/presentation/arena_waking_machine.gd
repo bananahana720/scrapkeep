@@ -3,20 +3,39 @@ extends Node3D
 # The sorter rides a circular overhead gantry. Its work head leads the arm
 # on the way back and travels down the inside of the last turn to lay track.
 const Floors := preload("res://src/boss/waking_floors.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 const Props := preload("res://src/core/craft_prop_meshes.gd")
 const Guard := preload("res://src/core/flash_guard.gd")
 const Motion := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MODELS := "res://assets/models/bosses/"
+const MODEL_STEMS := [
+	"waking_eye_head",
+	"waking_crown_back",
+	"waking_broom",
+	"waking_chute",
+	"waking_fitter",
+	"waking_patch",
+	"waking_steel_rib",
+	"waking_leaf_fastener",
+	"waking_climb_plank",
+	"waking_climb_bolt",
+	"waking_falling_slab",
+	"waking_rail_carriage",
+	"waking_hub_collar",
+]
+
+static var _prewarmed := {}
+static var _requested := false
 
 var _iron: StandardMaterial3D
 var _iron_vc: StandardMaterial3D
 var _joint: StandardMaterial3D
+var _joint_vc: StandardMaterial3D
 var _brass: StandardMaterial3D
 var _lamp: StandardMaterial3D
 var _jaw_lamp: StandardMaterial3D
 var _carriage_lamp: StandardMaterial3D
-var _carriage_lens: StandardMaterial3D
 var _lens: StandardMaterial3D
 var _head := Node3D.new()
 var _rotor := Node3D.new()
@@ -24,13 +43,71 @@ var _hub := Node3D.new()
 var _rail := Node3D.new()
 var _jaws: Array[Node3D] = []
 var _lamps: Array[Node3D] = []
-var _pupils: Array[Node3D] = []
 var _at_impact := Vector3.ZERO
-var _parts := {}
 var _glow: OmniLight3D
 var _look: OmniLight3D
 var _ram := Node3D.new()
 var _hand := Node3D.new()
+
+
+static func prepare_models() -> void:
+	if _requested:
+		return
+	_requested = true
+	for stem in MODEL_STEMS:
+		var path: String = MODELS + stem + ".glb"
+		if _prewarmed.has(stem):
+			continue
+		if not AppShell.headless() and ResourceLoader.exists(path) \
+				and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(path)
+
+
+static func warm_models() -> bool:
+	for stem in MODEL_STEMS:
+		if _prewarmed.has(stem):
+			continue
+		var path: String = MODELS + stem + ".glb"
+		if not ResourceLoader.exists(path):
+			_prewarmed[stem] = null
+			return false
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			_prewarmed[stem] = ResourceLoader.load_threaded_get(path)
+		else:
+			_prewarmed[stem] = load(path)
+		return false
+	return true
+
+
+static func settle_models() -> void:
+	for stem in MODEL_STEMS:
+		var path: String = MODELS + stem + ".glb"
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_get(path)
+	_prewarmed.clear()
+	_requested = false
+
+
+static func reset_for_tests() -> void:
+	settle_models()
+	_prewarmed.clear()
+	_requested = false
+
+
+static func take_model(stem: String) -> PackedScene:
+	if _prewarmed.has(stem):
+		return _prewarmed[stem] as PackedScene
+	var path: String = MODELS + stem + ".glb"
+	var packed: PackedScene = null
+	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+		packed = ResourceLoader.load_threaded_get(path) as PackedScene
+	elif ResourceLoader.exists(path):
+		packed = load(path) as PackedScene
+	_prewarmed[stem] = packed
+	return packed
 
 
 func build(steel: StandardMaterial3D, stone: StandardMaterial3D) -> void:
@@ -41,6 +118,9 @@ func build(steel: StandardMaterial3D, stone: StandardMaterial3D) -> void:
 	_iron_vc.metallic = 0.52
 	_iron_vc.uv1_world_triplanar = false
 	_joint = stone.duplicate()
+	_joint_vc = stone.duplicate()
+	_joint_vc.vertex_color_use_as_albedo = true
+	_joint_vc.uv1_world_triplanar = false
 	_brass = steel.duplicate()
 	_brass.albedo_color = Color("ff9e50")
 	_brass.emission_enabled = true
@@ -49,21 +129,15 @@ func build(steel: StandardMaterial3D, stone: StandardMaterial3D) -> void:
 	_brass.metallic = 0.62
 	_lamp = Palette.solid(Color("ff982e"), 1.35)
 	_jaw_lamp = Palette.solid(Color("c8842a"), 0.72)
-	_carriage_lamp = Palette.solid(Color("d97a26"), 0.65)
-	_carriage_lens = Palette.solid(Color("f5d28a"), 1.25)
+	_carriage_lamp = StandardMaterial3D.new()
+	_carriage_lamp.albedo_color = Color("2a2622")
+	_carriage_lamp.roughness = 0.42
+	_carriage_lamp.metallic = 0.25
 	_lens = Palette.solid(Color("fff1a4"), 3.1)
-	for mat in [_iron, _iron_vc, _joint, _brass, _lamp, _jaw_lamp, _carriage_lamp, _carriage_lens, _lens]:
+	for mat in [_iron, _iron_vc, _joint, _joint_vc, _brass, _lamp, _jaw_lamp, _carriage_lamp, _lens]:
 		Palette.fade_scenery(mat)
 		mat.distance_fade_min_distance = 6.0
 		mat.distance_fade_max_distance = 9.5
-	# Use just the castings, independent of the legacy shaft animations.
-	for file in ["boss_waking_base", "boss_waking_kit", "waking_hatch_frame", "waking_drill_crown"]:
-		var path: String = MODELS + file + ".glb"
-		if ResourceLoader.exists(path):
-			var scene := (load(path) as PackedScene).instantiate()
-			for view in scene.find_children("*", "MeshInstance3D", true, false):
-				_parts[String(view.name)] = view.mesh
-			scene.free()
 	for part in [_hub, _head, _rail, _hand, _ram]:
 		add_child(part)
 	_head.add_child(_rotor)
@@ -90,15 +164,6 @@ func _view(at: Node3D, mesh: Mesh, p: Vector3, mat: Material) -> MeshInstance3D:
 	return view
 
 
-func _cast(at: Node3D, part: String, p: Vector3, mat: Material, size: float) -> MeshInstance3D:
-	var mesh: Mesh = _parts.get(part)
-	if mesh == null:
-		mesh = Props.bevel_prop_box(Vector3.ONE)
-	var node := _view(at, mesh, p, mat)
-	node.scale = Vector3.ONE * size
-	return node
-
-
 func _bar(at: Node3D, p: Vector3, size: Vector3, mat: Material) -> MeshInstance3D:
 	return _view(at, Props.bevel_prop_box(size), p, mat)
 
@@ -123,9 +188,9 @@ func _hoop(at: Node3D, p: Vector3, r: float, width: float, mat: Material) -> Mes
 
 func _build_face() -> void:
 	_head.name = "SorterHead"
-	var head_path := MODELS + "waking_eye_head.glb"
-	if ResourceLoader.exists(head_path):
-		var scene := (load(head_path) as PackedScene).instantiate() as Node3D
+	var packed := take_model("waking_eye_head")
+	if packed != null:
+		var scene := packed.instantiate() as Node3D
 		scene.name = "EyeHeadModel"
 		_head.add_child(scene)
 		for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -145,18 +210,26 @@ func _build_face() -> void:
 		if rt != null:
 			_rotor = rt
 		return
-	push_error("arena_waking_machine: missing " + head_path)
+	push_error("arena_waking_machine: missing waking_eye_head")
 
 
 func _build_hub() -> void:
-	_wheel(_hub, Vector3.UP * 1.95, 5.6, 4.0, _joint)
-	_cast(_hub, "CollarBedrock", Vector3.UP * 3.6, _brass, 4.1)
-	_hoop(_hub, Vector3.UP * 4.1, 5.6, 0.18, _lamp)
-	_wheel(_hub, Vector3.UP * 4.4, 3.8, 2.0, _iron)
-	for i in 12:
-		var a := TAU * i / 12
-		var rib := _bar(_hub, Vector3(0, 2.25, 5.5).rotated(Vector3.UP, a), Vector3(1.3, 3.3, 0.7), _iron)
-		rib.rotation.y = a
+	var collar_packed := take_model("waking_hub_collar")
+	if collar_packed != null:
+		var collar := collar_packed.instantiate() as Node3D
+		collar.name = "HubCollarModel"
+		_hub.add_child(collar)
+		for view: MeshInstance3D in collar.find_children("*", "MeshInstance3D", true, false):
+			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var nm := String(view.name)
+			if nm == "CollarLamp":
+				view.material_override = _jaw_lamp
+			elif nm == "CollarStone":
+				view.material_override = _joint_vc
+			else:
+				view.material_override = _iron_vc
+	else:
+		push_error("arena_waking_machine: missing waking_hub_collar")
 	# The press fits a board vertically, then lets go as the ball arrives.
 	for side in [-1, 1]:
 		_bar(_hand, Vector3(4.5, 0, side * 1.2), Vector3(9, 0.82, 0.7), _iron)
@@ -164,38 +237,35 @@ func _build_hub() -> void:
 	_bar(_hand, Vector3(8, -3.7, 0), Vector3(1.1, 0.46, 4.8), _lamp)
 	_wheel(_ram, Vector3.ZERO, 2.3, 1.0, _brass)
 	_hoop(_ram, Vector3.DOWN * 0.5, 2.1, 0.19, _lamp)
-	_cast(_ram, "WakingCrownBody", Vector3.UP * 2.1, _iron, 0.8).rotation.x = PI
-	_cast(_ram, "WakingCrownSeams", Vector3.UP * 2.1, _lamp, 0.8).rotation.x = PI
+	_wheel(_ram, Vector3.UP * 1.5, 1.75, 1.8, _iron)
+	_hoop(_ram, Vector3.UP * 2.1, 1.68, 0.14, _jaw_lamp)
 
 
 func _build_rail() -> void:
-	# Six powered carriages around the shaft, one for each radial leaf.
-	# A pair of continuous tracks runs through the yokes.
+	# Six powered maintenance carriages around the shaft, one for each radial leaf.
+	# A pair of continuous tracks runs through the bogies; only the boss has an eye.
 	for y in [3.4, 8.7]:
 		_hoop(_rail, Vector3.UP * y, 34.5, 0.68, _iron)
 		_hoop(_rail, Vector3.UP * y, 33.77, 0.16, _brass)
+	var carriage_packed := take_model("waking_rail_carriage")
+	if carriage_packed == null:
+		push_error("arena_waking_machine: missing waking_rail_carriage")
+		return
 	for i in Floors.LEAVES:
 		var yoke := Node3D.new()
 		_rail.add_child(yoke)
 		yoke.position = Floors.spoke(i) * 34
 		yoke.rotation.y = i * Floors.ARC + PI
-		var face := Vector3(0, 6.1, 0)
-		_cast(yoke, "BellHousing", face, _iron, 1.2)
-		_cast(yoke, "WakingHatchBody", face + Vector3.BACK * 2.9, _brass, 1.65).rotation.y = PI
-		var lamp := Node3D.new()
-		yoke.add_child(lamp)
-		_lamps.append(lamp)
-		_cast(lamp, "WakingHatchSeams", face + Vector3.BACK * 2.9, _carriage_lamp, 1.65).rotation.y = PI
-		_hoop(lamp, face + Vector3.BACK * 4.2, 1.35, 0.16, _carriage_lamp).rotation.x = PI / 2
-		_wheel(lamp, face + Vector3.BACK * 4.31, 1.28, 0.3, _carriage_lens).rotation.x = PI / 2
-		var pupil := _wheel(lamp, face + Vector3.BACK * 4.54, 0.59, 0.24, _joint)
-		pupil.rotation.x = PI / 2
-		_pupils.append(pupil)
-		for side in [-1, 1]:
-			_bar(yoke, face + Vector3(side * 2.1, 2.1, 3.7), Vector3(4.3, 0.75, 1.6), _brass).rotation.z = side * 0.15
-			_bar(yoke, face + Vector3(side * 3.7, -3.6, 2.8), Vector3(2.8, 1.1, 2.7), _iron).rotation.z = side * 0.28
-			_bar(yoke, face + Vector3(side * 4.15, 0, 1.8), Vector3(1.15, 7.6, 1.55), _brass).rotation.z = side * 0.17
-			_bar(lamp, face + Vector3(side * 4.15, 0, 2.63), Vector3(0.25, 4.0, 0.2), _carriage_lamp).rotation.z = side * 0.17
+		var carriage := carriage_packed.instantiate() as Node3D
+		carriage.position = Vector3(0, 6.1, 0)
+		yoke.add_child(carriage)
+		for view: MeshInstance3D in carriage.find_children("*", "MeshInstance3D", true, false):
+			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if String(view.name) == "CarriageLamp":
+				view.material_override = _carriage_lamp
+				_lamps.append(view)
+			else:
+				view.material_override = _iron_vc
 
 
 func work(f: Floors, floor_y: float) -> void:
@@ -203,10 +273,6 @@ func work(f: Floors, floor_y: float) -> void:
 	var k := f.current_floor()
 	var t := 0.0 if Motion.reduced_motion else f.age
 	_rail.rotation.y = t * 0.082
-	var target := f.ball_at.rotated(Vector3.UP, -_rail.rotation.y)
-	for i in _pupils.size():
-		var sight := (target - Floors.spoke(i) * 34).normalized()
-		_pupils[i].position.x = 0.66 * sight.dot(Floors.spoke(i).cross(Vector3.UP))
 	_hub.visible = k == 3
 	_hub.rotation.y = f.broom
 	if _glow != null:

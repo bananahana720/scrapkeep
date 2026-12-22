@@ -59,6 +59,18 @@ func _place_ball(center: Vector3, entry_velocity: Vector3) -> void:
 	ctx.player.reset_to(entry + (Vector3.BACK if from.is_zero_approx() else from) * ENTRY_R, entry_velocity)
 
 
+static func prepare_arena() -> void:
+	ArenaWakingDress.Sieve.prepare_models()
+
+
+static func warm_arena() -> bool:
+	return ArenaWakingDress.Sieve.warm_models()
+
+
+static func settle_arena() -> void:
+	ArenaWakingDress.Sieve.settle_models()
+
+
 func enter_arena(entry_velocity: Vector3) -> void:
 	super(entry_velocity)
 	_center = pad.global_position + Vector3.UP * PAD_THICK * 0.5

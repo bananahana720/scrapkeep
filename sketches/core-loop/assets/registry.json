@@ -1171,6 +1171,17 @@
    }
   },
   {
+   "id": "waking_hub_collar",
+   "path": "res://assets/models/bosses/waking_hub_collar.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_machine.gd (The Waking floor-3 center hub collar)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_hub_collar.py",
+    "note": "Ø11.2 m slewing-ring collar replacing CollarBedrock and orange drum: broken cool-grey basalt ring at foot, riveted skirt plates, 12 vertical stiffener ribs, oiled grease ring, and recessed pilot strip."
+   }
+  },
+  {
    "id": "waking_leaf_fastener",
    "path": "res://assets/models/bosses/waking_leaf_fastener.glb",
    "class": "prop",
@@ -1190,6 +1201,17 @@
    "provenance": {
     "recipe": "tools/blender/bosses/waking_fitter.py",
     "note": "Three 6.2 x 0.22 x 0.41 m straps 2 m apart with six graduated hex heads (Ø0.36..0.64 m)."
+   }
+  },
+  {
+   "id": "waking_rail_carriage",
+   "path": "res://assets/models/bosses/waking_rail_carriage.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_machine.gd (The Waking outer gantry rail carriage)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_rail_carriage.py",
+    "note": "Replaces WakingHatchBody stand-in on R34 gantry rails: riveted iron & worn mint frame, twin flanged wheel bogies, folded arm, and narrow shuttered amber slit (no round eye)."
    }
   },
   {
@@ -50573,8 +50595,10 @@
   "waking_eye_head",
   "waking_falling_slab",
   "waking_fitter",
+  "waking_hub_collar",
   "waking_leaf_fastener",
   "waking_patch",
+  "waking_rail_carriage",
   "waking_steel_rib",
   "warden_mantle_brood",
   "warden_mantle_brood_MantleStripes025m.png",

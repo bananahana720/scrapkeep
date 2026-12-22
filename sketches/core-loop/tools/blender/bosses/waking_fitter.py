@@ -58,9 +58,14 @@ def build_fitter():
     # Cast mint-green housing sitting atop runners
     cbox(body, "steel", (2.28, 0.66, 1.84), (0.0, 0.68, 0.0), C_MINT, ch=0.05)
     cbox(body, "steel", (2.36, 0.16, 1.92), (0.0, 0.42, 0.0), C_RUST, ch=0.02)
-    # Rear tool bracket & front headlamp bezel
-    cbox(body, "steel", (0.86, 0.48, 0.28), (0.0, 0.80, 0.98), C_OIL, ch=0.02)
-    mcyl(lamp, "lamp", 0.20, 0.18, 0.16, 12, (0.0, 0.80, 1.12), rot=(math.pi / 2, 0, 0))
+    # Rear tool bracket & recessed caged dirty-amber bulkhead headlamp (matches leg lamps)
+    cbox(body, "steel", (0.94, 0.52, 0.30), (0.0, 0.80, 0.96), C_OIL, ch=0.02)
+    cbox(body, "steel", (0.76, 0.38, 0.14), (0.0, 0.80, 1.11), C_CAST, ch=0.015)
+    cbox(lamp, "lamp", (0.58, 0.24, 0.10), (0.0, 0.80, 1.15), (0.72, 0.46, 0.18), ch=0.01)
+    # Cast protective bulkhead cage bars seated into bezel frame
+    for bx in (-0.24, -0.08, 0.08, 0.24):
+        cbox(body, "steel", (0.045, 0.36, 0.07), (bx, 0.80, 1.21), C_OIL, ch=0.008)
+    cbox(body, "steel", (0.72, 0.05, 0.07), (0.0, 0.80, 1.21), C_RUST, ch=0.008)
     # Rivet pins along flanks
     for sx in (-1.0, 1.0):
         for sz in (-0.65, 0.0, 0.65):
