@@ -17,7 +17,7 @@ const RunState := preload("res://src/core/run_state.gd")
 # is the director's choice, not a listen.
 
 const OVERTIME_ROWS := ["overtime_offered", "overtime_rung", "overtime_paid"]
-const NEW_SOUNDS := ["overtime_offer", "overtime_ring", "overtime_pay", "heat_rise", "heat_cool", "heat_hot_hit"]
+const NEW_SOUNDS := ["overtime_offer", "overtime_ring", "overtime_pay", "heat_rise", "heat_cool"]
 # Pressure and charge cues that warn of a hit and are played outside windup_rows.gd.
 const OTHER_WARNINGS := ["flank_call", "boil_rumble"]
 
