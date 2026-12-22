@@ -8,9 +8,11 @@ extends RefCounted
 #           many real seconds are left until each blow, `beat.at` where the first one lies in the music
 #   struck  on the tick of each blow, 1 and then 2
 #   is_loose()  true for the free second after the second blow
+#   freed   something let go in that second and says where; whoever lets go calls let_go()
 # Anyone may let it fall with fall(). It takes the next beat of the music by itself.
 signal falls(beat: Dictionary)
 signal struck(blow: int, beat: Dictionary)
+signal freed(place: String, at: Vector3)
 
 # Two beats of the band at 172, three eighths of the fight's 129.
 const GAP_S := 120.0 / 172.0
@@ -40,6 +42,11 @@ func fall(place := "", at := Vector3.INF) -> bool:
 # When the first blow would come if it were asked for now.
 func upcoming() -> Dictionary:
 	return next_beat.call(LEAD_S) if next_beat.is_valid() else {"in_s": LEAD_S, "at": -1}
+
+
+# Whatever comes loose because of the beat says so here, once, where the player would see it.
+func let_go(place: String, at: Vector3) -> void:
+	freed.emit(place, at)
 
 
 func falling() -> bool:
