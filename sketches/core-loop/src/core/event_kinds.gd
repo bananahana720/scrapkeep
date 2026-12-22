@@ -107,7 +107,7 @@ const ROWS := {
 	"tree_picked": {"group": "economy", "color": Palette.SAND, "shape": "diamond", "sound": "part_get", "sound_next": "motif_pick", "hud": "", "objective": "", "priority": 1},
 	"world_fact": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"near_miss": {"group": "combat", "color": Palette.AMBER, "shape": "chevron", "sound": "near_whoosh", "hud": "", "objective": "", "priority": 1},
-	"moment_seen": {"group": "flow", "color": Palette.AMBER, "shape": "none", "sound": "", "hud": "", "objective": "", "priority": 0},
+	"moment_seen": {"group": "flow", "color": Palette.AMBER, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"interact_armed": {"group": "event", "color": Palette.AMBER, "shape": "ring", "sound": "ui_tick", "hud": "", "objective": "", "priority": 1},
 	"field_tool": {"group": "event", "color": Palette.AMBER, "shape": "ring", "sound": "field_tool", "hud": "", "objective": "", "priority": 1},
 	"interact_fired": {"group": "event", "color": Palette.AMBER, "shape": "burst", "sound": "found_chime", "hud": "", "objective": "", "priority": 1},
