@@ -217,6 +217,9 @@ func _show_slices() -> void:
 
 func show_slices(sides: Array) -> void:
 	for view in _slices:
+		# A park the ball has left is freed piece by piece, over many frames.
+		if not is_instance_valid(view):
+			continue
 		var box := view.global_transform * view.mesh.get_aabb()
 		var seen := true
 		for side: Plane in sides:
