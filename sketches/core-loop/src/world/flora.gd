@@ -37,15 +37,23 @@ static func stands_for(map) -> Array:
 	return JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else []
 
 
+# Those of `stands` that stand on something: in a park with a net, ground lower than the net is under the cloud.
+static func above(stands: Array, ground: Callable, sky: float) -> Array:
+	if sky == -INF:
+		return stands
+	return stands.filter(func(stand: Array) -> bool: return (ground.call(float(stand[1]), float(stand[2]), 0.0) as Vector3).y >= sky)
+
+
 # `stands` are the rows of a flora.json (see flora_rows.gd);
-# `ground` is (x, z, lift) -> Vector3.
-static func build(parent: Node3D, stands: Array, ground: Callable) -> Node3D:
+# `ground` is (x, z, lift) -> Vector3. Ground lower than `sky` is under the park's net: nothing grows or lies there.
+static func build(parent: Node3D, stands: Array, ground: Callable, sky := -INF) -> Node3D:
+	stands = above(stands, ground, sky)
 	if stands.is_empty():
 		return null
 	var holder := new()
 	holder.name = "Flora"
 	parent.add_child(holder)
-	holder._plant(stands, ground)
+	holder._plant(stands, ground, sky)
 	return holder
 
 
@@ -176,7 +184,7 @@ func _cull(view: GeometryInstance3D, held: float) -> void:
 		view.visibility_range_begin = maxf(0.0, band.x * held - FADE_M - band.z)
 
 
-func _plant(stands: Array, ground: Callable) -> void:
+func _plant(stands: Array, ground: Callable, sky: float) -> void:
 	var placed := {}
 	for stand: Array in stands:
 		var species: String = stand[0]
@@ -192,12 +200,12 @@ func _plant(stands: Array, ground: Callable) -> void:
 	for species: String in placed:
 		_batch(species, placed[species])
 	_shed(stands, ground)
-	litter(self, stands, ground)
+	litter(self, stands, ground, sky)
 
 
 # The litter and contact shade at the feet of `stands`, draped on the ground, one
 # mesh for each cell that has any.
-static func litter(parent: Node3D, stands: Array, ground: Callable) -> void:
+static func litter(parent: Node3D, stands: Array, ground: Callable, sky := -INF) -> void:
 	var cells := {}
 	for stand: Array in stands:
 		var radius := float(Rows.SPECIES[stand[0]].litter) * float(stand[4])
@@ -209,7 +217,7 @@ static func litter(parent: Node3D, stands: Array, ground: Callable) -> void:
 			var patches := SurfaceTool.new()
 			patches.begin(Mesh.PRIMITIVE_TRIANGLES)
 			cells[key] = patches
-		_patch(cells[key], ground, at, radius, deg_to_rad(stand[3]))
+		_patch(cells[key], ground, at, radius, deg_to_rad(stand[3]), sky)
 	if cells.is_empty():
 		return
 	var material := ShaderMaterial.new()
@@ -348,7 +356,7 @@ static func _slope(ground: Callable, at: Vector3) -> Vector3:
 
 
 # A square of ground-hugging mesh. COLOR.r is the distance from the foot, 0..1.
-static func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float, turn: float) -> void:
+static func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float, turn: float, sky: float) -> void:
 	# A tuft needs no finer net than a tree, and each point asks the ground.
 	var cells := clampi(ceili(radius * 3.0), 2, PATCH_CELLS)
 	var points: Array[Vector3] = []
@@ -369,6 +377,8 @@ static func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float
 		for i in cells:
 			var a := j * (cells + 1) + i
 			var b := a + cells + 1
+			if minf(minf(points[a].y, points[a + 1].y), minf(points[b].y, points[b + 1].y)) < sky:
+				continue		# past the lip of a deck
 			for k: int in [a, a + 1, b, a + 1, b + 1, b]:
 				st.set_color(Color(reach[k], 0, 0, 1))
 				st.set_uv(uvs[k])

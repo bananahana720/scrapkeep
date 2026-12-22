@@ -39,7 +39,8 @@ var _works_iron: StandardMaterial3D
 var _works_signal: StandardMaterial3D
 var _vane: ArrayMesh
 var _pending: Array[Node3D] = []
-var _batches: Dictionary[MultiMeshInstance3D, AABB] = {}
+# Post batches by instance id: a dropped stage is freed piece by piece, so one can go first.
+var _batches: Dictionary[int, AABB] = {}
 var _crowns: Dictionary[Vector3, bool] = {}
 var _signals: MultiMeshInstance3D
 var _scan_left := 0.0
@@ -167,7 +168,7 @@ func _remove_mount(mount: Node) -> void:
 	if mount.has_meta("anchor_posts"):
 		for view in mount.get_children():
 			if view is MultiMeshInstance3D:
-				_batches.erase(view)
+				_batches.erase(view.get_instance_id())
 		_scan_left = 0.0
 	for index in range(_faces.size() - 1, -1, -1):
 		if _faces[index].mount == mount:
@@ -209,7 +210,9 @@ func _step_signals(delta: float, ball: Vector3, still: bool) -> void:
 			for child in mount.get_children():
 				var view := child as MultiMeshInstance3D
 				if view != null and (view.name == &"Posts" or view.name.begins_with("Posts_")):
-					_batches[view] = (view.global_transform * view.get_aabb()).grow(SIGNAL_HIDE)
+					# With no screen the renderer keeps neither a batch's box nor its places: every post reads as the first.
+					var box := view.get_aabb() if view.get_aabb().has_volume() else view.multimesh.mesh.get_aabb()
+					_batches[view.get_instance_id()] = (view.global_transform * box).grow(SIGNAL_HIDE)
 		_pending.clear()
 		_scan_left = 0.0
 	_scan_left -= delta
@@ -230,8 +233,12 @@ func _step_signals(delta: float, ball: Vector3, still: bool) -> void:
 
 func _scan_crowns(ball: Vector3) -> void:
 	var found: Dictionary[Vector3, bool] = {}
-	for view in _batches:
-		if not _batches[view].has_point(ball) or not view.is_visible_in_tree():
+	for id: int in _batches.keys():
+		var view := instance_from_id(id) as MultiMeshInstance3D
+		if view == null:
+			_batches.erase(id)
+			continue
+		if not _batches[id].has_point(ball) or not view.is_visible_in_tree():
 			continue
 		var posts := view.multimesh
 		var bounds := posts.mesh.get_aabb()
