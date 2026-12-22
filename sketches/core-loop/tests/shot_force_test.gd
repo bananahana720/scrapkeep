@@ -13,14 +13,21 @@ const T := preload("res://tests/support/t.gd")
 # 60, 90 and 120 Hz: held fire walks a light machine backwards and one shot does not; it can still attack, and
 # its attack is not broken; a heavy machine tips, turns and loses a step to a blast but keeps its feet down and
 # slides no further than its old shove; a hooked machine and a Warden are left alone; a ram stays far stronger. A
-# player who stands still with the trigger held, aiming at whichever machine is nearest, is still reached.
+# player who stands still and fires without a pause, aiming at whichever machine is nearest, is still reached.
 
 const RATES := [60, 90, 120]
-const FIRE_GAP := 0.29
-const HELD_S := 2.0
+const FIRE_GAP := 0.3
+# Shots as the guns really send them: Sable taps an arc, Rivet empties one magazine.
+const VOLLEYS := {
+	"none": {"hit": "arc", "gap": 1.0, "shots": 0, "seconds": 2.0},
+	"one tap": {"hit": "arc", "gap": 1.0, "shots": 1, "seconds": 2.0},
+	"Sable": {"hit": "arc", "gap": 0.3, "shots": 7, "seconds": 2.0},
+	"Rivet": {"hit": "runner", "gap": 0.2, "shots": 6, "seconds": 1.2},
+}
+const TAP_S := 0.1
 const STAND_S := 20.0
 const STAND_REACHED := 2
-# Sable's lead and Rivet's laser, the two guns that push fastest.
+# Sable and Rivet.
 const STANDING_PILOTS := [0, 1]
 
 var _game
@@ -110,34 +117,32 @@ func _hit(enemy: Node3D, kind: String) -> void:
 	_game.combat.deal_proc_hit(enemy, kind, 1.0, _away(enemy), float(EventKinds.impact(kind)["knock"]), "", "weapon")
 
 
-# Gap to the ball gained over HELD_S by a chaser that wants to close it, under `volleys` double shots.
-func _drift(volleys: int) -> Dictionary:
+# Gap to the ball gained by a chaser that wants to close it, while a VOLLEYS row lands on it.
+func _drift(id: String) -> float:
+	var row: Dictionary = VOLLEYS[id]
 	var enemy := _spawn("chaser", 26.0)
 	await _wait(0.8)
 	var from := _away(enemy).length()
-	var top := 0.0
 	var next := 0.0
 	var fired := 0
 	var dt := 1.0 / Engine.physics_ticks_per_second
-	for i in roundi(HELD_S / dt):
-		if fired < volleys and i * dt >= next:
-			_hit(enemy, "arc")
-			_hit(enemy, "arc")
+	for i in roundi(float(row["seconds"]) / dt):
+		if fired < int(row["shots"]) and i * dt >= next - 0.0001:
+			_hit(enemy, row["hit"])
 			fired += 1
-			next += FIRE_GAP
+			next += float(row["gap"])
 		await physics_frame
-		top = maxf(top, enemy.velocity.length())
-	return {"gain": _away(enemy).length() - from, "top": top}
+	return _away(enemy).length() - from
 
 
 func _held_fire(rate: int) -> void:
-	var free_run := await _drift(0)
-	var one := await _drift(1)
-	var held := await _drift(99)
-	_t.check("%d Hz a hunting chaser closes in" % rate, float(free_run["gain"]) < -4.0, "%.2f m" % free_run["gain"])
-	_t.check("%d Hz one volley does not turn it" % rate, float(one["gain"]) < -2.0 and float(one["gain"]) > float(free_run["gain"]), "%.2f m" % one["gain"])
-	_t.check("%d Hz held fire walks it backwards" % rate, float(held["gain"]) > 0.5 and float(held["gain"]) < 8.0,
-		"%.2f m in %.1f s" % [held["gain"], HELD_S])
+	var free_run := await _drift("none")
+	var one := await _drift("one tap")
+	_t.check("%d Hz a hunting chaser closes in" % rate, free_run < -4.0, "%.2f m" % free_run)
+	_t.check("%d Hz one tap does not turn it" % rate, one < -2.0 and one > free_run, "%.2f m" % one)
+	for id in ["Sable", "Rivet"]:
+		var held := await _drift(id)
+		_t.check("%d Hz %s walks it backwards" % [rate, id], held > 0.5 and held < 6.0, "%.2f m in %.1f s" % [held, VOLLEYS[id]["seconds"]])
 
 
 # Fire held on a chaser in lunge range: it still winds up, and the wind-up still becomes a lunge.
@@ -213,9 +218,11 @@ func _standing(pilot: int) -> void:
 	var on_shot := func(_id: String, _from: Vector3, _to: Vector3) -> void: tally["shots"] += 1
 	_game.events.player_hit.connect(on_hit)
 	_game.events.shot_fired.connect(on_shot)
-	_game.player.source.press = {"fire_pressed": true}
-	_game.player.source.hold = {"fire_held": true}
+	# Tapping is every gun's fastest fire: Sable's held trigger only charges.
+	var tap := roundi(TAP_S * Engine.physics_ticks_per_second)
 	for i in roundi(STAND_S * Engine.physics_ticks_per_second):
+		if i % tap == 0:
+			_game.player.source.press = {"fire_pressed": true}
 		var nearest: Node3D = crew[0]
 		for foe in crew:
 			if _away(foe).length() < _away(nearest).length():
@@ -224,7 +231,6 @@ func _standing(pilot: int) -> void:
 		_game.camera.yaw = atan2(-to.x, -to.z)
 		_game.camera.pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.2, 1.2)
 		await physics_frame
-	_game.player.source.hold = {}
 	_game.events.player_hit.disconnect(on_hit)
 	_game.events.shot_fired.disconnect(on_shot)
 	_t.check("pilot %d fires the whole time" % pilot, tally["shots"] >= 30, "%d shots in %.0f s" % [tally["shots"], STAND_S])
