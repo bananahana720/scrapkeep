@@ -346,11 +346,11 @@ func _live(_delta: float) -> bool:
 				return false
 			_tear(net)
 			continue
-		var n: Vector3 = net["normal"]
-		var out: Vector3 = v - n * v.dot(n) * (1.0 + SLING_KEEP)
-		out.y = maxf(out.y, SLING_LIFT)
-		player.set_velocity_now(out, "netted")
-		net["last"] = _side_of(net, ball - n * signf(s) * 0.6)
+		# Let the fabric lift a crossing once. Below cruising speed it can
+		# absorb momentum, but never reverse the ball or fake a second crossing.
+		var drag := -Vector3(v.x, 0.0, v.z) * (1.0 - SLING_KEEP)
+		var lift := Vector3.UP * maxf(0.0, SLING_LIFT - v.y)
+		player.add_external_accel(DamageRule.shove(v, drag + lift) * Engine.physics_ticks_per_second)
 		slung += 1
 		if _shock_attack and player.speed_tier() < SpeedTier.CRUISE:
 			hit_player.emit(SHOCK_DAMAGE, Vector3.ZERO)

@@ -35,6 +35,11 @@ const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
+const Stoplogs := preload("res://src/world/stoplogs.gd")
+const SurgeTank := preload("res://src/world/surge_tank.gd")
+const KitDressing := preload("res://src/world/kit_dressing.gd")
+const PigRun := preload("res://src/world/pig_run.gd")
+const CanalRake := preload("res://src/world/canal_rake.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const WARDEN_FIGHT := "warden"
@@ -91,6 +96,7 @@ var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
 var _neutral_works_cache := {}
+var _park_works: Array[Node3D] = []
 var baited_kills := 0
 var baited_kill_log: Array[Dictionary] = []
 var on_baited_kill := Callable()
@@ -148,6 +154,8 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.root.add_child(flood)
 	flood.setup()
 	terrain.flood = flood
+	if staged:
+		await get_tree().process_frame
 	view = EventView.new()
 	view.name = "StageEvents"
 	ctx.root.add_child(view)
@@ -157,6 +165,8 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.root.add_child(launch)
 	launch.setup()
 	_setup_gorge()
+	if staged:
+		await get_tree().process_frame
 	interact = Interact.new()
 	ctx.root.add_child(interact)
 	interact.setup(ctx)
@@ -356,6 +366,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_add_contraptions(stage)
 	var m = terrain.map()
 	_host_destructibles(m)
+	_host_park_works(m)
 	if "swaps" in m:
 		for id in m.swaps:
 			m.apply_swap(id, false)
@@ -419,6 +430,7 @@ func _on_stage_content_cleared(_reason: String) -> void:
 	cinder_heat.unbind_field()
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
+	_release_park_works()
 	_release_destructibles()
 	_release_neutral_works()
 	_home_alive.clear()
@@ -475,6 +487,28 @@ func _ensure_destructibles(map):
 	ctx.destructibles = pieces
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
 	return pieces
+
+
+# Machines a park's own rows place on the breakable pieces: timber walls and rakes.
+func _host_park_works(map) -> void:
+	_release_park_works()
+	if not "park" in map:
+		return
+	for kind in [Stoplogs, CanalRake, PigRun, SurgeTank, KitDressing]:
+		for row in kind.rows_in(map.park):
+			_ensure_destructibles(map)
+			var work: Node3D = kind.new()
+			add_child(work)
+			work.setup(ctx, row, ParkTerrain.draw_regions)
+			_park_works.append(work)
+
+
+func _release_park_works() -> void:
+	for work in _park_works:
+		if is_instance_valid(work):
+			remove_child(work)
+			work.queue_free()
+	_park_works.clear()
 
 
 func _host_camp_bodies() -> void:

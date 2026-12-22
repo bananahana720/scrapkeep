@@ -206,16 +206,7 @@
     "sketches/core-loop/assets/models/park/canal_lip.glb": {
       "L35": 5
     },
-    "sketches/core-loop/assets/models/park/dam_apron_kicker.glb": {
-      "L35": 3
-    },
-    "sketches/core-loop/assets/models/park/dam_corkscrew_step.glb": {
-      "L35": 3
-    },
     "sketches/core-loop/assets/models/park/dam_domes_kicker.glb": {
-      "L35": 3
-    },
-    "sketches/core-loop/assets/models/park/dam_east_abutment.glb": {
       "L35": 3
     },
     "sketches/core-loop/assets/models/park/dam_eye_fall_spire_east.glb": {
@@ -226,12 +217,6 @@
     },
     "sketches/core-loop/assets/models/park/dam_headrace_step_2.glb": {
       "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/dam_lobber_ledge.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/dam_outlet_bucket.glb": {
-      "L35": 3
     },
     "sketches/core-loop/assets/models/park/dam_plunge_pool.glb": {
       "L35": 1
@@ -247,9 +232,6 @@
     },
     "sketches/core-loop/assets/models/park/dam_the_eye.glb": {
       "L35": 7
-    },
-    "sketches/core-loop/assets/models/park/dam_toe_vent_pits.glb": {
-      "L35": 1
     },
     "sketches/core-loop/assets/models/park/dam_upper_slot_step.glb": {
       "L35": 2
@@ -282,11 +264,10 @@
       "L35": 3
     },
     "sketches/core-loop/assets/models/park/landmark_dam.glb": {
-      "L34": 8,
-      "L35": 30
+      "L34": 8
     },
     "sketches/core-loop/assets/models/park/landmark_dam_far.glb": {
-      "L35": 17
+      "L35": 8
     },
     "sketches/core-loop/assets/models/park/landmark_dam_mid.glb": {
       "L35": 3
@@ -2073,9 +2054,6 @@
     "sketches/core-loop/assets/models/park/spillway_dome_gardens.glb": {
       "L35": 28
     },
-    "sketches/core-loop/assets/models/park/spillway_escarpment.glb": {
-      "L35": 5
-    },
     "sketches/core-loop/assets/models/park/spillway_exchanger.glb": {
       "L35": 6
     },
@@ -2091,7 +2069,7 @@
       "L35": 238
     },
     "sketches/core-loop/assets/models/park/spillway_outfall.glb": {
-      "L35": 18
+      "L35": 15
     },
     "sketches/core-loop/assets/models/park/spillway_penstock.glb": {
       "L35": 7
@@ -2102,7 +2080,7 @@
     },
     "sketches/core-loop/assets/models/park/spillway_seep.glb": {
       "L33": 54,
-      "L35": 51
+      "L35": 46
     },
     "sketches/core-loop/assets/models/park/spillway_shingle.glb": {
       "L35": 71

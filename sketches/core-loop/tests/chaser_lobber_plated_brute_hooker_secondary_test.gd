@@ -310,11 +310,13 @@ func _check_lobber_bung_cluster() -> void:
 
 func _check_plated_brute_bulldoze() -> void:
 	_clear_field()
-	var at := _ball_at + Vector3(11.0, 0.0, 0.0)
+	# Clear the Gorge spawn platform behind the player so the charge reaches its target.
+	var lane: Vector3 = _game.ctx.terrain.drop_point(_ball_at.x, _ball_at.z + 6.0, 1.05)
+	var at := lane + Vector3(11.0, 0.0, 0.0)
 	var brute = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(at.x, at.z, 1.8))
 	brute.hp = 500.0
 	await _settle(brute)
-	_game.player.reset_to(_ball_at)
+	_game.player.reset_to(lane)
 	_game.player.body().freeze = true
 
 	# Before any slam, orbiting 11 m away must NOT trigger shield-charge.
@@ -370,13 +372,13 @@ func _check_plated_brute_bulldoze() -> void:
 
 	# Also verify Brute-on-Brute crash strips BOTH Brutes' outer plates.
 	_clear_field()
-	var a = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(_ball_at.x + 12.0, _ball_at.z, 1.8))
-	var b = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(_ball_at.x + 6.5, _ball_at.z, 1.8))
+	var a = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(lane.x + 12.0, lane.z, 1.8))
+	var b = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(lane.x + 6.5, lane.z, 1.8))
 	a.hp = 500.0
 	b.hp = 500.0
 	await _settle(a)
 	await _settle(b)
-	_game.player.reset_to(_ball_at)
+	_game.player.reset_to(lane)
 	a._charge_primed = true
 	a._rest = 0.0
 	b._rest = 999.0

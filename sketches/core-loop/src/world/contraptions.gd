@@ -1,5 +1,6 @@
 extends Node3D
 
+const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -308,6 +309,8 @@ const LAUNCHER_SNAP_SCALE := 2.0
 const VALVE_BITE_R := 1.35
 const VALVE_YANK_MIN_SPEED := 7.0
 const WALL_BITE_R := 1.4
+const WALL_BITE_UP_M := 3.2
+const KIT_MODEL_PATH := "res://assets/models/%s.glb"
 const MAST_MIN_H := 1.2
 const MAST_MAX_H := 55.0
 const GRAPPLE_POP_SPEED := 6.0
@@ -714,6 +717,8 @@ func reset() -> void:
 	_register_sluice_devices()
 	for w in walls:
 		w["broken"] = false
+		if w.has("wreck"):
+			(w["wreck"] as Node3D).visible = false
 		w["body"].position = w["home"]
 		w["body"].visible = true
 		_set_bite_enabled(w.get("bite_body"), true)
@@ -2395,6 +2400,8 @@ func _build_wall(spec: Dictionary) -> Dictionary:
 	box.size = size
 	shape.shape = box
 	body.add_child(shape)
+	if spec.has("model"):
+		return _build_model_wall(spec, body, foot)
 	var panel := CrackedCache.model_part("CacheWall", body) if spec.get("finish", "sluice") == "sluice" else null
 	if panel != null:
 		var aabb := panel.mesh.get_aabb()
@@ -2431,6 +2438,28 @@ func _build_wall(spec: Dictionary) -> Dictionary:
 	return {"spec": spec, "body": body, "home": body.position, "broken": false, "bite_body": wb_fb, "bite_collar": wc_fb}
 
 
+# A wall with a model of its own. Broken, the parts of its wreck named in stays are left standing.
+func _build_model_wall(spec: Dictionary, body: StaticBody3D, foot: Vector3) -> Dictionary:
+	var size: Vector3 = spec["size"]
+	var view: Node3D = load(KIT_MODEL_PATH % spec["model"]).instantiate()
+	PieceSurfaces.dress(view)
+	body.add_child(view)
+	view.position = Vector3.DOWN * size.y * 0.5
+	body.position = foot + Vector3.UP * size.y * 0.5
+	body.rotation.y = spec["turn"]
+	add_child(body)
+	var wreck: Node3D = load(KIT_MODEL_PATH % spec["wreck"]).instantiate()
+	for part: Node in wreck.find_children("*", "MeshInstance3D", true, false):
+		if String(part.name) not in spec["stays"]:
+			part.free()
+	PieceSurfaces.dress(wreck)
+	add_child(wreck)
+	wreck.transform = Transform3D(Basis(Vector3.UP, spec["turn"]), foot)
+	wreck.visible = false
+	var bite := _make_bite_body(String(spec["id"]) + "_bite", foot + Vector3.UP * WALL_BITE_UP_M, WALL_BITE_R, self)
+	return {"spec": spec, "body": body, "home": body.position, "broken": false, "bite_body": bite, "bite_collar": _attach_bite_collar(bite, 1.25), "wreck": wreck}
+
+
 func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Array) -> void:
 	if w["broken"]:
 		if _cache_rules != null and w.has("cache_site"):
@@ -2454,6 +2483,8 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 		if flat < WALL_SPEED or ahead > WALL_REACH + flat / 30.0 or side > float(w["spec"]["size"].x) * 0.5 + 1.0 or absf(rel.y) > 4.0:
 			return
 	w["broken"] = true
+	if w.has("wreck"):
+		(w["wreck"] as Node3D).visible = true
 	body.position = (w["home"] as Vector3) + Vector3.DOWN * 400.0
 	body.visible = false
 	_set_bite_enabled(bite_body, false)

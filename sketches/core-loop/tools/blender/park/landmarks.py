@@ -347,11 +347,6 @@ def arch_pieces(x, z, thick):
             [(x, top, z - thick + 0.6), (x, cap, z - thick + 0.6), (x, cap, z - thick), (x, top, z - thick)]]
 
 
-def dam_course(row, colm):
-    """One cast lift: each 16 m monolith keeps its own tone, the lifts in it vary only slightly."""
-    return shade("concrete_lt" if rnd(colm, 5) > 0.5 else "concrete", 1.0 + 0.04 * (rnd(colm, 6) - 0.5), (row, colm, 3), 0.025)
-
-
 def dam_gate(name, x0, x1):
     """One radial gate leaf: skin plate, ribs and two arms on the trunnion; landmark-local vertices (the node's origin is the hinge)."""
     v = View(name)
@@ -377,209 +372,76 @@ def dam_gate(name, x0, x1):
     return v
 
 
-DAM_RIBS = (-168.0, -128.0, -88.0, -48.0, 48.0, 88.0, 128.0, 168.0)
-DAM_RIB_W = 6.0
-BAY_DEPTH = 1.0
-BAY_TOP = 88.0
-BAY_FOOT = 36.0
-BAY_SILL = 64.0
+# The face is one poured arch wall, curved both ways: its foot stands straight along the top of the slope the
+# ball rides, and outside DAM_FLAT of the centre its upper courses lean out toward the viewer. The collider
+# follows the drawn face, row for row.
+DAM_FLAT = 60.0
+DAM_SWEEP = 22.0
+DAM_LEAN = (36.0, 92.0)
+DAM_FOOT = 29.9
+DAM_LIP = DAM_PLATEAU + 0.3
+WHITE = (1.0, 1.0, 1.0)
+# Outlet houses behind the four falls of spillway_outfall: centre x, sill height, opening width. The row is
+# turned about, so local x is the negative of world x.
+DAM_OUTLETS = ((91.0, 42.0, 12.0), (25.5, 32.0, 15.0), (-31.0, 34.0, 26.0), (-117.5, 47.0, 20.0))
+DAM_OUTLET_REACH = 2.4
+# Scupper pipes that drain the lifts; assets/park/dam_concrete.gdshader rusts the wall under each.
+DAM_SCUPPER_Y = 72.0
+DAM_SCUPPER_PITCH = 24.0
 DAM_CLAIM = "ALL WATER IS NOW INVENTORY"
 DAM_CHALK = "Tell the river."
 
 
-def dam_tone(i):
-    """A monolith's own tone: three pours, warm, mid and pale, in a seeded order."""
-    r = rnd(i, 91)
-    base = col("concrete_lt") if r > 0.62 else (col("concrete") if r > 0.25 else lerp(col("concrete"), col("ochre"), 0.18))
-    return tuple(max(0.0, min(1.0, x * (1.0 + 0.07 * (rnd(i, 92) - 0.5)))) for x in base)
+def smooth01(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3.0 - 2.0 * t)
 
 
-def dam_lift(i, j):
-    """One lift's two colours, bottom and top: each lift is darker at its cold joint and catches light at its top."""
-    c = dam_tone(i)
-    if rnd(i, j, 17) > 0.93:
-        c = lerp(c, col("patch"), 0.6)
-    c = vscale(c, 1.0 + 0.03 * (rnd(i, j, 4) - 0.5))
-    return vscale(c, 0.76), vscale(c, 1.06)
+def dam_sweep(x, y):
+    """How far the face at (x, y) stands forward of DAM_FACE_Z."""
+    t = max(0.0, abs(x) - DAM_FLAT) / (DAM_CANYON - DAM_FLAT)
+    return DAM_SWEEP * t * t * smooth01(DAM_LEAN[0], DAM_LEAN[1], y)
 
 
-def dam_spans():
-    """The face across x in (x0, x1, kind): kind "rib" stands on the face line, "bay" is set back."""
-    edges = [-DAM_CANYON]
-    for r in DAM_RIBS:
-        edges += [r - DAM_RIB_W / 2, r + DAM_RIB_W / 2]
-    edges.append(DAM_CANYON)
-    spans = []
-    for k in range(len(edges) - 1):
-        x0, x1 = edges[k], edges[k + 1]
-        rib = k % 2 == 1
-        if not rib and (x1 <= -DAM_CHORD - 10 or x0 >= DAM_CHORD + 10 or (x0 >= -50 and x1 <= 50)):
-            rib = True
-        spans.append((x0, x1, "rib" if rib else "bay"))
-    return spans
+def face_z(x, y):
+    return DAM_FACE_Z + dam_sweep(x, y)
 
 
-def bay_z(fz, y):
-    """A bay's face depth at height y: flush plinth, batter back to the set-back, the set-back, flush lintel."""
-    if y <= BAY_FOOT or y >= BAY_TOP:
-        return fz
-    if y >= BAY_SILL:
-        return fz - BAY_DEPTH
-    return fz - BAY_DEPTH * (y - BAY_FOOT) / (BAY_SILL - BAY_FOOT)
+def dam_columns(flat_cuts, pitch):
+    """Cuts across x: the flat centre by flat_cuts, each swept wing every pitch metres or so."""
+    n = max(1, int(math.ceil((DAM_CANYON - DAM_FLAT) / pitch)))
+    wing = [DAM_FLAT + (DAM_CANYON - DAM_FLAT) * k / n for k in range(n + 1)]
+    return [-x for x in reversed(wing)] + list(flat_cuts) + wing
 
 
-def dam_face(e, fz):
-    """The cast face from the ramp top (29.9) to the plateau lip, in lifts; returns the face depth function z(x, y)."""
-    assert BAY_DEPTH >= 0.0 and 29.9 < BAY_FOOT < BAY_SILL < BAY_TOP
-    rows = 20
-    spans = dam_spans()
-    for si, (x0, x1, kind) in enumerate(spans):
-        set_back = kind == "bay"
-        z = fz - (BAY_DEPTH if set_back else 0.0)
-        n = max(1, int(round((x1 - x0) / 16.0)))
-        for i in range(n):
-            xa, xb = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
-            mono = int((xa + DAM_CANYON) // 16)
-            for j in range(rows):
-                y0 = 29.9 + (DAM_PLATEAU + 0.3 - 29.9) * j / rows
-                y1 = 29.9 + (DAM_PLATEAU + 0.3 - 29.9) * (j + 1) / rows
-                lo, hi = dam_lift(mono if kind == "bay" else 300 + si, j)
-                if kind == "rib":
-                    lo, hi = vscale(lo, 1.14), vscale(hi, 1.14)
-                elif set_back:
-                    lo, hi = vscale(lo, 0.8), vscale(hi, 0.84)
-                if abs((xa + xb) / 2) > DAM_CHORD:
-                    lo, hi = lerp(lo, col("concrete_dk"), 0.45), lerp(hi, col("concrete_dk"), 0.45)
-                if not set_back:
-                    e.poly([(xa, y0, z), (xb, y0, z), (xb, y1, z), (xa, y1, z)], [lo, lo, hi, hi], up=(0.0, 0.0, 1.0))
-                    continue
-                ys = [y0] + [b for b in (BAY_FOOT, BAY_SILL, BAY_TOP) if y0 < b < y1] + [y1]
-                for ya, yb in zip(ys, ys[1:]):
-                    ca, cb = lerp(lo, hi, (ya - y0) / (y1 - y0)), lerp(lo, hi, (yb - y0) / (y1 - y0))
-                    if yb > BAY_TOP + 0.01:
-                        ca = cb = hi
-                    za, zb = bay_z(fz, ya + 1e-6), bay_z(fz, yb - 1e-6)
-                    e.poly([(xa, ya, za), (xb, ya, za), (xb, yb, zb), (xa, yb, zb)], [ca, ca, cb, cb], up=(0.0, 0.0, 1.0))
-        if set_back:
-            shadow = vscale(dam_tone(si), 0.34)
-            for x, nx in ((x0, 1.0), (x1, -1.0)):
-                e.poly([(x, BAY_FOOT, fz), (x, BAY_TOP, fz), (x, BAY_TOP, z), (x, BAY_SILL, z)], shadow, up=(nx, 0.0, 0.0))
-            e.poly([(x0, BAY_TOP, fz), (x1, BAY_TOP, fz), (x1, BAY_TOP, z), (x0, BAY_TOP, z)], vscale(shadow, 0.8), up=(0.0, -1.0, 0.0))
-
-    def depth(x, y):
-        for x0, x1, kind in spans:
-            if x0 <= x <= x1:
-                return bay_z(fz, y) if kind == "bay" else fz
-        return fz
-    return depth
+def on_face(x, y, out=0.0):
+    return (x, y, face_z(x, y) + out)
 
 
-def dam_streak(s, depth, x, y_top, length, w_top, w_bot, c_top, c_bot, lift=0.04):
-    """A tapered stain hanging down the face from (x, y_top): calcite leach or varnish, fading into the wall."""
-    y_bot = max(29.95, y_top - length)
-    z = depth(x, (y_top + y_bot) / 2) + lift
-    s.poly([(x - w_bot / 2, y_bot, z), (x + w_bot / 2, y_bot, z), (x + w_top / 2, y_top, z), (x - w_top / 2, y_top, z)],
-           [c_bot, c_bot, c_top, c_top], up=(0.0, 0.0, 1.0))
+def face_strip(s, xs, y0, y1, out0, out1, color):
+    """A bar that follows the face's plan curve, from out0 to out1 metres in front of it, between y0 and y1."""
+    for xa, xb in zip(xs, xs[1:]):
+        ring = lambda x: [on_face(x, y0, out0), on_face(x, y0, out1), on_face(x, y1, out1), on_face(x, y1, out0)]
+        s.ring_solid(ring(xa), ring(xb), color, caps=(xa == xs[0], xb == xs[-1]))
 
 
-def dam_weather(e, depth):
-    """Streaks on the face: varnish from the lip's drains, calcite under the lift joints, a wet band by the spill."""
-    rows = 20
-    band = dam_band()[0]
-    for k in range(34):
-        x = -DAM_CANYON + 3.0 + (2 * DAM_CANYON - 6.0) * (k + rnd(k, 51)) / 34
-        if abs(x) < 26.0:
-            continue
-        if any(abs(x - r) < DAM_RIB_W / 2 + 0.8 for r in DAM_RIBS):
-            continue
-        wall = dam_lift(int((x + DAM_CANYON) // 16), rows - 1)[1]
-        in_bay = depth(x, 70.0) != depth(x, 95.0)
-        top = BAY_TOP - 0.05 if in_bay else (BAY_TOP + 1.35 if abs(x) < band else DAM_PLATEAU + 0.2)
-        length = 10.0 + 42.0 * rnd(k, 53) ** 1.5
-        if in_bay:
-            length = min(length, top - BAY_SILL)
-        dark = lerp(wall, col("varnish"), 0.55 + 0.3 * rnd(k, 52))
-        w = 1.4 + 3.6 * rnd(k, 54)
-        dam_streak(e, depth, x, top, length, w, w * (0.35 + 0.3 * rnd(k, 55)), dark, wall)
-    for k in range(90):
-        i, j = int(rnd(k, 61) * 25), 2 + int(rnd(k, 62) * (rows - 4))
-        x = -DAM_CANYON + 16.0 * i + 1.0 + 14.0 * rnd(k, 63)
-        if abs(x) < 26.0:
-            continue
-        y = 29.9 + (DAM_PLATEAU + 0.3 - 29.9) * j / rows
-        if depth(x, 70.0) != depth(x, 95.0) and not (BAY_SILL + 12.6 < y < BAY_TOP - 0.2):
-            continue
-        if any(abs(x - r) < DAM_RIB_W / 2 + 0.6 for r in DAM_RIBS):
-            continue
-        wall = dam_lift(int((x + DAM_CANYON) // 16), j - 1)[1]
-        pale = lerp(wall, col("calcite"), 0.55 + 0.3 * rnd(k, 64))
-        w = 0.9 + 1.8 * rnd(k, 66)
-        dam_streak(e, depth, x, y - 0.05, 2.5 + 10.0 * rnd(k, 65), w, w * 0.55, pale, wall, lift=0.05)
-    for sx in (-1, 1):
-        x0, x1 = sorted((sx * 11.4, sx * 17.0))
-        wet = lerp(col("concrete"), col("stain"), 0.7)
-        wall = dam_lift(12, 2)[1]
-        e.poly([(x0, 29.95, DAM_FACE_Z + 0.06), (x1, 29.95, DAM_FACE_Z + 0.06), (x1, 46.0, DAM_FACE_Z + 0.06),
-                (x0, 46.0, DAM_FACE_Z + 0.06)], [wet, wet, wall, wall],
+def face_block(s, x0, x1, y0, y1, out0, out1, color):
+    """A small solid set on the face."""
+    ring = lambda y: [on_face(x0, y, out0), on_face(x1, y, out0), on_face(x1, y, out1), on_face(x0, y, out1)]
+    s.ring_solid(ring(y0), ring(y1), color)
+
+
+def face_rect(s, x0, x1, y0, y1, out, color, cuts=1):
+    for k in range(cuts):
+        xa, xb = x0 + (x1 - x0) * k / cuts, x0 + (x1 - x0) * (k + 1) / cuts
+        s.poly([on_face(xa, y0, out), on_face(xb, y0, out), on_face(xb, y1, out), on_face(xa, y1, out)], color,
                up=(0.0, 0.0, 1.0))
 
 
-def dam_works(e, fz):
-    """The outlet works low on the ribs (a dark adit with a steel frame) and the hoist houses' windows."""
-    for r in DAM_RIBS:
-        if abs(r) > DAM_CHORD:
-            continue
-        x0, x1 = r - 1.6, r + 1.6
-        e.poly([(x0, 33.0, fz + 0.04), (x1, 33.0, fz + 0.04), (x1, 37.5, fz + 0.04), (x0, 37.5, fz + 0.04)], col("varnish"),
-               up=(0.0, 0.0, 1.0))
-        for a, b in (((x0 - 0.3, 32.7), (x1 + 0.3, 33.0)), ((x0 - 0.3, 37.5), (x1 + 0.3, 37.8)), ((x0 - 0.3, 33.0), (x0, 37.5)),
-                     ((x1, 33.0), (x1 + 0.3, 37.5))):
-            e.poly([(a[0], a[1], fz + 0.06), (b[0], a[1], fz + 0.06), (b[0], b[1], fz + 0.06), (a[0], b[1], fz + 0.06)],
-                   col("iron_hi"), up=(0.0, 0.0, 1.0))
-        wall = dam_lift(300, 1)[1]
-        e.poly([(x0 + 0.4, 29.95, fz + 0.05), (x1 - 0.4, 29.95, fz + 0.05), (x1 - 0.4, 32.7, fz + 0.05), (x0 + 0.4, 32.7, fz + 0.05)],
-               [lerp(wall, col("stain"), 0.6)] * 2 + [lerp(wall, col("stain"), 0.3)] * 2, up=(0.0, 0.0, 1.0))
-    for sx in (-1, 1):
-        x0, x1 = sorted((sx * DAM_TOWER[0], sx * DAM_TOWER[1]))
-        zf = DAM_TOWER_Z[1] + 0.04
-        for k in range(3):
-            xa = x0 + 1.5 + k * (x1 - x0 - 3.0) / 3 + 0.4
-            xb = xa + (x1 - x0 - 3.0) / 3 - 0.8
-            e.poly([(xa, 131.0, zf), (xb, 131.0, zf), (xb, 136.5, zf), (xa, 136.5, zf)], col("iron"), up=(0.0, 0.0, 1.0))
-
-
-def dam_face_flat(s, fz, lifts):
-    """The face for the mid and far views: the same spans and tones as the base, flat, a bay drawn darker for its set-back."""
-    for si, (x0, x1, kind) in enumerate(dam_spans()):
-        n = max(1, int(round((x1 - x0) / (16.0 if lifts > 1 else 48.0))))
-        for i in range(n):
-            xa, xb = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
-            mono = int((xa + DAM_CANYON) // 16)
-            for j in range(lifts):
-                y0 = 29.9 + (DAM_PLATEAU + 0.3 - 29.9) * j / lifts
-                y1 = 29.9 + (DAM_PLATEAU + 0.3 - 29.9) * (j + 1) / lifts
-                lo, hi = dam_lift(mono if kind == "bay" else 300 + si, j * 20 // lifts)
-                if kind == "bay":
-                    lo, hi = vscale(lo, 0.7), vscale(hi, 0.76)
-                else:
-                    lo, hi = vscale(lo, 1.14), vscale(hi, 1.14)
-                if abs((xa + xb) / 2) > DAM_CHORD:
-                    lo, hi = lerp(lo, col("concrete_dk"), 0.45), lerp(hi, col("concrete_dk"), 0.45)
-                s.poly([(xa, y0, fz), (xb, y0, fz), (xb, y1, fz), (xa, y1, fz)], [lo, lo, hi, hi], up=(0.0, 0.0, 1.0))
-    half = dam_band()[0]
-    for k in range(18):
-        x = -DAM_CANYON + 10.0 + (2 * DAM_CANYON - 20.0) * (k + rnd(k, 51)) / 18
-        if abs(x) < max(26.0, half):
-            continue
-        wall = dam_lift(int((x + DAM_CANYON) // 16), 19)[1]
-        y_bot = DAM_PLATEAU - 15.0 - 30.0 * rnd(k, 53)
-        w = 2.5 + 3.0 * rnd(k, 54)
-        dark = lerp(wall, col("varnish"), 0.65)
-        s.poly([(x - 0.3, y_bot, fz + 0.05), (x + 0.3, y_bot, fz + 0.05), (x + w / 2, DAM_PLATEAU, fz + 0.05),
-                (x - w / 2, DAM_PLATEAU, fz + 0.05)], [wall, wall, dark, dark], up=(0.0, 0.0, 1.0))
-    y0, y1 = BAY_TOP + 1.4, DAM_PLATEAU - 1.0
-    s.poly([(-half, y0, fz + 0.08), (half, y0, fz + 0.08), (half, y1, fz + 0.08), (-half, y1, fz + 0.08)], col("oxide"),
-           up=(0.0, 0.0, 1.0))
+def dam_face(e, xs, ys):
+    for xa, xb in zip(xs, xs[1:]):
+        for y0, y1 in zip(ys, ys[1:]):
+            e.poly([on_face(xa, y0), on_face(xb, y0), on_face(xb, y1), on_face(xa, y1)], WHITE, up=(0.0, 0.0, 1.0))
 
 
 def dam_letters(text, height=None, size_x=None, scale=None):
@@ -608,126 +470,285 @@ def dam_letters(text, height=None, size_x=None, scale=None):
     x0, y0 = min(xs), min(ys)
     return [[((x - x0) * k, (y - y0) * k) for x, y in t] for t in tris], (max(xs) - x0) * k, (max(ys) - y0) * k, k
 
-
 _BAND = []
 
 
 def dam_band():
     """The Fleet's claim band, one size in every view: (half width, letter triangles, letter width)."""
     if not _BAND:
-        y0, y1 = BAY_TOP + 1.4, DAM_PLATEAU - 1.0
+        y0, y1 = 85.4, 95.0
         tris, width, _, _ = dam_letters(DAM_CLAIM, (y1 - y0) * 0.62, size_x=250.0)
         _BAND.extend((width / 2 + 6.0, tris, width))
     return _BAND
 
 
-def dam_claim(e, d1, fz):
-    """The Fleet's stencil across the lintel, bone on an oxide band, and the crew's chalk under it at the yard."""
-    y0, y1 = BAY_TOP + 1.4, DAM_PLATEAU - 1.0
-    half, tris, width = dam_band()
-    band = (-half, half)
-    ox = col("oxide")
-    e.poly([(band[0], y0, fz + 0.04), (band[1], y0, fz + 0.04), (band[1], y1, fz + 0.04), (band[0], y1, fz + 0.04)],
-           [vscale(ox, 0.85), vscale(ox, 0.85), ox, ox], up=(0.0, 0.0, 1.0))
+def dam_apron(e, pieces, lift):
+    """The poured slope under the wall, in the ground's own plane, `lift` metres over it."""
+    step = 2 * DAM_CANYON / pieces
+    for i in range(pieces):
+        x0, x1 = -DAM_CANYON + step * i, -DAM_CANYON + step * (i + 1)
+        for j in range(5):
+            z0, z1 = 4.9 - j * (24.84 / 5), 4.9 - (j + 1) * (24.84 / 5)
+            e.poly([(x0, dam_ramp_y(z0) + lift, z0), (x1, dam_ramp_y(z0) + lift, z0), (x1, dam_ramp_y(z1) + lift, z1),
+                    (x0, dam_ramp_y(z1) + lift, z1)], WHITE, up=(0.0, 0.83, 0.55))
+
+
+def dam_lettering(e, out):
+    y0, y1 = 85.4, 95.0
+    _, tris, width = dam_band()
     ly = y0 + (y1 - y0) * 0.19
     for t in tris:
-        e.poly([(-width / 2 + x, ly + y, fz + 0.07) for x, y in t], col("bone"), up=(0.0, 0.0, 1.0))
+        e.poly([on_face(-width / 2 + x, ly + y, out) for x, y in t], col("bone"), up=(0.0, 0.0, 1.0))
+
+
+def dam_claim(e, d1):
+    """The Fleet's stencil sprayed across the upper face, bone on an oxide band, and the crew's chalk under it."""
+    y0, y1 = 85.4, 95.0
+    half = dam_band()[0]
+    face_rect(e, -half, half, y0, y1, 0.025, col("oxide"), cuts=48)
+    dam_lettering(e, 0.05)
+    # The river people's answer, chalked right under the claim, on open wall between its band and the scuppers.
+    tris, _, high, _ = dam_letters(DAM_CHALK, 5.4)
+    x0, y0 = -half + 9.0, 76.0
+    top = 0.0
+    for t in tris:
+        line = [(x0 + x + 0.18 * y, y0 + y + 0.035 * x) for x, y in t]
+        top = max(top, *(y for _, y in line))
+        d1.poly([on_face(x, y, 0.06) for x, y in line], col("calcite"), up=(0.0, 0.0, 1.0))
+    assert DAM_SCUPPER_Y + 1.5 < y0 and top < 85.4 - 0.8, top
+
+
+def dam_cornice(e, xs):
+    """The road ledge's overhang: a slab on corbels, then posts and rails just outside the ledge's edge."""
+    face_strip(e, xs, 98.8, 100.25, -0.2, 1.7, WHITE)
+    face_strip(e, xs, 95.6, 96.3, -0.1, 0.35, WHITE)
+    x = -DAM_CANYON + 1.6
+    while x < DAM_CANYON - 1.0:
+        face_block(e, x - 0.55, x + 0.55, 96.9, 98.8, -0.1, 0.65, WHITE)
+        face_block(e, x - 0.55, x + 0.55, 97.9, 98.8, 0.65, 1.3, WHITE)
+        x += 3.2
+
+
+def dam_posts(e, st, pitch):
+    x = -DAM_CANYON + 4.0
+    posts = []
+    while x <= DAM_CANYON - 3.9:
+        posts.append(x)
+        x += pitch
+    for x in posts:
+        face_block(e, x - 0.7, x + 0.7, 100.2, 101.8, 0.5, 1.7, WHITE)
+        face_block(e, x - 0.9, x + 0.9, 101.8, 102.2, 0.3, 1.9, WHITE)
+    for xa, xb in zip(posts, posts[1:]):
+        for y in (100.9, 101.5):
+            beam(st, on_face(xa, y, 1.2), on_face(xb, y, 1.2), 0.12, 0.12, col("iron"), caps=False)
+
+
+def dam_outlet(e, st, col_s, x, sill, width):
+    """A spillway mouth: an outlet house standing out of the wall with a sill and lip, deep piers, a hood under a
+    stepped parapet, and the dark throat with its raised gate. The water of spillway_outfall leaves from the sill."""
+    h = 9.0
+    x0, x1 = x - width / 2, x + width / 2
+    reach = DAM_OUTLET_REACH
+    solids = [(x0 - 2.4, x1 + 2.4, sill - 2.0, sill - 0.2, reach - 0.3), (x0 - 2.4, x0, sill - 0.2, sill + h, reach),
+              (x1, x1 + 2.4, sill - 0.2, sill + h, reach), (x0 - 2.4, x1 + 2.4, sill + h, sill + h + 1.6, reach + 0.3)]
+    bays = 2 if width > 14.0 else 1
+    if bays == 2:
+        solids.append((x - 0.9, x + 0.9, sill - 0.2, sill + h, reach + 0.2))
+    for xa, xb, ya, yb, out in solids:
+        face_block(e, xa, xb, ya, yb, -0.2, out, WHITE)
+        face_block(col_s, xa, xb, ya, yb, -0.2, out, col("concrete"))
+    # Hood, its drip mould and two steps of parapet; a lip under the sill to throw the water clear.
+    face_block(e, x0 - 3.2, x1 + 3.2, sill + h + 1.6, sill + h + 2.3, -0.2, reach + 1.0, WHITE)
+    face_block(e, x0 - 1.4, x1 + 1.4, sill + h + 2.3, sill + h + 3.5, -0.2, reach - 0.6, WHITE)
+    face_block(e, x - width * 0.22, x + width * 0.22, sill + h + 3.5, sill + h + 4.6, -0.2, reach - 1.2, WHITE)
+    face_block(e, x0 - 0.3, x1 + 0.3, sill - 0.9, sill - 0.2, reach - 0.3, reach + 0.5, WHITE)
+    for xx in (x0 - 1.2, x1 + 1.2):
+        face_block(e, xx - 0.6, xx + 0.6, sill - 4.2, sill - 2.0, -0.2, reach - 1.0, WHITE)
+        face_block(e, xx - 0.45, xx + 0.45, sill + 0.4, sill + h - 0.5, reach, reach + 0.3, WHITE)
+    face_rect(e, x0, x1, sill - 0.2, sill + h, 0.1, col("varnish"), cuts=2)
+    bay = width / bays
+    for b in range(bays):
+        a, c = x0 + bay * b + (0.0 if b == 0 else 0.9), x0 + bay * (b + 1) - (0.0 if b == bays - 1 else 0.9)
+        face_rect(st, a, c, sill + 4.8, sill + h - 0.1, 0.9, col("iron_hi"))
+        for y in (sill + 4.8, sill + 6.2, sill + 7.6):
+            beam(st, on_face(a, y, 1.05), on_face(c, y, 1.05), 0.3, 0.34, col("iron"))
+        for xx in (a + 0.9, c - 0.9):
+            beam(st, on_face(xx, sill + 4.8, 1.25), on_face(xx, sill + h, 1.25), 0.26, 0.26, col("iron"), caps=False)
+
+
+def octagon(cx, cz, half, cut, y):
+    a, b = half, half - cut
+    return [(cx + x, y, cz + z) for x, z in ((-b, a), (b, a), (a, b), (a, -b), (b, -a), (-b, -a), (-a, -b), (-a, b))]
+
+
+def dam_tower(e, st, cx, cz, half, y0, y1):
+    """An intake tower of the old works: a fluted eight-sided shaft, a belvedere of tall windows and a stepped crown.
+    Everything stays inside half metres of the axis."""
+    k = half / 6.0
+    cut = 1.9 * k
+    shaft_top = y1 - 9.0 * k
+    ring = lambda h, c, y: octagon(cx, cz, h, c, y)
+    e.ring_solid(ring(half - 0.45 * k, cut, y0), ring(half - 0.55 * k, cut, shaft_top), WHITE)
+    for band_y, out in ((y0, 0.0), (y0 + (shaft_top - y0) * 0.5, 0.15), (shaft_top - 0.9 * k, 0.0)):
+        e.ring_solid(ring(half - out * k, cut, band_y), ring(half - out * k, cut, band_y + 0.9 * k), WHITE)
+    flat = half - 0.5 * k
+    for axis in ((1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)):
+        ax, az = axis
+        tx, tz = -az, ax
+        for side in (-0.55, 0.0, 0.55):
+            u = side * (half - cut)
+            c = (cx + ax * (flat + 0.2 * k) + tx * u, (y0 + shaft_top) / 2, cz + az * (flat + 0.2 * k) + tz * u)
+            obox(e, c, (0.3 * k, (shaft_top - y0) / 2 - 0.2, 0.28 * k), ((tx, 0.0, tz), UP, (ax, 0.0, az)), WHITE)
+    deck = shaft_top + 0.9 * k
+    e.ring_solid(ring(half, cut, shaft_top), ring(half, cut, deck), WHITE)
+    e.ring_solid(ring(half - 1.0 * k, cut * 0.8, deck), ring(half - 1.0 * k, cut * 0.8, deck + 4.6 * k), WHITE)
+    for axis in ((1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)):
+        ax, az = axis
+        tx, tz = -az, ax
+        for side in (-1.9, 0.0, 1.9):
+            f = half - 1.0 * k + 0.02
+            c = (cx + ax * f + tx * side * k, deck + 2.3 * k, cz + az * f + tz * side * k)
+            e.poly([(c[0] - tx * 0.55 * k, c[1] - 1.8 * k, c[2] - tz * 0.55 * k), (c[0] + tx * 0.55 * k, c[1] - 1.8 * k, c[2] + tz * 0.55 * k),
+                    (c[0] + tx * 0.55 * k, c[1] + 1.8 * k, c[2] + tz * 0.55 * k), (c[0] - tx * 0.55 * k, c[1] + 1.8 * k, c[2] - tz * 0.55 * k)],
+                   col("varnish"), up=(ax, 0.0, az))
+    crown = deck + 4.6 * k
+    e.ring_solid(ring(half - 0.3 * k, cut, crown), ring(half - 0.3 * k, cut, crown + 0.8 * k), WHITE)
+    e.ring_solid(ring(half - 1.4 * k, cut * 0.7, crown + 0.8 * k), ring(half - 1.4 * k, cut * 0.7, crown + 1.7 * k), WHITE)
+    st.ring_solid(ring(half - 2.0 * k, cut * 0.6, crown + 1.7 * k), ring(half - 3.6 * k, cut * 0.25, y1 - 0.01), col("copper_dk"))
+
+
+def dam_crest(e, st, col_s):
+    """The upper arch: the reservoir's own wall with its road, cornice on corbels, piers and lamp posts."""
+    n = 32
+    thick = 9.0
+    xs = [-DAM_CHORD + 2 * DAM_CHORD * k / n for k in range(n + 1)]
+    top = DAM_CREST
+    for k in range(n):
+        xa, xb = xs[k], xs[k + 1]
+        za, zb = dam_arch_z(xa), dam_arch_z(xb)
+        ctr = ((xa + xb) / 2, 110.0, (za + zb) / 2 - thick / 2)
+        e.poly([(xa, 99.0, za), (xb, 99.0, zb), (xb, top, zb), (xa, top, za)], WHITE, inside=ctr)
+        e.poly([(xa, 99.0, za - thick), (xa, top, za - thick), (xb, top, zb - thick), (xb, 99.0, zb - thick)], WHITE, inside=ctr)
+        e.poly([(xa, top, za), (xb, top, zb), (xb, top, zb - thick), (xa, top, za - thick)], WHITE, up=UP)
+        for dz in (0.0, -thick + 0.6):
+            beam(e, (xa, top + 0.6, za + dz - 0.3), (xb, top + 0.6, zb + dz - 0.3), 0.6, 1.2, WHITE)
+        for ya, yb, out in ((119.6, 120.7, 1.1), (104.6, 105.2, 0.25)):
+            e.ring_solid([(xa, ya, za - 0.1), (xa, ya, za + out), (xa, yb, za + out), (xa, yb, za - 0.1)],
+                         [(xb, ya, zb - 0.1), (xb, ya, zb + out), (xb, yb, zb + out), (xb, yb, zb - 0.1)], WHITE,
+                         caps=(k == 0, k == n - 1))
+        for t in (0.25, 0.75):
+            x, z = xa + (xb - xa) * t, za + (zb - za) * t
+            box(e, (x - 0.45, 118.3, z - 0.1), (x + 0.45, 119.6, z + 0.8), WHITE)
+        for ra, rb in zip(arch_pieces(xa, za, thick), arch_pieces(xb, zb, thick)):
+            col_s.ring_solid(ra, rb, col("concrete"), caps=(k == 0, k == n - 1))
+    for k in range(0, n + 1, 4):
+        x, z = xs[k], dam_arch_z(xs[k])
+        box(e, (x - 1.3, 99.0, z - 0.1), (x + 1.3, 120.9, z + 0.25), WHITE)
+        box(e, (x - 0.9, top, z - 0.55), (x + 0.9, top + 2.0, z + 0.25), WHITE)
+        back = z - thick + 0.3
+        tube(st, (x, top + 1.2, back), (x, top + 5.6, back), 0.16, 6, col("iron"))
+        box(st, (x - 0.35, top + 5.6, back - 0.35), (x + 0.35, top + 6.4, back + 0.35), col("copper"))
     for sx in (-1, 1):
-        x = sx * (width / 2 + 3.0)
-        e.poly([(x - 1.6, y0 + 2.0, fz + 0.07), (x + 1.6, y0 + 2.0, fz + 0.07), (x + 1.6, y1 - 2.0, fz + 0.07),
-                (x - 1.6, y1 - 2.0, fz + 0.07)], col("iron"), up=(0.0, 0.0, 1.0))
-    words = DAM_CHALK.rsplit(" ", 1)
-    _, w0, _, k = dam_letters(words[0], 3.6, size_x=15.0)
-    chalk = lerp(col("calcite"), col("concrete_lt"), 0.1)
-    x0, y0 = -42.6, 33.0
-    lines = [(words[1], 1.6, 0.0), (words[0], 0.0, 4.6)]
-    right, top = x0, y0
-    for text, dx, dy in lines:
-        tris, w, h, _ = dam_letters(text, scale=k)
-        for t in tris:
-            d1.poly([(x0 + dx + x + 0.18 * y, y0 + dy + y + 0.035 * (x + dx), fz + 0.06) for x, y in t], chalk,
-                    up=(0.0, 0.0, 1.0))
-        right = max(right, x0 + dx + w + 0.18 * h)
-        top = max(top, y0 + dy + h + 0.035 * (w + dx))
-    assert right + 2.4 < -24.0, right
-    pad, lw = 1.4, 0.32
-    box_pts = [(x0 - pad, y0 - pad), (right + pad + 0.8, y0 - pad - 0.3), (right + pad + 1.0, top + pad),
-               (x0 - pad + 0.3, top + pad + 0.4)]
-    for k in range(4):
-        (ax_, ay_), (bx_, by_) = box_pts[k], box_pts[(k + 1) % 4]
-        dx, dy = bx_ - ax_, by_ - ay_
-        ln = math.hypot(dx, dy)
-        nx, ny = -dy / ln * lw / 2, dx / ln * lw / 2
-        d1.poly([(ax_ - nx, ay_ - ny, fz + 0.06), (bx_ - nx, by_ - ny, fz + 0.06), (bx_ + nx, by_ + ny, fz + 0.06),
-                 (ax_ + nx, ay_ + ny, fz + 0.06)], chalk, up=(0.0, 0.0, 1.0))
+        x = sx * DAM_CHORD
+        z = dam_arch_z(x)
+        e.poly([(x, 99.0, z), (x, top, z), (x, top, z - thick), (x, 99.0, z - thick)], WHITE, inside=(x - sx, 110.0, z - thick / 2))
+
+
+def dam_far_towers(e, st):
+    """The two outer intake towers standing in the reservoir behind the crest, each on its footbridge."""
+    for sx in (-1, 1):
+        x = sx * 70.0
+        dam_tower(e, st, x, -122.0, 9.0, 92.0, 172.0)
+        face = dam_arch_z(x) - 9.0
+        box(e, (x - 2.2, 119.6, -122.0 + 8.0), (x + 2.2, 121.0, face), WHITE)
+
+
+def dam_abutment(e, col_s, sx):
+    x0, x1 = sorted((sx * 164.0, sx * 174.0))
+    x = sx * 169.0
+    y0 = dam_ramp_y(face_z(x, 30.0) + 3.0) - 0.6
+    for ya, yb, out in ((y0, 45.0, 3.0), (45.0, 60.0, 3.0), (60.0, 70.0, 3.0), (70.0, 82.0, 2.6), (82.0, 96.0, 2.6), (96.0, 103.0, 2.6),
+                        (103.0, 106.0, 2.6)):
+        ring = lambda y: [(x0, y, face_z(x, y) - 1.0), (x1, y, face_z(x, y) - 1.0), (x1, y, face_z(x, y) + out), (x0, y, face_z(x, y) + out)]
+        for s, c in ((e, WHITE), (col_s, col("concrete"))):
+            s.ring_solid(ring(ya), ring(yb), c)
+    z = face_z(x, 106.0)
+    box(e, (x0 - 0.8, 106.0, z - 1.8), (x1 + 0.8, 107.4, z + 3.4), WHITE)
+    box(e, (x0 + 1.0, 107.4, z - 1.0), (x1 - 1.0, 109.0, z + 2.0), WHITE)
+    for k in (-1, 0, 1):
+        # Glazed on the tower's own flat front.
+        xm = x + 2.6 * k
+        glass = face_z(x, 96.0) + 2.62
+        e.poly([(xm - 0.5, 96.0, glass), (xm + 0.5, 96.0, glass), (xm + 0.5, 103.0, glass), (xm - 0.5, 103.0, glass)],
+               col("varnish"), up=(0.0, 0.0, 1.0))
+
+
+def dam_drain_adits(e, st):
+    """The inspection gallery's openings low on the face, each in a shallow frame."""
+    for x in (-152.0, -120.0, -74.0, 66.0, 88.0, 148.0):
+        x0, x1 = x - 1.2, x + 1.2
+        face_rect(e, x0, x1, 32.6, 36.2, 0.05, col("varnish"))
+        for a, b, ya, yb in ((x0 - 0.45, x1 + 0.45, 36.2, 36.8), (x0 - 0.45, x0, 32.2, 36.2), (x1, x1 + 0.45, 32.2, 36.2),
+                             (x0 - 0.45, x1 + 0.45, 31.8, 32.6)):
+            face_block(e, a, b, ya, yb, -0.1, 0.25, WHITE)
 
 
 def build_dam():
     base, exempt, mid, far = View("landmark_dam"), View("cradle"), View("landmark_dam_mid"), View("landmark_dam_far")
     colm = sky.Surf("landmark_dam-col-col")
-    e, st, ln = base["enamel"], base["steel"], base["ancient_lens"]
-    fz = DAM_FACE_Z
-    for i in range(20):
-        x0, x1 = -DAM_CANYON + 20.0 * i, -DAM_CANYON + 20.0 * (i + 1)
-        for j in range(5):
-            z0, z1 = 4.9 - j * (24.84 / 5), 4.9 - (j + 1) * (24.84 / 5)
-            q = [(x0, dam_ramp_y(z0) + 0.06, z0), (x1, dam_ramp_y(z0) + 0.06, z0), (x1, dam_ramp_y(z1) + 0.06, z1),
-                 (x0, dam_ramp_y(z1) + 0.06, z1)]
-            e.poly(q, shade("concrete_dk", 1.0, (i, j, 1), 0.05), up=(0.0, 0.83, 0.55))
-    rows = 20
     d1, d2 = sky.Surf("landmark_dam_detail1"), sky.Surf("landmark_dam_detail2")
-    depth = dam_face(e, fz)
-    dam_weather(e, depth)
-    dam_works(e, fz)
-    dam_claim(e, d1, fz)
-    box(e, (-DAM_CANYON, DAM_PLATEAU, fz - 2.0), (DAM_CANYON, DAM_PLATEAU + 0.3, fz + 0.3), col("concrete_lt"))
+    e, st = base["enamel"], base["steel"]
+    fz = DAM_FACE_Z
+
+    dam_apron(e, 20, 0.06)
+
+    xs = dam_columns((-24.0, 0.0, 24.0), 5.0)
+    ys = [DAM_FOOT, 37.0, 45.0, 54.0, 64.0, 75.0, 87.0, DAM_LIP]
+    dam_face(e, xs, ys)
+    dam_drain_adits(e, st)
+    dam_claim(e, d1)
+    dam_cornice(e, xs)
+    dam_posts(e, st, 16.0)
+
+    # The collider is the same wall: its face, the ledge on top, its back, foot and two ends.
+    cx = dam_columns((), 10.0)
+    cy = [30.5] + ys[1:-1] + [DAM_PLATEAU]
+    back = -30.0
+    for xa, xb in zip(cx, cx[1:]):
+        for y0, y1 in zip(cy, cy[1:]):
+            colm.poly([on_face(xa, y0), on_face(xb, y0), on_face(xb, y1), on_face(xa, y1)], col("concrete"), up=(0.0, 0.0, 1.0))
+        colm.poly([on_face(xa, DAM_PLATEAU), on_face(xb, DAM_PLATEAU), (xb, DAM_PLATEAU, back), (xa, DAM_PLATEAU, back)],
+                  col("concrete"), up=UP)
+        colm.poly([(xa, 30.5, back), (xa, DAM_PLATEAU, back), (xb, DAM_PLATEAU, back), (xb, 30.5, back)], col("concrete"),
+                  up=(0.0, 0.0, -1.0))
+        colm.poly([on_face(xa, 30.5), on_face(xb, 30.5), (xb, 30.5, back), (xa, 30.5, back)], col("concrete"), up=(0.0, -1.0, 0.0))
+    for x, nx in ((-DAM_CANYON, -1.0), (DAM_CANYON, 1.0)):
+        for y0, y1 in zip(cy, cy[1:]):
+            colm.poly([(x, y0, back), on_face(x, y0), on_face(x, y1), (x, y1, back)], col("concrete"), up=(nx, 0.0, 0.0))
+    for y0, y1 in zip(ys, ys[1:]):
+        for x, nx in ((-DAM_CANYON, -1.0), (DAM_CANYON, 1.0)):
+            e.poly([(x, y0, fz - 2.5), on_face(x, y0), on_face(x, y1), (x, y1, fz - 2.5)], WHITE, up=(nx, 0.0, 0.0))
+
     for sx in (-1, 1):
-        lo_x, hi_x = sorted((sx * 164.0, sx * 172.0))
-        box(e, (lo_x, dam_ramp_y(fz + 3.0) - 0.6, fz - 1.0), (hi_x, 104.0, fz + 3.0), col("concrete"))
-        box(colm, (lo_x, dam_ramp_y(fz + 3.0) - 0.6, fz - 1.0), (hi_x, 104.0, fz + 3.0), col("concrete"))
-    for i in range(10):
-        x0, x1 = -DAM_CANYON + 40.0 * i, -DAM_CANYON + 40.0 * (i + 1)
-        e.poly([(x0, DAM_PLATEAU + 0.08, fz - 2.0), (x0, DAM_PLATEAU + 0.08, -44.0), (x1, DAM_PLATEAU + 0.08, -44.0),
-                (x1, DAM_PLATEAU + 0.08, fz - 2.0)], shade("concrete_dk", 1.05, (i, 9), 0.04), up=UP)
-    box(colm, (-DAM_CANYON, 30.5, -30.0), (DAM_CANYON, DAM_PLATEAU, fz), col("concrete"))
-    for sx in (-1, 1):
-        x = sx * DAM_CANYON
-        e.poly([(x, 29.9, fz), (x, DAM_PLATEAU, fz), (x, DAM_PLATEAU, fz - 2.5), (x, 29.9, fz - 2.5)],
-               lerp(col("concrete"), col("concrete_dk"), 0.45), inside=(0.0, 65.0, fz - 1.25))
-    n = 24
-    xs = [-DAM_CHORD + 2 * DAM_CHORD * k / n for k in range(n + 1)]
-    thick = 9.0
-    bands = 6
-    for k in range(n):
-        xa, xb = xs[k], xs[k + 1]
-        za, zb = dam_arch_z(xa), dam_arch_z(xb)
-        ctr = ((xa + xb) / 2, 110.0, (za + zb) / 2 - thick / 2)
-        for j in range(bands):
-            y0 = 99.0 + (DAM_CREST - 99.0) * j / bands
-            y1 = 99.0 + (DAM_CREST - 99.0) * (j + 1) / bands
-            e.poly([(xa, y0, za), (xb, y0, zb), (xb, y1, zb), (xa, y1, za)], dam_course(j, k), inside=ctr)
-        e.poly([(xa, 99.0, za - thick), (xa, DAM_CREST, za - thick), (xb, DAM_CREST, zb - thick), (xb, 99.0, zb - thick)],
-               col("concrete_dk"), inside=ctr)
-        e.poly([(xa, DAM_CREST, za), (xb, DAM_CREST, zb), (xb, DAM_CREST, zb - thick), (xa, DAM_CREST, za - thick)],
-               shade("concrete_lt", 1.0, (k, 33)), up=UP)
-        for dz in (0.0, -thick + 0.6):
-            beam(e, (xa, DAM_CREST + 0.6, za + dz - 0.3), (xb, DAM_CREST + 0.6, zb + dz - 0.3), 0.6, 1.2, col("concrete_lt"))
-        for ra, rb in zip(arch_pieces(xa, za, thick), arch_pieces(xb, zb, thick)):
-            colm.ring_solid(ra, rb, col("concrete"), caps=(k == 0, k == n - 1))
-    for sx in (-1, 1):
-        x = sx * DAM_CHORD
-        z = dam_arch_z(x)
-        e.poly([(x, 99.0, z), (x, DAM_CREST, z), (x, DAM_CREST, z - thick), (x, 99.0, z - thick)], col("concrete_dk"),
-               inside=(x - sx, 110.0, z - thick / 2))
+        dam_abutment(e, colm, sx)
+    for xa, xb in zip(xs, xs[1:]):
+        e.poly([on_face(xa, DAM_PLATEAU + 0.08, 0.0), (xa, DAM_PLATEAU + 0.08, -44.0), (xb, DAM_PLATEAU + 0.08, -44.0),
+                on_face(xb, DAM_PLATEAU + 0.08, 0.0)], WHITE, up=UP)
+    for x, sill, width in DAM_OUTLETS:
+        dam_outlet(e, st, colm, x, sill, width)
+    x = -DAM_CANYON + 8.0
+    while x < DAM_CANYON - 4.0:
+        if abs(x) > 30.0:
+            tube(st, on_face(x, DAM_SCUPPER_Y, -0.2), on_face(x, DAM_SCUPPER_Y - 0.25, 0.75), 0.24, 6, col("iron"))
+            face_block(d1, x - 0.6, x + 0.6, DAM_SCUPPER_Y + 0.25, DAM_SCUPPER_Y + 0.55, -0.1, 0.35, WHITE)
+        x += DAM_SCUPPER_PITCH
+
+    dam_crest(e, st, colm)
     for sx in (-1, 1):
         x0, x1 = sorted((sx * DAM_TOWER[0], sx * DAM_TOWER[1]))
-        for j in range(8):
-            y0, y1 = DAM_PLATEAU + 4.875 * j, DAM_PLATEAU + 4.875 * (j + 1)
-            c = dam_course(j, 40 + sx)
-            box(e, (x0, y0, DAM_TOWER_Z[0]), (x1, y1, DAM_TOWER_Z[1]), c)
-        box(e, (x0 - 0.6, 139.0, DAM_TOWER_Z[0] - 0.6), (x1 + 0.6, 139.6, DAM_TOWER_Z[1] + 0.6), col("concrete_lt"))
-        box(st, (x0 + 1.5, 139.6, DAM_TOWER_Z[0] + 1.5), (x1 - 1.5, DAM_TOP - 0.01, DAM_TOWER_Z[1] - 1.5), col("copper_dk"))
-        box(colm, (x0, DAM_PLATEAU, DAM_TOWER_Z[0]), (x1, DAM_TOP, DAM_TOWER_Z[1]), col("concrete"))
+        cx_t, cz_t = (x0 + x1) / 2, (DAM_TOWER_Z[0] + DAM_TOWER_Z[1]) / 2
+        dam_tower(e, st, cx_t, cz_t, 6.0, DAM_PLATEAU, DAM_TOP)
+        colm.ring_solid(octagon(cx_t, cz_t, 6.0, 1.9, DAM_PLATEAU), octagon(cx_t, cz_t, 6.0, 1.9, DAM_TOP), col("concrete"))
         for xc in (x0 + 2.0, x1 - 2.0):
             beam(st, (xc, 92.0, fz + 0.2), (xc, DAM_PLATEAU, DAM_TOWER_Z[1]), 0.8, 0.8, col("iron"))
         xm = sx * 18.0
@@ -740,7 +761,11 @@ def build_dam():
                 za, zb = DAM_TOWER_Z[0] + (z_arch - DAM_TOWER_Z[0]) * k / steps, DAM_TOWER_Z[0] + (z_arch - DAM_TOWER_Z[0]) * (k + 1) / steps
                 ya, yb = (119.0, DAM_CREST + 1.2) if k % 2 == 0 else (DAM_CREST + 1.2, 119.0)
                 beam(st, (xm + dx, ya, za), (xm + dx, yb, zb), 0.25, 0.25, col("iron_hi"), caps=False)
-        box(e, (xm - 2.4, 118.6, z_arch + 0.5), (xm + 2.4, 119.0, DAM_TOWER_Z[0]), col("concrete_dk"))
+        box(e, (xm - 2.4, 118.6, z_arch + 0.5), (xm + 2.4, 119.0, DAM_TOWER_Z[0]), WHITE)
+        for k in range(1, 66, 2):
+            y = DAM_PLATEAU + 0.5 * k
+            beam(d2, (sx * (DAM_TOWER[0] - 0.1), y, -21.4), (sx * (DAM_TOWER[0] - 0.1), y, -20.6), 0.07, 0.07, col("iron"), caps=False)
+    dam_far_towers(e, st)
     gz = -20.0
     for dy in (138.0, DAM_TOP - 0.25):
         for dz in (-1.5, 1.5):
@@ -754,14 +779,14 @@ def build_dam():
     box(colm, (-DAM_TOWER[0], 137.75, gz - 1.75), (DAM_TOWER[0], DAM_TOP, gz + 1.75), col("iron"))
     hy, hz = DAM_HINGE
     for x in (-12.4, 0.0, 12.4):
-        beam(e, (x, hy, fz), (x, hy, hz - 0.8), 1.2, 2.0, col("concrete_dk"))
+        beam(e, (x, hy, fz), (x, hy, hz - 0.8), 1.2, 2.0, WHITE)
     ax, ay, az = DAM_ANCHOR
     r0, r1, dep = DAM_HALO
     segs = 24
     for k in range(segs):
         a0, a1 = TAU * k / segs, TAU * (k + 1) / segs
         ring = lambda r, a, z: (ax + r * math.sin(a), ay + r * math.cos(a), z)
-        c = shade("concrete_lt", 1.0, (k, 71), 0.06)
+        c = WHITE
         q = lambda r, z: [ring(r, a0, z), ring(r, a1, z)]
         for (ra, za), (rb, zb) in (((r1, az - dep / 2), (r1, az + dep / 2)), ((r0, az + dep / 2), (r0, az - dep / 2)),
                                    ((r0, az + dep / 2), (r1, az + dep / 2)), ((r1, az - dep / 2), (r0, az - dep / 2))):
@@ -790,119 +815,99 @@ def build_dam():
             beam(st, a, b, 0.35, 0.35, col("iron_hi"), caps=False)
             if k % 2:
                 beam(st, vlerp(roots[0], tip, k / lace), vlerp(roots[1], tip, k / lace), 0.35, 0.35, col("iron_hi"), caps=False)
-        box(e, (sx * 22.0 - 2.0, 49.0, fz), (sx * 22.0 + 2.0, 79.0, fz + 1.0), col("concrete_dk"))
+    for sx in (-1, 1):
+        box(e, (sx * 22.0 - 2.0, 49.0, fz), (sx * 22.0 + 2.0, 79.0, fz + 1.0), WHITE)
     for y in (52.0, 76.0):
         beam(st, (-22.0, y, fz + 0.3), (22.0, y, fz + 0.3), 0.7, 0.7, col("iron"))
     box(st, (tip[0] - 1.6, tip[1] - 1.6, tip[2] - 1.6), (tip[0] + 1.6, tip[1] + 1.6, tip[2] + 1.6), col("copper"))
     wheel(st, (0.0, tip[1] - 1.4, tip[2]), (1.0, 0.0, 0.0), 1.3, 0.25, 4, 12, col("iron"), col("copper_dk"))
-    gl = e
-    lip = DAM_HINGE[0] - DAM_GATE_R * math.sin(0.62)
-    for x0, x1 in ((-11.4, -0.6), (0.6, 11.4)):
-        steps = [(lip, fz + 0.18), (DAM_RAMP_TOP + 0.1, fz + 0.18)]
-        for k in range(1, 7):
-            z = fz + 0.2 + (5.0 - fz - 0.2) * k / 6
-            steps.append((dam_ramp_y(z) + 0.1, z))
-        for z in (12.0, 22.0):
-            steps.append((0.1, z))
-        for k in range(len(steps) - 1):
-            (ya, za), (yb, zb) = steps[k], steps[k + 1]
-            spread = 1.4 * max(0.0, (zb - 5.0) / 17.0)
-            spread_a = 1.4 * max(0.0, (za - 5.0) / 17.0)
-            ca = lerp(col("water"), col("mist"), min(1.0, k / 5))
-            cb = lerp(col("water"), col("mist"), min(1.0, (k + 1) / 5))
-            q = [(x0 - spread_a, ya, za), (x1 + spread_a, ya, za), (x1 + spread, yb, zb), (x0 - spread, yb, zb)]
-            face = sky.norm(sky.cross(vsub(q[1], q[0]), vsub(q[3], q[0])))
-            if face[1] < 0 or (abs(face[1]) < 1e-6 and face[2] < 0):
-                face = vscale(face, -1.0)
-            gl.poly(q, [ca, ca, cb, cb], up=face)
     gates = [dam_gate("gate_l", -11.6, -0.4), dam_gate("gate_r", 0.4, 11.6)]
 
+    # Mid and far hold the same outline: the swept wall, its overhang, the outlet houses, the crest and the towers.
     me, ms = mid["enamel"], mid["steel"]
-    dam_face_flat(me, fz, 5)
+    mx = dam_columns((0.0,), 14.0)
+    dam_face(me, mx, [DAM_FOOT, 45.0, 60.0, 75.0, 88.0, DAM_LIP])
+    half = dam_band()[0]
+    face_rect(me, -half, half, 85.4, 95.0, 0.025, col("oxide"), cuts=24)
+    dam_lettering(me, 0.05)
+    dam_apron(me, 8, 0.25)
+    face_strip(me, mx, 98.8, 100.25, -0.2, 1.7, WHITE)
+    for x, sill, width in DAM_OUTLETS:
+        face_block(me, x - width / 2 - 3.0, x + width / 2 + 3.0, sill + 9.0, sill + 11.6, -0.2, 3.4, WHITE)
+        for xa, xb in ((x - width / 2 - 2.4, x - width / 2), (x + width / 2, x + width / 2 + 2.4)):
+            face_block(me, xa, xb, sill - 2.0, sill + 9.0, -0.2, DAM_OUTLET_REACH, WHITE)
+        face_rect(me, x - width / 2, x + width / 2, sill, sill + 9.0, 0.2, col("varnish"))
+    n = 16
+    xs_c = [-DAM_CHORD + 2 * DAM_CHORD * k / n for k in range(n + 1)]
+    thick = 9.0
     for k in range(n):
-        xa, xb = xs[k], xs[k + 1]
+        xa, xb = xs_c[k], xs_c[k + 1]
         za, zb = dam_arch_z(xa), dam_arch_z(xb)
         ctr = ((xa + xb) / 2, 110.0, (za + zb) / 2 - thick / 2)
-        me.poly([(xa, 99.0, za), (xb, 99.0, zb), (xb, DAM_CREST + 1.2, zb), (xa, DAM_CREST + 1.2, za)], dam_course(k, 1), inside=ctr)
-        me.poly([(xa, DAM_CREST + 1.2, za), (xb, DAM_CREST + 1.2, zb), (xb, DAM_CREST + 1.2, zb - thick), (xa, DAM_CREST + 1.2, za - thick)],
-                col("concrete_lt"), up=UP)
-        me.poly([(xa, 99.0, za - thick), (xa, DAM_CREST + 1.2, za - thick), (xb, DAM_CREST + 1.2, zb - thick), (xb, 99.0, zb - thick)],
-                col("concrete_dk"), inside=ctr)
+        for s, top in ((me, DAM_CREST + 1.2),):
+            s.poly([(xa, 99.0, za), (xb, 99.0, zb), (xb, top, zb), (xa, top, za)], WHITE, inside=ctr)
+            s.poly([(xa, top, za), (xb, top, zb), (xb, top, zb - thick), (xa, top, za - thick)], WHITE, up=UP)
     for sx in (-1, 1):
-        x0, x1 = sorted((sx * DAM_TOWER[0], sx * DAM_TOWER[1]))
-        box(me, (x0, DAM_PLATEAU, DAM_TOWER_Z[0]), (x1, 139.6, DAM_TOWER_Z[1]), col("concrete"))
-        box(ms, (x0 + 1.5, 139.6, DAM_TOWER_Z[0] + 1.5), (x1 - 1.5, DAM_TOP - 0.01, DAM_TOWER_Z[1] - 1.5), col("copper_dk"))
+        cx_t, cz_t = sx * 18.0, (DAM_TOWER_Z[0] + DAM_TOWER_Z[1]) / 2
+        for s in (me, far["enamel"]):
+            s.ring_solid(octagon(cx_t, cz_t, 6.0, 1.9, DAM_PLATEAU), octagon(cx_t, cz_t, 6.0, 1.9, 138.0), WHITE)
+            s.ring_solid(octagon(sx * 70.0, -122.0, 9.0, 2.8, 92.0), octagon(sx * 70.0, -122.0, 8.4, 2.6, 162.0), WHITE)
+        # The belvedere under each cap: an overhanging deck and tall dark windows.
+        for x, z, half, deck in ((cx_t, cz_t, 6.0, 131.0), (sx * 70.0, -122.0, 8.6, 151.0)):
+            me.ring_solid(octagon(x, z, half + 0.5, 2.0, deck), octagon(x, z, half + 0.5, 2.0, deck + 1.0), WHITE)
+            for u in (-0.3, 0.3):
+                # The far pair taper, so their glass leans with the shaft.
+                face = lambda y: z + 0.02 + (half if half == 6.0 else 9.0 - 0.6 * (y - 92.0) / 70.0)
+                ya, yb = deck + 1.8, deck + 5.6
+                me.poly([(x + (u - 0.12) * half, ya, face(ya)), (x + (u + 0.12) * half, ya, face(ya)),
+                         (x + (u + 0.12) * half, yb, face(yb)), (x + (u - 0.12) * half, yb, face(yb))], col("varnish"),
+                        up=(0.0, 0.0, 1.0))
+        box(me, (sx * 70.0 - 2.2, 119.6, -114.0), (sx * 70.0 + 2.2, DAM_CREST + 1.2, dam_arch_z(sx * 70.0) - 9.0), WHITE)
+        for s in (ms, far["steel"]):
+            s.ring_solid(octagon(cx_t, cz_t, 4.6, 1.5, 138.0), octagon(cx_t, cz_t, 2.4, 0.8, DAM_TOP - 0.01), col("copper_dk"))
+            s.ring_solid(octagon(sx * 70.0, -122.0, 6.0, 1.8, 162.0), octagon(sx * 70.0, -122.0, 1.6, 0.5, 172.0), col("copper_dk"))
         box(ms, (sx * 18.0 - 2.4, 118.6, dam_arch_z(18.0)), (sx * 18.0 + 2.4, DAM_CREST + 1.2, DAM_TOWER_Z[0]), col("iron"))
-        lo_x, hi_x = sorted((sx * 164.0, sx * 172.0))
-        box(me, (lo_x, 26.0, fz - 1.0), (hi_x, 104.0, fz + 3.0), col("concrete"))
+        x = sx * 169.0
+        for s in (me, far["enamel"]):
+            s.ring_solid([(x - 5, 20.0, face_z(x, 30.0) - 1), (x + 5, 20.0, face_z(x, 30.0) - 1), (x + 5, 20.0, face_z(x, 30.0) + 3), (x - 5, 20.0, face_z(x, 30.0) + 3)],
+                         [(x - 5, 108.0, face_z(x, 100.0) - 1), (x + 5, 108.0, face_z(x, 100.0) - 1), (x + 5, 108.0, face_z(x, 100.0) + 3), (x - 5, 108.0, face_z(x, 100.0) + 3)], WHITE)
     box(ms, (-DAM_TOWER[0], 138.0, gz - 1.5), (DAM_TOWER[0], DAM_TOP, gz + 1.5), col("iron"))
-    box(me, (-DAM_CANYON, DAM_PLATEAU, fz - 2.0), (DAM_CANYON, DAM_PLATEAU + 0.3, fz + 0.3), col("concrete_lt"))
     for x0, x1 in ((-11.6, -0.4), (0.4, 11.6)):
         box(ms, (x0, 37.3, fz + 0.1), (x1, 50.7, fz + 1.4), col("iron_hi"))
+    ax, ay, az = DAM_ANCHOR
+    r0, r1, dep = DAM_HALO
     for k in range(16):
         a0, a1 = TAU * k / 16, TAU * (k + 1) / 16
         ring = lambda r, a: (ax + r * math.sin(a), ay + r * math.cos(a), az + dep / 2)
-        me.poly([ring(r0, a0), ring(r1, a0), ring(r1, a1), ring(r0, a1)], col("concrete_lt"), up=(0.0, 0.0, 1.0))
+        me.poly([ring(r0, a0), ring(r1, a0), ring(r1, a1), ring(r0, a1)], WHITE, up=(0.0, 0.0, 1.0))
     for sx in (-1, 1):
         beam(ms, (sx * 22.0, 76.0, fz + 0.3), DAM_JIB_TIP, 1.4, 1.4, col("iron"))
         beam(ms, (sx * 22.0, 52.0, fz + 0.3), DAM_JIB_TIP, 1.4, 1.4, col("iron"))
         tube(ms, (ax + sx * r1 * math.sin(0.5), ay + r1 * math.cos(0.5), az), (0.0, DAM_JIB_TIP[1], az), 0.4, 4, col("cable"))
-    for x0, x1 in ((-11.4, -0.6), (0.6, 11.4)):
-        mid["enamel"].poly([(x0, 37.3, fz + 0.18), (x1, 37.3, fz + 0.18), (x1, DAM_RAMP_TOP, fz + 0.18), (x0, DAM_RAMP_TOP, fz + 0.18)],
-                          col("water"), up=(0.0, 0.0, 1.0))
-        mid["enamel"].poly([(x0, DAM_RAMP_TOP + 0.1, fz + 0.2), (x1, DAM_RAMP_TOP + 0.1, fz + 0.2), (x1 + 1.4, 0.1, 22.0), (x0 - 1.4, 0.1, 22.0)],
-                          col("mist"), up=(0.0, 0.83, 0.55))
 
     fe = far["enamel"]
-    box(fe, (-DAM_CANYON, 29.9, fz - 1.0), (DAM_CANYON, DAM_PLATEAU + 0.3, fz), col("concrete"))
-    dam_face_flat(fe, fz + 0.15, 1)
-    for k in range(12):
-        xa, xb = -DAM_CHORD + 2 * DAM_CHORD * k / 12, -DAM_CHORD + 2 * DAM_CHORD * (k + 1) / 12
+    fx = dam_columns((0.0,), 35.0)
+    dam_apron(fe, 2, 0.6)
+    dam_face(fe, fx, [DAM_FOOT, 55.0, 80.0, DAM_LIP])
+    face_rect(fe, -half, half, 85.4, 95.0, 0.3, col("oxide"), cuts=10)
+    for x, sill, width in DAM_OUTLETS:
+        face_rect(fe, x - width / 2, x + width / 2, sill, sill + 9.0, 0.3, col("varnish"))
+    for k in range(10):
+        xa, xb = -DAM_CHORD + 2 * DAM_CHORD * k / 10, -DAM_CHORD + 2 * DAM_CHORD * (k + 1) / 10
         za, zb = dam_arch_z(xa), dam_arch_z(xb)
         ctr = ((xa + xb) / 2, 110.0, (za + zb) / 2 - thick / 2)
-        fe.poly([(xa, 99.0, za), (xb, 99.0, zb), (xb, DAM_CREST + 1.2, zb), (xa, DAM_CREST + 1.2, za)], col("concrete_lt"), inside=ctr)
+        fe.poly([(xa, 99.0, za), (xb, 99.0, zb), (xb, DAM_CREST + 1.2, zb), (xa, DAM_CREST + 1.2, za)], WHITE, inside=ctr)
         fe.poly([(xa, DAM_CREST + 1.2, za), (xb, DAM_CREST + 1.2, zb), (xb, DAM_CREST + 1.2, zb - thick), (xa, DAM_CREST + 1.2, za - thick)],
-                col("concrete_lt"), up=UP)
-    for sx in (-1, 1):
-        x0, x1 = sorted((sx * DAM_TOWER[0], sx * DAM_TOWER[1]))
-        box(fe, (x0, DAM_PLATEAU, DAM_TOWER_Z[0]), (x1, DAM_TOP, DAM_TOWER_Z[1]), col("concrete"))
+                WHITE, up=UP)
     box(far["steel"], (-DAM_TOWER[0], 138.0, gz - 1.5), (DAM_TOWER[0], DAM_TOP, gz + 1.5), col("iron"))
     for sx in (-1, 1):
         beam(far["steel"], (sx * 22.0, 76.0, fz + 0.3), DAM_JIB_TIP, 2.0, 2.0, col("iron"))
         beam(far["steel"], (sx * 22.0, 52.0, fz + 0.3), DAM_JIB_TIP, 2.0, 2.0, col("iron"))
-    for x0, x1 in ((-11.4, -0.6), (0.6, 11.4)):
-        fe.poly([(x0, 37.3, fz + 0.18), (x1, 37.3, fz + 0.18), (x1, DAM_RAMP_TOP, fz + 0.18), (x0, DAM_RAMP_TOP, fz + 0.18)],
-                col("mist"), up=(0.0, 0.0, 1.0))
     for k in range(8):
         a0, a1 = TAU * k / 8, TAU * (k + 1) / 8
         ring = lambda r, a: (ax + r * math.sin(a), ay + r * math.cos(a), az + dep / 2)
-        fe.poly([ring(r0, a0), ring(r1, a0), ring(r1, a1), ring(r0, a1)], col("concrete_lt"), up=(0.0, 0.0, 1.0))
+        fe.poly([ring(r0, a0), ring(r1, a0), ring(r1, a1), ring(r0, a1)], WHITE, up=(0.0, 0.0, 1.0))
 
-    lines = [(x0, x1) for x0, x1, _ in dam_spans()]
-    for j in range(1, rows):
-        y = 29.9 + (DAM_PLATEAU + 0.3 - 29.9) * j / rows
-        for x0, x1 in lines:
-            z = depth((x0 + x1) / 2, y) + 0.03
-            card(d1, [(x0, y - 0.12, z), (x1, y - 0.12, z), (x1, y + 0.12, z), (x0, y + 0.12, z)],
-                 col("joint"), (0.0, 0.0, 1.0))
-    for sx in (-1, 1):
-        x = sx * (DAM_TOWER[1] + 0.35)
-        for side in (-0.4, 0.4):
-            beam(d1, (x, DAM_PLATEAU, -21.0 + side), (x, 139.0, -21.0 + side), 0.08, 0.08, col("iron"), caps=False)
-        for k in range(0, 78, 2):
-            beam(d1, (x, DAM_PLATEAU + 0.5 * k + 0.4, -21.4), (x, DAM_PLATEAU + 0.5 * k + 0.4, -20.6), 0.05, 0.05, col("iron"), caps=False)
-        for j in range(5):
-            y = 106.0 + 6.5 * j
-            card(d1, [(sx * DAM_TOWER[0] - sx * 0.02, y, -24.0), (sx * DAM_TOWER[0] - sx * 0.02, y, -18.0),
-                      (sx * DAM_TOWER[0] - sx * 0.02, y + 3.0, -18.0), (sx * DAM_TOWER[0] - sx * 0.02, y + 3.0, -24.0)],
-                 col("stain"), (-sx, 0.0, 0.0))
-    for i in range(1, 25):
-        x = -DAM_CANYON + 16.0 * i
-        if any(abs(x - r) < DAM_RIB_W / 2 + 0.2 for r in DAM_RIBS):
-            continue
-        for ya, yb in ((29.95, BAY_FOOT), (BAY_FOOT, BAY_SILL), (BAY_SILL, BAY_TOP), (BAY_TOP, DAM_PLATEAU)):
-            za, zb = depth(x, ya + 1e-6) + 0.04, depth(x, yb - 1e-6) + 0.04
-            card(d2, [(x - 0.08, ya, za), (x + 0.08, ya, za), (x + 0.08, yb, zb), (x - 0.08, yb, zb)], col("joint"), (0.0, 0.0, 1.0))
     empties = {
         "sight_top": (0.0, DAM_TOP, gz), "beam_root": DAM_ANCHOR, "warden_anchor": DAM_ANCHOR,
         "hp_0": (ax, ay + 1.6, az), "hp_1": (ax + 10.0, ay, az), "hp_2": (ax - 10.0, ay, az),
@@ -910,7 +915,8 @@ def build_dam():
     }
     nodes = [(g, (sx * 6.0, hy, hz)) for g, sx in zip(gates, (-1, 1))]
     return {"base": base, "exempt": exempt, "col": colm, "nodes": nodes, "empties": empties, "mid": mid, "far": far,
-            "shells": (d1, d2), "shell_slot": "enamel", "clear": CLEAR}
+            "shells": (d1, d2), "shell_slot": "enamel", "clear": CLEAR,
+            "soft": {"bevel": 0.0}}  # poured concrete keeps its arrises
 
 
 FLUME_DRUM = (230.0, 480.0)
@@ -2439,9 +2445,10 @@ def export_glb(path, nodes, empties, soft=False):
     root = common.empty(Path(path).stem + "_root")
     drawn_nodes = [n for n in nodes if soft and n[1] and all(slot is not None for _, slot in n[1])]
     o = soft_options(drawn_nodes) if drawn_nodes else None
+    base_options = dict(o, **soft) if o is not None and isinstance(soft, dict) else o  # the named node alone
     for name, parts, origin in nodes:
         if soft and parts and all(slot is not None for _, slot in parts):
-            make_mesh(name, parts, root, origin, soft=o)
+            make_mesh(name, parts, root, origin, soft=base_options if name == Path(path).stem else o)
     if o is not None:
         bpy.context.view_layer.update()
         polish.bake(root, o)
@@ -2474,10 +2481,10 @@ def build(rid, out_dir, count_only=False):
         nodes.append((view.name, view.surfs(), origin))
     nodes.append((rid + "-col-col", [(spec["col"], None)], (0.0, 0.0, 0.0)))
     glb = {}
-    glb[rid] = export_glb(out / (rid + ".glb"), nodes, spec["empties"], soft=True)
+    glb[rid] = export_glb(out / (rid + ".glb"), nodes, spec["empties"], soft=spec.get("soft", True))
     for k, sh in enumerate(spec["shells"], start=1):
         name = "%s_detail%d" % (rid, k)
-        glb[name] = export_glb(out / (name + ".glb"), [(name, [(sh, spec["shell_slot"])], (0.0, 0.0, 0.0))], {}, soft=True)
+        glb[name] = export_glb(out / (name + ".glb"), [(name, [(sh, spec["shell_slot"])], (0.0, 0.0, 0.0))], {}, soft=spec.get("soft", True))
     for view_name in ("mid", "far"):
         name = "%s_%s" % (rid, view_name)
         glb[name] = export_glb(out / (name + ".glb"), [(name, spec[view_name].surfs(), (0.0, 0.0, 0.0))], {})
