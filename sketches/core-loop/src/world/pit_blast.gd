@@ -5,8 +5,9 @@ extends Node3D
 ## hidden inside the block, so no solid ever rises. The block's top is a row of strips across the slope.
 ## The front one drops first, and each tilts down and away from a ball riding on it until it has sunk
 ## through the slope, which then carries the ball. Nothing here writes the ball's velocity. Every pose is
-## a function of the time since the crank was turned, so a blast is the same at any physics rate.
+## a function of the time since the siren was last wound up, so a blast is the same at any physics rate.
 
+const Augments := preload("res://src/movement/augments.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 
 const BALL_R := 1.0
@@ -26,12 +27,28 @@ const RUN_HARM := 12.0
 const RUN_PUSH := 55.0
 const CRUSH_HARM := 240.0
 const CRANK_SIZE := Vector3(1.4, 1.8, 1.4)
+const CRANK_MID := Vector3(0.0, 1.0, 0.0)
+## How near the ball's middle has to pass to turn the crank, and how far off it has to go before it can again.
+const CRANK_REACH_M := 1.9
+const CRANK_CLEAR_M := 3.5
+const CRANK_MPS := 3.0
+## A ball that moves further than this in one tick was placed there and did not roll past.
+const CRANK_JUMP_M := 20.0
+const CRANK_BITE_M := 1.2
+## How many times a running siren can be wound back to its full length.
+const WINDS := 2
+## Rows of lamps on stakes along the block's front edge, the lowest and foremost first.
+const LAMP_ROWS := 3
+const LAMP_GAP_M := 6.0
+const LAMP_BACK_M := Vector2(1.0, 0.75)
+const LAMP_UP_M := Vector2(1.2, 1.2)
 const STONES := 260
 const HOLE_GAP_M := 5.0
 
 enum Phase { WHOLE, SIREN, FIRING, SLIDING, DOWN }
 
-## What the sound and picture hang on: "crank", "siren", "shot" (once per row), "slide", "rest".
+## What the sound and picture hang on: "crank", "siren", "wound" (the siren starts over), "shot" (once
+## per row), "slide", "rest".
 signal moment(blast_id: String, what: String, at: Vector3)
 
 ## How the top comes down: how many strips, how long one falls, how much later the one behind it goes.
@@ -60,6 +77,15 @@ class Strip extends RefCounted:
 		return drop * u + ahead * tan(tilt * u)
 
 
+# The hook bites the crank. The ball never touches this body.
+class CrankBite extends StaticBody3D:
+	func anchor_velocity() -> Vector3:
+		return Vector3.ZERO
+
+	func anchor_point(_point: Vector3, _from = null) -> Vector3:
+		return global_position
+
+
 class Face extends RefCounted:
 	var id := ""
 	var origin := Vector3.ZERO
@@ -70,8 +96,11 @@ class Face extends RefCounted:
 	var lidded := false
 	var t := 0.0
 	var shots := 0
-	var crank_id := ""
 	var post := Vector3.ZERO
+	var bite: CrankBite
+	var touching := false
+	var wound := 0
+	var lamp_rows: Array[Node3D] = []
 	var strips: Array[Strip] = []
 	var walls: Array[StaticBody3D] = []
 	var skins: Array[Node3D] = []
@@ -103,14 +132,17 @@ class Face extends RefCounted:
 var _ctx := {}
 var _faces: Array[Face] = []
 var _done := {}
+var _ball_was := Vector3.INF
 
 
-## ctx: height, lid, player, pieces and, when present, combat harm, sfx, seed and draw.
+## ctx: height, lid, player and, when present, events (the hook turns the crank), hurt, seed and draw.
 ## `done` keeps the ids of the faces already down in this stage and is written to.
 func build(blast_rows: Array, ctx: Dictionary, done: Dictionary) -> void:
 	teardown()
 	_ctx = ctx
 	_done = done
+	if _ctx.get("events") != null:
+		_ctx.events.harpoon_bit.connect(_on_hook)
 	for row: Dictionary in blast_rows:
 		var f := _make(row)
 		_faces.append(f)
@@ -119,6 +151,9 @@ func build(blast_rows: Array, ctx: Dictionary, done: Dictionary) -> void:
 
 
 func teardown() -> void:
+	if _ctx.get("events") != null and _ctx.events.harpoon_bit.is_connected(_on_hook):
+		_ctx.events.harpoon_bit.disconnect(_on_hook)
+	_ball_was = Vector3.INF
 	for f in _faces:
 		_lid(f, false)
 	_faces.clear()
@@ -128,6 +163,10 @@ func teardown() -> void:
 
 
 func step(delta: float) -> void:
+	var ball := _ball()
+	for f in _faces:
+		_touch_crank(f, ball)
+	_ball_was = ball
 	for f in _faces:
 		if f.phase == Phase.WHOLE or f.phase == Phase.DOWN:
 			continue
@@ -145,6 +184,41 @@ func crank(id: String) -> bool:
 	moment.emit(id, "crank", f.post)
 	moment.emit(id, "siren", f.post)
 	return true
+
+
+## Winds a running siren back to its full length. False before the crank is turned, from the first shot on,
+## and once it has been wound WINDS times.
+func wind(id: String) -> bool:
+	var f := _face(id)
+	if f == null or f.phase != Phase.SIREN or f.wound >= WINDS:
+		return false
+	f.wound += 1
+	f.t = 0.0
+	moment.emit(id, "wound", f.post)
+	return true
+
+
+## How often the siren has been wound back.
+func winds_of(id: String) -> int:
+	var f := _face(id)
+	return f.wound if f != null else 0
+
+
+## How many lamp rows are lit: one for the first hit on the crank and one more for each wind.
+func lamps_lit(id: String) -> int:
+	var f := _face(id)
+	return 1 + f.wound if f != null and f.phase != Phase.WHOLE and f.phase != Phase.DOWN else 0
+
+
+## The empty node of lamp row `k`, which rides down with the block's front edge. Its "places" are the
+## stake heads, local to it.
+func lamp_row(id: String, k: int) -> Node3D:
+	return _face(id).lamp_rows[k]
+
+
+## The foot of the crank.
+func post_of(id: String) -> Vector3:
+	return _face(id).post
 
 
 func phase_of(id: String) -> int:
@@ -205,14 +279,12 @@ func _make(row: Dictionary) -> Face:
 	_lid(f, true)
 	var post := Vector3(row.post[0], 0.0, row.post[1])
 	f.post = post + Vector3.UP * _height(post)
-	f.crank_id = "blast_%s_crank" % f.id
+	_place_lamps(f)
 	if bool(_ctx.get("draw", true)):
 		_draw_block(f)
 		_draw_post(f)
 	if not _done.has(f.id):
-		_ctx.pieces.add_piece({"id": f.crank_id, "tier": 1, "at": f.post + Vector3.UP * CRANK_SIZE.y * 0.5,
-			"size": CRANK_SIZE, "yaw_deg": float(row.yaw_deg), "hp": 1.0, "scrap_reward": 0, "family": "timber",
-			"on_break": func(_piece: String, _at: Vector3) -> void: crank(f.id)})
+		_make_bite(f)
 	return f
 
 
@@ -237,6 +309,37 @@ func _make_strips(f: Face) -> void:
 		add_child(strip.body)
 		strip.body.transform = Transform3D(f.basis, f.world(Vector3(0.0, 0.0, strip.z)))
 		f.strips.append(strip)
+
+
+func _place_lamps(f: Face) -> void:
+	var front: Strip = f.strips[-1]
+	var many := int((f.size.z - 2.0) / LAMP_GAP_M) + 1
+	for k in LAMP_ROWS:
+		var row := Node3D.new()
+		row.name = "BlastLamps_%s_%d" % [f.id, k]
+		var places := PackedVector3Array()
+		for i in many:
+			places.append(Vector3((i - (many - 1) * 0.5) * LAMP_GAP_M, 0.0, 0.0))
+		row.set_meta("places", places)
+		front.body.add_child(row)
+		row.position = Vector3(0.0, LAMP_UP_M.x + LAMP_UP_M.y * k, front.deep - LAMP_BACK_M.x - LAMP_BACK_M.y * k)
+		f.lamp_rows.append(row)
+
+
+func _make_bite(f: Face) -> void:
+	f.bite = CrankBite.new()
+	f.bite.name = "Blast_%s_crank" % f.id
+	f.bite.collision_layer = Augments.GRAPPLE_HANDLE_MASK
+	f.bite.collision_mask = 0
+	f.bite.add_to_group(Augments.ANCHOR_GROUP)
+	f.bite.add_to_group(Augments.WORLD_ANCHOR_GROUP)
+	var ball := SphereShape3D.new()
+	ball.radius = CRANK_BITE_M
+	var holder := CollisionShape3D.new()
+	holder.shape = ball
+	f.bite.add_child(holder)
+	add_child(f.bite)
+	f.bite.position = f.post + CRANK_MID
 
 
 # How far the baked slope lies under the block's top.
@@ -265,6 +368,33 @@ static func _shape(size: Vector3, at: Vector3) -> CollisionShape3D:
 	holder.shape = box
 	holder.position = at
 	return holder
+
+
+# --- the crank ---
+
+# The ball rolls through the crank and turns it: nothing solid stands there, so it costs no speed.
+func _touch_crank(f: Face, ball: Vector3) -> void:
+	var crank_at := f.post + CRANK_MID
+	if f.touching:
+		f.touching = ball.distance_to(crank_at) < CRANK_CLEAR_M
+		return
+	var from := _ball_was if _ball_was.is_finite() and _ball_was.distance_to(ball) < CRANK_JUMP_M else ball
+	var nearest := Geometry3D.get_closest_point_to_segment(crank_at, from, ball)
+	if nearest.distance_to(crank_at) > CRANK_REACH_M or _ctx.player.state.velocity.length() < CRANK_MPS:
+		return
+	f.touching = true
+	_hit_crank(f)
+
+
+func _on_hook(body: Node3D, _at: Vector3) -> void:
+	for f in _faces:
+		if f.bite != null and body == f.bite:
+			_hit_crank(f)
+
+
+func _hit_crank(f: Face) -> void:
+	if not crank(f.id):
+		wind(f.id)
 
 
 # --- going ---
@@ -449,6 +579,7 @@ func _draw_post(f: Face) -> void:
 	var post := Node3D.new()
 	add_child(post)
 	post.transform = Transform3D(f.basis, f.post)
+	_box(CRANK_SIZE, Color(0.62, 0.5, 0.3), post, Vector3(0.0, CRANK_SIZE.y * 0.5, 0.0))
 	_box(Vector3(0.25, 7.0, 0.25), Color(0.35, 0.27, 0.2), post, Vector3(1.6, 3.5, 0.0))
 	_box(Vector3(1.8, 1.1, 0.06), Color(0.75, 0.12, 0.1), post, Vector3(2.5, 6.3, 0.0))
 	_box(Vector3(1.2, 0.8, 0.8), Color(0.45, 0.34, 0.24), post, Vector3(3.2, 0.4, 0.0))

@@ -26,7 +26,7 @@ const RIDES := [
 
 # Whoever stays: name, x across, z forward, y above the block's top, speed, way (x across, z forward)
 const STAYS := [
-	["at the crank", 38.0, 14.0, 0.0, 0.0, Vector3(0, 0, 1)], ["middle of the block", 0.0, 28.0, 0.0, 0.0, Vector3(0, 0, 1)],
+	["at the crank", 0.0, 0.0, 0.0, 0.0, Vector3(0, 0, 1)], ["middle of the block", 0.0, 28.0, 0.0, 0.0, Vector3(0, 0, 1)],
 	["front edge", 0.0, 55.0, 0.0, 0.0, Vector3(0, 0, 1)], ["foot of the face", 0.0, 59.0, -20.0, 0.0, Vector3(0, 0, 1)],
 	["foot, by the corner", 28.0, 59.0, -20.0, 0.0, Vector3(0, 0, 1)],
 	["across at 15", 15.0, 28.0, 0.0, 15.0, Vector3(-1, 0, 0)], ["across at 30", 30.0, 28.0, 0.0, 30.0, Vector3(-1, 0, 0)],
@@ -171,7 +171,8 @@ func _stay(stay: Array, heft: float) -> void:
 	var zero := blasts.world_of(FACE, Vector3.ZERO)
 	var way := blasts.world_of(FACE, stay[5]) - zero
 	# Rolling across, the ball is over the given place when the rock starts to move.
-	var from := blasts.world_of(FACE, Vector3(stay[1], stay[3], stay[2])) - way * float(stay[4]) * (LEAD_S + PitBlast.SLIDE_AT_S) * 0.5
+	var spot := blasts.local_of(FACE, blasts.post_of(FACE)) if stay[0] == "at the crank" else Vector3(stay[1], 0.0, stay[2])
+	var from := blasts.world_of(FACE, Vector3(spot.x, stay[3], spot.z)) - way * float(stay[4]) * (LEAD_S + PitBlast.SLIDE_AT_S) * 0.5
 	from.y = zero.y + float(stay[3]) + 1.05
 	player.reset_to(from, way * float(stay[4]))
 	var hz := float(Engine.physics_ticks_per_second)

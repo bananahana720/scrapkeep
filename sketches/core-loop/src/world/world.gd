@@ -715,8 +715,8 @@ func _host_blasts(map) -> void:
 	blasts.build(rows, {
 		"height": Callable(terrain, "height"),
 		"lid": Callable(terrain, "set_lid"),
-		"pieces": _ensure_destructibles(map),
 		"player": ctx.player,
+		"events": ctx.events,
 		"seed": _stage_seed,
 		"draw": ParkTerrain.draw_regions,
 		"hurt": func(amount: float, source: String) -> void:
