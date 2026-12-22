@@ -5,8 +5,11 @@ extends Node3D
 ##   box      Rect2 of the sheet, which may reach into its banks
 ##   strings  {way, high, sag, span, every}: a line over the water, metres up, metres it sags, metres from hook to hook
 ##            and from lamp to lamp
+##   posts    places of mooring posts with a low lamp and stones round the foot. Each stands on the waterline, on the
+##            way from the middle of the lake through its place
 
 const WATER := preload("res://src/presentation/still_lake_water.gdshader")
+const SHORE := preload("res://src/presentation/still_lake_shore.gdshader")
 const LAMP := preload("res://src/presentation/still_lake_lamp.gdshader")
 const UNDER := preload("res://src/presentation/still_lake_under.gdshader")
 
@@ -21,12 +24,18 @@ const WAKE_SECONDS := 4.0
 const SPLASH_MPS := 5.0
 const STRIDE_M := 1.3
 const REST_MPS := 0.4
+const LAMP_SIZES := [0.7, 1.1, 1.8]
+const POST_LAMP_M := 1.15
 const BLOW_AHEAD_M := 14.0
-# Metres a second, metres between crests, seconds to die away, seconds the water shivers behind the front.
-const RING_STEP := Vector4(2.4, 0.75, 1.1, 0.0)
-const RING_LANDING := Vector4(6.5, 1.7, 1.3, 0.35)
-const RING_FIRST := Vector4(46.0, 7.5, 3.0, 0.7)
-const RING_SECOND := Vector4(58.0, 3.6, 2.4, 0.95)
+# Metres a second, metres the swell is long, seconds to die away, how far it swings the lamps above (0 to 1).
+const RING_STEP := Vector4(2.4, 0.9, 1.1, 0.0)
+const RING_LANDING := Vector4(6.5, 2.6, 1.3, 0.4)
+# The second blow is sharper and faster: it catches the first one some 65 m out.
+const RING_FIRST := Vector4(36.0, 15.0, 3.0, 1.0)
+const RING_SECOND := Vector4(58.0, 9.0, 2.6, 1.0)
+
+## Where the low lamps on the shore hang. The cave's own pool of real lights lights the ground there.
+var shore_lamps: Array[Vector3] = []
 
 var _row: Dictionary
 var _height: Callable
@@ -265,14 +274,17 @@ func _hang_lamps() -> void:
 				var u := k / 10.0
 				span.append(hang[i - 1].lerp(hang[i], u) + Vector3.DOWN * sag * 4.0 * u * (1.0 - u))
 			_rope(ropes, span)
-			var many := maxi(1, roundi(hang[i - 1].distance_to(hang[i]) / float(string["every"])))
-			for k in many:
-				var u := (k + 0.5 + rng.randf_range(-0.3, 0.3)) / many
+			var far := hang[i - 1].distance_to(hang[i])
+			var along := float(string["every"]) * rng.randf_range(0.2, 0.9)
+			while along < far - 0.4:
+				var u := along / far
+				along += float(string["every"]) * (rng.randf_range(0.35, 0.7) if rng.randf() < 0.4 else rng.randf_range(0.9, 2.1))
 				var at := hang[i - 1].lerp(hang[i], u) + Vector3.DOWN * sag * 4.0 * u * (1.0 - u)
-				var size := rng.randf_range(0.8, 1.25)
+				var size: float = LAMP_SIZES[mini(rng.randi() % 6, 4) / 2]
 				hooks.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), at))
-				var dark := rng.randf() < 0.12
+				var dark := rng.randf() < 0.17
 				notes.append(Color(rng.randf(), 0.0 if dark else rng.randf_range(0.45, 1.0), rng.randf()))
+	_raise_posts(hooks, notes)
 	var cloth := StandardMaterial3D.new()
 	cloth.albedo_color = Color(0.05, 0.045, 0.04)
 	cloth.roughness = 1.0
@@ -325,6 +337,99 @@ func _lamps(many: MultiMesh, label: String, shader: Shader, seen_by: int) -> Mul
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(view)
 	return view
+
+
+# Every post is one leaning timber with an arm, its lamp hanging from the arm, and stones that catch the light.
+func _raise_posts(hooks: Array[Transform3D], notes: Array[Color]) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	var middle := _box.get_center()
+	for post: Vector2 in _row.get("posts", []):
+		var out := (post - middle).normalized()
+		var foot := _waterline(middle, out)
+		var base := Vector3(foot.x, _level - 0.3, foot.y)
+		var inward := Vector3(-out.x, 0.0, -out.y)
+		var side := inward.cross(Vector3.UP)
+		var top := base + Vector3.UP * rng.randf_range(2.3, 3.0) + side * rng.randf_range(-0.35, 0.35) + inward * rng.randf_range(-0.1, 0.3)
+		var arm := base.lerp(top, 0.82)
+		var tip := arm + inward * 0.75 + Vector3.UP * 0.1
+		var hook := Vector3(tip.x, minf(tip.y, _level + POST_LAMP_M + 0.6), tip.z)
+		st.set_custom(0, Color(hook.x, hook.y - 0.45, hook.z, 1.0))
+		st.set_color(Color(0.34, 0.25, 0.17))
+		_beam(st, base, top, 0.13)
+		_beam(st, arm, tip, 0.06)
+		_beam(st, base.lerp(top, 0.5), arm.lerp(tip, 0.7), 0.045)
+		for i in 6:
+			var turn := rng.randf_range(-1.3, 1.3)
+			var reach := rng.randf_range(0.7, 2.6)
+			var at := base + (side * sin(turn) - inward * cos(turn) * 0.7) * reach
+			at.y = _level - 0.05
+			st.set_color(Color(0.30, 0.27, 0.24) * rng.randf_range(0.75, 1.1))
+			_stone(st, at, rng.randf_range(0.3, 1.05), rng)
+		hooks.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * 1.5), hook))
+		notes.append(Color(rng.randf(), 0.95, rng.randf()))
+		shore_lamps.append(hook + Vector3.DOWN * 0.45 + inward * 0.2)
+	st.generate_normals()
+	var skin := ShaderMaterial.new()
+	skin.shader = SHORE
+	skin.set_shader_parameter("level", _level)
+	var shore := MeshInstance3D.new()
+	shore.name = "Shore"
+	shore.mesh = st.commit()
+	shore.material_override = skin
+	shore.layers = 1 | MIRROR_BIT
+	shore.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shore)
+
+
+# The last wet place on the way out from the middle.
+func _waterline(middle: Vector2, out: Vector2) -> Vector2:
+	var wet := middle
+	for i in 480:
+		var at := middle + out * i * 0.25
+		if not _box.has_point(at):
+			break
+		if float(_height.call(at)) < _level:
+			wet = at
+	return wet
+
+
+static func _beam(st: SurfaceTool, from: Vector3, to: Vector3, half: float) -> void:
+	var along := (to - from).normalized()
+	var side := along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT).normalized()
+	var over := side.cross(along)
+	var ring := [side + over, over - side, -side - over, side - over]
+	for k in 4:
+		var a: Vector3 = ring[k] * half
+		var b: Vector3 = ring[(k + 1) % 4] * half
+		for corner: Vector3 in [from + a, to + a, to + b, from + a, to + b, from + b]:
+			st.add_vertex(corner)
+	for corner: int in [0, 1, 2, 0, 2, 3]:
+		st.add_vertex(to + ring[corner] * half)
+
+
+# A boulder: a ball of 8 by 5 pushed in and out, wider than high, its foot in the water.
+static func _stone(st: SurfaceTool, at: Vector3, size: float, rng: RandomNumberGenerator) -> void:
+	const ROUND := 8
+	const HIGH := 5
+	var shape := Vector3(rng.randf_range(0.9, 1.4), rng.randf_range(0.5, 0.85), rng.randf_range(0.8, 1.2)) * size
+	var points: Array[PackedVector3Array] = []
+	for j in HIGH + 1:
+		var ring := PackedVector3Array()
+		var lift := PI * (float(j) / HIGH - 0.5)
+		var push := rng.randf_range(0.8, 1.15)
+		for k in ROUND:
+			var swell := push if j in [0, HIGH] else rng.randf_range(0.78, 1.18)
+			ring.append(at + Vector3(cos(lift) * cos(TAU * k / ROUND), sin(lift), cos(lift) * sin(TAU * k / ROUND)) * shape * swell)
+		points.append(ring)
+	for j in HIGH:
+		for k in ROUND:
+			var n := (k + 1) % ROUND
+			for corner: Vector3 in [points[j][k], points[j][n], points[j + 1][n], points[j][k], points[j + 1][n], points[j + 1][k]]:
+				st.add_vertex(corner)
 
 
 # Where a line is tied up, one hook every `span` metres along its way, none of them quite in line.

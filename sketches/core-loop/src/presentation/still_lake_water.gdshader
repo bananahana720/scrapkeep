@@ -14,6 +14,7 @@ uniform sampler2D lamp_map : repeat_disable, filter_linear_mipmap;
 // The place of that map: its corner and one over its size. And how high the lamps hang.
 uniform vec4 lamp_place;
 uniform float lamp_high = 8.6;
+uniform float roof_gain = 2.5;
 
 varying vec3 place;
 
@@ -55,7 +56,9 @@ void fragment() {
 		vec2 over = at + sky.xz / max(sky.y, 0.06) * lamp_high;
 		vec2 uv = (over - lamp_place.xy) * lamp_place.zw;
 		vec2 edge = step(vec2(0.0), uv) * step(uv, vec2(1.0));
-		seen += textureLod(lamp_map, uv, 0.6).rgb * moved * edge.x * edge.y;
+		// Sharp for the lamps, and very soft for the roof they light, so a swell shows as one unbroken line.
+		vec3 above = textureLod(lamp_map, uv, 0.6).rgb + textureLod(lamp_map, uv, 4.5).rgb * roof_gain;
+		seen += above * moved * edge.x * edge.y;
 	}
 
 	vec4 under = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(bed, SCREEN_UV, 0.0).r, 1.0);

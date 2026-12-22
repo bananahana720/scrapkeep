@@ -9,7 +9,7 @@ uniform vec4 way[48];
 uniform int way_count = 0;
 // x, z, when it began, how hard.
 uniform vec4 rings[12];
-// Metres a second, metres between crests, seconds to die away, seconds the water shivers behind the front.
+// Metres a second, metres the swell is long, seconds to die away, how far it swings the lamps above (0 to 1).
 uniform vec4 ring_kind[12];
 uniform int ring_count = 0;
 
@@ -37,6 +37,12 @@ vec2 lake_chop(vec2 at, float pixel) {
 float lake_train(float off, float width, float crest, float pixel) {
 	float k = 6.2832 / crest;
 	return exp(-off * off / (width * width)) * cos(k * off) * exp(-0.5 * k * k * pixel * pixel * 0.35);
+}
+
+// One smooth swell whose crest lies `off` metres away, still water before and behind it.
+float lake_swell(float off, float size, float pixel) {
+	float u = off / (size * 0.25);
+	return u * exp(0.5 - 0.5 * u * u) * size / (size + 2.0 * pixel);
 }
 
 // Slope of the surface at a place.
@@ -70,13 +76,12 @@ vec2 lake_stir(vec2 at, float pixel) {
 		float side = sqrt(nearest);
 		vec2 away = out_way / max(side, 0.05);
 		float fast = smoothstep(3.0, 16.0, speed);
-		float spread = mix(1.8, 5.2, smoothstep(4.0, 34.0, speed));
+		float spread = max(1.8, speed * 0.36);
 		float front = 0.7 + spread * age;
-		float left = pow(max(1.0 - age / WAKE_SECONDS, 0.0), 1.4);
-		slope += away * lake_train(side - front, 0.55 + 0.5 * age, 1.1 + 0.5 * age, pixel) * 0.42 * fast * left;
-		slope += away * lake_train(side - front * 0.62, 0.5 + 0.35 * age, 0.9 + 0.3 * age, pixel) * 0.24 * fast * left;
-		float inside = 1.0 - smoothstep(front * 0.8, front + 0.6, side);
-		rough += inside * fast * left * mix(0.55, 0.2, clamp(side / front, 0.0, 1.0));
+		float left = pow(max(1.0 - age / WAKE_SECONDS, 0.0), 2.0);
+		slope += away * lake_train(side - front, 0.6 + 0.9 * age, 1.5 + 1.6 * age, pixel) * 0.42 * fast * left;
+		// Only the narrow track of the ball itself stays rough, the water between it and the arms is smooth.
+		rough += (1.0 - smoothstep(0.7, 1.4 + 0.9 * age, side)) * fast * left * 0.45;
 	}
 
 	for (int i = 0; i < ring_count; i++) {
@@ -85,12 +90,8 @@ vec2 lake_stir(vec2 at, float pixel) {
 		vec2 off = at - ring.xy;
 		float far = max(length(off), 0.05);
 		float t = clock - ring.z;
-		float behind = t - far / kind.x;
 		float left = ring.w * exp(-t / kind.z) * smoothstep(0.0, 0.12, t);
-		slope += off / far * lake_train(far - kind.x * t, kind.y * 1.25, kind.y, pixel) * left;
-		if (kind.w > 0.0 && behind > 0.0) {
-			rough += ring.w * 0.6 * exp(-behind / kind.w) * smoothstep(0.0, 0.25, behind);
-		}
+		slope += off / far * lake_swell(far - kind.x * t, kind.y, pixel) * left;
 	}
 	if (rough > 0.004) {
 		slope += lake_chop(at, pixel) * min(rough, 0.6);
@@ -109,7 +110,7 @@ vec2 lamp_swing(vec2 at, float phase) {
 		float far = max(length(off), 0.5);
 		float since = clock - rings[i].z - far / ring_kind[i].x;
 		if (since > 0.0) {
-			lean += off / far * rings[i].w * 1.9 * exp(-since * 1.1) * sin(since * (4.6 + phase * 1.3));
+			lean += off / far * rings[i].w * ring_kind[i].w * 1.9 * exp(-since * 1.1) * sin(since * (4.6 + phase * 1.3));
 		}
 	}
 	return lean;
