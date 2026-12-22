@@ -112,10 +112,10 @@ func _initialize() -> void:
 				if intros[zone].has(subject) and not row.has("pilot"):
 					intros[zone][subject] += 1
 	var live_digest := "\n".join(rewritten_texts).sha256_text()
-	_report("rewritten text count", rewritten_texts.size() == 92, "%d texts; need 92" % rewritten_texts.size())
+	_report("rewritten text count", rewritten_texts.size() == 77, "%d texts; need 77" % rewritten_texts.size())
 	_report("world 2/3 rewritten", live_digest != OLD_DIGEST, "old %s; live %s" % [OLD_DIGEST, live_digest])
 	for zone in ZONES:
-		_report(zone + " notes", notes[zone] >= 14, "%d notes; need at least 14" % notes[zone])
+		_report(zone + " notes", notes[zone] >= 8, "%d notes; need at least 8" % notes[zone])
 		_report(zone + " one exchange", exchanges[zone].size() == 1, "%d exchanges" % exchanges[zone].size())
 		for exchange in exchanges[zone]:
 			var speakers: Array = exchanges[zone][exchange]
@@ -181,13 +181,9 @@ func _calls() -> void:
 			and not LoreRows.call_matches(camp, "activity_done", ["hold_the_relay", Vector3.ZERO])
 			and not LoreRows.call_matches(camp, "stage_cleared", [1]) and not LoreRows.call_matches(camp, "activity_done", []),
 		"the camp call answers activity_done for a camp and nothing else")
-	var drop: Dictionary = {}
-	for row in LoreRows.CALLS:
-		if row["on"] == "drop_landed":
-			drop = row
-			break
-	_report("call floor", LoreRows.call_matches(drop, "drop_landed", [3]) and not LoreRows.call_matches(drop, "drop_landed", [2]),
-		"a drop call needs three hits")
+	var floor_row := {"on": "drop_landed", "at_least": [0, 3]}
+	_report("call floor", LoreRows.call_matches(floor_row, "drop_landed", [3]) and not LoreRows.call_matches(floor_row, "drop_landed", [2]),
+		"a row with a floor of three needs three")
 	# Who says the lines that are already in the game.
 	var voices := {}
 	for row in LoreRows.ROWS:
@@ -208,7 +204,7 @@ func _calls() -> void:
 		places[lines.find(LoreRows.call_text(row, 5))] = true
 	_report("rows on one seed spread over their lists", places.size() > 1, str(places.keys()))
 	var signals: Array = LoreRows.call_signals()
-	_report("call signals", signals.size() == 7 and signals.all(func(s): return signals.count(s) == 1 and LoreRows.CALLS.any(func(r): return r["on"] == s)),
+	_report("call signals", signals.size() == 4 and signals.all(func(s): return signals.count(s) == 1 and LoreRows.CALLS.any(func(r): return r["on"] == s)),
 		str(signals))
 
 

@@ -97,7 +97,7 @@ static func all() -> Array[Resource]:
 			"base_hp": 115.0, "hp_growth": 12.0,
 			"color": RIVET_COLOR, "shape": "chevron", "motif": "rivet", "sound": "boost_whoosh",
 			"bible_home": "Rivet, precision and controlled corridors",
-			"unlock": {"by": "rescue:rivet", "label": "Open the cage. The runner never clocked out."},
+			"unlock": {"by": "rescue:rivet", "label": "Open the first cage. Somebody is working in there."},
 			"synergy_hooks": PackedStringArray(["on_sprint_start", "on_blast_release", "on_cc_ignored"])}),
 		make({"id": "demolitions_caster", "display_name": "Kest", "role": "Demolitions caster", "species": "bird",
 			"pitch": "Vanish in your own smoke, then drop a line of fire where they least expect it.",

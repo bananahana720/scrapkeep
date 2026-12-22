@@ -81,8 +81,8 @@ func _run() -> void:
 	host.events.run_started.emit("")
 	host.run.stage = 3
 	host.events.world_fact.emit("wall_crumbled", Vector3.ZERO)
-	_heard(bubble, "bench_crew", "a Dig wall gives way")
-	for job in [[2, "ambush_altar", "flume_crew"], [3, "ambush_altar", "bench_crew"],
+	_heard(bubble, "dig_crew", "a Dig wall gives way")
+	for job in [[2, "ambush_altar", "flume_crew"], [3, "ambush_altar", "dig_crew"],
 			[4, "hauler_bounty", "moss"], [5, "surge_run", "roost_crew"], [6, "hauler_bounty", "mind"]]:
 		host.run.stage = job[0]
 		host.events.run_started.emit("")
