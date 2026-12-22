@@ -473,7 +473,7 @@ func _park_stand_down(facts: Array) -> void:
 			if state.row.trigger.on == "activity" or _park_off(state):
 				state.pending = 1
 		elif state.phase == LIVE and _park_passing(state):
-			if _park_is_flood(state.row) and state.rise_s > 0.0:
+			if not state.weather and _park_is_flood(state.row) and state.rise_s > 0.0:
 				state.draining = true
 			else:
 				_park_end(state, facts)

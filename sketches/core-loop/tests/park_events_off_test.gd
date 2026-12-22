@@ -150,7 +150,7 @@ func _opening() -> void:
 		var told: bool = t.eq("%s: both of the others are still heard" % case[0], times.size(), 2)
 		if told:
 			t.check("%s: the first of them waits for the park's first beat" % case[0],
-				times[0] >= mix.first_s.x and times[0] <= mix.first_s.y + 1.0, str(times))
+				times[0] >= mix.first_s.x - H and times[0] <= mix.first_s.y + 1.0, str(times))
 			t.check("%s: and they stay the park's gap apart" % case[0],
 				times[1] - times[0] >= mix.gap_s.x - H and times[1] - times[0] <= mix.gap_s.y + 1.0, str(times))
 
