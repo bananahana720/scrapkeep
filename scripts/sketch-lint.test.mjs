@@ -52,6 +52,7 @@ import {
   lintL30,
   lintL31,
   lintL38,
+  lintL39,
   lintSketch,
   loadCanonicalIds,
   parseBatchDriverRefs,
@@ -2261,6 +2262,24 @@ test("L31 lets data masks stay uncompressed, and ignores flat interface art and 
   assert.equal(lintL31(mask, textureImport(0, true)).length, 0);
   assert.equal(lintL31(icon, textureImport(0, false)).length, 0);
   assert.equal(lintL31("sketches/s/assets/models/a.glb.import", 'importer="scene"\n').length, 0);
+});
+
+test("L39 rejects a planted background load outside the module and boot", () => {
+  const source = [
+    "func _ready():",
+    "    ResourceLoader.load_threaded_request(PATH)",
+    "    # ResourceLoader.load_threaded_request(PATH)",
+    '    print("load_threaded_request")',
+    "    ResourceLoader.load_threaded_get_status(PATH)",
+  ].join("\n");
+  const hits = lintL39("src/world/site.gd", "src/world/site.gd", source);
+  assert.deepEqual(
+    hits.map((hit) => hit.line),
+    [2],
+  );
+  assert.match(hits[0].message, /BackgroundLoads\.request/);
+  for (const owner of ["src/boot/boot.gd", "src/core/background_loads.gd"])
+    assert.equal(lintL39(owner, owner, source).length, 0);
 });
 
 test("L38 rejects a planted stop, including an extra call inside a launcher", () => {

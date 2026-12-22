@@ -4,15 +4,26 @@ extends RefCounted
 # ("canal_timber", "sluice_iron"), and presentation hands over the function that turns such a name into a material.
 
 static var _material_for := Callable()
+static var _visual_builder := Callable()
 
 
 static func reset_for_tests() -> void:
 	_material_for = Callable()
+	_visual_builder = Callable()
 
 
 # material_for(name: String) -> Material, or null for a name it does not know.
 static func set_material_for(material_for: Callable) -> void:
 	_material_for = material_for
+
+
+# visual_builder(row: Dictionary) -> Node3D, or null when no visual applies.
+static func set_visual_builder(builder: Callable) -> void:
+	_visual_builder = builder
+
+
+static func build_visual(row: Dictionary) -> Node3D:
+	return _visual_builder.call(row) if _visual_builder.is_valid() else null
 
 
 static func named(surface: String) -> Material:

@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "418c7eca118f2efcf41d008f4986d5fe79ddc3a421c391f3e4c2a51d376828b5",
+  "bake_sha256": "32e8f23811ba341a61545830c2976b28e26fdb989e25296a277a986d407177d2",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,10 +9,10 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1128597,
-  "edges": 307163,
+  "bytes": 1140100,
+  "edges": 306775,
   "files": {
-    "deposits.bin": "e804ded9f1ec2b83de3b2cfa0f5c487a92f1432befcedd5b9ac17172af82edc5"
+    "deposits.bin": "78447dc039bd4ee988b8b8a78c88e9c9e81f2002d7086153b0b3c9689ec00d07"
   },
   "first_failed": "",
   "flags": {
@@ -20,18 +20,18 @@
     "door_ok": 40176,
     "line": 152,
     "open": 40413,
-    "sight_ok": 4027,
+    "sight_ok": 4037,
     "under": 0
   },
   "full_visit_m": 1783,
   "full_visit_ratio": "1.627",
-  "graph_sha256": "62d256a4143cb2361a0edcf87c5804284932ef30aade5085b8d529ca62450839",
+  "graph_sha256": "9695f6ac646aea78bca1faffebedbd7c52745aaa4fd07b8ebf01c28fac1594b2",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2423,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "91852c4915c96d2e4e7ace7934071f46d8252420b5394bcf1bcc0adf980e3762",
+  "park_sha256": "ec66a719717c89d86456d46e08f133f4e7b647346d8d461fa7dca7617958cb93",
   "pockets": [
     {
       "clear_ring": [],
@@ -103,7 +103,7 @@
       ],
       "id": "bench_altar",
       "kind": "ambush_altar",
-      "nearest_door": 738,
+      "nearest_door": 735,
       "nearest_door_id": "rim_cache",
       "pay_named": "",
       "pay_rarities": [
@@ -116,7 +116,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 928,
+      "d_landmark": 930,
       "d_spawn": 243,
       "detour_m": 142,
       "door_at": [
@@ -218,7 +218,7 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1096,
-    "farther_share": "0.089",
+    "farther_share": "0.087",
     "ok": true,
     "run": true
   },
@@ -236,7 +236,7 @@
       "value": 1.627
     }
   ],
-  "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
+  "tool_sha256": "30c3de48c6e66403ba49dfb3f6294ed98411026ee491d3732effa9f356119fad",
   "zones": {
     "anchors": [
       {
@@ -330,9 +330,9 @@
     ],
     "count": 123,
     "crossings": {
-      "drop": 86,
+      "drop": 81,
       "ride": 9,
-      "walk": 208
+      "walk": 213
     },
     "hidden": [
       {

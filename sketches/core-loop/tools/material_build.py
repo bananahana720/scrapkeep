@@ -96,19 +96,33 @@ def window(n, x0, y0, x1, y1):
 
 # Marks too distinct to meet twice, as (x0, y0, x1, y1, shift) in 2048 px scan pixels;
 # each is covered with the wood `shift` rows further along.
-MARKS = {"rough_wood": [(1340, 60, 1690, 180, 260), (660, 720, 900, 810, 220),
-                        (200, 1010, 460, 1100, 210), (750, 1830, 1030, 1940, -240)]}
+MARKS = {
+    "rough_wood": [(1340, 60, 1690, 180, 260), (200, 1010, 460, 1100, 210),
+                   (600, 690, 970, 2070, 0, 700)],
+}
+# Scratches that cross the grain and give a short scan away: smeared out of the
+# relief by averaging along the grain (down the picture), this many source pixels.
+ALONG_GRAIN = {"rough_wood": 22.0}
+# Scans whose boards run across the picture; they are turned to run down it.
+TURNED = {"weathered_brown_planks"}
+
+
+def smear_down(a, sigma):
+    """A periodic gaussian down the picture only."""
+    f = np.fft.rfftfreq(a.shape[0])
+    gain = np.exp(-2 * (np.pi * sigma * f) ** 2).reshape((-1,) + (1,) * (a.ndim - 1))
+    return np.fft.irfft(np.fft.rfft(a, axis=0) * gain, a.shape[0], axis=0).astype(np.float32)
 
 
 def cover_marks(a, marks):
     a = a.copy()
-    for x0, y0, x1, y1, shift in marks:
+    for x0, y0, x1, y1, shift, *aside in marks:
         iy = np.arange(y0, y1) % a.shape[0]
         ix = np.arange(x0, x1) % a.shape[1]
         ramp = np.minimum(1, np.minimum(np.arange(y1 - y0), np.arange(y1 - y0)[::-1]) / 24)[:, None] \
             * np.minimum(1, np.minimum(np.arange(x1 - x0), np.arange(x1 - x0)[::-1]) / 24)[None, :]
         ramp = ramp.astype(np.float32).reshape(ramp.shape + (1,) * (a.ndim - 2))
-        source = a[np.ix_((iy + shift) % a.shape[0], ix)]
+        source = a[np.ix_((iy + shift) % a.shape[0], (ix + (aside[0] if aside else 0)) % a.shape[1])]
         a[np.ix_(iy, ix)] = a[np.ix_(iy, ix)] * (1 - ramp) + source * ramp
     return a
 
@@ -130,6 +144,10 @@ class Scans:
             image = Image.open(path)
             image = image.convert("RGB" if name in ("diff", "nor") else "L")
             a = cover_marks(np.asarray(image, np.float32) / 255.0, MARKS.get(scan, []))
+            if name in ("nor", "disp") and scan in ALONG_GRAIN:
+                a = smear_down(a, ALONG_GRAIN[scan] * image.width / 2048.0)
+                if name == "disp":  # and its height keeps only what is narrow
+                    a = a - blur(a, ALONG_GRAIN[scan] * image.width / 2048.0) + a.mean()
             a = np.pad(a, [(16, 16), (16, 16)] + [(0, 0)] * (a.ndim - 2), mode="wrap")
             planes = a[..., None] if a.ndim == 2 else a
             sized = [
@@ -159,6 +177,10 @@ class Scans:
         disp = disp / (np.abs(disp).std() * 3 + 1e-6)
         rough = out["rough"]
         rough = (rough - rough.mean()) / (rough.std() + 1e-6)
+        if scan in TURNED:
+            alb, disp, rough = (np.ascontiguousarray(np.swapaxes(a, 0, 1)) for a in (alb, disp, rough))
+            turned = np.swapaxes(slope, 0, 1)
+            slope = np.stack([-turned[..., 1], -turned[..., 0]], -1)
         return {"alb": alb.astype(np.float32), "slope": slope.astype(np.float32),
                 "disp": np.clip(disp, -1.5, 1.5).astype(np.float32),
                 "rough": np.clip(rough, -2.5, 2.5).astype(np.float32), "size": size}
@@ -262,27 +284,37 @@ def match(alb, target_srgb, spread=None):
 
 # Single boards inside the scans, as (scan, first column, last column) in scan pixels
 # of the 2048 px original; every one of them repeats along its length.
+# x ranges of the boards in each scan, at 2048 px. old_planks_02 has a seventh,
+# whose curved gouges read as writing when they repeat; it is left out.
 BOARDS = {
     "old": [("old_planks_02", a, b) for a, b in
-            ((52, 328), (345, 632), (652, 924), (945, 1215), (1234, 1505), (1525, 1792), (1814, 2058))],
+            ((52, 328), (345, 632), (652, 924), (945, 1215), (1234, 1505), (1525, 1792))],
     "grey": [("wood_planks_grey", a, b) for a, b in
              ((18, 398), (428, 808), (838, 1218), (1248, 1628), (1660, 2036))],
     "rough": [("rough_wood", a, b) for a, b in
               ((0, 1100), (420, 1520), (900, 2048), (1300, 2348))],
+    # Thirteen boards whose grain lines run unbroken for the scan's whole 1.8 m.
+    "long": [("weathered_brown_planks", a + 14, b - 14) for a, b in
+             zip((78, 233, 393, 549, 709, 864, 1024, 1180, 1339, 1499, 1655, 1815, 1970),
+                 (233, 393, 549, 709, 864, 1024, 1180, 1339, 1499, 1655, 1815, 1970, 2126))],
 }
+
+
+def board_step(scans, canvas, board, width_px):
+    """How many tenths the scan is enlarged for this board to come out `width_px` wide,
+    held near true size so grain never turns into a different timber."""
+    scan, a, b = board
+    real = (b - a) / 2048.0 * scans.widths[scan]
+    return float(1.1 ** np.clip(np.round(np.log(width_px / real / canvas.ppm) / np.log(1.1)), -3, 6))
 
 
 def board_cut(scans, canvas, board, width_px, length_px):
     """One piece of a scanned board, at most as long as the scan so nothing repeats in it."""
     rng = canvas.rng
     scan, a, b = board
-    # Pixels per metre at which the scanned board comes out width_px wide, held near
-    # true size so grain never turns into a different timber.
-    real = (b - a) / 2048.0 * scans.widths[scan]
-    fit = width_px / real
-    # Stepped, so a tile resamples each scan a handful of times and not once a plank.
-    step = np.clip(np.round(np.log(fit / canvas.ppm) / np.log(1.1)), -3, 4)
-    data = scans.get(scan, canvas.ppm * float(1.1 ** step))
+    # Enlargement is stepped, so a tile resamples each scan a handful of times and not
+    # once a plank.
+    data = scans.get(scan, canvas.ppm * board_step(scans, canvas, board, width_px))
     size = data["size"]
     x = int(round(a / 2048.0 * size))
     span = max(4, int(round((b - a) / 2048.0 * size)))
@@ -301,21 +333,29 @@ def board_cut(scans, canvas, board, width_px, length_px):
     return out
 
 
-def board_strip(scans, canvas, pools, width, length, contrast, periodic=False, avoid=None):
+def board_strip(scans, canvas, pools, width, length, contrast, periodic=False, avoid=None,
+                overlap_m=0.14, long=False, used=None, flatten_m=0.0):
     """A board `width` across and `length` along, spliced from random cuts when it is
-    longer than a scan allows. `periodic` makes its two ends meet."""
+    longer than a scan allows. `periodic` makes its two ends meet. `long` takes pieces
+    as long as the enlarged scan is, and `used` hands each scanned board out in turn."""
     rng = canvas.rng
-    overlap = max(2, int(canvas.px(0.14)))
+    overlap = max(2, int(canvas.px(overlap_m)))
     out, total = {}, np.zeros(length, np.float32)
     at, last = 0, avoid
     while at < length:
         pool = pools[int(rng.integers(len(pools)))]
         choices = BOARDS[pool]
-        pick = int(rng.integers(len(choices)))
-        if (pool, pick) == last:
-            pick = (pick + 1) % len(choices)
+        if used is None:
+            pick = int(rng.integers(len(choices)))
+            if (pool, pick) == last:
+                pick = (pick + 1) % len(choices)
+        else:
+            if not used.get(pool):
+                used[pool] = [int(i) for i in rng.permutation(len(choices))]
+            pick = used[pool].pop()
         last = (pool, pick)
-        longest = max(overlap * 2, int(canvas.px(scans.widths[choices[pick][0]] * 0.8)) - overlap)
+        scale = board_step(scans, canvas, choices[pick], width) * 0.95 if long else 0.8
+        longest = max(overlap * 2, int(canvas.px(scans.widths[choices[pick][0]] * scale)) - overlap)
         rest = length - at
         if rest <= longest and not (periodic and at == 0):
             step = rest
@@ -328,6 +368,11 @@ def board_strip(scans, canvas, pools, width, length, contrast, periodic=False, a
         tail = overlap - overlap // 2 if (periodic or at + step < length) else 0
         size = step + lead + tail
         cut = board_cut(scans, canvas, choices[pick], width, size)
+        if flatten_m:
+            # Take out blotches broader than the grain, so none comes round again.
+            y = np.maximum(lum(cut["alb"]), 1e-4)
+            patch = np.maximum(blur(y, canvas.px(flatten_m)), 1e-4)
+            cut["alb"] = cut["alb"] * ((y.mean() / patch) ** 0.75)[..., None]
         cut["alb"] = level(cut["alb"], contrast)
         index = np.arange(size)
         ramp = np.ones(size, np.float32)
@@ -374,7 +419,7 @@ def split(rng, total, mean, jitter):
 
 def lay_boards(canvas, scans, pools, width_m, length_m, gap_m=0.007, gap_depth=0.012,
                chamfer_m=0.006, tone=0.11, warp_m=0.0025, butt=True, seam_blend_m=0.0,
-               contrast=1.0, wander_m=0.0015):
+               contrast=1.0, wander_m=0.0015, overlap_m=0.14, long=False, flatten_m=0.0):
     """Cover the canvas with boards whose grain runs down the image.
 
     Returns the joint mask (1 in a gap), the plank id and the list of pieces."""
@@ -387,13 +432,15 @@ def lay_boards(canvas, scans, pools, width_m, length_m, gap_m=0.007, gap_depth=0
     blend = int(canvas.px(seam_blend_m))
     index = 0
     last = None
+    used = {} if long else None
     for x0, width in columns:
         start = int(rng.integers(n))
         lengths = split(rng, n, canvas.px(length_m), 0.35) if butt else [(0, n)]
         for y0, length in lengths:
             wide = width + 2 * blend
             strip, last = board_strip(scans, canvas, pools, wide, length, contrast,
-                                      periodic=not butt, avoid=last)
+                                      periodic=not butt, avoid=last, overlap_m=overlap_m,
+                                      long=long, used=used, flatten_m=flatten_m)
             iy = (np.arange(length) + y0 + start) % n
             ix = (np.arange(wide) + x0 - blend) % n
             at = np.ix_(iy, ix)
@@ -435,12 +482,12 @@ def lay_boards(canvas, scans, pools, width_m, length_m, gap_m=0.007, gap_depth=0
     return joint, ident, pieces
 
 
-def crack(canvas, mask, x, y, length, width, wander=0.6):
+def crack(canvas, mask, x, y, length, width, wander=0.6, jitter=0.8):
     """A check along the grain: a tapered slit that drifts a little sideways."""
     n, rng = canvas.n, canvas.rng
     steps = max(4, int(length))
     drift = np.cumsum(rng.standard_normal(steps)) * wander / np.sqrt(steps)
-    drift += blur(rng.standard_normal((1, steps)).astype(np.float32), 1.5)[0] * 0.8
+    drift += blur(rng.standard_normal((1, steps)).astype(np.float32), 1.5)[0] * jitter
     t = np.linspace(0, 1, steps)
     taper = np.sin(np.pi * np.clip(t * 0.94 + 0.03, 0, 1)) ** 0.7
     half = np.maximum(width * 0.5 * taper, 0.0)
@@ -455,14 +502,15 @@ def crack(canvas, mask, x, y, length, width, wander=0.6):
     mask[iy[:, None], ix] = np.maximum(mask[iy[:, None], ix], cover)
 
 
-def checks(canvas, per_m2, length_m, width_m):
+def checks(canvas, per_m2, length_m, width_m, wander_m=0.0, jitter=0.8):
     mask = np.zeros((canvas.n, canvas.n), np.float32)
     rng = canvas.rng
     for _ in range(int(per_m2 * canvas.metres ** 2)):
         size = rng.random() ** 2
         crack(canvas, mask, rng.random() * canvas.n, rng.random() * canvas.n,
               canvas.px(length_m[0] + (length_m[1] - length_m[0]) * size),
-              max(1.2, canvas.px(width_m[0] + (width_m[1] - width_m[0]) * size)))
+              max(1.2, canvas.px(width_m[0] + (width_m[1] - width_m[0]) * size)),
+              wander=max(0.6, canvas.px(wander_m)), jitter=jitter)
     return mask
 
 
@@ -495,15 +543,65 @@ def stain(canvas, field, x, y, length, width, strength):
     field[iy[:, None], ix] = np.maximum(field[iy[:, None], ix], value.astype(np.float32))
 
 
+def knots(canvas, count, joint):
+    """Knots in boards whose grain runs down the image. The grain is pushed aside
+    round each one; returns (heart, rim) masks."""
+    n, rng = canvas.n, canvas.rng
+    x = np.arange(n, dtype=np.float32)[None, :] + 0.5
+    y = np.arange(n, dtype=np.float32)[:, None] + 0.5
+    spots = []
+    for i in range(count):
+        for _ in range(40):
+            cx, cy = rng.random() * n, (i + rng.uniform(0.2, 0.8)) / count * n
+            if joint[int(cy), int(cx)] < 0.05:
+                break
+        spots.append((cx, cy, canvas.px(rng.uniform(0.016, 0.034))))
+    shift = np.zeros((n, n), np.float32)
+    for cx, cy, r in spots:
+        dx = (x - cx + n / 2) % n - n / 2
+        dy = (y - cy + n / 2) % n - n / 2
+        side = np.tanh(dx / (r * 0.35))
+        shift += (side * r * 1.15 * np.exp(-(dx / (r * 3.2)) ** 2) * np.exp(-(dy / (r * 4.5)) ** 2)).astype(np.float32)
+
+    def bend(a):
+        at = (x - shift) % n - 0.5
+        left = np.floor(at).astype(np.int64)
+        part = (at - left).astype(np.float32)
+        a0 = np.take_along_axis(a, (left % n).reshape(n, n, *[1] * (a.ndim - 2)), 1)
+        a1 = np.take_along_axis(a, ((left + 1) % n).reshape(n, n, *[1] * (a.ndim - 2)), 1)
+        part = part.reshape(n, n, *[1] * (a.ndim - 2))
+        return (a0 * (1 - part) + a1 * part).astype(np.float32)
+
+    canvas.alb, canvas.height, canvas.rough = bend(canvas.alb), bend(canvas.height), bend(canvas.rough)
+    canvas.slope = bend(canvas.slope)
+    heart = np.zeros((n, n), np.float32)
+    rim = np.zeros((n, n), np.float32)
+    ragged = (canvas.noise(0.02) - 0.5) * 0.35
+    for cx, cy, r in spots:
+        dx = (x - cx + n / 2) % n - n / 2
+        dy = (y - cy + n / 2) % n - n / 2
+        d = (np.hypot(dx / r, dy / (r * 1.7)) + ragged).astype(np.float32)
+        inside = np.clip((1.0 - d) * r * 0.7, 0, 1)
+        rings = 0.75 + 0.25 * np.sin(d * 17.0)
+        heart = np.maximum(heart, (inside * rings).astype(np.float32))
+        rim = np.maximum(rim, np.exp(-((d - 1.0) / 0.14) ** 2).astype(np.float32))
+    canvas.height += heart * 0.0012 - rim * 0.0015
+    return heart, rim
+
+
 def wood(canvas, scans, spec):
     """Boards, checks, nails and the dirt that settles in them."""
     across = spec.get("grain", "vertical") == "horizontal"
     n, rng = canvas.n, canvas.rng
     joint, ident, pieces = lay_boards(canvas, scans, spec["pools"], **spec["boards"])
     down = canvas.down
+    heart = rim = None
+    if spec.get("knots"):
+        heart, rim = knots(canvas, spec["knots"], joint)
 
     split_mask = checks(canvas, spec.get("checks", 2.0), spec.get("check_length", (0.08, 0.5)),
-                        spec.get("check_width", (0.002, 0.008)))
+                        spec.get("check_width", (0.002, 0.008)), spec.get("check_wander", 0.0),
+                        spec.get("check_jitter", 0.8))
     split_mask *= 1.0 - joint
     canvas.height -= split_mask * 0.007
 
@@ -532,16 +630,22 @@ def wood(canvas, scans, spec):
         # Transposing swaps the axes: right' = down = -up, up' = -right.
         canvas.slope = np.stack([-s[..., 1], -s[..., 0]], -1)
         joint, ident, split_mask, nail = turn(joint), turn(ident), turn(split_mask), turn(nail)
+        if heart is not None:
+            heart, rim = turn(heart), turn(rim)
 
     alb = canvas.alb
     y = lum(alb)
     # Weathering: the sun greys the surface unevenly and leaves warmer wood in patches.
     grey_field = smooth(0.35, 0.7, canvas.noise(0.55, rough=1.4))
     grey = np.stack([y, y, y], -1) * np.array([1.02, 1.0, 0.97], np.float32)
-    alb = lerp(alb, grey, np.clip(spec.get("greying", 0.35) + (grey_field - 0.5) * 0.6, 0, 1))
+    alb = lerp(alb, grey, np.clip(spec.get("greying", 0.35) + (grey_field - 0.5) * spec.get("grey_patches", 0.6), 0, 1))
     alb = lerp(alb, srgb8(*spec["cast"]) * (y / max(y.mean(), 1e-4))[..., None], spec.get("cast_amount", 0.35))
-    blotch = canvas.noise(0.35, rough=1.6)
+    blotch = canvas.noise(spec.get("blotch_cell", 0.35), rough=spec.get("blotch_rough", 1.6))
     alb = alb * (1.0 + (blotch - 0.5) * spec.get("blotch", 0.3))[..., None]
+
+    if heart is not None:
+        alb = lerp(alb, alb * np.array([0.6, 0.52, 0.46], np.float32), np.clip(heart, 0, 1))
+        alb = lerp(alb, alb * 0.55, np.clip(rim, 0, 1))
 
     dirt_colour = srgb8(*spec.get("dirt", (34, 26, 20)))
     dark = np.clip(joint * 0.92 + split_mask * 0.85, 0, 1)
@@ -567,7 +671,8 @@ def wood(canvas, scans, spec):
         for k in range(1, int(canvas.px(0.03)) + 1):
             ledge = np.maximum(ledge, np.roll(joint, -down * k, 0) * (1 - k / (canvas.px(0.03) + 1)))
         ledge *= (1 - joint)
-        dust = smooth(0.42, 0.8, canvas.noise(0.3, rough=1.2)) * (0.6 + 0.4 * canvas.noise(0.015))
+        speckle = spec.get("dust_speckle", 0.4)
+        dust = smooth(0.42, 0.8, canvas.noise(0.3, rough=1.2)) * (1 - speckle + speckle * canvas.noise(0.015))
         settle = np.clip(dust * amount + ledge * amount * 0.9 * canvas.noise(0.1), 0, 1)
         alb = lerp(alb, srgb8(*colour), settle * (1 - joint * 0.6))
         canvas.rough += settle * 1.5
@@ -585,203 +690,266 @@ def wood(canvas, scans, spec):
 
 
 # --- plate iron -------------------------------------------------------------
+# Riveted plate as on a dam gate or a ship's side: strakes a metre and more high,
+# long plates with staggered butts, each lapped over the next so a seam is a step
+# with shadow on one side and a rubbed edge on the other. One old skin covers all of
+# it. Rust stays where water stands or runs.
 
-def plate_rows(canvas, spec):
-    """Rows of plates with staggered joints, as (x, y, w, h) on the torus."""
-    n, rng = canvas.n, canvas.rng
-    rects = []
-    offset = int(rng.integers(n))
-    for y0, height in split(rng, n, canvas.px(spec["plate"][1]), spec.get("row_jitter", 0.2)):
-        offset += int(n * rng.uniform(0.17, 0.33))
-        for x0, width in split(rng, n, canvas.px(spec["plate"][0]), spec.get("plate_jitter", 0.3)):
-            rects.append(((x0 + offset) % n, y0, width, height))
-    return rects
+def periodic_detail(canvas, scans, scan, fit, flatten_m):
+    """The fine mottle of a scan as a gain around 1, taken from two places blended
+    by a slow noise, so a tile wider than the scan never shows it twice the same."""
+    data = scans.get(scan, canvas.ppm * fit)
+    size, n, rng = data["size"], canvas.n, canvas.rng
+    pieces = []
+    for _ in range(2):
+        ox, oy = int(rng.integers(size)), int(rng.integers(size))
+        pieces.append((crop(data["alb"], ox, oy, n, n, bool(rng.integers(2)), bool(rng.integers(2))),
+                       crop(data["rough"], ox, oy, n, n)))
+    pick = smooth(0.4, 0.6, canvas.noise(0.5))
+    colour = lerp(pieces[0][0], pieces[1][0], pick)
+    y = np.maximum(lum(colour), 1e-4)
+    gain = y / np.maximum(blur(y, canvas.px(flatten_m)), 1e-4)
+    return np.clip(gain, 0.55, 1.5).astype(np.float32), lerp(pieces[0][1], pieces[1][1], pick)
 
 
-def patches(canvas, spec, rects):
-    """Smaller salvaged pieces lapped over the base plates."""
-    n, rng = canvas.n, canvas.rng
-    cells = spec.get("patch_cells", 3)
-    cell = n / cells
-    out = []
-    for i in range(cells):
-        for j in range(cells):
-            if rng.random() > spec.get("patches", 0.0):
-                continue
-            w = int(cell * rng.uniform(0.4, 0.72))
-            h = int(cell * rng.uniform(0.35, 0.66))
-            x = int(i * cell + rng.uniform(0, cell - w))
-            y = int(j * cell + rng.uniform(0, cell - h))
-            out.append((x, y, w, h))
-    return out
+def toward_edge(n, edge, reach):
+    """1 just before `edge` along one axis, falling to 0 `reach` pixels before it."""
+    behind = (edge - np.arange(n, dtype=np.float32) - 0.5) % n
+    return np.clip(1.0 - behind / reach, 0, 1).astype(np.float32), behind.astype(np.float32)
+
+
+def weld_patch(canvas, rect):
+    """A plate welded over a hole: (inside, bead) masks, with the bead's height added."""
+    n = canvas.n
+    x0, y0, w, h = rect
+    x = (np.arange(n, dtype=np.float32)[None, :] - x0 + 0.5) % n
+    y = (np.arange(n, dtype=np.float32)[:, None] - y0 + 0.5) % n
+    x = np.where(x > (n + w) / 2, x - n, x)
+    y = np.where(y > (n + h) / 2, y - n, y)
+    corner = canvas.px(0.03)
+    qx = np.abs(x - w / 2) - (w / 2 - corner)
+    qy = np.abs(y - h / 2) - (h / 2 - corner)
+    d = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - corner
+    rng = canvas.rng
+    for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+        cut = min(w, h) * rng.uniform(0.03, 0.22)
+        slant = rng.uniform(0.6, 1.0)
+        ax = w / 2 - sx * (x - w / 2)
+        ay = h / 2 - sy * (y - h / 2)
+        d = np.maximum(d, (cut - ax - ay * slant) / np.hypot(1.0, slant))
+    wander = (canvas.noise(0.03) - 0.5) * canvas.px(0.008)
+    bead_w = max(2.0, canvas.px(0.009))
+    bead = np.sqrt(np.clip(1 - ((d + wander) / bead_w) ** 2, 0, 1)).astype(np.float32)
+    inside = np.clip(0.5 - d, 0, 1).astype(np.float32)
+    lumpy = 0.6 + 0.8 * canvas.noise(0.014, rough=0.8)
+    canvas.height += inside * 0.005 + bead * lumpy * 0.0045
+    return inside, bead
 
 
 def iron(canvas, scans, spec):
-    """Riveted plate: laps, seams and rivet heads are height; rust starts where water stands."""
-    n, rng, down = canvas.n, canvas.rng, canvas.down
-    steel_scan = scans.get(spec.get("steel", "rusty_metal_sheet"), canvas.ppm * spec.get("steel_fit", 1.0))
-    rust_scan = scans.get("rust_coarse_01", canvas.ppm * 1.4)
-    scale_scan = scans.get("rusty_metal_04", canvas.ppm * 1.25)
+    n, rng = canvas.n, canvas.rng
+    down, canvas.down = canvas.down, 1  # built as it hangs; turned over at the end
+    x = np.arange(n, dtype=np.float32)[None, :] + 0.5
+    y = np.arange(n, dtype=np.float32)[:, None] + 0.5
 
-    steel = np.zeros((n, n, 3), np.float32)
-    rust_tex = np.zeros((n, n, 3), np.float32)
-    flake = np.zeros((n, n), np.float32)
-    fine = np.zeros((n, n), np.float32)
+    # Plates.
+    lift = spec.get("lap_lift", 0.010)
+    strakes = split(rng, n, n / spec["strakes"], 0.06)
+    top = int(rng.integers(n))
     ident = np.zeros((n, n), np.int32)
-    edge_d = np.zeros((n, n), np.float32)
-    rects = plate_rows(canvas, spec)
-    base_count = len(rects)
-    rects += patches(canvas, spec, rects)
-    lap = canvas.px(spec.get("lap", 0.025))
-    drawn = []
-    for index, (x0, y0, w, h) in enumerate(rects):
-        patch = index >= base_count
-        grow = 0 if patch else int(lap)
-        gw, gh = w + grow, h + grow
-        iy = (np.arange(gh) + y0) % n
-        ix = (np.arange(gw) + x0) % n
-        at = np.ix_(iy, ix)
-        fx, fy = bool(rng.integers(2)), bool(rng.integers(2))
-        for scan, target in ((steel_scan, "steel"), (rust_scan, "rust"), (scale_scan, "scale")):
-            ox, oy = int(rng.integers(scan["size"])), int(rng.integers(scan["size"]))
-            piece = crop(scan["alb"], ox, oy, gw, gh, fx, fy)
-            if target == "steel":
-                gain = 1.0 + spec.get("tone", 0.12) * (rng.random() * 2 - 1)
-                y = lum(piece)
-                neutral = np.stack([y, y, y], -1) * np.array(spec.get("steel_cast", (1.0, 1.0, 1.0)), np.float32)
-                steel[at] = lerp(piece, neutral, spec.get("desaturate", 0.55)) * gain
-                canvas.slope[at] = crop_slope(scan["slope"], ox, oy, gw, gh, fx, fy) * 0.35
-                fine[at] = crop(scan["rough"], ox, oy, gw, gh, fx, fy)
-            elif target == "rust":
-                rust_tex[at] = piece
-            else:
-                flake[at] = lum(piece)
-        x = np.arange(gw, dtype=np.float32)[None, :] + 0.5
-        y = np.arange(gh, dtype=np.float32)[:, None] + 0.5
-        d = np.minimum(np.minimum(x, gw - x), np.minimum(y, gh - y))
-        level = (spec.get("patch_lift", 0.009) if patch else rng.uniform(0.0, spec.get("step", 0.006)))
-        # A shallow belly or dish so a sheet never reads as a flat fill.
-        belly = (rng.random() - 0.5) * 0.004 * np.sin(np.pi * x / gw) * np.sin(np.pi * y / gh)
-        bevel = np.clip(d / max(1.0, canvas.px(0.008)), 0, 1)
-        canvas.height[at] = level + belly - (1 - bevel) ** 2 * 0.005
-        ident[at] = index
-        edge_d[at] = d
-        drawn.append((x0, y0, gw, gh, patch))
+    ridge = np.zeros((n, n), np.float32)  # the rubbed edge of the plate on top
+    under = np.zeros((n, n), np.float32)  # just past a step, where dirt and water sit
+    butts, rows = [], []
+    butt_x = int(rng.integers(n))
+    edge_w = max(1.5, canvas.px(0.010))
+    for i, (y0, height) in enumerate(strakes):
+        y0 = (y0 + top) % n
+        rows.append((y0, height))
+        iy = (np.arange(height) + y0) % n
+        ident[iy, :] = i * 3
+        # Each strake hangs a little proud at its foot, over the head of the next.
+        ramp = ((np.arange(height) + 0.5) / height).astype(np.float32)
+        canvas.height[iy, :] += (lift * smooth(0.45, 1.0, ramp) ** 1.0)[:, None]
+        foot = height - (np.arange(height) + 0.5)
+        ridge[iy, :] = np.maximum(ridge[iy, :], np.clip(1 - foot / edge_w, 0, 1)[:, None])
+        head_d = np.arange(height) + 0.5
+        under[iy, :] = np.maximum(under[iy, :], np.clip(1 - head_d / canvas.px(0.03), 0, 1)[:, None])
+        if spec["butts"][i % len(spec["butts"])]:
+            bx = (butt_x + int(i * n * 0.47) + int(rng.integers(-n // 20, n // 20 + 1))) % n
+            proud, behind = toward_edge(n, bx, canvas.px(0.6))
+            canvas.height[iy, :] += (lift * 0.9 * smooth(0.0, 0.8, proud))[None, :]
+            ridge[iy, :] = np.maximum(ridge[iy, :], np.clip(1 - behind / edge_w, 0, 1)[None, :])
+            past = (np.arange(n) + 0.5 - bx) % n
+            under[iy, :] = np.maximum(under[iy, :], np.clip(1 - past / canvas.px(0.03), 0, 1)[None, :] * 0.6)
+            ident[iy, :] += (past < n / 2)[None, :]
+            butts.append((bx, y0, height))
+    # A rounded arris: the step is not a knife cut.
+    canvas.height[:] = blur(canvas.height, canvas.px(0.0022))
 
-    boundary = ((ident != np.roll(ident, 1, 0)) | (ident != np.roll(ident, 1, 1))).astype(np.float32)
-    seam_w = max(1.0, canvas.px(spec.get("seam", 0.006)))
-    crevice = np.clip(blur(boundary, seam_w * 0.5) * seam_w * 1.6, 0, 1)
-    canvas.height -= crevice * spec.get("seam_depth", 0.005)
+    patches = []
+    for i in range(spec.get("patches", 0)):
+        y0, height = rows[i % len(rows)]
+        w = int(canvas.px(rng.uniform(0.34, 0.5)))
+        h = int(canvas.px(rng.uniform(0.2, 0.3)))
+        px0 = int(butt_x + n * (0.2 + 0.45 * i + rng.uniform(0.0, 0.1)))
+        py0 = int(y0 + height * rng.uniform(0.34, 0.44))
+        patches.append((px0, py0, w, h))
+    patched = np.zeros((n, n), np.float32)
+    bead = np.zeros((n, n), np.float32)
+    for rect in patches:
+        inside, ring = weld_patch(canvas, rect)
+        patched = np.maximum(patched, inside)
+        bead = np.maximum(bead, ring)
 
-    # Rivets: a row just inside every edge that is still on top.
+    # Rivets: a row above each foot, two down each butt.
+    radius = spec.get("rivet_radius", 0.017)
+    pitch = canvas.px(spec.get("pitch", 0.085))
+    inset = canvas.px(spec.get("inset", 0.042))
+    spots = []
+    for y0, height in rows:
+        count = max(2, int(round(n / pitch)))
+        phase = rng.random()
+        spots += [(n * (k + phase) / count, y0 + height - inset) for k in range(count)]
+    for bx, y0, height in butts:
+        count = max(2, int(round((height - inset * 2.4) / pitch)))
+        for off, shift in ((inset, 0.0), (inset + canvas.px(0.062), 0.5)):
+            spots += [(bx - off, y0 + inset * 1.2 + (height - inset * 2.6) * (k + shift * 0.5) / count)
+                      for k in range(count)]
     head = np.zeros((n, n), np.float32)
-    crown = np.zeros((n, n), np.float32)
-    collar = np.zeros((n, n), np.float32)
+    foot_ring = np.zeros((n, n), np.float32)
     rivets = []
-    inset = canvas.px(spec.get("inset", 0.05))
-    radius = spec.get("rivet_radius", 0.018)
-    for index, (x0, y0, gw, gh, patch) in enumerate(drawn):
-        pitch = canvas.px(spec.get("pitch", 0.13) * (1.5 if patch else 1.0))
-        lines = []
-        for edge in (spec.get("patch_edges", "tlbr") if patch else spec.get("edges", "tlbr")):
-            horizontal = edge in "tb"
-            run = gw if horizontal else gh
-            count = max(2, int(round((run - 2 * inset) / pitch)) + 1)
-            for k in range(count):
-                along = inset + (run - 2 * inset) * k / (count - 1)
-                offset = inset if edge in "tl" else (gh if edge == "b" else gw) - inset
-                if horizontal:
-                    lines.append((x0 + along, y0 + offset))
-                else:
-                    lines.append((x0 + offset, y0 + along))
-        for cx, cy in lines:
-            cx += rng.normal() * canvas.px(0.003)
-            cy += rng.normal() * canvas.px(0.003)
-            if ident[int(cy) % n, int(cx) % n] != index:
-                continue
-            if any(abs((cx - ox + n / 2) % n - n / 2) < canvas.px(radius * 2.2)
-                   and abs((cy - oy + n / 2) % n - n / 2) < canvas.px(radius * 2.2) for ox, oy in rivets):
-                continue
-            rivets.append((cx, cy))
-            at, cover, profile = dome(canvas, cx, cy, radius, spec.get("rivet_height", 0.012))
-            head[at] = np.maximum(head[at], cover)
-            crown[at] = np.maximum(crown[at], cover * smooth(0.72, 0.98, profile))
-            ring, rcover, _ = dome(canvas, cx, cy, radius * 1.45, 0.0)
-            collar[ring] = np.maximum(collar[ring], rcover)
-    collar = np.clip(blur(collar, canvas.px(0.004)) - head, 0, 1)
+    for cx, cy in spots:
+        cx = (cx + rng.normal() * canvas.px(0.002)) % n
+        cy = (cy + rng.normal() * canvas.px(0.002)) % n
+        if patched[int(cy), int(cx)] > 0 or bead[int(cy), int(cx)] > 0:
+            continue
+        if any(abs((cx - ox + n / 2) % n - n / 2) < canvas.px(radius * 2.4)
+               and abs((cy - oy + n / 2) % n - n / 2) < canvas.px(radius * 2.4) for ox, oy in rivets):
+            continue
+        rivets.append((cx, cy))
+        at, cover, _ = dome(canvas, cx, cy, radius, spec.get("rivet_height", 0.012), flat=0.15)
+        head[at] = np.maximum(head[at], cover)
+        ring, rcover, _ = dome(canvas, cx, cy, radius * 1.35, 0.0)
+        foot_ring[ring] = np.maximum(foot_ring[ring], rcover)
+    foot_ring = np.clip(blur(foot_ring, canvas.px(0.003)) - head, 0, 1)
 
-    # Where rust takes hold: seams and rivet collars first, then blooms out in the open.
-    near = np.clip(blur(boundary, canvas.px(0.018)) * canvas.px(0.018) * 2.0, 0, 1)
-    patchy = canvas.noise(0.18, rough=1.3)
-    grain = canvas.noise(0.02, rough=1.2)
-    amount = spec.get("rust", 0.35)
-    bloom = smooth(1.05 - amount, 1.3 - amount, canvas.noise(0.16, rough=1.4) * 0.6 + grain * 0.4)
-    flaky = smooth(0.0, 0.6, 1.0 - flake / max(np.percentile(flake, 75), 1e-4))
-    creep = min(1.0, 0.35 + amount * 2.0)
-    rust = np.clip(near * smooth(0.36, 0.74, patchy * 0.55 + grain * 0.45) * 1.15 * creep
-                   + collar * smooth(0.4, 0.75, canvas.noise(0.07)) * 0.9 * creep
-                   + bloom * (0.5 + 0.5 * flaky) * 0.8
-                   + flaky * smooth(0.45, 0.8, canvas.noise(0.3, rough=1.5)) * amount
-                   + crevice * 0.8, 0, 1)
+    # One skin over everything.
+    mottle, scan_rough = periodic_detail(canvas, scans, spec.get("steel", "rusty_metal_sheet"), 1.0, 0.09)
+    grain = canvas.noise(0.012, rough=1.2)
+    base = srgb8(*spec["mean"])
+    alb = np.ones((n, n, 3), np.float32) * base
+    alb = alb * (1.0 + (mottle - 1.0) * spec.get("mottle", 0.45))[..., None]
+    alb = alb * (1.0 + (canvas.noise(1.1, rough=1.4) - 0.5) * spec.get("tone", 0.08))[..., None]
+    plate_gain = 1.0 + 0.035 * (rng.random(3 * len(strakes) + 1) * 2 - 1)
+    alb = alb * plate_gain[ident].astype(np.float32)[..., None]
+    patch_tone = np.array(spec.get("patch_cast", (0.95, 0.95, 0.96)), np.float32)
+    alb = lerp(alb, alb * patch_tone, patched)
+    # Chalked paint and darker mill scale in broad soft islands.
+    chalk = smooth(0.52, 0.8, canvas.noise(0.35, rough=1.6))
+    alb = lerp(alb, alb * 1.05 + 0.006, chalk * 0.3)
+    scale = smooth(0.58, 0.8, canvas.noise(0.22, rough=1.7))
+    alb = lerp(alb, alb * np.array([0.88, 0.89, 0.91], np.float32), scale * spec.get("scale", 0.4))
+    alb = alb * (0.96 + 0.08 * grain)[..., None]
 
+    # Rust: blooms along a few feet, runs below some rivets and some laps.
+    amount = spec.get("rust", 1.0)
+    bloom = np.zeros((n, n), np.float32)
     runs = np.zeros((n, n), np.float32)
-    for cx, cy in rivets:
-        if rng.random() < spec.get("weeps", 0.3) * 1.5:
-            stain(canvas, runs, cx + rng.normal() * canvas.px(0.005), cy + down * canvas.px(radius * 0.7),
-                  canvas.px(0.06 + 0.45 * rng.random() ** 2), canvas.px(rng.uniform(0.016, 0.034)),
-                  rng.uniform(0.7, 1.25))
-    lower = np.nonzero((boundary > 0) & (np.roll(boundary, -down, 0) == 0))
-    if lower[0].size:
-        for i in rng.choice(lower[0].size, size=min(lower[0].size, int(spec.get("curtain", 22) * canvas.metres ** 2)),
-                            replace=False):
-            stain(canvas, runs, lower[1][i], lower[0][i], canvas.px(0.03 + 0.4 * rng.random() ** 2.5),
-                  canvas.px(rng.uniform(0.008, 0.03)), rng.uniform(0.2, 0.7))
-    runs = blur(runs, canvas.px(0.003)) * (0.45 + 1.1 * canvas.noise(0.02, stretch=(1.0, 6.0)))
+    metres2 = canvas.metres ** 2
+    feet = [(y0 + height) % n for y0, height in rows]
+    # Water stands along a stretch or two of a lap; the rest of the seam stays clean.
+    wet = []
+    for i, foot in enumerate(feet):
+        first = rng.random() + i * 0.41
+        for k in range(2):
+            wet.append((foot, (first + k * rng.uniform(0.38, 0.62)) * n % n, n * rng.uniform(0.12, 0.24)))
+    for _ in range(max(6, int(round(6.5 * canvas.metres * len(rows) / 3 * amount)))):
+        foot, mid, span = wet[int(rng.integers(len(wet)))]
+        cx = (mid + rng.triangular(-0.6, 0.0, 0.6) * span) % n
+        half = canvas.px(0.04 + 0.2 * rng.random() ** 2)
+        along = np.clip(1.4 * (1 - np.abs((x - cx + n / 2) % n - n / 2) / half), 0, 1)
+        past = (y - foot) % n
+        band = np.clip(1.3 * (1 - past / canvas.px(rng.uniform(0.04, 0.15))), 0, 1)
+        bloom = np.maximum(bloom, (along * band).astype(np.float32))
+        for _ in range(int(rng.integers(2, 7))):
+            stain(canvas, runs, cx + rng.uniform(-0.8, 0.8) * half, foot + canvas.px(0.01),
+                  canvas.px(0.08 + 0.5 * rng.random() ** 2), canvas.px(rng.uniform(0.012, 0.045)),
+                  rng.uniform(0.45, 0.95))
+    for px0, py0, w, h in patches:
+        for _ in range(int(rng.integers(2, 5))):
+            stain(canvas, runs, px0 + rng.uniform(0.05, 0.95) * w, py0 + h,
+                  canvas.px(rng.uniform(0.07, 0.3)), canvas.px(rng.uniform(0.015, 0.05)),
+                  rng.uniform(0.5, 0.9))
+        along = np.clip(1.4 * (1 - np.abs((x - (px0 + w * rng.uniform(0.2, 0.8)) + n / 2) % n - n / 2)
+                               / (w * 0.35)), 0, 1)
+        band = np.clip(1.2 * (1 - ((y - py0 - h + canvas.px(0.015)) % n) / canvas.px(0.06)), 0, 1)
+        bloom = np.maximum(bloom, (along * band).astype(np.float32))
+    for _ in range(max(3, int(round(2.0 * metres2 * amount)))):
+        cx, cy = rivets[int(rng.integers(len(rivets)))]
+        stain(canvas, runs, cx + rng.normal() * canvas.px(0.003), cy + canvas.px(radius * 0.6),
+              canvas.px(0.07 + 0.5 * rng.random() ** 2), canvas.px(rng.uniform(1.0, 1.7) * radius),
+              rng.uniform(0.55, 1.0))
+        at, cover, _ = dome(canvas, cx + rng.normal() * canvas.px(0.008),
+                            cy + canvas.px(radius * 1.2), radius * rng.uniform(1.0, 1.8), 0.0)
+        bloom[at] = np.maximum(bloom[at], cover * (1 - head[at]) * smooth(0.4, 0.7, canvas.noise(0.02))[at])
+    broken = canvas.noise(0.022, rough=1.3)
+    rust = np.clip(smooth(0.3, 0.85, bloom * (0.15 + 1.7 * broken)), 0, 1)
+    rust = np.maximum(rust, smooth(0.93, 1.0, canvas.noise(0.012)) * smooth(0.55, 0.8, canvas.noise(0.3)) * 0.6)
+    runs = blur(runs, canvas.px(0.002)) * (0.45 + 1.1 * canvas.noise(0.02, stretch=(1.0, 6.0)))
+    rust_scan = scans.get("rust_coarse_01", canvas.ppm * 1.4)
+    rust_y = lum(crop(rust_scan["alb"], int(rng.integers(rust_scan["size"])),
+                      int(rng.integers(rust_scan["size"])), n, n))
+    shade = np.clip(rust_y / max(rust_y.mean(), 1e-4), 0.55, 1.5)[..., None]
+    rust_colour = lerp(srgb8(136, 92, 62) * shade, srgb8(176, 118, 72) * shade, smooth(0.4, 0.75, canvas.noise(0.05)))
+    alb = lerp(alb, rust_colour, rust * 0.88)
+    alb = lerp(alb, srgb8(*spec.get("run", (146, 96, 62))), np.clip(runs, 0, 0.75))
+    canvas.share_rusted = float((np.maximum(rust, runs) > 0.3).mean())
 
-    rust_y = lum(rust_tex)
-    shade = np.clip(rust_y / max(rust_y.mean(), 1e-4), 0.4, 1.8)[..., None]
-    brown = srgb8(*spec.get("rust_dark", (104, 68, 50))) * shade
-    ochre = srgb8(*spec.get("rust_bright", (146, 96, 60))) * shade
-    rust_colour = lerp(brown, ochre, smooth(0.45, 0.8, canvas.noise(0.05)) * 0.8)
-    rust_colour = rust_colour * (0.82 + 0.36 * grain)[..., None]
+    # Dirt packed round each foot and past each step; bare metal where things rub.
+    alb = alb * (1.0 - foot_ring * 0.22 - under * 0.2 * (0.4 + canvas.noise(0.1)))[..., None]
+    rub = smooth(0.4, 0.72, canvas.noise(0.07))
+    crown = head * smooth(0.55, 0.85, canvas.noise(0.25))
+    # A weld keeps the blue-brown of the heat beside it.
+    alb = lerp(alb, alb * np.array([0.72, 0.68, 0.68], np.float32), np.clip(blur(bead, canvas.px(0.018)) * 1.3, 0, 1))
+    worn = np.clip((ridge * (0.3 + 0.7 * rub) + bead * smooth(0.55, 0.8, canvas.noise(0.05)) * 0.3 + crown * 0.25)
+                   * (1 - rust * 0.8), 0, 1)
+    alb = lerp(alb, srgb8(*spec.get("bare", (188, 184, 176))), worn * spec.get("wear", 0.55))
 
-    alb = steel
-    # Old grime, broad and soft, so no two sheets are the same grey.
-    alb = alb * (1.0 + (canvas.noise(0.45, rough=1.5) - 0.5) * spec.get("grime", 0.4))[..., None]
-    # Mill scale: darker blue-brown islands where the old skin has not yet lifted.
-    skin = smooth(0.55, 0.78, canvas.noise(0.2, rough=1.7))
-    alb = lerp(alb, alb * np.array([0.7, 0.68, 0.68], np.float32), skin * spec.get("scale", 0.7))
-    alb = alb * (0.93 + 0.14 * grain)[..., None]
-    alb = lerp(alb, rust_colour, smooth(0.08, 0.9, rust) * 0.95)
-    alb = lerp(alb, srgb8(*spec.get("run", (116, 68, 42))), np.clip(runs, 0, 0.85))
+    canvas.height += rust * (grain - 0.5) * 0.0012 + (mottle - 1.0) * 0.0004
+    canvas.alb = np.clip(alb, 0, 1) * canvas.occlusion(spec.get("occlusion", 0.55))[..., None]
+    rough = spec.get("rough", 0.56) + scan_rough * 0.025 - chalk * -0.06 - scale * 0.06
+    rough = lerp(rough, 0.88 + (grain - 0.5) * 0.1, np.clip(np.maximum(rust, runs), 0, 1))
+    canvas.rough = np.clip(lerp(rough, 0.3, worn), 0.22, 0.95).astype(np.float32)
 
-    # Bare metal shows on arrises, rivet crowns and where things have scraped past.
-    arris = smooth(canvas.px(0.022), canvas.px(0.004), edge_d) * (1 - crevice)
-    scrape = smooth(0.8, 0.95, canvas.noise(0.02, stretch=(7.0, 1.0), rough=0.6)) \
-        * smooth(0.55, 0.8, canvas.noise(0.3))
-    worn = np.clip((arris * smooth(0.45, 0.75, canvas.noise(0.06)) * 0.8
-                    + crown * smooth(0.45, 0.8, canvas.noise(0.2)) * 0.25 + scrape * 0.2)
-                   * (1 - smooth(0.3, 0.9, rust) * 0.7), 0, 1)
-    bare = srgb8(*spec.get("bare", (168, 164, 156)))
-    alb = lerp(alb, bare, worn * spec.get("wear", 0.45))
-
-    # A head is the same old skin as its plate, rustier, with dirt packed round its foot.
-    alb = lerp(alb, rust_colour, head * (0.2 + 0.5 * canvas.noise(0.09)))
-    alb = alb * (1.0 - collar * 0.3)[..., None]
-
-    canvas.height += smooth(0.3, 0.9, rust) * (flake - flake.mean()) * 0.0015 + rust * (grain - 0.5) * 0.0012
-    canvas.alb = np.clip(alb, 0, 1) * canvas.occlusion(spec.get("occlusion", 0.6))[..., None]
-    paint_rough = spec.get("rough", 0.55)
-    rough = paint_rough + fine * 0.035
-    rough = lerp(rough, 0.88 + (grain - 0.5) * 0.12, smooth(0.1, 0.8, np.maximum(rust, runs * 0.8)))
-    rough = lerp(rough, 0.26 + (grain - 0.5) * 0.14, worn)
-    canvas.rough = np.clip(rough + crevice * 0.2, 0.18, 0.96)
+    canvas.down = down
+    if down < 0:
+        canvas.alb, canvas.rough = canvas.alb[::-1].copy(), canvas.rough[::-1].copy()
+        canvas.height = canvas.height[::-1].copy()
+        canvas.slope = canvas.slope[::-1] * np.array([1.0, -1.0], np.float32)
 
 
 # --- tiles ------------------------------------------------------------------
 
 def _boards(width, length, **more):
     return dict(width_m=width, length_m=length, **more)
+
+
+def _beam(size, metres, down, mean, spread, strip=0.22, **more):
+    """A sawn beam: grain that runs the whole length, a few long drying cracks that are
+    the darkest thing on it, and tone that changes over a metre or more."""
+    boards = _boards(strip, metres, butt=False, long=True, overlap_m=0.5, seam_blend_m=0.045,
+                     tone=0.03, contrast=1.15, flatten_m=0.018)
+    return dict(kind=wood, size=size, metres=metres, down=down, mean=mean, spread=spread,
+                pools=["long"], boards=boards, checks=2.6, check_length=(0.4, 2.5),
+                check_width=(0.004, 0.011), check_wander=0.018, check_jitter=0.3, in_gap=0.8,
+                seep=0.45, grey_patches=0.15, knots=3,
+                blotch_cell=1.1, grain_relief=1.3, **more)
+
+
+MINE = dict(greying=0.05, cast=(146, 98, 58), cast_amount=0.45, dirt=(36, 22, 13),
+            dust=((172, 142, 108), 0.12), dust_speckle=0.0, rough=(0.85, 0.045), blotch=0.07)
+ASH = dict(greying=0.55, cast=(208, 198, 178), cast_amount=0.55, dirt=(84, 70, 56),
+           rough=(0.82, 0.045), blotch=0.09)
 
 
 # Mean sRGB and L* deviation aim at the tiles these replace: the models multiply a
@@ -794,14 +962,8 @@ TILES = {
         "checks": 2.6, "greying": 0.3, "cast": (112, 92, 74), "cast_amount": 0.3, "dirt": (26, 19, 14),
         "rough": (0.84, 0.045),
     },
-    "w1_timber_beam": {
-        "kind": wood, "size": 2048, "metres": 4.8, "down": -1, "grain": "horizontal",
-        "mean": (89, 70, 58), "spread": 7.5,
-        "pools": ["old", "rough", "grey"],
-        "boards": _boards(0.3, 4.8, butt=False, seam_blend_m=0.05, tone=0.08, contrast=1.15),
-        "checks": 3.0, "check_length": (0.1, 0.9), "greying": 0.3, "cast": (112, 92, 74),
-        "cast_amount": 0.3, "dirt": (26, 19, 14), "rough": (0.84, 0.045),
-    },
+    "w1_timber_beam": _beam(2048, 4.8, -1, (89, 70, 58), 8.0, grain="horizontal", greying=0.3,
+                            cast=(112, 92, 74), cast_amount=0.3, dirt=(26, 19, 14), rough=(0.84, 0.045), blotch=0.1),
     "nb3_w2_timber_shoring": {
         "kind": wood, "size": 1024, "metres": 2.4, "down": 1, "grain": "horizontal",
         "mean": (194, 158, 117), "spread": 13.5,
@@ -813,42 +975,12 @@ TILES = {
         "dirt": (58, 38, 24), "dust": ((206, 184, 152), 0.32), "rough": (0.85, 0.045),
         "grain_relief": 1.35, "blotch": 0.3, "seep": 0.65,
     },
-    "w2_timber_beam": {
-        "kind": wood, "size": 1024, "metres": 3.0, "down": 1, "grain": "horizontal",
-        "mean": (125, 85, 50), "spread": 8.0,
-        "pools": ["rough", "rough", "old"],
-        "boards": _boards(0.3, 3.0, butt=False, seam_blend_m=0.05, tone=0.08, contrast=1.3),
-        "checks": 4.0, "check_length": (0.08, 0.7), "check_width": (0.003, 0.012),
-        "greying": 0.05, "cast": (146, 98, 58), "cast_amount": 0.45, "dirt": (40, 25, 15),
-        "dust": ((172, 142, 108), 0.3), "rough": (0.85, 0.045), "grain_relief": 1.2, "blotch": 0.18,
-    },
-    "w2_timber_post": {
-        "kind": wood, "size": 1024, "metres": 3.0, "down": 1,
-        "mean": (125, 85, 50), "spread": 8.0,
-        "pools": ["rough", "rough", "old"],
-        "boards": _boards(0.3, 3.0, butt=False, seam_blend_m=0.05, tone=0.08, contrast=1.3),
-        "checks": 4.0, "check_length": (0.08, 0.7), "check_width": (0.003, 0.012),
-        "greying": 0.05, "cast": (146, 98, 58), "cast_amount": 0.45, "dirt": (40, 25, 15),
-        "dust": ((172, 142, 108), 0.3), "rough": (0.85, 0.045), "grain_relief": 1.2, "blotch": 0.18,
-    },
-    "w3_ash_beam": {
-        "kind": wood, "size": 1024, "metres": 3.0, "down": 1, "grain": "horizontal",
-        "mean": (201, 193, 176), "spread": 5.0,
-        "pools": ["old", "old", "rough"],
-        "boards": _boards(0.3, 3.0, butt=False, seam_blend_m=0.05, tone=0.05, contrast=0.85),
-        "checks": 3.0, "check_length": (0.08, 0.6), "greying": 0.5, "cast": (208, 198, 178),
-        "cast_amount": 0.55, "dirt": (96, 82, 66), "seep": 0.3, "blotch": 0.12, "rough": (0.82, 0.045),
-    },
-    "w3_ash_spar": {
-        "kind": wood, "size": 1024, "metres": 3.0, "down": 1,
-        "mean": (199, 190, 171), "spread": 5.0,
-        "pools": ["old", "old", "rough"],
-        "boards": _boards(0.24, 3.0, butt=False, seam_blend_m=0.05, tone=0.05, contrast=0.85),
-        "checks": 3.0, "check_length": (0.08, 0.6), "greying": 0.5, "cast": (208, 198, 178),
-        "cast_amount": 0.55, "dirt": (96, 82, 66), "seep": 0.3, "blotch": 0.12, "rough": (0.82, 0.045),
-    },
+    "w2_timber_beam": _beam(1024, 3.0, 1, (125, 85, 50), 9.0, grain="horizontal", **MINE),
+    "w2_timber_post": _beam(1024, 3.0, 1, (125, 85, 50), 9.0, **MINE),
+    "w3_ash_beam": _beam(1024, 3.0, 1, (201, 193, 176), 6.0, grain="horizontal", **ASH),
+    "w3_ash_spar": _beam(1024, 3.0, 1, (199, 190, 171), 6.0, **ASH),
     "w3_ash_planks": {
-        "kind": wood, "size": 2048, "metres": 3.2, "down": 1, "grain": "horizontal",
+        "kind": wood, "size": 1024, "metres": 3.2, "down": 1, "grain": "horizontal",
         "mean": (184, 174, 156), "spread": 9.0,
         "pools": ["old", "old", "grey"], "boards": _boards(0.22, 2.2, gap_m=0.012, gap_depth=0.008,
                                                           chamfer_m=0.006, contrast=1.2, tone=0.13),
@@ -857,29 +989,26 @@ TILES = {
         "seep": 0.35, "blotch": 0.2, "rough": (0.74, 0.06),
     },
     "nb3_w1_sluice_iron": {
-        "kind": iron, "size": 2048, "metres": 4.6, "down": -1, "mean": (185, 162, 139), "spread": 11.0,
-        "plate": (1.15, 0.77), "rust": 0.34, "weeps": 0.3,
+        "kind": iron, "size": 2048, "metres": 4.6, "down": -1, "mean": (185, 162, 139), "spread": 7.0,
+        "strakes": 3, "butts": (1, 1, 1), "rust": 4.6,
     },
     "nb3_w2_quarry_iron": {
-        "kind": iron, "size": 2048, "metres": 2.2, "down": 1, "mean": (182, 169, 154), "spread": 11.0,
-        "plate": (0.73, 0.55), "rust": 0.36, "weeps": 0.28, "pitch": 0.12, "inset": 0.045,
+        "kind": iron, "size": 1024, "metres": 2.2, "down": 1, "mean": (182, 169, 154), "spread": 7.0,
+        "strakes": 2, "butts": (1, 0), "rust": 3.6,
     },
     "rusted-salvaged-plate": {
-        "kind": iron, "size": 1024, "metres": 1.5, "down": 1, "mean": (196, 176, 148), "spread": 12.0,
-        "plate": (0.75, 0.5), "rust": 0.42, "weeps": 0.3, "patches": 0.75, "patch_cells": 3,
-        "pitch": 0.11, "inset": 0.032, "rivet_radius": 0.016, "tone": 0.2, "lap": 0.018,
+        "kind": iron, "size": 1024, "metres": 1.5, "down": 1, "mean": (196, 176, 148), "spread": 8.0,
+        "strakes": 1, "butts": (1,), "patches": 1, "rust": 3.2, "tone": 0.13,
     },
     "rusted-salvaged-plate-worn": {
-        "kind": iron, "size": 1024, "metres": 1.5, "down": 1, "mean": (181, 171, 152), "spread": 12.0,
-        "plate": (0.75, 0.75), "rust": 0.33, "weeps": 0.25, "patches": 0.45, "patch_cells": 2,
-        "pitch": 0.12, "inset": 0.035, "rivet_radius": 0.017, "wear": 0.75,
+        "kind": iron, "size": 1024, "metres": 1.5, "down": 1, "mean": (181, 171, 152), "spread": 7.5,
+        "strakes": 1, "butts": (0,), "rust": 2.8, "wear": 0.75,
     },
     "riveted-gyro-metal": {
-        "kind": iron, "size": 1024, "metres": 1.2, "down": 1, "mean": (165, 174, 178), "spread": 10.0,
-        "plate": (0.6, 0.4), "rust": 0.14, "weeps": 0.12, "pitch": 0.09, "inset": 0.028,
-        "rivet_radius": 0.013, "rivet_height": 0.008, "seam": 0.004, "seam_depth": 0.004,
-        "steel_cast": (0.95, 1.0, 1.04), "desaturate": 0.95, "wear": 0.7, "rough": 0.42,
-        "curtain": 10, "edges": "tlbr",
+        "kind": iron, "size": 1024, "metres": 1.2, "down": 1, "mean": (165, 174, 178), "spread": 6.0,
+        "strakes": 1, "butts": (1,), "rust": 0.9, "rivet_radius": 0.013, "rivet_height": 0.009,
+        "pitch": 0.072, "inset": 0.03, "lap_lift": 0.006, "rough": 0.42, "wear": 0.7,
+        "mottle": 0.3, "scale": 0.4, "bare": (196, 200, 202),
     },
 }
 
@@ -917,12 +1046,13 @@ def build_tile(name, cache, out, widths, scan_path, shrink=1):
     else:
         Image.fromarray(quantise(srgb)).save(albedo_path, optimize=True)
     Image.fromarray(quantise(normal * 0.5 + 0.5)).save(normal_path, optimize=True)
-    rough = Image.fromarray(quantise(canvas.rough))
-    if canvas.n >= 2048:
-        rough = rough.resize((canvas.n // 2, canvas.n // 2), Image.BOX)
+    rough = Image.fromarray(quantise(canvas.rough)).resize((canvas.n // 2, canvas.n // 2), Image.BOX)
     rough.save(rough_path, optimize=True)
 
     mean = srgb.reshape(-1, 3).mean(0) * 255
     L = lightness(albedo)
+    rusted = getattr(canvas, "share_rusted", None)
+    if rusted is not None:
+        print(f"{name:28s} rust on {rusted:.0%} of the face")
     print(f"{name:28s} {canvas.n}px {spec['metres']}m mean=({mean[0]:.0f},{mean[1]:.0f},{mean[2]:.0f}) "
           f"L={L.mean():.1f} sd={L.std():.1f} rough={canvas.rough.mean():.2f}")

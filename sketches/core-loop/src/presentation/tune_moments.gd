@@ -25,7 +25,7 @@ const TUNES := {
 	"event-surge-run": {"hook": "event", "key": "surge_run", "bpm": 150},
 	"event-hold-relay": {"hook": "event", "key": "hold_the_relay", "bpm": 140},
 	"event-flood": {"hook": "event", "keys": ["flood", "plunge_pool_flood", "slot_flash_flood",
-		"wasteway_flash_flood", "sump_flood", "meander_flash_flood"], "bpm": 140},
+		"wasteway_flash_flood", "sump_flood"], "bpm": 140},
 	"event-dust-squall": {"hook": "event", "keys": ["dust_squall", "dust_devils"], "bpm": 145},
 	"event-arena": {"hook": "activity", "keys": ["arena", "round_arena"], "bpm": 145},
 	"miniboss": {"hook": "miniboss", "key": "miniboss", "bpm": 140},

@@ -11,9 +11,12 @@ const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const Parts := preload("res://src/build/parts.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const Companion := preload("res://src/core/companion.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 const HAND := UiTokens.Hand.KEEPER
 const WIDTH := 410.0
+const EDGE := 22.0
+const BALL_RELEASE := 24.0
 const ROW := 26.0
 const TITLES := {"Salvage": "Scrap forge", "Draft": "Gate draft", "": "Beacon vent"}
 const BADGES := {"Salvage": "clamp", "Draft": "double_chevron", "": "cross"}
@@ -28,6 +31,36 @@ var _badge := ""
 var _preview := false
 var _purse := ""
 var _pad := false
+
+
+# Where the ball is drawn (hud.gd). Read again after the camera has moved, so the panel is never
+# left on the ball for the frame in which the view jumps.
+var ball := Callable()
+
+
+func _ready() -> void:
+	add_to_group(ScreenCards.GROUP)
+	process_priority = 100
+
+
+func _process(_delta: float) -> void:
+	if visible and ball.is_valid():
+		clear_of(ball.call(), get_viewport_rect().size)
+
+
+func card_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if is_visible_in_tree():
+		out.append(get_global_rect())
+	return out
+
+
+# The panel sits at the right edge and crosses to the left while the ball is under it.
+func clear_of(ball: Rect2, screen: Vector2) -> void:
+	var right := screen.x - size.x - EDGE
+	var reach := BALL_RELEASE if position.x < right else 0.0
+	var under := Rect2(Vector2(right, position.y), size).grow(reach).intersects(ball)
+	position.x = EDGE if under else right
 
 
 func sync(terminal, actions: Dictionary, screen: Vector2) -> void:
@@ -91,7 +124,7 @@ func sync(terminal, actions: Dictionary, screen: Vector2) -> void:
 		var repair_cost: int = terminal.repair_price()
 		_add(actions.repair, "Repair hull", game.run.cogs >= repair_cost, "", repair_cost)
 	size = Vector2(WIDTH, 72 + _rows.size() * ROW)
-	position = Vector2(screen.x - size.x - 22, (screen.y - size.y) * 0.5).round()
+	position = Vector2(screen.x - size.x - EDGE, (screen.y - size.y) * 0.5).round()
 	queue_redraw()
 
 

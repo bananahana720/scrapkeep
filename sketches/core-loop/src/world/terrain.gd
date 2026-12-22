@@ -13,13 +13,21 @@ const DigDeep := preload("res://src/world/map_dig_deep.gd")
 const HighdraftCrown := preload("res://src/world/map_highdraft_crown.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const Scatter := preload("res://src/world/scatter.gd")
+const Flora := preload("res://src/world/flora.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const WaterTube := preload("res://src/world/water_tube.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const PerchPoints := preload("res://src/world/perch_points.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const SafeGround := preload("res://src/world/safe_ground.gd")
 
+const FREE_RUN_STEPS := 4
+const FREE_RUN_STEP_M := 2.5
+const FREE_RUN_SLOPE := 0.5
+const FREE_RUN_LIFT_M := 1.6
 const PARK_FILES := ["res://src/world/park/%s.json", "res://assets/park/%s_stage1.json"]
 const MAPS := {"spillway": Spillway, "gorge": Gorge, "reach": Reach, "dig": Dig, "highdraft": Highdraft, "dig_deep": DigDeep, "highdraft_crown": HighdraftCrown}
 
@@ -93,12 +101,14 @@ class StageRoot extends Node3D:
 
 
 var _roots: Array[StageRoot] = []
+var _veiled := false
 var _heights: Array[PackedFloat32Array] = []
 var _worlds: Array[int] = []
 var _parent: Node3D
 var _used_frame := -1000
 var _changed_frame := -1000
 var _stage_rev := 0
+var _safe
 var _arena := false
 var _is_park: Array[bool] = []
 var _grounds: Array = []
@@ -106,6 +116,9 @@ var _holes: Array[PackedByteArray] = []
 var _under: Array[PackedFloat32Array] = []
 var _cave_roofs := {}
 var _placement_holes := {}
+# The closed tubes of each park stage that carry rock on their back: [course, half width of the rock,
+# the rectangle that holds it].
+var _tubes := {}
 
 # Bind the current surface once. Distant movement and telegraphs read it every tick.
 var _sample_stage := 0
@@ -113,6 +126,7 @@ var _sample_grid := PackedFloat32Array()
 var _sample_holes := PackedByteArray()
 var _sample_under := PackedFloat32Array()
 var _sample_roofs := false
+var _sample_tubes: Array = []
 var _render: Array[Node3D] = []
 var _render_owner: Array[int] = []
 var last_use_usec := 0
@@ -120,6 +134,7 @@ const SWAP_METER_FRAMES := 120
 var publish: Callable
 var _threaded: Array[bool] = []
 var _perches := {}
+var _plants := {}		# stage index -> its Flora
 var _perch_ahead := {}
 var _perch_patch := {}
 
@@ -334,6 +349,8 @@ func _on_park_built(i: int) -> void:
 	_under[i] = ground.under.duplicate()
 	_placement_holes[i] = _holes[i].duplicate()
 	_cave_roofs[i] = {}
+	_tubes[i] = maps[i].park.contraption_rows.filter(func(row): return row.kind == WaterTube.KIND and float(row.roof) > 0.0) \
+		.map(func(row): return _tube_rock(row))
 	for row in maps[i].park.event_rows:
 		if row.kind != "cave_in":
 			continue
@@ -357,6 +374,7 @@ func _on_park_built(i: int) -> void:
 	if maps[i] is ParkMap:
 		ParkRecipes.build_placed(_roots[i], maps[i].park, _park_floor_at.bind(_heights[i], _placement_holes[i], _under[i]), publish, _threaded[i], maps[i].line_within)
 	Scatter.build_chunked(_roots[i], maps[i], ground_callable(i + 1), worker_builds())
+	_plants[i] = Flora.build(_roots[i], Flora.stands_for(maps[i]), ground_callable(i + 1))
 	_perch_read_ahead(i)
 	_show_render()
 	stage_built.emit(i + 1)
@@ -405,6 +423,7 @@ func use(index: int) -> void:
 	stage = _ensure(target + 1) + 1
 	_arena = false
 	_stage_rev += 1
+	_safe = null
 	var m = map()
 	overlays.clear()
 	if "start_overlays" in m:
@@ -414,15 +433,24 @@ func use(index: int) -> void:
 			continue
 		_roots[i].park(i != stage - 1)
 		_roots[i].process_mode = Node.PROCESS_MODE_INHERIT
-	_show_render()
+	veil(_veiled)
 	if _is_park[stage - 1]:
 		_grounds[stage - 1].meter(SWAP_METER_FRAMES)
 	last_use_usec = Time.get_ticks_usec() - started
 
 
+# Leaves the stage where it is, solid and loading, and only stops drawing it: Camp has land of its own.
+func veil(on: bool) -> void:
+	_veiled = on
+	_show_render()
+	for i in _roots.size():
+		if _roots[i] != null:
+			_roots[i].visible = not _roots[i].parked and not on
+
+
 func _show_render() -> void:
 	for n in _render.size():
-		_render[n].visible = not _arena and _render_owner[n] == stage - 1 and is_ready(stage)
+		_render[n].visible = not _arena and not _veiled and _render_owner[n] == stage - 1 and is_ready(stage)
 
 
 func _free_stage(i: int) -> void:
@@ -444,6 +472,7 @@ func _free_stage(i: int) -> void:
 	_roots[i] = null
 	_grounds[i] = null
 	_cave_roofs.erase(i)
+	_tubes.erase(i)
 	_perches.erase(i)
 	_take_perch_ahead(i)
 	_take_perch_patch(i)
@@ -526,14 +555,49 @@ func geometry_root(index: int) -> Node3D:
 	return _roots[_ensure(index)]
 
 
+# The plants of a stage give way to a rolling ball; returns where shrubs broke.
+func roll_through_plants(index: int, centre: Vector3, radius: float, velocity: Vector3) -> Array[Vector3]:
+	var plants = _plants.get(index - 1)
+	if is_instance_valid(plants):
+		return plants.roll_through(centre, radius, velocity)
+	return [] as Array[Vector3]
+
+
 func height(x: float, z: float) -> float:
-	var h := floor_height(x, z)
+	var h := _under_rock(x, z, floor_height(x, z))
 	if overlays.is_empty():
 		return h
 	var ground := h
 	var m = maps[_sample_stage - 1]
 	for id in overlays:
 		h = maxf(h, m.overlay_height(id, x, z, ground))
+	return h
+
+
+# The rock over a closed tube is ground to anything set down there. The hollow cut for the tube
+# lies under it, and nothing that lands in that could ever get out.
+func _under_rock(x: float, z: float, ground: float) -> float:
+	for tube in _sample_tubes:
+		if tube[2].has_point(Vector2(x, z)):
+			ground = maxf(ground, tube[0].cover(x, z, tube[1], _open_floor))
+	return ground
+
+
+static func _tube_rock(row: Dictionary) -> Array:
+	var course := WaterTube.Course.new(row)
+	return [course, float(row.roof), course.bounds()]
+
+
+func _open_floor(x: float, z: float) -> float:
+	return grid_height(_sample_grid, x, z, _sample_holes, _sample_under)
+
+
+# The ground under a body where it is now: in a closed tube that is the tube's own wall.
+func ground_below(point: Vector3) -> float:
+	var h := height(point.x, point.z)
+	for tube in _sample_tubes:
+		if tube[0].contains(point):
+			return tube[0].bed(point)
 	return h
 
 
@@ -560,6 +624,9 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 					continue
 			ids.append(id)
 	var has_ids := not ids.is_empty()
+	var tube_ground := Rect2()
+	for tube in _sample_tubes:
+		tube_ground = tube[2] if tube_ground.size == Vector2.ZERO else tube_ground.merge(tube[2])
 	if not _sample_roofs:
 		var half := HALF
 		var cells := CELLS
@@ -588,7 +655,7 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 				var c := _sample_grid[base + side]
 				var d := _sample_grid[base + side + 1]
 				ground = a + (b - a) * fx + (c - a) * fz if fx + fz <= 1.0 else d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
-			var h := ground
+			var h := _under_rock(p.x, p.y, ground) if tube_ground.has_point(p) else ground
 			if has_ids:
 				for id in ids:
 					h = maxf(h, m.overlay_height(id, p.x, p.y, ground))
@@ -597,7 +664,7 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 	for k in points.size():
 		var p := points[k]
 		var ground := _floor(_sample_stage - 1, p.x, p.y)
-		var h := ground
+		var h := _under_rock(p.x, p.y, ground) if tube_ground.has_point(p) else ground
 		if has_ids:
 			for id in ids:
 				h = maxf(h, m.overlay_height(id, p.x, p.y, ground))
@@ -615,6 +682,7 @@ func _bind_samples() -> void:
 	_sample_under = _under[i]
 	var roofs = _cave_roofs.get(i)
 	_sample_roofs = roofs != null and not roofs.is_empty()
+	_sample_tubes = _tubes.get(i, [])
 
 
 func floor_height(x: float, z: float) -> float:
@@ -627,6 +695,44 @@ func floor_height(x: float, z: float) -> float:
 
 func drop_point(x: float, z: float, clearance := 1.8) -> Vector3:
 	return Vector3(x, height(x, z) + clearance, z)
+
+
+const LOOT_STEP_M := 4.0
+const LOOT_REACH_M := 40.0
+const LOOT_WIDE_M := 240.0
+const LOOT_CLIMB_M := 3.0
+
+
+# Where the loot of something that broke at `at` comes to rest. Over ground that is `at` itself. Over open sky it is a
+# place a player at `ball` can roll to: near the edge of the deck the ball is on, or else on the deck nearest to `at`.
+func loot_point(at: Vector3, ball: Vector3) -> Vector3:
+	var sky: float = map().sky_below() if stage > 0 else -INF
+	if height(at.x, at.z) >= sky:
+		return at
+	var here := Vector2(ball.x, ball.z)
+	var level := height(here.x, here.y)
+	if level >= sky:
+		var way := (Vector2(at.x, at.z) - here).limit_length(LOOT_REACH_M)
+		var spot := here
+		for k in int(way.length() / LOOT_STEP_M):
+			var next := here + way.normalized() * LOOT_STEP_M * (k + 1)
+			var h := height(next.x, next.y)
+			if absf(h - level) > LOOT_CLIMB_M:
+				break
+			spot = here + way.normalized() * LOOT_STEP_M * k
+			level = h
+		return Vector3(spot.x, height(spot.x, spot.y), spot.y)
+	var reach := LOOT_STEP_M
+	while reach <= LOOT_WIDE_M:
+		var inside := reach + LOOT_STEP_M * 2.0
+		for k in SURFACE_RING:
+			var way := Vector2.from_angle(TAU * k / SURFACE_RING)
+			var edge := Vector2(at.x, at.z) + way * reach
+			var spot := Vector2(at.x, at.z) + way * inside
+			if height(edge.x, edge.y) >= sky and absf(height(spot.x, spot.y) - height(edge.x, edge.y)) <= LOOT_CLIMB_M:
+				return Vector3(spot.x, height(spot.x, spot.y), spot.y)
+		reach += LOOT_STEP_M
+	return ball
 
 
 const SURFACE_REACH_M := 40.0
@@ -868,6 +974,70 @@ func contains(point: Vector3) -> bool:
 	_pad_rows()
 	var half := ParkTerrain.HALF if _is_park[stage - 1] else HALF
 	return absf(point.x) < half - 1.0 and absf(point.z) < half - 1.0
+
+
+# What a park remembers of the ground the ball rolled over, for `way_back`.
+func rolled(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> void:
+	if _safe_ground() != null:
+		_safe.roll(delta, ball, velocity, on_floor)
+
+
+# Where a ball that fell out goes, and how it moves there. In a park that is ground it stood on.
+func way_back(ball: Vector3, velocity: Vector3) -> Dictionary:
+	if _safe_ground() == null:
+		return {"at": rescue_point(ball), "velocity": Vector3(velocity.x, 0.0, velocity.z)}
+	var at: Vector2 = _safe.place()
+	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity()}
+
+
+func _safe_ground():
+	if _safe == null and _is_park[stage - 1]:
+		var m = map()
+		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % m.park["map"])
+		if graph != null:
+			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run)
+	return _safe
+
+
+# Whether a ball can roll off from here: no step, wall or rock in the first metres of that way.
+func free_run(at: Vector2, way: Vector3) -> bool:
+	var points := PackedVector2Array()
+	for i in FREE_RUN_STEPS + 1:
+		points.append(at + Vector2(way.x, way.z) * FREE_RUN_STEP_M * i)
+	var ground := heights(points)
+	var query := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = Tuning.RADIUS
+	query.shape = ball
+	query.collision_mask = ParkRecipes.WORLD_LAYER
+	var space := _parent.get_world_3d().direct_space_state
+	for i in FREE_RUN_STEPS:
+		if ground[i + 1] - ground[i] > FREE_RUN_STEP_M * FREE_RUN_SLOPE:
+			return false
+		var from := Vector3(points[i].x, ground[i] + FREE_RUN_LIFT_M, points[i].y)
+		query.transform = Transform3D(Basis.IDENTITY, from)
+		query.motion = Vector3(points[i + 1].x, ground[i + 1] + FREE_RUN_LIFT_M, points[i + 1].y) - from
+		if space.cast_motion(query)[0] < 1.0:
+			return false
+	return true
+
+
+# Whether a ball can fly along these points without meeting a wall, a mast or a frame. The last one is where it lands.
+func open_way(from: Vector3, points: PackedVector3Array) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = Tuning.RADIUS * 1.5
+	query.shape = ball
+	query.collision_mask = ParkRecipes.WORLD_LAYER
+	var space := _parent.get_world_3d().direct_space_state
+	for i in points.size():
+		var to := points[i] if i < points.size() - 1 else points[i] + Vector3.UP * Tuning.RADIUS * 2.0
+		query.transform = Transform3D(Basis.IDENTITY, from)
+		query.motion = to - from
+		if space.cast_motion(query)[0] < 1.0:
+			return false
+		from = to
+	return true
 
 
 func rescue_point(near: Vector3) -> Vector3:

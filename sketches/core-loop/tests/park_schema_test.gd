@@ -74,6 +74,9 @@ func _planted_rows() -> void:
 	# A row's optional clear_view needs a depth and a half width above zero.
 	_plant("clear_view without a depth", "deck", "missing", func(p): _row(p, "park_rows", "deck")["clear_view"] = {"half_width_m": 8})
 	_plant("clear_view of no width", "deck", "clear_view", func(p): _row(p, "park_rows", "deck")["clear_view"] = {"depth_m": 20, "half_width_m": 0})
+	# A landing curve round a butte may name how far it reaches in, up to the middle.
+	_plant("landing curve longer than its butte", "deck", "catch", func(p): _row(p, "park_rows", "deck").merge(
+		{"stamp": "butte", "catch": {"side_m": 4000, "drop": 7, "foot_slope": 0.3, "edge_slope": 0.05}}, true))
 	_plant("water_falls not a flag", "deck", "type", func(p): _row(p, "park_rows", "deck")["water_falls"] = "yes")
 	# A machine on a magnet hangs out of a rolling ball's reach and clear of the beam. A quiet cage waits for one that exists.
 	var rake := {"id": "rake", "at": [0, 0], "yaw_deg": 0, "span": 50, "rise": 19, "travel": 14, "period_s": 7.5, "scrap": 1, "crew": "c"}

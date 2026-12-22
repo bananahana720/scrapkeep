@@ -1,313 +1,1552 @@
 {
  "assets": [
   {
-   "id": "far_plateau",
-   "path": "res://assets/far/plateau.glb",
+   "id": "far_camp_collar_0",
+   "path": "res://assets/far/camp/collar_0.glb",
    "class": "landform",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "origin": "centre",
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py plateau: two rings of the red plateau with a river canyon and a drowned valley, 1.4 to 12 km out."
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
    }
   },
   {
-   "id": "far_plateau_wide.webp",
-   "path": "res://assets/far/plateau_wide.webp",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "provenance": {
-    "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py plateau: slope east, slope south and open sky as grey tiles."
-   }
-  },
-  {
-   "id": "far_plateau_near.webp",
-   "path": "res://assets/far/plateau_near.webp",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "provenance": {
-    "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py plateau: slope east, slope south and open sky as grey tiles."
-   }
-  },
-  {
-   "id": "far_park_dam_collar",
-   "path": "res://assets/far/park_dam_collar.glb",
+   "id": "far_camp_collar_1",
+   "path": "res://assets/far/camp/collar_1.glb",
    "class": "landform",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "origin": "centre",
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py plateau: the strip from the park's own rim to the shared rings."
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
    }
   },
   {
-   "id": "far_park_dam.webp",
-   "path": "res://assets/far/park_dam.webp",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "provenance": {
-    "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py plateau: the stage sun's clearance over each ring, and the collar's slopes."
-   }
-  },
-  {
-   "id": "far_park_flume_collar",
-   "path": "res://assets/far/park_flume_collar.glb",
+   "id": "far_camp_collar_2",
+   "path": "res://assets/far/camp/collar_2.glb",
    "class": "landform",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "origin": "centre",
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py plateau: the strip from the park's own rim to the shared rings."
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
    }
   },
   {
-   "id": "far_park_flume.webp",
-   "path": "res://assets/far/park_flume.webp",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "provenance": {
-    "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py plateau: the stage sun's clearance over each ring, and the collar's slopes."
-   }
-  },
-  {
-   "id": "far_mine",
-   "path": "res://assets/far/mine.glb",
+   "id": "far_camp_collar_3",
+   "path": "res://assets/far/camp/collar_3.glb",
    "class": "landform",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "origin": "centre",
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py mine: two rings of the mining district with terraces, dumps and cinder cones, 1.4 to 12 km out."
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
    }
   },
   {
-   "id": "far_mine_wide.webp",
-   "path": "res://assets/far/mine_wide.webp",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "provenance": {
-    "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py mine: slope east, slope south and open sky as grey tiles."
-   }
-  },
-  {
-   "id": "far_mine_near.webp",
-   "path": "res://assets/far/mine_near.webp",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "provenance": {
-    "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py mine: slope east, slope south and open sky as grey tiles."
-   }
-  },
-  {
-   "id": "far_park_pit_collar",
-   "path": "res://assets/far/park_pit_collar.glb",
+   "id": "far_camp_collar_4",
+   "path": "res://assets/far/camp/collar_4.glb",
    "class": "landform",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "origin": "centre",
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py mine: the strip from the park's own rim to the shared rings."
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
    }
   },
   {
-   "id": "far_park_pit.webp",
-   "path": "res://assets/far/park_pit.webp",
+   "id": "far_camp_own_0.webp",
+   "path": "res://assets/far/camp/own_0.webp",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py mine: the stage sun's clearance over each ring, and the collar's slopes."
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
    }
   },
   {
-   "id": "far_park_sinkhole_collar",
-   "path": "res://assets/far/park_sinkhole_collar.glb",
+   "id": "far_camp_own_1.webp",
+   "path": "res://assets/far/camp/own_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_high_near_0",
+   "path": "res://assets/far/high/near_0.glb",
    "class": "landform",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "origin": "centre",
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py mine: the strip from the park's own rim to the shared rings."
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
    }
   },
   {
-   "id": "far_park_sinkhole.webp",
-   "path": "res://assets/far/park_sinkhole.webp",
+   "id": "far_high_near_0.webp",
+   "path": "res://assets/far/high/near_0.webp",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py mine: the stage sun's clearance over each ring, and the collar's slopes."
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
    }
   },
   {
-   "id": "far_high",
-   "path": "res://assets/far/high.glb",
+   "id": "far_high_near_1",
+   "path": "res://assets/far/high/near_1.glb",
    "class": "landform",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "origin": "centre",
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py high: two rings of the tableland of mesas and fins below a cloud sea, 1.4 to 12 km out."
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
    }
   },
   {
-   "id": "far_high_wide.webp",
-   "path": "res://assets/far/high_wide.webp",
+   "id": "far_high_near_1.webp",
+   "path": "res://assets/far/high/near_1.webp",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py high: slope east, slope south and open sky as grey tiles."
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
    }
   },
   {
-   "id": "far_high_near.webp",
-   "path": "res://assets/far/high_near.webp",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "provenance": {
-    "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py high: slope east, slope south and open sky as grey tiles."
-   }
-  },
-  {
-   "id": "far_park_islands_collar",
-   "path": "res://assets/far/park_islands_collar.glb",
+   "id": "far_high_near_2",
+   "path": "res://assets/far/high/near_2.glb",
    "class": "landform",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "origin": "centre",
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py high: the strip from the park's own rim to the shared rings."
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
    }
   },
   {
-   "id": "far_park_islands.webp",
-   "path": "res://assets/far/park_islands.webp",
+   "id": "far_high_near_2.webp",
+   "path": "res://assets/far/high/near_2.webp",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py high: the stage sun's clearance over each ring, and the collar's slopes."
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
    }
   },
   {
-   "id": "far_park_crown_collar",
-   "path": "res://assets/far/park_crown_collar.glb",
+   "id": "far_high_near_3",
+   "path": "res://assets/far/high/near_3.glb",
    "class": "landform",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "origin": "centre",
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py high: the strip from the park's own rim to the shared rings."
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
    }
   },
   {
-   "id": "far_park_crown.webp",
-   "path": "res://assets/far/park_crown.webp",
+   "id": "far_high_near_3.webp",
+   "path": "res://assets/far/high/near_3.webp",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py high: the stage sun's clearance over each ring, and the collar's slopes."
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
    }
   },
   {
-   "id": "far_sky_dawn_light.hdr",
-   "path": "res://assets/far/sky/dawn_light.hdr",
+   "id": "far_high_near_4",
+   "path": "res://assets/far/high/near_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_high_near_4.webp",
+   "path": "res://assets/far/high/near_4.webp",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "provenance": {
-    "recipe": "python tools/far_sky.py dawn kloppenheim_06_puresky_8k.hdr",
-    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
-    "note": "colour and light"
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
    }
   },
   {
-   "id": "far_sky_dawn_fine.webp",
-   "path": "res://assets/far/sky/dawn_fine.webp",
+   "id": "far_high_near_5",
+   "path": "res://assets/far/high/near_5.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_high_near_6",
+   "path": "res://assets/far/high/near_6.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_high_near_7",
+   "path": "res://assets/far/high/near_7.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_high_wide_0",
+   "path": "res://assets/far/high/wide_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_high_wide_0.webp",
+   "path": "res://assets/far/high/wide_0.webp",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "provenance": {
-    "recipe": "python tools/far_sky.py dawn kloppenheim_06_puresky_8k.hdr",
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_high_wide_1",
+   "path": "res://assets/far/high/wide_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_high_wide_1.webp",
+   "path": "res://assets/far/high/wide_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_high_wide_2",
+   "path": "res://assets/far/high/wide_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_high_wide_2.webp",
+   "path": "res://assets/far/high/wide_2.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_high_wide_3",
+   "path": "res://assets/far/high/wide_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_high_wide_3.webp",
+   "path": "res://assets/far/high/wide_3.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_high_wide_4",
+   "path": "res://assets/far/high/wide_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_high_wide_4.webp",
+   "path": "res://assets/far/high/wide_4.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_high_wide_5",
+   "path": "res://assets/far/high/wide_5.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_high_wide_6",
+   "path": "res://assets/far/high/wide_6.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_0",
+   "path": "res://assets/far/hole/collar_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_1",
+   "path": "res://assets/far/hole/collar_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_2",
+   "path": "res://assets/far/hole/collar_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_3",
+   "path": "res://assets/far/hole/collar_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_4",
+   "path": "res://assets/far/hole/collar_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_5",
+   "path": "res://assets/far/hole/collar_5.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_own_0.webp",
+   "path": "res://assets/far/hole/own_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_hole_own_1.webp",
+   "path": "res://assets/far/hole/own_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_mine_near_0",
+   "path": "res://assets/far/mine/near_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_near_0.webp",
+   "path": "res://assets/far/mine/near_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_mine_near_1",
+   "path": "res://assets/far/mine/near_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_near_1.webp",
+   "path": "res://assets/far/mine/near_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_mine_near_2",
+   "path": "res://assets/far/mine/near_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_near_2.webp",
+   "path": "res://assets/far/mine/near_2.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_mine_near_3",
+   "path": "res://assets/far/mine/near_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_near_3.webp",
+   "path": "res://assets/far/mine/near_3.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_mine_near_4",
+   "path": "res://assets/far/mine/near_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_near_4.webp",
+   "path": "res://assets/far/mine/near_4.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_mine_near_5",
+   "path": "res://assets/far/mine/near_5.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_near_6",
+   "path": "res://assets/far/mine/near_6.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_near_7",
+   "path": "res://assets/far/mine/near_7.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_wide_0",
+   "path": "res://assets/far/mine/wide_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_wide_0.webp",
+   "path": "res://assets/far/mine/wide_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_mine_wide_1",
+   "path": "res://assets/far/mine/wide_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_wide_1.webp",
+   "path": "res://assets/far/mine/wide_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_mine_wide_2",
+   "path": "res://assets/far/mine/wide_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_wide_2.webp",
+   "path": "res://assets/far/mine/wide_2.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_mine_wide_3",
+   "path": "res://assets/far/mine/wide_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_wide_3.webp",
+   "path": "res://assets/far/mine/wide_3.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_mine_wide_4",
+   "path": "res://assets/far/mine/wide_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_wide_4.webp",
+   "path": "res://assets/far/mine/wide_4.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_mine_wide_5",
+   "path": "res://assets/far/mine/wide_5.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_wide_6",
+   "path": "res://assets/far/mine/wide_6.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_mine_wide_7",
+   "path": "res://assets/far/mine/wide_7.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_crown_collar_0",
+   "path": "res://assets/far/park_crown/collar_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_crown_collar_1",
+   "path": "res://assets/far/park_crown/collar_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_crown_collar_2",
+   "path": "res://assets/far/park_crown/collar_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_crown_collar_3",
+   "path": "res://assets/far/park_crown/collar_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_crown_collar_4",
+   "path": "res://assets/far/park_crown/collar_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_crown_own_0.webp",
+   "path": "res://assets/far/park_crown/own_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_park_crown_own_1.webp",
+   "path": "res://assets/far/park_crown/own_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_park_dam_collar_0",
+   "path": "res://assets/far/park_dam/collar_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_dam_collar_1",
+   "path": "res://assets/far/park_dam/collar_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_dam_collar_2",
+   "path": "res://assets/far/park_dam/collar_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_dam_collar_3",
+   "path": "res://assets/far/park_dam/collar_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_dam_collar_4",
+   "path": "res://assets/far/park_dam/collar_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_dam_own_0.webp",
+   "path": "res://assets/far/park_dam/own_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_park_dam_own_1.webp",
+   "path": "res://assets/far/park_dam/own_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_park_flume_collar_0",
+   "path": "res://assets/far/park_flume/collar_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_flume_collar_1",
+   "path": "res://assets/far/park_flume/collar_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_flume_collar_2",
+   "path": "res://assets/far/park_flume/collar_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_flume_collar_3",
+   "path": "res://assets/far/park_flume/collar_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_flume_collar_4",
+   "path": "res://assets/far/park_flume/collar_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_flume_own_0.webp",
+   "path": "res://assets/far/park_flume/own_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_park_flume_own_1.webp",
+   "path": "res://assets/far/park_flume/own_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_park_islands_collar_0",
+   "path": "res://assets/far/park_islands/collar_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_islands_collar_1",
+   "path": "res://assets/far/park_islands/collar_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_islands_collar_2",
+   "path": "res://assets/far/park_islands/collar_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_islands_collar_3",
+   "path": "res://assets/far/park_islands/collar_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_islands_collar_4",
+   "path": "res://assets/far/park_islands/collar_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_islands_own_0.webp",
+   "path": "res://assets/far/park_islands/own_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_park_islands_own_1.webp",
+   "path": "res://assets/far/park_islands/own_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_park_pit_collar_0",
+   "path": "res://assets/far/park_pit/collar_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_pit_collar_1",
+   "path": "res://assets/far/park_pit/collar_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_pit_collar_2",
+   "path": "res://assets/far/park_pit/collar_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_pit_collar_3",
+   "path": "res://assets/far/park_pit/collar_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_pit_collar_4",
+   "path": "res://assets/far/park_pit/collar_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_park_pit_own_0.webp",
+   "path": "res://assets/far/park_pit/own_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_park_pit_own_1.webp",
+   "path": "res://assets/far/park_pit/own_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_park_pit_works_0",
+   "path": "res://assets/far/park_pit/works_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a headframe and a line of poles behind the rim."
+   }
+  },
+  {
+   "id": "far_plateau_near_0",
+   "path": "res://assets/far/plateau/near_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_near_0.webp",
+   "path": "res://assets/far/plateau/near_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_plateau_near_1",
+   "path": "res://assets/far/plateau/near_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_near_1.webp",
+   "path": "res://assets/far/plateau/near_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_plateau_near_2",
+   "path": "res://assets/far/plateau/near_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_near_2.webp",
+   "path": "res://assets/far/plateau/near_2.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_plateau_near_3",
+   "path": "res://assets/far/plateau/near_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_near_3.webp",
+   "path": "res://assets/far/plateau/near_3.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_plateau_near_4",
+   "path": "res://assets/far/plateau/near_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_near_4.webp",
+   "path": "res://assets/far/plateau/near_4.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_plateau_near_5",
+   "path": "res://assets/far/plateau/near_5.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_near_6",
+   "path": "res://assets/far/plateau/near_6.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_near_7",
+   "path": "res://assets/far/plateau/near_7.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_wide_0",
+   "path": "res://assets/far/plateau/wide_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_wide_0.webp",
+   "path": "res://assets/far/plateau/wide_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_plateau_wide_1",
+   "path": "res://assets/far/plateau/wide_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_wide_1.webp",
+   "path": "res://assets/far/plateau/wide_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_plateau_wide_2",
+   "path": "res://assets/far/plateau/wide_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_wide_2.webp",
+   "path": "res://assets/far/plateau/wide_2.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_plateau_wide_3",
+   "path": "res://assets/far/plateau/wide_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_wide_3.webp",
+   "path": "res://assets/far/plateau/wide_3.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_plateau_wide_4",
+   "path": "res://assets/far/plateau/wide_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_wide_4.webp",
+   "path": "res://assets/far/plateau/wide_4.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_plateau_wide_5",
+   "path": "res://assets/far/plateau/wide_5.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_wide_6",
+   "path": "res://assets/far/plateau/wide_6.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_plateau_wide_7",
+   "path": "res://assets/far/plateau/wide_7.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_sea.webp",
+   "path": "res://assets/far/sea.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original cloud tops made of domes upon domes in tools/far_sea.py",
+    "recipe": "python tools/far_sea.py: slope east, slope south, height and open sky, four grey tiles."
+   }
+  },
+  {
+   "id": "far_sky_afternoon_fine_0.webp",
+   "path": "res://assets/far/sky/afternoon_fine_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py afternoon sunflowers_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
    }
   },
   {
-   "id": "far_sky_morning_light.hdr",
-   "path": "res://assets/far/sky/morning_light.hdr",
+   "id": "far_sky_afternoon_fine_1.webp",
+   "path": "res://assets/far/sky/afternoon_fine_1.webp",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "provenance": {
-    "recipe": "python tools/far_sky.py morning rustig_koppie_puresky_8k.hdr",
-    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
-    "note": "colour and light"
-   }
-  },
-  {
-   "id": "far_sky_morning_fine.webp",
-   "path": "res://assets/far/sky/morning_fine.webp",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "provenance": {
-    "recipe": "python tools/far_sky.py morning rustig_koppie_puresky_8k.hdr",
+    "recipe": "python tools/far_sky.py afternoon sunflowers_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
    }
   },
   {
-   "id": "far_sky_noon_light.hdr",
-   "path": "res://assets/far/sky/noon_light.hdr",
+   "id": "far_sky_afternoon_fine_2.webp",
+   "path": "res://assets/far/sky/afternoon_fine_2.webp",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "provenance": {
-    "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
+    "recipe": "python tools/far_sky.py afternoon sunflowers_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
-    "note": "colour and light"
+    "note": "fine cloud shapes, in stops from the light picture"
    }
   },
   {
-   "id": "far_sky_noon_fine.webp",
-   "path": "res://assets/far/sky/noon_fine.webp",
+   "id": "far_sky_afternoon_fine_3.webp",
+   "path": "res://assets/far/sky/afternoon_fine_3.webp",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "provenance": {
-    "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
+    "recipe": "python tools/far_sky.py afternoon sunflowers_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
    }
@@ -321,41 +1560,113 @@
    "provenance": {
     "recipe": "python tools/far_sky.py afternoon sunflowers_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
-    "note": "colour and light"
+    "note": "fine cloud shapes, in stops from the light picture"
    }
   },
   {
-   "id": "far_sky_afternoon_fine.webp",
-   "path": "res://assets/far/sky/afternoon_fine.webp",
+   "id": "far_sky_dawn_fine_0.webp",
+   "path": "res://assets/far/sky/dawn_fine_0.webp",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "provenance": {
-    "recipe": "python tools/far_sky.py afternoon sunflowers_puresky_8k.hdr",
+    "recipe": "python tools/far_sky.py dawn kloppenheim_06_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
    }
   },
   {
-   "id": "far_sky_golden_light.hdr",
-   "path": "res://assets/far/sky/golden_light.hdr",
+   "id": "far_sky_dawn_fine_1.webp",
+   "path": "res://assets/far/sky/dawn_fine_1.webp",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "provenance": {
-    "recipe": "python tools/far_sky.py golden table_mountain_2_puresky_8k.hdr",
+    "recipe": "python tools/far_sky.py dawn kloppenheim_06_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
-    "note": "colour and light"
+    "note": "fine cloud shapes, in stops from the light picture"
    }
   },
   {
-   "id": "far_sky_golden_fine.webp",
-   "path": "res://assets/far/sky/golden_fine.webp",
+   "id": "far_sky_dawn_fine_2.webp",
+   "path": "res://assets/far/sky/dawn_fine_2.webp",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "provenance": {
-    "recipe": "python tools/far_sky.py golden table_mountain_2_puresky_8k.hdr",
+    "recipe": "python tools/far_sky.py dawn kloppenheim_06_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_dawn_fine_3.webp",
+   "path": "res://assets/far/sky/dawn_fine_3.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py dawn kloppenheim_06_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_dawn_light.hdr",
+   "path": "res://assets/far/sky/dawn_light.hdr",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py dawn kloppenheim_06_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_dusk_fine_0.webp",
+   "path": "res://assets/far/sky/dusk_fine_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py dusk industrial_sunset_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_dusk_fine_1.webp",
+   "path": "res://assets/far/sky/dusk_fine_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py dusk industrial_sunset_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_dusk_fine_2.webp",
+   "path": "res://assets/far/sky/dusk_fine_2.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py dusk industrial_sunset_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_dusk_fine_3.webp",
+   "path": "res://assets/far/sky/dusk_fine_3.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py dusk industrial_sunset_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
    }
@@ -369,17 +1680,240 @@
    "provenance": {
     "recipe": "python tools/far_sky.py dusk industrial_sunset_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
-    "note": "colour and light"
+    "note": "fine cloud shapes, in stops from the light picture"
    }
   },
   {
-   "id": "far_sky_dusk_fine.webp",
-   "path": "res://assets/far/sky/dusk_fine.webp",
+   "id": "far_sky_evening_fine_0.webp",
+   "path": "res://assets/far/sky/evening_fine_0.webp",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "provenance": {
-    "recipe": "python tools/far_sky.py dusk industrial_sunset_puresky_8k.hdr",
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
+   "id": "far_sky_evening_fine_1.webp",
+   "path": "res://assets/far/sky/evening_fine_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
+   "id": "far_sky_evening_fine_2.webp",
+   "path": "res://assets/far/sky/evening_fine_2.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
+   "id": "far_sky_evening_fine_3.webp",
+   "path": "res://assets/far/sky/evening_fine_3.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
+   "id": "far_sky_evening_light.hdr",
+   "path": "res://assets/far/sky/evening_light.hdr",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
+   "id": "far_sky_golden_fine_0.webp",
+   "path": "res://assets/far/sky/golden_fine_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py golden table_mountain_2_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_golden_fine_1.webp",
+   "path": "res://assets/far/sky/golden_fine_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py golden table_mountain_2_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_golden_fine_2.webp",
+   "path": "res://assets/far/sky/golden_fine_2.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py golden table_mountain_2_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_golden_fine_3.webp",
+   "path": "res://assets/far/sky/golden_fine_3.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py golden table_mountain_2_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_golden_light.hdr",
+   "path": "res://assets/far/sky/golden_light.hdr",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py golden table_mountain_2_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_morning_fine_0.webp",
+   "path": "res://assets/far/sky/morning_fine_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py morning rustig_koppie_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_morning_fine_1.webp",
+   "path": "res://assets/far/sky/morning_fine_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py morning rustig_koppie_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_morning_fine_2.webp",
+   "path": "res://assets/far/sky/morning_fine_2.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py morning rustig_koppie_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_morning_fine_3.webp",
+   "path": "res://assets/far/sky/morning_fine_3.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py morning rustig_koppie_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_morning_light.hdr",
+   "path": "res://assets/far/sky/morning_light.hdr",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py morning rustig_koppie_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_noon_fine_0.webp",
+   "path": "res://assets/far/sky/noon_fine_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_noon_fine_1.webp",
+   "path": "res://assets/far/sky/noon_fine_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_noon_fine_2.webp",
+   "path": "res://assets/far/sky/noon_fine_2.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_noon_fine_3.webp",
+   "path": "res://assets/far/sky/noon_fine_3.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_noon_light.hdr",
+   "path": "res://assets/far/sky/noon_light.hdr",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
    }

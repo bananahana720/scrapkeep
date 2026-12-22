@@ -35,6 +35,9 @@ class Pilot:
 	func add_external_accel(accel: Vector3) -> void:
 		rigid.external_accel += accel
 
+	func add_velocity(push: Vector3) -> void:
+		rigid.add_velocity(push)
+
 
 class Floor:
 	func height(_x: float, _z: float) -> float:
