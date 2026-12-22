@@ -83,8 +83,8 @@ const ARENAS := {
 }
 const BOWL_SCRIPT := "res://src/boss/arena.gd"
 const DAYLIT_ARENAS := {"brindle": {"world": 1, "time": "noon", "over": {
-	"ground_fill": 0.0, "sun_rotation": Vector3(-28.0, -32.0, 0.0), "sun_color": Color("f6e8d4"), "sun_energy": 2.30,
-	"ambient": Color("96aec6"), "energy": 0.28, "fog_tint": Color("b8b8b8"),
+	"ground_fill": 0.10, "sun_rotation": Vector3(-28.0, -32.0, 0.0), "sun_color": Color("f6e8d4"), "sun_energy": 2.30,
+	"ambient": Color("96aec6"), "energy": 1.0, "fog_tint": Color("b8b8b8"),
 	"exposure": 1.06, "saturation": 1.12,
 	"grade": {"top": Color("9cb2c8"), "horizon": Color("e6dfd2"), "recolor": 0.24, "highlight": 6.0,
 		"glow": Color("48443e"), "energy": 1.02},
