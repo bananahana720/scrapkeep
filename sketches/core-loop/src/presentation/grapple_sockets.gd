@@ -210,7 +210,9 @@ func _step_signals(delta: float, ball: Vector3, still: bool) -> void:
 			for child in mount.get_children():
 				var view := child as MultiMeshInstance3D
 				if view != null and (view.name == &"Posts" or view.name.begins_with("Posts_")):
-					_batches[view.get_instance_id()] = (view.global_transform * view.get_aabb()).grow(SIGNAL_HIDE)
+					# With no screen the renderer keeps neither a batch's box nor its places: every post reads as the first.
+					var box := view.get_aabb() if view.get_aabb().has_volume() else view.multimesh.mesh.get_aabb()
+					_batches[view.get_instance_id()] = (view.global_transform * box).grow(SIGNAL_HIDE)
 		_pending.clear()
 		_scan_left = 0.0
 	_scan_left -= delta
