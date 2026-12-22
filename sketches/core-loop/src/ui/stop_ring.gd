@@ -1,11 +1,12 @@
 extends Control
 
-# The ring round a slow ball, drawn over it: a solid wedge closes in from each
-# attacker's side and touches the ball as its hit lands. The break in the ring
-# is the way out. Up is ahead of the camera, down is behind it.
+# Red light round a slow ball, drawn over it: a solid wedge closes in from each attacker's side
+# and touches the ball as its hit lands. Two cream arrowheads show the side nobody covers.
+# Up is ahead of the camera, down is behind it.
 
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const Palette := preload("res://src/core/palette.gd")
+const DangerMark := preload("res://src/ui/danger_mark.gd")
 
 const BALL_RADIUS_M := 1.05
 # Screen sizes at a 1080 line viewport.
@@ -15,13 +16,9 @@ const WEDGE_LENGTH := 44.0
 const WEDGE_REACH := 120.0
 const WEDGE_HALF := 17.0
 const WEDGE_GROW := 9.0
-const INK_WIDTH := 5.0
-const RING_INK := 9.0
-const RING_LINE := 3.5
 # A circle on the ground seen from above reads a little flat.
 const SQUASH := 0.82
 const LINGER_S := 0.6
-const CHEVRON := 15.0
 const CHEVRON_RUN := 1.1
 
 var game
@@ -92,7 +89,7 @@ func _draw() -> void:
 	var centre := cam.unproject_position(ball)
 	var ball_px := centre.distance_to(cam.unproject_position(ball + cam.global_basis.x * BALL_RADIUS_M))
 	var radius := maxf(ball_px + RING_PAD * scale_px, RING_MIN * scale_px)
-	_draw_ring(centre, radius, scale_px)
+	_draw_way_out(centre, radius, scale_px)
 	for wedge in wedges:
 		var near: float = wedge.near
 		var tip_at := lerpf(radius + WEDGE_REACH * scale_px, ball_px * 0.92, near)
@@ -101,33 +98,18 @@ func _draw() -> void:
 		var tip := _on_ring(centre, dir, tip_at)
 		var base := _on_ring(centre, dir, tip_at + WEDGE_LENGTH * scale_px)
 		var side := (base - tip).orthogonal().normalized() * half
-		var shape := PackedVector2Array([tip, base + side, base - side])
-		draw_colored_polygon(shape, Palette.HAZARD)
-		draw_polyline(PackedVector2Array([tip, base + side, base - side, tip]), Palette.CHARCOAL, INK_WIDTH * scale_px, true)
+		var glow := (tip - base) * 0.5 * near
+		draw_colored_polygon(PackedVector2Array([tip, base + side * 1.5 - glow, base - side * 1.5 - glow]), Color(Palette.HAZARD, 0.25))
+		draw_colored_polygon(PackedVector2Array([tip, base + side, base - side]), Color(Palette.HAZARD, lerpf(0.55, 1.0, near)))
 
 
-func _draw_ring(centre: Vector2, radius: float, scale_px: float) -> void:
-	var from := 0.0
-	var sweep := TAU
-	var out := Vector2.ZERO
-	if LandingBook.exit_open():
-		var yaw := LandingBook.exit_yaw()
-		out = _screen_dir(game.player.shown_position() + Vector3(sin(yaw), 0.0, cos(yaw)))
-		from = out.angle() + LandingBook.exit_half()
-		sweep = TAU - LandingBook.exit_half() * 2.0
-	var points := PackedVector2Array()
-	for i in 49:
-		var angle := from + sweep * float(i) / 48.0
-		points.append(_on_ring(centre, Vector2.from_angle(angle), radius))
-	draw_polyline(points, Color(Palette.CHARCOAL, 0.85), RING_INK * scale_px, true)
-	draw_polyline(points, Palette.SAND, RING_LINE * scale_px, true)
-	if out == Vector2.ZERO:
+func _draw_way_out(centre: Vector2, radius: float, scale_px: float) -> void:
+	if not LandingBook.exit_open():
 		return
+	var yaw := LandingBook.exit_yaw()
+	var out := _screen_dir(game.player.shown_position() + Vector3(sin(yaw), 0.0, cos(yaw)))
 	for i in 2:
-		var at := radius + (float(i) + _run) * CHEVRON * 1.5 * scale_px
-		var tip := _on_ring(centre, out, at + CHEVRON * scale_px)
+		var at := radius + (float(i) + _run) * DangerMark.ARROW * 1.5 * scale_px
 		var base := _on_ring(centre, out, at)
-		var side := (tip - base).orthogonal().normalized() * CHEVRON * scale_px
-		var arrow := PackedVector2Array([base + side, tip, base - side])
-		draw_polyline(arrow, Color(Palette.CHARCOAL, 0.9), RING_INK * scale_px, true)
-		draw_polyline(arrow, Palette.SAND, RING_LINE * scale_px, true)
+		var dir := (_on_ring(centre, out, at + 1.0) - base).normalized()
+		DangerMark.draw_arrowhead(self, DangerMark.arrowhead(base, dir, DangerMark.ARROW * scale_px), scale_px)

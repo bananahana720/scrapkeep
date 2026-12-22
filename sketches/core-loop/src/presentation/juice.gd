@@ -17,6 +17,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
+const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 
 
 const SettingsStore := preload("res://src/ui/settings_store.gd")
@@ -1022,7 +1023,7 @@ func _on_player_hit(blow: Dictionary) -> void:
 	var amount: float = blow["amount"]
 	var source: String = blow["source"]
 	var big: bool = blow["marked"]
-	_log_push(hook_log, ["edge_flash", "player_hit"])
+	_log_push(hook_log, ["hit_scrape", "player_hit"])
 	squash(float(row["squash"]), Vector3.ZERO)
 	rumble("player_hit", clampf(0.5 + amount / 30.0, 0.5, 1.0))
 	var team := DamageNumbers.team_of_source(source)
@@ -1031,24 +1032,17 @@ func _on_player_hit(blow: Dictionary) -> void:
 	if vfx == null:
 		return
 	var from = blow["from"] if (blow["from"] as Vector3).is_finite() else null
-	var colour := DamageNumbers.effect_colour("kinetic", team)
-	if not big:
-		vfx.edge_flash(_screen_direction(from), colour, float(row["edge_alpha"]) * clampf(0.6 + amount / 25.0, 0.6, 1.0), float(row["edge_s"]), float(row["edge_band"]))
-		return
-	vfx.edge_flash(_screen_direction(from), colour, float(row["big_edge_alpha"]), float(row["big_edge_s"]), float(row["big_band"]), float(row["big_notch"]))
 	var ball: Vector3 = player.shown_position()
+	var by = blow["by"]
+	if (blow["side"] as Vector3).is_finite() and vfx.hit_scrape(blow["side"] - ball, amount, big) \
+			and is_instance_valid(by) and by.has_method("hold_strike_light"):
+		by.hold_strike_light(HitScrape.SECONDS)
+	if not big:
+		return
 	var side := Vector3.ZERO if from == null else Vector3(from.x - ball.x, 0.0, from.z - ball.z).normalized()
 	_camera("kick", "player_hit", -side, float(row["big_kick"]))
 	if not _reduced_motion:
 		vfx.burst("debris", ball + side * 0.8 + player.planar_velocity() * 0.12, Palette.STEEL, int(row["big_shards"]))
-
-
-func _screen_direction(from) -> Vector2:
-	if from == null or camera == null or camera.cam == null:
-		return Vector2.ZERO
-	var local: Vector3 = camera.cam.global_basis.inverse() * ((from as Vector3) - camera.cam.global_position)
-	var flat := Vector2(local.x, -local.y if local.z < 0.0 else local.z)
-	return flat.normalized() if flat.length() > 0.01 else Vector2.ZERO
 
 
 func _on_shot(weapon_id: String, from: Vector3, to: Vector3) -> void:

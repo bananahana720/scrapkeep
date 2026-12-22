@@ -108,8 +108,10 @@ func _check_shown() -> void:
 	_t.check("they take two rows", lines.lines.map(func(l): return int(l[2])) == [0, 1], "%s" % [lines.lines])
 	var rect: Rect2 = lines.rect()
 	var bottom := ScreenRegions.rect("bottom", size)
-	_t.check("the column sits on the bottom band's top edge at the left", rect.has_area() and rect.end.y <= bottom.position.y and bottom.position.y - rect.end.y <= 8.0
-		and rect.position.x < size.x * 0.1, "column %s, bottom band %s" % [rect, bottom])
+	var under: Array = _hud.piece_rects()["bottom"]
+	_t.check("the column stands at the left just over the gauge and the purse, on none of them", rect.has_area() and rect.end.y <= bottom.position.y
+		and not under.any(func(piece): return piece.intersects(rect)) and bottom.position.y - rect.end.y <= 90.0
+		and rect.position.x < size.x * 0.1, "column %s, bottom band %s, pieces %s" % [rect, bottom, under])
 	_t.check("the column is clear of the ball, the reticle and the other bands", _clear(rect, size), "column %s ball %s reticle %s" % [rect, _ball_rect(), _hud.part_name.avoid])
 	var words_now := int(_game.presentation.machine_fx.spawned.get("word", 0))
 	_t.eq("no word is stamped at the ball for the pickup", words_now, _words_before)

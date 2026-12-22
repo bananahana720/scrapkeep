@@ -6,24 +6,30 @@ const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
 # S1: saved key bindings apply at boot and a gamepad plays the game.
-#   S1-1 the table: every verb has a pad button or axis, the look, retry and pause actions
-#        exist, and no pad button serves two verbs;
+#   S1-1 the table: every verb has a pad button or axis, the look and pause actions exist,
+#        and no pad button serves two verbs;
 #   S1-2 a saved cl_jump "key:G" leaves exactly G plus the pad button; a token that decodes to
 #        nothing keeps the defaults and warns once;
 #   S1-3 the right stick turns the camera 2.6 rad/s at full deflection and far less at half;
-#   S1-4 the retry hold on cl_retry restarts at 0.5 s and not before;
+#   S1-4 R and the right shoulder held for 3 s change nothing, in a run and in a boss fight;
 #   S1-5 the pad maps to the title, death and summary screens' keys;
 #   S1-6 the last device follows the last event.
 # Re-pinned 2026-10-10 (wave P-B unit B1, design-v3/SKILL-BAR.md sections 1, 4 and 6): a
 # retired verb (the special, F) has no key and no pad, so S1-1 skips it and checks it stays
 # padless; keys 1, 2, 3 pick on the D-pad left, up and right, and the ultimate (Q) is LB.
 
-const STEPS := ["title", "play", "die_a", "dead_a", "die_b", "dead_b", "summary", "done"]
+const STEPS := ["title", "play", "die_a", "dead_a", "die_b", "dead_b", "summary", "hold_run", "release", "hold_boss", "held", "done"]
+# How long R and the right shoulder stay down, seconds of game time.
+const HELD_S := 3.0
 
 var _t := T.new("input_pad_test")
 var _game
 var _step := -1
 var _wait := 0
+var _hold_left := 0.0
+var _restarts: Array[String] = []
+var _held_in: Array[String] = []
+var _run_id := ""
 
 
 func _initialize() -> void:
@@ -32,15 +38,18 @@ func _initialize() -> void:
 	var dir := "user://test-%d" % OS.get_process_id()
 	DirAccess.make_dir_recursive_absolute(dir)
 	var file := FileAccess.open(dir.path_join("settings.json"), FileAccess.WRITE)
-	file.store_string('{"bindings": {"cl_jump": "key:G", "cl_fire": "key:NoSuchKeyZ", "cl_boost": "pad:3"}}')
+	file.store_string('{"bindings": {"cl_retry": "key:H", "cl_jump": "key:G", "cl_fire": "key:NoSuchKeyZ", "cl_boost": "pad:3"}}')
 	file.close()
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
 
 
-func _process(_delta: float) -> bool:
+func _process(delta: float) -> bool:
 	if _game.flow == null:
+		return false
+	if _hold_left > 0.0:
+		_hold_left -= delta
 		return false
 	_wait += 1
 	if _wait < 12:
@@ -66,7 +75,6 @@ func _process(_delta: float) -> bool:
 		"play":
 			_t.check("S1-5 a run is on", flow.in_play(), "state %s" % flow.state_name())
 			_t.eq("S1-5 A in play maps to no screen key", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_NONE)
-			_retry()
 		"die_a", "die_b":
 			_game.run.damage(99999.0, "test")
 		"dead_a":
@@ -91,11 +99,42 @@ func _process(_delta: float) -> bool:
 			_game.summary_latched = false
 			_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
 			_t.check("S1-5 A starts a new run from the summary", flow.in_play(), "state %s" % flow.state_name())
+		"hold_run":
+			_t.check("S1-4 a run is on again", flow.state_name() == "stage", "state %s" % flow.state_name())
+			_game.events.stage_entered.connect(func(_stage: int, retry: bool): _restarts.append("stage retried" if retry else "stage entered"))
+			_game.events.stage_content_cleared.connect(func(reason: String): _restarts.append(reason))
+			_run_id = _game.run.run_id
+			_hold_restart_keys(true)
+		"release":
+			_held_in.append("%s %s" % [flow.state_name(), _restarts])
+			_hold_restart_keys(false)
+		"hold_boss":
+			flow.enter_boss(Vector3(15.0, 0.0, 0.0))
+			_restarts.clear()
+			_hold_restart_keys(true)
+		"held":
+			_held_in.append("%s %s" % [flow.state_name(), _restarts])
+			_hold_restart_keys(false)
+			_game.test_mode = true
+			_t.check("S1-4 R and the right shoulder held %.0f s change nothing, in a run and in a boss fight" % HELD_S,
+				_held_in == ["stage []", "boss []"] and _game.run.run_id == _run_id, "%s, same run %s" % [_held_in, _game.run.run_id == _run_id])
 		"done":
 			quit(_t.verdict())
 			return true
 	_step += 1
 	return false
+
+
+# The real events, with the game's own frame reading them: test mode skips that part.
+func _hold_restart_keys(down: bool) -> void:
+	var key := _key(KEY_R)
+	key.keycode = KEY_R
+	key.pressed = down
+	Input.parse_input_event(key)
+	Input.parse_input_event(_pad(JOY_BUTTON_RIGHT_SHOULDER, down))
+	if down:
+		_game.test_mode = false
+		_hold_left = HELD_S
 
 
 func _pad(button: int, pressed := true) -> InputEventJoypadButton:
@@ -139,18 +178,16 @@ func _table() -> void:
 		[JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT])
 	_t.eq("S1-1 the ultimate is LB", int(all["cl_ultimate"].get("pad", -1)), JOY_BUTTON_LEFT_SHOULDER)
 	_t.eq("S1-1 no pad button serves two verbs", shared, [])
-	for action in ["cl_look_left", "cl_look_right", "cl_look_up", "cl_look_down", "cl_retry", "cl_pause"]:
+	for action in ["cl_look_left", "cl_look_right", "cl_look_up", "cl_look_down", "cl_pause"]:
 		_t.check("S1-1 %s is registered with an event" % action, InputMap.has_action(action) and not InputMap.action_get_events(action).is_empty(), "")
-	for action in ["cl_retry", "cl_pause"]:
-		var kinds := _kinds(action)
-		_t.check("S1-1 %s has a key and a pad button" % action, kinds.has("key") and kinds.has("pad"), "kinds %s" % [kinds])
+	var kinds := _kinds("cl_pause")
+	_t.check("S1-1 cl_pause has a key and a pad button", kinds.has("key") and kinds.has("pad"), "kinds %s" % [kinds])
 	var pause_keys: Array = []
 	for event in InputMap.action_get_events("cl_pause"):
 		if event is InputEventKey:
 			pause_keys.append(event.physical_keycode)
 	_t.eq("S1-1 pause keeps P and Escape", pause_keys, [KEY_P, KEY_ESCAPE])
 	_t.check("S1-1 Start is pause", InputMap.event_is_action(_pad(JOY_BUTTON_START), "cl_pause"), "")
-	_t.check("S1-1 RB is retry", InputMap.event_is_action(_pad(JOY_BUTTON_RIGHT_SHOULDER), "cl_retry"), "")
 	var back := InputEventJoypadMotion.new()
 	back.axis = JOY_AXIS_LEFT_Y
 	back.axis_value = 1.0
@@ -240,25 +277,6 @@ func _stick() -> void:
 		camera.look(Vector2(0, -direction * 10000.0))
 		_t.near("mouse reaches the same vertical limit", camera.pitch, direction * PI * 0.5)
 		_t.check("looking straight up or down keeps steering horizontal", camera.yaw_basis().is_equal_approx(heading))
-
-
-# Run once a run is on: the hold reads cl_retry, the action RB and R both fill.
-func _retry() -> void:
-	var game = _game
-	Input.action_press("cl_retry")
-	for i in 4:
-		game.step_restart_hold(0.1, Input.is_action_pressed("cl_retry"))
-	_t.check("S1-4 a 0.4 s hold does not restart", not game._restart_latched and absf(game.restart_hold_fraction() - 0.8) < 0.01, "fraction %.2f" % game.restart_hold_fraction())
-	Input.action_release("cl_retry")
-	game.step_restart_hold(0.1, Input.is_action_pressed("cl_retry"))
-	_t.eq("S1-4 letting go clears the hold", game.restart_hold_fraction(), 0.0)
-	Input.action_press("cl_retry")
-	for i in 5:
-		game.step_restart_hold(0.1, Input.is_action_pressed("cl_retry"))
-	_t.check("S1-4 a 0.5 s hold restarts", game._restart_latched, "")
-	Input.action_release("cl_retry")
-	game.step_restart_hold(0.1, Input.is_action_pressed("cl_retry"))
-	_t.check("S1-4 the latch clears on release", not game._restart_latched, "")
 
 
 func _device() -> void:

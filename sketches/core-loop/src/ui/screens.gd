@@ -640,6 +640,8 @@ func _on_flow_changed(state: String) -> void:
 		ending_sequence.cancel()
 		ending_sequence.queue_free()
 		ending_sequence = null
+		# A supper broken off takes its way to the title with it.
+		_home_after_ending = false
 	_content.visible = true
 	_veil.visible = true
 	_state = state
@@ -1609,6 +1611,11 @@ func start_ending_prelude() -> void:
 	if script == null:
 		game.flow.start_lap()
 		return
+	# A win still being told holds the victory banner back, and these screens stay hidden with it.
+	_veil_wait = 0.0
+	if _tween != null:
+		_tween.kill()
+	visible = true
 	_content.visible = false
 	_veil.visible = false
 	_ending_left = ENDING_HOLD

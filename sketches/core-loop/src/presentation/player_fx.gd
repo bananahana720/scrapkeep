@@ -34,24 +34,6 @@ const RENDER_PRIORITY := -4
 
 const MIGHT_TIERS := ["small", "rising", "grown", "mighty"]
 
-const WORDS := {
-	"smash": {"text": "KLANG", "size": 0.68},
-	"slam": {"text": "WHUMP", "size": 0.56},
-	"landing": {"text": "KRUNCH", "size": 0.52},
-	"launch": {"text": "FWOOSH", "size": 0.56},
-	"rocket": {"text": "KA-BOOM", "size": 0.72},
-	"vault": {"text": "BOING", "size": 0.52},
-	"ignite": {"text": "VRAAAM", "size": 0.60},
-	"heft_up": {"text": "KACHUNK", "size": 0.72},
-	"fused": {"text": "FUSED", "size": 0.60},
-	"ultimate": {"text": "KRA-KOOM", "size": 0.92},
-	"paid": {"text": "SHORT", "size": 0.62},
-	"wham": {"text": "WHAM", "size": 0.72},
-	"strike": {"text": "STRIKE", "size": 0.78},
-	"beat": {"text": "BWAP", "size": 0.44},
-	"redline": {"text": "KA-BLAM", "size": 0.85},
-}
-const ONBEAT_GROW := 1.4
 const READ_SIZE := 0.46
 const STACK_LOW := 1.8
 const STACK_TOP := 3.8
@@ -64,81 +46,29 @@ const CONTACT_KINDS := ["ram", "slam", "stomp"]
 const STRIKE_PINS := 3
 const STRIKE_WINDOW_S := 0.6
 
-const PILOT_WORDS := {
-	"pylon_engineer": {"launch": "ZWOOSH"},
-	"runner_gunner": {"smash": "PING"},
-	"demolitions_caster": {"slam": "BOOM", "rocket": "BOOM"},
-	"tarn": {"smash": "GRRAK", "slam": "KRASH"},
-	"tally": {"smash": "KA-CHUNK"},
-	"remembered_cannon": {"launch": "KA-THOOM", "smash": "THOOM"},
-	"line_splicer": {"launch": "ZIP-SNAP", "smash": "SPLICE"},
-}
 const WORD_POOL := 4
+# The machines' own sound words, in machine_fx: a hit is told by the hit.
+const COMIC_WORDS := false
 const WORDS_ALIVE := 2
-const WORD_GAP_S := 0.35
-const WORD_REPEAT_S := 1.2
-const BEAT_REPEAT_S := 4.0
+const BEAT_GAP_S := 0.34
 const WORD_WARNING_GAP := 24.0
 const FOE_REACH_M := 25.0
 const FOE_MIN_PX := 24.0
-const SPOT_BESIDE := 0.32
-const SPOT_DROP := 0.22
 const MARKS_GROUP := "foe_marks"
 const FLOURISH_GROUP := "word_flourish"
 const KEEP_GROUP := "word_keep_clear"
 const ROOM_GROUP := "word_room"
 
-const PROTO_DARK_COCKPIT := 0
-const PROTO_MICRO_STAMP := 1
-const PROTO_COMBO_KICK := 2
-
-const HIGH_SIGNAL_WORDS := {
-	"slam": true,
-	"rocket": true,
-	"heft_up": true,
-	"fused": true,
-	"ultimate": true,
-	"wham": true,
-	"strike": true,
-	"beat": true,
-	"redline": true,
-}
-const FODDER_WORDS := {
-	"smash": true,
-	"landing": true,
-	"launch": true,
-	"vault": true,
-	"ignite": true,
-	"paid": true,
-}
-const MICRO_WORD_SCALE := 0.55
-const MICRO_WORD_ALPHA := 0.78
-const MICRO_PERIPHERY_PUSH := 1.35
-const COMBO_WORD_WINDOW_S := 1.8
-const COMBO_WORD_STEP := 0.14
-const COMBO_WORD_MAX_SCALE := 1.42
-
-static var proto_mode := PROTO_MICRO_STAMP
 static var rect_tests := 0
 
 
 static func reset_for_tests() -> void:
 	rect_tests = 0
-	proto_mode = PROTO_MICRO_STAMP
 
 
-static func is_high_signal_word(id: String) -> bool:
-	return HIGH_SIGNAL_WORDS.has(id)
-
-
-static func is_fodder_word(id: String) -> bool:
-	return FODDER_WORDS.has(id)
 const WORD_LIFE := 0.6
-const HULL_WORDS := {"slam": 0.39, "strike": 0.39, "beat": 0.39, "fused": 0.22}
-const HULL_CLEARANCE := 3.15
 const WORD_STAMP_S := 0.1
 const WORD_EXIT_S := 0.2
-const SMASH_WORD_MPS := [22.0, 12.0]
 const SMASH_FRAME_MPS := [32.0, 18.0]
 const FRAME_FRAMES := 3
 const FRAME_GAP_S := 0.6
@@ -172,13 +102,10 @@ var _warn_frame := -1
 var _warn_rects: Array[Rect2] = []
 var _fight_frame := -1
 var _fight_cache: Array[Rect2] = []
-var _fight_kind: Array[String] = []
 var _rng := RandomNumberGenerator.new()
 var _font: Font
 var _words: Array = []
-var _last_word := -1.0e9
-var _word_seen := {}
-var _side := 1.0
+var _last_beat := -1.0e9
 var _aura: MultiMeshInstance3D
 var _mote_colors: Array = []
 var _mote_flare := 0.0
@@ -198,11 +125,9 @@ var _boon_next := 0
 var _last_boon := -1.0e9
 var _frame: Control
 var _last_frame := -1.0e9
-var _kill_times: Array = []
 const MIGHT_REFRESH_S := 0.25
 var _might_wait := 0.0
 var _pin_times: Array = []
-var _combo_word_times: Array = []
 
 
 var _dunk_glow: MeshInstance3D
@@ -474,17 +399,9 @@ func _wire() -> void:
 	events.enemy_struck.connect(_on_struck)
 	events.harpoon_smashed.connect(_on_smashed)
 	events.slammed.connect(_on_slammed)
-	events.landed.connect(func(impact: float):
-		if impact >= 24.0:
-			word("landing", _beside_ball()))
-	events.launched.connect(func(_v: Vector3): word("launch", _beside_ball()))
-	SignalWire.listen(events, "rocket_jumped", func(at: Vector3, _speed: float): word("rocket", at + Vector3.UP * 1.8))
-	SignalWire.listen(events, "vault_kicked", func(at: Vector3, _speed: float): word("vault", at + Vector3.UP * 1.6))
 	SignalWire.listen(events, "ultimate_landed", func(_id: String, at: Vector3, hits: int, _dmg: float):
 		if hits > 0:
-			word("ultimate", at + Vector3.UP * 2.0)
 			impact_frame(at, 1.0))
-	events.enemy_killed.connect(_on_killed)
 	SignalWire.listen(events, "enemy_pinned", _on_pinned)
 	events.stage_entered.connect(func(_stage: int, _retry: bool): clear())
 	_wire_weapon()
@@ -503,14 +420,12 @@ func _on_heft_up(heft_class: int, _heft: float) -> void:
 	refresh_might()
 	if might > before and heft_class > 1:
 		column(Palette.BRASS)
-		word("heft_up", _beside_ball())
 
 
 func _on_evolution(part_id: String) -> void:
 	_evolutions += 1
 	refresh_might()
 	column(part_color(part_id).lerp(Palette.BRASS, 0.4))
-	word("fused", _beside_ball())
 
 
 static func rout_owns_hit(enemy: Node3D) -> bool:
@@ -520,8 +435,6 @@ static func rout_owns_hit(enemy: Node3D) -> bool:
 func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	_mote_flare = 1.0
 	if kind in LAUNCH_KINDS and _tier() >= SpeedTier.BLAZING and is_instance_valid(enemy) and enemy.is_inside_tree():
-		if not rout_owns_hit(enemy):
-			word("wham", enemy.global_position + Vector3.UP * 1.8, Color.TRANSPARENT, enemy)
 		impact_frame(enemy.global_position, clampf(0.6 + 0.4 * might, 0.0, 1.0))
 	elif kind in CONTACT_KINDS and might_tier(might) >= 2 and is_instance_valid(enemy) and enemy.is_inside_tree():
 		impact_frame(enemy.global_position, 0.4 + 0.4 * might)
@@ -545,24 +458,9 @@ func _boon(at: Vector3) -> void:
 	spawned["boon"] = spawned.get("boon", 0) + 1
 
 
-func _has_enemy_near(at: Vector3, radius: float) -> bool:
-	if not is_inside_tree():
-		return false
-	var r2 := radius * radius
-	for node in get_tree().get_nodes_in_group("enemy"):
-		if node is Node3D and is_instance_valid(node) and node.is_inside_tree():
-			if node.has_method("is_dead") and node.is_dead():
-				continue
-			if (node as Node3D).global_position.distance_squared_to(at) <= r2:
-				return true
-	return false
-
-
 func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 	if strength < 0.5:
 		return
-	if _has_enemy_near(at, 7.5):
-		word("slam", at + Vector3.UP * 1.6)
 	if might >= 0.25 and not _mote_colors.is_empty():
 		_boon(at + Vector3.UP * 0.4)
 	if might_tier(might) >= 2:
@@ -573,9 +471,7 @@ static func boon_count(value: float) -> int:
 	return int(round(BOON * clampf(value, 0.0, 1.0)))
 
 
-func _on_smashed(enemy: Node3D, at: Vector3, speed: float) -> void:
-	if speed >= lerpf(SMASH_WORD_MPS[0], SMASH_WORD_MPS[1], might):
-		word("smash", at + Vector3.UP * 1.8, Color.TRANSPARENT, enemy)
+func _on_smashed(_enemy: Node3D, at: Vector3, speed: float) -> void:
 	if speed >= lerpf(SMASH_FRAME_MPS[0], SMASH_FRAME_MPS[1], might):
 		impact_frame(at, clampf(0.6 + might * 0.4, 0.0, 1.0))
 
@@ -595,57 +491,21 @@ func _on_pinned(victim: Node3D, _damage: float) -> void:
 		_pin_times.pop_front()
 	if _pin_times.size() == STRIKE_PINS and is_instance_valid(victim) and victim.is_inside_tree():
 		_receive(victim, Palette.BRASS)
-		word("strike", victim.global_position + Vector3.UP * 2.0, Palette.BRASS, victim)
 		impact_frame(victim.global_position, 0.8)
 
 
-func on_beat_hit(enemy: Node3D, kind: String) -> void:
-	_on_beat_word.call_deferred(enemy, kind, _clock)
+func on_beat_hit(enemy: Node3D, _kind: String) -> void:
+	_beat_burst.call_deferred(enemy)
 
 
 # Untyped: Godot rejects a freed instance for a typed parameter before is_instance_valid() runs.
-func _on_beat_word(enemy, _kind: String, at_clock: float) -> void:
+func _beat_burst(enemy) -> void:
 	spawned["on_beat"] = spawned.get("on_beat", 0) + 1
-	if is_instance_valid(enemy) and rout_owns_hit(enemy):
+	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or rout_owns_hit(enemy) or _clock - _last_beat < BEAT_GAP_S:
 		return
-	for w in _words:
-		if w["t"] < 1.0 and float(w.get("born", -1.0)) >= at_clock and w["id"] != "read":
-			var grown: Array[Rect2] = []
-			if camera != null and camera.cam != null:
-				grown.append(_word_rect(camera.cam, w["at"], float(w["away"]) > 0.0, float(w["width_px"]),
-					float(w["size"]) * ONBEAT_GROW, w["node"].pixel_size))
-			var around := _fight_rects().duplicate()
-			around.append_array(_keep_rects())
-			if grown.is_empty() or word_spot(grown, around) == 0:
-				w["size"] = float(w["size"]) * ONBEAT_GROW
-			return
-	if not is_instance_valid(enemy) or not enemy.is_inside_tree():
-		return
-	var foe_pos: Vector3 = (enemy as Node3D).global_position
-	if camera != null and camera.cam != null:
-		if camera.cam.is_position_behind(foe_pos) or foe_pos.distance_squared_to(player.shown_position()) > 324.0:
-			return
-	var anchor := foe_pos + Vector3.UP * 1.4 if (camera != null and camera.cam != null) else _beside_ball()
-	if word("beat", anchor, Color.TRANSPARENT, enemy):
-		_receive(enemy, Palette.ARC)
-		_words_by_id("beat")["size"] *= ONBEAT_GROW
-
-
-func _words_by_id(id: String) -> Dictionary:
-	for w in _words:
-		if w.get("id", "") == id and w["t"] < 1.0:
-			return w
-	return {}
-
-
-func _on_killed(_kind: String, at: Vector3, _scrap: int) -> void:
-	if _pilot_id() != "tally":
-		return
-	_kill_times.append(_clock)
-	while not _kill_times.is_empty() and _clock - float(_kill_times[0]) > 0.25:
-		_kill_times.pop_front()
-	if _kill_times.size() == 2:
-		word("paid", at + Vector3.UP * 1.8, Palette.AMBER)
+	_last_beat = _clock
+	spawned["beat_burst"] = spawned.get("beat_burst", 0) + 1
+	_receive(enemy, Palette.ARC)
 
 
 func clear() -> void:
@@ -656,9 +516,7 @@ func clear() -> void:
 		w["node"].visible = false
 	overdrive = false
 	heat = 0.0
-	_kill_times.clear()
 	_pin_times.clear()
-	_combo_word_times.clear()
 	if _frame != null:
 		_frame.hide_now()
 		if not _frame._warmed:
@@ -707,21 +565,8 @@ static func word_font() -> Font:
 	return load(WORD_FONT_PATH) if ResourceLoader.exists(WORD_FONT_PATH) else null
 
 
-func word_text(id: String) -> String:
-	var own: Dictionary = PILOT_WORDS.get(_pilot_id(), {})
-	return String(own.get(id, WORDS[id]["text"]))
-
-
-func words_alive() -> int:
-	var n := 0
-	for w in _words:
-		if w["t"] < 1.0 and w["id"] != "read":
-			n += 1
-	return n
-
-
 func candy_room() -> bool:
-	var n := words_alive()
+	var n := 0
 	if not is_instance_valid(_machine) and is_inside_tree():
 		for other in get_tree().get_nodes_in_group(MARKS_GROUP):
 			if other != self and other.has_method("candy_alive"):
@@ -819,100 +664,6 @@ func _keep_rects() -> Array[Rect2]:
 	return _keep_cache
 
 
-# Untyped: Godot rejects a freed instance for a typed parameter before validity checks run.
-func word(id: String, at: Vector3, color := Color.TRANSPARENT, foe = null) -> bool:
-	if not WORDS.has(id) or root == null or not root.is_inside_tree() or ScreenCards.quiet(root.get_tree()):
-		return false
-	var repeat := BEAT_REPEAT_S if id == "beat" else WORD_REPEAT_S
-	if _clock - _last_word < WORD_GAP_S or _clock - float(_word_seen.get(id, -1.0e9)) < repeat:
-		return false
-	if not candy_room() or Density.live().band()["max"] > 0.7:
-		return false
-	var keep_active := not _keep_rects().is_empty()
-	var fodder := FODDER_WORDS.has(id)
-	if proto_mode == PROTO_DARK_COCKPIT and fodder and keep_active:
-		spawned["word_suppressed"] = spawned.get("word_suppressed", 0) + 1
-		return false
-	var slot := _free_slot()
-	var label: Label3D = slot["node"]
-	var text := word_text(id)
-	var width_px := _text_px(label, text)
-	var size := float(WORDS[id]["size"]) * (1.0 + 0.8 * might)
-	if id in HULL_WORDS:
-		size = minf(size, 0.94)
-	var micro := proto_mode == PROTO_MICRO_STAMP and fodder and keep_active
-	if micro:
-		size *= MICRO_WORD_SCALE
-	elif proto_mode == PROTO_COMBO_KICK:
-		_combo_word_times.append(_clock)
-		while not _combo_word_times.is_empty() and _clock - float(_combo_word_times[0]) > COMBO_WORD_WINDOW_S:
-			_combo_word_times.pop_front()
-		var combo_scale := minf(COMBO_WORD_MAX_SCALE, 1.0 + float(maxi(0, _combo_word_times.size() - 1)) * COMBO_WORD_STEP)
-		size *= combo_scale
-	var placed := clear_of_lane(at)
-	var right_of_ball := true
-	if camera != null and camera.cam != null:
-		var cam: Camera3D = camera.cam
-		var side: Vector3 = cam.global_basis.x
-		var rel: Vector3 = placed - player.shown_position()
-		right_of_ball = rel.dot(side) >= 0.0
-		var grow := ONBEAT_GROW if id == "beat" else 1.0
-		var beside_mult := MICRO_PERIPHERY_PUSH if micro else 1.0
-		var spots: Array = [[placed, right_of_ball], [placed - side * 2.0 * rel.dot(side), not right_of_ball]]
-		var avoid := _fight_rects().duplicate()
-		var kinds := _fight_kind.duplicate()
-		for r in _keep_rects():
-			avoid.append(r)
-			kinds.append("keep")
-		for lr in live_word_rects(cam):
-			avoid.append(lr)
-			kinds.append("word")
-		var bodies := foe_rects(foe, cam)
-		if not bodies.is_empty():
-			var whole := bodies[0]
-			for r in bodies:
-				avoid.append(r.grow(WORD_WARNING_GAP))
-				kinds.append("foe")
-				whole = whole.merge(r)
-			var stack := stack_rect(foe, cam) if _marked(foe) else Rect2()
-			if stack.has_area():
-				avoid.append(stack.grow(WORD_WARNING_GAP))
-				kinds.append("marks")
-				whole = whole.merge(stack)
-			var tall := size * grow * WORD_SCREEN * cam.get_viewport().get_visible_rect().size.y
-			var p := cam.unproject_position(placed)
-			var depth := -(cam.global_transform.affine_inverse() * placed).z
-			spots.append([cam.project_position(Vector2(p.x, whole.position.y - WORD_WARNING_GAP - tall * 0.6 - 1.0), maxf(depth, cam.near + 0.1)), right_of_ball])
-		var ball: Vector3 = player.shown_position()
-		var half := _half_height(cam, ball)
-		var first_side := 1.0 if right_of_ball else -1.0
-		if id in HULL_WORDS:
-			var screen_ball := cam.unproject_position(ball)
-			var gap := HULL_CLEARANCE * cam.get_viewport().get_visible_rect().size.y / (2.0 * half)
-			avoid.append(Rect2(screen_ball - Vector2.ONE * gap, Vector2.ONE * gap * 2.0))
-			kinds.append("hull")
-			for drop in [0.0, 0.25]:
-				for direction in [-first_side, first_side]:
-					spots.push_front([ball + side * (HULL_CLEARANCE + 0.05) * direction + cam.global_basis.y * half * drop, direction > 0.0])
-		for drop in [0.0, SPOT_DROP, -SPOT_DROP, 2.0 * SPOT_DROP, -2.0 * SPOT_DROP]:
-			for sgn in [first_side, -first_side]:
-				var near := clear_of_lane(ball + side * half * SPOT_BESIDE * beside_mult * sgn - cam.global_basis.y * half * drop)
-				spots.append([near, sgn > 0.0])
-		var pick := _pick_spot(cam, spots, width_px, size * grow, label.pixel_size, avoid)
-		if pick < 0:
-			spawned["word_held"] = spawned.get("word_held", 0) + 1
-			var why := _held_by(cam, spots[0], width_px, size * grow, label.pixel_size, avoid, kinds)
-			spawned["held_" + why] = spawned.get("held_" + why, 0) + 1
-			return false
-		placed = spots[pick][0]
-		right_of_ball = spots[pick][1]
-	_last_word = _clock
-	_word_seen[id] = _clock
-	slot["alpha_mult"] = MICRO_WORD_ALPHA if micro else 1.0
-	_stamp_word(slot, id, text, placed, right_of_ball, width_px, size, color if color.a > 0.0 else heat_tint(_word_color(id)))
-	return true
-
-
 func read_word(text: String, foe: Node3D, color: Color) -> bool:
 	if text == "" or root == null or not root.is_inside_tree() or camera == null or camera.cam == null or ScreenCards.quiet(root.get_tree()):
 		return false
@@ -944,7 +695,6 @@ func read_word(text: String, foe: Node3D, color: Color) -> bool:
 	if pick < 0:
 		spawned["word_held"] = spawned.get("word_held", 0) + 1
 		return false
-	slot["alpha_mult"] = 1.0
 	_stamp_word(slot, "read", text, spots[pick][0], spots[pick][1], width_px, READ_SIZE, color)
 	return true
 
@@ -1003,7 +753,6 @@ func _stamp_word(slot: Dictionary, id: String, text: String, at: Vector3, right:
 	slot["at"] = at
 	slot["tilt"] = _rng.randf_range(-0.2, 0.2)
 	slot["size"] = size
-	slot["born"] = _clock
 	label.visible = true
 	_draw_word(slot)
 	spawned["word_" + id] = spawned.get("word_" + id, 0) + 1
@@ -1024,9 +773,6 @@ func _fight_rects() -> Array[Rect2]:
 	_fight_frame = frame
 	spawned["fight_refresh"] = spawned.get("fight_refresh", 0) + 1
 	_fight_cache = _warnings().duplicate()
-	_fight_kind = []
-	_fight_kind.resize(_fight_cache.size())
-	_fight_kind.fill("warning")
 	var cam: Camera3D = camera.cam if camera != null else null
 	if cam == null:
 		return _fight_cache
@@ -1053,30 +799,17 @@ func _fight_rects() -> Array[Rect2]:
 		if maxf(whole.size.x, whole.size.y) < FOE_MIN_PX and not marks.has_area():
 			continue
 		for r in bodies:
-			_add_avoid(r, "foe")
+			_add_avoid(r)
 		if marks.has_area():
-			_add_avoid(marks, "marks")
+			_add_avoid(marks)
 	for layer in get_tree().get_nodes_in_group(DamageNumbers.GROUP):
 		for r in layer.path_rects():
-			_add_avoid(r, "number")
+			_add_avoid(r)
 	return _fight_cache
 
 
-func _add_avoid(r: Rect2, kind: String) -> void:
+func _add_avoid(r: Rect2) -> void:
 	_fight_cache.append(r.grow(WORD_WARNING_GAP))
-	_fight_kind.append(kind)
-
-
-static func _held_by(cam: Camera3D, spot: Array, width_px: float, size: float, pixel_size: float, avoid: Array[Rect2], kinds: Array) -> String:
-	var view := cam.get_viewport().get_visible_rect().size
-	var safe := Rect2(view * 0.5 * (Vector2.ONE - WORD_SAFE), view * WORD_SAFE)
-	var r := _word_rect(cam, spot[0], spot[1], width_px, size, pixel_size)
-	if not safe.encloses(r):
-		return "safe"
-	for i in avoid.size():
-		if avoid[i].intersects(r):
-			return kinds[i]
-	return "other"
 
 
 static func word_spot(spots: Array[Rect2], avoid: Array[Rect2]) -> int:
@@ -1134,25 +867,6 @@ static func _word_rect(cam: Camera3D, at: Vector3, right: bool, width_px: float,
 	return Rect2(Vector2(p.x if right else p.x - wide, p.y - tall * 0.6), Vector2(wide, tall * 1.2))
 
 
-func _word_color(id: String) -> Color:
-	match id:
-		"ignite":
-			return HEAT_COLOR
-		"heft_up", "fused":
-			return Palette.BRASS
-	return player.class_color().lerp(Color.WHITE, FlashGuard.whiten(0.2))
-
-
-func _beside_ball() -> Vector3:
-	_side = -_side
-	var ball: Vector3 = player.shown_position()
-	if camera == null or camera.cam == null:
-		return ball + Vector3.UP * 2.3 + Vector3.RIGHT * 1.6 * _side
-	var cam: Camera3D = camera.cam
-	var half := _half_height(cam, ball)
-	return ball + cam.global_basis.y * half * 0.3 + cam.global_basis.x * half * 0.22 * _side
-
-
 static func _half_height(cam: Camera3D, at: Vector3) -> float:
 	var depth := maxf(0.5, -(cam.global_transform.affine_inverse() * at).z)
 	return depth * tan(deg_to_rad(cam.fov) * 0.5)
@@ -1172,31 +886,6 @@ static func _in_safe_area(cam: Camera3D, at: Vector3, margin := Vector2.ZERO) ->
 	return cam.project_position(clamped, depth)
 
 
-const LANE_M := 2.5
-const LANE_AHEAD_M := 30.0
-
-
-func clear_of_lane(at: Vector3) -> Vector3:
-	var v: Vector3 = _velocity()
-	v.y = 0.0
-	if v.length() < 1.0:
-		return at
-	var dir := v.normalized()
-	var ball: Vector3 = player.shown_position()
-	var rel := at - ball
-	var ahead := rel.dot(dir)
-	if ahead <= 0.0 or ahead > LANE_AHEAD_M:
-		return at
-	var lateral := rel - dir * ahead
-	lateral.y = 0.0
-	if lateral.length() >= LANE_M:
-		return at
-	var side := dir.cross(Vector3.UP).normalized()
-	if lateral.length() > 0.01:
-		side = lateral.normalized()
-	return at + side * (LANE_M - lateral.length() + 0.3)
-
-
 func _draw_word(slot: Dictionary) -> void:
 	var label: Label3D = slot["node"]
 	var t: float = slot["t"] * WORD_LIFE
@@ -1204,18 +893,13 @@ func _draw_word(slot: Dictionary) -> void:
 	var scale := 1.0
 	var slide := 0.0
 	var alpha := 1.0
-	var hull_word := HULL_WORDS.has(slot["id"])
-	if hull_word:
-		alpha = 0.92 * (1.0 - smoothstep(0.42, 1.0, slot["t"]))
-		if not reduced_motion:
-			scale = 1.0 - 0.38 * smoothstep(0.12, 1.0, slot["t"])
-	elif not reduced_motion:
+	if not reduced_motion:
 		if t < WORD_STAMP_S * 0.5:
 			scale = lerpf(1.7, 0.9, t / (WORD_STAMP_S * 0.5))
 		elif t < WORD_STAMP_S:
 			scale = lerpf(0.9, 1.0, (t - WORD_STAMP_S * 0.5) / (WORD_STAMP_S * 0.5))
 	var exit_from := WORD_LIFE - WORD_EXIT_S
-	if not hull_word and t > exit_from:
+	if t > exit_from:
 		var u := (t - exit_from) / WORD_EXIT_S
 		alpha = 1.0 - u
 		slide = 0.0 if reduced_motion else u * u * 1.4
@@ -1231,19 +915,11 @@ func _draw_word(slot: Dictionary) -> void:
 		at += basis.x * float(slot.get("away", 1.0)) * width_m * 0.5
 		var px_per_m := cam.get_viewport().get_visible_rect().size.y / (2.0 * half)
 		at = _in_safe_area(cam, at, Vector2(width_m * 0.5, metres * 0.6) * px_per_m)
-		if hull_word:
-			var ball: Vector3 = player.shown_position()
-			var away := float(slot["away"])
-			var gap := HULL_CLEARANCE * half / _half_height(cam, ball)
-			var screen := cam.unproject_position(at)
-			var separation := (screen.x - cam.unproject_position(ball).x) * away / px_per_m
-			at += basis.x * away * maxf(0.0, gap + width_m * scale * 0.5 - separation)
 		at += (basis.x + basis.y) * slide * half * 0.25
 	basis = basis * Basis(Vector3.BACK, slot["tilt"])
 	label.global_transform = Transform3D(basis.scaled(Vector3.ONE * metres * scale / 0.7), at)
-	var alpha_mult := float(slot.get("alpha_mult", 1.0))
-	label.modulate.a = FlashGuard.info(alpha * alpha_mult)
-	label.outline_modulate = Color(INK.r, INK.g, INK.b, alpha * alpha_mult)
+	label.modulate.a = FlashGuard.info(alpha)
+	label.outline_modulate = Color(INK.r, INK.g, INK.b, alpha)
 
 
 func impact_frame(at: Vector3, strength: float) -> bool:
@@ -1789,7 +1465,6 @@ func _draw_overdrive(delta: float) -> void:
 	if overdrive_step(speed, delta):
 		spawned["ignite"] = spawned.get("ignite", 0) + 1
 		var back: Vector3 = player.shown_position() - v.normalized() * 1.5
-		word("ignite", _beside_ball())
 		impact_frame(player.shown_position(), 0.6)
 		if vfx != null:
 			vfx.glyph("overdrive", back, 0.8, 4.0, 0.3, v, "ring", HEAT_COLOR)
@@ -1865,7 +1540,6 @@ func _wire_redline() -> void:
 
 func _on_redline_blast(at: Vector3, _force: float) -> void:
 	spawned["redline_blast"] = spawned.get("redline_blast", 0) + 1
-	word("redline", at + Vector3.UP * 2.0)
 	impact_frame(at, 1.0)
 	if vfx != null:
 		vfx.glyph("redline_blast", at + Vector3.UP * 0.3, 1.0, Redline.BLAST_RADIUS, 0.35, Vector3.UP, "ring", BLAST_RING)
@@ -2267,28 +1941,22 @@ func _on_weapon_shot(weapon: String, from: Vector3, to: Vector3) -> void:
 	if halo_pilot(cadence):
 		_ensure_halo()
 		_halo_spent = true
-		if float(cadence.get("recover", 0.0)) > 0.0:
-			_halo.release(dir)
-		else:
-			_halo.tap()
-			_tap_arc(dir)
+		_release_halo(dir)
 	elif _pilot_id() == RIVET:
 		_rivet_shot(from, dir)
 
 
-func _on_gauge_released(_id: String, fraction: float) -> void:
+func _on_gauge_released(_id: String, _fraction: float) -> void:
 	if _halo == null or not halo_pilot(weapon_cadence()):
 		return
 	_halo_spent = true
-	if fraction <= ChargeHalo.TAP_FLOOR:
-		_halo.tap()
-		_tap_arc(_halo.forward())
-	else:
-		_halo.release(_halo.forward())
+	_release_halo(_halo.forward())
 
 
-func _tap_arc(dir: Vector3) -> void:
-	spawned["sable_tap"] = spawned.get("sable_tap", 0) + 1
+# One small arc at the prongs, tapped or charged. The bolt itself says how strong it was.
+func _release_halo(dir: Vector3) -> void:
+	_halo.release()
+	spawned["sable_arc"] = spawned.get("sable_arc", 0) + 1
 	if vfx != null:
 		vfx.glyph("shot_fired", _halo.tip(), ChargeHalo.ARC_LENGTH, ChargeHalo.ARC_LENGTH, ChargeHalo.ARC_LIFE, dir, "arc", Palette.ARC)
 
@@ -2533,7 +2201,7 @@ func _process(delta: float) -> void:
 	for w in _words:
 		if w["t"] >= 1.0:
 			continue
-		w["t"] = minf(1.0, w["t"] + delta / float(HULL_WORDS.get(w["id"], WORD_LIFE)))
+		w["t"] = minf(1.0, w["t"] + delta / WORD_LIFE)
 		if w["t"] >= 1.0:
 			w["node"].visible = false
 		else:
