@@ -138,7 +138,7 @@ const WARDS := {
 }
 
 const PLATE_NUDGES := {
-	"dam_era_gate_flags": [-4, 3],
+	"dam_era_gate_flags": [-4, 9],
 	"dam_dedication_plaque": [0, 10],
 	"ancient_eye_marks": [1.5, 0],
 }

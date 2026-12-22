@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "180da7fa7d170d7feb0c2e19943ac7c6bc859de620aec3f4ef72cfd25d7c105c",
+  "bake_sha256": "5bf010cc6e1407971aa78422cff26d34b7e88f7c28d4070f8cde8d10d45e9e66",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,26 +9,26 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1127316,
-  "edges": 307920,
+  "bytes": 1125865,
+  "edges": 307942,
   "first_failed": "",
   "flags": {
     "deck": 12,
     "door_ok": 40176,
     "line": 152,
     "open": 40413,
-    "sight_ok": 4013,
+    "sight_ok": 4053,
     "under": 0
   },
   "full_visit_m": 1909,
   "full_visit_ratio": "1.743",
-  "graph_sha256": "ec1eca4a0e9f9c89daf90ab2b3d1ea0f2bd7f2f884b15c3288de7625dac05bb9",
+  "graph_sha256": "3e41ccf269c6fce3a63d5a75e339b3b023f1928221cd3cf8c89dc390c2c71652",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2422,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "539e5942f590af7b09d81eebe7030a1e5c0672ff2b6bddf74bf4705232e94576",
+  "park_sha256": "f0aa7e65438bbe3d96e771ff38870ec49a121c693d8191ee79c4a7fe66089344",
   "pockets": [
     {
       "clear_ring": [],
@@ -293,6 +293,14 @@
         "viable": true
       },
       {
+        "cost": 453.2,
+        "d_landmark": 634.2,
+        "name": "canal_chase_floor",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 42.9,
         "d_landmark": 1044.8,
         "name": "intake_headworks",
@@ -301,11 +309,11 @@
         "viable": false
       }
     ],
-    "count": 107,
+    "count": 108,
     "crossings": {
       "drop": 73,
       "ride": 9,
-      "walk": 183
+      "walk": 184
     },
     "hidden": [
       {

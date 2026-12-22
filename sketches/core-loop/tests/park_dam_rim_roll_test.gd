@@ -43,8 +43,9 @@ const ESCAPE_S := 1.5
 const LEAVE_M := 8.0
 const LAUNCH_MPS := 45.0
 const SETTLE_S := 4.5
-# A ball resting at the foot's crease stands off the foot line by up to its radius (the face starts mid cell).
-const FACE_SLACK_M := Tuning.RADIUS + 0.5
+# A ball resting at the foot's crease stands off the foot line by up to its radius and half a 2 m ground cell (the
+# face starts mid cell).
+const FACE_SLACK_M := Tuning.RADIUS + 1.0
 const SNAP_M := 8.0
 const FLOOR_SLACK_M := 3.0
 # The play rect stands within this of every foot, so a rescue lands at the wall and no ground runs on past it (the south
@@ -87,6 +88,9 @@ func _run() -> void:
 			var foot := _point([side], s, 0.0)
 			var crest := _point([side], s, -RISE_M)
 			if side == "west":
+				# The nearer wall ends with the play rect; no ground north of it can be reached.
+				if s < rect.position.y:
+					continue
 				foot.x = _west_foot(s)
 				crest.x = foot.x - RISE_M
 			var rise: float = terrain.height(crest.x, crest.y) - terrain.height(foot.x, foot.y)

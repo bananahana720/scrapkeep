@@ -3,7 +3,7 @@ extends RefCounted
 const RADIUS := Vector2(20.0, 120.0)
 const ROWS := {
 	"park_dam": [
-		{"id": "intake_breather", "at": Vector2(128.0, -360.0), "radius_m": 60.0},
+		{"id": "intake_breather", "at": Vector2(128.0, -380.0), "radius_m": 60.0},
 	],
 	"park_pit": [
 		{"id": "upper_haul_breather", "at": Vector2(0.0, -340.0), "radius_m": 60.0},

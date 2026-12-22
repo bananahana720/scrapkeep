@@ -12,8 +12,8 @@ extends SceneTree
 # stick heading for SHOT_S:
 #   square   due north, square into the face: the control. The ball meets the face and stays at its foot, so the probe
 #            really is at the wall.
-#   goal     straight at the sheet foot (the bot's goal, (5, 566)), 12 degrees off square: a player holding toward the
-#            dam slides west along the foot toward the Eye's mouth.
+#   goal     straight at the gap under the Eye, 30 degrees off square: a player holding toward the way through slides
+#            west along the foot to it.
 #   east     the goal turned 1.5 rad toward +x, the bot's held east side: rolls along the foot into the corner where the
 #            canal's west bank meets the fin.
 #   corner   from where east stopped, back along the foot toward the Eye's mouth: the corner holds no wedge.
@@ -21,7 +21,7 @@ extends SceneTree
 #   back     straight away from the face.
 # Gate: every shot but square and east leaves its start by at least LEAVE_M (planar), square touches the face (its centre
 # reaches FACE_Z less one radius and CONTACT_SLACK_M) without passing it (z under FACE_Z), and east reaches the corner
-# (its centre within a radius and a half of BANK_X).
+# (its centre within a radius and half a 2 m ground cell of BANK_X, as the bank's face starts mid cell).
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -29,7 +29,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const REST := Vector3(40.0, 103.2, 136.6)
-const GOAL := Vector3(5.0, 103.0, 566.0)
+const GOAL := Vector3(0.0, 103.0, 205.0)
 const FACE_Z := 138.0
 const BANK_X := 59.0
 const SHOT_S := 4.0
@@ -76,7 +76,7 @@ func _run() -> void:
 			"max z %.2f" % out["square"]["max_z"])
 	t.check("square: the ball stays south of the face", out["square"]["max_z"] < FACE_Z, "max z %.2f" % out["square"]["max_z"])
 	t.check("square: the face holds it (control)", out["square"]["moved"] < LEAVE_M, "moved %.1f m" % out["square"]["moved"])
-	t.check("east: the ball reaches the corner the bank makes with the fin", absf(out["east"]["end"].x - BANK_X) < 1.5 * Tuning.RADIUS,
+	t.check("east: the ball reaches the corner the bank makes with the fin", absf(out["east"]["end"].x - BANK_X) < Tuning.RADIUS + 1.0,
 			"end %s" % out["east"]["end"])
 	for name in ["goal", "west", "back", "corner"]:
 		t.check("%s: rolls out of the foot" % name, out[name]["moved"] >= LEAVE_M, "moved %.1f m in %.0f s" % [out[name]["moved"], SHOT_S])
