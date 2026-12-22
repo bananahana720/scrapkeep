@@ -177,6 +177,7 @@ const TROUGH_FIELDS := {
 const STOPLOG_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "bays": "n", "pond": "a", "level": "n", "run": "a", "wrecks": "a"}
 const RAKE_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "span": "n", "rise": "n", "travel": "n", "period_s": "n", "scrap": "n", "crew": "s"}
 const PIG_FIELDS := {"id": "s", "muzzle": "v2", "period_s": "n", "crew": "s", "run": "a", "rack": "v2", "rack_yaw_deg": "n"}
+const TANK_FIELDS := {"id": "s", "run": "a"}
 const FOG_FIELDS := {"density": "n", "color": "s"}
 const ACTIVITY_FIELDS := {"id": "s", "activity": ACTIVITY_KINDS, "site": "s", "at": "v2", "pack": "a", "pay": "o"}
 const ROUTE_FIELDS := {"id": "s", "from": "s", "to": "s", "via": "a"}
@@ -295,6 +296,9 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		if float(pigs[id]["period_s"]) <= 0.0:
 			_add(out, id, "range", "the machine needs a period above 0")
 		_run_points(out, id, pigs[id]["run"])
+	var tanks := _rows(out, park, "tank_rows", TANK_FIELDS) if park.has("tank_rows") else {}
+	for id in tanks:
+		_run_points(out, id, tanks[id]["run"])
 	if park.has("approach"):
 		_approach(out, park["approach"], park["play_rect"])
 	if park.has("cable_rows"):

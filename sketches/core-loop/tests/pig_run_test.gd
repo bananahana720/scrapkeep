@@ -8,6 +8,7 @@ extends SceneTree
 # (e) standing water and the end of the run take a pig.
 
 const PigRun := preload("res://src/world/pig_run.gd")
+const Roller := preload("res://src/world/roller.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 
 const ROW := {"id": "pigs", "muzzle": [8, 0], "period_s": 3.0, "crew": "crew", "run": [[8, 0, 2], [0, 20, 9], [0, 200, 9]], "rack": [5, 80], "rack_yaw_deg": 0}
@@ -142,13 +143,13 @@ func _rack() -> void:
 	var made := _stand()
 	made[2].player.at = Vector3(5, 1, 60)
 	_go(made[0], 0.5)
-	t.check("(d) they wait", made[0].pigs.slice(0, 5).all(func(p): return p.phase == PigRun.RACKED))
+	t.check("(d) they wait", made[0].pigs.slice(0, 5).all(func(p): return p.phase == Roller.RESTING))
 	made[2].player.state.velocity = Vector3(0, 0, 20)
 	for i in 60:
 		made[2].player.at.z += 20.0 / Engine.physics_ticks_per_second
 		_go(made[0], 1.0 / Engine.physics_ticks_per_second)
 	var five: Array = made[0].pigs.slice(0, 5)
-	t.check("(d) and leave together, ahead of the ball", five.all(func(p): return p.phase == PigRun.ROLLING and p.at.z > made[2].player.at.z + 2.0),
+	t.check("(d) and leave together, ahead of the ball", five.all(func(p): return p.phase == Roller.ROLLING and p.at.z > made[2].player.at.z + 2.0),
 		str(five.map(func(p): return p.at.z)))
 	t.eq("(d) once", facts.count("pigs_loose"), 1)
 	_drop(made)
@@ -164,7 +165,7 @@ func _ends() -> void:
 		var far := 0.0
 		for i in 14 * Engine.physics_ticks_per_second:
 			_go(made[0], 1.0 / Engine.physics_ticks_per_second)
-			if pig.phase == PigRun.SINKING:
+			if pig.phase == Roller.SINKING:
 				far = maxf(far, pig.at.z)
 		t.check("(e) taken by the %s" % ("pond" if pond else "end of the run"), far > (POND_Z if pond else 198.0) and far < (POND_Z + 15.0 if pond else 215.0), "%.1f" % far)
 		_drop(made)

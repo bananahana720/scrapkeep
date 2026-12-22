@@ -991,7 +991,7 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 		p.lamp_lit = false
 		p.spin_stopping = true
 		_set_lamp_state(p.visual, false)
-	if is_camp and not _no_visuals and not p.fly_parts.is_empty():
+	if not _no_visuals and not p.fly_parts.is_empty():
 		_ensure_camp_fx_pools()
 		_launch_camp_parts(p, at, dir, speed)
 	if p.visual != null and is_instance_valid(p.visual):
@@ -1240,6 +1240,14 @@ static func _model_view(model: String, foot: Vector3) -> Node3D:
 	return root
 
 
+# The same model in the pieces it breaks into, hidden in place until the hit throws them.
+static func _hang_parts(visual: Node3D, model: String, foot: Vector3) -> Array:
+	var loose := _model_view(model, foot)
+	loose.visible = false
+	visual.add_child(loose)
+	return loose.find_children("*", "MeshInstance3D", true, false).map(func(part: Node) -> Dictionary: return {"node": part.name})
+
+
 static func _model_foot(model: String) -> Vector3:
 	var view: Node3D = load(MODEL_PATH % model).instantiate()
 	var box := AABB()
@@ -1273,10 +1281,15 @@ func _register(row: Dictionary) -> Piece:
 	if row.has("model") and not _no_visuals:
 		var foot := _model_foot(row["model"])
 		p.visual = _model_view(row["model"], foot)
+		add_child(p.visual)
 		if row.has("wreck"):
 			p.remains = _model_view(row["wreck"], foot)
+			add_child(p.remains)
+		_attach_custom_nodes(p)
 	var fly: Variant = row.get("fly_parts", [])
 	p.fly_parts = (fly as Array).duplicate(true) if fly is Array else []
+	if row.has("parts") and p.visual != null:
+		p.fly_parts = _hang_parts(p.visual, row["parts"], _model_foot(row["model"]))
 	p.door_axis = String(row.get("door_axis", "y"))
 	p.spin_axis = (row.get("spin_axis", Vector3.UP) as Vector3).normalized()
 	p.dust_kind = String(row.get("dust_kind", ""))

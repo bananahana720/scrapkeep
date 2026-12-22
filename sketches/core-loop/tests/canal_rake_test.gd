@@ -5,7 +5,8 @@ extends SceneTree
 # (b) a shot brings it down where it hung: one fact each for the letting go and the landing, and another load later;
 # (c) with its machine wrecked the load falls, the magnet stops and hangs no more;
 # (d) destructibles.move_piece moves the body, the bounds and what a shot finds, and leaves a broken piece alone;
-# (e) a row's own model fills the piece's box.
+# (e) a row's own model fills the piece's box;
+# (f) a row's parts wait hidden in the model's place and fly when it breaks, one node each.
 
 const Rake := preload("res://src/world/canal_rake.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -133,4 +134,12 @@ func _pieces() -> void:
 	var broke: AABB = pieces.bounds_of("bar")
 	pieces.move_piece("bar", Vector3.ZERO)
 	t.eq("(d) a broken piece stays", pieces.bounds_of("bar"), broke)
+	pieces.add_piece({"id": "board", "tier": 1, "at": Vector3(0, 2, 20), "size": Vector3(5, 4, 0.4),
+		"model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"})
+	pieces.finish_build()
+	var planks: Array = pieces.find_children("IntakePlank*", "MeshInstance3D", true, false)
+	t.check("(f) the planks wait unseen", planks.size() == 6 and planks.all(func(p): return not p.is_visible_in_tree()), str(planks.size()))
+	pieces.hit_piece("board", "ram", INF, Vector3(0, 1, 19.8), Vector3.BACK, 20.0)
+	t.check("(f) and fly from where they were", planks.all(func(p): return p.is_visible_in_tree() and p.global_position.distance_to(Vector3(0, 2, 20)) < 3.0),
+		str(planks.map(func(p): return p.global_position)))
 	pieces.free()
