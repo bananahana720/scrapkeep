@@ -600,6 +600,8 @@ func _untrack_home_enemy_id(eid: int) -> void:
 		_home_alive[hid] = left
 	else:
 		_home_alive.erase(hid)
+
+
 ## Builds the stage's pipes again, whole.
 func rebuild_pipe_works() -> void:
 	_host_pipe_works(terrain.map())

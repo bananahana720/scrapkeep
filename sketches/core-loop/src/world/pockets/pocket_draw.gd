@@ -322,7 +322,7 @@ static func _choose(pool: Array, rng: RandomNumberGenerator) -> Dictionary:
 static func draw(prepared: Dictionary, map, stage: int, rng: RandomNumberGenerator, trade := {}, anchors: Array = [], modifier := {}, world := 0, stages = null) -> Dictionary:
 	var table = _stages(stages)
 	var valid: bool = stage >= 1 and stage <= table.COUNT and map.park.map == table.of(stage).map
-	var slots := Modifier.slots(modifier, stage, Modifier.authored(map)) if valid else 0
+	var slots := Modifier.slots_in(map, modifier, stage) if valid else 0
 	var budget := credits(slots)
 	var metrics := {"initial_credits": budget, "remaining_credits": budget, "failed_placements": 0, "refunded_credits": 0, "chance_opportunities": 0, "chance_hits": 0, "anchors": prepared.anchors.size()}
 	var placed := []
@@ -400,7 +400,7 @@ static func stage_sites(graph, map, run, layout_seed: int, trade := {}, prepared
 	var draw_seed := hash([layout_seed, run.run_seed, run.stage, "pocket_draw"])
 	if cached.has("sites"):
 		# Older entrances store ground rooms only. The perch stream never consumes a room roll.
-		var slots := Modifier.slots(modifier, run.stage, Modifier.authored(map))
+		var slots := Modifier.slots_in(map, modifier, run.stage)
 		cached["vertical_caches"] = _perches(layout, draw_seed, cached.sites, trade, slots) if modifier.get("vertical_caches", true) else []
 		return cached.sites.duplicate(true)
 	var rng := RandomNumberGenerator.new()
