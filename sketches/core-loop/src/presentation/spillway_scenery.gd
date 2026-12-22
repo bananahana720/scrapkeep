@@ -22,8 +22,10 @@ const W1_PBR_SETS := {
 	"penstock_iron": {"tex": "sluice_iron", "kind_id": 3, "scale": 8.5, "normal_scale": 0.94, "roughness": 0.78, "metallic": 0.42, "tint": Color(1.16, 1.12, 1.06)},
 	"canyon_curb": {"tex": "canyon_curb", "kind_id": 4, "scale": 8.5, "normal_scale": 0.84, "roughness": 0.94, "metallic": 0.0, "tint": Color(1.14, 1.12, 1.08)},
 	"spillway_water": {"tex": "spillway_water", "kind_id": 5, "scale": 6.5, "normal_scale": 0.72, "roughness": 0.28, "metallic": 0.14, "tint": Color(1.06, 1.14, 1.12)},
+	# The powerhouse building models name their poured concrete plainly; it is the dam's own.
+	"concrete": {"tex": "dam_concrete", "kind_id": 0, "scale": 7.5, "normal_scale": 0.86, "roughness": 0.92, "metallic": 0.0, "tint": Color(1.16, 1.13, 1.09)},
 	# Powerhouse building sets (Blender procedural bake, seamless 1024).
-	"brick_infill": {"tex": "brick", "dir": "res://assets/textures/pbr/w1_", "kind_id": 6, "scale": 6.38, "normal_scale": 0.95, "roughness": 0.90, "metallic": 0.0, "tint": Color(1.12, 1.08, 1.04)},
+	"brick": {"tex": "brick", "dir": "res://assets/textures/pbr/w1_", "kind_id": 6, "scale": 6.38, "normal_scale": 0.95, "roughness": 0.90, "metallic": 0.0, "tint": Color(1.12, 1.08, 1.04)},
 	"window_glass": {"tex": "window_glass", "dir": "res://assets/textures/pbr/w1_", "kind_id": 7, "scale": 3.0, "normal_scale": 0.65, "roughness": 0.18, "metallic": 0.16, "tint": Color(1.04, 1.08, 1.10)},
 	"teal_paint": {"tex": "teal_paint", "dir": "res://assets/textures/pbr/w1_", "kind_id": 8, "scale": 4.2, "normal_scale": 0.88, "roughness": 0.60, "metallic": 0.28, "tint": Color(1.10, 1.12, 1.10)},
 }
@@ -575,6 +577,25 @@ static func _apply_w1_pbr(mat: StandardMaterial3D, kind: String, metres: float, 
 			mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 
 
+## A surface named after a World 1 set takes that set. Park rows do this as they arrive; anything that
+## stands a kit piece up another way calls this on it.
+static func dress_w1_slots(root: Node) -> void:
+	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null:
+			continue
+		for i in view.mesh.get_surface_count():
+			var mat := view.mesh.surface_get_material(i)
+			if mat != null:
+				_dress_w1_slot(view, i, mat.resource_name)
+
+
+static func _dress_w1_slot(view: MeshInstance3D, surface: int, slot: String) -> bool:
+	if not W1_PBR_SETS.has(slot):
+		return false
+	view.set_surface_override_material(surface, w1_glass_material() if slot == "window_glass" else w1_pbr_material(slot))
+	return true
+
+
 static func dress_park_architecture(stage_root: Node3D) -> void:
 	if stage_root == null or not is_instance_valid(stage_root):
 		return
@@ -648,6 +669,8 @@ static func _dress_park_row_node(row_node: Node) -> void:
 					view.set_instance_shader_parameter(&"half_m", maxf(1.0, view.mesh.get_aabb().size.x * 0.5))
 				elif face == CHANNEL or face == LINER:
 					view.set_instance_shader_parameter(&"bank_m", maxf(3.0, view.mesh.get_aabb().size.x * 0.5 - 2.5))
+				continue
+			if _dress_w1_slot(view, i, slot):
 				continue
 			if slot not in ["enamel", "steel", "elastomer", "water"]:
 				continue
