@@ -48,9 +48,9 @@ func _run() -> void:
 		await physics_frame
 	_g.run.set_max_hp(999.0)
 	_g.run.hp = 999.0
-	if _g.profile != null:
-		Secrets.note_rout(_g.profile, "brindle", 300.0)
-		Secrets.roll_door(_g.profile)
+	if _g.ctx != null and _g.ctx.profile != null:
+		Secrets.note_rout(_g.ctx.profile, "brindle", 300.0)
+		Secrets.roll_door(_g.ctx.profile)
 
 	if _mode == "film":
 		await _run_film()
@@ -102,6 +102,7 @@ func _run() -> void:
 				if _g.player.ball != null:
 					_g.player.ball.linear_velocity = -fwd * 24.0
 				for _t in 50:
+					_g.run.hp = 999.0
 					await physics_frame
 					if site.done:
 						break
@@ -168,6 +169,8 @@ func _snap(cam: Camera3D, file_name: String, pos: Vector3, look_pt: Vector3) -> 
 	cam.global_position = pos
 	cam.look_at(look_pt, Vector3.UP)
 	for _f in 5:
+		if _g != null and _g.run != null:
+			_g.run.hp = 999.0
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var img := root.get_viewport().get_texture().get_image()

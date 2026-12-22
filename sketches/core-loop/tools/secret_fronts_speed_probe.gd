@@ -37,9 +37,9 @@ func _run() -> void:
 		await physics_frame
 	_g.run.set_max_hp(999.0)
 	_g.run.hp = 999.0
-	if _g.profile != null:
-		Secrets.note_rout(_g.profile, "brindle", 300.0)
-		Secrets.roll_door(_g.profile)
+	if _g.ctx != null and _g.ctx.profile != null:
+		Secrets.note_rout(_g.ctx.profile, "brindle", 300.0)
+		Secrets.roll_door(_g.ctx.profile)
 	_g.flow.enter_stage(1, Vector3.ZERO, false)
 	for i in 300:
 		await physics_frame
