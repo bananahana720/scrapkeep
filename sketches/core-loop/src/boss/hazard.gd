@@ -223,9 +223,10 @@ func land() -> void:
 		return
 	var floor: bool = _painter != null
 	var d := descriptor()
-	# The grammar still cracks the ground and throws dust; the light is already full, and an
-	# instant is the only type it would fill as well.
-	d["type"] = Threat.Type.PROJECTILE
+	if Threat.lands(d):
+		# The grammar still cracks the ground and throws dust; the light is already full, and an
+		# instant is the only type it would fill as well.
+		d["type"] = Threat.Type.PROJECTILE
 	Threat.flash(get_parent(), d, centre.y, DRAW_LIFT, _painter.ground if floor else Callable(),
 		_painter.ground_many if floor else Callable())
 

@@ -281,16 +281,18 @@ func land() -> void:
 		return
 	var floor: bool = _painter != null
 	var d := descriptor()
-	if _light != null and Threat.lands(d):
-		GroundLight.strike(get_parent(), d, _painter.ground if floor else Callable())
+	var zone := d.duplicate()
+	var lit := _light != null and Threat.lands(d)
 	if _crowd_warning and shape == Shape.LANE:
 		# A dash kicks up dirt at takeoff. A full lane of cracks would keep marking spent ground.
 		d["length"] = minf(length, 1.0)
-	if _light != null:
+	if lit:
 		# The grammar still cracks the ground and throws dust; the light is its flash, and an
 		# instant is the only type it would fill as well.
 		d["type"] = Threat.Type.PROJECTILE
-	Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
+	var flash := Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
+	if lit and flash != null:
+		GroundLight.strike(flash, zone, _painter.ground if floor else Callable())
 
 
 func run_body(along: float, reach: float) -> void:
