@@ -1,16 +1,16 @@
 {
-  "bake_json_sha256": "cff996154455b7b0dfe0319c775d1651ef89925d915a39713b52431d0315bb89",
+  "bake_json_sha256": "b3bf170a5e30dca7159f9368054961453b2be434f75d1333a628ec9b322be3c4",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
-    "region_col_0.bin": "e60c7590b19eafe7cbb515bf2e6f58063e842eec1d4d7b09edffb1f121f07c21",
-    "region_col_1.bin": "09b15e7a460dda330cf288f1a46a574ace2727f2ed966b32c085dd743a10c258",
-    "region_col_2.bin": "2d4d537027526d0dd60b42e46c509f8787902901e913d1b1dd19369e827ba76b",
-    "region_col_3.bin": "e991a4215e746161b07fea3cc57e94dbcd7c50653c353e45da98c6674c0c7ca1",
-    "region_h_0.bin": "352c64ef346bc824237858f0911bfb77588169d6178ca5ecb8ae69b852e12a46",
-    "region_h_1.bin": "cdc3ce7ed6e83ed6713d3c53dd8ffb81b2b56ea3b7f7b79b82f2bff3eb80f3d6",
-    "region_h_2.bin": "0132972df8d73a562550e4f13dca5053e590efb7221911388306a8391f5a71da",
-    "region_h_3.bin": "61d1c5c32b76082bd65aa4fe4843602c817d9c930c4f86a2c268af07049597c2"
+    "region_col_0.bin": "4d139b0c630b4704c428e7687f1d94fd3a5c69c7f61551a241cb859019bf816c",
+    "region_col_1.bin": "523f493f9ba96c042adc292583b02ccd822772d691cfd4dc85a9d105a864b72c",
+    "region_col_2.bin": "c3477d935b56b113dfc7ce2086d6debcf59097daff4dc12b21bc1c997d3ad783",
+    "region_col_3.bin": "fab6bb996a287a628df682f50a19256e71cc7f42e52f1b3f13769b45f0be967e",
+    "region_h_0.bin": "3ca8ce269eae4e0ba34201cc9f618965d727f38d408459a0950addf51f4d5772",
+    "region_h_1.bin": "b883d804ac897479af8591de4c8281c03ece0b325f11b167f83f8d48691443b1",
+    "region_h_2.bin": "710d7bfd869be677448f67422bf4e2c276baae9752dea68dd66e20322bf4506f",
+    "region_h_3.bin": "bf01d10591e305f13dc4bedfd1787867182d0def44ca0ebf0ea2d824bb584a10"
   },
   "map": "park_dam",
   "park_sha256": "baf4a1efa405700629bee71b927e93b444c63b3624d9b79f9165a7130ea0f132",
@@ -70,5 +70,5 @@
     }
   ],
   "schema": "scrapkeep-terrain3d-bake/1",
-  "tool_sha256": "4fc1f30b9de63dba01daa607121e518efb89c39a4990394cda90a95709326a91"
+  "tool_sha256": "b6222050538ff1732c377363bf5a27b6d60f23488fdfd3e112c75b1d5abb1c56"
 }

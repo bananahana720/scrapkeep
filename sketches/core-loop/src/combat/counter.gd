@@ -161,13 +161,13 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 # The ball can hit an overhang, but only the feet can support a crew on a rim.
 # Exclude the overhang only from the crew's own sweep, never from ball contacts.
-func _move_body(delta: float, desired: Vector3) -> void:
+func _slide_body() -> void:
 	if _rim_parts.is_empty() or (is_on_floor() and not is_knocked()):
-		super(delta, desired)
+		super()
 		return
 	for owner_id in _rim_parts:
 		shape_owner_set_disabled(owner_id, true)
-	super(delta, desired)
+	super()
 	for owner_id in _rim_parts:
 		shape_owner_set_disabled(owner_id, false)
 

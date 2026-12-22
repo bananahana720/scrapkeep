@@ -1527,7 +1527,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		return
 	velocity.y -= GRAVITY * delta
 	var grounded := is_on_floor()
-	move_and_slide()
+	_slide_body()
 	if is_on_floor() and velocity.y < 0.0:
 		velocity.y = 0.0
 	_wall_slam()
@@ -1535,6 +1535,12 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	if _rings_out(grounded):
 		return
 	_rescue()
+
+
+# Only the near tier sweeps a collision shape. Overriding the sweep
+# leaves the distant movement eligible for the shared horde step.
+func _slide_body() -> void:
+	move_and_slide()
 
 
 func _move_distant(delta: float, horizontal: Vector3) -> void:

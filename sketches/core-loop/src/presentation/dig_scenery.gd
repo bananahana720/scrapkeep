@@ -8,7 +8,6 @@ const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const MineGallery := preload("res://src/presentation/mine_gallery.gd")
-const RimCut := preload("res://src/presentation/rim_cut.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
 const Palette := preload("res://src/core/palette.gd")
@@ -126,11 +125,6 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 					build(root, map, row["map"])
 			var fx := root.get_node("DigScenery/DigFx")
 			fx.bind_context(ctx, stage)
-			var cut := root.get_node_or_null("DigScenery/RimCut") as RimCut
-			if cut != null and ctx.get("root") != null:
-				var markers = ctx.root.get_node_or_null("Presentation/SiteMarkers")
-				if markers != null and not markers.plume_created.is_connected(cut.bind_plume):
-					markers.plume_created.connect(cut.bind_plume)
 		return
 
 
@@ -195,6 +189,10 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 	_scenery.add_child(_fx)
 	_fx.prepare(stage_root, map)
 	_sites = ParkSites.new(map, ground, stage)
+	var stone: ShaderMaterial = MaterialSlots.row("ground").park_surface.rock_material(map.park["map"])
+	if stone != null:
+		_dir_cache["stone"] = stone
+		_dir_cache["basalt_stone"] = stone
 	_landmark_kind = String(map.park.get("landmark", {}).get("kind", ""))
 	_rng = RandomNumberGenerator.new()
 	_rng.seed = ("dig_scenery_" + String(map.park["map"])).hash()
@@ -231,10 +229,11 @@ func _park_step() -> bool:
 			_phase = 5
 		5:
 			var patch: Dictionary = ParkDefs.FLOOR_PATCHES.get(_sites.map.title, {})
-			if patch.has("gallery"):
+			var under_rock := patch.has("gallery")
+			if under_rock:
 				MineGallery.hang(_fx, patch.gallery, Transform3D.IDENTITY, _sites.height)
 			_fit_volumes(_scenery)
-			_fx.finish_build()
+			_fx.finish_build(under_rock)
 			_phase = 6
 	return _phase < 6
 
@@ -883,17 +882,6 @@ static func _lamp_volume() -> ArrayMesh:
 
 func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: String) -> void:
 	if landmark_kind == "headframe":
-		RimCut.place(_scenery, sites, _fx.drive_advanced)
-		var drive := _scenery.get_node_or_null("RimCut/rim_drive") as Node3D
-		if drive != null:
-			var frame := IndustrialKit.new()
-			for x: float in [-44, -32]:
-				for z: float in [117, 131]:
-					var top := Vector3(x, -16, z)
-					var point := drive.transform * top
-					point = (drive.get_parent() as Node3D).transform * point
-					frame.pier(top, sites.height(Vector2(point.x, point.z)) - point.y + top.y - 1.0, 1.55)
-			frame.mount(drive, "PumpPlinth", "bore")
 		_place_moab_arches(batches, sites)
 		_place_copper_benches(batches, sites)
 		_place_moab_struts(batches, sites)
@@ -1758,14 +1746,10 @@ func _build_skylight_roof_collar(parent: Node3D, center: Vector2, roof_y: float)
 		var n_rim1 := Vector3(-cos(a1), -0.65, -sin(a1)).normalized()
 		_push_quad(st, p_in0, p_in1, p_lip1, p_lip0, n_rim, n_rim1, Vector3.DOWN, Vector3.DOWN, col_rim, col_rim, col_mid, col_mid)
 		_push_quad(st, p_lip0, p_lip1, p_out1, p_out0, Vector3.DOWN, Vector3.DOWN, Vector3.DOWN, Vector3.DOWN, col_mid, col_mid, col_far, col_far)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.90
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var roof := MeshInstance3D.new()
 	roof.name = "SkylightRoofCollar"
 	roof.mesh = st.commit()
-	roof.material_override = mat
+	roof.material_override = _slot_material("basalt_stone")
 	roof.position = Vector3(center.x, 0.0, center.y)
 	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	roof.visibility_range_end = 420.0

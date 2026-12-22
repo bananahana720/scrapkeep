@@ -10,6 +10,7 @@ const RING_SECONDS := 0.86
 const WASH_M := 2.4
 const CREST_M := 1.8
 
+var _bank_visible := false
 var _ground: Callable
 var _centre: Vector2
 var _half_span: Vector2
@@ -44,6 +45,35 @@ func setup(row: Dictionary, sites, water: ShaderMaterial) -> void:
 		if ParkMap.footprint_contains(row, centre, half.length(), Vector2.INF, _half_span):
 			var frame := Transform2D(-deg_to_rad(deck.yaw_deg), centre)
 			_decks.append({"to_local": frame.inverse(), "half": half, "draped": deck.get("fit") == "drape"})
+
+	visibility_changed.connect(_bank_visibility)
+	_bank_visibility()
+
+
+func _bank_visibility() -> void:
+	# During a swap the new park can appear before the old one hides.
+	if is_visible_in_tree():
+		_publish_bank.call_deferred()
+	else:
+		_clear_bank()
+
+
+func _publish_bank() -> void:
+	if is_visible_in_tree():
+		_bank_visible = true
+		RenderingServer.global_shader_parameter_set(&"water_basin", Vector4(_centre.x, _centre.y, _half_span.x, _half_span.y))
+		RenderingServer.global_shader_parameter_set(&"water_datum", Vector3(sin(_yaw), cos(_yaw), _bank_level))
+
+
+func _clear_bank() -> void:
+	if _bank_visible:
+		_bank_visible = false
+		RenderingServer.global_shader_parameter_set(&"water_basin", Vector4.ZERO)
+		RenderingServer.global_shader_parameter_set(&"water_datum", Vector3.ZERO)
+
+
+func _exit_tree() -> void:
+	_clear_bank()
 
 
 # Bind near-bank surfaces once. The shader uses the same pool datum and
