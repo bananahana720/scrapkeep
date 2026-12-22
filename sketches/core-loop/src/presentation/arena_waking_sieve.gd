@@ -625,16 +625,22 @@ func _place_bolts(up: float) -> void:
 
 
 static func _spot_mesh(bounds: AABB) -> Mesh:
-	var disc := CylinderMesh.new()
-	disc.top_radius = maxf(bounds.size.x, bounds.size.z) * 0.56
-	disc.bottom_radius = disc.top_radius
-	disc.height = 0.01
-	disc.radial_segments = 20
-	disc.rings = 0
+	var fall := Gradient.new()
+	fall.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	fall.colors = PackedColorArray([Color(0.03, 0.03, 0.05, 0.62), Color(0.03, 0.03, 0.05, 0.45), Color(0.03, 0.03, 0.05, 0.0)])
+	var soft := GradientTexture2D.new()
+	soft.gradient = fall
+	soft.width = 64
+	soft.height = 64
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(1.0, 0.5)
 	var dark := StandardMaterial3D.new()
 	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dark.albedo_color = Color(0.03, 0.03, 0.05, 0.62)
+	dark.albedo_texture = soft
+	var disc := PlaneMesh.new()
+	disc.size = Vector2.ONE * maxf(bounds.size.x, bounds.size.z) * 1.35
 	disc.material = dark
 	return disc
 
@@ -708,6 +714,14 @@ func play_finale(f: Floors, scene: Finale, gaze: Vector3) -> void:
 		_place_bolts(up)
 
 
+func face_at() -> Vector3:
+	return _machine.face_at()
+
+
+func finale_props() -> Array[Vector3]:
+	return _machine.finale_props()
+
+
 func bolts_up() -> float:
 	return _hopped
 
@@ -732,13 +746,13 @@ func shot_meets(from: Vector3, to: Vector3) -> Vector3:
 
 
 # Dust off the armour, and the ring of the leaf that counts next lights up for a moment.
-func answer_shot(at: Vector3, leaf: int) -> void:
+func answer_shot(at: Vector3, leaf: int, seconds := 0.7) -> void:
 	var puff := _puffs[_puff % _puffs.size()]
 	_puff += 1
 	puff.global_position = at
 	puff.restart()
 	_answer = leaf
-	_answer_left = 0.7
+	_answer_left = seconds
 
 
 func scatter(at: Vector3, y: float, broken: bool) -> void:

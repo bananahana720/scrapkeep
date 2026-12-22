@@ -21,8 +21,6 @@ const BROOM_RATE := 14.0 / RING
 const BROOM_IN := 5.0
 const BROOM_OUT := 27.0
 const BROOM_HALF := 1.65
-# Rolling with the sweep this fast is the way to ride it out.
-const BROOM_SPARES := 12.0
 const BROOM_START := 3.0
 # The floor ahead of the arm is marked one leaf's width at a time, this long before it comes.
 const BROOM_LEAD := 1.2
@@ -49,6 +47,13 @@ const CLIMB_SLABS := [0.14, 0.42, 0.68]
 const CLIMB_REACH := 3.4
 # Two big blows never land closer together than this.
 const BLOW_GAP := 0.8
+# The game takes one big hit in 0.8 s, and a mark is lit for 0.14 s. Blows land further apart
+# than both together, so none ever falls that could not hurt.
+const LANDING_GAP := 1.0
+# How long nothing may be struck before the arrow comes: sooner for whoever has struck nothing yet.
+const HELP_FIRST := 10.0
+const HELP_AFTER := 20.0
+const CALL_SECONDS := 8.0
 const BEND := 1.18
 const SEAT_RADIUS := 12.0
 const STRIKE_ARC := 0.115
@@ -94,12 +99,16 @@ var ramp_line := Vector3.BACK
 var riding := false
 var opening := -1
 var guided := false
+# A cracked leaf the ball struck again before the machine was there. The machine comes to it.
+var called := -1
+var called_left := 0.0
 var guide_leaf := -1
 var idle := 0.0
 var bite_left := 0.0
 var debris := Vector3.ZERO
 var debris_left := 0.0
 var next_attack := 5.0
+var landed := -INF
 var age := 0.0
 var ball_at := Vector3.ZERO
 var bite_rise := 0.0
@@ -232,6 +241,7 @@ func descend(k: int) -> void:
 	bite_left = 0.0
 	debris_left = 0.0
 	next_attack = 5.0
+	landed = -INF
 	bite_rise = 0.0
 	bites = 0
 	slab_due = false
@@ -253,8 +263,33 @@ func descend(k: int) -> void:
 			brood.append(spoke(i) * RING)
 
 
+# A right blow too early. True when the machine will come and make it count.
+func call_machine(at: Vector3) -> bool:
+	var i := sector(at)
+	if current_floor() != 1 or opening >= 0 or at.length() > 29.5 or at.length() < 2.0 or leaves[i] != CRACK or ready(i):
+		return false
+	called = i
+	called_left = CALL_SECONDS
+	return true
+
+
+# How far the work on this floor has come, 0..1.
+func floor_share() -> float:
+	if opening >= 0:
+		return 1.0
+	match current_floor():
+		1:
+			return 0.5 if leaves.has(CRACK) else 0.0
+		2:
+			return minf(repairs.size() + (0.5 if leaves.has(CRACK) else 0.0), TEARS) / TEARS
+		3:
+			return float(mini(swept, THROWN)) / THROWN
+	return clampf(snappedf(ride_angle / RAMP_ARC, 0.1), 0.0, 1.0) if riding else 0.0
+
+
 func _progress() -> void:
 	idle = 0.0
+	called = -1
 	guided = false
 	guide_leaf = -1
 
@@ -336,7 +371,10 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		return ""
 	var cue := _owed
 	_owed = ""
-	if idle + 0.00001 >= 20.0 and not guided and (current_floor() != 1 or age + dt < next_attack):
+	called_left -= dt
+	if called_left <= 0.0:
+		called = -1
+	if idle + 0.00001 >= (HELP_FIRST if current_floor() == 1 and strikes.is_empty() else HELP_AFTER) and not guided and (current_floor() != 1 or age + dt < next_attack):
 		guided = true
 		cue = "guide"
 	var k := current_floor()
@@ -378,6 +416,7 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		bite_left -= dt
 		if bite_left < 0.00001:
 			bite_left = 0.0
+			landed = age
 			bite_rise = 1.0
 			_owed = cue
 			return "bite"
@@ -386,6 +425,7 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		debris_left -= dt
 		if debris_left < 0.00001:
 			debris_left = 0.0
+			landed = age
 			_owed = cue
 			return "fall"
 		return cue
@@ -395,6 +435,8 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	var ahead := ball + travel.limit_length(LEAD_SPEED) * warn
 	if k == 1:
 		_stalk(dt, ahead.limit_length(26.0))
+	if age + warn < landed + LANDING_GAP:
+		return cue
 	if slab_due and age + warn + BLOW_GAP < next_attack:
 		slab_due = false
 		debris = ahead.limit_length(28.0)
@@ -422,9 +464,10 @@ func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 		debris_left -= dt
 		if debris_left < 0.00001:
 			debris_left = 0.0
+			landed = age
 			return "fall"
 		return ""
-	if not riding or climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC:
+	if not riding or climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC or age + warn < landed + LANDING_GAP:
 		return ""
 	climb_slabs += 1
 	var speed := Vector2(travel.x, travel.z).length()
@@ -442,13 +485,15 @@ func hold_attack() -> void:
 
 # The drum under the first floor. It locks its jaws a full second ahead.
 func _stalk(dt: float, aim: Vector3) -> void:
-	if leaves.has(CRACK) and age < next_attack - 1.0:
+	if called >= 0:
+		aim = target(called)
+	elif leaves.has(CRACK) and age < next_attack - 1.0:
 		if leaves[sector(ball_at)] == CRACK:
 			aim = target(sector(ball_at))
 		elif guided:
 			aim = target(leaves.find(CRACK))
 	if bite_rise < 0.6:
-		hump = hump.move_toward(aim, dt * (34.0 if age > next_attack - 1.0 else (13.0 if guided else 4.4)))
+		hump = hump.move_toward(aim, dt * (34.0 if age > next_attack - 1.0 else (13.0 if guided or called >= 0 else 4.4)))
 
 
 # It keeps to the far side of the shaft, where the ball looks at it across the
@@ -478,7 +523,8 @@ func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
 	if age < BROOM_START or reversing > 0.0 or clearance >= 2.0:
 		return false
 	var along := Vector3(sin(broom), 0, cos(broom))
-	if travel.dot(along.rotated(Vector3.UP, direction * PI * 0.5)) >= BROOM_SPARES:
+	# Whoever rolls ahead of it as fast as it sweeps there is never caught. Whoever it catches is hit.
+	if travel.dot(along.rotated(Vector3.UP, direction * PI * 0.5)) >= absf(broom_rate()) * flat.length():
 		return false
 	var to := _by_arm(flat, broom)
 	var from := _by_arm(flat - _moved, _broom_was) if _moved.length() < 2.0 else to

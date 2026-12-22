@@ -191,6 +191,12 @@ func targets() -> Array[Dictionary]:
 				out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
 		"boss":
 			var boss = game.ctx.boss
+			# A boss that moves about says where it is. The arrow comes when its middle leaves the
+			# picture and goes once it is well back inside.
+			if is_instance_valid(boss) and boss.has_method("whereabouts"):
+				var there: Vector3 = boss.whereabouts()
+				if there.is_finite():
+					out.append({"at": there, "kind": "boss_arena_entered", "icon": "obj_warden"})
 			if is_instance_valid(boss) and boss.has_method("plate_targets") and Objectives.ROWS.has(objective_id):
 				for target in boss.plate_targets():
 					out.append({"at": target["at"], "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true,

@@ -130,11 +130,17 @@ static func _set_ground(state, normal) -> void:
 	state.carving = state.grounded and state.grip_hold > 0.0 and state.contact_normal.y < Tuning.CARVE_DOT
 
 
+# The level way the keys ask for, whatever the ball rolls on: up to length 1, zero with no key held.
+static func level_way(intent, drive_basis: Basis) -> Vector3:
+	var flat: Vector3 = (drive_basis.x * intent.move.x) - (drive_basis.z * intent.move.y)
+	flat.y = 0.0
+	return flat
+
+
 static func wish_direction(intent, drive_basis: Basis, state) -> Vector3:
 	if intent.move.length_squared() < 0.02:
 		return Vector3.ZERO
-	var flat: Vector3 = (drive_basis.x * intent.move.x) - (drive_basis.z * intent.move.y)
-	flat.y = 0.0
+	var flat := level_way(intent, drive_basis)
 	if flat.length_squared() < 0.0001:
 		return Vector3.ZERO
 	var dir: Vector3 = flat.normalized()
@@ -163,6 +169,40 @@ static func drive_accel(state, tuning, wish: Vector3, intent) -> Vector3:
 	if wish == Vector3.ZERO:
 		return Vector3.ZERO
 	return wish * tuning.f("drive_accel") * drive_head(state, tuning, wish) * drive_scale(state, tuning, intent)
+
+
+# drive_head() fades the whole push with the speed along it, so above cruise a hand on W+D lost its
+# turn together with its drive. This gives the part across the travel back. It is zero up to cruise and
+# then grows until the keys push across as hard as they ask, never harder than D alone. It belongs to W
+# on the ground: a push without a forward part stays the old one, and so does a fall.
+# `held` is level_way(). The angle to the travel is taken from above, so on any slope a look along the
+# path steers nothing, and the push then lies on the slope, square to the travel.
+static func side_push(state, tuning, wish: Vector3, held: Vector3, move: Vector2) -> Vector3:
+	if wish == Vector3.ZERO or move.y <= 0.0 or not state.grounded or not tuning.on("steer_at_speed"):
+		return Vector3.ZERO
+	var n: Vector3 = state.contact_normal
+	var travel: Vector3 = state.velocity - n * state.velocity.dot(n)
+	var speed := travel.length()
+	var cruise: float = tuning.f("cruise") * state.steer_boost
+	if speed <= cruise:
+		return Vector3.ZERO
+	travel /= speed
+	var level := Vector3(travel.x, 0.0, travel.z)
+	if level.length_squared() < 0.0001 or held.dot(level) <= 0.0:
+		return Vector3.ZERO
+	var across := held.normalized().dot(Vector3.UP.cross(level.normalized()))
+	var full := minf(Tuning.STEER_GAIN, 1.0 / maxf(absf(across), 0.001))
+	var back := maxf(0.0, full - drive_head(state, tuning, wish)) * smoothstep(1.0, Tuning.STEER_FULL_AT, speed / cruise)
+	# Straight up a wall the travel has no heading from above, so the push lets go on the way there.
+	var upright := minf(1.0, level.length() * 2.0)
+	var reach := move.length() * Tuning.STEER_KEY
+	var share := minf(1.0, move.y / reach) * lerpf(tuning.f("steer_look"), 1.0, minf(1.0, absf(move.x) / reach))
+	return n.cross(travel) * across * back * upright * share
+
+
+# cruise_boost jumps when a sprint starts or ends. The part across follows it, so the turn does not.
+static func tick_steer(state, delta: float) -> void:
+	state.steer_boost = move_toward(state.steer_boost, state.cruise_boost, Tuning.STEER_FOLLOW * delta)
 
 
 static func slope_gravity(state, tuning) -> Vector3:

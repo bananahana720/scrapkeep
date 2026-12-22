@@ -16,6 +16,12 @@ const CALLS := ["Slam a leaf", "Beat repairs", "Feed the broom", "Ride the ramp"
 const FAIR_WARN := 0.9
 const BLOW_HEIGHT := 2.2
 const BLOW_SECONDS := 0.14
+# A slam that did nothing answers too, but not the tail of one that did.
+const DULL_AFTER := 0.3
+# How often the machine is heard, and where the look has left it: past the first angle, back inside the second.
+const BREATH := 1.8
+const LOST_AT := 0.96
+const FOUND_AT := 0.79
 const KNOCK_PLACE := "waking_bolts"
 const BANK_IN := 30.0
 const BANK_RISE := PAD_RADIUS - BANK_IN
@@ -40,6 +46,10 @@ var _finale := Finale.new()
 var _quiet := false
 var _promised := false
 var _blow: Node3D
+var _blow_spent := false
+var _struck_at := -INF
+var _breath := 0.0
+var _behind := false
 var _strips: Array[Node3D] = []
 var _falling := false
 var _last_speed := 0.0
@@ -142,6 +152,9 @@ func exit_arena() -> void:
 	_last_broom = -INF
 	_last_chip = -INF
 	_swing_pass = -1
+	_struck_at = -INF
+	_breath = 0.0
+	_behind = false
 	_landed_at = -INF
 	_from_bank = false
 	_passed.clear()
@@ -170,7 +183,9 @@ func _physics_process(delta: float) -> void:
 		_falling = false
 		_landed_at = clock
 		_trace("land")
-	_step_blow(delta)
+	_step_blow(delta, flat)
+	if not active():
+		return
 	# The Warden's look arrives a little after the Warden.
 	BossModel.hide_warden_body(warden)
 	if phase == 1 and _opening.holding(ctx, warden, clock, BossRules.INTRO_SECONDS):
@@ -204,11 +219,16 @@ func _physics_process(delta: float) -> void:
 					_struck(at)
 					if slam or burst:
 						_slammed(_deck() + at)
+				elif slam and clock - _struck_at > DULL_AFTER:
+					_dull(at)
 	_last_speed = ctx.player.planar_velocity().length()
 	if ctx.player.state.grounded:
 		_from_bank = flat.length() > BANK_IN + 1.0
 	_slam = Vector3.INF
 	_sieve.pose(floors, _top() - _center.y, _gaze())
+	_breathe(delta)
+	# The bar beside the floors' pips fills with the work done on this one.
+	warden.posture_model().posture = minf(floors.floor_share(), 0.99) * BossPosture.FULL
 	ctx.flow.boss_plating = live_plating()
 	_publish_posture()
 
@@ -221,8 +241,42 @@ func _gaze() -> Vector3:
 	return -ctx.camera.yaw_basis().z
 
 
+# A slam that hit nothing that counts. A dull knock, dust where it fell, and the leaf that
+# would have counted lights up. On a leaf cracked too early the machine itself comes over.
+func _dull(at: Vector3) -> void:
+	var there := _deck() + at
+	_sound("clank", there, 0.5, 2.0)
+	if floors.call_machine(at):
+		_trace("call")
+		_sound("scrap_rip", _sieve.face_at(), 0.6)
+		_sieve.answer_shot(there, floors.called, WakingFloors.CALL_SECONDS)
+		return
+	_trace("dull")
+	_sieve.answer_shot(there, floors.next_leaf(), 1.2)
+
+
+# Heard from where it stands, all the time, and louder while it is out of the player's view.
+func _breathe(delta: float) -> void:
+	var to: Vector3 = (_sieve.face_at() - ctx.player.shown_position()) * Vector3(1, 0, 1)
+	var off: float = to.angle_to(_gaze()) if not to.is_zero_approx() else 0.0
+	_behind = off > (FOUND_AT if _behind else LOST_AT)
+	_breath += delta
+	if _breath >= BREATH:
+		_breath = 0.0
+		_sound("seal_ratchet", _sieve.face_at(), 0.6, 8.0 if _behind else 1.0)
+
+
+# Where the machine is, for the arrow at the edge of the picture. Nothing in the last scene.
+func whereabouts() -> Vector3:
+	return _sieve.face_at() if active() and not _finale.running() and is_instance_valid(_sieve) else Vector3.INF
+
+
 func _struck(at: Vector3) -> void:
 	var broken := floors.opening >= 0
+	_struck_at = clock
+	if broken:
+		# The floor goes, and with it the blow that was coming. No mark may stay and mean nothing.
+		_clear_blow()
 	_trace("break" if broken else "crack")
 	_sound("breach_crack" if broken else "armor_crack", _deck() + at, 0.8 if broken else 1.1)
 	_sieve.scatter(at, _top() - _center.y, broken)
@@ -273,11 +327,7 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 			_commit_blow(cue == "rattle")
 		"bite", "fall":
 			_sound("slam_boom", at + _blow_point(cue == "bite"), 0.84)
-			var inside := _land_blow()
-			_trace("%s_%s" % ["in" if inside else "out", cue])
-			if inside:
-				_hurt(cue, _out_of(cue == "bite", flat))
-			else:
+			if not _land_blow(cue, flat):
 				_went_past(cue, flat)
 		"patch", "sweep":
 			_sound("seal_ratchet", at + floors.work_at(), 1.1)
@@ -299,9 +349,11 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 			_trace("throw_broom")
 			_went_past("broom", flat)
 		_broom_side = side
-		if clock - _last_broom > 2.0 and floors.brush_hits(flat, ctx.player.planar_velocity(), clearance):
+		if clock - _last_broom > DamageRule.BIG_HIT_GAP_S and floors.brush_hits(flat, ctx.player.planar_velocity(), clearance):
 			_last_broom = clock
-			_hurt("broom", along.rotated(Vector3.UP, floors.direction * PI * 0.5) * 11.0 + Vector3.UP * 4.0)
+			# It throws the ball ahead of itself, a little faster than it comes, so one pass strikes once.
+			var ahead := maxf(11.0, absf(floors.broom_rate()) * flat.length() + 2.0)
+			_hurt("broom", along.rotated(Vector3.UP, floors.direction * PI * 0.5) * ahead + Vector3.UP * 4.0)
 
 
 func _blow_point(bite: bool) -> Vector3:
@@ -338,13 +390,17 @@ func _commit_blow(bite: bool) -> void:
 			Vector2(0.0, WakingFloors.CLIMB_REACH if phase == 4 else WakingFloors.BITE_REACH), BLOW_HEIGHT, floors.warn, BLOW_SECONDS)
 	ctx.root.add_child(mark)
 	_blow = mark
+	_blow_spent = false
 
 
-func _step_blow(delta: float) -> void:
+# As long as the mark is lit it hits, also whoever rolls into it a moment late. Once.
+func _step_blow(delta: float, flat: Vector3) -> void:
 	if not is_instance_valid(_blow):
 		return
 	_blow.step(delta)
-	if _blow.is_done():
+	if _blow.is_live():
+		_catch(flat)
+	if is_instance_valid(_blow) and _blow.is_done():
 		_clear_blow()
 
 
@@ -377,12 +433,24 @@ func _clear_strips() -> void:
 
 
 # The rules say when. Bring the mark to the very same tick, then ask it who stood there.
-func _land_blow() -> bool:
+func _land_blow(kind: String, flat: Vector3) -> bool:
 	if not is_instance_valid(_blow):
 		return false
 	if not _blow.is_live():
 		_blow.step(_blow.seconds_until_live() + 0.0001)
-	return _blow.contains(ctx.player.shown_position())
+	_catch(flat)
+	if not _blow_spent:
+		_trace("out_" + kind)
+	return _blow_spent
+
+
+func _catch(flat: Vector3) -> void:
+	if _blow_spent or not _blow.contains(ctx.player.shown_position()):
+		return
+	_blow_spent = true
+	var kind := String(_blow.attack_id).trim_prefix("waking_")
+	_trace("in_" + kind)
+	_hurt(kind, _out_of(kind == "bite", flat))
 
 
 func _clear_blow() -> void:
@@ -454,10 +522,10 @@ func _audio():
 	return view.audio if view != null else null
 
 
-func _sound(sound: String, at: Vector3, pitch: float) -> void:
+func _sound(sound: String, at: Vector3, pitch: float, db := -2.0) -> void:
 	var audio = _audio()
 	if audio != null:
-		audio.play_at("weak_point_opened", at, -2.0, pitch, "SFX", sound)
+		audio.play_at("weak_point_opened", at, db, pitch, "SFX", sound)
 
 
 func seat_bolt() -> void:
@@ -522,6 +590,10 @@ func _heard(beat: Dictionary, coming: bool) -> void:
 # How high the last blow has thrown the bolts, and where the last scene plays.
 func bolts_up() -> float:
 	return _sieve.bolts_up()
+
+
+func finale_props() -> Array[Vector3]:
+	return _sieve.finale_props()
 
 
 func finale_at() -> Vector3:
