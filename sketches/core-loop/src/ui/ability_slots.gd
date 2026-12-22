@@ -115,6 +115,15 @@ static func ultimate_of(game) -> Dictionary:
 	return out
 
 
+# The big one as a tool of the row: its rim fills like any other until it is ready.
+static func ultimate_slot(game) -> Dictionary:
+	var ult := ultimate_of(game)
+	var state := {"ready": "ready", "active": "active"}.get(ult["state"], "cooling") as String
+	var out := slot("ultimate", ult["icon"], ult["key"], 1.0 - float(ult["fill"]), 1 if state == "ready" else 0, 1, state)
+	out.merge({"slot": "ultimate", "group": "chip", "refill": "time", "shape": "star"})
+	return out
+
+
 static func meter_fill(game) -> float:
 	return float(ultimate_of(game)["fill"])
 

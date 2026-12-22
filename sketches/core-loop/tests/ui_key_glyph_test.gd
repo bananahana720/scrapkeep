@@ -1,11 +1,12 @@
 extends SceneTree
 
+const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 
 # The prompts are a game-level wiring check (the rules themselves are tests/unit/prompt_rules_case.gd):
-#   - a fresh profile shows the harpoon prompt on a tick the harpoon is ready, with the word HOOK;
+#   - a fresh profile shows the hook's key at the hook spot on a tick the harpoon is ready, with no word;
 #   - three bites later it is gone, while a verb never used still shows;
 #   - a committed smash counts a smash and a boost counts a boost, a drop off the pylon counts nothing;
 #   - a new profile read from the same file keeps the count, so a restart remembers.
@@ -61,7 +62,14 @@ func _physics_process(_delta: float) -> bool:
 	_report("drive gets the ball before hook or mount", glyphs.shown_verbs().is_empty(), str(glyphs.shown_verbs()))
 	driving.learning_drive = false
 	glyphs.step(0.016, driving)
-	_report("mount and hook still get their first turn", "interact" in glyphs.shown_verbs() and "harpoon" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
+	_report("mount gets its first turn", glyphs.shown_verbs() == ["interact"], str(glyphs.shown_verbs()))
+	driving.fight = true
+	glyphs.step(0.016, driving)
+	_report("no mount key while a Warden's fight runs", not "interact" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
+	driving.fight = false
+	driving.ready.interact = false
+	glyphs.step(0.016, driving)
+	_report("then the hook", glyphs.shown_verbs() == ["harpoon"], str(glyphs.shown_verbs()))
 	glyphs.new_run()
 	glyphs.step(0.016, view)
 	var fresh: Array = glyphs.shown_verbs()
@@ -70,38 +78,35 @@ func _physics_process(_delta: float) -> bool:
 		_game.events.line_state_changed.emit("latched_world", null, Vector3.ZERO, "")
 	glyphs.step(0.016, {"ready": {"harpoon": false, "haul": false, "boost": false, "interact": false, "jump": false}, "line": "", "charging": false, "mounted": false,
 		"airborne": false, "winching": false, "points": view["points"]})
-	glyphs.step(0.016, view)
+	glyphs.step(0.016, view.merged({"hump": ahead}))
 	var after: Array = glyphs.shown_verbs()
-	_report("harpoon retires", fresh == ["harpoon", "boost"] and "HOOK" in words and after == ["boost"] and glyphs.retired("harpoon"),
+	_report("harpoon retires", fresh == ["harpoon"] and not "HOOK" in words and after == ["boost"] and glyphs.retired("harpoon"),
 		"fresh profile shows %s with %s; after 3 bites it shows %s" % [fresh, words, after])
 
-	# W1-77: the boost prompt waits for the ball's first fast roll, or BOOST_WAIT_MAX seconds of rolling.
-	var slow: Dictionary = view.duplicate()
-	slow["fast"] = false
+	# The boost key belongs to a hump: a ball rolling anywhere else is never told about Shift.
 	glyphs.new_run()
-	glyphs.step(0.016, slow)
-	var held: bool = not "boost" in glyphs.shown_verbs()
-	var waited := 0.016
-	while waited < glyphs.BOOST_WAIT_MAX - 0.5:
-		glyphs.step(0.5, slow)
-		waited += 0.5
-	var still: bool = not "boost" in glyphs.shown_verbs()
-	glyphs.step(1.0, slow)
-	var timed_out: bool = "boost" in glyphs.shown_verbs()
-	glyphs.new_run()
-	glyphs.step(0.016, slow)
-	var fast: Dictionary = view.duplicate()
-	fast["fast"] = true
-	glyphs.step(0.016, fast)
-	glyphs.step(0.016, slow)
-	var after_fast: bool = "boost" in glyphs.shown_verbs()
-	_report("boost waits for the first fast roll", held and still and timed_out and after_fast,
-		"held at the drop %s, still held near the wait %s, shown past the wait %s, shown once fast %s" % [held, still, timed_out, after_fast])
+	for i in 60:
+		glyphs.step(0.5, view)
+	_report("no boost key away from a hump, however long it rolls", not "boost" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
+	var at_hump: Dictionary = view.duplicate()
+	at_hump["hump"] = ahead
+	glyphs.step(0.016, at_hump)
+	_report("the hump brings it", "boost" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
 	for focus in [{"learning_drive": true}, {"line": "world"}, {"line": "body"}]:
-		glyphs.step(0.016, fast.merged(focus, true))
+		glyphs.step(0.016, at_hump.merged(focus, true))
 		_report("boost yields while steering is new or the cable is taut", not "boost" in glyphs.shown_verbs(), str(focus))
-	glyphs.step(0.016, fast)
+	glyphs.step(0.016, at_hump)
 	_report("boost returns on release", "boost" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
+	_report("(premise) its key is drawn", glyphs.shown_glyphs().size() == 1, str(glyphs.shown_glyphs()))
+	var door := WorldPrompt.new()
+	door.keycap = "key_e"
+	_game.hud.prompt_rects[door] = Rect2(0.0, 0.0, 10.0, 10.0)
+	_report("a key on a door is the only key", glyphs.shown_glyphs().is_empty(), str(glyphs.shown_glyphs()))
+	glyphs.urgent = "boost"
+	_report("unless a hit is closing", glyphs.shown_glyphs().size() == 1, str(glyphs.shown_glyphs()))
+	glyphs.urgent = ""
+	_game.hud.prompt_rects.erase(door)
+	door.free()
 	glyphs.new_run()
 
 	_game.events.line_state_changed.emit("smash_committed", null, Vector3.ZERO, "")

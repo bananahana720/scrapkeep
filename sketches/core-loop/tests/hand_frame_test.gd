@@ -6,28 +6,25 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The four hands (LEGIBILITY.md section 14.3, ruling ek), drawn by ScrapFrame from UiTokens.HANDS:
+# What the screen writes on, drawn by ScrapFrame from UiTokens.HANDS. The four makers share one dark steel plate:
 #   - every hand builds a plate and a tag and draws them;
 #   - the old works draw no rivet, tape, halftone or hole and never lean, whatever the box is told;
-#   - colour law: no hand's frame is mint, only the Fleet's is brass, and only the Kindness's old-works
-#     seam is purple; lawful() refuses each, with planted cases;
+#   - colour law: no hand's frame is mint or brass, and only the Kindness's old-works seam is purple;
+#     lawful() refuses each, with planted cases;
 #   - every hand's words and quiet words hold 4.5:1 on its fill, its edge 3:1, and its smallest word is
 #     the 15 px caption floor;
-#   - plate() and tag() still draw the Keeper's frame exactly as before;
-#   - with less motion nothing leans and nothing overshoots;
-#   - the Keeper and the old works set their words in their own vendored display faces (Archivo Black and
-#     IBM Plex Sans SemiBold), each distinct from Noto and from each other, with every printable ASCII
-#     glyph and the typographic marks the cards use, a caption line at least the 15 px floor tall and at
-#     most 15% wider than Noto Bold's; the Fleet keeps Noto Sans Bold, the Rogues Noto Sans Mono Bold, and every hand's
-#     numbers the mono face;
+#   - plate() and tag() still draw their frame exactly as before;
+#   - nothing leans and nothing overshoots, and with less motion nothing eases;
+#   - one family writes everything, with every printable ASCII glyph and the typographic marks the cards
+#     use, a caption line at least the 15 px floor tall and at most 15% wider than Noto Bold's; its
+#     figures are all as wide as each other;
 #   - vendored() fails when any one face falls back (planted), and UiFonts.reset_for_tests() empties the
-#     cache and the next load gives the same faces.
+#     cache and the next load gives the faces again.
 
 const RECT := Rect2(Vector2(40.0, 30.0), Vector2(360.0, 220.0))
 const HANDS := [UiTokens.Hand.KEEPER, UiTokens.Hand.FLEET, UiTokens.Hand.OLD_WORKS, UiTokens.Hand.ROGUE]
 const NAMES := ["keeper", "fleet", "old works", "rogue"]
-# A Keeper card's caption (ART-DIRECTION-PACK2 sheet 09), and how much wider than Noto Bold a display face may set
-# it, so a card measured for Noto overruns by no more than this when its words move to the hand's face.
+# A card's caption, and how much wider than Noto Bold the family may set it.
 const CAPTION_LINE := "Charges trigger from two metres away"
 const WIDER := 1.15
 
@@ -94,8 +91,7 @@ func _old_works_has_no_fasteners() -> void:
 		var level: StyleBox = ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, 41, kindness)
 		_t.eq("old works never lean", _points(box), _points(level))
 	_t.eq("old works tag has no punched hole", _roles(ScrapFrame.hand_tag(UiTokens.Hand.OLD_WORKS, 2), Rect2(0, 0, 120, 26)).count("hole"), 0)
-	_t.eq("old works move in straight lines", UiTokens.hand(UiTokens.Hand.OLD_WORKS).trans, Tween.TRANS_LINEAR)
-	_t.eq("old works' seam is uranium green", ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, 1).seam, Palette.ANCIENT)
+	_t.eq("old works' seam is the steel rim", ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, 1).seam, Palette.STEEL_RIM)
 	_t.eq("the Kindness's seam is purple", ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, 1, true).seam, Palette.KINDNESS)
 
 
@@ -141,7 +137,7 @@ func _colour_law() -> void:
 					unlawful.append("%s %s" % [part.role, part.color.to_html(false)])
 			var label := "%s%s" % [NAMES[hand], " kindness" if kindness else ""]
 			_t.check("%s frame is never mint" % label, not found.has("mint"))
-			_t.check("%s frame is brass only if it is the Fleet's" % label, found.has("brass") == (hand == UiTokens.Hand.FLEET), str(found.keys()))
+			_t.check("%s frame is never brass" % label, not found.has("brass"), str(found.keys()))
 			var purple_ok: bool = hand == UiTokens.Hand.OLD_WORKS and kindness
 			_t.check("%s frame is purple only on the Kindness" % label, found.has("purple") == purple_ok, str(found.keys()))
 			_t.eq("%s frame draws only lawful colours" % label, unlawful, [])
@@ -225,66 +221,55 @@ func _keeper_compat() -> void:
 
 
 func _reduced_motion() -> void:
-	var serial := 0
-	while absf(2.0 * ScrapFrame.quirk(serial, 8) - 1.0) < 0.5:
-		serial += 1
-	var leaning: StyleBox = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, serial)
-	var level: StyleBox = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, serial)
-	level.tilt = 0.0
-	_t.check("a Keeper hand plate leans a little", leaning.tilt != 0.0 and absf(leaning.tilt) <= UiTokens.HANDS[UiTokens.Hand.KEEPER].tilt, "%.4f" % leaning.tilt)
-	_t.check("the lean moves the drawn frame", _points(leaning) != _points(level))
+	for hand in HANDS:
+		_t.eq("%s stands level" % NAMES[hand], UiTokens.HANDS[hand].tilt, 0.0)
+		_t.check("%s does not overshoot" % NAMES[hand], not UiTokens.hand(hand).trans in [Tween.TRANS_BACK, Tween.TRANS_ELASTIC, Tween.TRANS_BOUNCE])
+	var leaning: StyleBox = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, 3)
+	leaning.tilt = 0.3
+	var level: StyleBox = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, 3)
+	_t.check("planted: a lean would move the drawn frame", _points(leaning) != _points(level))
 	UiTokens.reduced_motion = true
-	_t.eq("with less motion the Keeper plate draws level", _points(leaning), _points(level))
+	_t.eq("with less motion even that plate draws level", _points(leaning), _points(level))
 	for hand in HANDS:
 		var row := UiTokens.hand(hand)
-		_t.check("with less motion %s neither leans nor overshoots" % NAMES[hand], row.tilt == 0.0 and row.trans == Tween.TRANS_LINEAR)
-	_t.check("the token rows themselves are untouched", UiTokens.HANDS[UiTokens.Hand.KEEPER].tilt > 0.0)
+		_t.check("with less motion %s neither leans nor eases" % NAMES[hand], row.tilt == 0.0 and row.trans == Tween.TRANS_LINEAR)
 	UiTokens.reduced_motion = false
-	_t.eq("Keeper overshoots again with motion on", UiTokens.hand(UiTokens.Hand.KEEPER).trans, Tween.TRANS_BACK)
-	for hand in [UiTokens.Hand.FLEET, UiTokens.Hand.OLD_WORKS, UiTokens.Hand.ROGUE]:
-		_t.eq("%s never leans" % NAMES[hand], UiTokens.HANDS[hand].tilt, 0.0)
 
 
 func _fonts() -> void:
 	_t.eq("one face row per hand", UiFonts.HAND_FACES.size(), UiTokens.Hand.size())
-	for row in UiFonts.HAND_FACES:
-		_t.eq("every hand's numbers are in the mono face", row.numbers, UiFonts.MONO_PATH)
-	var words := [UiFonts.KEEPER_PATH, UiFonts.BOLD_PATH, UiFonts.OLD_WORKS_PATH, UiFonts.MONO_PATH]
 	for hand in HANDS:
-		_t.eq("%s sets its words in its own face" % NAMES[hand], UiFonts.HAND_FACES[hand].words, words[hand])
-	var first := []
-	for hand in HANDS:
-		first.append(UiFonts.face(hand).resource_path + "|" + UiFonts.face(hand, true).resource_path)
-	_t.check("faces are cached", not UiFonts._faces.is_empty())
+		_t.eq("%s writes in the one family" % NAMES[hand], UiFonts.HAND_FACES[hand], {"words": UiFonts.BOLD_PATH, "numbers": UiFonts.FIGURES})
+	var words := UiFonts.bold()
+	var figures := UiFonts.mono()
+	_t.check("faces are cached", not UiFonts._faces.is_empty() and UiFonts.bold() == words)
 	if not UiFonts.vendored():
-		_t.skip("the display faces are vendored and distinct", "vendored fonts are missing in this checkout")
+		_t.skip("the display faces are vendored", "vendored fonts are missing in this checkout")
 		return
-	var keeper := UiFonts.face(UiTokens.Hand.KEEPER)
-	var old_works := UiFonts.face(UiTokens.Hand.OLD_WORKS)
-	for pair in [["keeper", keeper], ["old works", old_works]]:
+	for pair in [["words", words], ["figures", figures]]:
 		var font: Font = pair[1]
-		_t.check("the %s face is no fallback" % pair[0], font != ThemeDB.fallback_font)
-		_t.check("the %s face is neither Noto face" % pair[0], font != UiFonts.bold() and font != UiFonts.mono())
-		_t.eq("the %s face sets every glyph the cards use" % pair[0], _missing_glyphs(font), "")
+		_t.check("the %s are no fallback" % pair[0], font != ThemeDB.fallback_font)
+		_t.eq("the %s set every glyph the cards use" % pair[0], _missing_glyphs(font), "")
 		var line: Vector2 = font.get_string_size(CAPTION_LINE, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.CAPTION)
-		var noto: float = UiFonts.bold().get_string_size(CAPTION_LINE, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.CAPTION).x
-		_t.check("the %s face's caption line stands at least the 15 px floor" % pair[0], line.y >= UiTokens.CAPTION, "%.1f" % line.y)
-		_t.check("the %s face's caption runs at most %d%% wider than Noto Bold's" % [pair[0], roundi(WIDER * 100.0 - 100.0)],
+		var noto: float = _spare_width()
+		_t.check("the %s' caption line stands at least the 15 px floor" % pair[0], line.y >= UiTokens.CAPTION, "%.1f" % line.y)
+		_t.check("the %s' caption runs at most %d%% wider than Noto Bold's" % [pair[0], roundi(WIDER * 100.0 - 100.0)],
 			line.x <= noto * WIDER, "%.1f against %.1f" % [line.x, noto])
-	_t.check("the Keeper and the old works have different faces", keeper != old_works)
-	_t.check("the Fleet's words stay Noto Sans Bold", UiFonts.face(UiTokens.Hand.FLEET) == UiFonts.bold())
-	_t.check("the Rogues' stencil stays Noto Sans Mono Bold", UiFonts.face(UiTokens.Hand.ROGUE) == UiFonts.mono())
+	var widths := {}
+	for digit in 10:
+		widths[snappedf(figures.get_string_size(str(digit).repeat(8), HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.CAPTION).x, 0.01)] = digit
+	_t.eq("a changing figure stands still: every digit is as wide as the next", widths.size(), 1)
 	for hand in HANDS:
-		_t.check("%s's numbers are the mono face" % NAMES[hand], UiFonts.face(hand, true) == UiFonts.mono())
-	UiFonts._faces[UiFonts.OLD_WORKS_PATH] = ThemeDB.fallback_font
+		_t.check("%s's words and numbers are the shared faces" % NAMES[hand], UiFonts.face(hand) == words and UiFonts.face(hand, true) == figures)
+	UiFonts._faces[UiFonts.SPARE_PATH] = ThemeDB.fallback_font
 	_t.check("planted: one face falling back fails vendored()", not UiFonts.vendored())
 	UiFonts.reset_for_tests()
 	_t.check("reset_for_tests empties the cache", UiFonts._faces.is_empty())
-	var again := []
-	for hand in HANDS:
-		again.append(UiFonts.face(hand).resource_path + "|" + UiFonts.face(hand, true).resource_path)
-	_t.eq("after a reset each hand loads the same faces", again, first)
-	_t.check("after a reset every face loads from its file again", UiFonts.vendored())
+	_t.check("after a reset every face loads from its file again", UiFonts.vendored() and UiFonts.bold() != words)
+
+
+func _spare_width() -> float:
+	return (load(UiFonts.SPARE_PATH) as Font).get_string_size(CAPTION_LINE, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.CAPTION).x
 
 
 # The glyphs a display face lacks among printable ASCII and the marks card copy uses (curly quotes,
