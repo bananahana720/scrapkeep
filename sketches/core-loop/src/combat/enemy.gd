@@ -247,6 +247,7 @@ var _react_direction := Vector3.FORWARD
 var _react_speed := 0.0
 var _react_twist := 0.0
 var _react_lean := 1.0
+var _reeling := false
 var _reaction_handed := false
 var _line_lean := 0.0
 var _line_lean_goal := 0.0
@@ -419,6 +420,7 @@ func react(reaction: String, direction: Vector3, handed := false, struck := true
 	_react_time = 0.0
 	_react_twist = 0.0
 	_react_lean = 1.0
+	_reeling = reaction == "reel"
 	if struck and is_instance_valid(_clips):
 		_clips.hit()
 	_react_duration = float(_react_row["rise"]) + float(_react_row["hold"]) + float(_react_row["recover"])
@@ -491,7 +493,7 @@ func _update_reaction(delta: float) -> void:
 		_line_lean_goal = 0.0
 		_line_lean_from = 0.0
 	if not _react_row.is_empty():
-		_react_time += delta
+		_react_time += delta * (EventKinds.REEL_CATCH if _reeling and _braced() else 1.0)
 		var rise := float(_react_row["rise"])
 		var scale_angle := 1.0 / sqrt(maxf(weight, 1.0))
 		var axis := _reaction_axis(_react_direction)
@@ -913,7 +915,7 @@ func take_shot(hit: String, direction: Vector3, contact := Vector3.INF, share :=
 	var side := 0.4 if knocks % 2 == 0 else -0.4
 	if contact.is_finite():
 		side = clampf((contact - global_position).cross(along).y / maxf(radius, 0.1) + 0.5 * side, -1.0, 1.0)
-	_react_twist = float(body["twist"]) * side
+	_react_twist = float(body["blast_twist" if float(row["reel_s"]) > 0.0 else "twist"]) * side
 	var push := float(row["press"]) * float(body["press"]) * clampf(share, 0.0, 1.0)
 	if push <= 0.0 or _braced():
 		return
