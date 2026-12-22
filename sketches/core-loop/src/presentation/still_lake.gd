@@ -9,6 +9,7 @@ extends Node3D
 ##            way from the middle of the lake through its place
 
 const Shoreline := preload("res://src/presentation/still_lake_edge.gd")
+const CaveCopy := preload("res://src/presentation/still_lake_cave.gd")
 const WATER := preload("res://src/presentation/still_lake_water.gdshader")
 const SHORE := preload("res://src/presentation/still_lake_shore.gdshader")
 const CABLE := preload("res://assets/materials/dig_mechanical/elastomer.tres")
@@ -25,12 +26,18 @@ const CAVE_M := 140.0
 # What of the cave stands in the water: its lit air as it is, its rock in a plain dress.
 # The light of the fixed lamps stays out: along the top of a bank it leaves a row of bright dashes one pixel high.
 const LIT_AIR := ["SkylightShaft_*", "LightShafts", "BucketLight"]
-const ROOF := {"BrokenArch": 1.0, "PendantStone": 1.0, "Vault*": 0.0}
+const ROOF := {"BrokenArch": true, "PendantStone": true, "Vault*": false}
 const GLOOM := Color(0.016, 0.0135, 0.0135)
 const BALL_PART_M := 0.6
 const STANDING_TALL_M := 0.8
 const STANDING_WIDE_M := 14.0
 const STANDING_BATCH_M := 3.0
+# What stands in the water is in the mirror while it rises this many of the mirror's pixels, the largest first, until
+# STANDING_ROOM surfaces are drawn. A part that is in counts for a little more, so none comes and goes at the border.
+const STANDING_PX := 6.0
+const STANDING_STAYS := 1.33
+const STANDING_ROOM := 20
+const STANDING_A_FRAME := 6
 const MAP_PER_M := 2.0
 const BALL_R := 1.0
 const WAY_ROOM := 48
@@ -64,7 +71,9 @@ var _since_step := 0.0
 var _view: SubViewport
 var _eye: Camera3D
 var _ball_wait := 0.0
-var _ball_turn := 0
+var _asked: Array[int] = []
+var _rise := {}
+var _least_px := STANDING_PX
 var _told_quiet := false
 var _skins: Array[ShaderMaterial] = []
 var _sheet: MeshInstance3D
@@ -72,6 +81,9 @@ var _by := "camera"
 var _shore_task := -1
 var _shore_strip := {}
 var _roof_twins := Node3D.new()
+var _cave_parts: Array[Dictionary] = []
+var _cave_task := -1
+var _cave_copy := []
 
 
 ## `height` gives the ground at a Vector2 and `roof` the rock over x, z.
@@ -102,18 +114,18 @@ func mirror_cave(scenery: Node3D) -> void:
 	for label: String in ROOF:
 		for rock: MeshInstance3D in scenery.find_children(label, "MeshInstance3D", true, false):
 			if _stands_near(rock):
-				_twin(rock.mesh, rock.global_transform, ROOF[label])
+				_cave_parts.append({"mesh": rock.mesh, "stands": rock.global_transform, "baked": ROOF[label], "day": Vector2.ZERO})
 	# Where a shaft comes in, its hole is as bright as the day outside. A hole without a shaft is shut.
 	for hole: MeshInstance3D in scenery.find_children("Throat*", "MeshInstance3D", true, false):
 		if not _stands_near(hole) or scenery.find_child("SkylightShaft_" + String(hole.name).trim_prefix("Throat"), true, false) == null:
 			continue
 		var space := hole.global_transform * hole.get_aabb()
-		_twin(hole.mesh, hole.global_transform, 0.0, Vector2(space.position.y, space.end.y))
+		_cave_parts.append({"mesh": hole.mesh, "stands": hole.global_transform, "baked": false, "day": Vector2(space.position.y, space.end.y)})
 		var sky := PlaneMesh.new()
 		sky.size = Vector2(space.size.x, space.size.z)
-		sky.orientation = PlaneMesh.FACE_Y
 		sky.flip_faces = true
-		_twin(sky, Transform3D(Basis.IDENTITY, Vector3(space.get_center().x, space.end.y, space.get_center().z)), 0.0, Vector2(-1e6, -1e5))
+		var above := Vector3(space.get_center().x, space.end.y, space.get_center().z)
+		_cave_parts.append({"mesh": sky, "stands": Transform3D(Basis.IDENTITY, above), "baked": false, "day": Vector2(-1e6, -1e5)})
 
 
 func _stands_near(rock: VisualInstance3D) -> bool:
@@ -121,21 +133,46 @@ func _stands_near(rock: VisualInstance3D) -> bool:
 	return Rect2(space.position.x, space.position.z, space.size.x, space.size.z).intersects(_box.grow(CAVE_M))
 
 
-func _twin(mesh: Mesh, stands: Transform3D, baked: float, day := Vector2(1e6, 2e6)) -> MeshInstance3D:
+# The cave's rock becomes one mesh, so the mirror draws it in one go. Reading a mesh back makes the graphics card wait,
+# so each frame reads one, and a worker joins them.
+func _copy_cave() -> void:
+	if _cave_task >= 0:
+		if WorkerThreadPool.is_task_completed(_cave_task):
+			WorkerThreadPool.wait_for_task_completion(_cave_task)
+			_cave_task = -1
+			_cave_parts.clear()
+			_add_rock("Cave", _cave_copy)
+			_cave_copy = []
+		return
+	var next := _cave_parts.find_custom(func(part: Dictionary) -> bool: return part.has("mesh"))
+	if next >= 0:
+		var mesh: Mesh = _cave_parts[next]["mesh"]
+		_cave_parts[next]["surfaces"] = range(mesh.get_surface_count()).map(func(i: int) -> Array: return mesh.surface_get_arrays(i))
+		_cave_parts[next].erase("mesh")
+	elif not _cave_parts.is_empty():
+		_cave_task = WorkerThreadPool.add_task(CaveCopy.join.bind(_cave_parts, _box.get_center(), _cave_reach(), _cave_copy), false, "still lake cave")
+
+
+func _cave_reach() -> float:
+	return _box.grow(CAVE_M).size.length() * 0.5
+
+
+func _add_rock(label: String, arrays: Array) -> void:
+	if (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+		return
+	var rock := ArrayMesh.new()
+	rock.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var skin := ShaderMaterial.new()
 	skin.shader = ROCK
 	skin.set_shader_parameter("water_y", _level)
-	skin.set_shader_parameter("baked", baked)
-	skin.set_shader_parameter("day", day)
-	skin.set_shader_parameter("near", Vector4(_box.get_center().x, _box.get_center().y, _box.grow(CAVE_M).size.length() * 0.5, 0.0))
+	skin.set_shader_parameter("near", Vector3(_box.get_center().x, _box.get_center().y, _cave_reach()))
 	var twin := MeshInstance3D.new()
-	twin.mesh = mesh
+	twin.name = label
+	twin.mesh = rock
 	twin.material_override = skin
 	twin.layers = MIRROR_BIT
 	twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_roof_twins.add_child(twin)
-	twin.global_transform = stands
-	return twin
 
 
 func bind(player) -> void:
@@ -153,6 +190,9 @@ func _exit_tree() -> void:
 	if _shore_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_shore_task)
 		_shore_task = -1
+	if _cave_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_cave_task)
+		_cave_task = -1
 
 
 func _process(delta: float) -> void:
@@ -160,6 +200,7 @@ func _process(delta: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(_shore_task)
 		_shore_task = -1
 		_lay_shore()
+	_copy_cave()
 	var near := _near()
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if near and _by == "camera" else SubViewport.UPDATE_DISABLED
 	_roof_twins.visible = near and _by == "camera"
@@ -170,12 +211,9 @@ func _process(delta: float) -> void:
 	_follow_eye()
 	_ball_wait -= delta
 	if _ball_wait <= 0.0:
-		_ball_wait = 0.3
-		_ball_turn = (_ball_turn + 1) % 6
-		if _ball_turn == 1:
-			_show_ball()
-		else:
-			_show_standing()
+		_ball_wait = 1.8
+		_show_ball()
+	_show_standing()
 	_tell()
 
 
@@ -314,17 +352,57 @@ func _show_ball() -> void:
 			part.layers |= MIRROR_BIT
 
 
-# Whatever stands in the water, a wading machine too, stands in the mirror as well.
+# Whatever stands in the water, a wading machine too, stands in the mirror as well, the largest first. A few parts are
+# asked each frame, so no frame pays for all of them.
 func _show_standing() -> void:
-	var water := AABB(Vector3(_box.position.x, _level, _box.position.y), Vector3(_box.size.x, 1.0, _box.size.y))
-	for id in RenderingServer.instances_cull_aabb(water, get_world_3d().scenario):
-		var part := instance_from_id(id) as GeometryInstance3D
-		if part == null or part.layers & MIRROR_BIT or not part.layers & 1 or not (part is MeshInstance3D or part is MultiMeshInstance3D):
-			continue
-		var space: AABB = part.global_transform * part.get_aabb()
-		var single := part is MeshInstance3D and maxf(space.size.x, space.size.z) < STANDING_WIDE_M
-		if space.end.y > _level + STANDING_TALL_M and space.position.y > _level - 3.0 and (single or space.size.y < STANDING_BATCH_M):
-			part.layers |= MIRROR_BIT
+	if _asked.is_empty():
+		_least_px = _room_for_px()
+		var gone := _rise.keys()
+		var water := AABB(Vector3(_box.position.x, _level, _box.position.y), Vector3(_box.size.x, 1.0, _box.size.y))
+		for id in RenderingServer.instances_cull_aabb(water, get_world_3d().scenario):
+			_asked.append(id)
+			gone.erase(id)
+		for id: int in gone:
+			_mirror_part(id, false)
+			_rise.erase(id)
+	for i in mini(STANDING_A_FRAME, _asked.size()):
+		_ask(_asked.pop_back())
+
+
+# The height in pixels above which everything that stands in the water fits into STANDING_ROOM.
+func _room_for_px() -> float:
+	var all := _rise.values()
+	all.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x > b.x)
+	var drawn := 0.0
+	for part: Vector2 in all:
+		drawn += part.y
+		if drawn > STANDING_ROOM:
+			return maxf(part.x + 0.01, STANDING_PX)
+	return STANDING_PX
+
+
+func _ask(id: int) -> void:
+	var part := instance_from_id(id) as GeometryInstance3D
+	if part == null or not part.layers & 1 or not (part is MeshInstance3D or part is MultiMeshInstance3D) or is_ancestor_of(part) or _player.is_ancestor_of(part):
+		return
+	var space: AABB = part.global_transform * part.get_aabb()
+	var single := part is MeshInstance3D and maxf(space.size.x, space.size.z) < STANDING_WIDE_M
+	if space.end.y < _level + STANDING_TALL_M or space.position.y < _level - 3.0 or not (single or space.size.y < STANDING_BATCH_M):
+		return
+	var from := _eye.global_position
+	var far := maxf(from.distance_to(from.clamp(space.position, space.end)), 1.0)
+	var px := (space.end.y - _level) / far * _view.size.y * 0.5 / tan(deg_to_rad(_eye.fov) * 0.5)
+	if part.layers & MIRROR_BIT:
+		px *= STANDING_STAYS
+	var mesh: Mesh = part.mesh if part is MeshInstance3D else part.multimesh.mesh
+	_rise[id] = Vector2(px, mesh.get_surface_count() if mesh != null else 0)
+	_mirror_part(id, px > _least_px)
+
+
+func _mirror_part(id: int, stands: bool) -> void:
+	var part := instance_from_id(id) as GeometryInstance3D
+	if part != null and stands != bool(part.layers & MIRROR_BIT):
+		part.layers ^= MIRROR_BIT
 
 
 func _lay_water() -> void:
@@ -478,9 +556,7 @@ func _lay_shore() -> void:
 	var banks := []
 	banks.resize(Mesh.ARRAY_MAX)
 	banks[Mesh.ARRAY_VERTEX] = _shore_strip["banks"]
-	var land := ArrayMesh.new()
-	land.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, banks)
-	_twin(land, Transform3D.IDENTITY, 0.0).name = "Banks"
+	_add_rock("Banks", banks)
 	if _shore_strip["verts"].is_empty():
 		return
 	var arrays := []
