@@ -246,9 +246,9 @@ const SHOT_FORCE := {
 # How a body of a given weight takes it, lightest first. press: share of the added walk. hop: share of a
 # blast's lift. twist, blast_twist: degrees the body turns when a shot or a blast hits it off its middle.
 const FORCE_CLASS := [
-	{"id": "light", "upto": 1.7, "press": 1.0, "hop": 1.0, "twist": 30.0, "blast_twist": 60.0, "reels": false},
-	{"id": "middle", "upto": 2.5, "press": 0.5, "hop": 1.0, "twist": 24.0, "blast_twist": 40.0, "reels": false},
-	{"id": "heavy", "upto": INF, "press": 0.0, "hop": 0.0, "twist": 18.0, "blast_twist": 25.0, "reels": true},
+	{"id": "light", "upto": 1.7, "press": 1.0, "hop": 1.0, "twist": 30.0, "blast_twist": 60.0, "chips": 0.4, "reels": false},
+	{"id": "middle", "upto": 2.5, "press": 0.5, "hop": 1.0, "twist": 24.0, "blast_twist": 40.0, "chips": 0.7, "reels": false},
+	{"id": "heavy", "upto": INF, "press": 0.0, "hop": 0.0, "twist": 18.0, "blast_twist": 25.0, "chips": 1.0, "reels": true},
 ]
 # A fully charged shot leans and turns a body this much further. It shoves and hurts no more for it.
 const CHARGED_LEAN := 1.5

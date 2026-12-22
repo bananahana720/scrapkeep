@@ -96,6 +96,10 @@ const SYNERGY := "synergy"
 const DEBRIS := "debris"
 const FIGHT_GROUPS := ["enemy", "enemy_shot", "telegraph", "ally_husk", "ally_zone", "leader_debris"]
 const CHIP := 0.2
+# A face leaning further than this is a wall of rock; anything flatter is ground.
+const STEEP_FACE := 0.6
+# A charge this close to a standing piece, or to the ground, throws up that.
+const STUFF_REACH := 1.5
 const WARDEN_FALLBACK := [
 	{"warden_plating": 30.0, "warden_hp": 400.0},
 	{"warden_plating": 60.0, "warden_hp": 700.0},
@@ -473,7 +477,8 @@ func setup(ctx_ref) -> void:
 		if _last_flight_breaks_props:
 			_last_flight_breaks_props = false
 			ctx.break_props(at, _last_flight_break_radius, _last_flight_weapon)
-	bolts.on_world_hit = func(bolt: Dictionary, collider: Object, at: Vector3, _normal: Vector3):
+	bolts.on_world_hit = func(bolt: Dictionary, collider: Object, at: Vector3, normal: Vector3):
+		effects.strike(_stuff_of(collider, at, normal), at, bolt.get("dir", Vector3.FORWARD), normal)
 		if ctx != null and ctx.destructibles != null and is_instance_valid(ctx.destructibles) \
 				and collider is Node and (collider as Node).has_meta("destructible_id") \
 				and ctx.destructibles.has_method("on_damage"):
@@ -3064,6 +3069,8 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 	_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip, point, element)
 	if bolt.has("charge") and is_instance_valid(enemy) and enemy is EnemyBase:
 		(enemy as EnemyBase).deepen_shot(float(bolt["charge"]))
+	if String(bolt.get("source", "weapon")) == "weapon" and is_instance_valid(enemy) and enemy is EnemyBase:
+		effects.strike("metal", point, bolt["dir"], Vector3.ZERO, float(EventKinds.force_class((enemy as EnemyBase).weight)["chips"]))
 	if long_barrel_stagger and is_instance_valid(enemy) and not enemy.is_dead() and enemy.has_method("react"):
 		enemy.react("stagger", bolt["dir"], true)
 	if bool(bolt.get("breaks_props", false)) and String(bolt.get("source", "")) == "weapon":
@@ -3081,6 +3088,37 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 		_chain(enemy, from, bolt)
 	if orbitals != null:
 		orbitals.on_bolt_hit(bolt, enemy, point, part)
+
+
+# What the face a shot met is made of, for what flies off it.
+func _stuff_of(collider: Object, at: Vector3, normal: Vector3) -> String:
+	var node := collider as Node
+	if node == null or ctx == null:
+		return ""
+	if node.has_meta("destructible_id") and ctx.destructibles != null and is_instance_valid(ctx.destructibles):
+		return ctx.destructibles.stuff_of(String(node.get_meta("destructible_id")))
+	if normal.y < STEEP_FACE:
+		return "rock"
+	return _stuff_under(at)
+
+
+# What a charge lies against: a standing piece, water, or the ground.
+func _stuff_under(at: Vector3) -> String:
+	if ctx == null or ctx.terrain == null:
+		return ""
+	if ctx.destructibles != null and is_instance_valid(ctx.destructibles):
+		var piece: String = ctx.destructibles.stuff_near(at, STUFF_REACH)
+		if piece != "":
+			return piece
+	var under: Dictionary = ctx.terrain.material_at(at)
+	if under.is_empty() or absf(at.y - float(under["surface_y"])) > STUFF_REACH:
+		return ""
+	match String(under["material"]):
+		"water":
+			return "water"
+		"concrete":
+			return "rock"
+	return "sand"
 
 
 func _on_bolt_bounce(bolt: Dictionary, at: Vector3) -> void:
@@ -5216,7 +5254,7 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		effects.ring(at, radius, ClassDef.KEST_COLOR)
 	# An item's borrowed spark stays light.
 	if charge_src != "item_proc":
-		effects.blast(at, radius)
+		effects.blast(at, radius, _stuff_under(at))
 	ctx.break_props(at, radius, "sticky")
 	ctx.events.sticky_detonated.emit(at, charge["crit"])
 	if charge_src != "item_proc" and _synergy_live("pack_relay"):

@@ -6,6 +6,7 @@ const Density := preload("res://src/presentation/density.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
+const ShotChips := preload("res://src/combat/shot_chips.gd")
 
 const PRIORITY := 1
 const ARC_LIFE := 0.16
@@ -35,6 +36,7 @@ var _beams: Array = []
 var _flair: Array = []
 var _mesh: ImmediateMesh
 var _weight: BlastWeight
+var _chips: ShotChips
 var _arc_rng := RandomNumberGenerator.new()
 var _mesh_accum := 0.0
 
@@ -62,6 +64,10 @@ func setup() -> void:
 	_weight.name = "BlastWeight"
 	add_child(_weight)
 	_weight.build()
+	_chips = ShotChips.new()
+	_chips.name = "ShotChips"
+	add_child(_chips)
+	_chips.build()
 	set_process(false)
 
 
@@ -87,6 +93,9 @@ static func warm_views() -> Array[Node3D]:
 	var weight := BlastWeight.new()
 	out.append_array(weight.warm_views())
 	weight.free()
+	var chips := ShotChips.new()
+	out.append_array(chips.warm_views())
+	chips.free()
 	return out
 
 
@@ -140,9 +149,18 @@ func frost_flash(at: Vector3) -> void:
 
 
 # The smoke, dust and rubble of a demolition charge. It opens around the ball, wherever `ball_at` says it is.
-func blast(at: Vector3, radius: float) -> void:
+# `stuff` is what it went off on, and flies with it.
+func blast(at: Vector3, radius: float, stuff := "") -> void:
 	if _weight != null:
 		_weight.blast(at, radius)
+	if _chips != null and stuff != "":
+		_chips.blast(stuff, at, radius)
+
+
+# What a shot flying along `flight` knocks off the thing it met. `normal` is a wall's face; a machine has none.
+func strike(stuff: String, at: Vector3, flight: Vector3, normal := Vector3.ZERO, share := 1.0) -> void:
+	if _chips != null and stuff != "" and share > 0.0:
+		_chips.strike(stuff, at, flight, normal, share)
 
 
 func watch_ball(ball_at: Callable) -> void:
@@ -179,6 +197,8 @@ func _add_flair(entry: Dictionary, alpha: float, life: float, cap: int) -> void:
 func clear() -> void:
 	if _weight != null:
 		_weight.clear()
+	if _chips != null:
+		_chips.clear()
 	_beams.clear()
 	_flair.clear()
 	_arcs.clear()
