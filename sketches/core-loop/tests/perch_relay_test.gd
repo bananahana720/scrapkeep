@@ -85,6 +85,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	roller.at = Vector3(0, 129, 400)
 	roller.travel = Vector3.RIGHT * 20.0
 	t.check("teaching mark stays put", mind.aim(hand) == Vector3(0, 0, 400))
+	var opening_rest := hand.pulse_rest()
 	t.check("no crossing early", not mind.crossing(hand).is_finite())
 	_mark(hand, roller, bowl, arena, hz)
 	for tick in range(1, 8 * hz):
@@ -105,6 +106,8 @@ func _fight(row: Dictionary, hz: int) -> void:
 	relay.step(dt, b + Vector3.LEFT * 14.0)
 	t.check("perched spend loses one", hand.hp == 1050 and carry.seconds_left() == 0)
 	roller.at = Vector3(0, 129, 400)
+	t.check("two fully warned shots fit the perch", hand.pulse_rest() >= 1.0 and hand.pulse_rest() < opening_rest \
+			and 2 * mind.MARK_S + hand.pulse_rest() + mind.FLIGHT_SECONDS < 8)
 	t.check("lead at speed", mind.aim(hand).is_equal_approx(Vector3(mind.MARK_S * 20, 0, 400)))
 	roller.at = Vector3(120, 129, 470)
 	t.check("stay inside rim", mind.aim(hand).x + mind.MARK_M <= 135)

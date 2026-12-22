@@ -835,7 +835,7 @@ func _step_pulse(delta: float, inside: bool) -> void:
 		return
 	_pulse_clock += delta
 	var first_tilt_due := mount_driver != null and family == Roster.MIND and pulses == 0 and family_opens > 0
-	if (first_tilt_due or _pulse_clock + 0.000001 >= cycle_now() - pulse_telegraph(stage)) and _charge_allowed():
+	if (first_tilt_due or _pulse_clock + 0.000001 >= pulse_rest()) and _charge_allowed():
 		_charging = true
 		_charge_time = 0.0
 		_charge_len = pulse_telegraph(stage)
@@ -938,6 +938,14 @@ static func pulse_cycle(at_stage := 0) -> float:
 func chunks_lost() -> int:
 	_lost_peak = maxi(_lost_peak, BossPosture.CHUNKS - phase_chunks_left())
 	return _lost_peak
+
+
+func pulse_rest() -> float:
+	# The first hop teaches a single strike. After the first delivery
+	# the five seconds on a post hold two separate, fully warned strikes.
+	if spec.get("strike_relay", false) and chunks_left() < BossPosture.CHUNKS:
+		return REST_FLOOR
+	return cycle_now() - pulse_telegraph(stage)
 
 
 func cycle_now() -> float:
