@@ -10,6 +10,8 @@ const ReliefJet := preload("res://src/world/park/relief_jet.gd")
 const View := preload("res://src/world/park/live_hall_view.gd")
 
 const WALL_GRIP := 0.05
+# A drawn moving face stands this far off its box, so the two do not flicker.
+const FACE_PROUD_M := 0.03
 
 signal burst(at: Vector3)
 
@@ -42,7 +44,7 @@ func build(row: Dictionary, no_visuals := false) -> void:
 	_row = row
 	name = "Hall_" + String(row.id)
 	for part: Dictionary in row.shell:
-		_solid(_vec(part.at), _vec(part.size))
+		_solid(part)
 	var turbine: Dictionary = row.turbine
 	_drum(turbine, float(turbine.across_m), float(turbine.height_m), float(turbine.floor_m))
 	_drum(turbine, float(turbine.shaft_m), float(turbine.shaft_height_m), float(turbine.floor_m))
@@ -57,6 +59,7 @@ func build(row: Dictionary, no_visuals := false) -> void:
 		add_child(_view)
 		_view.build(row, _jet)
 		_view.show_strips(slide.strips())
+		_view.show_strips(_moving_faces(row.shell))
 	use_wall(String(row.live_wall))
 
 
@@ -135,7 +138,10 @@ func _plate_basis() -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(float(plate.pitch_deg)), 0.0, deg_to_rad(float(plate.roll_deg))))
 
 
-func _solid(at: Vector3, size: Vector3) -> void:
+# A shell part with `carry_mps` has upright faces that travel along its longer side (toward + when positive) and hold the
+# ball by `carry_grip`, so a ball that leans on them is taken along.
+func _solid(part: Dictionary) -> void:
+	var size := _vec(part.size)
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -145,9 +151,36 @@ func _solid(at: Vector3, size: Vector3) -> void:
 	# An upright face turns a ball along it and takes no speed by rubbing. A floor keeps its grip.
 	if size.min_axis_index() != Vector3.AXIS_Y:
 		body.physics_material_override = PhysicsMaterial.new()
-		body.physics_material_override.friction = WALL_GRIP
+		body.physics_material_override.friction = float(part.get("carry_grip", WALL_GRIP))
+		body.constant_linear_velocity = _along(size) * float(part.get("carry_mps", 0.0))
 	add_child(body)
-	body.position = at
+	body.position = _vec(part.at)
+
+
+static func _along(size: Vector3) -> Vector3:
+	return Vector3.RIGHT if size.x > size.z else Vector3.BACK
+
+
+# The travelling faces of the shell, as strips for the view.
+static func _moving_faces(shell: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for part: Dictionary in shell:
+		if not part.has("carry_mps"):
+			continue
+		var size := _vec(part.size)
+		var along := _along(size) * signf(float(part.carry_mps))
+		var length := absf(size.dot(along))
+		var across := Vector3(along.z, 0.0, along.x).abs()
+		for side: float in [-1.0, 1.0]:
+			var corner := _vec(part.at) - along * length * 0.5 - Vector3.UP * size.y * 0.5 \
+				+ across * side * (size.dot(across) * 0.5 + FACE_PROUD_M)
+			var uvs := PackedVector2Array([Vector2.ZERO, Vector2(length, 0.0), Vector2(length, size.y),
+				Vector2.ZERO, Vector2(length, size.y), Vector2(0.0, size.y)])
+			var faces := PackedVector3Array()
+			for uv in uvs:
+				faces.append(corner + along * uv.x + Vector3.UP * uv.y)
+			out.append({"faces": faces, "uvs": uvs, "speed_mps": absf(float(part.carry_mps))})
+	return out
 
 
 func _drum(turbine: Dictionary, across: float, height: float, floor_m: float) -> void:
