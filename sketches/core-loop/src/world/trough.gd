@@ -358,10 +358,12 @@ func piece(from: float, to: float, origin := Transform3D.IDENTITY) -> Dictionary
 	var inverse := origin.affine_inverse()
 	var rings: Array[PackedVector3Array] = []
 	var skins: Array[PackedVector3Array] = []
+	var curls: Array[Vector2] = []
 	for i in count + 1:
 		var d := lerpf(from, to, float(i) / count)
 		rings.append(inverse * ring(d))
 		skins.append(inverse * _skin(d))
+		curls.append(arcs(d) * radius)
 	var faces := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -405,7 +407,8 @@ func piece(from: float, to: float, origin := Transform3D.IDENTITY) -> Dictionary
 				colors.append(OUTSIDE if q > 1 else WALL)
 			uvs.append_array([Vector2(starts, edges.x), Vector2(starts, edges.y), Vector2(ends, edges.y), Vector2(starts, edges.x), Vector2(ends, edges.y), Vector2(ends, edges.x)])
 	for uv in uvs:
-		across.append(Vector2(uv.y * (arcs(uv.x).x if uv.y < 0.0 else arcs(uv.x).y) * radius, 0.0))
+		var curl := curls[roundi((uv.x - from) / (to - from) * count)]
+		across.append(Vector2(uv.y * (curl.x if uv.y < 0.0 else curl.y), 0.0))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = drawn
