@@ -4,6 +4,7 @@ extends SceneTree
 # whole runs from the canyon lip. Prints one line per drive. Split it across processes with --part=K --parts=N, and name
 # the groups to run with --groups=lanes,slow,hands,lip,boiler,roof,crawl. --only=wide,boost keeps the cases that hold every word;
 # --trace=9 adds the ball's place every ninth tick. --stop=55 ends a drive once it is that far west.
+# --enemies lists who stands in the hall after each drive, --wild leaves the game free to send them.
 #
 #   godot --headless --fixed-fps 90 --audio-driver Dummy --path sketches/core-loop -s res://tools/qa/hall_table.gd
 
@@ -27,6 +28,8 @@ func _run() -> void:
 		opts[pair[0]] = pair[1] if pair.size() > 1 else "1"
 	var drive := HallDrive.new()
 	await drive.boot(self)
+	if opts.has("wild"):
+		drive.game.ctx.calm = false
 	var cases := []
 	for wall in ["wide", "narrow"]:
 		if "lanes" in opts.groups:
