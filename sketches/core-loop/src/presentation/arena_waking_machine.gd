@@ -12,6 +12,8 @@ const Motion := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 # How far off the ball's way the machine stands in the last scene, seen from the ball.
 const ASIDE := 0.42
+# From its seat past the rim to its place over the deck.
+const COME_SECONDS := 1.6
 const MODELS := "res://assets/models/bosses/"
 const MODEL_STEMS := [
 	"waking_eye_head",
@@ -71,6 +73,7 @@ var _drowsy := -1.0
 var _rode := Vector3.ZERO
 var _side := 0.0
 var _high := 0.0
+var _come := 0.0
 
 
 static func prepare_models() -> void:
@@ -405,7 +408,17 @@ func work(f: Floors, floor_y: float, gaze := Vector3.FORWARD) -> void:
 		# roll line when the ball passes directly beneath the housing.
 		var pivot := f.hump * 0.48
 		var lift := 1.0 - smoothstep(6.0, 14.0, pivot.distance_to(look))
-		_head.position = pivot + Vector3.UP * (6.8 + 4.8 * lift + 1.35 * f.bite_rise + sin(t * 1.4) * 0.3)
+		var post := pivot + Vector3.UP * (6.8 + 4.8 * lift + 1.35 * f.bite_rise + sin(t * 1.4) * 0.3)
+		if f.at_work:
+			_come = minf(1.0, _come + get_physics_process_delta_time() / COME_SECONDS)
+		else:
+			_come = 0.0
+		if f.seat.is_finite() and _come < 1.0:
+			# Up out of the shaft past the rim, whole above it. Then over the deck to its work.
+			var up := Floors.SEAT_DROP * (1.0 - f.risen())
+			var stand := f.seat + Vector3.UP * (7.4 + _bank(f.seat) + sin(t * 1.4) * 0.3 - up)
+			post = stand.lerp(post, smoothstep(0.0, 1.0, _come)) + Vector3.UP * 5.0 * sin(PI * smoothstep(0.0, 1.0, _come))
+		_head.position = post
 	if k != 0:
 		var axis := look - _head.position
 		if Vector2(axis.x, axis.z).length_squared() > 0.25:

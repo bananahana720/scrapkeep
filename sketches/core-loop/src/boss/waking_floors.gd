@@ -52,6 +52,16 @@ const BLOW_GAP := 0.8
 const LANDING_GAP := 1.0
 # How long nothing may be struck before the arrow comes: sooner for whoever has struck nothing yet.
 const HELP_FIRST := 10.0
+# The entry. It comes up out of the shaft on one of these seats, past the rim and well short of
+# the wall, where no leaf, no plank and no ball ever is.
+const SEATS := 12
+const ENTRY_RADIUS := 42.0
+const SEAT_AWAY := 35.0
+const ROLLING := 3.0
+const RISE_SECONDS := 1.2
+const SEAT_DROP := 26.0
+const FIRST_AFTER := 5.5
+const FIRST_LATEST := 9.0
 const HELP_AFTER := 20.0
 const CALL_SECONDS := 8.0
 const BEND := 1.18
@@ -109,6 +119,10 @@ var debris := Vector3.ZERO
 var debris_left := 0.0
 var next_attack := 5.0
 var landed := -INF
+# Where it came up, and since when the player has had it in the picture.
+var seat := Vector3.INF
+var met_at := -1.0
+var at_work := true
 var age := 0.0
 var ball_at := Vector3.ZERO
 var bite_rise := 0.0
@@ -478,13 +492,52 @@ func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 	return "loose"
 
 
-# Nobody is bitten by something they have not met yet.
-func hold_attack() -> void:
-	next_attack = maxf(next_attack, age + 2.0)
+# It comes up ahead of the ball's own way, or ahead of the view if the ball hardly rolls. The seat
+# is taken once, the moment the ball comes in, and nothing about the ball or the view changes.
+func arrive(ball: Vector3, travel: Vector3, gaze: Vector3) -> void:
+	var way := travel if Vector2(travel.x, travel.z).length() >= ROLLING else gaze
+	way = (way * Vector3(1, 0, 1)).normalized()
+	var least := INF
+	for i in SEATS:
+		var place := seat_at(i)
+		var to := (place - ball) * Vector3(1, 0, 1)
+		if to.length() < SEAT_AWAY:
+			continue
+		var off := absf(to.signed_angle_to(way, Vector3.UP))
+		if off < least:
+			least = off
+			seat = place
+	hump = seat.normalized() * 22.0
+	next_attack = FIRST_LATEST
+	met_at = -1.0
+	at_work = false
+
+
+static func seat_at(i: int) -> Vector3:
+	return Vector3(sin(i * TAU / SEATS), 0.0, cos(i * TAU / SEATS)) * ENTRY_RADIUS
+
+
+# How far it has come up, 0..1.
+func risen() -> float:
+	return smoothstep(0.0, RISE_SECONDS, age)
+
+
+# The player has it in the picture. Its first bite follows a while after that, never at once.
+func meet() -> void:
+	if met_at < 0.0 and age >= RISE_SECONDS:
+		met_at = age
+		next_attack = minf(FIRST_LATEST, age + FIRST_AFTER)
+
+
+# It leaves its seat for its first bite, or earlier for whoever cracks its floor. A ball that only
+# rolls over a leaf does not call it, and it always comes up whole first.
+func _to_work() -> void:
+	at_work = at_work or age >= RISE_SECONDS and (age > next_attack - 1.0 or leaves.has(CRACK))
 
 
 # The drum under the first floor. It locks its jaws a full second ahead.
 func _stalk(dt: float, aim: Vector3) -> void:
+	_to_work()
 	if called >= 0:
 		aim = target(called)
 	elif leaves.has(CRACK) and age < next_attack - 1.0:

@@ -97,12 +97,12 @@ static func settle_arena() -> void:
 
 
 func enter_arena(entry_velocity: Vector3) -> void:
-	_opening.reset()
 	super(entry_velocity)
 	_center = pad.global_position + Vector3.UP * PAD_THICK * 0.5
 	_add_bank(pad)
 	floors = WakingFloors.new(FLOOR_NAMES)
 	_set_difficulty()
+	floors.arrive((ctx.player.shown_position() - _center) * Vector3(1, 0, 1), entry_velocity, _gaze())
 	_sieve = ArenaWakingDress.Sieve.new()
 	add_child(_sieve)
 	_sieve.global_position = _center
@@ -188,8 +188,8 @@ func _physics_process(delta: float) -> void:
 		return
 	# The Warden's look arrives a little after the Warden.
 	BossModel.hide_warden_body(warden)
-	if phase == 1 and _opening.holding(ctx, warden, clock, BossRules.INTRO_SECONDS):
-		floors.hold_attack()
+	if phase == 1 and floors.met_at < 0.0 and in_picture():
+		floors.meet()
 	var cue := floors.tick(delta, flat, ctx.player.planar_velocity())
 	_step_strips(delta)
 	_seat()
@@ -264,6 +264,12 @@ func _breathe(delta: float) -> void:
 	if _breath >= BREATH:
 		_breath = 0.0
 		_sound("seal_ratchet", _sieve.face_at(), 0.6, 8.0 if _behind else 1.0)
+
+
+# The whole face is before the player's own camera.
+func in_picture() -> bool:
+	var eye = ctx.camera.get("cam") if ctx.camera != null else null
+	return is_instance_valid(eye) and is_instance_valid(_sieve) and eye.is_position_in_frustum(_sieve.face_at())
 
 
 # Where the machine is, for the arrow at the edge of the picture. Nothing in the last scene.
