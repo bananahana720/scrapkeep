@@ -30,6 +30,13 @@ const FALL_MPS := 7.0
 const FALL_GRAVITY := 14.0
 const FALL_STEPS := 14
 const LOW_FROM_TO := Vector2(0.12, 0.45)
+# How far off the staves the lens of a rider stays. It is held there while the ball is over the floor by the second of
+# these heights, and let go under the first; held when it looks along the trough by the second of these shares, and let
+# go across it by the first; and let go this angle past the rim, where it looks over the wall.
+const LENS_OFF_M := 0.6
+const LENS_BALL_UP_M := Vector2(-2.5, -0.5)
+const LENS_ALONG := Vector2(0.5, 0.8)
+const LENS_RIM := 0.25
 const THICK_M := 0.35
 const HOOP_EVERY_M := 6.0
 # Where the slack water stood for years before today's flood: this far up each wall, and up the outside one in a bend.
@@ -427,6 +434,25 @@ func on_wall(d: float, angle: float) -> Vector3:
 # How far up the wall a ball stands, as the same angle, from what Line.locate says about it.
 func angle_of(at: Vector3) -> float:
 	return atan2(signf(at.y) * maxf(absf(at.y) - flat * 0.5, 0.0), radius - at.z)
+
+
+# Where the lens goes that follows this ball and looks this way: off the outside of a wall and back between the two.
+# In a bend the ball rides the outside wall, and the straight line behind it runs out through the staves.
+func eye_inside(eye: Vector3, ball: Vector3, looks: Vector3, sag: float, tip: float) -> Vector3:
+	var rides := line.locate(ball)
+	var at := line.locate(eye)
+	at.z -= bow(at.x, sag, tip)
+	var along := absf(Vector3(looks.x, 0.0, looks.z).normalized().dot(line.tangent(rides.x)))
+	var hold := smoothstep(mouth_m, mouth_m + APRON_M, at.x) * smoothstep(LENS_BALL_UP_M.x, LENS_BALL_UP_M.y, rides.z) \
+		* smoothstep(LENS_ALONG.x, LENS_ALONG.y, along) * (1.0 - smoothstep(0.0, 1.0, absf(rides.y) - half_width(rides.x)))
+	var off := Vector2(maxf(absf(at.y) - half_width(at.x) + radius, 0.0), at.z - radius)
+	var rim := arcs(at.x)[0 if at.y < 0.0 else 1]
+	hold *= 1.0 - smoothstep(rim, rim + LENS_RIM, atan2(off.x, -off.y))
+	var over := off.length() - (radius - LENS_OFF_M)
+	if over <= 0.0 or hold <= 0.0:
+		return eye
+	var back := off.normalized() * over * hold
+	return eye - line.side(at.x) * signf(at.y) * back.x - Vector3.UP * back.y
 
 
 # {"faces": for collision, "arrays": for drawing}, in the frame of `origin`.

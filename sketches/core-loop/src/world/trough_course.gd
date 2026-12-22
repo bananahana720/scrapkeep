@@ -124,6 +124,8 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 
 func _exit_tree() -> void:
 	_tell_the_screen(false)
+	if _ctx != null and is_instance_valid(_ctx.camera) and _ctx.camera.room == _keep_lens:
+		_ctx.camera.room = Callable()
 	if _task != -1:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
@@ -318,6 +320,12 @@ func _attach() -> void:
 		add_child(_flood)
 		_flood.setup(trough, _baked.water, _baked.fall, shell)
 	_baked.clear()
+	if _ctx.camera != null:
+		_ctx.camera.room = _keep_lens
+
+
+func _keep_lens(eye: Vector3, ball: Vector3, looks: Vector3) -> Vector3:
+	return trough.eye_inside(eye, ball, looks, model.sag, model.tip)
 
 
 func _solid(title: String, shape: Shape3D) -> StaticBody3D:

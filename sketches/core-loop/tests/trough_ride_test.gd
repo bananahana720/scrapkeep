@@ -18,6 +18,8 @@ extends SceneTree
 # (k) the bridge breaks in time to be seen, at 60, 90 and 120 Hz and from 14 to 34 m/s: its first leg goes over two seconds
 #     before the ball is at the edge and while the bend still shows it, the deck sags two metres before the ball is on it, the water is over the edge first,
 #     the far half is out of the way, and the near half tips up under the ball without a jolt and without a step;
+# (l) the lens behind a ball on the outside wall of a bend stays between the walls, riding, sagging and tipping, and
+#     moves smoothly; looking across the trough, over the rim, or from the canyon floor it is left alone;
 # (j) the last three spans are kept from the flood and come down one a call, never one the player is near.
 
 const Trough := preload("res://src/world/trough.gd")
@@ -56,6 +58,7 @@ func _initialize() -> void:
 	_clear_of_machines()
 	_announced()
 	_held()
+	_lens()
 	for hz in [60, 90, 120]:
 		for speed: float in [14.0, 17.0, 24.0, 34.0]:
 			_bridge(hz, speed)
@@ -272,6 +275,48 @@ func _held() -> void:
 	t.eq("(j) and then the last", ride.drop_held(away), first + 2)
 	t.eq("(j) and no more after that", ride.drop_held(away), -1)
 	t.check("(j) none of it counts as the flood's work", ride.standing() == first and ride.held_standing() == 0)
+
+
+func _lens() -> void:
+	var trough := Trough.from_row(row)
+	var outside := 0
+	var worst := 0.0
+	var jump := 0.0
+	for step: Vector2 in [Vector2.ZERO, Vector2(1.0, 0.0), Vector2(1.0, 1.0)]:
+		var last := Vector3.INF
+		var last_eye := Vector3.INF
+		# Once the edge has tipped up there is no floor behind it to keep a lens over.
+		var end := trough.spans[trough.break_span].x + 8.0 if step.y > 0.0 else trough.line.total - 10.0
+		for d in range(120, int(end)):
+			var up := trough.lean(d) * 1.4
+			var ball := trough.on_wall(d, up) + (trough.line.side(d) * -sin(up) + Vector3.UP * (cos(up) + trough.bow(d, step.x, step.y)))
+			var looks := (trough.line.at(d + 25.0) - ball) * Vector3(1.0, 0.0, 1.0)
+			looks = looks.normalized()
+			var eye := ball - looks * 8.0 + Vector3.UP * 1.5
+			var kept := trough.eye_inside(eye, ball, looks, step.x, step.y)
+			outside += int(_through_wall(trough, eye, step) > 0.0)
+			worst = maxf(worst, _through_wall(trough, kept, step))
+			if last != Vector3.INF:
+				jump = maxf(jump, (kept - ball).distance_to(last) - (eye - ball).distance_to(last_eye))
+			last = kept - ball
+			last_eye = eye - ball
+	t.check("(l) left alone the lens goes through the staves", outside > 20, "%d places" % outside)
+	t.check("(l) it stays between the walls", worst <= 0.0, "%.2f m through" % worst)
+	# The steepest place is the tipped edge passing under the lens; on the ride itself it is under 0.4 m.
+	t.check("(l) and is moved by less than 0.6 m more for each metre of trough", jump < 0.6, "%.2f m" % jump)
+	var ball := trough.on_wall(350.0, 0.0) + Vector3.UP
+	var side := trough.line.side(350.0)
+	for free: Array in [["looking across", ball - side * 9.0, ball, side], ["over the rim", ball + Vector3.UP * 14.0 - side * 9.0, ball, trough.line.tangent(350.0)],
+			["on the canyon floor", ball + Vector3.DOWN * 6.0 - side * 8.0, ball + Vector3.DOWN * 8.0, trough.line.tangent(350.0)]]:
+		t.check("(l) %s it is left alone" % free[0], trough.eye_inside(free[1], free[2], free[3], 0.0, 0.0) == free[1])
+
+
+# How far behind the inner face of a wall that stands there. Over the rim nothing is behind it.
+func _through_wall(trough: Trough, eye: Vector3, step: Vector2) -> float:
+	var at := trough.line.locate(eye)
+	at.z -= trough.bow(at.x, step.x, step.y)
+	var off := Vector2(maxf(absf(at.y) - trough.half_width(at.x) + trough.radius, 0.0), at.z - trough.radius)
+	return -1.0 if atan2(off.x, -off.y) > trough.arcs(at.x)[0 if at.y < 0.0 else 1] else off.length() - trough.radius
 
 
 func _shader() -> void:
