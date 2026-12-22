@@ -13,7 +13,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 #   - a chosen part waits for Drive and the crew. A field pickup rides above the ball's top edge, clear
 #     of the drive row, of the ball verbs' row at the same height and of the aim reticle;
 #   - DRIVE_LEARNED seconds of steering takes them down and counts one use; three uses retire them;
-#   - a staggered Warden shows Space Ctrl SLAM on the ground and Ctrl SLAM alone in the air;
+#   - a staggered Warden shows the keys Space and Ctrl on the ground, and Ctrl alone in the air;
 #   - a slam at the open core counts, one far from it does not, three retire the lesson, and the
 #     count persists.
 
@@ -154,8 +154,8 @@ func _physics_process(_delta: float) -> bool:
 	_game.player.state.grounded = false
 	lessons.step(0.016)
 	var airborne := _words(lessons)
-	_report("the open core teaches the slam", "slam" in lessons.shown_ids() and grounded == ["Space", "Ctrl", "SLAM"]
-		and airborne == ["Ctrl", "SLAM"] and "slam" in _prompts,
+	_report("the open core teaches the slam", "slam" in lessons.shown_ids() and grounded == ["Space", "Ctrl"]
+		and airborne == ["Ctrl"] and "slam" in _prompts,
 		"ground %s, air %s, prompts %s" % [grounded, airborne, _prompts])
 	_game.events.slammed.emit(core.global_position + Vector3(lessons.SLAM_REACH + 1.0, 0.0, 0.0), 1.0, 1.0)
 	var far_uses: int = profile.uses("slam")

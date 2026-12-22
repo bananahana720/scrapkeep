@@ -5,7 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 
 # The prompts are a game-level wiring check (the rules themselves are tests/unit/prompt_rules_case.gd):
-#   - a fresh profile shows the harpoon prompt on a tick the harpoon is ready, with the word HOOK;
+#   - a fresh profile shows the hook's key at the hook spot on a tick the harpoon is ready, with no word;
 #   - three bites later it is gone, while a verb never used still shows;
 #   - a committed smash counts a smash and a boost counts a boost, a drop off the pylon counts nothing;
 #   - a new profile read from the same file keeps the count, so a restart remembers.
@@ -61,7 +61,10 @@ func _physics_process(_delta: float) -> bool:
 	_report("drive gets the ball before hook or mount", glyphs.shown_verbs().is_empty(), str(glyphs.shown_verbs()))
 	driving.learning_drive = false
 	glyphs.step(0.016, driving)
-	_report("mount and hook still get their first turn", "interact" in glyphs.shown_verbs() and "harpoon" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
+	_report("mount gets its first turn", glyphs.shown_verbs() == ["interact"], str(glyphs.shown_verbs()))
+	driving.ready.interact = false
+	glyphs.step(0.016, driving)
+	_report("then the hook", glyphs.shown_verbs() == ["harpoon"], str(glyphs.shown_verbs()))
 	glyphs.new_run()
 	glyphs.step(0.016, view)
 	var fresh: Array = glyphs.shown_verbs()
@@ -72,7 +75,7 @@ func _physics_process(_delta: float) -> bool:
 		"airborne": false, "winching": false, "points": view["points"]})
 	glyphs.step(0.016, view)
 	var after: Array = glyphs.shown_verbs()
-	_report("harpoon retires", fresh == ["harpoon", "boost"] and "HOOK" in words and after == ["boost"] and glyphs.retired("harpoon"),
+	_report("harpoon retires", fresh == ["harpoon"] and not "HOOK" in words and after == ["boost"] and glyphs.retired("harpoon"),
 		"fresh profile shows %s with %s; after 3 bites it shows %s" % [fresh, words, after])
 
 	# W1-77: the boost prompt waits for the ball's first fast roll, or BOOST_WAIT_MAX seconds of rolling.

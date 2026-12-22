@@ -4,7 +4,6 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -18,14 +17,12 @@ const DRIVE_ACTIONS := ["cl_forward", "cl_left", "cl_back", "cl_right"]
 const DRIVE_KEY := 26.0
 const DRIVE_GAP := 2.0
 const DRIVE_DIRS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
-const SLAM_WORD := "SLAM"
 const CORE_LIFT := Vector3(0.0, 3.0, 0.0)
 const SLAM_REACH := 8.0
 const BALL_OFFSET := Vector2(-UiTokens.GAP_XXL - 34.0, -2.0)
 const KEY_H := 28.0
 const GAP := 6.0
 const PLATE_PAD := 8.0
-const WORD_SIZE := UiTokens.BODY
 const PLATE_SHOW := 1.4
 const STREAK_GROW := 0.18
 const STREAK_FADE := 0.35
@@ -109,7 +106,7 @@ func step(delta: float, stage_card := false) -> void:
 		elif not player.kit.hooked:
 			_add("roll", player.shown_position(), BALL_OFFSET, "end", _drive_parts())
 	if core_open() and not retired("slam") and not player.slam_key_busy():
-		var parts: Array = [{"key": Glyphs.of("haul")}, {"word": SLAM_WORD}]
+		var parts: Array = [{"key": Glyphs.of("haul")}]
 		if player.state.grounded:
 			parts.push_front({"key": Glyphs.of("jump")})
 		_add("slam", game.flow.warden.global_position + CORE_LIFT, Vector2.ZERO, "centre", parts)
@@ -231,7 +228,7 @@ static func row_width(parts: Array) -> float:
 		return parts.back().cluster.x
 	var w := 0.0
 	for part in parts:
-		w += Keycap.size_of(part["key"], KEY_H).x + GAP if part.has("key") else UiFonts.width(part["word"], WORD_SIZE) + GAP * 2.0
+		w += Keycap.size_of(part["key"], KEY_H).x + GAP
 	return w - GAP
 
 
@@ -250,8 +247,6 @@ func drawn_words() -> PackedStringArray:
 		for part in lesson["parts"]:
 			if part.has("key"):
 				out.append_array(Keycap.words(part["key"]))
-			elif part.has("word"):
-				out.append(part["word"])
 	return out
 
 
@@ -347,14 +342,9 @@ func _draw() -> void:
 		UiDraw.steel_plate(self, row.grow_individual(PLATE_PAD, PLATE_PAD * 0.7, PLATE_PAD, PLATE_PAD * 0.7))
 		var x := at.x
 		for part in lesson["parts"]:
-			if part.has("key"):
-				var size := Keycap.size_of(part["key"], KEY_H)
-				_draw_key(Vector2(x + size.x * 0.5, at.y), part["key"], KEY_H, false, 1.0)
-				x += size.x + GAP
-			else:
-				var word: String = part["word"]
-				UiDraw.text(self, x, at.y, word, WORD_SIZE, Palette.LEDGER_CREAM)
-				x += UiFonts.width(word, WORD_SIZE) + GAP * 2.0
+			var size := Keycap.size_of(part["key"], KEY_H)
+			_draw_key(Vector2(x + size.x * 0.5, at.y), part["key"], KEY_H, false, 1.0)
+			x += size.x + GAP
 
 
 # A cream enamel key. Held down it is hollow, so the press shows by shape.
