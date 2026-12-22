@@ -73,7 +73,7 @@ func _hops() -> void:
 	var again := _tipped(Ctx.new())
 	var same := _tipped(Ctx.new())
 	var other := Ctx.new()
-	other.run.seed = 99
+	other.run.run_seed = 99
 	t.check("the same run seed gives the same picture, another seed another", again == same and again != _tipped(other), "")
 
 	t.check("the grit leaves the seams on the blow", hops.dust_count() == 0 and _dust_after_blow(ctx, hops) > 0, "%d puffs" % hops.dust_count())

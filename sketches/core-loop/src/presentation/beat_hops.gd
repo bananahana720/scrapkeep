@@ -7,7 +7,7 @@ const HopRows := preload("res://src/presentation/hop_rows.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const Tuning := preload("res://src/core/tuning.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const TIN := preload("res://assets/models/world_one/ph_control_tin.glb")
 const RACK := preload("res://assets/models/park/props/dam/hardhat_rack_c.glb")
 const DUST_SHADER := preload("res://assets/shaders/break_dust.gdshader")
@@ -99,7 +99,7 @@ func _build() -> void:
 	if rows.is_empty():
 		return
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("beat_hops:%d:%s" % [int(ctx.run.seed), park.get("map", "")])
+	rng.seed = hash("beat_hops:%d:%s" % [int(ctx.run.run_seed), park.get("map", "")])
 	var tins: Array = []
 	var hats: Array = []
 	var racks: Array = []
@@ -243,7 +243,7 @@ func _on_struck(blow: int, _beat: Dictionary) -> void:
 	blows += 1
 	var ball: Vector3 = ctx.player.shown_position()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("beat_hop_blow:%d:%d" % [int(ctx.run.seed), blows])
+	rng.seed = hash("beat_hop_blow:%d:%d" % [int(ctx.run.run_seed), blows])
 	var height := (HIGH_M if blow == 1 else LOW_M) * (0.5 if MotionPrefs.reduced_motion else 1.0)
 	for id in nearest(ball):
 		var tip := Vector3(rng.randf_range(-TURN_RAD, TURN_RAD), rng.randf_range(0.4, 1.0) * TIP_RAD, rng.randf_range(-PI, PI))
