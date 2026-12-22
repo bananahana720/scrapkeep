@@ -498,7 +498,6 @@ func _wagon() -> void:
 	kit.rod(Vector3(3.4, FLOOR + HIGH + 0.7, -0.7), Vector3(3.45, FLOOR + HIGH + 2.2, -0.7), 0.16, "iron", 12)
 	kit.rod(Vector3(3.45, FLOOR + HIGH + 2.25, -0.7), Vector3(3.45, FLOOR + HIGH + 2.45, -0.7), 0.3, "iron", 12, 0.04)
 	# One window is lit, its panes held by thin bars.
-	kit.box(Vector3(1.8, 1.24, 0.03), Transform3D(Basis.IDENTITY, Vector3(-2.2, FLOOR + 1.7, 1.68)), "window")
 	for x: float in [-3.12, -2.2, -1.28]:
 		kit.box(Vector3(0.1 if x != -2.2 else 0.05, 1.4, 0.1), Transform3D(Basis.IDENTITY, Vector3(x, FLOOR + 1.7, 1.76)), "timber")
 	for y: float in [1.05, 1.7, 2.35]:
@@ -526,6 +525,16 @@ func _wagon() -> void:
 				kit.box(Vector3(0.4 if k % 2 == 0 else 2.4, 0.27, 2.9 if k % 2 == 0 else 0.4), Transform3D(Basis(Vector3.UP, 0.05 * sin(k * 2.0)),
 					Vector3(x, _drop("wagon", x, 0.0) + 0.12 + k * 0.27, 0.0 if k % 2 == 0 else 0.9)), "timber")
 	var holder := _hold(kit, "wagon", {"window_light": Vector3(-2.2, FLOOR + 1.6, 2.6), "door_light": Vector3(1.7, FLOOR + 1.6, 0.6), "chimney": Vector3(3.45, FLOOR + HIGH + 2.5, -0.7)})
+	var pane := MeshInstance3D.new()
+	pane.name = "LitWindow"
+	pane.mesh = QuadMesh.new()
+	pane.mesh.size = Vector2(1.8, 1.24)
+	pane.position = Vector3(-2.2, FLOOR + 1.7, 1.70)
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lit := ShaderMaterial.new()
+	lit.shader = load("res://assets/park/camp/camp_window.gdshader")
+	pane.material_override = lit
+	holder.add_child(pane)
 	_smoke(holder, Vector3(3.45, FLOOR + HIGH + 1.9, -0.7), Vector2(3.0, 6.4), Color(0.78, 0.74, 0.80), 0.62)
 	_solid_box(holder, Vector3(LONG + 0.2, 4.6, DEEP + 0.2), Vector3(0.0, 2.3, 0.0))
 
