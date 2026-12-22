@@ -82,8 +82,8 @@ func foot(w) -> Vector3:
 func mount_offset(w, _time: float) -> Vector3:
 	var point := crest(w)
 	point.x = w.home.x + count.travel() + _reach
-	point.z += _recoil * 24.0
-	point.y += _recoil * 7.0
+	point.z += _recoil * 2.0
+	point.y += _recoil * 11.0
 	return point - w.home - (w.family_point_at() - w.global_position)
 
 

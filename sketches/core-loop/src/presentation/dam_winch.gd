@@ -10,6 +10,7 @@ var _enamel := _paint("14706e")
 var _brass := _paint("cc763f")
 var _lamp := _paint("ffb740", 1.6)
 var _lens := _paint("d7ff68", 1.8)
+var _frame := Node3D.new()
 var _core := Node3D.new()
 var _hoist := Node3D.new()
 var _rack := Node3D.new()
@@ -71,11 +72,13 @@ func build(w) -> void:
 	name = "GateWinch"
 	top_level = true
 	global_position = Vector3(w.home.x, 0, w.home.z)
-	for node in [_core, _hoist, _rack, _bar, _ring]:
+	for node in [_core, _frame, _rack, _ring]:
 		add_child(node)
+	_frame.add_child(_hoist)
+	_frame.add_child(_bar)
 	# The rail, drums and closed gates stay behind the impact plane.
-	_box(self, Vector3(0, 24, 19), Vector3(80, 2, 3), _iron)
-	_box(self, Vector3(0, 24, 17.4), Vector3(80, 0.65, 0.4), _brass)
+	_box(_frame, Vector3(0, 24, 19), Vector3(80, 2, 3), _iron)
+	_box(_frame, Vector3(0, 24, 17.4), Vector3(80, 0.65, 0.4), _brass)
 	for lane in [-1, 0, 1]:
 		_gate(lane * Count.PITCH)
 	_box(_hoist, Vector3(0, 23, 0), Vector3(15, 5, 4), _enamel)
@@ -95,19 +98,25 @@ func build(w) -> void:
 	_wheel(_core, Vector3.FORWARD * 2.2, 2.9, 0.8, _lens)
 	_wheel(_core, Vector3.FORWARD * 2.7, 1.55, 0.4, _iron)
 	_wheel(_core, Vector3.FORWARD * 3.0, 0.77, 0.4, _lens)
+	# A missed ride turns the camera back to the same target.
+	_wheel(_core, Vector3.BACK * 1.4, 4.3, 0.65, _brass)
+	_wheel(_core, Vector3.BACK * 1.8, 3.6, 0.5, _iron)
+	_wheel(_core, Vector3.BACK * 2.2, 2.9, 0.8, _lens)
+	_wheel(_core, Vector3.BACK * 2.7, 1.55, 0.4, _iron)
+	_wheel(_core, Vector3.BACK * 3.0, 0.77, 0.4, _lens)
 	for i in 8:
 		var a := i * TAU / 8.0
 		_box(_core, Vector3(3.88 * cos(a), 3.88 * sin(a), -1.8), Vector3(1.0, 0.55, 0.5), _lamp).rotation.z = a
 	for i in 3:
-		var bulb := _wheel(_bar, Vector3(3.8 * (i - 1), 0, 0), 1.42, 0.75, _lamp)
+		var bulb := _wheel(_bar, Vector3(4.2 * (i - 1), 0, 0), 1.7, 0.75, _lamp)
 		_bulbs.append(bulb)
-	_box(_bar, Vector3(0, 0, 0.8), Vector3(13, 3.6, 1), _iron)
+	_box(_bar, Vector3(0, 0, 0.8), Vector3(14, 4.0, 1), _iron)
 	_box(_rack, Vector3.ZERO, Vector3(15, 1.6, 1.6), _paint("9b522a"))
 	for side in [-1, 1]:
 		_box(_rack, Vector3(side * 5.4, 0, 0), Vector3(0.8, 1.8, 1.8), _iron)
 	for i in 32:
 		var a := TAU * i / 32
-		_box(_ring, Vector3(8.25 * cos(a), 0, 4.5 * sin(a)), Vector3(0.45, 0.25, 1.15), _lamp).rotation.y = -a
+		_box(_ring, Vector3(8.25 * cos(a), 0, 4.5 * sin(a)), Vector3(0.21, 0.12, 0.70), _lamp).rotation.y = -a
 	for width in [Count.SPAN * 2, 84.0]:
 		_chutes.append(_flume(width))
 	_flood = _box(self, Vector3(0, -0.7, -48), Vector3(84, 0.12, 75), Reactor.sheet_material(0.15))
@@ -116,15 +125,15 @@ func build(w) -> void:
 
 func _gate(x: float) -> void:
 	var gate := Node3D.new()
-	add_child(gate)
+	_frame.add_child(gate)
 	gate.position = Vector3(x, 0, 19)
 	_gates.append(gate)
-	_box(self, Vector3(x, 10, 21), Vector3(20, 21, 1), _iron)
+	_box(_frame, Vector3(x, 10, 21), Vector3(20, 21, 1), _iron)
 	_box(gate, Vector3(0, 10, 0), Vector3(18, 21, 1), _enamel)
 	for i in 5:
 		_box(gate, Vector3(0, 2 + i * 4, -0.8), Vector3(18, 0.65, 0.8), _iron)
 	var signal_frame := Node3D.new()
-	add_child(signal_frame)
+	_frame.add_child(signal_frame)
 	signal_frame.position = Vector3(x, 0, 17)
 	_signals.append(signal_frame)
 	for side in [-1, 1]:
@@ -155,7 +164,12 @@ func pose(w, driver) -> void:
 	var point: Vector3 = to_local(w.family_point_at())
 	_core.position = point
 	_hoist.position = Vector3(point.x, 0, 11)
-	_bar.position = Vector3(c.lane * Count.PITCH, 16.5, 4)
+	_bar.position = Vector3(c.lane * Count.PITCH, 18, -13)
+	# Hoist the entire bank clear before the chase camera crosses the rail.
+	# It comes back down behind the rider as they roll out for another pass.
+	if w.fleet != null:
+		var runner: Vector3 = w.fleet.ctx.player.shown_position()
+		_frame.position.y = 34.0 * smoothstep(-26.0, -2.0, runner.z - w.home.z)
 	for i in 3:
 		var active: bool = c.jammed or i == c.lane + 1
 		_signals[i].visible = active
@@ -172,7 +186,7 @@ func pose(w, driver) -> void:
 	_rack.visible = driver.timber and c.time > 1.0 and c.time < Count.COUNT + driver.TIMBER_TIME
 	_rack.global_position = driver.log_position(w)
 	_flood.visible = c.phase > 1
-	if driver.riding and OS.has_environment("DAM_TRACE"):
+	if OS.has_environment("DAM_TRACE") and w.fleet != null and w.fleet.ctx.flow.engaged():
 		_clearance(driver)
 	if open and not _live:
 		Fx.burst(self, "steam_puff", driver.foot(w), 16, Color("c5ffff"), Vector3.UP, true)
@@ -222,4 +236,4 @@ func _clearance(driver) -> void:
 			loose = minf(loose, distance)
 		else:
 			nearest = minf(nearest, distance)
-	print("CLEARANCE %d %d %.2f %.2f" % [Engine.get_process_frames(), driver.count.phase, nearest, loose])
+	print("CLEARANCE %d %d %.2f %.2f %d" % [Engine.get_process_frames(), driver.count.phase, nearest, loose, int(driver.riding)])

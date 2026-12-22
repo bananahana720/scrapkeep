@@ -38,6 +38,7 @@ var openness := 0.0
 var _seek_left := 0.0
 var _released := false
 var _jam := 0.0
+var _curtain: Node3D
 
 
 static func attach(node: Node3D, recipe_props) -> Node:
@@ -145,6 +146,11 @@ func _exit_tree() -> void:
 	_restore_music()
 
 
+func bind_curtain(anchor: Node3D) -> void:
+	_curtain = anchor
+	_curtain.visible = _released
+
+
 func jam_gates(seconds: float) -> void:
 	if not _released:
 		_jam = maxf(_jam, seconds)
@@ -152,6 +158,8 @@ func jam_gates(seconds: float) -> void:
 
 func reset_gates() -> void:
 	_jam = 0.0
+	if is_instance_valid(_curtain):
+		_curtain.visible = false
 	_restore_music()
 	if is_instance_valid(_water):
 		_water.queue_free()
@@ -184,6 +192,8 @@ func _open_river(delta: float) -> void:
 	if previous < surge:
 		if is_instance_valid(sound):
 			sound.play_at("ride_sheet", _water.global_position if is_instance_valid(_water) else leaves[0].global_position, 5.0, 1.0, "SFX", "sluice_gush_roar")
+		if is_instance_valid(_curtain):
+			_curtain.visible = true
 		for falls in _races:
 			falls.visible = true
 	if _swell != null:
