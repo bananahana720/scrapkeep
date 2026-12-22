@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmxeni3fdy5js"
-path="res://.godot/imported/oak_wood.png-8938fbb4f5856797b407d7df45bfb79f.ctex"
+path.s3tc="res://.godot/imported/oak_wood.png-8938fbb4f5856797b407d7df45bfb79f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/camp/story/oak_wood.png"
-dest_files=["res://.godot/imported/oak_wood.png-8938fbb4f5856797b407d7df45bfb79f.ctex"]
+dest_files=["res://.godot/imported/oak_wood.png-8938fbb4f5856797b407d7df45bfb79f.s3tc.ctex"]
 
 [params]
 

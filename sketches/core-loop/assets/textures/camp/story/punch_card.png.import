@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b80upoe8aprm4"
-path="res://.godot/imported/punch_card.png-a9dbefe5dbbd716ecf5b7a7bb077f83f.ctex"
+path.s3tc="res://.godot/imported/punch_card.png-a9dbefe5dbbd716ecf5b7a7bb077f83f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/camp/story/punch_card.png"
-dest_files=["res://.godot/imported/punch_card.png-a9dbefe5dbbd716ecf5b7a7bb077f83f.ctex"]
+dest_files=["res://.godot/imported/punch_card.png-a9dbefe5dbbd716ecf5b7a7bb077f83f.s3tc.ctex"]
 
 [params]
 

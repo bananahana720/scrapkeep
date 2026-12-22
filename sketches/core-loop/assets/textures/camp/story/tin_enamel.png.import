@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnv3babjgolu5"
-path="res://.godot/imported/tin_enamel.png-6f12fc0673e0ad3aab6a8c92f9677757.ctex"
+path.s3tc="res://.godot/imported/tin_enamel.png-6f12fc0673e0ad3aab6a8c92f9677757.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/camp/story/tin_enamel.png"
-dest_files=["res://.godot/imported/tin_enamel.png-6f12fc0673e0ad3aab6a8c92f9677757.ctex"]
+dest_files=["res://.godot/imported/tin_enamel.png-6f12fc0673e0ad3aab6a8c92f9677757.s3tc.ctex"]
 
 [params]
 

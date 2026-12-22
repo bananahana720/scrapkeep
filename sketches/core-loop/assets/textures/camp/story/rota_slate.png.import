@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1lc1pbv7jkx1"
-path="res://.godot/imported/rota_slate.png-86247391f7a838d6badbd01a20238c44.ctex"
+path.s3tc="res://.godot/imported/rota_slate.png-86247391f7a838d6badbd01a20238c44.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/camp/story/rota_slate.png"
-dest_files=["res://.godot/imported/rota_slate.png-86247391f7a838d6badbd01a20238c44.ctex"]
+dest_files=["res://.godot/imported/rota_slate.png-86247391f7a838d6badbd01a20238c44.s3tc.ctex"]
 
 [params]
 

@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://i0xpe1sdmvhb"
-path="res://.godot/imported/story_canvas.png-23818805445a589a954641faac33251d.ctex"
+path.s3tc="res://.godot/imported/story_canvas.png-23818805445a589a954641faac33251d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/camp/story/story_canvas.png"
-dest_files=["res://.godot/imported/story_canvas.png-23818805445a589a954641faac33251d.ctex"]
+dest_files=["res://.godot/imported/story_canvas.png-23818805445a589a954641faac33251d.s3tc.ctex"]
 
 [params]
 
