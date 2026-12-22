@@ -259,6 +259,8 @@ const PARK_RIM_HALVES := {"long": 4.0, "scoop": 3.0}
 
 
 func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGenerator, row: Dictionary) -> void:
+	if absf(float(row.get("size", [0.0, 0.0, 0.0])[1])) < 1.0:
+		return
 	for seat in sites.flank(row, PARK_RIM_SEATS, rng.randf_range(2.0, 6.0), rng):
 		var at: Vector2 = seat["at"]
 		var yaw := ParkSites.yaw_toward(seat["inward"])
@@ -421,6 +423,7 @@ const NB3_W2_PBR := {
 	"basalt_columns": {"prefix": "w2_basalt_columns", "tile": 2.4, "normal": 1.05, "rough": 0.90, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
 	"basalt_hex": {"prefix": "w2_basalt_hex", "tile": 2.6, "normal": 0.96, "rough": 0.88, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
 	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(1.12, 1.08, 1.04), "world": false, "grain": "plank"},
+	"timber_rock_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.82, "metal": 0.12, "tint": Color(1.08, 0.96, 0.84), "world": false, "vcol": false, "grain": "plank"},
 	"timber_post": {"prefix": "w2_timber_post", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "vertical"},
 	"timber_beam": {"prefix": "w2_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "horizontal"},
 	"quarry_iron": {"prefix": "nb3_w2_quarry_iron", "tile": 2.2, "normal": 0.90, "rough": 0.84, "metal": 0.42, "tint": Color(1.06, 1.05, 1.04), "world": false},
@@ -434,7 +437,7 @@ func _slot_material(slot: String) -> Material:
 		var cfg: Dictionary = NB3_W2_PBR[slot]
 		var vc := StandardMaterial3D.new()
 		vc.resource_name = slot
-		vc.vertex_color_use_as_albedo = true
+		vc.vertex_color_use_as_albedo = bool(cfg.get("vcol", true))
 		vc.albedo_color = cfg["tint"]
 		vc.roughness = float(cfg["rough"])
 		vc.metallic = float(cfg["metal"])
@@ -526,7 +529,7 @@ func _parts(path: String) -> Array:
 				if source != null:
 					slot = String(source.resource_name)
 				if path.ends_with("timber_rock_strut.glb"):
-					slot = "timber_strut"
+					slot = "timber_rock_strut"
 				elif (path.ends_with("strut_tall.glb") or path.ends_with("strut_bent.glb")
 						or path.ends_with("shell_crescent.glb") or path.ends_with("shell_saddle.glb")) and slot in ["steel", "enamel"]:
 					slot = "quarry_iron"
@@ -967,17 +970,17 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 				lamp_mesh = l_node.mesh
 				lamp_local = RecipeProps.relative_transform(l_node, inst)
 			inst.free()
-	var halo_mesh := _halo_sphere_mesh(2.6, 12, 8)
+	var halo_mesh := _halo_sphere_mesh(1.35, 12, 8)
 	if not lips.is_empty() and base_mesh != null and lamp_mesh != null:
 		var warm_core := StandardMaterial3D.new()
 		warm_core.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		warm_core.albedo_color = Color(1.0, 0.86, 0.56)
+		warm_core.albedo_color = Color(1.0, 0.88, 0.56)
 
 		var warm_halo := ShaderMaterial.new()
 		warm_halo.shader = LAMP_HALO_SHADER
-		warm_halo.set_shader_parameter("glow_color", Color(1.0, 0.64, 0.20))
-		warm_halo.set_shader_parameter("intensity", 0.9)
-		warm_halo.set_shader_parameter("sharpness", 3.4)
+		warm_halo.set_shader_parameter("glow_color", Color(1.0, 0.66, 0.22))
+		warm_halo.set_shader_parameter("intensity", 0.95)
+		warm_halo.set_shader_parameter("sharpness", 4.6)
 
 		var post_scale := 1.5
 		var posts := MultiMesh.new()
@@ -993,6 +996,7 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 		halos.mesh = halo_mesh
 		halos.instance_count = lips.size() * 2
 
+		var post_xfs: Array[Transform3D] = []
 		var idx := 0
 		for i in lips.size():
 			var lip := lips[i]
@@ -1004,6 +1008,7 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 				var yaw := -PI * 0.5 * side
 				var post_xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * post_scale), Vector3(lx, ly - 0.15, lz))
 				var bulb_xf := post_xf * lamp_local
+				post_xfs.append(post_xf)
 				posts.set_instance_transform(idx, post_xf)
 				bulbs.set_instance_transform(idx, bulb_xf)
 				bulbs.set_instance_custom_data(idx, Color(0.0, float(idx) * 0.37, 0.0, 1.0))
@@ -1013,6 +1018,11 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 				idx += 1
 
 		var bulb_mat: Material = _fx.lamp_material("glass", warm_core) if _fx != null and _fx.available else warm_core
+		if bulb_mat is ShaderMaterial:
+			var warm_bulb := (bulb_mat as ShaderMaterial).duplicate() as ShaderMaterial
+			warm_bulb.set_shader_parameter("lens_color", Color(1.0, 0.90, 0.58))
+			warm_bulb.set_shader_parameter("lens_emission", 2.4)
+			bulb_mat = warm_bulb
 		for spec in [
 			["PitLipPosts", posts, null],
 			["PitLipBulbs", bulbs, bulb_mat],
@@ -1021,6 +1031,8 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 			var mmi := MultiMeshInstance3D.new()
 			mmi.name = spec[0]
 			mmi.multimesh = spec[1]
+			if spec[0] == "PitLipPosts" and AppShell.headless():
+				mmi.set_meta("placements", post_xfs)
 			if spec[2] != null:
 				mmi.material_override = spec[2]
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1100,7 +1112,7 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 	var frames := [
 		{"name": "swing_rim_to_chute", "at": Vector2(139.5, -181.5), "yaw_deg": 39.0, "height_m": 19.0, "span_half": 11.5},
 		{"name": "swing_ore_chutes", "at": Vector2(191.5, -70.5), "yaw_deg": 24.5, "height_m": 19.0, "span_half": 11.5},
-		{"name": "swing_floor_approach", "at": Vector2(102.0, 118.0), "yaw_deg": -36.5, "height_m": 19.0, "span_half": 11.5},
+		{"name": "swing_floor_approach", "at": Vector2(107.0, 108.1), "yaw_deg": 153.5, "height_m": 19.0, "span_half": 11.5},
 	]
 	var stage_root := scenery.get_parent() as Node3D
 	var col_holder := stage_root.get_node_or_null("PitSwingFrames") as Node3D if stage_root != null else null
@@ -1468,28 +1480,36 @@ class RidgeHoist extends RefCounted:
 		box(slot, (start + end) * 0.5, Vector3(width, axis.length(), depth), Basis(Quaternion(Vector3.UP, axis.normalized())))
 
 
-func _place_moab_arches(batches: Dictionary, sites: ParkSites) -> void:
-	var arch_path := _stone("moab_arch.glb")
-	var specs := [
-		{"at": Vector2(-440.0, -525.0), "yaw": deg_to_rad(78.0), "scale": 1.85},
+static func moab_arch_specs() -> Array:
+	# Only arches where both legs plant cleanly in solid rock on the current cut.
+	return [
 		{"at": Vector2(-315.0, -455.0), "yaw": deg_to_rad(45.0), "scale": 2.15},
-		{"at": Vector2(-165.0, -295.0), "yaw": deg_to_rad(15.0), "scale": 2.25},
 		{"at": Vector2(115.0, -250.0), "yaw": deg_to_rad(-22.0), "scale": 2.25},
 		{"at": Vector2(265.0, -245.0), "yaw": deg_to_rad(-42.0), "scale": 1.95},
-		{"at": Vector2(-385.0, 185.0), "yaw": deg_to_rad(108.0), "scale": 2.10},
 	]
-	for spec in specs:
+
+
+static func moab_arch_transform(spec: Dictionary, sites: ParkSites) -> Transform3D:
+	var at: Vector2 = spec["at"]
+	var yaw: float = spec["yaw"]
+	var s: float = spec["scale"]
+	var basis := Basis(Vector3.UP, yaw)
+	var min_y: float = sites.height(at)
+	for lx: float in [-16.2, -11.5, -6.8, 6.8, 11.5, 16.2]:
+		for lz: float in [-3.85, 0.0, 3.85]:
+			var off := basis * Vector3(lx * s, 0.0, lz * s)
+			min_y = minf(min_y, sites.height(at + Vector2(off.x, off.z)))
+	var y: float = min_y - 2.2 * s
+	return Transform3D(basis.scaled(Vector3.ONE * s), Vector3(at.x, y, at.y))
+
+
+func _place_moab_arches(batches: Dictionary, sites: ParkSites) -> void:
+	var arch_path := _stone("moab_arch.glb")
+	for spec in moab_arch_specs():
 		var at: Vector2 = spec["at"]
 		if not sites.clear(at, 0.0):
 			continue
-		var yaw: float = spec["yaw"]
-		var s: float = spec["scale"]
-		var right := Vector2(cos(yaw), -sin(yaw))
-		var foot_l: float = sites.height(at - right * 12.0 * s)
-		var foot_r: float = sites.height(at + right * 12.0 * s)
-		var y: float = minf(sites.height(at), minf(foot_l, foot_r)) - 2.2 * s
-		var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(at.x, y, at.y))
-		_put(batches, arch_path, xf)
+		_put(batches, arch_path, moab_arch_transform(spec, sites))
 
 
 func _place_copper_benches(batches: Dictionary, sites: ParkSites) -> void:
@@ -1920,10 +1940,13 @@ func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
 	bulb_mesh.radial_segments = 8
 	bulb_mm.mesh = bulb_mesh
 
+	var post_xfs: Array[Transform3D] = []
 	for i in pts.size():
 		var p: Vector2 = pts[i]
 		var gy: float = sites.height(p)
-		post_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(p.x, gy + 2.1, p.y)))
+		var pxf := Transform3D(Basis.IDENTITY, Vector3(p.x, gy + 2.1, p.y))
+		post_xfs.append(pxf)
+		post_mm.set_instance_transform(i, pxf)
 		bulb_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(p.x, gy + 4.62, p.y)))
 
 	var post_mat := StandardMaterial3D.new()
@@ -1941,6 +1964,8 @@ func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
 	var posts := MultiMeshInstance3D.new()
 	posts.name = "LampPosts"
 	posts.multimesh = post_mm
+	if AppShell.headless():
+		posts.set_meta("placements", post_xfs)
 	posts.material_override = post_mat
 	posts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	posts.visibility_range_end = 360.0
