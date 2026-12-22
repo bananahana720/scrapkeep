@@ -374,8 +374,7 @@ func _vent_card() -> void:
 	var panel = shop.station_prompt
 	var beacon: Vector3 = game.flow.beacon.global_position
 	var by_vent := func(speed: float):
-		game.player.reset_to(beacon + Vector3.UP)
-		game.player.state.velocity = Vector3(speed, 0.0, 0.0)
+		game.player.reset_to(beacon + Vector3.UP, Vector3(speed, 0.0, 0.0))
 	var away: Vector3 = beacon + Vector3(game.flow.beacon.radius + 40.0, 6.0, 0.0)
 	var look := func(speed: float) -> bool:
 		by_vent.call(speed)
@@ -403,9 +402,11 @@ func _vent_card() -> void:
 	var first: bool = await look.call(12.0)
 	var stays: bool = await look.call(12.0)
 	game.player.reset_to(away)
+	# Frames, not physics steps: a slow machine runs several steps in one, and the workshop must see
+	# the ball gone.
 	for i in 3:
-		await physics_frame
-	await process_frame
+		await process_frame
+		game.player.reset_to(away)
 	var passing: bool = await look.call(12.0)
 	var stopped: bool = await look.call(0.0)
 	_t.check("after it, the vent card opens once, stays while there, and returns only to a ball that stops",
