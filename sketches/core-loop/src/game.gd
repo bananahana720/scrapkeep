@@ -1204,6 +1204,8 @@ func _profile_first_frames() -> void:
 		_boot("frame %d" % (frame + 1))
 	var last := Time.get_ticks_usec()
 	var compiled := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))
+	var arrivals: RefCounted = load("res://src/dev/frame_arrivals.gd").new()
+	arrivals.watch(get_tree())
 	while not _gameplay_ready and is_inside_tree():
 		await RenderingServer.frame_pre_draw
 		var start := Time.get_ticks_usec()
@@ -1212,6 +1214,9 @@ func _profile_first_frames() -> void:
 		var count := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))
 		if now - last > 50000:
 			_boot("menu frame gap=%d draw=%d surface=%d" % [now - last, now - start, count - compiled])
+		if now - last > 1000000:
+			_boot("long frame " + arrivals.told())
+		arrivals.begin()
 		last = now
 		compiled = count
 
