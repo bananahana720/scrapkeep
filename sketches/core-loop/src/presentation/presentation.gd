@@ -552,6 +552,12 @@ func w1_material(kind: String) -> Material:
 	return SpillwayScenery.w1_pbr_material(kind)
 
 
+# The same finish with its maps fixed to the piece, for what world code swings, drops or throws. Null for a name
+# World 1 has no set for: the model's own finish stays.
+func w1_riding(kind: String) -> Material:
+	return SpillwayScenery.w1_riding_material(kind)
+
+
 # Gives every `world_rock` slot under `root` the one shared stone, for world code that draws its own rock.
 func dress_world_rock(root: Node) -> void:
 	WorldSurface.dress(root)
