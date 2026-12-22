@@ -247,7 +247,7 @@ func open() -> void:
 		game.toggle_pause()
 	game.capture_mouse(false)
 	sync_glyphs(true)
-	_rows["head_home"].visible = game.flow.state == game.flow.LAP
+	_show_head_home()
 	_show_build()
 	_show_radio()
 	_show_breath()
@@ -374,6 +374,11 @@ func step_arm(delta: float) -> void:
 		_disarm()
 
 
+# Only the ride after the win has a way home to offer.
+func _show_head_home() -> void:
+	_rows["head_home"].visible = game.flow.state == game.flow.LAP
+
+
 func _enter_settings() -> void:
 	_in_settings = true
 	if _menu_frame != null:
@@ -396,6 +401,7 @@ func _leave_settings(focus_settings: bool) -> void:
 	for id in _order:
 		_rows[id].visible = true
 	build_read.visible = true
+	_show_head_home()
 	_show_breath()
 	if focus_settings:
 		_rows["settings"].grab_focus()
