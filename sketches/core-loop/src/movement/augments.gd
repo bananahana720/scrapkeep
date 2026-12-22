@@ -785,7 +785,12 @@ static func _ride(kit, tuning, pull: bool, body_state, step: float, carried: Vec
 	var outward := -(v - carried).dot(dir)
 	if outward > 0.0:
 		v += dir * outward
-	v += dir * (dist - kit.rope) * tuning.f("rope_spring")
+	# A wall can hold the rider while the hook keeps going. Take up that
+	# stretch at reel speed relative to the hook. Keep any faster approach.
+	var closing := maxf(0.0, -outward)
+	var room := maxf(0.0, tuning.f("reel_speed") - closing)
+	var spring: Vector3 = dir * (dist - kit.rope) * tuning.f("rope_spring")
+	v += spring.limit_length(room)
 	body_state.linear_velocity = v
 
 
