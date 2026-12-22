@@ -82,7 +82,12 @@ func _run() -> void:
 	var kits: Array = BakeWarm.WORLD_KITS[1]
 	# What stage 1 can send: its packs' kinds and its elite's, the plated brute among them.
 	var sent: Array = Director.kinds_sent(TABLE.DEFS[0], TABLE)
-	t.check("the dam's stand list is its packs and its elite", sent.size() == 8 and sent.has("plated_brute") and node._to_stand == sent, str(node._to_stand))
+	var rows := {}
+	for pack: Dictionary in ParkDefs.PACKS_DAM + [ParkDefs.ELITE_SPILLWAY]:
+		for kind: String in pack.kinds:
+			rows[kind] = true
+	t.check("the dam's stand list is its packs and its elite", rows.has("plated_brute") and node._to_stand == rows.keys(),
+		"%s from %s" % [node._to_stand, rows.keys()])
 	t.check("a world 1 entry queues every world 1 kit once", node._queue.size() == kits.size(), "%d of %d" % [node._queue.size(), kits.size()])
 	events.stage_entered.emit(1, true)
 	t.check("a retry queues no kit twice", node._queue.size() == kits.size())
