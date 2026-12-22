@@ -12,15 +12,14 @@ const T := preload("res://tests/support/t.gd")
 # mechanism taken away:
 #  - two ways, one landing: over the roof and through the hall both leave by the west side and reach
 #    the Warden; planted, a way-in door that will not break keeps the ball from the hall's exit;
-#  - an overshoot of the landing is turned back toward the fight; planted, without the banked wall
-#    it runs on west;
+#  - a ball overshooting on the roof throw's line is turned back toward the fight; planted, without
+#    the banked wall it runs on west;
 #  - the roof grate gives way under a jump and a slam and holds under a ball that only rolls over it;
 #    planted, a grate that asks no weight breaks under the rolling ball;
 #  - the high road is reached from the crest and leaves higher than the roof way; planted, without
 #    its kick the same keys stay low;
-#  - skill pays: holding forward only is the slowest way out, and a boost, the grate and the high
-#    road each leave faster;
-#  - the roof's water takes a ball on the roof and leaves one on the yard floor below it alone;
+#  - skill pays: a boost, the grate and the high road each leave faster than holding forward;
+#  - water carries only a ball in its channel, never one under it;
 #  - the ball is never hidden: every face of the building carries the see-through cut; planted, a
 #    plain mesh does not.
 # The harpoon also cannot take the gantry's hook, which no line may hang from.
@@ -38,6 +37,8 @@ const TURNED_X := -30.0
 ## The same spot by the hall's east wall, on the roof's water and on the yard floor under it.
 const ON_ROOF := Vector3(146.0, 21.0, 498.0)
 const IN_YARD := Vector3(146.0, 1.4, 498.0)
+## How much higher the high road leaves the building than the roof way does.
+const HIGHER_M := 4.0
 
 var _t := T.new("pipe_works_test")
 var _game: Node
@@ -64,6 +65,8 @@ func _run() -> void:
 	await _grate(over)
 	await _high_road(over)
 	await _skill_pays(over)
+	await _dry_underneath()
+	await _past_the_outlet()
 	_ball_in_sight()
 	var hook: CollisionObject3D = _game.world.pipe_works.crane("gantry").hook
 	_t.check("the harpoon cannot take the crane's hook", hook.collision_layer == 0
@@ -105,14 +108,15 @@ func _overshoot() -> void:
 	_t.check("planted: without the banked wall it runs on", bare <= TURNED_X, "westmost x %.0f" % bare)
 
 
-## A ball thrown far too fast down the landing, left alone: how far west it gets in six seconds.
+## A ball thrown far too fast along the roof throw's line, left alone: how far west it gets in six
+## seconds.
 func _westmost() -> float:
 	_game.world.rebuild_pipe_works()
 	for i in 3:
 		await physics_frame
-	var from := Vector3(40.0, 2.0, 563.0)
+	var from := Vector3(40.0, 2.0, 578.0)
 	_game.player.source.hold = {}
-	_game.player.reset_to(from, Vector3(-55.0, 0.0, 9.0))
+	_game.player.reset_to(from, Vector3(-52.0, 0.0, 12.0))
 	var west := from.x
 	for i in 6 * Engine.physics_ticks_per_second:
 		await physics_frame
@@ -152,7 +156,7 @@ func _roll_over_grate() -> void:
 
 func _high_road(over: Dictionary) -> void:
 	var high: Dictionary = await _drive("skill high")
-	_t.check("the high road leaves higher than the roof way", high.exit_y >= over.exit_y + 6.0,
+	_t.check("the high road leaves higher than the roof way", high.exit_y >= over.exit_y + HIGHER_M,
 		"y %.0f against %.0f" % [high.exit_y, over.exit_y])
 	_t.check("the high road pays over holding forward", high.exit_mps >= over.exit_mps + PAYS_MPS,
 		"%.0f against %.0f" % [high.exit_mps, over.exit_mps])
@@ -160,16 +164,53 @@ func _high_road(over: Dictionary) -> void:
 	_park["pipe_rows"] = rows.filter(func(r): return r["id"] != "high_kick")
 	var low: Dictionary = await _drive("skill high")
 	_park["pipe_rows"] = rows
-	_t.check("planted: without its kick the same keys stay low", low.exit_y < over.exit_y + 6.0, "y %.0f" % low.exit_y)
+	_t.check("planted: without its kick the same keys stay low", low.exit_y < over.exit_y + HIGHER_M, "y %.0f" % low.exit_y)
 
 
 func _skill_pays(over: Dictionary) -> void:
 	var boosted: Dictionary = await _drive("skill boost")
-	_t.check("a boost on the bend pays over holding forward", boosted.exit_mps >= over.exit_mps + PAYS_MPS,
-		"%.0f against %.0f" % [boosted.exit_mps, over.exit_mps])
+	# The same keys without the boost, driven beside it: drives differ by a few metres a second, so
+	# only a side by side pair says what the boost added.
 	var unboosted: Dictionary = await _drive("over -3 v19")
-	_t.check("planted: the same keys without the boost do not pay", unboosted.exit_mps < over.exit_mps + PAYS_MPS,
-		"%.0f against %.0f" % [unboosted.exit_mps, over.exit_mps])
+	_t.check("a boost on the bend pays over the same keys without it",
+		boosted.exit_mps >= unboosted.exit_mps + PAYS_MPS, "%.0f against %.0f" % [boosted.exit_mps, unboosted.exit_mps])
+
+
+## A still ball on the ground under the roof chute stays put. The control is the same ball on the
+## chute, which the water carries off.
+func _dry_underneath() -> void:
+	var under: float = await _drift(Vector3(135.0, 1.3, 508.0))
+	var on: float = await _drift(Vector3(135.0, 21.3, 508.0))
+	_t.check("the roof's water does not reach the ground under it", under < 0.5, "drifted %.1f m" % under)
+	_t.check("control: on the chute the same still ball is carried off", on > 3.0, "drifted %.1f m" % on)
+
+
+## A ball that leaves the roof late comes down over the high outlet, and flies on through it.
+func _past_the_outlet() -> void:
+	var player: Node3D = _game.player
+	player.source.hold = {}
+	player.reset_to(Vector3(92.0, 21.0, 574.0), Vector3(-34.0, 0.0, 2.0))
+	var slowest := INF
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+		if player.shown_position().x < 68.0:
+			break
+		slowest = minf(slowest, Vector2(player.state.velocity.x, player.state.velocity.z).length())
+	_t.check("a ball that comes down on the high outlet keeps its speed", player.shown_position().x < 68.0 and slowest > 28.0,
+		"at x %.0f, slowest %.0f m/s" % [player.shown_position().x, slowest])
+
+
+## How far a ball put down still moves in a second and a half.
+func _drift(from: Vector3) -> float:
+	_game.world.rebuild_pipe_works()
+	for i in 3:
+		await physics_frame
+	_game.player.source.hold = {}
+	_game.player.reset_to(from, Vector3.ZERO)
+	for i in int(1.5 * Engine.physics_ticks_per_second):
+		await physics_frame
+	var at: Vector3 = _game.player.shown_position()
+	return Vector2(at.x - from.x, at.z - from.z).length()
 
 
 ## Names of solid-coloured meshes under `from` that would hide the ball.

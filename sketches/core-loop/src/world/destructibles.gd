@@ -24,9 +24,9 @@ const REFUSED_FLOOR := 0.4
 const REFUSED_GAP_S := 3.0
 const CONTACT_M := BALL_RADIUS + 0.5
 const DROP_GAP_M := 0.35
-## A floor gives way this many ticks before the ball would touch it: a slam that touches it first is
-## anchored there, above the hole.
-const DROP_LEAD_TICKS := 4.0
+## A floor gives way this many ticks of fall before the drawn ball would touch it. The drawn ball
+## trails the physics ball, and a slam that touches the floor is anchored there, above the hole.
+const DROP_LEAD_TICKS := 7.0
 const HEADING_COS := 0.5
 const JUMP_RESET_M := 20.0
 const CAMP_BASE_HIT := 90.0

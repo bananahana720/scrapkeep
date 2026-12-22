@@ -30,9 +30,9 @@ const PAD_M := 0.5
 const LOW_M := 1.1
 const LANE_M := 4000.0
 ## How far the water's shine is worn through the dirt, on the outside and between the blades.
-const SHINE := 0.60
-const DULL := 0.52
-const BLADE_SHINE := Vector2(0.60, 0.34)
+const SHINE := 0.40
+const DULL := 0.32
+const BLADE_SHINE := Vector2(0.46, 0.20)
 
 
 ## `tilt` leans the crown over to the way the row looks.
