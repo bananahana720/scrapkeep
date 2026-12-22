@@ -31,8 +31,6 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
-const WakingBoss := preload("res://src/boss/waking.gd")
-const WakingDress := preload("res://src/boss/waking_dress.gd")
 const WardenCls := preload("res://src/combat/warden.gd")
 const ForemanCls := preload("res://src/combat/foreman.gd")
 const DispatcherCls := preload("res://src/combat/dispatcher.gd")
@@ -202,15 +200,9 @@ func _wardens() -> void:
 
 
 # Waking (boss_waking_base.glb, boss_waking_kit.glb): waking_dress.gd plays pulse_warn on the
-# Warden's charge (:113-117) and FLOOR_CLIPS on the floor drop (:17, :119-125).
+# Warden's charge. Its floor clips only follow a leaf that has already broken and warn of nothing.
 func _waking() -> void:
-	for glb in [M + "bosses/boss_waking_base.glb", M + "bosses/boss_waking_kit.glb"]:
-		_tell(glb, "pulse_warn", WardenCls.PULSE_TELEGRAPH, "warden.gd:71 PULSE_TELEGRAPH", ["covers", "fits"])
-		for pair in WakingDress.FLOOR_CLIPS:
-			_tell(glb, pair[0], WakingBoss.FLOOR_WARN, "waking.gd:31 FLOOR_WARN", ["covers", "fits"])
 	_peak("boss_waking", "pulse_warn", BossModel.blend_for("pulse_warn"), WardenCls.PULSE_TELEGRAPH, "boss_model.gd:159 BLENDS")
-	for pair in WakingDress.FLOOR_CLIPS:
-		_peak("boss_waking", pair[0], BossModel.blend_for(pair[0]), WakingBoss.FLOOR_WARN, "boss_model.gd:160 BLENDS")
 
 
 # Kill-first specials: the tell clip covers the sim's lead. The clips are authored to their

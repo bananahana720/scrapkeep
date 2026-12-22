@@ -7,7 +7,6 @@ const Finale := preload("res://src/boss/waking_finale.gd")
 const WakingDress := preload("res://src/boss/waking_dress.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
-const BossRules := preload("res://src/boss/boss_rules.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 

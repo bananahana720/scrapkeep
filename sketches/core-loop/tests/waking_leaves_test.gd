@@ -101,8 +101,8 @@ func _frames(n: int) -> void:
 
 
 func _bystanders() -> void:
-	var enemies := boss.find_children("*", "Node", true, false).filter(func(n): return n != boss.warden and n.is_in_group("enemy"))
-	var holds := boss.find_children("*", "CollisionObject3D", true, false).filter(func(n): return n != boss.warden and n.has_method("hookable"))
+	var enemies: Array = boss.find_children("*", "Node", true, false).filter(func(n): return n != boss.warden and n.is_in_group("enemy"))
+	var holds: Array = boss.find_children("*", "CollisionObject3D", true, false).filter(func(n): return n != boss.warden and n.has_method("hookable"))
 	t.check("nothing of the floor is an enemy or a hold for the line", enemies.is_empty() and holds.is_empty(), "%s %s" % [enemies, holds])
 	var before := f.leaves.duplicate()
 	for i in 12:
