@@ -353,6 +353,10 @@ static func park_fog(map: String, park_file := {}) -> Dictionary:
 
 
 static func stage_look(stage: int, world: int, map := "", park_file := {}, look_id := "") -> Dictionary:
+	return stage_look_proto(stage, world, map, park_file, w2_proto_variant, look_id)
+
+
+static func stage_look_proto(stage: int, world: int, map := "", park_file := {}, proto_id := "hdri_graded", look_id := "") -> Dictionary:
 	var base := row(world)
 	var look := base.duplicate()
 	var park: Dictionary = PARK_ROWS.get(world, {}) if map.begins_with("park_") else {}
@@ -370,35 +374,19 @@ static func stage_look(stage: int, world: int, map := "", park_file := {}, look_
 		var dusk_sun = Worlds.park_dusk_sun_color(world)
 		if dusk_sun != null and look.get("time", "") == "dusk":
 			look["sun_color"] = dusk_sun
-		look.merge(MAP_LIGHT.get(map, {}), true)
 	if base.get("sky") == "dome":
 		look.energy = base.energy
 		look.sun_energy = base.sun_energy
+	if Worlds.park_proto_variants(world) and W2_PROTO_VARIANTS.has(proto_id):
+		look.merge(W2_PROTO_VARIANTS[proto_id], true)
+		look["w2_proto"] = proto_id
+	elif not park.is_empty():
+		look.merge(MAP_LIGHT.get(map, {}), true)
 	var variant: Dictionary = LOOK_ROWS.get(look_id, {})
 	if not variant.is_empty():
 		look.merge(variant, true)
 		look["fog"] = {"density": float(look.fog.get("density", 0.0)), "color": variant.fog_color}
 		look["look_id"] = look_id
-	if Worlds.park_proto_variants(world) and not w2_proto_variant.is_empty() and W2_PROTO_VARIANTS.has(w2_proto_variant):
-		return stage_look_proto(stage, world, map, park_file, w2_proto_variant, look_id)
-	return look
-
-
-static func stage_look_proto(stage: int, world: int, map := "", park_file := {}, proto_id := "hdri_graded", look_id := "") -> Dictionary:
-	var saved := w2_proto_variant
-	w2_proto_variant = ""
-	var look := stage_look(stage, world, map, park_file, look_id)
-	w2_proto_variant = saved
-	if not Worlds.park_proto_variants(world) or not W2_PROTO_VARIANTS.has(proto_id):
-		return look
-	var proto: Dictionary = W2_PROTO_VARIANTS[proto_id]
-	look.merge(proto, true)
-	if not look_id.is_empty() and LOOK_ROWS.has(look_id):
-		var lv: Dictionary = LOOK_ROWS[look_id]
-		look.merge(lv, true)
-		look["fog"] = {"density": float(look.fog.get("density", 0.0)), "color": lv.fog_color}
-		look["look_id"] = look_id
-	look["w2_proto"] = proto_id
 	return look
 
 
