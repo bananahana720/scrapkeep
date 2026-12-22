@@ -41,6 +41,7 @@ func _win(then: Callable) -> void:
 	var mod = Harness.module(game, 3)
 	for i in 300:
 		await physics_frame
+	_t.check("no landmark hum beats under the fight", game.audio().engine.landmark_hum_held)
 	mod.jump_to_phase(4)
 	for i in 200:
 		await physics_frame
