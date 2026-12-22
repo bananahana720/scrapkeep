@@ -177,7 +177,6 @@ var ground_behind_menu := false
 var _park_covered := false
 var _first_start := false
 var _cache_marker := ""
-var _chase_mask := 0
 var dev := false:
 	set(value):
 		dev = value
@@ -409,7 +408,7 @@ func _ready() -> void:
 
 # The card and title deck cover the chase camera. Only undo our own change.
 func cover_park(covered: bool) -> void:
-	if covered and _chase_mask:
+	if covered and _first_start:
 		return
 	if covered == _park_covered:
 		return
@@ -566,6 +565,11 @@ func _step_menu_music(delta: float) -> void:
 
 
 func _begin_gameplay_bg_load() -> void:
+	if not test_mode and not AppShell.headless():
+		var assets := preload("res://src/presentation/park_assets.gd").new()
+		add_child(assets)
+		assets.start(ctx.stages, events)
+		_boot("park_assets=%d" % assets.assigned_count())
 	_gameplay_bg_queue.clear()
 	for path in GAMEPLAY_BG_PATHS:
 		_gameplay_bg_queue.append(path)
@@ -671,10 +675,9 @@ func _setup_gameplay_run() -> void:
 	add_child(camera)
 	camera.setup(player, tuning)
 	camera.apply_look_settings(settings_store())
-	if _first_start:
-		_chase_mask = camera.cam.cull_mask
-		camera.cam.cull_mask = 0
-		cover_park(false)
+	# The opaque menu covers the chase view. Draw each addition as it arrives
+	# so the first park does not submit every surface on the reveal frame.
+	cover_park(false)
 	beacon = _take_script(BEACON_PATH).new()
 	beacon.name = "Beacon"
 	add_child(beacon)
@@ -1308,8 +1311,8 @@ func _ensure_next_world_scenery(stage: int) -> void:
 
 
 func _on_flow_changed_world_hooks(state: String) -> void:
-	if _chase_mask and state not in ["title", "class_select"] and launch_take != null and not launch_take.busy():
-		_restore_chase()
+	if _first_start and state not in ["title", "class_select"] and launch_take != null and not launch_take.busy():
+		_first_start = false
 	if state == "gates" and ctx != null and ctx.run != null:
 		_ensure_next_world_scenery(ctx.run.stage)
 
@@ -1970,7 +1973,7 @@ func _on_flow_changed(_state: String) -> void:
 
 func walk_input(live: bool) -> void:
 	if live:
-		_restore_chase()
+		_first_start = false
 	if keyboard != null:
 		keyboard.enabled = live
 		keyboard.walk = live
@@ -2074,16 +2077,9 @@ func _first_ground_ready() -> bool:
 	var ground = ctx.terrain.park_ground(1)
 	if ground == null or not ground.can_process():
 		return true
-	if _first_start and world.preparing_machines(1):
+	if world.preparing_machines(1):
 		return false
 	return ctx.terrain.is_ready(1)
-
-
-func _restore_chase() -> void:
-	if _chase_mask:
-		camera.cam.cull_mask = _chase_mask
-		_chase_mask = 0
-		_first_start = false
 
 
 func first_start() -> bool:
@@ -2134,9 +2130,6 @@ func _dam_drawn() -> bool:
 		var effects := get_node_or_null("WorldFx")
 		if effects != null:
 			effects.prepare_view()
-		if _chase_mask:
-			_restore_chase()
-			return false
 	return ctx.terrain.is_ready(run.stage)
 
 
@@ -2160,7 +2153,7 @@ func _begin_opening() -> void:
 
 
 func _on_take_finished() -> void:
-	_restore_chase()
+	_first_start = false
 	if flow.in_stage():
 		flow.show_start_card()
 
