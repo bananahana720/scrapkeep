@@ -43,7 +43,7 @@ func _run() -> void:
 	var steel := StandardMaterial3D.new()
 	for hz: int in [60, 90, 120]:
 		var mark := Hazard.new()
-		Works.heat_bank(mark, arena)
+		Works.heat_bank(mark, arena, Vector3.RIGHT * 51.0, Vector3.ZERO)
 		if hz == 90 and T.plant_active("--plant-boiled-crossing"):
 			mark.r_in = 35.0
 		var seat := Perch.new()
@@ -82,7 +82,7 @@ func _run() -> void:
 		_rig(seat, camera, ball, hz)
 		mark.free()
 		seat.free()
-	var cycle := Rules.SLAG_WARN + Works.BANK_LIVE
+	var cycle := Rules.SLAG_WARN + Works.BANK_LIVE + Works.BANK_GAP
 	var third := Rules.EJECT_FLIGHT + 2.0 * cycle
 	var abandoned := 3 if T.plant_active("--plant-endless-boil") else 4
 	_t.check("abandoned boiler cools after two bank warnings",

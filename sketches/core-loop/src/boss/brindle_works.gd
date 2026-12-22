@@ -9,6 +9,9 @@ const Load := preload("res://src/boss/crane_load.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const BANK_LIVE := Rules.SLAG_LIVE
+const BANK_GAP := 3.1
+const BANK_LEAD := 1.5
+const BANK_SPAN := TAU / 3.0
 const QUOTAS := [0, 4, 4, 6]
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
 var loads: Array[Load] = []
@@ -435,14 +438,23 @@ func crush(obstacle_hit: Dictionary) -> void:
 # The wreck has only two boils left once the admiral abandons ship.
 static func bank_ready(phase: int, elapsed: float) -> bool:
 	var since_launch := elapsed - Rules.EJECT_FLIGHT
-	return since_launch >= 0.0 and (phase == 3 or (phase == 4 and since_launch < 2.0 * (Rules.SLAG_WARN + BANK_LIVE)))
+	return since_launch >= 0.0 and (phase == 3 or (phase == 4 and since_launch < 2.0 * (Rules.SLAG_WARN + BANK_LIVE + BANK_GAP)))
 
 
-# The rising bank is above the waterline. Even when all four valves
-# are open, the outer lip can boil. Always leave the crossings intact.
-static func heat_bank(mark, arena) -> void:
-	mark.commit_annulus("slag_ring_bank", mark.Threat.Type.INSTANT, arena.global_position,
-		Vector2(arena.FLOOR_R, arena.BANK_R - 3.0), Rules.SLAG_REACH, Rules.SLAG_WARN, BANK_LIVE)
+# Follow the tangent around the bank rather than projecting straight
+# through its wall. Lock the leading third of the bowl for the whole pour.
+static func heat_bank(mark, arena, ball: Vector3, velocity: Vector3) -> void:
+	var offset := (ball - arena.global_position).slide(Vector3.UP)
+	var angle := atan2(offset.z, offset.x)
+	var speed := Vector3(-sin(angle), 0.0, cos(angle)).dot(velocity)
+	var radius := clampf(offset.length(), arena.FLOOR_R, arena.BANK_R)
+	var ahead := angle + BANK_LEAD * speed / radius
+	var side := -1.0 if speed < 0.0 else 1.0
+	# A stationary ball has no leading side. Centre the pour over it.
+	var start := ahead - side * BANK_SPAN * 0.5 * (1.0 - smoothstep(0.0, 8.0, absf(speed)))
+	mark.commit_sector("slag_ring_bank", mark.Threat.Type.INSTANT, arena.global_position,
+		Vector2(arena.FLOOR_R, arena.BANK_R - 3.0), start, start + side * BANK_SPAN,
+		Rules.SLAG_REACH, Rules.SLAG_WARN, BANK_LIVE)
 
 
 # Cut across the run to the other hook. Aim once, before painting

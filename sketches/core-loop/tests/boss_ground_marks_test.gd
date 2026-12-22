@@ -45,7 +45,7 @@ func _brindle() -> void:
 	var arena := Bowl.new()
 	_world.add_child(arena)
 	var bank := Hazard.new()
-	Works.heat_bank(bank, arena)
+	Works.heat_bank(bank, arena, arena.point_at(0.0, 51.0), Vector3.ZERO)
 	_audit(bank, arena.ground)
 	for band in [Bowl.RING_A, Vector2(Bowl.RING_B.x - 3.0, Bowl.FLOOR_R), Rules.FURNACE_CLOSE_BAND]:
 		var ring := Hazard.new()

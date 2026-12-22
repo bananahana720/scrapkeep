@@ -1144,10 +1144,10 @@ func _drop_drone(at: Vector3) -> void:
 func _step_vents(ball: Vector3) -> void:
 	if clock >= _next_attack and Works.bank_ready(phase, phase_clock) and not _in_transition():
 		var mark = _new_hazard(BankFlood)
-		Works.heat_bank(mark, arena)
+		Works.heat_bank(mark, arena, ball, ctx.player.planar_velocity())
 		_add_hazard(mark)
 		_publish("boss_attack_telegraphed", [mark.attack_id, mark.warn_seconds])
-		_next_attack = clock + mark.warn_seconds + mark.live_seconds
+		_next_attack = clock + mark.warn_seconds + mark.live_seconds + Works.BANK_GAP
 	if phase == 2 and not _in_transition() and works.open_vent(ball, ctx.player.planar_velocity()):
 		works.score(phase, ball, "cap_1")
 
@@ -1419,7 +1419,7 @@ func _begin_eject() -> void:
 	_cancel_hazards()
 	_spill_break()
 	state = EJECT
-	_next_attack = clock
+	_next_attack = minf(_next_attack, clock + Works.BANK_GAP) if phase == 3 else clock
 	phase = CHASE_PHASE
 	works.enter(phase)
 	phase_clock = 0.0
@@ -1727,7 +1727,7 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 			h.set_meta("fx27_flashed", true)
 			if is_instance_valid(ship) and ship.has_method("trigger_strike_flash"):
 				ship.trigger_strike_flash()
-		if h.shape == Hazard.Shape.ANNULUS and h.is_live() \
+		if (h.shape == Hazard.Shape.ANNULUS or h is BankFlood) and h.is_live() \
 				and (not h.cued or h.age >= h.warn_seconds + 0.025):
 			if h.contains(ball):
 				hot = h

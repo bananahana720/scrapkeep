@@ -478,9 +478,9 @@ func _check_bank(hz: int) -> void:
 		Harness.put_ball(_game, at)
 		_boss.advance(tick_seconds)
 		if not doubled and not _boss.active_hazards().is_empty():
-			var twin := Hazard.new()
+			var twin := preload("res://src/boss/bank_flood.gd").new()
 			twin.ground = _boss.arena.ground
-			Works.heat_bank(twin, _boss.arena)
+			Works.heat_bank(twin, _boss.arena, at, Vector3.ZERO)
 			if hz == 90 and T.plant_active("--plant-early-bank"):
 				twin.warn_seconds = Hazard.MIN_WARN
 			_boss.arena.add_child(twin)
