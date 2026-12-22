@@ -12,7 +12,7 @@ extends SceneTree
 # (f) a ball parked under a slab is never touched or pinned, and the run still finishes;
 # (g) the mortar crew's machine is broken by the slab that reaches it;
 # (h) a run built again stands again;
-# (i) a ball rolling at cruise climbs the fallen ramp to the ledge, from a flat run-up and straight out of the trough.
+# (i) a ball climbs the fallen ramp to the ledge from a 40 m flat run-up, at cruise and slow.
 # (j) the real stage builds the run and the breakables on its own ground;
 # (k) what the run and the trough draw builds, the slabs in the shared rock slot.
 # PLANT --plant-stop  -> (b) a slab stands in the trough, and (e) the ball runs into it
