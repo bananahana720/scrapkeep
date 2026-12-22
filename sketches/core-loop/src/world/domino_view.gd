@@ -20,9 +20,8 @@ const MARK_LIFT := 0.2
 const MARK_STEPS := 12
 const MARK_DARK := Color(0.08, 0.06, 0.05, 0.42)
 const MARK_EDGE := Color(0.96, 0.62, 0.12, 0.62)
-const WEDGE_THROW := Vector3(6.0, 9.0, 0.55)
+const WEDGE_THROW := Vector3(12.0, 14.0, 0.35)
 const WEDGE_GONE_S := 3.0
-const WEDGE_DUST_M := 5.0
 const HOUSE_M := Vector3(8.0, 4.4, 5.0)
 const ROOF_M := 2.4
 const WINDOW_M := Vector2(2.6, 2.0)
@@ -44,6 +43,7 @@ var _grit: CPUParticles3D
 var _puffs: Array[CPUParticles3D] = []
 var _next_puff := 0
 var _since_knock := -1.0
+var _ball := Vector3.ZERO
 var _creak := 0.0
 
 
@@ -118,11 +118,11 @@ func build(row: Dictionary, fall: DominoFall, wedge: Vector3, ground: Callable, 
 func knock(speed: float, along: Vector3) -> void:
 	_since_knock = 0.0
 	var side := Vector3(-along.z, 0.0, along.x).normalized()
-	_wedge_velocity = along * speed * WEDGE_THROW.z - side * WEDGE_THROW.x + Vector3.UP * WEDGE_THROW.y
+	# Over the ball's head and off its far side: it never comes back through the camera.
+	var away := -1.0 if side.dot(_ball - _wedge_home.origin) > 0.0 else 1.0
+	_wedge_velocity = along * speed * WEDGE_THROW.z + side * away * WEDGE_THROW.x + Vector3.UP * WEDGE_THROW.y
 	_grit.emitting = false
 	_marks[0].visible = true
-	# Beyond the wedge: the ball is on top of it, and a cloud there fills the camera.
-	puff(_wedge_home.origin - side * WEDGE_DUST_M + Vector3.UP, 0.12)
 
 
 func puff(at: Vector3, amount: float) -> void:
@@ -135,6 +135,7 @@ func puff(at: Vector3, amount: float) -> void:
 
 
 func show_run(run: Node, delta: float, ball: Vector3) -> void:
+	_ball = ball
 	for i in _fall.slabs.size():
 		if not run.started(i) or run.down(i):
 			continue
