@@ -2,7 +2,7 @@ extends "res://tools/capture_rig.gd"
 
 # Films shots landing in the Dam and writes down what each one moved.
 #   godot --path sketches/core-loop --fixed-fps 60 --resolution 1280x720 --write-movie <dir>/x.avi \
-#     --script res://tools/shot_force_film.gd -- --out=<absolute dir> --weapon=bolt|bomb --target=light|heavy|wall
+#     --script res://tools/shot_force_film.gd -- --out=<absolute dir> --weapon=bolt|held|bomb --target=light|heavy|wall
 # `--hits=10` how many, `--hz=90` physics rate, `--class=N` another pilot. Without a display it only measures.
 # HIT lines give the movie frame of each trigger press and of each contact. <weapon>_<target>.json holds the paths.
 
@@ -12,7 +12,10 @@ const FLATS := Vector2(163.0, 475.0)
 const RANGE_M := 13.0
 const LEAD_S := 0.75
 const AFTER_S := 1.6
-const PILOT := {"bolt": 0, "bomb": 2}
+const PILOT := {"bolt": 0, "held": 0, "bomb": 2}
+# Held fire: the trigger goes as fast as a hand can tap it, which is every gun's fastest fire.
+const HELD_S := 1.5
+const TAP_S := 0.1
 const KINDS := {"light": "chaser", "heavy": "plated_brute"}
 # Where the thing that breaks stands, and the side the ball looks at it from.
 const PIECES := ["dam_shelf_yard_barricade", "dam_shelf_yard_crates", "dam_relay_shanty"]
@@ -127,11 +130,14 @@ func _one(shot: int) -> void:
 	var was: Vector3 = game.player.body().linear_velocity
 	var trigger := true
 	var from_yaw: float = game.camera.yaw
-	for i in roundi((AFTER_S + (0.9 if weapon == "bomb" else 0.0)) * hz):
-		if trigger and i < 10:
+	for i in roundi((AFTER_S + float({"bomb": 0.9, "held": HELD_S}.get(weapon, 0.0))) * hz):
+		if trigger and i < 10 + (roundi(HELD_S * hz) if weapon == "held" else 0):
 			_look_at(aim if foes.is_empty() or not is_instance_valid(foes[0]) else _lead(foes[0]))
 		var hold := {}
-		if weapon == "bolt":
+		if weapon == "held":
+			if i >= 10 and i < 10 + roundi(HELD_S * hz) and (i - 10) % roundi(TAP_S * hz) == 0:
+				game.player.source.press["fire_pressed"] = true
+		elif weapon == "bolt":
 			# A tap is one bolt: the smallest thing the gun does.
 			hold = {"fire_held": true} if i in [10, 11, 12] else {}
 			if i == 10:
