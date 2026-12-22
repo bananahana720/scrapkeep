@@ -49,6 +49,34 @@ horde_sight_ball={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+world_ah={
+"type": "sampler2DArray",
+"value": ""
+}
+world_nr={
+"type": "sampler2DArray",
+"value": ""
+}
+world_deposits={
+"type": "sampler2D",
+"value": ""
+}
+world_bedding={
+"type": "sampler2D",
+"value": ""
+}
+world_dip={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+world_beds={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+world_floor_layers={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 impact_stripe_focus={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
@@ -60,4 +88,12 @@ threat_fill_scale={
 water_flow_scale={
 "type": "float",
 "value": 1.0
+}
+water_basin={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+water_datum={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
 }
