@@ -10,6 +10,7 @@ const PITCH := 22.0
 const SKIM := 16.0
 const RUN := 34.0
 const RISE := 10.0
+const RUNOUT_RISE := 4.8
 const SPAN := 9.0
 
 var phase := 1
@@ -67,7 +68,7 @@ func advance(dt: float, across: float) -> void:
 		duration = maxf(6.0, duration)
 		idle = 0.0
 	elif time >= COUNT + duration - 0.000001:
-		_begin(-lane if phase == 2 else 0, RESET)
+		_begin((-lane if lane != 0 else 1) if phase == 2 else 0, RESET)
 
 
 func lose_chunk() -> void:
@@ -82,11 +83,11 @@ static func skims(speed: float) -> bool:
 	return speed >= SKIM
 
 
-static func lift(distance: float, height: float, velocity: Vector3, gravity: float) -> Vector3:
+static func lift(distance: float, height: float, velocity: Vector3, gravity: float, top := RISE) -> Vector3:
 	# Water supports the underside of the ball. Leaving the crest or
 	# jumping above it gives control straight back to gravity.
 	var u := clampf(1.0 - distance / RUN, 0.0, 1.0)
-	var slope := 2.0 * RISE * u / RUN
-	var rise := slope * velocity.z + 7.0 * (RISE * u * u - height)
+	var slope := 2.0 * top * u / RUN
+	var rise := slope * velocity.z + 7.0 * (top * u * u - height)
 	var up := gravity + 22.0 * (rise - velocity.y)
 	return Vector3.UP * clampf(up, 0.0, 110.0)

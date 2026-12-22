@@ -36,6 +36,7 @@ var _running := false
 var _struck := false
 var _entry_speed := 0.0
 var _recoil := 0.0
+var _reach := 0.0
 var _clock := 0.0
 var _view
 var _trace := OS.has_environment("DAM_TRACE")
@@ -67,7 +68,9 @@ func sheet_live() -> bool:
 
 
 func crest(w) -> Vector3:
-	return Vector3(w.home.x + count.lane * Count.PITCH, Count.RISE, w.home.z - (32.0 if count.phase == 3 else 12.0))
+	# The runaway drum drags low upstream of the reward arches.
+	var last := count.phase == 3
+	return Vector3(w.home.x + count.lane * Count.PITCH, Count.RUNOUT_RISE if last else Count.RISE, w.home.z - (42.0 if last else 12.0))
 
 
 func foot(w) -> Vector3:
@@ -78,7 +81,7 @@ func foot(w) -> Vector3:
 
 func mount_offset(w, _time: float) -> Vector3:
 	var point := crest(w)
-	point.x = w.home.x + count.travel()
+	point.x = w.home.x + count.travel() + _reach
 	point.z += _recoil * 24.0
 	point.y += _recoil * 7.0
 	return point - w.home - (w.family_point_at() - w.global_position)
@@ -108,6 +111,9 @@ func step(w, delta: float) -> void:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
 	_clock += delta
 	_recoil = move_toward(_recoil, 0.0, delta * 0.55)
+	# The carriage can follow a rider across its gate. The ball keeps its line.
+	var across: float = clampf(ball.x - crest(w).x, -5.0, 5.0) if riding else 0.0
+	_reach = move_toward(_reach, across, 8.0 * delta)
 	var before := count.lamps()
 	var cycle := count.turns
 	count.advance(delta, ball.x - w.home.x)
@@ -162,7 +168,7 @@ func step(w, delta: float) -> void:
 		_log(w, "ride")
 	var distance := Count.RUN - rel.z
 	var ground := lerpf(base.y + Tuning.RADIUS, 0.0, rel.z / Count.RUN)
-	var lift := Count.lift(distance, ball.y - ground, v, player.tuning.f("gravity"))
+	var lift := Count.lift(distance, ball.y - ground, v, player.tuning.f("gravity"), crest(w).y)
 	var skim := Vector3(v.x, 0, v.z).normalized() * clampf((_entry_speed - speed) * 8.0, 0.0, 16.0)
 	player.add_external_accel(lift + skim)
 	if ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS:

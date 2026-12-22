@@ -3938,6 +3938,8 @@ func _choose_gate(offers: Array) -> int:
 		return -1
 	match policy:
 		"skipper":
+			if game.flow.riding_exit():
+				return offers.size() >> 1
 			return 0
 		"completionist":
 			var best := 0

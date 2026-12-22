@@ -23,6 +23,7 @@ var _chutes: Array[MeshInstance3D] = []
 var _flood: MeshInstance3D
 var _spray := 0.0
 var _live := false
+var _rigid: Array[MeshInstance3D] = []
 
 
 static func _paint(hex: String, glow := 0.0) -> StandardMaterial3D:
@@ -43,6 +44,8 @@ func _part(parent: Node3D, mesh: Mesh, at: Vector3, mat: Material) -> MeshInstan
 	view.material_override = mat
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(view)
+	if parent != _core and parent != _ring and not mat is ShaderMaterial:
+		_rigid.append(view)
 	view.position = at
 	return view
 
@@ -163,12 +166,14 @@ func pose(w, driver) -> void:
 		_claws[i].rotation.z = (i * 2 - 1) * (0.27 + 1.0 * smoothstep(2.5, 3.1, c.time))
 		_chutes[i].visible = open and i == int(c.jammed)
 		_chutes[i].position = base + Vector3.UP * 0.3
-		_chutes[i].scale.y = (Count.RISE - base.y - 1.2) / (Count.RISE - 1.0)
+		_chutes[i].scale.y = (driver.crest(w).y - base.y - 1.2) / (Count.RISE - 1.0)
 	_ring.position = base + Vector3(0, 0.35, 5)
 	_ring.visible = c.time >= 0.0 and not open
 	_rack.visible = driver.timber and c.time > 1.0 and c.time < Count.COUNT + driver.TIMBER_TIME
 	_rack.global_position = driver.log_position(w)
 	_flood.visible = c.phase > 1
+	if driver.riding and OS.has_environment("DAM_TRACE"):
+		_clearance(w, driver)
 	if open and not _live:
 		Fx.burst(self, "steam_puff", driver.foot(w), 16, Color("c5ffff"), Vector3.UP, true)
 	_live = open
@@ -198,3 +203,19 @@ func clunk(driver, w) -> void:
 		sound.play_at("warden_gate_refused", driver.crest(w), 5.0, 0.78 + 0.14 * driver.count.lamps(), "SFX", "warden_gate_clunk")
 		if driver.count.live():
 			sound.play_at("ride_sheet", driver.foot(w), 4.0, 1.0, "SFX", "sluice_gush_roar")
+
+
+
+func _clearance(_w, driver) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var eye := camera.global_position
+	var nearest := INF
+	for part in _rigid:
+		if not part.is_visible_in_tree():
+			continue
+		var bounds: AABB = part.get_aabb()
+		var local: Vector3 = part.to_local(eye)
+		nearest = minf(nearest, local.distance_to(local.clamp(bounds.position, bounds.end)))
+	print("CLEARANCE %d %d %.2f" % [Engine.get_process_frames(), driver.count.phase, nearest])
