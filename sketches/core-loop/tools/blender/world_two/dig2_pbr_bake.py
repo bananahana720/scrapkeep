@@ -153,14 +153,16 @@ def bake_basalt_hex(u, v):
 
 def bake_timber_post(u, v):
     """Single long squared log running VERTICALLY (along V): long grain, knots, checks, occasional bolt."""
-    # Gentle wavy grain warp around 2 vertical knots (NO horizontal plank seams!)
+    # Subtle concentric wood knots (tight crisp core + radial rings, not blurry ovals)
     k_warp = np.zeros_like(u, dtype=np.float32)
     knot_mask = np.zeros_like(u, dtype=np.float32)
-    for (kx, ky, kr) in ((0.28, 0.34, 0.042), (0.74, 0.76, 0.036)):
+    knot_ring = np.zeros_like(u, dtype=np.float32)
+    for (kx, ky, kr) in ((0.28, 0.34, 0.030), (0.74, 0.76, 0.025)):
         dx = np.minimum(np.abs(u - kx), 1.0 - np.abs(u - kx))
-        dy = np.minimum(np.abs(v - ky), 1.0 - np.abs(v - ky)) * 0.62
+        dy = np.minimum(np.abs(v - ky), 1.0 - np.abs(v - ky)) * 0.58
         d = np.sqrt(dx * dx + dy * dy)
-        knot_mask = np.maximum(knot_mask, 1.0 - pb.smoothstep(kr * 0.55, kr * 1.15, d))
+        knot_mask = np.maximum(knot_mask, 1.0 - pb.smoothstep(kr * 0.55, kr * 0.90, d))
+        knot_ring = np.maximum(knot_ring, (0.5 + 0.5 * np.cos(d / max(kr * 0.35, 1e-4) * math.tau)) * (1.0 - pb.smoothstep(kr * 0.4, kr * 1.4, d)))
         k_warp += np.sin((d / (kr * 4.5)) * math.pi) * np.exp(-d / (kr * 2.2)) * 0.045
 
     g_ring = 0.5 + 0.5 * np.sin((u + k_warp + pb.tile_fbm(u, v, 8, 2, 3, 7507) * 0.08) * math.tau * 9.0)
@@ -200,7 +202,8 @@ def bake_timber_post(u, v):
     alb = c_dk * (1.0 - grain[..., None]) + c_mid * grain[..., None]
     alb = alb * (1.0 - edge_hi[..., None] * 0.25) + c_hi * (edge_hi[..., None] * 0.25)
     alb = alb * (1.0 - checks[..., None] * 0.72)
-    alb = alb * (1.0 - knot_mask[..., None] * 0.78) + c_knot * (knot_mask[..., None] * 0.78)
+    alb = alb * (1.0 - knot_ring[..., None] * 0.35)
+    alb = alb * (1.0 - knot_mask[..., None] * 0.62) + c_knot * (knot_mask[..., None] * 0.62)
     alb = alb * (1.0 - rust[..., None] * 0.55) + c_rust * (rust[..., None] * 0.55)
     alb = alb * (1.0 - bolt[..., None]) + c_bolt * bolt[..., None]
     alb = np.clip(alb, 0.10, 0.92)

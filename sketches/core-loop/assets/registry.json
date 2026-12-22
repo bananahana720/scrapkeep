@@ -42473,6 +42473,13 @@
    "path": "res://assets/models/world_one/head_gate_frame.glb",
    "class": "park_large",
    "ships": true,
+   "inside": [
+    [
+     1.5,
+     4.0,
+     0.0
+    ]
+   ],
    "loader": "src/world/trough.gd (World 1 Flume head gate frame)",
    "provenance": {
     "recipe": "tools/blender/world_one/head_gate.py",
@@ -43893,6 +43900,13 @@
    "path": "res://assets/models/world_one/trough_cradle.glb",
    "class": "park_large",
    "ships": true,
+   "inside": [
+    [
+     0.0,
+     3.0,
+     0.0
+    ]
+   ],
    "loader": "src/world/trough.gd (World 1 Flume trestle cradle)",
    "provenance": {
     "recipe": "tools/blender/world_one/trough_cradle.py",
@@ -44254,10 +44268,10 @@
    },
    "exception": {
     "tris": 16000,
-    "verts": 48000,
-    "draws": 10
+    "verts": 32000,
+    "draws": 12
    },
-   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged door, spinning helical screw, lamp, and 2-material static base (10 draws total)."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "camp_burrower_remains",
@@ -44268,7 +44282,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/camp_burrower.py",
     "note": "Trough lying as a plain 3.4 m wide slope (y=0.0 at front +Z to y=1.5 at back -Z), snapped screw beside it, trestle stubs, and RampLow/RampHigh empties."
-   }
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "camp_drill_crew",
@@ -44282,10 +44302,10 @@
    },
    "exception": {
     "tris": 16000,
-    "verts": 48000,
-    "draws": 10
+    "verts": 32000,
+    "draws": 11
    },
-   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged front plate, spinning drill bit, twin lamps, and 2-material static base (10 draws total)."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "camp_drill_crew_remains",
@@ -44310,10 +44330,10 @@
    },
    "exception": {
     "tris": 16000,
-    "verts": 48000,
-    "draws": 10
+    "verts": 32000,
+    "draws": 13
    },
-   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged counter flap, spinning gable fan, lit cap-lamps, and 2-material static base (10 draws total)."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "camp_lamp_swarm_remains",
@@ -44338,10 +44358,10 @@
    },
    "exception": {
     "tris": 16000,
-    "verts": 48000,
-    "draws": 10
+    "verts": 32000,
+    "draws": 11
    },
-   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged moving jaw plate, spinning 3 m flywheel, lamp, and 2-material static base (10 draws total)."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "camp_pit_jaw_remains",
@@ -44366,10 +44386,10 @@
    },
    "exception": {
     "tris": 16000,
-    "verts": 48000,
-    "draws": 10
+    "verts": 32000,
+    "draws": 14
    },
-   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged gate, spinning saw blade, lamp, and 2-material static base (10 draws total)."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "camp_prop_crew_log",
@@ -44391,7 +44411,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/camp_prop_crew.py",
     "note": "Collapsed saw bench, bent stopped blade, snapped hood, stakes, and chain heap."
-   }
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "burrower_clips",
@@ -44511,8 +44537,14 @@
    "loader": "src/world/pit_props.gd (World 2 Pit drop deck prop)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_drop_deck.py",
-    "note": "0.6 x 0.6 x 6.0 m square timber mine prop with iron shoe, cap, straps, and brace ears (2 draws)."
-   }
+    "note": "0.6 x 0.6 x 6.0 m square timber mine prop with iron shoe, cap, straps, and brace ears (3 draws)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws alongside steel hardware so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_deck_prop_snapped",
@@ -44523,7 +44555,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/pit_drop_deck.py",
     "note": "Splintered lower stump with fallen upper broken shaft beside it (2 draws)."
-   }
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_drop_deck",
@@ -44541,6 +44579,23 @@
    "path": "res://assets/models/world_two/pit_hoist_house.glb",
    "class": "park_large",
    "ships": true,
+   "inside": [
+    [
+     0.0,
+     2.2,
+     8.5
+    ],
+    [
+     14.0,
+     2.5,
+     0.0
+    ],
+    [
+     -14.0,
+     2.5,
+     0.0
+    ]
+   ],
    "loader": "src/world/pit_props.gd (World 2 Pit open hoist winding house)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_hoist_house.py",
@@ -44549,9 +44604,9 @@
    "exception": {
     "tris": 8000,
     "verts": 16000,
-    "draws": 4
+    "draws": 6
    },
-   "exception_why": "Four distinct nodes/materials: BrickWalls (brick_infill), TimberFrame (timber), RoofSteel (quarry_iron), and turning 9 m Drum."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_hoist_house_detail1",
@@ -44580,6 +44635,13 @@
    "path": "res://assets/models/world_two/pit_kest_cage.glb",
    "class": "park_large",
    "ships": true,
+   "inside": [
+    [
+     0.0,
+     2.2,
+     0.0
+    ]
+   ],
    "loader": "src/world/pit_props.gd (World 2 Pit Kest hoist cage)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_kest_rig.py",
@@ -44588,9 +44650,9 @@
    "exception": {
     "tris": 4000,
     "verts": 8000,
-    "draws": 4
+    "draws": 5
    },
-   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate hinged Door and emissive Lamp nodes (4 draws total)."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_kest_sheave",
@@ -44608,6 +44670,13 @@
    "path": "res://assets/models/world_two/pit_kest_skip.glb",
    "class": "park_large",
    "ships": true,
+   "inside": [
+    [
+     0.0,
+     2.0,
+     0.0
+    ]
+   ],
    "loader": "src/world/pit_props.gd (World 2 Pit Kest counterweight skip)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_kest_rig.py",
@@ -44616,9 +44685,9 @@
    "exception": {
     "tris": 4000,
     "verts": 8000,
-    "draws": 3
+    "draws": 4
    },
-   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate Floor node (3 draws total) required by brief."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_lamp_rack",
@@ -44633,9 +44702,9 @@
    "exception": {
     "tris": 8000,
     "verts": 24000,
-    "draws": 3
+    "draws": 4
    },
-   "exception_why": "Drop-edge beacon with timber, steel, and emissive lamp slots (3 draws total)."
+   "exception_why": "Drop-edge beacon with separate timber_post, timber_beam, steel, and emissive lamp slots so L36 grain direction matches every timber axis (4 draws total)."
   },
   {
    "id": "pit_lamp_rack_broken",
@@ -44646,7 +44715,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/pit_lamp_rack.py",
     "note": "Snapped leaning stump with fallen dark crossarm lamp head beside it (2 draws)."
-   }
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_log_rick",
@@ -44656,8 +44731,14 @@
    "loader": "src/world/pit_props.gd (World 2 Pit log rick)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_log_rick.py",
-    "note": "5 stacked logs (matching camp_prop_crew_log 0.55 x 3.6 m along X) between two pairs of chained stakes (2 draws)."
-   }
+    "note": "5 stacked logs (matching camp_prop_crew_log 0.55 x 3.6 m along X) between two pairs of chained stakes (4 draws)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 4
+   },
+   "exception_why": "Separate timber_post (vertical stakes), timber_beam (horizontal skids/logs), and timber_strut draws alongside steel chain so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_log_rick_broken",
@@ -44668,7 +44749,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/pit_log_rick.py",
     "note": "Splayed broken stakes on skids with snapped chain resting on ground (2 draws)."
-   }
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_ore_bin",
@@ -44683,9 +44770,9 @@
    "exception": {
     "tris": 8000,
     "verts": 24000,
-    "draws": 4
+    "draws": 6
    },
-   "exception_why": "Destructible ore bin with 3-material static base (timber+steel+rock) and separate hinged steel Gate node (4 draws total)."
+   "exception_why": "Destructible ore bin with separate timber_post, timber_beam, timber_strut, steel, and rock slots plus separate hinged steel Gate node (6 draws total)."
   },
   {
    "id": "pit_ore_bin_empty",
@@ -44696,7 +44783,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/pit_ore_bin.py",
     "note": "Emptied ore bin frame with gate lifted open (508 tris, 2 draws)."
-   }
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_ore_cart",
@@ -44789,8 +44882,14 @@
    "loader": "src/world/pit_props.gd (World 2 Pit shored rock brow)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_shored_brow.py",
-    "note": "20 x 8 x 5 m rock overhang held up by eight square timber props with wedges and iron straps (3 draws)."
-   }
+    "note": "20 x 8 x 5 m rock overhang held up by eight square timber props with wedges and iron straps (5 draws)."
+   },
+   "exception": {
+    "tris": 8000,
+    "verts": 24000,
+    "draws": 5
+   },
+   "exception_why": "Separate timber_post, timber_beam, timber_strut, rock, and steel draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "pit_shored_brow_fallen",
@@ -44888,9 +44987,9 @@
    "exception": {
     "tris": 2000,
     "verts": 4600,
-    "draws": 3
+    "draws": 4
    },
-   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate emissive Lamp glass node (3 draws total) so game code can toggle the light."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_lamp_post_false",
@@ -44905,9 +45004,9 @@
    "exception": {
     "tris": 2000,
     "verts": 4600,
-    "draws": 3
+    "draws": 4
    },
-   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate emissive Lamp glass node (3 draws total) so game code can toggle the light."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_lamp_post_stump",
@@ -44918,7 +45017,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/sink_lamp_post.py",
     "note": "Bent snapped stump and fallen dead upper shaft with dark reflector dome."
-   }
+   },
+   "exception": {
+    "tris": 1200,
+    "verts": 2400,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_plank_dam",
@@ -44933,9 +45038,9 @@
    "exception": {
     "tris": 2000,
     "verts": 4000,
-    "draws": 6
+    "draws": 8
    },
-   "exception_why": "Base frame uses timber + quarry_iron (2 draws) plus four separate removable Plank_1..Plank_4 nodes (6 draws total)."
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_roof_rim",
@@ -44985,7 +45090,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/sink_room_timber.py",
     "note": "1.2 x 18 x 1.2 m squared timber roof prop with lighter iron straps, yellow band, foot/cap shoes and wedges. Origin ground center."
-   }
+   },
+   "exception": {
+    "tris": 2600,
+    "verts": 5200,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_room_timber_snap",
@@ -44996,7 +45107,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/sink_room_timber.py",
     "note": "Two separate nodes: BotHalf (origin 0,0,0) and TopHalf (origin 0,18,0) with long pale splinters meeting at ~9 m."
-   }
+   },
+   "exception": {
+    "tris": 1800,
+    "verts": 3600,
+    "draws": 4
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_shoring_set",
@@ -45007,7 +45124,13 @@
    "provenance": {
     "recipe": "tools/blender/world_two/sink_shoring_set.py",
     "note": "8.0 x 7.0 x 1.0 m square timber tunnel frame with knee braces, iron gussets, and lagging boards. Origin ground center."
-   }
+   },
+   "exception": {
+    "tris": 2200,
+    "verts": 4400,
+    "draws": 4
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_shoring_set_collapsed",
@@ -45018,13 +45141,31 @@
    "provenance": {
     "recipe": "tools/blender/world_two/sink_shoring_set.py",
     "note": "Splayed broken legs, V-dropped cracked cap beam, and fallen lagging planks. Origin ground center."
-   }
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_tube_mouth",
    "path": "res://assets/models/world_two/sink_tube_mouth.glb",
    "class": "park_large",
    "ships": true,
+   "inside": [
+    [
+     0.0,
+     0.0,
+     -5.0
+    ],
+    [
+     0.0,
+     3.0,
+     -18.0
+    ]
+   ],
    "loader": "src/world/water_tube.gd (World 2 Sinkhole flared stone tube mouth)",
    "provenance": {
     "recipe": "tools/blender/world_two/sink_tube.py",
@@ -46083,6 +46224,72 @@
    "provenance": {
     "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
     "note": "1024x1024 tileable roughness map for 6-sided basalt column ends."
+   }
+  },
+  {
+   "id": "w2_timber_beam_albedo.png",
+   "path": "res://assets/textures/pbr/w2_timber_beam_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable squared timber log albedo with horizontal grain."
+   }
+  },
+  {
+   "id": "w2_timber_beam_normal.png",
+   "path": "res://assets/textures/pbr/w2_timber_beam_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable normal map for horizontal timber beams."
+   }
+  },
+  {
+   "id": "w2_timber_beam_roughness.png",
+   "path": "res://assets/textures/pbr/w2_timber_beam_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable roughness map for horizontal timber beams."
+   }
+  },
+  {
+   "id": "w2_timber_post_albedo.png",
+   "path": "res://assets/textures/pbr/w2_timber_post_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable squared timber log albedo with vertical grain."
+   }
+  },
+  {
+   "id": "w2_timber_post_normal.png",
+   "path": "res://assets/textures/pbr/w2_timber_post_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable normal map for vertical timber posts."
+   }
+  },
+  {
+   "id": "w2_timber_post_roughness.png",
+   "path": "res://assets/textures/pbr/w2_timber_post_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable roughness map for vertical timber posts."
    }
   },
   {
@@ -48571,6 +48778,12 @@
   "w2_basalt_hex_normal.png",
   "w2_basalt_hex_roughness.png",
   "w2_dig_bore_thumper",
+  "w2_timber_beam_albedo.png",
+  "w2_timber_beam_normal.png",
+  "w2_timber_beam_roughness.png",
+  "w2_timber_post_albedo.png",
+  "w2_timber_post_normal.png",
+  "w2_timber_post_roughness.png",
   "w3_highdraft_wind_pylon",
   "warden_mantle_brood",
   "warden_mantle_brood_MantleStripes025m.png",
