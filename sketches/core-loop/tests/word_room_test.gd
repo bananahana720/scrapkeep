@@ -371,7 +371,7 @@ func _run() -> void:
 	# f8: through the HUD's own keep-off hook, a real reticle and a real ball
 	layer.set("keep_off", real_off)
 	var real_ring: Rect2 = _game.hud.reticle.rect()
-	var real_ball: Rect2 = _game.hud._ball_rect()
+	var real_ball: Rect2 = _game.hud.ball_rect()
 	layer.add("real", 20.0, _view * 0.5, "kinetic", "player")
 	var real_start := _starts(layer)
 	t.check("f: the HUD's real hook has a reticle and a ball rect (%s, %s)" % [real_ring, real_ball], real_off.is_valid() and real_ring.has_area() and real_ball.has_area())

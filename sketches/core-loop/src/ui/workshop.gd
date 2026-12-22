@@ -7,6 +7,7 @@ const StationStrip := preload("res://src/ui/station_strip.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 const Bindings := preload("res://src/core/bindings.gd")
@@ -21,6 +22,7 @@ const ACTIONS := {
 	"reroll": [KEY_G, JOY_BUTTON_DPAD_DOWN, "G", "L3 + Down"],
 }
 const LAYER := 4
+const STATION_KEY := "workshop:station"
 const BRIEF_LINE := "Spillway Works. Running perfectly. Go and fix that."
 const BRIEF_WORDS := "Take one of three."
 const BRIEF_ROW_H := 44.0
@@ -372,10 +374,19 @@ func _sync_station() -> void:
 	if game.flow.in_play() and companion_panel.is_open() and not at_station():
 		companion_panel.close()
 	var terminal = game.build.economy
-	station_prompt.visible = armed and game.flow.in_stage() and not _held and not companion_panel.is_open() \
+	var wanted: bool = armed and game.flow.in_stage() and not _held and not companion_panel.is_open() \
 		and not get_tree().paused and (terminal.preview != "" or terminal.can_repair())
+	# A forge or gate in reach is a choice on the screen: it is the one card while the ball is there.
+	var busy = game.ctx.get("screen_busy")
+	if busy != null:
+		if wanted:
+			wanted = busy.claim(STATION_KEY, ScreenBusy.Rank.STORY)
+		else:
+			busy.done(STATION_KEY)
+	station_prompt.visible = wanted
 	if station_prompt.visible:
 		station_prompt.sync(terminal, ACTIONS, screen_size())
+		station_prompt.clear_of(game.hud.ball_rect(), screen_size())
 
 
 func station_key(event: InputEvent) -> bool:

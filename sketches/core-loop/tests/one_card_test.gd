@@ -6,7 +6,10 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const StageCard := preload("res://src/presentation/stage_card.gd")
+const LoreRows := preload("res://src/core/lore_rows.gd")
 const T := preload("res://tests/support/t.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 # Each card has its own test, so none of them sees two come up at once. This one plays the busiest
 # moments of a run on the real game, raising everything that can speak in the same frame, and looks
@@ -30,6 +33,7 @@ var _game
 var _faults := {"two": "", "cut": "", "cover": "", "stop": ""}
 var _seen := {}
 var _frames := 0
+var _crew: StageCard
 
 
 # A screen that says yes to everything: every card comes up at once.
@@ -115,6 +119,11 @@ func _cards() -> Array:
 	var shop = _game.get_node_or_null("Workshop")
 	if shop != null and shop.bubble.visible and _alpha(shop.bubble) > SEEN_ALPHA:
 		_put(out, "crew line", _screen_rect(shop.bubble), shop.bubble)
+	if shop != null and shop.station_prompt.visible and _alpha(shop.station_prompt) > SEEN_ALPHA:
+		_put(out, "forge panel", _screen_rect(shop.station_prompt), shop.station_prompt)
+	if _crew != null:
+		for rect in _crew.card_rects():
+			_put(out, "world crew card", rect)
 	for name in ["unlock note", "note pill"]:
 		var box: Control = boxes[name]
 		if box.visible and _alpha(box) > SEEN_ALPHA:
@@ -208,6 +217,8 @@ func _watch(moment: String, seconds := WATCH_S) -> void:
 		await process_frame
 		left -= maxf(_game.get_process_delta_time(), 1.0 / 240.0)
 		frame += 1
+		if _crew != null:
+			_crew.step(_game.get_process_delta_time())
 		if T.plant_active("--plant-stop") and frame == 20:
 			paused = true
 		_look(moment)
@@ -220,6 +231,12 @@ func _fresh_part() -> String:
 		if not _game.run.parts.has(id) and not _game.presentation.ceremony.seen(id):
 			return id
 	return ""
+
+
+# Lets a jump of the test's own (a cleared screen, a moved ball) play out before looking again.
+func _settle() -> void:
+	for i in 60:
+		await process_frame
 
 
 # Everything that can speak, in one frame.
@@ -290,7 +307,25 @@ func _run() -> void:
 	_everything()
 	await _watch("everything lands on an open radio card")
 
-	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card"]:
+	# A crew card a world raises on arrival, then a forge within reach: each takes its turn.
+	flourish.stop_all()
+	_game.radio_deck.dial.fold()
+	ClearScreen.now(_game)
+	await _settle()
+	_crew = StageCard.new()
+	_game.add_child(_crew)
+	_crew.enqueue(LoreRows.world_two_cold_open("headframe"))
+	_game.hud.toast("A message raised over the crew card")
+	await _watch("a crew card on arrival")
+	# A test game leaves the forge panel off.
+	_game.get_node("Workshop").armed = true
+	_game.run.add_cogs(500)
+	_game.player.reset_to(_game.world.activities.sites[0].global_position + Vector3.UP * 8.0)
+	await _settle()
+	_everything()
+	await _watch("a forge within reach")
+
+	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "world crew card", "forge panel"]:
 		_t.check("the moments raised a %s" % name, _seen.has(name), "seen %s" % [_seen.keys()])
 	_t.check("one card at a time", _faults["two"] == "", _faults["two"])
 	_t.check("nothing is cut off", _faults["cut"] == "", _faults["cut"])

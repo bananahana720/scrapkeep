@@ -3,6 +3,8 @@ extends RefCounted
 # Where the screen's cards are. Whoever draws a card joins GROUP and answers card_rects() in
 # screen pixels, so that a sign in the world can stay out from under them.
 const GROUP := "screen_card"
+# The one owner of the card slot joins this, for a drawer that has no game context to ask.
+const OWNER := "screen_owner"
 
 
 static func rects(tree: SceneTree) -> Array[Rect2]:

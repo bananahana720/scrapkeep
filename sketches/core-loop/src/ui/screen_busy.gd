@@ -3,6 +3,7 @@ extends Node
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 
 # The one card the screen holds besides the job line. A higher rank takes it from a lower one,
@@ -35,6 +36,7 @@ var _flow = null
 
 func setup(ctx) -> void:
 	name = "ScreenBusy"
+	add_to_group(ScreenCards.OWNER)
 	_flow = ctx.flow
 	var events = ctx.events
 	# The reveal and its codex card can request the screen in the very
@@ -129,6 +131,13 @@ func claim(key: String, rank: Rank) -> bool:
 # The lowest claim: anything else on screen holds it off and may take it away.
 func claim_note(key: String) -> bool:
 	return claim(key, Rank.NOTE)
+
+
+# A crew line: it takes an empty screen and nothing else, and no fight.
+func claim_line(key: String) -> bool:
+	if _holder == key:
+		return true
+	return _holder == "" and not fighting() and claim(key, Rank.LINE)
 
 
 # Whether a claim at this rank would be given the card now.

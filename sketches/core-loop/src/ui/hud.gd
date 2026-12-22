@@ -129,6 +129,8 @@ const LORE_TOTAL := 3.0
 const LORE_TOP := 66.0
 const CORNER_GAP := float(UiTokens.GAP_S)
 const PROMPT_HOLD_S := 0.25
+const BALL_SIGN_RELEASE := 16.0
+const OFF_BALL := &"off_ball"
 const CORNER_SLIDE := 480.0
 const OBJECTIVE_WORDS := Objectives.MAX_WORDS
 const TOAST_ICON := 26.0
@@ -561,7 +563,7 @@ func setup(game_ref) -> void:
 	damage_numbers = DamageNumbers.new()
 	damage_numbers.project = _project_to_screen
 	damage_numbers.keep_off = func() -> Dictionary:
-		return {"ring": [reticle.rect(), _ball_rect()], "tags": edge_markers.tag_rects()}
+		return {"ring": [reticle.rect(), ball_rect()], "tags": edge_markers.tag_rects()}
 	add_child(damage_numbers)
 	pickup_lines = PickupLines.new()
 	add_child(pickup_lines)
@@ -589,7 +591,7 @@ func setup(game_ref) -> void:
 	why_callout = WhyCallout.new()
 	add_child(why_callout)
 	why_callout.setup(game, profile)
-	why_callout.ball_box = _ball_rect
+	why_callout.ball_box = ball_rect
 	part_name = PartName.new()
 	add_child(part_name)
 	danger_mark = DangerMark.new()
@@ -1807,7 +1809,7 @@ func _ball_readouts() -> Array[Rect2]:
 	for rect in prompt_rects.values():
 		out.append(rect)
 	out.append_array(first_steps.word_rects())
-	var ball := _ball_rect()
+	var ball := ball_rect()
 	if not ball.has_area():
 		return out
 	out.append(ball)
@@ -1818,7 +1820,7 @@ func _ball_readouts() -> Array[Rect2]:
 
 
 func keep_clear_rects() -> Array[Rect2]:
-	var out: Array[Rect2] = [reticle.rect(), _ball_rect()]
+	var out: Array[Rect2] = [reticle.rect(), ball_rect()]
 	out.append_array(edge_markers.drawn_rects())
 	for rect in prompt_rects.values():
 		out.append(rect)
@@ -1842,7 +1844,8 @@ func card_rects() -> Array[Rect2]:
 	return out.filter(func(rect: Rect2): return rect.has_area())
 
 
-func _ball_rect() -> Rect2:
+# Where the ball is drawn, in screen pixels; empty when it is behind the camera.
+func ball_rect() -> Rect2:
 	var cam: Camera3D = game.camera.cam
 	var at: Vector3 = game.player.shown_position()
 	if cam == null or cam.is_position_behind(at):
@@ -2043,6 +2046,10 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 	var pickups: Rect2 = pickup_lines.rect()
 	if pickups.has_area():
 		taken.append(pickups)
+	var ball_box := ball_rect()
+	# A ball filling the frame is a camera moment, not a spot to route signs around.
+	if ball_box.size.x >= size.x * 0.3:
+		ball_box = Rect2()
 	var band_placed := 0
 	var brief_offers: bool = kit_confirming() or first_steps.drive_leads()
 	_held_key_prompt_left = maxf(0.0, _held_key_prompt_left - (get_process_delta_time() if is_inside_tree() else 0.0))
@@ -2072,9 +2079,15 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 		prompt.near = entry[0] <= prompt.detail_range + (1.5 if prompt.near and prompt.visible else 0.0)
 		if prompt is WorldPrompt and not prompt.limit_offer(brief_offers):
 			continue
-		var spot := prompt_spot(prompt, cam.unproject_position(entry[2]), size, taken)
+		var screen_at := cam.unproject_position(entry[2])
+		var blocked: Array[Rect2] = taken.duplicate()
+		if ball_box.has_area():
+			# A sign already stepped off the ball waits for more room before it steps back.
+			blocked.append(ball_box.grow(BALL_SIGN_RELEASE if prompt.get_meta(OFF_BALL, false) else 0.0))
+		var spot := prompt_spot(prompt, screen_at, size, blocked)
 		if spot.size == Vector2.ZERO:
 			continue
+		prompt.set_meta(OFF_BALL, ball_box.has_area() and _wanted(prompt, screen_at, size).grow(BALL_SIGN_RELEASE).intersects(ball_box))
 		prompt.position = spot.position
 		prompt.size = spot.size
 		prompt.visible = true
