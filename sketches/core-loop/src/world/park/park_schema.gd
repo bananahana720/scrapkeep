@@ -131,6 +131,7 @@ const CLEAR_VIEW_FIELDS := {"depth_m": "n", "half_width_m": "n"}
 const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
+const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
 const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
@@ -259,6 +260,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		var lanes := _rows(out, park, "wear_rows", WEAR_FIELDS)
 		for id in lanes:
 			_wear_row(out, id, lanes[id])
+	if park.has("sunk_rows"):
+		var sunk := _rows(out, park, "sunk_rows", SUNK_FIELDS)
+		for id in sunk:
+			_sunk_row(out, id, sunk[id])
 	if park.has("approach"):
 		_approach(out, park["approach"], park["play_rect"])
 	if park.has("cable_rows"):
@@ -420,6 +425,13 @@ static func _wear_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "points", "points must be two or more [x, z] pairs")
 	if float(row["width_m"]) <= 0.0:
 		_add(out, id, "width", "width_m %s must be above 0" % str(row["width_m"]))
+
+
+static func _sunk_row(out: Array, id: String, row: Dictionary) -> void:
+	if not _is_vec(row["rect"], 4) or float(row["rect"][2]) <= 0.0 or float(row["rect"][3]) <= 0.0:
+		_add(out, id, "rect", "rect must be [x, z, width, depth] with both sizes above 0")
+	if float(row["drop_m"]) <= 0.0:
+		_add(out, id, "drop", "drop_m %s must be above 0" % str(row["drop_m"]))
 
 
 static func _approach(out: Array, approach, play_rect: Array) -> void:

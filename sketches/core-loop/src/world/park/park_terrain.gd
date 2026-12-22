@@ -1104,6 +1104,8 @@ static func _build_region_state(state: BuildState, location: Vector2i) -> Array:
 				low = v
 			if v > high:
 				high = v
+	if state.map != null and "park" in state.map:
+		low = minf(low, sink_drawn(data, x0, z0, state.map.park.get("sunk_rows", [])))
 	var control := PackedInt32Array()
 	control.resize(REGION_SIZE * REGION_SIZE)
 	if state.deck.is_empty():
@@ -1128,6 +1130,20 @@ static func _build_region_state(state: BuildState, location: Vector2i) -> Array:
 	return [location, Image.create_from_data(REGION_SIZE, REGION_SIZE, false, Image.FORMAT_RF, data.to_byte_array()),
 		Image.create_from_data(REGION_SIZE, REGION_SIZE, false, Image.FORMAT_RF, control.to_byte_array()),
 		color_map(state.tints, -inner - FEATHER_MARGIN - x0, -inner - FEATHER_MARGIN - z0), Vector2(low, high)]
+
+
+# Far terrain rings skip vertices, so the drawn ground bridges a concave floor and shows through the thin skin laid on it.
+# A sunk row lowers the drawn ground under such a skin. Heights that the game reads and the ball rolls on stay as baked.
+static func sink_drawn(data: PackedFloat32Array, x0: int, z0: int, rows: Array) -> float:
+	var low := INF
+	for row: Dictionary in rows:
+		var rect := Rect2i(int(row["rect"][0]) - x0, int(row["rect"][1]) - z0, int(row["rect"][2]) + 1, int(row["rect"][3]) + 1) \
+			.intersection(Rect2i(0, 0, REGION_SIZE, REGION_SIZE))
+		for z in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				data[z * REGION_SIZE + x] -= float(row["drop_m"])
+				low = minf(low, data[z * REGION_SIZE + x])
+	return low
 
 
 static func color_map(tints: Image = null, x := 0, z := 0) -> Image:

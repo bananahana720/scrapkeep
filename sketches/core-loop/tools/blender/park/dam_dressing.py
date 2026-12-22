@@ -1140,7 +1140,7 @@ def style_headrace(d):
         up = over(i["c"][0], i["c"][1], i["y"])
         if up < lo:
             return mixc(mixc(c, C("wet"), 0.65), C("stain"), 0.10 + 0.22 * hn(d.id, "silt", int(i["lz"] // 5), int(i["lx"] // 4)))
-        return C("stain") if up < hi else tint(mixc(c, C("concrete_lt"), 0.85), 1.12)
+        return mixc(C("rust"), C("stain"), 0.35) if up < hi else tint(mixc(c, C("concrete_lt"), 0.85), 1.12)
 
     d.pass_cut(color, [lambda v: over(*v) - lo, lambda v: over(*v) - hi], only=lambda p, sl: sl > 0.12)
     lz = 8.0 * math.ceil((z0 + 1.0) / 8.0)
