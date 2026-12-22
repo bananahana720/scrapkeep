@@ -43,7 +43,7 @@ const PARK_ROWS := {
 		# Rain leaves the park rock wet, so a lamp close over a ridge would mirror as a white patch: no more than a trace of shine.
 		"lamps": {"count": 6, "energy": 5.0, "range": 38.0, "attenuation": 0.90, "every": 0.25,
 			"specular": 0.03, "colour": Color("ffe3bf")}},
-	3: {"sky": "hdri", "fill": 0.42, "fill_pitch": -42.0, "fill_color": Color("88a6ca"),
+	3: {"sky": "hdri", "fill": 0.42, "fill_pitch": -42.0, "fill_color": Color("b4bbc4"), "ground_color": Color("e4e8ec"),
 		"exposure": 1.06, "saturation": 1.24, "fog_sky_affect": 0.18, "cloud": Color("efe9dc"), "air": {}},
 }
 # The open cut keeps the park's standing dust. Aim across the benches from
@@ -139,12 +139,12 @@ const TIME_ROWS := {
 		"ambient": Color("c9c0a8"), "energy": 0.29, "ground_add": 0.06, "fog_tint": Color("e6dcc8"),
 		"grade": {"top": Color("fbf6ee"), "horizon": Color("ffe6c4"), "recolor": 0.1, "highlight": 8.0,
 			"glow": Color("2c1e0e"), "energy": 1.0}},
-	"golden": {"sun_rotation": Vector3(-16.0, 20.0, 0.0), "sun_color": Color("ffa35c"), "sun_energy": 1.9,
-		"ambient": Color("e0b58a"), "energy": 0.25, "ground_add": 0.125, "horizon_fill": 0.145, "saturation": 1.29, "fog_tint": Color("f0b886"),
+	"golden": {"sun_rotation": Vector3(-16.0, 20.0, 0.0), "sun_color": Color("ffd2a6"), "sun_energy": 1.9,
+		"ambient": Color("c6c4c0"), "energy": 0.36, "ground_add": 0.125, "horizon_fill": 0.145, "saturation": 1.10, "fog_tint": Color("f0b886"),
 		"grade": {"top": Color("c9c2c8"), "horizon": Color("ffb47a"), "recolor": 0.45, "highlight": 2.0,
 			"glow": Color("c8652a"), "energy": 1.25, "away_lift": 0.5}},
-	"dusk": {"sun_rotation": Vector3(-6.0, 60.0, 0.0), "sun_color": Color("e06f4a"), "sun_energy": 1.7, "ground_add": 0.285, "horizon_fill": 0.27, "saturation": 1.34,
-		"ambient": Color("5d6b86"), "energy": 0.16, "fog_tint": Color("8a7a9e"),
+	"dusk": {"sun_rotation": Vector3(-6.0, 60.0, 0.0), "sun_color": Color("f0946c"), "sun_energy": 1.7, "ground_add": 0.285, "horizon_fill": 0.27, "saturation": 1.12,
+		"ambient": Color("6e747e"), "energy": 0.27, "fog_tint": Color("8a7a9e"),
 		"grade": {"top": Color("4c5290"), "horizon": Color("e88a6a"), "recolor": 0.6, "highlight": 1.0,
 			"glow": Color("b04a26"), "energy": 0.6}},
 }
@@ -205,25 +205,27 @@ const DISTRICT_GRADES := {
 	"sinkhole_caisson_gallery": {"time": "afternoon", "ambient": Color("526682"), "fog_tint": Color("425268"),
 		"grade": {"top": Color("243854"), "horizon": Color("d48c4e"), "glow": Color("a85e2a")},
 		"exposure_add": -0.05, "saturation_add": -0.02},
-	"islands_mesas": {"time": "golden", "ambient": Color("b7c6dc"), "fog_tint": Color("437ed2"),
-		"grade": {"top": Color("205eb4"), "horizon": Color("8ccaff"), "glow": Color("3c5565")},
+	"islands_mesas": {"time": "golden", "ambient": Color("bcc2ca"), "fog_tint": Color("9db4cc"),
+		"grade": {"top": Color("4a74a8"), "horizon": Color("d8cdb8"), "glow": Color("6a5a44")},
 		"exposure_add": 0.02, "saturation_add": 0.02},
-	"islands_fins": {"time": "golden", "ground_add": 0.16, "ambient": Color("8aaac4"), "fog_tint": Color("b8d0de"),
+	"islands_fins": {"time": "golden", "ground_add": 0.16, "ambient": Color("a6aeb6"), "fog_tint": Color("bcc8d0"),
 		"grade": {"top": Color("466ea4"), "horizon": Color("e6c6a2"), "glow": Color("7a5c3a")},
 		"exposure_add": -0.02, "saturation_add": -0.02},
-	"islands_net": {"time": "golden", "ground_add": 0.23, "ambient": Color("6e86a8"), "fog_tint": Color("94aeca"),
+	"islands_net": {"time": "golden", "ground_add": 0.23, "ambient": Color("949ca6"), "fog_tint": Color("a8b4c0"),
 		"grade": {"top": Color("2c4a7c"), "horizon": Color("d4a67c"), "glow": Color("584638")},
 		"exposure_add": -0.05, "saturation_add": -0.04},
-	"crown_bajada": {"time": "dusk", "ambient": Color("6c7ea2"), "fog_tint": Color("8a94b4"),
+	"crown_bajada": {"time": "dusk", "ambient": Color("868e98"), "fog_tint": Color("b0bac8"),
 		"grade": {"top": Color("344880"), "horizon": Color("dc9c7c"), "glow": Color("9a5234")},
 		"exposure_add": 0.0, "saturation_add": -0.02},
-	"crown_hoodoos": {"time": "dusk", "ambient": Color("847a96"), "fog_tint": Color("a68c9a"),
+	"crown_hoodoos": {"time": "dusk", "ambient": Color("8c8782"), "fog_tint": Color("a89c94"),
 		"grade": {"top": Color("424886"), "horizon": Color("e89872"), "glow": Color("b25c36")},
 		"exposure_add": -0.03, "saturation_add": 0.02},
-	"crown_spire": {"time": "dusk", "ambient": Color("4e648e"), "fog_tint": Color("66789c"),
+	"crown_spire": {"time": "dusk", "ambient": Color("6c747e"), "fog_tint": Color("7a8492"),
 		"grade": {"top": Color("223062"), "horizon": Color("b4849a"), "glow": Color("7a424c")},
 		"exposure_add": -0.06, "saturation_add": -0.04},
 }
+# What sunlit sand throws back into the shade. A world over something else names its own ground_color.
+const SAND_BOUNCE := Color("ffdfba")
 const DISTRICT_EVERY_S := 0.25
 const DISTRICT_BLEND_S := 1.5
 const CONSUMED_HOLDS_HUE := true
@@ -517,7 +519,7 @@ static func sky_rows(look: Dictionary) -> Array:
 # always comes from below, even at noon. It cannot light an upward flat.
 static func ground_light(look: Dictionary) -> Dictionary:
 	var energy := float(look.get("ground_fill", 0.0)) + float(look.get("ground_add", 0.0))
-	return {"light_energy": energy, "visible": energy > 0.0 and look.sun_visible,
+	return {"light_energy": energy, "visible": energy > 0.0 and look.sun_visible, "light_color": look.get("ground_color", SAND_BOUNCE),
 		"rotation": Vector3(deg_to_rad(19.0 - look.sun_rotation.x), 0.0, 0.0)}
 
 

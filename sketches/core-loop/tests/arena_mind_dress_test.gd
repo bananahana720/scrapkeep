@@ -81,6 +81,12 @@ func _run() -> void:
 	_t.check("and comes back whole and paler, over the same arena", is_equal_approx(_sun().light_energy, WorldLook.ARENAS.mind.sun_energy)
 		and _sun().light_color.s < 0.5 * dusk.s and _game.ctx.terrain.environment.sky.sky_material == fight_sky,
 		"%.2f %s" % [_sun().light_energy, _sun().light_color])
+	var towers := dress.find_child("Towers", true, false) as MeshInstance3D
+	for i in 400:
+		if towers == null or float(towers.material_override.get_shader_parameter("lights")) < 0.5:
+			break
+		await physics_frame
+	_t.check("the far clock towers dim once the fight is won", towers != null and float(towers.material_override.get_shader_parameter("lights")) < 0.5)
 	mod.exit_arena()
 	_assert_environment("exit after defeat restores", saved)
 
@@ -272,17 +278,6 @@ func _deck_checks(dress: Node3D) -> void:
 	for point: Vector3 in gal_points:
 		outside = outside and Vector2(point.x, point.z).length() > 36.0
 	_t.check("every gallery vertex stands outside the 36 m collider", outside)
-
-
-func _sky_clear(view: MultiMeshInstance3D, clouds: bool) -> bool:
-	var arrays := view.multimesh.mesh.surface_get_arrays(0)
-	for placed: Transform3D in view.get_meta("placements"):
-		for point: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
-			var at: Vector3 = placed * point
-			if Vector2(at.x, at.z).length() < (56.0 if clouds else 336.0) \
-				or (clouds and (at.y > -50.0 or view.to_global(at).y > -20.0)):
-				return false
-	return true
 
 
 func _is_hidden_stage_descendant(node: Node) -> bool:

@@ -76,6 +76,19 @@ static func material_for(slot: String, tint := Color.WHITE) -> Material:
 	return mat
 
 
+static func solid_material_for(slot: String, tint := Color.WHITE) -> Material:
+	var key := "solid:%s:%s" % [slot, tint.to_html(true)]
+	if _cache.has(key):
+		return _cache[key]
+	var base := material_for(slot, tint)
+	if base is ShaderMaterial:
+		var solid := base.duplicate() as ShaderMaterial
+		solid.set_shader_parameter("allow_chase_cut", false)
+		_cache[key] = solid
+		return solid
+	return base
+
+
 static func dress(root: Node, cuff_tint := Color.WHITE) -> void:
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D

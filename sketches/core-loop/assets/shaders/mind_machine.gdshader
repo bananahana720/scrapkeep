@@ -25,6 +25,7 @@ uniform sampler2DArray mind_nr : filter_linear_mipmap_anisotropic, repeat_enable
 uniform int slot_mode = 0;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float dim_factor = 1.0;
+uniform bool allow_chase_cut = true;
 
 varying vec3 v_col;
 varying vec3 v_local;
@@ -45,7 +46,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
+	if (allow_chase_cut && !IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 
 	float edge = clamp(v_col.r, 0.0, 1.0);
 	float wet_rust = clamp(v_col.g, 0.0, 1.0);
