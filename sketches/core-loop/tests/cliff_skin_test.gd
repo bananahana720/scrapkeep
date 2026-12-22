@@ -14,6 +14,8 @@ const ALLOWED_M := 0.3
 const BALL_TOP_M := 5.0
 # One point in this many is measured, a different set in every tile.
 const EVERY := 5
+# Half-metre spots of a whole park that a fold of the mesh may hide from the plan view.
+const STRAY := 2
 
 var t := T.new("cliff_skin_test")
 
@@ -38,12 +40,15 @@ func _run() -> void:
 			"%d points, worst %.2f m at %s, %d beyond %.1f m" % [off.points, off.worst, off.at, off.beyond, ALLOWED_M])
 		var bare := _bare_cells(ground, tiles, places)
 		t.check("%s: every steep cell has drawn rock" % map_id, bare == 0, "%d cells of 2 m without" % bare)
+		var gaps := _gaps(ground.mask(), tiles, places)
+		t.check("%s: no gap between the ground and the drawn rock" % map_id, gaps.size() <= STRAY, "%d spots, first %s" % [gaps.size(), gaps.slice(0, 3)])
 		var turned := _turned_share(ground, tiles, places)
 		t.check("%s: the drawn side of the rock is its outside" % map_id, turned < 0.02, "%.1f %% of the area faces the solid" % (turned * 100.0))
 		if seen == 1:
 			var pushed := _measure(ground, tiles, places, 0.5)
 			t.check("a skin half a metre off is caught", pushed.worst > ALLOWED_M, "%.2f m" % pushed.worst)
 			t.check("a missing tile is caught", _bare_cells(ground, tiles.slice(1), places.slice(1)) > 0)
+			t.check("a missing tile leaves gaps", _gaps(ground.mask(), tiles.slice(1), places.slice(1)).size() > STRAY)
 	t.check("a park has drawn rock", seen > 0)
 	quit(t.verdict())
 
@@ -77,6 +82,62 @@ func _measure(ground: CliffShape.Ground, tiles: Array, places: PackedVector3Arra
 	return out
 
 
+# Spots around the edge of the walls, half a metre apart, where the ground is left out and no rock is drawn.
+func _gaps(mask: PackedByteArray, tiles: Array, places: PackedVector3Array) -> PackedVector2Array:
+	var open := {}
+	for z in range(1, 799):
+		for x in range(1, 799):
+			var k := z * CliffShape.SIDE + x
+			var a := mask[k]
+			var b := mask[k + 1]
+			var c := mask[k + CliffShape.SIDE]
+			var d := mask[k + CliffShape.SIDE + 1]
+			if mini(mini(a, b), mini(c, d)) > CliffShape.BARE or maxi(maxi(a, b), maxi(c, d)) <= CliffShape.BARE:
+				continue
+			var spots := PackedVector2Array()
+			for n in 16:
+				var u := (n % 4 + 0.53) / 4.0
+				var v := (n / 4 + 0.46) / 4.0
+				if lerpf(lerpf(a, b, u), lerpf(c, d, u), v) > CliffShape.BARE:
+					spots.append(Vector2(x + u, z + v) * CliffShape.STEP - Vector2.ONE * CliffShape.HALF)
+			if not spots.is_empty():
+				open[Vector2i(x, z)] = spots
+	for i in tiles.size():
+		var faces: PackedVector3Array = tiles[i].get_faces()
+		for f in range(0, faces.size(), 3):
+			var a := Vector2(faces[f].x + places[i].x, faces[f].z + places[i].z)
+			var b := Vector2(faces[f + 1].x + places[i].x, faces[f + 1].z + places[i].z)
+			var c := Vector2(faces[f + 2].x + places[i].x, faces[f + 2].z + places[i].z)
+			var low := Vector2i(((a.min(b).min(c) + Vector2.ONE * CliffShape.HALF) / CliffShape.STEP).floor())
+			var high := Vector2i(((a.max(b).max(c) + Vector2.ONE * CliffShape.HALF) / CliffShape.STEP).floor())
+			for z in range(low.y, high.y + 1):
+				for x in range(low.x, high.x + 1):
+					var cell := Vector2i(x, z)
+					if not open.has(cell):
+						continue
+					var left := PackedVector2Array()
+					for spot: Vector2 in open[cell]:
+						if not _covers(spot, a, b, c):
+							left.append(spot)
+					if left.is_empty():
+						open.erase(cell)
+					else:
+						open[cell] = left
+	var out := PackedVector2Array()
+	for cell: Vector2i in open:
+		out.append_array(open[cell])
+	return out
+
+
+# Thinning moves an edge by a few centimetres. That is no gap.
+static func _covers(spot: Vector2, a: Vector2, b: Vector2, c: Vector2) -> bool:
+	const EDGE_M := 0.1
+	return Geometry2D.point_is_inside_triangle(spot, a, b, c) \
+		or Geometry2D.get_closest_point_to_segment(spot, a, b).distance_to(spot) < EDGE_M \
+		or Geometry2D.get_closest_point_to_segment(spot, b, c).distance_to(spot) < EDGE_M \
+		or Geometry2D.get_closest_point_to_segment(spot, c, a).distance_to(spot) < EDGE_M
+
+
 # Share of the area whose front looks into the solid ground.
 func _turned_share(ground: CliffShape.Ground, tiles: Array, places: PackedVector3Array) -> float:
 	var shape := CliffShape.new(ground, CliffShape.ROCKS.sandstone, 1)
@@ -89,7 +150,8 @@ func _turned_share(ground: CliffShape.Ground, tiles: Array, places: PackedVector
 			var at := (faces[f] + faces[f + 1] + faces[f + 2]) / 3.0 + places[i]
 			shape.stand_at(at.x, at.z)
 			var out := Vector3(-shape.dhx, 1.0, -shape.dhz).normalized()
-			if absf(n.normalized().dot(out)) < 0.5:
+			# The underside of a ledge looks half back at a leaning wall, and rightly so.
+			if absf(n.normalized().dot(out)) < 0.75:
 				continue
 			whole += n.length()
 			if n.dot(out) < 0.0:

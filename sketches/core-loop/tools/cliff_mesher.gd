@@ -66,7 +66,8 @@ func _sample() -> bool:
 	for c in SIDE:
 		for a in SIDE:
 			shape.stand_at((_tx + a) * LATTICE_M, (_tz + c) * LATTICE_M)
-			if shape.hem < 0.9:
+			# The mesh ends half a cell before the last sample, so take one ring more than the bare ground needs.
+			if not shape.beside_wall:
 				continue
 			any = true
 			var far := (shape.reach_at(shape.h + 9.0) + CliffShape.SINK_M + 0.05) * shape.steepness
@@ -248,7 +249,14 @@ func _hold_near_ground() -> void:
 	for id in points.size():
 		var at := points[id]
 		shape.stand_at(at.x, at.z)
-		if at.y > shape.floor_y + CliffShape.TIGHT_TOP_M + 0.5 or absf(at.y - shape.h) < MOST_M * shape.steepness:
+		if absf(at.y - shape.h) < MOST_M * shape.steepness:
+			continue
+		# A point on the border of two cells counts for the higher floor of the two.
+		var stand := shape.floor_y
+		for step: Vector2 in [Vector2(0.02, 0.02), Vector2(-0.02, -0.02)]:
+			shape.stand_at(at.x + step.x, at.z + step.y)
+			stand = maxf(stand, shape.floor_y)
+		if at.y > stand + CliffShape.TIGHT_TOP_M + 0.5:
 			continue
 		var on := shape.on_ground(at)
 		var far := on.distance_to(at)

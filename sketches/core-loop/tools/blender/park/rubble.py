@@ -3,7 +3,7 @@
     blender -b --factory-startup --python-exit-code 1 -P sketches/core-loop/tools/blender/park/rubble.py -- \
         --scans <folder with one folder per scan id> --out sketches/core-loop/assets/models/park
 
-Writes rubble.glb, three levels of every stone (<stone>_0 the finest), each one metre long and
+Writes rubble.glb, every stone twice (<stone>_big and <stone>_small, by faces), each one metre long and
 standing on its own middle, and rubble_normal.webp, the fine shape of all stones side by side.
 The rock shader gives them the colour of the wall they fell from.
 """
@@ -24,7 +24,7 @@ STONES = [
     "rock_07",
     "rock_09",
 ]
-LEVELS = [1800, 500, 120]
+LEVELS = {"big": 700, "small": 110}
 COLUMNS, ROWS, TILE_PX = 3, 2, 1024
 
 
@@ -49,7 +49,7 @@ def load(folder: Path, name: str):
     return stone
 
 
-def cut(stone, name: str, level: int, faces: int, slot: int):
+def cut(stone, name: str, level: str, faces: int, slot: int):
     copy = stone.copy()
     copy.data = stone.data.copy()
     copy.name = copy.data.name = f"{name}_{level}"
@@ -103,7 +103,7 @@ def main():
     for slot, name in enumerate(STONES):
         stone = load(args.scans, name)
         short = f"stone{slot}"
-        for level, faces in enumerate(LEVELS):
+        for level, faces in LEVELS.items():
             pieces.append(cut(stone, short, level, faces, slot))
         bpy.data.objects.remove(stone)
     bpy.ops.object.select_all(action="DESELECT")

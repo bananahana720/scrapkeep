@@ -5,7 +5,8 @@ extends SceneTree
 #
 #   cliffs.res        one mesh per 40 m tile with a wall in it, with its coarser levels,
 #                     finer along the lines a ball takes
-#   cliff_mask.bin    801x801 bytes, zstd: how far each point of the height map lies on a wall
+#   cliff_mask.bin    801x801 bytes, zstd: where the ground is left out, see CliffShape.Ground.mask()
+#   rubble.bin        the stones at the foot of the walls, zstd, see tools/park_rubble.gd
 #   cliffs.json       schema, map, input hashes, sizes, file hashes
 #
 #   godot --headless --path sketches/core-loop --script res://tools/park_cliff_bake.gd -- --map=park_dam
@@ -14,10 +15,12 @@ extends SceneTree
 
 const CliffShape := preload("res://src/world/park/cliff_shape.gd")
 const CliffMesher := preload("res://tools/cliff_mesher.gd")
+const ParkRubble := preload("res://tools/park_rubble.gd")
 
 const BAKE_SCHEMA := "scrapkeep-cliff-bake/1"
 const PARK_DIR := "res://src/world/park"
 const OUT_DIR := "res://assets/park"
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const TILES := 40
 const NEAR_M := 70.0
@@ -26,7 +29,10 @@ const THREADS := 7
 const TOOL_FILES := [
 	"res://tools/park_cliff_bake.gd",
 	"res://tools/cliff_mesher.gd",
+	"res://tools/park_rubble.gd",
+	"res://src/world/park/rubble.gd",
 	"res://src/world/park/cliff_shape.gd",
+	"res://src/core/rock_beds.gd",
 ]
 
 
@@ -55,6 +61,9 @@ static func bake(map_id: String, only := Rect2()) -> String:
 	var ground := read_ground(dir)
 	if ground == null:
 		return "no baked ground in %s" % dir
+	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [PARK_DIR, map_id]))["park_rows"]:
+		if String(row.recipe) != "" and row.at is Array and not ParkRecipes.rock_over_ground(row):
+			ground.keep_calm(Vector2(row.at[0], row.at[1]), Vector2(row.size[0], row.size[2]), float(row.yaw_deg))
 	var kind: Dictionary = CliffShape.ROCKS[CliffShape.rock_of(map_id)]
 	var tiles := PackedInt32Array()
 	for index in TILES * TILES:
@@ -97,9 +106,8 @@ static func bake(map_id: String, only := Rect2()) -> String:
 	var file := FileAccess.open_compressed(dir + "/cliff_mask.bin", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
 		return "cannot write cliff_mask.bin"
-	var mask := ground.hem
+	var mask := ground.mask()
 	if only.has_area():
-		mask = mask.duplicate()
 		var baked := {}
 		for index in tiles:
 			baked[index] = true
@@ -109,18 +117,24 @@ static func bake(map_id: String, only := Rect2()) -> String:
 				mask[k] = 0
 	file.store_buffer(mask)
 	file.close()
+	var stones := ParkRubble.new(ground, read_skip(dir), dir + "/graph.bin", map_id.hash() & 0xffff).lay()
+	file = FileAccess.open_compressed(dir + "/rubble.bin", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if file == null:
+		return "cannot write rubble.bin"
+	file.store_buffer(ParkRubble.pack(stones))
+	file.close()
 	var files := {}
-	for name: String in ["cliffs.res", "cliff_mask.bin"]:
+	for name: String in ["cliffs.res", "cliff_mask.bin", "rubble.bin"]:
 		files[name] = FileAccess.get_sha256(dir + "/" + name)
 	var info := {
 		"schema": BAKE_SCHEMA, "map": map_id, "park_sha256": FileAccess.get_sha256("%s/%s.json" % [PARK_DIR, map_id]),
 		"bake_json_sha256": FileAccess.get_sha256(dir + "/bake.json"), "tool_sha256": tool_sha256(),
-		"tiles": meshes.size(), "vertices": corners, "triangles": triangles, "files": files,
+		"tiles": meshes.size(), "vertices": corners, "triangles": triangles, "stones": stones.size(), "files": files,
 	}
 	var note := FileAccess.open(dir + "/cliffs.json", FileAccess.WRITE)
 	note.store_string(JSON.stringify(info, "  ", true) + "\n")
 	note.close()
-	print("park_cliff_bake: %s has %d tiles, %d vertices, %d triangles, %.1f MB" % [map_id, meshes.size(), corners, triangles,
+	print("park_cliff_bake: %s has %d tiles, %d vertices, %d triangles, %d stones, %.1f MB" % [map_id, meshes.size(), corners, triangles, stones.size(),
 		FileAccess.get_file_as_bytes(dir + "/cliffs.res").size() / 1048576.0])
 	return ""
 
@@ -150,12 +164,17 @@ static func read_ground(dir: String) -> CliffShape.Ground:
 		return null
 	var heights := file.get_buffer(CliffShape.SIDE * CliffShape.SIDE * 4).to_float32_array()
 	file.close()
+	return CliffShape.Ground.make(heights, read_skip(dir))
+
+
+# One byte per cell, not zero on poured concrete and in holes.
+static func read_skip(dir: String) -> PackedByteArray:
 	var skip := FileAccess.get_file_as_bytes(dir + "/holes.bin")
 	var surface := FileAccess.get_file_as_bytes(dir + "/surface.bin")
 	for k in surface.size():
 		if surface[k] == CONCRETE:
 			skip[k] = 1
-	return CliffShape.Ground.make(heights, skip)
+	return skip
 
 
 static func tool_sha256() -> String:

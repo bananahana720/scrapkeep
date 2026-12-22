@@ -6,6 +6,7 @@ extends RefCounted
 # columns, slots and overhangs. `reach` keeps the face near the solid ground:
 # TIGHT_M where a ball can be, up to the rock's own reach_m higher up.
 
+const RockBeds := preload("res://src/core/rock_beds.gd")
 const HALF := 800.0
 const STEP := 2.0
 const SIDE := 801
@@ -14,12 +15,16 @@ const TIGHT_TOP_M := 5.0
 const LOOSE_TOP_M := 9.0
 const STEEP := 1.19
 const ON_WALL := 4
-const SINK_M := 0.18
+const SINK_M := 0.12
+const CALM_SINK_M := 0.1
+# From this many on the ground itself is left out, see mask().
+const BARE := 220
 
-# beds: [weight, thinnest, thickest, stands out by, joint spacing] and round_m is how worn the edges are.
+# The beds are those of src/core/rock_beds.gd. Between the softest and the hardest rock run how far a
+# bed stands out and how far apart its joints are. round_m is how worn the edges are.
 const ROCKS := {
 	"sandstone": {
-		"beds": [[0.30, 6.5, 12.0, 0.55, 6.5], [0.34, 2.2, 4.2, 0.15, 3.6], [0.36, 0.7, 1.5, -0.75, 2.4]],
+		"stand_m": [-1.0, 0.65], "joints_m": [1.9, 7.2],
 		"reach_m": 3.0, "round_m": 0.45, "missing": 0.16, "missing_m": 1.7, "slot": 0.30, "swell_m": 1.3, "chip_m": 0.24,
 	},
 }
@@ -36,6 +41,8 @@ class Ground extends RefCounted:
 	var gz := PackedFloat32Array()
 	var foot := PackedFloat32Array()
 	var hem := PackedByteArray()
+	# 1 where something is built onto the wall. The rock stays flat behind it.
+	var calm := PackedFloat32Array()
 
 	static func make(from: PackedFloat32Array, skip: PackedByteArray) -> Ground:
 		var g := Ground.new()
@@ -45,6 +52,7 @@ class Ground extends RefCounted:
 		steep.resize(n)
 		g.gx.resize(n)
 		g.gz.resize(n)
+		g.calm.resize(n)
 		for j in SIDE:
 			for i in SIDE:
 				var k := j * SIDE + i
@@ -83,7 +91,7 @@ class Ground extends RefCounted:
 					var k := j * SIDE + i
 					if g.hem[k] != 0:
 						continue
-					for near: int in [k - 1, k + 1, k - SIDE, k + SIDE]:
+					for near: int in [k - 1, k + 1, k - SIDE, k + SIDE, k - SIDE - 1, k - SIDE + 1, k + SIDE - 1, k + SIDE + 1]:
 						if g.hem[near] != ring + 1:
 							continue
 						var rim := from[k] > g.foot[near] + 3.0
@@ -96,6 +104,25 @@ class Ground extends RefCounted:
 			for at in range(0, found.size(), 2):
 				g.hem[found[at]] = maxi(g.hem[found[at]], found[at + 1])
 		return g
+
+	# Marks a box of size.x by size.z around `at`, turned like the park's row.
+	func keep_calm(at: Vector2, size: Vector2, yaw_deg: float) -> void:
+		var half := size * 0.5 + Vector2.ONE * STEP
+		var reach := half.length()
+		for j in range(maxi(0, int((at.y - reach + HALF) / STEP)), mini(SIDE, int((at.y + reach + HALF) / STEP) + 2)):
+			for i in range(maxi(0, int((at.x - reach + HALF) / STEP)), mini(SIDE, int((at.x + reach + HALF) / STEP) + 2)):
+				var off := (Vector2(i, j) * STEP - Vector2.ONE * HALF - at).rotated(deg_to_rad(yaw_deg))
+				if absf(off.x) <= half.x and absf(off.y) <= half.y:
+					calm[j * SIDE + i] = 1.0
+
+	# One byte per point. Over BARE, blended between the points, the ground is left out:
+	# on a wall and one point past its rim, but not on the floor before it.
+	func mask() -> PackedByteArray:
+		var out := PackedByteArray()
+		out.resize(hem.size())
+		for k in hem.size():
+			out[k] = 250 if hem[k] == ON_WALL else 245 if hem[k] == ON_WALL - 1 else 0
+		return out
 
 	static func _soften(from: PackedFloat32Array) -> PackedFloat32Array:
 		var out := from.duplicate()
@@ -160,6 +187,8 @@ var dhz := 0.0
 var steepness := 1.0
 var floor_y := 0.0
 var hem := 0.0
+var beside_wall := false
+var calm := 0.0
 var swell := 0.0
 var dip := 0.0
 
@@ -175,6 +204,7 @@ var _gx: PackedFloat32Array
 var _gz: PackedFloat32Array
 var _foot: PackedFloat32Array
 var _hem: PackedByteArray
+var _calm: PackedFloat32Array
 var _tops := PackedFloat32Array()
 var _out := PackedFloat32Array()
 var _space := PackedFloat32Array()
@@ -191,7 +221,8 @@ var _slot := 0.3
 var _swell_m := 1.0
 var _chip := 0.2
 
-const BED_BOTTOM := -260.0
+const BED_BOTTOM := -288.0
+const BED_TOP := 432.0
 const BED_INDEX_M := 0.5
 
 
@@ -204,6 +235,7 @@ func _init(on: Ground, kind: Dictionary, seed_value: int) -> void:
 	_gz = on.gz
 	_foot = on.foot
 	_hem = on.hem
+	_calm = on.calm
 	_reach = kind.reach_m
 	_round = kind.round_m
 	_missing = kind.missing
@@ -218,36 +250,23 @@ func _init(on: Ground, kind: Dictionary, seed_value: int) -> void:
 	_lay_beds()
 
 
-# A pile of beds from far below the deepest pit to above the highest rim. Two
-# beds in a row may share their joints, then a crack runs through both.
+# The shared beds, one pile above the other from below the deepest pit to above the highest
+# rim. Two beds in a row may share their joints, then a crack runs through both.
 func _lay_beds() -> void:
-	var y := BED_BOTTOM
 	var n := 0
-	var last := -1
-	while y < 420.0:
-		var pick := hash3(n, 11, salt)
-		var kind := 0
-		for row in rock.beds.size():
-			pick -= rock.beds[row][0]
-			if pick <= 0.0:
-				kind = row
-				break
-		if kind == last:
-			kind = (kind + 1 + int(hash3(n, 12, salt) * (rock.beds.size() - 1))) % rock.beds.size()
-		var row: Array = rock.beds[kind]
-		y += lerpf(row[1], row[2], hash3(n, 13, salt))
-		_tops.append(y)
-		_out.append(float(row[3]) + (hash3(n, 14, salt) - 0.5) * 0.5)
-		if n > 0 and kind != 0 and hash3(n, 15, salt) < 0.45:
-			_space.append(_space[n - 1])
-			_joints.append(_joints[n - 1])
-		else:
-			_space.append(float(row[4]) * lerpf(0.8, 1.25, hash3(n, 16, salt)))
-			_joints.append(n)
-		last = kind
-		n += 1
+	for cycle in range(floori(BED_BOTTOM / RockBeds.PERIOD), ceili(BED_TOP / RockBeds.PERIOD)):
+		for row: Dictionary in RockBeds.ROWS:
+			_tops.append(cycle * RockBeds.PERIOD + row.height + row.thickness)
+			_out.append(lerpf(rock.stand_m[0], rock.stand_m[1], row.hardness) + (hash3(n, 14, salt) - 0.5) * 0.4)
+			if n > 0 and row.hardness < 0.7 and hash3(n, 15, salt) < 0.45:
+				_space.append(_space[n - 1])
+				_joints.append(_joints[n - 1])
+			else:
+				_space.append(lerpf(rock.joints_m[0], rock.joints_m[1], row.hardness) * lerpf(0.8, 1.25, hash3(n, 16, salt)))
+				_joints.append(n)
+			n += 1
 	var at := 0
-	for step in int((420.0 - BED_BOTTOM) / BED_INDEX_M):
+	for step in int((BED_TOP - BED_BOTTOM) / BED_INDEX_M):
 		while _tops[at] < BED_BOTTOM + step * BED_INDEX_M:
 			at += 1
 		_index.append(at)
@@ -291,20 +310,17 @@ func stand_at(at_x: float, at_z: float) -> void:
 		h = d + (c - d) * (1.0 - u) + (b - d) * (1.0 - v)
 	steepness = sqrt(1.0 + dhx * dhx + dhz * dhz)
 	floor_y = minf(minf(_foot[k], _foot[k + 1]), minf(_foot[k + SIDE], _foot[k + SIDE + 1]))
+	calm = maxf(maxf(_calm[k], _calm[k + 1]), maxf(_calm[k + SIDE], _calm[k + SIDE + 1]))
+	beside_wall = _hem[k] + _hem[k + 1] + _hem[k + SIDE] + _hem[k + SIDE + 1] > 0
 	hem = lerpf(lerpf(_hem[k], _hem[k + 1], u), lerpf(_hem[k + SIDE], _hem[k + SIDE + 1], u), v)
 	swell = (_wave.get_noise_2d(x * 0.022, z * 0.022) + 0.5 * _wave.get_noise_2d(x * 0.06 + 40.0, z * 0.06)) * _swell_m
-	dip = _dip(x, z)
-
-
-# Beds are not level. They rise and sink by a few metres over a whole wall.
-func _dip(at_x: float, at_z: float) -> float:
-	return _wave.get_noise_2d(at_x * 0.004 - 90.0, at_z * 0.004) * 5.0 + _wave.get_noise_2d(at_x * 0.02, at_z * 0.02 + 70.0) * 0.5
+	dip = -RockBeds.dip(x, z)
 
 
 # How far the drawn rock may leave the solid ground at this height.
 func reach_at(y: float) -> float:
 	var loose := smoothstep(TIGHT_TOP_M, LOOSE_TOP_M, y - floor_y)
-	return lerpf(TIGHT_M, _reach, loose) * clampf((hem - 1.0) / (ON_WALL - 1), 0.0, 1.0)
+	return lerpf(TIGHT_M, _reach, loose * (1.0 - calm)) * clampf((hem - 1.0) / (ON_WALL - 1), 0.0, 1.0)
 
 
 # The point of the solid ground nearest to this one, looked for one cell around.
@@ -343,7 +359,7 @@ func on_ground(at: Vector3) -> Vector3:
 func solid(y: float) -> float:
 	var away := (y - h) / steepness
 	var reach := reach_at(y)
-	var sunk := away + SINK_M * clampf(2.4 - hem, 0.0, 1.0)
+	var sunk := away + SINK_M * clampf(3.6 - hem, 0.0, 1.0)
 	bed = 0
 	part = 0
 	if reach < 0.02 or away > reach:
@@ -356,8 +372,6 @@ func solid(y: float) -> float:
 		bed += 1
 	var near := _joint(bed)
 	var block := _block(bed, near)
-	if block.flat:
-		return sunk
 	var edge: float = near[3]
 	var out := block.out + swell
 	part = near[0]
@@ -374,7 +388,7 @@ func solid(y: float) -> float:
 	var column := _uneven(along / 3.2, block.salt)
 	out += (hash3(layer, 41, salt) - 0.5) * 2.0 * _chip + (hash3(layer, block.salt, 42) - 0.5) * _chip
 	out += (hash3(column, block.salt, 43) - 0.5) * 2.4 * _chip
-	var loose := clampf((reach - TIGHT_M) / (_reach * 0.6), 0.0, 1.0)
+	var loose := 0.0 if block.flat else clampf((reach - TIGHT_M) / (_reach * 0.6), 0.0, 1.0)
 	if loose > 0.3 and hash3(column, block.salt, layer >> 1) < 0.12:
 		out -= 2.5 * _chip
 		layer = (layer >> 1) + 1024
@@ -382,7 +396,7 @@ func solid(y: float) -> float:
 	var face := (x - block.x) * block.nx + (z - block.z) * block.nz - out + (level - block.mid) * block.lean
 	if loose < 1.0:
 		face = lerpf(away - (out - swell) * 0.5, face, loose)
-	return maxf(minf(face, away + reach), away - reach)
+	return maxf(minf(face, away + reach), away - reach) + CALM_SINK_M * calm
 
 
 # The nearest joint block of this bed here: [id, site x, site z, metres to its edge, edge normal x, z, slot half width, slot depth]
@@ -466,7 +480,7 @@ func _block(of_bed: int, near: Array) -> Block:
 	# Walk from the middle of the block to where the solid wall has the bed's middle height.
 	var px: float = near[1]
 	var pz: float = near[2]
-	var want := block.mid + _dip(px, pz)
+	var want := block.mid - RockBeds.dip(px, pz)
 	var sx := 0.0
 	var sz := 0.0
 	block.flat = true
@@ -493,7 +507,6 @@ func _block(of_bed: int, near: Array) -> Block:
 		pz += sz * go
 	if block.flat or Vector2(px - near[1], pz - near[2]).length() > 14.0:
 		block.flat = true
-		return block
 	var turn_by := (hash3(block.salt, 1, 31) - 0.5) * 0.5
 	var facing := Vector2(-sx, -sz).normalized().rotated(turn_by)
 	block.x = px
