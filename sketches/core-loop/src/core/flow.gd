@@ -524,10 +524,12 @@ func _begin_run(chosen: Resource) -> void:
 
 # Nothing of the run before is left standing when another one begins: no victory, no supper owed, no
 # boss still fallen, and the first world's boss back where the others stood in for it.
-func _forget_last_run() -> void:
+func _forget_last_run(bosses_too := true) -> void:
 	run_won = false
 	supper_due = false
 	lap_stats = {}
+	if not bosses_too:
+		return
 	if "boss" in ctx and is_instance_valid(_home_boss):
 		ctx.boss = _home_boss
 	for module in _row_modules.values() + ([ctx.boss] if "boss" in ctx else []):
@@ -597,8 +599,7 @@ func resume_run() -> bool:
 	in_arena = false
 	boss_active = false
 	# Continuing the run that was just left for the title keeps what it did to its bosses.
-	if String(doc.get("run_id", "")) != ctx.run.run_id:
-		_forget_last_run()
+	_forget_last_run(String(doc.get("run_id", "")) != ctx.run.run_id)
 	_world = 0
 	if ctx.run_log != null:
 		ctx.run_log.abandon_open_run()

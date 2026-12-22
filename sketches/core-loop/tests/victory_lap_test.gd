@@ -148,7 +148,8 @@ func _lap_tick() -> void:
 
 func _summary_tick() -> void:
 	_clock += 1.0 / Engine.physics_ticks_per_second
-	if _clock < 0.5:
+	# The page's keys and buttons wait half a second (screens.gd).
+	if _clock < 0.75:
 		return
 	_game.step_summary_latch()
 	_game.screen_key(KEY_SPACE)
