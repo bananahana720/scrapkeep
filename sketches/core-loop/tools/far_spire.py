@@ -248,6 +248,9 @@ def carve(dx, seed=SEED, fine=True):
         far = (ndimage.distance_transform_edt(~thick) * dx)[12:-12, 12:-12, 12:-12]
         field = np.where((field > 0) & (far > 1.8), -0.3, field)
     room = np.min([d - 0.12 - x * np.sin(np.radians(a)) - z * np.cos(np.radians(a)) for a, d in WALLS], 0)
+    if fine:
+        # Between the blocks at the foot lies smaller stuff, uneven and knee high to a ball.
+        field = np.maximum(field, np.minimum(room - 0.45, 1.0 + 0.9 * n(8, 3.0, 9.0) - h))
     field = np.where(h < LOWER + 1, np.minimum(field, room), field)
     return field.astype(np.float32), c, y, []
 
