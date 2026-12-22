@@ -276,10 +276,14 @@ func _flume_rows_on_disk() -> void:
 		homes[String(home["id"])] = sites.get(String(home["site"]), Vector2.INF)
 	var cables: Array = park.get("cable_rows", [])
 	var want := int(LockRows.row("park_flume")["gate"]["packs"])
-	_t.eq("park_flume carries one cable per pack its gate asks for", cables.size(), want)
-	var pips: Array = cables.map(func(c): return int(c["pip"]))
-	pips.sort()
-	_t.eq("park_flume cable pips run 1 to N", pips, range(1, want + 1))
+	if cables.is_empty():
+		# Slice 6 / F016: park_flume omits decorative floor cables (park_schema.gd permits empty cable_rows).
+		_t.eq("park_flume omits decorative floor cables (F016)", cables.size(), 0)
+	else:
+		_t.eq("park_flume carries one cable per pack its gate asks for", cables.size(), want)
+		var pips: Array = cables.map(func(c): return int(c["pip"]))
+		pips.sort()
+		_t.eq("park_flume cable pips run 1 to N", pips, range(1, want + 1))
 	for cable in cables:
 		var id := String(cable["id"])
 		_t.check("flume %s runs to a home row" % id, homes.has(String(cable["to"])), String(cable["to"]))
@@ -329,7 +333,7 @@ func _flume_rows_on_disk() -> void:
 
 	var map := ParkMap.new(path)
 	_t.check("ParkMap loads park_flume.json cleanly", map.ok and map.errors.is_empty(), ParkSchema.describe(map.errors))
-	_t.eq("ParkMap carries the Flume's cable rows", map.park.get("cable_rows", []).size(), want)
+	_t.eq("ParkMap carries the Flume's cable rows (intentionally empty, F016)", map.park.get("cable_rows", []).size(), 0)
 	_t.eq("ParkMap carries the Flume's district rows", map.park.get("district_rows", []).size(), 3)
 
 
@@ -372,13 +376,19 @@ func _flume_cable_on_ground() -> void:
 			"%.2f m" % worst_sink)
 	ctx.flow.gate.lit = 1
 	cable.refresh()
-	var first: Dictionary = cable.cables()[0]
-	_t.check("the Flume's one pip lit: its cable is dead", bool(first["dead"]))
-	_t.eq("the dead Flume cable is marked severed", String(markers.visited_state("cable:" + String(first["id"])).get("mark", "")), "severed")
-	ctx.flow.gate.lit = 0
-	ctx.events.stage_entered.emit(2, true)
-	await process_frame
-	_t.check("retry: the Flume's cable is alive again", cable.cables().size() == rows.size() and not bool(cable.cables()[0]["dead"]))
+	if not list.is_empty():
+		var first: Dictionary = cable.cables()[0]
+		_t.check("the Flume's one pip lit: its cable is dead", bool(first["dead"]))
+		_t.eq("the dead Flume cable is marked severed", String(markers.visited_state("cable:" + String(first["id"])).get("mark", "")), "severed")
+		ctx.flow.gate.lit = 0
+		ctx.events.stage_entered.emit(2, true)
+		await process_frame
+		_t.check("retry: the Flume's cable is alive again", cable.cables().size() == rows.size() and not bool(cable.cables()[0]["dead"]))
+	else:
+		ctx.flow.gate.lit = 0
+		ctx.events.stage_entered.emit(2, true)
+		await process_frame
+		_t.eq("retry: the Flume stays cable-free (F016)", cable.cables().size(), 0)
 	cable.free()
 	markers.free()
 	ctx.events.queue_free()

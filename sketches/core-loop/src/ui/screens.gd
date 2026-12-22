@@ -50,6 +50,7 @@ const CLICK_GUARD := 0.5
 const CARD_GAP := 24.0
 const CARD_GAP_TIGHT := 12.0
 const CARD_MAX := 420.0
+const ClassRow := preload("res://src/ui/class_row.gd")
 const SIDE := 60.0
 const LEVEL_TRIES := 6
 const ACTION_GAP := UiTokens.GAP_M
@@ -112,7 +113,7 @@ var _latch_glyph := ""
 var _results: HBoxContainer
 var _stats: HBoxContainer
 var _recap: PanelContainer
-var _choices: Control
+var _choices: ClassRow
 var _comic_row: HBoxContainer
 var _actions: HFlowContainer
 var _refusal: Label
@@ -229,7 +230,7 @@ func setup(game_ref) -> void:
 	_results.add_child(_recap)
 	_comic_row = _row(TIP_GAP)
 	_content.add_child(_comic_row)
-	_choices = Control.new()
+	_choices = ClassRow.new()
 	_choices.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_choices.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(_choices)
@@ -711,8 +712,9 @@ func _on_flow_changed(state: String) -> void:
 			while _deal_card():
 				pass
 			var previous: Control
+			_choices.rest()
 			for card in _deck:
-				_choices.add_child(card)
+				_choices.seat(card)
 				card.bind_profile(game.ctx.profile, game.tuning != null and game.tuning.sitting())
 				_lock_card(card)
 				if card.locked:
@@ -2402,6 +2404,7 @@ func _deal_card() -> bool:
 	if wanted != _deck_for:
 		_drop_deck()
 		_deck_for = wanted
+		_choices.configure(columns, width, _card_gap(columns))
 	if _deck.size() >= classes.size():
 		return false
 	var class_card := load(CLASS_CARD_PATH) as Script
@@ -2418,7 +2421,9 @@ func _deal_card() -> bool:
 		column = pilots.size() + seat % seats
 		row = int(seat >= seats)
 	_choices.custom_minimum_size = Vector2(columns * (width + gap) - gap, card_height)
+	card.column = column
 	card.size = card.custom_minimum_size
+	card.span(_choices.closed_width(), _choices.open_width())
 	card.position = Vector2(column * (width + gap), row * (height + CARD_GAP_TIGHT))
 	card.pressed.connect(_press.bind(card.key))
 	_deck.append(card)

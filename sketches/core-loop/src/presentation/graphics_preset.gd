@@ -1,5 +1,6 @@
 extends RefCounted
 
+const WorldGrade := preload("res://src/presentation/world_grade.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const HIGH := {"ssao": true, "glow": true, "shadow_distance": 180.0, "shadow_mode": 1,
@@ -268,10 +269,9 @@ static func _apply_world(world: Dictionary) -> void:
 	env.ambient_light_color = look.ambient
 	env.ambient_light_sky_contribution = 0.25
 	env.ambient_light_energy = look.energy
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	for key in WorldGrade.BASE:
+		env.set(key, WorldGrade.BASE[key])
 	env.tonemap_exposure = look.exposure
-	env.tonemap_agx_white = 16.29
-	env.tonemap_agx_contrast = 1.25
 	env.ssao_enabled = spec.ssao
 	env.ssao_radius = 0.45
 	env.ssao_intensity = 1.15
@@ -281,14 +281,11 @@ static func _apply_world(world: Dictionary) -> void:
 	env.ssao_light_affect = 0.05
 	env.ssao_ao_channel_affect = 0.0
 	RenderingServer.environment_set_ssao_quality(spec.ssao_quality, true, 0.5, 2.0, 50.0, 300.0)
-	env.adjustment_enabled = true
 	env.adjustment_saturation = look.saturation
 	env.sdfgi_enabled = false
 	env.ssil_enabled = false
 	env.ssr_enabled = false
 	env.glow_enabled = spec.glow
-	env.glow_intensity = 0.18
-	env.glow_hdr_threshold = 1.5
 	env.fog_enabled = true
 	env.fog_density = look.fog.density
 	env.fog_light_color = look.fog.color
@@ -337,6 +334,21 @@ static func _apply_fill(sun: DirectionalLight3D, look: Dictionary) -> void:
 		parent.add_child(fill)
 	fill.rotation_degrees = Vector3(look.fill_pitch, look.sun_rotation.y + 180.0, 0.0)
 	fill.light_energy = look.fill
+	# Keep the bounce on the persistent sun, out of stage teardown and
+	# automatically hidden with the key in lamp-only arenas.
+	var ground := sun.get_node_or_null("GroundBounce") as DirectionalLight3D
+	if ground == null:
+		ground = DirectionalLight3D.new()
+		ground.name = "GroundBounce"
+		ground.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		ground.light_color = Color("ffdfba")
+		ground.light_specular = 0.0
+		ground.light_volumetric_fog_energy = 0.0
+		ground.shadow_enabled = false
+		sun.add_child(ground)
+	var values := WorldLook.ground_light(look)
+	for key in values:
+		ground.set(key, values[key])
 
 
 static func _target_properties(world: Dictionary, object: Object, values: Dictionary) -> void:
