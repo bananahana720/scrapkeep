@@ -489,7 +489,7 @@ func _build(piece: Dictionary) -> Node:
 		return _ticket(piece)
 	match String(piece.kind):
 		"card":
-			return _card(piece.card, String(piece.get("slot", "left_top")), String(piece.get("accent", "")))
+			return _card(piece.card, String(piece.get("slot", "left_top")))
 		"stamp":
 			return _stamp(piece)
 		"caption":
@@ -613,37 +613,23 @@ func _ticket_tab(text: String, size: int, fill: Color, ink := INK) -> PanelConta
 	return tab
 
 
-func _card(card: Array, slot: String, accent := "") -> Control:
+# The same dark steel plate the boss wears at the top of the screen, larger, with its name on it.
+func _card(card: Array, slot: String) -> Control:
 	var s := _scale()
-	var panel := _panel(Palette.CHARCOAL.lerp(Palette.COPPER, 0.12), 3)
-	var rim := panel.get_theme_stylebox("panel") as StyleBoxFlat
-	rim.border_color = Palette.BRASS
+	var panel := _panel(Palette.STEEL_PLATE, 1)
+	var plate := panel.get_theme_stylebox("panel") as StyleBoxFlat
+	plate.border_color = Palette.STEEL_RIM
+	plate.set_border_width_all(1)
+	plate.set_corner_radius_all(4)
+	plate.shadow_offset = Vector2.ZERO
+	plate.shadow_size = 2
 	panel.name = "FlourishCard"
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", int(3 * s))
-	if accent != "":
-		var frame := HBoxContainer.new()
-		frame.add_theme_constant_override("separation", int(10 * s))
-		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var bar := ColorRect.new()
-		bar.color = _colour(accent)
-		bar.custom_minimum_size = Vector2(maxf(4.0, 6.0 * s), 0.0)
-		bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		frame.add_child(bar)
-		frame.add_child(column)
-		panel.add_child(frame)
-	else:
-		panel.add_child(column)
+	column.add_theme_constant_override("separation", int(2 * s))
+	panel.add_child(column)
 	column.add_child(_label(String(card[0]), int(40 * s), Palette.LEDGER_CREAM))
 	if card.size() > 1:
-		column.add_child(_label(String(card[1]).to_upper(), maxi(WordBudget.CAPTION_MIN_PX, int(16 * s)), Palette.AMBER))
-	for i in range(2, card.size() - 1, 2):
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", int(10 * s))
-		row.add_child(_label(String(card[i]), maxi(WordBudget.CAPTION_MIN_PX, int(21 * s)), Palette.SAND))
-		row.add_child(_label(String(card[i + 1]), maxi(WordBudget.CAPTION_MIN_PX, int(21 * s)), Palette.LEDGER_CREAM))
-		column.add_child(row)
+		column.add_child(_label(String(card[1]), maxi(WordBudget.CAPTION_MIN_PX, int(22 * s)), Palette.STEEL_QUIET))
 	_overlay.add_child(panel)
 	_seat(panel, _column_at(slot))
 	_pop(panel, 1.12, 0.0)

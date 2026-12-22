@@ -25,10 +25,10 @@ const INK := Palette.CHARCOAL
 const TEXT := Palette.LEDGER_CREAM
 const ACCENT := Palette.AMBER
 const LINE := Color("6f7776")
-const STEEL_EDGE := Color("596161")
-const STEEL_FILL := Color("1d2224")
+const STEEL_EDGE := Palette.STEEL_RIM
+const STEEL_FILL := Palette.STEEL_PLATE
 # Second rank words on steel.
-const STEEL_QUIET := Color("b3ac9c")
+const STEEL_QUIET := Palette.STEEL_QUIET
 const ALERT := Palette.HAZARD
 const COLORS := [INK, TEXT, ACCENT, LINE, ALERT]
 const THEME_PATH := "res://assets/ui/scrapkeep_theme.tres"

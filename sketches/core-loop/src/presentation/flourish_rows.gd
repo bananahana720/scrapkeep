@@ -121,10 +121,10 @@ const ROWS := {
 		]},
 	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [
@@ -154,10 +154,10 @@ const ROWS := {
 			"short": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}]},
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9, "colour": "ANCIENT"},
-			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "accent": "ANCIENT", "card": ["THE WAKING", "Buried excavator · Dig shift"]},
+			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["THE WAKING", "Buried excavator · Dig shift"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "accent": "ANCIENT", "card": ["THE WAKING", "Woken. Again."]},
+			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["THE WAKING", "Woken. Again."]},
 		]},
 	"waking_phase_2": {"priority": 3, "on": "phase", "boss": "waking", "phases": [2],
 		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}], "short": [{"kind": "glance", "anchor": "warden", "seconds": 0.6}]},
@@ -194,10 +194,10 @@ const ROWS := {
 		]},
 	"hand_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 3,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["MIND WARDEN", "Watches your habits"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["MIND WARDEN", "Watches your habits"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["MIND WARDEN", "Watches your habits"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["MIND WARDEN", "Watches your habits"]},
 		]},
 	"tally_freed": {"priority": 2, "pilot": "tally", "on": "rescue", "world_id": 3, "quests": ["isles", "tally"],
 		"full": [
