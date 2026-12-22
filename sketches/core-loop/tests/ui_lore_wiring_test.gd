@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: fixed-fps=60 (it counts physics frames until the hello, which follows the clock; on a busy computer the two drift apart)
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
