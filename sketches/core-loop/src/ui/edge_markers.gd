@@ -775,7 +775,10 @@ func _step_mast(delta: float) -> void:
 	if mast == null:
 		return
 	var at := _job_place()
-	if at.is_finite():
+	var place: Dictionary = mast.HANGS.get(String(game.ctx.stages.of(game.run.stage).get("map", "")), {}) if at.is_finite() else {}
+	if not place.is_empty():
+		mast.hang_from(place)
+	elif at.is_finite():
 		mast.stand_at(at, game.player.shown_position(), Callable(game.world.terrain, "height"))
 	else:
 		mast.leave()

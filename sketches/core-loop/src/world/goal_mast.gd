@@ -27,10 +27,18 @@ const SWAY_S := 3.1
 const LOOK_S := 0.15
 # A ray that ends this close to the lantern has reached it.
 const REACH_M := 5.0
+# High on a great building it has to be bigger to be read as a lamp.
+const HUNG_SCALE := 1.6
 const WORLD_MASK := 1
+# Parks with a building tall enough to hang the lamp from: where its arm is bolted on, and the
+# side it reaches out to. Every other park gets the mast.
+const HANGS := {
+	"park_pit": {"hangs": Vector3(0.0, 4.0, 249.0), "out": Vector3.FORWARD},
+}
 const LIGHT := Color("ff9a2e")
 
 var _at := Vector3.INF
+var _mast_parts: Array[Node3D] = []
 var _lantern: Node3D
 var _flare: MeshInstance3D
 var _glass: StandardMaterial3D
@@ -48,6 +56,22 @@ func _ready() -> void:
 	_build()
 
 
+# Hang the lamp from a building that already stands there: only the arm and the lantern show.
+func hang_from(place: Dictionary) -> void:
+	if visible and _at == place.hangs:
+		return
+	_at = place.hangs
+	visible = true
+	_seen = false
+	_look = 0.0
+	for part in _mast_parts:
+		part.visible = false
+	scale = Vector3.ONE * HUNG_SCALE
+	var out: Vector3 = place.out
+	rotation.y = atan2(-out.z, out.x)
+	global_position = _at - Vector3.UP * (TALL_M - 0.2) * HUNG_SCALE
+
+
 # Raise it beside this place. `ground` gives the height of the floor at x, z.
 func stand_at(at: Vector3, from: Vector3, ground: Callable) -> void:
 	if visible and _at.distance_to(at) < MOVED_M:
@@ -56,8 +80,10 @@ func stand_at(at: Vector3, from: Vector3, ground: Callable) -> void:
 	visible = true
 	_seen = false
 	_look = 0.0
-	var foot := beside(at, from, ground)
-	global_position = foot
+	for part in _mast_parts:
+		part.visible = true
+	scale = Vector3.ONE
+	global_position = beside(at, from, ground)
 	# The arm stands across the way there, so that whoever comes sees the lamp hang from it.
 	var to := at - from
 	rotation.y = atan2(-to.z, to.x) + PI * 0.5
@@ -127,8 +153,10 @@ func _process(delta: float) -> void:
 func _build() -> void:
 	var steel := PropMeshes.weathered_material(Color("2b3335"), 0.6, 0.3)
 	var enamel := PropMeshes.weathered_material(Palette.LEDGER_CREAM, 0.6, 0.0)
-	add_child(_part("Mast", _mast(), steel))
-	add_child(_part("Bands", _bands(), enamel))
+	_mast_parts = [_part("Mast", _mast(), steel), _part("Bands", _bands(), enamel)]
+	for part in _mast_parts:
+		add_child(part)
+	add_child(_part("Arm", _arm(), steel))
 	_lantern = Node3D.new()
 	_lantern.name = "Lantern"
 	_lantern.position = Vector3(ARM_M, TALL_M - 1.0, 0.0)
@@ -172,15 +200,19 @@ static func _mast() -> ArrayMesh:
 	return _made("mast", func(st: SurfaceTool):
 		PropMeshes.bevel_box(st, Vector3(0.0, 0.25, 0.0), Vector3(2.0, 0.9, 2.0), 0.08)
 		PropMeshes.bevel_cyl(st, Vector3(0.0, TALL_M * 0.5, 0.0), 0.3, 0.19, TALL_M, 10)
+		for i in 16:
+			PropMeshes.bevel_box(st, Vector3(0.0, 3.0 + i * 1.3, 0.0), Vector3(0.1, 0.1, 1.1), 0.02))
+
+
+static func _arm() -> ArrayMesh:
+	return _made("arm", func(st: SurfaceTool):
 		var arm := Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(ARM_M * 0.5, TALL_M - 0.2, 0.0))
 		PropMeshes.bevel_cyl(st, Vector3.ZERO, 0.13, 0.13, ARM_M + 0.5, 8, 0.03, 0.5, arm)
 		var stay_from := Vector3(0.0, TALL_M - 2.8, 0.0)
 		var stay_to := Vector3(ARM_M * 0.72, TALL_M - 0.3, 0.0)
 		var lean := (stay_to - stay_from).normalized()
 		var stay := Transform3D(Basis(lean.cross(Vector3.BACK), lean, Vector3.BACK), (stay_from + stay_to) * 0.5)
-		PropMeshes.bevel_cyl(st, Vector3.ZERO, 0.08, 0.08, stay_from.distance_to(stay_to), 6, 0.02, 0.5, stay)
-		for i in 16:
-			PropMeshes.bevel_box(st, Vector3(0.0, 3.0 + i * 1.3, 0.0), Vector3(0.1, 0.1, 1.1), 0.02))
+		PropMeshes.bevel_cyl(st, Vector3.ZERO, 0.08, 0.08, stay_from.distance_to(stay_to), 6, 0.02, 0.5, stay))
 
 
 # Three cream bands, so that the mast is told from every other post by day and in grey.

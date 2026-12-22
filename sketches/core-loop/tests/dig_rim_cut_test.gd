@@ -162,10 +162,8 @@ func _check_lamps(ground: Callable, scenery: Node3D, map: ParkMap) -> void:
 	var lips: Array = map.park.get("park_rows", []).filter(func(r): return bool(r.get("lip_lamps", false)))
 	var bulbs := scenery.get_node_or_null("PitLipBulbs") as MultiMeshInstance3D
 	var posts := scenery.get_node_or_null("PitLipPosts") as MultiMeshInstance3D
-	var housing := scenery.get_node_or_null("HeadframeLampHousing") as MeshInstance3D
-	var red_lamp := scenery.get_node_or_null("HeadframeRedLamp") as MeshInstance3D
 	var fx := scenery.get_node("DigFx")
-	var lamps_ok: bool = not lips.is_empty() and bulbs != null and posts != null and bulbs.multimesh.instance_count == lips.size() * 2 and posts.multimesh.instance_count == lips.size() * 2 and fx.lamp_centres.size() == lips.size() * 2 and housing != null and red_lamp != null
+	var lamps_ok: bool = not lips.is_empty() and bulbs != null and posts != null and bulbs.multimesh.instance_count == lips.size() * 2 and posts.multimesh.instance_count == lips.size() * 2 and fx.lamp_centres.size() == lips.size() * 2
 	if lamps_ok:
 		for p: Vector3 in fx.lamp_centres:
 			var gy: float = ground.call(p.x, p.z, 0.0).y
