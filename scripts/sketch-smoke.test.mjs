@@ -2075,3 +2075,13 @@ console.log(stem + ": PASS (1 checks)");
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a pass that checked nothing is a failure, unless it says what it skipped", () => {
+  const run = (output) => smoke.judge({ test: "res://tests/x_test.gd", status: 0, output });
+  const empty = run("x_test: PASS (0 checks)\n");
+  assert.equal(empty.ok, false);
+  assert.equal(empty.reason, smoke.NOTHING_CHECKED);
+  assert.equal(run("SKIP control x: no Oggs here\nx_test: PASS (0 checks)\n").ok, true);
+  assert.equal(run("x_test: PASS (0 checks, 1 xfail)\n").ok, true);
+  assert.equal(run("x_test: PASS (10 checks)\n").ok, true);
+});

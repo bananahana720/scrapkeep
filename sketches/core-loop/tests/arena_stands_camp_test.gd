@@ -5,7 +5,8 @@ extends SceneTree
 #     bowl's bearings), the recipe's STANDS (tools/blender/bosses/arena_bowl_yard.py) and the dress's agree row for row,
 #     each stand draws geometry in its sector and seats crew, all of it behind the rim wall, and the yard GLB keeps inside
 #     its scenery exception (triangles and draws) with the stands in one three-slot part;
-#   - the camp's shift board stands where camp_layout.gd says, which agrees with tools/blender/camp/layout.py row for row;
+#   - the camp's shift board stands where camp_layout.gd says, and the old plaza's rows (camp_fair_layout.gd, kept off
+#     the map) agree with tools/blender/camp/layout.py;
 #   - a pilot's camp quip hands the call-in's voice length to the caller plate, so its talking bars run as long as the
 #     voice does (a silent call leaves them still);
 #   - a rescue cage shows the keeper's scarf only once it is freed, on its front right post, with no collider and no
@@ -17,6 +18,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Dress := preload("res://src/presentation/arena_bowl_dress.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
+const FairLayout := preload("res://src/world/camp_fair_layout.gd")
 const Site := preload("res://src/world/rescue_site.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -117,7 +119,7 @@ func _yard_budget() -> void:
 	scene.free()
 
 
-# layout.py's DRESSING and camp_layout.gd's agree: the same pieces the same number of times (a run written as a
+# layout.py's DRESSING and camp_fair_layout.gd's agree: the same pieces the same number of times (a run written as a
 # comprehension counts once per bearing), and every row the recipe writes out in numbers is the same row in both.
 func _camp_rows() -> void:
 	var source := FileAccess.get_file_as_string(CAMP_RECIPE)
@@ -139,9 +141,9 @@ func _camp_rows() -> void:
 		if m != null:
 			literals += 1
 			var want := [m.get_string(1), m.get_string(2).to_float(), m.get_string(3).to_float(), m.get_string(4).to_float()]
-			t.check("camp_layout.gd has layout.py's row %s" % str(want), _has_row(want))
+			t.check("camp_fair_layout.gd has layout.py's row %s" % str(want), _has_row(want))
 	var gd_count := {}
-	for r: Array in Layout.DRESSING:
+	for r: Array in FairLayout.DRESSING:
 		gd_count[r[0]] = int(gd_count.get(r[0], 0)) + 1
 	t.check("layout.py writes its rows out", literals >= 10, "%d rows in numbers" % literals)
 	t.check("both list the same pieces as often", py_count.recursive_equal(gd_count, 1), "%s vs %s" % [py_count, gd_count])
@@ -149,7 +151,7 @@ func _camp_rows() -> void:
 
 
 func _has_row(want: Array) -> bool:
-	for r: Array in Layout.DRESSING:
+	for r: Array in FairLayout.DRESSING:
 		if r[0] == want[0] and is_equal_approx(r[1], want[1]) and is_equal_approx(r[2], want[2]) and is_equal_approx(r[3], want[3]):
 			return true
 	return false
@@ -166,8 +168,7 @@ func _camp() -> void:
 	var board: Node3D = hub.piece("camp_shift_board")
 	t.check("the shift board is placed", board != null)
 	if board != null:
-		var at := Layout.at(194.0, 21.0)
-		t.check("the shift board stands at its layout row", Vector2(board.position.x, board.position.z).distance_to(Vector2(at.x, at.z)) < 0.01,
+		t.check("the shift board stands at its layout row", Vector2(board.position.x, board.position.z).distance_to(Layout.spot("board")) < 0.01,
 			str(board.position))
 		t.check("the shift board is solid, like the benches", not board.find_children("*", "CollisionShape3D", true, false).is_empty())
 		var grouped := ([board] + board.find_children("*", "", true, false)).filter(func(n: Node): return not n.get_groups().is_empty())

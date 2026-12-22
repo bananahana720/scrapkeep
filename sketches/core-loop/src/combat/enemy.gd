@@ -1652,7 +1652,7 @@ func _move_distant(delta: float, horizontal: Vector3) -> void:
 	var next_velocity := Vector3(horizontal.x, velocity.y, horizontal.z)
 	pos.x += next_velocity.x * delta
 	pos.z += next_velocity.z * delta
-	var floor_y: float = terrain.height(pos.x, pos.z) + half_height if terrain != null else pos.y
+	var floor_y: float = _ground_below(pos) + half_height if terrain != null else pos.y
 	if next_velocity.y > 0.0 or pos.y > floor_y + 0.05:
 		next_velocity.y -= GRAVITY * delta
 		pos.y += next_velocity.y * delta
@@ -1765,6 +1765,11 @@ var _rescue_ground := -INF
 var _rescue_terrain_id := 0
 
 
+# In a closed tube the ground is the tube's own wall, not the rock over it.
+func _ground_below(point: Vector3) -> float:
+	return terrain.ground_below(point) if terrain.has_method("ground_below") else terrain.height(point.x, point.z)
+
+
 func _rescue() -> void:
 	if terrain == null:
 		return
@@ -1773,7 +1778,7 @@ func _rescue() -> void:
 	if is_on_floor() and terrain_id == _rescue_terrain_id and cell == _rescue_cell \
 			and global_position.y >= _rescue_ground - FLOOR_RESCUE * 0.5:
 		return
-	var ground: float = terrain.height(global_position.x, global_position.z)
+	var ground: float = _ground_below(global_position)
 	_rescue_terrain_id = terrain_id
 	_rescue_cell = cell
 	_rescue_ground = ground

@@ -1,6 +1,88 @@
 {
  "assets": [
   {
+   "id": "far_camp_collar_0",
+   "path": "res://assets/far/camp/collar_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_camp_collar_1",
+   "path": "res://assets/far/camp/collar_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_camp_collar_2",
+   "path": "res://assets/far/camp/collar_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_camp_collar_3",
+   "path": "res://assets/far/camp/collar_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_camp_collar_4",
+   "path": "res://assets/far/camp/collar_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_camp_own_0.webp",
+   "path": "res://assets/far/camp/own_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_camp_own_1.webp",
+   "path": "res://assets/far/camp/own_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
    "id": "far_high_near_0",
    "path": "res://assets/far/high/near_0.glb",
    "class": "landform",
@@ -288,6 +370,100 @@
    "provenance": {
     "source": "Original ground worn by water and rockfall in tools/far_land.py",
     "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_high_wide_7",
+   "path": "res://assets/far/high/wide_7.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_0",
+   "path": "res://assets/far/hole/collar_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_1",
+   "path": "res://assets/far/hole/collar_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_2",
+   "path": "res://assets/far/hole/collar_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_3",
+   "path": "res://assets/far/hole/collar_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_4",
+   "path": "res://assets/far/hole/collar_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_own_0.webp",
+   "path": "res://assets/far/hole/own_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_hole_own_1.webp",
+   "path": "res://assets/far/hole/own_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
    }
   },
   {
@@ -1015,6 +1191,382 @@
    }
   },
   {
+   "id": "far_pillars_blade.webp",
+   "path": "res://assets/far/pillars/blade.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_blade_0",
+   "path": "res://assets/far/pillars/blade_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_blade_1",
+   "path": "res://assets/far/pillars/blade_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_blade_2",
+   "path": "res://assets/far/pillars/blade_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_needle.webp",
+   "path": "res://assets/far/pillars/needle.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_needle_0",
+   "path": "res://assets/far/pillars/needle_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_needle_1",
+   "path": "res://assets/far/pillars/needle_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_needle_2",
+   "path": "res://assets/far/pillars/needle_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_steps.webp",
+   "path": "res://assets/far/pillars/steps.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_steps_0",
+   "path": "res://assets/far/pillars/steps_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_steps_1",
+   "path": "res://assets/far/pillars/steps_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_steps_2",
+   "path": "res://assets/far/pillars/steps_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_stub.webp",
+   "path": "res://assets/far/pillars/stub.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_stub_0",
+   "path": "res://assets/far/pillars/stub_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_stub_1",
+   "path": "res://assets/far/pillars/stub_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_stub_2",
+   "path": "res://assets/far/pillars/stub_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_table.webp",
+   "path": "res://assets/far/pillars/table.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_table_0",
+   "path": "res://assets/far/pillars/table_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_table_1",
+   "path": "res://assets/far/pillars/table_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_table_2",
+   "path": "res://assets/far/pillars/table_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_tower.webp",
+   "path": "res://assets/far/pillars/tower.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_tower_0",
+   "path": "res://assets/far/pillars/tower_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_tower_1",
+   "path": "res://assets/far/pillars/tower_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_tower_2",
+   "path": "res://assets/far/pillars/tower_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_twins.webp",
+   "path": "res://assets/far/pillars/twins.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_twins_0",
+   "path": "res://assets/far/pillars/twins_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_twins_1",
+   "path": "res://assets/far/pillars/twins_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_twins_2",
+   "path": "res://assets/far/pillars/twins_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_wall.webp",
+   "path": "res://assets/far/pillars/wall.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_wall_0",
+   "path": "res://assets/far/pillars/wall_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_wall_1",
+   "path": "res://assets/far/pillars/wall_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_wall_2",
+   "path": "res://assets/far/pillars/wall_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
    "id": "far_plateau_near_0",
    "path": "res://assets/far/plateau/near_0.glb",
    "class": "landform",
@@ -1508,6 +2060,61 @@
    }
   },
   {
+   "id": "far_sky_evening_fine_0.webp",
+   "path": "res://assets/far/sky/evening_fine_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
+   "id": "far_sky_evening_fine_1.webp",
+   "path": "res://assets/far/sky/evening_fine_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
+   "id": "far_sky_evening_fine_2.webp",
+   "path": "res://assets/far/sky/evening_fine_2.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
+   "id": "far_sky_evening_fine_3.webp",
+   "path": "res://assets/far/sky/evening_fine_3.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
+   "id": "far_sky_evening_light.hdr",
+   "path": "res://assets/far/sky/evening_light.hdr",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
    "id": "far_sky_golden_fine_0.webp",
    "path": "res://assets/far/sky/golden_fine_0.webp",
    "class": "texture",
@@ -1685,6 +2292,18 @@
     "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_towers_0",
+   "path": "res://assets/far/towers_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original dead clock towers of cut stone made in tools/far_tower.py",
+    "recipe": "python tools/far_tower.py."
    }
   }
  ]

@@ -287,29 +287,38 @@ func _test_camp_crew_and_pet(t: T) -> void:
 	var rivet: Node3D = hub.crew_figure("runner_gunner")
 	t.check("camp_hub: Rivet crew figure stands in camp", rivet != null and rivet.visible)
 	if rivet != null:
-		var pod := rivet.get_node("Pod") as Node3D
-		hub._process(0.35)
-		var breath_scale := pod.scale
-		t.check("camp_hub: crew exhibits gentle idle breathing", not breath_scale.is_equal_approx(Vector3.ONE * CampHub.CREW_SCALE), str(breath_scale))
+		var sitter = rivet.get_meta("sitter")
+		var skeleton: Skeleton3D = sitter.get_skeleton()
+		var pose := func() -> Array:
+			skeleton.reset_bone_poses()
+			sitter.step_now()
+			return [skeleton.get_bone_pose_rotation(skeleton.find_bone("spine_02")), skeleton.get_bone_pose_rotation(skeleton.find_bone("head"))]
+		var before: Array = pose.call()
+		hub._process(0.7)
+		var after: Array = pose.call()
+		t.check("camp_hub: crew exhibits gentle idle breathing", (before[0] as Quaternion).angle_to(after[0]) > 0.002, str((before[0] as Quaternion).angle_to(after[0])))
 
-		var yaw_before := rivet.rotation.y
-		var side_at := rivet.global_position + Vector3(6.8, 1.2, 0.0)
+		var side_at: Vector3 = rivet.global_transform * Vector3(6.8, 1.2, -1.0)
 		game.player.reset_to(side_at)
 		game.player.body().global_position = side_at
-		for _s in 6:
+		for _s in 20:
 			hub._process(0.1)
-		t.check("camp_hub: crew turns to track nearby ball", absf(angle_difference(yaw_before, rivet.rotation.y)) > 0.05)
+		t.check("camp_hub: crew turns to track nearby ball", (after[1] as Quaternion).angle_to(pose.call()[1]) > 0.2)
 
 		var reacts_before: int = hub.crew_reactions
 		var hit_count: int = hub.notify_purchase(rivet.global_position + Vector3(2.0, 0.0, 0.0))
+		var slumped: Array = pose.call()
+		hub._process(0.3)
+		var upright: Array = pose.call()
 		t.check("camp_hub: nearby purchase perks up crew", hit_count >= 1 and hub.crew_reactions > reacts_before)
+		t.check("camp_hub: a crew member who perks up can be seen to move", (slumped[1] as Quaternion).angle_to(upright[1]) > 0.08, str((slumped[1] as Quaternion).angle_to(upright[1])))
+		hub._process(2.0)
 
 		MotionPrefs.reduced_motion = true
-		var hop_tw = hub._crew_hop_tweens.get("runner_gunner")
-		if hop_tw is Tween and (hop_tw as Tween).is_valid():
-			(hop_tw as Tween).kill()
 		hub._process(0.2)
-		t.check("camp_hub: reduced_motion restores neutral crew breathing scale", pod.scale.is_equal_approx(Vector3.ONE * CampHub.CREW_SCALE))
+		var still: Array = pose.call()
+		hub._process(0.7)
+		t.check("camp_hub: reduced motion looks ahead again and swings no arm", (still[1] as Quaternion).angle_to(pose.call()[1]) < 0.03)
 		MotionPrefs.reduced_motion = false
 
 	game.queue_free()

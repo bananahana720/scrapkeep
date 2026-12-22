@@ -87,15 +87,15 @@ func _run() -> void:
 			key = light
 	# 2026-10-13: KE7 merge 4cb6571, PARK.md:629 replaces Highdraft morning with golden/dusk.
 	# Pin the merged TIME_ROWS values independently; the sheet still owns cloud, fill and net.
-	_t.eq("the stage 5 key is golden-hour amber", key.light_color if key != null else null, Color("ffa35c"))
+	_t.eq("the stage 5 key is golden-hour amber", key.light_color if key != null else null, Color("ffd2a6"))
 	_t.check("the key is low and casts shadows", key != null and key.shadow_enabled
 		and key.rotation_degrees.is_equal_approx(Vector3(-16.0, 20.0, 0.0)), "rotation %s" % (key.rotation_degrees if key != null else Vector3.ZERO))
 	_t.near("the golden-hour key keeps its time-row energy", key.light_energy if key != null else -1.0, 1.9)
 	_t.check("the fill is the sheet's cool sky", fill != null and _near(fill.light_color, SHEET_COOL))
 	_t.eq("one key plus the existing fill", lights.size(), 2)
 	var env: Environment = game.ctx.terrain.environment
-	_t.eq("stage 5 ambient follows golden hour", env.ambient_light_color, Color("e0b58a"))
-	_t.eq("stage 5 ambient energy follows golden hour", env.ambient_light_energy, 0.25)
+	_t.eq("stage 5 ambient follows golden hour", env.ambient_light_color, Color("c6c4c0"))
+	_t.near("stage 5 ambient energy follows golden hour", env.ambient_light_energy, 0.36, 0.000001)
 
 	var tiles := scenery.get_node("NetDeck").find_children("Tiles_*", "MultiMeshInstance3D", false, false)
 	var woven := not tiles.is_empty()

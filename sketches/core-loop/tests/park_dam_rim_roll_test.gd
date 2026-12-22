@@ -19,6 +19,8 @@ extends SceneTree
 # Every wall's crest stands at least RISE_MIN_M over its foot along its length (read from the ground, no play). The
 # 25 Oct fin-foot spot (98, 103, 137) is park_dam_fin_foot_probe_test's, which stays green. Each spot costs a far
 # teleport (the cloud's 4 vCPU box runs this scene several times slower than real time), so the shots are short and few.
+# PLANT --plant-walls-in -> [south-west: the ball reaches the west face (control)], every wall 4 m nearer than its foot says
+# PLANT --plant-walls-out -> [every wall's crest stands at least 25 m over its foot], every wall 4 m further out
 
 const Game := preload("res://src/game.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
@@ -27,7 +29,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The walls' feet and crests (the face rises 0.3 x 32 m from the foot), from the rows in park_dam.json.
-const FOOT := {"east": 255.0, "west": -230.0, "north": -480.0, "south": 765.0}
+const FOOT := {"east": 255.0, "west": -230.0, "north": -480.0, "south": 715.0}
 # North of z 150 the west wall stands nearer (canyon_wall_west), with two blind cuts let into it (slot_cut_north and
 # slot_cut_south): each span is [from z, to z, foot x], and FOOT.west holds south of them all. A cut's back wall is one
 # 2 m cell wide, so its foot is the last grid column on the cut's floor.
@@ -44,16 +46,21 @@ const ESCAPE_S := 1.5
 const LEAVE_M := 8.0
 const LAUNCH_MPS := 45.0
 const SETTLE_S := 4.5
-# A ball resting at the foot's crease stands off the foot line by up to its radius and half a 2 m ground cell (the
-# face starts mid cell).
-const FACE_SLACK_M := Tuning.RADIUS + 1.0
+# The bake fills the one cell where two walls meet (park_bake.gd close_slits), so a wall's foot is the
+# lower of the ground at the foot line and a cell inside it, and a ball pressed into the corner stands off each foot
+# line by up to its radius and that cell.
+const CELL_M := 2.0
+const FACE_SLACK_M := Tuning.RADIUS + CELL_M
 const SNAP_M := 8.0
 const FLOOR_SLACK_M := 3.0
 # The play rect stands within this of every foot, so a rescue lands at the wall and no ground runs on past it (the south
 # edge stood at z 700, 65 m short of the foot, until the w20 line-rider fix).
 const RECT_GAP_M := 10.0
 
+const PLANT_M := 4.0
+
 var t := T.new("park_dam_rim_roll_test")
+var feet := FOOT.duplicate()
 var game
 var source := Intent.Scripted.new()
 
@@ -63,6 +70,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var shift := PLANT_M * (int(T.plant_active("--plant-walls-in")) - int(T.plant_active("--plant-walls-out")))
+	for side: String in feet:
+		feet[side] += shift * signf(feet[side])
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -94,7 +104,9 @@ func _run() -> void:
 					continue
 				foot.x = _west_foot(s)
 				crest.x = foot.x - RISE_M
-			var rise: float = terrain.height(crest.x, crest.y) - terrain.height(foot.x, foot.y)
+			var out := _outward(side)
+			var floor_at := foot - Vector2(out.x, out.z) * CELL_M
+			var rise: float = terrain.height(crest.x, crest.y) - minf(terrain.height(foot.x, foot.y), terrain.height(floor_at.x, floor_at.y))
 			if rise < low:
 				low = rise
 				low_at = "%s %d" % [side, s]
@@ -256,7 +268,7 @@ func _west_foot(z: float) -> float:
 	for span: Array in WEST_SPANS:
 		if z >= span[0] and z <= span[1]:
 			return span[2]
-	return FOOT["west"]
+	return feet["west"]
 
 
 # A point `inset` metres inside the feet of `sides` (negative: past the foot, toward the edge), `s` along the first side.
@@ -265,7 +277,7 @@ func _point(sides: Array, s: float, inset: float) -> Vector2:
 	for side: String in ["east", "west", "north", "south"]:
 		if not sides.has(side):
 			continue
-		var foot: float = FOOT[side] - signf(FOOT[side]) * inset
+		var foot: float = feet[side] - signf(feet[side]) * inset
 		if side == "east" or side == "west":
 			p.x = foot
 		else:
@@ -295,7 +307,7 @@ func _past(sides: Array, at: Vector3, slack: float) -> bool:
 
 
 func _beyond(side: String, at: Vector3) -> float:
-	var foot: float = FOOT[side]
+	var foot: float = feet[side]
 	var c := at.x if side == "east" or side == "west" else at.z
 	return (c - foot) * signf(foot)
 

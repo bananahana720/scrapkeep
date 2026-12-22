@@ -505,9 +505,18 @@ func redraw_count() -> int:
 
 
 func drawn_shape(style: Dictionary) -> String:
-	if player.kit.hooked:
+	# The forged ring on the wall already says the hook will take there.
+	if player.kit.hooked or (style["shape"] == "ring" and Harpoon.marks_surface(reading())):
 		return "dot"
 	return style["shape"]
+
+
+# A swinging anchor is drawn between two physics steps. Keep the lock on the picture of it.
+func _drawn_point(aim: Dictionary) -> Vector3:
+	var body = aim.get("body")
+	if not is_instance_valid(body) or not body.is_in_group(Augments.WORLD_ANCHOR_GROUP):
+		return aim["point"]
+	return aim["point"] + body.get_global_transform_interpolated().origin - body.global_position
 
 
 func _draw() -> void:
@@ -532,7 +541,8 @@ func _draw() -> void:
 		_cover = cover(centre)
 	var color: Color = style["color"]
 	var ink := _back(UiDraw.OUTLINE)
-	if player.kit.on(Augments.GRAPPLE):
+	# A ring round the crosshair only while the launcher refills; a ready one needs none.
+	if player.kit.on(Augments.GRAPPLE) and snappedf(harpoon_fill, 0.04) < 1.0:
 		var ready := EventKinds.line_color("locked")
 		draw_arc(centre, HARPOON_RING, 0.0, TAU, 24, ink, HARPOON_WIDTH + 2.4, false)
 		draw_arc(centre, HARPOON_RING, 0.0, TAU, 24, _back(Color(ready, 0.28)), HARPOON_WIDTH, false)
@@ -586,16 +596,18 @@ func _draw() -> void:
 			draw_arc(centre, RING, 0.0, TAU, 20, _thin(color), 2.5, false)
 		"brackets":
 			var at := centre
-			if camera != null and not camera.is_position_behind(aim["point"]):
-				at = camera.unproject_position(aim["point"])
+			var point := _drawn_point(aim)
+			if camera != null and not camera.is_position_behind(point):
+				at = camera.unproject_position(point)
 			draw_line(centre, at, ink, 3.4)
 			draw_line(centre, at, Color(color, 0.72), 1.6)
 			draw_circle(centre, 3.6, ink)
 			draw_circle(centre, 2.0, color)
 		"diamond":
 			var at := centre
-			if camera != null and not camera.is_position_behind(aim["point"]):
-				at = camera.unproject_position(aim["point"])
+			var point := _drawn_point(aim)
+			if camera != null and not camera.is_position_behind(point):
+				at = camera.unproject_position(point)
 			draw_line(centre, at, ink, 3.4)
 			draw_line(centre, at, Color(color, 0.72), 1.6)
 			draw_circle(centre, 3.6, ink)
@@ -654,7 +666,28 @@ func _draw_carrier_signifier(centre: Vector2, style: Dictionary, ink: Color, col
 			draw_line(centre + Vector2(-d, -d), centre + Vector2(d, d), c, 2.2)
 			draw_line(centre + Vector2(-d, d), centre + Vector2(d, -d), c, 2.2)
 			var sz := maxi(UiTokens.CAPTION, WordBudget.CAPTION_MIN_PX)
-			UiDraw.text(self, centre.x - UiDraw.width("GUARDED", sz) * 0.5, centre.y + RING + 18.0, "GUARDED", sz, c)
+			var wide := UiDraw.width("GUARDED", sz)
+			var mid := word_mid(centre, sz, wide, _ball_on_screen())
+			if is_finite(mid):
+				UiDraw.text(self, centre.x - wide * 0.5, mid, "GUARDED", sz, c)
+
+
+# The height a word sits at: under the ring, over it if the ball is under, else nowhere.
+# The cross already says guarded, so the word is the part that gives way.
+static func word_mid(centre: Vector2, high: float, wide: float, ball: Rect2) -> float:
+	for mid: float in [centre.y + RING + 18.0, centre.y - RING - 18.0]:
+		if not Rect2(centre.x - wide * 0.5, mid - high * 0.5, wide, high).intersects(ball):
+			return mid
+	return INF
+
+
+func _ball_on_screen() -> Rect2:
+	if player == null or camera == null or camera.is_position_behind(player.shown_position()):
+		return Rect2()
+	var at: Vector3 = player.shown_position()
+	var centre := camera.unproject_position(at)
+	var half := centre.distance_to(camera.unproject_position(at + camera.global_basis.x * Tuning.RADIUS))
+	return Rect2(centre - Vector2(half, half), Vector2(half, half) * 2.0)
 
 
 func _draw_hit_tick(centre: Vector2) -> void:
