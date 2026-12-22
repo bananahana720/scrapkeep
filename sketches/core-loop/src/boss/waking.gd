@@ -344,7 +344,7 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 		"reverse":
 			_clear_strips()
 			_sound("grown_rattle", at + floors.work_at(), 0.75)
-	if phase == 3 and floors.age >= 3.0 and floors.reversing <= 0.0:
+	if phase == 3 and floors.age >= WakingFloors.BROOM_START and floors.reversing <= 0.0:
 		var along := Vector3(sin(floors.broom), 0, cos(floors.broom))
 		var turn := floori(floors.broom / TAU)
 		if turn != _swing_pass:

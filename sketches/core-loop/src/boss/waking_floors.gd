@@ -21,7 +21,8 @@ const BROOM_RATE := 14.0 / RING
 const BROOM_IN := 5.0
 const BROOM_OUT := 27.0
 const BROOM_HALF := 1.65
-const BROOM_START := 3.0
+# Its first strip is marked BROOM_LEAD earlier: after the floor has opened, not while it does.
+const BROOM_START := 3.25
 # The floor ahead of the arm is marked one leaf's width at a time, this long before it comes.
 const BROOM_LEAD := 1.2
 const BITE_INTERVAL := 6.0
