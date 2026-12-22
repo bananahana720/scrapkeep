@@ -41,6 +41,22 @@ func _run() -> void:
 	_t.check("the same cards are offered", game.player.tree.pending() and _offers(game) == cards, "%s, were %s" % [_offers(game), cards])
 	_t.eq("the same start picks are offered", game.run.start_pick_options(), picks)
 
+	# Leaving in an orderly way writes at once: by closing the window, by the pause menu, by going to the title.
+	for way in ["window", "pause", "title"]:
+		game.run.add_cogs(10)
+		var cogs: int = game.run.cogs
+		match way:
+			"window":
+				game.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+			"pause":
+				game.pause_menu.open()
+				paused = false
+			"title":
+				game.flow.show_title()
+		_t.check("Continue after leaving by the %s" % way, await _c.again())
+		game = _c.game
+		_t.eq("the last cogs were written by the %s" % way, game.run.cogs, cogs)
+
 	# In the air, badly hurt.
 	game.player.reset_to(entrance + Vector3.UP * 60.0, Vector3(20.0, 5.0, 0.0))
 	game.run.hp = 3.0
