@@ -13,6 +13,8 @@ const Director := preload("res://src/world/event_director.gd")
 const Ancient := preload("res://src/world/events/ancient.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkSchema := preload("res://src/world/park/park_schema.gd")
 
 const FIXTURE := "res://tests/fixtures/park_events_ancient_rows.json"
 const H := 0.05
@@ -70,6 +72,8 @@ class FakeCtx extends RefCounted:
 	var events := Node.new()
 	var spawner
 	var calm := false
+	var run := {"stage": 1}
+	var stages := ParkDefs
 
 
 class FakeWorld extends RefCounted:
@@ -124,6 +128,8 @@ func _drive(row: Dictionary, park_sites: Array, routes: Array) -> void:
 		"park_rows": [site_row], "routes": routes}
 	var terrain := FakeTerrain.new(map)
 	var ctx := FakeCtx.new()
+	# Each ancient erupts in its own world, where it lands without an escort.
+	ctx.run.stage = ParkDefs.first_of(int(ParkSchema.WORLD_ANCIENTS.find_key(str(row.effect.get("miniboss", "")))))
 	var spawner := StubSpawner.new()
 	ctx.spawner = spawner
 	var world := FakeWorld.new()
