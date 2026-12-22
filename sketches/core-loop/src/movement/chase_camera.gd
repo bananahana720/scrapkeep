@@ -196,6 +196,7 @@ var _room_had := false
 var _land_eye := Vector3.INF
 var _lens_way := LensWay.FREE
 var _lens_lags := false
+var _lens_roofed := false
 var _room_seam := Vector3.ZERO
 var _room_settle := 0.0
 var _query := PhysicsShapeQueryParameters3D.new()
@@ -316,12 +317,7 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 	_room = null
 	_room_slip = Vector3.ZERO
 	_room_wide = 0.0
-	_room_eye = Vector3.INF
-	_land_eye = Vector3.INF
-	_lens_way = LensWay.FREE
-	_lens_lags = false
-	_room_seam = Vector3.ZERO
-	_room_settle = 0.0
+	forget_lens()
 	global_position = target.shown_position() + Vector3.UP * 0.8
 	rotation = Vector3(0.0, yaw, 0.0)
 	if arm != null:
@@ -347,6 +343,17 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 			arm.reset_physics_interpolation()
 		if cam != null and cam.is_inside_tree():
 			cam.reset_physics_interpolation()
+
+
+# The next picture starts afresh and is not eased from the last one.
+func forget_lens() -> void:
+	_room_eye = Vector3.INF
+	_land_eye = Vector3.INF
+	_lens_way = LensWay.FREE
+	_lens_lags = false
+	_lens_roofed = false
+	_room_seam = Vector3.ZERO
+	_room_settle = 0.0
 
 
 func glance_at(subject: Node3D, seconds := GLANCE_SECONDS) -> void:
@@ -886,6 +893,10 @@ func frame_pod(floor_at := Callable(), _cut_rock := Callable(), previous := Vect
 		_land_eye = Vector3.INF
 		return
 	var ball: Vector3 = target.shown_position()
+	# Under a roof the ground answers with the roof's top. That is no ground for a lens still below it either.
+	var ground := floor_at
+	if ground.is_valid() and (_lens_roofed or float(ground.call(ball.x, ball.z)) > ball.y):
+		floor_at = Callable()
 	var way := _frame_ball(ball, floor_at, previous)
 	_ease_room(ball, floor_at)
 	if way != LensWay.ROOM:
@@ -896,8 +907,18 @@ func frame_pod(floor_at := Callable(), _cut_rock := Callable(), previous := Vect
 		cam.global_position = _over_ground(cam.global_position, ball, floor_at)
 		_open_downward(ball)
 	_lens_way = way
+	_lens_roofed = ground.is_valid() and _under_roof(cam.global_position, ball, ground)
 	_room_eye = cam.global_basis.inverse() * (cam.global_position - ball)
 	_land_eye = yaw_basis().inverse() * (cam.global_position - ball)
+
+
+# Lower than the ground's answer and yet in plain sight of the ball: a roof, not a lens in the ground.
+func _under_roof(at: Vector3, ball: Vector3, ground: Callable) -> bool:
+	if at.y >= float(ground.call(at.x, at.z)):
+		return false
+	_floor_ray.from = ball
+	_floor_ray.to = at
+	return get_world_3d().direct_space_state.intersect_ray(_floor_ray).is_empty()
 
 
 # A room and the open air hold the lens in different places. The step between them is walked off

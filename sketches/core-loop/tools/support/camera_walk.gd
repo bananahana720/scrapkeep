@@ -16,6 +16,7 @@ const SPOTS := 12
 const COVER_EVERY := 6
 const ROCK_M := 30.0
 const GRID := 129
+const QUICK := 18.0
 
 
 class Ball:
@@ -35,6 +36,10 @@ var rig: Chase
 var plain_arm := false
 # A planted fault: the lens stands where the whole ball fits, whatever the ground is like.
 var whole_ball := false
+# A planted fault: the camera is told the ground lies this much higher than it does.
+var told_up := 0.0
+# A planted fault: every picture forgets where the lens was, so nothing eases a step.
+var no_ease := false
 var _ball := Ball.new()
 var _ray := PhysicsRayQueryParameters3D.new()
 var _sweep := PhysicsShapeQueryParameters3D.new()
@@ -128,10 +133,12 @@ func pass_by(at: Vector3, wall: Vector3, bearing: float, pitch: float, hz: int, 
 		if physics >= 1.0:
 			physics = fmod(physics, 1.0)
 			_tick_arm()
+		if no_ease:
+			rig.forget_lens()
 		rig._process(step)
 		_opened = false
 		if not plain_arm:
-			rig.frame_pod(floor_at, _on_cut, shown)
+			rig.frame_pod(_told, _on_cut, shown)
 		shown = rig.cam.global_position - _ball.at
 		var local: Vector3 = rig.cam.global_basis.inverse() * -shown
 		if now >= WARM_S and before.is_finite():
@@ -159,9 +166,16 @@ func rise(at: Vector3, wall: Vector3, bearing: float, hz: int, speed: float, bot
 	var before := Vector3.INF
 	var told := {}
 	var last := Vector3.ZERO
+	var was := _ball.at
+	var settle := 0.0
 	for tick in int(lasts * hz):
 		var now := tick * step
 		_ball.at = _on_ground(from + way * speed * now, _ball.at.y)
+		var jumped := absf(_ball.at.y - was.y) > 1.5 * speed * step + 0.01
+		if jumped:
+			settle = 0.3
+		settle -= step
+		was = _ball.at
 		var turned := bottom + clampf(now - WARM_S, 0.0, lasts) * pace
 		var degrees := turned if turned <= top else maxf(2.0 * top - turned, bottom)
 		rig.pitch = deg_to_rad(degrees)
@@ -169,11 +183,13 @@ func rise(at: Vector3, wall: Vector3, bearing: float, hz: int, speed: float, bot
 		if physics >= 1.0:
 			physics = fmod(physics, 1.0)
 			_tick_arm()
+		if no_ease:
+			rig.forget_lens()
 		rig._process(step)
 		var aim := rig.cam.global_basis
 		var sight := rig.cam.sight.global_transform
 		if not plain_arm:
-			rig.frame_pod(floor_at, _on_cut, shown)
+			rig.frame_pod(_told, _on_cut, shown)
 		if whole_ball:
 			rig.cam.global_position = _ball.at + rig.cam.global_basis * Vector3(0.0, 0.42, 1.0 / tan(deg_to_rad(rig.cam.fov) * 0.5)) * 4.6
 		if not aim.is_equal_approx(rig.cam.global_basis) or sight != rig.cam.sight.global_transform:
@@ -191,9 +207,9 @@ func rise(at: Vector3, wall: Vector3, bearing: float, hz: int, speed: float, bot
 				out.rock += 1
 			out.height_rate = maxf(out.height_rate, absf(shown.y - last.x) / (pace * step))
 			out.wide_rate = maxf(out.wide_rate, absf(rig.cam.fov - last.y) / (pace * step))
-			if local.distance_to(before) * hz > out.pace:
+			if settle <= 0.0 and local.distance_to(before) * hz > out.pace:
 				out.pace = local.distance_to(before) * hz
-				out.fast = "%.0f deg %s to %s" % [degrees, before.snapped(Vector3.ONE * 0.01), local.snapped(Vector3.ONE * 0.01)]
+				out.fast = "ball %s, %.0f deg %s to %s" % [_ball.at.snapped(Vector3.ONE * 0.1), degrees, before.snapped(Vector3.ONE * 0.01), local.snapped(Vector3.ONE * 0.01)]
 			var five := roundi(degrees / 5.0) * 5
 			if turned <= top and absf(degrees - five) < pace * step and not told.has(five):
 				told[five] = true
@@ -201,6 +217,58 @@ func rise(at: Vector3, wall: Vector3, bearing: float, hz: int, speed: float, bot
 		before = local
 		last = Vector3(shown.y, rig.cam.fov, 0.0)
 	return out
+
+
+# The ball goes straight from one place to another with the view held. Answers the lens' lowest place over the ground
+# and highest over the ball, the fastest move of the picture and how many are over QUICK, the least share of the ball in sight
+# and the last one, and how long after its start less than half of it was in sight.
+func roll(from: Vector3, to: Vector3, speed: float, look: Vector3, pitch: float, hz: int) -> Dictionary:
+	var out := {"low": INF, "high": -INF, "pace": 0.0, "least": 1.0, "end": 0.0, "over": 0.0, "far": 0.0, "fast": "", "quick": 0, "lost_s": 0.0}
+	var way := (to - from).normalized()
+	var step := 1.0 / hz
+	_ball.at = from
+	_ball.state.velocity = way * speed
+	_ball.state.grounded = true
+	rig.snap(look, pitch)
+	var physics := 1.0
+	var shown := Vector3.INF
+	var before := Vector3.INF
+	for tick in int((WARM_S * 2.0 + (from.distance_to(to) / speed + 0.5 if speed > 0.0 else 1.0)) * hz):
+		var gone := maxf(tick * step - WARM_S * 2.0, 0.0) * speed
+		_ball.at = from + way * minf(gone, from.distance_to(to))
+		if gone >= from.distance_to(to):
+			_ball.state.velocity = Vector3.ZERO
+		physics += step * PHYSICS_HZ
+		if physics >= 1.0:
+			physics = fmod(physics, 1.0)
+			_tick_arm()
+		if no_ease:
+			rig.forget_lens()
+		rig._process(step)
+		rig.frame_pod(_told, _on_cut, shown)
+		var eye := rig.cam.global_position
+		shown = eye - _ball.at
+		var local := rig.cam.global_basis.inverse() * -shown
+		if tick * step >= WARM_S and before.is_finite():
+			out.low = minf(out.low, eye.y - float(floor_at.call(eye.x, eye.z)))
+			out.high = maxf(out.high, shown.y)
+			out.end = _share(eye, tan(deg_to_rad(rig.cam.fov) * 0.5))
+			out.least = minf(out.least, out.end)
+			out.over = shown.y
+			out.far = shown.length()
+			if gone > 0.0 and out.end < 0.5:
+				out.lost_s = gone / speed
+			if local.distance_to(before) * hz > QUICK:
+				out.quick += 1
+			if local.distance_to(before) * hz > out.pace:
+				out.pace = local.distance_to(before) * hz
+				out.fast = "ball %s, lens %s to %s" % [_ball.at.snapped(Vector3.ONE * 0.1), before.snapped(Vector3.ONE * 0.1), local.snapped(Vector3.ONE * 0.1)]
+		before = local
+	return out
+
+
+func _told(x: float, z: float) -> float:
+	return float(floor_at.call(x, z)) + told_up
 
 
 func _judge(out: Dictionary, before: Vector3, local: Vector3, seen_at: Vector3, tick: int, label: String) -> void:
