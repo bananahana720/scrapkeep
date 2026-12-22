@@ -64,7 +64,8 @@ func _phase(next: int, hz: int) -> void:
 	if next > 1:
 		_boss.jump_to_phase(next)
 	var dt := 1.0 / hz
-	for line in LINES + LINES:
+	# In the furnace phase most lines run over iron, where no crate is meant to fall. So that phase takes longer.
+	for line in LINES + LINES + (LINES + LINES if next == 2 else []):
 		_line += 1
 		var at: Vector3 = _boss.arena.point_at(line[0], line[1], 1.05)
 		var way: Vector3 = (_boss.arena.global_position - at).slide(Vector3.UP).normalized().rotated(Vector3.UP, line[2])
@@ -118,8 +119,8 @@ func _follow(h, ball: Vector3, dt: float) -> void:
 # No crate is thrown where the iron burns, so a ball that rolls there is not aimed at.
 func _on_iron(ball: Vector3) -> bool:
 	var r: float = _boss.arena.radius_of(ball)
-	for o in _boss.active_hazards():
-		if o.attack_id.begins_with("slag_ring") and not o.aiming() and r + Toss.RADIUS > o.r_in and r - Toss.RADIUS < o.r_out:
+	for o in _boss.active_hazards() + [_boss.reprise_preview()]:
+		if o != null and "slag" in o.attack_id and not o.aiming() and r + Toss.RADIUS > o.r_in and r - Toss.RADIUS < o.r_out:
 			return true
 	return false
 

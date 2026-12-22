@@ -48,6 +48,8 @@ const ABOVE := 1.2
 
 const CRANE_PERIOD := 3.4
 const CRANE_WARN := 1.4
+# From the moment one lane is clear until the other bar strikes.
+const CRANE_BREATH := 1.5
 const CRANE_SWEEP := 1.2
 const CRANE_SPAN := 1.3962634
 const CRANE_BAND := Vector2(3.0, 20.0)

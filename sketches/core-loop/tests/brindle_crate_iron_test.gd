@@ -52,15 +52,25 @@ func _enter() -> void:
 	_boss.jump_to_phase(2)
 
 
-# The rings of iron as they will lie once they have stopped sliding.
+# The rings of iron as they will lie once they have stopped sliding, and the one his deck announces.
 func _bands() -> Array:
-	return _boss.active_hazards().filter(func(h): return h.attack_id.begins_with("slag_ring") and not h.aiming()
-		).map(func(h): return Vector2(h.r_in, h.r_out))
+	var rings: Array = _boss.active_hazards().filter(func(h): return h.attack_id.begins_with("slag_ring") and not h.aiming())
+	if _boss.reprise_preview() != null:
+		rings.append(_boss.reprise_preview())
+	return rings.map(func(h): return Vector2(h.r_in, h.r_out))
 
 
+# Does iron burn anywhere under a ring at this spot? In a quarter whose valve is open it is cold.
 func _touch(at: Vector3, bands: Array) -> bool:
 	var r: float = _boss.arena.radius_of(at)
-	return bands.any(func(b): return r + Toss.RADIUS > b.x + 0.05 and r - Toss.RADIUS < b.y - 0.05)
+	if not bands.any(func(b): return r + Toss.RADIUS > b.x + 0.05 and r - Toss.RADIUS < b.y - 0.05):
+		return false
+	for i in 48:
+		var spot := at + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 16.0) * (Toss.RADIUS - 0.05) * (1.0 - floorf(i / 16.0) * 0.3)
+		var out: float = _boss.arena.radius_of(spot)
+		if bands.any(func(b): return out > b.x and out < b.y) and not _boss.works.cooled(spot):
+			return true
+	return false
 
 
 func _ride(hz: int) -> void:
@@ -74,6 +84,7 @@ func _ride(hz: int) -> void:
 		_enter()
 		var angle := 0.4
 		var known := {}
+		var flying := []
 		for i in roundi(RIDE_S * hz):
 			angle += 14.0 / radius * dt
 			var ball: Vector3 = _boss.arena.point_at(angle, radius, Tuning.RADIUS)
@@ -95,16 +106,26 @@ func _ride(hz: int) -> void:
 					continue
 				known[h.get_instance_id()] = true
 				# The ball rides a circle, so his forecast lies on its tangent.
-				var want := Works.ahead(_boss.arena, ball, _game.player.state.velocity, h.seconds_until_live())
-				var shift := absf(_boss.arena.radius_of(want) - _boss.arena.radius_of(h.centre))
-				if _touch(want, bands):
-					moved += 1
-					var room := INF
-					for r in range(12, 57):
-						if not _touch(_boss.arena.point_at(angle, r), bands):
-							room = minf(room, absf(r - _boss.arena.radius_of(want)))
-					# He keeps the side he began with while the edge slides, which may be the longer one by a little.
-					far += 1 if shift + (30.0 if _planted(hz, "--plant-far-throw") else 0.0) > room + 8.0 else 0
+				flying.append({"h": h, "at": h.centre, "want": Works.ahead(_boss.arena, ball, _game.player.state.velocity, h.seconds_until_live()), "bands": bands.duplicate()})
+			# He knows what he pours before the crate is down. So it is judged at the landing, by all that was shown until then.
+			for row in flying:
+				for b in bands:
+					if not row.bands.has(b):
+						row.bands.append(b)
+				if is_instance_valid(row.h) and not row.h.is_live() and not row.h.is_done():
+					continue
+				row.landed = true
+				if not _touch(row.want, row.bands):
+					continue
+				moved += 1
+				var shift := absf(_boss.arena.radius_of(row.want) - _boss.arena.radius_of(row.at))
+				var room := INF
+				for r in range(12, 57):
+					if not _touch(_boss.arena.point_at(_boss.arena.angle_of(row.want), r), row.bands):
+						room = minf(room, absf(r - _boss.arena.radius_of(row.want)))
+				# He keeps the side he began with while the edge slides, which may be the longer one by a little.
+				far += 1 if shift + (30.0 if _planted(hz, "--plant-far-throw") else 0.0) > room + 8.0 else 0
+			flying = flying.filter(func(row): return not row.has("landed"))
 		thrown += known.size()
 		due += floori((RIDE_S - 6.0) / (Toss.PAUSE + 0.1))
 	if _planted(hz, "--plant-held-back"):

@@ -76,6 +76,7 @@ var _rebuffed_at := -INF
 var _opening := OpeningBeat.new()
 var _crane_turn := 0
 var _braked_until := 0.0
+var _breath_until := 0.0
 var _wave: Requisition.FurnacePressure.Wave
 var _combo_left := -1
 var _cranes: Array = [{}, {}]
@@ -486,6 +487,7 @@ func _enter_phase(next: int) -> void:
 			_cranes = [{}, {}]
 			_next_attack = clock + Rules.INTRO_SECONDS
 			_opening.reset()
+			_breath_until = 0.0
 			_crane_turn = 0
 			_unasked = 0.0
 			_combo_left = -1
@@ -660,7 +662,7 @@ func _step_cranes(delta: float, ball: Vector3) -> void:
 		var base_period := ChallengeDials.period("brindle", Rules.CRANE_PERIOD, 1)
 		_next_attack = minf(_next_attack, clock + minf(base_period * Rules.REEL_PERIOD_MULT, Rules.REEL_MAX_GAP))
 	_step_patience(delta, ball)
-	if clock >= maxf(_next_attack, _braked_until) and not (reeling() and _reel_plant == "stop") \
+	if clock >= maxf(maxf(_next_attack, _braked_until), _breath_until) and not (reeling() and _reel_plant == "stop") \
 			and not _opening.holding(ctx, ship, clock, Rules.INTRO_SECONDS):
 		var committed := _commit_crane(_crane_turn, ball)
 		if not committed:
@@ -722,6 +724,8 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 	_last_commit_at = clock
 	ship.cue("crane_warn", h.get_instance_id())
 	_cranes[i] = {"hazard": h, "caught": false, "raised": _hoist(i, h), "handover": handover}
+	# The next one warns as long as this one did.
+	_breath_until = clock + h.live_seconds + Rules.CRANE_BREATH
 	_publish("boss_attack_telegraphed", ["crane_sweep", h.warn_seconds])
 	return true
 
@@ -1157,7 +1161,7 @@ func _step_crates(delta: float) -> void:
 	if spot == Vector3.INF:
 		works.toss.skip(clock)
 		return
-	works.toss.begin(arena, ctx.player.shown_position(), spot, _iron(), works.cooled)
+	works.toss.begin(arena, ctx.player.shown_position(), spot, _iron(Toss.WARN), works.cooled)
 	var h = _new_hazard()
 	_mark_crate(h, spot)
 	h.take_aim(Rules.aim_of(h.warn_seconds), _aim_crate)
@@ -1184,18 +1188,18 @@ func _crate_spot(left: float) -> Vector3:
 	var off: Vector3 = (at - ship.global_position).slide(Vector3.UP)
 	if off.length() < CRATE_CLEAR:
 		at = ship.global_position + (off.normalized() if off.length() > 0.1 else ship.heading) * (CRATE_CLEAR + 0.01)
-	return works.toss.place(arena, at, _crate_clears_him, _iron(), works.cooled)
+	return works.toss.place(arena, at, _crate_clears_him, _iron(left), works.cooled)
 
 
 func _crate_clears_him(at: Vector3) -> bool:
 	return (at - ship.global_position).slide(Vector3.UP).length() >= CRATE_CLEAR
 
 
-# Every band where iron lies or is marked, and the one he announces before a crate thrown now is down.
-func _iron() -> Array[Vector2]:
+# Every band where iron lies or is marked, and the one he announces before a crate that lands in `left` is down.
+func _iron(left: float) -> Array[Vector2]:
 	var bands: Array[Vector2] = []
 	for turn in 3:
-		var due: bool = not _reprise.is_empty() and int(_reprise.turn) % 3 == turn and _reprise.cue_at <= clock + Toss.WARN + Toss.LIVE
+		var due: bool = not _reprise.is_empty() and int(_reprise.turn) % 3 == turn and _reprise.cue_at <= clock + left + Toss.LIVE
 		if due or _slag_lies(turn):
 			bands.append(_slag_band(turn))
 	return bands
