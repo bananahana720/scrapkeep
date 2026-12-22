@@ -5,11 +5,15 @@ extends RefCounted
 #
 # Building the text and writing it happen on a worker. The worker looks at the saved run first and leaves the disk
 # alone unless that run is still alive there, so nothing can come back after its end.
+#
+# The text begins with a seal over all that follows it. A file that was changed or cut anywhere is refused whole, so no
+# owner has to doubt what it finds in its part.
 
 const SafeStore := preload("res://src/core/safe_store.gd")
 
 const SCHEMA := 1
 const SUFFIX := ".park"
+const SEAL := "{\"seal\":\"%s\","
 
 var path := ""
 var last_error := ""
@@ -72,6 +76,9 @@ func read(run_id: String, stage: int) -> Dictionary:
 	if held.state != "ok":
 		last_error = "" if held.state == "missing" else "%s: %s" % [path, held.state]
 		return {}
+	if not _seal_holds(held.bytes):
+		last_error = "%s is damaged" % path
+		return {}
 	var doc: Dictionary = held.doc
 	if not doc.get("schema") in [SCHEMA, float(SCHEMA)] or not doc.get("run_id") is String or doc.run_id != run_id \
 			or not doc.get("stage") is float or int(doc.stage) != stage:
@@ -87,6 +94,17 @@ func _end_task() -> void:
 	last_error = String(_out.get("error", ""))
 
 
+static func sealed(doc: Dictionary) -> String:
+	var rest := JSON.stringify(doc, "", true, true).substr(1)
+	return SEAL % rest.md5_text() + rest
+
+
+static func _seal_holds(bytes: PackedByteArray) -> bool:
+	var text := bytes.get_string_from_utf8()
+	var length := (SEAL % "".md5_text()).length()
+	return text.left(length) == SEAL % text.substr(length).md5_text()
+
+
 # Runs on a worker.
 static func _put(to: String, run_path: String, doc: Dictionary, out: Dictionary) -> void:
 	out["error"] = ""
@@ -96,7 +114,7 @@ static func _put(to: String, run_path: String, doc: Dictionary, out: Dictionary)
 	if not SafeStore.all_finite(doc):
 		out["error"] = "a number is not finite"
 		return
-	var err := SafeStore.write_atomic(to, JSON.stringify(doc, "", true, true))
+	var err := SafeStore.write_atomic(to, sealed(doc))
 	if err != OK:
 		out["error"] = error_string(err)
 
