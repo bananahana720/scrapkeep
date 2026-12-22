@@ -90,8 +90,8 @@ def build_bulb():
 
     # Origin at top wire hanger (hangs downward to y = -0.42 m!)
     b.cyl("camp_iron", (0.0, 0.0, 0.0), (0.0, -0.09, 0.0), 0.048, 0.056, segs=10, smooth=True)
-    # Small dented tin shade hat
-    b.cyl("camp_plate", (0.0, -0.08, 0.0), (0.0, -0.17, 0.0), 0.056, 0.145, segs=12, smooth=True)
+    # Small dented tin shade hat (merge into camp_iron so bulb <= 2 draws!)
+    b.cyl("camp_iron", (0.0, -0.08, 0.0), (0.0, -0.17, 0.0), 0.056, 0.145, segs=12, smooth=True)
     # Glass bulb pear
     b.cyl("glass", (0.0, -0.16, 0.0), (0.0, -0.26, 0.0), 0.045, 0.085, segs=10, smooth=True)
     b.cyl("glass", (0.0, -0.26, 0.0), (0.0, -0.35, 0.0), 0.085, 0.072, segs=10, smooth=True)

@@ -1044,6 +1044,17 @@
     "recipe": "tools/blender/camp/scrap_heaps.py",
     "note": "LOD2 for scrap_heap_c."
    }
+  },
+  {
+   "id": "lantern_glass",
+   "path": "res://assets/textures/camp/lantern_glass.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "table_ware.glb lantern glass chimney",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "Procedural warm amber hurricane-lantern glass with soot darkened at top neck."
+   }
   }
  ]
 }

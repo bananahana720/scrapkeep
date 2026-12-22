@@ -33,12 +33,12 @@ def build_drum(name, open_top=False):
     for ry in (0.04, 0.46, 0.92, 1.34):
         b.cyl("camp_iron", (0.0, ry - 0.04, 0.0), (0.0, ry + 0.04, 0.0), 0.52, 0.52, segs=18, smooth=True)
     if not open_top:
-        b.cyl("camp_worn", (0.20, 1.38, 0.14), (0.20, 1.43, 0.14), 0.065, 0.065, segs=8)
-        b.cyl("camp_worn", (-0.18, 1.38, -0.14), (-0.18, 1.42, -0.14), 0.040, 0.040, segs=8)
+        b.cyl("camp_iron", (0.20, 1.38, 0.14), (0.20, 1.43, 0.14), 0.065, 0.065, segs=8)
+        b.cyl("camp_iron", (-0.18, 1.38, -0.14), (-0.18, 1.42, -0.14), 0.040, 0.040, segs=8)
     else:
-        # Dark recessed interior lip disc simulating cut-open water butt
+        # Dark recessed interior lip disc simulating cut-open water butt (<= 2 draws!)
         b.cyl("camp_iron", (0.0, 1.18, 0.0), (0.0, 1.36, 0.0), 0.45, 0.45, segs=16, smooth=True)
-        b.cyl("camp_worn", (0.0, 1.34, 0.0), (0.0, 1.40, 0.0), 0.48, 0.44, segs=16, smooth=True)
+        b.cyl("camp_iron", (0.0, 1.34, 0.0), (0.0, 1.40, 0.0), 0.48, 0.44, segs=16, smooth=True)
     b.auto_wear(seed=271 if not open_top else 277)
     b.to_object(parent=root)
     ca.make_colonly(name, [((0.98, 1.40, 0.98), (0.0, 0.68, 0.0), (0, 0, 0))], parent=root)
@@ -50,11 +50,11 @@ def build_crate(name, w, h, d, lid_off=False, broken=False):
     root = ca.make_root(name)
     b = ca.Builder(f"{name}_body", (0.0, 0.0, 0.0))
     hw, hd = w * 0.5, d * 0.5
-    # Corner timber posts
+    # Corner timber posts (merge wood into camp_plank so crate <= 2 draws!)
     for sx in (-1.0, 1.0):
         for sz in (-1.0, 1.0):
             ang = 0.14 if (broken and sx > 0 and sz > 0) else 0.0
-            b.box("camp_timber", (0.14, h, 0.14), (sx * (hw - 0.07), h * 0.5 - 0.02, sz * (hd - 0.07)), rot_g=(ang, 0.0, -ang), ch=0.008)
+            b.box("camp_plank", (0.14, h, 0.14), (sx * (hw - 0.07), h * 0.5 - 0.02, sz * (hd - 0.07)), rot_g=(ang, 0.0, -ang), ch=0.008)
     # Horizontal side boards
     n_slats = 4
     sh = h / float(n_slats)
@@ -71,14 +71,14 @@ def build_crate(name, w, h, d, lid_off=False, broken=False):
                 continue
             b.box("camp_plank", (0.055, sh - 0.022, d - 0.04), (sx * (hw - 0.02), ry, 0.0), ch=0.0)
     # Floor deck
-    b.box("camp_timber", (w - 0.08, 0.08, d - 0.08), (0.0, 0.04, 0.0))
+    b.box("camp_plank", (w - 0.08, 0.08, d - 0.08), (0.0, 0.04, 0.0))
     if not lid_off and not broken:
-        b.box("camp_new_plank", (w + 0.04, 0.075, d + 0.04), (0.0, h + 0.015, 0.0), ch=0.008)
+        b.box("camp_plank", (w + 0.04, 0.075, d + 0.04), (0.0, h + 0.015, 0.0), ch=0.008)
         b.box("camp_iron", (0.09, 0.04, d + 0.06), (-hw * 0.55, h + 0.04, 0.0))
         b.box("camp_iron", (0.09, 0.04, d + 0.06), (hw * 0.55, h + 0.04, 0.0))
     if broken:
         # Scattered broken board lying at front base
-        b.box("camp_new_plank", (w * 0.72, 0.055, 0.24), (0.28, 0.03, hd + 0.34), rot_g=(0.0, 0.34, 0.0), ch=0.005)
+        b.box("camp_plank", (w * 0.72, 0.055, 0.24), (0.28, 0.03, hd + 0.34), rot_g=(0.0, 0.34, 0.0), ch=0.005)
     b.auto_wear(seed=281 if not broken else 283)
     b.to_object(parent=root)
     ca.make_colonly(name, [((w, h, d), (0.0, h * 0.5, 0.0), (0, 0, 0))], parent=root)
