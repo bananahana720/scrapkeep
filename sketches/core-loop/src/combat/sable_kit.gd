@@ -16,12 +16,14 @@ const Weapons := preload("res://src/combat/weapons.gd")
 # - "be_storm": at top speed each machine run through lets a discharge go.
 
 const PLACES := 6
+const WIRE_RADIUS := 0.1
 
 var ctx
 var combat
 var _walls: Array[Vector3] = []
 var _shocked := {}
 var _flicker := 0.0
+var _wire: MeshInstance3D
 var _drum := 0.0
 var _ridden := 0.0
 var _storm_rest := 0.0
@@ -53,6 +55,7 @@ func reset() -> void:
 	_shocked.clear()
 	_drum = 0.0
 	_ridden = 0.0
+	_hang_wire([])
 	if ctx != null and ctx.player.indicator != null:
 		ctx.player.indicator.clear("sable_fence")
 
@@ -109,6 +112,7 @@ func step(delta: float) -> void:
 func _step_fence(delta: float) -> void:
 	_ridden = maxf(0.0, _ridden - delta)
 	var ends := fence()
+	_hang_wire(ends)
 	if ends.is_empty():
 		ctx.player.indicator.clear("sable_fence")
 		return
@@ -136,6 +140,35 @@ func _step_fence(delta: float) -> void:
 		combat.effects.arc(enemy.global_position + Vector3.UP * 2.0, enemy.global_position, Palette.ARC)
 		combat.apply_kit_hit(enemy, "arc", damage, Vector3.UP, {"knock": 0.0, "source": "special", "impact": "arc"})
 		ctx.player.keep_chain()
+
+
+# The wire itself, from head to head. The strip on the ground under it shows how far it reaches.
+func _hang_wire(ends: Array) -> void:
+	var span: Vector3 = ends[1] - ends[0] if ends.size() == 2 else Vector3.ZERO
+	if _wire == null:
+		if span.is_zero_approx():
+			return
+		_wire = MeshInstance3D.new()
+		var line := CylinderMesh.new()
+		line.top_radius = WIRE_RADIUS
+		line.bottom_radius = WIRE_RADIUS
+		line.height = 1.0
+		line.radial_segments = 6
+		var glow := StandardMaterial3D.new()
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glow.albedo_color = Palette.ARC
+		line.material = glow
+		_wire.mesh = line
+		_wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_wire)
+	_wire.visible = not span.is_zero_approx()
+	if _wire.visible:
+		var along := Basis(Quaternion(Vector3.UP, span.normalized()))
+		_wire.global_transform = Transform3D(along.scaled_local(Vector3(1.0, span.length(), 1.0)), (ends[0] + ends[1]) * 0.5)
+
+
+func wire_shown() -> bool:
+	return _wire != null and _wire.visible
 
 
 # A hook that sits in the park, not in a machine or in a pole that already stands.

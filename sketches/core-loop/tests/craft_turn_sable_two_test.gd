@@ -120,11 +120,21 @@ func _fence(hz: int, first: String) -> void:
 	var off := _machine(START + Vector3(0.0, -0.5, -48.0))
 	await _wait(0.2)
 	_t.eq("two ends are one, %s" % named, _combat.sable.fence().size(), 2)
+	_t.check("and the wire is seen, %s" % named, _combat.sable.wire_shown())
 	var once: float = on.max_hp - on.hp
 	_t.check("a machine on it is shocked, %s" % named, once > 0.0)
 	await _wait(Weapons.FENCE_TICK * 2.0)
 	_t.check("and again while it stays, %s" % named, on.max_hp - on.hp > once * 1.9, "%.1f after %.1f" % [on.max_hp - on.hp, once])
 	_t.eq("one beside it is not, %s" % named, off.hp, off.max_hp)
+	_combat.poles.fold()
+	_combat.sable.reset()
+	await _wait(0.1)
+	_t.check("no ends, no wire, %s" % named, not _combat.sable.wire_shown())
+	if first == STANDING:
+		_combat.poles.throw(START, Vector3.FORWARD)
+		await _wait(0.25)
+		_combat.poles.throw(START, Vector3.RIGHT)
+		_t.eq("two quick throws are two poles, %s" % named, _combat.poles.nodes.size(), 2)
 
 
 func _drum(hz: int, first: String) -> void:

@@ -15,7 +15,8 @@ const AHEAD_MIN := 20.0
 const AHEAD_MAX := 36.0
 const DROP_DEPTH := 60.0
 const NEAREST := 4.0
-const REST := 0.45
+# Short, so two quick throws are two poles.
+const REST := 0.2
 const HEIGHT := 5.0
 const TALLEST := 40.0
 # A pole reaches this far above the ball that threw it, so its line always leads up.
