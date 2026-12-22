@@ -65,7 +65,9 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> Dictionary:
 	var m: Dictionary = best["machine"]
 	m["rest"] = REST_S
 	var level := mini(chain, FLOOR_SPEEDS.size() - 1)
-	var out := throw_velocity(velocity, best["normal"], ball, level, _aims(m), float(m["row"].get("arc", 0.5)), gravity, help)
+	# Aimed from the point of the touch, not from where this tick happens to find the ball.
+	var met: Vector3 = ball + velocity * float(best["t"])
+	var out := throw_velocity(velocity, best["normal"], met, level, _aims(m), float(m["row"].get("arc", 0.5)), gravity, help)
 	chain += 1
 	_chain_left = CHAIN_S
 	return out.merged({"id": m["row"]["id"], "kind": m["row"]["kind"], "level": level, "chain": chain, "at": ball, "normal": best["normal"]})

@@ -119,4 +119,4 @@ func _speeds() -> void:
 		for level in 4:
 			var out := ThrowMachines.throw_velocity(Vector3(0.3, 0.0, 1.0).normalized() * speed, Vector3.FORWARD, Vector3.ZERO, level, [Vector3(20.0, 1.0, -30.0)] as Array[Vector3], 0.5, G)
 			least = minf(least, Vector2(out["velocity"].x, out["velocity"].z).length() - speed)
-	_t.check("no throw is slower over the ground than the hit", least >= ThrowMachines.GAIN_FAST - 0.001, "least gain %.2f m/s" % least)
+	_t.check("no throw is slower over the ground than the hit", least > 1.0, "least gain %.2f m/s" % least)
