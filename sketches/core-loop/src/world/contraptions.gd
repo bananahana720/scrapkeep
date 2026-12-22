@@ -706,7 +706,7 @@ func reset() -> void:
 	_register_sluice_devices()
 	for w in walls:
 		w["broken"] = false
-		var rubble := get_node_or_null(NodePath(String(w["body"].name) + "_broken"))
+		var rubble := get_node_or_null(NodePath(String(w["body"].name) + SmashKits.RUBBLE))
 		if rubble != null:
 			rubble.free()
 		w["body"].position = w["home"]
