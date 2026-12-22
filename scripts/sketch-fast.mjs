@@ -54,6 +54,7 @@ import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
 import { userDataEnv } from "./lib/godot-runtime.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 export {
   BATCH_MAX_MS,
@@ -2373,5 +2374,10 @@ if (isMain(import.meta.url)) {
     console.log(
       `sketch:fast timings: ${Object.keys(tests).length} tests after ${files.length} receipt${files.length === 1 ? "" : "s"}`,
     );
-  } else main();
+  } else {
+    if (!process.argv.includes("--dry-run")) {
+      await enterQueue({ cores: CORES.fast, kind: "headless", label: "fast" });
+    }
+    main();
+  }
 }
