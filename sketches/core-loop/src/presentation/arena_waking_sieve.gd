@@ -3,6 +3,13 @@ extends Node3D
 const Floors := preload("res://src/boss/waking_floors.gd")
 const Palette := preload("res://src/core/palette.gd")
 
+const Machine := preload("res://src/presentation/arena_waking_machine.gd")
+
+var _machine := Machine.new()
+var _boards: Array[Node3D] = []
+var _board_frames: Array[Transform3D] = []
+var _landing: Node3D
+var _crown := Node3D.new()
 var leaves := {}
 var _tools: Node3D
 var _hump: Node3D
@@ -120,12 +127,13 @@ func _tool_detail() -> void:
 		rock.rotation = Vector3(i, i * 1.3, i * 0.35)
 		_ore.append(rock)
 	# The moving crown pushes a row of captive pins out of their collars.
-	_tip = _nut(_hump, 2.3, Vector3.UP * 1.43, _iron)
+	_hump.add_child(_crown)
+	_tip = _nut(_crown, 2.3, Vector3.UP * 1.43, _iron)
 	_ring(_tip, 1.4, Vector3.UP * 0.78, _gold)
 	_nut(_tip, 0.76, Vector3.UP * 0.83, _dark)
 	for i in PAIRS:
 		var axis := Vector3.BACK.rotated(Vector3.UP, TAU * i / PAIRS)
-		var tooth := _box(_hump, Vector3(1.17, 2.24, 1.1), axis * 3.25, _iron)
+		var tooth := _box(_crown, Vector3(1.17, 2.24, 1.1), axis * 3.25, _iron)
 		tooth.rotation.y = TAU * i / PAIRS
 		_teeth.append(tooth)
 		var bolt := _nut(_hump, 0.39, axis * 4.35, _gold)
@@ -167,6 +175,12 @@ func _working(f: Floors, k: int) -> void:
 	var t := f.age if not Motion.reduced_motion else 0.0
 	var warn := f.bite_left > 0.0
 	_shell.rotation.y = t * 0.46
+	_crown.rotation.y = 0.65 * t + f.bite_rise * 2.3
+	_crown.position.y = 0.55 + 1.55 * smoothstep(0.0, 0.45, f.bite_rise)
+	_landing.visible = f.back_left > 0.0
+	if _landing.visible:
+		_landing.position = f.back_at - Vector3.UP * (1.0 + 8.0 * (1.0 - smoothstep(0.0, 0.42, f.back_left)))
+		_landing.rotation.y = t * 1.95
 	_clutch.rotation.y = f.broom * 3.0
 	for i in _ore.size():
 		var rock := _ore[i]
@@ -175,17 +189,17 @@ func _working(f: Floors, k: int) -> void:
 			var a := i * 2.4
 			var p := Vector3(sin(a), 0, cos(a)) * (7 + (i * 7) % 22)
 			var rise := 1.0 - smoothstep(3.0, 10.0, p.distance_to(f.hump))
-			rock.position = p + Vector3.UP * (0.14 + rise * (0.74 + absf(sin(9.0 * t + a)) * 0.86))
+			rock.position = p + Vector3.UP * (0.14 + rise * (1.62 + absf(sin(9.0 * t + a)) * 1.85))
 	_tip.rotation.y = t * 0.52
 	_tip.position.y = 1.2 + 0.18 * sin(t * 4.0)
 	for i in PAIRS:
 		var jump := sin(t * (28.0 if warn else 6.0) + i)
-		_bolts[i].position.y = 1.3 + absf(jump) * (1.1 if warn else 0.42)
+		_bolts[i].position.y = 2.0 + absf(jump) * (1.85 if warn else 0.55)
 		_bolts[i].rotation.x = jump * 0.55
 		_teeth[i].position.y = 1.2 + (1.0 - f.bite_left if warn else 0.05 * jump)
 		_teeth[i].rotation.x = -0.38 if warn else 0.25
 		var lift := fposmod(t * 1.6 + i * 0.37, 1.0)
-		_dust[i].position.y = 0.7 + 6.5 * lift * (1 - lift)
+		_dust[i].position.y = 1.7 + 15.5 * lift * (1 - lift)
 	_trail.visible = k == 3
 	_chute.visible = k == 3
 	_trail.rotation.y = f.broom + f.broom_rate()
@@ -365,6 +379,15 @@ func build_tools() -> void:
 	_build_brood()
 	_mark = _ring(_tools, 5, Vector3.ZERO, _danger)
 	_tool_detail()
+	add_child(_machine)
+	_machine.build(_iron, _dark)
+	_landing = _shell.duplicate() as Node3D
+	add_child(_landing)
+	for r in [3.0, 5.0, 7.0]:
+		_ring(_landing, r, Vector3.UP * 1.24, _hot)
+	for i in 12:
+		var arm := Vector3.BACK.rotated(Vector3.UP, TAU * i / 12.0)
+		_box(_landing, Vector3(0.48, 0.18, 5.7), arm * 4 + Vector3.UP * 1.05, _iron).rotation.y = TAU * i / 12.0
 	_slab = _box(_tools, Vector3(6, 0.6, 5), Vector3.ZERO, _debris_finish(_iron))
 	for i in 18:
 		var chip := _box(self, Vector3(0.24, 0.27, 1.3), Vector3.ZERO, _gold if i % 3 == 0 else _iron)
@@ -395,6 +418,8 @@ func build_tools() -> void:
 		var size := Vector3(step * Floors.ENTRY, Floors.THICKNESS, Floors.RAMP_WIDTH)
 		var board := _box(_ramp, size, at - frame.y * size.y * 0.5, plank)
 		board.basis = frame
+		_boards.append(board)
+		_board_frames.append(board.transform)
 		for side in [-1, 1]:
 			var edge: float = Floors.RAMP_WIDTH * side * 0.46
 			_box(board, Vector3(step * (Floors.ENTRY + edge) + 0.04, 0.72, 1.0), Vector3(0, 0.1, edge), _iron)
@@ -413,7 +438,7 @@ func build_tools() -> void:
 	_ramp.add_child(collision)
 	var end := _edge(Floors.RAMP_ARC, 0)
 	_ring(_ramp, 1.6, end, _iron)
-	_bolt = _nut(_ramp, 1.2, end + Vector3.UP * 2.5, _gold)
+	_bolt = _nut(_ramp, 1.2, end + Vector3.UP * 1.8, _gold)
 	_nut(_bolt, 0.58, Vector3.DOWN * 1.2, _iron)
 	_box(_bolt, Vector3(1.2, 0.1, 0.21), Vector3.UP * 0.42, _iron)
 
@@ -430,7 +455,8 @@ func raise_ramp(line: Vector3) -> void:
 
 
 func seat_bolt(t: float) -> void:
-	_bolt.position.y = Floors.RAMP_HEIGHT + 2.5 * (1.0 - smoothstep(0.0, 1.0, t))
+	_machine.seat(t)
+	_bolt.position.y = Floors.RAMP_HEIGHT + 1.8 * (1.0 - smoothstep(0.0, 0.24, t))
 	_bolt.rotation.y = t * TAU
 
 
@@ -452,12 +478,29 @@ func _physics_process(dt: float) -> void:
 		chip.rotation = Vector3(t * i, i, t * 3)
 
 
+func _lay_planks(f: Floors) -> void:
+	var front := (f.built_angle + 0.70) * Floors.RAMP_STEPS / Floors.RAMP_ARC
+	for i in _boards.size():
+		var board := _boards[i]
+		var lift := smoothstep(-2.0, 2.0, i - front)
+		board.visible = lift < 1.0
+		if board.visible:
+			board.transform = _board_frames[i]
+			board.position.y += lift * 4.0
+			if not Motion.reduced_motion:
+				board.rotate_object_local(Vector3.RIGHT, lift * 0.6)
+
+
 func pose(f: Floors, y: float) -> void:
+	_machine.work(f, y)
 	_tools.position.y = y
 	var k := f.current_floor()
 	_working(f, k)
+	if _landing.visible:
+		_landing.position.y += y
 	_tools.visible = k > 0
 	if k == 0:
+		_lay_planks(f)
 		return
 	_hump.visible = k < 3
 	_hump.position = f.hump + Vector3.UP * (-0.16 + 0.16 * sin(f.age * 6.0))
