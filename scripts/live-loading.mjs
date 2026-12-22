@@ -13,13 +13,15 @@ import {
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
   console.log(
-    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss] [--plant-live-stall | --plant-menu-stall]",
+    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss] [--ride] [--plant-live-stall | --plant-menu-stall]",
   );
   console.log("Build the Linux proof executable with npm run sketch:export -- --self-play.");
   process.exit(0);
 }
 const exe = args.find((a) => a.startsWith("--exe="))?.slice(6);
 const stage = Number(args.find((a) => a.startsWith("--stage="))?.slice(8) ?? 2);
+const ride = args.includes("--ride");
+if (ride && stage !== 2) throw new Error("--ride follows the Dam into stage 2.");
 const boss = args.includes("--boss");
 if (![2, 3, 4, 5, 6].includes(stage) || (boss && stage % 2))
   throw new Error("Choose stage 2–6 or a boss after stage 2, 4 or 6.");
@@ -78,6 +80,7 @@ const spec = hardenGamescopeLaunch(
       "--self-play-script=res://tools/live_loading.gd",
       "--live-stage=" + stage,
       ...(cold30 ? ["--cold-30"] : []),
+      ...(ride ? ["--live-ride"] : []),
       ...(boss ? ["--live-boss"] : []),
       ...(args.includes("--plant-menu-stall") ? ["--plant-menu-stall"] : []),
       ...(args.includes("--plant-live-stall") ? ["--plant-live-stall"] : []),
@@ -100,6 +103,7 @@ const markers = new Map([
   ["LIVE_PILOT ms=", "pilot"],
   ["LIVE_PICK ms=", "launch"],
   ["SCRAPKEEP_FIRST_CONTROL ms=", "park"],
+  ["LIVE_RIDE ms=", "ride"],
   ["LIVE_CHANGE ms=", "change"],
   ["LIVE_ROLL stage=" + stage + " ms=", "nextPark"],
   ["LIVE_BOSS ms=", "bossEntry"],
@@ -249,11 +253,12 @@ if (
   !(control > pick) ||
   !(rolling >= control) ||
   (cold30 && !cold.passed) ||
-  (warm && (rolling - pick >= 3000 || output.includes("SCRAPKEEP_BOOT first_start=true"))) ||
+  (warm && (rolling - pick > 2000 || output.includes("SCRAPKEEP_BOOT first_start=true"))) ||
   !(roll > change) ||
+  (ride && (!(change > ms("LIVE_RIDE")) || roll - change >= 1000 || !(stillByPhase.change < 100))) ||
   !compilations.stage1 ||
   startupStill > 500 ||
-  still > 1000 ||
+  still > 500 ||
   !(retry > 0 && title > 0) ||
   (boss && !(arena > 0)) ||
   plays.length !== (boss ? 3 : 2) ||

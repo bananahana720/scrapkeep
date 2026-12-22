@@ -85,8 +85,11 @@ func _route() -> void:
 		if arg.begins_with("--live-stage="):
 			stage = int(arg.get_slice("=", 1))
 	_totals("first_park")
-	print("LIVE_CHANGE ms=%d" % Time.get_ticks_msec())
-	game.flow.enter_stage(stage, Vector3.ZERO, false)
+	if "--live-ride" in OS.get_cmdline_user_args():
+		_ride_out()
+	else:
+		print("LIVE_CHANGE ms=%d" % Time.get_ticks_msec())
+		game.flow.enter_stage(stage, Vector3.ZERO, false)
 	await _play(stage)
 	if "--live-boss" in OS.get_cmdline_user_args():
 		print("LIVE_BOSS ms=%d" % Time.get_ticks_msec())
@@ -105,6 +108,18 @@ func _route() -> void:
 	await get_tree().create_timer(0.5).timeout
 	print("LIVE_DONE ms=%d" % Time.get_ticks_msec())
 	get_tree().quit()
+
+
+# Start at the foot of the Dam. Time the actual handoff from the crest,
+# excluding the player's ride up the face.
+func _ride_out() -> void:
+	var player = game.player
+	print("LIVE_RIDE ms=%d" % Time.get_ticks_msec())
+	player.reset_to(game.ctx.terrain.drop_point(0.0, 581.0, player.tuning.RADIUS + 0.05), Vector3.BACK * 30)
+	game.events.launched.connect(func(_v): print("LIVE_CHANGE ms=%d" % Time.get_ticks_msec()), CONNECT_ONE_SHOT)
+	game.flow.unseal()
+	game.build.gates.close()
+	game.events.reward_chosen.emit("")
 
 
 func _play(stage: int, boss := false) -> void:

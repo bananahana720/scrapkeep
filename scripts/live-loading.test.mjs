@@ -51,3 +51,12 @@ test("pipeline snapshots are cumulative and never double count a reused material
   assert.equal(totals.stage1.total, 33);
   assert.deepEqual(totals.pilot, totals.stage1);
 });
+
+test("the spray includes the whole frozen frame straddling the crest and the landing", () => {
+  const phases = [
+    { name: "ride", at: 0 },
+    { name: "change", at: 75 },
+    { name: "nextPark", at: 130 },
+  ];
+  assert.equal(pictureGaps([50, 500], phases).stillByPhase.change, 450);
+});
