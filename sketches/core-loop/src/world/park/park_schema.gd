@@ -211,6 +211,18 @@ const CHUTE_FIELDS := {
 	"id": "s", "points": "a", "radius_m": "n", "flat_m": "n", "arc_deg": "n", "bend_radius_m": "n", "ease_m": "n",
 	"boards": "v2", "rails": "a", "logs": "a",
 }
+# Stay or go (stay_place.gd): the thing a ball hits, what each step moves and which find a job then leaves in the pot,
+# who comes ("from" is the place they come from) and which event rows a step calls (every_s 0 calls once).
+# Optional: "stands", grey blocks that hold the pieces until a model does.
+const STAY_FIELDS := {"id": "s", "hit": "o", "steps": "a", "company": "a", "calls": "a"}
+const STAY_HIT_FIELDS := {"at": "v2", "yaw_deg": "n", "reach_m": "n", "model": "s", "scale": "n"}
+const STAY_STEP_FIELDS := {"find": ["common", "rare", "relic"], "piece": "o"}
+const STAY_PIECE_FIELDS := {"move": ["rise", "unfurl"], "look": ["cloth", "steel"], "at": "v2", "size": "v3", "yaw_deg": "n", "low": "n", "high": "n"}
+const STAY_COMPANY_FIELDS := {"from_step": "n", "kind": "s", "count": "n", "from": "v2", "every_s": "n"}
+const STAY_CALL_FIELDS := {"from_step": "n", "event": "s", "every_s": "n"}
+const STAY_STAND_FIELDS := {"at": "v2", "size": "v3"}
+const STAY_MAX_STEPS := 3
+const STAY_MIN_EVERY_S := 10.0
 const DOMINO_FIELDS := {
 	"id": "s", "slabs": "a", "first_s": "n", "quicken": "n", "ram_mps": "v2", "pace": "v2", "ramp_deg": "n",
 	"wedge": "v3", "wedge_reach_m": "v2", "stay_m": "n",
@@ -362,6 +374,11 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		var dominoes := _rows(out, park, "domino_rows", DOMINO_FIELDS)
 		for id in dominoes:
 			_domino_row(out, id, dominoes[id], homes)
+	var stays := _rows(out, park, "stay_rows", STAY_FIELDS) if park.has("stay_rows") else {}
+	for id in stays:
+		_stay_row(out, id, stays[id], events)
+	if stays.size() > 1:
+		_add(out, "stay_rows", "range", "a park has one place to stay, not %d" % stays.size())
 	if park.has("approach"):
 		_approach(out, park["approach"], park["play_rect"])
 	if park.has("cable_rows"):
@@ -398,7 +415,7 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_park_row(out, id, rows[id], homes, routes, events)
 	var has_needles := false
 	for id in events:
-		_event_row(out, id, events[id], rows, homes, routes, activities)
+		_event_row(out, id, events[id], rows, homes, routes, activities.merged(stays))
 		var event: Dictionary = events[id]
 		if event.effect.has("needles"):
 			var points = event.effect.needles
@@ -599,6 +616,44 @@ static func _chute_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "points", "a rail is [x, z, degrees up the wall]")
 	if not (row["logs"] as Array).all(func(p): return _is_vec(p, 4)):
 		_add(out, id, "points", "a log is [x, z, metres off the middle, degrees turned]")
+
+
+static func _stay_row(out: Array, id: String, row: Dictionary, events: Dictionary) -> void:
+	if _fields(out, id, row["hit"], STAY_HIT_FIELDS):
+		if float(row["hit"]["reach_m"]) <= 0.0 or float(row["hit"]["scale"]) <= 0.0:
+			_add(out, id, "range", "the thing to hit needs a reach and a scale above 0")
+		if not ResourceLoader.exists("res://assets/models/%s.glb" % String(row["hit"]["model"])):
+			_add(out, id, "reference", "no model %s" % row["hit"]["model"])
+	var steps: int = (row["steps"] as Array).size()
+	if steps < 1 or steps > STAY_MAX_STEPS:
+		_add(out, id, "range", "a place has 1 to %d steps, not %d" % [STAY_MAX_STEPS, steps])
+	for step in row["steps"]:
+		if _fields(out, id, step, STAY_STEP_FIELDS):
+			_fields(out, id, step["piece"], STAY_PIECE_FIELDS)
+	for stand in row.get("stands", []):
+		_fields(out, id, stand, STAY_STAND_FIELDS)
+	for step in steps:
+		if not row["company"].any(func(group): return group is Dictionary and int(group.get("from_step", 0)) == step + 1):
+			_add(out, id, "company", "nobody new comes with step %d, so it is a gift" % (step + 1))
+	for group in row["company"]:
+		if not _fields(out, id, group, STAY_COMPANY_FIELDS):
+			continue
+		if not Director.KIND_NAMES.has(group["kind"]):
+			_add(out, id, "reference", "%s is no roster kind" % group["kind"])
+		if int(group["count"]) < 1 or int(group["count"]) > Director.PackMuster.MAX_PACK:
+			_add(out, id, "range", "a wave is 1 to %d machines" % Director.PackMuster.MAX_PACK)
+		if float(group["every_s"]) < STAY_MIN_EVERY_S:
+			_add(out, id, "range", "waves come at least %d s apart" % int(STAY_MIN_EVERY_S))
+	for call_row in row["calls"]:
+		if not _fields(out, id, call_row, STAY_CALL_FIELDS):
+			continue
+		if not events.has(call_row["event"]):
+			_add(out, id, "reference", "calls %s, no event row" % call_row["event"])
+		if float(call_row["every_s"]) != 0.0 and float(call_row["every_s"]) < STAY_MIN_EVERY_S:
+			_add(out, id, "range", "a call comes once (0) or at least %d s apart" % int(STAY_MIN_EVERY_S))
+	for entry in row["company"] + row["calls"]:
+		if entry is Dictionary and _is_num(entry.get("from_step")) and (int(entry["from_step"]) < 1 or int(entry["from_step"]) > steps):
+			_add(out, id, "range", "from_step %s is no step" % str(entry["from_step"]))
 
 
 static func _domino_row(out: Array, id: String, row: Dictionary, homes: Dictionary) -> void:

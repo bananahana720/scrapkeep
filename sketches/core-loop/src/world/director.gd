@@ -553,6 +553,11 @@ func trigger_risk_beacon(count := 1) -> float:
 	return bonus
 
 
+# The stakes end with the Warden. What is already on its way still lands.
+func clear_risk_beacons() -> void:
+	risk_beacons = 0
+
+
 func release_banked_credits(kind: String, force := false) -> float:
 	if not credit_bank.has(kind):
 		return 0.0

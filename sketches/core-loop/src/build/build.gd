@@ -1488,7 +1488,7 @@ func yard_cleared(at: Vector3) -> void:
 	Companion.on_yard_cleared(ctx.run, ctx.spawner, at)
 
 
-func overtime_paid(at: Vector3, rings: int) -> void:
+func overtime_paid(at: Vector3, rings: int, finds: Array = []) -> void:
 	if scrapless() or rings <= 0:
 		return
 	_overtimes_paid += 1
@@ -1503,6 +1503,10 @@ func overtime_paid(at: Vector3, rings: int) -> void:
 		var picks: Array = Parts.roll_high_impact(rng, table, _class_id(), ctx.run.parts, 1, [], ctx.run.part_offers, stage, is_top, tree)
 		if not picks.is_empty():
 			ctx.run.add_part(picks[0], "overtime")
+	for rarity in finds:
+		var found: Array = Parts.roll_high_impact(rng, [rarity], _class_id(), ctx.run.parts, 1, [], ctx.run.part_offers, stage, rarity == "relic", tree)
+		if not found.is_empty():
+			ctx.run.add_part(found[0], "overtime")
 	if rings >= 3:
 		ctx.run.add_core("overtime", at)
 		var active := active_offer_for_channel("vault", ["rare", "relic"], rng, true)
