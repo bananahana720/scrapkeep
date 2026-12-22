@@ -52,12 +52,14 @@ const shaderStore = path.join(
 );
 
 // quirk: a fresh state folder compiles every shader again, minutes on a busy machine. Both stores name files by content, so checkouts can share them.
-// The driver empties a store that is over the limit of whichever game opens it, so a new limit needs a new folder name.
+// quirk: the driver empties a store that is over the limit of whichever game opens it, so a new limit needs a new folder name.
 const DRIVER_STORE_GB = 16;
 
 export function shareShaders(out, env, store = shaderStore) {
   const link = path.join(userDir(out), "shader_cache");
-  const [godot, driver] = ["godot", `driver-${DRIVER_STORE_GB}g`].map((name) => path.join(store, name));
+  const [godot, driver] = ["godot", `driver-${DRIVER_STORE_GB}g`].map((name) =>
+    path.join(store, name),
+  );
   for (const folder of [godot, driver, path.dirname(link)]) mkdirSync(folder, { recursive: true });
   if (!existsSync(link)) symlinkSync(godot, link);
   Object.assign(env, {
