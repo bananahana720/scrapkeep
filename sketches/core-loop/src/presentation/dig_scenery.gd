@@ -1002,12 +1002,6 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 	elif landmark_kind == "sinkhole":
 		_place_malpais_basalt(sites)
 		_build_lamp_string(_scenery, sites)
-		_build_command_cables(_scenery, sites, [
-			[Vector2(16.0, -345.0), Vector2(68.0, -295.0), Vector2(78.0, -215.0), Vector2(12.0, -168.0),
-				Vector2(-32.0, -92.0), Vector2(-6.0, -28.0)],
-			[Vector2(-10.0, 18.0), Vector2(-58.0, 95.0), Vector2(-12.0, 148.0), Vector2(62.0, 196.0),
-				Vector2(44.0, 272.0), Vector2(12.0, 310.0)],
-		])
 
 
 # Build an additive Fresnel glow volume as an ArrayMesh (avoids SphereMesh in prim_census_test).

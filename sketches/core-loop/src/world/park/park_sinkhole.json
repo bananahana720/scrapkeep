@@ -210,7 +210,7 @@
   {"id": "great_room_catch", "kind": "catch_wall", "site": "great_room", "recipe": "", "from": [48, -6], "heading_deg": -24, "radius": 240, "turn_deg": -28, "taper_m": 14, "height": 24, "foot": 8, "lean": 3, "lead": [30, 0], "rise_m": 20, "grip": 0}
  ],
  "weather_rows": [
-  {"id": "tube_mist", "kind": "cave_mist", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.00055, "color": "#9fb3b8"}, "sky": "clear", "sound": "cave_drip", "event_odds": {}, "handling": "none"},
+  {"id": "tube_mist", "kind": "cave_mist", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.005, "color": "#6b5d4e"}, "sky": "clear", "sound": "cave_drip", "event_odds": {}, "handling": "none"},
   {"id": "afternoon_monsoon", "kind": "cave_mist", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 8.0, "live_s": 45.0, "gap_s": 120.0, "fog": {"density": 0.003, "color": "#6b5d4e"}, "sky": "clear", "sound": "dust_hiss", "event_odds": {"cenote_drain": 0.5}, "handling": "none"}
  ],
  "activity_rows": [
