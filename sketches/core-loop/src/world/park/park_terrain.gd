@@ -326,15 +326,12 @@ static func make_render(parent: Node, label: String, id := "") -> Node3D:
 	node.mesh_lods = MESH_LODS
 	node.mesh_size = MESH_SIZE
 	node.visible = false
-	# Terrain3D generates the material on tree entry. Configure its final
-	# mode first so it never has to retire a freshly compiled manual shader.
-	var material: Object = ClassDB.instantiate("Terrain3DMaterial")
-	material.auto_shader = true
-	node.material = material
 	parent.add_child(node)
 	node.collision.mode = COLLISION_DISABLED
 	node.region_size = REGION_SIZE
 	node.vertex_spacing = VERTEX_SPACING
+	var material: Object = node.material
+	material.auto_shader = true
 	material.set_shader_param("auto_base_texture", GROUND_STRATA_ID)
 	material.set_shader_param("auto_overlay_texture", GROUND_FLOOR_ID)
 	material.set_shader_param("auto_slope", 1.0)

@@ -2003,7 +2003,11 @@ func _launch_whoosh() -> void:
 
 func _first_ground_ready() -> bool:
 	var ground = ctx.terrain.park_ground(1)
-	return ground == null or not ground.can_process() or ctx.terrain.is_ready(1)
+	if ground == null or not ground.can_process():
+		return true
+	if _first_start and world.preparing_machines(1):
+		return false
+	return ctx.terrain.is_ready(1)
 
 
 func _restore_chase() -> void:

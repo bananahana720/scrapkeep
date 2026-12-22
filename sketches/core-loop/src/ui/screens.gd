@@ -2447,6 +2447,10 @@ func _deal_cards(delta: float) -> void:
 	if _state != "title" or game.flow == null:
 		return
 	if game.has_method("gameplay_ready") and not game.gameplay_ready():
+		# Deal off-tree one pilot at a time as soon as unlocks are known.
+		# Waiting for the entire park would force all seven into one frame.
+		if game.has_method("first_start") and game.first_start() and game.progress != null and _deck.size() < game.flow.classes.size():
+			_deal_card()
 		return
 	_deal_wait = maxf(0.0, _deal_wait - delta)
 	var stage = game.presentation.get("title_stage") if game.presentation != null else null
