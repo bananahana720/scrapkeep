@@ -220,9 +220,9 @@ func _aim_shapes() -> void:
 	aim = _aim(eye, off)
 	_check("lock: 3 degrees off locks it", aim.get("state") == Augments.AIM_BODY and aim.get("body") == chaser,
 		"state %s, locked the chaser %s" % [aim.get("state"), aim.get("body") == chaser])
-	var wide := centre + (Vector3.RIGHT * (centre - eye).length() * tan(deg_to_rad(16.0)))
+	var wide := centre + (Vector3.RIGHT * (centre - eye).length() * tan(deg_to_rad(30.0)))
 	aim = _aim(eye, wide)
-	_check("lock: 16 degrees off is outside the cone", aim.get("body") == null, "state %s" % aim.get("state"))
+	_check("lock: 30 degrees off is outside the cone", aim.get("body") == null, "state %s" % aim.get("state"))
 
 	var wall := StaticBody3D.new()
 	var box := CollisionShape3D.new()
@@ -237,7 +237,7 @@ func _aim_shapes() -> void:
 	_check("lock: a wall refuses it", aim.get("body") != chaser, "a chaser behind a wall: state %s, body %s" % [aim.get("state"), aim.get("body")])
 	wall.free()
 
-	var floor_point := _point(0, -6, 0.0)
+	var floor_point := _point(6, -6, 0.0)
 	aim = _aim(eye, floor_point)
 	var space: PhysicsDirectSpaceState3D = _game.get_world_3d().direct_space_state
 	var plain := Augments.grapple_target(space, eye, (floor_point - eye).normalized(), _player.ball_position(),
