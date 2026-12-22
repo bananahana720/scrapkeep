@@ -5,6 +5,8 @@ const Fx := preload("res://src/presentation/fx_library.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
+const Perch := preload("res://src/presentation/brindle_perch.gd")
+var chair := Perch.new()
 var _river: Array[MeshInstance3D] = []
 var _shutters: Array[MeshInstance3D] = []
 var _heat: Material
@@ -54,6 +56,7 @@ func build(arena: Node3D) -> void:
 	_exhaust.visibility_aabb = AABB(Vector3(-56, -3, -56), Vector3(112, 32, 112))
 	_exhaust.set_instance_shader_parameter("tint", Color("53413b"))
 	add_child(_exhaust)
+	add_child(chair)
 	# The raised arena sits above the stage terrain. Continue its sandstone
 	# terraces out to the haze so flying over a bank never reveals that seam.
 	_strip(self, [Vector2(59, 7), Vector2(82, 4), Vector2(109, 5), Vector2(131, 0),
@@ -85,6 +88,7 @@ func fit(mouth: MeshInstance3D, vents: Array[Node3D]) -> void:
 	_exhaust.reparent(mouth.get_parent(), false)
 	_exhaust.position = Vector3(0, 10.2, -3.4)
 	_throat.reparent(mouth, false)
+	chair.build(get_parent(), mouth.get_parent(), _iron)
 	var swivel := _disc(mouth.get_parent(), 1.78, 6.8, 8.4, _iron)
 	swivel.position.z = mouth.position.z
 	_disc(swivel, 2.1, 0.65, 1.68, _teal)

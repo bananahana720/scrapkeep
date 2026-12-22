@@ -2,6 +2,9 @@ extends Node3D
 
 signal struck(part: String, broken: bool)
 
+const Requisition := preload("res://src/boss/requisition.gd")
+const BossModel := preload("res://src/boss/boss_model.gd")
+const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const View := preload("res://src/boss/brindle_view.gd")
 const Load := preload("res://src/boss/crane_load.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -79,6 +82,7 @@ func enter(phase: int) -> void:
 	_loose = false
 	_lined_up = null
 	if _river != null:
+		_river.chair.visible = phase < 4
 		_river.stoke(phase == 3)
 	if _mouth != null:
 		_mouth.basis = Basis.IDENTITY
@@ -200,16 +204,43 @@ func nudge(dt: float, target: Node3D) -> void:
 			wheel.create_tween().tween_property(wheel, "rotation:y", PI * 0.5, 0.5).as_relative()
 
 
-func fit_scooter(scooter: Node3D) -> void:
-	# A forked pennant stays above the player's shell even on the last metre.
+func fit_scooter(scooter: Node3D) -> AnimationPlayer:
+	var body := MeshInstance3D.new()
+	body.name = "ScooterHullCraft"
+	body.mesh = EnemyBossCraft.brindle_scooter_hull(Vector3(2.0, 1.0, 2.8))
+	body.material_override = EnemyBossCraft.craft_shader_material("brindle_scooter_brass", "oxidized_hull_plating", Palette.BRASS, Palette.AMBER, 0.44, 0.68, Palette.AMBER, 0.8)
+	scooter.add_child(body)
+	var anim := Requisition.dress_scooter(scooter)
+	if anim != null:
+		BossModel.hide_primitive(body)
+		BossModel.play(anim, "eject")
+	for child in scooter.get_children():
+		if child is Node3D and not child is CollisionShape3D:
+			child.scale *= 1.5
+	var stool := MeshInstance3D.new()
+	var seat := BoxMesh.new()
+	seat.size = Vector3(3.26, 0.46, 2.0)
+	stool.mesh = seat
+	stool.position = Vector3(-2.75, 3.03, 1.2)
+	stool.material_override = Palette.solid(Palette.BRASS)
+	scooter.add_child(stool)
+	var brace := MeshInstance3D.new()
+	var spar := BoxMesh.new()
+	spar.size = Vector3(0.86, 3.75, 0.89)
+	brace.mesh = spar
+	brace.position = Vector3(-1.56, 1.6, 1.2)
+	brace.rotation.z = 0.68
+	brace.material_override = Palette.solid(Palette.CHARCOAL)
+	scooter.add_child(brace)
+	# Keep the pennant above the shell but below the rider's face.
 	var mast := MeshInstance3D.new()
 	var pole := CylinderMesh.new()
 	pole.top_radius = 0.055
 	pole.bottom_radius = 0.105
-	pole.height = 5.6
+	pole.height = 3.6
 	mast.mesh = pole
 	mast.material_override = Palette.solid(Palette.BRASS)
-	mast.position = Vector3(0.86, 2.65, 1.2)
+	mast.position = Vector3(1.55, 1.65, 1.2)
 	scooter.add_child(mast)
 	for side in [-1.0, 1.0]:
 		var flag := MeshInstance3D.new()
@@ -217,7 +248,7 @@ func fit_scooter(scooter: Node3D) -> void:
 		tail.size = Vector3(0.12, 0.49, 2.7)
 		flag.mesh = tail
 		flag.material_override = Palette.unshaded(Palette.AMBER)
-		flag.position = Vector3(0, 2.0 + side * 0.42, 1.25)
+		flag.position = Vector3(0, 1.15 + side * 0.42, 1.25)
 		flag.rotation.x = -side * 0.15
 		mast.add_child(flag)
 	for i in loads.size():
@@ -235,6 +266,7 @@ func fit_scooter(scooter: Node3D) -> void:
 		cache.rotation.x = PI * 0.5
 		scooter.add_child(cache)
 		_cases.append(cache)
+	return anim
 
 
 func shed_case(at: Vector3) -> bool:
@@ -254,6 +286,8 @@ func shed_case(at: Vector3) -> bool:
 
 
 func cooling(dt: float, phase: int, ball: Vector3) -> void:
+	if _river != null and phase <= 3:
+		_river.chair.travel(ball, get_viewport().get_camera_3d(), dt)
 	if phase == 1 or phase == 3:
 		# The bowl floor is well below the deck. Present the opening
 		# broadside at ball height, then turn to meet a taut line.
@@ -302,6 +336,18 @@ func shutdown() -> void:
 
 func watch(focus: Node3D, phase: int) -> void:
 	_sight.focus = _mouth if phase == 1 and returning() else focus
+
+
+func signal_order(mark) -> void:
+	if _river != null:
+		_river.chair.warn(mark.warn_seconds)
+
+
+func board_scooter(fallback: Vector3) -> Vector3:
+	if _river == null:
+		return fallback
+	_river.chair.hide()
+	return _river.chair.global_position
 
 
 func horn(at: Vector3) -> void:
@@ -362,3 +408,19 @@ func obstacle(from: Vector3, heading: Vector3, bow: float, length: float, width:
 func crush(obstacle_hit: Dictionary) -> void:
 	obstacle_hit.part.hide()
 	_burst.call(self, "brass_spark", obstacle_hit.at, 28)
+
+
+static func landing(arena, ball: Vector3, velocity: Vector3) -> float:
+	var angle: float = arena.angle_of(ball)
+	var side := 1.0 if arena.tangent(angle).dot(velocity) >= 0.0 else -1.0
+	return angle + side * 0.34
+
+
+static func pace(eject: Dictionary, clock: float, phase_clock: float, gap: float) -> float:
+	var burn: float = float(eject.get("boost_until", -1.0)) - clock
+	if burn > 0.0:
+		return lerpf(21.0, 26.0, smoothstep(0.0, 0.75, burn))
+	var speed := lerpf(22.0, Rules.SCOOTER_SPEED, maxf(smoothstep(9.0, 18.0, gap), smoothstep(18.0, 36.0, phase_clock)))
+	if clock < eject.get("slow_until", -1.0):
+		speed = maxf(Rules.SCOOTER_MIN_SPEED, speed * Rules.SCOOTER_SLOW)
+	return speed

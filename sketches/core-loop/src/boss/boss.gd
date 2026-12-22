@@ -1434,22 +1434,10 @@ func _begin_eject() -> void:
 	scooter.setup(self, "scooter", "scooter", Vector3(3.0, 2.0, 4.2), Vector2(2.2, 1.4))
 	arena.add_child(scooter)
 	scooter.set_solid(false)
-	var body := MeshInstance3D.new()
-	body.name = "ScooterHullCraft"
-	body.mesh = EnemyBossCraft.brindle_scooter_hull(Vector3(2.0, 1.0, 2.8))
-	body.material_override = EnemyBossCraft.craft_shader_material("brindle_scooter_brass", "oxidized_hull_plating", Palette.BRASS, Palette.AMBER, 0.44, 0.68, Palette.AMBER, 0.8)
-	scooter.add_child(body)
-	_scooter_anim = Requisition.dress_scooter(scooter)
-	if _scooter_anim != null:
-		BossModel.hide_primitive(body)
-		BossModel.play(_scooter_anim, "eject")
-	for child in scooter.get_children():
-		if child is Node3D and not child is CollisionShape3D:
-			child.scale *= 1.5
+	_scooter_anim = works.fit_scooter(scooter)
 	var ball: Vector3 = ctx.player.shown_position()
-	works.fit_scooter(scooter)
-	var land: float = arena.angle_of(ball) + PI
-	var from: Vector3 = ship.to_global(Vector3(0.0, Requisition.DECK + 1.5, 4.8))
+	var land := Works.landing(arena, ball, ctx.player.planar_velocity())
+	var from: Vector3 = works.board_scooter(ship.to_global(Vector3(0.0, Requisition.DECK + 1.5, 4.8)))
 	scooter.move_to(from)
 	_eject = {"t": 0.0, "from": from, "angle": land, "landed": false, "dir": 1.0, "slow_until": -1.0}
 	_commit_eject_mark(land)
@@ -1494,7 +1482,7 @@ func _step_scooter(delta: float) -> void:
 		_eject["t"] += delta
 		var f := clampf(_eject["t"] / Rules.EJECT_FLIGHT, 0.0, 1.0)
 		var to: Vector3 = arena.point_at(_eject["angle"], Rules.SCOOTER_RING, 0.7)
-		var at: Vector3 = (_eject["from"] as Vector3).lerp(to, f) + Vector3.UP * 14.0 * 4.0 * f * (1.0 - f)
+		var at: Vector3 = (_eject["from"] as Vector3).lerp(to, f) + Vector3.UP * 6.0 * 4.0 * f * (1.0 - f)
 		scooter.move_to(at)
 		if f >= 1.0:
 			_eject["landed"] = true
@@ -1524,13 +1512,8 @@ func _step_scooter(delta: float) -> void:
 
 
 func scooter_speed() -> float:
-	var burn: float = float(_eject.get("boost_until", -1.0)) - clock
-	if burn > 0.0:
-		return lerpf(21.0, 34.0, smoothstep(0.0, 0.75, burn))
-	var speed := lerpf(21.0, Rules.SCOOTER_SPEED, smoothstep(18.0, 36.0, phase_clock))
-	if clock < _eject.get("slow_until", -1.0):
-		speed = maxf(Rules.SCOOTER_MIN_SPEED, speed * Rules.SCOOTER_SLOW)
-	return speed
+	var gap: float = ctx.player.shown_position().distance_to(scooter.global_position)
+	return Works.pace(_eject, clock, phase_clock, gap)
 
 
 func scooter_landed() -> bool:
@@ -1683,6 +1666,7 @@ func _new_hazard():
 func _add_hazard(h) -> void:
 	arena.add_child(h)
 	hazards.append(h)
+	works.signal_order(h)
 
 
 func _cancel_hazards() -> void:

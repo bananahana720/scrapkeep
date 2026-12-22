@@ -15,6 +15,7 @@ const RUST := Color("ec4a21")
 const SEAT := Vector3(0, 0.44, 0.24)
 
 var _paint := Palette.solid(Color.WHITE, 0.0, false)
+var _driver
 var _head: Node3D
 var _eyes: Node3D
 var _arms: Array[Node3D] = []
@@ -43,6 +44,7 @@ func _init() -> void:
 func _ready() -> void:
 	var sled = get_parent()
 	if sled.get("role") == "scooter" and sled.boss.phase == 4:
+		_driver = sled.boss.ctx.player
 		_mount_boosters(sled)
 
 
@@ -182,3 +184,25 @@ static func _badger() -> ArrayMesh:
 		_cut(surface, SUN, Vector3(side * 0.1, 0.88, -1.23), Vector3(0.26, 0.08, 0.04), side * 0.6)
 		_cut(surface, GOLD, Vector3(side * 0.63, 1.01, -0.92), Vector3(0.49, 0.09, 0.09), side * 0.3)
 	return surface.commit()
+
+
+# Give the order with one hand, then chop down at the end of the mark.
+func signal_order(remaining: float, side: float) -> void:
+	var up := smoothstep(0.0, 0.23, remaining)
+	var turn := 0.0 if MotionPrefs.reduced_motion else side * 0.18 * up
+	_head.rotation = Vector3(-0.19, turn, turn)
+	for i in 2:
+		var hand := -1.0 if i == 0 else 1.0
+		var wave := up if hand == side else 0.0
+		_arms[i].rotation = Vector3(1.25 + wave * 0.87, 0.0, hand * (0.18 + wave * 1.03))
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_driver) or get_parent().get("role") != "scooter":
+		set_process(false)
+		return
+	var driver: Vector3 = _driver.shown_position()
+	var face := (driver - global_position).slide(Vector3.UP)
+	if face.length_squared() > 0.05:
+		global_basis = Basis.looking_at(face).scaled(Vector3.ONE * 2.31)
+	signal_order(1.0, -1.0)
