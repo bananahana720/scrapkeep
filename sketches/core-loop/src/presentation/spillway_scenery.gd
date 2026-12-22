@@ -173,7 +173,7 @@ const CROSSINGS := {
 const RELIEF := {
 	"landmark_dam": [
 		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "feet": [Vector3(-29, 121, 148), Vector3(19, 121, 148)], "range_m": 310.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(46, 18, 531), Vector3(99, 18, 574)],
+		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(60, 18, 530)],
 			"roof_feet": [Vector4(101.7, 21.4, 532, 19.9)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},

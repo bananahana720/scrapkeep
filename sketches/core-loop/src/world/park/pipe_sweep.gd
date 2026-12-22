@@ -147,8 +147,7 @@ static func bents(path: Array[Frame], ground: Callable) -> Array[PackedVector3Ar
 
 
 ## What a standing pipe rests on, every SADDLE_M along it, in the same four points as `bents`. A pipe close to the
-## ground lies on a pier instead: two points, foot and head of one block. The first `free_m` metres from its mouth
-## hang free, for a pipe with a way under it.
+## ground lies on a pier instead: two points, foot and head of one block.
 static func saddles(row: Dictionary, ground: Callable) -> Array[PackedVector3Array]:
 	var from := Vector3(row["from"][0], row["from"][1], row["from"][2])
 	var to := Vector3(row["to"][0], row["to"][1], row["to"][2])
@@ -161,8 +160,6 @@ static func saddles(row: Dictionary, ground: Callable) -> Array[PackedVector3Arr
 	var count := floori(from.distance_to(to) / SADDLE_M)
 	for k in count:
 		var middle := from.lerp(to, (k + 0.6) / count)
-		if from.distance_to(middle) < float(row.get("free_m", 0.0)):
-			continue
 		var belly := middle + Vector3.DOWN * radius * from.distance_to(to) / level.length()
 		var low := _ground_at(ground, belly)
 		var tall := belly.y - low

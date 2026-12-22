@@ -349,6 +349,11 @@ export const LIGHT_OWNERS = {
     owner:
       "WakingLightPool under ctx.root, session-lived; lent to the arena and floors, darkened and returned before exit or drop",
   },
+  "src/presentation/park_scenes.gd": {
+    sites: 1,
+    owner:
+      "session-lived SceneLampPool under park_props; darkened and hidden on reset, never freed with a stage-freed scene node",
+  },
 };
 
 const lightNew = /\b(?:Omni|Spot|Directional)Light3D\.new\(/;

@@ -36,6 +36,7 @@ const ThreadGuard := preload("res://src/core/thread_guard.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const LitterKits := preload("res://src/presentation/litter_kits.gd")
+const ParkScenes := preload("res://src/presentation/park_scenes.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -418,6 +419,7 @@ func _reset() -> void:
 	QuietGun.housing_path = QuietGun.HOUSING
 	Swatter.parts_override = []
 	LitterKits.reset_cache()
+	ParkScenes.reset_cache()
 	_reset_input()
 
 

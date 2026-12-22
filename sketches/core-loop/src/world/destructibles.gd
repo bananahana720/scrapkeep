@@ -173,6 +173,8 @@ class Piece extends RefCounted:
 	var family := ""
 	var order := 0
 	var intact := true
+	# Loose, it breaks at any pace.
+	var loose := false
 	# No body: it is broken through, never run into.
 	var passable := false
 	var refused_at := -1000.0
@@ -601,6 +603,11 @@ func move_piece(id: String, centre: Vector3) -> void:
 		p.base_visual_pos = centre
 
 
+func loosen(id: String, loose: bool) -> void:
+	if _pieces.has(id):
+		(_pieces[id] as Piece).loose = loose
+
+
 func body_of(id: String) -> StaticBody3D:
 	return (_pieces[id] as Piece).body if _pieces.has(id) else null
 
@@ -804,7 +811,7 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 		var dist: float = seen["dist"]
 		if dist > reach or heading.dot(dir) < HEADING_COS:
 			continue
-		if effective_heft >= p.tier and flat >= _bar(p.tier):
+		if p.loose or (effective_heft >= p.tier and flat >= _bar(p.tier)):
 			_shatter(p, seen["at"], heading, flat, false, "", effective_heft)
 		elif dist <= CONTACT_M and flat >= REFUSED_FLOOR * _live_cruise():
 			_refuse(p, seen["at"], heading)

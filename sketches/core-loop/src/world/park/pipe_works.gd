@@ -15,6 +15,8 @@ signal built(rows: Array, ground: Callable)
 ## A ridden kicker gave way. `carried` is the ball's velocity as it left.
 signal kicker_broke(id: String, carried: Vector3)
 
+const IRON_NORMAL := preload("res://assets/textures/pbr/nb3_w1_sluice_iron_normal.png")
+const IRON_ROUGH := preload("res://assets/textures/pbr/nb3_w1_sluice_iron_roughness.png")
 const TINTS := {
 	"plain": Color(0.42, 0.44, 0.47),
 	"way_out": Color(0.10, 0.75, 0.70),
@@ -284,7 +286,6 @@ func _build_pipe(row: Dictionary) -> void:
 	cylinder.radius = radius
 	cylinder.height = from.distance_to(to)
 	shape.shape = cylinder
-	shape.disabled = row.get("passes", false)
 	body.add_child(shape)
 	var view := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
@@ -409,7 +410,12 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, tint: String, solid: bool)
 func _material(tint: String) -> StandardMaterial3D:
 	if not _materials.has(tint):
 		var material := StandardMaterial3D.new()
-		material.roughness = 0.85
+		material.normal_enabled = true
+		material.normal_texture = IRON_NORMAL
+		material.roughness_texture = IRON_ROUGH
+		material.uv1_triplanar = true
+		material.uv1_world_triplanar = true
+		material.uv1_scale = Vector3.ONE * 0.25
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		if tint == "vertex":
 			material.vertex_color_use_as_albedo = true

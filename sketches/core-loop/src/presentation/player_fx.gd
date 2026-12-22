@@ -490,7 +490,9 @@ func _wire() -> void:
 	_wire_redline()
 	events.world_fact.connect(func(kind: String, at: Vector3):
 		if kind == "call_met":
-			impact_frame(at, 1.0))
+			impact_frame(at, 1.0)
+		elif kind == "timber_dust":
+			FxLibrary.burst(ctx.root, "slam_dust", at, 8))
 
 
 func _pilot_id() -> String:

@@ -1921,7 +1921,7 @@
       "L35": 228
     },
     "sketches/core-loop/assets/models/park/spillway_outfall.glb": {
-      "L35": 13
+      "L35": 10
     },
     "sketches/core-loop/assets/models/park/spillway_penstock.glb": {
       "L35": 7
@@ -1931,8 +1931,8 @@
       "L35": 85
     },
     "sketches/core-loop/assets/models/park/spillway_seep.glb": {
-      "L33": 54,
-      "L35": 44
+      "L33": 31,
+      "L35": 37
     },
     "sketches/core-loop/assets/models/park/spillway_shingle.glb": {
       "L35": 71
