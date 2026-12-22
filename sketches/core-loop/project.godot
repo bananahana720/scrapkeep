@@ -61,3 +61,11 @@ water_flow_scale={
 "type": "float",
 "value": 1.0
 }
+water_basin={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+water_datum={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
