@@ -34,9 +34,13 @@ const SHAKE_HZ := 40.0
 const STAY_S := 1.5
 # A tool that has something to say stands a little larger than the row it belongs to.
 const CALL_SCALE := 1.22
-# While the ball rolls the row is lamps on a panel, large enough to count from the corner of the eye:
-# a full cream disc is ready, a dark one is not.
-const REST_SCALE := 0.8
+# While the ball rolls the row is lamps on a panel, counted from the corner of the eye: a large cream
+# disc is ready. What refills is small and dark. Of more ready ones than can be counted, those used
+# longest ago step back too, small but still cream.
+const FRONT := 4
+const FRONT_SCALE := 0.94
+const BACK_SCALE := 0.5
+const STEP_S := 0.18
 const FACE := 0.94
 const FACE_IN_RIM := 0.76
 const PICTURE := 0.58
@@ -81,6 +85,10 @@ var _stay := {}
 # Where a calling tool stands while the row is away: next to the gauge, in the row's own order.
 var _called_x := {}
 var _was_picked := {}
+# 1 while a tool stands at full size, 0 while it stands back; and when each was last used.
+var _forward := {}
+var _used_at := {}
+var _was_charges := {}
 var _refund_pending := {}
 var _refund_flashes := {}
 var _refund_count := 0
@@ -97,9 +105,28 @@ func presence(slot: String) -> float:
 	return float(_there.get(slot, 0.0))
 
 
-# How large a tool is drawn: small in the row, larger when it calls, plain size beside its key.
+# How large a tool is drawn: by its rank in the row, larger when it calls, plain size beside its key.
 func tool_scale(slot: String) -> float:
-	return lerpf(lerpf(REST_SCALE, CALL_SCALE, presence(slot)), 1.0, _keys)
+	return lerpf(lerpf(lerpf(BACK_SCALE, FRONT_SCALE, float(_forward.get(slot, 0.0))), CALL_SCALE, presence(slot)), 1.0, _keys)
+
+
+static func usable(entry: Dictionary) -> bool:
+	var state: String = entry["state"]
+	return state in ["ready", "active"] or state == "cooling" and int(entry["charges"]) > 0 and slot_reason(entry) != "empty"
+
+
+# The tools that stand at full size: ready, at most four, the picked one and the last used first.
+func front() -> Array[String]:
+	var ready: Array = slots.filter(usable)
+	var order := {}
+	for i in ready.size():
+		var name := slot_name(ready[i])
+		order[name] = [1 if ready[i].get("selected", false) else 0, float(_used_at.get(name, -1.0)), -i]
+	ready.sort_custom(func(a, b): return order[slot_name(a)] > order[slot_name(b)])
+	var out: Array[String] = []
+	for entry in ready.slice(0, FRONT):
+		out.append(slot_name(entry))
+	return out
 
 
 # The key of a tool: with the whole row while the ball rests, else only with the tool that calls.
@@ -119,8 +146,13 @@ func _speaks(entry: Dictionary) -> bool:
 
 func _step_presence(delta: float) -> void:
 	var moved := false
+	var lead := front()
 	for entry in slots:
 		var name := slot_name(entry)
+		var goes := 1.0 if name in lead else 0.0
+		var at := float(_forward.get(name, goes))
+		_forward[name] = move_toward(at, goes, delta / STEP_S)
+		moved = moved or _forward[name] != at or not _called_x.has(name)
 		var picked: bool = entry.get("selected", false)
 		if _speaks(entry) or picked != bool(_was_picked.get(name, picked)):
 			_stay[name] = STAY_S
@@ -283,6 +315,10 @@ func update_slots(list: Array, class_tint: Color, class_shape := "ring") -> void
 		if entry["state"] == "ready" and _last_state.get(id, "ready") == "cooling":
 			_pulses[id] = PULSE_SECONDS
 			swelled = true
+		var name := slot_name(entry)
+		if _last_state.get(id, "") == "ready" and entry["state"] in ["cooling", "active"] or int(entry["charges"]) < int(_was_charges.get(name, 0)):
+			_used_at[name] = _clock
+		_was_charges[name] = int(entry["charges"])
 		_last_state[id] = entry["state"]
 	if swelled:
 		_ring_ready()
@@ -569,13 +605,12 @@ func _draw_disc(entry: Dictionary, rect: Rect2) -> void:
 	var r := rect.size.x * 0.5
 	var state: String = entry["state"]
 	var name := slot_name(entry)
-	var reason := slot_reason(entry)
 	draw_texture_rect(DISC, rect.grow(r * 0.12), false, Color(1.0, 1.0, 1.0, there))
-	var usable := state in ["ready", "active"] or state == "cooling" and int(entry["charges"]) > 0 and reason != "empty"
-	if usable:
+	var ready := usable(entry)
+	if ready:
 		draw_circle(mid, r * (FACE if charge_sections(entry).is_empty() else FACE_IN_RIM), Palette.LEDGER_CREAM, true, -1.0, true)
-	var light := 1.0 if usable else (0.45 if state == "cooling" else 0.25)
-	var ink := UiTokens.INK if usable else Color(Palette.LEDGER_CREAM, light)
+	var light := 1.0 if ready else (0.45 if state == "cooling" else 0.25)
+	var ink := UiTokens.INK if ready else Color(Palette.LEDGER_CREAM, light)
 	var face := Rect2(mid - Vector2.ONE * r * PICTURE, Vector2.ONE * r * PICTURE * 2.0)
 	if entry.has("gear_mark"):
 		draw_texture_rect(entry.gear_mark, face, false, Color(1.0, 1.0, 1.0, light * there))

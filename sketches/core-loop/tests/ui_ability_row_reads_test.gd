@@ -18,7 +18,9 @@ const T := preload("res://tests/support/t.gd")
 #   d  the chain counter's links, times sign and two digits fit its box, and its text is still
 #      the count;
 #   e  the notes' ultimate key wears the meter arc, inside its tile;
-#   f  a tool that calls grows without ever covering its neighbour.
+#   f  a tool that calls grows without ever covering its neighbour;
+#   g  at most four ready tools stand at full size, the picked and the last used ones; what refills
+#      is clearly smaller, and one that is ready again after its use comes back to the front.
 
 var _t := T.new("ui_ability_row_reads_test")
 
@@ -30,6 +32,7 @@ func _initialize() -> void:
 	_chain()
 	_notes_arc()
 	_no_overlap()
+	_ranks()
 	quit(_t.verdict())
 
 
@@ -132,4 +135,31 @@ func _no_overlap() -> void:
 		for n in names.size() - 1:
 			worst = minf(worst, bar.socket_on_screen(names[n + 1]).position.x - bar.socket_on_screen(names[n]).end.x)
 	_t.check("f: growing discs keep clear of each other", names.size() > 1 and worst > 0.0, "%d tools, least gap %.1f px" % [names.size(), worst])
+	bar.free()
+
+
+func _ranks() -> void:
+	var bar := AbilityBar.new()
+	root.add_child(bar)
+	bar.resting = false
+	var row: Array = []
+	for i in 6:
+		row.append({"id": "tool%d" % i, "slot": "tool%d" % i, "state": "ready", "charges": 1, "max_charges": 1, "cooldown_frac": 0.0, "icon": "", "key": "", "selected": i == 5})
+	var settle := func(states: Dictionary) -> void:
+		var now := row.duplicate(true)
+		for i in states:
+			now[i]["state"] = states[i]
+			now[i]["charges"] = 0
+		bar.update_slots(now, Color.WHITE)
+		for k in 200:
+			bar.step(1.0 / 60.0)
+	settle.call({})
+	var size := func(i: int) -> float: return bar.tool_scale("tool%d" % i)
+	_t.eq("g: of six ready tools four stand at full size, the picked one among them", bar.front(), ["tool5", "tool0", "tool1", "tool2"] as Array[String])
+	settle.call({0: "cooling"})
+	_t.check("g: a refilling tool is clearly smaller than a ready one", size.call(0) < size.call(1) * 0.65, "%.2f against %.2f" % [size.call(0), size.call(1)])
+	_t.check("g: and the next ready one takes its place", "tool3" in bar.front() and "tool0" not in bar.front(), str(bar.front()))
+	settle.call({3: "cooling"})
+	settle.call({})
+	_t.eq("g: ready again, what was used last stands in front", bar.front(), ["tool5", "tool3", "tool0", "tool1"] as Array[String])
 	bar.free()
