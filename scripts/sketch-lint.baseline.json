@@ -1402,5 +1402,29 @@
     "sketches/core-loop/src/world/park/props/park_dam.json": 28,
     "sketches/core-loop/src/world/park/props/park_flume.json": 1,
     "sketches/core-loop/src/world/park/props/park_sinkhole.json": 4
+  },
+  "L49": {
+    "sketches/core-loop/tests/arrival_census_test.gd": 1,
+    "sketches/core-loop/tests/bowl_approach_test.gd": 1,
+    "sketches/core-loop/tests/dig_gallery_test.gd": 1,
+    "sketches/core-loop/tests/dig_scenery_grounding_test.gd": 1,
+    "sketches/core-loop/tests/director_breather_test.gd": 1,
+    "sketches/core-loop/tests/highdraft_skyline_test.gd": 1,
+    "sketches/core-loop/tests/landmark_impostor_test.gd": 1,
+    "sketches/core-loop/tests/park_cache_faces_test.gd": 2,
+    "sketches/core-loop/tests/park_feature_census_test.gd": 1,
+    "sketches/core-loop/tests/park_ground_bite_test.gd": 2,
+    "sketches/core-loop/tests/park_landmarks_test.gd": 4,
+    "sketches/core-loop/tests/park_regions_test.gd": 1,
+    "sketches/core-loop/tests/park_routes_test.gd": 1,
+    "sketches/core-loop/tests/park_scrap_lines_test.gd": 1,
+    "sketches/core-loop/tests/park_warden_hardpoints_test.gd": 4,
+    "sketches/core-loop/tests/perch_ahead_test.gd": 1,
+    "sketches/core-loop/tests/radio_test.gd": 1,
+    "sketches/core-loop/tests/rib_cache_spots_test.gd": 2,
+    "sketches/core-loop/tests/ring_spots_test.gd": 2,
+    "sketches/core-loop/tests/scatter_rows_test.gd": 2,
+    "sketches/core-loop/tests/site_variants_test.gd": 2,
+    "sketches/core-loop/tests/smoke_column_test.gd": 1
   }
 }

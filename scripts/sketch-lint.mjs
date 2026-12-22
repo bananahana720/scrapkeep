@@ -20,6 +20,7 @@ import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
 import { lintSignalRed } from "./signal-red.mjs";
 import { lintOldLook } from "./old-look.mjs";
+import { namedParkBranches } from "./park-names.mjs";
 import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
 
 const root = REPO_ROOT;
@@ -45,6 +46,7 @@ const COUNT_BASELINED_RULES = [
   "L46",
   "L47",
   "L48",
+  "L49",
 ];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
@@ -2453,6 +2455,7 @@ export function lintSketch(sketch) {
   const findings = [];
   const testFiles = sources(path.join(directory, "tests"), new Set([".gd"]));
   const seenTestRels = new Set();
+  const parks = parkFiles(directory).map((rel) => /park_(\w+)\.json$/.exec(rel)[1]);
   for (const file of testFiles) {
     findings.push(...lintL1(file.path, file.text));
     if (sketch === "core-loop") {
@@ -2465,6 +2468,8 @@ export function lintSketch(sketch) {
       findings.push(...lintL25File(file.path, file.text));
       findings.push(...lintL26(file.path, file.text));
       findings.push(...lintL28(file.path, rel, file.text));
+      for (const item of namedParkBranches(rel, file.text, parks))
+        findings.push(finding(item.rule, file.path, item.line, item.message));
     }
   }
   if (sketch === "core-loop") {
