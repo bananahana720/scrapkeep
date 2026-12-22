@@ -13,6 +13,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // The centreline of the canal, and how far from it the racing floor reaches; no slab is lost inside that.
 uniform float canal_x = 128.0;
 uniform float floor_half = 10.0;
+// The lining's own pour: a grey cement, lighter and cooler than the cream of the walls built of it.
+uniform vec3 lining_grey : source_color = vec3(0.75, 0.75, 0.73);
 // How far over the floor the old flood stood (the dam dressing's FLOOD_LINE_M).
 const float FLOOD_LINE_M = 3.85;
 // The canal floor's height every 8 m along x = canal_x from z = -472, from the park_dam bake.
@@ -50,6 +52,18 @@ vec2 canal_stone(vec2 bed, bool steep, float bare) {
 	return vec2(cover * step(0.01, radius), (0.55 + 0.8 * lit) * (0.75 + 0.5 * world_grain(nest + 1.0)));
 }
 
+// Neighbouring slabs never match: a walk across the grid puts them well apart in its range.
+float canal_kind(vec2 cell, float salt) {
+	return fract(dot(cell, vec2(0.381966, 0.754878)) + 0.16 * world_grain(cell + salt));
+}
+
+// Whether a wall has a contraction joint at the lower end of panel `panel`: every third one does, and some
+// between, so a bay is one, two or three panels long.
+bool canal_joint(float panel) {
+	float k = floor(panel + 0.5);
+	return mod(k, 3.0) < 0.5 || world_grain(vec2(k, 91.0)) < 0.4;
+}
+
 float floor_height(float z) {
 	float t = clamp((z + 472.0) / 8.0, 0.0, 87.999);
 	return mix(FLOOR_Y[int(t)], FLOOR_Y[int(t) + 1], fract(t));
@@ -84,7 +98,7 @@ void fragment() {
 		lum = 0.3;
 	}
 	float tone = mix(1.0, clamp(lum / 0.30, 0.6, 1.4), 0.12);
-	vec3 albedo = mix(COLOR.rgb, concrete_cream * tone, plain * 0.94) * mix(1.0, grain, 0.9);
+	vec3 albedo = mix(COLOR.rgb, lining_grey * tone, plain * 0.94) * mix(1.0, grain, 0.7);
 	float roughness = s.roughness;
 	vec3 normal = n + relief;
 	float occlusion = 1.0;
@@ -93,25 +107,74 @@ void fragment() {
 	float off_centre = abs(world.x - canal_x);
 	float above = world.y - floor_height(world.z);
 	float floor_face = smoothstep(0.86, 0.95, n.y) * plain;
-	vec3 pale = concrete_cream * vec3(0.84, 0.79, 0.70) * mix(1.0, grain, 0.9);
+	vec3 pale = lining_grey * vec3(0.88, 0.85, 0.79) * mix(1.0, grain, 0.8);
 	albedo = mix(albedo, pale, floor_face * 0.88);
 
 	vec2 at = face / SLAB;
 	vec2 cell = floor(at);
 	vec2 in_m = fract(at) * SLAB;
 	vec2 from_joint = min(in_m, SLAB - in_m);
+	// `cell` is one pour and `leaf` one form panel; on the floor a slab is both.
+	vec2 leaf = cell;
+	vec2 in_panel = from_joint;
+	if (steep) {
+		float panel = floor(at.y);
+		float along = in_m.y;
+		float first = canal_joint(panel) ? panel : (canal_joint(panel - 1.0) ? panel - 1.0 : panel - 2.0);
+		float low = along + (panel - first) * SLAB.y;
+		float high = SLAB.y - along + (canal_joint(panel + 1.0) ? 0.0 : (canal_joint(panel + 2.0) ? SLAB.y : 2.0 * SLAB.y));
+		// Each bay was poured by itself, so its lift lines stand at their own height.
+		float raised = face.x + floor(world_grain(vec2(first, 57.0)) * 4.0) * 0.25 * SLAB.x;
+		float lift = floor(raised / SLAB.x);
+		cell = vec2(lift, first);
+		leaf = vec2(lift, panel);
+		in_m.x = raised - lift * SLAB.x;
+		float level = min(in_m.x, SLAB.x - in_m.x);
+		from_joint = vec2(level, min(low, high));
+		in_panel = vec2(level, min(along, SLAB.y - along));
+	}
 	float own = world_grain(cell + (steep ? 141.0 : 41.0));
 	float other = world_grain(cell.yx + 7.0);
-	albedo *= mix(1.0, 0.87 + 0.26 * own, plain);
+	albedo *= mix(1.0, 0.82 + 0.32 * canal_kind(cell, 41.0), plain);
+	albedo *= mix(vec3(1.0), mix(vec3(0.97, 0.99, 1.03), vec3(1.04, 1.0, 0.94), canal_kind(cell.yx, 17.0)), plain);
 	// Slabs have settled: each catches the light a little differently.
 	normal.x += 0.09 * (own - 0.5);
 	normal.z += 0.09 * (other - 0.5);
 
+	// The forms each wall slab was cast in left their own face on it: sawn boards, a smooth sheet, air
+	// pockets where the pour was not worked, or lime washed down from the joint above.
+	if (steep && plain > 0.5) {
+		float formed = floor(canal_kind(cell.yx + 3.0, 77.0) * 4.0);
+		float near = 1.0 - smoothstep(0.02, 0.1, pixel);
+		if (formed < 1.0) {
+			float board = in_m.y / 0.31;
+			float tone_of = world_grain(vec2(floor(board), cell.x * 13.0 + cell.y * 7.0));
+			albedo *= 1.0 + 0.09 * (tone_of - 0.5) * (1.0 - smoothstep(0.06, 0.2, pixel));
+			albedo *= 1.0 - 0.08 * concrete_line(abs(fract(board + 0.5) - 0.5) * 0.31, 0.012, pixel);
+		} else if (formed < 2.0) {
+			float level = 0.9 + 0.8 * world_grain(cell + 33.0);
+			albedo *= 1.07 - 0.12 * step(in_m.x, level);
+			albedo *= 1.0 - 0.2 * concrete_line(abs(in_m.x - level), 0.015, pixel);
+		} else if (formed < 3.0) {
+			float patchy = smoothstep(0.52, 0.72, world_patch(face * 0.8 + cell * 3.1));
+			patchy *= 1.0 - smoothstep(0.8, 2.6, in_m.x);
+			float pock = smoothstep(0.55, 0.75, world_patch(face * 4.5 + 2.0 * world_patch(face * 1.7))) * near + 0.3 * (1.0 - near);
+			albedo *= 1.0 - 0.28 * patchy * pock;
+		} else {
+			float top = SLAB.x - in_m.x;
+			float drip = world_patch(vec2(face.y * 2.1, cell.x * 5.0 + cell.y));
+			float bloom = 1.0 - smoothstep(0.0, 0.25 + 2.8 * drip * drip, top);
+			bloom *= smoothstep(0.42, 0.72, world_patch(vec2(face.y * 0.8, cell.x * 9.0)));
+			bloom *= 0.55 + 0.45 * world_patch(face * vec2(5.0, 9.0));
+			albedo = mix(albedo, vec3(0.62, 0.62, 0.58), 0.7 * bloom);
+		}
+	}
+
 	// Soil behind a slab that has slid out of a side slope.
 	float ragged = world_patch(face * 1.6) - 0.5 + 0.4 * (world_patch(face * 5.0) - 0.5);
-	float inside = min(from_joint.x, from_joint.y) - 0.12 - 0.9 * max(ragged, -0.1);
+	float inside = min(in_panel.x, in_panel.y) - 0.12 - 0.9 * max(ragged, -0.1);
 	// Only off a slope: on the flat a missing slab reads as a sticker.
-	bool lost = plain > 0.5 && lum > 0.12 && other > 0.965 && abs(world.x - canal_x) > floor_half && n.y < 0.93;
+	bool lost = plain > 0.5 && lum > 0.12 && world_grain(leaf.yx + 7.0) > 0.965 && abs(world.x - canal_x) > floor_half && n.y < 0.93;
 	float hole = lost ? clamp(inside / pixel + 0.5, 0.0, 1.0) : 0.0;
 
 	// Joints: a dark sealed gap between two worn arrises.
@@ -120,46 +183,66 @@ void fragment() {
 	albedo *= 1.0 + 0.12 * arris * plain;
 	// Some joints have held their seal and some have opened.
 	float opened = 0.55 + 0.45 * world_patch(face * 0.35 + 3.0);
-	albedo *= 1.0 - mix(0.3, steep ? 0.5 : 0.62, plain) * gap * opened;
+	albedo *= 1.0 - mix(0.3, steep ? 0.38 : 0.62, plain) * gap * opened;
 	// Arrises broken off along a stretch of joint, showing the paler stone inside.
 	float spall = smoothstep(0.68, 0.76, world_patch(face * 0.9 + 3.0));
 	float broken = spall * (1.0 - smoothstep(0.06, 0.16, min(from_joint.x, from_joint.y) + 0.12 * ragged)) * (1.0 - gap);
 	albedo = mix(albedo, albedo * vec3(0.78, 0.74, 0.68) * (0.7 + 0.6 * world_patch(face * 14.0)), broken * plain);
 	occlusion *= 1.0 - 0.3 * gap;
 
-	// Cracked slabs, a wandering line from one edge to the other.
-	if (own > 0.8) {
-		float wander = 0.55 * (world_patch(face * 1.1) - 0.5) + 0.16 * (world_patch(face * 6.0) - 0.5);
-		bool across = other > 0.5;
-		vec2 m = across ? in_m.yx : in_m;
-		vec2 size = across ? SLAB.yx : SLAB;
-		float line = size.x * (0.25 + 0.5 * world_grain(cell + 3.0)) + (world_grain(cell + 9.0) - 0.5) * 0.7 * (m.y - size.y * 0.5) + wander;
-		float crack = concrete_line(abs(m.x - line), 0.035, pixel);
-		albedo *= 1.0 - 0.55 * crack;
-		normal.x += 0.4 * crack * sign(m.x - line);
+	// Cracked slabs, each broken its own way: a corner knocked off, or a crack that runs in from one edge
+	// and dies before it reaches the other.
+	if (world_grain(leaf + 23.0) > 0.72) {
+		float wander = 0.3 * (world_patch(face * 1.3 + leaf * 7.3) - 0.5) + 0.12 * (world_patch(face * 6.0) - 0.5);
+		float shape = world_grain(leaf + 3.0);
+		float away = 9.0;
+		float width = 0.03;
+		if (shape < 0.4) {
+			vec2 corner = vec2(shape < 0.2 ? in_m.x : SLAB.x - in_m.x, world_grain(leaf + 9.0) < 0.5 ? in_m.y : SLAB.y - in_m.y);
+			float cut = 0.9 + 1.5 * world_grain(leaf + 19.0);
+			away = abs(corner.x * (0.7 + 0.8 * world_grain(leaf + 2.0)) + corner.y - cut + 2.0 * wander) * 0.65;
+		} else {
+			bool across = shape > 0.7;
+			vec2 m = across ? in_m.yx : in_m;
+			vec2 size = across ? SLAB.yx : SLAB;
+			float from_edge = world_grain(leaf + 9.0) < 0.5 ? m.y : size.y - m.y;
+			float reach = size.y * (0.3 + 0.55 * world_grain(leaf + 19.0));
+			float line = size.x * (0.2 + 0.6 * world_grain(leaf + 2.0)) + (world_grain(leaf + 12.0) - 0.5) * 0.9 * from_edge + wander;
+			width *= 1.0 - smoothstep(0.55 * reach, reach, from_edge);
+			away = abs(m.x - line);
+		}
+		float crack = width > 0.002 ? concrete_line(away, width, pixel) : 0.0;
+		albedo *= 1.0 - 0.6 * crack;
+		normal.x += 0.3 * crack;
 	}
 
-	// The holes the forms' tie rods left up the sides, in a loose grid; a few weep rust.
+	// The forms were bolted on a grid, two rows up each slab and three along it. Half the holes were filled
+	// with mortar of another batch, some weep rust, the rest stand open.
 	if (steep && plain > 0.5) {
-		vec2 pitch = vec2(1.7, 2.2);
-		vec2 tie = face / pitch + vec2(0.17, 0.31);
-		// This cell and the one above, whose weep hangs into it.
-		for (int i = 0; i < 2; i++) {
-			vec2 at_cell = floor(tie) + vec2(float(i), 0.0);
-			float pick = world_grain(at_cell + 61.0);
-			vec2 jitter = vec2(world_grain(at_cell + 5.0), world_grain(at_cell + 29.0)) - 0.5;
-			// x is down the wall's height here, as face is: up, then along.
-			vec2 from = (tie - at_cell - 0.5 - 0.22 * jitter) * pitch;
-			float punched = step(0.18, pick);
-			float weeps = step(0.86, pick);
-			float hole_cover = 1.0 - smoothstep(0.06 - pixel, 0.06 + pixel, length(from));
-			float rim = concrete_line(abs(length(from) - 0.095), 0.035, pixel);
-			albedo *= 1.0 - punched * (0.7 * hole_cover - 0.12 * rim);
+		vec2 pitch = SLAB / vec2(2.0, 3.0);
+		vec2 nest = floor(in_m / pitch);
+		// x is down the wall's height here, as face is: up, then along.
+		vec2 from = in_m - (nest + 0.5) * pitch;
+		vec2 id = leaf * vec2(2.0, 3.0) + nest;
+		float pick = world_grain(id + 61.0);
+		// A hole smaller than a pixel fades as its share of the pixel does, so it never crawls.
+		float reach = max(0.07, 0.8 * pixel);
+		float share = (0.07 * 0.07) / (reach * reach);
+		float disc = (1.0 - smoothstep(reach - 0.5 * pixel, reach + 0.5 * pixel, length(from))) * share;
+		if (pick < 0.5) {
+			albedo *= 1.0 + disc * (mix(0.72, 1.2, step(0.5, fract(pick * 13.0))) - 1.0);
+			albedo *= 1.0 - 0.18 * concrete_line(abs(length(from) - reach), 0.012, pixel);
+		} else {
+			albedo *= 1.0 - 0.62 * disc;
+			occlusion *= 1.0 - 0.5 * disc;
+			albedo *= 1.0 + 0.14 * concrete_line(abs(length(from) - reach - 0.02), 0.025, pixel) * step(from.x, 0.0);
+		}
+		if (pick > 0.86) {
 			float below = -from.x;
-			float weep = weeps * step(0.0, below) * (1.0 - smoothstep(0.2, 0.5 + 1.4 * world_grain(at_cell + 3.0), below));
-			weep *= concrete_line(abs(from.y + 0.04 * (world_patch(vec2(below * 3.0, at_cell.y)) - 0.5)), 0.07 + 0.05 * below, pixel);
-			albedo = mix(albedo, vec3(0.17, 0.075, 0.035), 0.75 * weep);
-			occlusion *= 1.0 - 0.5 * punched * hole_cover;
+			float fall = world_grain(id + 3.0);
+			float weep = step(0.0, below) * (1.0 - smoothstep(0.05, 0.12 + 0.85 * fall * fall, below));
+			weep *= concrete_line(abs(from.y + 0.09 * (world_patch(vec2(below * 3.0, id.y)) - 0.5)), 0.05 + 0.14 * world_grain(id + 8.0), pixel);
+			albedo = mix(albedo, vec3(0.19, 0.09, 0.045), (0.35 + 0.4 * world_grain(id + 11.0)) * weep);
 		}
 	}
 
@@ -214,13 +297,13 @@ void fragment() {
 	float reach = 0.35 + 1.9 * smoothstep(0.55, 0.85, drip);
 	float tide = smoothstep(-0.04, 0.04, under) * (1.0 - smoothstep(0.1, reach, under));
 	tide *= 0.55 + 0.45 * smoothstep(0.3, 0.7, world_patch(face * vec2(1.7, 0.5)) * 0.7 + world_patch(face * 5.0) * 0.4);
-	albedo = mix(albedo, vec3(0.20, 0.095, 0.048) * grain, 0.72 * tide * wet_side * plain);
+	albedo = mix(albedo, vec3(0.20, 0.095, 0.048) * grain, 0.6 * tide * wet_side * plain);
 	albedo *= 1.0 - 0.16 * smoothstep(0.0, 0.5, under) * wet_side * plain;
 
 	// Runs down the side slopes.
 	float side = 1.0 - smoothstep(0.88, 0.97, n.y);
 	float run = smoothstep(0.58, 0.82, world_patch(vec2(world.z * 1.3, world.x * 0.06)) * 0.65 + world_patch(vec2(world.z * 0.21, 4.0)) * 0.5);
-	albedo = mix(albedo, albedo * vec3(0.52, 0.46, 0.38), side * run * 0.85);
+	albedo = mix(albedo, albedo * vec3(0.60, 0.57, 0.52), side * run * 0.75);
 
 	if (hole > 0.0) {
 		// Packed earth and gravel behind the lining.
