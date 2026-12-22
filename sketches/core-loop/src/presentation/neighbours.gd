@@ -23,8 +23,9 @@ const FACTS := {"join": "floats_joined", "scatter": "floats_scattered", "lost": 
 
 const ROD_M := 0.62
 const ROD_DOWN := 1.45
-const COPPER := Color(0.72, 0.43, 0.28)
+const COPPER := Color(0.24, 0.36, 0.29)
 const BRASS := Color(0.74, 0.62, 0.34)
+const BAND := Color(0.93, 0.80, 0.52)
 
 var ctx
 var flock := FloatFlock.new()
@@ -33,7 +34,8 @@ var _views: Array[Node3D] = []
 var _voices: Array[AudioStreamPlayer3D] = []
 var _look_wait := 0.0
 var _sound_wait := 0.0
-var _dangers := PackedVector3Array()
+var _enemies := PackedVector3Array()
+var _marks: Array[Node] = []
 
 
 func setup(context) -> void:
@@ -101,7 +103,7 @@ func _process(delta: float) -> void:
 		_look_wait = LOOK_EVERY_S
 		_look_out()
 	var state = ctx.player.state
-	flock.step(minf(delta, 0.1), ctx.player.shown_position(), state.velocity, state.grounded, state.contact_normal, _dangers)
+	flock.step(minf(delta, 0.1), ctx.player.shown_position(), state.velocity, state.grounded, _enemies, _marked)
 	_sound_wait -= delta
 	for thing in flock.happened:
 		_tell(thing[0], thing[1], thing[2])
@@ -110,13 +112,16 @@ func _process(delta: float) -> void:
 		_draw(_views[i], flock.tins[i])
 
 
-# Whoever attacks, and wherever something is about to land.
 func _look_out() -> void:
-	_dangers.clear()
-	for group in ["enemy", "telegraph", "enemy_shot"]:
-		for node in get_tree().get_nodes_in_group(group):
-			if node is Node3D and node.is_visible_in_tree() and not (node.has_method("is_dead") and node.is_dead()):
-				_dangers.append(node.threat_at() if node.has_method("threat_at") else node.global_position)
+	_enemies.clear()
+	for node in get_tree().get_nodes_in_group("enemy"):
+		if node is Node3D and node.is_visible_in_tree() and not (node.has_method("is_dead") and node.is_dead()):
+			_enemies.append(node.global_position)
+	_marks = get_tree().get_nodes_in_group("telegraph").filter(func(mark: Node) -> bool: return mark.has_method("contains"))
+
+
+func _marked(at: Vector3) -> bool:
+	return _marks.any(func(mark) -> bool: return is_instance_valid(mark) and mark.contains(at))
 
 
 func _tell(what: String, at: Vector3, force: float) -> void:
@@ -141,8 +146,7 @@ func _draw(view: Node3D, tin: FloatFlock.Tin) -> void:
 	view.visible = tin.fade > 0.01
 	if not view.visible:
 		return
-	var stand := Basis(Quaternion(Vector3.UP, tin.up)) if tin.up.dot(Vector3.UP) < 0.999 else Basis.IDENTITY
-	var turned := Basis(tin.spin) * stand * Basis(Vector3.UP, tin.yaw) * Basis(Vector3.BACK, tin.rock)
+	var turned := Basis(tin.spin) * Basis(Vector3.UP, tin.yaw) * Basis(Vector3.BACK, tin.rock)
 	var fat := 1.0 - tin.squash * 0.5
 	view.transform = Transform3D(turned.scaled_local(Vector3(fat, 1.0 + tin.squash, fat) * maxf(tin.fade, 0.01)), tin.pos)
 	(view.get_child(1) as Node3D).basis = Basis.from_euler(Vector3((1.0 - tin.gauge) * -ROD_DOWN + tin.swing.y, 0.0, tin.swing.x))
@@ -169,8 +173,8 @@ func _block() -> Node3D:
 	var seam := CylinderMesh.new()
 	seam.top_radius = FloatFlock.RADIUS + 0.012
 	seam.bottom_radius = FloatFlock.RADIUS + 0.012
-	seam.height = 0.03
-	root.add_child(_piece(seam, BRASS, Vector3.ZERO))
+	seam.height = 0.1
+	root.add_child(_piece(seam, BAND, Vector3.ZERO))
 	return root
 
 
