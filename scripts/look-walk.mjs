@@ -40,7 +40,6 @@ export function toolArgs(argv) {
   const game = Object.entries(values).map(([key, value]) =>
     value === true ? `--${key}` : `--${key}=${value}`,
   );
-  // A ride is filmed picture by picture, so its clock follows the pictures.
   const clock = /(^|;)\s*ride /.test(values.tour ?? "") ? ["--fixed-fps", "60"] : [];
   const tool = values.camp ? "camp_look" : "look_walk";
   const engine = [...clock, "--script", `res://tools/${tool}.gd`];

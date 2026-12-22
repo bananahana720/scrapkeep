@@ -264,7 +264,8 @@ export const LIGHT_OWNERS = {
   },
   "src/presentation/daylight.gd": {
     sites: 1,
-    owner: "daylight lamps under the session-lived Presentation node, hidden when the stage's roof goes",
+    owner:
+      "daylight lamps under the session-lived Presentation node, hidden when the stage's roof goes",
   },
   "src/presentation/title_stage.gd": {
     sites: 3,
