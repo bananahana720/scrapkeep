@@ -1212,6 +1212,16 @@ func _machine_runs() -> bool:
 	return mount_driver != null and mount_driver.has_method("machine_runs") and mount_driver.machine_runs()
 
 
+# The blows a place's machine wants before its guard gives: {"of", "done"}, or empty for a guard that fills by force.
+func guard_fields() -> Dictionary:
+	return mount_driver.guard_fields() if _machine_runs() and mount_driver.has_method("guard_fields") else {}
+
+
+# Its guard shut on a blow that counted, so for a moment nothing calls it guarded.
+func just_struck() -> bool:
+	return _machine_runs() and mount_driver.has_method("just_struck") and mount_driver.just_struck()
+
+
 func show_guard(share: float) -> void:
 	var before := _posture_signature()
 	_posture.hold(share)

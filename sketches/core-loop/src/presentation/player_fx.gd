@@ -1250,6 +1250,10 @@ func impact_frame(at: Vector3, strength: float) -> bool:
 		return false
 	if camera == null or camera.cam == null or camera.cam.is_position_behind(at):
 		return false
+	# A blow that bounced off a boss does not flash like one that counted.
+	var boss = ctx.get("boss") if ctx != null else null
+	if boss != null and boss.has_method("holds_flash") and boss.holds_flash(at):
+		return false
 	_last_frame = _clock
 	_frame.fire(camera.cam.unproject_position(at), strength, _rng.randi(), heat_k(might))
 	spawned["impact_frame"] = spawned.get("impact_frame", 0) + 1

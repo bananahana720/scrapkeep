@@ -191,9 +191,22 @@ func bar_fraction() -> float:
 		return 0.0
 	if rogue():
 		return clampf(float(_warden.hp) / maxf(float(_warden.max_hp), 1.0), 0.0, 1.0)
+	var fields := guard_fields()
+	if not fields.is_empty():
+		return clampf(float(fields["done"]) / fields["of"], 0.0, 1.0)
 	if _warden.staggered():
 		return clampf(_warden.stagger_left() / BossPosture.STAGGER_SECONDS, 0.0, 1.0)
 	return clampf(_warden.posture() / BossPosture.FULL, 0.0, 1.0)
+
+
+# A machine that counts blows shows one field for each, whether its guard is open or shut.
+func guard_fields() -> Dictionary:
+	return _warden.guard_fields() if active() and _warden.has_method("guard_fields") else {}
+
+
+func ticks() -> Array:
+	var of := int(guard_fields().get("of", 0))
+	return TICKS if of == 0 else range(1, of).map(func(k): return float(k) / of)
 
 
 func crack_color() -> Color:
@@ -404,7 +417,7 @@ func _draw() -> void:
 		x += GAP - PIP_GAP
 	var bar := Rect2(Vector2(x, mid - BAR_HEIGHT * 0.5), Vector2(right - GLYPH - GAP - x, BAR_HEIGHT))
 	UiDraw.bar(self, bar, bar_fraction(), bar_color())
-	for tick in TICKS:
+	for tick in ticks():
 		var tx: float = bar.position.x + bar.size.x * tick
 		draw_line(Vector2(tx, bar.position.y), Vector2(tx, bar.end.y), UiDraw.OUTLINE, 2.0)
 	var cap := bank_cap()

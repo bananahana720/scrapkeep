@@ -181,6 +181,7 @@ const JUICE := {
 	"pigs_loose": {"fx": {"slam_dust": 14}},
 	"rake_load_landed": {"fx": {"crack_debris": 28, "slam_dust": 14}},
 	"timbers_gone": {"fx": {"crack_debris": 28, "slam_dust": 14}},
+	"mind_blocked": {"fx": {"brass_spark": 14}},
 	"wall_crumbled": {"fx": {"crack_debris": 28, "slam_dust": 14}},
 	"tank_burst": {"fx": {"crack_debris": 16, "slam_dust": 12}},
 	"trestle_wrecked": {"fx": {"crack_debris": 28, "slam_dust": 14}},

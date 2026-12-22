@@ -39,6 +39,16 @@ const AXLE_CLEAR := 6.0
 const LAST_PHASE := 4
 const CONTACTS := Rules.CONTACT_KINDS
 const SLOW_SHARE := 0.5
+# A ball that had set off before the guard shut still lands its blow: how long after, from how near, and how straight.
+const LATE_SECONDS := 0.4
+const LATE_NEAR := 8.0
+const LATE_STRAIGHT := 0.7
+const LATE_SPEED := 4.0
+# A blow that counted: how long nothing calls the machine guarded. One that did not: how often it rings, and how near the
+# machine a flash would read as a blow on it.
+const STRUCK_SECONDS := 1.0
+const CLANG_APART := 0.25
+const FLASH_NEAR := 6.0
 # A slower ball has no line to read.
 const BEND_SPEED := 4.0
 const BEND_MOST := 2.5
@@ -121,6 +131,11 @@ var _armed_phase := 0
 var _cycle := 0
 var _struck := false
 var _shut_due := false
+var _late := 0.0
+var _blow_at := -INF
+var _blow_tick := -1
+var _bounce_tick := -1
+var _clang_at := -INF
 var _aim := Vector3.FORWARD
 var _loose_since := 0.0
 var _step_off := Vector3.FORWARD
@@ -196,6 +211,11 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_armed_phase = 0
 	_struck = false
 	_shut_due = false
+	_late = 0.0
+	_blow_at = -INF
+	_clang_at = -INF
+	if not ctx.events.strike_deflected.is_connected(_on_bounced):
+		ctx.events.strike_deflected.connect(_on_bounced)
 	_behind = false
 	_leaning = 0.0
 	guard = MindGuard.new()
@@ -360,6 +380,10 @@ func _physics_process(delta: float) -> void:
 	if _shut_due:
 		_shut_due = false
 		_shut()
+		# A late blow belongs to the turn that is over.
+		_struck = _struck and (phase == LAST_PHASE or beat.count() >= BANG)
+	if not guard_open():
+		warden.show_guard(guard.share())
 	_step_attacks()
 	if not active() or not is_instance_valid(warden) or _opening.holding(ctx, warden, clock, Rules.INTRO_SECONDS) \
 			or _in_transition():
@@ -392,7 +416,7 @@ func _step_room(delta: float) -> void:
 	gloves.step(delta, guard.cover if state == FIGHT else "", guard.gloves, state == FIGHT and phase == LAST_PHASE, guard_open() and not _struck)
 	gloves.nudge(ball, ctx.player.state.velocity)
 	if beat.running:
-		room.show_beat(_rings_lit(), guard_open(), 1.0 - beat.within())
+		room.show_beat(_rings_lit(), shows_open(), 1.0 - beat.within())
 	else:
 		room.show_beat([], false, 0.0)
 	below.step(delta, ball, ctx.player.state.velocity)
@@ -507,7 +531,7 @@ func _rings_lit() -> Array:
 	for k in MindRoom.RINGS.size():
 		if count < BANG:
 			lit.append(1.0 if k <= count else 0.12)
-		elif guard_open():
+		elif shows_open():
 			lit.append(1.0 if k < MindRoom.RINGS.size() - (count - BANG) else 0.0)
 		else:
 			lit.append(0.0)
@@ -528,6 +552,11 @@ func guard_open() -> bool:
 	return is_instance_valid(warden) and warden.staggered()
 
 
+# To the eye it shuts on its count, also while a late ball may still land.
+func shows_open() -> bool:
+	return guard_open() and _late <= 0.0
+
+
 func _sound():
 	return ctx.root.audio() if ctx.root != null and ctx.root.has_method("audio") else null
 
@@ -538,6 +567,10 @@ func _step_clock(delta: float) -> void:
 	if _armed_phase != phase:
 		_armed_phase = phase
 		beat.arm()
+	if _late > 0.0:
+		_late -= delta
+		if _late <= 0.0:
+			_shut()
 	for count in beat.step(delta):
 		_on_count(count)
 	bells.step(beat.position, beat.seconds, ctx.player.ball_position())
@@ -554,7 +587,12 @@ func _step_clock(delta: float) -> void:
 func _on_count(count: int) -> void:
 	_book(count)
 	if guard_open() and count == (BANG + OPEN_COUNTS[phase - 1]) % MindBeat.CYCLE:
-		_shut()
+		if not _struck and _on_the_way():
+			_late = LATE_SECONDS
+			warden.open_guard(LATE_SECONDS + GUARD_PAD)
+			_lift()
+		else:
+			_shut()
 	match count:
 		0:
 			if _cycle > 0:
@@ -651,10 +689,28 @@ func _open() -> void:
 		_lay(MindAttacks.glove_slap(center, out if out != Vector3.ZERO else hand.heading, warn), ball, BANG, SLAP_LANDS)
 
 
+# Whether the ball had already set off for the machine: rolling at it from near by, or in the air and there in time.
+func _on_the_way() -> bool:
+	var ball: Vector3 = ctx.player.ball_position()
+	var to := Vector3(warden.global_position.x - ball.x, 0.0, warden.global_position.z - ball.z)
+	var going: Vector3 = ctx.player.planar_velocity()
+	var near := LATE_NEAR
+	if not ctx.player.state.grounded:
+		if to.length() < BLOCKED_R:
+			return true
+		near = maxf(near, going.length() * LATE_SECONDS + TOWER_R)
+	return to.length() < near and going.length() > LATE_SPEED and going.normalized().dot(to.normalized()) > LATE_STRAIGHT
+
+
 func _shut() -> void:
+	_late = 0.0
 	if guard_open():
 		warden.close_guard()
 	warden.show_guard(guard.share())
+	_lift()
+
+
+func _lift() -> void:
 	if hand.lying():
 		hand.lift()
 		ctx.events.world_fact.emit("mind_shut", _hub())
@@ -670,9 +726,12 @@ func _way(kind: String) -> String:
 
 # Before a hit is shown: one that will not count bounces off, so it never looks like one that did.
 func machine_judge(result: Dictionary, kind: String) -> Dictionary:
-	var covered: bool = guard_open() and kind in CONTACTS and _counts(result) and not _struck and _way(kind) == guard.cover
-	if guard_open() and not _struck and not covered:
+	var fit: bool = guard_open() and not _struck and (_counts(result) or not kind in CONTACTS)
+	var covered: bool = fit and kind in CONTACTS and _way(kind) == guard.cover
+	if fit and not covered:
 		return result
+	if kind in CONTACTS:
+		_bounce_tick = Engine.get_physics_frames()
 	var out := result.duplicate()
 	out.merge({"full": false, "shatter": false, "crack": false, "dealt": 0.0, "covered": covered}, true)
 	return out
@@ -687,7 +746,6 @@ func machine_blow(result: Dictionary, kind: String) -> Dictionary:
 	var ball: Vector3 = ctx.player.ball_position()
 	if bool(result.get("covered", false)):
 		gloves.clang()
-		ctx.events.world_fact.emit("mind_blocked", ball)
 		return result
 	if not kind in CONTACTS or not _counts(result):
 		return result
@@ -701,6 +759,10 @@ func machine_blow(result: Dictionary, kind: String) -> Dictionary:
 	var answer := guard.strike(_way(kind), warden.monster_build())
 	_struck = true
 	_shut_due = true
+	_blow_at = clock
+	_blow_tick = Engine.get_physics_frames()
+	if is_instance_valid(_dress):
+		_dress.jerk(warden.global_position - ball)
 	beat.release()
 	if cover_before != "":
 		gloves.knock_off(warden.global_position - ball)
@@ -715,6 +777,32 @@ func machine_blow(result: Dictionary, kind: String) -> Dictionary:
 		out["shatter"] = true
 		out["dealt"] = result["dealt"]
 	return out
+
+
+func just_struck() -> bool:
+	return clock - _blow_at < STRUCK_SECONDS
+
+
+func guard_fields() -> Dictionary:
+	return guard.fields()
+
+
+# Whether a flash at `at` would show a blow that bounced off as one that counted.
+func holds_flash(at: Vector3) -> bool:
+	if state != FIGHT or not is_instance_valid(warden) or _blow_tick == Engine.get_physics_frames():
+		return false
+	var off := Vector2(at.x - warden.global_position.x, at.z - warden.global_position.z).length()
+	return off < FLASH_NEAR and (_struck or not guard_open() or _bounce_tick == Engine.get_physics_frames())
+
+
+# A blow that does not count rings and sparks where it met the machine.
+func _on_bounced(enemy: Node3D, kind: String, _punch: float, _plating: float) -> void:
+	if enemy != warden or state != FIGHT or not kind in CONTACTS or just_struck() or clock - _clang_at < CLANG_APART:
+		return
+	_clang_at = clock
+	var ball: Vector3 = ctx.player.ball_position()
+	var to := Vector3(warden.global_position.x - ball.x, 0.0, warden.global_position.z - ball.z)
+	ctx.events.world_fact.emit("mind_blocked", ball + to.normalized() * float(ctx.tuning.RADIUS))
 
 
 func _show_habit() -> void:
@@ -739,6 +827,7 @@ func _on_weight_fell(at: Vector3) -> void:
 	_clear_attacks()
 	bells.quiet()
 	_struck = false
+	_late = 0.0
 	beat.jam(BANG, JAM_COUNTS - OPEN_COUNTS[phase - 1])
 	hand.slam()
 	warden.open_guard(JAM_COUNTS * beat.seconds)
@@ -908,7 +997,7 @@ func _enter_phase(next: int) -> void:
 	bells.quiet()
 	_shut()
 	_struck = false
-	guard.start_piece()
+	guard.start_piece(MindGuard.LAST_BLOWS if phase == LAST_PHASE else MindGuard.BLOWS)
 	guard.uncover()
 	beat.stop()
 	beat.tempo(phase)
@@ -928,7 +1017,6 @@ func _enter_phase(next: int) -> void:
 			_sound().prepare_weather(WIND)
 			_sound().prepare_weather(ROLL)
 		_slap_rest = SLAP_REST
-		guard.blows = MindGuard.BLOWS - MindGuard.LAST_BLOWS
 		var away: Vector3 = ctx.player.ball_position() - _hub()
 		away.y = 0.0
 		_step_off = -away.normalized() if away.length() > 0.5 else hand.heading
@@ -1010,11 +1098,11 @@ func _lost() -> bool:
 func job() -> String:
 	if not active() or not is_instance_valid(warden):
 		return ""
-	if guard_open() and not _struck and _leaning >= FOOT_SECONDS:
+	if shows_open() and not _struck and _leaning >= FOOT_SECONDS:
 		return "mind_run_up"
 	if phase == LAST_PHASE:
 		return "mind_strike" if guard_open() else "mind_behind"
-	if guard_open() and not _struck:
+	if shows_open() and not _struck:
 		return {"": "mind_strike", MindGuard.SIDES: "mind_over", MindGuard.TOP: "mind_side"}[guard.cover]
 	return "mind_weight" if phase == 3 and weight_ready() != null else "mind_dodge"
 

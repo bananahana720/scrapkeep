@@ -264,7 +264,7 @@ const RELAY := {
 const NOT_ACT := [
 	{"why": "the player's own blow on the Mind, turned aside or taken, or a piece of its room they broke or pulled down", "traced": true,
 		"facts": ["WORLD_ROWS:mind_struck", "WORLD_ROWS:mind_blocked", "WORLD_ROWS:mind_cards", "WORLD_ROWS:mind_weight"]},
-	{"why": "the Mind's open spell ends: mind.gd _shut lifts the hand and shuts the guard in the same call", "traced": true,
+	{"why": "the Mind's open spell ends: mind.gd _lift lifts the hand off the floor in the same call", "traced": true,
 		"facts": ["WORLD_ROWS:mind_shut"]},
 	{"why": "a cracked bell of a clock that has lost its time: it warns of nothing, and mind_bells.gd starts none while a red mark is shown", "traced": true,
 		"facts": ["site:mind_bells.gd:top:hour_bell_cracked"]},

@@ -1,0 +1,181 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Harness := preload("res://tests/doubles/module_harness.gd")
+const BossPlate := preload("res://src/ui/boss_plate.gd")
+const Harpoon := preload("res://src/movement/harpoon.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Mind := preload("res://src/boss/mind.gd")
+const MindGuard := preload("res://src/boss/mind_guard.gd")
+const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const T := preload("res://tests/support/t.gd")
+
+# A blow on the Mind that counts looks and sounds like nothing else, one that does not says so, a ball that had set off
+# before the guard shut still lands its blow, and the bar only ever shows the blows that landed.
+#
+# Evidence limit: blows go through combat.strike(), not ball contacts, and the ball is put on its way by hand.
+
+const CLOSED := {"flash": 0, "jerk": false, "rings": 1, "sounds": 0, "guarded": true}
+const COUNTS := {"flash": 1, "jerk": true, "rings": 0, "sounds": 1, "guarded": false}
+const FAST := 12.0
+
+var _t := T.new("mind_hit_reads_test")
+var _game
+var _mod
+var _plate
+var _facts := []
+
+
+func _initialize() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	_run()
+
+
+func _run() -> void:
+	while _game.flow == null:
+		await physics_frame
+	_game.player.source = Intent.Scripted.new()
+	_game.flow.victory_lap = false
+	_game.events.world_fact.connect(func(kind: String, _at: Vector3): _facts.append(kind))
+	Harness.boot(_game)
+	Harness.enter_world(_game, 3)
+	_game.run.set_max_hp(100000.0)
+	_mod = Harness.module(_game, 3)
+	_plate = BossPlate.new()
+	_plate.set_process(false)
+	root.add_child(_plate)
+	_plate.bind(_mod.warden)
+	await _reads()
+	await _late()
+	await _last_piece()
+	_plate.free()
+	_game.free()
+	quit(_t.verdict())
+
+
+func _until(done: Callable, cap := 2700) -> bool:
+	for i in cap:
+		if done.call():
+			return true
+		await physics_frame
+	return false
+
+
+func _seconds(seconds: float) -> void:
+	for i in ceili(seconds * Engine.physics_ticks_per_second):
+		await physics_frame
+
+
+func _shut_and_ready() -> bool:
+	return _mod.beat.running and not _mod.guard_open() and _mod.beat.count() < Mind.BANG and not _mod.just_struck()
+
+
+# The ball `out` metres from the machine and `up` above the floor, going at it with `speed`.
+func _put(out: float, speed := 0.0, up := 0.0) -> void:
+	var hub: Vector3 = _mod.warden.global_position
+	var at: Vector3 = _mod.drop_point(hub.x + out, hub.z, _game.tuning.RADIUS) + Vector3.UP * up
+	_game.player.reset_to(at, Vector3.LEFT * speed)
+	_game.player.state.velocity = Vector3.LEFT * speed
+	_game.player.state.grounded = up == 0.0
+
+
+# One blow, and everything it said about itself.
+func _blow(boss = _mod) -> Dictionary:
+	var fx = _game.presentation.player_fx
+	var cam: Camera3D = fx.camera.cam
+	var hub: Vector3 = _mod.warden.global_position
+	cam.look_at_from_position(hub + Vector3(20.0, 9.0, 0.0), hub)
+	fx.might = 1.0
+	var flashes: int = fx.spawned.get("impact_frame", 0)
+	_facts.clear()
+	_game.ctx.boss = boss
+	_game.ctx.spawner.strike(_mod.warden, "ram", 30.0)
+	_game.ctx.boss = _mod
+	var flash: int = fx.spawned.get("impact_frame", 0) - flashes
+	await physics_frame
+	await physics_frame
+	return {"flash": flash, "jerk": _mod.find_child("MindDress", true, false).jerked() > 0.3, "rings": _facts.count("mind_blocked"),
+		"sounds": _facts.count("mind_struck"), "guarded": _guarded()}
+
+
+func _guarded() -> bool:
+	return Harpoon.warden_guarded({"body": _mod.warden})
+
+
+func _reads() -> void:
+	await _until(_shut_and_ready)
+	_put(5.0)
+	var missed := await _blow()
+	_t.eq("a blow on the shut guard rings, says guarded, and nothing more", missed, CLOSED)
+	_t.eq("and it is no field on the bar", _plate.guard_fields(), {"of": 3, "done": 0})
+	await _seconds(1.0)
+	await _until(_shut_and_ready)
+	var planted := await _blow(null)
+	_t.eq("planted: without the Mind's word the same blow flashes", planted["flash"], 1)
+
+	await _until(func(): return _mod.guard_open())
+	_put(5.0)
+	_t.eq("open, the bar still shows the blows and not the time", _plate.bar_fraction(), 0.0)
+	var hit := await _blow()
+	_t.eq("a blow that counts flashes, throws the machine back and has its own sound", hit, COUNTS)
+	var told: float = _mod.clock
+	_mod.clock += Mind.STRUCK_SECONDS
+	_t.check("planted: without that second the guard is called shut at once", _guarded())
+	_mod.clock = told
+	await _seconds(PlayerFx.FRAME_GAP_S)
+	var again := await _blow()
+	_t.check("a second blow in the same turn does not flash", again["flash"] == 0 and again["sounds"] == 0, str(again))
+	await _until(func(): return _mod.clock - told > Mind.STRUCK_SECONDS - 0.1)
+	_t.check("for a second nobody calls it guarded", not _guarded())
+	await _until(func(): return _mod.clock - told > Mind.STRUCK_SECONDS + 0.1)
+	_t.check("then it is guarded again", _guarded() or _mod.guard_open())
+
+	_t.eq("three blows want three fields", _plate.ticks().size() + 1, MindGuard.BLOWS)
+	var steady := true
+	while _mod.clock - told < 9.0:
+		_put(16.0)
+		steady = steady and is_equal_approx(_plate.bar_fraction(), 1.0 / 3.0) \
+			and (_mod.guard_open() or is_equal_approx(_mod.warden.posture(), 100.0 / 3.0))
+		await physics_frame
+	_t.check("the bar stands still for nine seconds, open and shut", steady, "%.3f, posture %.1f" % [_plate.bar_fraction(), _mod.warden.posture()])
+
+
+# How the ball goes when the guard shuts, whether its blow a moment later counts, and whether the next turn is still good.
+func _late() -> void:
+	for row in [
+		["rolling at it from 7 m", 7.0, FAST, 0.0, 0.2, true],
+		["in the air over it", 3.0, 1.0, 9.0, 0.3, true],
+		["in the air and there in time", 9.0, 20.0, 5.0, 0.3, true],
+		["rolling away from it", 5.0, -FAST, 0.0, 0.2, false],
+		["standing beside it", 5.0, 0.0, 0.0, 0.2, false],
+		["rolling at it from 14 m", 14.0, FAST, 0.0, 0.2, false],
+		["rolling at it, but half a second late", 7.0, FAST, 0.0, 0.5, false],
+	]:
+		_mod.guard.start_piece()
+		await _until(_shut_and_ready)
+		await _until(func(): return _mod.guard_open())
+		while _mod.shows_open():
+			_put(row[1], row[2], row[3])
+			await physics_frame
+		var shut: float = _mod.clock
+		while _mod.clock - shut < row[4]:
+			_put(16.0)
+			await physics_frame
+		var said := await _blow()
+		_t.eq("%s: %s" % [row[0], "still counts" if row[5] else "does not count"], [_mod.guard.blows, said["sounds"], said["flash"]], [1, 1, 1] if row[5] else [0, 0, 0])
+		_t.check("%s: then the guard is shut" % row[0], not _mod.guard_open())
+		_mod.guard.start_piece()
+		await _until(func(): return _mod.guard_open())
+		_put(5.0)
+		await _blow()
+		_t.eq("%s: and the next turn takes its blow" % row[0], _mod.guard.blows, 1)
+
+
+func _last_piece() -> void:
+	_mod.jump_to_phase(4)
+	await _until(func(): return _mod.phase == 4)
+	await physics_frame
+	_t.eq("the last piece wants two blows and starts empty", _plate.guard_fields(), {"of": 2, "done": 0})
+	_t.eq("so its bar has two fields", _plate.ticks(), [0.5])
