@@ -820,7 +820,7 @@ func _keep_rects() -> Array[Rect2]:
 
 # Untyped: Godot rejects a freed instance for a typed parameter before validity checks run.
 func word(id: String, at: Vector3, color := Color.TRANSPARENT, foe = null) -> bool:
-	if not WORDS.has(id) or root == null or not root.is_inside_tree() or ScreenCards.ridden(root.get_tree()):
+	if not WORDS.has(id) or root == null or not root.is_inside_tree() or ScreenCards.quiet(root.get_tree()):
 		return false
 	var repeat := BEAT_REPEAT_S if id == "beat" else WORD_REPEAT_S
 	if _clock - _last_word < WORD_GAP_S or _clock - float(_word_seen.get(id, -1.0e9)) < repeat:
@@ -913,7 +913,7 @@ func word(id: String, at: Vector3, color := Color.TRANSPARENT, foe = null) -> bo
 
 
 func read_word(text: String, foe: Node3D, color: Color) -> bool:
-	if text == "" or root == null or not root.is_inside_tree() or camera == null or camera.cam == null or ScreenCards.ridden(root.get_tree()):
+	if text == "" or root == null or not root.is_inside_tree() or camera == null or camera.cam == null or ScreenCards.quiet(root.get_tree()):
 		return false
 	var cam: Camera3D = camera.cam
 	var body := foe_rect(foe, cam)

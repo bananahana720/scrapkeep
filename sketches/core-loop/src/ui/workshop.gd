@@ -41,6 +41,11 @@ var _pick_quiet := false
 var companion_panel
 var _offer_pending := false
 var _kit_waits := false
+# The vent offers itself once on a stage; after that only to a ball that comes to a stop by it.
+const VENT_STOP_MPS := 6.0
+var _vent_visit := 0
+# Up, or bumped by a bigger card, while the ball has not left the vent.
+var _vent_here := false
 var _held := false
 var _brief_hush: Array = []
 var _paused := false
@@ -387,6 +392,13 @@ func _sync_station() -> void:
 	var terminal = game.build.economy
 	var wanted: bool = armed and game.flow.in_stage() and not _held and not companion_panel.is_open() \
 		and not get_tree().paused and (terminal.preview != "" or terminal.can_repair())
+	# No station card opens over a Warden, a boss or a ride.
+	wanted = wanted and not game.flow.choice_blocked()
+	var visit := hash([game.flow.run_key(), game.run.stage])
+	var vent: bool = terminal.preview == "" and terminal.can_repair()
+	_vent_here = _vent_here and vent
+	if wanted and vent and not _vent_here and _vent_visit == visit:
+		wanted = game.player.planar_velocity().length() < VENT_STOP_MPS
 	# A forge or gate in reach is a choice on the screen: it is the one card while the ball is there.
 	var busy = game.ctx.get("screen_busy")
 	if busy != null:
@@ -395,6 +407,9 @@ func _sync_station() -> void:
 		else:
 			busy.done(STATION_KEY)
 	station_prompt.visible = wanted
+	if wanted and vent:
+		_vent_here = true
+		_vent_visit = visit
 	if station_prompt.visible:
 		station_prompt.sync(terminal, ACTIONS, screen_size())
 		station_prompt.clear_of(game.hud.ball_rect(), screen_size())

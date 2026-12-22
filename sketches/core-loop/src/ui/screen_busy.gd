@@ -14,6 +14,11 @@ const SETTLE := 2.0
 const FIND_HOLD := WhyCallout.CALM_SECONDS
 const ASK_WINDOW := 0.3
 const RIDE_TAIL := 1.0
+# A ball thrown or flying this long, or one just hit, has the player steering: nothing new comes up
+# but a danger warning or a boss.
+const FLIGHT_S := 0.35
+const FLIGHT_MPS := 8.0
+const HIT_S := 1.0
 
 # Told the moment a higher claim takes the card from `key`: its owner takes the words down then,
 # so no frame is ever drawn with both.
@@ -35,12 +40,16 @@ var _asked := {}
 var _flow = null
 var _rides := {}
 var _ride_tail := 0.0
+var _ctx = null
+var _flying := 0.0
+var _hit := 0.0
 
 
 func setup(ctx) -> void:
 	name = "ScreenBusy"
 	add_to_group(ScreenCards.OWNER)
 	_flow = ctx.flow
+	_ctx = ctx
 	var events = ctx.events
 	# The reveal and its codex card can request the screen in the very
 	# same signal that grants the part, before the deal has closed.
@@ -63,7 +72,7 @@ func setup(ctx) -> void:
 	events.flow_changed.connect(func(state: String):
 		if state == "title":
 			fight_over())
-	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0)
+	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0; _hit = HIT_S)
 
 
 func add_source(source: Callable) -> void:
@@ -156,9 +165,18 @@ func ready(key: String) -> void:
 	_asked[key] = _clock
 
 
+# Waiting costs nothing here: what is up stays, and what is due comes once the ball is down.
+func settling() -> bool:
+	return _flying >= FLIGHT_S or _hit > 0.0
+
+
+func _not_now(rank: Rank) -> bool:
+	return settling() and rank < Rank.BOSS
+
+
 # Takes the card now: nothing waits for quiet, and only a higher rank holds it off.
 func claim(key: String, rank: Rank) -> bool:
-	if held_back() or key != _holder and _holder != "" and rank <= _rank:
+	if held_back() or key != _holder and (_not_now(rank) or _holder != "" and rank <= _rank):
 		return false
 	var before := _holder
 	_waiting.erase(key)
@@ -188,7 +206,7 @@ func claim_line(key: String) -> bool:
 
 # Whether a claim at this rank would be given the card now.
 func open_to(key: String, rank: Rank) -> bool:
-	return not held_back() and (_holder == "" or _holder == key or rank > _rank)
+	return not held_back() and (_holder == key or not _not_now(rank) and (_holder == "" or rank > _rank))
 
 
 func holds(key: String) -> bool:
@@ -249,6 +267,8 @@ func drop_all() -> void:
 	_firsts.clear()
 	_rides.clear()
 	_ride_tail = 0.0
+	_flying = 0.0
+	_hit = 0.0
 	_holder = ""
 
 
@@ -273,6 +293,10 @@ func _process(delta: float) -> void:
 func step(delta: float) -> void:
 	_clock += delta
 	_ride_tail = RIDE_TAIL if _carried() else maxf(0.0, _ride_tail - delta)
+	_hit = maxf(0.0, _hit - delta)
+	var player = _ctx.get("player") if _ctx != null else null
+	var thrown: bool = is_instance_valid(player) and not player.state.grounded and player.state.velocity.length() >= FLIGHT_MPS
+	_flying = _flying + delta if thrown else 0.0
 	if held_back():
 		_hush()
 	var tree := get_tree() if is_inside_tree() else null

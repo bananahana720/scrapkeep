@@ -10,6 +10,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const T := preload("res://tests/support/t.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 var _t := T.new("stage_locks_test")
 var _facts: Array = []
@@ -27,6 +28,7 @@ func _run() -> void:
 	await _sentry()
 	await _breakaway()
 	await _skipped_when_engaged()
+	await _vent_card()
 	await _off()
 	quit(_t.verdict())
 
@@ -361,6 +363,55 @@ func _skipped_when_engaged() -> void:
 	_t.check("a rung-holder's start pick (and tier) comes at the drop", game.flow.gate.yard_ahead() and not game.flow.start_pick_waits() and not game.flow.start_pick_at_yard())
 	game.free()
 	await process_frame
+
+
+# The vent's card never opens over a Warden, and once per visit rather than on every pass at speed.
+func _vent_card() -> void:
+	var game = await _game()
+	game.bot_driven = false
+	var shop = game.workshop()
+	shop.armed = true
+	var panel = shop.station_prompt
+	var beacon: Vector3 = game.flow.beacon.global_position
+	var by_vent := func(speed: float):
+		game.player.reset_to(beacon + Vector3.UP)
+		game.player.state.velocity = Vector3(speed, 0.0, 0.0)
+	var away: Vector3 = beacon + Vector3(game.flow.beacon.radius + 40.0, 6.0, 0.0)
+	var look := func(speed: float) -> bool:
+		by_vent.call(speed)
+		game.ctx.screen_busy.drop_all()
+		for i in 3:
+			await physics_frame
+		await process_frame
+		return panel.visible
+	ClearScreen.now(game)
+	game.run.hp = game.run.max_hp * 0.5
+	game.ctx.spawner.strike(game.flow.warden, "ram", 400.0)
+	var fought: bool = await look.call(0.0)
+	_t.check("no vent card while the Warden is awake", game.flow.engaged() and game.build.economy.can_repair() and not fought,
+		"engaged %s, can repair %s, card %s" % [game.flow.engaged(), game.build.economy.can_repair(), fought])
+	game.flow.unseal()
+	# The exit gates stand by this beacon; without them the card at the vent is the vent's own.
+	game.build.gates.close()
+	# The pick that waited for the fight opens now; take it, so nothing else holds the screen.
+	for i in 30:
+		if game.flow.start_pick_open():
+			break
+		await physics_frame
+	game.flow.take_start_pick(0)
+	_t.check("the waiting pick was taken", not paused and not game.flow.start_pick_open())
+	var first: bool = await look.call(12.0)
+	var stays: bool = await look.call(12.0)
+	game.player.reset_to(away)
+	for i in 3:
+		await physics_frame
+	await process_frame
+	var passing: bool = await look.call(12.0)
+	var stopped: bool = await look.call(0.0)
+	_t.check("after it, the vent card opens once, stays while there, and returns only to a ball that stops",
+		first and stays and not passing and stopped, "first %s, still there %s, passing again %s, stopped %s" % [first, stays, passing, stopped])
+	game.free()
+	paused = false
 
 
 func _off() -> void:

@@ -12,6 +12,7 @@ const T := preload("res://tests/support/t.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const CrestCeremony := preload("res://src/ui/crest_ceremony.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
+const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 
 # Each card has its own test, so none of them sees two come up at once. This one plays the busiest
 # moments of a run on the real game, raising everything that can speak in the same frame, and looks
@@ -318,6 +319,51 @@ func _check_plate() -> void:
 	_game.world.set_physics_process(true)
 
 
+# Thrown or just hit, nothing new comes up but danger; at speed no sign stands ahead of the ball.
+func _check_settling() -> void:
+	var busy = _busy()
+	var player = _game.player
+	var hud = _game.hud
+	busy.drop_all()
+	player.state.grounded = false
+	player.state.velocity = Vector3(0.0, 0.0, -20.0)
+	busy.step(busy.FLIGHT_S + 0.05)
+	var thrown: bool = busy.claim("probe", busy.Rank.STORY)
+	var danger: bool = busy.claim("warning", busy.Rank.BOSS)
+	busy.done("warning")
+	player.state.grounded = true
+	busy.step(0.02)
+	var landed: bool = busy.claim("probe", busy.Rank.STORY)
+	busy.done("probe")
+	_game.events.player_hit.emit(1.0, "test")
+	var struck: bool = busy.claim("probe", busy.Rank.STORY)
+	busy.step(busy.HIT_S + 0.05)
+	var after: bool = busy.claim("probe", busy.Rank.STORY)
+	busy.done("probe")
+	_t.check("thrown or just hit only danger comes up", not thrown and danger and landed and not struck and after,
+		"thrown %s, danger %s, landed %s, struck %s, a second later %s" % [thrown, danger, landed, struck, after])
+	var cam: Camera3D = _game.camera.cam
+	var size: Vector2 = root.get_visible_rect().size
+	var anchor := Node3D.new()
+	_game.add_child(anchor)
+	anchor.global_position = cam.project_position(size * 0.5, 6.0)
+	var sign := WorldPrompt.new()
+	hud.add_child(sign)
+	sign.attach(anchor, Vector3.ZERO, 500.0)
+	sign.set_parts("Cache")
+	var ahead := Rect2(size.x / 3.0, 0.0, size.x / 3.0, size.y)
+	player.state.velocity = Vector3.ZERO
+	hud.place_prompts(size, true)
+	var slow: bool = sign.visible and Rect2(sign.position, sign.size).intersects(ahead)
+	player.state.velocity = Vector3(0.0, 0.0, -25.0)
+	hud.place_prompts(size, true)
+	var fast: bool = sign.visible and Rect2(sign.position, sign.size).intersects(ahead)
+	player.state.velocity = Vector3.ZERO
+	_t.check("no sign ahead of the ball at speed", slow and not fast, "standing %s, at 25 m/s %s" % [slow, fast])
+	sign.free()
+	anchor.free()
+
+
 func _check_bar() -> void:
 	var bar := Rect2(600, 750, 400, 90)
 	var clear := Rect2(700, 500, 160, 160)
@@ -461,6 +507,7 @@ func _run() -> void:
 			faller.remove_from_group(ScreenCards.FALLING), [])
 
 	_check_bar()
+	_check_settling()
 	await _check_plate()
 
 	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "world crew card", "forge panel", "trophy words"]:

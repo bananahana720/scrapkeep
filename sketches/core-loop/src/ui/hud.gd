@@ -132,6 +132,9 @@ const LORE_TOP := 66.0
 const CORNER_GAP := float(UiTokens.GAP_S)
 const PROMPT_HOLD_S := 0.25
 const BALL_SIGN_RELEASE := 16.0
+# Over this speed no pickup prompt stands in the middle third of the picture, until a little under it.
+const FAST_PROMPT_MPS := 20.0
+const FAST_PROMPT_RELEASE_MPS := 18.0
 const OFF_BALL := &"off_ball"
 const CORNER_SLIDE := 480.0
 const OBJECTIVE_WORDS := Objectives.MAX_WORDS
@@ -222,6 +225,7 @@ var _busy = null
 # True while the words are down because something is carrying the player.
 var _rode := false
 # True while the ball is behind the ability bar, which then lets it show through.
+var _fast := false
 var _bar_behind := false
 var _quiet := false
 var _quiet_hid: Array = []
@@ -2053,6 +2057,11 @@ func plate_shown(reading := {}) -> Dictionary:
 
 func place_prompts(size: Vector2, playing: bool) -> void:
 	var previous := prompt_rects.keys()
+	var speed: float = game.player.planar_velocity().length()
+	_fast = speed > (FAST_PROMPT_RELEASE_MPS if _fast else FAST_PROMPT_MPS)
+	var ahead := Rect2(size.x / 3.0, 0.0, size.x / 3.0, size.y)
+	var owner = game.ctx.get("screen_busy")
+	var settling: bool = owner != null and owner.settling()
 	prompt_rects.clear()
 	var cam: Camera3D = game.camera.cam
 	var ball: Vector3 = game.player.shown_position()
@@ -2120,7 +2129,8 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 				prompt.set_meta(OFF_BALL, _wanted(prompt, screen_at, size).intersects(keep_off))
 				blocked.append(keep_off)
 		var spot := prompt_spot(prompt, screen_at, size, blocked)
-		if spot.size == Vector2.ZERO:
+		# Thrown or just hit, no new sign comes up; at speed none stands where the ball is heading.
+		if spot.size == Vector2.ZERO or settling and prompt not in previous or _fast and spot.intersects(ahead):
 			continue
 		prompt.position = spot.position
 		prompt.size = spot.size

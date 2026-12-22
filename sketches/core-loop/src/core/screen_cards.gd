@@ -16,7 +16,7 @@ static func rects(tree: SceneTree) -> Array[Rect2]:
 	return out
 
 
-# The player is on a ride: no comic word goes up over it.
-static func ridden(tree: SceneTree) -> bool:
+# The player is on a ride, thrown or just hit: no comic word goes up.
+static func quiet(tree: SceneTree) -> bool:
 	var owner := tree.get_first_node_in_group(OWNER)
-	return owner != null and owner.riding()
+	return owner != null and (owner.riding() or owner.settling())
