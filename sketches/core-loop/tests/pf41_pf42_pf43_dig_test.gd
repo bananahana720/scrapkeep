@@ -46,21 +46,25 @@ func _check_pf41_geometry() -> void:
 	var by_id := {}
 	for row in park["park_rows"]:
 		by_id[String(row["id"])] = row
-	var beveled_ids := ["west_breakthrough_post_2o", "west_breakthrough_fill_45", "west_breakthrough_fill_55",
-		"west_gallery_post_14i", "west_gallery_fill_485", "west_breakthrough_lip_25", "great_room_pillar_62_280"]
+	# The old west fills are gone. Guard their pocket against any replacement
+	# pillar, and keep the same clearance between posts across the whole park.
+	var junction := Vector2(-78.9, -2.9)
+	var posts := {}
 	var bad_stamps := []
-	for id in beveled_ids:
-		if not by_id.has(id) or String(by_id[id].get("stamp", "")) == "plateau":
-			bad_stamps.append("%s=%s" % [id, by_id.get(id, {}).get("stamp", "missing")])
-	t.check("PF-41: junction anchor rows around (-78.9, -2.9) use beveled stamps, not sheer plateau",
-		bad_stamps.is_empty(), str(bad_stamps))
-	var f45: Array = by_id["west_breakthrough_fill_45"]["at"]
-	var f55: Array = by_id["west_breakthrough_fill_55"]["at"]
-	var p2o: Array = by_id["west_breakthrough_post_2o"]["at"]
-	var gap_fills := Vector2(float(f45[0]), float(f45[1])).distance_to(Vector2(float(f55[0]), float(f55[1])))
-	var gap_post := Vector2(float(p2o[0]), float(p2o[1])).distance_to(Vector2(float(f45[0]), float(f45[1])))
-	t.check("PF-41: fill_45, fill_55 and post_2o no longer overlap at the wedge junction",
-		gap_fills >= 16.0 and gap_post >= 16.0, "fill_45..55=%.1f m, post_2o..fill_45=%.1f m" % [gap_fills, gap_post])
+	var overlaps := []
+	for row: Dictionary in park.park_rows:
+		var at := Vector2(row.at[0], row.at[1])
+		var post: bool = row.element == "anchor_field"
+		if row.stamp == "plateau" and (post or (row.size[1] > -85.0 and at.distance_to(junction) < 80.0)):
+			bad_stamps.append(row.id)
+		if post:
+			for other in posts:
+				if at.distance_to(posts[other]) < 16.0:
+					overlaps.append("%s/%s" % [row.id, other])
+			posts[row.id] = at
+	t.check("PF-41: no sheer anchor or raised plateau at the old junction", bad_stamps.is_empty(), str(bad_stamps))
+	t.check("PF-41: ring posts and any new fills stay at least 16 m apart",
+		posts.size() >= 2 and overlaps.is_empty(), "%s overlaps %s" % [posts.keys(), overlaps])
 	t.check("PF-43: permanent caisson wall-side exit ramps authored",
 		by_id.has("caisson_exit_ramp_w") and by_id.has("caisson_exit_ramp_e"))
 

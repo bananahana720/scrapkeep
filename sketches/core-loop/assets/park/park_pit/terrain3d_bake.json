@@ -1,19 +1,19 @@
 {
-  "bake_json_sha256": "55d7a70154815fde52514dcdc27d5d41528867a717899c5219983165d1cb92f0",
+  "bake_json_sha256": "c2a9f35651ba12aa5b52c7dc6993f8fd1626974019fc05400ee13759e6c7a248",
   "bite_masked": 2105,
   "color_bytes": 5592404,
   "files": {
-    "region_col_0.bin": "b78aa9ac0c96eb20936e089d98af1af64a0756df8fc7bd42dd79490755bbecfe",
-    "region_col_1.bin": "97580c85e7c00945cf20d17252c563ed0cb4879e5a647a9d0c535e083d774db8",
-    "region_col_2.bin": "5eb07b681a82ae56f523b95c91f730862842332d5a6058d5239fc2ef437b0301",
-    "region_col_3.bin": "67f6a26c5e79f489d725b4396fb5035c1f0a3395a45c3c996259a8b1b160078b",
+    "region_col_0.bin": "cdde9eae6fad4db64d1482b2dbeec05b4b16282e79565eeab95cf3ffbf5d7829",
+    "region_col_1.bin": "030dd75e16d31d768432646405062d480f690ba0a2b8d835861012c3c796d795",
+    "region_col_2.bin": "6237b899fa781a044c941706a80e970a8f8a4796d53d26024d11596d92f956e3",
+    "region_col_3.bin": "305ebe3a112632d12708ba03e2f29ef848bdd597a962a5fab384147f64125ade",
     "region_h_0.bin": "f7c7cca26e8107affa0cabe9628840d7930cc9a169edcb254f9ac3942bc9b4e8",
     "region_h_1.bin": "e87c6f6f573fe4ab8ea17b992d7211ba9907395ef80e48f7d6b29532a3d69368",
-    "region_h_2.bin": "56b7d8f4c69c893d380c23b7f6361b0fa79c85c9dd2c436df2d0567c121480a9",
-    "region_h_3.bin": "ad2419c11ddb55e43b8e5d496a94d746aa1835fa6579750db285b283895cdc74"
+    "region_h_2.bin": "fbbbb3e91143ac0d78e831617c965fd939d0078adb26db0bedcd3b4d68e1137f",
+    "region_h_3.bin": "6ee63094535d3a9090acc6227df4d3b6bcc6003d9859a6130a5e30753b7c3657"
   },
   "map": "park_pit",
-  "park_sha256": "fce20b85bd6bd0feb39e81a7abbfe53c47af9f1cddc0f96b83c097a0ed05034c",
+  "park_sha256": "8350a430b3ef501a5c4d48a6cdafa730b57fe8b9042b8ba5de82b7970907c82d",
   "region_size": 1024,
   "regions": [
     {
@@ -47,7 +47,7 @@
       "control": "",
       "height": "region_h_2.bin",
       "height_range": [
-        -129.975509643555,
+        -109.975509643555,
         90.0
       ],
       "location": [
@@ -60,7 +60,7 @@
       "control": "",
       "height": "region_h_3.bin",
       "height_range": [
-        -129.991836547852,
+        -109.991836547852,
         90.0
       ],
       "location": [
@@ -70,5 +70,5 @@
     }
   ],
   "schema": "scrapkeep-terrain3d-bake/1",
-  "tool_sha256": "1342ba4dbbfec6382d949d49bd9214849f3c3ff7800565d4bb6da0294d41dcb8"
+  "tool_sha256": "6bdac16eea39d1b293b48d1cfbb91d7b542aa3770837b8c9993f67d3b5709ef6"
 }
