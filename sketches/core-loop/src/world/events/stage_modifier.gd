@@ -80,8 +80,13 @@ static func max_slots(stage: int, authored: int) -> int:
 	return most
 
 
-static func _eligible(row: Dictionary, stage: int, authored: int) -> bool:
-	if base_slots(stage, authored) == 0:
+# A compact park seats every room its own file names and has no outer edge to send anyone to.
+static func has_far_rooms(map) -> bool:
+	return map.park.get("far_rooms", true)
+
+
+static func _eligible(row: Dictionary, stage: int, authored: int, far_rooms := true) -> bool:
+	if base_slots(stage, authored) == 0 or (row.get("far", false) and not far_rooms):
 		return false
 	return not row.has("count_scale") or slots(row, stage, authored) != base_slots(stage, authored)
 
@@ -92,14 +97,14 @@ static func _job_memo(run_seed: int, stage: int, enabled: bool) -> String:
 	return LockRows.job(ParkDefs.of(stage).map, run_seed).get("memo", "")
 
 
-static func pick(run_seed: int, stage: int, authored: int, jobs_enabled := true, job_seed = null) -> Dictionary:
+static func pick(run_seed: int, stage: int, authored: int, jobs_enabled := true, job_seed = null, far_rooms := true) -> Dictionary:
 	if stage < 1:
 		return {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([run_seed, stage, "stage_modifier"])
 	if rng.randf() >= CHANCE:
 		return {}
-	var offered := ROWS.filter(func(row): return _eligible(row, stage, authored))
+	var offered := ROWS.filter(func(row): return _eligible(row, stage, authored, far_rooms))
 	if offered.is_empty():
 		return {}
 	var row: Dictionary = offered[rng.randi_range(0, offered.size() - 1)].duplicate(true)
@@ -113,7 +118,7 @@ static func for_stage(run, terrain, stage: int) -> Dictionary:
 	var map = _park_map(terrain, stage)
 	if run == null or map == null:
 		return {}
-	return pick(int(run.run_seed), stage, authored(map), run.get_meta("yard_jobs_enabled", true), ParkDefs.rotation_seed(run))
+	return pick(int(run.run_seed), stage, authored(map), run.get_meta("yard_jobs_enabled", true), ParkDefs.rotation_seed(run), has_far_rooms(map))
 
 
 static func _park_map(terrain, stage: int):

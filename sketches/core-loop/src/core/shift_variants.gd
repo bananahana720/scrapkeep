@@ -58,7 +58,7 @@ const MONSOON_CACHES := {
 		"row": "monsoon_pit_cache",
 		"runoff": true,
 		"site": "pit",
-		"at": [215.0, -240.0],
+		"at": Vector2(215.0, -240.0),
 		"face": Vector2(-1.0, 0.0),
 		"pay": {"rarities": ["rare"]},
 	},
