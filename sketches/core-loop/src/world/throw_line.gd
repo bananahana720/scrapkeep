@@ -11,6 +11,9 @@ const Palette := preload("res://src/core/palette.gd")
 const ROWS := "res://src/world/park/throws/%s.json"
 const RAMP_MAX_DEG := 22.0
 
+# After a throw: who threw, how many in this line so far, and the velocity it gave.
+signal thrown(hit: Dictionary)
+
 # The solid stands this far inside the face the ball is thrown from, so the throw always comes first.
 const INSET_M := 0.12
 const KICK_S := 0.34
@@ -118,6 +121,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> Vector3:
 		_ctx.camera.shake(SHAKE * (1.0 + float(hit["level"])), 0.2)
 	if hit["id"] == _bin["by"] and hit["chain"] >= int(_bin["needs"]):
 		_open()
+	thrown.emit(hit)
 	return hit["velocity"] - velocity
 
 
