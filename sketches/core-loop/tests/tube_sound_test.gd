@@ -85,7 +85,7 @@ func _run() -> void:
 	_go(60.0, tube.course.total + 30.0, 42.0)
 	var rings := audio.heard.count(TubeSound.RING)
 	t.check("each ring is heard once", absi(rings - roundi((tube.course.total + 20.0) / WaterTube.LAMP_GAP_M)) <= 1, str(rings))
-	t.check("fewer than three a second", 42.0 / WaterTube.LAMP_GAP_M < 3.0)
+	t.check("fewer than three a second", 55.0 / WaterTube.LAMP_GAP_M < 3.0)
 	t.eq("the air lets go once at the way out", audio.heard.count(TubeSound.OPEN), 1)
 	t.eq("and nothing is shut in any more", audio.closed_in, 0.0)
 	for i in 30:

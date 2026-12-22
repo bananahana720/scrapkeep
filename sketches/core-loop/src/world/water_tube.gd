@@ -58,8 +58,8 @@ const LENS_BEHIND_M := 24.0
 const LENS_BESIDE_M := 30.0
 const SIGHT_AT := [0.35, 0.55, 0.7, 0.82, 0.92]
 const BALL_R := 1.0
-# At 46 m/s fewer than three rings of lamps pass in a second.
-const LAMP_GAP_M := 16.0
+# At 55 m/s, faster than a boosted ball leaves, fewer than three rings of lamps pass in a second.
+const LAMP_GAP_M := 20.0
 const LAMP_AHEAD_M := 26.0
 const LAMP_RISE := 5.0
 const LAMP_FADE := 0.4

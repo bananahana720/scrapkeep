@@ -18,7 +18,7 @@ uniform float lit = 0.0;
 // Metres down the tube where the ball is: the lamps round it light the wall between them.
 uniform float ride = -1000.0;
 // Metres between two lamps.
-uniform float lamp_gap = 16.0;
+uniform float lamp_gap = 20.0;
 // 1 for the iron collar round an end, with its own ring of steady lamps.
 uniform float collar = 0.0;
 uniform float collar_m = 100.0;

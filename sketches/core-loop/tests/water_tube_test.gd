@@ -30,7 +30,7 @@ const CEILING_M := 2.0
 const RIDE_S := 12.0
 const LENS_BACK := Vector3(0.0, 4.0, -9.0)
 const BOOSTED := 38.0
-const FASTEST := 46.0
+const FASTEST := 55.0
 
 
 # Rays to this many points of the ball's outline, ring by ring: [share of the radius, points].
