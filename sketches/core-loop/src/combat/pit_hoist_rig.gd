@@ -51,6 +51,10 @@ const BAIL_THICK := 0.55
 const SPLICES := 8
 const SPLICE_GAP := 3.5
 const SPLICE_RUN := 6.0
+# Where the pieces of a falling load hang and how big each is, 0.5 to 1.5 m across.
+const LOAD := [[Vector3(0.0, 0.0, 0.0), 0.75], [Vector3(1.8, 0.7, 0.2), 0.55], [Vector3(-1.7, -0.3, 0.6), 0.65],
+	[Vector3(0.4, 1.9, -0.9), 0.45], [Vector3(-0.8, 1.2, 1.5), 0.35], [Vector3(0.9, -1.0, 1.6), 0.5],
+	[Vector3(0.2, -0.4, -2.0), 0.6], [Vector3(-1.4, 2.3, -0.5), 0.25], [Vector3(1.5, -1.6, -1.1), 0.3]]
 const PLANKS := 15
 # A slam counts on the skip and down the ramp under it as far as this from the shaft.
 const SLAM_REACH := (CREST + FOOT) * 0.5
@@ -91,6 +95,7 @@ var _pieces: Array = []
 var _camera
 var _outer := Callable()
 var _eye_share := 1.0
+var _shards := 0
 
 
 # What a mark or a drone should stand on near the hoist: the land, the ramps, the skips and the deck.
@@ -511,9 +516,22 @@ func break_deck() -> void:
 
 
 func make_rock(radius: float) -> Node3D:
-	var rock := Look.view(Look.rock(radius), _look.loose_rock())
+	_shards += 1
+	var rock := Look.view(Look.shard(radius, _shards), _look.loose_rock())
+	rock.rotation = Vector3(_shards * 1.7, _shards * 2.3, _shards * 0.9)
 	add_child(rock)
 	return rock
+
+
+# A falling load of ore: separate broken pieces with sky between them, never one smooth lump.
+func make_load() -> Node3D:
+	var pile := Node3D.new()
+	add_child(pile)
+	for piece: Array in LOAD:
+		var rock := make_rock(piece[1])
+		rock.reparent(pile, false)
+		rock.position = piece[0]
+	return pile
 
 
 func shatter_rock(rock: Node3D) -> void:

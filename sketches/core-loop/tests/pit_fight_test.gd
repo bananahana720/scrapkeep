@@ -25,6 +25,7 @@ const HOP := 36.0
 const HOP_PER_SPEED := 0.4
 const WAYS := {
 	"slam": {"hop": 0.0, "from": 41.0, "to": 24.0},
+	"high": {"hop": 0.0, "from": 60.0, "to": 44.0},
 	"slant": {"hop": 0.0, "from": 41.0, "to": 24.0},
 	"early": {"hop": 22.0, "from": 66.0, "to": 44.0},
 	"late": {"hop": 0.0, "from": 30.0, "to": 12.0},
@@ -43,6 +44,9 @@ const SLOW := 6.0
 # and a little longer when it lands facing uphill.
 const SLAM_PIN := 0.55
 const RUN_SECONDS := 8.0
+const LOOK_SECONDS := 15.0
+# Ten slams, five up each ramp: speed in, metres off the middle, and how far out the slam is pressed.
+const BAR := [[14.0, 0.0, "slam"], [20.0, -4.0, "slam"], [24.0, 4.0, "slam"], [34.0, 0.0, "slam"], [24.0, 0.0, "high"]]
 const HEFT := 3.0
 const CREW_OUT := 85.0
 const KEPT := 0.9
@@ -83,6 +87,8 @@ func _initialize() -> void:
 		for skip in pit.rig.skips.size():
 			if parts.is_empty() or "skip%d" % skip in parts:
 				await _table(skip)
+		if parts.is_empty() or "bar" in parts:
+			await _bar()
 		if parts.is_empty() or "slants" in parts:
 			await _slants()
 		if parts.is_empty() or "sides" in parts:
@@ -285,7 +291,7 @@ func _fresh() -> void:
 	warden.posture_model().step(99.0)
 
 
-func _throw(skip: int, speed: float, lane: float, way: String, keep := false, slant := false) -> Dictionary:
+func _throw(skip: int, speed: float, lane: float, way: String, keep := false, slant := false, look := false) -> Dictionary:
 	if not keep:
 		_fresh()
 	var rig = pit.rig
@@ -315,7 +321,7 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 		watch.process_physics_priority = 1000
 		root.add_child(watch)
 	var hz := float(Engine.physics_ticks_per_second)
-	for i in roundi(RUN_SECONDS * hz):
+	for i in roundi((LOOK_SECONDS if look else RUN_SECONDS) * hz):
 		await physics_frame
 		if not is_instance_valid(warden):
 			break
@@ -328,6 +334,10 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 			player.source.press["jump_pressed"] = true
 		if landed < 0.0 and along < WAYS[way]["from"] and along > WAYS[way]["to"]:
 			player.source.hold = ahead.merged({"brake_held": true})
+		# After the slam a player only holds forward and turns the view to the Warden.
+		if look and landed >= 0.0 and not run["took"]:
+			var to: Vector3 = warden.global_position - player.shown_position()
+			game.camera.snap(Vector3(to.x, 0.0, to.z).normalized())
 		if keep and along <= Rig.CREST + 1.0:
 			watch.rolling = true
 		if along > Rig.CREST:
@@ -348,7 +358,7 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 			run["ram_s"] = clock - landed
 			run["cut"] = maxf(0.0, 1.0 - now / maxf(before, 0.1))
 		before = now
-		if along < -Rig.DECK_RADIUS:
+		if along < -Rig.DECK_RADIUS or (look and run["took"]):
 			run["past"] = now
 			break
 	if keep:
@@ -356,6 +366,24 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 			"slowest %.2f m/s at %s, ram cut %.2f" % [watch.slowest, watch.where, run["cut"]])
 	watch.free()
 	return run
+
+
+# From either ramp a slam, then only forward and the view, must reach the Warden while it is open.
+func _bar() -> void:
+	var reached := 0
+	var slams := 0
+	for skip in pit.rig.skips.size():
+		for slam in BAR:
+			var run := await _throw(skip, slam[0], slam[1], slam[2], false, false, true)
+			slams += 1
+			reached += 1 if run["took"] else 0
+			print("bar ramp %d, %.0f m/s, lane %+.0f, %s: landed %s, level after %s, reached after %s" % [skip, slam[0], slam[1], slam[2],
+				run["landed"], _seconds(run["level_s"]), _seconds(run["ram_s"])])
+	t.check("nine of ten slams reach the open Warden on forward and view alone", reached >= slams - 1, "%d of %d" % [reached, slams])
+
+
+static func _seconds(value) -> String:
+	return value if value is String else "%.1f s" % value
 
 
 # Check the actual footprints at contact, with the jump at its apex.

@@ -210,11 +210,10 @@ func _fire_bench_skip_cannon(at: Vector3) -> void:
 	last_cannon_launch = {"at": launch_pos, "slam_at": at, "lift": BENCH_SKIP_LIFT, "frame": Engine.get_physics_frames()}
 	var player = _player()
 	if player != null:
-		if player.has_method("body") and player.body() != null and player.has_method("set_velocity_now"):
-			var v: Vector3 = player.body().linear_velocity
-			var launch := Vector3(v.x, maxf(v.y, BENCH_SKIP_LIFT), v.z)
-			player.set_velocity_now(launch, "bench_skip_cannon")
-			player.body().set_live_velocity(launch)
+		if player.has_method("body") and player.body() != null and player.has_method("add_velocity"):
+			# The jaw throws the ball up. It adds lift and takes nothing from the way the ball is going.
+			var rising: float = player.body().linear_velocity.y
+			player.add_velocity(Vector3.UP * maxf(0.0, BENCH_SKIP_LIFT - rising))
 		elif player.has_method("crowd_control"):
 			player.crowd_control("bench_skip_cannon", Vector3.UP * BENCH_SKIP_LIFT / maxf(get_physics_process_delta_time(), 0.001))
 	if fleet != null:

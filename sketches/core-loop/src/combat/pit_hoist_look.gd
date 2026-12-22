@@ -199,13 +199,28 @@ static func ore_warning() -> ArrayMesh:
 	return st.commit()
 
 
-static func rock(radius: float) -> SphereMesh:
-	var mesh := SphereMesh.new()
-	mesh.radius = radius
-	mesh.height = radius * 1.7
-	mesh.radial_segments = 7
-	mesh.rings = 4
-	return mesh
+# A broken piece of rock, `radius` across its widest: two rough rings and two points, every face flat.
+static func shard(radius: float, turn: int) -> ArrayMesh:
+	var rough := func(k: int) -> float: return 0.6 + 0.4 * absf(sin(float(k * 37 + turn * 11 + 3)))
+	var top: Vector3 = Vector3.UP * radius * rough.call(10)
+	var bottom: Vector3 = Vector3.DOWN * radius * rough.call(11)
+	var high: Array[Vector3] = []
+	var low: Array[Vector3] = []
+	for k in 5:
+		high.append(Vector3(0.8, 0.45, 0.0).rotated(Vector3.UP, TAU * k / 5.0) * radius * rough.call(k))
+		low.append(Vector3(0.9, -0.4, 0.0).rotated(Vector3.UP, TAU * (k + 0.5) / 5.0) * radius * rough.call(k + 5))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for k in 5:
+		var n := (k + 1) % 5
+		for face: Array in [[top, high[k], high[n]], [high[k], low[k], high[n]], [high[n], low[k], low[n]], [bottom, low[n], low[k]]]:
+			# Godot shows the face whose corners run clockwise to the eye.
+			var inward: bool = (face[1] - face[0]).cross(face[2] - face[0]).dot(face[0] + face[1] + face[2]) < 0.0
+			for i in ([0, 1, 2] if inward else [0, 2, 1]):
+				st.add_vertex(face[i])
+	st.generate_normals()
+	return st.commit()
 
 
 # A band across a lane of half width `half` at `r`. `sweep` bends it into a chevron that points down the lane.
