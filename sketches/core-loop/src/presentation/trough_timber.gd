@@ -88,8 +88,6 @@ func bake(bents: Array) -> ArrayMesh:
 func bake_broken(bent: Dictionary, knee_y: float) -> Array[ArrayMesh]:
 	var cradle := {}
 	_cradle_into(cradle, {"walls": bent.walls, "frame": Transform3D.IDENTITY})
-	for walk: Dictionary in bent.get("walks", []):
-		_walk_into(cradle, walk)
 	var out: Array[ArrayMesh] = [mesh_of(cradle)]
 	for way: float in [-1.0, 1.0]:
 		var slant := Vector3(0.0, 1.0, SLANT * way).normalized()

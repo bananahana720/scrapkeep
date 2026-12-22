@@ -15,6 +15,8 @@ const BENTS_PER_SPAN := 8
 # the floor line that is, and how much they spread per metre down.
 const LEG_M := 0.72
 const WALK_EVERY_M := 3.9
+# How far before the bridge the walkway's boards are gone: its rail would stand in front of the failing legs.
+const WALK_GAP_M := 95.0
 # A leak springs at most this often, and where its leg is this long. trough_shell.gdshader keeps one in every cell.
 const LEAK_EVERY_M := 29.0
 const LEAK_TALL_M := Vector2(3.0, 40.0)
@@ -192,7 +194,14 @@ func _walks() -> Array:
 		return range(count).map(func(i: int) -> Dictionary:
 			var a := _upright(places[i])
 			return {"frame": a, "to": a.affine_inverse() * _upright(places[i + 1]), "walls": places[i].walls, "to_walls": places[i + 1].walls,
-				"walk": int(places[i].d), "d": places[i].d + step * 0.5, "share": (i + 0.5) / count}))
+				"walk": int(places[i].d), "d": places[i].d + step * 0.5, "share": (i + 0.5) / count}).filter(_has_boards))
+
+
+func _has_boards(walk: Dictionary) -> bool:
+	if trough.break_span < 0:
+		return true
+	var bridge := trough.spans[trough.break_span]
+	return walk.d < bridge.x - WALK_GAP_M or walk.d > bridge.y
 
 
 # Here and there water runs out at a joint and down one leg to the ground.
@@ -259,7 +268,7 @@ static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, walks: 
 		return _shape_and_mesh(of.piece(span.x + length * WRECK_SHARE, span.y - length * WRECK_SHARE)))
 	if of.break_span > 0:
 		var near := of.break_span - 1
-		out["bridge"] = TroughBridge.bake(of, bents.slice(near, near + 2), hoops.slice(near, near + 2), walks.slice(near, near + 2), timber)
+		out["bridge"] = TroughBridge.bake(of, bents.slice(near, near + 2), hoops.slice(near, near + 2), timber)
 	out["fall"] = _mesh(of.fall_sheet(edge_drop)) if of.break_span >= 0 else null
 	out["water"] = [_mesh(Trough.sheet(of.line, 0.0, of.lean)), _mesh(Trough.sheet(of.ground_line, 0.0))]
 

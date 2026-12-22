@@ -127,7 +127,7 @@ class Loose extends RefCounted:
 
 
 # Runs on a worker. Everything the bridge will ever show or touch.
-static func bake(of: Trough, bents: Array, hoops: Array, walks: Array, timber: RefCounted) -> Dictionary:
+static func bake(of: Trough, bents: Array, hoops: Array, timber: RefCounted) -> Dictionary:
 	var out := {"pieces": [], "bents": [], "hoops": [], "splinter": null, "sag": PackedFloat32Array(), "tip": PackedFloat32Array()}
 	for i in 2:
 		var reach := of.spans[of.break_span - 1 + i]
@@ -143,11 +143,6 @@ static func bake(of: Trough, bents: Array, hoops: Array, walks: Array, timber: R
 				out.sag.append(of.bow(uvs[k].x, 1.0, 0.0))
 				out.tip.append(of.bow(uvs[k].x, 0.0, 1.0))
 		out.pieces.append({"stands": stands, "faces": world, "deck": _shape(world), "wreck": _shape(fallen), "mesh": _mesh(piece.arrays)})
-		for walk: Dictionary in walks[i]:
-			var nearest: Dictionary = bents[i].reduce(func(a: Dictionary, b: Dictionary) -> Dictionary: return a if absf(a.d - walk.d) < absf(b.d - walk.d) else b)
-			var local := walk.duplicate()
-			local.frame = nearest.frame.affine_inverse() * walk.frame
-			nearest.get_or_add("walks", []).append(local)
 		for bent: Dictionary in bents[i]:
 			var knee: float = lerpf(LEG_TOP.y, -bent.tall, 0.5)
 			out.bents.append({"bent": bent, "piece": i, "knee_y": knee, "meshes": timber.bake_broken(bent, knee) if timber != null else []})

@@ -374,7 +374,7 @@ func _bridge(hz: int, speed: float) -> void:
 	var near := trough.spans[trough.break_span - 1]
 	var deck := StaticBody3D.new()
 	var bridge := TroughBridge.new()
-	bridge.setup(trough, TroughBridge.bake(trough, [[], []], [[], []], [[], []], null), deck, ShaderMaterial.new(), null, func(_x: float, _z: float) -> float: return 0.0, func(_fact: String, _at: Vector3) -> void: pass)
+	bridge.setup(trough, TroughBridge.bake(trough, [[], []], [[], []], null), deck, ShaderMaterial.new(), null, func(_x: float, _z: float) -> float: return 0.0, func(_fact: String, _at: Vector3) -> void: pass)
 	ride.begin()
 	var d := near.y - speed * 6.0
 	ride.front = d - 10.0
