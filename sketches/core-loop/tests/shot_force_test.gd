@@ -12,11 +12,16 @@ const T := preload("res://tests/support/t.gd")
 # The force of a shot (EventKinds.SHOT_FORCE and FORCE_CLASS) on real machines that are hunting the ball, at
 # 60, 90 and 120 Hz: held fire walks a light machine backwards and one shot does not; it can still attack, and
 # its attack is not broken; a heavy machine tips, turns and loses a step to a blast but keeps its feet down and
-# slides no further than its old shove; a hooked machine and a Warden are left alone; a ram stays far stronger.
+# slides no further than its old shove; a hooked machine and a Warden are left alone; a ram stays far stronger. A
+# player who stands still with the trigger held, aiming at whichever machine is nearest, is still reached.
 
 const RATES := [60, 90, 120]
 const FIRE_GAP := 0.29
 const HELD_S := 2.0
+const STAND_S := 20.0
+const STAND_REACHED := 2
+# Sable's lead and Rivet's laser, the two guns that push fastest.
+const STANDING_PILOTS := [0, 1]
 
 var _game
 var _t := T.new("shot_force_test")
@@ -29,17 +34,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_rows()
-	_game = Game.new()
-	_game.test_mode = true
-	root.add_child(_game)
-	while _game.flow == null:
-		await physics_frame
-	_game.player.source = Intent.Scripted.new()
-	_game.flow.press_start()
-	_game.flow.choose_class(0)
-	_game.run.set_max_hp(99999.0)
-	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
-	_at = _game.ctx.terrain.spawn_point(1) + Vector3(20.0, 0.0, 40.0)
+	await _boot(0)
 	var original := Engine.physics_ticks_per_second
 	for rate in RATES:
 		Engine.physics_ticks_per_second = rate
@@ -49,7 +44,27 @@ func _run() -> void:
 		await _left_alone(rate)
 	Engine.physics_ticks_per_second = original
 	_game.free()
+	for pilot in STANDING_PILOTS:
+		await _boot(pilot)
+		await _standing(pilot)
+		_game.free()
 	quit(_t.verdict())
+
+
+func _boot(pilot: int) -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	# No crews of the world's own: every hit counted here comes from a machine this test placed.
+	_game.ctx.calm = true
+	_game.player.source = Intent.Scripted.new()
+	_game.flow.press_start()
+	_game.flow.choose_class(pilot)
+	_game.run.set_max_hp(99999.0)
+	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
+	_at = _game.ctx.terrain.spawn_point(1) + Vector3(20.0, 0.0, 40.0)
 
 
 func _rows() -> void:
@@ -179,4 +194,39 @@ func _left_alone(rate: int) -> void:
 	await _wait(0.2)
 	_hit(warden, "arc")
 	_t.check("%d Hz a Warden is not shoved" % rate, not warden.is_pressed(), "")
+	_clear()
+
+
+# Three chasers and a plated brute from every side at a ball that never rolls. They cannot die, so only being
+# pushed off could keep them away.
+func _standing(pilot: int) -> void:
+	_clear()
+	_game.player.reset_to(_game.ctx.terrain.drop_point(_at.x, _at.z, 1.0))
+	var crew: Array = []
+	for i in 4:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 4.0) * 15.0
+		var foe: Node3D = _game.combat.spawn_enemy("plated_brute" if i == 3 else "chaser", _game.ctx.terrain.drop_point(_at.x + out.x, _at.z + out.z, 1.6))
+		foe.hp = 1.0e7
+		crew.append(foe)
+	var tally := {"hits": 0, "shots": 0}
+	var on_hit := func(_amount: float, _source: String) -> void: tally["hits"] += 1
+	var on_shot := func(_id: String, _from: Vector3, _to: Vector3) -> void: tally["shots"] += 1
+	_game.events.player_hit.connect(on_hit)
+	_game.events.shot_fired.connect(on_shot)
+	_game.player.source.press = {"fire_pressed": true}
+	_game.player.source.hold = {"fire_held": true}
+	for i in roundi(STAND_S * Engine.physics_ticks_per_second):
+		var nearest: Node3D = crew[0]
+		for foe in crew:
+			if _away(foe).length() < _away(nearest).length():
+				nearest = foe
+		var to: Vector3 = nearest.global_position - _game.ctx.aim_origin()
+		_game.camera.yaw = atan2(-to.x, -to.z)
+		_game.camera.pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.2, 1.2)
+		await physics_frame
+	_game.player.source.hold = {}
+	_game.events.player_hit.disconnect(on_hit)
+	_game.events.shot_fired.disconnect(on_shot)
+	_t.check("pilot %d fires the whole time" % pilot, tally["shots"] >= 30, "%d shots in %.0f s" % [tally["shots"], STAND_S])
+	_t.check("pilot %d standing still is not safe" % pilot, tally["hits"] >= STAND_REACHED, "reached %d times in %.0f s" % [tally["hits"], STAND_S])
 	_clear()
