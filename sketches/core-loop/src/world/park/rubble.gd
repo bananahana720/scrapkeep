@@ -4,7 +4,6 @@ extends Node3D
 # and says which of them may be how big. None of them is solid.
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
-
 const KIT := "res://assets/models/rubble/%s.glb"
 const WORLD := {"park_pit": "w2", "park_sinkhole": "w2", "park_islands": "w3", "park_crown": "w3"}
 const PAINT := "res://assets/park/rubble.gdshader"

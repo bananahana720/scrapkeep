@@ -5,7 +5,7 @@
    "path": "res://assets/models/bosses/brindle_admiral.glb",
    "class": "warden_base",
    "ships": true,
-   "loader": "none yet: the Admiral figure for the Brindle fight and its ending, to stand where src/presentation/brindle_rider.gd builds him today",
+   "loader": "src/presentation/brindle_rider.gd",
    "provenance": {
     "recipe": "tools/blender/bosses/brindle_admiral.py",
     "note": "Root Admiral, rider space (seat at the origin, -Z forward, shoulders at +-0.82, 0.83, 0). Nodes turn about their joints: Greatcoat; Head (0, 1.18, 0.12) with children Jaw (0, 1.45, -0.02; open: rotation.x -0.35), Brows (0, 2.07, -0.62; raise or frown: move in y), Lids (0, 1.90, -0.52; shut: rotation.x -0.6) and Hat (0, 2.18, 0.08; wobble); Port (-0.82, 0.83, 0; rest rotation 1.26, 0, -0.15) with child Clipboard at the paw; Starboard (0.82, 0.83, 0; rest rotation 1.26, 0, 0.15; one claw points); Tails (0, 0.34, 0.54; lift: negative rotation.x); Sash (the rope's free end). The pivots and rest rotations are the rider's own, so pose() carries over. Starboard's sleeve is 0.25 longer. To point, turn the arm to rotation (2.5, 0, +-0.95), which clears his chest: in signal_order() that is x 1.25 + 1.25 * wave and z side * (0.18 + 0.77 * wave). Anchor badge for the fall film: Head-local (0, 1.61, -0.47). Godot imports the surfaces with vertex colour off, so whoever loads him sets vertex_color_use_as_albedo, as the pilot loader does."
@@ -16,7 +16,7 @@
    "path": "res://assets/models/bosses/brindle_admiral_detail1.glb",
    "class": "detail",
    "ships": true,
-   "loader": "none yet: close-up shell for boss_brindle_admiral; hang each node under the node of the same name",
+   "loader": "src/presentation/brindle_rider.gd",
    "provenance": {
     "recipe": "tools/blender/bosses/brindle_admiral.py",
     "note": "Button holes and anchor stamps, coat seam stitches, ruled lines on the clipboard and its board screws."

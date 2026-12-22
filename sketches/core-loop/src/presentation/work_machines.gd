@@ -5,6 +5,7 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 
 const WORLD_LAYER := 1
 const VIEW_END_M := 900.0
@@ -354,10 +355,39 @@ static func _paint(root: Node) -> void:
 		if not _painted.has(source):
 			var mesh := source.duplicate() as Mesh
 			for s in mesh.get_surface_count():
-				var mat := StandardMaterial3D.new()
-				mat.vertex_color_use_as_albedo = true
-				mat.roughness = 0.78
-				mat.metallic = 0.15
+				var src_mat := mesh.surface_get_material(s)
+				var slot_name := String(src_mat.resource_name) if src_mat != null else ""
+				var mat: Material = null
+				if slot_name == "concrete":
+					var conc := StandardMaterial3D.new()
+					conc.vertex_color_use_as_albedo = true
+					conc.roughness = 0.88
+					conc.metallic = 0.0
+					conc.uv1_triplanar = true
+					conc.uv1_scale = Vector3.ONE * 0.28
+					var alb := load("res://assets/textures/pbr/w1_concrete_albedo.png") as Texture2D
+					if alb != null:
+						conc.albedo_texture = alb
+					var nrm := load("res://assets/textures/pbr/w1_concrete_normal.png") as Texture2D
+					if nrm != null:
+						conc.normal_enabled = true
+						conc.normal_texture = nrm
+						conc.normal_scale = 0.85
+					var rgh := load("res://assets/textures/pbr/w1_concrete_roughness.png") as Texture2D
+					if rgh != null:
+						conc.roughness_texture = rgh
+						conc.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+					mat = conc
+				elif slot_name == "steel":
+					var slot_row: Dictionary = MaterialSlots.row(slot_name)
+					if slot_row.get("kind") == "resource":
+						mat = load(String(slot_row["path"])) as Material
+				if mat == null:
+					var std := StandardMaterial3D.new()
+					std.vertex_color_use_as_albedo = true
+					std.roughness = 0.78
+					std.metallic = 0.15
+					mat = std
 				mesh.surface_set_material(s, mat)
 			_painted[source] = mesh
 		view.mesh = _painted[source]

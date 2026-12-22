@@ -37,6 +37,7 @@ const FlumeChute := preload("res://src/world/flume_chute.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const PitProps := preload("res://src/world/pit_props.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const SmashGroups := preload("res://src/world/smash_groups.gd")
@@ -108,6 +109,8 @@ var breach
 var neutral_works: Node3D
 var domino_runs: Array[DominoRun] = []
 var _set_pieces: Array[Node3D] = []
+var falls: PitProps
+var _fallen := {}
 var _neutral_works_cache := {}
 var _park_works: Array[Node3D] = []
 var baited_kills := 0
@@ -436,6 +439,9 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	director.play_rect = map.play_rect
 	director.terrain = terrain
 	_host_camp_bodies()
+	if not retry:
+		_fallen.clear()
+	_host_falls(map, stage)
 	flood.cycle = events.flood
 	var basin: Dictionary = map.basin
 	if not basin.is_empty():
@@ -475,6 +481,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 		events.squall.unbind_field()
 	_release_park_works()
 	_release_set_pieces()
+	_release_falls()
 	_release_destructibles()
 	_release_neutral_works()
 	_home_alive.clear()
@@ -785,6 +792,63 @@ func _release_set_pieces() -> void:
 	domino_runs.clear()
 
 
+# The stage's falling loads. What a ball has knocked out stays out until the stage is left for good.
+func _host_falls(map, stage: int) -> void:
+	_release_falls()
+	var rows: Array = map.park.get("fall_rows", []) if "park" in map else []
+	if rows.is_empty():
+		return
+	falls = PitProps.new()
+	falls.name = "Falls"
+	ctx.root.add_child(falls)
+	var presentation = ctx.root.get("presentation")
+	falls.build(rows, {
+		"height": Callable(terrain, "height"),
+		"ground": terrain.ground_callable(stage),
+		"pieces": _ensure_destructibles(map),
+		"player": ctx.player,
+		"gravity": ctx.tuning.f("gravity"),
+		"combat": ctx.spawner,
+		"draw": ParkTerrain.draw_regions,
+		"home_at": _home_at,
+		"flatten": flatten_home,
+		"sfx": func(id: String, at: Vector3, db: float, pitch: float) -> void:
+			if presentation != null:
+				presentation.audio.play_at(id, at, db, pitch, "SFX", id),
+		"shake": func(at: Vector3) -> void:
+			if presentation != null:
+				presentation.juice.on_piece_shattered(5, at),
+	}, _fallen)
+
+
+func _release_falls() -> void:
+	if falls == null:
+		return
+	if is_instance_valid(falls):
+		falls.teardown()
+		falls.queue_free()
+	falls = null
+
+
+func _home_at(home_id: String) -> Variant:
+	var home: Dictionary = director.home_row(home_id) if director != null else {}
+	return home.get("at")
+
+
+## A nest something fell on: broken the same way a ball breaks it, or silently when it already was.
+func flatten_home(home_id: String, silent: bool) -> void:
+	var pieces = ctx.get("destructibles")
+	var piece_id := "camp_" + home_id
+	if is_instance_valid(pieces) and pieces.state_of(piece_id) == "intact":
+		if silent:
+			pieces.settle_broken(piece_id)
+		else:
+			pieces.hit_piece(piece_id, "slam", pieces.max_hp_of(piece_id) * 4.0, pieces.bounds_of(piece_id).get_center(), Vector3.DOWN, 20.0, true, "fall")
+			return
+	if director != null:
+		director.break_home(home_id)
+
+
 func _host_neutral_works(stage: int, map) -> void:
 	_release_neutral_works()
 	var works := NeutralWorks.new()
@@ -826,6 +890,7 @@ func _release_neutral_works(immediate := false) -> void:
 
 
 func _exit_tree() -> void:
+	_release_falls()
 	if _map_reader != null and _map_reader.is_started():
 		_map_reader.wait_to_finish()
 	_release_destructibles(true)
@@ -971,7 +1036,12 @@ func _physics_process(delta: float) -> void:
 	for at: Vector3 in terrain.roll_through_plants(ctx.flow.stage(), player.shown_position(), player.Tuning.RADIUS, velocity):
 		if ctx.root.get("presentation") != null:
 			ctx.root.presentation.audio.play_at("shrub_snap", at, -10.0, 1.4, "SFX", "smash_crack")
+	if falls != null:
+		falls.step(delta)
 	var riding: bool = ride != null or launch.flying()
+	var screen = ctx.get("screen_busy")
+	if screen != null:
+		screen.ride("world", riding)
 	if is_instance_valid(neutral_works):
 		neutral_works.set_calm(ctx.calm)
 		neutral_works.step(delta, ball, velocity, ctx.tuning.f("cruise"))
@@ -984,7 +1054,7 @@ func _physics_process(delta: float) -> void:
 	if contraptions.has(ctx.flow.stage()) and contraptions[ctx.flow.stage()].live:
 		var steering: bool = player.intent.move.length() > 0.1 or player.intent.jump_pressed
 		_on_cinder = false
-		for fact in contraptions[ctx.flow.stage()].step(delta, ball, velocity, player.kit, ride != null or launch.flying(), steering):
+		for fact in contraptions[ctx.flow.stage()].step(delta, ball, velocity, player.kit, ride != null or launch.flying(), steering, player.held_heading()):
 			_contraption_fact(fact)
 		_step_cinder(delta, ball)
 	_show_ride()
@@ -1463,6 +1533,15 @@ func _contraption_fact(fact: Dictionary) -> void:
 			ctx.events.world_fact.emit(fact["fact"], fact["at"])
 		"codex":
 			_mark(fact["id"], fact["at"])
+		"water":
+			ctx.player.add_external_accel(fact["accel"])
+		"off_water":
+			ctx.player.match_roll()
+		"find":
+			activities.pay_find(fact["id"], fact["at"], fact["rarities"])
+		"lens_room":
+			if ctx.camera != null:
+				ctx.camera.set_room(fact["room"])
 		"accel":
 			if not ctx.calm:
 				ctx.player.add_external_accel(fact["accel"])

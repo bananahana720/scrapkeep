@@ -276,7 +276,7 @@ test("perf bands: CPU 10 ms and GPU 7 ms at the edge, and an invalid run misses"
     size: [1920, 1080],
     display: "wayland",
     scene: "s3",
-    table: "default",
+    table: "park",
     stats: { process_ms: { p99: cpu }, gpu_ms: { p99: gpu } },
   });
   assert.deepEqual(
@@ -350,7 +350,7 @@ test("the table prints a pass, a miss, a skip and a by-hand row", () => {
 
 const line = (id, extra) =>
   JSON.stringify({
-    table: "default",
+    table: "park",
     outcome: "running",
     bites: 0,
     smashes: 0,
@@ -390,7 +390,7 @@ const fixture = [
   "not json",
 ].join("\n");
 
-test("readRunLog keeps the last line of each default run and drops other tables", () => {
+test("readRunLog keeps the last line of each park run and drops other tables", () => {
   const runs = readRunLog(fixture);
   assert.deepEqual(
     runs.map((r) => [r.run_id, r.outcome]),

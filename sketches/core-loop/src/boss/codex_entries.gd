@@ -90,26 +90,26 @@ const MIND := [
 	{
 		"id": MIND_LANE, "name": "A Different Line",
 		"hint": "A straight thought has room on either side.",
-		"clue": "the Mind's lane + a sidestep outside it before release",
-		"text": "Read the committed lane and leave its width before the Mind releases it.",
+		"clue": "the Mind's clock hand + a sidestep off its line before it lands",
+		"text": "The clock marks a line, then brings its hand down along it. Be off the line on the beat.",
 	},
 	{
 		"id": MIND_SPLIT_LANE, "name": "Third Opinion",
-		"hint": "Two answers can still leave a third way out.",
-		"clue": "the Mind's split_lane + an escape outside both lanes",
-		"text": "Find a route clear of both committed lanes when the Mind splits its attack.",
+		"hint": "A clock only runs while something heavy hangs from it.",
+		"clue": "the Mind's hanging weight + a rope held for a moment",
+		"text": "Hook a hanging weight and hold on. It drops, the clock jams and the guard hangs open.",
 	},
 	{
 		"id": MIND_RUSH, "name": "Change of Radius",
-		"hint": "A circle knows your distance, not your destination.",
-		"clue": "the Mind's rush ring + move inward or outward before release",
-		"text": "Leave the rush ring's band by changing your distance from the Mind before it releases.",
+		"hint": "It can only hold its hand up on one side.",
+		"clue": "the Mind's last glove + a blow from behind it",
+		"text": "With the clock off, the last glove turns to face you. Outrun its turn and hit the open back.",
 	},
 	{
 		"id": MIND_PLATE, "name": "Second Tool",
 		"hint": "A guarded answer leaves another question open.",
-		"clue": "the Mind's plate + a different contact verb on its staggered Warden",
-		"text": "While the plate's window is open and the Warden is staggered, hit it with a contact verb other than the one the plate braced.",
+		"clue": "the Mind's gloves + a blow by the way they leave clear",
+		"text": "The gloves cover the way in you used last. Go over them, or go under them.",
 	},
 ]
 
@@ -126,9 +126,9 @@ const FLAVOUR := {
 	WAKING_LIP_DROP: {"speaker": "sable", "text": "Carved the bank, vaulted the rim, dropped straight onto a jammed drill."},
 	WAKING_WALL_HOME: {"speaker": "caisson_crew", "text": "Floor tried everything. Wall kept its manners the whole shift."},
 	MIND_LANE: {"speaker": "mind", "text": "Your sidestep deviated from our forecast. We are grateful for the data."},
-	MIND_SPLIT_LANE: {"speaker": "patch", "text": "Two tidy lanes and a gap wide enough for a whole possum."},
-	MIND_RUSH: {"speaker": "tarn", "text": "Stepped inside the circle and said excuse me. Still counted."},
-	MIND_PLATE: {"speaker": "cannon", "text": "It braced for yesterday's habit. Switching tools mid-bar ruins its spreadsheet."},
+	MIND_SPLIT_LANE: {"speaker": "patch", "text": "Hung off the clock by one rope. Clock gave up before the possum did."},
+	MIND_RUSH: {"speaker": "tarn", "text": "Walked round the glove and said excuse me. Still counted."},
+	MIND_PLATE: {"speaker": "cannon", "text": "It braced for yesterday's habit. Going over the top ruins its spreadsheet."},
 }
 
 

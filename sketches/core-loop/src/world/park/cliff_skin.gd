@@ -4,7 +4,6 @@ extends Node3D
 # height map. The terrain leaves out what these tiles cover, see mask().
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
-
 const ROCK := "res://assets/park/cliff_rock.gdshader"
 const SIDE := 801
 const DRAW_M := 1500.0
@@ -35,7 +34,7 @@ func start(map_id: String, threaded: bool) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_paint.shader = load(ROCK)
 	_path = "res://assets/park/%s/cliffs.res" % map_id
-	if threaded:
+	if threaded and ResourceLoader.exists(_path):
 		BackgroundLoads.request(_path)
 	else:
 		_pack = load(_path)

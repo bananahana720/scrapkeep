@@ -10,10 +10,6 @@ const BallSense := preload("res://src/combat/ball_sense.gd")
 const Figure := preload("res://src/presentation/brindle_figure.gd")
 
 const VIEW_END_M := 220.0
-const DESK_SIZE := Vector3(1.5, 0.05, 0.54)
-const DESK_TOP := 0.70
-const DESK_AHEAD := 0.62
-const WOOD := Color("7a6248")
 
 var ctx
 var figure: Figure
@@ -46,10 +42,14 @@ func _enter(stage: int) -> void:
 	_row = Jobs.row(String(ctx.stages.of(stage).map))
 	if _row.is_empty() or AppShell.headless():
 		return
-	for path in Figure.files():
+	for path in _files():
 		if ResourceLoader.exists(path):
 			BackgroundLoads.request(path)
 			_wanted.append(path)
+
+
+func _files() -> Array[String]:
+	return Figure.files() + ([Jobs.JOBS[_row.job].furniture] as Array[String])
 
 
 func _leave() -> void:
@@ -92,8 +92,8 @@ func _poll() -> void:
 	for path in _wanted:
 		got[path] = BackgroundLoads.take(path)
 	_wanted.clear()
-	if got.size() < Figure.files().size() or got.values().has(null):
-		push_warning("brindle_at_work: his model or a texture is missing")
+	if got.size() < _files().size() or got.values().has(null):
+		push_warning("brindle_at_work: his model, a texture or his furniture is missing")
 		return
 	_stand(got)
 
@@ -110,7 +110,12 @@ func _stand(got: Dictionary) -> void:
 	for kind in Figure.ART_KINDS:
 		art[kind] = got[Figure.ART % kind]
 	figure.build(got[Figure.MODEL], art)
-	figure.add_child(_plain_desk())
+	var job: Dictionary = Jobs.JOBS[_row.job]
+	var furniture := (got[job.furniture] as PackedScene).instantiate() as Node3D
+	furniture.position = Vector3(0.0, 0.0, -float(job.ahead))
+	figure.add_child(furniture)
+	for thing in job.held:
+		figure.hold(furniture.find_child(thing, true, false), job.held[thing])
 	for view: GeometryInstance3D in figure.find_children("*", "GeometryInstance3D", true, false):
 		view.visibility_range_end = VIEW_END_M
 	_take_up_work()
@@ -120,27 +125,3 @@ func _take_up_work() -> void:
 	figure.wear(_hooked)
 	mind = Jobs.Mind.new(Jobs.JOBS[_row.job]["hooked" if _hooked else "singed"], figure.lengths())
 	figure.play(mind.moves.work)
-
-
-# Stands in until the real desk is there: a board on four legs and a stool, at the heights his paws expect.
-func _plain_desk() -> Node3D:
-	var desk := Node3D.new()
-	desk.name = "PlainDesk"
-	desk.position = Vector3(0.0, 0.0, -DESK_AHEAD)
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = WOOD
-	wood.roughness = 0.9
-	var boxes := [[DESK_SIZE, Vector3(0.0, DESK_TOP - 0.025, 0.0)], [Vector3(0.38, 0.05, 0.38), Vector3(0.0, 0.335, 0.74)], [Vector3(0.10, 0.31, 0.10), Vector3(0.0, 0.155, 0.74)]]
-	for x in [-0.68, 0.68]:
-		for z in [-0.21, 0.21]:
-			boxes.append([Vector3(0.06, DESK_TOP - 0.05, 0.06), Vector3(x, (DESK_TOP - 0.05) * 0.5, z)])
-	for box in boxes:
-		var view := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = box[0]
-		view.mesh = mesh
-		view.position = box[1]
-		view.material_override = wood
-		view.set_meta("no_ink", true)
-		desk.add_child(view)
-	return desk

@@ -32,6 +32,7 @@ const FACE_RATE := 16.0
 var gaze: Gaze
 var _player: AnimationPlayer
 var _body: MeshInstance3D
+var _rig: Skeleton3D
 var _move := ""
 var _coats: Array[ShaderMaterial] = []
 
@@ -62,12 +63,22 @@ func build(scene: PackedScene, art: Dictionary) -> void:
 	for move in LOOPS:
 		_player.get_animation(move).loop_mode = Animation.LOOP_LINEAR
 	gaze = Gaze.new()
-	model.find_children("*", "Skeleton3D", true, false)[0].add_child(gaze)
+	_rig = model.find_children("*", "Skeleton3D", true, false)[0]
+	_rig.add_child(gaze)
 
 
 func wear(hooked: bool) -> void:
 	for mat in _coats:
 		mat.set_shader_parameter("burnt", 0.0 if hooked else SINGED)
+
+
+# From now on the thing goes where the bone goes. It must stand where the bone stands at rest.
+func hold(thing: Node3D, bone: String) -> void:
+	var paw := BoneAttachment3D.new()
+	_rig.add_child(paw)
+	paw.bone_name = bone
+	thing.reparent(paw, false)
+	thing.transform = Transform3D(_rig.get_bone_global_rest(_rig.find_bone(bone)).basis.inverse(), Vector3.ZERO)
 
 
 func lengths() -> Dictionary:

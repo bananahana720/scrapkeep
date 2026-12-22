@@ -15,6 +15,10 @@ const ROWS := {
 # work: nobody there. rise: he has seen you. hold: until you are past. greet: as you go by. after: once you are gone.
 const JOBS := {
 	"desk": {
+		"furniture": "res://assets/models/camp/story/ticket_desk.glb",
+		# How far in front of him the middle of it stands, and what of it he takes in his paw: {node: bone}.
+		"ahead": 0.62,
+		"held": {"Stamp": "stamp"},
 		"hooked": {"work": "desk_work", "rise": "desk_rise", "hold": "desk_offer", "greet": "desk_salute", "after": "desk_after_free"},
 		"singed": {"work": "desk_work", "rise": "desk_bill", "hold": "desk_bill_hold", "greet": "", "after": "desk_after_bill"},
 	},

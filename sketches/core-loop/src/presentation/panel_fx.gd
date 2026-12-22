@@ -149,8 +149,8 @@ static func pop_words(pop: Array) -> String:
 	var n := _count(pop)
 	if n == 1:
 		return Panels.pop_text(pop[0])
-	var noun: String = String(Panels.row(pop[0]).get("noun", "")).to_upper() if pop[0] != "" else ""
-	return "+%d %s" % [n, noun if noun != "" else MIXED_NOUN]
+	var words: String = Panels.pop_text(pop[0]) if pop[0] != "" else ""
+	return "%s X%d" % [words, n] if words != "" else "+%d %s" % [n, MIXED_NOUN]
 
 
 func _release() -> void:

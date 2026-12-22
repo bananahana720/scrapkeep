@@ -157,9 +157,9 @@ J_PIVOT = AT["jaw"]
 (WOOL, LINING, BRAID, BRASS, LEATHER, SCARF, MITT, BOOT, TROUSER, HORN, NOSE, TONGUE, PAPER, INK, CAP, STEEL, VISOR) = range(1, 18)
 SKULL, CHIN, EARS, PAW, LID, LOCK, BROW = range(1, 8)
 # what can be put down or changed is a mesh of its own
-BODY, CAP_N, SPECS, BAG, ROLL, TICKETS, BILL, BILL_ROLL, PEN, STAMP, SLIP, PILE = range(12)
+BODY, CAP_N, SPECS, BAG, ROLL, TICKETS, BILL, BILL_ROLL, PEN, SLIP = range(10)
 NODES = {CAP_N: "Cap", BAG: "TramBag", ROLL: "TicketRoll", TICKETS: "Tickets", BILL: "Bill", BILL_ROLL: "BillRoll", PEN: "Pen", SPECS: "Specs",
-         STAMP: "Stamp", SLIP: "Slip", PILE: "TicketPile"}
+         SLIP: "Slip"}
 fur, gear, eyes, glass = [], [], [], []
 
 
@@ -576,15 +576,7 @@ keep(gear, body.lathe("roll", roll_at - v3((0.041, 0, 0)), (1, 0, 0), [(0.012, 0
 keep(gear, body.lathe("spool", roll_at - v3((0.050, 0, 0)), (1, 0, 0), [(0.0, 0.0), (0.030, 0.0), (0.030, 0.006), (0.012, 0.008), (0.012, 0.092), (0.030, 0.094), (0.030, 0.100), (0.0, 0.100)], 14), {"hold.L": 1.0}, BRASS, node=ROLL)
 keep(gear, body.tube("pen", [R + v3((0.0, 0.050, -0.045)), R + v3((0, 0.040, -0.030)), R + v3((0, -0.030, 0.050)), R + v3((0, -0.065, 0.090))], [0.0010, 0.0075, 0.0085, 0.0065], 8), {"pen": 1.0}, INK, node=PEN)
 T, EDGE = brindle_moves.TABLE, brindle_moves.EDGE
-# On the desk: a stamp, the slip he works on, and the pile of finished ones, never quite square.
-stamp = AT["stamp"]
-keep(gear, body.lathe("stampfoot", stamp, (0, 0, 1), [(0.0, 0.0), (0.034, 0.0), (0.036, 0.004), (0.036, 0.020), (0.030, 0.026), (0.013, 0.032), (0.011, 0.052)], 18), {"stamp": 1.0}, BRASS, node=STAMP)
-keep(gear, body.lathe("stampgrip", stamp, (0, 0, 1), [(0.010, 0.048), (0.014, 0.054), (0.023, 0.080), (0.022, 0.096), (0.012, 0.106), (0.0, 0.108)], 16), {"stamp": 1.0}, LEATHER, node=STAMP)
 paper("slip", AT["slip"] - v3((0, 0.059, 0)), 0.082, 0.118, {"slip": 1.0}, SLIP, 1)
-for i in range(9):
-    j = dice.uniform(-1, 1, 3)
-    leaf = paper("leaf", (0, -0.059, 0), 0.082, 0.118, {"root": 1.0}, PILE, 1)
-    put(leaf.data, clay.points(leaf.data) @ rot(z=7 * j[0]).T + v3((-0.24 + 0.005 * j[1], 0.54 + 0.005 * j[2], T + 0.003 + 0.004 * i)))
 paper("billtop", (0, 0.46, T + 0.004), 0.16, EDGE - 0.46 + 0.006, {"root": 1.0}, BILL, 2)
 hang = paper("billhang", (0, 0, 0), 0.16, 1.0, {"bill": 1.0}, BILL, 5)
 hp_ = clay.points(hang.data)
