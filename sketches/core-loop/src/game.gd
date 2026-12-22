@@ -2084,25 +2084,38 @@ func gate_pilot() -> Resource:
 
 
 func gate_label() -> String:
+	var waits: Resource = flow.waiting_pilot()
+	if waits != null:
+		return "Continue as %s" % waits.display_name
 	var def := gate_pilot()
 	return "Launch as %s" % def.display_name if def != null and def.display_name != "" else "Launch"
 
 
-# The run starts from Camp: the gate throws a ball that lies in it, any other rolls on as it is.
-func launch_from_gate() -> void:
+# The way out of Camp: back into the run that waits, or into a new one. The gate throws whoever is `thrown`,
+# everybody else rolls on as they are.
+func launch_from_gate(thrown: bool) -> void:
+	var wind := _fire_gate if thrown else _roll_out
+	var waiting: Dictionary = flow.saved_run()
+	if not waiting.is_empty():
+		launch_take.live = _take_live()
+		launch_take.destination(ctx.stages.of(int(waiting["stage"])))
+		launch_take.play(func():
+			if flow.state_name() == "title":
+				screens.stop_walk_for_launch()
+				_run_play_action("resume"), wind, _dam_drawn)
+		return
 	var def := gate_pilot()
 	if def == null or screens.prologue_due():
 		flow.press_start()
 		return
 	launch_take.live = _take_live()
 	launch_take.destination(ctx.stages.of(1))
-	var thrown: bool = camp_hub.gate.holds(camp_hub.to_local_point(player.ball_position()))
 	launch_take.play(func():
 		if flow.state_name() != "title":
 			return
 		screens.stop_walk_for_launch()
 		_begin_opening()
-		flow.launch_from_title(def), _fire_gate if thrown else _roll_out, _dam_drawn, _first_ground_ready)
+		flow.launch_from_title(def), wind, _dam_drawn, _first_ground_ready)
 
 
 func _fire_gate() -> void:

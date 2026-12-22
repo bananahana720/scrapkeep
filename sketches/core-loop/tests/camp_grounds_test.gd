@@ -97,9 +97,11 @@ func _gate(grounds) -> void:
 	_t.check("a ball that rolls out of it stays", not gate.step(0.011, mid, way * -20.0, true, true))
 	_t.check("a ball past the side of it stays", not gate.step(0.011, frame * Vector3(5.0, 1.0, 0.5), way * 20.0, true, true))
 	_t.check("a gate that is not ready lets it through", not gate.step(0.011, mid, way * 20.0, false, true))
+	_t.check("a ball that slides in while its player pulls it back stays", not gate.step(0.011, mid, way * 2.5, true, true, way * -1.0))
+	_t.check("and so does one that is pulled away to the side", not gate.step(0.011, mid, way * 2.5, true, true, frame.basis.x))
 	_t.check("a ball that rolls in slowly is taken", gate.step(0.011, mid, way * 1.5, true, true))
 	gate.open()
-	_t.check("and so is a fast one", gate.step(0.011, mid, way * 12.0, true, true))
+	_t.check("and so is a fast one its player drives in", gate.step(0.011, mid, way * 12.0, true, true, (way + frame.basis.x * 0.5).normalized()))
 	_t.check("once", not gate.step(0.011, mid, way * 12.0, true, true))
 	for i in 30:
 		gate.step(0.011, mid, way * 12.0, true, true)

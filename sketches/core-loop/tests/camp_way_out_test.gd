@@ -5,7 +5,10 @@ extends SceneTree
 #     speed and its way; nothing pulls it into the gate;
 #   - a ball that lies in the gate is thrown, however slowly it came;
 #   - rolling about in Camp, all the way round the gate too, never starts a run, and neither does a ball that
-#     slides over the line while its player steers it back;
+#     slides into the gate or over the line while its player steers it back, one that rolls while a page is open,
+#     or one in the dark that brings a fallen ball back;
+#   - whoever can read the gate's prompt is thrown when they press it, by key or by pad;
+#   - while a run waits behind Continue every way out leads back into it, and the prompt says so;
 #   - on every other side the ground climbs until the ball rolls back, at full boost and with jumps, and nobody is
 #     put back at the start;
 #   - a ball that does fall out of the world comes back behind a short dark, with the sound of a fall.
@@ -14,6 +17,10 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Gate := preload("res://src/world/camp_gate.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
+const RunStore := preload("res://src/core/run_store.gd")
+
+const RATES := [60, 90, 120]
+const SAVED := "user://camp_way_out_test/run.json"
 
 const DRIVE_S := 9.0
 # Where the ball is driven at the rock from, and which way: the south, its corners, both sides.
@@ -52,10 +59,20 @@ func _run() -> void:
 	await _rock()
 	await _round()
 	await _turn_round()
+	await _pull_back()
+	await _page_open()
 	await _fall()
-	await _way_out("beside the gate", Vector2(15.0, Gate.GONE_Z + 8.0), Vector3(3.0, 0.0, -19.0), false)
-	await _way_out("far beside the gate, slowly", Vector2(48.0, Gate.GONE_Z + 2.0), Vector3(1.0, 0.0, -4.0), false)
-	await _way_out("in the gate, slowly", Vector2(0.0, -70.0), Vector3(0.0, 0.0, -2.5), true)
+	var usual := Engine.physics_ticks_per_second
+	for rate: int in RATES:
+		Engine.physics_ticks_per_second = rate
+		await _way_out("beside the gate at %d Hz" % rate, Vector2(15.0, Gate.GONE_Z + 8.0), Vector3(3.0, 0.0, -19.0), false)
+		await _way_out("far beside the gate, slowly, at %d Hz" % rate, Vector2(48.0, Gate.GONE_Z + 2.0), Vector3(1.0, 0.0, -4.0), false)
+		await _way_out("in the gate, slowly, at %d Hz" % rate, Vector2(0.0, -70.0), Vector3(0.0, 0.0, -2.5), true)
+	Engine.physics_ticks_per_second = usual
+	for side: float in [-3.4, 0.0, 3.4]:
+		await _press("the key %.1f m aside" % side, side, false)
+	await _press("the pad", -1.0, true)
+	await _saved_run()
 	quit(_t.verdict())
 
 
@@ -144,6 +161,42 @@ func _turn_round() -> void:
 		and not _game.launch_take.busy() and _game.flow.state_name() == "title", "as far as %.0f, now %.0f" % [farthest, _here().z])
 
 
+# Slides into the gate at a walking pace, already steered home again.
+func _pull_back() -> void:
+	_source.hold = {"move": Vector2(0.0, 1.0)}
+	_game.camera.snap(Vector3.BACK)
+	_set_down(Vector2(0.0, -69.0), Vector3(0.0, 0.0, -3.0))
+	var deepest := 0.0
+	for i in 2 * Engine.physics_ticks_per_second:
+		_game.camera.snap(Vector3.BACK)
+		await physics_frame
+		deepest = minf(deepest, _here().z)
+		if _game.launch_take.busy() or _game.flow.state_name() != "title":
+			break
+	_source.hold = {}
+	_t.check("a ball pulled back out of the gate is not thrown", Gate.takes(_in_gate(deepest), Vector3.FORWARD)
+		and not _game.launch_take.busy() and _game.flow.state_name() == "title" and _here().z > deepest + 3.0, "as deep as %.1f, now %.1f" % [deepest, _here().z])
+
+
+func _in_gate(z: float) -> Vector3:
+	return _hub.yard.places["gate"].transform.affine_inverse() * Vector3(0.0, 1.0, z)
+
+
+func _page_open() -> void:
+	_game.screens.toggle_achievements()
+	await process_frame
+	var open: bool = _game.screens.page_open()
+	for at: Vector2 in [Vector2(0.0, -70.0), Vector2(15.0, Gate.GONE_Z - 1.0)]:
+		_set_down(at, Vector3(0.0, 0.0, -3.0))
+		for i in 10:
+			await physics_frame
+	_t.check("nothing starts while a page is open", open and not _game.launch_take.busy() and _game.flow.state_name() == "title", _game.flow.state_name())
+	_game.screens.toggle_achievements()
+	await process_frame
+	_t.check("the page is shut again", not _game.screens.page_open())
+	_set_down(Vector2(0.0, 20.0))
+
+
 func _fall() -> void:
 	_set_down(Vector2(0.0, 20.0))
 	var audio = _game.audio()
@@ -154,21 +207,109 @@ func _fall() -> void:
 	await physics_frame
 	_t.check("a ball that fell out goes dark first", _hub.has_node("CampRescue") and _here().y < -20.0)
 	_t.eq("and is heard once", audio.cues_since(mark).filter(func(cue: Array): return cue[1] == "ring_out_fall").size(), 1)
+	_set_down(Vector2(0.0, -70.0), Vector3(0.0, 0.0, -2.5))
+	await physics_frame
+	await physics_frame
+	var dark_stays: bool = _hub.has_node("CampRescue")
 	for i in 3 * Engine.physics_ticks_per_second:
 		await physics_frame
 		if not _hub.has_node("CampRescue"):
 			break
+	_t.check("no run started in the dark", dark_stays and _game.flow.state_name() == "title" and not _game.launch_take.busy())
 	_t.check("and wakes at the start, in the light", not _hub.has_node("CampRescue")
 		and _game.player.ball_position().distance_to(_hub.spawn_position()) < 6.0, str(_here()))
 
 
-func _way_out(label: String, at: Vector2, velocity: Vector3, thrown: bool) -> void:
-	var take = _game.launch_take
-	take.force_live = true
+func _walk_in() -> void:
+	_game.launch_take.force_live = true
 	if not _hub.walking:
 		_game.screen_key(KEY_K)
 		for i in 3:
 			await process_frame
+
+
+# Plays the take that has begun to its end.
+func _ride_out() -> void:
+	for i in 600:
+		if not _game.launch_take.busy():
+			break
+		_game.launch_take.advance(1.0 / Engine.physics_ticks_per_second)
+		await process_frame
+
+
+# The ball lies beside the cradle, where the prompt can still be read, and its player presses.
+func _press(label: String, side: float, pad: bool) -> void:
+	await _walk_in()
+	var at: Vector3 = _hub.to_local_point(_hub.zone_position("gate")) + _hub.yard.places["gate"].transform.basis.x.normalized() * side
+	_set_down(Vector2(at.x, at.z))
+	for i in 12:
+		await physics_frame
+		if _hub.inside("gate"):
+			break
+	var read: bool = _hub.inside("gate") and not _game.launch_take.busy()
+	if pad:
+		var button := InputEventJoypadButton.new()
+		button.button_index = JOY_BUTTON_A
+		button.pressed = true
+		root.push_input(button)
+	else:
+		_game.screen_key(KEY_SPACE)
+	_game.launch_take.set_process(false)
+	var from := _here()
+	for i in int(0.4 * Engine.physics_ticks_per_second):
+		await physics_frame
+	_t.check("%s throws the ball" % label, read and _game.launch_take.busy() and _here().y > from.y + 1.0 and _here().z < from.z - 4.0,
+		"prompt %s, from %s to %s" % [read, from.snapped(Vector3.ONE * 0.1), _here().snapped(Vector3.ONE * 0.1)])
+	await _ride_out()
+	_t.check("%s starts the run" % label, _game.flow.in_stage() and _game.run.stage == 1, _game.flow.state_name())
+	_game.flow.show_title()
+	for i in 3:
+		await process_frame
+
+
+# A run left in its second park waits. Nothing on the way out may begin another over it.
+func _saved_run() -> void:
+	DirAccess.make_dir_recursive_absolute(SAVED.get_base_dir())
+	for file in DirAccess.get_files_at(SAVED.get_base_dir()):
+		DirAccess.remove_absolute(SAVED.get_base_dir().path_join(file))
+	_game.flow.store = RunStore.new(SAVED)
+	_game.flow.launch_from_title(_game.gate_pilot())
+	_game.run.add_cogs(7)
+	_game.flow.enter_stage(2, Vector3(0.0, 0.0, 14.0), false)
+	var id: String = _game.run.run_id
+	var cogs: int = _game.run.cogs
+	for way: String in ["rolling out", "the gate", "the prompt"]:
+		_game.flow.show_title()
+		for i in 3:
+			await process_frame
+		_t.check("%s: the run waits" % way, _game.flow.continue_ready)
+		await _walk_in()
+		if way == "rolling out":
+			_set_down(Vector2(15.0, Gate.GONE_Z + 4.0), Vector3(2.0, 0.0, -19.0))
+		elif way == "the gate":
+			_set_down(Vector2(0.0, -70.0), Vector3(0.0, 0.0, -2.5))
+		else:
+			_set_down(Vector2(0.0, -66.5))
+			for i in 12:
+				await physics_frame
+			_t.eq("the prompt says whose run goes on", _hub.prompt_words(), ["Continue as %s" % _game.gate_pilot().display_name])
+			_game.screen_key(KEY_SPACE)
+		for i in 2 * Engine.physics_ticks_per_second:
+			if _game.launch_take.busy():
+				break
+			await physics_frame
+		_game.launch_take.set_process(false)
+		await _ride_out()
+		_t.check("%s leads back into the same run" % way, _game.flow.in_stage() and _game.run.run_id == id and _game.run.stage == 2 and _game.run.cogs == cogs,
+			"%s, stage %d, %s for %s, %d cogs" % [_game.flow.state_name(), _game.run.stage, _game.run.run_id, id, _game.run.cogs])
+		_t.eq("%s leaves the save as it was" % way, String(RunStore.new(SAVED).load().get("run_id", "")), id)
+		_t.check("%s ends the walk" % way, not _hub.walking)
+	_game.flow.show_title()
+
+
+func _way_out(label: String, at: Vector2, velocity: Vector3, thrown: bool) -> void:
+	var take = _game.launch_take
+	await _walk_in()
 	_set_down(at, velocity)
 	for i in 4 * Engine.physics_ticks_per_second:
 		await physics_frame
@@ -187,11 +328,7 @@ func _way_out(label: String, at: Vector2, velocity: Vector3, thrown: bool) -> vo
 		var after: Vector3 = _game.player.planar_velocity()
 		_t.check("%s the ball keeps its speed" % label, absf(after.length() - before.length()) < maxf(1.0, before.length() * 0.1), "%.1f then %.1f" % [before.length(), after.length()])
 		_t.check("%s it keeps its way" % label, before.angle_to(after) < deg_to_rad(6.0), "%.1f degrees" % rad_to_deg(before.angle_to(after)))
-	for i in 600:
-		if not take.busy():
-			break
-		take.advance(1.0 / Engine.physics_ticks_per_second)
-		await process_frame
+	await _ride_out()
 	_t.check("%s the run stands on stage 1" % label, _game.flow.in_stage() and _game.run.stage == 1 and not _hub.walking, _game.flow.state_name())
 	_game.flow.show_title()
 	for i in 3:

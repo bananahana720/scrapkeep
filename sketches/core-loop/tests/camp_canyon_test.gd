@@ -1,12 +1,12 @@
 extends SceneTree
 
 # Rule: at full boost along the canyon, both ways and hard against its walls, a ball either starts the run or meets
-# ground that climbs and turns it back. It is never put back and never gets out, at 60 Hz as at 120.
+# ground that climbs and turns it back. It is never put back and never gets out, at 60 Hz as at 90 and 120.
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-const RATES := [60, 120]
+const RATES := [60, 90, 120]
 const DRIVE_S := 6.5
 # More than any ball rolls in one step: this one was set somewhere.
 const SET_BACK_M := 4.0

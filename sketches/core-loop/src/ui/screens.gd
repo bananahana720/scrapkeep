@@ -41,6 +41,8 @@ const KEEP_CLEAR_GROUP := "word_keep_clear"
 const TITLE_OBJECTIVE := "A machine runs your world \"perfectly\". Take it back. Get heavy, break the Wardens, smash their cores."
 const CAMP_LINE_GROUP := "camp_line"
 const DAWN_YARD_PATH := "res://assets/ui/title/card.webp"
+# The picture gives way to the live view of the same place, so that whoever stands there does not pop up.
+const PICTURE_FADE_S := 0.5
 
 
 const FADE_IN := 0.3
@@ -90,6 +92,7 @@ var _veil_wait := 0.0
 var _still_wait := false
 
 var _dawn_backdrop: Control
+var _dawn_fade: Tween
 var _dawn_sparks: Wordmark.Sparks
 var _veil: ColorRect
 var _content: VBoxContainer
@@ -309,11 +312,6 @@ func _build_dawn_backdrop() -> void:
 	_dawn_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dawn_backdrop.visible = false
 	add_child(_dawn_backdrop)
-	var base := ColorRect.new()
-	base.color = Palette.CHARCOAL
-	base.set_anchors_preset(Control.PRESET_FULL_RECT)
-	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dawn_backdrop.add_child(base)
 	if ResourceLoader.exists(DAWN_YARD_PATH):
 		var yard := TextureRect.new()
 		yard.texture = load(DAWN_YARD_PATH)
@@ -322,6 +320,12 @@ func _build_dawn_backdrop() -> void:
 		yard.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		yard.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_dawn_backdrop.add_child(yard)
+	else:
+		var base := ColorRect.new()
+		base.color = Palette.CHARCOAL
+		base.set_anchors_preset(Control.PRESET_FULL_RECT)
+		base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dawn_backdrop.add_child(base)
 	_dawn_sparks = Wordmark.Sparks.new()
 	_dawn_backdrop.add_child(_dawn_sparks)
 
@@ -377,6 +381,18 @@ func bind_run_moments() -> void:
 
 
 func on_title_stage_ready() -> void:
+	if _dawn_backdrop.visible and _boarding < 0:
+		_dawn_fade = create_tween()
+		_dawn_fade.tween_property(_dawn_backdrop, "modulate:a", 0.0, PICTURE_FADE_S)
+		_dawn_fade.tween_callback(_end_dawn_fade)
+	_layout_backdrop()
+
+
+func _end_dawn_fade() -> void:
+	if _dawn_fade != null:
+		_dawn_fade.kill()
+	_dawn_fade = null
+	_dawn_backdrop.modulate.a = 1.0
 	_layout_backdrop()
 
 
@@ -2174,7 +2190,7 @@ func _layout_backdrop() -> void:
 	var title_menu := _state == "title" and not _walking
 	var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
 	if _dawn_backdrop != null:
-		_dawn_backdrop.visible = _boarding >= 0 or ((title_menu or _state == "class_select") and not stage_live)
+		_dawn_backdrop.visible = _boarding >= 0 or ((title_menu or _state == "class_select") and (not stage_live or _dawn_fade != null))
 	if not title and _title_more.visible:
 		_set_compact_title(false)
 	_title_shade.set_shader_parameter("compact", _title_more.visible)
@@ -2490,6 +2506,7 @@ func wait_for_park(index: int) -> void:
 	_shot.set_process(not game.reduced_motion_on())
 	_content.move_child(_shot, _choices.get_index())
 	_body.hide()
+	_end_dawn_fade()
 	_dawn_backdrop.show()
 	_footer.setup([{"cap": "key_esc", "say": "Esc"}, {"say": "back"}])
 

@@ -557,9 +557,13 @@ func _physics_process(delta: float) -> void:
 		_camp_activity(near, "shop")
 	var here := to_local_point(game.player.ball_position())
 	var going: Vector3 = game.player.planar_velocity()
-	var ready := _takes_station_input()
-	if gate.step(delta, here, going, ready, _motion_enabled()) or ready and Gate.leaves(here, going, game.player.drive_heading()):
-		game.launch_from_gate()
+	var steered: Vector3 = game.player.drive_heading()
+	# Nobody leaves in the dark that brings a fallen ball back.
+	var ready := _takes_station_input() and _rescue == null
+	if gate.step(delta, here, going, ready, _motion_enabled(), steered):
+		game.launch_from_gate(true)
+	elif ready and Gate.leaves(here, going, steered):
+		game.launch_from_gate(false)
 	fence.step(delta, here, going)
 	if here.y < land.height(here.x, here.z) + FALL_BELOW and _rescue == null and not game.launch_take.busy():
 		_rescue_ball()
@@ -792,7 +796,7 @@ func to_local_point(global_point: Vector3) -> Vector3:
 func _build_stations() -> void:
 	var screens = game.screens
 	var lift := Vector3(0.0, 0.0, 0.0)
-	_station("gate", "camp_launch_gate", "launch_trigger", "Launch", "key_space", 3.0, lift, func(): game.launch_from_gate())
+	_station("gate", "camp_launch_gate", "launch_trigger", "Launch", "key_space", 3.0, lift, func(): game.launch_from_gate(true))
 	_station("lockers", "camp_lockers", "interact", "Customize", "key_c", ZONE_RADIUS, lift, func(): screens.walk_customize())
 	add_station("spil9", socket("camp_pet_pen", "bench").origin, "SPIL-9 bench", "key_m", ZONE_RADIUS, screens.walk_companion)
 	var cabinet: Node3D = _pieces.get("moss_jukebox")

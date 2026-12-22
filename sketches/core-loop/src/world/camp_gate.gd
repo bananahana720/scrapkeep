@@ -12,13 +12,11 @@ const STANDS_MPS := 0.6
 const GONE_Z := -116.0
 # From here on it has left even if its player would sooner turn round.
 const FAR_GONE_Z := -150.0
-# Whoever steers at least this much northward, as a share of all they steer, does not want to turn round.
+# Whoever steers at least this much onward, as a share of all they steer, does not want to turn round.
 const ONWARD := 0.3
 # In the gate's own metres, its mouth towards +Z.
 const CRADLE_X := 2.3
 const CRADLE_Z := [-3.4, 2.9]
-# From here on the arms still reach a ball that asks for it.
-const REACH_Z := 4.8
 const HEARS_M := 34.0
 const OPEN_DEG := 44.0
 const CLOSE_S := 0.16
@@ -77,15 +75,15 @@ func open() -> void:
 	_pose()
 
 
-# Whether a ball there, moving so, is a ball that wants to leave.
-static func takes(at: Vector3, velocity: Vector3) -> bool:
-	return absf(at.x) < CRADLE_X and at.z > CRADLE_Z[0] and at.z < CRADLE_Z[1] and at.y < 3.0 and velocity.z < -STANDS_MPS
+# Whether whoever steers so, with -Z as the way out, would go on. ZERO is a player who lets the ball roll.
+static func _onward(steered: Vector3) -> bool:
+	return steered.is_zero_approx() or -steered.normalized().z > ONWARD
 
 
-# Whether a ball there, in Camp's metres, lies in the cradle, so that the gate can throw it.
-func holds(at: Vector3) -> bool:
-	var here := _frame.affine_inverse() * at
-	return absf(here.x) < CRADLE_X and here.z > CRADLE_Z[0] and here.z < REACH_Z and here.y < 3.0
+# Whether a ball there, moving so and steered so, is a ball that wants to leave. One that only slides in while
+# its player pulls it back stays.
+static func takes(at: Vector3, velocity: Vector3, steered := Vector3.ZERO) -> bool:
+	return absf(at.x) < CRADLE_X and at.z > CRADLE_Z[0] and at.z < CRADLE_Z[1] and at.y < 3.0 and velocity.z < -STANDS_MPS and _onward(steered)
 
 
 # Whether a ball there, moving so, both in Camp's metres, is on its way out into the country. `steered` is the way
@@ -93,12 +91,12 @@ func holds(at: Vector3) -> bool:
 static func leaves(at: Vector3, velocity: Vector3, steered := Vector3.ZERO) -> bool:
 	if at.z > GONE_Z or velocity.z > -STANDS_MPS:
 		return false
-	return at.z < FAR_GONE_Z or steered.is_zero_approx() or -steered.normalized().z > ONWARD
+	return at.z < FAR_GONE_Z or _onward(steered)
 
 
-# `at` and `velocity` are the ball's in Camp's metres. True in the one step that takes the ball,
-# which only happens while the gate is `ready` for one.
-func step(delta: float, at: Vector3, velocity: Vector3, ready: bool, motion: bool) -> bool:
+# `at`, `velocity` and the way it is `steered` are the ball's in Camp's metres. True in the one step that takes
+# the ball, which only happens while the gate is `ready` for one.
+func step(delta: float, at: Vector3, velocity: Vector3, ready: bool, motion: bool, steered := Vector3.ZERO) -> bool:
 	_clock += delta
 	var here := _frame.affine_inverse() * at
 	var going := _frame.basis.inverse() * velocity
@@ -114,7 +112,7 @@ func step(delta: float, at: Vector3, velocity: Vector3, ready: bool, motion: boo
 		_leak = lerpf(LEAK_EVERY_S[0], LEAK_EVERY_S[1], pressure)
 		_side = (_side + 1) % 2
 		leaked.emit(_yard.point("gate", ["steam_a", "steam_b"][_side]), 2 + int(pressure * 3.0))
-	if fired or not ready or not takes(here, going):
+	if fired or not ready or not takes(here, going, _frame.basis.inverse() * steered):
 		return false
 	fire()
 	return true

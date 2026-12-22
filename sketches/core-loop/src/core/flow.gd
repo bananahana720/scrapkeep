@@ -572,6 +572,12 @@ func saved_run() -> Dictionary:
 	return doc
 
 
+# Whose run waits behind Continue, null while none does.
+func waiting_pilot() -> Resource:
+	var doc := saved_run()
+	return null if doc.is_empty() else ClassDef.by_id(String(doc["class_id"]))
+
+
 func continue_refusal() -> String:
 	if continue_ready or store == null:
 		return ""

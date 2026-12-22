@@ -86,6 +86,7 @@ func _run() -> void:
 	await process_frame
 	_t.check("low preset holds a static frame", not display.is_processing() and display.camera.transform.is_equal_approx(before))
 	_t.check("low disables costly lighting", not display.camp.environment.ssao_enabled and not display.camp.environment.glow_enabled)
+	_t.check("low throws no shadow of the sun", not (display.camp.get_node("Sun") as DirectionalLight3D).shadow_enabled)
 	_t.eq("low respects viewport MSAA", display.viewport.msaa_3d, GraphicsPreset.PRESETS.low.msaa)
 	GraphicsPreset.apply("high")
 	_t.check("preset change resumes drift", display.is_processing())
@@ -110,6 +111,7 @@ func _run() -> void:
 	_t.eq("play keeps chase camera", game.camera.cam.get_instance_id(), main_camera)
 	game.flow.show_title()
 	_t.check("return to title restores stage", display.active and display.stage.visible and display._layer.visible)
+	await _picture_gives_way(game.screens)
 	for def in game.flow.classes:
 		display.cast_hero(def.id)
 		display.frame()
@@ -128,6 +130,21 @@ func _run() -> void:
 	root.disable_3d = was_disabled
 	await process_frame
 	quit(_t.verdict())
+
+
+# The still picture of the yard fades off the live view. A cut would let whoever stands there pop up.
+func _picture_gives_way(screens: Node) -> void:
+	var still := screens.find_child("DawnBackdrop", true, false) as Control
+	still.show()
+	screens.on_title_stage_ready()
+	await process_frame
+	await process_frame
+	_t.check("the still picture is there while it fades", still.visible and still.modulate.a > 0.0 and still.modulate.a < 1.0, str(still.modulate.a))
+	for i in 2000:
+		if not still.visible:
+			break
+		await process_frame
+	_t.check("then it is gone, ready for its next use", not still.visible and still.modulate.a == 1.0)
 
 
 # On a fresh save the player's ball is the only one. Everybody freed has theirs in the yard from then on.
