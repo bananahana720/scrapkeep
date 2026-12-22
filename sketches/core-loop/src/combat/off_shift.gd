@@ -65,6 +65,7 @@ const QUIET_LOOK_S := 0.4
 const SIGN_OFF_S := 2.0
 const SIGN_OFF_FOR_S := 0.9
 const NOD := 0.16
+const NUMBER_SETTLES_S := 2.5
 const NUMBER_SHARE := 0.3
 const ROPE_S := 0.5
 
@@ -383,6 +384,18 @@ func _pose(delta: float) -> void:
 	_wear()
 	if _number != null:
 		_number.modulate.a = clampf((_age - 0.06) / 0.1, 0.0, 1.0)
+		if _age < NUMBER_SETTLES_S:
+			_number.position.y = _drawn_top() + 0.55
+
+
+# However it lies, its number stands right above it.
+func _drawn_top() -> float:
+	var top := 0.0
+	for view in _skin:
+		if view is MeshInstance3D and view.mesh != null and view.is_visible_in_tree():
+			var box: AABB = view.global_transform * view.get_aabb()
+			top = maxf(top, box.end.y - global_position.y)
+	return top
 
 
 func _wear() -> void:
@@ -415,12 +428,12 @@ func _paint_number() -> Label3D:
 	label.text = "%02d" % (1 + absi(hash(Vector3i(global_position.round()))) % 98)
 	label.font_size = 160
 	label.outline_size = 22
-	label.pixel_size = half_height * NUMBER_SHARE / 160.0 * 2.0
+	label.pixel_size = clampf(half_height * NUMBER_SHARE * 2.0, 0.6, 1.1) / 160.0
 	label.modulate = Palette.LEDGER_CREAM
 	label.outline_modulate = Palette.CHARCOAL
 	label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	label.visibility_range_end = NEAR_M * 1.5
-	_tilt.add_child(label)
+	add_child(label)
 	label.position = Vector3.UP * (half_height + 0.55)
 	return label
 

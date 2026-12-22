@@ -118,21 +118,24 @@ void fragment() {
 			col *= (sx * w.x + sy * w.y + sz * w.z);
 		}
 	}
+	float gone = 0.0;
 	if (inst_bare > 0.0) {
-		vec3 q = v_local_pos * 2.6;
-		float flake = 0.5 + 0.25 * (sin(q.x * 1.7 + 2.0 * sin(q.y * 1.3)) + sin(q.z * 2.1 + 2.0 * sin(q.x * 1.1 + q.y)));
-		float gone = smoothstep(-0.03, 0.03, inst_bare * 0.86 - flake);
-		float edge = gone * (1.0 - smoothstep(0.03, 0.10, inst_bare * 0.86 - flake));
+		vec3 q = v_local_pos * 4.4;
+		q += 0.6 * sin(q.yzx * 2.7);
+		float flake = 0.5 + 0.2 * (sin(q.x * 1.7 + 2.0 * sin(q.y * 1.3)) + sin(q.z * 2.1 + 2.0 * sin(q.x * 1.1 + q.y)))
+			+ 0.1 * sin(q.x * 7.3 + q.z * 5.1) * sin(q.y * 6.7 - q.z * 4.3);
+		gone = smoothstep(-0.015, 0.015, inst_bare * 0.86 - flake);
+		float edge = gone * (1.0 - smoothstep(0.015, 0.05, inst_bare * 0.86 - flake));
 		float grey = dot(col, vec3(0.30, 0.59, 0.11));
-		col = mix(col, (0.16 + 0.75 * sqrt(grey)) * vec3(0.72, 0.66, 0.55), gone);
-		col = mix(col, vec3(0.86, 0.80, 0.68), edge * 0.7);
+		col = mix(col, (0.40 + 0.60 * sqrt(grey)) * vec3(0.80, 0.72, 0.60), gone);
+		col = mix(col, vec3(0.86, 0.80, 0.68), edge * 0.5);
 	}
 	float reaction = mask_reaction ? COLOR.a : 1.0;
 	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0) * reaction);
 	if (single_pass_outline) {
 		float dist_fade = 1.0 - smoothstep(ink_fade_from, ink_fade_to, view_dist);
 		float ndv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
-		float contour = smoothstep(0.45, 0.78, pow(1.0 - ndv, ink_rim_power)) * dist_fade;
+		float contour = smoothstep(0.45, 0.78, pow(1.0 - ndv, ink_rim_power)) * dist_fade * (1.0 - 0.8 * gone);
 		col = mix(col, ink_color.rgb, contour * 0.92);
 	}
 	ALBEDO = col;
@@ -140,7 +143,8 @@ void fragment() {
 	float light_mask = inst_flash_albedo.a > 0.0 ? reaction : step(0.5, reaction);
 	EMISSION = (surface_glow + inst_emit_color.rgb * (inst_emit_energy * light_mask)) * (1.0 - inst_dim);
 	ROUGHNESS = mat_roughness * finish.x;
-	METALLIC = mat_metallic * finish.y;
+	// Old dull metal takes light from the sky, so a wreck never turns into a black lump.
+	METALLIC = mat_metallic * finish.y * (1.0 - 0.85 * gone);
 	SPECULAR = mat_specular;
 }
 """

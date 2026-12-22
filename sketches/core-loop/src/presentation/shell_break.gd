@@ -37,7 +37,7 @@ const KITS := {
 # Everything lets go in one moment and leaves the ball's line to one side or
 # the other, so that nothing hangs over the ball or runs along in front of it.
 const PARTS := [
-	{"part": "Motor", "side": -4.8, "lift": 6.4, "carry": 0.34, "spin": 12.0, "dust": true},
+	{"part": "Motor", "side": -4.8, "lift": 6.4, "carry": 0.34, "spin": 11.0, "dust": true},
 	{"part": "Louvers", "side": 6.6, "lift": 1.6, "carry": 0.46, "spin": -10.0, "dust": true},
 	{"part": "Visor", "side": -5.5, "lift": 5.2, "carry": 0.62, "spin": 13.0, "dust": false},
 	{"part": "Strut", "side": 7.8, "lift": 6.7, "carry": 0.27, "spin": 18.0, "dust": false},
@@ -69,7 +69,7 @@ static func mount_roll(view: MeshInstance3D, index: int, shell: Dictionary, forw
 	var lane: float = ROLL_SIDE[index % ROLL_SIDE.size()]
 	view.position = side * signf(lane) * 0.6 * size
 	view.basis = Basis(-side, Vector3.UP, -forward) * size
-	return {"velocity": side * lane + forward * (6.0 + speed * 0.42) + Vector3.UP * (4.2 + index), "spin": side * (9.0 + 2.0 * index),
+	return {"velocity": side * lane + forward * (6.0 + speed * 0.42) + Vector3.UP * (4.2 + index), "spin": side * (8.5 + index),
 		"dust": false, "roll": ROLLS[part].x * size, "rim": ROLLS[part], "size": size, "rolled": 0.0, "tip": 0.0, "curl": -signf(lane) * 0.22}
 
 
