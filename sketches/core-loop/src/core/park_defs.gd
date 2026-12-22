@@ -156,7 +156,7 @@ const WORLD_FINDS := {
 			"text": "The hoist crews left a live set in the closed drift."},
 	},
 	"sinkhole_cenote_seep": {
-		"world": 2, "map": "park_sinkhole", "kind": "crack",
+		"world": 2, "map": "park_sinkhole", "kind": "crack", "front": "crust_wall",
 		"spots": [{"site": "main_tube_lower_4", "at": [-112, 126], "face": [1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
 		"name": "Caisson Backwash",
 		"log": "Pump crew chalk: caisson bled sideways into the rock room. Door wedged from inside.",
@@ -166,7 +166,7 @@ const WORLD_FINDS := {
 			"text": "Where the pump caisson lost pressure, the rock opens behind a thin seal."},
 	},
 	"sinkhole_caisson_radio": {
-		"world": 2, "map": "park_sinkhole", "kind": "radio",
+		"world": 2, "map": "park_sinkhole", "kind": "radio", "front": "caisson_plate",
 		"spots": [{"site": "bore_apron", "at": [135, 165], "face": [-1, 0]}, {"site": "great_room", "at": [-50, -68], "face": [1, 0]}],
 		"name": "Deep Tube Signal",
 		"log": "Radio check: test carrier repeats every forty seconds inside the sealed bore apron. Signal stronger underground.",

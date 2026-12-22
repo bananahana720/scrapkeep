@@ -1102,6 +1102,8 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 		s.rule["face"] = spec["face"]
 	if spec.has("front"):
 		s.rule["front"] = spec["front"]
+	if spec.has("workshop"):
+		s.rule["workshop"] = spec["workshop"]
 	if spec.has("size"):
 		s.rule["size"] = spec["size"]
 	if BARS.has(spec.get("bar", "")):
@@ -1410,15 +1412,22 @@ func _seep_tell(s: Site) -> void:
 	if _find_wet == null:
 		_find_wet = _solid(Palette.CHARCOAL.lerp(Palette.VERDIGRIS, 0.35))
 	var wet := _find_wet
+	var has_front := s.has_meta("front_state")
+	var seep_z := 0.52
+	if has_front:
+		var fsz: Vector3 = (s.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
+		seep_z = fsz.z * 0.5 + 0.14
 	for k in FIND_SEEP_STREAKS.size():
 		var streak: Vector3 = FIND_SEEP_STREAKS[k]
 		var mark: Node3D = FindKit.part("FindSeep", s.wall)
 		if mark != null:
-			mark.position = Vector3(streak.x, streak.y, 0.52)
+			mark.position = Vector3(streak.x, streak.y, seep_z)
 			mark.scale = Vector3(streak.z, WALL_HEIGHT * 0.8, 1.0)
 		else:
-			mark = _mesh_box(s.wall, Vector3(streak.z, WALL_HEIGHT * 0.8, 0.04), Vector3(streak.x, streak.y, 0.52), wet)
+			mark = _mesh_box(s.wall, Vector3(streak.z, WALL_HEIGHT * 0.8, 0.04), Vector3(streak.x, streak.y, seep_z), wet)
 		mark.name = "FindSeep%d" % k
+		if has_front:
+			mark.visible = false
 	var glint: Node3D = WorldFxAnchor.make("secret")
 	glint.name = "FindGlint"
 	glint.position = Vector3(0.0, WALL_HEIGHT * 0.6, 1.2)
@@ -1433,7 +1442,11 @@ func _dress_door(s: Site) -> void:
 		ctx.codex.declare(Secrets.DOOR["codex"])
 	var clock := Node3D.new()
 	clock.name = "DoorClock"
-	clock.position = Vector3(0.0, 1.3, 0.52)
+	var clock_z := 0.52
+	if s.has_meta("front_state"):
+		var fsz: Vector3 = (s.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
+		clock_z = fsz.z * 0.5 + 0.06
+	clock.position = Vector3(0.0, 1.3, clock_z)
 	s.wall.add_child(clock)
 	var casing := MeshInstance3D.new()
 	casing.mesh = PropMeshes.door_clock_casing(DOOR_CLOCK_M)
@@ -1465,10 +1478,18 @@ func _dress_door(s: Site) -> void:
 
 func _radio_tell(s: Site, sound: String) -> void:
 	var aerial: Node3D = FindKit.part("FindAerial", s)
+	var ax := WALL_HALF_W + 0.5
+	var ay := WALL_HEIGHT
+	var az := -1.0
+	if s.has_meta("front_state"):
+		var fsz: Vector3 = (s.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
+		ax = fsz.x * 0.5 + 0.65
+		ay = 0.0
+		az = 0.0
 	if aerial != null:
-		aerial.position = Vector3(WALL_HALF_W + 0.5, WALL_HEIGHT, -1.0)
+		aerial.position = Vector3(ax, ay, az)
 	else:
-		aerial = _mesh_box(s, Vector3(0.12, FIND_AERIAL_M, 0.12), Vector3(WALL_HALF_W - 1.0, WALL_HEIGHT + FIND_AERIAL_M * 0.5, -1.0),
+		aerial = _mesh_box(s, Vector3(0.12, FIND_AERIAL_M, 0.12), Vector3(ax, ay + FIND_AERIAL_M * 0.5, az),
 			_solid(Palette.BRASS))
 	aerial.name = "FindAerial"
 	s.wall.add_child(_find_sound(sound, Secrets.RADIO_HEAR_M))
@@ -1499,24 +1520,23 @@ func _hang_room_log(s: Site, room_id: String) -> void:
 
 func _hang_board(s: Site, site_name: String, title: String, text: String) -> void:
 	s.name = site_name
-	var board_parent: Node3D = s
 	var board_y := ROOM_LOG_HEIGHT
 	var board_z := -WALL_DEPTH + 0.06
-	if s.has_meta("front_state"):
-		var fstate: Dictionary = s.get_meta("front_state")
-		board_parent = fstate["board_node"]
-		board_y = 0.0
-		board_z = 0.0
-	var frame: Node3D = FindKit.part("FindBoardFrame", board_parent)
-	var board: Node3D = FindKit.part("FindBoard", board_parent)
+	var has_front := s.has_meta("front_state")
+	if has_front:
+		var bp: Vector3 = (s.get_meta("front_state") as Dictionary).get("board_pos", Vector3(0.0, ROOM_LOG_HEIGHT, -WALL_DEPTH + 0.06))
+		board_y = bp.y
+		board_z = bp.z
+	var frame: Node3D = FindKit.part("FindBoardFrame", s)
+	var board: Node3D = FindKit.part("FindBoard", s)
 	if frame != null and board != null:
 		frame.position = Vector3(0.0, board_y, board_z - 0.04)
 		board.position = frame.position
 		(board as MeshInstance3D).material_override = _solid(Palette.CHARCOAL)
 	else:
-		frame = _mesh_box(board_parent, Vector3(ROOM_BOARD_SIZE.x + 0.3, ROOM_BOARD_SIZE.y + 0.3, 0.08),
+		frame = _mesh_box(s, Vector3(ROOM_BOARD_SIZE.x + 0.3, ROOM_BOARD_SIZE.y + 0.3, 0.08),
 			Vector3(0.0, board_y, board_z), _solid(Palette.BRASS))
-		board = _mesh_box(board_parent, Vector3(ROOM_BOARD_SIZE.x, ROOM_BOARD_SIZE.y, 0.08),
+		board = _mesh_box(s, Vector3(ROOM_BOARD_SIZE.x, ROOM_BOARD_SIZE.y, 0.08),
 			Vector3(0.0, board_y, board_z + 0.04), _solid(Palette.CHARCOAL))
 	frame.name = "RoomBoardFrame"
 	board.name = "RoomBoard"
@@ -1532,14 +1552,26 @@ func _hang_board(s: Site, site_name: String, title: String, text: String) -> voi
 	label.modulate = Palette.LEDGER
 	label.render_priority = 2
 	label.outline_render_priority = 1
-	board_parent.add_child(label)
+	s.add_child(label)
+	if has_front:
+		var fs: Dictionary = s.get_meta("front_state")
+		var bnodes: Array = fs.get("board_nodes", [])
+		for n in [frame, board, label]:
+			n.visible = false
+			bnodes.append(n)
+		fs["board_nodes"] = bnodes
 
 
 func _chalk_tally(wall: Node3D) -> void:
 	var chalk := _solid(Palette.LEDGER)
 	var tally := Node3D.new()
 	tally.name = "RoomTally"
-	tally.position = ROOM_TALLY_AT
+	var pos := ROOM_TALLY_AT
+	var owner: Node = wall.get_parent()
+	if owner != null and owner.has_meta("front_state"):
+		var fsz: Vector3 = (owner.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
+		pos = Vector3(-minf(fsz.x * 0.25, 2.2), 0.2, fsz.z * 0.5 + 0.06)
+	tally.position = pos
 	wall.add_child(tally)
 	var stroke_mesh := PropMeshes.chalk_stroke(ROOM_TALLY_STROKE.x, ROOM_TALLY_STROKE.y)
 	for k in 4:
@@ -2859,7 +2891,8 @@ func _break_wall(s: Site) -> void:
 	s.wall.position += Vector3.DOWN * 400.0
 	s.wall.visible = false
 	if s.has_meta("front_state"):
-		SecretFronts.break_open(s, s.get_meta("front_state"), s, Callable(SfxBank, "stream"))
+		var ball_v: Vector3 = ctx.player.state.velocity if ctx != null and ctx.player != null and ctx.player.state != null else Vector3.ZERO
+		SecretFronts.break_open(s, s.get_meta("front_state"), s, Callable(SfxBank, "stream"), ball_v)
 	if s.fired_glow != null:
 		s.fired_glow.emission_enabled = true
 		s.fired_glow.emission = Palette.SAND
