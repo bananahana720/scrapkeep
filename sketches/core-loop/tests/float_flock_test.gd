@@ -44,6 +44,7 @@ func _initialize() -> void:
 			_says_goodbye_at_the_end(hz, pace)
 			_a_hit_in_a_quiet_stretch_goes_aside(hz, pace)
 		_a_hit_never_carries_over_the_end(hz)
+		_makes_room_for_the_rival(hz)
 	_goes_on_after_a_goodbye()
 	_swims_when_the_water_comes()
 	quit(_t.verdict())
@@ -555,6 +556,40 @@ func _a_hit_never_carries_over_the_end(hz: int) -> void:
 			for tin in flock.tins:
 				past[0] = maxf(past[0], tin.pos.z))
 		_t.check("thrown at the end in state %d, %d Hz: nobody flies in" % [state, hz], past[0] < 60.0, "%.1f m" % past[0])
+
+
+# A rival lands beside the ball, in the open and shortly before the end of their way.
+func _makes_room_for_the_rival(hz: int) -> void:
+	for near_end: bool in [false, true]:
+		var flock := FloatFlock.new()
+		var ends: Array[Rect2] = []
+		if near_end:
+			ends.append(Rect2(-60.0, 60.0, 120.0, 40.0))
+		flock.setup(ROWS, 7, _flat, Callable(), [] as Array[Rect2], ends)
+		_ball = Vector3(0.0, 1.0, -90.0)
+		_fall = 0.0
+		_roll(flock, 6.8, hz, 18.0)
+		var rival := _ball + Vector3(7.0, 0.0, 6.0)
+		var nearest := INF
+		var past := -INF
+		for i in hz * 4:
+			flock.step(1.0 / hz, _ball, Vector3(0.0, 0.0, 2.0), true, PackedVector3Array(), Callable(), Vector3.BACK, rival)
+			for tin in flock.tins:
+				past = maxf(past, tin.pos.z)
+				if i > hz * 2:
+					nearest = minf(nearest, minf(tin.pos.distance_to(rival), tin.pos.distance_to(_ball)))
+		var what := "a rival, %s, %d Hz" % ["before the end" if near_end else "in the open", hz]
+		_t.check(what + ": they leave both alone", nearest > 13.0, "%.1f m" % nearest)
+		_t.check(what + ": and stay out of the end", not near_end or past < 60.0, "%.1f m" % past)
+		if not near_end:
+			_roll(flock, 5.0, hz, 14.0)
+			_t.eq(what + ": once it is gone they run along again", flock.beside().size(), 5)
+
+	var waiting := FloatFlock.new()
+	waiting.setup(ROWS, 7, _flat, Callable())
+	for i in hz * 2:
+		waiting.step(1.0 / hz, Vector3(0.0, 1.0, -20.0 + 18.0 * i / hz), Vector3(0.0, 0.0, 18.0), true, PackedVector3Array(), Callable(), Vector3.BACK, Vector3(-6.0, 1.0, 5.0))
+	_t.check("a rival, %d Hz: who waits there does not start" % hz, waiting.tins.all(func(tin) -> bool: return tin.state == FloatFlock.REST))
 
 
 # The way of the floats ends 60 m on. One time the ball rolls on, one time it brakes just before and then goes, one time

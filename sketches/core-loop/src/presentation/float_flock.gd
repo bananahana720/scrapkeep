@@ -13,6 +13,8 @@ const GRAVITY := 22.0
 # Whoever the ball will pass within about a second notices it and starts.
 const NOTICE_S := 0.9
 const NOTICE_M := Vector2(9.0, 36.0)
+# In a quiet stretch they start only once the ball has come past, this far beside or behind it.
+const PASSED_M := Vector2(20.0, 8.0)
 const JOIN_MPS := 5.0
 const SEE_M := 60.0
 const SEE_S := 2.4
@@ -66,6 +68,10 @@ const END_DRAG := 24.0
 const END_KEEP_M := 1.2
 const BYE_LEAP := 8.5
 const BYE_GONE_M := 45.0
+# A rival this near the ball has the ground to itself: they clear off this far from both and watch.
+const RIVAL_M := 35.0
+const ROOM_M := 15.0
+const CLEAR_MPS := 17.0
 const LOST_M := 120.0
 const LOST_S := 8.0
 const SAD_S := 1.6
@@ -166,6 +172,7 @@ var _behind: Array[Rect2] = []
 var _hold_back := false
 var _ends: Array[Rect2] = []
 var _ending := false
+var _rival := Vector3.INF
 
 
 # rows: where groups wait, {"at": [x, z], "count": [least, most]}. The seed decides how many stand where in the group.
@@ -211,7 +218,8 @@ func beside() -> Array[Tin]:
 
 # ball: its middle. enemies: nobody stands between one of these and the ball. marked: whether something is about to
 # land on a point. look: which way the camera looks, zero for the way the ball goes.
-func step(dt: float, ball: Vector3, velocity: Vector3, grounded: bool, enemies := PackedVector3Array(), marked := Callable(), look := Vector3.ZERO) -> void:
+# rival: where the travelling rival is, INF for nowhere.
+func step(dt: float, ball: Vector3, velocity: Vector3, grounded: bool, enemies := PackedVector3Array(), marked := Callable(), look := Vector3.ZERO, rival := Vector3.INF) -> void:
 	if dt <= 0.0:
 		return
 	_clock += dt
@@ -220,13 +228,14 @@ func step(dt: float, ball: Vector3, velocity: Vector3, grounded: bool, enemies :
 	_marked = marked
 	_hold_back = _soon_in(_behind, ball, velocity, QUIET_SOON_S)
 	_ending = _soon_in(_ends, ball, velocity, END_SOON_S)
+	_rival = rival if rival.is_finite() and rival.distance_to(ball) < RIVAL_M else Vector3.INF
 	_follow_ball(dt, ball, velocity, grounded, _flat(look))
 	_enemies.clear()
 	for enemy in enemies:
 		if enemy.distance_squared_to(ball) < ENEMY_M * ENEMY_M:
 			_enemies.append(enemy)
 	_wary = not _enemies.is_empty()
-	if _ending:
+	if _ending or _rival.is_finite():
 		for tin in tins:
 			if tin.state in [JOIN, BESIDE, SCATTERED, OVERRUN, KNOCKED, RING, PERCHED]:
 				_say_goodbye(tin)
@@ -511,7 +520,9 @@ func _rest(tin: Tin, dt: float, ball: Vector3, velocity: Vector3, far: float) ->
 		_hop(tin, dt, (4.6 if tin.t < 0.7 else 2.4) if tin.awake else 0.0, 0.25)
 		tin.pos = tin.home + Vector3.UP * tin.hop
 	var closing := Vector3(velocity.x, 0.0, velocity.z).dot(Vector3(tin.pos.x - ball.x, 0.0, tin.pos.z - ball.z)) > 0.0
-	if closing and far < clampf(pace * NOTICE_S, NOTICE_M.x, NOTICE_M.y) and pace > JOIN_MPS and following() < MOST and not _ending:
+	var behind := -(tin.pos - _foot).dot(_way)
+	var noticed := behind > 0.0 and behind < PASSED_M.y and far < PASSED_M.x if _hold_back else closing and far < clampf(pace * NOTICE_S, NOTICE_M.x, NOTICE_M.y)
+	if noticed and pace > JOIN_MPS and following() < MOST and not _ending and not _rival.is_finite():
 		if following() == 0:
 			_side = 1.0 if (tin.pos - ball).dot(_across()) >= 0.0 else -1.0
 		for other in tins:
@@ -736,13 +747,16 @@ func _say_goodbye(tin: Tin) -> void:
 # They run up to the end, stop there side by side, jump up one after the other and wave with their rods.
 func _wave(tin: Tin, dt: float, ball: Vector3, velocity: Vector3, far: float) -> void:
 	var level := _flat(velocity)
-	if not _ending and tin.t > 1.0 and far < NOTICE_M.y and level.length() > JOIN_MPS:
+	if not _ending and not _rival.is_finite() and tin.t > 1.0 and far < NOTICE_M.y and level.length() > JOIN_MPS:
 		_start(tin, 0.0)
 		return
 	if far > BYE_GONE_M and tin.t > 3.0:
 		_turn_to(tin, AWAY)
 		return
 	_fly(tin, dt)
+	if _rival.is_finite():
+		_clear_off(tin, dt, ball)
+		return
 	var room := _room(tin.pos, _way)
 	var pace := _flat(tin.vel).length()
 	var want := minf(maxf(level.dot(_way), 6.0), sqrt(2.0 * END_DRAG * room)) if room > 0.0 else 0.0
@@ -765,6 +779,21 @@ func _wave(tin: Tin, dt: float, ball: Vector3, velocity: Vector3, far: float) ->
 	tin.landed = false
 	tin.squash_v += leap
 	happened.append(["hop", tin.pos, clampf(leap / 7.0, 0.2, 1.0)])
+
+
+# Away from the rival and the ball, back rather than on, and then they watch from there.
+func _clear_off(tin: Tin, dt: float, ball: Vector3) -> void:
+	var off := _flat(tin.pos - _rival)
+	var from_ball := _flat(tin.pos - ball)
+	var near := minf(off.length(), from_ball.length())
+	var way := (off.normalized() + from_ball.normalized() - _way * 0.6).normalized()
+	var run := _flat(tin.vel).move_toward(way * CLEAR_MPS if near < ROOM_M else Vector3.ZERO, 90.0 * dt)
+	tin.vel = Vector3(run.x, tin.vel.y, run.z)
+	tin.yaw = lerp_angle(tin.yaw, atan2(-off.x, -off.z) if near >= ROOM_M else atan2(way.x, way.z), 1.0 - exp(-10.0 * dt))
+	if tin.landed:
+		tin.limp = -tin.limp
+		tin.vel.y += 2.6 if near < ROOM_M else 1.4
+		tin.landed = false
 
 
 # How far it is from here to where they have to stand, looking this way.

@@ -158,13 +158,19 @@ func _process(delta: float) -> void:
 		_look_wait = LOOK_EVERY_S
 		_look_out()
 	var state = ctx.player.state
-	flock.step(minf(delta, 0.1), ctx.player.shown_position(), state.velocity, state.grounded, _enemies, _marked, -ctx.camera.yaw_basis().z)
+	flock.step(minf(delta, 0.1), ctx.player.shown_position(), state.velocity, state.grounded, _enemies, _marked, -ctx.camera.yaw_basis().z, _rival())
 	_sound_wait -= delta
 	for thing in flock.happened:
 		_tell(thing[0], thing[1], thing[2])
 	flock.happened.clear()
 	for i in _views.size():
 		_draw(_views[i], flock.tins[i])
+
+
+func _rival() -> Vector3:
+	var world = ctx.root.get("world") if ctx.root != null else null
+	var rogue = world.get("rogue") if world != null else null
+	return rogue.global_position if is_instance_valid(rogue) else Vector3.INF
 
 
 func _look_out() -> void:
