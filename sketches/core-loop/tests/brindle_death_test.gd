@@ -102,7 +102,11 @@ func _die_to(how: String) -> void:
 			var warn: float = maxf(boss._commit_slag(0, false), boss._commit_slag(1, false))
 			var spot: Vector3 = Harness.ground_spot(boss, 0.0, (Arena.RING_A.x + Arena.RING_A.y) * 0.5, 0.5)
 			Harness.put_ball(game, spot)
-			boss._step_hazards(warn + 0.01, spot)
+			boss._step_hazards(warn, spot)
+			for tick in 45:
+				if not game.ctx.flow.in_play():
+					break
+				boss._step_hazards(1.0 / 90.0, spot)
 	await physics_frame
 	await physics_frame
 	_t.eq("%s: the run is over" % how, game.flow.state_name(), "summary")

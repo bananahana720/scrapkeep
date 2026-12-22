@@ -1,5 +1,7 @@
 extends Node
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const HotFloor := preload("res://src/combat/hot_floor.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
@@ -73,7 +75,7 @@ const CHARGE_STUN := "stun"
 const CHARGE_HOOK := "hook"
 var _charge := {}
 var _hook_token := 0
-var _grace := {}
+var _slag := HotFloor.new()
 var _safe_until := 0.0
 var _eject := {}
 var _ship_angle := 0.0
@@ -194,7 +196,6 @@ func exit_arena() -> void:
 	_scooter_anim = null
 	hazards.clear()
 	_pickups.clear()
-	_grace.clear()
 	_safe_until = 0.0
 	_cranes = [{}, {}]
 	_wave = null
@@ -586,11 +587,6 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 	return true
 
 
-func _ball_cruising() -> bool:
-	return ctx != null and ctx.player != null and ctx.tuning != null \
-		and ctx.player.planar_velocity().length() >= 14.0
-
-
 func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 	var c: Dictionary = _cranes[i]
 	var at: Vector3 = ship.magnet_rest(i)
@@ -615,7 +611,7 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 			glow = 1.0
 			ship.cue("crane_sweep", h.get_instance_id())
 			at = _head(h, h.sweep_angle(), head_r)
-			if not c["caught"] and h.contains(ball) and _swept(h, ball) and not _ball_cruising() and clock >= _safe_until:
+			if not c["caught"] and h.contains(ball) and _swept(h, ball) and clock >= _safe_until:
 				c["caught"] = true
 				catches += 1
 				_marked_hit("crane")
@@ -677,18 +673,8 @@ func _machine_hit(part: String, done: bool) -> void:
 
 func _marked_hit(source: String) -> void:
 	# A bow hit can throw the ball onto live slag in the same tick.
-	_safe_until = clock + Rules.SLAG_GRACE
-	var run = ctx.run
-	if run.has_method("big_hit"):
-		run.big_hit(source)
-		return
-	var amount: float = run.max_hp * (0.1 if run.armor_mode and run.mass > 0.0 else 0.2)
-	# These hits go through the suit. Use the same direct hull path as ride damage
-	# until RunState has a common marked-hit method.
-	var ride: Callable = run.ride_hook
-	run.ride_hook = func(): return true
-	run.damage(amount / maxf(0.01, 1.0 - run.mitigation if run.armor_mode else 1.0), source)
-	run.ride_hook = ride
+	_safe_until = clock + 0.8
+	ctx.run.big_hit(source, ChallengeDials.damage("brindle", 1.0, phase))
 
 
 func _shove_ball(kind: String, dv: Vector3) -> void:
@@ -696,7 +682,7 @@ func _shove_ball(kind: String, dv: Vector3) -> void:
 		return
 	var body = ctx.player.body()
 	if body is RigidBody3D and not body.freeze:
-		body.apply_central_impulse(dv * body.mass)
+		body.apply_central_impulse(DamageRule.shove(body.linear_velocity, dv) * body.mass)
 
 
 func _pickup_hull_extents() -> Vector2:
@@ -1165,9 +1151,7 @@ func _step_vents(ball: Vector3) -> void:
 		works.score(phase, ball, "cap_1")
 
 
-func _slag_hit(h, ball: Vector3, skim := false) -> void:
-	if skim:
-		return
+func _slag_hit(h, ball: Vector3) -> void:
 	_marked_hit("brindle_slag")
 	if not ctx.flow.in_play():
 		return
@@ -1342,11 +1326,11 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 	ship.move_to(Vector3(at.x, arena.ground(at), at.z), _charge["heading"])
 	var front: float = _charge["travelled"] + half
 	h.lane_front = front + CHARGE_REACH
-	if h.contains(ball) and clock >= _grace.get(h.get_instance_id(), -1.0) \
+	if h.contains(ball) and not _charge.get("hit", false) \
 			and (not h.cued or h.age >= h.warn_seconds + 0.025):
 		var along: float = h.lane_along(ball)
 		if along >= front_before - 1.0 and along <= front + CHARGE_REACH:
-			_charge_hit(h, ball, _ball_cruising() or clock < _safe_until)
+			_charge_hit(h, ball, clock < _safe_until)
 			if not ctx.flow.in_play():
 				return
 	var will_hook: bool = not _charge["into_wall"] and not _charge.get("cued", false) \
@@ -1379,7 +1363,7 @@ func _charge_hit(h, ball: Vector3, skim := false) -> void:
 		_marked_hit("brindle_charge")
 	if not ctx.flow.in_play():
 		return
-	_grace[h.get_instance_id()] = clock + Rules.CHARGE_GRACE
+	_charge["hit"] = true
 	if ctx.calm:
 		return
 	ship.hull.add_collision_exception_with(ctx.player.body())
@@ -1683,6 +1667,7 @@ func _add_hazard(h) -> void:
 
 
 func _cancel_hazards() -> void:
+	_slag = HotFloor.new()
 	_clear_preview()
 	_clear_reprise_preview()
 	if is_instance_valid(ship):
@@ -1716,6 +1701,7 @@ func active_hazards() -> Array:
 func _step_hazards(delta: float, ball: Vector3) -> void:
 	var kept: Array = []
 	var pulsed := false
+	var hot: Node3D
 	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 	for h in hazards:
 		if not is_instance_valid(h):
@@ -1738,10 +1724,8 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 				ship.trigger_strike_flash()
 		if h.shape == Hazard.Shape.ANNULUS and h.is_live() \
 				and (not h.cued or h.age >= h.warn_seconds + 0.025):
-			if h.contains(ball) and clock >= _safe_until:
-				_slag_hit(h, ball, _ball_cruising())
-				if not ctx.flow.in_play():
-					return
+			if h.contains(ball):
+				hot = h
 			elif _on_crust(h, ball):
 				_discover(CodexEntries.QUENCH_RIDE, ball)
 		if h.is_done() and h.age >= h.warn_seconds + h.live_seconds + 0.5:
@@ -1751,6 +1735,9 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 	if not pulsed and is_instance_valid(_wave):
 		_wave.hide_pulse()
 	hazards = kept
+	# One contact clock even where two rings overlap.
+	if _slag.step(delta, hot != null) and clock >= _safe_until:
+		_slag_hit(hot, ball)
 
 
 func _on_crust(h, ball: Vector3) -> bool:
