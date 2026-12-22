@@ -5,6 +5,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Pump := preload("res://src/combat/warden_flume.gd")
+const LOD_DISTANCE_M := 60.0
 const View := preload("res://src/presentation/flume_pump.gd")
 const T := preload("res://tests/support/t.gd")
 var t := T.new("flume_line_posture_test")
@@ -128,7 +129,7 @@ func _machine(view: View, w) -> void:
 	var low := ring.mesh
 	t.check("far ring has fewer triangles", low.get_faces().size() < detail.get_faces().size())
 	t.near("offer survives the swap", ring.global_position.distance_to(driver.grip_point()), 0.0)
-	camera.global_position = origin + Vector3.LEFT * 60.0
+	camera.global_position = origin + Vector3.LEFT * LOD_DISTANCE_M
 	view.pose(w, driver)
 	t.eq("far ring stays put on the boundary", ring.mesh, low)
 	camera.global_position = origin + Vector3.LEFT * 55.0
