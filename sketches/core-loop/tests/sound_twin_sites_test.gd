@@ -94,6 +94,20 @@ func _kettle() -> void:
 		elif p < 0.4:
 			dark += 1
 	_t.check("kettle: it beats over the window, lit and dark", samples == 200 and lit > 20 and dark > 20, "lit %d dark %d" % [lit, dark])
+	var rises: Array[float] = []
+	var was := false
+	for i in 400:
+		r.waited = Redline.COOK_OFF_S - window + i * 0.005
+		var high: bool = r.call("kettle_pulse") > 0.5
+		if high and not was:
+			rises.append(i * 0.005)
+		was = high
+	var closest := INF
+	for i in range(1, rises.size()):
+		closest = minf(closest, rises[i] - rises[i - 1])
+	_t.check("kettle: quickens, and never beats more than three times a second",
+		rises.size() >= 4 and closest >= 1.0 / 3.0 - 0.005 and rises[1] - rises[0] > rises[-1] - rises[-2],
+		"%d beats, the closest two %.3f s apart" % [rises.size(), closest])
 	r.waited = Redline.COOK_OFF_S
 	_t.near("kettle: dark once the fuse is spent", r.call("kettle_pulse"), 0.0)
 	r.value = 40.0
@@ -268,8 +282,7 @@ func _kettle_drawn(game) -> void:
 					beat_lo += 1
 					quiet_ok = quiet_ok and heat <= fx.shell_heat() + 0.1 and absf(rim.r - base.r) + absf(rim.g - base.g) + absf(rim.b - base.b) < 0.4
 	_t.check("kettle drawn: the rim beats to full heat in the hazard colour over the whistle window, and is the shell colour before it", checked == 80 and beat_hi > 0 and beat_lo > 0 and quiet_ok, "hi %d lo %d" % [beat_hi, beat_lo])
-	# Reduce flashes (flash_guard.gd): the beat runs 4 to 10 Hz, past WCAG 2.3.1's three flashes a second.
-	# With the toggle on, count the rim's swings over the window, sampled well above 10 Hz.
+	# Reduce flashes (flash_guard.gd): count the rim's swings over the window, sampled well above the beat.
 	FlashGuard.on = true
 	var swings := 0
 	var samples := 0
