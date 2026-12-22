@@ -15,11 +15,15 @@ const LEAD_S := 1.0
 const WATCH_S := 9.0
 ## Beyond the foot of the slope, on the flat of the bench: where the speed out is read.
 const OUT_M := 12.0
+## On the bench behind the block, clear of the wall, while the siren runs.
+const WAIT_AT := Vector3(-290, -58.9, 108)
+## Ahead of the ramp that leads up to the rail.
+const RAIL_FROM_Z := -90.0
 # name, where on the block at the first shot (x across, z forward from the back edge), speed, holds forward
 const RIDES := [
 	["top crest", 0.0, 3.0, 0.0, true], ["top middle", 0.0, 28.0, 0.0, true], ["top middle, no input", 0.0, 28.0, 0.0, false],
 	["top crest", 0.0, 0.0, 14.0, true], ["top middle", 0.0, 14.0, 14.0, true],
-	["top crest", 0.0, -12.0, 30.0, true], ["top middle", 0.0, 8.0, 30.0, true],
+	["top crest", 0.0, -8.0, 30.0, true], ["top middle", 0.0, 8.0, 30.0, true],
 	["front near", 0.0, 63.0, 0.0, false], ["front near", 0.0, 60.0, 14.0, true], ["front near", 0.0, 60.0, 30.0, true],
 	["far", 10.0, 182.0, 0.0, false], ["far", 10.0, 182.0, 14.0, true], ["far", 10.0, 182.0, 30.0, true],
 ]
@@ -74,7 +78,7 @@ func _run() -> void:
 		quit()
 		return
 	if "--rail" in OS.get_cmdline_user_args():
-		_row("post         rail entered at   hands          m/s at its end   nearest to the crank (m)   s to there   m/s there   cranked   slowest m/s in the 2 s after")
+		_row("post         rail entered at   hands          m/s at its end   lowest on it (m over ground)   nearest to the crank (m)   s to there   m/s there   cranked   slowest m/s in the 2 s after")
 		for post: Array in [[-246, 70], [-262, 74]]:
 			for speed: float in [14.0, 26.0]:
 				for steer: bool in [false, true]:
@@ -106,7 +110,7 @@ func _ride(ride: Array, heft: float) -> void:
 	var fwd := blasts.world_of(FACE, Vector3(0, 0, 1)) - blasts.world_of(FACE, Vector3.ZERO)
 	var speed: float = ride[3]
 	player.source.hold = {}
-	player.reset_to(Vector3(-300, -58.9, 108), Vector3.ZERO)
+	player.reset_to(WAIT_AT, Vector3.ZERO)
 	blasts.crank(FACE)
 	while blasts.fuse_left(FACE) > LEAD_S:
 		await physics_frame
@@ -164,7 +168,7 @@ func _stay(stay: Array, heft: float) -> void:
 	var blasts: PitBlast = game.world.blasts
 	player.heft_of = func() -> float: return heft
 	player.source.hold = {}
-	player.reset_to(Vector3(-300, -58.9, 108), Vector3.ZERO)
+	player.reset_to(WAIT_AT, Vector3.ZERO)
 	blasts.crank(FACE)
 	while blasts.fuse_left(FACE) > LEAD_S:
 		await physics_frame
@@ -202,18 +206,22 @@ func _rail(post: Array, speed: float, steer: bool) -> void:
 	player.heft_of = func() -> float: return LIGHT
 	var crank := Vector3(post[0], 0, post[1])
 	var after := INF
-	player.reset_to(Vector3(-262.5, game.ctx.terrain.height(-262.5, -75.0) + 1.05, -75.0), Vector3(0, 0, speed))
+	player.reset_to(Vector3(-262.5, game.ctx.terrain.height(-262.5, RAIL_FROM_Z) + 1.05, RAIL_FROM_Z), Vector3(0, 0, speed))
 	game.camera.snap(Vector3(0, 0, 1))
 	var hz := float(Engine.physics_ticks_per_second)
 	var end_speed := -1.0
+	# About 1 m means the ball rolled beside the rail or fell off it.
+	var low := INF
 	var near := INF
 	var near_s := 0.0
 	var near_mps := 0.0
 	var left := 0.0
-	for i in roundi(20.0 * hz):
+	for i in roundi(30.0 * hz):
 		var ball: Vector3 = player.shown_position()
 		var v: Vector3 = player.body().linear_velocity
 		var way := Vector3(0, 0, 1)
+		if absf(ball.z) < 55.0:
+			low = minf(low, ball.y - game.ctx.terrain.height(ball.x, ball.z))
 		if ball.z >= 60.0:
 			if end_speed < 0.0:
 				end_speed = v.length()
@@ -234,5 +242,5 @@ func _rail(post: Array, speed: float, steer: bool) -> void:
 			print("   %s  v %5.1f" % [ball.round(), v.length()])
 		if left > 6.0:
 			break
-	_row("%-12s %4.0f m/s          %-14s %8.1f %20.1f %18.1f %11.1f     %-4s %14.1f" % [str(post), speed, "steers at it" if steer else "forward only", end_speed, near, near_s, near_mps,
+	_row("%-12s %4.0f m/s          %-14s %8.1f %22.1f %22.1f %18.1f %11.1f     %-4s %14.1f" % [str(post), speed, "steers at it" if steer else "forward only", end_speed, low, near, near_s, near_mps,
 		"yes" if blasts.phase_of(FACE) != PitBlast.Phase.WHOLE else "no", after])

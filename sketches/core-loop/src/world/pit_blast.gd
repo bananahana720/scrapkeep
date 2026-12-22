@@ -8,6 +8,7 @@ extends Node3D
 ## a function of the time since the siren was last wound up, so a blast is the same at any physics rate.
 
 const Augments := preload("res://src/movement/augments.gd")
+const BlastLamps := preload("res://src/world/blast_lamps.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 
 const BALL_R := 1.0
@@ -181,6 +182,7 @@ func crank(id: String) -> bool:
 		return false
 	f.phase = Phase.SIREN
 	f.t = 0.0
+	_light_lamps(f)
 	moment.emit(id, "crank", f.post)
 	moment.emit(id, "siren", f.post)
 	return true
@@ -194,6 +196,7 @@ func wind(id: String) -> bool:
 		return false
 	f.wound += 1
 	f.t = 0.0
+	_light_lamps(f)
 	moment.emit(id, "wound", f.post)
 	return true
 
@@ -210,8 +213,8 @@ func lamps_lit(id: String) -> int:
 	return 1 + f.wound if f != null and f.phase != Phase.WHOLE and f.phase != Phase.DOWN else 0
 
 
-## The empty node of lamp row `k`, which rides down with the block's front edge. Its "places" are the
-## stake heads, local to it.
+## The node of lamp row `k`, which rides down with the block's front edge. Its "places" are the bulbs,
+## local to it. It is empty when nothing is drawn.
 func lamp_row(id: String, k: int) -> Node3D:
 	return _face(id).lamp_rows[k]
 
@@ -322,8 +325,15 @@ func _place_lamps(f: Face) -> void:
 			places.append(Vector3((i - (many - 1) * 0.5) * LAMP_GAP_M, 0.0, 0.0))
 		row.set_meta("places", places)
 		front.body.add_child(row)
+		if bool(_ctx.get("draw", true)):
+			BlastLamps.dress(row, places, LAMP_UP_M.x + LAMP_UP_M.y * k)
 		row.position = Vector3(0.0, LAMP_UP_M.x + LAMP_UP_M.y * k, front.deep - LAMP_BACK_M.x - LAMP_BACK_M.y * k)
 		f.lamp_rows.append(row)
+
+
+func _light_lamps(f: Face) -> void:
+	for k in LAMP_ROWS:
+		BlastLamps.light(f.lamp_rows[k], k < lamps_lit(f.id))
 
 
 func _make_bite(f: Face) -> void:
