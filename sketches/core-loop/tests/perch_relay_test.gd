@@ -89,6 +89,16 @@ class Summit extends Bowl:
 		return loose
 
 
+# Paint near the chase camera goes away: by its distance fade, or by a shader that discards what chase_cut() names.
+func _clears_near_view(paint: Material) -> bool:
+	if paint is ShaderMaterial:
+		var notes := RegEx.create_from_string("//[^\\n]*|/\\*[\\s\\S]*?\\*/")
+		var cut := RegEx.create_from_string("if\\s*\\([^;{}]*(?<![!\\w])chase_cut\\s*\\([^;{}]*\\)\\s*\\{?\\s*discard\\s*;")
+		return paint.shader != null and cut.search(notes.sub(paint.shader.code, "", true)) != null
+	return paint is BaseMaterial3D and paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER \
+			and paint.distance_fade_min_distance >= 5.0
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -304,13 +314,16 @@ func _fight(row: Dictionary, hz: int) -> void:
 		counts[piece.name] = counts.get(piece.name, 0) + 1
 		safe = safe and piece.mesh.get_surface_count() > 0
 		for i in piece.mesh.get_surface_count():
-			var paint := piece.get_active_material(i) as BaseMaterial3D
-			safe = safe and paint != null and paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER \
-					and paint.distance_fade_min_distance >= 5.0
+			safe = safe and _clears_near_view(piece.get_active_material(i))
 	t.check("three copper cages and lamps", counts.get(&"Cage") == 3 and counts.get(&"Lamp") == 3)
 	t.check("four arrows per bolt place and two at the gap", counts.get(&"Bulbs") == 18 and counts.get(&"Frame") == 18)
 	t.check("two stone halves and the two halves of the road", counts.get(&"Spire") == 4 and counts.get(&"Detail") == 4)
 	t.check("rings and spire clear the near view", safe and pieces.size() >= 5)
+	for body in ["", "// if (chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }", "bool near = chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy);"]:
+		var bare := ShaderMaterial.new()
+		bare.shader = Shader.new()
+		bare.shader.code = "shader_type spatial;\n#include \"res://assets/shaders/chase_clearance.gdshaderinc\"\nvoid fragment() {\n%s\n}\n" % body
+		t.check("planted: a shader that never cuts does not clear the near view", not _clears_near_view(bare))
 	var hits := []
 	hand.hit_player.connect(func(_amount, shove): hits.append([shove, hand.big_scale]))
 	var lost := 0
