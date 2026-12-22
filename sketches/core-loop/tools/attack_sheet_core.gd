@@ -86,8 +86,8 @@ static func rows() -> Array:
 	for w in [["Reactor Warden pulse", "W01", null, "faction"], ["Hive Warden pulse", "W02", null, "faction"], ["Mind Warden pulse", "W04", ["wmind", "ROWS", "pulse", "recovery"], "none"]]:
 		r.append(["Wardens", w[0], ["warden", "PULSE_TELEGRAPH"], null, w[2], ["posture", "STAGGER_SECONDS"], "big",
 			{"id": w[1], "type": "INSTANT", "voice": w[3]}, "Cycle PULSE_CYCLE. Punish is the stagger that opens the core (STAGGER_SECONDS). Damage only inside the core ring (CORE_RADIUS). Only the Mind driver states a pulse recovery."])
-	r.append(["Wardens", "meltdown slag lane", ["warden", "SLAG_WARN"], ["warden", "SLAG_SECONDS"], null, null, ["warden", "SLAG_DAMAGE"],
-		{"type": "LANE"}, "Damage is per second burned on a grounded ball."])
+	r.append(["Wardens", "meltdown slag lane", ["warden", "SLAG_WARN"], ["warden", "SLAG_SECONDS"], null, null, "big",
+		{"type": "LANE"}, "Burns a grounded ball that stays on it: after HotFloor.FIRST_S, then every HotFloor.EVERY_S."])
 	r.append(["Wardens", "Mind Warden tilt", ["wmind", "ROWS", "tilt", "charge"], null, ["wmind", "ROWS", "tilt", "recovery"], null, "zero", {"id": "W04", "none": "attack_cue only, no threat node (warden_mind.gd emits attack_cue)"}, "Swings the island; no hit."])
 	r.append(["Wardens", "Mind Warden knock-down", ["wmind", "ROWS", "knock_down", "charge"], null, ["wmind", "ROWS", "knock_down", "recovery"], null, "zero", {"id": "W04", "none": "attack_cue only, no threat node (warden_mind.gd emits attack_cue)"}, "The fall; no hit."])
 	r.append(["Wardens", "Mind Warden adaptation", null, ["warden", "ADAPT_CYCLE"], null, null, "zero", {"id": "W06", "none": "neutral read: no threat node"}, "A neutral field that moves the open lens every ADAPT_CYCLE; no hit. Active is that cycle."])

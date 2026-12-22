@@ -72,6 +72,8 @@ var _row_modules := {}
 var _boss_reads := {}
 var _boss_warms := {}
 var _home_boss: Node = null
+# Pieces left on each machine when last looked at.
+var _pieces := {}
 var _world := 0
 var _exit_ride
 var _launched := false
@@ -109,6 +111,9 @@ func bind_gameplay(ctx_ref, beacon_ref) -> void:
 	beacon = beacon_ref
 	if classes.is_empty():
 		classes = ClassDef.all()
+	ctx.run.ride_out_hook = calm
+	ctx.run.fight_scale_hook = func() -> float: return hit_scale()
+	ctx.run.fight_at_hook = func() -> Vector3: return fight_at()
 	if start_card == null:
 		var layer := CanvasLayer.new()
 		layer.layer = 5
@@ -940,10 +945,56 @@ func can_replay_final_stage() -> bool:
 	return boss_active and ctx.run.has_stage_start(final_stage())
 
 
+# How hard marked hits land here: the boss's row in a boss fight, else the
+# stage's (core/alpha_defs.gd, core/worlds.gd).
+func hit_scale() -> float:
+	var row: Dictionary = boss_row(ctx.stages.world_of(ctx.run.stage)) if state == BOSS else ctx.stages.of(ctx.run.stage)
+	return float(row.get("big_hit", 1.0))
+
+
+# Where the machine the ball is fighting stands: the side a blow with no body of
+# its own comes from.
+func fight_at() -> Vector3:
+	var fight = _boss_body() if state == BOSS else warden
+	if not is_instance_valid(fight):
+		return Vector3.INF
+	for part in ["ship", "warden"]:
+		var body = fight.get(part)
+		if body is Node3D and is_instance_valid(body):
+			return body.global_position
+	return fight.global_position if fight is Node3D else Vector3.INF
+
+
+func _boss_body() -> Object:
+	return ctx.boss if "boss" in ctx else null
+
+
+# Every piece knocked off a Warden or boss gives health back. It is read off the
+# count the machine shows, so no fight can forget to pay.
+func _pay_for_pieces() -> void:
+	for body in [_boss_body() if state == BOSS else null, warden]:
+		if not is_instance_valid(body):
+			continue
+		var left := -1
+		if body.has_method("pieces_left"):
+			left = body.pieces_left()
+		elif body.has_method("chunks_left"):
+			left = body.chunks_left()
+		if left < 0:
+			continue
+		var id: int = body.get_instance_id()
+		for i in int(_pieces.get(id, left)) - left:
+			ctx.run.mend_piece()
+		_pieces[id] = left
+
+
+# A boss, or a Warden that has woken.
+func big_fight_on() -> bool:
+	return state == BOSS or (state in [STAGE, BEACON] and sealed and _engaged and is_instance_valid(warden))
+
+
 func _fight_gap() -> Dictionary:
-	if state == BOSS or (state in [STAGE, BEACON] and sealed and _engaged and is_instance_valid(warden)):
-		return _arrival
-	return {}
+	return _arrival if big_fight_on() else {}
 
 
 func _met(who: String, plating: float) -> Dictionary:
@@ -1063,7 +1114,8 @@ func physics_step(delta: float) -> void:
 	if _pick_on_stop and _pulled_up():
 		show_start_card()
 		return
-	ctx.run.advance(delta, ctx.player.speed_tier() >= SpeedTier.CRUISE)
+	ctx.run.advance(delta, ctx.player.speed_tier() >= SpeedTier.CRUISE, big_fight_on())
+	_pay_for_pieces()
 	if state == BEACON or state == GATES or state == LAUNCH:
 		_read_boss_ahead()
 	if state == GATES or state == LAUNCH:
@@ -1378,6 +1430,9 @@ func _next_drawn() -> bool:
 
 
 func _on_enemy_killed(kind: String, at: Vector3, _scrap_value: int) -> void:
+	# The last piece goes with the Warden, so it is paid for before it is gone.
+	if kind == "warden":
+		_pay_for_pieces()
 	if kind != "warden" or not sealed or not (state == STAGE or state == BEACON):
 		return
 	if not _is_this_warden(at):

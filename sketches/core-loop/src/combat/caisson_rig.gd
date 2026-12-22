@@ -290,9 +290,12 @@ func drop(delta: float, warden, brood) -> void:
 		fall.stone.global_position.y = fall.ring.center.y + 0.9 + 22.0 * (1.0 - pow(share, 4))
 		if share < 1.0:
 			continue
-		if fall.ring.contains(warden.target.shown_position()):
-			var v: Vector3 = warden.target.planar_velocity()
-			warden.deal_big_hit(v.normalized() * 4.0, 1.0)
+		var ball: Vector3 = warden.target.shown_position()
+		if fall.ring.contains(ball):
+			var away: Vector3 = (ball - fall.ring.center) * Vector3(1, 0, 1)
+			if away.is_zero_approx():
+				away = Vector3.BACK
+			warden.deal_big_hit(away.normalized() * 4.0)
 		if brood != null:
 			for drone in brood.alive():
 				if fall.ring.contains(drone.global_position):
