@@ -371,6 +371,11 @@
   {"id": "butte_gap_hollow_lane", "points": [[-276.0, -222.0], [-252.0, -172.0], [-224.0, -112.0], [-202.0, -48.0], [-182.0, 22.0], [-156.0, 92.0], [-116.0, 146.0]], "width_m": 6.6},
   {"id": "forecourt_drum_entry", "points": [[72.0, 322.0], [104.0, 360.0], [138.0, 404.0], [166.0, 444.0], [202.0, 466.0], [238.0, 494.0], [264.0, 520.0]], "width_m": 7.2}
  ],
+ "trace_rows": [
+  {"id": "flume_low", "kind": "track", "points": [[-276, -525], [-240, -509], [-204, -493]]},
+  {"id": "flume_past_the_end", "kind": "track", "points": [[27, 257], [48.5, 285], [68.5, 310], [90.5, 337]]},
+  {"id": "flume_forecourt_stop", "kind": "stop", "at": [125, 380.5], "yaw_deg": 48, "beside": "crumbs", "beside_at": [128.5, 378.5]}
+ ],
  "ring_rows": [
   {"id": "ring_line", "kind": "line", "at": [-75, 47], "heading_deg": 32.2},
   {"id": "ring_repair", "kind": "repair", "at": [95, 440], "heading_deg": 90}

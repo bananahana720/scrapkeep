@@ -4,6 +4,7 @@ extends SceneTree
 # the ground it crosses, and nothing a ball could touch.
 
 const GroundTraces := preload("res://src/presentation/ground_traces.gd")
+const FlumeChute := preload("res://src/world/flume_chute.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("ground_traces_test")
@@ -43,6 +44,14 @@ func _initialize() -> void:
 	_t.check("a thing beside a mark stands on the ground", (marks[0] as Node3D).position.is_equal_approx(_ground(4, 10, 0.0)))
 	_t.check("turned the way the ball rolled", (marks[0] as Node3D).basis.z.x > 0.99)
 
+	var trough := FlumeChute.trough_of({"id": "trough", "points": [[0, 60, 0], [0, 60, 200]], "radius_m": 7, "flat_m": 2, "arc_deg": 110, "bend_radius_m": 55, "ease_m": 12})
+	var planks := {"id": "planks", "kind": "track", "points": [[2, 60], [2, 120]]}
+	marks = _marks([planks], [trough])
+	_t.check("a track in a trough lies on its planks", marks.all(func(mark: Decal) -> bool: return absf(mark.position.y - 60.07) < 0.05))
+	_t.check("and leans with the wall", (marks[0] as Decal).basis.y.x < -0.1 and "/hard_" in (marks[0] as Decal).texture_albedo.resource_path)
+	planks["points"][1] = [40, 120]
+	_t.check("a track that only crosses under it stays on the ground", (_marks([planks], [trough])[0] as Decal).position.y < 30.0)
+
 	marks = _marks([{"id": "canal", "kind": "track", "points": [[200, 0], [200, 60]]}])
 	_t.check("concrete takes no relief", marks.all(func(mark: Decal) -> bool: return mark.texture_normal == null))
 	_t.eq("a net takes no mark", _marks([{"id": "net", "kind": "track", "points": [[400, 0], [400, 60]]}]).size(), 0)
@@ -57,10 +66,10 @@ func _surface(at: Vector3) -> String:
 	return "net" if at.x > 300.0 else ("concrete" if at.x > 100.0 else "sand")
 
 
-func _marks(rows: Array) -> Array:
+func _marks(rows: Array, troughs := []) -> Array:
 	var park := Node3D.new()
 	root.add_child(park)
-	var built := GroundTraces.build(park, rows, _ground, _surface, 1)
+	var built := GroundTraces.build(park, rows, _ground, _surface, 1, troughs)
 	_t.check("nothing solid", built.find_children("*", "CollisionObject3D", true, false).is_empty())
 	return built.get_children()
 

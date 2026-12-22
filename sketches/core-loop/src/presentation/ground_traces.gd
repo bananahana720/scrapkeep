@@ -13,6 +13,8 @@ extends RefCounted
 # "beside" may name a small mark or a thing that stands at "beside_at", turned the way the ball rolled. The kinds that lie on cloth are in highdraft_cloth.gd.
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const FlumeChute := preload("res://src/world/flume_chute.gd")
+const Trough := preload("res://src/world/trough.gd")
 
 const PICTURES := "res://assets/textures/traces/%s_%s_%s.png"
 # The size of a tile in metres, and how far two neighbours lie over each other, as in tools/trace_marks.py.
@@ -51,7 +53,8 @@ const DUST := "dust"
 const HARD := "hard"
 const WALL := "wall"
 # By what the baked surface says is there. A net takes no mark.
-const GROUNDS := {"sand": DUST, "sandstone": DUST, "tailings": DUST, "concrete": HARD, "basalt": HARD}
+const PLANKS := "planks"
+const GROUNDS := {"sand": DUST, "sandstone": DUST, "tailings": DUST, "concrete": HARD, "basalt": HARD, PLANKS: HARD}
 # How much of a mark's own colour covers the ground's, and that colour, by world.
 const COLOUR_SHARE := {DUST: 0.5, HARD: 0.8, WALL: 0.95}
 const COLOURS := {
@@ -72,11 +75,13 @@ static func _on_stage_built(stage: int, terrain_ref: WeakRef) -> void:
 	var map = terrain.map_for(stage)
 	if "park" in map and map.park.has("trace_rows"):
 		var surface: Callable = terrain.park_ground(stage).finish_at.bind("sand")
-		build(terrain.geometry_root(stage), map.park["trace_rows"], terrain.ground_callable(stage), surface, ParkDefs.world_of(stage))
+		var troughs: Array = map.park.get("chute_rows", []).map(FlumeChute.trough_of)
+		build(terrain.geometry_root(stage), map.park["trace_rows"], terrain.ground_callable(stage), surface, ParkDefs.world_of(stage), troughs)
 
 
-# `ground` gives the solid ground's point at x, z, `surface` names what a point lies on.
-static func build(parent: Node3D, rows: Array, ground: Callable, surface: Callable, world: int) -> Node3D:
+# `ground` gives the solid ground's point at x, z, `surface` names what a point lies on. A line that begins and ends in
+# one of the `troughs` lies in there and not on the ground below.
+static func build(parent: Node3D, rows: Array, ground: Callable, surface: Callable, world: int, troughs := []) -> Node3D:
 	var root := Node3D.new()
 	root.name = "GroundTraces"
 	parent.add_child(root)
@@ -104,9 +109,26 @@ static func build(parent: Node3D, rows: Array, ground: Callable, surface: Callab
 				_chalk(root, "hello", _point(row["beside_at"]), _ahead(row), ground, world)
 			"glove", "crumbs":
 				_stand(root, THINGS[row["beside"]], _point(row["beside_at"]), _ahead(row), ground)
+		var inside: Array = troughs.filter(_holds.bind(row.get("points", [])))
 		for tile in tiles:
-			_lay(root, tile, ground, surface, world)
+			if inside.is_empty():
+				_lay(root, tile, ground, surface, world)
+			else:
+				_lay(root, tile, _in_trough.bind(inside[0]), func(_at: Vector3) -> String: return PLANKS, world)
 	return root
+
+
+static func _holds(trough: Trough, points: Array) -> bool:
+	return not points.is_empty() and [points[0], points[-1]].all(func(pair: Array) -> bool:
+		var at := trough.line.locate(Vector3(pair[0], 0.0, pair[1]))
+		return at.x > 0.0 and at.x < trough.line.total and absf(at.y) < trough.inside_half(at.x))
+
+
+# The trough's floor or wall over x, z.
+static func _in_trough(x: float, z: float, lift: float, trough: Trough) -> Vector3:
+	var at := trough.line.locate(Vector3(x, 0.0, z))
+	var up_wall := asin(clampf((absf(at.y) - trough.flat * 0.5) / trough.radius, 0.0, 1.0))
+	return Vector3(x, trough.line.at(at.x).y + trough.radius * (1.0 - cos(up_wall)) + lift, z)
 
 
 # A smooth line through the points of a row.
