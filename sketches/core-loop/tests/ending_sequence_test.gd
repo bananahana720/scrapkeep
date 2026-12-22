@@ -2,7 +2,6 @@
 extends SceneTree
 # 2026-10-11 (PC-CANNON): keep the existing ending checks and add the quiet-gun answer.
 
-const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const Game := preload("res://src/game.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
@@ -12,6 +11,7 @@ const RunLog := preload("res://src/core/run_log.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 var _t := T.new("ending_sequence_test")
 var _game
@@ -57,21 +57,17 @@ func _run() -> void:
 		_finish()
 		return
 	_t.eq("END-1 starts with fly-over", seq.phase, "flyover")
-	_t.eq("END-1 three worlds in order", seq.stages.map(func(stage): return StageDefs.world_of(stage)), [1, 2, 3])
+	_t.eq("END-1 one picture for each world", seq.worlds.size(), 3)
 	_t.check("END-1 load under two seconds", seq.prepare_usec < 2000000, "%d usec" % seq.prepare_usec)
 	_t.check("END-1 duration under ninety seconds", Sequence.TOTAL_SECONDS < 90.0, str(Sequence.TOTAL_SECONDS))
 	_t.check("END-3 run-end listeners finish before sequence", _saved_before_sequence)
 	_t.eq("END-3 first_win announced once", _earned.count("first_win"), 1)
 	_t.eq("END-3 Mind announced once", _earned.count("mind_quieted"), 1)
 	_t.check("visuals have no bodies, areas or collision shapes", _physics_free(seq.viewport))
-	# KC10 (2026-10-12): the crater_ending bowl is the credits' set, in the ending's own viewport, never a stage.
-	var crater_start = seq.get("crater")
-	_t.check("KC10 crater set is built in the ending viewport", crater_start != null and seq.viewport.is_ancestor_of(crater_start))
-	var crater_outside_stages := crater_start != null
-	for stage in seq.stages:
-		crater_outside_stages = crater_outside_stages and not _game.ctx.terrain.geometry_root(stage).is_ancestor_of(crater_start)
-	_t.check("KC10 crater set is never inside a stage", crater_outside_stages)
-	_t.eq("KC10 total stays 54 seconds", Sequence.TOTAL_SECONDS, 54.0)
+	# The credits roll over supper, built in the ending's own viewport and never in a stage.
+	_t.check("supper is built in the ending viewport", seq.supper != null and seq.viewport.is_ancestor_of(seq.supper))
+	_t.eq("the runner sits down to supper", seq.supper.people, [_game.run.class_def.id])
+	_t.eq("three pictures, the credits and the held supper make a minute", Sequence.TOTAL_SECONDS, 60.0)
 	_t.check("pilot shell has real model", not seq.shell.find_children("HeroCore", "Node3D", true, false).is_empty())
 	_t.check("SPIL-9 has meshes", not seq.companion.find_children("*", "MeshInstance3D", true, false).is_empty())
 	if await _capture(seq):
@@ -79,8 +75,8 @@ func _run() -> void:
 		return
 	var summary: Dictionary = _game.run.summary().duplicate(true)
 	var source_roots := []
-	for stage in seq.stages:
-		var holder: Node3D = _game.ctx.terrain.geometry_root(stage)
+	for world in StageDefs.worlds():
+		var holder: Node3D = _game.ctx.terrain.geometry_root(StageDefs.first_of(world))
 		source_roots.append([holder, holder.transform, holder.visible])
 	# Run the real _process clock faster after the run has ended; no manual phase jumps.
 	seq.set_process(true)
@@ -91,13 +87,11 @@ func _run() -> void:
 	var positions := {}
 	var crew_visible := [true, true, true]
 	var camera_moves := [false, false, false]
-	var crater_seen := false
-	var crater_placed_seen := false
-	var crater_meshes := 0
-	var crater_physics_free := true
+	var supper_seen := false
+	var opened := false
 	var worlds_hidden := true
-	var bowl_in_frame := false
-	var credit_heights := []
+	var ball_left := false
+	var supper_path := []
 	var frames := 0
 	while is_instance_valid(_game.screens.ending_sequence) and frames < 1800:
 		frames += 1
@@ -108,38 +102,38 @@ func _run() -> void:
 			seen_phases.append(seq.phase)
 		if seq.phase == "copy" and not seen_lines.has(seq._copy.text):
 			seen_lines.append(seq._copy.text)
-		if seq.world_index == 2 and seq.phase != "credits":
+		var pictures: bool = seq.phase in ["flyover", "copy"]
+		if seq.world_index == 2 and pictures:
 			_ending_gun_visible = _ending_gun_visible or (is_instance_valid(seq.quiet_gun) and seq.quiet_gun.visible)
 			if seq.cannon_answered:
 				_ending_cannon_answer = seq.cannon_answer_at
-		if seq.phase != "credits":
+		if pictures:
 			crew_visible[seq.world_index] = crew_visible[seq.world_index] and \
 				_in_frame(seq.camera, seq.shell.global_position) and _in_frame(seq.camera, seq.companion.global_position)
 			if positions.has(seq.world_index) and positions[seq.world_index].distance_to(seq.camera.position) > 0.01:
 				camera_moves[seq.world_index] = true
 			positions[seq.world_index] = seq.camera.position
 		else:
-			var crater = seq.get("crater")
-			crater_seen = crater_seen or (crater != null and crater.visible)
-			# KC10 fix round: the bowl must hold real geometry once placed, and stay collider free after placement.
-			if crater != null and seq._crater_placed:
-				crater_placed_seen = true
-				crater_meshes = maxi(crater_meshes, crater.find_children("*", "MeshInstance3D", true, false).size())
-				crater_physics_free = crater_physics_free and _physics_free(seq.viewport)
+			supper_seen = supper_seen or seq.supper.visible
 			worlds_hidden = worlds_hidden and seq.worlds.all(func(w): return not w.visible)
-			bowl_in_frame = bowl_in_frame or _in_frame(seq.camera, Vector3.ZERO)
-			credit_heights.append(seq.camera.position.y)
+			ball_left = not seq.shell.visible
+			supper_path.append(seq.camera.position)
 		await process_frame
+		# The fights publish where the ball is every frame; in a picture that would cut a hole.
+		opened = opened or (is_instance_valid(seq) and seq.active and EnemyModelKit.ball_silhouette().w > 0.0)
 	Engine.time_scale = 1.0
-	_t.check("KC10 crater set shows in the credits", crater_seen)
-	_t.check("KC10 crater placed before the credits ended", crater_placed_seen)
-	_t.check("KC10 crater bowl geometry renders in the credits", crater_meshes > 0, "%d mesh nodes" % crater_meshes)
-	_t.check("KC10 crater set stays physics free after placement", crater_physics_free)
-	_t.check("KC10 credits hide the Highdraft worlds", worlds_hidden)
-	_t.check("KC10 credits camera has the bowl centre in frame", bowl_in_frame)
-	_t.check("KC10 camera drops over the rim through the credits", credit_heights.size() > 1 and credit_heights[0] > credit_heights.back(), str(credit_heights.slice(0, 3)))
+	await process_frame
+	await process_frame
+	_t.check("nothing is cut away round the game's ball while the pictures are up", not opened)
+	_t.check("the see-through comes back when they end", EnemyModelKit.ball_silhouette().w > 0.0,
+		str(EnemyModelKit.ball_silhouette()))
+	_t.check("supper shows under the credits", supper_seen)
+	_t.check("supper replaces the pictures", worlds_hidden)
+	_t.check("the runner has left the ball for the table", ball_left)
+	_t.check("the camera eases in on supper", supper_path.size() > 1 and supper_path[0].distance_to(supper_path.back()) > 1.0,
+		str([supper_path.size(), supper_path.slice(0, 1)]))
 	_t.eq("END-1 all fly-overs play automatically", seen_worlds, [0, 1, 2])
-	_t.eq("END-1 phases play automatically", seen_phases, ["flyover", "copy", "credits"])
+	_t.eq("END-1 phases play automatically", seen_phases, ["flyover", "copy", "credits", "supper"])
 	var lines: Array = []
 	for world in Worlds.ROWS:
 		lines.append_array(Worlds.ENDING.log[int(world.id)])
@@ -155,7 +149,6 @@ func _run() -> void:
 	_t.check("quiet gun appears in the Highdraft", _ending_gun_visible)
 	_t.check("quiet gun answers at eight seconds", absf(_ending_cannon_answer - 8.0) <= 60.0 / 172.0, str(_ending_cannon_answer))
 	_t.eq("ending answers only once", _game.presentation.audio.cannon_log.filter(func(row): return row["kind"] == "ending_cannon").size(), 1)
-	_crater_release_checks()
 	_skip_checks()
 	await _resume_world_check()
 	_finish()
@@ -178,7 +171,7 @@ func _set_space(down: bool) -> void:
 func _force_win() -> void:
 	_game.flow._set_state(_game.flow.BOSS)
 	_game.events.boss_defeated.emit()
-	_game.flow.physics_step(_game.flow.VICTORY_SECONDS + 0.01)
+	_game.flow.physics_step(_game.flow.VICTORY_SECONDS + _game.flow.victory_veil + 0.01)
 
 
 func _before_sequence(won: bool) -> void:
@@ -195,32 +188,9 @@ func _before_sequence(won: bool) -> void:
 		and not is_instance_valid(_game.screens.ending_sequence)
 
 
-func _crater_release_checks() -> void:
-	for action in ["free", "skip", "cancel"]:
-		var seq := Sequence.new()
-		_game.screens.add_child(seq)
-		seq.start(_game)
-		seq.set_process(false)
-		var paths: Array = seq._crater_paths()
-		var requests = seq.get("_crater_requests")
-		_t.check("KC10 %s fixture requests crater loads before credits" % action,
-			not paths.is_empty() and seq.phase == "flyover")
-		if action == "free":
-			seq.free()
-		else:
-			seq.call(action)
-		_t.check("KC10 %s before credits clears tracked requests" % action,
-			requests is Array and requests.is_empty())
-		for path in paths:
-			var status := BackgroundLoads.status(path)
-			_t.eq("KC10 %s leaves no threaded task for %s" % [action, path],
-				status, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE)
-		if action != "free":
-			seq.free()
-
-
 func _skip_checks() -> void:
-	# A second final win skips at elapsed zero with a real Space press (a confirm key).
+	# A second final win: a press in the first moment is the end of the fight and is ignored, then
+	# a real Space press (a confirm key) skips.
 	_game.flow.new_run()
 	_game.flow.enter_stage(StageDefs.COUNT, Vector3.ZERO, false)
 	_force_win()
@@ -231,14 +201,18 @@ func _skip_checks() -> void:
 	# summary's latch, not a 0.75 s time lock, keeps the held skip press from starting a run; the
 	# release reopens it for a fresh press (the input latch design, wave 19).
 	_set_space(true)
-	_t.check("END-1 confirm skips immediately", not _game.screens.ending_open() and _game.screens._actions.visible)
+	_t.check("a press inside the guard does not skip", _game.screens.ending_open())
+	_set_space(false)
+	_game.screens.ending_sequence.advance(Sequence.SKIP_GUARD + 0.05)
+	_set_space(true)
+	_t.check("END-1 confirm skips past the guard", not _game.screens.ending_open() and _game.screens._actions.visible)
 	_t.eq("END-1 confirm leaves summary", _game.flow.state_name(), "summary")
 	_game.screen_key(KEY_SPACE)
 	_t.eq("skip press cannot start another run", _game.flow.state_name(), "summary")
 	_set_space(false)
 	_game.step_summary_latch()
 	_t.check("skip release opens the summary latch", not _game.summary_latched)
-	for time in [0.0, 4.0, Sequence.WORLD_SECONDS * 3.0 + 2.0]:
+	for time in [1.0, 4.0, Sequence.WORLD_SECONDS * 3.0 + 2.0]:
 		_force_win()
 		_game.screens.ending_sequence.advance(time)
 		Push.key(root, KEY_ESCAPE)
@@ -274,8 +248,9 @@ func _resume_world_check() -> void:
 	_t.check("resumed fixture has no Dig geometry", not _game.ctx.terrain.is_built(StageDefs.first_of(2)))
 	_force_win()
 	var seq = _game.screens.ending_sequence
-	_t.check("resumed ending builds Dig visuals without live terrain", not _game.ctx.terrain.is_built(StageDefs.first_of(2)))
-	_t.check("resumed ending has dressed Dig", seq.worlds[1].has_node("DigScenery"))
+	_t.check("resumed ending needs no live Dig", not _game.ctx.terrain.is_built(StageDefs.first_of(2)))
+	_t.check("resumed ending has all three pictures", seq.worlds.size() == 3 \
+		and seq.worlds.all(func(w): return not w.find_children("*", "MeshInstance3D", true, false).is_empty()))
 	_t.check("resumed ending remains physics free", _physics_free(seq.viewport))
 	_t.check("resumed ending load under two seconds", seq.prepare_usec < 2000000, "%d usec" % seq.prepare_usec)
 	seq.skip()
@@ -306,7 +281,7 @@ func _capture(seq) -> bool:
 		await RenderingServer.frame_post_draw
 		var file: String = folder.path_join("END-%s.png" % labels[i])
 		_t.eq("capture %s saved" % labels[i], root.get_texture().get_image().save_png(file), OK)
-		shots.append({"file": file, "world": i + 1, "stage": seq.stages[i], "seconds": seq.elapsed,
+		shots.append({"file": file, "world": i + 1, "seconds": seq.elapsed,
 			"camera": var_to_str(seq.camera.transform), "fov": seq.camera.fov,
 			"shell": var_to_str(seq.shell.transform), "spil9": var_to_str(seq.companion.transform)})
 	var metadata := {"godot": Engine.get_version_info(), "method": RenderingServer.get_current_rendering_method(),

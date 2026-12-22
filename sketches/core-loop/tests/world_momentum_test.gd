@@ -21,7 +21,6 @@ const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const GapNet := preload("res://src/combat/gap_net.gd")
 const KiteDrone := preload("res://src/combat/kite_drone.gd")
-const Reactor := preload("res://src/combat/warden_reactor.gd")
 const LiveActors := preload("res://src/experimental/live_world_actors.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const SluiceValves := preload("res://src/world/sluice_valves.gd")
@@ -62,8 +61,6 @@ const PLACES := {
 	"combat/gap_net.gd:_live": {"drive": "net", "net": true, "airborne": true},
 	"combat/gap_net.gd:_grant_electric_aura": {"drive": "aura", "airborne": true},
 	"combat/kite_drone.gd:_step_slipstream": {"drive": "kite", "force": true, "airborne": true},
-	"combat/warden_reactor.gd:_ride": {"drive": "updraft", "force": true},
-	"combat/warden_reactor.gd:_ride mounted": {"drive": "dam_updraft", "force": true},
 	"experimental/live_world_actors.gd:_hull_hazard": {"drive": "hull"},
 	"world/contraptions.gd:_apply_surge": {"drive": "surge", "force": true},
 	"world/sluice_valves.gd:_apply_wash": {"drive": "wash", "force": true},
@@ -81,6 +78,11 @@ class Run extends RefCounted:
 		return 0
 
 
+class BossProbe extends Boss:
+	func hit(dv: Vector3) -> void:
+		_shove_ball("brindle_charge", dv)
+
+
 class NetProbe extends GapNet:
 	func run(delta: float) -> void:
 		_live(delta)
@@ -91,25 +93,6 @@ class NetProbe extends GapNet:
 class KiteProbe extends KiteDrone:
 	func run(delta: float) -> void:
 		_step_slipstream(delta)
-
-
-class ReactorProbe extends Reactor:
-	func run(warden, delta: float) -> void:
-		_ride(warden, delta)
-
-
-class WardenDouble extends RefCounted:
-	const FAMILY_POINT_RADIUS := 1.0
-	var target
-	var spec := {}
-	var family := "reactor"
-	var mounting := "dam_face"
-	var home := Vector3.ZERO
-	var terrain = null
-	var fleet = null
-	var point := Vector3.ZERO
-	func family_point_at() -> Vector3:
-		return point
 
 
 class HullProbe extends LiveActors:
@@ -152,11 +135,6 @@ class NeutralProbe extends World:
 
 class WorldDouble extends Node:
 	var ctx
-
-
-class FloorDouble extends RefCounted:
-	func height(_x: float, _z: float) -> float:
-		return 0.0
 
 
 var t := T.new("world_momentum_test")
@@ -206,10 +184,8 @@ func _find_places() -> Dictionary:
 			var head := declares.search(line)
 			if head != null:
 				inside = head.get_string(2)
-			var code := String(line).get_slice("#", 0).replace("DamageRule.shove(", "")
-			# The updraft acts through add_external_accel.
-			var forced: bool = rel == "combat/warden_reactor.gd" and code.contains(".add_external_accel(")
-			if not forced and pushes.search(code) == null:
+			var code := String(line).get_slice("#", 0).replace("DamageRule.shove(", "").replace(".scrap.carry(", "")
+			if pushes.search(code) == null:
 				continue
 			var place := "%s:%s" % [rel, inside]
 			if OWN_MOVES.has(rel) or OWN_MOVES.has(place):
@@ -270,10 +246,10 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 	var context := {"player": _player, "run": Run.new(), "calm": false}
 	match kind:
 		"boss":
-			var boss := Boss.new()
+			var boss := BossProbe.new()
 			boss.ctx = context
 			_made.append(boss)
-			return func(): boss.shove_ball("brindle_charge", push * 14.0 + Vector3.UP * 9.0)
+			return func(): boss.hit(push * 14.0 + Vector3.UP * 9.0)
 		"net":
 			var net := NetProbe.new()
 			net.holds = {"player": _player}
@@ -303,20 +279,6 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 				else push.rotated(Vector3.UP, deg_to_rad(20.0))
 			_made.append(kite)
 			return func(): kite.run(delta)
-		"updraft", "dam_updraft":
-			var reactor := ReactorProbe.new()
-			var warden := WardenDouble.new()
-			warden.target = _player
-			warden.terrain = FloorDouble.new()
-			warden.spec = {"park_landmark": kind == "dam_updraft"}
-			# The sheet runs back the way the ball comes: it rides up it.
-			reactor.sheet_dir = -push
-			reactor.sheet_left = 3.0
-			warden.home = ball + push * 16.0
-			warden.point = warden.home + Vector3.UP * 10.0
-			return func():
-				reactor.sheet_left = 3.0
-				reactor.run(warden, delta)
 		"hull":
 			var hull := HullProbe.new()
 			_made.append(hull)

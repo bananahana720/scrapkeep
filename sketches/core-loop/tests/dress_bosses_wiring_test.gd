@@ -217,7 +217,7 @@ func _mind() -> void:
 		frames += 1
 		if mod.attack_count > seen:
 			seen = mod.attack_count
-			var family: String = String(mod._family)
+			var family: String = String(mod.attacks.back()["family"])
 			var clip: String = mod._dress._kit_anim.assigned_animation
 			clips.append("%s:%s" % [family, clip])
 			warn_ok = warn_ok and clip == MindDress.FAMILY_CLIPS[family]

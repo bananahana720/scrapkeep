@@ -5,6 +5,7 @@ extends RefCounted
 # "own" when a park builds the place itself. Rows without "front" are untouched.
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 
 const OWN := "own"
 const SIZE_TOL_M := 0.25
@@ -17,6 +18,114 @@ const DEBRIS_GRAVITY := 24.0
 const DEBRIS_REST_S := 2.2
 const SWING_OPEN_DEG := 78.0
 const SWING_S := 0.45
+const HOUSING_OUTER := Vector3(20.0, 11.0, 14.0)
+const HOUSING_OPEN_CLEAR_M := 25.0
+const HOUSING_WALL_THICK := 1.0
+const HOUSING_LOD_MID_M := 110.0
+const HOUSING_LOD_FAR_M := 260.0
+const HOUSING_LOD_MARGIN_M := 8.0
+
+# Each delivered housing GLB opens toward Godot local -Z with floor at y = 0.0 and
+# skirt reaching y = -2.5 m. Rotating by yaw_deg = 180 aligns the mouth with +Z.
+# solid_min / solid_max record the collision proxy bounds after that 180° flip.
+const HOUSINGS := {
+	"w1_fin_cave": {
+		"model": "res://assets/models/world_one/w1_fin_cave.glb",
+		"mid": "res://assets/models/world_one/w1_fin_cave_mid.glb",
+		"far": "res://assets/models/world_one/w1_fin_cave_far.glb",
+		"solid_path": "res://assets/models/world_one/w1_fin_cave_solid.glb",
+		"solid": "w1_fin_cave_solid",
+		"yaw_deg": 180.0,
+		"outer": Vector3(20.6, 16.1, 15.3),
+		"solid_min": Vector3(-10.3, -2.5, -12.1),
+		"solid_max": Vector3(10.3, 13.6, 3.2),
+		"opening": Vector2(8.2, 8.1),
+		"front_at": Vector3(0.0, 0.0, 0.0),
+		"reward_at": Vector3(0.0, 0.0, -4.6),
+		"room_size": Vector3(11.6, 7.6, 8.2),
+		"recess": "world_one",
+	},
+	"w1_pump_hut": {
+		"model": "res://assets/models/world_one/w1_pump_hut.glb",
+		"mid": "res://assets/models/world_one/w1_pump_hut_mid.glb",
+		"far": "res://assets/models/world_one/w1_pump_hut_far.glb",
+		"solid_path": "res://assets/models/world_one/w1_pump_hut_solid.glb",
+		"solid": "w1_pump_hut_solid",
+		"yaw_deg": 180.0,
+		"outer": Vector3(11.6, 10.8, 10.8),
+		"solid_min": Vector3(-5.8, -2.5, -9.5),
+		"solid_max": Vector3(5.8, 8.3, 1.3),
+		"opening": Vector2(6.2, 6.1),
+		"front_at": Vector3(0.0, 0.0, 0.0),
+		"reward_at": Vector3(0.0, 0.0, -4.4),
+		"room_size": Vector3(9.0, 6.5, 8.0),
+		"recess": "world_one",
+	},
+	"w1_pier": {
+		"model": "res://assets/models/world_one/w1_pier.glb",
+		"mid": "res://assets/models/world_one/w1_pier_mid.glb",
+		"far": "res://assets/models/world_one/w1_pier_far.glb",
+		"solid_path": "res://assets/models/world_one/w1_pier_solid.glb",
+		"solid": "w1_pier_solid",
+		"yaw_deg": 180.0,
+		"outer": Vector3(11.2, 13.5, 9.6),
+		"solid_min": Vector3(-5.6, -2.5, -8.4),
+		"solid_max": Vector3(5.6, 11.0, 1.2),
+		"opening": Vector2(5.8, 6.1),
+		"front_at": Vector3(0.0, 0.0, 0.0),
+		"reward_at": Vector3(0.0, 0.0, -4.0),
+		"room_size": Vector3(8.0, 6.5, 7.0),
+		"recess": "world_one",
+	},
+	"w2_adit": {
+		"model": "res://assets/models/world_two/w2_adit.glb",
+		"mid": "res://assets/models/world_two/w2_adit_mid.glb",
+		"far": "res://assets/models/world_two/w2_adit_far.glb",
+		"solid_path": "res://assets/models/world_two/w2_adit_solid.glb",
+		"solid": "w2_adit_solid",
+		"yaw_deg": 180.0,
+		"outer": Vector3(26.0, 15.8, 18.0),
+		"solid_min": Vector3(-13.0, -2.5, -14.5),
+		"solid_max": Vector3(13.0, 13.3, 3.5),
+		"opening": Vector2(10.3, 8.1),
+		"front_at": Vector3(0.0, 0.0, 0.0),
+		"reward_at": Vector3(0.0, 0.0, -5.6),
+		"room_size": Vector3(13.0, 8.3, 10.5),
+		"recess": "world_two",
+	},
+	"w2_column_nook": {
+		"model": "res://assets/models/world_two/w2_column_nook.glb",
+		"mid": "res://assets/models/world_two/w2_column_nook_mid.glb",
+		"far": "res://assets/models/world_two/w2_column_nook_far.glb",
+		"solid_path": "res://assets/models/world_two/w2_column_nook_solid.glb",
+		"solid": "w2_column_nook_solid",
+		"yaw_deg": 180.0,
+		"outer": Vector3(14.5, 13.0, 13.0),
+		"solid_min": Vector3(-7.25, -2.5, -10.8),
+		"solid_max": Vector3(7.25, 10.5, 2.2),
+		"opening": Vector2(6.3, 5.2),
+		"front_at": Vector3(0.0, 0.0, 0.0),
+		"reward_at": Vector3(0.0, 0.0, -4.4),
+		"room_size": Vector3(9.0, 6.0, 8.0),
+		"recess": "world_two",
+	},
+	"w3_hollow_stone": {
+		"model": "res://assets/models/world_three/w3_hollow_stone.glb",
+		"mid": "res://assets/models/world_three/w3_hollow_stone_mid.glb",
+		"far": "res://assets/models/world_three/w3_hollow_stone_far.glb",
+		"solid_path": "res://assets/models/world_three/w3_hollow_stone_solid.glb",
+		"solid": "w3_hollow_stone_solid",
+		"yaw_deg": 180.0,
+		"outer": Vector3(14.9, 12.5, 12.55),
+		"solid_min": Vector3(-7.45, -2.5, -10.0),
+		"solid_max": Vector3(7.45, 10.0, 2.55),
+		"opening": Vector2(5.8, 5.8),
+		"front_at": Vector3(0.0, 0.0, 0.0),
+		"reward_at": Vector3(0.0, 0.0, -4.0),
+		"room_size": Vector3(9.0, 6.5, 7.0),
+		"recess": "world_three",
+	},
+}
 
 const FRONTS := {
 	"brick_infill": {
@@ -138,6 +247,53 @@ const FRONTS := {
 		"sink": 0.3,
 		"back_wall": true,
 	},
+	"barred_window": {
+		"whole": "res://assets/models/world_one/barred_window.glb",
+		"broken": "res://assets/models/world_one/barred_window_broken.glb",
+		"loose": "res://assets/models/world_one/barred_window_loose.glb",
+		"loose_count": 7,
+		"yaw_deg": 180.0,
+		"recess": "world_one",
+		"break_mode": "swap",
+		"size": Vector3(6.0, 6.0, 0.4),
+		"sound": "destructible_scrap",
+		"clue": "warm_light",
+		"board_y": 2.8,
+		"board_z": -RECESS_DEPTH_M,
+		"sink": 0.0,
+		"back_wall": true,
+	},
+	"vault_shutter": {
+		"whole": "res://assets/models/world_one/vault_shutter.glb",
+		"broken": "res://assets/models/world_one/vault_shutter_broken.glb",
+		"loose": "res://assets/models/world_one/vault_shutter_loose.glb",
+		"loose_count": 6,
+		"yaw_deg": 180.0,
+		"recess": "world_one",
+		"break_mode": "swap",
+		"size": Vector3(5.6, 6.0, 0.52),
+		"sound": "destructible_scrap",
+		"clue": "gap_light",
+		"board_y": 2.8,
+		"board_z": -RECESS_DEPTH_M,
+		"sink": 0.0,
+		"back_wall": true,
+	},
+	"iron_hatch": {
+		"whole": "res://assets/models/world_three/iron_hatch.glb",
+		"broken": "res://assets/models/world_three/iron_hatch_broken.glb",
+		"loose": "",
+		"yaw_deg": 180.0,
+		"recess": "world_three",
+		"break_mode": "swap",
+		"size": Vector3(5.6, 5.6, 0.66),
+		"sound": "destructible_scrap",
+		"clue": "gap_light",
+		"board_y": 2.6,
+		"board_z": -RECESS_DEPTH_M,
+		"sink": 0.0,
+		"back_wall": true,
+	},
 }
 
 const RECESS_STYLES := {
@@ -157,7 +313,23 @@ const RECESS_STYLES := {
 		"back_panel": "",
 		"post": "res://assets/models/world_two/sink_room_timber.glb",
 	},
+	"world_three": {
+		"albedo": "res://assets/textures/pbr/nb3_w3_cloud_stone_albedo.png",
+		"normal": "res://assets/textures/pbr/nb3_w3_cloud_stone_normal.png",
+		"roughness": "res://assets/textures/pbr/nb3_w3_cloud_stone_roughness.png",
+		"tint": Color(0.46, 0.40, 0.36),
+		"back_panel": "",
+		"post": "",
+	},
 }
+
+
+static func known_housing(id: String) -> bool:
+	return HOUSINGS.has(id)
+
+
+static func housing_spec(id: String) -> Dictionary:
+	return HOUSINGS.get(id, {})
 
 
 static func known(id: String) -> bool:
@@ -184,6 +356,9 @@ static func has_legacy_cache(site: Node3D) -> bool:
 
 static func validate_spec(spec: Dictionary) -> Array[String]:
 	var errors: Array[String] = []
+	var h_id := String(spec.get("housing", ""))
+	if h_id != "" and not known_housing(h_id):
+		errors.append("unknown housing '%s'" % h_id)
 	var id := String(spec.get("front", ""))
 	if id.is_empty():
 		return errors
@@ -211,6 +386,9 @@ static func from_spec(spec: Dictionary) -> Dictionary:
 		push_warning("secret_fronts: %s" % errs[0])
 		return {}
 	var out := {"front": id}
+	var h_id := String(spec.get("housing", ""))
+	if h_id != "":
+		out["housing"] = h_id
 	if bool(spec.get("workshop", false)):
 		out["workshop"] = true
 	if id == OWN:
@@ -237,6 +415,11 @@ static func size_of(info: Dictionary) -> Vector3:
 
 
 static func board_at(info: Dictionary) -> Vector3:
+	var h_id := String(info.get("housing", ""))
+	if h_id != "" and HOUSINGS.has(h_id):
+		var h: Dictionary = HOUSINGS[h_id]
+		var rsz: Vector3 = h["room_size"]
+		return Vector3(0.0, 3.0, -rsz.z + 0.35)
 	var id := String(info.get("front", ""))
 	var sz := size_of(info)
 	if id == OWN:
@@ -245,11 +428,21 @@ static func board_at(info: Dictionary) -> Vector3:
 	return Vector3(0.0, float(row.get("board_y", DEFAULT_BOARD_Y)), float(row.get("board_z", -DEFAULT_BOARD_BACK)))
 
 
+static func reward_at(info: Dictionary) -> Vector3:
+	var h_id := String(info.get("housing", ""))
+	if h_id != "" and HOUSINGS.has(h_id):
+		return HOUSINGS[h_id]["reward_at"]
+	return Vector3(0.0, 0.0, -4.0)
+
+
 static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictionary:
 	var id := String(info.get("front", ""))
 	var sz := size_of(info)
 	var row: Dictionary = FRONTS.get(id, {})
-	var sink := float(row.get("sink", DEFAULT_SINK))
+	var h_id := String(info.get("housing", ""))
+	var has_housing := h_id != "" and HOUSINGS.has(h_id)
+	var sink := 0.0 if has_housing else float(row.get("sink", DEFAULT_SINK))
+	var yaw_deg := float(row.get("yaw_deg", 0.0))
 	var mid_y := sz.y * 0.5 - sink
 	var wall: Node3D = make_wall.call(site, sz, Vector3(0.0, mid_y, 0.0))
 	wall.name = "FrontWall"
@@ -257,23 +450,32 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 	var repeat_x := maxi(1, int(row.get("repeat_x", 1)))
 	var back_pos := board_at(info)
 
+	var housing_root: Node3D = null
+	var housing_solids: Array[AABB] = []
+	var housing_tris := PackedVector3Array()
 	if id != OWN:
 		var whole_path := String(row.get("whole", ""))
 		if whole_path != "" and ResourceLoader.exists(whole_path):
-			whole_root = _place_natural(whole_path, repeat_x)
+			whole_root = _place_natural(whole_path, repeat_x, yaw_deg)
 			whole_root.name = "FrontWhole"
-			# Natural scale (1,1,1): seat bottom at local y = -sink (relative to wall center).
-			whole_root.position = Vector3(0.0, -sz.y * 0.5, 0.0)
+			_dress_rock(whole_root)
+			# Natural scale (1,1,1): seat bottom at local y = -sink; tuck slightly inside housed mouths.
+			whole_root.position = Vector3(0.0, -sz.y * 0.5, -0.25 if has_housing else 0.0)
 			wall.add_child(whole_root)
 		_attach_clue(wall, sz, String(row.get("clue", "")))
 		var ring_path := String(row.get("ring", ""))
-		if ring_path != "" and ResourceLoader.exists(ring_path):
+		if not has_housing and ring_path != "" and ResourceLoader.exists(ring_path):
 			var ring_node := _make_instance(ring_path)
 			if ring_node != null:
 				ring_node.name = "FrontRing"
 				ring_node.position = Vector3(0.0, -sink, 0.0)
 				site.add_child(ring_node)
-		if bool(row.get("back_wall", true)) and not bool(info.get("workshop", false)):
+		if has_housing:
+			var built_h := _build_housing(site, h_id, make_wall)
+			housing_root = built_h["root"]
+			housing_solids = built_h["solids"]
+			housing_tris = built_h.get("solid_tris", PackedVector3Array())
+		elif bool(row.get("back_wall", true)) and not bool(info.get("workshop", false)):
 			_build_recess(site, sz, sink, back_pos, String(row.get("recess", "world_one")))
 
 	var board_node := Node3D.new()
@@ -284,8 +486,14 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 
 	return {
 		"front": id,
+		"housing": h_id,
+		"housing_root": housing_root,
+		"housing_solids": housing_solids,
+		"housing_solid_tris": housing_tris,
+		"reward_at": reward_at(info),
 		"size": sz,
 		"sink": sink,
+		"yaw_deg": yaw_deg,
 		"wall": wall,
 		"whole": whole_root,
 		"whole_path": String(row.get("whole", "")),
@@ -316,6 +524,7 @@ static func break_open(
 	var sink := float(state.get("sink", DEFAULT_SINK))
 	var repeat_x := maxi(1, int(state.get("repeat_x", 1)))
 	var mode := String(state.get("break_mode", "swap"))
+	var yaw_deg := float(state.get("yaw_deg", 0.0))
 
 	if mode == "swing":
 		var whole_path := String(state.get("whole_path", ""))
@@ -323,7 +532,7 @@ static func break_open(
 			var hinge := Node3D.new()
 			hinge.name = "FrontSwungDoor"
 			hinge.position = Vector3(-sz.x * 0.5, -sink, 0.0)
-			var door := _place_natural(whole_path, repeat_x)
+			var door := _place_natural(whole_path, repeat_x, yaw_deg)
 			door.position = Vector3(sz.x * 0.5, 0.0, 0.0)
 			hinge.add_child(door)
 			site.add_child(hinge)
@@ -333,7 +542,7 @@ static func break_open(
 	else:
 		var broken_path := String(state.get("broken_path", ""))
 		if broken_path != "" and ResourceLoader.exists(broken_path):
-			var broken := _place_natural(broken_path, repeat_x)
+			var broken := _place_natural(broken_path, repeat_x, yaw_deg)
 			broken.name = "FrontBroken"
 			broken.position = Vector3(0.0, -sink, 0.0)
 			site.add_child(broken)
@@ -390,6 +599,221 @@ static func break_open(
 			sfx_parent.add_child(p)
 			p.play()
 			p.finished.connect(p.queue_free)
+
+
+static func _apply_lod(node: Node, vis_begin: float, vis_end: float) -> void:
+	for mi in node.find_children("*", "GeometryInstance3D", true, false):
+		var gi := mi as GeometryInstance3D
+		if gi == null:
+			continue
+		gi.visibility_range_begin = vis_begin
+		gi.visibility_range_begin_margin = HOUSING_LOD_MARGIN_M if vis_begin > 0.0 else 0.0
+		gi.visibility_range_end = vis_end
+		gi.visibility_range_end_margin = HOUSING_LOD_MARGIN_M if vis_end > 0.0 else 0.0
+
+
+static func _build_housing_solid_body(root: Node3D, h: Dictionary, yaw_rad: float) -> PackedVector3Array:
+	var tris := PackedVector3Array()
+	var solid_path := String(h.get("solid_path", ""))
+	if solid_path == "" or not ResourceLoader.exists(solid_path):
+		return tris
+	var inst := _make_instance(solid_path)
+	if inst == null:
+		return tris
+	inst.rotation.y = yaw_rad
+	var body := StaticBody3D.new()
+	body.name = String(h.get("solid", "HousingSolid"))
+	var basis := Basis(Vector3.UP, yaw_rad)
+	var found := false
+	for node in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var xf := Transform3D(basis, Vector3.ZERO) * _rel_xf(inst, mi)
+		var shape := mi.mesh.create_trimesh_shape()
+		if shape == null:
+			continue
+		var faces := shape.get_faces()
+		for v in faces:
+			tris.append(xf * v)
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		cs.transform = xf
+		body.add_child(cs)
+		found = true
+	inst.free()
+	if found:
+		root.add_child(body)
+	else:
+		body.free()
+	return tris
+
+
+# Standalone scenery placement (e.g. w2_adit portal behind the Pit's start cliff) using
+# the exact same LODs, WorldSurface dressing, and <id>_solid collision as housed secrets.
+static func place_housing_prop(parent: Node3D, housing_id: String, at: Vector3, face_yaw_deg: float) -> Node3D:
+	if not HOUSINGS.has(housing_id):
+		return null
+	var holder := Node3D.new()
+	holder.name = "HousingProp_" + housing_id
+	holder.position = at
+	holder.rotation.y = deg_to_rad(face_yaw_deg)
+	parent.add_child(holder)
+	_build_housing(holder, housing_id, Callable())
+	return holder
+
+
+static func _dress_rock(root: Node) -> void:
+	ParkTerrain.dress_secret(root)
+
+
+static func _build_housing(site: Node3D, housing_id: String, make_wall: Callable) -> Dictionary:
+	var h: Dictionary = HOUSINGS[housing_id]
+	var outer: Vector3 = h["outer"]
+	var opening: Vector2 = h["opening"]
+	var rsz: Vector3 = h["room_size"]
+	var yaw_rad := deg_to_rad(float(h.get("yaw_deg", 0.0)))
+	var root := Node3D.new()
+	root.name = "SecretHousing_" + housing_id
+	site.add_child(root)
+	var solids: Array[AABB] = []
+	var solid_tris := PackedVector3Array()
+
+	var model_path := String(h.get("model", ""))
+	if model_path != "" and ResourceLoader.exists(model_path):
+		var inst := _make_instance(model_path)
+		if inst != null:
+			inst.name = "HousingModel"
+			inst.rotation.y = yaw_rad
+			_dress_rock(inst)
+			var mid_path := String(h.get("mid", ""))
+			var far_path := String(h.get("far", ""))
+			var has_mid := mid_path != "" and ResourceLoader.exists(mid_path)
+			var has_far := far_path != "" and ResourceLoader.exists(far_path)
+			if has_mid or has_far:
+				_apply_lod(inst, 0.0, HOUSING_LOD_MID_M if has_mid else HOUSING_LOD_FAR_M)
+			root.add_child(inst)
+			if has_mid:
+				var mid := _make_instance(mid_path)
+				if mid != null:
+					mid.name = "HousingModelMid"
+					mid.rotation.y = yaw_rad
+					_dress_rock(mid)
+					_apply_lod(mid, HOUSING_LOD_MID_M, HOUSING_LOD_FAR_M if has_far else 0.0)
+					root.add_child(mid)
+			if has_far:
+				var far := _make_instance(far_path)
+				if far != null:
+					far.name = "HousingModelFar"
+					far.rotation.y = yaw_rad
+					_dress_rock(far)
+					_apply_lod(far, HOUSING_LOD_FAR_M, 0.0)
+					root.add_child(far)
+		solid_tris = _build_housing_solid_body(root, h, yaw_rad)
+		return {"root": root, "solids": solids, "solid_tris": solid_tris}
+
+	# Fallback stand-in (ArrayMesh, zero BoxMesh) only if a housing GLB is missing.
+	var style: Dictionary = RECESS_STYLES.get(String(h.get("recess", "world_one")), RECESS_STYLES["world_one"])
+	var mat := _recess_material(style, 1.0)
+	var dark_mat := _recess_material(style, 0.55)
+	var hw := outer.x * 0.5
+	var ohw := opening.x * 0.5
+	var side_w := maxf(hw - ohw, 0.8)
+	var cheek_d := maxf(outer.z - rsz.z, 2.0)
+	var parts := [
+		["HousingLeft", Vector3(side_w, outer.y, outer.z), Vector3(-(ohw + side_w * 0.5), outer.y * 0.5, -outer.z * 0.5), mat, true],
+		["HousingRight", Vector3(side_w, outer.y, outer.z), Vector3(ohw + side_w * 0.5, outer.y * 0.5, -outer.z * 0.5), mat, true],
+		["HousingLintel", Vector3(opening.x, maxf(outer.y - opening.y, 0.8), cheek_d), Vector3(0.0, opening.y + maxf(outer.y - opening.y, 0.8) * 0.5, -cheek_d * 0.5), mat, true],
+		["HousingRoof", Vector3(opening.x, maxf(outer.y - rsz.y, 0.8), rsz.z), Vector3(0.0, rsz.y + maxf(outer.y - rsz.y, 0.8) * 0.5, -cheek_d - rsz.z * 0.5), dark_mat, true],
+		["HousingBack", Vector3(outer.x, outer.y, maxf(outer.z - rsz.z, 1.0)), Vector3(0.0, outer.y * 0.5, -rsz.z - maxf(outer.z - rsz.z, 1.0) * 0.5), dark_mat, true],
+		["HousingFloor", Vector3(rsz.x + 1.0, 0.35, rsz.z + 1.0), Vector3(0.0, -0.175, -rsz.z * 0.5), dark_mat, false],
+	]
+	for p: Array in parts:
+		var pname := String(p[0])
+		var psz: Vector3 = p[1]
+		var pat: Vector3 = p[2]
+		_recess_slab(root, pname, psz, pat, p[3])
+		if bool(p[4]) and make_wall.is_valid():
+			var col: Node3D = make_wall.call(root, psz, pat)
+			col.name = pname + "_solid"
+			solids.append(AABB(pat - psz * 0.5, psz))
+	return {"root": root, "solids": solids, "solid_tris": solid_tris}
+
+
+static func _tri_intersects_aabb(a: Vector3, b: Vector3, c: Vector3, box: AABB) -> bool:
+	var tri_box := AABB(a, Vector3.ZERO).expand(b).expand(c)
+	if not tri_box.intersects(box):
+		return false
+	if box.has_point(a) or box.has_point(b) or box.has_point(c):
+		return true
+	if box.intersects_segment(a, b) != null or box.intersects_segment(b, c) != null or box.intersects_segment(c, a) != null:
+		return true
+	# Check box diagonals against the triangle in case the triangle spans straight across the box.
+	var p0 := box.position
+	var p1 := box.end
+	var diags := [
+		[p0, p1],
+		[Vector3(p1.x, p0.y, p0.z), Vector3(p0.x, p1.y, p1.z)],
+		[Vector3(p0.x, p1.y, p0.z), Vector3(p1.x, p0.y, p1.z)],
+		[Vector3(p0.x, p0.y, p1.z), Vector3(p1.x, p1.y, p0.z)],
+	]
+	for d: Array in diags:
+		if Geometry3D.segment_intersects_triangle(d[0], d[1], a, b, c) != null:
+			return true
+	return false
+
+
+static func _box_hits_housing_solid(housing_state: Dictionary, box: AABB) -> bool:
+	for sb: AABB in housing_state.get("housing_solids", []):
+		if box.intersects(sb):
+			return true
+	var tris: PackedVector3Array = housing_state.get("housing_solid_tris", PackedVector3Array())
+	var i := 0
+	while i + 2 < tris.size():
+		if _tri_intersects_aabb(tris[i], tris[i + 1], tris[i + 2], box):
+			return true
+		i += 3
+	return false
+
+
+# Check that the 25 m corridor directly in front of the opening has no housing solid blocking it.
+static func opening_clear(housing_state: Dictionary, clear_m := HOUSING_OPEN_CLEAR_M) -> bool:
+	var h_id := String(housing_state.get("housing", ""))
+	if not HOUSINGS.has(h_id):
+		return true
+	var opening: Vector2 = HOUSINGS[h_id]["opening"]
+	var corridor := AABB(Vector3(-opening.x * 0.45, 0.5, 0.6), Vector3(opening.x * 0.9, maxf(opening.y - 1.0, 1.0), clear_m))
+	return not _box_hits_housing_solid(housing_state, corridor)
+
+
+# Check that a ball of diameter ball_d can roll straight through the opening to reward_at and back out.
+static func reward_passable(housing_state: Dictionary, ball_d := 2.2) -> bool:
+	var h_id := String(housing_state.get("housing", ""))
+	if not HOUSINGS.has(h_id):
+		return true
+	var h: Dictionary = HOUSINGS[h_id]
+	var opening: Vector2 = h["opening"]
+	var rsz: Vector3 = h["room_size"]
+	var rew: Vector3 = h["reward_at"]
+	if opening.x < ball_d + 2.0 or opening.y < ball_d + 1.5:
+		return false
+	if rsz.x < 8.0 or rsz.z < 7.0:
+		return false
+	var path_box := AABB(Vector3(-ball_d * 0.5, 0.25, rew.z - ball_d * 0.5), Vector3(ball_d, ball_d, absf(rew.z) + ball_d))
+	return not _box_hits_housing_solid(housing_state, path_box)
+
+
+# Check that a line point (in world XZ) does not enter a housing's outer solid footprint.
+static func solid_clear_of_point(site_pos: Vector3, site_basis: Basis, housing_id: String, world_pt: Vector2, pad := 0.0) -> bool:
+	if not HOUSINGS.has(housing_id):
+		return true
+	var h: Dictionary = HOUSINGS[housing_id]
+	var smin: Vector3 = h.get("solid_min", Vector3(-10.0, -2.5, -14.0))
+	var smax: Vector3 = h.get("solid_max", Vector3(10.0, 11.0, 0.0))
+	var local: Vector3 = site_basis.inverse() * (Vector3(world_pt.x, site_pos.y, world_pt.y) - site_pos)
+	var inside_x := local.x > smin.x - pad and local.x < smax.x + pad
+	var inside_z := local.z > smin.z - pad and local.z < smax.z + pad
+	return not (inside_x and inside_z)
 
 
 static func _build_recess(site: Node3D, sz: Vector3, sink: float, back_pos: Vector3, style_id: String) -> void:
@@ -534,24 +958,42 @@ static func _attach_clue(wall: Node3D, sz: Vector3, kind: String) -> void:
 			wall.add_child(jamb)
 		"water_seep":
 			var wmat := StandardMaterial3D.new()
-			wmat.albedo_color = Color(0.24, 0.54, 0.68, 0.88)
-			wmat.roughness = 0.12
-			wmat.metallic = 0.15
+			wmat.albedo_color = Color(0.09, 0.16, 0.21, 0.62)
+			wmat.roughness = 0.14
+			wmat.metallic = 0.18
 			wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			var h := minf(sz.y * 0.72, 5.0)
-			for x_off in [-sz.x * 0.24, 0.0, sz.x * 0.22]:
+			var damp := StandardMaterial3D.new()
+			damp.albedo_color = Color(0.06, 0.09, 0.11, 0.34)
+			damp.roughness = 0.32
+			damp.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			var streaks := [
+				[-sz.x * 0.26, minf(sz.y * 0.56, 3.8), 0.18],
+				[-sz.x * 0.04, minf(sz.y * 0.72, 4.9), 0.24],
+				[sz.x * 0.20, minf(sz.y * 0.44, 3.1), 0.15],
+			]
+			for st_row: Array in streaks:
+				var x_off := float(st_row[0])
+				var sh := float(st_row[1])
+				var sw := float(st_row[2])
+				var stain := MeshInstance3D.new()
+				stain.name = "FrontWaterStain"
+				stain.mesh = _box_array_mesh(Vector3(sw * 2.6, sh * 1.08, 0.05))
+				stain.material_override = damp
+				stain.position = Vector3(x_off, -sz.y * 0.5 + sh * 0.54, sz.z * 0.5 + 0.06)
+				stain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				wall.add_child(stain)
 				var stream := MeshInstance3D.new()
 				stream.name = "FrontWaterSeep"
-				stream.mesh = _box_array_mesh(Vector3(0.32, h, 0.08))
+				stream.mesh = _box_array_mesh(Vector3(sw, sh, 0.06))
 				stream.material_override = wmat
-				stream.position = Vector3(x_off, -sz.y * 0.5 + h * 0.5, sz.z * 0.5 + 0.09)
+				stream.position = Vector3(x_off, -sz.y * 0.5 + sh * 0.5, sz.z * 0.5 + 0.08)
 				stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				wall.add_child(stream)
 			var pool := MeshInstance3D.new()
 			pool.name = "FrontSeepPool"
-			pool.mesh = _box_array_mesh(Vector3(sz.x * 0.78, 0.08, 2.2))
+			pool.mesh = _box_array_mesh(Vector3(sz.x * 0.72, 0.05, 1.8))
 			pool.material_override = wmat
-			pool.position = Vector3(0.0, -sz.y * 0.5 + 0.06, sz.z * 0.5 + 1.1)
+			pool.position = Vector3(0.0, -sz.y * 0.5 + 0.03, sz.z * 0.5 + 0.9)
 			pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			wall.add_child(pool)
 
@@ -572,7 +1014,7 @@ static func local_aabb(root_node: Node3D) -> AABB:
 
 
 # Place a model at natural scale (1, 1, 1), seated with bottom at y=0 and centered in X/Z.
-static func _place_natural(path: String, repeat_x: int) -> Node3D:
+static func _place_natural(path: String, repeat_x: int, yaw_deg := 0.0) -> Node3D:
 	var holder := Node3D.new()
 	var count := maxi(1, repeat_x)
 	var sample := _make_instance(path)
@@ -584,12 +1026,16 @@ static func _place_natural(path: String, repeat_x: int) -> Node3D:
 	var center_x := aabb.position.x + aabb.size.x * 0.5
 	var center_z := aabb.position.z + aabb.size.z * 0.5
 	var min_y := aabb.position.y
+	var yaw_rad := deg_to_rad(yaw_deg)
 	for i in count:
 		var inst := sample if i == 0 else _make_instance(path)
 		if inst == null:
 			continue
 		inst.position = Vector3(-total_w * 0.5 + (float(i) + 0.5) * cell_w - center_x, -min_y, -center_z)
-		holder.add_child(inst)
+		var wrap := Node3D.new()
+		wrap.rotation.y = yaw_rad
+		wrap.add_child(inst)
+		holder.add_child(wrap)
 	return holder
 
 

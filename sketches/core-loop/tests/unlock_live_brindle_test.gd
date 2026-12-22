@@ -10,16 +10,16 @@ const T := preload("res://tests/support/t.gd")
 # stages are walked the way alpha_flow_run_test walks them (each Warden slammed through the
 # real spawner, a gate rolled through, the launch landing on the next stage, then the
 # arena), and Brindle falls by the real damage path: guns stagger the hull through
-# combat.strike, a smash in the opening takes a chunk, boss.gd's own jump_to_phase(4) dev
-# hook starts the eject, the scooter lands on its own flight, and a ram on it through
-# combat.strike is the catch (boss.gd _on_enemy_struck -> _defeat). The test never emits a
+# combat.strike, a smash in the opening scratches armour, boss.gd's own jump_to_phase(4) dev
+# hook starts the eject, the scooter lands on its own flight, and the ball meeting it at
+# speed is the catch (player_ball touch_body -> boss.gd _on_enemy_struck -> _defeat). The test never emits a
 # bus signal. The bus is recorded during the kill: enemy_killed("brindle") must come before
 # boss_defeated, both in world one. Victory leads to world two, where the run ends by death
 # (a death ends the run: there is no free retry), the summary shows, and Space returns to class select with
 # Tarn's card open and its key starting a Tarn run. The profile is reloaded from disk at the
 # end.
 #
-# Evidence limit: strikes are combat.strike() calls, not flown ball contacts; phases 2 and 3
+# Evidence limit: hull strikes are combat.strike() calls and the catch is a staged touch, not flown; phases 2 and 3
 # are skipped by jump_to_phase, so the 75 s set-piece pacing is not exercised here
 # (boss_flow_test owns it).
 
@@ -163,7 +163,7 @@ func _fight_brindle() -> void:
 	game.player.smash_landing = hull
 	combat.strike(hull, "ram", 150.0)
 	game.player.smash_landing = null
-	_t.check("guns stagger the hull and a smash takes a chunk", boss.chunks_left() == chunks_before - 1,
+	_t.check("a smash in the opening cannot skip a load", boss.chunk_cracked() and boss.chunks_left() == chunks_before,
 		"%d shots, chunks %d -> %d" % [shots, chunks_before, boss.chunks_left()])
 	boss.jump_to_phase(4)
 	var frames := 0
@@ -175,9 +175,9 @@ func _fight_brindle() -> void:
 		return
 	_t.eq("no Brindle event before the catch", _bus, [])
 	var scooter = boss.scooter
-	game.player.reset_to(scooter.global_position)
+	game.player.reset_to(scooter.global_position, Vector3.FORWARD * 50.0)
 	game.player.body().global_position = scooter.global_position
-	combat.strike(scooter, "ram", 50.0)
+	game.player.touch_body(scooter, Vector3.BACK)
 	_t.eq("the catch defeats Brindle", boss.state_name(), "defeated")
 	_t.eq("bus order: enemy_killed(brindle) then boss_defeated, both in world 1", _bus, [["enemy_killed:brindle", 1], ["boss_defeated", 1]])
 	_t.check("profile records the Brindle row at the kill", game.ctx.profile.earned(ROW) and game.ctx.profile.has_pilot(TARN), ROW)

@@ -12,6 +12,7 @@ const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 
 const TEXT_WIDTH := 330.0
@@ -21,6 +22,7 @@ const TAIL := 28.0
 const RADIUS := 18.0
 const TOOTH := 16.0
 const MAX_EXASPERATION := 5
+const SLOT := "moss"
 const HOLD_BASE := 1.6
 const HOLD_PER_WORD := 0.3
 const FADE := 0.25
@@ -132,6 +134,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	_game = get_parent().game
+	add_to_group(ScreenCards.GROUP)
 	_install_exchange_input.call_deferred()
 	_game.events.run_started.connect(_on_run_started)
 	_game.events.stage_entered.connect(_on_stage_entered)
@@ -273,15 +276,62 @@ func _queue_intro(zone: String, warden: bool) -> void:
 	if not chosen.is_empty():
 		var entry := chosen.duplicate()
 		entry["intro_key"] = key
+		# A name card is introducing them, so the line is only spoken.
+		var presentation = _game.get("presentation")
+		entry["carded"] = presentation != null and presentation.introducing(warden)
 		_intro_queue.append(entry)
 	_flush_intro()
 
 
-func _waits() -> bool:
+# A danger call does not wait for a thrown or just-hit ball to settle.
+func _waits(urgent := false) -> bool:
 	if get_tree().paused or _close_up():
+		return true
+	var busy = _busy()
+	# A line starts over a message or a note, never over a find's card already up: it waits.
+	if busy != null and _game.flow.in_play() and not busy.open_to(SLOT, busy.Rank.BOSS if urgent else busy.Rank.FIND):
 		return true
 	var opening = _game.get("opening")
 	return opening != null and opening.waits("moss")
+
+
+func card_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if is_visible_in_tree():
+		out.append(get_global_rect())
+	return out
+
+
+func _busy():
+	return _game.ctx.get("screen_busy") if _game.ctx != null else null
+
+
+# While it is up in a run the bubble is the screen's one card (screen_busy.gd).
+func _holds_card() -> bool:
+	var busy = _busy()
+	if busy == null:
+		return true
+	if not visible or not _game.flow.in_play():
+		busy.done(SLOT)
+		return true
+	if not busy.lost.is_connected(_on_card_lost):
+		busy.lost.connect(_on_card_lost)
+	return busy.claim(SLOT, busy.Rank.BOSS if _call_up() and _is_urgent_call(_on_air) else busy.Rank.LINE)
+
+
+# Something that matters more came up: the line is dropped, not stacked.
+func _drop_line() -> void:
+	if not _exchange.is_empty():
+		_end_exchange()
+	elif _intro_showing:
+		_end_intro()
+	else:
+		hush()
+
+
+func _on_card_lost(key: String) -> void:
+	if key == SLOT and visible:
+		_drop_line()
 
 
 func _close_up() -> bool:
@@ -290,7 +340,14 @@ func _close_up() -> bool:
 
 
 func _flush_intro() -> void:
-	if _intro_queue.is_empty() or not _exchange.is_empty() or _hello_due > 0 or _waits():
+	if _intro_queue.is_empty() or get_tree().paused:
+		return
+	if _intro_queue[0].get("carded", false):
+		var carded: Dictionary = _intro_queue.pop_front()
+		_intros_played[String(carded["intro_key"])] = true
+		_voice(LoreRows.world_voice_of(carded), LoreRows.spoken(carded))
+		return
+	if not _exchange.is_empty() or _hello_due > 0 or _waits():
 		return
 	if _yields(_intro_queue[0]) and _reading():
 		return
@@ -590,7 +647,7 @@ func _end_call() -> void:
 
 
 func _call_may_speak(urgent := false) -> bool:
-	if not _game.flow.in_play() or _waits() or _reading():
+	if not _game.flow.in_play() or _waits(urgent) or _reading():
 		return false
 	if not urgent and _in_combat():
 		return false
@@ -739,6 +796,10 @@ func hush(spoken := false) -> void:
 func _say(line: String, fact: String, mood_now: String, level: float, grumbles: bool, hand: String, who := "", voice_s := 0.0) -> void:
 	position = Vector2(EDGE_PAD_X, get_viewport().get_visible_rect().size.y * 0.30)
 	var words := _seat_caller(who, line, voice_s)
+	# A box without words is never drawn.
+	if words.strip_edges() == "":
+		_clear_line()
+		return
 	text = line
 	kind = fact
 	mood = mood_now
@@ -778,6 +839,9 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 			_pop = 1.0 if still else (0.9 if grumbles else 0.96)
 			_tween.tween_property(self, "_pop", 1.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			_tween.tween_property(self, "shown_exasperation", exasperation, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	# It is on screen now, so it takes the card now: a ball leaving the ground before the next frame
+	# must not count it as something new and drop it.
+	_holds_card()
 
 
 func _seat_caller(who: String, line: String, voice_s: float) -> String:
@@ -840,6 +904,9 @@ func _process(delta: float) -> void:
 		_begin_exchange(_hello_due, _hello_retry)
 	if not _intro_queue.is_empty() and not visible:
 		_flush_intro()
+	if not _holds_card():
+		_drop_line()
+		return
 	if not visible:
 		return
 	_clock += delta

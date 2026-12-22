@@ -121,8 +121,8 @@ func _rows() -> void:
 	for id in Rows.ROWS:
 		_t.check("01 %s full form within %s s" % [id, Rows.MAX_SECONDS], Rows.length(id, false) > 0.0 and Rows.length(id, false) <= Rows.MAX_SECONDS,
 			"%.2f s" % Rows.length(id, false))
-		_t.check("02 %s short form within %s s" % [id, Rows.MAX_SHORT_SECONDS], Rows.length(id, true) > 0.0 and Rows.length(id, true) <= Rows.MAX_SHORT_SECONDS,
-			"%.2f s" % Rows.length(id, true))
+		_t.check("02 %s short form holds %s s at most" % [id, Rows.MAX_SHORT_SECONDS], Rows.short_hold(id) > 0.0 and Rows.short_hold(id) <= Rows.MAX_SHORT_SECONDS and Rows.length(id, true) <= Rows.MAX_SECONDS,
+			"%.2f of %.2f s" % [Rows.short_hold(id), Rows.length(id, true)])
 		var bad: Array = []
 		for form in ["full", "short"]:
 			for piece in Rows.pieces(id, form == "short"):
@@ -175,12 +175,12 @@ func _named_once() -> void:
 
 
 func _seeds() -> void:
-	_t.eq("20 the same seed gives the same words", Rows.resolve("spillway_clear", false, 7), Rows.resolve("spillway_clear", false, 7))
+	_t.eq("20 the same seed gives the same words", Rows.resolve("rivet_freed", false, 7), Rows.resolve("rivet_freed", false, 7))
 	var seen := {}
 	for s in 16:
-		seen[Rows.resolve("spillway_clear", false, s)[2].text] = true
-	_t.check("21 sixteen seeds show more than one crew-log line", seen.size() > 1, "%d distinct" % seen.size())
-	var piece: Dictionary = Rows.resolve("rivet_freed", false, 3)[1]
+		seen[Rows.resolve("rivet_freed", false, s)[0].texts[1]] = true
+	_t.check("21 sixteen seeds show more than one panel line", seen.size() > 1, "%d distinct" % seen.size())
+	var piece: Dictionary = Rows.resolve("rivet_freed", false, 3)[0]
 	_t.check("22 every panel resolves to a line", piece.texts.size() == 3 and piece.texts.all(func(x): return x is String and x != ""), str(piece.texts))
 
 
@@ -220,6 +220,12 @@ func _caption_arrow(player, size: Vector2) -> void:
 func _live(player) -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
+	# A run opens with the ball falling in, and nothing new comes up in flight: these checks are about
+	# the card, so the ball is held at rest.
+	_game.player.set_frozen(true)
+	_game.player.set_physics_process(false)
+	_game.player.state.grounded = true
+	_game.player.state.velocity = Vector3.ZERO
 	await _frames(3)
 	_t.check("40 a fresh run's stage 1 entry plays cold_open", player.playing and player.id == "cold_open", "%s %s" % [player.playing, player.id])
 	_t.check("41 first play is the full form", not player.short, "short %s" % player.short)
@@ -230,6 +236,10 @@ func _live(player) -> void:
 	var gate = _game.ctx.screen_busy
 	_t.check("a hidden crew line leaves discovery chimes free", not gate.opening_line.call())
 	lessons.step(lessons.DRIVE_LEAD + 0.05)
+	await _frames(2)
+	_t.check("the crew line waits behind the stage card", gate.showing() == "hud:launch" and not player.live_nodes()[0].is_visible_in_tree(),
+		"holder '%s'" % gate.showing())
+	_game.hud.launch_card.hide()
 	await _frames(2)
 	player.advance(1.6)
 	await _frames(1)
