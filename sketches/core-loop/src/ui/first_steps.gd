@@ -149,7 +149,8 @@ func _teach_slam(player) -> void:
 		_add("slam", game.flow.warden.global_position + CORE_LIFT, Vector2.ZERO, "centre", parts)
 		return
 	var ball: Vector3 = player.shown_position()
-	if _slam_spots().any(func(spot): return ball.distance_to(spot) <= SKIP_LESSON_REACH):
+	var hub: Vector3 = game.flow.warden.global_position if is_instance_valid(game.flow.warden) else ball
+	if _slam_spots().any(func(spot): return ball.distance_to(spot) <= SKIP_LESSON_REACH and hub.distance_to(ball) > hub.distance_to(spot)):
 		_add("slam", ball, BALL_OFFSET, "end", parts)
 
 
