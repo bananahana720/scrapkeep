@@ -510,6 +510,7 @@ func _begin_run(chosen: Resource) -> void:
 	ctx.run.route_seed = int(ctx.tuning.base("route_seed")) if ctx.tuning != null else 0
 	var previous := -1 if ctx.run.run_id.is_empty() else posmod(ParkDefs.rotation_seed(ctx.run), 2)
 	ctx.run.begin(chosen)
+	ctx.lamps.begin()
 	if ctx.stages == ParkDefs and not _is_bot():
 		ParkDefs.rotate_opening(ctx.run, previous)
 	shift_variants.call("attach_run", ctx.run, ctx.profile, variant_debuts, _is_bot())
@@ -589,6 +590,7 @@ func resume_run() -> bool:
 	if ctx.run_log != null:
 		ctx.run_log.abandon_open_run()
 	ctx.run.begin(chosen)
+	ctx.lamps.begin(float(doc.get("lamps", ctx.lamps.FULL)))
 	_taken_part = ""
 	ctx.events.run_started.emit(chosen.id)
 	ctx.run.from_entrance_doc(doc)
@@ -626,6 +628,8 @@ func _entrance_doc(launch_velocity = null) -> Dictionary:
 	var doc: Dictionary = ctx.run.to_entrance_doc(tree) if launch_velocity == null else ctx.run.to_cleared_doc(tree, launch_velocity)
 	if ctx.get("codex") != null:
 		doc["codex_run"] = ctx.codex.run_marks()
+	if ctx.lamps.kept() < ctx.lamps.FULL:
+		doc["lamps"] = ctx.lamps.kept()
 	return doc
 
 
@@ -1148,6 +1152,7 @@ func warn_once(key: String, message: String) -> void:
 
 
 func physics_step(delta: float) -> void:
+	ctx.lamps.step(delta)
 	if state == VICTORY:
 		if not run_ends_after(ctx.run.stage):
 			_prewarm_next_stage_events()

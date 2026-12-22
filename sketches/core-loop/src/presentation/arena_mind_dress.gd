@@ -44,7 +44,7 @@ var _env: Environment
 var _values := {}
 var _lamps := []
 var _full := {}
-var _rest_shown := Vector2.INF
+var _rest_shown := Vector3.INF
 var _greybox: Array[Dictionary] = []
 var _module
 var _edge_posts: MultiMeshInstance3D
@@ -128,6 +128,7 @@ static func attach(module):
 			child.visible = false
 	dress._apply_environment(module.ctx.terrain, module.ctx.root)
 	module.gloves.landed.connect(func(at: Vector3): FxLibrary.burst(module.pad, "slam_dust", at))
+	module.below.dust.connect(func(at: Vector3, motes: int): FxLibrary.burst(module.pad, "slam_dust", at, motes, Color.TRANSPARENT, Vector3.ZERO, true))
 	dress._align_boss_ceramic.call_deferred()
 	return dress
 
@@ -498,14 +499,14 @@ func _apply_environment(terrain, root: Node) -> void:
 
 
 # The fight is over: its light goes down to `left` of itself, then comes up from there by `back`, paler, as the sky's own.
-func show_rest(left: float, back: float) -> void:
-	if _env == null or _rest_shown == Vector2(left, back):
+func show_rest(left: float, back: float, notch := 1.0) -> void:
+	if _env == null or _rest_shown == Vector3(left, back, notch):
 		return
-	_rest_shown = Vector2(left, back)
+	_rest_shown = Vector3(left, back, notch)
 	if _full.is_empty():
 		for key in DIMMED:
 			_full[key] = _env.get(key)
-	var share := lerpf(left, 1.0, back)
+	var share := lerpf(left, 1.0, back) * notch
 	var values := _values.duplicate()
 	for key in DIMMED:
 		values[key] = float(_full[key]) * share
