@@ -290,8 +290,8 @@ def _add_rock_scan_cradle(part, lod, rng):
         gltf = os.path.join(QUARRY_MODELS, folder, fname)
         part.import_scan(
             "world_rock_loose", gltf, center=loc, target_size=sz, rot=rot,
-            target_tris=tris_per_rock, rgb_fn=rock_vc, sink_z=-0.28,
-            scale_xyz=(1.0, 1.0, 0.96),
+            target_tris=tris_per_rock, rgb_fn=rock_vc, sink_z=-0.29,
+            scale_xyz=(1.0, 1.0, 2.05),
         )
 
 
