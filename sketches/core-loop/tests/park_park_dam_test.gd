@@ -65,7 +65,7 @@ const DRESSED := {
 	"outfall_spur": "flume_bent_32", "outfall_crown": "flume_bent_32", "west_break": "flume_bent_32",
 	"west_saddle": "flume_bent_32", "pump_yard_shelf": "flume_bent_32", "intake_headworks": "intake_headworks",
 	"toe_apron": "scatter", "powerhouse_roof_ramp": "scatter", "dam_face_quarter": "scatter",
-	"gate_row_apron": "scatter", "east_rim_bench": "scatter", "corkscrew_slot": "slot_canyon_flow",
+	"gate_row_apron": "scatter", "east_rim_bench": "scatter",
 	"slot_fin_east": "dam_slot_fin_east", "slot_fin_far": "dam_slot_fin_far", "corkscrew_step": "dam_corkscrew_step",
 	"eye_fin_west": "dam_eye_fin_west", "eye_fin_east": "dam_eye_fin_east", "the_eye": "dam_the_eye",
 	"eye_mouth": "dam_eye_mouth", "eye_chute_west": "dam_eye_chute_west", "eye_chute_east": "dam_eye_chute_east",

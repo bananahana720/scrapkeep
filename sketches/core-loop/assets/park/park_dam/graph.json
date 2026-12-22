@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "cff996154455b7b0dfe0319c775d1651ef89925d915a39713b52431d0315bb89",
+  "bake_sha256": "c11960fd3d8b88fa6863b1eb2dcaf260ecfb59878a4436915928bf1bbcd79f17",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,7 +9,7 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1126248,
+  "bytes": 1126374,
   "edges": 307742,
   "first_failed": "",
   "flags": {
@@ -22,13 +22,13 @@
   },
   "full_visit_m": 1909,
   "full_visit_ratio": "1.743",
-  "graph_sha256": "fdc71d63eb54904725ee0304440649db57368bf018a796a4d5b06d1146669457",
+  "graph_sha256": "a143613dca13fe042582d3235a9433c5c929d17c76da7cff577f27ccb7ba68f0",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2427,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "baf4a1efa405700629bee71b927e93b444c63b3624d9b79f9165a7130ea0f132",
+  "park_sha256": "ffc3952e2b0fec921c7a30b3fb767c09d82a416b3f45a35db81478ba4db02220",
   "pockets": [
     {
       "clear_ring": [],
@@ -214,12 +214,12 @@
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 1095,
+    "d_landmark": 1096,
     "farther_share": "0.093",
     "ok": true,
     "run": true
   },
-  "spawn_beacon_m": 1095,
+  "spawn_beacon_m": 1096,
   "spawn_beacon_share": "0.451",
   "stage_checked": [
     "beacon_ok",
@@ -237,7 +237,7 @@
   "zones": {
     "anchors": [
       {
-        "cost": 1243.0,
+        "cost": 1243.2,
         "d_landmark": 65.0,
         "name": "pool_pillar",
         "on_route": false,
@@ -253,7 +253,7 @@
         "viable": true
       },
       {
-        "cost": 1045.6,
+        "cost": 1045.7,
         "d_landmark": 24.1,
         "name": "gate_row_apron",
         "on_route": true,
@@ -261,7 +261,7 @@
         "viable": true
       },
       {
-        "cost": 1042.3,
+        "cost": 1042.5,
         "d_landmark": 160.6,
         "name": "east_abutment",
         "on_route": false,
@@ -277,7 +277,7 @@
         "viable": false
       },
       {
-        "cost": 763.8,
+        "cost": 763.9,
         "d_landmark": 336.0,
         "name": "lip_shelf_4",
         "on_route": false,
@@ -302,7 +302,7 @@
       },
       {
         "cost": 42.9,
-        "d_landmark": 1044.8,
+        "d_landmark": 1045.0,
         "name": "intake_headworks",
         "on_route": true,
         "rank": 0,
@@ -310,18 +310,18 @@
       },
       {
         "cost": 0.0,
-        "d_landmark": 1081.0,
+        "d_landmark": 1081.2,
         "name": "intake_deck",
         "on_route": true,
         "rank": 0,
         "viable": true
       }
     ],
-    "count": 114,
+    "count": 115,
     "crossings": {
-      "drop": 79,
+      "drop": 81,
       "ride": 9,
-      "walk": 194
+      "walk": 195
     },
     "hidden": [
       {

@@ -174,6 +174,7 @@ const TROUGH_FIELDS := {
 	"id": "s", "points": "a", "bend_radius_m": "n", "ease_m": "n", "lean_deg": "n", "radius_m": "n", "flat_m": "n", "arc_deg": "n", "mouth_m": "n",
 	"mouth_len_m": "n", "stands_m": "n", "spans": "n", "ground_points": "a", "return_points": "a", "return_width_m": "n",
 }
+const STOPLOG_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "bays": "n", "pond": "a", "level": "n", "run": "a", "wrecks": "a"}
 const FOG_FIELDS := {"density": "n", "color": "s"}
 const ACTIVITY_FIELDS := {"id": "s", "activity": ACTIVITY_KINDS, "site": "s", "at": "v2", "pack": "a", "pay": "o"}
 const ROUTE_FIELDS := {"id": "s", "from": "s", "to": "s", "via": "a"}
@@ -280,6 +281,9 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	var troughs := _rows(out, park, "trough_rows", TROUGH_FIELDS) if park.has("trough_rows") else {}
 	for id in troughs:
 		_trough_row(out, id, troughs[id])
+	var walls := _rows(out, park, "stoplog_rows", STOPLOG_FIELDS) if park.has("stoplog_rows") else {}
+	for id in walls:
+		_stoplog_row(out, id, walls[id], homes)
 	if park.has("approach"):
 		_approach(out, park["approach"], park["play_rect"])
 	if park.has("cable_rows"):
@@ -466,6 +470,19 @@ static func _trough_row(out: Array, id: String, row: Dictionary) -> void:
 			_add(out, id, "points", "%s must be two or more [x, y, z] points" % key)
 	if float(row["spans"]) < 1.0 or float(row["stands_m"]) < float(row["mouth_m"]) + float(row["mouth_len_m"]):
 		_add(out, id, "range", "the spans start after the mouth has closed, and there is at least one")
+
+
+static func _stoplog_row(out: Array, id: String, row: Dictionary, homes: Dictionary) -> void:
+	if float(row["bays"]) < 1.0 or float(row["bays"]) != floorf(float(row["bays"])):
+		_add(out, id, "range", "bays must be a whole number from 1")
+	if not _is_vec(row["pond"], 4) or float(row["pond"][2]) <= 0.0 or float(row["pond"][3]) <= 0.0:
+		_add(out, id, "points", "pond must be [x, z, width, length]")
+	var line: Array = row["run"]
+	if line.size() < 2 or not line.all(func(p): return _is_vec(p, 3) and float(p[2]) > 0.0):
+		_add(out, id, "points", "run must be two or more [x, z, half width] points")
+	for home in row["wrecks"]:
+		if not homes.has(home):
+			_add(out, id, "reference", "wrecks %s is no home row" % str(home))
 
 
 static func _approach(out: Array, approach, play_rect: Array) -> void:

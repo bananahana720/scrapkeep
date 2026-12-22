@@ -33,6 +33,7 @@ const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
+const Stoplogs := preload("res://src/world/stoplogs.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const WARDEN_FIGHT := "warden"
@@ -88,6 +89,7 @@ var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
 var _neutral_works_cache := {}
+var _stoplogs: Array[Node3D] = []
 var baited_kills := 0
 var baited_kill_log: Array[Dictionary] = []
 var on_baited_kill := Callable()
@@ -331,6 +333,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_add_contraptions(stage)
 	var m = terrain.map()
 	_host_destructibles(m)
+	_host_stoplogs(m)
 	if "swaps" in m:
 		for id in m.swaps:
 			m.apply_swap(id, false)
@@ -394,6 +397,7 @@ func _on_stage_content_cleared(_reason: String) -> void:
 	cinder_heat.unbind_field()
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
+	_release_stoplogs()
 	_release_destructibles()
 	_release_neutral_works()
 	_home_alive.clear()
@@ -450,6 +454,26 @@ func _ensure_destructibles(map):
 	ctx.destructibles = pieces
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
 	return pieces
+
+
+func _host_stoplogs(map) -> void:
+	_release_stoplogs()
+	if not "park" in map:
+		return
+	for row in Stoplogs.rows_in(map.park):
+		_ensure_destructibles(map)
+		var wall := Stoplogs.new()
+		add_child(wall)
+		wall.setup(ctx, row, ParkTerrain.draw_regions)
+		_stoplogs.append(wall)
+
+
+func _release_stoplogs() -> void:
+	for wall in _stoplogs:
+		if is_instance_valid(wall):
+			remove_child(wall)
+			wall.queue_free()
+	_stoplogs.clear()
 
 
 func _host_camp_bodies() -> void:
