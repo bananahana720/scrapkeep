@@ -419,7 +419,7 @@ func hold_back(row_id: String) -> bool:
 	for state in _park_states:
 		if state.row.id == row_id and not state.weather:
 			if state.phase == ANNOUNCED:
-				state.due_s = maxf(state.due_s, stage_time + maxf(float(state.row.telegraph.lead_s), ParkSchema._lead_floor(state.row)))
+				state.due_s = maxf(state.due_s, stage_time + ParkSchema.full_warning(state.row))
 				return true
 			return int(state.pending) > 0
 	return false
@@ -584,7 +584,7 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 		if pick < 0.0:
 			selected = candidate[0]
 			break
-	var lead := float(selected.row.lead_s) if selected.weather else maxf(float(selected.row.telegraph.lead_s), ParkSchema._lead_floor(selected.row))
+	var lead := float(selected.row.lead_s) if selected.weather else ParkSchema.full_warning(selected.row)
 	if selected.row.trigger.on == "clock_tier" and _park_gap_s != Vector2i.ZERO:
 		_park_opening = ""
 		_park_next_s = ceil(stage_time - 0.5 - PARK_CLOCK_SLACK_S) + 0.5 + _park_delay(selected.row.id, _park_gap_s)

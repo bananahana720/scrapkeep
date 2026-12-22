@@ -991,6 +991,11 @@ static func _event_row(out: Array, id: String, row: Dictionary, rows: Dictionary
 		_add(out, id, "guardrail", "%s at %s, a %s row" % [kind, site["id"], site["society"]])
 
 
+# How long a row is announced before it begins: its own time, never under the floor for its kind.
+static func full_warning(row: Dictionary) -> float:
+	return maxf(float(row["telegraph"]["lead_s"]), _lead_floor(row))
+
+
 static func _lead_floor(row: Dictionary) -> float:
 	if ARRIVAL_FAMILIES.has(row["family"]):
 		return LEAD_ARRIVAL_S

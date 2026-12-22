@@ -198,7 +198,6 @@
     "sketches/core-loop/src/world/camp_sandbox.gd": 1,
     "sketches/core-loop/src/world/contraptions.gd": 4,
     "sketches/core-loop/src/world/director.gd": 1,
-    "sketches/core-loop/src/world/event_director.gd": 1,
     "sketches/core-loop/src/world/events/natural.gd": 7,
     "sketches/core-loop/src/world/park/park_map.gd": 2,
     "sketches/core-loop/src/world/park/sockets.gd": 1,
