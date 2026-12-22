@@ -80,7 +80,7 @@ func _line_state(state: String, target, _at: Vector3, _cause: String, w) -> void
 
 func step(w, dt: float) -> void:
 	var ctx = w.fleet.ctx
-	if _view != null and is_instance_valid(_view):
+	if is_instance_valid(_view):
 		_view.pose(w, self)
 	if not ctx.flow.engaged() or w.hp <= 0.0:
 		return
@@ -188,19 +188,13 @@ func on_stagger(w, opened: bool) -> void:
 
 func on_chunk_lost(w, left: int) -> void:
 	_cue(w, "win" if left == 0 else "chunk")
-	var world = w.fleet.ctx.root.get_node_or_null("World")
-	var dropped := false
-	if world != null and world.activities != null:
-		for site in world.activities.sites:
-			if is_instance_valid(site.course) and site.course.has_method("drop_next_span"):
-				site.course.drop_next_span()
-				dropped = true
-				break
+	var activities = w.fleet.ctx.root.world.activities
+	var dropped: bool = activities.drop_next_span()
 	if _view != null:
 		_view.break_span(swing.phase, dropped, w.world_root)
 	if left > 0:
 		swing.advance()
-		pressure.change(swing.phase)
+		pressure.change(activities.pump_loop(pressure.origin) if swing.phase == 3 else null)
 
 
 func on_exit(w) -> void:

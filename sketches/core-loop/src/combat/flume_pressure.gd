@@ -1,10 +1,8 @@
 extends RefCounted
 
-const SurgeRun := preload("res://src/world/surge_run.gd")
 const WARN := 1.05
 const LENGTH := 18.0
 const WIDTH := 12.0
-const LOOP := 26.0
 const WALL := 30.0
 
 enum Wash { CLEAR, LOW, HIGH }
@@ -14,27 +12,17 @@ var jet := Vector3.ZERO
 var heading := Vector3.ZERO
 var warning := 0.0
 var spray := 0.0
-var surge: SurgeRun
+var surge
 var _cool := 0.40
 var _count := 0
 var _met := false
 
 
-func change(phase: int) -> void:
+func change(next_surge) -> void:
 	warning = 0.0
 	spray = 0.0
 	_cool = 0.40
-	if phase != 3:
-		return
-	# Continue the mouth around the drum, along the inside of the bank.
-	var centre := Vector2(origin.x, origin.z)
-	var mouth := Vector2(-26, -22).normalized()
-	var route := PackedVector2Array()
-	for i in 49:
-		route.append(centre + mouth.rotated(-TAU * i / 48.0) * LOOP)
-	surge = SurgeRun.new({"route": route, "ring": route[0]}, 24.0)
-	surge.front_start = -32.0
-	surge.begin()
+	surge = next_surge
 
 
 func step_jet(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool) -> bool:
