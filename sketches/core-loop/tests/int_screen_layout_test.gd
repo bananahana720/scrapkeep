@@ -180,7 +180,7 @@ func _check_legend() -> void:
 		for word in KEY_WORDS:
 			if body.begins_with(word + " "):
 				keyed.append(body)
-	var glyphs := ["★", "›", "×", "◆", "≈"].filter(func(g): return legend.contains(g))
+	var glyphs := ["✶", "›", "×", "◆", "≈"].filter(func(g): return legend.contains(g))
 	_report("legend glyphs", keyed.is_empty() and glyphs.size() == 5,
 		"legend shows %s and %d lines that start with a key word %s" % [glyphs, keyed.size(), keyed.slice(0, 2)])
 
