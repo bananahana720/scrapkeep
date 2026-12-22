@@ -1,8 +1,7 @@
 extends SceneTree
 
-# Land under a park's net is sky. Where the park's walls are no models (cliff_skin.gd), the drawn land goes on down below
-# the cloud (park_terrain.gd sink_under); every deck and every height the ball rolls on stays, and so does the drawn land
-# of a park without a net.
+# Land under a park's net is sky: the drawn land goes on down below the cloud (park_terrain.gd sink_under), whatever its
+# walls are made of. Every deck and every height the ball rolls on stays, and so does the drawn land of a park without a net.
 
 const T := preload("res://tests/support/t.gd")
 const Parks := preload("res://src/core/park_defs.gd")
