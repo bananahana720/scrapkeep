@@ -1,0 +1,298 @@
+extends RefCounted
+
+const Swing := preload("res://src/combat/flume_swing.gd")
+const Pressure := preload("res://src/combat/flume_pressure.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
+
+# One volley cracks a chunk. A later volley or a pass through the eye
+# finishes it. Reuse the posture crack so the plate shows the half hit.
+class PumpPosture extends "res://src/combat/boss_posture.gd":
+	var mounted_warden: WeakRef
+	var passing := false
+	var fired_on := -1
+
+	func judge(hit: Dictionary) -> Dictionary:
+		var result := super.judge(hit)
+		result.merge({"gain": 0.0, "shatter": false, "crack": false, "dealt": 0.0, "take": 1}, true)
+		if not staggered or chunks <= 0 or hit.circuit:
+			return result
+		var shot: bool = not result.contact and hit.punch > 0 and fired_on != staggers
+		if passing or (shot and cracked):
+			result.merge({"shatter": true, "part": hit.point, "full": true, "glance": false,
+					"dealt": maxf(0.0, float(hit.hp) - float(hit.max_hp) * (chunks - 1) / 3.0)}, true)
+		elif shot:
+			result.merge({"crack": true, "part": hit.point, "full": true, "glance": false,
+					"dealt": float(hit.max_hp) / 6.0}, true)
+		return result
+
+	func apply(result: Dictionary, frame: int) -> void:
+		if not staggered and not result.get("lift", false):
+			return
+		if result.get("crack", false):
+			fired_on = staggers
+		super.apply(result, frame)
+
+
+var swing := Swing.new()
+var pressure := Pressure.new()
+var clock := 0.0
+var _view
+var _released := false
+var _help_dir := Vector3.ZERO
+var _grace := 0.0
+var _lift_left := 0.0
+var _bank_reach := true
+var _returning := false
+var _trace := OS.has_environment("PUMP_TRACE")
+var _source := ""
+var _after: Array[Dictionary] = []
+
+
+func install(w) -> void:
+	pressure.origin = w.terrain.drop_point(w.home.x, w.home.z, 0.0)
+	w.replace_posture(PumpPosture.new())
+	w.posture_model().chunks = w.chunk_count()
+	w.set_meta("plate_name", "Flume Warden")
+	w.set_meta("warden_hint", "")
+	w.hide_placeholder_body()
+	for child in w.get_children():
+		if child is CollisionShape3D:
+			child.disabled = true
+	w.fit_camera_shell()
+
+
+func bind_pump(view) -> void:
+	_view = view
+
+
+func line_fuse() -> Swing:
+	return swing
+
+
+func grip_point() -> Vector3:
+	var reach := sin(PI * swing.help_left / 2.0)
+	return pressure.origin + Vector3.UP * (6.0 + swing.lift * 4.0 - reach * 2.5) + _help_dir * reach * 7.0
+
+
+func core_point() -> Vector3:
+	return pressure.origin + Vector3.UP * 2.4
+
+
+func mount_offset(w, _time: float) -> Vector3:
+	return (core_point() if w.staggered() else grip_point()) - w.home
+
+
+func _line_state(state: String, target, _at: Vector3, _cause: String, w) -> void:
+	if state == "let_go" and target == w:
+		_released = true
+
+
+func step(w, dt: float) -> void:
+	var ctx = w.fleet.ctx
+	if is_instance_valid(_view):
+		_view.pose(w, self)
+	if not ctx.flow.engaged() or w.hp <= 0.0:
+		return
+	if clock == 0.0:
+		pressure.approach(ctx.player.shown_position(), ctx.player.planar_velocity())
+		ctx.events.line_state_changed.connect(_line_state.bind(w))
+		if _trace:
+			ctx.events.player_hit.connect(_record_hit.bind(w))
+		_log(w, "start")
+	clock += dt
+	_grace = maxf(0.0, _grace - dt)
+	var pilot = ctx.player
+	var ball: Vector3 = pilot.shown_position()
+	var v: Vector3 = pilot.planar_velocity()
+	var rel := ball - pressure.origin
+	var offset := Vector2(rel.x, rel.z)
+	if _trace:
+		if Engine.get_physics_frames() % 30 == 0:
+			_log(w, "roll")
+		while not _after.is_empty() and clock >= _after[0].at:
+			_log(w, _after.pop_front().event)
+	_water(w, dt, ball, v, offset.length())
+	if w.staggered():
+		if ball.distance_to(core_point()) <= 5.0 and v.length() >= 14.0:
+			var posture: PumpPosture = w.posture_model()
+			posture.passing = true
+			w.fleet.combat.strike(w, "ram", v.length() * pilot.heft(), w.family_point())
+			posture.passing = false
+		return
+	var attached := _line_on(w)
+	if swing.phase == 3 and not swing.hooked:
+		_bank_reach = offset.length() >= (Swing.TROUGH if _bank_reach else Swing.TROUGH + 1.0)
+		if attached and not _bank_reach:
+			pilot.cut_line("out_of_reach")
+			attached = false
+	if attached and not swing.hooked:
+		_log(w, "hook")
+	var gap: float = pilot.kit.rope - ball.distance_to(grip_point())
+	var letting_go := _released
+	var beat := swing.step(dt, offset, Vector2(v.x, v.z), attached, gap, _released)
+	_released = false
+	match beat:
+		Swing.Beat.HELPING:
+			_help_dir = Vector3(rel.x, 0, rel.z).normalized()
+			_cue(w, "offer")
+		Swing.Beat.RAM:
+			_cue(w, "ram")
+		Swing.Beat.OPEN:
+			_cue(w, "release" if letting_go else "ram")
+			w.posture_model().stagger_seconds = swing.open_seconds() if letting_go else 3.0
+			w.apply_posture_hit({"gain": 100.0, "lift": true})
+			if not w.staggered():
+				swing.lift = 0.0
+		Swing.Beat.EARLY:
+			_cue(w, "early")
+		Swing.Beat.VENT:
+			pilot.cut_line("vent")
+			_cue(w, "vent")
+			_hurt(w, "vent", rel.normalized() * 9.0 + Vector3.UP * 3.0)
+
+
+func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
+	var pilot = w.fleet.ctx.player
+	var before := pressure.warning
+	if pressure.step_jet(dt, swing.phase, ball, v, swing.hooked):
+		_hurt(w, "jet", pressure.heading * 9.0 + Vector3.UP * 3.0)
+	if before == 0.0 and pressure.warning > 0.0:
+		_cue(w, "jet")
+	var warning: bool = pressure.surge != null and pressure.surge.elapsed == 0.0
+	var wash := pressure.step_surge(dt, ball, v)
+	if warning:
+		_cue(w, "rise")
+	match wash:
+		Pressure.Wash.LOW:
+			var out := ball - pressure.origin
+			out.y = 0.0
+			_hurt(w, "flood", out.normalized() * 8.0 + Vector3.UP * 4.0)
+		Pressure.Wash.HIGH:
+			_cue(w, "ride")
+			_lift_left = 0.36
+	# Water fills the inner track after each break. Leave a crossing
+	# through the middle for a released shot or a run in from the wall.
+	if radius >= Pressure.WALL and radius <= Swing.RIM:
+		_returning = true
+	elif radius < Swing.BANK or radius > Swing.RIM:
+		_returning = false
+	if _returning and swing.phase >= 2:
+		var inward := pressure.origin - ball
+		inward.y = 0.0
+		# Up the high bank and back in, never pull against an outgoing roll.
+		if v.dot(inward) > 0.0 and v.length() < 22.0:
+			pilot.add_external_accel(v.normalized() * 12.0)
+	var rise := 0.0
+	if _lift_left > 0.0:
+		_lift_left -= dt
+		rise = 56.0
+		var to_core := pressure.origin - ball
+		to_core.y = 0.0
+		if v.dot(to_core) >= 0.0:
+			pilot.add_external_accel(to_core.normalized() * 20.0)
+	elif swing.phase == 3 and radius >= Pressure.WALL and radius <= Swing.RIM and v.length() >= 8.0:
+		var y: float = ball.y - pressure.origin.y
+		rise = clampf((4.0 - y) * 20.0 - pilot.body().linear_velocity.y * 6.0 + pilot.tuning.f("gravity"), 0.0, 78.0)
+	if rise > 0.0:
+		pilot.add_external_accel(Vector3.UP * rise)
+
+
+func _hurt(w, kind: String, push: Vector3) -> void:
+	if _grace > 0.0:
+		return
+	_grace = 0.8
+	_source = kind
+	w.deal_big_hit(DamageRule.shove(w.fleet.ctx.player.planar_velocity(), push))
+	_source = ""
+
+
+func on_stagger(w, opened: bool) -> void:
+	if opened:
+		_cue(w, "open")
+		if _trace:
+			print("OPEN %.3f %d %.3f" % [clock, swing.phase, w.stagger_left()])
+	else:
+		swing.lift = 0.45
+
+
+func on_chunk_lost(w, left: int) -> void:
+	if w.posture_model().passing:
+		_cue(w, "pass")
+	if left == 0 and _trace:
+		var tick: SceneTreeTimer = w.get_tree().create_timer(0.12, false, true)
+		tick.timeout.connect(_exit_speed.bind(w.fleet.ctx.player), CONNECT_ONE_SHOT)
+	_cue(w, "win" if left == 0 else "chunk")
+	var activities = w.fleet.ctx.root.world.activities
+	var dropped: bool = activities.drop_next_span()
+	if _view != null:
+		_view.break_span(swing.phase, dropped, w.world_root)
+	if left > 0:
+		swing.advance()
+		pressure.change(activities.pump_loop(pressure.origin) if swing.phase == 3 else null)
+
+
+static func _exit_speed(pilot) -> void:
+	if is_instance_valid(pilot) and pilot.is_inside_tree():
+		print("EXIT_SPEED %.2f" % pilot.planar_velocity().length())
+
+
+func on_exit(w) -> void:
+	if clock > 0.0 and is_instance_valid(w.fleet):
+		var events = w.fleet.events()
+		events.line_state_changed.disconnect(_line_state.bind(w))
+		if _trace:
+			events.player_hit.disconnect(_record_hit.bind(w))
+
+
+func _cue(w, event: String) -> void:
+	_log(w, event)
+	if _trace and event in ["ride", "ram", "release", "early", "vent", "chunk", "pass"]:
+		_after.append({"event": "after_" + event, "at": clock + 0.12})
+	if _view != null:
+		_view.cue(event, self)
+
+
+func _record_hit(amount: float, source: String, w) -> void:
+	var event := "hit_%s_%.2f" % [_source if _source else source.replace(" ", "-"), amount]
+	_log(w, event)
+	_after.append({"event": "after_" + event, "at": clock + 0.12})
+
+
+func _log(w, event: String) -> void:
+	if not _trace:
+		return
+	var ball: Vector3 = w.fleet.ctx.player.shown_position()
+	var v: Vector3 = w.fleet.ctx.player.body().linear_velocity
+	var run = w.fleet.ctx.run
+	print("PUMP %d %.3f %d %s %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %d %.3f %.2f" % [
+		Engine.get_process_frames(), clock, swing.phase, event, run.hp, Vector2(v.x, v.z).length(),
+		ball.x, ball.y, ball.z, v.x, v.y, v.z, int(swing.taut), swing.heat, run.max_hp])
+
+
+static func _is_flume(warden) -> bool:
+	return warden.spec.get("park_landmark", false) and warden.family == "reactor" and warden.mounting == "flume"
+
+
+func plate_reading(warden) -> Dictionary:
+	if _is_flume(warden):
+		return {"mount": "flume"}
+	return {}
+
+
+func plate_targets(warden) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _is_flume(warden):
+		if swing.phase == 3 and not _bank_reach and not warden.staggered() and not swing.hooked:
+			var outward: Vector3 = warden.target.shown_position() - pressure.origin
+			outward.y = 0.0
+			out.append({"at": pressure.origin + outward.normalized() * Pressure.WALL, "what": "bank"})
+			return out
+		var what := "core" if warden.staggered() else "shoot" if _line_on(warden) else "latch"
+		out.append({"at": warden.global_position, "what": what})
+	return out
+
+
+func _line_on(warden) -> bool:
+	var target = warden.target
+	var kit = target.get("kit") if target != null else null
+	return kit != null and kit.hooked and kit.on_body and kit.anchor_body == warden

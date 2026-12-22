@@ -26,23 +26,7 @@ const SHEET_COLOR := Palette.SANDSTONE
 const SHEET_ALPHA := 0.55
 const LANE_TELL_ALPHA := 0.2
 const LANE_PAST_CORE := 2.0
-class FlumePosture extends "res://src/combat/boss_posture.gd":
-	var mounted_warden: WeakRef
-	var line_held := false
-	func judge(hit: Dictionary) -> Dictionary:
-		var result := super.judge(hit)
-		var w = mounted_warden.get_ref()
-		if w != null and line_held and not staggered and not result.get("contact", false) and not hit.get("circuit", false):
-			w.mount_driver.judge_line_bolt(w, self, hit, result)
-		return result
-
 const Weapons := preload("res://src/combat/weapons.gd")
-const ClassDef := preload("res://src/core/class_def.gd")
-const LINE_REFERENCE_HEFT := 1.5
-const LINE_REFERENCE_WEAPON := "rapid_laser"
-const LINE_PAY := 0.48
-
-var _line_reference := line_reference_damage()
 var gates_opened := 0
 var rides := 0
 var sheet_left := 0.0
@@ -62,18 +46,7 @@ func sheet_live() -> bool:
 	return sheet_left > 0.0
 
 
-static func _is_flume(warden) -> bool:
-	return warden.spec.get("park_landmark", false) and warden.family == "reactor" and warden.mounting == "flume"
-
-
 func step(warden, delta: float) -> void:
-	if _is_flume(warden):
-		if not warden.posture_model() is FlumePosture:
-			warden.replace_posture(FlumePosture.new(warden.spec.get("posture", {})))
-		var held: bool = warden.fleet != null and warden.fleet.ctx.flow.engaged() \
-				and warden.in_play() and warden.hp > 0.0 and _line_on(warden)
-		(warden.posture_model() as FlumePosture).line_held = held
-		warden.posture_model().contact_drain_delay = delta if held else 0.0
 	if sheet_left <= 0.0 and not warden.is_charging() and is_instance_valid(_sheet_view):
 		_close_sheet()
 	if sheet_left > 0.0:
@@ -314,56 +287,8 @@ func lane_origin(warden) -> Vector3:
 	return pour_point(warden)
 
 
-static func line_reference_damage() -> float:
-	# Each starter contributes once, even when two pilots use the same kit.
-	var kits := {}
-	var total := 0.0
-	for pilot in ClassDef.all():
-		if not kits.has(pilot.weapon_id):
-			kits[pilot.weapon_id] = true
-			total += Weapons.base_damage(pilot.weapon_id)
-	return total / kits.size()
-
-
 static func base_dps(weapon: String) -> float:
 	var row: Dictionary = Weapons.BASE[weapon]
 	if preload("res://src/core/ability_state.gd").ABILITIES.get(weapon, {}).has("pressure"):
 		return float(row["damage"]) / Weapons.PRESSURE_ROLL_S
 	return WeaponDriver.base_dps(Weapons.base(weapon))
-
-
-func plate_reading(warden) -> Dictionary:
-	if _is_flume(warden):
-		return {"mount": "flume"}
-	return {}
-
-
-func plate_targets(warden) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if _is_flume(warden):
-		var what := "core" if warden.staggered() else "shoot" if _line_on(warden) else "latch"
-		out.append({"at": warden.global_position, "what": what})
-	return out
-
-
-func _line_on(warden) -> bool:
-	var target = warden.target
-	var kit = target.get("kit") if target != null else null
-	return kit != null and kit.hooked and kit.on_body and kit.anchor_body == warden
-
-
-func judge_line_bolt(warden, posture, hit: Dictionary, result: Dictionary) -> void:
-	var pay: float = posture.other_base_charging if bool(hit.get("charging", false)) else posture.other_base
-	var heft := LINE_REFERENCE_HEFT
-	var target = warden.target
-	if target != null and target.has_method("heft"):
-		heft = sheet_heft(warden, target.heft())
-	var share := pow(minf(heft, Run.HEFT_CLASS_AT[4]) / LINE_REFERENCE_HEFT, posture.curve)
-	var reference_dps := base_dps(LINE_REFERENCE_WEAPON)
-	var fleet = warden.get("fleet")
-	var run = fleet.ctx.run if fleet != null and fleet.ctx != null else null
-	var def = run.class_def if run != null else null
-	var pilot_dps := base_dps(def.weapon_id) if def != null and Weapons.BASE.has(def.weapon_id) else reference_dps
-	result["gain"] = pay * LINE_PAY * float(hit.get("punch", 0.0)) / pilot_dps * reference_dps / _line_reference * share
-	result["glance"] = false
-	result["full"] = true

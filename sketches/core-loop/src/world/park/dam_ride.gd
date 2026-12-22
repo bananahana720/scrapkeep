@@ -123,6 +123,7 @@ func _trace(event: String, velocity: Vector3) -> void:
 	if OS.has_environment("DAM_TRACE"):
 		print("SPILL %d %s %.2f %.2f" % [Engine.get_process_frames(), event, Vector2(velocity.x, velocity.z).length(), velocity.y])
 
+
 func _step_channel(pos: Vector3, v: Vector3, player) -> bool:
 	var along: float = pos.x if axis == "x" else pos.z
 	var side: float = pos.z if axis == "x" else pos.x

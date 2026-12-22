@@ -8,7 +8,7 @@ const BossPosture := preload("res://src/combat/boss_posture.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Activities := preload("res://src/world/activities.gd")
-const WardenReactor := preload("res://src/combat/warden_reactor.gd")
+const WardenReactor := preload("res://src/combat/warden_flume.gd")
 
 # The objective table (design-v3/LEGIBILITY.md, "A goal exists") and its chooser, walked on
 # bare readings with no scene: every row is reached by one reading, every row has a glyph

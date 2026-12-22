@@ -385,6 +385,8 @@ var _anchor_target: Node3D = null
 var _anchor_last_y := INF
 var _anchor_vy := 0.0
 var _anchor_lined := false
+var _bell_raised := 0.0
+var _short_pull := false
 var _anchor_below := 0.0
 var _haul_made := false
 var _haul_above := false
@@ -2579,6 +2581,67 @@ func hold_off_warden_line(seconds: float) -> void:
 	_line_hold_off = maxf(_line_hold_off, seconds)
 
 
+func _swing_pump(target, delta: float) -> void:
+	var driver = target.mount_driver
+	var pilot = game.player
+	var ball: Vector3 = pilot.shown_position()
+	var mark: Vector3 = driver.core_point() if target.staggered() else driver.grip_point()
+	var to := Vector3(mark.x - ball.x, 0.0, mark.z - ball.z)
+	var distance := to.length()
+	_harpoon_commit = false
+	_harpoon_held = false
+	if pilot.kit.mounted:
+		_goal = "leave the mount"
+		source.press["mount_pressed"] = true
+		_plant_state = "idle"
+		_plant_cool = PLANT_EVERY
+		return
+	if not game.flow.engaged() or (distance > 43.0 and not target.staggered()):
+		_goal = "reach pump"
+		_act(mark, target, delta, target)
+		return
+	_look(ball, mark, true, delta)
+	var inward := to.normalized()
+	var along := Vector3(-inward.z, 0.0, inward.x)
+	var v: Vector3 = pilot.planar_velocity()
+	if v.dot(along) < -2.0:
+		along = -along
+	var high: bool = driver.swing.phase == 3
+	var orbit := 32.5 if high else 28.0
+	var wish := along * 17.0 + inward * clampf((distance - orbit) * 2.0, -21.0, 23.0) - v
+	if not pilot.kit.hooked:
+		_short_pull = driver.swing.lift >= 0.6
+	if not pilot.kit.hooked or not driver.swing.ready():
+		_bell_raised = 0.0
+	_goal = "round the bank"
+	if target.staggered():
+		_goal = "hit the core"
+		wish = inward * 25.0 - v
+		if distance < 34.0 and target.stagger_left() < 3.0:
+			source.hold["fire_held"] = true
+			source.press["fire_pressed"] = true
+	elif pilot.kit.hooked:
+		_goal = "swing the lid"
+		wish = along
+		if driver.swing.ready():
+			_bell_raised += delta
+		var earned: bool = driver.swing.open_seconds() >= 5.5 and driver.swing.ready()
+		var take_it := _bell_raised >= _reaction() and (_short_pull or earned or _bell_raised >= 0.7 + _reaction())
+		if pilot.kit.anchor_body != target or take_it or (distance < 5.0 and not driver.swing.taut and not driver.swing.ready()):
+			source.press["harpoon_released"] = true
+		else:
+			_harpoon_held = true
+			source.hold["harpoon_held"] = true
+	elif distance >= (30.0 if high else 20.0) and distance < 36.0 and v.dot(along) >= 9.0:
+		if high and driver.pressure.flooded() and driver.pressure.surge.elapsed < 3.4:
+			source.hold["move"] = _world_to_stick(wish.normalized())
+			return
+		_anchor_bite(target, ball)
+		if _harpoon_held:
+			source.hold["harpoon_held"] = true
+	source.hold["move"] = _world_to_stick(wish.normalized())
+
+
 func _ride_gate(target, ball: Vector3, delta: float) -> void:
 	var driver = target.mount_driver
 	var foot: Vector3 = driver.foot(target)
@@ -2639,6 +2702,9 @@ func _anchor_fight(target: Node3D, short: bool, delta: float) -> void:
 		if not game.player.state.grounded:
 			_count("latch_bites_air")
 	_anchor_lined = lined
+	if _is_flume_warden(target) and target.mount_driver != null and target.mount_driver.has_method("grip_point"):
+		_swing_pump(target, delta)
+		return
 	if _sheet_warden(target):
 		_ride_gate(target, ball, delta)
 		return
