@@ -30,6 +30,8 @@ const POST_OUT := 1.05
 const DECK_ROUGHNESS := 0.46
 const SKY_LIGHT := Color("fff3df")
 const SKY_SHARE := 0.75
+# The day that comes back is seen in the sky. In the room it stays darker than the fight was.
+const DAY_SHARE := 0.55
 const DIMMED := ["ambient_light_energy", "background_energy_multiplier", "fog_light_energy"]
 
 static var dir := DIR
@@ -499,7 +501,8 @@ func _apply_environment(terrain, root: Node) -> void:
 	_saved = GraphicsPreset.set_lighting(self, env, values, _lamps, "arena", look)
 
 
-# The fight is over: its light goes down to `left` of itself, then comes up from there by `back`, paler, as the sky's own.
+# The fight is over: its light goes down to `left` of itself. By `back` the sky is as bright as it was, and the room gets a
+# paler share of that.
 func show_rest(left: float, back: float, notch := 1.0) -> void:
 	if _env == null or _rest_shown == Vector3(left, back, notch):
 		return
@@ -507,10 +510,11 @@ func show_rest(left: float, back: float, notch := 1.0) -> void:
 	if _full.is_empty():
 		for key in DIMMED:
 			_full[key] = _env.get(key)
-	var share := lerpf(left, 1.0, back) * notch
+	var share := lerpf(left, DAY_SHARE, back) * notch
 	var values := _values.duplicate()
 	for key in DIMMED:
 		values[key] = float(_full[key]) * share
+	values["background_energy_multiplier"] = float(_full["background_energy_multiplier"]) * lerpf(left, 1.0, back) * notch
 	var lamps := []
 	for lamp in _lamps:
 		var dimmed: Dictionary = lamp["values"].duplicate()

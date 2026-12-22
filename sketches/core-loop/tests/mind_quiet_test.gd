@@ -119,7 +119,11 @@ func _wins() -> void:
 		await physics_frame
 		loudest = maxf(loudest, bed.volume_db)
 	_t.eq("in the silence the ball is heard rolling", game.audio().weather_bed(), Mind.ROLL)
-	_t.check("very quietly", loudest > -45.0 and loudest < -28.0, "%.1f dB" % loudest)
+	var chimes := game.audio().cue_log.filter(func(cue): return cue[0] == "carved").size()
+	game.events.carved.emit(game.player.ball_position(), 1.0, 16.0)
+	_t.eq("a finished curve has no chime there", game.audio().cue_log.filter(func(cue): return cue[0] == "carved").size(), chimes)
+	_t.check("and no card comes up", not game.ctx.screen_busy.settled(0.0))
+	_t.check("very quietly", loudest > -36.0 and loudest < -28.0, "%.1f dB" % loudest)
 	game.player.source.hold = {}
 	var hub: Vector3 = mod.pad.global_position
 	game.player.reset_to(mod.drop_point(hub.x + 20.0, hub.z, game.tuning.RADIUS))

@@ -7,6 +7,9 @@ const MindRest := preload("res://src/boss/mind_rest.gd")
 const MindRoom := preload("res://src/boss/mind_room.gd")
 const T := preload("res://tests/support/t.gd")
 
+# Half the width of a glove and the ball beside it.
+const GLOVE_R := 2.5
+
 # The end of the Mind is played through: the ball keeps its way and answers its player. Four gloves come down one after
 # the other and the light goes with them. Then silence, and something below beats twice; where its third beat is due every
 # light drops by a notch, and the beat comes late. Only then is the last glove held out and the victory shown.
@@ -102,6 +105,11 @@ func _fall(game, mod) -> void:
 	var stirred := [0.0]
 	mod.below.blow.connect(func(_strong: bool): blows.append(snappedf(mod.rest.clock, 0.05)); stirred[0] = maxf(stirred[0], player.planar_velocity().length()))
 	var way: Vector3 = Vector3.ZERO
+	var clear := INF
+	var offered := false
+	var faced := 0.0
+	var stood := []
+	var after := []
 	while game.flow.state_name() == "victory" and seconds < 18.0:
 		await physics_frame
 		seconds += tick
@@ -110,8 +118,17 @@ func _fall(game, mod) -> void:
 		var out: Vector3 = player.shown_position() - hub
 		if seconds > 0.2 and game.flow.hands_on() and Vector2(out.x, out.z).length() < MindRoom.FLOOR_R - 2.0:
 			slowest = minf(slowest, player.planar_velocity().length())
+		if mod.rest.on() and mod.rest.turning() <= 0.0 and mod.rest.clock < MindRest.LATEST:
+			if stood.is_empty():
+				faced = mod.hands.ways()[0].dot((player.shown_position() - hub + mod.looking() * 20.0).normalized())
+			stood.append(mod.hands.ways()[0])
+		if mod.rest.offering() and after.is_empty():
+			after = [mod.hands.visible, mod.room.lit()]
 		if mod.rest.offering() and held == 0.0:
 			held = seconds
+		if mod.rest.offering() and game.flow.hands_on():
+			clear = minf(clear, _off_the_sight(mod, mod.gloves.held_out().global_position))
+			offered = _in_picture(mod, mod.gloves.held_out().global_position)
 		if mod.rest.clock > MindRest.BEATS[0]:
 			hops[0] = maxf(hops[0], mod.below.highest_hop())
 		if wind == 0.0 and game.audio().weather_bed() == mod.WIND:
@@ -122,6 +139,9 @@ func _fall(game, mod) -> void:
 	print("mind rest: landed %s, red %s, held out %.2f, ball's own until %.2f, over at %.2f, slowest %.1f, last way %s" % [landed, reds, held, held_until, seconds, slowest, way])
 	_t.check("the lamps of the run go down where the third beat is due, and stay there", not bright.is_empty()
 		and absf(bright[0] - MindRest.DUE) < 0.05 and is_equal_approx(game.ctx.lamps.share(), MindRest.NOTCH), "%s" % [bright])
+	_t.check("the shadow of the clock's hand stops in front of the player", faced > 0.9, "%.2f" % faced)
+	_t.check("and stands still from then on", stood.size() > 60 and stood.all(func(way): return way.is_equal_approx(stood[0])), "%d ticks" % stood.size())
+	_t.check("it is gone when the day is back, and the cabinets stay dark", after.size() == 2 and not after[0] and after[1] < 0.35, "%s" % [after])
 	_t.eq("four gloves come down", landed.size(), 4)
 	_t.check("the last glove and its tail leave three seconds of silence before the first beat", lands[-1] <= MindRest.LATEST and MindRest.LATEST + MindRest.TAIL + MindRest.SILENCE <= MindRest.BEATS[0], "%s" % [lands])
 	_t.eq("six blows come from below, each pair long and short", blows.size(), 6)
@@ -132,6 +152,8 @@ func _fall(game, mod) -> void:
 	_t.check("the whole of it takes 14 to 16 s", seconds >= 14.0 and seconds <= 16.0, "%.2f s" % seconds)
 	_t.check("the ball is the player's until the victory is shown", held_until >= seconds - 0.4, "%.2f of %.2f s" % [held_until, seconds])
 	_t.check("and is never stopped on the open floor", slowest > 5.0, "%.1f m/s" % slowest)
+	_t.check("the last glove never comes between the player's eyes and the ball", clear > GLOVE_R, "%.1f m" % clear)
+	_t.check("and is in the picture at the end", offered)
 	_t.check("the last glove is held out for a second or more", held > 0.0 and held_until - held >= 1.0, "%.2f to %.2f s" % [held, held_until])
 
 
@@ -146,14 +168,23 @@ func _at_the_wall(game, mod) -> void:
 	var seen := []
 	mod.gloves.landed.connect(func(at: Vector3): seen.append(_in_picture(mod, at)))
 	var offered := false
+	var clear := INF
 	var ticks := 0
 	while game.flow.state_name() == "victory" and ticks < 1620:
 		await physics_frame
 		ticks += 1
 		if game.flow.hands_on() and mod.rest.offering():
 			offered = _in_picture(mod, mod.gloves.held_out().global_position)
+			clear = minf(clear, _off_the_sight(mod, mod.gloves.held_out().global_position))
+	_t.check("at the wall, the last glove never comes between the player's eyes and the ball", clear > GLOVE_R, "%.1f m" % clear)
 	_t.eq("at the wall, the falling gloves land in the picture", seen.slice(0, 3), [true, true, true])
 	_t.check("at the wall, the held out glove ends up in the picture", offered)
+
+
+# How far a place is from the line between the camera and the ball.
+func _off_the_sight(mod, at: Vector3) -> float:
+	var eye: Vector3 = mod.get_viewport().get_camera_3d().global_position
+	return at.distance_to(Geometry3D.get_closest_point_to_segment(at, eye, mod.ctx.player.shown_position()))
 
 
 func _in_picture(mod, at: Vector3) -> bool:

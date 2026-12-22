@@ -28,6 +28,7 @@ const ARROW_BOB := 0.7
 const OFFER_UP := 2.2
 const OFFER_SETTLE := 5.0
 const OFFER_FOLLOWS := 1.4
+const OFFER_CLEAR := 4.0
 const KNOCK_OUT := 10.0
 const KNOCK_UP := 46.0
 const KNOCK_SECONDS := 2.2
@@ -354,8 +355,11 @@ func held_out() -> Node3D:
 	return _offer
 
 
-# It comes to `at` with its fingers to the ball, and stays where it is once it has been there a moment.
-func offer(delta: float, at: Vector3, ball: Vector3) -> void:
+# It comes to `at` with its fingers to the ball, and stays where it is once it has been there a moment. Its way never leads
+# between the player's eyes, which look along `sight`, and the ball: from behind the ball it comes down out of the sky.
+func offer(delta: float, at: Vector3, ball: Vector3, sight: Vector3) -> void:
+	if _offer != null and _offered == 0.0 and (_offer.global_position - ball).dot(sight) < OFFER_CLEAR:
+		_offer.global_position = at + Vector3.UP * DROP_FROM
 	_offered += delta
 	if _offer == null or _offered > OFFER_FOLLOWS:
 		return

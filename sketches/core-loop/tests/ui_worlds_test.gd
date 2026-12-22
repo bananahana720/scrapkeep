@@ -273,7 +273,8 @@ func _three_step() -> bool:
 		_boot(g)
 		return false
 	_wait += 1
-	if _wait > CARD_WAIT * 4:
+	# The Mind's win is played through before the summary comes, and may be told for WIN_TELL_CAP more.
+	if _wait > roundi((flow.VICTORY_SECONDS + flow.victory_veil + flow.WIN_TELL_CAP + 1.0) * Engine.physics_ticks_per_second):
 		_t.check("three: summary reached", false, "stuck in %s" % flow.state_name())
 		return _finish()
 	return false

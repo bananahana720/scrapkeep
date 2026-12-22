@@ -18,6 +18,7 @@ const RINGS := [6.5, 13.5, 22.0, 30.0]
 const RING_WIDE := 0.62
 const CABINETS := 6
 const CABINET_R := 31.0
+const CABINET_DARK := 0.3
 const CABINET_REACH := 2.3
 const CABINET_UP := 4.2
 const CABINET_TOP := 3.78
@@ -53,6 +54,7 @@ var _kick := 0.0
 var _kick_want := 0.0
 var _cards: Array[Dictionary] = []
 var _loose_looks: Array[StandardMaterial3D] = [_see_past(Palette.solid(Palette.LEDGER_CREAM)), _see_past(Palette.solid(Palette.COPPER))]
+var _box_looks: Array[StandardMaterial3D] = [_see_past(PropMeshes.weathered_material(Palette.COPPER, 0.7, 0.25)), _see_past(Palette.solid(Palette.LEDGER_CREAM))]
 var _axle: StaticBody3D
 var _wreck: StaticBody3D
 var _wrecked := false
@@ -240,7 +242,7 @@ func _cabinet(angle: float) -> Node3D:
 		PropMeshes.bevel_box(st, Vector3(0.0, 0.15, 0.0), Vector3(3.5, 0.3, 1.4), 0.06)
 		st.generate_normals()
 		return st.commit())
-	body.material_override = _see_past(PropMeshes.weathered_material(Palette.COPPER, 0.7, 0.25))
+	body.material_override = _box_looks[0]
 	box.add_child(body)
 	var cards := MeshInstance3D.new()
 	cards.mesh = PropMeshes.cached_mesh("mind_time_cards", func() -> ArrayMesh:
@@ -252,10 +254,23 @@ func _cabinet(angle: float) -> Node3D:
 					PropMeshes.bevel_box(st, Vector3(-1.2 + 0.6 * column, 0.75 + 0.68 * row, side * 0.63), Vector3(0.42, 0.5, 0.1), 0.02)
 		st.generate_normals()
 		return st.commit())
-	cards.material_override = _see_past(Palette.solid(Palette.LEDGER_CREAM))
+	cards.material_override = _box_looks[1]
 	box.add_child(cards)
 	add_child(box)
 	return box
+
+
+# The cabinets and their cards are the brightest things in the room. When its light goes they go with it: `lit` 1 to 0.
+func dim(lit: float) -> void:
+	var share := lerpf(CABINET_DARK, 1.0, lit)
+	for looks in [_box_looks, [_loose_looks[1], _loose_looks[0]]]:
+		for k in 2:
+			looks[k].albedo_color = Color((Palette.COPPER if k == 0 else Palette.LEDGER_CREAM) * share, 1.0)
+
+
+# How bright the cabinets are, against how they were in the fight.
+func lit() -> float:
+	return _box_looks[1].albedo_color.get_luminance() / Palette.LEDGER_CREAM.get_luminance()
 
 
 # For what the camera passes through or over. It thins out before it can hide the ball.

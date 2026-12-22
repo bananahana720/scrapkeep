@@ -172,7 +172,12 @@ func in_play() -> bool:
 
 
 func hands_on() -> bool:
-	return in_play() or (state == VICTORY and play_out > 0.0)
+	return in_play() or plays_out()
+
+
+# A win that is played through as a scene of its own: the ball stays the player's, and no card and no chime comes into it.
+func plays_out() -> bool:
+	return state == VICTORY and play_out > 0.0
 
 
 func calm() -> bool:

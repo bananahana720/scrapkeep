@@ -3,6 +3,7 @@ extends Node3D
 # Something under the clock goes on beating: one long blow, one short. Everything small on the floor hops to it, dust
 # jumps, and a warm light comes up through the floor's dial from the middle outward. It never touches the ball.
 
+const BossModel := preload("res://src/boss/boss_model.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -103,6 +104,7 @@ func _add_tin(k: int, top: Dictionary) -> void:
 		return
 	var tin := (load(TIN) as PackedScene).instantiate() as Node3D
 	tin.scale = Vector3.ONE * TIN_SCALE
+	BossModel.thin_near_camera(tin)
 	add_child(tin)
 	var at: Vector3 = top["box"].position + Vector3.UP * float(top["up"])
 	_tins.append({"node": tin, "at": at, "hop": Vector3.ZERO, "box": top["box"], "up": float(top["up"]), "turn": 1.3 * k})

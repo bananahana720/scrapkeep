@@ -15,6 +15,7 @@ const MindGloves := preload("res://src/boss/mind_gloves.gd")
 const MindRest := preload("res://src/boss/mind_rest.gd")
 const ClockHand := preload("res://src/boss/mind_clock_hand.gd")
 const MindBelow := preload("res://src/boss/mind_below.gd")
+const MindHands := preload("res://src/boss/mind_hands.gd")
 const MindBells := preload("res://src/boss/mind_bells.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
@@ -61,6 +62,8 @@ const SLAP_RANGE := 24.0
 const SLAP_ROUND := deg_to_rad(145.0)
 const SLAP_REST := 1.1
 const LOOSE_WARN := 1.0
+# How far ahead of the ball the shadow of the clock's hand comes to a stop.
+const HANDS_AHEAD := 20.0
 const OFFER_AHEAD := 5.0
 const OFFER_ASIDE := 5.0
 const OFFER_TICK := 0.9
@@ -95,6 +98,7 @@ var guard := MindGuard.new()
 var rest := MindRest.new()
 var bells := MindBells.new()
 var below: MindBelow
+var hands: MindHands
 var room: MindRoom
 var gloves: MindGloves
 var hand: ClockHand
@@ -239,6 +243,8 @@ func _build_pad(center: Vector3) -> void:
 	gloves = MindGloves.new()
 	gloves.ground = room.surface
 	room.add_child(gloves)
+	hands = MindHands.new()
+	room.add_child(hands)
 	below = MindBelow.new()
 	below.ground = room.surface
 	room.add_child(below)
@@ -378,7 +384,7 @@ func _step_room(delta: float) -> void:
 	room.stand_axle(phase == LAST_PHASE and _travel.length() > AXLE_CLEAR, ball)
 	gloves.global_position = Vector3(warden.global_position.x, _top(), warden.global_position.z) if is_instance_valid(warden) else gloves.global_position
 	if rest.offering():
-		gloves.offer(delta, _offer_at(ball), ball)
+		gloves.offer(delta, _offer_at(ball), ball, looking())
 	for attack in attacks:
 		if attack["family"] == "plate" and is_instance_valid(attack["hazards"][0]):
 			gloves.reach_out(attack["hazards"][0], attack["out"])
@@ -403,9 +409,11 @@ func _on_blow_below(strong: bool) -> void:
 		bells.shake()
 
 
-# In front of the player's eyes, beside the ball, on the floor of the room.
+# In front of the player's eyes, on the floor of the room, beside where the ball will be when the win is over.
 func _offer_at(ball: Vector3) -> Vector3:
-	return _on_ground(_in_sight(ball, OFFER_AHEAD, OFFER_ASIDE))
+	var then: Vector3 = ball - _hub() + ctx.player.planar_velocity() * rest.offer_left()
+	then.y = 0.0
+	return _on_ground(_in_sight(_hub() + then.limit_length(REST_REACH), OFFER_AHEAD, OFFER_ASIDE))
 
 
 func _on_ground(at: Vector3) -> Vector3:
@@ -446,6 +454,9 @@ func _step_rest(delta: float) -> void:
 			gloves.drop(_rest_at(k), MindRest.FALL)
 		else:
 			gloves.let_go(MindRest.FALL)
+	room.dim(rest.red())
+	var ball: Vector3 = ctx.player.ball_position()
+	hands.show_rest(delta, _in_sight(ball, HANDS_AHEAD, 0.0), ball - _hub(), ctx.player.planar_velocity(), rest.turning(), rest.sky())
 	if is_instance_valid(_dress):
 		_dress.show_rest(delta, rest.red(), rest.turning(), rest.looks_down())
 	if is_instance_valid(_arena_dress):

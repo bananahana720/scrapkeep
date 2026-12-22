@@ -23,6 +23,8 @@ const DUE := 10.9
 const NOTCH := 0.6
 const NOTCH_SECONDS := 0.06
 const OFFER_AT := 13.3
+# How long the last glove is held out before the win is over.
+const OFFER_SECONDS := 2.1
 
 var clock := -1.0
 var lands: Array[float] = []
@@ -97,3 +99,7 @@ func looks_down() -> float:
 
 func offering() -> bool:
 	return on() and clock >= OFFER_AT
+
+
+func offer_left() -> float:
+	return maxf(0.0, OFFER_AT + OFFER_SECONDS - clock)

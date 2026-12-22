@@ -21,7 +21,7 @@ const BED_DB := {
 	"cloud_hush_bed": -14.0,
 	"storm_bed": -11.5,
 	"rain_bed": -12.0,
-	"hall_roll_bed": -29.0,
+	"hall_roll_bed": -19.5,
 }
 
 const EVENT_SPECS := {
