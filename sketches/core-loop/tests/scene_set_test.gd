@@ -5,7 +5,7 @@ extends SceneTree
 # (b) none of it is solid, so nothing in it can hold a ball;
 # (c) a ball passing in front leaves it whole; one rolling through between the posts takes bench, boots and boards
 #     with it, and the roof and the posts stay up;
-# (d) a chain knocked off its rail lets down what hangs on it, and nothing else;
+# (d) a chain knocked off its rail lets down what hangs on it; the clothes over the ball fly on with it, past the wall;
 #     and no boot is left where its plank was; the breaking raises dust and is heard;
 # (e) two posts gone bring down the roof over them with its clothes, and no other roof;
 # (f) what flew lies on the ground, in the same place at 60, 90 and 120 Hz.
@@ -17,6 +17,7 @@ const SceneSet := preload("res://src/world/scene_set.gd")
 const PROPS := "res://src/world/park/props"
 const ROW := {"id": "shed", "model": "world_two/pit_change_house", "at": [30, -362], "yaw_deg": -136.3}
 const GROUND_Y := 3.0
+const WALL_Z := -2.2
 const GRAVITY := 20.0
 const LONG_ENOUGH_S := 6.0
 
@@ -55,7 +56,11 @@ func _run() -> void:
 		for chain: String in _gone(through, "chain"):
 			var number := chain.split("_")[1]
 			t.check("what hung on chain %s came down" % number, not _gone(through, "cloth_" + number).is_empty())
-		t.eq("and nothing else did", _gone(through, "cloth").size() + _gone(through, "hook").size(), _gone(through, "chain").size())
+		var clothes := _gone(through, "cloth")
+		t.check(what + " takes the clothes over it and leaves the next bay's", clothes.size() in [4, 5], str(clothes))
+		var ahead := clothes.filter(func(id: String) -> bool: return through.to_local(_middle(through, id)).z < WALL_Z)
+		t.check("they fly on over the wall and lie there", ahead.size() >= 3, str(ahead))
+		t.eq("and the empty hooks still hang", _gone(through, "hook").size(), 0)
 		_on_the_ground(through)
 		through.free()
 	var struck := _stand()

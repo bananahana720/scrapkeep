@@ -33,9 +33,10 @@ const SOUND_GAP_S := 0.09
 const WAKE_M := 5.0
 const WIND := Vector3(0.8, 0.0, 0.6)
 # How far the wind moves it (radians), how much of the ball's speed it takes, how fast it is thrown up, how many times
-# it turns over, how flat it lies in the end, and what it sounds like.
+# it turns over, how flat it lies in the end, and what it sounds like. "reach" is how far beyond the ball itself it is
+# taken: the rush of a ball rolling under the clothes pulls them off their hooks.
 const KINDS := {
-	"cloth": {"sway": 0.045, "share": 0.42, "up": 3.0, "turns": 0.0, "flat": 0.4, "sound": "", "dust": ""},
+	"cloth": {"sway": 0.045, "share": 0.85, "up": 5.0, "turns": 0.5, "flat": 0.4, "sound": "", "dust": "", "reach": 1.3},
 	"hook": {"sway": 0.11, "share": 0.55, "up": 3.0, "turns": 1.0, "flat": 1.0, "sound": "chain_crash", "dust": ""},
 	"chain": {"sway": 0.0, "share": 0.30, "up": 1.0, "turns": 0.0, "flat": 1.0, "sound": "chain_crash", "dust": ""},
 	"boot": {"sway": 0.0, "share": 0.70, "up": 7.0, "turns": 2.0, "flat": 1.0, "sound": "", "dust": ""},
@@ -194,7 +195,7 @@ func _strike(at: Vector3, way: Vector3) -> void:
 func _reached(p: Piece, at: Vector3) -> bool:
 	if p.loose:
 		return p.resting() and p.kind != "roof" and (p.view.transform * p.middle).distance_to(at) < BALL_R + 0.2
-	return at.distance_to(at.clamp(p.box.position, p.box.end)) < BALL_R
+	return at.distance_to(at.clamp(p.box.position, p.box.end)) < BALL_R + float(KINDS[p.kind].get("reach", 0.0))
 
 
 func fallen() -> Array[String]:
