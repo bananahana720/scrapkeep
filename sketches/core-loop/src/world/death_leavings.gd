@@ -3,7 +3,7 @@ extends Node3D
 # A pack's leader never just vanishes. What it leaves goes away from the ball
 # that broke it and hits the next machine in line: a rolling tank in the
 # Spillway, a piece of roof in the Dig, a wreck out of the sky in Highdraft.
-# None of it hurts the ball.
+# Only a marked landing or tank burst can hit the ball.
 const Roster := preload("res://src/combat/roster.gd")
 const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -56,14 +56,25 @@ static func of(kind: String) -> String:
 
 
 static func leave(leader: Node3D, kind: String, away: Vector3, threat: float, combat_ref, terrain_ref) -> Node3D:
-	if leader.has_method("knock_prop"):
-		return leader.knock_prop()
 	var what := of(kind)
-	if what == "tank":
-		return _roll_tank(leader, away, combat_ref, terrain_ref, threat)
-	if FALLS.has(what):
-		return _drop(leader, FALLS[what], away, combat_ref, terrain_ref, threat)
-	return null
+	var debris: Node3D
+	if leader.has_method("leave_roof"):
+		debris = leader.leave_roof()
+	elif what == "tank":
+		debris = _roll_tank(leader, away, combat_ref, terrain_ref, threat)
+	elif FALLS.has(what):
+		debris = _drop(leader, FALLS[what], away, combat_ref, terrain_ref, threat)
+	if debris is RubbleFall:
+		debris.mark_leaving(_marked_hit(combat_ref.ctx.run, what))
+	if debris != null:
+		debris.add_to_group("leader_debris")
+	return debris
+
+
+# Only the shared big-hit rule can arm a leaving.
+static func _marked_hit(run, what: String) -> Callable:
+	var hit := Callable(run, "big_hit")
+	return hit.bind("leader_" + what) if hit.is_valid() else Callable()
 
 
 static func _flat(dir: Vector3) -> Vector3:
@@ -181,8 +192,17 @@ func _blocked(delta: float) -> bool:
 
 func _burst() -> void:
 	set_physics_process(false)
-	combat.ctx.events.world_fact.emit("tank_burst", global_position)
-	queue_free()
+	# The tank stops before it bursts. A rider crossing its path gets the
+	# same full floor warning as for a roof, with no body blocking the road.
+	var fuse := RubbleFall.new()
+	fuse.top_level = true
+	fuse.configure("tank_%d" % get_instance_id(), global_position, FALL_RADIUS, FALL_WARN_S, terrain, combat.ctx.player, Callable())
+	fuse.mark_leaving(_marked_hit(combat.ctx.run, "tank"))
+	fuse.voice = "clank"
+	fuse.landed.connect(func(_crushed: Array, _hit_ball: bool):
+		combat.ctx.events.world_fact.emit("tank_burst", global_position)
+		queue_free())
+	add_child(fuse)
 
 
 func _pose() -> void:

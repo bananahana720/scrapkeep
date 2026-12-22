@@ -1369,7 +1369,7 @@ static func arrival_sites(wave: Array, double_shift: bool) -> Array:
 				sites[-1] = site
 			site.half = true
 			var twin := site.duplicate()
-			twin.at += Vector2(-site.forward.y, site.forward.x) * 1.6 if site.has("forward") else Vector2(2.6, 0.0)
+			twin.at += Vector2(-site.forward.y, site.forward.x) * 1.6 if site.has("forward") else Vector2(-2.6 if rank.get("twin_left", false) else 2.6, 0.0)
 			sites.append(twin)
 	return sites
 

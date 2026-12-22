@@ -16,13 +16,13 @@ const ROWS := {
 		"jobs": [CAMP, RELAY, {}], "breach_bit": 2,
 		"conduits": 5,
 		"lock": {"id": "apron_crew", "within_m": 200.0, "sentry": {"kind": "lobber", "within_m": 330.0, "ahead_m": 60.0, "side_m": 20.0}, "radius_m": 26.0, "wave_gap_s": 3.5,
-			"waves": [["chaser", "chaser", "lobber"], ["lobber", "lobber", "chaser"], ["chaser", "chaser", "chaser", "lobber"], ["boom_tender", "lobber", "chaser", "chaser"], ["chaser", "chaser", "lobber", "lobber", "ramp_flipper"]],
+			"waves": [["chaser", "chaser", "lobber"], ["lobber", "lobber", "chaser"], ["chaser", "chaser", "chaser", "lobber"], ["lobber", "lobber", "chaser", "chaser"], ["chaser", "chaser", "lobber", "lobber", "ramp_flipper"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "plated_brute"}},
 	},
 	"park_flume": {
 		"jobs": [SURGE, CAMP],
 		"lock": {"id": "forecourt_crew", "within_m": 210.0, "radius_m": 26.0, "wave_gap_s": 3.5,
-			"waves": [["chaser", "chaser", "lobber"], ["chaser", "lobber", "lobber"], ["chaser", "chaser", "lobber", "lobber"], ["lobber", "chaser", "chaser"], ["chaser", "lobber", "lobber"], ["hooker", "chaser", "chaser", "lobber"], ["chaser", "chaser", "chaser", "lobber", "ramp_flipper"]],
+			"waves": [["chaser", "chaser", "lobber"], ["chaser", "lobber", "lobber"], ["chaser", "chaser", "lobber", "lobber"], ["lobber", "chaser", "chaser"], ["chaser", "lobber", "lobber"], ["lobber", "chaser", "chaser", "lobber"], ["chaser", "chaser", "chaser", "lobber", "ramp_flipper"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "plated_brute"}},
 	},
 	"park_pit": {

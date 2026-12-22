@@ -25,6 +25,8 @@ const ParkSchema := preload("res://src/world/park/park_schema.gd")
 # A path that spawns on its own instead of asking the muster fails here by name.
 
 const STRANGERS := ["deflector", "splitter", "jolt_layer", "chaser", "burrower", "kite_drone", "linker", "lobber"]
+const DOOR_RULES := {"pocket": "enemy_camp", "ring": "ambush_altar", "relay": "hold_the_relay",
+	"outpost": "enemy_camp", "stocktake": "stocktake_yard", "hauler": "hauler_bounty"}
 const SEEDS := 12
 const DIRECTOR_S := 240
 # The only places that may put a body down without asking the muster, and how often:
@@ -57,6 +59,12 @@ func _initialize() -> void:
 
 
 func _rows() -> void:
+	_t.eq("the Dam replaces a burrower, cutter and ballast with the same three jobs",
+		PackMuster.cast(["burrower", "line_cutter", "ballast_heavy"], 1, 1), ["chaser", "lobber", "plated_brute"])
+	_t.eq("the Dig replaces all four Spillway jobs",
+		PackMuster.cast(["chaser", "lobber", "mag_trapper", "plated_brute"], 2, 3), ["burrower", "lamp_swarm", "pit_jaw", "drill_crew"])
+	_t.eq("Highdraft replaces all four Spillway jobs",
+		PackMuster.cast(["chaser", "lobber", "mag_trapper", "plated_brute"], 3, 5), ["kite_drone", "line_cutter", "anchor_crew", "ballast_heavy"])
 	for table in [ParkDefs, AlphaDefs]:
 		var label := "park" if table == ParkDefs else "alpha"
 		for row: Dictionary in table.DEFS:
@@ -140,6 +148,9 @@ func _stage(stage: int) -> void:
 	_game.world.set_physics_process(false)
 	_director(stage, world)
 	await _live_director(stage, world)
+	_game.run.extra["overrides"] = ["code_double_shift"]
+	await _live_director(stage, world, true)
+	_game.run.extra.erase("overrides")
 	var site = null
 	for s in acts.sites:
 		if is_instance_valid(s) and s.id in ["enemy_camp", "hold_the_relay", "ambush_altar"]:
@@ -147,15 +158,14 @@ func _stage(stage: int) -> void:
 			break
 	if _t.check("stage %d has a fight site" % stage, site != null, "none"):
 		var kept: Dictionary = site.rule
-		site.rule = kept.duplicate(true)
-		site.rule["pack"] = STRANGERS.duplicate()
 		var exits: Array[Vector3] = []
 		for i in STRANGERS.size():
 			exits.append(ctx.terrain.drop_point(site.global_position.x + i * 3.0, site.global_position.z, 1.0))
 		var kept_exits: Array[Vector3] = site.crew_exits
 		site.crew_exits = exits
-		site.rule["kind"] = "plated_brute"
 		for door in Activities.CREW_DOORS:
+			site.rule = Activities.RULES[DOOR_RULES[door]].duplicate(true)
+			site.rule["pack"] = STRANGERS.duplicate()
 			_path(stage, world, door, acts.call_crew.bind(door, site), false, _hauls.bind(site) if door == "hauler" else Callable())
 		site.crew_exits = kept_exits
 		site.brute = null
@@ -171,14 +181,22 @@ func _stage(stage: int) -> void:
 			_path(stage, world, "ambush device", device.fire)
 			device.running = false
 	var locks = _game.world.locks
-	var here: Vector3 = ctx.player.ball_position()
+	var here: Vector3 = ctx.player.shown_position()
 	for wave in locks.wave_count():
 		_path(stage, world, "yard wave %d" % (wave + 1), locks.call_wave.bind(wave, here))
-	_path(stage, world, "yard sentry", locks.call_sentry.bind(here), true)
+	_path(stage, world, "yard sentry", locks.call_sentry.bind(here), not locks.lock_row().has("sentry"))
 	_path(stage, world, "overtime", locks.overtime.call_wave.bind({"waves": [STRANGERS], "elite": "deflector"}, here))
 	var waking := preload("res://src/world/events/ancient.gd")
 	_t.check("stage %d waking machine is mustered" % stage, waking.crew_for("deflector", world, stage).all(func(rank: Dictionary) -> bool: return PackMuster.lives(rank.kind, world, stage)), "stranger")
 	var own: String = ParkSchema.WORLD_ANCIENTS[world]
+	_spawned.clear()
+	for rank in waking.crew_for(own, world, stage):
+		PackMuster.send(ctx.spawner, rank, here)
+	# An event-only remnant may wake here but is forbidden in a road pack.
+	_t.check("stage %d the waking crew has its own bodies and one leader" % stage,
+		_spawned.all(func(e): return e[1] == own) and _spawned.filter(func(e): return e[0].leads_pack).size() == 1)
+	_t.eq("stage %d the waking machine fills one rack or stands alone" % stage, _spawned.size(), 6 if own == "swarm_remnant" else 1)
+	_clear()
 	_t.eq("stage %d still wakes its own machine" % stage, waking.crew_for(own, world, stage).map(func(rank: Dictionary) -> String: return rank.kind), [own])
 	await physics_frame
 	_game.world.set_physics_process(true)
@@ -230,6 +248,8 @@ func _director(stage: int, world: int) -> void:
 				if not packs.has(key):
 					packs[key] = []
 				packs[key].append(spawn)
+	_t.check("stage %d requested reinforcements arrive within the pack limit" % stage,
+		singles.min() > 0 and singles.max() <= PackMuster.MAX_PACK, str(singles))
 	var strangers := {}
 	var crowds := []
 	var headless := []
@@ -259,11 +279,11 @@ func _tour() -> Array:
 
 
 # Rank and kind must survive the trip from the director's arrival to the body.
-func _live_director(stage: int, world: int) -> void:
+func _live_director(stage: int, world: int, doubled := false) -> void:
 	var d = _game.world.director
 	d.arrivals.clear()
 	_spawned.clear()
-	var ball3: Vector3 = _game.ctx.player.ball_position()
+	var ball3: Vector3 = _game.ctx.player.shown_position()
 	var ball := Vector2(ball3.x, ball3.z)
 	d.request_arrivals("splitter", 4, ball, Vector2.DOWN)
 	for arrival in d.arrivals:
@@ -274,6 +294,8 @@ func _live_director(stage: int, world: int) -> void:
 	await physics_frame
 	_game.world.set_physics_process(false)
 	d.paused = false
+	if doubled:
+		_t.eq("stage %d Double Shift fills a pack without doubling its leader" % stage, _spawned.size(), 6)
 	_judge("stage %d arrivals on the ground" % stage, world, stage, _spawned.duplicate())
 	_t.check("stage %d leader stands bigger than its crew" % stage, _spawned.is_empty() or _bigger(_spawned), str(_spawned.map(func(entry: Array) -> float: return entry[0].body_size)))
 	_clear()

@@ -1,6 +1,8 @@
 extends RefCounted
 
 
+const PackMuster := preload("res://src/combat/pack_muster.gd")
+
 const RULE := {
 	"counts": [
 		["runner", "runner", "runner"],
@@ -22,9 +24,8 @@ const RULE := {
 	"pay_after": {"rarity": "rare", "relic": "relic", "relic_at": [8, 12]},
 }
 
-const ROSTERS := {
-	1: {"runner": "chaser", "thrower": "lobber", "trapper": "mag_trapper", "heavy": "plated_brute", "rogue": "reactor_relic"},
-}
+# Each count draws the four regular jobs from the same cast as the road.
+const ROGUES := {1: "reactor_relic", 2: "prop_crew", 3: "gap_net"}
 
 const HAZARDS := {
 	1: {"kind": "flood", "step": 1.0, "max": 4.0},
@@ -118,6 +119,10 @@ func forfeit() -> int:
 	return cleared
 
 
+static func supports(world_id: int) -> bool:
+	return PackMuster.KIN.has(world_id) and ROGUES.has(world_id)
+
+
 func pack(n: int) -> Array:
 	if n < 1:
 		return []
@@ -127,8 +132,8 @@ func pack(n: int) -> Array:
 	if past > 0:
 		for i in past / int(rule["after"]["rogue_every"]):
 			roles.append("rogue")
-	var roster: Dictionary = ROSTERS[world]
-	return roles.map(func(role): return roster[role])
+	var roster: Dictionary = PackMuster.KIN[world]
+	return roles.map(func(role): return ROGUES[world] if role == "rogue" else roster[role])
 
 
 func strength(n: int) -> float:
@@ -149,6 +154,8 @@ func pay(n: int) -> Dictionary:
 
 
 func hazard(n: int) -> Dictionary:
+	if not HAZARDS.has(world):
+		return {}
 	var row: Dictionary = HAZARDS[world]
 	return {"kind": row["kind"], "level": minf(float(row["max"]), float(row["step"]) * maxi(0, n - 1))}
 

@@ -327,6 +327,11 @@ func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
 		knock_prop(mult)
 
 
+# A lethal ram can release the prop just before the killing hit is resolved.
+func leave_roof() -> Node3D:
+	return last_fall if is_instance_valid(last_fall) else knock_prop()
+
+
 func knock_prop(collapse_mult := 1.0) -> Node3D:
 	if not prop_up or world_root == null or not is_instance_valid(_roof):
 		return null
