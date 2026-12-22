@@ -162,10 +162,10 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "feet": [Vector3(-29, 121, 148), Vector3(19, 121, 148)], "range_m": 310.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(46, 18, 531), Vector3(99, 18, 574)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false, "bank": true},
-		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true},
-		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true},
+		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true, "bank_surface": "Cutbank"},
+		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true, "bank": true},
 		{"path": "res://assets/models/park/spillway_hanging_gardens.glb", "range_m": 187.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_seep.glb", "range_m": 222.0, "shadow": false},
 	],
@@ -178,7 +178,7 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_trestle_springs.glb", "range_m": 373.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_sluice_race.glb", "range_m": 390.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_penstock_banks.glb", "range_m": 295.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_forecourt_scree.glb", "range_m": 176.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_forecourt_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_canal_banks.glb", "range_m": 315.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_weir_cascade.glb", "range_m": 413.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_weir_cliff.glb", "range_m": 320.0, "shadow": true},
@@ -1379,12 +1379,28 @@ static func _crossings(scenery: Node3D, recipe: String) -> void:
 
 # The models made for this park. Banks that dress a wall stay out where the wall itself is drawn as rock.
 static func relief_rows(map_id: String, landmark: String) -> Array:
-	var skinned := CliffSkin.has_bake(map_id)
-	return RELIEF.get(landmark, []).filter(func(relief: Dictionary) -> bool: return not (skinned and relief.get("bank", false)))
+	var rows: Array = RELIEF.get(landmark, [])
+	if CliffSkin.has_bake(map_id):
+		return rows.filter(func(relief: Dictionary) -> bool: return not relief.get("bank", false))
+	return rows.map(func(relief: Dictionary) -> Dictionary:
+		var whole := relief.duplicate()
+		whole.erase("bank_surface")
+		return whole)
+
+
+# Takes a bank out of a model that also holds other things.
+static func drop_surface(works: Node, slot: String) -> void:
+	if slot.is_empty():
+		return
+	for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
+		for i in range(part.mesh.get_surface_count() - 1, -1, -1):
+			if part.mesh.surface_get_material(i).resource_name == slot:
+				(part.mesh as ArrayMesh).surface_remove(i)
 
 
 static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictionary, water, sites: ParkSites) -> void:
 	var works := packed.instantiate()
+	drop_surface(works, relief.get("bank_surface", ""))
 	scenery.add_child(works)
 	for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
 		part.visibility_range_end = relief.range_m

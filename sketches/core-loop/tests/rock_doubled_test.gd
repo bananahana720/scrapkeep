@@ -3,6 +3,8 @@ extends SceneTree
 # Rule: no two drawn rock faces lie closer than 1 m in front of each other over more than
 # a few square metres. Walls drawn twice flicker, and hide which of the two is solid.
 # Compares every rock model of a park with its drawn walls (src/world/park/cliff_skin.gd).
+# Where a model meets a wall the two are close along a seam. That is a joint, no second wall,
+# so what counts is the most that lies double within any 3 m, and a seam holds little of it.
 # A copy of one of the wall's own tiles, 0.4 m further out, must be caught.
 
 const T := preload("res://tests/support/t.gd")
@@ -17,7 +19,7 @@ const FEW_M2 := 6.0
 const STEP_M := 0.7
 const COARSE_M := 4.0
 # Steel, plants, water and cloth may lie against a wall.
-const ROCK_NAMES := ["rock", "stone", "bank", "cliff", "scree", "shale", "strata", "shelf", "bluff", "talus"]
+const ROCK_NAMES := ["rock", "stone", "bank", "cliff", "scree", "shale", "strata", "shelf", "bluff", "talus", "spring"]
 
 var t := T.new("rock_doubled_test")
 var _spots := {}
@@ -40,8 +42,6 @@ func _run() -> void:
 		_forget()
 		_gather_models(map_id, park)
 		var twice := _doubled(tiles, places)
-		for owner: String in twice:
-			print("  %s: %.0f m2 twice" % [owner, twice[owner]])
 		t.check("%s: no rock model lies against the drawn walls" % map_id, twice.is_empty(), "%d models, %d rock spots measured" % [twice.size(), _rows.size()])
 		_forget()
 		var most := 0
@@ -71,6 +71,7 @@ func _gather_models(map_id: String, park: Dictionary) -> void:
 	rows.free()
 	for relief: Dictionary in Spillway.relief_rows(map_id, String(park["landmark"]["recipe"])):
 		var works: Node = load(relief.path).instantiate()
+		Spillway.drop_surface(works, relief.get("bank_surface", ""))
 		root.add_child(works)
 		_add_tree(works, String(relief.path).get_file())
 		works.free()
@@ -93,7 +94,7 @@ func _add_mesh(owner: String, mesh: Mesh, at: Transform3D, push := 0.0, view: Me
 		var paint: Material = view.get_active_material(surface) if view != null else mesh.surface_get_material(surface)
 		var source := mesh.surface_get_material(surface)
 		var called := (_name_of(paint) + " " + _name_of(source)).to_lower()
-		if source == null or source.resource_name.is_empty():
+		if called.strip_edges().is_empty():
 			called += " " + owner.to_lower()
 		if owner != "planted" and not ROCK_NAMES.any(func(word: String) -> bool: return called.contains(word)):
 			continue
@@ -108,7 +109,10 @@ func _add_mesh(owner: String, mesh: Mesh, at: Transform3D, push := 0.0, view: Me
 
 
 static func _name_of(paint: Material) -> String:
-	return "" if paint == null else paint.resource_name + " " + paint.resource_path.get_file()
+	if paint == null:
+		return ""
+	# Paint kept inside a model has the model's file name, which says nothing about the paint.
+	return paint.resource_name + ("" if paint.resource_path.contains("::") else " " + paint.resource_path.get_file())
 
 
 # Points STEP_M apart over every face that is no floor.
@@ -164,11 +168,19 @@ func _doubled(tiles: Array, places: PackedVector3Array) -> Dictionary:
 							var ahead := off.dot(n)
 							if absf(ahead) < CLOSE_M and (off - n * ahead).length() < STEP_M:
 								row[4] = true)
-	var twice := {}
+	var patches := {}
 	for row: Array in _rows:
 		if row[4]:
-			twice[row[3]] = twice.get(row[3], 0.0) + row[2]
-	for owner: String in twice.keys():
-		if twice[owner] < FEW_M2:
-			twice.erase(owner)
+			var cell := Vector3i((row[0] / CLOSE_M).floor())
+			var owned: Dictionary = patches.get_or_add(row[3], {})
+			for dz in range(-1, 2):
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						owned[cell + Vector3i(dx, dy, dz)] = owned.get(cell + Vector3i(dx, dy, dz), 0.0) + row[2]
+	var twice := {}
+	for owner: String in patches:
+		var most: float = patches[owner].values().max()
+		print("  %s: at most %.1f m2 double within 3 m, at %s" % [owner, most, patches[owner].find_key(most)])
+		if most > FEW_M2:
+			twice[owner] = most
 	return twice

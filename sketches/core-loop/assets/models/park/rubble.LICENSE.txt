@@ -1,9 +1,0 @@
-rubble.glb and rubble_normal.webp
-Stone 0: Poly Haven model "namaqualand_boulder_03", https://polyhaven.com/a/namaqualand_boulder_03
-Stone 1: Poly Haven model "namaqualand_boulder_04", https://polyhaven.com/a/namaqualand_boulder_04
-Stone 2: Poly Haven model "namaqualand_boulder_05", https://polyhaven.com/a/namaqualand_boulder_05
-Stone 3: Poly Haven model "namaqualand_boulder_06", https://polyhaven.com/a/namaqualand_boulder_06
-Stone 4: Poly Haven model "rock_07", https://polyhaven.com/a/rock_07
-Stone 5: Poly Haven model "rock_09", https://polyhaven.com/a/rock_09
-Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
-Transforms: scaled to one metre and cut down to 700 and 110 faces by tools/blender/park/rubble.py, 2K OpenGL normals packed side by side at 1K, WebP.

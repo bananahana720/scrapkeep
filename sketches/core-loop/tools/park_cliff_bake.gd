@@ -12,6 +12,7 @@ extends SceneTree
 #   godot --headless --path sketches/core-loop --script res://tools/park_cliff_bake.gd -- --map=park_dam
 #
 # --only=x0,z0,x1,z1 (metres) bakes one place for a quick look and leaves the rest of the park as plain ground.
+# --stones lays only the stones anew, beside the rock that is already baked, and keeps the old tool hash.
 
 const CliffShape := preload("res://src/world/park/cliff_shape.gd")
 const CliffMesher := preload("res://tools/cliff_mesher.gd")
@@ -48,7 +49,7 @@ func _initialize() -> void:
 			continue
 		var map_id := arg.trim_prefix("--map=")
 		var started := Time.get_ticks_msec()
-		var problem := bake(map_id, only)
+		var problem := relay_stones(map_id) if OS.get_cmdline_user_args().has("--stones") else bake(map_id, only)
 		if not problem.is_empty():
 			printerr("park_cliff_bake: %s failed: %s" % [map_id, problem])
 			quit(1)
@@ -59,12 +60,9 @@ func _initialize() -> void:
 
 static func bake(map_id: String, only := Rect2()) -> String:
 	var dir := "%s/%s" % [OUT_DIR, map_id]
-	var ground := read_ground(dir)
+	var ground := _ground_of(map_id)
 	if ground == null:
 		return "no baked ground in %s" % dir
-	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [PARK_DIR, map_id]))["park_rows"]:
-		if String(row.recipe) != "" and row.at is Array and not ParkRecipes.rock_over_ground(row):
-			ground.keep_calm(Vector2(row.at[0], row.at[1]), Vector2(row.size[0], row.size[2]), float(row.yaw_deg))
 	var kind: Dictionary = CliffShape.ROCKS[CliffShape.rock_of(map_id)]
 	var tiles := PackedInt32Array()
 	for index in TILES * TILES:
@@ -118,26 +116,68 @@ static func bake(map_id: String, only := Rect2()) -> String:
 				mask[k] = 0
 	file.store_buffer(mask)
 	file.close()
-	var stones := ParkRubble.new(ground, read_skip(dir), dir + "/graph.bin", map_id.hash() & 0xffff).lay()
-	file = FileAccess.open_compressed(dir + "/rubble.bin", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
-	if file == null:
+	var stones := _lay_stones(map_id, ground)
+	if stones < 0:
 		return "cannot write rubble.bin"
-	file.store_buffer(ParkRubble.pack(stones))
-	file.close()
 	var files := {}
 	for name: String in ["cliffs.res", "cliff_mask.bin", "rubble.bin"]:
 		files[name] = FileAccess.get_sha256(dir + "/" + name)
 	var info := {
 		"schema": BAKE_SCHEMA, "map": map_id, "park_sha256": FileAccess.get_sha256("%s/%s.json" % [PARK_DIR, map_id]),
 		"bake_json_sha256": FileAccess.get_sha256(dir + "/bake.json"), "tool_sha256": tool_sha256(),
-		"tiles": meshes.size(), "vertices": corners, "triangles": triangles, "stones": stones.size(), "files": files,
+		"tiles": meshes.size(), "vertices": corners, "triangles": triangles, "stones": stones, "files": files,
 	}
+	_write_note(dir, info)
+	print("park_cliff_bake: %s has %d tiles, %d vertices, %d triangles, %d stones, %.1f MB" % [map_id, meshes.size(), corners, triangles, stones,
+		FileAccess.get_file_as_bytes(dir + "/cliffs.res").size() / 1048576.0])
+	return ""
+
+
+static func relay_stones(map_id: String) -> String:
+	var dir := "%s/%s" % [OUT_DIR, map_id]
+	var info: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir + "/cliffs.json"))
+	var ground := _ground_of(map_id)
+	if ground == null or info == null:
+		return "no baked ground and rock in %s" % dir
+	var stones := _lay_stones(map_id, ground)
+	if stones < 0:
+		return "cannot write rubble.bin"
+	for name: String in ["tiles", "vertices", "triangles"]:
+		info[name] = int(info[name])
+	info.stones = stones
+	info.files["rubble.bin"] = FileAccess.get_sha256(dir + "/rubble.bin")
+	_write_note(dir, info)
+	print("park_cliff_bake: %s has %d stones" % [map_id, stones])
+	return ""
+
+
+# How many stones it laid, below zero when it cannot write them.
+static func _lay_stones(map_id: String, ground: CliffShape.Ground) -> int:
+	var dir := "%s/%s" % [OUT_DIR, map_id]
+	var stones := ParkRubble.new(ground, read_skip(dir), dir + "/graph.bin", map_id.hash() & 0xffff).lay()
+	var file := FileAccess.open_compressed(dir + "/rubble.bin", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if file == null:
+		return -1
+	file.store_buffer(ParkRubble.pack(stones))
+	file.close()
+	return stones.size()
+
+
+static func _write_note(dir: String, info: Dictionary) -> void:
 	var note := FileAccess.open(dir + "/cliffs.json", FileAccess.WRITE)
 	note.store_string(JSON.stringify(info, "  ", true) + "\n")
 	note.close()
-	print("park_cliff_bake: %s has %d tiles, %d vertices, %d triangles, %d stones, %.1f MB" % [map_id, meshes.size(), corners, triangles, stones.size(),
-		FileAccess.get_file_as_bytes(dir + "/cliffs.res").size() / 1048576.0])
-	return ""
+
+
+# The park's baked ground, with the rock kept flat behind what is built onto it.
+static func _ground_of(map_id: String) -> CliffShape.Ground:
+	var ground := read_ground("%s/%s" % [OUT_DIR, map_id])
+	if ground == null:
+		return null
+	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [PARK_DIR, map_id]))["park_rows"]:
+		if String(row.recipe) != "" and row.at is Array and not ParkRecipes.rock_over_ground(row):
+			ground.keep_calm(Vector2(row.at[0], row.at[1]), Vector2(row.size[0], row.size[2]), float(row.yaw_deg))
+	return ground
 
 
 static func fineness_of_tiles(path: String) -> PackedInt32Array:

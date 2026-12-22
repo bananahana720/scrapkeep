@@ -132,6 +132,16 @@ class Ground extends RefCounted:
 								break
 			for at in range(0, found.size(), 2):
 				g.hem[found[at]] = maxi(g.hem[found[at]], found[at + 1])
+		# Where a wall runs out sideways, the ground beside it is neither rim nor foot.
+		var beside := PackedInt32Array()
+		for j in range(1, SIDE - 1):
+			for i in range(1, SIDE - 1):
+				var k := j * SIDE + i
+				if g.hem[k] == 0 and maxi(maxi(maxi(g.hem[k - 1], g.hem[k + 1]), maxi(g.hem[k - SIDE], g.hem[k + SIDE])),
+						maxi(maxi(g.hem[k - SIDE - 1], g.hem[k - SIDE + 1]), maxi(g.hem[k + SIDE - 1], g.hem[k + SIDE + 1]))) >= ON_WALL - 1:
+					beside.append(k)
+		for k in beside:
+			g.hem[k] = 1
 		return g
 
 	# Marks a box of size.x by size.z around `at`, turned like the park's row.
