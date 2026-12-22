@@ -46,10 +46,14 @@ func _run() -> void:
 		await _side_entry(tube)
 		await _ride(tube)
 		await _slip(tube)
-	await _east_entry(tubes[1], Vector3(44.87, -95.12, 334.80), Vector3(17.42, 7.86, -23.65),
+	await _bank_entry(tubes[1], Vector3(44.87, -95.12, 334.80), Vector3(17.42, 7.86, -23.65),
 		"a jump wide of the east mouth")
-	await _east_entry(tubes[1], _on_bank(Vector3(41.79, -96.54, 331.67)), Vector3(12.18, 5.13, 2.95),
+	await _bank_entry(tubes[1], _on_bank(Vector3(41.79, -96.54, 331.67)), Vector3(12.18, 5.13, 2.95),
 		"a roll that slides along the east edge")
+	await _bank_entry(tubes[1], Vector3(39.24, -94.49, 329.23), Vector3(18.85, 3.58, -0.60),
+		"a ball that skates across the east mouth")
+	await _bank_entry(tubes[2], Vector3(-37.25, -97.10, 323.16), Vector3(-9.91, -0.19, -9.63),
+		"a ball that skates across the high mouth")
 	await _west_bank(tubes[0])
 	quit(t.verdict())
 
@@ -131,8 +135,8 @@ func _west_bank(tube: WaterTube) -> void:
 	await physics_frame
 
 
-# Two hand approaches that carried the ball outside the closed bore.
-func _east_entry(tube: WaterTube, start: Vector3, velocity: Vector3, label: String) -> void:
+# Bank approaches that carried the ball outside the closed bore.
+func _bank_entry(tube: WaterTube, start: Vector3, velocity: Vector3, label: String) -> void:
 	var way := tube.course
 	var ball: Player = _start(way, 0.0, 14.0, 5046.25).ball
 	ball.reset_to(start, velocity)

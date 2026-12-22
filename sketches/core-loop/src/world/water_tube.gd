@@ -133,6 +133,14 @@ class Course extends RefCounted:
 		return Transform3D(bent, bend_at - bend_axis.cross(bent.z) * bend_r + bent.z * past)
 
 	func half(s: float) -> Vector2:
+		var size := _taper(s)
+		# The shorter flares need space to finish a turn before the wall closes.
+		if return_m > 0.0 and open_m <= 0.0 and s > -mouth_m and s < lead:
+			var meet := smoothstep(-mouth_m + 3.0, throat(), s) * smoothstep(lead, throat(), s)
+			size.x = lerpf(size.x, 15.0, meet)
+		return size
+
+	func _taper(s: float) -> Vector2:
 		# Leave the whole open run wide enough to catch a jump across the
 		# bank. Narrow inside the closed tube, finishing before the twist.
 		if open_m > 0.0 and s < lead:
@@ -416,10 +424,9 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 				point.y += 1.4 * crown * cross_slope * smoothstep(1.0, 0.4, distance)
 			# Round the outside of the bank back towards the water.
 			if course.open_m > 0.0 and distance > 0.0:
-				var shoulder := smoothstep(0.25, 0.69, distance) * smoothstep(1.0, 0.69, distance)
+				var shoulder := smoothstep(0.16, 0.5, distance) * smoothstep(1.0, 0.5, distance)
 				var rim := smoothstep(-course.mouth_m - course.apron_m, -course.mouth_m, s)
-				var height := lerpf(2.5, 4.4, smoothstep(-course.mouth_m, -course.mouth_m + 7.0, s))
-				var bank := height * shoulder * rim * smoothstep(seam, course.throat(), s)
+				var bank := 4.4 * shoulder * rim * smoothstep(seam, course.throat(), s)
 				point.y = minf(course.start.y - course.bore.y * 0.55, point.y + bank)
 			row.append(point)
 		out.append(row)
