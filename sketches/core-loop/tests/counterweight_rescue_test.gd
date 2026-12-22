@@ -3,8 +3,8 @@ extends SceneTree
 
 # Kest's way out of the Pit, worked by the counterweight: the real ball on the real skip over the last edge.
 # A slam takes the skip to the bottom, brings the cage to the top, frees Kest and throws the ball out toward the
-# headframe; a touch only moves the machine a little; a ball parked under or behind it is never pinned; the end is
-# the same at 60, 90 and 120 steps; a retry puts it back.
+# headframe; a touch only moves the machine a little; a ball that rides the skip down, or is parked under or
+# behind it, is never held; the end is the same at 60, 90 and 120 steps; a retry puts it back.
 # `-- plant_stop` (the lip never drops), `-- plant_rope` (the cage rises and the skip stays) and
 # `-- plant_never` (the machine never says it is done) must each turn it red.
 
@@ -68,6 +68,7 @@ func _run() -> void:
 		t.check("the skip's floor is level with the bench", absf(rig.skip_top().y - rig.ledge().y) < 0.05, "%.2f and %.2f" % [rig.skip_top().y, rig.ledge().y])
 		await _touch()
 		await _slam()
+		await _ride()
 		await _parked()
 		await _rates()
 		await _retry()
@@ -129,8 +130,8 @@ func _rope_drift(rig, length: float) -> float:
 		+ (rig.wheel_at().y - (rig.skip_body().global_position.y + Rig.RING_UP)) - length)
 
 
-# Rolls at the skip along the chute's line and, asked to, hops and slams onto it.
-func _drive(rig, speed: float, slam: bool, heft := 1.0) -> Dictionary:
+# Rolls at the skip along the chute's line and, asked to, hops and slams onto it, or hops onto it and stays on.
+func _drive(rig, speed: float, slam: bool, heft := 1.0, hop := false) -> Dictionary:
 	player.heft_of = func() -> float: return heft
 	var fwd: Vector3 = rig.forward()
 	var centre: Vector3 = rig.skip_top()
@@ -155,6 +156,9 @@ func _drive(rig, speed: float, slam: bool, heft := 1.0) -> Dictionary:
 				player.source.press["jump_pressed"] = true
 			if jumped >= 0.0 and clock - jumped > 0.3 and rig.blows == 0:
 				hold["brake_held"] = true
+		if hop and jumped < 0.0 and along > -maxf(5.0, Vector2(v.x, v.z).length() * 0.95):
+			jumped = clock
+			player.source.press["jump_pressed"] = true
 		player.source.hold = hold
 		run["rise"] = maxf(run["rise"], rig.rise)
 		run["rope"] = maxf(run["rope"], _rope_drift(rig, length))
@@ -198,6 +202,14 @@ func _slam() -> void:
 	t.check("%s is unlocked by the counterweight rescue" % PILOT, game.ctx.profile.has_pilot(PILOT))
 	game.world.rescue.complete("dig")
 	t.eq("and the rescue is told once", rescued, ["dig"])
+
+
+# A hop lands on the floor and rides it down while it tips up around the ball.
+func _ride() -> void:
+	var rig = _fresh()
+	var run := await _drive(rig, 24.0, false, 1.0, true)
+	t.check("a ball that rides the skip down is not left inside it", run["free"] and run["left"],
+		"free %s, left %s, at %.1f m/s" % [run["free"], run["left"], run["out"]])
 
 
 # A ball parked where the iron comes down gets pushed out by it, and can drive away.

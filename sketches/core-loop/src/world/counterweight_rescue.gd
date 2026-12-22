@@ -7,6 +7,7 @@ extends Node3D
 # velocity. CounterweightDress gives it its looks and sounds.
 
 const Hoist := preload("res://src/combat/pit_hoist.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const BY := "counterweight"
 
@@ -50,6 +51,8 @@ const HOME_SPEED := 6.0
 const TOUCH := 1.25
 const CLEAR_SECONDS := 0.2
 const GATE_SECONDS := 0.12
+# How fast the tipping floor may press into a ball lying on it: slow enough to roll it on, never to swallow it.
+const EASE := 4.0
 # The boss's rail: how much of a ball's speed along the chute and downward drives the skip.
 const RAIL := Vector2(0.45, 0.893)
 
@@ -96,9 +99,13 @@ var _clear := CLEAR_SECONDS
 var _armed := true
 # The skip's own speed downward in the last step: a ball that only falls along with it has struck nothing.
 var _going := 0.0
+# How far the floor has tipped up, 0 to 1.
+var _tip := 0.0
 
 var _frame: AnimatableBody3D
 var _floor: AnimatableBody3D
+var _wedges: Array[CollisionShape3D] = []
+var _smooth: CollisionShape3D
 var _gate: AnimatableBody3D
 var _cage: AnimatableBody3D
 var _sill: StaticBody3D
@@ -133,7 +140,10 @@ func setup(ctx, site, spec: Dictionary) -> void:
 		rise = travel
 		spent = true
 		gate_open = 1.0
+	_tip = _wanted_tip()
 	_pose()
+	if spent:
+		_smooth_over()
 
 
 func pilot_id() -> String:
@@ -236,7 +246,12 @@ func _physics_process(delta: float) -> void:
 	_going = (rise - was) / delta
 	if spent:
 		gate_open = minf(1.0, gate_open + delta / GATE_SECONDS)
+	_tip_floor(delta)
 	_pose()
+	if spent and _smooth.disabled and _tip >= 1.0:
+		var spot := _ball_in_skip()
+		if not spot.is_finite() or _room(_tip, spot) > Tuning.RADIUS + 0.3:
+			_smooth_over()
 
 
 func _read_ball(delta: float) -> void:
@@ -276,7 +291,10 @@ func touches(ball: Vector3) -> bool:
 
 # How high the floor stands over the lip at `along` metres from the skip's middle, forward positive.
 func floor_height(along: float) -> float:
-	var corners := profile()
+	return _height(profile(), along)
+
+
+func _height(corners: Array[Vector2], along: float) -> float:
 	for i in range(1, corners.size()):
 		if along >= corners[i].x:
 			var t := inverse_lerp(corners[i - 1].x, corners[i].x, along)
@@ -286,7 +304,10 @@ func floor_height(along: float) -> float:
 
 # The floor's corners as (along, up), from the lip backwards.
 func profile() -> Array[Vector2]:
-	var tip := smoothstep(tip_from * travel, tip_to * travel, rise)
+	return _profile_at(_tip)
+
+
+func _profile_at(tip: float) -> Array[Vector2]:
 	var out: Array[Vector2] = [Vector2(SKIP_HALF, 0.0)]
 	var run := 2.0 * SKIP_HALF / chute_deg.size()
 	for deg: float in chute_deg:
@@ -328,6 +349,61 @@ func _arrive() -> void:
 	_site.complete(quest)
 
 
+func _wanted_tip() -> float:
+	return smoothstep(tip_from * travel, tip_to * travel, rise)
+
+
+# The floor tips up as the skip goes down, but never up into a ball: it waits for the ball to be out of its way,
+# or eases it along.
+func _tip_floor(delta: float) -> void:
+	var want := _wanted_tip()
+	var spot := _ball_in_skip()
+	if want <= _tip or not spot.is_finite():
+		_tip = want
+		return
+	var room := minf(_room(_tip, spot), Tuning.RADIUS) - EASE * delta
+	if _room(want, spot) >= room:
+		_tip = want
+		return
+	var high := want
+	for i in 8:
+		var mid := (_tip + high) * 0.5
+		if _room(mid, spot) >= room:
+			_tip = mid
+		else:
+			high = mid
+
+
+# The ball as (along, up) from the lip, or infinity when it is nowhere near the floor.
+func _ball_in_skip() -> Vector2:
+	var player = _ctx.player
+	if player == null or player.body() == null:
+		return Vector2.INF
+	var local: Vector3 = player.shown_position() - skip_top()
+	var along := local.dot(_forward)
+	if absf(local.dot(_side)) > SKIP_WALL + Tuning.RADIUS or absf(along) > SKIP_HALF + Tuning.RADIUS or local.y < -FLOOR_THICK:
+		return Vector2.INF
+	return Vector2(along, local.y)
+
+
+# How far the middle of a ball at `spot` is from the floor tipped this far; below zero when it is under it.
+func _room(tip: float, spot: Vector2) -> float:
+	var corners := _profile_at(tip)
+	var near := INF
+	for i in range(1, corners.size()):
+		near = minf(near, spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, corners[i - 1], corners[i])))
+	return near if spot.y > _height(corners, spot.x) else -near
+
+
+# Once the skip is home, its floor up and no ball against it, the wedges become one skin with no seam for a
+# falling ball to catch on. Until then the wedges stay, which push a ball out and never hold one.
+func _smooth_over() -> void:
+	(_smooth.shape as ConcavePolygonShape3D).set_faces(chute(profile()))
+	_smooth.disabled = false
+	for solid in _wedges:
+		solid.disabled = true
+
+
 func _say(fact: String, at: Vector3) -> void:
 	if _ctx.events != null:
 		_ctx.events.world_fact.emit(fact, at)
@@ -341,7 +417,8 @@ func _pose() -> void:
 	var corners := profile()
 	if corners[-1].y != _tipped:
 		_tipped = corners[-1].y
-		((_floor.get_child(0) as CollisionShape3D).shape as ConcavePolygonShape3D).set_faces(chute(corners))
+		for i in _wedges.size():
+			(_wedges[i].shape as ConvexPolygonShape3D).points = wedge(corners[i], corners[i + 1])
 	_gate.global_transform = Transform3D(basis * Basis(Vector3.RIGHT, PI * 0.5 * gate_open), top + _forward * SKIP_HALF)
 	_cage.global_transform = Transform3D(Basis(-_side, Vector3.UP, -_forward), cage_base())
 	_door_shape.disabled = spent
@@ -366,8 +443,17 @@ func _shape(body: Node3D, size: Vector3, at: Vector3) -> CollisionShape3D:
 	return shape
 
 
-# The chute as one closed skin, solid down to the skip's floor, so there is no hollow under it to get into and
-# no seam on top for a falling ball to catch on. Across, up and along the skip; `corners` is the profile.
+# One length of the chute, solid down to the skip's floor. Across, up and along the skip; `front` and `back`
+# are profile corners.
+static func wedge(front: Vector2, back: Vector2) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for x: float in [-PLANK_WIDE * 0.5, PLANK_WIDE * 0.5]:
+		out.append_array([Vector3(x, front.y, front.x), Vector3(x, back.y, back.x),
+			Vector3(x, -FLOOR_THICK, back.x), Vector3(x, -FLOOR_THICK, front.x)])
+	return out
+
+
+# The whole chute as one closed skin; `corners` is the profile.
 static func chute(corners: Array[Vector2]) -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	var half := PLANK_WIDE * 0.5
@@ -397,11 +483,17 @@ func _build_skip() -> void:
 	steel.absorbent = chute_absorbs
 	steel.bounce = 0.25 if chute_absorbs else 0.0
 	_floor.physics_material_override = steel
+	for i in chute_deg.size():
+		var solid := CollisionShape3D.new()
+		solid.shape = ConvexPolygonShape3D.new()
+		_floor.add_child(solid)
+		_wedges.append(solid)
 	var skin := ConcavePolygonShape3D.new()
 	skin.backface_collision = true
-	var shape := CollisionShape3D.new()
-	shape.shape = skin
-	_floor.add_child(shape)
+	_smooth = CollisionShape3D.new()
+	_smooth.shape = skin
+	_smooth.disabled = true
+	_floor.add_child(_smooth)
 
 
 # The corners of the iron apron from the bench out to the skip's back edge: nothing to fall down between them.
