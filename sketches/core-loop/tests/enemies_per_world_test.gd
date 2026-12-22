@@ -192,8 +192,10 @@ func _stage(stage: int) -> void:
 	_spawned.clear()
 	for rank in waking.crew_for(own, world, stage):
 		PackMuster.send(ctx.spawner, rank, here)
-	_judge("stage %d waking crew on the ground" % stage, world, stage, _spawned)
-	_t.eq("stage %d a waking swarm fills exactly one rack" % stage, _spawned.size(), 6 if own == "swarm_remnant" else 1)
+	# An event-only remnant may wake here but is forbidden in a road pack.
+	_t.check("stage %d the waking crew has its own bodies and one leader" % stage,
+		_spawned.all(func(e): return e[1] == own) and _spawned.filter(func(e): return e[0].leads_pack).size() == 1)
+	_t.eq("stage %d the waking machine fills one rack or stands alone" % stage, _spawned.size(), 6 if own == "swarm_remnant" else 1)
 	_clear()
 	_t.eq("stage %d still wakes its own machine" % stage, waking.crew_for(own, world, stage).map(func(rank: Dictionary) -> String: return rank.kind), [own])
 	await physics_frame

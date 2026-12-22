@@ -180,7 +180,7 @@ func _double_shift(view: EventView, gate: Gates) -> void:
 	view.show_arrivals(warned)
 	_t.check("Double shifts warn a single leader, both crew hulls and just one perch", gate.multimesh.visible_instance_count == 4
 		and warned[0].rank.lead and not warned[0].has("half") and warned[1].half and warned[2].half
-		and warned[2].at == warned[1].at + Vector2(2.6, 0.0) and warned[2].affix == "rail")
+		and is_equal_approx(warned[2].at.distance_to(warned[1].at), 2.6) and warned[2].at.length() >= warned[1].at.length() and warned[2].affix == "rail")
 	var due := director.advance(1.01, 0)
 	var sites := World.arrival_sites(due, true)
 	_t.check("Both partners keep their warned spots and the original wave stays intact", due.size() == 3

@@ -377,15 +377,20 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 		taken.append(chosen)
 		queued += 1
 	if queued > 0:
-		_rank_last(queued)
+		_rank_last(queued, ball)
 		_pack_seq += 1
 	return queued
 
 
-func _rank_last(count: int) -> void:
+func _rank_last(count: int, ball: Vector2) -> void:
 	var pack := arrivals.slice(arrivals.size() - count)
 	var ranks := PackMuster.ranks(pack.map(func(a: Dictionary) -> String: return KIND_NAMES[a["kind"]]))
 	for i in pack.size():
+		# Decide the side once. A second hull just inside the exclusion circle
+		# would get a warning but be silently dropped when the wave lands.
+		var at: Vector2 = pack[i].at
+		if not ranks[i].lead and at.x < ball.x:
+			ranks[i]["twin_left"] = true
 		pack[i]["rank"] = ranks[i]
 
 
@@ -734,7 +739,7 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 		if extra > 0 and i >= kinds.size() - extra:
 			extras_placed += 1
 	if queued > 0:
-		_rank_last(queued)
+		_rank_last(queued, ball)
 	if _park_map == null or queued > 0:
 		_pack_seq += 1
 	if affixed and queued > 0:
@@ -1191,7 +1196,7 @@ func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive:
 				"home": id, "role": Cards.role_of(kind_name), "vignette": "camp_door"})
 			queued += 1
 		if queued > 0:
-			_rank_last(queued)
+			_rank_last(queued, ball)
 			_pack_seq += 1
 			_home_timers[id] = maxf(1.0, float(rein.get("every_s", 30.0)))
 			_arrivals_made += 1
