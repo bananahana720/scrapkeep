@@ -25,6 +25,8 @@ const PARKS := {
 	"park_crown": {"stack": "world_three", "beds": Vector4(10, 0, 1, 2), "floor": HIGHDRAFT},
 }
 const DEPOSIT_SIDE := 801
+const WORKS_SIDE := 1024
+const WORKS_LAYERS := 2
 const STACK := "res://assets/textures/surfaces/%s_%s.webp"
 
 static var _active: RefCounted
@@ -36,6 +38,8 @@ var _nr: TextureLayered
 var _bedding: Texture2D
 var _deposits: Texture2D
 var _lava: Texture2D
+var _works: TextureLayered
+var _works_rect := Vector4.ZERO
 
 
 # Call once on an instantiated glTF, before batching it. Override the
@@ -82,7 +86,7 @@ static func rock_material(id: String) -> ShaderMaterial:
 	return rock
 
 
-func load_park(id: String, rows: Array) -> void:
+func load_park(id: String, rows: Array, works := {}) -> void:
 	_row = PARKS.get(id, {})
 	if _row.is_empty() or not ResourceLoader.exists(STACK % [_row.stack, "ah"]):
 		return
@@ -92,6 +96,9 @@ func load_park(id: String, rows: Array) -> void:
 	_deposits = _read_deposits(id)
 	if _row.has("column_m"):
 		_lava = _lava_field(rows)
+	if not works.is_empty():
+		_works = _read_works(id)
+		_works_rect = Vector4(works.origin[0], works.origin[1], WORKS_SIDE, WORKS_SIDE)
 
 
 # Store proximity to the flow on the same two-metre grid as deposits.
@@ -132,6 +139,24 @@ static func _read_deposits(id: String) -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
+# Ruts, spill, brine and bench lips, see tools/park_works.gd.
+static func _read_works(id: String) -> TextureLayered:
+	var path := "res://assets/park/%s/works.bin" % id
+	var bytes := WORKS_SIDE * WORKS_SIDE * 4
+	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if file == null or file.get_length() != bytes * WORKS_LAYERS:
+		push_error("Missing or invalid park works map %s" % path)
+		return null
+	var layers: Array[Image] = []
+	for i in WORKS_LAYERS:
+		var image := Image.create_from_data(WORKS_SIDE, WORKS_SIDE, false, Image.FORMAT_RGBA8, file.get_buffer(bytes))
+		image.generate_mipmaps()
+		layers.append(image)
+	var works := Texture2DArray.new()
+	works.create_from_images(layers)
+	return works
+
+
 # Five centimetres per texel keeps thin dark joints visible up close.
 # Row one records bed identity and distance below the last hard lip.
 # Walk down twice to carry over ledges from the previous period.
@@ -170,6 +195,8 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_nr", _nr)
 	RenderingServer.global_shader_parameter_set(&"world_deposits", _deposits)
 	RenderingServer.global_shader_parameter_set(&"world_lava", _lava)
+	RenderingServer.global_shader_parameter_set(&"world_works", _works)
+	RenderingServer.global_shader_parameter_set(&"world_works_rect", _works_rect if _works != null else Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_bedding", _bedding)
 	RenderingServer.global_shader_parameter_set(&"world_dip", RockBeds.DIP)
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", _row.floor)
@@ -193,6 +220,8 @@ static func reset() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_deposits", null)
 	RenderingServer.global_shader_parameter_set(&"world_lava", null)
+	RenderingServer.global_shader_parameter_set(&"world_works", null)
+	RenderingServer.global_shader_parameter_set(&"world_works_rect", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_bedding", null)
 	RenderingServer.global_shader_parameter_set(&"world_dip", Vector2.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_ah", null)

@@ -136,6 +136,8 @@ const WALL_FIELDS := {"radius_m": "n", "from_deg": "n", "to_deg": "n", "curl_m":
 const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
+const WORKS_FIELDS := {"origin": "v2", "rows": "a"}
+const WORKS_ROW_FIELDS := {"id": "s", "kind": ["haul", "track", "spill", "brine"]}
 const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
 const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "heading_deg": "n"}
@@ -288,6 +290,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		var lanes := _rows(out, park, "wear_rows", WEAR_FIELDS)
 		for id in lanes:
 			_wear_row(out, id, lanes[id])
+	if park.has("works") and _fields(out, "works", park["works"], WORKS_FIELDS):
+		var works := _rows(out, park["works"], "rows", WORKS_ROW_FIELDS)
+		for id in works:
+			_works_row(out, id, works[id])
 	if park.has("sunk_rows"):
 		var sunk := _rows(out, park, "sunk_rows", SUNK_FIELDS)
 		for id in sunk:
@@ -465,6 +471,17 @@ static func _wear_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "points", "points must be two or more [x, z] pairs")
 	if float(row["width_m"]) <= 0.0:
 		_add(out, id, "width", "width_m %s must be above 0" % str(row["width_m"]))
+
+
+static func _works_row(out: Array, id: String, row: Dictionary) -> void:
+	if row["kind"] in ["haul", "track"]:
+		var points = row.get("points")
+		if not points is Array or points.size() < 2 or not points.all(func(p): return _is_vec(p, 2)):
+			_add(out, id, "points", "points must be two or more [x, z] pairs")
+		if row["kind"] == "haul" and not (_is_num(row.get("width_m")) and float(row["width_m"]) > 0.0):
+			_add(out, id, "width", "a haul road needs a width_m above 0")
+	elif not _is_vec(row.get("at"), 2) or not _is_vec(row.get("size"), 2) or minf(row["size"][0], row["size"][1]) <= 0.0:
+		_add(out, id, "size", "%s needs at [x, z] and a size [x, z] above 0" % row["kind"])
 
 
 static func _sunk_row(out: Array, id: String, row: Dictionary) -> void:

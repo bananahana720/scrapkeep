@@ -15,7 +15,7 @@ const HELP = `Keeps every park's baked maps in step with its layout file.
   --map park_dam     look at one park only (repeatable)
   --sketch-dir DIR   the Godot project (default sketches/core-loop)
 
-Editing a park's layout file makes all three of its maps out of date. Editing a
+Editing a park's layout file makes all of its maps out of date. Editing a
 file named in a bake tool's TOOL_FILES makes that map out of date in every park.`;
 
 // quirk: these run in this order, because the graph and the region maps are made from the bake.
@@ -30,6 +30,12 @@ const STAGES = [
     tool: "park_region_bake",
     meta: "terrain3d_bake.json",
     hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
+  },
+  {
+    tool: "park_works",
+    meta: "works.json",
+    hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
+    needs: "works",
   },
 ];
 
@@ -67,13 +73,15 @@ export function parkIds(sketchDir) {
 
 export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
   if (ids.length === 0) return [];
-  const tools = Object.fromEntries(STAGES.map(({ tool }) => [tool, toolSha(sketchDir, tool)]));
+  const tools = {};
   const stale = [];
   for (const id of ids) {
     const layout = path.join(sketchDir, "src", "world", "park", `${id}.json`);
     const dir = path.join(sketchDir, "assets", "park", id);
     let rebuildRest = false;
-    for (const { tool, meta, hashes } of STAGES) {
+    for (const { tool, meta, hashes, needs } of STAGES) {
+      if (needs && !(needs in JSON.parse(readFileSync(layout, "utf8")))) continue;
+      tools[tool] ??= toolSha(sketchDir, tool);
       const metaFile = path.join(dir, meta);
       const info = existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, "utf8")) : null;
       const reasons = [];
