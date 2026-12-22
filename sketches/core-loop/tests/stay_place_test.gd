@@ -215,10 +215,10 @@ func _event() -> void:
 		Engine.physics_ticks_per_second = rate
 		waits.append(await _siren(rate, 1))
 	Engine.physics_ticks_per_second = hz
-	t.check("one hit and the way opens after its warning, at every rate", waits.min() >= 6.0 and waits.max() - waits.min() <= 0.1, str(waits))
+	t.check("one hit and the way opens after its warning, at every rate", waits.all(func(w): return w.took >= 6.0 and w.on_the_bar), str(waits))
 	gained.clear()
-	var stayed: float = await _siren(hz, 3)
-	t.check("each hit while it waits gives it the whole warning again", stayed >= waits[0] + 7.0, "%.1f against %.1f s" % [stayed, waits[0]])
+	var stayed: Dictionary = await _siren(hz, 3)
+	t.check("each hit while it waits gives it the whole warning again", stayed.took >= 8.0 + 6.0 and stayed.on_the_bar, str(stayed))
 	var place := _place()
 	t.check("it has begun, so no hit counts any more", not place.can_raise() and not place.raise())
 	t.eq("nothing is paid while the rock moves", gained.size(), 0)
@@ -313,9 +313,14 @@ func _fought(rate: int) -> void:
 
 
 # Start the event, hit again every 4 s until that many hits are in, and time it to its start.
-func _siren(rate: int, hits: int) -> float:
+# It starts on the first bar of the music after the whole warning since the last hit. Where the bars lie when the test
+# begins to count is chance, so the wait itself may differ by up to a bar. That it is this bar may not.
+func _siren(rate: int, hits: int) -> Dictionary:
 	await _enter(3, true)
 	var place := _place()
+	var slump := _slump()
+	var began: float = g.world.events.stage_time
+	var due := -1.0
 	var at: Vector3 = place.hit_at() + Vector3(-12, 1.5, 0)
 	g.player.reset_to(at, Vector3.ZERO)
 	place.raise()
@@ -323,9 +328,19 @@ func _siren(rate: int, hits: int) -> float:
 	while not place.is_over() and ticks < rate * 40:
 		await physics_frame
 		ticks += 1
+		if due < 0.0 and slump.phase == EventDirector.ANNOUNCED:
+			due = _bar_after_warning(slump) - began
 		if ticks % (4 * rate) == 0 and place.step < hits:
 			place.raise()
-	return float(ticks) / rate
+			due = _bar_after_warning(slump) - began
+	var took := float(ticks) / rate
+	return {"took": took, "due": due, "on_the_bar": due > 0.0 and took > due - 0.001 and took < due + 1.5 / rate}
+
+
+func _bar_after_warning(slump: Dictionary) -> float:
+	var bar: float = slump.context.bar_s
+	var first: float = slump.context.bar_origin_s
+	return first + ceilf((g.world.events.stage_time + 6.0 - first) / bar - 0.000001) * bar
 
 
 func _storm() -> void:
@@ -367,7 +382,10 @@ func _strikes(park: Dictionary) -> void:
 		var fresh: int = await _throw()
 		if rests:
 			t.eq("no new strike in the flight from the second thrower", fresh, 0)
-			t.check("and after the landing they go on", not g.world.strike_field().resting() and await _drawn(rod))
+			var lay := await _lay_before_it_ended()
+			t.check("the storm rests until the ball has lain where it landed, and no longer",
+				absf(lay - 0.1) < 2.5 / Engine.physics_ticks_per_second, "%.2f s on the ground" % lay)
+			t.check("and after the landing they go on", await _drawn(rod))
 		else:
 			t.check("without the field the same flight gets one, so the test can see it", fresh > 0)
 	var carry = preload("res://src/world/events/carried_strike.gd").new([Vector3(0, 0, 20)] as Array[Vector3])
@@ -383,8 +401,23 @@ func _on_ground(at: Array) -> Vector3:
 	return Vector3(at[0], g.ctx.terrain.height(at[0], at[1]), at[1])
 
 
-# Roll towards the rod from 40 m and say whether the storm picks it.
+# How long the ball has lain on the ground without a break when the storm's rest ends. It comes down at 46 m/s and may
+# bounce, which takes as long as it takes. INF when the rest does not end.
+func _lay_before_it_ended() -> float:
+	var hz := Engine.physics_ticks_per_second
+	var ground := 1
+	for i in 5 * hz:
+		if not g.world.strike_field().resting():
+			return float(ground) / hz
+		await physics_frame
+		ground = ground + 1 if g.world.ride == null and g.player.state.grounded else 0
+	return INF
+
+
+# Roll towards the rod from 40 m and say whether the storm picks it. A strike it has begun elsewhere takes 4 s, longer
+# than the ball needs, so that one is taken back first.
 func _drawn(rod: Vector3) -> bool:
+	g.world.strike_field().carry.reset()
 	var from := rod + Vector3(0, 0, 40)
 	from.y = g.ctx.terrain.height(from.x, from.z) + 1.5
 	g.player.reset_to(from, Vector3(0, 0, -14))
@@ -418,6 +451,4 @@ func _throw() -> int:
 		var has: bool = field.carry.needle().is_finite()
 		fresh += int(has and not had)
 		had = has
-	for i in 30:
-		await physics_frame
 	return fresh
