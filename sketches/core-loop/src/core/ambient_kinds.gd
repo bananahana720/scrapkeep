@@ -205,6 +205,15 @@ static func reset_for_tests() -> void:
 	_by_park.clear()
 
 
+# Where groups of tank floats wait in a park: {"id", "at": [x, z], "count": [least, most]}.
+static func floats_in(map_id: String) -> Array:
+	var path := "res://assets/park/%s/ambient.json" % map_id
+	if not FileAccess.file_exists(path):
+		return []
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed.get("floats", []) if parsed is Dictionary else []
+
+
 static func row(id: String) -> Dictionary:
 	return KINDS.get(id, {})
 

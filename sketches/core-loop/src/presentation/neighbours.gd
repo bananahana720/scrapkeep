@@ -1,0 +1,168 @@
+extends Node3D
+
+# Everybody who never attacks and answers the ball: today the tank floats. Who they are and what they do is in
+# float_flock.gd. Here they get to know the ball, the ground and what is dangerous, and are drawn and heard.
+
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
+const FloatFlock := preload("res://src/presentation/float_flock.gd")
+
+const LOOK_EVERY_S := 0.15
+const SMASH_MPS := 15.0
+const VOICES := 3
+const SOUND_GAP_S := 0.07
+const SOUNDS := {
+	"knock": ["res://assets/audio/ambient/weir_keeper_react.wav", -9.0, 1.5],
+	"scatter": ["res://assets/audio/ambient/prospector_react.wav", -13.0, 1.35],
+	"land": ["res://assets/audio/ambient/weir_keeper_react.wav", -22.0, 2.1],
+	"climb": ["res://assets/audio/ambient/weir_keeper_react.wav", -19.0, 1.9],
+	"shout": ["res://assets/audio/ambient/net_weaver_react.wav", -14.0, 1.5],
+}
+const FACTS := {"join": "floats_joined", "scatter": "floats_scattered", "lost": "float_lost", "knock": "float_knocked"}
+
+const ROD_M := 0.62
+const ROD_DOWN := 1.45
+const COPPER := Color(0.72, 0.43, 0.28)
+const BRASS := Color(0.74, 0.62, 0.34)
+
+var ctx
+var flock := FloatFlock.new()
+
+var _views: Array[Node3D] = []
+var _voices: Array[AudioStreamPlayer3D] = []
+var _look_wait := 0.0
+var _sound_wait := 0.0
+var _dangers := PackedVector3Array()
+
+
+func setup(context) -> void:
+	ctx = context
+	name = "Neighbours"
+	ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void: _people(stage))
+	ctx.events.world_fact.connect(func(kind: String, at: Vector3) -> void:
+		if kind == "piece_shattered":
+			_smashed(at))
+	ctx.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float) -> void: _smashed(at))
+	ctx.events.bumped.connect(func(at: Vector3, _normal: Vector3, speed: float) -> void:
+		if speed >= SMASH_MPS:
+			_smashed(at))
+	ctx.events.enemy_killed.connect(func(_kind: String, at: Vector3, _scrap: int) -> void: _smashed(at))
+	for i in VOICES:
+		var voice := AudioStreamPlayer3D.new()
+		voice.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+		voice.unit_size = 6.0
+		voice.max_distance = 60.0
+		add_child(voice)
+		_voices.append(voice)
+	if ctx.terrain.is_ready(ctx.terrain.stage):
+		_people(ctx.terrain.stage)
+
+
+func _smashed(at: Vector3) -> void:
+	flock.scare(at)
+
+
+func _people(stage: int) -> void:
+	for view in _views:
+		view.queue_free()
+	_views.clear()
+	var ground: Callable = ctx.terrain.ground_callable(stage)
+	flock.setup(AmbientKinds.floats_in(String(ctx.stages.of(stage).map)), ctx.run.run_seed + stage,
+		func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y)
+	for tin in flock.tins:
+		var view := _block()
+		add_child(view)
+		_views.append(view)
+
+
+func _process(delta: float) -> void:
+	visible = ctx.flow.in_play() and not ctx.flow.boss_active
+	if not visible or _views.is_empty():
+		return
+	_look_wait -= delta
+	if _look_wait <= 0.0:
+		_look_wait = LOOK_EVERY_S
+		_look_out()
+	var state = ctx.player.state
+	flock.step(minf(delta, 0.1), ctx.player.shown_position(), state.velocity, state.grounded, state.contact_normal, _dangers)
+	_sound_wait -= delta
+	for thing in flock.happened:
+		_tell(thing[0], thing[1], thing[2])
+	flock.happened.clear()
+	for i in _views.size():
+		_draw(_views[i], flock.tins[i])
+
+
+# Whoever attacks, and wherever something is about to land.
+func _look_out() -> void:
+	_dangers.clear()
+	for group in ["enemy", "telegraph", "enemy_shot"]:
+		for node in get_tree().get_nodes_in_group(group):
+			if node is Node3D and node.is_visible_in_tree() and not (node.has_method("is_dead") and node.is_dead()):
+				_dangers.append(node.threat_at() if node.has_method("threat_at") else node.global_position)
+
+
+func _tell(what: String, at: Vector3, force: float) -> void:
+	if FACTS.has(what):
+		ctx.events.world_fact.emit(FACTS[what], at)
+	if not SOUNDS.has(what) or _sound_wait > 0.0:
+		return
+	for voice in _voices:
+		if voice.playing:
+			continue
+		var row: Array = SOUNDS[what]
+		voice.stream = load(row[0])
+		voice.volume_db = row[1] + linear_to_db(clampf(force, 0.1, 1.0))
+		voice.pitch_scale = row[2] * randf_range(0.9, 1.12)
+		voice.position = at
+		voice.play()
+		_sound_wait = SOUND_GAP_S
+		return
+
+
+func _draw(view: Node3D, tin: FloatFlock.Tin) -> void:
+	view.visible = tin.fade > 0.01
+	if not view.visible:
+		return
+	var stand := Basis(Quaternion(Vector3.UP, tin.up)) if tin.up.dot(Vector3.UP) < 0.999 else Basis.IDENTITY
+	var turned := Basis(tin.spin) * stand * Basis(Vector3.UP, tin.yaw)
+	var fat := 1.0 - tin.squash * 0.5
+	view.transform = Transform3D(turned.scaled_local(Vector3(fat, 1.0 + tin.squash, fat) * maxf(tin.fade, 0.01)), tin.pos)
+	(view.get_child(1) as Node3D).basis = Basis.from_euler(Vector3((1.0 - tin.gauge) * -ROD_DOWN + tin.swing.y, 0.0, tin.swing.x))
+
+
+# A stand-in of plain blocks: ball, seam, rod, valve.
+func _block() -> Node3D:
+	var root := Node3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = FloatFlock.RADIUS
+	ball.height = FloatFlock.RADIUS * 2.0
+	root.add_child(_piece(ball, COPPER, Vector3.ZERO))
+	var arm := Node3D.new()
+	arm.position = Vector3.UP * FloatFlock.RADIUS * 0.6
+	root.add_child(arm)
+	var rod := CylinderMesh.new()
+	rod.top_radius = 0.022
+	rod.bottom_radius = 0.022
+	rod.height = ROD_M
+	arm.add_child(_piece(rod, BRASS, Vector3.UP * ROD_M * 0.5))
+	var valve := BoxMesh.new()
+	valve.size = Vector3(0.2, 0.09, 0.09)
+	arm.add_child(_piece(valve, BRASS, Vector3.UP * (ROD_M + 0.03)))
+	var seam := CylinderMesh.new()
+	seam.top_radius = FloatFlock.RADIUS + 0.012
+	seam.bottom_radius = FloatFlock.RADIUS + 0.012
+	seam.height = 0.03
+	root.add_child(_piece(seam, BRASS, Vector3.ZERO))
+	return root
+
+
+func _piece(mesh: Mesh, colour: Color, at: Vector3) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	var skin := StandardMaterial3D.new()
+	skin.albedo_color = colour
+	skin.metallic = 0.75
+	skin.roughness = 0.42
+	view.mesh = mesh
+	view.material_override = skin
+	view.position = at
+	return view

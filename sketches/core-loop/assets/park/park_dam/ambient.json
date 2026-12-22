@@ -5,5 +5,10 @@
     "dusk_quail",
     "puddle_toad",
     "weir_keeper"
+  ],
+  "floats": [
+    {"id": "intake_puddle", "at": [120.5, -356], "count": [3, 4]},
+    {"id": "rake_puddle", "at": [120, -176], "count": [3, 3]},
+    {"id": "lip_puddle", "at": [137, 158], "count": [2, 3]}
   ]
 }

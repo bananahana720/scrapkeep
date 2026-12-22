@@ -25,6 +25,7 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
+const Neighbours := preload("res://src/presentation/neighbours.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
@@ -69,6 +70,7 @@ var flourish_cues
 var set_dressing: Node3D
 var park_props: Node3D
 var ambient_life: Node3D
+var neighbours: Node3D
 var work_machines: Node3D
 var site_markers: Node3D
 var conduit_cable: Node3D
@@ -528,6 +530,10 @@ func _sync_dressing() -> void:
 		work_machines = WorkMachines.new()
 		add_child(work_machines)
 		work_machines.setup(ctx)
+	if not is_instance_valid(neighbours):
+		neighbours = Neighbours.new()
+		add_child(neighbours)
+		neighbours.setup(ctx)
 	if is_instance_valid(ambient_life):
 		ambient_life.free()
 	ambient_life = null
