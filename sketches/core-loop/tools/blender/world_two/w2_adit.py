@@ -245,7 +245,6 @@ def _add_far_portal(part):
 def _export_lod(rock_src, tag, rock_tris, max_tris, detail=True, with_props=True, far_mode=False):
     root = common.empty(tag)
     rock = sr.decimate_and_clean(rock_src, rock_tris, "Rock", keep_largest=True)
-    sr.paint_world_rock_cover(rock, wet_below_y=0.65, cave_z_min=-0.2)
     rock.parent = root
 
     acc = Part("TimberAndIron")
@@ -259,9 +258,9 @@ def _export_lod(rock_src, tag, rock_tris, max_tris, detail=True, with_props=True
     bmesh.ops.recalc_face_normals(acc.bm, faces=acc.bm.faces[:])
     acc_obj = acc.to_object(origin=(0.0, 0.0, 0.0), parent=root)
     acc_obj.name = "Fixtures"
+    sr.keep_single_color_attr(acc_obj, "Color")
 
-    # Merge flush y=0 floor slab directly into Rock (shares `world_rock` -> strictly 3 draws total!)
-    # Included on far LOD too so the rails rest solidly on Floor with zero L35 floating gap.
+    # Merge flush y=0 floor slab directly into Rock, then paint strictly ONE COLOR_0 cover mask!
     flr = Part("Floor")
     _add_flat_threshold_floor(flr)
     bmesh.ops.recalc_face_normals(flr.bm, faces=flr.bm.faces[:])
@@ -272,6 +271,16 @@ def _export_lod(rock_src, tag, rock_tris, max_tris, detail=True, with_props=True
     bpy.context.view_layer.objects.active = rock
     bpy.ops.object.join()
     rock.name = "Rock"
+    sr.paint_world_rock_cover(rock, wet_below_y=0.65, cave_z_min=-0.2, slot_name="world_rock")
+
+    # Loose spoil/talus boulders at foot on `world_rock_loose` (tilted beds in shader!)
+    loose_tris = 280 if detail else (140 if not far_mode else 56)
+    loose = sr.build_loose_boulders([
+        ("namaqualand_boulder_04", loose_tris, (-8.4, -0.45, -4.6), (6, -8, 125), (2.2, 2.0, 1.35)),
+        ("namaqualand_boulder_03", loose_tris, (8.6, -0.30, -5.2), (4, 10, 68), (2.6, 2.8, 1.55)),
+        ("namaqualand_boulder_04", max(48, loose_tris // 2), (10.8, -0.50, -3.4), (-6, 4, -18), (2.2, 2.4, 1.30)),
+    ], name="LooseRock", wet_below_y=0.65, cave_z_min=-0.2)
+    loose.parent = root
 
     if tag == "w2_adit":
         sr.raycast_opening_godot(rock, xs=(-4.2, -2.0, 0.0, 2.0, 4.2), ys=(0.8, 2.8, 5.2, 7.0), gz_from=-18.0, gz_clear_to=9.5)
@@ -307,9 +316,9 @@ def _export_solid_proxy(rock_src):
 def build_all():
     _setup_slots()
     rock_master = _build_master_rock()
-    _export_lod(rock_master, "w2_adit", rock_tris=9600, max_tris=14000, detail=True, with_props=True)
-    _export_lod(rock_master, "w2_adit_mid", rock_tris=2720, max_tris=4000, detail=False, with_props=False)
-    _export_lod(rock_master, "w2_adit_far", rock_tris=760, max_tris=1000, detail=False, with_props=False, far_mode=True)
+    _export_lod(rock_master, "w2_adit", rock_tris=8800, max_tris=14000, detail=True, with_props=True)
+    _export_lod(rock_master, "w2_adit_mid", rock_tris=2400, max_tris=4000, detail=False, with_props=False)
+    _export_lod(rock_master, "w2_adit_far", rock_tris=600, max_tris=1000, detail=False, with_props=False, far_mode=True)
     _export_solid_proxy(rock_master)
     bpy.data.objects.remove(rock_master, do_unlink=True)
 

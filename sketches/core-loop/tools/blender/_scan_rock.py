@@ -103,6 +103,10 @@ def load_closed_scan(name, target_tris=18000, thicken=0.0):
     bm.to_mesh(obj.data)
     bm.free()
     obj.data.materials.clear()
+    # Strip any imported vertex-color attributes (Poly Haven scans ship white BYTE_COLOR layers
+    # that become COLOR_0 and bury our world_rock cover mask in COLOR_1!).
+    while len(obj.data.color_attributes) > 0:
+        obj.data.color_attributes.remove(obj.data.color_attributes[0])
     return obj
 
 
@@ -141,24 +145,30 @@ def make_arch_prism(bm, x_hw, gz0, gz1, h, top_taper=0.92, floor_y=-0.03):
 
 def clamp_scan_region(obj, max_x=None, min_x=None, min_y=None, min_z=None, room_expand=None, floor_y=-2.5):
     """Hard-clamp a closed scan strictly outside the cave opening/room BEFORE joining & voxel-remesh,
-    with subtle rock ripple on clamped cheek faces so portal cuts look blasted rather than sawn."""
+    with 0.2-0.5 m multi-octave fractured rock relief pushing outward into the rock so inner cheeks
+    never read as flat sawn sheets (opening size stays completely clear!)."""
     for v in obj.data.vertices:
         gx, gy, gz = v.co.x, v.co.z, -v.co.y
         if gy < floor_y:
             v.co.z = floor_y
-        chip = 0.24 * math.sin(gy * 1.1 + gz * 0.7) + 0.14 * math.cos(gy * 2.3 - gz * 1.4)
+        # Multi-octave rock ledge/spall relief in [0.18, 0.56] m (always pushes AWAY from opening!)
+        n1 = 0.5 + 0.5 * math.sin(gy * 0.85 + gz * 0.62 + gx * 0.25)
+        n2 = 0.5 + 0.5 * math.cos(gy * 1.95 - gz * 1.35 + gx * 0.41)
+        n3 = 0.5 + 0.5 * math.sin(gz * 3.10 + gy * 0.55)
+        strata = 0.5 + 0.5 * math.sin(gy * 2.40 + 0.35 * gz)
+        chip = 0.16 + 0.22 * n1 + 0.14 * n2 + 0.08 * n3 * strata
         if max_x is not None:
             lim = -room_expand[1] if (room_expand and gz > room_expand[0]) else max_x
-            if gx > lim - abs(chip):
-                v.co.x = lim - abs(chip)
+            if gx > lim - chip:
+                v.co.x = lim - chip
         if min_x is not None:
             lim = room_expand[1] if (room_expand and gz > room_expand[0]) else min_x
-            if gx < lim + abs(chip):
-                v.co.x = lim + abs(chip)
-        if min_y is not None and gy < min_y:
-            v.co.z = min_y + abs(chip) * 0.6
-        if min_z is not None and gz < min_z:
-            v.co.y = -(min_z + abs(chip) * 0.8)
+            if gx < lim + chip:
+                v.co.x = lim + chip
+        if min_y is not None and gy < min_y + chip * 0.65:
+            v.co.z = min_y + chip * 0.65
+        if min_z is not None and gz < min_z + chip * 0.85:
+            v.co.y = -(min_z + chip * 0.85)
     obj.data.update()
 
 
@@ -276,18 +286,51 @@ def raycast_opening_godot(obj, xs, ys, gz_from=-18.0, gz_clear_to=9.5):
     return blocked == 0
 
 
-def paint_world_rock_cover(obj, wet_below_y=0.65, cave_z_min=0.0):
-    """Paint `world_rock` vertex color cover mask (linear channels):
+def keep_single_color_attr(obj, layer_name="Color"):
+    """Guarantee exactly ONE corner float-color attribute named `layer_name` (exports as COLOR_0 only)."""
+    ca = obj.data.color_attributes
+    target = ca.get(layer_name)
+    for attr in list(ca):
+        if attr != target:
+            ca.remove(attr)
+    if target is not None:
+        ca.active_color = target
+        ca.render_color_index = 0
+
+
+def _ensure_rock_mat(slot_name="world_rock"):
+    if slot_name not in common.SLOTS:
+        common.SLOTS[slot_name] = {"vc": True, "rough": 0.92, "metal": 0.0}
+    mat = bpy.data.materials.get(slot_name)
+    if mat is None:
+        mat = bpy.data.materials.new(slot_name)
+        mat.use_nodes = True
+        nt = mat.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        bsdf.inputs["Roughness"].default_value = 0.92
+        bsdf.inputs["Metallic"].default_value = 0.0
+        vc = nt.nodes.new("ShaderNodeVertexColor")
+        vc.layer_name = "Color"
+        nt.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
+    return mat
+
+
+def paint_world_rock_cover(obj, wet_below_y=0.65, cave_z_min=0.0, slot_name="world_rock"):
+    """Paint `world_rock` / `world_rock_loose` vertex color cover mask (linear channels) into
+    EXACTLY ONE color attribute (`Color` -> glTF `COLOR_0`):
       R = dust & soil lying on upward-facing ledges / shelves / foot skirts
       G = wet seepage (low foot rim & damp dark recesses)
       B = dark desert varnish (steep upper walls, overhangs, inner cave soot)
     Zero texture coordinates or embedded images required.
     """
+    # Remove EVERY existing color attribute first so glTF never emits COLOR_1!
+    while len(obj.data.color_attributes) > 0:
+        obj.data.color_attributes.remove(obj.data.color_attributes[0])
+
     bm = bmesh.new()
     bm.from_mesh(obj.data)
-    col_layer = bm.loops.layers.float_color.get("Color")
-    if col_layer is None:
-        col_layer = bm.loops.layers.float_color.new("Color")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    col_layer = bm.loops.layers.float_color.new("Color")
 
     bm.verts.ensure_lookup_table()
     # Smooth per-vertex cover evaluation (zero per-quad checkerboard!)
@@ -317,20 +360,7 @@ def paint_world_rock_cover(obj, wet_below_y=0.65, cave_z_min=0.0):
         for lp in v.link_loops:
             lp[col_layer] = rgba
 
-    # Assign material slot 0 = world_rock
-    if "world_rock" not in common.SLOTS:
-        common.SLOTS["world_rock"] = {"vc": True, "rough": 0.92, "metal": 0.0}
-    mat = bpy.data.materials.get("world_rock")
-    if mat is None:
-        mat = bpy.data.materials.new("world_rock")
-        mat.use_nodes = True
-        nt = mat.node_tree
-        bsdf = nt.nodes.get("Principled BSDF")
-        bsdf.inputs["Roughness"].default_value = 0.92
-        bsdf.inputs["Metallic"].default_value = 0.0
-        vc = nt.nodes.new("ShaderNodeVertexColor")
-        vc.layer_name = "Color"
-        nt.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
+    mat = _ensure_rock_mat(slot_name)
     obj.data.materials.clear()
     obj.data.materials.append(mat)
     for f in bm.faces:
@@ -339,6 +369,29 @@ def paint_world_rock_cover(obj, wet_below_y=0.65, cave_z_min=0.0):
         f.smooth = False
     bm.to_mesh(obj.data)
     bm.free()
+    keep_single_color_attr(obj, "Color")
+
+
+def build_loose_boulders(specs, name="LooseRock", wet_below_y=0.8, cave_z_min=0.0):
+    """Build a single joined mesh of CC0 loose foot boulders on material `world_rock_loose`
+    (tilted beds in the shared world rock shader), with strictly one COLOR_0 cover mask."""
+    objs = []
+    for scan_name, target_tris, loc_g, rot_deg, scale in specs:
+        b = load_closed_scan(scan_name, target_tris=target_tris, thicken=0.0)
+        place_blender(b, g(*loc_g), rot_deg=rot_deg, scale=scale)
+        objs.append(b)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    if len(objs) > 1:
+        bpy.ops.object.join()
+    joined = bpy.context.view_layer.objects.active
+    joined.name = name
+    cleaned = decimate_and_clean(joined, sum(s[1] for s in specs), name, keep_largest=False)
+    bpy.data.objects.remove(joined, do_unlink=True)
+    paint_world_rock_cover(cleaned, wet_below_y=wet_below_y, cave_z_min=cave_z_min, slot_name="world_rock_loose")
+    return cleaned
 
 
 def print_stats(root, label, max_tris=None):

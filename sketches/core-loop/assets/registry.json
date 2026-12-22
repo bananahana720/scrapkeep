@@ -47927,13 +47927,12 @@
    "class": "park_large",
    "ships": true,
    "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing fin cliff (world_rock) plus separate loose foot boulders (world_rock_loose) alongside canal_timber and sluice_iron",
    "provenance": {
     "recipe": "tools/blender/world_one/w1_fin_cave.py",
-    "solid_box": [
-     32.75,
-     22.71,
-     23.16
-    ],
     "sources": [
      "https://polyhaven.com/a/namaqualand_cliff_01",
      "https://polyhaven.com/a/namaqualand_cliff_02",
@@ -47943,7 +47942,7 @@
      "https://polyhaven.com/a/boulder_01"
     ],
     "licence": "CC0 1.0 Universal (Poly Haven)",
-    "note": "Sandstone fin cave: opening 8.2x8.1 m, room 11.6x7.6x8.2 m, world_rock cover VC (R=dust, G=wet, B=varnish), canal_timber, sluice_iron. Fits brick_infill."
+    "note": "Tall sandstone fin cave (sheer left flank, two-step broken crest): opening 8.2x8.1 m, room 11.6x7.6x8.2 m, world_rock + world_rock_loose cover VC (COLOR_0 only: R=dust, G=wet, B=varnish), canal_timber, sluice_iron. Fits brick_infill."
    }
   },
   {
@@ -47952,6 +47951,10 @@
    "class": "park_large",
    "ships": true,
    "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing fin cliff (world_rock) plus separate loose foot boulders (world_rock_loose) alongside timber and iron",
    "provenance": {
     "recipe": "tools/blender/world_one/w1_fin_cave.py",
     "sources": [
@@ -47972,6 +47975,10 @@
    "class": "park_large",
    "ships": true,
    "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing fin cliff (world_rock) plus separate loose foot boulders (world_rock_loose) alongside timber and iron",
    "provenance": {
     "recipe": "tools/blender/world_one/w1_fin_cave.py",
     "sources": [
@@ -49778,6 +49785,10 @@
    "class": "park_large",
    "ships": true,
    "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing wind-worn arch (world_rock) plus separate loose foot boulders (world_rock_loose) alongside ash_beam and cast_bronze",
    "provenance": {
     "recipe": "tools/blender/world_three/w3_hollow_stone.py",
     "solid_box": [
@@ -49793,7 +49804,7 @@
      "https://polyhaven.com/a/boulder_01"
     ],
     "licence": "CC0 1.0 Universal (Poly Haven)",
-    "note": "Wind-worn rock arch hollow: opening 5.8x5.8 m, room 9x6.5x7 m, world_rock cover VC, ash_beam, cast_bronze. Fits iron_hatch."
+    "note": "Wind-worn rock arch hollow: opening 5.8x5.8 m, room 9x6.5x7 m, world_rock + world_rock_loose cover VC (COLOR_0 only), ash_beam, cast_bronze. Fits iron_hatch."
    }
   },
   {
@@ -49802,6 +49813,10 @@
    "class": "park_large",
    "ships": true,
    "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing wind-worn arch (world_rock) plus separate loose foot boulders (world_rock_loose) alongside ash and bronze",
    "provenance": {
     "recipe": "tools/blender/world_three/w3_hollow_stone.py",
     "sources": [
@@ -49821,6 +49836,10 @@
    "class": "park_large",
    "ships": true,
    "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing wind-worn arch (world_rock) plus separate loose foot boulders (world_rock_loose) alongside ash and bronze",
    "provenance": {
     "recipe": "tools/blender/world_three/w3_hollow_stone.py",
     "sources": [
@@ -50783,6 +50802,10 @@
    "class": "park_large",
    "ships": true,
    "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing cliff (world_rock) plus separate loose foot boulders (world_rock_loose) alongside w2_timber_beam and sluice_iron",
    "provenance": {
     "recipe": "tools/blender/world_two/w2_adit.py",
     "solid_box": [
@@ -50799,7 +50822,7 @@
      "https://polyhaven.com/a/boulder_01"
     ],
     "licence": "CC0 1.0 Universal (Poly Haven)",
-    "note": "Old mine mouth: opening 10.3x8.1 m, room 13x8.3x10.2 m, rails at +-1.094 m pit_ore_cart gauge, world_rock cover VC (R=dust, G=wet, B=varnish), w2_timber_beam, sluice_iron. Fits crust_wall and plank_dam."
+    "note": "Old mine mouth: opening 10.3x8.1 m, room 13x8.3x10.2 m, rails at +-1.094 m pit_ore_cart gauge, world_rock + world_rock_loose cover VC (COLOR_0 only: R=dust, G=wet, B=varnish), w2_timber_beam, sluice_iron. Fits crust_wall and plank_dam."
    }
   },
   {
@@ -50808,6 +50831,10 @@
    "class": "park_large",
    "ships": true,
    "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing cliff (world_rock) plus separate loose foot boulders (world_rock_loose) alongside timber and iron",
    "provenance": {
     "recipe": "tools/blender/world_two/w2_adit.py",
     "sources": [
@@ -50828,6 +50855,10 @@
    "class": "park_large",
    "ships": true,
    "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing cliff (world_rock) plus separate loose foot boulders (world_rock_loose) alongside timber and iron",
    "provenance": {
     "recipe": "tools/blender/world_two/w2_adit.py",
     "sources": [
@@ -50864,14 +50895,18 @@
    "class": "park_large",
    "ships": true,
    "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing basalt columns (world_rock) plus fallen hex columns (world_rock_loose) alongside w2_timber_beam and sluice_iron",
    "provenance": {
     "recipe": "tools/blender/world_two/w2_column_nook.py",
     "solid_box": [
      16.6,
      14.97,
-     16.94
+     16.66
     ],
-    "note": "Basalt column hollow with fallen hex prisms flanking front: opening 6.3x5.2 m, room 9x6x8 m, world_rock cover VC, w2_timber_beam, sluice_iron. Fits caisson_plate."
+    "note": "Basalt column hollow with staggered irregular widths (0.6-1.4 m) and fallen hex prisms (world_rock_loose): opening 6.3x5.2 m, room 9x6x8 m, COLOR_0 cover VC, w2_timber_beam, sluice_iron. Fits caisson_plate."
    }
   },
   {
@@ -50880,6 +50915,10 @@
    "class": "park_large",
    "ships": true,
    "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing basalt columns (world_rock) plus fallen hex columns (world_rock_loose) alongside timber and iron",
    "provenance": {
     "recipe": "tools/blender/world_two/w2_column_nook.py",
     "note": "Far LOD (<=1,000 tris) for w2_column_nook."
@@ -50891,6 +50930,10 @@
    "class": "park_large",
    "ships": true,
    "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing basalt columns (world_rock) plus fallen hex columns (world_rock_loose) alongside timber and iron",
    "provenance": {
     "recipe": "tools/blender/world_two/w2_column_nook.py",
     "note": "Mid LOD (<=4,000 tris) for w2_column_nook."

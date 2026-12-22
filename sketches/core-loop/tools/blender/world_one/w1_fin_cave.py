@@ -56,44 +56,46 @@ def _setup_slots():
 
 
 def _build_master_rock():
-    """Tall jointed sandstone fin with cave in its foot (zero booleans!)."""
+    """Tall narrow sandstone FIN (~35 m tall, ~1/3 narrower at top, sheer left cliff face,
+    top edge broken in two clear steps) with a cave in its foot (zero booleans!)."""
     left_grp, right_grp, top_grp, back_grp = [], [], [], []
 
-    # Narrower, taller sandstone fin flanks hugging the 8.2 m opening
-    c1l = sr.load_closed_scan("namaqualand_cliff_01", 16000, thicken=3.0)
-    sr.place_blender(c1l, (-8.4, -1.6, -2.0), rot_deg=(0, -3, 144), scale=(1.25, 1.65, 2.75))
+    # Sheer vertical LEFT wall rising straight past y = 30 m (knife-edge fin flank!)
+    c1l = sr.load_closed_scan("namaqualand_cliff_01", 16000, thicken=2.8)
+    sr.place_blender(c1l, (-7.8, -1.6, -2.0), rot_deg=(0, 1, 148), scale=(0.95, 1.55, 4.45))
     left_grp.append(c1l)
-    b4l = sr.load_closed_scan("namaqualand_boulder_04", 10000, thicken=0.0)
-    sr.place_blender(b4l, (-8.2, 2.0, -2.2), rot_deg=(0, 6, -28), scale=(2.8, 2.6, 2.6))
-    left_grp.append(b4l)
+    c1l_top = sr.load_closed_scan("namaqualand_cliff_01", 12000, thicken=2.6)
+    sr.place_blender(c1l_top, (-7.2, -3.4, 15.5), rot_deg=(0, 2, 152), scale=(0.72, 1.25, 2.35))
+    left_grp.append(c1l_top)
     b1l = sr.load_closed_scan("boulder_01", 10000, thicken=0.0)
-    sr.place_blender(b1l, (-8.8, -5.4, 2.8), rot_deg=(-8, 4, -22), scale=(5.8, 6.2, 6.4))
+    sr.place_blender(b1l, (-8.0, -5.2, 2.6), rot_deg=(-6, 2, -18), scale=(4.6, 5.8, 6.2))
     left_grp.append(b1l)
 
-    c1r = sr.load_closed_scan("namaqualand_cliff_01", 16000, thicken=3.0)
-    sr.place_blender(c1r, (8.6, -1.8, -1.8), rot_deg=(0, 4, -38), scale=(1.30, 1.60, 2.85))
+    # RIGHT flank stepped lower in TWO weathered sandstone shoulders (lower fin step ~19-21 m!)
+    c1r = sr.load_closed_scan("namaqualand_cliff_01", 16000, thicken=2.8)
+    sr.place_blender(c1r, (8.0, -1.8, -1.8), rot_deg=(0, 4, -38), scale=(1.05, 1.50, 2.55))
     right_grp.append(c1r)
-    b3r = sr.load_closed_scan("namaqualand_boulder_03", 10000, thicken=0.0)
-    sr.place_blender(b3r, (8.4, 2.2, -2.0), rot_deg=(0, -6, 36), scale=(2.7, 2.5, 2.5))
-    right_grp.append(b3r)
     b1r = sr.load_closed_scan("boulder_01", 10000, thicken=0.0)
-    sr.place_blender(b1r, (8.8, -5.6, 3.0), rot_deg=(6, -6, 28), scale=(5.8, 6.2, 6.4))
+    sr.place_blender(b1r, (8.2, -5.4, 2.8), rot_deg=(6, -5, 26), scale=(5.0, 5.6, 5.8))
     right_grp.append(b1r)
 
-    # Bold stratified fin crest towering cleanly above the 8.1 m opening
-    c2 = sr.load_closed_scan("namaqualand_cliff_02", 24000, thicken=3.8)
-    sr.place_blender(c2, (-0.2, -2.0, 9.2), rot_deg=(-6, 2, 0), scale=(1.02, 1.50, 1.25))
-    top_grp.append(c2)
+    # Two-step broken fin crest: HIGH left knife peak (~33 m) + LOWER right shoulder (~21 m)
+    c2_high = sr.load_closed_scan("namaqualand_cliff_02", 20000, thicken=3.6)
+    sr.place_blender(c2_high, (-3.6, -2.6, 17.5), rot_deg=(-4, 2, 2), scale=(0.64, 1.35, 2.25))
+    top_grp.append(c2_high)
+    c2_low = sr.load_closed_scan("namaqualand_cliff_02", 16000, thicken=3.4)
+    sr.place_blender(c2_low, (3.2, -2.8, 10.6), rot_deg=(-6, -3, -4), scale=(0.68, 1.30, 1.35))
+    top_grp.append(c2_low)
     b4t = sr.load_closed_scan("namaqualand_boulder_04", 10000, thicken=0.0)
-    sr.place_blender(b4t, (-1.2, -4.8, 10.6), rot_deg=(-4, 4, -10), scale=(5.2, 5.0, 3.2))
+    sr.place_blender(b4t, (-1.0, -4.6, 12.2), rot_deg=(-4, 4, -10), scale=(5.0, 4.8, 3.8))
     top_grp.append(b4t)
 
-    # Thick sealed back slab strictly behind gz = +8.5 m
+    # Thick sealed back slab strictly behind gz = +8.5 m (also tapering upward with fin)
     ms = sr.load_closed_scan("mountainside", 22000, thicken=4.4)
-    sr.place_blender(ms, (-0.4, -11.6, -2.4), rot_deg=(0, 0, 184), scale=(2.35, 1.55, 1.85))
+    sr.place_blender(ms, (-0.4, -11.6, -2.4), rot_deg=(0, 0, 184), scale=(2.15, 1.50, 2.35))
     back_grp.append(ms)
     b_back = sr.load_closed_scan("boulder_01", 12000, thicken=0.0)
-    sr.place_blender(b_back, (0.0, -11.8, 3.6), rot_deg=(4, -4, 14), scale=(8.8, 4.8, 7.6))
+    sr.place_blender(b_back, (0.0, -11.8, 3.6), rot_deg=(4, -4, 14), scale=(8.2, 4.8, 7.6))
     back_grp.append(b_back)
 
     for o in left_grp:
@@ -105,7 +107,7 @@ def _build_master_rock():
     for o in back_grp:
         sr.clamp_scan_region(o, min_z=8.55, floor_y=-2.5)
 
-    return sr.voxel_unify_and_carve(left_grp + right_grp + top_grp + back_grp, "fin_master", None, trim_bottom_y=-2.5, voxel_size=0.30)
+    return sr.voxel_unify_and_carve(left_grp + right_grp + top_grp + back_grp, "fin_master", None, trim_bottom_y=-2.5, voxel_size=0.34)
 
 
 def _add_handwork_fixtures(part, detail=True, far_mode=False):
@@ -142,7 +144,6 @@ def _add_floor(part):
 def _export_lod(rock_src, tag, rock_tris, max_tris, detail=True, far_mode=False):
     root = common.empty(tag)
     rock = sr.decimate_and_clean(rock_src, rock_tris, "Rock", keep_largest=True)
-    sr.paint_world_rock_cover(rock, wet_below_y=0.95, cave_z_min=-0.2)
     rock.parent = root
 
     flr = Part("Floor")
@@ -155,12 +156,24 @@ def _export_lod(rock_src, tag, rock_tris, max_tris, detail=True, far_mode=False)
     bpy.context.view_layer.objects.active = rock
     bpy.ops.object.join()
     rock.name = "Rock"
+    # Paint strictly ONE COLOR_0 cover mask AFTER joining floor so zero COLOR_1 leaks!
+    sr.paint_world_rock_cover(rock, wet_below_y=0.95, cave_z_min=-0.2, slot_name="world_rock")
+
+    # Separate loose CC0 foot boulders on `world_rock_loose` (tilted beds in shader!)
+    loose_tris = 320 if detail else (160 if not far_mode else 64)
+    loose = sr.build_loose_boulders([
+        ("namaqualand_boulder_04", loose_tris, (-7.6, -0.35, -2.4), (8, -6, -28), (2.4, 2.2, 1.9)),
+        ("namaqualand_boulder_03", loose_tris, (7.8, -0.30, -2.2), (-6, 8, 36), (2.5, 2.1, 1.8)),
+        ("namaqualand_boulder_04", max(48, loose_tris // 2), (9.8, -0.55, -0.4), (10, 4, 88), (1.7, 1.8, 1.2)),
+    ], name="LooseRock", wet_below_y=0.95, cave_z_min=-0.2)
+    loose.parent = root
 
     fix = Part("Fixtures")
     _add_handwork_fixtures(fix, detail=detail, far_mode=far_mode)
     bmesh.ops.recalc_face_normals(fix.bm, faces=fix.bm.faces[:])
     fobj = fix.to_object(origin=(0.0, 0.0, 0.0), parent=root)
     fobj.name = "Fixtures"
+    sr.keep_single_color_attr(fobj, "Color")
 
     if tag == "w1_fin_cave":
         sr.raycast_opening_godot(rock, xs=(-3.4, -1.6, 0.0, 1.6, 3.4), ys=(0.8, 2.8, 5.2, 7.0), gz_from=-14.0, gz_clear_to=8.0)
@@ -187,9 +200,9 @@ def _export_solid():
 def build_all():
     _setup_slots()
     rock_master = _build_master_rock()
-    _export_lod(rock_master, "w1_fin_cave", rock_tris=10800, max_tris=14000, detail=True, far_mode=False)
-    _export_lod(rock_master, "w1_fin_cave_mid", rock_tris=3200, max_tris=4000, detail=False, far_mode=False)
-    _export_lod(rock_master, "w1_fin_cave_far", rock_tris=820, max_tris=1000, detail=False, far_mode=True)
+    _export_lod(rock_master, "w1_fin_cave", rock_tris=9600, max_tris=14000, detail=True, far_mode=False)
+    _export_lod(rock_master, "w1_fin_cave_mid", rock_tris=2800, max_tris=4000, detail=False, far_mode=False)
+    _export_lod(rock_master, "w1_fin_cave_far", rock_tris=640, max_tris=1000, detail=False, far_mode=True)
     _export_solid()
     bpy.data.objects.remove(rock_master, do_unlink=True)
 

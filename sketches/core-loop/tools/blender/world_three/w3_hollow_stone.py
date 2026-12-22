@@ -100,7 +100,6 @@ def _build_master_rock():
 def _export_lod(rock_src, tag, rock_tris, max_tris, detail=True, far_mode=False):
     root = common.empty(tag)
     rock = sr.decimate_and_clean(rock_src, rock_tris, "Rock", keep_largest=True)
-    sr.paint_world_rock_cover(rock, wet_below_y=0.35, cave_z_min=-0.2)
     rock.parent = root
 
     flr = Part("Floor")
@@ -113,11 +112,21 @@ def _export_lod(rock_src, tag, rock_tris, max_tris, detail=True, far_mode=False)
     bpy.context.view_layer.objects.active = rock
     bpy.ops.object.join()
     rock.name = "Rock"
+    # Paint strictly ONE COLOR_0 cover mask AFTER joining floor!
+    sr.paint_world_rock_cover(rock, wet_below_y=0.35, cave_z_min=-0.2, slot_name="world_rock")
+
+    # Separate loose CC0 foot boulders on `world_rock_loose` (tilted beds in shader!)
+    loose_tris = 280 if detail else (140 if not far_mode else 56)
+    loose = sr.build_loose_boulders([
+        ("namaqualand_boulder_03", loose_tris, (-6.6, -0.35, -2.0), (4, -8, -32), (2.2, 2.0, 1.8)),
+        ("namaqualand_boulder_04", loose_tris, (6.8, -0.30, -1.8), (-6, 6, 40), (2.3, 2.0, 1.7)),
+    ], name="LooseRock", wet_below_y=0.35, cave_z_min=-0.2)
+    loose.parent = root
 
     fix = Part("Fixtures")
     ch = 0.0 if far_mode else 0.02
     # Pale ash frame sill + grounded cast-bronze mooring stanchion holding tie ring on front right cheek
-    cbox(fix, "ash_beam", (6.4, 0.42, 0.48), (0.0, 5.72, -0.25), C_ASH, ch=ch)
+    cbox(fix, "ash_beam", (7.8, 0.42, 0.48), (0.0, 5.72, -0.25), C_ASH, ch=ch)
     cbox(fix, "cast_bronze", (0.24, 2.65, 0.24), (3.25, 1.15, -0.45), C_BRONZE_DK, ch=ch)
     cbox(fix, "cast_bronze", (0.38, 0.34, 0.38), (3.25, 2.2, -0.45), C_BRONZE, ch=ch)
     if detail:
@@ -127,6 +136,7 @@ def _export_lod(rock_src, tag, rock_tris, max_tris, detail=True, far_mode=False)
     bmesh.ops.recalc_face_normals(fix.bm, faces=fix.bm.faces[:])
     fobj = fix.to_object(origin=(0.0, 0.0, 0.0), parent=root)
     fobj.name = "Fixtures"
+    sr.keep_single_color_attr(fobj, "Color")
 
     if tag == "w3_hollow_stone":
         sr.raycast_opening_godot(rock, xs=(-2.2, -1.0, 0.0, 1.0, 2.2), ys=(0.8, 2.8, 4.8), gz_from=-12.0, gz_clear_to=6.8)
@@ -153,9 +163,9 @@ def _export_solid():
 def build_all():
     _setup_slots()
     rock_master = _build_master_rock()
-    _export_lod(rock_master, "w3_hollow_stone", rock_tris=10800, max_tris=14000, detail=True, far_mode=False)
-    _export_lod(rock_master, "w3_hollow_stone_mid", rock_tris=3200, max_tris=4000, detail=False, far_mode=False)
-    _export_lod(rock_master, "w3_hollow_stone_far", rock_tris=820, max_tris=1000, detail=False, far_mode=True)
+    _export_lod(rock_master, "w3_hollow_stone", rock_tris=9600, max_tris=14000, detail=True, far_mode=False)
+    _export_lod(rock_master, "w3_hollow_stone_mid", rock_tris=2800, max_tris=4000, detail=False, far_mode=False)
+    _export_lod(rock_master, "w3_hollow_stone_far", rock_tris=650, max_tris=1000, detail=False, far_mode=True)
     _export_solid()
     bpy.data.objects.remove(rock_master, do_unlink=True)
 
