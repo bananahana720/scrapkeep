@@ -72,6 +72,10 @@ func _pure_checks() -> void:
 			layer.free()
 	_report("colour agreement", pairs == DamageNumbers.TYPES.size() * DamageNumbers.TEAMS.size() and pairs >= 9 and mismatches == 0,
 		"%d type x team pairs, %d number/effect colour mismatches" % [pairs, mismatches])
+	var nothing := DamageNumbers.new()
+	nothing.add("t", 0.0, Vector2.ZERO, "kinetic", "player")
+	_report("a hit worth nothing shows no number", nothing.shown().is_empty(), str(nothing.shown()))
+	nothing.free()
 	_report("palette rows only", off_palette == 0, "%d pair colours outside palette.gd rows" % off_palette)
 	_report("today's strike effect", EventKinds.color("enemy_struck") == DamageNumbers.effect_colour("kinetic", "player"),
 		"enemy_struck burst colour equals the kinetic/player number colour")
