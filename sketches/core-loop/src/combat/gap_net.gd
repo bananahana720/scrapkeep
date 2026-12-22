@@ -23,7 +23,7 @@ const POST_HEIGHT := 4.0
 const POST_FALL := 3.0
 const PRIMARY_WARN := 1.0
 const PRIMARY_LIVE := 3.5
-const SHOCK_WARN := 0.85
+const SHOCK_WARN := 0.9
 const SHOCK_LIVE := 3.5
 const SHOCK_DAMAGE := 6.0
 const ELECTRIC_AURA_SECONDS := 3.0
@@ -201,7 +201,7 @@ func _string() -> void:
 			var dir: Vector3 = rim["dir"]
 			post_b = far
 			gap_length = Vector2(far.x - near.x, far.z - near.z).length()
-			global_position = near - dir * 1.0 + Vector3.UP * 0.2
+			global_position = near - dir * 1.0 + Vector3.UP * (0.2 + half_height - CREW_HALF)
 			_post_y = near.y
 			var top := maxf(near.y, far.y)
 			var mid := near.lerp(far, 0.5)
@@ -241,7 +241,7 @@ func _hang(center: Vector3, normal: Vector3, low: float, high: float) -> void:
 				Vector3(-NET_WIDTH * 0.5 + span_box.size.x * i - span_box.position.x, -span_box.position.y * stretch, 0.0))
 			mesh.add_child(piece)
 	var crown := Vector3(center.x, high, center.z)
-	_stay(mesh, global_position + Vector3.UP * (POST_HEIGHT - CREW_HALF), crown)
+	_stay(mesh, global_position + Vector3.UP * (POST_HEIGHT - CREW_HALF) * body_size, crown)
 	if gap_length > 0.0:
 		_stay(mesh, post_b + Vector3.UP * POST_HEIGHT, crown)
 	nets.append({"center": center, "normal": normal, "side": side, "low": low, "high": high, "live": true,

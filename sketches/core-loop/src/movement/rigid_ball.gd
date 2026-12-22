@@ -4,6 +4,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Contact := preload("res://src/movement/contact.gd")
+const SolidWatch := preload("res://src/movement/solid_watch.gd")
 
 signal enemy_touched(enemy: Node3D, normal: Vector3)
 signal slammed(at: Vector3, speed: float, flatness: float)
@@ -168,6 +169,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
+	# The entire probe, including its arguments, disappears in release exports.
+	assert(SolidWatch.verify(body_state, get_tree()))
 	_note_enemies(body_state)
 	# Jolt has already resolved this step. All contacts it reports share the motion we handed it.
 	_incoming = _submitted
