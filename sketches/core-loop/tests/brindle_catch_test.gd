@@ -105,8 +105,3 @@ func _landing(hz: int) -> void:
 		peak = maxf(peak, _game.player.body().linear_velocity.length())
 	_t.check("%d Hz solid scooter has its driving direction" % hz, _boss.scooter_landed() and turn < 0.02 and peak < 12.0,
 		"peak %.2f m/s, largest solid turn %.2f degrees" % [peak, rad_to_deg(turn)])
-	var met := false
-	for i in ceili(0.16 * hz):
-		var rear: Vector3 = _boss.scooter.to_global(Vector3.BACK * 3.42)
-		met = _boss.works.rear_contact(_boss.scooter, rear, dt)
-	_t.check("%d Hz holding the back tyre registers a catch" % hz, met)

@@ -51,7 +51,7 @@ func _brindle() -> void:
 		var ring := Hazard.new()
 		ring.commit_annulus("slag %s" % band, Threat.Type.INSTANT, Vector3.ZERO, band, Rules.SLAG_REACH, 2.5, 6.0)
 		_audit(ring, arena.ground)
-	for radius in [2.5, Rules.SCOOTER_TOUCH]:
+	for radius in [2.5, Rules.SCOOTER_LANDING]:
 		var pad := Hazard.new()
 		pad.color = Palette.SAND
 		pad.commit_annulus("landing %s" % radius, Threat.Type.INSTANT, arena.point_at(0.0, Rules.SCOOTER_RING),

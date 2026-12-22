@@ -1572,7 +1572,8 @@ func _step_scooter(delta: float) -> void:
 				FxLibrary.burst(arena, "slam_dust", to, 14)
 				FxLibrary.burst(arena, "brass_spark", to + Vector3.UP * 0.4, 10)
 		return
-	if works.rear_contact(scooter, ctx.player.shown_position(), delta):
+	# Matching his speed on the back tyre makes no ram, and still catches him.
+	if ctx.player.touches(scooter):
 		_catch_scooter("ram")
 		if state == DEFEATED:
 			return
@@ -1603,7 +1604,7 @@ func scooter_landed() -> bool:
 func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	if enemy == null or enemy != scooter or not scooter_landed():
 		return
-	if kind in Rules.CONTACT_KINDS and ctx.player.shown_position().distance_to(scooter.global_position) <= Rules.SCOOTER_TOUCH:
+	if kind in Rules.CONTACT_KINDS and ctx.player.touches(scooter):
 		_catch_scooter(kind)
 	else:
 		_eject["slow_until"] = clock + Rules.SCOOTER_SLOW_SECONDS

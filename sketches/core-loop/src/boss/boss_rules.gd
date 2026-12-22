@@ -34,7 +34,8 @@ const CONTACT_KINDS := ["stomp", "ram", "slam"]
 const CAP_KINDS := ["stomp", "slam"]
 const CAP_REACH := 2.6
 const OPEN_PLATING := 0.01
-const SCOOTER_TOUCH := 3.5
+# The sand ring where he will land. Catching him is a contact, never a radius.
+const SCOOTER_LANDING := 3.5
 const ABOVE := 1.2
 
 const CRANE_PERIOD := 3.4

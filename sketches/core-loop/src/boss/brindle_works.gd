@@ -44,7 +44,6 @@ var _cases: Array[Node3D] = []
 var _stool: MeshInstance3D
 var _spar: MeshInstance3D
 var _wheels: Array[Node3D] = []
-var _contact := 0.0
 
 
 func build(arena, ship, ctx, burst: Callable) -> void:
@@ -93,7 +92,6 @@ func _mount(host: Node3D, scene: PackedScene) -> Node3D:
 
 func enter(phase: int) -> void:
 	hits = 0
-	_contact = 0.0
 	_loose = false
 	_refused = null
 	_lined_up = null
@@ -390,17 +388,6 @@ static func scooter_facing(current: float, ahead: Vector3, delta: float) -> Basi
 	return Basis(Vector3.UP, rotate_toward(current, yaw, TAU * delta / Rules.EJECT_FLIGHT))
 
 
-# A rolling catch can hold the rear wheel at matching speed without
-# generating a ram. Require sustained contact with the actual rear face.
-func rear_contact(scooter: Node3D, ball: Vector3, delta: float) -> bool:
-	var p := scooter.to_local(ball)
-	# The tyre radius is 0.74 m and the pilot radius is 1 m. Allow
-	# 2 cm for the separation left by the solver.
-	var axle := Vector3(clampf(p.x, -0.37, 0.37), -0.02, 1.76)
-	_contact = _contact + delta if p.z > axle.z and p.distance_squared_to(axle) <= 1.76 * 1.76 else 0.0
-	return _contact >= 0.14
-
-
 static func flight(arena, origin: Vector3, to: Vector3, f: float) -> Vector3:
 	# Boost out early, then coast down to the locked landing spot.
 	var arc := 4.0 * f * (1.0 - f)
@@ -538,7 +525,7 @@ func landing_mark(arena, angle: float) -> Node3D:
 	h.ground = arena.ground
 	h.color = Palette.SAND
 	h.commit_annulus("eject_landing", Hazard.Threat.Type.INSTANT, Vector3(to.x, arena.ground(to), to.z),
-		Vector2(0.0, Rules.SCOOTER_TOUCH), Rules.SCOOTER_TOUCH, Rules.EJECT_FLIGHT, EJECT_MARK_LIVE)
+		Vector2(0.0, Rules.SCOOTER_LANDING), Rules.SCOOTER_LANDING, Rules.EJECT_FLIGHT, EJECT_MARK_LIVE)
 	arena.add_child(h)
 	return h
 
