@@ -1155,6 +1155,11 @@ func _build_trade(s: Site) -> void:
 		var device := StakeDevices.new()
 		s.add_child(device)
 		device.position = Vector3(-4.0 if i == 0 else 4.0, 0.0, 0.0)
+		# Each counter stands on its own ground, not at the height of the stall's middle.
+		var stand := s.transform * device.position
+		var drop: float = ctx.terrain.height(stand.x, stand.z) - stand.y
+		if absf(drop) <= COUNTER_SEAT_M:
+			device.position.y += drop
 		device.setup(ctx, ctx.root.get_node("Interact"), spec)
 		if _site_parent == null:
 			ctx.root.get_node("Interact").register(device)
@@ -3086,6 +3091,8 @@ const PLATE_H := 0.1
 const PLATE_FACE_RADIUS := 0.78
 const PLATE_FACE_RAISE := 0.06
 const PLATE_GLOW := 0.6
+# How far a trade counter may settle from its stall's height; further is a deck, not a slope.
+const COUNTER_SEAT_M := 4.0
 
 
 func _build_wards_and_plates(map) -> void:
