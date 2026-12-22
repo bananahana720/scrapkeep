@@ -325,7 +325,7 @@
   {"id": "grate_kick", "kind": "channel", "at": [93, -0.15, 550], "tint": "way_out", "heading_deg": -68, "half": 3, "wall": 0.6, "skirt_to": -0.5, "legs": [[14, 0, 20, 3, 0.6]]},
   {"id": "landing", "kind": "channel", "at": [76, -0.2, 556], "heading_deg": -80, "pitch_deg": 14, "half": 22, "wall": 0, "skirt_to": -4, "legs": [[10, 0, 0, 22, 0], [14, 0, -9, 22, 0], [12, 0, 0, 22, 0]]},
   {"id": "return_wall", "kind": "channel", "at": [-8, -1.2, 574.8], "heading_deg": -72, "half": 9, "wall": 0, "tint": "way_out", "legs": [[12, 20, 0, 9, 0, -55], [17, 60, 0, 9, 3, -55], [17, 60, 0, 9, 3, -55], [12, 30, 0, 9, 0, -20]]},
-  {"id": "high_kick", "kind": "channel", "at": [121, 20.05, 484], "tint": "moves", "half": 1.2, "wall": 0.3, "skirt_to": 19.9, "legs": [[17, 0, 38, 1.2, 0.3]]},
+  {"id": "high_kick", "kind": "channel", "at": [121, 20.05, 484], "tint": "moves", "half": 3, "wall": 0.3, "skirt_to": 19.9, "legs": [[17, 0, 38, 3, 0.3]]},
   {"id": "high_road", "kind": "channel", "at": [121, 30.5, 508], "tint": "moves", "half": 6, "wall": 2.0, "flow_mps": 68, "push": 45, "carry": 40, "legs": [[30, 0, 8, 6, 1.5], [46, -85, 4, 6, 2], [10, 0, 2, 6, 1]]},
   {"id": "bend_post", "kind": "post", "at": [96, 27, 520], "from_y": 20},
   {"id": "wall_north_west", "kind": "board", "at": [103.95, 10.0, 484.4], "size": [9.1, 20, 1.2]},
