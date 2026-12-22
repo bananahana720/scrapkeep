@@ -38,7 +38,11 @@ func build(origin: Vector3, iron: Material) -> void:
 		if i % 3 == 0:
 			pillars.append(Transform3D(turn.scaled_local(Vector3(1.4, 12, 1.0)), rim + Vector3.UP * 15.0))
 	Parts.repeat_bay(self, TRACK, rail)
-	_boxes(self, pillars, iron)
+	var pillar_mat := StandardMaterial3D.new()
+	pillar_mat.albedo_color = Color("25282c")
+	pillar_mat.roughness = 0.54
+	pillar_mat.metallic = 0.72
+	_boxes(self, pillars, pillar_mat)
 	_span.name = "Bridge"
 	add_child(_span)
 	_span.position.y = HEIGHT
