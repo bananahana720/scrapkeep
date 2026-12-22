@@ -49,19 +49,7 @@ const BALL_R := 1.0
 const NODE_GAP_M := 6.0
 const DROP_FROM_M := 12.0
 const DROP_MAX_M := 14.0
-const UNMET := {
-	"park_islands/roost_thermal": "the Islands' builder",
-	"park_islands/roost_line": "the Islands' builder",
-	"park_islands/fin_thermal_tram": "the Islands' builder",
-	"park_islands/mooring_anvil_tram": "the Islands' builder",
-	"park_islands/lens_dunk_cable": "the Islands' builder",
-	"park_islands/west_wing_signal_cable": "the Islands' builder",
-	"park_crown/gauntlet_updraft": "the Crown's builder",
-	"park_crown/signal_wire": "the Crown's builder",
-	"park_crown/hoodoo_thermal_wire": "the Crown's builder",
-	"park_crown/needle_thermal_wire": "the Crown's builder",
-	"park_crown/gauntlet_dunk_wire": "the Crown's builder",
-}
+const UNMET := {}
 
 const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
 const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2"}
