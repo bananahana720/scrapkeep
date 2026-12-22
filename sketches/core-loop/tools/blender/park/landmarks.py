@@ -918,7 +918,7 @@ FLUME_FLOOR = -14.0
 FLUME_WALL = (40.0, 42.0)
 FLUME_TOWER = (345.0, 600.0)
 FLUME_ANCHOR = (230.0, -2.0, 470.0)
-FLUME_PARAPET = (("W", 462.0, 504.0), ("N", 212.0, 268.0), ("S", 204.0, 238.0))
+FLUME_PARAPET = (("W", 462.0, 504.0), ("N", 212.0, 268.0), ("S", 220.0, 238.0))
 FLUME_LINE_CROSSINGS = ((188.0, 445.0), (189.0, 441.0), (253.0, 438.0))
 
 
@@ -1105,8 +1105,8 @@ def build_penstock_tower():
                 d = d0 + (d1w - d0) * (y - FLUME_FLOOR) / 14.0 - inset - 0.03
                 pts.append((cx + along[0] * aa + out[0] * d, y, cz + along[1] * aa + out[1] * d))
             liner_face(s2, name, out, pts, lerp(col("stain"), col("rust"), rnd(k, ord(name), 5)), inset + 0.03)
-    # Exit river sluice gate frame and two dry closed leaves at x = 300 across the 16 m channel (z = 472..488).
-    gx, gz0, gz1, gy_bot, gy_top = 300.0, 472.0, 488.0, -7.0, 6.0
+    # Exit river sluice gate frame and two dry closed leaves at x = 312 (clear of reward gates at x = 300) across the 16 m channel (z = 472..488).
+    gx, gz0, gz1, gy_bot, gy_top = 312.0, 472.0, 488.0, -7.0, 6.0
     gz_mid = 0.5 * (gz0 + gz1)
     for pz in (gz0 - 1.4, gz1 + 1.4):
         pc = [L(gx - 2.0, 0.0, pz - 1.4), L(gx + 2.0, 0.0, pz - 1.4), L(gx + 2.0, 0.0, pz + 1.4), L(gx - 2.0, 0.0, pz + 1.4)]
@@ -1127,12 +1127,11 @@ def build_penstock_tower():
     hinge_r = L(gx, -1.0, gz1)
     for leaf_view, za, zb, hinge in ((gate_l, gz0 - 0.4, gz_mid - 0.01, hinge_l), (gate_r, gz_mid + 0.01, gz1 + 0.4, hinge_r)):
         lc = [L(gx - 0.45, 0.0, za), L(gx + 0.45, 0.0, za), L(gx + 0.45, 0.0, zb), L(gx - 0.45, 0.0, zb)]
-        rel = [(p[0] - hinge[0], p[2] - hinge[2]) for p in lc]
-        slab(leaf_view["steel"], rel, FLUME_FLOOR + 1.0, gy_top - 0.2, col("iron"), col("iron_hi"))
+        # make_mesh subtracts the node origin (hinge) once; pass landmark-local coords here.
+        slab(leaf_view["steel"], [(p[0], p[2]) for p in lc], FLUME_FLOOR + 1.0, gy_top - 0.2, col("iron"), col("iron_hi"))
         for ry in (gy_bot + 2.2, gy_bot + 5.2, gy_bot + 8.2, gy_bot + 11.2):
             p0, p1 = L(gx, ry + 1.0, za + 0.1), L(gx, ry + 1.0, zb - 0.1)
-            beam(leaf_view["steel"], (p0[0] - hinge[0], ry + 1.0, p0[2] - hinge[2]),
-                 (p1[0] - hinge[0], ry + 1.0, p1[2] - hinge[2]), 0.35, 1.15, col("iron_hi"))
+            beam(leaf_view["steel"], (p0[0], ry + 1.0, p0[2]), (p1[0], ry + 1.0, p1[2]), 0.35, 1.15, col("iron_hi"))
     empties = {
         "sight_top": (tc[0], 90.0, tc[1]), "beam_root": (tc[0], 90.0, tc[1]), "warden_anchor": L(*FLUME_ANCHOR),
         "gate_l_hinge": hinge_l, "gate_r_hinge": hinge_r,

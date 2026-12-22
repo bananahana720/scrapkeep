@@ -1914,16 +1914,6 @@
    "near": "weir_intake: The head-gate crew's post beside the sluice ring"
   },
   {
-   "id": "flume_p001",
-   "template": "mini_mixed",
-   "at": [
-    94.6,
-    222.1
-   ],
-   "yaw_deg": -58.2,
-   "near": "verge of the line: Odd scraps by the siphon verge: a milepost stub, ties, a"
-  },
-  {
    "id": "flume_p002",
    "template": "washday",
    "at": [
@@ -2072,16 +2062,6 @@
    ],
    "yaw_deg": 137.3,
    "near": "flume_ride_pier_9: A crew camp corner: cots, a cold hearth, a washtub and the"
-  },
-  {
-   "id": "flume_p063",
-   "template": "tie_yard",
-   "at": [
-    83.6,
-    -486.6
-   ],
-   "yaw_deg": 125.0,
-   "near": "canal_wash_3: A yard of spare ties and pipe, bundled and left where the"
   },
   {
    "id": "flume_p069",

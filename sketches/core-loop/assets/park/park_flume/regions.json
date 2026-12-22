@@ -2,8 +2,8 @@
   {"id": "weir", "polygon": [[-780, -780], [-110, -780], [-110, -445], [-780, -445]], "purpose": "route", "verbs": ["jump", "hook"], "why": "The drop over the weir opens onto the whole canyon and the timber intake."},
   {"id": "dominoes", "polygon": [[-780, -445], [-130, -445], [-130, -140], [-780, -140]], "purpose": "route", "verbs": ["jump", "hook"], "why": "The old canal and falling piers drop between the two buttes."},
   {"id": "barge_yard", "polygon": [[-130, -445], [520, -445], [520, -100], [-130, -100]], "purpose": "reward", "verbs": ["jump"], "why": "The side yard climbs past the east rim cache above the lower cut."},
-  {"id": "trestle", "polygon": [[-780, -140], [520, -140], [520, 115], [-780, 115]], "purpose": "fight", "verbs": ["jump", "hook"], "why": "Winch drones roost over the hollow while the big trough sweeps across the rim."},
+  {"id": "trestle", "polygon": [[-780, -140], [520, -140], [520, 115], [-780, 115]], "purpose": "fight", "verbs": ["jump"], "why": "Winch drones roost over the hollow while the big trough sweeps across the rim."},
   {"id": "siphon_bend", "polygon": [[-780, 115], [520, 115], [520, 260], [-780, 260]], "purpose": "hub", "verbs": ["roll", "jump"], "why": "The canyon bends at the siphon camp with the boarded alcove tucked west off the lane."},
   {"id": "last_span", "polygon": [[-780, 260], [185, 260], [185, 455], [-780, 455]], "purpose": "fight", "verbs": ["shoot", "roll"], "why": "Chasers hold the wasteway beneath the flood logs, with the forecourt fence cutting straight to the drum."},
-  {"id": "drum", "polygon": [[185, 260], [520, 260], [520, 780], [-780, 780], [-780, 455], [185, 455]], "purpose": "landmark", "verbs": ["jump", "hook"], "why": "The Warden waits inside the sunken drum below the tower and the dry east river gate."}
+  {"id": "drum", "polygon": [[185, 260], [520, 260], [520, 780], [-780, 780], [-780, 455], [185, 455]], "purpose": "landmark", "verbs": ["jump"], "why": "The Warden waits inside the sunken drum below the tower and the dry east river gate."}
 ]

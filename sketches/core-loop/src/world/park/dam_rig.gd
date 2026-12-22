@@ -91,6 +91,7 @@ func release_gates(ride, heading: Vector3) -> void:
 		AudioServer.add_bus_effect(music, _swell)
 	_surface.set_shader_parameter("breadth", ride.width)
 	_surface.set_shader_parameter("roll_over", ride.run + 40.0 if _channel_mode else ride.bend + 30.0)
+	_surface.set_shader_parameter("keep_center", 1.0 if _channel_mode else 0.0)
 	_water = _channel_sheet(ride) if _channel_mode else _river_sheet(ride)
 	_water.visible = false
 	if _channel_mode:
@@ -336,9 +337,9 @@ func _river_sheet(ride) -> MeshInstance3D:
 func _channel_sheet(ride) -> MeshInstance3D:
 	var half: float = ride.width * 0.5
 	var path := PackedVector2Array([
-		Vector2(0.0, -0.4), Vector2(22.0, -4.6), Vector2(50.0, -5.2),
-		Vector2(72.0, -8.8), Vector2(100.0, -9.2), Vector2(122.0, -12.6),
-		Vector2(ride.run + 10.0, -ride.fall + 1.0)])
+		Vector2(0.0, -13.2), Vector2(20.0, 0.8), Vector2(32.0, -4.8),
+		Vector2(50.0, -4.8), Vector2(80.0, -8.8), Vector2(100.0, -8.8),
+		Vector2(130.0, -12.8), Vector2(ride.run + 10.0, -ride.fall + 1.2)])
 	var mesh := ArrayMesh.new()
 	for edge in [false, true]:
 		var st := SurfaceTool.new()
@@ -380,6 +381,7 @@ uniform float motion = 1.0;
 uniform float front = 0.0;
 uniform float breadth;
 uniform float roll_over;
+uniform float keep_center = 0.0;
 varying float run;
 void vertex() {
 	run = VERTEX.z;
@@ -406,7 +408,7 @@ void fragment() {
 	// The race fans out into the reservoir. Leave a broken ribbon of foam.
 	float pool = smoothstep(roll_over, roll_over + 30.0, run);
 	float body = mix(0.61, 0.08, pool);
-	ALPHA = flow * (body + froth * 0.32) * chase_coverage(VERTEX, VIEW_MATRIX);
+	ALPHA = flow * (body + froth * 0.32) * mix(chase_coverage(VERTEX, VIEW_MATRIX), 1.0, keep_center);
 }"""
 	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)
 	return mat
