@@ -6,9 +6,12 @@ extends RefCounted
 # for another half second before presenting the rewards.
 var reveal_in := 0.8
 var foot: Vector3
+var axis: String
+var profile: String
 var width: float
 var bend: float
 var rise: float
+var fall: float
 var run: float
 var lift: float
 var spill: float
@@ -29,11 +32,14 @@ func _init(exit: Dictionary, cruise: float, rig, heading: Vector3) -> void:
 	var row: Dictionary = exit["river"]
 	var p: Array = row["foot"]
 	foot = Vector3(p[0], p[1], p[2])
+	axis = String(row.get("axis", "z"))
+	profile = String(row.get("profile", "crest"))
 	width = row["width_m"]
-	bend = row["bend_m"]
-	rise = row["rise_m"]
+	bend = float(row.get("bend_m", 0.0))
+	rise = float(row.get("rise_m", 0.0))
+	fall = float(row.get("fall_m", 0.0))
 	run = row["run_m"]
-	lift = row["lift_mps"]
+	lift = float(row.get("lift_mps", 0.0))
 	spill = maxf(row["spill_mps"], cruise * float(exit["speed_cruise"]))
 	pickup = row["pickup_s"]
 	_rig = rig
@@ -71,6 +77,10 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 			var gate: Dictionary = offers[offers.size() >> 1]
 			var to: Vector3 = gate.at - foot - pos
 			to.y = 0.0
+			if profile == "channel":
+				var drift := (to * 1.5).limit_length(14.0) - Vector3(v.x, 0.0, v.z)
+				player.add_external_accel(drift.limit_length(16.0))
+				return false
 			# Come around to the yard side, then cross toward the spillway.
 			var ahead := to.dot(gate.facing)
 			var offset: Vector3 = to - gate.facing * ahead
@@ -80,6 +90,8 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 				_run_up = false
 			_push_toward(player, to + gate.facing * (4.0 if _run_up else -10.0), v)
 		return false
+	if profile == "channel":
+		return _step_channel(pos, v, player)
 	# The 84 m banks end at the crest. Past them the rider is already
 	# skimming the reservoir. Don't drop a diagonal exit through the lake.
 	if (not _climbed and absf(pos.x) > width * 0.5) or pos.z < -100.0:
@@ -110,6 +122,30 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 func _trace(event: String, velocity: Vector3) -> void:
 	if OS.has_environment("DAM_TRACE"):
 		print("SPILL %d %s %.2f %.2f" % [Engine.get_process_frames(), event, Vector2(velocity.x, velocity.z).length(), velocity.y])
+
+func _step_channel(pos: Vector3, v: Vector3, player) -> bool:
+	var along: float = pos.x if axis == "x" else pos.z
+	var side: float = pos.z if axis == "x" else pos.x
+	var v_along: float = v.x if axis == "x" else v.z
+	if absf(side) > width * 0.5 or along < -100.0:
+		if _collecting:
+			var aim := Vector3(12.0 - along, 0.0, -side) if axis == "x" else Vector3(-side, 0.0, 12.0 - along)
+			_push_toward(player, aim, v)
+		return false
+	_collecting = false
+	if along < 0.0:
+		var push_in := Vector3(2.0 - along, 0.0, -side) if axis == "x" else Vector3(-side, 0.0, 2.0 - along)
+		_push_toward(player, push_in, v)
+		return false
+	if not _entered:
+		_entered = true
+		spill = maxf(spill, v_along)
+	if along >= run:
+		return true
+	var target := spill + 2.0
+	var accel := clampf((target - v_along) * 4.0, 0.0, 45.0)
+	player.add_external_accel((Vector3.RIGHT if axis == "x" else Vector3.BACK) * accel)
+	return false
 
 
 func _push_toward(player, to: Vector3, v: Vector3) -> void:
