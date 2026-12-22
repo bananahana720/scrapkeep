@@ -892,7 +892,7 @@
     "sketches/core-loop/tests/rarity_ladder_test.gd": 3,
     "sketches/core-loop/tests/reach_gates_test.gd": 4,
     "sketches/core-loop/tests/reach_secret_test.gd": 1,
-    "sketches/core-loop/tests/reduce_flashes_test.gd": 19,
+    "sketches/core-loop/tests/reduce_flashes_test.gd": 11,
     "sketches/core-loop/tests/reduced_motion_test.gd": 6,
     "sketches/core-loop/tests/relay_models_test.gd": 3,
     "sketches/core-loop/tests/relics_per_world_test.gd": 8,

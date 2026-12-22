@@ -192,7 +192,7 @@ const ACT := [
 	{"facts": ["UI_ROWS:cadence_sable_full"], "traced": true, "what": "Sable's charge arc cuts a live mint full-charge tick across twelve on the aim reticle",
 		"script": "res://src/ui/aim_reticle.gd", "fn": "_sable_marks", "token": "\"role\": \"full_tick\", \"layer\": \"line\""},
 	{"facts": ["UI_ROWS:cadence_sable_bolt"], "traced": true, "what": "Sable's charge halo fires its release ring as the charged bolt leaves and the reticle fill empties",
-		"script": "res://src/presentation/player_fx.gd", "fn": "_on_weapon_shot", "token": "_halo.release(dir)",
+		"script": "res://src/presentation/player_fx.gd", "fn": "_release_halo", "token": "_halo.release()",
 		"also": [{"what": "the charge arc on the aim reticle", "script": "res://src/ui/aim_reticle.gd", "fn": "_sable_marks", "token": "\"role\": \"fill\", \"layer\": \"line\""}]},
 	{"facts": ["UI_ROWS:cadence_kest_window"], "traced": true, "what": "Kest's live sticky charge closing fuse ring turns live mint inside the snap window",
 		"script": "res://src/combat/sticky.gd", "fn": "fuse_ring_color", "token": "return Palette.live()",
