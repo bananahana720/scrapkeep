@@ -56,8 +56,9 @@ def _add_stove(part, sx, sy):
         part.rod("camp_iron", (gx, sy - d * 0.5 + 0.05, z_bot + 0.05), (gx, sy - d * 0.5 + 0.05, z_bot + 0.44), 0.015, segs=5, rgb=(0.08, 0.0, 0.80))
     part.rod("camp_iron", (sx - 0.26, sy - d * 0.5 + 0.05, z_bot + 0.24), (sx + 0.26, sy - d * 0.5 + 0.05, z_bot + 0.24), 0.013, segs=5, rgb=(0.08, 0.0, 0.80))
 
-    # Heavy overhanging cast-iron cooktop with two burner lids.
-    part.box("camp_iron", (w + 0.10, d + 0.10, 0.06), loc=(sx, sy, z_top + 0.03), rgb=(0.18, 0.0, 0.76))
+    # Heavy overhanging cast-iron cooktop with worn steel rim highlight & two burner lids.
+    part.box("camp_iron", (w + 0.10, d + 0.10, 0.06), loc=(sx, sy, z_top + 0.03), rgb=(0.24, 0.0, 0.28))
+    part.box("camp_worn", (w + 0.11, 0.022, 0.024), loc=(sx, sy - d * 0.5 - 0.045, z_top + 0.050), rgb=(0.06, 0.0, 0.04))
     for bx in (-0.18, 0.18):
         part.cyl("camp_iron", 0.15, 0.15, 0.025, segs=10, loc=(sx + bx, sy - 0.04, z_top + 0.068), rgb=(0.08, 0.0, 0.84))
 
@@ -93,18 +94,19 @@ def _add_prep_bench_and_props(part, bx, by):
     bw, bd, bh = 1.48, 0.74, 0.90
     top_z = bh
 
-    # Four sturdy square timber legs + lower stretcher rail
+    # Four sturdy square timber legs + lower stretcher rail (lifted dust/worn tops for dusk legibility)
     for lx in (-1.0, 1.0):
         for ly in (-1.0, 1.0):
             part.box("camp_timber", (0.095, 0.095, bh + 0.03),
                      loc=(bx + lx * (bw * 0.43), by + ly * (bd * 0.39), (bh - 0.03) * 0.5),
-                     rgb=(0.35, 0.0, 0.18))
-        part.box("camp_timber", (0.075, bd * 0.74, 0.075), loc=(bx + lx * (bw * 0.43), by, 0.28), rgb=(0.42, 0.0, 0.16))
-    part.box("camp_timber", (bw * 0.84, 0.075, 0.075), loc=(bx, by + 0.08, 0.28), rgb=(0.42, 0.0, 0.16))
+                     rgb=(0.56, 0.0, 0.04))
+        part.box("camp_timber", (0.075, bd * 0.74, 0.075), loc=(bx + lx * (bw * 0.43), by, 0.28), rgb=(0.56, 0.0, 0.04))
+    part.box("camp_timber", (bw * 0.84, 0.075, 0.075), loc=(bx, by + 0.08, 0.28), rgb=(0.56, 0.0, 0.04))
 
-    # Three-plank tabletop (slight real gaps between boards!)
+    # Three-plank tabletop (brighter worn new-plank tops + rubbed steel front edge catching dusk sky!)
     for i, oy in enumerate((-0.24, 0.0, 0.24)):
-        part.box("camp_plank", (bw, 0.225, 0.055), loc=(bx, by + oy, top_z - 0.028), rgb=(0.14, 0.0, 0.12 + i * 0.04))
+        part.box("camp_new_plank", (bw, 0.225, 0.055), loc=(bx, by + oy, top_z - 0.028), rgb=(0.24, 0.0, 0.0 + i * 0.02))
+    part.box("camp_worn", (bw + 0.01, 0.020, 0.024), loc=(bx, by - 0.356, top_z - 0.014), rgb=(0.06, 0.0, 0.04))
 
     # 1. Wrapping paper sheet laid across the right half (under tin spots + loaf + apple)
     part.box("prop_paper", (0.76, 0.54, 0.008), loc=(bx + 0.18, by - 0.02, top_z + 0.004), rot=(0.0, 0.0, 0.06), rgb=(0.0, 0.0, 0.0))

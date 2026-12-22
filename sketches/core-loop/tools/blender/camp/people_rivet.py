@@ -24,16 +24,17 @@ def build_seat_rivet():
     bench_w, bench_d = 1.66, 0.68
     top_z = 0.56
 
-    # Two thick timber sleeper chocks supporting the laid-flat cage door (buried to -0.04).
+    # Two thick timber sleeper chocks supporting the laid-flat cage door (lifted worn edges for dusk legibility).
     for sx in (-0.62, 0.62):
         p.box("camp_timber", (0.24, 0.72, top_z + 0.02), loc=(sx, 0.0, (top_z - 0.06) * 0.5),
-              rot=(0.0, 0.0, 0.04 if sx < 0 else -0.03), rgb=(0.48, 0.0, 0.42))
+              rot=(0.0, 0.0, 0.04 if sx < 0 else -0.03), rgb=(0.58, 0.0, 0.04), bevel=0.014)
 
     # Welded steel cage door frame laid horizontally across the chocks!
     frame_z = top_z + 0.028
-    # Outer angle frame rails
+    # Outer angle frame rails (front & top edges worn bright so silhouette reads at 3-8 m!)
     for sy in (-1.0, 1.0):
-        p.box("camp_iron", (bench_w, 0.065, 0.058), loc=(0.0, sy * (bench_d * 0.5 - 0.03), frame_z), rgb=(0.14, 0.0, 0.52))
+        p.box("camp_iron", (bench_w, 0.065, 0.058), loc=(0.0, sy * (bench_d * 0.5 - 0.03), frame_z), rgb=(0.24, 0.0, 0.24))
+    p.box("camp_worn", (bench_w + 0.01, 0.024, 0.020), loc=(0.0, -(bench_d * 0.5 - 0.008), frame_z + 0.022), rgb=(0.06, 0.0, 0.04))
     for sx in (-1.0, 1.0):
         p.box("camp_iron", (0.065, bench_d, 0.058), loc=(sx * (bench_w * 0.5 - 0.03), 0.0, frame_z), rgb=(0.14, 0.0, 0.52))
     # Two rusty hinge ears still attached to the left short edge & broken latch bar on the right!
@@ -51,8 +52,8 @@ def build_seat_rivet():
         else:
             p.rod("camp_iron", (-bench_w * 0.48, ry, frame_z), (bench_w * 0.48, ry, frame_z), 0.015, segs=5, rgb=(0.08, 0.0, 0.58))
 
-    # Weathered plank pad laid across the left two-thirds for sitting.
-    p.box("camp_plank", (0.96, 0.56, 0.046), loc=(-0.26, 0.0, frame_z + 0.046), rot=(0.0, 0.0, -0.025), rgb=(0.12, 0.0, 0.14))
+    # Lighter worn plank pad laid across the left two-thirds for sitting.
+    p.box("camp_new_plank", (0.96, 0.56, 0.046), loc=(-0.26, 0.0, frame_z + 0.046), rot=(0.0, 0.0, -0.025), rgb=(0.22, 0.0, 0.0), bevel=0.008)
 
     # Shallow grooved steel bearing tray mounted on the right third of the cage bench!
     tx, ty = 0.50, -0.04

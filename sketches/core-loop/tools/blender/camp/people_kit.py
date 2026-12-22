@@ -29,7 +29,7 @@ DETAIL_SLOTS = {
     "prop_string":      {"rgb": (0.60, 0.50, 0.34), "rough": 0.95, "metal": 0.00},
     "prop_pencil":      {"rgb": (0.74, 0.56, 0.18), "rough": 0.68, "metal": 0.00},
     "prop_chalk":       {"rgb": (0.88, 0.86, 0.80), "rough": 0.98, "metal": 0.00},
-    "prop_scarf":       {"rgb": (0.48, 0.22, 0.14), "rough": 0.96, "metal": 0.00},
+    "prop_scarf":       {"rgb": (0.68, 0.30, 0.18), "rough": 0.94, "metal": 0.00},
     "prop_lens_dark":   {"rgb": (0.08, 0.09, 0.11), "rough": 0.18, "metal": 0.20},
     "prop_lamp_dark":   {"rgb": (0.10, 0.09, 0.09), "rough": 0.10, "metal": 0.15},
     "prop_mat_woven":   {"rgb": (0.42, 0.34, 0.24), "rough": 0.96, "metal": 0.00},

@@ -237,27 +237,29 @@ def build_seat_cannon():
     pk.reset_scene()
     p = pk.CampPart("seat_cannon")
 
-    # Heavy bolted steel seat bench on flanged I-beam legs (Cannon is a heavy old machine!)
-    p.box("camp_plate", (0.80, 0.68, 0.072), loc=(-0.10, 0.14, 0.455), rgb=(0.14, 0.0, 0.46), bevel=0.010)
+    # Heavy bolted steel seat bench on flanged I-beam legs (lifted worn edges for dusk visibility!)
+    p.box("camp_plate", (0.80, 0.68, 0.072), loc=(-0.10, 0.14, 0.455), rgb=(0.30, 0.0, 0.14), bevel=0.010)
+    p.box("camp_worn", (0.82, 0.028, 0.026), loc=(-0.10, -0.20, 0.480), rgb=(0.06, 0.0, 0.04))
+    p.box("camp_worn", (0.82, 0.70, 0.016), loc=(-0.10, 0.14, 0.492), rgb=(0.12, 0.0, 0.06))
     # Recessed under-frame box + 4 heavy angle-iron feet
-    p.box("camp_iron", (0.64, 0.52, 0.22), loc=(-0.10, 0.14, 0.31), rgb=(0.24, 0.0, 0.52), bevel=0.008)
+    p.box("camp_iron", (0.64, 0.52, 0.22), loc=(-0.10, 0.14, 0.31), rgb=(0.32, 0.0, 0.18), bevel=0.008)
     for lx in (-0.32, 0.12):
         for ly in (-0.12, 0.40):
-            p.box("camp_iron", (0.11, 0.11, 0.28), loc=(lx, ly, 0.14), rgb=(0.36, 0.0, 0.56))
-            p.box("camp_iron", (0.16, 0.16, 0.036), loc=(lx, ly, 0.018), rgb=(0.55, 0.0, 0.58))
+            p.box("camp_iron", (0.11, 0.11, 0.28), loc=(lx, ly, 0.14), rgb=(0.45, 0.0, 0.14))
+            p.box("camp_iron", (0.16, 0.16, 0.036), loc=(lx, ly, 0.018), rgb=(0.55, 0.0, 0.16))
 
     # Woven front doormat raised slightly above uneven camp gravel (+Z glTF / -Y Blender)
     mx, my = -0.10, -0.46
     p.box("prop_mat_woven", (0.98, 0.52, 0.044), loc=(mx, my, 0.022), rgb=(0.0, 0.0, 0.0))
     _add_stitched_word_please(p, mx, my, 0.044)
 
-    # Tall iron hook-post standing right beside the seat holding Moss's knitted wool scarf!
+    # Tall rubbed-steel hook-post standing right beside the seat holding the knitted wool scarf!
     hx, hy = 0.48, 0.22
-    p.box("camp_iron", (0.28, 0.28, 0.06), loc=(hx, hy, 0.03), rgb=(0.68, 0.0, 0.52))
-    p.cyl("camp_iron", 0.036, 0.032, 1.38, segs=8, loc=(hx, hy, 0.69), rgb=(0.20, 0.0, 0.48))
-    # Forged curved hook jutting forward (-Y)
-    p.rod("camp_iron", (hx, hy, 1.24), (hx, hy - 0.16, 1.24), 0.016, segs=5, rgb=(0.06, 0.0, 0.42))
-    p.rod("camp_iron", (hx, hy - 0.16, 1.24), (hx, hy - 0.18, 1.32), 0.014, segs=5, rgb=(0.06, 0.0, 0.36))
+    p.box("camp_worn", (0.28, 0.28, 0.06), loc=(hx, hy, 0.03), rgb=(0.22, 0.0, 0.10))
+    p.cyl("camp_worn", 0.038, 0.034, 1.38, segs=8, loc=(hx, hy, 0.69), rgb=(0.12, 0.0, 0.08))
+    # Forged curved hook jutting forward (-Y), worn bright by daily use!
+    p.rod("camp_worn", (hx, hy, 1.24), (hx, hy - 0.16, 1.24), 0.018, segs=5, rgb=(0.04, 0.0, 0.04))
+    p.rod("camp_worn", (hx, hy - 0.16, 1.24), (hx, hy - 0.18, 1.34), 0.016, segs=5, rgb=(0.04, 0.0, 0.04))
 
     # Knitted red-rust wool scarf draped naturally in gentle curved segments off the hook!
     sx, sy = hx, hy - 0.14
