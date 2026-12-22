@@ -234,6 +234,7 @@ func _physics_process(delta: float) -> void:
 					_struck(at)
 					if slam or burst:
 						_slammed(_deck() + at)
+						_tell("hit_big")
 				elif slam and clock - _struck_at > DULL_AFTER:
 					_dull(at)
 	_watch_rolls(flat, clearance)
@@ -422,6 +423,8 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 		if side * _broom_side < 0.0 and absf(side) < 0.5:
 			_trace("throw_broom")
 			_went_past("broom", flat)
+			if clock - _last_broom > 1.0:
+				_tell("missed")
 		_broom_side = side
 		if clock - _last_broom > DamageRule.BIG_HIT_GAP_S and floors.brush_hits(flat, ctx.player.planar_velocity(), clearance):
 			_last_broom = clock
@@ -484,6 +487,8 @@ func _step_blow(delta: float, flat: Vector3) -> void:
 	if _blow.is_live():
 		_catch(flat)
 	if is_instance_valid(_blow) and _blow.is_done():
+		if not _blow_spent:
+			_tell("missed")
 		_clear_blow()
 
 
@@ -598,6 +603,12 @@ func _set_difficulty() -> void:
 	floors.chain = ChallengeDials.combo(BOSS_ID)
 	floors.patch_time = ChallengeDials.punish(BOSS_ID, WakingFloors.PATCH_SECONDS)
 	floors.patch_holds = not _weak_dial_on()
+
+
+# Something the crew may have a word for. The chooser spaces them. Nothing in the last scene.
+func _tell(what: String) -> void:
+	if not _finale.running():
+		ctx.events.moment_seen.emit("boss_cue", {"who": BOSS_ID, "what": what})
 
 
 func _trace(event: String) -> void:
