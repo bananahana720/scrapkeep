@@ -87,7 +87,7 @@ func _dam() -> void:
 	if s == null:
 		return
 	_t.check("its stake post is registered with interact", s.stake_post in interact.devices, "")
-	_t.check("the word shows the stake before commit", s.view.word.text == s.relay.stake_line() and "1 part roll" in s.view.word.text, s.view.word.text)
+	_t.check("the site says the stake before commit", s.view.text == s.relay.stake_line() and "1 part roll" in s.view.text, s.view.text)
 	var post_at: Vector3 = s.stake_post.global_position
 	var out_m := Vector2(post_at.x - s.global_position.x, post_at.z - s.global_position.z).length()
 	for frame in 6:

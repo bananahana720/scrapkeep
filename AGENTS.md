@@ -11,8 +11,10 @@
 
 ## Verification map
 
+- `npm run preflight` (under 10 s) — run before you start anything: base of your branch, import cache, memory and `/tmp`, queues, save folders, baked maps, private words.
 - `npm run worktree:deps` — link `node_modules` in a fresh worktree (`node scripts/import-stamp.mjs import` for Godot imports).
 - `npm run sketch:lint` — GDScript lint, layer, and word-budget checks.
+- `npm run sketch:load -- --base ORIG_HEAD` — after a merge or a join: every script it changed, and each script using one, still compiles (under 30 s, no import needed; the push check runs it too).
 - `npm run park:bake` — rebuild the baked maps of any park whose layout file or bake tools changed (`sketch:lint` fails while one is stale).
 - `npm run sketch:fast -- --base main --shuffle` — diff-scoped Godot tests, lint, and docs.
 - `npm run dev:console -- recipe combat-visual-check` — drawn combat, HUD, and FlashGuard visual check.

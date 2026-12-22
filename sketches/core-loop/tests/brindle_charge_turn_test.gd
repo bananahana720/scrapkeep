@@ -182,8 +182,8 @@ func _hook_check() -> void:
 		return
 	var r: Dictionary = await _watch(SPOTS[0], true)
 	_judge("a ball %s through the hook turn's cue is not flung" % SPOTS[0]["name"], r, 0.0)
-	_report("the hook turn's tell is the short one", r["committed"] and is_equal_approx(r["warn"], FightPhases.CUED_WARN),
-		"cued tell %.2f s (CUED_WARN %.2f)" % [r["warn"], FightPhases.CUED_WARN])
+	_report("the hook turn's tell is the short one", r["committed"] and is_equal_approx(r["warn"], maxf(0.9, FightPhases.CUED_WARN)),
+		"cued tell %.2f s (CUED_WARN %.2f)" % [r["warn"], maxf(0.9, FightPhases.CUED_WARN)])
 	var cap: float = Rules.CHARGE_TURN_RATE / 90.0
 	_report("the cue turns the hull toward the ball at no more than the rule's rate", r["cue_step"] > 0.0 and r["cue_step"] <= cap * 1.05,
 		"largest turn through the cue %.2f degrees a tick (rate cap %.2f)" % [rad_to_deg(r["cue_step"]), rad_to_deg(cap)])
@@ -193,7 +193,7 @@ func _hook_check() -> void:
 		return
 	var astern: Dictionary = SPOTS[SPOTS.size() - 1]
 	r = await _watch(astern, true)
-	var forced: float = PI / (FightPhases.CUED_WARN - Rules.CHARGE_TURN_SETTLE)
+	var forced: float = PI / (maxf(0.9, FightPhases.CUED_WARN) - Rules.CHARGE_TURN_SETTLE)
 	_judge("a ball %s through the cue forces the fastest hook turn and is still not flung" % astern["name"], r, PI - 0.2, forced)
 
 

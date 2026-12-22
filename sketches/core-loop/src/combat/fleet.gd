@@ -157,8 +157,11 @@ func on_spawned(enemy: Node3D, kind: String) -> void:
 func spawn_guard(home: Vector3, at: Vector3, kind := "swarm_remnant") -> Object:
 	if kind != "swarm_remnant":
 		return SingleGuard.new(combat.spawn_enemy(kind, at))
-	_joining = Swarm.new(self, home)
-	var swarm = _joining
+	return spawn_formation(Swarm.new(self, home), at)
+
+
+func spawn_formation(swarm: Swarm, at: Vector3) -> Swarm:
+	_joining = swarm
 	combat.spawn_enemy("swarm_remnant", at)
 	_joining = null
 	return swarm

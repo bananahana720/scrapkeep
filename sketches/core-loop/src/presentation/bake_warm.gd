@@ -2,6 +2,9 @@ extends Node
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const Worlds := preload("res://src/core/worlds.gd")
+# Loaded at the last arena's door: they bring the far land, and none of that belongs at the title.
+const ENDING_OWNERS := ["res://src/presentation/crater_scenery.gd", "res://src/presentation/ending_places.gd"]
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -261,6 +264,7 @@ static func hook(ctx_ref) -> void:
 	ctx_ref.events.stage_entered.connect(node._on_stage_entered)
 	if not AppShell.headless() and not SimClock.ticks:
 		ctx_ref.events.boss_arena_entered.connect(Threat.Painter.prepare_lane.bind(node))
+		ctx_ref.events.boss_arena_entered.connect(node.queue_ending)
 	if not AppShell.headless() and not SimClock.ticks and ctx_ref.flow != null and ctx_ref.flow.state_name() in ["title", "class_select"]:
 		node._queue_stage_extras(0)
 		# Fetch the first park's models as the deck comes together.
@@ -269,6 +273,24 @@ static func hook(ctx_ref) -> void:
 		for path in rigs + WORLD_EXTRA_GLBS.get(world, []):
 			if path != VENT_GLB and path not in MIND_RIGS and not node._extra_has_path(path):
 				node._extra_queue.append({"kind": "glb", "path": path})
+
+
+# The ending is built in one frame after the last fight. Its files are fetched and its shaders
+# made at the arena door, so the fight covers the loading and the compiling.
+func queue_ending() -> void:
+	if _scheduled.has("ending") or not Worlds.is_final(ctx.stages.world_of(ctx.run.stage)):
+		return
+	_scheduled["ending"] = true
+	var shaders := {}
+	for owner: String in ENDING_OWNERS:
+		var script: Script = load(owner)
+		for path: String in script.call("files") + script.call("shaders"):
+			_extra_queue.append({"kind": "glb_hold", "path": path})
+		for path: String in script.call("shaders"):
+			shaders[path] = true
+	for path: String in shaders:
+		_extra_queue.append({"kind": "paint", "path": path})
+	set_process(true)
 
 
 func prepare_first_park() -> void:
@@ -560,6 +582,20 @@ func _step_extra(step: Dictionary) -> Node3D:
 			if not _held.has(gp) and ResourceLoader.exists(gp):
 				_held[gp] = load(gp)
 			return null
+		"paint":
+			# Never drawn: standing in the world is enough for the shader to compile, off the frame.
+			var held := load(String(step["path"]))
+			var paint := held as Material
+			if paint == null:
+				paint = ShaderMaterial.new()
+				(paint as ShaderMaterial).shader = held
+			var box := BoxMesh.new()
+			box.material = paint
+			var view := MeshInstance3D.new()
+			view.mesh = box
+			view.visible = false
+			add_child(view)
+			return null
 		"threat_env":
 			Threat.Painter.prepare_lane(self)
 			return Threat.Painter.mount_warm_env(self)
@@ -617,10 +653,6 @@ func _step_extra(step: Dictionary) -> Node3D:
 			return holder
 		"stage_props":
 			var holder := _make_extra_holder("props")
-			var beacon := MeshInstance3D.new()
-			beacon.mesh = PropMeshes.scrap_beacon_column(0.16, 0.06, ScrapField.PANEL_COLUMN)
-			beacon.material_override = ScrapField.beacon_material()
-			holder.add_child(beacon)
 			var plate_mesh := PanelShell.plate_mesh("tile")
 			if plate_mesh != null:
 				var plate_mi := MeshInstance3D.new()

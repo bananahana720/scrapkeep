@@ -1,6 +1,7 @@
 extends Node
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const SeatedPose := preload("res://src/presentation/seated_pose.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -2410,6 +2411,11 @@ func fit_pilot_into(pod: Node3D, class_id: String, class_color: Color) -> Dictio
 		if idle_anim != null and idle_anim.loop_mode == Animation.LOOP_NONE:
 			idle_anim.loop_mode = Animation.LOOP_LINEAR
 	return {"pilot": pilot, "animator": animator}
+
+
+# Sit a fitted pilot down, as Camp does once the day's work is over.
+static func sit(pilot: Node3D, class_id: String, place: int) -> SkeletonModifier3D:
+	return SeatedPose.seat(pilot, class_id, place)
 
 
 func _pilot_table(class_id: String) -> Dictionary:

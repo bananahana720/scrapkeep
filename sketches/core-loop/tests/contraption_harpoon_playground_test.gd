@@ -222,19 +222,17 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	var mouth_mark: Node = c.find_child("test_cannon_MouthMark", true, false)
 	var landing: Node = c.find_child("LandingMark_test_cannon", true, false)
 	var lamp_mmi := runway.find_child("CableWorkLamps", true, false) as MultiMeshInstance3D if runway != null else null
-	var mote_mmi := arc.find_child("FlightMoteStream", true, false) as MultiMeshInstance3D if arc != null else null
 	_t.check("cable work lamps batched into single MultiMesh draw",
 		lamp_mmi != null and lamp_mmi.multimesh != null and lamp_mmi.multimesh.instance_count >= 7 and arrival_fitting != null)
 	_t.check("grounded steel masts and arrival fitting built for zip cable",
 		mast_from != null and mast_to != null and arrival_fitting != null)
 	_t.check("zip_shackle_ring GLB loads with vertex_color_use_as_albedo on color surfaces",
 		shackle_ring != null and _all_vc_enabled(shackle_ring) and _all_vc_enabled(mast_from))
-	_t.check("launcher flight motes batched into MultiMesh with ground-conformed mouth & landing marks",
-		mote_mmi != null and mote_mmi.multimesh != null and mote_mmi.multimesh.instance_count >= 16
-		and mouth_mark != null and landing != null)
+	_t.check("launcher has ground-conformed mouth & landing marks",
+		mouth_mark != null and landing != null)
 	var bad_prims: Array = arc.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
 		return m.mesh is CylinderMesh or m.mesh is BoxMesh)
-	_t.check("launcher arc uses ArrayMesh (zero Cylinder/Box clash)", bad_prims.is_empty())
+	_t.check("launcher guide uses ArrayMesh (zero Cylinder/Box clash)", bad_prims.is_empty())
 	var rails := [{"id": "trestle_1", "kind": "trestle", "from": Vector3(0.0, 12.0, 0.0), "to": Vector3(0.0, 12.0, 40.0), "floor": 18.0, "width": 3.0}]
 	var chained: Dictionary = RideRail.chain_onto_rail(rails, Vector3(1.5, 12.2, 6.0), Vector3(0.0, 0.0, 22.0), 14.0)
 	_t.check("chain_onto_rail gives any pilot >= 1.20x zero-brake grind",
@@ -272,21 +270,22 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 		sky_c.find_child("hung_zip_MastFrom", true, false) == null
 		and sky_c.find_child("hung_zip_MastTo", true, false) != null)
 
-	# Travelling mote drift respects MotionPrefs.reduced_motion and advances in motion.
+	# The cable lamps' chase respects MotionPrefs.reduced_motion and runs in motion.
+	var chase := lamp_mmi.material_override as ShaderMaterial
 	var prev_rm: bool = MotionPrefs.reduced_motion
 	MotionPrefs.reduced_motion = true
-	var frozen_p: float = c.sightline_pulse_phase(0)
+	var frozen_p := float(chase.get_shader_parameter("run_phase"))
 	c.step_sightline_motion(0.35)
-	_t.check("sightline pulse animation respects MotionPrefs.reduced_motion",
-		is_equal_approx(c.sightline_pulse_phase(0), frozen_p))
+	_t.check("sightline lamp chase respects MotionPrefs.reduced_motion",
+		is_equal_approx(float(chase.get_shader_parameter("run_phase")), frozen_p))
 	MotionPrefs.reduced_motion = false
 	var saw_change := false
 	for _k in 8:
 		c.step_sightline_motion(0.18)
-		if not is_equal_approx(c.sightline_pulse_phase(0), frozen_p):
+		if not is_equal_approx(float(chase.get_shader_parameter("run_phase")), frozen_p):
 			saw_change = true
-	_t.check("sightline motion drifts flight motes along arc", saw_change,
-		"frozen=%.3f after=%.3f" % [frozen_p, c.sightline_pulse_phase(0)])
+	_t.check("sightline motion runs the cable lamps", saw_change,
+		"frozen=%.3f after=%.3f" % [frozen_p, float(chase.get_shader_parameter("run_phase"))])
 	MotionPrefs.reduced_motion = prev_rm
 
 	holder.free()

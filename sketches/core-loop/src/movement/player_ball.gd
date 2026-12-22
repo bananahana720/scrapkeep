@@ -293,6 +293,11 @@ func drive_heading() -> Vector3:
 	return Rules.wish_direction(intent, drive_basis, state)
 
 
+# The level way the player holds, whatever the ball rolls on: up to length 1, zero with no key held.
+func held_heading() -> Vector3:
+	return Vector3(drive_basis.x.x, 0.0, drive_basis.x.z) * intent.move.x - Vector3(drive_basis.z.x, 0.0, drive_basis.z.z) * intent.move.y
+
+
 func add_external_accel(accel: Vector3) -> void:
 	if _frozen:
 		return
@@ -840,6 +845,15 @@ func carry(dir: Vector3, top: float, accel: float, delta: float) -> void:
 	var gain := clampf(top - state.velocity.dot(dir), 0.0, accel * delta)
 	if gain > 0.0 and delta > 0.0:
 		add_external_accel(DamageRule.shove(state.velocity, dir * gain) / delta)
+
+
+# A surface that moves with the ball leaves it hardly spinning, and the next still ground then
+# takes over a quarter of its speed to turn it. This gives it the spin of a ball rolling at the
+# speed it has. Its velocity is not touched.
+func match_roll() -> void:
+	if _frozen:
+		return
+	_rigid.angular_velocity = Rules.roll_axis(state.velocity, Vector3.UP) / Tuning.RADIUS
 
 
 func _on_boosted(dir: Vector3) -> void:
@@ -2067,6 +2081,11 @@ func touch_body(body, normal := Vector3.ZERO) -> void:
 # Strikes are synchronous. Keep the approach available only while resolving this contact.
 func resolving_contact(enemy: Node3D, kind: String) -> bool:
 	return _strike_target == enemy and _strike_kind == kind
+
+
+# Does the ball meet this body now? The solver's own contacts, or the strike it is resolving.
+func touches(other: Node3D) -> bool:
+	return _rigid.touching(other) or (is_instance_valid(other) and _strike_target == other)
 
 
 func contact_speed_for(enemy: Node3D, kind: String) -> float:

@@ -1,0 +1,15 @@
+{
+ "assets": [
+  {
+   "id": "ending_flood_marks",
+   "path": "res://assets/models/ending/flood_marks.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/ending_stage.gd",
+   "provenance": {
+    "recipe": "tools/blender/ending/flood_marks.py",
+    "note": "The intake housing cut open for the ending's first picture: tide crusts in vertex colour, a depth staff and a glove on its peg."
+   }
+  }
+ ]
+}

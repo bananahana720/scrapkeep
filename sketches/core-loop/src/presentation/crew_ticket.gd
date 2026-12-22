@@ -62,17 +62,23 @@ func advance(seconds: float, still: bool) -> void:
 	queue_redraw()
 
 
+# The plate goes with its words: it is never drawn without them.
+func box_alpha() -> float:
+	return _line.modulate.a if _line != null and _line.visible and _line.text.strip_edges() != "" else 0.0
+
+
 func badge_rect() -> Rect2:
 	return Rect2(Vector2(0.0, (size.y - _badge) * 0.5), Vector2.ONE * _badge)
 
 
 func _draw() -> void:
 	var badge := badge_rect()
-	if size.x > _badge:
+	var alpha := box_alpha()
+	if alpha > 0.0:
 		var body := Rect2(Vector2(_badge * 0.5, 0), Vector2(size.x - _badge * 0.5, size.y))
 		draw_colored_polygon(PackedVector2Array([body.position, Vector2(size.x - 9, 0), Vector2(size.x, 9),
-			body.end - Vector2.DOWN * 9, body.end - Vector2.RIGHT * 9, Vector2(_badge * 0.5, size.y)]), Color("101922e8"))
-		draw_line(body.position + Vector2(0, 1), Vector2(body.end.x - 10, 1), Palette.COPPER, 2.0)
+			body.end - Vector2.DOWN * 9, body.end - Vector2.RIGHT * 9, Vector2(_badge * 0.5, size.y)]), Color("101922e8", 0.91 * alpha))
+		draw_line(body.position + Vector2(0, 1), Vector2(body.end.x - 10, 1), Color(Palette.COPPER, alpha), 2.0)
 	draw_circle(badge.get_center(), _badge * 0.5, Color("101822"))
 	draw_arc(badge.get_center(), _badge * 0.5 - 2.0, 0, TAU, 36, Palette.COPPER, 2.0, true)
 	draw_texture_rect(HELMET, badge.grow(-3.0), false)
