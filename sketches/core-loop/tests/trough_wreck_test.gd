@@ -33,6 +33,23 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	await _boot()
+	for first_fast: bool in [false, true]:
+		await _build()
+		for i in _course.trough.spans.size():
+			await _come_down(i, first_fast)
+	await _build()
+	await _alone()
+	await _leave()
+
+
+func _leave() -> void:
+	_game.free()
+	await physics_frame
+	quit(_t.verdict())
+
+
+func _boot() -> void:
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -44,15 +61,6 @@ func _run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(99999.0)
-	for first_fast: bool in [false, true]:
-		await _build()
-		for i in _course.trough.spans.size():
-			await _come_down(i, first_fast)
-	await _build()
-	await _alone()
-	_game.free()
-	await physics_frame
-	quit(_t.verdict())
 
 
 func _build() -> void:

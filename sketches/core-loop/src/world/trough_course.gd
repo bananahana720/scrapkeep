@@ -9,6 +9,8 @@ const TroughRide := preload("res://src/world/trough_ride.gd")
 const TroughBridge := preload("res://src/world/trough_bridge.gd")
 const TroughBurst := preload("res://src/world/trough_burst.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
+const DamageDoor := preload("res://src/combat/damage_door.gd")
+const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const SHELL := preload("res://src/world/trough_shell.gdshader")
 
 const BENTS_PER_SPAN := 8
@@ -48,6 +50,10 @@ const ROUND_M := 14.0
 const RECOCK_S := 6.0
 # A held span falls clear of where the ball and the camera are, and of where they will be this much later.
 const FALL_LOOK_S: Array[float] = [0.0, 0.6, 1.2, 1.8]
+# What a half does to an enemy it comes down on, and how far from the middle of a half it can still be.
+const CRUSH_FORCE := 240.0
+const CRUSH_TOSS := 14.0
+const NEAR_M := 60.0
 # A half that lands across the way of the ball within this long bursts as if it had landed on it.
 const LAND_LOOK_S: Array[float] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
 
@@ -658,7 +664,7 @@ func _step_falls(delta: float) -> void:
 			node.transform = Transform3D(Basis.IDENTITY.slerp(rest.basis, pow(share, 4.0)), at)
 			if node.visible and _bursts(_half_reach(i, half), Transform3D(Basis.IDENTITY, from), node.transform, share >= 1.0):
 				node.visible = false
-				_ctx.events.world_fact.emit("trestle_wrecked", _ctx.player.ball_position() + Vector3.UP * 2.0)
+				_ctx.events.world_fact.emit("trestle_wrecked", node.position + Vector3.UP * 2.0)
 			if share < 1.0:
 				moving = true
 			elif node.visible and (span.wrecks[half].get_child(0) as CollisionShape3D).disabled:
@@ -669,15 +675,42 @@ func _step_falls(delta: float) -> void:
 			span.falling = -1.0
 
 
-# Whether this falling half has come down on the ball. Then it has gone to pieces, and the caller takes it away.
+# Whether this falling half has come down on somebody. Then it has gone to pieces, and the caller takes it away.
 func _bursts(reach: Vector2, stands: Transform3D, now: Transform3D, lands: bool) -> bool:
 	var ball: Vector3 = _ctx.player.ball_position()
 	var velocity: Vector3 = _ctx.player.state.velocity
-	for late in LAND_LOOK_S if lands else LAND_LOOK_S.slice(0, 1):
-		if TroughBurst.covers(trough, reach, stands, now, ball + Vector3(velocity.x, 0.0, velocity.z) * late):
-			_burst.burst(reach, stands, now, ball, velocity)
-			return true
-	return false
+	var on_ball := (LAND_LOOK_S if lands else LAND_LOOK_S.slice(0, 1)).any(func(late: float) -> bool:
+		return TroughBurst.covers(trough, reach, stands, now, ball + Vector3(velocity.x, 0.0, velocity.z) * late))
+	var under := _enemies_under(reach, stands, now)
+	if not on_ball and under.is_empty():
+		return false
+	if on_ball:
+		_burst.burst(reach, stands, now, ball, velocity)
+	else:
+		_burst.burst(reach, stands, now, under[0].global_position, Vector3.ZERO)
+	for enemy in under:
+		_crush(enemy, now.origin)
+	return true
+
+
+func _enemies_under(reach: Vector2, stands: Transform3D, now: Transform3D) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemy"):
+		if not DamageDoor.dead(enemy) and not SiltBoil.set_piece(enemy) and enemy.global_position.distance_squared_to(now.origin) < NEAR_M * NEAR_M \
+				and TroughBurst.covers(trough, reach, stands, now, enemy.global_position):
+			out.append(enemy)
+	out.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.get_instance_id() < b.get_instance_id())
+	return out
+
+
+# Through the game's own hit path, so scrap, sound and tally are those of a smash by the player, who set this off by
+# riding. What judges its own hits, a Warden or a boss, is left to its own fight.
+func _crush(enemy: Node3D, from: Vector3) -> void:
+	if enemy.has_method("judge_hit") or _ctx.spawner == null:
+		return
+	var away := (enemy.global_position - from) * Vector3(1.0, 0.0, 1.0)
+	enemy.knock(away.normalized() + Vector3.UP * 0.4, CRUSH_TOSS)
+	_ctx.spawner.strike(enemy, "debris", CRUSH_FORCE, "", "debris:trough")
 
 
 func _half_reach(i: int, half: int) -> Vector2:
