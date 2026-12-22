@@ -25,7 +25,10 @@ const RACK_SCALE := 1.35
 # Where hats lie on the rack's top ledge, in the rack model's own metres.
 const HAT_PLACES: Array[Vector3] = [Vector3(-1.55, 2.44, -0.4), Vector3(-0.55, 2.44, -0.3),
 	Vector3(0.5, 2.44, -0.45), Vector3(1.5, 2.44, -0.35)]
-const HAT_COLOURS: Array[String] = ["d9d2bc", "d2c5a5", "6d7e70", "b9b095"]
+# The hat rack's own canvas: the hat, its brim a shade down, its ridge in the dusk blue.
+const HAT := Color("d9d2bc")
+const BRIM := Color("b9b095")
+const RIDGE := Color("6d7e70")
 const VIEW_M := 160.0
 # The grit is the wide thing, so it is seen from farther than a tin.
 const DUST_REACH_M := 90.0
@@ -209,10 +212,7 @@ static func _hat_mesh() -> ArrayMesh:
 	var normals := PackedVector3Array()
 	var colours := PackedColorArray()
 	var indices := PackedInt32Array()
-	# The rack's colours, told apart by the instance's turn, would need one mesh each: one canvas
-	# colour with a darker ridge reads as a hard hat from a ball.
-	var parts := [[dome, Vector3(0.0, 0.04, 0.0), Color(HAT_COLOURS[0])], [brim, Vector3(0.0, 0.03, 0.0), Color(HAT_COLOURS[3])],
-		[ridge, Vector3(0.0, 0.25, 0.0), Color(HAT_COLOURS[2])]]
+	var parts := [[dome, Vector3(0.0, 0.04, 0.0), HAT], [brim, Vector3(0.0, 0.03, 0.0), BRIM], [ridge, Vector3(0.0, 0.25, 0.0), RIDGE]]
 	for part: Array in parts:
 		var arrays: Array = (part[0] as PrimitiveMesh).get_mesh_arrays()
 		var base := points.size()
