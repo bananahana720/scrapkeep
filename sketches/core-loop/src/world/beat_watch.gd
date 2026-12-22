@@ -100,7 +100,7 @@ func _physics_process(delta: float) -> void:
 			rows.erase(row)
 		if not row.has("after_s"):
 			last_s = clock_s
-		if not row.get("always", false):
+		if not sure(row):
 			some_s = clock_s
 		ctx.deep_beat.fall(String(row["id"]), ball)
 		fallen.append({"id": row["id"], "s": clock_s, "ball": ball, "speed": velocity.length()})
@@ -110,8 +110,8 @@ func _physics_process(delta: float) -> void:
 func due(row: Dictionary, ball: Vector2, velocity: Vector2) -> bool:
 	if row.has("after_s"):
 		return clock_s >= float(row["after_s"])
-	var sure: bool = row.get("always", false)
-	if clock_s - last_s < float(row.get("rest_s", APART_S)) or (not sure and clock_s - some_s < REST_S):
+	var must := sure(row)
+	if clock_s - last_s < float(row.get("rest_s", APART_S)) or (not must and clock_s - some_s < REST_S):
 		return false
 	if owed(row) and clock_s - float(owed_s.get(row["id"], -REST_S)) < REST_S:
 		return false
@@ -119,7 +119,12 @@ func due(row: Dictionary, ball: Vector2, velocity: Vector2) -> bool:
 	if row.has("near_m"):
 		return to.length() <= float(row["near_m"])
 	var first_in: float = ctx.deep_beat.upcoming()["in_s"]
-	return due_on_arrival(to, velocity, first_in) or (sure and due_at_last(to, velocity, first_in))
+	return due_on_arrival(to, velocity, first_in) or (must and due_at_last(to, velocity, first_in))
+
+
+# Whether the beat comes here in every run, and to a slow ball too.
+func sure(row: Dictionary) -> bool:
+	return row.get("always", false) or owed(row)
 
 
 # Whether this player has yet to see the beat free something here.
