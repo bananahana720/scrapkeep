@@ -4148,6 +4148,17 @@
    }
   },
   {
+   "id": "gate_gauge_gate_gauge_face.png",
+   "path": "res://assets/models/camp/gate_gauge_gate_gauge_face.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from gate_gauge.glb",
+   "provenance": {
+    "recipe": "tools/blender/camp/gate_pylon.py",
+    "note": "The gauge dial, unpacked from the model on import."
+   }
+  },
+  {
    "id": "gate_gauge_lod1",
    "path": "res://assets/models/camp/gate_gauge_lod1.glb",
    "class": "prop",
@@ -4159,6 +4170,17 @@
    }
   },
   {
+   "id": "gate_gauge_lod1_gate_gauge_face.png",
+   "path": "res://assets/models/camp/gate_gauge_lod1_gate_gauge_face.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from gate_gauge_lod1.glb",
+   "provenance": {
+    "recipe": "tools/blender/camp/gate_pylon.py",
+    "note": "The gauge dial, unpacked from the model on import."
+   }
+  },
+  {
    "id": "gate_gauge_lod2",
    "path": "res://assets/models/camp/gate_gauge_lod2.glb",
    "class": "prop",
@@ -4167,6 +4189,17 @@
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "LOD2 (~13% tris) for gate_gauge."
+   }
+  },
+  {
+   "id": "gate_gauge_lod2_gate_gauge_face.png",
+   "path": "res://assets/models/camp/gate_gauge_lod2_gate_gauge_face.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from gate_gauge_lod2.glb",
+   "provenance": {
+    "recipe": "tools/blender/camp/gate_pylon.py",
+    "note": "The gauge dial, unpacked from the model on import."
    }
   },
   {
@@ -4591,6 +4624,28 @@
     "draws": 4
    },
    "exception_why": "Base curb and hub plus rotating plate node with worn rail guides."
+  },
+  {
+   "id": "lunch_tin_closed",
+   "path": "res://assets/models/camp/story/lunch_tin_closed.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/boss/mind_below.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "Closed dented enamel lunch tin (24x16x10 cm), bottom-center origin, wire catches, wooden handle grip."
+   }
+  },
+  {
+   "id": "lunch_tin_closed_tin_enamel.png",
+   "path": "res://assets/models/camp/story/lunch_tin_closed_tin_enamel.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from lunch_tin_closed.glb",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "The speckled enamel sheet, unpacked from the model on import."
+   }
   },
   {
    "id": "cannon_launcher_body",
@@ -45962,6 +46017,17 @@
    }
   },
   {
+   "id": "w1_drift_a_lod1_w1_drift_wood_albedo.jpg",
+   "path": "res://assets/models/rubble/w1_drift_a_lod1_w1_drift_wood_albedo.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from w1_drift_a_lod1.glb",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "note": "The shared driftwood sheet, unpacked from the model on import."
+   }
+  },
+  {
    "id": "w1_drift_a_lod2",
    "path": "res://assets/models/rubble/w1_drift_a_lod2.glb",
    "class": "prop",
@@ -45972,6 +46038,28 @@
     "source": "Poly Haven CC0 scans: dead_tree_trunk_02, dead_tree_trunk, dry_branches_medium_01",
     "licence": "CC0 1.0 Universal",
     "note": "W1 flood driftwood tangle (4.8 m) with reeds & broken plank, shared 1024 wood sheet."
+   }
+  },
+  {
+   "id": "w1_drift_a_lod2_w1_drift_wood_albedo.jpg",
+   "path": "res://assets/models/rubble/w1_drift_a_lod2_w1_drift_wood_albedo.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from w1_drift_a_lod2.glb",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "note": "The shared driftwood sheet, unpacked from the model on import."
+   }
+  },
+  {
+   "id": "w1_drift_a_w1_drift_wood_albedo.jpg",
+   "path": "res://assets/models/rubble/w1_drift_a_w1_drift_wood_albedo.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from w1_drift_a.glb",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "note": "The shared driftwood sheet, unpacked from the model on import."
    }
   },
   {
@@ -46007,6 +46095,17 @@
    }
   },
   {
+   "id": "w1_drift_b_lod1_w1_drift_wood_albedo.jpg",
+   "path": "res://assets/models/rubble/w1_drift_b_lod1_w1_drift_wood_albedo.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from w1_drift_b_lod1.glb",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "note": "The shared driftwood sheet, unpacked from the model on import."
+   }
+  },
+  {
    "id": "w1_drift_b_lod2",
    "path": "res://assets/models/rubble/w1_drift_b_lod2.glb",
    "class": "prop",
@@ -46017,6 +46116,28 @@
     "source": "Poly Haven CC0 scans: dead_tree_trunk_02, dead_tree_trunk, dry_branches_medium_01",
     "licence": "CC0 1.0 Universal",
     "note": "W1 flood driftwood tangle (6.4 m) with reeds & faded sign board, shared 1024 wood sheet."
+   }
+  },
+  {
+   "id": "w1_drift_b_lod2_w1_drift_wood_albedo.jpg",
+   "path": "res://assets/models/rubble/w1_drift_b_lod2_w1_drift_wood_albedo.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from w1_drift_b_lod2.glb",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "note": "The shared driftwood sheet, unpacked from the model on import."
+   }
+  },
+  {
+   "id": "w1_drift_b_w1_drift_wood_albedo.jpg",
+   "path": "res://assets/models/rubble/w1_drift_b_w1_drift_wood_albedo.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from w1_drift_b.glb",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "note": "The shared driftwood sheet, unpacked from the model on import."
    }
   },
   {
@@ -46052,6 +46173,17 @@
    }
   },
   {
+   "id": "w1_drift_c_lod1_w1_drift_wood_albedo.jpg",
+   "path": "res://assets/models/rubble/w1_drift_c_lod1_w1_drift_wood_albedo.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from w1_drift_c_lod1.glb",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "note": "The shared driftwood sheet, unpacked from the model on import."
+   }
+  },
+  {
    "id": "w1_drift_c_lod2",
    "path": "res://assets/models/rubble/w1_drift_c_lod2.glb",
    "class": "prop",
@@ -46062,6 +46194,28 @@
     "source": "Poly Haven CC0 scans: dead_tree_trunk_02, dead_tree_trunk, tree_stump_01, dry_branches_medium_01",
     "licence": "CC0 1.0 Universal",
     "note": "W1 flood driftwood tangle (7.8 m) with reeds & broken plank, shared 1024 wood sheet."
+   }
+  },
+  {
+   "id": "w1_drift_c_lod2_w1_drift_wood_albedo.jpg",
+   "path": "res://assets/models/rubble/w1_drift_c_lod2_w1_drift_wood_albedo.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from w1_drift_c_lod2.glb",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "note": "The shared driftwood sheet, unpacked from the model on import."
+   }
+  },
+  {
+   "id": "w1_drift_c_w1_drift_wood_albedo.jpg",
+   "path": "res://assets/models/rubble/w1_drift_c_w1_drift_wood_albedo.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from w1_drift_c.glb",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "note": "The shared driftwood sheet, unpacked from the model on import."
    }
   },
   {
@@ -61603,8 +61757,11 @@
   "gate_cradle_lod2",
   "gate_gauge",
   "gate_gauge_face",
+  "gate_gauge_gate_gauge_face.png",
   "gate_gauge_lod1",
+  "gate_gauge_lod1_gate_gauge_face.png",
   "gate_gauge_lod2",
+  "gate_gauge_lod2_gate_gauge_face.png",
   "gate_pylon",
   "gate_pylon_bent",
   "gate_pylon_bent_lod1",
@@ -61889,6 +62046,8 @@
   "lockers_turntable",
   "lockers_turntable_lod1",
   "lockers_turntable_lod2",
+  "lunch_tin_closed",
+  "lunch_tin_closed_tin_enamel.png",
   "mag_trapper_clips",
   "mend_ward_post",
   "mesa_lip_kicker",
@@ -62653,13 +62812,22 @@
   "w1_concrete_roughness.png",
   "w1_drift_a",
   "w1_drift_a_lod1",
+  "w1_drift_a_lod1_w1_drift_wood_albedo.jpg",
   "w1_drift_a_lod2",
+  "w1_drift_a_lod2_w1_drift_wood_albedo.jpg",
+  "w1_drift_a_w1_drift_wood_albedo.jpg",
   "w1_drift_b",
   "w1_drift_b_lod1",
+  "w1_drift_b_lod1_w1_drift_wood_albedo.jpg",
   "w1_drift_b_lod2",
+  "w1_drift_b_lod2_w1_drift_wood_albedo.jpg",
+  "w1_drift_b_w1_drift_wood_albedo.jpg",
   "w1_drift_c",
   "w1_drift_c_lod1",
+  "w1_drift_c_lod1_w1_drift_wood_albedo.jpg",
   "w1_drift_c_lod2",
+  "w1_drift_c_lod2_w1_drift_wood_albedo.jpg",
+  "w1_drift_c_w1_drift_wood_albedo.jpg",
   "w1_drift_wood_albedo",
   "w1_fin_cave",
   "w1_fin_cave_far",

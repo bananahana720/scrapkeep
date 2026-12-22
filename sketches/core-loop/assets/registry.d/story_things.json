@@ -1,0 +1,6 @@
+{
+ "assets": [
+  {"id": "lunch_tin_closed", "path": "res://assets/models/camp/story/lunch_tin_closed.glb", "class": "prop", "ships": true, "loader": "src/boss/mind_below.gd", "provenance": {"recipe": "tools/blender/camp/story/lunch_tin.py", "note": "Closed dented enamel lunch tin (24x16x10 cm), bottom-center origin, wire catches, wooden handle grip."}},
+  {"id": "lunch_tin_closed_tin_enamel.png", "path": "res://assets/models/camp/story/lunch_tin_closed_tin_enamel.png", "class": "texture", "ships": true, "loader": "extracted by Godot from lunch_tin_closed.glb", "provenance": {"recipe": "tools/blender/camp/story/lunch_tin.py", "note": "The speckled enamel sheet, unpacked from the model on import."}}
+ ]
+}
