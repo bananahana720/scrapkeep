@@ -239,6 +239,9 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_prepared_ship = null
 	_drop_preparation()
 	arena.add_child(ship)
+	# Register the solids in their starting pose, including on retry.
+	_ship_angle = deg_to_rad(Arena.ENTRY_ANGLE) + PI
+	_move_ship_on_circle(0.0)
 	ship.build(self)
 	works = Works.new()
 	works.build(arena, ship, ctx, FxLibrary.burst)
@@ -253,8 +256,6 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	stuns = 0
 	clashes = 0
 	catches = 0
-	_ship_angle = deg_to_rad(Arena.ENTRY_ANGLE) + PI
-	_move_ship_on_circle(0.0)
 	_place_ball(entry_velocity)
 	ctx.flow.boss_active = true
 	ctx.flow.boss_plating = Rules.HULL_PLATING
@@ -1585,6 +1586,13 @@ func _step_eject_mark(delta: float) -> void:
 		_eject.erase("mark")
 
 
+# Steer during the ejection arc. If the ball crosses the landing line
+# at the last moment, finish the turn on the ring at the same rate.
+func _scooter_facing(ahead: Vector3, delta: float) -> Basis:
+	var yaw := atan2(-ahead.x, -ahead.z)
+	return Basis(Vector3.UP, rotate_toward(scooter.rotation.y, yaw, TAU * delta / Rules.EJECT_FLIGHT))
+
+
 func _step_scooter(delta: float) -> void:
 	_step_eject_mark(delta)
 	if not is_instance_valid(scooter):
@@ -1594,7 +1602,12 @@ func _step_scooter(delta: float) -> void:
 		var f := clampf(_eject["t"] / Rules.EJECT_FLIGHT, 0.0, 1.0)
 		var to: Vector3 = arena.point_at(_eject["angle"], Rules.SCOOTER_RING, 0.7)
 		var at: Vector3 = Works.flight(arena, _eject["from"], to, f)
-		scooter.move_to(at)
+		var ball_angle: float = arena.angle_of(ctx.player.shown_position())
+		_eject["dir"] = -signf(angle_difference(_eject["angle"], ball_angle))
+		if _eject["dir"] == 0.0:
+			_eject["dir"] = 1.0
+		var tangent: Vector3 = Arena.tangent(_eject["angle"]) * _eject["dir"]
+		scooter.move_to(at, _scooter_facing(tangent, delta))
 		if f >= 1.0:
 			_eject["landed"] = true
 			_eject["puff_t"] = 0.0
@@ -1603,10 +1616,6 @@ func _step_scooter(delta: float) -> void:
 			if is_instance_valid(arena):
 				FxLibrary.burst(arena, "slam_dust", to, 14)
 				FxLibrary.burst(arena, "brass_spark", to + Vector3.UP * 0.4, 10)
-			var ball_angle: float = arena.angle_of(ctx.player.shown_position())
-			_eject["dir"] = -signf(angle_difference(_eject["angle"], ball_angle))
-			if _eject["dir"] == 0.0:
-				_eject["dir"] = 1.0
 		return
 	var speed := scooter_speed()
 	works.settle_seat(scooter, phase_clock - Rules.EJECT_FLIGHT, speed * delta)
@@ -1615,7 +1624,7 @@ func _step_scooter(delta: float) -> void:
 	var ahead: Vector3 = Arena.tangent(_eject["angle"]) * _eject["dir"]
 	var slowed: bool = clock < float(_eject.get("slow_until", -1.0))
 	var roll := sin(clock * 24.0) * 0.14 * EnemyMotion.motion_scale if slowed else 0.0
-	scooter.move_to(at, Basis.looking_at(ahead, Vector3.UP) * Basis(Vector3.FORWARD, roll))
+	scooter.move_to(at, _scooter_facing(ahead, delta) * Basis(Vector3.FORWARD, roll))
 	_eject["puff_t"] = float(_eject.get("puff_t", 0.0)) + delta
 	if float(_eject["puff_t"]) >= 0.22 and is_instance_valid(arena):
 		_eject["puff_t"] = 0.0

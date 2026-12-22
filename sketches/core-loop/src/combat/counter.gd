@@ -91,6 +91,7 @@ var bounty_seat := Vector3(0.0, 2.35, -0.5)
 var _t := 0.0
 var _rest := 0.0
 var _work_face := Vector3.INF
+var _aim_yaw := INF
 var _strafe := 1.0
 var _crew: MeshInstance3D
 var _stride := Vector3.ZERO
@@ -128,6 +129,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_stride = Vector3.ZERO
 	_stride_goal = Vector3.ZERO
 	rotation = Vector3.ZERO
+	_aim_yaw = INF
 	var stage_threat: float = spec.get("stage_threat", threat)
 	_configure(stage_threat)
 	if spec.has("stage_threat"):
@@ -387,6 +389,9 @@ func _physics_process(delta: float) -> void:
 	if elapsed > 0.0:
 		_stride_goal = Vector3.ZERO
 		_step_counter(elapsed, _lod_motion_dt if _lod_motion_dt > 0.0 else delta)
+		# Roam and commit can both aim. Only commit the last turn.
+		if is_finite(_aim_yaw):
+			_turn_body(_aim_yaw, warn_seconds)
 
 
 # Work lasts one steering decision. Incoming knocks and windups still win.
@@ -700,6 +705,7 @@ func reset_for_pool() -> void:
 	_stride = Vector3.ZERO
 	_stride_goal = Vector3.ZERO
 	rotation = Vector3.ZERO
+	_aim_yaw = INF
 	super.reset_for_pool()
 
 
@@ -753,7 +759,7 @@ func _cylinder(r: float, h: float, color: Color, at: Vector3, energy := 0.0, par
 
 func _facing(to_ball: Vector3) -> void:
 	if to_ball.length() > 0.5:
-		rotation.y = _facing_yaw(to_ball)
+		_aim_yaw = _facing_yaw(to_ball)
 		if _gait != null:
 			_gait.committed()
 

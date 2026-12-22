@@ -37,6 +37,7 @@ var next_attack := ""
 var last_pin := {}
 var _ring_had_ball := false
 var _wall_skim := false
+var _tunnel_from := Vector3.ZERO
 var _skim_origin := Vector3.ZERO
 var _skim_dir := Vector3.FORWARD
 var _skim_base_y := 0.0
@@ -165,11 +166,7 @@ func _tunnel(progress: float, motion: float) -> void:
 		if _spoil != null:
 			_spoil.hide()
 		return
-	var point := global_position
-	var ring := telegraph()
-	if phase == Phase.WARN and not _wall_skim and ring != null:
-		point = point.lerp(ring.center, smoothstep(0.0, 0.83, progress))
-	point = _floor_point(point)
+	var point := _floor_point(global_position)
 	var age := _t if _surfaced else -1.0
 	_spoil.pose(point, _pose_clock, progress, age, _t if _dived and phase == Phase.ROAM else -1.0, motion)
 	_claws.visible = hidden or (_surfaced and age < 0.28 and motion > 0.0)
@@ -236,6 +233,21 @@ func _pose() -> void:
 		_crew.scale = Vector3.ONE
 
 
+# The hidden hull follows the travelling spoil. It is already seated
+# at the ring when the warning ends and the collision layer comes back.
+func _move_body(delta: float, desired: Vector3) -> void:
+	if phase == Phase.WARN and not _wall_skim and telegraph() != null:
+		_follow_ring(telegraph(), _warn_progress())
+		return
+	super(delta, desired)
+
+
+func _follow_ring(ring: Node3D, progress: float) -> void:
+	var f := smoothstep(0.0, 0.83, progress)
+	var point := _tunnel_from.lerp(ring.center, f)
+	global_position = _floor_point(point) + Vector3.UP * half_height
+
+
 func _step_counter(delta: float, tick_dt: float) -> void:
 	_pose_clock += delta
 	super(delta, tick_dt)
@@ -285,6 +297,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 		return _commit_lane(Threat.Type.LANE, global_position, _skim_dir, WALL_SKIM_LENGTH, WALL_SKIM_WIDTH, 3.0)
 	warn_seconds = WARN
 	live_seconds = PRIMARY_LIVE
+	_tunnel_from = global_position
 	var aim: Vector3 = _ball() + target.planar_velocity() * LEAD
 	var reach: Vector3 = aim - global_position
 	reach.y = 0.0
@@ -312,7 +325,7 @@ func _go_live() -> void:
 		return
 	var ring := telegraph()
 	if ring != null:
-		global_position = Vector3(ring.center.x, Telegraph.ground_under(terrain, ring.center) + half_height, ring.center.z)
+		_follow_ring(ring, 1.0)
 	_spoil.breach(_floor_point(global_position))
 	_set_hidden(false)
 	bursts += 1

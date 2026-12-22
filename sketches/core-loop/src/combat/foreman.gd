@@ -712,7 +712,7 @@ func _tick_hand(_delta: float) -> void:
 
 func _face(to_ball: Vector3) -> void:
 	if to_ball.length() > 0.5:
-		rotation.y = atan2(-to_ball.x, -to_ball.z)
+		_turn_body(atan2(-to_ball.x, -to_ball.z), HORN_LEAD)
 
 
 func _draw_tethers() -> void:

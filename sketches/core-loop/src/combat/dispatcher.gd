@@ -380,7 +380,7 @@ func attack_lead(_to_ball: Vector3) -> float:
 
 
 func _commit(to_ball: Vector3) -> Node3D:
-	_face(to_ball)
+	_facing(-to_ball)
 	_flush_active = _flush_ready()
 	_pod_returned = false
 	_siren_fx_t = 0.0
@@ -405,11 +405,6 @@ func _voice(tele: Node3D) -> void:
 		cues.tell(self)
 	else:
 		special_tell.emit("tell")
-
-
-func _face(to_ball: Vector3) -> void:
-	if to_ball.length() > 0.5:
-		rotation.y = atan2(-to_ball.x, -to_ball.z)
 
 
 class ReturningCargoPod extends Node3D:
