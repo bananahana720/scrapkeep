@@ -1,6 +1,7 @@
 extends Node3D
 
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
+const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/world/crown_parts.gd")
 
 class Load:
@@ -19,6 +20,9 @@ var _swing := 0.0
 var _rolling: Array[Load] = []
 var _meters := 0
 var _kites := 0
+var _lines := {}
+var _wind := 0.0
+var _pulse := 1.0
 var _house: Vector3
 var _lamp: Node3D
 
@@ -37,6 +41,8 @@ func build(destructible_rows: Array, pieces, world, draw: bool) -> void:
 		row.at = world.terrain.drop_point(source.at[0], source.at[2], source.size[1] * 0.5)
 		match row.family:
 			"storm_kite":
+				if draw:
+					_fly(row.id, row.at, _kites)
 				_kites += 1
 				row.on_break = _cut
 			"meter_cabinet":
@@ -69,14 +75,51 @@ func _silence(_id: String, _at: Vector3) -> void:
 
 
 func _bell(fact: String, _at: Vector3) -> void:
-	if fact == "lightning_mark_landed" and not meter_silenced() and _draw:
+	if fact != "lightning_mark_landed" or not _draw:
+		return
+	_pulse = 0.0
+	if not meter_silenced():
 		_swing = 0.8
 		var audio = _world.ctx.root.audio()
 		if is_instance_valid(audio):
 			audio.play_at("meter_bell", _house + Vector3.UP * 6, 4.0, 0.8, "SFX", "bay_bell_ring")
 
 
-func _cut(_id: String, _at: Vector3) -> void:
+# The ferrules stay on the raft. Four sails ride the same wind into the
+# Yard, and each strike runs down the lines to show what is taking it.
+func _fly(id: String, foot: Vector3, index: int) -> void:
+	var anchor := Node3D.new()
+	add_child(anchor)
+	anchor.position = foot
+	var reach := Vector3(222 - index * 30, 37 + index * 6, -17 + index * 7)
+	var sail := Parts.model("storm_kite")
+	anchor.add_child(sail)
+	sail.scale = Vector3.ONE * 2.1
+	sail.rotation_degrees = Vector3(-66, 14, 0)
+	sail.position = reach
+	var cord := MeshInstance3D.new()
+	var line := BoxMesh.new()
+	line.size = Vector3(0.14, 0.14, reach.length())
+	line.material = Palette.unshaded(Color("ffe3a1"))
+	cord.mesh = line
+	cord.position = reach * 0.5
+	cord.basis = Basis.looking_at(reach)
+	anchor.add_child(cord)
+	var spark := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.68, 0.68, 8.0)
+	mesh.material = Palette.unshaded(Color("8cffff"))
+	spark.mesh = mesh
+	spark.basis = cord.basis
+	spark.visible = false
+	anchor.add_child(spark)
+	_lines[id] = {"anchor": anchor, "sail": sail, "spark": spark, "reach": reach, "phase": index * 0.7}
+
+
+func _cut(id: String, _at: Vector3) -> void:
+	if _lines.has(id):
+		_lines[id].anchor.queue_free()
+		_lines.erase(id)
 	_kites -= 1
 	if _kites == 0:
 		var field = _world.strike_field()
@@ -101,6 +144,14 @@ func _roll(_id: String, at: Vector3, family: String, radius: float, yaw: float) 
 
 
 func step(delta: float) -> void:
+	_wind += delta
+	_pulse = minf(1.0, _pulse + delta)
+	for rig in _lines.values():
+		var phase: float = _wind * 1.9 + rig.phase
+		rig.anchor.rotation.z = 0.022 * sin(phase)
+		rig.sail.rotation.z = 0.24 * sin(phase + 0.8)
+		rig.spark.visible = _pulse < 1.0
+		rig.spark.position = rig.reach * (1.0 - _pulse)
 	if _swing > 0.0:
 		_swing = maxf(_swing - delta, 0.0)
 		_bell_view.rotation.x = sin(_swing * TAU * 2.5) * _swing
@@ -134,10 +185,17 @@ func step(delta: float) -> void:
 func _shelter() -> void:
 	var shed := StaticBody3D.new()
 	add_child(shed)
-	# Face the open long side down the terrace. Sink the planked threshold
-	# flush with the canvas and leave a clear roll-in under the bell.
-	shed.position = _house - Vector3.UP * 0.22
-	shed.rotation.y = PI
+	# Seat the planked floor on the slope in both directions. The shell
+	# and all five solid panels share this frame, with the door downhill.
+	var terrain = _world.terrain
+	var x := _house.x
+	var z := _house.z
+	var across := Vector3(14, terrain.height(x + 7, z) - terrain.height(x - 7, z), 0)
+	var along := Vector3(0, terrain.height(x, z + 4) - terrain.height(x, z - 4), 8)
+	var up := along.cross(across).normalized()
+	shed.name = "MeterHouse"
+	shed.position = _house - up * 0.12
+	shed.basis = Basis.looking_at(along, up)
 	for side in [-1, 1]:
 		_wall(shed, Vector3(side * 6.35, 3.2, 0), Vector3(0.44, 6.4, 7.4))
 		_wall(shed, Vector3(0, 7.85, side * 1.9), Vector3(14, 0.36, 5.1), side * 0.7)

@@ -81,6 +81,12 @@ func _run() -> void:
 
 func _clock(hz: int) -> void:
 	var dt := 1.0 / hz
+	var Cycle := preload("res://src/world/steam_cycle.gd")
+	var dial := Cycle.new(Cycle.ON_DEMAND, 0.0)
+	dial.step(dt)
+	dial.trigger()
+	dial.step(Cycle.COOL)
+	t.eq("zero-time thrower dial reads full on reset at %d" % hz, dial.gauge(), 1.0)
 	var charge := Strike.new([Vector3.ZERO])
 	var at := Vector3(8, 20, 0)
 	for i in hz - 1:

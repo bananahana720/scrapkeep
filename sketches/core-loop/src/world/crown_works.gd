@@ -5,6 +5,8 @@ extends Node3D
 const Parts := preload("res://src/world/crown_parts.gd")
 const Cargo := preload("res://src/world/crown_cargo.gd")
 const Crews := preload("res://src/world/crown_crews.gd")
+const RELEASE_DELAY := 0.12
+const RELEASE_TIME := 0.80
 const CANVAS := Color("317986")
 const SEAM := Color("fff0c2")
 const BRASS := Color("ffae36")
@@ -16,8 +18,10 @@ var _ledge: StaticBody3D
 var _ties := {}
 var _winch := ""
 var _fall := 0.0
+var _beats := 0
 var _lowered := false
 var _angle := 0.0
+var _sheet_span := 0.0
 var _draw := false
 var _cargo := Cargo.new()
 var _crews := Crews.new()
@@ -57,6 +61,7 @@ func build(rows: Array, pieces, world, draw: bool, sheet: Dictionary) -> void:
 	# The canvas falls along Z. Sink the near seam under its lowest edge
 	# so a ball on that edge can never strike the face of the hinge.
 	at.y = minf(world.terrain.height(at.x, at.z - width / 2.0), world.terrain.height(at.x, at.z + width / 2.0)) - 0.15
+	_sheet_span = span
 	_angle = asin(drop / span)
 	_sheet = _deck("TensionedCorner", at, span, width, CANVAS)
 	_sheet.rotation.z = -_angle
@@ -99,8 +104,9 @@ func build(rows: Array, pieces, world, draw: bool, sheet: Dictionary) -> void:
 			Parts.dress(row)
 			row.visual.find_child("RopeLoose", true, false).hide()
 			var knot := peg + Vector3.UP * 0.06
-			_rope(lines, drum, knot)
-			_rope(lines, knot, Vector3(at.x - span * cos(_angle), at.y + drop, knot.z))
+			lines.position = knot
+			_rope(lines, drum - knot)
+			_rope(lines, Vector3(at.x - span * cos(_angle), at.y + drop, knot.z) - knot)
 		pieces.add_piece(row)
 
 
@@ -126,7 +132,7 @@ func _release() -> void:
 	if _lowered:
 		return
 	_lowered = true
-	_fall = -0.30
+	_fall = -RELEASE_DELAY
 
 
 func ledge_open() -> bool:
@@ -145,30 +151,51 @@ func step(delta: float) -> void:
 	_crews.step(delta)
 	_cargo.step(delta)
 	_time += delta
-	if _lowered and _fall < 0.62:
-		var previous := _fall
-		_fall = minf(0.62, _fall + delta)
-		for i in _snaps.size():
-			var cut := clampf((_fall + 0.2 - 0.044 * i) / 0.065, 0.0, 1.0)
-			for line in _snaps[i].get_children():
-				line.scale.z = maxf(0.001, 1.0 - cut)
-				line.rotation.x += delta * cut * 2.5
-			_snaps[i].visible = cut < 1.0
-		if previous < 0.0 and _fall >= 0.0:
-			_sheet.collision_layer = 0
-			_ledge.visible = true
-			_ledge.collision_layer = 1
-			_sound("warn_flap", _sheet.position, 0.56)
-		var t := maxf(_fall, 0.0) / 0.62
-		_sheet.rotation.z = lerpf(-_angle, _angle, t * t)
-		if _fall >= 0.62:
-			_sheet.collision_layer = 1
-			_snaps.clear()
-			destructibles.raise_dust(_ledge.position, Vector3(2, 1, 8), "wood", Vector3.LEFT)
-			_sound("drop_thud", _ledge.position, 0.76)
+	if _lowered and _fall < RELEASE_TIME:
+		_fall = minf(RELEASE_TIME, _fall + delta)
+		if _fall >= 0.0:
+			_drop_corner()
 	if _lowered and _draw:
 		for i in _tails.size():
 			_tails[i].rotation.x = sin(_time * 2.3 + i * PI) * 0.85
+
+
+# Each remaining tie carries one share of the load. The corner catches
+# briefly on the next line before its cut. A last peg alone drops it whole.
+func _drop_corner() -> void:
+	var count := maxi(1, _snaps.size())
+	var progress := _fall * count / RELEASE_TIME
+	var beat := mini(count - 1, floori(progress))
+	if _beats == 0:
+		_sheet.collision_layer = 0
+		_ledge.visible = true
+		_ledge.collision_layer = 1
+		_sound("warn_flap", _sheet.position, 0.56)
+	while _beats <= beat:
+		if not _snaps.is_empty():
+			_sound("line_bite", _snaps[_beats].position, 0.86 + _beats * 0.12)
+		_beats += 1
+	var share := (beat + smoothstep(0.08, 0.82, progress - beat)) / count
+	_sheet.rotation.z = lerpf(-_angle, _angle, share)
+	if _draw:
+		for i in _snaps.size():
+			var tie: Node3D = _snaps[i]
+			var cut := clampf(progress - i, 0.0, 1.0)
+			tie.visible = cut < 1.0
+			if not tie.visible:
+				continue
+			var hem := _sheet.to_global(Vector3(-_sheet_span, 0, tie.position.z - _sheet.position.z))
+			_tension(tie.get_child(1), hem - tie.position)
+			if cut > 0.0:
+				for line in tie.get_children():
+					var whip: Vector3 = line.get_meta("stretched") * (1.0 - cut)
+					whip += Vector3(-3.0, 10.0, 5.0) * sin(PI * cut)
+					_tension(line, whip)
+	if _fall >= RELEASE_TIME:
+		_sheet.collision_layer = 1
+		_snaps.clear()
+		destructibles.raise_dust(_ledge.position, Vector3(2, 1, 8), "wood", Vector3.LEFT)
+		_sound("drop_thud", _ledge.position, 0.76)
 
 
 func _sound(key: String, at: Vector3, pitch: float) -> void:
@@ -193,9 +220,15 @@ func _deck(label: String, at: Vector3, span: float, width: float, color: Color) 
 	return deck
 
 
-func _rope(parent: Node3D, start: Vector3, end: Vector3) -> void:
-	var line := _box(parent, (start + end) * 0.5, Vector3(0.27, 0.27, start.distance_to(end)), SEAM)
-	line.look_at(end)
+func _rope(parent: Node3D, end: Vector3) -> void:
+	var line := _box(parent, Vector3.ZERO, Vector3(0.38, 0.38, end.length()), SEAM)
+	line.set_meta("stretched", end)
+	_tension(line, end)
+
+
+func _tension(line: MeshInstance3D, end: Vector3) -> void:
+	line.position = end * 0.5
+	line.basis = Basis.looking_at(end).scaled_local(Vector3(1.0, 1.0, end.length() / line.mesh.size.z))
 
 
 func _box(parent: Node3D, centre: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
