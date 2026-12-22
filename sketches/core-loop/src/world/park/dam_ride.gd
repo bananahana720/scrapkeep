@@ -55,6 +55,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	if player.intent.move.length_squared() >= 0.02 or player.intent.brake_held:
 		_idle = 0.0
 		_collecting = false
+		_run_up = false
 	elif v.length() < 1.5:
 		_idle += delta
 	else:
@@ -67,8 +68,12 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 			var to: Vector3 = gate.at - foot - pos
 			to.y = 0.0
 			# Come around to the yard side, then cross toward the spillway.
-			if to.dot(gate.facing) > 6.0:
+			var ahead := to.dot(gate.facing)
+			var offset: Vector3 = to - gate.facing * ahead
+			if ahead > 6.0 and offset.length() < 3.0:
 				_run_up = true
+			elif ahead < -1.0:
+				_run_up = false
 			_push_toward(player, to + gate.facing * (4.0 if _run_up else -10.0), v)
 		return false
 	if absf(pos.x) > width * 0.5 or pos.z < -100.0:
@@ -94,7 +99,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 
 
 func _push_toward(player, to: Vector3, v: Vector3) -> void:
-	var drift := to.normalized() * 10.0 - Vector3(v.x, 0.0, v.z)
+	var drift := (to * 1.5).limit_length(10.0) - Vector3(v.x, 0.0, v.z)
 	player.add_external_accel(drift.limit_length(9.0))
 
 
