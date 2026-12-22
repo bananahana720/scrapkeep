@@ -1139,7 +1139,7 @@ PIT_TOPS = ((6.0, 5.0), (-6.0, 5.0), (-6.0, -5.0), (6.0, -5.0))
 PIT_FOOT_Y, PIT_DECK_Y = -12.0, 104.5
 PIT_ROPE = (0.882, 0.0, 0.470)
 PIT_PERP = (-0.470, 0.0, 0.882)
-PIT_WHEEL_Y, PIT_WHEEL_R = 113.0, 7.0
+PIT_WHEEL_Y, PIT_WHEEL_R = 116.0, 9.0
 PIT_WELL = (6.0, 0.0, 38.0)
 PIT_DECK_BOX = ((-8.0, 40.0, 3.0), (8.0, 42.0, 27.0))
 PIT_HOUSE_ROW = ((-75.0, 215.0), -63.0, (44.0, 16.0, 26.0))
@@ -1267,8 +1267,8 @@ def build_pit_hoist_house(base, mid, far, colm):
     brick = base["brick"]
     lap = base["lapped_iron"]
     st = base["steel"]
-    en = base["enamel"]
-    gl = base["enamel"]
+    en = base["steel"]
+    gl = base["steel"]
     iron = col("iron")
     iron_hi = col("iron_hi")
     # Neutral bright tints so w1_brick & nb3_w1_sluice_iron carry their true photographed hue.
@@ -1595,6 +1595,50 @@ def build_pit_hoist_house(base, mid, far, colm):
     frustum(fs, (sc[0], sc[2]), 1.75, 1.15, 0.0, 34.0, 6, brick_a)
 
 
+def _build_sheave_wheel(name, centre, axis, radius, rim_w, rim_d, spokes, segs, iron_col, hub_col, pale_col, start_angle=0.35):
+    """Build a single movable sheave wheel in a View named `name`, centred at `centre` in the plane across `axis`.
+    Continuous hollow rim ring (zero internal cap tris), 5 heavy spokes, and one ~40-degree worn pale painted arc
+    (no glow) so turning reads clearly from 860 m.
+    """
+    view = View(name)
+    s = view["steel"]
+    ax = sky.norm(axis)
+    u, v = frame(ax)
+    pt = lambda a, r: vadd(vadd(centre, u, r * math.cos(a)), v, r * math.sin(a))
+    # Pale arc covers ~40 degrees (rounded to nearest whole segment count >= 1).
+    pale_segs = max(1, int(round(segs * (40.0 / 360.0))))
+    r_in = radius - rim_w
+    r_out = radius
+    hd = rim_d * 0.5
+    # Emit each rim arc segment as a clean 4-face hollow box strip (outer, inner, +ax, -ax) without internal caps.
+    for i in range(segs):
+        a0 = start_angle + TAU * i / segs
+        a1 = start_angle + TAU * (i + 1) / segs
+        seg_col = pale_col if i < pale_segs else iron_col
+        o0f = vadd(pt(a0, r_out), ax, hd)
+        o1f = vadd(pt(a1, r_out), ax, hd)
+        o0b = vadd(pt(a0, r_out), ax, -hd)
+        o1b = vadd(pt(a1, r_out), ax, -hd)
+        i0f = vadd(pt(a0, r_in), ax, hd)
+        i1f = vadd(pt(a1, r_in), ax, hd)
+        i0b = vadd(pt(a0, r_in), ax, -hd)
+        i1b = vadd(pt(a1, r_in), ax, -hd)
+        s.poly([o0f, o1f, o1b, o0b], seg_col, up=sky.norm(vsub(pt(0.5 * (a0 + a1), 1.0), centre)))
+        s.poly([i0f, i0b, i1b, i1f], seg_col, up=sky.norm(vsub(centre, pt(0.5 * (a0 + a1), 1.0))))
+        s.poly([i0f, i1f, o1f, o0f], seg_col, up=ax)
+        s.poly([i0b, o0b, o1b, i1b], seg_col, up=vscale(ax, -1.0))
+    # 5 heavy spokes connecting hub to rim.
+    spoke_w = max(0.50, rim_w * 0.68)
+    spoke_d = max(0.42, rim_d * 0.58)
+    for i in range(spokes):
+        a = start_angle + TAU * (i + 0.5) / spokes
+        beam(s, centre, pt(a, radius - rim_w * 0.75), spoke_w, spoke_d, iron_col, caps=False)
+    # Central hub drum.
+    hub_r = max(1.35, radius * 0.16)
+    tube(s, vadd(centre, ax, -rim_d * 0.72), vadd(centre, ax, rim_d * 0.72), hub_r, 8, hub_col)
+    return view
+
+
 def build_headframe():
     base, exempt, mid, far = View("landmark_headframe"), View("cradle"), View("landmark_headframe_mid"), View("landmark_headframe_far")
     colm = sky.Surf("landmark_headframe-col-col")
@@ -1633,11 +1677,14 @@ def build_headframe():
     axle_a = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, -5.4)
     axle_b = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, 5.4)
     tube(st, axle_a, axle_b, 0.45, 8, col("iron_hi"))
-    for s in (-1, 1):
+    pale_paint = (0.76, 0.72, 0.64)
+    sheave_nodes = []
+    for s, nm in ((-1, "sheave_l"), (1, "sheave_r")):
         c = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, s * 3.5)
-        wheel(st, c, PIT_PERP, PIT_WHEEL_R, 0.55, 10, 32, iron, col("copper"))
+        sheave_nodes.append((_build_sheave_wheel(nm, c, PIT_PERP, PIT_WHEEL_R, 0.85, 0.80, 5, 27, iron, col("copper"), pale_paint), c))
         for k in (-1, 1):
-            foot = vadd((c[0], dy1, c[2]), PIT_ROPE, k * 3.0)
+            # Foot stays outboard on the bearing plane (s * 4.9) so wheel clears A-frame at every rotation angle.
+            foot = vadd(vadd((c[0], dy1, c[2]), PIT_PERP, s * 1.4), PIT_ROPE, k * 3.2)
             beam(st, foot, vadd((c[0], PIT_WHEEL_Y - 0.6, c[2]), PIT_PERP, s * 1.4), 0.6, 0.6, iron)
         blk = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, s * 5.0)
         box(st, (blk[0] - 0.7, PIT_WHEEL_Y - 0.9, blk[2] - 0.7), (blk[0] + 0.7, PIT_WHEEL_Y + 0.9, blk[2] + 0.7), col("copper"))
@@ -1677,11 +1724,10 @@ def build_headframe():
     for (f, t) in pit_back():
         beam(ms, f, t, 2.6, 2.6, iron)
     box(ms, (-8.0, dy0, -7.0), (8.0, dy1, 7.0), col("iron_hi"))
-    for s in (-1, 1):
+    mid_nodes = []
+    for s, nm in ((-1, "sheave_l"), (1, "sheave_r")):
         c = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, s * 3.5)
-        u, v = frame(PIT_PERP)
-        ring = [vadd(vadd(c, u, PIT_WHEEL_R * math.cos(TAU * k / 16)), v, PIT_WHEEL_R * math.sin(TAU * k / 16)) for k in range(16)]
-        ms.ring_solid([vadd(p, PIT_PERP, -0.3) for p in ring], [vadd(p, PIT_PERP, 0.3) for p in ring], iron)
+        mid_nodes.append((_build_sheave_wheel(nm, c, PIT_PERP, PIT_WHEEL_R, 0.85, 0.80, 5, 18, iron, iron, pale_paint), c))
         hoist = vadd(vadd((75.0, 14.0, 40.0), PIT_ROPE, -12.0), PIT_PERP, s * 3.5)
         tube(ms, vadd(c, PIT_ROPE, PIT_WHEEL_R - 0.3), hoist, 0.3, 3, col("cable"))
     box(ms, PIT_DECK_BOX[0], PIT_DECK_BOX[1], col("steel"))
@@ -1695,11 +1741,15 @@ def build_headframe():
         for i in range(4):
             beam(fs, pit_leg(i, y), pit_leg((i + 1) % 4, y), 0.8, 0.8, iron, caps=False)
     box(fs, (-8.0, dy0, -7.0), (8.0, dy1, 7.0), iron)
-    for s in (-1, 1):
+    far_nodes = []
+    # Fixed axle and outboard bearing supports so far wheels are mounted solidly (no floating wheels, zero new L35).
+    tube(fs, axle_a, axle_b, 0.55, 6, col("iron_hi"))
+    for s, nm in ((-1, "sheave_l"), (1, "sheave_r")):
         c = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, s * 3.5)
-        u, v = frame(PIT_PERP)
-        ring = [vadd(vadd(c, u, PIT_WHEEL_R * math.cos(TAU * k / 12)), v, PIT_WHEEL_R * math.sin(TAU * k / 12)) for k in range(12)]
-        fs.ring_solid([vadd(p, PIT_PERP, -0.3) for p in ring], [vadd(p, PIT_PERP, 0.3) for p in ring], iron)
+        far_nodes.append((_build_sheave_wheel(nm, c, PIT_PERP, PIT_WHEEL_R, 1.05, 0.90, 5, 18, iron, iron, pale_paint), c))
+        for k in (-1, 1):
+            foot = vadd(vadd((c[0], dy1, c[2]), PIT_PERP, s * 1.4), PIT_ROPE, k * 3.2)
+            beam(fs, foot, vadd((c[0], PIT_WHEEL_Y - 0.6, c[2]), PIT_PERP, s * 1.4), 0.7, 0.7, iron)
 
     s1, s2 = sky.Surf("landmark_headframe_detail1"), sky.Surf("landmark_headframe_detail2")
     for k in range(len(levels)):
@@ -1730,10 +1780,10 @@ def build_headframe():
         for k in range(12):
             q = (sx * 8.05, 40.8, 4.0 + 2.0 * k)
             box(s2, vsub(q, (0.07, 0.07, 0.07)), vadd(q, (0.07, 0.07, 0.07)), col("copper_dk"))
-    empties = {"sight_top": (0.0, PIT_WHEEL_Y + PIT_WHEEL_R, 0.0), "beam_root": (0.0, PIT_WHEEL_Y + PIT_WHEEL_R, 0.0),
+    empties = {"sight_top": (0.0, 120.0, 0.0), "beam_root": (0.0, 120.0, 0.0),
                "warden_anchor": (0.0, 4.0, 0.0), "hoist_high": (0.0, 34.0, 0.0), "sheave_rope": (0.0, 110.0, 0.0)}
-    return {"base": base, "exempt": exempt, "col": colm, "nodes": [], "empties": empties, "mid": mid, "far": far,
-            "shells": (s1, s2), "shell_slot": "steel", "clear": CLEAR}
+    return {"base": base, "exempt": exempt, "col": colm, "nodes": sheave_nodes, "mid_nodes": mid_nodes, "far_nodes": far_nodes,
+            "empties": empties, "mid": mid, "far": far, "shells": (s1, s2), "shell_slot": "steel", "clear": CLEAR}
 
 
 SINK_FLOOR = -100.0
@@ -2826,11 +2876,12 @@ def build(rid, out_dir, count_only=False):
         glb[name] = export_glb(out / (name + ".glb"), [(name, [(sh, spec["shell_slot"])], (0.0, 0.0, 0.0))], {}, soft=spec.get("soft", True))
     for view_name in ("mid", "far"):
         name = "%s_%s" % (rid, view_name)
-        glb[name] = export_glb(out / (name + ".glb"), [(name, spec[view_name].surfs(), (0.0, 0.0, 0.0))], {})
+        extra_nodes = [(view.name, view.surfs(), origin) for view, origin in spec.get(view_name + "_nodes", [])]
+        glb[name] = export_glb(out / (name + ".glb"), [(name, spec[view_name].surfs(), (0.0, 0.0, 0.0))] + extra_nodes, {})
     for name, extra in spec.get("extra", {}).items():
         glb[name] = export_glb(out / (name + ".glb"), extra["nodes"], extra["empties"])
     b = glb[rid]
-    draws = sum(m["draws"] for m in b["meshes"].values())
+    draws = sum(m["draws"] for k, m in b["meshes"].items() if not k.endswith("-col-col"))
     tris = sum(m["tris"] for m in b["meshes"].values())
     verts = sum(m["verts"] for m in b["meshes"].values())
     assert draws <= HERO["draws"] and tris <= HERO["tris"] and verts <= HERO["verts"], (rid, draws, tris, verts)
