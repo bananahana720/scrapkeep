@@ -1,7 +1,8 @@
 extends Node3D
 
 # In a closed room the lens slides to where the ball is best seen: the ball's outline inside
-# ROOM_FRAME of the half picture, no wall before it, and near its usual place for the rest.
+# ROOM_FRAME of the half picture, no wall before it, no nearer than ROOM_CLEAR_M, and close to its
+# usual place for the rest.
 const ROOM_FRAME := 0.7
 const ROOM_BALL_R := 1.0
 const ROOM_FRAME_COST := 10.0
@@ -12,6 +13,8 @@ const ROOM_SLIDE_MAX := 40.0
 const ROOM_FEEL_M := 0.35
 const ROOM_AHEAD_S := 0.15
 const ROOM_NEAR_M := 3.0
+const ROOM_CLEAR_M := 7.0
+const ROOM_CROWD_COST := 4.0
 const ROOM_LET_GO := 4.0
 # Looking steeply down, a ball on the ceiling needs a taller picture.
 const ROOM_WIDE_DEG := 12.0
@@ -478,7 +481,8 @@ func _lens_cost(ball: Vector3, at: Vector3, usual: Vector3) -> float:
 
 func _room_cost(ball: Vector3, lens: Vector3) -> float:
 	var hidden: float = room().hides(ball, lens)
-	return _room_miss(ball, lens) + hidden * hidden * ROOM_HIDDEN_COST
+	var crowd := maxf(0.0, 1.0 - ball.distance_to(lens) / ROOM_CLEAR_M)
+	return _room_miss(ball, lens) + hidden * hidden * ROOM_HIDDEN_COST + crowd * crowd * ROOM_CROWD_COST
 
 
 # How far the ball's outline reaches past the part of the picture kept for it, seen from `lens`.

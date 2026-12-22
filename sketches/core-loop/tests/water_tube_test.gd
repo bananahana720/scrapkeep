@@ -30,6 +30,7 @@ const CEILING_M := 2.0
 const RIDE_S := 12.0
 const LENS_BACK := Vector3(0.0, 4.0, -9.0)
 const BOOSTED := 38.0
+const FASTEST := 46.0
 
 
 # Rays to this many points of the ball's outline, ring by ring: [share of the radius, points].
@@ -115,6 +116,8 @@ func _run() -> void:
 	tube.build()
 	_cover(tube.course)
 	_lens(tube)
+	t.check("a boosted ball passes fewer than three rings of lamps a second", FASTEST / WaterTube.LAMP_GAP_M < 3.0)
+	t.check("the lamps come on ahead of the ball", WaterTube.LAMP_AHEAD_M > WaterTube.LAMP_GAP_M)
 	var rate := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz

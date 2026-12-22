@@ -17,8 +17,17 @@ extends Node3D
 #   grip               how hard the water pulls, as friction
 #   roof               half width of the rock back laid over it, 0 for none (needs the ground)
 #   apron_m            length of the shaped ground that lifts a ball over the rim, 0 for none
+#   windows            up to two barred openings to look out of, solid to the ball. Each is seen from
+#                      `from` [x, y] off the middle line `at` metres down, runs outward along `out` and
+#                      is as wide as `along` and `across`, all in the tube's own axes
+#   find               something high on the wall, see tube_find.gd
 
 const SweptRock := preload("res://src/world/swept_rock.gd")
+const TubeFind := preload("res://src/world/tube_find.gd")
+const BoreSkin := preload("res://src/world/water_tube.gdshader")
+const GlassSkin := preload("res://src/world/tube_glass.gdshader")
+const IronColour := preload("res://assets/textures/pbr/nb3_w2_quarry_iron_albedo.png")
+const IronNormal := preload("res://assets/textures/pbr/nb3_w2_quarry_iron_normal.png")
 
 const KIND := "water_tube"
 const EASE_M := 24.0
@@ -48,6 +57,13 @@ const LENS_BEHIND_M := 24.0
 const LENS_BESIDE_M := 30.0
 const SIGHT_AT := [0.35, 0.55, 0.7, 0.82, 0.92]
 const BALL_R := 1.0
+# At 46 m/s fewer than three rings of lamps pass in a second.
+const LAMP_GAP_M := 16.0
+const LAMP_AHEAD_M := 26.0
+const LAMP_RISE := 5.0
+const LAMP_FADE := 0.4
+const WINDOW_SIDES := 32
+const WINDOW_REACH_M := 40.0
 
 
 # The middle line and the oval around it. No nodes, so a worker thread can use it.
@@ -134,6 +150,64 @@ class Course extends RefCounted:
 			var q := TAU * i / SIDES
 			out.append(f * (turned * Vector3(sin(q) * size.x, -cos(q) * size.y, 0.0) + Vector3(0.0, lift(s), 0.0)))
 		return out
+
+	# How far round the bore is, near enough.
+	func round_m(s: float) -> float:
+		var size := half(s)
+		return PI * (3.0 * (size.x + size.y) - sqrt((3.0 * size.x + size.y) * (size.x + 3.0 * size.y)))
+
+	# The bore's picture from one station to another: smooth, with metres down and share of the
+	# way round as its map.
+	func skin(from: float, to: float) -> Array:
+		var points := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var marks := PackedVector2Array()
+		var rounds := PackedVector2Array()
+		var order := PackedInt32Array()
+		var at := stations(from, to)
+		for j in at.size():
+			var ring_at := ring(at[j])
+			var facing := frame(at[j]).basis * Basis(Vector3.BACK, twist(at[j]))
+			var size := half(at[j])
+			for i in SIDES + 1:
+				var q := TAU * i / SIDES
+				points.append(ring_at[i % SIDES])
+				normals.append((facing * Vector3(-sin(q) / size.x, cos(q) / size.y, 0.0)).normalized())
+				marks.append(Vector2(at[j], float(i) / SIDES))
+				rounds.append(Vector2(round_m(at[j]), 0.0))
+				if j > 0 and i > 0:
+					var here := j * (SIDES + 1) + i
+					var back := here - SIDES - 1
+					order.append_array([back - 1, back, here, back - 1, here, here - 1])
+		var out := []
+		out.resize(Mesh.ARRAY_MAX)
+		out[Mesh.ARRAY_VERTEX] = points
+		out[Mesh.ARRAY_NORMAL] = normals
+		out[Mesh.ARRAY_TEX_UV] = marks
+		out[Mesh.ARRAY_TEX_UV2] = rounds
+		out[Mesh.ARRAY_INDEX] = order
+		return out
+
+	# Where a window sits: x and y across the opening, z outward, from the middle of its pane.
+	func window(row: Dictionary) -> Transform3D:
+		var f := frame(float(row["at"]))
+		var from := Vector3(row["from"][0], row["from"][1], 0.0) + Vector3(0.0, lift(float(row["at"])), 0.0)
+		var way_out := (f.basis * Vector3(row["out"][0], row["out"][1], row["out"][2])).normalized()
+		var at := f * from
+		while contains(at):
+			at += way_out * 0.1
+		return Transform3D(Basis(f.basis * Vector3(row["along"][0], row["along"][1], row["along"][2]),
+			f.basis * Vector3(row["across"][0], row["across"][1], row["across"][2]), way_out), at)
+
+	# A place on the wall, `share` of the way round from the bottom: x level toward the middle, y up.
+	func seat(s: float, share: float) -> Transform3D:
+		var f := frame(s)
+		var q := TAU * share
+		var size := half(s)
+		var at := f * (Basis(Vector3.BACK, twist(s)) * Vector3(sin(q) * size.x, -cos(q) * size.y, 0.0) + Vector3(0.0, lift(s), 0.0))
+		var inward := f.origin - at
+		var level := Vector3(inward.x, 0.0, inward.z).normalized()
+		return Transform3D(Basis(level, Vector3.UP, level.cross(Vector3.UP)), at)
 
 	# The top of the bore's wall at each station, read often enough to be worth keeping.
 	func top(s: float) -> float:
@@ -307,6 +381,10 @@ var spec := {}
 var course: Course
 var _job := {}
 var _made := {}
+var _bore: ShaderMaterial
+var _find: TubeFind
+var _lit := 0.0
+var _lit_to := -INF
 
 
 # Starts the heavy part on a worker. `ground` is read here, on the caller's thread.
@@ -328,7 +406,7 @@ func plan(row: Dictionary, ground: Callable) -> void:
 		var ahead := course.frame(course.total + FOOT_AHEAD_M).origin
 		foot = (ground.call(ahead.x, ahead.z, 0.0) as Vector3).y - 1.0
 	_job = {"out": {}}
-	_job["task"] = WorkerThreadPool.add_task(_shape.bind(course, beds, roof, foot, _apron_bed(ground), _job["out"]), true, "water tube")
+	_job["task"] = WorkerThreadPool.add_task(_shape.bind(course, beds, roof, foot, _apron_bed(ground), row.get("windows", []), row.get("find", {}), _job["out"]), true, "water tube")
 
 
 # The ground in front of the mouth, one row of heights per station, away from the rim first.
@@ -374,10 +452,107 @@ func build_next() -> bool:
 		"rock":
 			add_child(made.body())
 		"bore_mesh":
-			add_child(SweptRock.view("Bore", made, true))
+			_bore = _iron()
+			add_child(SweptRock.view("Bore", made, _bore))
 		"rock_mesh":
-			add_child(SweptRock.view("Rock", [made], false))
+			var stone := SweptRock.stone()
+			_cut(stone)
+			add_child(SweptRock.view("Rock", [made], stone))
+		"apron_mesh":
+			var wash := SweptRock.stone()
+			wash.set_shader_parameter("inflow_m", course.apron_m)
+			wash.set_shader_parameter("inflow_mouth", Vector2(course.mouth.x, course.mouth_m))
+			add_child(SweptRock.view("Apron", [made], wash))
+		"collar_mesh":
+			var collars := Node3D.new()
+			collars.name = "Collars"
+			for end: Array in made:
+				var iron := _iron()
+				iron.set_shader_parameter("collar", 1.0)
+				iron.set_shader_parameter("collar_m", end[1])
+				collars.add_child(SweptRock.view("Collar", [end[0]], iron))
+			add_child(collars)
+		"window_mesh":
+			var glass := ShaderMaterial.new()
+			glass.shader = GlassSkin
+			_cut(glass)
+			var panes := SweptRock.view("Glass", [made[0]], glass)
+			panes.add_child(SweptRock.view("Ducts", [made[1]], _plate()))
+			add_child(panes)
+		"find":
+			_find = TubeFind.new()
+			add_child(_find)
+			_find.build(made, course.seat(float(made["at"]), float(made["share"])), _plate())
 	return not _made.is_empty()
+
+
+static func _plate() -> StandardMaterial3D:
+	var out := StandardMaterial3D.new()
+	out.albedo_texture = IronColour
+	out.albedo_color = Color(0.42, 0.40, 0.38)
+	out.normal_enabled = true
+	out.normal_texture = IronNormal
+	out.roughness = 0.6
+	out.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# The same faint light of its own that the bore has.
+	out.emission_enabled = true
+	out.emission_texture = IronColour
+	out.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	out.emission = Color(0.24, 0.22, 0.20)
+	return out
+
+
+func _iron() -> ShaderMaterial:
+	var skin := ShaderMaterial.new()
+	skin.shader = BoreSkin
+	skin.set_shader_parameter("iron_colour", IronColour)
+	skin.set_shader_parameter("iron_normal", IronNormal)
+	skin.set_shader_parameter("stone_colour", SweptRock.StoneColour)
+	skin.set_shader_parameter("stone_normal", SweptRock.StoneNormal)
+	skin.set_shader_parameter("water_ms", course.water)
+	skin.set_shader_parameter("lamp_gap", LAMP_GAP_M)
+	skin.set_shader_parameter("lamp", Color(1.0, 0.74, 0.42))
+	_cut(skin)
+	return skin
+
+
+# Opens a surface where the windows are.
+func _cut(skin: ShaderMaterial) -> void:
+	var rows: Array = spec.get("windows", [])
+	for i in rows.size():
+		skin.set_shader_parameter("window_a" if i == 0 else "window_b", course.window(rows[i]).affine_inverse())
+	skin.set_shader_parameter("window_count", rows.size())
+
+
+# Lights the lamps ahead of a ball in the tube, one after another, and lets them die down behind
+# the last one. `ball` may be anywhere.
+func light(ball: Vector3, delta: float) -> void:
+	if _bore == null:
+		return
+	var inside := ball.is_finite() and course.contains(ball, 0.5)
+	if not inside and _lit <= 0.0:
+		return
+	_lit = move_toward(_lit, 1.0 if inside else 0.0, delta * (LAMP_RISE if inside else LAMP_FADE))
+	if inside:
+		var s := course.locate(ball).x
+		_lit_to = maxf(_lit_to, s + LAMP_AHEAD_M)
+		_bore.set_shader_parameter("ride", s)
+	elif _lit <= 0.0:
+		_lit_to = -INF
+	_bore.set_shader_parameter("lit", _lit)
+	_bore.set_shader_parameter("lit_to", maxf(_lit_to, -1000.0))
+
+
+# What the ball takes from the wall in this step, {} for nothing: {at, rarities}.
+func takes(ball: Vector3, velocity: Vector3, delta: float) -> Dictionary:
+	if _find == null or not _find.step(ball, velocity, delta):
+		return {}
+	return {"at": _find.place(), "rarities": _find.rarities}
+
+
+func reset() -> void:
+	if _find != null:
+		_find.reset()
 
 
 func build() -> void:
@@ -445,7 +620,7 @@ func hold_lens(point: Vector3, calm := 0.0) -> Vector3:
 
 
 static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: float,
-		apron: Array[PackedVector3Array], out: Dictionary) -> void:
+		apron: Array[PackedVector3Array], windows: Array, find: Dictionary, out: Dictionary) -> void:
 	var cuts := {"lead": Vector2(-way.mouth_m, way.lead), "turn": Vector2(way.lead, way.lead + way.turn),
 		"tail": Vector2(way.lead + way.turn, way.straight), "bend": Vector2(way.straight, way.total)}
 	out["bore_mesh"] = []
@@ -463,14 +638,19 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 			last = ring
 			last_s = s
 		out[part] = wall
-		out["bore_mesh"].append(wall.arrays())
+		out["bore_mesh"].append(way.skin(cut.x, cut.y))
 
-	var rock := SweptRock.new()
+	out["collar_mesh"] = []
+	var collars := SweptRock.new()
 	for end in [[-way.mouth_m, 1.0], [way.total, -1.0]]:
 		var s: float = end[0]
 		var outer := way.ring(s, RIM_M)
-		rock.join(outer, way.ring(s), Vector2(0.0, RIM_M), end[1] < 0.0)
-		rock.join(outer, way.ring(s + SLEEVE_M * float(end[1]), RIM_M), Vector2(0.0, SLEEVE_M), end[1] > 0.0)
+		var collar := SweptRock.new()
+		collar.join(outer, way.ring(s), Vector2(0.0, RIM_M), end[1] < 0.0)
+		collar.join(outer, way.ring(s + SLEEVE_M * float(end[1]), RIM_M), Vector2(0.0, SLEEVE_M), end[1] > 0.0)
+		collars.add(collar)
+		out["collar_mesh"].append([collar.arrays(), way.round_m(s)])
+	var rock := SweptRock.new()
 	if not beds.is_empty():
 		var last := PackedVector3Array()
 		var last_s := 0.0
@@ -487,9 +667,59 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 		_face(way, way.total, last, rock, false)
 	if foot < INF:
 		_lay_foot(way, foot, rock)
-	_lay_apron(way, apron, rock)
-	out["rock"] = rock
-	out["rock_mesh"] = rock.arrays()
+	if not rock.faces.is_empty():
+		out["rock_mesh"] = rock.arrays()
+	var wash := SweptRock.new()
+	_lay_apron(way, apron, wash)
+	if not wash.faces.is_empty():
+		out["apron_mesh"] = wash.arrays()
+	collars.add(rock)
+	collars.add(wash)
+	out["rock"] = collars
+	if not windows.is_empty():
+		out["window_mesh"] = _panes(way, windows, beds, roof)
+	if not find.is_empty():
+		out["find"] = find
+
+
+# The glass, which is the bore's own wall near each window, and the iron duct from there out
+# through the rock.
+static func _panes(way: Course, windows: Array, beds: PackedVector2Array, roof: float) -> Array:
+	var glass := SweptRock.new()
+	var ducts := SweptRock.new()
+	var last_s := way.total + way.mouth_m
+	var ground := func(x: float, z: float) -> float:
+		var off := Vector3(x, way.start.y, z) - way.start
+		var bed := beds[clampi(roundi((off.dot(way.first.z) + way.mouth_m) / last_s * (beds.size() - 1)), 0, beds.size() - 1)]
+		return bed.x if off.dot(way.first.x) < 0.0 else bed.y
+	for row: Dictionary in windows:
+		var seat := way.window(row)
+		var reach := seat.basis.x.length() + seat.basis.y.length() + STEP_M
+		var last := PackedVector3Array()
+		var near := way.locate(seat.origin).x
+		for s in Course.stations(near - reach, near + reach):
+			var ring := way.ring(s)
+			if not last.is_empty():
+				glass.join(last, ring, Vector2(s - STEP_M, s), true)
+			last = ring
+		var inner := PackedVector3Array()
+		var outer := PackedVector3Array()
+		for i in WINDOW_SIDES:
+			var a := TAU * i / WINDOW_SIDES
+			var p := Vector2(signf(cos(a)) * sqrt(absf(cos(a))), signf(sin(a)) * sqrt(absf(sin(a))))
+			var at := -4.0
+			while at < WINDOW_REACH_M and not way.contains(seat * Vector3(p.x, p.y, at)):
+				at += 0.1
+			while at < WINDOW_REACH_M and way.contains(seat * Vector3(p.x, p.y, at)):
+				at += 0.05
+			inner.append(seat * Vector3(p.x, p.y, at))
+			var over := inner[i]
+			while at < WINDOW_REACH_M and over.y < way.cover(over.x, over.z, roof, ground):
+				at += 0.2
+				over = seat * Vector3(p.x, p.y, at)
+			outer.append(over)
+		ducts.join(inner, outer, Vector2(0.0, 1.0), false)
+	return [glass.arrays(), ducts.arrays()]
 
 
 # The rock back stands in the tube's own cross-section, so it ends flush with the rims.

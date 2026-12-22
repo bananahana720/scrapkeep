@@ -737,6 +737,8 @@ func reset() -> void:
 			(w["bite_collar"] as Node3D).visible = true
 	for d in _sealed():
 		_seal_cache(d)
+	for t in tubes:
+		t["tube"].reset()
 	_slams.clear()
 	_tube_ball = Vector3.INF
 	_pending_facts.clear()
@@ -976,6 +978,11 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 				facts.append({"kind": "drag", "accel": -Vector3(velocity.x, 0.0, velocity.z) * float(c["spec"]["drag"])})
 				break
 	var lens: Node3D = null
+	for t in tubes:
+		t["tube"].light(ball, delta)
+		var found: Dictionary = t["tube"].takes(ball, velocity, delta)
+		if not found.is_empty():
+			facts.append(found.merged({"kind": "find", "id": t["spec"]["id"]}))
 	for t in tubes:
 		if _tube_ball.is_finite() and t["tube"].leaves(_tube_ball, ball):
 			facts.append({"kind": "off_water"})

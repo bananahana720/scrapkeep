@@ -11,6 +11,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const COLUMN_HEIGHT := 6.0
 const COLUMN_WIDTH := 1.4
 const GLYPH_SIZE := 3.2
+const GEM_UP_M := 1.4
 const GLYPH_ENERGY := 2.4
 const COLUMN_ENERGY := 1.8
 const COLUMN_FADE := Vector2(3.0, 14.0)
@@ -252,14 +253,16 @@ static func make_ring(radius: float, color: Color) -> Ring:
 	return mmi
 
 
-static func gem(id_ref: String) -> Node3D:
+static func gem(id_ref: String, beam_up := true) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Pay"
 	var color := EventKinds.activity_color(id_ref)
 	var stone := _glyph(String(EventKinds.activity_row(id_ref).get("shape", "none")), color)
 	stone.scale = Vector3.ONE * 0.35
-	stone.position = Vector3.UP * 1.4
+	stone.position = Vector3.UP * GEM_UP_M
 	root.add_child(stone)
+	if not beam_up:
+		return root
 	var beam := MeshInstance3D.new()
 	beam.mesh = PropMeshes.activity_pay_beam(0.35, 14.0)
 	beam.material_override = _unshaded(_veil(color, BEAM_ALPHA))

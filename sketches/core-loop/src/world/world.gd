@@ -1188,6 +1188,8 @@ func _contraption_fact(fact: Dictionary) -> void:
 			ctx.player.add_external_accel(fact["accel"])
 		"off_water":
 			ctx.player.match_roll()
+		"find":
+			activities.pay_find(fact["id"], fact["at"], fact["rarities"])
 		"lens_room":
 			if ctx.camera != null:
 				ctx.camera.set_room(fact["room"])

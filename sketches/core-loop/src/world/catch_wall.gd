@@ -45,7 +45,7 @@ func build(spec: Dictionary, ground: Callable) -> void:
 			rock.join(last, row, Vector2(s - length / steps, s), turn > 0.0, false)
 		last = row
 	add_child(rock.body())
-	add_child(SweptRock.view("Face", [rock.arrays()], false))
+	add_child(SweptRock.view("Face", [rock.arrays()]))
 
 
 static func _outline(spec: Dictionary, middle: Vector3, away: Vector3, radius: float, ease: float, ground: Callable) -> PackedVector3Array:

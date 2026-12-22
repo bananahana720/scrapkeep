@@ -1,10 +1,12 @@
 extends RefCounted
 
-# Solid shapes drawn by joining one outline to the next: faces for the ball to roll on and
-# the picture of them. Safe on a worker thread until body() and view().
+# Solid shapes made by joining one outline to the next: faces for the ball to roll on and
+# their picture in the park's stone. Safe on a worker thread until body() and view().
 
 const Augments := preload("res://src/movement/augments.gd")
-const SkinShader := preload("res://src/world/water_tube.gdshader")
+const StoneSkin := preload("res://src/world/swept_rock.gdshader")
+const StoneColour := preload("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png")
+const StoneNormal := preload("res://assets/textures/pbr/nb3_w2_basalt_strata_normal.png")
 
 var faces := PackedVector3Array()
 var normals := PackedVector3Array()
@@ -26,6 +28,12 @@ func join(a: PackedVector3Array, b: PackedVector3Array, along: Vector2, flip: bo
 				faces.append(quad[c])
 				normals.append(n)
 				marks.append(at[c])
+
+
+func add(other: RefCounted) -> void:
+	faces.append_array(other.faces)
+	normals.append_array(other.normals)
+	marks.append_array(other.marks)
 
 
 # `at` is the point a turning surface turns about.
@@ -57,15 +65,20 @@ func arrays() -> Array:
 	return out
 
 
-static func view(label: String, surfaces: Array, wet: bool) -> MeshInstance3D:
+static func view(label: String, surfaces: Array, skin: Material = null) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	for surface: Array in surfaces:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface)
-	var skin := ShaderMaterial.new()
-	skin.shader = SkinShader
-	skin.set_shader_parameter("wet", 1.0 if wet else 0.0)
 	var out := MeshInstance3D.new()
 	out.name = label
 	out.mesh = mesh
-	out.material_override = skin
+	out.material_override = stone() if skin == null else skin
 	return out
+
+
+static func stone() -> ShaderMaterial:
+	var skin := ShaderMaterial.new()
+	skin.shader = StoneSkin
+	skin.set_shader_parameter("stone_colour", StoneColour)
+	skin.set_shader_parameter("stone_normal", StoneNormal)
+	return skin

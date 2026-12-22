@@ -1,9 +1,9 @@
 {
-  "bake_sha256": "19a2e646b148e36cd85356a7bcd6c749987fc441117dceb25715f95ebf18bb0e",
+  "bake_sha256": "c7565d8e0f3c7420c1e4dc32ecbc687c2e379866e98b5d1afae665601dbbfe75",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 834561,
-  "edges": 307252,
+  "bytes": 836250,
+  "edges": 307265,
   "first_failed": "",
   "flags": {
     "deck": 34,
@@ -15,13 +15,13 @@
   },
   "full_visit_m": 1721,
   "full_visit_ratio": "1.615",
-  "graph_sha256": "ffe4e84199fe5398cf2649dcc1a2ff9187b1714b623b29aba706de138b41476f",
+  "graph_sha256": "67fd2f0ff35870465fa2080512c25be419eb3726bb6f10a2c7eac7ff26e243fa",
   "line_errors": [],
   "line_path_nodes": 93,
   "longest_est_m": 2448,
   "map": "park_sinkhole",
   "nodes": 40435,
-  "park_sha256": "c801e9bf2f83e2b530413222a21bd65ceffec3c72748d0c3c2cfceb72a663d94",
+  "park_sha256": "1c57237975d774e7c6ace733069b65f71ee5e7e9990ef8f39c66b6851f08a207",
   "pockets": [
     {
       "clear_ring": [],
@@ -241,7 +241,7 @@
         "viable": false
       },
       {
-        "cost": 898.0,
+        "cost": 898.1,
         "d_landmark": -1.0,
         "name": "haulage_rails",
         "on_route": false,
@@ -329,11 +329,11 @@
         "viable": false
       }
     ],
-    "count": 124,
+    "count": 125,
     "crossings": {
-      "drop": 41,
+      "drop": 40,
       "ride": 12,
-      "walk": 240
+      "walk": 243
     },
     "hidden": [
       {
