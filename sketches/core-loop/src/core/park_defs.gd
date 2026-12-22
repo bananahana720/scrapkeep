@@ -68,8 +68,8 @@ const COPPER_GALLERY := {"model": "pit", "speed": 23.0, "cars": 14, "dust": .004
 # Cold blue belongs to the water here, so the dry rock and its lamps stay warm.
 const BASALT_GALLERY := {"model": "sinkhole", "speed": 26.0, "cars": 18, "dust": .0056,
 	"lode": Color("d88438"), "vent": Color("f2e4c4"), "cage": Color("e8a654"), "dry_rock": 1.0}
-const QUARRY_GROUND := {"maps": ["w2_cinder_slag", "w2_basalt_strata"], "metres": [10.0, 8.0], "tint": Color(0.63, 0.88, 1.0)}
-const SINKHOLE_GROUND := {"maps": QUARRY_GROUND.maps, "metres": QUARRY_GROUND.metres, "tint": Color(1.0, 0.94, 0.88)}
+const QUARRY_GROUND := {"maps": ["w2_cinder_slag", "w2_basalt_strata"], "metres": [10.0, 8.0], "tint": Color(1.0, 0.89, 0.78), "basalt": Color(0.45, 0.47, 0.51)}
+const SINKHOLE_GROUND := {"maps": QUARRY_GROUND.maps, "metres": QUARRY_GROUND.metres, "tint": Color(1.0, 0.94, 0.88), "basalt": Color(0.45, 0.50, 0.58)}
 # Heights are surface offsets. The raised channel skin gives way to bare rock at the bend.
 const SINKHOLE_CARTWAY := {
 	"foot": Vector2(-520, -606), "yaw_deg": -78.0,

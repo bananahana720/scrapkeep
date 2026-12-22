@@ -122,7 +122,7 @@ func _handoffs(host: Workshop, bubble: Bubble, hz: int) -> void:
 			t.check(tag + "unrelated work gives no directions", not bubble.visible)
 			host.events.activity_done.emit(done, Vector3.ZERO)
 			_heard(bubble, CREWS[host.run.stage - 1], tag)
-			var action: String = {"hauler_bounty": "hauler", "hold_the_relay": "relay", "enemy_camp": "camp"}[other]
+			var action: String = {"hauler_bounty": "hauler", "hold_the_relay": "relay", "enemy_camp": "outpost"}[other]
 			t.check(tag + "names the live stop", bubble.text.to_lower().contains(action), bubble.text)
 			if i == 1 and host.run.stage == 4:
 				host.stop = {}

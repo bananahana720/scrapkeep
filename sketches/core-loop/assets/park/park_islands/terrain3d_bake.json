@@ -1,5 +1,5 @@
 {
-  "bake_json_sha256": "ef562d2fec49610e88c42a327968b51aac83e2ad0ad6fd15076b3ba341a9737c",
+  "bake_json_sha256": "0e2429446b9223de026daa1e812501c3e59c6fe04ff2102a518ee707f77e0b76",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
@@ -17,7 +17,7 @@
     "region_h_3.bin": "b51c7fa4dcdde8dface38ede1f600248b228e8bf260317b23b5276796d0bb30e"
   },
   "map": "park_islands",
-  "park_sha256": "a79a73098fce9ef15621b5ff5296f6e0ace608fb1c393e770cb042ffae1a91b9",
+  "park_sha256": "9c9a75176a40e3703bcf77569d3222458756bd29d2b30762c16e0c295477002f",
   "region_size": 1024,
   "regions": [
     {
@@ -74,5 +74,5 @@
     }
   ],
   "schema": "scrapkeep-terrain3d-bake/1",
-  "tool_sha256": "7b7da475e3b0df49026d4ac1e53a34a2aa1d04c66f943a7a3da3d62e7f17dbd4"
+  "tool_sha256": "6bdac16eea39d1b293b48d1cfbb91d7b542aa3770837b8c9993f67d3b5709ef6"
 }
