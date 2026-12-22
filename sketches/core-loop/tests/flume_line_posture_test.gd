@@ -80,6 +80,19 @@ func _spans(w) -> void:
 	var view := View.new()
 	w.add_child(view)
 	view.build(w)
+	var driver = w.mount_driver
+	driver.swing.lift = 0.99
+	driver.clock += 0.5
+	view.pose(w, driver)
+	t.check("raised bell still has a dark gate", view.get_node("Shutters").visible and not view.get_node("Glass").visible and not view.get_node("Pool").visible)
+	w.apply_posture_hit({"gain": 100.0, "lift": true})
+	driver.clock += 0.15
+	view.pose(w, driver)
+	t.check("only a live eye lights the floor", not view.get_node("Shutters").visible and view.get_node("Glass").visible and view.get_node("Pool").visible)
+	w.posture_model().step(9.0)
+	driver.clock += 0.15
+	view.pose(w, driver)
+	t.check("glass goes dark when time runs out", view.get_node("Shutters").visible and not view.get_node("Glass").visible and not view.get_node("Pool").visible)
 	var spans := 0
 	for child in view.get_children():
 		if not child.name.begins_with("Trestle"):
