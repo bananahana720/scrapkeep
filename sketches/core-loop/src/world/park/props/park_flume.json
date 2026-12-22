@@ -1687,7 +1687,7 @@
    "id": "flume_v12",
    "template": "sluice_station",
    "at": [
-    -190.0,
+    -180.0,
     -530.0
    ],
    "yaw_deg": 141.9,
@@ -1914,16 +1914,6 @@
    "near": "weir_intake: The head-gate crew's post beside the sluice ring"
   },
   {
-   "id": "flume_p001",
-   "template": "mini_mixed",
-   "at": [
-    94.6,
-    222.1
-   ],
-   "yaw_deg": -58.2,
-   "near": "verge of the line: Odd scraps by the siphon verge: a milepost stub, ties, a"
-  },
-  {
    "id": "flume_p002",
    "template": "washday",
    "at": [
@@ -2074,16 +2064,6 @@
    "near": "flume_ride_pier_9: A crew camp corner: cots, a cold hearth, a washtub and the"
   },
   {
-   "id": "flume_p063",
-   "template": "tie_yard",
-   "at": [
-    94.9,
-    -497.9
-   ],
-   "yaw_deg": 125.0,
-   "near": "canal_wash_3: A yard of spare ties and pipe, bundled and left where the"
-  },
-  {
    "id": "flume_p069",
    "template": "crane_yard",
    "at": [
@@ -2127,8 +2107,8 @@
    "id": "chalk_arrow_siphon",
    "template": "chalk_arrow",
    "at": [
-    -6,
-    228
+    -2.0,
+    228.0
    ],
    "yaw_deg": -40,
    "near": "siphon runout: keeper arrow toward the bench wash"
@@ -2170,5 +2150,5 @@
   ],
   "seed": 1021
  },
- "pin": 2086663417
+ "pin": 1028214637
 }
