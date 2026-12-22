@@ -13,12 +13,7 @@ uniform vec3 ink : source_color = vec3(0.09, 0.07, 0.07);
 global uniform vec4 horde_sight_ball;
 // Up a wall (src/combat/reach.gd): metres above the floor the light reaches, how upright a wall
 // is, and metres it is filled.
-uniform vec3 climb = vec3(2.0, 0.766, 0.3);
-// Up a wall only, metres from the camera: closer than x the filling is faint, beyond y it is
-// whole. What lies on the ground never fades: that is where the player stands in it.
-uniform vec2 near_fill = vec2(7.0, 14.0);
-// What is left of the filling up close.
-uniform float near_fill_left = 0.15;
+uniform vec3 climb = vec3(2.0, 0.766, 0.2);
 
 // xyz the zone's origin; w 0 for a disc or slice, 1 for a street.
 instance uniform vec4 origin;
@@ -148,23 +143,9 @@ void fragment() {
 
 	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w);
 	float a = max(light.x, light.y);
-	float away = -v.z / v.w;
-	// Only what stands up between the camera and the ball may thin: the mark up a wall. Its
-	// outline, advancing front and travelling ring or spoke stay.
-	bool standing = face.y < climb.y && (ball.w <= 0.0 || away < distance(CAMERA_POSITION_WORLD, ball.xyz));
-	float lens = standing ? smoothstep(1.0, 3.0, away) : 1.0;
 	float line_w = max(band.w, 1.6 * px);
-	float told = smoothstep(-line_w - 2.0 * px, -line_w, d);
-	if (u < 1.5 && fill.x > 0.0 && fill.x < 1.0) {
-		told = max(told, 1.0 - smoothstep(0.12, 0.12 + 2.0 * px, abs(u - fill.x) * span));
-	}
-	if (kind == RING_FRONT || kind == SWEEP) {
-		told = max(told, 1.0 - smoothstep(-px, px, front));
-	}
-	if (standing) {
-		a *= mix(mix(near_fill_left, 1.0, smoothstep(near_fill.x, near_fill.y, away)), 1.0, told);
-	}
 	float inky = clamp((light.y - light.x) / max(max(light.x, light.y), 0.001), 0.0, 1.0);
+	// Where the camera stands changes nothing: a warning never fades.
 	// Above a hand's breadth up a wall: no filling, only the outline and a line where the reach
 	// ends, so the wall says "up to here". A travelling ring or spoke still shows where it is.
 	if (face.y < climb.y && over > climb.z) {
@@ -181,5 +162,5 @@ void fragment() {
 		}
 	}
 	ALBEDO = mix(tone.rgb, ink, inky);
-	ALPHA = a * lie * tone.a * fill.w * lens;
+	ALPHA = a * lie * tone.a * fill.w;
 }

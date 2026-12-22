@@ -10,7 +10,7 @@ extends RefCounted
 
 const CLIMB_M := 2.0
 # Up a wall the mark is filled only this high; above it, to CLIMB_M, only its outline runs.
-const FILL_M := 0.3
+const FILL_M := 0.2
 # A face whose upright part is less than this, about 40 degrees from level, is a wall.
 const WALL_Y := 0.766
 # Ground heights taken along the middle line.

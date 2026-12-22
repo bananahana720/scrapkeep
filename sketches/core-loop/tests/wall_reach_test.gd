@@ -37,6 +37,7 @@ func _run() -> void:
 	var canyon := Canyon.new()
 	var floor_ring: Node3D = Telegraph.ring(world, canyon, Threat.Type.INSTANT, Vector3(1.0, 0.0, 0.0), 10.0)
 	_up_the_wall("ring on the floor", floor_ring, canyon, 0.0, [true, true, false, false])
+	_at_the_limit("ring on the floor", floor_ring, canyon, 0.0)
 
 	var aimed: Node3D = Telegraph.ring(world, canyon, Threat.Type.INSTANT, _on_wall(canyon, 8.0, 0.0), 6.0)
 	_up_the_wall("ring aimed at a ball on the wall", aimed, canyon, 0.0, [true, true, true, true])
@@ -52,6 +53,7 @@ func _run() -> void:
 	slag.commit_annulus("slag", Threat.Type.INSTANT, Vector3(1.0, 0.0, 0.0), Vector2(0.0, 10.0), 3.5, 1.0, 0.5)
 	world.add_child(slag)
 	_up_the_wall("boss pool on the floor", slag, canyon, 0.0, [true, true, false, false])
+	_at_the_limit("boss pool on the floor", slag, canyon, 0.0)
 
 	var bolt := Hazard.new()
 	bolt.ground = slag.ground
@@ -76,6 +78,15 @@ func _up_the_slope(name: String, mark: Node3D, canyon: Canyon, z: float) -> void
 		var where := "%s, %s m up the slope: " % [name, up]
 		t.check(where + "the hit", mark.contains(at))
 		t.check(where + "the mark shows it", _lit(mark.light(), canyon, at))
+
+
+# Mark and blow end at the one height, Reach.CLIMB_M.
+func _at_the_limit(name: String, mark: Node3D, canyon: Canyon, z: float) -> void:
+	for side: float in [-0.05, 0.05]:
+		var at := _on_wall(canyon, Reach.CLIMB_M + side, z)
+		var where := "%s, %s the limit of reach: " % [name, "just under" if side < 0.0 else "just over"]
+		t.eq(where + "the hit", mark.contains(at), side < 0.0)
+		t.eq(where + "the mark", _lit(mark.light(), canyon, at), side < 0.0)
 
 
 # The ball's centre when it rolls on the wall `up` metres above the floor.
