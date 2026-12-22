@@ -171,11 +171,11 @@ def build():
         # Iron clamping rings capping the torsion skeins
         for cx_cap in (5.25, 8.25):
             ring_g(base, "cast_bronze", 0.85, 1.24, 0.22, segs=12, at=(sx * cx_cap, 2.85, 0.0), rot=(0, math.pi / 2, 0), color=w3.C_HD_IRON)
-        # Outer torsion anchor bar tying the bundle into the tower leg + front/rear knee posts down to sled deck
+        # Outer torsion anchor bar tying the bundle into the tower leg + iron knee-post brackets down to sled deck
         for az_bar in (-1.35, 1.35):
             gbeam(base, "ash_beam", (sx * 5.2, 2.85, az_bar), (sx * 8.6, 2.85, az_bar), 0.34, w3.C_HD_WOOD)
-            gbeam(base, "ash_beam", (sx * 5.5, 0.56, az_bar), (sx * 5.5, 2.85, az_bar), 0.28, w3.C_HD_WOOD_DK)
-            gbeam(base, "ash_beam", (sx * 8.4, 0.56, az_bar), (sx * 8.4, 2.85, az_bar), 0.28, w3.C_HD_WOOD_DK)
+            gbeam(base, "cast_bronze", (sx * 5.5, 0.56, az_bar), (sx * 5.5, 2.85, az_bar), 0.26, w3.C_HD_IRON)
+            gbeam(base, "cast_bronze", (sx * 8.4, 0.56, az_bar), (sx * 8.4, 2.85, az_bar), 0.26, w3.C_HD_IRON)
 
         # Tension cables anchoring wing tower cap down to outer sled iron straps
         w3.shackle(base, (sx * 12.6, 0.62, 0.0), s=1.45, slot="cast_bronze", color=w3.C_HD_IRON_HI)
