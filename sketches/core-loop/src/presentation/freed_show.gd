@@ -8,7 +8,7 @@ const FreedRun := preload("res://src/presentation/freed_run.gd")
 const BRASS := Color(0.85, 0.66, 0.3)
 const STEEL := Color(0.72, 0.75, 0.78)
 const ENAMEL := Color(0.95, 0.93, 0.86)
-const ROPE := Color(0.76, 0.62, 0.42)
+const ROPE := Color(0.93, 0.80, 0.52)
 const BUTTON := Color(0.35, 0.78, 0.95)
 # ear: how far they turn off the ball, to listen to it instead of looking.
 const PEOPLE := {
@@ -115,7 +115,7 @@ func _draw() -> void:
 	if does == "hover":
 		bob = lerpf(bob, 1.7, pulse)
 	elif does == "haul":
-		lean = -0.95 * pulse
+		lean = -0.6 * pulse
 	var turned := Basis(Vector3.RIGHT, run.spin + lean) * Basis(Vector3.BACK, sin(_t * STRIDE) * 0.13 * (1.0 - pulse))
 	var middle := Vector3.UP * _tall * 0.5
 	_body.transform = Transform3D(turned * Basis(Vector3.UP, PI).scaled(_body.scale), turned * (Vector3.UP * _feet - middle) + middle + Vector3.UP * bob)
@@ -209,8 +209,9 @@ static func _thing(kind: String) -> Node3D:
 			bowl.height = 0.32
 			root.add_child(_piece(bowl, STEEL, Vector3(0.0, 0.22, 0.0)))
 		"rope":
-			root.add_child(_piece(_rod(0.05, 0.75), ROPE, Vector3.ZERO))
-			root.add_child(_piece(_rod(0.09, 0.12), ROPE, Vector3(0.0, 0.4, 0.0)))
+			for i in 7:
+				root.add_child(_piece(_rod(0.075, 0.24), ROPE, Vector3(sin(i * 1.1) * 0.09, i * 0.2 - 0.6, 0.0), Vector3(0.0, 0.0, -cos(i * 1.1) * 0.45)))
+			root.add_child(_piece(_rod(0.14, 0.2), ROPE, Vector3(0.0, 0.85, 0.0)))
 		"button":
 			root.add_child(_piece(_rod(0.16, 0.06), BUTTON, Vector3.ZERO))
 	return root

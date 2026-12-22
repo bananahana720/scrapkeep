@@ -26,9 +26,9 @@ const MOMENTS := {"join": "floats_joined", "back": "floats_back", "left": "float
 
 const ROD_M := 0.62
 const ROD_DOWN := 1.45
-const COPPER := Color(0.24, 0.36, 0.29)
+const COPPER := Color(0.36, 0.56, 0.45)
 const BRASS := Color(0.74, 0.62, 0.34)
-const BAND := Color(0.93, 0.80, 0.52)
+const BAND := Color(1.0, 0.86, 0.5)
 
 var ctx
 var flock := FloatFlock.new()
@@ -238,8 +238,8 @@ func _piece(mesh: Mesh, colour: Color, at: Vector3) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	var skin := StandardMaterial3D.new()
 	skin.albedo_color = colour
-	skin.metallic = 0.75
-	skin.roughness = 0.42
+	skin.metallic = 0.25
+	skin.roughness = 0.45
 	view.mesh = mesh
 	view.material_override = skin
 	view.position = at

@@ -20,7 +20,7 @@ const BREAK_M := 14.0
 
 # Places beside the ball: ahead of its middle, and out to the side. Three on one side, the next three on the other. All
 # on one side when a wall is in the way.
-const PLACES := [Vector2(0.0, 4.6), Vector2(-0.7, 5.7), Vector2(-0.2, 6.8), Vector2(-1.9, 5.0), Vector2(-1.9, 7.4), Vector2(0.4, 6.0), Vector2(-2.4, 6.2)]
+const PLACES := [Vector2(0.4, 4.4), Vector2(-0.2, 5.5), Vector2(0.4, 6.5), Vector2(-1.5, 4.8), Vector2(-1.4, 7.0), Vector2(0.9, 5.8), Vector2(-2.0, 6.0)]
 const ON_ONE_SIDE := 3
 const WARY_M := 1.2
 const TURN_RATE := 5.0
@@ -38,11 +38,13 @@ const BRAKE_LOSS := 7.0
 
 const SMASH_M := 24.0
 const SCATTER_GAP_S := 3.5
+const SCATTER_S := 1.0
 const LOST_M := 120.0
 const LOST_S := 8.0
 const SAD_S := 1.6
 const HOME_M := 70.0
 const WALL_M := 0.9
+const SLOPE_MOST := 0.5
 const AFLOAT_M := 0.08
 const LIE := 1.15
 const ROCK := 0.3
@@ -358,7 +360,7 @@ func _step_tin(tin: Tin, dt: float, ball: Vector3, velocity: Vector3) -> void:
 				tin.wait = _rng.randf_range(0.0, 0.5)
 		SCATTERED:
 			_fly(tin, dt)
-			if tin.landed and tin.t > tin.wait:
+			if (tin.landed and tin.t > tin.wait) or tin.t > SCATTER_S:
 				tin.spin_v = Vector3.ZERO
 				_start(tin, 0.0)
 		OVERRUN:
@@ -463,7 +465,7 @@ func _leg(tin: Tin, dt: float, want: Vector3, leap: float, steer: float) -> void
 	tin.vel = Vector3(now.x, tin.vel.y, now.z)
 	if tin.landed and not tin.afloat:
 		tin.limp = -tin.limp
-		tin.vel.y = leap
+		tin.vel.y += leap
 		tin.landed = false
 		tin.squash_v += 4.0
 		happened.append(["hop", tin.pos, clampf(leap / 7.0, 0.2, 1.0)])
@@ -520,19 +522,17 @@ func _beside(tin: Tin, dt: float, velocity: Vector3) -> void:
 	tin.yaw = lerp_angle(tin.yaw, atan2(look.x, look.z), 1.0 - exp(-7.0 * dt))
 
 
-# Out of the marks on the ground and out of the line between the ball and whoever is after it.
+# Out of the marks on the ground they are about to reach, and out of the line between the ball and whoever is after it.
 func _dodge(tin: Tin, level: Vector3) -> Vector3:
 	var place := place_of(tin)
 	var out := _across() * tin.side
 	for way: Vector3 in [Vector3.ZERO, out * 3.0, _way * -3.0, out * 6.0, out * 6.0 - _way * 4.0, out * 10.0]:
-		if [0.1, 0.4, 0.7].all(func(soon: float) -> bool: return _clear(place + way + level * soon)):
+		if _out_of_line(place + way) and not [0.1, 0.4, 0.7].any(func(soon: float) -> bool: return _marked.is_valid() and _marked.call(place + way + level * soon)):
 			return way
 	return out * 12.0 - _way * 4.0
 
 
-func _clear(at: Vector3) -> bool:
-	if _marked.is_valid() and _marked.call(at):
-		return false
+func _out_of_line(at: Vector3) -> bool:
 	for enemy in _enemies:
 		var near := Geometry2D.get_closest_point_to_segment(Vector2(at.x, at.z), Vector2(_foot.x, _foot.z), Vector2(enemy.x, enemy.z))
 		if near.distance_to(Vector2(at.x, at.z)) < LINE_M:
@@ -671,13 +671,17 @@ func _fly(tin: Tin, dt: float) -> void:
 	tin.landed = next.y <= floor_y
 	if tin.landed:
 		next.y = floor_y
-		if tin.vel.y < -2.5:
-			happened.append(["land", next, clampf(-tin.vel.y / 14.0, 0.2, 1.0)])
-			tin.squash_v += tin.vel.y * 0.9
-			tin.vel.y *= -0.48
-			tin.landed = tin.vel.y < 1.6
+		# On a slope the ground itself rises or falls under them. They bounce off that, not off the level.
+		var most := _flat(tin.vel).length() * SLOPE_MOST
+		var slope := 0.0 if surface > floor_y - RADIUS - AFLOAT_M else clampf((floor_y - float(_floor.call(tin.pos.x, tin.pos.z)) - RADIUS) / dt, -most, most)
+		var hit := tin.vel.y - slope
+		if hit < -2.5:
+			happened.append(["land", next, clampf(-hit / 14.0, 0.2, 1.0)])
+			tin.squash_v += hit * 0.9
+			tin.vel.y = slope - hit * 0.48
+			tin.landed = hit > -3.3
 		else:
-			tin.vel.y = 0.0
+			tin.vel.y = slope
 	tin.pos = next
 	var flat := Vector2(tin.vel.x, tin.vel.z)
 	if flat.length() > 1.5 and tin.state == JOIN:

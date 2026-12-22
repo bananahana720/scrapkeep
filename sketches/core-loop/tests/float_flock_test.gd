@@ -22,6 +22,7 @@ func _initialize() -> void:
 			_joins_and_stays_in_the_picture(hz, pace)
 		_jumps_in_turn(hz)
 		_scatters_and_returns(hz)
+	_scatters_and_returns_on_a_slope()
 	_every_group_stays_in_the_picture()
 	_overruns_a_ball_that_brakes()
 	_works_to_keep_up()
@@ -159,6 +160,26 @@ func _scatters_and_returns(hz: int) -> void:
 		_t.eq("%d Hz at %d m/s: all are back within three seconds" % [hz, pace], flock.beside().size(), 5)
 		_t.eq("%d Hz at %d m/s: and that is told once" % [hz, pace], flock.happened.filter(func(thing: Array) -> bool: return thing[0] == "back").size(), 1)
 		_t.check("%d Hz at %d m/s: two stay in the picture" % [hz, pace], worst[0] == 0.0, "%.2f s without" % worst[0])
+
+
+# On a slope they bounce with every step. That must not keep them scattered.
+func _scatters_and_returns_on_a_slope() -> void:
+	for slope: float in [-0.3, -0.12, 0.12, 0.3]:
+		var ground := func(_x: float, z: float) -> float: return z * slope
+		var flock := FloatFlock.new()
+		flock.setup(ROWS, 7, ground)
+		var ball := Vector3(0.0, 0.0, -90.0)
+		var pace := Vector3(0.0, 24.0 * slope, 24.0)
+		var back := -1.0
+		for i in 60 * 10:
+			ball += pace / 60.0
+			ball.y = ball.z * slope + 1.0
+			if i == 60 * 6:
+				flock.scare(ball)
+			flock.step(1.0 / 60.0, ball, pace, true)
+			if back < 0.0 and i > 60 * 6 + 20 and flock.beside().size() == 5:
+				back = (i - 60 * 6) / 60.0
+		_t.check("slope %.2f: all are back within three seconds" % slope, back > 0.0 and back <= 3.0, "%.2f s" % back)
 
 
 func _overruns_a_ball_that_brakes() -> void:

@@ -5,10 +5,10 @@ extends RefCounted
 # overtakes them, so the arc is longer then. They are never on the ball's line and have no body: the ball is not touched.
 
 const GRAVITY := 18.0
-const AHEAD_M := 5.5
+const AHEAD_M := 4.5
 # Further ahead of a ball they cannot keep up with, for every m/s it is faster than they are.
 const LEAD_S := 0.4
-const OUT_M := 4.0
+const OUT_M := 3.8
 const CLEAR_M := 2.4
 const RUN_MPS := 18.0
 const GO_MPS := 8.0
