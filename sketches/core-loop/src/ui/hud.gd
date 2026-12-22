@@ -1490,6 +1490,8 @@ func _step_cards() -> void:
 		launch_card.wait(not _busy.claim(LAUNCH_KEY, ScreenBusy.Rank.STAGE))
 	else:
 		_busy.done(LAUNCH_KEY)
+	# A card made to wait stays "visible", so no signal tells the job line it may return.
+	_sync_objective()
 	if _corner_chip is RadioDial and not (_corner_chip.visible and _corner_chip.swollen()):
 		_busy.done(RADIO_KEY)
 	if part_name.visible and not _busy.holds(PART_KEY):
