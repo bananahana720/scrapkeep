@@ -1,3 +1,4 @@
+# smoke: timeout=300s (ten climbs and roll-ins on the real ball; 90 s alone, twice that beside other jobs)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -47,10 +48,7 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-func _fresh(phase := 1, settle := 3.2) -> void:
-	if game != null:
-		game.free()
-		await process_frame
+func _boot() -> void:
 	game = Game.new()
 	game.test_mode = true
 	root.add_child(game)
@@ -58,10 +56,19 @@ func _fresh(phase := 1, settle := 3.2) -> void:
 		await physics_frame
 	Harness.boot(game)
 	Harness.enter_world(game, 2)
-	game.run.max_hp = 100000.0
-	game.run.hp = 100000.0
 	boss = Harness.module(game, 2)
 	ball = game.player
+
+
+# A new fight in the same game. No ride here runs on into the victory.
+func _fresh(phase := 1, settle := 3.2) -> void:
+	if game == null:
+		await _boot()
+	else:
+		boss.exit_arena()
+		boss.enter_arena(Vector3.ZERO)
+	game.run.max_hp = 100000.0
+	game.run.hp = 100000.0
 	f = boss.floors
 	if phase > 1:
 		boss.jump_to_phase(phase)
@@ -126,6 +133,7 @@ func _roll() -> void:
 	for tick in 5 * Engine.physics_ticks_per_second:
 		await physics_frame
 		top = maxf(top, ball.planar_velocity().length())
+	source.hold = {}
 	t.check("a plain roll over a ring cracks its leaf", f.leaves[3] == Floors.CRACK, "leaves %s, top speed %.1f" % [f.leaves, top])
 
 
