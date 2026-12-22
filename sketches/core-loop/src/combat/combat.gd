@@ -1980,6 +1980,8 @@ func _physics_process(delta: float) -> void:
 	var is_lob: bool = not is_cards and not is_lane and ctx.player.abilities.cap(AbilityState.WEAPON, "lob", 0) > 0
 	var p: Resource = _patterns.get(weapon)
 	var cadence_rate: float = _rate(weapon) if not is_cards and not is_lob and p != null else 0.0
+	if intent.fire_pressed and ctx.player.gun_silent():
+		_refuse_cast(AbilityState.WEAPON, "jammed")
 	var shots: Array = weapon_driver.step(delta, intent, weapon, p, cadence_rate,
 		_weapon_step_context(weapon, p, cadence_rate))
 	if _overclock_left > 0.0 and not shots.is_empty():
@@ -2327,6 +2329,7 @@ func _weapon_step_context(weapon: String, p: Resource, cadence_rate: float) -> D
 		"reload_rate_mult": reload_rate_mult,
 		"charge_rate": charge_rate,
 		"sprinting": bool(ctx.player.kit.sprinting),
+		"silent": ctx.player.gun_silent(),
 		"planar_speed": ctx.player.planar_velocity().length(),
 		"managed_gauge": is_lob,
 		"managed_commit": is_cards,
@@ -3061,6 +3064,8 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 	var chip := Weapons.PIERCE_CHIP if bool(bolt.get("pierce_chip", false)) else CHIP
 	var element := "frost" if bool(bolt.get("hoar", false)) else ("heat" if ShotBits.has(acts, ShotBits.bit("heat")) else "")
 	_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip, point, element)
+	if String(bolt.get("source", "weapon")) == "weapon":
+		ctx.player.feed_sprint()
 	if long_barrel_stagger and is_instance_valid(enemy) and not enemy.is_dead() and enemy.has_method("react"):
 		enemy.react("stagger", bolt["dir"], true)
 	if bool(bolt.get("breaks_props", false)) and String(bolt.get("source", "")) == "weapon":

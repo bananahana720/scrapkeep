@@ -31,6 +31,8 @@ const SLAM := "slam"
 const BOW_REACH := 1.0
 const CRUSH_PASS := 0.3
 const SWARM_BOWL_WEIGHT := 0.6
+# Longer than the gun takes to reload, so holding the trigger on a machine never drops the sprint.
+const SPRINT_FEED_S := 1.2
 const STOMP_SPEED := 3.0
 const CC_IGNORED_GAP_MS := 250
 const FACE_TAG_REACH := 12.0
@@ -574,7 +576,7 @@ func _on_piece_shattered(bounds: AABB) -> void:
 func crowd_control(kind: String, shove := Vector3.ZERO, interrupts := true) -> bool:
 	if _frozen:
 		return false
-	if kit.sprinting or immune_left > 0.0 or (kit.mounted and tree.knob("mount_cc_immune")):
+	if sprint_shrugs() or immune_left > 0.0 or (kit.mounted and tree.knob("mount_cc_immune")):
 		var now := SimClock.msec()
 		if now - int(_cc_ignored_at.get(kind, -100000)) >= CC_IGNORED_GAP_MS:
 			_cc_ignored_at[kind] = now
@@ -588,6 +590,46 @@ func crowd_control(kind: String, shove := Vector3.ZERO, interrupts := true) -> b
 	if shove != Vector3.ZERO:
 		add_external_accel(shove)
 	return true
+
+
+# A sprint shrugs off shoves and holds, unless the pilot traded that for a sprint fed by hits.
+func sprint_shrugs() -> bool:
+	return kit.sprinting and not tree.knob("sprint_feed")
+
+
+# A hit with the gun keeps a fed sprint and the hook chain alive.
+func feed_sprint() -> void:
+	if kit.sprinting and tree.knob("sprint_feed"):
+		kit.sprint_left = maxf(kit.sprint_left, SPRINT_FEED_S)
+		chain.let_go()
+
+
+# While the sprint goes through machines the gun is silent.
+func gun_silent() -> bool:
+	return kit.sprinting and tree.knob("sprint_through")
+
+
+func _runs_through(body: Node3D) -> bool:
+	return gun_silent() and body.has_method("lets_through") and body.lets_through()
+
+
+# A machine run through is thrown to its side of the road, never on ahead into the ball's way.
+func _aside(body: Node3D, away: Vector3) -> Vector3:
+	var way := Vector3(state.velocity.x, 0.0, state.velocity.z).normalized()
+	if not _runs_through(body) or way == Vector3.ZERO:
+		return away
+	var side := Vector3(-way.z, 0.0, way.x)
+	return (side * (1.0 if away.dot(side) >= 0.0 else -1.0) + way * 0.25).normalized()
+
+
+# Every machine run through fills the sprint again and is a link of the hook chain.
+func _ran_through(body: Node3D) -> void:
+	if not _runs_through(body):
+		return
+	kit.sprint_left = maxf(kit.sprint_left, abilities.slot(AbilityState.MOVEMENT).duration)
+	if body != smash_landing:
+		link_chain(body)
+		chain.let_go()
 
 
 func grant_immunity(seconds: float) -> void:
@@ -1445,6 +1487,8 @@ func should_bowl_swarm(body: Node3D, speed: float) -> bool:
 func _can_bowl(body: Node3D) -> bool:
 	if not is_instance_valid(body) or not body.is_in_group("enemy"):
 		return false
+	if _runs_through(body):
+		return true
 	if _rebounds_off(body):
 		return false
 	var weight = body.get("weight")
@@ -1483,10 +1527,12 @@ func _try_crush(body: Node3D) -> void:
 	var landing := _begin_landing(body)
 	if landing:
 		smash_landing = body
+	_ran_through(body)
 	if bowl:
 		var to_enemy := body.global_position - ball_position()
 		var away := Vector3(to_enemy.x, 0.0, to_enemy.z)
 		var radial := away.normalized() if away.length() > 0.01 else (planar_velocity().normalized() if speed > 0.01 else Vector3.FORWARD)
+		radial = _aside(body, radial)
 		var shove: float = Augments.RAM_KNOCK * _landing_mult if body.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), _landing_mult)
 		if body.has_method("knock"):
 			body.knock(radial + Vector3.UP * 0.35, shove)
@@ -2130,6 +2176,8 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 			exceptions.hold(enemy)
 			if not Augments.holding(kit) and _rigid.bowl_restores():
 				_rigid.set_velocity_now(before)
+			away = _aside(enemy, away)
+			_ran_through(enemy)
 		var shove: float = Augments.RAM_KNOCK * _landing_mult if enemy.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
 		enemy.knock(away + Vector3.UP * 0.35, shove)
 		enemy.flash()
@@ -2185,6 +2233,8 @@ func _finish_landing(enemy: Node3D, closing: float) -> void:
 
 func _rebounds_off(enemy: Node3D) -> bool:
 	var weight = enemy.get("weight")
+	if _runs_through(enemy):
+		return false
 	if kit.sprinting and tree.knob("sprint_no_rebound"):
 		return false
 	return weight != null and Contact.rebounds(float(weight), heft(), kit.sprinting)

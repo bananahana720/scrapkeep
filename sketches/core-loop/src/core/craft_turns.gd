@@ -19,6 +19,16 @@ const ROWS := {
 				"dead": ["s_arc_nest", "s_bulwark", "s_overwatch", "s_auto_gauge", "s_turret_fan", "s_fortress"]},
 		]},
 	],
+	"runner_gunner": [
+		{"after_world": 1, "pair": [
+			{"id": "turn_r_through", "name": "Straight Through", "effect": "Sprint through machines. Each one refills it.",
+				"key": "movement", "icon": "ab_rivet_move", "tags": ["close", "mobility"],
+				"rig": "ram_horn", "knob": {"sprint_through": true, "sprint_punch": 1.5}, "dead": ["r_run_gun", "r_ram_fins"]},
+			{"id": "turn_r_trigger", "name": "Hold the Trigger", "effect": "Laser hits keep you sprinting.",
+				"key": "movement", "icon": "ab_rivet_weapon", "tags": ["ranged", "mobility"],
+				"rig": "barrels", "knob": {"sprint_feed": true}, "dead": ["r_shrug", "r_iron_will", "r_push_back"]},
+		]},
+	],
 }
 
 

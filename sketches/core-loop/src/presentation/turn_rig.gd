@@ -61,6 +61,10 @@ func _show_turns() -> void:
 				_pole_rack()
 			"coil":
 				_coil(PLACES[i + 1])
+			"ram_horn":
+				_ram_horn()
+			"barrels":
+				_barrels()
 
 
 func _pole_rack() -> void:
@@ -99,6 +103,29 @@ func _coil(place: Dictionary) -> void:
 		ring.rings = 18
 		ring.ring_segments = 8
 		_part(self, ring, copper, centre + Vector3.UP * (float(i) - 1.5) * 0.072)
+
+
+func _ram_horn() -> void:
+	var steel := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
+	var dark := _dark()
+	_box(Vector3(-0.72, 0.40, 0.42), Vector3(0.18, 0.12, 0.26), dark)
+	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
+	var horn := CylinderMesh.new()
+	horn.top_radius = 0.0
+	horn.bottom_radius = 0.12
+	horn.height = 0.36
+	horn.radial_segments = 6
+	var cone := _part(self, horn, steel, Vector3(-0.90, 0.51, 0.42))
+	cone.basis = Basis(Quaternion(Vector3.UP, Vector3(-0.72, 0.62, 0.0).normalized()))
+
+
+func _barrels() -> void:
+	var steel := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
+	var dark := _dark()
+	_box(Vector3(-0.84, 0.40, 0.42), Vector3(0.40, 0.11, 0.24), dark)
+	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
+	for x in [-0.97, -0.73]:
+		_drum(Vector3(x, 0.56, 0.42), 0.065, 0.23, steel)
 
 
 func _drum(at: Vector3, radius: float, height: float, material: Material) -> void:

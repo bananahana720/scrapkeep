@@ -381,6 +381,11 @@ static func is_ordinary_kind(enemy_kind: String) -> bool:
 	return not _NON_ORDINARY.has(enemy_kind) and not _Roster.is_boss_piece(enemy_kind)
 
 
+# Whether a pilot who runs through machines runs through this one.
+func lets_through() -> bool:
+	return is_ordinary_kind(kind)
+
+
 func is_fleet_husk_eligible() -> bool:
 	if ringed_out or is_in_group("spectator"):
 		return false

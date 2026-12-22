@@ -38,6 +38,7 @@ const EFFECT_WORDS := 8
 
 const KNOBS := {
 	"throw_poles": {"default": false}, "mount_pass": {"default": false},
+	"sprint_through": {"default": false}, "sprint_feed": {"default": false},
 	"splice_width": {"default": 1.0}, "splice_pulses": {"default": 0},
 	"splice_ground": {"default": false}, "splice_refund": {"default": 0.0},
 	"mount_reach": {"default": 1.0}, "grapple_fling": {"default": 0.0}, "air_charge": {"default": 1.0},
