@@ -133,7 +133,7 @@ func _physics_process(delta: float) -> void:
 	var clearance := ball.y - _top()
 	if _finishing > 0.0:
 		_finishing += delta
-		_sieve.seat_bolt(_finishing / LAST_BOLT)
+		_sieve.seat_bolt(floors, _finishing / LAST_BOLT)
 		if _finishing >= LAST_BOLT:
 			_sound("clank", _center + floors.ramp_at(WakingFloors.RAMP_ARC), 0.9)
 			_restore_music()
@@ -257,7 +257,6 @@ func _sound(sound: String, at: Vector3, pitch: float) -> void:
 
 func _finish() -> void:
 	_trace("crest")
-	_sieve.seat_bolt(0.0)
 	_sound("slam_boom", ctx.player.shown_position(), 0.85)
 	_finishing = 0.001
 	var audio = _audio()

@@ -458,9 +458,10 @@ func raise_ramp(line: Vector3) -> void:
 	_ramp.show()
 
 
-func seat_bolt(t: float) -> void:
-	_machine.seat(t)
-	_bolt.position.y = Floors.RAMP_HEIGHT + 1.8 * (1.0 - smoothstep(0.0, 0.24, t))
+func seat_bolt(f: Floors, t: float) -> void:
+	var bolt := f.bolt_at(t)
+	_machine.seat(bolt, t)
+	_bolt.position = _ramp.basis.inverse() * bolt
 	_bolt.rotation.y = t * TAU
 
 
@@ -505,6 +506,7 @@ func pose(f: Floors, y: float) -> void:
 	_tools.visible = k > 0
 	if k == 0:
 		_lay_planks(f)
+		_bolt.position = _ramp.basis.inverse() * f.bolt_at()
 		return
 	_hump.visible = k < 3
 	_hump.position = f.hump + Vector3.UP * (-0.16 + 0.16 * sin(f.age * 6.0))

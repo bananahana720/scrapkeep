@@ -241,19 +241,20 @@ func _lay_track(f: Floors) -> void:
 	var step := a * Floors.RAMP_STEPS / Floors.RAMP_ARC
 	var end := smoothstep(Floors.RAMP_ARC - 0.7, Floors.RAMP_ARC, a)
 	var offset := radial.rotated(Vector3.UP, PI * 0.5)
-	_head.position = at - radial * 8 + offset * 3.8 * end + Vector3.UP * (5.6 + end * 1.2)
+	var lift := 4.1 + 1.5 * smoothstep(1.0, 2.0, a) + end * 1.2
+	_head.position = at - radial * 8 + offset * 3.8 * end + Vector3.UP * lift
 	_at_impact = _head.position
 	var face := f.ball_at - _head.position
 	_head.rotation.y = atan2(face.x, face.z)
 	_hand.position = at - radial * 8 + Vector3.UP * (4.65 + 0.6 * absf(sin(step * PI)) + end * 2)
 	_hand.rotation.y = atan2(radial.x, radial.z) - PI * 0.5
-	_ram.position = f.ramp_at(Floors.RAMP_ARC) + Vector3.UP * 4.85
+	_ram.position = f.bolt_at() + Vector3.UP * 3.05
 	_ram.visible = end > 0.0
 	_rail.position.y = at.y * 0.75
 
 
-func seat(t: float) -> void:
-	_ram.position.y = Floors.RAMP_HEIGHT + 4.85 - 1.6 * smoothstep(0, 0.25, t)
+func seat(bolt: Vector3, t: float) -> void:
+	_ram.position = bolt + Vector3.UP * 3.05
 	_ram.rotation.y = t * PI
 	for i in _lamps.size():
 		_lamps[i].visible = t < (i + 1) * 0.14

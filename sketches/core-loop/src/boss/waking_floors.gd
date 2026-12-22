@@ -18,6 +18,7 @@ const BITE_INTERVAL := 6.0
 const BACK_TIME := 1.8
 const BEND := 1.18
 const SEAT_RADIUS := 12.0
+const STRIKE_ARC := 0.115
 const REVERSE_TIME := 1.5
 const TEARS := 5
 const FIRST_PASS := 3
@@ -360,6 +361,17 @@ func ramp_height(p: Vector3) -> float:
 	return RAMP_HEIGHT * a / RAMP_ARC
 
 
+# The press slides across the last plank so even a rider on the outer
+# rail hits the bolt. Only the seat is fixed. The ride freezes at impact.
+func bolt_at(t := 0.0) -> Vector3:
+	var seat := ramp_at(RAMP_ARC)
+	var line := smoothstep(RAMP_ARC - 0.82, RAMP_ARC - STRIKE_ARC, ride_angle) if riding else 0.0
+	var across := lerpf(SEAT_RADIUS, ball_at.length(), line)
+	var held := ramp_line.rotated(Vector3.UP, RAMP_ARC - line * STRIKE_ARC * 0.5) * across
+	held.y = RAMP_HEIGHT + 1.8
+	return held.lerp(seat, smoothstep(0.0, 0.24, t))
+
+
 func ride(p: Vector3, grounded: bool) -> bool:
 	var h := ramp_height(p)
 	if h <= 0.0 or p.y < h - 0.2 or p.y > h + 3.0:
@@ -369,4 +381,4 @@ func ride(p: Vector3, grounded: bool) -> bool:
 	if riding:
 		ride_angle = ramp_angle(p)
 		built_angle = maxf(built_angle, ride_angle)
-	return riding and ride_angle > RAMP_ARC - 0.115
+	return riding and ride_angle > RAMP_ARC - STRIKE_ARC

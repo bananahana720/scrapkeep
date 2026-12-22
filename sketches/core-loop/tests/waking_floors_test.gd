@@ -209,6 +209,14 @@ func _sorter(hz: int) -> void:
 		var angle := lerpf(0.1, Floors.RAMP_ARC - 0.21, step / float(8 * hz))
 		f.ride(f.ramp_at(angle) + Vector3.UP, true)
 	_t.check("a bottom-to-top ride lands the final hit", f.ride(crest, true))
+	var angle_at_hit := Floors.RAMP_ARC - Floors.STRIKE_ARC + 0.001
+	for edge in [-6.4, 0.0, 6.4]:
+		var side := f.ramp_line.rotated(Vector3.UP, angle_at_hit)
+		var rim: Vector3 = f.ramp_at(angle_at_hit) + side * edge
+		f.tick(dt, Vector3(rim.x, 0, rim.z))
+		var hit := f.ride(rim + Vector3.UP, true)
+		_t.check("bolt meets the ball across the crest", hit and f.bolt_at().distance_to(rim + Vector3.UP) < 2.2)
+		_t.check("press drives into the fixed seat", f.bolt_at(1.0).is_equal_approx(f.ramp_at(Floors.RAMP_ARC)))
 
 
 func _marks(hz: int) -> void:
