@@ -42,9 +42,12 @@ func _wipe() -> void:
 
 func _boot() -> void:
 	if _game != null:
-		_game.free()
+		_keep_profile_over(_game)
 	_game = Game.new()
 	_game.test_mode = true
+	# A bot keeps no kit and is told no morning, and test mode counts as one.
+	_game.bot_driven = false
+	_game.table = "park"
 	_game.run_store_path = PATH
 	root.add_child(_game)
 	_game.ctx.calm = true
@@ -53,6 +56,17 @@ func _boot() -> void:
 	_morning.enabled = true
 	_morning.set_process(false)
 	await _frames(3)
+
+
+# A test game deletes its own folder when it goes, so what a player's folder would keep is put back.
+func _keep_profile_over(old) -> void:
+	var path: String = old.storage_dir.path_join("profile.json")
+	var kept := FileAccess.get_file_as_bytes(path)
+	old.free()
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(kept)
+	file.close()
 
 
 func _frames(n: int) -> void:

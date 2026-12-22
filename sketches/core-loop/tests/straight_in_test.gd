@@ -33,14 +33,27 @@ func _wipe() -> void:
 
 func _boot() -> void:
 	if _game != null:
-		_game.free()
+		_keep_profile_over(_game)
 	_game = Game.new()
 	_game.test_mode = true
+	# A bot keeps no kit and is told no morning, and test mode counts as one.
+	_game.bot_driven = false
+	_game.table = "park"
 	_game.run_store_path = PATH
 	root.add_child(_game)
-	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	await _frames(3)
+
+
+# A test game deletes its own folder when it goes, so what a player's folder would keep is put back.
+func _keep_profile_over(old) -> void:
+	var path: String = old.storage_dir.path_join("profile.json")
+	var kept := FileAccess.get_file_as_bytes(path)
+	old.free()
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(kept)
+	file.close()
 
 
 func _frames(n: int) -> void:
@@ -64,8 +77,13 @@ func _run() -> void:
 	var first: Array = _picks()
 	_t.eq("S1 one kit is taken along", first.size(), 1)
 	var shop = _game.get_node("Workshop")
-	_t.check("S1 no card holds the ball", not shop.pick.is_open() and not shop.pausing() and not paused and not _game.flow.start_pick_open())
-	_t.check("S1 the pilot page's note will not come later", not _game.screens.prologue_due())
+	_t.check("S1 no card holds the ball", not shop.pick.is_open() and not shop.pausing() and not paused and not _game.flow.start_pick_open(),
+		"weapon %s, workshop %s, paused %s, start pick %s, waits %s, yard %s" % [shop.pick.is_open(), shop.pausing(), paused, _game.flow.start_pick_open(), _game.flow.start_pick_waits(), _game.flow.start_pick_at_yard()])
+	for i in 240:
+		if not _game.screens.prologue_due():
+			break
+		await process_frame
+	_t.check("S1 the pilot page's note is said over the radio instead", not _game.screens.prologue_due())
 
 	_t.check("S4 a young run may start over", _game.flow.restart_open())
 	var young: String = _game.run.run_id
