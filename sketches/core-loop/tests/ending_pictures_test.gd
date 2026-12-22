@@ -65,9 +65,11 @@ func _case(label: String, pilot: String, quests: Array, pictures: Array, table: 
 		_t.eq("%s: who stands in world %d" % [label, world], picture.people, _ids(pictures[i]))
 		_t.eq("%s: world %d has that many figures" % [label, world],
 			picture.find_children("Person_*", "Node3D", true, false).size(), pictures[i].size())
+		_faces_the_camera("%s: world %d" % [label, world], picture)
 		for prop in PROPS[world]:
 			_t.check("%s: world %d shows its %s" % [label, world, prop], picture.find_child(prop, true, false) != null)
 	_t.eq("%s: who sits down to supper" % label, seq.supper.people, _ids(table))
+	_faces_the_camera("%s: supper" % label, seq.supper)
 	_t.check("%s: the Mind came to supper" % label, seq.supper.find_child("MindAtTable", true, false) != null)
 	# The ball crosses every picture.
 	for i in 3:
@@ -78,6 +80,16 @@ func _case(label: String, pilot: String, quests: Array, pictures: Array, table: 
 			"%.1f m" % from.distance_to(seq.shell.position))
 	seq.free()
 	_game.free()
+
+
+# A pilot model's face is down its own -Z, so a back turned to the lens points the other way.
+func _faces_the_camera(label: String, picture) -> void:
+	var turned: Array[String] = []
+	for person: Node3D in picture.find_children("Person_*", "Node3D", true, false):
+		var toward: Vector3 = picture.camera_to - person.position
+		if (-person.basis.z).dot(Vector3(toward.x, 0.0, toward.z).normalized()) < 0.9:
+			turned.append(String(person.name))
+	_t.check("%s: everyone faces the camera" % label, turned.is_empty(), "turned away %s" % [turned])
 
 
 func _ids(list: Array) -> Array[String]:

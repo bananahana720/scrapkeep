@@ -102,7 +102,7 @@ func build(key, freed: Array[String], runner: String, ball: Node3D, radius: floa
 		call("_build_" + String(builder), freed, runner)
 	var pilot := String(row.get("pilot", ""))
 	if pilot != runner and pilot in freed:
-		_figure(pilot, row["freed_at"], PI, CHEER_CLIP)
+		_figure(pilot, row["freed_at"], CHEER_CLIP)
 
 
 # The ball's place at p through the picture. t is seconds for whatever turns or rolls on its own.
@@ -165,8 +165,8 @@ func _rested(original: StandardMaterial3D, slot: String, enamel: Color) -> Stand
 	return material
 
 
-# A person at at, facing yaw, standing on the ground (or on a seat that high).
-func _figure(pilot_id: String, at: Vector3, yaw: float, clip: String) -> Node3D:
+# A person at at, turned to the camera, standing on the ground (or on a seat that high).
+func _figure(pilot_id: String, at: Vector3, clip: String) -> Node3D:
 	var def = ClassDef.by_id(pilot_id)
 	if def == null:
 		return null
@@ -183,7 +183,7 @@ func _figure(pilot_id: String, at: Vector3, yaw: float, clip: String) -> Node3D:
 		return null
 	add_child(holder)
 	holder.position = at
-	holder.rotation.y = yaw
+	holder.rotation.y = atan2(at.x - camera_to.x, at.z - camera_to.z)
 	var animator := fitted.animator as AnimationPlayer
 	if animator != null:
 		var wanted := clip if animator.has_animation(clip) else IDLE_CLIP
@@ -466,7 +466,7 @@ func _build_supper_guests(freed: Array[String], runner: String) -> void:
 	for k in mini(seats.size(), places.size()):
 		var x: float = places[k]
 		_stool(x, TABLE_Z + 1.55)
-		_figure(seats[k], Vector3(x, 0.86, TABLE_Z + 1.55), PI, IDLE_CLIP if k % 2 == 0 else CHEER_CLIP)
+		_figure(seats[k], Vector3(x, 0.86, TABLE_Z + 1.55), IDLE_CLIP if k % 2 == 0 else CHEER_CLIP)
 		_bowl(x, TABLE_Z + 0.35)
 	# The Mind came to supper: one hand up at the end of the table, a glove by its bowl.
 	var hand := _piece("bosses/mind_hand", Vector3(6.8, 2.4, TABLE_Z + 0.7), 0.0, 1.35, MIND_ENAMEL)
