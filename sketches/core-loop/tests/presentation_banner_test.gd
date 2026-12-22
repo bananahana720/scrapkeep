@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 # The discovery banner (--discovery=banner, the variant cards replaced) never outlives its moment (visual QA frames 19-26: it stayed
 # pinned across the arena, death, victory and the summary). Through the real game on
@@ -33,6 +34,7 @@ func _process(_delta: float) -> bool:
 			_game.ctx.calm = true
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
+			ClearScreen.now(_game)
 			_discover("wrecking_ball")
 			_step = 1
 		1:

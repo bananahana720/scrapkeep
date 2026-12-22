@@ -147,12 +147,12 @@ func _which_sites() -> void:
 	var terrain := FlatTerrain.new()
 
 	var list := SiteMarkers.sites(world, scrap, terrain)
-	t.eq("a waiting cache, an unspent cage and a sleeping rogue each want a plume", _kinds(list), ["cache", "cage", "rogue"])
+	t.eq("a waiting cache, an unspent cage and a sleeping rogue are each a site", _kinds(list), ["cache", "cage", "rogue"])
 	for s in list:
 		if s["kind"] == "rogue":
 			t.eq("the rogue plume stands on the ground at its site", s["at"], Vector3(104.0, 5.0, 96.0))
 		if s["kind"] == "cache":
-			t.eq("the cache plume stands under its panel, on the deck it floats over and not the ground below", s["at"], Vector3(10.0, 5.0, 20.0))
+			t.eq("the cache site stands under its panel, on the deck it floats over and not the ground below", s["at"], Vector3(10.0, 5.0, 20.0))
 		if s["kind"] == "cage":
 			t.eq("the cage plume is the cage's own key", s["key"], "cage:rivet")
 	t.eq("nothing at all with no world, scrap or terrain", SiteMarkers.sites(null, null, null), [])
@@ -160,12 +160,15 @@ func _which_sites() -> void:
 	var markers := SiteMarkers.new()
 	holder.add_child(markers)
 	markers.sync(list)
-	t.eq("sync puts up one plume a site", markers.views.size(), 3)
+	t.eq("sync keeps one view a site", markers.views.size(), 3)
 	var kinds := []
 	for view: MeshInstance3D in markers.views.values():
 		kinds.append(String(view.get_meta("kind")))
-		t.check("%s plume is a quad with no shadow" % view.get_meta("kind"),
-			view.mesh is QuadMesh and view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		if view.get_meta("kind") == "cache":
+			t.check("a secret raises no smoke", view.mesh == null)
+		else:
+			t.check("%s plume is a quad with no shadow" % view.get_meta("kind"),
+				view.mesh is QuadMesh and view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	kinds.sort()
 	t.eq("the plumes are the three kinds", kinds, ["cache", "cage", "rogue"])
 	var first: MeshInstance3D = markers.views.values()[0]
@@ -192,8 +195,11 @@ func _which_sites() -> void:
 			t.eq("the rogue plume's foot is its site", view.global_position, Vector3(104.0, 5.0, 96.0))
 			t.check("an eye 4 m from the rogue site hides its plume", not view.visible)
 		if view.get_meta("kind") == "cache":
-			t.check("an eye 120 m from the cache shows its plume", view.visible)
-			t.eq("at 120 m a plume keeps its true size", view.scale, Vector3.ONE)
+			t.check("an eye 120 m from the cache still finds no smoke there", view.mesh == null)
+	markers.fade_for(Vector3(60.0, 5.0, -474.0))
+	var cage_view: MeshInstance3D = markers.views["cage:rivet"]
+	t.check("an eye 120 m from the cage shows its plume", cage_view.visible)
+	t.eq("at 120 m a plume keeps its true size", cage_view.scale, Vector3.ONE)
 
 	# The rogue wakes with the eye 63 m out: its plume fades out over LEAVE_S, not in one frame.
 	var eye := Vector3(104.0, 5.0, 159.0)
@@ -455,7 +461,7 @@ func _in_game() -> void:
 	t.eq("park_dam stands one plume over Rivet's cage", int(kinds.get("cage", 0)), 1)
 	t.eq("park_dam stands one plume over the sleeping rogue's site", int(kinds.get("rogue", 0)), 1)
 	t.check("park_dam placed rib caches", caches > 0, "%d" % caches)
-	t.eq("park_dam stands one plume over each waiting rib cache", int(kinds.get("cache", 0)), caches)
+	t.eq("park_dam keeps a site for each waiting rib cache", int(kinds.get("cache", 0)), caches)
 	var cage = game.world.rescue.cage("rivet")
 	if t.check("park_dam has Rivet's cage", cage != null):
 		cage.spent = true

@@ -257,7 +257,7 @@ func _live_recorder() -> void:
 
 
 func _args(out: String, seed_val: int, plant: String) -> Array:
-	var args := ["--out=" + out, "--gate=1", "--policy=skipper", "--seeds=%d" % seed_val, "--until=1", "--band=novice", "--attempt=1", "--ticks=%d" % TICKS]
+	var args := ["--out=" + out, "--gate=1", "--policy=skipper", "--seeds=%d" % seed_val, "--table=default", "--until=1", "--band=novice", "--attempt=1", "--ticks=%d" % TICKS]
 	if plant != "":
 		args.append("--plant=" + plant)
 	return args

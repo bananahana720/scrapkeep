@@ -196,13 +196,9 @@ class Surface:
                 centre[2] - (p[0] - centre[0]) * sn + (p[2] - centre[2]) * cs) for p in pts]
         self.add(pts, faces, tone, 0.14)
 
-    def tuft(self, centre, radius, tone):
-        """A sage or juniper clump: a jittered octahedron."""
-        r = self.rng
-        pts = [(centre[0] + dx * radius * r.uniform(.8, 1.2), centre[1] + dy * radius * r.uniform(.5, .8), centre[2] + dz * radius * r.uniform(.8, 1.2))
-               for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))]
-        pts[3] = (centre[0], centre[1] - radius * .1, centre[2])
-        self.add(pts, [(0, 2, 4), (4, 2, 1), (1, 2, 5), (5, 2, 0), (0, 3, 4), (4, 3, 1), (1, 3, 5), (5, 3, 0)], tone, 0.12)
+    def chip(self, centre, size, tone):
+        """A low loose stone about `size` across."""
+        self.rock(centre, (size, size * .5, size * .8), tone)
 
     def bounds(self):
         lo = [min(v[k] for v in self.verts) for k in range(3)]
@@ -435,9 +431,9 @@ def cliff_dwelling_row(base, col, d1, d2):
     for k in range(10):
         d.rock((r.uniform(-6.6, -4.2), SHELF_Y + .15, r.uniform(8.0, 52.0)), (r.uniform(.4, .9), r.uniform(.3, .6), r.uniform(.4, .9)), SANDTOP)
     for k in range(12):
-        d.tuft((r.uniform(-6.8, -5.2), SHELF_Y + .12, r.uniform(8.0, 52.0)), r.uniform(.3, .6), SAGE)
+        d.chip((r.uniform(-6.8, -5.2), SHELF_Y + .12, r.uniform(8.0, 52.0)), r.uniform(.3, .6), SANDTOP)
     for z in (6.0, 54.0):
-        d.tuft((-5.0, SHELF_Y * .5, z), .9, JUNIPER)
+        d.chip((-5.0, SHELF_Y * .5, z), .9, SANDTOP)
     for k in range(10):
         d.rock((hx - r.uniform(.2, 1.0), -r.uniform(.2, 3.5), r.uniform(10.0, 50.0)), (r.uniform(.7, 1.4), r.uniform(.4, .8), r.uniform(.7, 1.4)), RED)
 
@@ -492,11 +488,11 @@ def mesa_rim_ledge(base, col, d1, d2):
     for za, zb, xb, xf, yt in benches:
         for k in range(1):
             d.rock((r.uniform(xb + .5, xf - .5), yt + .15, r.uniform(za + .5, zb - .5)), (r.uniform(.6, 1.4), r.uniform(.4, .9), r.uniform(.6, 1.4)), pick(r, REDS + SANDS + CREAMS, None))
-        d.tuft((r.uniform(xb + .5, xf - .5), yt + .05, r.uniform(za + .5, zb - .5)), r.uniform(.4, .8), SAGE)
+        d.chip((r.uniform(xb + .5, xf - .5), yt + .05, r.uniform(za + .5, zb - .5)), r.uniform(.4, .8), SANDTOP)
     for z in (9.0, 24.0, 41.0, 53.0):
-        d.tuft((-hx + 1.4, SHELF_Y + .05, z), 1.0, JUNIPER)
-    for k in range(10):
-        d.tuft((-hx + r.uniform(1.4, 3.0), SHELF_Y + .08, r.uniform(3.0, 57.0)), r.uniform(.25, .5), SAGE)
+        d.chip((-hx + 1.4, SHELF_Y + .05, z), 1.0, SANDTOP)
+    for k in range(4):
+        d.chip((-hx + r.uniform(1.4, 3.0), SHELF_Y + .08, r.uniform(3.0, 57.0)), r.uniform(.25, .5), SANDTOP)
     for k in range(10):
         d.rock((hx - r.uniform(.1, 1.2), -r.uniform(.2, 4.2), r.uniform(6.0, 54.0)), (r.uniform(.7, 1.5), r.uniform(.4, .9), r.uniform(.7, 1.5)), r.choice([RED, CREAM]))
     for k in range(6):
@@ -557,7 +553,7 @@ def viga_pivot(base, col, d1, d2):
     for k in range(12):
         d.rock((r.uniform(-5.8, -4.0), SHELF_Y + .15, r.uniform(5.0, 33.0)), (r.uniform(.4, .9), r.uniform(.3, .6), r.uniform(.4, .9)), SANDTOP)
     for k in range(14):
-        d.tuft((r.uniform(-5.9, -4.4), SHELF_Y + .12, r.uniform(5.0, 33.0)), r.uniform(.3, .6), SAGE)
+        d.chip((r.uniform(-5.9, -4.4), SHELF_Y + .12, r.uniform(5.0, 33.0)), r.uniform(.3, .6), SANDTOP)
     for k in range(12):
         d.rock((hx - r.uniform(.2, 1.0), -r.uniform(.2, 3.5), r.uniform(6.0, 30.0)), (r.uniform(.7, 1.4), r.uniform(.4, .8), r.uniform(.7, 1.4)), RED)
     d = d2

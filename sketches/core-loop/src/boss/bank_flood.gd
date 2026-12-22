@@ -1,0 +1,100 @@
+extends "res://src/boss/hazard.gd"
+
+# The dry warning and the poured metal share the very same ground footprint.
+const GroundMark := preload("res://src/combat/ground_mark.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Pour := preload("res://assets/park/foundry_pour.gdshader")
+# The crust stays on the bank this long after the last burn, and sets this fast.
+const CRUST_S := 0.7
+const SET_S := 0.35
+
+@onready var _iron := MeshInstance3D.new()
+@onready var _material := ShaderMaterial.new()
+var _glow: OmniLight3D
+var _dry := Vector3.ZERO
+
+
+func _ready() -> void:
+	warning_only = true
+	super()
+	var fill := Threat.marks(descriptor(), false).filter(func(m): return m.layer == "fill")
+	var fitted := GroundMark.new().fit(fill, ground_at, ground_many, DRAW_LIFT)
+	var vertices: PackedVector3Array = fitted[0].tris.duplicate()
+	for i in vertices.size():
+		var p := vertices[i]
+		vertices[i] = Vector3(p.x, ground_at(p) + DRAW_LIFT, p.z) - centre
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var surface := ArrayMesh.new()
+	surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_iron.name = "MoltenIron"
+	_iron.mesh = surface
+	_material.shader = Pour
+	_material.set_shader_parameter("rim", r_out)
+	_iron.material_override = _material
+	_iron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_iron.hide()
+	add_child(_iron)
+	_iron.global_position = centre
+	_glow = get_parent().get_node("BowlLighting").pour_light()
+	tree_exiting.connect(_cool, CONNECT_ONE_SHOT)
+
+
+# Clear the renderer's light overlaps before it releases the bowl meshes.
+func _cool() -> void:
+	if not is_instance_valid(_glow) or not _glow.is_inside_tree():
+		return
+	_glow.light_energy = 0.0
+	_glow.global_position = centre + Vector3.DOWN * 100.0
+	_glow.hide()
+
+
+# Replace the general impact flash with the advancing white lip of the pour.
+func land() -> void:
+	_iron.show()
+
+
+# The metal runs off round the wreck and leaves dry ground there. Paint and burn share the circle.
+func part(at: Vector3, radius: float) -> void:
+	_dry = Vector3(at.x - centre.x, at.z - centre.z, radius)
+	_material.set_shader_parameter("dry", _dry)
+
+
+# Leave the tail of the cooling animation on the bank after it is safe.
+func contains(point: Vector3) -> bool:
+	if Vector2(point.x - centre.x - _dry.x, point.z - centre.z - _dry.y).length() < _dry.z:
+		return false
+	return age < warn_seconds + live_seconds - CRUST_S and super(point)
+
+
+# How hot the metal looks, 1 to 0. It holds its colour to the last burn and is black with the first
+# safe moment, so what the player sees is the rule.
+func heat() -> float:
+	return smoothstep(0.0, SET_S, warn_seconds + live_seconds - CRUST_S - age) if is_live() else 0.0
+
+
+func step(delta: float) -> void:
+	super(delta)
+	_iron.visible = is_live()
+	if _glow.visible and not is_live():
+		_cool()
+	if is_live():
+		_glow.show()
+		var elapsed := age - warn_seconds
+		var aperture := heat()
+		_material.set_shader_parameter("seconds", elapsed)
+		_material.set_shader_parameter("open_heat", aperture)
+		_material.set_shader_parameter("brightness", FlashGuard.spike(0.36, 1.0))
+		_glow.light_energy = FlashGuard.spike(0.35, 1.85) * aperture * smoothstep(0.0, 0.35, elapsed)
+
+
+# One local bounce under the nearest part of the pour, even from the dry side.
+func light_near(ball: Vector3) -> void:
+	var relative := ball - centre
+	var mid := (a_from + a_to) * 0.5
+	var half := absf(a_to - a_from) * 0.5
+	var angle := mid + clampf(angle_difference(mid, atan2(relative.z, relative.x)), -half, half)
+	var radius := clampf(Vector2(relative.x, relative.z).length(), r_in, r_out)
+	var at := centre + Vector3(cos(angle), 0, sin(angle)) * radius
+	_glow.global_position = Vector3(at.x, ground_at(at) + 0.32, at.z)

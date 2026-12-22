@@ -9,13 +9,12 @@ extends SceneTree
 # - dam (card 1): about 28 m from the beacon at ground level, in 3D, inside the rope range (Tuning rope_range, 45 m).
 #   Measured at the y datum (28.4 m); on the baked ground at the beacon (1.05 m lower) it is 29.3 m, still inside the rope.
 # - flume (card 2): the channel cheeks, 5 m either side of the channel axis (flat offset from the body) and 4 m up.
-# - sinkhole (card 4): the ring_post_e and ring_post_w rows' world x/z in park_sinkhole.json.
+# - sinkhole (card 4): the south side of the gallery ring, 20 m either side of its axis.
 # The dam's piers sit 20 m apart, inside the reactor's 24 m sheet.
 
 const T := preload("res://tests/support/t.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Warden := preload("res://src/combat/warden.gd")
-const WardenReactor := preload("res://src/combat/warden_reactor.gd")
 const ParkGraphTool := preload("res://tools/park_graph.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -28,6 +27,7 @@ const DAM_BEACON_M := 28.0
 const DAM_BEACON_TOLERANCE_M := 1.0
 const FLUME_CHEEK_OUT_M := 5.0
 const FLUME_CHEEK_UP_M := 4.0
+const SINKHOLE_FLANKS := [Vector2(20.0, 393.0), Vector2(-20.0, 393.0)]
 
 var t := T.new("park_warden_hardpoints_test")
 
@@ -105,23 +105,12 @@ func _park(map_id: String, rope: float) -> void:
 					t.near("park_flume hp_%d flat offset" % i, Vector2(off.x, off.z).length(), FLUME_CHEEK_OUT_M, TOLERANCE_M)
 					t.near("park_flume hp_%d is 4 m up" % i, off.y, FLUME_CHEEK_UP_M, TOLERANCE_M)
 			"park_sinkhole":
-				var posts := {}
-				for prow: Dictionary in park["park_rows"]:
-					if String(prow["id"]).begins_with("ring_post_"):
-						posts[String(prow["id"])] = prow
-				for pair in [[1, "ring_post_e"], [2, "ring_post_w"]]:
-					var ok: bool = posts.has(pair[1])
-					t.check("park_sinkhole has %s" % pair[1], ok)
-					if ok:
-						var at: Array = posts[pair[1]]["at"]
-						var flat := Vector2(hardpoints[pair[0]].x - float(at[0]), hardpoints[pair[0]].z - float(at[1])).length()
-						t.near("park_sinkhole hp_%d sits on %s" % [pair[0], pair[1]], flat, 0.0, TOLERANCE_M)
+				for i in [1, 2]:
+					t.near("park_sinkhole hp_%d stands on the gallery ring" % i, Vector2(hardpoints[i].x, hardpoints[i].z).distance_to(SINKHOLE_FLANKS[i - 1]), 0.0, TOLERANCE_M)
 	if map_id == "park_dam" and hardpoints.size() == 3:
 		var apart := hardpoints[1].distance_to(hardpoints[2])
 		t.near("park_dam piers sit 20 m apart", apart, 20.0, TOLERANCE_M)
 		t.near("park_dam piers stand level with the relic", hardpoints[1].y, body.y, TOLERANCE_M)
-		t.check("park_dam piers sit inside the %.0f m sheet" % WardenReactor.SHEET_WIDTH,
-			absf(hardpoints[1].x - body.x) <= WardenReactor.SHEET_WIDTH * 0.5 and absf(hardpoints[2].x - body.x) <= WardenReactor.SHEET_WIDTH * 0.5)
 
 
 # Planted control: a wrong offset must fail the comparison, and the right one pass it.

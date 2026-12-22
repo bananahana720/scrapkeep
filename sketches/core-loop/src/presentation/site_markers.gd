@@ -17,7 +17,8 @@ const FLAG_LEVEL_M := 0.6
 const WORKS_SMOKE := Color("262826")
 const FURNACE_GLOW: Color = Yard.MELT[2]["color"]
 const KINDS := {
-	"cache": {"tint": CREW_SMOKE, "height": 34.0, "width": 15.0, "alpha": 0.85, "foot": 0.14, "crown": 0.82, "rim_dark": 0.55,
+	# A secret is not advertised from afar: the site is kept for its visited mark, with no smoke.
+	"cache": {"smoke": false, "tint": CREW_SMOKE, "height": 34.0, "width": 15.0, "alpha": 0.85, "foot": 0.14, "crown": 0.82, "rim_dark": 0.55,
 		"sway": 0.24, "sway_hz": 0.11, "rise": 0.06, "grain": Vector2(2.6, 5.2), "puffs": 0.0, "stutter": 0.0},
 	"cage": {"tint": CREW_SMOKE, "height": 44.0, "width": 19.0, "alpha": 0.85, "foot": 0.15, "crown": 0.84, "rim_dark": 0.58,
 		"sway": 0.2, "sway_hz": 0.09, "rise": 0.08, "grain": Vector2(2.4, 4.6), "puffs": 2.5, "stutter": 0.0},
@@ -294,7 +295,8 @@ func _plume(kind: String, at: Vector3, key: String) -> MeshInstance3D:
 	var row: Dictionary = KINDS[kind]
 	var view := MeshInstance3D.new()
 	view.name = "Plume_" + key.replace(":", "_")
-	view.mesh = _mesh(kind)
+	if row.get("smoke", true):
+		view.mesh = _mesh(kind)
 	# Per-material copy avoids overflowing Godot Compatibility renderer per-instance uniform buffer.
 	var material: ShaderMaterial = _material(kind).duplicate()
 	material.set_shader_parameter("near_alpha", 0.0)

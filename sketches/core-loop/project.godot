@@ -36,6 +36,18 @@ lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
 
 [shader_globals]
 
+bowl_ground={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+bowl_rim={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+bowl_rise={
+"type": "float",
+"value": 0.0
+}
 cliff_cut={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

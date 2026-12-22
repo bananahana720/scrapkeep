@@ -1,6 +1,7 @@
 extends SceneTree
 # smoke: solo timeout=360s
 
+const CrewSign := preload("res://src/world/crew_sign.gd")
 const T := preload("res://tests/support/t.gd")
 const MODEL := "res://src/world/trade_pockets.gd"
 var t := T.new("trade_pockets_test")
@@ -225,13 +226,12 @@ func _runtime(model) -> void:
 			var offer_count: int = s.trade_devices.filter(func(device): return device.sign_words() != "").size()
 			price_ok = price_ok and label.text.split("\n").size() == 2 + offer_count
 			door_heads[label.text.get_slice("\n", 0) + " / " + label.text.get_slice("\n", 1)] = true
-			beam_words[s.view.word.text] = true
+			beam_words[s.view.text] = true
 			for device in s.trade_devices:
 				var mark := device.get_node_or_null("SalvageSignal") as Node3D
 				if mark != null:
-					var face := mark.get_child(0) as MeshInstance3D
-					var top := mark.position.y + mark.scale.y * face.mesh.get_aabb().end.y
-					signs_clear = signs_clear and s.view.word.position.y >= top + 1.2
+					var aside: Vector3 = mark.global_position - s.view.sign_post.global_position
+					signs_clear = signs_clear and Vector2(aside.x, aside.z).length() > CrewSign.WIDTH_M
 				price_ok = price_ok and (device.sign_words() == "" or label.text.contains(device.sign_words())) and device.offer.cost_kind != "scrap" and device in game.world.interact.devices
 			if trial == 0 and s.trade_devices[0].offer.win_kind == "heal":
 				var ward = s.trade_devices[0]
@@ -507,7 +507,7 @@ func _kindness_hue(model) -> void:
 	# World 1's other looks: the Brindle arena, the title, the two parks' fog, the camp's lights.
 	var looks := {"arena_look brindle": WorldLook.arena_look("brindle"), "TITLE": WorldLook.TITLE,
 		"park_fog park_dam": WorldLook.park_fog("park_dam"), "park_fog park_flume": WorldLook.park_fog("park_flume"),
-		"CampHub.LIGHT_KINDS": CampHub.LIGHT_KINDS}
+		"CampHub.LIGHTS": CampHub.LIGHTS}
 	for source in looks:
 		for c in _colours_in(looks[source], []):
 			if _in_band(c):
