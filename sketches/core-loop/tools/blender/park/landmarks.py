@@ -952,7 +952,7 @@ def build_penstock_tower():
         q = (tc[0] + 12.4 * math.sin(a + TAU / 16), 84.9, tc[1] + 12.4 * math.cos(a + TAU / 16))
         beam(st, vadd(p, UP, 1.1), q, 0.1, 0.1, col("iron"), caps=False)
     annulus(ln, tc, 2.0, 3.2, 90.0, 90.06, 16, lambda i: col("lens"), sides=False)
-    frustum(colm, tc, 9.0, 7.0, -1.0, 80.0, 12, col("concrete"))
+    frustum(colm, tc, 9.0, 7.0, FLUME_FLOOR, 80.0, 12, col("concrete"))
     frustum(colm, tc, 7.0, 11.0, 80.0, 87.0, 12, col("concrete"))
     frustum(colm, tc, 11.0, 10.2, 87.0, 90.0, 12, col("concrete"))
     cx, cz = FLUME_DRUM
@@ -991,11 +991,11 @@ def build_penstock_tower():
                 liner_face(e, name, out, pts, shade("concrete", 1.0, (i, j, ord(name)), 0.06), inset)
     for side, a0, a1 in FLUME_PARAPET:
         if side == "W":
-            lo, hi = (cx - 43.8, -0.3, a0), (cx - 42.3, 4.0, a1)
+            lo, hi = (cx - 43.8, FLUME_FLOOR, a0), (cx - 42.3, 4.0, a1)
         elif side == "N":
-            lo, hi = (a0, -0.3, cz + 42.3), (a1, 4.0, cz + 43.8)
+            lo, hi = (a0, FLUME_FLOOR, cz + 42.3), (a1, 4.0, cz + 43.8)
         else:
-            lo, hi = (a0, -0.3, cz - 43.8), (a1, 4.0, cz - 42.3)
+            lo, hi = (a0, FLUME_FLOOR, cz - 43.8), (a1, 4.0, cz - 42.3)
         corners = [L(lo[0], 0, lo[2]), L(hi[0], 0, lo[2]), L(hi[0], 0, hi[2]), L(lo[0], 0, hi[2])]
         outline = [(p[0], p[2]) for p in corners]
         slab(e, outline, lo[1], hi[1], col("concrete"), col("concrete_lt"))
@@ -1011,30 +1011,8 @@ def build_penstock_tower():
                 plo, phi = (a - 0.6, 0.0, cz - 44.1), (a + 0.6, 4.6, cz - 42.0)
             pc = [L(plo[0], 0, plo[2]), L(phi[0], 0, plo[2]), L(phi[0], 0, phi[2]), L(plo[0], 0, phi[2])]
             slab(e, [(p[0], p[2]) for p in pc], plo[1], phi[1], col("concrete_lt"))
-    cols_w = [(cx - 43.0, cz + dz) for dz in (-12.0, 2.0, 16.0)] + [(cx + dx, cz + 43.0) for dx in (-14.0, 2.0, 18.0, 36.0)] + \
-             [(cx + dx, cz - 43.0) for dx in (-22.0, -8.0)] + [(cx + 43.0, cz - 43.0), (cx + 43.0, cz + 43.0), (cx - 43.0, cz + 43.0), (cx - 43.0, cz - 43.0)]
-    for wx, wz in cols_w:
-        p = L(wx, 0.0, wz)
-        box(st, (p[0] - 0.6, 0.0, p[2] - 0.6), (p[0] + 0.6, 18.6, p[2] + 0.6), col("iron"))
+    # Drum kept open to the sky (steel roof trusses and tall perimeter posts removed for fight sightlines).
     ring_pts = [(cx - 43.0, cz - 43.0), (cx + 43.0, cz - 43.0), (cx + 43.0, cz + 43.0), (cx - 43.0, cz + 43.0)]
-    for k in range(4):
-        a, b = ring_pts[k], ring_pts[(k + 1) % 4]
-        beam(st, L(a[0], 17.8, a[1]), L(b[0], 17.8, b[1]), 0.9, 1.6, col("iron"))
-    for k, dx in enumerate((-30.0, -18.0, -6.0, 6.0, 18.0, 30.0)):
-        x = cx + dx
-        z0, z1 = cz - 43.0, cz + 43.0
-        top, bot = 18.6, 14.6
-        beam(st, L(x, top, z0), L(x, top, z1), 0.5, 0.6, col("iron"))
-        beam(st, L(x, bot, z0 + 6.0), L(x, bot, z1 - 6.0), 0.5, 0.6, col("iron"))
-        panels = 12
-        for j in range(panels):
-            za, zb = z0 + (z1 - z0) * j / panels, z0 + (z1 - z0) * (j + 1) / panels
-            ya, yb = (top, bot) if j % 2 == 0 else (bot, top)
-            if (j == 0 and yb == bot) or (j == panels - 1 and ya == bot):
-                ya = yb = top if j == 0 else ya
-            beam(st, L(x, ya, za), L(x, yb, zb), 0.25, 0.25, col("iron_hi"), caps=False)
-    for dz in (-30.0, -10.0, 10.0, 30.0):
-        beam(st, L(cx - 30.0, 18.9, cz + dz), L(cx + 30.0, 18.9, cz + dz), 0.3, 0.3, col("iron_hi"), caps=False)
     for dx in (-16.0, 0.0, 16.0):
         x = cx + dx
         wall = cz - (d0 + (d1w - d0) * 8.0 / 14.0)
@@ -1056,7 +1034,7 @@ def build_penstock_tower():
             exempt["ancient_lens"].poly([p(0.5, a0), p(0.85, a0), p(0.85, a1), p(0.5, a1)], col("lens"), up=out)
 
     me, ms = mid["enamel"], mid["steel"]
-    for k, (y0, y1) in enumerate(((-1.0, 30.0), (30.0, 60.0), (60.0, 80.0), (80.0, 87.0), (87.0, 90.0))):
+    for k, (y0, y1) in enumerate(((FLUME_FLOOR, 30.0), (30.0, 60.0), (60.0, 80.0), (80.0, 87.0), (87.0, 90.0))):
         frustum(me, tc, flume_tower_r(max(y0, 0.0)), flume_tower_r(y1), y0, y1, 16, col("concrete_lt" if k % 2 else "concrete"), caps=(k == 0, k == 4))
     annulus(ms, tc, 9.4, 12.6, 83.4, 83.8, 16, lambda i: col("iron"))
     for name, (along, out) in sides.items():
@@ -1074,15 +1052,8 @@ def build_penstock_tower():
         else:
             lo, hi = (a0, cz - 43.8), (a1, cz - 42.3)
         corners = [L(lo[0], 0, lo[1]), L(hi[0], 0, lo[1]), L(hi[0], 0, hi[1]), L(lo[0], 0, hi[1])]
-        slab(me, [(p[0], p[2]) for p in corners], -0.3, 4.0, col("concrete"))
-    for k in range(4):
-        a, b = ring_pts[k], ring_pts[(k + 1) % 4]
-        beam(ms, L(a[0], 17.8, a[1]), L(b[0], 17.8, b[1]), 0.9, 1.6, col("iron"))
-    for dx in (-30.0, -18.0, -6.0, 6.0, 18.0, 30.0):
-        beam(ms, L(cx + dx, 16.6, cz - 43.0), L(cx + dx, 16.6, cz + 43.0), 0.4, 4.0, col("iron"))
-    for wx, wz in cols_w:
-        p = L(wx, 0.0, wz)
-        box(ms, (p[0] - 0.6, 0.0, p[2] - 0.6), (p[0] + 0.6, 18.6, p[2] + 0.6), col("iron"))
+        slab(me, [(p[0], p[2]) for p in corners], FLUME_FLOOR, 4.0, col("concrete"))
+    # Drum mid LOD kept open to the sky (no overhead steel roof trusses or perimeter posts).
 
     fe = far["enamel"]
     frustum(fe, tc, 9.0, 7.0, -1.0, 80.0, 12, col("concrete"), caps=(False, False))
@@ -1093,7 +1064,6 @@ def build_penstock_tower():
         spans = [(a, b)] if k != 1 else [(a, (a[0], opening[0])), ((b[0], opening[1]), b)]
         for start, end in spans:
             beam(fe, L(start[0], 2.0, start[1]), L(end[0], 2.0, end[1]), 1.5, 4.0, col("concrete_lt"))
-        beam(far["steel"], L(a[0], 17.8, a[1]), L(b[0], 17.8, b[1]), 0.9, 1.6, col("iron"))
 
     s1, s2 = sky.Surf("landmark_penstock_tower_detail1"), sky.Surf("landmark_penstock_tower_detail2")
     for k in range(6):
@@ -1111,10 +1081,7 @@ def build_penstock_tower():
         p0 = (tc[0] + flume_tower_r(80.5) * math.sin(a), 80.5, tc[1] + flume_tower_r(80.5) * math.cos(a))
         p1 = (tc[0] + 11.6 * math.sin(a), 83.3, tc[1] + 11.6 * math.cos(a))
         beam(s1, p0, p1, 0.3, 0.3, col("iron"), caps=False)
-    for dx in (-30.0, -18.0, -6.0, 6.0, 18.0, 30.0):
-        for dz in (-43.0, 43.0):
-            p = L(cx + dx, 16.6, cz + dz * 0.97)
-            box(s1, (p[0] - 0.7, 14.4, p[2] - 0.7), (p[0] + 0.7, 18.8, p[2] + 0.7), col("iron_hi"))
+    # Overhead drum roof truss caps omitted so the drum stays open to the sky.
     for k in range(30):
         y = 2.0 + 2.7 * k
         a = TAU * rnd(k, 3)

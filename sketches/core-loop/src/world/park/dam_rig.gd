@@ -16,6 +16,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const QUIET := 0.5
+const CHANNEL_QUIET := 0.8
 const STAGGER := 0.32
 
 const SPAN := "res://assets/models/park/flume_span.glb"
@@ -171,6 +172,30 @@ func _open_river(delta: float) -> void:
 	var previous := _elapsed
 	_elapsed += delta
 	var sound = props.Anchor.WorldSound.audio
+	if _channel_mode:
+		# Wait 0.8 s (0.3 s bell blow-off + 0.5 s silence) with channel dry before opening and surging.
+		if _elapsed < CHANNEL_QUIET:
+			return
+		for k in leaves.size():
+			var fraction := smoothstep(CHANNEL_QUIET, CHANNEL_QUIET + OPEN_SECONDS, _elapsed)
+			var turn := Basis(Vector3.UP, (1.0 if k == 0 else -1.0) * OPEN_CHANNEL_RAD * lerpf(_start, 1.0, fraction))
+			leaves[k].transform = rests[k] * Transform3D(turn, Vector3.ZERO)
+		if previous < CHANNEL_QUIET:
+			openness = 1.0
+			if is_instance_valid(sound):
+				sound.play_at("ride_sheet", _water.global_position if is_instance_valid(_water) else leaves[0].global_position, 5.0, 1.0, "SFX", "sluice_gush_roar")
+			for falls in _races:
+				falls.visible = true
+		if _swell != null:
+			_swell.volume_db = lerpf(-55.0, 0.0, smoothstep(CHANNEL_QUIET, CHANNEL_QUIET + 0.7, _elapsed))
+			if _elapsed >= CHANNEL_QUIET + 0.7:
+				_restore_music()
+		if is_instance_valid(_water):
+			_water.visible = true
+			_surface.set_shader_parameter("front", (_elapsed - CHANNEL_QUIET) * 97.0)
+		if _elapsed > CHANNEL_QUIET + 4.0:
+			set_physics_process(false)
+		return
 	for k in leaves.size():
 		var start := QUIET + STAGGER * k
 		if previous < start and _elapsed >= start and is_instance_valid(sound):

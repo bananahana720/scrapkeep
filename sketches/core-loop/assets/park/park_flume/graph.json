@@ -1,27 +1,46 @@
 {
-  "bake_sha256": "4532db643502dfe55cc7e685460516c547bb48e81d75700f07296eaf16a87f67",
+  "bake_sha256": "3b41b6df891bc8097639e9f7b006bb2879b7f0d69e65f8f62f6511ca394234c3",
   "beacon_ok": true,
-  "breaches": [],
-  "bytes": 988363,
-  "edges": 299961,
+  "breaches": [
+    {
+      "action": "log",
+      "detail": "no clear ray from the door to a line node within 240 m",
+      "pocket": "trestle_cache",
+      "rule": "sight"
+    },
+    {
+      "action": "move",
+      "detail": "198 m from bench_bounty, want at least 200",
+      "pocket": "trestle_cache",
+      "rule": "door_to_door"
+    },
+    {
+      "action": "move",
+      "detail": "198 m from trestle_cache, want at least 200",
+      "pocket": "bench_bounty",
+      "rule": "door_to_door"
+    }
+  ],
+  "bytes": 985749,
+  "edges": 300197,
   "first_failed": "",
   "flags": {
     "deck": 327,
     "door_ok": 39919,
     "line": 387,
     "open": 40630,
-    "sight_ok": 8746,
+    "sight_ok": 8761,
     "under": 0
   },
-  "full_visit_m": 2005,
-  "full_visit_ratio": "1.402",
-  "graph_sha256": "867ad54972a060650c92d87cfcf0bd6194d66ab528b2e52fa493769e66f9ae25",
+  "full_visit_m": 2033,
+  "full_visit_ratio": "1.422",
+  "graph_sha256": "39c0ccc379473b8451e7a56719c7c973b77a57a6569ca56b94b7600e148d3620",
   "line_errors": [],
   "line_path_nodes": 134,
   "longest_est_m": 5567,
   "map": "park_flume",
   "nodes": 40728,
-  "park_sha256": "d6f04492ebbc764a9b804c7dd5229ee2d014eeb886f6f8309cdcde3325bd7456",
+  "park_sha256": "46163f2df0b940f59b60b750df63030d7092b6e367f2de22db7ee476d78e27f4",
   "pockets": [
     {
       "clear_ring": [],
@@ -52,29 +71,28 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 740,
-      "d_spawn": 784,
-      "detour_m": 202,
+      "d_landmark": 731,
+      "d_spawn": 822,
+      "detour_m": 227,
       "door_at": [
-        32,
-        -184
+        64,
+        -168
       ],
-      "door_m": 202,
+      "door_m": 227,
       "flags": [
         "open",
-        "door_ok",
-        "sight_ok"
+        "door_ok"
       ],
       "id": "trestle_cache",
       "kind": "cracked_cache",
-      "nearest_door": 209,
+      "nearest_door": 198,
       "nearest_door_id": "bench_bounty",
       "pay_named": "",
       "pay_rarities": [
         "rare"
       ],
       "role": "reward",
-      "sight_ok": true,
+      "sight_ok": false,
       "site": "canal_country_low"
     },
     {
@@ -149,7 +167,7 @@
       ],
       "id": "bench_bounty",
       "kind": "hauler_bounty",
-      "nearest_door": 209,
+      "nearest_door": 198,
       "nearest_door_id": "trestle_cache",
       "pay_named": "",
       "pay_rarities": [
@@ -221,7 +239,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.402
+      "value": 1.422
     }
   ],
   "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
@@ -247,22 +265,6 @@
         "cost": 1034.5,
         "d_landmark": 387.2,
         "name": "siphon_ride_pier_1",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 969.4,
-        "d_landmark": 462.1,
-        "name": "siphon_turn_bank",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 945.3,
-        "d_landmark": 476.3,
-        "name": "siphon_turn_coping",
         "on_route": false,
         "rank": 0,
         "viable": false
@@ -476,11 +478,11 @@
         "viable": true
       }
     ],
-    "count": 136,
+    "count": 134,
     "crossings": {
-      "drop": 63,
+      "drop": 62,
       "ride": 51,
-      "walk": 244
+      "walk": 239
     },
     "hidden": [
       {
