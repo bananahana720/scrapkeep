@@ -9,7 +9,7 @@ const HEAVY_KIND := "plated_brute"
 
 # Heat on the shell (src/combat/redline.gd, docs/design/loops.md Spec 1). The rule on its own
 # (fill, hold, drain, skim, spend, cook-off, the three modes), then the wiring in a real Game:
-# the flag can be switched off, a hot shell scales a hit at the run's one damage choke point, a
+# the flag can be switched off, a hit costs the same however hot the shell is, a
 # blast strikes inside its radius and not outside it, and a cook-off takes its share of the hull.
 # Evidence limit: the rule and its numbers, not a played run; whether it makes a player stay hot
 # is the kill line's question (loops.md "The prototype").
@@ -38,7 +38,7 @@ func _rules() -> void:
 	var r := Redline.new()
 	r.tick(1.0, SpeedTier.BLAZING)
 	r.skim(SpeedTier.BLAZING)
-	_check("off", r.value == 0.0 and r.blazing_s == 0.0 and r.skims == 0 and r.taken_scale() == 1.0,
+	_check("off", r.value == 0.0 and r.blazing_s == 0.0 and r.skims == 0,
 		"off: value %.1f, blazing %.1f s, skims %d" % [r.value, r.blazing_s, r.skims])
 	r.set_mode(Redline.WATCH)
 	r.tick(1.0, SpeedTier.BLAZING)
@@ -58,9 +58,8 @@ func _rules() -> void:
 	_check("no skim for the stall", not stall and r.skims == 0, "a skim at walk counted %s" % stall)
 	r.skim(SpeedTier.CRUISE)
 	r.skim(SpeedTier.CRUISE)
-	_check("skims fill and heat", is_equal_approx(r.value, 2.0 + 2.0 * Redline.FILL_SKIM) and r.hot()
-			and r.taken_scale() == Redline.HOT_DAMAGE_TAKEN,
-		"two skims: %.1f, hot %s, taken x%.2f" % [r.value, r.hot(), r.taken_scale()])
+	_check("skims fill and heat", is_equal_approx(r.value, 2.0 + 2.0 * Redline.FILL_SKIM) and r.hot(),
+		"two skims: %.1f, hot %s" % [r.value, r.hot()])
 	_check("no spend below redline", r.spend("ram", Vector3.ZERO, 40.0) == 0.0, "a ram at %.1f spent nothing" % r.value)
 	var redlined := [0]
 	r.redlined.connect(func(): redlined[0] += 1)
@@ -180,15 +179,13 @@ func _run() -> void:
 
 	_player.set_physics_process(false)
 	_game.ctx.events.player_hit.connect(func(amount: float, source: String): _hits.append([amount, source]))
-	red.value = 0.0
 	_hits.clear()
-	_game.ctx.run.damage(10.0, "test")
-	red.value = Redline.HOT_AT
-	_game.ctx.run.damage(10.0, "test")
-	_check("a hot shell takes harder hits", _hits.size() == 2 and is_equal_approx(float(_hits[0][0]), 10.0)
-			and is_equal_approx(float(_hits[1][0]), 10.0 * Redline.HOT_DAMAGE_TAKEN) and red.hits_hot == 1,
-		"cool hit %s, hot hit %s, hits while hot %d" % [str(_hits[0]) if _hits.size() > 0 else "-",
-			str(_hits[1]) if _hits.size() > 1 else "-", red.hits_hot])
+	for heat: float in [0.0, 49.0, 70.0, 100.0]:
+		red.value = heat
+		_game.ctx.run.damage(10.0, "test")
+	var costs: Array = _hits.map(func(h: Array): return float(h[0]))
+	_check("a hit costs the same at any heat", costs.size() == 4 and costs.all(func(c: float): return is_equal_approx(c, 10.0)),
+		"10 damage at heat 0, 49, 70 and 100 cost %s" % str(costs))
 
 	# The redline buzz runs for COOK_OFF_S, and stops when redline ends without a blast (a stage
 	# change or a death clears the shell).

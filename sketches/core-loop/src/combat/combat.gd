@@ -5813,9 +5813,6 @@ func _wire_redline() -> void:
 	var redline = ctx.player.get("redline") if ctx.player != null else null
 	if redline == null:
 		return
-	ctx.run.taken_hook = func(_source: String) -> float:
-		redline.note_hit()
-		return redline.taken_scale()
 	redline.skimmed.connect(_on_redline_skimmed)
 	redline.detonated.connect(_on_redline_detonated)
 	redline.cooked_off.connect(func(_at: Vector3, _force: float):

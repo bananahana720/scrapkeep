@@ -12,12 +12,12 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const RunState := preload("res://src/core/run_state.gd")
 
 # World 1's overtime, heat and danger cues: each overtime row has a sound of its own, heat's rise,
-# cooling and hot hit each sound once per crossing, and every sound that warns of a hit sits in the
+# and cooling each sound once per crossing, and every sound that warns of a hit sits in the
 # one danger registry (SfxBank.DANGER_SOUNDS). Cue decisions are read from audio.cue_log, so this
 # is the director's choice, not a listen.
 
 const OVERTIME_ROWS := ["overtime_offered", "overtime_rung", "overtime_paid"]
-const NEW_SOUNDS := ["overtime_offer", "overtime_ring", "overtime_pay", "heat_rise", "heat_cool", "heat_hot_hit"]
+const NEW_SOUNDS := ["overtime_offer", "overtime_ring", "overtime_pay", "heat_rise", "heat_cool"]
 # Pressure and charge cues that warn of a hit and are played outside windup_rows.gd.
 const OTHER_WARNINGS := ["flank_call", "boil_rumble"]
 
@@ -148,13 +148,10 @@ func _heat(t) -> void:
 	t.eq("heat_rise sounds once for the crossing", rises, 1)
 	t.check("the shell is hot after the climb", redline.hot(), str(redline.value))
 	t.eq("a frame above the hot line adds nothing", _played(audio, func(): redline._set_value(redline.value + 1.0)), [])
-	# A hit while hot.
-	t.eq("a hit while hot plays heat_hot_hit", _played(audio, func(): redline.note_hit()), ["heat_hot_hit"])
-	t.eq("the next frame with no new hit is silent", _played(audio, func(): pass), [])
+	t.eq("the next frame is silent", _played(audio, func(): pass), [])
 	# Cooling back under the line.
 	t.eq("falling under the hot line plays heat_cool", _played(audio, func(): redline._set_value(Redline.HOT_AT - 1.0)), ["heat_cool"])
 	t.eq("staying cool is silent", _played(audio, func(): redline._set_value(Redline.HOT_AT - 6.0)), [])
-	t.eq("a hit while cool plays nothing", _played(audio, func(): redline.note_hit()), [])
 	# A blast empties a redline shell: it has its own crack, so no cooling sound.
 	_played(audio, func(): redline._set_value(Redline.MAX))
 	var blasts: int = redline.detonations
