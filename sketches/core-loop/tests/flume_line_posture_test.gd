@@ -72,6 +72,7 @@ func _run() -> void:
 		await _enter()
 		await _bank(pilot.id)
 	game.free()
+	await _frames(4)
 	quit(t.verdict())
 
 
