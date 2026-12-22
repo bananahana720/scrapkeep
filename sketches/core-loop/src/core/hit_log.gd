@@ -32,6 +32,7 @@ func _write(amount: float, source: String, died: bool) -> void:
 		"time": snappedf(run.run_time, 0.01),
 		"place": "stage%d%s" % [run.stage, "-boss" if _arena else ""],
 		"source": source,
+		"attempt": run.retries + 1,
 		"share": snappedf(amount / run.max_hp, 0.001),
 		"health": snappedf(run.hp / run.max_hp, 0.001),
 		"armour": snappedf(run.mass / run.scrap_per_hp / run.max_hp, 0.001),

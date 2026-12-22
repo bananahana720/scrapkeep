@@ -3,6 +3,7 @@ extends SceneTree
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const HotFloor := preload("res://src/combat/hot_floor.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -49,7 +50,9 @@ func _run() -> void:
 	_game.run.set_max_hp(99999.0)
 	for mult in [1.0, 2.0]:
 		ChallengeDials.set_overrides({"warden.pulse_damage_mult": mult, "warden.slag_damage_mult": mult})
-		_check(mult)
+		_check(mult, mult)
+	ChallengeDials.set_overrides({"warden.slag_damage_by_stage": [3, 1, 1, 1, 1, 1]})
+	_check(1.0, 3.0)
 	ChallengeDials.set_overrides({"warden.pulse_cycle_mult": 0.5})
 	_t.near("pulse_cycle_mult 0.5 halves the cycle", Warden.pulse_cycle(), Warden.PULSE_CYCLE * 0.5)
 	ChallengeDials.set_overrides({"warden.pulse_cycle_mult": 0.01})
@@ -65,7 +68,7 @@ func _place_ball(at: Vector3) -> void:
 	_game.player.state.grounded = true
 
 
-func _check(mult: float) -> void:
+func _check(mult: float, slag: float) -> void:
 	var fleet := preload("res://src/combat/fleet.gd").new()
 	var ctx := CtxDouble.new()
 	ctx.events = _game.events
@@ -86,8 +89,7 @@ func _check(mult: float) -> void:
 		warden._step_pulse(DT, true)
 		guard += 1
 	_t.check("x%.0f: the pulse landed on the core ring as one marked blow x mult" % mult, not _hits.is_empty() and is_equal_approx(float(_hits[0]), DamageRule.marked(mult)), str(_hits))
-	# Slag: a filled lane burns a ball inside it. Combat's door sizes the hit and takes slag_damage_mult
-	# (challenge_dials_stage_test drives it).
+	# Slag: a filled lane burns a ball that stays in it, as one marked blow x slag_damage_mult.
 	var lane: Dictionary = warden.slag_lanes[0] if warden.slag_lanes.size() == 1 else {}
 	var node = lane.get("node")
 	if node != null:
@@ -95,10 +97,10 @@ func _check(mult: float) -> void:
 		_place_ball(Vector3(inside.x, node.ground_under(node.terrain, inside) + 1.0, inside.z))
 		_hits.clear()
 		var t := 0.0
-		while t < Warden.SLAG_WARN + 1.5 and _hits.is_empty() and not warden.slag_lanes.is_empty():
+		while t < Warden.SLAG_WARN + HotFloor.FIRST_S + 1.0 and _hits.is_empty() and not warden.slag_lanes.is_empty():
 			warden._step_slag(DT)
 			t += DT
-		_t.check("x%.0f: the filled lane burns the ball" % mult, not _hits.is_empty() and is_equal_approx(float(_hits[0]), Warden.SLAG_DAMAGE), str(_hits))
+		_t.check("x%.0f: the filled lane burns the ball" % slag, not _hits.is_empty() and is_equal_approx(float(_hits[0]), DamageRule.marked(slag)), str(_hits))
 	else:
 		_t.check("x%.0f: a slag lane was laid" % mult, false)
 	warden.free()

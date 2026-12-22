@@ -14,6 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
+import { createInterface } from "node:readline";
 import path from "node:path";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
@@ -205,7 +206,7 @@ export function takeBatchPacked(queue, canBatch, maxTests = BATCH_MAX_TESTS, max
   return batch;
 }
 
-export function splitBatch(output, tests) {
+export function splitBatch(output, tests, elapsedMs = 0) {
   const done = [];
   const outsideLines = [];
   let open = null;
@@ -225,12 +226,21 @@ export function splitBatch(output, tests) {
       outsideLines.push(line);
     }
   }
+  return finishBatch(tests, done, open, lines.join("\n"), outsideLines.join("\n"), elapsedMs);
+}
+
+export function finishBatch(tests, done, open, output, outside, elapsedMs) {
+  if (open && scriptErrorCount(output)) {
+    const ms = Math.max(0, elapsedMs - done.reduce((sum, row) => sum + row.ms, 0));
+    done.push({ test: open, exit: 1, ms, output });
+    open = null;
+  }
   const ended = new Set(done.map((row) => row.test));
   return {
     done,
     cut: open,
     rest: tests.filter((test) => !ended.has(test) && test !== open),
-    outside: outsideLines.join("\n"),
+    outside,
   };
 }
 
@@ -1030,11 +1040,26 @@ export async function importWithRetry(name, base, run = runImport, log = console
   return { ok: false, results: tries, tries };
 }
 
+// quirk: A GDScript exception can unwind the only coroutine that would quit the tree.
+export function stopOnScriptError(child) {
+  let failed = false;
+  for (const input of [child.stdout, child.stderr]) {
+    createInterface({ input }).on("line", (line) => {
+      if (!failed && /^SCRIPT ERROR:/.test(line)) {
+        failed = true;
+        child.kill("SIGKILL");
+      }
+    });
+  }
+  return () => failed;
+}
+
 function runAsync(job) {
   return new Promise((resolve) => {
     const started = Date.now();
     const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"));
     const child = spawn(binary, job.args, { env: { ...process.env, ...userDataEnv(dataHome) } });
+    const scriptFailed = stopOnScriptError(child);
     let output = "";
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
@@ -1042,7 +1067,7 @@ function runAsync(job) {
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       rmSync(dataHome, { recursive: true, force: true });
-      resolve(report(job, code, output, Date.now() - started, signal));
+      resolve(report(job, scriptFailed() ? 1 : code, output, Date.now() - started, signal));
     });
   });
 }
@@ -1062,6 +1087,7 @@ async function runBatchJobs(batchJobs) {
   const rels = batchJobs.map((job) => job.rel);
   const timeoutMs = batchJobs.reduce((sum, job) => sum + (job.timeoutMs || TIMEOUT_MS), 0);
   const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"));
+  const started = Date.now();
   const result = await new Promise((resolve) => {
     const child = spawn(
       binary,
@@ -1074,6 +1100,7 @@ async function runBatchJobs(batchJobs) {
         },
       },
     );
+    const scriptFailed = stopOnScriptError(child);
     let output = "";
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
@@ -1081,16 +1108,16 @@ async function runBatchJobs(batchJobs) {
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       rmSync(dataHome, { recursive: true, force: true });
-      resolve({ code, signal, output });
+      resolve({ code, signal, output, scriptFailed: scriptFailed() });
     });
   });
-  const { done, cut, rest, outside } = splitBatch(result.output, rels);
+  const { done, cut, rest, outside } = splitBatch(result.output, rels, Date.now() - started);
   const outsideLeak = batchHasOutsideError(outside);
   const unexpectedExit =
     result.signal !== null ||
     result.code === null ||
     (result.code !== 0 && done.every((row) => row.exit === 0));
-  if (outsideLeak || unexpectedExit) {
+  if (outsideLeak || (unexpectedExit && !result.scriptFailed)) {
     const soloResults = [];
     for (const job of batchJobs) soloResults.push(await runAsync(job));
     return soloResults;
@@ -1102,7 +1129,8 @@ async function runBatchJobs(batchJobs) {
     const job = byRel.get(row.test);
     if (!job) continue;
     const verdict = judge({ test: job.test, status: row.exit, output: row.output });
-    if (verdict.ok) out.push(report(job, row.exit, row.output, row.ms, null));
+    if (verdict.ok || scriptErrorCount(row.output))
+      out.push(report(job, row.exit, row.output, row.ms, null));
     else reruns.push(job);
   }
   for (const rel of [...(cut ? [cut] : []), ...rest]) {

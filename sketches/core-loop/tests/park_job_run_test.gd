@@ -78,6 +78,7 @@ func _intercept(game, hz: int) -> void:
 	var locks = game.world.locks
 	t.check(tag + "the route is offered beside the Warden", game.flow.objective_text().contains("bounty hauler") and locks.yard_ahead())
 	var before := jobs.size()
+	var pay: int = site.rule.pay.cogs
 	var speed := Vector3(33.0, 0.0, -19.0)
 	game.player.set_velocity_now(speed)
 	var yaw: float = game.camera.yaw
@@ -88,6 +89,13 @@ func _intercept(game, hz: int) -> void:
 	t.check(tag + "the crew stands down", not locks.yard_ahead() and not game.flow.objective_text().contains("bounty hauler"))
 	t.eq(tag + "no change to ball or aim", [game.player.state.velocity, game.camera.yaw], [speed, yaw])
 	t.check(tag + "the same Warden still holds the gate", is_instance_valid(warden) and game.flow.warden == warden and game.flow.sealed and gates.is_empty() and kills.count("warden") == 0)
+	# The first crate keeps the bonus even though completing the job removed its marker.
+	if t.check(tag + "the hauler drops its crate", is_instance_valid(site.pickup)):
+		var cogs: int = game.run.cogs
+		game.player.reset_to(site.pickup.global_position)
+		for frame in 3:
+			await physics_frame
+		t.eq(tag + "the first crate pays double cogs once", game.run.cogs - cogs, 2 * pay)
 
 
 func _front(game, hz: int) -> void:

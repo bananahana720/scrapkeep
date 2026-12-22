@@ -69,8 +69,9 @@ static func _reset() -> void:
 
 static func now() -> float:
 	var frame := Engine.get_physics_frames()
-	if _seen_frame >= 0:
-		_clock += float(frame - _seen_frame) * Engine.time_scale
+	if _seen_frame >= 0 and frame != _seen_frame:
+		# Physics frames continue while the scene tree is paused.
+		_clock += Engine.time_scale
 	_seen_frame = frame
 	return _clock
 
@@ -227,6 +228,11 @@ static func loose(unit: Object, slot := MAIN) -> void:
 
 static func landed() -> void:
 	_last_hit = now()
+
+
+# Whether the last hit is far enough back for another to land.
+static func open() -> bool:
+	return now() - _last_hit >= ticks(row().gap - LATE_S)
 
 
 static func pending() -> int:

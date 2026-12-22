@@ -254,8 +254,8 @@ export function lintL5(text, tests, file = "sketches/core-loop/tests/QUARANTINE.
 
 export const LIGHT_OWNERS = {
   "src/presentation/graphics_preset.gd": {
-    sites: 1,
-    owner: "sibling of the world sun, session-lived",
+    sites: 2,
+    owner: "SkyFill beside the world sun and GroundBounce under it, both session-lived",
   },
   "src/presentation/world_look.gd": {
     sites: 3,
@@ -1992,6 +1992,10 @@ export const CONTACT_OWNERS = {
     sites: 3,
     why: "contacts sorted deterministically via Contact.meets_first",
   },
+  "src/movement/solid_watch.gd": {
+    sites: 1,
+    why: "maximum point speed across all contacts with a lexical diagnostic tie-break",
+  },
 };
 
 const contactQuery =
@@ -2258,6 +2262,101 @@ export function lintL30(file, rel, text) {
     );
 }
 
+const velocitySites = new Map(
+  Object.entries({
+    "src/boss/boss.gd:_shove_ball": ["Existing boss shove after crowd-control immunity"],
+    "src/combat/combat.gd:_on_cannon_dashed": ["Piton intentionally stakes the player's dash"],
+    "src/combat/combat.gd:_fire_sonic_snap_sling": ["Player-triggered sonic sling release"],
+    "src/combat/consumables_runtime.gd:_step_nitro_siphon": [
+      "Nitro consumable raises the speed floor",
+    ],
+    "src/combat/deflector.gd:_on_jumped": ["Player jumps off a deflector"],
+    "src/combat/gap_net.gd:_live": ["Existing net reflection"],
+    "src/combat/gap_net.gd:_grant_electric_aura": ["Electric net tear grants a forward kick"],
+    "src/combat/kest_kit.gd:_fly": ["Player steers Kest's flight"],
+    "src/combat/kest_kit.gd:_land": ["Kest releases banked speed"],
+    "src/combat/kite_drone.gd:_step_slipstream": ["Drone slipstream boosts the flight line"],
+    "src/combat/pit_jaw.gd:_fire_bench_skip_cannon": ["Bench cannon launch"],
+    "src/combat/ramp_flipper.gd:_turbo_launch": ["Ramp launch"],
+    "src/combat/rivet_kit.gd:on_world": ["Rivet takes a rail from the world"],
+    "src/combat/rivet_kit.gd:_start_rail_ride": ["Rivet boards a rail"],
+    "src/combat/rivet_kit.gd:_step_rail_grind": ["Rail grind follows its tangent"],
+    "src/combat/rivet_kit.gd:_end_rail_ride": ["Rivet exits a rail"],
+    "src/combat/rivet_kit.gd:_step_haul": ["Haul follows the grapple ride"],
+    "src/combat/rivet_kit.gd:_end_haul": ["Haul releases the grapple"],
+    "src/combat/swatter.gd:_springboard_vault": ["Swatter springboard launch"],
+    "src/combat/tarn_claw.gd:trigger_beat3_lunge": ["Player starts Tarn's lunge"],
+    "src/combat/tarn_claw.gd:_step_beat3_lunge": ["Lunge follows the player's aim"],
+    "src/combat/ultimate.gd:_plant": ["Player plants the ultimate"],
+    "src/combat/ultimate.gd:_begin_flight": ["Ultimate takes off"],
+    "src/combat/ultimate.gd:_fly": ["Ultimate steers in flight"],
+    "src/combat/ultimate.gd:_land": ["Ultimate releases into a roll"],
+    "src/combat/warden_reactor.gd:_ride": ["Reactor updraft ride"],
+    "src/dev/dev_fight.gd:_cmd_vel": ["Developer velocity command"],
+    "src/dev/dev_fight.gd:_cmd_speed": ["Developer speed command"],
+    "src/experimental/live_world_actors.gd:_hull_hazard": ["Existing experimental hull hit"],
+    "src/game.gd:_fire_gate": ["Gate launches the next stage"],
+    "src/movement/player_ball.gd:set_velocity_now": ["Player API forwards to Jolt"],
+    "src/movement/player_ball.gd:_bank_release": ["Player releases stored speed"],
+    "src/movement/player_ball.gd:apply_spire_vault": ["Player vaults a spire"],
+    "src/movement/player_ball.gd:_pole_exit": ["Pole swing exit", "Pole launch exit"],
+    "src/movement/player_ball.gd:_fling": ["Player releases the grapple"],
+    "src/movement/player_ball.gd:_on_enemy_touched": [
+      "Stomp rebounds from contact",
+      "Bowl restores pre-contact momentum",
+    ],
+    "src/movement/player_ball.gd:_rebound": ["Heavy contact rebounds"],
+    "src/movement/player_ball.gd:_step_kest_wall_kick": ["Player wall kick"],
+    "src/presentation/reward_ceremony.gd:_hold": ["Ceremony restores the held roll"],
+    "src/world/contraptions.gd:_apply_surge": ["Existing contraption surge toss"],
+    "src/world/events/cave_ins.gd:_hit_ball": ["Existing cave-in lift on damage"],
+    "src/world/events/industrial.gd:_strike": ["Existing industrial impact lift"],
+    "src/world/events/natural.gd:_strike_ball": ["Existing natural impact lift"],
+    "src/world/sluice_valves.gd:_apply_wash": ["Existing valve wash toss"],
+    "src/world/victory_lap.gd:_vent": ["Victory vent launch"],
+    "src/world/world.gd:_on_stage_entered": ["Stage entry launch"],
+    "src/world/world.gd:_on_neutral_player_hit": ["Existing machinery hit"],
+    "src/world/world.gd:_physics_process": ["Launch rail follows its path"],
+    "src/world/world.gd:_on_reward_chosen": ["Reward gate starts a ride"],
+    "src/world/world.gd:_hold_ride": ["Ride follows its path", "Ride restores exit velocity"],
+    "src/world/world.gd:_contraption_fact": ["Contraption boards a ride"],
+  }),
+);
+
+export function lintL38(file, rel, text) {
+  if (!text.includes("set_velocity_now")) return [];
+  const findings = [];
+  const used = new Map();
+  let caller = "";
+  const lines = maskGdStringsAndComments(text).split("\n");
+  for (const [i, line] of lines.entries()) {
+    const declaration = line.match(/^\s*(?:static\s+)?func\s+(\w+)\s*\(/);
+    if (declaration) caller = declaration[1];
+    else if (/^\S/.test(line)) caller = "";
+    const key = rel + ":" + caller;
+    const body = line.slice(declaration?.[0].length ?? 0);
+    for (const match of body.matchAll(/\bset_velocity_now\s*\(/g)) {
+      const index = used.get(key) ?? 0;
+      used.set(key, index + 1);
+      if (!velocitySites.get(key)?.[index])
+        findings.push(
+          finding(
+            "L38",
+            file,
+            i + 1,
+            "Unexpected " +
+              match[0].trimEnd() +
+              ") in " +
+              key +
+              ". Use add_external_accel for forces or DamageRule.shove for hits.",
+            { unconditional: true },
+          ),
+        );
+    }
+  }
+  return findings;
+}
+
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
 
@@ -2379,6 +2478,7 @@ export function lintSketch(sketch) {
     findings.push(...lintL27(file.path, rel, file.text));
     findings.push(...lintL29(file.path, rel, file.text));
     findings.push(...lintL30(file.path, rel, file.text));
+    findings.push(...lintL38(file.path, rel, file.text));
   }
   if (sketch === "core-loop") {
     for (const file of sources(path.join(directory, "assets"), new Set([".import"])))

@@ -93,13 +93,13 @@ const GOLDEN_HASHES := {
 	"event_kinds.ACTIVITY_ROWS": "24c6ab907f0ebebb0591f5ab134f7dac72002f2617c8dc541de7facf7cc89768",
 	"event_kinds.LOOT_ROWS": "d4c8f52197ece082a337887a4d5358e6b611be8856bd10b61d534e43b53c76b3",
 	"event_kinds.UI_ROWS": "b74acb43d11edb7aceb1a4ed67e538be4ed51533f17e5fc2db1d3a44f882c609",
-	"event_kinds.WORLD_ROWS": "d283641eff93d14a26e16451de507bde715992afdc9ff8fea287eb6768d39b18",
+	"event_kinds.WORLD_ROWS": "ad48bfbd20f79b6caa3f5e68b5fb258c6d886e8befc5303cb90eaf1fbccd1b8b",
 	"event_kinds.THREAT_ROWS": "416e903fae944310bd492312f6fb7630c62b3f16f9f05f2789d7206019d431ad",
 	"event_kinds.ATTACK_ROWS": "a038dd726cd7a6352c5386c342036c7c8977aab25b5086adce81d85a86bd9b99",
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
 	"event_kinds.REACTIONS": "d69f61edda9075f25e0724226f87be0d35cb9688f1d840b76da4003371b92189",
 	"event_kinds.CODEX_CATEGORIES": "4a61092895a1a12b1981249a32217abfacddc1bdec293c03948ca9f245700016",
-	"objectives.ROWS": "9d1d97fad96f69a2513b1a529dcf0473864adababdd5539b139629ad7cde1ca8",
+	"objectives.ROWS": "8c01b2b47b69d38cdc9b5e15f6b8ad26863452fc83ffe978e3b12a7c3918662e",
 	"lore_rows.ROWS": "04000143dc4b011ace3b301f8c998e8d379cb3bf3f7b83ed005c85550c899637",
 	"music_rows.ROWS": "c4fed9fb2ee5b44c992e89878321dcd019a0e19b870d90c79d505ae017b946e2",
 	"windup_rows.ROWS": "5869d6d2acd2f9ce4d16a348006614d9f2366d4ed23a2d154d69621305464aba",
@@ -112,11 +112,11 @@ const GOLDEN_HASHES := {
 	"parts.rows": "ac6173aab242389180dd8c6bf6f6ae5278c8772ce56e83472ea79e8d8520d934",
 	"item_gen.RARITY": "2d1781de2528d605c781d9dbb96366c3fec9b75ec0944e75e35997bd31f6ebab",
 	"worlds.ROWS": "0b98f965ab2a8087648eeff77741a9421b93508c43aeddecef06f01bc4b0a843",
-	"worlds.BOSSES": "39b875ff3ab9ad6ed9dbae852199e42ae0805ee01421dcc184442507e082cb20",
-	"alpha_defs.DEFS": "677227a13c8223e649d6e234c3d8124ebb54c8a6eedfe981b0616ec0824331b4",
-	"park_defs.DEFS": "ed3c77637ede9d986dcf3b89847ce41b3b562e8056959377a7f31a3452a3fb31",
-	"slice_defs.DEFS": "07f1063c887db1ebb5dd62af276e99458cb6ca7ba2d4dffdcf563c2cc2fe491a",
-	"roster.ROWS": "2f1604ee0b9b942e57dd41a18c55f4b06e0e0b427ab6b6d333b4a1a4c4db6572",
+	"worlds.BOSSES": "d2c35a824f393019827a98fe4f135fdbb6a959df78ab63e0c3182da3fbee80c0",
+	"alpha_defs.DEFS": "0f9a4e4adee4be4f7e542eb80a227cce4fca5f47a572c554262686f85895e92c",
+	"park_defs.DEFS": "623dee6badcfd4a9fcc5850c8cefbd1ecf2ebb69a9b8ce64a9f2021239b237b8",
+	"slice_defs.DEFS": "b989f790856077878ed3920909c48714f921fd9c5faab0331e2aa998c9977c35",
+	"roster.ROWS": "26ab12ed9bdfa9f9140b33b52926ca26b47786f1f86ebeb9ff3282dddd29c320",
 	"pockets.ROWS": "0b0ec94881fb4120daeb6f187a43702d607db57fa26f8fc0602fa26af2da4158",
 }
 
@@ -608,7 +608,7 @@ static func _objective_ids() -> Array:
 	var ids := []
 	for state in ["stage", "beacon", "gates", "launch", "boss"]:
 		for fight in ["plating", "posture"]:
-			for mask in 256:
+			for mask in 128:
 				for lesson in ["plate", "caps", "magnet", "unknown"]:
 					for extra in [{}, {"mount": "dam_face"}, {"mount": "flume"},
 							{"job": "mind_dodge"}, {"job": "mind_strike"}, {"job": "mind_run_up"}, {"job": "mind_over"}, {"job": "mind_side"}, {"job": "mind_weight"}, {"job": "mind_behind"},
@@ -616,7 +616,7 @@ static func _objective_ids() -> Array:
 						var reading := {"state": state, "fight": fight, "sealed": bool(mask & 1),
 							"engaged": bool(mask & 2), "staggered": bool(mask & 4), "struggling": bool(mask & 8),
 							"distance": 5.0 if mask & 16 else 90.0, "card": bool(mask & 32), "lesson": lesson, "site_at_hand": bool(mask & 32),
-							"yard_locked": bool(mask & 64), "clamp_shut": bool(mask & 128)}
+							"yard_locked": bool(mask & 64)}
 						reading.merge(extra, true)
 						var id := Objectives.choose(reading)
 						if id != "" and not ids.has(id):

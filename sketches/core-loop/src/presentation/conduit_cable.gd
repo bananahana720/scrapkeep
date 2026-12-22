@@ -13,7 +13,7 @@ const CASTING := Vector3(1.5, 1.1, 1.5)
 const SOCKET := Vector3(1.1, 0.8, 1.1)
 const CAST_BURY_M := 0.3
 const FAN_M := 2.6
-const BREAK_FROM_CLAMP_M := 14.0
+const BREAK_FROM_BEACON_M := 14.0
 const BREAK_M := 1.8
 const BEAD_SPACING_M := 5.0
 const BEAD_SPEED := 3.5
@@ -28,7 +28,7 @@ uniform float speed = 3.5;
 uniform float spacing = 5.0;
 uniform float glow = 2.6;
 void fragment() {
-	// UV.x: metres from the crew end, growing toward the clamp; UV.y: the way round the tube, 0.25 on top; a casting
+	// UV.x: metres from the crew end, growing toward the beacon; UV.y: the way round the tube, 0.25 on top; a casting
 	// carries UV.y below 0 and never beads. Vertex colours are sRGB (Palette's), so they are made linear here.
 	float phase = fract((UV.x - TIME * speed) / spacing);
 	float dot_along = 1.0 - smoothstep(0.16, 0.3, abs(phase - 0.5) * spacing);
@@ -134,28 +134,28 @@ func _build(gen: int = -1) -> void:
 
 static func route(row: Dictionary, beacon: Vector2, count: int, _ground: Callable) -> PackedVector2Array:
 	var out := PackedVector2Array()
-	out.append(clamp_socket(int(row["pip"]), count, beacon))
+	out.append(beacon_socket(int(row["pip"]), count, beacon))
 	for p in row.get("via", []):
 		out.append(Vector2(float(p[0]), float(p[1])))
 	return out
 
 
-static func clamp_socket(pip: int, count: int, beacon: Vector2) -> Vector2:
+static func beacon_socket(pip: int, count: int, beacon: Vector2) -> Vector2:
 	return beacon + Vector2((float(pip) - (count + 1) * 0.5) * FAN_M, 0.0)
 
 
 func refresh() -> void:
-	var lit := _pips_lit()
+	var flow = ctx.get("flow") if ctx != null else null
+	var dead: bool = flow != null and not flow.sealed
 	var terrain = ctx.get("terrain") if ctx != null else null
 	for c: Dictionary in _cables:
-		var dead: bool = int(c["pip"]) <= lit
 		if dead == bool(c["dead"]):
 			continue
 		c["dead"] = dead
 		var view: MeshInstance3D = c["view"]
 		if dead:
 			var ground := func(x: float, z: float) -> float: return float(terrain.height(x, z))
-			view.mesh = cable_mesh(c["points"], ground, BREAK_FROM_CLAMP_M)
+			view.mesh = cable_mesh(c["points"], ground, BREAK_FROM_BEACON_M)
 			view.material_override = _dead
 			var points: PackedVector2Array = c["points"]
 			var home := points[points.size() - 1]
@@ -165,12 +165,6 @@ func refresh() -> void:
 			var ground := func(x: float, z: float) -> float: return float(terrain.height(x, z))
 			view.mesh = cable_mesh(c["points"], ground, -1.0)
 			view.material_override = _live
-
-
-func _pips_lit() -> int:
-	var flow = ctx.get("flow") if ctx != null else null
-	var gate = flow.get("gate") if flow != null else null
-	return int(gate.pips_lit()) if gate != null and gate.has_method("pips_lit") else 0
 
 
 func _hold_still(still: bool) -> void:
@@ -320,9 +314,9 @@ static func _tube(st: SurfaceTool, path: PackedVector3Array, total: float, from_
 				st.add_vertex(v)
 
 
-static func _toward(line: PackedVector2Array, clamp_end: bool) -> Vector2:
-	var a := line[0] if clamp_end else line[line.size() - 1]
-	var b := line[mini(1, line.size() - 1)] if clamp_end else line[maxi(line.size() - 2, 0)]
+static func _toward(line: PackedVector2Array, beacon_end: bool) -> Vector2:
+	var a := line[0] if beacon_end else line[line.size() - 1]
+	var b := line[mini(1, line.size() - 1)] if beacon_end else line[maxi(line.size() - 2, 0)]
 	var d := b - a
 	return d.normalized() if d.length() > 0.01 else Vector2(0.0, 1.0)
 

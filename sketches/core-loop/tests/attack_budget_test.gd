@@ -1,4 +1,4 @@
-# smoke: solo timeout=360s fixed-fps=90 (20 seeded crowd encounters run twice, 6 s uncapped and 14 s capped, then 5 at the early cap; about 200 s wall, 179.3 s in a w23 gate chunk)
+# smoke: solo timeout=600s fixed-fps=90 (45 seeded encounters, up to 291 s alone on the shared runner)
 extends SceneTree
 
 # SQ2 attacker budget (W13-INTEGRATION-3.md SQ2). 20 seeded encounters at the park table's
@@ -108,14 +108,14 @@ func _run() -> void:
 		early_peaks.append(first.peak)
 	_test.eq("ticks over the early cap", early_over, 0)
 	_test.check("capped peak reaches the early cap", early_peaks.max() == early, "early peaks %s, cap %d" % [early_peaks, early])
-	# Hive defenders skip the whole budget (2026-10-17 cards "Swarm campers" and "All at hives"): with a
-	# live hive at the ball the crowd passes the late cap and distinct warnings may share a beat.
+	# Hive defenders take their turn like anyone: a live hive at the ball changes neither the cap
+	# nor the gap.
 	var hive := _hive()
 	var defended: Dictionary = await _encounter(0, crowd, true, LATE_HEFT, LATE_WORLD, SECONDS)
 	hive.queue_free()
 	await process_frame
-	_test.check("hive defenders pass the cap", defended.peak > late, "peak %d beside a live hive, late cap %d" % [defended.peak, late])
-	_test.check("hive defenders skip the gap", defended.min_gap < AttackBudget.MIN_GAP - 0.5 / BASE_TICKS,
+	_test.eq("hive defenders keep to the late cap", defended.over, 0)
+	_test.check("hive defenders keep the gap", defended.min_gap >= AttackBudget.MIN_GAP - 0.5 / BASE_TICKS,
 		"closest distinct warning starts %.2f s" % defended.min_gap)
 	print("uncapped peak: min %d, median %d, max %d of %d units; late cap %d; longest wait max %.2f s"
 		% [uncapped_peaks.min(), _median(uncapped_peaks), uncapped_peaks.max(), crowd, late, waits.max()])
@@ -195,7 +195,7 @@ func _boot() -> bool:
 
 
 # Stage 6's director at the park table's highest tier: top time tier, spike on, hard run tier.
-# A stand-in hive: what attack_budget.gd reads of a swarm-family Warden, at the ball.
+# A stand-in hive: a swarm-family Warden as the crowd would see one, at the ball.
 func _hive() -> Node3D:
 	var script := GDScript.new()
 	script.source_code = "extends Node3D\nvar kind := \"warden\"\nvar family := \"swarm\"\nfunc is_dead() -> bool:\n\treturn false\n"
@@ -203,7 +203,7 @@ func _hive() -> Node3D:
 	var hive: Node3D = script.new()
 	_game.ctx.root.add_child(hive)
 	hive.global_position = _ball_at
-	hive.add_to_group(AttackBudget.ANCHOR_GROUP)
+	hive.add_to_group("harpoon_anchor")
 	return hive
 
 
