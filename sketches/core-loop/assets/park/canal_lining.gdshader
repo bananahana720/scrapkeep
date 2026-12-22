@@ -63,6 +63,15 @@ bool canal_joint(float panel) {
 	return mod(k, 3.0) < 0.5 || world_grain(vec2(k, 91.0)) < 0.4;
 }
 
+// The bay that form panel `panel` belongs to, `along` metres into it: the bay's first panel, and how far
+// its joints are below and above.
+vec3 canal_bay(float panel, float along, float seed) {
+	float k = panel + seed;
+	float first = canal_joint(k) ? panel : (canal_joint(k - 1.0) ? panel - 1.0 : panel - 2.0);
+	float above_m = SLAB.y - along + (canal_joint(k + 1.0) ? 0.0 : (canal_joint(k + 2.0) ? SLAB.y : 2.0 * SLAB.y));
+	return vec3(first, along + (panel - first) * SLAB.y, above_m);
+}
+
 float floor_height(float z) {
 	float t = clamp((z + 472.0) / 8.0, 0.0, 87.999);
 	return mix(FLOOR_Y[int(t)], FLOOR_Y[int(t) + 1], fract(t));
@@ -75,6 +84,10 @@ void fragment() {
 	bool steep = n.y < 0.78;
 	bool side_wall = abs(n.x) > abs(n.z);
 	vec2 face = steep ? vec2(world.y, side_wall ? world.z : world.x) : vec2(world.x - canal_x + 0.5 * SLAB.x, world.z);
+	// Each lane of the floor was cast on its own, so its cross joints do not meet its neighbour's.
+	if (!steep) {
+		face.y += floor(world_grain(vec2(floor(face.x / SLAB.x), 3.0)) * 4.0) * 0.25 * SLAB.y;
+	}
 	// Scaled so the pour's own blocks (15 by 4) end on slab joints.
 	Pour s = world_concrete(vec3(face.x * 1.25, 0.0, face.y * 0.8), vec3(0.0, 1.0, 0.0));
 	float pixel = max(max(length(dFdx(world)), length(dFdy(world))), 0.002);
@@ -116,25 +129,26 @@ void fragment() {
 	// `cell` is one pour and `leaf` one form panel; on the floor a slab is both.
 	vec2 leaf = cell;
 	vec2 in_panel = from_joint;
+	float panel = floor(at.y);
+	float along = in_m.y;
+	float side_m = from_joint.x;
+	// Each wall bay was poured by itself, so its lift lines stand at their own height.
+	vec3 bay = canal_bay(panel, along, steep ? 0.0 : cell.x * 37.0);
 	if (steep) {
-		float panel = floor(at.y);
-		float along = in_m.y;
-		float first = canal_joint(panel) ? panel : (canal_joint(panel - 1.0) ? panel - 1.0 : panel - 2.0);
-		float low = along + (panel - first) * SLAB.y;
-		float high = SLAB.y - along + (canal_joint(panel + 1.0) ? 0.0 : (canal_joint(panel + 2.0) ? SLAB.y : 2.0 * SLAB.y));
-		// Each bay was poured by itself, so its lift lines stand at their own height.
-		float raised = face.x + floor(world_grain(vec2(first, 57.0)) * 4.0) * 0.25 * SLAB.x;
+		float raised = face.x + floor(world_grain(vec2(bay.x, 57.0)) * 4.0) * 0.25 * SLAB.x;
 		float lift = floor(raised / SLAB.x);
-		cell = vec2(lift, first);
-		leaf = vec2(lift, panel);
 		in_m.x = raised - lift * SLAB.x;
-		float level = min(in_m.x, SLAB.x - in_m.x);
-		from_joint = vec2(level, min(low, high));
-		in_panel = vec2(level, min(along, SLAB.y - along));
+		side_m = min(in_m.x, SLAB.x - in_m.x);
+		cell.x = lift;
 	}
+	leaf = vec2(cell.x, panel);
+	cell.y = bay.x;
+	from_joint = vec2(side_m, min(bay.y, bay.z));
+	in_panel = vec2(side_m, min(along, SLAB.y - along));
 	float own = world_grain(cell + (steep ? 141.0 : 41.0));
 	float other = world_grain(cell.yx + 7.0);
-	albedo *= mix(1.0, 0.82 + 0.32 * canal_kind(cell, 41.0), plain);
+	// A floor's slabs differ less than a wall's bays: the ball has to stay the clearest thing on it.
+	albedo *= mix(1.0, (steep ? 0.82 : 0.9) + (steep ? 0.32 : 0.18) * canal_kind(cell, 41.0), plain);
 	albedo *= mix(vec3(1.0), mix(vec3(0.97, 0.99, 1.03), vec3(1.04, 1.0, 0.94), canal_kind(cell.yx, 17.0)), plain);
 	// Slabs have settled: each catches the light a little differently.
 	normal.x += 0.09 * (own - 0.5);
@@ -172,17 +186,31 @@ void fragment() {
 	// What breaks up an edge along a joint.
 	float ragged = world_patch(face * 1.6) - 0.5 + 0.4 * (world_patch(face * 5.0) - 0.5);
 
-	// Joints: a dark sealed gap between two worn arrises.
-	float gap = max(concrete_line(from_joint.x, 0.09, pixel), concrete_line(from_joint.y, 0.09, pixel));
-	float arris = max(concrete_line(abs(from_joint.x - 0.11), 0.09, pixel), concrete_line(abs(from_joint.y - 0.11), 0.09, pixel));
-	albedo *= 1.0 + 0.12 * arris * plain;
+	// Joints: a dark sealed gap between two worn arrises, finer on the floor than up the walls.
+	float wide = steep ? 0.09 : 0.045;
+	float arris_at = 0.5 * wide + 0.065;
+	float gap = max(concrete_line(from_joint.x, wide, pixel), concrete_line(from_joint.y, wide, pixel));
+	float arris = max(concrete_line(abs(from_joint.x - arris_at), wide, pixel), concrete_line(abs(from_joint.y - arris_at), wide, pixel));
+	albedo *= 1.0 + (steep ? 0.12 : 0.07) * arris * plain;
 	// Some joints have held their seal and some have opened.
 	float opened = 0.55 + 0.45 * world_patch(face * 0.35 + 3.0);
-	albedo *= 1.0 - mix(0.3, steep ? 0.38 : 0.62, plain) * gap * opened;
-	// Arrises broken off along a stretch of joint, showing the paler stone inside.
+	// Blown sand fills a floor joint for stretches.
+	float filled = steep ? 0.0 : smoothstep(0.56, 0.7, world_patch(world.xz * 0.21 + 19.0));
+	albedo *= 1.0 - mix(0.3, steep ? 0.38 : 0.4, plain) * gap * opened * (1.0 - filled);
+	float sanded = max(concrete_line(from_joint.x, 0.11, pixel), concrete_line(from_joint.y, 0.11, pixel));
+	albedo = mix(albedo, vec3(0.36, 0.25, 0.165), 0.8 * filled * sanded * plain);
+	// Arrises broken off along a stretch of joint: on the floor a bite up to a hand deep.
 	float spall = smoothstep(0.68, 0.76, world_patch(face * 0.9 + 3.0));
-	float broken = spall * (1.0 - smoothstep(0.06, 0.16, min(from_joint.x, from_joint.y) + 0.12 * ragged)) * (1.0 - gap);
-	albedo = mix(albedo, albedo * vec3(0.78, 0.74, 0.68) * (0.7 + 0.6 * world_patch(face * 14.0)), broken * plain);
+	float bite = steep ? 0.0 : 0.09;
+	float broken = spall * (1.0 - smoothstep(0.06 + bite, 0.16 + bite, min(from_joint.x, from_joint.y) + (steep ? 0.12 : 0.24) * ragged)) * (1.0 - gap);
+	albedo = mix(albedo, albedo * vec3(0.76, 0.71, 0.64) * (0.8 + 0.4 * world_patch(face * 14.0)), broken * plain);
+	// A few floor bays have settled a finger or two: a shaded step along two of their edges and a slight lean.
+	if (!steep && world_grain(cell + 88.0) > 0.92) {
+		float step_line = max(concrete_line(abs(in_m.x - 0.06), 0.07, pixel), concrete_line(abs(bay.y - 0.06), 0.07, pixel));
+		albedo *= 1.0 - (0.3 * step_line + 0.04) * plain;
+		normal.x += 0.07;
+		normal.z += 0.05;
+	}
 	occlusion *= 1.0 - 0.3 * gap;
 
 	// Cracked slabs, each broken its own way: a corner knocked off, or a crack that runs in from one edge
@@ -207,7 +235,7 @@ void fragment() {
 			away = abs(m.x - line);
 		}
 		float crack = width > 0.002 ? concrete_line(away, width, pixel) : 0.0;
-		albedo *= 1.0 - 0.6 * crack;
+		albedo *= 1.0 - (steep ? 0.6 : 0.35) * crack;
 		normal.x += 0.3 * crack;
 	}
 
@@ -242,10 +270,12 @@ void fragment() {
 	}
 
 	// Stains a puddle leaves: a tide ring around a paler middle.
-	float pool = world_patch(face / 6.5 + 11.0) + 0.18 * (world_patch(face * 0.8) - 0.5);
+	float pool = world_patch(vec2(world.x / 3.4, world.z / 19.0) + 11.0) + 0.18 * (world_patch(vec2(world.x * 0.9, world.z * 0.2)) - 0.5);
 	float ring = 1.0 - smoothstep(0.0, 0.03, abs(pool - 0.68));
 	float flat_ground = smoothstep(0.93, 0.99, n.y);
-	albedo *= 1.0 - flat_ground * plain * (0.13 * ring + 0.05 * step(0.68, pool));
+	albedo *= 1.0 - flat_ground * plain * (0.09 * ring + 0.05 * smoothstep(0.66, 0.7, pool));
+	float wet = smoothstep(0.64, 0.8, 0.75 * world_patch(vec2(world.x * 1.1, world.z * 0.045)) + 0.35 * world_patch(vec2(world.x * 3.0, world.z * 0.2)));
+	albedo *= 1.0 - 0.12 * wet * floor_face;
 	// The track the ball and the pigs have polished either side of the drain, and the scuffs they leave.
 	float wander = world_patch(vec2(world.z / 17.0, 3.0)) - 0.5;
 	float track = smoothstep(1.0, 2.6, off_centre) * (1.0 - smoothstep(6.0, 9.0, off_centre + 3.0 * wander)) * floor_face;
@@ -254,12 +284,12 @@ void fragment() {
 	float scuff = 0.0;
 	for (int i = 0; i < 4; i++) {
 		float side = i < 2 ? -1.0 : 1.0;
-		float lane = side * (i % 2 == 0 ? 3.1 : 6.2) + 3.4 * (world_patch(vec2(world.z / 9.0, float(i) * 7.0)) - 0.5);
+		float lane = side * (i % 2 == 0 ? 3.1 : 6.2) + 1.1 * (world_patch(vec2(world.z / 34.0, float(i) * 7.0)) - 0.5);
 		float here = smoothstep(0.6, 0.78, world_patch(vec2(world.z / 5.0, float(i) * 13.0 + 1.0)));
 		float tread = 0.55 + 0.45 * step(0.35, world_patch(vec2(world.z * 4.0, float(i))));
 		scuff = max(scuff, concrete_line(abs(world.x - canal_x - lane), 0.2, pixel) * here * tread);
 	}
-	albedo *= 1.0 - 0.34 * scuff * floor_face;
+	albedo *= 1.0 - 0.24 * scuff * floor_face;
 	// Red sand blown against the sides in fans, and caught in the joints. Close by, its edge breaks into grains.
 	float fan = smoothstep(0.4, 0.8, world_patch(vec2(world.z / 8.0, sign(world.x - canal_x) * 5.0)));
 	float ripple = world_patch(world.xz * 0.9) - 0.5;
@@ -267,7 +297,7 @@ void fragment() {
 	float sand = smoothstep(edge - 1.0, edge + 1.8, off_centre) * (1.0 - smoothstep(0.5 + fan, 1.1 + 1.4 * fan, above + 0.4 * ripple));
 	float caught = (1.0 - smoothstep(0.06, 0.45, min(from_joint.x, from_joint.y))) * smoothstep(0.48, 0.7, world_patch(face / 4.0 + 8.0));
 	sand = max(sand, 0.6 * caught * floor_face * (1.0 - 0.8 * track));
-	float thin = smoothstep(0.62, 0.86, world_patch(face / vec2(7.0, 13.0)) + 0.3 * ripple) * floor_face * (1.0 - track);
+	float thin = smoothstep(0.62, 0.86, world_patch(world.xz / vec2(7.0, 13.0)) + 0.3 * ripple) * floor_face * (1.0 - track);
 	sand = max(sand * smoothstep(0.7, 0.86, n.y), thin * 0.55) * plain;
 	// Wind leaves it in tongues with bare concrete between, not as one even coat.
 	float tongue = smoothstep(0.25, 0.6, world_patch(vec2(world.z * 0.22, off_centre * 0.9 + world.z * 0.09)) + 0.25 * fan);
@@ -377,19 +407,37 @@ void fragment() {
 		}
 	}
 
-	// The centre drain the dressing paints: an iron grating in a pale concrete frame, silted up in stretches.
-	if (lum < 0.05 && off_centre < 0.8 && n.y > 0.75) {
-		float frame = smoothstep(0.38, 0.38 + pixel, off_centre);
-		float slat = mix(0.55, step(fract(world.z / 0.34), 0.55), 1.0 - smoothstep(0.04, 0.12, pixel));
-		vec3 iron = vec3(0.085, 0.055, 0.037) * (0.6 + 0.8 * world_patch(vec2(world.x * 6.0, world.z * 0.7)));
-		vec3 grate = mix(vec3(0.025, 0.021, 0.018), iron, slat);
-		vec3 kerb = concrete_cream * 0.5 * grain;
-		float silted = smoothstep(0.52, 0.72, world_patch(vec2(world.z * 0.09, 2.0)) + 0.3 * (world_patch(world.xz * 2.5) - 0.5));
-		vec3 silt = vec3(0.24, 0.175, 0.11) * (0.8 + 0.4 * world_patch(world.xz * 7.0));
-		albedo = mix(mix(grate, kerb, frame), silt, silted * 0.85);
-		roughness = mix(0.6, 0.95, max(frame, silted));
-		normal = n;
-		occlusion = 1.0;
+	// The centre drain the dressing paints: single gratings in steel frames, set flush in the floor. Some are
+	// bent, some silted up, some plated over, and the floor's cross joints break the line. Nothing is a hole.
+	if (lum < 0.05 && off_centre < 0.8 && n.y > 0.75 && from_joint.y > 0.3) {
+		float at_unit = world.z / 1.25;
+		float unit = floor(at_unit);
+		float into = fract(at_unit) * 1.25;
+		float state = world_grain(vec2(unit, 5.0));
+		float end = min(into, 1.25 - into);
+		float within = clamp((0.34 - off_centre) / pixel + 0.5, 0.0, 1.0) * clamp((end - 0.03) / pixel + 0.5, 0.0, 1.0);
+		bool bent = state > 0.72 && state <= 0.82;
+		// A bent one has its bars knocked askew.
+		float across = into + (bent ? (world.x - canal_x) * 0.3 + 0.03 * sin(world.x * 11.0 + unit) : 0.0);
+		float bar = mix(0.55, step(fract(across / 0.11), 0.55), 1.0 - smoothstep(0.015, 0.045, pixel));
+		vec3 iron = vec3(0.12, 0.088, 0.062) * (0.75 + 0.5 * world_patch(vec2(world.x * 6.0, world.z * 1.7)));
+		vec3 grate = mix(vec3(0.05, 0.042, 0.035), iron, bar);
+		float frame = max(clamp((off_centre - 0.27) / pixel + 0.5, 0.0, 1.0), clamp((0.1 - end) / pixel + 0.5, 0.0, 1.0));
+		grate = mix(grate, iron * 1.25, frame);
+		vec3 silt = vec3(0.26, 0.19, 0.12) * (0.85 + 0.3 * world_patch(world.xz * 7.0));
+		float silted = smoothstep(0.5, 0.75, world_patch(vec2(world.z * 0.09, 2.0)) + 0.3 * (world_patch(world.xz * 2.5) - 0.5));
+		if (state > 0.82 && state <= 0.93) {
+			silted = max(silted, 0.9);
+		}
+		grate = mix(grate, silt, silted * 0.85);
+		// A plate laid over a missing one.
+		if (state > 0.93) {
+			grate = mix(lining_grey * vec3(0.55, 0.52, 0.47) * (0.8 + 0.4 * world_patch(world.xz * 3.0)), iron, 0.5 * frame);
+		}
+		albedo = mix(albedo, grate, within);
+		roughness = mix(roughness, mix(0.6, 0.95, silted), within);
+		normal = mix(normal, n, within);
+		occlusion = mix(occlusion, 1.0, within);
 	}
 
 	ALBEDO = albedo;
