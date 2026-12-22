@@ -207,34 +207,33 @@ func _matrix() -> void:
 func _raft() -> void:
 	var hz := Engine.physics_ticks_per_second
 	var pieces = g.ctx.destructibles
-	g.player.kit.set_on("glide", true)
-	g.player.reset_to(g.ctx.terrain.drop_point(20, -172, 1.15), Vector3.LEFT * 26)
-	g.camera.snap(Vector3.LEFT)
-	var air := 0.0
-	for tick in 14 * hz:
+	# Run in from the Yard. No wings, jump, boost or steering correction
+	# from the game. After the corner opens the canvas must carry us.
+	var approach := Vector3(-37, 0, -9).normalized()
+	g.player.reset_to(g.ctx.terrain.drop_point(-18, -163, 1.15), approach * 26)
+	g.camera.snap(approach)
+	var low := INF
+	for tick in 15 * hz:
 		var at: Vector3 = g.player.shown_position()
-		var velocity: Vector3 = g.player.state.velocity
+		low = minf(low, at.y)
 		if tick % (hz / 2) == 0:
-			print("YARD ", tick, " ", at, " ", velocity)
+			print("YARD ", tick, " ", at, " ", g.player.state.velocity)
 		if pieces.state_of("camp_needle_kites") == "shattered":
 			break
 		var target := Vector3(-265, 0, -150)
-		if at.x > -80:
-			target = Vector3(-95, 0, -173)
+		if at.x > -55:
+			target = Vector3(-55, 0, -172)
+		elif at.x > -175:
+			target = Vector3(-182, 0, -185)
 		var to := target - at
-		if at.x < -200:
-			# Steer across the grade to cancel sideways drift after landing.
-			var seconds := maxf(0.2, to.x / minf(velocity.x, -1.0))
-			to.z += clampf(to.z / seconds - velocity.z, -6.0, 6.0) * 7.0
+		to.y = 0.0
+		var velocity: Vector3 = g.player.planar_velocity()
+		var steer := to.normalized() * maxf(velocity.length(), 20.0) - velocity
 		g.camera.yaw = rotate_toward(g.camera.yaw, atan2(-to.x, -to.z), PI / hz)
-		var controls := {"move": Vector2(0, 1)}
-		air = 0.0 if g.player.state.grounded else air + 1.0 / hz
-		if air > 0.12 and at.x > -180:
-			controls.jump_held = true
-			if g.player.state.air_actions > 0 and velocity.y < 3:
-				g.player.source.press = {"jump_pressed": true}
-		g.player.source.hold = controls
+		var stick := steer.rotated(Vector3.UP, -g.camera.yaw)
+		g.player.source.hold = {"move": Vector2(stick.x, -stick.z).normalized()}
 		await physics_frame
+	t.check("rolled all the way above the recovery net", low > 38.0)
 	t.eq("west capstan across live canvas", pieces.state_of("camp_alcove_anchor_crew"), "shattered")
 	t.eq("kite winch from Yard without a warp", pieces.state_of("camp_needle_kites"), "shattered")
 	print("RAFT ", g.player.shown_position(), " ", g.player.state.velocity)

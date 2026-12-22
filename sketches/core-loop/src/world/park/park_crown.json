@@ -371,14 +371,14 @@
    "landform": "sky_island",
    "society": "net_weaver",
    "at": [
-    -159.5,
-    -180
+    -133,
+    -185
    ],
    "y": null,
    "size": [
-    29,
-    41.25,
-    140
+    82,
+    42,
+    24
    ],
    "yaw_deg": 90,
    "verb": "drop",
@@ -387,7 +387,7 @@
    "recipe": "",
    "stamp": "canopy",
    "canopy": {
-    "y_end": 19.5,
+    "y_end": 55.0,
     "sag": 0.0,
     "end_lip_m": 0.0,
     "end_slope": 0.0

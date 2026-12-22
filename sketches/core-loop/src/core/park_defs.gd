@@ -63,7 +63,7 @@ const PRESSURE := [
 	{"pack_scale": 1.40, "interval_scale": 0.80, "elite_rate": 1.60, "posture_curve": 1.10, "boss_phase_scale": 1.30},
 ]
 
-const COPPER_GALLERY := {"model": "pit", "speed": 23.0, "cars": 14, "dust": .0042,
+const COPPER_GALLERY := {"model": "pit", "speed": 23.0, "cars": 14, "dust": .0042, "lift_m": 58.0,
 	"lode": Color("4ccfff"), "vent": Color("6dcfff"), "cage": Color("61ceff"), "dry_rock": 0.0}
 # Cold blue belongs to the water here, so the dry rock and its lamps stay warm.
 const BASALT_GALLERY := {"model": "sinkhole", "speed": 26.0, "cars": 18, "dust": .0056,
@@ -109,7 +109,7 @@ const PARK_PLACEMENTS := {
 		{"id": "flume_bet_crate", "device": "bet_crate", "at": Vector2(-288.0, -496.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_pit": [
-		{"id": "pit_bet_crate", "device": "bet_crate", "at": Vector2(-280.0, -496.0), "face": Vector2(0.0, -1.0)},
+		{"id": "pit_bet_crate", "device": "bet_crate", "at": Vector2(-120.0, -230.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_sinkhole": [
 		{"id": "sinkhole_bet_crate", "device": "bet_crate", "at": Vector2(-150.0, -460.0), "face": Vector2(0.0, -1.0)},

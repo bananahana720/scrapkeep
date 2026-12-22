@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "fb68b54e2184a4b593f2fed4ec2882a7805b9663bc160da78109ec811731fa04",
+  "bake_sha256": "d93e6169906875099edb849ce4b53efe96f657f87f6aa6ef30d229c3330f949e",
   "beacon_ok": false,
   "breaches": [
     {
@@ -75,26 +75,26 @@
       "rule": "pay"
     }
   ],
-  "bytes": 743674,
-  "edges": 316641,
+  "bytes": 753976,
+  "edges": 316772,
   "first_failed": "beacon_ok",
   "flags": {
     "deck": 0,
     "door_ok": 39597,
     "line": 120,
     "open": 40401,
-    "sight_ok": 3538,
+    "sight_ok": 3541,
     "under": 0
   },
-  "full_visit_m": -1,
-  "full_visit_ratio": "unreachable",
-  "graph_sha256": "b5ceae3355ea009cf2dde3ec1fd1416b9adf0c26768427f92b3c9e29d897d5fe",
+  "full_visit_m": 1626,
+  "full_visit_ratio": "1.357",
+  "graph_sha256": "13cd6fa15b1039a5350a64f1306b75545555fc642a29149d749e8d956084b890",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2319,
   "map": "park_crown",
   "nodes": 40401,
-  "park_sha256": "e75f7a725fbc67f79311d942139bf5bfa2c166d25cce0873e2c752d840843d42",
+  "park_sha256": "8b6684c70e20692596327f05b5ffdd0755616e4c4cd4f1528bfd86a6bfc35eef",
   "pockets": [
     {
       "clear_ring": [
@@ -130,13 +130,13 @@
         "home needle_kites (site kite_raft)"
       ],
       "d_landmark": 760,
-      "d_spawn": -1,
-      "detour_m": -1,
+      "d_spawn": 749,
+      "detour_m": 269,
       "door_at": [
         -264,
         -152
       ],
-      "door_m": -1,
+      "door_m": 269,
       "flags": [
         "open",
         "door_ok"
@@ -219,9 +219,7 @@
   "routes": {
     "last_drum": [],
     "main": [],
-    "side_raft": [
-      "yard -> kite_raft: no path"
-    ]
+    "side_raft": []
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
@@ -238,9 +236,9 @@
   "targets": [
     {
       "name": "full_visit_ratio",
-      "ok": false,
+      "ok": true,
       "target": "at most 3.0",
-      "value": -1.0
+      "value": 1.357
     }
   ],
   "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
@@ -255,6 +253,14 @@
         "viable": false
       },
       {
+        "cost": 644.2,
+        "d_landmark": 729.8,
+        "name": "kite_raft",
+        "on_route": false,
+        "rank": 1,
+        "viable": true
+      },
+      {
         "cost": 394.5,
         "d_landmark": 571.3,
         "name": "yard",
@@ -267,7 +273,7 @@
     "crossings": {
       "drop": 6,
       "ride": 4,
-      "walk": 3
+      "walk": 4
     },
     "hidden": []
   }
