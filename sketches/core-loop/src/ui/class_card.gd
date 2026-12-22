@@ -39,12 +39,26 @@ const CHIP_CAP := 20.0
 const TRADEOFF_H := 48.0
 const WORD_SIZE := UiTokens.CAPTION
 const SHAKE := 0.25
-const LOCK_DIM := 0.78
-const GREY := """shader_type canvas_item;
-uniform float level = 0.4;
+const LOCK_DIM := 0.88
+const LOCK_COLOUR := 0.75
+# A locked pilot waits in shade: most of their own colour, cooled and dimmed, inside a rim of it that keeps the
+# silhouette sharp.
+const LOCK_SHADE := """shader_type canvas_item;
+uniform float level = 0.9;
+uniform float colour = 0.6;
+uniform vec4 rim = vec4(1.0);
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
-	COLOR = vec4(vec3(dot(c.rgb, vec3(0.299, 0.587, 0.114)) * level), c.a);
+	float lum = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+	vec3 shaded = mix(vec3(lum), c.rgb, colour) * vec3(0.9, 0.93, 1.0) * level;
+	vec2 step_by = TEXTURE_PIXEL_SIZE * 2.0;
+	float near = 0.0;
+	for (int i = 0; i < 8; i++) {
+		float a = float(i) * 0.7854;
+		near = max(near, texture(TEXTURE, UV + vec2(cos(a), sin(a)) * step_by).a);
+	}
+	float edge = clamp(near - c.a, 0.0, 1.0);
+	COLOR = vec4(mix(shaded, rim.rgb, edge), max(c.a, edge));
 }
 """
 
@@ -390,14 +404,17 @@ func set_locked(is_locked: bool, hint := "") -> void:
 	_glyph.visible = not locked
 	_lock.visible = locked
 	_hint.text = hint_text if hint_text != "" else "Locked"
+	_hint.add_theme_font_size_override("font_size", _fantasy_size(_hint.text, custom_minimum_size.x - 2.0 * PAD - 12.0))
 	accessibility_description = _hint.text if locked else ""
 	_hint.visible = locked
 	if locked:
 		var shade := ShaderMaterial.new()
 		var shader := Shader.new()
-		shader.code = GREY
+		shader.code = LOCK_SHADE
 		shade.shader = shader
 		shade.set_shader_parameter("level", LOCK_DIM)
+		shade.set_shader_parameter("colour", LOCK_COLOUR)
+		shade.set_shader_parameter("rim", color.lightened(0.2))
 		preview.material = shade
 		if _backing != null:
 			_backing.modulate = Color(0.68, 0.68, 0.72, 0.92)
@@ -729,7 +746,11 @@ func _backdrop(tint: Color) -> void:
 	var top := PREVIEW_TOP
 	var rect := Rect2(Vector2(PAD, top), Vector2(size.x - 2.0 * PAD, _preview_h))
 	if locked:
-		draw_rect(rect, Palette.CHARCOAL)
+		draw_rect(rect, Palette.CHARCOAL.lerp(tint, 0.12))
+		# A soft pool of the pilot's colour behind them.
+		var reach := minf(rect.size.x, rect.size.y) * 0.62
+		for i in 6:
+			draw_circle(rect.get_center(), reach * (1.0 - i * 0.14), Color(tint, 0.045))
 		return
 	if _compact:
 		draw_rect(rect, Palette.CHARCOAL.lerp(tint, 0.18 + 0.08 * openness))

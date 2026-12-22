@@ -11,7 +11,7 @@ import { reach } from "./lib/play-reach.mjs";
 
 const help = `Play Scrapkeep offscreen with Godot, ffmpeg and ImageMagick 7.
 Use a new session name. Each act prints a strip, a full frame and a WAV. Time stops between acts.
-If the title says Preparing, use "wait 4" until it changes. In pilot select, tap E to read each page.
+If the button says "Starting", use "wait 4" until it changes. In pilot select, tap E to read each page.
 Tap 1 to pick Sable, then choose a kit by number. Move with WASD. Shift boosts and Space jumps.
 
 1. Start fresh and press Play

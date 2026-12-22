@@ -110,7 +110,11 @@ export function launch(dir) {
 
 export function guardLoad(maxLoad, loadavg = os.loadavg()) {
   if (!(loadavg[0] < maxLoad)) throw new Error("Load " + loadavg[0] + " reached limit " + maxLoad);
-  return { nproc: Number(execFileSync("nproc", { encoding: "utf8" })), loadavg };
+  const nproc =
+    process.platform === "linux"
+      ? Number(execFileSync("nproc", { encoding: "utf8" }))
+      : os.availableParallelism();
+  return { nproc, loadavg };
 }
 
 async function mpv(socketPath, request_id, command) {

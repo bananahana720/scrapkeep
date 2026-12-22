@@ -1,5 +1,6 @@
 extends SceneTree
 
+const GrappleSolids := preload("res://tests/support/grapple_solids.gd")
 const T := preload("res://tests/support/t.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -13,7 +14,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 # W47-GRAPPLE-CODE: W1 Spillway grapple-yank sluice valves (g12, TADR-008, ParkFlood.tla).
 # Proves in headless Godot:
 #   1. sluice_valve_body.glb & sluice_valve_wheel.glb load with socket_hub and socket_bite.
-#   2. Bite ring is a WORLD_ANCHOR_GROUP + ANCHOR_GROUP body on WORLD_MASK; hooking it with
+#   2. Bite ring is a WORLD_ANCHOR_GROUP + ANCHOR_GROUP body on the grapple-only layer; hooking it with
 #      PlayerBall links as a world pivot (preserving universal HOOK-CHAIN without faking an enemy).
 #   3. Mid-swing grapple yank spins sluice_valve_wheel.glb about local Z and commits a visible
 #      TADR-008 Hazard lane (warn_seconds >= 0.6 s) BEFORE any wash damage or knockback occurs.
@@ -26,7 +27,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 #      load cleanly via sync_stage and reset cleanly.
 
 const CRUISE := 14.0
-const DT := 1.0 / 60.0
+var _dt := 1.0 / float(Engine.physics_ticks_per_second)
 
 var t := T.new("grapple_sluice_valve_test")
 
@@ -88,7 +89,7 @@ func _valve_spec(id := "test_sluice") -> Dictionary:
 
 func _run() -> void:
 	await process_frame
-	_check_glb_and_sockets()
+	await _check_glb_and_sockets()
 	_check_player_hook_yank_and_chain_pivot()
 	_check_tadr008_warn_floor_and_double_edged_wash()
 	_check_park_flood_tla_never_holds_under_parked_ball()
@@ -108,12 +109,19 @@ func _check_glb_and_sockets() -> void:
 		v.get("body") != null and v.get("wheel") != null and v.get("socket_hub") != null and v.get("socket_bite") != null,
 		str(v.keys()))
 	var bite: StaticBody3D = v["bite_body"]
-	t.check("bite_body is hookable world anchor on WORLD_MASK",
-		bite.collision_layer == Augments.WORLD_MASK
+	t.check("bite_body is hookable world anchor on the grapple-only layer",
+		bite.collision_layer == Augments.GRAPPLE_HANDLE_MASK and bite.collision_mask == 0
 		and bite.is_in_group(Augments.WORLD_ANCHOR_GROUP)
 		and bite.is_in_group(Augments.ANCHOR_GROUP)
 		and bite.is_in_group(SluiceValves.BITE_GROUP),
 		"layer=%d" % bite.collision_layer)
+	await physics_frame
+	var space := bite.get_world_3d().direct_space_state
+	var from := bite.global_position + Vector3.FORWARD * 6.0
+	var aim := Augments.grapple_target(space, from, Vector3.BACK, from, 10.0, 0.0)
+	t.check("the harpoon still catches the wheel", aim.get("body") == bite, str(aim))
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, bite.global_position, Augments.WORLD_MASK))
+	t.check("the bite adds no solid wall at the rim", hit.get("collider") != bite, str(hit))
 	sv.free()
 
 
@@ -131,6 +139,7 @@ func _check_player_hook_yank_and_chain_pivot() -> void:
 	var bite: StaticBody3D = v["bite_body"]
 	var wheel: Node3D = v["wheel"]
 
+	GrappleSolids.check(self, pb.get_node("RigidBall"), t, "sluice valve")
 	# Hook the valve bite ring via PlayerBall.grapple_to.
 	pb.grapple_to(bite.global_position, Vector3.BACK, bite)
 	t.check("hooking bite ring links as world pivot (not enemy)",
@@ -138,15 +147,15 @@ func _check_player_hook_yank_and_chain_pivot() -> void:
 		str(pb.chain.snapshot()))
 
 	var swing := {"transform": Transform3D(Basis.IDENTITY, bite.global_position + Vector3.RIGHT * 8.0),
-		"step": DT, "linear_velocity": Vector3(10.0, 0.0, 14.0)}
+		"step": _dt, "linear_velocity": Vector3(10.0, 0.0, 14.0)}
 	Augments.apply(pb.kit, pb.state, pb.tuning, pb.intent, Basis.IDENTITY, swing)
 	t.check("a taut line pulls toward the valve and preserves swing speed",
 		swing.linear_velocity.x < 0.0 and is_equal_approx(swing.linear_velocity.z, 14.0), str(swing.linear_velocity))
 
 	# Mid-swing pull turns wheel about local Z and arms warning state.
 	var warned := false
-	for _i in 20:
-		var facts := sv.step(DT, Vector3(6.0, 2.5, 4.0), Vector3(12.0, 0.0, 4.0), pb.kit, false)
+	for _i in roundi(1.0 / 3.0 / _dt):
+		var facts := sv.step(_dt, Vector3(6.0, 2.5, 4.0), Vector3(12.0, 0.0, 4.0), pb.kit, false)
 		for f in facts:
 			if String(f.get("kind", "")) == "sluice_warning":
 				warned = true
@@ -196,16 +205,16 @@ func _check_tadr008_warn_floor_and_double_edged_wash() -> void:
 
 	# Step through 0.55 s of warning: ZERO hits allowed before warn_seconds elapses!
 	var ball_in_lane := Vector3(0.0, 1.0, 14.0)
-	for _i in 33:
-		sv.step(DT, ball_in_lane, Vector3.ZERO, null, false)
+	for _i in roundi(0.55 / _dt):
+		sv.step(_dt, ball_in_lane, Vector3.ZERO, null, false)
 	t.eq("still warning before 0.6 s floor", String(v["state"]), "warning")
 	t.eq("TADR-008 zero enemy damage during warning", crew_in.hits, 0)
 	t.near("TADR-008 zero ball damage during warning", run_ref.damage_taken, 0.0, 0.001)
 	t.near("water_level stays 0.0 during warning", float(v["water_level"]), 0.0, 0.001)
 
 	# Finish warning -> surging washes crew_in & slow/parked ball once, spares crew_out and warden!
-	for _i in 40:
-		sv.step(DT, ball_in_lane, Vector3(2.0, 0.0, 0.0), null, false)
+	for _i in roundi(2.0 / 3.0 / _dt):
+		sv.step(_dt, ball_in_lane, Vector3(2.0, 0.0, 0.0), null, false)
 		if String(v["state"]) == "surging":
 			break
 	t.eq("entered surging after visible warning", String(v["state"]), "surging")
@@ -223,8 +232,8 @@ func _check_tadr008_warn_floor_and_double_edged_wash() -> void:
 	run_ref.damage_taken = 0.0
 	player_ref.last_velocity = Vector3.ZERO
 	sv.yank("yard_sluice")
-	for _i in 90:
-		sv.step(DT, ball_in_lane, Vector3(0.0, 0.0, CRUISE + 2.0), null, false)
+	for _i in roundi(1.5 / _dt):
+		sv.step(_dt, ball_in_lane, Vector3(0.0, 0.0, CRUISE + 2.0), null, false)
 		if String(v["state"]) == "surging":
 			break
 	t.eq("surging with fast ball", String(v["state"]), "surging")
@@ -251,12 +260,12 @@ func _check_park_flood_tla_never_holds_under_parked_ball() -> void:
 	var saw_charging := false
 	var full_water_s := 0.0
 	# Step 3.0 seconds with a dead-still parked ball sitting inside the wash lane.
-	for _i in 180:
-		sv.step(DT, parked, Vector3.ZERO, null, false)
+	for _i in roundi(3.0 / _dt):
+		sv.step(_dt, parked, Vector3.ZERO, null, false)
 		var st := String(v["state"])
 		if st == "surging":
 			saw_surging = true
-			full_water_s += DT
+			full_water_s += _dt
 		elif st == "draining":
 			saw_draining = true
 		elif st == "charging":
@@ -265,12 +274,12 @@ func _check_park_flood_tla_never_holds_under_parked_ball() -> void:
 		saw_surging and saw_draining and saw_charging,
 		"surging=%s draining=%s charging=%s final=%s" % [saw_surging, saw_draining, saw_charging, v["state"]])
 	t.check("ParkFlood.tla full water never held past SURGE_LIVE_S under parked ball",
-		full_water_s <= SluiceValves.SURGE_LIVE_S + DT * 2.0 and float(v["water_level"]) <= 0.001,
+		full_water_s <= SluiceValves.SURGE_LIVE_S + _dt * 2.0 and float(v["water_level"]) <= 0.001,
 		"full_water_s=%.3f water_level=%.3f" % [full_water_s, float(v["water_level"])])
 
 	# Recharge finishes back to ready cleanly.
-	for _i in 220:
-		sv.step(DT, parked, Vector3.ZERO, null, false)
+	for _i in roundi(11.0 / 3.0 / _dt):
+		sv.step(_dt, parked, Vector3.ZERO, null, false)
 		if String(v["state"]) == "ready":
 			break
 	t.eq("valve recharges cleanly to ready", String(v["state"]), "ready")
@@ -282,8 +291,8 @@ func _check_clear_valves_frees_sheets_and_hazards() -> void:
 	root.add_child(sv)
 	sv.build_from_specs([_valve_spec("leak_a"), _valve_spec("leak_b")], Callable(self, "_flat_ground"), CRUISE, null)
 	sv.yank("leak_a")
-	for _i in 70:
-		sv.step(DT, Vector3(0.0, 1.0, 14.0), Vector3.ZERO, null, false)
+	for _i in roundi(7.0 / 6.0 / _dt):
+		sv.step(_dt, Vector3(0.0, 1.0, 14.0), Vector3.ZERO, null, false)
 		if String(sv.valve_of("leak_a")["state"]) == "surging":
 			break
 	t.check("mid-surge has holder, sheet and hazard under StageValves container",

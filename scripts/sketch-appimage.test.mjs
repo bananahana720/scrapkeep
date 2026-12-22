@@ -218,7 +218,10 @@ async function withFakeExport(fn) {
   try {
     const stage = path.join(dir, "stage", "scrapkeep-core-loop-abcdef1");
     mkdirSync(path.join(stage, "music_ace/spillway"), { recursive: true });
-    writeFileSync(path.join(stage, EXECUTABLE), '#!/bin/sh\necho game "$@"\n');
+    writeFileSync(
+      path.join(stage, EXECUTABLE),
+      '#!/bin/sh\necho game "$@"\necho "$MALLOC_ARENA_MAX" >&2\n',
+    );
     writeFileSync(path.join(stage, "music_ace/spillway/manifest.json"), "{}\n");
     writeFileSync(path.join(stage, "BUILD.txt"), "commit: abc\n");
     const tarball = path.join(dir, "scrapkeep-core-loop-abcdef1.tar.gz");
@@ -276,6 +279,12 @@ test("buildAppImage lays out the AppDir, packs it and installs the app-menu entr
       env: { APPDIR: appDir },
     });
     assert.equal(run.stdout.trim(), "game -- --profile=sitting");
+    assert.equal(run.stderr.trim(), "4");
+    const configured = spawnSync(path.join(appDir, "AppRun"), [], {
+      encoding: "utf8",
+      env: { APPDIR: appDir, MALLOC_ARENA_MAX: "12" },
+    });
+    assert.equal(configured.stderr.trim(), "12");
 
     const share = path.join(home, ".local/share");
     assert.equal(readFileSync(path.join(share, "scrapkeep/Scrapkeep.AppImage"), "utf8"), "image");

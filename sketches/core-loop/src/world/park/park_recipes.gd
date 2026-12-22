@@ -1175,7 +1175,7 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 		var s_end := minf(length, t + reach)
 		while s <= s_end + 0.001:
 			for p: Vector2 in [a + dir * s + side, a + dir * s - side]:
-				if inside.call(p) and clear.call(p) and _room(room, p, ANCHOR_POST_M):
+				if inside.call(p) and clear.call(p) and has_post_room(room, p, ANCHOR_POST_M):
 					out.append(p)
 					var cell := Vector2i(floori(p.x / ANCHOR_POST_M), floori(p.y / ANCHOR_POST_M))
 					room[cell] = (room.get(cell, []) as Array) + [p]
@@ -1186,7 +1186,7 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 		var cell := Vector2i((p / ANCHOR_POST_M).floor())
 		room[cell].erase(p)
 		var moved := p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.5, 6.0)
-		if not in_clear(neighbours, p, ANCHOR_POST_M + ANCHOR_STAND_JITTER_M) and inside.call(moved) and clear.call(moved) and _room(room, moved, ANCHOR_POST_M):
+		if not in_clear(neighbours, p, ANCHOR_POST_M + ANCHOR_STAND_JITTER_M) and inside.call(moved) and clear.call(moved) and has_post_room(room, moved, ANCHOR_POST_M):
 			out[k] = moved
 			cell = Vector2i((moved / ANCHOR_POST_M).floor())
 		room[cell] = (room.get(cell, []) as Array) + [out[k]]
@@ -1212,7 +1212,7 @@ static func field_posts(rows: Array, zones: Array) -> Dictionary:
 		var mine := {}
 		var posts := PackedVector2Array()
 		for p: Vector2 in all[i]:
-			if _room(kept, p, ANCHOR_POST_M):
+			if has_post_room(kept, p, ANCHOR_POST_M):
 				posts.append(p)
 				var cell := Vector2i(floori(p.x / ANCHOR_POST_M), floori(p.y / ANCHOR_POST_M))
 				mine[cell] = (mine.get(cell, []) as Array) + [p]
@@ -1235,10 +1235,10 @@ static func _stand_neighbours(spots: Dictionary, key: Vector2i) -> bool:
 
 
 static func _stand_room(placed: Dictionary, p: Vector2) -> bool:
-	return _room(placed, p, ANCHOR_STAND_GAP_M)
+	return has_post_room(placed, p, ANCHOR_STAND_GAP_M)
 
 
-static func _room(placed: Dictionary, p: Vector2, gap: float) -> bool:
+static func has_post_room(placed: Dictionary, p: Vector2, gap: float) -> bool:
 	var cell := Vector2i(floori(p.x / gap), floori(p.y / gap))
 	for dj in range(-1, 2):
 		for di in range(-1, 2):
@@ -2005,6 +2005,10 @@ class Placer extends Node3D:
 		_posts = Self.field_posts(_rows, _zones)
 		_lifts = Self.surface_lifts(_rows)
 
+	func anchor_fields() -> Dictionary:
+		_wait_for_rows()
+		return _posts
+
 	func _wait_for_rows() -> void:
 		if _task != -1:
 			WorkerThreadPool.wait_for_task_completion(_task)
@@ -2029,6 +2033,9 @@ class Placer extends Node3D:
 		_held.clear()
 
 	func _process(_delta: float) -> void:
+		prepare_frame()
+
+	func prepare_frame() -> void:
 		var t0 := Time.get_ticks_usec()
 		if _last_frame_usec > 0:
 			frame_usec_max = maxi(frame_usec_max, t0 - _last_frame_usec)

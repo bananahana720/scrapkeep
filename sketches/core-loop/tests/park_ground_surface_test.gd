@@ -77,12 +77,29 @@ func _run() -> void:
 		ground.start(id, null, false, render)
 		await process_frame
 		_check_park(id, render, ground)
+		_check_camera_cut(id, render, camera)
 		ground.queue_free()
 		render.queue_free()
 		await process_frame
 	_check_planted()
 	t.check("some park checked has hole cells", _hole_cells_seen > 0, str(_hole_cells_seen))
 	quit(t.verdict())
+
+
+func _check_camera_cut(id: String, render: Node3D, camera: Camera3D) -> void:
+	var before: Vector3 = render.get_snapped_position()
+	camera.global_position = Vector3(-154, 170, -695)
+	RenderingServer.frame_pre_draw.emit()
+	t.eq(id + " hidden ground stays parked", render.get_snapped_position(), before)
+	render.show()
+	var tick := Engine.get_physics_frames()
+	for at: Vector3 in [Vector3(-154, 170, -695), Vector3(-2, 3, 557), Vector3(-464, 129, -656)]:
+		camera.global_position = at
+		RenderingServer.frame_pre_draw.emit()
+		t.eq(id + " ground follows the camera before the next draw", render.get_snapped_position(), at)
+	t.eq(id + " camera cuts do not advance physics", Engine.get_physics_frames(), tick)
+	render.hide()
+	camera.global_position = Vector3.ZERO
 
 
 # GROUND_FLOOR_MEAN is the true mean of the floor texture's base level, recomputed here over every pixel.

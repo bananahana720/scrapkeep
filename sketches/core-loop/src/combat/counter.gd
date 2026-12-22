@@ -271,6 +271,15 @@ func break_attack() -> void:
 		_stagger()
 
 
+func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
+	if _dead:
+		return
+	_stagger()
+	stun_left = maxf(stun_left, seconds)
+	_rest = maxf(_rest, seconds)
+	super(seconds, direction, force)
+
+
 func knock(direction: Vector3, force: float) -> void:
 	super(direction, force)
 	if phase == Phase.WARN and not _dead and _knocked_speed() >= interrupt_speed() and resolve_interrupt([KNOCK_PRIORITY]) == 0:

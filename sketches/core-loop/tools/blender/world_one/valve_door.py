@@ -26,14 +26,15 @@ for y in (-H/2+0.2,H/2-0.2):
 for x in (-W/2+0.25,W/2-0.25):
     box(p,(0.5,H-0.8,D),(x,0,0),rib)
 for z in (-D*0.3-0.06,D*0.3+0.06):
+    s=1.0 if z>0 else -1.0
     for x in (-3.6,-1.2,1.2,3.6):
         box(p,(0.22,H-0.8,0.12),(x,0,z),rib)
     box(p,(W-1.0,0.24,0.16),(0,0.4,z*1.06),rib)
     for x in [(-W/2+0.9)+i*1.1 for i in range(10)]:
         for y in (-H/2+0.2,H/2-0.2):
-            p.cyl("device_metal",0.06,0.06,0.06,segs=6,loc=g(x,y,z*1.75),rot=(math.pi/2,0,0),color="charcoal")
-    box(p,(1.2,0.6,0.04),(-W/2+1.6,H/2-0.9,z*1.3),"brass")
-    box(p,(W-1.2,0.18,0.03),(0,-H/2+0.75,z*1.3),"bone")
+            p.cyl("device_metal",0.06,0.06,0.06,segs=6,loc=g(x,y,s*(D*0.5+0.02)),rot=(math.pi/2,0,0),color="charcoal")
+    box(p,(1.2,0.6,0.04),(-W/2+1.6,H/2-0.9,s*(D*0.3+0.015)),"brass")
+    box(p,(W-1.2,0.18,0.03),(0,-H/2+0.75,s*(D*0.3+0.01)),"bone")
 for x in (-3.0,3.0):
     box(p,(0.5,0.5,0.3),(x,H/2+0.25,0),"charcoal")
 bmesh.ops.recalc_face_normals(p.bm,faces=p.bm.faces[:])
