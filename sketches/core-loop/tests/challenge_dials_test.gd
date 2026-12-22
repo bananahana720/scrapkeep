@@ -234,12 +234,12 @@ func _run() -> void:
 		await physics_frame
 	Harness.boot(_game)
 	_game.ctx.events.player_hit.connect(func(amount: float, source: String): _hits.append([source, amount]))
-	await _hazard("The Waking", 2, "waking", "cave_in", "waking_cave_in", DamageRule.marked())
+	await _hazard("The Waking", 2, "waking", "cave_in", "waking_cave_in")
 	await _combo("The Waking", 2, "waking")
 	await _period("The Waking", 2, "waking", ChallengeDials.period("waking", Waking.ATTACK_PERIOD, 1))
 	await _waking_punish()
 	await _waking_clock_after_jam()
-	await _hazard("The Mind", 3, "mind", "rush", "mind_rush", DamageRule.marked())
+	await _hazard("The Mind", 3, "mind", "rush", "mind_rush")
 	_plate_window()
 	_game.free()
 	ChallengeDials.reset()
@@ -247,8 +247,9 @@ func _run() -> void:
 
 
 # A ring over the parked ball lands once; with damage_mult 2 it lands for double.
-func _hazard(label: String, world: int, boss: String, family: String, source: String, base: float) -> void:
+func _hazard(label: String, world: int, boss: String, family: String, source: String) -> void:
 	Harness.enter_world(_game, world)
+	var base := DamageRule.marked(float(_game.flow.boss_row(world).big_hit))
 	var mod = Harness.module(_game, world)
 	if not _t.check(label + " module is up", mod != null):
 		return

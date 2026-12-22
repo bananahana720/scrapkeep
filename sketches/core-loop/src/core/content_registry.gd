@@ -105,7 +105,7 @@ const GOLDEN_HASHES := {
 	"windup_rows.ROWS": "5869d6d2acd2f9ce4d16a348006614d9f2366d4ed23a2d154d69621305464aba",
 	"upgrade_tree.TREES": "c65015964594faa547f6f4d8b26da21ec2e2d270ea9d19d07f718fb0897a13c6",
 	"upgrade_tree.WORLD_ONE_NODES": "5bd3158b783a1554c20fc60813d5000aa968a78a4b60b4b5c7cf4e2ce5b72f70",
-	"combat.codex_entries.ENTRIES": "7b132008e26d9c6a57f5a231e726bb97d84f15a0edfff08c3ecb75a10aa681e0",
+	"combat.codex_entries.ENTRIES": "0a85ae68440f13e9af91881e333cd315548d4a9e388a19664689e530c6404bab",
 	"boss.codex_entries.ENTRIES": "af05664d7996e33b627540ccdcfb68e2639bced90ef24adb219023a105843b88",
 	"boss.codex_entries.WAKING": "cf77e5e481614790c0c581cf2ffc7cc7ad206802fb7f7adf41ca682c345e808f",
 	"boss.codex_entries.MIND": "ec10394d18dfa3d1c3174a9578f92a8c92343f114b47e5ecfe4a59fe4fc5335c",
@@ -116,7 +116,7 @@ const GOLDEN_HASHES := {
 	"alpha_defs.DEFS": "0f9a4e4adee4be4f7e542eb80a227cce4fca5f47a572c554262686f85895e92c",
 	"park_defs.DEFS": "623dee6badcfd4a9fcc5850c8cefbd1ecf2ebb69a9b8ce64a9f2021239b237b8",
 	"slice_defs.DEFS": "b989f790856077878ed3920909c48714f921fd9c5faab0331e2aa998c9977c35",
-	"roster.ROWS": "26ab12ed9bdfa9f9140b33b52926ca26b47786f1f86ebeb9ff3282dddd29c320",
+	"roster.ROWS": "cb439def3be66c04ca7dd0a23e0f6bd8527a547b5731c2c3d0fbd97a9f3634c7",
 	"pockets.ROWS": "0b0ec94881fb4120daeb6f187a43702d607db57fa26f8fc0602fa26af2da4158",
 }
 
