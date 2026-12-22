@@ -159,7 +159,9 @@
     {"id": "runner_loom", "kind": "dent", "at": [17, 113], "yaw_deg": -6},
     {"id": "runner_bowl", "kind": "dent", "at": [-22, 392], "yaw_deg": 10},
     {"id": "new_square", "kind": "patch", "at": [0, 658], "yaw_deg": 0},
-    {"id": "roost_split_sail", "kind": "split_sail", "at": [318, -5], "yaw_deg": -90}
+    {"id": "roost_split_sail", "kind": "split_sail", "at": [318, -5], "yaw_deg": -90},
+    {"id": "loom_track", "kind": "track", "points": [[-13.5, 18], [-12, 60], [-10, 118]]},
+    {"id": "quay_stop", "kind": "stop", "at": [-282, 2], "yaw_deg": 0}
   ],
   "smash_rows": [
     {"id": "loom_frames", "piece": "warp_frame", "at": [[2.2, -34, -4], [-2.2, -25, 4], [2.2, -16, -4], [-2.2, -7, 4], [2.2, 2, -4], [-2.2, 11, 4], [2.2, 20, -4], [-2.2, 29, 4]], "yarn_to": [38, 69], "stops_nest": "loom_nets", "opens": "loom_slot"},

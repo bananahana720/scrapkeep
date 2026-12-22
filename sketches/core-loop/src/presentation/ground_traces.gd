@@ -75,8 +75,10 @@ static func _on_stage_built(stage: int, terrain_ref: WeakRef) -> void:
 	var map = terrain.map_for(stage)
 	if "park" in map and map.park.has("trace_rows"):
 		var surface: Callable = terrain.park_ground(stage).finish_at.bind("sand")
+		# On cloth a dent is a mat, and highdraft_cloth.gd draws it.
+		var rows: Array = map.park["trace_rows"].filter(func(row: Dictionary) -> bool: return row["kind"] != "dent" or not map.park.has("air"))
 		var troughs: Array = map.park.get("chute_rows", []).map(FlumeChute.trough_of)
-		build(terrain.geometry_root(stage), map.park["trace_rows"], terrain.ground_callable(stage), surface, ParkDefs.world_of(stage), troughs)
+		build(terrain.geometry_root(stage), rows, terrain.ground_callable(stage), surface, ParkDefs.world_of(stage), troughs)
 
 
 # `ground` gives the solid ground's point at x, z, `surface` names what a point lies on. A line that begins and ends in

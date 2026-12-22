@@ -35,6 +35,9 @@ def pictures(kind, tile):
 
 def shown(park, surface):
     for row in park["trace_rows"]:
+        # On cloth a dent is a mat, and highdraft_cloth.gd draws it.
+        if "air" in park and row["kind"] == "dent":
+            continue
         grounds = {GROUND[surface[int((z + HALF) // STEP) * CELLS + int((x + HALF) // STEP)]] for x, z in line(row)} - {None}
         if park.get("chute_rows"):
             grounds.add("hard")
@@ -50,8 +53,7 @@ def shown(park, surface):
 for path in sorted(glob.glob(HERE + "/src/world/park/park_*.json")):
     park = json.load(open(path))
     folder = "%s/assets/park/%s" % (HERE, os.path.basename(path)[:-5])
-    # The Islands' marks lie on cloth, and highdraft_cloth.gd draws them.
-    if park.get("trace_rows") and "air" not in park:
+    if park.get("trace_rows"):
         paths = sorted({"res://" + p for p in shown(park, open(folder + "/surface.bin", "rb").read())})
         with open(folder + "/warm_traces.json", "w") as out:
             out.write(json.dumps(paths, indent=2) + "\n")
