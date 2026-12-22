@@ -6,9 +6,9 @@ extends RefCounted
 const ROWS := {
 	"park_islands": {
 		"job": "desk",
-		# Beside the tram's cable, looking up the road the ball comes down.
-		"at": Vector2(-12.0, -418.0),
-		"looks_at": Vector2(-2.0, -452.0),
+		# Ten metres left of the tram's cable, looking up the deck to the lip the ball comes over two seconds earlier.
+		"at": Vector2(-10.0, -412.0),
+		"looks_at": Vector2(-1.0, -440.0),
 	},
 }
 
