@@ -1,0 +1,190 @@
+{
+ "assets": [
+  {
+   "id": "w3_glove_bench",
+   "path": "res://assets/models/world_three/w3_glove_bench.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_glove_bench.py",
+    "note": "Weathered ash crew bench with four varied pairs of work gloves and one empty pair-wide gap showing a cleaner outline in the dust; runtime ground-fitted legs and storm rope."
+   }
+  },
+  {
+   "id": "w3_glove_bench_lod1",
+   "path": "res://assets/models/world_three/w3_glove_bench_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_glove_bench.py",
+    "note": "Mid LOD1 of w3_glove_bench."
+   }
+  },
+  {
+   "id": "w3_glove_bench_lod2",
+   "path": "res://assets/models/world_three/w3_glove_bench_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_glove_bench.py",
+    "note": "Far LOD2 of w3_glove_bench."
+   }
+  },
+  {
+   "id": "w3_lightning_hut",
+   "path": "res://assets/models/world_three/w3_lightning_hut.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
+    "note": "Low squat granite-and-sod lightning keeper hut on unequal lashed timber posts, steady amber lamp pane, bent roof rod, Hit_bell, and Hit_spool."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
+   "id": "w3_lightning_hut_lod1",
+   "path": "res://assets/models/world_three/w3_lightning_hut_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
+    "note": "Mid LOD1 of w3_lightning_hut."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
+   "id": "w3_lightning_hut_lod2",
+   "path": "res://assets/models/world_three/w3_lightning_hut_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
+    "note": "Far LOD2 of w3_lightning_hut."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
+   "id": "w3_mender_stool",
+   "path": "res://assets/models/world_three/w3_mender_stool.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands park (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_mender_stool.py",
+    "note": "Low three-legged ash stool with weathered wool cap, worn leather work gloves, and a 42 cm wooden netting needle loaded with pale raw-linen twine."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
+  },
+  {
+   "id": "w3_mender_stool_lod1",
+   "path": "res://assets/models/world_three/w3_mender_stool_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands park (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_mender_stool.py",
+    "note": "Mid LOD1 of w3_mender_stool."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
+  },
+  {
+   "id": "w3_mender_stool_lod2",
+   "path": "res://assets/models/world_three/w3_mender_stool_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands park (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_mender_stool.py",
+    "note": "Far LOD2 of w3_mender_stool."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
+  },
+  {
+   "id": "w3_rope_walk",
+   "path": "res://assets/models/world_three/w3_rope_walk.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "24 m open ropewalk shed with 7 m hemp-drying poles, Hit_wheel, and Hit_strands nodes."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 5
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+  },
+  {
+   "id": "w3_rope_walk_lod1",
+   "path": "res://assets/models/world_three/w3_rope_walk_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "Mid LOD1 of w3_rope_walk."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 5
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+  },
+  {
+   "id": "w3_rope_walk_lod2",
+   "path": "res://assets/models/world_three/w3_rope_walk_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "Far LOD2 of w3_rope_walk."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 5
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+  }
+ ]
+}

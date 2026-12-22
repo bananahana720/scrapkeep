@@ -44,7 +44,6 @@ const VERBS := {
 		"actions": {"cl_active": {"keys": [KEY_F], "pad": JOY_BUTTON_DPAD_DOWN}}},
 }
 const EXTRA_ACTIONS := {
-	"cl_retry": {"keys": [KEY_R], "pad": JOY_BUTTON_RIGHT_SHOULDER},
 	"cl_pause": {"keys": [KEY_P, KEY_ESCAPE], "pad": JOY_BUTTON_START},
 	"cl_consumable": {"keys": [KEY_C]},
 	"cl_radio_next": {"keys": [KEY_PERIOD]},
@@ -79,7 +78,6 @@ const DISPLAY_NAMES := {
 	"cl_bay_1": "Slot 1",
 	"cl_bay_2": "Slot 2",
 	"cl_bay_3": "Slot 3",
-	"cl_retry": "New run",
 	"cl_pause": "Pause",
 	"cl_consumable": "Item",
 	"cl_radio_next": "Next station",

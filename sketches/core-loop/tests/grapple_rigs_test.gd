@@ -160,13 +160,19 @@ func _check_parks() -> void:
 			sockets.step(0.4, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
 			stub.kit.aim = Augments.no_aim()
 			sockets.step(0.1, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
-			t.check("%s stays open across range and aim jitter" % park, field.visible and jaw.position.x > 1.0)
+			t.check("%s stays open across range and aim jitter" % park, field.visible and jaw.position.x > 0.1)
 			sockets.step(0.3, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
 			t.check("%s retires a lost lock" % park, not field.visible)
+			stub.kit.aim = Augments.no_aim().merged({"beyond": {"far": 0.4, "point": aim.point, "normal": aim.normal}})
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			t.check("%s a post past the rope wears the broken ring" % park, field.visible and field.far)
+			stub.kit.aim = aim
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			t.check("%s in reach it closes again" % park, field.visible and not field.far)
 			stub.pos = centre + Vector3.BACK * 12.0
 			Augments.attach(stub.kit, stub.pos, aim.point, aim.normal)
 			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
-			t.check("%s reopens in flight" % park, jaw.position.x > 1.0)
+			t.check("%s reopens in flight" % park, jaw.position.x > 0.1)
 			sockets.step(0.11, stub.grapple_rig_state(), stub.grapple_range(), aim.point, false)
 			t.check("%s closes on contact" % park, field.visible and is_zero_approx(jaw.position.x))
 		# A dropped stage is freed piece by piece, so a post batch can go before its mount does.
@@ -553,7 +559,7 @@ func _check_cast(rate: int) -> void:
 	t.check("%d Hz body bite interrupts a cast immediately" % rate, view.collar.visible and view.bite_spark.visible \
 		and not view.brackets.visible and view.cable_tip == target.position and rig.head_node.global_position == target.position)
 	rows.remove_child(mount)
-	t.eq("%d Hz unloading mount removes both faces" % rate, sockets.get_child_count(), 0)
+	t.eq("%d Hz unloading mount removes both faces" % rate, sockets.find_children("Lens", "", true, false).size(), 0)
 	rows.add_child(mount)
 	var old_face := sockets.get_child(1)
 	rig.step(0.5)

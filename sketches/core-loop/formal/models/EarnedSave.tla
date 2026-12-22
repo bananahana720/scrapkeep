@@ -3,8 +3,7 @@
    sketches/core-loop/src/core/run_state.gd _try_death_save and to_entrance_doc / from_entrance_doc,
    sketches/core-loop/src/core/flow.gd _on_death_saved, _save, _flush_save_spend, _clear_save_spend and its callers,
    enter_stage, _on_launched, _record_end, resume_run and _begin_run (from the title, the summary, the pause menu's
-   Restart in sketches/core-loop/src/ui/pause_menu.gd and the held R in sketches/core-loop/src/game.gd
-   step_restart_hold), and sketches/core-loop/src/core/run_store.gd save, load and clear.
+   Restart in sketches/core-loop/src/ui/pause_menu.gd), and sketches/core-loop/src/core/run_store.gd save, load and clear.
    references/earnedsave-coverage.md has the code behind every step.
 
    A write can be refused (store.save returns write_failed, or store.clear cannot write its tombstone, and the file
@@ -78,7 +77,7 @@ Init ==
   /\ owedDoc = NoDoc /\ disk = NoDoc
   /\ fails = 0 /\ writes = 0 /\ rid = 0 /\ runs = 0 /\ fired = [r \in 0..MaxWrites |-> 0] /\ last = "Init"
 
-\* flow.new_run -> _begin_run, from the title (choose_class), the summary, the pause menu's Restart or a held R in
+\* flow.new_run -> _begin_run, from the title (choose_class), the summary or the pause menu's Restart in
 \* play. Under NewRunFlushes (P9, closing ES-3), _begin_run calls _flush_save_spend() first and does not drop the debt
 \* if writes are still refused: a landed flush writes the old run's spend, a landed new entrance replaces the old run
 \* on disk and clears the debt without marking the new run spent, and if both writes are refused _owed_entrance stays
@@ -153,7 +152,7 @@ ToTitle ==
   /\ last' = IF Owing THEN "TitleFlush" ELSE "ToTitle"
   /\ UNCHANGED <<proc, part, spent, held, writes, rid, runs, fired>>
 
-\* retry_stage (a held R in the storeless flow, a stage replay): the owed spend is flushed first; run.restore leaves
+\* retry_stage (the storeless flow, a stage replay): the owed spend is flushed first; run.restore leaves
 \* death_save_spent as it is.
 Retry ==
   /\ proc = "up" /\ flow = "stage"

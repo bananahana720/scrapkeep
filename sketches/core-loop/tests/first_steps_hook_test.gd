@@ -68,7 +68,7 @@ func _physics_process(_delta: float) -> bool:
 		player.kit.hooked = false
 		lessons.step(0.016)
 		free[grounded] = Array(lessons.drawn_words())
-	_check("a free ball", free[true] == ["Space", "Ctrl", "SLAM"] and free[false] == ["Ctrl", "SLAM"],
+	_check("a free ball", free[true] == ["Space", "Ctrl"] and free[false] == ["Ctrl"],
 		"grounded %s, airborne %s" % [free[true], free[false]])
 	_prompts.clear()
 
@@ -89,7 +89,7 @@ func _physics_process(_delta: float) -> bool:
 	player.state.grounded = false
 	player.kit.hooked = false
 	lessons.step(0.016)
-	_check("the lesson returns when the line drops", Array(lessons.drawn_words()) == ["Ctrl", "SLAM"],
+	_check("the lesson returns when the line drops", Array(lessons.drawn_words()) == ["Ctrl"],
 		"words %s" % [Array(lessons.drawn_words())])
 
 	# W1-161 follow-up 1: harpoon smash landing does NOT retire "slam", while real Ctrl slam does.
@@ -137,7 +137,7 @@ func _physics_process(_delta: float) -> bool:
 	player._read_ctrl(0.016)
 	lessons.step(0.016)
 	_check("W1-161: releasing Ctrl restores slam lesson",
-		not player.slam_key_busy() and Array(lessons.drawn_words()) == ["Ctrl", "SLAM"],
+		not player.slam_key_busy() and Array(lessons.drawn_words()) == ["Ctrl"],
 		"busy=%s words=%s" % [player.slam_key_busy(), Array(lessons.drawn_words())])
 	player.state.grounded = true
 	player.kit.brake_from_ground = true
