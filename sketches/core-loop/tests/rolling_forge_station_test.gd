@@ -13,6 +13,7 @@ const Offers := preload("res://src/combat/actives/active_offers.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const RewardView := preload("res://src/ui/reward_view.gd")
+const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 
@@ -58,9 +59,9 @@ func _run() -> void:
 	_projection()
 	_meta()
 	await _station()
-	await _greeting()
 	_recipes()
 	_carry()
+	await _greeting()
 	game.queue_free()
 	await process_frame
 	await process_frame
@@ -153,38 +154,37 @@ func _station() -> void:
 # The forge stands just past the start: a ball that rushes by leaves the greeting up until it can be
 # read, a ball that slows down gets the forge's panel at once.
 func _greeting() -> void:
-	var ws = game.workshop()
-	ws.armed = true
-	var bubble = ws.bubble
-	var panel = ws.station_prompt
 	for speed in [21.0, 0.0]:
-		await _greet(bubble)
-		var hold: float = bubble._hold
-		var up: bool = bubble.greeting() and hold > 2.0
+		game.flow.show_title()
+		await process_frame
+		game.flow.press_start()
+		game.flow.choose_class(0)
+		await process_frame
+		game.flow.enter_stage(1, Vector3.ZERO, false)
+		game.world.activities.finish_build()
+		var ws = game.workshop()
+		ws.armed = true
+		var bubble = ws.bubble
+		var panel = ws.station_prompt
+		var waited := 0.0
+		while not bubble.greeting() and waited < 15.0:
+			game.player.reset_to(game.world.activities.sites[0].global_position + Vector3(0.0, 40.0, 0.0))
+			game.player.state.grounded = true
+			await process_frame
+			waited += root.get_process_delta_time()
+		var up: bool = bubble.greeting()
+		var hold: float = MossBubble.HOLD_BASE + MossBubble.HOLD_PER_WORD * String(bubble.text).split(" ", false).size()
 		var offered := false
 		var read_for := 0.0
 		while bubble.greeting() and not panel.visible:
 			_at_forge(speed)
 			await process_frame
 			offered = offered or game.build.economy.preview == "Salvage"
-			if bubble.greeting():
-				read_for = bubble._clock
+			read_for += root.get_process_delta_time()
 		if speed > 0.0:
 			_check(up and offered and read_for > hold - 0.5, "a forge rushed past leaves the greeting up: up %s, forge in reach %s, read %.2f of %.2f s" % [up, offered, read_for, hold])
 		else:
 			_check(up and offered and panel.visible and not bubble.greeting() and read_for < 0.5, "a forge slowed down at takes the screen at once: up %s, forge in reach %s, panel %s after %.2f s" % [up, offered, panel.visible, read_for])
-
-
-func _greet(bubble) -> void:
-	bubble._end_exchange(false)
-	bubble._zones_played.clear()
-	for frame in 900:
-		if bubble.greeting():
-			return
-		game.player.reset_to(game.world.activities.sites[0].global_position + Vector3.UP * 60.0)
-		game.player.state.grounded = true
-		await process_frame
-		bubble._begin_exchange(game.run.stage)
 
 
 func _at_forge(speed: float) -> void:
