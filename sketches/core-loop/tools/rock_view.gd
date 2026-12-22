@@ -126,6 +126,9 @@ func _track(id: String) -> void:
 			root.get_texture().get_image().save_jpg(out.path_join("%04d.jpg" % n), 0.93)
 			print("TRACK ", n, " ", ball, " ", eye, " ", game.ctx.terrain.floor_height(eye.x, eye.z) - eye.y)
 	print("PAN ", id, " peak=%.3f m frame=%d" % [peak, worst])
+	# A one-frame jump of a ball radius is visible even at 30 Hz.
+	if peak > Tuning.RADIUS:
+		failures += 1
 	game.player.source.hold.clear()
 	game.ctx.calm = true
 

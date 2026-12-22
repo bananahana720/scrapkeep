@@ -788,11 +788,19 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 	# For a glancing hit start at the edge to avoid a long sweep
 	# nearly parallel to the face.
 	var oblique := smoothstep(0.55, 0.9, absf(normal.dot(axes.x)))
+	var opposite := near - across * 4.5
+	var edge_gap := 0.0
+	var opposite_gap := 0.0
 	var first := near if oblique == 0.0 else edge
 	var second := edge if oblique == 0.0 else near
-	for point: Vector3 in [first, second, near - across * 4.5, near + across * 2.25, near - across * 2.25,
+	for point: Vector3 in [first, second, opposite, near + across * 2.25, near - across * 2.25,
 			ball + (high + across) * 4.6, ball + (high - across) * 4.6, ball + high * 4.6]:
-		if point.y < float(floor_at.call(point.x, point.z)) + CAM_FLOOR_CLEARANCE:
+		var gap := point.y - float(floor_at.call(point.x, point.z))
+		if point == edge:
+			edge_gap = gap
+		elif point == opposite:
+			opposite_gap = gap
+		if gap < CAM_FLOOR_CLEARANCE:
 			continue
 		_query.transform.origin = point
 		if not space.intersect_shape(_query, 1).is_empty():
@@ -818,7 +826,7 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 			var eased := previous.move_toward(stop - ball, step)
 			var view := axes.inverse() * eased
 			var extent := view.z * half
-			if extent >= 4.5 and absf(view.x) <= extent * 0.85 and absf(view.y) <= extent * 0.45:
+			if extent >= 4.5 and extent <= 24.0 and absf(view.x) <= extent * 0.85 and absf(view.y) <= extent * 0.45:
 				_query.transform.origin = ball + eased
 				if space.intersect_shape(_query, 1).is_empty() and ball.y + eased.y > float(floor_at.call(ball.x + eased.x, ball.z + eased.z)):
 					return ball + eased
@@ -829,6 +837,26 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 	var lean := smoothstep(0.0, 0.32, absf(normal.dot(axes.x)))
 	var centre := ball + (back + axes.y * 0.25) * 4.6
 	var eye := centre.lerp(near.lerp(edge, lean), smoothstep(-2.85, PROBE_RADIUS, clearance))
+	# On broken banks a single triangle can point across the canyon.
+	# Use the actual height difference across the framing window there.
+	# Keep the contact plane for cliffs whose top is far above both eyes.
+	var bank := smoothstep(-12.0, -6.0, minf(edge_gap, opposite_gap))
+	if bank > 0.0:
+		var slope := clampf((edge_gap - opposite_gap) / 2.5, -1.0, 1.0)
+		var shoulder := near + across * (4.5 * slope)
+		var reach := smoothstep(-3.5, PROBE_RADIUS, maxf(edge_gap, opposite_gap))
+		eye = eye.lerp(centre.lerp(shoulder, reach), bank)
+	# Every exit was blocked. Ease the offset in the current framing
+	# window, even if a turn puts the last eye just outside its edge.
+	if previous.is_finite():
+		var view := axes.inverse() * previous
+		var extent := clampf(view.z * half, 4.5, 24.0)
+		view.z = extent / half
+		view.x = clampf(view.x, -extent * 0.85, extent * 0.85)
+		view.y = clampf(view.y, -extent * 0.45, extent * 0.45)
+		var prior := axes * view
+		if prior.distance_to(previous) < 1.0:
+			eye = ball + prior.move_toward(eye - ball, 16.0 * get_process_delta_time())
 	if cut_rock.is_valid():
 		cut_rock.call(eye, ball, float(floor_at.call(eye.x, eye.z)) - eye.y)
 	return eye
