@@ -87,6 +87,7 @@ var _stride := Vector3.ZERO
 var _stride_goal := Vector3.ZERO
 var _eye: Node3D
 var _crew_built := false
+var _rim_parts: Array[int] = []
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -123,6 +124,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_crew_built = true
 		_build_crew()
 		_build_tool()
+		var parts := preload("res://src/combat/enemy_footprint.gd").attach(self, kind, half_height)
+		if kind in ["ballast_heavy", "gap_net"]:
+			_rim_parts = parts
 		EnemyModelKit.dress_enamel(kind, _material)
 		_eye = CrewLamp.fit(reaction_pivot, kind, world_root)
 	else:
@@ -139,6 +143,19 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 			_gait = EnemyGait.new()
 		_gait.steps = not EnemyClips.ROWS.has(kind) and Roster.CHASSIS.get(kind, {}).get("move_class", "") != "airborne"
 		_sync_counter_reaction_bus()
+
+
+# The ball can hit an overhang, but only the feet can support a crew on a rim.
+# Exclude the overhang only from the crew's own sweep, never from ball contacts.
+func _move_body(delta: float, desired: Vector3) -> void:
+	if _rim_parts.is_empty() or (is_on_floor() and not is_knocked()):
+		super(delta, desired)
+		return
+	for owner_id in _rim_parts:
+		shape_owner_set_disabled(owner_id, true)
+	super(delta, desired)
+	for owner_id in _rim_parts:
+		shape_owner_set_disabled(owner_id, false)
 
 
 func set_lod_tier(next_tier: int) -> void:
@@ -263,6 +280,15 @@ func _roam(to_ball: Vector3) -> Vector3:
 	if distance < keep_near:
 		return -toward * walk_speed
 	return toward.cross(Vector3.UP) * _strafe * walk_speed * 0.5
+
+
+func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
+	if _dead:
+		return
+	_stagger()
+	stun_left = maxf(stun_left, seconds)
+	_rest = maxf(_rest, seconds)
+	super(seconds, direction, force)
 
 
 func knock(direction: Vector3, force: float) -> void:

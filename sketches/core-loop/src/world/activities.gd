@@ -41,11 +41,17 @@ const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const SurgeCourse := preload("res://src/world/surge_course.gd")
+const TroughCourse := preload("res://src/world/trough_course.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
+const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const Destructibles := preload("res://src/world/destructibles.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 
 signal sluice_opened(row_id: String)
 signal sluice_closed(row_id: String)
 
+const OUTPOST_WARNING := 0.75
+const OUTPOST_CLEARANCE := 3.0
 const PAY_RARITIES := ["common", "rare"]
 const PAY_SCRAP := 180
 const POCKET_KIT := "res://assets/models/world_one/pocket_kit.glb"
@@ -186,6 +192,7 @@ const LET_GO_M := 100.0
 
 var ctx
 var sites: Array = []
+var job_pays := Callable()
 var _keep_map
 var _keep_rows: Array = []
 var _piece_paid := false
@@ -261,6 +268,7 @@ class Site extends Node3D:
 	var reward_parts: Array = []
 	var cap: Node3D
 	var pickup_taken := false
+	var double_cogs := false
 	var inside_pickup := true
 	var fired_glow: StandardMaterial3D
 	var hazards: Array = []
@@ -308,6 +316,12 @@ class Site extends Node3D:
 	var course
 	var surge_row := ""
 	var surge_live := false
+	var camp_piece_id := ""
+	var camp_broken := false
+	var warning_left := -1.0
+	var crew_exits: Array[Vector3] = []
+	var crew_forward := Vector3.ZERO
+	var camp_enemy_kind := ""
 	var surge_wait := 0.0
 	var surge_shown := -1.0
 	var yard
@@ -534,8 +548,7 @@ func _enter_stage(retry: bool) -> void:
 		else:
 			_arm(site)
 			last_entry_adopted += 1
-		_attach_site_runoff(site, entry)
-		sites.append(site)
+		_attach_stage_site(site, entry)
 	if not ahead.is_empty():
 		_uncover(ahead)
 	if _graph_map != "":
@@ -544,7 +557,11 @@ func _enter_stage(retry: bool) -> void:
 	_pending_stage = true
 
 
-func _attach_site_runoff(site: Site, entry: Dictionary) -> void:
+# Prebuilding a site during flight must not register a body in the outgoing park.
+func _attach_stage_site(site: Site, entry: Dictionary) -> void:
+	sites.append(site)
+	if site.id == "enemy_camp":
+		_host_camp_machine(site)
 	if entry.spec.get("runoff", false):
 		var runoff := MonsoonRunoff.new()
 		site.add_child(runoff)
@@ -588,8 +605,7 @@ func finish_build() -> void:
 	while not _pending_entries.is_empty():
 		var entry: Dictionary = _pending_entries.pop_front()
 		var site := _build_entry(entry, stage_modifier)
-		_attach_site_runoff(site, entry)
-		sites.append(site)
+		_attach_stage_site(site, entry)
 		if site.id == "hauler_bounty":
 			_pending_bounties.append(site)
 	while not _pending_wards.is_empty():
@@ -618,8 +634,7 @@ func _process(_delta: float) -> void:
 	while not _pending_entries.is_empty():
 		var entry: Dictionary = _pending_entries.pop_front()
 		var site := _build_entry(entry, stage_modifier)
-		_attach_site_runoff(site, entry)
-		sites.append(site)
+		_attach_stage_site(site, entry)
 		if site.id == "hauler_bounty":
 			_pending_bounties.append(site)
 		if Time.get_ticks_usec() >= deadline:
@@ -793,14 +808,22 @@ func _arm(site: Site) -> void:
 
 
 func _on_launched(_velocity: Vector3) -> void:
-	_drop_ahead()
 	var flow = ctx.get("flow")
+	# A ride emits launched at the crest, in the very tick that takes the sites.
+	if flow != null and flow.has_method("riding_exit") and flow.riding_exit() and flow.state_name() == "launch":
+		return
+	_drop_ahead()
 	if flow == null or not flow.state_name() in ["gates", "launch"] or ctx.stages.is_world_last(ctx.run.stage):
 		return
 	_start_ahead(ctx.run.stage + 1)
 
 
 func _on_flow_changed(state: String) -> void:
+	if state == "launch" and ctx.flow.has_method("riding_exit") and ctx.flow.riding_exit():
+		_drop_ahead()
+		if not ctx.stages.is_world_last(ctx.run.stage):
+			_start_ahead(ctx.run.stage + 1)
+		return
 	if state != "victory":
 		return
 	_drop_ahead()
@@ -993,6 +1016,12 @@ func clear() -> void:
 	for shell in free_shells:
 		if is_instance_valid(shell):
 			shell.queue_free()
+	var fallback_dest := get_node_or_null("CampActivityDestructibles")
+	if fallback_dest != null and is_instance_valid(fallback_dest):
+		if fallback_dest.has_method("teardown"):
+			fallback_dest.teardown()
+		remove_child(fallback_dest)
+		fallback_dest.queue_free()
 	_pending_stage = false
 
 
@@ -1614,7 +1643,7 @@ func _physics_process(delta: float) -> void:
 				"surge":
 					_watch_surge(s, delta, ball)
 				"pack_dead":
-					_watch_ambush(s, ball)
+					_watch_ambush(s, ball, delta)
 				"brute_dead":
 					if is_instance_valid(s.brute) and s.bounty_active != s.brute.bounty_woken:
 						s.bounty_active = s.brute.bounty_woken
@@ -2022,20 +2051,176 @@ static func draw_marks(graph, seed_value: int, pool: Array = []) -> Array:
 	return marks
 
 
-func _watch_ambush(s: Site, ball: Vector3) -> void:
+func event_in_progress() -> bool:
+	for site in sites:
+		if not is_instance_valid(site) or site.done or site.failed or site.rule.finishes == "trade":
+			continue
+		if site.rule.finishes == "brute_dead":
+			if site.bounty_active:
+				return true
+		elif site.started or site.warning_left >= 0.0:
+			return true
+	return false
+
+
+func live_camp_sites() -> Array:
+	var out := []
+	for s in sites:
+		if not is_instance_valid(s) or s.done or s.id != "enemy_camp" or s.camp_piece_id == "":
+			continue
+		if not _is_camp_machine_broken(s):
+			var yaw_deg := rad_to_deg(atan2(-s.global_position.x, -s.global_position.z))
+			var smoke3 := EnemyCampBodies.smoke_world(s.camp_enemy_kind, s.global_position, yaw_deg)
+			out.append({"id": s.row_id if s.row_id != "" else s.camp_piece_id, "at": s.global_position, "smoke_at": smoke3})
+	return out
+
+
+func rebuild_stage_sites(retry := false) -> void:
+	_enter_stage(retry)
+
+
+func step_camp_watch(s: Site, ball: Vector3, delta := 1.0 / 60.0) -> void:
+	_watch_ambush(s, ball, delta)
+
+
+func _camp_destructibles():
+	var pieces = ctx.get("destructibles") if ctx != null else null
+	if pieces != null and is_instance_valid(pieces):
+		return pieces
+	var existing := get_node_or_null("CampActivityDestructibles")
+	if existing != null and is_instance_valid(existing) and not existing.is_queued_for_deletion():
+		return existing
+	var fallback := Destructibles.new()
+	fallback.name = "CampActivityDestructibles"
+	fallback.build({"destructible_rows": []}, {"ctx": ctx, "root": self, "no_visuals": not ParkTerrain.draw_regions})
+	return fallback
+
+
+func _host_camp_machine(s: Site) -> void:
+	var kinds: Array = s.rule.get("pack", [])
+	var enemy_kind := String(kinds[0]) if not kinds.is_empty() else "chaser"
+	var suffix := s.row_id if s.row_id != "" else "%d_%d" % [roundi(s.global_position.x), roundi(s.global_position.z)]
+	var piece_id := "activity_camp_" + suffix
+	var pieces = _camp_destructibles()
+	if pieces == null:
+		return
+	s.camp_piece_id = piece_id
+	s.camp_enemy_kind = enemy_kind
+	s.camp_broken = false
+	var yaw_deg := rad_to_deg(atan2(-s.global_position.x, -s.global_position.z))
+	var mouth := EnemyCampBodies.door_world(enemy_kind, s.global_position, yaw_deg)
+	s.crew_forward = EnemyCampBodies.door_forward(enemy_kind, yaw_deg)
+	var side := s.crew_forward.cross(Vector3.UP)
+	s.crew_exits.clear()
+	for i in kinds.size():
+		var slot := mouth + side * (float(i) - (kinds.size() - 1) * 0.5) * 1.6
+		s.crew_exits.append(ctx.terrain.drop_point(slot.x, slot.z, 1.0))
+	if pieces.has_piece(piece_id):
+		return
+	var row := EnemyCampBodies.make_piece_row(
+		piece_id, enemy_kind, s.global_position, yaw_deg, 60.0, "ram", 0, ParkTerrain.draw_regions,
+		{
+			"on_break": func(_id: String, at: Vector3) -> void: _on_activity_camp_broken(s, at),
+		})
+	pieces.add_piece(row)
+
+
+func _on_activity_camp_broken(s: Site, at: Vector3) -> void:
+	if not is_instance_valid(s):
+		return
+	s.camp_broken = true
+	_knockdown_pack(s, at)
+	if ctx != null and ctx.events != null and is_instance_valid(ctx.events):
+		ctx.events.world_fact.emit("camp_broken", at)
+
+
+func _knockdown_pack(s: Site, at: Vector3) -> void:
+	var pieces = ctx.get("destructibles") if ctx != null else null
+	for enemy in s.pack:
+		if enemy == null or not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
+			continue
+		var away: Vector3 = enemy.global_position - at
+		away.y = 0.0
+		var dir := away.normalized() if away.length_squared() > 0.0001 else Vector3.FORWARD
+		if enemy.has_method("knockdown"):
+			enemy.knockdown(3.0, dir + Vector3.UP * 0.35, 16.0)
+		elif enemy.has_method("knock"):
+			enemy.knock(dir + Vector3.UP * 0.35, 16.0)
+		if pieces != null and is_instance_valid(pieces) and pieces.has_method("spawn_sparks"):
+			pieces.spawn_sparks(enemy.global_position + Vector3.UP * 0.9, 8, Vector3.UP, 12.0)
+
+
+func _is_camp_machine_broken(s: Site) -> bool:
+	if s.camp_piece_id == "":
+		return true
+	if s.camp_broken:
+		return true
+	var pieces = ctx.get("destructibles") if ctx != null else null
+	if pieces == null or not is_instance_valid(pieces):
+		pieces = get_node_or_null("CampActivityDestructibles")
+	if pieces == null or not is_instance_valid(pieces) or not pieces.has_piece(s.camp_piece_id):
+		return true
+	return String(pieces.state_of(s.camp_piece_id)) == "shattered"
+
+
+func _watch_ambush(s: Site, ball: Vector3, delta: float) -> void:
+	if s.done:
+		return
+	var machine_dead := _is_camp_machine_broken(s)
+	if s.id == "enemy_camp" and machine_dead:
+		if _alive(s.pack) == 0:
+			_finish(s, s.global_position)
+		return
 	if not s.started:
 		if ctx.calm or not ctx.can_spawn():
 			return
-		if _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > RING_HEIGHT:
-			return
-		_spawn_pack(s)
-		if s.started:
-			_activity_music(s.id, "telegraph")
+		if s.warning_left < 0.0:
+			if _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > RING_HEIGHT:
+				return
+			if s.id == "enemy_camp":
+				if not _mouth_clear(s, ball):
+					return
+				_camp_destructibles().open_piece_door(s.camp_piece_id)
+				s.warning_left = OUTPOST_WARNING
+				_activity_music(s.id, "telegraph")
+				return
+			_spawn_pack(s)
+			if s.started:
+				_activity_music(s.id, "telegraph")
+		else:
+			s.warning_left -= delta
+			if s.warning_left <= 0.0:
+				s.warning_left = -1.0
+				if _mouth_clear(s, ball):
+					_release_crew(s)
 		return
-	if _alive(s.pack) == 0:
+	if _alive(s.pack) == 0 and machine_dead:
 		if s.id == "ambush_altar":
 			ctx.events.ambush_ended.emit(s.id, true, s.global_position)
 		_finish(s, s.global_position)
+
+
+# A player may roll into any of the final slots during the warning.
+func _mouth_clear(s: Site, ball: Vector3) -> bool:
+	for point in s.crew_exits:
+		if _planar(point, ball) < OUTPOST_CLEARANCE:
+			return false
+	return true
+
+
+func _release_crew(s: Site) -> void:
+	var kinds: Array = s.rule.pack
+	for i in kinds.size():
+		var enemy = ctx.spawner.spawn_enemy(kinds[i], s.crew_exits[i])
+		if enemy != null:
+			_track_attacker(s.pack, enemy)
+			enemy.rally_to(s.crew_exits[i] + s.crew_forward * 4.0, 0.65)
+	s.started = not s.pack.is_empty()
+	if s.started:
+		if not s.interior.is_empty():
+			_begin_hazards(s, 1)
+		if s.fog != null:
+			s.fog.begin(1)
 
 
 func _spawn_pack(s: Site) -> void:
@@ -2174,16 +2359,24 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 
 func _build_surge(s: Site, spec: Dictionary) -> void:
 	var map = ctx.terrain.map()
-	if not "park" in map or map.park.is_empty() or String(spec.get("route", "")) == "":
+	if not "park" in map or map.park.is_empty():
 		return
-	var course := SurgeCourse.new()
-	s.add_child(course)
-	var ring := Vector2(s.global_position.x, s.global_position.z)
-	course.setup({"ring": ring, "route": spec.route}, ctx.tuning.f("cruise"), map.park, Callable(ctx.terrain, "height"))
-	if course.model.route.points.size() < 2:
-		course.queue_free()
+	if spec.has("trough"):
+		var ride := TroughCourse.new()
+		s.add_child(ride)
+		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds())
+		s.course = ride
+	elif String(spec.get("route", "")) != "":
+		var course := SurgeCourse.new()
+		s.add_child(course)
+		var ring := Vector2(s.global_position.x, s.global_position.z)
+		course.setup({"ring": ring, "route": spec.route}, ctx.tuning.f("cruise"), map.park, Callable(ctx.terrain, "height"))
+		if course.model.route.points.size() < 2:
+			course.queue_free()
+			return
+		s.course = course
+	else:
 		return
-	s.course = course
 	var activity := String(spec.get("row", s.id))
 	for row in map.park.get("event_rows", []):
 		if row.kind == "sluice_surge" and row.trigger.get("on") == "activity" and row.trigger.get("value") == activity:
@@ -2217,7 +2410,9 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 	var model = s.course.model
 	if not s.started:
 		s.relay_cooldown -= delta
-		if s.relay_cooldown > 0.0 or _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > RING_HEIGHT:
+		var enters: bool = s.course.starts(ball) if s.course is TroughCourse else \
+			_planar(ball, s.global_position) <= float(s.rule["ring"]) and absf(ball.y - s.global_position.y) <= RING_HEIGHT
+		if s.relay_cooldown > 0.0 or not enters:
 			return
 		s.started = true
 		# Open chutes have no siren to wait for. Score the first downhill pass.
@@ -2235,7 +2430,7 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 		return
 	var velocity: Vector3 = ctx.player.state.velocity
 	var outcome: String = model.step(delta, ball, velocity)
-	ctx.player.add_external_accel(EventDirector.never_brake(model.push(ball, velocity), velocity))
+	ctx.player.add_external_accel(EventDirector.never_brake(s.course.shove(ball, velocity), velocity))
 	s.course.show_live(outcome == "", fmod(model.elapsed * 2.0, 1.0))
 	s.view.word.text = model.status()
 	if model.progress() - s.surge_shown >= RELAY_PROGRESS_STEP:
@@ -2655,6 +2850,8 @@ func _finish(s: Site, at: Vector3) -> void:
 		return
 	assert(s.rule.has("pay"), "activities: rule missing pay for '%s'" % s.id)
 	s.done = true
+	# Reserve the bonus on completion. Two crates may be picked up in either order.
+	s.double_cogs = job_pays.is_valid() and job_pays.call(s.id)
 	for hazard in s.hazards:
 		hazard.stop()
 	if s.rule.has("bundle"):
@@ -2694,7 +2891,8 @@ func _finish(s: Site, at: Vector3) -> void:
 	if s.pickup_part != "":
 		s.pickup = ActivityView.gem(String(s.rule.cue.view) if s.rule.has("bundle") or s.yard != null else s.id)
 		s.add_child(s.pickup)
-		s.pickup.global_position = at
+		var lift := Vector3.UP * (EnemyCampBodies.remains_height(s.camp_enemy_kind) + 0.5) if s.id == "enemy_camp" and s.camp_piece_id != "" else Vector3.ZERO
+		s.pickup.global_position = at + lift
 		if far_rung(s):
 			WorldFx.fire("secret_found", at + Vector3.UP)
 		s.inside_pickup = _planar(ctx.player.ball_position(), at) <= PICKUP_REACH
@@ -2752,7 +2950,7 @@ func _pay_scrap(s: Site, at: Vector3) -> void:
 		# Keep more than the starting lead over the flood.
 		if model.gate_distances[-1] - model.front > -model.front_start:
 			cogs += int(pay.speed_bonus)
-	ctx.run.add_cogs(cogs)
+	ctx.run.add_cogs(cogs * 2 if s.double_cogs else cogs)
 	if s.stakes != null:
 		s.stakes.set_parts("")
 	if pay.has("curse") and s.pickup_taken:

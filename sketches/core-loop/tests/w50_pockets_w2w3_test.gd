@@ -6,7 +6,7 @@ extends SceneTree
 # - PocketDraw W2/W3 level-ground TIDY safety without anchor starvation, world-filtered draws
 #   and JSON cache round-trip / validation.
 # - W2 & W3 BreatherRows (line coverage, free nodes, fight clearance, RADIUS; park_crown empty)
-#   and LockRows (non-holding, unplated W2/W3 waves, no ballast_heavy, park_pit 0 gate packs).
+#   and LockRows (non-holding, unplated W2/W3 waves, no ballast_heavy, park_pit 0 conduits).
 # - 6 secret rooms (1 per stage across Worlds 1-3) on real off-line dead-end anchors with <= 40w
 #   dry crew logs, keeping first_win_secrets_test's ROOMS contract intact.
 # - W2 malpais_monsoon & W3 highdraft_eclipse shift variants preserving W1 BUILT order, ruling al
@@ -203,7 +203,8 @@ func _check_pocket_builds() -> void:
 func _check_pocket_draw_w2w3() -> void:
 	# After w50/map-w3-roboquest added 2 authored activities and 4 storm wires to park_crown,
 	# park_crown holds 180 raw / 99 tidy anchors for 3 drawn slots (CAP 8 - 5 authored).
-	var min_anchors := {"park_pit": 1000, "park_sinkhole": 1000, "park_islands": 400, "park_crown": 80}
+	# park_sinkhole fills 3 drawn slots too, on a 0.7 km2 floor that its routes mostly cover.
+	var min_anchors := {"park_pit": 1000, "park_sinkhole": 100, "park_islands": 400, "park_crown": 80}
 	for stage in [3, 4, 5, 6]:
 		var map_id := String(ParkDefs.of(stage).map)
 		var world := ParkDefs.world_of(stage)
@@ -305,7 +306,7 @@ static func _lock_waves_safe(waves: Array) -> bool:
 
 
 func _check_locks_w2w3() -> void:
-	_t.eq("park_pit keeps 0 gate packs (wayfinding pin)", int(LockRows.row("park_pit").get("gate", {}).get("packs", 0)), 0)
+	_t.eq("park_pit keeps 0 conduits (wayfinding pin)", int(LockRows.row("park_pit").get("conduits", 0)), 0)
 	for map_id in ["park_pit", "park_sinkhole", "park_islands", "park_crown"]:
 		var r := LockRows.row(map_id)
 		_t.check("%s has lock row" % map_id, r.has("lock") and r["lock"] is Dictionary)

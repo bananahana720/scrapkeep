@@ -20,6 +20,20 @@ const LAYER := 120
 
 signal covered
 signal finished
+signal settling_changed
+
+# Driver caches are specific to this machine. A burst of slow surface builds
+# calls for a full warm pass, even when every resource was loaded from disk.
+const COLD_DRAW_US := 200000
+const QUIET_DRAWS := 4
+# A view that never settles must not keep the player out of the game for good.
+const SETTLE_MAX_S := 120.0
+var settling := false
+var _draw_started := 0
+var _draw_total := 0
+var _quiet := 0
+var _cold := false
+var first_start := false
 
 var live := false
 var force_live := false
@@ -31,12 +45,15 @@ var _on_cover := Callable()
 var _ready_check := Callable()
 var _cover_gate := Callable()
 var _wind_s := WIND_S
+var _last_menu_frame := 0
 var _wordless := false
 var _layer: CanvasLayer
 var _panel: ColorRect
 var _word: Label
 var _glyph: TextureRect
 var _material: ShaderMaterial
+var _preparation: Preparation
+var _cockpit: Control
 
 
 func _ready() -> void:
@@ -84,12 +101,33 @@ func _ready() -> void:
 	set_process(false)
 
 
+func prepare_swipe() -> void:
+	# Canvas shaders compile on first draw. At zero progress this pixel
+	# is transparent and the live input-blocking layer stays hidden.
+	var sample := ColorRect.new()
+	sample.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sample.size = Vector2.ONE
+	sample.material = _material
+	add_child(sample)
+	RenderingServer.frame_post_draw.connect(sample.queue_free, CONNECT_ONE_SHOT)
+
+
 func busy() -> bool:
 	return phase != IDLE
 
 
-func play(on_cover: Callable, wind := Callable(), ready_check := Callable()) -> bool:
-	return _begin(on_cover, wind, ready_check, Callable(), 0.0 if HighdraftFx.preferred else WIND_S, false)
+func destination(row: Dictionary) -> void:
+	var key := String(row.get("map", row.get("kind", "")))
+	var path := "res://assets/arrival/%s.jpg" % key
+	var picture := load(path) as Texture2D if live and key != "" and ResourceLoader.exists(path) else null
+	_material.set_shader_parameter("destination", picture)
+	_material.set_shader_parameter("pictured", picture != null)
+	_word.anchor_top = 0.76 if picture != null else 0.5
+	_word.anchor_bottom = _word.anchor_top
+
+
+func play(on_cover: Callable, wind := Callable(), ready_check := Callable(), cover_gate := Callable()) -> bool:
+	return _begin(on_cover, wind, ready_check, cover_gate, 0.0 if HighdraftFx.preferred else WIND_S, false)
 
 
 func play_over_flight(on_cover: Callable, cover_gate: Callable, ready_check := Callable(), flight_s := 0.0, taken_part := "") -> bool:
@@ -108,6 +146,14 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	_ready_check = ready_check
 	_cover_gate = cover_gate
 	_wind_s = wind_s
+	_last_menu_frame = 0 if wordless else Time.get_ticks_usec()
+	_cold = first_start
+	first_start = false
+	_quiet = 0
+	if not wordless and not force_live and ready_check.is_valid():
+		_draw_total = _compiled()
+		RenderingServer.frame_pre_draw.connect(_before_draw)
+		RenderingServer.frame_post_draw.connect(_after_draw)
 	var stamped := _dress_word(taken_part)
 	_wordless = wordless and not stamped
 	_t = 0.0
@@ -119,6 +165,79 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 		wind.call()
 	set_process(true)
 	return true
+
+
+# A new 2D card can compile even on a fully warm park. Watch the cumulative
+# 3D surface and draw counters, excluding background specializations.
+static func _compiled() -> int:
+	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE) \
+		+ RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW)
+
+
+func _before_draw() -> void:
+	_draw_started = Time.get_ticks_usec()
+
+
+func _after_draw() -> void:
+	observe_draw(_compiled(), Time.get_ticks_usec() - _draw_started)
+
+
+func observe_draw(count: int, elapsed_us: int) -> void:
+	if count != _draw_total:
+		_quiet = 0
+		if elapsed_us >= COLD_DRAW_US:
+			_cold = true
+	else:
+		_quiet += 1
+	_draw_total = count
+	if phase == HOLD and _cold and not settling:
+		settling = true
+		settling_changed.emit()
+
+
+# Hold the same moving camera over the first park until the renderer settles.
+func carry_cockpit(shot: Control) -> void:
+	if shot != null:
+		_cockpit = shot
+		_cockpit.reparent(_layer, false)
+		_cockpit.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
+		_wordless = true
+	if _cold:
+		_start_preparation()
+
+
+func show_preparation(done: int, total: int) -> void:
+	if not settling or _t < 0.4:
+		return
+	_start_preparation()
+	_preparation.done = maxi(_preparation.done, done)
+	_preparation.total = total
+	_preparation.queue_redraw()
+
+
+func _start_preparation() -> void:
+	if _preparation == null:
+		_preparation = Preparation.new()
+		_preparation.name = "FirstStartProgress"
+		_preparation.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_layer.add_child(_preparation)
+		_preparation.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _stop_monitoring() -> void:
+	if _cockpit != null:
+		_cockpit.hide()
+		_cockpit.queue_free()
+		_cockpit = null
+	if _preparation != null:
+		_preparation.queue_free()
+		_preparation = null
+	if RenderingServer.frame_pre_draw.is_connected(_before_draw):
+		RenderingServer.frame_pre_draw.disconnect(_before_draw)
+		RenderingServer.frame_post_draw.disconnect(_after_draw)
+	if settling:
+		settling = false
+		settling_changed.emit()
 
 
 func stamp_taken(part_id: String) -> void:
@@ -146,7 +265,15 @@ func _dress_word(taken_part: String) -> bool:
 
 
 func _process(delta: float) -> void:
-	advance(minf(delta, 1.0 / 30.0))
+	if _last_menu_frame == 0:
+		advance(minf(delta, 1.0 / 30.0))
+		return
+	# A menu swipe follows the clock even during a slow first draw. Flights
+	# still track the moving ball and their simulation gate.
+	var now := Time.get_ticks_usec()
+	var elapsed := now - _last_menu_frame
+	_last_menu_frame = now
+	advance(elapsed / 1000000.0)
 
 
 func advance(delta: float) -> void:
@@ -157,19 +284,33 @@ func advance(delta: float) -> void:
 	_material.set_shader_parameter("aspect", vp_size.x / maxf(1.0, vp_size.y))
 	if not reduced_motion:
 		_material.set_shader_parameter("spin", _t * SPIN_RATE)
+		if _preparation != null:
+			_preparation.angle += delta * TAU
+			_preparation.queue_redraw()
 	match phase:
 		WIND:
 			if _t >= _wind_s:
 				_next(COVER)
 		COVER:
+			# Submit the covered menu before the stage callback builds its scene.
+			# A flight still cuts on the original simulation tick.
+			var was_covered := progress() >= 1.0
 			_set_progress(minf(1.0, _t / COVER_S))
+			if not was_covered and _last_menu_frame != 0 and not force_live:
+				return
 			if _t >= COVER_S and (not _cover_gate.is_valid() or bool(_cover_gate.call())):
 				_next(HOLD)
 				_cover()
 		HOLD:
 			_set_progress(1.0)
 			var drawn: bool = not _ready_check.is_valid() or bool(_ready_check.call())
+			if settling:
+				if not drawn:
+					_quiet = 0
+				if _quiet < QUIET_DRAWS and _t < SETTLE_MAX_S:
+					return
 			if (_t >= HOLD_MIN_S and drawn) or _t >= HOLD_MAX_S:
+				_stop_monitoring()
 				_next(REVEAL)
 		REVEAL:
 			_set_progress(1.0 + minf(1.0, _t / REVEAL_S))
@@ -196,6 +337,7 @@ func _end() -> void:
 	_ready_check = Callable()
 	_cover_gate = Callable()
 	_dress_word("")
+	destination({})
 	_layer.visible = false
 	_set_progress(0.0)
 	set_process(false)
@@ -217,3 +359,24 @@ func covering() -> bool:
 
 func progress() -> float:
 	return float(_material.get_shader_parameter("progress"))
+
+
+class Preparation extends Control:
+	var done := -1
+	var total := 1
+	var angle := 0.0
+
+	func _draw() -> void:
+		var face := UiFonts.bold()
+		var message := "First start on this computer. Getting the yard ready."
+		var count := "%d / %d" % [done, total] if done >= 0 else ""
+		var width := face.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 172.0
+		var origin := Vector2((size.x - width) * 0.5, size.y - 70.0)
+		draw_rect(Rect2(origin, Vector2(width, 48)), Palette.CHARCOAL)
+		var hub := origin + Vector2(26, 22)
+		draw_arc(hub, 13, 0, TAU, 28, Palette.SAND, 2, true)
+		for spoke in 3:
+			draw_line(hub, hub + Vector2.from_angle(angle + TAU * spoke / 3.0) * 12, Palette.AMBER, 3, true)
+		draw_string(face, origin + Vector2(52, 29), message, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Palette.SAND)
+		draw_string(face, origin + Vector2(width - 112, 29), count, HORIZONTAL_ALIGNMENT_RIGHT, 96, 19, Palette.AMBER)
+		draw_rect(Rect2(origin + Vector2(0, 44), Vector2(width * maxi(0, done) / total, 4)), Palette.AMBER)

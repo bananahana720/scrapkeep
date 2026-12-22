@@ -113,31 +113,35 @@ def gate_wheelhouse(p, v, rng):
         p.box((0.2, 0.12, 1.9 if not door else 1.75), (x, -1.3, 1.35 if not door else 1.275),
               tint(mix(PETROL, "bone", 0.2) if door else PETROL, rng), jit=0.004)
     for z in (0.7, 1.9):
-        p.beam((-1.78, -1.38, z), (1.78, -1.38, z), 0.1, mix(PETROL, "charcoal", 0.3), h=0.08)
+        p.beam((-1.78, -1.34, z), (1.78, -1.34, z), 0.1, mix(PETROL, "charcoal", 0.3), h=0.08)
     rise, half, rows, segs = 0.75, 1.85, 8, 6
     theta = math.atan2(rise, half)
+    nx_n, nz_n = math.sin(theta), math.cos(theta)
     seg_len = 3.9 / segs
     for s in (-1, 1):
         for r in range(rows):
             t = (r + 0.5) / rows
+            # Offset each shingle row & alternate column >= 2.2 cm along roof normal so zero coplanar faces z-fight!
+            sh_lift = 0.026 * (r % 2)
             for j in range(segs):
                 if v == "b" and s == -1 and j in (2, 3) and r >= 5:
                     continue
                 x = -1.95 + (j + 0.5) * seg_len
                 dip = sag * (1 - (x / 1.95) ** 2) * (0.35 + 0.65 * t)
                 slope = math.atan2(sag * 2 * x / 1.95 ** 2, 1.0) if sag else 0.0
+                off = sh_lift + 0.022 * (j % 2)
                 p.box((seg_len + 0.02, 0.5, 0.07),
-                      (x, s * half * (1 - t), 2.35 + rise * t - dip),
+                      (x, s * (half * (1 - t) + nx_n * off), 2.23 + rise * t - dip + nz_n * off),
                       tint(C["timber_grey"] if (r + j) % 3 else C["timber_dark"], rng, 0.07),
-                      rot=(-s * theta, slope, 0), jit=0.005)
+                      rot=(-s * (theta + 0.045), slope, 0), jit=0.005)
     for j in range(5):
         x = -1.9 + j * 0.95
         dip = sag * (1 - (x / 1.95) ** 2) * 0.4
         for s in (-1, 1):
-            p.beam((x, s * half, 2.3), (x, 0, 2.3 + rise - dip - 0.05), 0.11, C["timber_dark"], h=0.09)
-    p.beam((-1.95, 0, 2.3 + rise - 0.02), (1.95, 0, 2.3 + rise - 0.02 - (sag * 0.4)), 0.14, C["timber_dark"])
+            p.beam((x, s * half, 2.22), (x, 0, 2.23 + rise - dip - 0.05), 0.11, C["timber_dark"], h=0.09)
+    p.beam((-1.95, 0, 2.23 + rise - 0.02), (1.95, 0, 2.23 + rise - 0.02 - (sag * 0.4)), 0.14, C["timber_dark"])
     if v == "b":
-        p.ico(0.8, (-0.15, -0.5, 2.55), C["canvas_dark"], scale=(1.5, 1.0, 0.22), rot=(0.4, 0, 0.1), style="soft")
+        p.ico(0.8, (-0.15, -0.5, 2.45), C["canvas_dark"], scale=(1.5, 1.0, 0.22), rot=(0.4, 0, 0.1), style="soft")
         p.box((1.6, 0.26, 0.07), (-0.6, -1.95, 0.1), C["timber_grey"], rot=(0, 0, 0.35))
         p.box((1.2, 0.24, 0.07), (0.3, -2.1, 0.22), C["timber_dark"], rot=(0.05, 0, -0.5))
         p.box((1.0, 0.22, 0.07), (-1.8, -1.85, 0.07), C["timber_pale"], rot=(0, 0, 1.2))
@@ -145,8 +149,8 @@ def gate_wheelhouse(p, v, rng):
         p.ico(0.45, (-1.3, -1.7, 0.3), C["canvas"], scale=(1.0, 0.8, 0.7), style="soft")
     wx, wy, wz, wr = 0.95, -1.72, 1.35, 0.78
     face = (math.pi / 2, 0, 0)
-    p.box((0.34, 0.3, 1.5), (wx, -1.5, 1.1), C["timber_dark"])
-    p.cyl(0.09, 0.5, (wx, -1.65, wz), C["iron"], segs=8, rot=face)
+    p.box((0.34, 0.44, 1.9), (wx, -1.46, 0.95), C["timber_dark"])
+    p.cyl(0.09, 0.68, (wx, -1.56, wz), C["iron"], segs=8, rot=face)
     p.torus(wr, 0.075, (wx, wy, wz), OXIDE, rot=face, major=16, minor=6)
     p.cyl(0.2, 0.2, (wx, wy, wz), C["iron"], segs=10, rot=face, style="round")
     for k in range(8):
@@ -158,14 +162,14 @@ def gate_wheelhouse(p, v, rng):
         p.cyl(0.06, 0.28, (wx + (wr + 0.02) * math.cos(a), wy - 0.05, wz + (wr + 0.02) * math.sin(a)),
               C["timber_dark"], segs=6, rot=face)
     ring_x = wx - 0.05
-    p.ring(0.05, 0.12, 0.08, (ring_x, -1.85, 0.5), C["iron"], segs=8, rot=(math.pi / 2, 0, 0))
+    p.ring(0.05, 0.12, 0.08, (ring_x, -1.72, 0.5), C["iron"], segs=8, rot=(math.pi / 2, 0, 0))
     if v == "a":
-        p.chain((wx, wy - 0.12, wz + wr), (ring_x, -1.85, 0.55), C["cable"], link=0.12, radius=0.022, sag=0.3)
-        p.chain((wx + wr, wy - 0.12, wz), (ring_x + 0.1, -1.85, 0.55), C["cable"], link=0.12, radius=0.022, sag=0.35)
+        p.chain((wx, wy - 0.12, wz + wr), (ring_x, -1.72, 0.55), C["cable"], link=0.12, radius=0.022, sag=0.3)
+        p.chain((wx + wr, wy - 0.12, wz), (ring_x + 0.1, -1.72, 0.55), C["cable"], link=0.12, radius=0.022, sag=0.35)
     else:
         p.chain((wx, wy - 0.12, wz + wr), (ring_x + 0.4, -2.3, 0.1), C["cable"], link=0.12, radius=0.022, sag=0.3)
-        p.chain((wx + wr, wy - 0.12, wz), (ring_x, -1.85, 0.55), C["cable"], link=0.12, radius=0.022, sag=0.3)
-    p.box((0.22, 0.14, 0.26), (wx + 0.02, wy - 0.18, wz + 0.3), C["iron"], style="hard_smooth")
+        p.chain((wx + wr, wy - 0.12, wz), (ring_x, -1.72, 0.55), C["cable"], link=0.12, radius=0.022, sag=0.3)
+    p.box((0.22, 0.14, 0.26), (wx + 0.02, wy + 0.04, wz + 0.3), C["iron"], style="hard_smooth")
     p.cyl(0.07, 0.9, (-1.0, -2.35, 0.07), C["timber_dark"], segs=6, rot=(0, math.pi / 2, 0.3))
     p.cyl(0.13, 0.32, (-0.5, -2.2, 0.13), C["iron"], segs=8, rot=(0, math.pi / 2, 0.3), style="hard_smooth")
 
@@ -258,7 +262,7 @@ def rock(p, x, y, r, rng, col="sandstone", sc=(1.2, 1.0, 0.55)):
 def mixer_wreck(p, v, rng):
     p = Sc(p, 1.1)
     dz = -0.75 if v == "c" else 0.0
-    p.box((1.5, 7.6, 0.34), (0, 0.3, 0.88 + dz), "iron", style="hard_smooth")
+    p.box((1.5, 7.6, 0.42), (0, 0.3, 0.82 + dz), "iron", style="hard_smooth")
     p.box((2.1, 7.0, 0.1), (0, 0.4, 1.12 + dz), "charcoal", style="hard_smooth")
     for y in (-2.7, 1.5, 2.85):
         p.cyl(0.11, 2.2, (0, y, 0.6 + dz), "iron", segs=8, rot=(0, math.pi / 2, 0), style="round")
@@ -323,13 +327,15 @@ def mixer_wreck(p, v, rng):
         pts = [ax(0.7 + t * 0.28, ph + t * 0.7, rad(0.7 + t * 0.28) + 0.04) for t in range(12)]
         for a, b in zip(pts, pts[1:]):
             p.rod(a, b, 0.07, "concrete_dark", segs=5, style="flat")
-    p.box((1.4, 0.4, 1.0), (0, -0.4, 1.7 + dz), "iron", style="hard_smooth")
-    p.beam((-0.9, 3.0, 1.2 + dz), (-0.6, 3.1, 2.6 + dz), 0.22, "iron")
-    p.beam((0.9, 3.0, 1.2 + dz), (0.6, 3.1, 2.6 + dz), 0.22, "iron")
+    p.box((1.4, 0.45, 1.3), (0, -0.4, 1.65 + dz), "iron", style="hard_smooth")
+    rear_pt = ax(3.15)
+    p.beam((-0.9, 2.85, 1.1 + dz), (-0.75, rear_pt[1], rear_pt[2] - 0.7), 0.24, "iron")
+    p.beam((0.9, 2.85, 1.1 + dz), (0.75, rear_pt[1], rear_pt[2] - 0.7), 0.24, "iron")
+    p.beam((-0.78, rear_pt[1], rear_pt[2] - 0.8), (0.78, rear_pt[1], rear_pt[2] - 0.8), 0.22, "iron")
     for i, a in enumerate((0.3, 1.6, 2.7, 4.2)):
-        o = ax(4.6, a, 0.55)
+        o = ax(4.5, a, 0.38)
         p.ico(0.22 + 0.06 * (i % 2), (o[0], o[1], o[2]), "concrete", scale=(1, 1, 1.6), style="round")
-    p.ico(0.55, (0.8, 5.2, 0.28 + dz * 0), "concrete", scale=(1.4, 1.1, 0.5), style="round")
+    p.ico(0.55, (0.8, 4.9, 0.27), "concrete", scale=(1.4, 1.1, 0.5), style="round")
     if v == "c":
         p.cyl(4.6, 0.75, (0, 0.5, -0.38 + dz * 0), mix("sandstone", "soil", 0.3), segs=18, r2=3.6, style="hard_smooth")
         for i in range(10):
@@ -525,35 +531,53 @@ def stencil_post(p, v, rng):
         story="A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished.")
 def lunch_pail(p, v, rng):
     p = Sc(p, 1.5, lite=True)
-    p.cyl(0.85, 0.28, (0, 0, 0.14), "sandstone", segs=12, r2=0.75, style="hard_smooth", jit=0.02)
-    p.ico(0.5, (-0.3, 0.3, 0.2), "sandstone_dark", scale=(1.3, 1.0, 0.5), style="round")
+    # Stratified flat-topped sandstone bench rock with angular chips grounding it to z=0
+    p.cyl(0.88, 0.28, (0, 0, 0.14), "sandstone", segs=10, r2=0.72, style="hard", jit=0.04)
+    p.box((0.92, 0.68, 0.20), (-0.18, 0.16, 0.10), tint("sandstone_dark", rng, 0.06), rot=(0.04, -0.03, 0.45), style="hard")
+    p.box((0.38, 0.30, 0.14), (0.62, -0.35, 0.07), tint("sandstone_dark", rng, 0.08), rot=(0, 0.05, 0.9), style="hard")
+    p.box((0.28, 0.22, 0.12), (-0.68, -0.32, 0.06), tint("sandstone", rng, 0.08), rot=(0.05, 0, -0.6), style="hard")
     tip = v == "b"
-    px, py = (-0.15, -0.05)
+    px, py = (-0.16, -0.04)
     if not tip:
-        p.cyl(0.26, 0.36, (px, py, 0.46), "iron_light", segs=12, r2=0.3, style="hard_smooth")
-        p.cyl(0.31, 0.06, (px, py, 0.66), "iron", segs=12, style="hard_smooth")
-        p.torus(0.28, 0.018, (px, py, 0.7), "iron", rot=(0, 0.2, 0), major=14, minor=4)
+        # Riveted miner's domed lunch pail with rolled rim, ribbed body, front clasp latches & bail handle
+        p.cyl(0.25, 0.34, (px, py, 0.45), "iron_light", segs=12, r2=0.28, style="hard_smooth")
+        p.cyl(0.292, 0.04, (px, py, 0.36), "iron", segs=12, style="hard")
+        p.cyl(0.298, 0.045, (px, py, 0.60), "iron", segs=12, style="hard")
+        p.cyl(0.28, 0.09, (px, py, 0.66), mix("iron_light", "rust", 0.25), segs=12, r2=0.19, style="hard_smooth")
+        p.box((0.06, 0.05, 0.12), (px, py - 0.28, 0.56), mix("bone", "rust", 0.42), style="hard")
+        p.box((0.06, 0.05, 0.12), (px, py + 0.28, 0.56), mix("bone", "rust", 0.42), style="hard")
+        p.box((0.18, 0.06, 0.07), (px, py, 0.72), "timber_dark", style="hard")
+        p.rod((px - 0.10, py, 0.71), (px - 0.20, py, 0.62), 0.018, "iron", segs=5)
+        p.rod((px + 0.10, py, 0.71), (px + 0.20, py, 0.62), 0.018, "iron", segs=5)
     else:
-        p.cyl(0.26, 0.36, (px, py, 0.31), "iron_light", segs=12, r2=0.3, style="hard_smooth", rot=(0, math.pi / 2, 0.5))
-        p.cyl(0.31, 0.06, (px + 0.45, py - 0.25, 0.08), "iron", segs=12, style="hard_smooth")
-        p.torus(0.2, 0.018, (px - 0.1, py + 0.15, 0.1), "iron", major=12, minor=4)
-        p.ico(0.2, (px - 0.35, py + 0.15, 0.32), "canvas_dark", scale=(1.3, 1.0, 0.5), style="round")
-    tx, ty = 0.4, -0.3
+        p.cyl(0.25, 0.34, (px, py, 0.33), "iron_light", segs=12, r2=0.28, style="hard_smooth", rot=(0, math.pi / 2, 0.5))
+        p.cyl(0.292, 0.045, (px + 0.08, py + 0.04, 0.33), "iron", segs=12, rot=(0, math.pi / 2, 0.5), style="hard")
+        p.cyl(0.29, 0.06, (px + 0.42, py - 0.24, 0.07), "iron", segs=10, style="hard")
+        p.box((0.14, 0.06, 0.06), (px + 0.42, py - 0.24, 0.12), "timber_dark", rot=(0, 0, 0.5), style="hard")
+        p.box((0.26, 0.18, 0.04), (px - 0.30, py + 0.14, 0.29), "canvas_dark", rot=(0.08, -0.05, 0.4), style="hard")
+        p.box((0.12, 0.09, 0.03), (px - 0.44, py + 0.02, 0.285), "canvas", rot=(0, 0, 1.1), style="hard")
+    tx, ty = 0.40, -0.28
     if v == "c":
-        p.cyl(0.14, 0.52, (tx, ty, 0.43), "verdigris", segs=10, r2=0.13, style="hard_smooth")
-        p.cyl(0.15, 0.1, (tx, ty, 0.72), "iron", segs=10, style="hard_smooth")
+        # Upright ribbed verdigris vacuum thermos with bumper ring & knurled screw-cup cap (kept <= 1.17 m low tier)
+        p.cyl(0.14, 0.045, (tx, ty, 0.30), "iron", segs=10, style="hard")
+        p.cyl(0.13, 0.32, (tx, ty, 0.46), "verdigris", segs=10, r2=0.122, style="hard_smooth")
+        p.cyl(0.138, 0.032, (tx, ty, 0.41), mix("verdigris", "charcoal", 0.35), segs=10, style="hard")
+        p.cyl(0.142, 0.09, (tx, ty, 0.65), "iron", segs=10, r2=0.13, style="hard")
+        p.cyl(0.115, 0.025, (tx, ty, 0.705), mix("bone", "rust", 0.42), segs=10, style="hard")
     else:
-        p.cyl(0.14, 0.52, (tx, ty, 0.3), "verdigris", segs=10, r2=0.13, style="hard_smooth", rot=(0, math.pi / 2, 0.4))
-        p.cyl(0.15, 0.1, (tx + 0.25, ty + 0.1, 0.3), "iron", segs=10, style="hard_smooth", rot=(0, math.pi / 2, 0.4))
-    cx, cy = (0.25, 0.4)
-    p.cyl(0.11, 0.14, (cx, cy, 0.35), "iron_light", segs=10, r2=0.13, style="hard_smooth")
-    p.cyl(0.085, 0.04, (cx, cy, 0.43), "charcoal", segs=10, style="flat")
-    p.torus(0.07, 0.015, (cx + 0.13, cy, 0.35), "iron_light", rot=(math.pi / 2, 0, 0), major=8, minor=4)
+        p.cyl(0.145, 0.05, (tx - 0.22, ty - 0.09, 0.30), "iron", segs=10, rot=(0, math.pi / 2, 0.4), style="hard")
+        p.cyl(0.135, 0.48, (tx, ty, 0.30), "verdigris", segs=10, r2=0.125, style="hard_smooth", rot=(0, math.pi / 2, 0.4))
+        p.cyl(0.148, 0.11, (tx + 0.24, ty + 0.10, 0.30), "iron", segs=10, rot=(0, math.pi / 2, 0.4), style="hard")
+    cx, cy = (0.24, 0.38)
+    # Chipped rolled-rim tin mug with dark coffee ring and D-handle
+    p.cyl(0.105, 0.16, (cx, cy, 0.36), "iron_light", segs=10, r2=0.118, style="hard_smooth")
+    p.cyl(0.126, 0.036, (cx, cy, 0.44), "charcoal", segs=10, style="hard")
+    p.cyl(0.095, 0.03, (cx, cy, 0.445), "timber_dark", segs=8, style="hard")
+    p.torus(0.068, 0.018, (cx + 0.125, cy, 0.36), "iron_light", rot=(math.pi / 2, 0, 0), major=8, minor=4)
+    # Grounded dry-grass blades tucked tight behind the rock edge
+    tuft(p, -0.78 if v != "b" else 0.78, 0.42, 0.28, rng, n=7 if v == "c" else 5, h=0.45)
     if v == "c":
-        tuft(p, px, py, 0.3, rng, n=8, h=0.6)
-        bush(p, -0.9, 0.8, 0.35, rng, n=6)
-    elif v == "b":
-        tuft(p, 0.9, 0.4, 0.3, rng, n=5, h=0.3)
+        p.box((0.28, 0.16, 0.06), (-0.42, -0.26, 0.29), "timber_dark", rot=(0.05, 0.08, 0.7), style="hard")
 
 
 def hat(p, loc, col, rot=(0, 0, 0), rng=None):

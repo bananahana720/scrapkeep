@@ -204,6 +204,7 @@ var chirp_log: Array = []
 var _chirp_last := {}
 var volumes := {"Music": 0.8, "SFX": 1.0, "UI": 1.0}
 var muted := false
+var master_volume := 1.0
 # False on Godot Dummy audio driver; quitting right after freeing a playing player leaks playback.
 var live_output := true
 var bakes_ahead := true
@@ -2899,7 +2900,6 @@ const SPATIAL_POOL_SIZE := 16
 const SPATIAL_UNIT_M := 18.0
 const SPATIAL_MAX_M := 140.0
 const WEATHER_EVENT_POOL_SIZE := 4
-const PICKUP_PENT_STEPS := [0, 2, 4, 2, 5, 4, 2, 0]
 
 
 func _effective_priority(kind: String, priority_override := -1) -> int:
@@ -3469,7 +3469,6 @@ func _connect_all(events) -> void:
 		_guard_warned.clear()
 		_cadence_prev.clear()
 		_visited_sites_seen.clear()
-		_cable_flips = 0
 		_sync_rail_ids()
 		_synth_form_state = "closed"
 		_line_was = ""
@@ -3505,7 +3504,6 @@ func _connect_all(events) -> void:
 		_phase_music_done = 0
 		_cadence_prev.clear()
 		_visited_sites_seen.clear()
-		_cable_flips = 0
 		_sync_rail_ids()
 		_line_was = ""
 		_stop_hum()
@@ -3610,9 +3608,6 @@ func wire_optional() -> void:
 		_set_world_fact(kind)
 		if kind == "cache_spent":
 			_play_site_flip("cache_spent:%d,%d" % [roundi(at.x), roundi(at.z)])
-		elif kind == "warden_gate_pip" and _site_markers() == null:
-			_cable_flips += 1
-			_play_site_flip("cable:%d" % _cable_flips)
 		if kind == "bay_jukebox":
 			jukebox_flipped()
 		elif kind == "fabricator_used":
@@ -3707,7 +3702,6 @@ func wire_optional() -> void:
 		_chase_lead0 = -1.0
 		_cadence_prev.clear()
 		_visited_sites_seen.clear()
-		_cable_flips = 0
 		_sync_rail_ids()
 		# An arena starts its own armour measure, as a stage does, and a retry puts back the
 		# latch the arena was entered with.
@@ -3991,7 +3985,11 @@ const SHELL_RETURN_SEMITONES := -5.0
 
 
 func _on_shell_air(_factor: float, rose: bool) -> void:
-	play("world_fact", 0.0, Harmony.ratio(SHELL_RISE_SEMITONES if rose else SHELL_RETURN_SEMITONES), "SFX", Rows.heard(EventKinds.world_row("shell_air_shift"), cue_context()))
+	# Each physics change has its own edge, even when a short sprint ends inside the spring cooldown.
+	var sound := Rows.heard(EventKinds.world_row("shell_air_shift"), cue_context())
+	if sound != "":
+		clear_sound_gap(sound)
+	play("world_fact", 0.0, Harmony.ratio(SHELL_RISE_SEMITONES if rose else SHELL_RETURN_SEMITONES), "SFX", sound)
 
 
 func park_transport(stage_s: float) -> Dictionary:
@@ -4449,7 +4447,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_phase_music_done = 0
 	_cadence_prev.clear()
 	_visited_sites_seen.clear()
-	_cable_flips = 0
 	_sync_rail_ids()
 	_reset_stage_music(retry)
 	_set_incoming_at = -1.0
@@ -4477,6 +4474,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_beacon_rung = -1
 	_gates_announced = false
 	scrap_streak.reset()
+	cog_streak.reset()
 	kill_streak.reset()
 	reclaim_streak.reset()
 	_streak_landed_ms = kill_streak.last_ms
@@ -4589,22 +4587,20 @@ func _on_scrap(amount: int, _at: Vector3, _total: int) -> void:
 	var rung: int = scrap_streak.bump(SimClock.msec())
 	if not _admit_horde_event("scrap_collected", 1):
 		return
-	var step := int(PICKUP_PENT_STEPS[posmod(rung, PICKUP_PENT_STEPS.size())])
 	var combat_duck := -4.0 if _combat else 0.0
 	var gain_db := lerpf(-3.5, -1.0, clampf(float(amount) / 5.0, 0.0, 1.0)) + combat_duck
-	var jitter := 1.0 + _pitch_rng.randf_range(-0.025, 0.025)
-	play("scrap_collected", gain_db, Harmony.ratio(step) * jitter)
+	gain_db += _pitch_rng.randf_range(-3.0, 0.0)
+	play("scrap_collected", gain_db, Harmony.ratio(Harmony.pentatonic_step(rung)))
 
 
 func _on_cogs(amount: int, _total: int) -> void:
 	var rung: int = cog_streak.bump(SimClock.display_msec())
 	if not _admit_horde_event("cogs_collected", 1):
 		return
-	var step := int(PICKUP_PENT_STEPS[posmod(rung, PICKUP_PENT_STEPS.size())])
 	var combat_duck := -4.5 if _combat else -1.0
 	var gain_db := lerpf(-4.0, -1.5, clampf(float(amount) / 5.0, 0.0, 1.0)) + combat_duck
-	var jitter := 1.0 + _pitch_rng.randf_range(-0.025, 0.025)
-	play("cogs_collected", gain_db, Harmony.ratio(step) * jitter)
+	gain_db += _pitch_rng.randf_range(-3.0, 0.0)
+	play("cogs_collected", gain_db, Harmony.ratio(Harmony.pentatonic_step(rung)))
 
 
 func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:
@@ -4784,7 +4780,7 @@ func _set_boss_phase_section(phase: int) -> void:
 
 func _trigger_boss_phase(phase: int) -> void:
 	_set_boss_phase_section(phase)
-	if engine != null and (engine.track == "waking" or _boss_arena_track == "waking"):
+	if engine != null and (MusicRows.phase_rockfall(engine.track) or MusicRows.phase_rockfall(_boss_arena_track)):
 		_duck(0.45, 0.85)
 		play("boss_phase_changed", 2.0, 0.86, "SFX", "rockfall_boom")
 		play("boss_phase_changed", 1.0, 0.8, "SFX", "crater_crump_sub_boom")
@@ -6395,6 +6391,10 @@ func nudge(bus: String, amount: float) -> void:
 
 
 func _apply_volumes() -> void:
+	var master_idx := AudioServer.get_bus_index("Master")
+	if master_idx >= 0:
+		AudioServer.set_bus_volume_linear(master_idx, master_volume)
+		AudioServer.set_bus_mute(master_idx, muted)
 	for bus in BUSES:
 		var index := AudioServer.get_bus_index(bus)
 		if index < 0:
@@ -6404,7 +6404,16 @@ func _apply_volumes() -> void:
 		AudioServer.set_bus_mute(index, muted or (radio_silenced and bus == "Music"))
 
 
+func set_muted(on: bool) -> void:
+	muted = on
+	_apply_volumes()
+
+
 func set_volume(bus: String, level: float) -> void:
+	if bus == "Master" or bus == "Overall":
+		master_volume = clampf(snappedf(level, 0.01), 0.0, 1.0)
+		_apply_volumes()
+		return
 	if not volumes.has(bus):
 		return
 	volumes[bus] = clampf(snappedf(level, 0.01), 0.0, 1.0)
@@ -6868,7 +6877,6 @@ var _cadence_prev := {}
 var _rail_ids := {}
 var _rail_wired_buffs: Object = null
 var _visited_sites_seen := {}
-var _cable_flips := 0
 var voice_mode := VOICE_SYNTH
 var voice_dir := ""
 var _voice_clips := {}

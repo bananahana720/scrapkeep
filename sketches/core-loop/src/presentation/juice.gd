@@ -198,14 +198,6 @@ func setup(ctx_ref) -> void:
 			events.connect(signal_name, _reset.unbind(argc) if argc > 0 else _reset)
 	events.run_started.connect(func(_class_id: String): _heft_class = 1)
 	_wire_loop_rumble(events)
-	events.world_fact.connect(func(kind: String, at: Vector3):
-		if camera != null and kind == "arena_locked":
-			camera.set_lock(at)
-		elif camera != null and kind == "arena_unlocked":
-			camera.set_lock(null))
-	events.flow_changed.connect(func(state: String):
-		if camera != null and state in ["gates", "launch", "summary", "title", "victory"]:
-			camera.set_lock(null))
 	if ctx.spawner != null and ctx.spawner.has_method("resolve"):
 		resolve_of = Callable(ctx.spawner, "resolve")
 	if ctx.spawner != null and ctx.spawner.has_method("plating_of"):

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { checkPreset } from "./export-include-check.mjs";
 import { STEM_HASHES, stemHashMismatches } from "./audio-gate.mjs";
-import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { configuredGodotBin, isolatedHomeAndDataEnv } from "./lib/godot-runtime.mjs";
 import {
   bootFailures,
@@ -23,6 +23,7 @@ const stemRoot = path.join(project, "assets/music_ace");
 export const MAC_PRESET = "macOS";
 const SHIPPED_PRESET = "Linux x64";
 export const APP_NAME = "Scrapkeep.app";
+const STEPPER = "libhorde_stepper.macos.template_release.universal.dylib";
 const TEMPLATE_VERSION = "4.7.2.stable";
 const errorLine = /^(SCRIPT ERROR|ERROR)\b/m;
 
@@ -49,6 +50,7 @@ export function macPresetDrift(presets) {
       drift.push(`${key}: ${mac.fields[key]} mac, ${shipped.fields[key]} shipped`);
   const want = {
     "binary_format/architecture": '"universal"',
+    "shader_baker/enabled": "true",
     "codesign/codesign": "1",
     "notarization/notarization": "0",
   };
@@ -134,17 +136,49 @@ export function stampFailures(output, sha) {
   return [];
 }
 
-export async function withSwappedFiles(changes, body) {
-  const saved = changes.map(({ path: file }) => ({ file, text: readFileSync(file, "utf8") }));
+export function isUniversal(archs) {
+  const slices = archs.trim().split(/\s+/);
+  return slices.includes("arm64") && slices.includes("x86_64");
+}
+
+export function metalCacheCount(output) {
+  return (
+    output.match(/Storing File: res:\/\/\.godot\/shader_cache\/[^\r\n]+\.metal\.cache/g)?.length ??
+    0
+  );
+}
+
+export async function withSwappedFiles(changes, body, sidecars = [], cachePath = null) {
+  const saved = [...changes.map((change) => change.path), ...sidecars].map((file) => ({
+    file,
+    text: readFileSync(file, "utf8"),
+  }));
   const restore = () => {
-    for (const { file, text } of saved) writeFileSync(file, text);
+    for (const { file, text } of saved)
+      if (!existsSync(file) || readFileSync(file, "utf8") !== text) writeFileSync(file, text);
   };
   const onSignal = { SIGINT: () => process.exit(130), SIGTERM: () => process.exit(143) };
   process.once("exit", restore);
   for (const [signal, handler] of Object.entries(onSignal)) process.once(signal, handler);
   try {
     for (const { path: file, text } of changes) writeFileSync(file, text);
-    return await body();
+    if (!cachePath) return await body();
+    // quirk: restoring git's desktop sidecars forces a full VRAM recompress on every export.
+    // quirk: reuse only exact matches. Godot still checks source images and imported files.
+    const textures = saved.slice(changes.length);
+    const cache = existsSync(cachePath) ? JSON.parse(readFileSync(cachePath, "utf8")) : {};
+    for (const { file, text } of textures) {
+      if (cache[file]?.original === text) writeFileSync(file, cache[file].imported);
+    }
+    const result = await body();
+    const next = {};
+    for (const { file, text } of textures) {
+      const imported = readFileSync(file, "utf8");
+      if (imported !== text && imported.includes('"etc2_astc"'))
+        next[file] = { original: text, imported };
+    }
+    writeJsonAtomic(cachePath, next);
+    return result;
   } finally {
     restore();
     process.removeListener("exit", restore);
@@ -190,7 +224,8 @@ async function stems(stemsFrom, app) {
   const rejected = stemHashMismatches(path.join(stemRoot, STEM_HASHES), stemsFrom, named);
   if (rejected === null || rejected.length > 0)
     return { copied: false, line: `not copied: stems in ${stemsFrom} do not match ${STEM_HASHES}` };
-  const dest = path.join(app, "Contents/MacOS/music_ace");
+  // quirk: codesign treats loose stems in MacOS as unsigned executables. Keep the game's relative lookup.
+  const dest = path.join(app, "Contents/Resources/music_ace");
   await cp(stemsFrom, dest, {
     recursive: true,
     filter: (s) => !s.endsWith(".import") && !s.endsWith(".gdignore"),
@@ -201,7 +236,8 @@ async function stems(stemsFrom, app) {
     await cp(path.join(stemRoot, track, "manifest.json"), path.join(dest, track, "manifest.json"));
     count += Object.keys(manifests[track].clips).length * manifests[track].stems.length;
   }
-  return { copied: true, line: `${count} from ${stemsFrom} into Contents/MacOS/music_ace` };
+  await symlink("../Resources/music_ace", path.join(app, "Contents/MacOS/music_ace"));
+  return { copied: true, line: `${count} from ${stemsFrom} into Contents/Resources/music_ace` };
 }
 
 async function main() {
@@ -251,21 +287,65 @@ async function main() {
   const swaps = [{ path: projectPath, text: astcProjectText(projectText) }];
   if (args.selfPlay)
     swaps.push({ path: presetPath, text: selfPlayPresetText(presetText, MAC_PRESET) });
-  const exported = await withSwappedFiles(swaps, () => {
-    const imported = run(binary, ["--headless", "--path", project, "--editor", "--import"], {
-      env,
-    });
-    if (imported.status !== 0)
-      fail("editor import failed\n" + (imported.stdout + imported.stderr).slice(-2000));
-    return run(binary, ["--headless", "--path", project, "--export-release", MAC_PRESET, app], {
-      env,
-    });
-  });
+  // quirk: ASTC import rewrites tracked texture metadata alongside the disposable .godot cache.
+  const tracked = run("git", ["-C", project, "ls-files", "-z", "--", "*.import"]);
+  if (tracked.status !== 0) fail("cannot list import sidecars\n" + tracked.stderr);
+  const sidecars = tracked.stdout
+    .split("\0")
+    .filter(Boolean)
+    .map((rel) => path.join(project, rel))
+    .filter((file) => existsSync(file));
+  const exported = await withSwappedFiles(
+    swaps,
+    () => {
+      const imported = run(binary, ["--headless", "--path", project, "--editor", "--import"], {
+        env,
+      });
+      if (imported.status !== 0)
+        fail("editor import failed\n" + (imported.stdout + imported.stderr).slice(-2000));
+      // quirk: The shader baker silently skips headless exports. Use the offscreen Metal editor.
+      return run(
+        binary,
+        [
+          "--embedded",
+          "--rendering-driver",
+          "metal",
+          "--audio-driver",
+          "Dummy",
+          "--debug",
+          "--skip-breakpoints",
+          "--ignore-error-breaks",
+          "--path",
+          project,
+          "--export-release",
+          MAC_PRESET,
+          app,
+        ],
+        {
+          env,
+        },
+      );
+    },
+    sidecars,
+    path.join(project, ".godot", "mac-astc.json"),
+  );
   const exportText = exported.stdout + exported.stderr;
   await writeFile(path.join(outDir, "export.log"), exportText);
   if (exported.status !== 0 || errorLine.test(exportText) || !existsSync(app))
     fail("export failed\n" + exportText.slice(-2000));
+  const baked = metalCacheCount(exportText);
+  if (!baked)
+    fail("no Metal shader cache files were packed, see " + path.join(outDir, "export.log"));
+  console.log("Metal shader cache files packed: " + baked);
+  const stepper = path.join(app, "Contents/Frameworks", STEPPER);
+  const slices = run("lipo", ["-archs", stepper]);
+  if (slices.status !== 0 || !isUniversal(slices.stdout))
+    fail("missing universal swarm library: " + stepper + "\n" + slices.stderr);
   const exe = appExecutable(app);
+  if (args.selfPlay) {
+    const rules = "scripts/challenge/fairness.json";
+    await cp(path.join(root, rules), path.join(outDir, rules));
+  }
 
   const common = run("git", [
     "-C",
@@ -293,7 +373,7 @@ async function main() {
     app,
   ]);
   if (signed.status !== 0) fail("ad-hoc re-sign failed\n" + signed.stderr);
-  const verified = run("codesign", ["--verify", "--strict", app]);
+  const verified = run("codesign", ["--verify", "--deep", "--strict", app]);
   if (verified.status !== 0) fail("codesign --verify failed\n" + verified.stderr);
 
   const bootHome = path.join(outDir, "boot-home");

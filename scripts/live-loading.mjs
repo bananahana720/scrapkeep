@@ -1,0 +1,328 @@
+import {
+  coldLaunch,
+  frameWindow,
+  pictureGaps,
+  pipelineTotals,
+  rosterWindow,
+} from "./lib/live-loading.mjs";
+import { spawn } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { hardenGamescopeLaunch } from "./dev-console.mjs";
+import { REPO_ROOT } from "./lib/cli.mjs";
+import {
+  ensureGodotStateDirs,
+  isolatedXdgStateEnv,
+  resolveGodotBinary,
+} from "./lib/godot-runtime.mjs";
+
+const args = process.argv.slice(2);
+if (args.includes("--help")) {
+  console.log(
+    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss] [--ride] [--early-play] [--film] [--plant-live-stall | --plant-menu-stall]",
+  );
+  console.log("Build the Linux proof executable with npm run sketch:export -- --self-play.");
+  process.exit(0);
+}
+const exe = args.find((a) => a.startsWith("--exe="))?.slice(6);
+const stage = Number(args.find((a) => a.startsWith("--stage="))?.slice(8) ?? 2);
+const film = args.includes("--film");
+const ride = args.includes("--ride");
+const earlyPlay = args.includes("--early-play");
+if (ride && stage !== 2) throw new Error("--ride follows the Dam into stage 2.");
+const boss = args.includes("--boss");
+if (![2, 3, 4, 5, 6].includes(stage) || (boss && stage % 2))
+  throw new Error("Choose stage 2–6 or a boss after stage 2, 4 or 6.");
+const parent = path.join(REPO_ROOT, "artifacts/local/live-loading");
+mkdirSync(parent, { recursive: true });
+const dir = mkdtempSync(path.join(parent, "launch-"));
+const env = isolatedXdgStateEnv(process.env, dir);
+ensureGodotStateDirs(env);
+const cold30 = args.includes("--cold-30");
+const warm = args.find((a) => a.startsWith("--warm-from="))?.slice(12);
+if (warm && cold30) throw new Error("--cold-30 requires a fresh cache.");
+env.HOME = path.join(dir, "home");
+mkdirSync(env.HOME);
+Object.assign(env, { __GL_SHADER_DISK_CACHE_PATH: env.XDG_CACHE_HOME });
+if (warm) {
+  for (const cache of [
+    "cache",
+    "data/godot/app_userdata/core-loop/shader_cache",
+    "data/godot/app_userdata/core-loop/vulkan",
+  ]) {
+    cpSync(path.join(warm, cache), path.join(dir, cache), { recursive: true });
+  }
+}
+const spec = hardenGamescopeLaunch(
+  {
+    command: "gamescope",
+    wrapper: "gamescope",
+    args: [
+      "--backend",
+      "headless",
+      "-W",
+      "1920",
+      "-H",
+      "1080",
+      "-w",
+      "1920",
+      "-h",
+      "1080",
+      "-r",
+      "60",
+      "--",
+      "sh",
+      "-c",
+      'echo LIVE_START; exec "$@"',
+      "game",
+      ...(exe
+        ? [path.resolve(exe)]
+        : [resolveGodotBinary(), "--path", path.join(REPO_ROOT, "sketches/core-loop")]),
+      "--audio-driver",
+      "Dummy",
+      "--resolution",
+      "1920x1080",
+      "--",
+      "--boot-profile",
+      "--self-play",
+      "--self-play-script=res://tools/live_loading.gd",
+      "--live-stage=" + stage,
+      ...(cold30 ? ["--cold-30"] : []),
+      ...(ride ? ["--live-ride"] : []),
+      ...(earlyPlay ? ["--live-early-play"] : []),
+      ...(boss ? ["--live-boss"] : []),
+      ...(args.includes("--plant-menu-stall") ? ["--plant-menu-stall"] : []),
+      ...(args.includes("--plant-live-stall") ? ["--plant-live-stall"] : []),
+    ],
+  },
+  env,
+);
+const child = spawn(spec.command, spec.args, { env: spec.env, detached: true });
+let output = "",
+  video,
+  started,
+  previous,
+  firstMotion,
+  lastMotion,
+  still = 0,
+  at = 0;
+const changes = [];
+const phases = [{ name: "title", at: 0, startup: true }];
+const markers = new Map([
+  ["LIVE_PILOT ms=", "pilot"],
+  ["LIVE_PICK ms=", "launch"],
+  ["SCRAPKEEP_FIRST_CONTROL ms=", "park"],
+  ["LIVE_RIDE ms=", "ride"],
+  ["LIVE_CHANGE ms=", "change"],
+  ["LIVE_ROLL stage=" + stage + " ms=", "nextPark"],
+  ["LIVE_BOSS ms=", "bossEntry"],
+  ["LIVE_ARENA stage=", "boss"],
+  ["LIVE_RETRY ms=", "retry"],
+  ["LIVE_RETURN ms=", "return"],
+]);
+const elapsed = () => Math.round(performance.now() - started);
+function finishCapture() {
+  if (changes.length) changes.push(elapsed());
+  if (lastMotion && elapsed() - lastMotion > still) {
+    still = elapsed() - lastMotion;
+    at = lastMotion;
+  }
+  video?.kill(film ? "SIGINT" : "SIGTERM");
+}
+const timeout = setTimeout(
+  () => {
+    finishCapture();
+    process.kill(-child.pid, "SIGKILL");
+  },
+  cold30 ? 480000 : 115000,
+);
+function capture(node) {
+  video = spawn(
+    "gst-launch-1.0",
+    [
+      "-q",
+      "-e",
+      "pipewiresrc",
+      "path=" + node,
+      "do-timestamp=true",
+      "keepalive-time=100",
+      "!",
+      ...(film
+        ? [
+            "tee",
+            "name=live",
+            "!",
+            "queue",
+            "max-size-buffers=8",
+            "leaky=downstream",
+            "!",
+            "videoconvert",
+            "!",
+            "video/x-raw,format=NV12",
+            "!",
+            "nvh264enc",
+            "preset=p4",
+            "rc-mode=vbr",
+            "bitrate=14000",
+            "gop-size=60",
+            "!",
+            "h264parse",
+            "!",
+            "matroskamux",
+            "!",
+            "filesink",
+            "location=" + path.join(dir, "play.mkv"),
+            "live.",
+            "!",
+            "queue",
+            "!",
+          ]
+        : []),
+      "videorate",
+      "drop-only=true",
+      "!",
+      "video/x-raw,framerate=20/1",
+      "!",
+      "videoconvertscale",
+      "!",
+      "video/x-raw,format=GRAY8,width=160,height=90",
+      "!",
+      "fdsink",
+      "fd=1",
+      "sync=false",
+    ],
+    {
+      stdio: ["ignore", "pipe", "inherit"],
+      env: { ...process.env, XDG_RUNTIME_DIR: spec.env.XDG_RUNTIME_DIR },
+    },
+  );
+  let pending = Buffer.alloc(0);
+  const pixels = 160 * 90;
+  video.stdout.on("data", (chunk) => {
+    pending = Buffer.concat([pending, chunk]);
+    while (pending.length >= pixels) {
+      const frame = pending.subarray(0, pixels);
+      pending = pending.subarray(pixels);
+      if (!started || (!previous && !frame.some((v) => v > 25))) continue;
+      const now = elapsed();
+      if (previous) {
+        let changed = 0;
+        for (let i = 0; i < pixels; i++) if (Math.abs(previous[i] - frame[i]) > 4) changed++;
+        if (changed >= pixels * 0.002) {
+          if (lastMotion && now - lastMotion > still) {
+            still = now - lastMotion;
+            at = lastMotion;
+          }
+          changes.push(now);
+          firstMotion ??= now;
+          lastMotion = now;
+          previous = frame;
+        }
+      } else {
+        changes.push(now);
+        lastMotion = now;
+        previous = frame;
+      }
+    }
+  });
+}
+for (const stream of [child.stdout, child.stderr])
+  stream.on("data", (data) => {
+    output += data;
+    if (!started && output.includes("LIVE_START")) started = performance.now();
+    const node = !video && /stream available on node ID: (\d+)/.exec(output);
+    if (node) capture(node[1]);
+    if (started) {
+      for (const [key, name] of markers) {
+        if (!output.includes(key)) continue;
+        phases.push({ name, at: elapsed(), startup: name === "pilot" || name === "launch" });
+        markers.delete(key);
+      }
+    }
+    if (data.includes("LIVE_DONE")) finishCapture();
+  });
+const code = await new Promise((resolve) => child.on("close", resolve));
+clearTimeout(timeout);
+if (!video?.killed) video?.kill(film ? "SIGINT" : "SIGTERM");
+writeFileSync(path.join(dir, "play.log"), output);
+const ms = (name) => Number(new RegExp(name + " ms=(\\d+)").exec(output)?.[1]);
+const menu = ms("SCRAPKEEP_MENU_READY"),
+  press = ms("LIVE_PRESS"),
+  accepted = ms("LIVE_ACCEPTED"),
+  control = ms("SCRAPKEEP_FIRST_CONTROL"),
+  pick = ms("LIVE_PICK"),
+  rolling = ms("LIVE_ROLL stage=1"),
+  change = ms("LIVE_CHANGE"),
+  roll = ms("LIVE_ROLL stage=" + stage),
+  retry = ms("LIVE_RETRIED") - ms("LIVE_RETRY"),
+  title = ms("LIVE_TITLE") - ms("LIVE_RETURN"),
+  arena = boss ? ms("LIVE_ARENA stage=" + stage) - ms("LIVE_BOSS") : undefined;
+const cold = cold30 ? coldLaunch(output, control, change) : undefined;
+const roster = rosterWindow(output, press, ms("LIVE_PILOT"), Boolean(warm));
+const startupFrames = frameWindow(output, menu, control, 250);
+const rideFrames = ride ? frameWindow(output, ms("LIVE_RIDE"), roll, 100) : undefined;
+const plays = [...output.matchAll(/LIVE_PLAY stage=(\d+) samples=(\d+) max_us=(\d+)/g)].map(
+  (m) => ({ stage: +m[1], samples: +m[2], maxMs: +m[3] / 1000 }),
+);
+const { stillByPhase, startupStill } = pictureGaps(changes, phases);
+const compilations = pipelineTotals(output);
+writeFileSync(
+  path.join(dir, "motion.json"),
+  JSON.stringify({ changes, phases, stillByPhase, compilations }),
+);
+console.log({
+  dir,
+  stillByPhase,
+  startupStill,
+  startupFrames,
+  roster,
+  rideFrames,
+  compilations,
+  firstMotion,
+  menu,
+  playPressed: press,
+  playResponse: accepted - press,
+  playToPilot: ms("LIVE_PILOT") - press,
+  firstControl: control,
+  ...cold,
+  pilotToControl: control - pick,
+  pilotToRoll: rolling - pick,
+  stageChange: roll - change,
+  arena,
+  retry,
+  title,
+  still,
+  at,
+  plays,
+});
+if (
+  code !== 0 ||
+  /SCRIPT ERROR:|ERROR:/.test(output) ||
+  !ms("LIVE_DONE") ||
+  !firstMotion ||
+  firstMotion > 2000 ||
+  !(menu <= 5000) ||
+  !startupFrames.passed ||
+  !roster.passed ||
+  (earlyPlay &&
+    (!/LIVE_PRESS ms=\d+ pending_load=1/.test(output) ||
+      !(accepted >= press && accepted <= 5000))) ||
+  !(control > pick) ||
+  !(rolling >= control) ||
+  (cold30 && !cold.passed) ||
+  (warm && (rolling - pick > 2000 || output.includes("SCRAPKEEP_BOOT first_start=true"))) ||
+  !(roll > change) ||
+  (ride &&
+    (!(change > ms("LIVE_RIDE")) ||
+      roll - change >= 1000 ||
+      !rideFrames.passed ||
+      !(stillByPhase.ride <= 100 && stillByPhase.change < 100))) ||
+  !compilations.stage1 ||
+  startupStill > 500 ||
+  still > 500 ||
+  !(retry > 0 && title > 0) ||
+  (boss && !(arena > 0)) ||
+  plays.length !== (boss ? 3 : 2) ||
+  plays.some((p, i) => p.stage !== (i === 0 ? 1 : stage) || !p.samples || p.maxMs > 50)
+)
+  process.exitCode = 1;

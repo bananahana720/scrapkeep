@@ -3,6 +3,7 @@ extends SceneTree
 const ClassDef := preload("res://src/core/class_def.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const ClassPreview := preload("res://src/ui/class_preview.gd")
+const ResultsPilot := preload("res://src/ui/results_pilot.gd")
 const T := preload("res://tests/support/t.gd")
 const Trigger := preload("res://tests/support/pilot_clip_trigger.gd")
 
@@ -31,7 +32,46 @@ func _init() -> void:
 		_check_row(def)
 	_t.check("rows with shells", rows >= 5, "%d rows" % rows)
 	_check_clips()
+	_check_targets()
+	_check_results.call_deferred()
+
+
+# The card's enemies are pictures of enemies: none may count in a fight.
+func _check_targets() -> void:
+	var preview := ClassPreview.new(ClassDef.by_id("runner_gunner"))
+	var targets := preview.find_children("Target*", "Node3D", true, false)
+	var counted := preview.find_children("*", "Node3D", true, false).filter(
+		func(node): return node.is_in_group("enemy") or node.is_in_group("windup_subject"))
+	_t.check("the card stands enemies for the move to hit", targets.size() >= 2, "%d targets" % targets.size())
+	_t.eq("none of them counts as an enemy", counted.size(), 0)
+	_t.check("the preview keeps the Chaser model without a live attack signal",
+		preview.find_child("ChaserBody", true, false) != null and not preview.find_children("*", "Node3D", true, false).any(
+			func(node): return node.has_signal("attack_phase")))
+	preview.free()
+
+
+# A finished clip falls back to the rest pose, so the results portrait must still be on its beat long after.
+func _check_results() -> void:
+	for id in ["pylon_engineer", "remembered_cannon"]:
+		await _check_pose(id)
 	quit(_t.verdict())
+
+
+func _check_pose(id: String) -> void:
+	for won in [true, false]:
+		var card := ResultsPilot.new(ClassDef.by_id(id), won)
+		root.add_child(card)
+		var animator: AnimationPlayer = card.preview.find_children("*", "AnimationPlayer", true, false).front()
+		var clip := "big_cheer" if won else "slump"
+		var passed := 0.0
+		while passed < animator.get_animation(clip).length + 0.5:
+			await process_frame
+			passed += root.get_process_delta_time()
+		var held: bool = animator.current_animation == clip \
+			and is_equal_approx(animator.current_animation_position, animator.get_animation(clip).length * 0.5)
+		_t.check("%s holds %s after the clip ends" % [id, clip], held,
+			"playing '%s'" % animator.current_animation)
+		card.free()
 
 
 func _check_row(def: Resource) -> void:
@@ -48,6 +88,12 @@ func _check_row(def: Resource) -> void:
 	var direction := camera.position - preview.ball.position
 	var facing := -pod.basis.z.dot(direction.normalized()) if pod != null else 0.0
 	_t.check(def.id + " looks out of the cockpit at the player", facing > 0.85, str(facing))
+	_t.check(def.id + " shows a target", preview.find_child("Target", true, false) != null)
+	var core := preview.ball.get_node_or_null("HeroCore") as MeshInstance3D
+	if core != null:
+		var original := core.get_active_material(0)
+		preview.paint_id = ""
+		_t.check(def.id + " keeps its finish when reopened", core.get_active_material(0) == original)
 	var start := preview.ball.position
 	preview.open = 1.0
 	for i in 30:

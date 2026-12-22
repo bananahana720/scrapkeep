@@ -1,0 +1,322 @@
+{
+ "assets": [
+  {
+   "id": "crown_lacing_peg",
+   "path": "res://assets/models/world_three/crown_lacing_peg.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown lacing peg)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_lacing_peg.py",
+    "solid_box": [1.16, 2.57, 1.20],
+    "note": "Fat ash peg in cast-bronze grommet with RopeTight and RopeLoose nodes (show one)."
+   },
+   "exception": {"tris": 4000, "verts": 4600, "draws": 5},
+   "exception_why": "Base (ash_spar, cast_bronze, tarred_rope) + mutually-exclusive RopeTight and RopeLoose nodes (5 draws)."
+  },
+  {
+   "id": "crown_lacing_peg_broken",
+   "path": "res://assets/models/world_three/crown_lacing_peg_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown broken lacing peg stump)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_lacing_peg.py",
+    "solid_box": [1.16, 0.77, 1.13]
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 3},
+   "exception_why": "Uses ash_spar, cast_bronze, and tarred_rope (3 draws)."
+  },
+  {
+   "id": "crown_charge_jar",
+   "path": "res://assets/models/world_three/crown_charge_jar.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown storm charge jar)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_charge_jar.py",
+    "solid_box": [2.06, 4.00, 2.00],
+    "note": "Glass belly in woven rope net sling, cast-bronze cap & foot, separate Glow lightning core node."
+   },
+   "exception": {"tris": 4000, "verts": 4600, "draws": 4},
+   "exception_why": "Base (cast_bronze, glass, net) + separate Glow node (lightning) = 4 draws."
+  },
+  {
+   "id": "crown_charge_jar_broken",
+   "path": "res://assets/models/world_three/crown_charge_jar_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown broken charge jar foot)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_charge_jar.py",
+    "solid_box": [1.99, 0.60, 1.92]
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 3},
+   "exception_why": "Bronze foot, ragged glass collar, and net ends (3 draws)."
+  },
+  {
+   "id": "crown_meter_cabinet",
+   "path": "res://assets/models/world_three/crown_meter_cabinet.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown meter cabinet)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_meter_cabinet.py",
+    "solid_box": [1.42, 3.03, 0.98],
+    "note": "Glass-front cabinet with dial, Needle pivoted at (0, 2.02, 0.34) axis +Z, and separate Glass pane."
+   },
+   "exception": {"tris": 4000, "verts": 4600, "draws": 7},
+   "exception_why": "Base (ash_spar/ash_beam/ash_planks/canvas/cast_bronze) + Needle + Glass (7 draws)."
+  },
+  {
+   "id": "crown_meter_cabinet_broken",
+   "path": "res://assets/models/world_three/crown_meter_cabinet_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown broken meter cabinet)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_meter_cabinet.py",
+    "solid_box": [2.08, 2.76, 1.53]
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 5},
+   "exception_why": "Uses ash_spar, ash_beam, ash_planks, canvas papers, and cast_bronze (5 draws)."
+  },
+  {
+   "id": "crown_meter_house",
+   "path": "res://assets/models/world_three/crown_meter_house.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown storm clerk meter house)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_meter_house.py",
+    "solid_box": [14.00, 9.90, 8.67],
+    "note": "Open +Z long side for ball roll-through, separate Bell node pivoted at (0, 8.38, 3.85) axis +X, and caged Lamp."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 8},
+   "exception_why": "Base (6 Highdraft surfaces) + swinging Bell (cast_bronze) + Lamp (8 draws)."
+  },
+  {
+   "id": "crown_freight_bale",
+   "path": "res://assets/models/world_three/crown_freight_bale.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown rolling freight bale)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_freight_bale.py",
+    "solid_box": [2.28, 2.24, 3.08]
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 3},
+   "exception_why": "Canvas bale, tarred_rope straps, and cast_bronze buckles (3 draws)."
+  },
+  {
+   "id": "crown_freight_barrel",
+   "path": "res://assets/models/world_three/crown_freight_barrel.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown rolling water butt)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_freight_barrel.py",
+    "solid_box": [2.08, 2.04, 2.75]
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 4},
+   "exception_why": "Ash staves (ash_beam, ash_planks), cast_bronze hoops, and tarred_rope handles (4 draws)."
+  },
+  {
+   "id": "crown_storm_kite",
+   "path": "res://assets/models/world_three/crown_storm_kite.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown storm kite)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_storm_kite.py",
+    "solid_box": [6.00, 1.16, 3.98]
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 5},
+   "exception_why": "Canvas wings, ash_beam spars, cast_bronze wire, scorch tip, and tarred_rope tail (5 draws)."
+  },
+  {
+   "id": "crown_storm_kite_broken",
+   "path": "res://assets/models/world_three/crown_storm_kite_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown folded storm kite)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_storm_kite.py",
+    "solid_box": [2.18, 1.04, 3.85]
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 4},
+   "exception_why": "Folded canvas wings, ash_beam spars, cast_bronze wire, and scorch tip (4 draws)."
+  },
+  {
+   "id": "crown_scorch",
+   "path": "res://assets/models/world_three/crown_scorch.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown scorch strip with three-tongue tapered ends)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_scorch.py",
+    "solid_box": [2.06, 0.05, 12.00]
+   }
+  },
+  {
+   "id": "crown_scorch_tile",
+   "path": "res://assets/models/world_three/crown_scorch_tile.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown flat tileable scorch strip)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_scorch.py",
+    "solid_box": [2.06, 0.05, 12.00]
+   }
+  },
+  {
+   "id": "isle_wind_screen",
+   "path": "res://assets/models/world_three/isle_wind_screen.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands hinged wind screen)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_wind_screen.py",
+    "solid_box": [4.98, 4.03, 0.56],
+    "note": "Base bronze hinge shoes + Foot node pivoted at (0, 0.14, 0) axis +X."
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 6},
+   "exception_why": "Base shoes (cast_bronze) + hinged Foot (ash_spar, ash_beam, canvas, cast_bronze, tarred_rope) = 6 draws."
+  },
+  {
+   "id": "isle_rope_spool",
+   "path": "res://assets/models/world_three/isle_rope_spool.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands rolling rope spool)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_rope_spool.py",
+    "solid_box": [2.06, 3.00, 2.95]
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 5},
+   "exception_why": "Uses ash_beam, ash_planks, ash_spar (upright spokes), cast_bronze, and tarred_rope (5 draws)."
+  },
+  {
+   "id": "isle_cloth_line",
+   "path": "res://assets/models/world_three/isle_cloth_line.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands drying cloth line)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_cloth_line.py",
+    "solid_box": [14.18, 4.03, 0.68],
+    "note": "Two ash poles + sagging rope + five independent Cloth_1..Cloth_5 nodes."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 14},
+   "exception_why": "Base (4 mats) + 5 separate Cloth_1..Cloth_5 nodes (canvas + cast_bronze clips = 10 draws) = 14 draws."
+  },
+  {
+   "id": "isle_dye_vat",
+   "path": "res://assets/models/world_three/isle_dye_vat.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands dye vat)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_dye_vat.py",
+    "solid_box": [3.38, 2.50, 3.38],
+    "note": "Stave vat with separate Dye surface node (takes player colour)."
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 4},
+   "exception_why": "Base (ash_planks, ash_spar, cast_bronze) + Dye liquid node (4 draws)."
+  },
+  {
+   "id": "isle_dye_vat_broken",
+   "path": "res://assets/models/world_three/isle_dye_vat_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands broken dye vat flower staves)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_dye_vat.py",
+    "solid_box": [5.16, 0.96, 5.20]
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 4},
+   "exception_why": "Opened ash staves, floor, popped hoop, and spilled Dye puddle node (4 draws)."
+  },
+  {
+   "id": "isle_stone_basket",
+   "path": "res://assets/models/world_three/isle_stone_basket.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands hanging stone basket)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_stone_basket.py",
+    "solid_box": [2.88, 3.50, 2.86],
+    "note": "Hanging basket with separate forged Hook node pivoted at (0, 3.05, 0)."
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 6},
+   "exception_why": "Base (ash_planks, ash_spar, canvas stones, cast_bronze, tarred_rope) + Hook node (6 draws)."
+  },
+  {
+   "id": "isle_stone_basket_empty",
+   "path": "res://assets/models/world_three/isle_stone_basket_empty.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands overturned empty basket)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_stone_basket.py",
+    "solid_box": [3.70, 1.75, 3.15]
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 4},
+   "exception_why": "Inverted basket (ash_planks, ash_spar, cast_bronze) + spilled stones (canvas) = 4 draws."
+  },
+  {
+   "id": "isle_cage_rope",
+   "path": "res://assets/models/world_three/isle_cage_rope.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands hanging cage rope)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_cage_rope.py",
+    "solid_box": [0.62, 8.00, 0.60],
+    "note": "Mutually-exclusive Taut, Frayed, and Cut nodes (show one)."
+   },
+   "exception": {"tris": 3000, "verts": 6000, "draws": 6},
+   "exception_why": "Three state nodes (Taut, Frayed, Cut) each using tarred_rope + cast_bronze thimbles (6 draws)."
+  },
+  {
+   "id": "isle_deck_kite",
+   "path": "res://assets/models/world_three/isle_deck_kite.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands painted weather kite)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_deck_kite.py",
+    "solid_box": [4.98, 0.97, 3.49]
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 4},
+   "exception_why": "Canvas wings, ash_beam spars, cast_bronze ferrules, and tarred_rope bridle (4 draws)."
+  },
+  {
+   "id": "isle_deck_kite_broken",
+   "path": "res://assets/models/world_three/isle_deck_kite_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands folded weather kite)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_deck_kite.py",
+    "solid_box": [1.91, 0.89, 3.24]
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 3},
+   "exception_why": "Folded canvas wings, ash_beam spars, and tarred_rope bridle (3 draws)."
+  },
+  {
+   "id": "isle_mooring_rope",
+   "path": "res://assets/models/world_three/isle_mooring_rope.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands tileable 40m mooring hawser)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_mooring_rope.py",
+    "solid_box": [2.58, 1.86, 40.00],
+    "note": "Mutually-exclusive Taut and Frayed nodes (show one); tiles end-to-end along Z."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
+   "exception_why": "Taut and Frayed nodes each using tarred_rope + cast_bronze whipping bands (4 draws)."
+  }
+ ]
+}

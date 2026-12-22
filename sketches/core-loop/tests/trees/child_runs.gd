@@ -1,6 +1,29 @@
 extends RefCounted
 
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
+const CHILD_MEMORY_B := 1024 * 1024 * 1024
+const UNKNOWN_MEMORY_CHILDREN := 8
+
+
+# Other work shares the machine, so one test's children take at most half of the memory that is
+# free when it starts, however many its caller asks for. A child game holds up to about 750 MB.
+static func memory_ceiling(available_b: int) -> int:
+	return UNKNOWN_MEMORY_CHILDREN if available_b <= 0 else maxi(2, available_b / 2 / CHILD_MEMORY_B)
+
+
+# OS.get_memory_info() adds free swap to "available", so Linux reads the kernel's own figure.
+static func free_memory_b() -> int:
+	var file := FileAccess.open("/proc/meminfo", FileAccess.READ)
+	while file != null and not file.eof_reached():
+		var line := file.get_line()
+		if line.begins_with("MemAvailable:"):
+			return int(line.get_slice(":", 1).strip_edges().get_slice(" ", 0)) * 1024
+	var info := OS.get_memory_info()
+	return mini(int(info.get("available", -1)), int(info.get("physical", -1)))
+
+
+static func at_once(asked: int) -> int:
+	return clampi(asked, 1, memory_ceiling(free_memory_b()))
 
 
 # A clock regression can elapse wall time without advancing the caller's scene tree.
@@ -12,13 +35,14 @@ static func elapse_wall(msec: int) -> void:
 # the same ticks as real time, but not held to the clock) and logging to its own file.
 # Returns one {code, log, timed_out, seconds} per job, in order. A job is {script, args}.
 # With parallel > 0, at most that many children run at once, each starting as one ends, and
-# timeout_s runs from each child's own start; at 0 every child starts together.
+# timeout_s runs from each child's own start; at 0 every child starts together. memory_ceiling
+# lowers both.
 static func run(jobs: Array, timeout_s: float, parallel := 0) -> Array:
 	var project := ProjectSettings.globalize_path("res://")
 	var dir := OS.get_user_data_dir().path_join("tree-children-%d" % OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(dir)
 	var running := []
-	var limit: int = jobs.size() if parallel <= 0 else parallel
+	var limit := at_once(jobs.size() if parallel <= 0 else parallel)
 	var next := 0
 	while next < jobs.size() or running.any(func(r): return r["live"]):
 		for r in running.filter(func(r): return r["live"]):
@@ -130,6 +154,7 @@ static func run_launched(jobs: Array, base: String, timeout_s: float, parallel: 
 		runs.append({"args": job.get("args", []), "home": home, "log": home.path_join("run.log"), "pid": 0, "start": 0, "live": false,
 			"done": false, "timed_out": false, "seconds": 0.0})
 	var next := 0
+	var limit := at_once(parallel)
 	while runs.any(func(r): return not r["done"]):
 		for r in runs.filter(func(r): return r["live"]):
 			var running: bool = OS.is_process_running(r["pid"])
@@ -141,7 +166,7 @@ static func run_launched(jobs: Array, base: String, timeout_s: float, parallel: 
 				r["timed_out"] = true
 			r["live"] = false
 			r["done"] = true
-		while next < runs.size() and runs.filter(func(r): return r["live"]).size() < maxi(1, parallel):
+		while next < runs.size() and runs.filter(func(r): return r["live"]).size() < limit:
 			var r: Dictionary = runs[next]
 			next += 1
 			if _spent(began, budget_s):

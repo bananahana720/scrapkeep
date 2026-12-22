@@ -115,6 +115,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	var placeholder := _add_capsule(RADIUS, HALF_HEIGHT * 2.0, Palette.COPPER)
 	if _build_model():
 		placeholder.free()
+		preload("res://src/combat/enemy_footprint.gd").attach(self, kind, half_height)
 	else:
 		_build_armour()
 	_build_rank_signifier()

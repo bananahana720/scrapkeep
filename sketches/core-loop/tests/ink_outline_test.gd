@@ -151,6 +151,10 @@ func _weight() -> void:
 		and is_equal_approx(warden.get_shader_parameter("width_cap"), InkOutline.WIDTH_CAP.warden)
 		and is_equal_approx(warden.get_shader_parameter("fade_to"), InkOutline.FADE_TO))
 	var code := (warden.shader as Shader).code
+	var pilot := InkOutline.ink("pilot")
+	_t.check("a pilot's line tucks behind the thin layers it wears, so it cannot break through them; others keep theirs",
+		float(pilot.get_shader_parameter("tuck")) >= 0.05 and float(warden.get_shader_parameter("tuck")) == 0.0
+		and code.contains("(w + tuck)"))
 	_t.check("the pass is a flat, front-culled hull that casts no shadow", code.contains("unshaded") and code.contains("cull_front")
 		and code.contains("IN_SHADOW_PASS") and code.contains("CUSTOM0") and code.contains("abs(PROJECTION_MATRIX[1][1])"))
 
@@ -376,7 +380,7 @@ func _cutaway() -> void:
 					if mat is ShaderMaterial and (mat as ShaderMaterial).shader.code == BallLooks.CUTAWAY_SHADER:
 						cut_lined += 1
 						var cut := line as ShaderMaterial
-						window_ok = window_ok and cut.shader.code.contains("keep_within") and cut.get_meta("ink_role") == "pilot"
+						window_ok = window_ok and cut.shader.code.contains("if (facing > window) {") and cut.get_meta("ink_role") == "pilot"
 						for key in InkOutline.CUT_PARAMETERS:
 							var want = (mat as ShaderMaterial).get_shader_parameter(key)
 							window_ok = window_ok and (want == null or cut.get_shader_parameter(key) == want)

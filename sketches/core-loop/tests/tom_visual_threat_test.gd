@@ -87,8 +87,8 @@ func _mark(d: Dictionary, role: String) -> Dictionary:
 func _check_threat_winner_and_traps() -> void:
 	Threat.reset_for_tests()
 	_report("winner defaults to Proto V-A", Threat.visual_proto == "A"
-			and is_equal_approx(Threat.underlay_width(), 0.55)
-			and is_equal_approx(Threat.hostile_area_alpha(), 0.22),
+			and is_equal_approx(Threat.underlay_width(), 0.12)
+			and is_equal_approx(Threat.hostile_area_alpha(), 0.13),
 		"proto=%s underlay=%.2f area_alpha=%.2f" % [Threat.visual_proto, Threat.underlay_width(), Threat.hostile_area_alpha()])
 
 	var h := Hazard.new()

@@ -280,7 +280,7 @@ test("the runner reads the res:// script from the sketch directory", () => {
 
 test("a test's data home also moves HOME on macOS, where Godot ignores XDG_DATA_HOME", () => {
   assert.deepEqual(userDataEnv("/t/a", "darwin"), { XDG_DATA_HOME: "/t/a", HOME: "/t/a" });
-  assert.deepEqual(userDataEnv("/t/a", "linux"), { XDG_DATA_HOME: "/t/a" });
+  assert.deepEqual(userDataEnv("/t/a", "linux"), { XDG_DATA_HOME: "/t/a", MALLOC_ARENA_MAX: "4" });
   assert.deepEqual(userDataEnv("/t/a", "win32"), { XDG_DATA_HOME: "/t/a" });
 });
 
@@ -1774,6 +1774,48 @@ test("testFixedFps parses opt-in fixed-fps markers from the first five lines and
     smoke.batchable('extends SceneTree\nfunc f():\n\tmesh.take_over_path("res://a.tres")\n'),
     false,
   );
+});
+
+test("script error stops a stalled child and fails only the active batch row", async () => {
+  const child = spawn(process.execPath, [
+    "-e",
+    `
+    console.log("note: SCRIPT ERROR: quoted text");
+    process.stderr.write("SCRIPT ER");
+    setImmediate(() => process.stderr.write("ROR: Invalid access to property 'at'\\n"));
+    setTimeout(() => process.exit(0), 10000);
+  `,
+  ]);
+  const failed = smoke.stopOnScriptError(child);
+  const [code, signal] = await once(child, "close");
+  assert.equal(failed(), true);
+  assert.equal(code, null);
+  assert.equal(signal, "SIGKILL");
+
+  const tests = ["tests/a.gd", "tests/b.gd", "tests/c.gd"];
+  const log = [
+    "BATCH START tests/a.gd",
+    "a: PASS",
+    "BATCH END tests/a.gd exit=0 ms=5",
+    "BATCH START tests/b.gd",
+    "SCRIPT ERROR: Invalid access to property 'at'",
+  ].join("\n");
+  const { createBatchCollector } = await import("./sketch-fast.mjs");
+  const collector = createBatchCollector(tests);
+  collector.pushStdout(log.slice(0, log.indexOf("ERROR:")));
+  collector.pushStdout(log.slice(log.indexOf("ERROR:")));
+  for (const batch of [smoke.splitBatch(log, tests), collector.finish()]) {
+    assert.deepEqual(
+      batch.done.map((row) => [row.test, row.exit]),
+      [
+        [tests[0], 0],
+        [tests[1], 1],
+      ],
+    );
+    assert.match(batch.done[1].output, /Invalid access/);
+    assert.equal(batch.cut, null);
+    assert.deepEqual(batch.rest, [tests[2]]);
+  }
 });
 
 test("splitBatch captures outside lines and batchHasOutsideError catches exit leaks", () => {

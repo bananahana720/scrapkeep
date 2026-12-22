@@ -11,7 +11,7 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const Bubble := preload("res://src/ui/moss_bubble.gd")
 
 const CREWS := ["pump_crew", "flume_crew", "dig_crew", "caisson_crew", "roost_crew", "crown_watch"]
-const EVENTS := ["plunge_pool_flood", "hollow_trestle_collapse", "tailings_slump", "cenote_drain", "fin_rim_collapse", "needle_strikes"]
+const EVENTS := ["plunge_pool_flood", "wasteway_flash_flood", "tailings_slump", "cenote_drain", "fin_rim_collapse", "needle_strikes"]
 
 const FRONTS := {2: "dust_squall", 4: "afternoon_monsoon", 6: "cloudburst"}
 const CLIMBS := {2: ["dam", "Brindle"], 4: ["pit", "Waking"], 6: ["islands", "Foreman"]}
@@ -122,7 +122,7 @@ func _handoffs(host: Workshop, bubble: Bubble, hz: int) -> void:
 			t.check(tag + "unrelated work gives no directions", not bubble.visible)
 			host.events.activity_done.emit(done, Vector3.ZERO)
 			_heard(bubble, CREWS[host.run.stage - 1], tag)
-			var action: String = {"hauler_bounty": "hauler", "hold_the_relay": "relay", "enemy_camp": "camp"}[other]
+			var action: String = {"hauler_bounty": "hauler", "hold_the_relay": "relay", "enemy_camp": "outpost"}[other]
 			t.check(tag + "names the live stop", bubble.text.to_lower().contains(action), bubble.text)
 			if i == 1 and host.run.stage == 4:
 				host.stop = {}

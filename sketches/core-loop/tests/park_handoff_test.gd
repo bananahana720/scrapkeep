@@ -117,7 +117,7 @@ func _route(game, hz: int, stage: int, needs: Array, first: int) -> void:
 		game.events.warden_engaged.emit(stage)
 		t.check(tag + "combat takes priority", gate.job_target().is_empty() and marker.call().is_empty())
 	game.events.activity_done.emit(other, initial)
-	t.eq(tag + "yard waits once combat starts", gate.yard_ahead(), first == 1)
+	t.eq(tag + "yard ends on completion or combat", gate.yard_ahead(), false)
 	t.check(tag + "no stale handoff", marker.call().is_empty() and not game.flow.objective_text().contains("2/2"))
 	t.eq(tag + "no change to motion or aim", [game.player.state.velocity, game.camera.yaw], [speed, yaw])
 
@@ -126,12 +126,12 @@ func _screen(marks, body: Node3D, tag: String) -> void:
 	var cam := root.get_camera_3d()
 	var size := root.get_visible_rect().size
 	var forms := []
-	var edge_x: float = marks.job_view(size, "Clear camp  2/2").position.x
+	var edge_x: float = marks.job_view(size, "Clear outpost  2/2").position.x
 	for x in [-4.0, 12.0, 44.0, 12.0, -4.0]:
 		body.global_position = cam.project_position(Vector2(edge_x + x, size.y * 0.5), 40.0)
 		var shown: Array = marks.markers(size)
 		var arrow := shown.any(func(m): return m.get("job_step", 0) == 2)
-		var bracket := shown.any(func(m): return m.get("tag", "") == "Clear camp  2/2")
+		var bracket := shown.any(func(m): return m.get("tag", "") == "Clear outpost  2/2")
 		forms.append([arrow, bracket])
 	var edge := [true, false]
 	var face := [false, true]
