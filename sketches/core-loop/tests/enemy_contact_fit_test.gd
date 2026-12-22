@@ -5,6 +5,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Game := preload("res://src/game.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const Camps := preload("res://src/world/enemy_camp_bodies.gd")
@@ -66,6 +68,9 @@ func _run() -> void:
 				enemy.global_position = Vector3.UP * (FLOOR_Y + enemy.half_height)
 				await _measure(kind + str(factor), enemy)
 		enemy.free()
+	for kind in Footprint.PARTS:
+		if PackMuster.governs(kind) and Roster.is_world_kind(kind):
+			await _ranked_contacts(kind)
 	for kind in Camps.SPECS.keys() + ["generic_depot"]:
 		var pieces := Pieces.new()
 		root.add_child(pieces)
@@ -77,6 +82,19 @@ func _run() -> void:
 	await _glance()
 	game.free()
 	quit(t.verdict())
+
+
+# A full-size ball can pass under a raised tool even when the entire
+# collision body scales with its model. Cast at the rolling height for both ranks.
+func _ranked_contacts(kind: String) -> void:
+	for lead in [false, true]:
+		var rank := PackMuster.ranks([kind])[0] if lead else PackMuster.recruit(kind)
+		var enemy = game.ctx.spawner.muster(rank, Vector3.UP * FLOOR_Y)
+		enemy.set_physics_process(false)
+		enemy.global_position = Vector3.UP * (FLOOR_Y + enemy.half_height)
+		enemy.collision_layer = SOLID
+		await _measure(kind + (" leader" if lead else " crew"), enemy)
+		enemy.free()
 
 
 # Use actual triangles at rest. The skinning bounds also include space swept during attacks.

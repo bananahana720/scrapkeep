@@ -159,6 +159,10 @@ func lod_slot_id() -> int:
 	return _unit_serial
 var radius := 1.0
 var half_height := 1.5
+# A ranked body is scaled whole, so its hull, hit shape and far batch agree.
+var body_size := 1.0
+var mark_size := 1.0
+var leads_pack := false
 var tint_state := ""
 var knocks := 0
 var wall_slams := 0
@@ -511,7 +515,7 @@ func _update_reaction(delta: float) -> void:
 	var turn := Transform3D.IDENTITY
 	if _gait != null and reaction_pivot != null and not _dead:
 		var walking := is_on_floor() and _knocked_speed() < 1.0
-		_gait.step(delta, self, velocity, half_height, walking, get_floor_normal() if walking else Vector3.UP, radius)
+		_gait.step(delta, self, velocity, half_height / body_size, walking, get_floor_normal() if walking else Vector3.UP, radius / body_size)
 		tilt = _gait.tilt
 		turn = _gait.turn
 	if reaction_pivot != null and not _dead:
@@ -612,6 +616,10 @@ func winding_up() -> bool:
 	return not WindupRows.state_facts(self).is_empty()
 
 
+func wreck_direction() -> Vector3:
+	return _death_direction()
+
+
 func _death_direction() -> Vector3:
 	var away := Vector3(_knock.x, 0.0, _knock.z)
 	if away.length_squared() < 0.01:
@@ -663,6 +671,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	world_root = root_ref
 	live = live_ref
 	spec = spec_ref
+	_clear_rank()
 	_spec_armour = String(spec_ref.get("armour", ""))
 	_refresh_priority()
 	_reaction_bus = world_root.get_node_or_null("GameEvents") if world_root != null else null
@@ -751,8 +760,8 @@ func _arrival_visible(cam: Camera3D) -> bool:
 	if not is_visible_in_tree():
 		return false
 	if _arrival_points.is_empty():
-		var h := maxf(half_height, 0.5)
-		var r := maxf(radius, 0.5)
+		var h := maxf(half_height / body_size, 0.5)
+		var r := maxf(radius / body_size, 0.5)
 		_arrival_points = PackedVector3Array([
 			Vector3.ZERO,
 			Vector3(0.0, h, 0.0),
@@ -800,6 +809,45 @@ func _arrival_visible(cam: Camera3D) -> bool:
 func _set_health(value: float) -> void:
 	hp = value
 	max_hp = value
+
+
+# Marks take half the body's growth. A ball that keeps rolling at 14 m/s still
+# leaves the widest of them inside its warning.
+const MARK_GROWTH := 0.5
+
+
+func grown(metres: float) -> float:
+	return metres * mark_size
+
+
+# Call after setup. The pack's muster shares health and pay between a big
+# leader and its crew; the body, hull and marks follow the same rank.
+func take_rank(rank: Dictionary) -> void:
+	var next := float(rank.get("size", 1.0))
+	var share := float(rank.get("share", 1.0))
+	leads_pack = bool(rank.get("lead", false))
+	if leads_pack:
+		set_meta("pack_lead", true)
+	global_position.y += half_height * (next - body_size)
+	radius *= next / body_size
+	half_height *= next / body_size
+	body_size = next
+	mark_size = 1.0 + (body_size - 1.0) * MARK_GROWTH
+	scale = Vector3.ONE * body_size
+	_set_health(max_hp * share)
+	if scrap_value > 0:
+		scrap_value = maxi(1, roundi(scrap_value * share))
+	_arrival_points = PackedVector3Array()
+	_refresh_priority()
+	soa_dirty = true
+
+
+func _clear_rank() -> void:
+	leads_pack = false
+	body_size = 1.0
+	mark_size = 1.0
+	if scale != Vector3.ONE:
+		scale = Vector3.ONE
 
 
 func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
@@ -959,7 +1007,7 @@ func apply_elite_cue(affix_id: String, tier := 1) -> void:
 		if kind != "plated_brute":
 			_elite_attack = _EliteAffixes.row(affix_id)
 			_elite_rest = 0.35
-		_elite_cue = _EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius, half_height, FlashGuard.on)
+		_elite_cue = _EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius / body_size, half_height / body_size, FlashGuard.on)
 		_lod_geo_cached = false
 	_refresh_priority()
 	# The director attaches the affix after spawn, sometimes to an already
@@ -1199,12 +1247,15 @@ func _release_status_rig_to_pool() -> void:
 
 const LIFE_TAGS: Array[StringName] = [
 	&"elite_affix", &"elite_stat", &"elite_shove", &"elite_pack", &"affix_world", &"affix_biome", &"affix_shape_carrier", &"affix_caption_px",
-	&"yard_crew", &"pack_seq", &"home_id", &"sandbox_slot", &"hazard_struck", &"armour_read", &"panel_reel_at", &"clocked_out_until", &"_juice_number_key",
+	&"yard_crew", &"pack_seq", &"home_id", &"sandbox_slot", &"hazard_struck", &"armour_read", &"panel_reel_at", &"clocked_out_until", &"_juice_number_key", &"pack_lead",
 ]
 
 
 func reset_for_pool() -> void:
 	_dead = true
+	# A new life starts with the same pose as a freshly built hull.
+	basis = Basis.IDENTITY
+	_clear_rank()
 	_knockdown_left = 0.0
 	_lod_shadow_state = -1
 	_status_dense = false
@@ -1322,7 +1373,7 @@ func _clear_telegraph() -> void:
 
 func _commit_ring(threat_type: int, at: Vector3, ring_radius: float, reach := 3.5, tint := Palette.HAZARD) -> Node3D:
 	_clear_telegraph()
-	_telegraph = Telegraph.ring(world_root, terrain, threat_type, at, ring_radius, reach, tint)
+	_telegraph = Telegraph.ring(world_root, terrain, threat_type, at, grown(ring_radius), reach, tint)
 	_facts_begin(_telegraph)
 	soa_dirty = true
 	return _telegraph
@@ -1331,7 +1382,7 @@ func _commit_ring(threat_type: int, at: Vector3, ring_radius: float, reach := 3.
 func _commit_lane(threat_type: int, from: Vector3, heading: Vector3, lane_length: float, lane_width: float,
 		reach := 3.5, rush_warn := 0.0) -> Node3D:
 	_clear_telegraph()
-	_telegraph = Telegraph.lane(world_root, terrain, threat_type, from, heading, lane_length, lane_width, reach, rush_warn)
+	_telegraph = Telegraph.lane(world_root, terrain, threat_type, from, heading, lane_length, grown(lane_width), reach, rush_warn)
 	_facts_begin(_telegraph)
 	soa_dirty = true
 	return _telegraph
@@ -2141,7 +2192,7 @@ func _refresh_priority() -> void:
 	# Vaults and site rogues use their fitted distance models. Only crew
 	# signals, active boss rigs and elite emblems need full-time animation.
 	_is_priority = kind in ["warden", "miniboss", "crew_fitter"] \
-		or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
+		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 
 
@@ -2426,7 +2477,8 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 		f |= SOA_FLAG_CROWD_STEER
 	if _steers_far_mesh != null and is_instance_valid(_steers_far_mesh):
 		f |= SOA_FLAG_STEERS_MESH
-	if _flat_parent:
+	# The batch step writes a bare yaw for flat bodies and would drop the scale.
+	if _flat_parent and body_size == 1.0:
 		f |= SOA_FLAG_FLAT_PARENT
 	if _lod_mode == LodStepMode.BATCHED:
 		f |= SOA_FLAG_BATCHED
@@ -3160,14 +3212,14 @@ func _sync_diegetic_statuses(dt: float) -> void:
 		target_chevron.visible = show_chev
 		if show_chev:
 			var bob := 0.10 * sin(_status_clock * 4.4) if motion_on else 0.0
-			target_chevron.position.y = half_height + 0.78 + bob
+			target_chevron.position.y = half_height / body_size + 0.78 + bob
 			if motion_on:
 				target_chevron.rotation.y = _status_clock * 1.4
 	if heat_wisp != null:
 		heat_wisp.visible = slag_on and not dense
 		if heat_wisp.visible:
 			var rise := fmod(_status_clock * 0.55, 0.35) if motion_on else 0.12
-			heat_wisp.position.y = half_height * 0.55 + rise
+			heat_wisp.position.y = half_height / body_size * 0.55 + rise
 			heat_wisp.rotation.y = _status_clock * 0.9 if motion_on else 0.0
 
 	var stagger_fracture: MeshInstance3D = _status_parts.get("stagger_fracture")
@@ -3185,7 +3237,7 @@ func _status_pose_transform() -> Transform3D:
 		var pitch := deg_to_rad(STATUS_DROOP_PITCH_DEG) * _status_droop
 		var sway := deg_to_rad(5.5) * sin(_status_clock * 3.6) * _status_droop if motion_on else 0.0
 		rot = Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, sway)
-		offset.y -= half_height * STATUS_DROOP_DROP_SHARE * _status_droop
+		offset.y -= half_height / body_size * STATUS_DROOP_DROP_SHARE * _status_droop
 	if motion_on and bool(_status_active.get("frost", false)):
 		offset.x += sin(_status_clock * STATUS_SHIVER_HZ) * STATUS_SHIVER_AMP
 		offset.z += cos(_status_clock * STATUS_SHIVER_HZ * 1.27) * STATUS_SHIVER_AMP * 0.65
@@ -3320,8 +3372,8 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 			_status_rig = rig
 			_status_parts = {}
 			_status_arc_mesh = null
-	var r := maxf(radius, 0.7)
-	var h := maxf(half_height, 0.9)
+	var r := maxf(radius / body_size, 0.7)
+	var h := maxf(half_height / body_size, 0.9)
 
 	if (frost_on or pool != null) and not _status_parts.has("frost_collar"):
 		var frost_collar := MeshInstance3D.new()
@@ -3416,8 +3468,8 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 
 
 func _rescale_status_rig() -> void:
-	var r := maxf(radius, 0.7)
-	var h := maxf(half_height, 0.9)
+	var r := maxf(radius / body_size, 0.7)
+	var h := maxf(half_height / body_size, 0.9)
 	var fc := _status_parts.get("frost_collar") as Node3D
 	if fc != null:
 		fc.scale = Vector3(r * 1.06, h * 0.72, r * 1.06)
@@ -3451,8 +3503,8 @@ func _rebuild_arc_filaments(dense: bool, motion_on: bool, energy_scale: float) -
 		return
 	_status_arc_mesh.clear_surfaces()
 	var strands := 2 if dense else 4
-	var r := maxf(radius, 0.7) * 1.16
-	var h := maxf(half_height, 0.9) * 0.82
+	var r := maxf(radius / body_size, 0.7) * 1.16
+	var h := maxf(half_height / body_size, 0.9) * 0.82
 	if not motion_on:
 		_status_arc_rng.seed = 0x57A7 + int(radius * 100.0)
 	_status_arc_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
