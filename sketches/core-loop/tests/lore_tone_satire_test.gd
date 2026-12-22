@@ -211,7 +211,7 @@ func _check_codex_flavour_and_hashes() -> void:
 func _check_pickup_lines_quips() -> void:
 	for pid in Panels.ids():
 		var pop := Panels.pop_text(String(pid))
-		var quip := PickupLines.quip_for(pop)
+		var quip := PickupLines.quip_for(String(Panels.row(String(pid))["noun"]))
 		_t.check("PickupLines quip resolves for " + String(pid), quip != "", pop)
 		_t.eq("PickupLines quip %s clean" % pid, _tone_issues(quip, 10, true), [])
 	for maker in ["fleet", "keeper", "works", "rogue", "patch"]:

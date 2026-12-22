@@ -1551,6 +1551,10 @@ func _chosen_table():
 		id = AppShell.flag_value("--table=")
 	if id.is_empty():
 		return StageDefs if test_mode else TABLES[LAUNCH_TABLE]
+	if id == "beyond":
+		# The run with the stages behind it that are still being built.
+		TABLES[LAUNCH_TABLE].reset(TABLES[LAUNCH_TABLE].PARKS, true)
+		return TABLES[LAUNCH_TABLE]
 	if not TABLES.has(id):
 		push_warning("game: unknown stage table '%s'; using the default" % id)
 		return StageDefs
@@ -1949,18 +1953,19 @@ func notes_held() -> bool:
 	return _notes_held
 
 
-func _ceremony_holding() -> bool:
-	var ceremony = presentation.get("ceremony") if is_instance_valid(presentation) else null
-	return is_instance_valid(ceremony) and ceremony.holding()
-
-
+# The trophy takes the next key, so the notes never open on top of it.
 func notes_blocked() -> bool:
+	var ceremony = presentation.get("ceremony") if is_instance_valid(presentation) else null
+	return _shop_pausing() or (is_instance_valid(ceremony) and ceremony.active())
+
+
+func _shop_pausing() -> bool:
 	var shop := get_node_or_null("Workshop")
-	return (shop != null and shop.pausing()) or _ceremony_holding()
+	return shop != null and shop.pausing()
 
 
 func pause_wanted() -> bool:
-	return _pause_toggled or _notes_held or notes_blocked() or (launch_take != null and launch_take.settling)
+	return _pause_toggled or _notes_held or _shop_pausing() or (launch_take != null and launch_take.settling)
 
 
 # A counter takes controls without stopping time. A start card can take just the pointer.
@@ -1968,7 +1973,7 @@ func sync_holds() -> void:
 	if is_inside_tree():
 		get_tree().paused = _dev_frozen or pause_wanted()
 	var shop := get_node_or_null("Workshop")
-	var controls: bool = (shop != null and shop.held()) or _ceremony_holding()
+	var controls: bool = shop != null and shop.held()
 	set_meta("menu_held", _menu_held or controls or (shop != null and shop.pointer_held()))
 	if keyboard != null and not keyboard.walk:
 		keyboard.enabled = flow != null and flow.in_play() and not controls

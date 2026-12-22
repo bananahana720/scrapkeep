@@ -3,10 +3,17 @@ extends Node3D
 # Key 0 puts the ball back at the start of the lane it is in, 9 changes the lane, 8 the ground where a yard has several.
 # Nothing here ships in a park.
 
-const HeatView := preload("res://src/presentation/heat_view.gd")
+const BallLamp := preload("res://src/presentation/ball_lamp.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
 
 const UP_M := 420.0
+const GREY := Color(0.42, 0.42, 0.44)
+const FIRE := Color(1.0, 0.52, 0.16)
+const BLUE := Color(0.25, 0.5, 1.0)
+const GLAZE := Color(0.45, 0.72, 0.62, 0.55)
+const WATER := Color(0.35, 0.55, 0.8, 0.85)
+const WAX := Color(0.78, 0.66, 0.40)
+const CLAY := Color(0.55, 0.32, 0.22)
 
 # Lanes run along +z. A deck is a smooth strip through [z, y] points at x, `wide` across.
 # Lane 0 is the lesson, lane 1 the rhythm: fire, water, flight, five times. Lane 2 is blue fire and two ledges 21 m up.
@@ -59,11 +66,17 @@ const ROWS := [
 
 var game
 var works: HeatWorks
-var heat_view := HeatView.new()
 var lane := 0
 var starts: Array = STARTS
 var facts: Array[String] = []
+var _views := {}
+var _lamp: BallLamp
+var _shell: MeshInstance3D
+var _shell_look: ShaderMaterial
+var _sparks: GPUParticles3D
+var _trail: GPUParticles3D
 var _lights: Array = []
+var _sky: MeshInstance3D
 var _was := {}
 var _flight := {}
 var _ready_in := 60
@@ -79,14 +92,15 @@ func _physics_process(_delta: float) -> void:
 		return
 	for key in [KEY_0, KEY_9, KEY_8]:
 		var down := Input.is_physical_key_pressed(key)
-		if down and not _was.get(key, false):
+		var fresh: bool = down and not _was.get(key, false)
+		_was[key] = down
+		if fresh:
 			if key == KEY_8:
 				_next_ground()
 				return
 			if key == KEY_9:
 				lane = (lane + 1) % starts.size()
 			place()
-		_was[key] = down
 	if to_local(game.player.shown_position()).y < -60.0:
 		place()
 	_measure()
@@ -112,8 +126,11 @@ func _open() -> void:
 	top_level = true
 	global_position = game.player.shown_position() + Vector3.UP * UP_M
 	game.ctx.calm = true
-	add_child(heat_view)
+	# The park underneath sleeps: no goals, no events, no calls over the picture.
+	game.world.set_physics_process(false)
+	game.hud.quiet(true)
 	_build()
+	_dress_ball()
 	_night()
 	place()
 
@@ -123,12 +140,13 @@ func _next_ground() -> void:
 
 
 func _build() -> void:
-	var rows := _lay()
 	works = HeatWorks.new()
 	add_child(works)
+	var rows := _lay()
 	# HeatWorks speaks world metres, the yard is only moved up.
 	works.setup(game.player, rows.map(_lifted))
-	heat_view.show_works(game.player, works)
+	for r in works.rows:
+		_views[r] = _view(r)
 	works.thrown.connect(_on_steam)
 	works.melted.connect(func(at, _size): _say("melted", at))
 	works.burned.connect(func(at): _say("BURN", at))
@@ -157,6 +175,7 @@ func _on_steam(at: Vector3, heat: float, v: Vector3) -> void:
 	_flight = {"from": to_local(at), "heat": heat, "speed": Vector2(game.player.state.velocity.x, game.player.state.velocity.z).length(), "out": Vector2(v.x, v.z).length(),
 		"lift": v.y, "top": -INF, "ticks": 0}
 	_throw(v)
+	_puff(at, heat)
 
 
 func place() -> void:
@@ -226,21 +245,228 @@ static func _checker() -> ShaderMaterial:
 	return look
 
 
+func _view(r: Dictionary) -> Node3D:
+	if r.kind == "fuse":
+		var holder := Node3D.new()
+		for i in range(1, r.line.size()):
+			var bit := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(0.35, 0.35, r.line[i - 1].distance_to(r.line[i]))
+			bit.mesh = box
+			bit.material_override = _paint(WAX, 0.3)
+			holder.add_child(bit)
+			bit.top_level = true
+			bit.look_at_from_position((r.line[i - 1] + r.line[i]) * 0.5, r.line[i])
+		add_child(holder)
+		var light := OmniLight3D.new()
+		light.light_color = FIRE
+		light.omni_range = 18.0
+		light.light_energy = 6.0
+		light.name = "Spark"
+		light.top_level = true
+		light.visible = false
+		holder.add_child(light)
+		return holder
+	var view := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = r.size
+	if r.kind == "draught":
+		view.visible = false
+	var paint := GREY
+	var glow := 0.0
+	match r.kind:
+		"fire":
+			mesh.size.y = 0.12
+			paint = BLUE if r.row.has("top") else FIRE
+			glow = 1.6
+		"pool":
+			mesh.size.y = 0.1
+			paint = WATER
+			glow = 0.25
+		"melt":
+			paint = GLAZE if r.row.get("form", "") == "glass" else WAX
+			glow = 0.12
+		"gate":
+			paint = CLAY
+		"lamp":
+			mesh.size = Vector3(1.2, 3.5, 1.2)
+			paint = CLAY
+	view.mesh = mesh
+	view.material_override = _paint(paint, glow)
+	view.top_level = true
+	add_child(view)
+	view.global_transform = r.frame
+	if r.kind == "fire":
+		view.global_position.y -= 0.95
+		view.add_child(_flames(r.size, r.row.has("top")))
+		var light := OmniLight3D.new()
+		light.light_color = paint
+		light.light_energy = 3.0
+		light.omni_range = 34.0
+		light.position.y = 5.0
+		view.add_child(light)
+	elif r.kind == "pool":
+		view.global_position.y += 0.08
+	elif r.kind == "lamp":
+		var light := OmniLight3D.new()
+		light.name = "Spark"
+		light.light_color = FIRE
+		light.light_energy = 5.0
+		light.omni_range = 26.0
+		light.position.y = 3.5
+		light.visible = false
+		view.add_child(light)
+	return view
+
+
+static func _paint(color: Color, glow: float) -> StandardMaterial3D:
+	var look := StandardMaterial3D.new()
+	look.albedo_color = color
+	look.roughness = 0.5
+	if color.a < 1.0:
+		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if glow > 0.0:
+		look.emission_enabled = true
+		look.emission = Color(color, 1.0) * glow
+	return look
+
+
+static func _cloud(count: int, life: float, size: Vector2, color: Color, fade: Color) -> GPUParticles3D:
+	var out := GPUParticles3D.new()
+	out.amount = count
+	out.lifetime = life
+	var quad := QuadMesh.new()
+	quad.size = size
+	var look := StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.vertex_color_use_as_albedo = true
+	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var soft := GradientTexture2D.new()
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(0.5, 0.0)
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+	soft.gradient = ramp
+	look.albedo_texture = soft
+	# Thin close to the eye, so that no cloud ever covers the picture.
+	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	look.distance_fade_min_distance = 5.0
+	look.distance_fade_max_distance = 26.0
+	quad.material = look
+	out.draw_pass_1 = quad
+	var way := ParticleProcessMaterial.new()
+	var tint := Gradient.new()
+	tint.colors = PackedColorArray([color, fade])
+	var texture := GradientTexture1D.new()
+	texture.gradient = tint
+	way.color_ramp = texture
+	out.process_material = way
+	return out
+
+
+static func _flames(size: Vector3, blue: bool) -> GPUParticles3D:
+	var out := _cloud(int(size.x * size.z * 0.5), 0.7, Vector2(1.6, 2.4), Color(0.35, 0.65, 1.0, 0.55) if blue else Color(1.0, 0.72, 0.3, 0.55), Color(0.2, 0.1, 0.9, 0.0) if blue else Color(0.9, 0.2, 0.05, 0.0))
+	var way: ParticleProcessMaterial = out.process_material
+	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	way.emission_box_extents = Vector3(size.x * 0.5, 0.1, size.z * 0.5)
+	way.direction = Vector3.UP
+	way.spread = 12.0
+	way.initial_velocity_min = 2.5
+	way.initial_velocity_max = 6.0
+	way.gravity = Vector3.ZERO
+	return out
+
+
+func _puff(at: Vector3, heat: float) -> void:
+	var out := _cloud(70, 1.6, Vector2(5, 5), Color(0.95, 0.97, 1.0, 0.55), Color(0.8, 0.86, 0.95, 0.0))
+	out.one_shot = true
+	out.explosiveness = 0.94
+	var way: ParticleProcessMaterial = out.process_material
+	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	way.emission_sphere_radius = 1.5
+	way.direction = Vector3.UP
+	way.spread = 62.0
+	way.initial_velocity_min = 5.0 + 6.0 * heat
+	way.initial_velocity_max = 10.0 + 18.0 * heat
+	way.damping_min = 8.0
+	way.damping_max = 14.0
+	way.gravity = Vector3(0, 2, 0)
+	add_child(out)
+	out.top_level = true
+	out.global_position = at
+	out.emitting = true
+	out.finished.connect(out.queue_free)
+
+
+func _dress_ball() -> void:
+	_lamp = BallLamp.new()
+	add_child(_lamp)
+	_shell = MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 1.07
+	ball.height = 2.14
+	_shell.mesh = ball
+	# Bright at the rim, clear in the middle: the pilot stays in sight.
+	_shell_look = ShaderMaterial.new()
+	_shell_look.shader = Shader.new()
+	_shell_look.shader.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never;\nuniform vec4 hot : source_color;\nvoid fragment() {\n\tfloat rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.6);\n\tALBEDO = hot.rgb * hot.a * (0.10 + 0.90 * rim);\n}"
+	_shell.material_override = _shell_look
+	add_child(_shell)
+	_shell.top_level = true
+	_sparks = _cloud(90, 0.8, Vector2(0.35, 0.35), Color(1.0, 0.8, 0.4, 1.0), Color(1.0, 0.25, 0.05, 0.0))
+	var way: ParticleProcessMaterial = _sparks.process_material
+	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	way.emission_sphere_radius = 0.9
+	way.spread = 180.0
+	way.initial_velocity_max = 3.0
+	way.gravity = Vector3(0, -6, 0)
+	_sparks.local_coords = false
+	add_child(_sparks)
+	_sparks.top_level = true
+	_trail = _cloud(80, 1.1, Vector2(2.6, 2.6), Color(0.95, 0.97, 1.0, 0.4), Color(0.8, 0.86, 0.95, 0.0))
+	_trail.local_coords = false
+	_trail.emitting = false
+	add_child(_trail)
+	_trail.top_level = true
+
+
+# The colours a smith reads: dull red, orange, straw, white.
+static func heat_colour(value: float) -> Color:
+	var steps := [Color(0.35, 0.02, 0.0), Color(0.9, 0.18, 0.03), Color(1.0, 0.5, 0.12), Color(1.0, 0.86, 0.55)]
+	var at := clampf(value, 0.0, 1.0) * (steps.size() - 1)
+	var i := mini(int(at), steps.size() - 2)
+	return steps[i].lerp(steps[i + 1], at - i).lerp(Color(0.55, 0.78, 1.0), clampf((value - 1.0) / 0.4, 0.0, 1.0))
+
+
 # The park's own look comes back every frame, so the night is laid over it every frame, last.
 func _night() -> void:
 	process_priority = 1000
 	_lights = game.find_children("*", "DirectionalLight3D", true, false)
+	_sky = MeshInstance3D.new()
+	var dome := SphereMesh.new()
+	dome.radius = game.camera.cam.far * 0.9
+	dome.height = dome.radius * 2.0
+	_sky.mesh = dome
+	var look := ShaderMaterial.new()
+	look.shader = Shader.new()
+	look.shader.code = "shader_type spatial;\nrender_mode unshaded, cull_front, fog_disabled, shadows_disabled;\nvarying vec3 d;\nfloat h(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); }\nvoid vertex() { d = VERTEX; }\nvoid fragment() {\n\tvec3 n = normalize(d);\n\tvec3 c = floor(n * 90.0);\n\tfloat star = step(0.996, h(c)) * smoothstep(0.35, 0.0, length(fract(n * 90.0) - 0.5));\n\tALBEDO = mix(vec3(0.030, 0.034, 0.062), vec3(0.004, 0.007, 0.022), smoothstep(-0.05, 0.5, n.y)) + vec3(0.7, 0.75, 0.9) * star * smoothstep(0.0, 0.3, n.y);\n}"
+	_sky.material_override = look
+	_sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_sky)
+	_sky.top_level = true
 
 
 func _darken() -> void:
 	for light in _lights:
 		if is_instance_valid(light):
-			light.light_energy = 0.10
+			light.light_energy = 0.34
 			light.light_color = Color(0.55, 0.66, 1.0)
 	var air: Environment = game.ctx.terrain.environment
 	if air != null:
 		air.ambient_light_color = Color(0.45, 0.55, 0.9)
-		air.ambient_light_energy = 0.12
+		air.ambient_light_energy = 0.3
 		air.background_energy_multiplier = 0.05
 		air.fog_light_energy = 0.03
 		air.background_mode = Environment.BG_COLOR
@@ -249,5 +475,30 @@ func _darken() -> void:
 
 
 func _process(_delta: float) -> void:
-	if works != null:
-		_darken()
+	if works == null:
+		return
+	_darken()
+	var at: Vector3 = game.player.shown_position()
+	_sky.global_position = game.camera.cam.global_position
+	var heat := works.glow.value
+	var colour := heat_colour(heat)
+	_lamp.show_at(at, heat, colour)
+	_shell.global_position = at
+	_shell_look.set_shader_parameter("hot", Color(colour, minf(1.0, heat)))
+	_sparks.global_position = at
+	_trail.global_position = at
+	_trail.emitting = not _flight.is_empty() and _flight.ticks < 60
+	_sparks.emitting = heat > HeatWorks.BallGlow.HOT
+	for r in _views:
+		var view: Node3D = _views[r]
+		match r.kind:
+			"melt", "gate":
+				view.visible = not r.open
+			"lamp":
+				view.get_node("Spark").visible = r.open
+			"fuse":
+				var spark := HeatWorks.spark(r)
+				var light: Node3D = view.get_node("Spark")
+				light.visible = spark.is_finite()
+				if light.visible:
+					light.global_position = spark

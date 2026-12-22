@@ -29,9 +29,11 @@ Tap 1 to pick Sable, then choose a kit by number. Move with WASD. Shift boosts a
 Hold keys or LMB, RMB, MMB for seconds. Use + to combine. Tap releases after 0.1 s.
 Use "click 300 280" in screen pixels. Look uses degrees right/down. Use --debug on act for ball position.
 Start accepts --save <folder or reach name> and --size 1600x900. Only a copy is used.
-Start accepts --yard heat for a grey test yard above the park, or --yard <name> for the ground in artifacts/local/grounds.
-In a yard, tap 0 to start over and 9 for the next lane.
-Start accepts --stage 7 to begin a new run in that stage, also in one that is still held out of the game.
+Start accepts --yard heat for a grey test yard above the park, --yard round to roll beside the great ball, --yard climb
+to push it uphill, or --yard <name> for the ground in artifacts/local/grounds. In a yard 0 starts again, 9 changes the lane,
+8 the ground.
+Start accepts --beyond for the stages no run reaches yet; --beyond --yard track is the great track.
+Start accepts --stage 7 to begin a new run in that stage, also in one that no run reaches yet.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
@@ -54,6 +56,7 @@ async function main() {
       save: { type: "string" },
       stage: { type: "string" },
       yard: { type: "string" },
+      beyond: { type: "boolean" },
       debug: { type: "boolean", default: false },
       help: { type: "boolean" },
     },
@@ -79,7 +82,8 @@ async function main() {
       game: [
         "--agent-play=" + out,
         ...(values.yard ? ["--yard=" + name(values.yard)] : []),
-        ...(values.stage ? ["--held-stages", "--begin-stage=" + name(values.stage)] : []),
+        ...(values.stage ? ["--begin-stage=" + name(values.stage)] : []),
+        ...(values.beyond || values.stage ? ["--table=beyond"] : []),
       ],
     });
     child.unref();

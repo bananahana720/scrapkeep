@@ -32,11 +32,11 @@ const ROWS := {
 		"air": {"volumetric_fog_density": 0.0022, "volumetric_fog_albedo": Color("ffebd0"),
 			"volumetric_fog_emission": Color("000000"), "volumetric_fog_anisotropy": 0.68,
 			"volumetric_fog_length": 300.0, "volumetric_fog_ambient_inject": 0.26, "volumetric_fog_sky_affect": 0.0}},
-	4: {"name": "kilns", "sky": "hdri", "background": Color("0f1b2b"),
-		"ambient": Color("5d6b86"), "energy": 0.30, "ground_fill": 0.24, "exposure": 1.12, "saturation": 1.22,
-		"fog": {"color": Color("33405e"), "density": 0.0005},
-		"sun_color": Color("e06f4a"), "sun_energy": 1.7, "sun_rotation": Vector3(-6.0, 60.0, 0.0),
-		"sun_visible": true, "fill": 0.46, "fill_pitch": -50.0, "fill_color": Color("6a86c0"), "air": {}},
+	4: {"name": "kilns", "sky": "hdri", "background": Color("0c1424"),
+		"ambient": Color("5b6c96"), "energy": 0.42, "ground_fill": 0.24, "exposure": 1.10, "saturation": 1.26,
+		"fog": {"color": Color("2c3a54"), "density": 0.0004, "aerial_perspective": 0.45},
+		"sun_color": Color("9db2dc"), "sun_energy": 1.45, "sun_rotation": Vector3(-52.0, 140.0, 0.0),
+		"sun_visible": true, "fill": 0.80, "fill_pitch": -15.0, "fill_color": Color("6a80ae"), "air": {}},
 }
 const PARK_ROWS := {
 	2: {"bounce": {"ambient_light_energy": 0.46, "adjustment_contrast": 1.02},
@@ -108,7 +108,7 @@ const PREVIEW := {"energy": 0.6, "sun_energy": 1.4, "sun_rotation": Vector3(-48.
 const NODE := "WorldLook"
 
 const TIME_ORDER := ["dawn", "morning", "noon", "afternoon", "golden", "dusk"]
-const STAGE_TIME := {1: "dawn", 2: "morning", 3: "noon", 4: "afternoon", 5: "golden", 6: "dusk", 7: "dusk"}
+const STAGE_TIME := {1: "dawn", 2: "morning", 3: "noon", 4: "afternoon", 5: "golden", 6: "dusk"}
 # In the Spillway, ambient carries the cool sky. The light opposite the
 # sun stands in for warm sandstone across the cut, strongest on steep faces.
 const TIME_ROWS := {
@@ -138,6 +138,17 @@ const TIME_ROWS := {
 		"ambient": Color("5d6b86"), "energy": 0.16, "fog_tint": Color("8a7a9e"),
 		"grade": {"top": Color("4c5290"), "horizon": Color("e88a6a"), "recolor": 0.6, "highlight": 1.0,
 			"glow": Color("b04a26"), "energy": 0.6}},
+}
+# Hours no stage of the run is set in. A park names its own in "time_of_day".
+const NIGHT_ROWS := {
+	"night": {"sun_rotation": Vector3(-52.0, 140.0, 0.0), "sun_color": Color("8fa8dc"), "sun_energy": 1.6,
+		"ambient": Color("4e6394"), "energy": 0.5, "fog_tint": Color("1f3152"),
+		"grade": {"top": Color("0c1630"), "horizon": Color("24405e"), "recolor": 0.8, "highlight": 1.0,
+			"glow": Color("152436"), "energy": 0.35}},
+	"before_dawn": {"sun_rotation": Vector3(-46.0, 125.0, 0.0), "sun_color": Color("c3cddb"), "sun_energy": 1.5,
+		"ambient": Color("74829e"), "energy": 0.40, "fog_tint": Color("79839a"),
+		"grade": {"top": Color("26365c"), "horizon": Color("a59aa6"), "recolor": 0.75, "highlight": 1.0,
+			"glow": Color("5a4450"), "energy": 0.5}},
 }
 const WEATHER_SKY := {
 	"clear": {"cloud": 0.0, "tint": Color("ffffff")},
@@ -320,12 +331,13 @@ static func row(world: int) -> Dictionary:
 	return ROWS.get(world, {})
 
 
-static func time_id(stage: int) -> String:
-	return STAGE_TIME.get(stage, "")
+static func time_id(stage: int, park_file := {}) -> String:
+	return STAGE_TIME.get(stage, park_file.get("time_of_day", ""))
 
 
-static func time_row(stage: int) -> Dictionary:
-	return TIME_ROWS.get(time_id(stage), {})
+static func time_row(stage: int, park_file := {}) -> Dictionary:
+	var id := time_id(stage, park_file)
+	return TIME_ROWS.get(id, NIGHT_ROWS.get(id, {}))
 
 
 static func arena_look(id: String) -> Dictionary:
@@ -374,9 +386,9 @@ static func stage_look_proto(stage: int, world: int, map := "", park_file := {},
 		look.merge(park, true)
 		look["fog"] = park_fog(map, park_file)
 		base = look.duplicate()
-	look.merge(time_row(stage), true)
-	if not time_id(stage).is_empty():
-		look["time"] = time_id(stage)
+	look.merge(time_row(stage, park_file), true)
+	if not time_id(stage, park_file).is_empty():
+		look["time"] = time_id(stage, park_file)
 	if not park.is_empty():
 		for key in Worlds.park_keep_time_keys(world):
 			if park.has(key):

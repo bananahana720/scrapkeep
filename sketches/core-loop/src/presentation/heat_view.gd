@@ -10,6 +10,7 @@ const GLAZE := Color(0.45, 0.72, 0.62, 0.55)
 const WATER := Color(0.35, 0.55, 0.8, 0.85)
 const WAX := Color(0.78, 0.66, 0.40)
 const CLAY := Color(0.55, 0.32, 0.22)
+const SOOT := Color(0.03, 0.028, 0.03)
 const TRAIL_S := 0.67
 # Lights outlive a stage, so there are always the same few, and they go to what burns nearest to the ball.
 const LIGHTS := 6
@@ -95,7 +96,7 @@ func _view(r: Dictionary) -> Node3D:
 			color = GLAZE if r.row.get("form", "") == "glass" else WAX
 			glow = 0.12
 		"gate":
-			color = CLAY
+			color = SOOT if r.row.get("form", "") == "post" else CLAY
 		"lamp":
 			mesh.size = Vector3(1.2, 3.5, 1.2)
 			color = CLAY

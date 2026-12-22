@@ -56056,6 +56056,19 @@
    "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
   },
   {
+   "id": "granite_tops.webp",
+   "path": "res://assets/textures/surfaces/granite_tops.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/granite_tops.py",
+    "source": "drawn by the recipe",
+    "licence": "CC0 1.0 Universal",
+    "note": "slabs, joints and hollows of the Highdraft's granite table tops, 128 m wide"
+   }
+  },
+  {
    "id": "works_ah.webp",
    "path": "res://assets/textures/surfaces/works_ah.webp",
    "class": "texture",
@@ -58030,6 +58043,7 @@
   "geyser_launcher_drum",
   "geyser_launcher_fittings",
   "geyser_launcher_grate",
+  "granite_tops.webp",
   "grapple_cannon_drive",
   "grapple_cannon_head",
   "grapple_cannon_line",

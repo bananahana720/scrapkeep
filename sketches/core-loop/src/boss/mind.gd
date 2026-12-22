@@ -135,6 +135,7 @@ static func warm_arena() -> bool:
 
 
 func enter_arena(entry_velocity: Vector3) -> void:
+	_opening.reset()
 	super(entry_velocity)
 	phase = 1
 	_music_phase_emitted = 1
@@ -318,7 +319,7 @@ func _physics_process(delta: float) -> void:
 	_step_attacks(delta)
 	if not active() or not is_instance_valid(warden):
 		return
-	if clock < Rules.INTRO_SECONDS or _in_transition():
+	if _opening.holding(ctx, warden, clock, Rules.INTRO_SECONDS) or _in_transition():
 		return
 	_step_movement_pressure(delta)
 	var base_period := ChallengeDials.period("mind", ATTACK_PERIOD, phase)

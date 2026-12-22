@@ -11,6 +11,7 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const BrindleShower := preload("res://src/presentation/brindle_shower.gd")
 const Rider := preload("res://src/presentation/brindle_rider.gd")
 const FLOODLIGHTS := preload("res://assets/shaders/brindle_floodlights.tres")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 const THROW := 13.2
 const SKID := 4.2
@@ -76,6 +77,7 @@ static func seat_admiral(scooter: Node3D) -> void:
 
 func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_held := Callable()) -> Node3D:
 	name = "RoutScooter"
+	add_to_group(ScreenCards.FALLING)
 	_arena = get_parent()
 	_audio = audio
 	_flight = seconds
@@ -173,6 +175,7 @@ func _compose(flight: float, landed_for: float) -> void:
 
 func stage_kit(kit: Node3D, motion: Dictionary, player_at: Vector3, seconds: float, audio, reward_held: Callable) -> Node3D:
 	name = "RoutKit"
+	add_to_group(ScreenCards.FALLING)
 	_arena = get_parent()
 	_audio = audio
 	_flight = seconds
@@ -221,6 +224,11 @@ func advance(delta: float) -> void:
 			_audio.play_at("slammed", scrape, -3.0, 0.82, "SFX", "smash_crack")
 	if _clock >= _flight + LIGHT_TIME:
 		set_process(false)
+
+
+# Still in the air or on its bounce: cards and labels wait for it.
+func falling() -> bool:
+	return _clock < _flight + REBOUND
 
 
 func settle() -> void:

@@ -1,9 +1,10 @@
 extends Node3D
 # A stone ball as big as a house on its round (great_path.gd). One side has worn flat, so it dips and knocks twice each
 # time it comes over that side. What it means for whoever is near: it throws you off its way, it can be leant on when it
-# is slow, and the air behind it carries you along.
+# is slow, and the air beside and behind it carries you along.
 
 const GreatPath := preload("res://src/world/great_path.gd")
+const GreatBody := preload("res://src/world/great_body.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # "long" when the flat side comes down, "short" when it comes off it again.
@@ -11,7 +12,7 @@ signal knocked(kind: String, at: Vector3)
 # The ball was in its way. Whoever owns the ball applies the throw and the damage.
 signal struck(velocity: Vector3)
 
-const RADIUS := 8.0
+const RADIUS := GreatBody.RADIUS
 const FLAT_M := 1.0
 const TURN_M := TAU * RADIUS
 # Half the angle the flat side takes up: acos(1 - FLAT_M / RADIUS).
@@ -24,18 +25,26 @@ const THROW_AHEAD_S := 0.08
 const THROW_REST_S := 0.9
 const THROW_SIDE := 17.0
 const THROW_UP := 15.0
-const WAKE_NEAR := 4.0
-const WAKE_FAR := 44.0
-const WAKE_WIDE := 11.0
+# From beside it to far behind it, measured from its middle.
+const WAKE_NEAR := -4.0
+const WAKE_FAR := 56.0
+const WAKE_WIDE := 16.0
 const WAKE_GRIP := 1.4
 const WAKE_MOST := 30.0
+# Behind it you come up on it, by this much a second from WAKE_GAIN_M behind its back, and end beside it.
+const WAKE_GAIN := 5.0
+const WAKE_GAIN_M := 14.0
+# Well behind it the air also closes in, so the wake goes round a bend with you in it. Any steering beats it.
+const WAKE_CLOSE_FROM := 18.0
+const WAKE_CLOSE := 0.9
+const WAKE_CLOSE_MOST := 9.0
 
 var path := GreatPath.new()
 var clock := 0.0
 var ball
 var now := {}
 var in_wake := false
-var _body: AnimatableBody3D
+var _body: GreatBody
 var _gone := 0.0
 var _short_in := -1.0
 var _rest := 0.0
@@ -47,18 +56,12 @@ func setup(ball_ref, rows: Array, start_s := 0.0) -> void:
 	clock = start_s
 	now = path.where(clock)
 	_gone = now.gone
-	_body = AnimatableBody3D.new()
-	_body.sync_to_physics = false
-	var shape := CollisionShape3D.new()
-	var round_shape := SphereShape3D.new()
-	round_shape.radius = RADIUS
-	shape.shape = round_shape
-	_body.add_child(shape)
+	_body = GreatBody.new()
 	add_child(_body)
 	_place()
 
 
-func body() -> Node3D:
+func body() -> GreatBody:
 	return _body
 
 
@@ -86,13 +89,12 @@ func step(delta: float) -> void:
 	_place()
 	_step_knock(delta)
 	_step_ball(delta)
+	_body.step_line(ball)
 
 
 func _place() -> void:
 	var turn := turned(now.gone)
-	var side: Vector3 = Vector3.UP.cross(now.way).normalized()
-	var frame := Basis(side, Vector3.UP, side.cross(Vector3.UP))
-	_body.global_transform = global_transform * Transform3D(frame * Basis(Vector3.RIGHT, turn), now.at + Vector3.UP * height(turn))
+	_body.carry(to_global(now.at + Vector3.UP * height(turn)), global_basis * now.way, now.speed, turn)
 
 
 func _step_knock(delta: float) -> void:
@@ -113,23 +115,40 @@ func _step_ball(delta: float) -> void:
 	var off: Vector3 = ball.ball_position() - centre()
 	var velocity: Vector3 = ball.state.velocity
 	var closing: float = (way * now.speed - velocity).dot(off.normalized())
-	if closing > THROW_FROM and _rest <= 0.0 and off.length() < RADIUS + Tuning.RADIUS + 0.2 + closing * THROW_AHEAD_S:
+	# A line holds you beside it and behind it. In front it lets go, and you are thrown clear like anybody else.
+	var held: bool = _body.holds(ball)
+	if closing > THROW_FROM and (not held or _body.in_front(ball.ball_position())) and _rest <= 0.0 and off.length() < RADIUS + Tuning.RADIUS + 0.2 + closing * THROW_AHEAD_S:
 		_rest = THROW_REST_S
-		var side := Vector3.UP.cross(way).normalized()
-		if off.dot(side) < 0.0:
-			side = -side
-		struck.emit(way * now.speed * 0.6 + side * THROW_SIDE + Vector3.UP * THROW_UP)
+		if held:
+			ball.release_grapple()
+		struck.emit(throw_off(way, now.speed, off))
 		return
 	var behind := -off.dot(way)
-	if behind < WAKE_NEAR + RADIUS or behind > WAKE_FAR + RADIUS:
-		return
 	# The air follows the way the ball has rolled, round the bends.
 	var then := path.where(maxf(0.0, clock - behind / maxf(now.speed, 1.0)))
-	var here: Vector3 = to_global(then.at)
-	var along: Vector3 = global_basis * then.way
-	var beside: Vector3 = ball.ball_position() - here
+	var pull := wake(global_basis * then.way, now.speed, velocity, behind, ball.ball_position() - to_global(then.at))
+	in_wake = pull.is_finite()
+	if in_wake:
+		ball.add_external_accel(pull)
+
+
+# What a ball in its way leaves with: aside, up, and along. `off` is where it is from the middle.
+static func throw_off(way: Vector3, speed: float, off: Vector3) -> Vector3:
+	var side := Vector3.UP.cross(way).normalized()
+	if off.dot(side) < 0.0:
+		side = -side
+	return way * speed * 0.6 + side * THROW_SIDE + Vector3.UP * THROW_UP
+
+
+# How the air beside and behind a rolling ball of this size pulls a small one, INF where there is none. `along` is the way
+# at that spot, `behind` how far back it is, `beside` how far off the way.
+static func wake(along: Vector3, speed: float, velocity: Vector3, behind: float, beside: Vector3) -> Vector3:
 	beside -= along * beside.dot(along)
-	if Vector2(beside.x, beside.z).length() > WAKE_WIDE or beside.y > RADIUS * 2.0:
-		return
-	in_wake = true
-	ball.add_external_accel(along * clampf((now.speed - velocity.dot(along)) * WAKE_GRIP, 0.0, WAKE_MOST))
+	var out := Vector3(beside.x, 0.0, beside.z)
+	if behind < WAKE_NEAR or behind > WAKE_FAR or out.length() > WAKE_WIDE or beside.y > RADIUS * 2.0:
+		return Vector3.INF
+	var fast := speed + WAKE_GAIN * clampf(behind / WAKE_GAIN_M, 0.0, 1.0)
+	var pull := along * clampf((fast - velocity.dot(along)) * WAKE_GRIP, 0.0, WAKE_MOST)
+	if behind > WAKE_CLOSE_FROM:
+		pull -= (out * WAKE_CLOSE).limit_length(WAKE_CLOSE_MOST)
+	return pull

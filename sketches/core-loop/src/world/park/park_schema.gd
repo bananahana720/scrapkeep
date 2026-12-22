@@ -8,11 +8,12 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Director := preload("res://src/world/director.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
+const ParkLand := preload("res://src/world/park/park_land.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 
 const SCHEMA := "scrapkeep-park/1"
 
-const TIMES := ["dawn", "morning", "noon", "afternoon", "golden", "dusk"]
+const TIMES := ["dawn", "morning", "noon", "afternoon", "golden", "dusk", "night", "before_dawn"]
 const ELEMENTS := ["half_pipe", "flow_line", "grind_line", "rail", "bowl", "terrace", "tunnel", "drop",
 	"flooded_cavern", "elevated_line", "ledge", "crater_bowl", "sky_island", "kicker", "bank",
 	"anchor_field", "ground"]
@@ -94,8 +95,9 @@ const GUARDED_EVENT_KINDS := ["cave_in", "collapse", "impact", "machine_eruption
 	"boiler_burst", "reactor_blow"]
 const REF_PREFIX := "ref_"
 
-const WORLD_KINDS := {1: "reactor", 2: "swarm", 3: "mind"}
-const WORLD_ANCIENTS := {1: "reactor_relic", 2: "swarm_remnant", 3: "mind_hand"}
+# World 4 borrows the third one's Warden until its own stand.
+const WORLD_KINDS := {1: "reactor", 2: "swarm", 3: "mind", 4: "mind"}
+const WORLD_ANCIENTS := {1: "reactor_relic", 2: "swarm_remnant", 3: "mind_hand", 4: "mind_hand"}
 const KD0_PACKS := {6: ["crown_hands"]}
 const MOUNTINGS := {
 	"reactor": ["dam_face", "flume"],
@@ -216,27 +218,27 @@ static var _registry_read := false
 static var _registry_lock := Mutex.new()
 
 
-# Every known row of a stage table, the held ones too.
-static func _known_stages(stages) -> Array:
-	return stages.ALL if stages == ParkDefs else stages.DEFS
-
-
 static func map_stage(stages = ParkDefs) -> Dictionary:
 	var out := {}
-	for row in _known_stages(stages):
+	for row in _every(stages):
 		out[String(row["map"])] = int(row["stage"])
 	out["park_test"] = 1
 	return out
+
+
+# A park is checked and baked before any run reaches it.
+static func _every(stages) -> Array:
+	return ParkDefs.ALL if stages == ParkDefs else stages.DEFS
 
 
 static func stage_context(map_id: String, stages = ParkDefs) -> Dictionary:
 	var stage := int(map_stage(stages).get(map_id, 0))
 	if stage == 0:
 		return {}
-	var rows := _known_stages(stages)
-	var world := int(rows[stage - 1]["world"])
+	var every := _every(stages)
+	var world := int(every[stage - 1]["world"])
 	var packs := []
-	for row in rows:
+	for row in every:
 		if int(row["world"]) != world:
 			continue
 		for pack in row["packs"]:
@@ -328,6 +330,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_heat_rows(out, _rows(out, park, "heat_rows", HEAT_FIELDS))
 	if park.has("spill_rows"):
 		_rows(out, park, "spill_rows", SPILL_FIELDS)
+	if park.has("way_rows") or park.has("land_rows"):
+		out.append_array(land_errors(park))
 	if park.has("sunk_rows"):
 		var sunk := _rows(out, park, "sunk_rows", SUNK_FIELDS)
 		for id in sunk:
@@ -526,6 +530,36 @@ static func _wear_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "width", "width_m %s must be above 0" % str(row["width_m"]))
 	if row.has("runner"):
 		_fields(out, id, row["runner"], RUNNER_FIELDS)
+
+
+static func land_errors(park: Dictionary) -> Array:
+	var out := []
+	var ways := _rows(out, park, "way_rows", ParkLand.WAY_FIELDS) if park.has("way_rows") else {}
+	for id in ways:
+		_line_points(out, id, ways[id]["points"], [3, 4])
+	var land := _rows(out, park, "land_rows", {"id": "s", "op": ParkLand.OPS.keys()}) if park.has("land_rows") else {}
+	for id in land:
+		var row: Dictionary = land[id]
+		if not _fields(out, id, row, ParkLand.OPS[row["op"]]):
+			continue
+		if row["op"] == "road" and row.has("way") == row.has("points"):
+			_add(out, id, "points", "a road follows a way or its own points, one of the two")
+		elif row.has("points"):
+			_line_points(out, id, row["points"], [3])
+		if row.has("way") and not ways.has(row["way"]):
+			_add(out, id, "reference", "%s is no way row" % str(row["way"]))
+		for key in ["soft_m", "over_m", "radius_m", "half_m", "every"]:
+			if row.has(key) and not (_is_num(row[key]) and float(row[key]) > 0.0):
+				_add(out, id, "range", "%s %s must be above 0" % [key, str(row[key])])
+	return out
+
+
+static func _line_points(out: Array, id: String, points, sizes: Array) -> void:
+	if not points is Array or points.size() < 2 or not points.all(func(p): return sizes.any(func(n): return _is_vec(p, n))):
+		_add(out, id, "points", "points must be two or more [x, z, y], and a way's may add a speed")
+		return
+	if not points.all(func(p): return p.size() == points[0].size()):
+		_add(out, id, "points", "every point of a way has the same numbers")
 
 
 static func _sunk_row(out: Array, id: String, row: Dictionary) -> void:

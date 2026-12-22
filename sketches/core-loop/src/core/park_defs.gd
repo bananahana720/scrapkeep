@@ -1,7 +1,6 @@
 extends "res://src/core/stage_table.gd"
 
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
-const AppShell := preload("res://src/core/app_shell.gd")
 
 const MINIBOSSES := {1: "miniboss", 2: "rogue_skip", 3: "rogue_tender"}
 const BOSS := AlphaDefs.BOSS
@@ -61,7 +60,6 @@ const PRESSURE := [
 	{"pack_scale": 0.96, "interval_scale": 0.88, "elite_rate": 1.20, "posture_curve": 1.05, "boss_phase_scale": 1.20},
 	{"pack_scale": 1.00, "interval_scale": 0.85, "elite_rate": 1.40, "posture_curve": 1.10, "boss_phase_scale": 1.25},
 	{"pack_scale": 1.06, "interval_scale": 0.80, "elite_rate": 1.60, "posture_curve": 1.10, "boss_phase_scale": 1.30},
-	{"pack_scale": 1.00, "interval_scale": 0.85, "elite_rate": 1.40, "posture_curve": 1.10, "boss_phase_scale": 1.30},
 ]
 
 const COPPER_GALLERY := {"model": "pit", "speed": 23.0, "cars": 14, "dust": .0042, "lift_m": 58.0,
@@ -85,7 +83,7 @@ const KILNS_GROUND := {"maps": QUARRY_GROUND.maps, "metres": QUARRY_GROUND.metre
 const SKY_GROUND := {"deck_lanes": true, "mesh_size": 12, "maps": ["w3_aerial_deck", "w3_cloud_stone"], "metres": [24.0, 12.0], "tint": Color(0.88, 0.94, 1.0)}
 # The decks over open sky are cut from the red sandstone of the mesas around them.
 const DECK_GROUND := {"deck_lanes": true, "mesh_size": 12, "maps": SKY_GROUND.maps, "metres": SKY_GROUND.metres, "tint": Color(1.0, 0.90, 0.80)}
-const CROWN_GROUND := {"deck_lanes": true, "cloth_load": true, "mesh_size": 12, "maps": ["w3_cloud_stone", "w3_sailcloth_canopy"], "metres": [14.0, 22.0], "tint": Color(0.96, 0.92, 0.86)}
+const CROWN_GROUND := {"deck_lanes": true, "cloth_load": true, "mesh_size": 12, "maps": ["w3_braided_net", "w3_sailcloth_canopy"], "metres": [5.0, 22.0], "tint": Color(0.96, 0.92, 0.86)}
 # Broad, straight plates at the lookout, tapering into the haul ruts by the lip.
 const LOOKOUT_DECK := [
 	{"points": [[0, -728], [0, -612]], "width_m": 16.0, "plated": true},
@@ -100,8 +98,8 @@ const FLOOR_PATCHES := {
 	"park_sinkhole": {"ground": SINKHOLE_GROUND, "gallery": BASALT_GALLERY, "cartway": SINKHOLE_CARTWAY,
 		"banks": preload("res://assets/park/sinkhole_strata.gdshaderinc"), "scour": Color(0.61, 0.62, 0.66), "stain": Color(0.82, 0.80, 0.76), "scour_scale": 0.048, "stain_scale": 0.10},
 	"park_islands": {"ground": DECK_GROUND, "aprons": LOOKOUT_DECK, "lookout_lamp": LOOKOUT_LAMP,
-		"banks": preload("res://assets/park/highdraft_strata.gdshaderinc"), "scour": Color(0.84, 0.70, 0.58), "stain": Color(0.98, 0.88, 0.76), "scour_scale": 0.05, "stain_scale": 0.11},
-	"park_crown": {"ground": CROWN_GROUND, "banks": preload("res://assets/park/crown_bowl.gdshaderinc"),
+		"banks": preload("res://assets/park/highdraft_ground.gdshaderinc"), "scour": Color(0.84, 0.70, 0.58), "stain": Color(0.98, 0.88, 0.76), "scour_scale": 0.05, "stain_scale": 0.11},
+	"park_crown": {"ground": CROWN_GROUND, "banks": preload("res://assets/park/highdraft_ground.gdshaderinc"),
 		"scour": Color(0.68, 0.65, 0.72), "stain": Color(0.86, 0.82, 0.78), "scour_scale": 0.048, "stain_scale": 0.11},
 	"park_kilns": {"ground": KILNS_GROUND, "banks": preload("res://assets/park/kilns_floor.gdshaderinc"),
 		"scour": Color(0.70, 0.68, 0.68), "stain": Color(0.86, 0.82, 0.78), "scour_scale": 0.048, "stain_scale": 0.11},
@@ -238,15 +236,7 @@ const PACKS_KILNS := [
 	{"id": "kilns_rakers", "kinds": ["prop_crew", "chaser", "chaser"]},
 	{"id": "kilns_lamps", "kinds": ["lamp_swarm", "lamp_swarm", "chaser"]},
 ]
-const KILNS := {"map": "park_kilns", "held": true, "stage": 7, "world": 4, "name": "The Kilns", "big_hit": 1.6, "threat": 1.4,
-	"music": {"ace": "secret_highdraft_rain"}, "warden_family": "", "warden_variant": "", "warden_lesson": "",
-	"unlock_base": 4, "ancient": "", "event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0,
-	"beacon_seconds": 25.0, "beacon_radius": 30.0, "warden_plating": 190.0, "warden_hp": 1400.0,
-	"posture": {"curve": AlphaDefs.POSTURE_CURVE * 1.10, "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55},
-	"packs": PACKS_KILNS, "elite": DIG_ELITE}
 
-# A row with "held" is a park in the making: known to the bake and the schema, absent from every run
-# until the editor is started with --held-stages.
 const PARKS := [
 	{"map": "park_dam"},
 	{"map": "park_flume", "name": "The Flume"},
@@ -254,32 +244,51 @@ const PARKS := [
 	{"map": "park_sinkhole", "packs": PACKS_DEEP_BASE},
 	{"map": "park_islands", "packs": PACKS_DRAFT_BASE},
 	{"map": "park_crown", "packs": PACKS_CROWN_BASE},
-	KILNS,
+]
+
+# Stages that are being built. `in_run` keeps a row out of every run, of the title and of all that loads for them: only
+# ALL has it. `--table=beyond` puts them behind the last stage to try them. A finished stage loses the field.
+const BEYOND_BASE := {"world": 4, "threat": 1.4, "big_hit": 1.6, "in_run": false, "music": {"theme": 2, "ace": "highdraft_crown"},
+	"warden_family": "mind", "unlock_base": 4, "ancient": "mind_hand", "event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0,
+	"beacon_seconds": 25.0, "beacon_radius": 30.0, "warden_plating": 190.0, "warden_hp": 1400.0, "warden_lesson": "",
+	"warden_hint": "Break its guard, then smash the core.", "packs": PACKS_CROWN_BASE, "elite": ELITE_HIGHDRAFT, "warden_variant": "choir"}
+const BEYOND := [
+	{"stage": 7, "name": "The Kilns", "map": "park_kilns", "music": {"ace": "secret_highdraft_rain"}, "warden_family": "", "warden_variant": "",
+		"ancient": "", "packs": PACKS_KILNS, "elite": DIG_ELITE},
+	{"stage": 8, "name": "The Great Track", "map": "park_track"},
 ]
 
 static var DEFS: Array
-static var ALL: Array
+# How many stages a run has.
 static var COUNT: int
+# Every stage there is, the ones no run reaches too.
+static var ALL: Array
 
 
 static func _static_init() -> void:
-	reset(PARKS, OS.has_feature("editor") and AppShell.has_flag("--held-stages", true))
+	reset()
 
 
-static func reset(parks: Array = PARKS, open_held := false) -> void:
-	var known := []
-	for i in parks.size():
-		var base: Dictionary = AlphaDefs.DEFS[i] if i < AlphaDefs.DEFS.size() else {}
-		var stage := base.merged(parks[i], true)
+static func reset(parks: Array = PARKS, beyond := false) -> void:
+	var stages := []
+	for i in AlphaDefs.DEFS.size():
+		var stage: Dictionary = AlphaDefs.DEFS[i].merged(parks[i], true)
 		stage.pressure = PRESSURE[i]
 		stage.make_read_only()
-		known.append(stage)
-	var stages := known.filter(func(stage: Dictionary) -> bool: return open_held or not stage.get("held", false))
-	known.make_read_only()
+		stages.append(stage)
+	var all := stages.duplicate()
+	for row: Dictionary in BEYOND:
+		var stage: Dictionary = BEYOND_BASE.merged(row, true)
+		var last: Dictionary = AlphaDefs.DEFS[-1]
+		stage.posture = last.posture
+		stage.pressure = PRESSURE[-1]
+		stage.make_read_only()
+		all.append(stage)
+	all.make_read_only()
 	stages.make_read_only()
-	ALL = known
-	DEFS = stages
-	COUNT = stages.size()
+	ALL = all
+	DEFS = all if beyond else stages
+	COUNT = DEFS.size()
 
 
 # Only the crew route and the first warning share this beat. A fresh random

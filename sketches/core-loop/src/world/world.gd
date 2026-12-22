@@ -895,6 +895,9 @@ func _physics_process(delta: float) -> void:
 		if ctx.root.get("presentation") != null:
 			ctx.root.presentation.audio.play_at("shrub_snap", at, -10.0, 1.4, "SFX", "smash_crack")
 	var riding: bool = ride != null or launch.flying()
+	var screen = ctx.get("screen_busy")
+	if screen != null:
+		screen.ride("world", riding)
 	if is_instance_valid(neutral_works):
 		neutral_works.set_calm(ctx.calm)
 		neutral_works.step(delta, ball, velocity, ctx.tuning.f("cruise"))
