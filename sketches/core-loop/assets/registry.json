@@ -3393,6 +3393,17 @@
    }
   },
   {
+   "id": "hole_cage_floor",
+   "path": "res://assets/models/camp/story/hole_cage_floor.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 2/3 trace prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Mine cage plank floor (2.6 x 2.6 m) with one clean 0.50 m round through-hole."
+   }
+  },
+  {
    "id": "hole_canvas",
    "path": "res://assets/models/camp/story/hole_canvas.glb",
    "class": "prop",
@@ -3401,6 +3412,28 @@
    "provenance": {
     "recipe": "tools/blender/camp/story/round_holes.py",
     "note": "Stitched canvas swatch with brass grommets and one clean 6 cm round through-hole."
+   }
+  },
+  {
+   "id": "hole_card_wall",
+   "path": "res://assets/models/camp/story/hole_card_wall.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 2/3 trace prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Time-card rack wall (4 x 2.5 m, 200 cards) with one card mostly round through-hole."
+   }
+  },
+  {
+   "id": "hole_sailcloth",
+   "path": "res://assets/models/camp/story/hole_sailcloth.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 2/3 trace prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Stitched sailcloth sheet (12 x 8 m) with turned hem and clean 1.20 m round hole."
    }
   },
   {
@@ -58567,7 +58600,10 @@
   "highdraft_wind_mesas",
   "hole_board",
   "hole_brick",
+  "hole_cage_floor",
   "hole_canvas",
+  "hole_card_wall",
+  "hole_sailcloth",
   "hole_tin",
   "hooker_clips",
   "hr_ledge_bush",
