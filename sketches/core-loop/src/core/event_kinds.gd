@@ -225,9 +225,33 @@ const REACTIONS := {
 	"flinch": {"angle": 10.0, "rise": 0.03, "hold": 0.0, "recover": 0.09, "overshoot": 0.0, "tumble": 0.0, "limit": 0.15},
 	"stagger": {"angle": 28.0, "rise": 0.05, "hold": 0.07, "recover": 0.24, "overshoot": 0.18, "tumble": 0.0, "limit": 0.45},
 	"launch": {"angle": 65.0, "rise": 0.05, "hold": 0.0, "recover": 0.18, "overshoot": 0.0, "tumble": 220.0, "limit": 0.9},
+	"reel": {"angle": 34.0, "rise": 0.06, "hold": 0.1, "recover": 0.34, "overshoot": 0.22, "tumble": 0.0, "limit": 0.6},
 }
+# What a weapon's hit does on top of its IMPACT shove. press: speed in m/s that each hit adds to a light
+# machine's backward walk. reel_s: how long a heavy machine loses its step to a blast.
+const SHOT_FORCE := {
+	"runner": {"press": 2.0, "reel_s": 0.0},
+	"arc": {"press": 1.5, "reel_s": 0.0},
+	"turret": {"press": 2.0, "reel_s": 0.0},
+	"ledger": {"press": 1.5, "reel_s": 0.0},
+	"cannon": {"press": 2.5, "reel_s": 0.0},
+	"sticky": {"press": 0.0, "reel_s": 0.7},
+	"line": {"press": 0.0, "reel_s": 0.7},
+	"burst": {"press": 0.0, "reel_s": 0.7},
+	"rocket": {"press": 0.0, "reel_s": 0.5},
+}
+# How a body of a given weight takes it, lightest first. press: share of the added walk. hop: share of a
+# blast's lift. twist: degrees the body turns when it is hit off its middle.
+const FORCE_CLASS := [
+	{"id": "light", "upto": 1.7, "press": 1.0, "hop": 1.0, "twist": 22.0, "reels": false},
+	{"id": "middle", "upto": 2.5, "press": 0.5, "hop": 1.0, "twist": 16.0, "reels": false},
+	{"id": "heavy", "upto": INF, "press": 0.0, "hop": 0.0, "twist": 12.0, "reels": true},
+]
+# Added-up shots stay under every speed that breaks an attack, and far under any ram or slam.
+const PRESS_CAP := 3.0
+const PRESS_DECAY := 5.0
 const IMPACT_STOPS := ["none", "hit", "heavy"]
-const IMPACT_REACTS := ["flinch", "stagger", "launch"]
+const IMPACT_REACTS := ["flinch", "stagger", "launch", "reel"]
 const IMPACT_FALLBACK := {"knock": 0.0, "lift": 0.0, "stop": "hit", "shake": 0.1, "react": "flinch"}
 
 const STOP_GAP_MS := 90
@@ -428,6 +452,13 @@ static func juice(kind: String) -> Dictionary:
 
 static func impact(kind: String) -> Dictionary:
 	return IMPACT.get(kind, IMPACT_FALLBACK)
+
+
+static func force_class(weight: float) -> Dictionary:
+	for row in FORCE_CLASS:
+		if weight <= float(row["upto"]):
+			return row
+	return FORCE_CLASS[-1]
 
 const THREAT_ROWS := {
 	"threat_instant": {"group": "combat", "color": Palette.HAZARD, "shape": "ring", "sound": "threat_tick", "hud": "", "objective": "", "priority": 2},

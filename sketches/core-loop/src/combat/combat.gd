@@ -3411,6 +3411,7 @@ func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock:
 	var eb := enemy as EnemyBase
 	if eb != null:
 		eb.react(String(imp["react"]), push, true)
+		eb.take_shot(impact if impact != "" else kind, push, contact, knock / maxf(float(imp["knock"]), 0.1))
 	elif enemy.has_method("react"):
 		enemy.react(String(imp["react"]), push, true)
 	enemy.flash()
