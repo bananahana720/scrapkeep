@@ -42,6 +42,13 @@ const MODELS := "res://assets/models/world_one/"
 const HALL_AMBIENT := Color(0.40, 0.36, 0.31)
 const HALL_AMBIENT_ENERGY := 0.75
 const FLOOR_LIFT_M := 0.03
+## A bank that dips under the floor lies on it as plates instead.
+const LAID_M := 0.07
+## Iron under a channel keeps this far above the channel that runs below it, and rods carry it from the roof.
+const CLEAR_M := 9.0
+const ROD_M := 0.09
+## The skirt of a channel stands under its rim, outside the plates.
+const PROUD_M := 0.36
 const LITTER := 70
 
 ## A place on the channel's section: `s` metres round it from the middle, negative on the left.
@@ -211,11 +218,11 @@ func hall_floor(rows: Array, ground: Callable) -> void:
 				points.append(floor_stone.point(ends[k], up, Vector3.RIGHT, Vector3.BACK, Vector2(of.x if k in [1, 2] else 0.0, of.y if k > 1 else 0.0), of, look))
 			floor_stone.quad(points[0], points[1], points[2], points[3])
 	floor_stone.show(self, 0.0, Iron.concrete())
-	_litter(at, across, down)
+	_litter(at, across, down, rows.filter(func(row: Dictionary) -> bool: return row["kind"] == "channel").map(PipeSweep.frames))
 
 
 ## Drains across the floor, and the thin plates that the magnet dropped on its way. All of it lies flat.
-func _litter(at: Callable, across: int, down: int) -> void:
+func _litter(at: Callable, across: int, down: int, channels: Array) -> void:
 	var iron := Iron.new(_dice)
 	iron.daylight = HALL_DAYLIGHT
 	for j in range(3, down, 7):
@@ -226,6 +233,8 @@ func _litter(at: Callable, across: int, down: int) -> void:
 	for k in LITTER:
 		var spot: Vector3 = at.call(_dice.randi_range(1, across - 1), _dice.randi_range(1, down - 1))
 		spot += Vector3(_dice.randf_range(-1.4, 1.4), 0.03, _dice.randf_range(-1.4, 1.4))
+		if _over(channels, spot) or _over(channels, spot + Vector3.UP * 4.0):
+			continue
 		var x := Vector3.RIGHT.rotated(Vector3.UP, _dice.randf() * TAU) * _dice.randf_range(0.3, 1.1)
 		var y := x.rotated(Vector3.UP, 1.4) * _dice.randf_range(0.4, 0.9)
 		var paint: Iron.Paint = [Iron.Paint.TEAL, Iron.Paint.ORANGE, Iron.Paint.PRIMER, Iron.Paint.IRON][k % 4]
@@ -269,7 +278,7 @@ func post(row: Dictionary) -> void:
 
 func channel(row: Dictionary, ground: Callable, others: Array) -> void:
 	_dice.seed = hash(String(row["id"]))
-	var path := PipeSweep.frames(row)
+	var path := _from_wall(PipeSweep.frames(row))
 	var lanes := _lanes(path)
 	var courses := (path.size() - 1) / COURSE
 	var skin := Iron.new(_dice)
@@ -281,13 +290,16 @@ func channel(row: Dictionary, ground: Callable, others: Array) -> void:
 		var last := path.size() - 1 if c == courses - 1 else first + COURSE
 		for pile: Iron in [skin, iron, bed]:
 			pile.daylight = _daylight(path[first].at + Vector3.UP)
-		_course(skin, iron, path, lanes, c, first, last, func(p: Vector3) -> bool: return _open(row, others, p))
-		_rib(iron, path[first])
+		_course(skin, iron, path, lanes, c, first, last, func(p: Vector3) -> bool: return _open(row, others, p), ground)
+		_rib(iron, path[first], others)
 		if c == courses - 1:
-			_rib(iron, path[last])
+			_rib(iron, path[last], others)
 		if row.has("skirt_to"):
 			for side: float in [-1.0, 1.0]:
-				_side_wall(bed, path[first], path[last], side, float(row["skirt_to"]))
+				_side_wall(bed, path[first], path[last], side, float(row["skirt_to"]), PROUD_M)
+		elif _over(others, path[first].at) or _over(others, path[last].at):
+			if first % PipeSweep.BAY == 0:
+				_rods(iron, path[first])
 		elif first % PipeSweep.BAY == 0 and first + PipeSweep.BAY < path.size():
 			_truss_bay(iron, path[first], path[first + PipeSweep.BAY], ground)
 		if (c + 1) % CHUNK == 0 or c == courses - 1:
@@ -301,6 +313,37 @@ func channel(row: Dictionary, ground: Callable, others: Array) -> void:
 			var legs := Iron.new(_dice)
 			_bent(legs, bent)
 			legs.show(self, IRON_RANGE_M)
+
+
+## A channel that starts in a doorway starts behind the wall.
+func _from_wall(path: Array[PipeSweep.Frame]) -> Array[PipeSweep.Frame]:
+	var room := _hall.grow(0.5)
+	if path.size() < COURSE * 3 or not _hall.has_point(path[COURSE].at + Vector3.UP * 3.0):
+		return path
+	var skip := 0
+	while skip < COURSE and not room.has_point(path[skip].at + Vector3.UP * 3.0):
+		skip += 1
+	return path.slice(skip)
+
+
+## Whether another channel runs closely below.
+static func _over(others: Array, p: Vector3) -> bool:
+	for path: Array[PipeSweep.Frame] in others:
+		for f in path:
+			var rel := p - f.at
+			if rel.y > 0.0 and rel.y < CLEAR_M and Vector2(rel.x, rel.z).length_squared() < f.half * f.half:
+				return true
+	return false
+
+
+## A pair of rods from the lips up to the roof.
+func _rods(iron: Iron, f: PipeSweep.Frame) -> void:
+	for side: float in [-1.0, 1.0]:
+		var lip := _spot(f, _reach(f, side) * side).at + f.right * side * 0.2
+		var top := Vector3(lip.x, _hall.end.y + 0.6, lip.z)
+		if top.y - lip.y > 1.0:
+			iron.round_bar(PackedVector3Array([lip, top]), PackedFloat32Array([ROD_M, ROD_M]), 8, Iron.Paint.IRON)
+			iron.box(lip, Vector3(0.22, 0.16, 0.22), Basis(), Iron.Paint.IRON, Iron.Rivets.NONE)
 
 
 ## Where a channel has no floor: a hole cut for a grate, or the room of a channel it opens into.
@@ -378,7 +421,7 @@ static func _settle(f: PipeSweep.Frame, bend: Vector3, mps: float) -> Vector2:
 
 ## One course of plates, and the thick edge that carries their lips.
 func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[Vector4], c: int, first: int,
-		last: int, open: Callable) -> void:
+		last: int, open: Callable, ground: Callable) -> void:
 	var mid := path[(first + last) / 2]
 	var cuts := _strakes(mid, c)
 	for k in cuts.size() - 1:
@@ -399,6 +442,12 @@ func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[
 				var s := _across(f, lerpf(cuts[k], cuts[k + 1], float(j) / cols))
 				var spot := _spot(f, s)
 				var uv := Vector2(f.run - path[first].run, wide * j / cols)
+				if _hall.grow(6.0).has_point(spot.at):
+					var laid := float(ground.call(spot.at.x, spot.at.z)) + LAID_M
+					if spot.at.y < laid:
+						spot.at.y = laid
+						spot.out = Vector3.UP
+						spot.across = Vector3(spot.across.x, 0.0, spot.across.z).normalized()
 				top.append(skin.ridden(spot.at, spot.out, f.forward, spot.across, uv, of, tone, f.run, s, lanes[i]))
 				low.append(iron.point(spot.at - spot.out * SKIN_M, -spot.out, f.forward, spot.across, uv, of, under))
 		for i in last - first:
@@ -410,7 +459,7 @@ func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[
 				skin.quad(top[a], top[b], top[b + 1], top[a + 1])
 				iron.quad(low[a], low[b], low[b + 1], low[a + 1])
 	for side: float in [-1.0, 1.0]:
-		_rim(iron, path, first, last, side, c)
+		_rim(iron, path, first, last, side, c, open)
 
 
 ## Where the seams between plates lie across a course, as shares of the way from the middle to a lip. Flat ground is
@@ -445,7 +494,7 @@ static func _across(f: PipeSweep.Frame, share: float) -> float:
 
 
 ## A rolled angle along the lip: a flat top that a crew could stand on, and a deep face outside.
-func _rim(iron: Iron, path: Array[PipeSweep.Frame], first: int, last: int, side: float, c: int) -> void:
+func _rim(iron: Iron, path: Array[PipeSweep.Frame], first: int, last: int, side: float, c: int, open := Callable()) -> void:
 	var tone := iron.tone(Iron.Rivets.ROWS, _stripe if (c / 2) % 2 == 0 else Iron.Paint.TEAL)
 	var face := iron.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL, 0.9)
 	var length := path[last].run - path[first].run
@@ -469,11 +518,13 @@ func _rim(iron: Iron, path: Array[PipeSweep.Frame], first: int, last: int, side:
 					away * turn.x + up * turn.y, Vector2(f.run - path[first].run, wide * j), of,
 					tone if k < 2 else face if k == 2 else inside))
 		for i in last - first:
+			if open.is_valid() and open.call(_spot(path[first + i], _reach(path[first + i], side) * side).at):
+				continue
 			iron.quad(ring[i * 2], ring[i * 2 + 2], ring[i * 2 + 3], ring[i * 2 + 1])
 
 
 ## A T-shaped rib under the plates, from lip to lip.
-func _rib(iron: Iron, f: PipeSweep.Frame) -> void:
+func _rib(iron: Iron, f: PipeSweep.Frame, others: Array) -> void:
 	var left := -_reach(f, -1.0)
 	var right := _reach(f, 1.0)
 	var steps := maxi(2, ceili((right - left) / 1.3))
@@ -486,9 +537,11 @@ func _rib(iron: Iron, f: PipeSweep.Frame) -> void:
 		var b_top := b.at - b.out * SKIN_M
 		var a_low := a.at - a.out * (SKIN_M + RIB_M)
 		var b_low := b.at - b.out * (SKIN_M + RIB_M)
+		if _open({}, others, a_low) or _open({}, others, b_low):
+			continue
 		for way: float in [-1.0, 1.0]:
 			var off := f.forward * way
-			iron.flat(a_top + off * 0.02, b_top - a_top, a_low - a_top, off, web)
+			iron.mitred(a_top + off * 0.02, b_top + off * 0.02, b_low + off * 0.02, a_low + off * 0.02, off, web)
 			iron.flat(a_low + off * 0.13, b_low - a_low, off * -0.13, a.out, foot)
 		iron.flat(a_low - f.forward * 0.13 - a.out * 0.025, b_low - a_low, f.forward * 0.26, -a.out, foot)
 
@@ -592,15 +645,26 @@ func _deck(deck: Iron, path: Array[PipeSweep.Frame], first: int, last: int) -> v
 				deck.quad(ends[a], ends[a + parts + 1], ends[a + parts + 2], ends[a + 1])
 
 
-func _side_wall(walls: Iron, a: PipeSweep.Frame, b: PipeSweep.Frame, side: float, floor_y: float) -> void:
+## The place farthest out on that side. A bank rolled past upright has it below its lip.
+static func _widest(f: PipeSweep.Frame, side: float) -> Vector3:
+	var out := Vector3(f.right.x, 0.0, f.right.z).normalized() * side
+	var best := _spot(f, _reach(f, side) * side).at
+	for k in 12:
+		var p := _spot(f, _reach(f, side) * side * k / 12.0).at
+		if (p - best).dot(out) > 0.0:
+			best = p
+	return best
+
+
+func _side_wall(walls: Iron, a: PipeSweep.Frame, b: PipeSweep.Frame, side: float, floor_y: float, proud := 0.0) -> void:
 	var out := a.right * side
 	var pier := 0.7
-	var lip_a := _spot(a, _reach(a, side) * side).at
-	var lip_b := _spot(b, _reach(b, side) * side).at
+	var lip_a := _widest(a, side)
+	var lip_b := _widest(b, side)
 	var length := lip_a.distance_to(lip_b)
 	for part: Vector3 in [Vector3(0.0, pier, 0.0), Vector3(pier, length, 0.3)]:
-		var near := lip_a.lerp(lip_b, part[0] / length) - out * part[2]
-		var far := lip_a.lerp(lip_b, part[1] / length) - out * part[2]
+		var near := lip_a.lerp(lip_b, part[0] / length) + out * (proud - part[2])
+		var far := lip_a.lerp(lip_b, part[1] / length) + out * (proud - part[2])
 		if maxf(near.y, far.y) <= floor_y + 0.05:
 			continue
 		var low_near := Vector3(near.x, floor_y, near.z)
@@ -688,7 +752,7 @@ func _window(iron: Iron, glass: Iron, lit: bool, corner: Vector3, wide: Vector3,
 	var high := maxi(2, roundi(tall.length() / 1.45))
 	for i in across:
 		for j in high:
-			if _dice.randf() < 0.12 and not lit:
+			if _dice.randf() < 0.07 and not lit:
 				continue
 			glass.flat(corner + wide * i / across + tall * j / high + out * 0.02, wide / across, tall / high, out, glass.pane(lit))
 	for i in across + 1:

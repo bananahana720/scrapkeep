@@ -26,10 +26,25 @@ void vertex() {
 }
 
 void fragment() {
-	if (chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+	// A stone went through some panes: a star of cracks with teeth left in the putty.
+	float broken = step(0.72, fract(seed * 53.9));
+	vec2 from_hit = UV - size * (0.35 + 0.3 * vec2(fract(seed * 11.3), fract(seed * 29.1)));
+	// Straight cuts between points that lie far out and close in by turns.
+	const float RAYS = 14.0;
+	float turn = (atan(from_hit.y, from_hit.x) / TAU + 0.5) * RAYS;
+	float ray = floor(turn);
+	vec2 tips = vec2(ray, mod(ray + 1.0, RAYS));
+	tips = mix(vec2(0.42), vec2(1.0), mod(tips, 2.0)) * (0.55 + 0.75 * fract(sin((tips + seed * 90.0) * 12.9) * 4375.5));
+	float step_angle = TAU / RAYS;
+	float past = fract(turn) * step_angle;
+	float jag = sin(step_angle) / (sin(step_angle - past) / tips.x + sin(past) / tips.y);
+	float gone = min(size.x, size.y) * 0.62 * jag * broken - length(from_hit);
+	if (chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy) || (gone > 0.0 && lit < 0.5)) {
 		discard;
 	}
 	vec4 wear = texture(wear_tex, UV / 2.3 + seed * vec2(31.0, 17.0));
+	vec4 wave = texture(wear_tex, UV / 7.0 + seed * vec2(5.0, 11.0));
+	NORMAL = normalize(NORMAL + vec3(wave.r - 0.5, wave.g - 0.5, 0.0) * 0.35);
 	vec2 rim = min(UV, size - UV);
 	float edge = min(rim.x, rim.y);
 	// Dirt gathers in the corners and along the lower bar, more on some panes than on others.
@@ -41,7 +56,7 @@ void fragment() {
 	float wire = smoothstep(0.46 - pixel, 0.48, max(net.x, net.y)) * (1.0 - smoothstep(0.3, 1.2, pixel));
 	float dust = clamp(caked + film, 0.0, 1.0);
 	ALBEDO = mix(vec3(0.05, 0.10, 0.09), vec3(0.36, 0.30, 0.23), dust);
-	ALBEDO = mix(ALBEDO, vec3(0.08), wire * 0.7);
+	ALBEDO = mix(ALBEDO, vec3(0.08), wire * 0.35);
 	ROUGHNESS = mix(0.06, 0.8, dust);
 	SPECULAR = 0.6;
 	float grazing = pow(1.0 - abs(dot(NORMAL, VIEW)), 4.0);
@@ -49,6 +64,9 @@ void fragment() {
 	vec3 back = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
 	vec3 mirrored = back.y > 0.0 ? mix(horizon, zenith, sqrt(back.y)) : mix(horizon * 0.7, ground, smoothstep(0.0, 0.15, -back.y));
 	EMISSION = (1.0 - lit) * mirrored * mix(0.10 + 0.38 * pow(fract(seed * 61.3), 2.0), 0.9, grazing) * (1.0 - 0.8 * dust);
-	EMISSION += lit * day * mix(vec3(0.62, 0.86, 0.74), vec3(0.92, 0.66, 0.42), dust) * (1.0 - 0.55 * dust) * (1.0 - wire * 0.6) * 1.35;
-	ALPHA = clamp(lit + 0.42 + dust * 0.5 + wire * 0.4 + grazing * 0.4, 0.0, 1.0);
+	EMISSION += lit * day * mix(vec3(0.62, 0.86, 0.74), vec3(0.92, 0.66, 0.42), dust) * (1.0 - 0.55 * dust) * (1.0 - wire * 0.45) * 1.35;
+	float cut = broken * (1.0 - smoothstep(0.0, 0.018, -gone));
+	EMISSION += cut * vec3(0.12, 0.19, 0.17);
+	EMISSION = mix(EMISSION, day * 1.6, step(0.0, gone));
+	ALPHA = clamp(lit + 0.62 + dust * 0.4 + wire * 0.1 + grazing * 0.4, 0.0, 1.0);
 }

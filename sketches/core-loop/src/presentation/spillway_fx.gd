@@ -52,7 +52,7 @@ func _stand(spot: Dictionary, row: Dictionary, sites: ParkSites) -> void:
 	var top := base + (0.0 if spot.get("foot", false) else float(row["size"][1]))
 	var a := Anchor.make(String(spot["set"]))
 	a.name = "WorldFx_%s_%s" % [spot["set"], row["id"]]
-	a.transform = Transform3D(Basis(Vector3.UP, ParkSites.yaw_toward(-f["run"])), Vector3(at.x, top + float(spot.get("lift", 0.0)), at.y))
+	a.transform = Transform3D(Basis(Vector3.UP, ParkSites.yaw_toward(-f["run"])), Vector3(at.x, top + float(spot.get("lift", 0.0)), at.y) + spot.get("offset", Vector3.ZERO))
 	add_child(a)
 	placed.append(a)
 	_attach_mist_veil(self, a.transform.origin, Vector3(-f["run"].x, 0.0, -f["run"].y))

@@ -141,6 +141,18 @@ func flat(corner: Vector3, along: Vector3, across: Vector3, out: Vector3, look: 
 		point(corner + along + across, n, x, y, of, of, look), point(corner + across, n, x, y, Vector2(0.0, of.y), of, look))
 
 
+## A plate between four corners in order round its edge, for neighbours that meet in a mitre.
+func mitred(a: Vector3, b: Vector3, c: Vector3, d: Vector3, out: Vector3, look: Color) -> void:
+	var n := (b - a).cross(d - a).normalized()
+	if n.dot(out) < 0.0:
+		n = -n
+	var of := Vector2(a.distance_to(b), a.distance_to(d))
+	var x := (b - a) / of.x
+	var y := (d - a) / of.y
+	quad(point(a, n, x, y, Vector2.ZERO, of, look), point(b, n, x, y, Vector2(of.x, 0.0), of, look),
+		point(c, n, x, y, of, of, look), point(d, n, x, y, Vector2(0.0, of.y), of, look))
+
+
 ## A number between 0 and 1 from the pile's own dice.
 func roll() -> float:
 	return _dice.randf()

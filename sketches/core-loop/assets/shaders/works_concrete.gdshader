@@ -70,7 +70,9 @@ void fragment() {
 
 	// Two placings of the scan, swapped where the noise says, so no tile shows twice in a row.
 	vec2 a_at = (p + seed * vec2(37.0, 71.0)) / metres;
-	vec2 b_at = (p.yx * vec2(1.0, -1.0) + seed * vec2(53.0, 19.0)) / (metres * 1.31);
+	// Boards lie the same way in both.
+	bool level = steep > 0.7 || scan == 2.0;
+	vec2 b_at = ((level ? p * vec2(-1.0, 1.0) : p.yx * vec2(1.0, -1.0)) + seed * vec2(53.0, 19.0)) / (metres * 1.31);
 	vec4 a = texture(surface_ah, vec3(a_at, scan));
 	vec4 b = texture(surface_ah, vec3(b_at, scan));
 	float pick = smoothstep(0.42, 0.58, broad.g + (a.a - b.a) * 0.35);
@@ -79,7 +81,7 @@ void fragment() {
 	vec2 lean = nr.xy * 2.0 - 1.0;
 	float still = 0.0;
 	if (pick > 0.5) {
-		lean = vec2(-lean.y, lean.x);
+		lean = level ? vec2(-lean.x, lean.y) : vec2(-lean.y, lean.x);
 	}
 	vec3 col = ah.rgb * scan_gain[int(scan)];
 	float rough = mix(0.72, 1.0, nr.a);
@@ -113,10 +115,15 @@ void fragment() {
 		float down = size.y - p.y;
 		float runs = texture(wear_tex, vec2(p.x / 5.0 + seed * 9.0, p.y / 26.0)).a;
 		float fine = texture(wear_tex, vec2(p.x / 1.7 + seed * 5.0, p.y / 11.0)).a;
-		float streak = smoothstep(0.50, 0.90, runs * 0.65 + fine * 0.42) * (0.10 + 0.84 * exp(-down / 4.5)) * steep;
-		col = mix(col, col * vec3(0.34, 0.32, 0.30), streak);
-		float lime = smoothstep(0.90, 1.0, fine) * smoothstep(0.55, 0.8, broad.r) * steep;
-		col = mix(col, vec3(0.70, 0.68, 0.62), lime * 0.4);
+		float reach = 1.2 + 9.0 * texture(wear_tex, vec2(p.x / 9.0 + seed * 3.0, seed)).g;
+		float streak = smoothstep(0.42, 0.95, runs * 0.75 + fine * 0.30) * exp(-down / reach) * steep;
+		col = mix(col, col * vec3(0.46, 0.43, 0.40), streak * 0.8);
+		// Lime weeps out of some lift lines and dries in white teeth, as on the dam.
+		float row = floor(lift);
+		float leak = smoothstep(0.55, 0.72, texture(wear_tex, vec2((p.x + seed * 60.0) / 19.0, row * 0.37)).r);
+		float tooth = texture(wear_tex, vec2((p.x + seed * 60.0) / 2.6, row * 0.19)).g;
+		float crust = leak * (1.0 - smoothstep(0.04, 0.12 + 0.9 * tooth * tooth, LIFT * (1.0 - fract(lift)))) * steep;
+		col = mix(col, vec3(0.74, 0.71, 0.64), crust * (0.45 + 0.4 * mid.g));
 		float splash = 1.0 - smoothstep(0.2, 2.6 + 2.0 * broad.g, world.y - foot_y + mid.r);
 		col = mix(col, sand * (0.55 + 0.5 * grey), splash * 0.65);
 		// The river stood in the hall once: silt up to a line, and a pale rim where it dried.
@@ -130,11 +137,11 @@ void fragment() {
 		float trodden = indoors * smoothstep(0.8, 0.95, dot(NORMAL, -fall));
 		vec4 wide = texture(wear_tex, world.xz / 17.0);
 		vec4 small = texture(wear_tex, world.zx / 5.3 + 0.4);
-		float oil = smoothstep(0.62, 0.80, wide.b * 0.35 + small.r * 0.75) * trodden;
+		float oil = smoothstep(0.52, 0.95, wide.b * 0.65 + small.r * 0.42) * trodden;
 		float bend = length(world.xz - vec2(70.0, 470.0));
 		float arcs = smoothstep(0.74, 0.90, texture(wear_tex, vec2(bend / 2.3, atan(world.z - 470.0, world.x - 70.0) * 2.0)).b) * trodden;
-		col *= 1.0 - 0.55 * oil;
-		col *= 1.0 - 0.45 * arcs * smoothstep(0.35, 0.6, wide.g);
+		col *= 1.0 - 0.42 * oil;
+		col *= 1.0 - 0.28 * arcs * smoothstep(0.35, 0.6, wide.g);
 		rough = mix(rough, 0.42, oil * 0.8);
 		float puddle = smoothstep(0.565, 0.60, wide.r * 0.78 + small.g * 0.22) * trodden;
 		float shore = smoothstep(0.50, 0.565, wide.r * 0.78 + small.g * 0.22) * trodden;
@@ -142,6 +149,13 @@ void fragment() {
 		rough = mix(rough, 0.03, puddle);
 		lean *= 1.0 - puddle;
 		still = puddle;
+		// A roof under the open sky: the red dust of the canyon in drifts, and dark rings where rain stood.
+		float roof = (1.0 - indoors) * smoothstep(0.8, 0.95, dot(NORMAL, -fall)) * step(8.0, world.y);
+		float drift = smoothstep(0.34, 0.74, wide.r * 0.7 + small.g * 0.3);
+		float pool = wide.b * 0.8 + small.r * 0.2;
+		float ring = smoothstep(0.52, 0.60, pool) * (1.0 - 0.6 * smoothstep(0.60, 0.72, pool));
+		col = mix(col, sand * (0.62 + 0.6 * grey), roof * (0.18 + 0.62 * drift));
+		col *= 1.0 - 0.42 * ring * roof;
 	} else {
 		float run = way.x;
 		float s = way.y;
