@@ -312,8 +312,8 @@
     {
       "id": "P4-WORLD-04",
       "slice": "4.3",
-      "summary": "Dressed meteor_crater (rim ejecta boulders, basalt ridges, vitrified slag veins) and elevated landmark-overlook EndingSequence staging",
-      "probe_key": "world_meteor_ending"
+      "summary": "EndingSequence frames the fallen shell and closes on a dressed supper with at least six different meshes in view",
+      "probe_key": "world_ending_supper"
     },
     {
       "id": "P4-WORLD-05",

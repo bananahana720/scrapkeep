@@ -24,6 +24,8 @@ signal teleporting
 var intent
 var kit
 var external_accel := Vector3.ZERO
+# True for a tick in which the ground under the ball turns it by its own rule.
+var ground_steers := false
 var _submitted := Vector3.INF
 var _incoming := Vector3.INF
 var _solved := Vector3.ZERO
@@ -202,6 +204,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	var origin := body_state.transform.origin
 	_watch_bumps(body_state, origin, delta)
 	Rules.tick_grip(state, tuning, delta)
+	Rules.tick_steer(state, delta)
 	if tuning.on("legacy_spin_probe"):
 		_probe.global_transform = body_state.transform
 	else:
@@ -226,6 +229,10 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 			var head := Rules.drive_head(state, tuning, wish) * Rules.drive_scale(state, tuning, intent)
 			body_state.apply_torque(Vector3.UP.cross(wish) * tuning.f("rigid_torque") * head)
 			body_state.apply_central_force(wish * tuning.f("drive_accel") * 0.3 * mass * head)
+			var side := Rules.side_push(state, tuning, wish, Rules.level_way(intent, drive_basis), intent.move) * Rules.drive_scale(state, tuning, intent)
+			if side != Vector3.ZERO and not ground_steers:
+				body_state.apply_torque(Vector3.UP.cross(side) * tuning.f("rigid_torque"))
+				body_state.apply_central_force(side * tuning.f("drive_accel") * 0.3 * mass)
 
 		if intent.brake_held and state.grounded:
 			body_state.apply_central_force(-state.velocity.normalized() * Tuning.BRAKE_RESISTANCE * mass)
@@ -243,6 +250,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		if press != Vector3.ZERO and external_accel.dot(state.contact_normal) <= 0.0:
 			body_state.apply_central_force(press * mass)
 	external_accel = Vector3.ZERO
+	ground_steers = false
 
 	# Passive drag isn't a change of heading chosen by a launch.
 	if not _launched:

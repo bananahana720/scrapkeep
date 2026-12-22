@@ -14,6 +14,7 @@ import path from "node:path";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { configuredGodotBin, userDataEnv, xdgDataHome } from "./lib/godot-runtime.mjs";
 import { holdQuietSync } from "./sketch-smoke.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const root = REPO_ROOT;
 const exportRoot = path.join(root, "artifacts/local/core-loop-export");
@@ -632,6 +633,9 @@ function engineCapture(args, env, outDir, platform, quiet) {
 }
 
 if (isMain(import.meta.url)) {
+  if (!process.argv.includes("--help")) {
+    await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "frametime" });
+  }
   try {
     process.exitCode = main(
       undefined,

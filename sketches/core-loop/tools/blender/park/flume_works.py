@@ -2974,7 +2974,7 @@ def build_giant(rid, out_dir):
 
 
 def build(rid, out_dir):
-    if rid in ("gap_work_deck", "crib_pier_24x28x20", "flume_pour_spout"):
+    if rid in ("gap_work_deck", "crib_pier_24x28x20", "crib_wall_60x24x6", "flume_pour_spout"):
         return build_giant(rid, out_dir)
     if rid in LINERS:
         return liner_build(rid, out_dir)
@@ -3089,7 +3089,7 @@ def check(rid, out_dir):
             base_top = max(p[1] for p in mesh_positions(doc, binary, next(n for n in mesh_nodes(doc) if not n.endswith("-col"))))
             if abs(base_top - whi[1]) > 0.001:
                 fails.append("%s: drawn top %.4f != collider top %.4f" % (rid, base_top, whi[1]))
-        if rid in ("gap_work_deck", "crib_pier_24x28x20"):
+        if rid in ("gap_work_deck", "crib_pier_24x28x20", "crib_wall_60x24x6"):
             # Rebuilt giants keep the exact collider above; visual trusses/bents/notches may sit within 0.3 m of ride surfaces
             # and gap_work_deck bents reach concrete footings planted in park_flume/ground.bin below y = 0.
             return fails

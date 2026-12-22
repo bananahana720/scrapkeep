@@ -2,7 +2,8 @@ extends RefCounted
 
 # Twelve bells hang round the hall, one above every hour. The bell above the lane the hand will strike touches softly
 # on each count of the mark and rings out on the blow, from where it hangs: a player who only watches the ball hears
-# which way the blow falls. Once the clock has lost its time they ring cracked, at no hour and on no count.
+# which way the blow falls. Once the clock has
+# lost its time they only answer what beats below: it shakes one of them, cracked and at no hour.
 
 const HOURS := 12
 const OUT := 45.3
@@ -15,7 +16,7 @@ const RING := "hour_bell"
 const CRACKED := "hour_bell_cracked"
 # Half steps from the recording, XII first: the five notes that sit over every chord of the machine's music.
 const NOTES := [-14, -12, -9, -7, -5, -2, 0, 3, 5, 7, 10, 12]
-const LOST_GAP := Vector2(1.3, 3.2)
+const SHAKEN_AFTER := Vector2(0.25, 0.7)
 const LOST_SOUR := Vector2(0.35, 0.8)
 const LIFT_SHARE := 0.3
 # The hall is wide and the music loud, so a bell is heard from this far off, on the line from the ball to its place.
@@ -115,18 +116,23 @@ func quiet() -> void:
 	_lost = false
 
 
-# The clock has lost its time. The bells wait until the band has gone, for they are out of tune.
-func lose_time(after: float) -> void:
+# The clock has lost its time.
+func lose_time() -> void:
 	quiet()
 	_lost = true
+	_wait = INF
 	_lead = AudioServer.get_output_latency()
-	_wait = after
 	_hour = _rng.randi_range(1, HOURS)
 
 
-# A red mark on the floor is worth more than a lost bell, so none starts while one is shown.
-func step_lost(delta: float, marked: bool, ball: Vector3) -> void:
-	if not _lost or (marked and not _falling):
+# The blow from below has shaken one of them.
+func shake() -> void:
+	if _lost and _wait == INF:
+		_wait = _rng.randf_range(SHAKEN_AFTER.x, SHAKEN_AFTER.y)
+
+
+func step_lost(delta: float, ball: Vector3) -> void:
+	if not _lost:
 		return
 	_wait -= delta
 	if _wait <= TOUCH:
@@ -136,7 +142,7 @@ func step_lost(delta: float, marked: bool, ball: Vector3) -> void:
 	var sour := _rng.randf_range(LOST_SOUR.x, LOST_SOUR.y) * (1.0 if _rng.randf() < 0.5 else -1.0)
 	_say(CRACKED, _hour, ball, sour)
 	_falling = false
-	_wait = _rng.randf_range(LOST_GAP.x, LOST_GAP.y)
+	_wait = INF
 	_hour = 1 + posmod(_hour - 1 + _rng.randi_range(2, HOURS - 2), HOURS)
 
 
