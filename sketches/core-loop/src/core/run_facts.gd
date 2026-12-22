@@ -36,7 +36,7 @@ const NAMES := {
 	"kindness": "count",
 	"sat_with": "a name",
 	"cage_closed": "yes or no",
-	"foreman_at_camp": "yes or no",
+	"camp_guest": "yes or no",
 	"keeps_line": "yes or no",
 	"water_on": "yes or no",
 	"hoist_on": "yes or no",
