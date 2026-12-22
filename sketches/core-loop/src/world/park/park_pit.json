@@ -801,7 +801,7 @@
   {"id": "ring_repair", "kind": "repair", "at": [0, 102.5], "heading_deg": 0}
  ],
  "survival_rows": [
-  {"id": "copper_bench_yard", "form": "yard", "at": [195, -55]},
+  {"id": "copper_bench_yard", "form": "yard", "at": [216, -44]},
   {"id": "collar_sump_ring", "form": "muster", "at": [-65, 155]}
  ],
  "blast_rows": [
