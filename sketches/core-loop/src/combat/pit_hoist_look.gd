@@ -4,7 +4,6 @@ extends RefCounted
 
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
-const ParkDefs := preload("res://src/core/park_defs.gd")
 
 const SHEAVE_UP := 116.0
 const ROPE_RADIUS := 0.16
@@ -28,16 +27,18 @@ func timber() -> StandardMaterial3D:
 	return _plain("timber", Palette.SANDSTONE.darkened(0.28), 0.0)
 
 
+# The ramps' body and planks, at the values the park's shared material table gives ore rock and strut timber.
 func spoil() -> StandardMaterial3D:
-	var ground := ParkDefs.QUARRY_GROUND
-	# The rig sits outside Terrain3D. Carry its basalt colour map and the
-	# copper multiplier from pit_strata across the seam at the foot.
-	var ore: Color = ground.tint * ground.basalt * Color(1.48, 1.18, 0.94)
-	return _surface(ground.maps[0], ore, ground.metres[0], true)
+	return _surface("w2_basalt_strata", Color(1.14, 1.12, 1.08), 17.0, true)
 
 
 func sleeper() -> StandardMaterial3D:
 	return _surface("w2_timber_shoring", Color(1.12, 1.08, 1.04), 2.4, false)
+
+
+# Worn cream paint: what the player can use.
+func cream() -> StandardMaterial3D:
+	return _plain("cream", Palette.LEDGER_CREAM.darkened(0.06), 0.0)
 
 
 func loose_rock() -> StandardMaterial3D:

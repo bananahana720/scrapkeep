@@ -38,6 +38,12 @@ const STEPS := 26
 const ACROSS := 8
 const STRIPE_PARTS := 12
 const STRIPE_LIFT := 0.06
+const BAIL_R := (LIP + CREST) * 0.5
+const BAIL_OFF := HALF_WIDTH + 0.7
+# High enough to stand well clear of the crest, so the skip is seen from the foot of its ramp.
+const BAIL_UP := 13.0
+const BAIL_THICK := 0.55
+const PLANKS := 15
 const PROP_RADIUS := 0.8
 const PROP_GAP := 1.2
 const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
@@ -140,13 +146,13 @@ func _build_lane(deg: float) -> void:
 	var ramp := StaticBody3D.new()
 	ramp.name = "Ramp%d" % int(deg)
 	_plate(ramp, out, CREST, FOOT, _look.spoil())
-	for k in 9:
-		var r := lerpf(CREST + 0.4, FOOT - 6.0, k / 8.0)
-		ramp.add_child(Look.view(Look.skin(_stripe(out, r, 0.9, 0.0)), _look.sleeper()))
+	for k in PLANKS:
+		var r := lerpf(CREST + 0.4, FOOT - 6.0, float(k) / (PLANKS - 1))
+		ramp.add_child(Look.view(Look.skin(_stripe(out, r, 1.5, 0.0)), _look.sleeper()))
 	_place(ramp)
 	var skip := AnimatableBody3D.new()
 	skip.name = "Skip%d" % int(deg)
-	_plate(skip, out, LIP, CREST, _look.iron())
+	_plate(skip, out, LIP, CREST, _look.cream())
 	_dress_skip(skip, out)
 	_place(skip)
 	skips.append(skip)
@@ -160,10 +166,31 @@ func _build_lane(deg: float) -> void:
 	_ropes.append(ropes)
 
 
-# Bright chevrons: this is the thing to hit, and its shape says which way it throws you.
-func _dress_skip(skip: Node3D, out: Vector3) -> void:
+# This is the thing to hit: a cream floor with chevrons that say which way it throws you, hung from a tall cream
+# bail that shows over the crest and drops with every blow.
+func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 	for k in 4:
-		skip.add_child(Look.view(Look.skin(_stripe(out, LIP + 1.6 + k * 3.0, 0.8, 0.45)), _look.bright_iron()))
+		skip.add_child(Look.view(Look.skin(_stripe(out, LIP + 1.6 + k * 3.0, 0.8, 0.45)), _look.dark_iron()))
+	var side := out.cross(Vector3.UP)
+	for hand in [-1.0, 1.0]:
+		var foot: float = DISH_DEPTH + profile(BAIL_R) - 1.0
+		var post := CylinderShape3D.new()
+		post.radius = BAIL_THICK
+		post.height = BAIL_UP + 1.0
+		var at: Vector3 = out * BAIL_R + side * BAIL_OFF * hand + Vector3.UP * (foot + post.height * 0.5)
+		var solid := CollisionShape3D.new()
+		solid.shape = post
+		solid.position = at
+		skip.add_child(solid)
+		skip.add_child(Look.view(Look.drum(BAIL_THICK, post.height, 10), _look.cream(), at))
+	var bar := Look.view(Look.box(Vector3(BAIL_OFF * 2.0 + BAIL_THICK * 2.0, 1.1, 1.1)), _look.cream())
+	bar.transform = Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), bail_top(out, 0.0))
+	skip.add_child(bar)
+
+
+# Where a rope is made fast, with the skip up: the top of one post, or the middle of the bar.
+static func bail_top(out: Vector3, hand: float) -> Vector3:
+	return out * BAIL_R + out.cross(Vector3.UP) * BAIL_OFF * hand + Vector3.UP * (DISH_DEPTH + profile(BAIL_R) + BAIL_UP - 1.0)
 
 
 # A band painted across the lane at `r`, lying on its curve.
@@ -227,10 +254,9 @@ func pose() -> void:
 	var tied := _hoist.phase < Hoist.Phase.PROP
 	for i in skips.size():
 		skips[i].position.y = -_hoist.drops[i]
-		var side := bearings[i].cross(Vector3.UP)
 		for hand in 2:
 			_ropes[i][hand].visible = tied
-			var eye := bearings[i] * CREST + side * (HALF_WIDTH + 0.25) * (hand * 2.0 - 1.0) + Vector3.UP * (DISH_DEPTH + CREST_UP + TROUGH + skips[i].position.y)
+			var eye := bail_top(bearings[i], hand * 2.0 - 1.0) + skips[i].position
 			Look.span(_ropes[i][hand], eye, sheave + bearings[i] * 2.0)
 	_cage_rope.visible = tied
 	Look.span(_cage_rope, Vector3.UP * (_hoist.height + Hoist.LEVEL), sheave)
