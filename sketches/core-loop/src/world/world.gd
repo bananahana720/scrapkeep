@@ -24,6 +24,7 @@ const Activities := preload("res://src/world/activities.gd")
 const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
+const BeatWatch := preload("res://src/world/beat_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
@@ -104,6 +105,7 @@ var activities
 var survey_posts: Node3D
 var goal_mast: Node3D
 var bowl_approach: Node3D
+var beat_watch: BeatWatch
 var rescue
 var layer := ""
 var swap_log: Array[Dictionary] = []
@@ -230,6 +232,9 @@ func setup(ctx_ref, staged := false) -> void:
 	bowl_approach = BowlApproach.new()
 	ctx.root.add_child(bowl_approach)
 	bowl_approach.setup(ctx)
+	beat_watch = BeatWatch.new()
+	ctx.root.add_child(beat_watch)
+	beat_watch.setup(ctx)
 	ctx.events.stage_entered.connect(_build_trail)
 	activities.sluice_opened.connect(func(row_id: String):
 		if events != null:
@@ -1539,6 +1544,8 @@ func _contraption_fact(fact: Dictionary) -> void:
 			_mark(fact["id"], fact["at"])
 		"water":
 			ctx.player.add_external_accel(fact["accel"])
+		"steered":
+			ctx.player.steered_by_ground()
 		"off_water":
 			ctx.player.match_roll()
 		"find":

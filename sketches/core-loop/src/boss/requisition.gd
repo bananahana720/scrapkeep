@@ -51,6 +51,7 @@ static func reset_for_tests() -> void:
 	scooter_path = SCOOTER_MODEL
 	_phase_mesh_cache.clear()
 	_cutaway_mat = null
+	_claims.clear()
 
 
 static func _cutaway_material() -> StandardMaterial3D:
@@ -1610,6 +1611,7 @@ static func dress_scooter(parent: Node3D) -> AnimationPlayer:
 
 static var _ahead := {}
 static var _ahead_reads := {}
+static var _claims := {}
 static var _dressing := {}
 
 
@@ -1624,13 +1626,12 @@ static func warm(views_only := false) -> bool:
 			elif AppShell.headless():
 				_ahead_reads[path] = load(path)
 			else:
-				var status := BackgroundLoads.status(path)
-				if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-					BackgroundLoads.request(path)
+				if not _claims.has(path):
+					BackgroundLoads.claim(_claims, path)
 					return false
-				if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 					return false
-				_ahead_reads[path] = BackgroundLoads.take(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+				_ahead_reads[path] = BackgroundLoads.take_claimed(_claims, path)
 			return false
 		if not _dressing.has(path):
 			var scene := BossModel.load_scene(path, false)
@@ -1664,6 +1665,7 @@ static func drop_ahead() -> void:
 			scene.free()
 	_ahead.clear()
 	_ahead_reads.clear()
+	BackgroundLoads.drop_claims(_claims)
 	for entry in _dressing.values():
 		if is_instance_valid(entry.scene):
 			entry.scene.free()

@@ -380,6 +380,28 @@ func _check_open_core() -> void:
 
 
 # A boss's name card is short, and gone at the first hit.
+# A stage card that has to wait behind a boss stays out of sight, and the job line
+# comes back instead of waiting with it.
+func _check_job_line_waits() -> void:
+	var hud = _game.hud
+	_game.presentation.flourish.stop_all()
+	ClearScreen.now(_game)
+	hud.clear_toasts()
+	hud.launch_card.show_stage(_game.ctx.stages, _game.ctx.stages.first_of(2), Color.WHITE, "")
+	await process_frame
+	await process_frame
+	var under_card: bool = hud.objective_rect().has_area()
+	_busy().claim("test_boss", ScreenBusy.Rank.BOSS)
+	await process_frame
+	await process_frame
+	var waiting: bool = not hud.launch_card.showing()
+	var back: bool = hud.objective_rect().has_area()
+	_busy().done("test_boss")
+	hud.launch_card.hide()
+	_t.check("the job line comes back while the stage card waits its turn", not under_card and waiting and back,
+		"under the card %s, waiting %s, back %s" % [under_card, waiting, back])
+
+
 func _check_introductions() -> void:
 	var flourish = _game.presentation.flourish
 	var long := []
@@ -708,6 +730,7 @@ func _run() -> void:
 	await _check_plate()
 	await _check_empty_boxes()
 	_check_open_core()
+	await _check_job_line_waits()
 	await _check_introductions()
 
 	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "world crew card", "forge panel", "trophy words"]:

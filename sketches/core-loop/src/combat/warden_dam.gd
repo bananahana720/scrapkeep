@@ -296,15 +296,16 @@ func _pressure(w, delta: float, ball: Vector3, velocity: Vector3) -> void:
 	_log(w, "vent")
 
 
+# Water and timber push down the yard, steam away from its vent.
+static func strike_push(kind: String, away: Vector3) -> Vector3:
+	return away * 9.0 + Vector3.UP * 4.0 if kind == "steam" else Vector3(0, 3, -9)
+
+
 func _hurt(w, kind: String) -> void:
-	var pilot = w.fleet.ctx.player
-	var push := Vector3(0, 3, -9)
-	if kind == "steam":
-		var away: Vector3 = pilot.shown_position() - vent.centre
-		away.y = 0.0
-		push = away.normalized() * 9.0 + Vector3.UP * 4.0
+	var away: Vector3 = w.fleet.ctx.player.shown_position() - vent.centre
+	away.y = 0.0
 	_source = kind
-	if w.deal_big_hit(push) and kind != "steam":
+	if w.deal_big_hit(strike_push(kind, away.normalized())) and kind != "steam":
 		_struck = true
 	_source = ""
 

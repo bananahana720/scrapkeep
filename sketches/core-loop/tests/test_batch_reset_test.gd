@@ -333,7 +333,7 @@ func _run() -> void:
 		and Requisition._ahead_reads.is_empty() and Requisition._dressing.is_empty()
 		and not is_instance_id_valid(req_ahead_id))
 	t.check("ArenaBowlDress drops ahead kits and in-flight reading", ArenaBowlDress._ahead.is_empty()
-		and ArenaBowlDress._reading.is_empty() and ArenaBowlDress._requested.is_empty()
+		and ArenaBowlDress._reading.is_empty() and ArenaBowlDress._claims.is_empty()
 		and not is_instance_id_valid(bowl_reading_id))
 	t.check("UpgradeTree.unknown_warned clears on reset", UpgradeTree.unknown_warned.is_empty())
 	t.check("Harmony.unknown_warned clears on reset", Harmony.unknown_warned.is_empty())

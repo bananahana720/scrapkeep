@@ -175,6 +175,14 @@ func _check_parks() -> void:
 			t.check("%s reopens in flight" % park, jaw.position.x > 0.1)
 			sockets.step(0.11, stub.grapple_rig_state(), stub.grapple_range(), aim.point, false)
 			t.check("%s closes on contact" % park, field.visible and is_zero_approx(jaw.position.x))
+		# A dropped stage is freed piece by piece, so a post batch can go before its mount does.
+		if signals != null:
+			stub.pos = peak + Vector3.UP * 67.0
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			var shown := signals.multimesh.visible_instance_count
+			posts.free()
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			t.eq("%s a freed post batch drops its signals" % park, [shown, signals.multimesh.visible_instance_count], [1, 0])
 		events.stage_content_cleared.emit("test")
 		sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
 		t.eq("%s unload retires sockets despite stale aim" % park, sockets.get_child_count(), 0)
