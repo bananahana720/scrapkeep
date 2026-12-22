@@ -50524,14 +50524,14 @@
      8.73,
      10.0
     ],
-    "note": "Lower 10 m end framing the 8 x 6 m gate opening at z=0 and stepping straight up to y>=7.35 m inside."
+    "note": "Lower 10 m end framing the 8 x 7.35 m clear gate opening at z=0 (matches interior height so the 6 m high trailing camera clears cleanly)."
    },
    "exception": {
     "tris": 4000,
     "verts": 8000,
     "draws": 3
    },
-   "exception_why": "Separate timber, timber_beam, and sluice_iron draws."
+   "exception_why": "Separate canal_timber, timber_beam, and sluice_iron draws."
   },
   {
    "id": "ramp_cover_mouth_lod1",
@@ -50633,17 +50633,17 @@
     "recipe": "tools/blender/world_one/flume_ramp.py",
     "solid_box": [
      8.0,
-     6.0,
+     7.35,
      0.44
     ],
-    "note": "Same 8 x 6 m gate split into two separate pivot nodes (Leaf_L at x=+4.0, Leaf_R at x=-4.0) with origins at the outer hinges so they can swing or burst."
+    "note": "Same 8 x 7.35 m gate split into two separate pivot nodes (Leaf_L at x=+4.0, Leaf_R at x=-4.0) with origins at the outer hinges so they can swing or burst."
    },
    "exception": {
     "tris": 4000,
     "verts": 8000,
     "draws": 6
    },
-   "exception_why": "Two separate hinged pivot nodes (Leaf_L, Leaf_R) x 3 material slots (timber, timber_beam, sluice_iron)."
+   "exception_why": "Two separate hinged pivot nodes (Leaf_L, Leaf_R) x 3 material slots (canal_timber, timber_beam, sluice_iron)."
   },
   {
    "id": "ramp_gate_leaves_lod1",
@@ -50689,17 +50689,17 @@
     "recipe": "tools/blender/world_one/flume_ramp.py",
     "solid_box": [
      8.0,
-     6.0,
+     7.35,
      0.48
     ],
-    "note": "8 x 6 m double-door gate nailed shut with crosswise planks and iron strap hinges."
+    "note": "8 x 7.35 m double-door gate nailed shut on lighter canal_timber boards (one step brighter than wall siding for 100 m read) + iron strap hinges and -col-col."
    },
    "exception": {
     "tris": 4000,
     "verts": 8000,
     "draws": 3
    },
-   "exception_why": "Separate timber, timber_beam, and sluice_iron draws."
+   "exception_why": "Separate canal_timber, timber_beam, and sluice_iron draws."
   },
   {
    "id": "ramp_gate_shut_lod1",
@@ -50727,6 +50727,210 @@
    "provenance": {
     "recipe": "tools/blender/world_one/flume_ramp.py",
     "note": "LOD2 of ramp_gate_shut."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_trestle_12",
+   "path": "res://assets/models/world_one/ramp_trestle_12.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (World 1 Flume covered ramp trestle, 12 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "12 m tall timber bent trestle, 8.6 m wide at top, origin at top middle (0,0,0), 4 battered legs, 3 X-braced bays, buried sill skirt extending -1.5 m below -12 m."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Separate canal_timber, timber_beam, and sluice_iron draws."
+  },
+  {
+   "id": "ramp_trestle_12_lod1",
+   "path": "res://assets/models/world_one/ramp_trestle_12_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD1 of ramp_trestle_12)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "LOD1 of ramp_trestle_12."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_trestle_12_lod2",
+   "path": "res://assets/models/world_one/ramp_trestle_12_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD2 of ramp_trestle_12)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "LOD2 of ramp_trestle_12."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_trestle_16",
+   "path": "res://assets/models/world_one/ramp_trestle_16.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (World 1 Flume covered ramp trestle, 16 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "16 m tall timber bent trestle, 8.6 m wide at top, origin at top middle (0,0,0), 4 battered legs, 4 X-braced bays, buried sill skirt extending -1.5 m below -16 m."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Separate canal_timber, timber_beam, and sluice_iron draws."
+  },
+  {
+   "id": "ramp_trestle_16_lod1",
+   "path": "res://assets/models/world_one/ramp_trestle_16_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD1 of ramp_trestle_16)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "LOD1 of ramp_trestle_16."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_trestle_16_lod2",
+   "path": "res://assets/models/world_one/ramp_trestle_16_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD2 of ramp_trestle_16)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "LOD2 of ramp_trestle_16."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_trestle_4",
+   "path": "res://assets/models/world_one/ramp_trestle_4.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (World 1 Flume covered ramp trestle, 4 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "4 m tall timber bent trestle, 8.6 m wide at top, origin at top middle (0,0,0), 4 battered legs, X-braces, buried sill skirt extending -1.5 m below -4 m."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Separate canal_timber, timber_beam, and sluice_iron draws."
+  },
+  {
+   "id": "ramp_trestle_4_lod1",
+   "path": "res://assets/models/world_one/ramp_trestle_4_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD1 of ramp_trestle_4)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "LOD1 of ramp_trestle_4."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_trestle_4_lod2",
+   "path": "res://assets/models/world_one/ramp_trestle_4_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD2 of ramp_trestle_4)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "LOD2 of ramp_trestle_4."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_trestle_8",
+   "path": "res://assets/models/world_one/ramp_trestle_8.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (World 1 Flume covered ramp trestle, 8 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "8 m tall timber bent trestle, 8.6 m wide at top, origin at top middle (0,0,0), 4 battered legs, 2 X-braced bays, buried sill skirt extending -1.5 m below -8 m."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Separate canal_timber, timber_beam, and sluice_iron draws."
+  },
+  {
+   "id": "ramp_trestle_8_lod1",
+   "path": "res://assets/models/world_one/ramp_trestle_8_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD1 of ramp_trestle_8)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "LOD1 of ramp_trestle_8."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_trestle_8_lod2",
+   "path": "res://assets/models/world_one/ramp_trestle_8_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD2 of ramp_trestle_8)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "LOD2 of ramp_trestle_8."
    },
    "exception": {
     "tris": 4000,
@@ -59315,6 +59519,18 @@
   "ramp_gate_shut",
   "ramp_gate_shut_lod1",
   "ramp_gate_shut_lod2",
+  "ramp_trestle_12",
+  "ramp_trestle_12_lod1",
+  "ramp_trestle_12_lod2",
+  "ramp_trestle_16",
+  "ramp_trestle_16_lod1",
+  "ramp_trestle_16_lod2",
+  "ramp_trestle_4",
+  "ramp_trestle_4_lod1",
+  "ramp_trestle_4_lod2",
+  "ramp_trestle_8",
+  "ramp_trestle_8_lod1",
+  "ramp_trestle_8_lod2",
   "reactor_clips",
   "relay_mast",
   "relay_stake_post",
