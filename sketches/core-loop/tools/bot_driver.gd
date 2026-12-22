@@ -422,6 +422,9 @@ var _cadence_lob_flight_s := 0.0
 var _traverse_point := Vector3.INF
 var hands: Array[String] = []
 var _glide_held := false
+var _sailed_from := -1
+var _wheel_time := 0.0
+var _last_knot := -1
 var _hand_aim := false
 var _gliding := false
 var _swing_clock := 0.0
@@ -815,6 +818,9 @@ func _end(why: String) -> void:
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
+	_sailed_from = -1
+	_wheel_time = 0.0
+	_last_knot = -1
 	_hold_started_s = -1.0
 	_at_brake = {}
 	_plate_hand = {}
@@ -1329,6 +1335,11 @@ func _roam(delta: float) -> void:
 		_settle_warden_damage(float(warden.get("hp")))
 	if warden != null:
 		_note["magnet_stuns"] = maxi(int(_note.get("magnet_stuns", 0)), int(warden.get("magnet_stuns") if warden.get("magnet_stuns") != null else 0))
+	if warden != null and policy in ["skipper", "completionist"]:
+		var mounting = warden.get("mount_driver")
+		if mounting != null and mounting.has_method("mooring_route"):
+			_ride_to_rope(warden, mounting.mooring_route(), delta)
+			return
 	var crew := _gate_foe()
 	if crew != null:
 		_goal = "gate crew"
@@ -1353,6 +1364,65 @@ func _roam(delta: float) -> void:
 			kite.step(delta, policy == "terrain")
 		_:
 			_random(warden, delta)
+
+
+func _ride_to_rope(warden, ropes: Dictionary, delta: float) -> void:
+	var player = game.player
+	var ball: Vector3 = player.shown_position()
+	var v: Vector3 = player.planar_velocity()
+	var knot: int = ropes.cleared
+	if knot != _last_knot:
+		_wheel_time = 0.0
+		_last_knot = knot
+	_wheel_time += delta
+	var target: Vector3 = warden.home
+	var ride = game.world.ride
+	var sail := false
+	var slow := false
+	var stick := Vector3.ZERO
+	_goal = "ride to rope"
+	if ride != null:
+		var end: Vector3 = ride.cable_to
+		var last := end.z < 210.0 or is_equal_approx(end.y, 92.0)
+		target = warden.home if last and end.z > 0.0 else end + ride.heading * 30.0
+		if last and ride.flight - ride.time <= 0.13:
+			if _sailed_from != knot or end.z < 0.0:
+				source.press["jump_pressed"] = true
+			sail = true
+			if end.z > 0.0:
+				_sailed_from = knot
+	elif ropes.done:
+		target = warden.home + Vector3.BACK * 145.0
+	elif ball.z < -365.0:
+		target = Vector3(0.0, 80.0, -400.0)
+		sail = not player.state.grounded and ball.z < -470.0
+	elif knot == 0 and ball.z < 140.0 and _sailed_from < 0:
+		target = ropes.ride
+		sail = not player.state.grounded and ball.z < -105.0
+	elif ropes.open or (_sailed_from == knot and not player.state.grounded and ball.y > 57.0):
+		_goal = "fly through eye"
+		target = warden.global_position
+		sail = ball.y > 55.0 and v.dot(target - ball) > 0.0
+	elif knot == 0 or ropes.turns > 0 or _wheel_time > 36.0 or _sailed_from == knot:
+		_goal = "ram winch"
+		target = ropes.foot
+		if ropes.turns > 0 and _flat(ball, target) < 17.0:
+			target = ball + v.normalized() * 25.0
+	else:
+		target = ropes.ride
+	if ride == null:
+		var gap := (target - ball).slide(Vector3.UP)
+		var correction := gap - v * 0.42
+		stick = correction.normalized()
+		if sail:
+			stick = Vector3.ZERO if ball.z > 135.0 else gap.normalized()
+			if player.state.air_actions > 0 and player.state.velocity.y < 1.0:
+				source.press["jump_pressed"] = true
+		slow = not sail and v.length() > 14.0 and v.dot(gap) < 0.0
+		if ball.z < -600.0 and ball.z > -646.0 and player.state.grounded and v.length() > 15.0:
+			source.press["jump_pressed"] = true
+	_look(ball, target, true, delta)
+	source.hold = {"move": _world_to_stick(stick), "jump_held": sail, "brake_held": slow}
 
 
 func _gate_foe() -> Node3D:

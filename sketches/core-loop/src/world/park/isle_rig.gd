@@ -43,6 +43,11 @@ var warden: Node3D = null
 var tilt_deg := 0.0
 var sink := 0.0
 var _seek_left := 0.0
+var _release := -1.0
+var _from: Transform3D
+var _ground
+var _pilot
+var _road: StaticBody3D
 
 
 static func attach(node: Node3D, tip_shape: CollisionShape3D = null) -> Node:
@@ -71,6 +76,7 @@ static func attach(node: Node3D, tip_shape: CollisionShape3D = null) -> Node:
 
 
 func _ready() -> void:
+	add_to_group("island_rig")
 	if tip != null:
 		tip.global_transform = landmark.global_transform
 		tip._was = tip.global_transform
@@ -78,6 +84,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _release >= 0.0:
+		_land(delta)
+		return
 	if not _has_hand():
 		_seek_left -= delta
 		if _seek_left <= 0.0:
@@ -162,3 +171,86 @@ static func find_hand(tree: SceneTree, pivot: Vector3) -> Node3D:
 			best_d = d
 			best = node
 	return best
+
+
+func tie_point(top: Vector3) -> Vector3:
+	return landmark.global_transform * ((top - rest.origin).slide(Vector3.UP) * 0.68 + Vector3.DOWN * 23.0)
+
+
+func allow_passage(body: PhysicsBody3D) -> void:
+	if tip != null:
+		body.add_collision_exception_with(tip)
+
+
+func detach_hand() -> void:
+	if tether != null:
+		tether.visible = false
+	if tip != null:
+		tip.collision_layer = 0
+
+
+func settle(terrain, player) -> void:
+	_release = 0.0
+	_from = landmark.transform
+	_ground = terrain
+	_pilot = player
+
+
+func _land(delta: float) -> void:
+	_release += delta
+	if _release <= 1.0:
+		return
+	var t := smoothstep(1.0, 5.0, _release)
+	var end := rest
+	end.origin.y = _ground.height(rest.origin.x, rest.origin.z) + 6.0 - TIP_LOCAL.y
+	landmark.transform = _from.interpolate_with(end, t)
+	tilt_deg = rad_to_deg(landmark.basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion()))
+	sink = rest.origin.y - landmark.position.y
+	if t < 1.0:
+		return
+	# Never materialise a new collision surface through a rolling ball.
+	var p: Vector3 = _pilot.shown_position() - rest.origin
+	if absf(p.x) < 19.0 and p.z > -62.0 and p.z < 138.0 and p.y + rest.origin.y < tip_point().y + 2.0:
+		return
+	_road = build_road(tip_point(), _ground)
+	landmark.add_child(_road)
+	_road.top_level = true
+	_road.global_transform = Transform3D.IDENTITY
+	set_physics_process(false)
+
+
+static func build_road(crest: Vector3, ground) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = "KeelRoad"
+	body.collision_layer = Augments.WORLD_MASK
+	body.collision_mask = 0
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prev := PackedVector3Array()
+	for i in range(-15, 34):
+		var z := 4.0 * i
+		var rise := 1.0 - smoothstep(0.0, 60.0 if z < 0.0 else 132.0, absf(z))
+		var row := PackedVector3Array()
+		for x in [-16, -11, 0, 11, 16]:
+			var point := crest + Vector3(x, 0, z)
+			var floor_y: float = ground.height(point.x, point.z)
+			point.y = lerpf(floor_y - 0.25, crest.y, rise * (1.0 - absf(x) / 16.0))
+			row.append(point)
+		if not prev.is_empty():
+			for j in range(row.size() - 1):
+				var color := Color("e5a044") if j == 0 or j == 3 else Color("846849") if i % 4 else Color("d2c5a5")
+				surface.set_color(color)
+				for vertex in [prev[j], prev[j + 1], row[j], row[j], prev[j + 1], row[j + 1]]:
+					surface.add_vertex(vertex)
+		prev = row
+	surface.generate_normals()
+	var road := MeshInstance3D.new()
+	road.mesh = surface.commit()
+	var wood := StandardMaterial3D.new()
+	wood.vertex_color_use_as_albedo = true
+	road.material_override = wood
+	body.add_child(road)
+	var shape := CollisionShape3D.new()
+	shape.shape = road.mesh.create_trimesh_shape()
+	body.add_child(shape)
+	return body

@@ -46,6 +46,7 @@ const TAG_GAP := 6.0
 const TAG_SLIDE := 0.45
 const TAG_CLEAR := 2.0
 const MOUNT_ROWS := ["ride_sheet", "line_fight"]
+const MOORING_ROWS := ["ride_tram", "ride_wheel", "cut_rope", "ram_winch", "smash_core"]
 
 var game
 var objective_id := ""
@@ -200,9 +201,11 @@ func targets() -> Array[Dictionary]:
 func _mount_marks() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var warden = game.flow.warden
-	if not engaged or objective_id not in MOUNT_ROWS or not is_instance_valid(warden):
+	if not is_instance_valid(warden) or (objective_id not in MOORING_ROWS and (not engaged or objective_id not in MOUNT_ROWS)):
 		return out
 	var driver = warden.get("mount_driver")
+	if objective_id in MOORING_ROWS and (driver == null or not driver.has_method("mooring_route")):
+		return out
 	if driver == null or not driver.has_method("plate_targets"):
 		return out
 	for target in driver.plate_targets(warden):

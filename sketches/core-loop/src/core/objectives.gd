@@ -16,6 +16,10 @@ const ROWS := {
 	"break_brindle": {"glyph": "fac_fleet", "words": "Break Brindle's Requisition"},
 	"break_yard_crew": {"glyph": "cat_damage", "words": "Fight or ram through"},
 	"break_clamp_crews": {"glyph": "cat_defense", "words": "Break the clamp crews"},
+	"ride_tram": {"glyph": "obj_warden", "words": "Ride the long tram"},
+	"ride_wheel": {"glyph": "obj_warden", "words": "Ride the wheel up"},
+	"cut_rope": {"glyph": "cat_damage", "words": "Glide through the rope"},
+	"ram_winch": {"glyph": "cat_damage", "words": "Ram the winch again"},
 	"ride_sheet": {"glyph": "cat_defense", "words": "Ride the water sheet up"},
 	"line_fight": {"glyph": "cat_defense", "words": "Hook, shoot, smash core"},
 	"shoot_magnets": {"glyph": "fac_fleet", "words": "Shoot magnets, then cockpit"},
@@ -75,6 +79,9 @@ const TAGS := {
 	"latch": "HOOK",
 	"shoot": "SHOOT",
 	"core": "CORE",
+	"rope": "ROPE",
+	"winch": "WINCH",
+	"lift": "RIDE UP",
 }
 
 const EMPTY_READING := {"state": "", "sealed": false, "engaged": false, "fight": "plating", "staggered": false,
@@ -183,6 +190,8 @@ static func choose(reading: Dictionary) -> String:
 				return "break_yard_crew"
 			if not r["sealed"]:
 				return "charge_beacon"
+			if r.has("rope_goal"):
+				return r["rope_goal"]
 			if not r["engaged"] and r["site_at_hand"]:
 				return "find_activity"
 			if r["fight"] == "posture":

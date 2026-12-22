@@ -182,6 +182,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float
 		global_position = Vector3(global_position.x, terrain.height(global_position.x, global_position.z) + HALF_HEIGHT, global_position.z)
 	home = global_position
 	_build_body()
+	_hook("prepare_mount", [self])
 
 
 func state_name() -> String:
@@ -664,6 +665,8 @@ static func _request_drivers() -> void:
 
 func _kind_driver():
 	var path := _driver_path(family)
+	if mounting == "under_island" and spec.get("park_landmark", false):
+		path = "res://src/combat/warden_islands.gd"
 	if not ResourceLoader.exists(path):
 		return null
 	var script = load(path)
