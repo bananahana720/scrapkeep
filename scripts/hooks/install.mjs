@@ -18,11 +18,13 @@ if (check.status !== 0) {
 
 ensureNodeModules(root, { log: (msg) => console.log(msg) });
 
-const hookFile = path.join(root, "scripts", "hooks", "pre-push");
-if (existsSync(hookFile)) {
-  try {
-    chmodSync(hookFile, 0o755);
-  } catch {}
+for (const hook of ["pre-commit", "pre-push"]) {
+  const hookFile = path.join(root, "scripts", "hooks", hook);
+  if (existsSync(hookFile)) {
+    try {
+      chmodSync(hookFile, 0o755);
+    } catch {}
+  }
 }
 
 const set = spawnSync("git", ["config", "core.hooksPath", "scripts/hooks"], {

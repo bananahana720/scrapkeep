@@ -310,7 +310,7 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 				var big_path := RUBBLE_DIR + String(W2_BLOCKS[rng.randi() % W2_BLOCKS.size()])
 				var big_xf := Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s_big),
 					Vector3(big_at.x, foot.x - 0.18 * s_big, big_at.y))
-				if _put(batches, big_path, big_xf):
+				if sites.clear(big_at, 0.0) and _put(batches, big_path, big_xf):
 					_fx.faces.append(big_xf * Vector3(0, 1.8, 0.0))
 					_faces += 1
 				# Downhill scree skirt always seats below the main block.
@@ -318,8 +318,10 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 				var s_sc := rng.randf_range(0.9, 1.25)
 				var sc_foot := _park_seat(sites, sc_at, inward, 2.0 * s_sc)
 				var sc_path := RUBBLE_DIR + String(W2_SCREES[rng.randi() % W2_SCREES.size()])
-				_put(batches, sc_path, Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.35, 0.35)).scaled(Vector3.ONE * s_sc),
-					Vector3(sc_at.x, sc_foot.x - 0.12 * s_sc, sc_at.y)))
+				var sc_xf := Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.35, 0.35)).scaled(Vector3.ONE * s_sc),
+					Vector3(sc_at.x, sc_foot.x - 0.12 * s_sc, sc_at.y))
+				if sites.clear(sc_at, 0.0):
+					_put(batches, sc_path, sc_xf)
 				# One or two smaller downhill blocks.
 				var n_small := 1 if rng.randf() < 0.55 else 2
 				var tangent := Vector2(-inward.y, inward.x)
@@ -328,8 +330,10 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 					var s_sm := rng.randf_range(0.7, 0.92)
 					var sm_foot := _park_seat(sites, sm_at, inward, 1.2 * s_sm)
 					var sm_path := RUBBLE_DIR + String(W2_BLOCKS[rng.randi() % W2_BLOCKS.size()])
-					_put(batches, sm_path, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s_sm),
-						Vector3(sm_at.x, sm_foot.x - 0.16 * s_sm, sm_at.y)))
+					var sm_xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s_sm),
+						Vector3(sm_at.x, sm_foot.x - 0.16 * s_sm, sm_at.y))
+					if sites.clear(sm_at, 0.0):
+						_put(batches, sm_path, sm_xf)
 			continue
 		if _toes >= PARK_TOE_MAX:
 			continue
@@ -362,7 +366,8 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 			var gs := rng.randf_range(0.92, 1.12)
 			var xf := Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.9, 0.9)).scaled(Vector3.ONE * gs),
 				Vector3(g_at.x, gy - 0.06, g_at.y))
-			_put_lod(batches, _mech(stem + ".glb"), _mech(stem + "_lod1.glb"), _mech(stem + "_lod2.glb"), xf)
+			if sites.clear(g_at, 0.0):
+				_put_lod(batches, _mech(stem + ".glb"), _mech(stem + "_lod1.glb"), _mech(stem + "_lod2.glb"), xf)
 		_toes += group_n
 
 
