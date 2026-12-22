@@ -11,6 +11,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 #   - faces along the route within 20 degrees;
 #   - not within 40 m of a reward gate, a spawn, or another ring;
 #   - repair rings sit 100 to 250 m before the Warden arena (beacon);
+#   - a line ring stands beside the route, never on it: a ring is bought by choice (ON_THE_ROAD names the parks still to move);
 #   - not within 12 m of an activity, a contraption or the start of a cable, because both would answer the same roll.
 # Also plants bad rows and asserts the checker rejects them.
 
@@ -25,6 +26,12 @@ const REPAIR_MIN_M := 100.0
 const REPAIR_MAX_M := 250.0
 const ROW_CLEAR_M := 12.0
 const PROBE_SAMPLES := 12
+const ROAD_CLEAR_M := 20.0
+# Parks whose line ring still stands on the road, with whoever builds the park. It may only shrink.
+const ON_THE_ROAD := {
+	"park_dam": "the Dam's builder", "park_flume": "the Flume's builder", "park_pit": "the Pit's builder",
+	"park_islands": "the Islands' builder", "park_crown": "the Crown's builder",
+}
 
 var _failures := 0
 
@@ -84,6 +91,7 @@ func _run() -> void:
 			var site_errs := _check_row(on_site, park, terrain, space, exclude, segs, siblings)
 			_report("planted ring on an activity rejected", site_errs.any(func(e: String): return e.begins_with("stands on")), "; ".join(site_errs))
 
+	print("line rings still on the road, to be moved by their builders: %s" % str(ON_THE_ROAD))
 	holder.queue_free()
 	await process_frame
 	print("ring_spots_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
@@ -147,6 +155,10 @@ func _check_row(row: Dictionary, park, terrain, space: PhysicsDirectSpaceState3D
 				best_ang = rad_to_deg(acos(dot))
 		if best_ang > MAX_ROUTE_ANGLE_DEG:
 			errs.append("facing %.1f deg off route (max %.0f, dist %.1f m)" % [best_ang, MAX_ROUTE_ANGLE_DEG, best_dist])
+
+		var on_road := kind == "line" and best_dist < ROAD_CLEAR_M
+		if on_road != ON_THE_ROAD.has(String(park.title)) and kind == "line":
+			errs.append("stands %.1f m from the middle of the road, wants %.0f" % [best_dist, ROAD_CLEAR_M] if on_road else "is off the road now: take it out of ON_THE_ROAD")
 
 	# 4. At least 40 m from spawn, reward gates, and other rings.
 	var ds := at2.distance_to(park.spawn)
