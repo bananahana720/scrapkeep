@@ -1,0 +1,120 @@
+{
+ "assets": [
+  {
+   "id": "sink_room_timber",
+   "path": "res://assets/models/world_two/sink_room_timber.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole cavern roof prop)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_room_timber.py",
+    "note": "1.2 x 18 x 1.2 m squared timber roof prop with lighter iron straps, yellow band, foot/cap shoes and wedges. Origin ground center."
+   }
+  },
+  {
+   "id": "sink_room_timber_snap",
+   "path": "res://assets/models/world_two/sink_room_timber_snap.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole snapped roof prop)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_room_timber.py",
+    "note": "Two separate nodes: BotHalf (origin 0,0,0) and TopHalf (origin 0,18,0) with long pale splinters meeting at ~9 m."
+   }
+  },
+  {
+   "id": "sink_roof_slab",
+   "path": "res://assets/models/world_two/sink_roof_slab.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole roof rock slab)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_roof_slab.py",
+    "note": "14 x 3 x 10 m basalt cavern slab with iron roof-bolt straps. Origin bottom center."
+   }
+  },
+  {
+   "id": "sink_roof_slab_broken",
+   "path": "res://assets/models/world_two/sink_roof_slab_broken.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole broken roof slab chunks)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_roof_slab.py",
+    "note": "Six separate interlocking chunk nodes (Chunk_1..Chunk_6) fitting the 14 x 3 x 10 m footprint. Origin bottom center."
+   },
+   "exception": {"tris": 2000, "verts": 4000, "draws": 6},
+   "exception_why": "Six separate chunk nodes (Chunk_1..Chunk_6) required so game code can scatter each rock piece individually."
+  },
+  {
+   "id": "sink_roof_rim",
+   "path": "res://assets/models/world_two/sink_roof_rim.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole torn skylight rim)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_roof_slab.py",
+    "note": "Torn basalt ring framing a 16 x 12 m skylight opening (outer ~24 x 20 m) with bent hanging roof bolts. Origin hole bottom center."
+   }
+  },
+  {
+   "id": "sink_lamp_post",
+   "path": "res://assets/models/world_two/sink_lamp_post.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole true crew lamp post)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_lamp_post.py",
+    "note": "4.0 m straight timber post with iron hook arm and vertical caged cap lamp. Separate Lamp node so code can extinguish it."
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 3},
+   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate emissive Lamp glass node (3 draws total) so game code can toggle the light."
+  },
+  {
+   "id": "sink_lamp_post_false",
+   "path": "res://assets/models/world_two/sink_lamp_post_false.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole false mimic lamp post)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_lamp_post.py",
+    "note": "4.2 m leaning post (~12 deg) with crooked bare arm and skewed faceted diamond Lamp glass node."
+   },
+   "exception": {"tris": 2000, "verts": 4600, "draws": 3},
+   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate emissive Lamp glass node (3 draws total) so game code can toggle the light."
+  },
+  {
+   "id": "sink_lamp_post_stump",
+   "path": "res://assets/models/world_two/sink_lamp_post_stump.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole broken lamp stump)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_lamp_post.py",
+    "note": "Bent snapped stump and fallen dead upper shaft with dark reflector dome."
+   }
+  },
+  {
+   "id": "sink_shoring_set",
+   "path": "res://assets/models/world_two/sink_shoring_set.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole drift shoring set)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_shoring_set.py",
+    "note": "8.0 x 7.0 x 1.0 m square timber tunnel frame with knee braces, iron gussets, and lagging boards. Origin ground center."
+   }
+  },
+  {
+   "id": "sink_shoring_set_collapsed",
+   "path": "res://assets/models/world_two/sink_shoring_set_collapsed.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole collapsed drift shoring set)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_shoring_set.py",
+    "note": "Splayed broken legs, V-dropped cracked cap beam, and fallen lagging planks. Origin ground center."
+   }
+  }
+ ]
+}
