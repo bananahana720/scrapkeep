@@ -11,6 +11,7 @@ uniform float metal;
 uniform float relief;
 uniform bool vertex_paint;
 uniform bool triplanar;
+uniform float clear_m;
 uniform bool double_sided;
 uniform bool unlit;
 uniform vec3 tile;
@@ -40,7 +41,8 @@ vec3 sample_paint(sampler2D tex, vec2 uv) {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && ((!FRONT_FACING && !double_sided) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
+	if (!IN_SHADOW_PASS && (length(VERTEX) < clear_m || (!FRONT_FACING && !double_sided)
+			|| chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	vec3 base = paint.rgb * sample_paint(pigment, UV) * (vertex_paint ? COLOR.rgb : vec3(1.0));
 	ALBEDO = unlit ? vec3(0.0) : base;

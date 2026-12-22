@@ -234,7 +234,7 @@ func _model(file: String, half_height: float) -> Node3D:
 	pivot.add_child(low)
 	Bodies.apply_surfaces(low, WORLD, false)
 	if file == WHEEL:
-		ClearViewProps.mark(low)
+		ClearViewProps.mark(low, 10.0)
 	for part: GeometryInstance3D in low.find_children("*", "GeometryInstance3D", true, false):
 		part.visibility_range_end = SEEN_M
 		part.visibility_range_end_margin = 20.0

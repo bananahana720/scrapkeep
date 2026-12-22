@@ -411,7 +411,7 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_rust_mat = GuideMarks.make_world_pbr_material(world_num, Palette.RUST, 0.34, 0.76, 2.6)
 	_copper_mat = GuideMarks.make_world_pbr_material(world_num, Palette.COPPER, 0.62, 0.50, 2.4)
 	_ring_mat = GuideMarks.make_mouth_ring_material(world_num, 3.5)
-	_cable_mat = ClearViewProps.material(_needle_mat)
+	_cable_mat = ClearViewProps.material(_needle_mat, 10.0)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
 	_bite_ring_mat = GuideMarks.make_shackle_material()
@@ -572,7 +572,7 @@ func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
 	var scale := 0.58 if recipe == "gauge" else 0.42
 	_skin_views(spec, recipe, frame, Transform3D(Basis.from_scale(Vector3.ONE * scale), offset), "base", false)
 	if spec.kind == "cable":
-		ClearViewProps.mark(frame)
+		ClearViewProps.mark(frame, 10.0)
 	if spec.kind in ["thermal", "cable"]:
 		RecipeProps.place_effect(self, map.title, "contraption", spec.id, spec.from if spec.kind == "cable" else item.base)
 
@@ -2711,7 +2711,7 @@ func _dress_grapple_glb(model: Node3D) -> void:
 					copy.rim_enabled = true
 					copy.rim = 0.65 if mat_name.contains("zip_metal") else 0.55
 					copy.rim_tint = 0.65
-				_grapple_mats[key] = ClearViewProps.material(copy)
+				_grapple_mats[key] = ClearViewProps.material(copy, 10.0)
 			mi.set_surface_override_material(s, _grapple_mats[key])
 
 
@@ -2752,7 +2752,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 	if flat_dir.length_squared() > 0.01:
 		mast.basis = Basis.looking_at(flat_dir.normalized(), Vector3.UP)
 	_range_part(mast, PART_VIEW_END_M)
-	ClearViewProps.mark(mast)
+	ClearViewProps.mark(mast, 10.0)
 	mast.add_to_group(HordeCover.HULL_GROUP)
 	add_child(mast)
 

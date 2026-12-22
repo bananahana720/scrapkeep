@@ -21,10 +21,12 @@ func _initialize() -> void:
 	body.add_child(a)
 	body.add_child(b)
 	if not T.plant_active("--plant"):
-		ClearViewProps.mark(body)
+		ClearViewProps.mark(body, 10.0)
 	var finish := a.get_active_material(0)
 	t.check("body and override share one cutaway", finish is ShaderMaterial and finish == b.material_override)
 	if finish is ShaderMaterial:
+		t.eq("ride clears the whole lens", finish.get_shader_parameter("clear_m"), 10.0)
+		t.eq("other props keep the sightline cut", ClearViewProps.material(paint).get_shader_parameter("clear_m"), 0.0)
 		t.check("paint survives", finish.get_shader_parameter("paint") == Color.SALMON
 			and finish.get_shader_parameter("triplanar") and finish.get_shader_parameter("vertex_paint"))
 	ClearViewProps.mark(a)
