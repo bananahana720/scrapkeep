@@ -154,16 +154,19 @@ func _station() -> void:
 # The forge stands just past the start: a ball that rushes by leaves the greeting up until it can be
 # read, a ball that slows down gets the forge's panel at once.
 func _greeting() -> void:
+	var ws = game.workshop()
 	for speed in [21.0, 0.0]:
+		# Unarmed, the workshop lays out no upgrade choice: that would pause the game before the greeting.
+		ws.armed = false
+		ws.close_all()
 		game.flow.show_title()
 		await process_frame
 		game.flow.press_start()
 		game.flow.choose_class(0)
 		await process_frame
-		game.flow.enter_stage(1, Vector3.ZERO, false)
 		game.world.activities.finish_build()
-		var ws = game.workshop()
-		ws.armed = true
+		# The cold open's words come before the greeting, and this test is not about them.
+		game.presentation.flourish.stop_all()
 		var bubble = ws.bubble
 		var panel = ws.station_prompt
 		var waited := 0.0
@@ -173,6 +176,7 @@ func _greeting() -> void:
 			await process_frame
 			waited += root.get_process_delta_time()
 		var up: bool = bubble.greeting()
+		ws.armed = true
 		var hold: float = MossBubble.HOLD_BASE + MossBubble.HOLD_PER_WORD * String(bubble.text).split(" ", false).size()
 		var offered := false
 		var read_for := 0.0
@@ -182,7 +186,7 @@ func _greeting() -> void:
 			offered = offered or game.build.economy.preview == "Salvage"
 			read_for += root.get_process_delta_time()
 		if speed > 0.0:
-			_check(up and offered and read_for > hold - 0.5, "a forge rushed past leaves the greeting up: up %s, forge in reach %s, read %.2f of %.2f s" % [up, offered, read_for, hold])
+			_check(up and offered and read_for > hold - 0.5, "a forge rushed past leaves the greeting up: up %s, forge in reach %s, read %.2f of %.2f s, paused %s" % [up, offered, read_for, hold, paused])
 		else:
 			_check(up and offered and panel.visible and not bubble.greeting() and read_for < 0.5, "a forge slowed down at takes the screen at once: up %s, forge in reach %s, panel %s after %.2f s" % [up, offered, panel.visible, read_for])
 
