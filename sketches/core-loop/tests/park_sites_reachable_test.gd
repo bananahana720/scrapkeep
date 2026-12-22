@@ -32,7 +32,6 @@ const REACH_RADIUS_M := 28.0
 const STEP := 2.0
 const CELLS := 800
 const HALF := 800.0
-const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
 const SAIL_SINK := 0.135
 const AIR_JUMP_M := 4.0
@@ -65,7 +64,8 @@ func _initialize() -> void:
 func _run() -> void:
 	for map_id in PARKS:
 		var issues := _audit_park(map_id)
-		if ParkMap.new("res://src/world/park/%s.json" % map_id).sky_below() > -INF:
+		# Only a park with sails has glides. Over the Crown's net the throwers carry the ball.
+		if bool(ParkMap.new("res://src/world/park/%s.json" % map_id).air().get("sail", false)):
 			_glides(map_id)
 		t.check("%s: every cache/relay/ward/crate/relic/secret stands on reachable ground" % map_id,
 			issues.is_empty(), "\n".join(issues))
