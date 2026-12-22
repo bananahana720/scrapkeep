@@ -3,7 +3,8 @@ extends RefCounted
 ## A row gives `at`, `heading_deg`, `pitch_deg`, `half`, `wall`, `bank_deg` and `legs`; each leg is
 ## [length_m, turn_deg, end_pitch_deg, end_half_m, end_wall_m, end_bank_deg]. Turn, pitch, width, wall
 ## and bank change evenly over a leg, so a path never has a kink. Heading 0 runs toward +z and 90 toward
-## +x. A positive bank turns the section about the path, raising its right-hand side.
+## +x. A positive bank turns the section about the path, raising its right-hand side. `walls: "right"`
+## leaves the left side flat, for a curved wall along one side of a deck.
 
 const STEP_M := 1.0
 const ARC := 6
@@ -20,6 +21,7 @@ class Frame:
 	var half := 5.0
 	var wall := 0.0
 	var run := 0.0
+	var one_sided := false
 
 
 static func frames(row: Dictionary) -> Array[Frame]:
@@ -53,6 +55,9 @@ static func frames(row: Dictionary) -> Array[Frame]:
 		half = end_half
 		wall = end_wall
 		bank = end_bank
+	if str(row.get("walls", "")) == "right":
+		for f in out:
+			f.one_sided = true
 	return out
 
 
@@ -71,19 +76,25 @@ static func surface(path: Array[Frame]) -> Array:
 ## Across the channel, left lip to right lip: a straight 60 degree lip `wall` metres long on a rounded
 ## foot of radius `wall`, either side of a flat floor.
 static func section(f: Frame) -> PackedVector3Array:
-	var r := minf(f.wall, f.half / (sin(BANK) + cos(BANK)))
-	var flat := f.half - r * (sin(BANK) + cos(BANK))
-	var side_points: Array[Vector2] = []
-	for k in ARC + 1:
-		var bend := BANK * k / ARC
-		side_points.append(Vector2(flat + r * sin(bend), r * (1.0 - cos(bend))))
-	side_points.append(side_points[ARC] + Vector2(cos(BANK), sin(BANK)) * r)
+	var left := _side(f, 0.0 if f.one_sided else f.wall)
 	var out := PackedVector3Array()
-	for i in range(side_points.size() - 1, -1, -1):
-		out.append(f.at - f.right * side_points[i].x + f.up * side_points[i].y)
-	for point in side_points:
+	for i in range(left.size() - 1, -1, -1):
+		out.append(f.at - f.right * left[i].x + f.up * left[i].y)
+	for point in _side(f, f.wall):
 		out.append(f.at + f.right * point.x + f.up * point.y)
 	return out
+
+
+## One side from the foot of its wall to its lip, as (across, up).
+static func _side(f: Frame, wall: float) -> Array[Vector2]:
+	var r := minf(wall, f.half / (sin(BANK) + cos(BANK)))
+	var flat := f.half - r * (sin(BANK) + cos(BANK))
+	var points: Array[Vector2] = []
+	for k in ARC + 1:
+		var bend := BANK * k / ARC
+		points.append(Vector2(flat + r * sin(bend), r * (1.0 - cos(bend))))
+	points.append(points[ARC] + Vector2(cos(BANK), sin(BANK)) * r)
+	return points
 
 
 static func depth(f: Frame) -> float:
@@ -113,15 +124,17 @@ static func holds(path: Array[Frame], p: Vector3) -> bool:
 			continue
 		if absf(rel.dot(f.forward)) > STEP_M:
 			continue
-		var across := absf(rel.dot(f.right))
+		var across := rel.dot(f.right)
 		var height := rel.dot(f.up)
-		if across < f.half - 0.05 and height > rise(f, across) + 0.15 and height < tall + 1.0:
+		if absf(across) < f.half - 0.05 and height > rise(f, across) + 0.15 and height < tall + 1.0:
 			return true
 	return false
 
 
-## How high the surface stands `across` metres from the middle of the channel.
+## How high the surface stands `across` metres right of the middle of the channel (left is negative).
 static func rise(f: Frame, across: float) -> float:
+	if f.one_sided and across < 0.0:
+		return 0.0
 	var r := minf(f.wall, f.half / (sin(BANK) + cos(BANK)))
 	var flat := f.half - r * (sin(BANK) + cos(BANK))
 	var out := absf(across) - flat
