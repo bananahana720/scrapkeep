@@ -109,7 +109,7 @@ func _read() -> void:
 		and blocked.finish == Impact.FINISH.kinetic and blocked.beat.hold == 0.0)
 	_t.check("the heavy contact covers more of the seam for longer than a stagger",
 		weak.beat.hold > 0.0 and weak.beat.hold < Impact.CONTACT.heavy.hold
-		and weak.beat.diameter < Impact.CONTACT.heavy.diameter)
+		and weak.beat.width < Impact.CONTACT.heavy.width and weak.beat.band < Impact.CONTACT.heavy.band)
 	target.free()
 
 
