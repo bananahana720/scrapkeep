@@ -1057,6 +1057,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var base: Vector3 = t["base"]
 		if Vector2(ball.x - base.x, ball.z - base.z).length() > t["spec"]["radius"] or ball.y < base.y or ball.y > base.y + t["spec"]["height"]:
 			continue
+		kit.lifted_by_air()
 		var lift := clampf((THERMAL_RISE - velocity.y) / maxf(delta, 0.0001), 0.0, THERMAL_LIFT)
 		facts.append({"kind": "accel", "accel": Vector3.UP * lift})
 		if _thermal_quiet <= 0.0:
