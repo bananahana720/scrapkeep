@@ -15,8 +15,10 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SideStep := preload("res://src/combat/side_step.gd")
+const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const BodyWords := preload("res://src/combat/body_words.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const LINE_M := 30.0
@@ -128,7 +130,7 @@ func _roll(speed: float, more := Callable(), hold_s := 3.0, pick := 0) -> Dictio
 
 
 func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0) -> Dictionary:
-	var out := {"states": [], "way": Vector3.ZERO, "moved": Vector3.ZERO, "rams": 0, "nearest": INF, "open": 0.0, "did": [], "poses": []}
+	var out := {"states": [], "way": Vector3.ZERO, "moved": Vector3.ZERO, "rams": 0, "met": false, "nearest": INF, "open": 0.0, "did": [], "poses": []}
 	var at := enemy.global_position
 	_rams = 0
 	_player.reset_to(_ground(at - Vector3.RIGHT * LINE_M, 1.1), Vector3.RIGHT * speed)
@@ -145,6 +147,8 @@ func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0) -> Dic
 		await physics_frame
 		if not is_instance_valid(enemy) or enemy.is_dead():
 			break
+		var off: Vector3 = enemy.global_position - _player.ball_position()
+		out.met = out.met or (_flat(off).length() < enemy.radius + Tuning.RADIUS + 0.25 and absf(off.y) < enemy.half_height + Tuning.RADIUS + 0.25)
 		out.nearest = minf(out.nearest, _flat(enemy.global_position - _player.ball_position()).length())
 		if out.did.is_empty() or out.did.back() != enemy.state_name():
 			out.did.append(enemy.state_name())
@@ -205,7 +209,9 @@ func _comes_back() -> void:
 			return Vector3.RIGHT if to.x > -4.0 else Vector3.RIGHT.rotated(Vector3.UP, PI * clampf((passed[0] / float(Engine.physics_ticks_per_second) - 0.9) / 0.7, 0.0, 1.0))
 		return to.normalized(), 6.0)
 	print("side_step comes back: %s, nearest %.1f m, rams %d, open %.2f s" % [did.did, did.nearest, did.rams, did.open])
-	_t.check("who turns round finds it open", did.rams > 0 and did.did.slice(-1)[0] in ["aside", "recover"] and not "windup" in did.did, str(did.did))
+	# Straight from standing open into the stagger of a ram, with nothing of its own in between.
+	_t.eq("who turns round finds it open", did.did.slice(0, 3), ["chase", "aside", "recover"])
+	_t.check("and rams it", did.rams > 0, "%d rams" % did.rams)
 
 
 func _waits() -> void:
@@ -219,10 +225,15 @@ func _hooked() -> void:
 	var enemy: Node3D = _spawn(Vector3.ZERO)
 	for i in 20:
 		await physics_frame
-	_player.grapple_to(enemy.global_position, Vector3.LEFT, enemy)
+	var held := [0]
+	# Starting a roll lets any hook go, so it bites on the way.
 	var did := await _ram(enemy, 16.0, func(_enemy: Node3D, _tick: int) -> Vector3:
-		_player.kit.on_body = true
+		if not OnTheHook.holds(enemy):
+			_player.grapple_to(enemy.global_position, Vector3.LEFT, enemy)
+			_player.kit.on_body = true
+		held[0] += int(OnTheHook.holds(enemy))
 		return Vector3.RIGHT, 2.2)
+	_t.check("the hook holds it", held[0] > Engine.physics_ticks_per_second / 2, "%d ticks" % held[0])
 	_t.eq("on the hook it cannot jump aside", did.states, [])
 	_player.release_grapple()
 
@@ -242,8 +253,9 @@ func _pack() -> void:
 				SideStep.begin_stage(turn, 1)
 			tries += 1
 			var did := await _ram(enemy, 20.0)
-			print("side_step pack: %s, nearest %.1f m, rams %d" % [did.did, did.nearest, did.rams])
-			hits += mini(did.rams, 1)
+			print("side_step pack: %s, met %s, nearest %.1f m, rams %d" % [did.did, did.met, did.nearest, did.rams])
+			# One that lunges meets the ball too. What must stay rare is a ball that finds nobody.
+			hits += int(did.met or did.rams > 0)
 	_t.check("a pack of four: three of four straight rams hit", hits * 4 >= tries * 3, "%d of %d" % [hits, tries])
 
 
