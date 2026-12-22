@@ -221,7 +221,7 @@ func _check_field_grid() -> void:
 
 func _run() -> void:
 	_check_field_grid()
-	_check_post_batches("res://src/world/park/park_dam.json", "hoodoo_13")
+	_check_post_batches("res://src/world/park/park_flume.json", "hollow_trestles")
 	_check_post_batches("res://src/world/park/park_islands.json", "sky_flank_field_1")
 	_check_post_batches("res://src/world/park/park_crown.json", "slickrock_field_1")
 	_check_post_batches("res://src/world/park/park_pit.json", "saguaro_stand")

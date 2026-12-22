@@ -28,6 +28,9 @@ const T := preload("res://tests/support/t.gd")
 
 # The walls' feet and crests (the face rises 0.3 x 32 m from the foot), from the rows in park_dam.json.
 const FOOT := {"east": 255.0, "west": -230.0, "north": -480.0, "south": 765.0}
+# North of z 150 the west wall stands nearer (canyon_wall_west), with two blind cuts let into it (slot_cut_north and
+# slot_cut_south): each span is [from z, to z, foot x], and FOOT.west holds south of them all.
+const WEST_SPANS := [[-214.0, -178.0, -107.0], [-38.0, -2.0, -107.0], [-510.0, 150.0, -50.0]]
 const RISE_M := 9.6
 const RISE_MIN_M := 25.0
 # How far past a foot a held ball's centre may reach: it rests in the crease within its radius (0.03 to 0.52 m in the
@@ -83,6 +86,9 @@ func _run() -> void:
 		for s in range(-740, 741, 20):
 			var foot := _point([side], s, 0.0)
 			var crest := _point([side], s, -RISE_M)
+			if side == "west":
+				foot.x = _west_foot(s)
+				crest.x = foot.x - RISE_M
 			var rise: float = terrain.height(crest.x, crest.y) - terrain.height(foot.x, foot.y)
 			if rise < low:
 				low = rise
@@ -239,6 +245,13 @@ func _corner(sides: Array) -> void:
 		t.check("%s: a ball launched at the %s wall is never snapped back" % [name, side], launch["snaps"] == 0, "%d snaps" % launch["snaps"])
 		t.check("%s: a ball launched at the %s wall ends on the basin floor" % [name, side], end.y - floor_y < Tuning.RADIUS + FLOOR_SLACK_M,
 				"%.1f m over the ground" % (end.y - floor_y))
+
+
+func _west_foot(z: float) -> float:
+	for span: Array in WEST_SPANS:
+		if z >= span[0] and z <= span[1]:
+			return span[2]
+	return FOOT["west"]
 
 
 # A point `inset` metres inside the feet of `sides` (negative: past the foot, toward the edge), `s` along the first side.

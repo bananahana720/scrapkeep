@@ -561,12 +561,12 @@
       "res://assets/models/park/props/pit/bursage_a_lod2.glb"
      ],
      "tris": [
-      908,
-      448,
-      164
+      2480,
+      1226,
+      354
      ],
-     "radius": 1.248,
-     "height": 1.054
+     "radius": 1.226,
+     "height": 0.861
     },
     "b": {
      "lod": [
@@ -575,12 +575,12 @@
       "res://assets/models/park/props/pit/bursage_b_lod2.glb"
      ],
      "tris": [
-      816,
-      403,
-      183
+      1888,
+      938,
+      267
      ],
-     "radius": 1.099,
-     "height": 1.377
+     "radius": 1.102,
+     "height": 1.323
     },
     "c": {
      "lod": [
@@ -589,12 +589,12 @@
       "res://assets/models/park/props/pit/bursage_c_lod2.glb"
      ],
      "tris": [
-      1356,
-      674,
-      195
+      2920,
+      1448,
+      419
      ],
-     "radius": 1.308,
-     "height": 0.843
+     "radius": 1.335,
+     "height": 0.695
     }
    }
   },
@@ -612,12 +612,12 @@
       "res://assets/models/park/props/pit/cholla_a_lod2.glb"
      ],
      "tris": [
-      680,
-      340,
-      102
+      784,
+      392,
+      118
      ],
-     "radius": 0.762,
-     "height": 2.12
+     "radius": 0.754,
+     "height": 1.915
     },
     "b": {
      "lod": [
@@ -626,12 +626,12 @@
       "res://assets/models/park/props/pit/cholla_b_lod2.glb"
      ],
      "tris": [
-      1368,
-      684,
-      204
+      1452,
+      726,
+      214
      ],
-     "radius": 0.955,
-     "height": 1.682
+     "radius": 0.966,
+     "height": 1.477
     },
     "c": {
      "lod": [
@@ -640,12 +640,12 @@
       "res://assets/models/park/props/pit/cholla_c_lod2.glb"
      ],
      "tris": [
-      1516,
-      758,
-      226
+      1500,
+      750,
+      223
      ],
      "radius": 0.971,
-     "height": 1.164
+     "height": 1.026
     }
    }
   },
@@ -705,7 +705,7 @@
       2066
      ],
      "radius": 3.206,
-     "height": 3.182
+     "height": 3.186
     },
     "b": {
      "lod": [

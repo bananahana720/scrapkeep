@@ -694,12 +694,12 @@
       "res://assets/models/park/props/crown/rabbitbrush_a_lod2.glb"
      ],
      "tris": [
-      2736,
-      1368,
-      398
+      2728,
+      1364,
+      394
      ],
-     "radius": 0.906,
-     "height": 1.741
+     "radius": 0.749,
+     "height": 1.223
     },
     "b": {
      "lod": [
@@ -708,12 +708,12 @@
       "res://assets/models/park/props/crown/rabbitbrush_b_lod2.glb"
      ],
      "tris": [
-      1812,
-      906,
-      263
+      2192,
+      1096,
+      316
      ],
-     "radius": 0.862,
-     "height": 0.977
+     "radius": 0.736,
+     "height": 0.691
     },
     "c": {
      "lod": [
@@ -722,12 +722,12 @@
       "res://assets/models/park/props/crown/rabbitbrush_c_lod2.glb"
      ],
      "tris": [
-      2944,
-      1472,
-      433
+      2636,
+      1318,
+      375
      ],
-     "radius": 0.951,
-     "height": 1.648
+     "radius": 0.952,
+     "height": 1.177
     }
    }
   },

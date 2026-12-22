@@ -812,6 +812,7 @@ class Kit:
         bpy.ops.object.select_all(action="DESELECT")
         root.select_set(True)
         obj.select_set(True)
+        common.ensure_outward_closed_normals(obj, str(path))
         bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", use_selection=True,
                                   export_apply=False, export_yup=True, export_materials="EXPORT",
                                   export_vertex_color="ACTIVE", export_extras=False,

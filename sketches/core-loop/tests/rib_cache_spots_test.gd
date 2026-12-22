@@ -6,7 +6,7 @@ const T := preload("res://tests/support/t.gd")
 
 # Rib cache spots on the Spillway parks (director.rib_spots on the shipped graphs), 40 draws each:
 # (a) every draw holds RIB_CACHES distinct spots;
-# (b) each spot is a dead end a player hunting the park rolls into: at most RIB_DETOUR_MAX_M over
+# (b) each spot is a dead end a player hunting the park rolls into: at most RIB_DETOUR_MAX_M (or the park's rib_detour_m) over
 #     the drop-in to landmark path and RIB_LANDMARK_CLEAR_M or more short of the landmark;
 # (c) no spot stands on a line or a grind line's deck, and on the flume none lands within NOTCH_CLEAR_M of
 #     the drum lip notch (#481);
@@ -37,10 +37,11 @@ func _initialize() -> void:
 
 func _park(map_id: String, spawn: Vector2) -> void:
 	var graph = Activities.shared_graph("res://assets/park/%s/graph.bin" % map_id)
-	var grind: Dictionary = Director.grind_rows(JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id)))
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
+	var grind: Dictionary = Director.grind_rows(park)
 	var direct: float = graph.d_landmark(spawn)
 	var min_doors: int = Director.rib_min_doors(map_id)
-	var detour_max: float = Director.rib_detour_max(map_id)
+	var detour_max: float = Director.rib_detour_max(park)
 	var sized := true
 	var fair := true
 	var worst := 0.0

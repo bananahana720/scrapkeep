@@ -897,8 +897,6 @@ static func tagged_off_spine(park: Dictionary) -> Array:
 const RIB_DETOUR_MAX_M := 300.0
 const RIB_LANDMARK_CLEAR_M := 120.0
 const RIB_MIN_DOORS := {"park_flume": 3}
-# The dam's start stands at the head of a direct canal, so its far ledge costs a little more than the shared detour.
-const RIB_DETOUR_M := {"park_dam": 330.0}
 
 
 func rib_cache_spots(count: int, seed: int) -> Array[Vector3]:
@@ -911,15 +909,15 @@ func rib_cache_spots(count: int, seed: int) -> Array[Vector3]:
 		park = _park_map.park
 		spawn = Vector2(float(park.spawn.at[0]), float(park.spawn.at[1]))
 	return rib_spots(graph, spawn, count, seed, grind_rows(park), rib_min_doors(String(park.get("map", ""))),
-			rib_detour_max(String(park.get("map", ""))))
+			rib_detour_max(park))
 
 
 static func rib_min_doors(map_id: String) -> int:
 	return int(RIB_MIN_DOORS.get(map_id, ParkGraph.ANCHOR_MIN_DOOR_NODES))
 
 
-static func rib_detour_max(map_id: String) -> float:
-	return float(RIB_DETOUR_M.get(map_id, RIB_DETOUR_MAX_M))
+static func rib_detour_max(park: Dictionary) -> float:
+	return float(park.get("rib_detour_m", RIB_DETOUR_MAX_M))
 
 
 static func grind_rows(park: Dictionary) -> Dictionary:

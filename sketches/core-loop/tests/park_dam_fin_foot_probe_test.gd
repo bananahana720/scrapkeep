@@ -14,20 +14,24 @@ extends SceneTree
 #            really is at the wall.
 #   goal     straight at the sheet foot (the bot's goal, (5, 566)), 12 degrees off square: a player holding toward the
 #            dam slides west along the foot toward the Eye's mouth.
-#   east     the goal turned 1.5 rad toward +x, the bot's held east side: rolls along the foot.
+#   east     the goal turned 1.5 rad toward +x, the bot's held east side: rolls along the foot into the corner where the
+#            canal's west bank meets the fin.
+#   corner   from where east stopped, back along the foot toward the Eye's mouth: the corner holds no wedge.
 #   west     the goal turned 1.5 rad toward -x, toward the Eye's mouth.
 #   back     straight away from the face.
-# Gate: every shot but square leaves the foot by at least LEAVE_M (planar), and square touches the face (its centre
-# reaches FACE_Z less one radius and CONTACT_SLACK_M) without passing it (z under FACE_Z).
+# Gate: every shot but square and east leaves its start by at least LEAVE_M (planar), square touches the face (its centre
+# reaches FACE_Z less one radius and CONTACT_SLACK_M) without passing it (z under FACE_Z), and east reaches the corner
+# (its centre within a radius and a half of BANK_X).
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-const REST := Vector3(98.0, 103.2, 136.6)
+const REST := Vector3(40.0, 103.2, 136.6)
 const GOAL := Vector3(5.0, 103.0, 566.0)
 const FACE_Z := 138.0
+const BANK_X := 59.0
 const SHOT_S := 4.0
 const LEAVE_M := 20.0
 const CONTACT_SLACK_M := 0.1
@@ -64,22 +68,25 @@ func _run() -> void:
 		"back": -to_goal,
 	}
 	var out := {}
+	shots["corner"] = to_goal.rotated(Vector3.UP, -1.5)
 	for name: String in shots:
-		out[name] = await _shot(shots[name])
+		out[name] = await _shot(shots[name], out["east"]["end"] if name == "corner" else REST)
 		print("  %s: end=%s moved=%.1f m max_z=%.2f" % [name, out[name]["end"], out[name]["moved"], out[name]["max_z"]])
 	t.check("square: the ball meets the fin face", out["square"]["max_z"] >= FACE_Z - Tuning.RADIUS - CONTACT_SLACK_M,
 			"max z %.2f" % out["square"]["max_z"])
 	t.check("square: the ball stays south of the face", out["square"]["max_z"] < FACE_Z, "max z %.2f" % out["square"]["max_z"])
 	t.check("square: the face holds it (control)", out["square"]["moved"] < LEAVE_M, "moved %.1f m" % out["square"]["moved"])
-	for name in ["goal", "east", "west", "back"]:
+	t.check("east: the ball reaches the corner the bank makes with the fin", absf(out["east"]["end"].x - BANK_X) < 1.5 * Tuning.RADIUS,
+			"end %s" % out["east"]["end"])
+	for name in ["goal", "west", "back", "corner"]:
 		t.check("%s: rolls out of the foot" % name, out[name]["moved"] >= LEAVE_M, "moved %.1f m in %.0f s" % [out[name]["moved"], SHOT_S])
 	game.free()
 	quit(t.verdict())
 
 
-func _shot(want: Vector3) -> Dictionary:
+func _shot(want: Vector3, from: Vector3) -> Dictionary:
 	var player = game.player
-	player.reset_to(REST)
+	player.reset_to(from)
 	source.hold = {}
 	await physics_frame
 	var max_z := -INF
@@ -92,4 +99,4 @@ func _shot(want: Vector3) -> Dictionary:
 		max_z = maxf(max_z, player.ball_position().z)
 	source.hold = {}
 	var end: Vector3 = player.ball_position()
-	return {"end": end, "moved": Vector2(end.x - REST.x, end.z - REST.z).length(), "max_z": max_z}
+	return {"end": end, "moved": Vector2(end.x - from.x, end.z - from.z).length(), "max_z": max_z}

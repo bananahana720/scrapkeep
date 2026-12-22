@@ -1179,7 +1179,7 @@ def style_intake(d, chute=False):
     d.pass_flat(lambda i: mixc(concrete_color(d, i, (8.0, 6.0), sat=0.08), C("concrete_lt"), 0.25))
     joint_grid(d, d.base, 8.0, 0, C("joint"), 0.16, OFF_PAINT)
     if chute:
-        for k in range(6):
+        for k in range(int((d.len - 16.0) // 13.0) + 1):
             d.chevron(d.base, cx, -hl + 12.0 + k * 13.0, 1, 5.0, 0.9, C("amber"), OFF_MARK)
     else:
         survey_chevrons(d, d.base, hl - 1.0, lx=cx, width=0.8, size=5.0, gap=4.0)

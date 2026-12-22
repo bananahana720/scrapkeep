@@ -816,7 +816,7 @@
       "L35": 6
     },
     "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_a_lod2.glb": {
-      "L35": 39
+      "L35": 37
     },
     "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_a_lod2_tripo.glb": {
       "L34": 1,
@@ -830,7 +830,7 @@
       "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_b_lod2.glb": {
-      "L35": 21
+      "L35": 22
     },
     "sketches/core-loop/assets/models/park/props/dam/hardhat_rack_a.glb": {
       "L35": 8
@@ -918,14 +918,8 @@
     "sketches/core-loop/assets/models/park/props/dam/laundry_line_c_lod2.glb": {
       "L35": 10
     },
-    "sketches/core-loop/assets/models/park/props/dam/lunch_pail_c.glb": {
-      "L35": 2
-    },
-    "sketches/core-loop/assets/models/park/props/dam/lunch_pail_c_lod1.glb": {
-      "L35": 2
-    },
-    "sketches/core-loop/assets/models/park/props/dam/lunch_pail_c_lod2.glb": {
-      "L35": 3
+    "sketches/core-loop/assets/models/park/props/dam/lunch_pail_b_lod2.glb": {
+      "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_a.glb": {
       "L35": 1
@@ -1117,28 +1111,19 @@
       "L35": 4
     },
     "sketches/core-loop/assets/models/park/props/flume/bunk_cots_a_lod1.glb": {
-      "L35": 5
+      "L35": 4
     },
     "sketches/core-loop/assets/models/park/props/flume/bunk_cots_a_lod2.glb": {
-      "L35": 6
+      "L35": 4
     },
     "sketches/core-loop/assets/models/park/props/flume/bunk_cots_b.glb": {
-      "L35": 6
+      "L35": 4
     },
     "sketches/core-loop/assets/models/park/props/flume/bunk_cots_b_lod1.glb": {
-      "L35": 8
+      "L35": 4
     },
     "sketches/core-loop/assets/models/park/props/flume/bunk_cots_b_lod2.glb": {
-      "L35": 7
-    },
-    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_c.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_c_lod1.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_c_lod2.glb": {
-      "L35": 2
+      "L35": 4
     },
     "sketches/core-loop/assets/models/park/props/flume/chalk_turn_a.glb": {
       "L35": 2
@@ -1563,7 +1548,7 @@
       "L35": 6
     },
     "sketches/core-loop/assets/models/park/props/islands/lookout_hut_c_lod2.glb": {
-      "L35": 14
+      "L35": 15
     },
     "sketches/core-loop/assets/models/park/props/islands/net_bundle_a.glb": {
       "L35": 3
@@ -1595,24 +1580,6 @@
     "sketches/core-loop/assets/models/park/props/islands/ore_trolley_c_lod2.glb": {
       "L35": 5
     },
-    "sketches/core-loop/assets/models/park/props/islands/patch_bolt_b.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/islands/patch_bolt_b_lod1.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/islands/patch_bolt_b_lod2.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/islands/patch_bolt_c.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/islands/patch_bolt_c_lod1.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/islands/patch_bolt_c_lod2.glb": {
-      "L35": 2
-    },
     "sketches/core-loop/assets/models/park/props/islands/stair_stones_b.glb": {
       "L35": 3
     },
@@ -1638,16 +1605,10 @@
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/islands/stone_scatter_b_lod2.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/islands/stone_scatter_c.glb": {
-      "L35": 3
+      "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/islands/stone_scatter_c_lod1.glb": {
-      "L35": 3
-    },
-    "sketches/core-loop/assets/models/park/props/islands/stone_scatter_c_lod2.glb": {
-      "L35": 3
+      "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/islands/tram_car_parked_a.glb": {
       "L35": 7
@@ -1973,14 +1934,8 @@
     "sketches/core-loop/assets/models/park/props/sinkhole/cave_fern_c_lod2.glb": {
       "L35": 1
     },
-    "sketches/core-loop/assets/models/park/props/sinkhole/coat_hooks_a.glb": {
+    "sketches/core-loop/assets/models/park/props/sinkhole/column_stubs_c_lod2.glb": {
       "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/coat_hooks_a_lod1.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/coat_hooks_a_lod2.glb": {
-      "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/sinkhole/echo_horn_a.glb": {
       "L35": 1
@@ -2073,24 +2028,6 @@
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/sinkhole/pump_engine_b_lod2.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/rain_gauge_a.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/rain_gauge_a_lod1.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/rain_gauge_a_lod2.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/rain_gauge_b.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/rain_gauge_b_lod1.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/rain_gauge_b_lod2.glb": {
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/sinkhole/tally_post_a.glb": {
@@ -2359,9 +2296,6 @@
     },
     "sketches/core-loop/assets/models/world_one/enemy_catch_trap.glb": {
       "L34": 7
-    },
-    "sketches/core-loop/assets/models/world_one/enemy_chaser.glb": {
-      "L33": 1
     },
     "sketches/core-loop/assets/models/world_one/enemy_deflector.glb": {
       "L34": 7

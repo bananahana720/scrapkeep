@@ -8,23 +8,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "lookout_hut variant a LOD0 (10584 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; polished and baked."
+    "notes": "lookout_hut variant a LOD0 (10596 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -3.123,
      0,
-     -2.7539
+     -2.7528
     ],
     "max": [
      3.123,
-     4.8146,
-     2.7539
+     4.8466,
+     2.7528
     ],
     "size": [
      6.246,
-     4.8146,
-     5.5078
+     4.8466,
+     5.5056
     ]
    }
   },
@@ -36,23 +36,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "lookout_hut variant a LOD1 (5292 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lookout_hut variant a LOD1 (5298 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -3.1277,
      0,
-     -2.7531
+     -2.7519
     ],
     "max": [
      3.1272,
-     4.8146,
-     2.7529
+     4.8466,
+     2.7518
     ],
     "size": [
      6.2549,
-     4.8146,
-     5.506
+     4.8466,
+     5.5037
     ]
    }
   },
@@ -70,17 +70,17 @@
     "min": [
      -3.117,
      0,
-     -2.75
+     -2.7531
     ],
     "max": [
-     3.1232,
-     4.7934,
-     2.7379
+     3.1262,
+     4.8213,
+     2.7384
     ],
     "size": [
-     6.2402,
-     4.7934,
-     5.4879
+     6.2432,
+     4.8213,
+     5.4915
     ]
    }
   },
@@ -92,23 +92,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "lookout_hut variant b LOD0 (10940 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; polished and baked."
+    "notes": "lookout_hut variant b LOD0 (10936 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -2.8738,
      0,
-     -2.9978
+     -2.9997
     ],
     "max": [
      2.8738,
-     4.8049,
-     2.9978
+     4.8361,
+     2.9997
     ],
     "size": [
      5.7476,
-     4.8049,
-     5.9956
+     4.8361,
+     5.9994
     ]
    }
   },
@@ -120,23 +120,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "lookout_hut variant b LOD1 (5470 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lookout_hut variant b LOD1 (5468 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -2.8747,
      0,
-     -2.9963
+     -2.9981
     ],
     "max": [
      2.8738,
-     4.8049,
-     2.9978
+     4.8361,
+     2.9997
     ],
     "size": [
      5.7485,
-     4.8049,
-     5.9941
+     4.8361,
+     5.9978
     ]
    }
   },
@@ -154,17 +154,17 @@
     "min": [
      -2.8657,
      0,
-     -3.0011
+     -2.9929
     ],
     "max": [
      2.8909,
-     4.7892,
-     2.9996
+     4.8213,
+     3.0015
     ],
     "size": [
      5.7566,
-     4.7892,
-     6.0007
+     4.8213,
+     5.9944
     ]
    }
   },
@@ -208,17 +208,17 @@
    },
    "bounds": {
     "min": [
-     -2.1167,
+     -2.1166,
      0,
      -2.8502
     ],
     "max": [
-     2.1136,
+     2.1143,
      3.6343,
      2.8502
     ],
     "size": [
-     4.2303,
+     4.2309,
      3.6343,
      5.7004
     ]
@@ -241,12 +241,12 @@
      -2.8572
     ],
     "max": [
-     2.1069,
+     2.1094,
      3.6371,
      2.853
     ],
     "size": [
-     4.2237,
+     4.2262,
      3.6371,
      5.7102
     ]
@@ -3200,23 +3200,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant a LOD0 (2248 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; polished and baked."
+    "notes": "patch_bolt variant a LOD0 (928 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.8182,
+     -0.802,
      0,
-     -0.8034
+     -0.7181
     ],
     "max": [
-     0.8182,
-     0.6368,
-     0.8034
+     0.802,
+     0.5436,
+     0.7181
     ],
     "size": [
-     1.6364,
-     0.6368,
-     1.6068
+     1.604,
+     0.5436,
+     1.4362
     ]
    }
   },
@@ -3228,23 +3228,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant a LOD1 (1124 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "patch_bolt variant a LOD1 (464 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.8182,
+     -0.802,
      0,
-     -0.8034
+     -0.7238
     ],
     "max": [
-     0.8185,
-     0.6368,
-     0.8034
+     0.8019,
+     0.5441,
+     0.7181
     ],
     "size": [
-     1.6367,
-     0.6368,
-     1.6068
+     1.6039,
+     0.5441,
+     1.4419
     ]
    }
   },
@@ -3256,23 +3256,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant a LOD2 (336 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "patch_bolt variant a LOD2 (137 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.8182,
+     -0.7952,
      0,
-     -0.8034
+     -0.7235
     ],
     "max": [
-     0.818,
-     0.6369,
-     0.8034
+     0.7999,
+     0.5308,
+     0.71
     ],
     "size": [
-     1.6362,
-     0.6369,
-     1.6068
+     1.5951,
+     0.5308,
+     1.4335
     ]
    }
   },
@@ -3284,23 +3284,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant b LOD0 (2920 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; polished and baked."
+    "notes": "patch_bolt variant b LOD0 (1592 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.7312,
+     -0.7945,
      0,
-     -0.6358
+     -0.7152
     ],
     "max": [
-     0.7312,
-     0.5851,
-     0.6358
+     0.7945,
+     0.5618,
+     0.7152
     ],
     "size": [
-     1.4624,
-     0.5851,
-     1.2716
+     1.589,
+     0.5618,
+     1.4304
     ]
    }
   },
@@ -3312,23 +3312,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant b LOD1 (1460 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "patch_bolt variant b LOD1 (796 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7312,
+     -0.7945,
      0,
-     -0.6358
+     -0.7152
     ],
     "max": [
-     0.7314,
-     0.5851,
-     0.6358
+     0.7949,
+     0.5618,
+     0.7152
     ],
     "size": [
-     1.4626,
-     0.5851,
-     1.2716
+     1.5894,
+     0.5618,
+     1.4304
     ]
    }
   },
@@ -3340,23 +3340,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant b LOD2 (438 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "patch_bolt variant b LOD2 (238 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7321,
+     -0.7876,
      0,
-     -0.6371
+     -0.7065
     ],
     "max": [
-     0.7309,
-     0.5852,
-     0.6358
+     0.7959,
+     0.5484,
+     0.7106
     ],
     "size": [
-     1.463,
-     0.5852,
-     1.2729
+     1.5835,
+     0.5484,
+     1.4171
     ]
    }
   },
@@ -3368,23 +3368,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant c LOD0 (2852 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; polished and baked."
+    "notes": "patch_bolt variant c LOD0 (960 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.7872,
+     -0.7807,
      0,
-     -0.7417
+     -0.709
     ],
     "max": [
-     0.7872,
-     0.502,
-     0.7417
+     0.7807,
+     0.3952,
+     0.709
     ],
     "size": [
-     1.5744,
-     0.502,
-     1.4834
+     1.5614,
+     0.3952,
+     1.418
     ]
    }
   },
@@ -3396,23 +3396,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant c LOD1 (1426 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "patch_bolt variant c LOD1 (480 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7872,
+     -0.7788,
      0,
-     -0.7417
+     -0.7134
     ],
     "max": [
-     0.7875,
-     0.502,
-     0.7417
+     0.7784,
+     0.3952,
+     0.704
     ],
     "size": [
-     1.5747,
-     0.502,
-     1.4834
+     1.5572,
+     0.3952,
+     1.4174
     ]
    }
   },
@@ -3424,23 +3424,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant c LOD2 (428 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "patch_bolt variant c LOD2 (133 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7854,
+     -0.7788,
      0,
-     -0.7444
+     -0.714
     ],
     "max": [
-     0.787,
-     0.5012,
-     0.7417
+     0.7757,
+     0.4032,
+     0.7012
     ],
     "size": [
-     1.5724,
-     0.5012,
-     1.4861
+     1.5545,
+     0.4032,
+     1.4152
     ]
    }
   },
@@ -3452,23 +3452,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant a LOD0 (1080 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
+    "notes": "stone_scatter variant a LOD0 (528 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.8491,
+     -1.2344,
      0,
-     -0.7682
+     -0.64
     ],
     "max": [
-     0.8491,
-     0.6773,
-     0.7682
+     1.2344,
+     0.5572,
+     0.64
     ],
     "size": [
-     1.6982,
-     0.6773,
-     1.5364
+     2.4688,
+     0.5572,
+     1.28
     ]
    }
   },
@@ -3480,23 +3480,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant a LOD1 (540 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant a LOD1 (264 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.8478,
+     -1.2229,
      0,
-     -0.7679
+     -0.6379
     ],
     "max": [
-     0.8451,
-     0.6764,
-     0.7771
+     1.2372,
+     0.5427,
+     0.6445
     ],
     "size": [
-     1.6929,
-     0.6764,
-     1.545
+     2.4601,
+     0.5427,
+     1.2824
     ]
    }
   },
@@ -3508,23 +3508,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant a LOD2 (162 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant a LOD2 (98 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.8659,
+     -1.2166,
      0,
-     -0.7651
+     -0.6379
     ],
     "max": [
-     0.8557,
-     0.6829,
-     0.7753
+     1.2423,
+     0.4735,
+     0.6445
     ],
     "size": [
-     1.7216,
-     0.6829,
-     1.5404
+     2.4589,
+     0.4735,
+     1.2824
     ]
    }
   },
@@ -3536,23 +3536,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant b LOD0 (1464 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
+    "notes": "stone_scatter variant b LOD0 (652 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.3735,
+     -1.3499,
      0,
-     -0.9118
+     -1.259
     ],
     "max": [
-     1.3735,
-     0.3576,
-     0.9118
+     1.3499,
+     0.3715,
+     1.259
     ],
     "size": [
-     2.747,
-     0.3576,
-     1.8236
+     2.6998,
+     0.3715,
+     2.518
     ]
    }
   },
@@ -3564,23 +3564,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant b LOD1 (732 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant b LOD1 (326 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.3683,
+     -1.3556,
      0,
-     -0.9045
+     -1.2607
     ],
     "max": [
-     1.3656,
-     0.3561,
-     0.9161
+     1.3501,
+     0.3451,
+     1.2492
     ],
     "size": [
-     2.7339,
-     0.3561,
-     1.8206
+     2.7057,
+     0.3451,
+     2.5099
     ]
    }
   },
@@ -3592,23 +3592,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant b LOD2 (218 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant b LOD2 (152 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.3719,
+     -1.3489,
      0,
-     -0.93
+     -1.2607
     ],
     "max": [
-     1.3729,
-     0.3703,
-     0.916
+     1.3457,
+     0.3451,
+     1.2652
     ],
     "size": [
-     2.7448,
-     0.3703,
-     1.846
+     2.6946,
+     0.3451,
+     2.5259
     ]
    }
   },
@@ -3620,23 +3620,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant c LOD0 (1168 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
+    "notes": "stone_scatter variant c LOD0 (848 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.0244,
+     -1.2436,
      0,
-     -1.1692
+     -0.993
     ],
     "max": [
-     1.0244,
-     0.8507,
-     1.1692
+     1.2436,
+     0.7581,
+     0.993
     ],
     "size": [
-     2.0488,
-     0.8507,
-     2.3384
+     2.4872,
+     0.7581,
+     1.986
     ]
    }
   },
@@ -3648,23 +3648,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant c LOD1 (584 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant c LOD1 (424 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.0225,
+     -1.2436,
      0,
-     -1.1674
+     -0.9912
     ],
     "max": [
-     1.0225,
-     0.8501,
-     1.1692
+     1.2418,
+     0.7574,
+     0.993
     ],
     "size": [
-     2.045,
-     0.8501,
-     2.3366
+     2.4854,
+     0.7574,
+     1.9842
     ]
    }
   },
@@ -3676,23 +3676,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant c LOD2 (273 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant c LOD2 (119 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.0253,
+     -1.2451,
      0,
-     -1.1674
+     -0.9912
     ],
     "max": [
-     1.0225,
-     0.8471,
-     1.1708
+     1.2418,
+     0.7407,
+     0.9894
     ],
     "size": [
-     2.0478,
-     0.8471,
-     2.3382
+     2.4869,
+     0.7407,
+     1.9806
     ]
    }
   }
