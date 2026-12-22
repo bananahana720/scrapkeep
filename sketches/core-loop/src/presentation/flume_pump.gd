@@ -28,6 +28,9 @@ var _last := 0.0
 var _heat := 0.0
 var _yaw := 0.0
 var _jet := Node3D.new()
+var _arrows := Node3D.new()
+var _stamp := Node3D.new()
+var _piston := Node3D.new()
 var _wave := Node3D.new()
 var _flood := Node3D.new()
 var _lip := Node3D.new()
@@ -215,6 +218,31 @@ void fragment() {
 			edge.rotation.y = angle
 
 
+func _bank_arrows() -> void:
+	add_child(_arrows)
+	for i in 12:
+		var angle := i * TAU / 12.0
+		for side in [-1, 1]:
+			var here := Vector3(0, 0.21, 19.0 + side * 1.0).rotated(Vector3.UP, angle)
+			var bar := _block(_arrows, Vector3(3, 0.15, 0.65), here, _grip, false)
+			bar.rotation.y = angle - side * 0.75
+
+
+func _stamp_mark() -> void:
+	add_child(_stamp)
+	_stamp.add_child(_piston)
+	var rim := TorusMesh.new()
+	rim.outer_radius = Pressure.STAMP_RADIUS
+	rim.inner_radius = rim.outer_radius - 0.7
+	_part(_stamp, rim, Vector3.UP * 0.2, _hot, false)
+	for i in 8:
+		var angle := i * TAU / 8.0
+		var tooth := _block(_stamp, Vector3(0.8, 0.2, 2.4), Vector3(0, 0.22, 5.5).rotated(Vector3.UP, angle), _grip, false)
+		tooth.rotation.y = angle
+	_drum(_piston, Pressure.STAMP_RADIUS - 0.6, 2.5, 1.25, _water)
+	_drum(_piston, Pressure.STAMP_RADIUS - 0.6, 0.25, 2.5, _white)
+
+
 func build(w) -> void:
 	name = "FlumePump"
 	top_level = true
@@ -227,6 +255,8 @@ func build(w) -> void:
 	_tower()
 	_gate()
 	_boiling_water()
+	_bank_arrows()
+	_stamp_mark()
 	_drum(_eye, 2.85, 3.4, 0, _cold, false)
 	for y in [-1.25, 0, 1.25]:
 		_drum(_eye, 3.05, 0.22, y, _white, false)
@@ -279,6 +309,7 @@ func pose(w, driver) -> void:
 		steam.visible = _lift > 0.15
 	_handle.global_position = driver.grip_point()
 	_handle.visible = not w.staggered()
+	_ring.scale.z = 1.0 - 0.91 * smoothstep(0.0, 1.5, swing.answer_height())
 	_arm.position.y = _handle.position.y + 2.5
 	if camera != null:
 		var look := camera.global_position - _handle.global_position
@@ -309,9 +340,22 @@ func pose(w, driver) -> void:
 	_note = note
 	for i in _tracks.size():
 		_tracks[i].visible = i >= swing.phase - 1
-	_jet.visible = pressure.warning > 0.0 or pressure.spray > 0.0
+	_arrows.visible = swing.turn != 0.0 and not w.staggered()
+	if _arrows.visible:
+		_arrows.scale.x = swing.turn
+		_arrows.rotate_y(-swing.turn * dt * 0.8)
+	var marked: bool = pressure.warning > 0.0 or pressure.spray > 0.0
+	_stamp.visible = marked and pressure.stamp
+	if _stamp.visible:
+		_stamp.global_position = pressure.strike
+		_piston.scale.y = 1.0 if pressure.spray > 0.0 else 0.04
+		var radius: float = 1.0 - pressure.warning / Pressure.WARN
+		var extent := 1.0 if pressure.spray > 0.0 else maxf(0.02, radius)
+		_piston.scale.x = extent
+		_piston.scale.z = extent
+	_jet.visible = marked and not pressure.stamp
 	if _jet.visible:
-		_jet.global_position = pressure.jet
+		_jet.global_position = pressure.strike
 		_jet.rotation.y = atan2(pressure.heading.x, pressure.heading.z)
 		_jet.scale.y = 15.0 if pressure.spray > 0.0 else 1.0 + (1.0 - pressure.warning / Pressure.WARN) * 1.8
 	_lip.visible = pressure.surge != null
@@ -352,7 +396,9 @@ func _play(sound_id: String, at: Vector3, pitch := 1.0) -> void:
 
 func cue(event: String, driver) -> void:
 	match event:
-		"jet": _play("sluice_valve_warning", driver.pressure.jet)
+		"stamp": _play("sluice_valve_warning", driver.pressure.strike, 0.7)
+		"burst": _play("boiler_burst", driver.pressure.strike)
+		"jet": _play("sluice_valve_warning", driver.pressure.strike)
 		"vent":
 			_play("boiler_burst", _cap.global_position)
 			var pop := _cap.create_tween()
@@ -410,6 +456,8 @@ func break_span(phase: int, dropped: bool, root: Node3D) -> void:
 	_lip.hide()
 	_flood.hide()
 	_jet.hide()
+	_stamp.hide()
+	_arrows.hide()
 	for track in _tracks:
 		track.hide()
 	var blow := _lid.create_tween()

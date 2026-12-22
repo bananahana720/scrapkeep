@@ -137,16 +137,16 @@ func _entrance(hz: int) -> void:
 				if i == hz and track > 0.0:
 					p.change(null)
 				elapsed += dt
-				p.step_jet(dt, 2 if track > 0.0 else 1, start + v * elapsed, v, false)
+				p.step_strike(dt, 2 if track > 0.0 else 1, start + v * elapsed, v, false)
 				if p.warning > 0.0:
 					break
 			t.check("wait two seconds before the first mark", elapsed >= 2.0 - 0.00001 and elapsed <= 2.0 + dt + 0.00001)
-			t.check("whole first mark clear of the entry", absf((p.jet - start).dot(side)) >= 23.99)
+			t.check("whole first mark clear of the entry", absf((p.strike - start).dot(side)) >= 23.99)
 			t.near("mark runs across the entry direction", p.heading.dot(forward), 0.0, 0.001)
 			var hit := false
 			for i in hz * 2:
 				elapsed += dt
-				hit = p.step_jet(dt, 1, start + v * elapsed, v, false) or hit
+				hit = p.step_strike(dt, 1, start + v * elapsed, v, false) or hit
 				if p.spray > 0.0:
 					break
 			t.check("straight arrival clears the first blast", not hit and p.spray > 0.0)
@@ -160,19 +160,19 @@ func _pressure(hz: int) -> void:
 			var v := Vector3.RIGHT * float(speed)
 			var at := Vector3(28.0, 1, 0) - v * Pressure.WARN
 			for i in hz:
-				p.step_jet(dt, 2, at, v, false)
+				p.step_strike(dt, 2, at, v, false)
 				if p.warning > 0.0:
 					break
 			t.check("jet warns at least 0.9 s", p.warning >= 0.9)
 			var hit := false
-			var stop := p.jet + Vector3.UP
+			var stop := p.strike + Vector3.UP
 			match dodge:
 				"jump": stop.y += 3.0
 				"brake": stop = at
 				"turn": stop.z += 9.0
 				"from centre": stop += Vector3.RIGHT * 14.0 * Pressure.WARN
 			for i in hz * 2:
-				hit = p.step_jet(dt, 2, stop, v, false) or hit
+				hit = p.step_strike(dt, 2, stop, v, false) or hit
 				if p.spray > 0.0:
 					break
 			t.eq("%d Hz %d m/s %s" % [hz, speed, dodge], hit, dodge == "straight")
@@ -186,7 +186,7 @@ func _pressure(hz: int) -> void:
 		var first_jet := INF
 		var first := 0.0
 		for i in hz * 6:
-			p.step_jet(1.0 / hz, 3, Vector3.ZERO, Vector3.ZERO, false)
+			p.step_strike(1.0 / hz, 3, Vector3.ZERO, Vector3.ZERO, false)
 			if p.warning > 0.0:
 				first_jet = minf(first_jet, float(i + 1) / hz)
 			var beat := p.step_surge(1.0 / hz, Vector3(point.x, 1, point.y), Vector3.ZERO)

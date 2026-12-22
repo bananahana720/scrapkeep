@@ -2552,7 +2552,7 @@ func _fight(target: Node3D, delta: float) -> void:
 	if short:
 		_count("punch_short_s", delta)
 	_note_shred(target, delta)
-	if _anchor_warden(target) and (_kit("harpoon") or _sheet_warden(target)):
+	if (_anchor_warden(target) or _is_flume_warden(target)) and (_kit("harpoon") or _sheet_warden(target)):
 		_anchor_fight(target, short, delta)
 		return
 	_ground_fight(target, short, delta)
@@ -2625,7 +2625,11 @@ func _swing_pump(target, delta: float) -> void:
 	var inward := to.normalized()
 	var along := Vector3(-inward.z, 0.0, inward.x)
 	var v: Vector3 = pilot.planar_velocity()
-	if v.dot(along) < -2.0:
+	# Follow the arrows around the second track, even when this takes
+	# a lap in the opposite direction from the first pull.
+	if driver.swing.turn != 0.0:
+		along *= -driver.swing.turn
+	elif v.dot(along) < -2.0:
 		along = -along
 	var high: bool = driver.swing.phase == 3
 	var orbit := 32.5 if high else 28.0
@@ -2646,13 +2650,15 @@ func _swing_pump(target, delta: float) -> void:
 		wish = along
 		if driver.swing.ready():
 			_bell_raised += delta
-		var earned: bool = driver.swing.open_seconds() >= 5.5 and driver.swing.ready()
+		var earned: bool = driver.swing.open_seconds() >= 6.0 and driver.swing.ready()
 		var take_it := _bell_raised >= _reaction() and (_short_pull or earned or _bell_raised >= 0.7 + _reaction())
 		if pilot.kit.anchor_body != target or take_it or (distance < 5.0 and not driver.swing.taut and not driver.swing.ready()):
 			source.press["harpoon_released"] = true
 		else:
 			_harpoon_held = true
 			source.hold["harpoon_held"] = true
+	elif driver.swing.return_left > 0.0:
+		_goal = "meet the crest" if high else "reverse on the bank"
 	elif distance >= (30.0 if high else 20.0) and distance < 36.0 and v.dot(along) >= 9.0:
 		if high and driver.pressure.flooded() and driver.pressure.surge.elapsed < 3.4:
 			source.hold["move"] = _world_to_stick(wish.normalized())
