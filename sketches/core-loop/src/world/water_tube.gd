@@ -18,6 +18,7 @@ extends Node3D
 #   grip               how hard the water pulls, as friction
 #   roof               half width of the rock back laid over it, 0 for none (needs the ground)
 #   bank_y             set the return mouth floor flush to the bank, easing up to the bore
+#   open_m             hold the full width this far into the mouth before narrowing in the lead
 #   apron_m            length of the shaped ground that lifts a ball over the rim, 0 for none
 
 const SweptRock := preload("res://src/world/swept_rock.gd")
@@ -79,6 +80,7 @@ class Course extends RefCounted:
 	var water: float
 	var apron_m: float
 	var bank_rise: float
+	var open_m: float
 	var _tops := PackedFloat32Array()
 
 	func _init(spec: Dictionary) -> void:
@@ -91,6 +93,7 @@ class Course extends RefCounted:
 		lip_m = float(spec["lip"][2])
 		lead = float(spec["lead_m"])
 		apron_m = float(spec.get("apron_m", 0.0))
+		open_m = float(spec.get("open_m", 0.0))
 		bank_rise = start.y - bore.y - float(spec.get("bank_y", start.y - bore.y))
 		turn = float(spec["turn_m"]) + EASE_M
 		turn_rate = TAU * float(spec["turns"]) / float(spec["turn_m"])
@@ -132,7 +135,7 @@ class Course extends RefCounted:
 	func half(s: float) -> Vector2:
 		# Leave the whole open run wide enough to catch a jump across the
 		# bank. Narrow inside the closed tube, finishing before the twist.
-		if return_m > 0.0 and s < lead:
+		if open_m > 0.0 and s < lead:
 			return mouth.lerp(bore, smoothstep(throat(), lead, s))
 		if s < 0.0:
 			return bore.lerp(mouth, smoothstep(0.0, 1.0, minf(-s / maxf(mouth_m, 0.01), 1.0)))
@@ -144,7 +147,7 @@ class Course extends RefCounted:
 		return half(s).y - bore.y - rise
 
 	func throat() -> float:
-		return (lead - mouth_m) * 0.5
+		return open_m - mouth_m if open_m > 0.0 else -mouth_m * 0.5
 
 	func ring(s: float, grow := 0.0) -> PackedVector3Array:
 		var out := PackedVector3Array()
