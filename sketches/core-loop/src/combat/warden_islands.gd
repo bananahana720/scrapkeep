@@ -155,6 +155,8 @@ func step(w, delta: float) -> void:
 		if _fall >= FALL:
 			if is_instance_valid(_rig):
 				_rig.settle(w.terrain, p)
+			if w.fleet != null and w.fleet.ctx != null and w.fleet.ctx.run != null:
+				w.fleet.ctx.run.sails_out = true
 			_pay(w)
 		return
 	_since_cut += delta
@@ -224,8 +226,6 @@ func _next_rope(after: int) -> int:
 
 # A weight on a spring. It goes past where it will hang and rocks back.
 func _rock(delta: float) -> void:
-	if _fall > 0.0:
-		return
 	var goal: Vector3 = _lean_side * lean_deg[cuts()]
 	var steps := maxi(1, ceili(delta * 120.0))
 	var h := delta / steps

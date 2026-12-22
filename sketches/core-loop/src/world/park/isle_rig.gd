@@ -53,9 +53,13 @@ var _road: StaticBody3D
 var _shade: Decal
 var _stamp: Decal
 var _dust: CPUParticles3D
+var _down := false
 const SHADE_REACH := 300.0
 const CREST_AHEAD := 80.0
+# After the Warden is gone nothing happens for so long. Then the mountain swings level and comes down in so long.
+const HUSH_S := 1.0
 const LIFT_TIME := 3.25
+const LANDED := "isle_landed"
 
 
 static func attach(node: Node3D, tip_shape: CollisionShape3D = null) -> Node:
@@ -298,21 +302,33 @@ func settle(terrain, player) -> void:
 
 func _land(delta: float) -> void:
 	_release += delta
-	if _release <= 1.0:
+	if _release <= HUSH_S:
 		return
-	var t := smoothstep(1.0, 1.0 + LIFT_TIME, _release)
+	var t := minf(1.0, (_release - HUSH_S) / LIFT_TIME)
 	if is_instance_valid(_shade):
-		_shade.global_position.z = rest.origin.z + smoothstep(1.0, 3.35, _release) * 400.0
-		if _release >= 3.35:
+		var gone := smoothstep(HUSH_S, HUSH_S + 2.35, _release)
+		_shade.global_position.z = rest.origin.z + gone * 400.0
+		if gone >= 1.0:
 			_shade.queue_free()
 	var end := rest
 	end.origin.z += CREST_AHEAD
 	end.origin.y = _ground.height(end.origin.x, end.origin.z) + 6.0 - TIP_LOCAL.y
-	landmark.transform = _from.interpolate_with(end, t)
+	# It drifts out over the far rim, falls faster and faster, and rocks once past level on the way.
+	var place := _from.origin.lerp(end.origin, smoothstep(0.0, 1.0, t))
+	place.y = lerpf(_from.origin.y, end.origin.y, pow(t, 2.4))
+	var level := 1.0 - exp(-2.2 * t) * cos(1.5 * PI * t)
+	var lean := Quaternion(rest.basis.orthonormalized().inverse() * _from.basis.orthonormalized())
+	var left := Basis(lean.get_axis(), lean.get_angle() * (1.0 - level)) if lean.get_angle() > 0.001 and t < 1.0 else Basis.IDENTITY
+	landmark.transform = Transform3D(rest.basis * left, place)
 	tilt_deg = rad_to_deg(landmark.basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion()))
 	sink = rest.origin.y - landmark.position.y
 	if t < 1.0:
 		return
+	if not _down:
+		_down = true
+		shed_dust()
+		if _pilot.events != null:
+			_pilot.events.world_fact.emit(LANDED, tip_point())
 	# Never materialise a new collision surface through a rolling ball.
 	var p: Vector3 = _pilot.shown_position()
 	if absf(p.x - tip_point().x) < 24.0 and absf(p.z - tip_point().z) < 30.0 and p.y < tip_point().y + 2.0:

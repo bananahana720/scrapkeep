@@ -993,6 +993,7 @@ const WORLD_ROWS := {
 	"warp_snapped": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "line_twang", "sound_next": "zipline_snap", "hud": "", "objective": "", "priority": 1},
 	"dye_spilled": {"group": "event", "color": Palette.SAND, "shape": "wave", "sound": "shatter", "sound_next": "pins_crash", "hud": "", "objective": "", "priority": 1},
 	"works_stopped": {"group": "event", "color": Palette.BRASS, "shape": "square", "sound": "slam_boom", "sound_next": "warden_gate_release", "hud": "", "objective": "", "priority": 1},
+	"isle_landed": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "slam_boom", "sound_next": "drop_collapse", "hud": "", "objective": "", "priority": 2},
 	"wall_crumbled": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "shatter", "sound_next": "cracked_wall_crumble", "hud": "", "objective": "", "priority": 1},
 	"tank_burst": {"group": "event", "color": Palette.BRASS, "shape": "burst", "sound": "shatter", "sound_next": "valve_womp_hiss", "hud": "", "objective": "", "priority": 1},
 	"reactor_vented": {"group": "event", "color": ANCIENT_LIGHT, "shape": "wave", "sound": "beacon_hum", "sound_next": "reactor_vent_sine_plume", "hud": "", "objective": "", "priority": 1},

@@ -119,6 +119,9 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 		var rig := dressed.get_node_or_null("Presence") as Updater
 		if rig != null:
 			rig.reset_fronts(ctx.events)
+		var sails := dressed.get_node_or_null("HighdraftCloth/DeckSails")
+		if sails != null:
+			sails.watch(ctx.events, ctx.run)
 	if dressed != null and live_contraptions != null:
 		var presence := dressed.get_node_or_null("Presence")
 		if presence != null:

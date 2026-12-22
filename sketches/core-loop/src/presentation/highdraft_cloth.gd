@@ -8,6 +8,7 @@ extends RefCounted
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const DeckSails := preload("res://src/presentation/deck_sails.gd")
 const SAILCLOTH := preload("res://assets/materials/highdraft/sailcloth.gdshader")
 const RUNNER := preload("res://assets/materials/highdraft/runner_cloth.gdshader")
 const WEAVE := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png"
@@ -53,6 +54,8 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 	var root := Node3D.new()
 	root.name = "HighdraftCloth"
 	parent.add_child(root)
+	var sails := DeckSails.new()
+	root.add_child(sails)
 	var kit := {}
 	var ropes: Array[Transform3D] = []
 	var rows: Array = map.park.get("park_rows", [])
@@ -60,7 +63,7 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 		if String(row["stamp"]) == "butte" and row.has("catch"):
 			_ring(root, row, ground, kit)
 		elif row.has("catch"):
-			_apron(root, row, ground, _landing(row, map.park.get("wear_rows", [])), kit, ropes)
+			_apron(root, row, ground, _landing(row, map.park.get("wear_rows", [])), kit, ropes, sails)
 		if row.get("roped", false):
 			_rim(row, ground, kit)
 	for row: Dictionary in map.park.get("wear_rows", []):
@@ -92,7 +95,7 @@ static func _landing(row: Dictionary, tracks: Array) -> float:
 	return best
 
 
-static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: float, kit: Dictionary, ropes: Array[Transform3D]) -> void:
+static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: float, kit: Dictionary, ropes: Array[Transform3D], sails: DeckSails) -> void:
 	var f := ParkStamps.frame(row)
 	var along: Vector2 = f["along"]
 	var across: Vector2 = f["across"]
@@ -100,12 +103,14 @@ static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 	var foot: Vector2 = f["at"] - along * f["length"] * 0.5
 	var lie := func(u: float, v: float) -> Vector2: return foot + across * u + along * v
 	var at := _sheet(root, row, ground, landing, kit, f["length"], f["width"], lie, String(row["id"]))
+	var linen := _material(Vector4(0.0, 900.0, 1.0, 1.0), across, along)
 	for side: float in [-1.0, 1.0]:
 		var beside: Vector2 = foot + along * (f["length"] + 4.0) + across * side * (half - 1.0)
 		var base := _y(ground, beside) - 1.0
 		beside += across * side * (1.0 + MAST_OUT_M)
 		var mast := Vector3(beside.x, base, beside.y)
 		_add(kit, "hd_mast", Transform3D(Basis.IDENTITY, mast))
+		sails.hang(mast, across * side, linen)
 		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * half, -1.0)))
 		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * (half - 20.0), -1.0)))
 
