@@ -67,6 +67,8 @@ var _rows_by_moment := {}
 var _run_seed := 0
 var _run_no := 1
 var _waiting := {}
+# Who was last told why their words had to wait, so that it is said once.
+var _refused := {}
 var _rest := 0.0
 var _said := 0
 var _since_hit := INF
@@ -100,6 +102,7 @@ func start_run(run_seed: int, run_no: int, heard_so_far: Dictionary) -> void:
 	recent = {}
 	last_pick = {}
 	_waiting.clear()
+	_refused.clear()
 	_rest = 0.0
 	_said = 0
 	_since_hit = INF
@@ -230,6 +233,20 @@ func hit() -> void:
 # Somebody else put words up: the rest starts from those too.
 func spoke(act := 1) -> void:
 	_rest = maxf(_rest, _draw_rest(act))
+
+
+# Words picked elsewhere (a find's line, a job's next step) ask before they go up. `needed`
+# ones do not sit out the rest after another line. A refusal is not the end: the owner asks again.
+func claim_words(id: String, needed: bool, scene: Dictionary) -> bool:
+	var why := "hush" if _hushed() else _blocker(scene, needed)
+	if why == "":
+		_refused.erase(id)
+		picked.emit(id, "call")
+		return true
+	if not _refused.has(id):
+		_refused[id] = why
+		dropped.emit(id, why)
+	return false
 
 
 # A sound without words has its own, faster rule.

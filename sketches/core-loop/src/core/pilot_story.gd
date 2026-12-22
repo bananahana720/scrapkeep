@@ -1529,7 +1529,7 @@ static func pick_run_call(
 	var pilot_rows: Array = []
 	for row in LoreRows.WORLD_CALLS:
 		var cid := String(row["id"])
-		if played_ids.has(cid):
+		if not row.get("spoken", false) or played_ids.has(cid):
 			continue
 		if int(row.get("world", 0)) != world:
 			continue

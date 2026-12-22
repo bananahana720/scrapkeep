@@ -196,6 +196,11 @@ func _on_hush() -> void:
 	_drawer.stand_down()
 
 
+# For whoever picks words of its own: true when they may go up now. See line_director.gd.
+func claim_words(id: String, needed: bool) -> bool:
+	return director.claim_words(id, needed, _scene())
+
+
 # For whoever plays a sound without words: false while somebody speaks or one has just been heard.
 func claim_sound() -> bool:
 	return director.claim_sound(_drawer.showing())

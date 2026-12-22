@@ -41,6 +41,8 @@ const PLATE_HEAD := 10.0
 const CALL_DEFER_FRESH_S := 12.0
 const CALL_BREATHE_S := 1.2
 const BEAT_PHASE_TOL := 0.14
+# A line a codex entry hangs on: refused, it is kept and comes later.
+const OWED_KINDS := ["patch_trail", "pair_field"]
 # A park is quiet at first; a hello that has found no free moment by then plus 30 s is dropped.
 const HELLO_AFTER_S := LineDirector.PLACE_QUIET
 const HELLO_DROP_S := HELLO_AFTER_S + 30.0
@@ -92,11 +94,11 @@ var _call_quiet := LoreRows.CALL_GAP_S
 var _on_air := {}
 var _deferred_call := {}
 var _deferred_fresh := 0.0
+var _owed: Array = []
 var _breathe_quiet := CALL_BREATHE_S
 var _beat_wait_from := -1
 var _took_interact := -1000
 var _call_index_ready := false
-var _calls_by_event := {}
 var _story_events := {}
 
 
@@ -104,16 +106,12 @@ func _ensure_call_index() -> void:
 	if _call_index_ready:
 		return
 	_call_index_ready = true
-	for row in LoreRows.CALLS:
-		var ev := String(row["on"])
-		if not _calls_by_event.has(ev):
-			_calls_by_event[ev] = []
-		(_calls_by_event[ev] as Array).append(row)
 	for pid in PilotStory.PAIRS:
 		var ev := String(PilotStory.PAIRS[pid]["field"]["on"])
 		_story_events[ev] = true
 	for row in LoreRows.WORLD_CALLS:
-		_story_events[String(row["on"])] = true
+		if row.get("spoken", false):
+			_story_events[String(row["on"])] = true
 
 
 class ExchangeInput extends Node:
@@ -178,6 +176,7 @@ func _on_run_started(_class_id: String) -> void:
 	_on_air = {}
 	_deferred_call = {}
 	_deferred_fresh = 0.0
+	_owed.clear()
 	_breathe_quiet = CALL_BREATHE_S
 	_beat_wait_from = -1
 	_call_quiet = LoreRows.CALL_GAP_S
@@ -195,6 +194,12 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	if not retry:
 		for clue in PilotStory.PATCH_ROGUES.values():
 			_calls_played.erase(clue)
+	# A trail's directions are about the park it was found in: left behind unsaid, the entry is
+	# still the player's.
+	for row in _owed + [_call, _deferred_call]:
+		if row.get("kind") == "patch_trail":
+			_know(row)
+	_owed = _owed.filter(func(row): return row.kind != "patch_trail")
 	if _call.get("kind") == "patch_trail" or _deferred_call.get("kind") == "patch_trail":
 		_end_call()
 	_end_exchange(false)
@@ -472,6 +477,8 @@ func dismiss_exchange() -> void:
 func stand_down() -> void:
 	_hello_due = 0
 	_hello_retry = false
+	_keep_owed(_call)
+	_keep_owed(_deferred_call)
 	_call = {}
 	_on_air = {}
 	_deferred_call = {}
@@ -484,11 +491,11 @@ func stand_down() -> void:
 
 func _connect_calls() -> void:
 	var relays := [_call_event_0, _call_event_1, _call_event_2, _call_event_3, _call_event_4]
-	var wanted := {}
-	for name in LoreRows.call_signals():
-		wanted[String(name)] = true
+	# player_hit starts the breath over; activity_done hands over to the next job.
+	var wanted := {"player_hit": true, "activity_done": true}
 	for row in LoreRows.WORLD_CALLS:
-		wanted[String(row["on"])] = true
+		if row.get("spoken", false):
+			wanted[String(row["on"])] = true
 	for pid in PilotStory.PAIRS:
 		wanted[String(PilotStory.PAIRS[pid]["field"]["on"])] = true
 	wanted["enemy_killed"] = true
@@ -536,7 +543,7 @@ func call_caused(event: String, args: Array) -> Dictionary:
 	if not trail and (_call_quiet < LoreRows.CALL_GAP_S or not _call.is_empty()):
 		return {}
 	var row := _call_for(event, args, trail)
-	if row.is_empty():
+	if row.is_empty() or _pending(row):
 		return {}
 	if trail:
 		_hello_due = 0
@@ -544,12 +551,15 @@ func call_caused(event: String, args: Array) -> Dictionary:
 	if not _is_urgent_call(row):
 		if _deferred_call.get("kind") == "patch_trail" and not trail:
 			return {}
-		if _in_combat() or (trail and not _call_may_speak()):
+		if (_in_combat() and not row.has("through_fight")) or (trail and not _call_may_speak()):
 			if trail or _deferred_call.is_empty():
+				_keep_owed(_deferred_call)
 				_deferred_call = row
 				_deferred_fresh = INF if lead else CALL_DEFER_FRESH_S
 				_beat_wait_from = -1
 			return {}
+	_keep_owed(_deferred_call)
+	_keep_owed(_call)
 	_deferred_call = {}
 	_deferred_fresh = 0.0
 	_beat_wait_from = -1
@@ -570,37 +580,29 @@ func _call_for(event: String, args: Array, trail: bool) -> Dictionary:
 		if not handoff.is_empty() and not _calls_played.has(handoff.id):
 			return handoff
 	_ensure_call_index()
-	var has_lore: bool = _calls_by_event.has(event)
-	var has_story: bool = _story_events.has(event)
-	if not has_lore and not has_story and not trail:
+	if not _story_events.has(event) and not trail:
 		return {}
 	var world: int = _game.ctx.stages.world_of(_game.run.stage)
 	var unlocked: Array = []
-	if has_story or has_lore:
-		for def in _game.flow.classes:
-			if _game.pilot_unlocked(def):
-				unlocked.append(String(def.id))
-	if has_story or trail:
-		var story_row := PilotStory.pick_run_call(
-			event, args, world, _game.run.class_id(), _game.run.run_seed,
-			unlocked, _game.ctx.profile, _game.codex, _calls_played, _pair_call_used,
-			_game.ctx.stages.of(_game.run.stage).get("map", "") if trail else ""
-		)
-		if not story_row.is_empty():
-			return story_row
-	if not has_lore:
-		return {}
-	var pilots: Array = []
-	for row in _calls_by_event[event]:
-		if _calls_played.has(row["id"]) or int(row["world"]) != world or not LoreRows.call_matches(row, event, args):
-			continue
-		if not _call_holds(row):
-			continue
-		if not row.has("pilot"):
-			return row
-		if row["pilot"] != _game.run.class_id() and _pilot_free(row["pilot"]):
-			pilots.append(row)
-	return pilots[absi(_game.run.run_seed) % pilots.size()] if not pilots.is_empty() else {}
+	for def in _game.flow.classes:
+		if _game.pilot_unlocked(def):
+			unlocked.append(String(def.id))
+	return PilotStory.pick_run_call(
+		event, args, world, _game.run.class_id(), _game.run.run_seed,
+		unlocked, _game.ctx.profile, _game.codex, _calls_played, _pair_call_used,
+		_game.ctx.stages.of(_game.run.stage).get("map", "") if trail else ""
+	)
+
+
+# The row already waits to be said.
+func _pending(row: Dictionary) -> bool:
+	return (_owed + [_call, _deferred_call]).any(func(held): return held.get("id") == row.id \
+		or (held.get("kind") == "pair_field" and row.get("kind") == "pair_field"))
+
+
+func _keep_owed(row: Dictionary) -> void:
+	if row.get("kind", "") in OWED_KINDS:
+		_owed.append(row)
 
 
 func _call_holds(row: Dictionary) -> bool:
@@ -695,10 +697,18 @@ func _end_call() -> void:
 		hush()
 
 
-func _call_may_speak(urgent := false) -> bool:
+# The chooser's word (moment_watch.gd) on a line picked here, so that two never talk at once.
+func _granted(row: Dictionary) -> bool:
+	var ctx = _game.get("ctx")
+	var lines = ctx.get("lines") if ctx != null else null
+	return lines == null or not lines.has_method("claim_words") \
+		or lines.claim_words(String(row.id), not row.get("kind", "") in OWED_KINDS)
+
+
+func _call_may_speak(urgent := false, through_fight := false) -> bool:
 	if not _game.flow.in_play() or _waits(urgent) or _reading():
 		return false
-	if not urgent and _in_combat():
+	if not (urgent or through_fight) and _in_combat():
 		return false
 	var opening = _game.get("opening")
 	if opening != null and opening.live:
@@ -712,16 +722,17 @@ func _deliver_call(row: Dictionary) -> void:
 	_calls_played[row["id"]] = true
 	if bool(row.get("consumes_pair_budget", false)):
 		_pair_call_used = true
-	var codex_id := String(row.get("codex_id", ""))
-	if codex_id != "" and _game.codex != null and _game.codex.has_method("mark_known"):
-		_game.codex.mark_known(codex_id)
-	for other in LoreRows.CALLS:
-		if other["id"] == row["id"] or (row.has("pilot") and row.has("on") and other.has("pilot") and other["on"] == row["on"]):
-			_calls_played[other["id"]] = true
+	_know(row)
 	_call_quiet = 0.0
 	_on_air = row
 	var words := LoreRows.call_text(row, _game.run.run_seed)
 	_present(String(row["speaker"]), words, _voice(String(row["speaker"]), words))
+
+
+func _know(row: Dictionary) -> void:
+	var codex_id := String(row.get("codex_id", ""))
+	if codex_id != "" and _game.codex != null and _game.codex.has_method("mark_known"):
+		_game.codex.mark_known(codex_id)
 
 
 func _tick_call(delta: float) -> void:
@@ -739,18 +750,21 @@ func _tick_call(delta: float) -> void:
 		_breathe_quiet += delta
 	if not _call.is_empty():
 		var urgent := _is_urgent_call(_call)
-		if _call_may_speak(urgent):
+		if _call_may_speak(urgent, _call.has("through_fight")) and _granted(_call):
 			var row := _call
 			_call = {}
 			_deliver_call(row)
 			return
 		_call_fresh -= delta
 		if _call_fresh <= 0.0:
+			_keep_owed(_call)
 			_call = {}
 		return
 	if _deferred_call.is_empty():
+		if not _owed.is_empty() and not combat and _breathe_quiet >= CALL_BREATHE_S and _call_may_speak() and _granted(_owed[0]):
+			_deliver_call(_owed.pop_front())
 		return
-	if not combat and _breathe_quiet >= CALL_BREATHE_S and _call_may_speak(false) and _beat_release_ready():
+	if not combat and _breathe_quiet >= CALL_BREATHE_S and _call_may_speak(false) and _beat_release_ready() and _granted(_deferred_call):
 		var held := _deferred_call
 		_deferred_call = {}
 		_deferred_fresh = 0.0
@@ -759,6 +773,7 @@ func _tick_call(delta: float) -> void:
 		return
 	_deferred_fresh -= delta
 	if _deferred_fresh <= 0.0:
+		_keep_owed(_deferred_call)
 		_deferred_call = {}
 		_beat_wait_from = -1
 
