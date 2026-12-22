@@ -44,6 +44,7 @@ const KNOBS := {
 	"plate_ride": {"default": false}, "plate_track": {"default": false},
 	"lane_kick": {"default": false}, "lane_load": {"default": false},
 	"tie_crash": {"default": false}, "tie_pin": {"default": false},
+	"live_fence": {"default": false}, "storm_drum": {"default": false},
 	"splice_width": {"default": 1.0}, "splice_pulses": {"default": 0},
 	"splice_ground": {"default": false}, "splice_refund": {"default": 0.0},
 	"mount_reach": {"default": 1.0}, "grapple_fling": {"default": 0.0}, "air_charge": {"default": 1.0},

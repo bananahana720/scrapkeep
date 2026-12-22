@@ -18,6 +18,14 @@ const ROWS := {
 				"rig": "coil", "knob": {"mount_pass": true},
 				"dead": ["s_arc_nest", "s_bulwark", "s_overwatch", "s_auto_gauge", "s_turret_fan", "s_fortress"]},
 		]},
+		{"after_world": 2, "pair": [
+			{"id": "turn_s_fence", "name": "Live Fence", "effect": "A live wire joins your last two places.",
+				"key": "special", "icon": "ab_sable_special", "tags": ["traps", "sustain"],
+				"rig": "fence_post", "knob": {"live_fence": true}, "dead": []},
+			{"id": "turn_s_drum", "name": "Storm Drum", "effect": "Speed charges you. The first hit unleashes it.",
+				"key": "special", "icon": "ab_sable_special", "tags": ["burst", "mobility"],
+				"rig": "storm_drum", "knob": {"storm_drum": true}, "dead": ["s_echo_gauge", "s_live_wire"]},
+		]},
 	],
 	"runner_gunner": [
 		{"after_world": 1, "pair": [

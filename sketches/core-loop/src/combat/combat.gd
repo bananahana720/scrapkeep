@@ -63,6 +63,7 @@ const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 const ConsumablesRuntime := preload("res://src/combat/consumables_runtime.gd")
 const TallyKit := preload("res://src/combat/tally_kit.gd")
 const PatchKit := preload("res://src/combat/patch_kit.gd")
+const SableKit := preload("res://src/combat/sable_kit.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -314,6 +315,7 @@ var _exposed := {}
 var last_cannon_paint := {}
 var tally := TallyKit.new()
 var patch := PatchKit.new()
+var sable := SableKit.new()
 var consumables := ConsumablesRuntime.new()
 var bay: int:
 	get:
@@ -567,6 +569,8 @@ func setup(ctx_ref) -> void:
 	tally.setup(ctx, self)
 	add_child(patch)
 	patch.setup(ctx, self)
+	add_child(sable)
+	sable.setup(ctx, self)
 	ctx.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
 		var smash = ctx.player.abilities
 		if smash.cap(AbilityState.SMASH, "flavour", "") != "stamp":
@@ -2044,6 +2048,7 @@ func _physics_process(delta: float) -> void:
 	_step_grapple_mutations(delta, ball_near if is_hooked else mid_range)
 	poles.step(delta)
 	patch.step(delta)
+	sable.step(delta)
 	_step_kinetic_pylon(delta, mid_range)
 	_step_kest_fuse_trace(delta, mid_range if horde_active else enemies)
 	if relic_swaps != null and (not horde_active or (tick & 1) == 0):
@@ -3779,16 +3784,16 @@ func _discharge_speed(f: float) -> float:
 
 
 func _discharge_geometry(f: float) -> Dictionary:
-	var burst := discharge_preview(_discharge_speed(f))
+	var burst := discharge_preview(_discharge_speed(f) * sable.by_hand())
 	return ctx.player.yours({"kind": "ring", "centre": _ground_under(ctx.player.ball_position()), "radius": burst["radius"],
-		"full_radius": discharge_preview(_discharge_speed(1.0))["radius"], "fill": f})
+		"full_radius": discharge_preview(_discharge_speed(1.0) * sable.by_hand())["radius"], "fill": f})
 
 
 func _fire_discharge(f: float, shape: Dictionary) -> void:
 	var kit = ctx.player.kit
 	var prev_source := _forced_source
 	_forced_source = "special"
-	_discharge(ctx.player.ball_position(), _discharge_speed(f), "turret" if kit.mounted else "arc", shape["centre"])
+	_discharge(ctx.player.ball_position(), _discharge_speed(f) * sable.by_hand(), "turret" if kit.mounted else "arc", shape["centre"])
 	_forced_source = prev_source
 
 
@@ -5005,6 +5010,8 @@ func _throw_pole() -> bool:
 
 func _leave_pole(velocity: Vector3) -> void:
 	var kit = ctx.player.kit
+	if ctx.flow.in_play() and velocity.length() > 0.1 and kit.mount_normal != Vector3.ZERO:
+		sable.launched_from(kit.mount_face)
 	if _knob("throw_poles") and ctx.flow.in_play() and velocity.length() > 0.1 and kit.mount_normal != Vector3.ZERO \
 			and (ultimate == null or not ultimate.active()):
 		poles.stand(kit.mount_face, kit.mount_normal)
@@ -5063,6 +5070,10 @@ func _discharge(at: Vector3, speed: float, kind: String, drawn_centre = null, li
 	last_burst["hit"] = targets.size()
 	last_burst["kind"] = kind
 	last_burst["breaks_props"] = false
+
+
+func discharge_at(at: Vector3, speed: float) -> void:
+	_discharge(at, speed, "arc")
 
 
 func _nearest_in_ring(centre: Vector3, radius: float, limit: int) -> Array:

@@ -218,6 +218,18 @@ const FLY_PULL_LEAD := 0.2
 const LEDGER_KNOCK := EventKinds.IMPACT["ledger"]["knock"]
 const CANNON_LANE_REACH := 26.0
 const LANE_DAMAGE := 30.0
+# Sable's wire between two places: how wide, how often and how hard it shocks.
+const FENCE_WIDTH := 3.0
+const FENCE_TICK := 0.5
+const FENCE_DAMAGE := 16.0
+# A drum filled by rolling: metres for a full one, the speed below which it runs out and how fast, the
+# least that lets go, and how much a full one is worth against a discharge by hand.
+const DRUM_METRES := 90.0
+const DRUM_SLOW := 12.0
+const DRUM_RUNS_OUT := 1.5
+const DRUM_LEAST := 0.35
+const DRUM_FORCE := 1.8
+const TURN_BY_HAND := 0.5
 # Two hooks in a row: how fast the machine flies, for how long at most, how near counts as there,
 # what the crash does, and how long a machine hangs on a wall.
 const BALE_SIZE := 1.8

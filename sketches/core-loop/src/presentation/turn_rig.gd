@@ -20,6 +20,7 @@ var _ctx
 var _shown: Array = []
 var _poles: Array[Node3D] = []
 var _shells: Array[Node3D] = []
+var _drum_rings: Array[Node3D] = []
 
 
 static func fit(record: Dictionary, context) -> void:
@@ -44,6 +45,10 @@ func _process(_delta: float) -> void:
 		var full: float = combat.lane_load() * _shells.size()
 		for i in _shells.size():
 			_shells[i].visible = full >= float(i + 1) - 0.001
+	if combat != null and not _drum_rings.is_empty():
+		var wound: float = combat.sable.charge() * _drum_rings.size()
+		for i in _drum_rings.size():
+			_drum_rings[i].visible = wound >= float(i + 1) - 0.001
 	if _poles.is_empty():
 		return
 	var stock = combat.get("poles") if combat != null else null
@@ -59,6 +64,7 @@ func _show_turns() -> void:
 	_shown = tree.turns.duplicate()
 	_poles.clear()
 	_shells.clear()
+	_drum_rings.clear()
 	for child in get_children():
 		child.queue_free()
 	for i in _shown.size():
@@ -89,6 +95,10 @@ func _show_turns() -> void:
 				_shell_rack()
 			"two_weights":
 				_two_weights()
+			"fence_post":
+				_fence_post()
+			"storm_drum":
+				_storm_drum()
 			"wall_spike":
 				_wall_spike()
 
@@ -230,6 +240,31 @@ func _shell_rack() -> void:
 		shell.height = 0.26
 		shell.radial_segments = 8
 		_shells.append(_part(self, shell, brass, Vector3(-1.01 + 0.107 * i, 0.525, 0.42)))
+
+
+# Two posts with a wire between them, on the right shoulder.
+func _fence_post() -> void:
+	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.42, 0.6)
+	_box(Vector3(0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_box(Vector3(0.85, 0.37, 0.42), Vector3(0.42, 0.05, 0.12), _dark())
+	for x in [0.68, 1.02]:
+		_bar(Vector3(x, 0.38, 0.42), Vector3(x, 0.66, 0.42), copper)
+	for y in [0.47, 0.57]:
+		_box(Vector3(0.85, y, 0.42), Vector3(0.34, 0.025, 0.025), copper)
+
+
+# A drum that gets a ring more for every quarter it is charged.
+func _storm_drum() -> void:
+	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.42, 0.6)
+	_box(Vector3(0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_drum(Vector3(0.85, 0.51, 0.42), 0.09, 0.32, _dark())
+	for i in 4:
+		var hoop := TorusMesh.new()
+		hoop.inner_radius = 0.09
+		hoop.outer_radius = 0.17
+		hoop.rings = 18
+		hoop.ring_segments = 8
+		_drum_rings.append(_part(self, hoop, copper, Vector3(0.85, 0.39 + 0.08 * i, 0.42)))
 
 
 func _two_weights() -> void:
