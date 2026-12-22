@@ -27,7 +27,7 @@ const ROWS := {
 	3: {"name": "highdraft", "sky": "hdri", "background": Color("1f3444"),
 		"ambient": Color("ece7da"), "energy": 0.28, "ground_fill": 0.08, "exposure": 1.08, "saturation": 1.24,
 		"fog": {},
-		"sun_color": Color("ffa35c"), "sun_energy": 1.9, "sun_rotation": Vector3(-16.0, 20.0, 0.0),
+		"sun_color": Color("ffd2a6"), "sun_energy": 1.9, "sun_rotation": Vector3(-16.0, 20.0, 0.0),
 		"sun_visible": true, "fill": 0.46, "fill_pitch": -40.0, "fill_color": Color("96aec4"), "haze": Color("6d86a0"), "cloud": Color("ece7da"),
 		"air": {"volumetric_fog_density": 0.0022, "volumetric_fog_albedo": Color("ffebd0"),
 			"volumetric_fog_emission": Color("000000"), "volumetric_fog_anisotropy": 0.68,
