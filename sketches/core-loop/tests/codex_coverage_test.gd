@@ -18,7 +18,8 @@ const CodexWorld := preload("res://src/world/codex_world.gd")
 # elite (or, with no authored packs, the director's own packs and the row's ancient),
 # its map's activity sites, its Warden and the Warden's guard, the vault when the table
 # has one, the miniboss when the row has timed events, and the world bosses' summons. A
-# detector reference is a DETECTORS row naming a script whose source fires the entry's id.
+# detector reference is a DETECTORS row naming a script whose source fires the entry's id. An id in
+# DETECTOR_PENDING is the reverse: nothing fires it, or it has to come off that list.
 
 # Spawns written into code rather than a table, each cited where it happens.
 const WARDEN_GUARD := "swarm_remnant"  # combat/warden.gd guard_kind(); brood's lamp_swarm is in its packs
@@ -139,8 +140,9 @@ func _check_never(t, reach: Dictionary) -> void:
 func _check_combat_detectors(t) -> void:
 	for id in CombatCodex.ids():
 		var row: Dictionary = CombatCodex.DETECTORS.get(id, {})
-		t.check("combat detector " + id, not row.is_empty() and _fires(id, String(row.get("script", ""))),
-			"DETECTORS row %s" % [row])
+		var pending: bool = id in CombatCodex.DETECTOR_PENDING
+		t.check("combat detector " + id, not row.is_empty() and _fires(id, String(row.get("script", ""))) != pending,
+			"DETECTORS row %s, pending %s" % [row, pending])
 	for id in CombatCodex.DETECTORS:
 		t.check("detector row declared " + id, id in CombatCodex.ids())
 

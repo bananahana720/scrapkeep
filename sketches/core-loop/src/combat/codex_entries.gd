@@ -223,20 +223,26 @@ const ENTRIES := [
 	{
 		"id": "slag_hop", "name": "Over the Slag",
 		"hint": "Slag only burns what rolls in it.",
-		"clue": "a meltdown Warden's slag lane + a jump across it",
-		"text": "A meltdown Warden's pulse leaves a slag lane that burns a rolling ball; jump the lane instead of rolling through.",
+		"clue": "a burning slag lane + a jump across it",
+		"text": "The Flume's Warden used to pour slag that burned a rolling ball. You jumped it.",
+	},
+	{
+		"id": "flood_ride", "name": "High Water",
+		"hint": "When the floor floods, the wall is still dry.",
+		"clue": "the Pump Warden's flood + a ride up the wall",
+		"text": "The Pump Warden floods the whole drum floor. Ride up the wall as the wave passes and it lifts you in toward the core.",
 	},
 	{
 		"id": "brood_dark", "name": "Lights Out",
-		"hint": "A brood keeps its lamps close. Put them out.",
-		"clue": "a brood Warden's lamp guard + every lamp down",
-		"text": "A brood Warden hides behind a lamp swarm; put the lamps out and its guard stays dark for ten seconds.",
+		"hint": "It keeps its lamps close. Put them out.",
+		"clue": "the Lamp Warden's guard + every lamp down",
+		"text": "The Lamp Warden hides behind a lamp swarm; put the lamps out and its guard stays dark for ten seconds.",
 	},
 	{
 		"id": "choir_switch", "name": "Change the Tune",
-		"hint": "The choir learns your favourite song. Play another.",
-		"clue": "a choir Warden's open lens + a move it has not braced",
-		"text": "A staggered choir Warden braces against your most-used move; hit it with a different one while its lens is open.",
+		"hint": "It learns your favourite song. Play another.",
+		"clue": "the Crown Warden's open lens + a move it has not braced",
+		"text": "A staggered Crown Warden braces against your most-used move; hit it with a different one while its lens is open.",
 	},
 	{
 		"id": "loaded_line", "name": "Loaded Line",
@@ -390,6 +396,7 @@ const DETECTORS := {
 	"cable_snap": {"kind": "winch_drone", "script": "res://src/combat/winch_drone.gd"},
 	"warden_shatter": {"kind": "warden", "script": "res://src/combat/warden.gd"},
 	"slag_hop": {"kind": "warden", "variant": "meltdown", "script": "res://src/combat/warden.gd"},
+	"flood_ride": {"kind": "warden", "variant": "meltdown", "script": "res://src/combat/warden_flume.gd"},
 	"brood_dark": {"kind": "warden", "variant": "brood", "script": "res://src/combat/warden.gd"},
 	"choir_switch": {"kind": "warden", "variant": "choir", "script": "res://src/combat/warden.gd"},
 	"loaded_line": {"kind": "", "script": "res://src/combat/combat.gd"},
@@ -415,7 +422,10 @@ const DETECTORS := {
 }
 
 
-const DETECTOR_PENDING := []
+# Tricks no fight reports yet, and tricks no fight allows any more. The logbook lists either only for a
+# player who already has it.
+const DETECTOR_PENDING := ["flood_ride"]
+const RETIRED := ["slag_hop"]
 
 const FLAVOUR := {
 	"shell_return": {"speaker": "pump_crew", "text": "Stamped return to sender at forty metres per second."},
@@ -471,6 +481,7 @@ static func all() -> Array:
 		entry["category"] = CATEGORY
 		entry["owner"] = OWNER
 		entry["participants"] = ["player"]
+		entry["unlisted"] = row["id"] in DETECTOR_PENDING or row["id"] in RETIRED
 		out.append(entry)
 	return out
 

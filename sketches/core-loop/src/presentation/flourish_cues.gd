@@ -18,7 +18,7 @@ var reward_pending: Callable
 var _played_this_run := {}
 var _earned_in_fight := {}
 var _world_beaten := {}
-var _revealed_worlds := {}
+var _revealed := {}
 var _asked_reveals := {}
 var _after_fight: Array = []
 var _after_clear := ""
@@ -42,7 +42,7 @@ func setup(ctx_ref, player_ref) -> void:
 	events.run_started.connect(func(_class_id: String):
 		_played_this_run.clear()
 		_world_beaten.clear()
-		_revealed_worlds.clear()
+		_revealed.clear()
 		_asked_reveals.clear()
 		_after_fight.clear()
 		_after_clear = ""
@@ -268,22 +268,15 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 		_play(id)
 
 
-func _on_warden_sighted(stage: int) -> void:
-	if ctx.stages == null or ctx.flow == null:
+func _on_warden_sighted(_stage: int) -> void:
+	var warden = ctx.flow.warden if ctx.flow != null else null
+	if not is_instance_valid(warden) or not warden.get("family") is String or not warden.get("variant") is String:
 		return
-	var world: int = ctx.stages.world_of(stage)
-	if _revealed_worlds.has(world):
+	var id := FlourishRows.reveal_of(warden.family, warden.variant)
+	if id == "" or _revealed.has(id) or (player != null and player.has(id)):
 		return
-	var rows := matching_world("warden_reveal", world)
-	if rows.is_empty():
-		return
-	var id := rows[0]
-	if player != null and player.has(id):
-		return
-	var warden = ctx.flow.warden
-	var extra := {"warden": warden} if is_instance_valid(warden) and warden is Node3D else {}
-	_asked_reveals[id] = world
-	_play(id, 0.0, extra)
+	_asked_reveals[id] = true
+	_play(id, 0.0, {"warden": warden})
 
 
 func _on_rescue_completed(quest: String) -> void:
@@ -381,12 +374,11 @@ func _on_finished(id: String, skipped: bool) -> void:
 			_played_this_run[next_open] = true
 			_play(next_open)
 	if _asked_reveals.has(id):
-		var world := int(_asked_reveals[id])
 		_asked_reveals.erase(id)
 		var record: Dictionary = player.played.back() if player != null and not player.played.is_empty() else {}
 		var cut := String(record.get("cut", ""))
 		if cut != "expired" and not (cut == "stopped" and float(record.get("s", 0.0)) < SHOWN_SECONDS):
-			_revealed_worlds[world] = true
+			_revealed[id] = true
 	if not _playing.has(id):
 		return
 	var info: Dictionary = _playing.get(id, {})

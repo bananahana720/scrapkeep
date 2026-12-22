@@ -54,7 +54,7 @@ func _initialize() -> void:
 			words.split(" ", false).size() <= Objectives.MAX_WORDS and not words.contains(":"), words)
 	for tip in DeathTips.ROWS.values() + DeathTips.BY_THREAT.values() + [DeathTips.DRAWN]:
 		t.check("death tip fits %d characters: %s" % [DeathTips.MAX_CHARS, tip], String(tip).length() <= DeathTips.MAX_CHARS)
-	var gap := DeathTips.line("warden", "", {"who": "Meltdown Warden", "punch": 120, "plating": 300})
+	var gap := DeathTips.line("warden", "", {"who": "Pump Warden", "punch": 120, "plating": 300})
 	t.check("the short-build tip fits %d characters: %s" % [DeathTips.MAX_CHARS, gap], gap.length() <= DeathTips.MAX_CHARS and gap != "")
 	_names(t)
 	quit(t.verdict())

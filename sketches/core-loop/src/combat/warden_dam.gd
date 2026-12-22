@@ -51,7 +51,6 @@ var _source := ""
 func install(w) -> void:
 	w.replace_posture(GatePosture.new())
 	w.posture_model().chunks = w.chunk_count()
-	w.set_meta("plate_name", "Dam Warden")
 	w.set_meta("guardless", true)
 	# At the outside doors the beacon circle starts halfway up the ride.
 	# Wake at the run-up so the first visible sheet already supports a roll.
