@@ -341,7 +341,6 @@ static func _apply_fill(sun: DirectionalLight3D, look: Dictionary) -> void:
 		ground = DirectionalLight3D.new()
 		ground.name = "GroundBounce"
 		ground.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
-		ground.light_color = Color("ffdfba")
 		ground.light_specular = 0.0
 		ground.light_volumetric_fog_energy = 0.0
 		ground.shadow_enabled = false
