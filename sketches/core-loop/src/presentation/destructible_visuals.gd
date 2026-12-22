@@ -18,23 +18,31 @@ static func build(row: Dictionary) -> Node3D:
 	var p: Array = row["at"]
 	var sz := Vector3(float(row["size"][0]), float(row["size"][1]), float(row["size"][2]))
 	var fit := String(row.get("glb_fit", ""))
+	# What goes back stands at the piece's centre: whoever takes it places that node on the body, so a
+	# model's own offset from the centre lives on a child.
+	var holder := Node3D.new()
+	holder.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(float(p[0]), float(p[1]), float(p[2])))
 	if fit.is_empty():
 		var vis := packed.instantiate()
 		if not (vis is Node3D):
+			vis.free()
+			holder.free()
 			return null
-		var vis_y: float = float(p[1]) - (sz.y * 0.5 if bool(row.get("origin_bottom", false)) else 0.0)
-		(vis as Node3D).transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(float(p[0]), vis_y, float(p[2])))
+		if bool(row.get("origin_bottom", false)):
+			(vis as Node3D).position.y = -sz.y * 0.5
 		PieceSurfaces.dress(vis)
-		return vis as Node3D
+		holder.add_child(vis)
+		return holder
 	var probe := packed.instantiate()
 	if not (probe is Node3D):
+		probe.free()
+		holder.free()
 		return null
 	var box := _local_mesh_aabb(probe as Node3D)
 	probe.free()
 	if box.size.x <= 0.001 or box.size.y <= 0.001 or box.size.z <= 0.001:
+		holder.free()
 		return null
-	var holder := Node3D.new()
-	holder.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(float(p[0]), float(p[1]), float(p[2])))
 	var nx := 1
 	var ny := 1
 	if fit == "tile_x":
