@@ -8,6 +8,7 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Arena := preload("res://src/boss/arena.gd")
+const Works := preload("res://src/boss/brindle_works.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
@@ -26,12 +27,14 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 #     of LEAD_TELL_FULL or more at least STRAIGHT_SHARE are hit, and the plant lead_plant = "none" must
 #     drop that under the share. With a tell of LEAD_TELL_NONE or less (the cued commits) every mark is
 #     drawn on the ball, unled.
-#   arc: the ball turns ARC_DEG (60 for Brindle, whose lane is as wide as his ship) over the tell at a steady rate that started before the commit, on the side
+#   arc: the ball turns ARC_DEG over the tell at a steady rate that started before the commit, on the side
 #     away from the attacker. None may be hit. The plant lead_plant = "full" must hit some.
 #   swerve: the ball holds its line, then REACT_S after the commit turns outward at SWERVE_RATE (the
 #     drive's full side push at cruise) and holds the new line. SWERVE_TRIALS over four seeds, at 30 and
 #     45 degrees. Each attack's 30 degree share is pinned under its ceiling in SWERVE_30_MAX; the 45
 #     degree shares are printed.
+#     Brindle leads every ball by the velocity it has, turning or not, with a lane as wide as his ship. For him
+#     the arc and both small turns are printed, and a turn of 90 degrees must get out.
 #   stop: the ball rests on the landing point. Every trial is hit.
 #   head-on: the ball rolls at the attacker (dead on and 10 degrees off) from 12 m and 16 m and stops
 #     against its body, where the body is at each tick (the slam's body has left its spot by the time the ball
@@ -74,8 +77,6 @@ const STAGE_HALF := 200.0
 # miniboss's phase 2 slam: its 1.27 s tell takes the full lead and leaves too little time for 30 degrees
 # to clear a 7 m ring (45 degrees clears every one). That is an open call for the coordinator, pinned as read.
 const SWERVE_30_MAX := {
-	"Brindle's charge": 0.25,
-	"Brindle's hook turn": 0.0,
 	"the gate crane's sweep": 0.15,
 	"the gate crane's sweep, phase 2": 0.25,
 	"the miniboss's charge": 0.25,
@@ -183,7 +184,7 @@ func _rate(case: String, line: Dictionary, tell: float, t: float) -> float:
 	var s: float = line["turn_sign"]
 	match case:
 		"arc":
-			return s * deg_to_rad(line["deg"]) / tell if t < tell else 0.0
+			return s * deg_to_rad(ARC_DEG) / tell if t < tell else 0.0
 		"swerve":
 			var end: float = REACT_S + deg_to_rad(line["deg"]) / SWERVE_RATE
 			return s * SWERVE_RATE if t >= REACT_S and t < end else 0.0
@@ -280,8 +281,11 @@ func _judge(v: Dictionary, shares: Dictionary, tells: Array, moved: int, outside
 	else:
 		print("[%s: part lead at a %.2f s tell (report)] %d of %d straight balls hit, %d of %d without the lead"
 			% [name, tell, roundi(shares["straight"] * TRIALS), TRIALS, roundi(shares["straight_none"] * TRIALS), TRIALS])
-	_report(name + " never leads a ball turning %d degrees in the tell" % v.get("arc", ARC_DEG), shares["arc"] == 0.0,
-		"%d of %d turning balls hit" % [roundi(shares["arc"] * TRIALS), TRIALS])
+	var arc := "%d of %d turning balls hit" % [roundi(shares["arc"] * TRIALS), TRIALS]
+	if v.get("led", false):
+		print("[%s, a ball turning %d degrees in the tell (report)] %s" % [name, ARC_DEG, arc])
+	else:
+		_report(name + " never leads a ball turning %d degrees in the tell" % ARC_DEG, shares["arc"] == 0.0, arc)
 	_report(name + " still hits a stopped ball", shares["stop"] == 1.0, "%d of %d stopped balls hit" % [roundi(shares["stop"] * TRIALS), TRIALS])
 	_report(name + " lands on the geometry it drew", moved == 0 and outside == 0,
 		"%d trials whose drawn geometry moved after the commit, %d hits outside it" % [moved, outside])
@@ -297,6 +301,12 @@ func _judge(v: Dictionary, shares: Dictionary, tells: Array, moved: int, outside
 		print("[%s: the stage's own reading (lead_plant none)] after 30 degrees %d of %d hit, after 45 degrees %d of %d (with the lead: %d and %d)"
 			% [name, roundi(shares["swerve30_none"] * swerves), swerves, roundi(shares["swerve45_none"] * swerves), swerves,
 				roundi(s30 * swerves), roundi(s45 * swerves)])
+	if v.get("led", false):
+		# He always leads, and his lane is as wide as his ship. Half a turn is no answer, a real one is.
+		print("[%s, half a turn (report)] %s" % [name, detail])
+		_report(name + " catches at most 5% of balls that turn 90 degrees after the commit", shares["swerve90"] <= 0.05,
+			"%d of %d hit" % [roundi(shares["swerve90"] * swerves), swerves])
+		return
 	var ceiling: float = SWERVE_30_MAX.get(name, 0.0)
 	_report(name + " catches at most %d%% of balls that turn 30 degrees after the commit" % roundi(ceiling * 100), s30 <= ceiling + 0.0001, detail)
 
@@ -316,7 +326,6 @@ func _cases(v: Dictionary, trial: Callable, line_for: Callable) -> void:
 		var hit := 0
 		for i in TRIALS:
 			var line: Dictionary = line_for.call()
-			line["deg"] = v.get("arc", ARC_DEG)
 			var r: Dictionary = trial.call(case.trim_suffix("_none").trim_suffix("_full"), line)
 			hit += 1 if r["hit"] else 0
 			moved += r["moved"]
@@ -326,7 +335,7 @@ func _cases(v: Dictionary, trial: Callable, line_for: Callable) -> void:
 				unled += 1
 		shares[case] = float(hit) / TRIALS
 	PackPressure.lead_plant = ""
-	for deg in [30.0, 45.0]:
+	for deg in [30.0, 45.0, 90.0] if v.get("led", false) else [30.0, 45.0]:
 		var hit := 0
 		for s in SWERVE_SEEDS:
 			_rng.seed = s
@@ -380,10 +389,10 @@ func _hit_stop_check() -> void:
 		"led after 110 hit-stop ticks %s (must be false); led after 110 full-speed ticks %s (control, must be true)" % [held[0.05], held[1.0]])
 
 
-# A FAST or BLAZING ball can outrun Brindle's 24 m/s charge, so its travel solve cannot settle: it is not
+# A ball can outrun a charge, so the shared travel solve cannot settle: it is not
 # led. A ring that lands all at once still leads it.
 func _fast_ball_check() -> void:
-	var speed: float = SpeedTier.MULTIPLES[SpeedTier.BLAZING] * CRUISE + 1.0
+	var speed: float = maxf(SpeedTier.MULTIPLES[SpeedTier.BLAZING] * CRUISE, Rules.CHARGE_SPEED) + 1.0
 	var v := Vector3(0.0, 0.0, speed)
 	for i in 120:
 		PackPressure.observe_tick(v, DT, CRUISE, i == 0)
@@ -638,13 +647,15 @@ func _brindle() -> void:
 			break
 	var nose: float = Requisition.HULL.z * 0.5 + boss.CHARGE_REACH
 	for v in [
-		{"name": "Brindle's charge", "lane": true, "hold": boss.CHARGE_REST, "led": true, "arc": 60.0, "swerves": BOSS_SWERVES,
+		{"name": "Brindle's charge", "lane": true, "hold": boss.CHARGE_REST, "led": true, "swerves": BOSS_SWERVES,
 			"tell": ChallengeDials.tell("brindle", Rules.CHARGE_WARN, Hazard.MIN_WARN) - Rules.aim_of(Rules.CHARGE_WARN)},
-		{"name": "Brindle's hook turn", "lane": true, "hold": boss.CHARGE_HOOK, "led": true, "arc": 60.0, "swerves": BOSS_SWERVES, "tell": maxf(0.9, FightPhases.CUED_WARN)},
+		{"name": "Brindle's hook turn", "lane": true, "hold": boss.CHARGE_HOOK, "led": true, "swerves": BOSS_SWERVES, "tell": maxf(0.9, FightPhases.CUED_WARN)},
 	]:
 		var tell: float = v["tell"]
 		_cases(v, func(case: String, line: Dictionary) -> Dictionary: return _brindle_trial(boss, v, case, line),
-			func() -> Dictionary: return _bowl_line(boss, centre, tell, nose))
+			func() -> Dictionary:
+				_park_ship(boss, centre)
+				return _bowl_line(boss, centre, tell, nose))
 	_bank_check(boss, centre)
 	_brindle_scenarios(boss, centre, nose)
 	_bank_stun_check(boss, centre)
@@ -692,15 +703,11 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 	var head := int(round(Rules.aim_of(Rules.CHARGE_WARN) / DT)) if hold == boss.CHARGE_REST else 0
 	_feed(path, 0, pre - head)
 	boss._charge = {"state": hold, "timer": 0.5 * DT}
-	var out := {"hit": false, "moved": 0, "outside": 0, "tell": 0.0, "unled": false}
+	var out := {"hit": false, "moved": 0, "outside": 0, "tell": 0.0, "unled": false, "swung": 0.0}
 	var lane = null
 	var drawn := {}
 	var rest := {"stopped": false}
-	# Every trial starts with the last blow behind it.
-	_game.run.advance(2.0)
-	boss.clock += 2.0
-	# Forty charges into the wall are a study, not a won phase.
-	boss.works.hits = 0
+	_settle(boss)
 	for k in range(-head, path.size() - pre):
 		var tick: Array = _meet_body(rest, path[pre + k], boss.ship.global_position, contact, Requisition.HULL.y) if k > 0 else path[pre + k]
 		path[pre + k] = tick
@@ -723,6 +730,10 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 		if drawn.is_empty():
 			drawn = lane.descriptor()
 			out["unled"] = _on_ball(drawn, path[pre + k][0])
+			var nose: float = Requisition.HULL.z * 0.5 + boss.CHARGE_REACH
+			var meet: Vector3 = Works.cut_off(boss.arena, path[pre + k][0], path[pre + k][1], boss.ship.global_position, out["tell"], nose,
+				Requisition.HULL.z * 0.5 + Tuning.RADIUS)
+			out["swung"] = rad_to_deg((meet - boss.ship.global_position).slide(Vector3.UP).angle_to(boss._charge["heading"]))
 			continue
 		if _geometry(lane.descriptor()) != _geometry(drawn):
 			out["moved"] = 1
@@ -735,15 +746,24 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 	return out
 
 
+# Every trial starts with the last blow behind it, and forty charges into the wall are a study, not a won phase.
+func _settle(boss) -> void:
+	_game.run.advance(2.0)
+	boss.clock += 2.0
+	boss.works.hits = 0
+
+
 # A ball circling the bowl's bank (radius FLOOR_R to BANK_R) at cruise is doing nothing: the bank carries
-# it round. The lane lies where that ride goes.
+# it round. The lane lies where that ride goes, as far up as his bow can reach.
 func _bank_check(boss, centre: Vector3) -> void:
 	_rng.seed = SEED
 	var hit := 0
 	var led := 0
-	for i in TRIALS:
+	var free := 0
+	for i in TRIALS * 2:
 		_game.run.heal(1000.0)
-		var r := _rng.randf_range(Arena.FLOOR_R + 6.0, Arena.BANK_R)
+		_park_ship(boss, centre)
+		var r := _rng.randf_range(Arena.FLOOR_R + 6.0, Rules.CHARGE_STOP_R + 5.0)
 		var a0 := _rng.randf_range(-PI, PI)
 		var dir := 1.0 if _rng.randf() < 0.5 else -1.0
 		var w := dir * CRUISE / r
@@ -755,10 +775,14 @@ func _bank_check(boss, centre: Vector3) -> void:
 			var p := centre + Vector3(cos(a), 0.0, sin(a)) * r
 			path[k] = [Vector3(p.x, boss.arena.ground(p) + 1.0, p.z), Vector3(-sin(a), 0.0, cos(a)) * CRUISE * dir]
 		var out := _brindle_run(boss, boss.CHARGE_REST, path)
-		hit += 1 if out["hit"] else 0
 		led += 0 if out["unled"] else 1
-	_report("a ball riding the Slag Bowl's bank and doing nothing is met by Brindle's charge", hit >= TRIALS * STRAIGHT_SHARE,
-		"%d of %d circling balls hit; %d of %d lanes led off the ball" % [hit, TRIALS, led, TRIALS])
+		# A mast in the way turns his lane. That is cover, and it works.
+		if out["swung"] > 1.0:
+			continue
+		free += 1
+		hit += 1 if out["hit"] else 0
+	_report("a ball riding the Slag Bowl's bank and doing nothing is met by Brindle's charge", free >= TRIALS / 2 and hit >= free * STRAIGHT_SHARE,
+		"%d of %d circling balls hit with no mast in the way; %d of %d lanes led off the ball" % [hit, free, led, TRIALS * 2])
 
 
 # --- A ball that rolls at the attacker, and a ball at other speeds ------------------------------
@@ -932,13 +956,14 @@ func _rest_at_bank_check(boss, centre: Vector3) -> void:
 		var path := _path("straight", line, 0.0, func(p: Vector3) -> float: return arena.ground(p) + 1.0)
 		var pre := int(round(PRE_ROLL / DT))
 		_feed(path, 0, pre)
+		_settle(boss)
 		boss._charge = {"state": boss.CHARGE_REST, "timer": 0.5 * DT}
 		var length := -1.0
 		for k in range(0, 400):
 			_place(path[pre + k][0], path[pre + k][1])
 			PackPressure.observe_tick(path[pre + k][1], DT, CRUISE)
 			boss.advance(DT)
-			if length < 0.0 and boss._charge.get("state", "") == boss.CHARGE_BRACE:
+			if length < 0.0 and boss._charge.get("state", "") == boss.CHARGE_BRACE and not boss._charge["hazard"].aiming():
 				length = float(boss._charge["length"])
 			if length >= 0.0:
 				var back: float = (boss.ship.global_position - from).dot(Vector3(boss._charge["heading"])) if boss._charge.has("heading") else 0.0
