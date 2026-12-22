@@ -38,7 +38,7 @@ const STAGE_ROOMS := {
 		"log": "Bore log, deep shift: cut an alcove into the west cenote wall to cool the lamps. Left two chalk marks and a spare lamp wick.",
 	},
 	"highdraft_storm_bunker": {
-		"world": 3, "map": "park_crown", "site": "crown_apron", "at": [-144, 712], "skill": "grapple",
+		"world": 3, "map": "park_crown", "site": "crown_bowl", "at": [112, 520], "skill": "grapple",
 		"name": "Crown Storm Bunker",
 		"log": "Wind watch: storm shelter bolted under the crown apron when the anemometer snapped. Door latch still holds. Somebody left the thermos capped.",
 	},
@@ -134,7 +134,7 @@ const WARDS := {
 	"pit_wash_ward": {"world": 2, "site": "wash_berm", "at": [-464, -496]},
 	"sinkhole_cone_ward": {"world": 2, "site": "lava_channel_12", "at": [-226, -566]},
 	"islands_wing_ward": {"world": 3, "site": "mooring_pad_ramp", "at": [-168, 0]},
-	"crown_bajada_ward": {"world": 3, "site": "bajada_head", "at": [-384, -496]},
+	"crown_bajada_ward": {"world": 3, "site": "landing", "at": [-44, -530]},
 }
 
 const PLATE_NUDGES := {
