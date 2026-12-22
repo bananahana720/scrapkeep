@@ -11,6 +11,7 @@ const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
+const DustDevil := preload("res://src/world/dust_devil.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
@@ -2698,6 +2699,13 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 func _build_thermal(spec: Dictionary) -> Dictionary:
 	var at: Vector2 = spec["at"]
 	var base: Vector3 = ground.call(at.x, at.y, 0.0)
+	if _recipe_of(spec) == "dust_devil":
+		var devil := DustDevil.new()
+		devil.name = "DustDevil"
+		devil.position = base
+		devil.build(float(spec["radius"]), float(spec["height"]), FxLibrary.erosion_atlas())
+		add_child(devil)
+		return {"spec": spec, "base": base}
 	var column := MeshInstance3D.new()
 	var th := float(spec["height"])
 	column.mesh = PropMeshes.fluted_plume_column(float(spec["radius"]) * 0.5, float(spec["radius"]) * 1.3, th)
