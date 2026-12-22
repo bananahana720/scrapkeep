@@ -114,6 +114,8 @@ func _init() -> void:
 
 
 func add(key: String, value: float, at, type: String, team: String, crit := false) -> void:
+	if value <= 0.0:
+		return
 	for number in _numbers:
 		if number["key"] == key and number["type"] == type and number["team"] == team and number["since"] <= MERGE_WINDOW_S:
 			number["value"] += value

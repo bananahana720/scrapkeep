@@ -175,16 +175,10 @@ func _run() -> void:
 	_t.eq("Pad PauseMenu notes displays pad_back", pause_menu.row("notes").key, "pad_back")
 	for hidden_id in ["restart", "radio", "breath", "settings", "quit"]:
 		_t.eq("Pad PauseMenu clears bogus KBM keycap on %s" % hidden_id, pause_menu.row(hidden_id).key, "")
-	pause_menu._quit_held = 0.25
-	pause_menu._quit_ring.queue_redraw()
-	await _frames(2)
-	pause_menu._quit_held = 0.0
 	Glyphs.device = "kbm"
 	await _frames(2)
 	_t.eq("Live PauseMenu restore returns quit key to key_x", pause_menu.row("quit").key, "key_x")
 	_t.eq("Live PauseMenu restore returns resume key to key_f8", pause_menu.row("resume").key, "key_f8")
-	pause_menu._quit_ring.queue_redraw()
-	await _frames(2)
 	pause_menu.close()
 	await _frames(2)
 

@@ -17,16 +17,23 @@ const T := preload("res://tests/support/t.gd")
 #      never fades out; after it, the plates go;
 #   d  the chain counter's links, times sign and two digits fit its box, and its text is still
 #      the count;
-#   e  the notes' ultimate key wears the meter arc, inside its tile.
+#   e  the notes' ultimate key wears the meter arc, inside its tile;
+#   f  a tool that calls grows without ever covering its neighbour;
+#   g  at most four ready tools stand at full size, the picked and the last used ones; what refills
+#      is clearly smaller, and one that is ready again after its use comes back to the front;
+#   h  while the ball rolls the row shows one key at most, and none while a key stands on a thing.
 
 var _t := T.new("ui_ability_row_reads_test")
 
 
 func _initialize() -> void:
+	await process_frame
 	_reasons()
 	_set_piece()
 	_chain()
 	_notes_arc()
+	_no_overlap()
+	_ranks()
 	quit(_t.verdict())
 
 
@@ -83,10 +90,9 @@ func _set_piece() -> void:
 	root.add_child(bar)
 	bar.update_slots([AbilityState.new().slots()[0]], Color.WHITE)
 	bar.set_piece = true
-	_t.check("c: in the set piece the marks dim and the plates stay solid", is_equal_approx(bar.self_modulate.a, AbilityBar.SET_PIECE_ALPHA)
-		and is_equal_approx(bar.modulate.a, 1.0) and bar.plates_shown(), "self %.2f, modulate %.2f, plates %s" % [bar.self_modulate.a, bar.modulate.a, bar.plates_shown()])
+	_t.check("c: in the set piece the tools are away", is_zero_approx(bar.self_modulate.a), "self %.2f" % bar.self_modulate.a)
 	bar.set_piece = false
-	_t.check("c: after it, full marks and no plates", is_equal_approx(bar.self_modulate.a, 1.0) and not bar.plates_shown())
+	_t.check("c: after it, full marks", is_equal_approx(bar.self_modulate.a, 1.0))
 	bar.free()
 
 
@@ -110,3 +116,62 @@ func _notes_arc() -> void:
 	var side_room := 6.0 + ControlsDiagram.ICON * 0.5
 	_t.check("e: the arc stays inside its tile", reach <= minf(top_room, side_room), "reach %.1f, room %.1f" % [reach, minf(top_room, side_room)])
 	diagram.free()
+
+
+func _no_overlap() -> void:
+	var state := AbilityState.new()
+	var bar := AbilityBar.new()
+	root.add_child(bar)
+	bar.slots = state.slots()
+	bar.resting = false
+	var names := bar.slots.map(AbilityBar.slot_name)
+	for i in 60:
+		bar.step(1.0 / 60.0)
+	var worst := INF
+	for i in 40:
+		if i == 5:
+			for entry in bar.slots:
+				entry["selected"] = not entry.get("selected", false)
+		bar.step(1.0 / 60.0)
+		for n in names.size() - 1:
+			worst = minf(worst, bar.socket_on_screen(names[n + 1]).position.x - bar.socket_on_screen(names[n]).end.x)
+	_t.check("f: growing discs keep clear of each other", names.size() > 1 and worst > 0.0, "%d tools, least gap %.1f px" % [names.size(), worst])
+	bar.free()
+
+
+func _ranks() -> void:
+	var bar := AbilityBar.new()
+	root.add_child(bar)
+	bar.resting = false
+	var row: Array = []
+	for i in 6:
+		row.append({"id": "tool%d" % i, "slot": "tool%d" % i, "state": "ready", "charges": 1, "max_charges": 1, "cooldown_frac": 0.0, "icon": "", "key": "", "selected": i == 5})
+	var settle := func(states: Dictionary) -> void:
+		var now := row.duplicate(true)
+		for i in states:
+			now[i]["state"] = states[i]
+			now[i]["charges"] = 0
+		bar.update_slots(now, Color.WHITE)
+		for k in 200:
+			bar.step(1.0 / 60.0)
+	settle.call({})
+	var size := func(i: int) -> float: return bar.tool_scale("tool%d" % i)
+	_t.eq("g: of six ready tools four stand at full size, the picked one among them", bar.front(), ["tool5", "tool0", "tool1", "tool2"] as Array[String])
+	var span: Rect2 = bar.drawn_rect()
+	_t.check("g: the row covers from its first tool to its last and no further", span.encloses(bar.socket_on_screen("tool0")) and is_equal_approx(span.end.x, bar.socket_on_screen("tool5").end.x), str(span))
+	settle.call({0: "cooling"})
+	_t.check("g: a refilling tool is clearly smaller than a ready one", size.call(0) < size.call(1) * 0.65, "%.2f against %.2f" % [size.call(0), size.call(1)])
+	_t.check("g: and the next ready one takes its place", "tool3" in bar.front() and "tool0" not in bar.front(), str(bar.front()))
+	settle.call({3: "cooling"})
+	settle.call({})
+	_t.eq("g: ready again, what was used last stands in front", bar.front(), ["tool5", "tool3", "tool0", "tool1"] as Array[String])
+	settle.call({1: "active", 4: "active"})
+	var keys := func() -> int: return range(6).filter(func(i): return bar.key_presence("tool%d" % i) > 0.0).size()
+	_t.check("h: two tools call and one key shows", bar.presence("tool1") > 0.0 and bar.presence("tool4") > 0.0 and keys.call() == 1, "%d keys" % keys.call())
+	bar.key_elsewhere = true
+	_t.eq("h: and none while a key stands on a thing", keys.call(), 0)
+	bar.key_elsewhere = false
+	bar.resting = true
+	settle.call({})
+	_t.eq("h: at rest the whole row has its keys", keys.call(), 6)
+	bar.free()

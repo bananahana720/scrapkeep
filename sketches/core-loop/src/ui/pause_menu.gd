@@ -9,7 +9,6 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
-const Keycap := preload("res://src/ui/keycap.gd")
 const BuildRead := preload("res://src/ui/build_read.gd")
 const SettingRow := preload("res://src/ui/setting_row.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -31,8 +30,6 @@ const ROWS := [
 	{"id": "quit", "key": "key_x", "words": "Quit"},
 ]
 const VALUE_ROWS := ["radio", "breath"]
-const QUIT_KEY := KEY_X
-const QUIT_HOLD := 0.6
 const ARM_WORDS := {"restart": "Scrap this run? Press again", "quit": "Quit to desktop? Press again"}
 const ARM_SECONDS := 3.0
 const ARM_GUARD := 0.35
@@ -53,9 +50,6 @@ var _order: Array = []
 var _open := false
 var _hidden_layers: Array[CanvasLayer] = []
 var _tween: Tween
-var _quit_down := false
-var _quit_held := 0.0
-var _quit_ring: Control
 var _armed := ""
 var _armed_for := 0.0
 var build_read
@@ -126,11 +120,6 @@ func setup(game_ref) -> void:
 		rows_box.add_child(row)
 		_rows[spec["id"]] = row
 		_order.append(spec["id"])
-	_quit_ring = Control.new()
-	_quit_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_quit_ring.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_quit_ring.draw.connect(_draw_quit_ring)
-	_rows["quit"].add_child(_quit_ring)
 	build_read = BuildRead.new()
 	_root.add_child(build_read)
 	_root.resized.connect(_lay_build)
@@ -225,8 +214,6 @@ func sync_glyphs(force := false) -> void:
 		var row_ctrl = _rows.get(spec["id"])
 		if row_ctrl != null and row_ctrl.has_method("set_key"):
 			row_ctrl.set_key(_key_for_row(spec))
-	if _quit_ring != null:
-		_quit_ring.queue_redraw()
 
 
 func open() -> void:
@@ -474,58 +461,8 @@ func _input(event: InputEvent) -> void:
 			return
 		get_viewport().set_input_as_handled()
 		return
-	if _open and _quit_key(event):
-		get_viewport().set_input_as_handled()
-		return
 	if _open and _menu_key(event):
 		get_viewport().set_input_as_handled()
-
-
-func _quit_key(event: InputEvent) -> bool:
-	if not (event is InputEventKey and event.physical_keycode == QUIT_KEY):
-		return false
-	if event.echo:
-		return true
-	if event.pressed and _armed == "quit":
-		press("quit")
-		if _armed == "":
-			return true
-	_quit_down = event.pressed
-	if not event.pressed:
-		_quit_held = 0.0
-	_quit_ring.queue_redraw()
-	return true
-
-
-func step_quit(delta: float) -> void:
-	if not _open or not _quit_down:
-		return
-	_quit_held += delta
-	_quit_ring.queue_redraw()
-	if _quit_held >= QUIT_HOLD:
-		_quit_down = false
-		_quit_held = 0.0
-		confirm("quit")
-
-
-func quit_fill() -> float:
-	return clampf(_quit_held / QUIT_HOLD, 0.0, 1.0)
-
-
-func _draw_quit_ring() -> void:
-	var fill := quit_fill()
-	if fill <= 0.0:
-		return
-	var row: Control = _rows["quit"]
-	var key_id := String(_rows["quit"].key)
-	if key_id == "":
-		return
-	var cap := Keycap.size_of(key_id, ChoiceButton.KEY_H)
-	var kp: float = row.key_pad() if row.has_method("key_pad") else ChoiceButton.PAD
-	var centre := Vector2(kp + cap.x * 0.5, row.size.y * 0.5)
-	var radius := maxf(cap.x, cap.y) * 0.5 + 6.0
-	_quit_ring.draw_arc(centre, radius, 0.0, TAU, 32, Color(Palette.CHARCOAL, 0.6), 4.0)
-	_quit_ring.draw_arc(centre, radius, -PI * 0.5, -PI * 0.5 + TAU * fill, 32, Palette.AMBER, 3.0)
 
 
 func _toggles(event: InputEvent) -> bool:
@@ -555,6 +492,9 @@ func _menu_key(event: InputEvent) -> bool:
 		match code:
 			KEY_N:
 				press("restart")
+				return true
+			KEY_X:
+				press("quit")
 				return true
 			KEY_H:
 				press("head_home")
@@ -659,12 +599,9 @@ func _fade(show: bool) -> void:
 
 func _process(delta: float) -> void:
 	if not _open:
-		_quit_down = false
-		_quit_held = 0.0
 		if not visible:
 			set_process(false)
 		return
 	sync_glyphs()
-	step_quit(delta)
 	step_arm(delta)
 	_root.visible = not game.notes_held()
