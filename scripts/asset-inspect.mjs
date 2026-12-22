@@ -123,21 +123,24 @@ function imageSides(images, views, bin) {
   }
   return side;
 }
-export function webpSide(b) {
+export function webpSize(b) {
   if (
     b.length < 30 ||
     b.toString("latin1", 0, 4) !== "RIFF" ||
     b.toString("latin1", 8, 12) !== "WEBP"
   )
-    return 0;
+    return [0, 0];
   const kind = b.toString("latin1", 12, 16);
-  if (kind === "VP8X") return Math.max(b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1);
+  if (kind === "VP8X") return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
   if (kind === "VP8L") {
     const bits = b.readUInt32LE(21);
-    return Math.max((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1);
+    return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1];
   }
-  if (kind === "VP8 ") return Math.max(b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff);
-  return 0;
+  if (kind === "VP8 ") return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+  return [0, 0];
+}
+export function webpSide(b) {
+  return Math.max(...webpSize(b));
 }
 export function pixelSide(b) {
   const webp = webpSide(b);

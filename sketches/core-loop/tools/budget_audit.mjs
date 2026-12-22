@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { inspectGlb, webpSide } from "../../../scripts/asset-inspect.mjs";
+import { inspectGlb, webpSize } from "../../../scripts/asset-inspect.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SKETCH = "sketches/core-loop";
@@ -111,16 +111,36 @@ export function loadBudgets(root, file) {
   );
 }
 
-function textureSide(file, bytes) {
+// A texture stack is one sheet of equal layers, and the cap holds for each layer
+// (as in tests/asset_registry_test.gd).
+function layersOf(file) {
+  let row;
+  try {
+    row = fs.readFileSync(`${file}.import`, "utf8");
+  } catch (e) {
+    if (e.code === "ENOENT") return [1, 1];
+    throw e;
+  }
+  if (!/^importer="2d_array_texture"$/m.test(row)) return [1, 1];
+  const slices = (axis) => Number(new RegExp(`^slices/${axis}=(\\d+)$`, "m").exec(row)?.[1]) || 1;
+  return [slices("horizontal"), slices("vertical")];
+}
+
+function textureSize(file, bytes) {
   const ext = path.extname(file).toLowerCase();
-  if (ext === ".png" && bytes.length >= 24)
-    return Math.max(bytes.readUInt32BE(16), bytes.readUInt32BE(20));
-  if (ext === ".webp") return webpSide(bytes);
+  if (ext === ".png" && bytes.length >= 24) return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+  if (ext === ".webp") return webpSize(bytes);
   if (ext === ".hdr") {
     const m = /-Y (\d+) \+X (\d+)/.exec(bytes.subarray(0, 256).toString("latin1"));
-    return m ? Math.max(Number(m[1]), Number(m[2])) : 0;
+    return m ? [Number(m[2]), Number(m[1])] : [0, 0];
   }
-  return 0;
+  return [0, 0];
+}
+
+function textureSide(file, bytes) {
+  const [width, height] = textureSize(file, bytes);
+  const [across, down] = layersOf(file);
+  return Math.ceil(Math.max(width / across, height / down));
 }
 
 export function measureRegistry(root) {

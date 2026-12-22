@@ -222,6 +222,46 @@ test("a texture above 2048 passes only with an exception field", () => {
   );
 });
 
+test("a texture array is capped by one layer, and an oversized layer still fails", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "budget-audit-"));
+  try {
+    const dir = path.join(root, "sketches/core-loop/assets");
+    fs.mkdirSync(dir, { recursive: true });
+    const webp = (name, width, height, across, down) => {
+      const b = Buffer.alloc(30);
+      b.write("RIFF", 0);
+      b.write("WEBPVP8X", 8);
+      b.writeUIntLE(width - 1, 24, 3);
+      b.writeUIntLE(height - 1, 27, 3);
+      fs.writeFileSync(path.join(dir, name), b);
+      if (across)
+        fs.writeFileSync(
+          path.join(dir, `${name}.import`),
+          `[remap]\nimporter="2d_array_texture"\n[params]\nslices/horizontal=${across}\nslices/vertical=${down}\n`,
+        );
+      return { id: name, path: `res://assets/${name}`, class: "texture" };
+    };
+    const rows = [
+      webp("fits.webp", 8192, 4096, 4, 2),
+      webp("planted.webp", 8192, 8192, 4, 2),
+      webp("plain.webp", 4096, 2048),
+    ];
+    fs.writeFileSync(path.join(dir, "registry.json"), JSON.stringify({ assets: rows }));
+    const measured = measureRegistry(root);
+    assert.deepEqual(
+      measured.map((a) => a.texture_side),
+      [2048, 4096, 4096],
+    );
+    const failed = evaluate(measured, budgets).failures.filter((f) => /texture side/.test(f));
+    assert.deepEqual(
+      failed.map((f) => f.split(":")[0]),
+      ["planted.webp", "plain.webp"],
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("enemy bones at 40 pass and at 41 fail", () => {
   const e = (n) => base().concat(asset({ id: "rig", class: "enemy", tris: 100, bones: n }));
   assert.deepEqual(evaluate(e(40), budgets).failures, []);
