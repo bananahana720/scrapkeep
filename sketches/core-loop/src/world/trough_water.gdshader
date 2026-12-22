@@ -35,6 +35,7 @@ uniform float tongue_m = 14.0;
 const float FLOW_MPS = 24.0;
 const float HEAD_MPS = 31.0;
 // Waves that stand where they are while the water runs through them.
+const float OVERHANG_M = 3.4;
 const float STANDING_M = 11.0;
 const float STANDING_HIGH_M = 0.24;
 
@@ -67,7 +68,9 @@ vec2 standing(vec2 at) {
 }
 
 void vertex() {
-	back_m = front_m - UV.x;
+	// Its front is never one line across: tongues of it shoot ahead and fall back.
+	float tongue = (textureLod(water_waves, vec2(UV.y * 0.31, TIME * 0.045), 2.0).b - 0.5) * 11.0;
+	back_m = front_m - UV.x + tongue * (1.0 - smoothstep(10.0, 40.0, abs(front_m - UV.x)));
 	vec3 side = NORMAL;
 	float deep_m = depth_behind(back_m);
 	float held = sqrt(max(radius_m * radius_m - pow(radius_m - min(deep_m, radius_m), 2.0), 0.0)) + flat_m * 0.5;
@@ -100,8 +103,10 @@ void vertex() {
 	vec2 off = vec2(across, up - radius_m);
 	off = vec2(off.x * cos(lean) - off.y * sin(lean), off.x * sin(lean) + off.y * cos(lean));
 	VERTEX.y += bow_up(UV.x, bow) * (1.0 - smoothstep(bow_span.y, bow_span.y + 4.0, UV.x));
-	VERTEX += side * (off.x + sin(lean) * flat_m * 0.5) + vec3(0.0, off.y + radius_m, 0.0);
+	// The crest outruns its own foot and hangs over it.
 	vec3 ahead = cross(vec3(0.0, 1.0, 0.0), side);
+	VERTEX += ahead * OVERHANG_M * smoothstep(0.35, 1.0, up / crest_deep_m) * (1.0 - smoothstep(4.0, 11.0, back_m)) * (1.0 - open);
+	VERTEX += side * (off.x + sin(lean) * flat_m * 0.5) + vec3(0.0, off.y + radius_m, 0.0);
 	way_along = normalize(mat3(VIEW_MATRIX) * ahead);
 	way_side = normalize(mat3(VIEW_MATRIX) * (side * cos(lean) + vec3(0.0, sin(lean), 0.0)));
 	way_up = normalize(mat3(VIEW_MATRIX) * (vec3(0.0, cos(lean), 0.0) - side * sin(lean)));
@@ -128,7 +133,10 @@ void fragment() {
 	// Slopes of what the vertices drew: the swell, the waves that stand, the head's lumps, the crown of the stream.
 	vec3 swell = water_wave(run * vec2(0.8, 1.0), 5.0);
 	vec2 stands = standing(at_m);
-	vec2 lumps = water_wave(over, 5.0).xy * 1.6 + water_wave(over.yx + 3.0, 2.2).yx * 3.2;
+	vec3 heap = water_wave(over, 5.0);
+	vec3 lump = water_wave(over.yx + 3.0, 2.2);
+	vec2 lumps = heap.xy * 1.6 + lump.yx * 3.2;
+	float high = heap.z / (HEIGHT_RMS_M * 5.0) * 0.5 + lump.z / (HEIGHT_RMS_M * 2.2) * 0.8;
 
 	// White at the head, along the boards, on the crests of standing waves, and in drifts between.
 	float drift = texture(water_waves, run / vec2(71.0, 23.0)).b + 0.5 * (swell.z / (HEIGHT_RMS_M * 5.0 * 7.0));
@@ -136,7 +144,7 @@ void fragment() {
 	float cover = mix(0.10, 0.52, smoothstep(0.38, 0.72, drift));
 	cover += 0.30 * smoothstep(0.02, 0.30, stands.x) * body;
 	cover += 0.55 * (1.0 - smoothstep(0.1, 1.7, to_edge + (drift - 0.5) * 1.6));
-	cover = mix(cover, 0.97, head * head) + loose * 0.4;
+	cover = mix(cover, 0.62 + 0.24 * high, head * head) + loose * 0.4;
 
 	WaterRun w;
 	w.at = at_m;

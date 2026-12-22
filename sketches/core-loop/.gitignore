@@ -6,6 +6,7 @@ assets/music_ace/.gdignore
 !assets/textures/*.webp.import
 !assets/textures/pbr/*.png.import
 !assets/textures/surfaces/*.webp.import
+!assets/textures/water/*.png.import
 !assets/textures/fx/*.png.import
 !assets/textures/ui/*.png.import
 !assets/cosmetics/decals/*.png.import

@@ -120,9 +120,9 @@ WaterFace water_face(WaterRun w, mat3 frame, vec3 vertex, vec3 view, vec2 screen
 	float froth = texture(water_foam, (slow + run * 0.5) / (FOAM_M * vec2(1.3, 0.9))).g;
 	// Mixed ranks bunch round the middle. This spreads them again.
 	f.web = smoothstep(0.08, 0.92, mix(lace, strings, 0.42));
-	f.white = water_white(f.web, clamp(w.cover, 0.0, 1.0), 0.16);
+	f.white = water_white(f.web, clamp(w.cover, 0.0, 1.0), 0.24);
 	float thick = water_white(f.web, clamp(w.cover - 0.28, 0.0, 1.0), 0.45);
-	f.white *= mix(mix(0.45, 1.0, froth), 1.0, max(thick, smoothstep(0.02, 0.1, w.pixel)));
+	f.white *= mix(mix(0.62, 1.0, smoothstep(0.2, 0.6, froth)), 1.0, max(thick, smoothstep(0.012, 0.06, w.pixel)));
 
 	vec2 lean = w.lean + (chop.xy * 0.9 + ripple.xy * 0.55) * w.chop + (vec2(lace, strings) - 0.5) * thick * 0.5 * (1.0 - far);
 	f.normal = normalize(frame[2] - frame[0] * lean.x - frame[1] * lean.y);
