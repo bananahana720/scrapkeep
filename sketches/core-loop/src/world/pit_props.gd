@@ -115,7 +115,7 @@ var _marks: GuideMarks = null
 ## ctx: height, pieces, player, gravity and, when present, ground (the guide rings sit on it), combat,
 ## flatten, home_at, sfx, shake and draw.
 ## `broken` keeps the part ids already knocked out in this stage and is written to as more fall.
-func build(rows: Array, ctx: Dictionary, broken: Dictionary) -> void:
+func build(fall_rows: Array, ctx: Dictionary, broken: Dictionary) -> void:
 	teardown()
 	_ctx = ctx
 	_broken = broken
@@ -123,7 +123,7 @@ func build(rows: Array, ctx: Dictionary, broken: Dictionary) -> void:
 		_marks = GuideMarks.new()
 		add_child(_marks)
 		_marks.setup(ctx.ground, SURFACE_WORLD)
-	for row: Dictionary in rows:
+	for row: Dictionary in fall_rows:
 		_loads.append(_make(row))
 	for l in _loads:
 		_restore(l)
