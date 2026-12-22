@@ -29,7 +29,7 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade) {
 	vec2 dy = dFdy(p.xz);
 	float pixel = max(length(dx), length(dy));
 	float near = 1.0 - smoothstep(0.03, 0.20, pixel);
-	vec4 marks = texture(world_works, vec3(at, 0.0));
+	vec4 laid = texture(world_works, vec3(at, 0.0));
 	vec4 worn = texture(world_works, vec3(at, 1.0));
 	float grit = world_patch(p.xz * 2.3) - 0.5;
 	float clod = world_patch(p.xz * 0.71 + 4.1) - 0.5;
@@ -48,16 +48,16 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade) {
 	float rim = (1.0 - smoothstep(1.4, 4.4, back)) * step(worn.g, 0.95);
 	if (rim > 0.0) {
 		WorldScan broken = world_flat(world_floor_layers.w, p.xz, dx, dy, 3.4);
-		vec3 stone = mine_bench_tone(p.y) * 0.56 * (0.55 + 0.95 * broken.ah.a);
+		vec3 chips = mine_bench_tone(p.y) * 0.56 * (0.55 + 0.95 * broken.ah.a);
 		float t = smoothstep(0.30, 0.62, rim + 0.38 * (broken.ah.a - 0.5));
-		base.albedo = mix(base.albedo, stone, t);
+		base.albedo = mix(base.albedo, chips, t);
 		base.normal = normalize(mix(base.normal, normalize(n + broken.slope * 1.25 * near), t));
 		base.roughness = mix(base.roughness, 0.88, t);
 		base.occlusion *= 1.0 - 0.35 * t * (1.0 - broken.ah.a);
 	}
 
 	// Ore that rolled off a load or down a face. Coarse at its edge, its own colour throughout.
-	float heap = marks.b;
+	float heap = laid.b;
 	if (heap > 0.0) {
 		WorldScan ore = world_scatter(world_floor_layers.z, p.xz, dx, dy, mix(1.7, 2.9, 1.0 - heap));
 		float cover = heap * 1.35 + 0.42 * clod + 0.30 * grit + 0.62 * (ore.ah.a - 0.5);
@@ -70,8 +70,8 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade) {
 	}
 
 	// A graded road: a packed bed, a windrow of stones the grader pushed aside, and the ruts of loaded wheels.
-	float lane = marks.r * 2.0;
-	float single = marks.g * 8.0;
+	float lane = laid.r * 2.0;
+	float single = laid.g * 8.0;
 	if (min(lane, single * 0.25) < 1.35 && flat_ground > 0.0) {
 		vec2 step_m = vec2(1.0) / world_works_rect.zw;
 		vec2 lean = vec2(textureLod(world_works, vec3(at + vec2(step_m.x, 0.0), 0.0), 0.0).r - textureLod(world_works, vec3(at - vec2(step_m.x, 0.0), 0.0), 0.0).r,
@@ -141,7 +141,7 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade) {
 	}
 
 	// Pit water leaves a white crust, then a wet brown one, then nothing but itself.
-	float pool = marks.a;
+	float pool = laid.a;
 	if (pool > 0.0) {
 		float level = pool + 0.26 * drift + 0.09 * clod + 0.03 * grit;
 		float crust = smoothstep(0.10, 0.24, level + 0.10 * (base.occlusion - 0.8));

@@ -2126,6 +2126,10 @@ func _lay_command_cables(scenery: Node3D, sites: ParkSites, paths: Array) -> voi
 	jacket.vertex_color_use_as_albedo = true
 	jacket.vertex_color_is_srgb = true
 	jacket.roughness = 0.9
+	jacket.uv1_triplanar = true
+	jacket.normal_enabled = true
+	jacket.normal_texture = load("res://assets/textures/pbr/nb3_w2_quarry_iron_normal.png")
+	jacket.roughness_texture = load("res://assets/textures/pbr/nb3_w2_quarry_iron_roughness.png")
 	var coupler := EnemyBossCraft.dig_cable_coupler(0.34)
 	var ground := func(x: float, z: float) -> float: return sites.height(Vector2(x, z))
 	var count := 0
