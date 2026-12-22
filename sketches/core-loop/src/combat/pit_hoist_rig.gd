@@ -144,7 +144,7 @@ func _build_lane(deg: float) -> void:
 	_plate(ramp, out, CREST, FOOT, _look.spoil())
 	for k in 9:
 		var r := lerpf(CREST + 0.4, FOOT - 6.0, k / 8.0)
-		ramp.add_child(Look.view(Look.skin(_stripe(out, r, 0.9, 0.0)), _look.timber()))
+		ramp.add_child(Look.view(Look.skin(_stripe(out, r, 0.9, 0.0)), _look.sleeper()))
 	_place(ramp)
 	var skip := AnimatableBody3D.new()
 	skip.name = "Skip%d" % int(deg)
@@ -344,7 +344,7 @@ func break_deck() -> void:
 
 
 func make_rock(radius: float) -> Node3D:
-	var rock := Look.view(Look.rock(radius), _look.spoil())
+	var rock := Look.view(Look.rock(radius), _look.loose_rock())
 	add_child(rock)
 	return rock
 

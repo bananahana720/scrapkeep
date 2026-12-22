@@ -4,6 +4,7 @@ extends RefCounted
 
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 
 const SHEAVE_UP := 116.0
 const ROPE_RADIUS := 0.16
@@ -28,7 +29,36 @@ func timber() -> StandardMaterial3D:
 
 
 func spoil() -> StandardMaterial3D:
-	return _plain("spoil", Palette.SANDSTONE.darkened(0.4), 0.0)
+	var ground := ParkDefs.QUARRY_GROUND
+	return _surface(ground.maps[0], ground.tint, ground.metres[0], true)
+
+
+func sleeper() -> StandardMaterial3D:
+	return _surface("w2_timber_shoring", Color(1.12, 1.08, 1.04), 2.4, false)
+
+
+func loose_rock() -> StandardMaterial3D:
+	return _plain("rock", Palette.SANDSTONE.darkened(0.4), 0.0)
+
+
+func _surface(id: String, tint: Color, metres: float, world: bool) -> StandardMaterial3D:
+	if _paint.has(id):
+		return _paint[id]
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "pit_hoist_" + id
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = tint
+	mat.albedo_texture = load("res://assets/textures/pbr/nb3_%s_albedo.png" % id)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = world
+	mat.uv1_scale = Vector3.ONE / metres
+	mat.normal_texture = Palette.look_normal(id)
+	mat.normal_enabled = true
+	mat.roughness_texture = Palette.look_roughness(id)
+	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	_paint[id] = mat
+	return mat
 
 
 func rope() -> StandardMaterial3D:
