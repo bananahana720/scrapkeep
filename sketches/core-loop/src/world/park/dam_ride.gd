@@ -91,17 +91,25 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	_collecting = false
 	if not _entered and pos.z >= 0.0:
 		_entered = true
+		_trace("lift", v)
 		spill = maxf(spill, v.z)
-	if pos.y >= rise - 5.0:
+	if not _climbed and pos.y >= rise - 5.0:
 		_climbed = true
+		_trace("crest", v)
 	if _climbed and not AppShell.headless():
 		if _spray == null:
 			_spray = _make_spray(player)
 		_spray.material.set_shader_parameter("wash", smoothstep(run - 15.0, run - 3.5, pos.z) * smoothstep(rise - 16.0, rise - 10.0, pos.y))
 	if _climbed and pos.z >= run and pos.y > rise - 10.0:
+		_trace("crossing", v)
 		return true
 	player.add_external_accel(current(pos, v, gravity))
 	return false
+
+
+func _trace(event: String, velocity: Vector3) -> void:
+	if OS.has_environment("DAM_TRACE"):
+		print("SPILL %d %s %.2f %.2f" % [Engine.get_process_frames(), event, Vector2(velocity.x, velocity.z).length(), velocity.y])
 
 
 func _push_toward(player, to: Vector3, v: Vector3) -> void:
