@@ -7,8 +7,8 @@
     "id": "dam_pour_derrick",
     "kind": "derrick",
     "at": [
-     -120.0,
-     600.0
+     -136.0,
+     588.0
     ],
     "yaw_deg": 90.0,
     "phase_s": 0.0
@@ -16,21 +16,15 @@
    {
     "id": "wheelhouse_sluice",
     "kind": "sluice",
-    "at": [
-     20.0,
-     -280.0
-    ],
-    "yaw_deg": -90.0,
+    "at": [60.0, -320.0],
+    "yaw_deg": 0.0,
     "phase_s": 4.0
    },
    {
     "id": "rim_batch_conveyor",
     "kind": "conveyor",
-    "at": [
-     -200.0,
-     -240.0
-    ],
-    "yaw_deg": 45.0,
+    "at": [2.0, -260.0],
+    "yaw_deg": 135.0,
     "phase_s": 7.0
    }
   ],
