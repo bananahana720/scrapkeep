@@ -69,7 +69,10 @@ export function planHookChecks(changedFiles, exists = (f) => existsSync(path.joi
   const hasUiAudit = changedFiles.some((f) => UI_AUDIT_TRIGGER.test(f));
   const hasBriefs = changedFiles.some((f) => BRIEFS_TRIGGER.test(f));
   const hasKnownFailing = changedFiles.includes(KNOWN_FAILING_LEDGER);
-  return { jsFiles, hasSketch, hasDocsOrPkg, hasUiAudit, hasBriefs, hasKnownFailing };
+  const scripts = changedFiles.filter(
+    (f) => f.startsWith("sketches/core-loop/") && f.endsWith(".gd"),
+  );
+  return { jsFiles, scripts, hasSketch, hasDocsOrPkg, hasUiAudit, hasBriefs, hasKnownFailing };
 }
 
 function runStep(label, cmd, args, { cwd = root, spawn = spawnSync } = {}) {
@@ -103,6 +106,7 @@ export function executeHookPlan(
   } = {},
 ) {
   let ok = true;
+  let loadMs = 0;
   const ranLabels = [];
 
   if (plan.jsFiles.length > 0) {
@@ -204,7 +208,19 @@ export function executeHookPlan(
     if (!r.ok) ok = false;
   }
 
-  return { ok, ranLabels };
+  if (plan.scripts?.length > 0) {
+    ranLabels.push(`load(${plan.scripts.length})`);
+    const r = runStep(
+      "load",
+      process.execPath,
+      [path.join(cwd, "scripts/load-check.mjs"), ...plan.scripts],
+      { cwd, spawn },
+    );
+    loadMs = r.ms;
+    if (!r.ok) ok = false;
+  }
+
+  return { ok, ranLabels, loadMs };
 }
 
 export function evaluateHookOutcome({
@@ -284,9 +300,9 @@ if (isMain(import.meta.url)) {
     }
 
     const plan = planHookChecks(files);
-    const { ok, ranLabels } = executeHookPlan(plan);
+    const { ok, ranLabels, loadMs } = executeHookPlan(plan);
     const loadEnd = os.loadavg()[0];
-    const elapsedS = (performance.now() - started) / 1000;
+    const elapsedS = (performance.now() - started - loadMs) / 1000;
     const outcome = evaluateHookOutcome({
       ok,
       elapsedS,
