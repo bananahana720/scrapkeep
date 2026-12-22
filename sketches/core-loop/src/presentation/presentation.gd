@@ -11,6 +11,7 @@ const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
 const StatusMarks := preload("res://src/presentation/status_marks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const LunchTin := preload("res://src/presentation/lunch_tin.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
 const TitleStage := preload("res://src/presentation/title_stage.gd")
 const WardenRing := preload("res://src/presentation/warden_ring.gd")
@@ -176,6 +177,8 @@ func setup(ctx_ref, staged := false) -> void:
 	hero_assets = HeroAssets.new()
 	add_child(hero_assets)
 	hero_assets.setup(ctx)
+	if ctx.lunch != null:
+		LunchTin.new().setup(ctx.lunch, ctx.player.pod_mount())
 	if staged:
 		await get_tree().process_frame
 	grapple_rig = GrappleRig.new()
