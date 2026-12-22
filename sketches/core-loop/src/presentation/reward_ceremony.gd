@@ -20,6 +20,8 @@ const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 signal started(part_id: String)
 signal revealed(part_id: String)
 signal closed(part_id: String)
+# A part's own card went up, so its codex record needs no card of its own.
+signal carded(part_id: String)
 
 const SETTING := "ceremony"
 const SEEN_FILE := "reward-finds.json"
@@ -317,6 +319,11 @@ func has_card(part_id: String) -> bool:
 	return _is_held(part_id) or not view.card.is_empty() and view.card.get("find", {}).get("part", "") == part_id
 
 
+# No room to hold another find: one more is named at the ball and never carded.
+func full() -> bool:
+	return _queue.size() + _cards.size() >= MAX_HELD
+
+
 func may_show_card() -> bool:
 	return _busy() == null or _busy().settled(ScreenBusy.FIND_HOLD)
 
@@ -397,6 +404,7 @@ static func _is_crest(find: Dictionary) -> bool:
 func _show_card(find: Dictionary, start: int, in_ceremony: bool) -> void:
 	if not _display_only(find):
 		_mark_seen(find["part"])
+		carded.emit(find["part"])
 	view.card = card_state(find, start, in_ceremony)
 
 

@@ -596,6 +596,8 @@ func setup(game_ref) -> void:
 	pickup_lines.busy = _busy
 	_busy.lost.connect(_on_card_lost)
 	_busy.add_source(holding_dialogue)
+	# Nothing may start between the stage card and the first driving lesson only to be taken down.
+	_busy.add_source(func(): return first_steps != null and first_steps.drive_leads())
 	_busy.opening_line = _opening_line
 	if game.presentation != null and game.presentation.get("flourish") != null:
 		game.presentation.flourish.hold_intro = _hold_crew
@@ -1451,7 +1453,8 @@ func _toast_top() -> float:
 
 func _name_part(part_id: String) -> void:
 	var presentation = game.get("presentation")
-	if presentation != null and presentation.has_find_card(part_id):
+	# A find's card says its name; in a fight that card is held, so the ball says it now.
+	if presentation != null and presentation.has_find_card(part_id) and not (_busy != null and _busy.fighting()):
 		return
 	if _busy == null or _busy.claim(PART_KEY, ScreenBusy.Rank.EVENT):
 		part_name.show_part(part_id)

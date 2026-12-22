@@ -282,7 +282,8 @@ func _waits() -> bool:
 	if get_tree().paused or _close_up():
 		return true
 	var busy = _busy()
-	if busy != null and _game.flow.in_play() and not busy.open_to(SLOT, busy.Rank.LINE):
+	# A line starts over a message or a note, never over a find's card already up: it waits.
+	if busy != null and _game.flow.in_play() and not busy.open_to(SLOT, busy.Rank.FIND):
 		return true
 	var opening = _game.get("opening")
 	return opening != null and opening.waits("moss")

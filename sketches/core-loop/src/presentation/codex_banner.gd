@@ -204,8 +204,7 @@ func show_discovery(title: String, category: String, detail := "", kicker := "Ne
 	var key := id if id != "" else "%s:%s" % [category, title]
 	if cards:
 		style = "auto"
-		if profile == null and storage_dir != "":
-			profile = UiProfile.new(storage_dir)
+		_open_record()
 		if _queue.any(func(item: Array): return item[6] == key):
 			return
 		if every_time:
@@ -254,6 +253,17 @@ func dismiss(clear_queue := true) -> void:
 			for item in _queue:
 				_busy.done(item[6])
 		_queue.clear()
+
+
+# Told about on another card: a later find of it raises none here.
+func mark_seen(key: String) -> void:
+	_open_record()
+	_mark_seen(key)
+
+
+func _open_record() -> void:
+	if profile == null and storage_dir != "":
+		profile = UiProfile.new(storage_dir)
 
 
 func _was_seen(key: String) -> bool:

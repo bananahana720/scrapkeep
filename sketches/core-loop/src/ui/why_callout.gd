@@ -103,7 +103,8 @@ func clear() -> void:
 
 
 func _busy():
-	return game.ctx.get("screen_busy") if game != null and game.ctx != null else null
+	var ctx = game.get("ctx") if game != null else null
+	return ctx.get("screen_busy") if ctx != null else null
 
 
 # One card at a time, under everything else: a trick that cannot be shown now is taught next time.
