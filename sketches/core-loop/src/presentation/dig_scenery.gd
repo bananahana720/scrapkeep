@@ -10,6 +10,8 @@ const ParkSites := preload("res://src/presentation/park_sites.gd")
 const MineGallery := preload("res://src/presentation/mine_gallery.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
+const BASALT_WALL_PIECE_SHADER := preload("res://assets/park/basalt_wall_piece.gdshader")
+const SK_BASALT_WALL_A_GLB := "res://assets/models/park/sk_basalt_wall_a.glb"
 const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
 const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -1644,6 +1646,49 @@ static func basalt_column_collider_spec(spec: Dictionary) -> Dictionary:
 	return bounds
 
 
+func _place_basalt_wall_a_preview(sites: ParkSites, wall_holder: Node3D, col_holder: Node3D, glance_mat: PhysicsMaterial) -> void:
+	if not ResourceLoader.exists(SK_BASALT_WALL_A_GLB):
+		return
+	var packed := load(SK_BASALT_WALL_A_GLB) as PackedScene
+	if packed == null:
+		return
+	var at := Vector2(-249.0, -552.0)
+	var gy: float = sites.height(at)
+	var xf := Transform3D(Basis(Vector3.UP, 0.35), Vector3(at.x, gy - 0.45, at.y))
+	print("BASALT_WALL_A_PREVIEW placed at ", at, " y=", gy)
+	var inst := packed.instantiate() as Node3D
+	inst.name = "BasaltWallPieceA_Preview"
+	inst.transform = xf
+	var col_mat := ShaderMaterial.new()
+	col_mat.shader = BASALT_WALL_PIECE_SHADER
+	var cap_mat: Material = _dir_cache.get("basalt_stone", null)
+	for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+		if mi.name.ends_with("-col"):
+			mi.visible = false
+			var body := StaticBody3D.new()
+			body.name = "BasaltWallPieceA_Col"
+			body.collision_layer = 1
+			body.physics_material_override = glance_mat
+			var cs := CollisionShape3D.new()
+			var shape := mi.mesh.create_trimesh_shape() if mi.mesh != null else null
+			if shape != null:
+				cs.shape = shape
+				body.add_child(cs)
+				body.transform = xf * mi.transform
+				col_holder.add_child(body)
+			continue
+		if mi.name.ends_with("_cap") and cap_mat != null:
+			mi.material_override = cap_mat
+		else:
+			mi.material_override = col_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.visibility_range_end = 700.0
+		mi.visibility_range_end_margin = 50.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		GraphicsPreset.register_scenery(mi)
+	wall_holder.add_child(inst)
+
+
 func _place_malpais_basalt(sites: ParkSites) -> void:
 	var specs := malpais_basalt_specs()
 	var wall_holder := Node3D.new()
@@ -1672,8 +1717,14 @@ func _place_malpais_basalt(sites: ParkSites) -> void:
 			packed_cache[kind] = load(p) as PackedScene if ResourceLoader.exists(p) else null
 		return packed_cache[kind]
 
+	var preview_wall_a := true
+	if preview_wall_a:
+		_place_basalt_wall_a_preview(sites, wall_holder, col_holder, glance_mat)
+
 	for i in specs.size():
 		var spec: Dictionary = specs[i]
+		if preview_wall_a and String(spec.get("stand", "")) == "drop_west":
+			continue
 		var at: Vector2 = spec["at"]
 		var s: float = float(spec["scale"])
 		var kind := String(spec["kind"])
