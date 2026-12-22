@@ -14,6 +14,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const EJECT_MARK_LIVE := 0.3
 const BANK_LIVE := 4.0
+const BANK_RUNOFF := 2.25
 const RESIDUAL_HEAT := 2.2
 const BANK_GAP := 3.1
 const BANK_LEAD := 1.5
@@ -507,7 +508,7 @@ static func heat_bank(mark, arena, ball: Vector3, velocity: Vector3, abandoned :
 	# A stationary ball has no leading side. Centre the pour over it.
 	var start := ahead - side * BANK_SPAN * 0.5 * (1.0 - smoothstep(0.0, 8.0, absf(speed)))
 	mark.commit_sector("slag_ring_bank", mark.Threat.Type.INSTANT, arena.global_position,
-		Vector2(arena.FLOOR_R, arena.BANK_R - 3.0), start, start + side * BANK_SPAN,
+		Vector2(arena.FLOOR_R - BANK_RUNOFF, arena.BANK_R - 3.0), start, start + side * BANK_SPAN,
 		Rules.SLAG_REACH, Rules.SLAG_WARN, RESIDUAL_HEAT if abandoned else BANK_LIVE)
 
 
