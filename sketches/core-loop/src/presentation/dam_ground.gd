@@ -1,5 +1,6 @@
 extends Node3D
 
+const BossModel := preload("res://src/boss/boss_model.gd")
 const Water := preload("res://src/world/park/dam_water.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
@@ -30,6 +31,11 @@ func build(w, lamp: Material, iron: Material) -> void:
 		for k in 3:
 			var light := Lamp.instantiate() as Node3D
 			row.add_child(light)
+			# The low chase lens skims these plates after the rider passes.
+			for piece: MeshInstance3D in light.find_children("*", "MeshInstance3D", true, false):
+				BossModel.colour_view(piece)
+				piece.visibility_range_begin = 6.0
+				piece.visibility_range_begin_margin = 1.0
 			_glass.append(light.find_child("Chevron", true, false))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -102,7 +108,10 @@ func pose(w, driver, base: Vector3) -> void:
 			var light := strip.get_child(k) as Node3D
 			if moved or not is_equal_approx(light.position.x, x) or light.position.z == 0.0:
 				var at := Vector3(x, 0.0, base.z - Count.LAMP_RUN + k * 7.0)
-				light.position = _drape(w, at, 0.38)
+				var along := _drape(w, at + Vector3.BACK, 0) - _drape(w, at + Vector3.FORWARD, 0)
+				var across := _drape(w, at + Vector3.RIGHT, 0) - _drape(w, at + Vector3.LEFT, 0)
+				light.basis = Basis.looking_at(-along, along.cross(across))
+				light.position = _drape(w, at, 0.28)
 			_glass[i * 3 + k].material_override = _on if k < count.lit_steps() else _off
 	_lip.visible = count.phase > 1 and count.time >= 0.0 and not count.live()
 	if _lip.visible and base != _last_lip:
