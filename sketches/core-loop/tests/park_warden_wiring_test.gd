@@ -334,8 +334,10 @@ func _check_park(game, path: String, stage: int) -> void:
 		t.check(label + " mount driver", w.mount_driver != null)
 		if w.mount_driver != null:
 			var script := family
-			if family == "reactor":
-				script = "dam" if mounting == "dam_face" else "flume"
+			if family == "reactor" and mounting == "dam_face":
+				script = "dam"
+			elif variant == "meltdown":
+				script = "flume"
 			t.eq(label + " driver script", w.mount_driver.get_script().resource_path, "res://src/combat/warden_%s.gd" % script)
 	else:
 		t.check(label + " no mount driver", w.mount_driver == null)
