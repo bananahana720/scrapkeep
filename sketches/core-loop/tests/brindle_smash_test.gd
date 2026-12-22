@@ -72,6 +72,7 @@ func _smashes(hz: int) -> void:
 	var out := []
 	var slow := []
 	var high := []
+	var gone := []
 	for row in FROM:
 		for speed in SPEEDS:
 			tried += 1
@@ -89,7 +90,9 @@ func _smashes(hz: int) -> void:
 				_boss.advance(1.0 / hz)
 				await physics_frame
 				if _game.player.kit.line_state != Augments.LINE_SMASH:
-					hit = _boss.scooter_speed() > Works.FLEE_SPEED * 0.7
+					hit = is_instance_valid(_boss.scooter) and _boss.scooter_speed() > Works.FLEE_SPEED * 0.7
+					if not is_instance_valid(_boss.scooter):
+						gone.append([row, speed, _boss.state_name()])
 					break
 			if not hit:
 				continue
@@ -101,7 +104,7 @@ func _smashes(hz: int) -> void:
 			if after < before - 2.0:
 				slow.append([row, speed, snappedf(before, 0.1), snappedf(after, 0.1)])
 			if _planted(hz, "--plant-over-the-rim"):
-				_game.player.shove(arena.dir(arena.angle_of(_game.player.ball_position())) * 45.0)
+				_game.player.add_velocity(arena.dir(arena.angle_of(_game.player.ball_position())) * 45.0 + Vector3.UP * 14.0)
 			if _planted(hz, "--plant-high-throw"):
 				_game.player.add_velocity(Vector3.UP * 18.0)
 			var far := 0.0
@@ -116,7 +119,7 @@ func _smashes(hz: int) -> void:
 				out.append([row, speed, snappedf(far, 0.1)])
 			if rise > LOW:
 				high.append([row, speed, snappedf(rise, 0.1)])
-	_t.check("%d Hz the line brings the ball to him" % hz, met * 4 >= tried * 3, "%d of %d" % [met, tried])
+	_t.check("%d Hz the line brings the ball to him" % hz, met * 4 >= tried * 3, "%d of %d, gone %s" % [met, tried, gone])
 	_t.check("%d Hz a smash never carries the ball over the rim" % hz, met > 0 and out.is_empty(), "%s" % [out])
 	_t.check("%d Hz a smash keeps the speed the ball came in with" % hz, met > 0 and slow.is_empty(), "%s" % [slow])
 	_t.check("%d Hz a smash throws the ball low" % hz, met > 0 and high.is_empty(), "%s" % [high])
