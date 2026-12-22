@@ -882,8 +882,11 @@ export function buildReceipt({
 }
 
 export const MISSING_VERDICT = "no verdict line: the test ended early";
+export const NOTHING_CHECKED =
+  "passed without checking anything: every check sits in a loop or branch that never ran, so this test cannot fail. Check the size of what it loops over first";
 
 const failVerdictLine = /^[\w.-]+: FAIL\b/m;
+const emptyPassLine = /^([\w.-]+): PASS \(0 checks\)\s*$/m;
 
 export function judge({ test, status, output: raw, platform = process.platform }) {
   const output = withoutTeardownNoise(raw, platform);
@@ -893,13 +896,15 @@ export function judge({ test, status, output: raw, platform = process.platform }
   const { passes, fails } = countChecks(output);
   const missing = verdict === false && (skips.length === 0 || passes + fails > 0);
   const failVerdict = Boolean(test) && failVerdictLine.test(output.replace(/\r/g, ""));
-  const ok = status === 0 && !errorLine.test(output) && !missing && !failVerdict;
+  const empty = Boolean(test) && emptyPassLine.test(output.replace(/\r/g, "")) && !skips.length;
+  const ok = status === 0 && !errorLine.test(output) && !missing && !failVerdict && !empty;
   let reason = null;
   if (status === null) reason = "the test was killed at the time limit or by a signal";
   else if (status !== 0) reason = `the test exited with code ${status}`;
   else if (missing) reason = MISSING_VERDICT;
   else if (failVerdict) reason = "the test printed a FAIL verdict";
   else if (errorLine.test(output)) reason = "the test printed an error line";
+  else if (empty) reason = NOTHING_CHECKED;
   return { ok, verdict, skips, missing, reason };
 }
 

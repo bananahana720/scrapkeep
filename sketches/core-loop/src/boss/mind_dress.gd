@@ -223,7 +223,7 @@ func _physics_process(delta: float) -> void:
 		axle.y = _lens.global_position.y
 		if module.phase == PHASE_SPIN.size() and not MotionPrefs.reduced_motion:
 			_race += RACE_RATE * delta
-		_dial.pose(delta, axle, module.ctx.player.shown_position(), _attack_motion, open, module.phase, _race)
+		_dial.pose(delta, axle, module.ctx.player.shown_position(), _attack_motion, open, module.phase, _race, module.listens())
 		if open != _open:
 			_open = open
 			BossModel.play(_lens_anim, "stagger_open", not open)
@@ -257,14 +257,14 @@ func lay_down() -> void:
 
 
 # `red` is how much of its light is left, `turning` how fast its hands still go round.
-func show_rest(delta: float, red: float, turning: float) -> void:
+func show_rest(delta: float, red: float, turning: float, down: float) -> void:
 	_life = red
 	_race += RACE_RATE * turning * delta
 	var gone := 1.0 - red
 	kit.position = _stood + Vector3.DOWN * REST_SINK * gone
 	kit.rotation.z = REST_LEAN * gone
 	_axle = _axle.move_toward(Vector3(_axle.x, _lens.global_position.y - REST_DIAL_SINK * gone, _axle.z), REST_DIAL_RATE * delta)
-	_dial.rest(_axle, red, _race)
+	_dial.rest(_axle, red, _race, down)
 
 
 func _step_lens(warden, delta: float) -> void:
