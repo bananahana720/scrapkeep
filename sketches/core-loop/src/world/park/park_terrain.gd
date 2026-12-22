@@ -370,9 +370,6 @@ static func make_render(parent: Node, label: String, id := "", ahead := "") -> N
 
 
 const FLOOR_PATCHES := ParkDefs.FLOOR_PATCHES
-const SCARP := preload("res://assets/park/spillway_scarp.gdshaderinc")
-const SINKHOLE_STRATA := preload("res://assets/park/sinkhole_strata.gdshaderinc")
-const PIT_STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const PATCH_NOISE_PX := 256
@@ -429,7 +426,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	var slickrock := bool(row.get("slickrock", false))
 	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
 	if banks != null:
-		var shader := _override_shader(material, slickrock, banks, true)
+		var shader := _override_shader(material, banks, true)
 		if material.shader_override != shader:
 			material.shader_override = shader
 		if not material.shader_override_enabled:
@@ -444,10 +441,9 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	material.set_shader_param("noise_texture", EROSION_TILE if banks != null else patch_noise())
 
 
-static func _override_shader(material: Object, slickrock: bool, banks: ShaderInclude, keep_enabled: bool) -> Shader:
-	var key := [slickrock, banks]
-	if _override_shaders.has(key):
-		return _override_shaders[key]
+static func _override_shader(material: Object, banks: ShaderInclude, keep_enabled: bool) -> Shader:
+	if _override_shaders.has(banks):
+		return _override_shaders[banks]
 	var shader: Shader
 	if _generated_shader_code.is_empty():
 		var was_enabled: bool = material.shader_override_enabled
@@ -478,16 +474,11 @@ static func _override_shader(material: Object, slickrock: bool, banks: ShaderInc
 		}
 	}
 """)
-	if banks in [SLICKROCK, PIT_STRATA, SINKHOLE_STRATA]:
-		code = code.insert(code.find("void vertex()"), '#include "res://assets/shaders/world_surface.gdshaderinc"\n')
-	if slickrock:
-		var vertex := code.find("void vertex()")
-		code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)
-		code = code.insert(vertex, "varying float v_scarp;\n")
+	code = code.insert(code.find("void vertex()"), '#include "res://assets/shaders/world_surface.gdshaderinc"\n')
 	shader.code = code.insert(code.rfind("}"), banks.code)
 	shader.set_meta(&"generated", _generated_shader_code)
 	shader.set_meta(&"banks", banks)
-	_override_shaders[key] = shader
+	_override_shaders[banks] = shader
 	return shader
 
 
@@ -514,7 +505,7 @@ static func _prime_override(material: Object, row: Dictionary) -> void:
 	var slickrock := bool(row.get("slickrock", false))
 	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
 	if banks != null:
-		var shader := _override_shader(material, slickrock, banks, false)
+		var shader := _override_shader(material, banks, false)
 		if material.shader_override != shader:
 			material.shader_override = shader
 
