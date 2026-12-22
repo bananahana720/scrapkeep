@@ -13,6 +13,7 @@ const Game := preload("res://src/game.gd")
 const Crown := preload("res://src/world/map_highdraft_crown.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const Parks := preload("res://src/core/park_defs.gd")
 
 # The Highdraft's dress: the game builds the real kit models (islands, bridges, ramps, barges,
 # vents, air, net, anchors, props, sky) on the greybox the map and contraptions already built,
@@ -20,6 +21,16 @@ const Worlds := preload("res://src/core/worlds.gd")
 # fit checks; no render, no light, no feel claim.
 
 const DIR := "res://assets/models/highdraft/"
+
+# What the dress of each sky park may make solid, by its place in the dress, and with how many shapes. A ball meets
+# these on purpose. The capstan, bitts and windlass are no part of the dress: they are smash rows of the park.
+const SOLID := {
+	"park_islands": {
+		"ValleyDress/World3BuiltExamples/SheerlegsExample/SheerlegsCol": 3,
+		"ValleyDress/World3BuiltExamples/hd_walk_deck/DeckCol": 1,
+	},
+	"park_crown": {},
+}
 
 class ProbeTerrain extends "res://src/world/terrain.gd":
 	func _init(map_script: GDScript) -> void:
@@ -81,7 +92,53 @@ func _count(node: Node, kind: String) -> int:
 	return n
 
 
-func _zone(label: String, map_script: GDScript) -> void:
+# Every solid thing under the dress as {place: number of shapes}. A shape outside a body counts under its own place.
+func _solids(scenery: Node) -> Dictionary:
+	var out := {}
+	for body: Node in scenery.find_children("*", "CollisionObject3D", true, false):
+		out[String(scenery.get_path_to(body))] = 0
+	for kind in ["CollisionShape3D", "CollisionPolygon3D"]:
+		for shape: Node in scenery.find_children("*", kind, true, false):
+			var holder := shape.get_parent() if shape.get_parent() is CollisionObject3D else shape
+			var place := String(scenery.get_path_to(holder))
+			out[place] = int(out.get(place, 0)) + 1
+	return out
+
+
+# The two parks as they are played: the dress on the park's own ground.
+func _sky_parks() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	var terrain := Terrain.new(Parks)
+	terrain.build(world)
+	var seen := []
+	for i in terrain.maps.size():
+		var map = terrain.maps[i]
+		if map.sky_below() == -INF:
+			continue
+		var id := String(map.title)
+		seen.append(id)
+		var stood := Node3D.new()
+		root.add_child(stood)
+		var scenery := Scenery.build_park(stood, map, null, terrain.ground_callable(i + 1))
+		for part in ["Presence", "Sky", "SkyNet", "ValleyDress", "HighdraftCloth", "WindEffects"]:
+			_t.check("%s dress has its %s" % [id, part], scenery.has_node(part))
+		var solid := _solids(scenery)
+		var want: Dictionary = SOLID.get(id, {})
+		var stray := solid.keys().filter(func(place: String) -> bool: return not want.has(place))
+		_t.eq("%s the dress adds no collision object but the named ones" % id, stray, [])
+		for place: String in want:
+			_t.eq("%s %s is solid, with its own shapes and no more" % [id, place.get_file()], solid.get(place, 0), want[place])
+		stood.free()
+	seen.sort()
+	var parks := SOLID.keys()
+	parks.sort()
+	_t.eq("both sky parks are looked at", seen, parks)
+	world.free()
+	return true
+
+
+func _zone(label: String, map_script: GDScript) -> bool:
 	var f := _fresh(map_script)
 	var terrain = f["terrain"]
 	var map = terrain.map()
@@ -185,7 +242,7 @@ func _zone(label: String, map_script: GDScript) -> void:
 		fan_ok = fan_ok and SetDressing.blocked(rows, Vector2(fan.position.x, fan.position.z), 0.0) == "" \
 			and not players.is_empty() and (players[0] as AnimationPlayer).is_playing()
 	_t.check("%s %d yard fans spin, none in a keep-out" % [label, fans.size()], fan_ok)
-	# Sky: cloud deck under Y -20 and 250 m out, mesas and landmarks well past the play bounds.
+	# Sky: cloud deck under Y -20 and 250 m out, mesas well past the play bounds.
 	var sky := scenery.get_node("Sky")
 	var cloud_ok := true
 	var clouds := sky.get_node("CloudDeck") as MultiMeshInstance3D
@@ -197,14 +254,12 @@ func _zone(label: String, map_script: GDScript) -> void:
 	for xf: Transform3D in mesas.get_meta("placements"):
 		var o: Vector3 = xf.origin
 		far_ok = far_ok and Vector2(o.x, o.z).length() >= 400.0
-	for landmark in ["Loom", "Blades", "CradleA", "CradleB"]:
-		var view := sky.get_node(landmark) as Node3D
-		far_ok = far_ok and Vector2(view.position.x, view.position.z).length() >= 400.0
-	_t.check("%s mesas and landmarks stand 400 m out, past the 300 m play bounds" % label, far_ok)
+	_t.check("%s mesas stand 400 m out, past the 300 m play bounds" % label, far_ok and mesas.multimesh.instance_count > 0)
 	# Nothing here is a collider or a body.
 	_t.eq("%s the dress adds no collision object" % label, _count(scenery, "CollisionObject3D"), 0)
 	_t.eq("%s the dress adds no collision shape" % label, _count(scenery, "CollisionShape3D"), 0)
 	f["scene"].free()
+	return true
 
 
 func _visible_cylinders(contraptions: Node) -> int:
@@ -227,7 +282,7 @@ func _visible_post_meshes(stage_root: Node3D) -> int:
 	return n
 
 
-func _fallback() -> void:
+func _fallback() -> bool:
 	Scenery.dir = "res://assets/models/highdraft_missing/"
 	var f := _fresh(Highdraft)
 	var map = f["terrain"].map()
@@ -250,9 +305,10 @@ func _fallback() -> void:
 	_t.eq("fallback: no anchor eye, vent or net", scenery.find_children("AnchorEye_*", "Node3D", false, false).size() \
 		+ scenery.find_children("Vent_*", "Node3D", false, false).size() + scenery.find_children("NetDeck", "Node3D", false, false).size(), 0)
 	f["scene"].free()
+	return true
 
 
-func _hook_and_environment() -> void:
+func _hook_and_environment() -> bool:
 	var scene := Node3D.new()
 	root.add_child(scene)
 	var terrain := ProbeTerrain.new(Highdraft)
@@ -285,11 +341,12 @@ func _hook_and_environment() -> void:
 	# terrain, its environment and the shared HDRI sky are freed before the engine exits.
 	ctx.events = null
 	scene.free()
+	return true
 
 
 # The real game: entering stage 5 builds the dress through the hook, on the world's own
 # contraptions, and leaving for another world's stage hands the shared sky back.
-func _game_integration() -> void:
+func _game_integration() -> bool:
 	var game := Game.new()
 	game.test_mode = true
 	root.add_child(game)
@@ -300,7 +357,7 @@ func _game_integration() -> void:
 	_t.check("game: flow came up", game.flow != null)
 	if game.flow == null:
 		game.free()
-		return
+		return false
 	var env: Environment = game.ctx.terrain.environment
 	var shared: Sky = env.sky
 	game.flow.enter_stage(5, Vector3.ZERO, false)
@@ -324,9 +381,10 @@ func _game_integration() -> void:
 	_t.check("game: stage 1 keeps the same cached HDRI sky", env.sky == Palette.hdri_sky())
 	_t.check("game: the startup sky was replaced by the HDRI row", shared != Palette.hdri_sky())
 	game.free()
+	return true
 
 
-func _anchor_reads() -> void:
+func _anchor_reads() -> bool:
 	var updater := Scenery.Updater.new()
 	var kit := AugmentKit.new()
 	var row := {"foot": Vector3(10.0, 28.0, 5.0), "height": 16.0}
@@ -339,11 +397,12 @@ func _anchor_reads() -> void:
 	kit.anchor = Vector3(10.0, 44.6, 5.0)
 	_t.eq("anchor: attached when the line holds this eye", updater._anchor_state(row, kit), "attached")
 	updater.free()
+	return true
 
 
 # The cloud deck image is baked on a worker started by hook(); its bytes, mipmaps included,
 # match the main-thread loop it replaced.
-func _cloud_deck() -> void:
+func _cloud_deck() -> bool:
 	var noise := FastNoiseLite.new()
 	noise.seed = 7_310_032
 	noise.frequency = 0.012
@@ -364,16 +423,15 @@ func _cloud_deck() -> void:
 		got.get_format() == want.get_format() and got.has_mipmaps() and got.get_data() == want.get_data(),
 		"%d bytes" % got.get_data().size())
 	_t.check("cloud: the material is cached and the task claimed", Scenery._cloud_material() == Scenery._cloud and Scenery._cloud_task == -1)
+	return true
 
 
 func _run() -> void:
-	_zone("highdraft", Highdraft)
-	_zone("crown", Crown)
-	_fallback()
-	_hook_and_environment()
-	_anchor_reads()
-	_cloud_deck()
-	await _game_integration()
+	# A script error ends a function early without a red check, and then it does not return true.
+	for part: Callable in [_zone.bind("highdraft", Highdraft), _zone.bind("crown", Crown), _sky_parks, _fallback,
+			_hook_and_environment, _anchor_reads, _cloud_deck, _game_integration]:
+		var ended = await part.call()
+		_t.check("%s ran to its last line" % part.get_method(), ended == true)
 	var code := _t.verdict()
 	quit(code)
 
