@@ -27,13 +27,13 @@ const ROWS := {
 	"wrecking_ball": {
 		"name": "Wrecking Ball", "maker": "fleet_surplus", "tags": ["speed", "kinetic"],
 		"text": "Rams send out a shockwave that hits everything around the target.",
-		"transformers": ["wrecking_ball"],
+		"transformers": ["wrecking_ball"], "wakes_on": "pair",
 		"callout": {"a": "double_feed", "b": "hot_rivets", "words": "Rams send waves"},
 	},
 	"glacier_hull": {
 		"name": "Glacier Hull", "maker": "fleet_surplus", "tags": ["mass", "frost"],
 		"text": "Hard landings crack out a frost ring that hits machines near you and freezes water.",
-		"transformers": ["glacier_hull"],
+		"transformers": ["glacier_hull"], "wakes_on": "pair",
 		"callout": {"a": "slag_rounds", "b": "rivet_plating", "words": "Landings burst ice"},
 	},
 	"shrapnel_bloom": {
@@ -187,15 +187,37 @@ static func in_play(trick_id: String) -> bool:
 	return table == null or table.synergy_in_play(trick_id)
 
 
+# `"wakes_on": "pair"`: only the two parts its callout names wake it, never two others of its maker.
+static func pair_only(trick_id: String) -> bool:
+	return row(trick_id).get("wakes_on", "") == "pair"
+
+
+# The tricks any two parts of a maker wake.
 static func of_maker(maker: String) -> Array:
-	return ROWS.keys().filter(func(key): return ROWS[key]["maker"] == maker and in_play(key))
+	return ROWS.keys().filter(func(key): return ROWS[key]["maker"] == maker and in_play(key) and not pair_only(key))
 
 
-static func active(counted: Dictionary) -> Array:
-	return ROWS.keys().filter(func(key): return in_play(key) and int(counted.get(ROWS[key]["maker"], 0)) >= AT)
+static func active(counted: Dictionary, held: Array) -> Array:
+	return ROWS.keys().filter(func(key): return in_play(key) and (
+		_holds_all(held, [callout(key)["a"], callout(key)["b"]]) if pair_only(key)
+		else int(counted.get(ROWS[key]["maker"], 0)) >= AT))
 
 
-static func completed_by(counted: Dictionary, maker: String) -> String:
+# The other half of a pair-only trick, or "".
+static func other_half(trick_id: String, part_id: String) -> String:
+	if not pair_only(trick_id):
+		return ""
+	var call := callout(trick_id)
+	if part_id == call["a"]:
+		return call["b"]
+	return call["a"] if part_id == call["b"] else ""
+
+
+static func completed_by(counted: Dictionary, held: Array, part_id: String, maker: String) -> String:
+	for key in ROWS:
+		var other := other_half(key, part_id)
+		if other != "" and other in held and in_play(key):
+			return key
 	if maker == "" or int(counted.get(maker, 0)) != AT - 1:
 		return ""
 	var tricks := of_maker(maker)
@@ -231,12 +253,13 @@ static func declarations(maker_name: Callable) -> Array:
 		if not in_play(key):
 			continue
 		var row: Dictionary = ROWS[key]
+		var paired := pair_only(key)
 		cards.append({
 			"id": key,
 			"category": CATEGORY,
 			"name": row["name"],
-			"hint": "Two different %s parts" % maker_name.call(row["maker"]),
-			"clue": "another %s part" % maker_name.call(row["maker"]),
+			"hint": "Two %s parts made for each other" % maker_name.call(row["maker"]) if paired else "Two different %s parts" % maker_name.call(row["maker"]),
+			"clue": "the part that fits it" if paired else "another %s part" % maker_name.call(row["maker"]),
 			"text": row["text"],
 			"maker": row["maker"],
 			"tags": row["tags"],

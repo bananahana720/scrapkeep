@@ -16,6 +16,7 @@ const Accretion := preload("res://src/build/accretion.gd")
 const Parts := preload("res://src/build/parts.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const StatCache := preload("res://src/build/stat_cache.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Triggers := preload("res://src/build/triggers.gd")
@@ -261,6 +262,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.flow_changed.connect(_on_flow_changed)
 	ctx.events.part_gained.connect(_on_part_gained)
 	ctx.events.part_gained.connect(_on_relic_gained)
+	ctx.events.hunt_met.connect(func(_pair_id: String): shop.follow_hunts())
 	ctx.events.panel_gained.connect(func(_id: String, _count: int, _at: Vector3, _jackpot: bool):
 		if not _collecting_panels:
 			recompute())
@@ -476,8 +478,8 @@ func preview_change(remove_id: String, add_id: String, active_id := "") -> Dicti
 	var after := MakerBonuses.project_counts(projected, next_active)
 	var old_sets := MakerSets.live_bonuses(before)
 	var new_sets := MakerSets.live_bonuses(after)
-	var old_tricks := Synergies.active(Parts.maker_counts(held))
-	var new_tricks := Synergies.active(Parts.maker_counts(projected))
+	var old_tricks := Synergies.active(Parts.maker_counts(held), held)
+	var new_tricks := Synergies.active(Parts.maker_counts(projected), projected)
 	return {
 		"before": before, "after": after, "active_before": active_id, "active_after": next_active,
 		"gained": new_sets.filter(func(id): return id not in old_sets),
@@ -1194,11 +1196,12 @@ func set_element(trick_id: String) -> String:
 
 func _on_part_gained(part_id: String, source: String) -> void:
 	recompute()
+	_follow_hunt(part_id)
 	for trick_id in _sets_fresh.duplicate():
 		var row: Dictionary = Synergies.row(trick_id)
 		if not row.is_empty():
 			set_completed.emit(trick_id, row["name"], row["text"], row["color"])
-	_grant_evolutions()
+	grant_evolutions()
 	var d: Resource = Parts.def(part_id)
 	if d != null and d.effect.get("do", "") == "ballast":
 		ctx.run.add_scrap(int(d.effect.get("mass", 0)), ctx.player.ball_position())
@@ -1356,6 +1359,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	scrap.set_deferred_sync(true)
 	fabricators.lay_out(ctx.terrain, stage, _class_id(), ctx.rng, ctx.run.parts)
 	recompute(true)
+	grant_evolutions(true)
 
 
 func _on_stage_content_cleared(reason: String) -> void:
@@ -2110,8 +2114,24 @@ func _frost_ring(at: Vector3) -> void:
 		field.apply("frost", at + Vector3(cos(angle), 0.0, sin(angle)) * REFREEZE_RING, "slam")
 
 
-func _grant_evolutions() -> void:
+func _follow_hunt(part_id: String) -> void:
+	var pair_id := Hunts.pair_of(part_id)
+	if pair_id == "" or ctx.run.part_count(part_id) != 1:
+		return
+	if Hunts.missing(pair_id, ctx.run.parts) == "":
+		ctx.events.hunt_locked.emit(pair_id)
+		return
+	shop.follow_hunts()
+	economy.drop_withheld()
+	fabricators.drop_withheld(ctx.run.parts, hash([ctx.run.run_seed, ctx.run.stage]))
+	ctx.events.hunt_opened.emit(pair_id)
+
+
+# A hunted pair keeps its lock to itself: what it grows into arrives with the next park.
+func grant_evolutions(park_start := false) -> void:
 	for part_id in Synergies.evolutions_ready(ctx.run.parts):
+		if not park_start and Hunts.has(Synergies.evolution_of(part_id)):
+			continue
 		ctx.events.evolution_fired.emit(part_id)
 		ctx.run.add_part(part_id, "evolution")
 

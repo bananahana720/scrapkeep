@@ -34,7 +34,7 @@ var draft_done := false
 var rerolls := 0
 var preview := ""
 var _key := ""
-var _stock := {}
+var stock := {}
 var _selected := {}
 var _fuel := ""
 var cell_selected: bool:
@@ -42,7 +42,7 @@ var cell_selected: bool:
 		return preview != "" and _selected.get(_key, 0) == CELL_INDEX
 var pick: String:
 	get:
-		var ids: Array = _stock.get(_key, [])
+		var ids: Array = stock.get(_key, [])
 		return "" if preview == "" or ids.is_empty() or cell_selected else ids[_selected[_key]]
 var revision: int:
 	get:
@@ -77,7 +77,7 @@ func _enter(stage: int, _retry: bool) -> void:
 	rerolls = 0
 	_key = ""
 	preview = ""
-	_stock.clear()
+	stock.clear()
 	_selected.clear()
 	_fuel = ""
 	_rng.seed = hash([game.flow.run_key(), stage, "salvage"])
@@ -129,7 +129,7 @@ func step() -> void:
 		station = preview if site_near else ""
 	_site = next_site
 	_key = str(_site.global_position) if _site != null else preview
-	if preview != "" and not _stock.has(_key) and not run.override_on("shops_and_crates_shut"):
+	if preview != "" and not stock.has(_key) and not run.override_on("shops_and_crates_shut"):
 		_roll_part()
 	if preview == "Salvage" and _recast and not cell_selected and not cell().is_empty():
 		_selected[_key] = CELL_INDEX
@@ -156,8 +156,13 @@ func _roll_part() -> void:
 			break
 		if id not in ids and not Parts.stacked_out(id, run.parts):
 			ids.append(id)
-	_stock[_key] = ids.slice(0, 3)
+	stock[_key] = ids.slice(0, 3)
 	_selected[_key] = 0
+
+
+func drop_withheld() -> void:
+	for key in stock:
+		stock[key] = Parts.without_withheld(stock[key], run.class_id(), run.parts, hash([run.run_seed, run.stage, key]))
 
 
 func _fuels() -> Array:
@@ -189,7 +194,7 @@ func select_fuel(part_id_or_step) -> bool:
 
 
 func select_offer(index: int) -> bool:
-	if index < 0 or index >= _stock.get(_key, []).size():
+	if index < 0 or index >= stock.get(_key, []).size():
 		return false
 	_selected[_key] = index
 	return true
@@ -219,7 +224,7 @@ func offers() -> Array:
 	if preview == "" or run.override_on("shops_and_crates_shut") or (draft_done if preview == "Draft" else _recast):
 		return rows
 	var payment := fuel()
-	for id in _stock.get(_key, []):
+	for id in stock.get(_key, []):
 		rows.append({"part_id": id, "net_cogs": -_price(id), "selected": id == pick,
 			"change": game.build.preview_change(payment, id), "revision": revision})
 	return rows
@@ -308,7 +313,7 @@ func take(choice: String) -> bool:
 				_roll_part()
 			game.events.reward_offered.emit(gates.offers)
 		"next":
-			var count: int = _stock.get(_key, []).size()
+			var count: int = stock.get(_key, []).size()
 			if preview == "" or count == 0 or (draft_done if preview == "Draft" else _recast):
 				return false
 			var next: int = _selected[_key] + 1

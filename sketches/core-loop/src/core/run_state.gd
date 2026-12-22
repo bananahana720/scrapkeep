@@ -127,6 +127,8 @@ var cleared := false
 var pick_opened := false
 var landed := false
 var _stage_entered := false
+# Hunted pairs whose guard is beaten or passed. A park begun again puts its guard back.
+var hunts_met := {}
 var _tier_closed := false
 var settled: Array[String] = []
 var escape_window_left := 0.0
@@ -235,6 +237,7 @@ func begin(chosen_class: Resource) -> void:
 	earned_cogs = 0
 	spent_cogs = 0
 	start_pick = {}
+	hunts_met = {}
 	run_tier = 0
 	event_core_grants = 0
 	_parts_ref = load("res://src/build/parts.gd")
@@ -668,6 +671,13 @@ func add_relic(relic_id: String, source: String) -> bool:
 	return true
 
 
+func meet_guard(pair_id: String) -> void:
+	if hunts_met.has(pair_id):
+		return
+	hunts_met[pair_id] = true
+	events.hunt_met.emit(pair_id)
+
+
 func part_count(part_id: String) -> int:
 	return parts.count(part_id)
 
@@ -711,6 +721,13 @@ func take_start_pick(index: int) -> bool:
 		return false
 	start_pick["taken"] = id
 	return true
+
+
+# A saved card that offers something its pilot's list no longer holds is dealt again.
+func _deal_missing_picks() -> void:
+	if not start_pick_pending() or start_pick_options().all(func(id): return not StartPicks.row(class_id(), String(id)).is_empty()):
+		return
+	start_pick["options"] = StartPicks.draw(class_id(), run_seed, StartPicks.REROLLS - int(start_pick["rerolls_left"]))
 
 
 static func _start_pick_from(value) -> Dictionary:
@@ -1294,7 +1311,9 @@ func restore() -> void:
 		extra.erase("hotwire")
 	else:
 		extra["hotwire"] = hotwire.duplicate(true)
+	hunts_met = {}
 	start_pick = _start_pick_from(_snapshot.get("start_pick", {}))
+	_deal_missing_picks()
 	run_tier = int(_snapshot.get("run_tier", 0))
 	event_core_grants = int(_snapshot.get("event_core_grants", 0))
 	_parts_ref = load("res://src/build/parts.gd")
@@ -1684,7 +1703,9 @@ func from_entrance_doc(doc) -> bool:
 	pick_opened = bool(doc.get("pick_opened", false))
 	landed = bool(doc.get("landed", false))
 	settled.assign(doc.get("settled", []))
+	hunts_met = {}
 	start_pick = _start_pick_from(doc.get("start_pick", {}))
+	_deal_missing_picks()
 	run_tier = int(doc.get("run_tier", 0))
 	event_core_grants = int(doc.get("event_core_grants", 0))
 	_parts_ref = load("res://src/build/parts.gd")

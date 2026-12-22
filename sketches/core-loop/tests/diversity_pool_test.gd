@@ -52,9 +52,12 @@ func _tricks() -> void:
 	for key in ["glacier_hull", "storm_lattice", "thermal_shock", "linked_spiral"]:
 		var maker: String = Synergies.ROWS[key]["maker"]
 		var pieces: Array = AlphaDefs.PARTS.filter(func(id): return Parts.maker_of(id) == maker and Parts.def(id).class_id == "")
+		if Synergies.pair_only(key):
+			var own: Array = [Synergies.callout(key)["a"], Synergies.callout(key)["b"]]
+			pieces = pieces.filter(func(id): return id in own)
 		_t.check("%s is in the alpha table" % key, AlphaDefs.synergy_in_play(key) and Synergies.in_play(key), "")
-		_t.check("%s wakes on two alpha pieces of %s" % [key, maker], pieces.size() >= 2 and key in Synergies.active(Parts.maker_counts(pieces.slice(0, 2)))
-			and not key in Synergies.active(Parts.maker_counts(pieces.slice(0, 1))), "pieces %s" % [pieces])
+		_t.check("%s wakes on two alpha pieces of %s" % [key, maker], pieces.size() >= 2 and key in Synergies.active(Parts.maker_counts(pieces.slice(0, 2)), pieces.slice(0, 2))
+			and not key in Synergies.active(Parts.maker_counts(pieces.slice(0, 1)), pieces.slice(0, 1)), "pieces %s" % [pieces])
 	_t.eq("all maker tricks are live on the alpha table", Synergies.ROWS.keys().all(func(k): return AlphaDefs.synergy_in_play(k)), true)
 	Synergies.table = ParkDefs
 	for key in ["glacier_hull", "storm_lattice", "thermal_shock", "linked_spiral"]:

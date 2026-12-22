@@ -104,6 +104,7 @@ func _stock_stage(here: Array) -> void:
 		return
 	_rng.seed = hash([SEED, ctx.flow.run_key() if ctx.flow != null else ctx.run.run_seed, ctx.run.world, ctx.run.stage, "shelf"])
 	shelf = _stock()
+	_shelve_promised()
 	var lock_class: int = mini(TOP_CLASS_MAX, ctx.run.heft_class() + 1)
 	var hook := _roll_hook(shelf.map(func(entry): return entry["part_id"]))
 	top = {"part_id": hook["part_id"], "table": hook["table"], "lock_class": lock_class, "sold": false} if hook["part_id"] != "" else {}
@@ -126,6 +127,24 @@ func _stock_stage(here: Array) -> void:
 		"tri_rng": _tri_rng.state,
 		"press_rng": _press_rng.state,
 	}
+
+
+# Stock dealt before a hunt opened stops selling the missing half; once its guard is behind, the
+# first slot sells it.
+func follow_hunts() -> void:
+	var luck := hash([SEED, ctx.run.run_seed, ctx.run.stage, "hunt"])
+	for stock in [shelf, tri_terminal, [top] if not top.is_empty() else []]:
+		var ids: Array = stock.map(func(entry): return entry["part_id"])
+		var fresh := Parts.without_withheld(ids, ctx.run.class_id(), ctx.run.parts, luck)
+		for i in stock.size():
+			stock[i]["part_id"] = fresh[i]
+	_shelve_promised()
+
+
+func _shelve_promised() -> void:
+	for part_id in Parts.promised():
+		if not shelf.is_empty() and not shelf.any(func(entry): return entry["part_id"] == part_id):
+			shelf[0] = {"part_id": part_id, "sold": false, "odds": []}
 
 
 func _carried_hook() -> Dictionary:

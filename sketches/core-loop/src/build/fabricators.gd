@@ -65,6 +65,7 @@ const COLOR_DIM := Color("2a3138")
 # A counter bought at speed says what it gave on the HUD's message line.
 signal receipt(text: String, color: Color)
 
+const FALLBACK_PART := "long_barrel"
 const INGOT_TIERS := [1, 2, 3]
 const INGOT_RARITY := {1: "common", 2: "rare", 3: "relic"}
 const INGOT_NAMES := {1: "Common Scrap Ingot", 2: "Rare Scrap Ingot", 3: "Relic Scrap Ingot"}
@@ -444,6 +445,16 @@ func _add(at: Vector3, facing: Vector3, held: Array, part_id := "", kind := KIND
 	return fab
 
 
+# Rings hold their part from the start of a park: one a hunt now withholds is dealt again.
+func drop_withheld(held: Array, luck: int) -> void:
+	for i in _fabs.size():
+		var fab: Dictionary = _fabs[i]
+		var part_id: String = Parts.without_withheld([fab["part_id"]], _class_id, held, hash([luck, i]))[0]
+		if part_id != fab["part_id"]:
+			fab["part_id"] = part_id
+			_refresh_glyph(fab)
+
+
 func _roll(held: Array) -> String:
 	if _rng == null:
 		_rng = RandomNumberGenerator.new()
@@ -451,7 +462,7 @@ func _roll(held: Array) -> String:
 	var picks: Array = Parts.roll_for_stage(_rng, rarities, _class_id, held, 1, _stage, [], {}, _stage >= Parts.WORLD_ESCALATION_STAGE_W3) \
 		if _stage >= Parts.WORLD_ESCALATION_STAGE_W2 \
 		else Parts.roll(_rng, rarities, _class_id, held, 1)
-	return picks[0] if not picks.is_empty() else "hot_rivets"
+	return picks[0] if not picks.is_empty() else FALLBACK_PART
 
 
 func roll_press_target(held: Array, stage := -1) -> String:
@@ -460,7 +471,7 @@ func roll_press_target(held: Array, stage := -1) -> String:
 	var at_stage := _stage if stage < 0 else stage
 	var rarities: Array = ["rare"] if at_stage >= Parts.WORLD_ESCALATION_STAGE_W2 else ["common", "rare"]
 	var picks: Array = Parts.roll_high_impact(_rng, rarities, _class_id, held, 1, [], {}, at_stage, false)
-	return String(picks[0]) if not picks.is_empty() else "hot_rivets"
+	return String(picks[0]) if not picks.is_empty() else FALLBACK_PART
 
 
 func step(ball: Vector3, delta: float, cogs: int, held: Array, hp := 1.0, max_hp := 1.0) -> Array[Dictionary]:
