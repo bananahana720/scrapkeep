@@ -73,18 +73,18 @@ def canopy(stone, rng):
     bmesh.ops.triangulate(stone.bm, faces=stone.bm.faces[:], quad_method="FIXED")
 
 
-def tooth(stone, rng, origin, foot, width, broad=False, gem=False):
+def tooth(stone, rng, origin, foot, width, broad=False, gem=False, beds=None, gem_shape=False):
     """Unequal mineral flutes flare at the root, with a chipped taper or a prism at the tip."""
     axis = (origin - foot).normalized()
     east = Vector((0, 1, 0)).cross(axis).normalized()
     north = axis.cross(east)
     count = 7 if broad else 5
     phase = rng.random() * tau
-    tint = common.rgba(rng.choice(BEDS))
+    tint = common.rgba(rng.choice(beds if beds is not None else BEDS))
     profile = [(0, 1), (.41, .72), (.82, .43), (1, .13)]
     if broad:
         profile = [(0, 1), (.43, .98), (.67, .75), (.91, .68), (1, .28)]
-    if gem:
+    if gem or gem_shape:
         profile = [(0, .84), (.78, .58), (1, .088)]
     directions = []
     for i in range(count):
