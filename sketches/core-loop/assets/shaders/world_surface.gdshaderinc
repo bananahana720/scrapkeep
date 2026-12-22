@@ -9,6 +9,7 @@ global uniform sampler2D world_deposits : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D world_bedding : filter_linear, repeat_enable;
 global uniform vec2 world_dip;
 global uniform vec3 world_excavation;
+global uniform float world_column_m;
 global uniform vec4 world_beds;
 global uniform vec4 world_floor_layers;
 
@@ -174,9 +175,13 @@ WorldScan world_gravel(vec2 p, vec2 dx, vec2 dy, float foot) {
 }
 
 #include "res://assets/shaders/quarry_surface.gdshaderinc"
+#include "res://assets/shaders/basalt_surface.gdshaderinc"
 
 // World metres in, world normal out. Cover settles only on upward faces.
 Surface world_rock(vec3 p, vec3 n, float cover, float wet) {
+	if (world_column_m > 0.0) {
+		return basalt_rock(p, n, cover, wet);
+	}
 	if (world_excavation.z > 0.0) {
 		return quarry_rock(p, n, cover, wet);
 	}
@@ -259,6 +264,9 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet) {
 // Soil under packed road, loose gravel, exposed slab and dried mud (RGBA).
 Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
 	vec4 field = world_deposit_at(p);
+	if (world_column_m > 0.0) {
+		return basalt_ground(p, n, masks, field, wet);
+	}
 	if (world_excavation.z > 0.0) {
 		return quarry_ground(p, n, masks, field, wet);
 	}

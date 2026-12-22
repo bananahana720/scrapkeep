@@ -17,7 +17,10 @@ const PARKS := {
 		"rock_shader": "res://assets/park/spillway_wall.gdshader",
 		"excavation": Vector3(-100, 50, 20), # Floor, rim and bench lift in metres.
 	},
-	"park_sinkhole": {"stack": "world_two", "beds": Vector4(7, 6, 5, 1), "floor": Vector4(7, 4, 3, 5)},
+	"park_sinkhole": {
+		"stack": "world_two", "beds": Vector4(7, 6, 5, 1), "floor": Vector4(7, 4, 3, 5),
+		"rock_shader": "res://assets/park/basalt_wall.gdshader", "column_m": 1.43,
+	},
 	"park_islands": {"stack": "world_three", "beds": Vector4(14, 0, 1, 2), "floor": HIGHDRAFT},
 	"park_crown": {"stack": "world_three", "beds": Vector4(10, 0, 1, 2), "floor": HIGHDRAFT},
 }
@@ -104,6 +107,7 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_bedding", _bedding)
 	RenderingServer.global_shader_parameter_set(&"world_dip", RockBeds.DIP)
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", _row.floor)
+	RenderingServer.global_shader_parameter_set(&"world_column_m", _row.get("column_m", 0.0))
 	RenderingServer.global_shader_parameter_set(&"world_excavation", _row.get("excavation", Vector3.ZERO))
 	RenderingServer.global_shader_parameter_set(&"world_beds", _row.beds)
 
@@ -116,6 +120,7 @@ func release() -> void:
 static func reset() -> void:
 	if _active == null:
 		return
+	RenderingServer.global_shader_parameter_set(&"world_column_m", 0.0)
 	RenderingServer.global_shader_parameter_set(&"world_excavation", Vector3.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_beds", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", Vector4.ZERO)
