@@ -7,7 +7,8 @@ const PARTS := {
 		[Vector3(-2.45, 0.78, -0.25), Vector3(1.12, 1.35, 1.48)],
 		[Vector3(2.45, 0.78, -0.25), Vector3(1.12, 1.35, 1.48)],
 	],
-	"mag_trapper": [[Vector3(0, 0.85, -1.94), Vector3(2.46, 1.4, 2.12)]],
+	# Catch the suspended disc, leaving the wheels to carry the cart up slopes.
+	"mag_trapper": [[Vector3(0, 1.46, -1.94), Vector3(2.46, 0.56, 2.12)]],
 	"hooker": [[Vector3(0.94, 1.35, 0), Vector3(0.48, 0.75, 0.44)]],
 	"netcaster": [[Vector3(0, 1.55, -0.24), Vector3(2.72, 0.64, 0.54)]],
 	"plated_brute": [
