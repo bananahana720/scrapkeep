@@ -19,6 +19,7 @@ var _rack := Node3D.new()
 var _bar := Node3D.new()
 var _ground := Ground.new()
 var _drums: Array[MeshInstance3D] = []
+var _cables: Array[MeshInstance3D] = []
 var _slats: Array[Node3D] = []
 var _split := 0.0
 var _runaway := false
@@ -95,6 +96,7 @@ func build(w) -> void:
 		_wheel(_hoist, Vector3(side * 5.0, 24, -2), 2.3, 1.6, _iron)
 		var drum := _wheel(_hoist, Vector3(side * 5.0, 24, -3), 1.2, 0.6, _brass)
 		_drums.append(drum)
+		_cables.append(_box(self, Vector3.ZERO, Vector3(0.26, 0.26, 1.0), _iron))
 		_box(drum, Vector3(0.0, -0.35, 0.0), Vector3(3.9, 0.3, 0.65), _lamp)
 		var jaw := Node3D.new()
 		_hoist.add_child(jaw)
@@ -240,6 +242,11 @@ func pose(w, driver) -> void:
 		_gates[i].position.y = -22.0 * smoothstep(3.0, 3.38, c.time) if open and active else 0.0
 		_bulbs[i].visible = i < c.lamps()
 	for i in 2:
+		var cable := _cables[i]
+		var spool := _drums[i].global_position
+		var swivel := _core.global_position + Vector3((i * 2 - 1) * 2.7, 3.1, 0.5)
+		var wire := swivel - spool
+		cable.global_transform = Transform3D(Basis.looking_at(wire).scaled_local(Vector3(1, 1, wire.length())), spool + wire * 0.5)
 		_claws[i].visible = c.phase < 3
 		_claws[i].rotation.z = (i * 2 - 1) * (0.27 + 1.0 * smoothstep(2.5, 3.1, c.time))
 		_chutes[i].visible = open and i == int(c.jammed)
@@ -343,7 +350,7 @@ func _clearance(driver, w) -> void:
 			continue
 		var bounds: AABB = part.get_aabb()
 		var local: Vector3 = part.to_local(eye)
-		var distance: float = local.distance_to(local.clamp(bounds.position, bounds.end))
+		var distance := eye.distance_to(part.to_global(local.clamp(bounds.position, bounds.end)))
 		if _rack.is_ancestor_of(part):
 			loose = minf(loose, distance)
 		else:
