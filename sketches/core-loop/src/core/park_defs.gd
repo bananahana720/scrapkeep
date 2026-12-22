@@ -117,7 +117,7 @@ const PARK_PLACEMENTS := {
 		{"id": "islands_bet_crate", "device": "bet_crate", "at": Vector2(-64.0, -488.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_crown": [
-		{"id": "crown_bet_crate", "device": "bet_crate", "at": Vector2(-200.0, -496.0), "face": Vector2(0.0, -1.0)},
+		{"id": "crown_bet_crate", "device": "bet_crate", "at": Vector2(-35.0, -620.0), "face": Vector2(0.0, -1.0)},
 	],
 }
 
@@ -127,7 +127,7 @@ const PARK_RELIC_SPOTS := {
 	"park_pit": Vector2(200.0, -160.0),
 	"park_sinkhole": Vector2(-75.0, -395.0),
 	"park_islands": Vector2(-320.0, 112.0),
-	"park_crown": Vector2(112.0, -496.0),
+	"park_crown": Vector2(38.0, -560.0),
 }
 
 const WORLD_FINDS := {
@@ -193,23 +193,23 @@ const WORLD_FINDS := {
 	},
 	"crown_meander_seep": {
 		"world": 3, "map": "park_crown", "kind": "crack",
-		"spots": [{"site": "meander_bend", "at": [48, 16], "face": [0, -1]}, {"site": "gauntlet_shelf", "at": [192, 368], "face": [-1, 0]}],
-		"name": "Silt Sluice Locker",
-		"log": "Line log: flash runoff carved a crawlway under the meander bend. Crew hung spare shackles dry.",
+		"spots": [{"site": "landing", "at": [54, -500], "face": [-1, 0]}, {"site": "drum", "at": [62, 110], "face": [-1, 0]}],
+		"name": "The Deaf Needle",
+		"log": "Line log: every needle hums as you pass except this hollow one on the Landing. Crew left spare shackles dry inside.",
 		"codex": {"id": "highdraft_meander_seep", "category": "world", "name": "Runoff Crawlway",
-			"hint": "A slick fissure under the crown meander.",
-			"clue": "A wet cracked face off the meander bend or gauntlet shelf + a ram at speed",
-			"text": "Before the wind dried the Crown, storm runoff hollowed lockers beside the line."},
+			"hint": "A needle that does not hum.",
+			"clue": "A hollow silent needle on the Landing or Drum Terrace + a ram at speed",
+			"text": "Before the wind dried the Crown, storm crews cached spare line inside a hollow needle."},
 	},
 	"crown_apron_radio": {
 		"world": 3, "map": "park_crown", "kind": "radio",
-		"spots": [{"site": "bajada_head", "at": [-568, -496], "face": [1, 0]}, {"site": "bajada_head", "at": [480, -496], "face": [-1, 0]}],
-		"name": "Crown Beacon Relay",
-		"log": "Rigging log: storm beacon hums from a sealed bajada bunker. Power draw unchanged since shutdown.",
+		"spots": [{"site": "yard", "at": [-20, -324], "face": [0, 1]}, {"site": "yard", "at": [60, -290], "face": [-1, 0]}],
+		"name": "Ledge Under the Edge",
+		"log": "Rigging log: a blinking radio lamp hangs beneath the Yard's north edge. Power draw unchanged since shutdown.",
 		"codex": {"id": "highdraft_crown_radio", "category": "world", "name": "Sealed Repeater",
-			"hint": "A low beacon tone beneath the bajada rim.",
-			"clue": "A radio wall on the bajada flank + a ram at speed",
-			"text": "Highdraft line riggers buried a backup relay before abandoning the Crown."},
+			"hint": "A blinking radio lamp under the Yard edge.",
+			"clue": "A radio wall near the Yard's north rim + a ram at speed",
+			"text": "Highdraft line riggers hung a backup relay just under the Yard lip."},
 	},
 }
 
@@ -220,7 +220,7 @@ const EVENT_RHYTHMS := {
 	"park_pit": {"opening": "tailings_slump", "alternate": "bench3_drill_barge", "first_s": Vector2i(20, 25), "gap_s": Vector2i(10, 13)},
 	"park_sinkhole": {"opening": "cenote_drain", "alternate": "west_roof_cave_in", "first_s": Vector2i(17, 22), "gap_s": Vector2i(8, 11)},
 	"park_islands": {"opening": "fin_rim_collapse", "alternate": "mooring_dropship", "first_s": Vector2i(19, 24), "gap_s": Vector2i(9, 13)},
-	"park_crown": {"opening": "needle_strikes", "alternate": "meander_flash_flood", "first_s": Vector2i(15, 20), "gap_s": Vector2i(7, 10)},
+	"park_crown": {"opening": "needle_strikes", "alternate": "gauntlet_dropship", "first_s": Vector2i(15, 20), "gap_s": Vector2i(7, 10)},
 }
 
 const PARKS := [
