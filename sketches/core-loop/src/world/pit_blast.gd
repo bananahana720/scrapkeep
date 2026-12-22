@@ -2,10 +2,10 @@ extends Node3D
 ## A rock face the player blasts: a crank, a siren, rows of shots, and the block comes down as a slope.
 ##
 ## The slope is part of the baked ground from the start (the park rows `blast_fill` and `blast_slope`),
-## hidden inside the block, so no solid ever rises. The block's top is one plate hinged at its back
-## edge: it tilts down and away from a ball riding on it until it has sunk through the slope, which then
-## carries the ball. Nothing here writes the ball's velocity. Every pose is a function of the time since
-## the crank was turned, so a blast is the same at any physics rate.
+## hidden inside the block, so no solid ever rises. The block's top is a row of strips across the slope.
+## The front one drops first, and each tilts down and away from a ball riding on it until it has sunk
+## through the slope, which then carries the ball. Nothing here writes the ball's velocity. Every pose is
+## a function of the time since the crank was turned, so a blast is the same at any physics rate.
 
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 
@@ -16,9 +16,8 @@ const SHOTS := 6
 const SHOT_GAP_S := 0.25
 ## The rock starts to move while the last rows are still going.
 const SLIDE_AT_S := 1.0
-const SLIDE_S := 2.0
-## The plate ends this far under the foot of the slope, so the ground takes over everywhere.
-const SINK_M := 3.0
+## Every strip ends at least this far under the ground it covered, so the ground takes over everywhere.
+const SINK_M := 0.3
 ## Loose rock runs on over the bench in front: how far, how long, and how hard it shoves.
 const RUN_M := 24.0
 const RUN_S := 1.9
@@ -35,6 +34,31 @@ enum Phase { WHOLE, SIREN, FIRING, SLIDING, DOWN }
 ## What the sound and picture hang on: "crank", "siren", "shot" (once per row), "slide", "rest".
 signal moment(blast_id: String, what: String, at: Vector3)
 
+## How the top comes down: how many strips, how long one falls, how much later the one behind it goes.
+static var strips := 5
+static var fall_s := 1.5
+static var strip_gap_s := 0.25
+
+
+static func reset_for_tests() -> void:
+	strips = 5
+	fall_s = 1.5
+	strip_gap_s = 0.25
+
+
+class Strip extends RefCounted:
+	var body: AnimatableBody3D
+	var z := 0.0
+	var deep := 0.0
+	var wait_s := 0.0
+	var drop := 0.0
+	var tilt := 0.0
+	var u := 0.0
+
+	# How far the top has come down, `ahead` metres in front of the strip's back edge.
+	func down(ahead: float) -> float:
+		return drop * u + ahead * tan(tilt * u)
+
 
 class Face extends RefCounted:
 	var id := ""
@@ -43,11 +67,12 @@ class Face extends RefCounted:
 	var size := Vector3.ZERO
 	var siren_s := 9.0
 	var phase := Phase.WHOLE
+	var lidded := false
 	var t := 0.0
 	var shots := 0
 	var crank_id := ""
 	var post := Vector3.ZERO
-	var plate: AnimatableBody3D
+	var strips: Array[Strip] = []
 	var walls: Array[StaticBody3D] = []
 	var skins: Array[Node3D] = []
 	var holes: Array[MultiMeshInstance3D] = []
@@ -58,6 +83,8 @@ class Face extends RefCounted:
 	var stone_size := PackedFloat32Array()
 	var struck := {}
 	var ball_struck := false
+	## The ball was on top while the rock moved, so the rock in front is its own ride and not a danger.
+	var ball_rides := false
 
 	func world(local: Vector3) -> Vector3:
 		return origin + basis * local
@@ -68,12 +95,9 @@ class Face extends RefCounted:
 	func fired_s() -> float:
 		return t - siren_s
 
-	func end_angle() -> float:
-		return atan2(size.y + SINK_M, size.x)
-
-	func angle() -> float:
-		var u := clampf((fired_s() - SLIDE_AT_S) / SLIDE_S, 0.0, 1.0)
-		return end_angle() * u * u
+	func down(z: float) -> float:
+		var strip := strips[clampi(int(z / size.x * strips.size()), 0, strips.size() - 1)]
+		return strip.down(z - strip.z)
 
 
 var _ctx := {}
@@ -83,11 +107,11 @@ var _done := {}
 
 ## ctx: height, lid, player, pieces and, when present, combat harm, sfx, seed and draw.
 ## `done` keeps the ids of the faces already down in this stage and is written to.
-func build(rows: Array, ctx: Dictionary, done: Dictionary) -> void:
+func build(blast_rows: Array, ctx: Dictionary, done: Dictionary) -> void:
 	teardown()
 	_ctx = ctx
 	_done = done
-	for row: Dictionary in rows:
+	for row: Dictionary in blast_rows:
 		var f := _make(row)
 		_faces.append(f)
 		if _done.has(f.id):
@@ -140,6 +164,14 @@ func caught_ball(id: String) -> bool:
 	return f != null and f.ball_struck
 
 
+## True while `point` is inside the block or the rock coming down: under its top and over the ground.
+func in_rock(id: String, point: Vector3) -> bool:
+	var f := _face(id)
+	var p := f.local(point)
+	return f.phase != Phase.DOWN and absf(p.x) < f.size.z * 0.5 and p.z > 0.0 and p.z < f.size.x \
+			and p.y < -f.down(p.z) and p.y > -_ground_down(f, p.z)
+
+
 ## Where `point` is on the block: x across, y above its top, z forward from the back edge.
 func local_of(id: String, point: Vector3) -> Vector3:
 	return _face(id).local(point)
@@ -166,13 +198,7 @@ func _make(row: Dictionary) -> Face:
 	f.basis = Basis(Vector3.UP, deg_to_rad(float(row.yaw_deg)))
 	var back := Vector3(row.at[0], 0.0, row.at[1])
 	f.origin = back + Vector3.UP * _height(back - f.basis.z * 3.0)
-	f.plate = AnimatableBody3D.new()
-	f.plate.name = "Blast_%s_top" % f.id
-	f.plate.sync_to_physics = false
-	f.plate.collision_mask = 0
-	f.plate.add_child(_shape(Vector3(f.size.z, PLATE_M, f.size.x), Vector3(0.0, -PLATE_M * 0.5, f.size.x * 0.5)))
-	add_child(f.plate)
-	f.plate.transform = Transform3D(f.basis, f.origin)
+	_make_strips(f)
 	_wall(f, Vector3(0.0, -f.size.y * 0.5, f.size.x - WALL_M * 0.5), Vector3(f.size.z, f.size.y, WALL_M))
 	for side in [-1.0, 1.0]:
 		_wall(f, Vector3(side * (f.size.z - WALL_M) * 0.5, -f.size.y * 0.5, f.size.x * 0.5), Vector3(WALL_M, f.size.y, f.size.x))
@@ -188,6 +214,38 @@ func _make(row: Dictionary) -> Face:
 			"size": CRANK_SIZE, "yaw_deg": float(row.yaw_deg), "hp": 1.0, "scrap_reward": 0, "family": "timber",
 			"on_break": func(_piece: String, _at: Vector3) -> void: crank(f.id)})
 	return f
+
+
+func _make_strips(f: Face) -> void:
+	var deep := f.size.x / strips
+	for k in strips:
+		var strip := Strip.new()
+		strip.z = k * deep
+		strip.deep = deep
+		strip.wait_s = (strips - 1 - k) * strip_gap_s
+		var from := _ground_down(f, strip.z)
+		strip.tilt = atan2(_ground_down(f, strip.z + deep) - from, deep)
+		strip.drop = from + SINK_M
+		for i in 13:
+			var ahead := deep * i / 12.0
+			strip.drop = maxf(strip.drop, _ground_down(f, strip.z + ahead) - ahead * tan(strip.tilt) + SINK_M)
+		strip.body = AnimatableBody3D.new()
+		strip.body.name = "Blast_%s_top%d" % [f.id, k]
+		strip.body.sync_to_physics = false
+		strip.body.collision_mask = 0
+		strip.body.add_child(_shape(Vector3(f.size.z, PLATE_M, deep), Vector3(0.0, -PLATE_M * 0.5, deep * 0.5)))
+		add_child(strip.body)
+		strip.body.transform = Transform3D(f.basis, f.world(Vector3(0.0, 0.0, strip.z)))
+		f.strips.append(strip)
+
+
+# How far the baked slope lies under the block's top.
+func _ground_down(f: Face, z: float) -> float:
+	return f.origin.y - _bare_height(f, f.world(Vector3(0.0, 0.0, clampf(z, 0.0, f.size.x))))
+
+
+static func _slide_s() -> float:
+	return maxf(RUN_S, (strips - 1) * strip_gap_s + fall_s)
 
 
 func _wall(f: Face, centre: Vector3, size: Vector3) -> void:
@@ -229,24 +287,29 @@ func _advance(f: Face, delta: float) -> void:
 		moment.emit(f.id, "slide", f.world(Vector3(0.0, 0.0, f.size.x)))
 	if f.phase != Phase.SLIDING:
 		return
-	_pose_plate(f)
+	_pose_strips(f)
 	_run_out(f, delta)
 	_pose_stones(f)
-	if f.fired_s() >= SLIDE_AT_S + maxf(SLIDE_S, RUN_S):
+	if f.fired_s() >= SLIDE_AT_S + _slide_s():
 		_finish(f)
 		moment.emit(f.id, "rest", f.world(Vector3(0.0, -f.size.y, f.size.x)))
 
 
-func _pose_plate(f: Face) -> void:
-	var a := f.angle()
-	f.plate.transform = Transform3D(f.basis * Basis(Vector3.RIGHT, a), f.origin)
-	# Only a ball on top is carried. One under the plate is left alone: the slope is already its floor.
+func _pose_strips(f: Face) -> void:
 	var p := f.local(_ball())
-	var under := p.z > 0.0 and p.y < -p.z * tan(a) - PLATE_M * 0.5
-	f.plate.collision_layer = 0 if under or a >= f.end_angle() else 1
-	for k in f.skins.size():
-		var skin := f.skins[k]
-		skin.position = f.world(Vector3(skin.get_meta("x"), -tan(a) * float(skin.get_meta("z")), skin.get_meta("z")))
+	for strip in f.strips:
+		var share := clampf((f.fired_s() - SLIDE_AT_S - strip.wait_s) / fall_s, 0.0, 1.0)
+		strip.u = share * share
+		var a := strip.tilt * strip.u
+		strip.body.transform = Transform3D(f.basis * Basis(Vector3.RIGHT, a), f.world(Vector3(0.0, -strip.drop * strip.u, strip.z)))
+		# Only a ball on top is carried. One under a strip is left alone: the slope is already its floor.
+		var under := p.y < -strip.down(p.z - strip.z) - PLATE_M * 0.5
+		strip.body.collision_layer = 0 if under or share >= 1.0 else 1
+	if absf(p.x) < f.size.z * 0.5 and p.z > 0.0 and p.z < f.size.x and p.y > -f.down(p.z):
+		f.ball_rides = true
+	for skin in f.skins:
+		var z: float = skin.get_meta("z")
+		skin.position = f.world(Vector3(skin.get_meta("x"), -f.down(z), z))
 
 
 # The front of loose rock runs out over the bench. Whoever it catches is hurt once and pushed along with it.
@@ -259,7 +322,7 @@ func _run_out(f: Face, delta: float) -> void:
 		var p := f.local(point)
 		return absf(p.x) < f.size.z * 0.5 and p.z > lead - RUN_WAVE_M and p.z < lead + BALL_R \
 				and p.y < -f.size.y + 3.0 and p.y > -f.size.y - 3.0
-	if _run_speed(f) > 2.0 and in_wave.call(_ball() - Vector3.UP * BALL_R):
+	if not f.ball_rides and _run_speed(f) > 2.0 and in_wave.call(_ball() - Vector3.UP * BALL_R):
 		_ctx.player.add_external_accel(f.basis.z * RUN_PUSH)
 		if not f.ball_struck:
 			f.ball_struck = true
@@ -284,10 +347,11 @@ static func _run_speed(f: Face) -> float:
 func _finish(f: Face) -> void:
 	f.phase = Phase.DOWN
 	_done[f.id] = true
-	f.t = f.siren_s + SLIDE_AT_S + maxf(SLIDE_S, RUN_S)
+	f.t = f.siren_s + SLIDE_AT_S + _slide_s()
 	_lid(f, false)
-	f.plate.collision_layer = 0
-	f.plate.visible = false
+	for strip in f.strips:
+		strip.body.collision_layer = 0
+		strip.body.visible = false
 	for wall in f.walls:
 		wall.collision_layer = 0
 	for skin in f.skins:
@@ -311,6 +375,7 @@ func _ball() -> Vector3:
 
 # While the block stands its top is the ground for everything that asks the terrain.
 func _lid(f: Face, on: bool) -> void:
+	f.lidded = on
 	var lid: Callable = _ctx.get("lid", Callable())
 	if lid.is_valid():
 		var a := f.world(Vector3(-f.size.z * 0.5, 0.0, 0.0))
@@ -340,9 +405,10 @@ func _box(size: Vector3, colour: Color, parent: Node3D, at: Vector3) -> MeshInst
 
 func _draw_block(f: Face) -> void:
 	var rock := Color(0.52, 0.42, 0.36)
-	_box(Vector3(f.size.z, PLATE_M, f.size.x), rock.lightened(0.08), f.plate, Vector3(0.0, -PLATE_M * 0.5 + 0.03, f.size.x * 0.5))
-	# The sides sink with the plate in slices, so no gap opens above the slope.
-	var slices := 10
+	for strip in f.strips:
+		_box(Vector3(f.size.z, PLATE_M, strip.deep), rock.lightened(0.08), strip.body, Vector3(0.0, -PLATE_M * 0.5 + 0.03, strip.deep * 0.5))
+	# The sides sink with the top in slices, so no gap opens above the slope.
+	var slices := strips * 2
 	var deep := f.size.x / slices
 	for k in slices:
 		var z := (k + 0.5) * deep
@@ -402,7 +468,7 @@ func _plan_stones(f: Face) -> void:
 		var up := rng.randf()
 		f.stone_from.append(Vector3(x, -f.size.y * up, f.size.x - rng.randf() * 4.0))
 		var to := f.world(Vector3(x * 1.05, 0.0, f.size.x * 0.35 + (1.0 - up * 0.7) * rng.randf() * (f.size.x * 0.65 + RUN_M)))
-		to.y = _open_height(f, to) + 0.15
+		to.y = _bare_height(f, to) + 0.15
 		f.stone_to.append(to)
 		f.stone_turn.append(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU)
 		f.stone_size.append(lerpf(0.4, 1.5, rng.randf() * rng.randf()))
@@ -415,10 +481,11 @@ func _plan_stones(f: Face) -> void:
 
 
 # The ground without the block's lid on it.
-func _open_height(f: Face, at: Vector3) -> float:
+func _bare_height(f: Face, at: Vector3) -> float:
+	var lidded := f.lidded
 	_lid(f, false)
 	var y := _height(at)
-	_lid(f, true)
+	_lid(f, lidded)
 	return y
 
 
