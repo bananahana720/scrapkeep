@@ -191,7 +191,7 @@ func _run() -> void:
 
 
 # The hook turn: a lead charge that ends short of the rim is answered by a cued charge with the
-# short tell. The ball waits mid-bowl ahead of the hull so the lead overshoots it and stops
+# short tell. The ball waits behind a mast, where the lead has no lane to the wall and stops
 # short, then leans on the stopped hull's flank through the cue.
 func _hook_check() -> void:
 	if not await _reach_hook():
@@ -220,8 +220,12 @@ func _reach_hook() -> bool:
 	_boss.jump_to_phase(3)
 	var ship = _boss.ship
 	var centre: Vector3 = _boss.arena.global_position
-	var inward := Vector3(centre.x - ship.global_position.x, 0.0, centre.z - ship.global_position.z).normalized()
-	var bait: Vector3 = ship.global_position + inward * 12.0
+	# A mast stands between him and the ball, so no lane to the wall lies on it: the only run that stops short.
+	var out: Vector3 = _boss.arena.dir(deg_to_rad(_boss.arena.MAST_ANGLES[0]))
+	var stand: Vector3 = centre + out * (Rules.CHARGE_STOP_R - 1.0)
+	stand.y = _boss.arena.ground(stand)
+	ship.move_to(stand, -out)
+	var bait: Vector3 = stand - out * 28.0
 	bait.y = _boss.arena.ground(bait) + Tuning.RADIUS + 0.05
 	var lead := false
 	for i in 90 * 10:

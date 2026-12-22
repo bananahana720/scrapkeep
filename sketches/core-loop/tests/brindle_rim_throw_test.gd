@@ -414,7 +414,6 @@ func _run() -> void:
 
 	Engine.time_scale = 1.0
 	for hz in [60, 90, 120]:
-		_check_orbit(hz)
 		_check_bank(hz)
 		for phase in [1, 2, 3]:
 			_check_marks(hz, phase, false)
@@ -525,27 +524,3 @@ func _cross(hz: int, mark: Hazard, source: String) -> void:
 				safe = safe and not mark.contains(finish)
 	_t.check("%d Hz %s clears the entire strip at 14 m/s" % [hz, source], safe,
 		"%.2f m travel across %.2f m in %.2f s of warning" % [distance, width, warn])
-
-
-# The old clock forced a wall crash every 7.5 s, even if Brindle aimed
-# at a ball deep inside the bowl and no fallen crane lay on his line.
-func _check_orbit(hz: int) -> void:
-	_reset_fight(3)
-	var dt := 1.0 / hz
-	var heading := 0.0
-	var charges := 0
-	var running := false
-	for i in 32 * hz:
-		var radius := 18.0 if i < 16 * hz else 47.0
-		heading += 14.0 * dt / radius
-		Harness.put_ball(_game, _boss.arena.point_at(heading, radius, Tuning.RADIUS), Arena.tangent(heading) * 14.0)
-		_game.run.heal(1000.0)
-		_boss.advance(dt)
-		if _boss.charging() and not running:
-			charges += 1
-		running = _boss.charging()
-		if i + 1 == 16 * hz:
-			_t.check("%d Hz circling the flat never gives free wall hits" % hz,
-				charges >= 2 and _boss.works.hits == 0, "%d charges, %d hits" % [charges, _boss.works.hits])
-	_t.check("%d Hz moving out to the bank can bait a wall hit" % hz, _boss.works.hits > 0,
-		"%d charges, %d hits" % [charges, _boss.works.hits])

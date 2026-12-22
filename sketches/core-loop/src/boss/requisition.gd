@@ -107,6 +107,7 @@ var _model_bow_ram: MeshInstance3D
 var _model_hull: MeshInstance3D
 var _model_shield: Node3D
 var _bracing := false
+var _revving := false
 var _strike_flash_left := 0.0
 var _strike_flash_duration := 0.22
 var _strike_flash_color := FIRE
@@ -912,6 +913,15 @@ func bracing() -> bool:
 	return _bracing
 
 
+# He rocks on his keel with the furnace up while a charge is held back.
+func rev(on: bool) -> void:
+	_revving = on
+
+
+func revving() -> bool:
+	return _revving
+
+
 func trigger_strike_flash(color := FIRE, duration := 0.22) -> void:
 	_strike_flash_color = color
 	_strike_flash_duration = maxf(0.05, duration * (0.75 if FlashGuard.on else 1.0))
@@ -1509,6 +1519,9 @@ func _apply_phase_visuals(delta: float) -> void:
 		if _staggered and _phase != 1:
 			model.position.y = -0.52
 			model.rotation.x = -0.11
+		elif _revving:
+			model.position.y = -BRACE_DROP
+			model.rotation.x = BRACE_PITCH * (1.0 if calm else 0.5 + 0.5 * sin(_phase_clock * 34.0))
 		elif _phase >= 3 and not calm:
 			model.position.y = sin(_phase_clock * 22.0) * 0.04
 			model.rotation.x = 0.0
