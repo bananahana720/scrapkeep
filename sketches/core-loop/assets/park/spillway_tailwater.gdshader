@@ -24,6 +24,8 @@ varying vec3 world_point;
 void vertex() {
 	reach = VERTEX.xz / half_span;
 	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// Cover exposed tips of the draped gravel, tapering to zero at the bank.
+	VERTEX.y += 0.125 * smoothstep(0.0, 0.45, bank_level_m - world_point.y);
 }
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
