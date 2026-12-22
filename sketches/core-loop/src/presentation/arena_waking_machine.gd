@@ -37,8 +37,13 @@ var _lamp: StandardMaterial3D
 var _jaw_lamp: StandardMaterial3D
 var _carriage_lamp: StandardMaterial3D
 var _lens: StandardMaterial3D
+var _glass: StandardMaterial3D
 var _head := Node3D.new()
 var _rotor := Node3D.new()
+var _eyelid: Node3D
+var _pupil: Node3D
+var _iris_outer: Array[Node3D] = []
+var _iris_inner: Array[Node3D] = []
 var _hub := Node3D.new()
 var _rail := Node3D.new()
 var _jaws: Array[Node3D] = []
@@ -133,11 +138,22 @@ func build(steel: StandardMaterial3D, stone: StandardMaterial3D) -> void:
 	_carriage_lamp.albedo_color = Color("2a2622")
 	_carriage_lamp.roughness = 0.42
 	_carriage_lamp.metallic = 0.25
-	_lens = Palette.solid(Color("fff1a4"), 3.1)
-	for mat in [_iron, _iron_vc, _joint, _joint_vc, _brass, _lamp, _jaw_lamp, _carriage_lamp, _lens]:
+	_lens = Palette.solid(Color("ffaa36"), 2.65)
+	_glass = StandardMaterial3D.new()
+	_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_glass.albedo_texture = load("res://assets/textures/bosses/waking_eye_glass_albedo.png")
+	_glass.roughness_texture = load("res://assets/textures/bosses/waking_eye_glass_rough.png")
+	_glass.roughness = 1.0
+	_glass.metallic = 0.08
+	_glass.clearcoat_enabled = true
+	_glass.clearcoat = 0.65
+	_glass.clearcoat_roughness = 0.12
+	_glass.cull_mode = BaseMaterial3D.CULL_BACK
+	_glass.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	for mat in [_iron, _iron_vc, _joint, _joint_vc, _brass, _lamp, _jaw_lamp, _carriage_lamp, _lens, _glass]:
 		Palette.fade_scenery(mat)
-		mat.distance_fade_min_distance = 6.0
-		mat.distance_fade_max_distance = 9.5
+		mat.distance_fade_min_distance = 2.0
+		mat.distance_fade_max_distance = 4.2
 	for part in [_hub, _head, _rail, _hand, _ram]:
 		add_child(part)
 	_head.add_child(_rotor)
@@ -198,10 +214,25 @@ func _build_face() -> void:
 			var nm := String(view.name)
 			if nm == "HeadLamp":
 				view.material_override = _lens
+			elif nm == "EyeLens":
+				view.material_override = _glass
+				view.sorting_offset = 2.0
 			elif nm.ends_with("Lamp"):
 				view.material_override = _jaw_lamp
 			else:
 				view.material_override = _iron_vc
+		_eyelid = scene.find_child("EyeLid", true, false) as Node3D
+		_pupil = scene.find_child("EyePupil", true, false) as Node3D
+		_iris_outer.clear()
+		_iris_inner.clear()
+		for i in 8:
+			var bo := scene.find_child("IrisOuter_%d" % i, true, false) as Node3D
+			if bo != null:
+				_iris_outer.append(bo)
+			var bi := scene.find_child("IrisInner_%d" % i, true, false) as Node3D
+			if bi != null:
+				_iris_inner.append(bi)
+		set_eye_sleep(0.0)
 		var jl := scene.find_child("Jaw_L", true, false) as Node3D
 		var jr := scene.find_child("Jaw_R", true, false) as Node3D
 		if jl != null and jr != null:
@@ -211,6 +242,19 @@ func _build_face() -> void:
 			_rotor = rt
 		return
 	push_error("arena_waking_machine: missing waking_eye_head")
+
+
+# Articulated eyelid, counter-wound iris blades, and filament glow (0.0 awake, 1.0 half-down asleep).
+func set_eye_sleep(sleep_t: float) -> void:
+	var s := clampf(sleep_t, 0.0, 1.0)
+	if _eyelid != null:
+		_eyelid.rotation.x = lerpf(-0.82, -0.05, s)
+	for b in _iris_outer:
+		b.rotation.z = lerpf(0.0, 0.44, s)
+	for b in _iris_inner:
+		b.rotation.z = lerpf(0.0, -0.44, s)
+	if _lens != null:
+		Guard.set_emission(_lens, 1.0, lerpf(2.65, 1.35, s))
 
 
 func _build_hub() -> void:
@@ -332,7 +376,7 @@ func seat(bolt: Vector3, t: float) -> void:
 	_ram.rotation.y = t * PI
 	for i in _lamps.size():
 		_lamps[i].visible = t < (i + 1) * 0.14
-	Guard.set_emission(_lens, 1.0 - t, 3.1 * (1.0 - t))
+	Guard.set_emission(_lens, 1.0 - t, 2.65 * (1.0 - t))
 	if _look != null:
 		_look.light_energy = Guard.info(2.4) * (1.0 - t)
 	# The blow sends the work head down the rail, well clear of the
