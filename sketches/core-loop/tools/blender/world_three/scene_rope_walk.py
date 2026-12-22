@@ -36,9 +36,9 @@ import _camp_w3_common as w3  # noqa: E402
 from _camp_w3_common import Part, cbox, gbeam, gcyl, ring_g, g  # noqa: E402
 import common  # noqa: E402
 
-C_HEMP_BLOND = (0.97, 0.89, 0.66)     # fresh raw blond hemp (bright part!)
-C_HEMP_LT = (1.00, 0.94, 0.77)        # sunlit outer hank / strand
-C_HEMP_DK = (0.85, 0.76, 0.54)        # inner shaded hemp strand
+C_HEMP_BLOND = (0.96, 0.84, 0.68)     # warm pale straw (no lemon-green cast)
+C_HEMP_LT = (0.99, 0.90, 0.77)        # sunlit pale oat-straw
+C_HEMP_DK = (0.82, 0.69, 0.54)        # warm dry wheat cord/shadow
 C_JACKET = (0.52, 0.44, 0.34)         # weathered work coat on last post
 C_JACKET_DK = (0.39, 0.33, 0.25)      # collar / fold
 C_MITTEN = (0.82, 0.76, 0.64)         # canvas work mitten by the jack
@@ -93,48 +93,75 @@ def _add_flake(p, cx, cz, length, width, yaw, color):
     p.paint(faces, "canvas", color)
 
 
-def _add_hemp_hank(p, cx, top_y, cz, length, width, sway_x, color, seed=0):
-    """Long hank of raw pale hemp tied near a crossbar and flaring downwind."""
-    rings = 5
-    segs = 6
-    ring_verts = []
-    for ri in range(rings):
-        t = ri / float(rings - 1)
-        y = top_y - length * t
-        # Tied neck near top, fullest swell in middle, frayed slight flare at bottom
-        if t < 0.16:
-            rx = width * 0.55
-            rz = width * 0.36
-        elif t < 0.65:
-            u = (t - 0.16) / 0.49
-            swell = math.sin(u * math.pi)
-            rx = width * (0.55 + 0.50 * swell)
-            rz = width * (0.36 + 0.18 * swell)
-        else:
-            u = (t - 0.65) / 0.35
-            rx = width * (0.95 + 0.22 * u)
-            rz = width * (0.42 - 0.12 * u)
-        # Gentle curve downwind (+X) with subtle flutter ripple
-        ox = cx + sway_x * (t ** 1.55) + math.sin(t * 5.2 + seed * 1.7) * 0.045 * t
-        oz = cz + math.cos(t * 4.0 + seed * 2.1) * 0.03 * t
-        row = []
-        for si in range(segs):
-            a = si * math.tau / segs
-            row.append(p.bm.verts.new(g(ox + math.cos(a) * rx, y, oz + math.sin(a) * rz)))
-        ring_verts.append(row)
-    faces = [
-        p.bm.faces.new(list(reversed(ring_verts[0]))),
-        p.bm.faces.new(ring_verts[-1]),
+def _add_hemp_hank(p, cx, top_y, cz, length, radius, sway_x, color, seed=0):
+    """Horse-tail hemp hank: tight cord tie near top, soft bulge, tapering into uneven loose locks."""
+    def _taper_tube(start_x, start_y, start_z, seg_len, r0, r_peak, r_end, sw_x, sw_z, segs=8, rings=6, col=color, s=seed):
+        ring_verts = []
+        for ri in range(rings):
+            t = ri / float(rings - 1)
+            y = start_y - seg_len * t
+            # Tight cinched neck at t=0, soft swell at t~0.28, smooth taper down to fine tip
+            if t < 0.28:
+                u = t / 0.28
+                rr = r0 + (r_peak - r0) * math.sin(u * math.pi * 0.5)
+            else:
+                u = (t - 0.28) / 0.72
+                rr = r_peak * (1.0 - u * 0.92) + r_end * (u * 0.92)
+            ox = start_x + sw_x * (t ** 1.45) + math.sin(t * 4.8 + s * 1.9) * 0.035 * t
+            oz = start_z + sw_z * (t ** 1.35) + math.cos(t * 3.7 + s * 2.3) * 0.025 * t
+            row = []
+            for si in range(segs):
+                a = si * math.tau / segs
+                row.append(p.bm.verts.new(g(ox + math.cos(a) * rr, y, oz + math.sin(a) * rr)))
+            ring_verts.append(row)
+        faces = [
+            p.bm.faces.new(list(reversed(ring_verts[0]))),
+            p.bm.faces.new(ring_verts[-1]),
+        ]
+        for ri in range(rings - 1):
+            ra, rb = ring_verts[ri], ring_verts[ri + 1]
+            for si in range(segs):
+                sn = (si + 1) % segs
+                faces.append(p.bm.faces.new((ra[si], ra[sn], rb[sn], rb[si])))
+        p.paint(faces, "canvas", col)
+
+    # Main round bundle wrapped snugly from the bar through the mid-swell
+    _taper_tube(cx, top_y + 0.02, cz, length * 0.68, radius * 0.50, radius * 1.16, radius * 0.42,
+                sway_x * 0.52, 0.03, segs=8, rings=6, col=color, s=seed)
+    # Tight cord tie cinching the neck snugly right under the crossbar
+    ring_g(p, "canvas", radius * 0.42, radius * 0.58, 0.045, segs=8,
+           at=(cx + sway_x * 0.015, top_y - 0.14, cz), color=C_HEMP_DK)
+    # Four soft tapering locks emerging from inside the swell (zero seam/step!)
+    for li in range(4):
+        ang = li * math.tau / 4.0 + seed * 0.7
+        off_x = math.cos(ang) * radius * 0.30 + sway_x * 0.18
+        off_z = math.sin(ang) * radius * 0.24
+        lock_len = length * (0.58 + 0.22 * ((li * 3 + seed) % 4) / 3.0)
+        lock_col = C_HEMP_LT if li % 2 == 0 else (color if li == 1 else C_HEMP_DK)
+        _taper_tube(cx + off_x, top_y - length * 0.26, cz + off_z, lock_len,
+                    radius * 0.48, radius * 0.42, radius * 0.07,
+                    sway_x * 0.68 + math.cos(ang) * 0.08, math.sin(ang) * 0.06,
+                    segs=6, rings=5, col=lock_col, s=seed * 5 + li)
+
+
+def _add_draped_hank(p, cx, bar_y, bar_z, color):
+    """One loose hank half-taken down, slung unevenly across the drying bar."""
+    pts_front = [
+        (cx - 0.04, bar_y - 0.62, bar_z + 0.26),
+        (cx - 0.02, bar_y - 0.22, bar_z + 0.14),
+        (cx, bar_y + 0.05, bar_z + 0.05),
+        (cx + 0.02, bar_y + 0.05, bar_z - 0.05),
+        (cx + 0.06, bar_y - 0.36, bar_z - 0.16),
+        (cx + 0.14, bar_y - 1.18, bar_z - 0.26),
+        (cx + 0.24, bar_y - 1.85, bar_z - 0.32),
     ]
-    for ri in range(rings - 1):
-        ra, rb = ring_verts[ri], ring_verts[ri + 1]
-        for si in range(segs):
-            sn = (si + 1) % segs
-            faces.append(p.bm.faces.new((ra[si], ra[sn], rb[sn], rb[si])))
-    p.paint(faces, "canvas", color)
-    # Dark hemp tie-cord wrapping the top neck right around the drying bar
-    ring_g(p, "canvas", width * 0.52, width * 0.72, 0.09, segs=8,
-           at=(cx, top_y - length * 0.12, cz), color=C_HEMP_DK)
+    w3.rope_poly(p, "canvas", pts_front, r=0.068, segs=7, color=color)
+    # Loose trailing wispy end on the longer side
+    w3.rope_poly(p, "canvas", [
+        (cx + 0.18, bar_y - 1.48, bar_z - 0.29),
+        (cx + 0.30, bar_y - 2.02, bar_z - 0.34),
+        (cx + 0.38, bar_y - 2.30, bar_z - 0.36),
+    ], r=0.030, segs=5, color=C_HEMP_LT)
 
 
 def _add_trestle(p, z_pos, with_top=False):
@@ -242,15 +269,15 @@ def _add_shed_frame(p):
         # Thin longitudinal brace down from drying pole to next eave bay so it reads braced, never flimsy
         _timber_beam(p, (px, 4.65, -12.0), (px, 2.28, -9.85), 0.052, w3.C_HD_WOOD_DK, slot="ash_spar")
 
-    # Five long pale raw hemp hanks draped across the upper bars, curving downwind
-    for idx, (hx, top_y, length, width, col) in enumerate((
-        (-0.84, 6.56, 2.45, 0.17, C_HEMP_LT),
-        (-0.32, 6.56, 2.85, 0.20, C_HEMP_BLOND),
-        (0.24, 6.56, 2.25, 0.16, C_HEMP_LT),
-        (0.76, 6.56, 2.65, 0.19, C_HEMP_BLOND),
-        (-0.56, 4.90, 1.55, 0.15, C_HEMP_LT),
+    # Four varied horse-tail hemp hanks plus one half-taken down draped over the crossbar
+    for idx, (hx, top_y, length, rad, sway, col) in enumerate((
+        (-0.84, 6.56, 2.20, 0.105, 0.34, C_HEMP_LT),
+        (-0.28, 6.56, 2.95, 0.125, 0.44, C_HEMP_BLOND),
+        (0.76, 6.56, 2.50, 0.115, 0.38, C_HEMP_LT),
+        (-0.56, 4.90, 1.48, 0.090, 0.28, C_HEMP_BLOND),
     )):
-        _add_hemp_hank(p, hx, top_y, -11.96, length, width, sway_x=0.38, color=col, seed=idx)
+        _add_hemp_hank(p, hx, top_y, -11.96, length, rad, sway_x=sway, color=col, seed=idx)
+    _add_draped_hank(p, 0.28, 6.58, -12.0, C_HEMP_LT)
 
     # Open rafters every 2.0 m + sparse purlins
     for ri in range(13):
