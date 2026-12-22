@@ -58,10 +58,12 @@ func _initialize() -> void:
 		loose != null and loose.shader == ROCK and loose.get_shader_parameter("loose") == true)
 	for id: String in ParkDefs.SURFACES:
 		t.check("%s: granite belongs to World 3 alone" % id, WorldSurface.is_granite(id) == (id in ["park_islands", "park_crown"]))
-	for label in ["landmark_sky_island_mid", "landmark_spire"]:
-		var hung := Finishes.park_surface(label, StandardMaterial3D.new()) as ShaderMaterial
-		t.check("%s hangs in the rock of its world and its paint is no mask" % label, hung != null and hung.shader == ROCK
-			and hung.get_shader_parameter("loose") == true and hung.get_shader_parameter("painted") == false)
+	var hung := Finishes.park_surface("landmark_sky_island_mid", StandardMaterial3D.new()) as ShaderMaterial
+	t.check("the hanging isle is the rock of its world and its paint is no mask", hung != null and hung.shader == ROCK
+		and hung.get_shader_parameter("loose") == true and hung.get_shader_parameter("painted") == false)
+	var spire := Finishes.park_surface("landmark_spire", StandardMaterial3D.new()) as ShaderMaterial
+	t.check("the spire is granite, in a shader of its own", spire != null and spire.shader.resource_path == "res://assets/park/highdraft_spire.gdshader"
+		and "high_rock(" in spire.shader.code)
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_crown.json"))
 	var posts := 0
 	for row: Dictionary in park.park_rows:
