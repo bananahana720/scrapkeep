@@ -153,6 +153,8 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 			for i in face.mesh.get_surface_count():
 				poured = poured or face.get_active_material(i) == wall_material
 			t.check(name + " is the Dam's concrete at every distance", poured)
+			t.check(name + " is solid concrete with no painted view in it",
+					not wall_material.shader.get_shader_uniform_list().any(func(row): return row.name == "canyon"))
 	for label in ["spillway_outfall", "spillway_shingle", "spillway_seep"]:
 		var part := scenery.find_child(label, true, false) as MeshInstance3D
 		if t.check(label + " is present on the dam", part != null):
