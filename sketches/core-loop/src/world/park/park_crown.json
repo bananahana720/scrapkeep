@@ -601,14 +601,9 @@
    "effect": {
     "strike_m": 8.0,
     "needles": [
-     [-14, -535], [5, -535],
-     [-6, -240], [6, -240], [14, -172], [-5, -172],
-     [6, 92], [-14, 138], [5, 138]
-    ],
-    "throwers": [
-     {"id": "thrower_landing", "wants": "strike_once"},
-     {"id": "thrower_yard", "wants": "strike"},
-     {"id": "thrower_drum", "wants": "strike"}
+     [-14, -535], [5, -535], [-6, -493],
+     [-6, -240], [6, -240], [14, -172], [-5, -172], [6, -132],
+     [6, 92], [-14, 138], [5, 138], [-6, 182]
     ],
     "jars": [[16, 160], [27, 160], [38, 160]]
    },
@@ -813,6 +808,7 @@
  "contraption_rows": [
   {
    "id": "thrower_landing",
+   "wants": "strike_once",
    "kind": "launcher",
    "site": "landing",
    "recipe": "cannon",
@@ -833,6 +829,7 @@
   },
   {
    "id": "thrower_yard",
+   "wants": "strike",
    "kind": "launcher",
    "site": "yard",
    "recipe": "cannon",
@@ -853,6 +850,7 @@
   },
   {
    "id": "thrower_drum",
+   "wants": "strike",
    "kind": "launcher",
    "site": "drum",
    "recipe": "cannon",

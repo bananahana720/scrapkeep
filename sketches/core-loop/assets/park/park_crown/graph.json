@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "7447fdf30437b69e5c4fe9ff632bc87fb8b60c11387fcac0849a4a8394757d38",
+  "bake_sha256": "18ffe8bd9e98cbc9228365c32939ec7810076d0d190c9796c71936d29c803841",
   "beacon_ok": false,
   "breaches": [
     {
@@ -46,7 +46,7 @@
   "longest_est_m": 2319,
   "map": "park_crown",
   "nodes": 40401,
-  "park_sha256": "bfc5d1f144f2c4fd34b74dfc1715b6487a98dc0cb2c01c82d73f946ebabdd83c",
+  "park_sha256": "243550a0b2bb52c6732f801bf63dd28d128f9a18fb1d59ce510ba1f23ce3cc68",
   "pockets": [],
   "reward_ratio": "unreachable",
   "ride_edges": 4,

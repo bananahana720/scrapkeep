@@ -298,8 +298,12 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_event_row(out, id, events[id], rows, homes, routes, activities)
 	for id in homes:
 		_home_row(out, id, homes[id], rows, ctx)
+	var has_needles := events.values().any(func(event):
+		return event.get("kind") == "lightning" and not event.get("effect", {}).get("needles", []).is_empty())
 	for id in contraptions:
 		var row: Dictionary = contraptions[id]
+		if row.has("wants") and (row.kind != "launcher" or row.wants not in ["strike", "strike_once"] or not has_needles):
+			_add(out, id, "wants", "a strike launcher needs a lightning event with needles")
 		_site(out, id, row, rows)
 		if row.has("finish") and not IndustrialKit.FINISHES.has(row.finish):
 			_add(out, id, "finish", "unknown machinery finish")

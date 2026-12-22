@@ -149,19 +149,22 @@ func _throw() -> void:
 
 func _terraces() -> void:
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_crown.json"))
-	var effect: Dictionary = park.event_rows.filter(func(r): return r.id == "needle_strikes")[0].effect
+	var schema := preload("res://src/world/park/park_schema.gd")
+	var broken := park.duplicate(true)
+	broken.event_rows.filter(func(r): return r.id == "needle_strikes")[0].effect.erase("needles")
+	t.check("refuse an unwinnable dark launcher", str(schema.validate(broken)).contains("needs a lightning event"))
 	for id in ["thrower_landing", "thrower_yard", "thrower_drum"]:
 		var machines := Machines.new()
 		root.add_child(machines)
-		var spec := {"id": id, "kind": "launcher", "style": "cannon", "at": Vector2.ZERO,
-			"radius": 14.0, "floor": 46.0, "charge": 1.0, "min_flight": 2.4,
-			"target": Vector3(0, 56, 122)}
+		var row: Dictionary = park.contraption_rows.filter(func(r): return r.id == id)[0]
+		var spec: Dictionary = preload("res://src/world/park/park_map.gd").vectors(row)
+		spec.at = Vector2.ZERO
 		machines.setup(Park.new(spec), func(x, z, y): return Vector3(x, y, z), 14, 28)
 		var fixture := Fixture.new()
 		fixture.contraptions[fixture.stage()] = machines
 		var field := Field.new()
 		root.add_child(field)
-		field.setup(fixture, [], [], effect.throwers)
+		field.setup(fixture, [])
 		var charge := field.carry
 		t.check(id + " starts dark", not _ride(machines))
 		charge.take()

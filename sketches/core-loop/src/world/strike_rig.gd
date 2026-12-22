@@ -1,0 +1,63 @@
+extends Node3D
+
+const Palette := preload("res://src/core/palette.gd")
+const CRADLE := preload("res://assets/models/world_three/hd_cradle.glb")
+const NEEDLE := preload("res://assets/models/world_three/hd_needle.glb")
+const FALL_S := 0.55
+const REST_S := 0.82
+
+var _lamp: MeshInstance3D
+var _pivot: Node3D
+var _lit := false
+var _time := REST_S
+var _axis := Vector3.ZERO
+var _angle := 0.0
+
+
+func setup(piece: PackedScene, at: Vector3) -> void:
+	position = at
+	var model := piece.instantiate() as Node3D
+	add_child(model)
+	_lamp = model.find_child("Lamp", true, false)
+	_pivot = model.find_child("Arm" if piece == CRADLE else "Bend", true, false)
+	reset()
+
+
+func reset() -> void:
+	_time = REST_S
+	_pivot.basis = Basis.IDENTITY
+	_lit = true
+	light(false)
+
+
+func light(on: bool) -> void:
+	if _lit == on:
+		return
+	_lit = on
+	_lamp.material_override = Palette.unshaded(Color("8afaff")) if on else Palette.solid(Color("172133"), 0, false)
+	_lamp.scale = Vector3.ONE * (1.35 if on else 1.0)
+
+
+func throw_ball() -> void:
+	_time = 0.0
+
+
+func swing(delta: float) -> void:
+	if _time >= REST_S:
+		return
+	_time = minf(REST_S, _time + delta)
+	var up := 1.0 - pow(1.0 - minf(1.0, _time / 0.17), 3.0)
+	_pivot.rotation.x = -1.64 * up * (1.0 - smoothstep(0.26, REST_S, _time))
+
+
+func tip(direction: Vector3) -> void:
+	light(false)
+	_axis = Vector3.UP.cross(direction).normalized()
+	_angle = Vector3.UP.angle_to(direction)
+	_time = 0.0
+
+
+func fall(delta: float) -> bool:
+	_time = minf(FALL_S, _time + delta)
+	_pivot.basis = Basis(_axis, _angle * pow(_time / FALL_S, 2.0))
+	return _time >= FALL_S
