@@ -51,7 +51,8 @@ func pieces(under: Node3D, land) -> Array[Callable]:
 func _grow() -> void:
 	var brush: Array = JSON.parse_string(FileAccess.get_file_as_string(BRUSH))
 	flora = Flora.build(root, Layout.TREES + brush, func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, ground.height(x, z) + lift, z))
-	flora.shade(Vector3(0.62, 0.52, 0.55))
+	flora.shade(Vector3(0.62, 0.52, 0.55), Vector3(0.74, 0.58, 0.46))
+	flora.hold_detail(2.4)
 
 
 # The named point of a place, in Camp's own metres.
@@ -151,8 +152,14 @@ func _pylon(kit: Kit, side: float) -> void:
 	# The work lamp on its bracket.
 	kit.bar(Vector3(x - side * 0.8, 7.5, 0.7), Vector3(x - side * 1.75, 7.75, 1.8), 0.09, 0.09, "iron")
 	var lamp := Transform3D(Basis.looking_at(Vector3(-side * 0.35, -0.72, 0.75)), Vector3(x - side * 1.8, 7.5, 1.9))
-	kit.rod(lamp * Vector3(0.0, 0.0, 0.35), lamp * Vector3(0.0, 0.0, -0.25), 0.22, "iron", 14, 0.5, false, false)
-	kit.rod(lamp * Vector3(0.0, 0.0, -0.16), lamp * Vector3(0.0, 0.0, -0.2), 0.42, "lamp", 14)
+	# A deep dish: iron outside, bright tin inside, the bulb far back behind a wire guard.
+	kit.rod(lamp * Vector3(0.0, 0.0, 0.62), lamp * Vector3(0.0, 0.0, 0.3), 0.15, "iron", 14)
+	kit.rod(lamp * Vector3(0.0, 0.0, 0.32), lamp * Vector3(0.0, 0.0, -0.3), 0.2, "iron", 18, 0.62, false, false)
+	kit.cup(lamp * Vector3(0.0, 0.0, 0.26), lamp * Vector3(0.0, 0.0, -0.3), 0.14, 0.59, "dish", 18)
+	kit.rod(lamp * Vector3(0.0, 0.0, 0.2), lamp * Vector3(0.0, 0.0, 0.0), 0.09, "lamp", 12, 0.13)
+	for k in 3:
+		var across := Vector3(cos(k * PI / 3.0), sin(k * PI / 3.0), 0.0) * 0.6
+		kit.rod(lamp * (across + Vector3(0.0, 0.0, -0.3)), lamp * (-across + Vector3(0.0, 0.0, -0.3)), 0.014, "iron", 5)
 
 
 func _arm(holder: Node3D, side: float) -> Node3D:
@@ -434,6 +441,14 @@ func _moss() -> void:
 			line.append(at + Vector3(pull_x, 0.0, -pull))
 		rows.append(line)
 	kit.sheet(rows, "canvas")
+	# The lantern over the bench, on a hook from the middle of the canvas.
+	kit.rod(Vector3(0.2, 3.62, 0.5), Vector3(0.2, 3.2, 0.5), 0.014, "iron", 5)
+	kit.rod(Vector3(0.2, 3.2, 0.5), Vector3(0.2, 3.1, 0.5), 0.05, "iron", 12, 0.17)
+	kit.rod(Vector3(0.2, 3.1, 0.5), Vector3(0.2, 2.82, 0.5), 0.12, "bulb", 12, 0.10)
+	kit.rod(Vector3(0.2, 2.82, 0.5), Vector3(0.2, 2.74, 0.5), 0.16, "iron", 12)
+	for k in 4:
+		var side := Vector3(cos(k * PI * 0.5 + 0.4), 0.0, sin(k * PI * 0.5 + 0.4)) * 0.15
+		kit.rod(Vector3(0.2, 3.1, 0.5) + side, Vector3(0.2, 2.8, 0.5) + side, 0.012, "iron", 5)
 	for x: float in [-1.9, 1.9]:
 		kit.box(Vector3(0.9, 1.5, 1.2), Transform3D(Basis.IDENTITY, Vector3(x, 0.72, 0.0)), "plate", true)
 		for y: float in [0.4, 0.85, 1.28]:

@@ -16,6 +16,7 @@ const LIES := [
 	["drums", -31.5, -31.0, 0.0, 1.0, 1], ["drums", 35.0, -22.5, 40.0, 0.9, 2], ["drums", -48.0, 5.0, 90.0, 0.9, 3], ["drums", -12.0, -69.0, 10.0, 1.0, 4],
 	["wheel", 43.0, -21.0, 30.0, 1.0, 1], ["wheel", -51.0, 33.0, 200.0, 1.3, 2],
 	["girder", 23.0, 38.0, 70.0, 1.0, 1], ["girder", -52.0, -9.0, 100.0, 1.2, 2],
+	["derrick", 29.5, -13.0, 128.0, 1.0, 1], ["shells", 35.5, -4.5, 24.0, 1.0, 1], ["heap", 24.0, -20.5, 250.0, 0.85, 11], ["shells", -57.0, -27.0, 118.0, 0.9, 2],
 ]
 
 
@@ -39,6 +40,8 @@ static func strew(root: Node3D, ground) -> void:
 			"drums": _drums(kit, rng, foot)
 			"wheel": _wheel(kit, rng, foot)
 			"girder": _girder(kit, rng, foot)
+			"derrick": _derrick(kit, foot)
+			"shells": _shells(kit, foot)
 		var at := Transform3D(Basis(Vector3.UP, deg_to_rad(row[3])), Vector3(row[1], ground.height(row[1], row[2]), row[2]))
 		kit.finish(holder, "%s%d" % [String(row[0]).capitalize(), row[5]], at, true, row[4])
 
@@ -224,3 +227,95 @@ static func _girder(kit: Kit, _rng: RandomNumberGenerator, foot: Callable) -> vo
 		var z := -LONG * 0.5 + 0.3 + k * (LONG - 0.6) / 4.0
 		kit.box(Vector3(0.7, 0.5, 0.03), Transform3D(Basis.IDENTITY, Vector3(0.0, lerpf(y0, y1, z / LONG + 0.5) + 0.34, z)), "plate")
 	kit.solid_box(Vector3(0.8, 0.72, LONG), Transform3D(Basis.IDENTITY, Vector3(0.0, (y0 + y1) * 0.5 + 0.34, 0.0)))
+
+
+# Four corner angles laced on every side, thinner towards `to`.
+static func _lattice(kit: Kit, from: Vector3, to: Vector3, wide: float, tip: float, bays: int, side: Vector3) -> void:
+	var way := (to - from).normalized()
+	var x := side.normalized()
+	var y := way.cross(x).normalized()
+	var corner := func(bay: int, k: int) -> Vector3:
+		var t := float(bay) / bays
+		var half := lerpf(wide, tip, t) * 0.5
+		return from.lerp(to, t) + x * half * (1.0 if k in [0, 3] else -1.0) + y * half * (1.0 if k < 2 else -1.0)
+	for k in 4:
+		kit.angle(corner.call(0, k), corner.call(bays, k), 0.13, "iron", x)
+	for bay in bays:
+		for k in 4:
+			var turn := (k + 1) % 4
+			kit.angle(corner.call(bay, k if bay % 2 == 0 else turn), corner.call(bay + 1, turn if bay % 2 == 0 else k), 0.07, "iron", x)
+			kit.angle(corner.call(bay + 1, k), corner.call(bay + 1, turn), 0.06, "iron", way)
+
+
+# The yard's own crane: a mast on two stiff legs, its boom out over the heap, an old turbine still on the hook.
+static func _derrick(kit: Kit, foot: Callable) -> void:
+	const TOP := 12.6
+	const TIP := Vector3(0.0, 11.4, 10.6)
+	var mast := Vector3(0.0, 1.0, 0.0)
+	kit.box(Vector3(2.9, 1.5, 2.9), Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, 0.25, 0.0)), "concrete", true)
+	kit.rod(Vector3(0.0, 1.0, 0.0), Vector3(0.0, 1.24, 0.0), 0.95, "iron", 20)
+	_lattice(kit, mast, Vector3(0.0, TOP, 0.0), 1.0, 0.62, 10, Vector3.RIGHT)
+	kit.rod(Vector3(0.0, TOP - 0.1, 0.0), Vector3(0.0, TOP + 0.55, 0.0), 0.34, "iron", 14)
+	for side: float in [-1.0, 1.0]:
+		var stand := Vector3(side * 5.4, 0.0, -6.2)
+		stand.y = foot.call(stand.x, stand.z)
+		kit.box(Vector3(1.5, 1.2, 1.5), Transform3D(Basis(Vector3.UP, side * 0.7), stand + Vector3.UP * 0.2), "concrete", true)
+		_lattice(kit, stand + Vector3.UP * 0.6, Vector3(0.0, TOP - 0.2, 0.0), 0.5, 0.36, 9, Vector3(side, 0.0, 0.85))
+	var heel := Vector3(0.0, 1.7, 0.75)
+	_lattice(kit, heel, heel.lerp(TIP, 0.86), 0.6, 0.86, 10, Vector3.RIGHT)
+	_lattice(kit, heel.lerp(TIP, 0.86), TIP, 0.86, 0.3, 2, Vector3.RIGHT)
+	for x: float in [-0.16, 0.0, 0.16]:
+		kit.rod(Vector3(x, TOP + 0.35, 0.0), TIP + Vector3(x, 0.1, 0.0), 0.022, "iron", 5)
+	for z: float in [-0.12, 0.12]:
+		kit.rod(TIP + Vector3(z - 0.05, 0.0, 0.0), TIP + Vector3(z + 0.05, 0.0, 0.0), 0.36, "iron", 16)
+	kit.rod(TIP, heel + Vector3(0.0, 0.3, 0.0), 0.02, "iron", 5)
+	# The hoist at the foot: a drum of rope between two cheeks, its engine beside it.
+	for x: float in [-0.75, 0.75]:
+		kit.rod(Vector3(x - 0.06, 1.75, -1.0), Vector3(x + 0.06, 1.75, -1.0), 0.62, "iron", 18)
+	kit.rod(Vector3(-0.7, 1.75, -1.0), Vector3(0.7, 1.75, -1.0), 0.36, "worn", 18)
+	kit.box(Vector3(0.9, 0.9, 1.1), Transform3D(Basis.IDENTITY, Vector3(1.4, 1.35, -0.6)), "plate")
+	# On the hook, a little askew: the runner of a turbine.
+	var hook := Vector3(0.0, 6.6, TIP.z)
+	for x: float in [-0.1, 0.1]:
+		kit.rod(TIP + Vector3(x, 0.0, 0.0), hook + Vector3(x, 0.5, 0.0), 0.02, "iron", 5)
+	kit.box(Vector3(0.36, 0.7, 0.24), Transform3D(Basis.IDENTITY, hook + Vector3.UP * 0.3), "iron")
+	var hung := Transform3D(Basis(Vector3(1.0, 0.0, 0.4).normalized(), 0.16), hook - Vector3.UP * 2.0)
+	for k in 3:
+		var a := k * TAU / 3.0
+		kit.rod(hook, hung * Vector3(cos(a) * 1.25, 0.35, sin(a) * 1.25), 0.025, "iron", 5)
+	kit.rod(hung * Vector3(0.0, -0.75, 0.0), hung * Vector3(0.0, 0.7, 0.0), 0.42, "worn", 16, 0.26)
+	for high: float in [0.32, -0.5]:
+		kit.rod(hung * Vector3(0.0, high - 0.07, 0.0), hung * Vector3(0.0, high + 0.07, 0.0), 1.42 if high > 0.0 else 1.12, "plate", 26)
+	for k in 13:
+		var a := k * TAU / 13.0
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var along := Vector3(-sin(a), 0.0, cos(a))
+		var rows := []
+		for j in 4:
+			var t := j / 3.0
+			var line := []
+			for i in 3:
+				line.append(hung * (out * lerpf(0.4, lerpf(1.36, 1.06, t), i / 2.0) + along * (0.5 * t * t + 0.16 * i * (1.0 - t)) + Vector3.UP * lerpf(0.28, -0.46, t)))
+			rows.append(line)
+		kit.plate(rows, 0.04, "iron")
+
+
+# Three old boiler shells: two side by side in the dirt, one rolled up on them.
+static func _shells(kit: Kit, foot: Callable) -> void:
+	const R := 1.45
+	for row: Array in [[-1.55, R * 0.86, 0.0, 6.2, 0.04], [1.5, R * 0.84, 0.7, 5.4, -0.05], [-0.02, R * 2.62, 0.4, 4.9, 0.09]]:
+		var ground: float = foot.call(row[0], row[2])
+		var middle := Vector3(row[0], row[1] + ground, row[2])
+		var way := Vector3(sin(row[4]), 0.0, cos(row[4])) * float(row[3]) * 0.5
+		kit.tube(middle - way, middle + way, R, R - 0.07, "plate", 26, true)
+		for t: float in [0.0, 0.34, 0.68, 1.0]:
+			var on := (middle - way).lerp(middle + way, t)
+			kit.tube(on - way.normalized() * 0.09, on + way.normalized() * 0.09, R + 0.05, R - 0.1, "iron", 26)
+		# One end still has its tube sheet.
+		var end := middle - way * 0.96
+		kit.rod(end, end - way.normalized() * 0.05, R - 0.08, "iron", 26)
+		for ring: Array in [[0.4, 6], [0.8, 12], [1.12, 17]]:
+			for k in int(ring[1]):
+				var a: float = k * TAU / float(ring[1])
+				var at := end - way.normalized() * 0.08 + Vector3(cos(a) * ring[0], sin(a) * ring[0], 0.0)
+				kit.rod(at, at - way.normalized() * 0.04, 0.1, "worn", 8)

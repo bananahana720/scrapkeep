@@ -22,7 +22,7 @@ const MATERIALS := {
 	"denim": ["nb3_w3_sailcloth_canopy", 0.9, Color(0.20, 0.24, 0.32), 0.0, 1.0],
 	"brass": ["w3_cast_bronze", 1.2, Color(1.1, 0.95, 0.70), 0.8, 0.8],
 }
-const GLOW := {"bulb": [Color("ffb45e"), 14.0], "lamp": [Color("ffd08c"), 9.0], "window": [Color("ff9d45"), 2.2], "ember": [Color("ff5a1c"), 3.0]}
+const GLOW := {"bulb": [Color("ffb45e"), 14.0], "lamp": [Color("ffe0ae"), 16.0], "dish": [Color("ffb765"), 2.4], "window": [Color("ff9d45"), 2.2], "ember": [Color("ff5a1c"), 3.0]}
 
 static var _cache := {}
 
@@ -159,6 +159,18 @@ func tube(from: Vector3, to: Vector3, radius: float, bore: float, of: String, si
 		_quad(tool, Transform3D.IDENTITY, [from + na * bore, to + na * bore, to + nb * bore, from + nb * bore], -(na + nb).normalized())
 		_quad(tool, Transform3D.IDENTITY, [to + na * bore, to + na * radius, to + nb * radius, to + nb * bore], lie.z)
 		_quad(tool, Transform3D.IDENTITY, [from + na * bore, from + na * radius, from + nb * radius, from + nb * bore], -lie.z)
+
+
+# The inside of a dish, seen from its open end at `to`.
+func cup(from: Vector3, to: Vector3, radius: float, mouth: float, of: String, sides := 14) -> void:
+	var lie := _along(to - from, Vector3.UP)
+	var tool := _tool(of)
+	for k in sides:
+		var a := TAU * k / sides
+		var b := TAU * (k + 1) / sides
+		var na := lie.x * cos(a) + lie.y * sin(a)
+		var nb := lie.x * cos(b) + lie.y * sin(b)
+		_quad(tool, Transform3D.IDENTITY, [from + na * radius, to + na * mouth, to + nb * mouth, from + nb * radius], -(na + nb).normalized())
 
 
 # A sheet with two sides and an edge.

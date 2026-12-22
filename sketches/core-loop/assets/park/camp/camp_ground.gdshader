@@ -8,9 +8,9 @@ render_mode cull_back;
 // Packed by rolling, gravel, damp, and the relief of the ruts, for 256 m round the middle.
 uniform sampler2D marks : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D cliff_mask : filter_linear, repeat_disable, hint_default_black;
-uniform vec3 soil_tint = vec3(1.50, 1.44, 1.42);
-uniform vec3 dust_tint = vec3(1.62, 1.30, 1.10);
-uniform vec3 stone_tint = vec3(1.55, 1.0, 0.80);
+uniform vec3 soil_tint = vec3(1.25, 1.36, 1.60);
+uniform vec3 dust_tint = vec3(1.55, 1.40, 1.40);
+uniform vec3 stone_tint = vec3(1.35, 1.02, 0.98);
 uniform float rut_relief = 0.9;
 const float MARKS_M = 256.0;
 const float RUT_M = 9.0;
