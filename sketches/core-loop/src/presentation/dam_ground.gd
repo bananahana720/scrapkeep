@@ -13,6 +13,10 @@ var _pool := MeshInstance3D.new()
 var _lanes: Array[Node3D] = []
 var _glass: Array[MeshInstance3D] = []
 var _boil := MeshInstance3D.new()
+var _valves: Array[MeshInstance3D] = []
+var _route := -1
+var _wash := MeshInstance3D.new()
+var _surge := 0.0
 var _lip := MeshInstance3D.new()
 var _on: Material
 var _off: Material
@@ -37,6 +41,12 @@ func build(w, lamp: Material, iron: Material) -> void:
 				piece.visibility_range_begin = 6.0
 				piece.visibility_range_begin_margin = 1.0
 			_glass.append(light.find_child("Chevron", true, false))
+	for i in 2:
+		var ring := MeshInstance3D.new()
+		ring.material_override = lamp
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_valves.append(ring)
+		add_child(ring)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in ROWS + 1:
@@ -63,9 +73,14 @@ func build(w, lamp: Material, iron: Material) -> void:
 	warning.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	warning.distance_fade_min_distance = 1.5
 	warning.distance_fade_max_distance = 4.0
+	var foam := warning.duplicate() as StandardMaterial3D
+	foam.albedo_color = Color("c7fff4")
+	foam.emission = Color("6cc6cd")
+	_wash.material_override = foam
+	_boil.hide()
 	_boil.material_override = warning
 	_lip.material_override = warning
-	for piece in [_pool, _boil, _lip]:
+	for piece in [_pool, _boil, _lip, _wash]:
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(piece)
 
@@ -94,6 +109,17 @@ func _rim(w, centre: Vector3, size: Vector2) -> ArrayMesh:
 
 
 func pose(w, driver, base: Vector3) -> void:
+	if _route != driver.approach:
+		_route = driver.approach
+		var points: Array = driver.plate_targets(w)
+		for i in _valves.size():
+			var ring := _valves[i]
+			ring.visible = i < points.size()
+			if ring.visible:
+				var size := Vector2(24, 13)
+				if points[i].what != "ramp":
+					size = Vector2.ONE * (driver.BANK_RADIUS if points[i].what == "bank" else driver.BOWL_RADIUS)
+				ring.mesh = _rim(w, to_local(points[i].at), size)
 	var count = driver.count
 	_pool.visible = count.phase > 1 or driver.in_backwash()
 	var line := Vector3(count.travel(), base.y, base.z)
@@ -119,6 +145,15 @@ func pose(w, driver, base: Vector3) -> void:
 		_lip.mesh = _rim(w, base + Vector3.BACK * 5.0, Vector2(8.25, 4.5))
 	_last = line
 	var vent = driver.vent
+	# The fixed, toothed mark erupts outward at the instant of impact.
+	if _boil.visible and vent.remaining <= 0.0:
+		_surge = 0.42
+		_wash.mesh = _boil.mesh
+		_wash.position = Vector3.ZERO
+	_surge = maxf(0.0, _surge - get_physics_process_delta_time())
+	_wash.visible = _surge > 0.0
+	if _wash.visible:
+		_wash.position.y = sin(PI * _surge / 0.42) * 2.6
 	_boil.visible = vent.remaining > 0.0
 	if _boil.visible and _warning != vent.centre:
 		_warning = vent.centre

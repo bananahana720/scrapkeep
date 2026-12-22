@@ -119,9 +119,26 @@ func _run() -> void:
 
 func _roll(w, d, i: int) -> void:
 	var p = game.player
+	var hz := Engine.physics_ticks_per_second
+	if i > 0:
+		t.check("same line cannot reopen the eye", d.plate_targets(w).size() == (2 if i == 1 else 1))
+		p.reset_to(game.ctx.terrain.drop_point(0, 532, 1.05), Vector3.BACK * 22.0)
+		for tick in 3 * hz:
+			await physics_frame
+		t.check("the old approach stays dry", not d.sheet_live() and w.chunks_left() == 3 - i)
+		p.reset_to(d.route_point(w) + Vector3.UP, Vector3.BACK * 18.0)
+		await physics_frame
+		await physics_frame
+		if i == 2:
+			t.check("bowl points to the throw", d.approach == Dam.Approach.THROW and not d.sheet_live())
+			p.reset_to(d.route_point(w) + Vector3.UP, Vector3.BACK * 20.0)
+			for tick in hz / 3:
+				await physics_frame
+			t.check("water throws the rider", d.approach == Dam.Approach.FED and p.body().linear_velocity.y > 3.0)
+		else:
+			t.check("bank feeds that side", d.approach == Dam.Approach.FED and d.count.lane == 1)
 	var base: Vector3 = d.foot(w)
 	var top: float = d.crest(w).y
-	var hz := Engine.physics_ticks_per_second
 	var line := Vector3(base.x, 0, base.z - d.count.LAMP_RUN)
 	if i == 2:
 		line.x += -20.0 if "--left" in OS.get_cmdline_user_args() else 20.0

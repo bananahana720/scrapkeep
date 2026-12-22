@@ -33,6 +33,9 @@ const CASES := {
 	"hold_line": {"state": "launch"},
 	"break_brindle": {"state": "boss"},
 	"break_yard_crew": {"state": "stage", "sealed": true, "yard_locked": true, "site_at_hand": true, "fight": "posture"},
+	"turn_bank": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "dam_face", "route": "bank"},
+	"fill_bowl": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "dam_face", "route": "bowl"},
+	"take_ramp": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "dam_face", "route": "ramp"},
 	"ride_sheet": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "dam_face", "open": true},
 	"line_fight": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "flume"},
 	"shoot_magnets": {"state": "boss", "phase": 1},
@@ -209,7 +212,7 @@ func _reached_once(t) -> void:
 	for id in CASES:
 		t.eq("reading reaches " + id, Objectives.choose(CASES[id]), id)
 	var reached := {}
-	var extras := MOUNTS + PHASES
+	var extras := MOUNTS + PHASES + [{"mount": "dam_face", "route": "bank"}, {"mount": "dam_face", "route": "bowl"}, {"mount": "dam_face", "route": "ramp"}]
 	var reading := {"state": "", "sealed": false, "fight": "", "engaged": false,
 		"staggered": false, "struggling": false, "lesson": "", "distance": 0.0,
 		"site_at_hand": false, "yard_locked": false}

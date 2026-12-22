@@ -25,6 +25,8 @@ var _warm := _paint("bc6c27", 0.14)
 var _lamp := _paint("ffbd38", 1.05)
 var _lens := _paint("d7ff68", 0.86)
 var _eyes: Array[MeshInstance3D] = []
+var _reserve: Array[Node3D] = []
+var _hung := 1
 var _wood: Node3D
 var _broken: Node3D
 var _frame := Node3D.new()
@@ -130,6 +132,13 @@ func build(w) -> void:
 	var clock := _mount(_core, Eye)
 	for face in ["Lens_Front", "Lens_Back"]:
 		_eyes.append(clock.find_child(face, true, false))
+	# Two dim eyes hang in the outer sockets. A broken eye leaves a
+	# socket empty as the next drum runs out along the rail.
+	for side in [-1, 1]:
+		var spare := _mount(_frame, Eye, Vector3(side * Count.PITCH, 30, 16))
+		for face in ["Lens_Front", "Lens_Back"]:
+			spare.find_child(face, true, false).material_override = _warm
+		_reserve.append(spare)
 	var signals := _mount(_bar, SignalBox)
 	for i in 3:
 		_bulbs.append(signals.find_child("Lens_%d" % (i + 1), true, false))
@@ -189,11 +198,18 @@ func pose(w, driver) -> void:
 	var open: bool = driver.sheet_live()
 	var base: Vector3 = to_local(driver.foot(w))
 	var point: Vector3 = to_local(w.family_point_at())
+	if c.phase > _hung:
+		var spare := _reserve[c.phase - 2]
+		_hung = c.phase
+		spare.hide()
 	_core.position = point
 	var camera := get_viewport().get_camera_3d()
 	if camera != null and w.fleet != null:
 		var ball: Vector3 = w.fleet.ctx.player.shown_position()
 		_core.global_position = framed_eye(camera, ball, _core.global_position)
+		if _hung > 1 and not MotionPrefs.reduced_motion and driver.changeover > 0.0:
+			var origin := _reserve[_hung - 2].global_position
+			_core.global_position = origin.lerp(_core.global_position, 1.0 - smoothstep(0.0, 0.85, driver.changeover))
 	_hoist.position = Vector3(point.x, 0, 11)
 	_bar.position = Vector3(c.travel(), 27, -13)
 	_ground.pose(w, driver, base)
@@ -217,7 +233,7 @@ func pose(w, driver) -> void:
 	if w.fleet != null:
 		var runner: Vector3 = w.fleet.ctx.player.shown_position()
 		_frame.position.y = 34.0 * smoothstep(-26.0, -2.0, runner.z - w.home.z)
-	var counting := c.time > 0.0 and not open
+	var counting := c.time > 0.0 and not c.live()
 	var beat := 4 - c.lamps() if counting else 0
 	# Turn before the carriage finishes travelling, then face the approach.
 	var lead := clampf((base.x - point.x) / Count.PITCH, -1.0, 1.0)
@@ -231,7 +247,7 @@ func pose(w, driver) -> void:
 		_play("quick_sync_horn" if beat == 1 else "sluice_gush_roar", source, 0.68 + 0.12 * beat)
 	_beat = beat
 	for eye in _eyes:
-		eye.material_override = _lens if open else (_lamp if counting else _warm)
+		eye.material_override = _lens if open else _lamp
 	for i in 3:
 		var active: bool = c.jammed or i == c.lane + 1
 		_stripes[i].material_override = _lamp if active and counting else null
@@ -250,9 +266,9 @@ func pose(w, driver) -> void:
 		_claws[i].rotation.z = (i * 2 - 1) * (0.27 + 1.0 * smoothstep(2.5, 3.1, c.time))
 		_chutes[i].visible = open and i == int(c.jammed)
 		_chutes[i].position = base + Vector3.UP * 0.3
-		if i == 0 and c.phase == 1:
+		if i == 0:
 			_chutes[i].position.x = point.x
-			_chutes[i].scale.x = 12.0 / Count.SPAN
+			_chutes[i].scale.x = 12.0 / Count.SPAN if c.phase == 1 else 1.0
 		else:
 			_chutes[i].scale.x = 1.0
 		_chutes[i].scale.y = (driver.crest(w).y - base.y - 1.2) / (Count.RISE - 1.0)

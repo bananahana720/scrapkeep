@@ -3,7 +3,7 @@ extends RefCounted
 # One clock for the gate, the clunks, the moving winch and the pilot.
 const COUNT := 3.0
 const OPEN := 3.0
-const RESET := 3.5
+const RESET := 0.5
 const HELP := 20.0
 const JAM := 12.0
 const PITCH := 22.0
@@ -13,7 +13,7 @@ const LAMP_RUN := 18.0
 const FIRST_LIGHT := 1.7
 const RISE := 10.0
 const RUNOUT_RISE := 4.8
-const SPAN := 9.0
+const SPAN := 14.0
 
 var phase := 1
 var lane := 0
@@ -91,6 +91,14 @@ func advance(dt: float, across: float) -> void:
 		idle = 0.0
 	elif time >= COUNT + duration - 0.000001:
 		_begin((-lane if lane != 0 else 1) if phase == 2 else 0, RESET)
+
+
+# Rolling over a bank valve feeds that side's winch. The lower bowl
+# feeds all three doors. The lamps start when the rider opens the valve.
+func feed(side: int) -> void:
+	_begin(side, 0.0)
+	duration = 9.0 if phase == 2 else JAM
+	idle = 0.0
 
 
 func lose_chunk() -> void:

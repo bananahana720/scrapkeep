@@ -3,9 +3,9 @@ extends RefCounted
 # A pressure pulse is committed to one piece of ground. Once the valve
 # whistles it cannot follow a turn, a brake or a jump.
 const WARNING := 1.25
-const RADIUS := 5.0
+const RADIUS := 6.0
 const HEIGHT := 2.0
-const INTERVAL := 3.15
+const INTERVAL := 3.8
 
 var centre := Vector3.ZERO
 var remaining := 0.0
@@ -17,7 +17,7 @@ func predict(ball: Vector3, motion: Vector3) -> Vector3:
 	# Lead an attack on the way in. On the way back the player is often
 	# looking at the winch, so keep the mark close and let a roll clear it.
 	var lead := flat * WARNING
-	if lead.z < 0.0:
+	if lead.z < 0.0 and ball.z > 535.0:
 		lead = lead.limit_length(10.0)
 	return ball + lead
 

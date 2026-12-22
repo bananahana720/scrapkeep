@@ -43,13 +43,13 @@ func _cycle(hz: int) -> void:
 	t.check("shut at six %d" % hz, not c.live())
 	c.lose_chunk()
 	t.eq("player left first", c.lane, 1)
-	for i in int(9.5 * hz):
+	for i in int((Count.RESET + Count.COUNT + Count.OPEN) * hz):
 		c.advance(dt, 0.0)
 	t.eq("then right", c.lane, -1)
-	for i in int(9.5 * hz):
+	for i in int((Count.RESET + Count.COUNT + Count.OPEN) * hz):
 		c.advance(dt, 0.0)
 	t.eq("back left", c.lane, 1)
-	for i in hz:
+	for i in 7 * hz:
 		c.advance(dt, -21.0)
 	t.check("20 seconds chooses closest gate %d" % hz, c.lane == -1 and c.helped and c.duration == 6.0)
 	c.lose_chunk()

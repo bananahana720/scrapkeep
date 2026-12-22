@@ -2587,14 +2587,33 @@ func _ride_gate(target, ball: Vector3, delta: float) -> void:
 		source.press["harpoon_released"] = true
 	_harpoon_held = false
 	_harpoon_commit = false
+	var routes: Array = driver.plate_targets(target)
+	if not routes.is_empty():
+		var point: Vector3 = routes[0].at
+		if routes.size() > 1 and ball.x < target.home.x:
+			point = routes[1].at
+		_goal = "roll to " + routes[0].what
+		_look(ball, point, false, delta)
+		var line := Vector3(point.x - ball.x, 0, point.z - ball.z)
+		var wish: Vector3 = line.normalized() * 26.0 - pilot.planar_velocity() * 0.72
+		source.hold["move"] = _world_to_stick(wish.normalized())
+		return
 	var live: bool = driver.sheet_live()
 	var ready: bool = driver.count.time >= 2.2 if _sheet_timed() else live and driver.count.time >= 3.0 + _reaction()
 	var charge := "sluice %d" % driver.count.turns
-	if ready and absf(ball.x - foot.x) < 3.5 and ball.z <= foot.z - 12.0 and driver.count.time < 3.0 + driver.count.duration - 1.8:
+	if ready and absf(ball.x - foot.x) < 5.0 and ball.z <= foot.z - 12.0 and driver.count.time < 3.0 + driver.count.duration - 1.8:
 		_fight_phase = charge
 	var arriving: bool = driver.count.turns == 0 and live and ball.z < core.z and pilot.planar_velocity().z > 8.0
-	var launch: bool = arriving or driver.riding or _fight_phase == charge
+	var aligned: bool = live and ball.z > foot.z - 26.0 and ball.z < foot.z + 4.0 and absf(ball.x - foot.x) < 12.0 and pilot.planar_velocity().z > 8.0
+	var launch: bool = aligned or arriving or driver.riding or _fight_phase == charge
 	var mark := core if launch else foot + Vector3.FORWARD * 16.0
+	if driver.count.phase > 1 and not launch and ball.z < foot.z - 18.0:
+		var line := Vector3(mark.x - ball.x, 0.0, mark.z - ball.z)
+		_goal = "bank back to the spillway"
+		_look(ball, core, true, delta)
+		var wish: Vector3 = line.normalized() * 26.0 - pilot.planar_velocity() * 0.75
+		source.hold["move"] = _world_to_stick(wish.normalized())
+		return
 	if _flat(ball, foot) > SHEET_HAND_REACH or not game.flow.engaged():
 		_goal = "roll to spillway sheet"
 		_act(core if not game.flow.engaged() else mark, target, delta, target)
