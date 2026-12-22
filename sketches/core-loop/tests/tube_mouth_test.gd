@@ -34,7 +34,7 @@ const NEAR_WALL := {"from": [-23, -326], "heading_deg": 0, "radius": 60, "turn_d
 const AT_THE_RIM := {"mouth_wing_east": {"from": [11, -383], "lean": 1, "end_share": 0.3, "grip": -1},
 	"mouth_wing_west": {"from": [-26, -326], "heading_deg": 0, "radius": 60, "turn_deg": 32, "lead": [20, 8], "lean": 1.5, "end_share": 0.3, "grip": -1}}
 
-var t := T.new()
+var t := T.new("tube_mouth_test")
 var world: Node3D
 var terrain
 
