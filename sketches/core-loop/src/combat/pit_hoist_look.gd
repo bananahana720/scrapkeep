@@ -153,6 +153,29 @@ static func _slab(faces: PackedVector3Array, quad: Array, thick: float) -> void:
 		faces.append_array([a, a + low, b + low, a, b + low, b])
 
 
+# A downward warning above the centre, where the red stripes blend into the ore.
+static func ore_warning() -> ArrayMesh:
+	var paint := Palette.unshaded(Color.WHITE)
+	paint.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	paint.vertex_color_use_as_albedo = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(paint)
+	var colours := [Palette.CHARCOAL, Palette.SAND, Palette.HAZARD]
+	for i in colours.size():
+		var size := 1.0 - i * 0.19
+		st.set_color(colours[i])
+		for p in [Vector2(-1.0, 0.55), Vector2(1.0, 0.55), Vector2(0, -1.1)]:
+			st.add_vertex(Vector3(p.x * size, p.y * size, 0.02 * i))
+	st.set_color(Palette.CHARCOAL)
+	for y in [0.05, -0.31]:
+		var half := 0.19 if y > 0.0 else 0.08
+		for p in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			st.add_vertex(Vector3(p.x * 0.08, y + p.y * half, 0.07))
+	return st.commit()
+
+
 static func rock(radius: float) -> SphereMesh:
 	var mesh := SphereMesh.new()
 	mesh.radius = radius

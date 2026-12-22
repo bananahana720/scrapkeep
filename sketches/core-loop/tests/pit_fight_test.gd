@@ -309,16 +309,28 @@ func _ore_marks() -> void:
 			var aim := from + run * warning
 			var straight := false
 			var clear := true
+			var timed := true
 			for fall in ore.falls:
 				var ring = fall.ring
+				timed = timed and is_equal_approx(ring.remaining_warn(), warning)
 				straight = straight or ring.contains(aim)
 				if leading:
 					for escape in [aim + Vector3.UP * 3.25, from + run * 0.4, aim + ahead.cross(Vector3.UP) * 5.2]:
 						clear = clear and not ring.contains(escape)
 			player.reset_to(aim + Vector3.UP * 3.25)
-			ore.step(warning - 0.01, false, phase)
+			ore.step(warning - 0.9, false, phase)
+			var visible := true
+			for fall in ore.falls:
+				var cue = fall.ring.get_node_or_null("OreWarning")
+				visible = visible and cue is MeshInstance3D and cue.visible and cue.position.y > 1.0
+			ore.step(0.89, false, phase)
 			var early := ore.landed > 0
+			for fall in ore.falls:
+				timed = timed and is_equal_approx(fall.ring.remaining_warn(), 0.01)
+				visible = visible and not fall.cue.visible
 			ore.step(0.02, false, phase)
+			t.check("both ore marks report the time left until impact", timed, "phase %d" % phase)
+			t.check("both warnings stand above the ground 0.9 s out and clear for the rock", visible)
 			t.check("ore leads a moving ball only after the first piece and leaves a way out",
 				straight == leading and clear and not early and ore.landed == 2 and ore.hits == 0,
 				"phase %d, %.0f m/s" % [phase, run.length()])

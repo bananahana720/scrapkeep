@@ -5,6 +5,7 @@ extends RefCounted
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
+const Look := preload("res://src/combat/pit_hoist_look.gd")
 
 const WARN := 1.0
 const LEAD := 1.2
@@ -26,6 +27,7 @@ var _rig
 var _warden
 var _wait := 4.0
 var _side := 1.0
+var _warning := Look.ore_warning()
 
 
 func _init(rig, warden) -> void:
@@ -70,10 +72,14 @@ func _loose(phase: int) -> void:
 
 func _mark(at: Vector3, warn: float) -> void:
 	var up: float = _rig.ground.height(at.x, at.z)
-	var ring: Node3D = Telegraph.ring(_rig.get_parent(), _rig.ground, Threat.Type.INSTANT, Vector3(at.x, up, at.z), RADIUS)
+	var ring: Node3D = Telegraph.secondary_ring(_rig.get_parent(), _rig.ground, Threat.Type.INSTANT, Vector3(at.x, up, at.z), RADIUS, warn)
+	var cue := Look.view(_warning, null, Vector3.UP * 3.0)
+	cue.name = "OreWarning"
+	cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.add_child(cue)
 	var rock: Node3D = _rig.make_rock(ROCK)
 	rock.global_position = Vector3(at.x, up + DROP, at.z)
-	falls.append({"at": Vector3(at.x, up, at.z), "age": 0.0, "warn": warn, "ring": ring, "rock": rock, "down": false})
+	falls.append({"at": Vector3(at.x, up, at.z), "age": 0.0, "warn": warn, "ring": ring, "cue": cue, "rock": rock, "down": false})
 
 
 func _step_fall(fall: Dictionary, delta: float) -> void:
@@ -83,6 +89,8 @@ func _step_fall(fall: Dictionary, delta: float) -> void:
 		fall["rock"].global_position.y = fall["at"].y + ROCK * 0.4 + DROP * (1.0 - share * share)
 	if is_instance_valid(fall["ring"]):
 		fall["ring"].set_progress(share)
+		fall["cue"].position.y = lerpf(3.0, 1.0, share)
+		fall["cue"].visible = share < 0.85
 	if not fall["down"] and share >= 1.0:
 		fall["down"] = true
 		_land(fall)
