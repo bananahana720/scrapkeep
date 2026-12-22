@@ -72,6 +72,10 @@ func _pass(hz: int) -> void:
 	var moorings := hand.get_node("Moorings")
 	if T.plant_active("--plant-rope"):
 		moorings.get_node("Braid3").hide()
+	var iris := moorings.get_node("Eye/Iris") as MeshInstance3D
+	t.check("the forged eye keeps its vertex paint", iris.mesh is ArrayMesh and iris.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR)
+	var tooth := moorings.find_child("Tooth2", true, false) as Node3D
+	t.check("the winch carries the top tooth", tooth != null and is_equal_approx(tooth.position.y, 1.75))
 	var seen := moorings.find_children("Braid*", "Node3D", false, false).filter(func(rope): return rope.visible)
 	t.eq("three distinct ropes are visible", seen.size(), 3)
 	player.reset_to(Vector3(-68, 78, 56), Vector3.BACK * 30.0)
@@ -114,6 +118,8 @@ func _pass(hz: int) -> void:
 		var span: float = mat.get_shader_parameter("rope_length")
 		t.eq("three complete cords", cords.get_child_count(), 3 * roundi(span / 24.0))
 		t.check("cut meets an internal 24 m seam", seam > 0.0 and seam < span and is_zero_approx(fmod(seam, 24.0)))
+		var torn := cords.get_child(int(seam / 24.0)) as MeshInstance3D
+		t.check("the upper end turns its fray down to the seam", torn.get_instance_shader_parameter("section").z == 1.0 and torn.mesh.get_aabb().size.x > 25.0)
 		t.eq("a cut switches to the eye", driver.plate_reading(hand).rope_goal, "smash_core")
 		t.check("rope %d exposes the eye at %d Hz" % [i + 1, hz], driver.open)
 		for tick in hz:

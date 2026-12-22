@@ -2,9 +2,8 @@ shader_type spatial;
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 
 // One piece runs 24 m up local Y. Adjacent pieces share a phase at the joint.
-// section = start along the braid, fitted length, mesh origin offset, strand angle.
+// section = start along the braid, fitted length, flip upper torn end, strand angle.
 instance uniform vec4 section;
-uniform vec4 dye : source_color;
 uniform vec3 pluck;
 uniform float rope_length;
 uniform float cut_m;
@@ -25,7 +24,11 @@ vec3 winding(float s, bool upper) {
 }
 
 void vertex() {
-	float s = section.x + (VERTEX.y + section.z) * section.y / 24.0;
+	if (section.z > 0.5) {
+		VERTEX.yz = vec2(24.0, 0.0) - VERTEX.yz;
+		NORMAL.yz = -NORMAL.yz;
+	}
+	float s = section.x + VERTEX.y * section.y / 24.0;
 	bool upper = section.x >= cut_m;
 	vec3 tangent = winding(s + 0.05, upper) - winding(s - 0.05, upper);
 	NORMAL.y -= dot(NORMAL.xz, tangent.xz) / max(0.02, tangent.y);
@@ -42,7 +45,7 @@ void fragment() {
 		}
 	}
 	float white = smoothstep(0.0, 0.7, open);
-	ALBEDO = mix(dye.rgb, vec3(1.0), white);
+	ALBEDO = mix(COLOR.rgb, vec3(1.0), white * 0.78);
 	ROUGHNESS = 0.8;
 	EMISSION = ALBEDO * (0.14 + white * 0.5);
 }

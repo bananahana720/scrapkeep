@@ -4,7 +4,11 @@ const Palette := preload("res://src/core/palette.gd")
 const Strands := preload("res://src/combat/island_strands.gd")
 const Braid := preload("res://assets/shaders/island_braid.gdshader")
 
+const MODEL := "res://assets/models/world_three/iw_%s.glb"
+
 var eye: Node3D
+var _shapes := {}
+var _iron := _dye(Color.WHITE)
 var _rims: Array[MeshInstance3D] = []
 var _ropes: Array[Node3D] = []
 var _lines: Array[MeshInstance3D] = []
@@ -26,11 +30,34 @@ static func _dye(color: Color) -> ShaderMaterial:
 	return mat
 
 
-func build(terrain, feet: Array, tops: Array, radius: float, aperture: float) -> void:
+# Single-mesh pieces share their geometry. The jointed winch and ballast
+# keep their authored hierarchy, including the two separate teeth.
+func _shape(key: String) -> Mesh:
+	if not _shapes.has(key):
+		var scene := load(MODEL % key) as PackedScene
+		var model := scene.instantiate()
+		var pieces := model.find_children("*", "MeshInstance3D", true, false)
+		_shapes[key] = pieces[0].mesh
+		model.free()
+	return _shapes[key]
+
+
+func _hardware(key: String) -> Node3D:
+	var scene := load(MODEL % key) as PackedScene
+	var model := scene.instantiate() as Node3D
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		view.material_override = _iron
+	return model
+
+
+func build(terrain, feet: Array, tops: Array) -> void:
 	name = "Moorings"
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	_tops = tops
+	for cord in Strands.CORDS:
+		for suffix in ["", "_lod1", "_lod2"]:
+			_shape("strand_" + cord + suffix)
 	for i in feet.size():
 		var foot: Vector3 = feet[i]
 		foot.y = terrain.height(foot.x, foot.z)
@@ -41,17 +68,15 @@ func build(terrain, feet: Array, tops: Array, radius: float, aperture: float) ->
 		var cords := Strands.new()
 		cords.name = "Cords"
 		rope.add_child(cords)
-		cords.build(foot, tops[i])
+		cords.build(foot, tops[i], _shapes)
 		_strands.append(cords)
-		_lines.append(_mesh(rope, CylinderMesh.new(), _dye(Palette.SAND), "Tie"))
-		var drum := _mesh(rope, CylinderMesh.new(), _dark, "Winch")
+		_lines.append(_mesh(rope, _shape("tie"), _iron, "Tie"))
+		var drum := _hardware("winch")
+		drum.name = "Winch"
+		rope.add_child(drum)
 		drum.position = foot + Vector3.UP * 2.0
-		drum.scale = Vector3(radius, 2.5, radius)
 		_winches.append(drum)
-		for j in 2:
-			var band := _ring(drum, 1.12, 0.9, _gold, "Tooth")
-			band.position.y = j * 1.2 - 0.5
-	_lash = _mesh(self, CylinderMesh.new(), _dye(Color.WHITE), "Whip")
+	_lash = _mesh(self, _shape("whip"), _iron, "Whip")
 	_lash.visible = false
 	_wind = Node3D.new()
 	_wind.name = "Updraft"
@@ -64,8 +89,10 @@ func build(terrain, feet: Array, tops: Array, radius: float, aperture: float) ->
 	eye.name = "Eye"
 	add_child(eye)
 	for i in 3:
-		var rim := _ring(eye, aperture - i * 2.0, aperture - i * 2.0 - 1.5, _dark, "Iris")
-		rim.rotation.x = PI / 2
+		var diameter := 26 - 4 * i
+		var metal := _dye(Color.WHITE)
+		metal.set_shader_parameter("eye_radius", diameter * 0.5)
+		var rim := _mesh(eye, _shape("eye_ring_%d" % diameter), metal, "Iris")
 		rim.position.z = i * 0.9
 		_rims.append(rim)
 
@@ -78,9 +105,12 @@ func pose(point: Vector3, ball: Vector3, index: int, opened: bool, turn: float, 
 	eye.rotate_object_local(Vector3.UP, PI * turn)
 	for i in _ropes.size():
 		_rims[i].visible = i >= index
-		_rims[i].material_override = (_shine if opened else _gold) if i == index else _dark
-		if _ropes[i].visible and is_instance_valid(rig):
-			_span(_lines[i], _tops[i], rig.tie_point(_tops[i]), 4.5)
+		var light := (1.9 if opened else 0.45) if i == index else 0.0
+		_rims[i].material_override.set_shader_parameter("inner_light", light)
+		if _ropes[i].visible:
+			_strands[i].detail(ball)
+			if is_instance_valid(rig):
+				_span(_lines[i], _tops[i], rig.tie_point(_tops[i]), 9.0)
 
 
 func updraft(ball: Vector3, active: bool, clock: float) -> void:
@@ -94,8 +124,17 @@ func updraft(ball: Vector3, active: bool, clock: float) -> void:
 
 
 func loosen(index: int) -> void:
-	_winches[index].get_child(1).visible = false
-	_winches[index].rotation.z = 0.35
+	_swap_winch(index, "winch_one_broken")
+
+
+func _swap_winch(index: int, key: String) -> void:
+	var old := _winches[index]
+	var drum := _hardware(key)
+	drum.position = old.position
+	old.free()
+	drum.name = "Winch"
+	_ropes[index].add_child(drum)
+	_winches[index] = drum
 
 
 func pluck(index: int, direction: Vector3, progress: float) -> void:
@@ -105,14 +144,16 @@ func pluck(index: int, direction: Vector3, progress: float) -> void:
 
 
 func part_braid(index: int, height: float) -> void:
-	_strands[index].cut(height)
+	_swap_winch(index, "winch_both_broken")
+	_strands[index].cut(height, _shape("strand_torn"))
 
 
 func fray(index: int, t: float, base: Vector3, direction: Vector3, reach: float) -> void:
 	_lash.visible = t > 0.55 and t < 1.0
 	if _lash.visible:
 		var angle := (1.0 - smoothstep(0.55, 1.0, t)) * PI * 0.5
-		_span(_lash, base, base + (Vector3.UP * sin(angle) + direction * cos(angle)) * reach, 2.8)
+		_span(_lash, base, base + (Vector3.UP * sin(angle) + direction * cos(angle)) * reach, 165.0)
+		_lash.position = base
 	_strands[index].spread(smoothstep(0.0, 0.55, t))
 	_ropes[index].visible = t < 1.0
 
@@ -153,16 +194,15 @@ func tumble(point: Vector3, t: float) -> void:
 
 
 func weight() -> Node3D:
-	var stone := _mesh(self, CylinderMesh.new(), _dark, "Ballast")
-	stone.scale = Vector3(3.5, 2.5, 3.5)
-	_ring(stone, 1.1, 0.85, _gold, "Band")
+	var stone := _hardware("ballast")
+	add_child(stone)
 	return stone
 
 
-static func _span(part: MeshInstance3D, a: Vector3, b: Vector3, radius: float) -> void:
+static func _span(part: MeshInstance3D, a: Vector3, b: Vector3, length: float) -> void:
 	var y := (b - a).normalized()
 	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-	part.transform = Transform3D(Basis(x * radius, (b - a) * 0.55, x.cross(y) * radius), a.lerp(b, 0.5))
+	part.transform = Transform3D(Basis(x, (b - a) / length, x.cross(y)), a.lerp(b, 0.5))
 
 
 static func _ring(parent: Node, outer: float, inner: float, mat: Material, label: String) -> MeshInstance3D:

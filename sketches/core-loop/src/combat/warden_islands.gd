@@ -48,6 +48,7 @@ var _wind := 0.0
 var _waiting := 0.0
 var _hazards: Array[Dictionary] = []
 var _reload := 2.0
+var _still := 0.0
 var _beats_left := 0
 var _next_string := 0
 var _returning := false
@@ -81,7 +82,7 @@ func prepare_mount(w) -> void:
 	w.target.body().add_collision_exception_with(w)
 	_view = Moorings.new()
 	w.add_child(_view)
-	_view.build(w.terrain, FEET, TOPS, BRAID, EYE)
+	_view.build(w.terrain, FEET, TOPS)
 
 
 func step(w, delta: float) -> void:
@@ -127,8 +128,8 @@ func step(w, delta: float) -> void:
 			_sound(w, "ride_cable_clink", w.global_position if open else foot, 1.3)
 			_waiting = 0.0
 		_wind_step(p, at, v, delta)
-		if cleared > 0 or open:
-			_attack(w, at, v, delta)
+	if (near and (cleared > 0 or open)) or _beats_left in [1, 2]:
+		_attack(w, at, v, delta)
 	_step_marks(w, at, delta)
 	_swing = maxf(0.0, _swing - delta)
 	_stamp = maxf(0.0, _stamp - delta)
@@ -248,6 +249,7 @@ func _wind_step(p, at: Vector3, v: Vector3, delta: float) -> void:
 
 
 func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
+	_still = _still + delta if v.length() < 5.0 else 0.0
 	_reload = maxf(0.0, _reload - delta)
 	if _reload > 0.00001:
 		return
@@ -274,11 +276,10 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 		return
 	# Leave a gap after the three notes before the hand uses its weight.
 	_beats_left = 0
-	if turns > 0 or cleared == 0:
+	# Crossing zero to reverse into the returning core is not a stop.
+	if turns > 0 or cleared == 0 or _still < 0.65:
 		return
-	var stamp := _stamp_next and cleared == 2 and open
-	if not stamp and v.length() > 5.0:
-		return
+	var stamp := _stamp_next and cleared == 2
 	_reload = 8.5
 	_stamp_next = not stamp
 	if stamp:
