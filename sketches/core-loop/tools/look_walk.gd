@@ -186,6 +186,13 @@ func _obey(order: PackedStringArray, terrain) -> String:
 	match order[0]:
 		"reload":
 			for path in order.slice(1):
+				# CACHE_MODE_REPLACE recompiles dependants while the include
+				# is still loading, so their #include directives fail.
+				if path.ends_with(".gdshaderinc") and FileAccess.file_exists(path):
+					var include := load(path) as ShaderInclude
+					if include != null:
+						include.code = FileAccess.get_file_as_string(path)
+						continue
 				if ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE) == null:
 					return "failed: reload %s" % path
 			await _frames(3)
