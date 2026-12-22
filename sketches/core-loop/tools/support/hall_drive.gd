@@ -47,7 +47,8 @@ func fresh(tree: SceneTree, wall: String) -> void:
 
 
 func from_door(tree: SceneTree, x: float, speed: float, hands: String, o := {}) -> Dictionary:
-	return await _go(tree, Vector3(x, DOOR.y, DOOR.z), Vector3(0.0, 0.0, speed), hands, o)
+	var into := Vector3.BACK.rotated(Vector3.UP, -deg_to_rad(float(o.get("west_deg", 0.0))))
+	return await _go(tree, Vector3(x, DOOR.y, DOOR.z), into * speed, hands, o)
 
 
 func from_lip(tree: SceneTree, x: float, hands: String, o := {}) -> Dictionary:

@@ -10,6 +10,9 @@ const ReliefJet := preload("res://src/world/park/relief_jet.gd")
 const View := preload("res://src/world/park/live_hall_view.gd")
 
 const WALL_GRIP := 0.05
+# How high the moving belt round the boiler's foot is drawn, and how far off its skin.
+const BELT_M := 3.0
+const BELT_PROUD_M := 0.05
 
 signal burst(at: Vector3)
 
@@ -23,6 +26,7 @@ var _burst := false
 var _ball_mps := 0.0
 var _view: View
 var _wall_view: Array[Node3D] = []
+var _boiler_view: Array[Node3D] = []
 
 
 # Whether a point of the park (x and z) is within `margin` of the building or of the lane its wall runs beside.
@@ -57,6 +61,7 @@ func build(row: Dictionary, no_visuals := false) -> void:
 		add_child(_view)
 		_view.build(row, _jet)
 		_view.show_strips(slide.strips())
+		_boiler_view = _view.show_strips(_boiler_belt())
 	use_wall(String(row.live_wall))
 
 
@@ -100,6 +105,9 @@ func on_piece_shattered(id: String) -> void:
 	if id != String(boiler.piece) or _burst:
 		return
 	_burst = true
+	for belt in _boiler_view:
+		belt.queue_free()
+	_boiler_view.clear()
 	var plate: Dictionary = boiler.plate
 	_plate = AnimatableBody3D.new()
 	_plate.sync_to_physics = false
@@ -116,6 +124,26 @@ func on_piece_shattered(id: String) -> void:
 	if _view != null:
 		_view.show_plate(_plate, box.size)
 	burst.emit(_vec(plate.at))
+
+
+# The side of the boiler that faces the door, as a strip for the view. Its piece row's `carry` moves it.
+func _boiler_belt() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for piece: Dictionary in _row.pieces:
+		if piece.id != _row.boiler.piece or not piece.has("carry"):
+			continue
+		var size := _vec(piece.size)
+		var ahead := signf(float(piece.carry[0]))
+		var corner := _vec(piece.at) - size * 0.5 - Vector3.BACK * BELT_PROUD_M
+		if ahead < 0.0:
+			corner.x += size.x
+		var uvs := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0.0), Vector2(size.x, BELT_M),
+			Vector2.ZERO, Vector2(size.x, BELT_M), Vector2(0.0, BELT_M)])
+		var faces := PackedVector3Array()
+		for uv in uvs:
+			faces.append(corner + Vector3(ahead * uv.x, uv.y, 0.0))
+		out.append({"faces": faces, "uvs": uvs, "speed_mps": absf(float(piece.carry[0]))})
+	return out
 
 
 # The shell plate the boiler throws. Its flat face leads, so a ball it catches leaves the way the face points.

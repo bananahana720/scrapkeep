@@ -294,7 +294,7 @@
     {"at": [139.6, 10.0, 484.4], "size": [3.2, 20, 1.2]},
     {"at": [140.6, 10.0, 521.0], "size": [1.2, 20, 72]},
     {"at": [120.0, 10.0, 557.6], "size": [42.4, 20, 1.2]},
-    {"at": [99.4, 10.0, 493.0], "size": [1.2, 20, 16]},
+    {"at": [99.4, 12.0, 493.0], "size": [1.2, 16, 16]},
     {"at": [99.4, 2.0, 507.0], "size": [1.2, 4, 12]},
     {"at": [99.4, 18.0, 507.0], "size": [1.2, 4, 12]},
     {"at": [99.4, 12.0, 527.0], "size": [1.2, 16, 28]},
@@ -338,7 +338,7 @@
     {"id": "hall_window_0", "tier": 1, "at": [100.0, 10.0, 504.0], "size": [0.3, 12, 6], "yaw_deg": 0, "tint": "#ff7a2f"},
     {"id": "hall_window_1", "tier": 1, "at": [100.0, 10.0, 510.0], "size": [0.3, 12, 6], "yaw_deg": 0, "tint": "#ff7a2f"},
     {"id": "hall_tide_panel", "tier": 1, "at": [99.9, 2.0, 516.0], "size": [0.6, 4, 6], "yaw_deg": 0, "tint": "#ff7a2f"},
-    {"id": "hall_boiler", "tier": 1, "at": [107.0, 5.5, 503.0], "size": [11.0, 11, 11.0], "yaw_deg": 0, "tint": "#ff7a2f", "bar_mps": 27}
+    {"id": "hall_boiler", "tier": 1, "at": [107.0, 5.5, 503.0], "size": [11.0, 11, 11.0], "yaw_deg": 0, "tint": "#ff7a2f", "bar_mps": 27, "carry": [-24, 0], "carry_grip": 0.5}
    ],
    "live_slide": {"at": [120, 494], "heading_deg": 0, "across_m": 14, "radius_m": 36, "steep_deg": 52, "flat_deg": 4, "carry_deg": 25, "speed_mps": 40, "grip": 0.8,
     "curb": {"at": [127, 509.5], "radius_m": 38, "turn_deg": 62, "height_m": 2.6, "speed_mps": 48, "grip": 0.8}},

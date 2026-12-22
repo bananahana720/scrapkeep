@@ -137,6 +137,8 @@ class Piece extends RefCounted:
 	var drops := false
 	var pays := true
 	var tint := ""
+	var carry := Vector3.ZERO
+	var carry_grip := 0.0
 	var body: StaticBody3D = null
 	var shape: CollisionShape3D = null
 	var mesh: MeshInstance3D = null
@@ -798,6 +800,9 @@ func _register(row: Dictionary) -> Piece:
 	p.drops = bool(row.get("drops", false))
 	p.pays = bool(row.get("pays", true))
 	p.tint = String(row.get("tint", ""))
+	if row.has("carry"):
+		p.carry = Vector3(float(row["carry"][0]), 0.0, float(row["carry"][1]))
+		p.carry_grip = float(row["carry_grip"])
 	var box := AABB()
 	var first := true
 	for sx in [-1.0, 1.0]:
@@ -829,6 +834,11 @@ func _build_collider(p: Piece) -> void:
 	shape.shape = box
 	body.add_child(shape)
 	body.transform = Transform3D(p.basis, p.centre)
+	# A row's `carry` is how fast its skin travels (x and z), so a ball that leans on it is taken along by `carry_grip`.
+	if p.carry != Vector3.ZERO:
+		body.constant_linear_velocity = p.carry
+		body.physics_material_override = PhysicsMaterial.new()
+		body.physics_material_override.friction = p.carry_grip
 	add_child(body)
 	p.body = body
 	p.shape = shape

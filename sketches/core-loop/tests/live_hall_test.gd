@@ -22,10 +22,10 @@ const PARK := "res://src/world/park/park_dam.json"
 const LANES := [131.0, 133.5, 136.0]
 const LANE_SLACK := 1.0
 const SPEEDS := [32.0, 36.0, 40.0, 46.0]
-const SLOW_LANES := [132.0, 136.0]
-const SLOW_SPEEDS := [18.0, 22.0]
+# Slow entries by either door: x, m/s and degrees west of straight in.
+const SLOW := [[132.0, 18.0, 0.0], [136.0, 22.0, 0.0], [135.5, 16.0, 25.0], [105.0, 16.0, 0.0], [107.0, 22.0, 0.0]]
 # Each of these ends in the corner behind the boiler when a wall stands beside the way out.
-const TRAPPED := [[130.0, 18.0], [132.0, 18.0], [132.0, 12.0]]
+const TRAPPED := [[130.0, 18.0, 0.0], [132.0, 18.0, 0.0], [132.0, 12.0, 0.0]]
 const OUTSIDE_X := 92.0
 
 var _t := T.new("live_hall_test")
@@ -105,18 +105,17 @@ func _lanes() -> void:
 
 
 func _slow() -> void:
-	for x: float in SLOW_LANES:
-		for v: float in SLOW_SPEEDS:
-			for still_view in [false, true]:
-				await _drive.fresh(self, "wide")
-				var r := await _slow_door(x, v, still_view)
-				_t.check("lane x %.0f at %d m/s, forward only%s: gets out of the hall" % [x, v, ", view never turned" if still_view else ""],
-					r.end.x <= OUTSIDE_X, "%s, end %s" % [_line(r), r.end.round()])
+	for lane: Array in SLOW:
+		for still_view in [false, true]:
+			await _drive.fresh(self, "wide")
+			var r := await _slow_door(lane, still_view)
+			_t.check("lane x %.1f at %d m/s and %d degrees west, forward only%s: gets out of the hall" % (lane + [", view never turned" if still_view else ""]),
+				r.end.x <= OUTSIDE_X, "%s, end %s" % [_line(r), r.end.round()])
 	var kept := []
 	for lane: Array in TRAPPED:
 		await _drive.fresh(self, "wide")
 		_wall_beside_the_way_out()
-		var r := await _slow_door(lane[0], lane[1], false)
+		var r := await _slow_door(lane, false)
 		if r.end.x > OUTSIDE_X:
 			kept.append(r.end.round())
 	_t.check("planted: a low wall north of the shutters keeps such a ball inside", not kept.is_empty(), str(kept))
@@ -134,8 +133,9 @@ func _wall_beside_the_way_out() -> void:
 	wall.physics_material_override.friction = 0.05
 
 
-func _slow_door(x: float, v: float, still_view: bool) -> Dictionary:
-	return await _drive.from_door(self, x, v, "forward", {"stop_x": OUTSIDE_X, "limit_s": 14.0, "still_view": still_view})
+func _slow_door(lane: Array, still_view: bool) -> Dictionary:
+	return await _drive.from_door(self, lane[0], lane[1], "forward",
+		{"west_deg": lane[2], "stop_x": OUTSIDE_X, "limit_s": 14.0, "still_view": still_view})
 
 
 func _hands() -> void:
