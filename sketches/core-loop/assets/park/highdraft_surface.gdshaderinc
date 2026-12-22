@@ -189,11 +189,11 @@ Surface high_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 		s.ah.rgb *= mix(vec3(1.0), high_tone(grain.ah.rgb, vec3(0.150, 0.111, 0.077), 0.35), 0.8 * near);
 		s.slope = s.slope * 0.85 + grain.slope * 0.5 * near;
 	}
-	// Whole bodies weathered dark, others are fresh.
+	// Whole bodies weathered dark, others are fresh. From afar the tone of each pillar says that, soft stains would blur it.
 	float old = world_patch(vec2(along / 13.0 + 7.7, p.y / 46.0));
-	s.ah.rgb *= mix(0.86, 1.05, smoothstep(0.32, 0.66, 0.75 * old + 0.25 * cut));
+	s.ah.rgb *= mix(mix(0.86, 1.05, smoothstep(0.32, 0.66, 0.75 * old + 0.25 * cut)), 1.0, 0.8 * far);
 	float streak = max(high_streak(vec2(along, p.y), 7.0, pixel), high_streak(vec2(along + 91.0, p.y + 17.0), 4.3, pixel));
-	s.ah.rgb *= mix(vec3(1.0), vec3(0.40, 0.40, 0.41), streak * (1.0 - smoothstep(0.35, 0.75, facet.y)));
+	s.ah.rgb *= mix(vec3(1.0), vec3(0.40, 0.40, 0.41), streak * (1.0 - 0.6 * far) * (1.0 - smoothstep(0.35, 0.75, facet.y)));
 	float crust = smoothstep(0.55, 0.8, 0.6 * cut + 0.4 * world_patch(vec2(along, p.y) * 0.9)) * smoothstep(-0.1, 0.5, facet.y);
 	if (crust > 0.0) {
 		WorldScan lichen = world_stone(HIGH_LICHEN, q, dx, dy, w, 3.0, cut);

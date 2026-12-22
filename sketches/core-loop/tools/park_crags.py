@@ -40,7 +40,7 @@ BLOCK_M = 80.0  # one drawn piece
 GREEN = ("ledge_grass", "ledge_bush", "pine", "pine_low")  # species of src/world/flora_rows.gd, in the order of park_cliff_bake.gd
 NOTCH_M = 0.4  # how far into the rim a block may be missing at the top. The solid edge stays, a ball must not roll on air.
 WAY_M = 14.0  # this near the way through the park the rim is whole
-TONES = (0.70, 0.85, 1.02, 1.2)  # how bright a pillar is. crag_rock.gdshader knows the last one as TONE_MOST.
+TONES = (0.66, 0.82, 1.0, 1.2)  # how bright a pillar is. crag_rock.gdshader knows the last one as TONE_MOST.
 LEAST_M2 = 400.0  # smaller land is no deck
 
 
