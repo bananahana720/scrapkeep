@@ -173,7 +173,7 @@
   {"id": "copper_bench_blazing_cache", "activity": "cracked_cache", "site": "pit", "at": [250, -60], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
  ],
  "rescue_rows": [
-  {"id": "kest_cage", "site": "floor_sump", "at": [-144, 110], "face": [1, 0], "quest": "dig", "pilot": "demolitions_caster", "prompt": "free the digger"}
+  {"id": "kest_cage", "site": "floor_sump", "at": [-117.9, 73.5], "face": [-0.52, -0.85], "quest": "dig", "pilot": "demolitions_caster", "prompt": "free the digger", "by": "counterweight", "skip": [-113, 70.5], "wheel": [-115.4, 72], "skip_yaw_deg": 31.5}
  ],
  "wear_rows": [
   {"id": "main_drop_ruts", "points": [[0, -605], [0, -490], [0, -375], [0, -275], [0, -190], [0, -105], [0, -20], [0, 65], [0, 189]], "width_m": 7},

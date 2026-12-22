@@ -1,0 +1,370 @@
+extends Node3D
+
+# The looks and sounds of the Pit's counterweight rescue: the skip, cage and wheel models, the timber
+# gallows, the ropes, the lamp, Kest, the knocking and the creak. It reads the machine and never moves it.
+
+const Rescue := preload("res://src/world/counterweight_rescue.gd")
+const Look := preload("res://src/combat/pit_hoist_look.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
+const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+
+const WORLD := 2
+const SKIP_MODEL := "res://assets/models/world_two/pit_kest_skip.glb"
+const CAGE_MODEL := "res://assets/models/world_two/pit_kest_cage.glb"
+const WHEEL_MODEL := "res://assets/models/world_two/pit_kest_sheave.glb"
+const DOOR_SECONDS := 0.35
+const DOOR_SWING := 1.9
+const STEP_OUT_SECONDS := 1.1
+const SWING_DEG := 2.5
+const SWING_PERIOD := 5.5
+const KNOCK_EVERY := 3.4
+const KNOCKS := [1.0, 1.28, 1.56]
+const HEAR_M := 120.0
+const SHAKE := 0.45
+const PILOT_SCALE := 1.6
+const LAMP_UP := 3.68
+const HALO_RADIUS := 1.5
+
+var _ctx
+var _rig: Rescue
+var _door_open := 0.0
+var _out := 0.0
+var _clock := 0.0
+var _knock := 0.0
+var _knocked := 0
+
+var _cage_view: Node3D
+var _door: Node3D
+var _halo: StandardMaterial3D
+var _wheel: Node3D
+var _ropes: Array[MeshInstance3D] = []
+var _plank_views: Array[Node3D] = []
+var _pilot: Node3D
+var _animator: AnimationPlayer
+var _knocker: AudioStreamPlayer3D
+var _creak: AudioStreamPlayer3D
+var _paint := Look.new()
+
+
+# Dresses every counterweight rescue the stage stands, once each.
+static func dress(ctx) -> void:
+	var world = ctx.root.get("world") if ctx.root != null else null
+	var rescue = world.get("rescue") if world != null else null
+	if rescue == null:
+		return
+	for cage in rescue.cages:
+		if cage is Rescue and is_instance_valid(cage) and not cage.has_node("CounterweightDress"):
+			var view = load("res://src/presentation/counterweight_dress.gd").new()
+			view.name = "CounterweightDress"
+			cage.add_child(view)
+			view.setup(ctx, cage)
+
+
+func setup(ctx, rig: Rescue) -> void:
+	_ctx = ctx
+	_rig = rig
+	_dress_skip()
+	_dress_cage()
+	_build_frame()
+	_build_pilot()
+	_build_sounds()
+	if rig.spent:
+		_door_open = 1.0
+		_out = 1.0
+	rig.struck.connect(_on_struck)
+	rig.arrived.connect(_on_arrived)
+	_pose()
+
+
+# How far Kest is out, 0 to 1.
+func stepped_out() -> float:
+	return _out
+
+
+func _surface(slot: String) -> Material:
+	return CampSurfaces.resolve(WORLD, slot)
+
+
+func _model(path: String) -> Node3D:
+	var scene := (load(path) as PackedScene).instantiate() as Node3D
+	CampSurfaces.apply_to_node(scene, WORLD, false)
+	return scene
+
+
+func _box(parent: Node3D, size: Vector3, at: Vector3, surface: Material, basis := Basis.IDENTITY) -> MeshInstance3D:
+	var view := Look.view(Look.box(size), surface)
+	view.transform = Transform3D(basis, at)
+	parent.add_child(view)
+	return view
+
+
+func _strut(parent: Node3D, from: Vector3, to: Vector3, thick: float, surface: Material) -> void:
+	var view := Look.view(Look.box(Vector3.ONE), surface)
+	parent.add_child(view)
+	_span(view, from, to, thick)
+
+
+# A square beam `thick` across from one point to another.
+static func _span(view: Node3D, from: Vector3, to: Vector3, thick: float) -> void:
+	var along := to - from
+	var up := along.normalized()
+	var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.FORWARD).normalized()
+	view.global_transform = Transform3D(Basis(side * thick, along, side.cross(up) * thick), (from + to) * 0.5)
+
+
+func _dress_skip() -> void:
+	var steel := _surface("steel")
+	var bright := _paint.bright_iron()
+	var frame := _rig.skip_body()
+	var model := _model(SKIP_MODEL)
+	var shell: Node3D = model.find_child("Base", true, false)
+	shell.owner = null
+	shell.get_parent().remove_child(shell)
+	shell.position.y -= Rescue.FLOOR_THICK
+	frame.add_child(shell)
+	model.free()
+	var keel := Rescue.keel_points()
+	var faces := PackedVector3Array()
+	for tri in [[0, 1, 2], [3, 5, 4], [0, 3, 4], [0, 4, 1], [0, 2, 5], [0, 5, 3], [1, 4, 5], [1, 5, 2]]:
+		for i: int in tri:
+			faces.append(keel[i])
+	frame.add_child(Look.view(Look.skin(faces), steel))
+	_box(_rig.back_body(), Vector3(2.0 * Rescue.SKIP_WALL, Rescue.KEEL, 0.24), Vector3(0.0, -Rescue.KEEL * 0.5, 0.0), steel)
+	var gate := _rig.gate_body()
+	_box(gate, Vector3(Rescue.GATE_WIDE, Rescue.GATE_TALL, 0.24), Vector3(0.0, Rescue.GATE_TALL * 0.5, 0.12), steel)
+	_box(gate, Vector3(Rescue.GATE_WIDE, 0.24, 0.28), Vector3(0.0, Rescue.GATE_TALL - 0.12, 0.12), bright)
+	var run := 2.0 * Rescue.SKIP_HALF / _rig.planks().size()
+	for plank in _rig.planks():
+		var view := Node3D.new()
+		plank.add_child(view)
+		_box(view, Vector3(Rescue.PLANK_WIDE, Rescue.FLOOR_THICK, run), Vector3.ZERO, steel)
+		for k in 2:
+			# The Warden's chevrons, pointing the way the chute throws.
+			var band := Look.stripe(Rescue.SKIP_WALL - 0.5, -run * 0.5 + run * (0.3 + 0.4 * k), 0.55, -0.35, 8,
+				func(along: float, off: float) -> Vector3: return Vector3(off, Rescue.FLOOR_THICK * 0.5 + 0.02, along))
+			view.add_child(Look.view(Look.skin(band), bright))
+		_plank_views.append(view)
+	_box_skin(_rig.sill_body(), Rescue.slab(_rig.sill_quad(), 0.5), steel)
+
+
+func _box_skin(body: Node3D, faces: PackedVector3Array, surface: Material) -> void:
+	body.add_child(Look.view(Look.skin(faces), surface))
+
+
+func _dress_cage() -> void:
+	_cage_view = _model(CAGE_MODEL)
+	_rig.cage_body().add_child(_cage_view)
+	_door = _cage_view.find_child("Door", true, false)
+	# A glow and no light: a light freed with the stage's nodes is not safe in this renderer.
+	_halo = StandardMaterial3D.new()
+	_halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_halo.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_halo.albedo_color = Color(Palette.AMBER, 0.22)
+	var glow := SphereMesh.new()
+	glow.radius = HALO_RADIUS
+	glow.height = HALO_RADIUS * 2.0
+	_cage_view.add_child(Look.view(glow, _halo, Vector3.UP * LAMP_UP))
+	var lamp: MeshInstance3D = _cage_view.find_child("Lamp", true, false)
+	if lamp != null:
+		lamp.material_override = CampSurfaces.resolve(WORLD, "lamp", true)
+
+
+# Timber: two legs on the bench, a jib out over the edge that carries the axle, a strut and two stays.
+func _build_frame() -> void:
+	var beam := _surface("timber_beam")
+	var post := _surface("timber_post")
+	var wheel_at := _rig.wheel_at()
+	var out := _rig.forward()
+	var across := _rig.side()
+	var lip := _rig.ledge().y
+	var head := wheel_at - out * (11.0 / maxf(0.2, out.z))
+	var top := Vector3(head.x, wheel_at.y, head.z)
+	for hand in [-1.0, 1.0]:
+		var foot := head + across * hand * 3.2
+		foot.y = lip
+		_strut(self, foot, top + across * hand * 0.6, 0.9, post)
+		var anchor := head - out * 9.0 + across * hand * 3.2
+		anchor.y = lip
+		_strut(self, anchor, top, 0.18, _surface("steel"))
+	_strut(self, top - out * 1.0, wheel_at - out * 0.9, 0.8, beam)
+	_strut(self, Vector3(head.x, lip + 4.0, head.z) + out * 1.0, wheel_at - out * 5.0 + Vector3.DOWN * 0.4, 0.5, beam)
+	_wheel = _model(WHEEL_MODEL)
+	add_child(_wheel)
+	for i in 6:
+		var rope := Look.view(Look.drum(Look.ROPE_RADIUS * (1.0 if i < 4 else 0.6), 1.0, 6), _paint.rope())
+		add_child(rope)
+		_ropes.append(rope)
+
+
+func _build_pilot() -> void:
+	var class_id := _rig.pilot_id()
+	if class_id == "":
+		return
+	_pilot = Node3D.new()
+	_pilot.name = "RescuedPilot"
+	add_child(_pilot)
+	var presentation = _ctx.root.get_node_or_null("Presentation") if _ctx.root != null else null
+	var shared = presentation.hero_assets if presentation != null and presentation.get("hero_assets") != null else null
+	var assets = shared if shared != null else HeroAssets.new()
+	_animator = assets.fit_pilot_into(_pilot, class_id, Palette.ANCIENT).get("animator")
+	if shared == null:
+		assets.free()
+	_play_pose("big_cheer" if _rig.spent else "slump")
+
+
+func _build_sounds() -> void:
+	var cab := Node3D.new()
+	cab.position = Vector3.UP * 2.5
+	_rig.cage_body().add_child(cab)
+	_knocker = _voice("bench_clank", cab, -4.0)
+	var hub := Node3D.new()
+	add_child(hub)
+	hub.global_position = _rig.wheel_at()
+	_creak = _voice("guard_creak", hub, -8.0)
+
+
+func _voice(id: String, host: Node3D, db: float) -> AudioStreamPlayer3D:
+	var voice := AudioStreamPlayer3D.new()
+	voice.stream = SfxBank.stream(id)
+	voice.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	voice.volume_db = db
+	voice.unit_size = 14.0
+	voice.max_distance = HEAR_M
+	host.add_child(voice)
+	return voice
+
+
+func _sound(voice: AudioStreamPlayer3D, pitch: float) -> void:
+	if voice != null and voice.stream != null and voice.is_inside_tree():
+		voice.pitch_scale = pitch
+		voice.play()
+
+
+func _on_struck(at: Vector3) -> void:
+	_sound(_creak, 0.8)
+	_dust(at)
+
+
+func _on_arrived() -> void:
+	_shake(SHAKE)
+	_dust(_rig.skip_top())
+	_dust(_rig.cage_base() + Vector3.UP * Rescue.CAGE_TOP)
+	_sound(_knocker, 0.45)
+
+
+func _shake(amount: float) -> void:
+	var camera = _ctx.camera
+	if camera != null and camera.global_position.distance_to(_rig.wheel_at()) < HEAR_M:
+		camera.shake(amount)
+
+
+func _dust(at: Vector3) -> void:
+	if is_inside_tree():
+		FxLibrary.burst(self, "slam_dust", at, 16)
+
+
+func _physics_process(delta: float) -> void:
+	if _rig == null:
+		return
+	_clock += delta
+	if _rig.spent:
+		_door_open = minf(1.0, _door_open + delta / DOOR_SECONDS)
+		if _door_open >= 1.0:
+			_out = minf(1.0, _out + delta / STEP_OUT_SECONDS)
+	else:
+		_knocking(delta)
+	_pose()
+
+
+func _knocking(delta: float) -> void:
+	var was := _knock
+	_knock += delta
+	if _knock >= KNOCK_EVERY:
+		_knock = 0.0
+		_knocked = 0
+		_sound(_creak, 0.6)
+	elif _knocked < KNOCKS.size() and was < KNOCKS[_knocked] and _knock >= KNOCKS[_knocked]:
+		_knocked += 1
+		_sound(_knocker, 0.62)
+
+
+func _swing() -> float:
+	if _rig.spent or MotionPrefs.reduced_motion:
+		return 0.0
+	var still := clampf(1.0 - _rig.rise / maxf(1.0, _rig.travel * 0.3), 0.0, 1.0)
+	return deg_to_rad(SWING_DEG) * sin(_clock * TAU / SWING_PERIOD) * still
+
+
+func _pose() -> void:
+	var wheel_at := _rig.wheel_at()
+	var across := _rig.side()
+	var out := _rig.forward()
+	# The cage swings as it hangs: a picture only, the iron a ball meets holds still.
+	var swing := Basis(Vector3.BACK, _swing())
+	var pivot := Vector3.UP * (wheel_at.y - _rig.cage_base().y)
+	_cage_view.transform = Transform3D(swing, pivot - swing * pivot)
+	if _door != null:
+		_door.rotation.y = -DOOR_SWING * smoothstep(0.0, 1.0, _door_open)
+	var knocking := not _rig.spent and _knocked > 0 and fmod(_knock, 0.28) < 0.1
+	_halo.albedo_color.a = FlashGuard.spike(0.22, 0.34 if knocking else 0.22)
+	_wheel.global_transform = Transform3D(Basis(across, Vector3.UP, out) * Basis(Vector3.BACK, -_rig.rise / Rescue.WHEEL_RADIUS), wheel_at)
+	_pose_ropes(wheel_at, across, out)
+	_pose_planks()
+	_pose_pilot()
+
+
+func _pose_ropes(wheel_at: Vector3, across: Vector3, out: Vector3) -> void:
+	var cage_side := wheel_at - across * Rescue.WHEEL_RADIUS
+	var skip_side := wheel_at + across * Rescue.WHEEL_RADIUS
+	var clevis := _rig.cage_body().global_transform * (_cage_view.transform * (Vector3.UP * Rescue.CAGE_TOP))
+	var ring := Vector3(skip_side.x, _rig.skip_top().y + Rescue.RING_UP, skip_side.z)
+	# Slack: once the cage is against its stop the ropes hang in bows.
+	var bow_cage := cage_side.lerp(clevis, 0.5) + out * 0.8 * _door_open
+	var bow_skip := skip_side.lerp(ring, 0.5) + out * 2.2 * _door_open
+	Look.span(_ropes[0], clevis, bow_cage)
+	Look.span(_ropes[1], bow_cage, cage_side)
+	Look.span(_ropes[2], ring, bow_skip)
+	Look.span(_ropes[3], bow_skip, skip_side)
+	for k in 2:
+		var eye := _rig.skip_top() + across * Rescue.SKIP_WALL * (k * 2.0 - 1.0) + Vector3.UP * (Rescue.WALL_TOP + 0.5)
+		Look.span(_ropes[4 + k], eye, ring)
+
+
+func _pose_planks() -> void:
+	var corners := _rig.profile()
+	var run := 2.0 * Rescue.SKIP_HALF / _plank_views.size()
+	for i in _plank_views.size():
+		_plank_views[i].scale.z = corners[i].distance_to(corners[i + 1]) / run
+
+
+func _pose_pilot() -> void:
+	if _pilot == null:
+		return
+	var seat := _rig.cage_body().global_transform * _cage_view.transform
+	var inside := seat * Vector3(0.0, 0.3, -0.5)
+	var facing := seat.basis.orthonormalized().scaled(Vector3.ONE * PILOT_SCALE)
+	if _out <= 0.0:
+		_pilot.global_transform = Transform3D(facing, inside)
+		return
+	var t := 1.0 if EnemyMotion.motion_scale <= 0.0 else _out
+	_pilot.global_transform = Transform3D(facing, inside.lerp(landing(), t) + Vector3.UP * sin(t * PI) * 2.5)
+	_play_pose("big_cheer" if t >= 1.0 else "unlock")
+
+
+# Where Kest comes down on the bench.
+func landing() -> Vector3:
+	var at := _rig.cage_base() - _rig.forward() * 13.0
+	return Vector3(at.x, _rig.ledge().y, at.z)
+
+
+func _play_pose(pose_name: String) -> void:
+	if _animator == null or _animator.current_animation == pose_name or not _animator.has_animation(pose_name):
+		return
+	_animator.play(pose_name, 0.15)

@@ -4,6 +4,7 @@ extends Node3D
 const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const Interactables := preload("res://src/world/interactables.gd")
+const Counterweight := preload("res://src/world/counterweight_rescue.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -45,6 +46,7 @@ class Cage extends "res://src/world/device.gd":
 	var owner_site
 	var progress := 0.0
 	var breaking := false
+	var quiet := false
 	var _bars: Node3D
 	var _freed_wall: Node3D
 	var _model_gate: MeshInstance3D
@@ -342,6 +344,12 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 
 
 func _spawn_cage(spec: Dictionary) -> void:
+	if String(spec.get("by", "")) == Counterweight.BY:
+		var rig := Counterweight.new()
+		add_child(rig)
+		rig.setup(ctx, self, spec)
+		cages.append(rig)
+		return
 	var cage := Cage.new()
 	cage.owner_site = self
 	add_child(cage)
@@ -410,7 +418,7 @@ func clear() -> void:
 	var dying: Array = []
 	var old_cages: Array = cages.duplicate()
 	for cage in old_cages:
-		if is_instance_valid(cage):
+		if is_instance_valid(cage) and cage is Cage:
 			system.unregister(cage)
 			if defer_free:
 				for child in cage.get_children():
@@ -430,7 +438,7 @@ func is_done(quest: String) -> bool:
 func waiting() -> Array:
 	var out := []
 	for c in cages:
-		if is_instance_valid(c) and not c.spent:
+		if is_instance_valid(c) and not c.spent and not c.quiet:
 			out.append({"quest": c.quest, "at": c.global_position})
 	return out
 
