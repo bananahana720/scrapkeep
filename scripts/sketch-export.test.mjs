@@ -321,7 +321,7 @@ test("winProofLine formats a won row", () => {
   };
   assert.equal(
     winProofLine(won, "/x/proof.pck"),
-    "win proof: won at stage 6, 34170 ticks, 86.65 s wall, policy skipper seed 13, pack /x/proof.pck",
+    "win proof: won at stage 6, 34170 ticks, 86.65 s wall, policy skipper seed 13 table default, pack /x/proof.pck",
   );
 });
 
@@ -360,7 +360,7 @@ test("winProofLine formats the cannon proof with its pilot", () => {
   };
   assert.equal(
     winProofLine(won, "/x/proof.pck", WIN_PROOFS[1]),
-    "win proof (cannon): won at stage 6, 34249 ticks, 180.84 s wall, policy completionist seed 2 pilot remembered_cannon, pack /x/proof.pck",
+    "win proof (cannon): won at stage 6, 34249 ticks, 180.84 s wall, policy completionist seed 2 pilot remembered_cannon table default, pack /x/proof.pck",
   );
   assert.equal(winProofLine(won, "/x/proof.pck", WIN_PROOFS[0]), winProofLine(won, "/x/proof.pck"));
 });
@@ -584,7 +584,7 @@ test("the park win proof is mandatory, pins pylon_engineer seed 2 and the park t
   assert.equal(park.pilot, "pylon_engineer");
   assert.equal(park.seed, 2);
   assert.equal(WIN_PROOFS.filter((proof) => proof.dir === park.dir).length, 1);
-  assert.equal(WIN_PROOFS.filter((proof) => proof.table).length, 1);
+  assert.equal(WIN_PROOFS.filter((proof) => proof.table === "default").length, 3);
   assert.throws(() => parseArgs(["--win-proof", "--park-win-proof"]), /unknown argument/);
   const won = { outcome: "won", stage_reached: 6, ticks: 1, wall_seconds: 2 };
   assert.match(winProofLine(won, "/x/proof.pck", park), /pilot pylon_engineer table park, pack/);

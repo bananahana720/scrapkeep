@@ -23,7 +23,7 @@ const GAP_M := 0.25
 const INSET_M := 1.0
 const STEP_M := 2.0
 const TOP_M := 0.02
-const PLAIN := "Park_flume_ride_pier_27"
+const PLAIN := "Park_siphon_ride_pier_1"
 
 var t := T.new("park_crib_foot_test")
 var game

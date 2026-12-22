@@ -15,8 +15,8 @@ const REACTOR := "res://src/combat/warden_reactor.gd"
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
-const QUIET := 0.5
-const CHANNEL_QUIET := 0.8
+const QUIET := 0.8
+const BREAKTHROUGH := 0.3
 const STAGGER := 0.32
 
 const SPAN := "res://assets/models/park/flume_span.glb"
@@ -26,6 +26,7 @@ var _edge: ShaderMaterial
 
 var _elapsed := 0.0
 var _water: MeshInstance3D
+var _reflection: Decal
 var _surface: ShaderMaterial
 var _lake: MeshInstance3D
 var _spans: Node3D
@@ -39,6 +40,8 @@ var warden: Node3D = null
 var openness := 0.0
 var _seek_left := 0.0
 var _released := false
+var _jam := 0.0
+var _curtain: Node3D
 var _channel_mode := false
 
 
@@ -64,7 +67,7 @@ static func attach(node: Node3D, recipe_props) -> Node:
 func _ready() -> void:
 	if AppShell.headless():
 		return
-	_surface = _water_material()
+	_surface = preload("res://src/world/park/dam_water.gd").river_material()
 	_edge = load(REACTOR).sheet_material()
 	_reservoir()
 	for i in 3:
@@ -83,7 +86,8 @@ func release_gates(ride, heading: Vector3) -> void:
 	_start = smoothstep(0.0, 1.0, openness)
 	if AppShell.headless():
 		return
-	_drop_reactor()
+	if not _channel_mode:
+		_drop_reactor()
 	var music := AudioServer.get_bus_index("Music")
 	if music >= 0:
 		_swell = AudioEffectAmplify.new()
@@ -95,10 +99,25 @@ func release_gates(ride, heading: Vector3) -> void:
 	_water = _channel_sheet(ride) if _channel_mode else _river_sheet(ride)
 	_water.visible = false
 	if _channel_mode:
-		_races[0].global_position = ride.foot + Vector3(30.0, -4.0, 0.0)
-		_races[1].global_position = ride.foot + Vector3(95.0, -ride.fall * 0.6, 0.0)
-		_races[2].global_position = ride.foot + Vector3(ride.run - 10.0, -ride.fall + 1.0, 0.0)
+		var path: PackedVector2Array = ride.sample_path()
+		var marks := [30.0, 95.0, maxf(ride.run - 10.0, 0.0)]
+		for i in _races.size():
+			var s: float = marks[i]
+			_races[i].global_position = ride.foot + Vector3(s, _path_y(path, s) + 0.5, 0.0)
 		return
+	# Project reflected foam onto the actual sloping yard. No stage-owned
+	# runtime lights can survive the Forward+ terrain handoff.
+	var pool := GradientTexture2D.new()
+	pool.fill = GradientTexture2D.FILL_RADIAL
+	pool.fill_from = Vector2(0.5, 0.5)
+	pool.fill_to = Vector2(0.5, 1.0)
+	pool.gradient = Gradient.new()
+	pool.gradient.colors = PackedColorArray([Color("63e6e2"), Color.BLACK])
+	_reflection = Decal.new()
+	_reflection.size = Vector3(18, 36, 26)
+	_reflection.texture_emission = pool
+	_reflection.emission_energy = 0.0
+	_water.add_child(_reflection)
 	var crown: Vector3 = ride.foot + Vector3(0.0, ride.rise, ride.run)
 	_lake.global_transform = Transform3D(Basis.IDENTITY, crown + Vector3(0.0, -1.5, 92.0))
 	var course := Basis(Vector3.UP, atan2(heading.x, heading.z))
@@ -154,7 +173,20 @@ func _exit_tree() -> void:
 	_restore_music()
 
 
+func bind_curtain(anchor: Node3D) -> void:
+	_curtain = anchor
+	_curtain.visible = _released
+
+
+func jam_gates(seconds: float) -> void:
+	if not _released:
+		_jam = maxf(_jam, seconds)
+
+
 func reset_gates() -> void:
+	_jam = 0.0
+	if is_instance_valid(_curtain):
+		_curtain.visible = false
 	_restore_music()
 	if is_instance_valid(_water):
 		_water.queue_free()
@@ -169,32 +201,40 @@ func reset_gates() -> void:
 	pose(null, 0.0)
 
 
+func reflect_surge(at: Vector3, velocity: Vector3) -> void:
+	if not is_instance_valid(_reflection):
+		return
+	var ahead := Vector3(velocity.x, 0, velocity.z).normalized()
+	_reflection.global_position = at + ahead * 7.0 + Vector3.UP * 3.0
+	_reflection.emission_energy = FlashGuard.emit(1.4) * smoothstep(BREAKTHROUGH, 0.8, _elapsed) * (1.0 - smoothstep(1.8, 3.5, _elapsed))
+
+
 func _open_river(delta: float) -> void:
 	var previous := _elapsed
 	_elapsed += delta
 	var sound = props.Anchor.WorldSound.audio
 	if _channel_mode:
 		# Wait 0.8 s (0.3 s bell blow-off + 0.5 s silence) with channel dry before opening and surging.
-		if _elapsed < CHANNEL_QUIET:
+		if _elapsed < QUIET:
 			return
 		for k in leaves.size():
-			var fraction := smoothstep(CHANNEL_QUIET, CHANNEL_QUIET + OPEN_SECONDS, _elapsed)
+			var fraction := smoothstep(QUIET, QUIET + OPEN_SECONDS, _elapsed)
 			var turn := Basis(Vector3.UP, (1.0 if k == 0 else -1.0) * OPEN_CHANNEL_RAD * lerpf(_start, 1.0, fraction))
 			leaves[k].transform = rests[k] * Transform3D(turn, Vector3.ZERO)
-		if previous < CHANNEL_QUIET:
+		if previous < QUIET:
 			openness = 1.0
 			if is_instance_valid(sound):
 				sound.play_at("ride_sheet", _water.global_position if is_instance_valid(_water) else leaves[0].global_position, 5.0, 1.0, "SFX", "sluice_gush_roar")
 			for falls in _races:
 				falls.visible = true
 		if _swell != null:
-			_swell.volume_db = lerpf(-55.0, 0.0, smoothstep(CHANNEL_QUIET, CHANNEL_QUIET + 0.7, _elapsed))
-			if _elapsed >= CHANNEL_QUIET + 0.7:
+			_swell.volume_db = lerpf(-55.0, 0.0, smoothstep(QUIET, QUIET + 0.7, _elapsed))
+			if _elapsed >= QUIET + 0.7:
 				_restore_music()
 		if is_instance_valid(_water):
 			_water.visible = true
-			_surface.set_shader_parameter("front", (_elapsed - CHANNEL_QUIET) * 97.0)
-		if _elapsed > CHANNEL_QUIET + 4.0:
+			_surface.set_shader_parameter("front", (_elapsed - QUIET) * 97.0)
+		if _elapsed > QUIET + 4.0:
 			set_physics_process(false)
 		return
 	for k in leaves.size():
@@ -202,16 +242,22 @@ func _open_river(delta: float) -> void:
 		if previous < start and _elapsed >= start and is_instance_valid(sound):
 			sound.play_at("dam_leaf_clunk", leaves[k].global_position, 5.0, 0.91 + 0.08 * k, "SFX", "dam_leaf_clunk")
 		var fraction := smoothstep(start, start + OPEN_SECONDS, _elapsed)
-		var turn := Basis(Vector3.UP, (1.0 if k == 0 else -1.0) * OPEN_CHANNEL_RAD * lerpf(_start, 1.0, fraction)) \
-			if _channel_mode else Basis(Vector3.RIGHT, OPEN_RAD * lerpf(_start, 1.0, fraction))
+		var turn := Basis(Vector3.RIGHT, OPEN_RAD * lerpf(_start, 1.0, fraction))
 		leaves[k].transform = rests[k] * Transform3D(turn, Vector3.ZERO)
+	# The first wash comes down the apron while the drum is still
+	# falling. The climb starts behind it as the leaves swing clear.
+	if _elapsed >= BREAKTHROUGH and is_instance_valid(_water):
+		_water.visible = true
+		_surface.set_shader_parameter("front", (_elapsed - BREAKTHROUGH) * 97.0)
+		if previous < BREAKTHROUGH and is_instance_valid(sound):
+			sound.play_at("ride_sheet", _reflection.global_position, 5.0, 0.84, "SFX", "sluice_gush_roar")
 	var surge := QUIET + STAGGER + OPEN_SECONDS
 	if _elapsed < surge:
 		return
 	openness = 1.0
 	if previous < surge:
-		if is_instance_valid(sound):
-			sound.play_at("ride_sheet", _water.global_position if is_instance_valid(_water) else leaves[0].global_position, 5.0, 1.0, "SFX", "sluice_gush_roar")
+		if is_instance_valid(_curtain):
+			_curtain.visible = true
 		for falls in _races:
 			falls.visible = true
 	if _swell != null:
@@ -219,11 +265,8 @@ func _open_river(delta: float) -> void:
 		if _elapsed >= surge + 0.7:
 			_restore_music()
 	if is_instance_valid(_water):
-		_water.visible = true
-		if not _channel_mode:
-			_lake.visible = true
-			_spans.visible = true
-		_surface.set_shader_parameter("front", (_elapsed - surge) * 97.0)
+		_lake.visible = true
+		_spans.visible = true
 	if _elapsed > surge + 4.0:
 		set_physics_process(false)
 
@@ -237,7 +280,11 @@ func _physics_process(delta: float) -> void:
 		if _seek_left <= 0.0:
 			_seek_left = SEEK_EVERY
 			warden = find_reactor(get_tree(), landmark.global_position)
-	pose(_driver(), delta)
+	var driver = _driver()
+	if _jam > 0.0 and driver != null:
+		driver.jam_gates(_jam)
+		_jam = 0.0
+	pose(driver, delta)
 
 
 func pose(driver, delta: float) -> void:
@@ -295,7 +342,7 @@ func _river_sheet(ride) -> MeshInstance3D:
 	var height: float = ride.rise
 	var width: float = ride.width
 	var path := PackedVector2Array([
-		Vector2(-44.0, -3.1), Vector2(-34.0, -2.8), Vector2(-28.0, -1.1),
+		Vector2(ride.APRON, -3.1), Vector2(-34.0, -2.8), Vector2(-28.0, -1.1),
 		Vector2(-20.0, -0.65), Vector2(0.0, 0.1), Vector2(9.0, 2.4),
 		Vector2(17.5, 10.0), Vector2(23.0, 23.0), Vector2(bend, 40.0),
 		Vector2(bend, height - 30.0), Vector2(bend + 2.0, height - 18.0),
@@ -306,7 +353,7 @@ func _river_sheet(ride) -> MeshInstance3D:
 	for edge in [false, true]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var distance := -44.0
+		var distance: float = ride.APRON
 		for i in path.size():
 			if i > 0:
 				distance += path[i].distance_to(path[i - 1])
@@ -334,12 +381,18 @@ func _river_sheet(ride) -> MeshInstance3D:
 	return view
 
 
+func _path_y(path: PackedVector2Array, s: float) -> float:
+	if path.is_empty():
+		return 0.0
+	for i in range(1, path.size()):
+		if s <= path[i].x:
+			var span := maxf(path[i].x - path[i - 1].x, 0.001)
+			return lerpf(path[i - 1].y, path[i].y, clampf((s - path[i - 1].x) / span, 0.0, 1.0))
+	return path[path.size() - 1].y
+
+
 func _channel_sheet(ride) -> MeshInstance3D:
-	var half: float = ride.width * 0.5
-	var path := PackedVector2Array([
-		Vector2(0.0, -13.2), Vector2(20.0, 0.8), Vector2(32.0, -4.8),
-		Vector2(50.0, -4.8), Vector2(80.0, -8.8), Vector2(100.0, -8.8),
-		Vector2(130.0, -12.8), Vector2(ride.run + 10.0, -ride.fall + 1.2)])
+	var path: PackedVector2Array = ride.sample_path()
 	var mesh := ArrayMesh.new()
 	for edge in [false, true]:
 		var st := SurfaceTool.new()
@@ -348,11 +401,14 @@ func _channel_sheet(ride) -> MeshInstance3D:
 		for i in path.size():
 			if i > 0:
 				distance += path[i].distance_to(path[i - 1])
-			var zs := PackedFloat32Array([-half + 1.4, half - 1.4])
+			var half: float = ride.half_width_at(path[i].x)
+			var w: float = maxf(half * 2.0, 0.001)
+			var lip := minf(1.4, half * 0.4)
+			var zs := PackedFloat32Array([-half + lip, half - lip])
 			if edge:
-				zs = PackedFloat32Array([-half, -half + 1.4, half - 1.4, half])
+				zs = PackedFloat32Array([-half, -half + lip, half - lip, half])
 			for j in zs.size():
-				st.set_uv(Vector2(zs[j] / ride.width + 0.5, distance))
+				st.set_uv(Vector2(zs[j] / w + 0.5, distance))
 				st.set_color(Color(0.1, 0.25, 0.6))
 				st.add_vertex(Vector3(path[i].x, path[i].y, zs[j]))
 				if i > 0 and j % 2 == 1:
@@ -369,49 +425,6 @@ func _channel_sheet(ride) -> MeshInstance3D:
 	landmark.add_child(view)
 	view.global_transform = Transform3D(Basis.IDENTITY, ride.foot)
 	return view
-
-
-func _water_material() -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = Shader.new()
-	mat.shader.code = """shader_type spatial;
-render_mode cull_disabled, unshaded;
-#include "res://assets/shaders/chase_clearance.gdshaderinc"
-uniform float motion = 1.0;
-uniform float front = 0.0;
-uniform float breadth;
-uniform float roll_over;
-uniform float keep_center = 0.0;
-varying float run;
-void vertex() {
-	run = VERTEX.z;
-}
-uniform vec3 deep : source_color = vec3(0.07, 0.31, 0.35);
-uniform vec3 crest : source_color = vec3(0.82, 0.94, 0.90);
-void fragment() {
-	float s = UV.y;
-	float x = (UV.x - 0.5) * breadth;
-	float t = TIME * motion;
-	float h = s - t * 16.0;
-	float w = sin(x * 1.35 + sin(h * 0.15 - t) * 0.45);
-	float runnel = sin(x * 3.1 + w + 0.55 * sin(h * 0.31));
-	float ripple = sin(x * 0.65 + h * 0.54 + 1.65 * runnel);
-	float cap = sin(h * 1.55 + runnel + w * 2.0);
-	float lip = smoothstep(0.38, 0.50, abs(UV.x - 0.5));
-	float froth = smoothstep(1.22, 1.58, ripple * 0.80 + cap * 0.4 + runnel * 0.6 + w * 0.4 + lip);
-	float white = sin(x * 7.2 + h * 1.15 + runnel * 2.3) * sin(h * 3.2 - 3.0 * w);
-	float glint = smoothstep(0.84, 0.99, runnel) * smoothstep(-0.1, 0.6, white + ripple * 0.48);
-	froth = smoothstep(0.30, 0.85, froth + white * 0.41);
-	vec3 water = mix(deep, vec3(0.12, 0.47, 0.48), 0.45 + w * 0.25 + ripple * 0.20);
-	ALBEDO = mix(water, crest, min(1.0, froth + glint * 0.54 + lip * 0.24));
-	float flow = 1.0 - smoothstep(front - 5.0, front + 1.0, abs(s) + 2.0 * w + runnel);
-	// The race fans out into the reservoir. Leave a broken ribbon of foam.
-	float pool = smoothstep(roll_over, roll_over + 30.0, run);
-	float body = mix(0.61, 0.08, pool);
-	ALPHA = flow * (body + froth * 0.32) * mix(chase_coverage(VERTEX, VIEW_MATRIX), 1.0, keep_center);
-}"""
-	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)
-	return mat
 
 
 # Beyond the crown only the timber deck is visible. Reuse the Flume's

@@ -1,7 +1,7 @@
 {
   "map": "park_sinkhole",
   "world": 2,
-  "air_set": "dig",
+  "air_set": "cave",
   "sets": {
     "dig": [
       "dig_haze",

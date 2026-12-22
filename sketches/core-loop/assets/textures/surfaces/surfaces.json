@@ -1,6 +1,7 @@
 {
 	"size": 2048,
 	"grid": [4, 2],
+	"quality": {"world_three": [70, 64]},
 	"stacks": {
 		"world_one": [
 			{"scan": "cliff_side", "metres": 1.83, "use": "bedded canyon wall"},
@@ -23,14 +24,14 @@
 			{"scan": "terrain_red_01", "metres": 2.0, "use": "cinder ground"}
 		],
 		"world_three": [
-			{"scan": "marble_cliff_04", "metres": 12.66, "use": "pale banded cliff"},
-			{"scan": "marble_cliff_01", "metres": 4.3, "use": "pale fluted cliff"},
-			{"scan": "marble_cliff_02", "metres": 6.8, "use": "pink lower beds"},
-			{"scan": "marble_rock_02", "metres": 2.0, "use": "cream slickrock"},
-			{"scan": "sandstone_cracks", "metres": 2.0, "use": "orange slab"},
-			{"scan": "dirt_floor", "metres": 2.07, "use": "pale sand"},
-			{"scan": "dry_ground_rocks", "metres": 4.0, "use": "sand with stones"},
-			{"scan": "sandy_gravel_02", "metres": 2.53, "use": "packed sand road"}
+			{"scan": "marble_cliff_05", "metres": 20.0, "use": "grey granite, big faces"},
+			{"scan": "marble_cliff_01", "metres": 4.3, "use": "granite broken along upright joints"},
+			{"scan": "rock_surface", "metres": 2.0, "use": "grain of bare granite"},
+			{"scan": "mossy_rock", "metres": 3.0, "use": "lichen and moss on slabs"},
+			{"scan": "grey_stone_path", "metres": 1.8, "use": "dry-stone paving"},
+			{"scan": "gravel_ground_01", "metres": 3.0, "use": "trodden gravel road"},
+			{"scan": "grass_ground", "metres": 2.51, "use": "short mountain turf"},
+			{"scan": "rock_ground_02", "metres": 3.0, "use": "loose granite chips"}
 		],
 		"works": [
 			{"scan": "dirty_concrete", "metres": 3.0, "use": "stained concrete"},

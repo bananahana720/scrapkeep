@@ -1,15 +1,14 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, blend_mix;
+render_mode cull_disabled, shadows_disabled, depth_draw_never, blend_mix, specular_disabled;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 
-// Ground-conformed painted/dusted landing target ring.
-// Scuffed double-edge contrast (dark outer scuff + light inner stencil + radial notches)
-// reads clearly in greyscale on red sand, dark basalt, and pale cloud deck.
-uniform vec4 chalk_color : source_color = vec4(0.95, 0.91, 0.80, 1.0);
+// Old lime paint where a launch comes down, or around a launcher's mouth: a ring with eight
+// gaps and a middle spot, flaked, with two ruts where wheels have run through it. Lit like the
+// ground it lies on, so it never glows.
+uniform vec4 chalk_color : source_color = vec4(0.85, 0.82, 0.71, 1.0);
 uniform vec4 scuff_color : source_color = vec4(0.14, 0.13, 0.12, 1.0);
-uniform float pulse_phase = 0.0;
-uniform float pulse_amp = 1.0;
+uniform vec2 run_dir = vec2(0.0, 1.0);
 uniform float opacity = 0.88;
 
 varying vec3 v_eye;
@@ -30,29 +29,21 @@ float noise(vec2 p) {
 }
 
 void fragment() {
-	// UV.x is normalized angle [0..1), UV.y is normalized radius [0..1] (center -> outer edge).
+	// UV.x is the angle and UV.y the distance from the middle, both from 0 to 1.
 	float r = UV.y;
 	float angle = UV.x * 6.2831853;
-	float grit = noise(vec2(cos(angle) * 5.0, sin(angle) * 5.0) * 1.4 + r * 6.0);
-	float scuff = smoothstep(0.18, 0.72, grit);
-	// Outer painted stencil ring with 8 radial crosshair notches (shape carrier for CVD/greyscale).
+	vec2 p = vec2(cos(angle), sin(angle)) * r;
+	float flake = smoothstep(0.22, 0.5, noise(p * 11.0) * 0.6 + noise(p * 27.0) * 0.4);
 	float notch = smoothstep(0.15, 0.45, abs(sin(angle * 4.0)));
-	float outer_band = smoothstep(0.60, 0.66, r) * (1.0 - smoothstep(0.84, 0.90, r));
-	float outer_paint = outer_band * mix(0.45, 1.0, notch) * mix(0.62, 1.0, scuff);
-	// Dark contrast rim directly outside and inside the stencil so it pops on pale cloud deck too.
-	float dark_rim = (smoothstep(0.85, 0.90, r) * (1.0 - smoothstep(0.95, 1.0, r))
-		+ smoothstep(0.55, 0.60, r) * (1.0 - smoothstep(0.63, 0.67, r))) * mix(0.55, 0.95, scuff);
-	// Slow inward-running dust/paint ripple from outer ring to bullseye.
-	float wave_r = fract(r * 1.2 + pulse_phase);
-	float ripple = smoothstep(0.10, 0.25, wave_r) * (1.0 - smoothstep(0.25, 0.52, wave_r))
-		* (1.0 - smoothstep(0.68, 0.85, r)) * smoothstep(0.06, 0.16, r) * pulse_amp;
-	// Subtle swept centre dot.
-	float bull = (1.0 - smoothstep(0.10, 0.20, r)) * mix(0.55, 0.95, scuff);
-	float chalk_a = clamp(outer_paint + ripple * 0.55 + bull * 0.65, 0.0, 1.0);
-	float dark_a = clamp(dark_rim * 0.75 + (1.0 - smoothstep(0.18, 0.26, r)) * 0.35 * (1.0 - bull), 0.0, 1.0);
-	float a = max(chalk_a, dark_a);
-	vec3 col = mix(scuff_color.rgb, chalk_color.rgb, clamp(chalk_a / max(a, 0.001), 0.0, 1.0));
-	ALBEDO = col;
-	float cone_keep = chase_coverage(v_eye, VIEW_MATRIX);
-	ALPHA = clamp(a * opacity * cone_keep, 0.0, 0.92);
+	float ring = smoothstep(0.62, 0.67, r) * (1.0 - smoothstep(0.83, 0.88, r)) * notch;
+	float spot = 1.0 - smoothstep(0.12, 0.18, r);
+	float edge = smoothstep(0.86, 0.9, r) * (1.0 - smoothstep(0.95, 1.0, r)) * 0.55;
+	float across = dot(p, vec2(-run_dir.y, run_dir.x));
+	float wobble = noise(p * 4.0) * 0.06;
+	float rut = 1.0 - smoothstep(0.07, 0.11, abs(abs(across) - 0.3 + wobble));
+	float paint = max(ring, spot);
+	ALBEDO = mix(scuff_color.rgb, chalk_color.rgb, step(edge, paint));
+	ROUGHNESS = 1.0;
+	float worn = max(paint, edge) * mix(0.3, 1.0, flake) * (1.0 - rut * 0.9);
+	ALPHA = clamp(worn * opacity * chase_coverage(v_eye, VIEW_MATRIX), 0.0, 0.92);
 }

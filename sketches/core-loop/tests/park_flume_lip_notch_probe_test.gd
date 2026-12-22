@@ -28,13 +28,10 @@ const RewardGates := preload("res://src/build/reward_gates.gd")
 const T := preload("res://tests/support/t.gd")
 
 const REST := Vector3(271.07, -11.0, 487.0)
-const BASIN := Vector3(245.0, -12.0, 465.0)
-const DRUM_WEST := Vector3(230.0, 0.0, 483.0)
 const GRADE := "drum_service_grade"
 const GROOVE_X := [270.0, 274.0]
 const GROOVE_Z := [470.0, 480.0, 490.0]
 const GROOVE_SLACK_M := 0.1
-const JUMP_FROM_X := 266.0
 const EXIT_X := 272.5
 const LEVEL_BAND := 2.5
 const REST_S := 1.0
@@ -42,7 +39,6 @@ const LANDED_NEAR_M := 1.0
 const SHOT_S := 4.0
 const CLIMB_S := 20.0
 const JUMP_RISE_M := 1.0
-const CENTRE_LEAD_M := 6.0
 # Frames 0168, 0172 and 0180 of the wave 44 played run. The old terrain or kicker cuts all six rays.
 const DRUM_SIGHTLINES := [
 	[Vector3(252.8, -9.6, 459.4), Vector3(262.3, -13.0, 461.2)],
@@ -179,38 +175,6 @@ func _jump() -> Dictionary:
 		await physics_frame
 		peak = maxf(peak, game.player.ball_position().y)
 	return {"at": landed["at"], "rise": peak - (landed["at"] as Vector3).y}
-
-
-func _climb(run_in: Vector3) -> Dictionary:
-	var player = game.player
-	player.reset_to(BASIN)
-	source.hold = {}
-	await physics_frame
-	var leg := 0
-	var jumped := false
-	var peak := -INF
-	for tick in int(CLIMB_S * Engine.physics_ticks_per_second):
-		var ball: Vector3 = player.ball_position()
-		peak = maxf(peak, ball.y)
-		if ball.x > EXIT_X and player.state.grounded and run_in.y - ball.y <= LEVEL_BAND:
-			source.hold = {}
-			return {"out_s": float(tick) / Engine.physics_ticks_per_second, "end": ball, "peak": peak}
-		if leg == 0 and Vector2(ball.x - DRUM_WEST.x, ball.z - DRUM_WEST.z).length() < 3.0:
-			leg = 1
-		var to: Vector3 = DRUM_WEST
-		if leg == 1:
-			to = Vector3(ball.x + CENTRE_LEAD_M, 0.0, DRUM_WEST.z) if ball.x < EXIT_X else run_in
-		source.hold = {"move": _stick(Vector3(to.x - ball.x, 0.0, to.z - ball.z).normalized())}
-		if leg == 1:
-			source.hold["shift_held"] = true
-			if tick % 90 == 0:
-				source.press["shift_pressed"] = true
-			if not jumped and ball.x > JUMP_FROM_X and player.state.grounded:
-				source.press["jump_pressed"] = true
-				jumped = true
-		await physics_frame
-	source.hold = {}
-	return {"out_s": -1.0, "end": player.ball_position(), "peak": peak}
 
 
 func _service_exit() -> void:

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Hud := preload("res://src/ui/hud.gd")
@@ -189,6 +190,7 @@ func _until(condition: Callable, ticks := 180) -> bool:
 func _talk() -> void:
 	var bubble = _bubble()
 	await _rest()
+	ClearScreen.now(_game)
 	bubble._zones_played.clear()
 	bubble._begin_exchange(_game.run.stage)
 	var up: bool = await _until(func(): return not bubble._exchange.is_empty() and bubble.showing())
@@ -203,6 +205,7 @@ func _talk() -> void:
 		"up %s, lines %d, presses %d, fails %s" % [up, lines, presses, heard])
 
 	await _rest()
+	ClearScreen.now(_game)
 	bubble._queue_intro("1-1", false)
 	var intro: bool = await _until(func(): return bubble._intro_showing and bubble.showing())
 	var closed: Array = await _press("cl_interact")
@@ -210,6 +213,7 @@ func _talk() -> void:
 		"intro up %s, fails %s" % [intro, closed])
 
 	await _rest()
+	ClearScreen.now(_game)
 	var caller: Dictionary = bubble.call_caused("evolution_fired", [])
 	var calling: bool = await _until(func(): return bubble.mood == "call" and bubble.showing())
 	var call: Array = await _press("cl_interact")
@@ -219,6 +223,7 @@ func _talk() -> void:
 	await _until(func(): return not bubble.showing())
 
 	await _rest()
+	ClearScreen.now(_game)
 	bubble.bark({"text": "Mind the sluice."}, "shop_bought")
 	var barking: bool = await _until(func(): return bubble.showing())
 	var bark: Array = await _press("cl_interact")
@@ -299,5 +304,6 @@ func _radio() -> void:
 		waited += _game.get_process_delta_time()
 	_t.check("the chip folds to its knob and bars once its words have stood", not dial.says() and dial.target_size() == RadioDial.FOLDED,
 		"says %s after %.2f s, target %s" % [dial.says(), waited, dial.target_size()])
+	ClearScreen.now(_game)
 	dial.swell()
 	_t.check("a swell opens it with its words", dial.says() and dial.target_size() == RadioDial.SWOLLEN)

@@ -68,6 +68,12 @@ class FakePlayer extends Node3D:
 		last_velocity = v
 		velocity_source = source
 
+	func shove(push: Vector3) -> void:
+		last_velocity += push
+
+	func carry(dir: Vector3, top: float, accel: float, delta: float) -> void:
+		last_velocity += dir * clampf(top - last_velocity.dot(dir), 0.0, accel * delta)
+
 
 func _initialize() -> void:
 	_run()
@@ -224,6 +230,9 @@ func _check_tadr008_warn_floor_and_double_edged_wash() -> void:
 	t.check("locked yard crew tossed along flow", crew_in.knocked.z > 10.0, str(crew_in.knocked))
 	t.eq("crew outside lane untouched", crew_out.hits, 0)
 	t.eq("set piece warden spared", warden.hits, 0)
+	# The water carries the ball for as long as it is in the live lane.
+	for _i in roundi(0.3 / _dt):
+		sv.step(_dt, ball_in_lane, Vector3(2.0, 0.0, 0.0), null, false)
 	t.near("slow ball takes double-edged wash damage once", run_ref.damage_taken, SluiceValves.WASH_BALL_DAMAGE, 0.01)
 	t.check("slow ball pushed along wash", player_ref.last_velocity.z > 10.0, str(player_ref.last_velocity))
 

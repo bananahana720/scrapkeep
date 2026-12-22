@@ -139,8 +139,6 @@ def boom_crane_wreck(p, v, rng):
         p.beam(P2, (1.7, 0.2, 3.3), 0.3, C["timber_pale"])
         lattice((2.4, -1.5, 0.7), (5.6, -0.3, 1.0), 0.55, n=3)
         lattice((4.2, -2.0, 0.8), (5.5, 1.3, 2.3), 0.5, n=2)
-        for i in range(4):
-            p.ico(0.3, (3.6 + i * 0.8, -1.2 + 0.5 * (i % 2), 0.45), C["leaf"] if i % 2 else C["leaf_dark"], scale=(0.6, 0.6, 1.9), style="round", subdiv=0)
         hx, hy = 6.6, 0.9
     lx = xs[0]
     p.box((0.4, 0.28, 0.5), (lx, -0.62, 1.55 + (0.2 if v == "a" else -0.2)), C["iron"], style="hard_smooth")
@@ -157,9 +155,6 @@ def boom_crane_wreck(p, v, rng):
     p.ico(0.45, (-6.15, -0.6, 1.4), C["canvas_dark"], scale=(0.4, 1.1, 1.3), style="round", subdiv=0)
     if v == "b":
         p.ico(0.8, (5.2, -2.2, 1.4), C["canvas_dark"], scale=(1.8, 1.0, 0.3), rot=(0.1, 0, 0.1), style="round", subdiv=0)
-    if v == "c":
-        for i in range(4):
-            p.ico(0.35, (-5.0 + i * 1.1, -1.8 + rng.uniform(-0.2, 0.2), 0.4), C["leaf_dark"], scale=(0.6, 0.6, 1.8), style="round", subdiv=0)
 
 
 def hull(p, rng, v, sink=0.0, length=7.6, beam_w=2.4):
@@ -210,10 +205,6 @@ def skiff_on_blocks(p, v, rng):
     elif v == "b":
         p.ico(0.55, (0.8, 1.3, 1.9), C["canvas_dark"], scale=(1.2, 0.5, 0.9), style="round", subdiv=0)
     else:
-        for i in range(10):
-            a = rng.uniform(0, math.tau)
-            p.ico(0.4, (rng.uniform(-2.5, 2.5), rng.uniform(-0.45, 0.45), 1.8 + rng.uniform(0, 0.35)),
-                  C["leaf"] if i % 2 else C["dry_grass"], scale=(0.5, 0.5, 2.0), style="round", subdiv=0)
         p.ico(0.9, (0.0, 0.0, 1.6), C["soil"], scale=(2.4, 0.8, 0.25), style="round", subdiv=0)
     p.rod((-3.0, -1.5, 0.12), (1.0, -1.7, 0.12), 0.07, C["timber_pale"])
     p.box((1.2, 0.34, 0.07), (1.5, -1.75, 0.1), C["timber_pale"], rot=(0, 0, 0.1))
@@ -231,8 +222,6 @@ def skiff_on_blocks(p, v, rng):
     for i in range(n):
         x = -1.4 + i * 0.45
         p.ico(0.3, (x, 2.9, 1.9), C["timber_grey"] if i % 2 else C["bone"], scale=(0.4, 0.25, 1.4), style="round", subdiv=0)
-    if v != "a":
-        p.ico(0.5, (0.0, 3.0, 0.3), C["leaf_dark"], scale=(1.8, 0.8, 0.5), style="round", subdiv=0)
 
 
 @K.kind("sluice_shed", hero=True, tags=["machine"], variants="abc",
@@ -287,10 +276,6 @@ def sluice_shed(p, v, rng):
             p.box((0.14, 2.3, 0.7), (wx + 0.3 + wr * math.sin(a), 0, wz + wr * math.cos(a)), tint(C["timber"], rng),
                   rot=(0, a, 0), jit=0.004)
     p.box((3.0, 2.6, 0.5), (wx + 0.3, 0, 0.25), C["concrete_dark"], style="hard_smooth")
-    if v == "c":
-        for i in range(9):
-            p.ico(0.4, (wx + rng.uniform(-1, 1.2), rng.uniform(-1, 1), 0.7 + rng.uniform(0, 0.4)), C["leaf"] if i % 2 else C["leaf_dark"],
-                  scale=(0.6, 0.6, 1.9), style="round", subdiv=0)
     p.beam((-3.4, -2.6, 0.0), (-3.4, -2.6, 1.7), 0.2, C["timber_dark"])
     p.beam((-3.4, -2.6, 1.55), (-3.0, -2.6, 1.55), 0.12, C["timber_dark"])
     p.uv(0.22, (-3.0, -2.62, 1.2), C["verdigris"], scale=(0.7, 0.45, 1.0), style="round")
@@ -388,14 +373,6 @@ def bunk_cots(p, v, rng):
     p.cyl(0.085, 0.14, (0.86, -0.66, 0.07), C["iron_light"], segs=10, style="hard_smooth")
     p.torus(0.082, 0.012, (0.86, -0.66, 0.14), C["iron_light"], major=10, minor=3, style="flat")
     p.torus(0.04, 0.011, (0.95, -0.66, 0.075), C["iron"], rot=(math.pi / 2, 0, 0), major=7, minor=3, style="flat")
-    # Dry grass tufts strictly OUTSIDE the cot footprint (never poking through the canvas!).
-    if v == "c":
-        for gx, gy in ((-1.18, -0.58), (1.16, -0.52), (-1.28, 0.56), (1.24, 0.62), (0.35, -0.92)):
-            for b in range(4):
-                a = rng.uniform(0, math.tau)
-                ln = rng.uniform(0.18, 0.34)
-                p.rod((gx, gy, 0.01), (gx + ln * 0.45 * math.cos(a), gy + ln * 0.45 * math.sin(a), ln),
-                      0.022, C["leaf"] if b % 2 else C["dry_grass"], r2=0.005, segs=3, style="flat")
 
 
 @K.kind("milepost", tags=["sign"], variants="abc",
@@ -421,9 +398,6 @@ def milepost(p, v, rng):
     p.cyl(0.2, 0.3, (0.7, -0.5, 0.15), C["iron_light"], segs=8, r2=0.24, style="hard_smooth")
     p.cyl(0.17, 0.04, (0.7, -0.5, 0.31), WHITE, segs=8, style="fine")
     p.rod((0.35, -0.8, 0.04), (0.8, -0.95, 0.06), 0.03, C["timber_pale"])
-    if v != "a":
-        for i in range(4):
-            p.ico(0.2, (rng.uniform(-0.6, 0.6), rng.uniform(0.2, 0.6), 0.2), C["dry_grass"] if v == "b" else C["leaf"], scale=(0.5, 0.5, 1.7), style="round", subdiv=0)
 
 
 @K.kind("tea_hearth", tags=["soft"], variants="abc",
@@ -452,10 +426,6 @@ def tea_hearth(p, v, rng):
             continue
         p.cyl(0.1, 0.14, (cx, cy, 0.07), C["canvas_dark"] if i else C["verdigris"], segs=8, r2=0.12, style="hard_smooth")
     p.cyl(0.32, 1.1, (-0.2, 1.35, 0.32), C["timber_grey"], segs=10, rot=SIDE, style="round")
-    if v != "a":
-        for i in range(3):
-            p.ico(0.22, (rng.uniform(-1.2, 1.2), rng.uniform(0.9, 1.5) * (1 if i % 2 else -1), 0.2), C["dry_grass"] if v == "b" else C["leaf"],
-                  scale=(0.5, 0.5, 1.8), style="round", subdiv=0)
 
 
 @K.kind("washline", tags=["soft"], variants="abc",
@@ -512,8 +482,6 @@ def timber_ties(p, v, rng):
         p.box((0.5, 3.0, 0.36), (2.2, -0.5, 0.18), C["timber_grey"], rot=(0, 0, -0.3), jit=0.006)
     if v == "c":
         p.box((0.5, 3.0, 0.36), (1.6, 0.6, 0.18), C["timber_grey"], rot=(0, 0, 1.2), jit=0.006)
-        for i in range(8):
-            p.ico(0.35, (rng.uniform(-1.2, 1.2), rng.uniform(-1.4, 1.4), 0.7), C["leaf"] if i % 2 else C["leaf_dark"], scale=(0.6, 0.6, 1.6), style="round", subdiv=0)
     p.ico(0.3, (-1.4, -1.8, 0.14), C["canvas"], scale=(1.1, 0.8, 0.5), style="round", subdiv=0)
 
 
@@ -542,9 +510,6 @@ def tool_peg(p, v, rng):
         p.box((0.4, 0.5, 0.05), (2.1, -1.0, 0.07), C["rust"], rot=(0, 0, 0.5), style="hard_smooth")
     if v == "b":
         p.box((0.6, 0.9, 0.06), (-0.5, -0.7, 0.04), C["timber_grey"], rot=(0, 0, 0.5))
-    if v == "c":
-        for i in range(6):
-            p.ico(0.3, (rng.uniform(-1.4, 1.4), rng.uniform(0.3, 0.8), 0.4), C["leaf"] if i % 2 else C["dry_grass"], scale=(0.5, 0.5, 2.0), style="round", subdiv=0)
     p.cyl(0.22, 0.14, (1.5, -0.9, 0.07), C["iron_light"], segs=8, style="hard_smooth")
 
 
@@ -574,8 +539,6 @@ def gauge_dial_shed(p, v, rng):
     p.cyl(0.08, 0.06, (0, -1.27, dz), C["iron"], segs=8, rot=FACE)
     if v == "c":
         p.box((0.9, 0.04, 0.9), (0.2, -1.31, dz + 0.1), C["canvas_dark"], rot=(0, 0.2, 0), style="hard_smooth")
-        for i in range(4):
-            p.ico(0.3, (-1.1 + i * 0.7, -1.3, 0.35), C["leaf"] if i % 2 else C["leaf_dark"], scale=(0.5, 0.5, 1.9), style="round", subdiv=0)
     p.box((1.0, 0.7, 0.2), (0.5, -1.65, 0.1), C["concrete_light"], style="hard_smooth")
     p.cyl(0.25, 0.45, (-0.9, -1.7, 0.22), C["timber_grey"], segs=8, style="hard_smooth")
 
@@ -607,13 +570,11 @@ def fish_rack(p, v, rng):
         p.beam((0.2, 0.9, 0.12), (1.5, -0.4, 0.3), 0.16, C["timber_grey"])
         p.beam((-1.6, 0.9, 0.1), (0.3, 1.2, 0.1), 0.14, C["timber_pale"])
         p.ico(0.8, (0.2, 0.2, 0.2), C["canvas_stain"], scale=(1.9, 0.8, 0.3), style="round", subdiv=0)
-        for i in range(8):
-            p.ico(0.3, (rng.uniform(-1.6, 1.6), rng.uniform(-0.6, 1.0), 0.5), C["dry_grass"] if i % 2 else C["leaf"], scale=(0.5, 0.5, 1.9), style="round", subdiv=0)
     p.cyl(0.28, 0.4, (2.2, -0.8, 0.2), C["iron_light"], segs=10, r2=0.32, style="hard_smooth")
 
 
 @K.kind("bent_numbers", tags=["plant", "sign"], variants="abc",
-        story="A fallen bent plank with its number still painted, and grass pushing up through the gap.")
+        story="A fallen bent plank with its number still painted.")
 def bent_numbers(p, v, rng):
     L = {"a": 2.6, "b": 2.2, "c": 1.8}[v]
     p.box((L, 0.9, 0.18), (0, 0, 0.09), C["timber_grey"], style="hard_smooth", jit=0.004)
@@ -626,10 +587,6 @@ def bent_numbers(p, v, rng):
     p.box((0.16, 1.0, 0.07), (0.85, 0, 0.32), C["iron"], style="hard_smooth")
     p.cyl(0.07, 0.14, (0.85, 0.3, 0.4), C["iron_light"], segs=6, style="hard_smooth")
     n = {"a": 5, "b": 9, "c": 15}[v]
-    for i in range(n):
-        x = 0.9 - 0.12 * i + rng.uniform(-0.1, 0.3)
-        y = rng.uniform(-0.3, 0.3)
-        p.ico(0.2, (x, y, 0.35), C["leaf"] if i % 2 else (C["dry_grass"] if v != "c" else C["leaf_dark"]), scale=(0.4, 0.4, 1.7 + 0.4 * (v == "c")), style="round", subdiv=0)
     if v == "c":
         p.ico(0.5, (0.3, 0.1, 0.25), C["soil"], scale=(1.7, 0.8, 0.3), style="round", subdiv=0)
 
@@ -683,7 +640,7 @@ def saltbush(p, v, rng):
 
 
 @K.kind("pipe_section", tags=["plant", "machine"], variants="abc",
-        polish_opts={"bevel_min": 0.2}, story="A spare length of flume pipe on sleepers with a bush growing out of its open end.")
+        polish_opts={"bevel_min": 0.2}, story="A spare length of flume pipe on sleepers.")
 def pipe_section(p, v, rng):
     L = {"a": 3.2, "b": 2.6, "c": 2.4}[v]
     r = 0.62 if v != "c" else 0.48
@@ -693,21 +650,14 @@ def pipe_section(p, v, rng):
         p.cyl(r + 0.08, 0.2, (x, 0, r + 0.2), COPPER, segs=10, rot=SIDE, style="hard_smooth")
         for k in range(4):
             a = math.tau * k / 4
-            p.cyl(0.05, 0.08, (x + 0.12 * (1 if x > 0 else -1), (r + 0.1) * math.cos(a), r + 0.2 + (r + 0.1) * math.sin(a)), C["iron_light"], segs=6, rot=SIDE)
+            p.cyl(0.05, 0.08, (x + 0.11 * (1 if x > 0 else -1), (r + 0.06) * math.cos(a), r + 0.2 + (r + 0.06) * math.sin(a)), C["iron_light"], segs=6, rot=SIDE)
     for x in (-1.0, 1.0):
         p.box((0.5, 1.6, 0.2), (x, 0, 0.1), C["timber_grey"], style="hard_smooth")
         for s in (-1, 1):
             p.box((0.5, 0.2, 0.3), (x, s * 0.5, 0.35), C["timber_dark"], rot=(0, 0, 0))
     ex = L / 2 + 0.1
     n = {"a": 3, "b": 5, "c": 5}[v]
-    for i in range(n):
-        a = rng.uniform(0, math.tau)
-        rr = rng.uniform(0, r * 0.7)
-        h = rng.uniform(0.5, 1.2) * (1 if v != "a" else 0.7)
-        base = (ex - 0.1, rr * math.cos(a), r + 0.2 + rr * math.sin(a))
-        p.ico(0.22, (base[0] + h * 0.5, base[1], base[2] + h * 0.3 + 0.1), C["leaf"] if i % 2 else C["leaf_dark"], scale=(1.6, 0.9, 0.9), rot=(0, 0.3, 0), style="round", subdiv=0)
     if v == "c":
-        p.ico(0.9, (ex + 0.7, 0, 0.35), C["leaf_dark"], scale=(1.0, 1.1, 0.5), style="round", subdiv=0)
         p.ico(0.5, (-1.8, 0.8, 0.2), C["canvas_stain"], scale=(1.3, 1.0, 0.3), style="round", subdiv=0)
     if v == "b":
         p.cyl(0.14, 0.3, (-1.9, -0.9, 0.15), C["iron_light"], segs=8, style="hard_smooth")
@@ -765,6 +715,9 @@ K.kind("chalk_turn", hero=False, tags=["sign"], variants="abc",
        story="A keeper's chalk turn mark at the mouth of a side route: a fat crooked arrow and a stone to hold the place.")(dam.chalk_turn)
 K.kind("keeper_bunting", hero=False, tags=["soft", "sign"], variants="ab",
        story="Keeper bunting at a side route's mouth: crooked poles, sand and bone cloth, tied on with copper rope.")(keeper_bunting)
+
+# Their coarse levels lose the scraps the collapse leaves in the air.
+K.closed_lods |= {"pipe_section"}
 
 
 if __name__ == "__main__":

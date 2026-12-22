@@ -8,7 +8,7 @@ const T := preload("res://tests/support/t.gd")
 # A named fight is live from its first phase until its own enemy dies, read from the bus and not
 # latched until a pressure emission (PF-19). A mini-boss enters phase one and dies while the stage's
 # pressure stays flat (the world emits pressure only when it moves by 0.05): a waiting card shows
-# within the quiet hold plus 60 frames of the death. Planted control: before the death it must NOT
+# within the find's quiet hold plus 60 frames of the death. Planted control: before the death it must NOT
 # show, so the card is really being held by the fight; and the old latch (no clear on death) is the
 # state this test fails in.
 
@@ -34,7 +34,7 @@ func _settle(seconds: float) -> void:
 
 
 func _card_up() -> bool:
-	return not _game.hud.ach_toasts().is_empty()
+	return _game.presentation.banner.showing()
 
 
 func _run() -> void:
@@ -48,16 +48,18 @@ func _run() -> void:
 	_game.presentation.flourish.stop_all()
 	await _settle(1.0)
 	_game.events.fight_phase_changed.emit("miniboss", 1, 2)
-	_game.hud.tune_found("Phase Record")
-	await _settle(ScreenBusy.SETTLE + SLACK_S)
+	_game.presentation.banner.show_discovery("Arc Coil", "part", "", "Found", "part:arc_coil", "part_gained")
+	await _settle(ScreenBusy.FIND_HOLD + SLACK_S)
 	_t.check("planted control: a named fight in phase one holds the card", not _card_up() and _game.ctx.screen_busy.fighting(),
 		"card up %s, fighting %s" % [_card_up(), _game.ctx.screen_busy.fighting()])
 	_game.events.enemy_killed.emit("miniboss", Vector3.ZERO, 0)
 	_t.check("its death ends the fight with the pressure never emitted", not _game.ctx.screen_busy.fighting(), "fighting %s" % _game.ctx.screen_busy.fighting())
 	var shown_at := -1.0
 	var over_at := _clock
-	while _clock < over_at + ScreenBusy.SETTLE + SLACK_S and shown_at < 0.0:
+	while _clock < over_at + ScreenBusy.FIND_HOLD + SLACK_S and shown_at < 0.0:
 		await _settle(0.02)
+		# A field tip can speak first and the find then waits for it; this times the fight's end alone.
+		_game.hud.clear_toasts()
 		if _card_up():
 			shown_at = _clock - over_at
 	_t.check("the waiting card shows within the quiet hold plus 60 frames of the death", shown_at >= 0.0, "shown after %.2f s" % shown_at)
@@ -75,4 +77,11 @@ func _run() -> void:
 	busy.request("test:set_b", true)
 	var line: Array = busy.waiting().filter(func(key: String): return key.begins_with("test:"))
 	_t.eq("an earlier set stays ahead of a later one, both ahead of the plain card", line, ["test:set_a", "test:set_b", "test:plain"])
+	# A boss announces its phases under its own name and dies as a boss, never as an enemy kind.
+	for boss in ["brindle", "waking", "mind"]:
+		_game.events.boss_arena_entered.emit()
+		_game.events.fight_phase_changed.emit(boss, 1, 3)
+		var live: bool = busy.fighting()
+		_game.events.boss_defeated.emit()
+		_t.check("beating %s ends its fight" % boss, live and not busy.fighting(), "before %s, after %s" % [live, busy.fighting()])
 	quit(_t.verdict())

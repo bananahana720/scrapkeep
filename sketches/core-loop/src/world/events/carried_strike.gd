@@ -1,0 +1,154 @@
+extends RefCounted
+
+const StormSeek := preload("res://src/world/events/storm_seek.gd")
+
+signal launched(id: String, source: String)
+
+const FUSE_S := 9.0
+const JUMP_S := 1.5
+const HUM_S := 1.0
+const LIVE_S := 3.0
+const RESCUE_S := 20.0
+const TAKE_M := 8.0
+const HEIGHT_M := 26.0
+const CHAIN_M := 15.0
+const CLOCK_EPS := 0.000001
+
+var _needles: Array[Vector3] = []
+var _needle := Vector3.INF
+var _rate := 1.0
+var _age := 0.0
+var _left := 0.0
+var _dry := 0.0
+var _latched := {}
+var _rescue := ""
+var _retry := false
+
+
+func _init(points: Array[Vector3] = []) -> void:
+	_needles = points
+
+
+func reset() -> void:
+	_left = 0.0
+	_dry = 0.0
+	_rescue = ""
+	_age = 0.0
+	_needle = Vector3.INF
+	_latched.clear()
+	_retry = false
+
+
+func free_kites() -> void:
+	_rate = 2.0
+
+
+func fell(point: Vector3) -> void:
+	_needles.erase(point)
+	if _needle == point:
+		_needle = Vector3.INF
+
+
+func needle() -> Vector3:
+	return _needle
+
+
+func live() -> bool:
+	return _needle.is_finite() and _age + CLOCK_EPS >= HUM_S
+
+
+func seconds_left() -> float:
+	return _left
+
+
+func take() -> bool:
+	if _left > 0.0:
+		return false
+	_needle = Vector3.INF
+	_left = FUSE_S
+	_dry = 0.0
+	_rescue = ""
+	_retry = false
+	return true
+
+
+# A last short jump empties the fuse without an expiry backlash.
+func jump() -> bool:
+	if _left <= 0.0:
+		return false
+	_left = maxf(0.0, _left - JUMP_S)
+	return true
+
+
+func spend() -> bool:
+	if _left <= 0.0:
+		return false
+	_left = 0.0
+	return true
+
+
+# The hand selects the source during the summit fight. A hop never
+# replaces a charge already riding on the ball.
+func mark_perch(point: Vector3) -> void:
+	_needle = point if _left == 0.0 else Vector3.INF
+	_age = HUM_S
+
+
+func tick_fuse(delta: float) -> bool:
+	if _left <= 0.0:
+		return false
+	_left -= delta
+	if _left > CLOCK_EPS:
+		return false
+	_left = 0.0
+	_retry = true
+	return true
+
+
+# True only on the tick the fuse runs out. Pickup measures to the shaft,
+# so a glider and a roller can take the very same strike.
+func step(delta: float, ball: Vector3, velocity: Vector3) -> bool:
+	if _left > 0.0:
+		return tick_fuse(delta)
+	_dry += delta
+	if not _needle.is_finite():
+		_needle = StormSeek.ahead(_needles, ball, velocity, _retry)
+		_age = 0.0
+		if not _needle.is_finite():
+			return false
+		_retry = false
+	_age += delta * _rate
+	if _age + CLOCK_EPS >= HUM_S + LIVE_S:
+		_needle = Vector3.INF
+	elif live():
+		var closest := Geometry3D.get_closest_point_to_segment(ball, _needle, _needle + Vector3.UP * HEIGHT_M)
+		if ball.distance_squared_to(closest) <= TAKE_M * TAKE_M:
+			take()
+	return false
+
+
+func rescue_due() -> bool:
+	return _rescue.is_empty() and _dry + CLOCK_EPS >= RESCUE_S
+
+
+func rescue(id: String) -> void:
+	_rescue = id
+
+
+func rescued() -> String:
+	return _rescue
+
+
+func powered(id: String) -> bool:
+	return _left > 0.0 or _latched.has(id) or _rescue == id
+
+
+func fire(id: String, once: bool) -> void:
+	if _latched.has(id):
+		launched.emit(id, "lit")
+		return
+	launched.emit(id, "carry" if spend() else "storm")
+	_dry = 0.0
+	_rescue = ""
+	if once:
+		_latched[id] = true

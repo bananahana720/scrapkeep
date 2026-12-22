@@ -1,0 +1,153 @@
+extends Node3D
+
+# Pipe pigs that a machine sends rolling down a channel, and a rack of five more on a hump that throws the ball.
+# One pig_rows entry of a park file places one run. The machine stops sending them once it is wrecked.
+
+const Roller := preload("res://src/world/roller.gd")
+const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
+const PIG := preload("res://assets/models/world_one/canal_pig.glb")
+const RACK := preload("res://assets/models/world_one/canal_pig_rack.glb")
+
+const LIVE_MAX := 6
+const LANES := [-0.45, 0.35, 0.0, 0.55, -0.2]
+const AWAKE_M := 260.0
+const SENT_UP_M := 1.0
+
+# The hump's side line as the model has it, [along, up], its ramp towards the ball. Rack slots: across, up, along.
+const HUMP := [[-4.5, 0.0], [-3.2, 0.22], [-2.0, 0.68], [-0.9, 1.3], [0.0, 1.9], [3.3, 1.9], [4.5, 0.55], [4.5, 0.0]]
+const HUMP_HALF_M := 6.0
+const RACK_PIGS := 5
+const RACK_SLOT := Vector3(2.2, 3.0, 1.6)
+const TRIP_M := 7.0
+const TRIP_MPS := 7.0
+const RACK_GAIN := 6.0
+
+# The racked five first, then the ones the machine sends.
+var pigs: Array[Roller] = []
+
+var _ctx
+var _id := ""
+var _crew := ""
+var _period := 1.0
+var _wait := 0.0
+var _sent := 0
+var _muzzle := Vector2.ZERO
+var _channel: Roller.Channel
+var _rack := Transform3D.IDENTITY
+var _racked := true
+
+
+static func rows_in(park: Dictionary) -> Array:
+	return park.get("pig_rows", [])
+
+
+func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
+	name = "Pigs_" + String(row.id)
+	top_level = true
+	_ctx = ctx_ref
+	_id = String(row.id)
+	_crew = String(row.crew)
+	_period = float(row.period_s)
+	_wait = _period * 0.25
+	_muzzle = Vector2(row.muzzle[0], row.muzzle[1])
+	_channel = Roller.Channel.new(row.run)
+	_build_hump(Vector2(row.rack[0], row.rack[1]), float(row.rack_yaw_deg), draw)
+	for i in RACK_PIGS + LIVE_MAX:
+		var pig := Roller.new()
+		if i < RACK_PIGS:
+			pig.phase = Roller.RESTING
+			pig.at = _rack * Vector3((i - (RACK_PIGS - 1) * 0.5) * RACK_SLOT.x, RACK_SLOT.y, RACK_SLOT.z)
+			pig.axle = _rack.basis.z
+		if draw:
+			pig.view = PIG.instantiate()
+			PieceSurfaces.dress(pig.view)
+			add_child(pig.view)
+		pigs.append(pig)
+		pig.show()
+
+
+func _build_hump(at: Vector2, yaw_deg: float, draw: bool) -> void:
+	_rack = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), Vector3(at.x, _ctx.terrain.height(at.x, at.y), at.y))
+	var points := PackedVector3Array()
+	for p in HUMP:
+		for side: float in [-HUMP_HALF_M, HUMP_HALF_M]:
+			points.append(Vector3(side, p[1], p[0]))
+			if p[1] == 0.0:
+				points.append(Vector3(side, -1.5, p[0]))
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = points
+	var shape := CollisionShape3D.new()
+	shape.shape = hull
+	var body := StaticBody3D.new()
+	body.name = "Hump"
+	add_child(body)
+	body.add_child(shape)
+	body.transform = _rack
+	if draw:
+		var view: Node3D = RACK.instantiate()
+		PieceSurfaces.dress(view)
+		add_child(view)
+		view.transform = _rack
+
+
+func running() -> bool:
+	return not (_ctx.destructibles.has_piece(_crew) and _ctx.destructibles.state_of(_crew) != "intact")
+
+
+func rolling() -> Array[Roller]:
+	return pigs.filter(func(pig: Roller) -> bool: return pig.phase == Roller.ROLLING)
+
+
+func _physics_process(delta: float) -> void:
+	var ball: Vector3 = _ctx.player.ball_position()
+	var velocity: Vector3 = _ctx.player.state.velocity
+	_wait -= delta
+	if _wait <= 0.0 and running() and Vector2(ball.x, ball.z).distance_to(_muzzle) < AWAKE_M:
+		_wait = _period
+		_send()
+	if _racked and _tripped(ball, velocity):
+		_let_rack_go(velocity)
+	for pig in pigs:
+		pig.step(_channel, _ctx.terrain, delta)
+		if pig.meet_ball(ball, velocity):
+			_ctx.events.world_fact.emit("pig_struck", pig.at)
+		pig.meet_enemies(get_tree(), _id)
+
+
+# Out of the machine nose first.
+func _send() -> void:
+	for i in range(RACK_PIGS, pigs.size()):
+		var pig := pigs[i]
+		if pig.phase != Roller.SPENT:
+			continue
+		var along := _channel.line.tangent(0.0)
+		var way := Vector3(along.x, 0.0, along.y)
+		pig.lane = LANES[_sent % LANES.size()]
+		_sent += 1
+		pig.axle = way
+		pig.roll(Vector3(_muzzle.x, _ctx.terrain.height(_muzzle.x, _muzzle.y) + pig.radius + SENT_UP_M, _muzzle.y), way * pig.pace)
+		_ctx.events.world_fact.emit("pig_sent", pig.at)
+		return
+
+
+func _tripped(ball: Vector3, velocity: Vector3) -> bool:
+	var near := _rack.affine_inverse() * ball
+	return absf(near.x) < HUMP_HALF_M + 1.0 and near.z > -TRIP_M and near.z < HUMP[-1][0] and near.y < 6.0 and velocity.length() > TRIP_MPS
+
+
+# The five leave together, ahead of the ball that set them off.
+func _let_rack_go(velocity: Vector3) -> void:
+	_racked = false
+	var along := _rack.basis.z
+	for i in RACK_PIGS:
+		var pig := pigs[i]
+		var out := i - (RACK_PIGS - 1) * 0.5
+		var pace := clampf(velocity.length() + RACK_GAIN, pig.pace, pig.fastest)
+		pig.lane = clampf(out * 0.3, -0.7, 0.7)
+		pig.roll(pig.at, along * (pace - absf(out) * 1.2) + _rack.basis.x * out + Vector3.UP * 2.0)
+	_ctx.events.world_fact.emit("pigs_loose", _rack.origin + Vector3.UP * RACK_SLOT.y)
+
+
+func _process(_delta: float) -> void:
+	for pig in pigs:
+		pig.show()

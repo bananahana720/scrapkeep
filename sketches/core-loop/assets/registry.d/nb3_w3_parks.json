@@ -73,8 +73,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -84,8 +84,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -95,8 +95,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -106,8 +106,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -117,8 +117,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -128,8 +128,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
