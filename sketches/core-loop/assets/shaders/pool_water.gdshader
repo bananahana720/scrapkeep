@@ -10,8 +10,8 @@ global uniform float water_flow_scale;
 
 // Metres a second it runs east and south, how rough it is, how much of it is white, and how fast it hides its bed.
 uniform vec2 flow = vec2(0.25, 0.1);
-uniform float chop : hint_range(0.0, 1.5) = 0.35;
-uniform float cover : hint_range(0.0, 1.0) = 0.04;
+uniform float choppy : hint_range(0.0, 1.5) = 0.35;
+uniform float foam_share : hint_range(0.0, 1.0) = 0.04;
 uniform float stirred : hint_range(0.0, 1.0) = 0.1;
 uniform float swallows = 0.7;
 // Metres of foam and lapping along its shore.
@@ -46,13 +46,13 @@ void fragment() {
 	float gust = smoothstep(0.35, 0.7, texture(water_waves, (w.at - vec2(t * 1.3, t * 0.4)) / vec2(83.0, 57.0)).b);
 	vec2 cross_ = water_wave(w.at.yx * vec2(1.0, -1.0) + vec2(t * 0.55, t * 0.21), 0.9).yx;
 	vec3 swell = water_wave(w.at - vec2(t * (0.8 + speed), 0.0), 4.0);
-	w.chop = chop * mix(0.35, 1.0, gust);
+	w.chop = choppy * mix(0.35, 1.0, gust);
 	w.lean = (swell.xy * 0.35 + cross_ * 0.55) * w.chop;
 	float gap = water_gap(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
 	float deep = max(gap, 0.0) * abs(dot(VIEW, up));
 	float lap = deep + swell.z * 0.25;
 	float drift = texture(water_waves, (w.at - vec2(w.travel, 0.0)) / vec2(47.0, 21.0)).b;
-	w.cover = cover * smoothstep(0.35, 0.65, drift) * 1.8 + 0.55 * (1.0 - smoothstep(0.0, shore_m, lap)) * smoothstep(0.02, 0.8, speed + chop);
+	w.cover = foam_share * smoothstep(0.35, 0.65, drift) * 1.8 + 0.55 * (1.0 - smoothstep(0.0, shore_m, lap)) * smoothstep(0.02, 0.8, speed + choppy);
 	float inside = 1e3;
 	if (basin.z > 0.0) {
 		vec2 q = place.xz - basin.xy;

@@ -20,8 +20,8 @@ static func material(centre: Vector2, half: Vector2, yaw: float, downhill: float
 	out.set_shader_parameter("basin", Vector4(centre.x, centre.y, half.x, half.y))
 	out.set_shader_parameter("basin_turn", yaw)
 	if downhill != 0.0:
-		out.set_shader_parameter("chop", 0.9)
-		out.set_shader_parameter("cover", 0.34)
+		out.set_shader_parameter("choppy", 0.9)
+		out.set_shader_parameter("foam_share", 0.34)
 		out.set_shader_parameter("stirred", 0.75)
 		out.set_shader_parameter("swallows", 1.3)
 	return out
