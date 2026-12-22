@@ -7,6 +7,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Shape := preload("res://src/world/old_hole_shape.gd")
 const FarParks := preload("res://src/world/far_parks.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
+const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const STONE := "res://assets/materials/dig_stone/stone.tres"
@@ -277,6 +278,16 @@ func _place(holder: Node3D, path: String) -> Node3D:
 		solid.collision_mask = 0
 	for mesh: GeometryInstance3D in piece.find_children("*", "GeometryInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Camp models name their surfaces by role; unpainted they are white.
+	for view: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null or String(view.name).ends_with("-col"):
+			view.visible = false
+			continue
+		for i in view.mesh.get_surface_count():
+			var original := view.mesh.surface_get_material(i)
+			var slot := String(original.resource_name) if original != null else ""
+			if RecipeProps.is_slot_role(slot):
+				view.set_surface_override_material(i, RecipeProps.slot_material(slot, String(view.name)))
 	return piece
 
 
