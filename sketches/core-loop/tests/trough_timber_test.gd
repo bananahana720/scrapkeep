@@ -4,7 +4,8 @@ extends SceneTree
 # (a) nothing of a cradle stands inside the trough, where a ball would seem to hit it and roll through;
 # (b) where a bend's inside wall is low, the cradle ends at that wall, so the view over it stays open;
 # (c) the legs reach the ground under every bent;
-# (d) the outer face of the staves is a front face, so it opens up when it comes between the camera and the ball.
+# (d) the outer face of the staves is a front face, so it opens up when it comes between the camera and the ball;
+# (e) the walkway's boards and the footings show their outsides, never their insides.
 
 const Trough := preload("res://src/world/trough.gd")
 const TroughTimber := preload("res://src/presentation/trough_timber.gd")
@@ -12,7 +13,7 @@ const TroughTimber := preload("res://src/presentation/trough_timber.gd")
 const DEEP_M := 31.0
 const OVER_M := 0.25
 const INSIDE_M := 6.98
-const EXPECTED_CHECKS := 5
+const EXPECTED_CHECKS := 6
 
 var _t := preload("res://tests/support/t.gd").new("trough_timber_test")
 
@@ -48,6 +49,7 @@ func _initialize() -> void:
 	_t.check("(b) nothing stands over a low wall", over.is_empty(), "%d points, %s" % [over.size(), over.slice(0, 3)])
 	_t.check("(c) the legs reach the ground", short.is_empty(), str(short))
 	_t.eq("(d) every outer face is a front face", _turned_in(trough), 0)
+	_t.eq("(e) every board and block shows its outside", _inside_out(timber), 0)
 	_t.eq("expected check count", _t.checks, EXPECTED_CHECKS)
 	quit(_t.verdict())
 
@@ -66,4 +68,18 @@ func _turned_in(trough: Trough) -> int:
 		# A front face is wound clockwise, so its cross product points away from whoever sees it.
 		if (drawn[i + 1] - drawn[i]).cross(drawn[i + 2] - drawn[i]).dot(middle - axis) > 0.0:
 			turned += 1
+	return turned
+
+
+# A front face is wound clockwise, so its cross product points against its normal.
+func _inside_out(timber: TroughTimber) -> int:
+	var tall := Vector2(10.0, 10.0)
+	var walk := {"walk": 7, "frame": Transform3D.IDENTITY, "to": Transform3D(Basis.IDENTITY, Vector3(0.0, 0.3, -4.0)), "walls": tall, "to_walls": tall}
+	var turned := 0
+	for mesh: ArrayMesh in [timber.bake([walk]), timber.feet.bake([[Vector3.ZERO, Vector3.RIGHT]])]:
+		for s in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(s)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for i in range(0, points.size(), 3):
+				turned += int((points[i + 1] - points[i]).cross(points[i + 2] - points[i]).dot(arrays[Mesh.ARRAY_NORMAL][i]) >= 0.0)
 	return turned

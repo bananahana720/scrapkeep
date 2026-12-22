@@ -175,10 +175,10 @@ static func board(into: Dictionary, from: Transform3D, to: Transform3D, half: Ve
 		var face := [low[i], high[i], high[j], low[j]]
 		if normal.dot((low[i] + low[j]) * 0.5 - from.origin) < 0.0:
 			normal = -normal
-			for n: int in [0, 2, 1, 0, 3, 2]:
+			for n: int in [0, 1, 2, 0, 2, 3]:
 				_corner(into, face[n], normal, grain[n], Vector2(luck, 0.0), Color.WHITE)
 		else:
-			for n: int in [0, 1, 2, 0, 2, 3]:
+			for n: int in [0, 2, 1, 0, 3, 2]:
 				_corner(into, face[n], normal, grain[n], Vector2(luck, 0.0), Color.WHITE)
 		round_m += wide
 	if not ends:
