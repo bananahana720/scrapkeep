@@ -79,6 +79,8 @@ const CAM_FLOOR_NORMAL_MIN := 0.35
 # ground, the picture opens as far as OPEN_FOV, and only then the ball slides out at the bottom.
 const OPEN_FOV := 80.0
 const OPEN_GAIN := 0.65
+const OPEN_PACE := 90.0
+const CLOSE_PACE := 55.0
 const LAND_STEPS := 8
 const LAND_NEAR_M := 1.9
 const LAND_WAYS := 9
@@ -86,17 +88,16 @@ const LAND_STEEP := 1.4
 const LAND_MISS_COST := 3.0
 const LAND_NEAR_COST := 0.6
 const LAND_COVER_COST := 2.0
-const LAND_SHORT_COST := 6.0
 const LAND_SOFT := 0.06
 const LAND_GIVE := 0.6
 const LAND_FAR := 1.2
 const LAND_CLOSE_M := 1.45
-const LAND_ASIDE_UP := 0.45
-const LAND_WALL := 2.2
-const LAND_WALL_REACH := 1.6
-const LAND_WALL_FAR_M := 5.0
+const LAND_AIM_FREE := 0.02
+# From here on a rise behind the ball is a wall, fully so at the second: tan(50 degrees) and tan(65 degrees).
+const WALL_FROM := 1.19
+const WALL_FULL := 2.14
+const WALL_FEEL_M := 0.42
 const LAND_LOST_COST := 2.5
-const LAND_WALL_LOST_COST := 8.0
 const FOLLOW_PACE := 11.0
 const PUSH_PACE := 17.0
 const STEP_PACE := 16.0
@@ -210,7 +211,10 @@ var _land_eye := Vector3.INF
 var _lens_way := LensWay.FREE
 var _lens_lags := false
 var _lens_roofed := false
-var _lens_aside := 1.0  # Which way the lens steps where a wall leaves no room behind the ball.
+var _opened := 0.0  # Degrees the picture is wider than it would be without the ground.
+var _lens_low := false  # Only a wall lets the lens this near the ground, and it keeps that right until it is clear.
+var _in_rock := false  # The lens stands in the rock of a wall, or is on its way out of it.
+var _walled := false  # A wall that does not count as ground stands behind the ball.
 var _room_seam := Vector3.ZERO
 var _room_settle := 0.0
 var _query := PhysicsShapeQueryParameters3D.new()
@@ -366,7 +370,9 @@ func forget_lens() -> void:
 	_lens_way = LensWay.FREE
 	_lens_lags = false
 	_lens_roofed = false
-	_lens_aside = 1.0
+	_in_rock = false
+	_lens_low = false
+	_opened = 0.0
 	_room_seam = Vector3.ZERO
 	_room_settle = 0.0
 
@@ -901,17 +907,17 @@ static func _seeded_shake_rng() -> RandomNumberGenerator:
 # Final picture pass, after shake and any boss dolly. Only the presentation
 # with foreground cutaways can pull back through an obstruction. Leave the
 # spring arms (including the shot origin) and both aim bases alone.
-# `_cut_rock` is never called: the lens no longer stands in rock that would need opening.
-func frame_pod(floor_at := Callable(), _cut_rock := Callable(), previous := Vector3.INF) -> void:
+# `cut_rock` hears of a lens that stands in the rock of a wall, how deep, and where the ball is.
+func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vector3.INF) -> void:
 	if target == null or cam == null or not cam.current:
-		_room_eye = Vector3.INF
-		_land_eye = Vector3.INF
+		forget_lens()
 		return
 	var ball: Vector3 = target.shown_position()
 	# Under a roof the ground answers with the roof's top. That is no ground for a lens still below it either.
 	var ground := floor_at
 	if ground.is_valid() and (_lens_roofed or float(ground.call(ball.x, ball.z)) > ball.y):
 		floor_at = Callable()
+	_walled = _lens_low
 	var way := _frame_ball(ball, floor_at, previous)
 	_ease_room(ball, floor_at)
 	if way != LensWay.ROOM:
@@ -919,9 +925,21 @@ func frame_pod(floor_at := Callable(), _cut_rock := Callable(), previous := Vect
 		if _lens_way != LensWay.ROOM and _room_seam == Vector3.ZERO:
 			_lens_lags = _lens_lags or way != _lens_way
 			_follow_lens(ball, floor_at, way)
-		cam.global_position = _over_ground(cam.global_position, ball, floor_at)
+		if not _in_rock:
+			cam.global_position = _over_ground(cam.global_position, ball, floor_at)
+		var over := _over(cam.global_position, floor_at)
+		_lens_low = over < CAM_FLOOR_CLEARANCE - 0.01
+		_in_rock = over < 0.0 or _in_rock and _lens_low
 		_open_downward(ball)
+	else:
+		_in_rock = false
+		_lens_low = false
+		_opened = 0.0
 	_lens_way = way
+	if _in_rock and cut_rock.is_valid():
+		var deep := -_over(cam.global_position, floor_at)
+		if deep > 0.0:
+			cut_rock.call(cam.global_position, ball, deep)
 	_lens_roofed = ground.is_valid() and _under_roof(cam.global_position, ball, ground)
 	_room_eye = cam.global_basis.inverse() * (cam.global_position - ball)
 	_land_eye = yaw_basis().inverse() * (cam.global_position - ball)
@@ -970,6 +988,11 @@ func _ease_room(ball: Vector3, floor_at: Callable) -> void:
 # can make the picture step. Over the ground the place turns with the player's yaw alone, otherwise with the view.
 # In the open only a step no kick or shake explains is held back, as when the arm meets the floor between two ticks.
 func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
+	# In the rock the ball is seen through it. There nothing pushes the lens, and it comes out by itself. It turns
+	# with the player's yaw alone, or a look up would swing it under the ground before the wall.
+	if _in_rock and _land_eye.is_finite():
+		cam.global_position = (ball + yaw_basis() * _land_eye).move_toward(cam.global_position, FOLLOW_PACE * _picture_step())
+		return
 	var frame := yaw_basis() if way == LensWay.LAND else cam.global_basis
 	var last := _land_eye if way == LensWay.LAND else _room_eye
 	var at := cam.global_position
@@ -978,15 +1001,22 @@ func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
 	if way == LensWay.FREE and not _lens_lags:
 		most = maxf(most, STEP_PACE * _picture_step() + _shake * SHAKE_M + _kick.length())
 	_lens_lags = last.is_finite() and last.distance_to(goal) > most
-	if not _lens_lags:
+	# A place in the ground is left the same way whether the lens lags or not, or it would hop between the two.
+	if not _lens_lags and (way != LensWay.LAND or at.y >= _ground_under(at, ball, floor_at) + CAM_FLOOR_CLEARANCE):
 		return
 	# A wall the ball rolls towards pushes the lens before it. The lens goes on to its place with the pace that leaves.
-	var stay := ball + frame * last
+	var stay := ball + frame * (last if last.is_finite() else goal)
 	var pushed := _out_of_ground(stay, ball, floor_at)
 	var spent := (pushed - stay) / _picture_step()
 	var on := spent.dot(pushed.direction_to(at))
 	var left := clampf(sqrt(maxf(on * on + PUSH_PACE * PUSH_PACE - spent.length_squared(), 0.0)) - on, 0.0, FOLLOW_PACE)
-	cam.global_position = _slide(_out_of_ground(pushed.move_toward(at, left * _picture_step()), ball, floor_at), at, ball, floor_at)
+	var next := _out_of_ground(pushed.move_toward(at, left * _picture_step()), ball, floor_at)
+	# In the rock of a wall the ball is seen through it, and nothing stands in the way.
+	cam.global_position = next if _over(next, floor_at) < 0.0 or _over(at, floor_at) < 0.0 else _slide(next, at, ball, floor_at)
+
+
+func _over(at: Vector3, floor_at: Callable) -> float:
+	return at.y - float(floor_at.call(at.x, at.z)) if floor_at.is_valid() else INF
 
 
 # The nearest place over the ground: straight up from level ground and straight out of a wall.
@@ -994,10 +1024,10 @@ func _out_of_ground(at: Vector3, ball: Vector3, floor_at: Callable) -> Vector3:
 	if not floor_at.is_valid() or float(floor_at.call(ball.x, ball.z)) > ball.y:
 		return at
 	for i in PUSH_TRIES:
-		var ground := float(floor_at.call(at.x, at.z))
-		var under := ground + CAM_FLOOR_CLEARANCE - at.y
+		var under := _ground_under(at, ball, floor_at) + CAM_FLOOR_CLEARANCE - at.y
 		if under <= 0.001:
 			break
+		var ground := float(floor_at.call(at.x, at.z))
 		var falls := Vector2(ground - float(floor_at.call(at.x + PUSH_FEEL_M, at.z)), ground - float(floor_at.call(at.x, at.z + PUSH_FEEL_M)))
 		var out := Vector3(falls.x / PUSH_FEEL_M, 1.0, falls.y / PUSH_FEEL_M)
 		at += out * (under / out.length_squared())
@@ -1036,16 +1066,23 @@ func _free_place(at: Vector3, raw: Vector3, ball: Vector3, most: float) -> bool:
 func _over_ground(at: Vector3, ball: Vector3, floor_at: Callable) -> Vector3:
 	var low := _slab(at, ball)
 	if floor_at.is_valid() and float(floor_at.call(ball.x, ball.z)) < ball.y:
-		low = maxf(low, float(floor_at.call(at.x, at.z)))
+		low = maxf(low, _ground_under(at, ball, floor_at))
 	return Vector3(at.x, maxf(at.y, low + CAM_FLOOR_CLEARANCE), at.z)
 
 
 # Opens the picture as far as the ball's lower edge asks for. It starts early and opens slower than the
-# view turns, so there is no angle at which it jumps. The aim is another camera and never widens with it.
+# view turns, so there is no angle at which it jumps. Neither way it goes faster than its pace. The aim
+# is another camera and never widens with it.
 func _open_downward(ball: Vector3) -> void:
 	var widest := maxf(OPEN_FOV, cam.fov)
 	var asked := rad_to_deg(2.0 * _low_edge(cam.global_position - ball))
-	cam.fov = clampf(widest - OPEN_GAIN * (widest - asked), cam.fov, widest)
+	var plain := cam.fov
+	var step := _picture_step()
+	var wide := widest - OPEN_GAIN * (widest - asked)
+	if _land_eye.is_finite():
+		wide = clampf(wide, plain + _opened - CLOSE_PACE * step, plain + _opened + OPEN_PACE * step)
+	cam.fov = clampf(wide, plain, widest)
+	_opened = cam.fov - plain
 
 
 # How far under the middle of the picture the ball's lower edge lies, for a lens at `from` the ball.
@@ -1073,10 +1110,10 @@ func _land(ball: Vector3, desired: Vector3, floor_at: Callable) -> PackedFloat64
 	var last := float(floor_at.call(ball.x, ball.z)) if known else -INF
 	if last > ball.y or not known and slab == -INF:
 		return land
-	var way := Vector3(desired.x - ball.x, 0.0, desired.z - ball.z) / LAND_STEPS
-	var gap := maxf(way.length(), 0.01)
+	var gap := maxf(Vector2(desired.x - ball.x, desired.z - ball.z).length() / LAND_STEPS, 0.01)
+	var grounds := _ground_along(ball, desired, floor_at) if known else PackedFloat64Array()
 	for i in range(1, LAND_STEPS + 1):
-		var ground := float(floor_at.call(ball.x + way.x * i, ball.z + way.z * i)) if known else slab
+		var ground := grounds[i - 1] if known else slab
 		var steep := minf(absf(ground - last) / gap, 1.5) if known else 0.0
 		last = ground
 		ground += CAM_FLOOR_CLEARANCE * sqrt(1.0 + steep * steep)
@@ -1085,6 +1122,53 @@ func _land(ball: Vector3, desired: Vector3, floor_at: Callable) -> PackedFloat64
 			ground = maxf(ground, slab + CAM_FLOOR_CLEARANCE)
 		land.append(ground - ball.y)
 	return land
+
+
+# The ground from the ball to `at` without its walls. Nobody can look over a wall: a lens before one keeps its
+# distance and stands in the rock, which the game does not draw from behind. Only ground that climbs less counts.
+func _ground_along(ball: Vector3, at: Vector3, floor_at: Callable) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	var way := Vector3(at.x - ball.x, 0.0, at.z - ball.z) / LAND_STEPS
+	var gap := maxf(way.length(), 0.01)
+	var last := float(floor_at.call(ball.x, ball.z))
+	var wall := 0.0
+	var foot := 0.0
+	for i in range(1, LAND_STEPS + 1):
+		var x := ball.x + way.x * i
+		var z := ball.z + way.z * i
+		var ground := float(floor_at.call(x, z))
+		var rise := ground - last
+		if rise <= 0.0:
+			wall = maxf(wall + rise, 0.0)
+			foot = 0.0
+		else:
+			# On and behind a wall nothing counts any more, nor does the bit of its foot before it.
+			var steep := rise / gap
+			var share := smoothstep(0.5, 2.0, wall)
+			if share < 1.0 and steep > 0.15 and steep < WALL_FULL:
+				steep = maxf(steep, _steepness(x, z, floor_at))
+			share = maxf(share, smoothstep(WALL_FROM, WALL_FULL, steep))
+			if i > 1:
+				out[i - 2] -= foot * share
+			wall += (rise + foot) * share
+			foot = rise * (1.0 - share)
+		last = ground
+		out.append(ground - wall)
+		_walled = _walled or wall > 0.01
+	return out
+
+
+func _steepness(x: float, z: float, floor_at: Callable) -> float:
+	return Vector2(float(floor_at.call(x + WALL_FEEL_M, z)) - float(floor_at.call(x - WALL_FEEL_M, z)),
+		float(floor_at.call(x, z + WALL_FEEL_M)) - float(floor_at.call(x, z - WALL_FEEL_M))).length() / (2.0 * WALL_FEEL_M)
+
+
+# The ground a lens at `at` has to stay over.
+func _ground_under(at: Vector3, ball: Vector3, floor_at: Callable) -> float:
+	var ground := float(floor_at.call(at.x, at.z))
+	if not _walled or ground + CAM_FLOOR_CLEARANCE <= at.y:
+		return ground
+	return _ground_along(ball, at, floor_at)[LAND_STEPS - 1]
 
 
 # The lens at its usual distance, raised until the ground neither buries it nor stands before the ball.
@@ -1098,7 +1182,7 @@ func _raised(offset: Vector3, land: PackedFloat64Array) -> Vector3:
 # The best place where the ball cannot stay whole. From the ball outward the lens may go as far as the
 # ground leaves the sight free, farther the steeper it looks down. The good ways are mixed by how good
 # they are, so the lens glides from one to the next as the ground rolls by.
-func _give_way(ball: Vector3, offset: Vector3, land: PackedFloat64Array, floor_at: Callable) -> Vector3:
+func _give_way(offset: Vector3, land: PackedFloat64Array) -> Vector3:
 	var raised := _raised(offset, land)
 	var limit := deg_to_rad(maxf(OPEN_FOV, cam.fov)) * 0.5
 	var miss := _low_edge(raised) - limit
@@ -1117,23 +1201,18 @@ func _give_way(ball: Vector3, offset: Vector3, land: PackedFloat64Array, floor_a
 	var places: Array[Vector2] = []
 	var costs := PackedFloat64Array()
 	var least := INF
-	# Close to a wall a high lens loses the ball. There the arm gets shorter, and what counts is how much of the ball stays.
-	var longest := maxf(_sight_reach(LAND_WALL, land, reach) * LAND_WALL_REACH, LAND_NEAR_M)
-	var wall := 1.0 - smoothstep(LAND_NEAR_M, LAND_WALL_FAR_M, longest)
-	var shortest := lerpf(LAND_NEAR_M, LAND_CLOSE_M, wall)
-	longest = lerpf(maxf(reach, LAND_NEAR_M), minf(longest, maxf(reach, LAND_NEAR_M)), wall)
+	var longest := maxf(reach, LAND_NEAR_M)
 	for k in LAND_WAYS:
 		var rise := lerpf(lowest, LAND_STEEP, float(k) / (LAND_WAYS - 1))
 		var free := _sight_reach(tan(rise), land, reach)
-		var length := maxf(minf(free / cos(rise), longest), lerpf(LAND_NEAR_M, 0.1, wall))
+		var length := clampf(free / cos(rise), LAND_NEAR_M, longest)
 		var lens := out * cos(rise) * length + Vector3.UP * sin(rise) * length
 		var edge := _low_edge(lens)
 		var ball_wide := asin(minf(ROOM_BALL_R / maxf(length, 0.01), 1.0))
 		var over := maxf(0.0, edge - limit)
 		var cost := over * lerpf(LAND_MISS_COST, 0.5, climbs)
-		cost += clampf(over / (2.0 * ball_wide), 0.0, 1.0) * (LAND_LOST_COST * climbs + LAND_WALL_LOST_COST * wall)
+		cost += clampf(over / (2.0 * ball_wide), 0.0, 1.0) * LAND_LOST_COST * climbs
 		cost += maxf(0.0, 1.0 - free / cos(rise) / reach) * LAND_NEAR_COST + maxf(0.0, ball_wide * 2.0 - edge) * LAND_COVER_COST
-		cost += maxf(0.0, 1.0 - length / shortest) * LAND_SHORT_COST * (1.0 + wall)
 		places.append(Vector2(rise, length))
 		costs.append(cost)
 		least = minf(least, cost)
@@ -1144,35 +1223,32 @@ func _give_way(ball: Vector3, offset: Vector3, land: PackedFloat64Array, floor_a
 		mean += places[k] * weight
 		total += weight
 	mean /= total
-	# With a wall close behind, the arm stands up as far as it must to keep its shortest length.
 	var rise := mean.x
-	if _arm_free(rise, land, reach) < shortest * wall:
-		var steep := PI * 0.5
+	# The crosshair stays free: the arm stands up until the ball's top edge is under the middle of the picture.
+	var short := LAND_AIM_FREE - _top_edge(out, rise, mean.y, land, reach)
+	if climbs > 0.0 and short > 0.0:
+		var stands := PI * 0.5
+		var covers := rise
+		var spare := _top_edge(out, stands, mean.y, land, reach) - LAND_AIM_FREE
 		for i in SLIDE_STEPS:
-			var middle := (rise + steep) * 0.5
-			if _arm_free(middle, land, reach) < shortest * wall:
-				rise = middle
+			var middle := (covers + stands) * 0.5
+			var edge := _top_edge(out, middle, mean.y, land, reach) - LAND_AIM_FREE
+			if edge < 0.0:
+				covers = middle
+				short = -edge
 			else:
-				steep = middle
-		rise = steep
-	var length := maxf(minf(mean.y, _arm_free(rise, land, reach)), shortest)
+				stands = middle
+				spare = edge
+		rise = lerpf(rise, lerpf(covers, stands, short / maxf(short + spare, 0.0001)), climbs)
+	var length := maxf(minf(mean.y, _arm_free(rise, land, reach)), LAND_NEAR_M)
 	var best := out * cos(rise) * length + Vector3.UP * sin(rise) * length
-	# With no room behind the ball, the lens steps aside along the wall and the ball stands at the picture's edge.
-	var gone := clampf((_low_edge(best) - limit) / (2.0 * asin(minf(ROOM_BALL_R / length, 1.0))), 0.0, 1.0)
-	var aside := smoothstep(0.5, 0.9, gone) * smoothstep(0.5, 1.0, wall)
-	if aside > 0.0 and floor_at.is_valid():
-		var along := Vector3.UP.cross(out)
-		var right := ball + out * LAND_CLOSE_M + along
-		var left := ball + out * LAND_CLOSE_M - along
-		var leans := float(floor_at.call(right.x, right.z)) - float(floor_at.call(left.x, left.z))
-		if absf(leans) > 1.0:
-			_lens_aside = -signf(leans)
-		var behind := clampf(_sight_reach(LAND_ASIDE_UP, land, reach), 0.0, 1.2)
-		var beside := out * behind + Vector3.UP * LAND_ASIDE_UP
-		beside += along * _lens_aside * sqrt(maxf(LAND_CLOSE_M * LAND_CLOSE_M * 1.05 - beside.length_squared(), 0.0))
-		best = best.lerp(beside, aside)
-		best *= maxf(1.0, LAND_CLOSE_M / maxf(best.length(), 0.01))
-	return raised.lerp(best, maxf(maxf(maxf(smoothstep(0.0, LAND_GIVE, miss), far), wall), smoothstep(0.0, 0.5, lost) * climbs))
+	return raised.lerp(best, maxf(maxf(smoothstep(0.0, LAND_GIVE, miss), far), smoothstep(0.0, 0.5, lost) * climbs))
+
+
+# How far under the middle of the picture the ball's upper edge lies, for an arm that climbs at `rise`.
+func _top_edge(out: Vector3, rise: float, longest: float, land: PackedFloat64Array, reach: float) -> float:
+	var length := maxf(minf(longest, _arm_free(rise, land, reach)), LAND_NEAR_M)
+	return _low_edge(out * cos(rise) * length + Vector3.UP * sin(rise) * length) - 2.0 * asin(minf(ROOM_BALL_R / length, 1.0))
 
 
 # How long an arm that climbs at `rise` can be before it meets the ground.
@@ -1234,9 +1310,9 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 		if _low_edge(raised) <= deg_to_rad(maxf(OPEN_FOV, cam.fov)) * 0.5 and raised.length() <= LAND_FAR * desired.distance_to(ball):
 			lifted = raised.y > desired.y - ball.y + 0.001
 			desired = ball + raised
-			buried = false
+			buried = _over(desired, floor_at) < 0.0
 		else:
-			gives = ball + _give_way(ball, desired - ball, land, floor_at)
+			gives = ball + _give_way(desired - ball, land)
 			buried = buried or not floor_at.is_valid()
 	cam.global_position = desired
 	var space := get_world_3d().direct_space_state
@@ -1250,7 +1326,7 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 			return LensWay.SIDE
 	if buried:
 		cam.global_position = gives if gives.is_finite() else desired
-		return LensWay.LAND
+		return LensWay.LAND if lifted or gives.is_finite() else LensWay.FREE
 	if clear:
 		return LensWay.LAND if lifted else LensWay.FREE
 	# A sphere cast ignores initial overlaps. Check the destination itself,
@@ -1313,7 +1389,8 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 	var first := near if oblique == 0.0 else edge
 	var second := edge if oblique == 0.0 else near
 	for point: Vector3 in [first, second, opposite, near + across * 2.25, near - across * 2.25,
-			ball + (high + across) * 4.6, ball + (high - across) * 4.6, ball + high * 4.6]:
+			ball + (high + across) * 4.6, ball + (high - across) * 4.6, ball + high * 4.6,
+			ball + (back + across) * 4.5, ball + (back - across) * 4.5]:
 		if point.y - float(floor_at.call(point.x, point.z)) < CAM_FLOOR_CLEARANCE:
 			continue
 		_query.transform.origin = point

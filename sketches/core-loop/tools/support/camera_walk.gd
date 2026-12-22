@@ -16,6 +16,12 @@ const SPOTS := 40
 const COVER_EVERY := 6
 const ROCK_M := 30.0
 const GRID := 129
+# From 50 degrees on a slope is a wall.
+const WALL_STEEP := 1.19
+const WALL_FEEL := 0.3
+const WALL_FOOT := 1.5
+# How long the lens may take from the rock of a wall to its usual height.
+const OUT_S := 0.25
 const QUICK := 18.0
 
 
@@ -40,6 +46,9 @@ var whole_ball := false
 var told_up := 0.0
 # A planted fault: every picture forgets where the lens was, so nothing eases a step.
 var no_ease := false
+var _coming_out := 0.0
+# A planted fault: the lens stands this much lower than the camera placed it.
+var sinks := 0.0
 var _ball := Ball.new()
 var _ray := PhysicsRayQueryParameters3D.new()
 var _sweep := PhysicsShapeQueryParameters3D.new()
@@ -197,7 +206,8 @@ func rise(at: Vector3, wall: Vector3, bearing: float, hz: int, speed: float, bot
 		var eye := rig.cam.global_position
 		shown = eye - _ball.at
 		var local := rig.cam.global_basis.inverse() * -shown
-		var over := eye.y - float(floor_at.call(eye.x, eye.z))
+		_coming_out -= step
+		var over := _over(eye)
 		if now >= WARM_S and before.is_finite():
 			out.frames += 1
 			if over < out.low:
@@ -213,7 +223,7 @@ func rise(at: Vector3, wall: Vector3, bearing: float, hz: int, speed: float, bot
 			var five := roundi(degrees / 5.0) * 5
 			if turned <= top and absf(degrees - five) < pace * step and not told.has(five):
 				told[five] = true
-				out.steps.append([five, over, rig.cam.fov, _share(eye, tan(deg_to_rad(rig.cam.fov) * 0.5)), shown.length()])
+				out.steps.append([five, shown.y, rig.cam.fov, _share(eye, tan(deg_to_rad(rig.cam.fov) * 0.5)), shown.length()])
 		before = local
 		last = Vector3(shown.y, rig.cam.fov, 0.0)
 	return out
@@ -221,9 +231,11 @@ func rise(at: Vector3, wall: Vector3, bearing: float, hz: int, speed: float, bot
 
 # The ball goes straight from one place to another with the view held. Answers the lens' lowest place over the ground
 # and highest over the ball, the fastest move of the picture and how many are over QUICK, the least share of the ball in sight
-# and the last one, and how long after its start less than half of it was in sight.
-func roll(from: Vector3, to: Vector3, speed: float, look: Vector3, pitch: float, hz: int) -> Dictionary:
-	var out := {"low": INF, "high": -INF, "pace": 0.0, "least": 1.0, "end": 0.0, "over": 0.0, "far": 0.0, "fast": "", "quick": 0, "lost_s": 0.0}
+# and the last one, how long after its start less than half of it was in sight, how far the ball reaches over the
+# crosshair at the end, how often the lens changes sides and how far it goes back the way it came. The view may swing.
+func roll(from: Vector3, to: Vector3, speed: float, look: Vector3, pitch: float, hz: int, swing := 0.0) -> Dictionary:
+	var side := 0.0
+	var out := {"flips": 0, "low": INF, "high": -INF, "pace": 0.0, "least": 1.0, "end": 0.0, "over": 0.0, "far": 0.0, "fast": "", "quick": 0, "lost_s": 0.0, "hop": 0.0, "covers": 0.0}
 	var way := (to - from).normalized()
 	var step := 1.0 / hz
 	_ball.at = from
@@ -233,9 +245,12 @@ func roll(from: Vector3, to: Vector3, speed: float, look: Vector3, pitch: float,
 	var physics := 1.0
 	var shown := Vector3.INF
 	var before := Vector3.INF
+	var went := Vector3.ZERO
 	for tick in int((WARM_S * 2.0 + (from.distance_to(to) / speed + 0.5 if speed > 0.0 else 1.0)) * hz):
 		var gone := maxf(tick * step - WARM_S * 2.0, 0.0) * speed
 		_ball.at = from + way * minf(gone, from.distance_to(to))
+		if swing > 0.0:
+			rig.yaw = atan2(-look.x, -look.z) + swing * sin(TAU * tick * step * 0.8)
 		if gone >= from.distance_to(to):
 			_ball.state.velocity = Vector3.ZERO
 		physics += step * PHYSICS_HZ
@@ -246,11 +261,13 @@ func roll(from: Vector3, to: Vector3, speed: float, look: Vector3, pitch: float,
 			rig.forget_lens()
 		rig._process(step)
 		rig.frame_pod(_told, _on_cut, shown)
+		rig.cam.global_position.y -= sinks
 		var eye := rig.cam.global_position
 		shown = eye - _ball.at
 		var local := rig.cam.global_basis.inverse() * -shown
 		if tick * step >= WARM_S and before.is_finite():
-			out.low = minf(out.low, eye.y - float(floor_at.call(eye.x, eye.z)))
+			_coming_out -= step
+			out.low = minf(out.low, _over(eye))
 			out.high = maxf(out.high, shown.y)
 			out.end = _share(eye, tan(deg_to_rad(rig.cam.fov) * 0.5))
 			out.least = minf(out.least, out.end)
@@ -258,13 +275,50 @@ func roll(from: Vector3, to: Vector3, speed: float, look: Vector3, pitch: float,
 			out.far = shown.length()
 			if gone > 0.0 and out.end < 0.5:
 				out.lost_s = gone / speed
+			# How far the ball reaches over the middle of the picture, in degrees: there the player cannot see what they aim at.
+			out.covers = rad_to_deg(asin(minf(Tuning.RADIUS / shown.length(), 1.0)) - (-rig.cam.global_basis.z).angle_to(-shown))
+			# A hop: from one picture to the next the lens goes back the way it came.
+			var step_now := local - before
+			if went.dot(step_now) < 0.0:
+				out.hop = maxf(out.hop, minf(went.length(), step_now.length()))
+			went = step_now
 			if local.distance_to(before) * hz > QUICK:
 				out.quick += 1
+			if absf(local.x) > 0.3 and signf(local.x) != side:
+				out.flips += int(side != 0.0)
+				side = signf(local.x)
 			if local.distance_to(before) * hz > out.pace:
 				out.pace = local.distance_to(before) * hz
 				out.fast = "ball %s, lens %s to %s" % [_ball.at.snapped(Vector3.ONE * 0.1), before.snapped(Vector3.ONE * 0.1), local.snapped(Vector3.ONE * 0.1)]
 		before = local
 	return out
+
+
+# How high the lens stands over the ground. In the rock behind a wall, which the game does not draw from there, it
+# may stand anywhere, and it comes out of there as it goes: then the answer is INF.
+func _over(eye: Vector3) -> float:
+	var over := eye.y - float(floor_at.call(eye.x, eye.z))
+	if over >= Chase.CAM_FLOOR_CLEARANCE - 0.05:
+		return over
+	if _wall_between(eye):
+		_coming_out = OUT_S
+	return INF if _coming_out > 0.0 else over
+
+
+# Whether the ground between the ball and WALL_FOOT behind the lens climbs as steeply as a wall anywhere, felt every
+# quarter of a metre. A wall's foot is part of it.
+func _wall_between(eye: Vector3) -> bool:
+	var way := Vector2(eye.x - _ball.at.x, eye.z - _ball.at.z)
+	way += way.normalized() * WALL_FOOT
+	var steps := ceili(way.length() / 0.25)
+	for i in steps + 1:
+		var x := _ball.at.x + way.x * i / maxf(steps, 1.0)
+		var z := _ball.at.z + way.y * i / maxf(steps, 1.0)
+		var slope := Vector2(float(floor_at.call(x + WALL_FEEL, z)) - float(floor_at.call(x - WALL_FEEL, z)),
+			float(floor_at.call(x, z + WALL_FEEL)) - float(floor_at.call(x, z - WALL_FEEL))) / (2.0 * WALL_FEEL)
+		if slope.length() >= WALL_STEEP:
+			return true
+	return false
 
 
 func _told(x: float, z: float) -> float:
