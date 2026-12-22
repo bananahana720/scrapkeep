@@ -8,6 +8,7 @@ const TIMBER_TIME := 1.2
 # The winch yields to the rider. Use the combat door for the hit, but
 # don't leave a solid kinematic body across the takeoff or the runout.
 class GatePosture extends "res://src/combat/boss_posture.gd":
+	var mounted_warden: WeakRef
 	var contact := false
 
 	func judge(hit: Dictionary) -> Dictionary:
