@@ -1034,10 +1034,10 @@ const VALLEY := {
 				[Vector3(0, 214, 469), 148, 68], [Vector3(0, 64, 675), -74, 18],
 			],
 			"spurs": [
-				[Vector3(-161, 184, -274), 0.49, 0.72, 17], [Vector3(189, 169, -126), 0.39, 0.61, 65],
-				[Vector3(-282, 141, 126), 0.44, 0.49, -65], [Vector3(164, 128, 88), 0.38, 0.57, 145],
-				[Vector3(-303, 113, 324), 0.54, 0.64, 95], [Vector3(339, 113, 375), 0.64, 0.77, 30],
-				[Vector3(-334, 125, 551), 0.56, 0.83, 20], [Vector3(168, 86, 637), 0.82, 0.68, 97],
+				[Vector3(-175, 42, -280), 0.94, 17, "hr_pillar_b"], [Vector3(198, 36, -135), 0.88, 65, "hr_pillar_c"],
+				[Vector3(-325, 22, 22), 0.92, -65, "hr_group_b"], [Vector3(178, 22, 88), 0.86, 145, "hr_pillar_d"],
+				[Vector3(-375, 18, 324), 0.98, 95, "hr_pillar_a"], [Vector3(465, 18, 375), 1.05, 30, "hr_group_a"],
+				[Vector3(-340, 22, 551), 1.02, 20, "hr_pillar_c"], [Vector3(182, 18, 637), 1.08, 97, "hr_group_b"],
 			],
 			"collectors": [
 				[Vector3(161, 255, -336), 1.17, 1.18, -25], [Vector3(-536, 199, -325), 2.1, 1.83, 55],
@@ -1053,13 +1053,20 @@ const VALLEY := {
 				[Vector3(278, 154, 232), 1.46, Vector4(136, 69, 3.5, 0.11)],
 				[Vector3(0, 119, 712), 1.27, Vector4(131, 49, 2.1, 0.084)],
 			],
-			"mesas": [[Vector3(39, 190, -557), 0.21, 0.38, 36], [Vector3(-54, 186, -485), 0.31, 0.51, 150],
-				[Vector3(-30, 245, -543), 0.23, 0.23, -43]],
-			"needles": [[Vector3(-23, 182, -591), 0.21, 0.52, 35], [Vector3(26, 182, -519), 0.21, 0.44, -11],
-				[Vector3(-28, 184, -441), 0.32, 0.41, 92], [Vector3(32, 233, -468), 0.22, 0.25, 48],
-				[Vector3(48, 181, -327), 0.48, 0.66, 177], [Vector3(-48, 179, -320), 0.46, 0.57, -6],
-				[Vector3(18, 194, -585), 0.11, 0.17, -35], [Vector3(-17, 189, -532), 0.10, 0.21, 52],
-				[Vector3(21, 186, -475), 0.13, 0.18, 161]],
+			# Standing Zhangjiajie towers rooted below cloud sea (uniform scales 0.8..1.25).
+			"mesas": [
+				[Vector3(296, 54, -595), 0.92, 32, "hr_block_a"],
+				[Vector3(-136, 64, -492), 1.04, 148, "hr_block_b"],
+				[Vector3(-118, 56, -345), 0.86, -38, "hr_block_c"],
+			],
+			"needles": [
+				[Vector3(-124, 72, -594), 0.88, 28, "hr_pillar_a"],
+				[Vector3(82, 70, -522), 0.84, -14, "hr_pillar_b"],
+				[Vector3(-92, 66, -438), 0.94, 88, "hr_group_a"],
+				[Vector3(216, 54, -492), 0.90, 44, "hr_pillar_c"],
+				[Vector3(312, 42, -412), 0.98, 174, "hr_group_b"],
+				[Vector3(-96, 54, -314), 0.92, -8, "hr_pillar_d"],
+			],
 			# Low pools of mist, then broken shelves and thin collars around individual spires.
 			# Each row gives the centre, width, height and peak opacity.
 			"banks": [
@@ -1108,16 +1115,23 @@ const VALLEY := {
 	"spire": {
 		"skyline": {
 			"sunlight": Color("ffdfc5"), "shadow": Color("646f9e"), "mist_level": 47.0,
-			"mesas": [[Vector3(83, 162, -462), 0.43, 0.76, -45], [Vector3(-64, 120, -388), 0.48, 0.6, 141]],
-			"needles": [[Vector3(-29, 169, -538), 0.28, 0.49, 43], [Vector3(34, 166, -505), 0.21, 0.34, -20],
-				[Vector3(-37, 138, -481), 0.31, 0.56, 88], [Vector3(28, 113, -420), 0.3, 0.45, 56]],
+			"mesas": [
+				[Vector3(305, 12, -488), 0.96, -45, "hr_block_b"],
+				[Vector3(-124, 12, -388), 1.02, 141, "hr_block_c"],
+			],
+			"needles": [
+				[Vector3(-82, 28, -538), 0.88, 43, "hr_pillar_b"],
+				[Vector3(86, 26, -538), 0.84, -20, "hr_pillar_d"],
+				[Vector3(-94, 18, -478), 0.92, 88, "hr_group_b"],
+				[Vector3(248, 12, -426), 0.90, 56, "hr_pillar_c"],
+			],
 			"spurs": [
-				[Vector3(-163, 118, -448), 0.74, 0.89, 86], [Vector3(185, 105, -383), 0.57, 0.82, 112],
-				[Vector3(59, 89, -283), 0.56, 0.72, -43], [Vector3(164, 75, -183), 0.49, 0.79, 80],
-				[Vector3(-178, 90, -111), 0.46, 1.04, 62], [Vector3(86, 62, -58), 0.34, 0.48, 9],
-				[Vector3(-275, 85, 166), 0.58, 0.95, 43], [Vector3(285, 154, 93), 0.69, 0.84, 33],
-				[Vector3(-349, 88, 404), 0.68, 0.94, -136], [Vector3(196, 65, 386), 0.45, 0.61, -60],
-				[Vector3(-171, 83, 576), 0.73, 0.54, 124], [Vector3(318, 64, 545), 0.82, 0.86, 82],
+				[Vector3(-175, 16, -448), 0.96, 86, "hr_group_a"], [Vector3(195, 12, -383), 0.88, 112, "hr_pillar_b"],
+				[Vector3(68, 8, -283), 0.84, -43, "hr_pillar_c"], [Vector3(275, 4, -185), 0.88, 80, "hr_pillar_d"],
+				[Vector3(-265, 10, -108), 0.92, 62, "hr_group_b"], [Vector3(132, 4, -58), 0.82, 9, "hr_pillar_a"],
+				[Vector3(-282, 8, 166), 0.98, 43, "hr_group_a"], [Vector3(410, 10, 93), 1.02, 33, "hr_pillar_c"],
+				[Vector3(-495, 6, 420), 1.04, -136, "hr_group_b"], [Vector3(208, 4, 386), 0.88, -60, "hr_pillar_d"],
+				[Vector3(-182, 6, 576), 0.94, 124, "hr_pillar_b"], [Vector3(326, 4, 545), 1.06, 82, "hr_group_a"],
 			],
 			"shelves": [
 				[Vector3(8, 211, -693), -133, 82], [Vector3(6, 192, -563), 128, 81],
@@ -1253,8 +1267,11 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 					if deferred_rig != null:
 						deferred_rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
 				rows.built.connect(attach_keel, CONNECT_ONE_SHOT)
-	_seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground)
-	_seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground)
+	var dikes := _seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground)
+	var hoodoos := _seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground)
+	for view in [dikes, hoodoos]:
+		if view != null:
+			preload("res://src/presentation/world_surface.gd").dress(view)
 	_launch_beacons(root, map, ground)
 	_tramways(root, state, map, ground, dress)
 	_rods(root, state, map, ground, dress)

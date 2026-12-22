@@ -1,0 +1,394 @@
+{
+ "assets": [
+  {
+   "id": "hr_block_a",
+   "path": "res://assets/models/highdraft/hr_block_a.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_block_a_far",
+   "path": "res://assets/models/highdraft/hr_block_a_far.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_block_a_mid",
+   "path": "res://assets/models/highdraft/hr_block_a_mid.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_block_b",
+   "path": "res://assets/models/highdraft/hr_block_b.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_block_b_far",
+   "path": "res://assets/models/highdraft/hr_block_b_far.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_block_b_mid",
+   "path": "res://assets/models/highdraft/hr_block_b_mid.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_block_c",
+   "path": "res://assets/models/highdraft/hr_block_c.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_block_c_far",
+   "path": "res://assets/models/highdraft/hr_block_c_far.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_block_c_mid",
+   "path": "res://assets/models/highdraft/hr_block_c_mid.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_group_a",
+   "path": "res://assets/models/highdraft/hr_group_a.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_group_a_far",
+   "path": "res://assets/models/highdraft/hr_group_a_far.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_group_a_mid",
+   "path": "res://assets/models/highdraft/hr_group_a_mid.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_group_b",
+   "path": "res://assets/models/highdraft/hr_group_b.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_group_b_far",
+   "path": "res://assets/models/highdraft/hr_group_b_far.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_group_b_mid",
+   "path": "res://assets/models/highdraft/hr_group_b_mid.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_ledge_bush",
+   "path": "res://assets/models/highdraft/hr_ledge_bush.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "Poly Haven CC0 scans (pine_tree_01, island_tree_01..03, grass_medium_01/02, shrub_02..04)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 ledge vegetation instance."
+   }
+  },
+  {
+   "id": "hr_ledge_grass",
+   "path": "res://assets/models/highdraft/hr_ledge_grass.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "Poly Haven CC0 scans (pine_tree_01, island_tree_01..03, grass_medium_01/02, shrub_02..04)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 ledge vegetation instance."
+   }
+  },
+  {
+   "id": "hr_pillar_a",
+   "path": "res://assets/models/highdraft/hr_pillar_a.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_pillar_a_far",
+   "path": "res://assets/models/highdraft/hr_pillar_a_far.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_pillar_a_mid",
+   "path": "res://assets/models/highdraft/hr_pillar_a_mid.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_pillar_b",
+   "path": "res://assets/models/highdraft/hr_pillar_b.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_pillar_b_far",
+   "path": "res://assets/models/highdraft/hr_pillar_b_far.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_pillar_b_mid",
+   "path": "res://assets/models/highdraft/hr_pillar_b_mid.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_pillar_c",
+   "path": "res://assets/models/highdraft/hr_pillar_c.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_pillar_c_far",
+   "path": "res://assets/models/highdraft/hr_pillar_c_far.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_pillar_c_mid",
+   "path": "res://assets/models/highdraft/hr_pillar_c_mid.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_pillar_d",
+   "path": "res://assets/models/highdraft/hr_pillar_d.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_pillar_d_far",
+   "path": "res://assets/models/highdraft/hr_pillar_d_far.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_pillar_d_mid",
+   "path": "res://assets/models/highdraft/hr_pillar_d_mid.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "authored procedural (CC0 project source; rock beds match src/core/rock_beds.gd)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 jointed sandstone formation, textureless world_rock, COLOR_0 only."
+   }
+  },
+  {
+   "id": "hr_pine_bent",
+   "path": "res://assets/models/highdraft/hr_pine_bent.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (_place_rocks / WorldSurface.dress)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_hanging_rocks.py",
+    "source": "Poly Haven CC0 scans (pine_tree_01, island_tree_01..03, grass_medium_01/02, shrub_02..04)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 ledge vegetation instance."
+   }
+  }
+ ]
+}

@@ -1,39 +1,41 @@
 extends RefCounted
 
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const SANDSTONE := preload("res://assets/materials/highdraft/wind_mesa.gdshader")
 const CUMULUS := preload("res://assets/materials/highdraft/wind_bank.gdshader")
 const WINDWORK := preload("res://assets/materials/highdraft/wind_fleet.gdshader")
 const STRATA := "res://assets/textures/sandstone-strata.webp"
 const CLOUDS := "res://assets/textures/highdraft_clouds.png"
+const ROCK_DIR := "res://assets/models/highdraft/"
 
-# The first tier brackets the two downhill lines. The next one opens onto the
-# central landmark. Only the far rim rises out of the cloud sea beyond the park.
-# Centre at the keel, width scale, height scale, yaw in degrees.
+# Standing jointed sandstone formations rising out of the cloud sea.
+# Every row is: [foot_point, uniform_scale (0.8..1.25), yaw_deg, variant].
+# Feet sit below cloud level so no stone ever floats.
 const MESAS := [
-	[Vector3(279, 277, -282), 1.18, 0.71, 27],
-	[Vector3(-334, 245, -165), 1.22, 1.0, -115],
-	[Vector3(325, 220, -20), 0.87, 0.69, 192],
-	[Vector3(-435, 247, 630), 1.04, 1.34, 61],
-	[Vector3(878, 85, 392), 2.18, 1.68, 96],
-	[Vector3(-913, 47, 638), 2.25, 2.1, -25],
-	[Vector3(-484, 96, 1110), 2.28, 2.02, 245],
-	[Vector3(384, 68, 1200), 2.47, 2.12, 3],
-	[Vector3(525, 56, -1070), 2.6, 2.2, 164],
-	[Vector3(-280, 172, -1230), 2.36, 2.0, 92],
+	[Vector3(395, 58, -325), 1.08, 27, "hr_block_a"],
+	[Vector3(-345, 58, -195), 1.15, -115, "hr_block_b"],
+	[Vector3(345, 42, -30), 0.96, 192, "hr_block_c"],
+	[Vector3(-445, 38, 620), 1.12, 61, "hr_block_a"],
+	[Vector3(878, 28, 392), 1.24, 96, "hr_block_b"],
+	[Vector3(-913, 24, 638), 1.22, -25, "hr_block_c"],
+	[Vector3(-484, 30, 1110), 1.25, 245, "hr_block_a"],
+	[Vector3(384, 24, 1200), 1.24, 3, "hr_block_b"],
+	[Vector3(525, 22, -1070), 1.25, 164, "hr_block_c"],
+	[Vector3(-280, 32, -1230), 1.22, 92, "hr_block_a"],
 ]
 const NEEDLES := [
-	[Vector3(-242, 282, -459), 1.06, 0.86, 30],
-	[Vector3(153, 238, -213), 0.64, 0.8, -66],
-	[Vector3(-189, 240, 57), 1.01, 0.55, -10],
-	[Vector3(532, 260, 80), 1.55, 1.24, 110],
-	[Vector3(-772, 150, -160), 2.07, 1.66, 180],
-	[Vector3(926, 116, -388), 2.1, 2.4, 36],
-	[Vector3(540, 115, 893), 1.74, 2.11, -140],
-	[Vector3(-272, 98, 983), 2.07, 1.72, 86],
-	[Vector3(960, 117, 956), 3.2, 2.92, 48],
-	[Vector3(-1149, 95, 228), 2.6, 2.1, 92],
-	[Vector3(-820, 85, -624), 2.9, 2.24, 230],
-	[Vector3(152, 141, -1044), 1.3, 1.74, 87],
+	[Vector3(-248, 68, -468), 1.06, 30, "hr_group_a"],
+	[Vector3(268, 48, -262), 0.88, -66, "hr_pillar_b"],
+	[Vector3(-212, 48, 64), 0.96, -10, "hr_pillar_c"],
+	[Vector3(625, 34, 80), 1.18, 110, "hr_group_b"],
+	[Vector3(-772, 24, -160), 1.22, 180, "hr_group_a"],
+	[Vector3(926, 26, -388), 1.24, 36, "hr_group_b"],
+	[Vector3(540, 22, 893), 1.20, -140, "hr_pillar_d"],
+	[Vector3(-272, 20, 983), 1.18, 86, "hr_group_a"],
+	[Vector3(960, 22, 956), 1.25, 48, "hr_group_b"],
+	[Vector3(-1149, 20, 228), 1.22, 92, "hr_pillar_b"],
+	[Vector3(-820, 20, -624), 1.24, 230, "hr_group_a"],
+	[Vector3(152, 22, -1044), 1.16, 87, "hr_pillar_c"],
 ]
 const BANKS := [
 	[Vector3(307, 214, -257), 428, 103, 0.90],
@@ -60,7 +62,21 @@ const BANKS := [
 
 
 static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: Node, gusts := PackedVector3Array()) -> ShaderMaterial:
-	if formations != null:
+	var has_rocks := ResourceLoader.exists(ROCK_DIR + "hr_pillar_a.glb")
+	if has_rocks:
+		var meshes := {}
+		var flora_sites := {"pines": [], "bushes": [], "grass": []}
+		var ledge_cache := {}
+		for spec in [["HangingMesas", MESAS, "mesas"], ["WindNeedles", NEEDLES, "needles"]]:
+			var group := Node3D.new()
+			group.name = spec[0]
+			parent.add_child(group)
+			var fringe: Array = spec[1] + light.get("spurs", []) if spec[0] == "WindNeedles" else spec[1]
+			_place_rocks(group, meshes, fringe, true, flora_sites, ledge_cache)
+			_place_rocks(group, meshes, light.get(spec[2], []), false, flora_sites, ledge_cache)
+			WorldSurface.dress(group)
+		_place_flora(parent, meshes, flora_sites)
+	elif formations != null:
 		var rock := ShaderMaterial.new()
 		rock.shader = SANDSTONE
 		rock.set_shader_parameter("strata", load(STRATA))
@@ -117,6 +133,138 @@ static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMate
 		batch.set_instance_custom_data(i, Color(orbit.x, orbit.y, orbit.z, orbit.w))
 	_draw(parent, "SalvageFlight", batch, canvas).extra_cull_margin = sweep + 30.0
 	return canvas
+
+
+static func _load_rock_mesh(cache: Dictionary, variant: String, suffix: String) -> Mesh:
+	var key := variant + suffix
+	if cache.has(key):
+		return cache[key]
+	var path := ROCK_DIR + key + ".glb"
+	if not ResourceLoader.exists(path):
+		cache[key] = null
+		return null
+	var scene := (load(path) as PackedScene).instantiate()
+	var mi := scene.find_child("*", true, false) as MeshInstance3D
+	var mesh: Mesh = mi.mesh if mi != null else null
+	scene.free()
+	cache[key] = mesh
+	return mesh
+
+
+static func _ledge_points(cache: Dictionary, variant: String, mesh: Mesh) -> Array[Vector3]:
+	if cache.has(variant):
+		return cache[variant]
+	var pts: Array[Vector3] = []
+	if mesh == null or mesh.get_surface_count() == 0:
+		cache[variant] = pts
+		return pts
+	var arrays := mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var bounds := mesh.get_aabb()
+	var y_min := bounds.position.y + bounds.size.y * 0.42
+	for i in range(0, verts.size(), 1):
+		var v := verts[i]
+		if v.y < y_min or norms[i].y < 0.72:
+			continue
+		var too_close := false
+		for kept in pts:
+			if kept.distance_squared_to(v) < 64.0:
+				too_close = true
+				break
+		if not too_close:
+			pts.append(v)
+			if pts.size() >= 22:
+				break
+	cache[variant] = pts
+	return pts
+
+
+static func _place_rocks(parent: Node3D, cache: Dictionary, rows: Array, distant: bool, flora_sites := {}, ledge_cache := {}) -> void:
+	var batches := {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41923 + (17 if distant else 3)
+	for row in rows:
+		var foot: Vector3 = row[0]
+		var variant: String = row[3] if row[3] is String else "hr_pillar_a"
+		var scale_u: float = clampf(float(row[1]), 0.8, 1.25)
+		var yaw_rad := deg_to_rad(float(row[2] if row[3] is String else row[3]))
+		var pose := Transform3D(Basis(Vector3.UP, yaw_rad).scaled(Vector3.ONE * scale_u), foot)
+		if distant:
+			var bkey := variant
+			if not batches.has(bkey):
+				batches[bkey] = {"variant": variant, "poses": []}
+			batches[bkey].poses.append(pose)
+			continue
+		var mesh := _load_rock_mesh(cache, variant, "")
+		if mesh == null:
+			continue
+		var rock := MeshInstance3D.new()
+		rock.name = variant
+		rock.mesh = mesh
+		rock.transform = pose
+		rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Vector2(foot.x, foot.z).length() <= 680.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(rock)
+		if not flora_sites.is_empty():
+			var spots: Array[Vector3] = _ledge_points(ledge_cache, variant, mesh)
+			var top_y := mesh.get_aabb().end.y
+			for sp in spots:
+				var wp: Vector3 = pose * sp - Vector3(0, 0.35, 0)
+				var is_crown := sp.y >= top_y - 16.0
+				var yaw_f := rng.randf() * TAU
+				if is_crown and rng.randf() < 0.72:
+					var ps := rng.randf_range(0.58, 0.96)
+					flora_sites.pines.append(Transform3D(Basis(Vector3.UP, yaw_f).scaled(Vector3.ONE * ps), wp))
+				elif rng.randf() < 0.65:
+					var bs := rng.randf_range(1.1, 2.2)
+					flora_sites.bushes.append(Transform3D(Basis(Vector3.UP, yaw_f).scaled(Vector3.ONE * bs), wp))
+				else:
+					var gs := rng.randf_range(1.6, 2.8)
+					flora_sites.grass.append(Transform3D(Basis(Vector3.UP, yaw_f).scaled(Vector3.ONE * gs), wp))
+	for bkey in batches:
+		var entry: Dictionary = batches[bkey]
+		var far_mesh := _load_rock_mesh(cache, entry.variant, "_far")
+		if far_mesh == null:
+			continue
+		var placements: Array = entry.poses
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = far_mesh
+		batch.instance_count = placements.size()
+		for i in placements.size():
+			batch.set_instance_transform(i, placements[i])
+		var view := _draw(parent, "Horizon_%s" % entry.variant, batch, null)
+		view.set_meta("placements", placements)
+
+
+static func _place_flora(parent: Node3D, cache: Dictionary, flora_sites: Dictionary) -> void:
+	var flora_root := Node3D.new()
+	flora_root.name = "LedgeFlora"
+	parent.add_child(flora_root)
+	var specs := [
+		["pines", "hr_pine_bent", "LedgePines"],
+		["bushes", "hr_ledge_bush", "LedgeBushes"],
+		["grass", "hr_ledge_grass", "LedgeGrass"],
+	]
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.94
+	mat.metallic_specular = 0.08
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for spec in specs:
+		var poses: Array = flora_sites.get(spec[0], [])
+		if poses.is_empty():
+			continue
+		var mesh := _load_rock_mesh(cache, spec[1], "")
+		if mesh == null:
+			continue
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = mesh
+		batch.instance_count = poses.size()
+		for i in poses.size():
+			batch.set_instance_transform(i, poses[i])
+		_draw(flora_root, spec[2], batch, mat)
 
 
 static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material, rows: Array, distant := false) -> void:
