@@ -32,7 +32,6 @@ const UiProfile := preload("res://src/ui/ui_profile.gd")
 const MetTools := preload("res://src/ui/met_tools.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
-const FieldTools := preload("res://src/core/field_tools.gd")
 const PartName := preload("res://src/ui/part_name.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
 const Radio := preload("res://src/core/radio.gd")
@@ -52,7 +51,6 @@ const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const Companion := preload("res://src/core/companion.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
 const RunState := preload("res://src/core/run_state.gd")
-const Interactables := preload("res://src/world/interactables.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 
@@ -277,9 +275,6 @@ var boss_spot: Control
 var _engaged := false
 var _struggle := Objectives.Struggle.new()
 var _done := Objectives.Done.new()
-var _detour_site = null
-var _detour_ticked = null
-var _detour_done := Objectives.Done.new()
 var _site = null
 const ARMOR_PEAK_FLOOR := 100.0
 class ConsumableSlot:
@@ -673,12 +668,10 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.world.rogue_changed.connect(_on_rogue_changed)
 	game.events.beacon_unsealed.connect(func(_stage: int): _begin_engagement(false))
 	game.events.activity_done.connect(func(id: String, _at: Vector3): _done.note(Objectives.done_words(id, game.world.activities.called(id))))
-	game.events.activity_done.connect(func(id: String, _at: Vector3): _note_detour(id, true))
 	game.events.trade_taken.connect(func(kind: String, _at: Vector3): _done.note(Objectives.done_words(kind)))
 	game.events.event_ended.connect(func(id: String, outcome: String):
 		if outcome == "lost":
-			_done.note(Objectives.lost_words(id), false)
-			_note_detour(id, false))
+			_done.note(Objectives.lost_words(id), false))
 	game.events.beacon_unsealed.connect(func(_stage: int): _done.note(Objectives.done_words("warden")))
 	game.events.world_fact.connect(func(kind: String, _at: Vector3):
 		if DONE_FACTS.has(kind):
@@ -1308,10 +1301,8 @@ func _end_event_line(event_id: String) -> void:
 			entry["event"] = ""
 
 
-func _on_event_ended(event_id: String, outcome: String) -> void:
+func _on_event_ended(event_id: String, _outcome: String) -> void:
 	_end_event_line(event_id)
-	if outcome == "lost":
-		_note_detour(event_id, false)
 
 
 func toast_kind(kind: String, fields := {}, hold := -1.0, tint := Color(0, 0, 0, 0)) -> void:
@@ -1553,9 +1544,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_sync_called_shot_cue(false)
 	_begin_engagement(false)
 	_done.clear()
-	_detour_done.clear()
-	_detour_site = null
-	_detour_ticked = null
 	_site = null
 	if retry:
 		return
@@ -1971,99 +1959,6 @@ func objective_reading() -> Dictionary:
 		"step": Objectives.live_step(id, String(asked[0]["what"]) if not asked.is_empty() else "")}
 
 
-func detour_reading(goal: Dictionary) -> Dictionary:
-	if game.world == null:
-		return {}
-	var goal_id := String(goal.get("id", ""))
-	var held_run: bool = is_instance_valid(_detour_site) and _detour_site == _site
-	if (held_run or _detour_done.showing()) and goal_id in ["find_warden", "find_activity"]:
-		return _held_detour(held_run)
-	if not Objectives.detour_shown(goal_id):
-		return {}
-	var ball: Vector3 = game.player.shown_position()
-	var warden = game.flow.warden if is_instance_valid(game.flow.warden) else null
-	var rescue = game.world.get("rescue")
-	if rescue != null:
-		for waiting in rescue.waiting():
-			var at: Vector3 = waiting["at"]
-			var range_m := EdgeMarkers.FAR + (EdgeMarkers.NEAR if edge_markers.detour_at == at else 0.0)
-			if warden != null and ball.distance_to(at) > range_m and not _ahead_of(ball, at, warden.global_position):
-				continue
-			var cage = rescue.cage(String(waiting["quest"]))
-			return {"what": "cage", "at": at, "icon": Interactables.row("ally")["icon"], "color": Interactables.color("ally"),
-				"words": Objectives.cage_words(cage.terms() if cage != null else ""),
-				"distance": int(ball.distance_to(at))}
-	var best = null
-	var best_m := INF
-	for site in edge_markers.unfinished_sites():
-		if site.started or site.failed:
-			continue
-		if warden != null and not _ahead_of(ball, site.global_position, warden.global_position):
-			continue
-		var m := ball.distance_to(site.global_position)
-		if m < best_m:
-			best = site
-			best_m = m
-	if is_instance_valid(_detour_site) and _detour_site.started and not _detour_site.done and not _detour_site.failed \
-			and _detour_site.rule.finishes != "trade":
-		var to_kept: Vector3 = _detour_site.global_position - ball
-		if _detour_site.surge_live or Vector2(to_kept.x, to_kept.z).length() <= game.world.activities.LET_GO_M:
-			return _site_row(_detour_site, int(to_kept.length()))
-	var interact = game.world.get("interact")
-	if interact != null:
-		for device in interact.devices:
-			if not is_instance_valid(device) or not device.has_method("displayed_tool"):
-				continue
-			var id: String = device.displayed_tool()
-			if id.is_empty():
-				continue
-			var at: Vector3 = device.global_position
-			var kept: bool = edge_markers.detour_at == at
-			var metres := ball.distance_to(at)
-			if warden != null and not _ahead_of(ball, at, warden.global_position) and metres > EdgeMarkers.NEAR + (5.0 if kept else 0.0):
-				continue
-			if metres < best_m + (5.0 if kept else 0.0):
-				_detour_site = null
-				var tool: Dictionary = FieldTools.ROWS[id]
-				return {"what": id, "at": at, "icon": tool.icon, "color": EventKinds.color("field_tool"),
-					"words": tool.name, "distance": int(metres)}
-	_detour_site = best
-	if best == null:
-		return {}
-	return _site_row(best, int(best_m))
-
-
-static func _ahead_of(ball: Vector3, point: Vector3, goal: Vector3) -> bool:
-	var to_point := Vector2(point.x - ball.x, point.z - ball.z)
-	var to_goal := Vector2(goal.x - ball.x, goal.z - ball.z)
-	return to_point.dot(to_goal) > 0.0
-
-
-func _site_row(site, metres: int, words := "") -> Dictionary:
-	var kind := String(site.id)
-	return {"what": kind, "at": site.global_position, "icon": Objectives.glyph("find_activity"),
-		"color": EdgeMarkers.marker_color({"activity": String(site.rule.get("cue", {}).get("view", kind))}),
-		"words": words if words != "" else Objectives.activity_words(kind, game.world.activities.called(kind)), "distance": metres}
-
-
-func _held_detour(running: bool) -> Dictionary:
-	if running or (_done.showing() and _done.words == _detour_done.words):
-		return {}
-	var row := _site_row(_detour_site, -1, _detour_done.words) if is_instance_valid(_detour_site) else {"what": "", "icon": "", "words": _detour_done.words, "color": Color.WHITE, "distance": -1}
-	row["color"] = EventKinds.color("activity_done") if _detour_done.won else toast_color(Palette.RUST)
-	row["done"] = "won" if _detour_done.won else "lost"
-	return row
-
-
-func _note_detour(id: String, good: bool) -> void:
-	if not Objectives.detour_site_matches(_detour_site, id, good, _detour_ticked):
-		return
-	if good:
-		_detour_ticked = _detour_site
-	var text := Objectives.done_words(id, game.world.activities.called(id)) if good else Objectives.lost_words(id)
-	_detour_done.note(text, good)
-
-
 func plate_shown(reading := {}) -> Dictionary:
 	if reading.is_empty():
 		reading = objective_reading()
@@ -2355,15 +2250,11 @@ func _process(delta: float) -> void:
 		var goal := objective_reading()
 		var reading := plate_shown(goal)
 		_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
-		var detour := detour_reading(goal)
-		_objective.set_detour(detour.get("icon", ""), detour.get("words", ""), detour.get("color", Color.WHITE), detour.get("distance", -1), detour.get("done", ""))
 		# Kit confirmations hide the objective, so align notices when the goal changes.
 		if edge_markers.objective_id != goal["id"]:
 			_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if goal["id"] in OPEN_ROWS else BoxContainer.ALIGNMENT_CENTER
 		edge_markers.objective_id = goal["id"]
 		edge_markers.objective_icon = goal["icon"]
-		edge_markers.detour_at = _site.global_position if goal["id"] == "find_activity" else detour.get("at", Vector3.INF)
-		edge_markers.tool_icon = detour.icon if FieldTools.ROWS.has(detour.get("what", "")) else ""
 		edge_markers.engaged = _engaged
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
@@ -2577,8 +2468,6 @@ func _physics_process(delta: float) -> void:
 		if slow_phys or _hud_done_words == "":
 			_hud_done_words = String(objective_reading()["words"])
 		_done.step(delta, _hud_done_words)
-	if _detour_done.showing():
-		_detour_done.step(delta, "")
 	if not kit_confirming():
 		part_name.step(delta)
 	if (_hud_phys_tick % 3) == 0:

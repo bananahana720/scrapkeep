@@ -263,9 +263,8 @@ func _initialize() -> void:
 
 	var ov := ObjectiveView.new()
 	ov.set_objective("res_scrap", "CLEAR SITE", Palette.SAND)
-	ov.set_detour("res_scrap", "DETOUR", Palette.AMBER)
-	_t.check("W1-118: ObjectiveView word_colors includes main and blended detour colors",
-		Capture._word_colors(ov).size() == 2)
+	_t.check("W1-118: ObjectiveView word_colors holds its one ink",
+		Capture._word_colors(ov).size() == 1)
 	ov.free()
 
 	var rs := RunStatus.new()

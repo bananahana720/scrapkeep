@@ -57,7 +57,6 @@ func _route(game, hz: int, stage: int, needs: Array, first: int) -> void:
 	t.eq(tag + "the same run chooses the opening event", game.flow.stage_def().get("alternate_opening"), bool(game.run.run_seed & 1))
 	var activities = game.world.activities
 	var marks = game.hud.edge_markers
-	marks.detour_at = Vector3.INF
 	var marker := func() -> Array: return marks.targets().filter(func(m): return m.has("job_step"))
 	var speed := Vector3(28, 0, -21)
 	game.player.set_velocity_now(speed)

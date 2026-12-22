@@ -145,33 +145,6 @@ static func tag(what: String) -> String:
 	return String(TAGS.get(what, ""))
 
 
-const DETOUR_UNDER := ["find_warden"]
-const CAGE_WORDS := "Free the caged pilot"
-
-
-static func detour_shown(id: String) -> bool:
-	return id in DETOUR_UNDER
-
-
-static func detour_site_matches(site, id: String, good: bool, already_ticked = null) -> bool:
-	if site == null or not is_instance_valid(site) or String(site.id) != id:
-		return false
-	if good:
-		if already_ticked != null and site == already_ticked:
-			return false
-		if "done" in site and not bool(site.done):
-			return false
-	elif "done" in site and bool(site.done):
-		return false
-	return true
-
-
-static func cage_words(prompt: String) -> String:
-	if prompt == "" or prompt.split(" ", false).size() > MAX_WORDS:
-		return CAGE_WORDS
-	return prompt.left(1).to_upper() + prompt.substr(1)
-
-
 static func choose(reading: Dictionary) -> String:
 	var r: Dictionary = EMPTY_READING.duplicate()
 	r.merge(reading, true)
