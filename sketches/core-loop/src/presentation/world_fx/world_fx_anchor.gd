@@ -54,11 +54,6 @@ func _ready() -> void:
 			q.visible = false
 			add_child(q)
 			impostors.append(q)
-	for extra in Specs.EXTRAS.get(set_id, []):
-		var q := Kit.quad(extra["shape"], extra["size"], Specs.colour(extra["colour"]), "mix", float(extra["alpha"]), 12.0)
-		q.name = "Extra_%s" % extra["shape"]
-		q.position = extra["at"]
-		add_child(q)
 	sound = WorldSound.voice(set_id, self)
 	live.append(weakref(self))
 	_apply()

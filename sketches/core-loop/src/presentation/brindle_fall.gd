@@ -11,6 +11,7 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const BrindleShower := preload("res://src/presentation/brindle_shower.gd")
 const Rider := preload("res://src/presentation/brindle_rider.gd")
 const FLOODLIGHTS := preload("res://assets/shaders/brindle_floodlights.tres")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 const THROW := 13.2
 const SKID := 4.2
@@ -37,6 +38,7 @@ var _lights: MultiMesh
 var _floods: MultiMeshInstance3D
 var _shower: BrindleShower
 var _rider: Rider
+var _launch: Transform3D
 var _mark: Marker3D
 var _portrait: Basis
 var _camera: Camera3D
@@ -64,18 +66,14 @@ class Wreckage:
 static func seat_admiral(scooter: Node3D) -> void:
 	if scooter != null and not scooter.has_node("Admiral"):
 		scooter.set_meta(&"brindle_wreckage", _build_parts())
-		scooter.add_child(Rider.new())
-		var seat := scooter.find_child("ScooterSeat", true, false) as Node3D
-		if seat != null:
-			var saddle := RemoteTransform3D.new()
-			saddle.name = "Saddle"
-			saddle.position = Rider.SEAT - Vector3(0.0, 0.0, 0.25)
-			seat.add_child(saddle)
-			saddle.remote_path = saddle.get_path_to(scooter.get_node("Admiral"))
+		var rider := Rider.new()
+		rider.position = Vector3(-2.75, 3.78, 1.2)
+		scooter.add_child(rider)
 
 
 func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_held := Callable()) -> Node3D:
 	name = "RoutScooter"
+	add_to_group(ScreenCards.FALLING)
 	_arena = get_parent()
 	_audio = audio
 	_flight = seconds
@@ -88,20 +86,18 @@ func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_hel
 	_wreck.global_transform = _start
 	seat_admiral(scooter)
 	if scooter != null:
-		var saddle := scooter.find_child("Saddle", true, false) as RemoteTransform3D
-		if saddle != null:
-			saddle.remote_path = NodePath()
 		_rider = scooter.get_node("Admiral")
 		_rider.reparent(self)
 	else:
 		_rider = Rider.new()
 		add_child(_rider)
 		_rider.global_transform = _start.translated_local(Rider.SEAT)
+	_launch = _rider.global_transform
 	_portrait = _start.basis.orthonormalized()
 	var badge := Marker3D.new()
 	badge.name = "AnchorBadge"
-	_rider.get_node("PeakedCap").add_child(badge)
-	badge.position = Vector3(0, 1.03, -1.23)
+	_rider.get_node("Head").add_child(badge)
+	badge.position = Vector3(0, 1.61, -0.47)
 	badge.add_to_group("brindle_anchor_badge")
 	var model := scooter.get_node_or_null("ScooterModel") if scooter != null else null
 	if model != null:
@@ -131,6 +127,7 @@ func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_hel
 
 func frame_rout(victor: Callable) -> Marker3D:
 	_mark = Marker3D.new()
+	_mark.add_to_group("brindle_rout_focus")
 	add_child(_mark)
 	_mark.global_position = _start.origin
 	_camera = get_viewport().get_camera_3d()
@@ -149,6 +146,8 @@ func _exit_tree() -> void:
 
 
 func _release_camera() -> void:
+	if is_instance_valid(_mark) and _mark.is_in_group("brindle_rout_focus"):
+		_mark.remove_from_group("brindle_rout_focus")
 	if is_instance_valid(_camera):
 		_camera.h_offset = _offset.x
 		_camera.v_offset = _offset.y
@@ -173,6 +172,7 @@ func _compose(flight: float, landed_for: float) -> void:
 
 func stage_kit(kit: Node3D, motion: Dictionary, player_at: Vector3, seconds: float, audio, reward_held: Callable) -> Node3D:
 	name = "RoutKit"
+	add_to_group(ScreenCards.FALLING)
 	_arena = get_parent()
 	_audio = audio
 	_flight = seconds
@@ -223,6 +223,11 @@ func advance(delta: float) -> void:
 		set_process(false)
 
 
+# Still in the air or on its bounce: cards and labels wait for it.
+func falling() -> bool:
+	return _clock < _flight + REBOUND
+
+
 func settle() -> void:
 	if not is_inside_tree():
 		return
@@ -271,8 +276,9 @@ func _throw_admiral(at: Vector3, flight: float, landed_for: float, lift: float) 
 	var flinch := smoothstep(0.0, 0.28, flight)
 	var fall := smoothstep(0.48, 1.0, flight)
 	var slump := smoothstep(0.0, 0.32, landed_for)
-	var facing := _start.basis.orthonormalized().slerp(_portrait, flinch)
-	var rider_at := at + (_start.basis * Rider.SEAT).lerp(_portrait * Vector3(-0.26, 0.47, -0.28), flinch)
+	var facing := _launch.basis.orthonormalized().slerp(_portrait, flinch)
+	facing = facing.scaled(_launch.basis.get_scale().lerp(Vector3.ONE, fall))
+	var rider_at := at + (_launch.origin - _start.origin).lerp(_portrait * Vector3(-0.26, 1.4, -0.28), flinch)
 	rider_at += _portrait * Vector3(-0.93, 0.0, -1.07) * fall
 	rider_at.y = lerpf(rider_at.y, _arena.ground(rider_at) + 1.07 + 0.56 * lift, fall)
 	var tilt := -0.31 * flinch - 0.63 * fall - 0.43 * slump + 0.22 * lift
@@ -280,7 +286,7 @@ func _throw_admiral(at: Vector3, flight: float, landed_for: float, lift: float) 
 	_rider.global_transform = Transform3D(facing * Basis(Vector3.RIGHT, lean) * Basis(Vector3.BACK, tilt), rider_at)
 	_rider.pose(flight, landed_for)
 	if _mark != null:
-		_mark.global_position = rider_at + Vector3.UP * lerpf(2.64, 0.92, slump)
+		_mark.global_position = rider_at + Vector3.UP * lerpf(2.64, 0.92, slump) * facing.get_scale().y
 
 
 static func _block(surface: SurfaceTool, tint: Color, at: Vector3, size: Vector3, yaw := 0.0) -> void:
