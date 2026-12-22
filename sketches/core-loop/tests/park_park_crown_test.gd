@@ -23,6 +23,7 @@ extends SceneTree
 # unknown landing music cue, height-only perch mutation, and stale copy written to user://.
 
 const T := preload("res://tests/support/t.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
 const GraphTool := preload("res://tools/park_graph.gd")
 const GraphLoader := preload("res://src/world/park/park_graph.gd")
@@ -87,6 +88,13 @@ func _run() -> void:
 		print("[slice1_pockets] breaches=%s spawn=%s" % [str(info["breaches"]), str(info["spawn"])])
 		var graph = GraphLoader.read(BAKE_DIR + "/graph.bin")
 		if t.check("graph.bin loads", graph != null):
+			for row in park.contraption_rows:
+				if row.kind != "cable":
+					continue
+				t.check(row.id + " catches a rolling ball on the deck", cable_reachable(graph, park.air.net_y, row))
+				var lifted: Dictionary = row.duplicate(true)
+				lifted.from[1] += 40.0
+				t.check(row.id + " fails with a floating start", not cable_reachable(graph, park.air.net_y, lifted))
 			var beacon: Dictionary = GraphTool.beacon_check(graph, park)
 			print("[beacon_ok] %s: %s" % ["yes" if beacon["ok"] else "no", "; ".join(beacon["reasons"])])
 			var spawn: Dictionary = GraphTool.spawn_check(graph, park)
@@ -157,6 +165,17 @@ func _run() -> void:
 	t.check("planted copy is stale against the committed bake", not plant_stale.is_empty(), "%d reasons" % plant_stale.size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PLANT_PATH))
 	quit(t.verdict())
+
+
+static func cable_reachable(graph, net_y: float, cable: Dictionary) -> bool:
+	var start := Vector3(cable.from[0], cable.from[1], cable.from[2])
+	for node in graph.disc_nodes(Vector2(start.x, start.z), cable.radius):
+		var floor_at: Vector3 = graph.position(node)
+		if floor_at.y < net_y or not is_finite(graph.d_spawn_node(node)) or not is_finite(graph.d_landmark_node(node)):
+			continue
+		if start.distance_to(floor_at + Vector3.UP * Tuning.RADIUS) <= cable.radius:
+			return true
+	return false
 
 
 static func lightning_failures(park: Dictionary) -> Array:
