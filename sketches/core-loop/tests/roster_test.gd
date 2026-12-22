@@ -223,7 +223,7 @@ func _check_moves(card) -> void:
 			var width := caption.get_theme_font("font").get_multiline_string_size(caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 			_t.check("%s %s fits at caption size" % [card.def.id, caption.text],
 				caption.is_visible_in_tree() and px >= WordBudget.CAPTION_MIN_PX and caption.get_line_count() == 1
-				and width <= caption.size.x + 0.5 and room.encloses(caption.get_global_rect()),
+				and caption.get_visible_line_count() == 1 and width <= caption.size.x + 0.5 and room.encloses(caption.get_global_rect()),
 				"%d px, needs %.1f of %.1f, %d lines" % [px, width, caption.size.x, caption.get_line_count()])
 	_t.eq("%s shows four labelled moves" % card.def.id, skills, 4)
 
