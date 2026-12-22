@@ -13,11 +13,16 @@ vec2 chr_hash2(vec2 p) {
 	return fract((q.xx + q.yz) * q.zy);
 }
 
+// The corner of the next cell, as the next cell itself writes it: see world_next.
+vec2 chr_next(vec2 cell, vec2 corner) {
+	return floor(cell + corner + 0.5);
+}
+
 float chr_noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = p - i;
 	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(chr_hash(i), chr_hash(i + vec2(1.0, 0.0)), f.x), mix(chr_hash(i + vec2(0.0, 1.0)), chr_hash(i + vec2(1.0, 1.0)), f.x), f.y);
+	return mix(mix(chr_hash(i), chr_hash(chr_next(i, vec2(1.0, 0.0))), f.x), mix(chr_hash(chr_next(i, vec2(0.0, 1.0))), chr_hash(chr_next(i, vec2(1.0))), f.x), f.y);
 }
 
 // ---- fur ----------------------------------------------------------------
@@ -63,8 +68,8 @@ vec2 chr_fur(vec2 metres, float h, float strand) {
 	vec2 lock_at = (lock_cell + 0.5 + (chr_hash2(lock_cell) - 0.5) * 0.6) * 5.0;
 	q = mix(q, lock_at, 0.34 * h * h);
 	vec2 a = q / exp2(k);
-	float cover = mix(chr_strands(a, h, k * 3.1, 0.0), chr_strands(a * 0.5, h, (k + 1.0) * 3.1, 0.0), part);
-	float tone = mix(chr_hash(floor(a) + k * 3.1), chr_hash(floor(a * 0.5) + (k + 1.0) * 3.1), part);
+	float cover = mix(chr_strands(a, h, k * 3.1, 0.0), chr_strands(a * 0.5, h, floor(k + 1.5) * 3.1, 0.0), part);
+	float tone = mix(chr_hash(floor(a) + k * 3.1), chr_hash(floor(a * 0.5) + floor(k + 1.5) * 3.1), part);
 	return vec2(clamp(0.5 + cover * 2.0, 0.0, 1.0), mix(tone, chr_hash(lock_cell), 0.45));
 }
 

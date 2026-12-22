@@ -5,6 +5,7 @@ extends Node3D
 const Surface := preload("res://src/presentation/character_surface.gd")
 const Gaze := preload("res://src/presentation/brindle_gaze.gd")
 const COAT := preload("res://assets/shaders/character_coat.gdshader")
+const GLASS := preload("res://assets/shaders/character_spectacles.gdshader")
 
 const MODEL := "res://assets/models/brindle.glb"
 const ART := "res://assets/textures/characters/brindle_%s.webp"
@@ -63,7 +64,7 @@ func build(scene: PackedScene, art: Dictionary) -> void:
 		for i in view.mesh.get_surface_count():
 			var mat := view.get_surface_override_material(i) as ShaderMaterial
 			if mat != null and mat.shader == Surface.LENS:
-				view.set_surface_override_material(i, _reading_glass())
+				mat.shader = GLASS
 	_body = _things.get("Brindle")
 	assert(not mats.is_empty() and _body != null)
 	for i in _body.mesh.get_surface_count():
@@ -126,12 +127,3 @@ func _process(delta: float) -> void:
 	for own in SHAPES:
 		var i := _body.find_blend_shape_by_name(own)
 		_body.set_blend_shape_value(i, lerpf(_body.get_blend_shape_value(i), strength if own == shape else 0.0, ease_in))
-
-
-func _reading_glass() -> StandardMaterial3D:
-	var glass := StandardMaterial3D.new()
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.albedo_color = Color(0.80, 0.88, 0.86, 0.16)
-	glass.roughness = 0.05
-	glass.metallic_specular = 0.8
-	return glass
