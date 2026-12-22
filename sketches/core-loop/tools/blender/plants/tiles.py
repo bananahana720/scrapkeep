@@ -14,6 +14,16 @@ TILES = {
 }
 
 
+# The broad-leaved trees have an atlas of their own: four squares, three sprays of
+# cottonwood and one fan of rabbitbrush.
+BROAD = 1024
+RABBIT = 3
+
+
+def broad_uv(slot, u, v):
+    return ((slot % 2 + u) * TILE / BROAD, (slot // 2 + 1.0 - v) * TILE / BROAD)
+
+
 def uv(slot, u, v):
     """u to the right and v up inside a tile, as glTF texture coordinates."""
     return ((slot % 4 + u) * TILE / ATLAS, (slot // 4 + 1.0 - v) * TILE / ATLAS)

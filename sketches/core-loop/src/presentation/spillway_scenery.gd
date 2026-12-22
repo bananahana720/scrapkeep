@@ -11,6 +11,7 @@ const StageMap := preload("res://src/world/stage_map.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const Flora := preload("res://src/world/flora.gd")
 
 const PROP_SHADER_PATH := "res://assets/materials/wog_signal.gdshader"
 const W1_PBR_DIR := "res://assets/textures/pbr/nb3_w1_"
@@ -1171,7 +1172,10 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 
 const PARK_WET := ["river_canyon", "canal", "slot_canyon", "dry_wash", "arroyo", "flume", "dam_face"]
 const PARK_TREES_MAX := 24
-const COTTONWOOD_RADIUS := 3.4
+const COTTONWOOD := "cottonwood"
+const COTTONWOOD_SIZE := 0.8		# the model stands 16.7 m; a full-size tree here, 13 m
+const COTTONWOOD_RADIUS := 7.4		# crown of a full-size tree
+const COTTONWOOD_CROWN_M := 12.0
 const PARK_MIST_ROWS_MAX := 10
 const PARK_FACE_MIN_M := 20.0
 const PARK_DRESS_BUDGET_USEC := 2000
@@ -1280,7 +1284,7 @@ class ParkPass extends RefCounted:
 				_phase = 3
 			3:
 				var to := mini(_next_tree + PARK_TREES_PER_STEP, _trees.size())
-				Scenery._cottonwood_shells(_group, _trees, _next_tree, to)
+				Scenery._cottonwood_near(_group, _trees, _next_tree, to)
 				_next_tree = to
 				if _next_tree >= _trees.size():
 					_phase = 4
@@ -1461,49 +1465,48 @@ static func _cottonwoods(stage_root: Node3D, trees: Array = []) -> Node3D:
 	if trees.is_empty():
 		trees = cottonwood_trees()
 	var group := _cottonwood_group(stage_root, trees)
-	_cottonwood_shells(group, trees, 0, trees.size())
+	_cottonwood_near(group, trees, 0, trees.size())
 	return group
 
 
+# The far step of every tree in one batch; the near step stands one instance a
+# tree, so the engine leaves out those that are far or behind.
 static func _cottonwood_group(stage_root: Node3D, trees: Array) -> Node3D:
 	var group := Node3D.new()
 	group.name = "Cottonwoods"
 	stage_root.add_child(group)
-	var probe := Node3D.new()
-	for view: GeometryInstance3D in RecipeProps.base("cottonwood", probe, Transform3D.IDENTITY):
-		var source := view as MeshInstance3D
-		var mesh := source.mesh.duplicate() as ArrayMesh
-		for i in mesh.get_surface_count():
-			mesh.surface_set_material(i, source.get_surface_override_material(i))
-		var multi := MultiMesh.new()
-		multi.transform_format = MultiMesh.TRANSFORM_3D
-		multi.mesh = mesh
-		multi.instance_count = trees.size()
-		var origins := PackedVector3Array()
-		for i in trees.size():
-			var placed := cottonwood_frame(trees[i]) * source.transform
-			multi.set_instance_transform(i, placed)
-			origins.append(placed.origin)
-		var batch := MultiMeshInstance3D.new()
-		batch.name = source.name
-		batch.multimesh = multi
-		# Godot headless Dummy renderer keeps no MultiMesh instance buffer for readback.
-		batch.set_meta("origins", origins)
-		batch.cast_shadow = source.cast_shadow
-		group.add_child(batch)
-		GraphicsPreset.register_scenery(batch)
-	probe.free()
+	group.set_meta("near", Flora.plant_mesh(COTTONWOOD, 0))
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = Flora.plant_mesh(COTTONWOOD, 1)
+	multi.instance_count = trees.size()
+	var origins := PackedVector3Array()
+	for i in trees.size():
+		var placed := cottonwood_frame(trees[i])
+		multi.set_instance_transform(i, placed)
+		origins.append(placed.origin)
+	var batch := MultiMeshInstance3D.new()
+	batch.name = "Far"
+	batch.multimesh = multi
+	# Godot headless Dummy renderer keeps no MultiMesh instance buffer for readback.
+	batch.set_meta("origins", origins)
+	group.add_child(batch)
+	GraphicsPreset.register_scenery(batch)
 	return group
 
 
-static func _cottonwood_shells(group: Node3D, trees: Array, from: int, to: int) -> void:
+static func _cottonwood_near(group: Node3D, trees: Array, from: int, to: int) -> void:
+	var reach: float = Flora.near_reach(COTTONWOOD)
 	for i in range(from, to):
-		var holder := Node3D.new()
-		holder.name = "Cottonwood%02d" % i
-		group.add_child(holder)
-		holder.transform = cottonwood_frame(trees[i])
-		for shell in RecipeProps.shells("cottonwood", holder, Transform3D.IDENTITY):
-			GraphicsPreset.register_scenery(shell)
+		var tree := MeshInstance3D.new()
+		tree.name = "Cottonwood%02d" % i
+		tree.mesh = group.get_meta("near")
+		tree.transform = cottonwood_frame(trees[i])
+		# Its own reach, not the preset's: past it the far batch has taken over.
+		tree.visibility_range_end = reach + COTTONWOOD_CROWN_M
+		tree.set_meta(RecipeProps.META_FADE, true)
+		group.add_child(tree)
+		GraphicsPreset.register_scenery(tree)
 
 
 const WATER_FALL_SPEED := 2.4
@@ -1804,7 +1807,11 @@ static func cottonwood_trees() -> Array:
 
 
 static func cottonwood_frame(tree: Dictionary) -> Transform3D:
-	return Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * float(tree["size"])), tree["foot"])
+	var foot: Vector3 = tree["foot"]
+	# Turned by where it stands, so no two neighbours show the same side.
+	var turn := fposmod(foot.x * 0.37 + foot.z * 0.21, TAU)
+	var size := maxf(0.5, float(tree["size"])) * COTTONWOOD_SIZE
+	return Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), foot)
 
 
 static func cottonwood_transforms() -> Dictionary:

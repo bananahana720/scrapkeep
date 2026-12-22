@@ -1,7 +1,7 @@
 // Dry leaves coming off a crown: each tumbles down on the wind, lies where it lands
 // for a moment and is gone. The instance stands where its leaf lets go;
 // INSTANCE_CUSTOM is (where in the fall it starts, metres to the ground where it
-// lands, which of the two leaves, its own luck).
+// lands, how yellow it is, its own luck).
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled, alpha_to_coverage;
 
@@ -12,11 +12,15 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, r
 uniform vec3 tint = vec3(0.5, 0.55, 0.56);
 uniform float fall_s = 7.0;		// seconds from twig to ground, give or take
 uniform float carry = 1.8;		// metres the wind takes a leaf on the way down
+// What a yellow leaf is beside the brown one the sheet paints.
+uniform vec3 yellow = vec3(1.15, 0.98, 0.5);
 uniform float through = 0.3;
 
 // The same wind as the plants' (flora.gdshaderinc) and flora.gd.
 const vec2 WIND = vec2(0.82, 0.57);
 const float LANDS_AT = 0.82;
+
+varying flat float gold;
 
 mat3 turned(vec3 axis, float angle) {
 	float c = cos(angle);
@@ -30,6 +34,7 @@ mat3 turned(vec3 axis, float angle) {
 
 void vertex() {
 	float luck = INSTANCE_CUSTOM.w;
+	gold = INSTANCE_CUSTOM.z;
 	float t = fract(TIME / (fall_s * (0.75 + 0.6 * luck)) + INSTANCE_CUSTOM.x);
 	float fallen = min(t / LANDS_AT, 1.0);
 	float phase = INSTANCE_CUSTOM.x * TAU;
@@ -63,7 +68,7 @@ void fragment() {
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
-	vec3 colour = tex.rgb * tint;
+	vec3 colour = tex.rgb * mix(tint, yellow, gold);
 	ALBEDO = colour;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.08;

@@ -111,7 +111,7 @@ def tube(surface, pts, radii, sides, wind=(0.0, 0.0), phase=0.0, tint=(1, 1, 1),
 
 
 def card(surface, slot, base, up, face, size, crown, wind, phase, tint, ao, rows=2, curl=0.16, soft=0.7,
-         uv_box=(0.0, 1.0)):
+         uv_box=(0.0, 1.0), sheet=tiles.uv):
     """One picture from the atlas, standing on base, growing along up and bellied toward
     face. Its normals lean away from crown, so a clump takes the light as one soft mass."""
     up = up.normalized()
@@ -125,7 +125,7 @@ def card(surface, slot, base, up, face, size, crown, wind, phase, tint, ao, rows
         for c, u in enumerate((0.0, 1.0)):
             p = base + up * (v * size[1]) + side * ((u - 0.5) * size[0]) + lift
             n = face * (1.0 - soft) + (p - crown).normalized() * soft
-            row.append(surface.vert(p, n, tiles.uv(slot, uv_box[0] + (uv_box[1] - uv_box[0]) * u, v),
+            row.append(surface.vert(p, n, sheet(slot, uv_box[0] + (uv_box[1] - uv_box[0]) * u, v),
                                     wind * (0.45 + 0.55 * v), phase, tint, ao))
         ids.append(row)
     for a, b in zip(ids, ids[1:]):
@@ -368,6 +368,122 @@ def bunchgrass(seed, detail):
     return step
 
 
+# --- cottonwood -----------------------------------------------------------
+
+def cottonwood(seed, detail):
+    """Two old trunks from one root, leaning apart, bare to 5 m, with an open crown about
+    18 m across that still holds some of its yellow leaves."""
+    rng = random.Random(seed)
+    step = Step()
+    near = detail == 0
+    wood = []  # (points, thickness) that carry leaves
+    for side, height, thick in ((1.0, 15.0, 0.6), (-1.0, 12.0, 0.46)):
+        split = 5.4 if side > 0 else 5.0
+        trunk = [Vector((side * 0.34, -0.7, 0.0))]
+        for i in range(1, 10):
+            y = split * i / 9
+            trunk.append(Vector((side * (0.36 + 0.19 * y) + math.sin(y * 1.3 + side) * 0.14, y, math.cos(y * 0.9 + side) * 0.18 - 0.1)))
+        tube(step.bark, trunk, [thick * (1.35, 1.12, 1.0, 0.95, 0.91, 0.87, 0.84, 0.81, 0.77, 0.68)[i] for i in range(10)],
+             30 if near else 9, flute=0.11, lobes=7, twist=0.5, flare=0.55, bark_m=1.3, ao=(0.55, 0.9))
+        top = trunk[-1] - Vector((0, 0.45, 0))
+        rise_to = height - split
+        leads = 4 if side > 0 else 3
+        for k in range(leads):
+            # Every trunk spreads away from the other.
+            azimuth = (0.0 if side > 0 else math.pi) + (k - (leads - 1) / 2) * 1.35 + rng.uniform(-0.25, 0.25)
+            rise = (1.9, 0.6, 1.0, 0.4)[k] + rng.uniform(-0.1, 0.1)
+            d = Vector((math.cos(azimuth), rise, math.sin(azimuth)))
+            length = rise_to * (1.05, 1.05, 1.05, 0.95)[k]
+            pts = limb(rng, top, d, length, 9, 0.2, 0.05)
+            girth = thick * (0.74, 0.5, 0.55, 0.44)[k]
+            tube(step.bark, pts, [girth * (1.0 - 0.86 * i / 9) + 0.015 for i in range(10)], 16 if near else 6,
+                 wind=(0.0, 0.14), phase=rng.random(), flute=0.1, lobes=5, twist=0.8, bark_m=1.0, ao=(0.75, 0.9))
+            wood.append((pts, girth, 0.6))
+            for b in range(7):
+                t = 0.3 + 0.66 * b / 6 + rng.uniform(-0.04, 0.04)
+                at, ahead = along(pts, t)
+                a = azimuth + (1 if b % 2 else -1) * rng.uniform(0.8, 1.6)
+                d2 = Vector((math.cos(a), rng.uniform(0.05, 0.8), math.sin(a))).normalized() * 0.85 + ahead * 0.35
+                branch = limb(rng, at, d2, rng.uniform(1.7, 3.1) * (1.0 - 0.3 * t), 6, 0.26, 0.04)
+                thin = girth * (1.0 - 0.86 * t) * 0.6 + 0.012
+                tube(step.bark, branch, [thin * (1.0 - 0.75 * i / 6) + 0.01 for i in range(7)], 8 if near else 4,
+                     wind=(0.05, 0.4), phase=rng.random(), bark_m=0.7, ao=(0.75, 0.9))
+                wood.append((branch, thin, 0.35))
+    # The low limb the camp ties its lights to: nearly level, out toward -z.
+    low = [Vector((1.1, 4.7, -0.3))]
+    for i, (dx, y, dz) in enumerate(((0.25, 5.15, -1.1), (0.45, 5.35, -2.2), (0.55, 5.42, -3.3), (0.75, 5.5, -4.4),
+                                     (1.0, 5.72, -5.4), (1.2, 6.05, -6.3))):
+        low.append(Vector((low[0].x + dx, y, low[0].z + dz)))
+    tube(step.bark, low, [0.24, 0.2, 0.17, 0.14, 0.11, 0.075, 0.03], 16 if near else 6, wind=(0.0, 0.1), flute=0.1, lobes=5,
+         twist=0.8, bark_m=0.8, ao=(0.7, 0.85))
+    wood.append((low, 0.12, 0.72))
+
+    crown = Vector((0.0, 8.6, 0.0))
+    for index, (pts, thick, start) in enumerate(wood):
+        ends = [(pts[-1], (pts[-1] - pts[-2]).normalized())]
+        for b in range(4):
+            t = start + (1.0 - start) * (b + 0.5) / 4 + rng.uniform(-0.05, 0.05)
+            at, ahead = along(pts, t)
+            d = ahead * 0.5 + jitter(rng, 1.0) + Vector((0, 0.15, 0))
+            twig = limb(rng, at, d, rng.uniform(0.6, 1.3), 3, 0.35, 0.0)
+            phase = rng.random()
+            if near:
+                tube(step.bark, twig, [0.03, 0.022, 0.015, 0.008], 5, wind=(0.15, 0.6), phase=phase, bark_m=0.3, ao=(0.8, 0.9))
+            ends.append((twig[-1], (twig[-1] - twig[-2]).normalized()))
+        for end, ahead in ends:
+            bare = rng.random() < 0.18  # a twig the wind has stripped
+            tint = tint_of(rng, 0.13, 0.06)
+            phase = rng.random()
+            for n in range(8):
+                at = end + jitter(rng, 0.42) - ahead * rng.uniform(0.0, 0.3)
+                up = ahead * 0.35 + jitter(rng, 0.8) - UP * rng.uniform(0.2, 0.9)  # the sprays hang
+                face = jitter(rng, 1.0)
+                size = rng.uniform(0.6, 0.95)
+                slot = rng.randrange(tiles.RABBIT)
+                out = min(1.0, math.hypot(at.x, at.z) / 8.0)
+                ao = min(1.0, 0.42 + 0.45 * out + 0.3 * max(0.0, min(1.0, (at.y - 5.0) / 8.0)))
+                if (bare and n > 1) or (not near and n % 3):
+                    continue
+                grow = 1.0 if near else 1.65
+                card(step.leaf, slot, at, up, face, (size * grow, size * grow), crown, 0.8, phase, tint, ao,
+                     rows=2 if near else 1, curl=0.12, soft=0.55, sheet=tiles.broad_uv)
+    return step
+
+
+# --- rabbitbrush ----------------------------------------------------------
+
+def rabbitbrush(seed, detail):
+    """A round dome of thin grey-green stems with pale fluff at every tip."""
+    rng = random.Random(seed)
+    step = Step()
+    if detail == 2:
+        for k in range(3):
+            a = k * math.pi / 3
+            card(step.leaf, tiles.RABBIT, Vector((0, -0.02, 0)), UP, Vector((math.cos(a), 0.0, math.sin(a))), (1.35, 1.05),
+                 Vector((0, -0.4, 0)), 0.6, 0.3, (1.0, 1.0, 1.0), 0.95, rows=1, curl=0.0, soft=0.9, sheet=tiles.broad_uv)
+        return step
+    count = 150
+    keep = 1 if detail == 0 else 3
+    for i in range(count):
+        # Evenly over the upper half of a ball, so the dome has no bald side.
+        rise = 1.0 - 0.86 * (i + 0.5) / count
+        a = i * 2.39996 + rng.uniform(-0.25, 0.25)
+        flat = math.sqrt(1.0 - rise * rise)
+        d = Vector((math.cos(a) * flat, rise + 0.12, math.sin(a) * flat)).normalized()
+        base = Vector((math.cos(a) * 0.07, rng.uniform(-0.03, 0.12), math.sin(a) * 0.07))
+        long = rng.uniform(0.5, 0.74) * (0.86 + 0.14 * rise)
+        face = d.cross(jitter(rng, 1.0))
+        tint = tint_of(rng, 0.1, 0.05)
+        phase = rng.random()
+        if i % keep:
+            continue
+        grow = 1.0 if detail == 0 else 1.55
+        card(step.leaf, tiles.RABBIT, base, d, face if face.length > 0.1 else UP, (long * 0.6 * grow, long),
+             Vector((0, -0.1, 0)), 0.9, phase, tint, 0.5 + 0.5 * rise, rows=2 if detail == 0 else 1, curl=0.1, soft=0.8,
+             sheet=tiles.broad_uv)
+    return step
+
+
 # --- writing ---------------------------------------------------------------
 
 def write_glb(path, steps):
@@ -426,6 +542,8 @@ PLANTS = {
     "w1_juniper_a": (juniper, 11, 2),
     "w1_sagebrush_a": (sagebrush, 23, 2),
     "w1_bunchgrass_a": (bunchgrass, 37, 3),
+    "w1_cottonwood_a": (cottonwood, 53, 2),
+    "w1_rabbitbrush_a": (rabbitbrush, 61, 3),
 }
 
 
