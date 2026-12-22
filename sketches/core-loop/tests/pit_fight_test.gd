@@ -6,7 +6,8 @@ extends SceneTree
 # Mistimed rolls (slam too early, too late, not at all, off the lane) are thrown too: a miss may cost the lift, never
 # the ball's speed. Then one whole fight, from the first slam to the open gate.
 # A person comes in at an angle and from the side, so those rolls are thrown as well.
-# `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- retry` or `-- fight` runs one part.
+# `-- sink`, `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- retry` or `-- fight` runs one part.
+# PLANT --plant-dropped-cage -> [60 Hz: a cage whose guard ends early (piece) sinks at its own pace to the bottom]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -74,6 +75,8 @@ func _initialize() -> void:
 	await _open()
 	if t.check("the Pit's Warden rides the hoist", pit != null):
 		var parts := OS.get_cmdline_user_args()
+		if parts.is_empty() or "sink" in parts:
+			_sink()
 		for skip in pit.rig.skips.size():
 			if parts.is_empty() or "skip%d" % skip in parts:
 				await _table(skip)
@@ -114,6 +117,36 @@ func _open() -> void:
 	game.ctx.spawner.heft_override = HEFT
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit if is_instance_valid(warden) and warden.mount_driver != null else null
+
+
+# The Warden hangs level while its guard is open. When the guard ends early, by a broken piece or by its own
+# clock, the cage must still sink the whole way: a cage that drops its last metres in one tick strikes the ball.
+func _sink() -> void:
+	for hz in [60, 90, 120]:
+		for way in ["piece", "clock"]:
+			_fresh()
+			pit.hoist.strike(0, 60.0, HEFT)
+			var up := 0
+			while not pit.hoist.is_open() and up < 5 * hz:
+				pit.offset(warden, 1.0 / hz)
+				up += 1
+			var level: float = pit.offset(warden, 1.0 / hz).y
+			var opened: bool = pit.hoist.is_open() and warden.staggered()
+			warden.posture_model().step(99.0)
+			if way == "piece":
+				pit.on_chunk_lost(warden, 3)
+			if T.plant_active("--plant-dropped-cage"):
+				pit.hoist.height = 0.0
+			var last := level
+			var fastest := 0.0
+			for tick in ceili((Hoist.OPEN_MAX + Hoist.LEVEL / Hoist.SINK + 1.0) * hz):
+				var at: float = pit.offset(warden, 1.0 / hz).y
+				fastest = maxf(fastest, absf(at - last) * hz)
+				last = at
+			t.check("%d Hz: a cage whose guard ends early (%s) sinks at its own pace to the bottom" % [hz, way],
+				opened and is_equal_approx(level, Hoist.LEVEL) and is_zero_approx(last) and fastest <= Hoist.SINK + 0.01,
+				"from %.1f m to %.2f m, fastest %.2f m/s" % [level, last, fastest])
+	_fresh()
 
 
 func _table(skip: int) -> void:
