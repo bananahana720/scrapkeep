@@ -16,6 +16,7 @@ const MATERIAL_SURFACES := {
 		"concrete": {"source": "w1", "kind": "dam_concrete", "keep_vcol": true},
 		"teal_paint": {"source": "w1", "kind": "teal_paint", "keep_vcol": true},
 		"timber": {"source": "w1_pending", "kind": "timber", "keep_vcol": true},
+		"timber_beam": {"source": "w1", "kind": "timber_beam", "keep_vcol": true},
 		"lamp": {"source": "lamp"},
 	},
 	2: {

@@ -80,22 +80,42 @@ export function loadSurfaceGrainMap(sketchDir = path.join(REPO_ROOT, "sketches",
 
 export function loadInsidePoints(sketchDir = path.join(REPO_ROOT, "sketches", "core-loop")) {
   const regPath = path.join(sketchDir, "assets", "registry.json");
-  const out = {};
-  if (!existsSync(regPath)) return out;
+  if (!existsSync(regPath)) {
+    throw new Error(`loadInsidePoints: missing registry file at ${regPath}`);
+  }
+  const raw = readFileSync(regPath, "utf8");
+  let data;
   try {
-    const data = JSON.parse(readFileSync(regPath, "utf8"));
-    for (const row of data.assets ?? []) {
-      if (!Array.isArray(row.inside) || !row.inside.length || typeof row.path !== "string")
-        continue;
+    data = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(
+      `loadInsidePoints: invalid JSON in ${regPath}: ${err instanceof Error ? err.message : String(err)}`,
+      { cause: err },
+    );
+  }
+  if (!data || !Array.isArray(data.assets)) {
+    throw new Error(`loadInsidePoints: ${regPath} is missing an "assets" array`);
+  }
+  const out = {};
+  for (const row of data.assets) {
+    if (row.inside === undefined) continue;
+    if (!Array.isArray(row.inside) || typeof row.path !== "string") {
+      throw new Error(`loadInsidePoints: malformed "inside" entry for ${row?.id ?? row?.path}`);
+    }
+    const pts = [];
+    for (const p of row.inside) {
+      if (!Array.isArray(p) || p.length !== 3 || !p.every((n) => Number.isFinite(n))) {
+        throw new Error(
+          `loadInsidePoints: invalid coordinate in "inside" for ${row.id ?? row.path}`,
+        );
+      }
+      pts.push(p);
+    }
+    if (pts.length) {
       const rel = row.path.replace(/^res:\/\//, "");
       const norm = path.relative(REPO_ROOT, path.join(sketchDir, rel)).split(path.sep).join("/");
-      const pts = row.inside.filter(
-        (p) => Array.isArray(p) && p.length === 3 && p.every((n) => Number.isFinite(n)),
-      );
-      if (pts.length) out[norm] = pts;
+      out[norm] = pts;
     }
-  } catch {
-    return out;
   }
   return out;
 }

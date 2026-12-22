@@ -8,6 +8,7 @@ import {
   applyModelBaseline,
   isChunkFile,
   isDetailOverlayFile,
+  loadInsidePoints,
   runModelCheck,
 } from "./model-check.mjs";
 
@@ -427,6 +428,7 @@ test("runModelCheck walks a temp directory cleanly", () => {
   try {
     const modelsDir = path.join(tmp, "assets", "models");
     mkdirSync(modelsDir, { recursive: true });
+    writeFileSync(path.join(tmp, "assets", "registry.json"), JSON.stringify({ assets: [] }));
     writeFileSync(
       path.join(modelsDir, "bad.glb"),
       makeGlb({
@@ -451,6 +453,7 @@ test("result cache hits unchanged GLBs, re-analyses changed GLBs, and rebuilds o
   try {
     const modelsDir = path.join(tmp, "assets", "models");
     mkdirSync(modelsDir, { recursive: true });
+    writeFileSync(path.join(tmp, "assets", "registry.json"), JSON.stringify({ assets: [] }));
     const goodPath = path.join(modelsDir, "good.glb");
     const targetPath = path.join(modelsDir, "target.glb");
     const goodGlb = makeGlb({
@@ -702,4 +705,33 @@ test("L37 catches backfaces seen from a registry inside point", () => {
   });
   const goodRes = analyzeGlb(goodShell, "hollow.glb", { insidePoints: [[0, 0, 0]] });
   assert.deepEqual(goodRes.findings, []);
+});
+
+test("loadInsidePoints fails loudly on missing, invalid JSON, or malformed inside registry", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "inside-reg-test-"));
+  try {
+    assert.throws(() => loadInsidePoints(tmp), /missing registry file/);
+    mkdirSync(path.join(tmp, "assets"), { recursive: true });
+    const regPath = path.join(tmp, "assets", "registry.json");
+    writeFileSync(regPath, "{bad json");
+    assert.throws(() => loadInsidePoints(tmp), /invalid JSON/);
+    writeFileSync(
+      regPath,
+      JSON.stringify({
+        assets: [{ id: "bad", path: "res://assets/models/a.glb", inside: [[0, 1]] }],
+      }),
+    );
+    assert.throws(() => loadInsidePoints(tmp), /invalid coordinate/);
+    writeFileSync(
+      regPath,
+      JSON.stringify({
+        assets: [{ id: "ok", path: "res://assets/models/a.glb", inside: [[0, 1, 2]] }],
+      }),
+    );
+    const loaded = loadInsidePoints(tmp);
+    assert.equal(Object.values(loaded).length, 1);
+    assert.deepEqual(Object.values(loaded)[0], [[0, 1, 2]]);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });

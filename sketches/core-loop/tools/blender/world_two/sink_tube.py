@@ -110,7 +110,7 @@ def build_mouth():
         out_rings.append(ro)
 
     for k in range(rings_z):
-        col = w2.C_ROCK_DK if k % 2 == 0 else w2.C_ROCK
+        col = (0.72, 0.71, 0.69) if k % 2 == 0 else (0.84, 0.82, 0.79)
         for i in range(segs):
             j = (i + 1) % segs
             fi = rock.bm.faces.new((in_rings[k][i], in_rings[k + 1][i], in_rings[k + 1][j], in_rings[k][j]))
@@ -122,7 +122,7 @@ def build_mouth():
         j = (i + 1) % segs
         f0 = rock.bm.faces.new((out_rings[0][i], out_rings[0][j], in_rings[0][j], in_rings[0][i]))
         f1 = rock.bm.faces.new((in_rings[-1][i], in_rings[-1][j], out_rings[-1][j], out_rings[-1][i]))
-        rock.paint([f0, f1], "basalt_hex", w2.C_ROCK)
+        rock.paint([f0, f1], "basalt_hex", (0.86, 0.84, 0.81))
 
     # Heavy lighter-iron entrance collar band framing the 40x28 m mouth rim outside the stone edge
     s0 = 1.0

@@ -41481,7 +41481,13 @@
    "provenance": {
     "recipe": "tools/blender/world_one/flume_small_props.py",
     "note": "6.6 x 1.2 x 1.0 m debarked drift log with iron collars and chain lugs. Origin on ground."
-   }
+   },
+   "exception": {
+    "tris": 600,
+    "verts": 1200,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "camp_chaser",
@@ -42466,7 +42472,13 @@
    "provenance": {
     "recipe": "tools/blender/world_one/head_gate.py",
     "note": "3.0 x 5.0 x 0.34 m stop-log board split into Half_L and Half_R child mesh nodes. Origin at center."
-   }
+   },
+   "exception": {
+    "tris": 300,
+    "verts": 600,
+    "draws": 4
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "head_gate_frame",
@@ -42476,15 +42488,21 @@
    "inside": [
     [
      1.5,
-     4.0,
-     0.0
+     4,
+     0
     ]
    ],
    "loader": "src/world/trough.gd (World 1 Flume head gate frame)",
    "provenance": {
     "recipe": "tools/blender/world_one/head_gate.py",
     "note": "20.4 x 12.3 x 3.4 m timber sluice gate frame with overhead hoists, screw stems, mullions, and spoked iron hand wheel. Origin on floor line."
-   }
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "keeper_flag",
@@ -43177,7 +43195,13 @@
    "provenance": {
     "recipe": "tools/blender/world_one/flume_small_props.py",
     "note": "10.0 x 1.25 x 0.36 m timber handrail with iron anchor plates and splice brackets. Origin on ground."
-   }
+   },
+   "exception": {
+    "tris": 600,
+    "verts": 1200,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "relay_mast",
@@ -43843,7 +43867,13 @@
    "provenance": {
     "recipe": "tools/blender/world_one/flume_small_props.py",
     "note": "4.0 x 4.3 x 0.46 m timber plank stop-board with battens, corner straps, and lift lugs. Origin at center."
-   }
+   },
+   "exception": {
+    "tris": 600,
+    "verts": 1200,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "slag_bowl_kit",
@@ -43893,7 +43923,13 @@
    "provenance": {
     "recipe": "tools/blender/world_one/trough_break.py",
     "note": "Torn cross-section matching trough.gd profile: uneven split staves up to 3.75 m, hanging plank, and bent iron band. Origin on floor line pointing +Z."
-   }
+   },
+   "exception": {
+    "tris": 2500,
+    "verts": 5000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "trough_cradle",
@@ -43902,16 +43938,22 @@
    "ships": true,
    "inside": [
     [
-     0.0,
-     3.0,
-     0.0
+     0,
+     3,
+     0
     ]
    ],
    "loader": "src/world/trough.gd (World 1 Flume trestle cradle)",
    "provenance": {
     "recipe": "tools/blender/world_one/trough_cradle.py",
     "note": "20.2 x 11.9 x 1.5 m curved timber saddle hugging outer shell r=7.35 m with cheek posts, cap beam, knee braces, and +X walkway. Origin on floor line, ride -Z."
-   }
+   },
+   "exception": {
+    "tris": 3000,
+    "verts": 6000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "trough_cradle_detail1",
@@ -43933,7 +43975,13 @@
    "provenance": {
     "recipe": "tools/blender/world_one/trough_legs.py",
     "note": "12 m tall raking open timber trestle bent (12 m wide top, splay 0.16/m, X-bracing, mudsill). Origin at top centre under trough_cradle."
-   }
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "trough_legs_12_detail1",
@@ -43955,7 +44003,13 @@
    "provenance": {
     "recipe": "tools/blender/world_one/trough_legs.py",
     "note": "24 m tall raking open timber trestle bent (12 m wide top, splay 0.16/m, girts every 8 m, X-bracing, mudsill). Origin at top centre."
-   }
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "trough_legs_24_detail1",
@@ -43977,7 +44031,13 @@
    "provenance": {
     "recipe": "tools/blender/world_one/trough_legs.py",
     "note": "48 m tall raking open timber trestle bent (12 m wide top, splay 0.16/m, girts every 8 m, X-bracing, mudsill). Origin at top centre."
-   }
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "trough_legs_48_detail1",
@@ -43999,7 +44059,13 @@
    "provenance": {
     "recipe": "tools/blender/world_one/trough_wreck.py",
     "note": "15.6 x 6.2 x 13.3 m crushed trough half-pipe, crossed legs, loose staves, and bent iron strap on canyon floor."
-   }
+   },
+   "exception": {
+    "tris": 3500,
+    "verts": 7000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "trough_wreck_b",
@@ -44010,7 +44076,13 @@
    "provenance": {
     "recipe": "tools/blender/world_one/trough_wreck.py",
     "note": "16.5 x 3.5 x 14.3 m flattened broken trough slab with collapsed X-braced bay and loose staves."
-   }
+   },
+   "exception": {
+    "tris": 3500,
+    "verts": 7000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "trough_wreck_c",
@@ -44021,7 +44093,13 @@
    "provenance": {
     "recipe": "tools/blender/world_one/trough_wreck.py",
     "note": "16.3 x 5.8 x 12.7 m collapsed cradle ribs, crossed squared legs, and fanned staves on canyon floor."
-   }
+   },
+   "exception": {
+    "tris": 3500,
+    "verts": 7000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "valve_door",
@@ -45405,9 +45483,9 @@
    "exception": {
     "tris": 1800,
     "verts": 3600,
-    "draws": 7
+    "draws": 14
    },
-   "exception_why": "Seven separate plate nodes (Plate_1..Plate_7) required so game code can burst each lava plate individually."
+   "exception_why": "Seven separate basalt-pencil bundle nodes (Plate_1..Plate_7), each with basalt_columns on vertical sides and basalt_hex on ends."
   },
   {
    "id": "sink_crust_wall_ring",
@@ -45521,11 +45599,11 @@
     "note": "Six separate interlocking chunk nodes (Chunk_1..Chunk_6) fitting the 14 x 3 x 10 m footprint. Origin bottom center."
    },
    "exception": {
-    "tris": 2000,
-    "verts": 4000,
-    "draws": 6
+    "tris": 2500,
+    "verts": 5000,
+    "draws": 12
    },
-   "exception_why": "Six separate chunk nodes (Chunk_1..Chunk_6) required so game code can scatter each rock piece individually."
+   "exception_why": "Six separate chunk nodes (Chunk_1..Chunk_6), each with basalt_columns on vertical pencil sides and basalt_hex on top/bottom ends."
   },
   {
    "id": "sink_room_timber",
@@ -46510,6 +46588,39 @@
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
     "recipe": "tools/blender/world_one/timber_pbr_bake.py (1024x1024 seamless square-sawn redwood timber bake)"
+   }
+  },
+  {
+   "id": "w1_timber_beam_albedo.png",
+   "path": "res://assets/textures/pbr/w1_timber_beam_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[timber_beam]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/timber_pbr_bake.py",
+    "note": "1024x1024 tileable horizontal-grain World 1 timber albedo map (90-deg twin of w1_timber)."
+   }
+  },
+  {
+   "id": "w1_timber_beam_normal.png",
+   "path": "res://assets/textures/pbr/w1_timber_beam_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[timber_beam]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/timber_pbr_bake.py",
+    "note": "1024x1024 tileable horizontal-grain World 1 timber normal map (90-deg twin of w1_timber)."
+   }
+  },
+  {
+   "id": "w1_timber_beam_roughness.png",
+   "path": "res://assets/textures/pbr/w1_timber_beam_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[timber_beam]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/timber_pbr_bake.py",
+    "note": "1024x1024 tileable horizontal-grain World 1 timber roughness map (90-deg twin of w1_timber)."
    }
   },
   {
@@ -49236,6 +49347,9 @@
   "w1_teal_paint_normal.png",
   "w1_teal_paint_roughness.png",
   "w1_timber_albedo.png",
+  "w1_timber_beam_albedo.png",
+  "w1_timber_beam_normal.png",
+  "w1_timber_beam_roughness.png",
   "w1_timber_normal.png",
   "w1_timber_roughness.png",
   "w1_trough_staves_albedo.png",
