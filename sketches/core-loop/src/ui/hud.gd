@@ -2080,14 +2080,17 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 		if prompt is WorldPrompt and not prompt.limit_offer(brief_offers):
 			continue
 		var screen_at := cam.unproject_position(entry[2])
-		var blocked: Array[Rect2] = taken.duplicate()
-		if ball_box.has_area():
-			# A sign already stepped off the ball waits for more room before it steps back.
-			blocked.append(ball_box.grow(BALL_SIGN_RELEASE if prompt.get_meta(OFF_BALL, false) else 0.0))
+		var blocked := taken
+		# A stake's price sign is read on the way in, so it steps beside the ball, not over it.
+		if prompt is WorldPrompt and prompt.route_preview and ball_box.has_area():
+			# One already beside the ball waits for more room before it steps back.
+			var keep_off := ball_box.grow(BALL_SIGN_RELEASE if prompt.get_meta(OFF_BALL, false) else 0.0)
+			prompt.set_meta(OFF_BALL, _wanted(prompt, screen_at, size).intersects(keep_off))
+			blocked = taken.duplicate()
+			blocked.append(keep_off)
 		var spot := prompt_spot(prompt, screen_at, size, blocked)
 		if spot.size == Vector2.ZERO:
 			continue
-		prompt.set_meta(OFF_BALL, ball_box.has_area() and _wanted(prompt, screen_at, size).grow(BALL_SIGN_RELEASE).intersects(ball_box))
 		prompt.position = spot.position
 		prompt.size = spot.size
 		prompt.visible = true

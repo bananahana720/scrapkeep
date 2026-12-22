@@ -140,10 +140,12 @@ func _check_prompt() -> void:
 	var placed: Array = _hud.prompt_rects.keys().filter(func(p): return p.get_parent() == _anchor)
 	_t.check("a prompt in the lines' corner stands clear of them", placed.size() == 1 and not (_hud.prompt_rects[placed[0]] as Rect2).intersects(rect),
 		"prompt %s, lines %s" % [placed.map(func(p): return _hud.prompt_rects[p]), rect])
-	# The same sign, its anchor now behind the ball: it is drawn beside the ball instead.
+	# A stake's price sign whose anchor is behind the ball is drawn beside the ball instead.
+	for child in _anchor.get_children():
+		child.set_stakes({"reward_kind": "starter", "cogs": 240})
 	_anchor.global_position = _game.player.shown_position()
 	_hud.place_prompts(root.get_visible_rect().size, true)
 	var ball := _ball_rect()
 	var spots: Array = _hud.prompt_rects.keys().filter(func(p): return p.get_parent() == _anchor).map(func(p): return _hud.prompt_rects[p])
-	_t.check("a sign anchored at the ball stands clear of it", ball.has_area() and spots.size() == 1 and not (spots[0] as Rect2).intersects(ball),
+	_t.check("a price sign anchored at the ball stands clear of it", ball.has_area() and spots.size() == 1 and not (spots[0] as Rect2).intersects(ball),
 		"prompt %s, ball %s" % [spots, ball])
