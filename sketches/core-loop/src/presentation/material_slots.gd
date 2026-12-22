@@ -2,6 +2,7 @@ extends RefCounted
 
 const SLOTS := {
 	"ground": {"kind": "shader", "shader": "res://src/presentation/sandstone.gdshader", "params": {"cliff_only": false},
+		"park_surface": preload("res://src/presentation/world_surface.gd"),
 		"triplanar_scale": 6.0, "textures": {"strata_map": "sandstone-strata", "floor_map": "packed-sand-floor"}, "worlds": [1]},
 	"rock": {"kind": "shader", "shader": "res://src/presentation/sandstone.gdshader", "params": {"cliff_only": true},
 		"triplanar_scale": 6.0, "textures": {"strata_map": "sandstone-strata", "floor_map": "packed-sand-floor"}, "worlds": [1]},

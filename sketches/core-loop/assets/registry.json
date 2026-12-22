@@ -50917,6 +50917,102 @@
    "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
   },
   {
+   "id": "works_ah.webp",
+   "path": "res://assets/textures/surfaces/works_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/works.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of the scanned surfaces of concrete everywhere"
+   }
+  },
+  {
+   "id": "works_nr.webp",
+   "path": "res://assets/textures/surfaces/works_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/works.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of the scanned surfaces of concrete everywhere"
+   }
+  },
+  {
+   "id": "world_one_ah.webp",
+   "path": "res://assets/textures/surfaces/world_one_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_one.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of the scanned surfaces of the Spillway Works"
+   }
+  },
+  {
+   "id": "world_one_nr.webp",
+   "path": "res://assets/textures/surfaces/world_one_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_one.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of the scanned surfaces of the Spillway Works"
+   }
+  },
+  {
+   "id": "world_three_ah.webp",
+   "path": "res://assets/textures/surfaces/world_three_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_three.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of the scanned surfaces of the Highdraft"
+   }
+  },
+  {
+   "id": "world_three_nr.webp",
+   "path": "res://assets/textures/surfaces/world_three_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_three.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of the scanned surfaces of the Highdraft"
+   }
+  },
+  {
+   "id": "world_two_ah.webp",
+   "path": "res://assets/textures/surfaces/world_two_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_two.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of the scanned surfaces of the Dig"
+   }
+  },
+  {
+   "id": "world_two_nr.webp",
+   "path": "res://assets/textures/surfaces/world_two_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_two.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of the scanned surfaces of the Dig"
+   }
+  },
+  {
    "id": "nb3_plate_fleet.png",
    "path": "res://assets/textures/ui/nb3_plate_fleet.png",
    "class": "texture",
@@ -50975,6 +51071,90 @@
    "provenance": {
     "recipe": "tools/nano_banana/generate_pbr_suite.py + process_pbr_suite.py",
     "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "pilot_portrait_demolitions_caster.png",
+   "path": "res://assets/ui/pilots/demolitions_caster.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/class_card.gd",
+   "provenance": {
+    "recipe": "tools/bake_pilot_portraits.gd",
+    "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+    "note": "Seated pilot drawn from the game's own models for the choice cards"
+   }
+  },
+  {
+   "id": "pilot_portrait_line_splicer.png",
+   "path": "res://assets/ui/pilots/line_splicer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/class_card.gd",
+   "provenance": {
+    "recipe": "tools/bake_pilot_portraits.gd",
+    "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+    "note": "Seated pilot drawn from the game's own models for the choice cards"
+   }
+  },
+  {
+   "id": "pilot_portrait_pylon_engineer.png",
+   "path": "res://assets/ui/pilots/pylon_engineer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/class_card.gd",
+   "provenance": {
+    "recipe": "tools/bake_pilot_portraits.gd",
+    "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+    "note": "Seated pilot drawn from the game's own models for the choice cards"
+   }
+  },
+  {
+   "id": "pilot_portrait_remembered_cannon.png",
+   "path": "res://assets/ui/pilots/remembered_cannon.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/class_card.gd",
+   "provenance": {
+    "recipe": "tools/bake_pilot_portraits.gd",
+    "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+    "note": "Seated pilot drawn from the game's own models for the choice cards"
+   }
+  },
+  {
+   "id": "pilot_portrait_runner_gunner.png",
+   "path": "res://assets/ui/pilots/runner_gunner.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/class_card.gd",
+   "provenance": {
+    "recipe": "tools/bake_pilot_portraits.gd",
+    "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+    "note": "Seated pilot drawn from the game's own models for the choice cards"
+   }
+  },
+  {
+   "id": "pilot_portrait_tally.png",
+   "path": "res://assets/ui/pilots/tally.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/class_card.gd",
+   "provenance": {
+    "recipe": "tools/bake_pilot_portraits.gd",
+    "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+    "note": "Seated pilot drawn from the game's own models for the choice cards"
+   }
+  },
+  {
+   "id": "pilot_portrait_tarn.png",
+   "path": "res://assets/ui/pilots/tarn.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/class_card.gd",
+   "provenance": {
+    "recipe": "tools/bake_pilot_portraits.gd",
+    "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+    "note": "Seated pilot drawn from the game's own models for the choice cards"
    }
   }
  ],
@@ -53022,6 +53202,13 @@
   "pilot_patch_anim",
   "pilot_patch_anim_tripo",
   "pilot_pinion_wing",
+  "pilot_portrait_demolitions_caster.png",
+  "pilot_portrait_line_splicer.png",
+  "pilot_portrait_pylon_engineer.png",
+  "pilot_portrait_remembered_cannon.png",
+  "pilot_portrait_runner_gunner.png",
+  "pilot_portrait_tally.png",
+  "pilot_portrait_tarn.png",
   "pilot_ratchet_wheel",
   "pilot_rivet_anim_tripo",
   "pilot_sable_anim_tripo",
@@ -53494,10 +53681,18 @@
   "windward_mesa_detail1",
   "windward_mesa_detail2",
   "wire_rooms",
+  "works_ah.webp",
   "works_conveyor",
   "works_derrick",
+  "works_nr.webp",
   "works_sluice",
   "workshop-enamel-painted.webp",
+  "world_one_ah.webp",
+  "world_one_nr.webp",
+  "world_three_ah.webp",
+  "world_three_nr.webp",
+  "world_two_ah.webp",
+  "world_two_nr.webp",
   "yard_bank_rib",
   "yard_bank_rib_detail1",
   "yard_barge_lit",
