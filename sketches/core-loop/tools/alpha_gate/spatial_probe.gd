@@ -83,7 +83,6 @@ const CONTAINER_GROUP_NAMES := {
 	"Landmarks": true,
 	"Delivery": true,
 	"Banks": true,
-	"RimCut": true,
 }
 
 const AIRBORNE_SELF_PREFIXES := [
