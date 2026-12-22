@@ -1693,16 +1693,6 @@
    "near": "east_drift_10: carts of tailings left"
   },
   {
-   "id": "s126_low_stones",
-   "template": "low_stones",
-   "at": [
-    -99.1,
-    67.3
-   ],
-   "yaw_deg": 46.4,
-   "near": "west_breakthrough_3: rimstone and lichen"
-  },
-  {
    "id": "s127_mid_column_field",
    "template": "mid_column_field",
    "at": [
@@ -1711,16 +1701,6 @@
    ],
    "yaw_deg": -133.6,
    "near": "west_breakthrough_3: basalt stubs, lichen caps"
-  },
-  {
-   "id": "s129_pump_station",
-   "template": "pump_station",
-   "at": [
-    -100.0,
-    180.0
-   ],
-   "yaw_deg": 129.2,
-   "near": "crosscut_drift: pumped dry, left parked"
   },
   {
    "id": "f10_low_gear",

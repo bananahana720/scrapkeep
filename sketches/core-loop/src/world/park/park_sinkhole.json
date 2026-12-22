@@ -201,7 +201,7 @@
   {"id": "west_gallery_vent", "kind": "launcher", "site": "west_gallery_9", "recipe": "geyser_vent", "style": "geyser", "at": [-143.6, -102.2], "radius": 5.0, "target": [-110.2, -91.1, -63.9], "floor": 16.0, "min_flight": 2.2, "charge": 2.5},
   {"id": "main_tube_lower_vent", "kind": "launcher", "site": "main_tube_lower_2", "recipe": "geyser_vent", "style": "geyser", "at": [-34.1, 33.2], "radius": 5.0, "target": [-73.1, -94.5, 62.7], "floor": 16.0, "min_flight": 2.2, "charge": 3.0},
   {"id": "sealed_crosscut", "kind": "cracked_wall", "site": "crosscut_drift", "recipe": "gauge", "finish": "bore", "at": [-12, 72], "size": [10, 8, 1.4], "turn": 0, "kit": "crust_wall", "cache": {"at": [-1, 104], "face": [-1, 0]}, "codex": {"id": "sinkhole_crosscut_cache", "title": "Crosscut cache", "category": "world", "name": "Crosscut cache", "hint": "A crust wall sealing a straight way past the lower bend.", "clue": "Roll fast through the crust wall at the lower bend", "text": "The drift crew plugged the crosscut behind their last salvage haul."}},
-  {"id": "cave_breath", "kind": "thermal", "site": "skylight_2", "recipe": "geyser_vent", "finish": "bore", "at": [33, -41], "radius": 5.0, "height": 40.0},
+  {"id": "cave_breath", "kind": "thermal", "site": "skylight_2", "recipe": "geyser_vent", "finish": "bore", "at": [33, -41], "radius": 5.0, "height": 16.0},
   {"id": "great_room_lift", "kind": "lift", "site": "great_room", "recipe": "lift_platform", "at": [66, -6], "radius": 4.5, "rise": 50.0, "charge": 3.2, "offset": 0.0},
   {"id": "drift_valve", "kind": "valve", "site": "east_drift_3", "recipe": "gauge", "at": [195.4, -272.1], "door": {"at": [207.2, -277.5], "size": [10, 5, 1], "turn": 1.57}, "vent": null, "cache": {"at": [214, -278]}, "codex": {"id": "sinkhole_drift_valve_cache", "title": "East drift recess", "category": "world", "name": "East drift recess", "hint": "A pressure wheel outside the east drift door.", "clue": "Ram the east drift valve + the sinking door", "text": "A jammed east drift valve keeps the repair recess shut until you knock it open."}},
   {"id": "cenote_raft", "kind": "barge", "site": "west_cenote", "recipe": "barge", "a": [-335, -84.8, -215], "b": [-300, -85.3, -195], "size": [14, 1.2, 14], "travel": 6.0, "dwell": 2.0, "offset": 0.0},
@@ -219,7 +219,7 @@
  ],
  "activity_rows": [
   {"id": "great_room_camp", "activity": "enemy_camp", "site": "great_room", "at": [0, -20], "pack": ["burrower", "drill_crew", "lamp_swarm"], "pay": {"named": "pylon_capacitor", "rarities": ["common"]}},
-  {"id": "east_chamber_bounty", "activity": "hauler_bounty", "site": "east_chamber", "at": [176, 36], "pack": [], "pay": {"rarities": ["common", "rare"]}},
+  {"id": "east_chamber_bounty", "activity": "hauler_bounty", "site": "east_chamber", "at": [185, 34], "pack": [], "pay": {"rarities": ["common", "rare"]}},
   {"id": "west_chamber_cache", "activity": "cracked_cache", "site": "west_chamber", "at": [-226, -18], "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "malpais_ridge_relay", "activity": "hold_the_relay", "site": "lava_channel_18", "at": [-108, -388], "pack": [], "pay": {"rarities": ["common", "rare"]}},
   {"id": "caisson_balcony_cache", "activity": "cracked_cache", "site": "main_tube_lower_9", "at": [50.8, 230.2], "face": [1, -1], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}

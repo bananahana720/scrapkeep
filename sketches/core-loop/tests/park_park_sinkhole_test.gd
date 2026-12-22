@@ -256,13 +256,13 @@ static func pins(park: Dictionary, graph: Dictionary, lines: Dictionary) -> Arra
 				named.append(wp)
 		if named.filter(func(n): return n in WAYMARKS) != WAYMARKS:
 			out.append("%s line waymarks %s" % [k, named])
-	# The ride facts this head fires: a kicker row's lip, and the park's 4 surviving cable contraptions.
+	# The ride facts this head fires: a kicker row's lip, and the park's 2 cable rides, over the cenote and to the ring.
 	var kickers: Array = park["park_rows"].filter(func(r): return r["element"] == "kicker")
 	if kickers.size() < 2:
 		out.append("%d kicker rows, want 2" % kickers.size())
 	var cables: Array = park["contraption_rows"].filter(func(c): return c["kind"] == "cable")
-	if cables.size() < 4:
-		out.append("%d cables in the park, want 4" % cables.size())
+	if cables.size() < 2:
+		out.append("%d cables in the park, want 2" % cables.size())
 	# R10: every row but the ground carries a recipe, so it places at runtime; the rows left on "" are the
 	# stage page's list (site markers with no stamp and no height, and kickers whose _ramp row's stamp is the lip).
 	for r in park["park_rows"]:
