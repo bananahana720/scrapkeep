@@ -15,9 +15,6 @@ const WAITING := "attack_budget_wait"
 const OFF_META := "attack_budget_off"
 const LAST_META := "attack_budget_last"
 const VOLLEY_META := "attack_budget_volley"
-const ANCHOR_GROUP := "harpoon_anchor"
-const HIVE_FAMILY := "swarm"
-const DEFEND_RADIUS := 40.0
 const PACK_META := "pack_seq"
 const CLOCKED_OUT_META := "clocked_out_until"
 const ALLY_ATTACKING := "ally_attack_budget"
@@ -28,30 +25,20 @@ const ALLY_LATE := 3
 const ALLY_MIN_GAP := 0.25
 const HEAD_META := "_attack_budget_head"
 const ALLY_HEAD_META := "_attack_budget_ally_head"
-const HIVES_META := "_attack_budget_hives"
 
 static var _spatial_query := Callable()
-static var _hives_frame := -1
-static var _hives_root_id := 0
-static var _hives_cache: Array = []
 static var _head_cache := {}
 static var _volley_count := 0
 
 
 static func _reset() -> void:
 	_spatial_query = Callable()
-	_hives_frame = -1
-	_hives_root_id = 0
-	_hives_cache = []
 	_head_cache.clear()
 	_volley_count = 0
 	LandingBook._reset()
 
 
 static func reset_tree(tree: SceneTree) -> void:
-	_hives_frame = -1
-	_hives_root_id = 0
-	_hives_cache = []
 	_head_cache.clear()
 	_volley_count = 0
 	LandingBook._reset()
@@ -130,9 +117,6 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 	if not unit.is_inside_tree() or _off(unit):
 		return true
 	var tree := unit.get_tree()
-	if defends_hive(unit, tree):
-		withdraw(unit)
-		return true
 	if LandingBook.slow() and hurts:
 		return _ask_slow(unit, tree, lead)
 	_drop_reservation(unit)
@@ -193,7 +177,7 @@ static func _stamp(unit: Node, tree: SceneTree) -> void:
 static func ask_if_slow(unit: Node, lead: float) -> bool:
 	if not unit.is_inside_tree() or _off(unit):
 		return true
-	if LandingBook.slow() and not defends_hive(unit, unit.get_tree()):
+	if LandingBook.slow():
 		return _ask_slow(unit, unit.get_tree(), lead)
 	if not unit.is_in_group(ATTACKING):
 		withdraw(unit)
@@ -208,8 +192,6 @@ static func ask_follow_up(unit: Node, lead: float) -> bool:
 	if not unit.is_inside_tree() or _off(unit):
 		return true
 	var tree := unit.get_tree()
-	if defends_hive(unit, tree):
-		return true
 	var body := unit as Node3D
 	if not LandingBook.slow():
 		if not (_gap_open(tree) or _joins_volley(unit, tree)):
@@ -251,45 +233,6 @@ static func forget(unit: Node) -> void:
 	LandingBook.cancel(unit, LandingBook.ELITE)
 	release(unit)
 	withdraw(unit)
-
-
-static func defends_hive(unit: Node, tree: SceneTree) -> bool:
-	var at: Vector3 = (unit as Node3D).global_position
-	var r_sq := DEFEND_RADIUS * DEFEND_RADIUS
-	for hive in _hive_defenders(tree):
-		if not is_instance_valid(hive):
-			continue
-		if hive.has_method("is_dead") and hive.is_dead():
-			continue
-		var hp: Vector3 = (hive as Node3D).global_position
-		var dx := hp.x - at.x
-		var dy := hp.y - at.y
-		var dz := hp.z - at.z
-		if dx * dx + dy * dy + dz * dz <= r_sq:
-			return true
-	return false
-
-
-static func _hive_defenders(tree: SceneTree) -> Array:
-	if tree == null or tree.root == null:
-		return []
-	var frame := Engine.get_physics_frames()
-	var root_id := tree.root.get_instance_id()
-	if _hives_frame == frame and _hives_root_id == root_id:
-		return _hives_cache
-	var hives: Array = []
-	for hive in tree.get_nodes_in_group(ANCHOR_GROUP):
-		if not is_instance_valid(hive):
-			continue
-		if hive.get("kind") != "warden" or hive.get("family") != HIVE_FAMILY:
-			continue
-		if hive.has_method("is_dead") and hive.is_dead():
-			continue
-		hives.append(hive)
-	_hives_frame = frame
-	_hives_root_id = root_id
-	_hives_cache = hives
-	return hives
 
 
 static func _is_head(unit: Node, tree: SceneTree, group: String, meta_key: String) -> bool:

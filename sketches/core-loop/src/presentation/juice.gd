@@ -189,7 +189,7 @@ func setup(ctx_ref) -> void:
 	events.enemy_struck.connect(_on_enemy_struck)
 	events.enemy_killed.connect(_on_killed)
 	events.scrap_collected.connect(_on_scrap)
-	events.player_hit.connect(_on_player_hit)
+	events.player_blow.connect(_on_player_hit)
 	events.shot_fired.connect(_on_shot)
 	events.stage_entered.connect(func(_stage: int, _retry: bool): _reset())
 	for signal_name in ["stage_content_cleared", "boss_arena_entered"]:
@@ -1022,8 +1022,12 @@ func _on_near_miss(_kind: String, at: Vector3) -> void:
 		vfx.glyph("near_miss", at, 1.0, 4.0, 0.3, Vector3.UP, "ring", Color(0, 0, 0, 0), "P2")
 
 
-func _on_player_hit(amount: float, source: String) -> void:
+# Draws only what the accepted blow says: its side and whether it was marked.
+func _on_player_hit(blow: Dictionary) -> void:
 	var row := EventKinds.juice("player_hit")
+	var amount: float = blow["amount"]
+	var source: String = blow["source"]
+	var big: bool = blow["marked"]
 	_log_push(hook_log, ["edge_flash", "player_hit"])
 	squash(float(row["squash"]), Vector3.ZERO)
 	rumble("player_hit", clampf(0.5 + amount / 30.0, 0.5, 1.0))
@@ -1032,11 +1036,17 @@ func _on_player_hit(amount: float, source: String) -> void:
 		number_sink.call("player", amount, player.shown_position() + Vector3.UP * 1.4, "kinetic", team, false)
 	if vfx == null:
 		return
-	var from = null
-	var last: Dictionary = ctx.spawner.get("last_player_hit") if ctx.spawner != null and ctx.spawner.get("last_player_hit") != null else {}
-	if not last.is_empty() and Engine.get_physics_frames() - int(last.get("frame", -100)) <= 2:
-		from = last["from"]
-	vfx.edge_flash(_screen_direction(from), DamageNumbers.effect_colour("kinetic", team), float(row["edge_alpha"]) * clampf(0.6 + amount / 25.0, 0.6, 1.0), float(row["edge_s"]))
+	var from = blow["from"] if (blow["from"] as Vector3).is_finite() else null
+	var colour := DamageNumbers.effect_colour("kinetic", team)
+	if not big:
+		vfx.edge_flash(_screen_direction(from), colour, float(row["edge_alpha"]) * clampf(0.6 + amount / 25.0, 0.6, 1.0), float(row["edge_s"]))
+		return
+	vfx.edge_flash(_screen_direction(from), colour, float(row["big_edge_alpha"]), float(row["big_edge_s"]), float(row["big_band"]))
+	var ball: Vector3 = player.shown_position()
+	var side := Vector3.ZERO if from == null else Vector3(from.x - ball.x, 0.0, from.z - ball.z).normalized()
+	_camera("kick", "player_hit", -side, float(row["big_kick"]))
+	if not _reduced_motion:
+		vfx.burst("debris", ball + side * 0.8 + player.planar_velocity() * 0.12, Palette.STEEL, int(row["big_shards"]))
 
 
 func _screen_direction(from) -> Vector2:

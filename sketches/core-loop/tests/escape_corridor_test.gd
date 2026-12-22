@@ -10,6 +10,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
 const T := preload("res://tests/support/t.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
 var _t := T.new("escape_corridor_test")
 var _game
@@ -96,6 +97,8 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_t.eq("body flares", body.escape_cue(), "flare")
+	_game.player.set_velocity_now(Vector3.ZERO)
+	AttackBudget.reset_tree(self)
 	_hit()
 	_t.eq("second low hit acts nothing", _acts.size(), 1)
 	_t.eq("window does not re-open", _windows, 1)

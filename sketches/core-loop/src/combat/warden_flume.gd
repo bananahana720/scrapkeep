@@ -2,7 +2,6 @@ extends RefCounted
 
 const Swing := preload("res://src/combat/flume_swing.gd")
 const Pressure := preload("res://src/combat/flume_pressure.gd")
-const DamageRule := preload("res://src/core/damage_rule.gd")
 
 # One volley cracks a chunk. A later volley or a pass through the eye
 # finishes it. Reuse the posture crack so the plate shows the half hit.
@@ -39,7 +38,6 @@ var clock := 0.0
 var _view
 var _released := false
 var _help_dir := Vector3.ZERO
-var _grace := 0.0
 var _lift_left := 0.0
 var _bank_reach := true
 var _returning := false
@@ -102,7 +100,6 @@ func step(w, dt: float) -> void:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
 		_log(w, "start")
 	clock += dt
-	_grace = maxf(0.0, _grace - dt)
 	var pilot = ctx.player
 	var ball: Vector3 = pilot.shown_position()
 	var v: Vector3 = pilot.planar_velocity()
@@ -218,11 +215,8 @@ func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
 
 
 func _hurt(w, kind: String, push: Vector3) -> void:
-	if _grace > 0.0:
-		return
-	_grace = 0.8
 	_source = kind
-	w.deal_big_hit(DamageRule.shove(w.fleet.ctx.player.planar_velocity(), push))
+	w.deal_big_hit(push)
 	_source = ""
 
 

@@ -1,7 +1,6 @@
 extends RefCounted
 
 const Count := preload("res://src/combat/dam_count.gd")
-const DamageRule := preload("res://src/core/damage_rule.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const CORE_RADIUS := 4.6
@@ -33,7 +32,6 @@ class GatePosture extends "res://src/combat/boss_posture.gd":
 
 var count := Count.new()
 var vent := Vent.new()
-var _grace := 0.0
 var riding := false
 var timber := false
 var _running := false
@@ -126,7 +124,6 @@ func step(w, delta: float) -> void:
 	var target := clampf(ball.x - w.home.x, -33.0, 33.0)
 	var across := clampf(target - count.lane * Count.PITCH, -side, side) if riding else 0.0
 	_reach = move_toward(_reach, across, (24.0 if count.phase == 1 else 15.0) * delta)
-	_grace = maxf(0.0, _grace - delta)
 	_pressure(w, delta, ball, v)
 	var cycle := count.turns
 	count.advance(delta, ball.x - w.home.x)
@@ -249,11 +246,6 @@ func _pressure(w, delta: float, ball: Vector3, velocity: Vector3) -> void:
 
 
 func _hurt(w, kind: String) -> void:
-	if _grace > 0.0:
-		return
-	_grace = 0.8
-	if kind != "steam":
-		_struck = true
 	var pilot = w.fleet.ctx.player
 	var push := Vector3(0, 3, -9)
 	if kind == "steam":
@@ -261,7 +253,8 @@ func _hurt(w, kind: String) -> void:
 		away.y = 0.0
 		push = away.normalized() * 9.0 + Vector3.UP * 4.0
 	_source = kind
-	w.deal_big_hit(DamageRule.shove(pilot.planar_velocity(), push), 1.0)
+	if w.deal_big_hit(push) and kind != "steam":
+		_struck = true
 	_source = ""
 
 
