@@ -265,18 +265,18 @@ def _add_boiler_body_clean(part, cx, cy, base_z, length, r_out, thick, arc_segs,
     # Inner ash bed and half-burned split wood stubs resting inside the bottom of the bowl.
     ash_segs = 6 if lod <= 1 else 4
     part.rock(
-        "camp_concrete", (cx - 0.06, cy, base_z - 0.56), (0.72, 0.44, 0.16),
-        rng, segs_u=ash_segs, flat_top=0.55, rgb=(0.30, 0.0, 0.88),
+        "camp_concrete", (cx - 0.06, cy, base_z - 0.56), (0.76, 0.48, 0.22),
+        rng, segs_u=ash_segs, flat_top=0.45, rgb=(0.30, 0.0, 0.88),
     )
     if lod == 0:
         for ex, ey, er in ((-0.34, -0.10, 0.08), (-0.08, 0.06, 0.09), (0.18, -0.06, 0.07), (0.42, 0.10, 0.08)):
-            part.rock("camp_concrete", (cx + ex, cy + ey, base_z - 0.42), (er, er * 0.85, er * 0.55), rng, segs_u=5, flat_top=0.2, rgb=(0.12, 0.0, 0.96))
+            part.rock("camp_concrete", (cx + ex, cy + ey, base_z - 0.45), (er, er * 0.85, er * 0.65), rng, segs_u=5, flat_top=0.2, rgb=(0.12, 0.0, 0.96))
     if lod <= 1:
         char_logs = [
-            ((-0.44, -0.10, base_z - 0.34), (0.24, 0.14, base_z - 0.24), 0.068),
-            ((-0.30, 0.18, base_z - 0.32), (0.36, -0.16, base_z - 0.21), 0.060),
-            ((0.02, -0.22, base_z - 0.35), (0.58, 0.08, base_z - 0.27), 0.056),
-            ((-0.56, 0.08, base_z - 0.30), (-0.08, -0.02, base_z - 0.17), 0.052),
+            ((-0.44, -0.10, base_z - 0.44), (0.24, 0.14, base_z - 0.34), 0.074),
+            ((-0.30, 0.18, base_z - 0.42), (0.36, -0.16, base_z - 0.31), 0.066),
+            ((0.02, -0.22, base_z - 0.45), (0.58, 0.08, base_z - 0.37), 0.062),
+            ((-0.56, 0.08, base_z - 0.40), (-0.08, -0.02, base_z - 0.27), 0.058),
         ]
         for a, b, rad in char_logs:
             part.rod("camp_plank", a, b, rad, segs=7 if lod == 0 else 5, r2=rad * 0.82, rgb=(0.05, 0.0, 0.96))

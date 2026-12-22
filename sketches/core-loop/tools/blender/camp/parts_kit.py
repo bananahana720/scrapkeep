@@ -60,13 +60,14 @@ def reset_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def make_material(slot, preview=False):
-    name = slot
-    mat = bpy.data.materials.get(name)
-    if mat is not None and not preview:
-        return mat
+def make_material(slot, preview=False, mat=None):
     if mat is None:
-        mat = bpy.data.materials.new(name)
+        name = slot
+        mat = bpy.data.materials.get(name)
+        if mat is not None and not preview:
+            return mat
+        if mat is None:
+            mat = bpy.data.materials.new(name)
     spec = CAMP_SLOTS[slot]
     mat.use_nodes = True
     nt = mat.node_tree
@@ -475,10 +476,12 @@ def export_camp_glb(root, path):
 
 
 def enable_preview_materials():
-    """Upgrade existing camp_* materials with vertex-colour dust/oil/rust preview shaders."""
+    """Upgrade existing camp_* materials (including .001 duplicates from multi-GLB import)
+    with vertex-colour dust/oil/rust preview shaders."""
     for mat in list(bpy.data.materials):
-        if mat.name in CAMP_SLOTS:
-            make_material(mat.name, preview=True)
+        base = mat.name.split(".")[0]
+        if base in CAMP_SLOTS:
+            make_material(base, preview=True, mat=mat)
 
 
 def setup_camp_light(scene, target=(0, 0, 0.8), size=3.0):

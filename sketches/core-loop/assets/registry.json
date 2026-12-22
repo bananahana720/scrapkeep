@@ -1913,6 +1913,567 @@
    }
   },
   {
+   "id": "fence_hoop",
+   "path": "res://assets/models/camp/fence_hoop.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Flattened flume iron hoop strap with hammered waviness and tension lug shoe."
+   }
+  },
+  {
+   "id": "fence_hoop_lod1",
+   "path": "res://assets/models/camp/fence_hoop_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Flattened flume iron hoop strap with hammered waviness and tension lug shoe. LOD1."
+   }
+  },
+  {
+   "id": "fence_hoop_lod2",
+   "path": "res://assets/models/camp/fence_hoop_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Flattened flume iron hoop strap with hammered waviness and tension lug shoe. LOD2."
+   }
+  },
+  {
+   "id": "fence_post",
+   "path": "res://assets/models/camp/fence_post.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Old creosote railway sleeper stood on end with tie-plate remnants and top iron band."
+   }
+  },
+  {
+   "id": "fence_post_lod1",
+   "path": "res://assets/models/camp/fence_post_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Old creosote railway sleeper stood on end with tie-plate remnants and top iron band. LOD1."
+   }
+  },
+  {
+   "id": "fence_post_lod2",
+   "path": "res://assets/models/camp/fence_post_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Old creosote railway sleeper stood on end with tie-plate remnants and top iron band. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_a",
+   "path": "res://assets/models/camp/fence_stave_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant a (grey outside, water-dark inside, hoop rust bands)."
+   }
+  },
+  {
+   "id": "fence_stave_a_lod1",
+   "path": "res://assets/models/camp/fence_stave_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant a (grey outside, water-dark inside, hoop rust bands). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_a_lod2",
+   "path": "res://assets/models/camp/fence_stave_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant a (grey outside, water-dark inside, hoop rust bands). LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_a_mended",
+   "path": "res://assets/models/camp/fence_stave_a_mended.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant a with riveted iron plate and wrapped wire."
+   }
+  },
+  {
+   "id": "fence_stave_a_mended_lod1",
+   "path": "res://assets/models/camp/fence_stave_a_mended_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant a with riveted iron plate and wrapped wire. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_a_mended_lod2",
+   "path": "res://assets/models/camp/fence_stave_a_mended_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant a with riveted iron plate and wrapped wire. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_a_split",
+   "path": "res://assets/models/camp/fence_stave_a_split.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant a (low grounded stub + high flying piece)."
+   }
+  },
+  {
+   "id": "fence_stave_a_split_lod1",
+   "path": "res://assets/models/camp/fence_stave_a_split_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant a (low grounded stub + high flying piece). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_a_split_lod2",
+   "path": "res://assets/models/camp/fence_stave_a_split_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant a (low grounded stub + high flying piece). LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_b",
+   "path": "res://assets/models/camp/fence_stave_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant b (grey outside, water-dark inside, hoop rust bands)."
+   }
+  },
+  {
+   "id": "fence_stave_b_lod1",
+   "path": "res://assets/models/camp/fence_stave_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant b (grey outside, water-dark inside, hoop rust bands). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_b_lod2",
+   "path": "res://assets/models/camp/fence_stave_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant b (grey outside, water-dark inside, hoop rust bands). LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_b_mended",
+   "path": "res://assets/models/camp/fence_stave_b_mended.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant b with riveted iron plate and wrapped wire."
+   }
+  },
+  {
+   "id": "fence_stave_b_mended_lod1",
+   "path": "res://assets/models/camp/fence_stave_b_mended_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant b with riveted iron plate and wrapped wire. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_b_mended_lod2",
+   "path": "res://assets/models/camp/fence_stave_b_mended_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant b with riveted iron plate and wrapped wire. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_b_split",
+   "path": "res://assets/models/camp/fence_stave_b_split.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant b (low grounded stub + high flying piece)."
+   }
+  },
+  {
+   "id": "fence_stave_b_split_lod1",
+   "path": "res://assets/models/camp/fence_stave_b_split_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant b (low grounded stub + high flying piece). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_b_split_lod2",
+   "path": "res://assets/models/camp/fence_stave_b_split_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant b (low grounded stub + high flying piece). LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_c",
+   "path": "res://assets/models/camp/fence_stave_c.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant c (grey outside, water-dark inside, hoop rust bands)."
+   }
+  },
+  {
+   "id": "fence_stave_c_lod1",
+   "path": "res://assets/models/camp/fence_stave_c_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant c (grey outside, water-dark inside, hoop rust bands). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_c_lod2",
+   "path": "res://assets/models/camp/fence_stave_c_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant c (grey outside, water-dark inside, hoop rust bands). LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_c_mended",
+   "path": "res://assets/models/camp/fence_stave_c_mended.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant c with riveted iron plate and wrapped wire."
+   }
+  },
+  {
+   "id": "fence_stave_c_mended_lod1",
+   "path": "res://assets/models/camp/fence_stave_c_mended_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant c with riveted iron plate and wrapped wire. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_c_mended_lod2",
+   "path": "res://assets/models/camp/fence_stave_c_mended_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant c with riveted iron plate and wrapped wire. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_c_split",
+   "path": "res://assets/models/camp/fence_stave_c_split.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant c (low grounded stub + high flying piece)."
+   }
+  },
+  {
+   "id": "fence_stave_c_split_lod1",
+   "path": "res://assets/models/camp/fence_stave_c_split_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant c (low grounded stub + high flying piece). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_c_split_lod2",
+   "path": "res://assets/models/camp/fence_stave_c_split_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant c (low grounded stub + high flying piece). LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_d",
+   "path": "res://assets/models/camp/fence_stave_d.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant d (grey outside, water-dark inside, hoop rust bands)."
+   }
+  },
+  {
+   "id": "fence_stave_d_lod1",
+   "path": "res://assets/models/camp/fence_stave_d_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant d (grey outside, water-dark inside, hoop rust bands). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_d_lod2",
+   "path": "res://assets/models/camp/fence_stave_d_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant d (grey outside, water-dark inside, hoop rust bands). LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_d_mended",
+   "path": "res://assets/models/camp/fence_stave_d_mended.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant d with riveted iron plate and wrapped wire."
+   }
+  },
+  {
+   "id": "fence_stave_d_mended_lod1",
+   "path": "res://assets/models/camp/fence_stave_d_mended_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant d with riveted iron plate and wrapped wire. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_d_mended_lod2",
+   "path": "res://assets/models/camp/fence_stave_d_mended_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant d with riveted iron plate and wrapped wire. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_d_split",
+   "path": "res://assets/models/camp/fence_stave_d_split.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant d (low grounded stub + high flying piece)."
+   }
+  },
+  {
+   "id": "fence_stave_d_split_lod1",
+   "path": "res://assets/models/camp/fence_stave_d_split_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant d (low grounded stub + high flying piece). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_d_split_lod2",
+   "path": "res://assets/models/camp/fence_stave_d_split_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant d (low grounded stub + high flying piece). LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_e",
+   "path": "res://assets/models/camp/fence_stave_e.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant e (grey outside, water-dark inside, hoop rust bands)."
+   }
+  },
+  {
+   "id": "fence_stave_e_lod1",
+   "path": "res://assets/models/camp/fence_stave_e_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant e (grey outside, water-dark inside, hoop rust bands). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_e_lod2",
+   "path": "res://assets/models/camp/fence_stave_e_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Curved wooden flume stave variant e (grey outside, water-dark inside, hoop rust bands). LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_e_mended",
+   "path": "res://assets/models/camp/fence_stave_e_mended.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant e with riveted iron plate and wrapped wire."
+   }
+  },
+  {
+   "id": "fence_stave_e_mended_lod1",
+   "path": "res://assets/models/camp/fence_stave_e_mended_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant e with riveted iron plate and wrapped wire. LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_e_mended_lod2",
+   "path": "res://assets/models/camp/fence_stave_e_mended_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Mended curved flume stave variant e with riveted iron plate and wrapped wire. LOD2."
+   }
+  },
+  {
+   "id": "fence_stave_e_split",
+   "path": "res://assets/models/camp/fence_stave_e_split.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant e (low grounded stub + high flying piece)."
+   }
+  },
+  {
+   "id": "fence_stave_e_split_lod1",
+   "path": "res://assets/models/camp/fence_stave_e_split_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant e (low grounded stub + high flying piece). LOD1."
+   }
+  },
+  {
+   "id": "fence_stave_e_split_lod2",
+   "path": "res://assets/models/camp/fence_stave_e_split_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fence.py",
+    "note": "Split curved flume stave variant e (low grounded stub + high flying piece). LOD2."
+   }
+  },
+  {
    "id": "fire_boiler",
    "path": "res://assets/models/camp/fire_boiler.glb",
    "class": "park_large",
@@ -54592,6 +55153,57 @@
   "fd_scooter",
   "fd_trolley",
   "fd_valve_wheel",
+  "fence_hoop",
+  "fence_hoop_lod1",
+  "fence_hoop_lod2",
+  "fence_post",
+  "fence_post_lod1",
+  "fence_post_lod2",
+  "fence_stave_a",
+  "fence_stave_a_lod1",
+  "fence_stave_a_lod2",
+  "fence_stave_a_mended",
+  "fence_stave_a_mended_lod1",
+  "fence_stave_a_mended_lod2",
+  "fence_stave_a_split",
+  "fence_stave_a_split_lod1",
+  "fence_stave_a_split_lod2",
+  "fence_stave_b",
+  "fence_stave_b_lod1",
+  "fence_stave_b_lod2",
+  "fence_stave_b_mended",
+  "fence_stave_b_mended_lod1",
+  "fence_stave_b_mended_lod2",
+  "fence_stave_b_split",
+  "fence_stave_b_split_lod1",
+  "fence_stave_b_split_lod2",
+  "fence_stave_c",
+  "fence_stave_c_lod1",
+  "fence_stave_c_lod2",
+  "fence_stave_c_mended",
+  "fence_stave_c_mended_lod1",
+  "fence_stave_c_mended_lod2",
+  "fence_stave_c_split",
+  "fence_stave_c_split_lod1",
+  "fence_stave_c_split_lod2",
+  "fence_stave_d",
+  "fence_stave_d_lod1",
+  "fence_stave_d_lod2",
+  "fence_stave_d_mended",
+  "fence_stave_d_mended_lod1",
+  "fence_stave_d_mended_lod2",
+  "fence_stave_d_split",
+  "fence_stave_d_split_lod1",
+  "fence_stave_d_split_lod2",
+  "fence_stave_e",
+  "fence_stave_e_lod1",
+  "fence_stave_e_lod2",
+  "fence_stave_e_mended",
+  "fence_stave_e_mended_lod1",
+  "fence_stave_e_mended_lod2",
+  "fence_stave_e_split",
+  "fence_stave_e_split_lod1",
+  "fence_stave_e_split_lod2",
   "find_kit",
   "fire_boiler",
   "fire_boiler_lod1",
