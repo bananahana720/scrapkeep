@@ -2093,7 +2093,7 @@ static func whole_lines(column: Control, window: float) -> float:
 	return end
 
 
-func _end_on_a_line(scroll: ScrollContainer, column: Control, window: float) -> void:
+func _end_on_a_line(scroll, column, window: float) -> void:
 	if is_instance_valid(scroll) and is_instance_valid(column):
 		scroll.custom_minimum_size.y = whole_lines(column, window)
 

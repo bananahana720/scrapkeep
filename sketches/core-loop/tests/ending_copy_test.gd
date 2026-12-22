@@ -99,15 +99,15 @@ func _play_copy(seq, looked_at: Array) -> void:
 		seq.advance(t - seq.elapsed)
 		if not phase_seen.has(seq.phase):
 			phase_seen.append(seq.phase)
-		var spoken: bool = seq._copy.visible and seq._copy.text != ""
+		var words: String = seq.words_shown()
 		if seq.phase in ["credits", "supper"]:
-			if spoken:
-				under_supper.append(seq._copy.text)
+			if words != "":
+				under_supper.append(words)
 			var look: String = seq.supper.heeding()
 			if look != "" and not _tail_is(looks, look):
 				looks.append(look)
-		elif seq.phase != "flyover" and spoken and not _tail_is(seen, seq._copy.text):
-			seen.append(seq._copy.text)
+		elif seq.phase != "flyover" and words != "" and not _tail_is(seen, words):
+			seen.append(words)
 	var want: Array = []
 	for world in Worlds.ROWS:
 		want.append_array(Worlds.ENDING.log[int(world.id)])

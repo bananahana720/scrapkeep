@@ -241,6 +241,11 @@ func words_font_size() -> int:
 	return _copy.get_theme_font_size("font_size")
 
 
+# The line under the picture as the player sees it, empty when none stands there.
+func words_shown() -> String:
+	return _copy.text if _copy.visible else ""
+
+
 func words_rect() -> Rect2:
 	return _copy.get_global_rect()
 

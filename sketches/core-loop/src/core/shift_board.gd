@@ -7,7 +7,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const RowCheck := preload("res://src/core/row_check.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 
-const FIELDS := ["name", "text", "when", "stamp", "pays", "pilot"]
+const FIELDS := ["name", "text", "when", "stamp", "pays", "pilot", "any_win"]
 const WORLD_FIELDS := ["name", "text", "when", "stamp", "pays", "pilot", "act", "gate_rung", "hidden_until_stamped"]
 const PAY_KINDS := ["pilot", "cosmetic", "item", "tune", "option"]
 const WORLD_PAY_KINDS := ["pilot", "cosmetic", "item", "tune", "option", "mark"]
