@@ -16,6 +16,7 @@ const Bindings := preload("res://src/core/bindings.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -815,6 +816,20 @@ func add_velocity(push: Vector3) -> void:
 	if axis != Vector3.ZERO:
 		_rigid.angular_velocity += axis / Tuning.RADIUS
 	state.velocity += push
+
+
+# A hit from the world or an enemy: added to the roll under the damage rule's
+# limits. Only the player's own moves may replace the velocity or cut the line.
+func shove(push: Vector3) -> void:
+	add_velocity(DamageRule.shove(state.velocity, push))
+
+
+# Wind and water, one step of it: pushes toward `top` along `dir`. A ball already
+# that fast that way keeps its speed, and a rolling one is never pushed back.
+func carry(dir: Vector3, top: float, accel: float, delta: float) -> void:
+	var gain := clampf(top - state.velocity.dot(dir), 0.0, accel * delta)
+	if gain > 0.0 and delta > 0.0:
+		add_external_accel(DamageRule.shove(state.velocity, dir * gain) / delta)
 
 
 func _on_boosted(dir: Vector3) -> void:
