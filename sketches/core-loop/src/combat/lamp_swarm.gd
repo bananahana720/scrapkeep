@@ -17,7 +17,7 @@ const SCATTER_SPEED := 7.0
 const PRIMARY_WARN := 0.9
 const PRIMARY_LIVE := 3.0
 
-const BEAM_WARN := 0.85
+const BEAM_WARN := 0.9
 const BEAM_LIVE := 1.6
 const BEAM_LENGTH := 16.0
 const BEAM_WIDTH := 2.8
@@ -155,6 +155,11 @@ func _use_flash_beam() -> bool:
 	return blooms > flash_beams
 
 
+# The bloom only lures; the flash beam burns.
+func attack_hurts() -> bool:
+	return _use_flash_beam()
+
+
 func beam_apex() -> Vector3:
 	return _beam_apex
 
@@ -176,7 +181,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
 	_clear_telegraph()
-	_telegraph = Telegraph.wave(world_root, terrain, global_position, BLOOM_RADIUS, BLOOM_SPEED, warn_seconds, BLOOM_REACH)
+	_telegraph = Telegraph.wave(world_root, terrain, global_position, grown(BLOOM_RADIUS), BLOOM_SPEED, warn_seconds, BLOOM_REACH)
 	_bloom_met = false
 	_facts_begin(_telegraph)
 	return _telegraph
@@ -279,7 +284,7 @@ func _live(delta: float) -> bool:
 
 
 func _meet_bloom(to: Vector3) -> void:
-	if _bloom_met or to.length() > BLOOM_RADIUS or fleet == null:
+	if _bloom_met or to.length() > grown(BLOOM_RADIUS) or fleet == null:
 		return
 	_bloom_met = true
 	fleet.discover("lure_bloom", _real_ball())

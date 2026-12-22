@@ -14,6 +14,7 @@ const BEACON_PATH := "res://src/core/beacon.gd"
 const SECRETS_PATH := "res://src/core/secrets.gd"
 const CODEX_PATH := "res://src/core/codex.gd"
 const RUN_LOG_PATH := "res://src/core/run_log.gd"
+const HIT_LOG_PATH := "res://src/core/hit_log.gd"
 const RUN_MOMENTS_PATH := "res://src/core/run_moments.gd"
 const Profile := preload("res://src/core/profile.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -38,6 +39,7 @@ const FIELD_NOTES_PATH := "res://src/ui/field_notes.gd"
 const TUNING_PANEL_PATH := "res://src/ui/tuning_panel.gd"
 const WORLD_PATH := "res://src/world/world.gd"
 const COMBAT_PATH := "res://src/combat/combat.gd"
+const BOSS_PATH := "res://src/boss/boss.gd"
 const BUILD_PATH := "res://src/build/build.gd"
 const MusicFiles := preload("res://src/presentation/music_files.gd")
 const PRESENTATION_PATH := "res://src/presentation/presentation.gd"
@@ -69,6 +71,7 @@ const SCENERY_PATHS := {
 	"dig_scenery": "res://src/presentation/dig_scenery.gd",
 	"highdraft_scenery": "res://src/presentation/highdraft_scenery.gd",
 }
+const FAR_LAND_PATH := "res://src/presentation/far_land.gd"
 const WORLD_LOOK_PATH := "res://src/presentation/world_look.gd"
 const BAKE_WARM_PATH := "res://src/presentation/bake_warm.gd"
 const BOSS_CODEX_PATH := "res://src/boss/codex_entries.gd"
@@ -92,13 +95,12 @@ const MOTION_STATIC_SPECS := [
 	[WORLD_FX_PATH, "preferred"],
 	[FLOURISH_PLAYER_PATH, "reduced_motion"],
 ]
-const GAMEPLAY_BG_PATHS := [
+const PARK_BG_PATHS := [
+	CLASS_CARD_PATH,
+	CLASS_PREVIEW_PATH,
+	PLAYER_BALL_PATH,
+	CHASE_CAMERA_PATH,
 	WORLD_PATH,
-	COMBAT_PATH,
-	BUILD_PATH,
-	PRESENTATION_PATH,
-	BAKE_WARM_PATH,
-	HUD_PATH,
 	CONTEXT_PATH,
 	RUN_STATE_PATH,
 	BEACON_PATH,
@@ -110,6 +112,14 @@ const GAMEPLAY_BG_PATHS := [
 	OPENING_PATH,
 	WORLD_LOOK_PATH,
 	WORLD_FX_PATH,
+]
+const GAMEPLAY_BG_PATHS := [
+	COMBAT_PATH,
+	BUILD_PATH,
+	PRESENTATION_PATH,
+	BAKE_WARM_PATH,
+	HUD_PATH,
+	BOSS_PATH,
 	SCREEN_BUSY_PATH,
 	GRAPHICS_PRESET_PATH,
 	RADIO_DECK_PATH,
@@ -152,7 +162,6 @@ const HIT_STOP_SCALE := 1.0
 const SLOW_MOTION_FLOOR := 0.1
 const SEED := 20260926
 const SimClock := preload("res://src/core/sim_clock.gd")
-const BOSS_PATH := "res://src/boss/boss.gd"
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
@@ -172,6 +181,8 @@ var bot_driven := false:
 var table := ""
 var ground_behind_menu := false
 var _park_covered := false
+var _first_start := false
+var _cache_marker := ""
 var dev := false:
 	set(value):
 		dev = value
@@ -257,12 +268,14 @@ var _menu_music: AudioStreamPlayer
 var _menu_ready := false
 var _gameplay_ready := false
 var _pending_play_action := ""
+var _pending_pilot := -1
 var _gameplay_bg_queue: Array[String] = []
 var _gameplay_bg_inflight := ""
+var _park_scripts_total := 0
 var _gameplay_bg_total := 0
 var _gameplay_bg_done := 0
 var _gameplay_setup_step := -1
-var _building_presentation := false
+var _building_module := false
 var _reduced_motion_cached := false
 var _quality_level_cached := 0
 var _quality_level_pending := false
@@ -301,7 +314,7 @@ func gameplay_ready() -> bool:
 
 
 func play_pending() -> bool:
-	return not _pending_play_action.is_empty()
+	return _pending_pilot >= 0 or not _pending_play_action.is_empty()
 
 
 func reduced_motion_on() -> bool:
@@ -312,23 +325,39 @@ func gameplay_load_progress() -> float:
 	if _gameplay_ready:
 		return 1.0
 	var total := maxi(1, _gameplay_bg_total + GAMEPLAY_SETUP_STEPS)
-	var step_done := maxi(0, _gameplay_setup_step)
+	var step_done := maxi(0, _gameplay_setup_step - int(_building_module))
 	return clampf(float(_gameplay_bg_done + step_done) / float(total), 0.0, 0.99)
 
 
 func _gameplay_stage_label() -> String:
-	if _gameplay_setup_step >= 0 and _gameplay_setup_step < GAMEPLAY_STAGE_LABELS.size():
-		return GAMEPLAY_STAGE_LABELS[_gameplay_setup_step]
-	return "Loading"
+	var step := _gameplay_setup_step - int(_building_module)
+	if step >= 0 and step < GAMEPLAY_STAGE_LABELS.size():
+		return GAMEPLAY_STAGE_LABELS[step]
+	return "Gathering gear  %d / %d" % [_gameplay_bg_done, _gameplay_bg_total]
 
 
 func request_play(action := "start") -> void:
-	if _gameplay_ready:
+	if _gameplay_ready or (action == "start" and screens != null and screens.roster_ready()):
 		_run_play_action(action)
 		return
 	_pending_play_action = action
 	if screens != null:
 		screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
+
+
+# Prepare the roster independently of the park. A player can read or turn a pilot
+# as soon as the pictures arrive, even while the run context is still absent.
+func _step_roster() -> void:
+	if screens == null or not _bg_loaded.has(CLASS_CARD_PATH):
+		return
+	if flow.state_name() == "title" and not screens.roster_ready():
+		screens.prepare_card()
+	if _pending_play_action == "start" and screens.roster_ready():
+		_pending_play_action = ""
+		screens.sync_play_waiting(false, 1.0)
+		flow.press_start()
+	if _bg_loaded.has(CLASS_PREVIEW_PATH):
+		screens.prepare_preview(_bg_loaded[CLASS_PREVIEW_PATH])
 
 
 func _run_play_action(action: String) -> void:
@@ -361,6 +390,15 @@ func _ready() -> void:
 	# With the card up, Boot drives the same setup over several frames.
 	if has_meta(&"intro_hold"):
 		cover_park(true)
+		if not AppShell.headless() and use_staged_boot() and RenderingServer.get_rendering_device() != null:
+			var adapter := RenderingServer.get_video_adapter_name().validate_filename().replace(" ", "_").to_lower()
+			var path := "user://vulkan/pipelines.%s.%s.cache" % [RenderingServer.get_current_rendering_method(), adapter]
+			# The driver can rewrite a warm cache before the menu is ready.
+			# Use its timestamp only for installations predating our marker.
+			_cache_marker = path + ".ready"
+			var launched := floori(Time.get_unix_time_from_system() - Time.get_ticks_msec() * 0.001)
+			_first_start = not FileAccess.file_exists(_cache_marker) and (not FileAccess.file_exists(path) or FileAccess.get_modified_time(path) > launched)
+			_boot("first_start=%s" % _first_start)
 		var timeline := AppShell.flag_value("--film-timeline=", "", true)
 		if timeline != "" and OS.has_feature("editor"):
 			var film = load("res://src/dev/film_timeline.gd").new()
@@ -377,6 +415,8 @@ func _ready() -> void:
 
 # The card and title deck cover the chase camera. Only undo our own change.
 func cover_park(covered: bool) -> void:
+	if covered and _first_start:
+		return
 	if covered == _park_covered:
 		return
 	var view := get_viewport()
@@ -497,6 +537,8 @@ func _prepare_menu_title() -> void:
 		_profile_first_frames()
 	_begin_gameplay_bg_load()
 	_start_menu_music()
+	if not test_mode and _launch_flag("--self-play") and _launch_flag("--live-early-play"):
+		_start_self_play()
 
 
 # Let the audio driver loop the calm stem while the main thread builds the full band.
@@ -530,9 +572,25 @@ func _step_menu_music(delta: float) -> void:
 
 
 func _begin_gameplay_bg_load() -> void:
+	if not test_mode and not AppShell.headless():
+		var assets := preload("res://src/presentation/park_assets.gd").new()
+		add_child(assets)
+		assets.start(ctx.stages, events)
+		_boot("park_assets=%d" % assets.assigned_count())
 	_gameplay_bg_queue.clear()
+	for path in PARK_BG_PATHS:
+		_gameplay_bg_queue.append(path)
+	var worlds: Array = ctx.stages.worlds()
+	if not worlds.is_empty():
+		var key := Worlds.scenery_of(int(worlds[0]))
+		if SCENERY_PATHS.has(key):
+			_gameplay_bg_queue.append(SCENERY_PATHS[key])
+	_park_scripts_total = _gameplay_bg_queue.size()
 	for path in GAMEPLAY_BG_PATHS:
 		_gameplay_bg_queue.append(path)
+	# The lantern is the first thing to use these shader and texture sets.
+	for role in ["steel", "enamel", "glass"]:
+		_gameplay_bg_queue.append(preload("res://src/presentation/material_slots.gd").row(role).path)
 	_gameplay_bg_total = _gameplay_bg_queue.size()
 	_gameplay_bg_done = 0
 	_gameplay_setup_step = -1
@@ -542,8 +600,14 @@ func _begin_gameplay_bg_load() -> void:
 func _step_gameplay_bg_load() -> void:
 	if _gameplay_ready or not _menu_ready:
 		return
-	if _gameplay_setup_step >= 0:
+	# The player and park can be assembled while the same loader continues
+	# through combat and presentation. Keep script requests serial.
+	var loaded := _gameplay_bg_done == _gameplay_bg_total
+	if _gameplay_setup_step < 0 and _gameplay_bg_done >= _park_scripts_total:
+		_gameplay_setup_step = 0
+	if _gameplay_setup_step >= 0 and (_gameplay_setup_step < 2 or loaded):
 		_run_gameplay_setup_step()
+	if loaded:
 		if play_pending() and not _gameplay_ready and screens != null:
 			screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 		return
@@ -555,12 +619,13 @@ func _step_gameplay_bg_load() -> void:
 				return
 			ResourceLoader.THREAD_LOAD_LOADED:
 				_bg_loaded[_gameplay_bg_inflight] = ResourceLoader.load_threaded_get(_gameplay_bg_inflight)
+				_boot("loaded " + _gameplay_bg_inflight.get_file())
 				_gameplay_bg_done += 1
 				_gameplay_bg_inflight = ""
 			_:
 				var failed_path := _gameplay_bg_inflight
 				_gameplay_bg_inflight = ""
-				var fallback := load(failed_path) as Script
+				var fallback := load(failed_path)
 				if fallback != null:
 					_bg_loaded[failed_path] = fallback
 				_gameplay_bg_done += 1
@@ -577,19 +642,21 @@ func _step_gameplay_bg_load() -> void:
 			if ResourceLoader.load_threaded_request(next_path, "", false) == OK:
 				_gameplay_bg_inflight = next_path
 				break
-			var sync_script := load(next_path) as Script
-			if sync_script != null:
-				_bg_loaded[next_path] = sync_script
+			var resource := load(next_path)
+			if resource != null:
+				_bg_loaded[next_path] = resource
 			_gameplay_bg_done += 1
 	if play_pending() and screens != null:
 		screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 	if _gameplay_bg_inflight.is_empty() and _gameplay_bg_queue.is_empty():
 		_boot("bg_scripts_loaded")
-		_gameplay_setup_step = 0
+		# Read the workshop and pause menu while we build the world.
+		for step in RUN_MENU_STEPS:
+			_bg_queue.append(MENU_PATHS[step])
 
 
 func _run_gameplay_setup_step() -> void:
-	if _building_presentation:
+	if _building_module:
 		return
 	var step := _gameplay_setup_step
 	_gameplay_setup_step += 1
@@ -597,15 +664,17 @@ func _run_gameplay_setup_step() -> void:
 		0:
 			_setup_gameplay_run()
 		1:
-			_setup_gameplay_world()
+			_building_module = true
+			await _setup_gameplay_world()
+			_building_module = false
 		2:
 			_setup_gameplay_combat()
 		3:
 			_setup_gameplay_build()
 		4:
-			_building_presentation = true
+			_building_module = true
 			await _setup_gameplay_presentation()
-			_building_presentation = false
+			_building_module = false
 		5:
 			_setup_gameplay_controls()
 			_finish_gameplay_ready()
@@ -627,6 +696,9 @@ func _setup_gameplay_run() -> void:
 	add_child(camera)
 	camera.setup(player, tuning)
 	camera.apply_look_settings(settings_store())
+	# The opaque menu covers the chase view. Draw each addition as it arrives
+	# so the first park does not submit every surface on the reveal frame.
+	cover_park(false)
 	beacon = _take_script(BEACON_PATH).new()
 	beacon.name = "Beacon"
 	add_child(beacon)
@@ -658,6 +730,7 @@ func _setup_gameplay_run() -> void:
 	add_child(run_log)
 	run_log.setup(events, run, player, codex, storage_dir)
 	ctx.run_log = run_log
+	_start_hit_log()
 	run_moments = _take_script(RUN_MOMENTS_PATH).new()
 	add_child(run_moments)
 	run_moments.setup(events, run, player, flow, ctx.stages, storage_dir)
@@ -671,14 +744,21 @@ func _setup_gameplay_run() -> void:
 
 
 func _setup_gameplay_world() -> void:
-	world = _module(_take_script(WORLD_PATH))
+	world = _take_script(WORLD_PATH).new()
+	add_child(world)
+	var spread := not test_mode and not AppShell.headless()
+	await world.setup(ctx, spread)
 	var start_worlds: Array = ctx.stages.worlds()
 	var initial_world: int = int(start_worlds[0]) if not start_worlds.is_empty() else 1
+	if spread:
+		await get_tree().process_frame
 	_ensure_world_scenery(initial_world)
 	ctx.events.stage_entered.connect(_dispatch_scenery_stage_entered)
 	ctx.events.world_entered.connect(_ensure_world_scenery)
 	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
 	ctx.events.flow_changed.connect(_on_flow_changed_world_hooks)
+	if spread:
+		await get_tree().process_frame
 	_take_script(WORLD_LOOK_PATH).call("hook", ctx)
 	_take_script(WORLD_FX_PATH).call("hook", ctx)
 	ctx.events.run_started.connect(_ensure_bake_warm.unbind(1))
@@ -737,7 +817,7 @@ func _setup_gameplay_controls() -> void:
 	hud = _take_script(HUD_PATH).new()
 	hud.name = "Hud"
 	add_child(hud)
-	hud.setup(self)
+	hud.setup(self, screens.ui_profile)
 	if screens != null:
 		screens.bind_hud()
 		screens.bind_run_moments()
@@ -750,6 +830,7 @@ func _setup_gameplay_controls() -> void:
 	add_child(launch_take)
 	if not test_mode and not AppShell.headless():
 		launch_take.prepare_swipe()
+		launch_take.first_start = _first_start
 	launch_take.finished.connect(_on_take_finished)
 	launch_take.settling_changed.connect(sync_holds)
 	notes = _take_script(FIELD_NOTES_PATH).new()
@@ -795,11 +876,15 @@ func _finish_gameplay_ready() -> void:
 	_boot("gameplay_ready")
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
-		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], BOSS_PATH, MENU_PATHS[2], MENU_PATHS[3]]
-		_prepare_chase_view()
+		for step in range(RUN_MENU_STEPS, MENU_STEPS):
+			_bg_queue.append(MENU_PATHS[step])
+		if presentation.title_stage != null:
+			_prepare_chase_view()
+		elif flow.state_name() == "title":
+			_restore_title()
 	if screens != null:
 		screens.sync_play_waiting(false, 1.0)
-	if _launch_flag("--self-play") and not test_mode:
+	if _launch_flag("--self-play") and not test_mode and not _launch_flag("--live-early-play"):
 		_start_self_play()
 	if _launch_flag(SITTING_NOTES_FLAG) and not test_mode:
 		var sitting_notes: Node = load(SITTING_NOTES_PATH).new()
@@ -807,10 +892,28 @@ func _finish_gameplay_ready() -> void:
 		add_child(sitting_notes)
 	if dev and not test_mode:
 		load("res://src/dev/dev_console.gd").hook(self)
-	if not _pending_play_action.is_empty():
+	if _pending_pilot >= 0:
+		var index := _pending_pilot
+		_pending_pilot = -1
+		if flow.state_name() == "class_select":
+			pick_pilot(index)
+	elif not _pending_play_action.is_empty():
 		var action := _pending_play_action
 		_pending_play_action = ""
 		_run_play_action(action)
+
+
+func _restore_title() -> void:
+	var staged := not test_mode and not AppShell.headless()
+	if staged:
+		# Show the dawn menu before asking the renderer for a new 3D viewport.
+		await RenderingServer.frame_post_draw
+		if flow.state_name() != "title":
+			return
+	await presentation.prepare_title(staged)
+	if presentation.title_stage != null:
+		presentation.title_stage.set_reduced_motion(reduced_motion_on())
+		screens.on_title_stage_ready()
 
 
 func _prepare_chase_view() -> void:
@@ -900,6 +1003,7 @@ func _prepare_run() -> void:
 	add_child(run_log)
 	run_log.setup(events, run, player, codex, storage_dir)
 	ctx.run_log = run_log
+	_start_hit_log()
 	run_moments = (load(RUN_MOMENTS_PATH) as Script).new()
 	add_child(run_moments)
 	run_moments.setup(events, run, player, flow, ctx.stages, storage_dir)
@@ -1107,6 +1211,15 @@ func _menu_script(step: int) -> Script:
 	return _take_script(MENU_PATHS[step])
 
 
+func _start_hit_log() -> void:
+	var path := AppShell.flag_value("--hit-log=", "", true)
+	if path == "" or not OS.has_feature("editor"):
+		return
+	var hit_log: Node = (load(HIT_LOG_PATH) as Script).new()
+	add_child(hit_log)
+	hit_log.setup(events, run, player, path)
+
+
 func _take_script(path: String) -> Script:
 	if _bg_loaded.has(path):
 		return _bg_loaded[path] as Script
@@ -1158,7 +1271,7 @@ func workshop() -> Node:
 
 # Poll one ResourceLoader.load_threaded_request at a time; parallel preload requests deadlock in Godot.
 func _step_menu_modules_later() -> void:
-	if not _gameplay_ready:
+	if not _gameplay_ready and _gameplay_bg_done < _gameplay_bg_total:
 		return
 	if not _bg_inflight.is_empty():
 		match ResourceLoader.load_threaded_get_status(_bg_inflight):
@@ -1180,7 +1293,7 @@ func _step_menu_modules_later() -> void:
 			if ResourceLoader.load_threaded_request(next_path, "", false) == OK:
 				_bg_inflight = next_path
 				break
-	if _menu_wait < 0 or _menu_step >= MENU_STEPS:
+	if not _gameplay_ready or _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
 	if get_tree().root.get_node_or_null("Boot") != null:
 		return
@@ -1220,6 +1333,8 @@ func _dispatch_scenery_stage_entered(stage: int, retry: bool) -> void:
 		var script: Script = _hooked_scenery[key]
 		if script != null:
 			script.call("on_stage_entered", stage, retry, ctx)
+	if ctx.terrain != null:
+		load(FAR_LAND_PATH).stand(ctx.terrain.geometry_root(stage), String(ctx.stages.of(stage).get("map", "")), ctx.terrain.environment)
 
 
 func _ensure_next_world_scenery(stage: int) -> void:
@@ -1230,6 +1345,8 @@ func _ensure_next_world_scenery(stage: int) -> void:
 
 
 func _on_flow_changed_world_hooks(state: String) -> void:
+	if _first_start and state not in ["title", "class_select"] and launch_take != null and not launch_take.busy():
+		_first_start = false
 	if state == "gates" and ctx != null and ctx.run != null:
 		_ensure_next_world_scenery(ctx.run.stage)
 
@@ -1604,6 +1721,8 @@ func _process(delta: float) -> void:
 	if _dead_c_latched and not Input.is_physical_key_pressed(KEY_C):
 		_dead_c_latched = false
 	_step_gameplay_bg_load()
+	if not _gameplay_ready:
+		_step_roster()
 	if _menu_music != null:
 		_step_menu_music(delta)
 	if test_mode:
@@ -1871,6 +1990,10 @@ func hold_for_dev(on: bool) -> void:
 
 
 func _on_flow_changed(_state: String) -> void:
+	if _state == "title" and _gameplay_ready and presentation != null and presentation.title_stage == null:
+		_restore_title()
+	if _state != "class_select":
+		_pending_pilot = -1
 	var playing: bool = flow.in_play()
 	if keyboard != null:
 		keyboard.walk = false
@@ -1883,6 +2006,8 @@ func _on_flow_changed(_state: String) -> void:
 
 
 func walk_input(live: bool) -> void:
+	if live:
+		_first_start = false
 	if keyboard != null:
 		keyboard.enabled = live
 		keyboard.walk = live
@@ -1911,6 +2036,12 @@ func stamp_launch_take(part_id: String) -> void:
 
 
 func pick_pilot(index: int) -> void:
+	if not _gameplay_ready:
+		if _pending_pilot < 0 and flow.state_name() == "class_select":
+			_pending_pilot = index
+			screens.wait_for_park(index)
+			screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
+		return
 	cover_park(false)
 	launch_take.live = _take_live()
 	launch_take.destination(ctx.stages.of(1))
@@ -1918,6 +2049,7 @@ func pick_pilot(index: int) -> void:
 		if flow.state_name() == "class_select":
 			_begin_opening()
 		flow.choose_class(index), func():
+		launch_take.carry_cockpit(screens.release_cockpit())
 		screens.fade_for_launch()
 		_launch_whoosh()
 		var title_stage = presentation.get("title_stage") if presentation != null else null
@@ -1977,7 +2109,15 @@ func _launch_whoosh() -> void:
 
 func _first_ground_ready() -> bool:
 	var ground = ctx.terrain.park_ground(1)
-	return ground == null or not ground.can_process() or ctx.terrain.is_ready(1)
+	if ground == null or not ground.can_process():
+		return true
+	if world.preparing_machines(1):
+		return false
+	return ctx.terrain.is_ready(1)
+
+
+func first_start() -> bool:
+	return _first_start
 
 
 func _dam_drawn() -> bool:
@@ -1986,24 +2126,39 @@ func _dam_drawn() -> bool:
 	if launch_take.settling:
 		# The ground can be ready well before the scenery. Run the normal
 		# build slices without animating machinery or ticking physics.
-		for builder in [presentation.work_machines, world.neutral_works, ctx.destructibles, presentation.park_props]:
+		var warm := get_node_or_null("BakeWarm")
+		var batches: Vector2i = warm.first_batches() if warm != null else Vector2i.ZERO
+		var builders := [presentation.work_machines, world.neutral_works, ctx.destructibles, presentation.park_props]
+		var root: Node3D = ctx.terrain.geometry_root(run.stage)
+		var dressing := [ctx.terrain.park_rows(run.stage), root.get_node_or_null("GroundScatter")]
+		var total := batches.y + builders.size() + dressing.size() + 3
+		var built := batches.x
+		for builder in builders:
+			if _first_start:
+				launch_take.show_preparation(built, total)
+			built += 1
 			if is_instance_valid(builder) and not builder.is_built():
 				if not builder.can_process():
 					builder.prepare_frame()
 				return false
-		var root: Node3D = ctx.terrain.geometry_root(run.stage)
-		for rows in [ctx.terrain.park_rows(run.stage), root.get_node_or_null("GroundScatter")]:
+		for rows in dressing:
+			if _first_start:
+				launch_take.show_preparation(built, total)
+			built += 1
 			if rows != null and not rows.is_ready() and rows.is_visible_in_tree():
 				if not rows.can_process():
 					rows.prepare_frame()
 				return false
+		if _first_start:
+			launch_take.show_preparation(built, total)
 		var scenery: Script = _hooked_scenery.get(Worlds.scenery_of(ctx.stages.world_of(run.stage)))
 		if scenery != null and scenery.has_method("prepare_park_frame") and not scenery.call("prepare_park_frame", root):
 			return false
 		var natural: Node = world.event_families.get("natural")
 		if natural != null and not natural.prepare_water_views():
 			return false
-		var warm := get_node_or_null("BakeWarm")
+		if _first_start:
+			launch_take.show_preparation(built + 2, total)
 		if warm != null and not warm.is_warmed():
 			return false
 		var effects := get_node_or_null("WorldFx")
@@ -2016,6 +2171,13 @@ func _say_first_control() -> void:
 	if get_tree().paused or player.frozen() or launch_take.busy() or not keyboard.enabled or keyboard.held:
 		return
 	_first_control_said = true
+	if not _cache_marker.is_empty() and not FileAccess.file_exists(_cache_marker):
+		DirAccess.make_dir_recursive_absolute(_cache_marker.get_base_dir())
+		var marker := FileAccess.open(_cache_marker, FileAccess.WRITE)
+		if marker != null:
+			marker.close()
+		else:
+			push_warning("Cannot remember first start: " + error_string(FileAccess.get_open_error()))
 	print("SCRAPKEEP_FIRST_CONTROL ms=%d" % Time.get_ticks_msec())
 
 
@@ -2025,6 +2187,7 @@ func _begin_opening() -> void:
 
 
 func _on_take_finished() -> void:
+	_first_start = false
 	if flow.in_stage():
 		flow.show_start_card()
 

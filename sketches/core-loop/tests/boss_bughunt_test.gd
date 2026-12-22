@@ -1,5 +1,6 @@
 extends SceneTree
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -206,16 +207,18 @@ func _bare_hull_crane_damage_check() -> void:
 	_game.run.mass = 0.0
 	_game.run.scrap = 0
 	_game.run.hp = _game.run.max_hp
-	var expected: float = ChallengeDials.damage("brindle", Rules.CRANE_DAMAGE, 1)
+	var expected: float = ChallengeDials.damage("brindle", DamageRule.marked(float(_game.flow.boss_row(1).big_hit)), 1)
 	_boss._commit_crane(0, ball)
 	_boss._crane_catch(0, ball, ball)
 	var lost_normal: float = _game.run.max_hp - _game.run.hp
-	_t.check("W46-S1 phase 1 crane catch at mass 0 deals CRANE_DAMAGE when not reeling",
+	_t.check("W46-S1 phase 1 crane catch at mass 0 deals a marked blow when not reeling",
 		is_equal_approx(lost_normal, expected) and _boss._cranes[0].get("held", 0) == 0,
 		"lost %.2f (expected %.2f), held %d" % [lost_normal, expected, _boss._cranes[0].get("held", 0)])
 	_game.run.hp = _game.run.max_hp
 	_game.run.mass = 0.0
 	_boss._posture.chunks = BossPosture.CHUNKS - 1
+	# Isolate the reeling immunity from the previous crane's hit gap.
+	_game.run.advance(DamageRule.BIG_HIT_GAP_S, false, true)
 	var was_reeling: bool = _boss.reeling()
 	_boss._commit_crane(1, ball)
 	_boss._crane_catch(1, ball, ball)
@@ -238,6 +241,7 @@ func _crane_kill_teardown_check() -> void:
 	Harness.put_ball(_game, ball, Vector3.ZERO)
 	_game.run.mass = 0.0
 	_game.run.scrap = 0
+	_game.run.advance(DamageRule.BIG_HIT_GAP_S, false, true)
 	_game.run.hp = 1.0
 	var committed: bool = _boss._commit_crane(0, ball)
 	var h = _boss._cranes[0].get("hazard")

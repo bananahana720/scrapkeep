@@ -40,7 +40,7 @@ const W1_PBR_SETS := {
 	# multiplier (dry, wet, fresh split), so each piece paints its own water line.
 	"canal_timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(2.06, 2.02, 1.86)},
 }
-const W1_CONCRETE_ROWS := ["gatehouse", "annex", "powerhouse", "west_wash", "half_pipe_concrete", "wasteway_chute", "weir_chute", "weir_apron", "main_canal", "lateral_canal", "butte_gap", "plunge_pool", "training_wall", "abutment", "service_ledge", "lobber_ledge", "dam_spillway_tunnel", "spillway_tunnel", "anchor_block"]
+const W1_CONCRETE_ROWS := ["headrace", "intake_deck", "intake_chute", "gatehouse", "annex", "powerhouse", "west_wash", "half_pipe_concrete", "wasteway_chute", "weir_chute", "weir_apron", "main_canal", "lateral_canal", "butte_gap", "plunge_pool", "training_wall", "abutment", "service_ledge", "lobber_ledge", "dam_spillway_tunnel", "spillway_tunnel", "anchor_block"]
 const W1_IRON_ROWS := ["kicker", "mast", "pylon", "crane", "bridge", "rail", "truss", "intake", "spout", "reach", "siphon_span", "crib", "valve", "survey", "flume_ride_pier", "bend_zip_pier", "bluff_ride_pier", "siphon_ride_pier", "gap_work_deck", "crew_ledges"]
 const W1_CURB_ROWS := ["slot_canyon", "upper_slot", "corkscrew_slot", "fin", "spire", "pool_rock", "cliff_rooms", "viga", "trestle_hollow", "bench_run_wash", "gap_wash", "mesa_spill", "bend_return_wash", "tailwater", "eye_mouth", "the_eye", "toe_vent"]
 const W1_WATER_ROWS := ["water", "spill_sheet", "tailrace", "weir_pond"]
@@ -70,6 +70,7 @@ const EXPOSED_FACES := {
 	"dam_slot_fin_east": SANDSTONE,
 	"dam_slot_fin_far": SANDSTONE,
 	"dam_eye_fin_east": SANDSTONE,
+	"dam_eye_fin_far": SANDSTONE,
 	"dam_eye_fin_west": SANDSTONE,
 	"dam_eye_mouth": SANDSTONE,
 	"dam_eye_fall_spire_east": SANDSTONE,
@@ -134,9 +135,8 @@ const EXPOSED_FACES := {
 	"crib_wall_60x24x6": CONDUIT,
 	"anchor_block_16x28x8": CONDUIT,
 	"dam_apron_kicker": DECK,
-	"landmark_dam": preload("res://assets/park/spillway_glacis.tres"),
+	"landmark_dam": preload("res://assets/park/dam_concrete.tres"),
 }
-const ESCARPMENT := {"path": "res://assets/models/park/spillway_escarpment.glb", "range_m": 0.0, "shadow": false}
 const SKY_LIGHT := preload("res://assets/park/spillway_skylight.tres")
 # Each cell holds the actual silhouette and height of the rock or steel overhead.
 # Outlines enclose the penumbra in metres on the projection plane.
@@ -156,21 +156,17 @@ const CROSSINGS := {
 }
 const RELIEF := {
 	"landmark_dam": [
-		ESCARPMENT,
-		{"path": "res://assets/models/park/spillway_ancient_intake.glb", "range_m": 182.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "feet": [Vector3(-29, 121, 148), Vector3(19, 121, 148)], "range_m": 310.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(46, 18, 531), Vector3(99, 18, 574)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_dome_gardens.glb", "range_m": 195.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_hanging_gardens.glb", "range_m": 187.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_seep.glb", "range_m": 222.0, "shadow": false},
 	],
 	"landmark_penstock_tower": [
-		ESCARPMENT,
 		{"path": "res://assets/models/park/spillway_penstock.glb", "range_m": 568.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_pump_house.glb", "range_m": 208.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_exchanger.glb", "range_m": 252.0, "shadow": false},
@@ -187,13 +183,13 @@ const RELIEF := {
 	],
 }
 const RELIEF_SURFACES := {
-	"Escarpment": preload("res://assets/park/spillway_rim.tres"),
 	"Spring": preload("res://assets/park/spillway_spring.tres"),
 	"PondBank": preload("res://assets/park/spillway_pond_bank.tres"),
 	"Cutbank": SANDSTONE,
 	"ShaleFan": preload("res://assets/park/spillway_scree.tres"),
 	"Foundry": FOUNDRY,
 	"Spindrift": preload("res://assets/park/spillway_chute.tres"),
+	"Outlet": preload("res://assets/park/spillway_jet.tres"),
 	"SeepGarden": preload("res://assets/park/spillway_rosette.tres"),
 	"Drift": preload("res://assets/park/spillway_spray.tres"),
 }

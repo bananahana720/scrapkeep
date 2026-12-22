@@ -1,13 +1,14 @@
 extends RefCounted
 
 const AbilityState := preload("res://src/core/ability_state.gd")
-const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const Relics := preload("res://src/build/relics.gd")
 
 
+const ROLES := {"weapon": "weapon", "movement": "move", "special": "special", "smash": "smash", "line": "line",
+	"ultimate": "ult"}
 const WORDS := {
 	"arc_caster": "arc caster",
 	"arc_ring": "voltaic ring",
@@ -140,8 +141,13 @@ static func keys(def, live := false) -> Array[Dictionary]:
 	return out
 
 
+static func fallback_icon(def, slot: String, fallback: String) -> String:
+	var pilot := String(def.display_name).to_lower() if def != null else ""
+	return "ab_%s_%s" % [pilot, ROLES.get(slot, fallback)]
+
+
 static func _record(def, slot: String, ability: String, key: String, row_name: String) -> Dictionary:
-	var fallback := "ab_%s_%s" % [AbilitySlots.pilot_of(def), AbilitySlots.ROLES.get(slot, slot)]
+	var fallback := fallback_icon(def, slot, slot)
 	return {"slot": slot, "ability": ability,
 		"icon": AbilityState.icon_for(AbilityState.icons_for(def), slot, ability, fallback),
 		"key": key, "words": WORDS.get(ability, ability.replace("_", " ")), "card": true, "row": row_name}
