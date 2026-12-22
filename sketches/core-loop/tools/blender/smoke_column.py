@@ -43,7 +43,8 @@ VARIANTS = {
         # Above this share of the height the column thins out, so its head ends in the air.
         "thin_from": 0.62, "thin": 0.022,
         # The thinnest smoke kept and where it is already solid: what gives each billow an edge.
-        "edge": (0.05, 0.42), "tile": (224, 392),
+        # 8 x 8 cells make the sheet: 256 high keeps its long side at 2048, the texture budget.
+        "edge": (0.05, 0.42), "tile": (146, 256),
     },
 }
 
