@@ -82,8 +82,17 @@ func _aims(m: Dictionary) -> Array[Vector3]:
 			continue
 		for other in machines:
 			if other["row"]["id"] == aim:
-				out.append(Vector3(other["at"].x, float(other["base"]) + Tuning.RADIUS, other["at"].y))
+				out.append(_strike_point(other))
 	return out
+
+
+# Where a ball's middle is when it meets the machine's front square on. A deep machine aimed at by its own
+# middle would be met near a corner.
+static func _strike_point(m: Dictionary) -> Vector3:
+	var row: Dictionary = m["row"]
+	var heading := deg_to_rad(float(row["face_deg"]))
+	var out := float(row["size"][2]) * 0.5 + Tuning.RADIUS
+	return Vector3(m["at"].x + sin(heading) * out, float(m["base"]) + Tuning.RADIUS, m["at"].y + cos(heading) * out)
 
 
 # The first moment within this tick at which the ball meets the machine, and the face it meets.

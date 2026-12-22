@@ -4,7 +4,7 @@
  "throw_rows": [
   {"id": "floor_throws", "machines": [
    {"id": "belt", "kind": "belt", "at": [100.6, 121.0], "face_deg": 94, "size": [26, 4, 1.4], "arc": 0.35, "next": ["buffer", "tipple"]},
-   {"id": "buffer", "kind": "buffer", "at": [121.5, 145.6], "face_deg": 241, "size": [13, 4, 2], "arc": 0.45, "next": ["stamp", "belt"]},
+   {"id": "buffer", "kind": "buffer", "at": [121.7, 145.2], "face_deg": 241, "size": [15, 4, 2], "arc": 0.45, "next": ["stamp", "belt"]},
    {"id": "stamp", "kind": "stamp", "at": [83.9, 141.6], "face_deg": 54, "size": [10, 6, 5], "arc": 0.6, "next": ["tipple", "buffer"]},
    {"id": "tipple", "kind": "tipple", "at": [97.6, 170.8], "face_deg": 255, "size": [13, 4, 2], "arc": 1.0, "next": [[0, 255], "stamp"]}
   ],

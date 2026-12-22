@@ -1,6 +1,6 @@
 extends SceneTree
 # The real PlayerBall against the machines on a flat floor: chain length and speed after each hit over
-# entry speed, entry angle, ball weight and tick rate. Evidence limit: flat floor, no park, no feel.
+# entry speed, entry angle, ball weight and tick rate. `--part=60` (or 90, 120, weight, nohelp) runs one share of it. Evidence limit: flat floor, no park, no feel.
 
 const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -51,15 +51,22 @@ func _run() -> void:
 	_machines = Machines.new()
 	_world.add_child(_machines)
 	_machines.setup(JSON.parse_string(FileAccess.get_file_as_string(ROWS))["throw_rows"][0]["machines"], func(_x: float, _z: float) -> float: return 0.0, 26.0)
+	var part := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--part="):
+			part = arg.trim_prefix("--part=")
 	for rate in RATES:
-		for mass in MASSES:
-			if rate != 90 and mass != "game":
-				continue
+		if part in ["", str(rate)]:
 			for hold in HOLDS:
-				await _table(rate, mass, hold)
-	_machines.help = 0.0
-	for hold in HOLDS:
-		await _table(90, "game", hold)
+				await _table(rate, "game", hold)
+	for mass in ["light", "heavy"]:
+		if part in ["", "weight"]:
+			for hold in HOLDS:
+				await _table(90, mass, hold)
+	if part in ["", "nohelp"]:
+		_machines.help = 0.0
+		for hold in HOLDS:
+			await _table(90, "game", hold)
 	for id in _least:
 		_t.check("%s never costs speed" % id, _least[id] > 0.0, "least gain %.2f m/s" % _least[id])
 	quit(1 if _t.failures > 0 else 0)
