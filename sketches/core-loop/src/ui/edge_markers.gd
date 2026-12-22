@@ -145,6 +145,10 @@ func held_ids() -> Array:
 	return _incoming.keys().filter(func(id): return not _incoming[id].has("offer_left"))
 
 
+func incoming_at(event_id: String) -> Vector3:
+	return _incoming[event_id]["at"] if _incoming.has(event_id) else Vector3.INF
+
+
 func incoming_targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for id in _incoming:
