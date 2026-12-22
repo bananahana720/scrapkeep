@@ -871,6 +871,11 @@ func show_end_page() -> void:
 		_update_enabled()
 
 
+func hide_end_page() -> void:
+	if _state in END_STATES:
+		_hide_menu()
+
+
 func _step_veil_wait(delta: float) -> void:
 	if _veil_wait <= 0.0 or get_tree().paused:
 		return
@@ -1858,7 +1863,7 @@ func _action(id: String, key: String, words: String) -> void:
 
 func _press(key: String) -> void:
 	var code := OS.find_keycode_from_string(Keycap.label(key))
-	game.screen_key(KEY_SPACE if _state == "summary" and code == KEY_C else code)
+	game.screen_key(code)
 
 
 func _beaten_boss() -> Dictionary:

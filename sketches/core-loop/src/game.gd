@@ -156,6 +156,7 @@ const MENU_MODULES_FRAMES_APART := 2
 
 const RESTART_HOLD := 0.5
 const NEXT_MORNING_PATH := "res://src/ui/next_morning.gd"
+const KeyGate := preload("res://src/ui/key_gate.gd")
 const GATE_OUT := 34.0
 const GATE_UP := 12.0
 const HIT_STOP_MIN := 0.035
@@ -217,6 +218,7 @@ var radio_deck
 var launch_take
 var opening
 var next_morning
+var key_gate: KeyGate
 var _hands_on := false
 var _first_control_said := false
 var camp_hub:
@@ -1967,9 +1969,9 @@ func notes_held() -> bool:
 	return _notes_held
 
 
-# The trophy takes the next key, so the notes never open on top of it. After a lost run their key opens the page.
+# The trophy takes the next key, so the notes never open on top of it. After a run their key is the page's.
 func notes_blocked() -> bool:
-	if next_morning != null and next_morning.busy():
+	if flow.state_name() == "summary" or (next_morning != null and next_morning.busy()) or (key_gate != null and key_gate.holding()):
 		return true
 	var ceremony = presentation.get("ceremony") if is_instance_valid(presentation) else null
 	return _shop_pausing() or (is_instance_valid(ceremony) and ceremony.active())
@@ -2228,6 +2230,15 @@ func _add_next_morning(script: Script) -> void:
 	next_morning.enabled = not test_mode and not AppShell.headless()
 	add_child(next_morning)
 	next_morning.setup(self)
+	key_gate = KeyGate.new()
+	add_child(key_gate)
+
+
+# What a press on the last page of a run leads to.
+func _next_screen_stands() -> bool:
+	if flow.state_name() == "title":
+		return screens.camp_open()
+	return first_park_drawn() and not (launch_take != null and launch_take.busy())
 
 
 func _begin_opening() -> void:
@@ -2474,7 +2485,7 @@ func pad_screen_key(event: InputEvent) -> int:
 			return KEY_N
 	elif event.button_index == JOY_BUTTON_B:
 		if state == "summary":
-			return KEY_SPACE
+			return KEY_C
 		if state == "dead":
 			return KEY_N
 	elif event.button_index == JOY_BUTTON_Y and state == "dead":
@@ -2601,7 +2612,7 @@ static func _launch_flag(flag: String) -> bool:
 
 
 func screen_key(key: int) -> bool:
-	if launch_take != null and launch_take.busy():
+	if (launch_take != null and launch_take.busy()) or (key_gate != null and key_gate.holding()):
 		return true
 	match flow.state_name():
 		"title":
@@ -2669,15 +2680,20 @@ func screen_key(key: int) -> bool:
 				if key == KEY_SPACE or key == KEY_ENTER:
 					flow.go_to_supper()
 				return true
-			if key == KEY_K or key == KEY_ESCAPE:
-				screens.open_camp_from_summary()
-				return true
+			# These press the button that has the focus, and nothing else.
 			if key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
-				flow.press_start()
-				return true
-			if key == KEY_N:
-				flow.new_run()
-				return true
+				return get_viewport().gui_get_focus_owner() == null
+			match key:
+				KEY_K:
+					screens.open_camp_from_summary()
+				KEY_C:
+					flow.press_start()
+				KEY_N:
+					flow.new_run()
+				_:
+					return key == KEY_ESCAPE or not (dev or key in screens.FOCUS_KEYS)
+			key_gate.hold_until(_next_screen_stands)
+			return true
 	return false
 
 

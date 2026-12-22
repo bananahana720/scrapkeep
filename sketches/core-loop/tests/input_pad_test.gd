@@ -84,7 +84,7 @@ func _process(_delta: float) -> bool:
 			flow._set_state(flow.SUMMARY)
 			_game.summary_latched = false
 			_t.eq("S1-5 A on the summary is N", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_N)
-			_t.eq("S1-5 B on the summary is Space", _game.pad_screen_key(_pad(JOY_BUTTON_B)), KEY_SPACE)
+			_t.eq("S1-5 B on the summary is C", _game.pad_screen_key(_pad(JOY_BUTTON_B)), KEY_C)
 			_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_B)))
 			_t.eq("S1-5 B opens class select from the summary", flow.state_name(), "class_select")
 			flow._set_state(flow.SUMMARY)

@@ -1,14 +1,16 @@
 extends CanvasLayer
 
 # From the last hit to rolling again. The picture of the hit holds, a card says it is the next morning, and
-# the new run is behind it. Any key goes on. One key opens the full page with the numbers instead.
+# the new run is behind it. Any key goes on. One key opens the full page with the numbers instead, and the
+# same key closes it again: the morning goes on from its card.
 
 const MorningCard := preload("res://src/ui/morning_card.gd")
 const LastHit := preload("res://src/ui/last_hit.gd")
 const LastDay := preload("res://src/core/last_day.gd")
+const KeyGate := preload("res://src/ui/key_gate.gd")
 const MossMornings := preload("res://src/core/moss_mornings.gd")
 
-enum { OFF, HELD, CARD, LIFT }
+enum { OFF, HELD, CARD, LIFT, PAGE }
 
 const LAYER := 118
 # A key hammered in the last fight is not an answer to the picture.
@@ -28,6 +30,7 @@ var enabled := false
 var phase := OFF
 var card: MorningCard
 var hit: LastHit
+var page_key: Control
 var _t := 0.0
 var _pressed := false
 var _rolling := false
@@ -46,6 +49,13 @@ func setup(game_ref) -> void:
 	card = MorningCard.new()
 	add_child(card)
 	card.punched.connect(_stamp)
+	page_key = Control.new()
+	page_key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page_key.draw.connect(func():
+		page_key.draw_set_transform_matrix(MorningCard.frame(page_key.size))
+		MorningCard.draw_page_key(page_key, "Back"))
+	add_child(page_key)
+	page_key.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_close()
 	game.events.flow_changed.connect(_on_flow_changed)
 
@@ -56,7 +66,7 @@ func tells(state: String) -> bool:
 
 
 func busy() -> bool:
-	return phase != OFF
+	return phase not in [OFF, PAGE]
 
 
 # The world stands still while the picture of the hit holds, and until the card hides it.
@@ -67,7 +77,7 @@ func holding() -> bool:
 func _on_flow_changed(state: String) -> void:
 	if tells(state) and phase == OFF:
 		_begin()
-	elif phase != OFF and state != "summary" and not _rolling:
+	elif phase != OFF and state != "summary" and (phase == PAGE or not _rolling):
 		_close()
 
 
@@ -88,6 +98,8 @@ func _enter(next: int) -> void:
 	_pressed = false
 	hit.visible = next == HELD or next == CARD
 	card.visible = next == CARD or next == LIFT
+	page_key.visible = next == PAGE
+	KeyGate.hear_first(self)
 
 
 func _close() -> void:
@@ -97,6 +109,7 @@ func _close() -> void:
 	visible = false
 	hit.clear()
 	card.visible = false
+	page_key.visible = false
 
 
 func _process(delta: float) -> void:
@@ -106,6 +119,8 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	_t += delta
+	if busy():
+		KeyGate.hear_first(self)
 	match phase:
 		HELD:
 			hit.step(delta)
@@ -125,11 +140,11 @@ func step(delta: float) -> void:
 				_close()
 
 
-func _open_card() -> void:
+func _open_card(again := false) -> void:
 	_enter(CARD)
 	card.modulate.a = 0.0
 	var profile = game.ctx.profile
-	card.open(LastDay.mornings(profile), MossMornings.line(LastDay.last_hit(profile)), game.reduced_motion_on())
+	card.open(LastDay.mornings(profile), MossMornings.line(LastDay.last_hit(profile)), game.reduced_motion_on(), again)
 
 
 # The ball waits at the gate while the card still covers it.
@@ -152,13 +167,23 @@ func _roll() -> void:
 
 
 func open_page() -> void:
-	if phase == OFF or _rolling:
+	if not busy() or _rolling:
 		return
 	_close()
+	visible = true
+	_enter(PAGE)
 	game.sync_holds()
 	game.capture_mouse(false)
 	game.arm_summary_latch()
 	game.screens.show_end_page()
+
+
+func close_page() -> void:
+	game.screens.hide_end_page()
+	game.hud.visible = false
+	_open_card(true)
+	game.sync_holds()
+	game.capture_mouse(true)
 
 
 func _stamp() -> void:
@@ -169,6 +194,12 @@ func _stamp() -> void:
 
 func _input(event: InputEvent) -> void:
 	if phase == OFF or phase == LIFT:
+		return
+	if phase == PAGE:
+		if _wants_page(event) and event.pressed and not event.is_echo() and not game.summary_shut() and not game.key_gate.holding() \
+				and not game.workshop().companion_panel.is_open():
+			get_viewport().set_input_as_handled()
+			close_page()
 		return
 	if event is InputEventMouseMotion:
 		get_viewport().set_input_as_handled()
@@ -190,5 +221,5 @@ func press(event: InputEvent) -> void:
 
 func _wants_page(event: InputEvent) -> bool:
 	if event is InputEventKey:
-		return event.physical_keycode in [KEY_TAB, KEY_ESCAPE]
+		return event.physical_keycode == KEY_TAB
 	return event is InputEventJoypadButton and event.button_index == JOY_BUTTON_BACK

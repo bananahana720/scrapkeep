@@ -52,15 +52,16 @@ func _init() -> void:
 
 
 # `mornings` is how many came before today's hole. Reduced motion shows the finished card.
-func open(mornings: int, words: String, still: bool) -> void:
+# So does `again`, for a card that was punched before the page was looked at.
+func open(mornings: int, words: String, still: bool, again := false) -> void:
 	holes = maxi(1, mornings) + 1
 	line = words
 	_rows = wrapped(words, CARD.size.x - LINE_AT.x * 2.0)
-	_still = still
+	_still = still or again
 	page_offered = true
-	_t = UP_S if still else 0.0
+	_t = UP_S if _still else 0.0
 	queue_redraw()
-	if still:
+	if still and not again:
 		punched.emit()
 
 
@@ -105,10 +106,8 @@ static func wrapped(words: String, widest: float) -> PackedStringArray:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), NIGHT)
-	var fit := minf(size.x / 1600.0, size.y / 900.0)
-	var origin := (size - Vector2(1600.0, 900.0) * fit) * 0.5
-	var base := Transform2D(0.0, Vector2.ONE * fit, 0.0, origin)
-	draw_rect(Rect2(0.0, origin.y + 640.0 * fit, size.x, size.y), TABLE)
+	var base := frame(size)
+	draw_rect(Rect2(0.0, (base * Vector2(0.0, 640.0)).y, size.x, size.y), TABLE)
 	draw_set_transform_matrix(base)
 	_draw_tin(Vector2(1250.0, 660.0))
 	_draw_tin(Vector2(1392.0, 676.0))
@@ -119,11 +118,21 @@ func _draw() -> void:
 	_draw_clock()
 	draw_set_transform_matrix(base)
 	if page_offered:
-		var key := Glyphs.notes()
-		var wide := Keycap.size_of(key, 26.0).x
-		Keycap.draw(self, Vector2(1460.0, 846.0), key, Palette.SAND, 26.0)
-		draw_string(UiFonts.bold(), Vector2(1468.0 + wide * 0.5, 853.0), "Page", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Palette.SAND)
+		draw_page_key(self, "Page")
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# The card is drawn for 1600 by 900 and fitted to the middle of the screen.
+static func frame(screen: Vector2) -> Transform2D:
+	var fit := minf(screen.x / 1600.0, screen.y / 900.0)
+	return Transform2D(0.0, Vector2.ONE * fit, 0.0, (screen - Vector2(1600.0, 900.0) * fit) * 0.5)
+
+
+static func draw_page_key(on: CanvasItem, word: String) -> void:
+	var key := Glyphs.notes()
+	var wide := Keycap.size_of(key, 26.0).x
+	Keycap.draw(on, Vector2(1460.0, 846.0), key, Palette.SAND, 26.0)
+	on.draw_string(UiFonts.bold(), Vector2(1468.0 + wide * 0.5, 853.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Palette.SAND)
 
 
 func _draw_card() -> void:
