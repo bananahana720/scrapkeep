@@ -719,6 +719,16 @@ func tick(delta: float) -> bool:
 				_roam(delta)
 		"gates":
 			_to_gate(delta)
+		"launch":
+			source.hold = {}
+			if flow.riding_exit() and not _offers.is_empty():
+				# Steer off a diagonal reward line before coasting out of the river.
+				var gate: Dictionary = _offers[_offers.size() >> 1]
+				var across: Vector3 = gate.facing.cross(Vector3.UP)
+				var drift: Vector3 = game.player.planar_velocity()
+				var offset: Vector3 = game.player.shown_position() - gate.at
+				var correction := clampf(-across.dot(offset + drift * 2.5) / 10.0, -1.0, 1.0)
+				source.hold["move"] = _world_to_stick(across * correction)
 		"boss":
 			_boss_clock += delta
 			if _boss_clock > BOSS_LIMIT:
