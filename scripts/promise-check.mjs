@@ -175,7 +175,7 @@ const PARK_TABLE_ALIASES = {
   rescue_rows: ["rescue_rows", "rescue_sites"],
   activity_rows: ["activity_rows", "activity_sites", "alts", "variant"],
   contraption_rows: ["contraption_rows", "contraptions", "codex"],
-  destructible_rows: ["destructible_rows", "destructibles"],
+  destructible_rows: ["destructible_rows", "destructibles", "DestructibleVisuals"],
   weather_rows: ["weather_rows", "weather"],
   event_rows: ["event_rows", "_park_states", "natural_footprint", "NaturalFootprint"],
   park_rows: ["park_rows", "ParkSites", "in_clear_view", "talus_mesa"],

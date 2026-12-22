@@ -381,7 +381,7 @@
     "sketches/core-loop/tests/bot_explore_by_test.gd": 11,
     "sketches/core-loop/tests/bot_explorer_activities_test.gd": 8,
     "sketches/core-loop/tests/bot_explorer_camp_path_test.gd": 5,
-    "sketches/core-loop/tests/bot_flume_exit_test.gd": 13,
+    "sketches/core-loop/tests/bot_flume_exit_test.gd": 16,
     "sketches/core-loop/tests/bot_flume_gate0_test.gd": 12,
     "sketches/core-loop/tests/bot_gate_leg_limit_test.gd": 10,
     "sketches/core-loop/tests/bot_hands_flag_test.gd": 45,

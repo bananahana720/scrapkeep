@@ -95,9 +95,11 @@ func release_gates(ride, heading: Vector3) -> void:
 	_water = _channel_sheet(ride) if _channel_mode else _river_sheet(ride)
 	_water.visible = false
 	if _channel_mode:
-		_races[0].global_position = ride.foot + Vector3(30.0, -4.0, 0.0)
-		_races[1].global_position = ride.foot + Vector3(95.0, -ride.fall * 0.6, 0.0)
-		_races[2].global_position = ride.foot + Vector3(ride.run - 10.0, -ride.fall + 1.0, 0.0)
+		var path: PackedVector2Array = ride.sample_path()
+		var marks := [30.0, 95.0, maxf(ride.run - 10.0, 0.0)]
+		for i in _races.size():
+			var s: float = marks[i]
+			_races[i].global_position = ride.foot + Vector3(s, _path_y(path, s) + 0.5, 0.0)
 		return
 	var crown: Vector3 = ride.foot + Vector3(0.0, ride.rise, ride.run)
 	_lake.global_transform = Transform3D(Basis.IDENTITY, crown + Vector3(0.0, -1.5, 92.0))
@@ -202,8 +204,7 @@ func _open_river(delta: float) -> void:
 		if previous < start and _elapsed >= start and is_instance_valid(sound):
 			sound.play_at("dam_leaf_clunk", leaves[k].global_position, 5.0, 0.91 + 0.08 * k, "SFX", "dam_leaf_clunk")
 		var fraction := smoothstep(start, start + OPEN_SECONDS, _elapsed)
-		var turn := Basis(Vector3.UP, (1.0 if k == 0 else -1.0) * OPEN_CHANNEL_RAD * lerpf(_start, 1.0, fraction)) \
-			if _channel_mode else Basis(Vector3.RIGHT, OPEN_RAD * lerpf(_start, 1.0, fraction))
+		var turn := Basis(Vector3.RIGHT, OPEN_RAD * lerpf(_start, 1.0, fraction))
 		leaves[k].transform = rests[k] * Transform3D(turn, Vector3.ZERO)
 	var surge := QUIET + STAGGER + OPEN_SECONDS
 	if _elapsed < surge:
@@ -220,9 +221,8 @@ func _open_river(delta: float) -> void:
 			_restore_music()
 	if is_instance_valid(_water):
 		_water.visible = true
-		if not _channel_mode:
-			_lake.visible = true
-			_spans.visible = true
+		_lake.visible = true
+		_spans.visible = true
 		_surface.set_shader_parameter("front", (_elapsed - surge) * 97.0)
 	if _elapsed > surge + 4.0:
 		set_physics_process(false)
@@ -334,12 +334,18 @@ func _river_sheet(ride) -> MeshInstance3D:
 	return view
 
 
+func _path_y(path: PackedVector2Array, s: float) -> float:
+	if path.is_empty():
+		return 0.0
+	for i in range(1, path.size()):
+		if s <= path[i].x:
+			var span := maxf(path[i].x - path[i - 1].x, 0.001)
+			return lerpf(path[i - 1].y, path[i].y, clampf((s - path[i - 1].x) / span, 0.0, 1.0))
+	return path[path.size() - 1].y
+
+
 func _channel_sheet(ride) -> MeshInstance3D:
-	var half: float = ride.width * 0.5
-	var path := PackedVector2Array([
-		Vector2(0.0, -13.2), Vector2(20.0, 0.8), Vector2(32.0, -4.8),
-		Vector2(50.0, -4.8), Vector2(80.0, -8.8), Vector2(100.0, -8.8),
-		Vector2(130.0, -12.8), Vector2(ride.run + 10.0, -ride.fall + 1.2)])
+	var path: PackedVector2Array = ride.sample_path()
 	var mesh := ArrayMesh.new()
 	for edge in [false, true]:
 		var st := SurfaceTool.new()
@@ -348,11 +354,14 @@ func _channel_sheet(ride) -> MeshInstance3D:
 		for i in path.size():
 			if i > 0:
 				distance += path[i].distance_to(path[i - 1])
-			var zs := PackedFloat32Array([-half + 1.4, half - 1.4])
+			var half: float = ride.half_width_at(path[i].x)
+			var w: float = maxf(half * 2.0, 0.001)
+			var lip := minf(1.4, half * 0.4)
+			var zs := PackedFloat32Array([-half + lip, half - lip])
 			if edge:
-				zs = PackedFloat32Array([-half, -half + 1.4, half - 1.4, half])
+				zs = PackedFloat32Array([-half, -half + lip, half - lip, half])
 			for j in zs.size():
-				st.set_uv(Vector2(zs[j] / ride.width + 0.5, distance))
+				st.set_uv(Vector2(zs[j] / w + 0.5, distance))
 				st.set_color(Color(0.1, 0.25, 0.6))
 				st.add_vertex(Vector3(path[i].x, path[i].y, zs[j]))
 				if i > 0 and j % 2 == 1:

@@ -31,6 +31,7 @@ const EventFamilies := preload("res://src/world/events/families.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
@@ -465,14 +466,14 @@ func _host_destructibles(map) -> void:
 			var p: Array = r["at"]
 			r["at"] = [float(p[0]), terrain.height(float(p[0]), float(p[2])) + float(r["ground_offset"]), float(p[2])]
 		if r.has("glb") and ParkTerrain.draw_regions:
-			var vis := _build_destructible_visual(r)
+			var vis := PieceSurfaces.build_visual(r)
 			if vis != null:
 				r["visual"] = vis
 		if r.has("triggers_event"):
 			var ev_id := String(r["triggers_event"])
 			r["on_break"] = func(_id: String, _at: Vector3) -> void:
-				if director != null and director.has_method("trigger_event"):
-					director.trigger_event(ev_id)
+				if events != null:
+					events.trigger_event(ev_id)
 		rows.append(r)
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
@@ -483,117 +484,6 @@ func _host_destructibles(map) -> void:
 		pieces.finish_build()
 	ctx.destructibles = pieces
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
-
-
-func _build_destructible_visual(r: Dictionary) -> Node3D:
-	var glb_path := String(r["glb"])
-	if not ResourceLoader.exists(glb_path):
-		return null
-	var packed: PackedScene = load(glb_path)
-	if packed == null:
-		return null
-	var yaw := deg_to_rad(float(r.get("yaw_deg", 0.0)))
-	var p: Array = r["at"]
-	var sz := Vector3(float(r["size"][0]), float(r["size"][1]), float(r["size"][2]))
-	var fit := String(r.get("glb_fit", ""))
-	if fit == "":
-		var vis := packed.instantiate()
-		if not (vis is Node3D):
-			return null
-		var vis_y: float = float(p[1]) - (sz.y * 0.5 if bool(r.get("origin_bottom", false)) else 0.0)
-		(vis as Node3D).transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(float(p[0]), vis_y, float(p[2])))
-		_dress_destructible_materials(vis as Node3D)
-		return vis as Node3D
-	var probe := packed.instantiate()
-	if not (probe is Node3D):
-		return null
-	var box := _local_mesh_aabb(probe as Node3D)
-	probe.free()
-	if box.size.x <= 0.001 or box.size.y <= 0.001 or box.size.z <= 0.001:
-		return null
-	var holder := Node3D.new()
-	holder.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(float(p[0]), float(p[1]), float(p[2])))
-	var nx := 1
-	var ny := 1
-	if fit == "tile_x":
-		nx = maxi(1, int(round(sz.x / box.size.x)))
-	elif fit == "tile_y":
-		ny = maxi(1, int(round(sz.y / box.size.y)))
-	var cell := Vector3(sz.x / float(nx), sz.y / float(ny), sz.z)
-	var sc := Vector3(cell.x / box.size.x, cell.y / box.size.y, cell.z / box.size.z)
-	if fit == "stretch":
-		sc.z = 1.0
-		if sz.z > box.size.z * 1.1:
-			sc.z = sz.z / box.size.z
-	var centre_offset := box.position + box.size * 0.5
-	for ix in nx:
-		for iy in ny:
-			var inst := packed.instantiate() as Node3D
-			var target_c := Vector3(
-				-sz.x * 0.5 + (float(ix) + 0.5) * cell.x,
-				-sz.y * 0.5 + (float(iy) + 0.5) * cell.y,
-				0.0)
-			inst.scale = sc
-			inst.position = target_c - centre_offset * sc
-			_dress_destructible_materials(inst)
-			holder.add_child(inst)
-	return holder
-
-
-const _DESTRUCT_PBR := {
-	"canal_timber": ["res://assets/textures/pbr/w1_timber", Color(0.95, 0.80, 0.62), 0.0, 0.86, 0.45],
-	"timber": ["res://assets/textures/pbr/w1_timber", Color(0.95, 0.80, 0.62), 0.0, 0.86, 0.45],
-	"timber_beam": ["res://assets/textures/pbr/w1_timber_beam", Color(0.92, 0.74, 0.54), 0.0, 0.84, 0.35],
-	"sluice_iron": ["res://assets/textures/pbr/nb3_w1_sluice_iron", Color(0.55, 0.52, 0.50), 0.42, 0.78, 0.6],
-	"paint": ["res://assets/textures/pbr/w1_timber", Color(0.86, 0.72, 0.54), 0.0, 0.88, 0.5],
-}
-
-
-func _dress_destructible_materials(node: Node3D) -> void:
-	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh == null:
-			continue
-		for s in mi.mesh.get_surface_count():
-			var mat := mi.get_active_material(s)
-			if mat == null:
-				continue
-			var key := String(mat.resource_name).to_lower()
-			if not _DESTRUCT_PBR.has(key):
-				continue
-			var spec: Array = _DESTRUCT_PBR[key]
-			var prefix := String(spec[0])
-			var sm := StandardMaterial3D.new()
-			sm.albedo_color = spec[1]
-			sm.metallic = float(spec[2])
-			sm.roughness = float(spec[3])
-			sm.uv1_triplanar = true
-			sm.uv1_scale = Vector3.ONE * float(spec[4])
-			if ResourceLoader.exists(prefix + "_albedo.png"):
-				sm.albedo_texture = load(prefix + "_albedo.png")
-			if ResourceLoader.exists(prefix + "_normal.png"):
-				sm.normal_enabled = true
-				sm.normal_texture = load(prefix + "_normal.png")
-			if ResourceLoader.exists(prefix + "_roughness.png"):
-				sm.roughness_texture = load(prefix + "_roughness.png")
-			mi.set_surface_override_material(s, sm)
-
-
-func _local_mesh_aabb(node: Node3D) -> AABB:
-	var out := AABB()
-	var found := false
-	var stack: Array = [[node, Transform3D.IDENTITY]]
-	while not stack.is_empty():
-		var item: Array = stack.pop_back()
-		var cur: Node = item[0]
-		var xf: Transform3D = item[1]
-		if cur is MeshInstance3D and (cur as MeshInstance3D).mesh != null:
-			var b: AABB = xf * (cur as MeshInstance3D).mesh.get_aabb()
-			out = b if not found else out.merge(b)
-			found = true
-		for ch in cur.get_children():
-			var cxf := xf * (ch as Node3D).transform if ch is Node3D else xf
-			stack.append([ch, cxf])
-	return out
 
 
 func _ensure_destructibles(map):
