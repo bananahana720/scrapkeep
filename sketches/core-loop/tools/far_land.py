@@ -23,6 +23,7 @@ import zstandard
 from PIL import Image
 from scipy import ndimage
 
+from far_import import settings
 from far_land_kernels import fail, horizon, incise, route, steepest, triangulate
 
 HERE = Path(__file__).resolve().parent.parent
@@ -225,8 +226,8 @@ class Plateau:
         r = np.hypot(x, z)
         land = fbm(13, wx, wz, 5200, 6, 0.56)
         # Higher tables stand farther out so each tier shows over the one before it.
-        rise = land * 0.55 + 1.75 * smooth(2300, 10500, r) - 1.0
-        low = 146 + 8 * fbm(14, x, z, 700, 4)
+        rise = land * 0.55 + 1.75 * smooth(2300, 10500, r) - 1.0 - 2.0 * smooth(2300, 1500, r)
+        low = 146 + 8 * fbm(14, x, z, 1100, 3)
         top = 188 * smooth(-0.03, 0.03, rise) + 258 * smooth(0.40, 0.46, rise) + 125 * smooth(0.95, 1.0, rise)
         sx, sz = x + 90 * fbm(16, x, z, 420, 4, 0.6), z + 90 * fbm(17, x, z, 420, 4, 0.6)
         for bx, bz, long, wide, turn, height in self.buttes:
@@ -235,7 +236,7 @@ class Plateau:
             v = ((sz - bz) * np.cos(a) - (sx - bx) * np.sin(a)) / wide
             inside = (np.abs(u) ** 3 + np.abs(v) ** 3) ** (1 / 3) / 1.35
             top = np.maximum(top, (height - 150) * smooth(1.0 + 25 / wide, 1.0, inside))
-        h = low + top + 7 * fbm(15, x, z, 420, 5)
+        h = low + top + 5 * fbm(15, x, z, 420, 3) * smooth(0, 40, top) + 1.5 * fbm(18, x, z, 160, 3)
         bx, bz = wx * 0.35 + x * 0.65, wz * 0.35 + z * 0.65
         to_lake, at = path_distance(bx, bz, self.river)
         width = 330 - 120 * at
@@ -277,7 +278,7 @@ def make_world(world, quick=False):
     fixed = world.base(h, to_river, x, z, dx)
     base = fixed | edge_mask(h.shape)
     bend = world.bend(x, z).astype(np.float32)
-    h, debris, area = wear(h, dx, world.beds, bend, base, fixed, 30, 1.0, 0.17, 1)
+    h, debris, area = wear(h, dx, world.beds, bend, base, fixed, 30, 1.0, 0.17, 1, tick=2)
     print(f"coarse {n}: {time.time() - t:.0f} s", flush=True)
     if not quick:
         n2 = 2049
@@ -414,6 +415,7 @@ def write_glb(path, meshes):
     head += b" " * (-len(head) % 4)
     body = struct.pack("<II", len(head), 0x4E4F534A) + head + struct.pack("<II", len(blob), 0x004E4942) + blob
     path.write_bytes(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
+    settings(path, "model")
     print(f"  {path.name} {path.stat().st_size / 1e6:.1f} MB", flush=True)
 
 
@@ -436,7 +438,8 @@ def form_map(h, half, path, size, sun, wide=None):
     zoom = size / n
     img = np.stack([ndimage.zoom(img[..., i], zoom, order=1) for i in range(4)], 2)[:size, :size]
     a = (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)
-    Image.fromarray(a, "RGBA").save(path, optimize=True)
+    Image.fromarray(a, "RGBA").save(path)
+    settings(path, "form")
     print(f"  {path.name} {path.stat().st_size / 1e6:.1f} MB", flush=True)
 
 
@@ -449,8 +452,8 @@ def sun_of(row):
 def dress(world, wide, near, quick=False):
     OUT.mkdir(parents=True, exist_ok=True)
     scale = 0.5 if quick else 1.0
-    meshes = {"Wide": net(wide, WIDE, NEAR, 48, 384, int(26000 * scale), 0, 1e-4),
-              "Near": net(near, NEAR, JOIN, 24 if not quick else 40, 48, int(30000 * scale), 0, 1e-4)}
+    meshes = {"Wide": net(wide, WIDE, NEAR, 48, 384, int(30000 * scale), 0, 1e-4),
+              "Near": net(near, NEAR, JOIN, 24 if not quick else 40, 48, int(32000 * scale), 0, 1e-4)}
     write_glb(OUT / f"{world.name}.glb", meshes)
     for park, spec in world.parks.items():
         collar, land, _ = make_collar(world, near, park)

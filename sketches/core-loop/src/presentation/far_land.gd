@@ -7,10 +7,14 @@ extends Node3D
 const NAME := "FarLand"
 const DIR := "res://assets/far/"
 const LAND := "res://assets/shaders/far_land.gdshader"
+const WATER := "res://assets/shaders/far_water.gdshader"
+const SKY := "res://assets/shaders/far_sky.gdshader"
+# The scans and where in their width the sun stands (tools/far_sky.py prints it).
+const SKIES := {"dawn": 0.6068}
 # land: the world's shared rings. y and turn place them for this park.
 const ROWS := {
-	"park_dam": {"land": "plateau", "y": 0.0, "turn": 0.0, "lake": 124.0},
-	"park_flume": {"land": "plateau", "y": -92.0, "turn": 90.0, "lake": 124.0},
+	"park_dam": {"land": "plateau", "y": 0.0, "turn": 0.0, "lake": 124.0, "sky": "dawn"},
+	"park_flume": {"land": "plateau", "y": -92.0, "turn": 90.0, "lake": 124.0, "sky": "dawn"},
 }
 const LEVELS := {"Collar": ["collar", 1400.0], "Near": ["near", 3072.0], "Wide": ["wide", 12288.0]}
 
@@ -38,6 +42,7 @@ func start(map: String, environment: Environment) -> void:
 	var paths: Array[String] = [LAND, DIR + _row.land + ".glb", DIR + map + "_collar.glb"]
 	for level in LEVELS.values():
 		paths.append(DIR + "%s_%s.png" % [map, level[0]])
+	paths.append_array([SKY, WATER, DIR + "sky/%s_fine.png" % _row.sky, DIR + "sky/%s_light.hdr" % _row.sky])
 	for path in paths:
 		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
 			_waiting.append(path)
@@ -84,7 +89,52 @@ func finish() -> void:
 			model.position.y = _row.y
 			model.rotation_degrees.y = _row.turn
 		add_child(model)
+	_lake(got[WATER])
+	_dome(got)
 	follow_light()
+
+
+func _lake(shader: Shader) -> void:
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(9000, 11500)
+	sheet.subdivide_width = 11
+	sheet.subdivide_depth = 13
+	var paint := ShaderMaterial.new()
+	paint.shader = shader
+	var water := MeshInstance3D.new()
+	water.name = "Lake"
+	water.mesh = sheet
+	water.material_override = paint
+	var place := Transform3D(Basis(Vector3.UP, deg_to_rad(_row.turn)), Vector3(0, _row.y, 0))
+	water.transform = place * Transform3D(Basis.IDENTITY, Vector3(700, _row.lake, 6560))
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	water.custom_aabb = AABB(Vector3(-9000, -1500, -9000), Vector3(18000, 3000, 18000))
+	add_child(water)
+	_paints.append(paint)
+
+
+func _dome(got: Dictionary) -> void:
+	var light: Texture2D = got.get(DIR + "sky/%s_light.hdr" % _row.sky)
+	if light == null:
+		return
+	var paint := ShaderMaterial.new()
+	paint.shader = got[SKY]
+	paint.set_shader_parameter("sky_fine", got.get(DIR + "sky/%s_fine.png" % _row.sky))
+	paint.render_priority = Material.RENDER_PRIORITY_MIN
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE * 2.0
+	var dome := MeshInstance3D.new()
+	dome.name = "Sky"
+	dome.mesh = box
+	dome.material_override = paint
+	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dome.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	dome.custom_aabb = AABB(Vector3(-1500, -1500, -1500), Vector3(3000, 3000, 3000))
+	add_child(dome)
+	_paints.append(paint)
+	for each in _paints:
+		each.set_shader_parameter("sky_light", light)
 
 
 func _exit_tree() -> void:
@@ -112,6 +162,6 @@ func follow_light() -> void:
 	for paint in _paints:
 		paint.set_shader_parameter("sun_colour", sun.light_color)
 		paint.set_shader_parameter("sun_energy", sun.light_energy)
-		paint.set_shader_parameter("air_sun", sun.global_basis.z)
-		paint.set_shader_parameter("air_colour", _environment.fog_light_color)
+		paint.set_shader_parameter("sun_way", sun.global_basis.z)
+		paint.set_shader_parameter("sky_turn", SKIES[_row.sky] + atan2(sun.global_basis.z.x, sun.global_basis.z.z) / TAU)
 		paint.set_shader_parameter("sky_colour", _environment.ambient_light_color)

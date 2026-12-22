@@ -1,31 +1,24 @@
 shader_type spatial;
-render_mode ambient_light_disabled, fog_disabled, shadows_disabled, specular_disabled, cull_back;
+render_mode unshaded, fog_disabled, shadows_disabled;
 
 // Land beyond a park's edge, 0.8 to 12 km out. Slopes, sun shadow and open sky come
-// from maps made with the heights (tools/far_land.py). The lens clips at 2.4 km, so
-// depth beyond 1.6 km is squeezed into what is left. Outlines are not moved.
+// from maps made with the heights (tools/far_land.py).
 uniform sampler2D form : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float half_m = 3072.0;
+uniform vec3 sun_way = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_colour : source_color = vec3(1.0, 0.85, 0.65);
 uniform float sun_energy = 1.5;
 uniform vec3 sky_colour : source_color = vec3(0.55, 0.62, 0.80);
 uniform float sky_energy = 0.4;
 uniform vec3 bounce_colour : source_color = vec3(0.75, 0.45, 0.30);
 #include "res://assets/shaders/far_air.gdshaderinc"
+#include "res://assets/shaders/far_depth.gdshaderinc"
 
 varying vec3 place;
 
-const float KEEP_M = 1600.0;
-
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	POSITION = PROJECTION_MATRIX * seen;
-	float deep = -seen.z;
-	if (deep > KEEP_M) {
-		vec4 last = PROJECTION_MATRIX * vec4(0.0, 0.0, -KEEP_M, 1.0);
-		POSITION.z = last.z / last.w * (KEEP_M / deep) * POSITION.w;
-	}
+	POSITION = far_place(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), PROJECTION_MATRIX);
 }
 
 float hash(vec2 p) {
@@ -59,12 +52,11 @@ void fragment() {
 	// Sage and juniper in the flats, seen as a dull green-grey stain.
 	sand = mix(sand, vec3(0.255, 0.245, 0.155), 0.5 * smoothstep(0.45, 0.75, grain(place.xz * 0.011 + 40.0)) * (1.0 - face));
 	vec3 base = mix(sand, rock, face);
-	float sun = smoothstep(0.42, 0.58, map.b) * max(dot(n, air_sun), 0.0);
+	float sun = smoothstep(0.42, 0.58, map.b) * max(dot(n, sun_way), 0.0);
 	float open = map.a * (0.62 + 0.38 * n.y);
 	vec3 light = sun_colour * sun_energy * sun + sky_colour * sky_energy * open
 			+ bounce_colour * sun_colour * sun_energy * 0.10 * map.a * (1.0 - n.y * 0.7);
 	vec3 toward = normalize(place - CAMERA_POSITION_WORLD);
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place);
-	ALBEDO = vec3(0.0);
-	EMISSION = base * light * through + air_light(toward) * (1.0 - through);
+	ALBEDO = base * light * through + air_light(toward) * (1.0 - through);
 }
