@@ -212,7 +212,7 @@ func _run() -> void:
 	var machine_words: int = fx.moments.filter(func(entry): return entry[1] == "word").size()
 	_report("a live scooter still gets ordinary hit words", not PlayerFx.rout_owns_hit(boss.scooter), "before contact")
 	Harness.put_ball(_game, caught_at, Vector3.FORWARD * 55.0)
-	_game.events.enemy_struck.emit(boss.scooter, "ram", 55.0)
+	_game.player.touch_body(boss.scooter, Vector3.BACK)
 	var wreck = boss.arena.get_node_or_null("RoutScooter")
 	_report("the chase rider keeps his peaked cap through the catch", admiral != null and wreck != null and wreck.get_node_or_null("Admiral") == admiral
 		and admiral.has_node("Head/Hat"), "one admiral")

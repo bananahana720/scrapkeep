@@ -81,17 +81,17 @@ const ECLIPSE_CACHES := {
 	"park_islands": {
 		"id": "cracked_cache",
 		"row": "eclipse_islands_cache",
-		"site": "isle_apron",
-		"at": Vector2(520.0, 728.0),
+		"site": "mooring_mesa",
+		"at": Vector2(-282.0, 138.0),
 		"face": Vector2(-1.0, 0.0),
 		"pay": {"rarities": ["rare"]},
 	},
 	"park_crown": {
 		"id": "cracked_cache",
 		"row": "eclipse_crown_cache",
-		"site": "bajada_head",
-		"at": Vector2(-576.0, -752.0),
-		"face": Vector2(1.0, 0.0),
+		"site": "storm_raft",
+		"at": Vector2(288.0, -352.0),
+		"face": Vector2(-1.0, 0.0),
 		"pay": {"rarities": ["rare"]},
 	},
 }

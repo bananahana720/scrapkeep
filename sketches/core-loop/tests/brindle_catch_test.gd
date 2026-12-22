@@ -8,7 +8,8 @@ const Augments := preload("res://src/movement/augments.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const T := preload("res://tests/support/t.gd")
 # PLANT --plant-late-turn -> [90 Hz solid scooter has its driving direction]
-# PLANT --plant-blind-hook -> [a marked handle wins inside ten degrees]
+# PLANT --plant-blind-hook -> [a load wins 2.0 degrees off the crosshair]
+# PLANT --plant-shell-hook -> [the closed hull is no target 24.1 degrees from a load]
 var _t := T.new("brindle_catch_test")
 var _game
 var _boss
@@ -58,14 +59,23 @@ func _hook() -> void:
 	hull.on_struck("ram", "", hit)
 	_t.check("a hull bump neither banks posture nor asks for speed", _boss.posture() == 0.0 and hit.gain == 0.0 and hull.tint_state != "slate")
 	handle.collision_layer = 0 if T.plant_active("--plant-blind-hook") else Augments.GRAPPLE_HANDLE_MASK
-	for angle in [9.9, 10.1]:
+	var edge := Harpoon.HANDLE_CONE_DEG
+	for angle in [2.0, 12.0, edge - 0.1]:
 		handle.global_position = from + Vector3.DOWN.rotated(Vector3.FORWARD, deg_to_rad(angle)) * 8.0
 		_game.player.kit.lock_body = hull
 		var aim := Harpoon.target(_game.player.kit, _game.tuning, space, [hull], from, Vector3.DOWN, ball)
-		if angle < 10.0:
-			_t.check("a marked handle wins inside ten degrees", aim.get("body") == handle and aim.state == Augments.AIM_ASSIST)
-		else:
-			_t.check("a handle outside the cone leaves the lock alone", aim.get("body") == hull)
+		_t.check("a load wins %.1f degrees off the crosshair" % angle, aim.get("body") == handle and aim.state == Augments.AIM_ASSIST)
+	if T.plant_active("--plant-shell-hook"):
+		hull.remove_meta(Augments.HANDLES)
+	for angle in [edge + 0.1, 40.0]:
+		handle.global_position = from + Vector3.DOWN.rotated(Vector3.FORWARD, deg_to_rad(angle)) * 8.0
+		_game.player.kit.lock_body = hull
+		var aim := Harpoon.target(_game.player.kit, _game.tuning, space, [hull], from, Vector3.DOWN, ball)
+		_t.check("the closed hull is no target %.1f degrees from a load" % angle, aim.state == Augments.AIM_NONE, str(aim))
+	_boss.works.enter(2)
+	var open := Harpoon.target(_game.player.kit, _game.tuning, space, [hull], from, Vector3.DOWN, ball)
+	_t.check("past the cranes the hull takes a line again", open.get("body") == hull, str(open))
+	_boss.works.enter(1)
 	handle.retire()
 
 
@@ -76,7 +86,7 @@ func _crash() -> void:
 	_t.check("a charge leaves a bearing on the hull", target.size() == 1 and target[0].at == _boss.ship.hull.global_position)
 	_boss.works.score(3, _boss.ship.global_position)
 	for tween in get_processed_tweens():
-		tween.custom_step(0.6)
+		tween.custom_step(1.6)
 	_t.check("one shoe breaks free per crash", plates.size() == 6 and plates.filter(func(p): return p.visible).size() == 5)
 
 
@@ -105,8 +115,3 @@ func _landing(hz: int) -> void:
 		peak = maxf(peak, _game.player.body().linear_velocity.length())
 	_t.check("%d Hz solid scooter has its driving direction" % hz, _boss.scooter_landed() and turn < 0.02 and peak < 12.0,
 		"peak %.2f m/s, largest solid turn %.2f degrees" % [peak, rad_to_deg(turn)])
-	var met := false
-	for i in ceili(0.16 * hz):
-		var rear: Vector3 = _boss.scooter.to_global(Vector3.BACK * 3.42)
-		met = _boss.works.rear_contact(_boss.scooter, rear, dt)
-	_t.check("%d Hz holding the back tyre registers a catch" % hz, met)

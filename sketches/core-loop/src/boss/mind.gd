@@ -14,6 +14,7 @@ const MindRoom := preload("res://src/boss/mind_room.gd")
 const MindGloves := preload("res://src/boss/mind_gloves.gd")
 const MindRest := preload("res://src/boss/mind_rest.gd")
 const ClockHand := preload("res://src/boss/mind_clock_hand.gd")
+const MindBelow := preload("res://src/boss/mind_below.gd")
 const MindBells := preload("res://src/boss/mind_bells.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
@@ -88,6 +89,7 @@ var beat := MindBeat.new()
 var guard := MindGuard.new()
 var rest := MindRest.new()
 var bells := MindBells.new()
+var below: MindBelow
 var room: MindRoom
 var gloves: MindGloves
 var hand: ClockHand
@@ -174,6 +176,7 @@ static func warm_arena() -> bool:
 
 
 func enter_arena(entry_velocity: Vector3) -> void:
+	_opening.reset()
 	super(entry_velocity)
 	phase = 1
 	_music_phase_emitted = 1
@@ -230,6 +233,11 @@ func _build_pad(center: Vector3) -> void:
 	gloves = MindGloves.new()
 	gloves.ground = room.surface
 	room.add_child(gloves)
+	below = MindBelow.new()
+	below.ground = room.surface
+	room.add_child(below)
+	below.build(_sound(), room.cabinet_tops())
+	below.blow.connect(_on_blow_below)
 
 
 func _hide_stage_behind_arena() -> void:
@@ -314,6 +322,8 @@ func exit_arena() -> void:
 	bells = MindBells.new()
 	_phases = null
 	beat.stop()
+	if rest.on():
+		ctx.lamps.sink(MindRest.NOTCH_SECONDS)
 	rest = MindRest.new()
 	super()
 
@@ -335,7 +345,8 @@ func _physics_process(delta: float) -> void:
 		_shut_due = false
 		_shut()
 	_step_attacks()
-	if not active() or not is_instance_valid(warden) or _in_transition() or clock < Rules.INTRO_SECONDS:
+	if not active() or not is_instance_valid(warden) or _opening.holding(ctx, warden, clock, Rules.INTRO_SECONDS) \
+			or _in_transition():
 		return
 	_step_husk_takeover(delta)
 	_step_foot(delta)
@@ -367,6 +378,19 @@ func _step_room(delta: float) -> void:
 		room.show_beat(_rings_lit(), guard_open(), 1.0 - beat.within())
 	else:
 		room.show_beat([], false, 0.0)
+	below.step(delta, ball, ctx.player.state.velocity)
+	room.show_below(MindRoom.RINGS.map(below.glow_at))
+
+
+# The machine stands still and hears what beats below it.
+func listens() -> bool:
+	return is_instance_valid(below) and below.heard()
+
+
+func _on_blow_below(strong: bool) -> void:
+	gloves.hop(MindBelow.HOP_LONG if strong else MindBelow.HOP_SHORT)
+	if not strong and state == FIGHT:
+		bells.shake()
 
 
 # In front of the player's eyes, beside the ball, on the floor of the room.
@@ -398,17 +422,22 @@ func _in_sight(ball: Vector3, far: float, wide: float) -> Vector3:
 # The win is played through: nothing holds the ball, and what falls stays out of its way.
 func _step_rest(delta: float) -> void:
 	hold_ball_in()
-	if rest.sky() > 0.0 and _sound() != null:
+	var strength := rest.beat_due()
+	if strength > 0.0:
+		below.beat(strength)
+	if rest.offering() and _sound() != null:
 		_sound().set_weather(WIND)
+	if rest.lamps_sink():
+		ctx.lamps.sink(MindRest.NOTCH_SECONDS)
 	for k in rest.step(delta):
 		if k < MindRest.GLOVES - 1:
 			gloves.drop(_rest_at(k), MindRest.FALL)
 		else:
 			gloves.let_go(MindRest.FALL)
 	if is_instance_valid(_dress):
-		_dress.show_rest(delta, rest.red(), rest.turning())
+		_dress.show_rest(delta, rest.red(), rest.turning(), rest.looks_down())
 	if is_instance_valid(_arena_dress):
-		_arena_dress.show_rest(lerpf(MindRest.DARK, 1.0, rest.red()), rest.sky())
+		_arena_dress.show_rest(lerpf(MindRest.DARK, 1.0, rest.red()), rest.sky(), ctx.lamps.share())
 
 
 func _rest_at(k: int) -> Vector3:
@@ -688,12 +717,12 @@ func _step_loose(delta: float) -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	var to := Vector3(ball.x - warden.global_position.x, 0.0, ball.z - warden.global_position.z)
 	_loose_since += delta
-	bells.step_lost(delta, not attacks.is_empty(), ball)
+	bells.step_lost(delta, ball)
 	_slap_rest = maxf(0.0, _slap_rest - delta)
 	if to.length() < 0.5:
 		return
 	var turn: float = gloves.facing.signed_angle_to(to.normalized(), Vector3.UP)
-	if attacks.is_empty():
+	if attacks.is_empty() and not listens():
 		var rate := WHIP_RATE if _struck else FACE_RATE_TIRED if _loose_since >= TIRED_SECONDS else FACE_RATE
 		gloves.facing = gloves.facing.rotated(Vector3.UP, clampf(turn, -rate * delta, rate * delta))
 	_behind = absf(turn) > (IN_FRONT if _behind else BEHIND)
@@ -703,7 +732,7 @@ func _step_loose(delta: float) -> void:
 		warden.open_guard(GUARD_PAD)
 	elif guard_open():
 		warden.close_guard()
-	if attacks.is_empty() and _slap_rest <= 0.0 and not _behind and to.length() < SLAP_RANGE:
+	if attacks.is_empty() and not listens() and _slap_rest <= 0.0 and not _behind and to.length() < SLAP_RANGE:
 		_slap_rest = SLAP_REST
 		var from := Vector3(warden.global_position.x, _top(), warden.global_position.z)
 		_lay(MindAttacks.glove_slap(from, _slap_way(_way_ahead(from, LOOSE_WARN)), LOOSE_WARN, MindAttacks.LOOSE_REACH), ball, -1, -1)
@@ -778,6 +807,9 @@ func _begin_rest() -> void:
 	if sound != null:
 		stops = sound.band_plays_off()
 	rest.begin(stops)
+	ctx.lamps.owe(MindRest.NOTCH)
+	below.fall_silent()
+	below.spill(warden.global_position, ctx.player.ball_position(), looking())
 	gloves.hold_out()
 	room.leave_wreck(warden.global_position)
 	if is_instance_valid(_dress):
@@ -785,7 +817,7 @@ func _begin_rest() -> void:
 	if sound != null:
 		for k in MindRest.GLOVES:
 			sound.book_on_beat(REST_SOUNDS[k], rest.lands[k], 3.0)
-		sound.book_on_beat("lock_tick", rest.lands[-1] + OFFER_TICK)
+		sound.book_on_beat("lock_tick", MindRest.OFFER_AT + OFFER_TICK)
 
 
 func _publish_posture() -> void:
@@ -845,7 +877,8 @@ func _enter_phase(next: int) -> void:
 		_step_off = -away.normalized() if away.length() > 0.5 else hand.heading
 		gloves.facing = -_step_off
 		hand.go_limp()
-		bells.lose_time(WALK_OUT_COUNTS * beat.seconds)
+		bells.lose_time()
+		below.keep_beating(WALK_OUT_COUNTS * beat.seconds)
 	_music_phase_emitted = phase
 	ctx.events.emit_signal("boss_phase_changed", MindAttacks.anthem_phase(phase), "")
 

@@ -2,6 +2,7 @@ extends Node3D
 
 signal struck(part: String, broken: bool)
 
+const Augments := preload("res://src/movement/augments.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
@@ -20,7 +21,11 @@ const BANK_GAP := 3.1
 const BANK_LEAD := 1.5
 const BANK_SPAN := TAU / 3.0
 const PATIENCE := 45.0
+const VENT_NEAR := 8.0
 const QUOTAS := [0, 4, 4, 6]
+const WALL_NEAR := 5.0
+# A crash is baited, never given away: shorter than this and he has not charged at all.
+const RUN_UP := 16.0
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
 var loads: Array[Load] = []
 var vents: Array[Node3D] = []
@@ -28,6 +33,12 @@ var opened := 0
 var _lined_up: Node3D
 var _refused: Node3D
 var _loose := false
+var _hull: Node3D
+var brushes := 0
+var rebuffs := 0
+var _brushed: Node3D
+var _brush_gap := INF
+var _brush_told := false
 var hits := 0
 var reminders := 0
 var _burst: Callable
@@ -44,7 +55,6 @@ var _cases: Array[Node3D] = []
 var _stool: MeshInstance3D
 var _spar: MeshInstance3D
 var _wheels: Array[Node3D] = []
-var _contact := 0.0
 
 
 func build(arena, ship, ctx, burst: Callable) -> void:
@@ -59,7 +69,7 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 		add_child(bundle)
 		bundle.build(ctx.events, _river.dress_part if _river != null else Callable())
 		loads.append(bundle)
-	ship.hull.set_meta("grapple_handles", loads)
+	_hull = ship.hull
 	for degrees in arena.VENT_ANGLES:
 		var vent := _mount(self, VALVE)
 		vent.name = "Quench"
@@ -93,10 +103,14 @@ func _mount(host: Node3D, scene: PackedScene) -> Node3D:
 
 func enter(phase: int) -> void:
 	hits = 0
-	_contact = 0.0
+	if phase == 1:
+		_hull.set_meta(Augments.HANDLES, loads)
+	elif _hull != null and _hull.has_meta(Augments.HANDLES):
+		_hull.remove_meta(Augments.HANDLES)
 	_loose = false
 	_refused = null
 	_lined_up = null
+	_brushed = null
 	if _river != null:
 		_river.chair.occupied(phase < 4)
 		_river.stoke(phase == 3)
@@ -122,8 +136,9 @@ func score(phase: int, at: Vector3, part := "cockpit") -> void:
 	if phase in [1, 3] and _lighting != null:
 		_lighting.fracture(hits)
 	if phase == 3:
+		# No steam at the furnace here: it would hide the plate that flies off.
 		_burst.call(self, "slam_ring", at, 28)
-		_burst.call(self, "steam_puff", mouth(), 22)
+		_burst.call(self, "slam_dust", at, 18)
 	_burst.call(self, "brass_spark", at, 24)
 	_idle = 0.0
 	if _audio != null:
@@ -143,6 +158,39 @@ func lift(i: int, ball: Vector3, run) -> void:
 		_audio.play_at("slammed", ball, -4.0, 1.28, "SFX", "womp")
 
 
+func _hanging(ball: Vector3) -> Node3D:
+	var pick: Node3D = null
+	for bundle in loads:
+		if bundle.droppable() and (pick == null or bundle.global_position.distance_squared_to(ball) > pick.global_position.distance_squared_to(ball)):
+			pick = bundle
+	return pick
+
+
+# Nobody came for the cargo. Rattle the farther load, then let it go, so one crane can sweep again.
+func rattle_load(ball: Vector3) -> void:
+	var bundle := _hanging(ball)
+	if bundle == null:
+		return
+	bundle.rattle()
+	if _audio != null:
+		_audio.play_at("slammed", bundle.global_position, -5.0, 1.2, "SFX", "womp")
+
+
+func shake_loose(ball: Vector3) -> int:
+	var bundle := _hanging(ball)
+	if bundle == null:
+		return -1
+	bundle.drop(get_parent().ground(bundle.global_position), _load_down)
+	return loads.find(bundle)
+
+
+func _load_down(at: Vector3) -> void:
+	_burst.call(self, "slam_dust", at, 18)
+	_burst.call(self, "brass_spark", at, 14)
+	if _audio != null:
+		_audio.play_at("slammed", at, -1.0, 0.7, "SFX", "smash_crack")
+
+
 func run_up(vent: Node3D, ball: Vector3) -> Vector3:
 	var at := vent.global_position
 	var line := vent.global_basis.y
@@ -154,7 +202,50 @@ func run_up(vent: Node3D, ball: Vector3) -> Vector3:
 	return at if _lined_up == vent else start
 
 
+# A ball that just misses a wheel strikes sparks off its rim, once each pass.
+func _brush(ball: Vector3, velocity: Vector3) -> void:
+	if _brushed != null:
+		var gap := ball.distance_to(_brushed.global_position)
+		if not _brushed.visible or gap > VENT_NEAR + 2.0:
+			_brushed = null
+		elif not _brush_told and gap > _brush_gap + 0.25 and velocity.length_squared() >= 16.0:
+			_brush_told = true
+			brushes += 1
+			var rim := _brushed.global_position.move_toward(ball, 2.2)
+			_burst.call(self, "brass_spark", rim, 18)
+			if _audio != null:
+				_audio.play_at("slammed", rim, -4.0, 1.5, "SFX", "smash_crack")
+			if _river != null:
+				_river.refuse(_brushed)
+		_brush_gap = minf(_brush_gap, gap)
+		return
+	for vent in vents:
+		if vent.visible and ball.distance_to(vent.global_position) < VENT_NEAR:
+			_brushed = vent
+			_brush_gap = INF
+			_brush_told = false
+			return
+
+
+# The closed hull shrugs a ram off. It still has to feel like tons of iron, and it sends the eye on
+# to what does count.
+func rebuff(ball: Vector3, hull: Vector3, phase: int) -> void:
+	rebuffs += 1
+	var at := ball + ball.direction_to(hull + Vector3.UP * 2.0)
+	_burst.call(self, "slam_ring", at, 20)
+	_burst.call(self, "brass_spark", at, 22)
+	if _audio != null:
+		_audio.play_at("slammed", at, 0.0, 0.58, "SFX", "womp")
+	var target := nearest(ball, phase) if phase < 3 else null
+	if target == null:
+		return
+	_burst.call(self, "brass_spark", target.global_position, 10)
+	if target is Load:
+		target.rattle()
+
+
 func open_vent(ball: Vector3, velocity: Vector3) -> bool:
+	_brush(ball, velocity)
 	if _refused != null and ball.distance_squared_to(_refused.global_position) > 36.0:
 		_refused = null
 	for i in vents.size():
@@ -390,17 +481,6 @@ static func scooter_facing(current: float, ahead: Vector3, delta: float) -> Basi
 	return Basis(Vector3.UP, rotate_toward(current, yaw, TAU * delta / Rules.EJECT_FLIGHT))
 
 
-# A rolling catch can hold the rear wheel at matching speed without
-# generating a ram. Require sustained contact with the actual rear face.
-func rear_contact(scooter: Node3D, ball: Vector3, delta: float) -> bool:
-	var p := scooter.to_local(ball)
-	# The tyre radius is 0.74 m and the pilot radius is 1 m. Allow
-	# 2 cm for the separation left by the solver.
-	var axle := Vector3(clampf(p.x, -0.37, 0.37), -0.02, 1.76)
-	_contact = _contact + delta if p.z > axle.z and p.distance_squared_to(axle) <= 1.76 * 1.76 else 0.0
-	return _contact >= 0.14
-
-
 static func flight(arena, origin: Vector3, to: Vector3, f: float) -> Vector3:
 	# Boost out early, then coast down to the locked landing spot.
 	var arc := 4.0 * f * (1.0 - f)
@@ -452,15 +532,85 @@ func obstacle(from: Vector3, heading: Vector3, bow: float, length: float, width:
 	for jib in _jibs:
 		if not jib.visible:
 			continue
+		var near := {}
 		for n in 9:
 			var p := jib.to_global(Vector3.FORWARD * n)
-			var offset := p - from
-			var distance := offset.dot(heading) - bow
-			if distance < 4.0 or distance >= length or absf(offset.dot(heading.cross(Vector3.UP))) > width + 0.7:
-				continue
-			length = distance
-			first = {"part": jib, "distance": distance, "at": p}
+			var distance := (p - from).dot(heading) - bow
+			if in_lane(p, from, heading, bow, width) and distance < near.get("distance", length):
+				near = {"part": jib, "distance": distance, "at": p}
+		# One nearer than a run-up does not stop him: he goes through it.
+		if near.get("distance", 0.0) >= RUN_UP:
+			length = near.distance
+			first = near
 	return first
+
+
+static func in_lane(p: Vector3, from: Vector3, heading: Vector3, half: float, width: float) -> bool:
+	var offset := p - from
+	return offset.dot(heading) >= -half and absf(offset.dot(heading.cross(Vector3.UP))) <= width + 0.7
+
+
+# Booms under the running hull break up. They cost him nothing and count for nobody.
+func plough(at: Vector3, heading: Vector3, half: float, width: float, target: Dictionary) -> void:
+	for jib in _jibs:
+		if not jib.visible or jib == target.get("part"):
+			continue
+		for n in 9:
+			var p := jib.to_global(Vector3.FORWARD * n)
+			if in_lane(p, at, heading, half, width) and (p - at).dot(heading) <= half:
+				crush({"part": jib, "at": p})
+				break
+
+
+static func travel_to_rim(arena, from: Vector3, heading: Vector3) -> float:
+	var p := Vector2(from.x - arena.global_position.x, from.z - arena.global_position.z)
+	var d := Vector2(heading.x, heading.z)
+	var b := p.dot(d)
+	var c := p.length_squared() - Rules.CHARGE_STOP_R * Rules.CHARGE_STOP_R
+	return maxf(0.0, -b + sqrt(maxf(0.0, b * b - c)))
+
+
+# Where a run may end: never with the hull inside a ramp, a kicker or a mast. He runs on past one
+# if the bowl leaves room, or pulls up in front of it.
+static func pull_up(arena, from: Vector3, heading: Vector3, length: float, half: Vector2, shortest: float, longest: float) -> float:
+	for step in 40:
+		for candidate: float in [length + step, length - step]:
+			if candidate >= shortest and candidate <= longest and arena.stands_clear(from + heading * candidate, heading, half):
+				return candidate
+	return length
+
+
+# Where a run ends. One that would pull up a few metres short of the wall runs on into it: from the
+# ball the two look the same, so both have to crash.
+static func run_out(arena, from: Vector3, heading: Vector3, length: float, half: Vector2, into_wall: bool, shortest: float, clear: float) -> Dictionary:
+	var to_wall := travel_to_rim(arena, from, heading)
+	if not into_wall:
+		length = pull_up(arena, from, heading, length, half, shortest, to_wall - clear)
+		if to_wall - length > WALL_NEAR:
+			return {"heading": heading, "length": length, "into_wall": false}
+	var line := clear_wall(arena, from, heading, half)
+	line["into_wall"] = true
+	return line
+
+
+# A run at the wall keeps the wall: it digs in up to two metres deeper or swings its line, a little to
+# miss the scenery, further when he is parked at the wall and has no run-up.
+static func clear_wall(arena, from: Vector3, heading: Vector3, half: Vector2) -> Dictionary:
+	for step in 60:
+		for side: float in [1.0, -1.0]:
+			var turned := heading.rotated(Vector3.UP, deg_to_rad(side * step * 2.0))
+			for deeper in 3:
+				var length: float = travel_to_rim(arena, from, turned) + deeper
+				if length >= RUN_UP and arena.stands_clear(from + turned * length, turned, half):
+					return {"heading": turned, "length": length}
+	return {"heading": heading, "length": travel_to_rim(arena, from, heading)}
+
+
+# Crashes still owed in the charge phase. The other phases keep the bar's own count.
+func tally(phase: int) -> Dictionary:
+	if phase != 3:
+		return {}
+	return {"of": QUOTAS[phase], "left": QUOTAS[phase] - hits}
 
 
 func crush(obstacle_hit: Dictionary) -> void:
@@ -538,7 +688,7 @@ func landing_mark(arena, angle: float) -> Node3D:
 	h.ground = arena.ground
 	h.color = Palette.SAND
 	h.commit_annulus("eject_landing", Hazard.Threat.Type.INSTANT, Vector3(to.x, arena.ground(to), to.z),
-		Vector2(0.0, Rules.SCOOTER_TOUCH), Rules.SCOOTER_TOUCH, Rules.EJECT_FLIGHT, EJECT_MARK_LIVE)
+		Vector2(0.0, Rules.SCOOTER_LANDING), Rules.SCOOTER_LANDING, Rules.EJECT_FLIGHT, EJECT_MARK_LIVE)
 	arena.add_child(h)
 	return h
 

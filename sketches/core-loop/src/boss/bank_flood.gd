@@ -4,10 +4,14 @@ extends "res://src/boss/hazard.gd"
 const GroundMark := preload("res://src/combat/ground_mark.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Pour := preload("res://assets/park/foundry_pour.gdshader")
+# The crust stays on the bank this long after the last burn, and sets this fast.
+const CRUST_S := 0.7
+const SET_S := 0.35
 
 @onready var _iron := MeshInstance3D.new()
 @onready var _material := ShaderMaterial.new()
 var _glow: OmniLight3D
+var _dry := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -51,9 +55,23 @@ func land() -> void:
 	_iron.show()
 
 
+# The metal runs off round the wreck and leaves dry ground there. Paint and burn share the circle.
+func part(at: Vector3, radius: float) -> void:
+	_dry = Vector3(at.x - centre.x, at.z - centre.z, radius)
+	_material.set_shader_parameter("dry", _dry)
+
+
 # Leave the tail of the cooling animation on the bank after it is safe.
 func contains(point: Vector3) -> bool:
-	return age < warn_seconds + live_seconds - 0.7 and super(point)
+	if Vector2(point.x - centre.x - _dry.x, point.z - centre.z - _dry.y).length() < _dry.z:
+		return false
+	return age < warn_seconds + live_seconds - CRUST_S and super(point)
+
+
+# How hot the metal looks, 1 to 0. It holds its colour to the last burn and is black with the first
+# safe moment, so what the player sees is the rule.
+func heat() -> float:
+	return smoothstep(0.0, SET_S, warn_seconds + live_seconds - CRUST_S - age) if is_live() else 0.0
 
 
 func step(delta: float) -> void:
@@ -64,7 +82,7 @@ func step(delta: float) -> void:
 	if is_live():
 		_glow.show()
 		var elapsed := age - warn_seconds
-		var aperture := smoothstep(0.0, 2.0, live_seconds - elapsed)
+		var aperture := heat()
 		_material.set_shader_parameter("seconds", elapsed)
 		_material.set_shader_parameter("open_heat", aperture)
 		_material.set_shader_parameter("brightness", FlashGuard.spike(0.36, 1.0))

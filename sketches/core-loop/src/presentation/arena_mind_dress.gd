@@ -1,11 +1,13 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Face := preload("res://src/presentation/arena_mind_face.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -48,7 +50,7 @@ var _env: Environment
 var _values := {}
 var _lamps := []
 var _full := {}
-var _rest_shown := Vector2.INF
+var _rest_shown := Vector3.INF
 var _greybox: Array[Dictionary] = []
 var _module
 var _edge_posts: MultiMeshInstance3D
@@ -62,13 +64,15 @@ var _pylon_lift := 0.0
 var _rib_flare := 0.0
 
 
+static var _claims := {}
+
+
 # Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
 static func prepare() -> void:
 	for key in PARTS:
 		var path: String = dir.path_join(PARTS[key][0])
-		if not AppShell.headless() and ResourceLoader.exists(path) \
-				and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path)
+		if not AppShell.headless() and ResourceLoader.exists(path):
+			BackgroundLoads.claim(_claims, path)
 	if _sky_material == null and _panorama_task < 0:
 		var out := {}
 		_panorama_out = out
@@ -84,10 +88,7 @@ static func settle() -> void:
 		WorkerThreadPool.wait_for_task_completion(_panorama_task)
 		_panorama_task = -1
 		_panorama_out = {}
-	for key in PARTS:
-		var path: String = dir.path_join(PARTS[key][0])
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(path)
+	BackgroundLoads.drop_claims(_claims)
 	_kit_ahead = {}
 
 
@@ -96,6 +97,7 @@ static func reset_for_tests() -> void:
 	dir = DIR
 	_sky_material = null
 	_boss_ceramic_cache.clear()
+	_claims.clear()
 
 
 static func warm_kit() -> bool:
@@ -103,7 +105,7 @@ static func warm_kit() -> bool:
 		var path: String = dir.path_join(PARTS[key][0])
 		if _kit_ahead.has(path):
 			continue
-		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return false
 		_kit_ahead[path] = _kit_part(key)
 		return false
@@ -111,9 +113,8 @@ static func warm_kit() -> bool:
 
 
 static func _take(path: String) -> Resource:
-	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		return ResourceLoader.load_threaded_get(path)
-	return load(path)
+	var held := BackgroundLoads.take_claimed(_claims, path)
+	return held if held != null else load(path)
 
 
 static func attach(module):
@@ -139,6 +140,7 @@ static func attach(module):
 		bank.material_override = MindSurfaces.material_for("hall_ashlar_bank")
 	dress._apply_environment(module.ctx.terrain, module.ctx.root)
 	module.gloves.landed.connect(func(at: Vector3): FxLibrary.burst(module.pad, "slam_dust", at))
+	module.below.dust.connect(func(at: Vector3, motes: int): FxLibrary.burst(module.pad, "slam_dust", at, motes, Color.TRANSPARENT, Vector3.ZERO, true))
 	dress._align_boss_ceramic.call_deferred()
 	return dress
 
@@ -222,7 +224,10 @@ static func _rebuild_mesh(source: Mesh) -> ArrayMesh:
 		var original := source.surface_get_material(surface) as BaseMaterial3D
 		if original == null:
 			return null
-		var material := _slot_material(String(original.resource_name), original.albedo_texture)
+		# World rock's vertex colours are a mask for its shader, not a colour.
+		var material: Material = WorldSurface.model_rock(original)
+		if material == null:
+			material = _slot_material(String(original.resource_name), original.albedo_texture)
 		if material == null:
 			return null
 		var arrays := source.surface_get_arrays(surface)
@@ -232,7 +237,7 @@ static func _rebuild_mesh(source: Mesh) -> ArrayMesh:
 		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
 		if vertices.is_empty() or normals.size() != vertices.size() or indices.is_empty() or indices.size() % 3 != 0 \
 			or source.surface_get_primitive_type(surface) != Mesh.PRIMITIVE_TRIANGLES \
-			or (colors.size() != vertices.size() and material.albedo_texture == null):
+			or (colors.size() != vertices.size() and original.albedo_texture == null):
 			return null
 		for index in indices:
 			if index < 0 or index >= vertices.size():
@@ -645,7 +650,9 @@ func _deck(radius: float) -> void:
 func _wet_deck(island: MeshInstance3D) -> void:
 	var mesh := island.mesh as ArrayMesh
 	for i in mesh.get_surface_count():
-		var wet := (mesh.surface_get_material(i) as StandardMaterial3D).duplicate() as StandardMaterial3D
+		if not mesh.surface_get_material(i) is StandardMaterial3D:
+			continue
+		var wet := mesh.surface_get_material(i).duplicate() as StandardMaterial3D
 		wet.roughness = DECK_ROUGHNESS
 		wet.metallic_specular = 0.75
 		wet.albedo_color = Color("cfd4df")
@@ -748,14 +755,14 @@ func _apply_environment(terrain, root: Node) -> void:
 
 
 # The fight is over: its light goes down to `left` of itself, then comes up from there by `back`, paler, as the sky's own.
-func show_rest(left: float, back: float) -> void:
-	if _env == null or _rest_shown == Vector2(left, back):
+func show_rest(left: float, back: float, notch := 1.0) -> void:
+	if _env == null or _rest_shown == Vector3(left, back, notch):
 		return
-	_rest_shown = Vector2(left, back)
+	_rest_shown = Vector3(left, back, notch)
 	if _full.is_empty():
 		for key in DIMMED:
 			_full[key] = _env.get(key)
-	var share := lerpf(left, 1.0, back)
+	var share := lerpf(left, 1.0, back) * notch
 	MindSurfaces.set_dim(self, share)
 	var values := _values.duplicate()
 	for key in DIMMED:

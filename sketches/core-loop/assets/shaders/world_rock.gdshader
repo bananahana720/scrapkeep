@@ -20,6 +20,9 @@ void vertex() {
 		bed_basis = mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz));
 		mat3 local = transpose(bed_basis);
 		bed_point = local * (mat3(MODEL_MATRIX) * VERTEX);
+		// Each block broke from a bed of its own. Its size picks the bed,
+		// because size is all that stays the same while a block rolls.
+		bed_point += length(MODEL_MATRIX[0].xyz) * vec3(31.0, 713.0, 47.0);
 		face = local * face;
 	}
 }

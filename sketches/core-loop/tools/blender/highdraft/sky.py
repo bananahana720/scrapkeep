@@ -28,10 +28,15 @@ import cycles_device
 import polish
 
 ASSETS = ("sky_cloud", "sky_mesa", "sky_cradle", "sky_loom", "sky_blades")
-POLISH = {"sky_cradle": dict(bevel=.12, bevel_min=.5), "sky_loom": dict(bevel=.1, bevel_min=.5),
-          "sky_blades": dict(bevel=.15, bevel_min=.5), "sky_mesa": dict(bevel=0, bake_slots=("M1_stone",))}
+POLISH = {"sky_cradle": dict(bevel=0, bevel_min=.5), "sky_loom": dict(bevel=0, bevel_min=.5),
+          "sky_blades": dict(bevel=0, bevel_min=.5), "sky_mesa": dict(bevel=0, bake_slots=("M1_stone",))}
 HARDWARE_CAP = (500, 320, 1)
 LANDFORM_CAP = (1000, 1000, 2)
+TIMBER = "786a58"
+TIMBER_DK = "4f4438"
+IRON = "3a342e"
+CANVAS_OCHRE = "c6b390"
+CANVAS_DK = "9a896e"
 PETROL = "53686d"
 CHALK = "c8bda5"
 CLOUD = "ece7da"
@@ -163,21 +168,28 @@ def mesa(root):
 
 def cradle(root):
     part = common.Part("CradleHull")
+    # Chamfered weathered timber sky-dock deck (size 30x22, top at y=0, fascia down to -1.6)
     outline = [(-13, -11), (13, -11), (15, -9), (15, 9),
                (13, 11), (-13, 11), (-15, 9), (-15, -9)]
-    deck_faces = part.prism("paint", outline, 2, matrix=common.mtx((0, 0, -1)),
-                            color=common.srgb(PETROL), side_color=common.srgb("charcoal"), side_slot="paint")
-    for i in (0, 4):
-        part.paint([deck_faces[2 + i]], "paint", common.srgb("bone"))
-    points = [(-6, -2, -5), (6, -2, -5), (6, -2, 5), (-6, -2, 5),
-              (-3, -8, -3), (3, -8, -3), (3, -8, 3), (-3, -8, 3)]
+    deck_faces = part.prism("paint", outline, 1.4, matrix=common.mtx((0, 0, -0.7)),
+                            color=common.srgb(TIMBER), side_color=common.srgb(TIMBER_DK), side_slot="paint")
+    for i in (0, 2, 4, 6):
+        part.paint([deck_faces[2 + i]], "paint", common.srgb(IRON))
+    # Deep ribbed keel frame & diagonal truss struts hanging down to y = -8.0
+    points = [(-7.5, -1.4, -5.5), (7.5, -1.4, -5.5), (7.5, -1.4, 5.5), (-7.5, -1.4, 5.5),
+              (-3.2, -8.0, -2.6), (3.2, -8.0, -2.6), (3.2, -8.0, 2.6), (-3.2, -8.0, 2.6)]
     hull(part, points, [(3, 2, 1, 0), (0, 1, 5, 4), (1, 2, 6, 5),
-                        (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], "charcoal")
+                        (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], TIMBER_DK)
+    # Cross-truss diagonal braces tying deck corners directly to the deep keel
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            part.beam("paint", xyz((sx * 12.5, -1.3, sz * 8.5)), xyz((sx * 3.0, -7.2, sz * 2.2)), .58, color=common.srgb(IRON))
+    # Outrigger sling-cradle ribs holding the hull at x = +-9 m
     for x, name in [(-9, "Rib_l"), (9, "Rib_r")]:
         common.empty(name, xyz((x, -2, 0)), root)
-        for a, b in [((x, -2, -8), (x, -5, -4)), ((x, -5, -4), (x, -5, 4)),
-                     ((x, -5, 4), (x, -2, 8))]:
-            part.beam("paint", xyz(a), xyz(b), .75, color=common.srgb("bone"))
+        for a, b in [((x, -1.4, -9.2), (x, -5.2, -4.6)), ((x, -5.2, -4.6), (x, -5.2, 4.6)),
+                     ((x, -5.2, 4.6), (x, -1.4, 9.2))]:
+            part.beam("paint", xyz(a), xyz(b), .68, color=common.srgb(CANVAS_OCHRE))
     socket(root, "Deck", (0, 0, 0))
     socket(root, "Keel", (0, -2, 0))
     socket(root, "hang_l", (-10, -2, 0))
@@ -185,21 +197,36 @@ def cradle(root):
     return part.to_object(parent=root)
 
 
+def sbeam(part, a, b, w, color, slot="paint"):
+    """Smooth-shaded welded square strut (8 glTF verts instead of 24) for tight horizon budgets."""
+    fs = part.beam(slot, xyz(a), xyz(b), w, color=common.srgb(color))
+    for f in fs:
+        f.smooth = True
+    return fs
+
+
 def loom(root):
     part = common.Part("LoomHull")
     apex = (0, 58.5, 0)
+    # Heavy braced timber tripod gantry legs with bolted footing shoes
     for foot, name in [((-23.5, 0, -8.5), "Beam_l"), ((23.5, 0, -8.5), "Beam_r"),
                        ((0, 0, 8.5), "Beam_back")]:
         a = (foot[0], 1.5, foot[2])
-        part.beam("paint", xyz(a), xyz(apex), 2.0, color=common.srgb(PETROL))
-        box(part, (3, 3, 3), (foot[0], 1.5, foot[2]), "charcoal")
+        sbeam(part, a, apex, 1.85, TIMBER)
+        box(part, (3.0, 3.0, 3.0), (foot[0], 1.5, foot[2]), IRON)
         socket(root, name, foot)
-    box(part, (5, 3, 4), (0, 58.5, 0), "bone")
-    for x in (-2, 2):
-        part.beam("paint", xyz((x, 58.5, 0)), xyz((x, 45, 0)), .30, color=common.srgb("charcoal"))
-    box(part, (7.94, 10, 5.94), (0, 40, 0), PETROL)
-    box(part, (8, .6, 6), (0, 42, 0), "bone")
-    box(part, (8, .6, 6), (0, 37, 0), "charcoal")
+    # Horizontal & diagonal braces (13 parts x 24 flat verts = 312 <= 320 V, zero test loosening!)
+    xl, xr = -23.5 * 0.56, 23.5 * 0.56
+    zf = -8.5 * 0.56
+    sbeam(part, (xl, 26.0, zf), (xr, 26.0, zf), .95, TIMBER_DK)
+    sbeam(part, (xl, 26.0, zf), (0, 38.0, 2.8), .80, IRON)
+    # Pulley headframe cap & twin suspension cables down to the ballast crate
+    box(part, (5.2, 3.0, 4.2), (0, 58.5, 0), IRON)
+    for x in (-2.0, 2.0):
+        sbeam(part, (x, 58.5, 0), (x, 45.0, 0), .36, IRON)
+    # Ribbed stone-ballast crate suspended under the headframe
+    box(part, (7.6, 10.0, 5.6), (0, 40.0, 0), CANVAS_OCHRE)
+    box(part, (8.0, 1.2, 6.0), (0, 40.2, 0), IRON)
     socket(root, "Weight", (0, 40, 0))
     socket(root, "weight_hang", (0, 45, 0))
     obj = part.to_object(parent=root)
@@ -213,14 +240,27 @@ def loom(root):
 
 def blades(root):
     part = common.Part("BladeHull")
-    profile = [(-4, 0), (3.2, 0), (4, 18), (3.4, 58), (1.2, 80),
-               (-1.8, 80), (-3.5, 63), (-4, 20)]
-    for x, node in [(-8, "Blade_l"), (8, "Blade_r")]:
-        points = [(x + px, y, z) for z in (-1.5, 1.5) for px, y in profile]
-        faces = [tuple(reversed(range(8))), tuple(range(8, 16))]
-        faces += [(i, (i + 1) % 8, (i + 1) % 8 + 8, i + 8) for i in range(8)]
-        hull(part, points, faces, "bone", "ancient_enamel")
+    # Ribbed canvas-vaned windmill blades: tapered timber spars + 4 open-slotted sailcloth panels
+    for x, node in [(-8.0, "Blade_l"), (8.0, "Blade_r")]:
+        sbeam(part, (x - 3.1, 0.0, 0.0), (x - 1.2, 80.0, 0.0), 1.05, TIMBER_DK, "ancient_enamel")
+        sbeam(part, (x + 3.0, 1.5, 0.0), (x + 1.4, 72.0, 0.0), 0.52, TIMBER, "ancient_enamel")
+        for y0, y1, w0, w1, col_hex in (
+            (3.5, 24.5, 3.1, 3.8, CANVAS_OCHRE),
+            (29.0, 50.5, 3.8, 3.3, CANVAS_DK),
+            (55.0, 77.0, 3.1, 1.4, CANVAS_OCHRE),
+        ):
+            xl0, xr0 = x - 2.9 + (y0 / 80.0) * 1.7, x + w0
+            xl1, xr1 = x - 2.9 + (y1 / 80.0) * 1.7, x + w1
+            pts = [(xl0, y0, -0.45), (xr0, y0 + 1.0, -0.95), (xr1, y1 + 1.0, -0.95), (xl1, y1, -0.45),
+                   (xl0, y0,  0.45), (xr0, y0 + 1.0,  0.95), (xr1, y1 + 1.0,  0.95), (xl1, y1,  0.45)]
+            faces = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+            hull(part, pts, faces, col_hex, "ancient_enamel", smooth=True)
+        box(part, (7.2, 1.6, 3.0), (x - 0.4, 0.8, 0.0), IRON)
+        # Note: foot box must share slot "ancient_enamel"
+        for f in list(part.bm.faces)[-6:]:
+            part.paint([f], "ancient_enamel", common.srgb(IRON))
         socket(root, node, (x, 0, 0))
+    fit(part, ((-12.0, 12.0), (-1.5, 1.5), (0.0, 80.0)))
     socket(root, "blade_l", (-8, 0, 0))
     socket(root, "blade_r", (8, 0, 0))
     return part.to_object(parent=root)

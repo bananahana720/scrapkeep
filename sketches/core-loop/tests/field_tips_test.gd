@@ -218,6 +218,15 @@ func _run() -> void:
 	_advance(1.0)
 	_report("a fight holds the grip tip", not tips.seen("grip") and tips.pending.has("grip") and _prompts.count("tip_grip") == 0
 		and not _game.hud.toast_texts().has(FieldTips.TIPS["grip"]), "pending %s, prompts %s" % [tips.pending, _prompts])
+	var tube := Node3D.new()
+	_game.add_child(tube)
+	_game.camera.set_room(tube)
+	_game.flow.sealed = false
+	_advance(1.0)
+	_report("a closed tube holds the grip tip", tips.showing == "" and tips.pending.has("grip") and not tips.seen("grip"),
+		"showing %s, pending %s" % [tips.showing, tips.pending])
+	_game.camera.set_room(null)
+	tube.free()
 	# A Warden broken: flow unseals, the engaged flag stays up until the next beacon, and the
 	# fight is over all the same.
 	_game.flow.sealed = false

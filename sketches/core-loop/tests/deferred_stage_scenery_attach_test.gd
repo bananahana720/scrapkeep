@@ -25,6 +25,10 @@ class DeferredRows extends Node3D:
 
 class MockIsleRig extends Node3D:
 	var carried: Array[Node] = []
+	var landmark := Node3D.new()
+
+	func _init() -> void:
+		add_child(landmark)
 
 	func carry_at_tip(view: Node) -> void:
 		carried.append(view)
@@ -104,7 +108,7 @@ func _run() -> void:
 	_t.check("SpillwayScenery reflects SurfaceWater onto rows dressed by ensure_near",
 		mock_stage.get_node_or_null("SurfaceWater") != null and wb is Vector4,
 		"water=%s water_bounds=%s" % [mock_stage.get_node_or_null("SurfaceWater") != null, str(wb)])
-	pass_.settle_loads()
+	pass_.drop_loads()
 	mock_stage.free()
 
 	# 4. HighdraftScenery: keel_banks mist attaches to IsleRig when ParkRows finishes after stage_entered.

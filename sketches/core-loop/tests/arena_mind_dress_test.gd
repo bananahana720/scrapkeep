@@ -7,6 +7,7 @@ const Dress := preload("res://src/presentation/arena_mind_dress.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const MindRoom := preload("res://src/boss/mind_room.gd")
 const T := preload("res://tests/support/t.gd")
+const WORLD_ROCK := preload("res://assets/shaders/world_rock.gdshader")
 
 var _t := T.new("arena_mind_dress_test")
 var _game
@@ -184,15 +185,20 @@ func _surface_checks(dress: Node3D) -> void:
 				_t.check("the dial is enamel painted from the kit's textures", face != null and face.get_shader_parameter("tex_tone") is Texture2D and face.get_shader_parameter("tex_grain") is Texture2D)
 				_t.check("the dial has no emission", face != null and not face.shader.code.contains("EMISSION"))
 				continue
-			var ovr: Material = view.get_surface_override_material(i) if view is MeshInstance3D else null
-			if ovr == null and view is MeshInstance3D:
-				ovr = view.material_override
-			if ovr != null:
-				continue
-			var material := mesh.surface_get_material(i) as BaseMaterial3D
-			_t.check("surface retains vertex colours or an explicit texture: " + String(view.name), material != null
-				and (material.vertex_color_use_as_albedo or material.albedo_texture != null))
-			_t.check("scenery has no emission: " + String(view.name), material != null and not material.emission_enabled)
+			if view.name == "SummitIsland":
+				var rock := mesh.surface_get_material(i) as ShaderMaterial
+				_t.check("the island is drawn with the world's own rock", rock != null and rock.shader == WORLD_ROCK)
+				_t.check("the island's rock has no emission", rock != null and not rock.shader.code.contains("EMISSION"))
+			else:
+				var ovr: Material = view.get_surface_override_material(i) if view is MeshInstance3D else null
+				if ovr == null and view is MeshInstance3D:
+					ovr = view.material_override
+				if ovr != null:
+					continue
+				var material := mesh.surface_get_material(i) as BaseMaterial3D
+				_t.check("surface retains vertex colours or an explicit texture: " + String(view.name), material != null
+					and (material.vertex_color_use_as_albedo or material.albedo_texture != null))
+				_t.check("scenery has no emission: " + String(view.name), material != null and not material.emission_enabled)
 			var arrays := mesh.surface_get_arrays(i)
 			_t.check("surface keeps authored colours: " + String(view.name), arrays[Mesh.ARRAY_COLOR] != null
 				and arrays[Mesh.ARRAY_COLOR].size() == arrays[Mesh.ARRAY_VERTEX].size())

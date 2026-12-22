@@ -11,9 +11,9 @@ const T := preload("res://tests/support/t.gd")
 
 # Brindle's beats (world 1 plan, unit 3) through the real flow: the arrival plays inside the
 # no-attack intro and never on an arena retry, each later phase gets its panel inside the
-# 2.0 s transition beat, the rout plays over the world while the victory card waits, Tarn
-# signs on over the card the first time, the victory window grows by at most HOLD_CAP and
-# only on a first full play, and a skip gives the hold back.
+# 2.0 s transition beat, the win is told in order (the rout over the world, then Tarn signing
+# on, then the victory card), the victory window grows by at most HOLD_CAP and only on a
+# first full play, and a skip gives that beat's hold back and brings up the next.
 
 const DT := 1.0 / 90.0
 # fight_phases.gd's transition beat (#391): a phase panel must end inside it.
@@ -177,13 +177,12 @@ func _first_run() -> void:
 	_t.check("24 the wreck stays in the bowl", prop != null, "")
 	screens._step_veil_wait(flow.victory_veil + 0.01)
 	player.advance(Rows.length("brindle_rout", false) + 0.01)
-	_t.check("25 the card shows when the rout ends", screens.visible, "")
-	_t.check("26 Tarn signs on over it", player.playing and player.id == "tarn_sign_on", player.id)
+	_t.check("25 the victory card waits while the new crew member signs on", not screens.visible, "")
+	_t.check("26 Tarn signs on after the rout", player.playing and player.id == "tarn_sign_on", player.id)
 	var tarn_short: Array = Rows.ROWS["tarn_sign_on"]["short"]
-	_t.check("26b HIRED stamp and pilot context show from frame 0 of Tarn sign-on (full and short)", player.live_kinds().has("stamp")
+	_t.check("26b one card says a pilot joined, from frame 0 of Tarn sign-on (full and short)", player.live_kinds() == ["card"]
 		and String(Rows.ROWS["tarn_sign_on"]["full"][0]["card"][1]).to_lower().contains("pilot")
-		and String(tarn_short[0]["card"][1]).to_lower().contains("pilot")
-		and is_equal_approx(float(tarn_short[1]["at"]), 0.0) and String(tarn_short[1]["text"]) == "HIRED",
+		and String(tarn_short[0]["card"][1]).to_lower().contains("pilot") and tarn_short.size() == 1,
 		"%s short=%s" % [player.live_kinds(), tarn_short])
 	player.advance(Rows.length("tarn_sign_on", false) + 0.01)
 	var log: Array = _game.run.get_meta("flourishes", [])
@@ -191,6 +190,8 @@ func _first_run() -> void:
 	for entry in log:
 		if entry.id in ["brindle_rout", "tarn_sign_on"]:
 			paid += float(entry.held)
+	screens._step_veil_wait(DT)
+	_t.check("26c the victory card shows once the win has been told", screens.visible, "")
 	_t.check("27 the run log carries the hold the beats paid", absf(paid - hold) < 0.02, "paid %.2f of %.2f in %s" % [paid, hold, str(log.map(func(e): return [e.id, e.held]))])
 	flow.physics_step(flow._victory_left + 0.01)
 	_t.check("28 the window closes on time", flow.state_name() != "victory", flow.state_name())
@@ -238,6 +239,9 @@ func _skip_run() -> void:
 	player.advance(0.9)
 	player.skip()
 	_t.check("skipping the rout clears its sparks", shower != null and not shower.visible and shower.is_queued_for_deletion(), "")
-	_t.check("40 a skipped rout gives back its hold and the sign-on's", before > Flow.VICTORY_SECONDS and flow._victory_left <= Flow.VICTORY_SECONDS + 0.001 and flow.victory_veil == 0.0,
-		"left %.2f -> %.2f, veil %.2f" % [before, flow._victory_left, flow.victory_veil])
-	_t.check("41 and the sign-on is dropped", not player.playing, player.id)
+	_t.check("40 a skipped rout drops its veil and brings up the sign-on, with the win still being told", flow.victory_veil == 0.0 and player.playing and player.id == "tarn_sign_on" and flow.win_still_telling(),
+		"veil %.2f, playing %s" % [flow.victory_veil, player.id])
+	player.advance(0.9)
+	player.skip()
+	_t.check("41 skipping the sign-on ends the telling and gives the hold back", not player.playing and not flow.win_still_telling()
+		and before > Flow.VICTORY_SECONDS and flow._victory_left <= Flow.VICTORY_SECONDS + 0.001, "the window held %.2f s before the skips" % before)

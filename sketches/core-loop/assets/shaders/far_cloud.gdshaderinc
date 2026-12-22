@@ -2,24 +2,36 @@
 // into the same top, so no edge shows where a table stands in it.
 uniform float sea_level = -10000.0;
 uniform vec2 sea_wind = vec2(5.0, 2.2);
+// tools/far_sea.py: slope to the east, slope to the south, height, open sky.
+uniform sampler2DArray sea_shape : filter_linear_mipmap, repeat_enable;
 
-float sea_noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-	vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7)),
-			dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7)), dot(i + vec2(1.0), vec2(127.1, 311.7)))) * 43758.5453);
-	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+const float SEA_TILE = 4096.0;
+const float SEA_HIGH = 340.0;
+const float SEA_PIXELS = 1024.0;
+
+// Two copies of the tile, one larger and turned, drift at their own pace and the higher one
+// shows. So heads rise and sink and the tile never lines up. x and y slope, z height, w open sky.
+vec4 sea_at(vec2 at, float t, float metres) {
+	float lod = log2(max(metres * SEA_PIXELS / SEA_TILE, 1.0));
+	vec2 a = (at - sea_wind * t) / SEA_TILE;
+	const mat2 TURN = mat2(vec2(0.5299, 0.8480), vec2(-0.8480, 0.5299));
+	vec2 b = TURN * (at - sea_wind * 0.7 * t) / (SEA_TILE * 1.47) + 0.37;
+	float low = max(lod - 0.55, 0.0);
+	vec4 one = vec4(textureLod(sea_shape, vec3(a, 0.0), lod).r - 0.5, textureLod(sea_shape, vec3(a, 1.0), lod).r - 0.5,
+			textureLod(sea_shape, vec3(a, 2.0), lod).r * SEA_HIGH, textureLod(sea_shape, vec3(a, 3.0), lod).r);
+	vec4 two = vec4(textureLod(sea_shape, vec3(b, 0.0), low).r - 0.5, textureLod(sea_shape, vec3(b, 1.0), low).r - 0.5,
+			textureLod(sea_shape, vec3(b, 2.0), low).r * SEA_HIGH * 1.2 - 30.0, textureLod(sea_shape, vec3(b, 3.0), low).r);
+	two.xy = two.xy * TURN;
+	return mix(one, two, smoothstep(-12.0, 12.0, two.z - one.z)) - vec4(0.0, 0.0, 190.0, 0.0);
 }
 
-// Height of the top above the sea's level. Rolls the size of hills, billows on them.
-float sea_top(vec2 at, float t, float pixel) {
-	vec2 p = at - sea_wind * t;
-	vec2 bend = 210.0 * vec2(sea_noise(p / 760.0 + 3.0), sea_noise(p / 760.0 + 71.0));
-	float roll = sea_noise((p + bend) / 1450.0);
-	float hill = 1.0 - abs(2.0 * sea_noise((p + bend) / 470.0 + 11.0) - 1.0);
-	float puff = 1.0 - abs(2.0 * sea_noise((p + 0.5 * bend) / 150.0 - 0.02 * t) - 1.0);
-	float curl = 1.0 - abs(2.0 * sea_noise(p / 52.0 + 0.03 * t + 5.0) - 1.0);
-	return 120.0 * roll + 58.0 * hill * hill + 20.0 * puff * (1.0 - smoothstep(40.0, 120.0, pixel))
-			+ 7.0 * curl * (1.0 - smoothstep(12.0, 40.0, pixel)) - 90.0;
+// The sheet has no finer shape than this, so whatever meets it asks for the same.
+float sea_top(vec2 at, float t) {
+	return sea_at(at, t, 260.0).z;
+}
+
+// White with a breath of the sun's colour: light has bounced many times inside.
+vec3 cloud_light(vec3 sun, vec3 sky, float bright) {
+	float level = dot(sun, vec3(0.2126, 0.7152, 0.0722));
+	return mix(vec3(level), sun, 0.55) * bright + mix(vec3(dot(sky, vec3(0.33))), sky, 0.9) * 0.9;
 }

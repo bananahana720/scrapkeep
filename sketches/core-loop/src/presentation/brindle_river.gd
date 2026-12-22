@@ -27,9 +27,9 @@ static func line_bank(bank: MeshInstance3D) -> void:
 	slab.size = Vector2.ONE * bank.mesh.get_aabb().size.x * 1.25
 	lining.mesh = slab
 	var stone := StandardMaterial3D.new()
-	stone.albedo_texture = Spillway.w1_pbr_texture("canyon_curb", "albedo")
-	stone.uv1_triplanar = true
-	stone.uv1_scale = Vector3.ONE / 8.5
+	stone.albedo_color = Color("474644")
+	stone.roughness = 0.96
+	stone.albedo_texture = load("res://assets/textures/surfaces/foundry_ah.webp")
 	lining.material_override = stone
 	lining.position.y = -0.16
 	lining.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -57,11 +57,15 @@ func build(arena: Node3D) -> void:
 	_exhaust.set_instance_shader_parameter("tint", Color("53413b"))
 	add_child(_exhaust)
 	add_child(chair)
-	# The raised arena sits above the stage terrain. Continue its sandstone
-	# terraces out to the haze so flying over a bank never reveals that seam.
+	# Replace the striped sandstone strip with the unified cinder-and-desert foundry ground shader.
+	var far_mat := ShaderMaterial.new()
+	far_mat.shader = load("res://assets/shaders/foundry_bowl.gdshader")
+	far_mat.set_shader_parameter("foundry_ah", load("res://assets/textures/surfaces/foundry_ah.webp"))
+	far_mat.set_shader_parameter("foundry_nr", load("res://assets/textures/surfaces/foundry_nr.webp"))
+	far_mat.set_shader_parameter("surface_mode", 4)
 	_strip(self, [Vector2(59, 7), Vector2(82, 4), Vector2(109, 5), Vector2(131, 0),
 		Vector2(153, -3), Vector2(168, 5), Vector2(195, 10), Vector2(325, -8)],
-		0.0, TAU, Spillway.w1_pbr_material("canyon_curb"), true)
+		0.0, TAU, far_mat, true)
 	for i in 4:
 		var arc := _strip(self, [Vector2(14.5, 0.08), Vector2(21, 0.10), Vector2(30, 0.08),
 			Vector2(37.5, 0.10), Vector2(WATER_EDGE, 0.06)], i * PI / 2.0, PI / 2.0, _water)
@@ -93,12 +97,16 @@ func fit(mouth: Node3D, vents: Array[Node3D]) -> void:
 	_exhaust.position = Vector3(0, 10.2, -3.4)
 	chair.build(get_parent(), mouth.get_parent(), _iron)
 	for vent in vents:
-		# The raised chevrons lead the eye to the handwheel.
+		# Painted faded arrows flush along the water feed pipe leading to the handwheel.
 		for j in 7:
 			for side in [-1.0, 1.0]:
-				var arrow := _box(vent, Vector3(0.38, 2.6, 0.11), Palette.unshaded(Palette.ARC))
+				var arrow_mat := StandardMaterial3D.new()
+				arrow_mat.albedo_color = Color("a6b4aa")
+				arrow_mat.roughness = 0.68
+				arrow_mat.metallic = 0.12
+				var arrow := _box(vent, Vector3(0.32, 2.2, 0.04), arrow_mat)
 				arrow.name = "Chevron%d_%d" % [j, side]
-				arrow.position = Vector3(side * 0.9, -5.0 - j * 4.0, 2.28)
+				arrow.position = Vector3(side * 0.85, -5.0 - j * 4.0, 2.22)
 				arrow.rotation.z = side * 0.85
 
 

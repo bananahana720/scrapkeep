@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Warden := preload("res://src/combat/warden.gd")
@@ -31,6 +32,7 @@ static func reset_for_tests() -> void:
 	base_path = BASE
 	kit_path = KIT
 	_mesh_cache.clear()
+	_claims.clear()
 const BASE_PARTS := ["CombatSeat", "CrownFrame", "Mantle0", "Mantle5"]
 const KIT_PARTS := ["CombatSeat", "LensRoot", "Shutter0", "PulseLip", "FamilyRecoil", "EmitterL", "BracePlate", "RushCollar"]
 const FAMILY_CLIPS := {"lane": "lane_warn", "plate": "plate_warn"}
@@ -99,19 +101,20 @@ var _iris_deg := 8.0
 var _cadence_scale := 1.0
 
 
+static var _claims := {}
+
+
 static func prepare() -> void:
 	# Godot's headless dummy rasterizer mesh RIDs are not thread-safe; keep loads on the main thread.
 	if AppShell.headless():
 		return
 	for path in [base_path, kit_path]:
-		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path)
+		if ResourceLoader.exists(path):
+			BackgroundLoads.claim(_claims, path)
 
 
 static func settle() -> void:
-	for path in [base_path, kit_path]:
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(path)
+	BackgroundLoads.drop_claims(_claims)
 
 
 static func attach(owner_module):
@@ -136,9 +139,7 @@ static func attach(owner_module):
 
 
 static func _take(path: String) -> Resource:
-	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		return ResourceLoader.load_threaded_get(path)
-	return null
+	return BackgroundLoads.take_claimed(_claims, path)
 
 
 static func _has_parts(scene: Node, parts: Array) -> bool:
@@ -222,7 +223,7 @@ func _physics_process(delta: float) -> void:
 		axle.y = _lens.global_position.y
 		if module.phase == PHASE_SPIN.size() and not MotionPrefs.reduced_motion:
 			_race += RACE_RATE * delta
-		_dial.pose(delta, axle, module.ctx.player.shown_position(), _attack_motion, open, module.phase, _race)
+		_dial.pose(delta, axle, module.ctx.player.shown_position(), _attack_motion, open, module.phase, _race, module.listens())
 		if open != _open:
 			_open = open
 			BossModel.play(_lens_anim, "stagger_open", not open)
@@ -256,14 +257,14 @@ func lay_down() -> void:
 
 
 # `red` is how much of its light is left, `turning` how fast its hands still go round.
-func show_rest(delta: float, red: float, turning: float) -> void:
+func show_rest(delta: float, red: float, turning: float, down: float) -> void:
 	_life = red
 	_race += RACE_RATE * turning * delta
 	var gone := 1.0 - red
 	kit.position = _stood + Vector3.DOWN * REST_SINK * gone
 	kit.rotation.z = REST_LEAN * gone
 	_axle = _axle.move_toward(Vector3(_axle.x, _lens.global_position.y - REST_DIAL_SINK * gone, _axle.z), REST_DIAL_RATE * delta)
-	_dial.rest(_axle, red, _race)
+	_dial.rest(_axle, red, _race, down)
 
 
 func _step_lens(warden, delta: float) -> void:

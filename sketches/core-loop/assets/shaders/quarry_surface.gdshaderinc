@@ -46,11 +46,11 @@ Surface quarry_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	WorldScan breccia = world_stone(world_beds.z, q - offset, dx, dy, w, 6.8, 1.0 - fracture);
 	strata.ah.rgb /= vec3(0.294, 0.204, 0.125);
 	breccia.ah.rgb /= vec3(0.294, 0.165, 0.110);
-	WorldScan stone = world_blend(strata, breccia, max(seam, fault));
-	stone.ah.rgb *= 1.0 - 0.42 * fault;
-	stone.ah.rgb *= quarry_tone(p, smoothstep(0.28, 0.76, seam));
-	float value = dot(stone.ah.rgb, vec3(0.23, 0.68, 0.09));
-	stone.ah.rgb = mix(stone.ah.rgb, vec3(value), 0.16);
+	WorldScan face_rock = world_blend(strata, breccia, max(seam, fault));
+	face_rock.ah.rgb *= 1.0 - 0.42 * fault;
+	face_rock.ah.rgb *= quarry_tone(shore, smoothstep(0.28, 0.76, seam));
+	float value = dot(face_rock.ah.rgb, vec3(0.23, 0.68, 0.09));
+	face_rock.ah.rgb = mix(face_rock.ah.rgb, vec3(value), 0.16);
 
 	// Half-round drill scars run down from the top of each blast.
 	vec2 line = abs(facet.x) > abs(facet.z) ? p.zy : p.xy;
@@ -61,19 +61,19 @@ Surface quarry_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	float dist = (fract(drill) - centre) * 2.7;
 	float depth = world_grain(key + 7.23);
 	float trace = 1.0 - smoothstep(0.033, 0.117 + pixel, abs(dist));
-	trace *= smoothstep(0.3, 0.72, depth + 0.34 * fract(lift) - 0.31 * stone.ah.a);
+	trace *= smoothstep(0.3, 0.72, depth + 0.34 * fract(lift) - 0.31 * face_rock.ah.a);
 	trace *= (1.0 - smoothstep(0.04, 0.18, pixel)) * (1.0 - smoothstep(0.32, 0.79, facet.y));
-	stone.slope -= (abs(facet.x) > abs(facet.z) ? WORLD_Z : WORLD_X) * dist * 9.0 * trace;
-	stone.ah.rgb *= 1.0 - 0.53 * trace;
+	face_rock.slope -= (abs(facet.x) > abs(facet.z) ? WORLD_Z : WORLD_X) * dist * 9.0 * trace;
+	face_rock.ah.rgb *= 1.0 - 0.53 * trace;
 	float lip = fract(lift + 0.076 * (fracture - 0.5));
-	float broken = smoothstep(0.83, 0.98, lip + 0.11 * (stone.ah.a - 0.5));
-	stone.ah.rgb *= 1.0 - 0.43 * broken * terraced;
+	float broken = smoothstep(0.83, 0.98, lip + 0.11 * (face_rock.ah.a - 0.5));
+	face_rock.ah.rgb *= 1.0 - 0.43 * broken * terraced;
 	float dust = cover * smoothstep(0.66, 0.96, facet.y);
 	if (dust > 0.0) {
 		WorldScan spoil = world_flat(world_floor_layers.y, p.xz, dx.xz, dy.xz, 2.0);
-		stone = world_blend(stone, spoil, dust);
+		face_rock = world_blend(face_rock, spoil, dust);
 	}
-	return world_finish(stone, shore, n, pixel, wet);
+	return world_finish(face_rock, shore, n, pixel, wet);
 }
 
 Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {

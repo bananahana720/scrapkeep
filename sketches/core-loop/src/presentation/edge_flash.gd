@@ -12,6 +12,8 @@ const NOTCH_WIDE := UiTokens.GAP_XXXL
 const NOTCH_DEEP := UiTokens.GAP_XL
 const NOTCH_INSET := UiTokens.GAP_S
 
+# Panels with a number the player reads now, as screen rectangles. The wedge steps in past them.
+var keep_off := Callable()
 var direction := Vector2.ZERO
 var color := Color.RED
 var alpha := 0.0
@@ -113,11 +115,34 @@ static func notch_points(toward: Vector2, view: Vector2, size_scale := 1.0) -> P
 	return PackedVector2Array([tip, base + side, base - side])
 
 
+# Slide the wedge inward until it leaves every rectangle alone.
+static func step_clear(wedge: PackedVector2Array, keep: Array) -> PackedVector2Array:
+	var inward := ((wedge[1] + wedge[2]) * 0.5 - wedge[0]).normalized()
+	var out := wedge.duplicate()
+	for turn in keep.size():
+		var moved := false
+		for rect: Rect2 in keep:
+			var box := Rect2(out[0], Vector2.ZERO).expand(out[1]).expand(out[2])
+			if not rect.has_area() or not box.intersects(rect.grow(NOTCH_INSET)):
+				continue
+			var free := rect.grow(NOTCH_INSET + 1.0)
+			var shift := maxf(maxf((free.end.x - box.position.x) * inward.x, (free.position.x - box.end.x) * inward.x),
+				maxf((free.end.y - box.position.y) * inward.y, (free.position.y - box.end.y) * inward.y))
+			for i in out.size():
+				out[i] += inward * shift
+			moved = true
+		if not moved:
+			break
+	return out
+
+
 func _draw() -> void:
 	if alpha > 0.001:
 		_draw_bands()
 	if _notch_left > 0.0:
 		var wedge := notch_points(direction, size, _notch_scale)
+		if keep_off.is_valid():
+			wedge = step_clear(wedge, keep_off.call())
 		draw_colored_polygon(wedge, UiTokens.INK)
 		wedge.append(wedge[0])
 		draw_polyline(wedge, Color(color, 1.0), UiTokens.FOCUS_EDGE, true)

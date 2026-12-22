@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { buildGodotStateEnv, requireGodotBinary } from "./lib/godot-runtime.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const HELP = `Keeps every park's baked maps in step with its layout file.
 
@@ -15,7 +16,8 @@ const HELP = `Keeps every park's baked maps in step with its layout file.
   --map park_dam     look at one park only (repeatable)
   --sketch-dir DIR   the Godot project (default sketches/core-loop)
 
-Editing a park's layout file makes all three of its maps out of date. Editing a
+The drawn rock of the walls takes one to two minutes for a park. World 3 has none.
+Editing a park's layout file makes all of its maps out of date. Editing a
 file named in a bake tool's TOOL_FILES makes that map out of date in every park.`;
 
 // quirk: these run in this order, because the graph and the region maps are made from the bake.
@@ -29,6 +31,12 @@ const STAGES = [
   {
     tool: "park_region_bake",
     meta: "terrain3d_bake.json",
+    hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
+  },
+  {
+    tool: "park_cliff_bake",
+    parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole"],
+    meta: "cliffs.json",
     hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
   },
 ];
@@ -73,7 +81,8 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
     const layout = path.join(sketchDir, "src", "world", "park", `${id}.json`);
     const dir = path.join(sketchDir, "assets", "park", id);
     let rebuildRest = false;
-    for (const { tool, meta, hashes } of STAGES) {
+    for (const { tool, meta, hashes, parks = [id] } of STAGES) {
+      if (!parks.includes(id)) continue;
       const metaFile = path.join(dir, meta);
       const info = existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, "utf8")) : null;
       const reasons = [];
@@ -196,6 +205,7 @@ async function main() {
   for (const id of ids)
     if (!known.includes(id)) throw new Error(`no park called ${id}; have ${known.join(", ")}`);
   if (values.write && staleMaps(sketchDir, ids).length > 0) {
+    await enterQueue({ cores: CORES.headless, kind: "headless", label: "bake" });
     if (!(await rebuild(sketchDir, ids)) || !(await checkPlaces(sketchDir))) process.exit(1);
   }
   const stale = staleMaps(sketchDir, ids);

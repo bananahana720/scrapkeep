@@ -34,11 +34,18 @@ float world_grain(vec2 cell) {
 	return fract((v.x + v.y) * v.z);
 }
 
+// Two cells that share a corner must feed the hash the same number. Written as
+// cell + 1.0 the compiler reuses the first corner's product and rounds it
+// differently, and one cell in 200 ends in a ruler-straight step.
+vec2 world_next(vec2 cell, vec2 corner) {
+	return floor(cell + corner + 0.5);
+}
+
 float world_patch(vec2 p) {
 	vec2 cell = floor(p);
 	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
-	return mix(mix(world_grain(cell), world_grain(cell + vec2(1.0, 0.0)), f.x),
-			mix(world_grain(cell + vec2(0.0, 1.0)), world_grain(cell + 1.0), f.x), f.y);
+	return mix(mix(world_grain(cell), world_grain(world_next(cell, vec2(1.0, 0.0))), f.x),
+			mix(world_grain(world_next(cell, vec2(0.0, 1.0))), world_grain(world_next(cell, vec2(1.0))), f.x), f.y);
 }
 
 // The scans use OpenGL normals. Green points towards decreasing texture V.
@@ -54,6 +61,8 @@ WorldScan world_blend(WorldScan a, WorldScan b, float amount) {
 	return WorldScan(mix(a.ah, b.ah, t), mix(a.slope, b.slope, t), mix(a.roughness, b.roughness, t));
 }
 
+// Lifts the soil scan to dry desert dust, on the flats and on every ledge.
+const vec3 WORLD_DUST = vec3(1.38, 1.69, 2.24);
 const vec3 WORLD_X = vec3(1.0, 0.0, 0.0);
 const vec3 WORLD_Y = vec3(0.0, 1.0, 0.0);
 const vec3 WORLD_Z = vec3(0.0, 0.0, 1.0);
@@ -109,15 +118,15 @@ WorldScan world_stone(float layer, vec3 p, vec3 dx, vec3 dy, vec3 w, float metre
 }
 
 Surface world_finish(WorldScan s, vec3 p, vec3 n, float pixel, float moisture) {
-	vec2 marks = water_marks(p);
-	float wet = max(moisture, marks.x);
-	s.ah.rgb = mix(s.ah.rgb, s.ah.rgb * 1.3 + vec3(0.18, 0.16, 0.135), 0.67 * marks.y);
+	vec2 traces = water_marks(p);
+	float wet = max(moisture, traces.x);
+	s.ah.rgb = mix(s.ah.rgb, s.ah.rgb * 1.3 + vec3(0.18, 0.16, 0.135), 0.67 * traces.y);
 	vec3 slope = s.slope - n * dot(n, s.slope);
 	float fine = 1.0 - smoothstep(0.025, 0.24, pixel);
 	vec3 normal = normalize(n + slope * mix(0.22, 0.84, fine));
-	float roughness = mix(max(s.roughness, 0.82), s.roughness, fine);
+	float gloss = mix(max(s.roughness, 0.82), s.roughness, fine);
 	float cavity = 1.0 - 0.28 * (1.0 - smoothstep(0.05, 0.45, s.ah.a));
-	return Surface(s.ah.rgb * (1.0 - 0.52 * wet), normal, mix(roughness, 0.32, wet), cavity);
+	return Surface(s.ah.rgb * (1.0 - 0.52 * wet), normal, mix(gloss, 0.32, wet), cavity);
 }
 
 // Each texel is centred on a two-metre ground sample. Distances saturate
@@ -160,9 +169,9 @@ WorldScan world_scatter(float layer, vec2 p, vec2 dx, vec2 dy, float size) {
 	vec2 cell = floor(grid);
 	vec2 f = fract(grid);
 	WorldScan a = world_floor_cut(layer, cell, p, dx, dy, size);
-	WorldScan b = world_floor_cut(layer, cell + vec2(1.0, 0.0), p, dx, dy, size);
-	WorldScan c = world_floor_cut(layer, cell + vec2(0.0, 1.0), p, dx, dy, size);
-	WorldScan d = world_floor_cut(layer, cell + 1.0, p, dx, dy, size);
+	WorldScan b = world_floor_cut(layer, world_next(cell, vec2(1.0, 0.0)), p, dx, dy, size);
+	WorldScan c = world_floor_cut(layer, world_next(cell, vec2(0.0, 1.0)), p, dx, dy, size);
+	WorldScan d = world_floor_cut(layer, world_next(cell, vec2(1.0)), p, dx, dy, size);
 	return world_blend(world_blend(a, b, f.x), world_blend(c, d, f.x), f.y);
 }
 
@@ -173,6 +182,27 @@ WorldScan world_gravel(vec2 p, vec2 dx, vec2 dy, float foot) {
 	s.slope *= 1.0 - far;
 	s.ah.rgb = mix(s.ah.rgb, vec3(0.2, 0.145, 0.086), far);
 	s.roughness = mix(s.roughness, 0.91, far);
+	return s;
+}
+
+// Wind sorts a desert flat. Sand settles in long tongues, small stones stay
+// behind where it was blown off, and worn bedrock shows through between them.
+// Returns the sand, the stones and the bedrock.
+vec3 world_wind(vec2 p, float grade) {
+	vec2 along = mat2(vec2(0.91, -0.41), vec2(0.41, 0.91)) * p;
+	float sheet = 0.58 * world_patch(along / vec2(43.0, 13.0)) + 0.42 * world_patch(along / vec2(9.7, 3.4) + 5.3);
+	float level = 1.0 - smoothstep(0.09, 0.3, grade);
+	float shelf = 0.68 * world_patch(p / 7.3 + 2.1) + 0.32 * world_patch(p / 1.7 + 9.4);
+	return level * vec3(smoothstep(0.47, 0.66, sheet), 1.0 - smoothstep(0.27, 0.47, sheet),
+			smoothstep(0.66, 0.79, shelf) * (1.0 - smoothstep(0.5, 0.62, sheet)));
+}
+
+WorldScan world_soil(vec2 p, vec2 dx, vec2 dy, float sand) {
+	WorldScan s = world_scatter(world_floor_layers.x, p, dx, dy, 1.5);
+	s.ah.rgb *= WORLD_DUST;
+	s.ah.rgb = mix(s.ah.rgb, vec3(0.5, 0.29, 0.168) * (0.86 + 0.28 * s.ah.a), 0.66 * sand);
+	s.slope *= 1.0 - 0.68 * sand;
+	s.ah.a = mix(s.ah.a, 0.36 + 0.2 * s.ah.a, sand);
 	return s;
 }
 
@@ -218,9 +248,9 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	// through dozens of offsets across a single filtered texel.
 	int index = int(fract(phase) * float(textureSize(world_bedding, 0).x));
 	float key = floor(phase) + round(texelFetch(world_bedding, ivec2(index, 1), 0).r * 255.0);
-	float extent = 0.7 * pixel / world_beds.x;
-	vec3 lower = textureLod(world_bedding, vec2(phase - extent, 0.25), 0.0).rgb;
-	vec3 upper = textureLod(world_bedding, vec2(phase + extent, 0.25), 0.0).rgb;
+	float blur = 0.7 * pixel / world_beds.x;
+	vec3 lower = textureLod(world_bedding, vec2(phase - blur, 0.25), 0.0).rgb;
+	vec3 upper = textureLod(world_bedding, vec2(phase + blur, 0.25), 0.0).rgb;
 	strata.rgb = (lower + 2.0 * strata.rgb + upper) * 0.25;
 	vec2 span = vec2(4.0) + 7.0 * vec2(world_grain(vec2(key, 3.5)), world_grain(vec2(4.3, key)));
 	vec2 grid = (q.xz + vec2(0.23, 0.17) * (fault.ah.a - 0.5)) / span + vec2(0.27, 0.61) * key;
@@ -245,8 +275,8 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	// Ledge runoff gathers in narrow tongues, then tapers with the fall.
 	float along_wall = p.x + p.z;
 	vec2 flow = vec2(along_wall, bed / 12.0);
-	float stain = 0.69 * world_patch(flow) + 0.31 * world_patch(flow * 2.54 + 8.27);
-	float tongue = stain * (1.0 - 0.42 * below) * (1.12 - 0.34 * s.ah.a);
+	float blot = 0.69 * world_patch(flow) + 0.31 * world_patch(flow * 2.54 + 8.27);
+	float tongue = blot * (1.0 - 0.42 * below) * (1.12 - 0.34 * s.ah.a);
 	float varnish = smoothstep(0.57, 0.66, tongue) * (1.0 - smoothstep(0.84, 1.0, below));
 	varnish *= 1.0 - smoothstep(0.28, 0.65, facet.y);
 	if (varnish > 0.0) {
@@ -257,7 +287,7 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	float sand = cover * smoothstep(0.55, 0.72, facet.y);
 	if (sand > 0.0) {
 		WorldScan dust = world_flat(world_floor_layers.x, p.xz, ground_dx, ground_dy, 1.5);
-		dust.ah.rgb *= vec3(1.45, 1.58, 1.64);
+		dust.ah.rgb *= WORLD_DUST;
 		s = world_blend(s, dust, sand);
 	}
 	return world_finish(s, shore, n, pixel, wet);
@@ -284,21 +314,23 @@ Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
 	}
 	vec2 dx = dFdx(p.xz);
 	vec2 dy = dFdy(p.xz);
-	WorldScan s = world_flat(world_floor_layers.x, p.xz, dx, dy, 1.5);
-	s.ah.rgb *= vec3(1.45, 1.58, 1.64);
+	vec3 wind = world_wind(p.xz, field.b) * (1.0 - max(masks.r, masks.a));
+	masks.g = max(masks.g, 0.42 * wind.y * smoothstep(8.0, 11.0, field.g));
+	masks.b = max(masks.b, 0.78 * wind.z);
+	WorldScan s = world_soil(p.xz, dx, dy, wind.x);
 	if (masks.b > 0.0) {
 		WorldScan slab = world_flat(3.0, p.xz, dx, dy, 4.3);
-		slab.ah.rgb *= vec3(0.89, 0.82, 0.78);
+		slab.ah.rgb *= vec3(0.8, 0.95, 1.22);
 		s = world_blend(s, slab, masks.b);
 	}
 	if (masks.a > 0.0) {
 		s = world_blend(s, world_flat(world_floor_layers.w, p.xz, dx, dy, 2.0), masks.a);
 	}
 	if (masks.g > 0.0) {
-		WorldScan loose = world_gravel(p.xz, dx, dy, field.g < 8.0 ? 1.0 : 0.0);
-		loose.ah.rgb *= vec3(1.89, 1.36, 1.12);
-		float pebbles = masks.g * (0.38 + 1.16 * loose.ah.a);
-		s = world_blend(s, loose, pebbles);
+		WorldScan shingle = world_gravel(p.xz, dx, dy, field.g < 8.0 ? 1.0 : 0.0);
+		shingle.ah.rgb *= vec3(1.89, 1.36, 1.12);
+		float pebbles = masks.g * (0.38 + 1.16 * shingle.ah.a);
+		s = world_blend(s, shingle, pebbles);
 	}
 	if (masks.r > 0.0) {
 		WorldScan packed = world_scatter(world_floor_layers.y, p.xz, dx, dy, 2.53);
