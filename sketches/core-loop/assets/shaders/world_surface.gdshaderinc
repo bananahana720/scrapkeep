@@ -178,9 +178,9 @@ WorldScan world_scatter(float layer, vec2 p, vec2 dx, vec2 dy, float size) {
 WorldScan world_gravel(vec2 p, vec2 dx, vec2 dy, float foot) {
 	float size = mix(0.48, 0.95, foot);
 	WorldScan s = world_scatter(world_floor_layers.z, p, dx, dy, size);
-	float far = smoothstep(0.025, 0.15, max(length(dx), length(dy)) / size);
+	float far = smoothstep(0.04, 0.28, max(length(dx), length(dy)) / size);
 	s.slope *= 1.0 - far;
-	s.ah.rgb = mix(s.ah.rgb, vec3(0.2, 0.145, 0.086), far);
+	s.ah.rgb = mix(s.ah.rgb, textureLod(world_ah, vec3(0.5, 0.5, world_floor_layers.z), 11.0).rgb, far);
 	s.roughness = mix(s.roughness, 0.91, far);
 	return s;
 }
@@ -208,6 +208,7 @@ WorldScan world_soil(vec2 p, vec2 dx, vec2 dy, float sand) {
 
 #include "res://assets/shaders/quarry_surface.gdshaderinc"
 #include "res://assets/shaders/basalt_surface.gdshaderinc"
+#include "res://assets/shaders/ground_canyon.gdshaderinc"
 
 // Loose blocks carry their bedding frame through a fixed waterline.
 Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
@@ -341,6 +342,7 @@ Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
 		packed.roughness *= 1.0 - 0.14 * wheel;
 		s = world_blend(s, packed, masks.r + (packed.ah.a - s.ah.a) * 0.46);
 	}
+	canyon_floor(s, p, field, masks, dx, dy);
 	s.ah.rgb *= 0.84 + 0.36 * wash;
 	return world_finish(s, p, n, max(length(dx), length(dy)), wet);
 }
