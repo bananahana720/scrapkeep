@@ -407,6 +407,9 @@ func notify_activity(row_id: String) -> void:
 func trigger_event(row_id: String) -> bool:
 	for state in _park_states:
 		if state.row.id == row_id and not state.weather:
+			# The one gate for every direct call: an off row answers only if the table gives it to a hand.
+			if _park_off(state) and not state.row.get("by_hand", false):
+				return false
 			if state.phase in [WAITING, COOLDOWN]:
 				state.pending = maxi(1, int(state.pending) + 1)
 				state.ready_s = stage_time
@@ -525,6 +528,7 @@ func _park_switch(map_id: String) -> void:
 			continue
 		if ParkEvents.OFF.get(map_id, []).has(row.id):
 			row.off = true
+			row.by_hand = ParkEvents.BY_HAND.get(map_id, []).has(row.id)
 		elif ParkEvents.AFTER_WARDEN.get(map_id, []).has(row.id):
 			row.trigger = {"on": "warden_phase", "value": "broken"}
 

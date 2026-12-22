@@ -1,7 +1,7 @@
 extends SceneTree
 
 # A row that is off stays in its park. The director never picks it by itself, by clock, by Warden
-# phase or by activity; trigger_event still starts it. An off or empty opening leaves the park's pace
+# phase or by activity, and trigger_event starts it only if the table gives it to a hand. An off or empty opening leaves the park's pace
 # alone, and a row that waits for the Warden to be down survives the break.
 
 const Director := preload("res://src/world/event_director.gd")
@@ -32,6 +32,7 @@ var t := T.new("park_events_off_test")
 func _initialize() -> void:
 	_never_by_itself()
 	_direct_call()
+	_callers()
 	_opening()
 	_broken()
 	_warden_wakes()
@@ -102,15 +103,36 @@ func _never_by_itself() -> void:
 
 func _direct_call() -> void:
 	for id in ["clock", "phase", "activity"]:
-		var director := _director(_rows(true))
-		t.check("trigger_event takes the off %s row" % id, director.trigger_event(id))
+		var rows := _rows(true)
+		rows.map(func(row): row.by_hand = true)
+		var director := _director(rows)
+		t.check("trigger_event takes the off %s row a hand starts" % id, director.trigger_event(id))
 		t.eq("and only the %s row is heard" % id, _heard(director, 10.0).keys(), [id])
-	t.eq("planted: with no call the off rows stay silent", _heard(_director(_rows(true)), 10.0).keys(), [])
-	var held := _director(_rows(true))
+		var shut := _director(_rows(true))
+		t.check("trigger_event refuses the off %s row" % id, not shut.trigger_event(id))
+		t.eq("and nothing is heard of %s" % id, _heard(shut, 10.0).keys(), [])
+	var rows := _rows(true)
+	rows.map(func(row): row.by_hand = true)
+	t.eq("planted: with no call the off rows stay silent", _heard(_director(rows), 10.0).keys(), [])
+	var held := _director(rows.duplicate(true))
 	held.trigger_event("clock")
 	held.advance(H, FAR, Vector3.ZERO, {"clock_tier": 4})
 	t.eq("an awake Warden holds a called clock row", _heard(held, 10.0, {"warden_at": FAR}).keys(), [])
 	t.eq("and the call is answered once the Warden is left", _heard(held, 10.0).keys(), ["clock"])
+
+
+# What the wasteway's logs and the Gauntlet's crank ask for, on their real parks.
+func _callers() -> void:
+	# (park, the row asked for, whether the call is taken)
+	for case in [["park_flume", "wasteway_flash_flood", false], ["park_crown", "gauntlet_dropship", true]]:
+		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % case[0]))
+		var map := Map.new()
+		map.park = park
+		var director := Director.new(813, {"map": case[0]}, map, 14.0, func(_x, _z): return 0.0)
+		t.eq("%s: a direct call for %s" % case.slice(0, 2), director.trigger_event(case[1]), case[2])
+		park.events_on = [case[1]]
+		t.check("%s planted: switched on, %s is taken" % case.slice(0, 2),
+			Director.new(813, {"map": case[0]}, map, 14.0, func(_x, _z): return 0.0).trigger_event(case[1]))
 
 
 # The Crown's rhythm names needle_strikes as its opening and no alternate.
@@ -196,6 +218,9 @@ func _unknown(park: Dictionary, names: Array) -> Array:
 
 
 func _parks() -> void:
+	for map_id in ParkEvents.BY_HAND:
+		var unlisted: Array = ParkEvents.BY_HAND[map_id].filter(func(id): return not ParkEvents.OFF.get(map_id, []).has(id))
+		t.eq("%s: a row a hand starts is one that is off" % map_id, unlisted, [])
 	for table in [ParkEvents.OFF, ParkEvents.AFTER_WARDEN]:
 		for map_id in table:
 			t.check("%s is a park of the table" % map_id, PICKED.has(map_id))
