@@ -43,13 +43,16 @@ func _run() -> void:
 	game.run.add_cogs(5000)
 	await _c.through(_c.rings("dear")[0])
 	_t.check("the relic is bought", _c.rings("dear")[0].closed and _c.rings("dear")[0].part_id in game.run.parts)
+	_t.eq("the cards still hang there", game.flow.state_name(), "gates")
 	var relic: String = _c.rings("dear")[0].part_id
 	game.flow.keep_now()
 	before = _c.held()
 	_t.check("Continue with the relic", await _c.again_at_once())
 	game = _c.game
-	await _c.ticks(4)
-	_t.eq("the relic ring is found again", _c.rings("dear").size(), 1)
+	if not _t.check("the relic ring is found again", _c.rings("dear").size() == 1, "%d" % _c.rings("dear").size()):
+		_c.close()
+		quit(_t.verdict())
+		return
 	await _c.through(_c.rings("dear")[0])
 	_t.check("it stays sold", _c.rings("dear")[0].closed and _c.rings("dear")[0].part_id == relic)
 	_t.eq("no second relic", _c.difference(before, _c.held()), "")
