@@ -47,6 +47,9 @@ def write(park, row, lake, sea):
         add("collar", [] if sea else pick(FAR / park, "collar", ".glb"))
         add("works", pick(FAR / park, "works", ".glb"))
         add("own_maps", pick(FAR / park, "own", ".webp"))
+        flank = pick(FAR / park, "flank", ".glb")
+        add("flank_shader", [shaders / "far_flank.gdshader"] if flank else [], True)
+        add("flank", flank)
     if sea:
         add("sea_maps", [FAR / "sea.webp"])
         add("pillar_shader", [shaders / "far_pillar.gdshader"], True)
@@ -85,6 +88,8 @@ def registry():
                                  "recipe": "python tools/far_pillar.py: " + ("stone and cliff pines, one of three levels of detail." if glb else "distances to the surface, 256 layers of height in one grey picture.")}
         elif p.stem == "towers_0":
             row["provenance"] = {"source": "Original dead clock towers of cut stone made in tools/far_tower.py", "recipe": "python tools/far_tower.py."}
+        elif p.stem.startswith("flank_"):
+            row["provenance"] = {"source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py", "recipe": "python tools/far_flank.py."}
         elif p.stem == "sea":
             row["provenance"] = {"source": "Original cloud tops made of domes upon domes in tools/far_sea.py",
                                  "recipe": "python tools/far_sea.py: slope east, slope south, height and open sky, four grey tiles."}

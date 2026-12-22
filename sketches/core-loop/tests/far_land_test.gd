@@ -95,7 +95,9 @@ func _park(park: String) -> void:
 			var arrays := view.mesh.surface_get_arrays(s)
 			var index = arrays[Mesh.ARRAY_INDEX]
 			triangles += (index.size() if index != null and not index.is_empty() else arrays[Mesh.ARRAY_VERTEX].size()) / 3
-		shadows += int(view.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		# The rock under the decks is near rock and shades itself (far_flank_test.gd).
+		if String(view.get_parent().name) != "Flank":
+			shadows += int(view.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		if FarLand.LEVELS.has(String(view.name)):
 			var level: Array = FarLand.LEVELS[String(view.name)]
 			for map: String in LAYERS:

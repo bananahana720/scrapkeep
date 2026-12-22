@@ -37,6 +37,8 @@ const LEVELS := {"Collar": [1400.0, 2, 6, 7], "Near": [3072.0, 0, 1, 4], "Wide":
 # Up to how many metres a pillar of size 1 shows each of its meshes. The last goes on to the horizon.
 const PILLAR_NUMBERS := 7
 const PILLAR_LEVELS := [620.0, 1300.0, INF]
+# Metres from which a piece of the rock under the decks shows its coarser mesh.
+const FLANK_FAR := 330.0
 
 var _bundle := ""
 var _files := {}
@@ -52,6 +54,10 @@ var _guests: Array[MeshInstance3D] = []
 # The clock towers, which only an arena behind the park shows, and what their lights do.
 var _towers: MeshInstance3D
 var _lights: Tween
+# The rock under the park's own decks. It goes when the decks do.
+var _flank: Node3D
+# Each piece of it: the view, its near and far mesh, and whether the far one shows.
+var _flank_pieces := []
 # Each pillar: its stone, its trees, how large it stands, the meshes of both at each level, and the level it shows.
 var _pillars := []
 
@@ -85,11 +91,13 @@ static func lend(stage_root: Node3D, arena: Node3D, map: String, environment: En
 		# The stage may already have sunk out of sight. The land stays where it belongs.
 		land.global_transform = Transform3D.IDENTITY
 		land.show_towers(true)
+		land.show_flank(false)
 	return land
 
 
 func give_back(stage_root: Node3D) -> void:
 	show_towers(false)
+	show_flank(true)
 	if stage_root == null or top_level:
 		return
 	if stage_root.has_node(NAME):
@@ -106,6 +114,12 @@ func show_towers(shown: bool) -> void:
 	if _towers != null:
 		_towers.visible = shown
 		_towers.material_override.set_shader_parameter("lights", 1.0)
+
+
+func show_flank(shown: bool) -> void:
+	_row.flank_shown = shown
+	if _flank != null:
+		_flank.visible = shown
 
 
 # The one switch for whoever wins out there: every light goes down one notch and stays there.
@@ -262,6 +276,8 @@ func finish() -> void:
 		water.set_shader_parameter("shape_wide", _maps.wide_maps)
 	if _files.has("towers"):
 		_stand_towers()
+	if _files.has("flank"):
+		_stand_flank()
 	if _row.has("sea"):
 		_stand_pillars()
 		var cloud := _sheet("CloudSea", _files.cloud_shader, Vector2(25000, 25000), Vector2i.ZERO, Vector3.ZERO)
@@ -407,8 +423,36 @@ func _stand_towers() -> void:
 	show_towers(_row.get("towers_shown", false))
 
 
+# Near enough for the engine to cull, light and shade it like the walls it joins.
+func _stand_flank() -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = _files.flank_shader
+	_paints.append(paint)
+	_flank = Node3D.new()
+	_flank.name = "Flank"
+	for scene: PackedScene in _files.flank:
+		var model := scene.instantiate()
+		var view := MeshInstance3D.new()
+		view.mesh = (model.find_child("Far", true, false) as MeshInstance3D).mesh
+		view.material_override = paint
+		view.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		_flank_pieces.append([view, (model.find_child("Flank", true, false) as MeshInstance3D).mesh, view.mesh, true])
+		model.free()
+		_flank.add_child(view, true)
+	add_child(_flank)
+	show_flank(_row.get("flank_shown", true))
+
+
 # The nearer a pillar the finer its mesh. It turns coarse a little farther out than it turned fine.
 func show_levels(eye: Vector3) -> void:
+	for piece: Array in _flank_pieces:
+		if not is_instance_valid(piece[0]):
+			continue
+		var box: AABB = piece[1].get_aabb()
+		var far := eye.distance_to(eye.clamp(box.position, box.end)) > FLANK_FAR * (1.0 if piece[3] else 1.12)
+		if far != piece[3]:
+			piece[3] = far
+			piece[0].mesh = piece[2 if far else 1]
 	for pillar: Array in _pillars:
 		if not (is_instance_valid(pillar[0]) and is_instance_valid(pillar[1])):
 			continue

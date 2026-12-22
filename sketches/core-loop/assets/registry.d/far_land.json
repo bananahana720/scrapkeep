@@ -829,6 +829,234 @@
    }
   },
   {
+   "id": "far_park_crown_flank_0",
+   "path": "res://assets/far/park_crown/flank_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_1",
+   "path": "res://assets/far/park_crown/flank_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_10",
+   "path": "res://assets/far/park_crown/flank_10.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_11",
+   "path": "res://assets/far/park_crown/flank_11.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_12",
+   "path": "res://assets/far/park_crown/flank_12.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_13",
+   "path": "res://assets/far/park_crown/flank_13.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_14",
+   "path": "res://assets/far/park_crown/flank_14.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_15",
+   "path": "res://assets/far/park_crown/flank_15.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_16",
+   "path": "res://assets/far/park_crown/flank_16.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_17",
+   "path": "res://assets/far/park_crown/flank_17.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_18",
+   "path": "res://assets/far/park_crown/flank_18.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_2",
+   "path": "res://assets/far/park_crown/flank_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_3",
+   "path": "res://assets/far/park_crown/flank_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_4",
+   "path": "res://assets/far/park_crown/flank_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_5",
+   "path": "res://assets/far/park_crown/flank_5.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_6",
+   "path": "res://assets/far/park_crown/flank_6.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_7",
+   "path": "res://assets/far/park_crown/flank_7.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_8",
+   "path": "res://assets/far/park_crown/flank_8.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
+   "id": "far_park_crown_flank_9",
+   "path": "res://assets/far/park_crown/flank_9.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved under a park's decks along joints and beds in tools/far_flank.py",
+    "recipe": "python tools/far_flank.py."
+   }
+  },
+  {
    "id": "far_park_crown_own_0.webp",
    "path": "res://assets/far/park_crown/own_0.webp",
    "class": "texture",
