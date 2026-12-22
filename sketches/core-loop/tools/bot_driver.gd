@@ -422,6 +422,25 @@ var _cadence_lob_flight_s := 0.0
 var _traverse_point := Vector3.INF
 var hands: Array[String] = []
 var _glide_held := false
+# Vary practice runs independently of frame rate, drops and enemy decisions.
+# One pilot in eight stays on the deck for the fight.
+class RopeApproach:
+	var winches: bool
+	var forget: bool
+	var timing: float
+	var aim: float
+	var wait := 0.0
+
+	func _init(run_seed: int, knot: int) -> void:
+		var draw := RandomNumberGenerator.new()
+		draw.seed = hash(["mooring", run_seed, knot])
+		winches = posmod(run_seed, 8) == 7
+		forget = draw.randi_range(0, 4) == 0
+		timing = draw.randf_range(-0.5, 0.5)
+		aim = deg_to_rad(draw.randf_range(-6.0, 6.0))
+
+
+var _rope_approach: RopeApproach
 var _sailed_from := -1
 var _wheel_time := 0.0
 var _last_knot := -1
@@ -818,6 +837,7 @@ func _end(why: String) -> void:
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
+	_rope_approach = null
 	_sailed_from = -1
 	_wheel_time = 0.0
 	_last_knot = -1
@@ -1374,6 +1394,7 @@ func _ride_to_rope(warden, ropes: Dictionary, delta: float) -> void:
 	if knot != _last_knot:
 		_wheel_time = 0.0
 		_last_knot = knot
+		_rope_approach = RopeApproach.new(seed_value, knot)
 	_wheel_time += delta
 	var target: Vector3 = warden.home
 	var ride = game.world.ride
@@ -1385,12 +1406,16 @@ func _ride_to_rope(warden, ropes: Dictionary, delta: float) -> void:
 		var end: Vector3 = ride.cable_to
 		var last := end.z < 210.0 or is_equal_approx(end.y, 92.0)
 		target = warden.home if last and end.z > 0.0 else end + ride.heading * 30.0
-		if last and ride.flight - ride.time <= 0.13:
-			if _sailed_from != knot or end.z < 0.0:
-				source.press["jump_pressed"] = true
+		if last and end.z < 0.0 and ride.flight - ride.time <= 0.13:
+			source.press["jump_pressed"] = true
 			sail = true
-			if end.z > 0.0:
-				_sailed_from = knot
+		elif last and end.z > 0.0:
+			# A late rider runs off the end and reacts after leaving the cable.
+			_sailed_from = knot
+			_rope_approach.wait = maxf(0.0, _rope_approach.timing)
+			if not _rope_approach.winches and ride.flight - ride.time <= 0.04 - _rope_approach.timing:
+				source.press["jump_pressed"] = true
+				sail = not _rope_approach.forget
 	elif ropes.done:
 		target = warden.home + Vector3.BACK * 145.0
 	elif ball.z < -365.0:
@@ -1402,8 +1427,10 @@ func _ride_to_rope(warden, ropes: Dictionary, delta: float) -> void:
 	elif ropes.open or (_sailed_from == knot and not player.state.grounded and ball.y > 57.0):
 		_goal = "fly through eye"
 		target = warden.global_position
-		sail = ball.y > 55.0 and v.dot(target - ball) > 0.0
-	elif knot == 0 or ropes.turns > 0 or _wheel_time > 36.0 or _sailed_from == knot:
+		_rope_approach.wait = maxf(0.0, _rope_approach.wait - delta)
+		sail = not _rope_approach.winches and not _rope_approach.forget and _rope_approach.wait <= 0.0 \
+				and ball.y > 55.0 and v.dot(target - ball) > 0.0
+	elif _rope_approach.winches or knot == 0 or ropes.turns > 0 or _wheel_time > 36.0 or _sailed_from == knot:
 		_goal = "ram winch"
 		target = ropes.foot
 		if ropes.turns > 0 and _flat(ball, target) < 17.0:
@@ -1419,9 +1446,11 @@ func _ride_to_rope(warden, ropes: Dictionary, delta: float) -> void:
 			if player.state.air_actions > 0 and player.state.velocity.y < 1.0:
 				source.press["jump_pressed"] = true
 		# Braking toward the gate in midair would slam the ball into the bowl.
-		slow = not ropes.done and not sail and v.length() > 14.0 and v.dot(gap) < 0.0
+		slow = player.state.grounded and not ropes.done and not sail and v.length() > 14.0 and v.dot(gap) < 0.0
 		if ball.z < -600.0 and ball.z > -646.0 and player.state.grounded and v.length() > 15.0:
 			source.press["jump_pressed"] = true
+	if _sailed_from == knot and not ropes.done and not player.state.grounded:
+		target = ball + (target - ball).rotated(Vector3.UP, _rope_approach.aim)
 	_look(ball, target, true, delta)
 	source.hold = {"move": _world_to_stick(stick), "jump_held": sail, "brake_held": slow}
 
@@ -4117,7 +4146,8 @@ func _to_gate(delta: float) -> void:
 	_gate_hop -= delta
 	if _gate_time > GATE_SWITCH_SECONDS and _gate_on_top and _island_gates:
 		_switch_gate()
-	if _gate_time > GATE_HOP_SECONDS and _gate_hop <= 0.0 and game.player.state.grounded and along < 0.0 and along > -14.0:
+	var rolling_out: bool = _rope_approach != null and game.player.planar_velocity().dot(facing) > 6.0
+	if not rolling_out and _gate_time > GATE_HOP_SECONDS and _gate_hop <= 0.0 and game.player.state.grounded and along < 0.0 and along > -14.0:
 		_gate_hop = GATE_HOP_EVERY
 		source.press["jump_pressed"] = true
 	if not game.player.state.grounded and game.player.state.air_actions > 0 and game.player.state.velocity.y < 0.0 \
