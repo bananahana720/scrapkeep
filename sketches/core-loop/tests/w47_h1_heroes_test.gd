@@ -28,7 +28,7 @@ const HeroFx := preload("res://src/presentation/hero_fx.gd")
 const T := preload("res://tests/support/t.gd")
 
 const DT := 1.0 / 60.0
-const EXPECTED_CHECKS := 41
+const EXPECTED_CHECKS := 43
 
 var _t := T.new("w47_h1_heroes_test")
 var _game
