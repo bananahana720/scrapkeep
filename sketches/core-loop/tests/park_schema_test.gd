@@ -86,6 +86,10 @@ func _planted_rows() -> void:
 	_plant("a cage waiting for an empty magnet", "cage", "refs", func(p):
 		p["rake_rows"] = [rake]
 		p["rescue_rows"] = [{"id": "cage", "site": "deck", "at": [0, 0], "face": [1, 0], "quest": "q", "pilot": "p", "prompt": "free", "quiet_until": "rake"}])
+	# Machines at their work stand clear of each other.
+	var crew := {"id": "crew", "kind": "lobber", "yaw_deg": 0}
+	_plant("a crew of nobody", "crew", "points", func(p): p["crew_rows"] = [crew.merged({"stand": []})])
+	_plant("a crew standing in each other", "crew", "range", func(p): p["crew_rows"] = [crew.merged({"stand": [[0, 0], [0, 2]]})])
 	# A field is missing, or an enum value is not in its list.
 	_plant("missing verb", "run_wash", "missing", func(p): _row(p, "park_rows", "run_wash").erase("verb"))
 	_plant("unknown element", "deck", "enum", func(p): _row(p, "park_rows", "deck")["element"] = "skate_ramp")
