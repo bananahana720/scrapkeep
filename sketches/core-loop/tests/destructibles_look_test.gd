@@ -60,6 +60,7 @@ func _run() -> void:
 	_colour_law_controls()
 	_sounds()
 	_module_sounds()
+	_braced()
 	_build_warmth()
 	_tick_cost()
 	_break_frame()
@@ -376,6 +377,24 @@ func _silent_under_tier() -> bool:
 	var ok: bool = heard.is_empty() and mod.intact_count() == 1
 	mod.queue_free()
 	return ok
+
+
+# ---- a tinted row: orange plates under a cross, in a frame that stays ------------------------------
+
+func _braced() -> void:
+	for size: Vector3 in [Vector3(7.0, 12.0, 0.8), Vector3(0.8, 12.6, 19.6), Vector3(8.0, 0.3, 12.4)]:
+		var mod := _make([{"id": "leaf", "tier": 1, "at": [0.0, size.y * 0.5, 0.0], "size": [size.x, size.y, size.z], "tint": "#ff7a2f"}])
+		var leaf := mod.get_node("Intact_leaf") as MeshInstance3D
+		var frame := mod.get_node("Frame_leaf") as MeshInstance3D
+		var drawn := leaf.get_aabb()
+		t.check("G: a braced plate of %v is drawn where it is solid" % size, AABB(-size * 0.5, size).grow(0.2).encloses(drawn), str(drawn))
+		t.check("G: its frame stands round the opening", frame.get_aabb().size[size.max_axis_index()] > size[size.max_axis_index()], str(frame.get_aabb()))
+		var before := mod.get_child_count()
+		mod.on_blast(Vector3(0.0, size.y * 0.5, 0.0), 6.0, "test", 1, 5)
+		t.eq("G: it breaks", mod.state_of("leaf"), "shattered")
+		t.check("G: the plate goes and the frame stays", not leaf.visible and frame.visible, "")
+		t.check("G: pieces of it fly", mod.get_child_count() > before + 10, "%d more" % (mod.get_child_count() - before))
+		mod.queue_free()
 
 
 # ---- build: everything warm before the first break ------------------------------------------------

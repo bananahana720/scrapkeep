@@ -4,7 +4,11 @@ extends Node3D
 ## The ridden face lies exactly on the solid one; all other iron keeps outside it.
 
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Iron := preload("res://src/presentation/riveted_iron.gd")
+const BracedPlate := preload("res://src/presentation/braced_plate.gd")
+const WorksSound := preload("res://src/presentation/works_sound.gd")
+const SunShafts := preload("res://src/presentation/sun_shafts.gd")
 
 ## Steps of the path to one plate, one rib and half a truss bay.
 const COURSE := 3
@@ -31,7 +35,12 @@ const PIER_WIDE_M := 1.1
 const INSET_M := 0.22
 const PANES := 4
 const SHARDS := 34
-const SHARD_LIFE_S := 2.2
+const FLOOR_M := 3.0
+const MODELS := "res://assets/models/world_one/"
+## What the walls of the hall throw back at each other, in place of the open sky.
+const HALL_AMBIENT := Color(0.40, 0.36, 0.31)
+const HALL_AMBIENT_ENERGY := 0.42
+const FLOOR_LIFT_M := 0.03
 
 ## A place on the channel's section: `s` metres round it from the middle, negative on the left.
 class Spot:
@@ -40,61 +49,97 @@ class Spot:
 	var across: Vector3
 
 
-class Shard extends Node3D:
-	var speed := Vector3.ZERO
-	var spin := Vector3.ZERO
-	var _age := 0.0
-
-	func _process(delta: float) -> void:
-		_age += delta
-		if _age > SHARD_LIFE_S:
-			queue_free()
-			return
-		speed.y -= GRAVITY * delta
-		position += speed * delta
-		rotation += spin * delta
-		scale = Vector3.ONE * minf(1.0, (SHARD_LIFE_S - _age) * 4.0)
-
-
 var _dice := RandomNumberGenerator.new()
 var _skylights := {}
+## What the edge of a channel takes turns with: cream, and yellow where the road goes high.
+var _stripe := Iron.Paint.CREAM
 ## The room the boards close in. Nothing in there sees the sky.
 var _hall := AABB()
+## Openings where the sun may fall in, as SunShafts.open takes them.
+var _sunlit := []
 
 
-## Dresses what `works` built from `rows` and hides the grey faces it stands in for.
+## Dresses what `works` built from `rows` and hides the grey faces it stands in for. Each row is a part of its own,
+## and the parts pile up their plates side by side on worker threads.
 static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
-	var look := (load("res://src/presentation/pipe_look.gd") as GDScript).new() as Node3D
-	look.name = "PipeLook"
-	works.add_child(look)
-	look._hall = _hall_of(rows)
-	works.kicker_broke.connect(look.shatter)
+	var script := load("res://src/presentation/pipe_look.gd") as GDScript
+	var whole := Node3D.new()
+	whole.name = "PipeLook"
+	works.add_child(whole)
+	Iron.steel()
+	Iron.concrete()
+	Iron.glass()
+	var hall := _hall_of(rows)
+	var parts: Array[Node3D] = []
+	var jobs: Array[Callable] = []
 	for row: Dictionary in rows:
 		var id := String(row.get("id", ""))
 		if not works.has_node(id):
 			continue
+		var part := script.new() as Node3D
+		part.name = id
+		part._hall = hall
+		parts.append(part)
+		if row["kind"] != "kicker":
+			_clear(works.get_node(id))
 		match row["kind"]:
 			"channel" when row.has("skirt_to") and float(row.get("flow_mps", 0.0)) == 0.0:
-				_clear(works.get_node(id))
-				look.ramp(row)
+				jobs.append(part.ramp.bind(row))
 			"channel":
-				_clear(works.get_node(id))
-				look.channel(row, ground, _others(row, rows))
+				jobs.append(part.channel.bind(row, ground, _others(row, rows)))
 			"board":
-				_clear(works.get_node(id))
-				if _hangs(row):
-					look.screen(row, ground)
-				else:
-					look.slab(row)
+				jobs.append(part.screen.bind(row, ground) if _hangs(row) else part.slab.bind(row))
 			"kicker":
-				look.skylight(row, works.get_node(id).get_child(1))
+				part.skylight(row, works.get_node(id).get_child(1))
+				works.kicker_broke.connect(part.shatter)
 			"pipe":
-				_clear(works.get_node(id))
-				look.main(row, ground, _joins(row, rows, ground))
+				jobs.append(part.main.bind(row, ground, _joins(row, rows, ground)))
+			"post":
+				jobs.append(part.post.bind(row))
+			"prop":
+				part.prop(row)
 			"crane":
-				_clear(works.get_node(id))
-				look.crane(row, works.crane(id))
-	return look
+				part.crane(row, works.crane(id))
+	if hall.size != Vector3.ZERO:
+		var part := script.new() as Node3D
+		part.name = "hall"
+		part._hall = hall
+		parts.append(part)
+		jobs.append(part.hall_floor.bind(rows, ground))
+	WorkerThreadPool.wait_for_group_task_completion(
+		WorkerThreadPool.add_group_task(_work.bind(jobs), jobs.size(), -1, true, "dress the pipe works"))
+	var shafts := SunShafts.new()
+	shafts.floor_y = hall.position.y
+	for part in parts:
+		for hole: Array in part._sunlit:
+			shafts.open.callv(hole)
+		whole.add_child(part)
+	whole.add_child(shafts)
+	if hall.size != Vector3.ZERO:
+		whole.add_child(_indoors(hall))
+	var sound := WorksSound.new()
+	whole.add_child(sound)
+	sound.follow(works, rows)
+	return whole
+
+
+## Keeps the light of the sky out of the room, for the ball and the enemies in it too.
+static func _indoors(hall: AABB) -> ReflectionProbe:
+	var probe := ReflectionProbe.new()
+	probe.interior = true
+	probe.box_projection = true
+	probe.size = hall.size
+	probe.position = hall.get_center()
+	probe.blend_distance = 1.5
+	probe.max_distance = hall.size.length()
+	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	probe.ambient_color = HALL_AMBIENT
+	probe.ambient_color_energy = HALL_AMBIENT_ENERGY
+	return probe
+
+
+static func _work(k: int, jobs: Array[Callable]) -> void:
+	jobs[k].call()
 
 
 ## The paths of the channels this one opens into.
@@ -137,6 +182,64 @@ static func _clear(built: Node) -> void:
 		grey.visible = false
 
 
+## Slabs over the bare ground of the room, and the sun that falls in where its roof is open.
+func hall_floor(rows: Array, ground: Callable) -> void:
+	_dice.seed = 7
+	for row in rows:
+		for hole: Array in row.get("holes", []):
+			var corner := Vector3(float(hole[0]) - float(hole[2]), _hall.end.y, float(hole[1]) - float(hole[3]))
+			_sunlit.append([corner, Vector3(float(hole[2]) * 2.0, 0.0, 0.0), Vector3(0.0, 0.0, float(hole[3]) * 2.0), Vector3.UP])
+	var floor_stone := Iron.new(_dice)
+	floor_stone.daylight = HALL_DAYLIGHT
+	var room := _hall.grow(1.0)
+	var across := roundi(room.size.x / FLOOR_M)
+	var down := roundi(room.size.z / FLOOR_M)
+	var at := func(i: int, j: int) -> Vector3:
+		var x := room.position.x + room.size.x * i / across
+		var z := room.position.z + room.size.z * j / down
+		return Vector3(x, float(ground.call(x, z)) + FLOOR_LIFT_M, z)
+	for i in across:
+		for j in down:
+			var ends: Array[Vector3] = [at.call(i, j), at.call(i + 1, j), at.call(i + 1, j + 1), at.call(i, j + 1)]
+			var up := (ends[3] - ends[0]).cross(ends[1] - ends[0]).normalized()
+			var look := floor_stone.pour(Iron.Scan.CRACKED if _dice.randf() < 0.4 else Iron.Scan.STAINED)
+			var of := Vector2(room.size.x / across, room.size.z / down)
+			var points := PackedInt32Array()
+			for k in 4:
+				points.append(floor_stone.point(ends[k], up, Vector3.RIGHT, Vector3.BACK, Vector2(of.x if k in [1, 2] else 0.0, of.y if k > 1 else 0.0), of, look))
+			floor_stone.quad(points[0], points[1], points[2], points[3])
+	floor_stone.show(self, 0.0, Iron.concrete())
+
+
+## A model of the kit at its place.
+func prop(row: Dictionary) -> void:
+	var model := (load(MODELS + String(row["model"]) + ".glb") as PackedScene).instantiate() as Node3D
+	model.position = Vector3(row["at"][0], row["at"][1], row["at"][2])
+	model.rotation.y = deg_to_rad(float(row.get("yaw_deg", 0.0)))
+	ClearViewProps.mark(model)
+	add_child(model)
+
+
+## A lattice mast with a cast ball on top for the harpoon.
+func post(row: Dictionary) -> void:
+	_dice.seed = hash(String(row["id"]))
+	var at := Vector3(row["at"][0], row["at"][1], row["at"][2])
+	var foot := Vector3(at.x, float(row["from_y"]), at.z)
+	var iron := Iron.new(_dice)
+	var yellow := Iron.Paint.YELLOW
+	iron.laced(foot, at - Vector3.UP * 1.2, Vector3.RIGHT, Vector3.BACK, 0.9, yellow)
+	iron.box(foot + Vector3.UP * 0.12, Vector3(1.1, 0.12, 1.1), Basis(), Iron.Paint.IRON, Iron.Rivets.GRID)
+	var line := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	for k in 13:
+		var turn := lerpf(0.06, PI - 0.06, k / 12.0)
+		line.append(at - Vector3.UP * cos(turn) * 1.3)
+		radii.append(sin(turn) * 1.3)
+	iron.round_bar(line, radii, 24, yellow)
+	iron.round_bar(PackedVector3Array([at - Vector3.UP * 0.22, at + Vector3.UP * 0.22]), PackedFloat32Array([1.42, 1.42]), 24, Iron.Paint.IRON)
+	iron.show(self)
+
+
 func channel(row: Dictionary, ground: Callable, others: Array) -> void:
 	_dice.seed = hash(String(row["id"]))
 	var path := PipeSweep.frames(row)
@@ -145,6 +248,7 @@ func channel(row: Dictionary, ground: Callable, others: Array) -> void:
 	var skin := Iron.new(_dice)
 	var iron := Iron.new(_dice)
 	var bed := Iron.new(_dice)
+	_stripe = Iron.Paint.YELLOW if row.get("tint", "") == "moves" else Iron.Paint.CREAM
 	for c in courses:
 		var first := c * COURSE
 		var last := path.size() - 1 if c == courses - 1 else first + COURSE
@@ -180,29 +284,30 @@ static func _open(row: Dictionary, others: Array, p: Vector3) -> bool:
 	return others.any(func(path: Array) -> bool: return PipeSweep.holds(path, p))
 
 
-static func _foot(f: PipeSweep.Frame) -> float:
-	return minf(f.wall, f.half / (sin(PipeSweep.BANK) + cos(PipeSweep.BANK)))
+## The radius of the wall's foot on one side: -1 is the left one, which a channel can do without.
+static func _foot(f: PipeSweep.Frame, side: float) -> float:
+	return 0.0 if f.one_sided and side < 0.0 else minf(f.wall, f.half / (sin(PipeSweep.BANK) + cos(PipeSweep.BANK)))
 
 
-static func _flat(f: PipeSweep.Frame) -> float:
-	return f.half - _foot(f) * (sin(PipeSweep.BANK) + cos(PipeSweep.BANK))
+static func _flat(f: PipeSweep.Frame, side: float) -> float:
+	return f.half - _foot(f, side) * (sin(PipeSweep.BANK) + cos(PipeSweep.BANK))
 
 
 ## From the middle to the lip, along the plate.
-static func _reach(f: PipeSweep.Frame) -> float:
-	return _flat(f) + _foot(f) * (PipeSweep.BANK + 1.0)
+static func _reach(f: PipeSweep.Frame, side: float) -> float:
+	return _flat(f, side) + _foot(f, side) * (PipeSweep.BANK + 1.0)
 
 
 static func _spot(f: PipeSweep.Frame, s: float) -> Spot:
 	var side := -1.0 if s < 0.0 else 1.0
-	var r := _foot(f)
-	var past := absf(s) - _flat(f)
+	var r := _foot(f, side)
+	var past := absf(s) - _flat(f, side)
 	var lean := clampf(past / r, 0.0, PipeSweep.BANK) if r > 0.001 else 0.0
 	var x := absf(s)
 	var y := 0.0
 	if past > 0.0:
 		var up_lip := maxf(0.0, past - r * PipeSweep.BANK)
-		x = _flat(f) + r * sin(lean) + up_lip * cos(PipeSweep.BANK)
+		x = _flat(f, side) + r * sin(lean) + up_lip * cos(PipeSweep.BANK)
 		y = r * (1.0 - cos(lean)) + up_lip * sin(PipeSweep.BANK)
 	var out := Spot.new()
 	out.at = f.at + f.right * side * x + f.up * y
@@ -238,8 +343,8 @@ static func _settle(f: PipeSweep.Frame, bend: Vector3, mps: float) -> Vector2:
 	var pull := Vector3.DOWN * GRAVITY - bend * mps * mps
 	var aside := pull.dot(f.right)
 	var lean := atan2(absf(aside), maxf(0.1, -pull.dot(f.up)))
-	var r := _foot(f)
-	var high := _flat(f) + r * minf(lean, PipeSweep.BANK) + r * 0.45 * smoothstep(PipeSweep.BANK, PI * 0.5, lean)
+	var r := _foot(f, aside)
+	var high := _flat(f, aside) + r * minf(lean, PipeSweep.BANK) + r * 0.45 * smoothstep(PipeSweep.BANK, PI * 0.5, lean)
 	var on_wall := smoothstep(0.06, 0.45, lean) if r > 0.3 else 0.0
 	return Vector2(signf(aside) * high * on_wall, lerpf(f.half * 0.42, maxf(2.4, r * 0.62), on_wall))
 
@@ -250,20 +355,21 @@ func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[
 	var mid := path[(first + last) / 2]
 	var cuts := _strakes(mid, c)
 	for k in cuts.size() - 1:
-		var wide: float = (cuts[k + 1] - cuts[k]) * _reach(mid)
+		var wide := _across(mid, cuts[k + 1]) - _across(mid, cuts[k])
+		var side := signf(cuts[k] + cuts[k + 1])
 		var tone := iron.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL)
 		var under := iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON, 0.6)
 		var edge := k == 0 or k == cuts.size() - 2
-		if edge and _foot(mid) > 1.2:
-			tone.a = (Iron.Paint.CREAM if (c / 2) % 2 == 0 else Iron.Paint.TEAL) / 8.0
+		if edge and _foot(mid, side) > 1.2:
+			tone.a = (_stripe if (c / 2) % 2 == 0 else Iron.Paint.TEAL) / 8.0
 		var of := Vector2(path[last].run - path[first].run, wide)
-		var cols := maxi(1, ceili(wide / 0.9)) if _foot(mid) > 0.3 else 1
+		var cols := maxi(1, ceili(wide / 0.9)) if _foot(mid, side) > 0.3 else 1
 		var top := []
 		var low := []
 		for i in range(first, last + 1):
 			var f := path[i]
 			for j in cols + 1:
-				var s := lerpf(cuts[k], cuts[k + 1], float(j) / cols) * _reach(f)
+				var s := _across(f, lerpf(cuts[k], cuts[k + 1], float(j) / cols))
 				var spot := _spot(f, s)
 				var uv := Vector2(f.run - path[first].run, wide * j / cols)
 				top.append(skin.ridden(spot.at, spot.out, f.forward, spot.across, uv, of, tone, f.run, s, lanes[i]))
@@ -283,32 +389,37 @@ func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[
 ## Where the seams between plates lie across a course, as shares of the way from the middle to a lip. Flat ground is
 ## cut in even strakes, shifted by half on every other course; a wall is cut where its curve starts and ends.
 static func _strakes(f: PipeSweep.Frame, c: int) -> PackedFloat32Array:
-	var flat := _flat(f)
-	var reach := _reach(f)
-	var out := PackedFloat32Array()
-	var count := maxi(1, roundi(flat * 2.0 / STRAKE_M))
-	var gap := flat * 2.0 / count
+	var left := -_flat(f, -1.0)
+	var right := _flat(f, 1.0)
+	var out := PackedFloat32Array([left])
+	var count := maxi(1, roundi((right - left) / STRAKE_M))
+	var gap := (right - left) / count
 	var shift := gap * 0.5 if c % 2 == 1 and count > 1 else 0.0
-	out.append(-flat)
 	for k in range(0 if shift > 0.0 else 1, count):
-		out.append(-flat + shift + gap * k)
-	out.append(flat)
-	var curve := _foot(f) * PipeSweep.BANK
-	if _foot(f) > 0.3:
+		out.append(left + shift + gap * k)
+	out.append(right)
+	for side: float in [-1.0, 1.0]:
+		var curve := _foot(f, side) * PipeSweep.BANK
+		if _foot(f, side) <= 0.3:
+			continue
 		var parts := maxi(1, roundi(curve / STRAKE_M))
-		for k in range(1, parts + 1):
-			out.append(flat + curve * k / parts)
-			out.insert(0, -flat - curve * k / parts)
-		out.append(reach)
-		out.insert(0, -reach)
+		var ends := range(1, parts + 1).map(func(k: int) -> float: return side * (_flat(f, side) + curve * k / parts))
+		ends.append(side * _reach(f, side))
+		for end: float in ends:
+			out.insert(0 if side < 0.0 else out.size(), end)
 	for k in out.size():
-		out[k] /= reach
+		out[k] /= _reach(f, out[k])
 	return out
+
+
+## Metres from the middle for a share of the way to the lip on that side.
+static func _across(f: PipeSweep.Frame, share: float) -> float:
+	return share * _reach(f, share)
 
 
 ## A rolled angle along the lip: a flat top that a crew could stand on, and a deep face outside.
 func _rim(iron: Iron, path: Array[PipeSweep.Frame], first: int, last: int, side: float, c: int) -> void:
-	var tone := iron.tone(Iron.Rivets.ROWS, Iron.Paint.CREAM if (c / 2) % 2 == 0 else Iron.Paint.TEAL)
+	var tone := iron.tone(Iron.Rivets.ROWS, _stripe if (c / 2) % 2 == 0 else Iron.Paint.TEAL)
 	var face := iron.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL, 0.9)
 	var length := path[last].run - path[first].run
 	# Corners of the profile, metres out from the lip and up along it.
@@ -322,7 +433,7 @@ func _rim(iron: Iron, path: Array[PipeSweep.Frame], first: int, last: int, side:
 		var ring := []
 		for i in range(first, last + 1):
 			var f := path[i]
-			var lip := _spot(f, _reach(f) * side)
+			var lip := _spot(f, _reach(f, side) * side)
 			var up := lip.across * side
 			var away := -lip.out
 			for j in 2:
@@ -336,13 +447,14 @@ func _rim(iron: Iron, path: Array[PipeSweep.Frame], first: int, last: int, side:
 
 ## A T-shaped rib under the plates, from lip to lip.
 func _rib(iron: Iron, f: PipeSweep.Frame) -> void:
-	var reach := _reach(f)
-	var steps := maxi(2, ceili(reach * 2.0 / 1.3))
+	var left := -_reach(f, -1.0)
+	var right := _reach(f, 1.0)
+	var steps := maxi(2, ceili((right - left) / 1.3))
 	var web := iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON, 0.62)
 	var foot := iron.tone(Iron.Rivets.ROWS, Iron.Paint.IRON, 0.7)
 	for k in steps:
-		var a := _spot(f, lerpf(-reach, reach, float(k) / steps))
-		var b := _spot(f, lerpf(-reach, reach, float(k + 1) / steps))
+		var a := _spot(f, lerpf(left, right, float(k) / steps))
+		var b := _spot(f, lerpf(left, right, float(k + 1) / steps))
 		var a_top := a.at - a.out * SKIN_M
 		var b_top := b.at - b.out * SKIN_M
 		var a_low := a.at - a.out * (SKIN_M + RIB_M)
@@ -419,6 +531,7 @@ func ramp(row: Dictionary) -> void:
 	var deck := Iron.new(_dice)
 	var walls := Iron.new(_dice)
 	var iron := Iron.new(_dice)
+	_stripe = Iron.Paint.CREAM
 	for first in range(0, path.size() - 1, POUR):
 		var last := mini(first + POUR, path.size() - 1)
 		_deck(deck, path, first, last)
@@ -433,19 +546,19 @@ func ramp(row: Dictionary) -> void:
 
 func _deck(deck: Iron, path: Array[PipeSweep.Frame], first: int, last: int) -> void:
 	var mid := path[(first + last) / 2]
-	var slabs := maxi(1, roundi(_reach(mid) / 4.0))
-	var parts := 1 if _foot(mid) < 0.1 else 5
+	var slabs := maxi(1, roundi(_reach(mid, 1.0) / 4.0))
+	var parts := 1 if _foot(mid, 1.0) < 0.1 else 5
 	for k in slabs:
 		var look := deck.pour(Iron.Scan.STAINED if k % 2 == 0 else Iron.Scan.CRACKED, 1.0, true)
-		var of := Vector2(path[last].run - path[first].run, _reach(mid) * 2.0 / slabs)
+		var of := Vector2(path[last].run - path[first].run, _reach(mid, 1.0) * 2.0 / slabs)
 		var ends := PackedInt32Array()
 		for i in range(first, last + 1):
 			var f := path[i]
 			for j in parts + 1:
-				var s := lerpf(-1.0, 1.0, (k + float(j) / parts) / slabs) * _reach(f)
+				var s := _across(f, lerpf(-1.0, 1.0, (k + float(j) / parts) / slabs))
 				var spot := _spot(f, s)
 				ends.append(deck.ridden(spot.at, spot.out, f.forward, spot.across, Vector2(f.run - path[first].run, of.y * j / parts), of, look,
-					f.run, s, Vector4(0.0, f.half * 0.34, _reach(f), 0.0)))
+					f.run, s, Vector4(0.0, f.half * 0.34, _reach(f, 1.0), 0.0)))
 		for i in last - first:
 			for j in parts:
 				var a := i * (parts + 1) + j
@@ -455,8 +568,8 @@ func _deck(deck: Iron, path: Array[PipeSweep.Frame], first: int, last: int) -> v
 func _side_wall(walls: Iron, a: PipeSweep.Frame, b: PipeSweep.Frame, side: float, floor_y: float) -> void:
 	var out := a.right * side
 	var pier := 0.7
-	var lip_a := _spot(a, _reach(a) * side).at
-	var lip_b := _spot(b, _reach(b) * side).at
+	var lip_a := _spot(a, _reach(a, side) * side).at
+	var lip_b := _spot(b, _reach(b, side) * side).at
 	var length := lip_a.distance_to(lip_b)
 	for part: Vector3 in [Vector3(0.0, pier, 0.0), Vector3(pier, length, 0.3)]:
 		var near := lip_a.lerp(lip_b, part[0] / length) - out * part[2]
@@ -536,6 +649,8 @@ func _wall(stone: Iron, iron: Iron, glass: Iron, corner: Vector3, long: Vector3,
 		stone.flat(at, along * wide, up * sill, out, stone.pour(Iron.Scan.LAYERS, 0.9))
 		stone.flat(at + up * head, along * wide, up * (tall - head), out, stone.pour(Iron.Scan.LAYERS, 0.8))
 		stone.flat(at + up * sill, along * wide, out * INSET_M, Vector3.UP, stone.pour(Iron.Scan.STAINED))
+		if daylight < 1.0:
+			_sunlit.append([at + up * sill, along * wide, up * (head - sill), -out])
 		_window(iron, glass, daylight < 1.0, at + up * sill, along * wide, up * (head - sill), out)
 
 
@@ -658,7 +773,10 @@ func skylight(row: Dictionary, view: MeshInstance3D) -> void:
 
 ## Panes and bars fly on with the ball and fall. Nothing of it is solid.
 func shatter(id: String, carried: Vector3) -> void:
+	if not _skylights.has(id):
+		return
 	var path: Array[PipeSweep.Frame] = _skylights[id]
+	WorksSound.one_shot("works_glass_burst", self, path[path.size() / 2].at)
 	for i in SHARDS:
 		var f := path[_dice.randi_range(0, path.size() - 1)]
 		var piece := Iron.new(_dice)
@@ -670,7 +788,7 @@ func shatter(id: String, carried: Vector3) -> void:
 			piece.flat(-(x + y) * 0.5, x, y, Vector3.DOWN, piece.tone(Iron.Rivets.NONE, Iron.Paint.ORANGE))
 		else:
 			piece.strap(-x * 1.4, x * 1.4, Vector3.UP, 0.2, Iron.Paint.ORANGE)
-		var shard := Shard.new()
+		var shard := BracedPlate.Shard.new()
 		add_child(shard)
 		shard.position = f.at + f.right * _dice.randf_range(-f.half, f.half) + f.up * 0.2
 		shard.speed = carried * _dice.randf_range(0.15, 0.6) + Vector3(_dice.randf_range(-5.0, 5.0), _dice.randf_range(2.0, 9.0), _dice.randf_range(-4.0, 4.0))

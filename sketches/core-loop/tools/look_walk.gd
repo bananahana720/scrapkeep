@@ -180,6 +180,7 @@ func _serve(terrain) -> void:
 # at <x> <z> [heading]            a new stop
 # snap [stop]...                  draw these stops again, or all of them
 # view <x> <y> <z> <heading> <pitch> [fov]   a still from a free camera, y above the ground there
+# break <id> <speed x y z> <view ...>   breaks a door or a kicker as a ball at that speed would, eight stills of it
 # what <x> <y>                    names the nearest things drawn at this pixel of the last stop
 func _obey(order: PackedStringArray, terrain) -> String:
 	if order.is_empty():
@@ -201,6 +202,7 @@ func _obey(order: PackedStringArray, terrain) -> String:
 					script.reset()
 			var began := Time.get_ticks_msec()
 			game.world.rebuild_pipe_works()
+			game.world.rebuild_destructibles()
 			began = Time.get_ticks_msec() - began
 			await _frames(3)
 			return "dressed in %d ms" % began
@@ -224,6 +226,8 @@ func _obey(order: PackedStringArray, terrain) -> String:
 			return "take %d" % take
 		"view":
 			return await _view(order.slice(1), terrain)
+		"break":
+			return await _break(order[1], order.slice(2), terrain)
 		"what":
 			return _what(Vector2(order[1].to_float(), order[2].to_float()), terrain)
 		"quit":
@@ -232,6 +236,47 @@ func _obey(order: PackedStringArray, terrain) -> String:
 
 
 func _view(row: PackedStringArray, terrain) -> String:
+	var free := _free_camera(row, terrain)
+	await _frames(SETTLE)
+	var id := await _still()
+	_put_away(free)
+	return "%s.jpg" % id
+
+
+func _break(id: String, row: PackedStringArray, terrain) -> String:
+	var speed := Vector3(row[0].to_float(), row[1].to_float(), row[2].to_float())
+	var free := _free_camera(row.slice(3), terrain)
+	await _frames(SETTLE)
+	var made := [await _still()]
+	var pieces = game.ctx.destructibles
+	if pieces.has_piece(id):
+		var middle: Vector3 = pieces.bounds_of(id).get_center()
+		pieces.on_ball(middle - speed.normalized() * 2.6, speed, 5)
+	else:
+		for works in root.get_tree().get_nodes_in_group("pipe_works"):
+			works.kicker_broke.emit(id, speed)
+			works.get_node(id).get_child(1).visible = false
+	for shot in 7:
+		await _frames([2, 4, 6, 8, 12, 20, 90][shot])
+		made.append(await _still())
+	_put_away(free)
+	return "%s to %s, %s" % [made[0], made[-1], pieces.state_of(id)]
+
+
+func _put_away(free: Camera3D) -> void:
+	game.camera.cam.current = true
+	free.queue_free()
+
+
+func _still() -> String:
+	await RenderingServer.frame_post_draw
+	var id := "view%02d" % views
+	views += 1
+	root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+	return id
+
+
+func _free_camera(row: PackedStringArray, terrain) -> Camera3D:
 	var number := Array(row).map(func(text): return float(text))
 	var lens: Camera3D = game.camera.cam
 	var free := Camera3D.new()
@@ -245,14 +290,7 @@ func _view(row: PackedStringArray, terrain) -> String:
 	free.position = Vector3(number[0], terrain.height(number[0], number[2]) + number[1], number[2])
 	free.rotation_degrees = Vector3(number[4], number[3] + 180.0, 0.0)
 	free.current = true
-	await _frames(SETTLE)
-	await RenderingServer.frame_post_draw
-	var id := "view%02d" % views
-	views += 1
-	root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
-	lens.current = true
-	free.queue_free()
-	return "%s.jpg" % id
+	return free
 
 
 # A frustum offset moves every pixel by the same amount at every depth, so a

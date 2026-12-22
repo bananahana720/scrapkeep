@@ -17,12 +17,15 @@ uniform sampler2DArray surface_nr : filter_linear_mipmap_anisotropic, repeat_ena
 uniform sampler2D wear_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 // Metres across one tile of each scan, from surfaces.json.
 uniform vec4 scan_metres = vec4(3.0, 2.0, 2.3, 2.0);
+// Brings the four casts to nearly one tone, so that they differ in grain and not in grey.
+uniform vec4 scan_gain = vec4(1.0, 1.04, 0.74, 1.30);
 uniform vec3 paint_light : source_color = vec3(0.86, 0.82, 0.72);
 uniform vec3 paint_dark : source_color = vec3(0.24, 0.52, 0.50);
 uniform vec3 sand : source_color = vec3(0.60, 0.36, 0.24);
 uniform float foot_y = 0.0;
+uniform float flood_m = 3.85;
 uniform vec3 ground_light : source_color = vec3(0.62, 0.40, 0.27);
-uniform vec3 sky_light : source_color = vec3(0.52, 0.55, 0.60);
+uniform vec3 sky_light : source_color = vec3(0.60, 0.57, 0.52);
 uniform float shade_fill = 0.34;
 
 const float LIFT = 1.5;
@@ -75,11 +78,11 @@ void fragment() {
 	if (pick > 0.5) {
 		lean = vec2(-lean.y, lean.x);
 	}
-	vec3 col = ah.rgb;
+	vec3 col = ah.rgb * scan_gain[int(scan)];
 	float rough = mix(0.72, 1.0, nr.a);
 	// Warm cream grey of this dam, whatever stone the scan was cast from.
 	float grey = dot(col, vec3(0.3, 0.55, 0.15));
-	col = mix(col, grey * vec3(1.17, 1.0, 0.78), 0.85) * (deck ? 1.15 : 2.0);
+	col = mix(col, grey * vec3(1.30, 1.0, 0.68), 0.88) * (deck ? 1.15 : 2.0);
 
 	vec2 rim = min(p, size - p);
 	float edge = min(rim.x, rim.y);
@@ -113,6 +116,12 @@ void fragment() {
 		col = mix(col, vec3(0.70, 0.68, 0.62), lime * 0.4);
 		float splash = 1.0 - smoothstep(0.2, 2.6 + 2.0 * broad.g, world.y - foot_y + mid.r);
 		col = mix(col, sand * (0.55 + 0.5 * grey), splash * 0.65);
+		// The river stood in the hall once: silt up to a line, and a pale rim where it dried.
+		float indoors = 1.0 - smoothstep(0.35, 0.45, panel.b);
+		float over = world.y - foot_y - flood_m - (mid.r - 0.5) * 0.10;
+		float silt = (1.0 - smoothstep(-0.02, 0.05, over)) * indoors * steep;
+		col = mix(col, col * vec3(0.62, 0.50, 0.38), silt * (0.55 + 0.45 * broad.g));
+		col = mix(col, vec3(0.62, 0.55, 0.44), indoors * steep * exp(-pow(over / 0.07, 2.0)) * smoothstep(0.25, 0.6, mid.g) * 0.75);
 	} else {
 		float run = way.x;
 		float s = way.y;

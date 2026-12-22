@@ -15,7 +15,7 @@ enum Paint { TEAL, CREAM, ORANGE, IRON, PRIMER, YELLOW }
 enum Rivets { NONE, EDGE, ROWS, GRID }
 enum Scan { STAINED, LAYERS, BOARDS, CRACKED }
 
-const PAINTS := [Color(0.24, 0.52, 0.50), Color(0.86, 0.82, 0.72), Color(0.86, 0.36, 0.10),
+const PAINTS := [Color(0.24, 0.52, 0.50), Color(0.86, 0.82, 0.72), Color(0.96, 0.47, 0.11),
 	Color(0.42, 0.50, 0.50), Color(0.58, 0.27, 0.18), Color(0.86, 0.62, 0.16)]
 ## Far from every edge, so a round bar shows no seam.
 const NO_EDGE := Vector2(400.0, 400.0)
@@ -139,6 +139,23 @@ func flat(corner: Vector3, along: Vector3, across: Vector3, out: Vector3, look: 
 	var y := across / of.y
 	quad(point(corner, n, x, y, Vector2.ZERO, of, look), point(corner + along, n, x, y, Vector2(of.x, 0.0), of, look),
 		point(corner + along + across, n, x, y, of, of, look), point(corner + across, n, x, y, Vector2(0.0, of.y), of, look))
+
+
+## A number between 0 and 1 from the pile's own dice.
+func roll() -> float:
+	return _dice.randf()
+
+
+## A torn piece of plate through four points that need not lie in one plane: `a` to `b` is the edge it hung on.
+func torn(a: Vector3, b: Vector3, c: Vector3, d: Vector3, out: Vector3, paint: Paint) -> void:
+	var look := tone(Rivets.NONE, paint)
+	var x := (b - a).normalized()
+	var y := (out.cross(x)).normalized()
+	var ends := PackedInt32Array()
+	for p: Vector3 in [a, b, d, c]:
+		var n := (b - a).cross(c - a).normalized()
+		ends.append(point(p, n if n.dot(out) > 0.0 else -n, x, y, Vector2((p - a).dot(x), (p - a).dot(y)) + NO_EDGE * 0.5, NO_EDGE, look))
+	quad(ends[0], ends[1], ends[2], ends[3])
 
 
 ## A bar with an I section between two points. `up` is the way its web stands.
