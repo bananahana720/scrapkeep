@@ -14,13 +14,6 @@
   {"id": "apron", "name": "Spillway Apron", "rect": [-760, 220, 860, 540], "grade": "dam_apron"},
   {"id": "pump_yard", "name": "Sunken Pump Yard", "rect": [100, 220, 660, 540], "grade": "dam_pump"}
  ],
- "cable_rows": [
-  {"id": "culvert_cable", "pip": 1, "to": "culvert_chasers", "via": [[-12, 566], [-46, 534], [-90, 486], [-99, 448], [-108, 412], [-134, 389], [-127, 322], [-100, 311], [-64, 281], [-16, 246], [30, 210], [90, 204], [108, 196], [110, 120], [112, 96], [112, 50], [111, -40], [112, -130]]},
-  {"id": "outlet_cable", "pip": 2, "to": "outlet_brutes", "via": [[-10, 569], [-43, 537], [-87, 489], [-96, 451], [-105, 415], [-130, 391], [-124, 325], [-99, 314], [-62, 284], [-14, 249], [32, 213], [91, 207], [111, 199], [114, 122], [121, 108]]},
-  {"id": "ledge_cable", "pip": 3, "to": "ledge_lobbers", "via": [[-8, 572], [-42, 538], [-86, 490], [-95, 452], [-128, 458], [-163, 462]]},
-  {"id": "bench_cable", "pip": 4, "to": "dropship_winches", "via": [[10, 569], [48, 552], [100, 549], [150, 553], [172, 520], [184, 498], [181, 474]]},
-  {"id": "powerhouse_cable", "pip": 5, "to": "powerhouse_trappers", "via": [[12, 566], [46, 548], [76, 540]]}
- ],
  "rib_detour_m": 330.0,
  "outer_places": 5,
  "landmark": {"id": "spillway_dam", "kind": "dam", "at": [0, 620], "size": [120, 120, 320], "yaw_deg": 180, "recipe": "landmark_dam", "budget": "hero_landmark", "sight_top": [0, 141, 640], "sight_share": 0.8, "beacon": [0, 575], "reach_m": 30, "warden": {"family": "reactor", "mounting": "dam_face", "anchor": [0, 22, 590], "path": [], "hardpoints": 3, "hardpoint_offsets": [[0, 1.6, 0], [-10, 0, 0], [10, 0, 0]], "harpoon_anchor": true}, "bay_dock": {"at": [0, 467], "facing_deg": 0}, "gate_slots": [{"at": [-16, 562], "facing_deg": 0, "one_way": true}, {"at": [0, 562], "facing_deg": 0, "one_way": true}, {"at": [16, 562], "facing_deg": 0, "one_way": true}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "dam_dedication_plaque"},

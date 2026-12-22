@@ -37,7 +37,6 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
-const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const MAP := "park_dam"
@@ -107,7 +106,7 @@ func _run() -> void:
 	var misses := pins(park, lines, graph, cells)
 	t.check("stage pins hold", misses.is_empty(), "\n".join(misses))
 	_check_rim_zip()
-	_check_powerhouse_terminal(park)
+	t.check("no cable on the ground leads to a lock", not park.has("cable_rows"))
 	_check_rim_cache_sight(park)
 
 	# Plants: each change must turn the pins red.
@@ -194,31 +193,6 @@ static func _seen_from_descent(at: Vector2, ground: Callable) -> int:
 			clear = clear and p.y >= ground.call(p.x, p.z)
 		seen += int(clear)
 	return seen
-
-
-func _check_powerhouse_terminal(park: Dictionary) -> void:
-	var rows: Array = park.cable_rows.filter(func(row): return row.id == "powerhouse_cable")
-	if not t.eq("one powerhouse cable", rows.size(), 1):
-		return
-	var ground := ParkGround.ground(MAP)
-	var route := ConduitCable.route(rows[0], Vector2(BEACON[0], BEACON[1]), park.cable_rows.size(), ground)
-	t.check("all four powerhouse casting corners sit in the terrace", _terminal_seated(route, ground))
-	var end := route[-1]
-	var eroded := func(x: float, z: float) -> float:
-		return ground.call(x, z) - (1.0 if x > end.x + 0.5 else 0.0)
-	t.check("losing the downhill corner exposes the casting", not _terminal_seated(route, eroded))
-
-
-static func _terminal_seated(route: PackedVector2Array, ground: Callable) -> bool:
-	var end := route[-1]
-	var footing: float = ground.call(end.x, end.y) - ConduitCable.CAST_BURY_M
-	var corners := {}
-	for v in ConduitCable.cable_mesh(route, ground).get_faces():
-		if is_equal_approx(v.y, footing) and Vector2(v.x, v.z).distance_to(end) < ConduitCable.CASTING.x:
-			if v.y > ground.call(v.x, v.z):
-				return false
-			corners[v] = true
-	return corners.size() == 4
 
 
 # A clear cable end can still send the hanging ball through the fin above the apron.
