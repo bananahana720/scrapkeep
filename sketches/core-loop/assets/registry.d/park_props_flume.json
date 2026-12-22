@@ -157,12 +157,12 @@
      -2.4821
     ],
     "max": [
-     6.8509,
+     6.8647,
      4.7553,
      2.4706
     ],
     "size": [
-     13.7128,
+     13.7266,
      4.7553,
      4.9527
     ]
@@ -176,7 +176,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "boom_crane_wreck variant c LOD0 (18382 tris): Boom 3, locked for the night and found swung toward the tower; the lock and chain are still on. Deterministic; polished and baked."
+    "notes": "boom_crane_wreck variant c LOD0 (17422 tris): Boom 3, locked for the night and found swung toward the tower; the lock and chain are still on. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -204,7 +204,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "boom_crane_wreck variant c LOD1 (9190 tris): Boom 3, locked for the night and found swung toward the tower; the lock and chain are still on. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "boom_crane_wreck variant c LOD1 (8710 tris): Boom 3, locked for the night and found swung toward the tower; the lock and chain are still on. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -232,7 +232,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "boom_crane_wreck variant c LOD2 (2756 tris): Boom 3, locked for the night and found swung toward the tower; the lock and chain are still on. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "boom_crane_wreck variant c LOD2 (2612 tris): Boom 3, locked for the night and found swung toward the tower; the lock and chain are still on. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -344,7 +344,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "skiff_on_blocks variant b LOD0 (10780 tris): A rowboat left on trestle blocks when the canal dropped, nets drying beside it. Deterministic; polished and baked."
+    "notes": "skiff_on_blocks variant b LOD0 (10660 tris): A rowboat left on trestle blocks when the canal dropped, nets drying beside it. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -372,7 +372,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "skiff_on_blocks variant b LOD1 (5390 tris): A rowboat left on trestle blocks when the canal dropped, nets drying beside it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "skiff_on_blocks variant b LOD1 (5330 tris): A rowboat left on trestle blocks when the canal dropped, nets drying beside it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -400,7 +400,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "skiff_on_blocks variant b LOD2 (1616 tris): A rowboat left on trestle blocks when the canal dropped, nets drying beside it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "skiff_on_blocks variant b LOD2 (1598 tris): A rowboat left on trestle blocks when the canal dropped, nets drying beside it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -428,7 +428,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "skiff_on_blocks variant c LOD0 (11884 tris): A rowboat left on trestle blocks when the canal dropped, nets drying beside it. Deterministic; polished and baked."
+    "notes": "skiff_on_blocks variant c LOD0 (10564 tris): A rowboat left on trestle blocks when the canal dropped, nets drying beside it. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -438,12 +438,12 @@
     ],
     "max": [
      3.9673,
-     3.4345,
+     3.09,
      3.4279
     ],
     "size": [
      7.9346,
-     3.4345,
+     3.09,
      6.8558
     ]
    }
@@ -456,7 +456,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "skiff_on_blocks variant c LOD1 (5942 tris): A rowboat left on trestle blocks when the canal dropped, nets drying beside it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "skiff_on_blocks variant c LOD1 (5282 tris): A rowboat left on trestle blocks when the canal dropped, nets drying beside it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -466,12 +466,12 @@
     ],
     "max": [
      3.9673,
-     3.4345,
+     3.09,
      3.4279
     ],
     "size": [
      7.9346,
-     3.4345,
+     3.09,
      6.8558
     ]
    }
@@ -484,7 +484,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "skiff_on_blocks variant c LOD2 (1782 tris): A rowboat left on trestle blocks when the canal dropped, nets drying beside it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "skiff_on_blocks variant c LOD2 (1584 tris): A rowboat left on trestle blocks when the canal dropped, nets drying beside it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -494,12 +494,12 @@
     ],
     "max": [
      3.955,
-     3.4277,
+     3.0764,
      3.4261
     ],
     "size": [
      7.91,
-     3.4277,
+     3.0764,
      6.8437
     ]
    }
@@ -680,7 +680,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "sluice_shed variant c LOD0 (9904 tris): A gabled shed over the sluice wheel, a warm flask still hung on the post. Deterministic; polished and baked."
+    "notes": "sluice_shed variant c LOD0 (8824 tris): A gabled shed over the sluice wheel, a warm flask still hung on the post. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -708,7 +708,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "sluice_shed variant c LOD1 (4952 tris): A gabled shed over the sluice wheel, a warm flask still hung on the post. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "sluice_shed variant c LOD1 (4412 tris): A gabled shed over the sluice wheel, a warm flask still hung on the post. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -717,13 +717,13 @@
      -3.6379
     ],
     "max": [
-     4.5151,
-     5.6519,
+     4.5117,
+     5.6473,
      3.6379
     ],
     "size": [
-     9.0272,
-     5.6519,
+     9.0238,
+     5.6473,
      7.2758
     ]
    }
@@ -736,7 +736,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "sluice_shed variant c LOD2 (1485 tris): A gabled shed over the sluice wheel, a warm flask still hung on the post. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "sluice_shed variant c LOD2 (1323 tris): A gabled shed over the sluice wheel, a warm flask still hung on the post. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -932,23 +932,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant c LOD0 (2254 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
+    "notes": "bunk_cots variant c LOD0 (2094 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -1.53,
      0,
-     -1.2847
+     -1.2084
     ],
     "max": [
      1.53,
      1.083,
-     1.2847
+     1.2084
     ],
     "size": [
      3.06,
      1.083,
-     2.5694
+     2.4168
     ]
    }
   },
@@ -960,23 +960,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant c LOD1 (1126 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bunk_cots variant c LOD1 (1046 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.53,
      0,
-     -1.2847
+     -1.2084
     ],
     "max": [
      1.53,
      1.081,
-     1.2824
+     1.2055
     ],
     "size": [
      3.06,
      1.081,
-     2.5671
+     2.4139
     ]
    }
   },
@@ -988,23 +988,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant c LOD2 (316 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bunk_cots variant c LOD2 (314 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.54,
      0,
-     -1.291
+     -1.2146
     ],
     "max": [
      1.54,
      1.0669,
-     1.2824
+     1.2137
     ],
     "size": [
      3.08,
      1.0669,
-     2.5734
+     2.4283
     ]
    }
   },
@@ -1100,23 +1100,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "milepost variant b LOD0 (2072 tris): A low post with painted depths; one number crossed out and painted deeper. Deterministic; polished and baked."
+    "notes": "milepost variant b LOD0 (1592 tris): A low post with painted depths; one number crossed out and painted deeper. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.7476,
+     -0.6631,
      0,
-     -0.7437
+     -0.6989
     ],
     "max": [
-     0.7476,
+     0.6631,
      1.6542,
-     0.7437
+     0.6989
     ],
     "size": [
-     1.4952,
+     1.3262,
      1.6542,
-     1.4874
+     1.3978
     ]
    }
   },
@@ -1128,23 +1128,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "milepost variant b LOD1 (1036 tris): A low post with painted depths; one number crossed out and painted deeper. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "milepost variant b LOD1 (796 tris): A low post with painted depths; one number crossed out and painted deeper. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7453,
+     -0.6628,
      0,
-     -0.7437
+     -0.6989
     ],
     "max": [
-     0.7464,
+     0.6641,
      1.6542,
-     0.7457
+     0.7003
     ],
     "size": [
-     1.4917,
+     1.3269,
      1.6542,
-     1.4894
+     1.3992
     ]
    }
   },
@@ -1156,23 +1156,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "milepost variant b LOD2 (310 tris): A low post with painted depths; one number crossed out and painted deeper. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "milepost variant b LOD2 (238 tris): A low post with painted depths; one number crossed out and painted deeper. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7511,
+     -0.6575,
      0,
-     -0.7415
+     -0.6994
     ],
     "max": [
-     0.7524,
-     1.6367,
-     0.7388
+     0.6658,
+     1.6477,
+     0.7001
     ],
     "size": [
-     1.5035,
-     1.6367,
-     1.4803
+     1.3233,
+     1.6477,
+     1.3995
     ]
    }
   },
@@ -1184,23 +1184,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "milepost variant c LOD0 (2072 tris): A low post with painted depths; one number crossed out and painted deeper. Deterministic; polished and baked."
+    "notes": "milepost variant c LOD0 (1592 tris): A low post with painted depths; one number crossed out and painted deeper. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.772,
+     -0.6631,
      0,
-     -0.7772
+     -0.6989
     ],
     "max": [
-     0.772,
+     0.6631,
      1.1742,
-     0.7772
+     0.6989
     ],
     "size": [
-     1.544,
+     1.3262,
      1.1742,
-     1.5544
+     1.3978
     ]
    }
   },
@@ -1212,23 +1212,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "milepost variant c LOD1 (1036 tris): A low post with painted depths; one number crossed out and painted deeper. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "milepost variant c LOD1 (796 tris): A low post with painted depths; one number crossed out and painted deeper. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7697,
+     -0.6628,
      0,
-     -0.7772
+     -0.6989
     ],
     "max": [
-     0.7714,
+     0.6641,
      1.1742,
-     0.7787
+     0.7003
     ],
     "size": [
-     1.5411,
+     1.3269,
      1.1742,
-     1.5559
+     1.3992
     ]
    }
   },
@@ -1240,23 +1240,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "milepost variant c LOD2 (310 tris): A low post with painted depths; one number crossed out and painted deeper. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "milepost variant c LOD2 (238 tris): A low post with painted depths; one number crossed out and painted deeper. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7649,
+     -0.6575,
      0,
-     -0.775
+     -0.6994
     ],
     "max": [
-     0.7759,
-     1.1656,
-     0.7745
+     0.6658,
+     1.168,
+     0.7001
     ],
     "size": [
-     1.5408,
-     1.1656,
-     1.5495
+     1.3233,
+     1.168,
+     1.3995
     ]
    }
   },
@@ -1352,23 +1352,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant b LOD0 (2756 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; polished and baked."
+    "notes": "tea_hearth variant b LOD0 (2396 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -1.6067,
      0,
-     -1.6191
+     -1.483
     ],
     "max": [
      1.6067,
-     0.8156,
-     1.6191
+     0.8041,
+     1.483
     ],
     "size": [
      3.2134,
-     0.8156,
-     3.2382
+     0.8041,
+     2.966
     ]
    }
   },
@@ -1380,23 +1380,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant b LOD1 (1378 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "tea_hearth variant b LOD1 (1198 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6055,
+     -1.6129,
      0,
-     -1.6191
+     -1.4838
     ],
     "max": [
-     1.6059,
-     0.8157,
-     1.6167
+     1.6048,
+     0.804,
+     1.4778
     ],
     "size": [
-     3.2114,
-     0.8157,
-     3.2358
+     3.2177,
+     0.804,
+     2.9616
     ]
    }
   },
@@ -1408,23 +1408,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant b LOD2 (412 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "tea_hearth variant b LOD2 (358 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.5917,
+     -1.6135,
      0,
-     -1.6384
+     -1.4948
     ],
     "max": [
-     1.6014,
-     0.807,
-     1.6167
+     1.5975,
+     0.8093,
+     1.4955
     ],
     "size": [
-     3.1931,
-     0.807,
-     3.2551
+     3.211,
+     0.8093,
+     2.9903
     ]
    }
   },
@@ -1436,7 +1436,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant c LOD0 (2276 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; polished and baked."
+    "notes": "tea_hearth variant c LOD0 (1916 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -1446,12 +1446,12 @@
     ],
     "max": [
      1.4016,
-     0.8156,
+     0.8041,
      1.483
     ],
     "size": [
      2.8032,
-     0.8156,
+     0.8041,
      2.966
     ]
    }
@@ -1464,7 +1464,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant c LOD1 (1138 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "tea_hearth variant c LOD1 (958 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -1474,12 +1474,12 @@
     ],
     "max": [
      1.4017,
-     0.8157,
+     0.804,
      1.4818
     ],
     "size": [
      2.7975,
-     0.8157,
+     0.804,
      2.9656
     ]
    }
@@ -1492,7 +1492,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant c LOD2 (340 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "tea_hearth variant c LOD2 (286 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -1940,7 +1940,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "timber_ties variant c LOD0 (1388 tris): A low stack of spare ties, bundled with rope where the crew left it. Deterministic; polished and baked."
+    "notes": "timber_ties variant c LOD0 (428 tris): A low stack of spare ties, bundled with rope where the crew left it. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -1950,12 +1950,12 @@
     ],
     "max": [
      2.3662,
-     1.5682,
+     0.7301,
      1.7491
     ],
     "size": [
      4.7324,
-     1.5682,
+     0.7301,
      3.4982
     ]
    }
@@ -1968,23 +1968,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "timber_ties variant c LOD1 (694 tris): A low stack of spare ties, bundled with rope where the crew left it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "timber_ties variant c LOD1 (214 tris): A low stack of spare ties, bundled with rope where the crew left it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -2.3688,
      0,
-     -1.742
+     -1.7482
     ],
     "max": [
      2.3629,
-     1.5682,
+     0.7301,
      1.7486
     ],
     "size": [
      4.7317,
-     1.5682,
-     3.4906
+     0.7301,
+     3.4968
     ]
    }
   },
@@ -1996,23 +1996,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "timber_ties variant c LOD2 (208 tris): A low stack of spare ties, bundled with rope where the crew left it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "timber_ties variant c LOD2 (80 tris): A low stack of spare ties, bundled with rope where the crew left it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -2.3652,
      0,
-     -1.7336
+     -1.7804
     ],
     "max": [
      2.3568,
-     1.5182,
+     0.6983,
      1.771
     ],
     "size": [
      4.722,
-     1.5182,
-     3.5046
+     0.6983,
+     3.5514
     ]
    }
   },
@@ -2192,23 +2192,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tool_peg variant c LOD0 (1788 tris): A peg board on two posts holding the crew's saw, adze and shovel. Deterministic; polished and baked."
+    "notes": "tool_peg variant c LOD0 (1068 tris): A peg board on two posts holding the crew's saw, adze and shovel. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -1.9227,
      0,
-     -1.1135
+     -0.8576
     ],
     "max": [
      1.9227,
      1.45,
-     1.1135
+     0.8576
     ],
     "size": [
      3.8454,
      1.45,
-     2.227
+     1.7152
     ]
    }
   },
@@ -2220,23 +2220,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tool_peg variant c LOD1 (894 tris): A peg board on two posts holding the crew's saw, adze and shovel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "tool_peg variant c LOD1 (534 tris): A peg board on two posts holding the crew's saw, adze and shovel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.9227,
      0,
-     -1.1135
+     -0.8576
     ],
     "max": [
      1.9227,
-     1.4517,
-     1.1135
+     1.4501,
+     0.8576
     ],
     "size": [
      3.8454,
-     1.4517,
-     2.227
+     1.4501,
+     1.7152
     ]
    }
   },
@@ -2248,23 +2248,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tool_peg variant c LOD2 (268 tris): A peg board on two posts holding the crew's saw, adze and shovel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "tool_peg variant c LOD2 (160 tris): A peg board on two posts holding the crew's saw, adze and shovel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.9092,
      0,
-     -1.1017
+     -0.8423
     ],
     "max": [
-     1.8549,
-     1.4316,
-     1.0396
+     1.8482,
+     1.4449,
+     0.7838
     ],
     "size": [
-     3.7641,
-     1.4316,
-     2.1413
+     3.7574,
+     1.4449,
+     1.6261
     ]
    }
   },
@@ -2444,7 +2444,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "gauge_dial_shed variant c LOD0 (2932 tris): A hut with one big chalk-white dial: flume flow logged as steady, whatever it does. Deterministic; polished and baked."
+    "notes": "gauge_dial_shed variant c LOD0 (2452 tris): A hut with one big chalk-white dial: flume flow logged as steady, whatever it does. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -2472,7 +2472,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "gauge_dial_shed variant c LOD1 (1466 tris): A hut with one big chalk-white dial: flume flow logged as steady, whatever it does. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "gauge_dial_shed variant c LOD1 (1226 tris): A hut with one big chalk-white dial: flume flow logged as steady, whatever it does. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -2500,7 +2500,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "gauge_dial_shed variant c LOD2 (431 tris): A hut with one big chalk-white dial: flume flow logged as steady, whatever it does. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "gauge_dial_shed variant c LOD2 (360 tris): A hut with one big chalk-white dial: flume flow logged as steady, whatever it does. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -2696,7 +2696,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "fish_rack variant c LOD0 (1692 tris): A drying rack with grey hemp nets and split fish: cooked down off the trestles. Deterministic; polished and baked."
+    "notes": "fish_rack variant c LOD0 (732 tris): A drying rack with grey hemp nets and split fish: cooked down off the trestles. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -2706,12 +2706,12 @@
     ],
     "max": [
      2.0488,
-     1.3895,
+     0.532,
      1.1821
     ],
     "size": [
      4.0976,
-     1.3895,
+     0.532,
      2.3642
     ]
    }
@@ -2724,23 +2724,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "fish_rack variant c LOD1 (846 tris): A drying rack with grey hemp nets and split fish: cooked down off the trestles. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "fish_rack variant c LOD1 (366 tris): A drying rack with grey hemp nets and split fish: cooked down off the trestles. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -2.0488,
      0,
-     -1.171
+     -1.1821
     ],
     "max": [
      2.0506,
-     1.3873,
+     0.5299,
      1.1822
     ],
     "size": [
      4.0994,
-     1.3873,
-     2.3532
+     0.5299,
+     2.3643
     ]
    }
   },
@@ -2752,7 +2752,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "fish_rack variant c LOD2 (254 tris): A drying rack with grey hemp nets and split fish: cooked down off the trestles. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "fish_rack variant c LOD2 (108 tris): A drying rack with grey hemp nets and split fish: cooked down off the trestles. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -2762,12 +2762,12 @@
     ],
     "max": [
      2.0489,
-     1.3784,
+     0.5188,
      1.1798
     ],
     "size": [
      4.0836,
-     1.3784,
+     0.5188,
      2.36
     ]
    }
@@ -2780,7 +2780,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bent_numbers variant a LOD0 (1544 tris): A fallen bent plank with its number still painted, and grass pushing up through the gap. Deterministic; polished and baked."
+    "notes": "bent_numbers variant a LOD0 (944 tris): A fallen bent plank with its number still painted. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -2790,12 +2790,12 @@
     ],
     "max": [
      1.3003,
-     0.8782,
+     0.4752,
      0.5481
     ],
     "size": [
      2.6006,
-     0.8782,
+     0.4752,
      1.0962
     ]
    }
@@ -2808,23 +2808,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bent_numbers variant a LOD1 (772 tris): A fallen bent plank with its number still painted, and grass pushing up through the gap. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bent_numbers variant a LOD1 (472 tris): A fallen bent plank with its number still painted. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2987,
+     -1.3003,
      0,
-     -0.5448
+     -0.5478
     ],
     "max": [
      1.2998,
-     0.8775,
+     0.4752,
      0.5481
     ],
     "size": [
-     2.5985,
-     0.8775,
-     1.0929
+     2.6001,
+     0.4752,
+     1.0959
     ]
    }
   },
@@ -2836,7 +2836,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bent_numbers variant a LOD2 (232 tris): A fallen bent plank with its number still painted, and grass pushing up through the gap. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bent_numbers variant a LOD2 (142 tris): A fallen bent plank with its number still painted. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -2846,12 +2846,12 @@
     ],
     "max": [
      1.3037,
-     0.8526,
+     0.4699,
      0.5491
     ],
     "size": [
      2.6066,
-     0.8526,
+     0.4699,
      1.1019
     ]
    }
@@ -2864,7 +2864,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bent_numbers variant b LOD0 (2024 tris): A fallen bent plank with its number still painted, and grass pushing up through the gap. Deterministic; polished and baked."
+    "notes": "bent_numbers variant b LOD0 (944 tris): A fallen bent plank with its number still painted. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -2874,12 +2874,12 @@
     ],
     "max": [
      1.1387,
-     0.877,
+     0.474,
      0.5744
     ],
     "size": [
      2.2774,
-     0.877,
+     0.474,
      1.1488
     ]
    }
@@ -2892,23 +2892,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bent_numbers variant b LOD1 (1012 tris): A fallen bent plank with its number still painted, and grass pushing up through the gap. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bent_numbers variant b LOD1 (472 tris): A fallen bent plank with its number still painted. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.1386,
+     -1.1395,
      0,
-     -0.5704
+     -0.5714
     ],
     "max": [
-     1.1371,
-     0.8767,
+     1.1384,
+     0.474,
      0.5705
     ],
     "size": [
-     2.2757,
-     0.8767,
-     1.1409
+     2.2779,
+     0.474,
+     1.1419
     ]
    }
   },
@@ -2920,7 +2920,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bent_numbers variant b LOD2 (304 tris): A fallen bent plank with its number still painted, and grass pushing up through the gap. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bent_numbers variant b LOD2 (142 tris): A fallen bent plank with its number still painted. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -2929,13 +2929,13 @@
      -0.5706
     ],
     "max": [
-     1.1435,
-     0.8511,
+     1.1396,
+     0.4536,
      0.5732
     ],
     "size": [
-     2.2805,
-     0.8511,
+     2.2766,
+     0.4536,
      1.1438
     ]
    }
@@ -2948,7 +2948,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bent_numbers variant c LOD0 (2864 tris): A fallen bent plank with its number still painted, and grass pushing up through the gap. Deterministic; polished and baked."
+    "notes": "bent_numbers variant c LOD0 (1064 tris): A fallen bent plank with its number still painted. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -2958,12 +2958,12 @@
     ],
     "max": [
      1.1006,
-     1.007,
+     0.4674,
      0.5347
     ],
     "size": [
      2.2012,
-     1.007,
+     0.4674,
      1.0694
     ]
    }
@@ -2976,23 +2976,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bent_numbers variant c LOD1 (1432 tris): A fallen bent plank with its number still painted, and grass pushing up through the gap. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bent_numbers variant c LOD1 (532 tris): A fallen bent plank with its number still painted. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.0996,
+     -1.0985,
      0,
-     -0.5304
+     -0.5342
     ],
     "max": [
      1.1006,
-     1.0055,
+     0.4674,
      0.5347
     ],
     "size": [
-     2.2002,
-     1.0055,
-     1.0651
+     2.1991,
+     0.4674,
+     1.0689
     ]
    }
   },
@@ -3004,7 +3004,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bent_numbers variant c LOD2 (430 tris): A fallen bent plank with its number still painted, and grass pushing up through the gap. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bent_numbers variant c LOD2 (158 tris): A fallen bent plank with its number still painted. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -3014,12 +3014,12 @@
     ],
     "max": [
      1.1041,
-     0.996,
+     0.4674,
      0.5347
     ],
     "size": [
      2.2038,
-     0.996,
+     0.4674,
      1.0735
     ]
    }
@@ -3536,22 +3536,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "pipe_section variant a LOD0 (2564 tris): A spare length of flume pipe on sleepers with a bush growing out of its open end. Deterministic; polished and baked."
+    "notes": "pipe_section variant a LOD0 (2204 tris): A spare length of flume pipe on sleepers. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.9428,
+     -1.625,
      0,
      -0.8
     ],
     "max": [
-     1.9428,
-     1.6408,
+     1.625,
+     1.5433,
      0.8
     ],
     "size": [
-     3.8856,
-     1.6408,
+     3.25,
+     1.5433,
      1.6
     ]
    }
@@ -3564,23 +3564,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "pipe_section variant a LOD1 (1282 tris): A spare length of flume pipe on sleepers with a bush growing out of its open end. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "pipe_section variant a LOD1 (1102 tris): A spare length of flume pipe on sleepers. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.9428,
+     -1.625,
      0,
-     -0.7992
+     -0.8
     ],
     "max": [
-     1.9428,
-     1.6405,
-     0.7992
+     1.625,
+     1.543,
+     0.8
     ],
     "size": [
-     3.8856,
-     1.6405,
-     1.5984
+     3.25,
+     1.543,
+     1.6
     ]
    }
   },
@@ -3592,23 +3592,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "pipe_section variant a LOD2 (384 tris): A spare length of flume pipe on sleepers with a bush growing out of its open end. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "pipe_section variant a LOD2 (330 tris): A spare length of flume pipe on sleepers. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.9294,
+     -1.6224,
      0,
-     -0.7868
+     -0.8025
     ],
     "max": [
-     1.9328,
-     1.6111,
-     0.785
+     1.625,
+     1.55,
+     0.8025
     ],
     "size": [
-     3.8622,
-     1.6111,
-     1.5718
+     3.2474,
+     1.55,
+     1.605
     ]
    }
   },
@@ -3620,22 +3620,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "pipe_section variant b LOD0 (2996 tris): A spare length of flume pipe on sleepers with a bush growing out of its open end. Deterministic; polished and baked."
+    "notes": "pipe_section variant b LOD0 (2396 tris): A spare length of flume pipe on sleepers. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -2.0949,
+     -1.6873,
      0,
      -0.9123
     ],
     "max": [
-     2.0949,
-     1.5833,
+     1.6873,
+     1.5433,
      0.9123
     ],
     "size": [
-     4.1898,
-     1.5833,
+     3.3746,
+     1.5433,
      1.8246
     ]
    }
@@ -3648,23 +3648,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "pipe_section variant b LOD1 (1498 tris): A spare length of flume pipe on sleepers with a bush growing out of its open end. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "pipe_section variant b LOD1 (1198 tris): A spare length of flume pipe on sleepers. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -2.0925,
+     -1.6856,
      0,
      -0.9123
     ],
     "max": [
-     2.0949,
-     1.5833,
-     0.9107
+     1.6873,
+     1.5433,
+     0.9115
     ],
     "size": [
-     4.1874,
-     1.5833,
-     1.823
+     3.3729,
+     1.5433,
+     1.8238
     ]
    }
   },
@@ -3676,23 +3676,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "pipe_section variant b LOD2 (448 tris): A spare length of flume pipe on sleepers with a bush growing out of its open end. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "pipe_section variant b LOD2 (358 tris): A spare length of flume pipe on sleepers. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -2.0921,
+     -1.6856,
      0,
-     -0.8976
+     -0.9116
     ],
     "max": [
-     2.0884,
-     1.5912,
-     0.9227
+     1.6873,
+     1.5512,
+     0.9104
     ],
     "size": [
-     4.1805,
-     1.5912,
-     1.8203
+     3.3729,
+     1.5512,
+     1.822
     ]
    }
   },
@@ -3704,22 +3704,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "pipe_section variant c LOD0 (2884 tris): A spare length of flume pipe on sleepers with a bush growing out of its open end. Deterministic; polished and baked."
+    "notes": "pipe_section variant c LOD0 (2164 tris): A spare length of flume pipe on sleepers. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -2.5281,
+     -1.8018,
      0,
      -1.0127
     ],
     "max": [
-     2.5281,
-     1.3047,
+     1.8018,
+     1.2633,
      1.0127
     ],
     "size": [
-     5.0562,
-     1.3047,
+     3.6036,
+     1.2633,
      2.0254
     ]
    }
@@ -3732,22 +3732,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "pipe_section variant c LOD1 (1442 tris): A spare length of flume pipe on sleepers with a bush growing out of its open end. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "pipe_section variant c LOD1 (1082 tris): A spare length of flume pipe on sleepers. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -2.5281,
+     -1.8018,
      0,
      -1.0127
     ],
     "max": [
-     2.5281,
-     1.3023,
+     1.8018,
+     1.263,
      1.0118
     ],
     "size": [
-     5.0562,
-     1.3023,
+     3.6036,
+     1.263,
      2.0245
     ]
    }
@@ -3760,23 +3760,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "pipe_section variant c LOD2 (430 tris): A spare length of flume pipe on sleepers with a bush growing out of its open end. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "pipe_section variant c LOD2 (324 tris): A spare length of flume pipe on sleepers. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -2.5127,
+     -1.7917,
      0,
-     -0.9951
+     -1.0046
     ],
     "max": [
-     2.5364,
-     1.2829,
-     1.0018
+     1.8018,
+     1.2558,
+     1.0152
     ],
     "size": [
-     5.0491,
-     1.2829,
-     1.9969
+     3.5935,
+     1.2558,
+     2.0198
     ]
    }
   },

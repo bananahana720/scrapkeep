@@ -2108,7 +2108,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "rock_bucket variant a LOD0 (2808 tris): A broken shovel bucket and its tooth left in the dirt, cholla growing up through the lip. Deterministic; polished and baked."
+    "notes": "rock_bucket variant a LOD0 (888 tris): A broken shovel bucket and its tooth left in the dirt, cholla growing up through the lip. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -2118,12 +2118,12 @@
     ],
     "max": [
      1.5139,
-     2.4262,
+     1.5599,
      1.1903
     ],
     "size": [
      3.0278,
-     2.4262,
+     1.5599,
      2.3806
     ]
    }
@@ -2136,7 +2136,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "rock_bucket variant a LOD1 (1404 tris): A broken shovel bucket and its tooth left in the dirt, cholla growing up through the lip. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "rock_bucket variant a LOD1 (444 tris): A broken shovel bucket and its tooth left in the dirt, cholla growing up through the lip. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -2146,12 +2146,12 @@
     ],
     "max": [
      1.5172,
-     2.4243,
+     1.5599,
      1.1903
     ],
     "size": [
      3.0344,
-     2.4243,
+     1.5599,
      2.3794
     ]
    }
@@ -2164,23 +2164,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "rock_bucket variant a LOD2 (420 tris): A broken shovel bucket and its tooth left in the dirt, cholla growing up through the lip. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "rock_bucket variant a LOD2 (132 tris): A broken shovel bucket and its tooth left in the dirt, cholla growing up through the lip. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.5362,
      0,
-     -1.2086
+     -1.2045
     ],
     "max": [
      1.5362,
-     2.415,
+     1.5772,
      1.1951
     ],
     "size": [
      3.0724,
-     2.415,
-     2.4037
+     1.5772,
+     2.3996
     ]
    }
   },
@@ -2192,7 +2192,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "rock_bucket variant b LOD0 (2916 tris): A broken shovel bucket and its tooth left in the dirt, cholla growing up through the lip. Deterministic; polished and baked."
+    "notes": "rock_bucket variant b LOD0 (1524 tris): A broken shovel bucket and its tooth left in the dirt, cholla growing up through the lip. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -2202,12 +2202,12 @@
     ],
     "max": [
      1.5139,
-     1.4058,
+     0.5868,
      1.1767
     ],
     "size": [
      3.0278,
-     1.4058,
+     0.5868,
      2.3534
     ]
    }
@@ -2220,7 +2220,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "rock_bucket variant b LOD1 (1458 tris): A broken shovel bucket and its tooth left in the dirt, cholla growing up through the lip. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "rock_bucket variant b LOD1 (762 tris): A broken shovel bucket and its tooth left in the dirt, cholla growing up through the lip. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -2230,12 +2230,12 @@
     ],
     "max": [
      1.5139,
-     1.4058,
+     0.588,
      1.1767
     ],
     "size": [
      3.0278,
-     1.4058,
+     0.588,
      2.3534
     ]
    }
@@ -2248,7 +2248,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "rock_bucket variant b LOD2 (435 tris): A broken shovel bucket and its tooth left in the dirt, cholla growing up through the lip. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "rock_bucket variant b LOD2 (227 tris): A broken shovel bucket and its tooth left in the dirt, cholla growing up through the lip. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -2258,12 +2258,12 @@
     ],
     "max": [
      1.5362,
-     1.3988,
+     0.5797,
      1.184
     ],
     "size": [
      3.0724,
-     1.3988,
+     0.5797,
      2.368
     ]
    }
@@ -5384,7 +5384,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "haul_tyre variant a LOD0 (1840 tris): A haul truck tyre twice a person's height, rolled off the shop pad and left where it fell. Deterministic; polished and baked."
+    "notes": "haul_tyre variant a LOD0 (1480 tris): A haul truck tyre twice a person's height, rolled off the shop pad and left where it fell. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -5412,7 +5412,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "haul_tyre variant a LOD1 (920 tris): A haul truck tyre twice a person's height, rolled off the shop pad and left where it fell. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "haul_tyre variant a LOD1 (740 tris): A haul truck tyre twice a person's height, rolled off the shop pad and left where it fell. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -5440,7 +5440,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "haul_tyre variant a LOD2 (276 tris): A haul truck tyre twice a person's height, rolled off the shop pad and left where it fell. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "haul_tyre variant a LOD2 (222 tris): A haul truck tyre twice a person's height, rolled off the shop pad and left where it fell. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [

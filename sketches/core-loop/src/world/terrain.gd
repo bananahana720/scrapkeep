@@ -13,13 +13,20 @@ const DigDeep := preload("res://src/world/map_dig_deep.gd")
 const HighdraftCrown := preload("res://src/world/map_highdraft_crown.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const Scatter := preload("res://src/world/scatter.gd")
+const Flora := preload("res://src/world/flora.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const PerchPoints := preload("res://src/world/perch_points.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const SafeGround := preload("res://src/world/safe_ground.gd")
 
+const FREE_RUN_STEPS := 4
+const FREE_RUN_STEP_M := 2.5
+const FREE_RUN_SLOPE := 0.5
+const FREE_RUN_LIFT_M := 1.6
 const PARK_FILES := ["res://src/world/park/%s.json", "res://assets/park/%s_stage1.json"]
 const MAPS := {"spillway": Spillway, "gorge": Gorge, "reach": Reach, "dig": Dig, "highdraft": Highdraft, "dig_deep": DigDeep, "highdraft_crown": HighdraftCrown}
 
@@ -97,6 +104,7 @@ var _parent: Node3D
 var _used_frame := -1000
 var _changed_frame := -1000
 var _stage_rev := 0
+var _safe
 var _arena := false
 var _is_park: Array[bool] = []
 var _grounds: Array = []
@@ -118,6 +126,7 @@ const SWAP_METER_FRAMES := 120
 var publish: Callable
 var _threaded: Array[bool] = []
 var _perches := {}
+var _plants := {}		# stage index -> its Flora
 var _perch_ahead := {}
 var _perch_patch := {}
 
@@ -355,6 +364,7 @@ func _on_park_built(i: int) -> void:
 	if maps[i] is ParkMap:
 		ParkRecipes.build_placed(_roots[i], maps[i].park, _park_floor_at.bind(_heights[i], _placement_holes[i], _under[i]), publish, _threaded[i], maps[i].line_within)
 	Scatter.build_chunked(_roots[i], maps[i], ground_callable(i + 1), worker_builds())
+	_plants[i] = Flora.build(_roots[i], Flora.stands_for(maps[i]), ground_callable(i + 1))
 	_perch_read_ahead(i)
 	_show_render()
 	stage_built.emit(i + 1)
@@ -403,6 +413,7 @@ func use(index: int) -> void:
 	stage = _ensure(target + 1) + 1
 	_arena = false
 	_stage_rev += 1
+	_safe = null
 	var m = map()
 	overlays.clear()
 	if "start_overlays" in m:
@@ -524,6 +535,14 @@ func geometry_root(index: int) -> Node3D:
 	return _roots[_ensure(index)]
 
 
+# The plants of a stage give way to a rolling ball; returns where shrubs broke.
+func roll_through_plants(index: int, centre: Vector3, radius: float, velocity: Vector3) -> Array[Vector3]:
+	var plants = _plants.get(index - 1)
+	if is_instance_valid(plants):
+		return plants.roll_through(centre, radius, velocity)
+	return [] as Array[Vector3]
+
+
 func height(x: float, z: float) -> float:
 	var h := floor_height(x, z)
 	if overlays.is_empty():
@@ -625,6 +644,44 @@ func floor_height(x: float, z: float) -> float:
 
 func drop_point(x: float, z: float, clearance := 1.8) -> Vector3:
 	return Vector3(x, height(x, z) + clearance, z)
+
+
+const LOOT_STEP_M := 4.0
+const LOOT_REACH_M := 40.0
+const LOOT_WIDE_M := 240.0
+const LOOT_CLIMB_M := 3.0
+
+
+# Where the loot of something that broke at `at` comes to rest. Over ground that is `at` itself. Over open sky it is a
+# place a player at `ball` can roll to: near the edge of the deck the ball is on, or else on the deck nearest to `at`.
+func loot_point(at: Vector3, ball: Vector3) -> Vector3:
+	var sky: float = map().sky_below() if stage > 0 else -INF
+	if height(at.x, at.z) >= sky:
+		return at
+	var here := Vector2(ball.x, ball.z)
+	var level := height(here.x, here.y)
+	if level >= sky:
+		var way := (Vector2(at.x, at.z) - here).limit_length(LOOT_REACH_M)
+		var spot := here
+		for k in int(way.length() / LOOT_STEP_M):
+			var next := here + way.normalized() * LOOT_STEP_M * (k + 1)
+			var h := height(next.x, next.y)
+			if absf(h - level) > LOOT_CLIMB_M:
+				break
+			spot = here + way.normalized() * LOOT_STEP_M * k
+			level = h
+		return Vector3(spot.x, height(spot.x, spot.y), spot.y)
+	var reach := LOOT_STEP_M
+	while reach <= LOOT_WIDE_M:
+		var inside := reach + LOOT_STEP_M * 2.0
+		for k in SURFACE_RING:
+			var way := Vector2.from_angle(TAU * k / SURFACE_RING)
+			var edge := Vector2(at.x, at.z) + way * reach
+			var spot := Vector2(at.x, at.z) + way * inside
+			if height(edge.x, edge.y) >= sky and absf(height(spot.x, spot.y) - height(edge.x, edge.y)) <= LOOT_CLIMB_M:
+				return Vector3(spot.x, height(spot.x, spot.y), spot.y)
+		reach += LOOT_STEP_M
+	return ball
 
 
 const SURFACE_REACH_M := 40.0
@@ -866,6 +923,70 @@ func contains(point: Vector3) -> bool:
 	_pad_rows()
 	var half := ParkTerrain.HALF if _is_park[stage - 1] else HALF
 	return absf(point.x) < half - 1.0 and absf(point.z) < half - 1.0
+
+
+# What a park remembers of the ground the ball rolled over, for `way_back`.
+func rolled(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> void:
+	if _safe_ground() != null:
+		_safe.roll(delta, ball, velocity, on_floor)
+
+
+# Where a ball that fell out goes, and how it moves there. In a park that is ground it stood on.
+func way_back(ball: Vector3, velocity: Vector3) -> Dictionary:
+	if _safe_ground() == null:
+		return {"at": rescue_point(ball), "velocity": Vector3(velocity.x, 0.0, velocity.z)}
+	var at: Vector2 = _safe.place()
+	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity()}
+
+
+func _safe_ground():
+	if _safe == null and _is_park[stage - 1]:
+		var m = map()
+		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % m.park["map"])
+		if graph != null:
+			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run)
+	return _safe
+
+
+# Whether a ball can roll off from here: no step, wall or rock in the first metres of that way.
+func free_run(at: Vector2, way: Vector3) -> bool:
+	var points := PackedVector2Array()
+	for i in FREE_RUN_STEPS + 1:
+		points.append(at + Vector2(way.x, way.z) * FREE_RUN_STEP_M * i)
+	var ground := heights(points)
+	var query := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = Tuning.RADIUS
+	query.shape = ball
+	query.collision_mask = ParkRecipes.WORLD_LAYER
+	var space := _parent.get_world_3d().direct_space_state
+	for i in FREE_RUN_STEPS:
+		if ground[i + 1] - ground[i] > FREE_RUN_STEP_M * FREE_RUN_SLOPE:
+			return false
+		var from := Vector3(points[i].x, ground[i] + FREE_RUN_LIFT_M, points[i].y)
+		query.transform = Transform3D(Basis.IDENTITY, from)
+		query.motion = Vector3(points[i + 1].x, ground[i + 1] + FREE_RUN_LIFT_M, points[i + 1].y) - from
+		if space.cast_motion(query)[0] < 1.0:
+			return false
+	return true
+
+
+# Whether a ball can fly along these points without meeting a wall, a mast or a frame. The last one is where it lands.
+func open_way(from: Vector3, points: PackedVector3Array) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = Tuning.RADIUS * 1.5
+	query.shape = ball
+	query.collision_mask = ParkRecipes.WORLD_LAYER
+	var space := _parent.get_world_3d().direct_space_state
+	for i in points.size():
+		var to := points[i] if i < points.size() - 1 else points[i] + Vector3.UP * Tuning.RADIUS * 2.0
+		query.transform = Transform3D(Basis.IDENTITY, from)
+		query.motion = to - from
+		if space.cast_motion(query)[0] < 1.0:
+			return false
+		from = to
+	return true
 
 
 func rescue_point(near: Vector3) -> Vector3:

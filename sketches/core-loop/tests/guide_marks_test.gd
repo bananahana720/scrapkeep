@@ -106,6 +106,10 @@ func _run() -> void:
 		t.check("world %d solid debris meets greyscale sky contrast (>= %.2f)" % [w_id, GuideMarks.MIN_SKY_CONTRAST],
 			c >= GuideMarks.MIN_SKY_CONTRAST, "contrast=%.3f" % c)
 	# Planted fault: pale white strip over pale white cloud fails the greyscale contrast rule.
+	for w_id in [1, 2, 3]:
+		var longest := GuideMarks.debris_max_m(w_id)
+		t.check("world %d arc debris is no bigger than a leaf (<= %.2f m)" % [w_id, GuideMarks.MAX_DEBRIS_M],
+			longest <= GuideMarks.MAX_DEBRIS_M, "longest=%.3f m" % longest)
 	var bad_c := GuideMarks.color_contrast(Color("f5f7f9"), Color("eef2f6"))
 	t.check("planted: white debris on white cloud fails greyscale contrast check",
 		bad_c < GuideMarks.MIN_SKY_CONTRAST, "contrast=%.3f" % bad_c)

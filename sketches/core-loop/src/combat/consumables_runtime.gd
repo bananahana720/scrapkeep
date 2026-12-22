@@ -83,8 +83,10 @@ func drop(consumable_id: String, at: Vector3) -> Node3D:
 	if ctx == null or ctx.root == null or not Consumables.is_valid(consumable_id):
 		return null
 	var pos := at
+	if combat.ground != null and combat.ground.has_method("loot_point"):
+		pos = combat.ground.loot_point(at, ctx.player.ball_position())
 	if combat.ground != null and combat.ground.has_method("height"):
-		pos.y = maxf(pos.y, float(combat.ground.height(at.x, at.z)))
+		pos.y = maxf(pos.y, float(combat.ground.height(pos.x, pos.z)))
 	var cradle := Consumables.spawn_cradle(consumable_id, pos)
 	ctx.root.add_child(cradle)
 	_consumable_drops.append(cradle)

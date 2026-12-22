@@ -29,6 +29,14 @@ static var scarf_path := SCARF
 
 const BREAK_SECONDS := 2.0
 const RING_RADIUS := 4.0
+# A cage on a gallows.
+const GALLOWS_OVER_M := 7.5
+const GALLOWS_WIDE_M := 3.4
+const GALLOWS_COLOUR := Color("8a7a62")
+const ROPE_COLOUR := Color("4a3b2e")
+const DROP_G := 30.0
+const NET_GIVES_M := 4.0
+const LAND_FROM_M := 5.0
 
 var ctx
 var system
@@ -58,6 +66,11 @@ class Cage extends "res://src/world/device.gd":
 	var _freed_now := false
 	var _free_tween: Tween
 	var _scarf: Node3D
+	var _sling: Node3D
+	var _hang := Vector3.ZERO
+	var _drop := -1.0
+	var _swing := 0.0
+	var _rope: MeshInstance3D
 
 	func _init() -> void:
 		family = "ally"
@@ -85,6 +98,80 @@ class Cage extends "res://src/world/device.gd":
 		else:
 			_seal = SalvageSignal.mount(self, Vector3.UP * 4.55, Interactables.row(family).shape, 0.86)
 		_visual_state()
+		if spec.has("hang"):
+			_hang_out(ring_node)
+
+	# The cage hangs from a gallows, out over the edge its ring stands at. Freed or fallen, it ends up on the ring.
+	func _hang_out(ring_node: Node) -> void:
+		_hang = Vector3(float(spec["hang"][0]), float(spec["hang"][1]), float(spec["hang"][2]))
+		_sling = Node3D.new()
+		_sling.name = "Sling"
+		for child in get_children():
+			if child != ring_node and child != _prompt_anchor:
+				remove_child(child)
+				_sling.add_child(child)
+		add_child(_sling)
+		var wood := PropMeshes.weathered_material(GALLOWS_COLOUR, 0.86, 0.1, 0.0, "cage_gallows")
+		var out := Vector3(_hang.x, 0.0, _hang.z)
+		var top := _hang.y + GALLOWS_OVER_M
+		var yaw := atan2(out.x, out.z)
+		var side := Vector3.UP.cross(out.normalized()) * GALLOWS_WIDE_M
+		for s in [-1.0, 1.0]:
+			_add_part(self, PropMeshes.bevel_prop_box(Vector3(0.7, top + 1.0, 0.7)), out * 0.3 + side * s + Vector3.UP * (top - 1.0) * 0.5, wood)
+			var arm := _add_part(self, PropMeshes.bevel_prop_box(Vector3(0.55, 0.7, out.length() * 1.25)), out * 0.55 + side * s * 0.6 + Vector3.UP * top, wood)
+			arm.rotation.y = yaw + s * -0.12
+		var beam := _add_part(self, PropMeshes.bevel_prop_box(Vector3(GALLOWS_WIDE_M * 1.6, 0.6, 0.6)), out + Vector3.UP * (top + 0.4), wood)
+		beam.rotation.y = yaw
+		if not spent:
+			_rope = _add_part(self, PropMeshes.rescue_cage_bar(0.16, GALLOWS_OVER_M - 3.0), Vector3.ZERO, PropMeshes.weathered_material(ROPE_COLOUR, 0.95, 0.0, 0.0, "cage_rope"))
+		_place_sling()
+
+	func _place_sling() -> void:
+		if _sling == null:
+			return
+		if _rope != null:
+			_rope.visible = not spent and _drop < 0.0
+		if spent:
+			_sling.transform = Transform3D.IDENTITY
+			return
+		if _drop >= 0.0:
+			_sling.transform = Transform3D(Basis(Vector3.FORWARD, 0.35 * sin(_drop * 5.0) * (1.0 - _drop / _drop_seconds())), _drop_at(_drop))
+			return
+		var pulled := smoothstep(0.0, 1.0, progress / BREAK_SECONDS) if breaking else 0.0
+		var top := _hang + Vector3.UP * GALLOWS_OVER_M
+		var tilt := Basis(Vector3.RIGHT, 0.07 * sin(_swing * 1.1)) * Basis(Vector3.BACK, 0.10 * sin(_swing * 0.83))
+		_sling.transform = Transform3D(tilt, (top + tilt * Vector3.DOWN * GALLOWS_OVER_M).lerp(Vector3.ZERO, pulled))
+		if _rope != null:
+			var foot := _sling.transform * (Vector3.UP * 3.2)
+			_rope.position = (top + foot) * 0.5
+			_rope.basis = Basis(Quaternion(Vector3.UP, (top - foot).normalized())).scaled_local(Vector3(1.0, top.distance_to(foot) / (GALLOWS_OVER_M - 3.0), 1.0))
+
+	# Down to the net, up again higher than the deck, and down onto the ring.
+	func _low() -> float:
+		return minf(float(spec.get("net_y", global_position.y)) - NET_GIVES_M - global_position.y, 0.0)
+
+	func _drop_times() -> Vector3:
+		return Vector3(sqrt(2.0 * (_hang.y - _low()) / DROP_G), sqrt(2.0 * (LAND_FROM_M - _low()) / DROP_G), sqrt(2.0 * LAND_FROM_M / DROP_G))
+
+	func _drop_seconds() -> float:
+		var t := _drop_times()
+		return t.x + t.y + t.z
+
+	func _drop_at(t: float) -> Vector3:
+		var parts := _drop_times()
+		if t < parts.x:
+			return _hang + Vector3.DOWN * DROP_G * 0.5 * t * t
+		var up := t - parts.x
+		var y := _low() + DROP_G * parts.y * up - DROP_G * 0.5 * up * up
+		var share := clampf(up / (parts.y + parts.z), 0.0, 1.0)
+		return Vector3(_hang.x * (1.0 - share), y, _hang.z * (1.0 - share))
+
+	# Its ropes are cut.
+	func drop() -> void:
+		if spent or breaking or _drop >= 0.0 or _sling == null:
+			return
+		_drop = 0.0
+		_seal.available(false)
 
 	static func _add_part(parent: Node3D, mesh: Mesh, at: Vector3, mat: Material, yaw := 0.0) -> MeshInstance3D:
 		var view := MeshInstance3D.new()
@@ -251,7 +338,7 @@ class Cage extends "res://src/world/device.gd":
 		_free_tween.tween_property(_pilot, "rotation:y", PI, FREE_MOVE)
 
 	func ready_now() -> bool:
-		return not spent and not breaking
+		return not spent and not breaking and _drop < 0.0
 
 	func gauge() -> float:
 		return progress / BREAK_SECONDS if breaking else -1.0
@@ -260,7 +347,7 @@ class Cage extends "res://src/world/device.gd":
 		return String(spec.get("prompt", "free the pilot"))
 
 	func fire() -> bool:
-		if spent or breaking:
+		if spent or breaking or _drop >= 0.0:
 			return false
 		breaking = true
 		_seal.available(false)
@@ -269,16 +356,28 @@ class Cage extends "res://src/world/device.gd":
 		return false
 
 	func tick(delta: float) -> void:
+		if _sling != null and not spent:
+			_swing += delta
+			if _drop >= 0.0:
+				_drop += delta
+				if _drop >= _drop_seconds():
+					_freed_now = true
+					_free()
+			_place_sling()
 		if not breaking:
 			return
 		progress += delta
 		_visual_state()
 		if progress < BREAK_SECONDS:
 			return
+		_free()
+
+	func _free() -> void:
 		breaking = false
 		spent = true
 		_seal.finish(true)
 		_visual_state()
+		_place_sling()
 		system.fired(self)
 		owner_site.complete(quest)
 
@@ -440,6 +539,13 @@ func cage(quest: String):
 		if c.quest == quest:
 			return c
 	return null
+
+
+# The ropes a cage hangs on are cut.
+func drop(quest: String) -> void:
+	var found = cage(quest)
+	if found != null:
+		found.drop()
 
 
 func complete(quest: String) -> void:

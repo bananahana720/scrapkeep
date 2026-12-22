@@ -254,6 +254,8 @@ func _queue_extras(stage: int, map_id: String, m) -> void:
 			queued.append({"d2": wat.distance_squared_to(spawn_at), "spec": {"id": wid, "device": "healing_ward", "tier": 1, "pay": "cores", "at": wat, "face": Vector2(0.0, -1.0)}, "relic_only": false})
 		var seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
 		for fspec in Secrets.find_sites(map_id, seed, Secrets.WORLD_FINDS):
+			if fspec.has("front"):
+				continue  # Activities builds the breakable front and its log.
 			var fid := "find_" + String(fspec["find"])
 			var fat: Vector2 = fspec["at"]
 			var fdata := Secrets.find_entry(String(fspec["find"]))
@@ -431,6 +433,8 @@ func _place_park_extras(stage: int) -> void:
 			_spawn_device_on_ground(stage, {"id": wid, "device": "healing_ward", "tier": 1, "pay": "cores", "at": wat, "face": Vector2(0.0, -1.0)})
 		var seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
 		for fspec in Secrets.find_sites(map_id, seed, Secrets.WORLD_FINDS):
+			if fspec.has("front"):
+				continue  # Activities builds the breakable front and its log.
 			var fid := "find_" + String(fspec["find"])
 			if _owned.any(func(d): return is_instance_valid(d) and d.id == fid):
 				continue

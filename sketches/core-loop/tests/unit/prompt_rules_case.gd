@@ -30,11 +30,18 @@ class StubFlow:
 		return playing
 
 
+class StubHud:
+	extends RefCounted
+
+	var stop_warning = null
+
+
 class StubGame:
 	extends RefCounted
 
 	var events
 	var flow := StubFlow.new()
+	var hud := StubHud.new()
 
 
 func run(t) -> void:

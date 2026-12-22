@@ -37,6 +37,7 @@ const FieldTools := preload("res://src/core/field_tools.gd")
 const PartName := preload("res://src/ui/part_name.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
 const Radio := preload("res://src/core/radio.gd")
+const StrikeRing := preload("res://src/ui/strike_ring.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
@@ -177,6 +178,7 @@ var field_tips
 var edge_markers
 var part_name
 var danger_mark
+var _strike_ring := StrikeRing.new()
 var launch_card
 var _title_stage := 0
 var _cursed := false
@@ -592,6 +594,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(part_name)
 	danger_mark = DangerMark.new()
 	add_child(danger_mark)
+	add_child(_strike_ring)
 	_play_pieces.assign([_heading, _status, _toasts, ability_bar, _health, _speed, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
 	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
 
@@ -1758,6 +1761,8 @@ func objective_reading() -> Dictionary:
 	if id == "":
 		return {"id": "", "icon": "", "words": "", "color": Palette.SAND, "progress": -1.0, "distance": -1, "step": 0}
 	var words := Objectives.words(id)
+	if id == "break_guard" and warden != null and warden.get("spec") is Dictionary:
+		words = warden.spec.get("guard_line", words)
 	if id == "hold_line" and flow.riding_exit():
 		words = flow.objective_text()
 	var icon := Objectives.glyph(id)
@@ -2029,6 +2034,11 @@ func _process(delta: float) -> void:
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
 	var flow = game.flow
 	var playing: bool = flow != null and flow.in_play()
+	var field = game.world.strike_field() if playing else null
+	if field != null:
+		_strike_ring.track(game.camera.cam, game.player.shown_position(), field)
+	else:
+		_strike_ring.visible = false
 	_hud_mid_accum += delta
 	_hud_slow_accum += delta
 	var step_dt := delta

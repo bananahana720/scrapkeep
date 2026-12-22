@@ -40,7 +40,7 @@ const ROWS := {
 		"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Live net crackling across the gap between two posts",
 		"secondary": "shock_net", "secondary_counter": "blazing_rip_3s_electric_aura",
 		"grown": "Strings a second net behind the first on a long gap.",
-		"line": "Strings a live net across a gap that slings a slow crossing back the way it came; cross faster than it can hold and you rip it."},
+		"line": "A slow crossing catches the net and lifts you. Cross fast enough and you tear straight through."},
 }
 
 

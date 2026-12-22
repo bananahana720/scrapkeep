@@ -1,0 +1,327 @@
+extends SceneTree
+
+# The groups of things to smash on the Islands. On the middle deck eight warp frames take nothing off a fast ball, and
+# once they are gone the net loom stands still and the floor in front of it opens for good. The net throws you back out
+# of the hole, spilt dye is slick, and a retry finds everything whole. On the other decks the wind takes the screens,
+# spools roll ahead of the ball, a veil falls after three cloths, and a deck without its weights rises into a ramp.
+# At 60, 90 and 120 Hz.
+
+const ChildRuns := preload("res://tests/trees/child_runs.gd")
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const ParkSchema := preload("res://src/world/park/park_schema.gd")
+const ParkStamps := preload("res://src/world/park/park_stamps.gd")
+const SmashGroups := preload("res://src/world/smash_groups.gd")
+const StageLocks := preload("res://src/world/stage_locks.gd")
+const T := preload("res://tests/support/t.gd")
+
+const STAGE := 5
+const RATES := [60, 90, 120]
+const FRAMES := "loom_frames"
+const DYE := "loom_dye"
+const SLOT := "loom_slot"
+const NEST := "loom_nets"
+const SCREENS := "lookout_screens"
+const SPOOLS := "halt_spools"
+const CLOTHS := "fin_cloths"
+const BASKETS := "quay_baskets"
+const KITES := "roost_deck_kites"
+const PARTS := ["loom", "decks"]
+
+var _t := T.new("smash_groups_test")
+var _g
+var _hz := 0
+var _part := ""
+
+
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--hz="):
+			_hz = int(arg.trim_prefix("--hz="))
+		if arg.begins_with("--part="):
+			_part = arg.trim_prefix("--part=")
+	if _hz == 0:
+		_compare.call_deferred()
+	else:
+		_play.call_deferred()
+
+
+func _compare() -> void:
+	var known := SmashGroups.PIECES.keys()
+	_t.check("the row rules and the groups know the same pieces", known == ParkSchema.SMASH_PIECES, str(known))
+	var base := OS.get_user_data_dir().path_join("smash-groups-%d" % OS.get_process_id())
+	var jobs := []
+	for hz: int in RATES:
+		for part: String in PARTS:
+			jobs.append({"script": "res://tests/smash_groups_test.gd", "home": base.path_join("%s-%d" % [part, hz]), "args": ["--hz=%d" % hz, "--part=" + part]})
+	var i := 0
+	for result: Dictionary in ChildRuns.run(jobs, 240.0):
+		var label: String = " ".join(jobs[i]["args"])
+		for line in String(result["log"]).split("\n"):
+			if "-> FAIL" in line or "SCRIPT ERROR" in line or line.begins_with("SMASH "):
+				print(label, " ", line)
+		_t.check(label, result["code"] == 0 and not result["timed_out"])
+		i += 1
+	ChildRuns.remove_tree(base)
+	quit(_t.verdict())
+
+
+func _play() -> void:
+	seed(1)
+	Engine.physics_ticks_per_second = _hz
+	StageLocks.active = false
+	_g = Game.new()
+	_g.test_mode = true
+	_g.table = "park"
+	root.add_child(_g)
+	while _g.flow == null:
+		await physics_frame
+	_g.player.source = Intent.Scripted.new()
+	_g.flow.press_start()
+	_g.flow.choose_class(0)
+	_g.ctx.calm = true
+	await _enter(false)
+	if _part == "decks":
+		await _decks()
+	else:
+		await _loom()
+	quit(_t.verdict())
+
+
+func _loom() -> void:
+	var groups = _g.world.smash_groups
+	_t.check("all eight frames stand", groups.left_in(FRAMES) == 8)
+	_t.check("nothing was refused its place", _g.ctx.destructibles.refusals().is_empty(), str(_g.ctx.destructibles.refusals()))
+	_lies_flush()
+
+	var over := await _roll(Vector2(6, 52), Vector2(1, 0), 40.0, 64.0)
+	var solid := await _roll(Vector2(9, 24), Vector2(1, 0), 40.0, 64.0)
+	_t.check("the lid carries a ball across without a step", over["reached"] and over["kept"] > solid["kept"] - 0.01 and over["high"] < 0.12, "%s against %s" % [over, solid])
+
+	var beside := await _roll(Vector2(66, -74), Vector2(0, 1), 50.0, 110.0)
+	var through := await _roll(Vector2(0, -74), Vector2(0, 1), 50.0, 110.0)
+	print("SMASH beside the frames ", beside, " through them ", through)
+	_t.check("a fast ball goes through all eight", groups.left_in(FRAMES) == 0, "%d left" % groups.left_in(FRAMES))
+	_t.check("and keeps its speed", through["reached"] and through["kept"] > beside["kept"] - 0.03, "%s against %s" % [through, beside])
+	_t.check("the net loom stands still", not _g.world.director.home_live(NEST))
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+	_t.check("the floor in front of it is open", groups.is_open(SLOT))
+
+	var back := await _drop(Vector2(38, 52))
+	print("SMASH out of the hole ", back)
+	_t.check("the net throws a ball back out of the hole onto the deck", back["out"] and back["seconds"] < 12.0, str(back))
+
+	var dry := await _roll(Vector2(-40, 36), Vector2(0, 1), 18.0, 36.0)
+	var wet := await _roll(Vector2(-7, 35), Vector2(0, 1), 18.0, 45.0)
+	print("SMASH dry ", dry, " wet ", wet)
+	_t.check("a vat gives way", groups.left_in(DYE) < 5)
+	_t.check("the dye is slick", wet["speed"] > dry["speed"] + 3.0, "%.1f against %.1f m/s" % [wet["speed"], dry["speed"]])
+
+	await _enter(true)
+	groups = _g.world.smash_groups
+	_t.check("a retry finds everything whole", groups.left_in(FRAMES) == 8 and groups.left_in(DYE) == 5 and not groups.is_open(SLOT))
+	_t.check("and dry", _g.world.contraptions[STAGE].glazes.all(func(g: Dictionary) -> bool: return not g.has("spilt")))
+	for i in 3:
+		await _roll(Vector2(38, 30), Vector2(0, 1), 36.0, 44.0)
+	_t.check("ramming the loom itself breaks it", _g.ctx.destructibles.state_of("camp_" + NEST) == "shattered")
+	_t.check("and opens the floor too", groups.is_open(SLOT))
+
+	await _enter(true)
+	await _rides_the_lid()
+
+
+# A ball that lies on the floor as it opens is still carried while the floor tips, and rolls off with it.
+func _rides_the_lid() -> void:
+	var groups = _g.world.smash_groups
+	_g.player.source.hold = {}
+	_g.player.reset_to(Vector3(38.0, _g.ctx.terrain.height(18.0, 52.0) + 1.5, 52.0), Vector3.ZERO)
+	for i in 2 * Engine.physics_ticks_per_second:
+		await physics_frame
+	var deck: float = _g.player.ball_position().y
+	groups.nest_broken(NEST)
+	var carried := 0.0
+	var rolled := 0.0
+	while not groups.is_open(SLOT) and carried < 3.0:
+		await physics_frame
+		carried += 1.0 / Engine.physics_ticks_per_second
+		rolled = Vector2(_g.player.state.velocity.x, _g.player.state.velocity.z).length()
+	_t.check("the floor carries for about 0.6 s as it opens", carried > 0.5 and carried < 0.8, "%.2f s" % carried)
+	_t.check("the ball rolls off with it", rolled > 1.0 and _g.player.ball_position().y > deck - 5.0, "%.1f m/s, %.1f m down" % [rolled, deck - _g.player.ball_position().y])
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+	_t.check("and then it falls", _g.player.ball_position().y < deck - 10.0, "%.1f m down" % (deck - _g.player.ball_position().y))
+
+
+func _decks() -> void:
+	var groups = _g.world.smash_groups
+	_t.check("nothing was refused its place", _g.ctx.destructibles.refusals().is_empty(), str(_g.ctx.destructibles.refusals()))
+	var screens := await _roll(Vector2(0, -694), Vector2(0, 1), 30.0, 44.0)
+	_t.check("the wind takes all the screens once two are gone", groups.left_in(SCREENS) == 0, "%d left" % groups.left_in(SCREENS))
+	_t.check("and the ball goes on", screens["reached"] and screens["kept"] > 0.8, str(screens))
+
+	var spools := await _roll(Vector2(0, -478), Vector2(0, 1), 40.0, 60.0)
+	var ball: Vector3 = _g.player.ball_position()
+	var ahead := 0
+	for at: Vector3 in groups.loads().places():
+		ahead += int(at.z > ball.z)
+	print("SMASH spools ", spools, " %d of %d ahead of the ball" % [ahead, groups.loads().rolling()])
+	_t.check("the spools are knocked loose", groups.left_in(SPOOLS) <= 2, "%d left" % groups.left_in(SPOOLS))
+	_t.check("and roll ahead of the ball", spools["reached"] and ahead >= 4 and ahead == groups.loads().rolling())
+	await _fly(Vector3(0, _g.ctx.terrain.height(0, -730) + 1.1, -730), Vector3.ZERO, 0.1)
+	var low := INF
+	var back := -INF
+	for i in 7 * _hz:
+		await physics_frame
+		for at: Vector3 in groups.loads().places():
+			low = minf(low, at.y)
+			if low < 40.0:
+				back = maxf(back, at.y)
+	_t.check("the net throws them back up", low < 40.0 and back > low + 25.0, "%.0f then %.0f" % [low, back])
+
+	for row: Dictionary in _g.ctx.terrain.map().park["smash_rows"]:
+		if row["id"] == CLOTHS:
+			for i in 3:
+				_t.check("the veil hangs while %d cloths are gone" % i, groups.veil_up(CLOTHS))
+				var spot: Array = row["at"][i]
+				await _fly(Vector3(3.0, float(spot[3]) + 6.0, float(spot[1]) - 12.0), Vector3(0, 0, 34), 0.6)
+			_t.check("three cloths are gone", groups.left_in(CLOTHS) == 2, "%d left" % groups.left_in(CLOTHS))
+			_t.check("and the veil fell", not groups.veil_up(CLOTHS))
+
+	await _ramp(groups)
+
+	for wheel: Array in [["east_wheel", Vector2(80, 650), Vector2(0.57, 0.82)], ["west_wheel", Vector2(-140, 492), Vector2(-0.98, -0.19)]]:
+		var hook: Vector2 = wheel[1]
+		var way: Vector2 = (wheel[2] as Vector2).normalized()
+		await _roll(hook - way * 30.0, way, 28.0, 12.0)
+		for i in int(3.0 * _hz):
+			await physics_frame
+		_t.check("the cable carries a ball through the covers of the " + wheel[0], groups.left_in(wheel[0]) <= 2, "%d left" % groups.left_in(wheel[0]))
+		_t.check("and past its posts", _g.world.ride != null and _g.player.ball_position().y > 54.0, str(_g.player.ball_position()))
+
+	await _cage()
+
+	for piece: String in _g.ctx.destructibles.ids():
+		if piece.begins_with(KITES):
+			_g.ctx.destructibles.hit_piece(piece, "ram", 0.0, Vector3.ZERO, Vector3.FORWARD, 30.0)
+	_t.check("without its kites the winch stands still", not _g.world.director.home_live("roost_kites"))
+	await _enter(true)
+	groups = _g.world.smash_groups
+	_t.check("a retry finds everything whole", [SCREENS, SPOOLS, CLOTHS, BASKETS, KITES].map(func(id: String) -> int: return groups.left_in(id)) == [6, 6, 5, 6, 5])
+	_t.check("with the veil up and the deck down", groups.veil_up(CLOTHS) and not groups.tipped(BASKETS))
+
+
+# One roll along the edge cuts both ropes. The cage falls to the net and lands open on the deck.
+func _cage() -> void:
+	var freed := []
+	_g.events.rescue_completed.connect(func(quest: String) -> void: freed.append(quest))
+	var cage = _g.world.rescue.cage("isles")
+	var home: Vector3 = cage.global_position
+	_t.check("the cage hangs out over the edge", cage.get_node("Sling").global_position.z < home.z - 10.0)
+	await _roll(Vector2(home.x - 24.0, home.z + 1.5), Vector2(1, 0), 26.0, 40.0)
+	_t.check("both ropes are cut", _g.world.smash_groups.left_in("cage_ropes") == 0)
+	await _fly(home + Vector3(30.0, 1.0, 30.0), Vector3.ZERO, 0.1)
+	var low := INF
+	for i in 8 * _hz:
+		await physics_frame
+		low = minf(low, cage.get_node("Sling").global_position.y)
+	_t.check("the cage falls into the net", low < 32.0 and low > 20.0, "%.1f" % low)
+	_t.check("and comes back up open", freed == ["isles"] and cage.spent and cage.get_node("Sling").global_position.distance_to(home) < 0.1, "%s %s" % [freed, cage.get_node("Sling").global_position])
+
+
+func _ramp(groups) -> void:
+	var tip: Dictionary = {}
+	for row: Dictionary in _g.ctx.terrain.map().park["smash_rows"]:
+		if row["id"] == BASKETS:
+			tip = row["tips"]
+	var way := Vector2.from_angle(PI * 0.5 - deg_to_rad(float(tip["yaw_deg"])))
+	var hinge := Vector2(float(tip["at"][0]), float(tip["at"][1]))
+	var flat := await _roll(hinge - way * 16.0, way, 36.0, 44.0)
+	_t.check("one line through the middle knocks all the baskets off", groups.left_in(BASKETS) == 0, "%d left" % groups.left_in(BASKETS))
+	await _fly(Vector3(hinge.x - way.x * 40.0, 90.0, hinge.y - way.y * 40.0), Vector3.ZERO, 1.2)
+	_t.check("the deck is up", groups.tipped(BASKETS))
+	var up := await _roll(hinge - way * 16.0, way, 36.0, 44.0)
+	# As high as the end of the ramp is, with the ball on top of it.
+	var high := float(tip["size"][1]) * sin(deg_to_rad(float(tip["rise_deg"]))) + 0.8
+	print("SMASH flat ", flat, " up the ramp ", up)
+	_t.check("the ramp lifts a ball off the deck", up["reached"] and up["over_ground"] > high, "%.1f m over the ground" % up["over_ground"])
+	_t.check("and keeps its speed", up["kept"] > flat["kept"] - 0.08)
+	var side := Vector2(way.y, -way.x)
+	var across := await _roll(hinge + way * 16.0 - side * 26.0, side, 24.0, 50.0)
+	print("SMASH across the ramp ", across)
+	_t.check("a ball from the side rolls over it", across["reached"] and across["kept"] > 0.5, str(across))
+
+
+func _fly(from: Vector3, velocity: Vector3, seconds: float) -> void:
+	_g.world.ride = null
+	_g.player.reset_to(from, velocity)
+	if velocity.length() > 1.0:
+		_g.camera.snap(velocity.normalized())
+	for i in int(seconds * _hz):
+		await physics_frame
+
+
+func _enter(retry: bool) -> void:
+	_g.flow.enter_stage(STAGE, Vector3.ZERO, retry)
+	for i in 240:
+		await physics_frame
+	_g.run.set_max_hp(99999.0)
+
+
+# Out where the lid ends it lies under the deck, and two metres out from the hole it is level with it.
+func _lies_flush() -> void:
+	for row: Dictionary in _g.ctx.terrain.map().park["park_rows"]:
+		if row["id"] != SLOT:
+			continue
+		var f := ParkStamps.frame(row)
+		var faces := SmashGroups.lid_faces(f, Callable(_g.ctx.terrain, "height"))
+		var under := -INF
+		var level := 0.0
+		for p in faces:
+			var out: float = maxf(absf(p.x - f["at"].x) - f["width"] * 0.5, absf(p.z - f["at"].y) - f["length"] * 0.5)
+			var gap: float = p.y - _g.ctx.terrain.height(p.x, p.z)
+			if out > 6.0:
+				under = maxf(under, gap)
+			elif out > 1.99:
+				level = maxf(level, absf(gap))
+		_t.check("the lid ends under the deck", under < -0.03, "%.2f m" % under)
+		_t.check("and is level with it at the edge", level < 0.1, "%.2f m" % level)
+
+
+func _roll(from: Vector2, way2: Vector2, v: float, metres: float) -> Dictionary:
+	var way := Vector3(way2.x, 0.0, way2.y)
+	_g.world.ride = null
+	_g.player.source.hold = {}
+	_g.player.reset_to(Vector3(from.x, _g.ctx.terrain.height(from.x, from.y) + 1.05, from.y), way * v)
+	_g.camera.snap(way)
+	var clock := 0.0
+	var high := 0.0
+	var start: float = _g.player.ball_position().y
+	var over := 0.0
+	while clock < metres / v * 1.8:
+		await physics_frame
+		clock += 1.0 / _hz
+		var ball: Vector3 = _g.player.ball_position()
+		var velocity: Vector3 = _g.player.state.velocity
+		high = maxf(high, ball.y - start)
+		over = maxf(over, ball.y - _g.ctx.terrain.height(ball.x, ball.z))
+		if (Vector2(ball.x, ball.z) - from).dot(way2) >= metres:
+			var speed := Vector2(velocity.x, velocity.z).dot(way2)
+			return {"reached": true, "kept": speed / v, "speed": speed, "high": high, "over_ground": over}
+	return {"reached": false, "kept": 0.0, "speed": 0.0, "high": high, "over_ground": over}
+
+
+func _drop(at: Vector2) -> Dictionary:
+	var deck: float = _g.ctx.terrain.height(at.x - 20.0, at.y)
+	_g.player.reset_to(Vector3(at.x, deck + 1.0, at.y), Vector3.ZERO)
+	_g.camera.snap(Vector3(-1, 0, 0))
+	var clock := 0.0
+	var low := deck
+	while clock < 14.0:
+		await physics_frame
+		clock += 1.0 / _hz
+		var ball: Vector3 = _g.player.ball_position()
+		low = minf(low, ball.y)
+		if low < deck - 30.0 and _g.player.state.grounded and ball.y > deck - 4.0:
+			return {"out": true, "seconds": clock, "low": low}
+	return {"out": false, "seconds": clock, "low": low, "at": _g.player.ball_position()}

@@ -3,7 +3,8 @@ extends SceneTree
 # The park bake (design-v3/PARK.md section 3, K-UNITS KB3): reads a park file, applies each
 # row's stamp in order (src/world/park/park_stamps.gd), and writes assets/park/<map_id>/:
 #
-#   ground.bin   801 by 801 heights at 2 m over -800..800, float32, row-major (z, then x), zstd
+#   ground.bin   801 by 801 heights at 2 m over -800..800, float32, row-major (z, then x), zstd;
+#                slits the stamps leave between them are filled (close_slits)
 #   apron.bin    the 1 m heights of the four 1024 m regions (-1024..1023) outside the play square,
 #                row-major, skipping every point with |x| and |z| both at most 800, float32, zstd
 #   holes.bin    800 by 800 bytes, one per 2 m cell, 1 under a `hole` row's footprint
@@ -21,9 +22,10 @@ extends SceneTree
 
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
+const ParkSpill := preload("res://src/world/park/park_spill.gd")
 
 const BAKE_SCHEMA := "scrapkeep-park-bake/1"
-const TOOL_FILES := ["res://tools/park_bake.gd", "res://src/world/park/park_stamps.gd"]
+const TOOL_FILES := ["res://tools/park_bake.gd", "res://src/world/park/park_stamps.gd", "res://src/world/park/park_spill.gd"]
 const PARK_DIR := "res://src/world/park"
 const OUT_DIR := "res://assets/park"
 
@@ -34,6 +36,11 @@ const SIDE := 801
 const APRON_HALF := 1024
 const APRON_SIDE := 2048
 const OUTPUTS := ["ground.bin", "apron.bin", "holes.bin", "under.bin", "surface.bin"]
+# Two stamps that meet edge to edge both fall away at the seam and leave a slit one or two points wide: a black line
+# in the ground that swallows a ball of 1 m radius. A slit deeper than SLIT_M is a seam, never a design, so it is
+# filled level with its lower rim, out to where it is only SLIT_EDGE_M deep.
+const SLIT_M := 2.5
+const SLIT_EDGE_M := 0.4
 # A park whose square stands high on a mesa (park_dam's floor is 100 to 150 m at the square's edge, over a 0 m apron)
 # gets a rim in its apron instead of a straight 150 m wall: the square's edge height carries out level to a lip whose
 # distance (lip_m) wanders along the edge and across it (warp_m), then falls over fall_m as a cliff and talus to the
@@ -42,6 +49,7 @@ const OUTPUTS := ["ground.bin", "apron.bin", "holes.bin", "under.bin", "surface.
 # Seeded, so a rebake is byte-identical.
 # lip_m and fall_m together stay inside the 224 m between the square and the region's edge, so the floor meets the
 # Terrain3D flat background at 0 m.
+# The Crown has no rim: its square ends under the net at 0 m, and buttes would grow up through the net.
 const APRON_RIMS := {
 	"park_dam": {"seed": 1871, "lip_m": [6.0, 100.0], "fall_m": [55.0, 95.0], "warp_m": 34.0, "dune_m": 2.5,
 		"buttes": 11, "butte_r_m": [24.0, 48.0], "butte_h_m": [22.0, 70.0]},
@@ -51,8 +59,6 @@ const APRON_RIMS := {
 		"buttes": 10, "butte_r_m": [22.0, 46.0], "butte_h_m": [18.0, 58.0]},
 	"park_islands": {"seed": 4127, "lip_m": [14.0, 58.0], "fall_m": [150.0, 230.0], "warp_m": 48.0, "dune_m": 3.0,
 		"buttes": 9, "butte_r_m": [28.0, 56.0], "butte_h_m": [40.0, 140.0]},
-	"park_crown": {"seed": 5003, "lip_m": [0.0, 18.0], "fall_m": [130.0, 210.0], "warp_m": 48.0, "dune_m": 2.8,
-		"buttes": 10, "butte_r_m": [28.0, 54.0], "butte_h_m": [40.0, 120.0]},
 }
 
 
@@ -95,6 +101,8 @@ static func bake(park_path: String, out_dir: String) -> Dictionary:
 		var box := Stamps.bounds(f)
 		_stamp_ground(ground, f, box)
 		_stamp_apron(apron, f, box)
+	ParkSpill.lay(ground, ParkSpill.rows_of(park))
+	close_slits(ground)
 	if APRON_RIMS.has(String(park["map"])):
 		_rim_apron(apron, ground, APRON_RIMS[String(park["map"])])
 
@@ -225,6 +233,54 @@ static func _stamp_ground(ground: PackedFloat32Array, f: Dictionary, box: Array)
 		var z := -HALF + STEP * j
 		for i in range(i0, i1 + 1):
 			ground[j * SIDE + i] += Stamps.offset(f, -HALF + STEP * i, z)
+
+
+# How far each point lies below the level a cross of five points (4 m both ways) comes to rest at when it is lowered
+# onto the ground from above: 0 wherever the cross reaches the ground, the depth of the slit where it cannot.
+static func slit_depths(ground: PackedFloat32Array) -> PackedFloat32Array:
+	var rest := _cross(ground, 1.0)
+	var depths := _cross(rest, -1.0)
+	for k in depths.size():
+		depths[k] -= ground[k]
+	return depths
+
+
+static func close_slits(ground: PackedFloat32Array) -> void:
+	var depths := slit_depths(ground)
+	var open := PackedInt32Array()
+	for k in depths.size():
+		if depths[k] > SLIT_M:
+			open.append(k)
+	while not open.is_empty():
+		var k := open[open.size() - 1]
+		open.resize(open.size() - 1)
+		if depths[k] <= SLIT_EDGE_M:
+			continue
+		ground[k] += depths[k]
+		depths[k] = 0.0
+		for j in range(maxi(0, k / SIDE - 1), mini(CELLS, k / SIDE + 1) + 1):
+			for i in range(maxi(0, k % SIDE - 1), mini(CELLS, k % SIDE + 1) + 1):
+				open.append(j * SIDE + i)
+
+
+# The highest (side 1) or lowest (side -1) of each point and its four neighbours.
+static func _cross(from: PackedFloat32Array, side: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(from.size())
+	for j in SIDE:
+		for i in SIDE:
+			var k := j * SIDE + i
+			var best := from[k] * side
+			if i > 0:
+				best = maxf(best, from[k - 1] * side)
+			if i < CELLS:
+				best = maxf(best, from[k + 1] * side)
+			if j > 0:
+				best = maxf(best, from[k - SIDE] * side)
+			if j < CELLS:
+				best = maxf(best, from[k + SIDE] * side)
+			out[k] = best * side
+	return out
 
 
 # The apron ring only: points inside the play square come from the 2 m grid at load.
