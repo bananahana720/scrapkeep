@@ -1097,6 +1097,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var push: Vector3 = t["tube"].push(ball, velocity) + t["tube"].steer(ball, velocity, held)
 		if push != Vector3.ZERO:
 			facts.append({"kind": "water", "accel": push})
+		if t["tube"].steers(ball):
+			facts.append({"kind": "steered"})
 		if t["tube"].has_lens(ball):
 			lens = t["tube"]
 			break

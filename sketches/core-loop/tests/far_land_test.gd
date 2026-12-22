@@ -120,6 +120,7 @@ func _park(park: String) -> void:
 		_looking_round(park, land, views)
 	t.eq(park + " far land throws no shadow into the park", shadows, 0)
 	t.check(park + " far land has nothing to bump into", land.find_children("*", "CollisionObject3D", true, false).is_empty())
+	_taken_apart(park, land, views)
 	stage.free()
 
 
@@ -191,6 +192,32 @@ func _pillars(park: String, land: Node3D, views: Array) -> void:
 			worst = maxi(worst, drawn)
 	camera.free()
 	t.check(park + " keeps its distance in budget whichever way one looks", worst > 0 and worst <= MOST_HIGH_TRIANGLES, "%d triangles" % worst)
+
+
+# A park the ball has left is freed piece by piece over many frames, and its land is still in the tree meanwhile.
+func _taken_apart(park: String, land: Node3D, views: Array) -> void:
+	var slices := views.filter(func(view: MeshInstance3D) -> bool:
+		return view.material_override is ShaderMaterial and view.material_override.get_shader_parameter("half_m") != null)
+	if slices.is_empty():
+		return
+	slices[0].free()
+	var left := slices.slice(1)
+	for view: MeshInstance3D in left:
+		view.visible = false
+	land.show_slices([])
+	t.check(park + " far land still draws while a park is taken apart", left.all(func(view): return view.visible))
+	# Stone and trees by turns.
+	var pillars := land.get_children().filter(func(view: Node) -> bool:
+		return view is MeshInstance3D and view.material_override is ShaderMaterial and view.material_override.get_shader_parameter("solid") != null)
+	if pillars.is_empty():
+		return
+	var last: MeshInstance3D = pillars[-2]
+	pillars[0].free()
+	pillars[3].free()
+	land.show_levels(last.position + Vector3(9000.0, 0.0, 0.0))
+	var far := last.mesh
+	land.show_levels(last.position)
+	t.check(park + " pillars still change with distance while a park is taken apart", last.mesh != far)
 
 
 # Only slices in view are drawn, and a slice in view is never dropped: every corner of its ground is tried.

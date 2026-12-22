@@ -48485,6 +48485,156 @@
    "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
+   "id": "bridge_lean_left",
+   "path": "res://assets/models/world_one/bridge_lean_left.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (World 1 Flume leaning torn timber bridge, left 8 m section)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "solid_box": [
+     8.0,
+     23.0,
+     4.9
+    ],
+    "note": "Left 8 m section of the 24 m leaning timber bridge frame (8 x 23 x 2.4 m core plus overhanging torn deck +1.3/-1.2 m). Torn on -X and bottom post splinters with pale fresh wood; flush at +X."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical posts), timber_beam (horizontal rails/deck), and sluice_iron (gussets/bolts) draws so wood grain follows beam length."
+  },
+  {
+   "id": "bridge_lean_left_lod1",
+   "path": "res://assets/models/world_one/bridge_lean_left_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD1 of bridge_lean_left)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "note": "LOD1 of bridge_lean_left (1,248 tris)."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber, timber_beam, and sluice_iron slots match LOD0."
+  },
+  {
+   "id": "bridge_lean_left_lod2",
+   "path": "res://assets/models/world_one/bridge_lean_left_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD2 of bridge_lean_left)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "note": "LOD2 of bridge_lean_left (528 tris)."
+   }
+  },
+  {
+   "id": "bridge_lean_middle",
+   "path": "res://assets/models/world_one/bridge_lean_middle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (World 1 Flume leaning torn timber bridge, middle 8 m section)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "solid_box": [
+     8.0,
+     23.0,
+     4.9
+    ],
+    "note": "Middle 8 m section of the 24 m leaning timber bridge frame. Flush on both -X and +X seams; bottom post splinters with pale fresh wood."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical posts), timber_beam (horizontal rails/deck), and sluice_iron (gussets/bolts) draws so wood grain follows beam length."
+  },
+  {
+   "id": "bridge_lean_middle_lod1",
+   "path": "res://assets/models/world_one/bridge_lean_middle_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD1 of bridge_lean_middle)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "note": "LOD1 of bridge_lean_middle (912 tris)."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber, timber_beam, and sluice_iron slots match LOD0."
+  },
+  {
+   "id": "bridge_lean_middle_lod2",
+   "path": "res://assets/models/world_one/bridge_lean_middle_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD2 of bridge_lean_middle)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "note": "LOD2 of bridge_lean_middle (516 tris)."
+   }
+  },
+  {
+   "id": "bridge_lean_right",
+   "path": "res://assets/models/world_one/bridge_lean_right.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (World 1 Flume leaning torn timber bridge, right 8 m section)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "solid_box": [
+     8.0,
+     23.0,
+     4.9
+    ],
+    "note": "Right 8 m section of the 24 m leaning timber bridge frame. Flush at -X seam; torn on +X and bottom post splinters with pale fresh wood."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical posts), timber_beam (horizontal rails/deck), and sluice_iron (gussets/bolts) draws so wood grain follows beam length."
+  },
+  {
+   "id": "bridge_lean_right_lod1",
+   "path": "res://assets/models/world_one/bridge_lean_right_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD1 of bridge_lean_right)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "note": "LOD1 of bridge_lean_right (1,248 tris)."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber, timber_beam, and sluice_iron slots match LOD0."
+  },
+  {
+   "id": "bridge_lean_right_lod2",
+   "path": "res://assets/models/world_one/bridge_lean_right_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD2 of bridge_lean_right)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "note": "LOD2 of bridge_lean_right (528 tris)."
+   }
+  },
+  {
    "id": "camp_chaser",
    "path": "res://assets/models/world_one/camp_chaser.glb",
    "class": "park_large",
@@ -51632,6 +51782,28 @@
     ],
     "note": "Buckled lattice crane boom with jagged torn near end (z=0) running -Z to bent tip and round scrap electromagnet hanging by slack chain. Pivot at near end."
    }
+  },
+  {
+   "id": "fd_ledger_open",
+   "path": "res://assets/models/world_one/fd_ledger_open.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/brindle_works.gd (Brindle fight ending prop: 3 m open ledger book)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_ledger_open.py",
+    "solid_box": [
+     3.08,
+     0.34,
+     2.08
+    ],
+    "note": "Massive worn oxblood leather ledger lying open (~3 m wide), raised spine cords, riveted aged brass corner guards and clasps, arched rag pages with ruled sepia/crimson lines (no text), ribbon bookmark, and a real through-cut 0.48 m punched hole in the right page and cover."
+   },
+   "exception": {
+    "tris": 5000,
+    "verts": 10000,
+    "draws": 2
+   },
+   "exception_why": "Separate flat_paint (matte rag paper, ruled ink, worn leather) and sluice_iron (aged brass corner protectors and hole grommet) draws."
   },
   {
    "id": "fd_rail_bay",
@@ -60133,6 +60305,15 @@
   "breach_wedge_c",
   "breach_wedge_c_12x12",
   "breach_wedge_c_14x10",
+  "bridge_lean_left",
+  "bridge_lean_left_lod1",
+  "bridge_lean_left_lod2",
+  "bridge_lean_middle",
+  "bridge_lean_middle_lod1",
+  "bridge_lean_middle_lod2",
+  "bridge_lean_right",
+  "bridge_lean_right_lod1",
+  "bridge_lean_right_lod2",
   "bridge_skin",
   "bridge_skin_rusted-salvaged-plate.webp",
   "burrower_clips",
@@ -61727,6 +61908,7 @@
   "fd_chair",
   "fd_furnace_mouth",
   "fd_jib_fallen",
+  "fd_ledger_open",
   "fd_rail_bay",
   "fd_scooter",
   "fd_trolley",
