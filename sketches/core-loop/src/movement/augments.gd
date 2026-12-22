@@ -44,6 +44,8 @@ const WORLD_MASK := 1
 # Aim volumes for contraptions must never turn into solid terrain under the ball.
 const GRAPPLE_HANDLE_MASK := 1 << 12
 const HANDLES := &"grapple_handles"
+# On a tall machine that is hooked at its own position: where its visible body below that place begins, in the world.
+const BODY_FROM := &"hook_body_from"
 const STAKE_MASK := 128
 const STAKE_GROUP := "sable_stake"
 
