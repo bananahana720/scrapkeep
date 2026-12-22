@@ -58,8 +58,6 @@ const SHARED := {
 	"shop_bell": {"count": 2, "why": "the shop bell for a buy and for a charge"},
 	"bench_clank": {"count": 2, "why": "the bench: a reroll and a sale"},
 	"rarity_bell": {"count": 2, "why": "a rare reward and a payoff: both the rarity bell"},
-	"warden_gate_pip": {"count": 2, "why": "a pip at the Warden gate: the pip and the call window"},
-	"warden_gate_release": {"count": 2, "why": "the Warden gate letting go: the gate opened and a call met"},
 }
 
 const FIVE := {

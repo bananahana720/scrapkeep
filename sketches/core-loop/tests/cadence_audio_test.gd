@@ -531,13 +531,12 @@ func _test_site_flip_chime() -> void:
 	_t.eq("repeat cracked_cache emit at same position does not double-chime",
 		_heard_kinds(audio).filter(func(k: String): return k == "site_flip").size(), 0)
 
-	# Conduit cable / warden_gate_pip: SiteMarkers owns cable:<id> -> 1 flip total.
+	# Conduit cable: SiteMarkers owns cable:<id> -> 1 flip total.
 	audio.cue_log.clear()
-	events.world_fact.emit("warden_gate_pip", Vector3(20.0, 0.0, 4.0))
 	real_markers.mark_visited("cable:west", "cable", Vector3(20.0, 0.0, 4.0))
 	audio._tend_site_flips()
 	audio._tend_site_flips()
-	_t.eq("warden_gate_pip + ConduitCable mark_visited chimes once with real SiteMarkers",
+	_t.eq("ConduitCable mark_visited chimes once with real SiteMarkers",
 		_heard_kinds(audio).filter(func(k: String): return k == "site_flip").size(), 1)
 
 	# Rogue kill: SiteMarkers._on_enemy_killed owns rogue key -> 1 flip total.

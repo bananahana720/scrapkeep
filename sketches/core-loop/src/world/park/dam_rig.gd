@@ -199,7 +199,7 @@ func _open_river(delta: float) -> void:
 	for k in leaves.size():
 		var start := QUIET + STAGGER * k
 		if previous < start and _elapsed >= start and is_instance_valid(sound):
-			sound.play_at("warden_gate_refused", leaves[k].global_position, 5.0, 0.91 + 0.08 * k, "SFX", "warden_gate_clunk")
+			sound.play_at("dam_leaf_clunk", leaves[k].global_position, 5.0, 0.91 + 0.08 * k, "SFX", "dam_leaf_clunk")
 		var fraction := smoothstep(start, start + OPEN_SECONDS, _elapsed)
 		var turn := Basis(Vector3.UP, (1.0 if k == 0 else -1.0) * OPEN_CHANNEL_RAD * lerpf(_start, 1.0, fraction)) \
 			if _channel_mode else Basis(Vector3.RIGHT, OPEN_RAD * lerpf(_start, 1.0, fraction))
