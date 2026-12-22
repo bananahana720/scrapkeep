@@ -1,4 +1,4 @@
-extends Node
+extends Node3D
 
 
 const LEAVES := ["gate_l", "gate_r"]
@@ -10,6 +10,26 @@ const SEEK_EVERY := 0.5
 
 const Augments := preload("res://src/movement/augments.gd")
 
+const REACTOR := "res://src/combat/warden_reactor.gd"
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
+const QUIET := 0.5
+const STAGGER := 0.32
+
+const SPAN := "res://assets/models/park/flume_span.glb"
+
+var props
+var _edge: ShaderMaterial
+
+var _elapsed := 0.0
+var _water: MeshInstance3D
+var _surface: ShaderMaterial
+var _lake: MeshInstance3D
+var _spans: Node3D
+var _swell: AudioEffectAmplify
+var _start := 0.0
+var _races: Array[Node3D] = []
 var landmark: Node3D
 var leaves: Array[MeshInstance3D] = []
 var rests: Array[Transform3D] = []
@@ -19,7 +39,7 @@ var _seek_left := 0.0
 var _released := false
 
 
-static func attach(node: Node3D) -> Node:
+static func attach(node: Node3D, recipe_props) -> Node:
 	var found: Array[MeshInstance3D] = []
 	for leaf: String in LEAVES:
 		var view := node.get_node_or_null(leaf)
@@ -29,6 +49,7 @@ static func attach(node: Node3D) -> Node:
 	var rig = load("res://src/world/park/dam_rig.gd").new()
 	rig.name = "DamRig"
 	rig.landmark = node
+	rig.props = recipe_props
 	rig.leaves = found
 	for view in found:
 		rig.rests.append(view.transform)
@@ -36,19 +57,140 @@ static func attach(node: Node3D) -> Node:
 	return rig
 
 
-func release_gates() -> void:
+# Build the materials, spray emitters and distant spans under the park cover.
+func _ready() -> void:
+	if AppShell.headless():
+		return
+	_surface = _water_material()
+	_edge = load(REACTOR).sheet_material()
+	_reservoir()
+	for i in 3:
+		var falls: Node3D = props.Anchor.make("spill_falls")
+		falls.visible = false
+		add_child(falls)
+		_races.append(falls)
+
+
+func release_gates(ride, heading: Vector3) -> void:
+	if _released:
+		return
 	_released = true
+	_elapsed = 0.0
+	_start = smoothstep(0.0, 1.0, openness)
+	if AppShell.headless():
+		return
+	_drop_reactor()
+	var music := AudioServer.get_bus_index("Music")
+	if music >= 0:
+		_swell = AudioEffectAmplify.new()
+		_swell.volume_db = -55.0
+		AudioServer.add_bus_effect(music, _swell)
+	_surface.set_shader_parameter("breadth", ride.width)
+	_surface.set_shader_parameter("roll_over", ride.bend + 30.0)
+	_water = _river_sheet(ride)
+	_water.visible = false
+	var crown: Vector3 = ride.foot + Vector3(0.0, ride.rise, ride.run)
+	_lake.global_transform = Transform3D(Basis.IDENTITY, crown + Vector3(0.0, -1.5, 92.0))
+	var course := Basis(Vector3.UP, atan2(heading.x, heading.z))
+	_spans.global_transform = Transform3D(course, crown + Vector3(0.0, -3.5, 10.0))
+	_races[0].global_position = ride.foot + Vector3(0, 0, 9)
+	_races[1].global_position = ride.foot + Vector3(0, ride.rise, ride.bend + 18.0)
+	_races[2].global_position = crown
+
+
+func _drop_reactor() -> void:
+	if not is_instance_valid(warden):
+		return
+	var hero := warden.get_node_or_null("HeroWarden")
+	if hero == null:
+		return
+	# Keep only the loose drum and its cage after combat removes the actor.
+	var wreck := Node3D.new()
+	landmark.add_child(wreck)
+	wreck.global_position = warden.global_position
+	for part in ["Drum", "CageL", "CageR", "WeakPoint", "Stack0", "Stack1", "Stack2"]:
+		var source := hero.find_child(part, true, false) as MeshInstance3D
+		if source == null:
+			continue
+		var piece := MeshInstance3D.new()
+		piece.mesh = source.mesh
+		wreck.add_child(piece)
+		piece.global_transform = source.global_transform
+		for i in source.mesh.get_surface_count():
+			piece.set_surface_override_material(i, source.get_active_material(i))
+	var fall := wreck.create_tween()
+	fall.tween_property(wreck, "global_position:y", -4.0, 1.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fall.parallel().tween_property(wreck, "rotation:x", -1.3, 1.18)
+	fall.tween_callback(wreck.queue_free)
+
+
+func _restore_music() -> void:
+	if _swell == null:
+		return
+	var music := AudioServer.get_bus_index("Music")
+	if music >= 0:
+		for i in AudioServer.get_bus_effect_count(music):
+			if AudioServer.get_bus_effect(music, i) == _swell:
+				AudioServer.remove_bus_effect(music, i)
+				break
+	_swell = null
+
+
+func _exit_tree() -> void:
+	_restore_music()
 
 
 func reset_gates() -> void:
+	_restore_music()
+	if is_instance_valid(_water):
+		_water.queue_free()
+	for falls in _races:
+		falls.visible = false
+	if is_instance_valid(_lake):
+		_lake.visible = false
+		_spans.visible = false
 	_released = false
+	set_physics_process(true)
 	openness = 0.0
 	pose(null, 0.0)
 
 
+func _open_river(delta: float) -> void:
+	var previous := _elapsed
+	_elapsed += delta
+	var sound = props.Anchor.WorldSound.audio
+	for k in leaves.size():
+		var start := QUIET + STAGGER * k
+		if previous < start and _elapsed >= start and is_instance_valid(sound):
+			sound.play_at("warden_gate_refused", leaves[k].global_position, 5.0, 0.91 + 0.08 * k, "SFX", "warden_gate_clunk")
+		var fraction := smoothstep(start, start + OPEN_SECONDS, _elapsed)
+		var turn := Basis(Vector3.RIGHT, OPEN_RAD * lerpf(_start, 1.0, fraction))
+		leaves[k].transform = rests[k] * Transform3D(turn, Vector3.ZERO)
+	var surge := QUIET + STAGGER + OPEN_SECONDS
+	if _elapsed < surge:
+		return
+	openness = 1.0
+	if previous < surge:
+		if is_instance_valid(sound):
+			sound.play_at("ride_sheet", _water.global_position if is_instance_valid(_water) else leaves[0].global_position, 5.0, 1.0, "SFX", "sluice_gush_roar")
+		for falls in _races:
+			falls.visible = true
+	if _swell != null:
+		_swell.volume_db = lerpf(-55.0, 0.0, smoothstep(surge, surge + 0.7, _elapsed))
+		if _elapsed >= surge + 0.7:
+			_restore_music()
+	if is_instance_valid(_water):
+		_water.visible = true
+		_lake.visible = true
+		_spans.visible = true
+		_surface.set_shader_parameter("front", (_elapsed - surge) * 97.0)
+	if _elapsed > surge + 4.0:
+		set_physics_process(false)
+
+
 func _physics_process(delta: float) -> void:
 	if _released:
-		pose(null, delta)
+		_open_river(delta)
 		return
 	if not _has_reactor():
 		_seek_left -= delta
@@ -104,3 +246,139 @@ static func find_reactor(tree: SceneTree, at: Vector3) -> Node3D:
 			best_d = d
 			best = node
 	return best
+
+
+# Use the Warden's foam and chase-camera cutout on the two outer races.
+# The rising centre is a single strip with distance along the stream in UV.y.
+func _river_sheet(ride) -> MeshInstance3D:
+	var bend: float = ride.bend
+	var height: float = ride.rise
+	var width: float = ride.width
+	var path := PackedVector2Array([
+		Vector2(-44.0, -3.1), Vector2(-34.0, -2.8), Vector2(-28.0, -1.1),
+		Vector2(-20.0, -0.65), Vector2(0.0, 0.1), Vector2(9.0, 2.4),
+		Vector2(17.5, 10.0), Vector2(23.0, 23.0), Vector2(bend, 40.0),
+		Vector2(bend, height - 30.0), Vector2(bend + 2.0, height - 18.0),
+		Vector2(bend + 6.0, height - 11.0), Vector2(bend + 12.0, height - 5.0),
+		Vector2(bend + 20.0, height - 1.5), Vector2(bend + 29.0, height),
+		Vector2(ride.run + 10.0, height)])
+	var mesh := ArrayMesh.new()
+	for edge in [false, true]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var distance := -44.0
+		for i in path.size():
+			if i > 0:
+				distance += path[i].distance_to(path[i - 1])
+			var half := width * 0.5
+			var xz := PackedFloat32Array([-half + 1.7, half - 1.7])
+			if edge:
+				xz = PackedFloat32Array([-half, -half + 1.7, half - 1.7, half])
+			for j in xz.size():
+				st.set_uv(Vector2(xz[j] / width + 0.5, distance))
+				st.set_color(Color(0.1, 0.25, 0.6))
+				st.add_vertex(Vector3(xz[j], path[i].y, path[i].x))
+				if i > 0 and j % 2 == 1:
+					var n := i * xz.size() + j
+					var prev := n - xz.size()
+					for index in [prev - 1, prev, n, n, n - 1, prev - 1]:
+						st.add_index(index)
+		st.set_material(_edge if edge else _surface)
+		st.commit(mesh)
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	view.name = "Spillway"
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	landmark.add_child(view)
+	view.global_transform = Transform3D(Basis.IDENTITY, ride.foot)
+	return view
+
+
+func _water_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = """shader_type spatial;
+render_mode cull_disabled, unshaded;
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+uniform float motion = 1.0;
+uniform float front = 0.0;
+uniform float breadth;
+uniform float roll_over;
+varying float run;
+void vertex() {
+	run = VERTEX.z;
+}
+uniform vec3 deep : source_color = vec3(0.07, 0.31, 0.35);
+uniform vec3 crest : source_color = vec3(0.82, 0.94, 0.90);
+void fragment() {
+	float s = UV.y;
+	float x = (UV.x - 0.5) * breadth;
+	float t = TIME * motion;
+	float h = s - t * 16.0;
+	float w = sin(x * 1.35 + sin(h * 0.15 - t) * 0.45);
+	float runnel = sin(x * 3.1 + w + 0.55 * sin(h * 0.31));
+	float ripple = sin(x * 0.65 + h * 0.54 + 1.65 * runnel);
+	float cap = sin(h * 1.55 + runnel + w * 2.0);
+	float lip = smoothstep(0.38, 0.50, abs(UV.x - 0.5));
+	float froth = smoothstep(1.22, 1.58, ripple * 0.80 + cap * 0.4 + runnel * 0.6 + w * 0.4 + lip);
+	float white = sin(x * 7.2 + h * 1.15 + runnel * 2.3) * sin(h * 3.2 - 3.0 * w);
+	float glint = smoothstep(0.84, 0.99, runnel) * smoothstep(-0.1, 0.6, white + ripple * 0.48);
+	froth = smoothstep(0.30, 0.85, froth + white * 0.41);
+	vec3 water = mix(deep, vec3(0.12, 0.47, 0.48), 0.45 + w * 0.25 + ripple * 0.20);
+	ALBEDO = mix(water, crest, min(1.0, froth + glint * 0.54 + lip * 0.24));
+	float flow = 1.0 - smoothstep(front - 5.0, front + 1.0, abs(s) + 2.0 * w + runnel);
+	// The race fans out into the reservoir. Leave a broken ribbon of foam.
+	float pool = smoothstep(roll_over, roll_over + 30.0, run);
+	float body = mix(0.61, 0.08, pool);
+	ALPHA = flow * (body + froth * 0.32) * chase_coverage(VERTEX, VIEW_MATRIX);
+}"""
+	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)
+	return mat
+
+
+# Beyond the crown only the timber deck is visible. Reuse the Flume's
+# actual spans, without bringing its collision or rail triggers into play.
+func _reservoir() -> void:
+	var lake := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(390.0, 310.0)
+	lake.mesh = plane
+	lake.name = "Headwater"
+	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = """shader_type spatial;
+uniform float motion;
+void fragment() {
+	vec2 uv = UV * vec2(390.0, 310.0);
+	float t = TIME * motion;
+	float swell = sin(uv.y * 1.45 + sin(uv.x * 0.36 + t) + t);
+	float chop = sin(uv.x * 0.86 + uv.y * 2.3 - t * 1.3);
+	float rim = pow(1.0 - max(0.0, dot(VIEW, NORMAL)), 3.0);
+	float glint = smoothstep(1.48, 1.86, swell + chop);
+	ALBEDO = mix(vec3(0.015,0.105,0.12), vec3(0.30,0.52,0.53), 0.12 + 0.07 * swell + 0.64 * rim);
+	EMISSION = vec3(0.63, 0.73, 0.68) * glint * 0.42;
+	NORMAL = normalize(NORMAL + vec3(0.02 * chop, 0.035 * swell, 0.0));
+	ROUGHNESS = 0.31;
+	ALPHA = (1.0 - smoothstep(0.38, 0.5, abs(UV.x - 0.5))) * smoothstep(0.0, 0.09, UV.y) * smoothstep(0.0, 0.09, 1.0 - UV.y);
+}"""
+	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)
+	lake.material_override = mat
+	_lake = lake
+	_spans = Node3D.new()
+	for view in [_lake, _spans]:
+		view.visible = false
+		add_child(view)
+	var scene: Node = load(SPAN).instantiate()
+	var source := scene.find_child("flume_span_body", true, false) as MeshInstance3D
+	if source != null:
+		for i in 2:
+			var span := MeshInstance3D.new()
+			span.mesh = source.mesh
+			for surface in span.mesh.get_surface_count():
+				var original := span.mesh.surface_get_material(surface)
+				if original != null and props.is_slot_role(original.resource_name):
+					span.set_surface_override_material(surface, props.slot_material(original.resource_name))
+			_spans.add_child(span)
+			span.position = Vector3(0.0, -3.0, 120.0) * i
+	scene.free()

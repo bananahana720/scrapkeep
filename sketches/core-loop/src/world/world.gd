@@ -729,7 +729,7 @@ func _mark_landing(stage: int, retry: bool) -> void:
 	launch.aim(next, ctx.camera)
 	if (not retry and stage == 1) or ctx.run.snapshot_value("stage") != stage:
 		return
-	var entry: Vector3 = ctx.run.snapshot_value("entry_position") if retry else terrain.spawn_point(stage) + Vector3.UP * 14.0
+	var entry: Vector3 = ctx.run.snapshot_value("entry_position") if retry else terrain.spawn_point(stage) + Vector3.UP * ctx.flow.entry_lift(stage)
 	launch.mark_landing(entry, ctx.run.snapshot_value("entry_velocity"), Callable(terrain, "height"), ctx.tuning)
 
 

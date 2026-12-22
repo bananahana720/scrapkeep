@@ -326,6 +326,7 @@ func _is_bot() -> bool:
 
 
 func show_title() -> void:
+	_clear_exit_ride()
 	_pending_replace = ""
 	_flush_pending()
 	_drop_lap()
@@ -742,14 +743,21 @@ func _clear_exit_ride() -> void:
 		_exit_ride = null
 
 
-func _park_speed(index: int, end: String, fallback: float) -> float:
+func _park_end(index: int, end: String) -> Dictionary:
 	if ctx.stages != ParkDefs:
-		return fallback
+		return {}
 	var map = ctx.terrain.map_for(index)
-	if not map.has_method("handover"):
-		return fallback
-	var row: Dictionary = map.handover().get(end, {})
-	return float(row.get("speed_cruise", fallback))
+	return map.handover().get(end, {}) if map.has_method("handover") else {}
+
+
+func _park_speed(index: int, end: String, fallback: float) -> float:
+	return float(_park_end(index, end).get("speed_cruise", fallback))
+
+
+func entry_lift(index: int) -> float:
+	if riding_exit() and state == LAUNCH:
+		return float(_park_end(index, "arrives").get("drop_m", ENTRY_LIFT))
+	return ENTRY_LIFT
 
 
 func arrival_velocity(index: int, carried: Vector3, crossing := true) -> Vector3:
@@ -761,7 +769,7 @@ func arrival_velocity(index: int, carried: Vector3, crossing := true) -> Vector3
 
 func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	var over_crest := riding_exit() and state == LAUNCH
-	_clear_exit_ride()
+	var height := entry_lift(index)
 	ctx.run.enter_stage(index)
 	var world: int = ctx.stages.world_of(index)
 	ctx.run.world = world
@@ -773,11 +781,15 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	_last_percent = -1
 	var heading: Vector3 = ctx.terrain.entry_heading(index)
 	var velocity := arrival_velocity(index, carried, not retry and state in [LAUNCH, VICTORY])
+	if over_crest:
+		var incoming := Vector3(carried.x, 0.0, carried.z)
+		ctx.camera.yaw += incoming.signed_angle_to(heading, Vector3.UP)
 	ctx.run.snapshot(Vector3.ZERO, velocity, ctx.camera.yaw)
 	var doc: Dictionary = _entrance_doc() if store != null else {}
 	seed_stage_stream(index)
 	ctx.events.stage_entered.emit(index, retry)
-	var at: Vector3 = ctx.terrain.spawn_point(index) + Vector3.UP * ENTRY_LIFT
+	_clear_exit_ride()
+	var at: Vector3 = ctx.terrain.spawn_point(index) + Vector3.UP * height
 	_place_ball(at, velocity, heading, over_crest)
 	_place_beacon()
 	ctx.run.set_snapshot_entry(at, velocity, ctx.camera.yaw)
@@ -1501,6 +1513,8 @@ func objective_text() -> String:
 		GATES:
 			return EventKinds.objective("reward_offered")
 		LAUNCH:
+			if riding_exit():
+				return "Ride the river up"
 			return EventKinds.objective("launched" if _launched else "reward_chosen")
 		BOSS:
 			return _boss_objective()
@@ -1515,9 +1529,11 @@ func _set_state(next: int) -> void:
 		return
 	if next != LAP:
 		_drop_lap()
+	if next not in [GATES, LAUNCH]:
+		_clear_exit_ride()
 	if next == GATES and ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		if map.has_method("exit_ride"):
-			_exit_ride = map.exit_ride(ctx.terrain.geometry_root(ctx.run.stage), ctx.tuning.f("cruise"))
+			_exit_ride = map.exit_ride(ctx.terrain.park_rows(ctx.run.stage), ctx.tuning.f("cruise"), arrival_heading_after(ctx.run.stage))
 	state = next
 	ctx.events.flow_changed.emit(NAMES[next])

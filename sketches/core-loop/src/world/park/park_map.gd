@@ -113,9 +113,12 @@ func fight_sites() -> Array:
 	return out
 
 
-func exit_ride(ground: Node, cruise: float):
+func exit_ride(rows, cruise: float, heading: Vector3):
 	var exit: Dictionary = park.get("exit", {})
-	return DamRide.new(exit, ground, cruise) if exit.has("river") else null
+	if not exit.has("river"):
+		return null
+	var rig = rows.landmark.get_node_or_null("DamRig") if rows != null and rows.landmark != null else null
+	return DamRide.new(exit, cruise, rig, heading)
 
 
 func handover() -> Dictionary:
@@ -149,7 +152,7 @@ func _fill() -> void:
 	bay_dock = {"at": _v2(mark["bay_dock"]["at"]), "facing": facing(float(mark["bay_dock"]["facing_deg"]))}
 	gate_slots = []
 	for slot in mark["gate_slots"]:
-		gate_slots.append({"at": _v2(slot["at"]), "facing": facing(float(slot["facing_deg"]))})
+		gate_slots.append({"at": _v2(slot["at"]), "facing": facing(float(slot["facing_deg"])), "one_way": slot.get("one_way", false)})
 
 	kickers = []
 	for row in park["park_rows"]:

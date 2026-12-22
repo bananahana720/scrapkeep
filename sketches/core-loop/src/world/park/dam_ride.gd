@@ -13,10 +13,16 @@ var pickup: float
 var _idle := 0.0
 var _collecting := false
 var _climbed := false
+var _entered := false
+var _run_up := false
 var _rig
+var _spray: ColorRect
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 
 
-func _init(exit: Dictionary, ground: Node, cruise: float) -> void:
+func _init(exit: Dictionary, cruise: float, rig, heading: Vector3) -> void:
 	var row: Dictionary = exit["river"]
 	var p: Array = row["foot"]
 	foot = Vector3(p[0], p[1], p[2])
@@ -27,12 +33,17 @@ func _init(exit: Dictionary, ground: Node, cruise: float) -> void:
 	lift = row["lift_mps"]
 	spill = maxf(row["spill_mps"], cruise * float(exit["speed_cruise"]))
 	pickup = row["pickup_s"]
-	_rig = ground.find_child("DamRig", true, false)
+	_rig = rig
 	if _rig != null:
-		_rig.release_gates()
+		_rig.release_gates(self, heading)
 
 
 func clear() -> void:
+	if is_instance_valid(_spray):
+		var fade := _spray.create_tween()
+		fade.tween_interval(0.12)
+		fade.tween_property(_spray.material, "shader_parameter/wash", 0.0, 0.46)
+		fade.tween_callback(_spray.queue_free)
 	if is_instance_valid(_rig):
 		_rig.reset_gates()
 
@@ -41,7 +52,10 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	var pos: Vector3 = player.shown_position() - foot
 	var v: Vector3 = player.state.velocity
 	var gravity: float = player.tuning.f("gravity")
-	if v.length() < 1.5:
+	if player.intent.move.length_squared() >= 0.02 or player.intent.brake_held:
+		_idle = 0.0
+		_collecting = false
+	elif v.length() < 1.5:
 		_idle += delta
 	else:
 		_idle = 0.0
@@ -49,19 +63,30 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		_collecting = true
 	if not chosen:
 		if _collecting and not offers.is_empty():
-			var gate: Dictionary = offers[offers.size() / 2]
+			var gate: Dictionary = offers[offers.size() >> 1]
 			var to: Vector3 = gate.at - foot - pos
 			to.y = 0.0
-			var side := -1.0 if to.dot(gate.facing) < 0.0 else 1.0
-			_push_toward(player, to + gate.facing * side * 4.0, v)
+			# Come around to the yard side, then cross toward the spillway.
+			if to.dot(gate.facing) > 6.0:
+				_run_up = true
+			_push_toward(player, to + gate.facing * (4.0 if _run_up else -10.0), v)
 		return false
 	if absf(pos.x) > width * 0.5 or pos.z < -100.0:
+		if is_instance_valid(_spray):
+			_spray.material.set_shader_parameter("wash", 0.0)
 		if _collecting:
 			_push_toward(player, Vector3(-pos.x, 0.0, -pos.z - 20.0), v)
 		return false
 	_collecting = false
+	if not _entered and pos.z >= 0.0:
+		_entered = true
+		spill = maxf(spill, v.z)
 	if pos.y >= rise - 5.0:
 		_climbed = true
+	if _climbed and not AppShell.headless():
+		if _spray == null:
+			_spray = _make_spray(player)
+		_spray.material.set_shader_parameter("wash", smoothstep(run - 15.0, run - 3.5, pos.z) * smoothstep(rise - 16.0, rise - 10.0, pos.y))
 	if _climbed and pos.z >= run and pos.y > rise - 10.0:
 		return true
 	player.add_external_accel(current(pos, v, gravity))
@@ -75,7 +100,7 @@ func _push_toward(player, to: Vector3, v: Vector3) -> void:
 
 func current(p: Vector3, v: Vector3, gravity: float) -> Vector3:
 	if p.z < 0.0 and p.y < 10.0:
-		return Vector3.BACK * clampf((lift - v.z) * 3.0, 0.0, 35.0)
+		return Vector3.BACK * clampf((spill - v.z) * 3.0, 0.0, 35.0)
 	# The bend supplies centripetal force. Pressure falls off as the ball
 	# matches the water, leaving its lateral motion entirely to the driver.
 	var forward := clampf((bend - p.z) * 5.0 - v.z * 4.0, -75.0, 45.0)
@@ -87,3 +112,41 @@ func current(p: Vector3, v: Vector3, gravity: float) -> Vector3:
 		forward = clampf((spill - v.z) * 4.0, 0.0, 35.0)
 		up = clampf(gravity + (rise - p.y) * 5.0 - v.y * 6.0, 0.0, gravity * 2.0)
 	return Vector3(0.0, up, forward)
+
+
+# Draw the spray on the world canvas. The HUD stays above it, and the
+# curtain lives on the player through the change of terrain roots.
+func _make_spray(player) -> ColorRect:
+	var veil := ColorRect.new()
+	veil.name = "CrestSpray"
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = """shader_type canvas_item;
+render_mode unshaded;
+uniform float wash = 0.0;
+uniform float motion = 1.0;
+float spray_noise(vec2 p) {
+	vec2 a = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	vec4 n = dot(a, vec2(23.0, 57.0)) + vec4(0.0, 23.0, 57.0, 80.0);
+	vec4 r = fract(sin(n) * 1437.2);
+	return mix(mix(r.x, r.y, f.x), mix(r.z, r.w, f.x), f.y);
+}
+void fragment() {
+	vec2 uv = UV - 0.5;
+	uv.x *= SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
+	float t = TIME * motion;
+	vec2 p = uv * vec2(6.5, 5.0) + vec2(0.0, t * 2.6);
+	float mist = 0.54 * spray_noise(p) + 0.28 * spray_noise(p * 2.1 + t) + 0.18 * spray_noise(5.3 * p);
+	float beads = smoothstep(0.76, 0.9, spray_noise(p * vec2(10.0, 3.0) + t * 4.0));
+	float weight = mist * 0.36 + length(uv) * 0.24 + UV.y * 0.21;
+	vec3 colour = mix(vec3(0.30, 0.57, 0.59), vec3(0.91, 0.95, 0.89), mist + beads * 0.16);
+	COLOR = vec4(colour, smoothstep(0.76, 1.16, weight + wash * 1.2));
+}"""
+	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)
+	veil.material = mat
+	player.add_child(veil)
+	return veil
