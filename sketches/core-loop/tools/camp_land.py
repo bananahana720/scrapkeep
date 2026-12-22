@@ -51,7 +51,19 @@ TRACKS = [
     (1, 0.5, 0.7, [(-35, -26), (-47, -37), (-59, -46)]),
     (1, 0.9, 0.6, [(-59, -46), (-52, -66), (-28, -84), (0, -88), (26, -84), (52, -62), (60, -30), (62, 10), (55, 44), (30, 60), (2, 66)]),
 ]
-STRAYS = 15       # single ruts somebody left while playing about
+# Where the crew's handcart went: two narrow wheels, a gauge apart, straight across everything else.
+CARTS = [
+    [(1, -61), (-11, -51), (-23, -37), (-33, -28)],
+    [(29, -18), (15, -13), (3, -5), (-5, 5), (-14, 15), (-34, 25)],
+    [(37, 23), (21, 18), (5, 15), (-9, 21), (-28, 29)],
+    [(-7, 60), (3, 45), (13, 22), (25, -4), (33, -19)],
+    [(-20, 36), (-9, 26), (-6, 12), (-9, 3)],
+]
+GAUGE = 1.5
+# What the last rain left in the ruts: x, z, half length, half width, way it lies in degrees, and whether it still holds water.
+POOLS = [(1.6, 15, 3.4, 0.95, 8, 1), (-2.2, 3.4, 1.5, 0.7, -20, 1), (-1.4, -21, 2.9, 0.8, -6, 1), (1.2, -47, 3.8, 1.25, 4, 1), (-3.0, -52, 1.7, 0.7, 24, 1),
+         (-9.2, 11.6, 2.5, 0.85, 66, 1), (12.5, -50, 2.1, 0.8, 48, 1), (7.5, 26.5, 4.2, 2.6, 30, 0), (-21, 20, 4.6, 3.0, 10, 0), (17, -30, 3.8, 2.4, -30, 0)]
+STRAYS = 24       # single ruts somebody left while playing about
 FIRE = (-19.5, -13.5)
 # Places that stand level: x, z, radius, edge.
 PADS = [(-13, -4, 11, 7), (-40, -28, 11, 6), (-40, 1, 7, 5), (39, -28, 9, 6), (42, 24, 8, 6), (0, -71, 13, 9), (-33, 29, 4, 4)]
@@ -142,6 +154,13 @@ def ruts():
             waves = sum(np.sin(run / rng.uniform(5, 17) + rng.uniform(0, 6.3)) * a for a in (0.55, 0.45))
             aside = stray * (waves + (2 * (k + 0.5) / count - 1)) * 0.7
             out.append((faint * rng.uniform(0.6, 1.0), path + left * aside[:, None]))
+    for line in CARTS:
+        path = far_land.curve(line, 12)
+        run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(path, axis=0).T))])
+        way = np.gradient(path, run, axis=0)
+        left = np.stack([-way[:, 1], way[:, 0]], 1) / np.hypot(*way.T)[:, None]
+        for side in (-0.5, 0.5):
+            out.append((-rng.uniform(0.7, 0.95), path + left * GAUGE * side))
     for _ in range(STRAYS):
         at, way, bend = rng.uniform(-62, 62, 2), rng.uniform(0, 6.3), rng.uniform(-0.09, 0.09)
         line = [at]
@@ -160,6 +179,11 @@ def worn(x, z):
     open_floor = smooth(-7, -13, outside(x, z))
     for faint, line in ruts():
         d = away(x, z, line)
+        if faint < 0:
+            deep = np.maximum(deep, -faint * 0.055 * np.exp(-(d / 0.17) ** 2))
+            rim = np.maximum(rim, -faint * 0.016 * np.exp(-((d - 0.36) / 0.13) ** 2))
+            packed = np.maximum(packed, -faint * 0.45 * smooth(0.42, 0.10, d))
+            continue
         deep = np.maximum(deep, faint * 0.075 * np.exp(-(d / 0.5) ** 2))
         rim = np.maximum(rim, faint * 0.022 * np.exp(-((d - 0.95) / 0.27) ** 2))
         packed = np.maximum(packed, faint * smooth(1.35, 0.25, d))
@@ -169,6 +193,18 @@ def worn(x, z):
     trodden = np.maximum(trodden, 0.5 * smooth(5.5, 1.5, away(x, z, far_land.curve(TRACKS[0][3], 12))))
     packed = np.maximum(packed, trodden + 0.12 * fbm(421, x, z, 4.0, 3) * (trodden > 0))
     return (np.where(deep > 0.02, deep, deep - rim) * open_floor).astype(np.float32), packed * open_floor
+
+
+def pools(x, z, deep):
+    """Above 0.8 water stands, below that the ground is wet, and at 0.42 it dried and cracked."""
+    out = np.zeros(x.shape, np.float32)
+    ragged = fbm(451, x, z, 2.3, 4)
+    for px, pz, long, wide, turn, full in POOLS:
+        c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+        u, v = (x - px) * s + (z - pz) * c, (x - px) * c - (z - pz) * s
+        d = np.hypot(u / long, v / wide) - 0.34 * ragged - 3.0 * np.clip(deep, 0, 0.075)
+        out = np.maximum(out, smooth(1.55, 0.72, d) if full else 0.46 * smooth(1.25, 0.95, d))
+    return out
 
 
 def save_gcpf(path, array, mode=2, block=4096):
@@ -240,7 +276,10 @@ def main(args):
     fire = np.hypot(mx - FIRE[0], mz - FIRE[1])
     gravel = np.maximum(gravel, 0.95 * smooth(5.6, 3.4, fire + 2.2 * (rough - 0.5)))
     gravel = np.maximum(gravel, 0.55 * smooth(0.70, 0.92, 0.5 + 0.25 * fbm(442, mx, mz, 13, 3)))
-    damp = smooth(5.0, 2.0, bed + 5 * (0.5 + 0.3 * fbm(443, mx, mz, 14, 3)))
+    damp = 0.7 * smooth(5.0, 2.0, bed + 5 * (0.5 + 0.3 * fbm(443, mx, mz, 14, 3)))
+    damp = np.maximum(damp, smooth(2.4, 0.5, bed) * smooth(0.52, 0.75, 0.5 + 0.4 * fbm(444, mx, mz, 11, 3)))
+    damp = np.maximum(damp, pools(mx, mz, deep))
+    gravel *= 1 - smooth(0.3, 0.6, damp)
     marks = np.stack([packed, np.clip(gravel, 0, 1) * (1 - 0.8 * np.clip(packed, 0, 1)), damp, 0.25 + deep * 9.0], -1)
     path = OUT / "marks.png"
     Image.fromarray((np.clip(marks, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(path, optimize=True)

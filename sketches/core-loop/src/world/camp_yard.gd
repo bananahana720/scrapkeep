@@ -45,7 +45,7 @@ func pieces(under: Node3D, land) -> Array[Callable]:
 	root = under
 	ground = land
 	return [_gate, _table, _fire, _wagon, _lockers, _moss, _generator, _music, _radio, _trophies, _book, _board, _pen, _lane, _slab, _stools, _bulb_string,
-		Scrap.strew.bind(root, ground), _grow]
+		Scrap.strew.bind(root, ground), _grow, _leaves]
 
 
 func _grow() -> void:
@@ -53,6 +53,66 @@ func _grow() -> void:
 	flora = Flora.build(root, Layout.TREES + brush, func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, ground.height(x, z) + lift, z))
 	flora.shade(Vector3(0.62, 0.52, 0.55), Vector3(0.74, 0.58, 0.46))
 	flora.hold_detail(2.4)
+
+
+# What the cottonwood dropped this autumn: the wind laid it in lines across its way, and against whatever stood in it.
+func _leaves() -> void:
+	const MANY := 1500
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var tree := Vector2(Layout.OLD_TREE[1], Layout.OLD_TREE[2])
+	var wind: Vector2 = Flora.WIND
+	var rows: Array[Array] = []
+	for k in 30:
+		var t := rng.randf()
+		var mid := tree + wind * lerpf(1.5, 27.0, t * t) + wind.orthogonal() * rng.randf_range(-7.5, 7.5) * (0.6 + 0.8 * t)
+		rows.append([mid, wind.orthogonal().rotated(rng.randf_range(-0.45, 0.45)), rng.randf_range(0.7, 2.2), rng.randf_range(0.07, 0.2)])
+	# Against the upwind side of the lying rails, the reel, the poles and the table's trestles.
+	for stop: Array in [[-10.4, 18.0, 2.4], [-31.3, 4.7, 0.8], [-6.7, -2.0, 0.4], [-12.5, -9.4, 0.4], [-15.2, -5.4, 1.2], [-11.6, -4.4, 1.2]]:
+		rows.append([Vector2(stop[0], stop[1]), wind.orthogonal(), stop[2], 0.14])
+	var at: Array[Transform3D] = []
+	for i in MANY:
+		var spot := tree + Vector2.from_angle(rng.randf() * TAU) * 13.0 * sqrt(rng.randf()) + wind * 3.0
+		if i % 5 != 0:
+			var row: Array = rows[rng.randi() % rows.size()]
+			var along := rng.randf_range(-1.0, 1.0)
+			spot = row[0] + (row[1] as Vector2) * along * row[2] + wind * (rng.randfn(0.0, row[3]) + 0.25 * along * along)
+		var lie := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5)) * Basis(Vector3.BACK, rng.randf_range(-0.4, 0.4))
+		at.append(Transform3D(lie.scaled(Vector3.ONE * rng.randf_range(0.7, 1.25)), Vector3(spot.x, ground.height(spot.x, spot.y) + rng.randf_range(0.015, 0.05), spot.y)))
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.mesh = _leaf()
+	multi.instance_count = at.size()
+	for i in at.size():
+		multi.set_instance_transform(i, at[i])
+		multi.set_instance_color(i, Color(0.60, 0.40, 0.10).lerp(Color(0.24, 0.12, 0.06), rng.randf() * rng.randf_range(0.4, 1.0)))
+	var view := MultiMeshInstance3D.new()
+	view.name = "Leaves"
+	view.multimesh = multi
+	view.visibility_range_end = 75.0
+	view.visibility_range_end_margin = 12.0
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(view)
+
+
+# One dry cottonwood leaf, a hand across: wide at the stalk, folded along its rib, its tip curled up.
+static func _leaf() -> ArrayMesh:
+	const EDGE := [Vector2(0.0, -0.45), Vector2(0.42, -0.36), Vector2(0.55, -0.02), Vector2(0.34, 0.34), Vector2(0.0, 0.62)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [-1.0, 1.0]:
+		for k in EDGE.size() - 1:
+			for point: Vector2 in [Vector2.ZERO, EDGE[k], EDGE[k + 1]]:
+				st.set_color(Color.WHITE if point != Vector2.ZERO else Color(0.7, 0.66, 0.6))
+				st.set_normal(Vector3(-0.45 * side, 1.0, 0.0).normalized())
+				st.add_vertex(Vector3(side * point.x, 0.34 * absf(point.x) + 0.3 * maxf(point.y, 0.0) ** 2.0, point.y) * 0.17)
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.roughness = 0.85
+	st.set_material(paint)
+	return st.commit()
 
 
 # The named point of a place, in Camp's own metres.

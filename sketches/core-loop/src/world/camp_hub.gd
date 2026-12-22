@@ -47,8 +47,8 @@ const FALL_BELOW := -12.0
 # for a lamp that points somewhere the point it lights and how wide.
 const LIGHTS := [
 	{"place": "fire", "at": Vector3(0.0, 2.3, 0.0), "color": Color("ff8a3a"), "energy": 7.0, "range": 26.0, "shadow": true, "flicker": 0.16},
-	{"place": "gate", "at": Vector3(4.5, 7.3, 1.9), "color": Color("ffc98a"), "energy": 16.0, "range": 30.0, "shadow": true, "to": Vector3(0.0, 0.0, 3.0), "angle": 44.0},
-	{"place": "gate", "at": Vector3(-4.5, 7.3, 1.9), "color": Color("ffc98a"), "energy": 12.0, "range": 28.0, "to": Vector3(0.6, 0.0, 6.0), "angle": 42.0},
+	{"place": "gate", "at": Vector3(4.5, 7.3, 1.9), "color": Color("ffc98a"), "energy": 20.0, "range": 34.0, "shadow": true, "to": Vector3(-1.0, 0.0, 5.0), "angle": 48.0},
+	{"place": "gate", "at": Vector3(-4.5, 7.3, 1.9), "color": Color("ffc98a"), "energy": 26.0, "range": 42.0, "to": Vector3(0.5, 0.0, 17.0), "angle": 40.0},
 	{"place": "table", "at": Vector3(-2.6, 4.3, 0.0), "color": Color("ffb765"), "energy": 3.6, "range": 14.0},
 	{"place": "table", "at": Vector3(2.8, 4.3, 0.0), "color": Color("ffb765"), "energy": 3.6, "range": 14.0},
 	{"place": "moss", "at": Vector3(0.2, 2.7, 0.9), "color": Color("ffa850"), "energy": 5.0, "range": 13.0},
