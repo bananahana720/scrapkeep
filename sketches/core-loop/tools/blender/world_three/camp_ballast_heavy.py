@@ -92,7 +92,7 @@ def build_whole():
     # Part_4: Striped sailcloth stabilizer pennant streaming from upper mast
     p4 = Part("Part_4")
     w3.canvas_sheet(p4, "canvas", (-0.65, 6.20, -0.45), (0.65, 6.20, -0.45), (0.55, 7.55, -1.65), (-0.55, 7.55, -1.65),
-                    thick=0.085, sag=0.16, nx=5, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(0, 0, -1))
+                    thick=0.085, sag=0.16, nx=5, nz=4, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, 0, -1))
     w3.finish_part_com(p4, parent=root)
 
     # Part_5: Side bronze ratchet gear box & counterweight cleat grounded on deck pad
