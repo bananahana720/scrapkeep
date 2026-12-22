@@ -75,7 +75,6 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	if stage != 1:
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
-	game.flow.take_start_pick(0)
 	var terrain = game.ctx.terrain
 	for i in WAIT_TICKS:
 		if terrain.is_ready(stage) and terrain.rows_ready(stage):
@@ -92,6 +91,11 @@ func _run() -> void:
 	# A machine that still builds its shaders holds the first park, and the ball and the ground with it.
 	while game.launch_take.busy():
 		await process_frame
+	# Before the opening is over the game refuses the pick, and then the card with the picks holds the ball.
+	game.flow.take_start_pick(0)
+	if paused:
+		_fail("something still holds the game")
+		return
 	await _frames(30)
 	var map: String = Parks.of(stage).map
 	for spot in _spots(map, terrain):

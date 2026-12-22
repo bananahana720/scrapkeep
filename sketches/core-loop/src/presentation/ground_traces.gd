@@ -21,6 +21,8 @@ const PICTURES := "res://assets/textures/traces/%s_%s_%s.png"
 const WIDE_M := 2.4
 const LAP_M := 0.3
 const TILE_M := 4.0
+# A ring bends too much for long tiles.
+const RING_TILE_M := 2.5
 const SKID_TILE_M := 8.3
 const RUNS := ["run_a", "run_b"]
 const SKID := ["skid_a", "skid_b"]
@@ -90,8 +92,10 @@ static func build(parent: Node3D, rows: Array, ground: Callable, surface: Callab
 	for row: Dictionary in rows:
 		var tiles: Array[Dictionary] = []
 		match String(row["kind"]):
-			"track", "circle":
+			"track":
 				tiles = _run(way(row["points"]))
+			"circle":
+				tiles = _run(way(row["points"]), false, false, RING_TILE_M)
 			"skid":
 				tiles = _skid(row)
 			"stop":
@@ -150,10 +154,10 @@ static func _point(pair: Array) -> Vector2:
 
 
 # Tiles along a line. It comes out of nothing at one end and goes back into nothing at the other, unless it is `held`.
-static func _run(curve: Curve2D, held_from := false, held_to := false) -> Array[Dictionary]:
+static func _run(curve: Curve2D, held_from := false, held_to := false, tile_m := TILE_M) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var long := curve.get_baked_length()
-	var count := maxi(2, roundi(long / TILE_M))
+	var count := maxi(2, roundi(long / tile_m))
 	for k in count:
 		var from := curve.sample_baked(long * k / count)
 		var to := curve.sample_baked(long * (k + 1) / count)

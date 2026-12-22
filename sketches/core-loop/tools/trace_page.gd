@@ -12,7 +12,7 @@ const DISTANCES := [5.0, 15.0, 40.0]
 const CELL := Vector2i(960, 540)
 const HIGH_M := 2.2
 const DUST := Vector2(18, -40)
-const YARD := Vector2(164, 552)
+const CANAL := Vector2(131, -155)
 # The wall stands beside a lane, as a ball would pass it.
 const WALL := Vector2(9, -40)
 const WALL_SIZE := Vector3(1.0, 5.0, 26.0)
@@ -22,7 +22,7 @@ const ON_DUST := [
 	{"id": "track", "kind": "track", "points": [[0, -2], [1.5, 24], [-3, 52]]},
 	{"id": "skid", "kind": "skid", "at": [0, 14], "yaw_deg": 0, "beside": "grease", "beside_at": [2.2, 6]},
 	{"id": "stop", "kind": "stop", "at": [0, 0], "yaw_deg": 0, "beside": "glove", "beside_at": [3, 1]},
-	{"id": "circle", "kind": "circle", "points": [[5, -8], [5, 10], [3.5, 13.5], [0, 15], [-3.5, 13.5], [-5, 10], [-3.5, 6.5], [0, 5], [3.5, 6.5], [5, 10], [5, 30]]},
+	{"id": "circle", "kind": "circle", "points": [[7, -8], [7.0, 12.0], [4.9, 16.9], [0.0, 19.0], [-4.9, 16.9], [-7.0, 12.0], [-4.9, 7.1], [-0.0, 5.0], [4.9, 7.1], [7.0, 12.0], [7, 30]]},
 	{"id": "scratches", "kind": "scratches", "at": [0, 2], "yaw_deg": 0},
 	{"id": "dent", "kind": "dent", "at": [0, 0], "yaw_deg": 0, "beside": "boot_print", "beside_at": [2.6, -1]},
 ]
@@ -52,7 +52,7 @@ static func run(game, terrain, _words: PackedStringArray) -> String:
 	for row in ON_DUST:
 		rows.append(await _row(tree, eye, terrain, stand, _moved(row, DUST, 0.0), DUST, Vector2(0, 1)))
 	for row in ON_CONCRETE:
-		rows.append(await _row(tree, eye, terrain, stand, _moved(row, YARD, -90.0), YARD, Vector2(-1, 0)))
+		rows.append(await _row(tree, eye, terrain, stand, _moved(row, CANAL, 0.0), CANAL, Vector2(0, 1)))
 	var wall := _wall(terrain, stand)
 	var beside := Vector2(WALL.x + WALL_SIZE.x * 0.5, WALL.y)
 	var lane := Vector2(beside.x + LANE_M, WALL.y)
