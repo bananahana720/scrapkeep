@@ -1,22 +1,35 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled;
+#include "res://assets/shaders/world_surface.gdshaderinc"
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
 
 // The underside is in the shadow of the quarry. Both channels of raking light
 // are baked against the actual stone, so a distant lamp survives shadow LODs.
 uniform sampler2D stone : source_color, filter_linear_mipmap, repeat_enable;
 uniform float dry_rock = 0.0;
 varying vec3 bed;
+varying vec3 point;
+varying vec3 face;
 
 void vertex() {
 	bed = VERTEX;
+	point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	face = MODEL_NORMAL_MATRIX * NORMAL;
 }
 
 void fragment() {
+	if (chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 n = normalize(NORMAL);
 	float edge = 1.0 - clamp(dot(n, VIEW), 0.0, 1.0);
 	float dist = length(VERTEX);
 	vec3 lit;
-	if (COLOR.a < .5) {
+	if (world_column_m > 0.0) {
+		Surface basalt = world_rock(point, normalize(face), 0.08, 0.0);
+		vec3 vein = basalt.normal;
+		float rake = 0.42 + 0.58 * max(dot(vein, vec3(-0.66, -0.59, 0.42)), 0.0);
+		vec3 lamps = vec3(2.6, 1.48, 0.69) * UV.x + vec3(1.07, 0.93, 0.82) * UV.y;
+		lit = basalt.albedo * (vec3(0.275, 0.251, 0.22) + lamps) * rake * basalt.occlusion;
+	} else if (COLOR.a < .5) {
 		if (dry_rock > 0.5) {
 			// Dark basalt pendants catch a little warm bounce from the lamps.
 			float tip = 1.0 - smoothstep(.0, .43, COLOR.a);

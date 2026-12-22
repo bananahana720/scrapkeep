@@ -1,16 +1,14 @@
-[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
 
 [ext_resource type="Shader" path="res://assets/park/spillway_tailwater.gdshader" id="1_shore"]
 [ext_resource type="Texture2D" path="res://assets/park/spillway_erosion.png" id="2_shelf"]
 [ext_resource type="Texture2D" path="res://assets/textures/pbr/nb3_w1_spillway_water_normal.png" id="3_ripple"]
-[ext_resource type="Texture2D" path="res://assets/textures/pbr/nb3_w1_spillway_water_albedo.png" id="4_curl"]
-[ext_resource type="Texture2D" path="res://assets/park/spillway_riverbed.png" id="5_bed"]
+[ext_resource type="Texture2D" path="res://assets/park/spillway_cloud.png" id="4_curl"]
 
 [resource]
 shader = ExtResource("1_shore")
-shader_parameter/riverbed = ExtResource("5_bed")
 shader_parameter/erosion = ExtResource("2_shelf")
-shader_parameter/whitewater = ExtResource("4_curl")
+shader_parameter/cloud = ExtResource("4_curl")
 shader_parameter/waves = ExtResource("3_ripple")
 shader_parameter/half_span = Vector2(30, 35)
 shader_parameter/bank_level_m = -0.75
