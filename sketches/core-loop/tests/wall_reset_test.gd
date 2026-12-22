@@ -53,7 +53,7 @@ func _built(park: String, id: String) -> Contraptions:
 	var map := ParkMap.new("res://src/world/park/%s.json" % park)
 	map.contraptions = map.contraptions.filter(func(spec: Dictionary) -> bool: return spec["id"] == id)
 	map.contraptions.append({"id": PLAIN, "kind": "cracked_wall", "at": Vector2(300.0, 0.0),
-		"size": Vector3(10.0, 6.0, 1.4), "turn": 0.0, "finish": "bore"})
+		"size": Vector3(10.0, 6.0, 1.4), "turn": 0.0, "recipe": "gauge", "finish": "bore"})
 	var devices := Contraptions.new()
 	root.add_child(devices)
 	devices.setup(map, func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, lift, z), CRUISE, GRAVITY)
