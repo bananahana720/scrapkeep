@@ -39,6 +39,8 @@ const HAND := 0.15
 ## Past the edge of the water its push fades over this, about a ball's radius.
 const SHORE_M := 0.8
 const HOOK_R := 1.4
+## The friction of what stands upright. A ball that meets a wall at a slant slides on along it; at full friction it stops.
+const WALL_GRIP := 0.2
 
 
 class Kicker:
@@ -413,6 +415,9 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, tint: String, solid: bool)
 		var body := StaticBody3D.new()
 		body.collision_layer = Augments.WORLD_MASK
 		body.collision_mask = 0
+		if size.y > minf(size.x, size.z):
+			body.physics_material_override = PhysicsMaterial.new()
+			body.physics_material_override.friction = WALL_GRIP
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = size
