@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c52r7p76fxn8r"
-path="res://.godot/imported/craft_metal_d.webp-e0a4ff5a779bb886a5360d91cc39ec6a.ctex"
+path.bptc="res://.godot/imported/craft_metal_d.webp-e0a4ff5a779bb886a5360d91cc39ec6a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/characters/craft_metal_d.webp"
-dest_files=["res://.godot/imported/craft_metal_d.webp-e0a4ff5a779bb886a5360d91cc39ec6a.ctex"]
+dest_files=["res://.godot/imported/craft_metal_d.webp-e0a4ff5a779bb886a5360d91cc39ec6a.bptc.ctex"]
 
 [params]
 

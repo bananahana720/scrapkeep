@@ -1,14 +1,17 @@
-"""The ball a pilot drives: two forged rims, a glass band between them, hinged petals over each hub,
-a seat hung level inside and a level ring round the outside that carries the weapon.
+"""The ball a pilot drives: a glass dome over a steel hull, both level, carried on two thin rims that roll.
 
 blender -b -P ball.py -- <pilot> <out glb>
 
 Pilot space: +X the pilot's right (the axle), +Y ahead, +Z up, ball radius 1 m. Nodes in the file:
-  Rims   turns with the roll    Level   stays level    Glass   the band, turns with the roll
-  Hook, HookArm, Gun            carriages that run round the weapon ring, and the arm that swings out of the first
-  Rims_c2..c5 and Level_c2..c5  what each turn of the craft adds
+  Rims, Keel        turn with the roll (Keel is a roller about its own axle)
+  Level, Hull       stay level; the cowl doors of the hull swing in the shader
+  Glass             the dome
+  Hook, HookDrum, HookArm, HookClaw, Gun   run round the weapon ring
+  vent_1..3         flaps on the back of the crown: origin on the hinge, a positive turn about X closes, a negative one opens
+  Door0..9          where each door hangs: origin on the hinge, X along it
+  Lamp, Tin1, Tin2 and the names in MARKS   where the lamp burns, the tins stand and later parts bolt on
 Vertex data for character_metal.gdshader: COLOR = coat colour (linear) and kind, UV = worn edge and open sky,
-UV2 = petal number and how far this point swings with it.
+UV2 = door number and whether this point swings with it.
 """
 import math
 import os
@@ -25,12 +28,21 @@ import body
 import clay
 from clay import F, length, noise, only, points, srgb, v3
 
-PAINT, STEEL, BRASS, GLAZE, HIDE = 0.0, 0.25, 0.5, 0.75, 1.0
-PETALS = 8
-RIM_X, RIM_R, HUB_R = 0.455, 0.985, 0.30
+PAINT, STEEL, BRASS, GLAZE, HIDE, LAMP = 0.0, 0.125, 0.25, 0.375, 0.5, 0.625
+WIDE, TALL, ROUND = 0.975, 0.985, 2.35  # the ball is a little fuller at the shoulders than a sphere
+BELT_Z, RIM_X = -0.12, 0.50
+RING_R, RING_Z = 1.135, -0.15
+LAMP_AT = (0.0, -0.02, 0.865)
+# Where things bolt on later. The names are shared with everyone who builds a part; hook and gun need the ring's path free.
+MARKS = {"Lamp": LAMP_AT, "Tin1": (0.44, -0.16, -0.300), "Tin2": (0.36, 0.06, -0.300), "lunch": (0.36, 0.06, -0.300),
+         "turn_1": (-0.78, -0.42, 0.34), "turn_2": (0.78, -0.42, 0.34), "turn_3": (0.0, 0.0, 1.0),
+         "turn_4_l": (-0.86, 0.10, -0.42), "turn_4_r": (0.86, 0.10, -0.42),
+         "pair_a": (-0.20, -0.86, -0.57), "pair_b": (0.20, -0.86, -0.57), "guard_ring": (0.0, 0.0, 0.80),
+         "carry": (-0.68, -0.68, -0.40), "lamp_front": (0.0, 0.88, -0.47),
+         "digits_l": (-0.76, -0.54, -0.44), "digits_r": (0.76, -0.54, -0.44)}
 
 LOOKS = {
-    "sable": {"coat": "3f7a78", "trim": "ad8748", "hide": "6b3d22", "yoke": "insulators"},
+    "sable": {"coat": "3f7a78", "trim": "ad8748", "hide": "6b3d22", "lining": "eadfc8", "yoke": "insulators"},
 }
 
 
@@ -38,7 +50,7 @@ class Kit:
     """Parts of one node, each with its colour and kind."""
 
     def __init__(self, name):
-        self.name, self.obs = name, []
+        self.name, self.obs, self.dice = name, [], np.random.default_rng(len(name) * 7)
 
     def put(self, ob, colour, kind, petal=-1, bevel=0.0, flat=40):
         me = ob.data
@@ -51,7 +63,14 @@ class Kit:
             bm.to_mesh(me)
             bm.free()
         n = len(me.vertices)
-        for key, value, size in (("tone", np.append(srgb(colour) if isinstance(colour, str) else colour, kind), 4),
+        # No two fittings are equally clean: some brass has gone brown, some steel dark.
+        tone = srgb(colour) if isinstance(colour, str) else v3(colour)
+        if kind == BRASS:
+            age = self.dice.choice([0.0, 0.25, 0.65, 0.85])
+            tone = tone * (1 - age) + srgb("4b3520") * age
+        elif kind == STEEL:
+            tone = tone * self.dice.uniform(0.72, 1.05)
+        for key, value, size in (("tone", np.append(tone, kind), 4),
                                  ("petal", v3((petal, 1.0 if petal >= 0 else 0.0)), 2)):
             a = me.attributes.new(key, "FLOAT_COLOR" if size == 4 else "FLOAT2", "POINT")
             a.data.foreach_set("color" if size == 4 else "vector", np.tile(np.asarray(value, F), n))
@@ -103,143 +122,292 @@ def sheet(name, spot, us, vs, thick):
     return body.outward(body.obj(name, np.concatenate([outer, inner]), f))
 
 
-def dome(s, a, t, lift=0.0):
-    """A point on the side of the ball: t 0 at the rim, 1 at the hub."""
-    x = 0.475 + (0.925 - 0.475) * t
-    r = math.sqrt(max(0.0, 0.985 ** 2 - x * x)) + 0.0
-    d = v3((x, r * math.cos(a), r * math.sin(a)))
-    d = d * (1 + lift / float(np.linalg.norm(d)))
-    return d * v3((s, 1, 1))
+def reach(x, y, z):
+    """How far the ball's skin lies from the middle along a direction."""
+    f = (np.abs(x) / WIDE) ** ROUND + (np.hypot(y, z) / TALL) ** ROUND
+    return f ** (-1 / ROUND)
+
+
+def skin(p, lift=0.0):
+    p = v3(p)
+    k = reach(*p)
+    return p * (k + lift / float(np.linalg.norm(p)))
+
+
+def round_at(x):
+    """Radius of the ball's round section at this place on the axle."""
+    return TALL * max(0.0, 1 - (abs(x) / WIDE) ** ROUND) ** (1 / ROUND)
+
+
+def level_line(z, sides, lift=0.0):
+    """The ball's outline cut level at a height."""
+    out = []
+    for i in range(sides):
+        a = math.tau * i / sides
+        k = 1.0
+        for _ in range(24):
+            q = v3((k * math.cos(a), k * math.sin(a), z))
+            k *= 1 + (reach(*q) - 1) * 0.7
+        out.append(v3((k * math.cos(a), k * math.sin(a), z)) * (1 + lift))
+    return np.array(out, F)
 
 
 def rims(look):
     k = Kit("Rims")
+    R, w = round_at(RIM_X), 0.027
     for s in (1, -1):
-        # a rail section: worn tread, two flanges, a deep web
-        w = 0.046
-        prof = [(0.985, -w), (0.992, -w + 0.008), (0.992, w - 0.008), (0.985, w), (0.955, w), (0.948, w * 0.45), (0.902, w * 0.45), (0.894, w), (0.872, w),
-                (0.872, -w), (0.894, -w), (0.902, -w * 0.45), (0.948, -w * 0.45), (0.955, -w)]
-        k.put(ring("rim", [(r, s * (RIM_X + h)) for r, h in prof], 84), "77736c", STEEL, flat=30)
-        for i in range(28):
-            a = math.tau * (i + 0.5) / 28
-            for side in (1, -1):
-                k.put(rivet(round_x(a, s * RIM_X + side * w * 0.45, 0.925), (side, 0, 0), 0.0125, 0.009), "8d8a83", STEEL)
-        for i in range(14):  # clamps that hold the glass
-            a = math.tau * i / 14
-            m = clay.rot(x=math.degrees(a))
-            k.put(box("clamp", round_x(a, s * (RIM_X - 0.066), 0.948), (0.030, 0.034, 0.010), m[:, [0, 2, 1]] * v3((1, 1, 1))), look["trim"], BRASS, bevel=0.004)
-            k.put(hexbolt(round_x(a, s * (RIM_X - 0.066), 0.958), round_x(a, 0, 1), 0.0125, 0.010), "77736c", STEEL)
-        # petals
-        for i in range(PETALS):
-            c = math.tau * (i + 0.5) / PETALS
-            wide = math.tau / PETALS * 0.5 - 0.022
-            n = i + (0 if s > 0 else PETALS)
-            us, vs = np.linspace(-1, 1, 7), np.linspace(0.0, 1.0, 9)
-            edge = lambda u, t: c + u * (wide - 0.012 * t)
-            k.put(sheet("petal", lambda u, t: dome(s, edge(u, t), t * 0.93 + 0.02), us, vs, 0.018), look["coat"], PAINT, n, 0.005)
-            # a pressed frame round each petal, a spine down the middle, the hinge and its knuckles
-            rail = lambda u, t0, t1, w_, h: sheet("rail", lambda uu, t: dome(s, edge(u, t0 + (t1 - t0) * t) + uu * w_, (t0 + (t1 - t0) * t) * 0.93 + 0.02, h), (-1, 1), np.linspace(0, 1, 8), h + 0.004)
-            for u in (-0.90, 0.90):
-                k.put(rail(u, 0.03, 0.97, 0.026, 0.012), "77736c", STEEL, n, 0.004)
-            k.put(rail(0.0, 0.10, 0.90, 0.030, 0.020), look["coat"], PAINT, n, 0.006)
-            for t in (0.05, 0.95):
-                k.put(sheet("cross", lambda u, v, t=t: dome(s, edge(u * 0.90, t), t * 0.93 + 0.02 + v * 0.030, 0.013), np.linspace(-1, 1, 6), (-1, 1), 0.017), "77736c", STEEL, n, 0.004)
-            for u in (-0.90, 0.90):
-                for t in np.linspace(0.10, 0.90, 6):
-                    at = dome(s, edge(u, t), t * 0.93 + 0.02, 0.011)
-                    k.put(rivet(at, at, 0.0095, 0.007), "8d8a83", STEEL, n)
-            for u in (-0.55, 0.0, 0.55):
-                a = c + u * wide
-                way = v3((0, -math.sin(a), math.cos(a)))
-                at = round_x(a, s * 0.500, 0.868)
-                k.put(body.lathe("knuckle", at - way * 0.045, way, [(0.0, 0.0), (0.019, 0.0), (0.021, 0.004), (0.021, 0.086), (0.019, 0.090), (0.0, 0.090)], 10), look["trim"] if u else "77736c", BRASS if u else STEEL, n if u else -1, flat=50)
-        # hub: bearing housing, bolt circle, grease cap
-        hub = [(0.0, 0.86), (0.335, 0.86), (0.350, 0.872), (0.350, 0.900), (0.325, 0.918), (0.262, 0.924), (0.250, 0.940), (0.250, 0.962), (0.236, 0.974), (0.160, 0.978), (0.150, 0.966), (0.118, 0.966), (0.0, 0.966)]
-        k.put(body.lathe("hub", (0, 0, 0), (s, 0, 0), hub, 40), "77736c", STEEL, flat=35)
-        k.put(body.lathe("band", (0, 0, 0), (s, 0, 0), [(0.2515, 0.944), (0.258, 0.946), (0.258, 0.958), (0.2515, 0.960)], 40), look["trim"], BRASS)
-        for i in range(16):
-            a = math.tau * (i + 0.5) / 16
-            k.put(hexbolt(round_x(a, s * 0.918, 0.292), (s, 0, 0), 0.017, 0.014), "8d8a83", STEEL)
-        for i in range(PETALS):  # spokes behind the petals, seen when they open
-            a = math.tau * i / PETALS
-            k.put(body.tube("spoke", [round_x(a, s * 0.49, 0.875), round_x(a, s * 0.70, 0.62), round_x(a, s * 0.855, 0.27)], [0.024, 0.020, 0.026], 8), "5e5a55", STEEL)
+        prof = [(R + 0.052, -w), (R + 0.058, -w + 0.006), (R + 0.058, w - 0.006), (R + 0.052, w), (R + 0.034, w), (R + 0.030, w * 0.4),
+                (R + 0.012, w * 0.4), (R + 0.008, w), (R - 0.004, w), (R - 0.004, -w), (R + 0.008, -w), (R + 0.012, -w * 0.4), (R + 0.030, -w * 0.4), (R + 0.034, -w)]
+        k.put(ring("rim", [(r, s * (RIM_X + h)) for r, h in prof], 96), "77736c", STEEL, flat=30)
+        for i in range(24):  # the bolts show that it turns
+            a = math.tau * i / 24
+            k.put(hexbolt(round_x(a, s * RIM_X, R + 0.057), round_x(a, 0, 1), 0.015, 0.008), look["trim"], BRASS)
     return k
+
+
+KEEL_AT = (0.0, 0.0, -0.735)
+
+
+def keel(look):
+    """The roller under the hull that carries the weight."""
+    k = Kit("Keel")
+    at = v3(KEEL_AT) - v3((0.30, 0, 0))
+    prof = [(0.0, 0.0), (0.225, 0.0), (0.250, 0.012), (0.262, 0.060), (0.264, 0.300), (0.262, 0.540), (0.250, 0.588), (0.225, 0.600), (0.0, 0.600)]
+    k.put(body.lathe("drum", at, (1, 0, 0), prof, 36), "4c4843", STEEL, flat=35)
+    for i in range(14):
+        a = math.tau * i / 14
+        for x in (-0.15, 0.15):
+            k.put(box("cleat", v3(KEEL_AT) + round_x(a, x, 0.263), (0.125, 0.012, 0.010), clay.rot(x=math.degrees(a) - 90)), "5e5a55", STEEL)
+    return k
+
+
+def door(k, look, n, spot, us, vs):
+    """One cowl: a pressed plate with a frame, a spine and rivets, hung on two knuckles from its upper edge."""
+    k.put(sheet("door", lambda u, v: spot(u, v), us, vs, 0.020), look["coat"], PAINT, n, 0.005)
+    top, foot = 0.05, 0.94
+    for u in (-0.90, 0.90):
+        k.put(sheet("rail", lambda uu, v, u=u: spot(u + uu * 0.055, top + (foot - top) * v, 0.011), (-1, 1), np.linspace(0, 1, len(vs)), 0.015), "77736c", STEEL, n, 0.004)
+    for v0 in (top, foot):
+        k.put(sheet("cross", lambda u, v, v0=v0: spot(u * 0.92, v0 + v * 0.028, 0.012), us, (-1, 1), 0.016), "77736c", STEEL, n, 0.004)
+    k.put(sheet("spine", lambda uu, v: spot(uu * 0.10, 0.14 + 0.72 * v, 0.020), (-1, 1), np.linspace(0, 1, len(vs)), 0.024), look["coat"], PAINT, n, 0.006)
+    for u in (-0.90, 0.90):
+        for v in np.linspace(0.12, 0.88, 5):
+            at = spot(u, v, 0.010)
+            k.put(rivet(at, at, 0.011, 0.008), "8d8a83", STEEL, n)
+    a, b = spot(-1, 0.0, 0.008), spot(1, 0.0, 0.008)
+    way = (b - a) / np.linalg.norm(b - a)
+    pin = (a + b) * 0.5
+    for t in (0.22, 0.78):
+        at = a + (b - a) * t
+        k.put(body.lathe("knuckle", at - way * 0.055, way, [(0.0, 0.0), (0.020, 0.0), (0.023, 0.004), (0.023, 0.106), (0.020, 0.110), (0.0, 0.110)], 10), look["trim"], BRASS, n, flat=50)
+    return pin, way
+
+
+def hull(look):
+    """Below the belt: ten cowl doors in three rows, and a keel plate with the roller in its slot."""
+    k, hinges = Kit("Hull"), {}
+    top = BELT_Z - 0.085
+    n = 0
+    for fore in (1, -1):  # between the rims, ahead and behind: pairs of doors
+        for s in (1, -1):
+            def spot(u, v, lift=0.0, fore=fore, s=s):
+                x = s * (0.232 + 0.205 * u)
+                r = round_at(x)
+                a0, a1 = math.asin(top / r), math.radians(-61)
+                a = a0 + (a1 - a0) * v
+                p = v3((x, fore * r * math.cos(a), r * math.sin(a)))
+                return p * (1 + lift / float(np.linalg.norm(p)))
+            hinges[n] = door(k, look, n, spot, np.linspace(-1, 1, 5), np.linspace(0, 1, 9))
+            n += 1
+    out = round_at(0.565)
+    for s in (1, -1):  # outside the rims: three cowls a side
+        for y0, y1 in ((0.285, 0.800), (-0.270, 0.270), (-0.800, -0.285)):
+            def spot(u, v, lift=0.0, s=s, y0=y0, y1=y1):
+                y = y0 + (y1 - y0) * (u + 1) / 2
+                low = -math.sqrt(max(out ** 2 - y * y, 0.0))
+                z = top + (min(low, top - 0.02) - top) * v
+                r = min(math.hypot(y, z), out)
+                x = WIDE * max(0.0, 1 - (r / TALL) ** ROUND) ** (1 / ROUND)
+                p = v3((s * x, y, z))
+                return p * (1 + lift / float(np.linalg.norm(p)))
+            hinges[n] = door(k, look, n, spot, np.linspace(-1, 1, 7), np.linspace(0, 1, 7))
+            n += 1
+    # a dark inner skin, so no daylight shows between the doors
+    turn, rows = 48, []
+    for v in np.linspace(0, 1, 9):
+        for i in range(turn):
+            a, e = math.tau * i / turn, math.radians(-9 - 81 * v * 0.999)
+            rows.append(skin((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))) * 0.945)
+    k.put(body.outward(body.obj("inner", rows, body.net((9, turn), close_u=True))), "2e2a26", PAINT, flat=180)
+    # keel plates either side of the roller, and the dark frame seen when a door stands open
+    for s in (1, -1):
+        def spot(u, v, s=s):
+            x = s * (0.385 + 0.055 * u)
+            r = round_at(x)
+            a = math.radians(-60 - 60 * v)
+            return v3((x, r * math.cos(a), r * math.sin(a)))
+        k.put(sheet("keel", spot, (-1, 1), np.linspace(0, 1, 14), 0.05), "5e5a55", STEEL, bevel=0.006)
+        for a0 in (-50, -30, -150, -130):
+            line = [v3((s * 0.44, 0.93 * round_at(0.44) * math.cos(math.radians(a)), 0.93 * round_at(0.44) * math.sin(math.radians(a)))) for a in np.linspace(a0 - 14, a0 + 14, 5)]
+            k.put(body.tube("rib", line, [0.022] * 5, 6), "4c4843", STEEL)
+    return k, hinges
 
 
 def level(look):
     k = Kit("Level")
-    # outside: the weapon ring on two arms from the hub pins
-    R, h, w = 1.135, 0.030, 0.016
-    k.put(ring("ring", [(R - w, -h), (R + w * 0.4, -h), (R + w, -h * 0.55), (R + w, h * 0.55), (R + w * 0.4, h), (R - w, h), (R - w, h * 0.6), (R - w * 0.2, h * 0.45), (R - w * 0.2, -h * 0.45), (R - w, -h * 0.6)], 96, "z"), "77736c", STEEL, flat=30)
+    # the belt the dome sits in and the doors hang from
+    loop = level_line(BELT_Z, 96)
+    out = loop * v3((1, 1, 0))
+    out /= length(out)[:, None]
+    prof = [(-0.030, 0.050), (0.014, 0.052), (0.020, 0.046), (0.020, 0.030), (0.034, 0.024), (0.038, 0.016), (0.038, -0.036), (0.030, -0.044), (0.008, -0.050), (-0.030, -0.050)]
+    rows = np.array([p + o * a + v3((0, 0, b)) for p, o in zip(loop, out) for a, b in prof], F)
+    k.put(body.outward(body.obj("belt", rows, body.net((96, len(prof)), close_u=True, close_v=True))), "77736c", STEEL, flat=30)
+    for i in range(0, 96, 4):
+        way = out[i]
+        if abs(abs(loop[i][0]) - RIM_X) < 0.06:
+            continue
+        k.put(hexbolt(loop[i] + way * 0.037 + v3((0, 0, -0.010)), way, 0.017, 0.013), "8d8a83", STEEL)
+        if i % 8 == 0:  # clamps on the edge of the glass
+            t = clay.rot(z=math.degrees(math.atan2(way[1], way[0])))
+            k.put(box("clamp", loop[i] + way * 0.010 + v3((0, 0, 0.062)), (0.018, 0.034, 0.026), t), look["trim"], BRASS, bevel=0.005)
+    # where the rims run through the belt: a block with two rollers each
+    R = round_at(RIM_X)
+    for s in (1, -1):
+        for fore in (1, -1):
+            y = fore * math.sqrt((R + 0.02) ** 2 - BELT_Z ** 2)
+            for side in (-1, 1):
+                k.put(box("guide", (s * RIM_X + side * 0.058, y, BELT_Z), (0.022, 0.070, 0.072)), look["coat"], PAINT, bevel=0.010)
+                k.put(hexbolt((s * RIM_X + side * 0.080, y, BELT_Z), (side, 0, 0), 0.026, 0.014), look["trim"], BRASS)
+    # the weapon ring on six brackets
+    h, w = 0.028, 0.015
+    k.put(ring("ring", [(RING_R - w, RING_Z - h), (RING_R + w * 0.4, RING_Z - h), (RING_R + w, RING_Z - h * 0.55), (RING_R + w, RING_Z + h * 0.55), (RING_R + w * 0.4, RING_Z + h),
+                        (RING_R - w, RING_Z + h), (RING_R - w * 0.2, RING_Z + h * 0.45), (RING_R - w * 0.2, RING_Z - h * 0.45)], 96, "z"), "77736c", STEEL, flat=30)
     for i in range(48):
         a = math.tau * (i + 0.5) / 48
-        k.put(box("tooth", (R * math.cos(a), R * math.sin(a), h + 0.006), (0.011, 0.016, 0.009), clay.rot(z=math.degrees(a))), look["trim"], BRASS)
+        k.put(box("tooth", (RING_R * math.cos(a), RING_R * math.sin(a), RING_Z + h + 0.005), (0.010, 0.015, 0.008), clay.rot(z=math.degrees(a))), look["trim"], BRASS)
+    for deg in (0, 62, 118, 180, 242, 298):
+        a = math.radians(deg)
+        way = v3((math.cos(a), math.sin(a), 0))
+        k.put(body.tube("bracket", [way * 1.00 + v3((0, 0, BELT_Z - 0.03)), way * 1.07 + v3((0, 0, RING_Z - 0.035)), way * 1.128 + v3((0, 0, RING_Z - 0.026))], [0.022, 0.020, 0.018], 8), "5e5a55", STEEL)
+    # inside: a pale canvas lining laced to the belt, a deck, the seat on its ring
+    n_, m = 60, 10
+    brim = level_line(BELT_Z + 0.030, n_) * v3((0.955, 0.955, 1.0))
+    rows = []
+    for j in range(m):
+        t = j / (m - 1)
+        for i in range(n_):
+            q = brim[i] * v3((1, 1, 0))
+            a = math.radians(90 * t)
+            fold = 1 - 0.012 * (0.5 + 0.5 * math.cos(math.tau * i / 5)) * math.sin(math.pi * min(1, t * 1.4))
+            p = q * (0.42 + 0.58 * math.cos(a) ** 0.62) * fold + v3((0, 0, brim[i][2] - 0.575 * math.sin(a) ** 0.9))
+            rows.append(p * min(1.0, 0.925 * reach(*p)))
+    lining = body.obj("lining", rows, [((j * n_ + i), (j * n_ + (i + 1) % n_), ((j + 1) * n_ + (i + 1) % n_), ((j + 1) * n_ + i)) for j in range(m - 1) for i in range(n_)])
+    me = lining.data
+    if np.dot(np.array(me.polygons[5].normal), rows[me.polygons[5].vertices[0]] * v3((1, 1, 0))) > 0:
+        me.flip_normals()
+    k.put(lining, look["lining"], PAINT, flat=180)
+    k.put(body.tube("hem", list(brim) + [brim[0]], [0.016] * (n_ + 1), 6), look["hide"], HIDE)
+    k.put(body.lathe("deck", (0, 0, -0.672), (0, 0, 1), [(0.0, 0.0), (0.46, 0.0), (0.46, 0.012), (0.0, 0.012)], 40), "77736c", STEEL)
+    for x in np.linspace(-0.36, 0.36, 9):
+        k.put(box("slat", (x, 0.0, -0.655), (0.014, math.sqrt(0.44 ** 2 - x * x), 0.006)), "8a6a48", HIDE)
+    k.put(ring("gimbal", [(0.700, -0.355), (0.725, -0.355), (0.731, -0.349), (0.731, -0.325), (0.725, -0.319), (0.700, -0.319)], 60, "z"), look["trim"], BRASS, flat=30)
     for s in (1, -1):
-        pin = [(0.0, 0.94), (0.105, 0.94), (0.105, 0.995), (0.120, 1.002), (0.120, 1.040), (0.105, 1.050), (0.070, 1.054), (0.066, 1.110), (0.0, 1.110)]
-        k.put(body.lathe("pin", (0, 0, 0), (s, 0, 0), pin, 28), look["trim"], BRASS, flat=35)
-        k.put(box("shoe", (s * 1.125, 0, 0), (0.030, 0.090, 0.055)), "77736c", STEEL, bevel=0.012)
-        for y in (-0.06, 0.06):
-            k.put(hexbolt((s * 1.155, y, 0.0), (s, 0, 0), 0.017, 0.014), "8d8a83", STEEL)
-    # inside: the seat frame hangs from the hubs
-    for s in (1, -1):
-        k.put(body.tube("hanger", body.curve([(s * 0.88, 0, 0), (s * 0.80, -0.02, -0.10), (s * 0.70, -0.04, -0.34), (s * 0.44, -0.04, -0.60), (s * 0.20, -0.04, -0.68)], 5), [0.030] * 21, 10), "5e5a55", STEEL)
-    k.put(ring("gimbal", [(0.735, -0.355), (0.760, -0.355), (0.766, -0.349), (0.766, -0.325), (0.760, -0.319), (0.735, -0.319)], 60, "z"), look["trim"], BRASS, flat=30)
-    k.put(box("deck", (0, 0.02, -0.665), (0.27, 0.40, 0.014)), "5e5a55", STEEL, bevel=0.006)
-    for x in (-0.24, 0.24):
-        k.put(body.tube("runner", [(x, -0.36, -0.635), (x, 0.44, -0.635)], [0.020, 0.020], 8), "77736c", STEEL)
-    # a low bucket seat: shell, stuffed leather in channels, piping
-    seat = clay.Clay().add(clay.block((0, 0.02, -0.535), (0.205, 0.215, 0.046), 0.040)).add(clay.block((0, -0.205, -0.375), (0.205, 0.045, 0.190), 0.040, clay.rot(x=12)), 0.05)
-    seat.add(clay.limb((0.195, 0.16, -0.470), (0.200, -0.17, -0.400), 0.036, 0.042), 0.03)
+        k.put(body.tube("hanger", body.curve([(s * 0.925, 0, -0.13), (s * 0.84, 0, -0.20), (s * 0.73, 0, -0.337)], 4), [0.022] * 9, 8), "5e5a55", STEEL)
+        k.put(body.tube("cradle", body.curve([(s * 0.71, 0, -0.337), (s * 0.45, -0.03, -0.56), (s * 0.15, -0.04, -0.60)], 5), [0.024] * 11, 8), "5e5a55", STEEL)
+    seat = clay.Clay().add(clay.block((0, 0.02, -0.535), (0.205, 0.215, 0.046), 0.040)).add(clay.block((0, -0.205, -0.420), (0.205, 0.042, 0.145), 0.038, clay.rot(x=12)), 0.05)
+    seat.add(clay.limb((0.195, 0.16, -0.480), (0.200, -0.17, -0.430), 0.034, 0.038), 0.03)
     seat.relief(lambda p: -0.010 * np.exp(-((np.abs(np.mod(p[:, 0] + 0.0325, 0.065) - 0.0325) / 0.0075) ** 2)) * (np.abs(p[:, 0]) < 0.17) * clay.ramp(np.abs(p[:, 0]), 0.175, 0.150))
-    k.put(seat.mesh("seat", (-0.27, -0.33, -0.62), (0.27, 0.27, -0.13), 0.006, 2600), look["hide"], HIDE, flat=180)
-    shell = clay.Clay().add(clay.block((0, 0.01, -0.585), (0.215, 0.225, 0.030), 0.024)).add(clay.block((0, -0.262, -0.395), (0.215, 0.018, 0.205), 0.016, clay.rot(x=12)), 0.03)
-    k.put(shell.mesh("bucket", (-0.27, -0.36, -0.65), (0.27, 0.28, -0.13), 0.007, 700), look["coat"], PAINT, flat=60)
-    for x in (-0.16, 0.16):
-        k.put(body.tube("leg", [(x, -0.05, -0.665), (x, -0.05, -0.60)], [0.026, 0.026], 10), "77736c", STEEL)
+    k.put(seat.mesh("seat", (-0.27, -0.33, -0.62), (0.27, 0.27, -0.20), 0.006, 2600), look["hide"], HIDE, flat=180)
+    shell = clay.Clay().add(clay.block((0, 0.01, -0.585), (0.215, 0.225, 0.030), 0.024)).add(clay.block((0, -0.262, -0.435), (0.215, 0.018, 0.160), 0.016, clay.rot(x=12)), 0.03)
+    k.put(shell.mesh("bucket", (-0.27, -0.36, -0.65), (0.27, 0.28, -0.20), 0.007, 700), look["coat"], PAINT, flat=60)
+    # the tray beside the seat that carries the tins
+    k.put(box("tray", (0.40, -0.05, -0.316), (0.085, 0.190, 0.007), clay.rot(z=18)), look["trim"], BRASS, bevel=0.004)
+    k.put(body.tube("stay", [(0.40, -0.05, -0.32), (0.52, 0.0, -0.36), (0.62, 0.0, -0.40)], [0.014] * 3, 8), "5e5a55", STEEL)
     # the desk in front: low, so the pilot is never hidden
     k.put(box("desk", (0, 0.60, -0.330), (0.215, 0.050, 0.085), clay.rot(x=-28)), look["coat"], PAINT, bevel=0.014)
-    k.put(body.tube("post", [(0, 0.44, -0.655), (0, 0.60, -0.40)], [0.034, 0.028], 10), "5e5a55", STEEL)
+    k.put(body.tube("post", [(0, 0.40, -0.655), (0, 0.60, -0.40)], [0.034, 0.028], 10), "5e5a55", STEEL)
     face = clay.rot(x=-28)
-    out = face @ v3((0, -1, 0))
+    away = face @ v3((0, -1, 0))
     for x, r in ((-0.120, 0.052), (0.0, 0.062), (0.120, 0.052)):
-        at = v3((x, 0.60, -0.330)) + out * 0.050
-        k.put(body.lathe("bezel", at, out, [(r, 0.0), (r, 0.012), (r * 0.94, 0.018), (r * 0.84, 0.018), (r * 0.82, 0.008), (0.0, 0.008)], 24), look["trim"], BRASS, flat=35)
-        k.put(body.lathe("dial", at, out, [(r * 0.80, 0.0095), (0.0, 0.0095)], 20), "e6dcc3", GLAZE)
-        k.put(box("needle", at + out * 0.0125, (0.0022, 0.0015, r * 0.52), face @ clay.rot(y=-35 + 250 * x)), "8e2a1c", PAINT)
-    if look["yoke"] == "insulators":
-        lantern(k, look)
+        at = v3((x, 0.60, -0.330)) + away * 0.050
+        k.put(body.lathe("bezel", at, away, [(r, 0.0), (r, 0.012), (r * 0.94, 0.018), (r * 0.84, 0.018), (r * 0.82, 0.008), (0.0, 0.008)], 24), look["trim"], BRASS, flat=35)
+        k.put(body.lathe("dial", at, away, [(r * 0.80, 0.0095), (0.0, 0.0095)], 20), "e6dcc3", GLAZE)
+        k.put(box("needle", at + away * 0.0125, (0.0022, 0.0015, r * 0.52), face @ clay.rot(y=-35 + 250 * x)), "8e2a1c", PAINT)
+    crown(k, look)
     return k
 
 
+def crown(k, look):
+    """What stands on the dome: a boss through the glass, the lamp under it, and the pilot's own sign on top."""
+    k.put(body.lathe("boss", (0, 0, 0.955), (0, 0, 1), [(0.0, 0.0), (0.105, 0.0), (0.112, 0.012), (0.112, 0.040), (0.098, 0.050), (0.060, 0.056), (0.050, 0.080), (0.0, 0.080)], 28), look["trim"], BRASS, flat=35)
+    for i in range(6):
+        a = math.tau * i / 6
+        k.put(hexbolt((0.086 * math.cos(a), 0.086 * math.sin(a), 1.002), (0, 0, 1), 0.014, 0.011), "8d8a83", STEEL)
+    x, y, z = LAMP_AT
+    k.put(body.tube("rod", [(0, 0, 0.98), (x, y, z + 0.075)], [0.012, 0.012], 8), "77736c", STEEL)
+    k.put(body.lathe("shade", (x, y, z + 0.085), (0, 0, -1), [(0.0, 0.0), (0.030, 0.0), (0.034, 0.022), (0.085, 0.055), (0.120, 0.078), (0.123, 0.084), (0.116, 0.083), (0.080, 0.062), (0.028, 0.032), (0.0, 0.032)], 26), look["coat"], PAINT, flat=40)
+    k.put(body.lathe("bulb", (x, y, z + 0.054), (0, 0, -1), [(0.016, 0.0), (0.030, 0.018), (0.036, 0.040), (0.028, 0.062), (0.012, 0.072), (0.0, 0.074)], 14), "ffe2b0", LAMP, flat=60)
+    vent_seats(k, look)
+    if look["yoke"] == "insulators":
+        lantern(k, look)
+
+
+VENT_Y = (-0.180, -0.370)  # hinge and free edge, on the back of the crown
+VENT_X = (-0.235, 0.0, 0.235)
+
+
+def vent_spot(x, y, lift):
+    return skin((x, y, math.sqrt(max(0.05, 0.93 - x * x - y * y))), lift)
+
+
+def vent_seats(k, look):
+    """Three copper throats let into the glass behind the lamp, each with dark slats under its flap."""
+    y0, y1 = VENT_Y
+    for x in VENT_X:
+        rim = [vent_spot(x + u * 0.108, y0 + (y1 - y0) * v, 0.010) for u, v in ((-1, -0.04), (1, -0.04), (1, 1.04), (-1, 1.04), (-1, -0.04))]
+        k.put(body.tube("throat", rim, [0.013] * 5, 6), "b5673a", BRASS)
+        k.put(sheet("dark", lambda u, v, x=x: vent_spot(x + u * 0.100, y0 + (y1 - y0) * v, 0.004), (-1, 0, 1), np.linspace(0, 1, 5), 0.030), "1b1815", PAINT)
+        for v in (0.2, 0.4, 0.6, 0.8):
+            k.put(sheet("slat", lambda u, w, x=x, v=v: vent_spot(x + u * 0.096, y0 + (y1 - y0) * (v + 0.030 * w), 0.012), (-1, 0, 1), (-1, 1), 0.008), "5e5a55", STEEL)
+
+
+def vent(look, n):
+    """One flap that lies shut on its throat. It turns about its front edge, so it opens toward whoever drives behind."""
+    k, x, (y0, y1) = Kit("vent_%d" % (n + 1)), VENT_X[n], VENT_Y
+    spot = lambda u, v, lift=0.0: vent_spot(x + u * 0.104, y0 + (y1 - y0) * v, 0.030 + lift)
+    k.put(sheet("flap", spot, np.linspace(-1, 1, 5), np.linspace(0, 1, 6), 0.012), "b5673a", BRASS, bevel=0.003)
+    for u in (-0.55, 0.0, 0.55):
+        k.put(sheet("crease", lambda uu, v, u=u: spot(u + uu * 0.07, 0.14 + 0.72 * v, 0.010), (-1, 1), np.linspace(0, 1, 5), 0.012), "b5673a", BRASS)
+    k.put(sheet("lip", lambda u, v: spot(u, 0.95 + 0.05 * v, 0.008), np.linspace(-1, 1, 5), (-1, 1), 0.020), look["trim"], BRASS)
+    for t in (-0.6, 0.6):
+        at = spot(t, 0.0, 0.004)
+        k.put(body.lathe("knuckle", at - v3((0.030, 0, 0)), (1, 0, 0), [(0.0, 0.0), (0.012, 0.0), (0.014, 0.003), (0.014, 0.057), (0.012, 0.060), (0.0, 0.060)], 9), "77736c", STEEL, flat=50)
+    return k, tuple(spot(0.0, 0.0, 0.004))
+
+
 def lantern(k, look):
-    """Sable's outline: a carrying bail over the top with three glazed insulators and a copper line."""
-    arc = [(1.105 * math.cos(a), 0.0, 1.105 * math.sin(a)) for a in np.linspace(math.radians(4), math.radians(176), 33)]
-    k.put(body.tube("bail", arc, [0.026] * 33, 10, flat=0.7), "77736c", STEEL)
+    """Sable's outline: a short yoke with three glazed insulators and a copper line between them."""
+    arc = [(0.36 * u, 0.0, 1.052 - 0.075 * u * u) for u in np.linspace(-1, 1, 15)]
+    k.put(body.tube("yoke", arc, [0.024] * 15, 10, flat=0.8), "77736c", STEEL)
     tops = []
-    for deg, tall in ((62, 1.0), (90, 1.18), (118, 1.0)):
-        a = math.radians(deg)
-        way = v3((math.cos(a), 0, math.sin(a)))
-        at = way * 1.105
-        k.put(body.lathe("foot", at, way, [(0.046, -0.026), (0.046, 0.030), (0.034, 0.040), (0.0, 0.040)], 16), look["trim"], BRASS, flat=35)
-        prof, z = [(0.024, 0.036)], 0.036
+    for u, tall in ((-0.86, 1.0), (0.0, 1.25), (0.86, 1.0)):
+        at = v3((0.36 * u, 0, 1.052 - 0.075 * u * u))
+        way = v3((0.42 * u, 0, 1))
+        way /= np.linalg.norm(way)
+        k.put(body.lathe("foot", at, way, [(0.044, -0.026), (0.044, 0.028), (0.034, 0.038), (0.0, 0.038)], 16), look["trim"], BRASS, flat=35)
+        prof, z = [(0.024, 0.034)], 0.034
         for i in range(3):
-            r = 0.062 - 0.006 * i
+            r = 0.066 - 0.007 * i
             prof += [(0.028, z), (r * 0.80, z + 0.004 * tall), (r, z + 0.012 * tall), (r * 0.96, z + 0.021 * tall), (0.034, z + 0.036 * tall)]
             z += 0.040 * tall
         prof += [(0.026, z), (0.030, z + 0.012), (0.022, z + 0.022), (0.0, z + 0.024)]
-        k.put(body.lathe("insulator", at, way, prof, 22), "6b2f1a", GLAZE, flat=60)
+        k.put(body.lathe("insulator", at, way, prof, 22), "7a3018", GLAZE, flat=60)
         tops.append(at + way * (z + 0.006))
-    ends = [v3((1.105 * math.cos(math.radians(d)), 0.0, 1.105 * math.sin(math.radians(d)))) for d in (24, 156)]
-    line = [ends[0], tops[0], tops[1], tops[2], ends[1]]
-    for a, b in zip(line[:-1], line[1:]):
-        sag = [a + (b - a) * t + v3((0, 0, -0.030 * math.sin(math.pi * t))) + (a + b) * 0.012 * math.sin(math.pi * t) for t in np.linspace(0, 1, 8)]
+    for a, b in zip(tops[:-1], tops[1:]):
+        sag = [a + (b - a) * t + v3((0, 0, -0.035 * math.sin(math.pi * t))) for t in np.linspace(0, 1, 8)]
         k.put(body.tube("line", sag, [0.0095] * 8, 7), "b5673a", BRASS)
-    for e in ends:
-        way = e / np.linalg.norm(e)
-        k.put(body.lathe("clip", e, way, [(0.036, -0.03), (0.036, 0.022), (0.020, 0.032), (0.0, 0.032)], 12), look["trim"], BRASS, flat=35)
 
 
-RING_R = 1.135
 ARM_AT = (0.0, 1.150, -0.085)
 
 
@@ -252,18 +420,26 @@ def carriage(k, look, up):
 
 
 def hook(look):
-    """The harpoon's winch: a drum of copper line under the ring. The arm that aims it is a part of its own."""
+    """The harpoon's winch frame under the ring. The drum, the arm that aims and the claw are parts of their own."""
     k = Kit("Hook")
     carriage(k, look, -1)
     for x in (-0.078, 0.078):
         k.put(sheet_plate([(1.085, -0.075), (1.205, -0.075), (1.222, -0.105), (1.180, -0.205), (1.110, -0.205), (1.068, -0.150)], x, 0.008), look["coat"], PAINT, bevel=0.003)
         k.put(hexbolt((x + math.copysign(0.008, x), 1.150, -0.085), (math.copysign(1, x), 0, 0), 0.020, 0.014), "8d8a83", STEEL)
+    return k
+
+
+DRUM_AT = (0.0, 1.145, -0.155)
+
+
+def hook_drum(look):
+    k = Kit("HookDrum")
     drum = [(0.0, -0.066), (0.058, -0.066), (0.058, -0.056)]
     for i in range(7):
         z = -0.052 + i * 0.0150
         drum += [(0.040, z), (0.0475, z + 0.0037), (0.0475, z + 0.0112)]
     drum += [(0.040, 0.054), (0.058, 0.056), (0.058, 0.066), (0.0, 0.066)]
-    k.put(body.lathe("drum", (0, 1.145, -0.155), (1, 0, 0), drum, 22), "b5673a", BRASS, flat=35)
+    k.put(body.lathe("drum", DRUM_AT, (1, 0, 0), drum, 22), "b5673a", BRASS, flat=35)
     k.put(body.tube("crank", [(0.088, 1.145, -0.155), (0.118, 1.145, -0.155), (0.122, 1.190, -0.170), (0.150, 1.190, -0.170)], [0.009] * 4, 8), "77736c", STEEL)
     return k
 
@@ -334,10 +510,19 @@ def spark_gun(look):
 
 
 def glass():
-    xs = np.linspace(-(RIM_X - 0.040), RIM_X - 0.040, 7)
-    prof = [(0.952 - 0.022 * (x / 0.415) ** 2, x) for x in xs]
-    rows = [round_x(math.tau * k / 84, x, r) for k in range(84) for r, x in prof]
-    ob = body.obj("Glass", rows, body.net((84, 7), close_v=True), [(k / 84.0, j / 6.0) for k in range(84) for j in range(7)])
+    """The dome. UV.x runs round it, UV.y from the belt (0) to the crown (1)."""
+    n, m = 84, 22
+    foot = level_line(BELT_Z + 0.01, n)
+    rows, uv = [], []
+    for j in range(m):
+        t = j / (m - 1)
+        for i in range(n):
+            low = math.asin(foot[i][2] / np.linalg.norm(foot[i]))
+            e = low + (math.radians(89.9) - low) * t
+            a = math.tau * i / n
+            rows.append(skin((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))))
+            uv.append((i / n, t))
+    ob = body.obj("Glass", rows, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(m - 1) for i in range(n)], uv)
     me = ob.data
     if np.dot(np.array(me.polygons[3].normal), rows[me.polygons[3].vertices[0]]) < 0:
         me.flip_normals()
@@ -386,12 +571,24 @@ def main():
     pilot, out = sys.argv[sys.argv.index("--") + 1:][:2]
     look = LOOKS[pilot]
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    made = [finish(rims(look), []), finish(level(look), []), finish(hook(look), []), finish(spark_gun(look), [])]
-    for part, pivot in ((hook_arm(look), ARM_AT), (claw(look), ARM_AT)):
+    doors, hinges = hull(look)
+    made = [finish(rims(look), []), finish(level(look), []), finish(doors, [])]
+    for part, pivot, drop in ((keel(look), KEEL_AT, 0.0), (hook(look), (0, 0, 0), RING_Z), (spark_gun(look), (0, 0, 0), RING_Z), (hook_drum(look), DRUM_AT, RING_Z),
+                              (hook_arm(look), ARM_AT, RING_Z), (claw(look), ARM_AT, RING_Z), *((*vent(look, n), 0.0) for n in range(3))):
         ob = finish(part, [])
         ob.data.transform(Matrix.Translation(-Vector(pivot)))
-        ob.location = pivot
+        ob.location = Vector(pivot) + Vector((0, 0, drop))
         made.append(ob)
+    for name, at in MARKS.items():
+        mark = bpy.data.objects.new(name, None)
+        mark.location = at
+        bpy.context.scene.collection.objects.link(mark)
+    for n, (pin, way) in hinges.items():
+        mark = bpy.data.objects.new("Door%d" % n, None)
+        side = np.cross(way, (0, 0, 1))
+        mark.matrix_world = Matrix((tuple(way), tuple(side), tuple(np.cross(way, side)))).transposed().to_4x4()
+        mark.location = tuple(pin)
+        bpy.context.scene.collection.objects.link(mark)
     body.slot(glass(), "glass")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_yup=True, export_animations=False, export_materials="EXPORT",

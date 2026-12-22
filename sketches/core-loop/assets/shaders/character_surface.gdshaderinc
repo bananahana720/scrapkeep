@@ -20,6 +20,14 @@ float chr_noise(vec2 p) {
 	return mix(mix(chr_hash(i), chr_hash(i + vec2(1.0, 0.0)), f.x), mix(chr_hash(i + vec2(0.0, 1.0)), chr_hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+// ---- cabin lamp ---------------------------------------------------------
+// One bare bulb close by, for surfaces that share its model space. Costs no light in the scene.
+vec3 chr_lamp(vec3 at, vec3 n, vec3 bulb, vec3 glow) {
+	vec3 to = bulb - at;
+	float far = dot(to, to);
+	return glow * clamp(dot(n, to) / sqrt(max(far, 0.0001)) * 0.8 + 0.2, 0.0, 1.0) / (1.0 + far * 2.5);
+}
+
 // ---- fur ----------------------------------------------------------------
 // flow map: RG = comb direction in tangent space, B = hair length / CHR_FUR_MAX, A = open sky.
 const float CHR_FUR_MAX = 0.064;

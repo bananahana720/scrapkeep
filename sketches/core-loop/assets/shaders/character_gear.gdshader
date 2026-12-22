@@ -4,6 +4,16 @@ uniform sampler2D gear_colour : source_color, filter_linear_mipmap_anisotropic, 
 uniform sampler2D gear_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D gear_orm : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
 uniform float bump = 1.0;
+uniform vec3 lamp_at = vec3(0.0, 0.865, 0.02);
+uniform vec3 lamp = vec3(0.0);
+
+varying vec3 lamplight;
+
+#include "res://assets/shaders/character_surface.gdshaderinc"
+
+void vertex() {
+	lamplight = chr_lamp(VERTEX, NORMAL, lamp_at, lamp);
+}
 
 void fragment() {
 	vec3 orm = texture(gear_orm, UV).rgb;
@@ -12,6 +22,7 @@ void fragment() {
 	NORMAL_MAP_DEPTH = bump;
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.2;
+	EMISSION = ALBEDO * lamplight * orm.r;
 	ROUGHNESS = orm.g;
 	METALLIC = orm.b;
 	// Cloth and suede catch light at a flat angle, metal and polished leather do not.

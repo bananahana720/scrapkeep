@@ -146,9 +146,9 @@ def ear(side):
     return ob
 
 
-TAIL = [(0.0, -0.13, -0.335), (-0.10, -0.27, -0.375), (-0.27, -0.36, -0.345), (-0.43, -0.37, -0.215), (-0.515, -0.32, -0.035),
-        (-0.530, -0.27, 0.125), (-0.490, -0.24, 0.245)]
-TAIL_R = [0.040, 0.066, 0.092, 0.106, 0.100, 0.070, 0.014]
+TAIL = [(0.0, -0.13, -0.335), (-0.10, -0.29, -0.395), (-0.27, -0.38, -0.370), (-0.375, -0.38, -0.235), (-0.400, -0.34, -0.045),
+        (-0.385, -0.31, 0.130), (-0.330, -0.29, 0.275)]
+TAIL_R = [0.045, 0.082, 0.118, 0.132, 0.122, 0.086, 0.016]
 
 
 def tail_mesh():
@@ -274,6 +274,8 @@ if SEW == "trousers":
     sys.exit(0)
 RIG = body.Rig(OLD)
 AT = RIG.at
+RIG.add("neckwear", "spine_02", (0.0, 0.12, -0.05))
+WORN = {"goggles": "WornGoggles", "neckwear": "WornTags"}  # parts of their own, each on its own bone
 J_PIVOT = v3((0, 0.045, 0.105))
 
 LEFT_RIGHT = lambda k, side: k + (".R" if side > 0 else ".L")
@@ -304,6 +306,8 @@ def jacket_weights(p):
     return w
 
 
+HEAD_SIZE = 1.46  # the face has to read from behind the ball at 12 m
+
 # material numbers of the clothes and hard parts
 CANVAS, WOOLSHOW, STRAP, GLOVE, TROUSER, BOOT, SOLE, BRASS, STEEL, SKIN, NOSE, LINER, PATCH, TONGUE = range(1, 15)
 
@@ -315,6 +319,7 @@ def keep(kind, ob, weights, part=0, moves=None):
     RIG.bind(ob, weights)
     if part:
         body.tag(ob, part)
+    body.tag(ob, next((i + 1 for i, bone in enumerate(WORN) if bone in weights), 0), "worn")
     p = clay.points(ob.data)
     for k in FACES:
         d = moves[k](p) if moves and k in moves else np.zeros_like(p)
@@ -403,7 +408,7 @@ def lock(root, way, long_, wide, bend, weights):
 dice = np.random.default_rng(11)
 for s in (1, -1):
     # the ruff: three rows from under the ear down to the jaw, the hind row longest
-    for row, (reach, y) in enumerate(((0.048, 0.020), (0.060, -0.022), (0.068, -0.066))):
+    for row, (reach, y) in enumerate(((0.060, 0.020), (0.092, -0.022), (0.112, -0.066))):
         for i in range(9):
             t = (i + 0.5 * (row % 2)) / 8.5
             want = v3((s * 0.24, y - 0.012 * t, 0.232 - 0.185 * t))[None]
@@ -411,17 +416,8 @@ for s in (1, -1):
                 n, slope = HEAD.grad(want)
                 want = want - n * np.clip(HEAD.dist(want) / np.maximum(slope, 0.3), -0.05, 0.05)[:, None]
             j = dice.uniform(-1, 1, 3)
-            lock(want[0] - n[0] * 0.004, v3((s * (0.62 + 0.12 * j[0]), -0.72, -0.10 - 0.62 * t + 0.10 * j[1])), reach * (1 + 0.18 * j[2]) * (1.0 - 0.35 * abs(t - 0.55)), 0.027,
+            lock(want[0] - n[0] * 0.004, v3((s * (0.95 + 0.30 * j[0]), -0.55 + 0.25 * j[2], -0.10 - 0.62 * t + 0.28 * j[1])), reach * (1 + 0.32 * j[2]) * (1.0 - 0.35 * abs(t - 0.55)), 0.027,
                  (s * -0.10, -0.12, -0.22), {"head": 1.0})
-    # pale hair standing in the mouth of the ear
-    for i in range(9):
-        t = i / 8
-        j = dice.uniform(-1, 1, 3)
-        root = v3((s * (0.082 + 0.064 * t), 0.012 + 0.012 * math.sin(math.pi * t), 0.338 + 0.022 * math.sin(math.pi * t)))
-        lock(root, v3((s * (0.16 + 0.30 * (t - 0.35)) + 0.05 * j[0], 0.12, 1.0)), 0.092 + 0.045 * math.sin(math.pi * t) + 0.012 * j[1], 0.019, (s * 0.10, 0.06, 0.0), {LEFT_RIGHT("ear", s): 1.0})
-    # and longer tips on the brow line in front of it
-    for i in range(4):
-        lock(v3((s * (0.060 + 0.022 * i), 0.060 - 0.012 * i, 0.345 - 0.004 * i)), v3((s * 0.35, -0.60, 0.75)), 0.045, 0.010, (0, -0.2, -0.1), {"head": 1.0})
 collar, COLLAR_LINE = collar_mesh()
 keep(fur, collar, {"spine_02": 1.0}, 5)
 say("fur bodies")
@@ -514,14 +510,15 @@ for s in (1, -1):
         block(q + n * 0.010 + v3((0, 0, 0.020)), (0.026, 0.043, 0.018), 0.008, body.frame(n)[:, [2, 0, 1]]), 0.003)
     keep(gear, pouch.mesh("pouch", q - 0.07, q + 0.07, 0.004, 220), {"pelvis": 0.7, "spine_01": 0.3}, STRAP)
 
+TAGS = {"neckwear": 1.0}
 # Two shift tags on one cord. Hers is square-cut and bright; the older one behind it is worn smooth.
 cord = [on_jacket((s * x, y, z), 0.004)[0] for s, x, y, z in ((1, 0.085, 0.12, -0.045), (1, 0.050, 0.15, -0.090), (1, 0.018, 0.16, -0.118))]
 cord += [q * v3((-1, 1, 1)) for q in cord[::-1]]
-keep(gear, body.tube("cord", body.curve(cord, 3), [0.0028] * (3 * (len(cord) - 1) + 1), 6), SPINE, LINER)
+keep(gear, body.tube("cord", body.curve(cord, 3), [0.0028] * (3 * (len(cord) - 1) + 1), 6), TAGS, LINER)
 for x, z, r_, thick, part, lean in ((-0.013, -0.142, 0.0200, 0.0030, STEEL, -9), (0.011, -0.138, 0.0215, 0.0036, BRASS, 7)):
     q, n = on_jacket((x, 0.17, z), 0.007 if part == STEEL else 0.0115)
     keep(gear, body.lathe("tag", q, n, [(0.0, 0.0), (r_ * 0.93, 0.0), (r_, thick * 0.3), (r_, thick * 0.7), (r_ * 0.93, thick), (r_ * 0.80, thick), (r_ * 0.76, thick * 0.72), (0.0, thick * 0.72)],
-                          26 if part == STEEL else 8), SPINE, part)
+                          26 if part == STEEL else 8), TAGS, part)
 
 # goggles, pushed up on the brow
 GOG = {"goggles": 1.0}
@@ -544,7 +541,7 @@ for s in (1, -1):
 keep(gear, body.tube("bridge", [(-0.026, 0.146, 0.350), (0, 0.155, 0.354), (0.026, 0.146, 0.350)], [0.0065] * 3, 8), GOG, BRASS)
 band = body.strap("band", HEAD, [(0.118, 0.085, 0.330), (0.158, 0.02, 0.290), (0.150, -0.08, 0.262), (0.085, -0.165, 0.245), (0.0, -0.185, 0.240),
                                  (-0.085, -0.165, 0.245), (-0.150, -0.08, 0.262), (-0.158, 0.02, 0.290), (-0.118, 0.085, 0.330)], 0.034, 0.016, 5)
-keep(gear, band, {"goggles": 0.5, "head": 0.5}, STRAP)
+keep(gear, band, GOG, STRAP)
 
 # nose, lids, mouth, whiskers
 nose = Clay().add(egg((0, 0.348, 0.136), (0.026, 0.022, 0.019))).add(egg((0, 0.352, 0.124), (0.013, 0.015, 0.016)), 0.012).cut(
@@ -600,7 +597,7 @@ fur_ao = clay.shade([FUR, GEAR], fp, fn, 28, 0.20)
 gear_ao = clay.shade([FUR, GEAR], gp, gn, 28, 0.20)
 say("light")
 
-RED, DEEP, SOOT, WHITE, CREAM, GREY = [srgb(h) for h in ("bb7a48", "8a4c29", "2a211d", "eee6d8", "dcc09a", "a08b76")]
+RED, DEEP, SOOT, WHITE, CREAM, GREY = [srgb(h) for h in ("e8842e", "c4661f", "2a211d", "fffaf0", "dcc09a", "a08b76")]
 sheet = bake.Sheet(FUR, SIZE, "part")
 p, n = sheet.p, sheet.n
 inside = np.zeros(len(FUR.data.vertices), F)
@@ -638,10 +635,10 @@ mix = lay(mix, WHITE, throat * ramp(p[:, 1], -0.05, 0.02))
 col[is_head] = mix[is_head]
 in_ear = is_lock & (p[:, 2] > 0.325) & (p[:, 1] > -0.02) & (q[:, 0] > 0.07) & (way_of[:, 2] > 0.8)
 ruff = lay(np.tile(RED, (len(p), 1)).astype(F), DEEP, noise(p, 0.02) * 0.5)
-ruff = lay(ruff, WHITE, ramp(p[:, 2] + rough_edge, 0.175, 0.135))
+ruff = lay(ruff, WHITE, ramp(p[:, 2] + rough_edge, 0.215, 0.165))
 col[is_lock] = ruff[is_lock]
 col[in_ear] = lay(np.tile(WHITE, (len(p), 1)).astype(F), CREAM, noise(p, 0.012) * 0.6)[in_ear]
-ln[is_lock] = 0.013
+ln[is_lock] = 0.024
 L = 0.017 + 0.036 * near(q, (0.155, -0.040, 0.105), 0.120, 0.8) + 0.012 * throat + 0.006 * ramp(-p[:, 1], 0.02, 0.12)
 L *= 1 - 0.72 * ramp(p[:, 1], 0.10, 0.20)
 L *= 1 - near(q, EYE, EYE_R + 0.020, 0.40)
@@ -654,7 +651,7 @@ jawc = lay(np.tile(WHITE, (len(p), 1)).astype(F), SOOT, ramp(HEAD.dist(p), 0.004
 ln[is_jaw] = (0.012 * ramp(HEAD.dist(p), 0.0, 0.010) * (1 - 0.5 * ramp(p[:, 1], 0.12, 0.24)))[is_jaw]
 col[is_jaw] = jawc[is_jaw]
 
-up = ramp(p[:, 2] + rough_edge, 0.36, 0.45)
+up = ramp(p[:, 2] + rough_edge * 0.6, 0.490, 0.525)
 back = lay(np.tile(RED, (len(p), 1)).astype(F), SOOT, up)
 front = lay(np.tile(CREAM, (len(p), 1)).astype(F), WHITE, noise(p, 0.02) * 0.7)
 front = lay(front, SOOT, ramp(p[:, 2], 0.50, 0.57) * 0.85)
@@ -663,8 +660,8 @@ col[is_ear] = (back + (front - back) * inside[:, None])[is_ear]
 ln[is_ear] = ((0.010 + 0.004 * ramp(p[:, 2], 0.40, 0.33)) * (1 - inside) + inside * (0.022 + 0.034 * ramp(p[:, 2], 0.50, 0.37)))[is_ear]
 
 t = lay(np.tile(RED, (len(p), 1)).astype(F), DEEP, noise(p, 0.05) * 0.6)
-t = lay(t, SOOT, ramp(run + rough_edge * 2.0, 0.55, 0.70) * 0.75)
-t = lay(t, WHITE, ramp(run + rough_edge * 2.4, 0.77, 0.81))
+t = lay(t, SOOT, ramp(run + rough_edge * 2.0, 0.66, 0.74) * 0.30)
+t = lay(t, WHITE, ramp(run + rough_edge * 2.4, 0.76, 0.80))
 col[is_tail] = t[is_tail]
 ln[is_tail] = (0.020 + 0.040 * ramp(run, 0.05, 0.45))[is_tail]
 
@@ -706,10 +703,10 @@ for k in range(-5, 6):
     streak += noise(p + comb * k * 0.0035, 0.0045) / 11
     broad += noise(p + comb * k * 0.010, 0.013) / 11
 streak = np.where(is_wool, 0.5 + (noise(p, 0.010) - 0.5) * 1.2, (streak - 0.5) * 2.6 + (broad - 0.5) * 1.5 + 0.5)
-col = col * np.clip(0.78 + 0.62 * streak, 0.45, 1.6)[:, None]
+col = col * np.clip(0.88 + 0.34 * streak, 0.70, 1.3)[:, None]
 red = is_head | is_tail
-col = lay(col, col.mean(1)[:, None] * v3((1.30, 1.02, 0.72)), np.clip((streak - 0.55) * 1.1, 0, 0.5) * red)
-col *= (0.62 + 0.38 * ao)[:, None]
+col = lay(col, col.mean(1)[:, None] * v3((1.30, 1.02, 0.72)), np.clip((streak - 0.60) * 0.8, 0, 0.25) * red)
+col *= (0.80 + 0.20 * ao)[:, None]
 flow = np.stack([np.einsum("ij,ij->i", comb, sheet.t) * 0.5 + 0.5, np.einsum("ij,ij->i", comb, sheet.b) * 0.5 + 0.5, np.clip(ln / 0.064, 0, 1), ao], 1)
 stem = STEM
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
@@ -840,7 +837,7 @@ for ob, name in ((FUR, "fur"), (GEAR, "gear"), (EYES, "eye"), (GLASS, "lens")):
             ob.data.uv_layers.new(name="UVMap")
         else:
             lay_.name = "UVMap"
-PILOT = body.join([GEAR, FUR, EYES, GLASS], "Pilot")
+PILOT, *OFF = body.split(body.join([GEAR, FUR, EYES, GLASS], "Pilot"), "worn", WORN.values())
 co = clay.points(PILOT.data)
 lidded = np.zeros(len(co), F)
 PILOT.data.attributes["lid"].data.foreach_get("value", lidded)
@@ -855,9 +852,11 @@ for k in FACES:
     PILOT.data.attributes["m_" + k].data.foreach_get("vector", d)
     key = PILOT.shape_key_add(name=k)
     key.data.foreach_set("co", (co + d.reshape(-1, 3)).ravel())
-for a in list(PILOT.data.attributes):
-    if a.name.startswith("m_") or a.name in ("part", "big", "inside", "run", "lid", "way"):
-        PILOT.data.attributes.remove(a)
-RIG.finish(PILOT)
+for ob in (PILOT, *OFF):
+    for a in list(ob.data.attributes):
+        if a.name.startswith("m_") or a.name in ("part", "worn", "big", "inside", "run", "lid", "way"):
+            ob.data.attributes.remove(a)
+    RIG.finish(ob)
+RIG.enlarge("head", HEAD_SIZE)
 body.export(OUT)
 say("done")

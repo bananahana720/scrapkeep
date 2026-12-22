@@ -1,22 +1,37 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_back, shadows_disabled;
+render_mode blend_premul_alpha, depth_draw_never, cull_back, shadows_disabled;
 
-// Thick curved glass: clear to look through, a bright skin of sky at a flat angle, fine scratches that
-// only show where the sun strikes them, and dust that has collected along the clamps.
+// The near side of a thick dome: clear to look through, a skin of sky at a flat angle, green where the
+// eye runs along inside the glass, scratches from years of rolling, dirt that has collected at the belt.
+// UV.x runs round the dome, UV.y from the belt to the crown.
 #include "res://assets/shaders/character_surface.gdshaderinc"
 
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec4 dust : source_color = vec4(0.70, 0.52, 0.36, 0.45);
+uniform vec3 dust : source_color = vec3(0.70, 0.52, 0.36);
+uniform vec3 body : source_color = vec3(0.30, 0.46, 0.41);
+
+float scratches(vec2 p, float turn, float seed) {
+	float c = cos(turn), s = sin(turn);
+	p = mat2(vec2(c, s), vec2(-s, c)) * p;
+	vec2 cell = floor(p * vec2(9.0, 1.3) + seed);
+	vec2 q = fract(p * vec2(9.0, 1.3) + seed) - 0.5;
+	vec2 r = chr_hash2(cell + seed);
+	float bow = (r.x - 0.5) * 0.7 + q.y * (r.y - 0.5) * 0.5 + q.y * q.y * (r.x - 0.5) * 0.6;
+	float w = max(fwidth(q.x), 0.008);
+	return step(0.66, chr_hash(cell + seed + 3.3)) * (1.0 - smoothstep(0.0, w * 1.5, abs(q.x - bow))) * smoothstep(0.5, 0.2, abs(q.y)) * min(1.0, 0.012 / w);
+}
 
 void fragment() {
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float skin = pow(1.0 - facing, 4.0);
-	vec3 d = texture(detail, UV * vec2(6.0, 1.0)).rgb;
-	float rim = abs(UV.y * 2.0 - 1.0);
-	float dirt = smoothstep(0.70, 1.0, rim + (d.g - 0.5) * 0.5) * 0.6 + smoothstep(0.62, 0.9, d.b) * 0.10;
-	ALBEDO = dust.rgb * dirt;
-	ROUGHNESS = 0.03 + 0.20 * smoothstep(0.55, 0.8, d.g);
-	SPECULAR = 0.75;
+	vec3 d = texture(detail, UV * vec2(5.0, 1.4)).rgb;
+	vec2 p = vec2(UV.x * 6.28, UV.y * 1.5);
+	float lines = scratches(p, 0.3, 1.0) + scratches(p, 1.2, 5.0) + scratches(p, 2.3, 9.0);
+	float dirt = smoothstep(0.20, 0.0, UV.y + (d.g - 0.5) * 0.16) * 0.55 + smoothstep(0.60, 0.95, d.b) * 0.02;
+	float inside = smoothstep(0.32, 0.04, facing);
+	ALPHA = clamp(dirt + inside * 0.62, 0.0, 0.9);
+	ALBEDO = dust * dirt + body * inside * 0.62 + vec3(0.75) * lines * 0.12;
+	ROUGHNESS = 0.035 + 0.22 * smoothstep(0.55, 0.8, d.g) * dirt + lines * 0.2;
+	SPECULAR = 0.35;
 	METALLIC = 0.0;
-	ALPHA = clamp(0.05 + 0.60 * skin + dirt * dust.a, 0.0, 0.85);
+	PREMUL_ALPHA_FACTOR = 1.0;
 }
