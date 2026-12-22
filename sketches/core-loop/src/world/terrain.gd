@@ -951,6 +951,24 @@ func free_run(at: Vector2, way: Vector3) -> bool:
 	return true
 
 
+# Whether a ball can fly along these points without meeting a wall, a mast or a frame. The last one is where it lands.
+func open_way(from: Vector3, points: PackedVector3Array) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = Tuning.RADIUS * 1.5
+	query.shape = ball
+	query.collision_mask = ParkRecipes.WORLD_LAYER
+	var space := _parent.get_world_3d().direct_space_state
+	for i in points.size():
+		var to := points[i] if i < points.size() - 1 else points[i] + Vector3.UP * Tuning.RADIUS * 2.0
+		query.transform = Transform3D(Basis.IDENTITY, from)
+		query.motion = to - from
+		if space.cast_motion(query)[0] < 1.0:
+			return false
+		from = to
+	return true
+
+
 func rescue_point(near: Vector3) -> Vector3:
 	var r: Rect2 = map().play_rect
 	return drop_point(clampf(near.x, r.position.x, r.end.x), clampf(near.z, r.position.y, r.end.y), 3.0)

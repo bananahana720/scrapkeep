@@ -344,7 +344,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	breach = Breach.new(m.breach_plates) if "breach_plates" in m else null
 	if contraptions.has(stage):
 		contraptions[stage].reset()
-	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"))
+	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"), ctx.tuning.f("cruise"))
 	_open_the_sky()
 	layer = ""
 	var drawn: int = ctx.rng.randi()
@@ -851,7 +851,9 @@ func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
 		if fact == CatchNet.THROW and not ctx.player.kit.gliding:
 			ctx.player.refresh_air()
 		elif fact == CatchNet.CATCH:
-			_discover(codex_world.note("net", {"at": ball}))
+			# The net has just explained itself, so its page is filled in without a card.
+			for page in codex_world.note("net", {"at": ball}):
+				ctx.codex.mark_known(page["id"])
 
 
 # A machine that went through the net does not come back, however it got there.

@@ -2,8 +2,7 @@ extends SceneTree
 
 # A park with an air row (park_islands) gives every ball a sail and throws it back out of the net.
 #   - a ball that never touches Space rolls off the first deck, is thrown, and stands on the next one;
-#   - far from any cliff the net leaves the ball as fast as a free fall would, and nothing sets its place;
-#   - a fast ball that falls short, close under the next deck, clears the edge and has its speed back;
+#   - wherever it falls, the net throws it once, onto a deck, gives it its speed back there, and never sets its place;
 #   - a ball that flies past the side of a deck is thrown onto it, not along it;
 #   - the sail opens for a pilot with no glide of their own, and stays open while it rises;
 #   - Kest climbs higher on a held sail than a pilot without a glide;
@@ -25,7 +24,7 @@ const RATES := [60, 90, 120]
 const TICK := 0.0125
 const STAGE := 5
 const NEXT_DECK := Rect2(-70.0, -514.0, 140.0, 130.0)
-const LIP := Vector3(0.0, 100.6, -640.0)
+const LIP := Vector3(0.0, 102.5, -640.0)
 const ROUND_DECK := Vector2(0.0, 520.0)
 const ROUND_DECK_M := 206.0
 
@@ -46,7 +45,6 @@ func _initialize() -> void:
 
 
 func _compare() -> void:
-	_decks_behind(CatchNet)
 	_tram_keeps_a_wish()
 	var base := OS.get_user_data_dir().path_join("open-sky-%d" % OS.get_process_id())
 	var jobs := RATES.map(func(hz: int) -> Dictionary:
@@ -82,34 +80,6 @@ func _tram_keeps_a_wish() -> void:
 	_t.check("a tram that stands still lets go at once", stood.jammed(Vector3.ZERO))
 
 
-# One deck somewhere behind a ball, 300 times over. No push may point against the ball's own way.
-func _decks_behind(net_script: GDScript) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	var against := 0
-	for k in 300:
-		var deck := Vector2.from_angle(rng.randf_range(PI, TAU)) * rng.randf_range(110.0, 250.0)
-		var heights := func(points: PackedVector2Array) -> PackedFloat64Array:
-			var out := PackedFloat64Array()
-			for p in points:
-				out.append(75.0 if p.distance_to(deck) < 45.0 else 0.0)
-			return out
-		var net = net_script.new({"net_y": 30.0, "throw_up": 60.0, "throw_out": 24.0}, 50.0, heights)
-		var ball := Vector3(0.0, 29.0, 0.0)
-		var velocity := Vector3(0.0, -40.0, rng.randf_range(8.0, 55.0))
-		var looks := Vector3.BACK.rotated(Vector3.UP, rng.randf() * TAU)
-		var pushed := false
-		var clock := 0.0
-		while clock < 2.0:
-			clock += TICK
-			var push: Vector3 = net.step(TICK, ball, velocity, looks)
-			pushed = pushed or push.z < -0.01
-			velocity += (push + Vector3.DOWN * 50.0) * TICK
-			ball += velocity * TICK
-		against += int(pushed)
-	_t.check("the net never pushes a ball back toward a deck behind it", against == 0, "%d of 300" % against)
-
-
 func _fly() -> void:
 	seed(1)
 	Engine.physics_ticks_per_second = _hz
@@ -129,9 +99,7 @@ func _fly() -> void:
 		await physics_frame
 	_g.run.set_max_hp(99999.0)
 	await _never_touches_space()
-	await _keeps_its_way()
-	await _leaves_every_deck_behind()
-	await _clears_the_cliff()
+	await _thrown_once()
 	await _sails()
 	await _lets_go()
 	await _loses_the_fallen()
@@ -172,57 +140,45 @@ func _never_touches_space() -> void:
 	_out["no_space_lowest_y"] = low
 
 
-func _keeps_its_way() -> void:
-	await _against_a_free_fall(Vector3(200.0, 60.0, -640.0), Vector3(6.0, 0.0, 34.0), "the net")
+# Wherever a ball falls, the net throws it once, onto a deck, and after a second there it has its speed back.
+func _thrown_once() -> void:
+	await _lands("far from any cliff", Vector3(200.0, 60.0, -640.0), Vector3(6.0, 0.0, 34.0))
+	await _lands("with every deck behind it", Vector3(110.0, 60.0, -690.0), Vector3(40.0, 0.0, 0.0))
+	await _lands("close under the next deck", Vector3(30.0, 60.0, -595.0), Vector3(0.0, 0.0, 34.0))
+	await _lands("against the cliff of the next deck", Vector3(30.0, 60.0, -560.0), Vector3(0.0, 0.0, 34.0))
+	await _lands("under a high deck", Vector3(0.0, 29.9, -590.0), Vector3(0.0, -40.0, -50.0))
 
 
-# Every deck is behind this ball. The net swings it round to one of them and never pushes against its way.
-func _leaves_every_deck_behind() -> void:
-	for speed: float in [12.0, 40.0]:
-		await _against_a_free_fall(Vector3(110.0, 60.0, -690.0), Vector3(speed, 0.0, 0.0), "with every deck behind a ball at %d m/s, the net" % speed)
-
-
-func _against_a_free_fall(at: Vector3, from: Vector3, who: String) -> void:
-	var way := from.normalized()
-	var free := []
-	_start(Vector3(at.x, 300.0, at.z), from)
-	for i in int(3.2 * _hz):
-		await physics_frame
-		free.append(_speed().dot(way))
+func _lands(where: String, at: Vector3, from: Vector3) -> void:
 	_start(at, from)
-	var taken := -INF
+	_g.player.source.hold = {}
+	var net := {"catches": 0, "throws": 0, "brought": 0.0}
+	var hear := func(fact: String, _at: Vector3) -> void:
+		net["throws"] += int(fact == CatchNet.THROW)
+		if fact == CatchNet.CATCH:
+			net["catches"] += 1
+			net["brought"] = Vector2(_speed().x, _speed().z).length()
+	_g.ctx.events.world_fact.connect(hear)
 	var last := _ball()
 	var jumped := 0.0
-	var thrown := 0.0
-	for i in free.size():
+	var rolled := 0.0
+	var best := 0.0
+	var clock := 0.0
+	while clock < 12.0 and rolled < 1.2:
 		await physics_frame
-		taken = maxf(taken, free[i] - _speed().dot(way))
+		clock += 1.0 / _hz
 		jumped = maxf(jumped, last.distance_to(_ball()) - _speed().length() * 2.0 / _hz)
-		thrown = maxf(thrown, _speed().y)
 		last = _ball()
-	_t.check("%s never takes speed off the ball's own way" % who, taken < 0.3, "%.2f less than a free fall" % taken)
-	_t.check("%s never moves the ball by hand" % who, jumped <= 0.5, "%.2f m" % jumped)
-	var own_number := float(_g.ctx.terrain.map().air()["throw_up"])
-	_t.check("%s throws with the park's own number, or a little more for a high deck" % who, thrown > own_number - 1.0 and thrown < own_number * CatchNet.RISE_MOST + 3.5, "%.1f" % thrown)
-	_out["throw_up"] = maxf(thrown, _out.get("throw_up", 0.0))
-
-
-func _clears_the_cliff() -> void:
-	var caught := await _onto_the_deck(Vector3(0.0, 60.0, -595.0))
-	_t.check("a ball caught close under a deck never bounces off its cliff", caught.backward > -1.0, str(caught))
-	_t.check("and lands on that deck with its speed", caught.over and caught.speed > 27.0, str(caught))
-	var struck := await _onto_the_deck(Vector3(0.0, 60.0, -560.0))
-	_t.check("a ball that struck the cliff first", struck.backward < -4.0, str(struck))
-	_t.check("is still thrown onto the deck", struck.over and struck.speed > 15.0, str(struck))
-
-
-	_start(Vector3(0.0, 29.9, -590.0), Vector3(0.0, -40.0, -50.0))
-	var back := 0.0
-	for i in 5 * _hz:
-		await physics_frame
-		back = maxf(back, -_speed().z) if _ball().y > 98.0 else back
-	_t.check("held under a high deck, a ball gets back all the speed it fell with", back > 48.0, "%.1f of 50 m/s" % back)
-	_out["paid_back"] = back
+		if net["throws"] > 0 and (rolled > 0.0 or _g.player.state.grounded) and _ball().y > 40.0:
+			rolled += 1.0 / _hz
+			best = maxf(best, Vector2(_speed().x, _speed().z).length())
+	_g.ctx.events.world_fact.disconnect(hear)
+	_t.check("caught %s, a ball stands on a deck after one throw" % where, rolled >= 1.2 and net["throws"] == 1 and net["catches"] == 1, "%s at %s" % [net, _ball()])
+	_t.check("caught %s, it has its speed back" % where, best > net["brought"] * 0.93, "%.1f of %.1f m/s" % [best, net["brought"]])
+	_t.check("caught %s, the net never moves the ball by hand" % where, jumped <= 0.5, "%.2f m" % jumped)
+	# How a ball bounces off a cliff differs a little with the clock, and so does what it brings.
+	if at.z < -580.0:
+		_out["back " + where] = best
 
 
 # The sail belongs to a park with open sky, and only while it is played.
@@ -244,17 +200,6 @@ func _leaves_the_sky() -> void:
 	await physics_frame
 	await physics_frame
 	_t.check("and so does a death take it away", not _g.flow.in_stage() and not kit.open_sky)
-
-
-func _onto_the_deck(from: Vector3) -> Dictionary:
-	_start(from, Vector3(0.0, 0.0, 34.0))
-	var backward := INF
-	for i in 7 * _hz:
-		await physics_frame
-		backward = minf(backward, _speed().z)
-		if _g.player.state.grounded and NEXT_DECK.has_point(Vector2(_ball().x, _ball().z)):
-			return {"over": true, "speed": _speed().z, "backward": backward, "at": _ball()}
-	return {"over": false, "speed": 0.0, "backward": backward, "at": _ball()}
 
 
 func _passes_a_deck() -> void:

@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "0a139278fa921cdae050d88c1fec4d4b4979f006c0d7dbddf422bea88d6cb4c8",
+  "bake_sha256": "b8e325ddf8fd9dd4319b02481d4b8bc5225e29104f3d4e5f8ea454b5732ae5be",
   "beacon_ok": true,
   "breaches": [
     {
@@ -15,30 +15,30 @@
       "rule": "sight"
     }
   ],
-  "bytes": 167916,
-  "edges": 37775,
+  "bytes": 168235,
+  "edges": 37715,
   "first_failed": "",
   "flags": {
     "deck": 0,
     "door_ok": 4187,
     "line": 183,
     "open": 5048,
-    "sight_ok": 5755,
+    "sight_ok": 5748,
     "under": 35353
   },
   "full_visit_m": -1,
   "full_visit_ratio": "unreachable",
-  "graph_sha256": "f337fa99fa61251eda7bf7eaa2a91d6660ebc591a7ea2cd8113afd2721242c7c",
+  "graph_sha256": "02a24401bb7b5185e7067845cc761e3ccf545fcaeb43cbfb1de516209d0d780d",
   "line_errors": [],
   "line_path_nodes": 75,
-  "longest_est_m": 1698,
+  "longest_est_m": 1733,
   "map": "park_islands",
   "nodes": 40401,
-  "park_sha256": "9463889b305ad99a6508e913d722cac1da1387822a1f38bfb3e7d0664bf4c8c0",
+  "park_sha256": "8b07d001de518f5e0de11b8967355ac75a159e0593c84c732408775b131c7758",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 538,
+      "d_landmark": 539,
       "d_spawn": 861,
       "detour_m": 99,
       "door_at": [
@@ -118,7 +118,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 566,
+      "d_landmark": 567,
       "d_spawn": 819,
       "detour_m": 96,
       "door_at": [
@@ -146,7 +146,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 521,
+      "d_landmark": 522,
       "d_spawn": 901,
       "detour_m": 96,
       "door_at": [
@@ -173,7 +173,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 607,
+      "d_landmark": 608,
       "d_spawn": 885,
       "detour_m": 160,
       "door_at": [
@@ -213,7 +213,7 @@
     "run": true
   },
   "spawn_beacon_m": 1285,
-  "spawn_beacon_share": "0.757",
+  "spawn_beacon_share": "0.742",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -230,7 +230,7 @@
   "zones": {
     "anchors": [
       {
-        "cost": 1225.7,
+        "cost": 1226.2,
         "d_landmark": 85.3,
         "name": "keel_rib_w",
         "on_route": true,
@@ -238,7 +238,7 @@
         "viable": false
       },
       {
-        "cost": 1225.7,
+        "cost": 1226.2,
         "d_landmark": 85.3,
         "name": "keel_rib_e",
         "on_route": true,
@@ -246,7 +246,7 @@
         "viable": false
       },
       {
-        "cost": 1208.3,
+        "cost": 1208.8,
         "d_landmark": 75.9,
         "name": "rope_field",
         "on_route": true,
@@ -263,7 +263,7 @@
       },
       {
         "cost": 875.5,
-        "d_landmark": 540.7,
+        "d_landmark": 541.3,
         "name": "loom_net_pad",
         "on_route": false,
         "rank": 1,
@@ -271,7 +271,7 @@
       },
       {
         "cost": 873.9,
-        "d_landmark": 410.8,
+        "d_landmark": 411.4,
         "name": "glide_bowl",
         "on_route": true,
         "rank": 0,
@@ -279,7 +279,7 @@
       },
       {
         "cost": 839.1,
-        "d_landmark": 464.1,
+        "d_landmark": 464.7,
         "name": "loom_bench",
         "on_route": false,
         "rank": 0,
@@ -287,7 +287,7 @@
       },
       {
         "cost": 826.9,
-        "d_landmark": 504.0,
+        "d_landmark": 504.7,
         "name": "loom_yard",
         "on_route": false,
         "rank": 2,
@@ -295,7 +295,7 @@
       },
       {
         "cost": 290.5,
-        "d_landmark": 1026.1,
+        "d_landmark": 1026.8,
         "name": "tram_head",
         "on_route": false,
         "rank": 0,
@@ -303,7 +303,7 @@
       },
       {
         "cost": 53.4,
-        "d_landmark": 1241.7,
+        "d_landmark": 1242.3,
         "name": "lookout_shoulder",
         "on_route": false,
         "rank": 0,
@@ -311,7 +311,7 @@
       },
       {
         "cost": 0.0,
-        "d_landmark": 1196.3,
+        "d_landmark": 1196.9,
         "name": "lookout_mesa_fall",
         "on_route": true,
         "rank": 0,

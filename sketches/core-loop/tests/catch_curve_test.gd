@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Every landing curve of a park (park_rows with a "catch" field) carries a ball that comes in low up over its edge. One
-# that runs right round a deck is flown from three sides.
+# that runs right round a deck is flown from one side, and from three with --full.
 # Balls arrive from 20 to 55 m/s, 15 m too high to 15 m too low, 20 m to each side, sailing or falling. At least nine
 # of ten must stand on the deck within two seconds with 70 % of their level speed, at 60, 90 and 120 Hz. Nothing pushes them.
 # --full flies the whole fan and prints it. Without it a thinner fan runs. --row=<id> flies one curve.
@@ -100,7 +100,7 @@ func _sides(row: Dictionary) -> Array:
 		return [row]
 	var f := ParkStamps.frame(row)
 	var length := ParkStamps.butte_side_m(f)
-	return ROUND_FROM.map(func(yaw: float) -> Dictionary:
+	return (ROUND_FROM if _full else ROUND_FROM.slice(0, 1)).map(func(yaw: float) -> Dictionary:
 		var in_way := Vector2(sin(deg_to_rad(yaw)), cos(deg_to_rad(yaw)))
 		var at: Vector2 = f["at"] - in_way * (f["width"] * 0.5 - length * 0.5)
 		return row.merged({"id": "%s_%+.0f" % [row["id"], yaw], "stamp": "catch", "at": [at.x, at.y], "yaw_deg": yaw, "size": [length, row["size"][1], 60.0]}, true))

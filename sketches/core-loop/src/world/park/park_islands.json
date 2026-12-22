@@ -9,7 +9,7 @@
   "arrives": {"kind": "land", "speed_cruise": 0.9, "from": "dig ascent"},
   "play_rect": [-380, -790, 760, 1510],
   "far_rooms": false,
-  "air": {"sail": true, "net_y": 30.0, "throw_up": 60.0, "throw_out": 24.0},
+  "air": {"sail": true, "net_y": 30.0, "throw_up": 60.0, "throw_out": 30.0},
   "approach": {"to": "mind_sky_deck", "smoke": [0, 2600], "far_card": {"at": [0, 1280], "to": "park_crown", "size": [420, 160], "yaw_deg": 0}},
   "district_rows": [
     {"id": "acoma_mesas", "name": "Acoma Approach Mesas", "rect": [-380, -790, 760, 450], "grade": "islands_mesas"},
@@ -68,11 +68,11 @@
     {"id": "kite_apron", "element": "ground", "landform": "butte", "society": "none", "at": [209.0, -15.0], "y": null, "size": [40, 64, 150], "yaw_deg": 90, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "catch", "hole": false, "budget": "landform", "routes": [], "fragment": "", "catch": {"drop": 7, "foot_slope": 0.3, "edge_slope": 0.05}},
     {"id": "kite_apron_tilt", "element": "ground", "landform": "butte", "society": "none", "at": [209.0, -15.0], "y": null, "size": [150, 4, 40], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
     {"id": "glide_string", "element": "drop", "landform": "sky_island", "society": "none", "at": [155.0, 269.0], "y": null, "size": [292.21, 0.01, 8], "yaw_deg": -17.939, "verb": "glide", "ride_fact": "", "home": "", "recipe": "scatter", "stamp": "", "hole": false, "budget": "landform", "routes": ["east"], "fragment": ""},
-    {"id": "net_bowl_deck", "element": "ground", "landform": "sky_island", "society": "net_weaver", "at": [0, 520], "y": null, "size": [411.76, 48, 411.76], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "butte", "hole": false, "budget": "landform", "routes": [], "fragment": "", "catch": {"drop": 7, "foot_slope": 0.35, "edge_slope": 0.05}},
+    {"id": "net_bowl_deck", "element": "ground", "landform": "sky_island", "society": "net_weaver", "at": [0, 520], "y": null, "size": [411.76, 48, 411.76], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "butte", "hole": false, "budget": "landform", "routes": [], "fragment": "", "catch": {"drop": 9, "foot_slope": 0.42, "edge_slope": 0.05}},
     {"id": "net_bowl", "element": "bowl", "landform": "sky_island", "society": "net_weaver", "at": [0, 520], "y": null, "size": [350, 4.4, 350], "yaw_deg": 0, "verb": "bank", "ride_fact": "", "home": "", "recipe": "", "stamp": "bowl", "hole": false, "budget": "park_large", "routes": ["main", "long", "west", "east"], "fragment": "net_bowl_mends"},
     {"id": "rope_field", "element": "ground", "landform": "sky_island", "society": "none", "at": [-70, 455], "y": null, "size": [48, 0.01, 48], "yaw_deg": 0, "verb": "roll", "ride_fact": "ride_bowl", "home": "", "recipe": "scatter", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
     {"id": "glide_wheel_east", "element": "drop", "landform": "sky_island", "society": "none", "at": [140.0, 557.5], "y": null, "size": [90.96, 0.01, 8], "yaw_deg": -104.647, "verb": "glide", "ride_fact": "", "home": "", "recipe": "scatter", "stamp": "", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-    {"id": "glide_wheel_west", "element": "drop", "landform": "sky_island", "society": "none", "at": [-127.5, 594.5], "y": null, "size": [85.48, 0.01, 8], "yaw_deg": 118.664, "verb": "glide", "ride_fact": "", "home": "", "recipe": "scatter", "stamp": "", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+    {"id": "glide_wheel_west", "element": "drop", "landform": "sky_island", "society": "none", "at": [-36.9, 385.9], "y": null, "size": [91.0, 0.01, 8], "yaw_deg": 15.385, "verb": "glide", "ride_fact": "", "home": "", "recipe": "scatter", "stamp": "", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
     {"id": "lookout_cairn_1", "element": "anchor_field", "landform": "mesa_rim", "society": "net_weaver", "at": [-24, -748], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": "net_weaver_cairn_count"},
     {"id": "lookout_cairn_2", "element": "anchor_field", "landform": "mesa_rim", "society": "net_weaver", "at": [24, -748], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
     {"id": "lookout_cairn_3", "element": "anchor_field", "landform": "mesa_rim", "society": "net_weaver", "at": [0, -762], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
@@ -120,10 +120,10 @@
     {"id": "bullwheel_east_2", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [165, 64, 668], "to": [222, 74, 630], "radius": 7.0, "floor": 30.0},
     {"id": "bullwheel_east_3", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [222, 74, 630], "to": [227.0, 84, 580.8], "radius": 7.0, "floor": 30.0},
     {"id": "bullwheel_east_4", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [227.0, 84, 580.8], "to": [183.5, 92, 569.2], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_west_1", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [-140, 50, 492], "to": [-225, 64, 520], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_west_2", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [-225, 64, 520], "to": [-230, 74, 585], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_west_3", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [-230, 74, 585], "to": [-203.5, 84, 637.5], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_west_4", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [-203.5, 84, 637.5], "to": [-164.5, 92, 615.0], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_west_1", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [-140, 50, 492], "to": [-225, 64, 475], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_west_2", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [-225, 64, 475], "to": [-155, 74, 345], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_west_3", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [-155, 74, 345], "to": [-61.25, 84, 298], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_west_4", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [-61.25, 84, 298], "to": [-49, 92, 342], "radius": 7.0, "floor": 30.0},
     {"id": "saddle_seam", "kind": "cracked_wall", "site": "loom_deck", "recipe": "gauge", "finish": "wind", "at": [-160, 32], "size": [10, 6, 1.4], "turn": 1.2, "cache": {"at": [-166, 38]}}
   ],
   "weather_rows": [
@@ -171,7 +171,7 @@
     {"id": "cage_ropes", "piece": "cage_rope", "at": [[-290.2, -81.5, 0], [-285.8, -81.5, 0]], "frees": "isles"},
     {"id": "roost_deck_kites", "piece": "deck_kite", "at": [[252, -31.5, 85], [264, -30.5, 80], [276, -25, 58], [286, -17, 45], [292, -7, 20]], "stops_nest": "roost_kites"},
     {"id": "east_wheel", "piece": "wheel_cover", "at": [[101.03, 641.1, 75.3, 51.6], [99.2, 648.07, 75.3, 51.6], [106.17, 649.9, 75.3, 51.6], [108.0, 642.93, 75.3, 51.6]], "wheel": [103.6, 645.5, 75.3]},
-    {"id": "west_wheel", "piece": "wheel_cover", "at": [[-152.7, 508.98, -72.9, 51.4], [-154.82, 502.1, -72.9, 51.4], [-161.7, 504.22, -72.9, 51.4], [-159.58, 511.1, -72.9, 51.4]], "wheel": [-157.2, 506.6, -72.9]}
+    {"id": "west_wheel", "piece": "wheel_cover", "at": [[-159.42, 500.51, -102.4, 51.4], [-157.87, 493.48, -102.4, 51.4], [-164.9, 491.93, -102.4, 51.4], [-166.45, 498.96, -102.4, 51.4]], "wheel": [-162.16, 496.22, -102.4]}
   ],
   "destructible_rows": [
     {"id": "tramway_trestle_bulkhead", "tier": 2, "at": [-34.0, 79.13, -428.0], "size": [3.4, 2.6, 1.4], "yaw_deg": 0},
