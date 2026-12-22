@@ -51,14 +51,18 @@ def build_empty():
     gcyl(base, "ash_planks", 1.06, 1.08, 0.14, segs=10, at=(0.0, 1.68, 0.0), color=w3.C_DECK_DK)
     for k in range(10):
         a = k * math.tau / 10
-        gbeam(base, "ash_spar", (math.cos(a) * 1.38, 0.06, math.sin(a) * 1.38),
+        gbeam(base, "ash_spar", (math.cos(a) * 1.38, 0.10, math.sin(a) * 1.38),
               (math.cos(a) * 1.04, 1.64, math.sin(a) * 1.04), 0.16, w3.C_DECK if k % 2 else w3.C_DECK_LT)
     for frac in (0.12, 0.50, 0.88):
         rr = 1.38 + (1.04 - 1.38) * frac
-        ring_g(base, "cast_bronze", rr - 0.05, rr + 0.05, 0.10, segs=12, at=(0.0, 0.06 + 1.58 * frac, 0.0), color=w3.C_BRONZE_DK)
+        ring_g(base, "cast_bronze", rr - 0.05, rr + 0.05, 0.10, segs=12, at=(0.0, 0.10 + 1.54 * frac, 0.0), color=w3.C_BRONZE_DK)
     # Three spilled angular cloud stones resting flush outside the rim
     for sx, sz, rr in ((1.62, 0.55, 0.28), (-1.55, -0.42, 0.24), (0.68, 1.55, 0.22)):
-        gcyl(base, "canvas", rr * 1.1, rr * 0.72, rr * 1.15, segs=7, at=(sx, rr * 0.68, sz), rot=(0.14, 0.4, 0.10), color=w3.C_STONE)
+        gcyl(base, "canvas", rr * 1.1, rr * 0.72, rr * 1.15, segs=7, at=(sx, rr * 0.72, sz), rot=(0.14, 0.4, 0.10), color=w3.C_STONE)
+    min_z = min(v.co.z for v in base.bm.verts)
+    if min_z < 0.0:
+        for v in base.bm.verts:
+            v.co.z -= min_z
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)
     return root
 
