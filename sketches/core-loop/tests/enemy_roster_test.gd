@@ -1,6 +1,8 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Ancient := preload("res://src/world/events/ancient.gd")
+const Fleet := preload("res://src/combat/fleet.gd")
 const Director := preload("res://src/world/director.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -47,6 +49,8 @@ func _data() -> void:
 	for stage in ParkDefs.DEFS:
 		sent.append_array(Director.kinds_sent(stage, ParkDefs))
 		sent.append_array(Roster.THREAT_REINFORCEMENTS.get(stage.ancient, []))
+		for rank in Ancient.crew_for(stage.ancient, stage.world, stage.stage):
+			sent.append(rank.kind)
 		var director := Director.new()
 		director.use_row(stage)
 		for home: Dictionary in director.homes:
@@ -112,11 +116,11 @@ func _data() -> void:
 	# 2026-10-18 (w17 fix): ten with 3059e90's Highdraft ballast heavy and gap net; was 8.
 	var declared: Array = Roster.world_kinds(2) + Roster.world_kinds(3)
 	# Twelve with the swarm remnant and the mind hand, which now name their worlds.
-	# 2026-10-04: built tracks the script file, so a wave 9 unit that adds one needs no edit here.
+	# The Fleet preloads the two ancients. The other ten name a script in their row.
 	var mismatched: Array = []
 	var built: Array = []
 	for id in declared:
-		var has_script := ResourceLoader.exists(String(Roster.row(id).get("script", "")))
+		var has_script := Fleet.SCRIPTS.has(id) or ResourceLoader.exists(String(Roster.row(id).get("script", "")))
 		if Roster.built(id):
 			built.append(id)
 		if Roster.built(id) != has_script:
