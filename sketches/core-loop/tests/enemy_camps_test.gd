@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Counter := preload("res://src/combat/counter.gd")
 const Game := preload("res://src/game.gd")
 const Director := preload("res://src/world/director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -114,6 +115,15 @@ func _physics_process(_delta: float) -> bool:
 			_ticks = 1
 		4:
 			_check_ram("weak", false)
+			_game.flow.enter_stage(3, Vector3.ZERO, false)
+			_phase = 5
+			_ticks = 1
+		5:
+			_start_ram(25.0, "dig_fast", "lamp_swarm", 50.0)
+			_phase = 6
+			_ticks = 1
+		6:
+			_check_ram("dig_fast", true, 25.0)
 			_game.queue_free()
 			quit(_t.verdict())
 			return true
@@ -121,21 +131,21 @@ func _physics_process(_delta: float) -> bool:
 
 
 # Use the real world tick and Jolt above the terrain so a slope cannot supply a rebound.
-func _start_ram(speed: float, id: String) -> void:
+func _start_ram(speed: float, id: String, kind := "chaser", hp := 60.0) -> void:
 	var at := Vector3(0, 300, 0)
 	var dest = _game.ctx.destructibles
-	dest.add_piece(EnemyCampBodies.make_piece_row(id, "chaser", at, 0, 60, "ram", 12, false))
+	dest.add_piece(EnemyCampBodies.make_piece_row(id, kind, at, 0, hp, "ram", 12, false))
 	var gap := speed * 0.06
-	_game.player.reset_to(at + Vector3(0, 2.5, -EnemyCampBodies.size_for("chaser").z * 0.5 - 1.0 - gap), Vector3.BACK * speed)
+	_game.player.reset_to(at + Vector3(0, 2.5, -EnemyCampBodies.size_for(kind).z * 0.5 - 1.0 - gap), Vector3.BACK * speed)
 
 
-func _check_ram(id: String, fast: bool) -> void:
+func _check_ram(id: String, fast: bool, speed := 14.0) -> void:
 	var dest = _game.ctx.destructibles
 	var v: Vector3 = _game.player.state.velocity
 	var hp: float = dest.hp_of(id)
 	var detail := "v=%s hp=%.1f" % [v, hp]
 	if fast:
-		_t.check("live ball rolls through at speed", hp == 0 and v.z > 14 * 0.85, detail)
+		_t.check("%s: live ball rolls through at speed" % id, dest.state_of(id) == "shattered" and v.z > speed * 0.85, detail)
 	else:
 		_t.check("Jolt rebounds from damaged solid machine", hp > 0 and hp < 60 and v.z < 0 and dest.body_of(id).collision_layer == 1, detail)
 
@@ -469,10 +479,33 @@ func _test_flume_body_specs() -> void:
 		var door := (row["visual"] as Node3D).find_child("Door", true, false) as MeshInstance3D
 		var shut := _middle_z(door)
 		probe.add_piece(row)
+		var wheel := (row.visual as Node3D).find_child("Spin", true, false) as Node3D
+		var axle := wheel.global_transform if wheel != null else Transform3D.IDENTITY
+		var hinge := door.global_position
 		probe.open_piece_door("door_" + k, 1.6)
 		for _i in 6:
 			probe.step_fx(0.1)
 		_t.check("GLB %s door opens towards the front" % k, _middle_z(door) > shut + 0.3, "z %.2f -> %.2f" % [shut, _middle_z(door)])
+		_t.check("%s holds its hinge" % k, door.global_position.is_equal_approx(hinge))
+		if EnemyCampBodies.world_for(k) == 2:
+			# The sloping auger runs between the low and high bearing centres.
+			var axis := Vector3.BACK
+			if k == "burrower":
+				axis = (Vector3(0, 4.45, -2.55) - Vector3(0, 1.05, 2.55)).normalized()
+			elif k == "pit_jaw":
+				axis = Vector3.RIGHT
+			_t.check("%s turns on its bearings" % k, wheel != null and wheel.global_position.is_equal_approx(axle.origin)
+				and (wheel.global_basis * axis).distance_to(axle.basis * axis) < 0.001 and not wheel.global_basis.is_equal_approx(axle.basis))
+			var stack := (row.visual as Node3D).find_child("Smoke", true, false) as Node3D
+			var source := EnemyCampBodies.smoke_world(k, Vector3(stand, 0, 0), 0.0)
+			_t.check("%s smoke starts at the stack" % k, source.distance_to(stack.global_position) < 0.01)
+			var exit := EnemyCampBodies.door_world(k, Vector3(stand, 0, 0), 0.0)
+			var gate := door.global_transform * door.get_aabb()
+			var gap := exit.z - probe.bounds_of(row.id).end.z
+			if gate.position.y < Counter.CREW_HALF * 2.0:
+				gap = minf(gap, exit.z - gate.end.z)
+			_t.check("%s crew clears both open gate and solid front" % k,
+				gap >= Counter.CREW_RADIUS, "forward clearance %.3f m" % gap)
 	probe.add_piece(EnemyCampBodies.make_piece_row("camp_glb_door", "chaser", Vector3.ZERO, 0.0, 60.0, "ram", 12, true))
 	_t.check("GLB door starts closed", probe.door_angle_of("camp_glb_door") < 0.05)
 	_t.check("GLB door open request succeeds", probe.open_piece_door("camp_glb_door", 1.6))
@@ -558,15 +591,36 @@ func _test_surfaces_and_world2_rows() -> void:
 	w2_mi.set_surface_override_material(0, null)
 	w2_dummy.free()
 
+	# Check each face in the box frame. A centred size check misses an offset origin.
+	var ground := Vector3(8, 3, 12)
+	var yaw := 37.0
 	for k in ["burrower", "prop_crew", "drill_crew", "pit_jaw", "lamp_swarm"]:
-		var spec := EnemyCampBodies.spec_for(k)
-		var body := EnemyCampBodies.build_visual(k, false)
-		var drawn := _drawn_box(body.get_node("Model") as Node3D).size
-		var solid: Vector3 = spec["size"]
-		_t.check("W2 %s is as solid as it is drawn" % k, int(spec["world"]) == 2 and _worst(drawn - solid) < 0.3, "drawn %s solid %s" % [drawn, solid])
-		_t.check("planted: W2 %s with a box half a metre too wide is caught" % k, _worst(drawn - solid - Vector3(0.6, 0, 0)) >= 0.3)
+		_t.eq("%s uses Dig surfaces" % k, EnemyCampBodies.world_for(k), 2)
+		var row := EnemyCampBodies.make_piece_row(k, k, ground, yaw, 60, "ram", 12, true)
+		var body := row.visual as Node3D
+		var remains := row.remains as Node3D
+		var model := body.get_node("Model") as Node3D
+		var wreck := remains.get_node("Remains") as Node3D
+		var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), row.at)
+		var drawn := model.transform * _drawn_box(model)
+		var size: Vector3 = row["size"]
+		var solid := AABB(-size * 0.5, size)
+		_t.check("W2 %s solid faces match the model" % k, _fits(drawn, solid), "drawn %s solid %s" % [drawn, solid])
+		_t.check("planted: W2 %s shifted box is caught" % k, not _fits(drawn, AABB(solid.position + Vector3.BACK * 0.2, size)))
+		_t.check("planted: W2 %s wide box is caught" % k, not _fits(drawn, AABB(solid.position, size + Vector3.RIGHT * 0.6)))
+		_t.check("W2 %s model and wreck stay on the post" % k,
+			(frame * model.position).is_equal_approx(ground) and (frame * wreck.position).is_equal_approx(ground))
+		var heap := _drawn_box(wreck)
+		_t.check("W2 %s wreck touches ground and fits its height" % k,
+			heap.position.y <= 0.01 and absf(heap.end.y - EnemyCampBodies.remains_height(k)) < 0.02, str(heap))
 		_clear_test_overrides(body)
+		_clear_test_overrides(remains)
 		body.free()
+		remains.free()
+
+
+func _fits(drawn: AABB, solid: AABB) -> bool:
+	return _worst(drawn.position - solid.position) < 0.05 and _worst(drawn.end - solid.end) < 0.05
 
 
 func _worst(gap: Vector3) -> float:
