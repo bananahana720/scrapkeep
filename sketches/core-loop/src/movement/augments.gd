@@ -87,6 +87,9 @@ const MOUNT_KEY_S := 0.25
 const MOUNT_KEY_OLD_S := 0.5
 const MOUNT_ROLL_MIN := 8.0
 const MOUNT_ROOM_M := 12.0
+# How far ahead, and how far down, a ball looks for ground before a key from before the mount rolls it off.
+const MOUNT_AHEAD_M := 3.0
+const MOUNT_DROP_M := 8.0
 const MOUNT_REPEL_RADIUS := 8.0
 const MOUNT_REPEL_KNOCK := 20.0
 
@@ -629,8 +632,13 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 			kit.facts.append(["gauge_released", ["slingshot", gauge.fired_fraction]])
 			body_state.linear_velocity = kit.dismount_velocity
 			return false
+		var roll := Vector3.ZERO
 		if _rolls_off(kit, intent, gauge.charging, step):
-			var roll := _roll_off(kit, tuning, intent, aim, body_state.get_space_state())
+			roll = _roll_off(kit, tuning, intent, aim, body_state.get_space_state())
+			if not kit.mount_key_new and not _ground_ahead(kit, roll.normalized(), body_state.get_space_state()):
+				kit.mount_key_s = 0.0
+				roll = Vector3.ZERO
+		if roll != Vector3.ZERO:
 			# Nothing launches the ball here, so this counts as letting go, not as a slingshot.
 			_dismount(kit, Vector3.ZERO)
 			body_state.linear_velocity = roll
@@ -657,7 +665,8 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 	kit.mount_rolls = true
 	kit.mount_age = 0.0
 	kit.mount_key_s = 0.0
-	kit.mount_key_old = _holds_way(intent)
+	kit.mount_key_old = _keys(intent)
+	kit.mount_key_new = false
 	kit.mount_along = body_state.linear_velocity
 	kit.mount_planted = true
 	kit.slamming = false
@@ -670,20 +679,43 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 	return true
 
 
-static func _holds_way(intent) -> bool:
-	return intent.move.length_squared() >= 0.02
+# The direction keys that are down, one sign for each axis. A stick counts on an axis from 30 degrees off
+# the other one, so a thumb that wavers presses nothing new.
+static func _keys(intent) -> Vector2:
+	var far: float = intent.move.length()
+	if far * far < 0.02:
+		return Vector2.ZERO
+	return Vector2(signf(intent.move.x) if absf(intent.move.x) >= far * 0.499 else 0.0,
+		signf(intent.move.y) if absf(intent.move.y) >= far * 0.499 else 0.0)
 
 
 static func _rolls_off(kit, intent, charging: bool, step: float) -> bool:
 	kit.mount_age += step
-	if not kit.mount_rolls or charging or not _holds_way(intent):
+	var keys := _keys(intent)
+	var old: Vector2 = kit.mount_key_old
+	kit.mount_key_old = Vector2(old.x if keys.x == old.x else 0.0, old.y if keys.y == old.y else 0.0)
+	var fresh: bool = keys != kit.mount_key_old
+	if fresh and not kit.mount_key_new:
 		kit.mount_key_s = 0.0
-		kit.mount_key_old = kit.mount_key_old and _holds_way(intent)
+	kit.mount_key_new = fresh
+	# A winch held on a hooked line pulls the ball back on, so it keeps it on. Who holds a shot with the key
+	# from the way here still down is shooting, not leaving.
+	var stays: bool = charging or (kit.hooked and intent.winch_held)
+	var shooting: bool = intent.fire_held or intent.special_held or intent.line_held
+	if not kit.mount_rolls or keys == Vector2.ZERO or stays or (shooting and not fresh):
+		kit.mount_key_s = 0.0
 		return false
 	kit.mount_key_s += step
 	# Half a step of slack, so that every tick rate lets go on the tick nearest to the time.
 	var slack := step * 0.5
-	return kit.mount_key_s + slack >= MOUNT_KEY_S and (not kit.mount_key_old or kit.mount_age + slack >= MOUNT_KEY_OLD_S)
+	return kit.mount_key_s + slack >= MOUNT_KEY_S and (fresh or kit.mount_age + slack >= MOUNT_KEY_OLD_S)
+
+
+static func _ground_ahead(kit, way: Vector3, space: PhysicsDirectSpaceState3D) -> bool:
+	var ahead := way * MOUNT_AHEAD_M
+	ahead -= kit.mount_normal * minf(ahead.dot(kit.mount_normal), 0.0)
+	var from: Vector3 = kit.mount_point + ahead
+	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * MOUNT_DROP_M, WORLD_MASK)).is_empty()
 
 
 # The way the keys ask for as the camera sees it, or along the wall if they point into it. Speed the ball

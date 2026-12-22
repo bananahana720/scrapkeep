@@ -12,13 +12,15 @@ const Augments := preload("res://src/movement/augments.gd")
 
 const RATES := [60, 90, 120]
 const SPACING := 60.0
-const WATCH_S := 1.0
+const WATCH_S := 3.0
+const LEAN := 0.45
 const W := Vector2(0, 1)
 const A := Vector2(-1, 0)
 const S := Vector2(0, -1)
 const D := Vector2(1, 0)
 # The wall stands at -Z before the ball, and the view looks straight at it. `from` is the speed at the
-# mount, `keys` are down from before it, `later` go down 0.3 s after it.
+# mount, `keys` are down from before it, `later` go down 0.3 s after it. `hold` is held from the mount on,
+# `until` a time. Ground lies 6 m below the ball, but not in a lane with `deep`. A `lean` wall tips away.
 const CASES := {
 	"rush": {"from": Vector3(0, 0, -20), "keys": W},
 	"slant": {"from": Vector3(-12, 0, -16), "keys": W},
@@ -35,6 +37,16 @@ const CASES := {
 	"charging": {"from": Vector3(0, 0, -20), "keys": W, "jump": true},
 	"let go": {"from": Vector3(0, 0, -20), "keys": W, "drop": true},
 	"outpost": {"from": Vector3(0, 0, -20), "keys": W, "outpost": true},
+	"winch": {"from": Vector3(0, 0, -20), "keys": W, "winch": true, "hold": ["harpoon_held", "winch_held"]},
+	"winch done": {"from": Vector3(0, 0, -20), "keys": W, "winch": true, "hold": ["harpoon_held", "winch_held"], "until": 1.0},
+	"fire": {"from": Vector3(0, 0, -20), "keys": W, "hold": ["fire_held"]},
+	"special": {"from": Vector3(0, 0, -20), "keys": W, "hold": ["special_held"]},
+	"fire done": {"from": Vector3(0, 0, -20), "keys": W, "hold": ["fire_held"], "until": 1.0},
+	"fire, new key": {"from": Vector3(0, 0, -20), "later": W, "hold": ["fire_held"]},
+	"fire, second key": {"from": Vector3(0, 0, -20), "keys": W, "later": Vector2(1, 1), "hold": ["fire_held"]},
+	"deep": {"from": Vector3(0, 0, -20), "keys": W, "deep": true},
+	"deep, new key": {"from": Vector3(0, 0, -20), "later": W, "deep": true},
+	"lean": {"from": Vector3(0, 0, -20), "keys": W, "lean": true},
 }
 
 var t := T.new("mount_roll_off_test")
@@ -46,17 +58,26 @@ var _done := {}
 
 func _initialize() -> void:
 	for i in CASES.size():
-		var wall := StaticBody3D.new()
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = Vector3(50, 60, 2)
-		wall.add_child(shape)
-		wall.position = Vector3(SPACING * i, 100, -4)
-		root.add_child(wall)
-		if CASES.values()[i].has("block"):
-			var block := wall.duplicate()
-			block.position = wall.position + Vector3(31, 0, 4)
-			root.add_child(block)
+		var case: Dictionary = CASES.values()[i]
+		var wall := _box(Vector3(50, 60, 2), Vector3(SPACING * i, 100, -4))
+		if case.has("lean"):
+			wall.basis = Basis(Vector3.RIGHT, -LEAN)
+			wall.position = Vector3(SPACING * i, 105, -3) - wall.basis.z
+		if case.has("block"):
+			_box(Vector3(50, 60, 2), wall.position + Vector3(31, 0, 4))
+		if not case.has("deep"):
+			_box(Vector3(50, 2, 30), Vector3(SPACING * i, 98, 12))
+
+
+func _box(size: Vector3, at: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = size
+	body.add_child(shape)
+	body.position = at
+	root.add_child(body)
+	return body
 
 
 func _ball(name: String, lane: int) -> void:
@@ -73,7 +94,15 @@ func _ball(name: String, lane: int) -> void:
 	source.hold = {"move": case.get("keys", Vector2.ZERO)}
 	player.source = source
 	player.reset_to(from, case["from"])
-	var ball := {"name": name, "case": case, "player": player, "source": source, "world": world, "on": -1, "off": -1, "v": Vector3.ZERO, "said": []}
+	if case.has("winch"):
+		player.tree.reset("pylon_engineer")
+		for pick: String in ["s_beachhead", "s_bulwark", "s_rope_anchor"]:
+			player.tree.open_checkpoint()
+			player.tree.pick(pick)
+		player.grapple_to(Vector3(from.x, from.y, -3), Vector3.BACK)
+		for key: String in case["hold"]:
+			source.hold[key] = true
+	var ball := {"name": name, "case": case, "player": player, "source": source, "world": world, "on": -1, "off": -1, "mounts": 0, "was": false, "v": Vector3.ZERO, "said": []}
 	events.dismounted.connect(func(v: Vector3): ball["said"].append(v))
 	_balls.append(ball)
 
@@ -111,8 +140,10 @@ func _step(ball: Dictionary, hz: int) -> void:
 	var kit = ball["player"].kit
 	var case: Dictionary = ball["case"]
 	var held: Dictionary = ball["source"].hold
-	if _tick == 1:
+	if _tick == 1 and not case.has("winch"):
 		ball["source"].press = {"mount_pressed": true}
+	ball["mounts"] += int(kit.mounted and not ball["was"])
+	ball["was"] = kit.mounted
 	if kit.mounted and ball["on"] < 0:
 		ball["on"] = _tick
 		if case.has("outpost"):
@@ -127,6 +158,8 @@ func _step(ball: Dictionary, hz: int) -> void:
 	var since: float = float(_tick - ball["on"]) / hz
 	if case.has("drop"):
 		held["move"] = Vector2.ZERO if since > 0.05 and since < 0.1 else W
+	for key: String in case.get("hold", []):
+		held[key] = since < case.get("until", INF)
 	if case.has("later") and since >= 0.3:
 		held["move"] = case["later"]
 	if not kit.mounted and ball["off"] < 0:
@@ -165,8 +198,24 @@ func _judge() -> void:
 				and off["v"].normalized().dot(way[1]) > 0.95, rate + String(way[0]) + " " + off["text"])
 		var dropped := _off(seen, "let go", hz)
 		t.check("a key let go once counts from the next press", dropped["s"] > 0.3 and dropped["s"] < 0.42, rate + dropped["text"])
-		for name: String in ["none", "charging", "outpost"]:
-			t.check("no key, a charging slingshot and an outpost keep the ball on", seen[name]["off"] < 0, rate + name)
+		for name: String in ["none", "outpost"]:
+			t.check("no key and an outpost keep the ball on", seen[name]["off"] < 0, rate + name)
+		# A full slingshot fires by itself in the end.
+		var charging := _off(seen, "charging", hz)
+		t.check("a charging slingshot keeps the ball on until it fires", (charging["s"] < 0.0 or charging["s"] > 1.0)
+			and not seen["charging"]["said"].has(Vector3.ZERO), rate + charging["text"])
+		t.check("a held winch keeps the ball on, and it gets on once", seen["winch"]["off"] < 0 and seen["winch"]["mounts"] == 1,
+			rate + "%d mounts, %s" % [seen["winch"]["mounts"], _off(seen, "winch", hz)["text"]])
+		for name: String in ["fire", "special", "deep"]:
+			t.check("an old key does not count while shooting or over a drop", seen[name]["off"] < 0, rate + name + " " + _off(seen, name, hz)["text"])
+		for name: String in ["fire, new key", "fire, second key", "deep, new key"]:
+			var off := _off(seen, name, hz)
+			t.check("a new key counts while shooting and over a drop", off["s"] > 0.5 and off["s"] < 0.62, rate + name + " " + off["text"])
+		for name: String in ["winch done", "fire done"]:
+			var off := _off(seen, name, hz)
+			t.check("the old key counts again once the winch or the fire is let go", off["s"] > 1.2 and off["s"] < 1.32, rate + name + " " + off["text"])
+		var lean := _off(seen, "lean", hz)
+		t.check("off a leaning wall it goes level and along the wall", lean["s"] > 0.0 and lean["s"] <= 0.6 and absf(lean["v"].normalized().x) > 0.98, rate + lean["text"])
 		t.check("rolling off is no slingshot", seen["rush"]["said"] == [Vector3.ZERO], rate + str(seen["rush"]["said"]))
 
 
