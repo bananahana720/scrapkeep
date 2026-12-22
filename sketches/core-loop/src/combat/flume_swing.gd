@@ -18,6 +18,7 @@ enum Beat { NONE, OPEN, EARLY, VENT, RAM, HELPING }
 var phase := 1
 var turn := 0.0
 var return_left := 0.0
+var _wait_for_ride := false
 var _last_spin := 0.0
 var lift := 0.0
 var taut := false
@@ -56,6 +57,7 @@ func advance() -> void:
 	phase += 1
 	turn = -_last_spin if phase == 2 else 0.0
 	return_left = REVERSE if phase == 2 else CREST
+	_wait_for_ride = phase == 3
 	help_left = 0.0
 	lift = 0.0
 	_banked = false
@@ -77,8 +79,14 @@ func ready() -> bool:
 	return hooked and lift >= 1.0
 
 
+# The first crest brings the handle down. Miss it and the next
+# pulse returns it anyway, even for a rider who stayed on the floor.
+func catch_crest() -> void:
+	_wait_for_ride = false
+
+
 func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: float, released: bool) -> Beat:
-	return_left = maxf(0.0, return_left - dt)
+	return_left = maxf(CREST * 0.5 if _wait_for_ride else 0.0, return_left - dt)
 	help_left = maxf(0.0, help_left - dt)
 	var radius := offset.length()
 	if not attached:

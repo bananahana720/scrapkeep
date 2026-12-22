@@ -386,7 +386,7 @@ var _anchor_target: Node3D = null
 var _anchor_last_y := INF
 var _anchor_vy := 0.0
 var _anchor_lined := false
-var _bell_raised := 0.0
+var _release_reaction := 0.0
 var _short_pull := false
 var _anchor_below := 0.0
 var _haul_made := false
@@ -2637,7 +2637,7 @@ func _swing_pump(target, delta: float) -> void:
 	if not pilot.kit.hooked:
 		_short_pull = driver.swing.lift >= 0.6
 	if not pilot.kit.hooked or not driver.swing.ready():
-		_bell_raised = 0.0
+		_release_reaction = 0.0
 	_goal = "round the bank"
 	if target.staggered():
 		_goal = "hit the core"
@@ -2648,10 +2648,11 @@ func _swing_pump(target, delta: float) -> void:
 	elif pilot.kit.hooked:
 		_goal = "swing the lid"
 		wish = along
-		if driver.swing.ready():
-			_bell_raised += delta
-		var earned: bool = driver.swing.open_seconds() >= 6.0 and driver.swing.ready()
-		var take_it := _bell_raised >= _reaction() and (_short_pull or earned or _bell_raised >= 0.7 + _reaction())
+		# React to the payoff or the top two lamps. A fast final fuse
+		# can beat the pilot to the release on a wide swing.
+		if driver.swing.ready() and (_short_pull or driver.swing.open_seconds() >= 5.5 or driver.swing.heat >= 0.81):
+			_release_reaction += delta
+		var take_it := _release_reaction > 0.0 and _release_reaction >= _reaction()
 		if pilot.kit.anchor_body != target or take_it or (distance < 5.0 and not driver.swing.taut and not driver.swing.ready()):
 			source.press["harpoon_released"] = true
 		else:

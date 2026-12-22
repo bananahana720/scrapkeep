@@ -176,6 +176,8 @@ func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
 	var warning: bool = pressure.surge != null and pressure.surge.elapsed == 0.0
 	var wash := pressure.step_surge(dt, ball, v)
 	if warning:
+		if swing.return_left < Swing.CREST:
+			swing.catch_crest()
 		_cue(w, "rise")
 	match wash:
 		Pressure.Wash.LOW:
@@ -183,6 +185,7 @@ func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
 			out.y = 0.0
 			_hurt(w, "flood", out.normalized() * 8.0 + Vector3.UP * 4.0)
 		Pressure.Wash.HIGH:
+		swing.catch_crest()
 			_cue(w, "ride")
 			_lift_left = 0.36
 	# Water fills the inner track after each break. Leave a crossing

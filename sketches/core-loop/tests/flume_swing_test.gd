@@ -227,7 +227,11 @@ func _reverse(hz: int) -> void:
 	_turn(s, hz, 24.0, 4.4)
 	t.eq("first boil keeps the handle up", s.lift, 0.0)
 	_turn(s, hz, 24.0, 0.7)
-	t.check("first dry crossing gives back the handle", s.lift > 0.25)
+	t.eq("a missed wave keeps the handle up", s.lift, 0.0)
+	t.near("handle stays at its peak", s.answer_height(), 9.0, 0.03)
+	s.catch_crest()
+	_turn(s, hz, 24.0, 2.9)
+	t.check("crest brings back the handle", s.lift > 0.25)
 
 
 func _stamp(hz: int) -> void:
