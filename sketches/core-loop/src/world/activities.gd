@@ -32,6 +32,7 @@ const Secrets := preload("res://src/core/secrets.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const AmbushAltar := preload("res://src/world/ambush_altar.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
+const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const FindKit := preload("res://src/world/find_kit.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -1056,7 +1057,7 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 	s.drawn = spec.get("drawn", false)
 	s.trade = spec.get("trade", {})
 	var spec_pay: Dictionary = spec.get("pay", {})
-	if id in ["enemy_camp", "hold_the_relay", "ambush_altar"] or id in SURVIVAL_KINDS or not spec_pay.is_empty() or spec.has("face") or s.rule.has("bundle") or not s.interior.is_empty():
+	if id in ["enemy_camp", "hold_the_relay", "ambush_altar"] or id in SURVIVAL_KINDS or not spec_pay.is_empty() or spec.has("face") or spec.has("front") or s.rule.has("bundle") or not s.interior.is_empty():
 		s.rule = s.rule.duplicate(true)
 	if not s.interior.is_empty():
 		s.footprint = spec.footprint
@@ -1077,6 +1078,10 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 			s.rule["pay"][key] = spec_pay[key]
 	if spec.has("face"):
 		s.rule["face"] = spec["face"]
+	if spec.has("front"):
+		s.rule["front"] = spec["front"]
+	if spec.has("size"):
+		s.rule["size"] = spec["size"]
 	if BARS.has(spec.get("bar", "")):
 		s.rule = s.rule.duplicate(true)
 		s.rule["bar_tier"] = BARS[spec["bar"]]
@@ -1281,11 +1286,14 @@ func _build_altar(s: Site) -> void:
 
 
 func _build_cache(s: Site) -> void:
+	var front_info := SecretFronts.from_spec(s.rule)
+	var is_own := String(front_info.get("front", "")) == SecretFronts.OWN
 	if not s.drawn:
 		var face: Vector2 = s.rule["face"]
 		s.rotation.y = atan2(face.x, face.y)
-		s.global_position += s.global_basis.z * CACHE_LANE_OFFSET
-		s.global_position.y = ctx.terrain.height(s.global_position.x, s.global_position.z)
+		if not is_own:
+			s.global_position += s.global_basis.z * CACHE_LANE_OFFSET
+			s.global_position.y = ctx.terrain.height(s.global_position.x, s.global_position.z)
 	var local := Vector3(0.0, 0.0, -PEDESTAL_BACK)
 	s.pedestal = s.to_global(local)
 	s.pedestal.y = ctx.terrain.height(s.pedestal.x, s.pedestal.z)
@@ -1293,6 +1301,15 @@ func _build_cache(s: Site) -> void:
 	s.fired_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	s.fired_glow.albedo_color = Color.BLACK
 	s.fired_glow.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	if not front_info.is_empty():
+		s.view.visible = false
+		if s.view.ring != null:
+			s.view.ring.visible = false
+		var fstate := SecretFronts.build(s, front_info, Callable(self, "_wall_body"))
+		s.wall = fstate["wall"]
+		s.set_meta("front", String(front_info["front"]))
+		s.set_meta("front_state", fstate)
+		return
 	s.view.mount_signal(Vector3(0.0, WALL_HEIGHT * 0.5, 1.75), 1.36)
 	if not _model_cache(s):
 		_greybox_cache(s)
@@ -1454,24 +1471,31 @@ func _hang_room_log(s: Site, room_id: String) -> void:
 
 func _hang_board(s: Site, site_name: String, title: String, text: String) -> void:
 	s.name = site_name
+	var board_parent: Node3D = s
+	var board_y := ROOM_LOG_HEIGHT
 	var board_z := -WALL_DEPTH + 0.06
-	var frame: Node3D = FindKit.part("FindBoardFrame", s)
-	var board: Node3D = FindKit.part("FindBoard", s)
+	if s.has_meta("front_state"):
+		var fstate: Dictionary = s.get_meta("front_state")
+		board_parent = fstate["board_node"]
+		board_y = 0.0
+		board_z = 0.0
+	var frame: Node3D = FindKit.part("FindBoardFrame", board_parent)
+	var board: Node3D = FindKit.part("FindBoard", board_parent)
 	if frame != null and board != null:
-		frame.position = Vector3(0.0, ROOM_LOG_HEIGHT, board_z - 0.04)
+		frame.position = Vector3(0.0, board_y, board_z - 0.04)
 		board.position = frame.position
 		(board as MeshInstance3D).material_override = _solid(Palette.CHARCOAL)
 	else:
-		frame = _mesh_box(s, Vector3(ROOM_BOARD_SIZE.x + 0.3, ROOM_BOARD_SIZE.y + 0.3, 0.08),
-			Vector3(0.0, ROOM_LOG_HEIGHT, board_z), _solid(Palette.BRASS))
-		board = _mesh_box(s, Vector3(ROOM_BOARD_SIZE.x, ROOM_BOARD_SIZE.y, 0.08),
-			Vector3(0.0, ROOM_LOG_HEIGHT, board_z + 0.04), _solid(Palette.CHARCOAL))
+		frame = _mesh_box(board_parent, Vector3(ROOM_BOARD_SIZE.x + 0.3, ROOM_BOARD_SIZE.y + 0.3, 0.08),
+			Vector3(0.0, board_y, board_z), _solid(Palette.BRASS))
+		board = _mesh_box(board_parent, Vector3(ROOM_BOARD_SIZE.x, ROOM_BOARD_SIZE.y, 0.08),
+			Vector3(0.0, board_y, board_z + 0.04), _solid(Palette.CHARCOAL))
 	frame.name = "RoomBoardFrame"
 	board.name = "RoomBoard"
 	var label := Label3D.new()
 	label.name = "RoomLog"
 	label.text = "%s\n%s" % [title.to_upper(), text]
-	label.position = Vector3(0.0, ROOM_LOG_HEIGHT, board_z + 0.1)
+	label.position = Vector3(0.0, board_y, board_z + 0.1)
 	label.font_size = 40
 	label.outline_size = 4
 	label.outline_modulate = Palette.CHARCOAL
@@ -1480,7 +1504,7 @@ func _hang_board(s: Site, site_name: String, title: String, text: String) -> voi
 	label.modulate = Palette.LEDGER
 	label.render_priority = 2
 	label.outline_render_priority = 1
-	s.add_child(label)
+	board_parent.add_child(label)
 
 
 func _chalk_tally(wall: Node3D) -> void:
@@ -2676,12 +2700,20 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 	var v: Vector3 = ctx.player.state.velocity
 	var toward := -(v.x * s.global_basis.z.x + v.z * s.global_basis.z.z)
 	var local := s.to_local(ball)
-	var ahead := local.z - 0.5
-	if ahead < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > WALL_HALF_W + 1.0 or local.y > WALL_HEIGHT + 2.0:
+	var half_w := WALL_HALF_W
+	var tall := WALL_HEIGHT
+	var front_z := 0.5
+	if s.has_meta("front_state"):
+		var fsz: Vector3 = (s.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
+		half_w = fsz.x * 0.5
+		tall = fsz.y
+		front_z = fsz.z * 0.5
+	var ahead := local.z - front_z
+	if ahead < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > half_w + 1.0 or local.y > tall + 2.0:
 		return
 	if toward >= ram_bar(s):
 		_break_wall(s)
-	elif ahead <= WALL_CONTACT and local.y < WALL_HEIGHT:
+	elif ahead <= WALL_CONTACT and local.y < tall:
 		_refuse_ram(s, toward)
 
 
@@ -2720,6 +2752,8 @@ func _break_wall(s: Site) -> void:
 		return
 	s.wall.position += Vector3.DOWN * 400.0
 	s.wall.visible = false
+	if s.has_meta("front_state"):
+		SecretFronts.break_open(s, s.get_meta("front_state"), s, Callable(SfxBank, "stream"))
 	if s.fired_glow != null:
 		s.fired_glow.emission_enabled = true
 		s.fired_glow.emission = Palette.SAND
