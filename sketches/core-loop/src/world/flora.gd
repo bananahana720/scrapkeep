@@ -20,8 +20,12 @@ const LITTER_TILE := Rect2(0.5, 0.5, 0.25, 0.25)
 var _materials: Array[ShaderMaterial] = []
 
 
-static func build(parent: Node3D, map, ground: Callable) -> Node3D:
-	var stands: Array = Rows.STANDS.get(map.get("title"), [])
+static func stands_for(map) -> Array:
+	return Rows.STANDS.get(map.get("title"), [])
+
+
+# `stands` are [species, x, z, turn in degrees, size]; `ground` is (x, z, lift) -> Vector3.
+static func build(parent: Node3D, stands: Array, ground: Callable) -> Node3D:
 	if stands.is_empty():
 		return null
 	var holder := new()
