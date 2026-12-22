@@ -464,6 +464,8 @@ static func _override_shader(material: Object, slickrock: bool, banks: ShaderInc
 		}
 	}
 """)
+	if banks == SLICKROCK:
+		code = code.insert(code.find("void vertex()"), '#include "res://assets/shaders/world_surface.gdshaderinc"\n')
 	if slickrock:
 		var vertex := code.find("void vertex()")
 		code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)

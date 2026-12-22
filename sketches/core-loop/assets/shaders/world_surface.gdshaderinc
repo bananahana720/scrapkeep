@@ -1,6 +1,8 @@
 #ifndef SCRAPKEEP_WORLD_SURFACE
 #define SCRAPKEEP_WORLD_SURFACE
 
+#include "res://assets/shaders/water_marks.gdshaderinc"
+
 global uniform sampler2DArray world_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2DArray world_nr : filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform vec4 world_beds;
@@ -79,7 +81,10 @@ WorldScan world_stone(float layer, vec3 p, vec3 dx, vec3 dy, vec3 w, float metre
 	return s;
 }
 
-Surface world_finish(WorldScan s, vec3 n, float pixel, float wet) {
+Surface world_finish(WorldScan s, vec3 p, vec3 n, float pixel, float moisture) {
+	vec2 marks = water_marks(p);
+	float wet = max(moisture, marks.x);
+	s.ah.rgb = mix(s.ah.rgb, s.ah.rgb * 1.3 + vec3(0.18, 0.16, 0.135), 0.67 * marks.y);
 	vec3 slope = s.slope - n * dot(n, s.slope);
 	float fine = 1.0 - smoothstep(0.025, 0.24, pixel);
 	vec3 normal = normalize(n + slope * mix(0.22, 0.84, fine));
@@ -121,7 +126,7 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet) {
 		WorldScan dust = world_flat(world_floor_layers.y, p.xz, ground_dx, ground_dy, 2.53);
 		s = world_blend(s, dust, sand);
 	}
-	return world_finish(s, n, max(length(dx), length(dy)), wet);
+	return world_finish(s, p, n, max(length(dx), length(dy)), wet);
 }
 
 // Soil under packed road, loose gravel, exposed slab and dried mud (RGBA).
@@ -147,7 +152,7 @@ Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
 		s = world_blend(s, world_flat(world_floor_layers.y, p.xz, dx, dy, 2.53), masks.r);
 	}
 	s.ah.rgb *= 0.84 + 0.36 * wash;
-	return world_finish(s, n, max(length(dx), length(dy)), wet);
+	return world_finish(s, p, n, max(length(dx), length(dy)), wet);
 }
 
 #endif
