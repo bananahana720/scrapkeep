@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
 extends SceneTree
 
 # Two of three jobs wake the Warden and its yard brings it down (src/world/warden_release.gd), played on the test park
@@ -69,6 +70,16 @@ func _enter(stage: int, live := true) -> void:
 		await physics_frame
 
 
+func _wait(seconds: float) -> void:
+	for i in _ticks(seconds):
+		await physics_frame
+
+
+# The game's own tick rate is the project's to choose, so every wait here is in seconds.
+func _ticks(seconds: float) -> int:
+	return ceili(seconds * Engine.physics_ticks_per_second)
+
+
 func _work() -> Node3D:
 	for child in g.world.get_children():
 		if child is WardenRelease and not child.is_queued_for_deletion():
@@ -108,11 +119,11 @@ func _lines() -> void:
 
 
 # Roll into the yard at speed from its open side and note where the ball is on every tick.
-func _roll_in(live: bool, ticks := 90) -> Array:
+func _roll_in(live: bool, seconds := 1.5) -> Array:
 	await _enter(STAGE, live)
 	_send_in()
 	var path := []
-	for i in ticks:
+	for i in _ticks(seconds):
 		await physics_frame
 		path.append(g.player.ball_position())
 	return path
@@ -216,8 +227,7 @@ func _do(job: String) -> void:
 			var at := Vector3(-190, 0, 210)
 			at.y = g.ctx.terrain.height(at.x, at.z) + 1.2
 			g.player.reset_to(at + Vector3.LEFT * 2.0, Vector3.RIGHT * EARLY_MPS)
-	for i in 12:
-		await physics_frame
+	await _wait(0.2)
 
 
 func _any_two() -> void:
@@ -232,14 +242,12 @@ func _any_two() -> void:
 		t.check("%s and %s wake it" % [order[0], order[1]], work.is_awake(), str(work.finished))
 		await _do(order[2])
 		t.eq("the third still sets its own running", Array(work.finished), order)
-		for i in 150:
-			await physics_frame
+		await _wait(2.5)
 		t.check("all three run", order.all(func(id): return work.running(id) == 1.0))
 	await _enter(STAGE)
 	await _do("drums")
 	_smash("job_drum_east")
-	for i in 5:
-		await physics_frame
+	await _wait(0.1)
 	t.eq("the other drum is the same job", _work().finished.size(), 1)
 
 
@@ -256,15 +264,16 @@ func _to_corner() -> void:
 
 # The second job far away, a minute of rolling elsewhere, then the yard at 48 m/s.
 func _elsewhere() -> void:
-	var open: Array = await _roll_in(false, 200)
+	var open: Array = await _roll_in(false, 3.4)
 	await _enter(STAGE)
 	await _do("drums")
 	t.check("asleep its lamps are out and the world says it sleeps", _work().lit() == 0.0 and g.world.warden_asleep())
 	await _do("wheel")
 	var hung := true
-	for i in 3600:
-		if i % 240 == 0:
-			var from := Vector3(-300.0 + (i / 240) * 40.0, 0.0, -100.0)
+	var leg := _ticks(4.0)
+	for i in 15 * leg:
+		if i % leg == 0:
+			var from := Vector3(-300.0 + (i / leg) * 40.0, 0.0, -100.0)
 			from.y = g.ctx.terrain.height(from.x, from.z) + 1.2
 			g.player.reset_to(from, Vector3(14, 0, 0))
 		await physics_frame
@@ -309,8 +318,7 @@ func _after() -> void:
 	g.events.world_fact.disconnect(on_fact)
 	t.eq("after the fight the third job still counts", _work().finished.size(), 3)
 	t.check("and pays", panels.size() == 2 and panels[1] == panels[0] + 1, "panels in the park before and after its pay: %s" % str(panels))
-	for i in 150:
-		await physics_frame
+	await _wait(2.5)
 	t.eq("and all three outlets run", ["drums", "channel", "wheel"].map(func(id): return _work().running(id)), [1.0, 1.0, 1.0])
 
 
