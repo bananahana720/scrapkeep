@@ -46,6 +46,8 @@ const PARK_DEPTH := 5000.0
 var maps: Array = []
 var stage := 1
 var flood
+# Water that stands in the park itself, each with water_surface(point), -INF where it is dry.
+var _waters: Array = []
 var environment: Environment
 var overlays: Array[String] = []
 
@@ -1070,7 +1072,26 @@ func material_at(point: Vector3) -> Dictionary:
 		var surface: float = flood.surface_y()
 		if surface > ground:
 			return {"material": "water", "surface_y": surface}
+	var standing := _standing_water(point)
+	if standing > ground:
+		return {"material": "water", "surface_y": standing}
 	return {"material": map().material_at(point.x, point.z), "surface_y": ground}
+
+
+func add_water(source: Object) -> void:
+	if not _waters.has(source):
+		_waters.append(source)
+
+
+func remove_water(source: Object) -> void:
+	_waters.erase(source)
+
+
+func _standing_water(point: Vector3) -> float:
+	var top := -INF
+	for source in _waters:
+		top = maxf(top, source.water_surface(point))
+	return top
 
 
 func _field_owner_key(field) -> String:
@@ -1093,9 +1114,11 @@ func unregister_field(field) -> void:
 
 
 func _water_material_at(point: Vector3) -> Dictionary:
-	if flood == null or not contains(point) or not flood.in_basin(point):
+	if not contains(point):
 		return {}
-	var surface: float = flood.surface_y()
+	var surface := _standing_water(point)
+	if flood != null and flood.in_basin(point):
+		surface = maxf(surface, flood.surface_y())
 	if surface > height(point.x, point.z):
 		return {"material": "water", "surface_y": surface}
 	return {}

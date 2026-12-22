@@ -178,7 +178,7 @@ func _radio() -> void:
 	var signals := {}
 	for row in [
 		["take-flood-gates-submerged", "plunge_pool_flood", "passed", 1],
-		["take-flood-gates-submerged", "west_wash_flash_flood", "passed", 1],
+		["take-flood-gates-submerged", "slot_flash_flood", "passed", 1],
 		["take-stampede-encore", "scrap_stampede", "won", 3],
 		["take-stampede-encore", "ambush_altar", "won", 3],
 		["take-squall-line", "dust_devils", "passed", 3],
@@ -527,7 +527,7 @@ func _events() -> void:
 	_stage(1)
 	var checks := {}
 	var heard := {}
-	for row in [["plunge_pool_flood", "flood"], ["west_wash_flash_flood", "flood"], ["dust_devils", "dust-squall"],
+	for row in [["plunge_pool_flood", "flood"], ["slot_flash_flood", "flood"], ["dust_devils", "dust-squall"],
 			["scrap_stampede", "scrap-stampede"], ["ambush_altar", "scrap-stampede"], ["hauler_bounty", "scrap-stampede"],
 			["hold_the_relay", "hold-relay"], ["surge_run", "surge-run"], ["round_arena", "arena"]]:
 		var id: String = row[0]

@@ -257,8 +257,9 @@ func _check_pit_jaw_secondary(base: Vector3) -> void:
 	pj._rest = 0.0
 	pj._physics_process(DT)
 	var tele = pj.telegraph()
-	_t.check("pit_jaw spring-spit commits PROJECTILE telegraph >= 0.70 s and clenches jaw",
-		tele != null and tele.type == Threat.Type.PROJECTILE and pj.warn_seconds >= 0.70 and pj.clenched,
+	_t.check("pit_jaw spring-spit warns long enough to roll past the marked landing at cruise and clenches jaw",
+		tele != null and tele.type == Threat.Type.PROJECTILE and pj.warn_seconds >= 0.9 and pj.clenched
+		and (pj.warn_seconds - PitJaw.LEAD) * 14.0 > PitJaw.SPIT_RADIUS,
 		"tele=%s warn=%.2f clenched=%s" % [str(tele), pj.warn_seconds, str(pj.clenched)])
 	if tele != null:
 		_t.eq("pit_jaw spring-spit tell uses Palette.HAZARD", Threat.row(tele.type)["color"], Palette.HAZARD)

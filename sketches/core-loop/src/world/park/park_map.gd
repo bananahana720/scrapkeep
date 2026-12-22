@@ -131,12 +131,12 @@ func fight_sites() -> Array:
 	return out
 
 
-func exit_ride(rows, cruise: float, heading: Vector3):
+func exit_ride(rows, cruise: float, heading: Vector3, ground := Callable()):
 	var exit: Dictionary = park.get("exit", {})
 	if not exit.has("river"):
 		return null
 	var rig = rows.landmark.get_node_or_null("DamRig") if rows != null and rows.landmark != null else null
-	return DamRide.new(exit, cruise, rig, heading)
+	return DamRide.new(exit, cruise, rig, heading, ground)
 
 
 func handover() -> Dictionary:

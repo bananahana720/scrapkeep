@@ -86,7 +86,7 @@ const TABLES := {
 const GOLDEN_HASHES := {
 	"achievements.ROWS": "70b036a275cf463d4d628d60a30029b35a93bf45d7df0350ff7935caf056795c",
 	"cosmetics.ROWS": "c9891d6c630fa0127927ee3d725b9864e825d4d446d529f23663ae8a4f920390",
-	"event_kinds.ROWS": "c70a1757d7b93191d21dabed7bfe6487d46b3dd4cf8f7d1ebac63128773fd6df",
+	"event_kinds.ROWS": "f90f6086731bde0fcc31413faafe0e24415e2d137ed2ded37c1da8f114cfc73c",
 	"event_kinds.LINE_ROWS": "e12a4f23c3424e0652113f27beea0fbb9b1cc6e18729c1d8a7983dd9f94eeee6",
 	"event_kinds.STATE_ROWS": "3593d9d4f1a83b2869b23f84f4075ebb33a27a4e57cce85846153c1ef54acb85",
 	"event_kinds.CAUSE_ROWS": "0fe73f39536de2cfd33f1abd6ba55e3bd83f164e690d782e03623ff347b280cf",
@@ -610,7 +610,7 @@ static func _objective_ids() -> Array:
 		for fight in ["plating", "posture"]:
 			for mask in 128:
 				for lesson in ["plate", "caps", "magnet", "unknown"]:
-					for extra in [{}, {"mount": "dam_face"}, {"mount": "flume"}, {"job": "slam_skip"}, {"job": "clear_skip"},
+					for extra in [{}, {"mount": "dam_face", "open": true}, {"mount": "flume"}, {"job": "slam_skip"}, {"job": "clear_skip"},
 							{"job": "ram_warden"}, {"job": "knock_prop"},
 							{"job": "mind_dodge"}, {"job": "mind_strike"}, {"job": "mind_run_up"}, {"job": "mind_over"}, {"job": "mind_side"}, {"job": "mind_weight"}, {"job": "mind_behind"},
 							{"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 3, "open": true}, {"phase": 4}]:

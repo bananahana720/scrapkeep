@@ -141,6 +141,9 @@ var feel_mode := "snap"
 var arm: ChaseArm
 var cam: ChaseView
 
+# A channel the ball rides in takes the eye, the ball and where the eye looks, and gives the eye back inside its walls.
+var channel := Callable()
+
 var _roll := 0.0
 var _bank_kick := 0.0
 var _previous_velocity := Vector3.ZERO
@@ -156,6 +159,7 @@ var _sight_fov := FOV_REST
 var _surge_fov := 0.0
 var _locked := false
 var _boss_reach := false
+var _framing_subject: Node3D
 var _pitch_bias: float:
 	get: return arm.bias if arm != null else 0.0
 var _sight: Node3D
@@ -398,6 +402,23 @@ func set_lock(point) -> void:
 
 func set_boss_reach(on: bool) -> void:
 	_boss_reach = on
+
+
+# A tall machine with its target at ground level needs room above the
+# shell. This shifts only the picture pivot, never the shot or drive axes.
+func frame_above_ball(subject: Node3D) -> void:
+	_framing_subject = subject
+
+
+func _subject_offset(ball: Vector3, right: Vector3) -> Vector3:
+	if not is_instance_valid(_framing_subject):
+		return Vector3.ZERO
+	var offset := _framing_subject.global_position - ball
+	var flat := Vector2(offset.x, offset.z).length()
+	var share := (1.0 - smoothstep(44.0, 65.0, flat)) * (1.0 - shoulder_blend)
+	# Looking up at the hook can put the lens below the shell. Keep
+	# the same shoulder all the way around so the eye stays beside it.
+	return (Vector3.UP * 2.2 + right * 3.25) * share
 
 
 func set_contact_subject(subject: Node3D) -> void:
@@ -707,7 +728,7 @@ func _process(delta: float) -> void:
 	else:
 		_exit_side = 0.0
 	_look_ahead = _look_ahead.lerp(lead_target, maxf(1.0 - exp(-lead_rate * delta), shoulder_blend))
-	var anchor: Vector3 = _inside(ball + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend)
+	var anchor: Vector3 = _inside(ball + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend + _subject_offset(ball, right))
 	global_position = global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))
 	var ease := 1.0 - exp(-4.0 * delta)
 	var speed_arm := lerpf(REST_ARM, 10.5, fraction)
@@ -932,6 +953,12 @@ func _frame_ball(ball: Vector3, floor_at: Callable, cut_rock: Callable, previous
 	cam.global_position = desired
 
 
+# A channel's wall is a skin too: a lens wholly behind it touches nothing. Moves the eye only, never the aim.
+func stay_in_channel() -> void:
+	if channel.is_valid() and target != null and cam != null and cam.current:
+		cam.global_position = channel.call(cam.global_position, target.shown_position(), -cam.global_basis.z)
+
+
 # A height map is a skin. The spring sphere can be wholly behind it and
 # report no overlap. Work in camera space so every point between a safe
 # corner and the requested picture still fits the pod at the same bearing.
@@ -1002,6 +1029,23 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 				if space.intersect_shape(_query, 1).is_empty() and ball.y + eased.y > float(floor_at.call(ball.x + eased.x, ball.z + eased.z)):
 					return ball + eased
 		return stop
+	# Looking up at a retracting hook can put every shoulder below a
+	# flat floor. Spend the lower framing margin before cutting rock.
+	# The distance to the bottom plane must exceed one shell radius.
+	# A 5.2 m half-frame keeps the projected height under 25%.
+	if axes.z.y < 0.0:
+		var margin := 1.05 * sqrt(1.0 + half * half)
+		var raised := ball + back * 5.2 + axes.y * (5.2 - margin)
+		var ground := float(floor_at.call(raised.x, raised.z))
+		if raised.y >= ground + CAM_FLOOR_CLEARANCE:
+			_query.transform.origin = raised
+			if space.intersect_shape(_query, 1).is_empty():
+				_query.motion = desired - raised
+				var safe := raised.lerp(desired, space.cast_motion(_query)[0])
+				_query.motion = Vector3.ZERO
+				if safe.y >= float(floor_at.call(safe.x, safe.z)):
+					return safe
+				return raised
 	# Straight out from a sheer wall there may be no viable picture.
 	# Ease across the blocked arc instead of snapping between shoulders.
 	var clearance := normal.dot(edge - face)

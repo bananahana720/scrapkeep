@@ -1,20 +1,20 @@
 {
-  "bake_json_sha256": "35191c65a52683302af6a5bdb75868b23a81955bbb09323dfbc440ada4d0e5e0",
+  "bake_json_sha256": "f5a91eebaa18f60abf9274338ca6cc6e90ab9f576c3221da7683826c597ebcdf",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
     "region_c_0.bin": "778e54b148a561fc9f72b7f6860e0e37869ab6d9e6bdd733b9038ac780acd197",
     "region_col_0.bin": "99c495939057e204584c6e64a1a0c9d74eaac96072e4d26ba63b2de051770d8c",
     "region_col_1.bin": "e8316fd9446fde5543fbcfc5cc5a794e70ea6fe458265f71da987f03eab6c04b",
-    "region_col_2.bin": "b4805cf5087f1379146f4ac0b0029056ad582a18958d411c1d5d9a5dbf74df76",
-    "region_col_3.bin": "85f344e12614ef0904561111b10690be05d21454301085e422d390d21297261d",
+    "region_col_2.bin": "08f5d9cdafd98f56e3f2576402c8888b0d6d3db5e7cc5a96cb1acbaf19684461",
+    "region_col_3.bin": "0d0eb86054f99127270d0279d93f13c4c6cb63d00846f169e3f4841736034cb8",
     "region_h_0.bin": "6d116211821dbd038167337297b5f7940c725dd73edfcc4c60b0e8ba899f5dc8",
     "region_h_1.bin": "31e605844ed355d9038e06c3f079f379134a4ea8d741c7ed26ec4423304136f1",
-    "region_h_2.bin": "dc5d3b69689cac611adb744490b03f24788524757806f97e5eea3a36b0915f27",
-    "region_h_3.bin": "5584823eb0a8699d5c5195fdab345319e5932873d868d670cf947e22ae498f43"
+    "region_h_2.bin": "915689524b7a6db999da2bb7455d56920ff1496f7e9da4e15bcf625a9ae6850b",
+    "region_h_3.bin": "67d8f1aeeb72c5484adf76f2949055da2ee087ac301ccac6ab18edf6f0f3fdc2"
   },
   "map": "park_sinkhole",
-  "park_sha256": "3da1e90722c0b87d4b8f57a72818b88bd49d3728ea3977dc22fc655f408462f8",
+  "park_sha256": "050214e66ac789a0b583701b4d6c6fe476d1bb27039faa85a489d6cec0187641",
   "region_size": 1024,
   "regions": [
     {
@@ -71,5 +71,5 @@
     }
   ],
   "schema": "scrapkeep-terrain3d-bake/1",
-  "tool_sha256": "00284b45cccf9796f74333bff22b035fb57e86e7eaac9746c4e5e3cf10ad869e"
+  "tool_sha256": "d788bb49543ff3607d4e179888bb295f626cb77b207c0469f9df8f495fc11287"
 }

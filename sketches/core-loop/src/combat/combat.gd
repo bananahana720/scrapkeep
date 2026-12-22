@@ -801,7 +801,21 @@ func cache_enemy_dressing(kind: String, enemy: Node3D) -> void:
 		horde_pool.cache_dressing(kind, enemy.crowd_model_root())
 
 
+# Where this park keeps `kind` away from its landmark: `centre`, `radius` and who stands `instead`.
+func clear_ground(kind: String) -> Dictionary:
+	var radii: Dictionary = Roster.row(kind).get("clear_of_landmark", {})
+	if radii.is_empty() or ctx.terrain == null:
+		return {}
+	var map = ctx.terrain.map()
+	if map == null or not map.has_method("warden_spec") or not map.ok or not radii.has(map.title):
+		return {}
+	return {"centre": map.landmark, "radius": radii[map.title], "instead": Roster.row(kind)["stand_in"]}
+
+
 func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale: float = 1.0, director_world := 0, rank := {}) -> Node3D:
+	var clear := clear_ground(kind)
+	if not clear.is_empty() and Vector2(at.x - clear["centre"].x, at.z - clear["centre"].z).length() < clear["radius"]:
+		kind = clear["instead"]
 	var enemy: Node3D
 	var reused_from_pool := false
 	var pooled := horde_pool.acquire_enemy(kind)

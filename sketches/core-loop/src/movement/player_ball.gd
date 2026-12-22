@@ -567,6 +567,11 @@ func _point_in_shattered(bounds: AABB, point: Vector3) -> bool:
 	return bounds.grow(SHATTER_MARGIN).has_point(point)
 
 
+# The ball stands or rolls in deep water for this long.
+func soak(delta: float) -> void:
+	redline.quench(delta)
+
+
 func _on_piece_shattered(bounds: AABB) -> void:
 	if kit.hooked and not kit.on_body and _point_in_shattered(bounds, kit.anchor):
 		cut_line("shattered")

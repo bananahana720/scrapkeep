@@ -2999,6 +2999,20 @@ func _warden_scene(path: String) -> Node3D:
 
 
 func _dress_warden(warden) -> void:
+	if warden.get("mount_driver") != null and warden.mount_driver.has_method("bind_pump"):
+		if not warden.has_node("FlumePump"):
+			var pump := preload("res://src/presentation/flume_pump.gd").new()
+			warden.add_child(pump)
+			warden.mount_driver.bind_pump(pump)
+			pump.build(warden)
+		return
+	if warden.get("mount_driver") != null and warden.mount_driver.has_method("bind_winch"):
+		if not warden.has_node("GateWinch"):
+			var winch := preload("res://src/presentation/dam_winch.gd").new()
+			warden.add_child(winch)
+			warden.mount_driver.bind_winch(winch)
+			winch.build(warden)
+		return
 	if not is_inside_tree() or not is_instance_valid(warden) or not warden.is_inside_tree() or _wardens.has(warden.get_instance_id()):
 		return
 	if not warden.has_method("look_node") or not warden.has_method("kit_node"):
@@ -4182,22 +4196,28 @@ func _throw_warden_segment(rec: Dictionary, index: int) -> void:
 	fragment.name = "WardenFragment%d" % index
 	fragment.mesh = segment.mesh
 	for surface in segment.mesh.get_surface_count():
-		var slot := slot_of(segment.mesh, surface)
-		var key := "warden_fragment:" + slot
-		if not _materials.has(key):
-			var mat := material(slot).duplicate() as StandardMaterial3D
-			mat.emission_enabled = false
-			_materials[key] = mat
-		Palette.override_surface(fragment, surface, _materials[key])
+		var source := segment.get_active_material(surface) as BaseMaterial3D
+		if source == null:
+			source = material(slot_of(segment.mesh, surface))
+		var skin := source.duplicate() as BaseMaterial3D
+		skin.cull_mode = BaseMaterial3D.CULL_DISABLED
+		Palette.override_surface(fragment, surface, skin)
 	add_child(fragment)
 	fragment.global_transform = segment.global_transform
 	var centre := segment.to_global(segment.mesh.get_aabb().get_center())
 	var normal: Vector3 = (centre - rec.base.global_position) * Vector3(1, 0, 1)
 	normal = normal.normalized()
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		var right := camera.global_basis.x.slide(Vector3.UP).normalized()
+		normal = (normal + right * (1.5 if right.dot(normal) >= 0.0 else -1.5)).normalized()
+	if normal.is_zero_approx():
+		normal = Vector3.RIGHT
 	var flight := {"node": fragment, "start": fragment.global_transform, "normal": normal, "centre": centre,
 		"born": Engine.get_physics_frames(), "seconds": 0.0}
 	rec.flights.append(flight)
 	fragment.set_meta("warden_flight", flight)
+	_move_warden_fragment(0.0, flight)
 	fragment.tree_exiting.connect(_clear_warden_fragment.bind(fragment), CONNECT_ONE_SHOT)
 	_warden_fragments.append(fragment)
 	if not get_tree().physics_frame.is_connected(_step_warden_fragments):
@@ -4239,7 +4259,9 @@ func _move_warden_fragment(seconds: float, flight: Dictionary) -> void:
 	pose.origin += offset - turn * offset
 	pose.basis = turn * pose.basis
 	flight.node.global_transform = pose
-	flight.node.visible = seconds < 0.18
+	var fx := preload("res://src/presentation/fx_library.gd")
+	var box: AABB = pose * flight.node.mesh.get_aabb()
+	flight.node.visible = seconds < 0.18 and fx.debris_clear(get_viewport().get_camera_3d(), box.get_center(), box.size.length() * 0.5)
 
 
 func _forget_warden(id: int) -> void:

@@ -30,9 +30,11 @@ const ROWS := {
 		"breaks": ["ram"], "tag": "", "tests": "contact", "script": "res://src/combat/prop_crew.gd", "world": 2,
 		"secondary": "jack_hammer", "secondary_counter": "wall_ram_2x_collapse",
 		"line": "Shores a cracked roof over its pack; ram the prop from the wall side and the roof comes down on them, and on you if you are on the floor."},
-	"pit_jaw": {"faction": "fleet", "role": "controller", "mechanic": "floor_jaw", "telegraph": Threat.Type.INSTANT, "holds": true,
+	"pit_jaw": {"faction": "fleet", "role": "controller", "mechanic": "floor_jaw", "telegraph": Threat.Type.INSTANT, "holds": false,
 		"breaks": ["boost", "smash"], "tag": "", "hold": "", "tests": "steer", "script": "res://src/combat/pit_jaw.gd", "world": 2,
 		"secondary": "spring_spit", "secondary_counter": "slam_clenched_cannon",
+		# The ground round the Pit's headframe is its Warden's fight.
+		"clear_of_landmark": {"park_pit": 90.0}, "stand_in": "burrower",
 		"line": "A jaw in the floor that bites a ball rolling over it; carve round it on the wall, or slam it shut from above."},
 }
 

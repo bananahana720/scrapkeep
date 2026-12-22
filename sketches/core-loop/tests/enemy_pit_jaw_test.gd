@@ -5,8 +5,9 @@ const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const Motion := preload("res://src/presentation/enemy_motion.gd")
 
-# The pit jaw (design-v3/WORLD-ROSTERS.md): it sets under a ball on the floor, bites and holds
-# it there, passes under a ball that is off the floor, and dies to a slam on its open jaw.
+# The pit jaw (design-v3/WORLD-ROSTERS.md): it sets under a ball on the floor, bites it once
+# and lets it roll on at its own speed, passes under a ball that is off the floor, and dies to a
+# slam on its open jaw.
 
 var game
 var t := T.new("enemy_pit_jaw_test")
@@ -78,13 +79,53 @@ func _bite() -> void:
 		await physics_frame
 		frames += 1
 	t.eq("it bit the ball once", unit.bitten, 1)
-	t.check("and holds it", unit._holding(), "")
-	t.check("the bite stung", hits >= 1, "hits %d" % hits)
+	t.check("and does not hold it", unit.caught == 0, "caught %d" % unit.caught)
+	t.check("the bite stung", hits == 1, "hits %d" % hits)
 	game.events.slammed.emit(unit.telegraph().center, 1.0, 1.0)
-	t.check("a slam on a jaw holding the ball does not kill it", not unit.is_dead(), "")
-	unit._release("smash")
-	game.events.slammed.emit(unit.telegraph().center, 1.0, 1.0)
-	t.check("nor does a slam once the ball is out of the bite", not unit.is_dead() and unit.slam_kills == 0, "slam_kills %d" % unit.slam_kills)
+	t.check("a slam on a jaw that has bitten does not kill it", not unit.is_dead() and unit.slam_kills == 0, "slam_kills %d" % unit.slam_kills)
+	await _frames(45)
+	t.check("one bite a strike, with the ball still sitting in it", unit.bitten == 1 and hits == 1, "bitten %d, hits %d" % [unit.bitten, hits])
+	unit.free()
+
+
+# A ball rolling through the jaws is hurt and keeps going: no tick slows or turns it.
+func _through(rate: int, speed: float) -> void:
+	Engine.physics_ticks_per_second = rate
+	game.player.reset_to(ball)
+	await _frames(20)
+	var unit = await _spawn(Vector3(0.0, 0.0, 12.0))
+	var took := [0]
+	unit.hit_player.connect(func(_amount: float, _shove: Vector3): took[0] += 1)
+	unit.prime_attack()
+	for tick in rate * 2:
+		if unit.telegraph() != null:
+			break
+		await physics_frame
+	var centre: Vector3 = unit.telegraph().center
+	var dir := Vector3.RIGHT
+	var start: Vector3 = game.ctx.terrain.drop_point(centre.x - 7.0, centre.z, 1.05)
+	# The ball waits outside the mark through the warning, then rolls in as the jaws go live.
+	game.player.reset_to(start)
+	for tick in rate * 2:
+		if unit.phase == unit.Phase.LIVE:
+			break
+		await physics_frame
+	game.player.reset_to(start, dir * speed)
+	var before := speed
+	var frames := 0
+	while unit.bitten == 0 and frames < rate:
+		before = game.player.planar_velocity().length()
+		await physics_frame
+		frames += 1
+	var label := "%d Hz, %d m/s" % [rate, int(speed)]
+	t.check("%s the jaw bites the ball going through" % label, unit.bitten == 1 and took[0] == 1, "bitten %d, took %d" % [unit.bitten, took[0]])
+	await _frames(roundi(rate * 0.1))
+	var front := unit.find_child("PitJawA", true, false) as Node3D
+	t.check("%s the bite snaps the jaws shut" % label, front != null and front.rotation.x < -1.2, "lip %s" % (front.rotation.x if front else "none"))
+	await _frames(roundi(rate * 0.1))
+	var after: Vector3 = game.player.planar_velocity()
+	t.check("%s it keeps its speed" % label, after.length() >= before * 0.9, "before %.2f, after %.2f" % [before, after.length()])
+	t.check("%s and its own way" % label, after.normalized().dot(dir) >= 0.98, "way %s" % after.normalized())
 	unit.free()
 
 
@@ -108,6 +149,23 @@ func _off_floor() -> void:
 	state.grounded = false
 	unit._live(1.0 / 60.0)
 	t.eq("a ball over the jaw but off the floor passes", unit.bitten, 0)
+	unit.free()
+
+
+func _kept_clear() -> void:
+	game.player.reset_to(ball)
+	await _frames(20)
+	var unit = await _spawn(Vector3(8.0, 0.0, 2.0))
+	unit.spec["clear_ground"] = {"centre": Vector3(ball.x + 80.0, 0.0, ball.z), "radius": 90.0, "instead": "burrower"}
+	unit.prime_attack()
+	await _frames(45)
+	t.check("strikes nobody on kept-clear ground", unit.telegraph() == null, "")
+	unit.spec["clear_ground"]["centre"].x = ball.x + 100.0
+	for tick in 180:
+		if unit.telegraph() != null:
+			break
+		await physics_frame
+	t.check("and strikes again beyond it", unit.telegraph() != null, "")
 	unit.free()
 
 
@@ -169,9 +227,13 @@ func _run() -> void:
 	await _bite()
 	await _off_floor()
 	await _slam()
+	await _kept_clear()
 	var original_rate := Engine.physics_ticks_per_second
 	var old_idle := Motion.headless_idle
 	Motion.headless_idle = true
+	for rate in [60, 90, 120]:
+		for speed in [14.0, 26.0]:
+			await _through(rate, speed)
 	for rate in [60, 90, 120]:
 		await _snap(rate)
 	Engine.physics_ticks_per_second = original_rate

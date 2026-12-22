@@ -1,15 +1,16 @@
 extends RefCounted
 
-# Ore shaken loose from the headframe. A shadow grows for a second, then a boulder lands on it.
-# One lands where the ball is now and one beside its path, so a ball that keeps rolling is never under either.
+# The first piece teaches the shadow. From the second piece on, one rock leads the ball.
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
+const Look := preload("res://src/combat/pit_hoist_look.gd")
 
 const WARN := 1.0
+const LEAD := 1.2
 const RADIUS := 5.0
-const BESIDE := 9.5
+const BESIDE := 2.0 * RADIUS + 0.5
 const DROP := 34.0
 const SHOVE := 4.0
 const ROCK := 2.2
@@ -26,6 +27,8 @@ var _rig
 var _warden
 var _wait := 4.0
 var _side := 1.0
+var _taught := false
+var _warning := Look.ore_warning()
 
 
 func _init(rig, warden) -> void:
@@ -46,7 +49,7 @@ func step(delta: float, active: bool, phase: int) -> void:
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = GAP[phase]
-		_loose()
+		_loose(phase)
 
 
 func clear() -> void:
@@ -55,36 +58,46 @@ func clear() -> void:
 	falls.clear()
 
 
-func _loose() -> void:
+func _loose(phase: int) -> void:
 	var target = _warden.target
 	var ball: Vector3 = target.ball_position()
 	var run: Vector3 = target.planar_velocity()
-	var ahead := run.normalized() if run.length() > 1.0 else Vector3.FORWARD
+	var ahead := run.normalized() if run.length() > 0.01 else Vector3.FORWARD
 	_side = -_side
-	_mark(ball)
-	_mark(ball + run * WARN + ahead.cross(Vector3.UP) * BESIDE * _side)
+	var warn := WARN if phase == Hoist.Phase.SKIP else LEAD
+	var aim := ball + run * warn
+	# The very first piece drops on the ball, to teach the shadow. Every one after it drops where the ball is going.
+	_mark(aim if _taught else ball, warn)
+	_taught = true
+	_mark(aim + ahead.cross(Vector3.UP) * BESIDE * _side, warn)
 	_fact(CREAK, ball)
 
 
-func _mark(at: Vector3) -> void:
+func _mark(at: Vector3, warn: float) -> void:
 	var up: float = _rig.ground.height(at.x, at.z)
-	var ring: Node3D = Telegraph.ring(_rig.get_parent(), _rig.ground, Threat.Type.INSTANT, Vector3(at.x, up, at.z), RADIUS)
+	var ring: Node3D = Telegraph.secondary_ring(_rig.get_parent(), _rig.ground, Threat.Type.INSTANT, Vector3(at.x, up, at.z), RADIUS, warn)
+	var cue := Look.view(_warning, null, Vector3.UP * 3.0)
+	cue.name = "OreWarning"
+	cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.add_child(cue)
 	var rock: Node3D = _rig.make_rock(ROCK)
 	rock.global_position = Vector3(at.x, up + DROP, at.z)
-	falls.append({"at": Vector3(at.x, up, at.z), "age": 0.0, "ring": ring, "rock": rock, "down": false})
+	falls.append({"at": Vector3(at.x, up, at.z), "age": 0.0, "warn": warn, "ring": ring, "cue": cue, "rock": rock, "down": false})
 
 
 func _step_fall(fall: Dictionary, delta: float) -> void:
 	fall["age"] += delta
-	var share := clampf(float(fall["age"]) / WARN, 0.0, 1.0)
+	var share := clampf(float(fall["age"]) / fall["warn"], 0.0, 1.0)
 	if is_instance_valid(fall["rock"]):
 		fall["rock"].global_position.y = fall["at"].y + ROCK * 0.4 + DROP * (1.0 - share * share)
 	if is_instance_valid(fall["ring"]):
 		fall["ring"].set_progress(share)
+		fall["cue"].position.y = lerpf(3.0, 1.0, share)
+		fall["cue"].visible = share < 0.85
 	if not fall["down"] and share >= 1.0:
 		fall["down"] = true
 		_land(fall)
-	if fall["age"] >= WARN + REST:
+	if fall["age"] >= fall["warn"] + REST:
 		_drop_nodes(fall)
 		falls.erase(fall)
 
@@ -99,8 +112,9 @@ func _land(fall: Dictionary) -> void:
 	var target = _warden.target
 	if is_instance_valid(fall["ring"]):
 		if fall["ring"].contains(target.ball_position()):
-			hits += 1
-			_warden.deal_big_hit(rock_push(target.planar_velocity().normalized()))
+			var run: Vector3 = target.planar_velocity()
+			if _warden.deal_big_hit(rock_push(run.normalized())):
+				hits += 1
 		fall["ring"].queue_free()
 	_rig.shatter_rock(fall["rock"])
 	_fact(FACT, fall["at"])

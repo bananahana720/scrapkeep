@@ -110,7 +110,7 @@ const SPECS := {
 		"world": 1,
 		"model": "res://assets/models/world_one/camp_mag_trapper.glb",
 		"remains_model": "res://assets/models/world_one/camp_mag_trapper_remains.glb",
-		"size": Vector3(6.06, 5.15, 2.95),
+		"size": Vector3(6.06, 5.15, 3.4),
 		"door": Vector3(0.0, 0.2, 2.5),
 		"door_dir": Vector3(0.0, 0.0, 1.0),
 		"door_axis": "x",

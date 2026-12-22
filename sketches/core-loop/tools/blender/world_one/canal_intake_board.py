@@ -23,13 +23,12 @@ TOPS = [3.82, 4.0, 3.9, 3.98, 3.74]
 RAILS = [0.55, 2.05, 3.3]
 THICK = 0.09
 SNAP = 2.25
-# The warning: a triangle with a bar and dot, over a band of slashes. Each is (colour, width, points).
+# The warning: a triangle with a bar and dot. Each is (colour, width, points).
 SIGN = [
     (c.PAINT_RED, 0.22, [(-1.35, 1.45), (0.0, 3.55), (1.35, 1.45), (-1.35, 1.45)]),
     (c.PAINT_BLACK, 0.24, [(0.0, 2.9), (0.0, 2.15)]),
     (c.PAINT_BLACK, 0.26, [(0.0, 1.82), (0.0, 1.72)]),
-] + [(c.PAINT_WHITE if i % 2 else c.PAINT_RED, 0.24, [(-2.42 + 0.56 * i, 0.82), (-2.0 + 0.56 * i, 1.24)])
-     for i in range(9)]
+]
 
 
 def clip(a, b, x0, x1):

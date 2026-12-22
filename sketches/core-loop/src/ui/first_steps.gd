@@ -22,7 +22,6 @@ const DRIVE_DIRS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const SLAM_WORD := "SLAM"
 const CORE_LIFT := Vector3(0.0, 3.0, 0.0)
 const SLAM_REACH := 8.0
-const SKIP_LESSON_REACH := 45.0
 const BALL_OFFSET := Vector2(-UiTokens.GAP_XXL - 34.0, -2.0)
 const KEY_H := 28.0
 const GAP := 6.0
@@ -145,13 +144,9 @@ func _teach_slam(player) -> void:
 	var parts: Array = [{"key": Glyphs.of("haul")}, {"word": SLAM_WORD}]
 	if player.state.grounded:
 		parts.push_front({"key": Glyphs.of("jump")})
+	# A skip that is the job carries its own tag; a second set of keys beside the ball reads as a second job.
 	if core_open():
 		_add("slam", game.flow.warden.global_position + CORE_LIFT, Vector2.ZERO, "centre", parts)
-		return
-	var ball: Vector3 = player.shown_position()
-	var hub: Vector3 = game.flow.warden.global_position if is_instance_valid(game.flow.warden) else ball
-	if _slam_spots().any(func(spot): return ball.distance_to(spot) <= SKIP_LESSON_REACH and hub.distance_to(ball) > hub.distance_to(spot)):
-		_add("slam", ball, BALL_OFFSET, "end", parts)
 
 
 func _on_glanced(enemy: Node3D, _kind: String, punch: float, plating: float) -> void:

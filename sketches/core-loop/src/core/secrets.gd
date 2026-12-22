@@ -10,7 +10,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 
 const ROOMS := {
 	"spillway_break_room": {
-		"world": 1, "map": "park_flume", "site": "the_siphon", "at": [8, 196], "skill": "momentum",
+		"world": 1, "map": "park_flume", "site": "siphon_turn_bank", "at": [-98, 158], "skill": "momentum",
 		"name": "Pump Crew Break Room",
 		"log": "Shift log, after hours: found the pump crew's break room behind the bench wash. Kettle still warm. Nobody admits to the kettle.",
 	},
