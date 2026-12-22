@@ -231,6 +231,7 @@ var _extra_queue: Array = []
 var _pending_stage := 0
 var _first_total := 0
 var _preparing := false
+var _spawn_materials := {}
 var _shown_frame := -1
 var _shown_covered := false
 var _piece_mat: StandardMaterial3D
@@ -289,6 +290,7 @@ func first_batches() -> Vector2i:
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
+	_spawn_materials.clear()
 	if SimClock.ticks and not Terrain.threaded_in_bot_runs:
 		return
 	if not AppShell.headless() and not SimClock.ticks:
@@ -1155,6 +1157,16 @@ func _advance_shown(live: bool, frame: int) -> void:
 						view.layers = 0
 				debris.append(holder)
 				continue
+			if live and ctx.root.first_start():
+				# Dropping the last user of a material waits for its shader's
+				# outstanding pipeline jobs. Keep one sample of each variant.
+				for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+					if view.mesh == null:
+						continue
+					for i in view.mesh.get_surface_count():
+						var mat := view.get_active_material(i)
+						if mat != null:
+							_spawn_materials[mat] = true
 			_stood[kind] = true
 			_standing.erase(kind)
 		holder.queue_free()

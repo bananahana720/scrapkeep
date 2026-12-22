@@ -197,6 +197,7 @@ var _warden_loading := false
 var _pilot_loading := {}
 const WARDEN_STROKE_BUDGET_USEC := 2500
 var profile = null
+static var _paint_shaders := {}
 var _materials := {}
 var _scenes := {}
 var _meshes := {}
@@ -1096,13 +1097,18 @@ void fragment() {
 	return mat
 
 
-func _paint_shader(use: String, code: String) -> Shader:
-	var key := "shader:" + use
-	if not _materials.has(key):
+static func reset_for_tests() -> void:
+	_paint_shaders.clear()
+
+
+# The deck, preview cards and the live pilot each own their materials.
+# Their tint and emission values are uniforms on the same programs.
+static func _paint_shader(use: String, code: String) -> Shader:
+	if not _paint_shaders.has(use):
 		var shader := Shader.new()
 		shader.code = code
-		_materials[key] = shader
-	return _materials[key]
+		_paint_shaders[use] = shader
+	return _paint_shaders[use]
 
 
 static func _paint_parameters(mat: ShaderMaterial, tint: Color) -> void:
