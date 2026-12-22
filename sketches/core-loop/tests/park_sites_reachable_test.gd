@@ -63,7 +63,7 @@ func _run() -> void:
 
 func _glides(map_id: String) -> void:
 	var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
-	var ground := ParkGround.new(map_id)
+	var ground := ParkGround.ground(map_id)
 	var glides: Array = map.park["park_rows"].filter(func(row: Dictionary) -> bool: return row["verb"] == "glide")
 	t.check("%s: its open sky has glides" % map_id, not glides.is_empty())
 	for row: Dictionary in glides:
@@ -80,12 +80,12 @@ func _glides(map_id: String) -> void:
 	t.check("plant: a glide that starts over open sky fails", _glide_error(adrift, map, ground) != "")
 
 
-func _glide_error(row: Dictionary, map, ground) -> String:
+func _glide_error(row: Dictionary, map, ground: Callable) -> String:
 	var way: Vector3 = ParkMap.facing(float(row["yaw_deg"]))
 	var half := Vector2(way.x, way.z) * float(row["size"][0]) * 0.5
 	var from: Vector2 = _at(row) - half
 	var to: Vector2 = _at(row) + half
-	var start := float(ground.height(from.x, from.y))
+	var start := float(ground.call(from.x, from.y))
 	if start < map.sky_below():
 		start = -INF
 		for line in map.contraptions:
@@ -93,7 +93,7 @@ func _glide_error(row: Dictionary, map, ground) -> String:
 				start = maxf(start, line["to"].y)
 		if start == -INF:
 			return "starts at %s over open sky, with no cable end there" % from
-	var end := float(ground.height(to.x, to.y))
+	var end := float(ground.call(to.x, to.y))
 	if end < map.sky_below():
 		return "ends at %s over open sky" % to
 	var held := start + AIR_JUMP_M - half.length() * 2.0 * SAIL_SINK

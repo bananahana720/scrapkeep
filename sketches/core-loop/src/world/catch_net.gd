@@ -26,6 +26,8 @@ const CLIFF_STEP_M := 3.0
 const CLIFF_REACH_M := 90.0
 const CLIFF_GAP_M := 6.0
 const NO_WAY_OVER_S := 3.0
+const SIDE_RAYS := 3
+const SIDE_SHARE := 0.25
 const OWN_WAY_DOT := 0.7
 const OWN_WAY_SPEED := 6.0
 
@@ -118,28 +120,37 @@ func _choose_way(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 		points.append(Vector2(p.x, p.z))
 	var ground: Variant = _heights.call(points)
 	var top := _net_y + _up * _up / (2.0 * _gravity) - RIM_CLEAR_M * 2.0
-	var best := INF
 	dir = _own
 	_send_speed = _out
 	_send_above = -INF
 	_own_limit = INF
+	var far: Array[float] = []
+	var high: Array[float] = []
 	for r in RAYS:
-		var way := _own.rotated(Vector3.UP, TAU * r / RAYS)
+		far.append(REACH_M)
+		high.append(-INF)
 		for s in steps:
 			var h := float(ground[r * steps + s])
-			if h <= _net_y:
-				continue
-			if h > top:
+			if h > _net_y:
+				if h <= top:
+					far[r] = STEP_M * (s + 1)
+					high[r] = h
 				break
-			var far := STEP_M * (s + 1)
-			var ahead := _own.dot(way) >= OWN_WAY_DOT
-			var cost := far - (REACH_M if ahead else 0.0)
-			if cost < best:
-				best = cost
-				dir = _own if ahead else way
-				_send_speed = maxf(_out, flat.length()) if ahead else _out
-				_send_above = h + RIM_CLEAR_M if far <= CLIFF_REACH_M * 0.5 else -INF
-			break
+	var best := INF
+	for r in RAYS:
+		if high[r] == -INF:
+			continue
+		var way := _own.rotated(Vector3.UP, TAU * r / RAYS)
+		var ahead := _own.dot(way) >= OWN_WAY_DOT
+		# A way with deck on both sides of it leads onto the deck, not along its edge.
+		var cost := far[r] - (REACH_M * SIDE_RAYS if ahead else 0.0)
+		for k in range(1, SIDE_RAYS + 1):
+			cost += SIDE_SHARE * (far[(r + k) % RAYS] + far[r - k])
+		if cost < best:
+			best = cost
+			dir = _own if ahead else way
+			_send_speed = maxf(_out, flat.length()) if ahead else _out
+			_send_above = high[r] + RIM_CLEAR_M if far[r] <= CLIFF_REACH_M * 0.5 else -INF
 	for i in range(cliff_from, points.size()):
 		var h := float(ground[i])
 		if h > _net_y:

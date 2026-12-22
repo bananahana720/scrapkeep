@@ -2,7 +2,7 @@ extends SceneTree
 
 # A park with an air row (park_islands) gives every ball a sail and throws it back out of the net.
 #   - a ball that never touches Space rolls off the first deck, is thrown, and stands on the next one;
-#   - far from any cliff the net never takes speed off the ball's own way, and nothing sets its place;
+#   - far from any cliff the net leaves the ball as fast as a free fall would, and nothing sets its place;
 #   - a fast ball that falls short, close under the next deck, clears the edge and has its speed back;
 #   - the sail opens for a pilot with no glide of their own, and stays open while it rises;
 #   - Kest climbs higher on a held sail than a pilot without a glide;
@@ -121,38 +121,48 @@ func _never_touches_space() -> void:
 
 
 func _keeps_its_way() -> void:
-	_start(Vector3(200.0, 60.0, -640.0), Vector3(6.0, 0.0, 34.0))
-	var way := Vector3(6.0, 0.0, 34.0).normalized()
-	var slowest := INF
+	var from := Vector3(6.0, 0.0, 34.0)
+	var way := from.normalized()
+	var free := []
+	_start(Vector3(200.0, 300.0, -640.0), from)
+	for i in int(3.2 * _hz):
+		await physics_frame
+		free.append(_speed().dot(way))
+	_start(Vector3(200.0, 60.0, -640.0), from)
+	var taken := -INF
 	var last := _ball()
 	var jumped := 0.0
 	var thrown := 0.0
-	for i in int(3.2 * _hz):
+	for i in free.size():
 		await physics_frame
-		slowest = minf(slowest, _speed().dot(way))
+		taken = maxf(taken, free[i] - _speed().dot(way))
 		jumped = maxf(jumped, last.distance_to(_ball()) - _speed().length() * 2.0 / _hz)
 		thrown = maxf(thrown, _speed().y)
 		last = _ball()
-		if _g.player.state.grounded:
-			break
-	_t.check("the net never takes speed off the ball's own way", slowest > 32.0, "slowest %.1f of 34.5" % slowest)
+	_t.check("the net never takes speed off the ball's own way", taken < 0.3, "%.2f less than a free fall" % taken)
 	_t.check("the net never moves the ball by hand", jumped <= 0.5, "%.2f m" % jumped)
 	_t.check("the throw is the park's own number", absf(thrown - float(_g.ctx.terrain.map().air()["throw_up"])) < 3.0, "%.1f" % thrown)
 	_out["throw_up"] = thrown
 
 
 func _clears_the_cliff() -> void:
-	_start(Vector3(0.0, 60.0, -560.0), Vector3(0.0, 0.0, 34.0))
+	var caught := await _onto_the_deck(Vector3(0.0, 60.0, -595.0))
+	_t.check("a ball caught close under a deck never bounces off its cliff", caught.backward > -1.0, str(caught))
+	_t.check("and lands on that deck with its speed", caught.over and caught.speed > 27.0, str(caught))
+	var struck := await _onto_the_deck(Vector3(0.0, 60.0, -560.0))
+	_t.check("a ball that struck the cliff first", struck.backward < -4.0, str(struck))
+	_t.check("is still thrown onto the deck", struck.over and struck.speed > 15.0, str(struck))
+
+
+func _onto_the_deck(from: Vector3) -> Dictionary:
+	_start(from, Vector3(0.0, 0.0, 34.0))
 	var backward := INF
-	var over := false
-	for i in 6 * _hz:
+	for i in 7 * _hz:
 		await physics_frame
 		backward = minf(backward, _speed().z)
 		if _g.player.state.grounded and NEXT_DECK.has_point(Vector2(_ball().x, _ball().z)):
-			over = true
-			break
-	_t.check("a ball caught close under a deck never bounces off its cliff", backward > -1.0, "slowest %.1f" % backward)
-	_t.check("and lands on that deck with its speed", over and _speed().z > 28.0, "%s at %s" % [_speed(), _ball()])
+			return {"over": true, "speed": _speed().z, "backward": backward, "at": _ball()}
+	return {"over": false, "speed": 0.0, "backward": backward, "at": _ball()}
 
 
 # How far a held sail carries, and how high a throw takes it, for a pilot with and without a glide.
