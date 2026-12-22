@@ -175,7 +175,6 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_exchanger.glb", "range_m": 252.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_weir_reach.glb", "range_m": 370.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_trestle_springs.glb", "range_m": 373.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_sluice_race.glb", "range_m": 390.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_penstock_banks.glb", "range_m": 295.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_forecourt_scree.glb", "range_m": 176.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_canal_banks.glb", "range_m": 315.0, "shadow": false},

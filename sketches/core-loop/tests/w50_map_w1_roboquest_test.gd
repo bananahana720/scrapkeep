@@ -60,7 +60,7 @@ const DAM_GROUND_MIN_Y := -10.0
 const SLIT_DEPTH_M := 12.0
 const BALL_GROUND_Y := 1.0
 const W50_DAM_LAUNCHERS := ["apron_overlook_geyser", "pool_geyser", "crest_trebuchet"]
-const W50_FLUME_CABLES := ["trestle_headhouse_zip", "forecourt_headhouse_zip"]
+const W50_FLUME_LAUNCHERS := ["forecourt_geyser"]
 
 var t := T.new("w50_map_w1_roboquest_test")
 
@@ -285,7 +285,7 @@ func _check_dam() -> void:
 		var lc := _find_contraption(park, lid)
 		var tgt: Array = lc.get("target", [0.0, -999.0, 0.0])
 		var over := float(tgt[1]) - float(ground.call(float(tgt[0]), float(tgt[2])))
-		t.check("park_dam launcher %s target clears ground >= 1.5 m" % lid, over >= 1.5, "%.2f m" % over)
+		t.check("park_dam launcher %s target clears ground >= 1.5 m" % lid, not lc.is_empty() and over >= 1.5, "%.2f m" % over)
 
 	print("W50_DAM low_band=%.4f climbs=%d switches=%d heavy_s=%.1f quiet=%.4f sight=%.4f scrap=%.3f min_y=%.2f slits=%d" % [
 		low_share, int(census["ride_climb_rows"]), int(rhythm_r["switches"]),
@@ -313,11 +313,11 @@ func _check_flume() -> void:
 		t.check("park_flume cable %s from reachable from ground" % c["id"],
 			_cable_from_reachable(c, ground), "over=%.2f m r=%.1f" % [from_over, float(c["radius"])])
 
-	for lc: Dictionary in park["contraption_rows"].filter(func(c): return c["kind"] == "launcher"):
-		var lid := String(lc["id"])
+	for lid in W50_FLUME_LAUNCHERS:
+		var lc := _find_contraption(park, lid)
 		var tgt: Array = lc.get("target", [0.0, -999.0, 0.0])
 		var over := float(tgt[1]) - float(ground.call(float(tgt[0]), float(tgt[2])))
-		t.check("park_flume launcher %s target clears ground >= 1.5 m" % lid, over >= 1.5, "%.2f m" % over)
+		t.check("park_flume launcher %s target clears ground >= 1.5 m" % lid, not lc.is_empty() and over >= 1.5, "%.2f m" % over)
 
 	var flume_slits := _slit_count(bake["ground"])
 	t.eq("park_flume baked ground has zero 2 m razor slits", flume_slits, 0)

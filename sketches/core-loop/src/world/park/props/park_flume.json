@@ -1687,7 +1687,7 @@
    "id": "flume_v12",
    "template": "sluice_station",
    "at": [
-    -180.0,
+    -190.0,
     -530.0
    ],
    "yaw_deg": 141.9,
@@ -1747,8 +1747,8 @@
    "id": "flume_v77",
    "template": "crane_yard",
    "at": [
-    -10.0,
-    90.0
+    27.0,
+    74.7
    ],
    "yaw_deg": -131.7,
    "near": "siphon_ride_pier_1: Boom 3 on its blocks beside the winch cab, the lock still"
@@ -1827,8 +1827,8 @@
    "id": "flume_m034",
    "template": "mini_planks",
    "at": [
-    -65.6,
-    177.7
+    -69.3,
+    179.2
    ],
    "yaw_deg": -12.2,
    "near": "verge of the line: A few fallen bent planks and a short stack of ties."
@@ -2047,7 +2047,7 @@
    "id": "flume_p052",
    "template": "washday",
    "at": [
-    57.6,
+    61.6,
     163.4
    ],
    "yaw_deg": -53.2,
@@ -2077,8 +2077,8 @@
    "id": "flume_p063",
    "template": "tie_yard",
    "at": [
-    83.6,
-    -486.6
+    94.9,
+    -497.9
    ],
    "yaw_deg": 125.0,
    "near": "canal_wash_3: A yard of spare ties and pipe, bundled and left where the"
@@ -2170,5 +2170,5 @@
   ],
   "seed": 1021
  },
- "pin": 2430762717
+ "pin": 2086663417
 }

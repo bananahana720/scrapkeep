@@ -342,7 +342,7 @@ static func style_of(id: String) -> int:
 	if id in ["dig_rockfall_dust", "dig_vent_steam", "dig_drill_grit"]:
 		return 5
 	if id.begins_with("spill_powerhouse") or id.begins_with("lm_penstock") or id.begins_with("camp_fire_smoke") \
-			or id.begins_with("camp_kettle") or id in ["lm_island_dust_trail", "mod_hidden_haze"]:
+			or id.begins_with("camp_kettle") or id in ["lm_island_dust_trail", "mod_hidden_haze", "spill_surge_mist"]:
 		return 2
 	if id.begins_with("spill_") or id.begins_with("lm_dam"):
 		return 1
