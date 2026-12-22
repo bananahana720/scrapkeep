@@ -1,13 +1,15 @@
 extends RefCounted
 
 # What people tied to the high decks: landing curves of patched sailcloth (rows with the "catch" stamp), long cloths
-# that hang over the bare cliff below them, and rope and shackles along every edge a row calls "roped".
+# that hang over the bare cliff below them, rope and shackles along every edge a row calls "roped", and a cloth runner
+# with flags at its end over every worn way a row gives a "runner".
 # It follows the ground and carries no collision.
 
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const SAILCLOTH := preload("res://assets/materials/highdraft/sailcloth.gdshader")
+const RUNNER := preload("res://assets/materials/highdraft/runner_cloth.gdshader")
 const WEAVE := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png"
 const KIT := "res://assets/models/world_three/"
 
@@ -26,6 +28,18 @@ const MAST_OUT_M := 2.6
 const MAST_ROPE_M := 24.5
 const ROPE_M := 0.18
 const ROPE_COLOUR := Color("4a3b2e")
+const RUNNER_COLOURS := {"madder": Color("a8341f"), "indigo": Color("2f5f9e"), "ochre": Color("d08a2c")}
+const RUNNER_MARKS := ["chevron", "diamond", "bar"]
+# It lies clear of the ground's own facets, and starts where the ways have parted.
+const RUNNER_LIFT_M := 0.16
+const RUNNER_STEP_M := 2.0
+const RUNNER_FROM_M := 14.0
+const RUNNER_CELLS := 4
+const RUNNER_SPARE_M := 2.0
+const FLAG_BACK_M := 5.0
+const FLAG_ASIDE_M := 9.5
+const FLAG_M := Vector2(3.2, 13.0)
+const FLAG_UP_M := 19.5
 
 
 static func build(parent: Node3D, map, ground: Callable) -> Node3D:
@@ -40,6 +54,9 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 			_apron(root, row, ground, _landing(row, map.park.get("wear_rows", [])), kit, ropes)
 		if row.get("roped", false):
 			_rim(row, ground, kit)
+	for row: Dictionary in map.park.get("wear_rows", []):
+		if row.has("runner"):
+			_runner(root, row, ground, kit)
 	for piece: String in kit:
 		_place(root, piece, kit[piece])
 	_ropes(root, ropes)
@@ -134,6 +151,65 @@ static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 		_add(kit, "hd_mast", Transform3D(Basis.IDENTITY, mast))
 		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * half, -1.0)))
 		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * (half - 20.0), -1.0)))
+
+
+# A cloth laid along the worn way, and two flags to roll out between where it ends.
+static func _runner(root: Node3D, row: Dictionary, ground: Callable, kit: Dictionary) -> void:
+	var curve := Curve2D.new()
+	var points: Array = row["points"]
+	for i in points.size():
+		var at := Vector2(float(points[i][0]), float(points[i][1]))
+		var before := Vector2(float(points[maxi(i - 1, 0)][0]), float(points[maxi(i - 1, 0)][1]))
+		var after := Vector2(float(points[mini(i + 1, points.size() - 1)][0]), float(points[mini(i + 1, points.size() - 1)][1]))
+		var bend := (after - before).normalized() * minf(at.distance_to(before), at.distance_to(after)) * 0.33
+		curve.add_point(at, -bend, bend)
+	var half: float = (float(row["width_m"]) + RUNNER_SPARE_M) * 0.5
+	var material := ShaderMaterial.new()
+	material.shader = RUNNER
+	material.set_shader_parameter("weave", load(WEAVE))
+	material.set_shader_parameter("cloth", RUNNER_COLOURS[String(row["runner"]["colour"])])
+	material.set_shader_parameter("mark", RUNNER_MARKS.find(String(row["runner"]["mark"])))
+	material.set_shader_parameter("half_width", half)
+	var sheet := SurfaceTool.new()
+	sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var end := curve.get_baked_length()
+	var long := int((end - RUNNER_FROM_M) / RUNNER_STEP_M)
+	for j in long + 1:
+		var far := RUNNER_FROM_M + j * RUNNER_STEP_M
+		var at := curve.sample_baked(far)
+		var way := (curve.sample_baked(minf(far + 1.0, end)) - curve.sample_baked(maxf(far - 1.0, 0.0))).normalized()
+		var across := Vector2(way.y, -way.x)
+		for i in RUNNER_CELLS + 1:
+			var u := (float(i) / RUNNER_CELLS * 2.0 - 1.0) * half
+			var p := at + across * u
+			sheet.set_uv(Vector2(u, far))
+			sheet.set_color(Color.BLACK)
+			sheet.add_vertex(Vector3(p.x, _y(ground, p) + RUNNER_LIFT_M, p.y))
+	_weld(sheet, RUNNER_CELLS, long)
+	_show(root, "Runner_" + String(row["id"]), sheet, material)
+
+	var last := curve.sample_baked(end - FLAG_BACK_M)
+	var out := (curve.sample_baked(end) - last).normalized()
+	var beside := Vector2(out.y, -out.x)
+	var flag_cloth := material.duplicate() as ShaderMaterial
+	flag_cloth.set_shader_parameter("half_width", FLAG_M.x * 0.5)
+	flag_cloth.set_shader_parameter("mark_step", 4.3)
+	for side: float in [-1.0, 1.0]:
+		var foot := last + beside * side * FLAG_ASIDE_M
+		var mast := Vector3(foot.x, _y(ground, foot) - 0.3, foot.y)
+		_add(kit, "hd_mast", Transform3D(Basis.IDENTITY, mast))
+		var flag := SurfaceTool.new()
+		flag.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for j in 9:
+			var down := j / 8.0
+			for i in 3:
+				var u := (i * 0.5 - 0.5) * FLAG_M.x
+				var p := foot + beside * side * (0.5 + FLAG_M.x * 0.5 + u)
+				flag.set_uv(Vector2(u, down * FLAG_M.y))
+				flag.set_color(Color(down * 0.9, 0.0, 0.0))
+				flag.add_vertex(Vector3(p.x, mast.y + FLAG_UP_M - down * FLAG_M.y, p.y))
+		_weld(flag, 2, 8)
+		_show(root, "Flag_%s_%s" % [row["id"], "a" if side < 0.0 else "b"], flag, flag_cloth)
 
 
 static func _rim(row: Dictionary, ground: Callable, kit: Dictionary) -> void:

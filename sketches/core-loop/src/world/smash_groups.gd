@@ -1,16 +1,34 @@
 extends Node3D
 
 # Things that stand in groups to be smashed (a park's smash_rows), and what a group changes for good: a nest stops,
-# a floor opens, a deck turns slick in your colour. It lives under the stage's destructible host and goes with it,
-# so a retry finds everything whole again. It never touches the ball: a piece is out of the way before it is reached.
+# a floor opens, a deck turns slick in your colour, a veil falls, a deck rises into a ramp. It lives under the stage's
+# destructible host and goes with it, so a retry finds everything whole again. It never touches the ball: a piece is
+# out of the way before it is reached.
 
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const SmashShow := preload("res://src/world/smash_show.gd")
+const RollingLoads := preload("res://src/world/rolling_loads.gd")
+const TipDeck := preload("res://src/world/tip_deck.gd")
 
 const PIECES := {
-	"warp_frame": {"size": Vector3(6.2, 9.0, 1.6), "tier": 1, "family": "wood"},
+	"warp_frame": {"size": Vector3(8.7, 12.6, 2.2), "tier": 1, "family": "wood"},
 	"dye_vat": {"size": Vector3(3.4, 2.5, 3.4), "tier": 1, "family": "wood"},
+	"wind_screen": {"size": Vector3(5.0, 4.0, 0.8), "tier": 1, "family": "wood"},
+	# "rolls": how thick it is as it rolls away from the ball that hit it.
+	"rope_spool": {"size": Vector3(2.0, 3.0, 3.0), "tier": 1, "family": "wood", "rolls": 1.5},
+	"cloth_line": {"size": Vector3(54.0, 13.0, 1.0), "tier": 1, "family": "wood"},
+	"stone_basket": {"size": Vector3(2.8, 3.4, 2.8), "tier": 1, "family": "wood"},
+	"deck_kite": {"size": Vector3(5.0, 1.8, 3.5), "tier": 1, "family": "wood"},
+	"wheel_cover": {"size": Vector3(6.6, 2.4, 6.6), "tier": 1, "family": "wood"},
+	"cage_rope": {"size": Vector3(1.2, 8.0, 1.2), "tier": 1, "family": "wood"},
 }
+# These snap, tear or spill with a sound of their own on top of the wood.
+const SOUNDS := {"warp_frame": SNAP, "wind_screen": SNAP, "cloth_line": SNAP, "cage_rope": SNAP, "dye_vat": SPILL}
+# A loose spool goes mostly the way the ball goes, and a little the way it was knocked, so a stack fans out.
+const FAN := 0.4
+const GUST_GAP_S := 0.14
+const WHEEL_FEET := [Vector2(-3, -3), Vector2(3, -3), Vector2(-3, 3), Vector2(3, 3)]
+const WHEEL_HIGH_M := 5.0
 # Each piece of a group sounds one step higher than the one before it: semitones of a five-note scale.
 const STEPS := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21]
 const SNAP := "warp_snapped"
@@ -27,6 +45,8 @@ class Group extends RefCounted:
 	var spots: Array[Vector3] = []
 	var yaws: Array[float] = []
 	var left := 0
+	var done := false
+	var gust_in := 0.0
 
 
 class Lid extends RefCounted:
@@ -39,6 +59,9 @@ var _world
 var _pieces
 var _groups := {}
 var _lids := {}
+var _veils := {}
+var _decks := {}
+var _loads: RollingLoads
 var _show: SmashShow
 
 
@@ -68,6 +91,18 @@ func is_open(floor_id: String) -> bool:
 	return _lids.has(floor_id) and (_lids[floor_id] as Lid).open
 
 
+func veil_up(group_id: String) -> bool:
+	return _veils.has(group_id)
+
+
+func tipped(group_id: String) -> bool:
+	return _decks.has(group_id) and (_decks[group_id] as TipDeck).is_up()
+
+
+func loads() -> RollingLoads:
+	return _loads
+
+
 # A nest can go before the group that feeds it. Whatever the group would have opened opens then too.
 func nest_broken(home_id: String) -> void:
 	for group: Group in _groups.values():
@@ -76,6 +111,15 @@ func nest_broken(home_id: String) -> void:
 
 
 func step(delta: float) -> void:
+	for group: Group in _groups.values():
+		if group.done and group.row.get("gust", false) and group.left > 0:
+			_blow(group, delta)
+	for deck: TipDeck in _decks.values():
+		deck.step(delta)
+	if _loads != null:
+		_loads.step(delta)
+	if not _veils.is_empty():
+		_touch_veils(_world.ctx.player.shown_position())
 	if _show != null:
 		_show.step(delta)
 
@@ -91,6 +135,11 @@ func _build(map, pieces: Node, world, draw: bool) -> void:
 	for row: Dictionary in rows_of(map):
 		if row.has("opens"):
 			_cover(map, String(row["opens"]))
+		if PIECES[String(row["piece"])].has("rolls") and _loads == null:
+			_loads = RollingLoads.new()
+			_loads.name = "Loads"
+			add_child(_loads)
+			_loads.setup(Callable(world.terrain, "height"), world.ctx.tuning.f("gravity"), map.park.get("air", {}))
 		_stand(row)
 
 
@@ -103,7 +152,9 @@ func _stand(row: Dictionary) -> void:
 	var size: Vector3 = PIECES[kind]["size"]
 	for i in group.left:
 		var spot: Array = row["at"][i]
-		var foot := Vector3(float(spot[0]), _world.terrain.height(float(spot[0]), float(spot[1])), float(spot[1]))
+		# A fourth number is the height of something that hangs. Everything else stands on the ground.
+		var low: float = float(spot[3]) if spot.size() > 3 else _world.terrain.height(float(spot[0]), float(spot[1]))
+		var foot := Vector3(float(spot[0]), low, float(spot[1]))
 		group.spots.append(foot)
 		group.yaws.append(deg_to_rad(float(spot[2])))
 		var piece := {
@@ -112,28 +163,127 @@ func _stand(row: Dictionary) -> void:
 			"on_break": func(id: String, at: Vector3) -> void: _broke(id, at, group, i),
 		}
 		if _show != null:
-			piece.merge(_show.dress(kind, size.y * 0.5, piece["id"]))
+			piece.merge(_show.dress(kind, size.y * 0.5, piece["id"], i))
 		_pieces.add_piece(piece)
 	if _show != null and row.has("yarn_to"):
 		_show.string_yarn(String(row["id"]), group.spots, Vector3(float(row["yarn_to"][0]), 0.0, float(row["yarn_to"][1])))
+	if row.has("veil"):
+		var veil: Dictionary = row["veil"]
+		var at := Vector3(float(veil["at"][0]), float(veil["at"][1]), float(veil["at"][2]))
+		_veils[String(row["id"])] = {"at": Transform3D(Basis(Vector3.UP, deg_to_rad(float(veil["yaw_deg"]))), at),
+			"half": Vector2(float(veil["size"][0]), float(veil["size"][1])) * 0.5}
+		if _show != null:
+			_show.hang_veil(String(row["id"]), _veils[String(row["id"])]["at"], Vector2(float(veil["size"][0]), float(veil["size"][1])))
+	if row.has("tips"):
+		var deck := TipDeck.new()
+		deck.name = "Tip_" + String(row["id"])
+		add_child(deck)
+		var tips: Dictionary = row["tips"]
+		deck.setup(Vector2(float(tips["at"][0]), float(tips["at"][1])), Vector2(float(tips["size"][0]), float(tips["size"][1])),
+			deg_to_rad(float(tips["yaw_deg"])), deg_to_rad(float(tips["rise_deg"])), Callable(_world.terrain, "height"))
+		_decks[String(row["id"])] = deck
+		if _show != null:
+			_show.plank(deck)
+	if row.has("wheel"):
+		_wheel(row["wheel"])
 
 
 func _broke(id: String, at: Vector3, group: Group, index: int) -> void:
 	group.left -= 1
+	var kind := String(group.row["piece"])
+	var total := (group.row["at"] as Array).size()
 	var ball: Vector3 = _world.ctx.player.shown_position()
 	var going: Vector3 = _world.ctx.player.state.velocity
-	var step_up: int = STEPS[mini((group.row["at"] as Array).size() - group.left - 1, STEPS.size() - 1)]
 	if group.row.has("spill"):
 		_spill(group, index)
+	if PIECES[kind].has("rolls"):
+		_roll_off(kind, at, ball, going)
 	if _show != null:
 		_show.broke(id, String(group.row["id"]), index, ball, going)
-		_sound(SPILL if group.row.has("spill") else SNAP, at, pow(2.0, step_up / 12.0))
-	if group.left > 0:
-		return
+		if SOUNDS.has(kind):
+			_sound(SOUNDS[kind], at, pow(2.0, float(STEPS[mini(total - group.left - 1, STEPS.size() - 1)]) / 12.0))
+	if not group.done and total - group.left >= int(group.row.get("after", total)):
+		group.done = true
+		_change(group, at)
+
+
+# What is different from now on, once enough of a group is gone.
+func _change(group: Group, at: Vector3) -> void:
+	var id := String(group.row["id"])
 	if group.row.has("stops_nest"):
 		_world.stop_nest(String(group.row["stops_nest"]))
+	if _decks.has(id):
+		(_decks[id] as TipDeck).rise_now()
+	if group.row.has("frees"):
+		_world.rescue.drop(String(group.row["frees"]))
+	if group.row.has("stops_nest") or _decks.has(id):
 		_world.ctx.events.world_fact.emit(STOP, at)
+	if _veils.has(id):
+		_drop_veil(id)
 	_open(String(group.row.get("opens", "")))
+
+
+# Once the wind is under one screen it takes the others too, one after the other.
+func _blow(group: Group, delta: float) -> void:
+	group.gust_in -= delta
+	if group.gust_in > 0.0:
+		return
+	group.gust_in = GUST_GAP_S
+	var going: Vector3 = _world.ctx.player.state.velocity
+	var way := Vector3(going.x, 0.0, going.z).normalized()
+	var best := -1
+	var near := INF
+	for i in group.spots.size():
+		var id := piece_id(String(group.row["id"]), i)
+		var far: float = group.spots[i].distance_squared_to(_world.ctx.player.shown_position())
+		if _pieces.state_of(id) == "intact" and far < near:
+			near = far
+			best = i
+	if best >= 0:
+		_pieces.hit_piece(piece_id(String(group.row["id"]), best), "gust", 0.0, group.spots[best], way, going.length())
+
+
+func _roll_off(kind: String, at: Vector3, ball: Vector3, going: Vector3) -> void:
+	var flat := Vector3(going.x, 0.0, going.z)
+	var knocked := Vector3(at.x - ball.x, 0.0, at.z - ball.z)
+	var way := (flat.normalized() + knocked.normalized() * FAN).normalized() * flat.length()
+	var radius: float = PIECES[kind]["rolls"]
+	_loads.send(at, way, radius, _show.loose(kind, radius) if _show != null else null)
+
+
+# A ball that flies into a veil takes it down as well.
+func _touch_veils(ball: Vector3) -> void:
+	for id: String in _veils.keys():
+		var local: Vector3 = (_veils[id]["at"] as Transform3D).affine_inverse() * ball
+		var half: Vector2 = _veils[id]["half"]
+		if absf(local.z) < 2.0 and absf(local.x) < half.x and absf(local.y) < half.y:
+			_drop_veil(id)
+
+
+func _drop_veil(group_id: String) -> void:
+	_veils.erase(group_id)
+	if _show != null:
+		_show.drop_veil(group_id, _world.ctx.player.state.velocity)
+
+
+# The wheel at the end of a cable line. The posts it stands on are solid.
+func _wheel(row: Array) -> void:
+	var seat := Transform3D(Basis(Vector3.UP, deg_to_rad(float(row[2]))),
+		Vector3(float(row[0]), _world.terrain.height(float(row[0]), float(row[1])), float(row[1])))
+	var body := StaticBody3D.new()
+	body.name = "WheelPosts"
+	for foot: Vector2 in WHEEL_FEET:
+		var shape := CollisionShape3D.new()
+		var post := CylinderShape3D.new()
+		post.radius = 0.6
+		post.height = WHEEL_HIGH_M
+		shape.shape = post
+		shape.position = Vector3(foot.x, WHEEL_HIGH_M * 0.5, foot.y)
+		body.add_child(shape)
+	add_child(body)
+	body.transform = seat
+	if _show != null:
+		_show.stand_wheel(seat)
 
 
 func _spill(group: Group, index: int) -> void:

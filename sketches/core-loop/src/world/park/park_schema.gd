@@ -130,11 +130,20 @@ const COVERS := ["hard", "soft", "surface"]
 const CLEAR_VIEW_FIELDS := {"depth_m": "n", "half_width_m": "n"}
 # A landing curve (stamp "catch"): size[1] is the height of its edge; the slopes are rise over run at its foot and edge.
 const CATCH_FIELDS := {"drop": "n", "foot_slope": "n", "edge_slope": "n"}
-const SMASH_PIECES := ["warp_frame", "dye_vat"]
-# Things to smash that stand in groups: "at" is [x, z, yaw] for each. Optional: "opens" (a park row whose hole they
-# keep covered), "stops_nest" (a home row), "yarn_to" ([x, z]) and "spill" (each piece leaves a slick along its yaw).
+const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope"]
+# Things to smash that stand in groups: "at" is [x, z, yaw] for each, and [x, z, yaw, y] for one that hangs. Optional:
+# "after" (how many must go before the group changes something, else all), "opens" (a park row whose hole they keep
+# covered), "stops_nest" (a home row), "veil" (a cloth that then falls), "tips" (a deck that then rises on its hinge),
+# "frees" (the quest of a cage on a gallows, which then falls), "gust" (the wind then takes the rest), "yarn_to" ([x, z]), "wheel" ([x, z, yaw], the wheel they cover) and "spill"
+# (each piece leaves a slick along its yaw).
 const SMASH_FIELDS := {"id": "s", "piece": SMASH_PIECES, "at": "a"}
 const SPILL_FIELDS := {"length_m": "n", "width_m": "n", "push": "n", "cap": "n"}
+const VEIL_FIELDS := {"at": "v3", "size": "v2", "yaw_deg": "n"}
+const TIP_FIELDS := {"at": "v2", "size": "v2", "yaw_deg": "n", "rise_deg": "n"}
+# A worn way can have a cloth runner over it: its colour and, for whoever cannot tell the colours, its own mark.
+const RUNNER_COLOURS := ["madder", "indigo", "ochre"]
+const RUNNER_MARKS := ["chevron", "diamond", "bar"]
+const RUNNER_FIELDS := {"colour": RUNNER_COLOURS, "mark": RUNNER_MARKS}
 const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
@@ -275,7 +284,7 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	if park.has("smash_rows"):
 		var groups := _rows(out, park, "smash_rows", SMASH_FIELDS)
 		for id in groups:
-			_smash_row(out, id, groups[id], rows, homes)
+			_smash_row(out, id, groups[id], rows, homes, rescues)
 	if park.has("air"):
 		_fields(out, "air", park["air"], AIR_FIELDS)
 	if park.has("far_rooms"):
@@ -343,6 +352,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_site(out, id, rescues[id], rows)
 		if String(rescues[id]["quest"]) == "":
 			_add(out, id, "missing", "a rescue names its quest")
+		if rescues[id].has("hang") and not _is_vec(rescues[id]["hang"], 3):
+			_add(out, id, "type", "hang is [x, y, z] from the cage's place, in the way it faces")
 		var pilot := String(rescues[id]["pilot"])
 		if pilot != "" and ClassDef.by_id(pilot) == null:
 			_add(out, id, "reference", "pilot %s is no class id" % pilot)
@@ -445,6 +456,8 @@ static func _wear_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "points", "points must be two or more [x, z] pairs")
 	if float(row["width_m"]) <= 0.0:
 		_add(out, id, "width", "width_m %s must be above 0" % str(row["width_m"]))
+	if row.has("runner"):
+		_fields(out, id, row["runner"], RUNNER_FIELDS)
 
 
 static func _approach(out: Array, approach, play_rect: Array) -> void:
@@ -694,10 +707,21 @@ static func _activity_pack(out: Array, id: String, row: Dictionary) -> void:
 			_add(out, id, "reference", "pack kind %s is no roster kind" % str(kind))
 
 
-static func _smash_row(out: Array, id: String, row: Dictionary, rows: Dictionary, homes: Dictionary) -> void:
+static func _smash_row(out: Array, id: String, row: Dictionary, rows: Dictionary, homes: Dictionary, rescues: Dictionary) -> void:
 	for spot in row["at"]:
-		if not _is_vec(spot, 3):
-			_add(out, id, "type", "a piece stands at [x, z, yaw], not %s" % str(spot))
+		if not _is_vec(spot, 3) and not _is_vec(spot, 4):
+			_add(out, id, "type", "a piece stands at [x, z, yaw] or hangs at [x, z, yaw, y], not %s" % str(spot))
+	var after = row.get("after", 1)
+	if not _is_num(after) or int(after) < 1 or int(after) > (row["at"] as Array).size():
+		_add(out, id, "range", "after %s must be 1 to the %d pieces of the group" % [str(after), (row["at"] as Array).size()])
+	if row.has("frees") and not rescues.values().any(func(r: Dictionary) -> bool: return r["quest"] == row["frees"] and r.has("hang")):
+		_add(out, id, "reference", "frees %s is no quest of a hanging cage" % str(row["frees"]))
+	if row.has("veil"):
+		_fields(out, id, row["veil"], VEIL_FIELDS)
+	if row.has("tips"):
+		_fields(out, id, row["tips"], TIP_FIELDS)
+	if row.has("wheel") and not _is_vec(row["wheel"], 3):
+		_add(out, id, "type", "wheel is [x, z, yaw]")
 	if row.has("opens") and float(rows.get(row["opens"], {}).get("size", [0, 0, 0])[1]) >= 0.0:
 		_add(out, id, "reference", "opens names a park row that is a hole (a height below 0), not %s" % str(row["opens"]))
 	if row.has("stops_nest") and not homes.has(row["stops_nest"]):

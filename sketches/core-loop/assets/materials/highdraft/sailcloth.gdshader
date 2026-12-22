@@ -12,6 +12,8 @@ uniform vec3 thread : source_color = vec3(0.30, 0.20, 0.15);
 uniform float strip_m = 5.0;
 // Where thirty years of balls came down: across, along, half width, half length.
 uniform vec4 dent = vec4(0.0, 26.0, 7.0, 13.0);
+// A lamp behind the cloth: across, along, how far it shines, how bright.
+uniform vec4 lamp = vec4(0.0, 0.0, 1.0, 0.0);
 uniform vec3 across = vec3(1.0, 0.0, 0.0);
 uniform vec3 along = vec3(0.0, 0.0, 1.0);
 
@@ -93,4 +95,7 @@ void fragment() {
 	SPECULAR = 0.16;
 	// Sunlight comes through cloth, so its shaded side glows a little.
 	EMISSION = cloth * mix(vec3(0.115, 0.082, 0.050), vec3(0.27, 0.185, 0.11), loose);
+	vec2 to_lamp = (UV - lamp.xy) / lamp.z;
+	float flicker = 0.88 + 0.12 * sin(TIME * 2.1) * sin(TIME * 3.7 + 1.0);
+	EMISSION += cloth * vec3(1.0, 0.62, 0.26) * exp(-dot(to_lamp, to_lamp)) * lamp.w * flicker;
 }

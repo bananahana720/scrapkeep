@@ -49,11 +49,8 @@ func rolling() -> int:
 	return _loads.size()
 
 
-func furthest(from: Vector3) -> float:
-	var out := 0.0
-	for load_ in _loads:
-		out = maxf(out, Vector2(load_.at.x - from.x, load_.at.z - from.z).length())
-	return out
+func places() -> Array:
+	return _loads.map(func(it: Load) -> Vector3: return it.at)
 
 
 # `going` is the way and speed of the ball. The load is sent off faster, so it stays ahead.
