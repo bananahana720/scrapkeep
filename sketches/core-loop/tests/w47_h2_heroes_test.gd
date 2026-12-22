@@ -258,9 +258,14 @@ func _test_tarn() -> void:
 	_player.intent.move = Vector2.ZERO
 	# Front claw shields Tarn's face toward the heavy anchor.
 	_game.run.hp = 135.0
+	# Two separate strikes on a slowed ball, each with its own booking.
+	_player.state.velocity = Vector3.ZERO
+	AttackBudget.reset_tree(self)
 	var pg_hp_before: float = _game.run.hp
 	_combat._on_player_hit(20.0, Vector3.BACK * 10.0, "lobber")
 	var pg_front_lost: float = pg_hp_before - float(_game.run.hp)
+	_player.state.velocity = Vector3.ZERO
+	AttackBudget.reset_tree(self)
 	var pg_rear_before: float = _game.run.hp
 	_combat._on_player_hit(20.0, Vector3.FORWARD * 10.0, "lobber")
 	var pg_rear_lost: float = pg_rear_before - float(_game.run.hp)
