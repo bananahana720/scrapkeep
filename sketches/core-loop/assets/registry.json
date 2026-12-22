@@ -14952,6 +14952,42 @@
    }
   },
   {
+   "id": "flume_feeder_pipe",
+   "path": "res://assets/models/park/flume_feeder_pipe.glb",
+   "class": "landform",
+   "origin": "trough_floor_center",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_feeder_pipe.py",
+    "note": "Procedural weathered wood-stave hydraulic feeder pipe crossing over weir_trough from concrete cliff headwall (-X) to braced timber-and-iron trestle pier (+X) with riser elbow and one leaking bolted flange joint. Zero teal, zero signal orange. >= 9.239 m overhead clearance, piers >= 6.3 m outside trough rims."
+   }
+  },
+  {
+   "id": "flume_feeder_pipe_lod1",
+   "path": "res://assets/models/park/flume_feeder_pipe_lod1.glb",
+   "class": "detail",
+   "origin": "trough_floor_center",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_feeder_pipe.py",
+    "note": "LOD1 (3802 tris) decimated copy of flume_feeder_pipe."
+   }
+  },
+  {
+   "id": "flume_feeder_pipe_lod2",
+   "path": "res://assets/models/park/flume_feeder_pipe_lod2.glb",
+   "class": "detail",
+   "origin": "trough_floor_center",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_feeder_pipe.py",
+    "note": "LOD2 (2015 tris) decimated copy of flume_feeder_pipe."
+   }
+  },
+  {
    "id": "flume_intake_16",
    "path": "res://assets/models/park/flume_intake_16.glb",
    "class": "landform",
@@ -61364,6 +61400,9 @@
   "flume_bent_50",
   "flume_bent_50_detail1",
   "flume_bent_50_detail2",
+  "flume_feeder_pipe",
+  "flume_feeder_pipe_lod1",
+  "flume_feeder_pipe_lod2",
   "flume_intake_16",
   "flume_intake_16_detail1",
   "flume_intake_16_detail2",
