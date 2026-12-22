@@ -13,6 +13,10 @@ uniform vec3 ink : source_color = vec3(0.09, 0.07, 0.07);
 global uniform vec4 horde_sight_ball;
 // Metres a wall takes the light above the floor, and how upright a wall is (src/combat/reach.gd).
 uniform vec2 climb = vec2(2.0, 0.766);
+// Metres from the camera: closer than x the filling is faint, beyond y it is whole.
+uniform vec2 near_fill = vec2(7.0, 14.0);
+// What is left of the filling up close.
+uniform float near_fill_left = 0.15;
 
 // xyz the zone's origin; w 0 for a disc or slice, 1 for a street.
 instance uniform vec4 origin;
@@ -135,7 +139,19 @@ void fragment() {
 
 	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w);
 	float a = max(light.x, light.y);
-	float lens = smoothstep(1.0, 3.0, -v.z / v.w);
+	float away = -v.z / v.w;
+	float lens = smoothstep(1.0, 3.0, away);
+	// Close to the camera the filling thins so a mark never fills the picture. What says where
+	// and when stays: the outline, the advancing front and a travelling ring or spoke.
+	float line_w = max(band.w, 1.6 * px);
+	float told = smoothstep(-line_w - 2.0 * px, -line_w, d);
+	if (u < 1.5 && fill.x > 0.0 && fill.x < 1.0) {
+		told = max(told, 1.0 - smoothstep(0.12, 0.12 + 2.0 * px, abs(u - fill.x) * span));
+	}
+	if (kind == RING_FRONT || kind == SWEEP) {
+		told = max(told, 1.0 - smoothstep(-px, px, front));
+	}
+	a *= mix(mix(near_fill_left, 1.0, smoothstep(near_fill.x, near_fill.y, away)), 1.0, told);
 	ALBEDO = mix(tone.rgb, ink, clamp((light.y - light.x) / max(a, 0.001), 0.0, 1.0));
 	ALPHA = a * lie * tone.a * fill.w * lens;
 }
