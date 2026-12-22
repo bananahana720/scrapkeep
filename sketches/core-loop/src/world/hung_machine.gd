@@ -1,0 +1,105 @@
+extends RefCounted
+
+# One machine that somebody else holds in the air: the magnet of a rake, or a perch. It is an ordinary enemy of ctx.spawner, so
+# it can be hooked, rammed and shot, but it neither walks nor strikes while it hangs. The holder places it every tick.
+# It ends in one of three ways, each told once: "killed" where it hung, "torn" off by a ball hanging on its line, or
+# "let_go" because the ball has passed it. From the last two on it lives as any other of its kind.
+
+enum { ABSENT, HANGING, GONE }
+
+const AWAKE_M := 260.0
+# How long a line may hold before the ball's weight tears the machine off.
+const BEAR_S := 0.8
+# What a ball that smashed it by its line is thrown on with. It strikes upward, so without this it would land slower than it came.
+const THROW_MPS := 7.0
+# It drops once the ball has been this near and is this much farther off again.
+const NEAR_M := 40.0
+const PASSED_M := 14.0
+
+signal ended(how: String, at: Vector3)
+
+var phase := ABSENT
+var kind := ""
+
+var _ctx
+var _holder := ""
+var _body: Node3D
+var _borne := 0.0
+var _reeled := false
+var _nearest := INF
+
+
+func _init(ctx_ref, holder_id: String, kind_name: String) -> void:
+	_ctx = ctx_ref
+	_holder = holder_id
+	kind = kind_name
+
+
+func hanging() -> bool:
+	return phase == HANGING
+
+
+func body() -> Node3D:
+	return _body if is_instance_valid(_body) else null
+
+
+# From its middle down to its feet, as its own kind has it.
+func half_height() -> float:
+	var own = body().get("half_height") if body() != null else null
+	return float(own) if own != null else 0.0
+
+
+# True while the ball hangs on this machine by its line.
+func hooked() -> bool:
+	var kit = _ctx.player.kit
+	return phase == HANGING and kit != null and bool(kit.hooked) and kit.anchor_body == _body
+
+
+# Holds it at `at`, leaning by `lean`. It comes into being once the ball is near enough to see it.
+func hold(at: Vector3, lean: Basis, delta: float) -> void:
+	if phase == GONE:
+		return
+	if phase == HANGING and not is_instance_valid(_body):
+		phase = ABSENT
+	if phase == ABSENT:
+		if _ctx.player.ball_position().distance_to(at) > AWAKE_M or _ctx.spawner == null:
+			return
+		_body = _ctx.spawner.spawn_enemy(kind, at)
+		_body.died.connect(_on_died, CONNECT_ONE_SHOT)
+		phase = HANGING
+	_body.hang(at, lean, delta)
+	_reeled = hooked() and _ctx.player.kit.smash_left > 0.0
+	_borne = _borne + delta if hooked() and not _reeled else 0.0
+	if _borne >= BEAR_S:
+		_release("torn", Vector3.ZERO)
+		return
+	var away: float = _ctx.player.ball_position().distance_to(at)
+	_nearest = minf(_nearest, away)
+	if _nearest < NEAR_M and away > _nearest + PASSED_M and not hooked():
+		let_go()
+
+
+func let_go(velocity := Vector3.ZERO) -> void:
+	if phase == HANGING and is_instance_valid(_body):
+		_release("let_go", velocity)
+
+
+func _release(how: String, velocity: Vector3) -> void:
+	phase = GONE
+	var at := _body.global_position
+	_body.died.disconnect(_on_died)
+	_body.unhang(velocity)
+	_end(how, at)
+
+
+func _on_died(at: Vector3, _scrap: int) -> void:
+	phase = GONE
+	if _reeled:
+		var way: Vector3 = _ctx.player.state.velocity * Vector3(1.0, 0.0, 1.0)
+		_ctx.player.shove(way.normalized() * THROW_MPS)
+	_end("killed", at)
+
+
+func _end(how: String, at: Vector3) -> void:
+	ended.emit(how, at)
+	_ctx.events.hung_machine_ended.emit(_holder, how, at)

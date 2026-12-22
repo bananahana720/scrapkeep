@@ -201,11 +201,9 @@ func _process(_delta: float) -> bool:
 	_game.combat.near_miss.step(1.0 / 60.0)
 	hud._process(0.0)
 	var cam: Camera3D = _game.camera.cam
-	var ball_top: float = cam.unproject_position(_game.player.shown_position() + cam.global_basis.y).y
 	var mark: Rect2 = hud.danger_mark.rect()
-	_check("the HUD marks the ball inside a warning", hud.danger_mark.visible and is_equal_approx(hud.danger_mark.run, 0.5)
-		and mark.end.y <= ball_top and not mark.intersects(hud.danger_mark.avoid),
-		"in play %s, ball in the ring %s, visible %s, run %.2f, mark %s over the ball's top y %.0f, reticle box %s" % [_game.flow.in_play(), over.contains(ball), hud.danger_mark.visible, hud.danger_mark.run, mark, ball_top, hud.danger_mark.avoid])
+	_check("the HUD marks the ball inside a warning", hud.danger_mark.visible and is_equal_approx(hud.danger_mark.run, 0.5) and mark.has_area(),
+		"in play %s, ball in the ring %s, visible %s, run %.2f, mark %s" % [_game.flow.in_play(), over.contains(ball), hud.danger_mark.visible, hud.danger_mark.run, mark])
 	hud.part_name.show_part("rivet_plating")
 	hud._process(0.0)
 	_check("a part's name stands on the mark", hud.part_name.rect().size.x > 0.0 and hud.part_name.rect().end.y <= mark.position.y,

@@ -77,6 +77,8 @@ func _process(_delta: float) -> bool:
 		# A chevron follows the camera, which still settles on the dam, so the idle scene keeps
 		# nothing for one to point at: calm stands no sites, and the dam's cage is taken down.
 		_game.world.rescue.clear()
+		# The start lies on a slope: a ball that rolls moves the picture, and the lamp with it.
+		_game.player.set_frozen(true)
 		# A prompt that is shown follows the ball or aim point, so it legitimately redraws
 		# as they move; retire them all and spend their first availability to test the idle case.
 		for use in hud.key_glyphs.RETIRE_AFTER:
@@ -102,7 +104,8 @@ func _process(_delta: float) -> bool:
 		# Same reading set again and again: no draw.
 		var gauge = hud._health
 		for i in 5:
-			gauge.set_reading(gauge.fraction, gauge.color, gauge.label, gauge.warn, gauge.warn_color)
+			gauge.set_health(gauge.fraction * 100.0, gauge.cap * 100.0, (1.0 - gauge.cap) * 100.0)
+			gauge.set_armour(gauge.armour)
 		return false
 	if _frame == WARM + WINDOW + 2:
 		_report("same reading", _count("health") == 0, "health drew %d times for 5 identical readings" % _count("health"))
@@ -118,8 +121,7 @@ func _process(_delta: float) -> bool:
 		var under: float = _plate.global_position.y + _plate.size.y + Hud.PLATE_GAP
 		_report("relayout on size", hud.layout_runs > _runs and absf(hud.objective_rect().position.y - under) < 0.5,
 			"layout ran %d times after the plate's minimum size changed, the objective at %.1f against the plate's end plus the gap %.1f" % [hud.layout_runs - _runs, hud.objective_rect().position.y, under])
-		var health = hud._health
-		health.set_reading(0.4, health.color, "", false, Color.WHITE)
+		hud._health.set_health(40.0, 100.0, 0.0)
 		return false
 	if _frame == WARM + WINDOW + 6:
 		_report("changed fraction", _count("health") >= 1, "health drew %d times after its fill changed" % _count("health"))
