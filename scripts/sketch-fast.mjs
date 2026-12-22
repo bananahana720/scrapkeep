@@ -1145,6 +1145,7 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
         checks: failingChecks(output),
         passes: countChecks(output).passes,
         tail: output.split("\n").slice(-30).join("\n"),
+        scriptErrors: scriptErrorCount(output),
         killed: child.killedByLane === true,
         timedOut,
         output,
@@ -1188,6 +1189,7 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
           checks: failingChecks(row.output),
           passes: countChecks(row.output).passes,
           tail: row.output.split("\n").slice(-30).join("\n"),
+          scriptErrors: scriptErrorCount(row.output),
           killed: false,
           timedOut: false,
           output: row.output,
@@ -2127,7 +2129,7 @@ async function main() {
       log(`  ${quarantineNote(entry)}`);
     }
     if (result.ok || quarantined || result.killed) return;
-    if (scriptErrorCount(result.output)) {
+    if (result.scriptErrors) {
       prRed ??= { test: result.test, reason: "GDScript error", tail: result.tail };
       stopRunning();
       return;
@@ -2186,7 +2188,7 @@ async function main() {
     receipt.batch.tests += batch.runs.length;
     for (const run of batch.runs) {
       if (shouldStop()) return;
-      if (run.ok || scriptErrorCount(run.output)) {
+      if (run.ok || run.scriptErrors) {
         if (!run.ok) keepRed("batch")(run);
         await handle(run);
         continue;
