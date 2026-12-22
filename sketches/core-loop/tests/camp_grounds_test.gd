@@ -7,6 +7,7 @@ const T := preload("res://tests/support/t.gd")
 const Grounds := preload("res://tests/support/camp_grounds.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
 const Gate := preload("res://src/world/camp_gate.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Fence := preload("res://src/world/camp_fence.gd")
 const APART_M := 0.3
 const ROLLED_M := 100.0
@@ -36,6 +37,7 @@ func _run() -> void:
 	_near_enough()
 	_gate(grounds)
 	await _askew(grounds)
+	await _lens(grounds)
 	await _fence(grounds)
 	quit(_t.verdict())
 
@@ -143,6 +145,40 @@ func _askew(grounds) -> void:
 					missed.append([speed, off, drift])
 	ball.queue_free()
 	_t.check("a run-up up to 3.6 m askew still ends in the gate", missed.is_empty(), "missed at speed, side, drift: %s" % [missed])
+
+
+# The lens trails a thrown ball through the arms that close behind it.
+func _lens(grounds) -> void:
+	var gate := Gate.new()
+	grounds.root.add_child(gate)
+	gate.setup(grounds.yard)
+	var frame: Transform3D = grounds.root.global_transform * grounds.yard.places["gate"].transform
+	var eye := PhysicsShapeQueryParameters3D.new()
+	eye.shape = SphereShape3D.new()
+	eye.shape.radius = ChaseCamera.PROBE_RADIUS
+	eye.collision_mask = 1
+	var held := {}
+	gate.fire()
+	for i in 14:
+		gate.step(1.0 / Engine.physics_ticks_per_second, Vector3.ZERO, Vector3.ZERO, false, true)
+		await physics_frame
+		for x: float in [-1.6, -0.8, 0.0, 0.8, 1.6]:
+			for z: float in [2.0, 0.0, -2.4, -5.0, -8.0]:
+				for climb: float in [1.6, 2.4, 3.2]:
+					eye.transform = Transform3D(Basis.IDENTITY, frame * Vector3(x, 1.8, z))
+					eye.motion = frame.basis * Vector3(0.0, climb, 7.6)
+					var space: PhysicsDirectSpaceState3D = grounds.root.get_world_3d().direct_space_state
+					var free: Vector2 = Vector2(space.cast_motion(eye)[0], space.cast_motion(eye)[1])
+					if free.x < 1.0:
+						eye.transform.origin += eye.motion * free.y
+						eye.motion = Vector3.ZERO
+						var hit := space.get_rest_info(eye)
+						var body = instance_from_id(int(hit.get("collider_id", 0)))
+						var by := String(body.get_parent().name) if body is Node else "nothing"
+						held[by] = held.get(by, []) + [[i, x, z, climb, snappedf(free.x, 0.01)]]
+	for by: String in held:
+		print("lens held by %s: %d times, such as %s" % [by, held[by].size(), held[by].slice(0, 4)])
+	_t.check("the lens follows a thrown ball out of the gate", held.is_empty(), "held by: %s" % [held.keys()])
 
 
 func _fence(grounds) -> void:
