@@ -25,6 +25,19 @@ var _view: View
 var _wall_view: Array[Node3D] = []
 
 
+# Whether a point of the park (x and z) is within `margin` of the building or of the lane its wall runs beside.
+static func covers(row: Dictionary, point: Vector2, margin := 0.0) -> bool:
+	var shell := Rect2()
+	for part: Dictionary in row.shell:
+		var size := Vector2(part.size[0], part.size[2])
+		var box := Rect2(Vector2(part.at[0], part.at[2]) - size * 0.5, size)
+		shell = shell.merge(box) if shell.has_area() else box
+	if shell.grow(margin).has_point(point):
+		return true
+	return row.live_walls.any(func(wall: Dictionary) -> bool:
+		return LiveWall.lanes(wall).any(func(lane: Rect2) -> bool: return lane.grow(margin).has_point(point)))
+
+
 func build(row: Dictionary, no_visuals := false) -> void:
 	_row = row
 	name = "Hall_" + String(row.id)
@@ -32,7 +45,7 @@ func build(row: Dictionary, no_visuals := false) -> void:
 		_solid(_vec(part.at), _vec(part.size))
 	var turbine: Dictionary = row.turbine
 	_drum(turbine, float(turbine.across_m), float(turbine.height_m), float(turbine.floor_m))
-	_drum(turbine, float(turbine.shaft_m), float(turbine.shaft_height_m), 0.0)
+	_drum(turbine, float(turbine.shaft_m), float(turbine.shaft_height_m), float(turbine.floor_m))
 	_jet = ReliefJet.new()
 	add_child(_jet)
 	_jet.build(row.jet)

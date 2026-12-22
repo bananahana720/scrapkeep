@@ -16,6 +16,7 @@ const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const REEDS := preload("res://assets/park/spillway_rosette.tres")
+const LiveHall := preload("res://src/world/park/live_hall.gd")
 const SCREE := preload("res://assets/park/spillway_scree.tres")
 
 # What each Spillway park stands, by set.
@@ -302,6 +303,13 @@ func _check_groundcover(stage_root: Node3D, terrain, stage: int) -> void:
 						blocked[ramp.id] = p
 						break
 	_t.check("stage %d gravel fans hug the ground" % stage, lift.x <= lift.y and lift.x > 0.0 and lift.y < 0.08, str(lift))
+	var indoors := 0
+	for hall in terrain.map_for(stage).park.get("hall_rows", []):
+		for part: MultiMeshInstance3D in stage_root.get_node("Cottonwoods").find_children("*", "MultiMeshInstance3D", true, false):
+			for k in part.multimesh.instance_count:
+				var foot: Vector3 = (part.global_transform * part.multimesh.get_instance_transform(k)).origin
+				indoors += int(LiveHall.covers(hall, Vector2(foot.x, foot.z)))
+	_t.check("stage %d no tree stands in a hall or its wall's lane" % stage, indoors == 0, str(indoors))
 	_t.check("stage %d foliage leaves the ramps clear" % stage, beds > 0 and not ramps.is_empty() and blocked.is_empty(), str(blocked))
 
 

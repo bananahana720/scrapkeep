@@ -26,7 +26,7 @@ void fragment() {
 	float along = fract((UV.x - TIME * speed * run + lean) / 8.0);
 	float arrow = speed > 0.0 ? step(along, 0.28) : 0.0;
 	ALBEDO = mix(body, mark, arrow);
-	EMISSION = ALBEDO * (speed > 0.0 ? 0.35 : 0.0);
+	EMISSION = ALBEDO * 0.35;
 	ROUGHNESS = 0.85;
 }"""
 
@@ -46,7 +46,7 @@ func build(row: Dictionary, jet) -> void:
 	_runner = Node3D.new()
 	add_child(_runner)
 	_runner.position = Vector3(float(turbine.at[0]), 0.0, float(turbine.at[1]))
-	_drum(float(turbine.shaft_m), float(turbine.shaft_height_m), 0.0, STILL)
+	_drum(float(turbine.shaft_m), float(turbine.shaft_height_m), float(turbine.floor_m), STILL)
 	var across := float(turbine.across_m)
 	var tall := float(turbine.height_m)
 	var low := float(turbine.floor_m)
@@ -136,6 +136,9 @@ func _part(parent: Node3D, mesh: Mesh, at: Vector3, tint: Color) -> MeshInstance
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
 	mat.roughness = 0.9
+	# The hall has no lamps yet, so every part is lit a little from inside, the coloured ones more.
+	mat.emission_enabled = true
+	mat.emission = tint * (0.45 if tint == WAY_OUT or tint == MOVES else 0.2)
 	view.material_override = mat
 	parent.add_child(view)
 	view.position = at

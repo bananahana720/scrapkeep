@@ -10,6 +10,7 @@ const Spillway := preload("res://src/world/map_spillway.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
+const LiveHall := preload("res://src/world/park/live_hall.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const PROP_SHADER_PATH := "res://assets/materials/wog_signal.gdshader"
@@ -1347,6 +1348,9 @@ static func _plan_trees_and_mist(scenery: Node3D, sites, map) -> Array:
 			var root := Vector2(tree.foot.x, tree.foot.z)
 			var bank := Geometry2D.get_closest_point_to_segment(root, a, b)
 			return root.distance_to(bank) > lane.half_width + COTTONWOOD_RADIUS * tree["size"])
+	for hall in map.park.get("hall_rows", []):
+		trees = trees.filter(func(tree):
+			return not LiveHall.covers(hall, Vector2(tree.foot.x, tree.foot.z), COTTONWOOD_RADIUS))
 	return trees
 
 

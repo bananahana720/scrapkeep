@@ -8,6 +8,7 @@ const TIER_MAX := 5
 const TRIANGLE_BUDGET := 3000
 const SHARD_TRIANGLE_BUDGET := 100
 const SHARD_MAX_M := 0.5
+const GREYBOX_GLOW := 0.45
 
 const FAMILIES := ["wood", "scrap", "masonry", "steel"]
 const FAMILY_BY_TIER := {1: "wood", 2: "scrap", 3: "masonry", 4: "steel", 5: "steel"}
@@ -166,6 +167,9 @@ static func _greybox_material(tint: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
 	mat.roughness = 0.9
+	# Lit a little from inside, so its colour still says "breakable" on a face in shadow.
+	mat.emission_enabled = true
+	mat.emission = tint * GREYBOX_GLOW
 	if tint.a < 1.0:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return mat

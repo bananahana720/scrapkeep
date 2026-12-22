@@ -21,6 +21,8 @@ const FOOT_GROWS_M := 12.0
 const OVERLAP_M := 2.0
 const TUCK_M := 0.08
 
+const LANE_M := 12.0
+
 const LEAD := "lead"
 const TURN := "turn"
 const RUNOUT := "runout"
@@ -36,6 +38,15 @@ var _runout_m := 0.0
 var _live_m := 0.0
 var _bands: Array = []
 var _strips: Array[Dictionary] = []
+
+
+# The ground a ball needs beside the straight lead and the straight runout of a wall, in park x and z.
+static func lanes(row: Dictionary) -> Array[Rect2]:
+	var x := float(row.centre[0])
+	var z := float(row.centre[1])
+	var face := float(row.radius)
+	return [Rect2(x + face - LANE_M, z - float(row.lead_m), LANE_M + float(row.flare_m), float(row.lead_m)),
+		Rect2(x - float(row.runout_m), z + face - LANE_M, float(row.runout_m), LANE_M)]
 
 
 func build(row: Dictionary) -> void:
