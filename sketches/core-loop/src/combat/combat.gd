@@ -16,6 +16,7 @@ const Pattern := preload("res://src/combat/pattern.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const StandingPoles := preload("res://src/combat/standing_poles.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Effects := preload("res://src/combat/effects.gd")
@@ -536,6 +537,11 @@ func setup(ctx_ref) -> void:
 	add_child(ultimate)
 	ultimate.setup(ctx, self)
 	ultimate.register("ult_default", {"tech": _ult_volley, "peak": _ult_peak, "landing": _ult_landing})
+	poles = StandingPoles.new()
+	ctx.root.add_child(poles)
+	poles.setup(ctx)
+	ctx.player.pole_throw = _throw_pole
+	ctx.events.dismounted.connect(_leave_pole)
 	actives = preload("res://src/combat/actives/active_rack.gd").new()
 	add_child(actives)
 	actives.setup(ctx, self)
@@ -550,6 +556,7 @@ func setup(ctx_ref) -> void:
 	relic_swaps.setup(ctx, self)
 	ctx.events.grapple_fired.connect(func(anchor: Vector3):
 		_bite_load()
+		_wake_pole()
 		_on_grapple_fired_muts(anchor)
 		_on_cannon_grapple_fired(anchor))
 	ctx.events.player_died.connect(_on_player_died)
@@ -2027,6 +2034,7 @@ func _physics_process(delta: float) -> void:
 	_step_verb_items()
 	_step_cross_synergies(delta, mid_range)
 	_step_grapple_mutations(delta, ball_near if is_hooked else mid_range)
+	poles.step(delta)
 	_step_kinetic_pylon(delta, mid_range)
 	_step_kest_fuse_trace(delta, mid_range if horde_active else enemies)
 	if relic_swaps != null and (not horde_active or (tick & 1) == 0):
@@ -4922,6 +4930,29 @@ func _fire_line(f: float, shape: Dictionary) -> void:
 		"breaks_props": not caught.is_empty()}
 
 
+func _throw_pole() -> bool:
+	var from: Vector3 = ctx.player.ball_position()
+	var pole = poles.throw(from, -ctx.player.drive_basis.z)
+	if pole != null:
+		effects.arc(from, pole.global_position, Palette.ARC)
+		effects.ring(pole.global_position, 2.2, Palette.ARC)
+	return pole != null
+
+
+func _leave_pole(velocity: Vector3) -> void:
+	var kit = ctx.player.kit
+	if _knob("throw_poles") and ctx.flow.in_play() and velocity.length() > 0.1 and kit.mount_normal != Vector3.ZERO \
+			and (ultimate == null or not ultimate.active()):
+		poles.stand(kit.mount_face, kit.mount_normal)
+
+
+# The pole on the line is the live one: circle it and it strikes, like the one planted on a wall.
+func _wake_pole() -> void:
+	var body = ctx.player.kit.anchor_body
+	if poles.owns(body):
+		_plant_beachhead_pylon(body.global_position)
+
+
 func _on_mounted(at: Vector3, banked_speed: float) -> void:
 	if ultimate != null and ultimate.active() and ultimate.active_id() == "outpost":
 		return
@@ -4929,6 +4960,8 @@ func _on_mounted(at: Vector3, banked_speed: float) -> void:
 		return
 	if ctx.run.class_def.id == "pylon_engineer":
 		_plant_beachhead_pylon(at)
+	if _knob("throw_poles"):
+		return
 	var abilities = ctx.player.abilities
 	if not abilities.cap(AbilityState.SPECIAL, "plant_discharge", false):
 		return
@@ -7412,6 +7445,7 @@ func ally_husk_hit(_husk: Node3D, enemy: Node3D, damage: float, origin: Vector3,
 	return dealt
 
 
+var poles
 var _beachhead_pylon := {}
 var last_kinetic_arc := {}
 var last_ricochet := {}

@@ -161,7 +161,7 @@ func _sync_pick() -> void:
 		else:
 			_resync_start_card()
 		return
-	if pick.is_open() and pick.depth == t.path().size() + 1:
+	if pick.is_open() and pick.depth == t.next_depth():
 		return
 	open_pick()
 	if not pick.is_open():
@@ -181,7 +181,7 @@ func open_pick() -> void:
 		_kit_on_stop = true
 		return
 	_kit_on_stop = false
-	var depth: int = t.path().size() + 1
+	var depth: int = t.next_depth()
 	var nodes: Array = t.offered(t.class_id, depth)
 	var kind: String = t.offer_kind(depth)
 	if nodes.size() != (2 if kind == UpgradeTree.OFFER_PAIR else 1):

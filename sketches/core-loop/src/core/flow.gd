@@ -622,6 +622,8 @@ func _apply_tree_picks() -> void:
 	var allowed: int = ctx.run.tree_allowed
 	tree.restore_late_skip(ctx.run.tree_late_skipped)
 	tree.allowed = saved.size()
+	tree.restore_turns(ctx.run.craft_turns)
+	tree.replaying = true
 	for id in saved:
 		var picked_ok: bool = tree.pick(id)
 		if not picked_ok and ctx.tuning.world_one() and not tree.world_one and tree.picks.size() < int(upgrade_tree.call("depth_cap", 1)):
@@ -632,6 +634,7 @@ func _apply_tree_picks() -> void:
 			warn_once("resume_pick", "flow: saved tree pick %s does not fit the tree; later picks dropped" % id)
 			break
 	tree.world_one = final_world_one
+	tree.replaying = false
 	if allowed > tree.picks.size():
 		tree.allowed = allowed - 1
 		tree.open_checkpoint()

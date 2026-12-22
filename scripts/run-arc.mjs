@@ -49,7 +49,12 @@ async function main(argv) {
   const [code] = await once(child, "exit");
   clearTimeout(clock);
   const said = readFileSync(path.join(out, "play.log"), "utf8").split("\n");
-  console.log(said.filter((line) => line.startsWith("self-play:")).slice(-2).join("\n"));
+  console.log(
+    said
+      .filter((line) => line.startsWith("self-play:"))
+      .slice(-2)
+      .join("\n"),
+  );
   console.log(`exit ${code}, rows in ${path.join(out, "arc.ndjson")}`);
 }
 

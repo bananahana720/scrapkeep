@@ -56,6 +56,9 @@ var mount_point := Vector3.ZERO
 var mount_face := Vector3.ZERO
 var mount_normal := Vector3.ZERO
 var mount_block := 0.0
+var pass_buffer := 0.0
+var pass_fresh := false
+var pass_faces: Array[String] = []
 var mount_planted := false
 var mount_banked := 0.0
 var dismount_fired := false
@@ -118,6 +121,7 @@ func toggle(key: String) -> bool:
 
 func tick_timers(delta: float) -> void:
 	mount_block = maxf(0.0, mount_block - delta)
+	pass_buffer = maxf(0.0, pass_buffer - delta)
 	reel_left = maxf(0.0, reel_left - delta)
 	if reel_left <= 0.0:
 		reel_body = null
@@ -163,6 +167,8 @@ func clear_runtime() -> void:
 	slam_landed = 0.0
 	brake_from_ground = true
 	mount_block = 0.0
+	pass_buffer = 0.0
+	pass_faces.clear()
 	mount_banked = 0.0
 	vault_faces.clear()
 	reel_body = null

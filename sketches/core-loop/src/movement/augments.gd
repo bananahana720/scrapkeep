@@ -83,6 +83,9 @@ const MOUNT_COOLDOWN := 0.25
 const MOUNT_REPEL_RADIUS := 8.0
 const MOUNT_REPEL_KNOCK := 20.0
 
+const PASS_PUSH := 6.0
+const PASS_BUFFER := 0.25
+const PASS_MEMORY := 2
 const SLINGSHOT_CHARGE := 0.8
 const SLINGSHOT_FULL := 1.3
 const VAULT_GAIN := 1.8
@@ -609,7 +612,12 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 			"speed": _slingshot_shown(kit, tuning, aim, gauge.fraction()), "fill": gauge.fraction()}
 		_pin(body_state, kit.mount_point)
 		return true
-	if not kit.on(PYLON) or not intent.mount_pressed or kit.mount_block > 0.0:
+	if not kit.on(PYLON):
+		return false
+	if kit.knob("mount_pass"):
+		_pass(kit, state, tuning, intent, aim, body_state)
+		return false
+	if not intent.mount_pressed or kit.mount_block > 0.0:
 		return false
 	if kit.line_state == LINE_SMASH:
 		return false
@@ -632,6 +640,45 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 	state.air_actions = 1
 	_pin(body_state, kit.mount_point)
 	return true
+
+
+# Touch and go: the ball plants and launches in the same step, so it never stops. A face it
+# just used turns the ball without adding speed.
+static func _pass(kit, state, tuning, intent, aim: Basis, body_state) -> void:
+	if intent.mount_pressed:
+		kit.pass_buffer = PASS_BUFFER
+	if kit.pass_buffer <= 0.0 or kit.mount_block > 0.0 or kit.line_state == LINE_SMASH:
+		return
+	var spot := _mount_spot(kit, body_state)
+	if spot.is_empty():
+		return
+	kit.pass_buffer = 0.0
+	var incoming: float = body_state.linear_velocity.length()
+	var normal: Vector3 = spot["normal"]
+	var key := face_key(spot["point"], normal)
+	var fresh: bool = not key in kit.pass_faces
+	var speed := maxf(incoming, pass_speed(incoming, tuning.f("jump_speed")) if fresh else 0.0)
+	if kit.mass_on and fresh:
+		speed += mass_spend(kit, speed)
+	kit.pass_fresh = fresh
+	if fresh:
+		kit.pass_faces.append(key)
+		if kit.pass_faces.size() > PASS_MEMORY:
+			kit.pass_faces.pop_front()
+	if kit.hooked:
+		kit.drop_line("pass")
+	kit.mount_banked = incoming
+	kit.mount_face = spot["point"]
+	kit.mount_normal = normal
+	kit.mount_point = kit.mount_face + normal * MOUNT_OFFSET
+	kit.mount_planted = true
+	state.air_actions = 1
+	_dismount(kit, mount_exit_direction(normal, aim, kit.hemmed_in) * speed)
+	body_state.linear_velocity = kit.dismount_velocity
+
+
+static func pass_speed(incoming: float, jump_speed: float) -> float:
+	return maxf(incoming, minf(LAUNCH_CEILING, maxf(jump_speed, incoming + PASS_PUSH)))
 
 
 static func _dismount(kit, velocity: Vector3) -> void:

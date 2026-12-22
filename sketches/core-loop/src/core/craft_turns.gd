@@ -1,0 +1,68 @@
+extends RefCounted
+
+# A pilot's craft turns once when a world falls. A turn is a pair, both sides change what the
+# buttons do, and both sides cost something. A pilot without rows here keeps the plain upgrades.
+# "dead" names the upgrades a side makes useless; the tree stops offering those.
+const ROWS := {
+	"pylon_engineer": [
+		{"after_world": 1, "pair": [
+			{"id": "turn_s_standing", "name": "Leave Them Standing", "effect": "Throw poles and hook them. Three stay standing.",
+				"key": "movement", "icon": "ab_sable_mount", "tags": ["mobility", "traps"],
+				"knob": {"throw_poles": true, "chain_cap": 9}, "dead": ["s_siege_plate"]},
+			{"id": "turn_s_pass", "name": "Never Let Go", "effect": "Touch a wall and fly on, faster.",
+				"key": "movement", "icon": "ab_sable_vault", "tags": ["mobility", "air"],
+				"knob": {"mount_pass": true, "chain_cap": 9},
+				"dead": ["s_arc_nest", "s_bulwark", "s_overwatch", "s_auto_gauge", "s_turret_fan", "s_fortress"]},
+		]},
+	],
+}
+
+
+static func rows(class_id: String, table: Dictionary = ROWS) -> Array:
+	return table.get(class_id, [])
+
+
+# How many turns a pilot has earned on reaching this world.
+static func due(class_id: String, world: int, table: Dictionary = ROWS) -> int:
+	return rows(class_id, table).filter(func(row): return int(row["after_world"]) < world).size()
+
+
+static func pair(class_id: String, number: int, table: Dictionary = ROWS) -> Array:
+	var list := rows(class_id, table)
+	return list[number - 1]["pair"] if number >= 1 and number <= list.size() else []
+
+
+static func node(class_id: String, id: String, table: Dictionary = ROWS) -> Dictionary:
+	for row in rows(class_id, table):
+		for side in row["pair"]:
+			if side["id"] == id:
+				return side
+	return {}
+
+
+static func dead(class_id: String, taken: Array, table: Dictionary = ROWS) -> Array:
+	var out := []
+	for id in taken:
+		out.append_array(node(class_id, String(id), table).get("dead", []))
+	return out
+
+
+static func problems(table: Dictionary = ROWS) -> Array[String]:
+	var out: Array[String] = []
+	var seen := {}
+	for class_id in table:
+		var last := 0
+		for row in table[class_id]:
+			if int(row["after_world"]) <= last:
+				out.append("%s: turns are not in world order" % class_id)
+			last = int(row["after_world"])
+			if row["pair"].size() != 2:
+				out.append("%s: a turn is a choice of two" % class_id)
+			for side in row["pair"]:
+				var id := String(side.get("id", ""))
+				if id == "" or seen.has(id):
+					out.append("%s: missing or repeated id '%s'" % [class_id, id])
+				seen[id] = true
+				if side.get("knob", {}).is_empty():
+					out.append("%s: changes nothing" % id)
+	return out

@@ -77,6 +77,7 @@ var pressure_grant := Callable()
 var hulk_launch := Callable()
 var interact_claim := Callable()
 var talk_claim := Callable()
+var pole_throw := Callable()
 var face_tags: Array = []
 var _cc_ignored_at := {}
 var immune_left := 0.0
@@ -506,6 +507,7 @@ func _on_tree_picked(n: Dictionary) -> void:
 
 
 func refit() -> void:
+	chain.cap = int(tree.knob("chain_cap"))
 	if class_def == null:
 		kit.fit(Augments.DEFAULT_MOVEMENT, "")
 	else:
@@ -620,8 +622,11 @@ func grapple_to(point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> 
 		if body.has_method("flash"):
 			body.flash()
 		events.harpoon_bit.emit(body, point)
-	_publish_chain(chain.link(body != null and not body.is_in_group(Augments.STAKE_GROUP)
-		and not body.is_in_group(Augments.WORLD_ANCHOR_GROUP), state.grounded), body, point)
+	if tree.knob("throw_poles") and body != null and body.is_in_group(Augments.STAKE_GROUP):
+		chain.hold()
+	else:
+		_publish_chain(chain.link(body != null and not body.is_in_group(Augments.STAKE_GROUP)
+			and not body.is_in_group(Augments.WORLD_ANCHOR_GROUP), state.grounded), body, point)
 	if join and previous.distance_squared_to(hook) >= Augments.MIN_ROPE * Augments.MIN_ROPE:
 		line_spliced.emit(previous, hook)
 
@@ -1246,14 +1251,26 @@ func _publish_line(delta: float) -> void:
 		_emit_line(steady, target, kit.aim.get("point", ball_position()))
 
 
+# With poles to throw, the plant key throws one whenever no wall is in reach and nothing else
+# wants the key, on the line as well.
+func _throw_pole() -> bool:
+	return not _frozen and tree.knob("throw_poles") and pole_throw.is_valid() and kit.on(Augments.PYLON) \
+		and kit.line_state != Augments.LINE_SMASH and bool(pole_throw.call())
+
+
 func _route_interact() -> void:
+	if intent.mount_pressed and kit.hooked and not kit.mounted and not face_in_reach() and _throw_pole():
+		intent.mount_pressed = false
+		return
 	if not intent.mount_pressed or kit.mounted or mobility_started() or not interact_claim.is_valid():
 		return
 	var face: bool = kit.on(Augments.PYLON) and face_in_reach()
 	if interact_claim.call(face):
 		intent.mount_pressed = false
 		intent.interact_pressed = true
-	elif not _frozen and not face and not (talk_claim.is_valid() and talk_claim.call()):
+	elif not face and _throw_pole():
+		intent.mount_pressed = false
+	elif not _frozen and not face and not tree.knob("mount_pass") and not (talk_claim.is_valid() and talk_claim.call()):
 		_fail("interact", "nothing")
 
 
@@ -1993,6 +2010,9 @@ func _on_kit_fact(kind: String, args: Array) -> void:
 
 func _on_pylon_planted(at: Vector3, banked_speed: float) -> void:
 	events.mounted.emit(at, banked_speed)
+	if kit.pass_fresh:
+		kit.pass_fresh = false
+		_publish_chain(chain.link(true, state.grounded), null, at)
 	shockwave.emit(at, 0.7)
 	_push_enemies(at, Augments.MOUNT_REPEL_RADIUS, Augments.MOUNT_REPEL_KNOCK * tree.knob("plant_repel"), "")
 
