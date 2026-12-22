@@ -3,7 +3,8 @@ extends SceneTree
 # The Flume's run of slabs (domino_run.gd, domino_fall.gd) and the first trough (flume_chute.gd), on the baked
 # ground with no drawn world.
 # (a) the rows are valid, and a ramp steeper than a ball climbs is named;
-# (b) no slab, standing or at any point of its fall, comes into the space a ball rides in the trough;
+# (b) no slab, standing or at any point of its fall, comes into the space a ball rides in either trough,
+#     this one or the wide mouth of the big one that takes the ball out of the yard;
 # (c) all of them lie inside 9 s at 60, 90 and 120 Hz, each struck no later after the last than that one was,
 #     and they end in the same place at every rate, whether the wedge was hit gently or hard;
 # (d) the last lies 22 degrees or less and its road runs from the ground to the ledge;
@@ -20,6 +21,7 @@ const T := preload("res://tests/support/t.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
+const Trough := preload("res://src/world/trough.gd")
 const DominoFall := preload("res://src/world/domino_fall.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -136,6 +138,36 @@ func _clear_of_the_trough() -> void:
 					nearest = d
 					which = "slab %d at %d/24" % [i + 1, k]
 	t.check("(b) no slab comes into the ride", nearest > 1.0, "%.1f m, %s" % [nearest, which])
+	nearest = INF
+	space = _mouth_space()
+	for i in fall.slabs.size():
+		for k in 25:
+			var pose := fall.pose(i, fall.slabs[i].rest * k / 24.0)
+			for p in space:
+				var d := DominoFall.distance(p, pose)
+				if d < nearest:
+					nearest = d
+					which = "slab %d at %d/24" % [i + 1, k]
+	t.check("(b) nor into the big trough's mouth", nearest > 0.0, "%.1f m, %s" % [nearest, which])
+
+
+# Where a ball is between the walls over the big trough's first stretch.
+func _mouth_space() -> PackedVector3Array:
+	var big := {}
+	for r in park.trough_rows:
+		if r.id == "trough_big":
+			big = r
+	var trough := Trough.from_row(big)
+	var out := PackedVector3Array()
+	var d := 0.0
+	while d < 180.0:
+		var half: float = trough.inside_half(d)
+		var off := -half
+		while off <= half:
+			out.append(trough.line.at(d) + trough.line.side(d) * off + Vector3.UP * 1.2)
+			off += 1.5
+		d += 2.0
+	return out
 
 
 func _beat() -> void:

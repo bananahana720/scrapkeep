@@ -486,9 +486,6 @@ static func _domino_row(out: Array, id: String, row: Dictionary, homes: Dictiona
 		if not smash is Dictionary or int(smash.get("slab", 0)) < 1 or int(smash.get("slab", 0)) > slabs.size() \
 				or not homes.has(String(smash.get("piece", "")).trim_prefix("camp_")):
 			_add(out, id, "reference", "smash names a slab by number and a home's machine as camp_<home>")
-	var turn: Dictionary = row.get("turn", {})
-	if not turn.is_empty() and (int(turn.get("slab", 0)) < 1 or int(turn.get("slab", 0)) > slabs.size() or not _is_vec(turn.get("toward"), 2)):
-		_add(out, id, "reference", "turn names a slab by number and an [x, z] to twist toward")
 
 
 static func _approach(out: Array, approach, play_rect: Array) -> void:

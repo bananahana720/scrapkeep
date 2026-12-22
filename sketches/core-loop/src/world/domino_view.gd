@@ -261,7 +261,7 @@ static func _box(parent: Node3D, size: Vector3, at: Vector3, material: Material)
 # A flat mark over the ground the slab will cover, with barred edges so it reads without its colour.
 func _mark(i: int, ground: Callable) -> MeshInstance3D:
 	var slab := _fall.slabs[i]
-	var basis := Basis(Vector3.UP, slab.yaw_end)
+	var basis := Basis(Vector3.UP, slab.yaw)
 	var points := PackedVector3Array()
 	var colors := PackedColorArray()
 	var half := DominoFall.WIDTH_M * 0.5
