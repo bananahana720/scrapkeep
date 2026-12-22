@@ -44,9 +44,9 @@ void vertex() {
 	NORMAL = face;
 }
 
-vec2 cell(float frame) {
+vec2 cell(float frame, vec2 on_card) {
 	float rows = ceil(frames / columns);
-	vec2 uv = vec2(mirror < 0.0 ? 1.0 - UV.x : UV.x, UV.y);
+	vec2 uv = vec2(mirror < 0.0 ? 1.0 - on_card.x : on_card.x, on_card.y);
 	return (uv + vec2(mod(frame, columns), floor(frame / columns))) / vec2(columns, rows);
 }
 
@@ -54,8 +54,9 @@ void fragment() {
 	float at = mod(clock * rate + seed * frames, frames);
 	float first = floor(at);
 	float share = fract(at);
-	vec4 a = mix(texture(lit_a, cell(first)), texture(lit_a, cell(mod(first + 1.0, frames))), share);
-	vec3 b = mix(texture(lit_b, cell(first)).rgb, texture(lit_b, cell(mod(first + 1.0, frames))).rgb, share);
+	float next = mod(first + 1.0, frames);
+	vec4 a = mix(texture(lit_a, cell(first, UV)), texture(lit_a, cell(next, UV)), share);
+	vec3 b = mix(texture(lit_b, cell(first, UV)).rgb, texture(lit_b, cell(next, UV)).rgb, share);
 	rtb = mirror < 0.0 ? vec3(b.r, a.g, a.b) : a.rgb;
 	lbf = mirror < 0.0 ? vec3(a.r, b.g, b.b) : b;
 	vec3 tone = mix(mix(foot, body, smoothstep(0.02, 0.3, rise)), crown, smoothstep(0.45, 1.0, rise));
