@@ -525,6 +525,10 @@ func bolts_up() -> float:
 	return _sieve.bolts_up()
 
 
+func finale_props() -> Array[Vector3]:
+	return _sieve.finale_props()
+
+
 func finale_at() -> Vector3:
 	return _sieve.finale_at()
 

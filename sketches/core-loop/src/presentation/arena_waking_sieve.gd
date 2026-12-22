@@ -708,6 +708,10 @@ func play_finale(f: Floors, scene: Finale, gaze: Vector3) -> void:
 		_place_bolts(up)
 
 
+func finale_props() -> Array[Vector3]:
+	return _machine.finale_props()
+
+
 func bolts_up() -> float:
 	return _hopped
 

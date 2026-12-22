@@ -452,12 +452,12 @@ func _lay_track(f: Floors) -> void:
 
 # A place in the player's view at a set distance. The machine swings round to it with
 # weight and then rides along with the ball. The view itself is left alone.
-func _ahead(ball: Vector3, gaze: Vector3, reach: float, rate: float, rode := ball) -> Vector3:
+func _ahead(ball: Vector3, gaze: Vector3, reach: float, rate: float, rode := ball, edge := 46.0) -> Vector3:
 	var from := (_head.position - rode) * Vector3(1, 0, 1)
 	var ease := 1.0 - exp(-rate * get_physics_process_delta_time())
 	var bearing := lerp_angle(atan2(from.x, from.z), atan2(gaze.x, gaze.z), ease)
 	var out := lerpf(from.length(), reach, ease)
-	return (ball * Vector3(1, 0, 1) + Vector3(sin(bearing), 0, cos(bearing)) * out).limit_length(46.0)
+	return (ball * Vector3(1, 0, 1) + Vector3(sin(bearing), 0, cos(bearing)) * out).limit_length(edge)
 
 
 # The deck ends in a bank. What stands beyond it stands on its rim.
@@ -489,6 +489,14 @@ func face_at() -> Vector3:
 	return _head.global_position
 
 
+# What the last scene is about: the hammer, and the small bolt while it is out.
+func finale_props() -> Array[Vector3]:
+	var out: Array[Vector3] = [_ram.global_position]
+	if _last.visible:
+		out.append(_last.global_position)
+	return out
+
+
 func finale_at() -> Vector3:
 	return _stage if _stage.is_finite() else _head.position
 
@@ -510,10 +518,13 @@ func play_finale(f: Floors, scene: Finale, gaze: Vector3) -> void:
 	var struck := t - Finale.STRIKE
 	# It stays in front of the eyes until its work is done, then never moves again.
 	if t < Finale.PLACE:
-		var sag := 2.6 * smoothstep(0.0, 1.1, struck) if struck > 0.0 else 0.0
+		# Struck, it slumps. Out on the rim it slumps deeper, over the edge, or the bolt it
+		# puts back into its brow would be above the picture.
+		var rim := _bank(_head.position + _head.basis.z * 7.2)
+		var sag := (2.6 + rim * 0.6) * smoothstep(0.0, 1.1, struck) if struck > 0.0 else 0.0
 		# Beside the ball's way, never on it: a ball that rolls straight on passes the hammer.
 		var past := gaze.rotated(Vector3.UP, ASIDE * _side)
-		_head.position = _ahead(ball, past, clampf(_to_bank(ball, past), 18.0, 23.0), 7.0, _rode)
+		_head.position = _ahead(ball, past, clampf(_to_bank(ball, past), 18.0, 23.0), 7.0, _rode, 50.0)
 		_head.position.y = 7.4 - sag + _bank(_head.position + _head.basis.z * 7.2)
 		var axis := ball - _head.position
 		_head.rotation.y = lerp_angle(_head.rotation.y, atan2(axis.x, axis.z), 0.2)
