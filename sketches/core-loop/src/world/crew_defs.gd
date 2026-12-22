@@ -12,9 +12,14 @@ const SWEEPERS := {
 	"stretch": [560.0, 1440.0],
 	"walk": {
 		"speed": 10.0,
+		# With a ball on the brush they are taken along at its speed, up to this.
+		"rushed": 26.0,
+		"gets_going": 70.0,
 		"turn_s": 1.3,
 		# Off the groove two beats before the ball is there, standing on its rim after the first. Back one beat after it.
 		"lead_s": BEAT_S * 2.0,
+		# One beat before that the brush falls silent.
+		"hush_s": BEAT_S,
 		"step_s": 0.55,
 		"back_after_s": BEAT_S,
 		"step_m": 12.0,
@@ -22,6 +27,13 @@ const SWEEPERS := {
 		# Half the ball and a hand's breadth: so far ahead of its middle and behind it nobody stands on the groove.
 		"clear_m": 9.5,
 	},
+	# Each crew has its way of working, by its seed. Metres off the middle of the groove, seconds from heave to heave.
+	"manners": [
+		{"manner": "even"},
+		{"manner": "swinging", "swing_m": 3.0, "swing_every_m": 46.0},
+		{"manner": "to one side", "beside_m": 3.0},
+		{"manner": "in heaves", "heave_s": BEAT_S * 4.0},
+	],
 	# Side by side behind the brush. "wide" is the skirt.
 	"spots": [-2.0, 0.0, 2.0],
 	"tall": 2.0,
@@ -30,15 +42,20 @@ const SWEEPERS := {
 	# Seen this long before the brush has you: it spins up and blows dust to the side it will throw you.
 	"warn_s": 1.3,
 	# The shove: to the side and a little up, more for a faster meeting, spread over a moment.
-	"shove": {"side": 13.0, "side_per_speed": 0.2, "up": 6.0, "over_s": 0.12, "rest_s": 0.9, "early_s": 0.10},
-	# Whoever runs into the skirts goes up over the heads, and from behind comes down on the brush.
-	"skirt": {"up": 11.5, "least_up": 4.5, "on": 5.0, "over_s": 0.08, "rest_s": 0.5, "early_s": 0.12},
-	# Closing this fast, or slammed on, one of them breaks and the ball rolls straight on.
+	"shove": {"side": 13.0, "side_per_speed": 0.2, "up": 6.0, "over_s": 0.12, "rest_s": 0.9, "early_s": 0.10,
+		# Whoever has been swept touches nobody for so long.
+		"free_s": 0.6},
+	# Whoever runs into the skirts goes up over the heads, and from behind towards the middle of the brush, "side" at most.
+	"skirt": {"up": 10.0, "least_up": 3.5, "on": 8.0, "side": 4.0, "over_s": 0.08, "rest_s": 0.6, "early_s": 0.12, "short_m": 1.0},
+	# Closing this fast on a body, or slammed on, one of them breaks and the ball rolls straight on. The others stand for a
+	# beat and look, then they sweep up the pieces.
 	"breaks_at": 28.0,
-	# On the brush: bristles carry the ball, and take a slower one along.
-	"ride": {"stiff": 90.0, "damp": 14.0, "most": 130.0, "on": 6.0, "on_most": 36.0},
-	# Off with the brush at the step: to the rim, up, ahead.
-	"toss": {"side": 11.0, "up": 15.0, "on": 4.0},
+	"break_early_s": 0.03,
+	"look_s": BEAT_S,
+	# On the brush: bristles carry the ball and take a slower one along. The brush keeps under a ball that does not drive.
+	"ride": {"stiff": 90.0, "damp": 14.0, "most": 130.0, "on": 6.0, "on_most": 36.0, "under": 3.0, "side": 4.0, "turn_most": 45.0},
+	# Off with the brush at the step: to the rim and up. In the air it is turned along the rim.
+	"toss": {"side": 14.0, "up": 13.0, "side_most": 15.0, "turn_most": 130.0, "over_s": 1.6},
 }
 
 const STOKERS := {

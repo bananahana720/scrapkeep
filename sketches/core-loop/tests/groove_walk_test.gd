@@ -11,7 +11,7 @@ const GrooveWalk := preload("res://src/world/groove_walk.gd")
 const CrewDefs := preload("res://src/world/crew_defs.gd")
 
 # Who works in the groove (world/groove_walk.gd) is off it whenever the great ball comes by: from every place, both ways
-# round, where it is slow and where it is fast, at 60, 90 and 120 Hz. They leave early enough to be seen, and go back.
+# round, in every manner, where it is slow and where it is fast, at 60, 90 and 120 Hz. They leave early enough to be seen, and go back.
 
 # A round like the real one: smooth, 300 by 340 m, from 5 m/s at its top to 48 at the far side.
 const POINTS := 120
@@ -19,7 +19,7 @@ const WIDE := Vector2(300, 340)
 const SLOW := 5.0
 const FAST := 48.0
 # The part of the lap they work on, and one that takes in the slow top.
-const STRETCH := Vector2(0.2, 0.8)
+const STRETCH := Vector2(0.26, 0.74)
 const STRETCH_TOO_SLOW := Vector2(0.02, 0.5)
 const STARTS := 8
 const LAPS := 2.0
@@ -70,7 +70,9 @@ func _point(i: int) -> Array:
 
 func _walk(path: GreatPath, rate: int, start: int) -> Dictionary:
 	var walk := GrooveWalk.new()
-	var row: Dictionary = CrewDefs.SWEEPERS.walk.duplicate()
+	# Every way of working in turn.
+	var manners: Array = CrewDefs.SWEEPERS.manners
+	var row: Dictionary = CrewDefs.SWEEPERS.walk.merged(manners[start / 2 % manners.size()])
 	if T.plant_active("--plant-late-step"):
 		row.lead_s = 0.0
 	if T.plant_active("--plant-by-luck"):

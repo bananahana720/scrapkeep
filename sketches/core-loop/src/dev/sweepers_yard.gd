@@ -15,15 +15,21 @@ const SWEEP_LANES := [
 	{"say": "head on, 25", "at": 900.0, "face": -1, "from": -110.0, "speed": 25.0, "passes_s": 9.0},
 	{"say": "head on, 40", "at": 900.0, "face": -1, "from": -150.0, "speed": 40.0, "passes_s": 8.0},
 	{"say": "watching from 60 m", "at": 900.0, "face": 1, "from": 14.0, "speed": 0.0, "passes_s": 6.0, "aside": 24.0},
+	{"say": "onto the brush, hands off", "at": 760.0, "face": 1, "from": 13.0, "speed": 16.0, "passes_s": 7.0},
 ]
 # They leave the groove about so long before the great ball is there.
 const OFF_S := 1.6
 const BRONZE := Color(0.62, 0.42, 0.18)
 const BRISTLE := Color(0.80, 0.68, 0.42)
 const LANTERN := Color(1.0, 0.82, 0.5)
+const TAIL := Color(1.0, 0.62, 0.28)
+# Light dust: seen against the dark from far off, and it goes before them.
+const CLOUD := Color(0.92, 0.84, 0.70, 0.42)
 const SWISH_EVERY_S := 0.7
 const PIECES := 4
-const PIECES_S := 6.0
+const PIECES_S := 9.0
+# How they take it when the brush has thrown somebody off: one of these, by seed.
+enum { PAT, NOD, SHAKE, HOP }
 
 var crew: Sweepers
 var seed_value := 1
@@ -31,7 +37,12 @@ var _folk: Array[Dictionary] = []
 var _brush: Node3D
 var _disc: Node3D
 var _fan: GPUParticles3D
+var _cloud_ahead: GPUParticles3D
+var _pieces: Array[RigidBody3D] = []
 var _swish_in := 0.0
+var _takes_it := PAT
+var _since_swept := INF
+var _gap := Vector3.INF
 var _rng := RandomNumberGenerator.new()
 
 
@@ -43,6 +54,7 @@ func _lay() -> Array:
 	stone.set_physics_process(false)
 	crew = Sweepers.new()
 	add_child(crew)
+	crew.hushed.connect(func(): _tell("the brush falls silent"))
 	crew.stepped_off.connect(func():
 		_tell("STEP OFF, the ball is here in %.2f s" % crew.walk.beat_in(stone.clock))
 		_hear(crew.to_global(crew.body_at(1)), 3.0, 1.0, "guard_creak"))
@@ -77,7 +89,7 @@ func place() -> void:
 	_flight = {}
 	var row: Dictionary = SWEEP_LANES[lane]
 	crew.reset()
-	crew.walk.setup(stone.path, CrewDefs.SWEEPERS.walk, CrewDefs.SWEEPERS.stretch[0], CrewDefs.SWEEPERS.stretch[1], row.at, row.face, crew.walk.side)
+	crew.walk.setup(stone.path, crew.walk.row, CrewDefs.SWEEPERS.stretch[0], CrewDefs.SWEEPERS.stretch[1], row.at, row.face, crew.walk.side)
 	# They walk on until it comes, so it is timed for the place where they are then.
 	var there: float = row.at + row.face * CrewDefs.SWEEPERS.walk.speed * (row.passes_s - OFF_S)
 	stone.clock = fposmod(stone.path.wait_for(stone.path.along(there).at, 0.0) - row.passes_s, stone.path.lap_s())
@@ -94,7 +106,7 @@ func place() -> void:
 	game.player.reset_to(to_global(spot), way * row.speed)
 	game.camera.yaw = atan2(-way.x, -way.z)
 	game.camera.pitch = -0.16
-	_tell("lane %d, seed %d: %s" % [lane, seed_value, row.say])
+	_tell("lane %d, seed %d: %s. They work %s" % [lane, seed_value, row.say, crew.manner])
 
 
 func _physics_process(delta: float) -> void:
@@ -109,6 +121,19 @@ func _physics_process(delta: float) -> void:
 	_was[KEY_7] = down
 	stone.step(delta)
 	crew.step(delta, stone.clock)
+	_sweep_pieces()
+
+
+# What lies in front of the brush goes off to the side like everything else.
+func _sweep_pieces() -> void:
+	_pieces = _pieces.filter(func(piece): return is_instance_valid(piece))
+	if not crew.walk.on_the_groove():
+		return
+	var brush := crew.brush_at()
+	for piece in _pieces:
+		var off := piece.position - brush
+		if Vector2(off.x, off.z).length() < CrewDefs.SWEEPERS.brush.radius + 0.4 and piece.linear_velocity.length() < 9.0:
+			piece.linear_velocity = crew.walk.heading().cross(Vector3.UP) * crew.spin * 13.0 + Vector3.UP * 5.0
 
 
 # --- cubes ---
@@ -129,12 +154,14 @@ func _dress() -> void:
 	_folk.clear()
 	if _brush != null:
 		_brush.queue_free()
+		_cloud_ahead.queue_free()
 	var row: Dictionary = CrewDefs.SWEEPERS
 	for i in row.spots.size():
 		var root := Node3D.new()
 		var body := Node3D.new()
 		root.add_child(body)
 		var clay := CLAY.lightened(_rng.randf_range(0.0, 0.25))
+		var tall := _rng.randf_range(0.82, 1.18)
 		var skirt := _box(Vector3(row.wide, 0.75, 1.5), Vector3(0, 0.375, 0), BRISTLE, 0.08)
 		body.add_child(skirt)
 		body.add_child(_box(Vector3(1.15, 0.7, 0.9), Vector3(0, 1.1, 0), clay, 0.10))
@@ -142,8 +169,10 @@ func _dress() -> void:
 		body.add_child(head)
 		# A lamp on the brow: it says where they look, and three in a row are seen from far off.
 		head.add_child(_box(Vector3(0.34, 0.2, 0.1), Vector3(0, 0.05, -0.34), LANTERN, 2.2))
+		# And one low at the back, for whoever comes up behind them.
+		body.add_child(_box(Vector3(0.42, 0.16, 0.1), Vector3(0, 0.42, 0.78), TAIL, 2.0))
 		add_child(root)
-		_folk.append({"root": root, "body": body, "head": head, "skirt": skirt, "tilt": Vector2.ZERO, "swing": Vector2.ZERO,
+		_folk.append({"tall": tall, "root": root, "body": body, "head": head, "skirt": skirt, "tilt": Vector2.ZERO, "swing": Vector2.ZERO,
 			"squash": 0.0, "habit": _rng.randi_range(0, 3), "every": _rng.randf_range(3.5, 8.0), "phase": _rng.randf_range(0.0, 8.0)})
 	_brush = Node3D.new()
 	add_child(_brush)
@@ -173,6 +202,21 @@ func _dress() -> void:
 	way.gravity = Vector3(0, -4, 0)
 	way.spread = 14.0
 	_brush.add_child(_fan)
+	_cloud_ahead = _cloud(130, 1.5, Vector2(4.2, 4.2), CLOUD, Color(CLOUD, 0.0))
+	_cloud_ahead.local_coords = false
+	var drift: ParticleProcessMaterial = _cloud_ahead.process_material
+	drift.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	drift.emission_box_extents = Vector3(3.4, 0.3, 0.8)
+	drift.spread = 26.0
+	# Faster than they walk, so that it stays in front of them.
+	drift.direction = Vector3(0, 0.3, -1).normalized()
+	drift.initial_velocity_min = 16.0
+	drift.initial_velocity_max = 23.0
+	drift.damping_min = 4.0
+	drift.damping_max = 7.0
+	drift.gravity = Vector3(0, 1.0, 0)
+	add_child(_cloud_ahead)
+	_takes_it = _rng.randi_range(PAT, HOP)
 
 
 func _process(delta: float) -> void:
@@ -183,7 +227,10 @@ func _process(delta: float) -> void:
 	var look := walk.heading()
 	var face := Basis(look.cross(Vector3.UP), Vector3.UP, -look)
 	var t: float = stone.clock
-	var stride := sin(t * TAU / CrewDefs.BEAT_S * 0.5)
+	# Taken along by a ball on the brush, their feet hardly keep up.
+	var stride := sin(t * TAU / CrewDefs.BEAT_S * (0.5 if walk.rush <= 0.0 else 1.5))
+	_since_swept += delta
+	var looks := walk.stands(t)
 	for i in _folk.size():
 		var one := _folk[i]
 		one.root.visible = crew.standing[i]
@@ -192,12 +239,16 @@ func _process(delta: float) -> void:
 		one.swing += (-one.tilt * 120.0 - one.swing * 5.0) * delta
 		one.tilt += one.swing * delta
 		one.squash = move_toward(one.squash, 0.0, delta * 2.5)
-		var lean := 0.16 if walk.working() else 0.0
+		var lean := (0.16 if walk.rush <= 0.0 else 0.5) if walk.working() else 0.0
 		var rock := stride * 0.10 if walk.working() else 0.0
 		one.body.rotation = Vector3(-lean + one.tilt.x, 0.0, rock + one.tilt.y)
 		one.body.position.y = absf(stride) * 0.12 if walk.working() else 0.0
-		one.body.scale = Vector3(1.0 + one.squash * 0.2, 1.0 - one.squash * 0.35, 1.0 + one.squash * 0.2)
+		one.body.scale = Vector3(1.0 + one.squash * 0.2, (1.0 - one.squash * 0.35) * one.tall, 1.0 + one.squash * 0.2)
 		_habit(one, t)
+		_take_it(one, i)
+		# The one time they look at anything: where one of them stood.
+		var to_gap: Vector3 = one.root.global_basis.inverse() * (_gap - one.root.global_position) if looks and _gap.is_finite() else Vector3.FORWARD
+		one.head.rotation.y = lerp_angle(one.head.rotation.y, atan2(-to_gap.x, -to_gap.z), minf(1.0, delta * 14.0))
 	var up: float = crew.upright()
 	var tip := Basis(Vector3.RIGHT, deg_to_rad(CrewDefs.SWEEPERS.brush.upright_deg) * up)
 	# It stands on its edge at their feet, a round shield as high as three of them.
@@ -210,13 +261,26 @@ func _process(delta: float) -> void:
 func _habit(one: Dictionary, t: float) -> void:
 	var into := fposmod(t + one.phase, one.every)
 	var on := sin(PI * into) if into < 1.0 and crew.walk.on_the_groove() else 0.0
-	one.head.rotation = Vector3.ZERO
+	one.head.rotation = Vector3(0.0, one.head.rotation.y, 0.0)
 	one.head.position.y = 1.72
 	match int(one.habit):
 		0: one.head.rotation.z = on * 0.5
 		1: one.head.position.y = 1.72 + on * 0.35
 		2: one.head.rotation.x = -on * 0.6
 		3: one.body.position.y += on * 0.3
+
+
+# Half a beat after the brush has thrown somebody off, by the seed.
+func _take_it(one: Dictionary, i: int) -> void:
+	var into := _since_swept - 0.35
+	if into < 0.0 or into > 0.6:
+		return
+	var on := sin(PI * into / 0.6)
+	match _takes_it:
+		PAT: one.body.rotation.x -= on * 0.5 if i == 1 else 0.0
+		NOD: one.head.rotation.x = -on * 0.7
+		SHAKE: one.head.rotation.z = sin(into * 32.0) * 0.4 * on if i != 1 else 0.0
+		HOP: one.body.position.y += on * 0.5 if int(into / 0.2) == i else 0.0
 
 
 func _step_fan(delta: float) -> void:
@@ -228,8 +292,12 @@ func _step_fan(delta: float) -> void:
 	way.direction = Vector3(side, 0.35, 0.0)
 	way.initial_velocity_min = 4.0 + 12.0 * crew.warning
 	way.initial_velocity_max = 7.0 + 18.0 * crew.warning
+	var look := crew.walk.heading()
+	_cloud_ahead.emitting = _fan.emitting and not crew.walk.stands(stone.clock)
+	_cloud_ahead.position = crew.brush_at() + look * (CrewDefs.SWEEPERS.brush.radius + 0.8) + Vector3.UP * 0.6
+	_cloud_ahead.basis = Basis(look.cross(Vector3.UP), Vector3.UP, -look)
 	_swish_in -= delta * (1.0 + 2.0 * crew.warning)
-	if _swish_in <= 0.0 and crew.walk.working():
+	if _swish_in <= 0.0 and crew.walk.working() and not crew.walk.hushed and not crew.walk.stands(stone.clock):
 		_swish_in = SWISH_EVERY_S
 		_hear(crew.to_global(crew.brush_at()), -4.0 + 8.0 * crew.warning, 1.3 + 0.5 * crew.warning, "rock_grind_dust_hiss")
 
@@ -240,8 +308,7 @@ func _on_swept(side: int, closing: float) -> void:
 	_hear(at, 4.0, 0.9, "tele_crane_sweep")
 	_dust(at, 50, 16.0, crew.walk.heading().cross(Vector3.UP) * side + Vector3.UP * 0.4, 35.0)
 	game.camera.shake(0.2, 0.25)
-	# One of them gives the brush a pat.
-	_folk[1].squash = 0.5
+	_since_swept = 0.0
 
 
 func _on_bounced(who: int, closing: float) -> void:
@@ -255,6 +322,8 @@ func _on_bounced(who: int, closing: float) -> void:
 func _on_broke(who: int, velocity: Vector3) -> void:
 	_tell("BROKE %d at %.0f" % [who, velocity.length()])
 	var at := crew.to_global(crew.body_at(who))
+	_gap = at + Vector3.UP
+	var look := crew.walk.heading()
 	_hear(at, 5.0, 1.0, "smash_crack")
 	_dust(at + Vector3.UP, 16, 5.0, Vector3.UP, 80.0)
 	for k in PIECES:
@@ -270,6 +339,8 @@ func _on_broke(who: int, velocity: Vector3) -> void:
 		piece.collision_layer = 0
 		add_child(piece)
 		piece.global_position = at + Vector3(_rng.randf_range(-0.4, 0.4), 0.5 + 0.45 * k, _rng.randf_range(-0.4, 0.4))
-		piece.linear_velocity = velocity * _rng.randf_range(0.15, 0.45) + Vector3(_rng.randf_range(-3, 3), _rng.randf_range(2, 6), _rng.randf_range(-3, 3))
+		# In front of the brush, where they will sweep it up.
+		piece.linear_velocity = velocity * _rng.randf_range(0.05, 0.2) + look * _rng.randf_range(12.0, 17.0) + Vector3(_rng.randf_range(-3, 3), _rng.randf_range(2, 6), _rng.randf_range(-3, 3))
 		piece.angular_velocity = Vector3(_rng.randf_range(-6, 6), 0, _rng.randf_range(-6, 6))
+		_pieces.append(piece)
 		get_tree().create_timer(PIECES_S).timeout.connect(piece.queue_free)

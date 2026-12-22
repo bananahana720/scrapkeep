@@ -1,7 +1,7 @@
 extends Node3D
 # Three who push a round brush along the groove of the great ball and sweep everything off it, the player's ball too. They
 # never look round. From the front the brush throws the ball off sideways, from behind it goes up over their heads and
-# comes down on the brush, which carries it. Nothing here is solid and nothing takes speed: every push stands at right
+# comes down on the brush, and its speed takes the brush and the three along until it drives off. Nothing here is solid and nothing takes speed: every push stands at right
 # angles to the way the ball rolls, or along it. Rows: crew_defs.gd. When they step off: groove_walk.gd.
 
 const CrewDefs := preload("res://src/world/crew_defs.gd")
@@ -17,6 +17,7 @@ signal swept(side: int, closing: float)
 signal bounced(who: int, closing: float)
 signal broke(who: int, velocity: Vector3)
 signal tossed
+signal hushed
 
 var walk := GrooveWalk.new()
 var row := {}
@@ -31,6 +32,9 @@ var spin := 1
 var warning := 0.0
 var warning_side := 0
 var riding := false
+# Seconds left in which a tossed ball is turned along the rim.
+var carried := 0.0
+var manner := ""
 var _pushes: Array[Dictionary] = []
 var _rest := 0.0
 var _skirt_rest := 0.0
@@ -42,7 +46,10 @@ func setup(ball_ref, path, defs: Dictionary, height: Callable, from: float, to: 
 	ground = height
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	walk.setup(path, defs.walk, from, to, rng.randf_range(from, to), 1 if rng.randf() < 0.5 else -1, 1 if rng.randf() < 0.5 else -1)
+	var way_of_working: Dictionary = defs.manners[rng.randi_range(0, defs.manners.size() - 1)]
+	manner = way_of_working.manner
+	walk.hand = 1 if rng.randf() < 0.5 else -1
+	walk.setup(path, defs.walk.merged(way_of_working), from, to, rng.randf_range(from, to), 1 if rng.randf() < 0.5 else -1, 1 if rng.randf() < 0.5 else -1)
 	spin = 1 if rng.randf() < 0.5 else -1
 	reset()
 
@@ -54,6 +61,7 @@ func reset() -> void:
 	_pushes.clear()
 	_rest = 0.0
 	_skirt_rest = 0.0
+	carried = 0.0
 	riding = false
 	warning = 0.0
 
@@ -80,7 +88,10 @@ func step(delta: float, at: float) -> void:
 	clock = at
 	var before := walk.state
 	var was_out := walk.out
+	var was_hushed := walk.hushed
 	walk.step(delta, clock)
+	if walk.hushed and not was_hushed:
+		hushed.emit()
 	if walk.state != before:
 		if walk.state == GrooveWalk.OFF:
 			stepped_off.emit()
@@ -94,6 +105,7 @@ func step(delta: float, at: float) -> void:
 		stood.emit()
 	_rest = maxf(0.0, _rest - delta)
 	_skirt_rest = maxf(0.0, _skirt_rest - delta)
+	carried = maxf(0.0, carried - delta)
 	var here := to_local(ball.ball_position())
 	var velocity: Vector3 = global_basis.inverse() * ball.state.velocity
 	_warn(here, velocity)
@@ -137,6 +149,7 @@ func _meet_brush(here: Vector3, velocity: Vector3) -> void:
 	var side := _side_of(off)
 	var out := walk.heading().cross(Vector3.UP) * side
 	_rest = row.shove.rest_s
+	_skirt_rest = row.shove.free_s
 	_push(turned_off(velocity, out) * (row.shove.side + row.shove.side_per_speed * closing) + Vector3.UP * row.shove.up, row.shove.over_s)
 	swept.emit(side, closing)
 
@@ -155,52 +168,118 @@ static func turned_off(velocity: Vector3, out: Vector3) -> Vector3:
 
 # --- the three ---
 
+# In front of the brush it is the brush that meets the ball, never a body.
+func _behind_the_brush(here: Vector3) -> bool:
+	var off := _flat(here - body_at(1))
+	var beside := absf(off.dot(walk.heading().cross(Vector3.UP)))
+	return not walk.on_the_groove() or off.dot(walk.heading()) < 0.5 or beside > row.brush.radius + Tuning.RADIUS
+
+
 func _meet_skirts(here: Vector3, velocity: Vector3) -> void:
-	if _skirt_rest > 0.0 or walk.hop() > 0.3 or not _low(here, row.tall):
+	if _skirt_rest > 0.0 or carried > 0.0 or walk.hop() > 0.3 or not _low(here, row.tall) or not _behind_the_brush(here):
 		return
+	var who := -1
+	var off := Vector3.INF
 	for i in standing.size():
-		if not standing[i]:
-			continue
-		var off := _flat(here - body_at(i))
-		var closing := -(velocity - walk.velocity()).dot(off.normalized())
-		if closing <= 0.0 or off.length() > row.wide * 0.5 + Tuning.RADIUS + closing * row.skirt.early_s:
-			continue
-		if closing >= row.breaks_at or (ball.kit != null and ball.kit.slamming):
-			standing[i] = false
-			broke.emit(i, velocity)
-			continue
-		_skirt_rest = row.skirt.rest_s
-		# Fast enough over them to come down in front, on the brush.
-		var on := maxf(0.0, row.skirt.on - closing)
-		var way := _flat(velocity).normalized() if _flat(velocity).length() > 1.0 else -off.normalized()
-		# As high as it takes to come down on the brush at the pace they close: a fast one skims the heads.
-		var up := clampf(ball.tuning.f("gravity") * 0.5 * (row.brush.ahead + off.length()) / maxf(closing + on, 1.0), row.skirt.least_up, row.skirt.up)
-		_push(Vector3.UP * maxf(0.0, up - velocity.y) + way * on, row.skirt.over_s)
-		riding = way.dot(walk.heading()) > 0.3 and walk.on_the_groove()
-		bounced.emit(i, closing)
+		var to_ball := _flat(here - body_at(i))
+		if standing[i] and to_ball.length() < off.length():
+			who = i
+			off = to_ball
+	if who < 0:
 		return
+	var closing := -(velocity - walk.velocity()).dot(off.normalized())
+	var reach: float = row.wide * 0.5 + Tuning.RADIUS
+	if closing <= 0.0 or off.length() > reach + closing * row.skirt.early_s:
+		return
+	if closing >= row.breaks_at or (ball.kit != null and ball.kit.slamming):
+		# This one has to be hit, not only come near.
+		if off.length() > reach + closing * row.break_early_s:
+			return
+		_skirt_rest = row.skirt.rest_s
+		_rest = row.shove.rest_s
+		standing[who] = false
+		walk.stand(row.look_s, clock)
+		broke.emit(who, velocity)
+		return
+	_skirt_rest = row.skirt.rest_s
+	_hop(here, velocity, off, closing)
+	bounced.emit(who, closing)
+
+
+# Up over the heads. From behind as high as it takes to come down on the brush at the pace they close, and as much to the
+# side as it takes to come down in its middle.
+func _hop(here: Vector3, velocity: Vector3, off: Vector3, closing: float) -> void:
+	var look := walk.heading()
+	var roll := _flat(velocity)
+	var way := roll.normalized() if roll.length() > 1.0 else -off.normalized()
+	riding = way.dot(look) > 0.3 and walk.on_the_groove()
+	var on := maxf(0.0, row.skirt.on - closing)
+	var to_brush := _flat(brush_at() - here)
+	var takes := maxf(to_brush.dot(look) - row.skirt.short_m, 1.0) / maxf(closing + on, 1.0)
+	var up := clampf(ball.tuning.f("gravity") * 0.5 * takes, row.skirt.least_up, row.skirt.up)
+	var change := way * on
+	if riding:
+		var right := look.cross(Vector3.UP)
+		var side := clampf(to_brush.dot(right) / takes - velocity.dot(right), -row.skirt.side, row.skirt.side)
+		change += _costs_nothing(velocity, right * side)
+	_push(Vector3.UP * maxf(0.0, up - velocity.y) + change, row.skirt.over_s)
+
+
+# `change` without the part that goes against the ball's roll.
+static func _costs_nothing(velocity: Vector3, change: Vector3) -> Vector3:
+	var way := _flat(velocity).normalized()
+	return change - way * minf(0.0, change.dot(way))
 
 
 # --- on the brush ---
 
+# Which way the ball is driven, zero when nobody drives it.
+func _driven() -> Vector3:
+	return global_basis.inverse() * ball.drive_heading()
+
+
 func _ride(here: Vector3, velocity: Vector3) -> void:
+	walk.rush = 0.0
+	if carried > 0.0:
+		_guide(here, velocity, walk.path.along(walk.gone).at + walk.aside() * walk.row.step_m, row.toss.side_most, row.toss.turn_most, true)
 	if not riding:
 		return
+	var look := walk.heading()
 	var brush := brush_at()
 	var off := _flat(here - brush)
 	# Off its front edge, or too far to one side: from here on it is a ball on the groove again.
-	if off.dot(walk.heading()) > row.brush.radius + 0.5 or off.length() > row.brush.ahead + row.wide + 6.0 or not walk.on_the_groove():
+	if off.dot(look) > row.brush.radius + 0.5 or off.length() > row.brush.ahead + row.wide + 6.0 or not walk.on_the_groove():
 		riding = false
 		_rest = row.shove.rest_s
 		return
 	if off.length() > row.brush.radius + 0.4:
 		return
+	# Nothing holds the ball. The brush runs along under it, unless it is driven off the front.
+	if _driven().dot(look) < 0.3:
+		walk.rush = maxf(0.1, velocity.dot(look) + off.dot(look) * row.ride.under)
 	var deep: float = brush.y + row.brush.tall + Tuning.RADIUS - here.y
 	if deep <= 0.0:
 		return
 	var up := clampf(deep * row.ride.stiff - velocity.y * row.ride.damp + ball.tuning.f("gravity"), 0.0, row.ride.most)
-	var on := clampf((row.walk.speed - velocity.dot(walk.heading())) * row.ride.on, 0.0, row.ride.on_most)
-	ball.add_external_accel(global_basis * (Vector3.UP * up + walk.heading() * on))
+	var on := clampf((row.walk.speed - velocity.dot(look)) * row.ride.on, 0.0, row.ride.on_most)
+	ball.add_external_accel(global_basis * (Vector3.UP * up + look * on))
+	_guide(here, velocity, brush, row.ride.side, row.ride.turn_most)
+
+
+# Turns the roll of a ball that nobody drives to a side towards the line along the groove through `to`. A turn, at right angles to
+# the roll: it takes no speed.
+func _guide(here: Vector3, velocity: Vector3, to: Vector3, side_most: float, turn_most: float, tossed_now := false) -> void:
+	var roll := _flat(velocity)
+	var right := walk.heading().cross(Vector3.UP)
+	# In the air after a toss only driving to a side counts as driving.
+	if roll.length() < 2.0 or absf(_driven().dot(right)) > 0.3 or (not tossed_now and _driven().length() > 0.3):
+		return
+	var want := clampf((to - here).dot(right) * 3.5, -side_most, side_most) - velocity.dot(right)
+	var turn := roll.normalized().cross(Vector3.UP)
+	var bite := turn.dot(right)
+	if absf(bite) < 0.1:
+		return
+	ball.add_external_accel(global_basis * (turn * clampf(want / bite / 0.12, -turn_most, turn_most)))
 
 
 func on_brush(here: Vector3) -> bool:
@@ -214,7 +293,8 @@ func _toss() -> void:
 	if not on_brush(here):
 		return
 	riding = false
-	_push(walk.aside() * row.toss.side + Vector3.UP * row.toss.up + walk.heading() * row.toss.on, row.shove.over_s)
+	carried = row.toss.over_s
+	_push(walk.aside() * row.toss.side + Vector3.UP * row.toss.up, row.shove.over_s)
 	tossed.emit()
 
 

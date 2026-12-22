@@ -23,6 +23,14 @@ var out := 0.0
 # 0 to 1 through a turn on the spot.
 var turned := 0.0
 var steps := 0
+# How fast they go just now, and how fast somebody on their brush takes them along, 0 for nobody.
+var pace := 0.0
+var rush := 0.0
+# Two beats before they are due off, a beat before they go: nothing to see yet, but they work without a sound.
+var hushed := false
+# 1 or -1: which side a manner starts on.
+var hand := 1
+var _stands_until := -INF
 var _from := 0.0
 var _to := 0.0
 var _since := 0.0
@@ -43,12 +51,16 @@ func setup(way: GreatPath, walk: Dictionary, from: float, to: float, start: floa
 	out = 0.0
 	turned = 0.0
 	steps = 0
+	pace = row.speed
+	rush = 0.0
+	hushed = false
+	_stands_until = -INF
 
 
 # Whether this is a stretch they can work on.
 func fits() -> bool:
 	for i in path.points.size():
-		if path.metres[i] >= _from and path.metres[i] <= _to and path.speeds[i] < row.speed * FASTER:
+		if path.metres[i] >= _from and path.metres[i] <= _to and path.speeds[i] < maxf(row.speed * FASTER, row.rushed):
 			return false
 	return true
 
@@ -67,7 +79,8 @@ func beat_in(clock: float) -> float:
 func step(delta: float, clock: float) -> void:
 	match state:
 		WORK:
-			gone = clampf(gone + row.speed * facing * delta, _from, _to)
+			pace = move_toward(pace, _wanted(clock), row.gets_going * delta)
+			gone = clampf(gone + pace * facing * delta, _from, _to)
 			if gone == (_to if facing > 0 else _from):
 				state = TURN
 			_mind_the_beat(clock)
@@ -89,15 +102,37 @@ func step(delta: float, clock: float) -> void:
 				state = TURN if turned > 0.0 else WORK
 
 
+# Some push in even strokes, some in heaves with a rest between.
+func _wanted(clock: float) -> float:
+	if clock < _stands_until:
+		return 0.0
+	if rush > 0.0:
+		return clampf(rush, row.speed, row.rushed)
+	var heave := pow(sin(PI * clock / row.heave_s), 4.0) if row.has("heave_s") else 0.0
+	return row.speed * (1.0 - heave)
+
+
+# They stop work for so long where they are. The beat still counts.
+func stand(seconds: float, clock: float) -> void:
+	_stands_until = clock + seconds
+
+
+func stands(clock: float) -> bool:
+	return state == WORK and clock < _stands_until
+
+
 func _mind_the_beat(clock: float) -> void:
 	var wait := beat_in(clock)
 	var clear: float = row.clear_m / maxf(path.where(clock + wait).speed, 1.0)
+	hushed = wait <= row.lead_s + clear + row.hush_s
 	if wait > row.lead_s + clear:
 		return
 	_clear_s = clear
 	_passes = clock + wait
 	_since = clock
 	steps += 1
+	pace = 0.0
+	hushed = false
 	state = OFF
 
 
@@ -133,8 +168,16 @@ func aside() -> Vector3:
 func spot(right: float, ahead: float) -> Vector3:
 	var look := heading()
 	var here: Vector3 = path.along(gone).at
-	return here + look * ahead + look.cross(Vector3.UP) * right + aside() * out * float(row.step_m)
+	return here + look * ahead + look.cross(Vector3.UP) * right + aside() * lerpf(_beside(), row.step_m, out)
+
+
+# How far off the middle of the groove they work: some keep to one side, some swing from side to side.
+func _beside() -> float:
+	var off: float = row.get("beside_m", 0.0)
+	if row.has("swing_m"):
+		off += row.swing_m * sin(TAU * gone / row.swing_every_m)
+	return off * hand
 
 
 func velocity() -> Vector3:
-	return heading() * float(row.speed) if state == WORK else Vector3.ZERO
+	return heading() * pace if state == WORK else Vector3.ZERO

@@ -5,13 +5,17 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const GreatPath := preload("res://src/world/great_path.gd")
 const Sweepers := preload("res://src/world/sweepers.gd")
+const GreatBall := preload("res://src/world/great_ball.gd")
 const CrewDefs := preload("res://src/world/crew_defs.gd")
 
 # The brush crew (world/sweepers.gd) against a ball that is really moved, on flat ground: from the front it goes off
-# sideways and past the brush, from behind over the heads and onto it, a slam breaks one, and no push ever slows it.
+# sideways and past the brush, from behind over the heads and onto it. There it
+# stays while nobody drives it, and goes along to the rim. A hard one breaks somebody, and no push ever slows the ball.
 
 const ROUND := [[0, 0, 0, 40], [0, 0, 600, 40], [300, 0, 600, 40], [0, 0, 0, 40]]
 const GRAVITY := 26.0
+# So early that the great ball reaches the crew about four seconds into the run.
+const STONE_COMES_S := 2.2
 # The great ball has passed the crew by then and is far off for the whole run.
 const STONE_GONE_S := 8.0
 
@@ -27,6 +31,12 @@ class Ball:
 	var kit = null
 	var tuning := Rows.new()
 	var pull := Vector3.ZERO
+
+	# Which way it is driven.
+	var drive := Vector3.ZERO
+
+	func drive_heading() -> Vector3:
+		return drive
 
 	func ball_position() -> Vector3:
 		return at
@@ -48,11 +58,17 @@ func _initialize() -> void:
 			var told := _run(rate, 60.0, -speed, 0.8)
 			lost = minf(lost, told.lost)
 			ends["%d at %d" % [speed, rate]] = told.beside
-			_t.check("from the front it goes off to its side, %d m/s, %d Hz" % [speed, rate], _heard.has("swept") and not _heard.has("bounced") and told.beside > 5.0, "%.1f m" % told.beside)
+			_t.check("from the front it goes off to its side, %d m/s, %d Hz" % [speed, rate], _heard.has("swept") and not _heard.has("bounced") and not _heard.has("broke") and told.beside > 5.0, "%.1f m" % told.beside)
 		for speed: float in [15.0, 25.0]:
-			var told := _run(rate, -20.0, speed, 0.0)
-			lost = minf(lost, told.lost)
-			_t.check("from behind it comes down on the brush, %d m/s, %d Hz" % [speed, rate], _heard.has("bounced") and told.ridden > 0.0 and not _heard.has("swept"), "%.2f s on it" % told.ridden)
+			for beside: float in [-1.5, 0.0, 2.0]:
+				var told := _run(rate, -20.0, speed, beside)
+				lost = minf(lost, told.lost)
+				_t.check("from behind, not driven, it stays on the brush, %d m/s, %.1f m beside, %d Hz" % [speed, beside, rate], _heard.has("bounced") and told.ridden > 1.5 and not _heard.has("swept"), "%.2f s on it" % told.ridden)
+		var driven := _run(rate, -20.0, 15.0, 0.0, Vector3.BACK)
+		_t.check("driven on it leaves at the front, %d Hz" % rate, driven.ridden > 0.1 and driven.ridden < 1.5 and driven.ahead > CrewDefs.SWEEPERS.brush.ahead, "%.2f s on it, %.1f m ahead" % [driven.ridden, driven.ahead])
+		var lifted := _run(rate, -8.0, 15.0, 0.0, Vector3.ZERO, STONE_COMES_S)
+		lost = minf(lost, lifted.lost)
+		_t.check("on the brush at the step it is on the rim when the great ball passes, %d Hz" % rate, _heard.has("tossed") and lifted.rim > GreatBall.RADIUS + 2.0 and lifted.rim < 16.0, "%.1f m off the groove, %s" % [lifted.rim, _heard])
 		var hard := _run(rate, -40.0, 45.0, 0.0)
 		lost = minf(lost, hard.lost)
 		_t.check("a hard one breaks and the ball rolls on, %d Hz" % rate, _heard.has("broke") and hard.speed >= 45.0 - 0.01, str(_heard))
@@ -65,7 +81,7 @@ func _initialize() -> void:
 
 
 # The ball starts so many metres ahead of the crew, `beside` its middle, and rolls along +z for six seconds.
-func _run(rate: int, ahead: float, speed: float, beside: float) -> Dictionary:
+func _run(rate: int, ahead: float, speed: float, beside: float, drive := Vector3.ZERO, clock := STONE_GONE_S) -> Dictionary:
 	_heard = {}
 	var path := GreatPath.new()
 	path.setup(ROUND)
@@ -78,11 +94,13 @@ func _run(rate: int, ahead: float, speed: float, beside: float) -> Dictionary:
 		crew.connect(heard, func(_a, _b): _heard[heard] = true)
 	ball.at = Vector3(beside, 1.0, 200.0 + ahead)
 	ball.state.velocity = Vector3(0, 0, speed)
-	var told := {"lost": 0.0, "beside": 0.0, "ridden": 0.0, "speed": 0.0}
+	ball.drive = drive
+	crew.tossed.connect(func(): _heard["tossed"] = true)
+	var told := {"lost": 0.0, "beside": 0.0, "ridden": 0.0, "speed": 0.0, "ahead": 0.0, "rim": 0.0}
 	var dt := 1.0 / rate
 	for i in 6 * rate:
 		ball.pull = Vector3.ZERO
-		crew.step(dt, STONE_GONE_S + i * dt)
+		crew.step(dt, clock + i * dt)
 		if T.plant_active("--plant-head-wind") and ball.pull != Vector3.ZERO:
 			ball.pull -= ball.state.velocity
 		var v: Vector3 = ball.state.velocity
@@ -95,6 +113,10 @@ func _run(rate: int, ahead: float, speed: float, beside: float) -> Dictionary:
 			v.y = maxf(0.0, v.y)
 		ball.state.velocity = v
 		told.ridden += dt if crew.riding and crew.on_brush(ball.at) else 0.0
+		told.ahead = maxf(told.ahead, ball.at.z - crew.body_at(1).z)
+		var stone: Vector3 = path.where(clock + i * dt).at
+		if told.rim == 0.0 and stone.x == 0.0 and stone.z > ball.at.z:
+			told.rim = absf(ball.at.x)
 		told.beside = maxf(told.beside, absf(ball.at.x))
 	told.speed = Vector2(ball.state.velocity.x, ball.state.velocity.z).length()
 	crew.free()
