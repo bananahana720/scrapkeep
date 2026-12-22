@@ -14,6 +14,7 @@ const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 
 
 const STONE_DIR := "res://assets/models/dig_stone/"
@@ -174,6 +175,7 @@ var _batches := {}
 var _rim_rows: Array = []
 var _faces := 0
 var _toes := 0
+var _work_groups: Array[Vector2] = []
 var _tubes: Array = []
 var _tube := 0
 var _line := 0
@@ -253,8 +255,14 @@ func _park_rim_rows(sites: ParkSites, rng: RandomNumberGenerator) -> Array:
 	return rows
 
 
-const PARK_RIM_KINDS := {"long": "cut_face_long.glb", "scoop": "cut_face_scoop.glb"}
-const PARK_RIM_HALVES := {"long": 4.0, "scoop": 3.0}
+const RUBBLE_DIR := "res://assets/models/rubble/"
+const W2_BLOCKS := ["w2_block_a.glb", "w2_block_b.glb", "w2_block_c.glb"]
+const W2_SCREES := ["w2_scree_a.glb", "w2_scree_b.glb", "w2_scree_c.glb"]
+const MINE_LEFTOVERS := [
+	"ml_timber_crib", "ml_drill_steels", "ml_bent_rail",
+	"ml_cable_reel", "ml_ore_bucket", "ml_shovel_dipper",
+]
+const WORK_GROUP_GAP_M := 85.0
 
 
 func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGenerator, row: Dictionary) -> void:
@@ -262,38 +270,72 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 		return
 	for seat in sites.flank(row, PARK_RIM_SEATS, rng.randf_range(2.0, 6.0), rng):
 		var at: Vector2 = seat["at"]
-		var yaw := ParkSites.yaw_toward(seat["inward"])
+		var inward: Vector2 = seat["inward"]
+		var yaw := ParkSites.yaw_toward(inward)
 		var roll := rng.randf()
-		if roll < 0.4 and _faces < PARK_FACES_MAX:
-			var kind := "long" if rng.randf() < 0.5 else "scoop"
-			var s := rng.randf_range(1.7, 2.5)
-			var foot := _park_seat(sites, at, seat["inward"], PARK_RIM_HALVES[kind] * s)
+		if roll < 0.55 and _faces < PARK_FACES_MAX:
+			# Blasted pit/tube rock cluster: big block uphill of smaller ones, always a scree skirt below.
+			var s_big := rng.randf_range(1.0, 1.3)
+			var big_at := at - inward * 1.4
+			var foot := _park_seat(sites, big_at, inward, 1.8 * s_big)
 			if foot.y <= 3.0:
-				var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(at.x, foot.x - BURY * s, at.y))
-				if _put(batches, _stone(PARK_RIM_KINDS[kind]), xf):
-					_fx.faces.append(xf * Vector3(0, 3.0, -0.7))
+				var big_path := RUBBLE_DIR + String(W2_BLOCKS[rng.randi() % W2_BLOCKS.size()])
+				var big_xf := Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s_big),
+					Vector3(big_at.x, foot.x - 0.18 * s_big, big_at.y))
+				if _put(batches, big_path, big_xf):
+					_fx.faces.append(big_xf * Vector3(0, 1.8, 0.0))
 					_faces += 1
+				# Downhill scree skirt always seats below the main block.
+				var sc_at := at + inward * 1.6
+				var s_sc := rng.randf_range(0.9, 1.25)
+				var sc_foot := _park_seat(sites, sc_at, inward, 2.0 * s_sc)
+				var sc_path := RUBBLE_DIR + String(W2_SCREES[rng.randi() % W2_SCREES.size()])
+				_put(batches, sc_path, Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.35, 0.35)).scaled(Vector3.ONE * s_sc),
+					Vector3(sc_at.x, sc_foot.x - 0.12 * s_sc, sc_at.y)))
+				# One or two smaller downhill blocks.
+				var n_small := 1 if rng.randf() < 0.55 else 2
+				var tangent := Vector2(-inward.y, inward.x)
+				for k in n_small:
+					var sm_at := at + inward * rng.randf_range(0.4, 2.4) + tangent * rng.randf_range(-2.8, 2.8)
+					var s_sm := rng.randf_range(0.7, 0.92)
+					var sm_foot := _park_seat(sites, sm_at, inward, 1.2 * s_sm)
+					var sm_path := RUBBLE_DIR + String(W2_BLOCKS[rng.randi() % W2_BLOCKS.size()])
+					_put(batches, sm_path, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s_sm),
+						Vector3(sm_at.x, sm_foot.x - 0.16 * s_sm, sm_at.y)))
 			continue
 		if _toes >= PARK_TOE_MAX:
 			continue
-		var path := _stone("rubble_cluster.glb")
-		var s := rng.randf_range(2.2, 3.4)
-		var bury := 0.1
-		var any_yaw := true
-		if roll < 0.7:
-			path = _mech("strut_tall.glb" if rng.randf() < 0.55 else "strut_bent.glb")
-			s = rng.randf_range(2.0, 3.0)
-			any_yaw = false
-		elif roll < 0.85:
-			path = _mech("shell_crescent.glb" if rng.randf() < 0.5 else "shell_saddle.glb")
-			s = rng.randf_range(2.2, 3.2)
-			bury = 0.05
-		var foot := _park_seat(sites, at, seat["inward"], 1.5 * s)
-		if foot.y > 2.5:
+		# Sparse clusters of real mine leftovers: 2-3 pieces where work was done, then nothing for >= 85 m.
+		var too_close := false
+		for prev in _work_groups:
+			if prev.distance_to(at) < WORK_GROUP_GAP_M:
+				too_close = true
+				break
+		if too_close:
+			# Fill between work sites with natural blasted scree instead of evenly spread props.
+			var sc_s := rng.randf_range(0.75, 1.15)
+			var sc_f := _park_seat(sites, at, inward, 1.8 * sc_s)
+			if sc_f.y <= 2.5:
+				var sc_p := RUBBLE_DIR + String(W2_SCREES[rng.randi() % W2_SCREES.size()])
+				_put(batches, sc_p, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * sc_s),
+					Vector3(at.x, sc_f.x - 0.12 * sc_s, at.y)))
+				_toes += 1
 			continue
-		var turn := yaw + (rng.randf_range(0.0, TAU) if any_yaw else rng.randf_range(-0.25, 0.25))
-		_put(batches, path, Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * s), Vector3(at.x, foot.x - bury * s, at.y)))
-		_toes += 1
+		var foot := _park_seat(sites, at, inward, 1.5)
+		if foot.y > 2.2:
+			continue
+		_work_groups.append(at)
+		var group_n := 2 if rng.randf() < 0.5 else 3
+		var tan_v := Vector2(-inward.y, inward.x)
+		for gi in group_n:
+			var g_at := at + tan_v * (float(gi) - 0.5 * float(group_n - 1)) * rng.randf_range(2.8, 4.2) + inward * rng.randf_range(-1.0, 1.6)
+			var gy := sites.height(g_at)
+			var stem: String = MINE_LEFTOVERS[rng.randi() % MINE_LEFTOVERS.size()]
+			var gs := rng.randf_range(0.92, 1.12)
+			var xf := Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.9, 0.9)).scaled(Vector3.ONE * gs),
+				Vector3(g_at.x, gy - 0.06, g_at.y))
+			_put_lod(batches, _mech(stem + ".glb"), _mech(stem + "_lod1.glb"), _mech(stem + "_lod2.glb"), xf)
+		_toes += group_n
 
 
 const PARK_CARTS_MAX := 10
@@ -527,13 +569,19 @@ func _parts(path: String) -> Array:
 				var source := view.mesh.surface_get_material(0)
 				if source != null:
 					slot = String(source.resource_name)
-				if path.ends_with("timber_rock_strut.glb"):
-					slot = "timber_rock_strut"
-				elif (path.ends_with("strut_tall.glb") or path.ends_with("strut_bent.glb")
-						or path.ends_with("shell_crescent.glb") or path.ends_with("shell_saddle.glb")) and slot in ["steel", "enamel"]:
-					slot = "quarry_iron"
+				var mat: Material = null
+				if slot in ["world_rock", "world_rock_loose"]:
+					WorldSurface.dress(scene)
+					mat = view.get_surface_override_material(0)
+				else:
+					if path.ends_with("timber_rock_strut.glb"):
+						slot = "timber_rock_strut"
+					elif (path.ends_with("strut_tall.glb") or path.ends_with("strut_bent.glb")
+							or path.ends_with("shell_crescent.glb") or path.ends_with("shell_saddle.glb")) and slot in ["steel", "enamel"]:
+						slot = "quarry_iron"
+					mat = _slot_material(slot)
 				parts.append({"name": String(view.name), "mesh": view.mesh,
-					"local": RecipeProps.relative_transform(view, scene), "slot": slot, "material": _slot_material(slot)})
+					"local": RecipeProps.relative_transform(view, scene), "slot": slot, "material": mat})
 			scene.free()
 	if parts.is_empty():
 		push_warning("dig_scenery: %s missing or empty, that piece stays out" % path)
@@ -549,13 +597,21 @@ func _mech(file: String) -> String:
 	return mech_dir + file
 
 
-func _put(batches: Dictionary, path: String, xf: Transform3D, lamp_phase: float = -1.0, flicker: bool = false) -> bool:
+func _put_lod(batches: Dictionary, p0: String, p1: String, p2: String, xf: Transform3D) -> void:
+	_put(batches, p0, xf, -1.0, false, Vector2(0.0, 85.0))
+	_put(batches, p1, xf, -1.0, false, Vector2(85.0, 185.0))
+	_put(batches, p2, xf, -1.0, false, Vector2(185.0, 420.0))
+
+
+func _put(batches: Dictionary, path: String, xf: Transform3D, lamp_phase: float = -1.0, flicker: bool = false, vis_range := Vector2(-1.0, -1.0)) -> bool:
 	var parts := _parts(path)
 	for part in parts:
 		var key: String = path + "#" + part["name"]
 		if not batches.has(key):
 			batches[key] = {"name": path.get_file().get_basename() + "_" + part["name"],
 				"mesh": part["mesh"], "material": part["material"], "xf": []}
+			if vis_range.y > 0.0:
+				batches[key]["range"] = vis_range
 			if lamp_phase >= 0.0 and _fx.available:
 				batches[key]["material"] = _fx.lamp_material(part["slot"], part["material"])
 				batches[key]["custom"] = []
@@ -594,6 +650,13 @@ func _flush(scenery: Node3D, batches: Dictionary) -> void:
 			view.set_meta("placements", batch["xf"])
 		view.material_override = batch["material"]
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if batch.has("range"):
+			var r: Vector2 = batch["range"]
+			view.visibility_range_begin = r.x
+			view.visibility_range_begin_margin = 8.0 if r.x > 0.0 else 0.0
+			view.visibility_range_end = r.y
+			view.visibility_range_end_margin = 12.0
+			view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		scenery.add_child(view)
 		GraphicsPreset.register_scenery(view)
 		if batch.has("custom"):
@@ -1469,11 +1532,11 @@ class RidgeHoist extends RefCounted:
 
 
 static func moab_arch_specs() -> Array:
-	# Only arches where both legs plant cleanly in solid rock on the current cut.
+	# Old timbered underground workings uncovered by the open pit bench cut at (-315, -455) and (115, -250).
+	# The former third sandstone arch at (265, -245) is dropped (nothing lands there).
 	return [
-		{"at": Vector2(-315.0, -455.0), "yaw": deg_to_rad(45.0), "scale": 2.15},
-		{"at": Vector2(115.0, -250.0), "yaw": deg_to_rad(-22.0), "scale": 2.25},
-		{"at": Vector2(265.0, -245.0), "yaw": deg_to_rad(-42.0), "scale": 1.95},
+		{"at": Vector2(-315.0, -455.0), "yaw": deg_to_rad(45.0), "scale": 1.0},
+		{"at": Vector2(115.0, -250.0), "yaw": deg_to_rad(-22.0), "scale": 1.0},
 	]
 
 
@@ -1483,21 +1546,24 @@ static func moab_arch_transform(spec: Dictionary, sites: ParkSites) -> Transform
 	var s: float = spec["scale"]
 	var basis := Basis(Vector3.UP, yaw)
 	var min_y: float = sites.height(at)
-	for lx: float in [-16.2, -11.5, -6.8, 6.8, 11.5, 16.2]:
-		for lz: float in [-3.85, 0.0, 3.85]:
+	for lx: float in [-18.0, -12.0, -6.5, 6.5, 12.0, 18.0]:
+		for lz: float in [-4.5, 0.0, 4.5]:
 			var off := basis * Vector3(lx * s, 0.0, lz * s)
 			min_y = minf(min_y, sites.height(at + Vector2(off.x, off.z)))
-	var y: float = min_y - 2.2 * s
+	# Roots reach -6.0 m in old_workings.glb, so seat the drift floor cleanly on the slope.
+	var y: float = sites.height(at) - 0.12
+	if y - 6.0 > min_y - 0.3:
+		y = min_y + 5.7
 	return Transform3D(basis.scaled(Vector3.ONE * s), Vector3(at.x, y, at.y))
 
 
 func _place_moab_arches(batches: Dictionary, sites: ParkSites) -> void:
-	var arch_path := _stone("moab_arch.glb")
+	var workings_path := "res://assets/models/park/old_workings.glb"
 	for spec in moab_arch_specs():
 		var at: Vector2 = spec["at"]
 		if not sites.clear(at, 0.0):
 			continue
-		_put(batches, arch_path, moab_arch_transform(spec, sites))
+		_put(batches, workings_path, moab_arch_transform(spec, sites))
 
 
 func _place_copper_benches(batches: Dictionary, sites: ParkSites) -> void:
