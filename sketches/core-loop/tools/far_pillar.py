@@ -1,12 +1,28 @@
-"""World 3's granite pillars: `far_pillar.py [kind ...] [--quick]`.
+"""World 3's granite pillars, carved out of solid blocks.
 
-Every pillar is carved out of a solid block. Two sets of upright joints split it into columns, whole columns
-break off along them, soft beds weather back under hard ones and rubble piles up round the foot. The solid is
-kept as a small volume of distances, so the shader finds its slopes, its hollows and its shade in there and
-three meshes of different detail look like one rock.
+Two sets of upright joints split a block into columns, whole columns break off along them, soft beds weather back
+under hard ones and rubble piles up round the foot. The far pillars also keep the solid as a small volume of
+distances, where the shader finds slopes, hollows and shade.
+
+    python tools/far_pillar.py [kind ...] [--quick]               the far pillars in assets/far/pillars
+    python tools/far_pillar.py tower --scale 0.3 --out DIR        the same stone at 0.3 of its size, for the near rock
+    python tools/far_pillar.py tower --set seed=9 wide=20,26 high=150 crown=0.05 --out DIR --name deck_a
+
+All lengths are metres before --scale. y 0 is where the cloud lies, the foot reaches to y -70, the head to `high`.
+  wide    half width and half depth at the head    high    height of the head
+  crown   0 flat to 0.5 ragged: how unequal the columns' tops are
+  broken  0 whole to 0.5: how much of the outer columns has fallen, which makes steps and buttresses
+  joint   least and most width of a column         step    how far lower buttresses reach out from the wall
+  split   0 to 1: a gap down through the middle    lean    metres it leans sideways to the top   seed  another stone
+Kinds as they are, width by depth by height: tower 60x46x268, blade 92x30x236, table 104x80x172, needle 34x28x300,
+twins 88x40x250, steps 90x60x214, stub 64x54x118, wall 124x38x188. A block is 153 m wide, 410 m high at most.
+Levels 0, 1 and 2 have 7000, 1900 and 460 triangles (--faces to choose). They are carved on a grid of 0.8 m, so at
+--scale 0.3 a body 18 m wide has edges true to 0.25 m. That holds from about 25 m on. Closer than that 7000 triangles look
+soft: take the shape, cut it in parts with more faces and leave cracks to the surface shader (highdraft_surface.gdshaderinc).
+Needs numpy, scipy, numba, scikit-image, pillow and fast-simplification 0.1.12.
 """
 
-import sys
+import argparse
 from pathlib import Path
 
 import numba
@@ -94,6 +110,7 @@ def carve(spec, dx):
     y = np.arange(FOOT + dx / 2, FOOT + TALL * VOXEL, dx, dtype=np.float32)
     x, z = np.meshgrid(c, c, indexing="ij")
     flat = np.zeros(1, np.float32)
+    lean = spec.get("lean", 0.0)
     def lie(k, across):
         return noise(seed + k, c, flat, c, across, 1.0)[:, 0]
     a, b = spec["wide"]
@@ -204,6 +221,9 @@ def carve(spec, dx):
     field = np.maximum(field, (heap[:, None, :] - y[None, :, None]) * 0.72)
     field = np.minimum(field, (half - 1.5 - np.maximum(np.abs(x), np.abs(z)))[:, None, :])
     field = np.minimum(field, (y[-1] - 2 - y)[None, :, None])
+    if lean:
+        for k, at in enumerate(y):
+            field[:, k] = ndimage.shift(field[:, k], (lean * max(at, 0) / top / dx, 0), order=1, mode="nearest")
     return field.astype(np.float32), c, y
 
 
@@ -242,35 +262,49 @@ def slopes(field, pos, c, y, dx, blur):
     return (n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)).astype(np.float32)
 
 
-def volume(name, field, dx):
+def volume(path, field, dx):
     """The kept distances as one grey picture, 16 by 16 layers of height."""
     keep = ndimage.zoom(ndimage.gaussian_filter(field, 0.35 * VOXEL / dx), (SIDE / field.shape[0], TALL / field.shape[1], SIDE / field.shape[2]), order=1, grid_mode=True, mode="nearest")
     grey = (np.clip(keep / (2 * REACH) + 0.5, 0, 1) * 255 + 0.5).astype(np.uint8)
     sheet = grey.transpose(1, 2, 0).reshape(16, 16, SIDE, SIDE).transpose(0, 2, 1, 3).reshape(16 * SIDE, 16 * SIDE)
-    path = OUT / f"{name}.webp"
     Image.fromarray(sheet).save(path, "WEBP", quality=88, method=5)
     settings(path, "raw")
     return path.stat().st_size
 
 
-def make(name, quick=False):
-    spec = KINDS[name]
-    dx = 1.6 if quick else 0.8
+def make(name, spec, out, dx=0.8, scale=1.0, faces=LEVELS, solid=True):
     field, c, y = carve(spec, dx)
     field = largest(field, dx)
     pos, tri = skin(field, c, y, dx)
-    size = volume(name, field, dx)
+    size = volume(out / f"{name}.webp", field, dx) if solid else 0
     counts = []
-    for level, most in enumerate(LEVELS):
+    for level, most in enumerate(faces):
         p, t = fewer(pos, tri, most)
         used, back = np.unique(t, return_inverse=True)
         p, t = p[used].astype(np.float32), back.reshape(-1, 3).astype(np.uint32)
-        write_glb(OUT / f"{name}_{level}.glb", {"Pillar": (p, slopes(field, p, c, y, dx, 1.0 + 1.5 * level), t)})
+        write_glb(out / f"{name}_{level}.glb", {"Pillar": (p * np.float32(scale), slopes(field, p, c, y, dx, 1.0 + 1.5 * level), t)})
         counts.append(len(t))
-    print(f"{name}: {len(tri)} faces carved, kept {counts}, volume {size / 1000:.0f} kB", flush=True)
+    wide = pos[pos[:, 1] > 0.5 * spec["high"]]
+    box = (wide.max(0) - wide.min(0)) * scale
+    print(f"{name}: {counts} triangles, upper half {box[0]:.0f} x {box[2]:.0f} m, head at {pos[:, 1].max() * scale:.0f} m, volume {size / 1000:.0f} kB", flush=True)
+
+
+def value(text):
+    parts = [float(v) for v in text.split(",")]
+    return tuple(parts) if len(parts) > 1 else parts[0]
 
 
 if __name__ == "__main__":
-    OUT.mkdir(parents=True, exist_ok=True)
-    for each in [a for a in sys.argv[1:] if a in KINDS] or KINDS:
-        make(each, "--quick" in sys.argv)
+    ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ask.add_argument("kinds", nargs="*", default=[])
+    ask.add_argument("--quick", action="store_true", help="a grid of 1.6 m")
+    ask.add_argument("--scale", type=float, default=1.0)
+    ask.add_argument("--out", type=Path, default=OUT)
+    ask.add_argument("--name", help="file name for one kind")
+    ask.add_argument("--faces", type=int, nargs="+", default=LEVELS)
+    ask.add_argument("--set", nargs="+", default=[], metavar="WHAT=VALUE")
+    a = ask.parse_args()
+    a.out.mkdir(parents=True, exist_ok=True)
+    changes = {k: int(float(v)) if k == "seed" else value(v) for k, v in (each.split("=") for each in a.set)}
+    for kind in a.kinds or KINDS:
+        make(a.name or kind, {**KINDS[kind], **changes}, a.out, 1.6 if a.quick else 0.8, a.scale, a.faces, a.out == OUT)
