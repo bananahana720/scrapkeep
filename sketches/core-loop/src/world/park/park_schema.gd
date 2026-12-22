@@ -183,6 +183,11 @@ const DOMINO_FIELDS := {
 	"id": "s", "slabs": "a", "first_s": "n", "quicken": "n", "ram_mps": "v2", "pace": "v2", "ramp_deg": "n",
 	"wedge": "v3", "wedge_reach_m": "v2", "stay_m": "n",
 }
+# Barges on ropes that swing loose (mooring_yard.gd), and the bank that turns a ball back past them.
+const MOORING_FIELDS := {"id": "s", "barges": "a"}
+# A moored barge's deck stands this far above its keel.
+const GANGWAY_RISE_M := 5.6
+const BARGE_FIELDS := {"id": "s", "at": "v2", "stays": "v2", "goes": "v2", "swing_deg": "n", "swing_s": "n"}
 const RAMP_MAX_DEG := 22.0
 const FOG_FIELDS := {"density": "n", "color": "s"}
 const ACTIVITY_FIELDS := {"id": "s", "activity": ACTIVITY_KINDS, "site": "s", "at": "v2", "pack": "a", "pay": "o"}
@@ -298,6 +303,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		var dominoes := _rows(out, park, "domino_rows", DOMINO_FIELDS)
 		for id in dominoes:
 			_domino_row(out, id, dominoes[id], homes)
+	if park.has("mooring_rows"):
+		var moorings := _rows(out, park, "mooring_rows", MOORING_FIELDS)
+		for id in moorings:
+			_mooring_row(out, id, moorings[id], homes)
 	if park.has("approach"):
 		_approach(out, park["approach"], park["play_rect"])
 	if park.has("cable_rows"):
@@ -508,6 +517,39 @@ static func _domino_row(out: Array, id: String, row: Dictionary, homes: Dictiona
 		if not smash is Dictionary or int(smash.get("slab", 0)) < 1 or int(smash.get("slab", 0)) > slabs.size() \
 				or not homes.has(String(smash.get("piece", "")).trim_prefix("camp_")):
 			_add(out, id, "reference", "smash names a slab by number and a home's machine as camp_<home>")
+
+
+static func _mooring_row(out: Array, id: String, row: Dictionary, homes: Dictionary) -> void:
+	var barges := {}
+	for barge in row["barges"]:
+		if not _fields(out, id, barge, BARGE_FIELDS):
+			return
+		if barges.has(barge["id"]):
+			_add(out, id, "reference", "two barges are called %s" % barge["id"])
+		barges[barge["id"]] = barge
+	for name in barges:
+		var barge: Dictionary = barges[name]
+		if float(barge["swing_deg"]) == 0.0 or float(barge["swing_s"]) <= 0.0:
+			_add(out, id, "range", "%s swings through an angle that is not 0, in more than 0 s" % name)
+		for mark in barge.get("frees", []):
+			if not mark is Dictionary or String(mark.get("barge", "")) == name or not barges.has(String(mark.get("barge", ""))):
+				_add(out, id, "reference", "%s frees another barge of this row" % name)
+		for mark in barge.get("breaks", []):
+			if not mark is Dictionary or not homes.has(String(mark.get("piece", "")).trim_prefix("camp_")):
+				_add(out, id, "reference", "%s breaks a home's machine, named camp_<home>" % name)
+		for piece in barge.get("rewards", []):
+			if not piece is Dictionary or String(piece.get("id", "")) == "" or not _is_vec(piece.get("at"), 3):
+				_add(out, id, "reference", "%s's rewards are breakables with an id and a place inside it" % name)
+		if barge.has("gangway"):
+			var planks = barge["gangway"]
+			if not planks is Dictionary or not _is_num(planks.get("side_deg")) or not _is_num(planks.get("length_m")) \
+					or float(planks["length_m"]) * sin(deg_to_rad(RAMP_MAX_DEG)) < GANGWAY_RISE_M - float(barge.get("sinks_m", 0.0)):
+				_add(out, id, "range", "%s's gangway is long enough for a ball to climb: %d degrees at most" % [name, RAMP_MAX_DEG])
+	if row.has("bank"):
+		var bank = row["bank"]
+		if not bank is Dictionary or not bank.get("points") is Array or bank["points"].size() < 2 \
+				or not (bank["points"] as Array).all(func(p): return _is_vec(p, 2)) or not _is_vec(bank.get("face"), 2):
+			_add(out, id, "points", "a bank is two or more [x, z] points and the side its face is on")
 
 
 static func _approach(out: Array, approach, play_rect: Array) -> void:

@@ -1787,7 +1787,7 @@ func aim_along(from: Vector3, forward: Vector3) -> Dictionary:
 	if _grip_script == null:
 		_grip_script = load(GRIP_PATH) as Script
 	player.kit.aim = _harpoon_script.call("target", player.kit, tuning, get_world_3d().direct_space_state,
-		get_tree().get_nodes_in_group("enemy"), from, forward, player.ball_position())
+		get_tree().get_nodes_in_group("enemy"), from, forward, player.ball_position(), get_tree())
 	_grip_script.call("mark", player.kit.aim, player.heft(), tuning.pole_flail())
 	return player.kit.aim
 

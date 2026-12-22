@@ -9,13 +9,15 @@ const PARALLAX_MIN_CONE_DEG := 32.0
 const CHAIN_GRACE_S := 0.8
 const DEFAULT_SWING_GRAVITY := 26.0
 const CHAIN_SNAP_RADIUS_M := 6.5
+# A beckoning line this near the middle of the view is taken when nothing else is aimed at.
+const BECKON_DEG := 35.0
 const CABLE_EYES := {
 	"intake_headworks": {"centre": Vector3(0.0, 19.33, 0.0), "radius": 1.89, "barrel": 2.52, "hub": 2.98},
 }
 
 
 static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array, from: Vector3,
-		forward: Vector3, ball: Vector3) -> Dictionary:
+		forward: Vector3, ball: Vector3, tree: SceneTree = null) -> Dictionary:
 	var reach: float = tuning.f("rope_range")
 	var assist: float = tuning.f("grapple_assist_deg")
 	forward = forward.normalized()
@@ -24,6 +26,10 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 		return locked
 	var world := Augments.grapple_target(space, from, forward, ball, reach, assist,
 		Augments.WORLD_MASK | Augments.ENEMY_MASK | Augments.STAKE_MASK, false)
+	if tree != null and not world.has("body"):
+		var line := _beckon(space, tree.get_nodes_in_group(Augments.BECKON_GROUP), from, forward, ball, reach)
+		if not line.is_empty():
+			return line
 	if int(world.get("state", Augments.AIM_NONE)) != Augments.AIM_NONE:
 		var pt: Vector3 = world.get("point", Vector3.ZERO)
 		var through := pt if world.has("body") else pt + ball.direction_to(pt) * 0.04
@@ -39,6 +45,25 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 			if not world.has("body"):
 				_centre_on_eye(world, los, space, ball, reach)
 	return world
+
+
+static func _beckon(space: PhysicsDirectSpaceState3D, lines: Array, from: Vector3, forward: Vector3,
+		ball: Vector3, reach: float) -> Dictionary:
+	var best := {}
+	var nearest := cos(deg_to_rad(BECKON_DEG))
+	for candidate in lines:
+		var line := candidate as Node3D
+		if line == null:
+			continue
+		var point: Vector3 = line.beckon_point(from, forward)
+		var seen := from.direction_to(point).dot(forward)
+		if seen <= nearest or ball.distance_to(point) > reach:
+			continue
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, point, Augments.WORLD_MASK)).is_empty():
+			continue
+		nearest = seen
+		best = {"state": Augments.AIM_ASSIST, "point": point, "normal": point.direction_to(ball), "body": line}
+	return best
 
 
 static func _centre_on_eye(world: Dictionary, hit: Dictionary, space: PhysicsDirectSpaceState3D,

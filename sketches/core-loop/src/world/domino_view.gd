@@ -93,7 +93,7 @@ func build(row: Dictionary, fall: DominoFall, wedge: Vector3, ground: Callable, 
 	_string_stay(_stay_low, _stay_top(0.0))
 	if row.has("house"):
 		_house(row["house"], ground)
-	_grit = _dust(70, 2.6, false, 1.2)
+	_grit = dust(70, 2.6, false, 1.2)
 	_grit.position = fall.pose(0, 0.0) * Vector3(0.0, DominoFall.HEIGHT_M, DominoFall.THICK_M * 0.5)
 	_grit.emission_box_extents = Vector3(DominoFall.WIDTH_M * 0.4, 0.3, 1.0)
 	_grit.direction = Vector3.DOWN
@@ -102,7 +102,7 @@ func build(row: Dictionary, fall: DominoFall, wedge: Vector3, ground: Callable, 
 	_grit.gravity = Vector3(0.0, -7.0, 0.0)
 	add_child(_grit)
 	for i in PUFFS:
-		var puff := _dust(PUFF_PARTS, 2.4, true, 6.0)
+		var puff := dust(PUFF_PARTS, 2.4, true, 6.0)
 		puff.emission_box_extents = Vector3(7.0, 1.0, 7.0)
 		puff.direction = Vector3.UP
 		puff.spread = 80.0
@@ -299,7 +299,8 @@ func _mark(i: int, ground: Callable) -> MeshInstance3D:
 	return view
 
 
-func _dust(amount: int, life: float, one_shot: bool, size: float) -> CPUParticles3D:
+# A cloud of tan dust: the slabs' and the barge yard's.
+static func dust(amount: int, life: float, one_shot: bool, size: float) -> CPUParticles3D:
 	var out := CPUParticles3D.new()
 	out.emitting = false
 	out.one_shot = one_shot

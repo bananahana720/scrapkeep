@@ -43,6 +43,12 @@ const _ASSIST_SIN: Array[float] = [0.0, 0.70710678, 1.0, 0.70710678, 0.0, -0.707
 const WORLD_MASK := 1
 # Aim volumes for contraptions must never turn into solid terrain under the ball.
 const GRAPPLE_HANDLE_MASK := 1 << 12
+# Lines the grapple finds without being aimed dead at them: see harpoon.gd.
+const BECKON_GROUP := &"beckoning_line"
+# A swing line draws a ball back to its length gently, and tows it no faster than this.
+const SWING_DRAW := 4.0
+const SWING_DRAW_MPS := 6.0
+const SWING_TOW_MPS := 30.0
 const STAKE_MASK := 128
 const STAKE_GROUP := "sable_stake"
 
@@ -700,7 +706,8 @@ static func _grapple(kit, tuning, intent, body_state, step: float) -> void:
 		if kit.line_state == LINE_SMASH:
 			_haul(kit, tuning, intent, body_state, step)
 		elif anchor_line(kit.anchor_body):
-			_ride(kit, tuning, intent.harpoon_held, body_state, step, kit.anchor_body.anchor_velocity(), Tuning.ANCHOR_MIN_ROPE)
+			var swings := swing_line(kit.anchor_body)
+			_ride(kit, tuning, intent.harpoon_held and not swings, body_state, step, kit.anchor_body.anchor_velocity(), Tuning.ANCHOR_MIN_ROPE, swings)
 		elif pole_line(kit):
 			_ride_pole(kit, tuning, intent, body_state, step)
 		elif intent.harpoon_held and kit.grip != "flail":
@@ -713,6 +720,21 @@ static func _grapple(kit, tuning, intent, body_state, step: float) -> void:
 
 static func anchor_line(body) -> bool:
 	return is_instance_valid(body) and body.is_in_group(ANCHOR_GROUP)
+
+
+# An anchor line that says it only swings: no winch pulls along it, going taut turns the ball without slowing it,
+# and what it tows is never faster than SWING_TOW_MPS unless it already was.
+static func swing_line(body) -> bool:
+	return anchor_line(body) and body.has_method("swings_only") and body.swings_only()
+
+
+# The line measured again from where the ball is now, for an anchor that has just moved its hold.
+static func take_up(kit, from: Vector3) -> void:
+	if not kit.hooked or not anchor_line(kit.anchor_body):
+		return
+	kit.anchor = kit.anchor_body.anchor_point(kit.anchor, from)
+	kit.anchor_offset = kit.anchor - kit.anchor_body.global_position
+	kit.rope = maxf(Tuning.ANCHOR_MIN_ROPE, from.distance_to(kit.anchor))
 
 
 static func _ride_pole(kit, tuning, intent, body_state, step: float) -> void:
@@ -769,7 +791,8 @@ static func pole_rope(body) -> float:
 	return maxf(Tuning.ANCHOR_MIN_ROPE, (float(r) if r != null else 0.0) + Tuning.RADIUS + POLE_CLEAR)
 
 
-static func _ride(kit, tuning, pull: bool, body_state, step: float, carried: Vector3, floor_rope: float) -> void:
+static func _ride(kit, tuning, pull: bool, body_state, step: float, carried: Vector3, floor_rope: float,
+		keep_speed := false) -> void:
 	var to_anchor: Vector3 = kit.anchor - body_state.transform.origin
 	var dist := to_anchor.length()
 	if dist < 0.001:
@@ -782,11 +805,30 @@ static func _ride(kit, tuning, pull: bool, body_state, step: float, carried: Vec
 	if dist <= kit.rope:
 		return
 	var v: Vector3 = body_state.linear_velocity
+	if keep_speed:
+		body_state.linear_velocity = swung_velocity(v, dir, dist - kit.rope, carried)
+		return
 	var outward := -(v - carried).dot(dir)
 	if outward > 0.0:
 		v += dir * outward
 	v += dir * (dist - kit.rope) * tuning.f("rope_spring")
 	body_state.linear_velocity = v
+
+
+# A ball `stretch` past the end of a swing line, `dir` pointing at its moving anchor. No spring: a spring on an
+# anchor that runs away adds speed every step without end.
+static func swung_velocity(v: Vector3, dir: Vector3, stretch: float, carried: Vector3) -> Vector3:
+	var had := v.length()
+	var closing := (v - carried).dot(dir)
+	v += dir * maxf(0.0, minf(stretch * SWING_DRAW, SWING_DRAW_MPS) - closing)
+	if v.length() < had:
+		# What the line took out goes back in across it; dead against the line, the ball is sent round it.
+		var along := v.dot(dir)
+		var across := v - dir * along
+		if across.length_squared() < 0.01:
+			across = dir.cross(Vector3.UP)
+		v = dir * along + across.normalized() * sqrt(maxf(0.0, had * had - along * along))
+	return v.limit_length(maxf(had, SWING_TOW_MPS))
 
 
 static func _arrive(kit, tuning, body_state, dir: Vector3, dist: float, carried: Vector3, floor_rope := Tuning.ANCHOR_MIN_ROPE) -> void:

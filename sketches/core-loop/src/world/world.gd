@@ -33,6 +33,8 @@ const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
+const MooringYard := preload("res://src/world/mooring_yard.gd")
+const MooringView := preload("res://src/world/mooring_view.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -93,6 +95,7 @@ var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
 var domino_runs: Array[DominoRun] = []
+var mooring_yards: Array[MooringYard] = []
 var _set_pieces: Array[Node3D] = []
 var _neutral_works_cache := {}
 var baited_kills := 0
@@ -646,7 +649,7 @@ func _release_destructibles(immediate := false) -> void:
 			pieces.queue_free()
 
 
-# The troughs and slab runs a park lays out. A stage entered again builds them new, so a retry finds them standing.
+# The troughs, slab runs and moorings a park lays out. A stage entered again builds them new, so a retry finds them standing.
 func _host_set_pieces(stage: int, map) -> void:
 	_release_set_pieces()
 	if not "park" in map:
@@ -672,6 +675,17 @@ func _host_set_pieces(stage: int, map) -> void:
 			presentation.dress_world_rock(run)
 		domino_runs.append(run)
 		_set_pieces.append(run)
+	for row in park.get("mooring_rows", []):
+		var yard := MooringYard.new()
+		ctx.root.add_child(yard)
+		var view: Node3D = null
+		if dress.is_valid():
+			view = MooringView.new()
+			view.dress = presentation.w1_piece
+			view.loop_sound = presentation.loop_player
+		yard.setup(ctx, row, ground, view)
+		mooring_yards.append(yard)
+		_set_pieces.append(yard)
 
 
 func _release_set_pieces() -> void:
@@ -681,6 +695,7 @@ func _release_set_pieces() -> void:
 			piece.queue_free()
 	_set_pieces.clear()
 	domino_runs.clear()
+	mooring_yards.clear()
 
 
 func _host_neutral_works(stage: int, map) -> void:
