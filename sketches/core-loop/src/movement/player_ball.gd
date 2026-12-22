@@ -1157,6 +1157,14 @@ func line_stands() -> bool:
 	return kit.hooked
 
 
+# How hot the line has run, 0 cold to 1 parting. Whoever holds the other end says so on every tick the ball hangs there.
+var line_heat := 0.0
+
+
+func set_line_heat(heat: float) -> void:
+	line_heat = clampf(heat, 0.0, 1.0)
+
+
 func harpoon_landing() -> bool:
 	return _harpoon_landing
 
