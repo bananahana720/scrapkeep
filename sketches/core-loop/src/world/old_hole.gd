@@ -4,10 +4,10 @@ extends Node3D
 # Nothing here is a machine, and nothing but the ground can be touched.
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Palette := preload("res://src/core/palette.gd")
 const Shape := preload("res://src/world/old_hole_shape.gd")
 const FarParks := preload("res://src/world/far_parks.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
-const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const STONE := "res://assets/materials/dig_stone/stone.tres"
@@ -286,8 +286,8 @@ func _place(holder: Node3D, path: String) -> Node3D:
 		for i in view.mesh.get_surface_count():
 			var original := view.mesh.surface_get_material(i)
 			var slot := String(original.resource_name) if original != null else ""
-			if RecipeProps.is_slot_role(slot):
-				view.set_surface_override_material(i, RecipeProps.slot_material(slot, String(view.name)))
+			if Palette.SLOT_TABLE.row(slot).get("kind", "") == "resource":
+				view.set_surface_override_material(i, Palette.slot_material(slot))
 	return piece
 
 
