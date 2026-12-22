@@ -193,7 +193,8 @@ func _run() -> void:
 	_t.check("nothing is used on the press", run.has_consumable())
 	Input.action_release(Bindings.CONSUMABLE_ACTION)
 	await _sim(3)
-	_t.check("a tap uses the item on letting go", not run.has_consumable() and eaten[0] == 0)
+	_t.check("a tap uses the item on letting go", not run.has_consumable() and eaten[0] == 0,
+		"held %s, eaten %d, last %s" % [run.consumables, eaten[0], combat.consumables.last_consumable])
 
 	Input.action_press(Bindings.CONSUMABLE_ACTION)
 	await _sim(36)

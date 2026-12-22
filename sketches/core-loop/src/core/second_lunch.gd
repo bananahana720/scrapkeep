@@ -16,14 +16,18 @@ const HINT_BELOW := 1.0 / 3.0
 
 enum Tin {CLOSED, EATING, GONE}
 
-var _ctx
+# Weak: the context holds this module.
+var _ctx_ref: WeakRef
+var _ctx:
+	get:
+		return _ctx_ref.get_ref() if _ctx_ref != null else null
 var _held_s := 0.0
 # A key already down when an attempt starts was pressed for something else.
 var _stale := false
 
 
 func setup(ctx) -> void:
-	_ctx = ctx
+	_ctx_ref = weakref(ctx)
 	ctx.events.run_ended.connect(_on_run_ended)
 
 

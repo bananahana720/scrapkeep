@@ -26,6 +26,7 @@ var overclock_skilled_shots := 0
 var last_consumable := {}
 var lunch := SecondLunch.new()
 var _item_press_s := 0.0
+var _item_on_pad := false
 # A key already down when an attempt starts was pressed for something else.
 var _item_stale := false
 
@@ -172,14 +173,16 @@ func _step_pocket_key(delta: float) -> void:
 func _item_tapped(delta: float, down: bool, edge: bool) -> bool:
 	if down:
 		_item_press_s += delta
+		_item_on_pad = not Input.is_action_pressed(Bindings.CONSUMABLE_ACTION)
 		return false
 	var held := _item_press_s
 	_item_press_s = 0.0
 	if _item_stale:
 		_item_stale = false
 		return false
-	var on_keys := InputMap.has_action(Bindings.CONSUMABLE_ACTION) and Input.is_action_just_released(Bindings.CONSUMABLE_ACTION)
-	return (edge or (on_keys and held > 0.0)) and held < SecondLunch.HOLD_S - 0.0001
+	# A pad chord ends the press with no edge; a key pressed and lifted between ticks has only the edge.
+	var lifted := held > 0.0 and (edge or not _item_on_pad)
+	return (lifted or (edge and held == 0.0)) and held < SecondLunch.HOLD_S - 0.0001
 
 
 func use(override_id := "") -> Dictionary:
