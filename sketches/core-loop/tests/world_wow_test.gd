@@ -2,10 +2,13 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Park := preload("res://src/world/park/park_recipes.gd")
-const Ending := preload("res://src/ui/ending_sequence.gd")
 const Launch := preload("res://src/world/launch.gd")
 const Activity := preload("res://src/world/activity_view.gd")
 const Gates := preload("res://src/build/reward_gates.gd")
+
+# The meteor crater recipe, placed whole.
+const CRATER_ROW := {"id": "row_crater_ending", "element": "crater_bowl", "recipe": "crater_ending", "budget": "park_large",
+	"at": [0.0, 0.0], "y": 0.0, "yaw_deg": 0.0, "size": [359.4, 60.0, 359.4]}
 
 var t := T.new("world_wow_test")
 
@@ -55,7 +58,7 @@ func _run() -> void:
 	holder.add_child(activity)
 	activity.build("ambush_altar", 9.0)
 	t.check("flare mast stays below the glyph", activity.column.mesh is ArrayMesh and activity.column.mesh.get_aabb().size.y <= 6.5 and activity.glyph.position.y < 11.0)
-	var crater := Park.place(Ending.CRATER_ROW, holder)
+	var crater := Park.place(CRATER_ROW, holder)
 	var features := {}
 	for view: MeshInstance3D in crater.find_children("*", "MeshInstance3D", true, false):
 		if view.is_visible_in_tree() and view.mesh is ArrayMesh:

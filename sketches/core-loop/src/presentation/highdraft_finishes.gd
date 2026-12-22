@@ -414,13 +414,20 @@ static func hung_sailcloth() -> StandardMaterial3D:
 	return cloth
 
 
+# Aerial deck plates for a floor whose UVs are already laid in metres.
 static func park_surface(mesh_name: String, source: BaseMaterial3D) -> Material:
 	if mesh_name == "net_deck":
 		return catch_floor_material(0.0, 1.25)
+	if mesh_name.begins_with("landmark_spire"):
+		if not _pieces.has("park_spire"):
+			var sm := ShaderMaterial.new()
+			sm.shader = load("res://assets/park/highdraft_spire.gdshader")
+			_pieces["park_spire"] = sm
+		return _pieces["park_spire"]
 	var rope := mesh_name.begins_with("net_deck")
 	if not rope and mesh_name not in ["windward_mesa", "leeward_mesa", "sunwheel_bend"] \
 			and not mesh_name.begins_with("mesa_lip_kicker") and not mesh_name.begins_with("mesa_shelf_edge") \
-			and not mesh_name.begins_with("landmark_sky_island") and not mesh_name.begins_with("landmark_spire"):
+			and not mesh_name.begins_with("landmark_sky_island"):
 		return source
 	var cliff := mesh_name.begins_with("landmark_")
 	var key := "park_net" if rope else ("park_cliff" if cliff else "park_stone")

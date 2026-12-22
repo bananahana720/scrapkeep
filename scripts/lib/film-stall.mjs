@@ -1,0 +1,16 @@
+const refusedPictures = /pipewire:.*out of buffers/g;
+
+export const STALL_SECONDS = 5;
+
+export function stallWatch(fps) {
+  let last, since;
+  return (nowSeconds, wholeLog) => {
+    const count = wholeLog.match(refusedPictures)?.length ?? 0;
+    if (last && nowSeconds > last.now) {
+      const stuck = (count - last.count) / (nowSeconds - last.now) >= fps * 0.8;
+      since = stuck ? (since ?? last.now) : undefined;
+    }
+    last = { now: nowSeconds, count };
+    return since !== undefined && nowSeconds - since >= STALL_SECONDS;
+  };
+}

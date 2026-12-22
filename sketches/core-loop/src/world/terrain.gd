@@ -15,6 +15,7 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const Scatter := preload("res://src/world/scatter.gd")
 const Flora := preload("res://src/world/flora.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const WaterTube := preload("res://src/world/water_tube.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -100,6 +101,7 @@ class StageRoot extends Node3D:
 
 
 var _roots: Array[StageRoot] = []
+var _veiled := false
 var _heights: Array[PackedFloat32Array] = []
 var _worlds: Array[int] = []
 var _parent: Node3D
@@ -114,6 +116,9 @@ var _holes: Array[PackedByteArray] = []
 var _under: Array[PackedFloat32Array] = []
 var _cave_roofs := {}
 var _placement_holes := {}
+# The closed tubes of each park stage that carry rock on their back: [course, half width of the rock,
+# the rectangle that holds it].
+var _tubes := {}
 
 # Bind the current surface once. Distant movement and telegraphs read it every tick.
 var _sample_stage := 0
@@ -121,6 +126,7 @@ var _sample_grid := PackedFloat32Array()
 var _sample_holes := PackedByteArray()
 var _sample_under := PackedFloat32Array()
 var _sample_roofs := false
+var _sample_tubes: Array = []
 var _render: Array[Node3D] = []
 var _render_owner: Array[int] = []
 var last_use_usec := 0
@@ -346,6 +352,8 @@ func _on_park_built(i: int) -> void:
 	_under[i] = ground.under.duplicate()
 	_placement_holes[i] = _holes[i].duplicate()
 	_cave_roofs[i] = {}
+	_tubes[i] = maps[i].park.contraption_rows.filter(func(row): return row.kind == WaterTube.KIND and float(row.roof) > 0.0) \
+		.map(func(row): return _tube_rock(row))
 	for row in maps[i].park.event_rows:
 		if row.kind != "cave_in":
 			continue
@@ -369,7 +377,7 @@ func _on_park_built(i: int) -> void:
 	if maps[i] is ParkMap:
 		ParkRecipes.build_placed(_roots[i], maps[i].park, _park_floor_at.bind(_heights[i], _placement_holes[i], _under[i]), publish, _threaded[i], maps[i].line_within)
 	Scatter.build_chunked(_roots[i], maps[i], ground_callable(i + 1), worker_builds())
-	_plants[i] = Flora.build(_roots[i], Flora.stands_for(maps[i]), ground_callable(i + 1))
+	_plants[i] = Flora.build(_roots[i], Flora.stands_for(maps[i]), ground_callable(i + 1), maps[i].sky_below())
 	_perch_read_ahead(i)
 	_show_render()
 	stage_built.emit(i + 1)
@@ -428,15 +436,24 @@ func use(index: int) -> void:
 			continue
 		_roots[i].park(i != stage - 1)
 		_roots[i].process_mode = Node.PROCESS_MODE_INHERIT
-	_show_render()
+	veil(_veiled)
 	if _is_park[stage - 1]:
 		_grounds[stage - 1].meter(SWAP_METER_FRAMES)
 	last_use_usec = Time.get_ticks_usec() - started
 
 
+# Leaves the stage where it is, solid and loading, and only stops drawing it: Camp has land of its own.
+func veil(on: bool) -> void:
+	_veiled = on
+	_show_render()
+	for i in _roots.size():
+		if _roots[i] != null:
+			_roots[i].visible = not _roots[i].parked and not on
+
+
 func _show_render() -> void:
 	for n in _render.size():
-		_render[n].visible = not _arena and _render_owner[n] == stage - 1 and is_ready(stage)
+		_render[n].visible = not _arena and not _veiled and _render_owner[n] == stage - 1 and is_ready(stage)
 
 
 func _free_stage(i: int) -> void:
@@ -458,6 +475,7 @@ func _free_stage(i: int) -> void:
 	_roots[i] = null
 	_grounds[i] = null
 	_cave_roofs.erase(i)
+	_tubes.erase(i)
 	_perches.erase(i)
 	_take_perch_ahead(i)
 	_take_perch_patch(i)
@@ -549,13 +567,40 @@ func roll_through_plants(index: int, centre: Vector3, radius: float, velocity: V
 
 
 func height(x: float, z: float) -> float:
-	var h := floor_height(x, z)
+	var h := _under_rock(x, z, floor_height(x, z))
 	if overlays.is_empty():
 		return h
 	var ground := h
 	var m = maps[_sample_stage - 1]
 	for id in overlays:
 		h = maxf(h, m.overlay_height(id, x, z, ground))
+	return h
+
+
+# The rock over a closed tube is ground to anything set down there. The hollow cut for the tube
+# lies under it, and nothing that lands in that could ever get out.
+func _under_rock(x: float, z: float, ground: float) -> float:
+	for tube in _sample_tubes:
+		if tube[2].has_point(Vector2(x, z)):
+			ground = maxf(ground, tube[0].cover(x, z, tube[1], _open_floor))
+	return ground
+
+
+static func _tube_rock(row: Dictionary) -> Array:
+	var course := WaterTube.Course.new(row)
+	return [course, float(row.roof), course.bounds()]
+
+
+func _open_floor(x: float, z: float) -> float:
+	return grid_height(_sample_grid, x, z, _sample_holes, _sample_under)
+
+
+# The ground under a body where it is now: in a closed tube that is the tube's own wall.
+func ground_below(point: Vector3) -> float:
+	var h := height(point.x, point.z)
+	for tube in _sample_tubes:
+		if tube[0].contains(point):
+			return tube[0].bed(point)
 	return h
 
 
@@ -582,6 +627,9 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 					continue
 			ids.append(id)
 	var has_ids := not ids.is_empty()
+	var tube_ground := Rect2()
+	for tube in _sample_tubes:
+		tube_ground = tube[2] if tube_ground.size == Vector2.ZERO else tube_ground.merge(tube[2])
 	if not _sample_roofs:
 		var half := HALF
 		var cells := CELLS
@@ -610,7 +658,7 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 				var c := _sample_grid[base + side]
 				var d := _sample_grid[base + side + 1]
 				ground = a + (b - a) * fx + (c - a) * fz if fx + fz <= 1.0 else d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
-			var h := ground
+			var h := _under_rock(p.x, p.y, ground) if tube_ground.has_point(p) else ground
 			if has_ids:
 				for id in ids:
 					h = maxf(h, m.overlay_height(id, p.x, p.y, ground))
@@ -619,7 +667,7 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 	for k in points.size():
 		var p := points[k]
 		var ground := _floor(_sample_stage - 1, p.x, p.y)
-		var h := ground
+		var h := _under_rock(p.x, p.y, ground) if tube_ground.has_point(p) else ground
 		if has_ids:
 			for id in ids:
 				h = maxf(h, m.overlay_height(id, p.x, p.y, ground))
@@ -637,6 +685,7 @@ func _bind_samples() -> void:
 	_sample_under = _under[i]
 	var roofs = _cave_roofs.get(i)
 	_sample_roofs = roofs != null and not roofs.is_empty()
+	_sample_tubes = _tubes.get(i, [])
 
 
 func floor_height(x: float, z: float) -> float:

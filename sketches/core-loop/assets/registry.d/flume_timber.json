@@ -192,6 +192,102 @@
    "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
+   "id": "bridge_lean_left",
+   "path": "res://assets/models/world_one/bridge_lean_left.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (World 1 Flume leaning torn timber bridge, left 8 m section)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "solid_box": [8.0, 23.0, 4.9],
+    "note": "Left 8 m section of the 24 m leaning timber bridge frame (8 x 23 x 2.4 m core plus overhanging torn deck +1.3/-1.2 m). Torn on -X and bottom post splinters with pale fresh wood; flush at +X."
+   },
+   "exception": {"tris": 6000, "verts": 12000, "draws": 3},
+   "exception_why": "Separate timber (vertical posts), timber_beam (horizontal rails/deck), and sluice_iron (gussets/bolts) draws so wood grain follows beam length."
+  },
+  {
+   "id": "bridge_lean_left_lod1",
+   "path": "res://assets/models/world_one/bridge_lean_left_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD1 of bridge_lean_left)",
+   "provenance": {"recipe": "tools/blender/world_one/bridge_lean.py", "note": "LOD1 of bridge_lean_left (1,248 tris)."},
+   "exception": {"tris": 6000, "verts": 12000, "draws": 3},
+   "exception_why": "Separate timber, timber_beam, and sluice_iron slots match LOD0."
+  },
+  {
+   "id": "bridge_lean_left_lod2",
+   "path": "res://assets/models/world_one/bridge_lean_left_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD2 of bridge_lean_left)",
+   "provenance": {"recipe": "tools/blender/world_one/bridge_lean.py", "note": "LOD2 of bridge_lean_left (528 tris)."}
+  },
+  {
+   "id": "bridge_lean_middle",
+   "path": "res://assets/models/world_one/bridge_lean_middle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (World 1 Flume leaning torn timber bridge, middle 8 m section)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "solid_box": [8.0, 23.0, 4.9],
+    "note": "Middle 8 m section of the 24 m leaning timber bridge frame. Flush on both -X and +X seams; bottom post splinters with pale fresh wood."
+   },
+   "exception": {"tris": 6000, "verts": 12000, "draws": 3},
+   "exception_why": "Separate timber (vertical posts), timber_beam (horizontal rails/deck), and sluice_iron (gussets/bolts) draws so wood grain follows beam length."
+  },
+  {
+   "id": "bridge_lean_middle_lod1",
+   "path": "res://assets/models/world_one/bridge_lean_middle_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD1 of bridge_lean_middle)",
+   "provenance": {"recipe": "tools/blender/world_one/bridge_lean.py", "note": "LOD1 of bridge_lean_middle (912 tris)."},
+   "exception": {"tris": 6000, "verts": 12000, "draws": 3},
+   "exception_why": "Separate timber, timber_beam, and sluice_iron slots match LOD0."
+  },
+  {
+   "id": "bridge_lean_middle_lod2",
+   "path": "res://assets/models/world_one/bridge_lean_middle_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD2 of bridge_lean_middle)",
+   "provenance": {"recipe": "tools/blender/world_one/bridge_lean.py", "note": "LOD2 of bridge_lean_middle (516 tris)."}
+  },
+  {
+   "id": "bridge_lean_right",
+   "path": "res://assets/models/world_one/bridge_lean_right.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (World 1 Flume leaning torn timber bridge, right 8 m section)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "solid_box": [8.0, 23.0, 4.9],
+    "note": "Right 8 m section of the 24 m leaning timber bridge frame. Flush at -X seam; torn on +X and bottom post splinters with pale fresh wood."
+   },
+   "exception": {"tris": 6000, "verts": 12000, "draws": 3},
+   "exception_why": "Separate timber (vertical posts), timber_beam (horizontal rails/deck), and sluice_iron (gussets/bolts) draws so wood grain follows beam length."
+  },
+  {
+   "id": "bridge_lean_right_lod1",
+   "path": "res://assets/models/world_one/bridge_lean_right_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD1 of bridge_lean_right)",
+   "provenance": {"recipe": "tools/blender/world_one/bridge_lean.py", "note": "LOD1 of bridge_lean_right (1,248 tris)."},
+   "exception": {"tris": 6000, "verts": 12000, "draws": 3},
+   "exception_why": "Separate timber, timber_beam, and sluice_iron slots match LOD0."
+  },
+  {
+   "id": "bridge_lean_right_lod2",
+   "path": "res://assets/models/world_one/bridge_lean_right_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD2 of bridge_lean_right)",
+   "provenance": {"recipe": "tools/blender/world_one/bridge_lean.py", "note": "LOD2 of bridge_lean_right (528 tris)."}
+  },
+  {
    "id": "trough_wreck_a",
    "path": "res://assets/models/world_one/trough_wreck_a.glb",
    "class": "park_large",
@@ -321,8 +417,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable vivid signal-orange painted surface albedo (no wood grain)."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -332,8 +428,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable normal map for signal-orange paint."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -343,8 +439,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable roughness map for signal-orange paint."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {

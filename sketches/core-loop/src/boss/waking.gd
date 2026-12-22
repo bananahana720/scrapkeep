@@ -123,6 +123,7 @@ func setup(ctx_ref) -> void:
 
 
 func enter_arena(entry_velocity: Vector3) -> void:
+	_opening.reset()
 	_reset_weak_record()
 	super(entry_velocity)
 	_center = pad.global_position + Vector3.UP * PAD_THICK * 0.5
@@ -255,7 +256,7 @@ func _physics_process(delta: float) -> void:
 		_lay_pending()
 	_motion.sample(warden, attacks)
 	_set_plating()
-	if clock < Rules.INTRO_SECONDS or _dropping != 0 or not _drops.is_empty() or _in_transition():
+	if _opening.holding(ctx, warden, clock, Rules.INTRO_SECONDS) or _dropping != 0 or not _drops.is_empty() or _in_transition():
 		return
 	_attack_clock -= delta
 	if _attack_clock > 0.0:
