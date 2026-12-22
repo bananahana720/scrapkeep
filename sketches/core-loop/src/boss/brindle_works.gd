@@ -4,7 +4,6 @@ signal struck(part: String, broken: bool)
 
 const Requisition := preload("res://src/boss/requisition.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
-const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const View := preload("res://src/boss/brindle_view.gd")
 const Load := preload("res://src/boss/crane_load.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -205,11 +204,11 @@ func nudge(dt: float, target: Node3D) -> void:
 			wheel.create_tween().tween_property(wheel, "rotation:y", PI * 0.5, 0.5).as_relative()
 
 
-func fit_scooter(scooter: Node3D) -> AnimationPlayer:
+func fit_scooter(scooter: Node3D, craft) -> AnimationPlayer:
 	var body := MeshInstance3D.new()
 	body.name = "ScooterHullCraft"
-	body.mesh = EnemyBossCraft.brindle_scooter_hull(Vector3(2.0, 1.0, 2.8))
-	body.material_override = EnemyBossCraft.craft_shader_material("brindle_scooter_brass", "oxidized_hull_plating", Palette.BRASS, Palette.AMBER, 0.44, 0.68, Palette.AMBER, 0.8)
+	body.mesh = craft.brindle_scooter_hull(Vector3(2.0, 1.0, 2.8))
+	body.material_override = craft.craft_shader_material("brindle_scooter_brass", "oxidized_hull_plating", Palette.BRASS, Palette.AMBER, 0.44, 0.68, Palette.AMBER, 0.8)
 	scooter.add_child(body)
 	var anim := Requisition.dress_scooter(scooter)
 	if anim != null:

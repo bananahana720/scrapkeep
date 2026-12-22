@@ -1446,7 +1446,7 @@ func _begin_eject() -> void:
 	scooter.setup(self, "scooter", "scooter", Vector3(3.0, 2.0, 4.2), Vector2(2.2, 1.4))
 	arena.add_child(scooter)
 	scooter.set_solid(false)
-	_scooter_anim = works.fit_scooter(scooter)
+	_scooter_anim = works.fit_scooter(scooter, EnemyBossCraft)
 	var ball: Vector3 = ctx.player.shown_position()
 	var land := Works.landing(arena, ball, ctx.player.planar_velocity())
 	var from: Vector3 = works.board_scooter(ship.to_global(Vector3(0.0, Requisition.DECK + 1.5, 4.8)))
