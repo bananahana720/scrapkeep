@@ -208,7 +208,7 @@ func _surface_checks(dress: Node3D) -> void:
 
 
 func _geometry_checks(dress: Node3D) -> void:
-	for label in ["SummitIsland", "HourRibs", "GalleryDeck", "GalleryRailing", "UndersideRibs", "RockCollar", "Bells", "BellFrames", "HallLampPoles", "HallLampShades", "HallLampBulbs", "KeeperProps", "DeckInlays"]:
+	for label in ["SummitIsland", "HourRibs", "OuterCase", "GalleryDeck", "GalleryRailing", "UndersideRibs", "RockCollar", "Bells", "BellFrames", "HallLampPoles", "HallLampShades", "HallLampBulbs", "KeeperProps", "DeckInlays"]:
 		_t.check("required summit piece " + label, dress.get_node_or_null(label) != null)
 	_t.eq("fake saucers removed", dress.get_node_or_null("DistantMesas"), null)
 	_t.eq("paper clouds removed", dress.get_node_or_null("CloudDeck"), null)

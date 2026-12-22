@@ -280,12 +280,37 @@ func _build(meshes: Dictionary, radius: float, rim: Vector2) -> void:
 	_wet_deck(island)
 	_inlays()
 	_build_hour_ribs()
+	_build_outer_case(rim)
 	_build_gallery(rim)
 	_build_underside_ribs(radius, rim)
 	_build_rock_collar(rim)
 	_build_bells(rim)
 	_build_hall_lamps(rim)
 	_build_keeper_props(rim)
+
+
+# Outward-facing (cull_back) curved ashlar clock case wrapping the one-sided Bank so flights in from outside/below
+# see a solid walled tower, never a floating rim; invisible from inside the bowl so it never blocks the chase camera.
+func _build_outer_case(rim: Vector2) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides := 72
+	var r_top := rim.x + 0.18
+	var r_bot := rim.x + 0.55
+	var y_bot := -16.0
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		_add_quad(st, d0 * r_bot + Vector3.UP * y_bot, d1 * r_bot + Vector3.UP * y_bot,
+			d1 * r_top + Vector3.UP * rim.y, d0 * r_top + Vector3.UP * rim.y, (d0 + d1).normalized())
+	var view := MeshInstance3D.new()
+	view.name = "OuterCase"
+	view.mesh = st.commit()
+	view.material_override = MindSurfaces.material_for("hall_ashlar_bank")
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
 
 
 # Twelve flush riveted iron ribs curving up the pale ashlar clock-case bank, one at every hour.
@@ -335,8 +360,11 @@ func _build_gallery(rim: Vector2) -> void:
 		var a1 := TAU * float(i + 1) / float(sides)
 		var d0 := Vector3(cos(a0), 0.0, sin(a0))
 		var d1 := Vector3(cos(a1), 0.0, sin(a1))
-		_add_quad(st_deck, d0 * GALLERY_IN + Vector3.UP * rim.y, d1 * GALLERY_IN + Vector3.UP * rim.y,
-			d1 * GALLERY_OUT + Vector3.UP * rim.y, d0 * GALLERY_OUT + Vector3.UP * rim.y, Vector3.UP)
+		# Top deck (+Y UP, visible from above), underside soffit (-Y DOWN, visible from below), outer & inner edge beams.
+		_add_quad(st_deck, d0 * GALLERY_OUT + Vector3.UP * rim.y, d1 * GALLERY_OUT + Vector3.UP * rim.y,
+			d1 * GALLERY_IN + Vector3.UP * rim.y, d0 * GALLERY_IN + Vector3.UP * rim.y, Vector3.UP)
+		_add_quad(st_deck, d0 * (GALLERY_IN - 0.12) + Vector3.UP * (rim.y - 0.45), d1 * (GALLERY_IN - 0.12) + Vector3.UP * (rim.y - 0.45),
+			d1 * GALLERY_OUT + Vector3.UP * (rim.y - 0.45), d0 * GALLERY_OUT + Vector3.UP * (rim.y - 0.45), -Vector3.UP)
 		_add_quad(st_deck, d0 * GALLERY_OUT + Vector3.UP * (rim.y - 0.45), d1 * GALLERY_OUT + Vector3.UP * (rim.y - 0.45),
 			d1 * GALLERY_OUT + Vector3.UP * rim.y, d0 * GALLERY_OUT + Vector3.UP * rim.y, d0)
 		_add_quad(st_deck, d0 * (GALLERY_IN - 0.12) + Vector3.UP * (rim.y - 0.35), d0 * (GALLERY_IN - 0.12) + Vector3.UP * rim.y,
@@ -387,25 +415,29 @@ func _build_underside_ribs(radius: float, rim: Vector2) -> void:
 	_rib_base_xfs.clear()
 
 
-# Broken pale limestone rock collar wrapping the outside of the clock case below the gallery.
+# Watertight broken pale limestone rock collar wrapping the outside of the clock case below the gallery.
 func _build_rock_collar(rim: Vector2) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 301222
 	var segs := 36
+	var r_vals := PackedFloat32Array()
+	var y_vals := PackedFloat32Array()
 	for i in segs:
+		r_vals.append(48.5 + rng.randf_range(0.0, 5.5))
+		y_vals.append(rim.y - rng.randf_range(3.0, 5.8))
+	var y_bot := -16.0
+	for i in segs:
+		var j := (i + 1) % segs
 		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var r_out := 49.0 + rng.randf_range(0.0, 5.5)
-		var y_top := rim.y - rng.randf_range(3.2, 6.4)
-		var y_bot := -16.0
+		var a1 := TAU * float(j) / float(segs)
 		var d0 := Vector3(cos(a0), 0.0, sin(a0))
 		var d1 := Vector3(cos(a1), 0.0, sin(a1))
-		_add_quad(st, d0 * (rim.x + 0.4) + Vector3.UP * y_top, d1 * (rim.x + 0.4) + Vector3.UP * y_top,
-			d1 * r_out + Vector3.UP * (y_top - 1.4), d0 * r_out + Vector3.UP * (y_top - 1.4), Vector3.UP)
-		_add_quad(st, d0 * r_out + Vector3.UP * y_bot, d1 * r_out + Vector3.UP * y_bot,
-			d1 * r_out + Vector3.UP * (y_top - 1.4), d0 * r_out + Vector3.UP * (y_top - 1.4), d0)
+		_add_quad(st, d0 * r_vals[i] + Vector3.UP * (y_vals[i] - 1.2), d1 * r_vals[j] + Vector3.UP * (y_vals[j] - 1.2),
+			d1 * (rim.x + 0.12) + Vector3.UP * y_vals[j], d0 * (rim.x + 0.12) + Vector3.UP * y_vals[i], Vector3.UP)
+		_add_quad(st, d0 * r_vals[i] + Vector3.UP * y_bot, d1 * r_vals[j] + Vector3.UP * y_bot,
+			d1 * r_vals[j] + Vector3.UP * (y_vals[j] - 1.2), d0 * r_vals[i] + Vector3.UP * (y_vals[i] - 1.2), (d0 + d1).normalized())
 	var view := MeshInstance3D.new()
 	view.name = "RockCollar"
 	view.mesh = st.commit()
