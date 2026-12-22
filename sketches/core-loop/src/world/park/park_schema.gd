@@ -226,6 +226,11 @@ const DOMINO_FIELDS := {
 	"wedge": "v3", "wedge_reach_m": "v2", "stay_m": "n",
 }
 const RAMP_MAX_DEG := 22.0
+# A line of machines that throw the ball on (throw_line.gd).
+const THROW_FIELDS := {"id": "s", "machines": "a", "bin": "o", "deck": "o"}
+const THROW_MACHINE_FIELDS := {"id": "s", "kind": ["belt", "buffer", "stamp", "tipple"], "at": "v2", "face_deg": "n", "size": "v3", "arc": "n", "next": "a"}
+const THROW_BIN_FIELDS := {"by": "s", "needs": "n", "at": "v2", "yaw_deg": "n", "refill_s": "n", "scrap": "n", "cogs": "n", "pour": "o"}
+const THROW_DECK_FIELDS := {"at": "v2", "size": "v2", "yaw_deg": "n", "rise_deg": "n"}
 const FOG_FIELDS := {"density": "n", "color": "s"}
 const ACTIVITY_FIELDS := {"id": "s", "activity": ACTIVITY_KINDS, "site": "s", "at": "v2", "pack": "a", "pay": "o"}
 const ROUTE_FIELDS := {"id": "s", "from": "s", "to": "s", "via": "a"}
@@ -377,6 +382,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_domino_row(out, id, dominoes[id], homes)
 	if park.has("approach"):
 		_approach(out, park["approach"], park["play_rect"])
+	if park.has("throw_rows"):
+		var throws := _rows(out, park, "throw_rows", THROW_FIELDS)
+		for id in throws:
+			_throw_row(out, id, throws[id])
 	if park.has("cable_rows"):
 		_cable_rows(out, park, homes, ctx)
 	if park.has("district_rows"):
@@ -641,6 +650,21 @@ static func _domino_row(out: Array, id: String, row: Dictionary, homes: Dictiona
 		if not smash is Dictionary or int(smash.get("slab", 0)) < 1 or int(smash.get("slab", 0)) > slabs.size() \
 				or not homes.has(String(smash.get("piece", "")).trim_prefix("camp_")):
 			_add(out, id, "reference", "smash names a slab by number and a home's machine as camp_<home>")
+
+
+static func _throw_row(out: Array, id: String, row: Dictionary) -> void:
+	var machines := _rows(out, row, "machines", THROW_MACHINE_FIELDS)
+	for name in machines:
+		var next: Array = machines[name]["next"]
+		if next.is_empty() or not next.all(func(to): return _is_vec(to, 2) or (to is String and to != name and machines.has(to))):
+			_add(out, id, "reference", "%s throws to another machine of its line or to an [x, z] point" % name)
+	if _fields(out, id, row["bin"], THROW_BIN_FIELDS):
+		var pour: Dictionary = row["bin"]["pour"]
+		if not machines.has(row["bin"]["by"]) or not _is_vec(pour.get("from"), 2) or not _is_vec(pour.get("to"), 2):
+			_add(out, id, "reference", "the bin names the machine that opens it and pours from one point to another")
+	if _fields(out, id, row["deck"], THROW_DECK_FIELDS) \
+			and (float(row["deck"]["rise_deg"]) <= 0.0 or float(row["deck"]["rise_deg"]) > RAMP_MAX_DEG):
+		_add(out, id, "range", "the deck is a ramp a ball can climb: over 0 and at most %d degrees" % RAMP_MAX_DEG)
 
 
 static func _approach(out: Array, approach, play_rect: Array) -> void:
