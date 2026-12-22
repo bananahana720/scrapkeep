@@ -208,13 +208,13 @@ func build(parent: Node3D, threaded_first := false, staged := false) -> void:
 	_build_sky(parent)
 	_pad_rows()
 	if _is_park.has(true) and parent.is_inside_tree():
+		var next_park := _is_park.find(true, stage)
 		for n in mini(2, _is_park.count(true)):
 			if staged:
 				await parent.get_tree().process_frame
-			# The first floor is already known. Avoid replacing a default
-			# material after the renderer has submitted its pipelines.
 			var floor_id := String(maps[0].title) if n == 0 and _is_park[0] else ""
-			_render.append(ParkTerrain.make_render(parent, "ParkRender%d" % (n + 1), floor_id))
+			var ahead := String(maps[next_park].title) if n == 1 and next_park >= 0 else ""
+			_render.append(ParkTerrain.make_render(parent, "ParkRender%d" % (n + 1), floor_id, ahead))
 			_render_owner.append(-1)
 	if staged:
 		await parent.get_tree().process_frame

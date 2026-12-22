@@ -320,16 +320,18 @@ func is_ready() -> bool:
 	return phase == Phase.READY
 
 
-static func make_render(parent: Node, label: String, id := "") -> Node3D:
+static func make_render(parent: Node, label: String, id := "", ahead := "") -> Node3D:
 	var node: Node3D = ClassDB.instantiate("Terrain3D")
 	node.name = label
 	node.mesh_lods = MESH_LODS
 	node.mesh_size = MESH_SIZE
 	node.visible = false
-	# Configure the shader before the first mesh. Replacing the default
-	# shader on tree entry waits for all its outstanding surface builds.
 	var material: Object = ClassDB.instantiate("Terrain3DMaterial")
 	material.auto_shader = true
+	# Terrain3D rewrites its live shader even for a disabled override.
+	# Attach the next floor's shader before the slot has any pipelines.
+	if not ahead.is_empty() and not _generated_shader_code.is_empty():
+		_prime_override(material, FLOOR_PATCHES.get(ahead, {}))
 	# Setting a material also creates an empty in-memory asset list.
 	# Terrain3D otherwise tries to reload that list from an empty path.
 	node.free_editor_textures = false
@@ -465,7 +467,10 @@ static func prewarm_render(render: Node3D, id: String) -> void:
 		var albedo: Texture2D = Palette.look_texture(key) if ground.is_empty() else load("res://assets/textures/pbr/nb3_%s_albedo.png" % key)
 		var normal: Texture2D = Palette.look_normal(key)
 		_warm_textures[key] = [albedo, normal]
-	var material: Object = render.material
+	_prime_override(render.material, row)
+
+
+static func _prime_override(material: Object, row: Dictionary) -> void:
 	if material == null or material.shader_override_enabled:
 		return
 	var slickrock := bool(row.get("slickrock", false))
