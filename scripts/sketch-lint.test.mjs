@@ -55,6 +55,7 @@ import {
   lintL38,
   lintL39,
   lintL50,
+  lintL52,
   lintSketch,
   loadCanonicalIds,
   parseBatchDriverRefs,
@@ -2394,4 +2395,17 @@ test("L50 rejects taking a background load the file never asked for", () => {
   const found = (body) => lintL50("a.gd", "src/a.gd", head + body);
   assert.equal(found("func f():\n\tLoads.take(PATH)\n\tLoads.drop(PATH)\n").length, 2);
   assert.deepEqual(found("func f():\n\tLoads.request(PATH)\n\tLoads.take(PATH)\n"), []);
+});
+
+test("L52: a fixed-frame test says so itself when the flag is missing", () => {
+  const head = "# smoke: fixed-fps=90\nextends SceneTree\n";
+  const found = (body, rel = "tests/a_test.gd") => lintL52(rel, rel, body).length;
+  const helper = 'const T := preload("res://tests/support/t.gd")\n';
+  assert.equal(found(head), 1);
+  assert.equal(found(head + helper + '# T.new("a")\n'), 1);
+  assert.equal(found(head + helper + 'var t := T.new("a")\n'), 0);
+  assert.equal(found(head + 'var t := preload("res://tests/support/t.gd").new("a")\n'), 0);
+  assert.equal(found('# smoke: fixed-fps=90\nextends "res://tests/b_test.gd"\n'), 0);
+  assert.equal(found("extends SceneTree\n\n\n\n\n# smoke: fixed-fps=90\n"), 0);
+  assert.equal(found(head, "tests/support/a.gd"), 0);
 });

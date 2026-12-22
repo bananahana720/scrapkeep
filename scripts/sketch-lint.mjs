@@ -2474,6 +2474,24 @@ export function lintL50(file, rel, text) {
     );
 }
 
+export function lintL52(file, rel, text) {
+  if (!/^tests\/[^/]+\.gd$/.test(rel)) return [];
+  const header = text.split("\n", 5).some((line) => /^#\s*smoke:.*\bfixed-fps=\d+\b/.test(line));
+  if (!header || /^extends\s+"res:\/\/tests\//m.test(text)) return [];
+  if (/preload\("res:\/\/tests\/support\/t\.gd"\)\.new\(/.test(text)) return [];
+  const helper = /\b(\w+)\s*:?=\s*preload\("res:\/\/tests\/support\/t\.gd"\)/.exec(text)?.[1];
+  if (helper && new RegExp(`\\b${helper}\\.new\\(`).test(maskGdStringsAndComments(text))) return [];
+  return [
+    finding(
+      "L52",
+      file,
+      1,
+      'its header asks for fixed frames and nothing in it says so when they are missing, so started without --fixed-fps it goes red for no fault. Start _initialize() with: if T.new("name").refused: return (T is res://tests/support/t.gd)',
+      { unconditional: true },
+    ),
+  ];
+}
+
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
 
@@ -2555,6 +2573,7 @@ export function lintSketch(sketch) {
       findings.push(...lintL25File(file.path, file.text));
       findings.push(...lintL26(file.path, file.text));
       findings.push(...lintL28(file.path, rel, file.text));
+      findings.push(...lintL52(file.path, rel, file.text));
       for (const item of namedParkBranches(rel, file.text, parks))
         findings.push(finding(item.rule, file.path, item.line, item.message));
     }
