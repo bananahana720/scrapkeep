@@ -206,7 +206,7 @@ func _fill() -> void:
 
 	rescue_sites = []
 	for row in park.get("rescue_rows", []):
-		var site := {"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"],
+		var site := {"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"], "quiet_until": String(row.get("quiet_until", "")),
 			"at": _v2(row["at"]), "face": _v2(row["face"]).normalized()}
 		if row.has("hang"):
 			site.merge({"hang": row["hang"], "net_y": float(park.get("air", {}).get("net_y", -INF))})

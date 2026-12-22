@@ -44862,6 +44862,162 @@
    }
   },
   {
+   "id": "scene_dam_gate_crew_break",
+   "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gate_crew_break_lod1",
+   "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gate_crew_break_lod2",
+   "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gauge_board",
+   "path": "res://assets/models/park/scenes/dam/dam_gauge_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gauge_board_lod1",
+   "path": "res://assets/models/park/scenes/dam/dam_gauge_board_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gauge_board_lod2",
+   "path": "res://assets/models/park/scenes/dam/dam_gauge_board_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_stoplog_rack",
+   "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_stoplog_rack_lod1",
+   "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_stoplog_rack_lod2",
+   "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_wash_line",
+   "path": "res://assets/models/park/scenes/dam/dam_wash_line.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_wash_line_lod1",
+   "path": "res://assets/models/park/scenes/dam/dam_wash_line_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_wash_line_lod2",
+   "path": "res://assets/models/park/scenes/dam/dam_wash_line_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
    "id": "shaft_drop",
    "path": "res://assets/models/park/shaft_drop.glb",
    "class": "park_large",
@@ -64107,6 +64263,18 @@
   "sand_ground_height",
   "sand_ground_normal",
   "sand_ground_roughness",
+  "scene_dam_gate_crew_break",
+  "scene_dam_gate_crew_break_lod1",
+  "scene_dam_gate_crew_break_lod2",
+  "scene_dam_gauge_board",
+  "scene_dam_gauge_board_lod1",
+  "scene_dam_gauge_board_lod2",
+  "scene_dam_stoplog_rack",
+  "scene_dam_stoplog_rack_lod1",
+  "scene_dam_stoplog_rack_lod2",
+  "scene_dam_wash_line",
+  "scene_dam_wash_line_lod1",
+  "scene_dam_wash_line_lod2",
   "scorched_concrete_detail.png",
   "scrap_coin",
   "scrap_crate",

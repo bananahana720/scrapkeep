@@ -20,6 +20,8 @@ const DEPTH := 0.2
 const BIG_DEPTH := 0.3
 const MIN_PX := 9.0
 const STEPS := 14
+# The dark edge round it. On a ball so small that this eats its inner rim, nothing is drawn.
+const EDGE := 4.0
 # Torn outer edge, one bite for each step.
 const TEETH: Array[float] = [0.0, 0.5, 0.34, 0.86, 0.6, 1.0, 0.72, 0.96, 0.66, 1.0, 0.58, 0.8, 0.3, 0.46, 0.0]
 const HOT_S := 0.16
@@ -51,12 +53,12 @@ func setup(camera_rig, player) -> void:
 
 
 func _process(delta: float) -> void:
-	if visible and _player != null:
+	if shown() and _player != null:
 		step(delta, _rig.cam if _rig != null else null, _player.shown_position())
 
 
 # `way` points from the ball to where the blow came from. While one shows, only a heavier one takes
-# its place. True when this one shows.
+# its place. True when this one shows: from the next step on, which knows where the ball is.
 func strike(way: Vector3, weight: float, big := false) -> bool:
 	if way.length_squared() < 0.0001 or (shown() and weight <= _weight):
 		return false
@@ -66,7 +68,6 @@ func strike(way: Vector3, weight: float, big := false) -> bool:
 	if _lit >= FlashGuard.MIN_PERIOD:
 		_lit = 0.0
 	_age = 0.0
-	visible = true
 	return true
 
 
@@ -92,7 +93,7 @@ static func screen_way(cam: Basis, way: Vector3) -> Vector2:
 
 
 func step(delta: float, cam: Camera3D, ball: Vector3) -> void:
-	if not visible:
+	if not shown():
 		return
 	_age += delta
 	_lit += delta
@@ -103,14 +104,19 @@ func step(delta: float, cam: Camera3D, ball: Vector3) -> void:
 	_at = cam.unproject_position(ball)
 	_px = _at.distance_to(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS))
 	_dir = screen_way(cam.global_basis, _way)
+	visible = _inner(EDGE) > 0.0
 	queue_redraw()
+
+
+func _inner(grow: float) -> float:
+	return _px * 0.95 - grow
 
 
 # The torn crescent. `grow` widens it by pixels for the dark edge under it.
 func shape(depth: float, half: float, grow := 0.0) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var mid := _dir.angle()
-	var inner := _px * 0.95 - grow
+	var inner := _inner(grow)
 	var spread := half + grow / maxf(_px, 1.0)
 	for i in STEPS + 1:
 		out.append(_at + Vector2.from_angle(mid + lerpf(-spread, spread, float(i) / STEPS)) * (inner + 2.0 * grow + 2.0 + depth * TEETH[i]))
@@ -125,7 +131,7 @@ func _draw() -> void:
 	var strength := FlashGuard.info(1.0) * clampf((SECONDS - _age) / FADE_S, 0.0, 1.0)
 	var depth := maxf(_px * (BIG_DEPTH if _big else DEPTH), MIN_PX) * lerpf(1.0, 0.6, _age / SECONDS)
 	var half := span() * 0.5
-	draw_colored_polygon(shape(depth, half, 4.0), Color(Palette.CHARCOAL, 0.9 * strength))
+	draw_colored_polygon(shape(depth, half, EDGE), Color(Palette.CHARCOAL, 0.9 * strength))
 	draw_colored_polygon(shape(depth, half), Color(Palette.HAZARD, strength))
 	if _lit < HOT_S and not FlashGuard.on:
 		draw_colored_polygon(shape(depth * 0.45, half * 0.6), Color(Palette.LEDGER_CREAM, strength * (1.0 - _lit / HOT_S)))
