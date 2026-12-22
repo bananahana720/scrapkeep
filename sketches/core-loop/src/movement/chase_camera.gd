@@ -369,10 +369,9 @@ func _subject_offset(ball: Vector3, right: Vector3) -> Vector3:
 	var offset := _framing_subject.global_position - ball
 	var flat := Vector2(offset.x, offset.z).length()
 	var share := (1.0 - smoothstep(44.0, 65.0, flat)) * (1.0 - shoulder_blend)
-	# Clear the near side of a drop before the rider lands in the bowl.
-	var side := clampf(offset.dot(right) / 8.0, -1.0, 1.0)
-	var high := smoothstep(3.0, 12.0, -offset.y)
-	return (Vector3.UP * 2.2 + right * (side * high * 2.6)) * share
+	# Looking up at the hook can put the lens below the shell. Keep
+	# the same shoulder all the way around so the eye stays beside it.
+	return (Vector3.UP * 2.2 + right * 3.25) * share
 
 
 func set_contact_subject(subject: Node3D) -> void:
