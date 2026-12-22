@@ -288,8 +288,6 @@ func exit_arena() -> void:
 
 
 func _on_flow_changed(flow_state: String) -> void:
-	if flow_state == "launch" and not ctx.stages.is_world_last(ctx.run.stage):
-		_schedule_arena(ctx.run.stage + 1)
 	if flow_state in ["title", "class_select", "summary"]:
 		_drop_preparation()
 		exit_arena()
