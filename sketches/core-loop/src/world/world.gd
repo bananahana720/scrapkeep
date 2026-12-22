@@ -398,8 +398,8 @@ func _watch_traces(delta: float, player) -> void:
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
 	_loose_chunk = false
-	var map = ctx.terrain.map()
-	trace_watch.enter(map.park if map != null and "park" in map else {})
+	var entered = ctx.terrain.map()
+	trace_watch.enter(entered.park if entered != null and "park" in entered else {})
 	cinder_heat.reset()
 	cinder_heat.bind_field(_element_field())
 	if retry:
