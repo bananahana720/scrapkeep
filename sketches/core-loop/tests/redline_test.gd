@@ -71,6 +71,11 @@ func _rules() -> void:
 	var blast := r.spend("ram", Vector3.ZERO, 40.0)
 	_check("ram detonates", is_equal_approx(blast, 40.0 * Redline.BLAST_FORCE) and r.value == 0.0 and r.detonations == 1,
 		"blast %.1f, value after %.1f" % [blast, r.value])
+	r.value = Redline.MAX
+	r.tick(1.0, SpeedTier.BLAZING)
+	r.quench(1.0)
+	_check("water cools at any speed", r.value < Redline.MAX and r.waited == 0.0, "1 s of water at redline left %.1f" % r.value)
+	r.clear()
 	var cooked := []
 	r.cooked_off.connect(func(_at: Vector3, force: float): cooked.append(force))
 	r.value = Redline.MAX

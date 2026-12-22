@@ -429,7 +429,7 @@ func select_run_tier(value: int, profile, check_unlock := true) -> bool:
 
 
 func run_tier_open() -> bool:
-	return _start_pick_open() and _stage_entered and not _tier_closed
+	return stage == 1 and start_pick_pending() and _stage_entered and not _tier_closed
 
 
 func close_run_tier() -> void:
@@ -657,12 +657,18 @@ func start_pick_options() -> Array:
 	return (start_pick.get("options", []) as Array).duplicate()
 
 
-func _start_pick_open() -> bool:
-	return alive() and stage == 1 and not start_pick.is_empty() and String(start_pick.get("taken", "")) == ""
+func defer_start_pick() -> void:
+	if start_pick_pending():
+		start_pick["deferred"] = true
+
+
+func start_pick_pending() -> bool:
+	return alive() and not start_pick.is_empty() and String(start_pick.get("taken", "")) == "" \
+			and (stage == 1 or start_pick.get("deferred", false))
 
 
 func reroll_start_pick() -> bool:
-	if not _start_pick_open():
+	if not start_pick_pending():
 		return false
 	var left := int(start_pick.get("rerolls_left", 0))
 	if left <= 0:
@@ -676,7 +682,7 @@ func reroll_start_pick() -> bool:
 
 
 func take_start_pick(index: int) -> bool:
-	if not _start_pick_open() or not _stage_entered:
+	if not start_pick_pending() or not _stage_entered:
 		return false
 	var options := start_pick_options()
 	if index < 0 or index >= options.size():
@@ -694,7 +700,10 @@ static func _start_pick_from(value) -> Dictionary:
 	var options := []
 	for id in value.get("options", []):
 		options.append(String(id))
-	return {"options": options, "rerolls_left": int(value.get("rerolls_left", 0)), "taken": String(value.get("taken", ""))}
+	var pick := {"options": options, "rerolls_left": int(value.get("rerolls_left", 0)), "taken": String(value.get("taken", ""))}
+	if value.get("deferred", false) == true:
+		pick["deferred"] = true
+	return pick
 
 
 func set_max_hp(value: float) -> void:

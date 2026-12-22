@@ -1,12 +1,9 @@
 extends Node3D
 
-const Contact := preload("res://src/movement/contact.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
-const Palette := preload("res://src/core/palette.gd")
 const Overtime := preload("res://src/world/overtime.gd")
 const WaveCross := preload("res://src/world/wave_cross.gd")
 
@@ -14,49 +11,39 @@ const WaveCross := preload("res://src/world/wave_cross.gd")
 static var active := true
 
 const LOCK_SEQ := 900000
-const LOCK_LEVEL_DOT := 0.978
-const LOCK_ANY_SLOPE_SHARE := 0.75
-const MIN_PACK := 2
-const WALL_HEIGHT := 9.0
-const WALL_RISE := 0.35
-const WALL_BASE := 2.0
+const STOP_S := 1.5
+const LEAVE_M := 40.0
+const LEAVE_S := 3.0
+const CLOCK_EPS := 0.00000001
 const CREW_RING := 0.6
 const CREW_SPREAD := 0.45 * PI
 const WAVE_TURN := 0.6 * PI
-const REFUSE_GAP := 0.6
-const COLLAR_RADIUS := 5.0
-const PIP_HEIGHT := 9.0
-const PIP_GAP := 2.0
-const CREW_MEMBER_M := 30.0
+
+
+class CrewClock:
+	var elapsed := 0.0
+
+	func advance(delta: float, qualifies: bool, seconds: float) -> bool:
+		elapsed = elapsed + delta if qualifies else 0.0
+		return elapsed + CLOCK_EPS >= seconds
+
 
 var ctx
 var row := {}
-var cleared := 0
-var gate_open := true
 var lock_state := ""
 var lock_centre := Vector3.ZERO
-var lock_left := 0.0
 var lock_won := false
-var _packs := {}
 var _crew: Array = []
 var _wave := 0
+var _wave_marks: Node3D
 var _wave_wait := -1.0
 var _facing := 0.0
 var _sentry_landed := false
 var _sentry: WeakRef = null
-var _also_done := false
 var _job_left: Array = []
 var _first_stop := ""
-var _engaged_s := -1.0
-var _clock := 0.0
-var _refused_at := -INF
-var _wall: Node3D
-var _fence_strength := 1.0
-var _wave_marks: Node3D
-var _collar: Node3D
-var _pips: Array[MeshInstance3D] = []
-var _pip_lit: StandardMaterial3D
-var _pip_dark: StandardMaterial3D
+var _clock := CrewClock.new()
+var _tunnels: Array = []
 var overtime: Node3D
 
 
@@ -66,49 +53,23 @@ func setup(ctx_ref) -> void:
 	ctx.flow.gate = self
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	ctx.events.warden_engaged.connect(_on_warden_engaged)
-	ctx.events.enemy_struck.connect(_on_enemy_struck)
 	ctx.events.activity_done.connect(_on_activity_done)
 	ctx.events.flow_changed.connect(_on_flow_changed)
-	_pip_lit = Palette.unshaded(Palette.BRASS)
-	_pip_dark = Palette.unshaded(Palette.CHARCOAL)
 	overtime = Overtime.new()
 	add_child(overtime)
 	overtime.setup(ctx)
-
-
-func locked() -> bool:
-	return not gate_open
-
-
-func has_gate() -> bool:
-	return not gate_row().is_empty()
-
-
-func gate_row() -> Dictionary:
-	return row.get("gate", {})
 
 
 func lock_row() -> Dictionary:
 	return row.get("lock", {})
 
 
-func packs_wanted() -> int:
-	return int(gate_row().get("packs", 0))
-
-
-func pips_lit() -> int:
-	var total := packs_wanted()
-	if total <= 0:
-		return 0
-	return total if gate_open else mini(cleared, total)
-
-
 func lock_active() -> bool:
-	return lock_state == "locked"
+	return lock_state == "fighting"
 
 
 func yard_ahead() -> bool:
-	return lock_state in ["armed", "locked"]
+	return lock_state in ["armed", "fighting"]
 
 
 func crew_alive() -> Array:
@@ -132,59 +93,9 @@ func yard_fraction() -> float:
 
 
 func yard_crew(ball: Vector3) -> Node3D:
-	return _nearest(crew_alive(), ball, INF) if lock_active() else null
-
-
-func foe_for(ball: Vector3, reach := INF) -> Node3D:
-	if lock_active():
-		return _nearest(crew_alive(), ball, reach)
-	if not locked():
-		return null
-	var best := clamp_crew(ball, reach)
-	if best != null:
-		return best
-	return _nearest(get_tree().get_nodes_in_group("enemy").filter(func(enemy): return enemy != ctx.flow.warden and _alive(enemy) \
-			and String(enemy.get("kind")) not in ["warden", "vault", ""]), ball, reach)
-
-
-func clamp_crew(ball: Vector3, reach := INF) -> Node3D:
-	if not locked():
-		return null
 	var best: Node3D = null
-	var cost := INF
-	for living: Array in _open_crews():
-		var foe := _nearest(living, ball, reach)
-		if foe != null and _flat(foe.global_position, ball) + CREW_MEMBER_M * (living.size() - 1) < cost:
-			cost = _flat(foe.global_position, ball) + CREW_MEMBER_M * (living.size() - 1)
-			best = foe
-	return best
-
-
-func _open_crews() -> Array:
-	var out := []
-	for seq in _packs:
-		var pack: Dictionary = _packs[seq]
-		if pack["counted"] or pack["spoiled"] or pack["members"].size() < MIN_PACK:
-			continue
-		var living := []
-		var housed := _housed(pack)
-		for member: Dictionary in pack["members"]:
-			var enemy = member["ref"].get_ref()
-			if not (member["rider"] and housed) and not member["dead"] and _alive(enemy):
-				living.append(enemy)
-		if not living.is_empty():
-			out.append(living)
-	return out
-
-
-static func _housed(pack: Dictionary) -> bool:
-	return pack["members"].any(func(member: Dictionary) -> bool: return not member["rider"])
-
-
-static func _nearest(pool: Array, ball: Vector3, reach: float) -> Node3D:
-	var best: Node3D = null
-	var near := reach
-	for enemy: Node3D in pool:
+	var near := INF
+	for enemy: Node3D in crew_alive():
 		var d := _flat(enemy.global_position, ball)
 		if d < near:
 			near = d
@@ -192,9 +103,8 @@ static func _nearest(pool: Array, ball: Vector3, reach: float) -> Node3D:
 	return best
 
 
+# The park's card promised this pay, so a crew that came and went does not end it. Only the Warden waking does.
 func job_remaining() -> Array:
-	if lock_state != "armed" or _engaged_s >= 0.0:
-		return []
 	return _job_left.duplicate()
 
 
@@ -209,7 +119,7 @@ func job_words() -> String:
 func job_target() -> Dictionary:
 	if _job_left.size() != 2 and _first_stop.is_empty():
 		return {}
-	if lock_state != "armed" or _engaged_s >= 0.0 or not ctx.flow.sealed or not ctx.flow.in_stage():
+	if lock_active() or not ctx.flow.sealed or not ctx.flow.in_stage():
 		return {}
 	var root = ctx.get("root")
 	var world = root.get("world") if root != null else null
@@ -230,22 +140,7 @@ func job_target() -> Dictionary:
 
 
 func objective() -> String:
-	if lock_active():
-		return "Yard locked. Break the crew or ram through at top speed."
-	if locked() and _engaged_s >= 0.0:
-		return "The Warden's clamp is shut: break %d crews (%d of %d)." % [packs_wanted(), cleared, packs_wanted()]
-	return ""
-
-
-func note_member(enemy: Node3D, seq: int, rider := false) -> void:
-	if seq < 0 or enemy == null or row.is_empty():
-		return
-	if not _packs.has(seq):
-		_packs[seq] = {"members": [], "counted": false, "spoiled": false}
-	var member := {"ref": weakref(enemy), "dead": false, "rider": rider}
-	_packs[seq]["members"].append(member)
-	if enemy.has_signal("died"):
-		enemy.died.connect(func(_at: Vector3, _scrap: int): member["dead"] = true, CONNECT_ONE_SHOT)
+	return Objectives.words("break_yard_crew") if lock_active() else ""
 
 
 func _on_stage_entered(_stage: int, _retry: bool) -> void:
@@ -263,191 +158,132 @@ func _on_stage_entered(_stage: int, _retry: bool) -> void:
 	row = LockRows.row(String(map.title))
 	if run != null:
 		_job_left = LockRows.job(String(map.title), ParkDefs.rotation_seed(run)).get("needs", []).duplicate()
-	gate_open = gate_row().is_empty() or gate_row().get("open", false)
+	if "park" in map:
+		for site in map.park.get("park_rows", []):
+			if site.element == "tunnel":
+				_tunnels.append(site)
 	lock_state = "armed" if not lock_row().is_empty() else ""
 
 
 func _clear() -> void:
-	cleared = 0
-	gate_open = true
+	_retire_crew()
 	lock_state = ""
 	lock_won = false
-	lock_left = 0.0
-	_packs.clear()
-	_crew.clear()
 	_sentry_landed = false
 	_sentry = null
-	_also_done = false
 	_job_left.clear()
 	_first_stop = ""
-	_engaged_s = -1.0
-	_refused_at = -INF
-	_drop_wall()
-	_drop_collar()
+	_tunnels.clear()
+	_clock.elapsed = 0.0
 	overtime.clear()
 
 
 func _on_warden_engaged(_stage: int) -> void:
-	_engaged_s = maxf(_engaged_s, 0.0)
-	if lock_active():
-		_unlock(false)
+	_job_left.clear()
+	_first_stop = ""
+	if yard_ahead():
+		_retire_crew()
 
 
 func _on_flow_changed(state: String) -> void:
 	if state in ["dead", "gates", "launch", "summary", "title", "victory"]:
-		if lock_active():
-			lock_state = "spent"
-			for enemy in crew_alive():
-				enemy.remove_meta("yard_crew")
-			_drop_wall()
-		_drop_collar()
+		if yard_ahead():
+			_retire_crew()
 		overtime.clear()
 
 
-func _on_activity_done(id: String, at: Vector3) -> void:
-	if id in gate_row().get("also", []):
-		_also_done = true
-	if id not in _job_left or lock_state != "armed" or _engaged_s >= 0.0:
-		return
-	if not ctx.flow.sealed or not ctx.flow.in_stage():
+func job_pays(id: String) -> bool:
+	return id in _job_left and ctx.flow.sealed and ctx.flow.in_stage()
+
+
+func _on_activity_done(id: String, _at: Vector3) -> void:
+	if not job_pays(id):
 		return
 	_job_left.erase(id)
 	if not _job_left.is_empty():
 		_first_stop = id
 		return
-	# A crew can stand down before the fight. Only beating the waves pays a yard win.
-	_also_done = true
-	_step_gate()
-	lock_centre = at
-	_unlock(false)
-
-
-func _on_enemy_struck(enemy: Node3D, _kind: String, _force: float) -> void:
-	if not locked() or enemy != ctx.flow.warden or _clock - _refused_at < REFUSE_GAP:
-		return
-	_refused_at = _clock
-	ctx.events.world_fact.emit("warden_gate_refused", enemy.global_position)
+	if lock_state == "armed":
+		_retire_crew()
+		ctx.flow.show_start_card()
 
 
 func _physics_process(delta: float) -> void:
-	if ctx == null or row.is_empty() or not ctx.flow.in_stage():
+	if not yard_ahead() or not ctx.flow.in_stage():
 		return
-	_clock += delta
-	if _engaged_s >= 0.0:
-		_engaged_s += delta
-	_count_packs()
-	_step_gate()
-	_step_lock(delta)
-	_dress_collar()
-
-
-func _count_packs() -> void:
-	for seq in _packs:
-		var pack: Dictionary = _packs[seq]
-		if pack["counted"] or pack["spoiled"]:
-			continue
-		var all_down := true
-		var housed := _housed(pack)
-		for member: Dictionary in pack["members"]:
-			if member["rider"] and housed:
-				continue
-			var enemy = member["ref"].get_ref()
-			if enemy != null and enemy.is_dead():
-				member["dead"] = true
-			if member["dead"]:
-				continue
-			all_down = false
-			if enemy == null or not enemy.is_inside_tree():
-				pack["spoiled"] = true
-		if pack["spoiled"] or not all_down or pack["members"].size() < MIN_PACK:
-			continue
-		pack["counted"] = true
-		if not gate_open:
-			cleared += 1
-			ctx.events.world_fact.emit("warden_gate_pip", ctx.player.ball_position())
-
-
-func _step_gate() -> void:
-	if gate_open:
+	if not ctx.flow.sealed or not is_instance_valid(ctx.flow.warden):
+		_retire_crew()
 		return
-	var gate := gate_row()
-	if not ctx.flow.sealed or cleared >= packs_wanted() or _also_done \
-			or (_engaged_s >= 0.0 and _engaged_s >= float(gate.get("max_s", INF))):
-		gate_open = true
-		var at: Vector3 = ctx.flow.warden.global_position if is_instance_valid(ctx.flow.warden) else ctx.player.ball_position()
-		if ctx.flow.sealed:
-			ctx.events.world_fact.emit("warden_gate_opened", at)
-		_drop_collar()
+	var ball: Vector3 = ctx.player.shown_position()
+	if lock_active():
+		_step_crew(delta, ball)
+		return
+	if ctx.player.state.grounded:
+		_land_sentry(ball, ctx.flow.warden.global_position)
+	if _clock.advance(delta, crew_stop(ball), STOP_S):
+		_start_crew(ball, ctx.flow.warden.global_position)
 
 
-func _step_lock(delta: float) -> void:
-	match lock_state:
-		"armed":
-			if _engaged_s >= 0.0 or not ctx.flow.sealed:
-				lock_state = "spent"
-				ctx.flow.show_start_card()
-				return
-			var ball: Vector3 = ctx.player.ball_position()
-			var beacon: Vector3 = ctx.flow.beacon.global_position
-			if not ctx.player.state.grounded:
-				return
-			_land_sentry(ball, beacon)
-			if lock_arms(true, ctx.player.state.contact_normal.y, _flat(ball, beacon), float(lock_row().get("within_m", 0.0))):
-				_lock(ball, beacon)
-		"locked":
-			if _engaged_s >= 0.0 or not ctx.flow.sealed:
-				_unlock(false)
-				return
-			lock_left -= delta
-			_ride_fence()
-			if not lock_active():
-				return
-			if lock_left <= 0.0:
-				_unlock(false)
-			elif crew_alive().is_empty() and _wave_wait < 0.0:
-				if _wave + 1 >= _waves().size():
-					_unlock(true)
-				else:
-					_wave_wait = float(lock_row().get("wave_gap_s", 1.5))
-					_mark_wave()
-					ctx.events.world_fact.emit("arena_wave", lock_centre)
-			elif _wave_wait >= 0.0:
-				_wave_wait -= delta
-				if _wave_wait < 0.0:
-					_wave += 1
-					_land_wave()
-
-
-static func lock_arms(grounded: bool, normal_y: float, dist: float, within_m: float) -> bool:
-	if not grounded or dist > within_m:
+func crew_stop(ball: Vector3) -> bool:
+	if lock_state != "armed" or not ctx.flow.sealed or not is_instance_valid(ctx.flow.warden):
 		return false
-	return normal_y >= LOCK_LEVEL_DOT or dist <= within_m * LOCK_ANY_SLOPE_SHARE
+	if not ctx.player.state.grounded or ctx.player.state.velocity.length() >= ctx.player.tuning.tier_cruise() / 3.0:
+		return false
+	if _flat(ball, ctx.flow.warden.global_position) > float(lock_row().within_m):
+		return false
+	var world = ctx.root.world
+	if not ctx.can_spawn() or ctx.player.kit.mounted or world.ride != null or world.launch.flying():
+		return false
+	if world.activities.event_in_progress():
+		return false
+	for site in _tunnels:
+		if ParkMap.footprint_contains(site, Vector2(ball.x, ball.z)):
+			if site.y == null or absf(ball.y - float(site.y)) <= absf(float(site.size[1])) + ctx.player.Tuning.RADIUS:
+				return false
+	return true
 
 
-func _lock(ball: Vector3, beacon: Vector3) -> void:
-	var lock := lock_row()
-	var radius := float(lock.get("radius_m", 26.0))
-	var toward := Vector3(beacon.x - ball.x, 0.0, beacon.z - ball.z).normalized()
-	lock_centre = ball + toward * minf(float(lock.get("ahead_m", 0.0)), radius * 0.5)
-	lock_centre.y = ball.y
-	lock_left = float(lock.get("max_s", 60.0))
-	lock_state = "locked"
-	_fence_strength = 1.0
-	_build_wall(radius)
-	_retire_sentry(radius)
-	ctx.events.world_fact.emit("arena_locked", lock_centre)
-	_facing = atan2(toward.z, toward.x)
+func _start_crew(ball: Vector3, target: Vector3) -> void:
+	_clock.elapsed = 0.0
+	lock_centre = ball
+	lock_state = "fighting"
+	_retire_sentry(float(lock_row().radius_m))
+	_facing = atan2(target.z - ball.z, target.x - ball.x)
 	_wave = 0
 	_wave_wait = -1.0
 	_land_wave()
+	if lock_active():
+		ctx.events.world_fact.emit("yard_started", lock_centre)
 
 
-func _land_sentry(ball: Vector3, beacon: Vector3) -> void:
+func _step_crew(delta: float, ball: Vector3) -> void:
+	if _clock.advance(delta, ball.distance_to(lock_centre) > LEAVE_M, LEAVE_S):
+		_retire_crew()
+		ctx.flow.wait_for_start_pick()
+	elif _wave_wait >= 0.0:
+		_wave_wait -= delta
+		if _wave_wait <= CLOCK_EPS:
+			_wave += 1
+			_wave_wait = -1.0
+			_land_wave()
+	elif _crew.is_empty():
+		if _wave + 1 >= _waves().size():
+			_pay_crew()
+		else:
+			_wave_wait = float(lock_row().wave_gap_s)
+			_mark_wave()
+			ctx.events.world_fact.emit("arena_wave", lock_centre)
+	elif crew_alive().is_empty():
+		# A despawn is not a kill.
+		_retire_crew()
+
+
+func _land_sentry(ball: Vector3, warden: Vector3) -> void:
 	var sentry: Dictionary = lock_row().get("sentry", {})
-	if _sentry_landed or sentry.is_empty() or _flat(ball, beacon) > float(sentry.get("within_m", 0.0)) or not ctx.can_spawn():
+	if _sentry_landed or sentry.is_empty() or _flat(ball, warden) > float(sentry.get("within_m", 0.0)) or not ctx.can_spawn():
 		return
 	_sentry_landed = true
-	var toward := Vector3(beacon.x - ball.x, 0.0, beacon.z - ball.z).normalized()
+	var toward := Vector3(warden.x - ball.x, 0.0, warden.z - ball.z).normalized()
 	var spot := ball + toward * float(sentry.get("ahead_m", 0.0)) + toward.cross(Vector3.UP) * float(sentry.get("side_m", 0.0))
 	var enemy = ctx.spawner.spawn_enemy(String(sentry["kind"]), ctx.terrain.drop_point(spot.x, spot.z, 2.4))
 	if enemy is Node3D:
@@ -472,7 +308,8 @@ func _land_wave() -> void:
 	var kinds: Array = _waves()[_wave] if _wave < _waves().size() else []
 	var seq := LOCK_SEQ + int(ctx.run.stage)
 	_drop_wave_marks()
-	if not ctx.can_spawn():
+	if not ctx.can_spawn() or kinds.is_empty():
+		_retire_crew()
 		return
 	var spots := _wave_spots(_wave)
 	for i in kinds.size():
@@ -482,6 +319,8 @@ func _land_wave() -> void:
 			enemy.set_meta("yard_crew", true)
 			_crew.append(enemy)
 			enemy.died.connect(func(_at, _scrap): _crew.erase(enemy), CONNECT_ONE_SHOT)
+	if _crew.size() != kinds.size():
+		_retire_crew()
 
 
 func _wave_spots(wave: int) -> Array[Vector3]:
@@ -511,153 +350,21 @@ func _drop_wave_marks() -> void:
 	_wave_marks = null
 
 
-func _unlock(won: bool) -> void:
+func _retire_crew() -> void:
 	lock_state = "spent"
-	lock_won = won
+	_drop_wave_marks()
 	for enemy in crew_alive():
 		enemy.remove_meta("yard_crew")
-	ctx.events.world_fact.emit("arena_unlocked", lock_centre)
-	_drop_wall()
-	if won and ctx.get("build") != null and ctx.build.has_method("yard_cleared"):
-		ctx.build.yard_cleared(lock_centre)
-	if won:
-		overtime.offer(lock_centre, _facing, lock_row())
-	if won and not gate_open:
-		cleared += 1
-		ctx.events.world_fact.emit("warden_gate_pip", ctx.player.ball_position())
+	_crew.clear()
+
+
+func _pay_crew() -> void:
+	_retire_crew()
+	lock_won = true
+	ctx.events.world_fact.emit("yard_won", lock_centre)
+	ctx.build.yard_cleared(lock_centre)
+	overtime.offer(lock_centre, _facing, lock_row())
 	ctx.flow.show_start_card()
-
-
-func _ride_fence() -> void:
-	var ball: Vector3 = ctx.player.shown_position()
-	var out := Vector3(ball.x - lock_centre.x, 0.0, ball.z - lock_centre.z)
-	var radius := float(lock_row()["radius_m"])
-	if out.length_squared() <= radius * radius:
-		return
-	var normal := out.normalized()
-	var velocity: Vector3 = ctx.player.state.velocity
-	var impact := velocity.dot(normal)
-	if impact <= 0.0:
-		return
-	var y := ball.y - lock_centre.y + WALL_BASE
-	if y - Tuning.RADIUS > _fence_height() or y + Tuning.RADIUS < 0.0:
-		_unlock(false)
-		return
-	if impact >= Contact.BUMP_MIN_SPEED:
-		var speed := SpeedTier.fraction(impact, ctx.player.tuning.tier_cruise())
-		ctx.events.bumped.emit(ball + normal * Tuning.RADIUS, -normal, impact)
-		if speed >= 1.0 or ctx.player.drive_heading().dot(normal) > 0.0:
-			_fence_strength -= speed * speed
-		if _fence_strength <= 0.0:
-			_unlock(false)
-			return
-		_wall.scale.y = _fence_height() / WALL_HEIGHT
-	ctx.player.set_velocity_now(velocity.bounce(normal), "arena_wall")
-
-
-func _fence_height() -> float:
-	return lerpf(WALL_BASE, WALL_HEIGHT, _fence_strength)
-
-
-const FENCE_ALPHA := 0.3
-
-
-func _build_wall(radius: float) -> void:
-	_drop_wall()
-	_wall = Node3D.new()
-	_wall.name = "ArenaLockWall"
-	add_child(_wall)
-	_wall.global_position = lock_centre + Vector3.DOWN * WALL_BASE
-	var shell := MeshInstance3D.new()
-	var tube := CylinderMesh.new()
-	tube.top_radius = radius
-	tube.bottom_radius = radius
-	tube.height = WALL_HEIGHT
-	tube.cap_top = false
-	tube.cap_bottom = false
-	tube.radial_segments = 64
-	shell.mesh = tube
-	shell.material_override = _fence_material()
-	shell.position = Vector3.UP * WALL_HEIGHT * 0.5
-	_wall.add_child(shell)
-	var rim := MeshInstance3D.new()
-	var band := TorusMesh.new()
-	band.inner_radius = radius - 0.25
-	band.outer_radius = radius + 0.25
-	band.rings = 96
-	rim.mesh = band
-	rim.material_override = Palette.unshaded(Color(Palette.SAND, 0.55))
-	rim.position = Vector3.UP * 1.3
-	_wall.add_child(rim)
-	rim.create_tween().tween_property(rim, "position:y", WALL_HEIGHT, WALL_RISE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-
-
-static func _fence_material() -> StandardMaterial3D:
-	var mat := Palette.unshaded(Color(1.0, 1.0, 1.0, 0.99))
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(Palette.SAND, 0.0))
-	ramp.set_color(1, Color(Palette.SAND, FENCE_ALPHA))
-	var texture := GradientTexture2D.new()
-	texture.gradient = ramp
-	texture.fill_from = Vector2(0.0, 0.0)
-	texture.fill_to = Vector2(0.0, 1.0)
-	texture.width = 4
-	texture.height = 64
-	mat.albedo_texture = texture
-	return mat
-
-
-func _drop_wall() -> void:
-	_drop_wave_marks()
-	if _wall != null and is_instance_valid(_wall):
-		_wall.queue_free()
-	_wall = null
-
-
-func _dress_collar() -> void:
-	if gate_open or not is_instance_valid(ctx.flow.warden):
-		return
-	if _collar == null:
-		_build_collar()
-	_collar.global_position = ctx.flow.warden.global_position
-	for i in _pips.size():
-		_pips[i].material_override = _pip_lit if i < cleared else _pip_dark
-	var pulse := 1.0 + 0.06 * sin(_clock * TAU * 0.5)
-	_collar.get_child(0).scale = Vector3(pulse, 1.0, pulse)
-
-
-func _build_collar() -> void:
-	_collar = Node3D.new()
-	_collar.name = "WardenGateCollar"
-	add_child(_collar)
-	var ring := MeshInstance3D.new()
-	var band := TorusMesh.new()
-	band.inner_radius = COLLAR_RADIUS - 0.35
-	band.outer_radius = COLLAR_RADIUS + 0.35
-	band.rings = 64
-	ring.mesh = band
-	ring.material_override = Palette.unshaded(Palette.HAZARD)
-	ring.position = Vector3.UP * 1.0
-	_collar.add_child(ring)
-	_pips.clear()
-	var count := packs_wanted()
-	for i in count:
-		var pip := MeshInstance3D.new()
-		var plate := BoxMesh.new()
-		plate.size = Vector3(1.2, 1.2, 1.2)
-		pip.mesh = plate
-		pip.material_override = _pip_dark
-		pip.position = Vector3((float(i) - (count - 1) * 0.5) * PIP_GAP, PIP_HEIGHT, 0.0)
-		pip.rotation = Vector3(0.0, 0.0, PI * 0.25)
-		_collar.add_child(pip)
-		_pips.append(pip)
-
-
-func _drop_collar() -> void:
-	if _collar != null and is_instance_valid(_collar):
-		_collar.queue_free()
-	_collar = null
-	_pips.clear()
 
 
 static func _alive(enemy) -> bool:

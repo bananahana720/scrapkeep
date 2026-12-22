@@ -142,7 +142,7 @@ func read_text(since := 1.0) -> void:
 	plates += 1
 	var gate = _game.flow.gate
 	_row("objective", _game.player.ball_position(), state, {"id": id, "words": String(reading.get("words", "")),
-		"yard_locked": gate != null and gate.lock_active(), "clamp_shut": gate != null and gate.locked(), "sealed": _game.flow.sealed})
+		"yard_locked": gate != null and gate.lock_active(), "sealed": _game.flow.sealed})
 
 
 func _emit(kind: String, at: Vector3, state: String, extra: Dictionary) -> void:

@@ -114,14 +114,31 @@ var _director_alive_cached := -1
 var _home_alive := {}
 var _home_enemy_map := {}
 var _home_alive_scans := 0
+var _map_reader: Thread
 
 
-func setup(ctx_ref) -> void:
+static func _read_maps(table) -> RefCounted:
+	# Terrain reads plain map data and joins its park-file workers. Keep
+	# that join off the menu thread. Only build() touches the scene tree.
+	return Terrain.new(table)
+
+
+func setup(ctx_ref, staged := false) -> void:
 	ctx = ctx_ref
 	name = "World"
-	terrain = Terrain.new(ctx.stages)
+	if staged:
+		_map_reader = Thread.new()
+	if _map_reader != null and _map_reader.start(_read_maps.bind(ctx.stages)) == OK:
+		while _map_reader.is_alive():
+			await get_tree().process_frame
+		terrain = _map_reader.wait_to_finish()
+	else:
+		terrain = Terrain.new(ctx.stages)
+	_map_reader = null
 	terrain.publish = ctx.events.world_fact.emit
-	terrain.build(ctx.root, ctx.root.get("ground_behind_menu") == true)
+	await terrain.build(ctx.root, ctx.root.get("ground_behind_menu") == true, staged)
+	if staged:
+		await get_tree().process_frame
 	ctx.terrain = terrain
 	_wire_terrain()
 	flood = Flood.new()
@@ -192,6 +209,7 @@ func setup(ctx_ref) -> void:
 	locks = StageLocks.new()
 	ctx.root.add_child(locks)
 	locks.setup(ctx)
+	activities.job_pays = locks.job_pays
 
 
 func _setup_gorge() -> void:
@@ -285,6 +303,10 @@ func _build_trail(stage: int, _retry: bool) -> void:
 		planned = BowlApproach.plan_for(terrain.map_for(stage), terrain.height, terrain.park_rows(stage))
 	survey_posts.build(stage, BowlApproach.taken(planned) if not planned.is_empty() else [])
 	bowl_approach.build(stage, planned)
+
+
+func preparing_machines(stage: int) -> bool:
+	return _building.has(stage) and can_process()
 
 
 func _add_contraptions(_active_stage := -1) -> void:
@@ -635,6 +657,8 @@ func _release_neutral_works(immediate := false) -> void:
 
 
 func _exit_tree() -> void:
+	if _map_reader != null and _map_reader.is_started():
+		_map_reader.wait_to_finish()
 	_release_destructibles(true)
 	_release_neutral_works(true)
 	StageReaper.flush(self)
@@ -773,7 +797,7 @@ func _physics_process(delta: float) -> void:
 		"grounded": player.state.grounded, "ball_radius_m": player.Tuning.RADIUS,
 		"field": _element_field(),
 	}.merged(ctx.root.presentation.audio.park_transport(events.stage_time + delta)
-		if ctx.root.get("presentation") != null else {})))
+		if ctx.root.get("presentation") != null else {}).merged(_awake_warden())))
 	if contraptions.has(ctx.flow.stage()) and contraptions[ctx.flow.stage()].live:
 		var steering: bool = player.intent.move.length() > 0.1 or player.intent.jump_pressed
 		_on_cinder = false
@@ -845,6 +869,10 @@ func _warden_phase_to(phase: int) -> void:
 		_warden_phase += 1
 		assert(_warden_phase <= _warden_total)
 		ctx.events.fight_phase_changed.emit(WARDEN_FIGHT, _warden_phase, _warden_total)
+
+
+func _awake_warden() -> Dictionary:
+	return {"warden_at": ctx.flow.warden.global_position} if WhyCallout.warden_fight_live(ctx.flow) else {}
 
 
 func _on_park_warden_broken(_stage: int) -> void:
@@ -1143,7 +1171,6 @@ func _step_director(delta: float) -> void:
 				if spawn.has("forward"):
 					var forward2: Vector2 = spawn.forward
 					enemy.rally_to(point + Vector3(forward2.x, 0.0, forward2.y) * 4.0, 0.65)
-			locks.note_member(enemy, int(spawn.get("pack", -1)), spawn.get("rider", false))
 		if spawn.get("elite", false) and enemy != null:
 			enemy.set_meta("elite_pack", true)
 	var pressure: float = minf(1.0, director.pressure(alive) + events.pressure_bonus())
@@ -1317,7 +1344,7 @@ func _pick_calm() -> bool:
 
 
 func _deliver_waiting_picks() -> void:
-	if _picks_waiting.is_empty() or not _pick_calm():
+	if _picks_waiting.is_empty() or not _pick_calm() or WhyCallout.warden_fight_live(ctx.flow):
 		return
 	var tree = ctx.player.tree
 	for stage in _picks_waiting:

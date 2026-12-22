@@ -16,6 +16,11 @@ const TIMBER := Color(0.50, 0.47, 0.44)
 # A dropped span breaks in two, and the stretch between the halves is gone, so the hollow can still be crossed.
 const WRECK_SHARE := 0.40
 const FALL_GRAVITY := 16.0
+# The span that breaks in front of the rider bursts up over the rims first, so it is seen going, and then falls
+# faster, so it is out of the gap when the rider gets there.
+const BURST_MPS := 9.0
+const BURST_GRAVITY := 26.0
+const HALF_LATE_S := 0.28
 const WRECK_ROLL := 0.20
 const WRECK_YAW := 0.16
 const RIDE_LEAD_S := 0.75
@@ -29,6 +34,8 @@ const LIFT_MOUTH_M := 16.0
 const LIFT_DROP_M := 2.5
 const ROUND_M := 14.0
 const RECOCK_S := 6.0
+# A held span falls clear of where the ball and the camera are, and of where they will be this much later.
+const FALL_LOOK_S: Array[float] = [0.0, 0.6, 1.2, 1.8]
 
 # Makes the node that shows the flood. Presentation sets it, so a game without pictures runs the same ride.
 static var _flood_view := Callable()
@@ -45,6 +52,7 @@ var _flood: Node3D
 var _task := -1
 var _baked := {}
 var _recock := 0.0
+var _owed := 0
 var _groaned := false
 var _lift := Vector3.INF
 var _lift_armed := false
@@ -78,6 +86,7 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 	_ground = Callable(_ctx.terrain, "height")
 	trough = Trough.from_row(row)
 	trough.seat_mouth(_ground)
+	trough.seat_ground_line(_ground)
 	model = TroughRide.new(trough)
 	var bake := _bake.bind(trough, _wreck_frames(), _edge_drop(), _baked)
 	if threaded:
@@ -211,7 +220,7 @@ func _build_span(i: int, shell: ShaderMaterial) -> Span:
 		span.add_child(wreck)
 		wreck.transform = rest
 		span.wrecks.append(wreck)
-		span.smashed.append(_across_the_way_down(rest, trough.line.tangent(from + share * 0.5), share))
+		span.smashed.append(i >= trough.spans.size() - trough.held_spans or _across_the_way_down(rest, trough.line.tangent(from + share * 0.5), share))
 	var middle_view := _view(_baked.middles[i][1], shell)
 	middle_view.name = "Middle"
 	span.add_child(middle_view)
@@ -234,7 +243,8 @@ func _rest(from: float, length: float, seed_n: int) -> Transform3D:
 	return Transform3D(turn, Vector3(middle.x, floor_y - 0.6, middle.z))
 
 
-# A half that would lie across the second ride goes to pieces instead, so the way down is never walled off.
+# A half that would lie across the second ride goes to pieces instead, so the way down is never walled off. So does every
+# held one, which comes down among the ways round the drum.
 func _across_the_way_down(rest: Transform3D, along: Vector3, length: float) -> bool:
 	for i in 5:
 		var p := rest.origin + rest.basis * along * length * (i * 0.25 - 0.5)
@@ -365,6 +375,8 @@ func _physics_process(delta: float) -> void:
 	if model.phase == TroughRide.RUNNING:
 		var velocity: Vector3 = _ctx.player.state.velocity
 		_ctx.player.add_external_accel(EventDirector.never_brake(model.push(ball, velocity), velocity))
+		if model.caught:
+			_ctx.player.soak(delta)
 		# Activities stops asking once the ride is decided. The water still has to run out.
 		if model.finished():
 			model.step(delta, ball, velocity)
@@ -376,7 +388,9 @@ func _physics_process(delta: float) -> void:
 		var dropped := model.drop_span(delta, ball)
 		if dropped >= 0:
 			_drop(dropped)
-	if model.over() and not model.fallen.has(0):
+	if _owed > 0:
+		_drop_owed()
+	if model.over() and model.standing() == 0:
 		_recock += delta
 		if _recock >= RECOCK_S:
 			_recock = 0.0
@@ -397,7 +411,7 @@ func _aim_lift() -> void:
 		if span >= 0 and model.fallen[span] == 0:
 			to = trough.line.at(d)
 			heading = trough.line.tangent(d)
-	var world = _ctx.get("world")
+	var world = _ctx.root.get("world") if _ctx.root != null else null
 	if trough.lift_id == "" or world == null:
 		return
 	_lift_armed = heading != Vector3.ZERO
@@ -409,6 +423,25 @@ func _aim_lift() -> void:
 func _process(delta: float) -> void:
 	if _flood != null:
 		_flood.show_ride(model, _ctx.player.shown_position(), _ctx.player.state.velocity, delta)
+		_flood.show_lift(_lift if _lift_armed else Vector3.INF, model.on_ground_line)
+
+
+# For the fight at the end of the ride: one of the held spans comes down, as soon as one is clear of the player.
+func drop_next_span() -> void:
+	_owed = mini(_owed + 1, model.held_standing())
+
+
+func _drop_owed() -> void:
+	var velocity: Vector3 = _ctx.player.state.velocity
+	var places: Array[Vector3] = []
+	for late in FALL_LOOK_S:
+		places.append(_ctx.player.ball_position() + velocity * late)
+		if _ctx.camera != null:
+			places.append(_ctx.camera.global_position + velocity * late)
+	var i := model.drop_held(places)
+	if i >= 0:
+		_owed -= 1
+		_drop(i)
 
 
 func _drop(i: int) -> void:
@@ -421,6 +454,19 @@ func _drop(i: int) -> void:
 	var reach := trough.spans[i]
 	var middle := trough.line.at((reach.x + reach.y) * 0.5)
 	_ctx.events.world_fact.emit("trestle_landed", middle)
+	if i == trough.break_span:
+		_ctx.events.world_fact.emit("trestle_wrecked", middle)
+
+
+# How far below its place a piece is, this long after it went. Negative while it is still on its way up.
+static func fallen_m(late: float, bursts: bool) -> float:
+	return 0.5 * (BURST_GRAVITY if bursts else FALL_GRAVITY) * late * late - (BURST_MPS * late if bursts else 0.0)
+
+
+static func _lands_after(height: float, bursts: bool) -> float:
+	var up := BURST_MPS if bursts else 0.0
+	var pull := BURST_GRAVITY if bursts else FALL_GRAVITY
+	return (up + sqrt(up * up + 2.0 * pull * height)) / pull
 
 
 func _step_falls(delta: float) -> void:
@@ -431,21 +477,25 @@ func _step_falls(delta: float) -> void:
 		var moving := false
 		for half in 2:
 			var node := span.halves[half]
-			var late := span.falling - half * 0.28
+			var late := span.falling - half * HALF_LATE_S
 			if late <= 0.0:
 				moving = true
 				continue
-			var from := trough.line.at(_half_middle(_spans.find(span), half))
+			var i := _spans.find(span)
+			var from := trough.line.at(_half_middle(i, half))
+			var bursts := i == trough.break_span
 			var rest := span.rests[half]
 			var height := maxf(from.y - rest.origin.y, 0.1)
-			var share := clampf(0.5 * FALL_GRAVITY * late * late / height, 0.0, 1.0)
-			node.transform = Transform3D(Basis.IDENTITY.slerp(rest.basis, share * share), from.lerp(rest.origin, share))
+			var share := clampf(late / _lands_after(height, bursts), 0.0, 1.0)
+			var at := from.lerp(rest.origin, share if bursts else share * share)
+			at.y = maxf(from.y - fallen_m(late, bursts), rest.origin.y)
+			node.transform = Transform3D(Basis.IDENTITY.slerp(rest.basis, share if bursts else pow(share, 4.0)), at)
 			if share < 1.0:
 				moving = true
 			elif node.visible and (span.wrecks[half].get_child(0) as CollisionShape3D).disabled:
 				(span.wrecks[half].get_child(0) as CollisionShape3D).disabled = span.smashed[half]
 				node.visible = not span.smashed[half]
-				_ctx.events.world_fact.emit("wall_crumbled", rest.origin + Vector3.UP * 2.0)
+				_ctx.events.world_fact.emit("trestle_wrecked", rest.origin + Vector3.UP * 2.0)
 		if not moving:
 			span.falling = -1.0
 

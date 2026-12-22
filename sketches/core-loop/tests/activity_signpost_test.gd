@@ -152,22 +152,14 @@ func _run() -> void:
 	_game.events.event_ended.emit("hold_the_relay", "lost")
 	_game.events.event_ended.emit("some_flood", "passed")
 	_t.eq("a8_a_park_event_ending_changes_nothing", hud.plate_shown()["words"], "Relay lost")
-	# What an act opened never covers the act: the yard and the clamp are ticked only on a plate
-	# with no tick on it, and the clamp only in the fight (the road's plate never said it was shut).
-	_game.events.world_fact.emit("arena_unlocked", home)
+	# Defeating the crew never covers the activity result.
+	_game.events.world_fact.emit("yard_won", home)
 	_t.eq("a8_a_fact_leaves_a_tick_that_is_showing", hud.plate_shown()["words"], "Relay lost")
 	hud._done.clear()
-	_game.events.world_fact.emit("arena_unlocked", home)
-	_t.eq("a8_the_yard_opening_is_ticked", [hud.plate_shown()["words"], hud.plate_shown().get("done", "")], ["Yard open", "won"])
-	hud._done.clear()
-	_game.events.world_fact.emit("warden_gate_opened", home)
-	_t.eq("a8_the_clamp_opened_from_the_road_is_not", hud.plate_shown().has("done"), false)
-	hud._engaged = true
-	_game.events.world_fact.emit("warden_gate_opened", home)
-	_t.eq("a8_in_the_fight_it_is", hud.plate_shown()["words"], "Clamp open")
-	hud._engaged = false
-	_game.events.world_fact.emit("warden_gate_pip", home)
-	_t.eq("a8_a_fact_that_finishes_nothing_changes_nothing", hud.plate_shown()["words"], "Clamp open")
+	_game.events.world_fact.emit("yard_won", home)
+	_t.eq("a8_the_crew_win_is_ticked", [hud.plate_shown()["words"], hud.plate_shown().get("done", "")], ["Crew beaten", "won"])
+	_game.events.world_fact.emit("arena_wave", home)
+	_t.eq("a8_a_fact_that_finishes_nothing_changes_nothing", hud.plate_shown()["words"], "Crew beaten")
 	# The goal under a done row changing again takes the done row down at once.
 	hud._physics_process(step)
 	site.started = true

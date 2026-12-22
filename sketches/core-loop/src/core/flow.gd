@@ -378,16 +378,18 @@ func show_start_card() -> void:
 	var host = ctx.root.get_node_or_null("Workshop")
 	var interactive: bool = not ctx.root.bot_driven and not (take != null and take.busy())
 	var briefing: bool = host != null and host.armed
-	var was_open := start_pick_open()
+	var offered: bool = interactive and in_stage() and ctx.run.start_pick_pending() \
+			and not (host != null and host.kit_pick_due()) and not start_pick_waits()
+	var needs_stop: bool = ctx.run.start_pick.get("deferred", false) or (briefing and start_pick_at_yard())
+	_pick_on_stop = offered and (start_card.fight_live(self) or (needs_stop and not start_pick_open() and not pulled_up()))
 	start_card.set_interactive(interactive)
 	start_card.set_briefing(briefing)
-	start_card.show_picks(ctx.run, ctx.profile)
-	var view := get_viewport().get_visible_rect().size
-	start_card.position = Vector2((view.x - start_card.size.x) * 0.5,
-		maxf(START_CARD_TOP, (view.y - start_card.size.y) * BRIEFING_CENTRE) if briefing else START_CARD_TOP)
-	var offered: bool = interactive and in_stage() and start_card.showing() and not (host != null and host.kit_pick_due()) and not start_pick_waits()
-	_pick_on_stop = offered and briefing and not was_open and start_pick_at_yard() and not _pulled_up()
-	if not offered or _pick_on_stop:
+	if offered and not _pick_on_stop:
+		start_card.show_picks(ctx.run, ctx.profile)
+		var view := get_viewport().get_visible_rect().size
+		start_card.position = Vector2((view.x - start_card.size.x) * 0.5,
+			maxf(START_CARD_TOP, (view.y - start_card.size.y) * BRIEFING_CENTRE) if briefing else START_CARD_TOP)
+	else:
 		start_card.hide_card()
 	if host != null:
 		host.sync_start_card_pointer()
@@ -398,11 +400,16 @@ func start_pick_waits() -> bool:
 	return start_pick_at_yard() and gate.yard_ahead()
 
 
+func wait_for_start_pick() -> void:
+	if start_pick_at_yard() and ctx.run.start_pick_pending() and not ctx.root.bot_driven:
+		_pick_on_stop = true
+
+
 func pick_on_stop() -> bool:
 	return _pick_on_stop
 
 
-func _pulled_up() -> bool:
+func pulled_up() -> bool:
 	var player = ctx.player
 	return player.intent.brake_held and player.state.grounded and not player.kit.mounted \
 			and player.planar_velocity().length() <= Tuning.BANK_REST * player.tuning.tier_cruise()
@@ -420,7 +427,7 @@ func start_pick_at_yard() -> bool:
 func _start_card_covered() -> bool:
 	var game = ctx.root
 	var menu = game.get_node_or_null("PauseMenu")
-	return (menu != null and menu.is_open()) or (game.has_method("notes_held") and game.notes_held())
+	return start_card.fight_live(self) or (menu != null and menu.is_open()) or (game.has_method("notes_held") and game.notes_held())
 
 
 func take_start_pick(index: int) -> bool:
@@ -1115,7 +1122,7 @@ func physics_step(delta: float) -> void:
 		return
 	if not in_play():
 		return
-	if _pick_on_stop and _pulled_up():
+	if _pick_on_stop and pulled_up() and not start_card.fight_live(self):
 		show_start_card()
 		return
 	ctx.run.advance(delta, ctx.player.speed_tier() >= SpeedTier.CRUISE, big_fight_on())
@@ -1495,8 +1502,10 @@ func _engage() -> void:
 	_sighted = true
 	if ctx.run.run_tier_open():
 		ctx.run.close_run_tier()
-		show_start_card()
 	ctx.events.warden_engaged.emit(ctx.run.stage)
+	if ctx.run.start_pick_pending():
+		ctx.run.defer_start_pick()
+		show_start_card()
 
 
 func _landed_attack() -> String:
@@ -1581,7 +1590,7 @@ func objective_text() -> String:
 
 
 func _set_state(next: int) -> void:
-	if start_card != null and (next not in [STAGE, BEACON] or ctx.run.stage != 1):
+	if start_card != null and next not in [STAGE, BEACON, GATES, LAUNCH]:
 		_pick_on_stop = false
 		start_card.hide_card()
 	if state == next:

@@ -19,7 +19,8 @@ const MARK_REACH_M := 0.5
 
 const FRONT_MPS := 27.0
 const CHASE_MPS := 50.0
-const CHASE_GAP_M := 26.0
+# It chases until it has run this far under the ball once, and lifts it. After that it is only as fast as a good rider.
+const CHASE_PAST_M := 2.0
 const SURF_AHEAD_M := 14.0
 const SURF_BEHIND_M := 8.0
 # Off the fast line the front leaves you behind: a ball that nobody steers must not keep up with it.
@@ -36,9 +37,10 @@ const RIDE_HEADROOM_M := 13.0
 const SPAN_CLEAR_M := 20.0
 const SPAN_LAG_M := 6.0
 const SPAN_GAP_S := 0.55
-# The span ahead goes this many seconds before the ball gets there, and never nearer than this.
-const BREAK_LEAD_S := 2.3
-const BREAK_NEAR_M := 42.0
+# The span ahead goes this many seconds before the ball gets there, and never nearer than this. It is still falling when
+# the ball flies over it.
+const BREAK_LEAD_S := 1.4
+const BREAK_NEAR_M := 34.0
 # It groans this much earlier.
 const GROAN_S := 0.9
 const FLOAT_ACCEL := 40.0
@@ -121,8 +123,26 @@ func begin() -> void:
 	_out_s = 0.0
 
 
+# The spans the flood still has to take. The held ones behind them do not count.
 func standing() -> int:
-	return fallen.count(0)
+	return fallen.slice(0, _floods()).count(0)
+
+
+func _floods() -> int:
+	return trough.spans.size() - trough.held_spans
+
+
+# Drops the first held span that is clear of every one of these places, and says which, or -1.
+func drop_held(places: Array[Vector3]) -> int:
+	for i in range(_floods(), trough.spans.size()):
+		if fallen[i] == 0 and places.all(func(p: Vector3) -> bool: return span_distance(i, p) >= SPAN_CLEAR_M):
+			fallen[i] = 1
+			return i
+	return -1
+
+
+func held_standing() -> int:
+	return fallen.slice(_floods()).count(0)
 
 
 # Out of the trough and still in the canyon: the ride goes on below, as far ahead of the water as it was.
@@ -198,7 +218,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> String:
 	var over := line()
 	_at = over.locate(ball)
 	var gap := _at.x - front
-	_met = _met or gap <= CHASE_GAP_M or _ended
+	_met = _met or gap <= -CHASE_PAST_M or _ended
 	var ran := (FRONT_MPS if _met else CHASE_MPS) * delta
 	front += ran
 	trough_front += ran
@@ -253,7 +273,7 @@ func drop_span(delta: float, ball: Vector3) -> int:
 		return trough.break_span
 	if _since_span < SPAN_GAP_S:
 		return -1
-	for i in trough.spans.size():
+	for i in _floods():
 		if fallen[i] == 1:
 			continue
 		var span := trough.spans[i]

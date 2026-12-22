@@ -13,8 +13,8 @@ const WardenReactor := preload("res://src/combat/warden_flume.gd")
 # The objective table (design-v3/LEGIBILITY.md, "A goal exists") and its chooser, walked on
 # bare readings with no scene: every row is reached by one reading, every row has a glyph
 # and one to five words, a posture Warden never shows a lesson and a plating Warden never
-# shows the posture rows; the yard lock and a shut clamp each hold their row; a mounted
-# reactor names its own attack and Brindle's phases show
+# shows the posture rows; the crew holds its row; a mounted
+# reactor changes only the guard row (and the flume the stagger's too) and Brindle's phases show
 # only in the arena. A side site takes the row only while the ball is at it; the done row; the
 # marks' tags. Then the struggle tally on fed gains and simulated seconds.
 
@@ -33,7 +33,6 @@ const CASES := {
 	"hold_line": {"state": "launch"},
 	"break_brindle": {"state": "boss"},
 	"break_yard_crew": {"state": "stage", "sealed": true, "yard_locked": true, "site_at_hand": true, "fight": "posture"},
-	"break_clamp_crews": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "clamp_shut": true, "struggling": true},
 	"ride_sheet": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "dam_face"},
 	"line_fight": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "flume"},
 	"shoot_magnets": {"state": "boss", "phase": 1},
@@ -133,11 +132,11 @@ func _done(t) -> void:
 		done.step(DT, "Find the Warden")
 		steps += 1
 	t.near("it stays up for SECONDS under one goal", steps * DT, Objectives.Done.SECONDS, DT + 0.001)
-	done.note("Yard open")
+	done.note("Crew beaten")
 	done.step(DT, "Find the Warden")
 	done.step(DT, "Find the Warden")
 	t.eq("still up while the goal under it holds", done.showing(), true)
-	done.step(DT, "Break the clamp crews")
+	done.step(DT, "Break the guard")
 	t.eq("the goal under it changes again: it gives way at once", done.showing(), false)
 	done.note("Relay lost", false)
 	t.eq("a lost goal shows as lost", [done.showing(), done.won], [true, false])
@@ -212,7 +211,7 @@ func _reached_once(t) -> void:
 	var extras := MOUNTS + PHASES
 	var reading := {"state": "", "sealed": false, "fight": "", "engaged": false,
 		"staggered": false, "struggling": false, "lesson": "", "distance": 0.0,
-		"site_at_hand": false, "yard_locked": false, "clamp_shut": false}
+		"site_at_hand": false, "yard_locked": false}
 	for state in ["", "stage", "beacon", "gates", "launch", "boss"]:
 		reading["state"] = state
 		for sealed in [false, true]:
@@ -231,9 +230,8 @@ func _reached_once(t) -> void:
 									reading["distance"] = distance
 									for site_at_hand in [false, true]:
 										reading["site_at_hand"] = site_at_hand
-										for locks in 4:
+										for locks in 2:
 											reading["yard_locked"] = bool(locks & 1)
-											reading["clamp_shut"] = bool(locks & 2)
 											for extra: Dictionary in extras:
 												for k in extra:
 													reading[k] = extra[k]
@@ -271,8 +269,6 @@ func _fights(t) -> void:
 	t.eq("the yard lock holds the plate over the beacon and the activities",
 		[Objectives.choose(CASES["charge_beacon"].merged({"yard_locked": true}, true)), Objectives.choose(CASES["find_activity"].merged({"yard_locked": true}, true))],
 		["break_yard_crew", "break_yard_crew"])
-	t.eq("a shut clamp leaves a plating Warden's row alone", Objectives.choose(CASES["break_warden"].merged({"clamp_shut": true, "engaged": true}, true)), "break_warden")
-	t.eq("a shut clamp never shows before the Warden is found", Objectives.choose(CASES["find_warden"].merged({"clamp_shut": true}, true)), "find_warden")
 	t.eq("the yard lock outside a stage shows nothing of it", Objectives.choose({"state": "gates", "yard_locked": true}), "roll_gate")
 	_mounts(t)
 	_phases(t)
@@ -283,10 +279,10 @@ func _mounts(t) -> void:
 	var changed := []
 	var reading := {"state": "", "sealed": false, "fight": "", "engaged": false,
 		"staggered": false, "struggling": false, "site_at_hand": false,
-		"yard_locked": false, "clamp_shut": false}
+		"yard_locked": false}
 	for state in ["stage", "beacon", "gates", "launch", "boss"]:
 		reading["state"] = state
-		for mask in 256:
+		for mask in 128:
 			reading["sealed"] = bool(mask & 1)
 			reading["fight"] = "posture" if mask & 2 else "plating"
 			reading["engaged"] = bool(mask & 4)
@@ -294,7 +290,6 @@ func _mounts(t) -> void:
 			reading["struggling"] = bool(mask & 16)
 			reading["site_at_hand"] = bool(mask & 32)
 			reading["yard_locked"] = bool(mask & 64)
-			reading["clamp_shut"] = bool(mask & 128)
 			var plain := Objectives.choose(reading)
 			for mount: Dictionary in MOUNTS:
 				for k in mount:
@@ -315,7 +310,6 @@ func _mounts(t) -> void:
 	t.eq("the flume's stagger keeps the line fight's row", Objectives.choose(CASES["line_fight"].merged({"staggered": true}, true)), "line_fight")
 	t.eq("the flume's struggle still says to grow", Objectives.choose(CASES["line_fight"].merged({"struggling": true}, true)), "grow_return")
 	t.eq("and a stagger beats the struggle there too", Objectives.choose(CASES["line_fight"].merged({"struggling": true, "staggered": true}, true)), "line_fight")
-	t.eq("the Dam still points to the water with clamp_shut", Objectives.choose(CASES["ride_sheet"].merged({"clamp_shut": true}, true)), "ride_sheet")
 	t.eq("a site at hand still stands before an unengaged dam Warden", Objectives.choose(CASES["find_activity"].merged({"mount": "dam_face"}, true)), "find_activity")
 	t.eq("with no site at hand the Warden is the goal from the drop", Objectives.choose(CASES["find_activity"].merged({"site_at_hand": false}, true)), "find_warden")
 	t.eq("a site at hand never takes the row from a fight", Objectives.choose(CASES["break_guard"].merged({"site_at_hand": true}, true)), "break_guard")

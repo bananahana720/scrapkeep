@@ -19,6 +19,7 @@ const DRIP := 0.4
 # How much faster than the ball the water has to run before it splashes past it.
 const SPLASH_SLIP_MPS := 6.0
 const SPLASH_AGAIN_S := 4.0
+const LIFT_IDLE := 0.35
 
 var _trough: Trough
 var _shell: ShaderMaterial
@@ -28,6 +29,7 @@ var _head: Node3D
 var _rims: Array[Node3D] = []
 var _lip: Node3D
 var _splash: Node3D
+var _way_back: Node3D
 var _flow := 0.0
 var _was_caught := false
 var _splash_wait := 0.0
@@ -62,6 +64,8 @@ func setup(of: Trough, sheets: Array, fall: Mesh, shell: ShaderMaterial) -> void
 	_head = _anchor("spill_surge_head")
 	_rims = [_anchor("spill_surge_rim"), _anchor("spill_surge_rim")]
 	_splash = _anchor("spill_surge_ball")
+	_way_back = _anchor("spill_surge_lift")
+	show_lift(Vector3.INF, false)
 	show_ride(null, Vector3.ZERO, Vector3.ZERO, 0.0)
 
 
@@ -138,6 +142,20 @@ func _show_splash(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: flo
 	_was_caught = caught
 	_splash.transform = Transform3D(_facing(along), ball)
 	_splash.set_level(clampf(slip / TroughRide.FRONT_MPS, 0.0, 1.0), not caught or slip < SPLASH_SLIP_MPS)
+
+
+# The lift that throws back onto the trough blows a tall plume, so a rider who fell out sees and hears where it stands.
+# `at` is INF for a lift that throws nobody. It blows full while `wanted`.
+func show_lift(at: Vector3, wanted: bool) -> void:
+	var armed := at != Vector3.INF
+	if armed:
+		_way_back.position = at
+	_way_back.set_level((1.0 if wanted else LIFT_IDLE) if armed else 0.0, not armed)
+
+
+# 0 to 1: how high the lift's plume stands.
+func plume() -> float:
+	return 0.0 if _way_back.paused else _way_back.level
 
 
 # Nothing sprays, pours or roars.

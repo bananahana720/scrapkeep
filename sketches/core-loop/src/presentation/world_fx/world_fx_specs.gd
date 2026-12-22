@@ -85,8 +85,8 @@ const SPECS := {
 		"max": 60, "life": 1.1, "speed": [8.0, 15.0], "dir": Vector3(0, 1, 0.5), "spread": 30.0, "gravity": -16.0,
 		"size": [0.8, 1.7], "emit": {"box": Vector3(7, 0.5, 3)}, "colour": "FOAM", "alpha": 0.8, "lod_m": 260.0, "low": 0.5},
 	"spill_surge_mist": {"attach": "anchor", "shape": "dot", "blend": "mix", "level": true,
-		"max": 18, "life": 2.0, "speed": [2.0, 5.0], "dir": Vector3(0, 1, 0.6), "spread": 60.0, "gravity": -0.6, "damping": [0.4, 0.8],
-		"size": [4.5, 9.0], "emit": {"box": Vector3(7, 1, 4)}, "colour": "MIST", "alpha": 0.36, "grow": "grow",
+		"max": 18, "life": 1.8, "speed": [2.0, 5.0], "dir": Vector3(0, 1, 0.6), "spread": 60.0, "gravity": -0.6, "damping": [0.4, 0.8],
+		"size": [5.0, 9.0], "emit": {"box": Vector3(7, 1, 4)}, "colour": "FOAM", "alpha": 0.36, "grow": "grow",
 		"near_m": 6.0, "lod_m": 300.0, "low": 0.5},
 	"spill_surge_jets": {"attach": "anchor", "shape": "streak", "blend": "mix", "width": 0.15, "level": true,
 		"max": 40, "life": 0.95, "speed": [8.0, 14.0], "dir": Vector3(0, 1, 0.35), "spread": 13.0, "gravity": -18.0,
@@ -97,6 +97,12 @@ const SPECS := {
 	"spill_surge_past": {"attach": "anchor", "shape": "streak", "blend": "mix", "width": 0.14, "level": true,
 		"max": 40, "life": 0.6, "speed": [6.0, 12.0], "dir": Vector3(0, 0.9, 1), "spread": 34.0, "gravity": -16.0,
 		"size": [0.5, 1.1], "emit": {"sphere": 0.9}, "colour": "FOAM", "alpha": 0.85, "lod_m": 90.0, "low": 0.5},
+	"spill_surge_plume": {"attach": "anchor", "shape": "dot", "blend": "mix", "level": true,
+		"max": 28, "life": 2.2, "speed": [11.0, 15.0], "dir": Vector3(0, 1, 0), "spread": 4.0, "gravity": 0.0,
+		"size": [3.0, 5.0], "emit": {"sphere": 1.2}, "colour": "FOAM", "alpha": 0.9, "grow": "grow", "lod_m": 320.0, "low": 0.6},
+	"spill_surge_fountain": {"attach": "anchor", "shape": "streak", "blend": "mix", "width": 0.2, "level": true,
+		"max": 36, "life": 1.9, "speed": [18.0, 23.0], "dir": Vector3(0, 1, 0), "spread": 7.0, "gravity": -18.0,
+		"size": [1.2, 2.2], "emit": {"sphere": 1.0}, "colour": "FOAM", "alpha": 0.9, "lod_m": 260.0, "low": 0.6},
 
 	"dig_haze": {"attach": "camera", "shape": "dot", "blend": "mix", "ambient": true,
 		"max": 60, "life": 8.0, "speed": [0.1, 0.35], "spread": 180.0, "turb": [0.6, 0.3],
@@ -321,6 +327,7 @@ const SETS := {
 	"spill_surge_rim": ["spill_surge_jets"],
 	"spill_surge_lip": ["spill_surge_drop"],
 	"spill_surge_ball": ["spill_surge_past"],
+	"spill_surge_lift": ["spill_surge_plume", "spill_surge_fountain"],
 	"dig_drill": ["dig_drill_grit", "dig_drill_sparks"],
 	"dig_ledge": ["dig_rockfall", "dig_rockfall_dust"],
 	"dig_vent": ["dig_vent_steam"],
@@ -409,6 +416,7 @@ const SOUNDS := {
 	"spill_surge_head": {"file": "dam_curtain", "play": "loop", "db": 3.0, "quiet_db": -12.0, "unit_m": 34.0, "reach_m": 300.0},
 	"spill_surge_lip": {"file": "spill_falls", "play": "loop", "db": 0.0, "quiet_db": -8.0, "unit_m": 14.0, "reach_m": 120.0},
 	"spill_surge_ball": {"file": "spill_wake", "play": "loop", "db": 1.0, "quiet_db": -8.0, "unit_m": 10.0, "reach_m": 60.0},
+	"spill_surge_lift": {"file": "spill_falls", "play": "loop", "db": 2.0, "quiet_db": -10.0, "unit_m": 22.0, "reach_m": 160.0},
 }
 
 const AMBIENT_CEILING := 330

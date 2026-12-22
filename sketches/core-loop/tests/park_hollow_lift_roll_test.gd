@@ -69,6 +69,8 @@ const FLAT_M := 0.1
 # Within 45 degrees of vertical, a contact is from above or below.
 const VERTICAL := 0.7071
 const LIFTED_M := 2.0
+# At least this far ahead of itself along the trough, while a ride is on.
+const AHEAD_M := 40.0
 
 var t
 var game
@@ -87,6 +89,11 @@ func _initialize() -> void:
 
 func _test_name() -> String:
 	return "park_hollow_lift_roll_test"
+
+
+# A lift a ride aims needs that ride standing, and a calm game builds none.
+func _aimed_by_a_ride() -> bool:
+	return true
 
 
 # id, stage index on the park table, map title, whether the FINE places are read too.
@@ -108,7 +115,7 @@ func _lift_table(lift_id: String, stage: int, title: String, fine: bool) -> void
 	root.add_child(game)
 	while game.flow == null:
 		await process_frame
-	game.ctx.calm = true
+	game.ctx.calm = not _aimed_by_a_ride()
 	game.flow.force_warden = false
 	game.player.source = source
 	game.flow.press_start()
@@ -202,7 +209,11 @@ func _lift_table(lift_id: String, stage: int, title: String, fine: bool) -> void
 func _waiting_table(lift_id: String) -> void:
 	_reader_controls(lift_id)
 	var cruise: float = game.player.tuning.f("cruise")
-	var course = game.world.activities.site("surge_run").course
+	var site = game.world.activities.site("surge_run")
+	t.check("%s stands under a ride" % lift_id, site != null and site.course != null, "no ride")
+	if site == null or site.course == null:
+		return
+	var course = site.course
 	while not course.ready_to_ride():
 		await physics_frame
 	for i in roundi((cycle.charge + 0.5) * Engine.physics_ticks_per_second):
@@ -220,7 +231,7 @@ func _waiting_table(lift_id: String) -> void:
 	course.trough.lift_id = lift_id
 	for speed: float in [4.0, cruise, 26.0]:
 		var thrown := await _thrown(flat, speed)
-		t.check("%s aimed at the mouth throws a ball at %.0f m/s into the trough, rolling on" % [lift_id, speed], thrown.ok, thrown.text)
+		t.check("%s throws a ball at %.0f m/s into %s, rolling on" % [lift_id, speed, "the mouth" if thrown.dry else "the trough ahead of a ride that is on"], thrown.ok, thrown.text)
 
 
 # Rolls a ball onto the aimed lift and says where the throw left it.
@@ -235,9 +246,12 @@ func _thrown(centre: Vector3, speed: float) -> Dictionary:
 	source.hold = {"move": Vector2(0.0, 1.0)}
 	game.camera.yaw = 0.0
 	var flew := false
+	var dry := true
 	for i in 12 * Engine.physics_ticks_per_second:
 		game.player.grant_immunity(1.0)
 		await physics_frame
+		if not flew:
+			dry = course.model.phase == course.model.DRY
 		flew = flew or game.world.ride != null
 		if flew and game.world.ride == null:
 			break
@@ -246,7 +260,8 @@ func _thrown(centre: Vector3, speed: float) -> Dictionary:
 		await physics_frame
 	var at: Vector3 = course.trough.line.locate(game.player.ball_position())
 	var along: float = game.player.state.velocity.dot(course.trough.line.tangent(at.x))
-	return {"ok": flew and course.model.in_trough(at) and at.x >= course.trough.mouth_m and at.x <= course.trough.mouth_m + 50.0 and along > 6.0,
+	var from: float = course.trough.mouth_m if dry else course.trough.line.locate(centre).x + AHEAD_M
+	return {"dry": dry, "ok": flew and course.model.in_trough(at) and at.x >= from and at.x <= from + 50.0 and along > 6.0,
 		"text": "flew %s, %.0f m along, %.1f across, %.1f up, %.1f m/s on" % [flew, at.x, at.y, at.z, along]}
 
 
@@ -531,7 +546,7 @@ func _touch(ball: Vector3, other: Node3D) -> Array[String]:
 		var local := ball - lift.global_position
 		var where := ""
 		if owner is Node and (owner as Node).name == "Drum":
-			where = "side" if cycle.phase == SteamCycle.CHARGING else "wall"
+			where = "side" if cycle.phase in [SteamCycle.CHARGING, SteamCycle.READY] else "wall"
 		else:
 			where = _plate_reading(Vector2(Vector2(local.x, local.z).length(), local.y), cycle.phase)
 		if not out.has(where):

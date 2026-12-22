@@ -11,3 +11,7 @@ func _test_name() -> String:
 
 func _lift() -> Array:
 	return ["service_lift", 1, "park_dam", true]
+
+
+func _aimed_by_a_ride() -> bool:
+	return false

@@ -40,6 +40,8 @@ var mouth_len_m := 20.0
 var spans: Array[Vector2] = []
 # The span that falls in front of a rider, as an index into spans, or -1. `break_lip` is where the ball leaves the edge.
 var break_span := -1
+# The last spans, which the flood leaves standing for the fight at the end of the ride.
+var held_spans := 0
 var low_arc_deg := 115.0
 # The lift that throws a fallen ball back up, or "".
 var lift_id := ""
@@ -55,6 +57,8 @@ class Line extends RefCounted:
 	const NEAR_SEGMENTS := 5
 	const NEAR_M := 12.0
 	const ARC_STEPS := 20
+	const LIE_REACH := 2
+	const LIE_DOWN_M := 30.0
 
 	var _near := 0
 	var points := PackedVector3Array()
@@ -66,14 +70,28 @@ class Line extends RefCounted:
 		if not lead.is_empty() or ease_m > 0.0:
 			points = _resample(points)
 		runs.resize(points.size())
-		for i in range(1, points.size()):
-			total += points[i].distance_to(points[i - 1])
-			runs[i] = total
+		_measure()
 
 	# From here to there the floor falls away under a flying ball, and stays that much lower to the end.
 	func step_down(from: float, to: float, drop_m: float, lip_m: float, lip_run_m: float) -> void:
 		for i in points.size():
 			points[i].y += lip_m * smoothstep(from - lip_run_m, from, runs[i]) * (1.0 - smoothstep(from, to, runs[i])) - drop_m * smoothstep(from, to, runs[i])
+		_measure()
+
+	# From here on the line lies on the ground, and comes down to it over the first metres. The bumps are rounded off.
+	func lie_on(ground: Callable, from: float) -> void:
+		var first := _index(from) + 1
+		var heights := PackedFloat32Array()
+		for p in points:
+			heights.append(float(ground.call(p.x, p.z)))
+		for i in range(first, points.size()):
+			var sum := 0.0
+			for k in range(-LIE_REACH, LIE_REACH + 1):
+				sum += heights[clampi(i + k, 0, points.size() - 1)]
+			points[i].y = lerpf(points[i].y, sum / (LIE_REACH * 2 + 1), smoothstep(from, from + LIE_DOWN_M, runs[i]))
+		_measure()
+
+	func _measure() -> void:
 		total = 0.0
 		for i in range(1, points.size()):
 			total += points[i].distance_to(points[i - 1])
@@ -132,8 +150,14 @@ class Line extends RefCounted:
 		out.append(raw[raw.size() - 1])
 		return out
 
+	# The points stand evenly except where the floor steps down, so the even guess is walked to the right one.
 	func _index(d: float) -> int:
-		return clampi(floori(d / total * (points.size() - 1)), 0, points.size() - 2)
+		var i := clampi(floori(d / total * (points.size() - 1)), 0, points.size() - 2)
+		while i > 0 and runs[i] > d:
+			i -= 1
+		while i < points.size() - 2 and runs[i + 1] < d:
+			i += 1
+		return i
 
 	func until(d: float) -> PackedVector3Array:
 		var out := points.slice(0, _index(d) + 1)
@@ -200,6 +224,7 @@ static func from_row(row: Dictionary) -> Self:
 	if not gap.is_empty():
 		out.line.step_down(float(gap["at_m"]), float(gap["at_m"]) + float(gap["len_m"]), float(gap["drop_m"]), float(gap["lip_m"]), LIP_RUN_M)
 	out.ground_line = Line.new(_corners(row["ground_points"]), float(row["bend_radius_m"]), 0.0, out.line.until(from))
+	out.held_spans = int(row["held_spans"])
 	out._cut_spans(from, int(row["spans"]), gap)
 	out.lean_deg = float(row["lean_deg"])
 	out.lift_id = String(row.get("lift", ""))
@@ -208,7 +233,7 @@ static func from_row(row: Dictionary) -> Self:
 	return out
 
 
-# `count` equal spans, or as near to equal as the breaking one between them allows.
+# `count` equal spans, or as near to equal as the breaking one between them allows. The held ones are what lies behind it.
 func _cut_spans(from: float, count: int, gap: Dictionary) -> void:
 	var stretches := [Vector2(from, line.total)]
 	if not gap.is_empty():
@@ -216,6 +241,8 @@ func _cut_spans(from: float, count: int, gap: Dictionary) -> void:
 		stretches = [Vector2(from, at), Vector2(at + float(gap["len_m"]), line.total)]
 	for stretch: Vector2 in stretches:
 		var parts := maxi(1, roundi(count * (stretch.y - stretch.x) / (line.total - from)))
+		if held_spans > 0 and break_span >= 0:
+			parts = held_spans
 		for i in parts:
 			spans.append(Vector2(lerpf(stretch.x, stretch.y, float(i) / parts), lerpf(stretch.x, stretch.y, float(i + 1) / parts)))
 		if not gap.is_empty() and break_span < 0:
@@ -246,6 +273,11 @@ func seat_mouth(ground: Callable) -> void:
 	_apron.clear()
 	for p in ring(mouth_m):
 		_apron.append(minf(float(ground.call(p.x, p.z)) - APRON_SUNK_M - p.y, 0.0))
+
+
+# Lays the way along the canyon floor on the real ground, so water that runs there never hangs over it.
+func seat_ground_line(ground: Callable) -> void:
+	ground_line.lie_on(ground, spans[0].x)
 
 
 func wall_height() -> float:
@@ -361,13 +393,13 @@ func bents(from: float, to: float, every_m: float) -> Array:
 # The water sheet: each vertex holds its floor point, the way across it, [metres along, -1 to 1 across]
 # and the lean of the fast water there.
 static func sheet(over: Line, from: float, lean_at := Callable()) -> Array:
-	const ACROSS := 8
+	const ACROSS := 14
 	var points := PackedVector3Array()
 	var sides := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var leans := PackedVector2Array()
 	var indices := PackedInt32Array()
-	var count := maxi(2, roundi((over.total - from) / STEP_M))
+	var count := maxi(2, roundi((over.total - from) / STEP_M * 2.0))
 	for i in count + 1:
 		var d := lerpf(from, over.total, float(i) / count)
 		for k in ACROSS + 1:
