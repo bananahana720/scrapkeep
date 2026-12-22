@@ -4,6 +4,7 @@ extends SceneTree
 #   - a ball that never touches Space rolls off the first deck, is thrown, and stands on the next one;
 #   - far from any cliff the net leaves the ball as fast as a free fall would, and nothing sets its place;
 #   - a fast ball that falls short, close under the next deck, clears the edge and has its speed back;
+#   - a ball that flies past the side of a deck is thrown onto it, not along it;
 #   - the sail opens for a pilot with no glide of their own, and stays open while it rises;
 #   - Kest climbs higher on a held sail than a pilot without a glide;
 #   - Space lets go of a cable, and so does a wall across it;
@@ -22,6 +23,8 @@ const RATES := [60, 90, 120]
 const STAGE := 5
 const NEXT_DECK := Rect2(-70.0, -514.0, 140.0, 130.0)
 const LIP := Vector3(0.0, 100.6, -640.0)
+const ROUND_DECK := Vector2(0.0, 520.0)
+const ROUND_DECK_M := 206.0
 
 var _t := T.new("open_sky_test")
 var _g
@@ -86,6 +89,7 @@ func _fly() -> void:
 	await _sails()
 	await _lets_go()
 	await _loses_the_fallen()
+	await _passes_a_deck()
 	print("OPEN_SKY " + JSON.stringify(_out))
 	quit(_t.verdict())
 
@@ -164,6 +168,23 @@ func _onto_the_deck(from: Vector3) -> Dictionary:
 		if _g.player.state.grounded and NEXT_DECK.has_point(Vector2(_ball().x, _ball().z)):
 			return {"over": true, "speed": _speed().z, "backward": backward, "at": _ball()}
 	return {"over": false, "speed": 0.0, "backward": backward, "at": _ball()}
+
+
+func _passes_a_deck() -> void:
+	for x: float in [232.0, -232.0]:
+		_start(Vector3(x, 60.0, 340.0), Vector3(0.0, 0.0, 45.0))
+		var throws := 0
+		var under := false
+		var stands := false
+		var frames := 0
+		while frames < 16 * _hz and not stands:
+			await physics_frame
+			frames += 1
+			throws += int(_ball().y < 30.0 and not under)
+			under = _ball().y < 30.0
+			stands = _g.player.state.grounded and Vector2(_ball().x, _ball().z).distance_to(ROUND_DECK) < ROUND_DECK_M
+		_t.check("a ball passing the bowl at x %d stands in it after one throw" % x, stands and throws == 1, "%d throws, %s" % [throws, _ball()])
+		_out["passing_seconds_%d" % x] = float(frames) / _hz
 
 
 # How far a held sail carries, and how high a throw takes it, for a pilot with and without a glide.

@@ -2,7 +2,8 @@ extends RefCounted
 
 # The net under a park with open sky. It takes a falling ball, slows it, and throws it back up
 # toward a deck it can land on. It only ever adds force, and the camera is never touched. A ball
-# that is heading for a deck keeps its own way. If a cliff stands close ahead, the net holds the
+# that is heading for a deck keeps its own way, and one that would pass a deck's side is pushed over
+# to it with no speed taken off. If a cliff stands close ahead, the net holds the
 # ball's speed back until it is over the edge, and then gives all of it back.
 
 const CATCH := "net_catch"
@@ -102,7 +103,7 @@ func _held(delta: float, velocity: Vector3) -> Vector3:
 	return -_own * clampf((velocity.dot(_own) - _own_limit) / delta, 0.0, HOLD_ACCEL)
 
 
-# Its own way if a deck lies ahead of it, else the nearest deck a throw can reach.
+# Its own way if that meets a deck, else toward the deck ahead, else the nearest one a throw can reach.
 func _choose_way(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var face := Vector3(facing.x, 0.0, facing.z)
@@ -151,8 +152,15 @@ func _choose_way(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 			cost += SIDE_SHARE * (far[(r + k) % RAYS] + far[r - k])
 		if cost < best:
 			best = cost
-			dir = _own if ahead else way
-			_send_speed = maxf(_out, flat.dot(_own)) if ahead else _out
+			dir = way
+			_send_speed = _out
+			if ahead and high[0] > -INF:
+				dir = _own
+				_send_speed = maxf(_out, flat.dot(_own))
+			elif ahead and flat.dot(_own) > _out:
+				# Only a push from the side: all the speed it brought stays on its own way.
+				dir = (way - _own * way.dot(_own)).normalized()
+				_send_speed = minf(_out, flat.length() * tan(_own.angle_to(way)))
 			_send_above = high[r] + RIM_CLEAR_M if far[r] <= CLIFF_REACH_M * 0.5 else -INF
 	for i in range(cliff_from, points.size()):
 		var h := float(ground[i])
