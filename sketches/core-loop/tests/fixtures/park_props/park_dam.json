@@ -140,41 +140,41 @@
    "id": "camp_a",
    "template": "camp",
    "at": [
-    -200,
-    -570
+    176,
+    -300
    ],
    "yaw_deg": 10,
-   "near": "dome_4"
+   "near": "headrace_bank_east"
   },
   {
    "id": "camp_b",
    "template": "camp",
    "at": [
-    100,
-    -600
+    190,
+    40
    ],
-   "yaw_deg": -40,
-   "near": "dome_8"
+   "yaw_deg": 320,
+   "near": "headrace_bank_east"
   },
   {
    "id": "yard_a",
    "template": "yard",
    "at": [
-    -410,
-    -630
+    192,
+    250
    ],
    "yaw_deg": 90,
-   "near": "dome_11"
+   "near": "east_rim"
   },
   {
    "id": "yard_b",
    "template": "yard",
    "at": [
-    20,
-    -700
+    -64,
+    250
    ],
-   "yaw_deg": 200,
-   "near": "dome_7"
+   "yaw_deg": 20,
+   "near": "construction_incline"
   }
  ],
  "litter": {

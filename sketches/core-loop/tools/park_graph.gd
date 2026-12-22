@@ -6,6 +6,7 @@ extends SceneTree
 #
 #   graph.bin    the graph src/world/park/park_graph.gd loads (nodes, edges, flags, d_landmark,
 #                d_spawn), zstd
+#   deposits.bin distance to the haul line, wall foot, grade and drainage on the ground grid, zstd
 #   graph.json   schema, map, the park file's, bake.json's, the tool's and graph.bin's sha256,
 #                the counts, and the ruling: route connectivity, the spawn check and the pocket
 #                table (every distance a path distance on this graph, PARK.md 2.12 readings;
@@ -62,10 +63,11 @@ extends SceneTree
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const Deposits := preload("res://tools/support/park_deposits.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
 const Parts := preload("res://src/build/parts.gd")
 
-const TOOL_FILES := ["res://tools/park_graph.gd", "res://src/world/park/park_graph.gd", "res://src/world/park/park_placement.gd", "res://src/combat/warden_swarm.gd"]
+const TOOL_FILES := ["res://tools/park_graph.gd", "res://tools/support/park_deposits.gd", "res://src/world/park/park_graph.gd", "res://src/world/park/park_placement.gd", "res://src/combat/warden_swarm.gd"]
 const PARK_DIR := "res://src/world/park"
 const OUT_DIR := "res://assets/park"
 
@@ -215,7 +217,15 @@ static func run(park_path: String, bake_dir: String, out_dir: String) -> Diction
 	file.store_buffer(graph.to_bytes())
 	file.close()
 
+	var deposits_path := out_dir + "/deposits.bin"
+	var deposits := FileAccess.open_compressed(deposits_path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if deposits == null:
+		return {"ok": false, "errors": ["cannot write %s: %s" % [deposits_path, error_string(FileAccess.get_open_error())]], "info": {}}
+	deposits.store_buffer(Deposits.bake(park, bake.ground, graph, built.line_path))
+	deposits.close()
+
 	var info := ruling(graph, park, built)
+	info["files"] = {"deposits.bin": FileAccess.get_sha256(deposits_path)}
 	info["schema"] = ParkGraph.SCHEMA
 	info["map"] = String(park["map"])
 	info["park_sha256"] = FileAccess.get_sha256(park_path)
@@ -249,6 +259,9 @@ static func freshness(park_path: String, bake_dir: String, graph_dir: String) ->
 		var got := FileAccess.get_sha256(check[1])
 		if got.is_empty() or info.get(check[0]) != got:
 			stale.append("%s: graph.json has %s, %s is %s; rerun tools/park_graph.gd" % [check[0], info.get(check[0]), check[1], got])
+	var deposits := FileAccess.get_sha256(graph_dir + "/deposits.bin")
+	if deposits.is_empty() or info.get("files", {}).get("deposits.bin") != deposits:
+		stale.append("deposits.bin missing or changed; rerun tools/park_graph.gd")
 	var tool_sha := tool_sha256()
 	if info.get("tool_sha256") != tool_sha:
 		stale.append("tool_sha256: graph.json has %s, the tool is %s; rerun" % [info.get("tool_sha256"), tool_sha])

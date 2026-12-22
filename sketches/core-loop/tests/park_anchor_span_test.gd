@@ -11,19 +11,7 @@ extends SceneTree
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Its few loose rocks are ground (spire stamps), so no field plants a post on a deck.
-const ISLANDS_POSTS := 0
-# Re-pinned 2026-10-23 (#241 gate, comment 6357833993): sinkhole 1281 -> 1282 at B12 #350 (main_tube_upper_post_11i moved
-# to (-27.3, -120.2) and now keeps a post); crown 5618 -> 5620 at B11 #321 (sentinel_36 and sentinel_50 moved and each now keeps a post).
-# Re-pinned 2026-10-26 (unit 10, the dam's canyon walls): dam 6059 -> 5184, because eighteen outskirts fields now stop
-# 12 m short of the walls' feet (park_dam.json hoodoo_1 to saguaro_26), so no post stands on a face.
-# Re-pinned 2026-10-30 for the same edge-post rule: dam 5184 -> 5177, flume 20 -> 16, pit 85 -> 79, sinkhole 1282 -> 1260,
-# crown 5620 -> 5436.
-# Re-pinned for Phase 2 park edits: pit 79 -> 62 (canal_saguaros resized [300, 10, 70] -> [260, 10, 44] in park_pit.json);
-# crown 5436 -> 5426 (watch_butte expanded [219, 110, 260] -> [239, 110, 260] at [0, -680.5] in park_crown.json).
-# Re-pinned 2026-12-21: sinkhole 1262 -> 0, with its needle fields. The ring posts over the caisson stand in a clear zone.
-# Re-pinned 2026-12-21: pit 62 -> 0; canal_saguaros was cut when the Pit rebuilt onto the straight south fall.
-const PINNED := {"dam": 5168, "flume": 16, "pit": 0, "sinkhole": 0, "crown": 5426}
+const ParkDefs := preload("res://src/core/park_defs.gd")
 
 var _t := T.new("park_anchor_span_test")
 
@@ -32,8 +20,39 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 
-func _park(name: String) -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_%s.json" % name))
+func _park(map_id: String) -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
+
+
+func _field_errors(park: Dictionary) -> Array:
+	var zones := ParkRecipes.clear_zones(park)
+	var lanes := zones.filter(func(z): return z.has("a"))
+	var solids := zones.filter(func(z): return not z.has("a"))
+	var radius := ParkRecipes.ANCHOR_POST_M * 0.5
+	var blocked := func(p: Vector2) -> bool:
+		return ParkRecipes.in_clear(lanes, p, radius) or ParkRecipes.in_clear(solids, p,
+			radius + ParkRecipes.ANCHOR_RUNOUT_M, radius + ParkRecipes.ANCHOR_SIDE_M)
+	var errors := []
+	for row: Dictionary in ParkRecipes.placed_rows(park):
+		if not ParkRecipes.is_anchor_field(row):
+			continue
+		var posts := ParkRecipes.anchor_posts(row, zones)
+		for post in posts:
+			if blocked.call(post):
+				errors.append([row.id, "obstructs route", post])
+		# With no lanes and no natural scatter, this is the regular lattice before clearance.
+		var grid := ParkRecipes.anchor_posts(row.merged({"landform": ""}, true))
+		for point in grid:
+			if blocked.call(point):
+				continue
+			var found := false
+			for post in posts:
+				if point.distance_to(post) <= ParkRecipes.ANCHOR_STAND_JITTER_M:
+					found = true
+					break
+			if not found:
+				errors.append([row.id, "missing post", point])
+	return errors
 
 
 func _posts(park: Dictionary) -> int:
@@ -46,13 +65,14 @@ func _posts(park: Dictionary) -> int:
 
 
 func _run() -> void:
-	var islands := _park("islands")
-	_t.eq("(a) islands plants no loose posts", _posts(islands), ISLANDS_POSTS)
+	var islands := _park("park_islands")
+	_t.eq("(a) islands plants no loose posts", _posts(islands), 0)
 	_t.check("(a) no islands row spans the park", not islands["park_rows"].any(func(row: Dictionary) -> bool: return ParkRecipes.spans_park(row, islands)))
 	var footprints := ParkRecipes.clear_zones(islands).filter(func(z: Dictionary) -> bool: return not z.has("a"))
 	_t.check("(a) no footprint zone is 1,600 m across", footprints.all(func(z: Dictionary) -> bool: return (z["size"] as Vector2).y < 1600.0))
-	for name: String in PINNED:
-		_t.eq("(b) %s post count" % name, _posts(_park(name)), PINNED[name])
+	for stage in ParkDefs.DEFS:
+		var errors := _field_errors(_park(stage.map))
+		_t.check("(b) %s keeps clear posts and open routes" % stage.map, errors.is_empty(), str(errors.slice(0, 5)))
 	var lanes := ParkRecipes.clear_zones(islands).filter(func(z: Dictionary) -> bool: return z.has("a"))
 	_t.check("(c) islands keeps route lanes (%d)" % lanes.size(), lanes.size() > 0)
 	var park := {

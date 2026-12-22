@@ -1,9 +1,12 @@
 {
-  "bake_sha256": "9747f6946c4597ac0953d89e116135467d1a32c26f992cd43b77145d388a0577",
+  "bake_sha256": "8fb66a396993d66f8789668167c248848fac2d9294733ac1fbcf344744ae57b4",
   "beacon_ok": true,
   "breaches": [],
   "bytes": 827799,
   "edges": 321135,
+  "files": {
+    "deposits.bin": "c8326075ae4cd14694b3d1fc35e5bffd39d77968417cd01eb771e1ff869fc891"
+  },
   "first_failed": "",
   "flags": {
     "deck": 68,
@@ -161,7 +164,7 @@
       "value": 1.624
     }
   ],
-  "tool_sha256": "64fc43a757b7d56084afe27cca57c5d6f4b0c3505a25d313dfba8e4376726913",
+  "tool_sha256": "a4d1207be4b2c8c7aaa1e4b0e57acc2b6c32450ab70568debf7c96b7f13fe7a7",
   "zones": {
     "anchors": [
       {

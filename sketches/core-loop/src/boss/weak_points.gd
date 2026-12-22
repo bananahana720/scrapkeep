@@ -38,6 +38,10 @@ func active() -> bool:
 	return enabled and not _parts.is_empty()
 
 
+func unbroken() -> int:
+	return _parts.values().filter(func(part: Dictionary) -> bool: return part["state"] != BROKEN).size()
+
+
 func judge(hit: Dictionary) -> Dictionary:
 	var id := String(hit.get("point", ""))
 	var result := {"gain_scale": 1.0, "point": id, "damage": 0.0, "broke": false, "removes": ""}

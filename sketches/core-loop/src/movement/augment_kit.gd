@@ -64,6 +64,8 @@ var dismount_fired := false
 var dismount_velocity := Vector3.ZERO
 var slingshot = AbilityState.Gauge.new(Augments.SLINGSHOT_CHARGE)
 var slingshot_aim := {}
+# The pack is attacking the hung ball.
+var hemmed_in := false
 
 var vault_faces := {}
 var last_vault_face := ""
@@ -180,6 +182,7 @@ func clear_runtime() -> void:
 	last_vault_face = ""
 	vault_aim = {}
 	slingshot_aim = {}
+	hemmed_in = false
 	lock_body = null
 	rewind_left = 0.0
 	movement_buffer = 0.0

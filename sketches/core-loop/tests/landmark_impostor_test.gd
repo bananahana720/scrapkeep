@@ -7,8 +7,7 @@ extends SceneTree
 # that every stand-in vertex sits inside FAR_SHARE of the far plane, that every one lies on the eye ray of its full-size
 # vertex (so it covers the same pixels), and how many of those pixels clear the baked terrain: the height in pixels at
 # 1080 lines of the vertices whose ray from the eye no baked ground blocks must reach MIN_PX. The sinkhole is a hole in
-# the plateau, under grade from every drop-in, so it only reports its figure (BELOW_GRADE); terrain hides the flume's tower
-# from its spawn (RIDGE_HIDDEN). The ancient beam marks both.
+# the plateau, under grade from every drop-in, so it only reports its figure (BELOW_GRADE).
 # Planted: a landmark that stands inside the reach keeps its own views and shows no stand-in.
 
 const T := preload("res://tests/support/t.gd")
@@ -31,11 +30,6 @@ const BAKE_SIDE := 801
 const DATUM := {"park_dam": 0.0, "park_flume": 0.0, "park_pit": -100.0, "park_sinkhole": 0.0, "park_islands": 200.0,
 	"park_crown": -12.0}
 const BELOW_GRADE := ["park_sinkhole"]
-# Stages whose baked terrain hides the whole landmark from a ground-level eye at spawn: park_flume's spawn (-460, -650,
-# ground 109) looks at the tower top (300, 90, 560) over a ridge near (-209, -251) at 138.8, so an eye needs y 162.8
-# there. The test asserts the ridge still blocks, so a terrain change that opens the view fails here and drops the entry.
-const RIDGE_HIDDEN := ["park_flume"]
-
 var t := T.new("landmark_impostor_test")
 
 
@@ -92,11 +86,6 @@ func _run() -> void:
 			map_id, eye.distance_to(place.origin), impostor.scale_for(eye, FAR), total, visible.size(), px, LINES])
 		if map_id in BELOW_GRADE:
 			t.check("%s reports its figure (under grade, the beam marks it)" % map_id, true, "%.1f px" % px)
-		elif map_id in RIDGE_HIDDEN:
-			var top: Array = row["sight_top"]
-			t.check("%s terrain still hides the landmark from spawn (the beam marks it)" % map_id,
-				not clear_ray(ground, eye, Vector3(float(top[0]), float(top[1]), float(top[2]))) and visible.is_empty(),
-				"%d visible vertices" % visible.size())
 		else:
 			t.check("%s reads from the drop-in" % map_id, px >= MIN_PX, "%.1f px, need %.0f" % [px, MIN_PX])
 		if map_id == "park_dam":

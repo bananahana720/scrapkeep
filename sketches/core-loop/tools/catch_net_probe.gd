@@ -230,7 +230,7 @@ func _done(trial: Dictionary) -> bool:
 	if push != Vector3.ZERO:
 		player.add_external_accel(push)
 	trial.ticks += 1
-	trial.rolled = trial.rolled + 1 if player.state.on_floor() else 0
+	trial.rolled = trial.rolled + 1 if player.state.on_floor() and terrain.height(p.x, p.z) > terrain.map().sky_below() else 0
 	if trial.turns != null and trial.ticks % (hz * TURNS_S) == 0:
 		player.drive_basis = Basis(Vector3.UP, trial.turns.randf_range(0.0, TAU))
 	return false

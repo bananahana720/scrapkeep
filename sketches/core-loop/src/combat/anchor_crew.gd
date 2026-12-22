@@ -195,7 +195,7 @@ func on_struck(_kind_hit: String, _part: String, _result: Dictionary) -> void:
 
 
 func anchor() -> Vector3:
-	return global_position + Vector3.UP * POST_HEIGHT
+	return global_position + Vector3.UP * POST_HEIGHT * body_size
 
 
 func _commit(to_ball: Vector3) -> Node3D:

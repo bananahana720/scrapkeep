@@ -3,6 +3,7 @@ extends "res://src/combat/enemy.gd"
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -342,6 +343,7 @@ func _begin_attack(to_ball: Vector3) -> void:
 	heading = heading.normalized()
 	_home = global_position
 	_attack_wind = _wind_scale()
+	AttackBudget.claim(self, _seconds("wind") + (_seconds("strike") if attack in ["drop", "dump"] else 0.0))
 	var reach := 4.0
 	match attack:
 		"sweep":
@@ -442,12 +444,17 @@ func _trigger_perch_drop(at: Vector3) -> void:
 			world_node.ctx.events.world_fact.emit("perch_dropped", at)
 
 
+# The push a landed `id` attack asks for, pointing along `direction`.
+static func strike_push(id: String, direction: Vector3) -> Vector3:
+	return direction * float(ATTACKS[id].shove) + Vector3.UP * 4.0
+
+
 func _land(direction: Vector3) -> void:
 	if not attack in ["drop", "dump", "whip"]:
 		_hits_this_strike += 1
 	hits_landed += 1
 	landed_attack = String(ATTACK_IDS.get(attack, ""))
-	hit_player.emit(float(ATTACKS[attack].damage), direction * float(ATTACKS[attack].shove) + Vector3.UP * 4.0)
+	deal_big_hit(strike_push(attack, direction))
 
 
 func _open_weak_window() -> void:

@@ -8,6 +8,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const IslandEdge := preload("res://src/combat/island_edge.gd")
 const BallastHeavy := preload("res://src/combat/ballast_heavy.gd")
@@ -301,6 +302,9 @@ func _spot_supported(spot: Vector2, max_slope: float) -> bool:
 
 
 func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vector2, affix := "") -> int:
+	if dial_stage > 0:
+		kind_name = PackMuster.stand_in(kind_name, world, dial_stage)
+	count = mini(count, PackMuster.MAX_PACK)
 	var kind := KIND_NAMES.find(kind_name)
 	if kind == -1 or _kind_stopped(kind):
 		return 0
@@ -373,8 +377,32 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 		taken.append(chosen)
 		queued += 1
 	if queued > 0:
+		_rank_last(queued, ball)
 		_pack_seq += 1
 	return queued
+
+
+func _rank_last(count: int, ball: Vector2) -> void:
+	var pack := arrivals.slice(arrivals.size() - count)
+	var ranks := PackMuster.ranks(pack.map(func(a: Dictionary) -> String: return KIND_NAMES[a["kind"]]))
+	for i in pack.size():
+		# Decide the side once. A second hull just inside the exclusion circle
+		# would get a warning but be silently dropped when the wave lands.
+		var at: Vector2 = pack[i].at
+		if not ranks[i].lead and at.x < ball.x:
+			ranks[i]["twin_left"] = true
+		pack[i]["rank"] = ranks[i]
+
+
+# A pack whose leader found the ball on its landing spot still needs a leader.
+func _succeed(fallen: Dictionary, due: Array[Dictionary]) -> void:
+	if not bool(fallen.get("rank", {}).get("lead", false)):
+		return
+	var heirs := (due + arrivals).filter(func(a: Dictionary) -> bool: return a.has("rank") and int(a.get("pack", -1)) == int(fallen["pack"]))
+	if heirs.is_empty():
+		return
+	var heir: Dictionary = heirs[PackMuster.leader_of(heirs.map(func(a: Dictionary) -> String: return KIND_NAMES[a["kind"]]))]
+	heir["rank"] = PackMuster.promote(heir["rank"], fallen["rank"])
 
 
 func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := Vector2.ZERO,
@@ -389,10 +417,12 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	var due: Array[Dictionary] = []
 	for a in arrivals:
 		a["left"] -= delta
+	var fallen: Array[Dictionary] = []
 	for a in arrivals.duplicate():
 		if a["left"] <= 0.0:
 			arrivals.erase(a)
 			if a.has("home") and not home_live(a.home):
+				fallen.append(a)
 				continue
 			var at: Vector2 = a.get("exit", a.at)
 			if at.distance_to(ball) >= MIN_GAP and not _kind_stopped(a["kind"]):
@@ -410,7 +440,13 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 					spawn["requested"] = true
 				if a.has("home"):
 					spawn["home"] = a["home"]
+				if a.has("rank"):
+					spawn["rank"] = a["rank"]
 				due.append(spawn)
+			else:
+				fallen.append(a)
+	for a in fallen:
+		_succeed(a, due)
 	if paused:
 		return due
 	var quiet := _breathe(delta, ball, _heading(velocity, forward))
@@ -640,11 +676,13 @@ func _draw_credit() -> Dictionary:
 
 func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, room := 0) -> int:
 	extras_placed = 0
-	var extra := mini(PackPressure.crew_extra(dial_stage), room - kinds.size())
+	if dial_stage > 0:
+		kinds = PackMuster.cast(kinds, world, dial_stage)
+	var extra := mini(PackPressure.crew_extra(dial_stage), mini(room, PackMuster.MAX_PACK) - kinds.size())
 	if extra > 0 and kinds.size() >= 2:
 		kinds = kinds.duplicate()
 		for _i in extra:
-			kinds.append("chaser")
+			kinds.append(PackMuster.runner(world))
 	else:
 		extra = 0
 	var queued := 0
@@ -700,6 +738,8 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 		queued += 1
 		if extra > 0 and i >= kinds.size() - extra:
 			extras_placed += 1
+	if queued > 0:
+		_rank_last(queued, ball)
 	if _park_map == null or queued > 0:
 		_pack_seq += 1
 	if affixed and queued > 0:
@@ -813,6 +853,8 @@ func _read_homes(map_id: String) -> void:
 	for row in map.park.home_rows:
 		var home: Dictionary = row.duplicate(true)
 		home.broken = false
+		if dial_stage > 0:
+			home.enemy = PackMuster.stand_in(String(home.enemy), world, dial_stage)
 		homes.append(home)
 		var rein: Dictionary = home.get("reinforce", {})
 		_home_timers[home.id] = maxf(1.0, float(rein.get("every_s", 30.0)))
@@ -908,11 +950,16 @@ func rib_cache_spots(count: int, seed: int) -> Array[Vector3]:
 	if _park_map != null:
 		park = _park_map.park
 		spawn = Vector2(float(park.spawn.at[0]), float(park.spawn.at[1]))
-	return rib_spots(graph, spawn, count, seed, grind_rows(park), rib_min_doors(String(park.get("map", ""))))
+	return rib_spots(graph, spawn, count, seed, grind_rows(park), rib_min_doors(String(park.get("map", ""))),
+			rib_detour_max(park))
 
 
 static func rib_min_doors(map_id: String) -> int:
 	return int(RIB_MIN_DOORS.get(map_id, ParkGraph.ANCHOR_MIN_DOOR_NODES))
+
+
+static func rib_detour_max(park: Dictionary) -> float:
+	return float(park.get("rib_detour_m", RIB_DETOUR_MAX_M))
 
 
 static func grind_rows(park: Dictionary) -> Dictionary:
@@ -924,7 +971,7 @@ static func grind_rows(park: Dictionary) -> Dictionary:
 
 
 static func rib_spots(graph, spawn: Vector2, count: int, seed: int, grind := {},
-		min_doors := ParkGraph.ANCHOR_MIN_DOOR_NODES) -> Array[Vector3]:
+		min_doors := ParkGraph.ANCHOR_MIN_DOOR_NODES, detour_max := RIB_DETOUR_MAX_M) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var direct: float = graph.d_landmark(spawn) if spawn != Vector2.INF else INF
 	var pool := []
@@ -943,7 +990,7 @@ static func rib_spots(graph, spawn: Vector2, count: int, seed: int, grind := {},
 			continue
 		var land: float = graph.d_landmark_node(best)
 		var detour: float = best_d + land - direct
-		if detour <= RIB_DETOUR_MAX_M and land >= RIB_LANDMARK_CLEAR_M:
+		if detour <= detour_max and land >= RIB_LANDMARK_CLEAR_M:
 			pool.append(best)
 		else:
 			rest.append([detour, best])
@@ -1154,6 +1201,7 @@ func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive:
 				"home": id, "role": Cards.role_of(kind_name), "vignette": "camp_door"})
 			queued += 1
 		if queued > 0:
+			_rank_last(queued, ball)
 			_pack_seq += 1
 			_home_timers[id] = maxf(1.0, float(rein.get("every_s", 30.0)))
 			_arrivals_made += 1

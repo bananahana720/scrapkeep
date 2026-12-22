@@ -82,6 +82,12 @@ const ROLL_SPEED := 50.0
 const ROLL_ACCEL := 250.0
 const SIDES := 12
 const SIDE_LOOKS_M: Array[float] = [4.0, 12.0, 24.0, 40.0]
+# With a wall on every side the ball lies in a shaft. There the net brings it to rest beside one wall and throws it across,
+# in a steep arc to a near place.
+const SHAFT_ALONG := 13.0
+const SHAFT_ROLL_S := 0.8
+const SHAFT_PULL := 6.0
+const SHAFT_WALL_M := 5.0
 # A ball that steers past its deck is pushed no harder than this. The stick itself gives it a sixth of that in the air.
 const LEAD_ACCEL := 40.0
 const LEAD_S := 0.25
@@ -129,6 +135,9 @@ var _second_lands := 0.0
 # The deck the ball rolls away from to make room, if it does.
 var _too_close := Vector3.INF
 var _hung := 0.0
+var _in_shaft := false
+var _rest := Vector3.ZERO
+var _across := Vector3.ZERO
 # Whether any place was near enough for an arc, blocked or not, and the way to the nearest one.
 var _reaches := false
 var _to_nearest := Vector2.ZERO
@@ -205,6 +214,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_f
 			_rolls = 0
 			_roll_left = 0.0
 			_hung = 0.0
+			_in_shaft = false
 			_too_close = Vector3.INF
 			_rank(ball, velocity, facing)
 			return _hang(delta, ball, velocity, facing)
@@ -312,8 +322,10 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	_way = Vector2(velocity.x, velocity.z) if _rolls == 0 else Vector2(_brought.x, _brought.z)
 	if _way.length() < OWN_WAY_SPEED or _brought.length() < REBOUND_SPEED:
 		_way = Vector2(facing.x, facing.z)
+	if _in_shaft:
+		_way = -Vector2(_across.x, _across.z)
 	_way = _way.normalized()
-	_want = clampf(_brought.length(), _out, ALONG_MOST)
+	_want = SHAFT_ALONG if _in_shaft else clampf(_brought.length(), _out, ALONG_MOST)
 	var here := Vector2(ball.x, ball.z)
 	var from := ball.y + _up * THROW_LONG_S * 0.5
 	var ahead := PackedFloat64Array()
@@ -392,7 +404,7 @@ func _look(ball: Vector3, velocity: Vector3) -> bool:
 
 # Only a slow arc was found. Once in each catch the ball stops looking and rolls away from that deck.
 func _makes_room() -> bool:
-	if not _second_best.is_finite() or _second_lands >= LANDS_SLOW or _rolls == ROLLS or _too_close.is_finite():
+	if not _second_best.is_finite() or _second_lands >= LANDS_SLOW or _in_shaft or _rolls == ROLLS or _too_close.is_finite():
 		return false
 	_too_close = _second_best
 	_ranked.clear()
@@ -404,6 +416,9 @@ func _hang(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> V
 	_hung += delta
 	if _roll_left > 0.0:
 		_roll_left -= delta
+		if _in_shaft:
+			_roll_way = Vector3(_rest.x - ball.x, 0.0, _rest.z - ball.z) * SHAFT_PULL
+			_roll_way = _roll_way.limit_length(ROLL_SPEED)
 		if _roll_left > 0.0:
 			return Vector3.UP * _gravity + (_roll_way - velocity).limit_length(ROLL_ACCEL * delta) / delta + _held_in(ball, velocity)
 		_rank(ball, velocity, facing)
@@ -417,8 +432,8 @@ func _hang(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> V
 			_left = THROW_LONG_S
 			return _throw(delta, ball, velocity)
 		_rolls += 1
-		_roll_left = ROLL_S
 		_roll_way = _open_side(ball)
+		_roll_left = SHAFT_ROLL_S if _in_shaft else ROLL_S
 	return Vector3.UP * (_gravity - velocity.y / delta) + _held_in(ball, velocity)
 
 
@@ -441,6 +456,7 @@ func _open_side(ball: Vector3) -> Vector3:
 	var best := Vector2.ZERO
 	var most := -INF
 	var far := SIDE_LOOKS_M[0]
+	_in_shaft = Array(room).max() < SIDE_LOOKS_M[-1]
 	# Nearer to a deck if none is in reach, else on along its own way if that is open, else back.
 	var against := _way
 	if not _reaches:
@@ -452,14 +468,28 @@ func _open_side(ball: Vector3) -> Vector3:
 	for r in SIDES:
 		var way := Vector2.from_angle(TAU * r / SIDES)
 		var open := room[r] * 4.0 - way.dot(against)
-		for k in [1, 2, 3]:
+		for k in range(1, 4):
 			open += room[(r + k) % SIDES] + room[r - k]
 		if open > most and room[r] > SIDE_LOOKS_M[0]:
 			most = open
 			best = way
 			far = room[r]
 	best = -_way if best == Vector2.ZERO else best
+	if _in_shaft:
+		_across = Vector3(best.x, 0.0, best.y)
+		_rest = ball + _across * maxf(_wall_ahead(here, best, ball.y) - SHAFT_WALL_M, 0.0)
 	return Vector3(best.x, 0.0, best.y) * minf(ROLL_SPEED, far / ROLL_S)
+
+
+func _wall_ahead(here: Vector2, way: Vector2, y: float) -> float:
+	var points := PackedVector2Array()
+	for m in int(SIDE_LOOKS_M[-1]):
+		points.append(here + way * (m + 1))
+	var ground: Variant = _heights.call(points)
+	for m in points.size():
+		if float(ground[m]) > y - Tuning.RADIUS:
+			return m
+	return SIDE_LOOKS_M[-1]
 
 
 func _throw(delta: float, ball: Vector3, velocity: Vector3) -> Vector3:
