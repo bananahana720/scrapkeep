@@ -210,7 +210,7 @@ func _from_chimney(map, column) -> void:
 		if String(row.id).begins_with("fall_hill_") and eye.y < tower.y - 60.0:
 			for part in 21:
 				var h := part / 20.0
-				var puff: Vector3 = column.home + column._rise * h + column._wind * h * h
+				var puff: Vector3 = column.sight_point(h)
 				var thick: float = (14.0 + 51.0 * sqrt(h)) * float(mark.smoke.width) * 1.7
 				var way := eye.direction_to(tower)
 				var off := Vector2(puff.x, puff.z) - eye

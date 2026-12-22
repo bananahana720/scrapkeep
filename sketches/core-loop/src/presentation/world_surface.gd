@@ -122,7 +122,7 @@ func load_park(id: String, rows: Array, works := {}) -> void:
 	_deposits = _read_deposits(id) if _row.get("deposits", true) else null
 	if _row.has("column_m"):
 		_lava = _lava_field(rows)
-	if not works.is_empty():
+	if not works.get("rows", []).is_empty():
 		_works = _read_works(id)
 		_works_rect = Vector4(works.origin[0], works.origin[1], WORKS_SIDE, WORKS_SIDE)
 	if _row.has("tops"):
