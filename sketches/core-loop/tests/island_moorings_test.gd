@@ -123,6 +123,10 @@ func _marks(player: Player, hand: Warden, driver) -> void:
 	asked = driver.plate_targets(hand)
 	t.eq("one mark in the bowl", asked.map(func(row): return row.what), ["wheel"])
 	t.eq("the nearer wheel", asked[0].at, Islands.WHEELS[0].mouth)
+	player.reset_to(Vector3(150, 105, 197), Vector3(-0.6, 0.0, 0.8) * 34.0)
+	await physics_frame
+	await physics_frame
+	t.eq("the kite's flight reaches no rope, so it is shown a wheel", driver.plate_targets(hand).map(func(row): return row.what), ["wheel"])
 	t.eq("the goal has a row of its own", driver.plate_reading(hand).job, "cut_rope")
 
 

@@ -4,6 +4,7 @@ extends SceneTree
 # ropes it meets. No rope stands here: the paths go to a file, so that any placing of them can be judged by the same flights.
 #   godot --headless --audio-driver Dummy --fixed-fps 90 --path sketches/core-loop --script res://tools/isle_rope_flights.gd \
 #     -- --out=/abs/flights.json --count=20
+# --only=kite,tram flies just those ways.
 # With --road in place of those two it rolls a ball over the road out instead, at both ends of where its crest may lie.
 # Real Jolt contacts, the real sail, drag and net, no enemies and no rescue.
 const Terrain := preload("res://src/world/terrain.gd")
@@ -48,6 +49,7 @@ var tuning
 var rng := RandomNumberGenerator.new()
 var count := 20
 var out := ""
+var only := PackedStringArray()
 var jobs: Array[Dictionary] = []
 var done: Array[Dictionary] = []
 var fight := Fight.new()
@@ -58,6 +60,8 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out = arg.trim_prefix("--out=")
+		if arg.begins_with("--only="):
+			only = arg.trim_prefix("--only=").split(",")
 		if arg.begins_with("--count="):
 			count = int(arg.trim_prefix("--count="))
 	Engine.physics_ticks_per_second = HZ
@@ -81,6 +85,8 @@ func _run() -> void:
 		quit()
 		return
 	_plan()
+	if not only.is_empty():
+		jobs = jobs.filter(func(job: Dictionary) -> bool: return job.way in only)
 	var trials := []
 	for i in mini(POOL, jobs.size()):
 		var player := PlayerBall.new()
@@ -173,9 +179,11 @@ func _tell() -> void:
 	for row in done:
 		var key := "%s %d" % [row.way, row.speed]
 		if not rows.has(key):
-			rows[key] = {"of": 0, "hit": 0, "ropes": [0, 0, 0], "late": []}
+			rows[key] = {"of": 0, "called": 0, "misled": 0, "hit": 0, "ropes": [0, 0, 0], "late": []}
 		var tally: Dictionary = rows[key]
 		tally.of += 1
+		tally.called += int(row.called >= 0)
+		tally.misled += int(row.called >= 0 and row.rope < 0)
 		if row.rope >= 0:
 			tally.hit += 1
 			tally.ropes[row.rope] += 1
@@ -183,7 +191,7 @@ func _tell() -> void:
 	for key: String in rows:
 		var tally: Dictionary = rows[key]
 		tally.late.sort()
-		print("ROPE %-18s hit %3d of %3d  ropes 1/2/3 = %s  after %s s" % [key, tally.hit, tally.of, tally.ropes,
+		print("ROPE %-18s hit %3d of %3d  ropes 1/2/3 = %s  marked %d, marked and missed %d  after %s s" % [key, tally.hit, tally.of, tally.ropes, tally.called, tally.misled,
 			"%.1f to %.1f" % [tally.late[0], tally.late[-1]] if tally.late else "-"])
 
 
@@ -224,9 +232,9 @@ func _start(player: PlayerBall) -> Dictionary:
 	player.source.press = {}
 	player.reset_to(job.at, job.v)
 	player.drive_basis = Basis.looking_at(job.look)
-	return {"player": player, "job": job, "ticks": 0, "thrown": -1, "down": 0,
+	return {"player": player, "job": job, "fight": Fight.new(), "ticks": 0, "thrown": -1, "down": 0,
 		"net": CatchNet.made_for(terrain.map(), tuning.f("gravity"), terrain.heights, tuning.f("cruise")),
-		"row": {"way": job.way, "speed": job.speed, "path": [], "thrown": -1, "rope": -1, "met_s": 0.0}}
+		"row": {"way": job.way, "speed": job.speed, "path": [], "thrown": -1, "rope": -1, "met_s": 0.0, "called": -1}}
 
 
 func _over(trial: Dictionary) -> bool:
@@ -240,6 +248,8 @@ func _over(trial: Dictionary) -> bool:
 	if trial.row.rope < 0 and (not job.net or trial.thrown >= 0):
 		trial.row.rope = fight.rope_at(terrain, p)
 		trial.row.met_s = snappedf(now, 0.01)
+		# Would the fight's mark send this flight to a rope?
+		trial.row.called = maxi(trial.row.called, trial.fight.rope_called(p, v))
 	var push: Vector3 = trial.net.step(1.0 / HZ, p, v, -player.drive_basis.z, player.kit.gliding)
 	if push != Vector3.ZERO:
 		player.add_external_accel(push)

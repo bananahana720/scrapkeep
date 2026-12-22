@@ -44,9 +44,17 @@ const WHEELS := [
 	{"first": "bullwheel_west_1", "mouth": Vector3(-140, 50, 492), "ropes": [2, 0]},
 ]
 const FORK := {0: "bullwheel_west_3", 2: "bullwheel_west_5"}
-# Above this the ball is on its way to a rope, below the other it needs a way up.
-const ALOFT := 68.0
-const GROUNDED := 60.0
+# A rope is within reach of a ball so near, and so high above the bowl for every metre to it. Once it is, less will do.
+# A ball that comes from too far, like the one from the kite, is shown a wheel instead.
+const REACH_M := 235.0
+const REACH_FROM_Y := 60.0
+const REACH_RISE := 0.12
+const REACH_KEEP := 0.05
+# It must also head for the rope: so far beside it at most.
+const PAST_M := 24.0
+const PAST_KEEP_M := 34.0
+# This near its mouth a ride has just begun on a wheel. What it leads to is marked until the ball is down again.
+const BOARDED_M := 14.0
 const FIGHT_NEAR := 380.0
 const FIGHT_FAR := 420.0
 # A wheel must be so much nearer before the mark leaves the other one.
@@ -100,6 +108,7 @@ var _next_string := 0
 var _near := false
 var _aloft := false
 var _wheel := -1
+var _aboard := -1
 var _rope := -1
 var _idle := 0.0
 
@@ -211,6 +220,7 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	_missed = false
 	_next_string = _next_rope(i)
 	_idle = 0.0
+	_aboard = -1
 	_run_cables(w)
 	_view.part_braid(i, at, across)
 	if is_instance_valid(_rig):
@@ -328,20 +338,49 @@ func _find_way(w, at: Vector3, v: Vector3, delta: float) -> void:
 	elif out > FIGHT_FAR:
 		_near = false
 	_idle += delta
-	_aloft = at.y > (GROUNDED if _aloft else ALOFT)
-	var best := -INF
-	for i in FEET.size():
-		var to := (slice_at(i, at.y) - at).slide(Vector3.UP)
-		var ahead := v.slide(Vector3.UP).normalized().dot(to.normalized()) - to.length() / 400.0 + (0.15 if i == _rope else 0.0)
-		if not gone[i] and ahead > best:
-			best = ahead
-			_rope = i
+	var world = w.fleet.ctx.get("world") if w.fleet != null and w.fleet.ctx != null else null
+	var riding: bool = world != null and world.ride != null
+	if riding:
+		for i in WHEELS.size():
+			if at.distance_to(WHEELS[i].mouth) < BOARDED_M:
+				_aboard = i
+	elif at.y < REACH_FROM_Y:
+		_aboard = -1
+	if _aboard >= 0 and _leads(WHEELS[_aboard]):
+		_rope = WHEELS[_aboard].ropes.filter(func(i: int) -> bool: return not gone[i])[0]
+		_aloft = true
+	else:
+		rope_called(at, v)
 	var nearest := INF
 	for i in WHEELS.size():
 		var away := at.distance_to(WHEELS[i].mouth) - (NEARER_M if i == _wheel else 0.0)
 		if _leads(WHEELS[i]) and away < nearest:
 			nearest = away
 			_wheel = i
+
+
+# The uncut rope this flight can meet if nobody steers, or -1. Honest or not at all: a rope is never shown to a ball
+# that is too low for it, too far from it or on its way past it.
+func rope_called(at: Vector3, v: Vector3) -> int:
+	var way := v.slide(Vector3.UP).normalized()
+	var best := INF
+	var found := -1
+	for i in FEET.size():
+		if gone[i]:
+			continue
+		var to := (slice_at(i, at.y) - at).slide(Vector3.UP)
+		var gap := to.length()
+		var held := _aloft and i == _rope
+		if gap > REACH_M or to.dot(way) <= 0.0 or absf(to.dot(way.cross(Vector3.UP))) > (PAST_KEEP_M if held else PAST_M) \
+				or at.y - REACH_FROM_Y <= gap * (REACH_KEEP if held else REACH_RISE):
+			continue
+		if gap - (NEARER_M if held else 0.0) < best:
+			best = gap - (NEARER_M if held else 0.0)
+			found = i
+	_aloft = found >= 0
+	if found >= 0:
+		_rope = found
+	return found
 
 
 func _leads(wheel: Dictionary) -> bool:
