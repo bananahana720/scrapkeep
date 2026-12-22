@@ -172,6 +172,7 @@ for i in range(4):
     block(hinge + hook @ v3((0.10 + i * 0.15, 0, 1.56)), (0.143, 0.04, 0.84), PAINT, turn=hook, bevel=0.005)
 for z in (1.28, 1.84):
     block(hinge + hook @ v3((0.32, 0.032, z)), (0.60, 0.025, 0.09), PAINT, turn=hook, bevel=0.004)
+    block(hinge + v3((0.03, -0.03, z)), (0.06, 0.11, 0.07), IRON, bevel=0.005)  # the pin in the wall it hangs on
 for z in (0.28, 0.98):
     block((door_x, front - 0.088, z), (0.72, 0.025, 0.09), PAINT, bevel=0.004)
 
@@ -283,7 +284,7 @@ for s in (1, -1):
 keep(body.tube("axle", [on(-0.30, 0, 0), on(0.13, 0, 0)], [0.035, 0.035], 12), IRON)
 # The arm, drawn level: paddle toward the road, round weight behind.
 arm = []
-sect = [(0.19, 0.075), (0.9, 0.060), (ARM_LONG - 0.30, 0.040)]
+sect = [(0.10, 0.075), (0.9, 0.060), (ARM_LONG - 0.30, 0.040)]
 for (r_a, h_a), (r_b, h_b) in zip(sect, sect[1:]):
     rows = [on(x, r, s * h) for r, h in ((r_a, h_a), (r_b, h_b)) for x, s in ((-0.235, -1), (-0.205, -1), (-0.205, 1), (-0.235, 1))]
     arm.append(body.outward(body.obj("bar", rows, body.net((2, 4), close_u=True) + [(0, 1, 2, 3), (4, 5, 6, 7)])))
@@ -302,13 +303,14 @@ D = DESK
 block(D + v3((0, 0, DESK_TOP - 0.02)), (1.10, 0.52, 0.04), WOOD, bevel=0.008, cell=0.3)
 for sx in (1, -1):
     for sy in (1, -1):
-        block(D + v3((sx * 0.49, sy * 0.20, (DESK_TOP - 0.04) / 2)), (0.06, 0.06, DESK_TOP - 0.04), WOOD, bevel=0.008)
+        block(D + v3((sx * 0.49, sy * 0.20, (DESK_TOP - 0.08) / 2)), (0.06, 0.06, DESK_TOP), WOOD, bevel=0.008)
     block(D + v3((sx * 0.49, 0, 0.20)), (0.035, 0.36, 0.05), WOOD)
 block(D + v3((0, 0.225, DESK_TOP - 0.11)), (0.96, 0.025, 0.14), WOOD)
-# One lantern on a bent hook at the corner the ball comes from, as high as his face and out of the way of it.
-LIGHT = D + v3((-0.53, 0.42, 1.60))
+# One lantern on a bent hook, on the side the ball comes from: just above his cap's peak, so it lights his face and never
+# hangs before it, neither from the road nor from the plate.
+LIGHT = D + v3((-0.80, 0.02, 1.88))
 corner = D + v3((-0.53, 0.20, DESK_TOP - 0.03))
-keep(body.tube("hook", body.curve([corner, corner + v3((0, -0.02, 0.60)), corner + v3((0, 0.00, 1.06)), corner + v3((0, 0.12, 1.17)), LIGHT + v3((0, -0.01, 0.40)), LIGHT + v3((0, 0, 0.27))], 4), [0.012] * 21, 7), IRON)
+keep(body.tube("hook", body.curve([corner, corner + v3((0, -0.01, 0.70)), corner + v3((-0.02, -0.03, 1.32)), corner + v3((-0.13, -0.10, 1.46)), LIGHT + v3((0.01, 0, 0.40)), LIGHT + v3((0, 0, 0.27))], 4), [0.013] * 21, 7), IRON)
 keep(body.lathe("lampfoot", LIGHT, (0, 0, 1), [(0.0, -0.165), (0.082, -0.165), (0.088, -0.150), (0.080, -0.105), (0.052, -0.090), (0.0, -0.090)], 18), IRON)
 keep(body.lathe("lamptop", LIGHT, (0, 0, 1), [(0.0, 0.088), (0.056, 0.088), (0.092, 0.098), (0.086, 0.112), (0.046, 0.150), (0.040, 0.190), (0.0, 0.198)], 18), IRON)
 keep(body.lathe("lampglass", LIGHT, (0, 0, 1), [(0.0, -0.090), (0.046, -0.090), (0.068, -0.030), (0.066, 0.030), (0.050, 0.088), (0.0, 0.088)], 18), GLASS, LAMP)
@@ -421,7 +423,7 @@ rust_on = np.clip(rusty * 0.7 + ramp(grime + 0.12 * (tint - 1.0), 0.46, 0.64), 0
 rust_col = lay(flat("6e3d22"), srgb("9a5a2c"), fine) * (0.8 + 0.4 * noise(p, 0.09))[:, None]
 rust_on *= 0.22
 paint((ROOF,), lay(flat("4a5256") * tint[:, None], rust_col, rust_on), 0.55 + 0.35 * rust_on, 0.65 * (1 - rust_on))
-paint((WOOD,), flat("543821") * np.clip(grey("weathered_planks", 1.3), 0.35, 1.9)[:, None], 0.84)  # the brown of the mine's own timber
+paint((WOOD,), flat("3e2918") * np.clip(grey("weathered_planks", 1.3), 0.35, 1.9)[:, None], 0.84)  # the brown of the mine's own timber
 flakes = ramp(noise(p, 0.05) * 0.6 + fine * 0.4 + 0.10 * ramp(p[:, 2], 0.8, 0.2), 0.60, 0.68)
 paint((PAINT,), lay(flat("2f4a4c") * (0.85 + 0.3 * grime)[:, None], srgb("8a7458"), flakes * 0.85), 0.62 + 0.25 * flakes)
 paint((IRON,), lay(flat("35322f"), srgb("6a4028"), ramp(grime + (fine - 0.5) * 0.4, 0.44, 0.66) * 0.75), 0.60 + 0.2 * grime, 0.45)
