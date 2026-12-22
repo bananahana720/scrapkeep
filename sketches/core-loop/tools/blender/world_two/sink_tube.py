@@ -110,19 +110,19 @@ def build_mouth():
         out_rings.append(ro)
 
     for k in range(rings_z):
-        col = w2.C_ROCK_DK if k % 2 == 0 else w2.C_ROCK
+        col = (0.68, 0.71, 0.76) if k % 2 == 0 else (0.82, 0.85, 0.90)
         for i in range(segs):
             j = (i + 1) % segs
             fi = rock.bm.faces.new((in_rings[k][i], in_rings[k + 1][i], in_rings[k + 1][j], in_rings[k][j]))
             fo = rock.bm.faces.new((out_rings[k][j], out_rings[k + 1][j], out_rings[k + 1][i], out_rings[k][i]))
-            rock.paint([fi, fo], "rock", col)
+            rock.paint([fi, fo], "basalt_columns", col)
 
-    # Cap both wide entrance (k=0) and narrow throat (k=rings_z) rims closed manifold!
+    # Cap both wide entrance (k=0) and narrow throat (k=rings_z) rims closed manifold with basalt_hex!
     for i in range(segs):
         j = (i + 1) % segs
         f0 = rock.bm.faces.new((out_rings[0][i], out_rings[0][j], in_rings[0][j], in_rings[0][i]))
         f1 = rock.bm.faces.new((in_rings[-1][i], in_rings[-1][j], out_rings[-1][j], out_rings[-1][i]))
-        rock.paint([f0, f1], "rock", w2.C_ROCK)
+        rock.paint([f0, f1], "basalt_hex", (0.86, 0.88, 0.92))
 
     # Heavy lighter-iron entrance collar band framing the 40x28 m mouth rim outside the stone edge
     s0 = 1.0
@@ -148,7 +148,7 @@ def build_mouth():
 
     w2.finish_pivot(rock, (0.0, 0.0, 0.0), parent=root)
     w2.finish_pivot(steel, (0.0, 0.0, 0.0), parent=root, verdigris_y=0.0)
-    w2.export_w2_camp(root, "sink_tube_mouth", max_tris=4000, max_draws=2)
+    w2.export_w2_camp(root, "sink_tube_mouth", max_tris=4000, max_draws=3)
 
 
 if __name__ == "__main__":

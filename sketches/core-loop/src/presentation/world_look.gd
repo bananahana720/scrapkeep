@@ -7,7 +7,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 
 const ROWS := {
 	1: {"name": "spillway", "sky": "hdri", "background": Color("243b43"),
-		"ambient": Color("92adc8"), "energy": 0.28, "exposure": 1.12, "saturation": 1.22,
+		"ambient": Color("92adc8"), "energy": 0.28, "ground_fill": 0.30, "exposure": 1.12, "saturation": 1.30,
 		"fog": {"color": Color("94b2c8"), "density": 0.00055, "aerial_perspective": 0.60},
 		"sun_color": Color("ffd090"), "sun_energy": 2.40, "sun_rotation": Vector3(-36.0, -55.0, 0.0),
 		"sun_visible": true, "fill": 0.54, "fill_pitch": -50.0, "fill_color": Color("8cb8e4"),
@@ -15,7 +15,7 @@ const ROWS := {
 			"volumetric_fog_emission": Color("000000"), "volumetric_fog_anisotropy": 0.55,
 			"volumetric_fog_length": 220.0, "volumetric_fog_ambient_inject": 0.18, "volumetric_fog_sky_affect": 0.0}},
 	2: {"name": "dig", "sky": "dome", "background": Color("0a1018"),
-		"ambient": Color("587496"), "energy": 0.12, "exposure": 1.12, "saturation": 1.22,
+		"ambient": Color("bbcee7"), "energy": 0.12, "ground_fill": 0.255, "horizon_fill": 0.49, "exposure": 1.12, "saturation": 1.22,
 		"fog": {"color": Color("3f546b"), "density": 0.018},
 		"sun_color": Color("ffcb88"), "sun_energy": 0.7, "sun_rotation": Vector3(-36.0, -55.0, 0.0),
 		"sun_visible": true, "fill": 0.18, "fill_pitch": -50.0, "fill_color": Color("7ea8d8"),
@@ -24,7 +24,7 @@ const ROWS := {
 			"volumetric_fog_length": 125.0, "volumetric_fog_ambient_inject": 0.2, "volumetric_fog_sky_affect": 0.0},
 		"lamps": {"count": 6, "energy": 5.2, "range": 34.0, "attenuation": 0.95, "every": 0.25}},
 	3: {"name": "highdraft", "sky": "hdri", "background": Color("1f3444"),
-		"ambient": Color("ece7da"), "energy": 0.28, "exposure": 1.08, "saturation": 1.24,
+		"ambient": Color("ece7da"), "energy": 0.28, "ground_fill": 0.08, "exposure": 1.08, "saturation": 1.24,
 		"fog": {},
 		"sun_color": Color("ffa35c"), "sun_energy": 1.9, "sun_rotation": Vector3(-16.0, 20.0, 0.0),
 		"sun_visible": true, "fill": 0.46, "fill_pitch": -40.0, "fill_color": Color("96aec4"), "haze": Color("6d86a0"), "cloud": Color("ece7da"),
@@ -59,7 +59,7 @@ const ARENAS := {
 			"volumetric_fog_emission": Color("04080e"), "volumetric_fog_anisotropy": 0.42,
 			"volumetric_fog_length": 95.0, "volumetric_fog_ambient_inject": 0.15, "volumetric_fog_sky_affect": 0.0}},
 	"mind": {"name": "mind", "sky": "own", "background": Color("182438"),
-		"ambient": Color("9097bd"), "energy": 0.30, "exposure": 1.16, "saturation": 1.26,
+		"ambient": Color("9097bd"), "energy": 0.34, "ground_fill": 0.30, "exposure": 1.16, "saturation": 1.32,
 		"fog": {},
 		"sun_color": Color("ffc280"), "sun_energy": 2.30, "sun_rotation": Vector3(-14.0, 60.0, 0.0),
 		"sun_visible": true, "fill": 0.50, "fill_pitch": -40.0, "fill_color": Color("7488cc"),
@@ -69,19 +69,19 @@ const ARENAS := {
 }
 const BOWL_SCRIPT := "res://src/boss/arena.gd"
 const DAYLIT_ARENAS := {"brindle": {"world": 1, "time": "noon", "over": {
-	"sun_color": Color("ffe0a4"), "ambient": Color("e2d4b8"), "fog_tint": Color("e4cca0"),
+	"ground_fill": 0.0, "sun_color": Color("ffe0a4"), "ambient": Color("e2d4b8"), "fog_tint": Color("e4cca0"),
 	"exposure": 1.05, "saturation": 1.20,
 	"grade": {"top": Color("e8e2d0"), "horizon": Color("ffdda4"), "recolor": 0.24, "highlight": 7.0,
 		"glow": Color("583414"), "energy": 1.05},
 	"fog": {"color": Color("b49a74"), "density": 0.0017, "aerial_perspective": 0.32}, "fill_color": Color("a6b8c8")}}}
 const CAMP := {"name": "camp", "sky": "hdri", "background": Color("15223e"),
-	"ambient": Color("7088b4"), "energy": 0.19, "exposure": 1.10, "saturation": 1.20,
+	"ambient": Color("7088b4"), "energy": 0.19, "ground_fill": 0.272, "horizon_fill": 0.20, "exposure": 1.10, "saturation": 1.30,
 	"fog": {"color": Color("476693"), "density": 0.0033, "light_energy": 0.54, "sun_scatter": 0.04}, "fog_sky_affect": 0.26,
-	"sun_color": Color("91b6ff"), "sun_energy": 0.51, "sun_rotation": Vector3(-37.0, -35.0, 0.0),
+	"sun_color": Color("91b6ff"), "sun_energy": 1.10, "sun_rotation": Vector3(-37.0, -35.0, 0.0),
 	"sun_visible": true, "fill": 0.19, "fill_pitch": -45.0, "fill_color": Color("72bcd6"), "air": {},
 	"time": "dusk", "grade": {"top": Color("12245b"), "horizon": Color("ee8791"), "recolor": 0.76, "highlight": 1.6,
 		"glow": Color("b55231"), "energy": 0.48}}
-const TITLE := {"energy": 0.34, "sun_energy": 3.8, "sun_rotation": Vector3(-17.0, -134.0, 0.0),
+const TITLE := {"energy": 1.15, "saturation": 1.38, "sun_energy": 3.8, "sun_rotation": Vector3(-17.0, -134.0, 0.0),
 	"fill": 0.7, "background": Color("122b36"), "ambient": Color("499298"), "exposure": 1.1, "contrast": 1.32,
 	"sun_color": Color("ffa44c"), "fill_rotation": Vector3(-35.0, 26.0, 0.0), "fill_color": Color("75c4d8"),
 	"lamp_color": Color("ffbf78"), "lamp_energy": 2.8}
@@ -94,11 +94,11 @@ const TIME_ORDER := ["dawn", "morning", "noon", "afternoon", "golden", "dusk"]
 const STAGE_TIME := {1: "dawn", 2: "morning", 3: "noon", 4: "afternoon", 5: "golden", 6: "dusk"}
 const TIME_ROWS := {
 	"dawn": {"sun_rotation": Vector3(-8.0, -100.0, 0.0), "sun_color": Color("ffb878"), "sun_energy": 1.45,
-		"ambient": Color("8e8ec4"), "energy": 0.22, "fog_tint": Color("d8ccb8"),
+		"ambient": Color("8e8ec4"), "energy": 0.25, "ground_fill": 0.265, "fog_tint": Color("d8ccb8"),
 		"grade": {"top": Color("587ec4"), "horizon": Color("ffd09c"), "recolor": 0.44, "highlight": 1.6,
 			"glow": Color("c87638"), "energy": 0.84}},
 	"morning": {"sun_rotation": Vector3(-28.0, -70.0, 0.0), "sun_color": Color("ffd292"), "sun_energy": 2.05,
-		"ambient": Color("96d2cc"), "energy": 0.26, "fog_tint": Color("c6e6e2"),
+		"ambient": Color("96d2cc"), "energy": 0.26, "ground_fill": 0.265, "fog_tint": Color("c6e6e2"),
 		"grade": {"top": Color("bfeaf0"), "horizon": Color("f6d4b4"), "recolor": 0.24, "highlight": 6.5,
 			"glow": Color("5a3818"), "energy": 1.0}},
 	"noon": {"sun_rotation": Vector3(-62.0, -40.0, 0.0), "sun_color": Color("fff1dc"), "sun_energy": 1.4,
@@ -106,14 +106,14 @@ const TIME_ROWS := {
 		"grade": {"top": Color("ffffff"), "horizon": Color("ffffff"), "recolor": 0.0, "highlight": 65504.0,
 			"glow": Color("000000"), "energy": 1.05}},
 	"afternoon": {"sun_rotation": Vector3(-45.0, -15.0, 0.0), "sun_color": Color("ffd7a0"), "sun_energy": 1.7,
-		"ambient": Color("c9c0a8"), "energy": 0.29, "fog_tint": Color("e6dcc8"),
+		"ambient": Color("c9c0a8"), "energy": 0.29, "ground_add": 0.06, "fog_tint": Color("e6dcc8"),
 		"grade": {"top": Color("fbf6ee"), "horizon": Color("ffe6c4"), "recolor": 0.1, "highlight": 8.0,
 			"glow": Color("2c1e0e"), "energy": 1.0}},
 	"golden": {"sun_rotation": Vector3(-16.0, 20.0, 0.0), "sun_color": Color("ffa35c"), "sun_energy": 1.9,
-		"ambient": Color("e0b58a"), "energy": 0.25, "fog_tint": Color("f0b886"),
+		"ambient": Color("e0b58a"), "energy": 0.25, "ground_add": 0.125, "horizon_fill": 0.145, "saturation": 1.29, "fog_tint": Color("f0b886"),
 		"grade": {"top": Color("c9c2c8"), "horizon": Color("ffb47a"), "recolor": 0.45, "highlight": 2.0,
 			"glow": Color("c8652a"), "energy": 1.25, "away_lift": 0.5}},
-	"dusk": {"sun_rotation": Vector3(-6.0, 60.0, 0.0), "sun_color": Color("e06f4a"), "sun_energy": 1.1,
+	"dusk": {"sun_rotation": Vector3(-6.0, 60.0, 0.0), "sun_color": Color("e06f4a"), "sun_energy": 1.7, "ground_add": 0.285, "horizon_fill": 0.27, "saturation": 1.34,
 		"ambient": Color("5d6b86"), "energy": 0.16, "fog_tint": Color("8a7a9e"),
 		"grade": {"top": Color("4c5290"), "horizon": Color("e88a6a"), "recolor": 0.6, "highlight": 1.0,
 			"glow": Color("b04a26"), "energy": 0.6}},
@@ -124,9 +124,9 @@ const WEATHER_SKY := {
 	"storm_build": {"cloud": 0.6, "tint": Color("6b7480")},
 }
 const LOOK_ROWS := {
-	"dam_night": {"sun_rotation": Vector3(-40.0, 150.0, 0.0), "sun_color": Color("8fa8dc"), "sun_energy": 0.45,
-		"ambient": Color("4e6394"), "energy": 0.26, "fog_tint": Color("1f3152"), "fog_color": Color("24344f"),
-		"fill": 0.22, "fill_color": Color("5a72a8"),
+	"dam_night": {"sun_rotation": Vector3(-40.0, 150.0, 0.0), "sun_color": Color("8fa8dc"), "sun_energy": 1.18, "ground_fill": 0.22,
+		"ambient": Color("4e6394"), "energy": 0.65, "fog_tint": Color("1f3152"), "fog_color": Color("24344f"),
+		"fill": 0.78, "fill_pitch": -15.0, "fill_color": Color("5a72a8"),
 		"grade": {"top": Color("0c1630"), "horizon": Color("24405e"), "recolor": 0.8, "highlight": 1.0,
 			"glow": Color("152436"), "energy": 0.35},
 		"floods": {"model": "res://assets/models/camp/camp_lamp_post.glb", "socket": "light_0", "scale": 1.5,
@@ -163,7 +163,7 @@ const DISTRICT_GRADES := {
 	"pit_copper_benches": {"time": "noon", "ambient": Color("6e6c88"), "fog_tint": Color("66585c"),
 		"grade": {"top": Color("324668"), "horizon": Color("e29c5a"), "glow": Color("c47430")},
 		"exposure_add": -0.04, "saturation_add": 0.02},
-	"pit_headframe_collar": {"time": "noon", "ambient": Color("445e82"), "fog_tint": Color("344a64"),
+	"pit_headframe_collar": {"time": "noon", "ground_add": 0.035, "ambient": Color("445e82"), "fog_tint": Color("344a64"),
 		"grade": {"top": Color("1c3250"), "horizon": Color("bc7c4a"), "glow": Color("925228")},
 		"exposure_add": -0.06, "saturation_add": -0.04},
 	"sinkhole_malpais_tube": {"time": "afternoon", "ambient": Color("3e5472"), "fog_tint": Color("2d4056"),
@@ -178,10 +178,10 @@ const DISTRICT_GRADES := {
 	"islands_mesas": {"time": "golden", "ambient": Color("b7c6dc"), "fog_tint": Color("437ed2"),
 		"grade": {"top": Color("205eb4"), "horizon": Color("8ccaff"), "glow": Color("3c5565")},
 		"exposure_add": 0.02, "saturation_add": 0.02},
-	"islands_fins": {"time": "golden", "ambient": Color("8aaac4"), "fog_tint": Color("b8d0de"),
+	"islands_fins": {"time": "golden", "ground_add": 0.16, "ambient": Color("8aaac4"), "fog_tint": Color("b8d0de"),
 		"grade": {"top": Color("466ea4"), "horizon": Color("e6c6a2"), "glow": Color("7a5c3a")},
 		"exposure_add": -0.02, "saturation_add": -0.02},
-	"islands_net": {"time": "golden", "ambient": Color("6e86a8"), "fog_tint": Color("94aeca"),
+	"islands_net": {"time": "golden", "ground_add": 0.23, "ambient": Color("6e86a8"), "fog_tint": Color("94aeca"),
 		"grade": {"top": Color("2c4a7c"), "horizon": Color("d4a67c"), "glow": Color("584638")},
 		"exposure_add": -0.05, "saturation_add": -0.04},
 	"crown_bajada": {"time": "dusk", "ambient": Color("6c7ea2"), "fog_tint": Color("8a94b4"),
@@ -401,6 +401,7 @@ static func district_look(base_look: Dictionary, grade_id: String) -> Dictionary
 	if look.has("look_id"):
 		return look
 	look["ambient"] = spec.ambient
+	look["ground_add"] = spec.get("ground_add", base_look.get("ground_add", 0.0))
 	look["fog_tint"] = spec.fog_tint
 	var sky: Dictionary = base_look.get("grade", {}).duplicate()
 	sky.merge(spec.grade, true)
@@ -489,6 +490,14 @@ static func sky_rows(look: Dictionary) -> Array:
 	return [{"object": Palette.hdri_sky().sky_material, "values": values}]
 
 
+# Bounce follows the key azimuth. Cancel the key pitch locally so light
+# always comes from below, even at noon. It cannot light an upward flat.
+static func ground_light(look: Dictionary) -> Dictionary:
+	var energy := float(look.get("ground_fill", 0.0)) + float(look.get("ground_add", 0.0))
+	return {"light_energy": energy, "visible": energy > 0.0 and look.sun_visible,
+		"rotation": Vector3(deg_to_rad(19.0 - look.sun_rotation.x), 0.0, 0.0)}
+
+
 static func lights(look: Dictionary, sun: DirectionalLight3D) -> Array:
 	var result := []
 	if sun == null:
@@ -497,10 +506,17 @@ static func lights(look: Dictionary, sun: DirectionalLight3D) -> Array:
 	var r: Vector3 = look.sun_rotation
 	result.append({"object": sun, "values": {"shadow_normal_bias": 0.30, "light_color": look.sun_color, "light_energy": look.sun_energy,
 		"visible": look.sun_visible, "rotation": Vector3(deg_to_rad(r.x), deg_to_rad(r.y), 0.0)}})
+	var ground := sun.get_node_or_null("GroundBounce") as DirectionalLight3D
+	if ground != null:
+		result.append({"object": ground, "values": ground_light(look)})
 	var fill := sun.get_parent().get_node_or_null("SkyFill") as DirectionalLight3D if sun.get_parent() != null else null
 	if fill != null:
-		result.append({"object": fill, "values": {"light_energy": look.fill, "light_color": look.fill_color,
-			"visible": look.sun_visible, "rotation": Vector3(deg_to_rad(look.fill_pitch), deg_to_rad(r.y + 180.0), 0.0)}})
+		# Add light from the horizon to the existing sky vector. Only the
+		# horizontal component changes, so level ground gets the same light.
+		var sky := Vector2.from_angle(deg_to_rad(look.fill_pitch)) * float(look.fill)
+		sky.x += float(look.get("horizon_fill", 0.0))
+		result.append({"object": fill, "values": {"light_energy": sky.length(), "light_color": look.fill_color,
+			"visible": look.sun_visible, "rotation": Vector3(sky.angle(), deg_to_rad(r.y + 180.0), 0.0)}})
 	return result
 
 
@@ -691,6 +707,7 @@ class DistrictGrade extends Node3D:
 	static func mix(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 		var look := b.duplicate()
 		look["ambient"] = (a.ambient as Color).lerp(b.ambient, t)
+		look["ground_add"] = lerpf(a.get("ground_add", 0.0), b.get("ground_add", 0.0), t)
 		look["exposure"] = lerpf(float(a.exposure), float(b.exposure), t)
 		look["saturation"] = lerpf(float(a.saturation), float(b.saturation), t)
 		if a.has("fog_tint") and b.has("fog_tint"):

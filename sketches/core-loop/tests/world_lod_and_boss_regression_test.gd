@@ -22,18 +22,20 @@ func _frames(n: int) -> void:
 		await physics_frame
 
 
-func _row(path: String, id: String) -> Dictionary:
-	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
-	for row: Dictionary in data["park_rows"]:
-		if String(row.get("id", "")) == id:
-			return row
-	return {}
-
-
-func _check_post_batches(path: String, id: String) -> Mesh:
-	var row := _row(path, id)
-	if not t.check("%s row is in %s" % [id, path.get_file()], not row.is_empty()):
-		return null
+func _check_post_batches(park: String, landform: String) -> void:
+	var path := "res://src/world/park/%s.json" % park
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var row := {}
+	var most := 0
+	for field: Dictionary in data.park_rows:
+		if field.element == "anchor_field" and field.landform == landform:
+			var count := ParkRecipes.anchor_posts(field).size()
+			if count > most:
+				most = count
+				row = field
+	if not t.check("%s has a dense %s field" % [park, landform], most > 24, "%d posts" % most):
+		return
+	var id := String(row.id)
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var flat := func(_x: float, _z: float) -> float: return 0.0
@@ -82,7 +84,6 @@ func _check_post_batches(path: String, id: String) -> Mesh:
 	if source != null and lod != null:
 		_check_lod_mesh(id, source, lod)
 	holder.free()
-	return source
 
 
 func _key(v: Vector3) -> String:
@@ -221,10 +222,10 @@ func _check_field_grid() -> void:
 
 func _run() -> void:
 	_check_field_grid()
-	_check_post_batches("res://src/world/park/park_flume.json", "hollow_trestles")
-	_check_post_batches("res://src/world/park/park_islands.json", "sky_flank_field_1")
-	_check_post_batches("res://src/world/park/park_crown.json", "slickrock_field_1")
-	_check_post_batches("res://src/world/park/park_pit.json", "saguaro_stand")
+	_check_post_batches("park_islands", "hoodoo_field")
+	_check_post_batches("park_islands", "slickrock")
+	_check_post_batches("park_crown", "slickrock")
+	_check_post_batches("park_crown", "hoodoo_field")
 	var game := Game.new()
 	game.test_mode = true
 	game.table = "park"

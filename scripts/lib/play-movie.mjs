@@ -9,6 +9,21 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+export class PendingFrame extends Error {}
+
+export async function pictures(out, cursor) {
+  for (let retry = 0; ; retry++) {
+    try {
+      return frames(out, cursor);
+    } catch (err) {
+      if (!(err instanceof PendingFrame) || retry === 5) throw err;
+      if (!retry) console.warn("Waiting for the movie writer. Retrying the picture.");
+      await sleep(50);
+    }
+  }
+}
 
 // quirk: Godot's open AVI has no index yet, and stdio may still hold the tail of the last picture or sound packet, so its offset is kept.
 export function frames(out, cursor = {}) {
@@ -17,7 +32,8 @@ export function frames(out, cursor = {}) {
     const end = fstatSync(fd).size;
     const read = (pos, n) => {
       const buf = Buffer.alloc(n);
-      if (readSync(fd, buf, 0, n, pos) !== n) throw new Error("Incomplete recording");
+      if (readSync(fd, buf, 0, n, pos) !== n)
+        throw new PendingFrame("The movie is still being written.");
       return buf;
     };
     const header = read(0, 332);
@@ -36,7 +52,8 @@ export function frames(out, cursor = {}) {
       else offsets.push([pos + 8, n]);
       pos += 8 + n + (n % 2);
     }
-    if (!offsets.length) throw new Error("No rendered frames");
+    if (!offsets.length || (cursor.played != null && cursor.total + offsets.length < cursor.played))
+      throw new PendingFrame("The latest picture is still being written.");
     const next = offsets.at(-1);
     const tail = next[0] + next[1] + (next[1] % 2);
     const frame = (i) => read(...offsets[i]);

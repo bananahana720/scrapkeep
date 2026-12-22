@@ -1,10 +1,11 @@
 extends SceneTree
 
 # World 1 unit 15 (secrets.gd FINDS): two field finds per Spillway park on every profile. Each
-# draws one of its spots from the run seed, stands in a dead-end zone off every line, away from
-# the authored activities and the zone's far end (where rib caches wait), and carries its family's
-# tell: a seeping, dripping cracked face or a radio playing through the wall. Breaking the face
-# files the find's codex row on disk, and the camp counts it.
+# draws one of its spots from the run seed, stands off the road with its face turned to it
+# (tests/support/off_road.gd), away from the authored activities and, in a dead-end zone, from the
+# zone's far end (where rib caches wait), and carries its family's tell: a seeping, dripping cracked
+# face or a radio playing through the wall. Breaking the face files the find's codex row on disk,
+# and the camp counts it.
 
 const Activities := preload("res://src/world/activities.gd")
 const CampMenu := preload("res://src/ui/camp_menu.gd")
@@ -19,6 +20,7 @@ const Secrets := preload("res://src/core/secrets.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const TuneMoments := preload("res://src/presentation/tune_moments.gd")
 const T := preload("res://tests/support/t.gd")
+const OffRoad := preload("res://tests/support/off_road.gd")
 
 const ACTIVITY_CLEAR_M := 60.0
 const CONTRAPTION_CLEAR_M := 40.0
@@ -88,6 +90,7 @@ func _placement() -> void:
 			continue
 		var g = ParkGraph.read("res://assets/park/%s/graph.bin" % map_id)
 		_t.check("%s park has a graph" % id, g != null)
+		var off := OffRoad.from_lines(g) if g != null else PackedFloat32Array()
 		for spot in f["spots"]:
 			var label := "%s at %s" % [id, spot["site"]]
 			var at := Vector2(float(spot["at"][0]), float(spot["at"][1]))
@@ -111,12 +114,16 @@ func _placement() -> void:
 			_t.check("%s is reachable from the drop-in" % label, is_finite(g.d_spawn_node(node)))
 			_t.check("%s is a door_ok node" % label, g.flags(node) & ParkGraph.DOOR_OK != 0, str(g.flag_names(node)))
 			var zone: int = g.zone_of(node)
-			_t.eq("%s stands in a dead-end zone off every line" % label, _not_dead_end(g, zone), "")
-			_t.eq("%s zone is its site row" % label, g.zones()[zone]["row"], spot["site"])
-			var face := Vector2(float(spot["face"][0]), float(spot["face"][1])).normalized()
-			var out_node: int = g.nearest(at + face * 16.0)
-			_t.check("%s faces out of its dead end" % label, g.d_spawn_node(out_node) < g.d_spawn_node(node),
-				"%.0f m out vs %.0f m in" % [g.d_spawn_node(out_node), g.d_spawn_node(node)])
+			var anchor := {}
+			for a in g.anchors():
+				if a["zone"] == zone:
+					anchor = a
+			var near := OffRoad.too_close(label, at, OffRoad.FIND_M, g, off)
+			_t.check("%s stands off the road" % label, near == "", near)
+			var away := OffRoad.turned_away(label, at, Vector2(float(spot["face"][0]), float(spot["face"][1])), g, off)
+			_t.check("%s faces the road" % label, away == "", away)
+			if anchor.is_empty() or anchor["rank"] <= 0:
+				continue
 			var far := -1
 			var far_d := -1.0
 			for n in g.zone_door_nodes(zone):
@@ -127,18 +134,6 @@ func _placement() -> void:
 			var far_at: Vector3 = g.position(far)
 			var gap := at.distance_to(Vector2(far_at.x, far_at.z))
 			_t.check("%s leaves the zone's far end to the rib cache" % label, gap >= FAR_END_CLEAR_M, "%.0f m" % gap)
-
-
-# "" when the zone has one way in on wheels, holds no line and has room for a door. A cliff above it does not count as a
-# second way in while no route from the start reaches the cliff's top.
-func _not_dead_end(g, zone: int) -> String:
-	var z: Dictionary = g.zones()[zone]
-	if z["line"] or z["warden"]:
-		return "a line runs through it"
-	if z["door_ok"] < ParkGraph.ANCHOR_MIN_DOOR_NODES:
-		return "%d door nodes" % z["door_ok"]
-	var ways: Array = z["entrances"].filter(func(e): return g.zones()[e]["d_spawn"] >= 0.0)
-	return "" if ways.size() == 1 else "%d ways in" % ways.size()
 
 
 func _seeds() -> void:

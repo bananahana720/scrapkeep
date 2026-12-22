@@ -51,6 +51,7 @@ import {
   lintL29,
   lintL30,
   lintL31,
+  lintL38,
   lintSketch,
   loadCanonicalIds,
   parseBatchDriverRefs,
@@ -2260,4 +2261,24 @@ test("L31 lets data masks stay uncompressed, and ignores flat interface art and 
   assert.equal(lintL31(mask, textureImport(0, true)).length, 0);
   assert.equal(lintL31(icon, textureImport(0, false)).length, 0);
   assert.equal(lintL31("sketches/s/assets/models/a.glb.import", 'importer="scene"\n').length, 0);
+});
+
+test("L38 rejects a planted stop, including an extra call inside a launcher", () => {
+  const file = "src/game.gd";
+  const source = [
+    "func _fire_gate():",
+    "    player.set_velocity_now(out)",
+    "    player.set_velocity_now(Vector3.ZERO)",
+    "func crew():",
+    "    # player.set_velocity_now(out)",
+    '    print("set_velocity_now(")',
+    "    player.body().set_velocity_now (out)",
+    "func set_velocity_now(v): pass",
+  ].join("\n");
+  const hits = lintL38(file, file, source);
+  assert.deepEqual(
+    hits.map((hit) => hit.line),
+    [3, 7],
+  );
+  assert.match(hits[1].message, /add_external_accel.*DamageRule\.shove/);
 });

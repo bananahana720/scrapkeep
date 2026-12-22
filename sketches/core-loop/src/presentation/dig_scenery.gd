@@ -9,6 +9,8 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const MineGallery := preload("res://src/presentation/mine_gallery.gd")
 const RimCut := preload("res://src/presentation/rim_cut.gd")
+const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
+const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
 const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -413,10 +415,14 @@ func _ground_beds(scenery: Node3D, stage_root: Node3D) -> void:
 
 
 const NB3_W2_PBR := {
-	"moab_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 6.0, "normal": 0.85, "rough": 0.92, "metal": 0.0, "tint": Color(1.16, 1.12, 1.06), "world": true},
-	"copper_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 5.0, "normal": 0.92, "rough": 0.86, "metal": 0.04, "tint": Color(1.14, 1.12, 1.08), "world": true},
-	"basalt_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 4.5, "normal": 0.96, "rough": 0.90, "metal": 0.02, "tint": Color(1.10, 1.12, 1.16), "world": true},
-	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(1.12, 1.08, 1.04), "world": false},
+	"moab_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 17.0, "normal": 0.85, "rough": 0.92, "metal": 0.0, "tint": Color(1.16, 1.12, 1.06), "world": true},
+	"copper_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 17.0, "normal": 0.92, "rough": 0.86, "metal": 0.04, "tint": Color(1.14, 1.12, 1.08), "world": true},
+	"basalt_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 16.0, "normal": 0.96, "rough": 0.90, "metal": 0.02, "tint": Color(1.10, 1.12, 1.16), "world": true},
+	"basalt_columns": {"prefix": "w2_basalt_columns", "tile": 2.4, "normal": 1.05, "rough": 0.90, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
+	"basalt_hex": {"prefix": "w2_basalt_hex", "tile": 2.6, "normal": 0.96, "rough": 0.88, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
+	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(1.12, 1.08, 1.04), "world": false, "grain": "plank"},
+	"timber_post": {"prefix": "w2_timber_post", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "vertical"},
+	"timber_beam": {"prefix": "w2_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "horizontal"},
 	"quarry_iron": {"prefix": "nb3_w2_quarry_iron", "tile": 2.2, "normal": 0.90, "rough": 0.84, "metal": 0.42, "tint": Color(1.06, 1.05, 1.04), "world": false},
 }
 
@@ -894,6 +900,10 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 			[Vector2(175.0, -162.0), Vector2(155.0, -85.0), Vector2(128.0, 15.0), Vector2(96.0, 120.0),
 				Vector2(56.0, 205.0), Vector2(18.0, 250.0)],
 		])
+		_build_pit_waylamps(_scenery, sites)
+		_build_pit_swing_frames(_scenery, sites)
+		_build_pit_hill3_trace(_scenery, sites)
+		_build_pit_secret_clues(_scenery, sites)
 	elif landmark_kind == "sinkhole":
 		_place_malpais_basalt(sites)
 		_build_skylight_shafts(_scenery, sites)
@@ -904,6 +914,426 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 			[Vector2(-10.0, 18.0), Vector2(-58.0, 95.0), Vector2(-12.0, 148.0), Vector2(62.0, 196.0),
 				Vector2(44.0, 272.0), Vector2(12.0, 310.0)],
 		])
+
+
+# Build an additive Fresnel glow volume as an ArrayMesh (avoids SphereMesh in prim_census_test).
+static func _halo_sphere_mesh(radius: float, segs := 14, rings := 10) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in range(rings):
+		var v0 := float(r) / float(rings) * PI
+		var v1 := float(r + 1) / float(rings) * PI
+		for s in range(segs):
+			var u0 := float(s) / float(segs) * TAU
+			var u1 := float(s + 1) / float(segs) * TAU
+			var p00 := Vector3(sin(v0) * cos(u0), cos(v0), sin(v0) * sin(u0))
+			var p10 := Vector3(sin(v1) * cos(u0), cos(v1), sin(v1) * sin(u0))
+			var p11 := Vector3(sin(v1) * cos(u1), cos(v1), sin(v1) * sin(u1))
+			var p01 := Vector3(sin(v0) * cos(u1), cos(v0), sin(v0) * sin(u1))
+			for pt in [p00, p10, p11, p00, p11, p01]:
+				st.set_normal(pt)
+				st.add_vertex(pt * radius)
+	return st.commit()
+
+
+# Pairs of modelled mine lamps mark every lip flagged with `lip_lamps`;
+# a scaled housing from the same kit crowns the headframe with a steady red lamp.
+func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
+	var lips: Array[Vector3] = []
+	for row: Dictionary in sites.map.park.get("park_rows", []):
+		if not bool(row.get("lip_lamps", false)):
+			continue
+		var cx := float(row.at[0])
+		var lip_z := float(row.at[1]) - float(row.size[0]) * 0.5
+		lips.append(Vector3(cx, sites.height(Vector2(cx, lip_z)), lip_z))
+	var base_mesh: Mesh = null
+	var lamp_mesh: Mesh = null
+	var lamp_local := Transform3D(Basis.IDENTITY, Vector3(0.0, 3.05, 1.04))
+	if ResourceLoader.exists(MINE_LAMP_GLB):
+		var packed := load(MINE_LAMP_GLB) as PackedScene
+		if packed != null:
+			var inst := packed.instantiate() as Node3D
+			var b_node := inst.find_child("Base", true, false) as MeshInstance3D
+			var l_node := inst.find_child("Lamp", true, false) as MeshInstance3D
+			if b_node != null and b_node.mesh != null:
+				base_mesh = b_node.mesh.duplicate() as Mesh
+				for s_i in base_mesh.get_surface_count():
+					var sm := base_mesh.surface_get_material(s_i)
+					if sm is BaseMaterial3D:
+						var cp := (sm as BaseMaterial3D).duplicate() as BaseMaterial3D
+						cp.vertex_color_use_as_albedo = true
+						base_mesh.surface_set_material(s_i, cp)
+			if l_node != null and l_node.mesh != null:
+				lamp_mesh = l_node.mesh
+				lamp_local = RecipeProps.relative_transform(l_node, inst)
+			inst.free()
+	var halo_mesh := _halo_sphere_mesh(2.6, 12, 8)
+	if not lips.is_empty() and base_mesh != null and lamp_mesh != null:
+		var warm_core := StandardMaterial3D.new()
+		warm_core.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		warm_core.albedo_color = Color(1.0, 0.86, 0.56)
+
+		var warm_halo := ShaderMaterial.new()
+		warm_halo.shader = LAMP_HALO_SHADER
+		warm_halo.set_shader_parameter("glow_color", Color(1.0, 0.64, 0.20))
+		warm_halo.set_shader_parameter("intensity", 0.9)
+		warm_halo.set_shader_parameter("sharpness", 3.4)
+
+		var post_scale := 1.5
+		var posts := MultiMesh.new()
+		var bulbs := MultiMesh.new()
+		var halos := MultiMesh.new()
+		for mm in [posts, bulbs, halos]:
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+		bulbs.use_custom_data = true
+		posts.mesh = base_mesh
+		posts.instance_count = lips.size() * 2
+		bulbs.mesh = lamp_mesh
+		bulbs.instance_count = lips.size() * 2
+		halos.mesh = halo_mesh
+		halos.instance_count = lips.size() * 2
+
+		var idx := 0
+		for i in lips.size():
+			var lip := lips[i]
+			for side: float in [-1.0, 1.0]:
+				var lx := lip.x + side * 10.5
+				var lz := lip.z - 1.25
+				var ly := sites.height(Vector2(lx, lz))
+				# Face the overhanging arm (+Z) inward across the 14 m track.
+				var yaw := -PI * 0.5 * side
+				var post_xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * post_scale), Vector3(lx, ly - 0.15, lz))
+				var bulb_xf := post_xf * lamp_local
+				posts.set_instance_transform(idx, post_xf)
+				bulbs.set_instance_transform(idx, bulb_xf)
+				bulbs.set_instance_custom_data(idx, Color(0.0, float(idx) * 0.37, 0.0, 1.0))
+				halos.set_instance_transform(idx, Transform3D(Basis.IDENTITY, bulb_xf.origin))
+				if _fx != null:
+					_fx.lamp_centres.append(bulb_xf.origin)
+				idx += 1
+
+		var bulb_mat: Material = _fx.lamp_material("glass", warm_core) if _fx != null and _fx.available else warm_core
+		for spec in [
+			["PitLipPosts", posts, null],
+			["PitLipBulbs", bulbs, bulb_mat],
+			["PitLipHalos", halos, warm_halo],
+		]:
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = spec[0]
+			mmi.multimesh = spec[1]
+			if spec[2] != null:
+				mmi.material_override = spec[2]
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			scenery.add_child(mmi)
+			if spec[0] == "PitLipBulbs" and _fx != null and _fx.available:
+				_fx.lamp_views.append(mmi)
+
+	var st: Array = sites.map.park.get("landmark", {}).get("sight_top", [])
+	if st.size() >= 3:
+		var top := Vector3(float(st[0]), float(st[1]) + 2.8, float(st[2]))
+		if base_mesh != null:
+			var housing := MeshInstance3D.new()
+			housing.name = "HeadframeLampHousing"
+			housing.mesh = base_mesh
+			housing.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.45), Vector3(float(st[0]), float(st[1]) - 0.4, float(st[2]) - 1.5))
+			housing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			scenery.add_child(housing)
+		var red_core := MeshInstance3D.new()
+		red_core.name = "HeadframeRedLamp"
+		var core_mat := StandardMaterial3D.new()
+		core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		core_mat.albedo_color = Color(1.0, 0.24, 0.16)
+		core_mat.disable_fog = true
+		if lamp_mesh != null:
+			red_core.mesh = lamp_mesh
+			red_core.scale = Vector3.ONE * 8.5
+		else:
+			var fallback_box := BoxMesh.new()
+			fallback_box.size = Vector3.ONE * 3.0
+			red_core.mesh = fallback_box
+		red_core.material_override = core_mat
+		red_core.position = top
+		red_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		scenery.add_child(red_core)
+
+		var red_halo := MeshInstance3D.new()
+		red_halo.name = "HeadframeRedHalo"
+		var h_mesh := _halo_sphere_mesh(11.5, 14, 10)
+		var h_mat := ShaderMaterial.new()
+		h_mat.shader = LAMP_HALO_SHADER
+		h_mat.set_shader_parameter("glow_color", Color(1.0, 0.18, 0.12))
+		h_mat.set_shader_parameter("intensity", 1.25)
+		h_mat.set_shader_parameter("sharpness", 3.0)
+		red_halo.mesh = h_mesh
+		red_halo.material_override = h_mat
+		red_halo.position = top
+		red_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		scenery.add_child(red_halo)
+
+
+# Three kit-built mine gantry swing frames along the east cable run so an open bench offers
+# solid overhead beams to grapple-swing under at 20+ m/s. Colliders sit on stage_root so
+# DigScenery itself stays collision-free (park_world_scenery_test).
+func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
+	var timber_path := "res://assets/models/world_two/sink_room_timber.glb"
+	var brace_path := "res://assets/models/world_two/sink_shoring_set.glb"
+	if not ResourceLoader.exists(timber_path):
+		return
+	var timber_scene := load(timber_path) as PackedScene
+	if timber_scene == null:
+		return
+	var brace_scene := load(brace_path) as PackedScene if ResourceLoader.exists(brace_path) else null
+	var apply_vc := func(node: Node3D) -> void:
+		for m: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if m.mesh == null:
+				continue
+			var dup := m.mesh.duplicate() as Mesh
+			for s_i in dup.get_surface_count():
+				var sm := dup.surface_get_material(s_i)
+				if sm is BaseMaterial3D:
+					var cp := (sm as BaseMaterial3D).duplicate() as BaseMaterial3D
+					cp.vertex_color_use_as_albedo = true
+					dup.surface_set_material(s_i, cp)
+			m.mesh = dup
+
+	var frames := [
+		{"name": "swing_rim_to_chute", "at": Vector2(139.5, -181.5), "yaw_deg": 39.0, "height_m": 19.0, "span_half": 11.5},
+		{"name": "swing_ore_chutes", "at": Vector2(191.5, -70.5), "yaw_deg": 24.5, "height_m": 19.0, "span_half": 11.5},
+		{"name": "swing_floor_approach", "at": Vector2(102.0, 118.0), "yaw_deg": -36.5, "height_m": 19.0, "span_half": 11.5},
+	]
+	var stage_root := scenery.get_parent() as Node3D
+	var col_holder := stage_root.get_node_or_null("PitSwingFrames") as Node3D if stage_root != null else null
+	if col_holder == null and stage_root != null:
+		col_holder = Node3D.new()
+		col_holder.name = "PitSwingFrames"
+		stage_root.add_child(col_holder)
+	var vis_holder := Node3D.new()
+	vis_holder.name = "PitSwingGantries"
+	scenery.add_child(vis_holder)
+
+	var marker_mat := StandardMaterial3D.new()
+	marker_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	marker_mat.albedo_color = Color(1.0, 0.78, 0.34)
+	var marker_mesh: Mesh = null
+	if ResourceLoader.exists(MINE_LAMP_GLB):
+		var lp := load(MINE_LAMP_GLB) as PackedScene
+		if lp != null:
+			var l_inst := lp.instantiate() as Node3D
+			var l_node := l_inst.find_child("Lamp", true, false) as MeshInstance3D
+			if l_node != null and l_node.mesh != null:
+				marker_mesh = l_node.mesh
+			l_inst.free()
+
+	for spec: Dictionary in frames:
+		var at: Vector2 = spec["at"]
+		var gy: float = sites.height(at)
+		var h: float = float(spec["height_m"])
+		var half: float = float(spec["span_half"])
+		var yaw := deg_to_rad(float(spec["yaw_deg"]))
+		var basis := Basis(Vector3.UP, yaw)
+		var base_pos := Vector3(at.x, gy, at.y)
+		var g_vis := Node3D.new()
+		g_vis.name = String(spec["name"])
+		g_vis.transform = Transform3D(basis, base_pos)
+		vis_holder.add_child(g_vis)
+		for side: float in [-1.0, 1.0]:
+			var post := timber_scene.instantiate() as Node3D
+			apply_vc.call(post)
+			post.transform = Transform3D(Basis.IDENTITY.scaled(Vector3(1.15, (h + 1.5) / 18.0, 1.15)), Vector3(side * half, -0.5, 0.0))
+			g_vis.add_child(post)
+			if brace_scene != null:
+				var brace := brace_scene.instantiate() as Node3D
+				apply_vc.call(brace)
+				brace.transform = Transform3D(Basis.IDENTITY.scaled(Vector3(0.55, 0.65, 1.15)), Vector3(side * (half - 2.3), h - 4.4, 0.0))
+				g_vis.add_child(brace)
+		var beam := timber_scene.instantiate() as Node3D
+		apply_vc.call(beam)
+		var beam_len := (half + 1.5) * 2.0
+		beam.transform = Transform3D(Basis(Vector3.BACK, PI * 0.5).scaled(Vector3(1.25, beam_len / 18.0, 1.25)), Vector3(half + 1.5, h, 0.0))
+		g_vis.add_child(beam)
+		if marker_mesh != null:
+			var beacon := MeshInstance3D.new()
+			beacon.mesh = marker_mesh
+			beacon.material_override = marker_mat
+			beacon.scale = Vector3.ONE * 3.0
+			beacon.position = Vector3(0.0, h - 1.55, 0.0)
+			beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			g_vis.add_child(beacon)
+		if col_holder != null and col_holder.get_node_or_null(String(spec["name"])) == null:
+			var body := StaticBody3D.new()
+			body.name = String(spec["name"])
+			body.collision_layer = 1
+			body.transform = Transform3D(basis, base_pos)
+			var cs := CollisionShape3D.new()
+			var bx := BoxShape3D.new()
+			bx.size = Vector3(beam_len, 2.3, 2.3)
+			cs.shape = bx
+			cs.position = Vector3(0.0, h, 0.0)
+			body.add_child(cs)
+			col_holder.add_child(body)
+
+
+# One deep compacted ball track on the steep half of the third hill only (z = -104.5..-82.0).
+# Reads at speed without words: someone slammed the third lip and rode out faster.
+func _build_pit_hill3_trace(scenery: Node3D, sites: ParkSites) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var z_start := -104.5
+	var z_end := -82.0
+	var steps := 24
+	var offsets: Array[float] = [-2.3, -1.35, -0.7, 0.0, 0.7, 1.35, 2.3]
+	var lifts: Array[float] = [0.02, 0.34, 0.14, 0.07, 0.14, 0.34, 0.02]
+	var cols: Array[Color] = [
+		Color(0.38, 0.24, 0.15, 0.0),
+		Color(0.56, 0.34, 0.20, 0.92),
+		Color(0.24, 0.16, 0.11, 0.95),
+		Color(0.14, 0.10, 0.08, 0.98),
+		Color(0.24, 0.16, 0.11, 0.95),
+		Color(0.56, 0.34, 0.20, 0.92),
+		Color(0.38, 0.24, 0.15, 0.0),
+	]
+	var prev := -1
+	var cursor := 0
+	for i in range(steps + 1):
+		var t := float(i) / float(steps)
+		var z := lerpf(z_start, z_end, t)
+		var cx := 0.35 + sin(t * PI) * 0.45
+		var end_fade := smoothstep(0.0, 0.09, t) * smoothstep(0.0, 0.14, 1.0 - t)
+		var impact_flare := 1.0 + 0.55 * exp(-pow((t - 0.08) / 0.07, 2.0))
+		var first := cursor
+		cursor += offsets.size()
+		for j in offsets.size():
+			var px: float = cx + offsets[j] * impact_flare
+			var py: float = sites.height(Vector2(px, z)) + lifts[j] * end_fade
+			var c: Color = cols[j]
+			c.a *= end_fade
+			st.set_color(c)
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(float(j) / float(offsets.size() - 1), t * 6.0))
+			st.add_vertex(Vector3(px, py, z))
+		if prev >= 0:
+			for j in range(offsets.size() - 1):
+				for idx in [prev + j, first + j, first + j + 1, prev + j, first + j + 1, prev + j + 1]:
+					st.add_index(idx)
+		prev = first
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 0.94
+	var trace := MeshInstance3D.new()
+	trace.name = "PitHill3Trace"
+	trace.mesh = st.commit()
+	trace.material_override = mat
+	trace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	trace.visibility_range_end = 420.0
+	scenery.add_child(trace)
+
+
+# Speed-readable visual clues for the Pit's three secrets:
+# 1) wet mineral streak left of lip 4 behind the shored brow (-138, -12),
+# 2) warm radio wink behind the ore bins (236, -98),
+# 3) cart tracks running straight into solid rock with an overhead mine lamp at barge_apron (-336, 248).
+func _build_pit_secret_clues(scenery: Node3D, sites: ParkSites) -> void:
+	var holder := Node3D.new()
+	holder.name = "PitSecretClues"
+	scenery.add_child(holder)
+
+	# 1. Wet seam puddle + runoff strip hugging the bench floor right outside the shored brow.
+	var seep_st := SurfaceTool.new()
+	seep_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seep_pts := 12
+	var seep_prev := -1
+	for i in range(seep_pts + 1):
+		var t := float(i) / float(seep_pts)
+		var sx := lerpf(-138.0, -118.0, t)
+		var w := lerpf(3.2, 1.2, t)
+		var alpha := smoothstep(0.0, 0.12, t) * smoothstep(0.0, 0.25, 1.0 - t) * 0.78
+		var sz_base := -12.0 + sin(t * PI * 2.0) * 0.65
+		var first := i * 3
+		for j in 3:
+			var sz := sz_base + (float(j) - 1.0) * w
+			var sy := sites.height(Vector2(sx, sz)) + 0.09
+			var col := Color(0.06, 0.13, 0.16, alpha if j == 1 else 0.0)
+			seep_st.set_color(col)
+			seep_st.set_normal(Vector3.UP)
+			seep_st.add_vertex(Vector3(sx, sy, sz))
+		if seep_prev >= 0:
+			for j in 2:
+				for idx in [seep_prev + j, first + j, first + j + 1, seep_prev + j, first + j + 1, seep_prev + j + 1]:
+					seep_st.add_index(idx)
+		seep_prev = first
+	var seep := MeshInstance3D.new()
+	seep.name = "PitSeepStreak"
+	var s_mat := StandardMaterial3D.new()
+	s_mat.vertex_color_use_as_albedo = true
+	s_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	s_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	s_mat.roughness = 0.16
+	s_mat.metallic = 0.18
+	seep.mesh = seep_st.commit()
+	seep.material_override = s_mat
+	seep.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(seep)
+
+	# 2. Small steady amber wireless lantern behind the ore bins (uses modelled Lamp mesh).
+	var radio_at := Vector2(236.0, -98.0)
+	var radio_gy := sites.height(radio_at)
+	if ResourceLoader.exists(MINE_LAMP_GLB):
+		var rlp := load(MINE_LAMP_GLB) as PackedScene
+		if rlp != null:
+			var r_inst := rlp.instantiate() as Node3D
+			var r_node := r_inst.find_child("Lamp", true, false) as MeshInstance3D
+			if r_node != null and r_node.mesh != null:
+				var radio := MeshInstance3D.new()
+				radio.name = "PitRadioClue"
+				var r_mat := StandardMaterial3D.new()
+				r_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				r_mat.albedo_color = Color(1.0, 0.72, 0.28)
+				radio.mesh = r_node.mesh
+				radio.material_override = r_mat
+				radio.scale = Vector3.ONE * 2.6
+				radio.position = Vector3(radio_at.x, radio_gy + 5.2, radio_at.y)
+				radio.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(radio)
+			r_inst.free()
+
+	# 3. Off-book adit cart tracks running straight into the rock wall at barge_apron (-336, 248).
+	var track_st := SurfaceTool.new()
+	track_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.24, 0.21, 0.19)
+	iron.metallic = 0.65
+	iron.roughness = 0.55
+	var rail_box := BoxMesh.new()
+	rail_box.size = Vector3(28.0, 0.24, 0.24)
+	var tie_box := BoxMesh.new()
+	tie_box.size = Vector3(0.35, 0.14, 2.5)
+	var adit_z := 248.0
+	var adit_x_mid := -334.0
+	var adit_y := sites.height(Vector2(adit_x_mid, adit_z))
+	for dz: float in [-0.82, 0.82]:
+		track_st.append_from(rail_box, 0, Transform3D(Basis.IDENTITY, Vector3(adit_x_mid, adit_y + 0.18, adit_z + dz)))
+	for k in range(14):
+		var tx := adit_x_mid - 13.0 + float(k) * 2.0
+		track_st.append_from(tie_box, 0, Transform3D(Basis.IDENTITY, Vector3(tx, adit_y + 0.08, adit_z)))
+	var tracks := MeshInstance3D.new()
+	tracks.name = "PitAditTracks"
+	tracks.mesh = track_st.commit()
+	tracks.material_override = iron
+	tracks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(tracks)
+	if ResourceLoader.exists(MINE_LAMP_GLB):
+		var packed := load(MINE_LAMP_GLB) as PackedScene
+		if packed != null:
+			var lamp := packed.instantiate() as Node3D
+			lamp.name = "PitAditLamp"
+			var l_at := Vector2(-328.0, 244.0)
+			lamp.transform = Transform3D(Basis(Vector3.UP, -PI * 0.25).scaled(Vector3.ONE * 1.6), Vector3(l_at.x, sites.height(l_at) - 0.15, l_at.y))
+			for m: MeshInstance3D in lamp.find_children("*", "MeshInstance3D", true, false):
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(lamp)
 
 
 # The ridge hides the relay until the rider has already turned. A quarry hoist
@@ -1064,15 +1494,11 @@ func _place_moab_arches(batches: Dictionary, sites: ParkSites) -> void:
 
 func _place_copper_benches(batches: Dictionary, sites: ParkSites) -> void:
 	var face_path := _stone("copper_vein_face.glb")
+	# Keep only the recessed sump west wall panel; standalone bench slabs read as masonry walls.
 	var benches := [
-		{"center": Vector2(0.0, 175.0), "r": 438.0, "angles": [-145.0, -110.0, -65.0, -20.0, 35.0, 145.0], "scale": 2.1},
-		{"center": Vector2(0.0, 185.0), "r": 366.0, "angles": [-155.0, -120.0, -75.0, -30.0, 20.0, 130.0], "scale": 2.0},
-		{"center": Vector2(0.0, 195.0), "r": 292.0, "angles": [-140.0, -95.0, -45.0, 5.0, 55.0, 150.0], "scale": 1.95},
-		{"center": Vector2(0.0, 205.0), "r": 218.0, "angles": [-130.0, -80.0, -25.0, 35.0, 125.0], "scale": 1.85},
 		# The sump's west wall is straight. Sample the toe, then recess the panel
 		# behind it with the patinated (+Z) face looking into the wash.
 		{"center": Vector2(-150.0, 140.0), "r": 0.0, "angles": [0.0], "scale": 1.75, "inset": 1.5},
-		{"center": Vector2(0.0, 215.0), "r": 146.0, "angles": [-90.0, -35.0, 30.0, 115.0], "scale": 1.75},
 	]
 	for b in benches:
 		var c: Vector2 = b["center"]

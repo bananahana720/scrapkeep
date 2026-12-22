@@ -9,7 +9,8 @@ import { buildGodotStateEnv, requireGodotBinary } from "./lib/godot-runtime.mjs"
 const HELP = `Keeps every park's baked maps in step with its layout file.
 
   node scripts/park-bakes.mjs            list the parks whose maps are out of date
-  node scripts/park-bakes.mjs --write    rebuild those maps, and only those
+  node scripts/park-bakes.mjs --write    rebuild those maps, and only those, then ask
+                                         whether every place still has ground a ball can reach
 
   --map park_dam     look at one park only (repeatable)
   --sketch-dir DIR   the Godot project (default sketches/core-loop)
@@ -30,6 +31,13 @@ const STAGES = [
     meta: "terrain3d_bake.json",
     hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
   },
+];
+
+const PLACE_TESTS = [
+  "park_schema_test",
+  "park_sites_reachable_test",
+  "park_risk_sites_test",
+  "ring_spots_test",
 ];
 
 const sha256 = (...buffers) => {
@@ -90,14 +98,14 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
   return stale;
 }
 
-function runTool(godot, sketchDir, tool, id, env) {
+function runScript(godot, sketchDir, script, args, env) {
   return new Promise((resolve) => {
     const log = [];
     const child = spawn(
       godot,
       [
         ...["--headless", "--audio-driver", "Dummy", "--path", sketchDir],
-        ...["--script", `res://tools/${tool}.gd`, "--", `--map=${id}`],
+        ...["--script", `res://${script}.gd`, "--", ...args],
       ],
       { env, stdio: ["ignore", "pipe", "pipe"] },
     );
@@ -108,25 +116,52 @@ function runTool(godot, sketchDir, tool, id, env) {
   });
 }
 
-async function rebuildPark(sketchDir, id, tools) {
+async function withGodot(run) {
   const godot = requireGodotBinary();
   const home = mkdtempSync(path.join(tmpdir(), "park-bakes-"));
   try {
     const env = buildGodotStateEnv(home, { baseEnv: process.env });
-    for (const tool of tools) {
+    return await run(async (label, sketchDir, script, args) => {
       const started = Date.now();
-      const { code, log } = await runTool(godot, sketchDir, tool, id, env);
-      console.log(`${id} ${tool} exit ${code}, ${((Date.now() - started) / 1000).toFixed(1)} s`);
-      if (code !== 0) {
-        console.error(log.trim().split("\n").slice(-12).join("\n"));
-        return false;
-      }
-    }
-    return true;
+      const { code, log } = await runScript(godot, sketchDir, script, args, env);
+      console.log(`${label} exit ${code}, ${((Date.now() - started) / 1000).toFixed(1)} s`);
+      return { code, lines: log.trim().split("\n") };
+    });
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
 }
+
+const rebuildPark = (sketchDir, id, tools) =>
+  withGodot(async (run) => {
+    for (const tool of tools) {
+      const { code, lines } = await run(`${id} ${tool}`, sketchDir, `tools/${tool}`, [
+        `--map=${id}`,
+      ]);
+      if (code !== 0) {
+        console.error(lines.slice(-12).join("\n"));
+        return false;
+      }
+    }
+    return true;
+  });
+
+const checkPlaces = (sketchDir) =>
+  withGodot(async (run) => {
+    let ok = true;
+    for (const name of PLACE_TESTS) {
+      const { code, lines } = await run(name, sketchDir, `tests/${name}`, []);
+      if (code === 0) continue;
+      ok = false;
+      console.error(
+        lines
+          .filter((line) => !line.includes("-> PASS"))
+          .slice(-14)
+          .join("\n"),
+      );
+    }
+    return ok;
+  });
 
 export async function rebuild(sketchDir, ids, { jobs = 3 } = {}) {
   const toolsByPark = new Map();
@@ -160,7 +195,9 @@ async function main() {
   const ids = values.map.length > 0 ? values.map : known;
   for (const id of ids)
     if (!known.includes(id)) throw new Error(`no park called ${id}; have ${known.join(", ")}`);
-  if (values.write && !(await rebuild(sketchDir, ids))) process.exit(1);
+  if (values.write && staleMaps(sketchDir, ids).length > 0) {
+    if (!(await rebuild(sketchDir, ids)) || !(await checkPlaces(sketchDir))) process.exit(1);
+  }
   const stale = staleMaps(sketchDir, ids);
   for (const { id, tool, reasons } of stale) console.log(`${id} ${tool}: ${reasons.join(", ")}`);
   console.log(
