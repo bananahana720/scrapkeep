@@ -73,6 +73,11 @@ static func slots(row: Dictionary, stage: int, authored: int, cap := -1, min_dra
 	return clampi(ceili(base * float(row.count_scale)), 1, maxi(0, eff_cap - authored))
 
 
+# A smaller park holds fewer rooms and caches than a rich shift asks for; its file says how many (outer_places).
+static func slots_in(map, row: Dictionary, stage: int) -> int:
+	return mini(slots(row, stage, authored(map)), int(map.park.get("outer_places", CAP)))
+
+
 static func max_slots(stage: int, authored: int) -> int:
 	var most := base_slots(stage, authored)
 	for row in ROWS:

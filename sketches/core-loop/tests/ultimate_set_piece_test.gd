@@ -3,6 +3,8 @@
 # Sable ultimate id ult_default -> cable_run; default rail-query result arc -> rail because Cable Run declares line, rail, arc.
 extends SceneTree
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -284,12 +286,12 @@ func _run() -> void:
 	await _sim(0.1)
 	# Set right before the hit: the hull regenerates between ticks.
 	run.hp = 50.0
-	# The hit door at identity: the dam (stage 1) ships mob hits at x2 (ChallengeDials MOBS_DAMAGE_W1).
-	ChallengeDials.set_overrides({"mobs.damage_by_stage": ChallengeDials.ONES6})
+	var ordinary: float = DamageRule.ordinary(LandingBook.hit_share(run.stage))
 	_combat._on_player_hit(20.0, Vector3.ZERO, "test")
 	var after_small: float = run.hp
+	run.hp = 1.5
 	_combat._on_player_hit(500.0, Vector3.ZERO, "test")
-	_t.eq("27 damage taken is x0.2 and health floors at 1", [after_small, run.hp], [46.0, 1.0])
+	_t.eq("27 damage taken is x0.2 and health floors at 1", [after_small, run.hp], [50.0 - ordinary * 0.2, 1.0])
 	ChallengeDials.reset()
 	# A boss's direct hit (Brindle's slag, the Mind) calls run.damage itself; the defence runs
 	# there too, and no death goes out (fix round, 2026-10-11).

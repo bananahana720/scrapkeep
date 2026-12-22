@@ -1,6 +1,6 @@
-"""Dressing kit for the 40 greybox "ride lip" rows of stage 1, park_dam (design-v3/park/stages/1-park_dam.md section 15),
-the new `eye_mouth` row (a 0 m plateau on the canyon floor at the Eye's south mouth) and the two dome-summit survey gates. One deterministic parametric builder writes 3 GLBs per recipe: <id>.glb,
-<id>_detail1.glb and <id>_detail2.glb (the names park_recipes.gd reads), 43 recipes, 129 files.
+"""Dressing kit for the ride-lip and headrace canal rows of stage 1, park_dam (design-v3/park/stages/1-park_dam.md section 15),
+the `eye_mouth` row (a 0 m plateau on the canyon floor at the Eye's south mouth) and the two dome-summit survey gates. One deterministic parametric builder writes 3 GLBs per recipe: <id>.glb,
+<id>_detail1.glb and <id>_detail2.glb (the names park_recipes.gd reads), 42 recipes, 126 files.
 
 The idea (a "drape"). The stamps already shape every one of these rows and the traversal bands were tuned against that
 shape, so the dressing must not change how the ball rolls. Each row gets a recipe `dam_<row id>` whose mesh is built
@@ -56,7 +56,8 @@ GROUND_BIN = SKETCH / "assets/park/park_dam/ground.bin"
 BUDGETS = json.loads((SKETCH / "assets/asset_budgets.json").read_text())["classes"]
 
 FLUSH = 0.12
-OFF_BASE, OFF_PAINT, OFF_MARK, OFF_TOP = 0.04, 0.06, 0.08, 0.10
+# a mark sits under 3 cm over the skin, so the model check reads it as paint and not as a part hanging in the air
+OFF_BASE, OFF_PAINT, OFF_MARK, OFF_TOP = 0.04, 0.055, 0.067, 0.10
 DETAIL_TRIS = 1000
 GATE_SINK = 0.15
 GATE_REACH = 1.9
@@ -889,21 +890,6 @@ def style_canyon(d, hoodoo=False):
     return strata(d, CANYON, set_t=(3.0, 6.0), band_t=(0.8, 2.0), streak=0.35, crest=1.2)
 
 
-def style_pool_rock(d):
-    wet = d.ymin + 3.2
-    cracks(d, d.d1, 16, C("varnish"))
-    d.chips(d.d2, 200, [C(n) for n in ("wetrock", "stone", "basalt", "talus")])
-    sets, cuts = strata_plan(d, (2.0, 3.5), (0.8, 1.6))
-    cuts = [hp_y(1.0, wet), hp_y(1.0, wet - 0.5)] + cuts
-
-    def cf(i):
-        c = strata_color(d, sets, i, [["stone", "sand2", "talus"], ["stone", "cream3"]], streak=0.3, foot=0.0)
-        if i["y"] < wet:
-            c = mixc(c, C("wet"), 0.7 if i["y"] < wet - 0.5 else 0.4)
-        return c
-    return d.pass_cut(cf, cuts)
-
-
 def style_pier(d):
     hw_line = d.ymin + 5.0
     joint_grid(d, d.d1, 2.2, 2.2, C("joint"), 0.09, OFF_PAINT, minslope=0.0)
@@ -966,11 +952,6 @@ def style_kicker(d, kind):
         bedding_lines(d, d.d1, 14, C("cream2"), 6.0, minslope=0.0)
         d.chips(d.d2, 120, [C(n) for n in ("cream", "sand", "red2", "cream3")])
         return strata(d, SLICK, set_t=(1.2, 2.2), band_t=(0.7, 1.4), streak=0.0, crest=0.0, foot=0.0)
-    if kind == "concrete":
-        joint_grid(d, d.d1, 2.5, 3.0, C("joint"), 0.1, OFF_PAINT)
-        d.chips(d.d2, 120, [C(n) for n in ("concrete", "concrete_lt", "concrete_dk")])
-        d.pass_flat(lambda i: concrete_color(d, i, (2.5, 3.0)))
-        return 0
     if kind == "bucket":
         for k in range(1, 6):
             d.bar(d.d1, (-d.wid / 2, lip - k * 2.6), (d.wid / 2, lip - k * 2.6), 0.1, C("joint"), OFF_PAINT)
@@ -1139,6 +1120,75 @@ def style_canal(d):
     return 0
 
 
+FLOOD_LINE_M = 3.85
+
+
+def style_headrace(d):
+    """A dry concrete canal: silt-dark below the old water, one brown flood line FLOOD_LINE_M over the floor (the line the
+    powerhouse walls carry, ph_wall_panel_tide), pale concrete above it, a centre drain and a joint every 8 m."""
+    hl, hx = d.len / 2, d.wid / 2
+    own = [d.info(poly)["lz"] for poly, _ in d.facets if abs(d.info(poly)["lx"]) < 4.0]
+    z0, z1 = min(own), max(own)
+    floor = lambda lz: d.g.h(*d.fr.world(0.0, lz))
+    za, zb = z0 + (z1 - z0) * 0.25, z0 + (z1 - z0) * 0.6
+    fall = (floor(zb) - floor(za)) / (zb - za)
+    over = lambda x, z, y: y - floor(za) - fall * (d.fr.local(x, z)[1] - za)
+    lo, hi = FLOOD_LINE_M - 0.45, FLOOD_LINE_M + 0.45
+
+    def color(i):
+        c = concrete_color(d, i, (8.0, 6.0), sat=0.09)
+        up = over(i["c"][0], i["c"][1], i["y"])
+        if up < lo:
+            return mixc(mixc(c, C("wet"), 0.65), C("stain"), 0.10 + 0.22 * hn(d.id, "silt", int(i["lz"] // 5), int(i["lx"] // 4)))
+        return mixc(C("rust"), C("stain"), 0.35) if up < hi else tint(mixc(c, C("concrete_lt"), 0.85), 1.12)
+
+    d.pass_cut(color, [lambda v: over(*v) - lo, lambda v: over(*v) - hi], only=lambda p, sl: sl > 0.12)
+    lz = 8.0 * math.ceil((z0 + 1.0) / 8.0)
+    while lz < z1 - 1.0:
+        d.bar(d.base, (-hx, lz), (hx, lz), 0.16, C("joint"), OFF_PAINT)
+        lz += 8.0
+    d.bar(d.base, (0.0, z0), (0.0, z1), 1.1, C("iron"), OFF_MARK)
+    lz = z0 + 6.0
+    while lz < z1 - 6.0:
+        for sgn in (-1, 1):
+            side = sgn * (9.0 + 9.0 * hn(d.id, "run", sgn, round(lz)))
+            d.bar(d.d1, (side, lz), (side + sgn * 3.5, lz + 0.4), 0.7, C("stain"), OFF_MARK)
+        lz += 9.0
+    d.chips(d.d2, 200, [C(n) for n in ("concrete", "concrete_lt", "concrete_dk", "gravel2")], maxslope=1.2)
+    return 0
+
+
+def style_headrace_drop(d):
+    """The canal's 6 m drops: worn concrete, with amber chevrons down the fall."""
+    hl, hx = d.len / 2, d.wid / 2
+    d.pass_flat(lambda i: mixc(concrete_color(d, i, (4.0, 6.0), sat=0.08), C("wet"), 0.35 if abs(i["lx"]) < 14.0 else 0.0))
+    for sgn in (-1, 0, 1):
+        for k in range(3):
+            d.chevron(d.base, sgn * 7.0, -hl + 9.0 + k * 7.0, 1, 2.4, 0.6, C("amber"), OFF_MARK)
+    d.rect(d.base, -hx, hx, -hl, -hl + 0.7, C("paint"), OFF_PAINT)
+    joint_grid(d, d.d1, 5.0, 0, C("joint"), 0.14, OFF_PAINT)
+    d.chips(d.d2, 160, [C(n) for n in ("concrete", "concrete_lt", "concrete_dk")], maxslope=1.2)
+    return 0
+
+
+def style_intake(d, chute=False):
+    """The start deck and its chute: big poured slabs, a dark centre drain, amber chevrons pointing down the way out. The
+    canal's centreline is x = 128, west of the row's own centre."""
+    hl, hx = d.len / 2, d.wid / 2
+    cx = d.fr.local(128.0, d.row["at"][1])[0]
+    d.pass_flat(lambda i: mixc(concrete_color(d, i, (8.0, 6.0), sat=0.08), C("concrete_lt"), 0.25))
+    joint_grid(d, d.base, 8.0, 0, C("joint"), 0.16, OFF_PAINT)
+    if chute:
+        for k in range(int((d.len - 16.0) // 13.0) + 1):
+            d.chevron(d.base, cx, -hl + 12.0 + k * 13.0, 1, 5.0, 0.9, C("amber"), OFF_MARK)
+    else:
+        survey_chevrons(d, d.base, hl - 1.0, lx=cx, width=0.8, size=5.0, gap=4.0)
+    for sgn in (-1, 1):
+        d.bar(d.d1, (cx + sgn * 13.0, -hl + 2.0), (cx + sgn * 13.0, hl - 2.0), 0.9, C("stain"), OFF_MARK)
+    d.chips(d.d2, 180, [C(n) for n in ("concrete", "concrete_lt", "concrete_dk")], maxslope=1.2)
+    return 0
+
+
 def style_tailwater(d):
     for _ in range(60):
         lx, lz = d.rng.uniform(-d.wid / 2 + 3, d.wid / 2 - 3), d.rng.uniform(-d.len / 2 + 3, d.len / 2 - 3)
@@ -1219,29 +1269,28 @@ def style_eye_mouth(d):
 
 
 STYLES = {}
-for rid in ("wash_fin_west", "slot_fin_west", "slot_fin_east", "slot_fin_far", "domes_fin_west", "domes_fin_mid", "domes_fin_east", "eye_fin_west", "eye_fin_east"):
+for rid in ("slot_fin_east", "slot_fin_far", "eye_fin_west", "eye_fin_east", "eye_fin_far"):
     STYLES[rid] = style_slick_fin
 STYLES.update({
     "west_lane_fin": style_mesa, "east_lane_fin": style_mesa, "incline_spine": lambda d: style_mesa(d, spine=True),
     "eye_chute_west": style_canyon, "eye_chute_east": style_canyon,
-    "eye_fall_spire_west": lambda d: style_canyon(d, hoodoo=True), "eye_fall_spire_east": lambda d: style_canyon(d, hoodoo=True),
-    "pool_rock": style_pool_rock, "pool_pillar": style_pier, "training_wall_west": style_training_wall, "training_wall_east": style_training_wall,
+    "eye_fall_spire_west": lambda d: style_canyon(d, hoodoo=True), "pool_pillar": style_pier, "training_wall_west": style_training_wall, "training_wall_east": style_training_wall,
     "cliff_rooms_west": style_rooms,
-    "shelf_lip": lambda d: style_kicker(d, "slick"), "domes_kicker": lambda d: style_kicker(d, "slick"),
-    "upper_slot_step": lambda d: style_kicker(d, "slick"), "corkscrew_step": lambda d: style_kicker(d, "slick"),
-    "wash_kicker": lambda d: style_kicker(d, "concrete"), "outlet_bucket": lambda d: style_kicker(d, "bucket"),
+    "corkscrew_step": lambda d: style_kicker(d, "slick"), "outlet_bucket": lambda d: style_kicker(d, "bucket"),
     "apron_kicker": lambda d: style_kicker(d, "gravel"),
     "service_ledge": style_gallery, "lobber_ledge": style_gallery, "east_abutment": style_abutment, "powerhouse": style_powerhouse,
     "plunge_pool": style_plunge, "toe_vent_pits": style_vents, "pipeline_bridge": style_pipeline, "canal_lips": style_canal,
     "spillway_tunnel": style_spillway, "tailwater_bar": style_tailwater, "crest_rail": style_crest, "the_eye": style_eye_floor,
+    "intake_deck": style_intake, "intake_chute": lambda d: style_intake(d, chute=True), "headrace": style_headrace,
+    "headrace_step_1": style_headrace, "headrace_step_2": style_headrace, "headrace_drop_1": style_headrace_drop, "headrace_drop_2": style_headrace_drop,
 })
 STYLES["eye_mouth"] = style_eye_mouth
 ROWS = list(STYLES)
-assert len(ROWS) == 41
+assert len(ROWS) == 38
 EXTRA_ROWS = {"eye_mouth": {"id": "eye_mouth", "element": "elevated_line", "landform": "slickrock", "society": "ancient", "at": [0, 205], "y": None,
                             "size": [20, 0, 30], "yaw_deg": 180, "verb": "roll", "ride_fact": "layer_mind_quote_spillway", "home": "",
                             "recipe": "dam_eye_mouth", "fit": "drape", "stamp": "plateau", "hole": False, "budget": "landform", "routes": [], "fragment": ""}}
-LARGE = {"the_eye", "spillway_tunnel", "toe_vent_pits"}
+LARGE = {"the_eye", "spillway_tunnel", "toe_vent_pits", "headrace", "headrace_step_1", "headrace_step_2"}
 GATES = ("dam_survey_gate_red", "dam_survey_gate_blue", "dam_survey_benchmark")
 HAS_COL = {"the_eye", "spillway_tunnel"}
 
@@ -1302,7 +1351,7 @@ def loft_world(d, out, col, slot, outline, zf, zb, color_of):
 
 def face_marks(d, out, pts_xy, z, facing, color, slot="enamel"):
     """A flat polygon painted on a cap face of an arch: facing +1 faces +z (back), -1 faces -z (front)."""
-    poly = [(x, y, z + facing * 0.05) for x, y in pts_xy]
+    poly = [(x, y, z + facing * 0.028) for x, y in pts_xy]
     if facing < 0:
         poly = poly[::-1]
     out.add(slot, [node_local(d, p) for p in poly], color, up=False)
@@ -1796,7 +1845,7 @@ def registry_rows(results):
 
 
 def write_park(rows, ground, out_path):
-    """Sets recipe, fit (drape), y (null) and budget on the 40 dressed rows, one line each, leaving every other byte alone."""
+    """Sets recipe, fit (drape), y (null) and budget on the dressed rows, one line each, leaving every other byte alone."""
     import re
     text = Path(out_path).read_text().split("\n")
     done = set()
