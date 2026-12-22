@@ -36,7 +36,6 @@ C_BOARD_A = (0.94, 0.90, 0.82)         # sun-bleached pale ash plank (paler than
 C_BOARD_B = (0.89, 0.85, 0.77)         # subtle plank-to-plank shade
 C_BOARD_C = (0.96, 0.92, 0.84)         # brightest weathered plank
 C_SOFT_PRINT = (0.81, 0.77, 0.70)      # ~12% darker than surrounding pale board (no fingers)
-C_PEG_WORN = (0.92, 0.85, 0.70)        # longer worn pale wood on empty peg (variant B)
 C_CAP_DARK = (0.24, 0.21, 0.18)        # dark overhanging top weather cap plank
 C_BENCH_SEAT = (0.72, 0.67, 0.59)      # weathered ash low empty seat
 C_BENCH_FRAME = (0.58, 0.53, 0.46)     # apron / posts / pegs
@@ -53,7 +52,6 @@ C_CHAR = (0.09, 0.08, 0.08)            # matte charred fingertips
 PEG_Y = 1.38
 BOARD_Z = -0.34
 SLOTS_X = (-1.26, -0.63, 0.00, 0.63, 1.26)
-SLOT1_MODE = os.environ.get("SLOT1_MODE", "B").strip().upper()
 
 
 def _add_hanging_glove(p, slot, peg_x, peg_y, face_z, scale, col, cuff_col,
@@ -119,7 +117,7 @@ def _add_hanging_glove(p, slot, peg_x, peg_y, face_z, scale, col, cuff_col,
 
 
 def _add_soft_missing_print(p, cx, peg_y, face_z):
-    """Variant A: subtle ~12% darker single rounded shadow-stain flush on plank, no fingers."""
+    """Subtle ~12% darker single rounded shadow-stain flush on plank, no fingers."""
     pz = face_z + 0.005
     # Flat vertical rounded stain covering the silhouette of the missing pair (no fingers)
     gcyl(p, "ash_spar", 0.22, 0.22, 0.010, segs=16, at=(cx, peg_y - 0.35, pz),
@@ -160,17 +158,11 @@ def _add_bench_and_pegboard(p):
 
     # Five sturdy wooden pegs in a row along the upper third (facing +Z)
     face_z = BOARD_Z + 0.032
-    for idx, sx in enumerate(SLOTS_X):
-        is_empty_b = (idx == 1 and SLOT1_MODE == "B")
-        plen = 0.34 if is_empty_b else 0.22
-        pcol = C_PEG_WORN if is_empty_b else C_PEG
-        prad = 0.040 if is_empty_b else 0.036
-        gcyl(p, "ash_beam", prad, prad * 0.80, plen, segs=8,
-             at=(sx, PEG_Y, face_z + plen * 0.5 - 0.01),
-             rot=(math.pi / 2, 0.0, 0.0), color=pcol)
-        gcyl(p, "ash_beam", prad * 1.24, prad * 1.02, 0.042 if is_empty_b else 0.035, segs=8,
-             at=(sx, PEG_Y, face_z + plen - 0.01),
-             rot=(math.pi / 2, 0.0, 0.0), color=pcol)
+    for sx in SLOTS_X:
+        gcyl(p, "ash_beam", 0.036, 0.028, 0.22, segs=8, at=(sx, PEG_Y, face_z + 0.10),
+             rot=(math.pi / 2, 0.0, 0.0), color=C_PEG)
+        gcyl(p, "ash_beam", 0.044, 0.036, 0.035, segs=8, at=(sx, PEG_Y, face_z + 0.20),
+             rot=(math.pi / 2, 0.0, 0.0), color=C_PEG)
 
 
 def _add_five_pegs_contents(p, detail=True):
@@ -184,9 +176,8 @@ def _add_five_pegs_contents(p, detail=True):
     _add_hanging_glove(p, "canvas", cx, PEG_Y, face_z, 1.22, C_GLOVE_LARGE, C_GLOVE_LARGE_CUFF,
                        handed=1.0, hang_off_x=0.145, hang_z_off=-0.015, sway_x=0.05, detail=detail)
 
-    # Slot 1: Variant A = soft ~12% darker single shape; Variant B = bare board, longer shiny empty peg
-    if SLOT1_MODE == "A":
-        _add_soft_missing_print(p, SLOTS_X[1], PEG_Y, face_z)
+    # Slot 1: empty peg over a soft ~12% darker single rounded shadow-stain (no fingers)
+    _add_soft_missing_print(p, SLOTS_X[1], PEG_Y, face_z)
 
     # Slot 2: MENDED pale raw-canvas gloves with bold dark contrasting cross-stitches
     cx = SLOTS_X[2]
