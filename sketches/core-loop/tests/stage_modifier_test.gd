@@ -21,7 +21,7 @@ const GOLDEN := {
 	# Stage 2 updated after Round 3 Flume C1 ramps, broken inner canyon walls, outer mesa rim barriers, fields_outcrop_11 removal, and Slice 6 cuts/pockets.
 	2: "54162b0823c522564febf6128903b2709a3091fb27d9727bee7bee4845519d2c",
 	3: "35bdbf99a64ac3852159ea1b2edd480216e47cd492f1c34350d98310b761d6d5",
-	4: "df067ac8cc2dd4773e546026d00c314e3ac7be3afcd149480af0281f9780c91b",
+	4: "dc6bc2b1e58ee670d1eeb859dc99e393d11da27b7980119ae8ac2846441293c4",
 	5: "9bf2655b1979d0218fd1cf29e2e3f56c09158aea618ffad658ffbf5955d3d02b",
 	6: "c4651797389e21b42ac0af03f96665d8eb65c4a05c2ecc15770b81ced83dba0c",
 }

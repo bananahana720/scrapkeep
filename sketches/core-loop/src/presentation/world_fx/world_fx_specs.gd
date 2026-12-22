@@ -374,6 +374,7 @@ const HOOKS := {
 	"relay_full": {"effects": ["relay_full_burst", "relay_full_ring"], "word": "KA-CHUNK"},
 	"modifier_shown": {"effects": ["mod_announce_burst"], "word": ""},
 	"secret_found": {"effects": ["secret_found_confetti", "secret_found_glints"], "word": "OOH"},
+	"find_taken": {"effects": ["secret_found_confetti", "secret_found_glints"], "word": ""},
 	"title_slam": {"effects": ["title_slam_lines", "title_slam_puffs"], "word": ""},
 	"summary_win": {"effects": ["summary_win_popper", "summary_win_sparks"], "word": "PAID"},
 }

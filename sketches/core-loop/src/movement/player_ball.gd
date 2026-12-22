@@ -820,6 +820,15 @@ func add_velocity(push: Vector3) -> void:
 	state.velocity += push
 
 
+# A surface that moves with the ball leaves it hardly spinning, and the next still ground then
+# takes over a quarter of its speed to turn it. This gives it the spin of a ball rolling at the
+# speed it has. Its velocity is not touched.
+func match_roll() -> void:
+	if _frozen:
+		return
+	_rigid.angular_velocity = Rules.roll_axis(state.velocity, Vector3.UP) / Tuning.RADIUS
+
+
 func _on_boosted(dir: Vector3) -> void:
 	if kit.movement_id == "wire_skip":
 		var lift := Vector3.UP * 4.0

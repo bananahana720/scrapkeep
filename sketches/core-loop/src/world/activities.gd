@@ -2986,6 +2986,14 @@ func _luck_id(s: Site) -> String:
 	return s.id
 
 
+# Pays for a thing found out in the park that has no site of its own.
+func pay_find(id: String, at: Vector3, rarities: Array) -> void:
+	var part := _roll(id, rarities)
+	if part != "":
+		ctx.run.add_part(part, "activity_cache")
+	WorldFx.fire("find_taken", at)
+
+
 func _roll(id: String, rarities: Array) -> String:
 	var picks := _roll_many(id, rarities, 1)
 	return String(picks[0]) if not picks.is_empty() else ""
