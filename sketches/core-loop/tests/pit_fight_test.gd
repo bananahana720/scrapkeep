@@ -6,7 +6,7 @@ extends SceneTree
 # Mistimed rolls (slam too early, too late, not at all, off the lane) are thrown too: a miss may cost the lift, never
 # the ball's speed. Then one whole fight, from the first slam to the open gate.
 # A person comes in at an angle and from the side, so those rolls are thrown as well.
-# `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- retry` or `-- fight` runs one part.
+# `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry` or `-- fight` runs one part.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -14,6 +14,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Rig := preload("res://src/combat/pit_hoist_rig.gd")
+const Ore := preload("res://src/combat/pit_ore_fall.gd")
 
 const SPEEDS := [14.0, 24.0, 34.0]
 const LANES := [-5.0, 0.0, 5.0]
@@ -83,6 +84,9 @@ func _initialize() -> void:
 			await _sides()
 		if parts.is_empty() or "misses" in parts:
 			await _misses()
+		if parts.is_empty() or "ore" in parts:
+			_ore_marks()
+			_ore_damage()
 		if parts.is_empty() or "retry" in parts:
 			await _retry_fall()
 		if parts.is_empty() or "fight" in parts:
@@ -290,12 +294,100 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 	return run
 
 
+# Check the actual footprints at contact, with the jump at its apex.
+func _ore_marks() -> void:
+	var from: Vector3 = pit.rig.run_up(0) + pit.rig.bearings[0] * 25.0 + Vector3.UP
+	var ahead: Vector3 = -pit.rig.bearings[0]
+	for phase in [Hoist.Phase.SKIP, Hoist.Phase.SWARM, Hoist.Phase.PROP]:
+		for speed: float in [14.0, 21.0, 28.0]:
+			var run := ahead * speed
+			player.reset_to(from, run)
+			var ore := Ore.new(pit.rig, warden)
+			ore.step(4.0, true, phase)
+			var leading: bool = phase != Hoist.Phase.SKIP
+			var warning := 1.2 if leading else 1.0
+			var aim := from + run * warning
+			var straight := false
+			var clear := true
+			var timed := true
+			for fall in ore.falls:
+				var ring = fall.ring
+				timed = timed and is_equal_approx(ring.remaining_warn(), warning)
+				straight = straight or ring.contains(aim)
+				if leading:
+					for escape in [aim + Vector3.UP * 3.25, from + run * 0.4, aim + ahead.cross(Vector3.UP) * 5.2]:
+						clear = clear and not ring.contains(escape)
+			player.reset_to(aim + Vector3.UP * 3.25)
+			ore.step(warning - 0.9, false, phase)
+			var visible := true
+			for fall in ore.falls:
+				var cue = fall.ring.get_node_or_null("OreWarning")
+				visible = visible and cue is MeshInstance3D and cue.visible and cue.position.y > 1.0
+			ore.step(0.89, false, phase)
+			var early := ore.landed > 0
+			for fall in ore.falls:
+				timed = timed and is_equal_approx(fall.ring.remaining_warn(), 0.01)
+				visible = visible and not fall.cue.visible
+			ore.step(0.02, false, phase)
+			t.check("both ore marks report the time left until impact", timed, "phase %d" % phase)
+			t.check("both warnings stand above the ground 0.9 s out and clear for the rock", visible)
+			t.check("ore leads a moving ball only after the first piece and leaves a way out",
+				straight == leading and clear and not early and ore.landed == 2 and ore.hits == 0,
+				"phase %d, %.0f m/s" % [phase, run.length()])
+			ore.clear()
+			if not leading:
+				player.reset_to(from, run)
+				ore.step(Ore.GAP[phase], true, phase)
+				t.check("the next ore of the first phase lands where the ball is going",
+					ore.falls.any(func(fall): return fall.ring.contains(from + run * warning)), "%.0f m/s" % speed)
+				ore.clear()
+
+
+# Drive the real ore ring through the Warden's damage signal, including the shared hit gap.
+func _ore_damage() -> void:
+	var state = game.run
+	var mass: float = state.mass
+	var armor: bool = state.armor_mode
+	state.armor_mode = true
+	state.grant_start_mass(0.0)
+	state.advance(1.0)
+	var before: float = state.hp
+	var fast := Vector3.BACK * 24.0
+	var hits := _take_ore(fast)
+	t.check("a marked ore strike hurts at speed even with a larger hull",
+		hits == 1 and is_equal_approx(before - state.hp, 28.0), "lost %.2f, hits %d" % [before - state.hp, hits])
+	state.advance(0.79)
+	before = state.hp
+	hits = _take_ore(Vector3.ZERO)
+	t.check("a second rock inside the shared gap costs nothing", hits == 0 and state.hp == before,
+		"lost %.2f, hits %d" % [before - state.hp, hits])
+	state.advance(0.01)
+	state.grant_start_mass(1000.0)
+	before = state.hp
+	hits = _take_ore(Vector3.ZERO)
+	t.check("when the gap ends armour takes half the marked ore hit",
+		hits == 1 and is_equal_approx(before - state.hp, 14.0), "lost %.2f, hits %d" % [before - state.hp, hits])
+	state.armor_mode = armor
+	state.grant_start_mass(mass)
+
+
+func _take_ore(velocity: Vector3) -> int:
+	var ore := Ore.new(pit.rig, warden)
+	var from: Vector3 = pit.rig.run_up(0) + pit.rig.bearings[0] * 38.0 + Vector3.UP
+	player.reset_to(from, velocity)
+	ore.step(4.0, true, Hoist.Phase.SWARM)
+	player.reset_to(from + velocity * 1.2, velocity)
+	ore.step(1.21, false, Hoist.Phase.SWARM)
+	ore.clear()
+	return ore.hits
+
+
 # A retry between the prop breaking and the cage landing must not leave a second deck over the new shaft.
 func _retry_fall() -> void:
 	var old = pit.rig
 	var paint: BaseMaterial3D = old.props[0].material_override
-	t.check("falling timber fades at the lens", paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-		and paint.distance_fade_min_distance >= 2.0 and paint.distance_fade_max_distance > paint.distance_fade_min_distance)
+	t.check("falling timber clears the resting camera arm", paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+		and paint.distance_fade_min_distance >= 7.5 and paint.distance_fade_max_distance > paint.distance_fade_min_distance)
 	pit.on_chunk_lost(warden, 1)
 	for i in 3 * Engine.physics_ticks_per_second:
 		await physics_frame
@@ -354,4 +446,4 @@ func _whole_fight() -> void:
 		lowest = minf(lowest, up)
 		if lowest < -3.0:
 			highest = maxf(highest, up)
-	t.check("the open shaft drops a ball and blows it back out", lowest < -3.0 and highest > Rig.DISH_DEPTH, "down to %.1f, back up to %.1f" % [lowest, highest])
+	t.check("the open shaft drops a ball and blows it back out", lowest < -3.0 and highest > rig.dish_depth, "down to %.1f, back up to %.1f" % [lowest, highest])

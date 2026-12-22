@@ -592,7 +592,7 @@
     "sketches/core-loop/tests/enemy_miniboss_asset_test.gd": 45,
     "sketches/core-loop/tests/enemy_motion_test.gd": 3,
     "sketches/core-loop/tests/enemy_netcaster_asset_test.gd": 14,
-    "sketches/core-loop/tests/enemy_pit_jaw_test.gd": 12,
+    "sketches/core-loop/tests/enemy_pit_jaw_test.gd": 10,
     "sketches/core-loop/tests/enemy_plated_brute_asset_test.gd": 12,
     "sketches/core-loop/tests/enemy_plated_brute_windup_test.gd": 14,
     "sketches/core-loop/tests/enemy_prop_crew_test.gd": 3,
