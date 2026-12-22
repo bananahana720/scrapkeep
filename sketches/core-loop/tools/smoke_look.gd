@@ -85,7 +85,7 @@ func _run() -> void:
 	material.set_shader_parameter("lit_a", _texture(_atlas + "/column_a.png"))
 	material.set_shader_parameter("lit_b", _texture(_atlas + "/column_b.png"))
 	material.set_shader_parameter("size", SIZE)
-	material.set_shader_parameter("heat", 0.6)
+	material.set_shader_parameter("heat", 0.3)
 	material.set_shader_parameter("density", 1.5)
 	var column := MeshInstance3D.new()
 	column.mesh = _card()

@@ -71,8 +71,10 @@ void fragment() {
 	AO = dot(rtb + lbf, vec3(1.0 / 6.0));
 	AO_LIGHT_AFFECT = 0.0;
 	// Firelight reaches only the underside of the lowest billows.
-	EMISSION = fire * heat * (1.0 - smoothstep(0.0, 0.055, rise)) * (1.0 - a.g) + haze * far * 0.55;
-	ALPHA = clamp(a.a * density, 0.0, 1.0) * (1.0 - smoothstep(0.86, 1.0, rise));
+	// Strongest low down and in the thick of the foot, so it has no edge of its own.
+	float glow = (1.0 - smoothstep(0.0, 0.07, rise)) * smoothstep(0.0, 0.035, rise) * a.a * a.a;
+	EMISSION = fire * heat * glow * (1.0 - a.g) * 0.7 + haze * far * 0.55;
+	ALPHA = clamp(a.a * density, 0.0, 1.0) * (1.0 - smoothstep(0.86, 1.0, rise)) * smoothstep(0.0, 0.03, rise);
 }
 
 void light() {
