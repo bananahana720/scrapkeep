@@ -81,6 +81,8 @@ const RAM_REACH := 2.8
 const SLAM_REACH := 4.5
 const THERMAL_LIFT := 34.0
 const THERMAL_RISE := 16.0
+# Drawn almost to where it stops lifting, so a ball that hangs at the top still sees it thin out.
+const THERMAL_DRAWN := 0.9
 const THERMAL_GAP := 1.5
 const WALL_REACH := 3.6
 const WALL_SPEED := 8.0
@@ -2694,6 +2696,7 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 	var th := float(spec["height"])
 	column.mesh = PropMeshes.fluted_plume_column(float(spec["radius"]) * 0.5, float(spec["radius"]) * 1.3, th)
 	column.material_override = _rising_air_mat(th * 0.5, 0.34, 1.3)
+	column.material_override.set_shader_parameter("fades_from", THERMAL_DRAWN)
 	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	column.position = base + Vector3.UP * th * 0.5
 	add_child(column)

@@ -8,6 +8,8 @@ uniform float alpha = 0.42;
 uniform float half_height = 5.0;
 uniform float speed = 1.6;
 uniform float streak_freq = 7.0;
+// Where up the column the air starts to fade away, as a share of its height.
+uniform float fades_from = 0.58;
 // Tiring air (src/world/rising_air.gd): thinner, and this many seconds behind.
 uniform float shown = 1.0;
 uniform float lag_s = 0.0;
@@ -39,7 +41,7 @@ void fragment() {
 	// Soft silhouette fade so cone sides never read as hard polygon edges.
 	float facing = pow(clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 1.45);
 	// Hide flat top/bottom caps completely.
-	float ends = smoothstep(0.03, 0.22, v_up) * smoothstep(1.0, 0.58, v_up);
+	float ends = smoothstep(0.03, 0.22, v_up) * smoothstep(1.0, fades_from, v_up);
 	float u = (v_angle / 6.2831853 + 0.5) * streak_freq;
 	float t = (TIME - lag_s) * speed;
 	float swirl = sin(v_up * 5.0 - t * 1.4) * 0.45;
