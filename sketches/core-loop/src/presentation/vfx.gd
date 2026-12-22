@@ -10,6 +10,7 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
+const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -122,12 +123,15 @@ var _chain := 0
 var _chain_rung := 0
 var _pip_pop := 0.0
 var edge: Control
+var scrape: HitScrape
 var _root_cached: Node = null
 var might := 0.0
 const MIGHT_GLYPH := 0.15
 var heat := 0.0
 const HEAT_GLYPH := Color(1.0, 0.5, 0.12)
-var trails := true
+# The speed ribbons and the slivers along them. Off: beside a boosting or landing ball they read as two
+# feathers dropping seeds.
+var trails := false
 var pops := PopGate.new()
 var kill_mark: KillMark
 var hero_fx: HeroFx
@@ -242,10 +246,14 @@ func setup(ctx_ref, staged := false) -> void:
 	_build_pips()
 	var layer := CanvasLayer.new()
 	layer.name = "EdgeFlashLayer"
-	layer.layer = 4
+	# Under the instruments: a hit must not hide how much health is left.
+	layer.layer = 0
 	add_child(layer)
 	edge = EdgeFlash.new()
 	layer.add_child(edge)
+	scrape = HitScrape.new()
+	scrape.setup(ctx.camera, player)
+	layer.add_child(scrape)
 	_build_trail()
 	if staged:
 		set_process(true)
@@ -258,10 +266,15 @@ func setup(ctx_ref, staged := false) -> void:
 	events.harpoon_bit.connect(func(_enemy: Node3D, at: Vector3):
 		glyph("harpoon_bit", at, 0.3, 1.0, 0.3, Vector3.ZERO, "", player.class_color())
 		play_fx("harpoon_bit", at, player.class_color(), "", player.shown_position() - at))
+	# A hook into smash draws no mark of its own: the struck metal throws its sparks and the
+	# floor gives up dust and grit, thicker the harder the ball came in.
 	events.harpoon_smashed.connect(func(_enemy: Node3D, at: Vector3, speed: float):
-		glyph("harpoon_smashed", at, 0.6, 2.0 + speed * 0.05, 0.4, Vector3.ZERO, "", player.class_color())
-		if speed >= SHOCKWAVE_MIN_SPEED:
-			impact_shockwave(at, speed, Vector3.UP, player.class_color(), "dunk_shockwave"))
+		if speed < SHOCKWAVE_MIN_SPEED:
+			return
+		var force := clampf(inverse_lerp(SHOCKWAVE_MIN_SPEED, SHOCKWAVE_FULL_SPEED, speed), 0.25, 1.0)
+		burst("dust", at + Vector3.UP * 0.2, Palette.SANDSTONE, int(round(lerpf(6.0, 12.0, force))))
+		if force >= 0.55:
+			burst("debris", at + Vector3.UP * 0.35, Palette.CHARCOAL, int(round(lerpf(6.0, 10.0, force)))))
 	events.shot_fired.connect(_on_shot)
 	events.enemy_struck.connect(_on_struck)
 	SignalWire.listen(events, "enemy_killed", _on_wreck)
@@ -2290,7 +2303,9 @@ func _draw_pips(delta: float) -> void:
 			centre + Vector3(cos(angle) * orbit_r, bob, sin(angle) * orbit_r))
 
 
-func edge_flash(direction: Vector2, color: Color, strength: float, seconds: float, band := EdgeFlash.BAND, notch := 1.0) -> void:
-	if edge != null:
-		edge.flash(direction, color, strength, seconds, band, notch)
-	spawned["edge_flash"] = spawned.get("edge_flash", 0) + 1
+# On the ball, toward where a blow came from. True when this blow is the one shown.
+func hit_scrape(way: Vector3, amount: float, big: bool) -> bool:
+	if scrape == null or not scrape.strike(way, amount, big):
+		return false
+	spawned["hit_scrape"] = spawned.get("hit_scrape", 0) + 1
+	return true

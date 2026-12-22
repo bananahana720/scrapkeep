@@ -26,6 +26,9 @@ const SliceDefs := preload("res://src/core/slice_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const WardenDam := preload("res://src/combat/warden_dam.gd")
+const WardenFlume := preload("res://src/combat/warden_flume.gd")
+const WardenMind := preload("res://src/combat/warden_mind.gd")
 const T := preload("res://tests/support/t.gd")
 
 const SPEEDS := [8.0, 14.0, 24.0]
@@ -40,11 +43,19 @@ const STAGE_SCALES := [1.0, 1.35, 1.4, 1.6, 1.6, 1.6]
 const BOSS_SCALES := {"brindle": 1.5, "waking": 1.6, "mind": 1.6}
 # How this test drives each machine that pushes with a marked blow, and the ones
 # whose blows are damage alone. A machine in neither fails the test.
-const FIRED := ["boss/boss.gd", "combat/miniboss.gd", "combat/pit_ore_fall.gd", "combat/rogue.gd", "combat/warden.gd"]
+const FIRED := ["boss/boss.gd", "combat/miniboss.gd", "combat/pit_ore_fall.gd", "combat/rogue.gd", "combat/warden.gd",
+	"combat/warden_dam.gd", "combat/warden_flume.gd", "combat/warden_mind.gd"]
 const DAMAGE_ONLY := ["boss/mind.gd", "boss/waking.gd"]
 # Out in his charge's reach and still on the flat floor, where no slope takes speed.
 const CHARGE_SPOT_R := 36.0
 const PUSHES := ["crowd_control(", "set_velocity", "apply_central", "add_external_accel", "shove_ball("]
+
+class BoltMark extends RefCounted:
+	var center := Vector3.ZERO
+
+	func contains(point: Vector3) -> bool:
+		return Vector2(point.x - center.x, point.z - center.z).length() < WardenMind.MARK_M
+
 
 var _t := T.new("big_hit_test")
 var _game
@@ -91,6 +102,7 @@ func _run() -> void:
 	await _check_one_booking()
 	await _check_big_hit_reads_apart()
 	await _check_warden_pulse()
+	await _check_crown_bolt()
 	await _check_brindle()
 	_game.free()
 	quit(_t.verdict())
@@ -223,7 +235,14 @@ func _roster() -> Array:
 		mini.deal_big_hit(Miniboss.charge_push(dir))})
 	rows.append({"name": "hoist ore", "push": true, "fire": func(dir: Vector3):
 		mini.deal_big_hit(PitOreFall.rock_push(dir))})
-	_t.check("the roster has the attacks of the rogue, the mini-boss and the hoist", rows.size() == Rogue.ATTACKS.size() + 3 and not Rogue.ATTACKS.is_empty(), "%d rows" % rows.size())
+	var warden = _spawn("warden")
+	for kind in ["water", "timber", "steam"]:
+		rows.append({"name": "Dam Warden's %s" % kind, "push": true, "fire": func(dir: Vector3):
+			warden.deal_big_hit(WardenDam.strike_push(kind, dir))})
+	for kind in ["vent", "jet", "flood", "stamp"]:
+		rows.append({"name": "Flume Warden's %s" % kind, "push": kind != "stamp", "fire": func(dir: Vector3):
+			warden.deal_big_hit(WardenFlume.strike_push(kind, dir))})
+	_t.check("the roster has the attacks of the rogue, the mini-boss, the hoist and the two water Wardens", rows.size() == Rogue.ATTACKS.size() + 10 and not Rogue.ATTACKS.is_empty(), "%d rows" % rows.size())
 	return rows
 
 
@@ -240,17 +259,19 @@ func _check_big_hit_reads_apart() -> void:
 			else:
 				mini.deal_big_hit(Miniboss.charge_push(dir))}
 		await _strike(row, Vector3.RIGHT * PACK_SPEED, Vector3.BACK)
-		seen[case] = {"band": juice.vfx.edge.band_fraction(), "shards": int(juice.vfx.spawned.get("burst_debris", 0)) - shards}
+		seen[case] = {"span": juice.vfx.scrape.span(), "shards": int(juice.vfx.spawned.get("burst_debris", 0)) - shards}
 	juice.set_reduced_motion(false)
-	_t.check("a big hit flashes a wider edge than a pack hit", seen["big"]["band"] > seen["pack"]["band"], str(seen))
+	_t.check("a big hit scrapes more of the rim than a pack hit", seen["big"]["span"] > seen["pack"]["span"], str(seen))
 	_t.check("a big hit throws armour shards and a pack hit none", seen["big"]["shards"] > 0 and seen["pack"]["shards"] == 0, str(seen))
 	_t.check("reduced motion keeps the shards still", seen["big, reduced motion"]["shards"] == 0, str(seen))
 
 
 # The Warden's own pulse, run by the Warden: it must reach a rolling ball, and
-# neither its blow nor its lift may cost speed.
+# neither its blow nor its lift may cost speed. The Dam's Warden never pulses, so it stands here as a plain one.
 func _check_warden_pulse() -> void:
 	var warden = _spawn("warden")
+	warden.set_mount_driver(null)
+	warden.spec = warden.spec.merged({"park_landmark": false}, true)
 	warden.collision_layer = 0
 	warden.collision_mask = 0
 	for speed in SPEEDS:
@@ -261,8 +282,7 @@ func _check_warden_pulse() -> void:
 		_landed = 0
 		var before: Vector3 = Vector3.RIGHT * float(speed)
 		var frames := 0
-		# This stage hangs its Warden on the dam wall, so the ball is held on the
-		# ground under its core.
+		# The ball is held on the ground under its core.
 		while _landed == 0 and frames < 900:
 			var core: Vector3 = warden.global_position
 			Harness.put_ball(_game, Vector3(core.x, _game.ctx.terrain.height(core.x, core.z + 0.5) + 1.0, core.z + 0.5), before)
@@ -274,6 +294,24 @@ func _check_warden_pulse() -> void:
 		var after := _flat(_game.player.state.velocity)
 		_t.check("the Warden's pulse reaches a ball at %d m/s" % speed, _landed > 0, "%d frames" % frames)
 		_t.check("the Warden's pulse keeps 90%% of %d m/s" % speed, after.length() >= KEPT * speed, "%.1f m/s" % after.length())
+
+
+# The Crown Warden's bolt, struck by the driver that aims it: it reaches a ball on its mark and
+# throws it up, never along the ground.
+func _check_crown_bolt() -> void:
+	var warden = _spawn("warden")
+	var driver = WardenMind.new()
+	for on_mark in [true, false]:
+		var mark := BoltMark.new()
+		mark.center = _spot if on_mark else _spot + Vector3.RIGHT * 50.0
+		var row := {"name": "crown bolt", "push": false, "fire": func(_dir: Vector3): driver.strike_ground(warden, mark)}
+		for speed in SPEEDS:
+			var moved: Array = await _strike(row, Vector3.RIGHT * speed, Vector3.BACK)
+			if not on_mark:
+				_t.check("the Crown's bolt spares a ball off its mark at %d m/s" % speed, _landed == 0)
+				continue
+			_t.check("the Crown's bolt reaches a ball at %d m/s" % speed, _landed > 0)
+			_t.check("the Crown's bolt keeps 90%% of %d m/s" % speed, _flat(moved[1]).length() >= KEPT * speed, "%.1f m/s" % _flat(moved[1]).length())
 
 
 # From cruise up a pack's strike glances: it costs nothing and takes no speed.
