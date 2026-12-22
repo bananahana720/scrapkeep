@@ -5,6 +5,7 @@ extends Node3D
 
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const Iron := preload("res://src/presentation/riveted_iron.gd")
 const BracedPlate := preload("res://src/presentation/braced_plate.gd")
 const WorksSound := preload("res://src/presentation/works_sound.gd")
@@ -29,7 +30,7 @@ const WATER_MPS := 17.0
 const IRON_RANGE_M := 420.0
 ## A thin board whose foot is higher than this stands on towers.
 const HANGS_M := 24.0
-const HALL_DAYLIGHT := 0.3
+const HALL_DAYLIGHT := 0.42
 const BAY_M := 7.4
 const PIER_WIDE_M := 1.1
 const INSET_M := 0.22
@@ -39,7 +40,7 @@ const FLOOR_M := 3.0
 const MODELS := "res://assets/models/world_one/"
 ## What the walls of the hall throw back at each other, in place of the open sky.
 const HALL_AMBIENT := Color(0.40, 0.36, 0.31)
-const HALL_AMBIENT_ENERGY := 0.42
+const HALL_AMBIENT_ENERGY := 0.75
 const FLOOR_LIFT_M := 0.03
 
 ## A place on the channel's section: `s` metres round it from the middle, negative on the left.
@@ -216,6 +217,11 @@ func prop(row: Dictionary) -> void:
 	var model := (load(MODELS + String(row["model"]) + ".glb") as PackedScene).instantiate() as Node3D
 	model.position = Vector3(row["at"][0], row["at"][1], row["at"][2])
 	model.rotation.y = deg_to_rad(float(row.get("yaw_deg", 0.0)))
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for k in view.mesh.get_surface_count():
+			var bare := view.mesh.surface_get_material(k) as BaseMaterial3D
+			if SpillwayScenery.W1_PBR_SETS.has(bare.resource_name):
+				view.set_surface_override_material(k, SpillwayScenery.w1_pbr_material(bare.resource_name))
 	ClearViewProps.mark(model)
 	add_child(model)
 
