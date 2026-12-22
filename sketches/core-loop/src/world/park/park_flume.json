@@ -150,7 +150,7 @@
   {"id": "head_gate_sluice", "kind": "sluice_surge", "family": "industrial", "site": "butte_gap", "trigger": {"on": "activity", "value": "weir_surge"}, "weight": 1.0, "telegraph": {"lead_s": 4.0, "form": "sluice_siren", "on_bar": true}, "live_s": 45.0, "effect": {}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 0.0, "cooldown_s": 0.0, "once": false, "music_cue": {"telegraph": "riser_industrial", "land": "drop_sluice_surge"}}
  ],
  "home_rows": [
-  {"id": "weir_lobbers", "enemy": "lobber", "site": "gap_table", "landform": "butte", "advantage": "From the table rock a lobber looks down the flume ride's whole second stretch, a long held line inside its 75 m range (lobber.gd:12).", "counter": "Drop off the flume into the canal, or bring the slabs down: one falls across the table.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 4, "pack": "grounded"}, "break": {"by": "slam", "hp": 80.0, "scrap": 14}, "stops_kind": true, "dormant": false, "post": {"at": [-301, -328], "yaw_deg": 103.5}},
+  {"id": "weir_lobbers", "enemy": "lobber", "site": "gap_table", "landform": "butte", "advantage": "From the table rock a lobber looks over the end of the flume ride and the yard under it.", "counter": "Drop off the flume into the canal, or bring the slabs down: one falls across the table.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 4, "pack": "grounded"}, "break": {"by": "slam", "hp": 80.0, "scrap": 14}, "stops_kind": true, "dormant": false, "post": {"at": [-295, -317], "yaw_deg": 103.5}},
   {"id": "trestle_drones", "enemy": "winch_drone", "site": "gap_table", "landform": "butte", "advantage": "Drones roost on the table rock beside the flume ride's run-in, the longest held line in world 1; a 20 m winch lane along the trough (winch_drone.gd:15) hooks a ball that slows on the grind.", "counter": "Hold 19 m/s and the cable snaps on its own (winch_drone.gd:20); a jump snaps it too.", "reinforce": {"from_tier": 1, "every_s": 35.0, "max_alive": 3, "pack": "elite"}, "break": {"by": "damage", "hp": 90.0, "scrap": 16}, "stops_kind": true, "dormant": false, "post": {"at": [-102, 12], "yaw_deg": -149.4}},
   {"id": "wasteway_chasers", "enemy": "chaser", "site": "wasteway_chute", "landform": "canal", "advantage": "The wasteway floor is one straight concrete lane, the lane a chaser lunges down.", "counter": "Pump the wasteway walls and come down on them from above the lane.", "reinforce": {"from_tier": 1, "every_s": 25.0, "max_alive": 5, "pack": "run_down"}, "break": {"by": "ram", "hp": 60.0, "scrap": 12}, "stops_kind": true, "dormant": false, "post": {"at": [56, 336], "yaw_deg": -142.6}},
   {"id": "forecourt_brutes", "enemy": "plated_brute", "site": "drum_forecourt", "landform": "penstock", "advantage": "The forecourt is the drum's front door, and a brute's 6 m slam ring (plated_brute.gd:12) covers the doorway every ground line rolls through.", "counter": "Take the forecourt geyser over the ring into the drum, come off the bluff rim and land on the brute from above, or keep the flume's speed to the pour lip and drop into the drum over the doorway.", "reinforce": {"from_tier": 2, "every_s": 40.0, "max_alive": 2, "pack": "elite"}, "break": {"by": "damage", "hp": 140.0, "scrap": 20}, "stops_kind": true, "dormant": false, "post": {"at": [176, 412], "yaw_deg": -149}},
@@ -180,8 +180,7 @@
   {"id": "trestle_cache", "activity": "cracked_cache", "site": "canal_country_low", "at": [35, -185], "face": [0, 1], "pack": [], "pay": {"rarities": ["rare"]}, "extra": "card_2"},
   {"id": "weir_surge", "activity": "surge_run", "site": "butte_gap", "at": [-229, -197], "pack": [], "pay": {"rarities": ["common", "rare"]}, "extra": "card_2", "trough": "trough_big"},
   {"id": "bend_cache", "activity": "cracked_cache", "site": "trestle_hollow", "at": [249, 151], "face": [0, 1], "pack": [], "pay": {"rarities": ["rare"]}},
-  {"id": "bench_bounty", "activity": "hauler_bounty", "site": "canal_country_grade", "at": [86, -2], "pack": [], "pay": {"rarities": ["common", "rare"]}, "alts": [{"activity": "ambush_altar", "pack": ["chaser", "lobber", "lobber"]}]},
-  {"id": "window_cache", "activity": "cracked_cache", "site": "butte_ledge", "at": [-309.8, -203.8], "face": [0.045, -0.999], "pack": [], "pay": {"rarities": ["rare"]}, "extra": "card_2"}
+  {"id": "bench_bounty", "activity": "hauler_bounty", "site": "canal_country_grade", "at": [86, -2], "pack": [], "pay": {"rarities": ["common", "rare"]}, "alts": [{"activity": "ambush_altar", "pack": ["chaser", "lobber", "lobber"]}]}
  ],
  "wear_rows": [
   {"id": "wasteway_return", "points": [[12.0, 222.0], [13.3, 233.0], [16.3, 244.0], [21.0, 255.0], [27.2, 266.0], [35.2, 277.0], [44.8, 288.0], [56.1, 299.0], [69.0, 310.0]], "width_m": 5.6},
@@ -200,11 +199,15 @@
   {"id": "fields_muster", "form": "muster", "at": [-145, 55]},
   {"id": "bench_yard", "form": "yard", "at": [195, 345]}
  ],
- "destructible_rows": [],
+ "destructible_rows": [
+  {"id": "window_strongbox_1", "tier": 3, "at": [-310.6, 65.8, -211.0], "size": [1.8, 1.4, 1.8], "yaw_deg": 12},
+  {"id": "window_strongbox_2", "tier": 3, "at": [-308.4, 65.8, -211.4], "size": [1.8, 1.4, 1.8], "yaw_deg": -6},
+  {"id": "window_strongbox_3", "tier": 3, "at": [-306.2, 65.8, -211.0], "size": [1.8, 1.4, 1.8], "yaw_deg": 20}
+ ],
  "chute_rows": [
   {"id": "weir_trough", "points": [[-432, 109.1, -615], [-404, 109.1, -580], [-372, 109.1, -566], [-300, 95, -536], [-170, 81, -478], [-222, 66, -336]], "radius_m": 7, "flat_m": 2, "arc_deg": 110, "bend_radius_m": 55, "ease_m": 12, "boards": [-404, -580], "rails": [[-348.1, -556.1, -24], [-320.0, -544.3, 22], [-260.0, -518.2, -24], [-230.9, -505.2, 22], [-185.2, -448.9, -28], [-192.5, -416.1, -24], [-204.9, -382.4, 22], [-215.2, -354.4, -22]], "logs": [[-295.4, -533.9, -2.4, 15], [-291.8, -532.3, 1.8, -35], [-288.2, -530.7, -0.4, 70], [-284.5, -529.1, -2.8, -10], [-281.8, -527.9, 2.4, 40]]}
  ],
  "domino_rows": [
-  {"id": "flume_slabs", "slabs": [[-203, -464], [-217, -439.5], [-231, -415], [-247, -389], [-272, -364], [-297, -339], [-299, -306], [-300, -284], [-301, -262]], "sunk": [6, 7, 8, 9], "sink_m": 3.8, "alone": [6, 7, 8], "first_s": 1.7, "quicken": 0.825, "ram_mps": [14, 24], "pace": [1.0, 0.88], "ramp_deg": 20.1, "wedge": [-191.3, 82.8, -480.85], "wedge_reach_m": [4.2, 5.0], "wedge_yaw_deg": 34, "wedge_scale": 1.25, "stay_m": 20, "smash": [{"slab": 6, "piece": "camp_weir_lobbers"}], "house": {"at": [-308.5, -205.6], "face": [0.045, -0.999], "lift_m": 6.0}}
+  {"id": "flume_slabs", "slabs": [[-203, -464], [-217, -439.5], [-231, -415], [-247, -389], [-272, -364], [-293.5, -330], [-299, -306], [-300, -284], [-301, -262]], "sunk": [6, 7, 8, 9], "sink_m": 3.8, "alone": [6, 7, 8], "first_s": 1.7, "quicken": 0.825, "ram_mps": [14, 24], "pace": [1.0, 0.88], "ramp_deg": 20.1, "wedge": [-191.3, 82.8, -480.85], "wedge_reach_m": [4.2, 5.0], "wedge_yaw_deg": 34, "wedge_scale": 1.25, "stay_m": 20, "smash": [{"slab": 6, "piece": "camp_weir_lobbers"}], "house": {"at": [-308.5, -205.6], "face": [0.045, -0.999], "lift_m": 6.0}}
  ]
 }

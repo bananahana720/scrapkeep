@@ -153,7 +153,7 @@ func _show_shell(arrays: Array) -> void:
 	var view := MeshInstance3D.new()
 	view.name = "Staves"
 	view.mesh = mesh
-	var material := _material.call("trough_staves")
+	var material: Material = _material.call("trough_staves")
 	view.material_override = material
 	view.visibility_range_end = VIEW_END_M
 	add_child(view)

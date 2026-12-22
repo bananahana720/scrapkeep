@@ -1,20 +1,7 @@
 {
-  "bake_sha256": "48ba6103bcfa850bca20fc84f52879b40a7b70c95b53d965ece7fe5337892c45",
+  "bake_sha256": "0b78b039281bd0a8be7ea8f49318cf80e7306eadb4a1c5aede7b071c544c5e19",
   "beacon_ok": true,
-  "breaches": [
-    {
-      "action": "fix",
-      "detail": "3 reward pockets, want 1 to 2",
-      "pocket": "park",
-      "rule": "count"
-    },
-    {
-      "action": "log",
-      "detail": "detour unreachable m from the line to the pay point, want 150 to 600",
-      "pocket": "window_cache",
-      "rule": "detour"
-    }
-  ],
+  "breaches": [],
   "bytes": 984830,
   "edges": 300083,
   "first_failed": "",
@@ -26,15 +13,15 @@
     "sight_ok": 8773,
     "under": 0
   },
-  "full_visit_m": -1,
-  "full_visit_ratio": "unreachable",
+  "full_visit_m": 2005,
+  "full_visit_ratio": "1.402",
   "graph_sha256": "b7a3fce67a8954d2eb2491e49faa9ccb6618feed6fe8c1f75e0e8a2cfdcde68f",
   "line_errors": [],
   "line_path_nodes": 134,
   "longest_est_m": 5567,
   "map": "park_flume",
   "nodes": 40728,
-  "park_sha256": "69d4880a80149a6ff726abca11c2ada87fa963eba0195b02833c6a848d0bc05b",
+  "park_sha256": "783036437f1232f6e6dab56222432294daae24cc90690c1c2d2bb4e8a68a0099",
   "pockets": [
     {
       "clear_ring": [],
@@ -175,33 +162,6 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 936,
-      "d_spawn": -1,
-      "detour_m": -1,
-      "door_at": [
-        -312,
-        -200
-      ],
-      "door_m": -1,
-      "flags": [
-        "open",
-        "door_ok",
-        "sight_ok"
-      ],
-      "id": "window_cache",
-      "kind": "cracked_cache",
-      "nearest_door": 385,
-      "nearest_door_id": "trestle_cache",
-      "pay_named": "",
-      "pay_rarities": [
-        "rare"
-      ],
-      "role": "reward",
-      "sight_ok": true,
-      "site": "butte_ledge"
-    },
-    {
-      "clear_ring": [],
       "d_landmark": 348,
       "d_spawn": 1118,
       "detour_m": 53,
@@ -226,7 +186,7 @@
       "site": "butte_gap"
     }
   ],
-  "reward_ratio": "unreachable",
+  "reward_ratio": "0.712",
   "ride_edges": 20,
   "routes": {
     "annex_ramp_line": [],
@@ -259,9 +219,9 @@
   "targets": [
     {
       "name": "full_visit_ratio",
-      "ok": false,
+      "ok": true,
       "target": "at most 3.0",
-      "value": -1.0
+      "value": 1.402
     }
   ],
   "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",

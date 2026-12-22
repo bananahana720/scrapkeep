@@ -60,6 +60,7 @@ var park := {}
 var row := {}
 var chute_row := {}
 var ground := Callable()
+var _ran := []
 
 
 func _initialize() -> void:
@@ -89,6 +90,8 @@ func _run() -> void:
 	yard.free()
 	await _parked()
 	_again()
+	# A script error ends only the function it is in, so a section cut short would leave its checks unmade and the run green.
+	t.eq("every section ran to its end", _ran, ["_rows", "_clear_of_the_trough", "_beat", "_ramp", "_machine", "_climbs", "_rides", "_parked", "_again"])
 	quit(t.verdict())
 
 
@@ -107,6 +110,7 @@ func _rows() -> void:
 	var lost := park.duplicate(true)
 	lost.domino_rows[0].smash = [{"slab": 6, "piece": "camp_nobody"}]
 	t.check("(a) a machine no home has is named", ParkSchema.validate(lost).any(func(e): return e.id == row.id and e.rule == "reference"))
+	_ran.append("_rows")
 
 
 # Where a ball can be while it rides: across the flat and up the walls, to a jump's height.
@@ -149,6 +153,7 @@ func _clear_of_the_trough() -> void:
 					nearest = d
 					which = "slab %d at %d/24" % [i + 1, k]
 	t.check("(b) nor into the big trough's mouth", nearest > 0.0, "%.1f m, %s" % [nearest, which])
+	_ran.append("_clear_of_the_trough")
 
 
 # Where a ball is between the walls over the big trough's first stretch.
@@ -201,6 +206,7 @@ func _beat() -> void:
 		for i in ends[0].size():
 			same = same and ends[0][i].is_equal_approx(ends[1][i]) and ends[1][i].is_equal_approx(ends[2][i])
 		t.check("(c) the same end at 60, 90 and 120 Hz, wedge at %d" % speed, same)
+	_ran.append("_beat")
 
 
 func _ramp() -> void:
@@ -225,6 +231,7 @@ func _ramp() -> void:
 			break
 		s += 0.5
 	t.check("(d) its foot meets the ground", step < 0.45, "%.2f m at %.1f m along" % [step, s])
+	_ran.append("_ramp")
 
 
 func _machine() -> void:
@@ -259,6 +266,7 @@ func _machine() -> void:
 	run.free()
 	pieces.free()
 	ctx.root.free()
+	_ran.append("_machine")
 
 
 func _again() -> void:
@@ -270,6 +278,7 @@ func _again() -> void:
 	var again := _fresh()
 	t.check("(h) built again, they stand", again.lying() == 0 and not again.knocked() and again.body_of(0).global_basis.y.y > 0.999)
 	again.free()
+	_ran.append("_again")
 
 
 func _ball(at: Vector3, velocity: Vector3) -> PlayerBall:
@@ -301,6 +310,7 @@ func _rides() -> void:
 			t.check("(c) all lie inside 9 s with the ball riding on, %s" % label, through.nine > 0.0 and through.nine <= ALL_DOWN_S, "%.2f s" % through.nine)
 			print("DRIVE speed=%d lane=%d wedge=%.1f nine=%.2f leads=%s boards=%d bits=%d off=%.1f end=%.1f" % [speed, lane,
 				through.ram, through.nine, str(through.leads), through.boards, through.bits, through.widest, through.end])
+	_ran.append("_rides")
 
 
 func _ride(speed: float, lane: float, dressed: bool, hz: int) -> Dictionary:
@@ -454,6 +464,7 @@ func _climbs() -> void:
 		print("DRIVE ramp from=%d foot=%.1f reached=%s after=%.1f" % [speed, got.speed, got.reached, got.seconds])
 		ball.free()
 		run.free()
+	_ran.append("_climbs")
 
 
 # A ball standing still in the worst places: in the middle of each slab's road, where it comes down first.
@@ -518,3 +529,4 @@ func _parked() -> void:
 		"nearest centre %.2f m at %s, %d places" % [worst, worst_at, tried])
 	t.check("(f) nor left under a slab", trapped.is_empty(), str(trapped))
 	t.check("(f) and the run still finishes", unfinished.is_empty(), str(unfinished))
+	_ran.append("_parked")
