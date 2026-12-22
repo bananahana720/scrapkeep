@@ -17,6 +17,10 @@ import far_land as fl
 LOCAL = Path(__file__).resolve().parents[3] / "artifacts" / "local"
 # The crater draws its own ground this far (src/presentation/crater_land.gd).
 EDGE = 320.0
+# This land runs on under the crater's ground from here, a little below it, and shows through as
+# that ground thins out (assets/shaders/crater_ground.gdshader).
+UNDER = 190.0
+SUNK = 1.2
 # The shared land is set this low, so that its tables lie level with the crater's (far_land.gd).
 DROP = -162.0
 # The sun of the hole's light (src/presentation/world_look.gd).
@@ -40,11 +44,17 @@ def main():
     fl.PARK = EDGE
     fl.park_heights = crater_heights
     collar, land, _ = fl.make_collar(world, near, "hole")
-    ring = fl.net(collar, fl.JOIN, EDGE, 8, 24, 20000, 0, 1e-4)
+    c = np.linspace(-fl.JOIN, fl.JOIN, collar.shape[0], dtype=np.float32)
+    far = np.maximum(np.abs(c[None, :]), np.abs(c[:, None]))
+    # Its triangles are wide: under the crater's ground it follows the low points, not the buttes.
+    low = ndimage.gaussian_filter(ndimage.minimum_filter(collar, 31), 6)
+    under = (collar + (np.minimum(low, collar) - SUNK - collar) * fl.smooth(EDGE, EDGE - 12.0, far)).astype(np.float32)
+    # Its maps are of the lowered land too, or a butte's shadow would lie blue across the flat.
+    ring = fl.net(under, fl.JOIN, UNDER, 8, 24, 20000, 0, 1e-4)
     fl.write_glb(fl.OUT / "hole_collar.glb", {"Collar": ring})
     sun = fl.sun_of(SUN)
     fl.write_layers(fl.OUT / "hole.webp", [fl.clearance(wide, fl.WIDE, sun), fl.clearance(land, fl.NEAR, sun)]
-                    + fl.shape_of(collar, fl.JOIN) + [fl.shore_of(collar - DROP, fl.JOIN, None), fl.clearance(collar, fl.JOIN, sun)],
+                    + fl.shape_of(under, fl.JOIN) + [fl.shore_of(under - DROP, fl.JOIN, None), fl.clearance(under, fl.JOIN, sun)],
                     1024)
 
 

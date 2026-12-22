@@ -57,6 +57,14 @@ void vertex() {
 void fragment() {
 	float from_vent = distance(at.xz, throat.xy);
 	if (from_vent < throat.z) { discard; }
+	// The ground does not end on a line: it thins in ragged patches over the far land, which lies
+	// just under it out here (tools/crater_land.py UNDER).
+	// Only the flat table thins: a hole in a butte would show the land far under it.
+	float thinned = smoothstep(200.0, 306.0, max(abs(at.x), abs(at.z))) * (1.0 - smoothstep(-6.0, -2.0, at.y));
+	if (thinned > 0.0) {
+		float patches = 0.6 * world_patch(at.xz / 19.0 + 8.0) + 0.28 * world_patch(at.xz / 6.1) + 0.12 * world_patch(at.xz / 2.2);
+		if (smoothstep(0.24, 0.76, patches) < thinned * 1.02 - 0.01) { discard; }
+	}
 	vec3 n = normalize(face);
 	float r = length(at.xz);
 	float bearing = atan(at.x, at.z);
