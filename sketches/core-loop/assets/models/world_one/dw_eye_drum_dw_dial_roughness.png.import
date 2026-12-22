@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3o73w2n8ijfd"
-path="res://.godot/imported/dw_eye_drum_dw_dial_roughness.png-3d5b967d59ff045ee70e02c56b26bf9d.ctex"
+path.bptc="res://.godot/imported/dw_eye_drum_dw_dial_roughness.png-3d5b967d59ff045ee70e02c56b26bf9d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/world_one/dw_eye_drum_dw_dial_roughness.png"
-dest_files=["res://.godot/imported/dw_eye_drum_dw_dial_roughness.png-3d5b967d59ff045ee70e02c56b26bf9d.ctex"]
+dest_files=["res://.godot/imported/dw_eye_drum_dw_dial_roughness.png-3d5b967d59ff045ee70e02c56b26bf9d.bptc.ctex"]
 
 [params]
 
