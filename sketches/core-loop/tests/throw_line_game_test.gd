@@ -4,21 +4,25 @@ extends SceneTree
 # (b) a ball that rides the skip cable, lets go into the floor cable and only holds forward is handed to the
 #     first machine, which starts the line: the rest of it is for the one who steers and times;
 # (c) a line that reaches the last machine pours the bin and brings the deck up;
-# (d) over a spread of entries every ball that is thrown keeps moving: SPREAD rows say where each went.
+# (d) over ten entry angles in 26 m/s, played by the stand-ins of throw_player.gd, every ball that is thrown keeps
+#     moving: SPREAD rows say where each went.
+# `-- --part=cable|forward|steer|timed` runs one share, so that they can run side by side.
 # `-- --trail` adds where the ball was, five times a second.
 # Evidence limit: no picture, no sound, no feel; the calm switch keeps packs and hits out.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const ThrowPlayer := preload("res://tests/support/throw_player.gd")
 
 const SKIP_HEAD := Vector3(143.8, -32.8, -175.0)
 const SKIP_FOOT := Vector3(188.0, -48.0, -78.0)
 const CABLE_HEAD := Vector3(192.5, -51.2, -63.2)
 const CABLE_FOOT := Vector3(115.0, -98.9, 92.0)
-const SPREAD_DEG := [-12.0, -6.0, 0.0, 6.0, 12.0]
-const SPREAD_MPS := [14.0, 26.0, 35.0]
+const SPREAD_DEG := [-14.0, -11.0, -8.0, -5.0, -2.0, 1.0, 4.0, 7.0, 10.0, 13.0]
+const SPREAD_MPS := 26.0
 const STUCK_MPS := 4.0
+const QUIET_S := 2.6
 
 var _t := T.new("throw_line_game_test")
 var _game
@@ -47,17 +51,25 @@ func _run() -> void:
 		quit(1)
 		return
 	var line = _game.world.throw_lines[0]
-	line.thrown.connect(func(hit: Dictionary): _hits.append(hit))
+	line.thrown.connect(_note)
 	for m in line.machines.machines:
 		_t.check("%s stands on the floor" % m["row"]["id"], absf(m["base"] + 100.0) < 0.6, "base %.2f" % m["base"])
-	await _cable(line)
-	await _finish(line)
-	for hold in [false, true]:
-		for speed in SPREAD_MPS:
-			for deg in SPREAD_DEG:
-				await _entry(line, speed, deg, hold)
+	if _asked("cable"):
+		await _cable(line)
+		await _finish(line)
+	for who in ["forward", "steer", "timed"].filter(_asked):
+		var got := [0, 0, 0, 0, 0]
+		for n in SPREAD_DEG.size():
+			for i in 1 + mini(await _entry(line, SPREAD_DEG[n], who, n), 4):
+				got[i] += 1
+		print("SUM %s of %d: 1+ %d, 2+ %d, 3+ %d, line %d" % [who, SPREAD_DEG.size(), got[1], got[2], got[3], got[4]])
 	print("%s: %d checks, %d failures" % ["PASS" if _t.failures == 0 else "FAIL", _t.checks, _t.failures])
 	quit(1 if _t.failures > 0 else 0)
+
+
+func _asked(share: String) -> bool:
+	var args := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--part="))
+	return args.is_empty() or args[0] == "--part=" + share
 
 
 func _forward(from: Vector3, to: Vector3) -> void:
@@ -109,45 +121,44 @@ func _finish(line) -> void:
 	_t.check("the bin poured and the deck is up", line.poured == 1 and line.deck.is_up(), "poured %d" % line.poured)
 
 
-func _entry(line, speed: float, deg: float, hold: bool) -> void:
+func _entry(line, deg: float, who: String, n: int) -> int:
 	line.machines.reset()
 	var heading := deg_to_rad(-26.5 + deg)
 	var at := Vector3(111.0, 0.0, 100.0)
 	at.y = _game.ctx.terrain.height(at.x, at.z) + 1.05
 	_forward(CABLE_HEAD, CABLE_FOOT)
-	if not hold:
-		_game.player.source.hold = {}
-	_game.player.reset_to(at, Vector3(sin(heading), 0.0, cos(heading)) * speed)
+	var player = _game.player
+	var hands := ThrowPlayer.new(who, player.source, line.machines, n)
+	player.reset_to(at, Vector3(sin(heading), 0.0, cos(heading)) * SPREAD_MPS)
 	_hits.clear()
 	var slowest := INF
-	var stuck := Vector3.INF
-	var after := 0
+	var quiet := 0.0
 	var trail := ""
-	var was: Vector3 = _game.player.state.velocity
-	for i in 8 * 90:
+	var was: Vector3 = player.state.velocity
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	for i in 10 * Engine.physics_ticks_per_second:
 		var known := _hits.size()
 		await physics_frame
-		var now: Vector3 = _game.player.state.velocity
-		if now.distance_to(was) > 5.0 and _hits.size() == known:
+		var now: Vector3 = player.state.velocity
+		quiet = 0.0 if _hits.size() != known else quiet + tick
+		if quiet > QUIET_S or (_hits.size() >= 4 and quiet > 0.5):
+			break
+		if now.distance_to(was) > 5.0 and quiet > tick * 2.5:
 			trail += " HIT(%s %.0f>%.0f)" % [_beside(), was.length(), now.length()]
 		was = now
-		if i % 18 == 0 and i < 5 * 90:
-			var p: Vector3 = _game.player.ball_position()
-			trail += " %.1f:%.0f,%.0f,%.0f/%.0f" % [i / 90.0, p.x, p.y + 100.0, p.z, _game.player.state.velocity.length()]
-		if _hits.is_empty():
-			continue
-		var v: float = _game.player.state.velocity.length()
-		slowest = minf(slowest, v)
-		if v < STUCK_MPS and stuck == Vector3.INF:
-			stuck = _game.player.ball_position()
-		after += 1
-		if after > 6 * 90:
-			break
-	var label := "SPREAD hold%d v%.0f a%+.0f" % [int(hold), speed, deg]
+		if not _hits.is_empty():
+			slowest = minf(slowest, now.length())
+		var p: Vector3 = player.ball_position()
+		if i % 18 == 0:
+			trail += " %.1f:%.0f,%.0f,%.0f/%.0f" % [i * tick, p.x, p.y + 100.0, p.z, now.length()]
+		hands.play(tick, p, now, player.drive_basis, _hits.size(), quiet)
+	var label := "SPREAD %s a%+.0f" % [who, deg]
 	_print_hits(label)
 	if "--trail" in OS.get_cmdline_user_args():
 		print("%s TRAIL%s" % [label, trail])
-	print("%s ends %s slowest %.0f stuck %s" % [label, str(_game.player.ball_position().round()), slowest, str(stuck.round()) if stuck.is_finite() else "no"])
+	print("%s ends %s slowest %.0f" % [label, str(player.ball_position().round()), slowest])
+	_t.check("%s keeps moving" % label, slowest > STUCK_MPS, "slowest %.1f m/s" % slowest)
+	return _hits.size()
 
 
 # What the ball touches that is no machine's doing: the names a trail needs.
@@ -163,8 +174,15 @@ func _beside() -> String:
 	return ",".join(out)
 
 
+func _note(hit: Dictionary) -> void:
+	if hit.has("late"):
+		_hits[-1] = hit
+	else:
+		_hits.append(hit)
+
+
 func _print_hits(label: String) -> void:
 	var out := label
 	for h in _hits:
-		out += " %s@%s>%.0f" % [h["id"], str((h["at"] as Vector3).round()), h["velocity"].length()]
+		out += " %s%s@%s>%.0f" % [h["id"], "*" if h["timed"] else "", str((h["at"] as Vector3).round()), h["velocity"].length()]
 	print(out)
