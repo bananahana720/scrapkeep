@@ -1400,7 +1400,6 @@ export const L15_HZ_BASELINE = {
   "tests/boss_brindle_read_test.gd": 1,
   "tests/boss_bughunt_test.gd": 1,
   "tests/boss_charge_tear_test.gd": 1,
-  "tests/boss_codex_detectors_test.gd": 1,
   "tests/boss_fixwave_test.gd": 1,
   "tests/boss_flow_test.gd": 1,
   "tests/boss_lead_line_test.gd": 1,

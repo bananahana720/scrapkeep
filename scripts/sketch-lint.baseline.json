@@ -349,7 +349,7 @@
     "sketches/core-loop/tests/boss_bughunt_test.gd": 24,
     "sketches/core-loop/tests/boss_charge_tear_test.gd": 2,
     "sketches/core-loop/tests/boss_clip_isolation_test.gd": 46,
-    "sketches/core-loop/tests/boss_codex_detectors_test.gd": 8,
+    "sketches/core-loop/tests/boss_codex_detectors_test.gd": 1,
     "sketches/core-loop/tests/boss_dress_test.gd": 1,
     "sketches/core-loop/tests/boss_flow_test.gd": 3,
     "sketches/core-loop/tests/boss_lead_line_test.gd": 22,

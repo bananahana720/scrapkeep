@@ -188,7 +188,7 @@ func _physics_process(delta: float) -> void:
 		if phase == 4:
 			var was_riding := floors.riding
 			if floors.ride(ball - _center, ctx.player.state.grounded):
-				_finish()
+				seat_bolt()
 			elif was_riding != floors.riding:
 				_trace("ramp" if floors.riding else "miss")
 		elif not _falling:
@@ -294,6 +294,7 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 			_sound("scrap_rip", at + along * WakingFloors.RING, 0.7)
 		var side := angle_difference(floors.broom, atan2(flat.x, flat.z))
 		if side * _broom_side < 0.0 and absf(side) < 0.5:
+			_trace("throw_broom")
 			_went_past("broom", flat)
 		_broom_side = side
 		if clock - _last_broom > 2.0 and floors.brush_hits(flat, ctx.player.planar_velocity(), clearance):
@@ -388,6 +389,21 @@ func _clear_blow() -> void:
 	_blow = null
 
 
+# The ball is on its way down to the next floor.
+func falling() -> bool:
+	return _falling
+
+
+# The last thing the ball rolled on was the rim bank.
+func off_bank() -> bool:
+	return _from_bank
+
+
+# What has gone past while the ball was up on the bank.
+func outlasted() -> Array:
+	return _passed.keys()
+
+
 # A committed warning, or null. For the bots and the checks.
 func blow() -> Node3D:
 	return _blow if is_instance_valid(_blow) else null
@@ -442,7 +458,7 @@ func _sound(sound: String, at: Vector3, pitch: float) -> void:
 		audio.play_at("weak_point_opened", at, -2.0, pitch, "SFX", sound)
 
 
-func _finish() -> void:
+func seat_bolt() -> void:
 	_trace("crest")
 	_clear_blow()
 	_sound("clank", ctx.player.shown_position(), 0.8)

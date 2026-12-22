@@ -48,11 +48,18 @@ func _run() -> void:
 			boss.floors.strike(boss.floors.target(i), true, 0)
 	for tick in Engine.physics_ticks_per_second * 14:
 		await physics_frame
-	t.check("parked ball takes a bite and a falling leaf", hits.size() >= 2 and hits[0][0] == "waking_bite" and hits[1][0] == "waking_fall", str(hits))
-	if hits.size() >= 2 and tells.size() >= 2:
-		for i in 2:
-			t.near("one second marks", hits[i][2] - tells[i][2], 1.0, 0.02)
-			t.near("one fifth of hull", hits[i][1], game.run.max_hp * 0.2, 0.01)
+	for kind in ["waking_bite", "waking_fall"]:
+		var struck := hits.filter(func(h): return h[0] == kind)
+		if not t.check("a parked ball takes a %s" % kind, not struck.is_empty(), str(hits)):
+			continue
+		var told := tells.filter(func(tell): return tell[0] == kind and tell[2] < struck[0][2])
+		t.near("one second marks", struck[0][2] - told[-1][2], 1.0, 0.02)
+		t.near("one fifth of hull", struck[0][1], game.run.max_hp * 0.2, 0.01)
+	var close := INF
+	for i in range(1, hits.size()):
+		close = minf(close, hits[i][2] - hits[i - 1][2])
+	t.check("two blows never land on top of each other", close >= 0.79, "%.2f s apart" % close)
+	hits.clear()
 	game.run.armor_mode = true
 	game.run.mass = 800.0
 	boss.jump_to_phase(3)
@@ -62,10 +69,10 @@ func _run() -> void:
 	for tick in Engine.physics_ticks_per_second * 7:
 		full_hull = game.run.max_hp
 		await physics_frame
-		if hits.size() >= 3:
+		if hits.size() >= 1:
 			break
-	t.check("broom catches an idle ball on its first pass", hits.size() >= 3 and hits[2][0] == "waking_broom", str(hits))
-	if hits.size() >= 3:
-		t.near("armour halves the marked hit", hits[2][1], full_hull * 0.1, 0.01)
+	t.check("broom catches an idle ball on its first pass", hits.size() >= 1 and hits[0][0] == "waking_broom", str(hits))
+	if hits.size() >= 1:
+		t.near("armour halves the marked hit", hits[0][1], full_hull * 0.1, 0.01)
 	game.free()
 	quit(t.verdict())

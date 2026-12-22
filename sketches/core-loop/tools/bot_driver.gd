@@ -3430,6 +3430,10 @@ func trace_snapshot() -> Dictionary:
 	}
 
 
+var _sorter_mark = null
+var _sorter_seen := false
+var _sorter_coming := false
+var _sorter_dice: RandomNumberGenerator
 var _sieve_phase := 0
 var _sieve_leaf := 0
 var _sieve_approach := false
@@ -3493,6 +3497,11 @@ func _fight_sorter(boss, delta: float) -> void:
 			else:
 				target = -target
 		_goal = "slam leaf" if slam else "ram rivet"
+	var away := _sorter_dodge(boss, flat)
+	if away != Vector3.INF:
+		target = flat + away
+		slam = false
+		_goal = "leave mark"
 	_drive(boss.arena_center() + target, null, delta)
 	# A new target can be directly below a hole. Finish the descent
 	# before pressing slam again on the next deck.
@@ -3501,6 +3510,54 @@ func _fight_sorter(boss, delta: float) -> void:
 			source.press["jump_pressed"] = true
 		elif player.state.velocity.y < 3.0:
 			source.hold["brake_held"] = true
+
+
+# What a person does about a mark: sees it or not, once for each, then needs a moment, then
+# turns out of it by the nearer side. The broom is jumped when it is nearly there.
+const SORTER_SEES := {"skipper": 0.6, "completionist": 0.8}
+const SORTER_REACTS := 0.45
+
+
+func _sorter_dodge(boss, flat: Vector3) -> Vector3:
+	var f = boss.floors
+	var player = game.player
+	var going: Vector3 = player.planar_velocity()
+	if boss.phase == 3 and f.age >= f.BROOM_START and f.reversing <= 0.0:
+		var ahead: float = angle_difference(f.broom, atan2(flat.x, flat.z)) * f.direction
+		var turning: float = f.broom_rate() * f.direction - going.dot(Vector3(flat.z, 0, -flat.x).normalized()) * f.direction / maxf(flat.length(), 1.0)
+		var coming: bool = ahead > 0.0 and ahead < 1.2 and turning > 0.1
+		if coming and not _sorter_coming:
+			_sorter_seen = _sorter_rng().randf() < float(SORTER_SEES.get(policy, 0.6))
+		_sorter_coming = coming
+		if coming and _sorter_seen and ahead / turning < 0.32 and player.state.grounded:
+			source.press["jump_pressed"] = true
+		return Vector3.INF
+	var mark = boss.blow()
+	if mark == null or mark.is_live():
+		return Vector3.INF
+	if mark != _sorter_mark:
+		_sorter_mark = mark
+		_sorter_seen = _sorter_rng().randf() < float(SORTER_SEES.get(policy, 0.6))
+	if not _sorter_seen or mark.age < SORTER_REACTS:
+		return Vector3.INF
+	var there: Vector3 = player.shown_position() + going * mark.seconds_until_live()
+	if not mark.contains(Vector3(there.x, mark.ground_at(there) + 1.0, there.z)):
+		return Vector3.INF
+	var off: Vector3 = (there - mark.centre) * Vector3(1, 0, 1)
+	if mark.length > 0.0:
+		off -= mark.heading * off.dot(mark.heading)
+	elif going.length() > 1.0:
+		off -= going.normalized() * off.dot(going.normalized())
+	if off.length() < 0.3:
+		off = going.cross(Vector3.UP) if going.length() > 1.0 else Vector3.RIGHT
+	return off.normalized() * 14.0 + going * 0.15
+
+
+func _sorter_rng() -> RandomNumberGenerator:
+	if _sorter_dice == null:
+		_sorter_dice = RandomNumberGenerator.new()
+		_sorter_dice.seed = hash("sorter:%d" % seed_value)
+	return _sorter_dice
 
 
 func _fight_posture_boss(boss, delta: float) -> void:
