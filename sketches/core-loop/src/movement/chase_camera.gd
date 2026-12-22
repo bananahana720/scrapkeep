@@ -1163,8 +1163,11 @@ func _steepness(x: float, z: float, floor_at: Callable) -> float:
 		float(floor_at.call(x, z + WALL_FEEL_M)) - float(floor_at.call(x, z - WALL_FEEL_M))).length() / (2.0 * WALL_FEEL_M)
 
 
-# The ground a lens at `at` has to stay over.
+# The ground a lens at `at` has to stay over. In an arena and under a roof none is known, and a built floor alone holds
+# the lens up (_slab).
 func _ground_under(at: Vector3, ball: Vector3, floor_at: Callable) -> float:
+	if not floor_at.is_valid():
+		return -INF
 	var ground := float(floor_at.call(at.x, at.z))
 	if not _walled or ground + CAM_FLOOR_CLEARANCE <= at.y:
 		return ground
