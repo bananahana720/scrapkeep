@@ -1,5 +1,7 @@
 extends SceneTree
 
+# smoke: timeout=600s fixed-fps=90
+
 # An enemy's solid body never pushes the ball harder than its hit asks for, whatever moved it: a
 # lunge, a step up, a lift onto the ground, a leap. The physics engine reads one step of a body's
 # movement as its speed, so each kind's real body is carried into the ball, set on it in a single
@@ -143,6 +145,22 @@ func _kind(kind: String) -> void:
 				await physics_frame
 				fastest = maxf(fastest, _game.player.state.velocity.length() - before)
 		_t.check("%s turned %.1f m off: a resting ball takes no push from the body" % [kind, off], fastest <= SLACK, "%.1f m/s" % fastest)
+	# A body beside the ball set 3 m on in one step, through where the ball is.
+	var jumper := await _stage(kind)
+	var tall: float = jumper.get("half_height")
+	var level: Vector3 = Vector3(_spot.x, _game.ctx.terrain.height(_spot.x, _spot.z) + tall, _spot.z)
+	jumper.global_position = level + heading * 1.6
+	for i in 20:
+		await physics_frame
+	_game.player.set_velocity_now(Vector3.ZERO)
+	await physics_frame
+	var still: float = _game.player.state.velocity.length()
+	jumper.global_position = level - heading * 1.4
+	var thrown := 0.0
+	for i in 6:
+		await physics_frame
+		thrown = maxf(thrown, _game.player.state.velocity.length() - still)
+	_t.check("%s set 3 m on beside the ball: a resting ball takes no push from the body" % kind, thrown <= SLACK, "%.1f m/s" % thrown)
 	for case in rest:
 		_t.check("%s %s: a resting ball takes no push from the body" % [kind, case], rest[case] <= SLACK, "%.1f m/s" % rest[case])
 		_t.check("%s %s: a ball at %.0f gains no speed from the body" % [kind, case, FAST], rolling[case] <= FAST + SLACK, "%.1f m/s" % rolling[case])
