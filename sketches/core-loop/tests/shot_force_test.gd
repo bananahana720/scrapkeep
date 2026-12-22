@@ -218,7 +218,8 @@ func _standing(pilot: int) -> void:
 	var on_shot := func(_id: String, _from: Vector3, _to: Vector3) -> void: tally["shots"] += 1
 	_game.events.player_hit.connect(on_hit)
 	_game.events.shot_fired.connect(on_shot)
-	# Tapping is every gun's fastest fire: Sable's held trigger only charges.
+	# Patch's gun repeats while held. The others fire faster tapped: Sable's held trigger only charges.
+	_game.player.source.hold = {"fire_held": true} if pilot == 6 else {}
 	var tap := roundi(TAP_S * Engine.physics_ticks_per_second)
 	for i in roundi(STAND_S * Engine.physics_ticks_per_second):
 		if i % tap == 0:
@@ -231,6 +232,7 @@ func _standing(pilot: int) -> void:
 		_game.camera.yaw = atan2(-to.x, -to.z)
 		_game.camera.pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.2, 1.2)
 		await physics_frame
+	_game.player.source.hold = {}
 	_game.events.player_hit.disconnect(on_hit)
 	_game.events.shot_fired.disconnect(on_shot)
 	_t.check("pilot %d fires the whole time" % pilot, tally["shots"] >= 30, "%d shots in %.0f s" % [tally["shots"], STAND_S])
