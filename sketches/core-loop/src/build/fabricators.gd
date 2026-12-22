@@ -72,6 +72,7 @@ const INGOT_NAMES := {1: "Common Scrap Ingot", 2: "Rare Scrap Ingot", 3: "Relic 
 var _rng: RandomNumberGenerator
 var _class_id := ""
 var _stage := 1
+var _left := {}
 var _fabs: Array[Dictionary] = []
 var _scrappers: Array[Dictionary] = []
 var _presses: Array[Dictionary] = []
@@ -177,7 +178,9 @@ func add_dear_ring(at: Vector3, facing: Vector3, relic_id: String, stage := -1) 
 	if RingRows.dear_price(st) <= 0:
 		return {}
 	var norm := facing.normalized() if facing.length_squared() > 0.001 else Vector3.FORWARD
-	return _add(at, norm, [], Relics.part_of(relic_id), KIND_DEAR, st)
+	var fab := _add(at, norm, [], Relics.part_of(relic_id), KIND_DEAR, st)
+	_stand_as_left(fab)
+	return fab
 
 
 func add_repair_ring(at: Vector3, facing: Vector3, stage := -1) -> Dictionary:
@@ -219,6 +222,7 @@ static func _flat(a: Vector3, b: Vector3) -> float:
 
 
 func clear() -> void:
+	_left = {}
 	for fab in _fabs:
 		if is_instance_valid(fab.get("node")):
 			(fab["node"] as Node).queue_free()
@@ -497,30 +501,33 @@ static func _sale_key(fab: Dictionary) -> String:
 	return "%s/%d_%d" % [fab["kind"], roundi(fab["at"].x), roundi(fab["at"].z)]
 
 
-# What each ring has sold, by its kind and its place.
+# What each ring has sold and shows, by its kind and its place. A ring that does not stand yet keeps what it had.
 func sales() -> Dictionary:
-	var out := {}
+	var out := _left.duplicate(true)
 	for fab in _fabs:
-		if int(fab["purchases"]) > 0:
-			out[_sale_key(fab)] = {"purchases": fab["purchases"], "closed": fab["closed"], "restock": fab["restock"], "part_id": fab["part_id"]}
+		out[_sale_key(fab)] = {"purchases": fab["purchases"], "closed": fab["closed"], "restock": fab["restock"], "part_id": fab["part_id"]}
 	return out
 
 
-# Rings that sold something before the run was closed stand as they stood.
+# Rings stand as they stood when the run was closed. The dear ring comes with the gates, so its turn is later.
 func stand_sold(before: Variant) -> void:
-	if not before is Dictionary:
-		return
+	_left = before.duplicate(true) if before is Dictionary else {}
 	for fab in _fabs:
-		var left: Variant = before.get(_sale_key(fab))
-		if not left is Dictionary or int(fab["purchases"]) > 0:
-			continue
-		fab["purchases"] = int(left.get("purchases", 0))
-		fab["closed"] = bool(left.get("closed", false))
-		fab["restock"] = float(left.get("restock", 0.0))
-		if fab["part_id"] != "" and Parts.def(String(left.get("part_id", ""))) != null:
-			fab["part_id"] = String(left.part_id)
-		fab["shutter_target"] = 1.0 if fab["closed"] or fab["restock"] > 0.0 else 0.0
-		_refresh_glyph(fab)
+		_stand_as_left(fab)
+
+
+func _stand_as_left(fab: Dictionary) -> void:
+	var left: Variant = _left.get(_sale_key(fab))
+	_left.erase(_sale_key(fab))
+	if not left is Dictionary:
+		return
+	fab["purchases"] = int(left.get("purchases", 0))
+	fab["closed"] = bool(left.get("closed", false))
+	fab["restock"] = float(left.get("restock", 0.0))
+	if fab["part_id"] != "" and Parts.def(String(left.get("part_id", ""))) != null:
+		fab["part_id"] = String(left.part_id)
+	fab["shutter_target"] = 1.0 if fab["closed"] or fab["restock"] > 0.0 else 0.0
+	_refresh_glyph(fab)
 
 
 func sold(fab: Dictionary) -> void:
