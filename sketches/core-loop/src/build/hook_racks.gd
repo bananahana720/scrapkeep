@@ -64,7 +64,8 @@ const OLD_AHEAD_S := 1.1
 const OLD_UP_M := 7.0
 const OLD_ASIDE_M := 7.0
 const LEVEL_M := 1.6
-const STEEL := {"metallic": 0.72, "roughness": 0.46, "tile_m": 2.4}
+# Hung, a part is bare metal with a rest of its paint: brass under a warm paint, steel under a cold one.
+const METAL := {"metallic": 0.6, "roughness": 0.85, "tile_m": 8.0, "relief": 0.9, "paint": 0.25, "dirt": 0.08}
 const PART := "part"
 const REPAIR := "repair"
 const DEAR := "dear"
@@ -135,7 +136,7 @@ var _dull: StandardMaterial3D
 var _frame: StandardMaterial3D
 var _mint: StandardMaterial3D
 var _red: StandardMaterial3D
-var _steels := {}
+var _metals := {}
 
 
 func setup(ctx_ref) -> void:
@@ -359,7 +360,6 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 # Its tier plate stays behind it and smaller than the part.
 func _show_piece(id: String, size: float) -> Node3D:
 	var piece := Accretion.piece(id)
-	_steel(piece)
 	piece.basis = Basis(Vector3.UP, SHOW_YAW) * Basis(Vector3.RIGHT, PI * 0.5)
 	for plate: Node3D in piece.get_children():
 		if plate.name.begins_with("Foot_"):
@@ -368,6 +368,7 @@ func _show_piece(id: String, size: float) -> Node3D:
 	var box := _bounds(piece)
 	var fit := size / maxf(0.01, box.get_longest_axis_size())
 	piece.scale = Vector3.ONE * fit
+	_bare_metal(piece, fit)
 	piece.position = -(piece.basis * box.get_center())
 	var shown := Node3D.new()
 	shown.add_child(piece)
@@ -395,33 +396,40 @@ func _shape(row: Dictionary) -> Node3D:
 	var patch := Node3D.new()
 	if row["kind"] != REPAIR:
 		var coin := _disc(1.55, 0.6, 8 if row["id"] == "cogs" else 24)
-		coin.material_override = _gold
+		coin.material_override = _metal(_gold, 1.0, 0.0)
 		patch.add_child(coin)
 		return patch
-	_box(patch, Vector3(3.2, 1.1, 0.7), Vector3.ZERO, _mint)
-	_box(patch, Vector3(1.1, 3.2, 0.7), Vector3.ZERO, _mint)
+	var enamel := _metal(_mint, 1.0, 1.0)
+	_box(patch, Vector3(3.2, 1.1, 0.7), Vector3.ZERO, enamel)
+	_box(patch, Vector3(1.1, 3.2, 0.7), Vector3.ZERO, enamel)
 	return patch
 
 
 # On the ball a part is a hand wide and its paint reads as metal. Hung this large it needs the worn plate and no glow.
-func _steel(piece: Node3D) -> void:
+# The plate is laid on in the part's own measure, so its tile shrinks by as much as the part grew.
+func _bare_metal(piece: Node3D, grown: float) -> void:
 	for mesh: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
 		for i in mesh.mesh.get_surface_count():
 			var paint := mesh.get_active_material(i) as StandardMaterial3D
 			if paint == null or paint.albedo_texture != null:
 				continue
-			if not _steels.has(paint):
-				var steel := paint.duplicate() as StandardMaterial3D
-				steel.emission_enabled = false
-				steel.metallic = STEEL["metallic"]
-				steel.roughness = STEEL["roughness"]
-				steel.albedo_texture = Palette.look_texture("rusted-salvaged-plate-worn", true)
-				steel.uv1_triplanar = true
-				steel.uv1_world_triplanar = false
-				steel.uv1_scale = Vector3.ONE / STEEL["tile_m"]
-				_steels[paint] = steel
 			mesh.material_override = null
-			mesh.set_surface_override_material(i, _steels[paint])
+			mesh.set_surface_override_material(i, _metal(paint, grown, METAL["paint"]))
+
+
+func _metal(paint: StandardMaterial3D, grown: float, painted: float) -> StandardMaterial3D:
+	var key := [paint, snappedf(grown, 0.5)]
+	if not _metals.has(key):
+		var metal := paint.duplicate() as StandardMaterial3D
+		var warm := paint.albedo_color.r > paint.albedo_color.b
+		if paint.albedo_color != Color.WHITE:
+			metal.albedo_color = (Palette.BRASS if warm else Palette.STEEL).lerp(paint.albedo_color, painted).lerp(Palette.CHARCOAL, METAL["dirt"])
+		metal.emission_enabled = false
+		metal.metallic = METAL["metallic"]
+		metal.roughness = METAL["roughness"]
+		Palette.apply_look_pbr(metal, "rusted-salvaged-plate" if warm else "riveted-gyro-metal", METAL["tile_m"] / grown, METAL["relief"])
+		_metals[key] = metal
+	return _metals[key]
 
 
 # Five cog holes are the whole price. A hole shines for every fifth the purse already covers, so all five shine on a gift.
