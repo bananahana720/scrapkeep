@@ -10,6 +10,8 @@ extends Node3D
 #   draught  air drawn along its +z with "push" metres a second squared, the pull of a kiln. In a park "pitch_deg" tips it
 #            up from its foot, so 90 is a flue
 #   lamp   lights when a glowing ball passes
+#   bottle a brick kiln with a door toward its +z, a neck and a pool in its foot. Steam sends a ball up the neck. After
+#          "shots" of those it bursts, and a stump stays
 #   fuse   "points" instead of a place, "opens" the id of a gate. Catches from a hot ball anywhere along it.
 
 const BallGlow := preload("res://src/movement/ball_glow.gd")
@@ -22,6 +24,7 @@ signal burned(at: Vector3)
 signal lit(at: Vector3)
 signal fuse_lit(id: String)
 signal opened(id: String)
+signal burst(at: Vector3)
 
 # How far ahead of the ball a hot thing gives way, in seconds of its own motion. A ball must never touch it.
 const MELT_LEAD_S := 0.10
@@ -34,6 +37,16 @@ const FUSE_REACH_M := 3.5
 const LAMP_REACH_M := 7.0
 const CLEAR_M := 14.0
 const FUSE_UP_M := 0.3
+# A bottle's wall from its foot to its neck, as [how far out, how high] in shares of its half width and its height.
+const BOTTLE := [[1.0, 0.0], [1.0, 0.19], [1.0, 0.27], [0.9, 0.42], [0.66, 0.64], [0.41, 0.82], [0.32, 1.0]]
+const BOTTLE_SIDES := 40
+const DOOR_SIDES := 4
+# So many rings of the wall have the door in them. The same ones are left when it bursts.
+const DOOR_RINGS := 2
+const STUMP_RINGS := 1
+# Shut in, steam throws harder. It reaches the middle of the neck as it comes up to it.
+const BOTTLE_UP := 1.4
+const TO_NECK_S := 0.8
 # How far a fire and a pool reach into the ground, so a ball that rolls over a dip stays in them.
 const SUNK_M := {"fire": 1.0, "pool": 0.5}
 
@@ -94,6 +107,20 @@ func _build(row: Dictionary) -> Dictionary:
 	out["frame"] = frame
 	out["inverse"] = frame.affine_inverse()
 	out["size"] = _v3(row.get("size", [2, 2, 2]))
+	if row.kind == "bottle":
+		out["shots"] = 0
+		var walls := StaticBody3D.new()
+		walls.transform = frame
+		add_child(walls)
+		for faces: PackedVector3Array in [bottle_faces(out.size, STUMP_RINGS, BOTTLE.size() - 1), bottle_faces(out.size, 0, STUMP_RINGS)]:
+			var wall := ConcavePolygonShape3D.new()
+			wall.backface_collision = true
+			wall.set_faces(faces)
+			var holder := CollisionShape3D.new()
+			holder.shape = wall
+			walls.add_child(holder)
+			if not out.has("shape"):
+				out["shape"] = holder
 	if row.kind in ["melt", "gate"]:
 		var body := StaticBody3D.new()
 		var shape := CollisionShape3D.new()
@@ -107,6 +134,23 @@ func _build(row: Dictionary) -> Dictionary:
 	return out
 
 
+# The wall of a bottle between two of its rings, as triangles about its middle.
+static func bottle_faces(size: Vector3, from: int, to: int) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for ring in range(from, to):
+		for side in BOTTLE_SIDES:
+			# Side 0 begins where the door does, and the door is in the middle of +z.
+			if ring < DOOR_RINGS and side < DOOR_SIDES:
+				continue
+			var q: Array[Vector3] = []
+			for k: Vector2i in [Vector2i(ring, side), Vector2i(ring, side + 1), Vector2i(ring + 1, side + 1), Vector2i(ring + 1, side)]:
+				var turn := TAU * (k.y - DOOR_SIDES * 0.5) / BOTTLE_SIDES
+				var out_m: float = BOTTLE[k.x][0] * size.x * 0.5
+				q.append(Vector3(sin(turn) * out_m, (BOTTLE[k.x][1] - 0.5) * size.y, cos(turn) * out_m))
+			out.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])
+	return out
+
+
 func reset() -> void:
 	glow.reset()
 	_rest = 0.0
@@ -116,6 +160,9 @@ func reset() -> void:
 			r.burnt = -1.0
 		else:
 			_open(r, false)
+			r.shots = 0
+			r.wait = 0.0
+			r.erase("going")
 
 
 func _physics_process(delta: float) -> void:
@@ -149,6 +196,8 @@ func step(delta: float) -> void:
 					lit.emit(r.frame.origin)
 			"fuse":
 				_step_fuse(r, delta, at)
+			"bottle":
+				_step_bottle(r, delta, at, velocity)
 	if glow.step(delta, in_fire, top):
 		burned.emit(at)
 
@@ -159,7 +208,37 @@ func _quench(at: Vector3, velocity: Vector3) -> void:
 	if out == velocity:
 		return
 	_rest = STEAM_REST_S
+	for r in rows:
+		if r.kind == "bottle" and not r.open and _inside(r, at, 0.0):
+			out = _up_the_neck(r, at, out)
 	thrown.emit(at, heat, out)
+
+
+func _up_the_neck(r: Dictionary, at: Vector3, out: Vector3) -> Vector3:
+	var off: Vector3 = r.frame.origin - at
+	r.shots += 1
+	if r.shots >= int(r.row.shots):
+		# It holds until the ball is out of it.
+		r.wait = TO_NECK_S * 1.5
+	r["going"] = Vector3(out.x, 0.0, out.z)
+	return Vector3(off.x / TO_NECK_S, out.y * BOTTLE_UP, off.z / TO_NECK_S)
+
+
+# Above the neck the ball has the way and the speed back that it came in with.
+func _step_bottle(r: Dictionary, delta: float, at: Vector3, velocity: Vector3) -> void:
+	if r.has("going"):
+		var up: float = (r.inverse * at).y - r.size.y * 0.5
+		if up > Tuning.RADIUS:
+			thrown.emit(at, 0.2, r.going + Vector3.UP * velocity.y)
+			r.erase("going")
+		elif velocity.y < 0.0:
+			r.erase("going")
+	if r.open or r.wait <= 0.0:
+		return
+	r.wait -= delta
+	if r.wait <= 0.0:
+		_open(r, true)
+		burst.emit(r.frame.origin)
 
 
 static func _inside(r: Dictionary, at: Vector3, margin: float) -> bool:

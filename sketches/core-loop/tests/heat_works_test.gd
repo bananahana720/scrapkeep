@@ -1,0 +1,104 @@
+extends SceneTree
+
+# PLANT --plant-weak-bottle -> [steam lifts a ball over the neck]
+
+# The heat works that hold more than one rule (world/heat_works.gd): a bottle kiln, driven tick by tick with a ball
+# that only has a place and a speed, and a fuse that opens its gate.
+
+const T := preload("res://tests/support/t.gd")
+const Works := preload("res://src/world/heat_works.gd")
+const GRAVITY := 26.0
+const SIZE := [22.0, 26.0, 22.0]
+
+
+class Ball extends RefCounted:
+	var at := Vector3.ZERO
+	var state := {"velocity": Vector3.ZERO}
+	var kit = null
+
+	func ball_position() -> Vector3:
+		return at
+
+
+func _initialize() -> void:
+	var t := T.new("heat_works_test")
+	for rate: int in [60, 90, 120]:
+		_bottle(t, rate)
+	_door(t)
+	_fuse(t)
+	quit(t.verdict())
+
+
+func _bottle(t, rate: int) -> void:
+	var ball := Ball.new()
+	var works := Works.new()
+	works.setup(ball, [{"kind": "bottle", "id": "b", "at": [0, 13, 0], "size": SIZE, "shots": 3},
+		{"kind": "pool", "id": "p", "at": [0, 0, 0], "size": [14, 1, 14]}])
+	works.thrown.connect(func(_at, _heat, velocity: Vector3) -> void: ball.state.velocity = velocity)
+	var bursts := []
+	works.burst.connect(func(at: Vector3) -> void: bursts.append(at))
+	var bottle: Dictionary = works.rows[0]
+	var weak := "--plant-weak-bottle" in OS.get_cmdline_user_args()
+	for shot in 3:
+		ball.at = Vector3(5, 1, -3)
+		ball.state.velocity = Vector3(12, 0, 0)
+		works.glow.value = 0.3 if weak else 0.9
+		var high := 0.0
+		var neck_m := INF
+		var kept := 0.0
+		for i in 3 * rate:
+			works.step(1.0 / rate)
+			ball.state.velocity.y -= GRAVITY / rate
+			ball.at += ball.state.velocity / rate
+			high = maxf(high, ball.at.y)
+			if ball.at.y > 28.0:
+				kept = Vector2(ball.state.velocity.x, ball.state.velocity.z).length()
+			if absf(ball.at.y - 24.0) < 0.6 and ball.state.velocity.y > 0.0:
+				neck_m = Vector2(ball.at.x, ball.at.z).length()
+		t.check("%d Hz: steam lifts a ball over the neck" % rate, high > 28.0, "%.1f m" % high)
+		t.check("%d Hz: through the middle of it" % rate, neck_m < 2.4, "%.1f m off" % neck_m)
+		t.check("%d Hz: and the ball has its speed back up there" % rate, kept >= 12.0, "%.1f m/s" % kept)
+		t.check("%d Hz: it holds %d times, then bursts" % [rate, 2], bottle.open == (shot == 2) and bursts.size() == (1 if shot == 2 else 0), "shot %d" % (shot + 1))
+	works.reset()
+	t.check("%d Hz: a retry finds it whole" % rate, not bottle.open and bottle.shots == 0)
+	works.free()
+
+
+# The door is on +z, wide and high enough for a ball, and nowhere else is there a way in.
+func _door(t) -> void:
+	var size := Vector3(SIZE[0], SIZE[1], SIZE[2])
+	var faces := Works.bottle_faces(size, 0, Works.BOTTLE.size() - 1)
+	var stopped := func(from: Vector3, to: Vector3) -> bool:
+		for i in range(0, faces.size(), 3):
+			if Geometry3D.segment_intersects_triangle(from, to, faces[i], faces[i + 1], faces[i + 2]) != null:
+				return true
+		return false
+	var low := -size.y * 0.5
+	for x: float in [-2.6, 0.0, 2.6]:
+		for y: float in [0.3, 3.0, 6.5]:
+			t.check("the door is open at %.1f, %.1f" % [x, y], not stopped.call(Vector3(x, low + y, 0), Vector3(x, low + y, 20)))
+	for deg in range(25, 336, 10):
+		var way := Vector3(sin(deg_to_rad(deg)), 0, cos(deg_to_rad(deg)))
+		if not stopped.call(Vector3.UP * (low + 2.0), Vector3.UP * (low + 2.0) + way * 20.0):
+			t.check("the wall is whole at %d degrees" % deg, false)
+	t.check("the neck is open", not stopped.call(Vector3.ZERO, Vector3.UP * 30.0))
+
+
+func _fuse(t) -> void:
+	var ball := Ball.new()
+	var works := Works.new()
+	works.setup(ball, [{"kind": "fuse", "id": "f", "points": [[0, 0, 0], [60, 0, 0]], "opens": "g"},
+		{"kind": "gate", "id": "g", "at": [60, 0, 5], "size": [4, 4, 1]}])
+	for i in 60:
+		works.step(1.0 / 60.0)
+	t.check("a cold ball lights no fuse", works.spark(works.rows[0]) == Vector3.INF)
+	works.glow.value = 1.0
+	works.step(1.0 / 60.0)
+	ball.at = Vector3(0, 0, 50)
+	for i in 110:
+		works.step(1.0 / 60.0)
+	t.check("the gate waits for the spark", not works.rows[1].open)
+	for i in 20:
+		works.step(1.0 / 60.0)
+	t.check("then it opens", works.rows[1].open)
+	works.free()

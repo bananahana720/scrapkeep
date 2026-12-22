@@ -2,6 +2,7 @@ extends Node3D
 # What heat looks like: the fires, water, wax and lamps of one HeatWorks, and the glow on the ball that has been in them.
 
 const HeatWorks := preload("res://src/world/heat_works.gd")
+const FiredClay := preload("res://src/world/fired_clay.gd")
 
 const GREY := Color(0.42, 0.42, 0.44)
 const FIRE := Color(1.0, 0.52, 0.16)
@@ -9,7 +10,7 @@ const BLUE := Color(0.25, 0.5, 1.0)
 const GLAZE := Color(0.45, 0.72, 0.62, 0.55)
 const WATER := Color(0.35, 0.55, 0.8, 0.85)
 const WAX := Color(0.78, 0.66, 0.40)
-const CLAY := Color(0.55, 0.32, 0.22)
+const CLAY := Color(0.95, 0.68, 0.52)
 const SOOT := Color(0.03, 0.028, 0.03)
 const TRAIL_S := 0.67
 # Lights outlive a stage, so there are always the same few, and they go to what burns nearest to the ball.
@@ -57,6 +58,9 @@ func show_works(ball_ref, from: HeatWorks) -> void:
 	works.thrown.connect(func(at: Vector3, heat: float, _velocity: Vector3) -> void:
 		_trail_s = TRAIL_S
 		_puff(at, heat))
+	works.burst.connect(func(at: Vector3) -> void:
+		for i in 5:
+			_puff(at + Vector3(sin(i * TAU / 5.0) * 7.0, 0.0, cos(i * TAU / 5.0) * 7.0), 1.0))
 
 
 func _view(r: Dictionary) -> Node3D:
@@ -101,6 +105,8 @@ func _view(r: Dictionary) -> Node3D:
 		"lamp":
 			mesh.size = Vector3(1.2, 3.5, 1.2)
 			color = CLAY
+		"bottle":
+			return _bottle(r)
 	if r.kind != "draught":
 		view.mesh = mesh
 	view.material_override = paint(color, glow)
@@ -108,6 +114,27 @@ func _view(r: Dictionary) -> Node3D:
 	_on.add_child(view)
 	view.global_transform = r.frame.translated_local(Vector3.UP * up)
 	return view
+
+
+# Child 0 is the part that bursts, child 1 the stump that stays.
+func _bottle(r: Dictionary) -> Node3D:
+	var holder := Node3D.new()
+	holder.top_level = true
+	_on.add_child(holder)
+	holder.global_transform = r.frame
+	for rings: Array in [[HeatWorks.STUMP_RINGS, HeatWorks.BOTTLE.size() - 1], [0, HeatWorks.STUMP_RINGS]]:
+		var skin := SurfaceTool.new()
+		skin.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for p in HeatWorks.bottle_faces(r.size, rings[0], rings[1]):
+			skin.add_vertex(p)
+		skin.generate_normals()
+		var wall := MeshInstance3D.new()
+		wall.mesh = skin.commit()
+		var look := paint(CLAY, 0.0)
+		look.cull_mode = BaseMaterial3D.CULL_DISABLED
+		wall.material_override = look
+		holder.add_child(wall)
+	return holder
 
 
 # What gives light now: [place, colour, energy, range].
@@ -140,11 +167,14 @@ func _share_lights(at: Vector3) -> void:
 
 
 static func paint(color: Color, glow: float) -> StandardMaterial3D:
-	var look := StandardMaterial3D.new()
-	look.albedo_color = color
-	look.roughness = 0.5
+	var look := FiredClay.surface(color)
 	if color.a < 1.0:
+		# Water and glass: smooth, with only a breath of the brick's unevenness.
 		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		look.albedo_texture = null
+		look.roughness_texture = null
+		look.roughness = 0.1
+		look.normal_scale = 0.12
 	if glow > 0.0:
 		look.emission_enabled = true
 		look.emission = Color(color, 1.0) * glow
@@ -294,3 +324,5 @@ func _process(delta: float) -> void:
 	for r in _views:
 		if r.kind in ["melt", "gate"]:
 			_views[r].visible = not r.open
+		elif r.kind == "bottle":
+			_views[r].get_child(0).visible = not r.open

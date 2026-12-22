@@ -139,10 +139,10 @@ const CANOPY_OPT_NUMS := ["sag", "sag_ramp_m", "end_lip_m", "end_slope", "gap_si
 # A landing curve (stamp "catch"): size[1] is the height of its edge; the slopes are rise over run at its foot and edge.
 # A butte with this field has one all the way round instead of its slope, and may say how far it reaches in ("side_m").
 const CATCH_FIELDS := {"drop": "n", "foot_slope": "n", "edge_slope": "n"}
-const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope"]
+const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope", "saggar_stack"]
 # Things to smash that stand in groups: "at" is [x, z, yaw] for each, and [x, z, yaw, y] for one that hangs. Optional:
 # "after" (how many must go before the group changes something, else all), "opens" (a park row whose hole they keep
-# covered), "stops_nest" (a home row), "veil" (a cloth that then falls), "tips" (a deck that then rises on its hinge),
+# covered), "stops_nest" (a home row), "veil" (a cloth that then falls), "tips" (a deck that then rises on its hinge, or with "stands" a tall stack that falls over and is a ramp),
 # "frees" (the quest of a cage on a gallows, which then falls), "gust" (the wind then takes the rest), "yarn_to" ([x, z]), "wheel" ([x, z, yaw], the wheel they cover) and "spill"
 # (each piece leaves a slick along its yaw).
 const SMASH_FIELDS := {"id": "s", "piece": SMASH_PIECES, "at": "a"}
@@ -168,10 +168,10 @@ const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "headin
 # not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
 const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n"}
 # What heat does in a place, see heat_works.gd. "y" null stands it on the ground.
-const HEAT_KINDS := ["fire", "pool", "melt", "gate", "draught", "lamp", "fuse"]
+const HEAT_KINDS := ["fire", "pool", "melt", "gate", "draught", "lamp", "fuse", "bottle"]
 const HEAT_FIELDS := {"id": "s", "kind": HEAT_KINDS, "y": "n?"}
 const HEAT_PLACE := {"at": "v2", "size": "v3", "yaw_deg": "n"}
-const HEAT_KIND_FIELDS := {"melt": {"back_s": "n"}, "draught": {"push": "n", "pitch_deg": "n?"}, "fuse": {"points": "a", "opens": "s"}}
+const HEAT_KIND_FIELDS := {"melt": {"back_s": "n"}, "draught": {"push": "n", "pitch_deg": "n?"}, "fuse": {"points": "a", "opens": "s"}, "bottle": {"shots": "n"}}
 
 const FALL_KINDS := ["ore_cart", "rail_cart", "drop_deck", "ore_bin", "shored_brow", "log_rick"]
 const FALL_FIELDS := {"id": "s", "kind": FALL_KINDS, "at": "v2", "yaw_deg": "n"}
@@ -981,7 +981,7 @@ static func _smash_row(out: Array, id: String, row: Dictionary, rows: Dictionary
 	if row.has("veil"):
 		_fields(out, id, row["veil"], VEIL_FIELDS)
 	if row.has("tips"):
-		_fields(out, id, row["tips"], TIP_FIELDS)
+		_fields(out, id, row["tips"], TIP_FIELDS.merged({"stands": "b"} if row["tips"].has("stands") else {}))
 	if row.has("wheel") and not _is_vec(row["wheel"], 3):
 		_add(out, id, "type", "wheel is [x, z, yaw]")
 	if row.has("opens") and float(rows.get(row["opens"], {}).get("size", [0, 0, 0])[1]) >= 0.0:

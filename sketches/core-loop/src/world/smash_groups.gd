@@ -22,6 +22,7 @@ const PIECES := {
 	"deck_kite": {"size": Vector3(5.0, 1.8, 3.5), "tier": 1, "family": "wood"},
 	"wheel_cover": {"size": Vector3(6.6, 2.4, 6.6), "tier": 1, "family": "wood"},
 	"cage_rope": {"size": Vector3(1.2, 8.0, 1.2), "tier": 1, "family": "wood"},
+	"saggar_stack": {"size": Vector3(2.4, 8.0, 2.4), "tier": 1, "family": "masonry"},
 }
 # These snap, tear or spill with a sound of their own on top of the wood.
 const SOUNDS := {"warp_frame": SNAP, "wind_screen": SNAP, "cloth_line": SNAP, "cage_rope": SNAP, "dye_vat": SPILL}
@@ -110,7 +111,7 @@ func step(delta: float) -> void:
 		if group.done and group.row.get("gust", false) and group.left > 0:
 			_blow(group, delta)
 	for deck: TipDeck in _decks.values():
-		deck.step(delta)
+		deck.step(delta, _world.ctx.player.ball_position())
 	for floor_id: String in _lids:
 		_tip(floor_id, delta)
 	if _loads != null:
@@ -177,7 +178,7 @@ func _stand(row: Dictionary) -> void:
 		add_child(deck)
 		var tips: Dictionary = row["tips"]
 		deck.setup(Vector2(float(tips["at"][0]), float(tips["at"][1])), Vector2(float(tips["size"][0]), float(tips["size"][1])),
-			deg_to_rad(float(tips["yaw_deg"])), deg_to_rad(float(tips["rise_deg"])), Callable(_world.terrain, "height"))
+			deg_to_rad(float(tips["yaw_deg"])), deg_to_rad(float(tips["rise_deg"])), Callable(_world.terrain, "height"), bool(tips.get("stands", false)))
 		_decks[String(row["id"])] = deck
 		if _show != null:
 			_show.plank(deck)
