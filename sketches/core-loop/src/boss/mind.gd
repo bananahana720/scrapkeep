@@ -353,7 +353,7 @@ func _step_room(delta: float) -> void:
 		gloves.offer(delta, _offer_at(ball), ball)
 	for attack in attacks:
 		if attack["family"] == "plate" and is_instance_valid(attack["hazards"][0]):
-			gloves.reach_out(attack["hazards"][0])
+			gloves.reach_out(attack["hazards"][0], attack["out"])
 	gloves.step(delta, guard.cover if state == FIGHT else "", guard.gloves, state == FIGHT and phase == LAST_PHASE, guard_open() and not _struck)
 	gloves.nudge(ball, ctx.player.state.velocity)
 	if beat.running:
@@ -714,7 +714,8 @@ func _lay(d: Dictionary, ball: Vector3, from: int, to: int) -> void:
 	ctx.root.add_child(h)
 	AttackRupture.attach(h, d["family"])
 	MindDress.attach_contact(h)
-	attacks.append({"hazards": [h], "family": String(d["family"]), "landed": false, "aimed": h.contains(ball), "from": from, "to": to})
+	attacks.append({"hazards": [h], "family": String(d["family"]), "landed": false, "aimed": h.contains(ball), "from": from, "to": to,
+		"out": Vector2(ball.x - h.centre.x, ball.z - h.centre.z).length()})
 	ctx.events.boss_attack_telegraphed.emit(String(d["id"]), h.warn_seconds)
 	var ledger: Dictionary = ctx.run.get_meta("boss_attacks", {})
 	ledger[d["family"]] = int(ledger.get(d["family"], 0)) + 1

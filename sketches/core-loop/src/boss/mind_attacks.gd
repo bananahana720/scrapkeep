@@ -122,7 +122,7 @@ static func hand_lane(center: Vector3, out: Vector3, reach: float, warn: float) 
 	return d
 
 
-# A glove slaps the floor at the Mind's foot and skids out to `reach`.
+# A glove slaps the floor, and the blow runs from the Mind's foot out to `reach`.
 static func glove_slap(at: Vector3, out: Vector3, warn: float, reach := SLAP_REACH) -> Dictionary:
 	var d := _base("plate", 0, "lane", Threat.Type.LANE, warn, HAND_LIVE)
 	d["from"] = at

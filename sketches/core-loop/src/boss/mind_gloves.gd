@@ -38,7 +38,7 @@ const TOPPLE := 0.55
 const NUDGE_R := 2.6
 const NUDGE_SHARE := 0.6
 const PULL := 22.0
-# A slap: the glove hangs over the near end of its mark, comes down on the beat and skids to the far end.
+# A slap: the glove hangs over its mark as far out as the ball is, where the player sees it, and comes down on the beat.
 const SLAP_NEAR := 5.0
 const SLAP_UP := 8.0
 const SLAP_FALLS_AT := 0.86
@@ -63,6 +63,7 @@ var _offer: Node3D
 var _offered := 0.0
 var _clock := 0.0
 var _slap: Hazard
+var _slap_out := 0.0
 var _slap_stays := 0.0
 var _slap_end := Transform3D.IDENTITY
 var _glow := 0.0
@@ -172,9 +173,10 @@ static func _stop_bar() -> ArrayMesh:
 	return st.commit()
 
 
-# The glove that will strike along this mark. It shows where the mark comes from and when it lands.
-func reach_out(mark: Hazard) -> void:
+# One glove strikes this mark, `out` metres along it.
+func reach_out(mark: Hazard, out: float) -> void:
 	_slap = mark
+	_slap_out = clampf(out, SLAP_NEAR, mark.length - SLAP_TIP)
 
 
 func slapping() -> bool:
@@ -187,9 +189,7 @@ func _step_slap(hand: Node3D, delta: float) -> void:
 		hand.global_transform = _slap_end
 		return
 	var way := _slap.heading
-	var share := _slap.live_fraction() if _slap.is_live() else 0.0
-	var along := lerpf(SLAP_NEAR, _slap.length - SLAP_TIP, share)
-	var at := _slap.centre + way * along
+	var at := _slap.centre + way * _slap_out
 	at.y = ground.call(at.x, at.z) + LIES_UP
 	var palm := Basis.looking_at(Vector3.DOWN, way).get_rotation_quaternion()
 	if _slap.is_live() or _slap.is_done():
