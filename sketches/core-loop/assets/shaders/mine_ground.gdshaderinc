@@ -1,0 +1,159 @@
+// What a mine drives, spills and drips on its ground. The map comes from the park file's works, see tools/park_works.gd.
+
+// Crushed rock lies on a bench in the colour of the face it was cut from, rim to floor.
+vec3 mine_bench_tone(float y) {
+	const vec3 tones[7] = {
+		vec3(0.352, 0.226, 0.166), vec3(0.395, 0.300, 0.186), vec3(0.268, 0.244, 0.270), vec3(0.376, 0.318, 0.222),
+		vec3(0.430, 0.414, 0.378), vec3(0.318, 0.326, 0.300), vec3(0.318, 0.326, 0.300)
+	};
+	float level = clamp(-y / world_excavation.z, 0.0, 5.0);
+	int above = int(level);
+	return mix(tones[above], tones[above + 1], smoothstep(0.30, 0.70, fract(level)));
+}
+
+// Height of a wheel rut's cross section and its slope away from the road's centre. Metres.
+vec2 mine_rut(float d, float centre) {
+	float t = d - centre;
+	float a = abs(t);
+	float groove = 1.0 - smoothstep(0.16, 0.36, a);
+	float crest = smoothstep(0.30, 0.44, a) * (1.0 - smoothstep(0.50, 0.86, a));
+	float wall = smoothstep(0.15, 0.27, a) * (1.0 - smoothstep(0.31, 0.44, a));
+	float fall = smoothstep(0.44, 0.56, a) * (1.0 - smoothstep(0.70, 0.90, a));
+	return vec2(0.55 * crest - groove, sign(t) * (0.62 * wall - 0.24 * fall));
+}
+
+Surface mine_ground(Surface base, vec3 p, vec3 n, float grade) {
+	vec2 at = (p.xz - world_works_rect.xy) / world_works_rect.zw;
+	if (world_works_rect.z == 0.0 || any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0)))) { return base; }
+	vec2 dx = dFdx(p.xz);
+	vec2 dy = dFdy(p.xz);
+	float pixel = max(length(dx), length(dy));
+	float near = 1.0 - smoothstep(0.03, 0.20, pixel);
+	vec4 laid = texture(world_works, vec3(at, 0.0));
+	vec4 worn = texture(world_works, vec3(at, 1.0));
+	float grit = world_patch(p.xz * 2.3) - 0.5;
+	float clod = world_patch(p.xz * 0.71 + 4.1) - 0.5;
+	float drift = world_patch(p.xz * 0.17 + 9.3) - 0.5;
+	float flat_ground = 1.0 - smoothstep(0.10, 0.24, grade);
+
+	// Fines slide down from the bench above in tongues.
+	float tongue = world_patch(p.xz * vec2(0.23, 0.05)) - 0.5;
+	vec3 tone = mine_bench_tone(p.y - 7.0 * tongue * smoothstep(0.05, 0.30, grade));
+	float value = dot(base.albedo, vec3(0.23, 0.68, 0.09));
+	base.albedo = mix(base.albedo, tone * clamp(value / 0.33, 0.42, 1.45), 0.80);
+	base.albedo *= 1.0 + 0.30 * drift;
+
+	// The blast leaves a rim of cracked dark rock, and nobody drives there.
+	float back = worn.g * 12.0 + 1.9 * clod + 1.1 * grit;
+	float rim = (1.0 - smoothstep(1.4, 4.4, back)) * step(worn.g, 0.95);
+	if (rim > 0.0) {
+		WorldScan broken = world_flat(world_floor_layers.w, p.xz, dx, dy, 3.4);
+		vec3 chips = mine_bench_tone(p.y) * 0.56 * (0.55 + 0.95 * broken.ah.a);
+		float t = smoothstep(0.30, 0.62, rim + 0.38 * (broken.ah.a - 0.5));
+		base.albedo = mix(base.albedo, chips, t);
+		base.normal = normalize(mix(base.normal, normalize(n + broken.slope * 1.25 * near), t));
+		base.roughness = mix(base.roughness, 0.88, t);
+		base.occlusion *= 1.0 - 0.35 * t * (1.0 - broken.ah.a);
+	}
+
+	// Ore that rolled off a load or down a face. Coarse at its edge, its own colour throughout.
+	float heap = laid.b;
+	if (heap > 0.0) {
+		WorldScan ore = world_scatter(world_floor_layers.z, p.xz, dx, dy, mix(1.7, 2.9, 1.0 - heap));
+		float cover = heap * 1.35 + 0.42 * clod + 0.30 * grit + 0.62 * (ore.ah.a - 0.5);
+		float t = smoothstep(0.24, 0.40, cover);
+		vec3 dug = mine_bench_tone(p.y + world_excavation.z) * mix(vec3(1.0), vec3(0.82, 1.03, 0.98), step(0.62, fract(p.y * 0.05 + 0.3)));
+		base.albedo = mix(base.albedo, dug * (0.40 + 1.05 * ore.ah.a), t);
+		base.normal = normalize(mix(base.normal, normalize(n + ore.slope * 1.15 * near), t));
+		base.roughness = mix(base.roughness, 0.93, t);
+		base.occlusion = mix(base.occlusion, 0.62 + 0.38 * ore.ah.a, t);
+	}
+
+	// A graded road: a packed bed, a windrow of stones the grader pushed aside, and the ruts of loaded wheels.
+	float lane = laid.r * 2.0;
+	float single = laid.g * 8.0;
+	if (min(lane, single * 0.25) < 1.35 && flat_ground > 0.0) {
+		vec2 step_m = vec2(1.0) / world_works_rect.zw;
+		vec2 lean = vec2(textureLod(world_works, vec3(at + vec2(step_m.x, 0.0), 0.0), 0.0).r - textureLod(world_works, vec3(at - vec2(step_m.x, 0.0), 0.0), 0.0).r,
+				textureLod(world_works, vec3(at + vec2(0.0, step_m.y), 0.0), 0.0).r - textureLod(world_works, vec3(at - vec2(0.0, step_m.y), 0.0), 0.0).r);
+		vec2 veer = vec2(textureLod(world_works, vec3(at + vec2(step_m.x, 0.0), 0.0), 0.0).g - textureLod(world_works, vec3(at - vec2(step_m.x, 0.0), 0.0), 0.0).g,
+				textureLod(world_works, vec3(at + vec2(0.0, step_m.y), 0.0), 0.0).g - textureLod(world_works, vec3(at - vec2(0.0, step_m.y), 0.0), 0.0).g);
+		vec2 out_road = lean / max(length(lean), 1e-4);
+		vec2 out_track = veer / max(length(veer), 1e-4);
+		float d = lane * 5.5;
+		float edge = d + 0.75 * clod + 0.35 * grit;
+		float bed = (1.0 - smoothstep(5.0, 5.7, edge)) * flat_ground;
+		float windrow = smoothstep(5.0, 5.7, edge) * (1.0 - smoothstep(6.2, 7.1, edge)) * flat_ground;
+		WorldScan packed = world_scatter(world_floor_layers.y, p.xz, dx, dy, 2.0);
+		vec3 dust = mix(vec3(0.365, 0.345, 0.312), tone, 0.34) * (0.70 + 0.52 * packed.ah.a);
+		float t = smoothstep(0.35, 0.65, bed + 0.35 * (packed.ah.a - 0.5));
+		base.albedo = mix(base.albedo, dust, t);
+		base.normal = normalize(mix(base.normal, normalize(n + packed.slope * 0.45 * near), t));
+		base.roughness = mix(base.roughness, 0.90, t);
+		if (windrow > 0.0) {
+			WorldScan stones = world_scatter(world_floor_layers.z, p.xz, dx, dy, 1.7);
+			float ridge = smoothstep(0.28, 0.56, windrow * (0.62 + 0.55 * stones.ah.a) + 0.22 * grit);
+			base.albedo = mix(base.albedo, tone * (0.36 + 0.92 * stones.ah.a), ridge);
+			vec3 bank = vec3(out_road.x, 0.0, out_road.y) * sign(edge - 6.0) * 0.42;
+			base.normal = normalize(mix(base.normal, normalize(n + (stones.slope * 1.1 + bank) * near), ridge));
+			base.occlusion *= 1.0 - 0.3 * ridge * (1.0 - stones.ah.a);
+		}
+		// The water cart runs down one side and stops. What it wets dries from the edges.
+		float damp = smoothstep(0.49, 0.56, worn.r + 0.11 * clod + 0.05 * grit) * bed;
+		base.albedo *= 1.0 - 0.46 * damp;
+		base.roughness -= 0.17 * damp;
+
+		float wander = 0.34 * (world_patch(p.xz * 0.061 + 2.0) - 0.5) + 0.10 * clod;
+		vec2 a = mine_rut(d + wander, 1.28);
+		vec2 b = mine_rut(d - wander, 2.95);
+		float kept = smoothstep(0.20, 0.44, world_patch(p.xz * 0.043 + 6.4)) * bed;
+		vec2 rut = a * bed * 0.85 + b * kept;
+		vec3 push = vec3(out_road.x, 0.0, out_road.y) * rut.y;
+		float gone = smoothstep(0.26, 0.48, world_patch(p.xz * 0.056 + 1.7) + 0.2 * grit) * flat_ground;
+		vec2 c = mine_rut(single + 0.6 * wander, 1.28) * gone * (1.0 - bed) * (1.0 - rim);
+		push += vec3(out_track.x, 0.0, out_track.y) * c.y;
+		float cut = rut.x + c.x;
+		base.normal = normalize(base.normal - push * near);
+		float groove = max(0.0, -cut);
+		base.albedo *= 1.0 - (0.30 - 0.10 * damp) * groove;
+		base.albedo *= 1.0 + 0.26 * max(0.0, cut);
+		base.occlusion *= 1.0 - 0.24 * groove * near;
+		base.roughness -= 0.10 * groove;
+	}
+
+	// Holes drilled for the next blast, in staggered rows along the lip, each in a cone of its own pale dust.
+	float drilled = worn.b * (1.0 - smoothstep(0.25, 0.70, pixel)) * flat_ground;
+	if (drilled > 0.0) {
+		const vec2 spacing = vec2(4.6, 4.0);
+		vec2 grid = p.xz / spacing;
+		float stagger = 0.5 * mod(floor(grid.y), 2.0);
+		vec2 centre = (floor(grid + vec2(stagger, 0.0)) + vec2(0.5 - stagger, 0.5)) * spacing;
+		centre += 0.9 * (vec2(world_patch(centre * 0.37), world_patch(centre.yx * 0.41 + 5.0)) - 0.5);
+		drilled *= step(0.5, textureLod(world_works, vec3((centre - world_works_rect.xy) / world_works_rect.zw, 1.0), 0.0).b);
+		vec2 off = p.xz - centre;
+		float r = length(off);
+		float cone = (1.0 - smoothstep(0.62, 0.98, r + 0.30 * grit)) * drilled;
+		float hole = (1.0 - smoothstep(0.13, 0.19, r)) * drilled;
+		base.albedo = mix(base.albedo, mix(tone, vec3(0.50, 0.48, 0.44), 0.45) * (1.22 + 0.4 * grit), cone);
+		base.normal = normalize(mix(base.normal, normalize(n + vec3(off.x, 0.0, off.y) / max(r, 1e-3) * 0.55), cone * near));
+		base.albedo = mix(base.albedo, vec3(0.012), hole);
+		base.roughness = mix(base.roughness, 0.95, cone);
+	}
+
+	// Pit water leaves a white crust, then a wet brown one, then nothing but itself.
+	float pool = laid.a;
+	if (pool > 0.0) {
+		float level = pool + 0.26 * drift + 0.09 * clod + 0.03 * grit;
+		float crust = smoothstep(0.10, 0.24, level + 0.10 * (base.occlusion - 0.8));
+		float mud = smoothstep(0.36, 0.44, level);
+		float water = smoothstep(0.56, 0.575, level);
+		vec3 salt = vec3(0.56, 0.55, 0.51) * (0.86 + 0.40 * grit);
+		base.albedo = mix(base.albedo, salt, crust * (0.72 + 0.5 * clod));
+		base.albedo = mix(base.albedo, vec3(0.115, 0.088, 0.055), mud);
+		base.albedo = mix(base.albedo, vec3(0.030, 0.062, 0.050), water);
+		base.roughness = mix(mix(base.roughness, 0.46, mud), 0.05, water);
+		base.normal = normalize(mix(base.normal, n, max(0.55 * mud, water)));
+		base.occlusion = mix(base.occlusion, 1.0, water);
+	}
+	return base;
+}
