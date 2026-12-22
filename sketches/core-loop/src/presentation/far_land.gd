@@ -10,6 +10,7 @@ const LAND := "res://assets/shaders/far_land.gdshader"
 # land: the world's shared rings. y and turn place them for this park.
 const ROWS := {
 	"park_dam": {"land": "plateau", "y": 0.0, "turn": 0.0, "lake": 124.0},
+	"park_flume": {"land": "plateau", "y": -92.0, "turn": 90.0, "lake": 124.0},
 }
 const LEVELS := {"Collar": ["collar", 1400.0], "Near": ["near", 3072.0], "Wide": ["wide", 12288.0]}
 

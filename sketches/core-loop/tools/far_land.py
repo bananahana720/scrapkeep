@@ -198,7 +198,7 @@ class Plateau:
     """Red tableland. The river comes out of the lake north of the dam, passes the park on
     the west and leaves through its own canyon to the south."""
     name = "plateau"
-    parks = {"park_dam": {"sun": (-8.0, -100.0)}}
+    parks = {"park_dam": {"sun": (-8.0, -100.0)}, "park_flume": {"sun": (-28.0, -70.0), "turn": 1, "y": -92.0}}
     # Bottom of each bed, hardness 0 to 1.
     beds = Beds([(-900, 0.9), (-70, 0.25), (-20, 0.95), (62, 0.1), (118, 0.9), (150, 0.35), (176, 0.05),
                  (262, 0.95), (338, 0.1), (372, 0.7), (392, 0.08), (498, 1.0), (596, 0.15), (640, 0.85), (668, 0.2), (720, 0.9)], 5)
