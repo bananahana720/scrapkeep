@@ -48,7 +48,6 @@ async function main(argv) {
   const file = path.join(out, "play.log");
   const log = readFileSync(file, "utf8");
   let bad = 0;
-  // A shader's errors stand before the line that says it was drawn.
   const parts = log.split(/^shader_check: (.*)$/m);
   for (const shader of paths) {
     const at = parts.indexOf(shader);
