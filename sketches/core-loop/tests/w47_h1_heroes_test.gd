@@ -332,8 +332,6 @@ func _test_rivet() -> void:
 		_t.check("the end of a rail never turns a rolling ball back", _kit_rivet.rail_ride.is_empty(), str(_kit_rivet.last_rail_ride))
 
 	# 2f. line_drive Haul onto existing zip cable rides it at +20% speed.
-	_kit_rivet._end_rail_ride(false)
-	_kit_rivet._rail_regrab_cd = 0.0
 	_player.kit.sprinting = false
 	var zip_a := base_pt + Vector3(0.0, 4.0, 35.0)
 	var zip_b := base_pt + Vector3(45.0, 2.0, 35.0)
