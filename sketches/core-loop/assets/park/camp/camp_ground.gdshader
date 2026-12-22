@@ -62,7 +62,12 @@ void fragment() {
 	// Broken stone on every slope, gravel where water or people put it.
 	float loose = max(mark.g * inside, steep * (0.20 + 0.55 * smoothstep(0.35, 0.75, mid + 0.4 * grit)));
 	if (loose > 0.02) {
-		WorldScan stones = world_scatter(world_floor_layers.z, p, dx, dy, mix(0.75, 1.7, steep));
+		// Coarse on the slopes and fine in the wash. A size that slid between them would smear the scan.
+		WorldScan stones = world_scatter(world_floor_layers.z, p, dx, dy, steep < 0.5 ? 0.75 : 1.7);
+		float edge = smoothstep(0.5, 0.0, abs(steep - 0.5));
+		if (edge > 0.02) {
+			stones = world_blend(stones, world_scatter(world_floor_layers.z, p + 17.0, dx, dy, steep < 0.5 ? 1.7 : 0.75), edge * 0.5);
+		}
 		stones.ah.rgb *= stone_tint;
 		s = world_blend(s, stones, loose * (0.42 + 0.9 * stones.ah.a));
 	}
