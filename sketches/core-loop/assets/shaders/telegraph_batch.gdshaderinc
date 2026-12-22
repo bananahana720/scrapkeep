@@ -12,6 +12,8 @@ render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, depth_test_dis
 #include "res://assets/shaders/impact_stripe.gdshaderinc"
 uniform float stripe_pitch = 0.5;
 uniform float stripe_tape = 0.0;
+// 1: red light. Bars only where the fill has reached, a faint wash everywhere else.
+uniform float stripe_lamp = 0.0;
 uniform vec3 tape_dark : source_color = vec3(0.55);
 uniform float tape_share = 0.35;
 uniform vec3 hazard_col : source_color = vec3(1.0, 0.353, 0.235);
@@ -66,6 +68,11 @@ void fragment() {
 			? mix(tape_dark * 0.56, vec3(1.18), is_light)
 			: mix(ink_col, hazard_col, is_light);
 	vec4 albedo_tex = vec4(stripe_rgb, 1.0) * COLOR;
+	if (stripe_lamp > 0.5) {
+		float bar = smoothstep(0.42 - fw, 0.42 + fw, saw);
+		bar = mix(bar, 0.58, impact_stripe_blend(world_xz) * is_fill);
+		albedo_tex = COLOR * vec4(vec3(1.0), mix(1.0, mix(0.16, 1.9, bar), is_fill));
+	}
 #else
 	vec4 albedo_tex = COLOR;
 #endif
