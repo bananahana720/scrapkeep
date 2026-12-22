@@ -463,6 +463,77 @@
    "tris": 1668
   },
   {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      -0.017,
+      1.287,
+      0.058
+     ],
+     "name": "fence",
+     "node": "LaneFence",
+     "shape": "box",
+     "size": [
+      20.017,
+      2.574,
+      0.383
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "canal_lane_fence",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "LaneFence"
+   ],
+   "path": "res://assets/models/world_one/canal_lane_fence.glb",
+   "pivot": "floor, middle; painted face towards -z (upstream)",
+   "provenance": {
+    "note": "Twenty upright planks on two rails with red and white slashes",
+    "recipe": "tools/blender/world_one/canal_lane_fence.py"
+   },
+   "ships": true,
+   "size_m": [
+    20.02,
+    2.57,
+    0.38
+   ],
+   "tris": 1728
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 20,
+   "id": "canal_lane_fence_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "LaneFencePiece1",
+    "LaneFencePiece10",
+    "LaneFencePiece2",
+    "LaneFencePiece3",
+    "LaneFencePiece4",
+    "LaneFencePiece5",
+    "LaneFencePiece6",
+    "LaneFencePiece7",
+    "LaneFencePiece8",
+    "LaneFencePiece9"
+   ],
+   "path": "res://assets/models/world_one/canal_lane_fence_broken.glb",
+   "pivot": "model origin as the whole fence; each piece's node sits at its own middle",
+   "provenance": {
+    "note": "The fence in ten pieces, in place, to be thrown; visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_lane_fence.py"
+   },
+   "ships": true,
+   "size_m": [
+    20.02,
+    2.57,
+    0.38
+   ],
+   "tris": 1944
+  },
+  {
    "class": "park_large",
    "collision_boxes": [
     {
