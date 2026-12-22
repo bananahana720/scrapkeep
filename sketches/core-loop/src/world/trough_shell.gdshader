@@ -13,7 +13,7 @@ uniform float body_m = 300.0;
 uniform sampler2DArray boards_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray boards_nr : filter_linear_mipmap_anisotropic, repeat_enable;
 
-const float LIT_AHEAD_M = 80.0;
+const float SPRAY_M = 26.0;
 const float STAVE_M = 0.2;
 const float BOARD_M = 2.0;
 const vec2 LENGTHS_M = vec2(3.2, 6.0);
@@ -184,11 +184,10 @@ void fragment() {
 	iron_tint *= 1.0 - max(rim * 0.55, nail * 0.6);
 	bump = mix(bump, iron_bump, iron);
 
-	// Today's flood: light runs ahead of it, and what it has passed is wet.
-	float coming = (1.0 - smoothstep(0.0, LIT_AHEAD_M, ahead_m)) * (1.0 - smoothstep(body_m, body_m + 60.0, -ahead_m));
-	float wet = (1.0 - smoothstep(-4.0, 6.0, ahead_m)) * (1.0 - smoothstep(body_m, body_m + 200.0, -ahead_m));
-	float ripple = sin(at_m.y * 0.55 + at_m.x * 0.4 - TIME * 1.7) + sin(at_m.y * 0.31 - at_m.x * 0.55 - TIME * 1.1) + sin(at_m.y * 0.83 + at_m.x * 0.16 - TIME * 2.3);
-	float glint = pow(clamp(ripple / 3.0 * 0.5 + 0.5, 0.0, 1.0), 4.0);
+	// Today's flood: what it has reached is wet, and spray darkens the boards in drops before it arrives.
+	float reached = ahead_m - (cloud(at_m * vec2(1.7, 0.6)) - 0.5) * 9.0;
+	float drops = smoothstep(0.55, 0.62, cloud(at_m * vec2(11.0, 8.0)) + 0.35 * (1.0 - smoothstep(4.0, SPRAY_M, reached))) * (1.0 - smoothstep(SPRAY_M * 0.6, SPRAY_M, reached));
+	float wet = max(1.0 - smoothstep(-2.0, 7.0, reached), drops * 0.8) * (1.0 - smoothstep(body_m, body_m + 200.0, -ahead_m));
 	vec3 colour = mix(wood, iron_tint, iron);
 	rough = mix(rough, 0.55 + iron_nr.a * 0.3, iron);
 
@@ -202,7 +201,6 @@ void fragment() {
 	NORMAL = normalize(n + (across * bump.x + along * bump.y) * scale * close);
 
 	ALBEDO = colour * mix(1.0, 0.42, wet * (1.0 - soaked * 0.6));
-	EMISSION = vec3(0.50, 0.78, 0.74) * glint * coming * 0.16;
 	ROUGHNESS = mix(rough, 0.22, max(max(wet, leak_wet * 0.8), seep * 0.4) * (1.0 - iron * 0.5));
 	METALLIC = iron * 0.35;
 	SPECULAR = 0.4;

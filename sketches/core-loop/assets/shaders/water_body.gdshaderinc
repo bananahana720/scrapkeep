@@ -1,0 +1,158 @@
+#ifndef WATER_BODY
+#define WATER_BODY
+
+// What every water in the game is made of: its waves, its foam, what it swallows and what it mirrors. A water brings
+// its own numbers and says where it is white. tools/water_maps.py bakes the two maps and explains their channels.
+// Positions are metres in the water's own frame: x with the current, y across it.
+global uniform sampler2D water_waves : filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform sampler2D water_foam : filter_linear_mipmap_anisotropic, repeat_enable;
+
+const float WAVES_M = 8.0;
+const float FOAM_M = 4.0;
+const float SLOPE_FULL = 0.9;
+const float HEIGHT_RMS_M = 0.035;
+
+const vec3 SILT_SWALLOWS = vec3(1.05, 0.92, 1.45);
+const vec3 SILT = vec3(0.150, 0.138, 0.072);
+const vec3 SILT_STIRRED = vec3(0.300, 0.205, 0.110);
+const vec3 CREAM = vec3(0.80, 0.765, 0.675);
+
+// xy: slope along and across, z: metres up. `size` 5 makes the waves five times as long and as high.
+vec3 water_wave(vec2 at, float size) {
+	vec3 w = texture(water_waves, at / (WAVES_M * size)).rgb;
+	return vec3((w.rg * 2.0 - 1.0) * SLOPE_FULL, (w.b - 0.5) * 7.0 * HEIGHT_RMS_M * size);
+}
+
+float water_lift(vec2 at, float size, float lod) {
+	return (textureLod(water_waves, at / (WAVES_M * size), lod).b - 0.5) * 7.0 * HEIGHT_RMS_M * size;
+}
+
+// The share `cover` of the surface that is white, from a map that ranks its pixels. The edge stays a pixel wide, and
+// where the holes are smaller than a pixel the share itself is left, so far foam pales and does not sparkle.
+float water_white(float rank, float cover, float soft) {
+	float edge = soft + fwidth(rank) * 0.75;
+	return clamp((rank - 1.0 + cover * (1.0 + edge) ) / edge, 0.0, 1.0);
+}
+
+#ifdef WATER_SEES
+uniform sampler2D water_scene : hint_screen_texture, repeat_disable, filter_linear;
+uniform sampler2D water_depth : hint_depth_texture, repeat_disable, filter_nearest;
+
+// Metres from the surface to what lies behind it, along the line of sight.
+float water_gap(vec2 screen, vec3 surface, mat4 unproject) {
+	vec4 bed = unproject * vec4(screen * 2.0 - 1.0, textureLod(water_depth, screen, 0.0).r, 1.0);
+	return (surface.z - bed.z / max(bed.w, 1e-6)) / max(-normalize(surface).z, 0.05);
+}
+
+// The picture mirrored along `ray`, alpha 0 where the screen does not hold it. The depth buffer knows opaque things only.
+vec4 water_mirror(vec3 start, vec3 ray, mat4 projection, float dither) {
+	vec4 origin = projection * vec4(start, 1.0);
+	vec4 way = projection * vec4(ray, 0.0);
+	float near_m = 0.0;
+	float far_m = max(0.12, -start.z * 0.006) * (0.75 + 0.5 * dither);
+	for (int i = 0; i < 14; i++) {
+		vec4 clip = origin + far_m * way;
+		if (clip.w < 0.05 || max(abs(clip.x), abs(clip.y)) >= clip.w) {
+			break;
+		}
+		float z = textureLod(water_depth, clip.xy / clip.w * 0.5 + 0.5, 0.0).r;
+		if (z * clip.w >= clip.z) {
+			for (int j = 0; j < 4; j++) {
+				float mid = (near_m + far_m) * 0.5;
+				vec4 there = origin + mid * way;
+				if (textureLod(water_depth, there.xy / there.w * 0.5 + 0.5, 0.0).r * there.w >= there.z) {
+					far_m = mid;
+				} else {
+					near_m = mid;
+				}
+			}
+			clip = origin + far_m * way;
+			vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+			z = textureLod(water_depth, uv, 0.0).r;
+			vec2 rim = min(uv, 1.0 - uv);
+			float held = smoothstep(0.0, 0.08, min(rim.x, rim.y));
+			float past = (z * clip.w - clip.z) / max(z + projection[2].z, 0.00001);
+			held *= 1.0 - smoothstep(0.15, 0.5 + 0.08 * far_m, past);
+			return vec4(textureLod(water_scene, uv, 0.0).rgb, held);
+		}
+		near_m = far_m;
+		far_m = far_m * 1.55 + 0.1;
+	}
+	return vec4(0.0);
+}
+
+struct WaterRun {
+	vec2 at;          // metres along and across
+	float travel;     // metres the water has run by now
+	float stretch;    // how long its foam is drawn, 1 for a slow river, 3 for a flume
+	vec2 lean;        // slope of the waves the caller has made
+	float chop;       // 0 smooth, 1 a rough river
+	float cover;      // the share that is white
+	float stirred;    // 0 river green, 1 the mud of a flood's head
+	float swallows;   // 1 silty, 0.2 clear
+	float pixel;      // metres in a pixel
+};
+
+struct WaterFace {
+	vec3 albedo;
+	vec3 emission;
+	vec3 normal;
+	vec4 mirror;
+	float rough;
+	float specular;
+	vec3 back;
+	float white;
+	float web;
+};
+
+// `frame` holds the current, the way across it and up, in view space. Write mirror to RADIANCE.
+WaterFace water_face(WaterRun w, mat3 frame, vec3 vertex, vec3 view, vec2 screen, vec2 pixel_at, mat4 projection, mat4 unproject) {
+	WaterFace f;
+	vec2 run = w.at - vec2(w.travel, 0.0);
+	vec2 slow = w.at - vec2(w.travel * 0.8, 0.0);
+	vec3 chop = water_wave(run * vec2(0.85, 1.1) + w.lean * 1.5, 1.0);
+	vec3 ripple = water_wave(slow.yx * vec2(1.0, 0.8) + chop.xy * 0.6, 0.27);
+	float far = smoothstep(0.03, 0.9, w.pixel);
+
+	vec2 bent = run + chop.xy * 0.35;
+	float lace = texture(water_foam, bent / (FOAM_M * vec2(w.stretch, 1.15))).r;
+	float strings = texture(water_foam, (bent - vec2(w.travel * 0.07, 0.0)) / (FOAM_M * vec2(w.stretch * 1.6, 1.9)) + 0.37).b;
+	float froth = texture(water_foam, (slow + run * 0.5) / (FOAM_M * vec2(1.3, 0.9))).g;
+	// Mixed ranks bunch round the middle. This spreads them again.
+	f.web = smoothstep(0.08, 0.92, mix(lace, strings, 0.42));
+	f.white = water_white(f.web, clamp(w.cover, 0.0, 1.0), 0.16);
+	float thick = water_white(f.web, clamp(w.cover - 0.28, 0.0, 1.0), 0.45);
+	f.white *= mix(mix(0.45, 1.0, froth), 1.0, max(thick, smoothstep(0.02, 0.1, w.pixel)));
+
+	vec2 lean = w.lean + (chop.xy * 0.9 + ripple.xy * 0.55) * w.chop + (vec2(lace, strings) - 0.5) * thick * 0.5 * (1.0 - far);
+	f.normal = normalize(frame[2] - frame[0] * lean.x - frame[1] * lean.y);
+	float facing = clamp(dot(view, f.normal), 0.0, 1.0);
+
+	// What lies under it, seen through moving water, and the silt that hides it.
+	float gap = water_gap(screen, vertex, unproject);
+	vec2 seen = screen + (f.normal - frame[2]).xy * 0.05 * clamp(gap, 0.0, 1.0) / max(1.0, -vertex.z * 0.12);
+	float gap_there = water_gap(seen, vertex, unproject);
+	if (gap_there < 0.0) {
+		seen = screen;
+		gap_there = max(gap, 0.0);
+	}
+	vec3 through = exp(-SILT_SWALLOWS * gap_there * w.swallows);
+	vec3 bottom = textureLod(water_scene, seen, 0.0).rgb;
+	vec3 silt = mix(SILT, SILT_STIRRED, clamp(w.stirred, 0.0, 1.0));
+
+	// Schlick, flattened by waves too small to see.
+	float mirror = 0.02 + 0.98 * pow(1.0 - facing, 5.0) * mix(1.0, 0.55, far);
+	float dither = fract(52.98 * fract(dot(pixel_at, vec2(0.0671, 0.00584))));
+	vec4 hit = f.white < 0.9 ? water_mirror(vertex, reflect(-view, f.normal), projection, dither) : vec4(0.0);
+
+	vec3 foam = CREAM * mix(0.72, 1.0, thick) * mix(0.86, 1.08, froth);
+	f.albedo = mix(silt * (1.0 - through) * (1.0 - mirror), foam, f.white);
+	f.emission = bottom * through * (1.0 - mirror) * (1.0 - f.white);
+	f.mirror = hit;
+	f.rough = mix(mix(0.07, 0.30, far), 0.85, f.white);
+	f.specular = mix(0.5, 0.25, f.white);
+	f.back = foam * f.white * 0.25;
+	return f;
+}
+#endif
+#endif

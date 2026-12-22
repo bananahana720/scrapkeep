@@ -15,6 +15,10 @@ const REACTOR := "res://src/combat/warden_reactor.gd"
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const RIVER := preload("res://src/world/park/river.gdshader")
+# How deep the race up the dam runs, where no ground lies under it, and how many metres of bank a metre of depth takes.
+const RACE_DEEP_M := 1.4
+const BANK_M_PER_M := 2.5
 const QUIET := 0.5
 const CHANNEL_QUIET := 0.8
 const STAGGER := 0.32
@@ -22,7 +26,6 @@ const STAGGER := 0.32
 const SPAN := "res://assets/models/park/flume_span.glb"
 
 var props
-var _edge: ShaderMaterial
 
 var _elapsed := 0.0
 var _water: MeshInstance3D
@@ -65,7 +68,6 @@ func _ready() -> void:
 	if AppShell.headless():
 		return
 	_surface = _water_material()
-	_edge = load(REACTOR).sheet_material()
 	_reservoir()
 	for i in 3:
 		var falls: Node3D = props.Anchor.make("spill_falls")
@@ -89,7 +91,6 @@ func release_gates(ride, heading: Vector3) -> void:
 		_swell = AudioEffectAmplify.new()
 		_swell.volume_db = -55.0
 		AudioServer.add_bus_effect(music, _swell)
-	_surface.set_shader_parameter("breadth", ride.width)
 	_surface.set_shader_parameter("roll_over", ride.run + 40.0 if _channel_mode else ride.bend + 30.0)
 	_surface.set_shader_parameter("keep_center", 1.0 if _channel_mode else 0.0)
 	_water = _channel_sheet(ride) if _channel_mode else _river_sheet(ride)
@@ -288,12 +289,10 @@ static func find_reactor(tree: SceneTree, at: Vector3) -> Node3D:
 	return best
 
 
-# Use the Warden's foam and chase-camera cutout on the two outer races.
-# The rising centre is a single strip with distance along the stream in UV.y.
+# The river that runs up the dam and over its crown: the path of its middle, in metres downstream and up.
 func _river_sheet(ride) -> MeshInstance3D:
 	var bend: float = ride.bend
 	var height: float = ride.rise
-	var width: float = ride.width
 	var path := PackedVector2Array([
 		Vector2(-44.0, -3.1), Vector2(-34.0, -2.8), Vector2(-28.0, -1.1),
 		Vector2(-20.0, -0.65), Vector2(0.0, 0.1), Vector2(9.0, 2.4),
@@ -302,32 +301,51 @@ func _river_sheet(ride) -> MeshInstance3D:
 		Vector2(bend + 6.0, height - 11.0), Vector2(bend + 12.0, height - 5.0),
 		Vector2(bend + 20.0, height - 1.5), Vector2(bend + 29.0, height),
 		Vector2(ride.run + 10.0, height)])
-	var mesh := ArrayMesh.new()
-	for edge in [false, true]:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var distance := -44.0
-		for i in path.size():
-			if i > 0:
-				distance += path[i].distance_to(path[i - 1])
-			var half := width * 0.5
-			var xz := PackedFloat32Array([-half + 1.7, half - 1.7])
-			if edge:
-				xz = PackedFloat32Array([-half, -half + 1.7, half - 1.7, half])
-			for j in xz.size():
-				st.set_uv(Vector2(xz[j] / width + 0.5, distance))
-				st.set_color(Color(0.1, 0.25, 0.6))
-				st.add_vertex(Vector3(xz[j], path[i].y, path[i].x))
-				if i > 0 and j % 2 == 1:
-					var n := i * xz.size() + j
-					var prev := n - xz.size()
-					for index in [prev - 1, prev, n, n, n - 1, prev - 1]:
-						st.add_index(index)
-		st.set_material(_edge if edge else _surface)
-		st.commit(mesh)
+	return _sheet("Spillway", ride, path, -44.0)
+
+
+func _channel_sheet(ride) -> MeshInstance3D:
+	return _sheet("ExitRiver", ride, ride.sample_path(), 0.0)
+
+
+# One strip of water along `path`. river.gdshader explains what its vertices carry.
+func _sheet(title: String, ride, path: PackedVector2Array, from: float) -> MeshInstance3D:
+	const ACROSS := 28
+	const ROW_M := 2.0
+	var middle := Curve2D.new()
+	for p in path:
+		middle.add_point(p)
+	var length := middle.get_baked_length()
+	var rows := ceili(length / ROW_M)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var downstream: Vector3 = Vector3.RIGHT if ride.axis == "x" else Vector3.BACK
+	for i in rows + 1:
+		var s := length * i / rows
+		var at := middle.sample_baked(s)
+		var way := (middle.sample_baked(minf(s + 1.0, length)) - middle.sample_baked(maxf(s - 1.0, 0.0))).normalized()
+		var along := downstream * way.x + Vector3.UP * way.y
+		var side := downstream.cross(Vector3.UP)
+		var up := side.cross(along)
+		var half: float = ride.half_width_at(at.x)
+		for j in ACROSS + 1:
+			var x := lerpf(-half, half, float(j) / ACROSS)
+			var place := downstream * at.x + Vector3.UP * at.y + side * x
+			var deep: float = at.y - ride.bed(at.x, side.dot(Vector3(1, 0, 1)) * x, at.y - RACE_DEEP_M)
+			st.set_uv(Vector2(from + s, x))
+			st.set_uv2(Vector2(deep, minf(half - absf(x), maxf(deep, 0.0) * BANK_M_PER_M)))
+			st.set_normal(up)
+			st.set_tangent(Plane(along, 1.0))
+			st.add_vertex(place)
+			if i > 0 and j > 0:
+				var b := i * (ACROSS + 1) + j
+				var a := b - ACROSS - 1
+				for index in [a - 1, a, b, b, b - 1, a - 1]:
+					st.add_index(index)
+	st.set_material(_surface)
 	var view := MeshInstance3D.new()
-	view.mesh = mesh
-	view.name = "Spillway"
+	view.mesh = st.commit()
+	view.name = title
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	landmark.add_child(view)
 	view.global_transform = Transform3D(Basis.IDENTITY, ride.foot)
@@ -382,43 +400,7 @@ func _channel_sheet(ride) -> MeshInstance3D:
 
 func _water_material() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
-	mat.shader = Shader.new()
-	mat.shader.code = """shader_type spatial;
-render_mode cull_disabled, unshaded;
-#include "res://assets/shaders/chase_clearance.gdshaderinc"
-uniform float motion = 1.0;
-uniform float front = 0.0;
-uniform float breadth;
-uniform float roll_over;
-uniform float keep_center = 0.0;
-varying float run;
-void vertex() {
-	run = VERTEX.z;
-}
-uniform vec3 deep : source_color = vec3(0.07, 0.31, 0.35);
-uniform vec3 crest : source_color = vec3(0.82, 0.94, 0.90);
-void fragment() {
-	float s = UV.y;
-	float x = (UV.x - 0.5) * breadth;
-	float t = TIME * motion;
-	float h = s - t * 16.0;
-	float w = sin(x * 1.35 + sin(h * 0.15 - t) * 0.45);
-	float runnel = sin(x * 3.1 + w + 0.55 * sin(h * 0.31));
-	float ripple = sin(x * 0.65 + h * 0.54 + 1.65 * runnel);
-	float cap = sin(h * 1.55 + runnel + w * 2.0);
-	float lip = smoothstep(0.38, 0.50, abs(UV.x - 0.5));
-	float froth = smoothstep(1.22, 1.58, ripple * 0.80 + cap * 0.4 + runnel * 0.6 + w * 0.4 + lip);
-	float white = sin(x * 7.2 + h * 1.15 + runnel * 2.3) * sin(h * 3.2 - 3.0 * w);
-	float glint = smoothstep(0.84, 0.99, runnel) * smoothstep(-0.1, 0.6, white + ripple * 0.48);
-	froth = smoothstep(0.30, 0.85, froth + white * 0.41);
-	vec3 water = mix(deep, vec3(0.12, 0.47, 0.48), 0.45 + w * 0.25 + ripple * 0.20);
-	ALBEDO = mix(water, crest, min(1.0, froth + glint * 0.54 + lip * 0.24));
-	float flow = 1.0 - smoothstep(front - 5.0, front + 1.0, abs(s) + 2.0 * w + runnel);
-	// The race fans out into the reservoir. Leave a broken ribbon of foam.
-	float pool = smoothstep(roll_over, roll_over + 30.0, run);
-	float body = mix(0.61, 0.08, pool);
-	ALPHA = flow * (body + froth * 0.32) * mix(chase_coverage(VERTEX, VIEW_MATRIX), 1.0, keep_center);
-}"""
+	mat.shader = RIVER
 	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)
 	return mat
 

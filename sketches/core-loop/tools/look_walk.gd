@@ -190,6 +190,9 @@ func _serve(terrain) -> void:
 # at <x> <z> [heading]            a new stop
 # snap [stop]...                  draw these stops again, or all of them
 # view <x> <y> <z> <heading> <pitch> [fov]   a still from a free camera, y above the ground there
+# flood <front> <ball> [up the wall] [turn] [spans]   a still of the Flume's flood: metres along the trough of its front and
+#                                 of the ball, degrees up the wall and to look aside, and how many spans are down already
+# river <seconds>                 opens the park's exit river this long ago, for the views that follow
 # what <x> <y> [id] [step]        names hits at the last stop or stored probe pose
 func _obey(order: PackedStringArray, terrain) -> String:
 	if order.is_empty():
@@ -228,6 +231,10 @@ func _obey(order: PackedStringArray, terrain) -> String:
 			return "take %d" % take
 		"view":
 			return await _view(order.slice(1), terrain)
+		"river":
+			return await _river(order[1].to_float())
+		"flood":
+			return await _flood(order.slice(1))
 		"what":
 			var key := ""
 			if order.size() > 3:
@@ -261,6 +268,41 @@ func _view(row: PackedStringArray, terrain) -> String:
 	root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
 	lens.current = true
 	free.queue_free()
+	return "%s.jpg" % id
+
+
+func _river(seconds: float) -> String:
+	var map = game.ctx.terrain.map_for(stage)
+	var ride = map.exit_ride(game.ctx.terrain.park_rows(stage), game.ctx.tuning.f("cruise"), Vector3.BACK, Callable(game.ctx.terrain, "height"))
+	if ride == null:
+		return "failed: no river here"
+	await _ticks(roundi(seconds * Engine.physics_ticks_per_second))
+	return "foot %s" % ride.foot
+
+
+func _flood(row: PackedStringArray) -> String:
+	var number := Array(row).map(func(text): return float(text))
+	number.resize(5)
+	var course := root.find_child("TroughCourse", true, false)
+	if course == null or not course.ready_to_ride():
+		return "failed: no trough here"
+	var up := deg_to_rad(number[2]) if number[2] != null else 0.0
+	var down := int(number[4]) if number[4] != null else 0
+	course.model.begin()
+	course.model.front = number[0]
+	course.model.trough_front = number[0]
+	for i in course.model.fallen.size():
+		course.model.fallen[i] = 1 if i < down else 0
+	var normal: Vector3 = (course.trough.line.side(number[1]) * -sin(up) + Vector3.UP * cos(up))
+	var heading: Vector3 = _flat(course.trough.line.tangent(number[1])).rotated(Vector3.UP, deg_to_rad(number[3]) if number[3] != null else 0.0)
+	await _place(course.trough.on_wall(number[1], up) + normal * 0.95, heading, SETTLE, -0.2)
+	if not hud:
+		_hide_overlay()
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	var id := "flood%02d" % views
+	views += 1
+	root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
 	return "%s.jpg" % id
 
 

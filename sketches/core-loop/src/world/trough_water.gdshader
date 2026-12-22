@@ -1,8 +1,10 @@
 shader_type spatial;
-render_mode cull_disabled, depth_prepass_alpha;
+render_mode cull_disabled, depth_draw_always;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 #include "res://src/world/trough_bow.gdshaderinc"
+#define WATER_SEES
+#include "res://assets/shaders/water_body.gdshaderinc"
 
 // Round the ball and the eye behind it the water stays this shallow, so the rider looks over it and never through it.
 const float NEAR_DEEP_M = 0.9;
@@ -25,30 +27,27 @@ uniform float wide_until_m = 0.0;
 uniform vec2 gap_m = vec2(-1.0, -1.0);
 // The floor bends while the bridge breaks, and the water lies on it.
 uniform vec2 bow = vec2(0.0);
-uniform vec3 deep : source_color = vec3(0.10, 0.31, 0.35);
-uniform vec3 bright : source_color = vec3(0.33, 0.62, 0.61);
-uniform vec3 foam : source_color = vec3(0.86, 0.95, 0.92);
-
 const float FILM_HALF_M = 3.2;
 const float FILM_M = 0.22;
 uniform float tongue_m = 14.0;
 
+// The current, and the crest that outruns it and falls over itself.
+const float FLOW_MPS = 24.0;
+const float HEAD_MPS = 31.0;
+// Waves that stand where they are while the water runs through them.
+const float STANDING_M = 11.0;
+const float STANDING_HIGH_M = 0.24;
+
 varying float back_m;
-varying vec2 flow;
+varying vec2 at_m;
 varying float loose;
 varying float clear;
-
-float grain(vec2 cell) {
-	vec3 p = fract(cell.xyx * vec3(0.1031, 0.11369, 0.13787));
-	p += dot(p, p.yzx + 19.19);
-	return fract((p.x + p.y) * p.z);
-}
-
-float eddy(vec2 p) {
-	vec2 base = floor(p);
-	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
-	return mix(mix(grain(base), grain(base + vec2(1.0, 0.0)), f.x), mix(grain(base + vec2(0.0, 1.0)), grain(base + vec2(1.0)), f.x), f.y);
-}
+varying float deep_at;
+varying float half_at;
+varying float rough_head;
+varying vec3 way_along;
+varying vec3 way_side;
+varying vec3 way_up;
 
 float depth_behind(float back) {
 	if (back <= 0.0 || back >= body_m) {
@@ -56,6 +55,15 @@ float depth_behind(float back) {
 	}
 	float crest = crest_deep_m * smoothstep(0.0, 5.0, back);
 	return mix(crest, body_deep_m, smoothstep(5.0, 26.0, back)) * (1.0 - smoothstep(body_m - 40.0, body_m, back));
+}
+
+// How high the waves standing in the trough are here, and their slope along it.
+vec2 standing(vec2 at) {
+	float gust = textureLod(water_waves, vec2(at.x / 170.0, 0.37), 3.0).b;
+	float high = STANDING_HIGH_M * smoothstep(0.35, 0.65, gust);
+	float phase = at.x * TAU / STANDING_M + 1.3 * sin(at.y * 0.35 + gust * 20.0);
+	float crest = 0.5 + 0.5 * sin(phase);
+	return vec2(crest * crest * 2.0 - 0.75, 2.0 * crest * cos(phase) * TAU / STANDING_M) * high;
 }
 
 void vertex() {
@@ -71,15 +79,18 @@ void vertex() {
 	float open = step(0.001, horde_sight_ball.w) * (1.0 - smoothstep(NEAR_M, NEAR_OUT_M, distance(at, horde_sight_ball.xyz + sight * share)));
 	clear = open;
 	float half_m = max(max(held, wide_half_m * wide), FILM_HALF_M * film * smoothstep(-tongue_m, -tongue_m * 0.4, back_m));
-	float chop = sin(UV.x * 0.9 + TIME * 7.0 + UV.y * 3.0) * 0.18 + sin(UV.x * 0.37 - TIME * 5.0 - UV.y * 5.0) * 0.22;
-	// The head tumbles: its crest is never one straight line.
-	float tumble = smoothstep(-1.0, 4.0, back_m) * (1.0 - smoothstep(10.0, 24.0, back_m));
-	chop += (eddy(vec2(UV.x * 0.55 - TIME * 5.0, UV.y * 3.0 + TIME * 1.3)) - 0.5) * 2.2 * tumble;
-	half_m += (eddy(vec2(UV.x * 0.45 - TIME * 4.0, sign(UV.y) * 7.0)) - 0.5) * 1.4 * step(0.4, deep_m);
+	float body = smoothstep(0.3, 1.2, deep_m);
+	// The head falls over itself: lumps of every size run forward over its crest.
+	rough_head = smoothstep(-1.0, 4.0, back_m) * (1.0 - smoothstep(9.0, 34.0, back_m));
+	vec2 run = vec2(UV.x - TIME * FLOW_MPS, UV.y * half_m);
+	vec2 over = vec2(UV.x - TIME * HEAD_MPS, UV.y * half_m);
+	float chop = water_lift(run * vec2(0.8, 1.0), 5.0, 3.0) + standing(vec2(UV.x, run.y)).x;
+	chop += (water_lift(over, 5.0, 3.0) * 1.6 + water_lift(over.yx + 3.0, 2.2, 2.0) * 3.2) * rough_head;
+	half_m += (textureLod(water_waves, vec2(run.x * 0.045, sign(UV.y) * 0.31), 3.0).b - 0.5) * 2.2 * body;
 	float edge = 1.0 - UV.y * UV.y * 0.35;
 	float across = UV.y * half_m;
 	float bowl = radius_m - sqrt(max(radius_m * radius_m - across * across, 0.0));
-	float level = deep_m * edge + chop * step(0.4, deep_m) - 0.12;
+	float level = deep_m * edge + chop * body - 0.12;
 	// Where it runs wide it has no wall to climb, and washes round the lower half of the ball: higher up it would be cut
 	// away from in front of the eye, and the ground under it would look dry.
 	float over_ball = max(horde_sight_ball.y - at.y - WASH_UNDER_M, 0.3);
@@ -90,32 +101,66 @@ void vertex() {
 	off = vec2(off.x * cos(lean) - off.y * sin(lean), off.x * sin(lean) + off.y * cos(lean));
 	VERTEX.y += bow_up(UV.x, bow) * (1.0 - smoothstep(bow_span.y, bow_span.y + 4.0, UV.x));
 	VERTEX += side * (off.x + sin(lean) * flat_m * 0.5) + vec3(0.0, off.y + radius_m, 0.0);
-	NORMAL = normalize(vec3(-cos(UV.x * 0.9 + TIME * 7.0) * 0.18, 1.0, -cos(UV.x * 0.37 - TIME * 5.0) * 0.14));
+	vec3 ahead = cross(vec3(0.0, 1.0, 0.0), side);
+	way_along = normalize(mat3(VIEW_MATRIX) * ahead);
+	way_side = normalize(mat3(VIEW_MATRIX) * (side * cos(lean) + vec3(0.0, sin(lean), 0.0)));
+	way_up = normalize(mat3(VIEW_MATRIX) * (vec3(0.0, cos(lean), 0.0) - side * sin(lean)));
+	NORMAL = vec3(0.0, 1.0, 0.0);
 	loose = smoothstep(gap_m.x - 2.0, gap_m.x + 3.0, UV.x) * (1.0 - smoothstep(gap_m.y, gap_m.y + 6.0, UV.x));
-	flow = vec2(UV.x - TIME * 24.0, UV.y * half_m);
+	at_m = vec2(UV.x, across);
+	deep_at = deep_m;
+	half_at = half_m;
 }
 
 void fragment() {
 	// Torn along its front, so the head arrives in tongues and not as an edge.
-	float torn = back_m + (eddy(vec2(flow.y * 0.8, TIME * 2.5)) - 0.5) * 5.0;
-	if (torn < -tongue_m || back_m > body_m || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+	float ragged = texture(water_foam, vec2(at_m.y / 9.0, TIME * 0.21)).r - 0.5;
+	float torn = back_m + ragged * 5.0;
+	float shown = chase_coverage(VERTEX, VIEW_MATRIX);
+	if (torn < -tongue_m || back_m > body_m || shown <= 0.0) {
 		discard;
 	}
-	vec2 run = vec2(flow.x * 0.34, flow.y * 1.35);
-	run.y += eddy(run * 0.7) * 1.1;
-	float cells = eddy(run) * 0.6 + eddy(run * vec2(2.6, 2.3) + 17.0) * 0.4;
-	float head = (1.0 - smoothstep(3.0, 20.0, torn)) * mix(1.0, 0.45, clear);
-	float wall = smoothstep(0.80, 1.0, abs(UV.y) + (cells - 0.5) * 0.3) * step(0.0, back_m);
-	float white = smoothstep(0.66 - head * 0.36, 0.74 - head * 0.30, cells + wall * 0.35 + loose * 0.3);
-	float shine = smoothstep(0.40, 0.52, cells);
-	ALBEDO = mix(mix(deep, bright, shine * 0.75), foam, white);
-	ROUGHNESS = mix(0.15, 0.6, white);
-	EMISSION = foam * white * 0.10;
+	float body = smoothstep(0.3, 1.2, deep_at);
+	float to_edge = half_at - abs(at_m.y);
+	vec2 run = at_m - vec2(TIME * FLOW_MPS, 0.0);
+	vec2 over = at_m - vec2(TIME * HEAD_MPS, 0.0);
+
+	// Slopes of what the vertices drew: the swell, the waves that stand, the head's lumps, the crown of the stream.
+	vec3 swell = water_wave(run * vec2(0.8, 1.0), 5.0);
+	vec2 stands = standing(at_m);
+	vec2 lumps = water_wave(over, 5.0).xy * 1.6 + water_wave(over.yx + 3.0, 2.2).yx * 3.2;
+
+	// White at the head, along the boards, on the crests of standing waves, and in drifts between.
+	float drift = texture(water_waves, run / vec2(71.0, 23.0)).b + 0.5 * (swell.z / (HEIGHT_RMS_M * 5.0 * 7.0));
+	float head = 1.0 - smoothstep(2.0, 46.0, torn);
+	float cover = mix(0.10, 0.52, smoothstep(0.38, 0.72, drift));
+	cover += 0.30 * smoothstep(0.02, 0.30, stands.x) * body;
+	cover += 0.55 * (1.0 - smoothstep(0.1, 1.7, to_edge + (drift - 0.5) * 1.6));
+	cover = mix(cover, 0.97, head * head) + loose * 0.4;
+
+	WaterRun w;
+	w.at = at_m;
+	w.travel = TIME * FLOW_MPS;
+	w.stretch = 2.6;
+	w.lean = (swell.xy + vec2(stands.y, 0.0) + lumps * rough_head * 0.7) * body;
+	w.lean.y -= 0.7 * at_m.y / max(half_at * half_at, 1.0) * deep_at;
+	w.chop = 1.0;
+	w.cover = cover * mix(1.0, 0.75, clear * (1.0 - head));
+	w.stirred = head;
+	w.swallows = 1.15;
+	w.pixel = max(length(dFdx(at_m)), length(dFdy(at_m)));
+	WaterFace f = water_face(w, mat3(way_along, way_side, way_up), VERTEX, VIEW, SCREEN_UV, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+	ALBEDO = f.albedo;
+	EMISSION = f.emission;
+	NORMAL = f.normal;
+	RADIANCE = f.mirror;
+	ROUGHNESS = f.rough;
+	SPECULAR = f.specular;
+	BACKLIGHT = f.back;
+
 	// Ahead of the head only its foam runs, in lace. In the gap it falls in threads.
-	float lace = smoothstep(0.42, 0.58, cells + smoothstep(-tongue_m, 0.0, torn) * 0.4);
-	float solid = mix(lace * 0.9, mix(0.86, 0.97, white), smoothstep(-1.5, 1.0, torn));
-	float threads = sin(flow.y * 3.7 + sin(flow.x * 0.4)) * 0.5 + 0.5 + sin(flow.x * 1.1) * 0.25;
-	// Its edge on the wall frays: the sheet never ends in a straight line.
-	solid *= smoothstep(1.0, 0.86, abs(UV.y) + (cells - 0.5) * 0.24);
-	ALPHA = solid * mix(1.0, smoothstep(0.35, 0.75, threads), loose);
+	float thin = water_white(f.web, smoothstep(-tongue_m, 0.0, torn) * 0.75, 0.2);
+	float fray = smoothstep(0.0, 0.35, to_edge + (f.web - 0.5) * 0.9);
+	float threads = water_white(f.web, 0.62, 0.2);
+	ALPHA = mix(thin * 0.92, 1.0, smoothstep(-1.5, 1.0, torn)) * fray * mix(1.0, threads, loose) * shown;
 }

@@ -81,6 +81,13 @@ func sample_path(step_m := 10.0) -> PackedVector2Array:
 	return path
 
 
+# How high the bed lies over the foot, this far downstream and to the side, or `dry` where nobody knows the ground.
+func bed(along: float, side: float, dry: float) -> float:
+	if profile != "channel" or not _ground.is_valid():
+		return dry
+	return float(_ground.call(foot.x + (along if axis == "x" else side), foot.z + (side if axis == "x" else along))) - foot.y
+
+
 func clear() -> void:
 	if is_instance_valid(_spray):
 		var fade := _spray.create_tween()
