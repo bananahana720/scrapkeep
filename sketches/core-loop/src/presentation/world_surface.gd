@@ -12,7 +12,11 @@ const HIGHDRAFT := Vector4(5, 7, 6, 4)
 const PARKS := {
 	"park_dam": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
 	"park_flume": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
-	"park_pit": {"stack": "world_two", "beds": Vector4(12, 0, 1, 2), "floor": Vector4(4, 4, 3, 7)},
+	"park_pit": {
+		"stack": "world_two", "beds": Vector4(12, 0, 1, 2), "floor": Vector4(7, 4, 3, 2),
+		"rock_shader": "res://assets/park/spillway_wall.gdshader",
+		"excavation": Vector3(-100, 50, 20), # Floor, rim and bench lift in metres.
+	},
 	"park_sinkhole": {"stack": "world_two", "beds": Vector4(7, 6, 5, 1), "floor": Vector4(7, 4, 3, 5)},
 	"park_islands": {"stack": "world_three", "beds": Vector4(14, 0, 1, 2), "floor": HIGHDRAFT},
 	"park_crown": {"stack": "world_three", "beds": Vector4(10, 0, 1, 2), "floor": HIGHDRAFT},
@@ -27,6 +31,15 @@ var _ah: TextureLayered
 var _nr: TextureLayered
 var _bedding: Texture2D
 var _deposits: Texture2D
+
+
+static func rock_material(id: String) -> ShaderMaterial:
+	var row: Dictionary = PARKS.get(id, {})
+	if not row.has("rock_shader"):
+		return null
+	var rock := ShaderMaterial.new()
+	rock.shader = load(row.rock_shader)
+	return rock
 
 
 func load_park(id: String) -> void:
@@ -91,6 +104,7 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_bedding", _bedding)
 	RenderingServer.global_shader_parameter_set(&"world_dip", RockBeds.DIP)
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", _row.floor)
+	RenderingServer.global_shader_parameter_set(&"world_excavation", _row.get("excavation", Vector3.ZERO))
 	RenderingServer.global_shader_parameter_set(&"world_beds", _row.beds)
 
 
@@ -102,6 +116,7 @@ func release() -> void:
 static func reset() -> void:
 	if _active == null:
 		return
+	RenderingServer.global_shader_parameter_set(&"world_excavation", Vector3.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_beds", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_deposits", null)

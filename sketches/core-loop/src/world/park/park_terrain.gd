@@ -201,6 +201,14 @@ static func bite_multiplier(slot_mult: Color, n_y: float, w: float) -> Color:
 			float(COLOR_ALPHA_BYTE) / 255.0)
 
 
+static func overlay_material(finish: String) -> ShaderMaterial:
+	if finish != "tailings":
+		return Palette.ground_material()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/park/tailings.gdshader")
+	return mat
+
+
 static func board_multiplier(material: Vector3, ground: Vector3) -> Color:
 	var m := material / 255.0
 	var g := ground / 255.0
@@ -363,6 +371,7 @@ static func make_render(parent: Node, label: String, id := "", ahead := "") -> N
 
 const FLOOR_PATCHES := ParkDefs.FLOOR_PATCHES
 const SCARP := preload("res://assets/park/spillway_scarp.gdshaderinc")
+const PIT_STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const PATCH_NOISE_PX := 256
@@ -468,7 +477,7 @@ static func _override_shader(material: Object, slickrock: bool, banks: ShaderInc
 		}
 	}
 """)
-	if banks == SLICKROCK:
+	if banks == SLICKROCK or banks == PIT_STRATA:
 		code = code.insert(code.find("void vertex()"), '#include "res://assets/shaders/world_surface.gdshaderinc"\n')
 	if slickrock:
 		var vertex := code.find("void vertex()")

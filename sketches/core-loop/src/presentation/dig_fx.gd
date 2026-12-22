@@ -65,7 +65,7 @@ func prepare(stage_root: Node3D, map: RefCounted) -> void:
 		_warn_once("effect shader missing or malformed; breach covers keep the instant swap")
 
 
-func finish_build() -> void:
+func finish_build(under_rock := true) -> void:
 	if available:
 		for i in 2:
 			var p := FxLibrary.build("dig_grit")
@@ -74,7 +74,8 @@ func finish_build() -> void:
 			p.emitting = false
 			add_child(p)
 			grit.append(p)
-	_build_subterranean_motes()
+	if under_rock:
+		_build_subterranean_motes()
 	Kit.follow_quality(self)
 
 
