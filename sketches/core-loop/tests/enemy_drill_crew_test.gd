@@ -1,5 +1,6 @@
 extends SceneTree
 
+const LevelGround := preload("res://tests/support/level_ground.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -39,8 +40,7 @@ func _boot() -> void:
 	await _frames(3)
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
-	var spawn: Vector3 = game.ctx.terrain.spawn_point(1)
-	ball = game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
+	ball = LevelGround.near_spawn(game.ctx.terrain)
 	game.player.reset_to(ball)
 
 
