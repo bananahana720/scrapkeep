@@ -147,6 +147,9 @@ func _deliver(ball: Vector3, at: Vector3) -> void:
 		bolt.emit(at, top)
 	_crashing = is_instance_valid(_hand) and _hand.mount_driver.phase == "knocked"
 	if _crashing:
+		# At 20 m/s the ball crosses the post halfway through the fall.
+		if _hand.chunks_left() == 1:
+			_clear_post()
 		_show_feet()
 	else:
 		_after_hit()
@@ -234,6 +237,13 @@ func _block(size: Vector3, at: Vector3) -> StaticBody3D:
 	return body
 
 
+func _clear_post() -> void:
+	if is_instance_valid(_rows):
+		for post in _rows.get_children():
+			if post not in _hidden and post.has_meta("park_recipe") and post.global_position.distance_to(destination) < 2.0:
+				_retire(post)
+
+
 func won() -> void:
 	if not active:
 		return
@@ -253,10 +263,7 @@ func won() -> void:
 	var forward: Vector3 = _hand.target.planar_velocity().normalized()
 	if forward.is_zero_approx():
 		forward = Vector3(destination.x - _center.x, 0, destination.z - _center.z).normalized()
-	if is_instance_valid(_rows):
-		for post in _rows.get_children():
-			if post.has_meta("park_recipe") and post.global_position.distance_to(destination) < 2.0:
-				_retire(post)
+	_clear_post()
 	# The uphill running face is local -Z. Bury its leading edge by
 	# 35 cm so a sphere coming off level ground cannot hit a step.
 	var toe := ball + forward * 23.0
