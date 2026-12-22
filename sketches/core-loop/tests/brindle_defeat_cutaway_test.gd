@@ -39,6 +39,10 @@ func _run() -> void:
 	boss._commit_charge()
 	boss._charge_hit(boss._charge["hazard"], at)
 	await physics_frame
+	var clear_lens := Camera3D.new()
+	boss.arena.add_child(clear_lens)
+	clear_lens.global_position = at + Vector3.UP * 8.0
+	boss.works.get_node("Sightline").clear_view(clear_lens, at)
 	var cut_mat := hull.material_override as StandardMaterial3D
 	_t.check("D0 the shove cuts the hull away over the ball",
 		ship.is_cutaway(hull) and cut_mat != null and cut_mat.albedo_color.a < 0.2 and hull.layers == 0,
@@ -48,8 +52,6 @@ func _run() -> void:
 	# must remain until the camera and rider have both left the hull.
 	Harness.put_ball(game, boss.arena.point_at(PI / 4.0, 43.0, 1.0))
 	await physics_frame
-	var clear_lens := Camera3D.new()
-	boss.arena.add_child(clear_lens)
 	clear_lens.global_position = boss.arena.point_at(PI / 4.0, 40.0, 6.0)
 	boss.works.get_node("Sightline").clear_view(clear_lens, boss.arena.point_at(PI / 4.0, 43.0, 1.0))
 	_t.check("D1 defeat inside the grace makes the hull opaque again",
@@ -66,7 +68,7 @@ func _run() -> void:
 	plate.set_meta("bowl_surface", "Ramp")
 	plate.set_meta("ramp_index", 0)
 	var ribs: MultiMesh = boss.arena.get_node("RivetedRampChevrons").multimesh
-	var upright := ribs.get_instance_transform(0)
+	var upright := ribs.instance_count
 	boss.arena.add_child(plate)
 	var view := View.new()
 	dummy.add_child(view)
@@ -80,11 +82,11 @@ func _run() -> void:
 	_t.check("D2 centred ball behind planted plate fails the sightline", View.blocks(plate, lens.global_position, point))
 	view.clear_view(lens, point)
 	_t.check("D3 the foreground plate cuts away without an aim change", plate.layers == 0 and lens.global_basis == aim)
-	_t.check("D3b the riveted ramp supports clear with the wedge", ribs.get_instance_transform(0).origin.y < -50.0)
+	_t.check("D3b the riveted ramp supports clear with the wedge", ribs.visible_instance_count == upright - 1)
 	plate.position.x += 5.0
 	view.clear_view(lens, point)
 	_t.check("D4 a clear plate returns", not View.blocks(plate, lens.global_position, point) and plate.layers == 1)
-	_t.check("D4b supports return with the wedge", ribs.get_instance_transform(0).is_equal_approx(upright))
+	_t.check("D4b supports return with the wedge", ribs.visible_instance_count == upright)
 	lens.global_position.y = point.y - 2.5
 	view.clear_view(lens, point)
 	_t.check("D5 the lens cannot look through the underside of the bowl", lens.global_position.y > boss.arena.ground(lens.global_position))

@@ -403,6 +403,56 @@ func _run() -> void:
 	await _check_lift_hitstop_end()
 
 	Engine.time_scale = 1.0
+	for hz in [60, 90, 120]:
+		for phase in [1, 2, 3]:
+			_check_marks(hz, phase, false)
+			_check_marks(hz, phase, true)
+			_check_marks(hz, phase, false, true)
 	ChallengeDials.reset()
 	_game.free()
 	quit(_t.verdict())
+
+
+# Leave a bare ball in the middle of each committed mark through impact.
+# Re-run at the cruising threshold on the very same spot. This isolates
+# the speed rule from the simpler case of rolling off the painted lane.
+func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
+	_reset_fight(phase)
+	var source: String = ["", "crane", "brindle_slag", "brindle_charge"][phase]
+	var at: Vector3 = _boss.arena.point_at(0.4, 18.5, 1.0)
+	var mark
+	var drive := Vector3.RIGHT * 14.1 if cruise else Vector3.ZERO
+	# A spill pickup on contact can grant a hull upgrade, raising both
+	# current and maximum health. Compare missing health across the hit.
+	var missing := 0.0
+	for tick in 13 * hz:
+		_game.run.mass = 400.0 if armored else 0.0
+		missing = _game.run.max_hp - _game.run.hp
+		Harness.put_ball(_game, at, drive)
+		_boss.advance(1.0 / hz)
+		if mark == null:
+			for h in _boss.active_hazards():
+				if h.attack_id.begins_with("preview"):
+					continue
+				mark = h
+				match phase:
+					1:
+						at = h.centre + Arena.dir((h.a_from + h.a_to) * 0.5) * 10.0
+					2:
+						at = h.centre + Vector3.RIGHT * (h.r_in + h.r_out) * 0.5
+					3:
+						at = h.centre + h.heading * (h.length * 0.65)
+				at.y = _boss.arena.ground(at) + 1.0
+				break
+		elif not _hits.is_empty() or mark.is_done():
+			break
+	var cost: float = _game.run.max_hp - _game.run.hp - missing
+	var landed: bool = not _hits.is_empty() and _hits[0].source == source
+	var valid: bool = mark != null and mark.warn_seconds >= 0.9
+	if cruise:
+		valid = valid and _hits.is_empty() and mark.is_done() and is_zero_approx(cost)
+	else:
+		valid = valid and landed and is_equal_approx(cost, _game.run.max_hp * (0.1 if armored else 0.2))
+	var verdict := "halves damage through armour" if armored else "takes a fifth from a stopped bare ball"
+	_t.check("%d Hz %s %s" % [hz, source, "spares a cruising ball" if cruise else verdict],
+		valid, "at %s, hits %s, lost %.1f of %.1f" % [at, _hits, cost, _game.run.max_hp])

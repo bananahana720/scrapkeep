@@ -11,6 +11,7 @@ var _panels: Array[MeshInstance3D] = []
 var _hidden := {}
 var _ribs: MultiMesh
 var _frames: Array[Transform3D] = []
+var _occluded := {}
 
 
 func bind(arena, player, ship: Node3D) -> void:
@@ -120,12 +121,19 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 			_set_braces(mesh, true)
 
 
-# Riveted supports share one draw call across all ramps. Only collapse
-# the obstructing ramp's instance, keeping the others visible.
+# Riveted supports share one draw call across all ramps. Compact the
+# visible instances only when a wedge enters or leaves the sightline.
 func _set_braces(mesh: MeshInstance3D, show: bool) -> void:
-	if mesh.has_meta("ramp_index") and _ribs != null:
-		var i: int = mesh.get_meta("ramp_index")
-		var pose := _frames[i]
-		if not show:
-			pose.origin.y -= 100.0
-		_ribs.set_instance_transform(i, pose)
+	if _ribs == null or not mesh.has_meta("ramp_index"):
+		return
+	var index: int = mesh.get_meta("ramp_index")
+	if show:
+		_occluded.erase(index)
+	else:
+		_occluded[index] = true
+	var count := 0
+	for i in _frames.size():
+		if not _occluded.has(i):
+			_ribs.set_instance_transform(count, _frames[i])
+			count += 1
+	_ribs.visible_instance_count = count
