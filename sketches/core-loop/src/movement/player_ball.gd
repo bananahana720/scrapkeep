@@ -102,8 +102,8 @@ var _pod_mount: Node3D
 var _juice: Node3D
 var _mesh: MeshInstance3D
 var _roll_mount: Node3D
-var _wings: Node3D
-var _wings_material: StandardMaterial3D
+const GlideSail := preload("res://src/movement/glide_sail.gd")
+var _wings: GlideSail
 var _pylon: Node3D
 var _plate: MeshInstance3D
 var _roll := Basis.IDENTITY
@@ -532,7 +532,7 @@ func refit() -> void:
 
 func _paint_effects() -> void:
 	var color := class_color()
-	_wings_material.albedo_color = Color(color, 0.75)
+	_wings.set_cloth_color(color)
 	_plate.material_override = Palette.solid(color, 1.2)
 
 
@@ -1530,61 +1530,7 @@ func _end_crush(id: int) -> void:
 
 
 func _build_augment_visuals() -> void:
-	_wings = Node3D.new()
-	_wings.name = "GlideWings"
-	var wing_material := StandardMaterial3D.new()
-	wing_material.albedo_color = Color(class_color(), 0.75)
-	wing_material.roughness = 0.34
-	wing_material.metallic = 0.38
-	wing_material.rim_enabled = true
-	wing_material.rim = 0.48
-	wing_material.rim_tint = 0.3
-	wing_material.emission_enabled = true
-	wing_material.emission = class_color()
-	wing_material.emission_energy_multiplier = 0.55
-	wing_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wing_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_wings_material = wing_material
-
-	var spar_material := Palette.solid(Palette.CHARCOAL)
-	spar_material.roughness = 0.52
-	spar_material.metallic = 0.48
-
-	var tip_color := class_color().lightened(0.28)
-	var tip_material := Palette.unshaded(Color(tip_color, 0.92))
-	tip_material.emission_enabled = true
-	tip_material.emission = tip_color
-	tip_material.emission_energy_multiplier = FlashGuard.emit(1.6)
-
-	for side in [-1.0, 1.0]:
-		var wing_root := Node3D.new()
-		wing_root.name = "AeroVaneL" if side < 0.0 else "AeroVaneR"
-		wing_root.position = Vector3(side * 0.52, 0.16, 0.08)
-		wing_root.rotation = Vector3(0.0, 0.0, side * -0.18)
-
-		var fin := MeshInstance3D.new()
-		fin.name = "VaneFoil"
-		fin.mesh = _build_aero_vane_mesh(side)
-		fin.material_override = wing_material
-		fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		wing_root.add_child(fin)
-
-		var spar := MeshInstance3D.new()
-		spar.name = "VaneSpar"
-		spar.mesh = _build_aero_spar_mesh(side)
-		spar.material_override = spar_material
-		spar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		wing_root.add_child(spar)
-
-		var tip := MeshInstance3D.new()
-		tip.name = "VaneTipGlow"
-		tip.mesh = _build_aero_tip_mesh(side)
-		tip.material_override = tip_material
-		tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		wing_root.add_child(tip)
-
-		_wings.add_child(wing_root)
-	_wings.visible = false
+	_wings = GlideSail.new()
 	add_child(_wings)
 
 	_pylon = Node3D.new()
@@ -1821,7 +1767,7 @@ func _update_augment_visuals(at: Vector3) -> void:
 	if kit.mounted:
 		_pylon.global_transform = Transform3D(_align_up(kit.mount_normal), kit.mount_face)
 
-	_wings.visible = kit.gliding or air_draw_active
+	_wings.update_sail(kit.gliding or air_draw_active, state.velocity.length(), get_physics_process_delta_time())
 	if _wings.visible:
 		_wings.global_position = at
 		var heading := Vector3(state.velocity.x, 0.0, state.velocity.z)

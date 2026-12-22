@@ -1291,7 +1291,6 @@
     "sketches/core-loop/src/dev/dev_turntable.gd": 1,
     "sketches/core-loop/src/experimental/live_world_actors.gd": 3,
     "sketches/core-loop/src/movement/indicator.gd": 1,
-    "sketches/core-loop/src/movement/player_ball.gd": 1,
     "sketches/core-loop/src/presentation/ally_husk_look.gd": 3,
     "sketches/core-loop/src/presentation/arena_bowl_dress.gd": 3,
     "sketches/core-loop/src/presentation/arena_bowl_lighting.gd": 1,
