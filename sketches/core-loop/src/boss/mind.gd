@@ -136,7 +136,6 @@ static func warm_arena() -> bool:
 
 func enter_arena(entry_velocity: Vector3) -> void:
 	super(entry_velocity)
-	_stand_tall()
 	phase = 1
 	_music_phase_emitted = 1
 	_takeover_husk = null
@@ -156,6 +155,12 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_arena_dress = ArenaMindDress.attach(self)
 	_dress = MindDress.attach(self)
 	_hide_stage_behind_arena()
+
+
+# The room is whole before the ball is put in it.
+func _place_ball(center: Vector3, entry_velocity: Vector3) -> void:
+	_stand_tall()
+	super(center, entry_velocity)
 
 
 # The machine is a tower, and a ball that comes over the gloves meets it as high as it looks.

@@ -45,6 +45,7 @@ const CALL_IN_NODE := "ForemanCallIn"
 const HIRED_NODE := "HiredStamp"
 const TAKEOVER_NODE := "TakeoverPanel"
 const CARD_LAYER := 40
+const SEE_PAST := 34.0
 const CARD_FADE_S := 0.45
 const STAMP_TILT_DEG := -8.0
 const STAMP_LAND_SCALE := 1.35
@@ -67,6 +68,7 @@ var _attack_seen := 0
 var _current := {}
 var _attack_motion := AttackRupture.Motion.new()
 var _dial: MindDial
+var _parts: Array = []
 var _defeated := false
 var _lens_placed := false
 var _call_in: CanvasLayer
@@ -187,7 +189,14 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	_dial.scale = Vector3(1.36, 1.36, 1.0)
 	_dial.position.y = module.warden.family_point_at().y - global_position.y
 	_build_clock_charge()
+	_parts = base.find_children("*", "MeshInstance3D", true, false) + kit.find_children("*", "MeshInstance3D", true, false)
 	show_call_in()
+
+
+func _process(_delta: float) -> void:
+	var eye := get_viewport().get_camera_3d()
+	if eye != null and is_instance_valid(base) and eye.global_position.distance_to(base.global_position) < SEE_PAST:
+		BossModel.clear_around(_parts, eye.global_position)
 
 
 func _physics_process(delta: float) -> void:

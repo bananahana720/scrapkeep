@@ -31,6 +31,7 @@ var _hands: Array[Node3D] = []
 var _flying: Array[Dictionary] = []
 var _from_above: Node3D
 var _from_sides: Node3D
+var _near: Array = []
 var _clock := 0.0
 var _glow := 0.0
 var _plate: StandardMaterial3D
@@ -50,6 +51,7 @@ func _init() -> void:
 		hand.visible = false
 		add_child(hand)
 		_hands.append(hand)
+		_near.append_array(hand.find_children("*", "MeshInstance3D", true, false))
 	var lit := Palette.solid(Palette.ANCIENT, 1.4, false)
 	lit.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_from_above = Node3D.new()
@@ -65,6 +67,12 @@ func _init() -> void:
 		inward.rotation.y = PI - TAU * k / 4.0
 		_from_sides.add_child(inward)
 	add_child(_from_sides)
+
+
+func _process(_delta: float) -> void:
+	var eye := get_viewport().get_camera_3d()
+	if eye != null:
+		BossModel.clear_around(_near, eye.global_position)
 
 
 # A flat arrow that points along +x: the way in the gloves leave clear.

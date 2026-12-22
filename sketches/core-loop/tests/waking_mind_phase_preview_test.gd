@@ -126,7 +126,7 @@ func _mind_beats() -> void:
 		boss.jump_to_phase(next)
 		_advance_boss(boss, FightPhases.TRANSITION_SECONDS - 0.1, boss.rescue_point())
 		_t.check("mind phase %d beat shows no mark, commits no attacks and deals zero damage" % next,
-			boss.preview() == null and _telegraphs.is_empty() and _game.run.hp == hp_before,
+			boss.attacks.is_empty() and _telegraphs.is_empty() and _game.run.hp == hp_before,
 			"telegraphs=%s hp=%.1f->%.1f" % [_telegraphs, hp_before, _game.run.hp])
 		_advance_boss(boss, 0.25, boss.rescue_point())
 	boss.exit_arena()

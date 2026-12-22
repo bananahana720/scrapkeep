@@ -116,7 +116,7 @@ static func hand_lane(center: Vector3, out: Vector3, reach: float, warn: float) 
 	d["from"] = center
 	d["dir"] = out
 	d["behind"] = 0.0
-	d["ahead"] = reach
+	d["ahead"] = sqrt(reach * reach - HAND_HALF * HAND_HALF)
 	d["half"] = HAND_HALF
 	return d
 

@@ -93,8 +93,8 @@ func _reach(d: Dictionary) -> float:
 func _live() -> void:
 	var game = _game
 	Harness.boot(game)
-	game.run.set_max_hp(100000.0)
 	Harness.enter_world(game, 3)
+	game.run.set_max_hp(100000.0)
 	var mod = Harness.module(game, 3)
 	var path: String = mod.get_script().resource_path if mod != null else "none"
 	if not _t.check("world 3 module is mind.gd", path.ends_with("mind.gd"), "module %s" % path):

@@ -61,11 +61,11 @@ func _walk() -> void:
 	game.ctx.events.boss_attack_telegraphed.connect(func(id: String, warn: float):
 		_telegraphs.append({"id": id, "warn": warn, "frame": Engine.get_physics_frames()}))
 	Harness.boot(game)
-	game.run.set_max_hp(100000.0)
 	var fleet = game.ctx.spawner.fleet
 	fleet.habits.add("ram", 5.0)
 	var memory_before: int = fleet.mind_memory.size()
 	Harness.enter_world(game, 3)
+	game.run.set_max_hp(100000.0)
 	var mod = Harness.module(game, 3)
 	var path: String = mod.get_script().resource_path if mod != null else "none"
 	if not _t.check("world 3 module is mind.gd and ctx.boss", path.ends_with("mind.gd") and game.ctx.boss == mod,
