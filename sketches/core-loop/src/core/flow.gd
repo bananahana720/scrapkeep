@@ -1444,6 +1444,8 @@ func _record_end(won: bool) -> void:
 	ctx.run.over = true
 	supper_due = false
 	run_won = won
+	if store != null and LastDay.close(ctx.profile, ctx.run.run_id):
+		_save_profile("profile_day_save")
 	if won and RunTier.note_win(ctx.profile, ctx.run.run_tier):
 		_save_profile("profile_ladder_save")
 	ctx.player.set_frozen(true)

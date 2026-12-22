@@ -12,7 +12,7 @@ const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const T := preload("res://tests/support/t.gd")
 
 # From the last hit to rolling again.
-#   M1 a death is one more morning, however often it is reported, and it survives a launch.
+#   M1 every run that ends is one more morning, however often it is reported, and it survives a launch.
 #   M2 what did it and where is kept; ten days at most; a damaged or older profile reads as "never".
 #   M3 left alone the new run rolls within 5 s of the last hit, pressed at once within 3 s.
 #   M4 the world stands still behind the picture; the page with the numbers stays away until it is asked for.
@@ -159,9 +159,11 @@ func _run() -> void:
 	_game.screen_key(KEY_N)
 	_t.check("M4 and the page still starts a run", _game.flow.in_stage())
 	_culprit()
+	_game.flow.end_run_summary(true)
+	_t.check("M1 a won day is followed by a morning too, and leaves no killer", LastDay.mornings(profile) == 5 and LastDay.deaths(profile).size() == 4)
 
 	await _boot()
-	_t.eq("M1 the mornings are there after a new launch", LastDay.mornings(_game.ctx.profile), 4)
+	_t.eq("M1 the mornings are there after a new launch", LastDay.mornings(_game.ctx.profile), 5)
 	BackgroundLoads.settle()
 	_game.free()
 	_profiles()

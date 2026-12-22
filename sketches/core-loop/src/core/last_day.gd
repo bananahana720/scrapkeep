@@ -1,14 +1,15 @@
 extends RefCounted
 
-# What a profile remembers of its days. A run is a day: it ends when the ball breaks, and then it is the
-# next morning. Everything here reads an older or damaged save as "did not happen".
+# What a profile remembers of its days. A run is a day: when it is over, won or lost, it is the next
+# morning. Everything here reads an older or damaged save as "did not happen".
 
 const KEPT := 10
 
 
-# Books the end of a day once, however often the same run reports it. `at` is the ball's place in the park.
+# Books a day that ended with the ball broken, once, however often the same run reports it. `at` is the
+# ball's place in the park.
 static func note_death(profile, run_id: String, source: String, attack: String, map: String, at: Vector3) -> bool:
-	if profile == null or run_id == "" or _doc(profile).get("run", "") == run_id:
+	if not close(profile, run_id):
 		return false
 	var doc := _doc(profile)
 	var ends := deaths(profile)
@@ -16,13 +17,22 @@ static func note_death(profile, run_id: String, source: String, attack: String, 
 		row.erase("place")
 	ends.append({"by": source, "attack": attack, "map": map, "at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1)]})
 	doc["ends"] = ends.slice(-KEPT)
+	profile.set_days(doc)
+	return true
+
+
+# Ends the day of a run, won or lost. False when that day is over already.
+static func close(profile, run_id: String) -> bool:
+	if profile == null or run_id == "" or _doc(profile).get("run", "") == run_id:
+		return false
+	var doc := _doc(profile)
 	doc["mornings"] = mornings(profile) + 1
 	doc["run"] = run_id
 	profile.set_days(doc)
 	return true
 
 
-# How many mornings followed a death.
+# How many mornings came after a day's work. The very first one is 0.
 static func mornings(profile) -> int:
 	var count = _doc(profile).get("mornings", 0)
 	return maxi(0, int(count)) if (count is int or count is float) and is_finite(float(count)) else 0
