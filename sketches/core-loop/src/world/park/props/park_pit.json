@@ -3129,16 +3129,6 @@
    "near": "bench4_ore_bin"
   },
   {
-   "id": "bench4_ore_bin_2",
-   "template": "tyre_garden",
-   "at": [
-    -190.5,
-    68.3
-   ],
-   "yaw_deg": 106,
-   "near": "bench4_ore_bin"
-  },
-  {
    "id": "west_dive_windrow_1_1",
    "template": "spill_pile",
    "at": [
@@ -3232,8 +3222,8 @@
    "id": "bench4_ore_bin_3",
    "template": "core_shed",
    "at": [
-    -161.1,
-    72
+    -210,
+    14
    ],
    "yaw_deg": 182,
    "near": "bench4_ore_bin"
@@ -3262,8 +3252,8 @@
    "id": "bench4_ore_bin_5",
    "template": "last_haul",
    "at": [
-    -180.5,
-    109.1
+    -160,
+    4
    ],
    "yaw_deg": 138,
    "near": "bench4_ore_bin"
