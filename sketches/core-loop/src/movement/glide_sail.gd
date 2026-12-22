@@ -1,99 +1,233 @@
 class_name GlideSail
 extends Node3D
 
-# Patched twin-wing sail mounted on ash spars above the ball's claw-arm shoulders.
+# Rigged twin-wing glide sail mounted on the pilot ball's level arms.
 # Picture only: zero colliders, zero physics or steering changes.
-# Clearances (ball radius 1.0 m, Godot space +X right / +Y up / -Z forward):
-# - Rolling rims at x = +-0.50 (r = 0.96): sockets bolt at (+-0.72, 0.72, 0.12).
-# - Weapon ring (hook y -0.37..-0.12, gun y -0.16..0.12): kept completely free.
-# - Pilot back (x -0.55..+0.55): cloth sweeps outward & upward only, never across view ahead.
-# - 4 draws total (2x SailCloth + 2x SailRig), down from 6 draws on the old GlideWings plates.
+#
+# Mount lookup:
+# - Searches PodMount for named SailMountL / SailMountR sockets (for new pilot balls).
+# - Falls back to (+-ROOT_X, ROOT_Y, ROOT_Z) on today's arm outside the glass,
+#   outside the x = +-0.50 rolling rims, and above the weapon ring (y <= 0.12).
+#
+# Budget & look:
+# - 4 draws total (2x SailCloth + 2x SailRig), cast_shadow = OFF.
+# - Nothing drawn when closed (visible = false).
+# - Raw linen in worn cream, single narrow ochre leading strip, 2-3 asymmetric stitched
+#   patches, dark tarred bolt rope and ash battens tucked cleanly underneath the cloth.
+# - Visual motion: ~0.25 s open with one overshoot, trailing-edge flutter with speed,
+#   up to 25 deg bank into turns (both wings lean together; inner wing slackens slightly),
+#   and ~60 % folded slack hang when falling slowly.
 
-const GREY_PREVIEW := true
+const SAIL_SHADER_PATH := "res://assets/materials/highdraft/glide_sail.gdshader"
+const CLOTH_ALBEDO_PATH := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png"
 const CLOTH_NORMAL_PATH := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_normal.png"
 const CLOTH_ROUGH_PATH := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_roughness.png"
 const RIG_NORMAL_PATH := "res://assets/textures/pbr/w3_ash_spar_normal.png"
 const RIG_ROUGH_PATH := "res://assets/textures/pbr/w3_ash_spar_roughness.png"
-const SPAN_X := 1.88
-const ROOT_X := 0.72
-const ROOT_Y := 0.72
-const ROOT_Z := 0.12
-const TIP_Y := 1.46
-const TIP_Z := 0.56
-const CHORD_ROOT := 0.76
-const CHORD_MID := 1.18
-const CHORD_TIP := 0.48
-const SEGS_SPAN := 10
-const SEGS_CHORD := 6
 
-var cloth_color := Color(0.84, 0.79, 0.69)
+const MOUNT_L := "SailMountL"
+const MOUNT_R := "SailMountR"
+const ROOT_X := 1.00
+const ROOT_Y := 0.56
+const ROOT_Z := 0.08
 
-var _cloth_mesh: MeshInstance3D
-var _rig_mesh: MeshInstance3D
-var _cloth_mat: StandardMaterial3D
+# Wider swept back, NOT higher: upper edge stays below the play crosshair & hook mark.
+# On Sable's new arms each wing is ~2.4 m wide from the SailMount collar.
+const WING_LEN := 2.38
+const TIP_RISE := 0.54
+const TIP_SWEEP := 1.68
+const CHORD_ROOT := 0.56
+const CHORD_MID := 1.12
+const CHORD_TIP := 0.08
+const SCALLOP_DEPTH := 0.26
+const BATTEN_DROP := 0.030
+const ROPE_DROP := 0.012
+const SEGS_SPAN := 18
+const SEGS_CHORD := 7
+
+const OPEN_DURATION := 0.25
+const MAX_BANK_RAD := 0.4363 # 25 degrees
+const SLACK_DROOP_RAD := 0.72 # folds down & inward (~60 % of open wing length)
+const SLACK_SCALE_X := 0.64
+
+var cloth_color := Color(0.91, 0.85, 0.72)
+
+var _cloth_mat_l: ShaderMaterial
+var _cloth_mat_r: ShaderMaterial
 var _rig_mat: StandardMaterial3D
-var _open_blend := 1.0
-var _time := 0.0
 var _hinge_l: Node3D
 var _hinge_r: Node3D
+var _wing_l: Node3D
+var _wing_r: Node3D
+var _mount_l: Node3D
+var _mount_r: Node3D
+var _using_mounts := false
+
+var _was_open := false
+var _open_t := 0.0
+var _taut := 1.0
+var _bank := 0.0
+var _has_prev_fwd := false
+var _prev_fwd := Vector3.FORWARD
 
 
 func _init() -> void:
 	name = "GlideWings"
-	_cloth_mat = StandardMaterial3D.new()
-	_cloth_mat.resource_name = "glide_sail_cloth"
-	_cloth_mat.vertex_color_use_as_albedo = true
-	_cloth_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_cloth_mat.roughness = 0.92
-	_cloth_mat.metallic = 0.0
-	_cloth_mat.albedo_color = Color(0.72, 0.72, 0.72) if GREY_PREVIEW else cloth_color
-	_cloth_mat.normal_enabled = true
-	_cloth_mat.normal_scale = 0.45 if GREY_PREVIEW else 0.75
-	_cloth_mat.normal_texture = load(CLOTH_NORMAL_PATH)
-	_cloth_mat.roughness_texture = load(CLOTH_ROUGH_PATH)
+	var shader := load(SAIL_SHADER_PATH) as Shader
+	var c_alb := load(CLOTH_ALBEDO_PATH) as Texture2D
+	var c_nrm := load(CLOTH_NORMAL_PATH) as Texture2D
+	var c_rgh := load(CLOTH_ROUGH_PATH) as Texture2D
+
+	_cloth_mat_l = _make_cloth_mat(shader, c_alb, c_nrm, c_rgh, -1.0)
+	_cloth_mat_r = _make_cloth_mat(shader, c_alb, c_nrm, c_rgh, 1.0)
 
 	_rig_mat = StandardMaterial3D.new()
 	_rig_mat.resource_name = "glide_sail_rig"
 	_rig_mat.vertex_color_use_as_albedo = true
-	_rig_mat.roughness = 0.84
-	_rig_mat.metallic = 0.08
-	_rig_mat.albedo_color = Color(0.42, 0.42, 0.42) if GREY_PREVIEW else Color(0.62, 0.54, 0.44)
+	_rig_mat.roughness = 0.86
+	_rig_mat.metallic = 0.14
 	_rig_mat.normal_enabled = true
-	_rig_mat.normal_scale = 0.4 if GREY_PREVIEW else 0.65
+	_rig_mat.normal_scale = 0.55
 	_rig_mat.normal_texture = load(RIG_NORMAL_PATH)
 	_rig_mat.roughness_texture = load(RIG_ROUGH_PATH)
 
-	_hinge_l = _build_wing(-1.0)
-	_hinge_r = _build_wing(1.0)
+	_hinge_l = Node3D.new()
+	_hinge_l.name = "SailMountRootL"
+	_wing_l = _build_wing(-1.0, _cloth_mat_l)
+	_hinge_l.add_child(_wing_l)
+
+	_hinge_r = Node3D.new()
+	_hinge_r.name = "SailMountRootR"
+	_wing_r = _build_wing(1.0, _cloth_mat_r)
+	_hinge_r.add_child(_wing_r)
+
 	add_child(_hinge_l)
 	add_child(_hinge_r)
 	visible = false
 
 
+func _make_cloth_mat(shader: Shader, alb: Texture2D, nrm: Texture2D, rgh: Texture2D, side: float) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.resource_name = "glide_sail_cloth_l" if side < 0.0 else "glide_sail_cloth_r"
+	mat.shader = shader
+	mat.set_shader_parameter("weave_albedo", alb)
+	mat.set_shader_parameter("weave_normal", nrm)
+	mat.set_shader_parameter("weave_rough", rgh)
+	mat.set_shader_parameter("cloth_color", cloth_color)
+	mat.set_shader_parameter("wing_side", side)
+	mat.set_shader_parameter("flutter_amp", 0.0)
+	mat.set_shader_parameter("flutter_speed", 8.0)
+	mat.set_shader_parameter("slack_k", 0.0)
+	return mat
+
+
 func set_cloth_color(color: Color) -> void:
+	# Keep raw linen firmly in worn cream (no mint/red bleed from class colours);
+	# paint-page customization can swap cloth_color directly later.
 	cloth_color = color
-	if _cloth_mat != null and not GREY_PREVIEW:
-		_cloth_mat.albedo_color = color
+	var worn := Color(0.94, 0.87, 0.72)
+	if _cloth_mat_l != null:
+		_cloth_mat_l.set_shader_parameter("cloth_color", worn)
+	if _cloth_mat_r != null:
+		_cloth_mat_r.set_shader_parameter("cloth_color", worn)
 
 
 func update_sail(open: bool, speed: float, delta: float) -> void:
-	visible = open
+	var dt := maxf(delta, 0.0)
 	if not open:
-		_open_blend = move_toward(_open_blend, 0.0, delta * 5.0)
+		visible = false
+		_was_open = false
+		_open_t = 0.0
+		_taut = 0.0
+		_bank = 0.0
+		_has_prev_fwd = false
 		return
-	var target := 1.0 if speed > 4.0 else 0.25
-	_open_blend = move_toward(_open_blend, target, delta * 4.5)
-	_time += delta * lerpf(2.2, 5.2, clampf(speed / 28.0, 0.0, 1.0))
-	var droop := lerpf(-0.52, 0.0, _open_blend)
-	var flap := sin(_time) * lerpf(0.015, 0.045, _open_blend)
-	_hinge_l.rotation = Vector3(flap, 0.0, -droop)
-	_hinge_r.rotation = Vector3(-flap, 0.0, droop)
+
+	_sync_mounts(not _was_open)
+	visible = true
+	if not _was_open:
+		_was_open = true
+		_open_t = 0.0
+		_has_prev_fwd = false
+
+	_open_t = minf(_open_t + dt, OPEN_DURATION)
+	var open_k := _ease_out_back(_open_t / OPEN_DURATION)
+	var taut_target := clampf((speed - 1.5) / 5.5, 0.0, 1.0)
+	_taut = move_toward(_taut, taut_target, dt * 5.0)
+
+	# Compute turn bank purely from heading delta (reads ball state, never changes it).
+	var ref_basis := _hinge_l.global_basis if _using_mounts else global_basis
+	var fwd := Vector3(-ref_basis.z.x, 0.0, -ref_basis.z.z)
+	var bank_target := 0.0
+	if fwd.length_squared() > 1e-4:
+		fwd = fwd.normalized()
+		if _has_prev_fwd and dt > 1e-4:
+			var yaw_rate := _prev_fwd.signed_angle_to(fwd, Vector3.UP) / dt
+			# Turning left (yaw_rate > 0) -> positive Z rotation -> left wing dips, right rises.
+			bank_target = clampf(yaw_rate * 0.24, -MAX_BANK_RAD, MAX_BANK_RAD) * _taut
+		_prev_fwd = fwd
+		_has_prev_fwd = true
+	_bank = lerpf(_bank, bank_target, 1.0 - exp(-dt * 9.0))
+
+	var bank_norm := clampf(_bank / MAX_BANK_RAD, -1.0, 1.0)
+	var slack_base := 1.0 - _taut
+	# Inner wing slackens slightly when leaning into a turn.
+	var slack_l := clampf(slack_base + maxf(bank_norm, 0.0) * 0.28, 0.0, 1.0)
+	var slack_r := clampf(slack_base + maxf(-bank_norm, 0.0) * 0.28, 0.0, 1.0)
+
+	var droop_l := lerpf(SLACK_DROOP_RAD, 0.0, _taut) + maxf(bank_norm, 0.0) * 0.08
+	var droop_r := lerpf(-SLACK_DROOP_RAD, 0.0, _taut) - maxf(-bank_norm, 0.0) * 0.08
+
+	_wing_l.rotation = Vector3(0.0, 0.0, droop_l + _bank)
+	_wing_r.rotation = Vector3(0.0, 0.0, droop_r + _bank)
+	var span_s := lerpf(SLACK_SCALE_X, 1.0, _taut) * maxf(open_k, 0.05)
+	var chord_s := maxf(lerpf(0.75, 1.0, open_k), 0.1)
+	_wing_l.scale = Vector3(span_s, lerpf(0.85, 1.0, clampf(open_k, 0.0, 1.2)), chord_s)
+	_wing_r.scale = Vector3(span_s, lerpf(0.85, 1.0, clampf(open_k, 0.0, 1.2)), chord_s)
+
+	var spd_k := clampf(speed / 26.0, 0.0, 1.0)
+	var amp := lerpf(0.010, 0.058, spd_k) * clampf(open_k, 0.2, 1.0)
+	var freq := lerpf(5.0, 16.0, spd_k)
+	_cloth_mat_l.set_shader_parameter("flutter_amp", amp)
+	_cloth_mat_l.set_shader_parameter("flutter_speed", freq)
+	_cloth_mat_l.set_shader_parameter("slack_k", slack_l)
+	_cloth_mat_r.set_shader_parameter("flutter_amp", amp)
+	_cloth_mat_r.set_shader_parameter("flutter_speed", freq)
+	_cloth_mat_r.set_shader_parameter("slack_k", slack_r)
 
 
-func _build_wing(side: float) -> Node3D:
+func _sync_mounts(force_lookup: bool) -> void:
+	var ball := get_parent()
+	if ball == null:
+		return
+	if force_lookup or not is_instance_valid(_mount_l) or not is_instance_valid(_mount_r):
+		var pod: Node = ball.call("pod_mount") if ball.has_method("pod_mount") else null
+		_mount_l = pod.find_child(MOUNT_L, true, false) as Node3D if pod != null else null
+		_mount_r = pod.find_child(MOUNT_R, true, false) as Node3D if pod != null else null
+	if is_instance_valid(_mount_l) and is_instance_valid(_mount_r):
+		_using_mounts = true
+		_hinge_l.global_transform = _mount_l.global_transform
+		_hinge_r.global_transform = _mount_r.global_transform
+	else:
+		_using_mounts = false
+		_hinge_l.transform = Transform3D(Basis.IDENTITY, Vector3(-ROOT_X, ROOT_Y, ROOT_Z))
+		_hinge_r.transform = Transform3D(Basis.IDENTITY, Vector3(ROOT_X, ROOT_Y, ROOT_Z))
+
+
+static func _ease_out_back(t: float) -> float:
+	if t >= 1.0:
+		return 1.0
+	if t <= 0.0:
+		return 0.0
+	const C1 := 1.70158
+	const C3 := C1 + 1.0
+	var p := t - 1.0
+	return 1.0 + C3 * p * p * p + C1 * p * p
+
+
+func _build_wing(side: float, cloth_mat: ShaderMaterial) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.name = "SailL" if side < 0.0 else "SailR"
-	pivot.position = Vector3(side * ROOT_X, ROOT_Y, ROOT_Z)
 
 	var cloth_st := SurfaceTool.new()
 	cloth_st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -102,13 +236,15 @@ func _build_wing(side: float) -> Node3D:
 		var u := float(i) / float(SEGS_SPAN)
 		var lead := _spar_pt(side, u)
 		var chord := _chord_at(u)
-		var scallop := 0.08 * sin(u * PI * 3.0)
+		# Three deep scallops between the 4 spanwise stations (0, 0.33, 0.67, 1.0).
+		var sc_env := sin(u * PI)
+		var scallop := SCALLOP_DEPTH * absf(sin(u * PI * 3.0)) * sc_env
 		var row: Array = []
 		for j in SEGS_CHORD + 1:
 			var v := float(j) / float(SEGS_CHORD)
-			var belly := sin(v * PI) * (0.14 + 0.16 * sin(u * PI))
-			var drooped_v := v * v * (0.06 + 0.08 * u)
-			var pt := lead + Vector3(0.0, belly - drooped_v, v * (chord - scallop))
+			var belly := sin(v * PI) * (0.09 + 0.14 * sin(u * PI))
+			var droop_v := v * v * (0.05 + 0.07 * u)
+			var pt := lead + Vector3(0.0, belly - droop_v, v * maxf(chord - scallop, 0.05))
 			row.append([pt, Vector2(u, v)])
 		grid.append(row)
 
@@ -118,43 +254,59 @@ func _build_wing(side: float) -> Node3D:
 			var b: Array = grid[i + 1][j]
 			var c: Array = grid[i + 1][j + 1]
 			var d: Array = grid[i][j + 1]
-			var vc := _panel_color(float(i) / SEGS_SPAN, float(j) / SEGS_CHORD)
-			_emit_quad(cloth_st, a[0], b[0], c[0], d[0], a[1], b[1], c[1], d[1], vc)
+			_emit_quad(cloth_st, a[0], b[0], c[0], d[0], a[1], b[1], c[1], d[1], Color.WHITE)
 	cloth_st.generate_normals()
 	var cloth_mi := MeshInstance3D.new()
 	cloth_mi.name = "SailCloth"
 	cloth_mi.mesh = cloth_st.commit()
-	cloth_mi.material_override = _cloth_mat
+	cloth_mi.material_override = cloth_mat
 	cloth_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pivot.add_child(cloth_mi)
 
 	var rig_st := SurfaceTool.new()
 	rig_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var spar_col := Color(0.55, 0.55, 0.55) if GREY_PREVIEW else Color(0.76, 0.67, 0.54)
-	var iron_col := Color(0.28, 0.28, 0.28) if GREY_PREVIEW else Color(0.26, 0.25, 0.24)
-	var rope_col := Color(0.38, 0.38, 0.38) if GREY_PREVIEW else Color(0.46, 0.36, 0.24)
+	var spar_col := Color(0.68, 0.59, 0.46) # weathered ash
+	var iron_col := Color(0.20, 0.19, 0.18) # forged dark iron collar
+	var rope_col := Color(0.11, 0.09, 0.08) # dark tarred bolt rope
 
-	# Iron shoulder mounting bracket + 2 bolt bosses at socket root (0, 0, 0)
-	_add_box(rig_st, Vector3(0.0, -0.04, 0.0), Vector3(0.18, 0.14, 0.22), iron_col)
-	_add_box(rig_st, Vector3(side * -0.09, -0.06, -0.06), Vector3(0.05, 0.05, 0.05), iron_col)
-	_add_box(rig_st, Vector3(side * -0.09, -0.06, 0.06), Vector3(0.05, 0.05, 0.05), iron_col)
-	# Swept curved ash main spar along leading edge
+	# Iron arm collar reaching inward from mount to clamp round the arm centerline
+	_add_box(rig_st, Vector3(side * -0.06, -0.03, 0.0), Vector3(0.24, 0.14, 0.19), iron_col)
+	_add_box(rig_st, Vector3(side * -0.13, -0.06, 0.0), Vector3(0.11, 0.18, 0.21), iron_col)
+	_add_box(rig_st, Vector3(side * -0.01, 0.045, 0.0), Vector3(0.16, 0.04, 0.20), iron_col)
+	_add_box(rig_st, Vector3(side * -0.01, -0.075, 0.0), Vector3(0.16, 0.04, 0.20), iron_col)
+	_add_box(rig_st, Vector3(side * 0.09, 0.01, 0.02), Vector3(0.10, 0.09, 0.12), iron_col)
+	_add_box(rig_st, Vector3(side * -0.17, -0.06, -0.06), Vector3(0.04, 0.04, 0.04), iron_col)
+	_add_box(rig_st, Vector3(side * -0.17, -0.06, 0.06), Vector3(0.04, 0.04, 0.04), iron_col)
+
+	# Swept ash leading spar (slightly under the cloth fold so seam looks sewn round it)
 	for i in SEGS_SPAN:
 		var u0 := float(i) / float(SEGS_SPAN)
 		var u1 := float(i + 1) / float(SEGS_SPAN)
-		_add_tube(rig_st, _spar_pt(side, u0), _spar_pt(side, u1), lerpf(0.048, 0.024, u0), lerpf(0.048, 0.024, u1), spar_col)
-	# 3 slender curved ash ribs (battens) stiffening the cloth belly
-	for rib_u in [0.22, 0.54, 0.84]:
+		var s0 := _spar_pt(side, u0) + Vector3(0.0, -0.010, -0.012)
+		var s1 := _spar_pt(side, u1) + Vector3(0.0, -0.010, -0.012)
+		_add_tube(rig_st, s0, s1, lerpf(0.042, 0.016, u0), lerpf(0.042, 0.016, u1), spar_col)
+
+	# Two inner ash battens tucked cleanly underneath the cloth belly (zero z-fighting)
+	for rib_u in [0.333, 0.667]:
 		var ri := int(round(rib_u * float(SEGS_SPAN)))
 		for j in SEGS_CHORD:
-			var p0: Vector3 = grid[ri][j][0]
-			var p1: Vector3 = grid[ri][j + 1][0]
-			_add_tube(rig_st, p0, p1, 0.016, 0.014, spar_col)
-	# Trailing & outer bolt-rope edging framing the scalloped cloth silhouette
+			var p0: Vector3 = grid[ri][j][0] + Vector3(0.0, -BATTEN_DROP, 0.0)
+			var p1: Vector3 = grid[ri][j + 1][0] + Vector3(0.0, -BATTEN_DROP, 0.0)
+			_add_tube(rig_st, p0, p1, 0.017, 0.012, spar_col)
+
+	# Dark tarred bolt rope wrapping the scalloped trailing edge (overlapped slightly for smooth bends)
 	for i in SEGS_SPAN:
-		_add_tube(rig_st, grid[i][SEGS_CHORD][0], grid[i + 1][SEGS_CHORD][0], 0.018, 0.018, rope_col)
+		var r0: Vector3 = grid[i][SEGS_CHORD][0] + Vector3(0.0, -ROPE_DROP, 0.016)
+		var r1: Vector3 = grid[i + 1][SEGS_CHORD][0] + Vector3(0.0, -ROPE_DROP, 0.016)
+		var rd := (r1 - r0).normalized() * 0.014
+		_add_tube(rig_st, r0 - rd, r1 + rd, 0.024, 0.024, rope_col)
+	# Inner root edge bolt rope tying back toward the collar
 	for j in SEGS_CHORD:
-		_add_tube(rig_st, grid[SEGS_SPAN][j][0], grid[SEGS_SPAN][j + 1][0], 0.016, 0.016, rope_col)
+		var e0: Vector3 = grid[0][j][0] + Vector3(0.0, -ROPE_DROP, 0.0)
+		var e1: Vector3 = grid[0][j + 1][0] + Vector3(0.0, -ROPE_DROP, 0.0)
+		var ed := (e1 - e0).normalized() * 0.010
+		_add_tube(rig_st, e0 - ed, e1 + ed, 0.019, 0.019, rope_col)
+
 	rig_st.generate_normals()
 	var rig_mi := MeshInstance3D.new()
 	rig_mi.name = "SailRig"
@@ -166,29 +318,17 @@ func _build_wing(side: float) -> Node3D:
 
 
 func _spar_pt(side: float, u: float) -> Vector3:
-	var dx := (SPAN_X - ROOT_X) * u
-	var dy := (TIP_Y - ROOT_Y) * pow(u, 0.78)
-	var dz := (TIP_Z - ROOT_Z) * u * u
+	var dx := WING_LEN * u
+	var dy := TIP_RISE * pow(u, 0.85)
+	var dz := TIP_SWEEP * pow(u, 1.45)
 	return Vector3(side * dx, dy, dz)
 
 
 func _chord_at(u: float) -> float:
-	if u < 0.45:
-		return lerpf(CHORD_ROOT, CHORD_MID, u / 0.45)
-	return lerpf(CHORD_MID, CHORD_TIP, (u - 0.45) / 0.55)
-
-
-func _panel_color(u: float, v: float) -> Color:
-	if GREY_PREVIEW:
-		return Color(0.76, 0.76, 0.76)
-	# Ochre leading strip + stitched patch panels on raw linen
-	if v < 0.20:
-		return Color(0.74, 0.56, 0.30)
-	if (u > 0.32 and u < 0.52 and v > 0.42 and v < 0.72):
-		return Color(0.76, 0.68, 0.55)
-	if (u > 0.68 and u < 0.82 and v > 0.28 and v < 0.52):
-		return Color(0.68, 0.52, 0.32)
-	return Color(0.92, 0.88, 0.79)
+	if u < 0.36:
+		return lerpf(CHORD_ROOT, CHORD_MID, sin(u / 0.36 * PI * 0.5))
+	var k := (u - 0.36) / 0.64
+	return lerpf(CHORD_MID, CHORD_TIP, pow(k, 1.15))
 
 
 static func _emit_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2, col: Color) -> void:
