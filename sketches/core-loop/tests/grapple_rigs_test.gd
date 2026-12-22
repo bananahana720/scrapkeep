@@ -502,7 +502,7 @@ func _check_cast(rate: int) -> void:
 	for frame in rate / 2:
 		view.step(delta)
 		rig.step(delta)
-	t.check("%d Hz once held, the closed ring alone marks the anchor" % rate, not view.post_ring.visible and sockets.holding())
+	t.check("%d Hz a held cable eye wears its jaws and ring, never the wall's mark" % rate, view.post_ring.visible and not sockets.holding())
 	stub.pos = start
 	events.grapple_fired.emit(contact)
 	view.step(delta)
@@ -528,6 +528,10 @@ func _check_cast(rate: int) -> void:
 	t.check("%d Hz reduced motion snaps open on unrelated hit" % rate, right.position.x == opened)
 	MotionPrefs.reduced_motion = saved
 	t.check("%d Hz reduced motion seats immediately without stale socket" % rate, view.post_ring.visible and view.cable_tip == contact)
+	for frame in rate / 2:
+		view.step(delta)
+		rig.step(delta)
+	t.check("%d Hz once held on a wall, the closed ring alone marks the anchor" % rate, not view.post_ring.visible and sockets.holding())
 	events.grapple_fired.emit(contact)
 	view.step(delta)
 	var target := Node3D.new()
