@@ -138,6 +138,14 @@ func _check_hand() -> void:
 	second.global_position = player.ball_position() + Vector3(12.0, 0.0, -22.0)
 	player.state.grounded = true
 	player.kit.aim = {"body": first, "point": first.global_position, "normal": Vector3.UP, "state": Augments.AIM_BODY}
+	# Passing a pack en route to an activity does not enter a prolonged ram fight.
+	var passing := BotDriver.new(_hand_game, "completionist", 0)
+	passing.act_toward(player.ball_position(), first, 1.0 / Engine.physics_ticks_per_second)
+	var opening := passing.trace_snapshot()
+	_report("hand takes a fresh pair on the way to a site", opening.chain_phase == "takeoff"
+		and opening.chain_first == first and opening.chain_second == second
+		and passing.source.press.get("jump_pressed", false) and not passing.source.press.get("harpoon_pressed", false),
+		"the current enemy lock and a neighbour are enough before the ram timer expires")
 	driver._off_line = 99.0
 	driver._harpoon_hand(first, 1.0 / 90.0)
 	driver._act(player.ball_position(), first, 1.0 / 90.0)

@@ -44255,6 +44255,146 @@
    }
   },
   {
+   "id": "camp_anchor_crew",
+   "path": "res://assets/models/world_three/camp_anchor_crew.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 anchor_crew mooring capstan)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_anchor_crew.py",
+    "note": "Octagonal mooring capstan with Base (deck+rope), Part_1..Part_5 (4 long brake levers), hinged locker Door (+Y), waisted capstan drum Spin (+Y), Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible World 3 camp machine with 5 flying parts, hinged door, spinning capstan, lamp, and 2-material static base (10 draws total)."
+  },
+  {
+   "id": "camp_anchor_crew_remains",
+   "path": "res://assets/models/world_three/camp_anchor_crew_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 anchor_crew remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_anchor_crew.py",
+    "note": "Damaged capstan drum stump, four bent brake levers flat on deck, and slack hawser."
+   }
+  },
+  {
+   "id": "camp_ballast_heavy",
+   "path": "res://assets/models/world_three/camp_ballast_heavy.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 ballast_heavy ballast crane)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_ballast_heavy.py",
+    "note": "Braced jib crane with Base (deck+rope), Part_1..Part_5 (twin hanging stone baskets), top-hinged Door (+X), spoked bronze hoist wheel Spin (+X), Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible World 3 camp machine with 5 flying parts, hinged door, spinning hoist wheel, lamp, and 2-material static base (10 draws total)."
+  },
+  {
+   "id": "camp_ballast_heavy_remains",
+   "path": "res://assets/models/world_three/camp_ballast_heavy_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 ballast_heavy remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_ballast_heavy.py",
+    "note": "Jib dropped forward as a 3.4 m wide ramp (y=0.0 at +Z to y=1.55 at -Z), tipped stone basket beside ramp, and RampLow/RampHigh empties."
+   }
+  },
+  {
+   "id": "camp_gap_net",
+   "path": "res://assets/models/world_three/camp_gap_net.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 gap_net net loom)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_gap_net.py",
+    "note": "Two-tower gap-net loom with Base (deck+rope), Part_1..Part_5 (half-woven net curtain + toothed comb), side-hinged Door (+Y), spoked bronze crank wheel Spin (+X), Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible World 3 camp machine with 5 flying parts, hinged door, spinning crank wheel, lamp, and 2-material static base (10 draws total)."
+  },
+  {
+   "id": "camp_gap_net_remains",
+   "path": "res://assets/models/world_three/camp_gap_net_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 gap_net remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_gap_net.py",
+    "note": "Two battered loom posts wide apart with slack thread draped aside so the ball rolls straight through the middle."
+   }
+  },
+  {
+   "id": "camp_kite_drone",
+   "path": "res://assets/models/world_three/camp_kite_drone.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 kite_drone kite winch)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_kite_drone.py",
+    "note": "Wide A-frame drum winch with Base (deck+rope), Part_1..Part_5, top-hinged Door (+X), spinning kite drum Spin (+X), Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible World 3 camp machine with 5 flying parts, hinged door, spinning drum, lamp, and 2-material static base (10 draws total)."
+  },
+  {
+   "id": "camp_kite_drone_remains",
+   "path": "res://assets/models/world_three/camp_kite_drone_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 kite_drone remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_kite_drone.py",
+    "note": "Bare wooden winch drum on low skids, snapped fairlead stub, and loose unspooled kite line."
+   }
+  },
+  {
+   "id": "camp_line_cutter",
+   "path": "res://assets/models/world_three/camp_line_cutter.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 line_cutter rope shears)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_line_cutter.py",
+    "note": "Rope shears gallows frame with Base (deck+rope), Part_1..Part_5 (Part_1 reel rolls), hinged chopping-block Door, spinning foot spool Spin (+X), Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible World 3 camp machine with 5 flying parts, hinged door, spinning spool, lamp, and 2-material static base (10 draws total)."
+  },
+  {
+   "id": "camp_line_cutter_remains",
+   "path": "res://assets/models/world_three/camp_line_cutter_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 line_cutter remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_line_cutter.py",
+    "note": "Snapped gallows stumps, chopping block, dropped jammed blade, reel lying flat on its side, and slack cut rope."
+   }
+  },
+  {
    "id": "anchor_crew_clips",
    "path": "res://assets/models/world_three/clips/anchor_crew_clips.glb",
    "class": "enemy",
@@ -44374,6 +44514,312 @@
     "recipe": "tools/blender/world_three/enemy_line_cutter.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
    }
+  },
+  {
+   "id": "hd_bullwheel",
+   "path": "res://assets/models/world_three/hd_bullwheel.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 tram bullwheel)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_bullwheel.py",
+    "note": "14 x 9 m turnaround bullwheel with vertical +Y Spin axle and 4 removable curved housing quadrants (Part_1..Part_4)."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 8
+   },
+   "exception_why": "Base (3 mats), Spin wheel (1 mat bronze), and 4 separate breakable housing quadrants (4 draws canvas) = 8 draws."
+  },
+  {
+   "id": "hd_bullwheel_lod1",
+   "path": "res://assets/models/world_three/hd_bullwheel_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 tram bullwheel far LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_bullwheel.py",
+    "note": "Far LOD1 (42%) of hd_bullwheel for 300 m visibility."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 8
+   },
+   "exception_why": "Base (3 mats), Spin wheel (1 mat bronze), and 4 separate breakable housing quadrants (4 draws canvas) = 8 draws."
+  },
+  {
+   "id": "hd_canvas_apron",
+   "path": "res://assets/models/world_three/hd_canvas_apron.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 landing canvas apron)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_canvas_apron.py",
+    "note": "34 x 20 m sagging sailcloth landing apron laced to an ash head spar with bronze grommets."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze)."
+  },
+  {
+   "id": "hd_canvas_apron_lod1",
+   "path": "res://assets/models/world_three/hd_canvas_apron_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 landing canvas apron far LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_canvas_apron.py",
+    "note": "Far LOD1 (42%) of hd_canvas_apron for 300 m visibility."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze)."
+  },
+  {
+   "id": "hd_canvas_edge",
+   "path": "res://assets/models/world_three/hd_canvas_edge.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 canvas sheet edge)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_canvas_edge.py",
+    "note": "20 x 2.5 m tileable laced sailcloth sheet edge with rolled hem, bronze grommets, lacing rope, ash spar, and drop valance."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze) so world-space PBR surfaces map accurately."
+  },
+  {
+   "id": "hd_canvas_edge_lod1",
+   "path": "res://assets/models/world_three/hd_canvas_edge_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 canvas sheet edge far LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_canvas_edge.py",
+    "note": "Far LOD1 (40%) of hd_canvas_edge for 300 m visibility."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze)."
+  },
+  {
+   "id": "hd_canvas_end",
+   "path": "res://assets/models/world_three/hd_canvas_end.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 hauled-up canvas end stop)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_canvas_end.py",
+    "note": "20 x 11 m tileable hauled-up sailcloth stop pulled over an ash head spar with stay posts and tarred backstays."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze)."
+  },
+  {
+   "id": "hd_canvas_end_lod1",
+   "path": "res://assets/models/world_three/hd_canvas_end_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 hauled-up canvas end stop far LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_canvas_end.py",
+    "note": "Far LOD1 (42%) of hd_canvas_end for 300 m visibility."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze)."
+  },
+  {
+   "id": "hd_cradle",
+   "path": "res://assets/models/world_three/hd_cradle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 Crown thrower cradle)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_cradle.py",
+    "note": "28 x 10 m sprung thrower cradle with Arm node pivoted on horizontal +X axle (0, 2.85, 0) and big caged amber Lamp node."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Separate Base (4 mats), moving Arm (1 mat bronze), and Lamp (1 mat lamp) = 6 draws."
+  },
+  {
+   "id": "hd_cradle_lod1",
+   "path": "res://assets/models/world_three/hd_cradle_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 Crown thrower cradle far LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_cradle.py",
+    "note": "Far LOD1 (45%) of hd_cradle for 300 m visibility."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Separate Base (4 mats), moving Arm (1 mat bronze), and Lamp (1 mat lamp) = 6 draws."
+  },
+  {
+   "id": "hd_deck_edge",
+   "path": "res://assets/models/world_three/hd_deck_edge.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 weavers' deck edge)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_deck_edge.py",
+    "note": "20 x 3 m tileable ash-plank deck edge with fascia beam, cross-joists, rope festoons, and bronze shackles."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze)."
+  },
+  {
+   "id": "hd_deck_edge_lod1",
+   "path": "res://assets/models/world_three/hd_deck_edge_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 weavers' deck edge far LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_deck_edge.py",
+    "note": "Far LOD1 (42%) of hd_deck_edge for 300 m visibility."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze)."
+  },
+  {
+   "id": "hd_mast",
+   "path": "res://assets/models/world_three/hd_mast.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 suspension mast)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_mast.py",
+    "note": "35 m tapered pale-ash mast with rope whippings, cross-trees, 4 guy stays with bronze shackles, pennant, and caged Lamp beacon."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Uses canvas, deck, rope, and emissive Lamp slots (4 draws)."
+  },
+  {
+   "id": "hd_mast_lod1",
+   "path": "res://assets/models/world_three/hd_mast_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 suspension mast far LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_mast.py",
+    "note": "Far LOD1 (45%) of hd_mast for 300 m visibility."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Uses canvas, deck, rope, and emissive Lamp slots (4 draws)."
+  },
+  {
+   "id": "hd_needle",
+   "path": "res://assets/models/world_three/hd_needle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 Crown lightning needle)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_needle.py",
+    "note": "3 x 26 m lightning collector needle with Base footing, hinged Bend node pivoted at (0, 0.95, 0), and Lamp live/dead material switch."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Separate Base (deck+bronze), hinged Bend (bronze), and switchable Lamp (lamp) = 4 draws."
+  },
+  {
+   "id": "hd_needle_lod1",
+   "path": "res://assets/models/world_three/hd_needle_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 Crown lightning needle far LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_needle.py",
+    "note": "Far LOD1 (45%) of hd_needle for 300 m visibility."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Separate Base (deck+bronze), hinged Bend (bronze), and switchable Lamp (lamp) = 4 draws."
+  },
+  {
+   "id": "hd_warp_frame",
+   "path": "res://assets/models/world_three/hd_warp_frame.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 weavers' warp frame)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_warp_frame.py",
+    "note": "6 x 9 m loom frame strung with coloured warp threads; Threads is its own breakable node."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Base (3 mats: deck, bronze, canvas) + separate Threads node (1 draw canvas) = 4 draws."
+  },
+  {
+   "id": "hd_warp_frame_lod1",
+   "path": "res://assets/models/world_three/hd_warp_frame_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 weavers' warp frame far LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_warp_frame.py",
+    "note": "Far LOD1 (45%) of hd_warp_frame for 300 m visibility."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Base (3 mats: deck, bronze, canvas) + separate Threads node (1 draw canvas) = 4 draws."
   },
   {
    "id": "camp_burrower",
@@ -46426,6 +46872,10 @@
   "bridge_skin",
   "bridge_skin_rusted-salvaged-plate.webp",
   "burrower_clips",
+  "camp_anchor_crew",
+  "camp_anchor_crew_remains",
+  "camp_ballast_heavy",
+  "camp_ballast_heavy_remains",
   "camp_barrel",
   "camp_bench",
   "camp_burrower",
@@ -46438,14 +46888,20 @@
   "camp_drill_crew_remains",
   "camp_fence",
   "camp_fire_pit",
+  "camp_gap_net",
+  "camp_gap_net_remains",
   "camp_hooker",
   "camp_hooker_remains",
+  "camp_kite_drone",
+  "camp_kite_drone_remains",
   "camp_lamp_post",
   "camp_lamp_swarm",
   "camp_lamp_swarm_remains",
   "camp_launch_gate",
   "camp_launch_gate_detail1",
   "camp_launch_gate_detail2",
+  "camp_line_cutter",
+  "camp_line_cutter_remains",
   "camp_lobber",
   "camp_lobber_remains",
   "camp_lockers",
@@ -47811,6 +48267,24 @@
   "haulage_bed",
   "haulage_bed_detail1",
   "haulage_bed_detail2",
+  "hd_bullwheel",
+  "hd_bullwheel_lod1",
+  "hd_canvas_apron",
+  "hd_canvas_apron_lod1",
+  "hd_canvas_edge",
+  "hd_canvas_edge_lod1",
+  "hd_canvas_end",
+  "hd_canvas_end_lod1",
+  "hd_cradle",
+  "hd_cradle_lod1",
+  "hd_deck_edge",
+  "hd_deck_edge_lod1",
+  "hd_mast",
+  "hd_mast_lod1",
+  "hd_needle",
+  "hd_needle_lod1",
+  "hd_warp_frame",
+  "hd_warp_frame_lod1",
   "head_gate_board",
   "head_gate_frame",
   "highdraft_clouds",
