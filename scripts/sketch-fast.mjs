@@ -22,6 +22,8 @@ import {
   importWithRetry,
   spawnCollect,
   scriptErrorCount,
+  stopOnScriptError,
+  finishBatch,
   isBot,
   isSolo,
   judge,
@@ -1045,6 +1047,7 @@ export function createOutputCollector({
 }
 
 export function createBatchCollector(tests, collectorOptions = {}) {
+  const started = Date.now();
   let open = null;
   let current = null;
   const done = [];
@@ -1082,13 +1085,14 @@ export function createBatchCollector(tests, collectorOptions = {}) {
     finish() {
       stdoutReader.flush();
       stderrReader.flush();
-      const ended = new Set(done.map((row) => row.test));
-      return {
+      return finishBatch(
+        tests,
         done,
-        cut: open,
-        rest: tests.filter((test) => !ended.has(test) && test !== open),
-        outside: outside.finish(),
-      };
+        open,
+        current?.finish(),
+        outside.finish(),
+        Date.now() - started,
+      );
     },
   };
 }
@@ -1109,6 +1113,7 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
     );
     running.add(child);
     onChild(child);
+    const scriptFailed = stopOnScriptError(child);
     const collector = createOutputCollector();
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
@@ -1124,21 +1129,23 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
       running.delete(child);
       rmSync(dataHome, { recursive: true, force: true });
       const output = collector.finish();
-      const verdict = judge({ test: "res://" + test, status: code, output });
+      const exit = scriptFailed() ? 1 : code;
+      const verdict = judge({ test: "res://" + test, status: exit, output });
       const reason =
-        code === null && !timedOut && child.killedByLane !== true
+        exit === null && !timedOut && child.killedByLane !== true
           ? signalReason(signal)
           : verdict.reason;
       resolve({
         test,
         ok: verdict.ok,
-        exit: code,
+        exit,
         signal: signal ?? null,
         ms: Date.now() - started,
         reason,
         checks: failingChecks(output),
         passes: countChecks(output).passes,
         tail: output.split("\n").slice(-30).join("\n"),
+        scriptErrors: scriptErrorCount(output),
         killed: child.killedByLane === true,
         timedOut,
         output,
@@ -1158,6 +1165,7 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
     );
     running.add(child);
     onChild(child);
+    stopOnScriptError(child);
     const collector = createBatchCollector(tests);
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
@@ -1181,6 +1189,7 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
           checks: failingChecks(row.output),
           passes: countChecks(row.output).passes,
           tail: row.output.split("\n").slice(-30).join("\n"),
+          scriptErrors: scriptErrorCount(row.output),
           killed: false,
           timedOut: false,
           output: row.output,
@@ -2120,6 +2129,11 @@ async function main() {
       log(`  ${quarantineNote(entry)}`);
     }
     if (result.ok || quarantined || result.killed) return;
+    if (result.scriptErrors) {
+      prRed ??= { test: result.test, reason: "GDScript error", tail: result.tail };
+      stopRunning();
+      return;
+    }
     const { kind, newChecks, ledger, ledgerRuns } = await confirm(result);
     log(
       `  ${result.test}: ${kind}${ledger ? " (a known-failing ledger flake: green on a later head run)" : ""}${newChecks.length ? ` (new failing checks: ${newChecks.join("; ")})` : ""}`,
@@ -2174,7 +2188,8 @@ async function main() {
     receipt.batch.tests += batch.runs.length;
     for (const run of batch.runs) {
       if (shouldStop()) return;
-      if (run.ok) {
+      if (run.ok || run.scriptErrors) {
+        if (!run.ok) keepRed("batch")(run);
         await handle(run);
         continue;
       }

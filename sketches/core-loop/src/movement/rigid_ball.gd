@@ -4,6 +4,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Contact := preload("res://src/movement/contact.gd")
+const SolidWatch := preload("res://src/movement/solid_watch.gd")
 
 signal enemy_touched(enemy: Node3D, normal: Vector3)
 signal slammed(at: Vector3, speed: float, flatness: float)
@@ -46,6 +47,7 @@ var _bump_wait := 0.0
 var _touching := {}
 var _met: Array = []
 var _told := {}
+var _part_normals := {}
 var _held_landing: Node3D = null
 
 
@@ -87,6 +89,7 @@ func set_active(active: bool) -> void:
 	_held_landing = null
 	if not active:
 		_touching.clear()
+		_part_normals.clear()
 		_solid_blocked = false
 	freeze = not active
 	set_collision_layer_value(2, active)
@@ -133,6 +136,7 @@ func teleport(to: Vector3, new_velocity: Vector3) -> void:
 		push_warning("rigid_ball: teleport to a non-finite point refused")
 		return
 	_touching.clear()
+	_part_normals.clear()
 	_submitted = Vector3.INF
 	_incoming = Vector3.INF
 	_solid_blocked = false
@@ -165,6 +169,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
+	# The entire probe, including its arguments, disappears in release exports.
+	assert(SolidWatch.verify(body_state, get_tree()))
 	_note_enemies(body_state)
 	# Jolt has already resolved this step. All contacts it reports share the motion we handed it.
 	_incoming = _submitted
@@ -283,7 +289,7 @@ func _contact_travel(body_state: PhysicsDirectBodyState3D) -> Vector3:
 	for body in _met:
 		if not is_instance_valid(body):
 			return Vector3.INF
-		var normal := Contact.normal_between(body_state.transform.origin, body.global_position)
+		var normal := _contact_normal(body_state.transform.origin, body)
 		if not drives_contact.call(body, _incoming, normal):
 			_solid_blocked = true
 			return Vector3.INF
@@ -389,18 +395,37 @@ func _publish_kit(body_state: PhysicsDirectBodyState3D) -> void:
 			kit_fact.emit(fact[0], fact[1])
 
 
+# A hit on an offset foot or gate can be tangential to its face and head-on to
+# the enemy centre. Keep the normal Jolt solved for that part throughout the tick.
+func _contact_normal(at: Vector3, enemy: Node3D) -> Vector3:
+	if _part_normals.has(enemy):
+		return _part_normals[enemy]
+	return Contact.normal_between(at, enemy.global_position)
+
+
 # PhysicsServer3D reports contacts and body_entered in worker-thread order; sort deterministically.
 func _note_enemies(body_state: PhysicsDirectBodyState3D) -> void:
 	var now := {}
 	var landing = Augments.landing_body(kit)
 	_met.clear()
 	_told.clear()
+	_part_normals.clear()
 	_held_landing = null
 	for i in body_state.get_contact_count():
 		var body = body_state.get_contact_collider_object(i)
-		if not (body is Node3D and body.is_in_group("enemy")) or now.has(body.get_instance_id()):
+		if not (body is CollisionObject3D and body.is_in_group("enemy")):
 			continue
 		var id := body.get_instance_id()
+		var index := body_state.get_contact_collider_shape(i)
+		if index > 0 and body.shape_owner_get_owner(body.shape_find_owner(index)) == body:
+			var normal := body_state.get_contact_local_normal(i)
+			var best: Vector3 = _part_normals.get(body, Vector3.ZERO)
+			var speed := normal.dot(_submitted) if _submitted.is_finite() else 0.0
+			var previous := best.dot(_submitted) if _submitted.is_finite() else 0.0
+			if best == Vector3.ZERO or speed < previous or (speed == previous and normal < best):
+				_part_normals[body] = normal
+		if now.has(id):
+			continue
 		now[id] = body
 		if not _touching.has(id):
 			_met.append(body)
@@ -431,7 +456,7 @@ func _land_held(body_state: PhysicsDirectBodyState3D) -> void:
 		return
 	contact_velocity = _submitted
 	_told[id] = true
-	enemy_touched.emit(enemy, Contact.normal_between(body_state.transform.origin, enemy.global_position))
+	enemy_touched.emit(enemy, _contact_normal(body_state.transform.origin, enemy))
 	contact_velocity = Vector3.INF
 
 
@@ -445,5 +470,5 @@ func _on_body_entered(body: Node) -> void:
 		if not _active or not is_instance_valid(enemy) or not enemy.is_in_group("enemy"):
 			continue
 		_told[enemy.get_instance_id()] = true
-		enemy_touched.emit(enemy, Contact.normal_between(global_position, enemy.global_position))
+		enemy_touched.emit(enemy, _contact_normal(global_position, enemy))
 	contact_velocity = Vector3.INF

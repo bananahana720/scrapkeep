@@ -116,10 +116,19 @@ static func _w3_pbr_material(slot: String) -> StandardMaterial3D:
 	# Load Highdraft finishes lazily on first use (never preload at top; boot_ending_lazy_test guards that).
 	var hd := load("res://src/presentation/highdraft_finishes.gd")
 	var specs := {
-		"canvas": {"prefix": "nb3_w3_sailcloth_canopy", "tint": Color.WHITE, "rough": 0.90, "metal": 0.0, "tile": 4.0, "normal": 0.65, "albedo": true},
-		"deck": {"prefix": "nb3_w3_aerial_deck", "tint": Color.WHITE, "rough": 0.84, "metal": 0.06, "tile": 5.0, "normal": 0.82, "albedo": true},
-		"rope": {"prefix": "nb3_w3_braided_net", "tint": Color.WHITE, "rough": 0.92, "metal": 0.0, "tile": 3.0, "normal": 0.86, "albedo": true},
-		"bronze": {"prefix": "nb3_w3_aerial_deck", "tint": Color(1.0, 0.96, 0.90), "rough": 0.42, "metal": 0.76, "tile": 3.5, "normal": 0.45, "albedo": false},
+		"canvas": {"prefix": "nb3_w3_sailcloth_canopy", "tint": Color.WHITE, "rough": 0.90, "metal": 0.0, "tile": 4.0, "normal": 0.65, "albedo": true, "triplanar": true},
+		"deck": {"prefix": "w3_ash_planks", "tint": Color.WHITE, "rough": 0.82, "metal": 0.02, "tile": 3.2, "normal": 0.82, "albedo": true, "triplanar": true},
+		"ash_spar": {"prefix": "w3_ash_spar", "tint": Color.WHITE, "rough": 0.84, "metal": 0.02, "tile": 3.0, "normal": 0.78, "albedo": true, "triplanar": true},
+		"ash_beam": {"prefix": "w3_ash_beam", "tint": Color.WHITE, "rough": 0.84, "metal": 0.02, "tile": 3.0, "normal": 0.78, "albedo": true, "triplanar": true},
+		"ash_planks": {"prefix": "w3_ash_planks", "tint": Color.WHITE, "rough": 0.80, "metal": 0.02, "tile": 3.2, "normal": 0.85, "albedo": true, "triplanar": true},
+		"rope": {"prefix": "w3_tarred_rope", "tint": Color.WHITE, "rough": 0.88, "metal": 0.0, "tile": 1.0, "normal": 0.92, "albedo": true, "triplanar": false},
+		"tarred_rope": {"prefix": "w3_tarred_rope", "tint": Color.WHITE, "rough": 0.88, "metal": 0.0, "tile": 1.0, "normal": 0.92, "albedo": true, "triplanar": false},
+		"net": {"prefix": "nb3_w3_braided_net", "tint": Color.WHITE, "rough": 0.92, "metal": 0.0, "tile": 2.4, "normal": 0.86, "albedo": true, "triplanar": true},
+		"bronze": {"prefix": "w3_cast_bronze", "tint": Color(1.04, 1.00, 0.94), "rough": 0.54, "metal": 0.64, "tile": 2.4, "normal": 0.35, "albedo": true, "triplanar": true},
+		"cast_bronze": {"prefix": "w3_cast_bronze", "tint": Color(1.04, 1.00, 0.94), "rough": 0.54, "metal": 0.64, "tile": 2.4, "normal": 0.35, "albedo": true, "triplanar": true},
+		"glass": {"prefix": "nb3_w3_sailcloth_canopy", "tint": Color(0.84, 0.92, 0.98, 0.48), "rough": 0.12, "metal": 0.05, "tile": 3.0, "normal": 0.0, "albedo": false, "triplanar": true, "transparent": true},
+		"dye": {"prefix": "nb3_w3_sailcloth_canopy", "tint": Color(0.95, 0.94, 0.92), "rough": 0.18, "metal": 0.04, "tile": 3.0, "normal": 0.0, "albedo": false, "triplanar": true},
+		"scorch": {"prefix": "nb3_w3_sailcloth_canopy", "tint": Color.WHITE, "rough": 0.96, "metal": 0.0, "tile": 3.5, "normal": 0.45, "albedo": false, "triplanar": true},
 	}
 	if not specs.has(slot):
 		return null
@@ -130,6 +139,9 @@ static func _w3_pbr_material(slot: String) -> StandardMaterial3D:
 	vc.albedo_color = cfg["tint"]
 	vc.roughness = float(cfg["rough"])
 	vc.metallic = float(cfg["metal"])
+	if bool(cfg.get("transparent", false)):
+		vc.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var use_triplanar := bool(cfg.get("triplanar", true))
 	var base := "res://assets/textures/pbr/" + String(cfg["prefix"])
 	var alb_path := base + "_albedo.png"
 	var n_path := base + "_normal.png"
@@ -137,15 +149,15 @@ static func _w3_pbr_material(slot: String) -> StandardMaterial3D:
 	if bool(cfg["albedo"]) and ResourceLoader.exists(alb_path):
 		vc.albedo_texture = load(alb_path) as Texture2D
 		vc.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		vc.uv1_triplanar = true
+		vc.uv1_triplanar = use_triplanar
 		vc.uv1_world_triplanar = false
-		vc.uv1_scale = Vector3.ONE / float(cfg["tile"])
-	if hd != null or ResourceLoader.exists(n_path):
+		vc.uv1_scale = Vector3.ONE / float(cfg["tile"]) if use_triplanar else Vector3.ONE
+	if float(cfg["normal"]) > 0.0 and (hd != null or ResourceLoader.exists(n_path)):
 		var n_tex := load(n_path) as Texture2D if ResourceLoader.exists(n_path) else null
 		if n_tex != null:
-			vc.uv1_triplanar = true
+			vc.uv1_triplanar = use_triplanar
 			vc.uv1_world_triplanar = false
-			vc.uv1_scale = Vector3.ONE / float(cfg["tile"])
+			vc.uv1_scale = Vector3.ONE / float(cfg["tile"]) if use_triplanar else Vector3.ONE
 			vc.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			vc.normal_enabled = true
 			vc.normal_texture = n_tex

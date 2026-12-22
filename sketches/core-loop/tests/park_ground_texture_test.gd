@@ -11,6 +11,7 @@ const T := preload("res://tests/support/t.gd")
 
 const Table := preload("res://src/core/park_defs.gd")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
+const FLUME_CANYON := preload("res://assets/park/flume_canyon.gdshaderinc")
 const BASALT := preload("res://assets/park/sinkhole_strata.gdshaderinc")
 const STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
@@ -86,7 +87,9 @@ func _run() -> void:
 			var shader: Shader = material.shader_override
 			var active: bool = shader != null and material.shader_override_enabled
 			var passes := shader.code.count(SLICKROCK.code) if active else 0
-			t.eq(label + " applies slickrock once in the Spillway", passes, 1 if loaded.has(node) and world == 1 else 0)
+			t.eq(label + " applies slickrock once in the Dam", passes, 1 if loaded.get(node) == 1 else 0)
+			var canyon := shader.code.count(FLUME_CANYON.code) if active else 0
+			t.eq(label + " applies flume canyon sandstone only in the Flume", canyon, 1 if loaded.get(node) == 2 else 0)
 			var beds := shader.code.count(STRATA.code) if active else 0
 			t.eq(label + " exposes ironstone only in the pit", beds, 1 if loaded.get(node) == 3 else 0)
 			var basalt := shader.code.count(BASALT.code) if active else 0
@@ -142,14 +145,16 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 				not roof.is_empty() and arch.is_ancestor_of(roof.collider) and roof.position.y - floor_point.y >= 9.0, str(roof))
 	var scenery := Scenery.build_park(terrain.geometry_root(1), terrain.map(), terrain.ground_callable(1), 1)
 	var dam: Node = terrain.park_rows(1).landmark
-	var panorama := preload("res://assets/park/spillway_canyon.png")
-	t.check("the canyon skyline filters distant edges", panorama.get_image().has_mipmaps())
+	var wall_material := preload("res://assets/park/dam_concrete.tres")
 	for name in ["landmark_dam", "landmark_dam_mid", "landmark_dam_far"]:
 		var face := dam.find_child(name, true, false) as MeshInstance3D
-		if t.check(name + " has a spill wall", face != null):
-			var wall := face.get_active_material(0) as ShaderMaterial
-			t.check(name + " keeps the same canyon beyond the crest",
-					wall != null and wall.get_shader_parameter("canyon") == panorama)
+		if t.check(name + " has a wall", face != null):
+			var poured := false
+			for i in face.mesh.get_surface_count():
+				poured = poured or face.get_active_material(i) == wall_material
+			t.check(name + " is the Dam's concrete at every distance", poured)
+			t.check(name + " is solid concrete with no painted view in it",
+					not wall_material.shader.get_shader_uniform_list().any(func(row): return row.name == "canyon"))
 	for label in ["spillway_outfall", "spillway_shingle", "spillway_seep"]:
 		var part := scenery.find_child(label, true, false) as MeshInstance3D
 		if t.check(label + " is present on the dam", part != null):

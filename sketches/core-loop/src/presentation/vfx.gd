@@ -207,7 +207,9 @@ class PopGate:
 		oldest = 0
 
 
-func setup(ctx_ref) -> void:
+func setup(ctx_ref, staged := false) -> void:
+	if staged:
+		set_process(false)
 	ctx = ctx_ref
 	name = "Vfx"
 	player = ctx.player
@@ -217,6 +219,8 @@ func setup(ctx_ref) -> void:
 	root.name = "PresentationFx"
 	ctx.root.add_child(root)
 	_build_glyphs()
+	if staged:
+		await get_tree().process_frame
 	hero_fx = HeroFx.new()
 	root.add_child(hero_fx)
 	hero_fx.setup()
@@ -226,9 +230,13 @@ func setup(ctx_ref) -> void:
 	root.add_child(_pickup_flight)
 	for i in SPARKLE_POOL:
 		_sparkles.append(_make_sparkle())
+	if staged:
+		await get_tree().process_frame
 	_build_bursts()
 	_motion.setup(ctx)
-	_build_fx()
+	await _build_fx(staged)
+	if staged:
+		await get_tree().process_frame
 	_build_pips()
 	var layer := CanvasLayer.new()
 	layer.name = "EdgeFlashLayer"
@@ -237,6 +245,8 @@ func setup(ctx_ref) -> void:
 	edge = EdgeFlash.new()
 	layer.add_child(edge)
 	_build_trail()
+	if staged:
+		set_process(true)
 	var events = ctx.events
 	events.landed.connect(_on_landed)
 	events.slammed.connect(_on_slammed)
@@ -1788,10 +1798,12 @@ func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Materi
 	spawned["burst_" + kind] = spawned.get("burst_" + kind, 0) + 1
 
 
-func _build_fx() -> void:
+func _build_fx(staged := false) -> void:
 	for id in FxLibrary.SPECS:
 		if FxLibrary.SPECS[id].get("owner", "vfx") != "vfx":
 			continue
+		if staged and _fx.size() % 3 == 0:
+			await get_tree().process_frame
 		var pool: Array = []
 		for i in int(FxLibrary.SPECS[id]["pool"]):
 			var p := FxLibrary.build(id)
@@ -2270,7 +2282,7 @@ func _draw_pips(delta: float) -> void:
 			centre + Vector3(cos(angle) * orbit_r, bob, sin(angle) * orbit_r))
 
 
-func edge_flash(direction: Vector2, color: Color, strength: float, seconds: float) -> void:
+func edge_flash(direction: Vector2, color: Color, strength: float, seconds: float, band := EdgeFlash.BAND) -> void:
 	if edge != null:
-		edge.flash(direction, color, strength, seconds)
+		edge.flash(direction, color, strength, seconds, band)
 	spawned["edge_flash"] = spawned.get("edge_flash", 0) + 1

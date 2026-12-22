@@ -25,12 +25,22 @@ const W1_PBR_SETS := {
 	"brick_infill": {"tex": "brick", "dir": "res://assets/textures/pbr/w1_", "kind_id": 6, "scale": 6.38, "normal_scale": 0.95, "roughness": 0.90, "metallic": 0.0, "tint": Color(1.12, 1.08, 1.04)},
 	"window_glass": {"tex": "window_glass", "dir": "res://assets/textures/pbr/w1_", "kind_id": 7, "scale": 3.0, "normal_scale": 0.65, "roughness": 0.18, "metallic": 0.16, "tint": Color(1.04, 1.08, 1.10)},
 	"teal_paint": {"tex": "teal_paint", "dir": "res://assets/textures/pbr/w1_", "kind_id": 8, "scale": 4.2, "normal_scale": 0.88, "roughness": 0.60, "metallic": 0.28, "tint": Color(1.10, 1.12, 1.10)},
+	# Powerhouse machine sets (tools/blender/world_one/ph_textures.py).
+	"hot_steel": {"tex": "hot_steel", "kind_id": 9, "scale": 4.2, "normal_scale": 0.82, "roughness": 0.72, "metallic": 0.22, "tint": Color(1.38, 1.35, 1.33)},
+	"soot": {"tex": "soot", "kind_id": 10, "scale": 5.0, "normal_scale": 0.60, "roughness": 0.98, "metallic": 0.0, "tint": Color(1.10, 1.08, 1.07)},
+	# Flat vertex colour with no maps, for what has no material of its own: enamel, brass, wood trim, weed.
+	"flat_paint": {"tex": "", "kind_id": 11, "scale": 1.0, "normal_scale": 0.0, "roughness": 0.8, "metallic": 0.0, "tint": Color(1, 1, 1)},
 	"timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(0.96, 0.94, 0.92), "grain": "vertical"},
+	"timber_beam": {"tex": "timber_beam", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(0.96, 0.94, 0.92), "grain": "horizontal"},
 	"trough_staves": {"tex": "trough_staves", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 3.5, "normal_scale": 1.12, "roughness": 0.84, "metallic": 0.0, "tint": Color(1.02, 1.00, 0.98), "grain": "vertical"},
 	"concrete": {"tex": "concrete", "dir": "res://assets/textures/pbr/w1_", "kind_id": 0, "scale": 10.0, "normal_scale": 0.90, "roughness": 0.90, "metallic": 0.0, "tint": Color(1.06, 1.04, 1.00)},
 	"signal_orange": {"tex": "signal_orange", "dir": "res://assets/textures/pbr/w1_", "kind_id": 8, "scale": 4.2, "normal_scale": 0.65, "roughness": 0.54, "metallic": 0.08, "tint": Color(1.12, 1.04, 0.98)},
+	"mooring_rope": {"tex": "mooring_rope", "dir": "res://assets/textures/pbr/w1_", "kind_id": 15, "scale": 1.2, "normal_scale": 0.92, "roughness": 0.88, "metallic": 0.0, "tint": Color(1.04, 1.02, 0.98)},
+	# The canal kit's hewn timber: the timber maps lifted to dry weathered wood. Vertex colour is a shade
+	# multiplier (dry, wet, fresh split), so each piece paints its own water line.
+	"canal_timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(2.06, 2.02, 1.86)},
 }
-const W1_CONCRETE_ROWS := ["gatehouse", "annex", "powerhouse", "west_wash", "half_pipe_concrete", "wasteway_chute", "weir_chute", "weir_apron", "main_canal", "lateral_canal", "butte_gap", "plunge_pool", "training_wall", "abutment", "service_ledge", "lobber_ledge", "dam_spillway_tunnel", "spillway_tunnel", "anchor_block"]
+const W1_CONCRETE_ROWS := ["headrace", "intake_deck", "intake_chute", "gatehouse", "annex", "powerhouse", "west_wash", "half_pipe_concrete", "wasteway_chute", "weir_chute", "weir_apron", "main_canal", "lateral_canal", "butte_gap", "plunge_pool", "training_wall", "abutment", "service_ledge", "lobber_ledge", "dam_spillway_tunnel", "spillway_tunnel", "anchor_block"]
 const W1_IRON_ROWS := ["kicker", "mast", "pylon", "crane", "bridge", "rail", "truss", "intake", "spout", "reach", "siphon_span", "crib", "valve", "survey", "flume_ride_pier", "bend_zip_pier", "bluff_ride_pier", "siphon_ride_pier", "gap_work_deck", "crew_ledges"]
 const W1_CURB_ROWS := ["slot_canyon", "upper_slot", "corkscrew_slot", "fin", "spire", "pool_rock", "cliff_rooms", "viga", "trestle_hollow", "bench_run_wash", "gap_wash", "mesa_spill", "bend_return_wash", "tailwater", "eye_mouth", "the_eye", "toe_vent"]
 const W1_WATER_ROWS := ["water", "spill_sheet", "tailrace", "weir_pond"]
@@ -60,6 +70,7 @@ const EXPOSED_FACES := {
 	"dam_slot_fin_east": SANDSTONE,
 	"dam_slot_fin_far": SANDSTONE,
 	"dam_eye_fin_east": SANDSTONE,
+	"dam_eye_fin_far": SANDSTONE,
 	"dam_eye_fin_west": SANDSTONE,
 	"dam_eye_mouth": SANDSTONE,
 	"dam_eye_fall_spire_east": SANDSTONE,
@@ -124,9 +135,8 @@ const EXPOSED_FACES := {
 	"crib_wall_60x24x6": CONDUIT,
 	"anchor_block_16x28x8": CONDUIT,
 	"dam_apron_kicker": DECK,
-	"landmark_dam": preload("res://assets/park/spillway_glacis.tres"),
+	"landmark_dam": preload("res://assets/park/dam_concrete.tres"),
 }
-const ESCARPMENT := {"path": "res://assets/models/park/spillway_escarpment.glb", "range_m": 0.0, "shadow": false}
 const SKY_LIGHT := preload("res://assets/park/spillway_skylight.tres")
 # Each cell holds the actual silhouette and height of the rock or steel overhead.
 # Outlines enclose the penumbra in metres on the projection plane.
@@ -146,21 +156,17 @@ const CROSSINGS := {
 }
 const RELIEF := {
 	"landmark_dam": [
-		ESCARPMENT,
-		{"path": "res://assets/models/park/spillway_ancient_intake.glb", "range_m": 182.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "feet": [Vector3(-29, 121, 148), Vector3(19, 121, 148)], "range_m": 310.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(46, 18, 531), Vector3(99, 18, 574)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_dome_gardens.glb", "range_m": 195.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_hanging_gardens.glb", "range_m": 187.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_seep.glb", "range_m": 222.0, "shadow": false},
 	],
 	"landmark_penstock_tower": [
-		ESCARPMENT,
 		{"path": "res://assets/models/park/spillway_penstock.glb", "range_m": 568.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_pump_house.glb", "range_m": 208.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_exchanger.glb", "range_m": 252.0, "shadow": false},
@@ -177,13 +183,13 @@ const RELIEF := {
 	],
 }
 const RELIEF_SURFACES := {
-	"Escarpment": preload("res://assets/park/spillway_rim.tres"),
 	"Spring": preload("res://assets/park/spillway_spring.tres"),
 	"PondBank": preload("res://assets/park/spillway_pond_bank.tres"),
 	"Cutbank": SANDSTONE,
 	"ShaleFan": preload("res://assets/park/spillway_scree.tres"),
 	"Foundry": FOUNDRY,
 	"Spindrift": preload("res://assets/park/spillway_chute.tres"),
+	"Outlet": preload("res://assets/park/spillway_jet.tres"),
 	"SeepGarden": preload("res://assets/park/spillway_rosette.tres"),
 	"Drift": preload("res://assets/park/spillway_spray.tres"),
 }
@@ -202,7 +208,9 @@ uniform float normal_strength = 0.85;
 uniform float base_roughness = 0.92;
 uniform float base_metallic = 0.0;
 // 0 dam_concrete, 1 dam_landmark, 2 sluice_iron, 3 penstock_iron, 4 canyon_curb, 5 spillway_water,
-// 6 brick_infill, 7 window_glass, 8 teal_paint, 14 timber.
+// 6 brick_infill, 7 window_glass, 8 teal_paint, 9 hot_steel, 10 soot,
+// 11 flat_paint, 14 timber, 15 mooring_rope,
+// 16 canal_timber.
 uniform int kind_id = 0;
 
 const vec3 W1_KEY_DIR = vec3(-0.48, 0.72, -0.50);
@@ -343,6 +351,18 @@ void fragment() {
 			alb = env_top_dust(alb, wn.y, 0.18);
 			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.44);
 			ao_val = clamp(0.90 + 0.10 * env_luma(tex_alb) - plume * 0.10, 0.58, 1.0);
+		} else if (kind_id == 9) {
+			// Bare hot steel: the pieces model their own plates and rivets, so no inked seam grid.
+			alb = env_top_dust(alb, wn.y, 0.16);
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.42);
+		} else if (kind_id == 10 || kind_id == 11) {
+			// Soot and flat paint: matte, no dust or seams.
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.30);
+		} else if (kind_id == 16) {
+			// Canal timber: wet and water line are painted on the pieces, never read from world height.
+			alb = env_top_dust(alb, wn.y, 0.16);
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.30);
+			ao_val = clamp(0.86 + 0.6 * env_luma(tex_alb), 0.70, 1.0);
 		} else if (kind_id == 14) {
 			// Old square-sawn redwood standing in water: silver-grey sun-bleached tops & upper grain, dark wet bases.
 			float top_silver = clamp(smoothstep(0.30, 0.85, wn.y) * 0.85 + smoothstep(3.0, 9.8, wp.y) * 0.58 * (0.65 + 0.35 * micro), 0.0, 1.0);
@@ -354,6 +374,12 @@ void fragment() {
 			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.42);
 			ao_val = clamp(0.84 + 0.16 * env_luma(tex_alb) - low_wet * 0.22, 0.48, 1.0);
 			plume = low_wet * 2.4;
+		} else if (kind_id == 15) {
+			// Pale dry 3-strand mooring rope: helical UV-mapped strands (zero world-space curb seams).
+			alb = COLOR.rgb * texture(albedo_tex, UV).rgb * tint_color.rgb;
+			tex_r = texture(rough_tex, UV).r;
+			alb = env_cool_shadow_tint(alb, wn, W1_KEY_DIR, W1_COOL_SHADOW, 0.34);
+			ao_val = clamp(0.82 + 0.18 * env_luma(alb), 0.58, 1.0);
 		} else {
 			// Inked sandstone canyon curbing & slot walls: horizontal strata on upright faces, curb joints on top.
 			vec2 cell = w.y > 0.5 ? vec2(plane.x * 0.22, plane.y * 0.22) : vec2(plane.x * 0.14 + floor(plane.y * 0.38) * 0.5, plane.y * 0.38);
@@ -569,6 +595,36 @@ static func w1_glass_material() -> StandardMaterial3D:
 	return mat
 
 
+static func w1_rope_material() -> StandardMaterial3D:
+	var key := "__w1_mooring_rope_uv"
+	if _w1_park_mats.has(key):
+		return _w1_park_mats[key]
+	var spec: Dictionary = W1_PBR_SETS["mooring_rope"]
+	var tex_dir := String(spec.get("dir", W1_PBR_DIR))
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "w1_mooring_rope"
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = spec["tint"]
+	mat.roughness = float(spec["roughness"])
+	mat.metallic = float(spec["metallic"])
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mat.uv1_triplanar = false
+	var albedo := w1_pbr_texture("mooring_rope", "albedo", tex_dir)
+	if albedo != null:
+		mat.albedo_texture = albedo
+	var norm := w1_pbr_texture("mooring_rope", "normal", tex_dir)
+	if norm != null:
+		mat.normal_enabled = true
+		mat.normal_texture = norm
+		mat.normal_scale = float(spec["normal_scale"])
+	var rough := w1_pbr_texture("mooring_rope", "roughness", tex_dir)
+	if rough != null:
+		mat.roughness_texture = rough
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	_w1_park_mats[key] = mat
+	return mat
+
+
 static func _apply_w1_pbr(mat: StandardMaterial3D, kind: String, metres: float, normal_scale: float) -> void:
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mat.uv1_triplanar = true
@@ -587,6 +643,25 @@ static func _apply_w1_pbr(mat: StandardMaterial3D, kind: String, metres: float, 
 		if rough != null:
 			mat.roughness_texture = rough
 			mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+
+
+## A surface named after a World 1 set takes that set. Park rows do this as they arrive; anything that
+## stands a kit piece up another way calls this on it.
+static func dress_w1_slots(root: Node) -> void:
+	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null:
+			continue
+		for i in view.mesh.get_surface_count():
+			var mat := view.mesh.surface_get_material(i)
+			if mat != null:
+				_dress_w1_slot(view, i, mat.resource_name)
+
+
+static func _dress_w1_slot(view: MeshInstance3D, surface: int, slot: String) -> bool:
+	if not W1_PBR_SETS.has(slot):
+		return false
+	view.set_surface_override_material(surface, w1_glass_material() if slot == "window_glass" else w1_pbr_material(slot))
+	return true
 
 
 static func dress_park_architecture(stage_root: Node3D) -> void:
@@ -662,6 +737,8 @@ static func _dress_park_row_node(row_node: Node) -> void:
 					view.set_instance_shader_parameter(&"half_m", maxf(1.0, view.mesh.get_aabb().size.x * 0.5))
 				elif face == CHANNEL or face == LINER:
 					view.set_instance_shader_parameter(&"bank_m", maxf(3.0, view.mesh.get_aabb().size.x * 0.5 - 2.5))
+				continue
+			if _dress_w1_slot(view, i, slot):
 				continue
 			if slot not in ["enamel", "steel", "elastomer", "water"]:
 				continue

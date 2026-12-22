@@ -77,7 +77,7 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	match _phase:
 		0:
-			_test_park_camps("park_dam", ["culvert_chasers", "ledge_lobbers", "powerhouse_trappers", "outlet_brutes"], ["dropship_winches"])
+			_test_park_camps("park_dam")
 			_test_planted_faults()
 			_test_door_and_delivery()
 			_test_hit_math_and_ball_physics()
@@ -86,7 +86,7 @@ func _physics_process(_delta: float) -> bool:
 			_test_point4_global_shutdown_and_smoke_collapse()
 			_test_point5_o1_home_alive_tracking()
 			_test_crew_knockdown()
-			_test_dormant_activation("dropship_winches")
+			_activate_dormant_camps("park_dam")
 			_test_reinforce_and_pressure()
 			_test_retry_resets_camps()
 			_phase = 1
@@ -94,10 +94,10 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.enter_stage(2, Vector3.ZERO, false)
 			return false
 		1:
-			_test_park_camps("park_flume", ["weir_lobbers", "trestle_drones", "wasteway_chasers", "forecourt_brutes", "weir_hookers"], ["dropship_trappers"])
+			_test_park_camps("park_flume")
 			_test_point3_activity_camp_in_park("park_flume", "siphon_camp")
 			_test_point3_all_six_parks_specs()
-			_test_dormant_activation("dropship_trappers")
+			_activate_dormant_camps("park_flume")
 			_test_flume_body_specs()
 			_test_surfaces_and_world2_rows()
 			_test_misses_and_spin_and_fx_pool()
@@ -150,19 +150,29 @@ func _check_ram(id: String, fast: bool, speed := 14.0) -> void:
 		_t.check("Jolt rebounds from damaged solid machine", hp > 0 and hp < 60 and v.z < 0 and dest.body_of(id).collision_layer == 1, detail)
 
 
-func _test_park_camps(map_id: String, expected_live: Array, expected_dormant: Array) -> void:
+func _test_park_camps(map_id: String) -> void:
 	var d = _game.world.director
 	var dest = _game.ctx.destructibles
 	var missing := _check_live_camp_bodies(d, dest, map_id)
 	_t.check("%s: every live camp has a solid body" % map_id, missing.is_empty(), str(missing))
-	for hid in expected_live:
-		var pid := "camp_" + String(hid)
-		_t.check("%s: %s live with body" % [map_id, hid], d.home_live(hid) and dest.has_piece(pid) and dest.body_of(pid) != null)
-	for hid in expected_dormant:
-		var pid := "camp_" + String(hid)
-		_t.check("%s: dormant %s has no body yet" % [map_id, hid], not d.home_live(hid) and not dest.has_piece(pid))
 	var schema_res := ParkSchema.load_park("res://src/world/park/%s.json" % map_id)
 	_t.check("%s: schema valid with posts" % map_id, schema_res["errors"].is_empty(), ParkSchema.describe(schema_res["errors"]))
+	var homes: Array = schema_res.data.home_rows
+	_t.check("%s has authored camps" % map_id, not homes.is_empty())
+	for home in homes:
+		var hid := String(home.id)
+		var pid := "camp_" + hid
+		if home.dormant:
+			_t.check("%s: dormant %s has no body yet" % [map_id, hid], not d.home_live(hid) and not dest.has_piece(pid))
+		else:
+			_t.check("%s: %s live with body" % [map_id, hid], d.home_live(hid) and dest.has_piece(pid) and dest.body_of(pid) != null)
+
+
+func _activate_dormant_camps(map_id: String) -> void:
+	var data := ParkSchema.read_file("res://src/world/park/%s.json" % map_id)
+	for home in data.data.home_rows:
+		if home.dormant:
+			_test_dormant_activation(home.id)
 
 
 func _test_planted_faults() -> void:
@@ -375,8 +385,8 @@ func _test_reinforce_and_pressure() -> void:
 	var max_p_new := 0.0
 	var map_id := "park_dam"
 	var def: Dictionary = ParkDefs.of(1)
-	var pos := Vector2(-120.0, -210.0) # upstream of west_wash (in HOME_WINDOW)
-	var fwd := Vector2(0.15, 0.98).normalized()
+	var pos := Vector2(128.0, -149.0) # up the canal from the chasers' camp (in HOME_WINDOW)
+	var fwd := Vector2(0.0, 1.0)
 	for s in seeds:
 		var d_base := Director.new(s)
 		d_base.author(def, ParkDefs)

@@ -5,6 +5,7 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const StationStrip := preload("res://src/ui/station_strip.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
+const WhyCallout := preload("res://src/ui/why_callout.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
@@ -38,6 +39,7 @@ var _bubble_hid := false
 var _pick_quiet := false
 var companion_panel
 var _offer_pending := false
+var _kit_on_stop := false
 var _held := false
 var _brief_hush: Array = []
 var _paused := false
@@ -175,6 +177,10 @@ func open_pick() -> void:
 	var t = tree()
 	if t == null or not t.pending():
 		return
+	if WhyCallout.warden_fight_live(game.flow) or (_kit_on_stop and not game.flow.pulled_up()):
+		_kit_on_stop = true
+		return
+	_kit_on_stop = false
 	var depth: int = t.path().size() + 1
 	var nodes: Array = t.offered(t.class_id, depth)
 	var kind: String = t.offer_kind(depth)
@@ -216,6 +222,7 @@ func choose(index: int) -> void:
 
 
 func close_all() -> void:
+	_kit_on_stop = false
 	if pick.is_open():
 		pick.close()
 	companion_panel.close()
@@ -298,7 +305,7 @@ func kit_pick_due() -> bool:
 	if not armed:
 		return false
 	var t = tree()
-	return pick.is_open() or (_offer_pending and t != null and t.pending())
+	return pick.is_open() or ((_offer_pending or _kit_on_stop) and t != null and t.pending())
 
 
 func sync_briefing() -> void:
@@ -347,6 +354,9 @@ var _ws_accum := 0.0
 
 
 func _process(_delta: float) -> void:
+	if _kit_on_stop and game.flow.in_stage() and game.flow.pulled_up() and not WhyCallout.warden_fight_live(game.flow):
+		_kit_on_stop = false
+		_sync_pick()
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
 	if root != null and bool(root.get_meta("horde_active", false)) and not armed:

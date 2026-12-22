@@ -1,9 +1,18 @@
-// The copper benches fall towards the skip road. The high wash still catches daylight.
-vec3 dip = vec3(-.092, 1.0, .075);
-vec3 shale = vec3(.095, .065, .088);
-vec3 ore = vec3(.66, .245, .105);
-vec3 patina = vec3(.86, .51, .26);
-vec3 mineral = vec3(.028, .46, .64);
-vec3 cavern_glow = vec3(.42, .86, 1.38);
-float cavern = .84 * (1.0 - smoothstep(-95.0, 31.0, v_vertex.y));
-#include "res://assets/park/quarry_beds.gdshaderinc"
+vec3 p = v_vertex;
+vec3 face = normalize(w_normal);
+vec3 facet = world_facet(p, face);
+vec4 field = world_deposit_at(p);
+vec4 masks = world_deposit_masks(p, field, 0.0);
+Surface loose = world_ground(p, face, masks, 0.0);
+Surface cut = world_rock(p, face, 0.62, 0.0);
+float rock = 1.0 - smoothstep(0.47, 0.75, facet.y + 0.24 * (loose.occlusion - cut.occlusion));
+float copper = smoothstep(0.04, 0.23, color_map.g - color_map.r);
+vec3 ore = mix(cut.albedo, vec3(0.083, 0.185, 0.158), copper * (1.0 - cut.occlusion));
+ALBEDO = mix(loose.albedo, ore, rock);
+NORMAL = normalize(mat3(VIEW_MATRIX) * mix(loose.normal, cut.normal, rock));
+NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+NORMAL_MAP_DEPTH = 0.0;
+ROUGHNESS = mix(loose.roughness, cut.roughness, rock);
+SPECULAR = 0.26;
+AO = mix(loose.occlusion, cut.occlusion, rock);
+AO_LIGHT_AFFECT = 0.46;

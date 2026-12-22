@@ -57,7 +57,7 @@ export function loadSurfaceGrainMap(sketchDir = path.join(REPO_ROOT, "sketches",
     path.join(sketchDir, "src", "presentation", "dig_scenery.gd"),
     "NB3_W2_PBR",
   );
-  const slotMaps = { 1: { ...w1 }, 2: { ...w2 } };
+  const slotMaps = { 1: { ...w1 }, 2: { ...w2 }, 3: {} };
   const bodyPath = path.join(sketchDir, "src", "world", "enemy_camp_bodies.gd");
   if (existsSync(bodyPath)) {
     const src = readFileSync(bodyPath, "utf8");
@@ -65,10 +65,15 @@ export function loadSurfaceGrainMap(sketchDir = path.join(REPO_ROOT, "sketches",
     if (m) {
       let curWorld = 0;
       for (const line of m[1].split("\n")) {
-        const wm = line.match(/^\s*([12])\s*:\s*\{/);
+        const wm = line.match(/^\s*([123])\s*:\s*\{/);
         if (wm) curWorld = Number(wm[1]);
+        const gm = line.match(/"([a-z0-9_]+)"\s*:\s*\{[^}]*"grain"\s*:\s*"(vertical|horizontal)"/);
+        if (curWorld && gm) {
+          slotMaps[curWorld][gm[1]] = gm[2];
+          continue;
+        }
         const sm = line.match(/"([a-z0-9_]+)"\s*:\s*\{[^}]*"kind"\s*:\s*"([a-z0-9_]+)"/);
-        if (curWorld && sm) {
+        if (curWorld && sm && (curWorld === 1 || curWorld === 2)) {
           const table = curWorld === 1 ? w1 : w2;
           if (table[sm[2]]) slotMaps[curWorld][sm[1]] = table[sm[2]];
         }
@@ -80,22 +85,42 @@ export function loadSurfaceGrainMap(sketchDir = path.join(REPO_ROOT, "sketches",
 
 export function loadInsidePoints(sketchDir = path.join(REPO_ROOT, "sketches", "core-loop")) {
   const regPath = path.join(sketchDir, "assets", "registry.json");
-  const out = {};
-  if (!existsSync(regPath)) return out;
+  if (!existsSync(regPath)) {
+    throw new Error(`loadInsidePoints: missing registry file at ${regPath}`);
+  }
+  const raw = readFileSync(regPath, "utf8");
+  let data;
   try {
-    const data = JSON.parse(readFileSync(regPath, "utf8"));
-    for (const row of data.assets ?? []) {
-      if (!Array.isArray(row.inside) || !row.inside.length || typeof row.path !== "string")
-        continue;
+    data = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(
+      `loadInsidePoints: invalid JSON in ${regPath}: ${err instanceof Error ? err.message : String(err)}`,
+      { cause: err },
+    );
+  }
+  if (!data || !Array.isArray(data.assets)) {
+    throw new Error(`loadInsidePoints: ${regPath} is missing an "assets" array`);
+  }
+  const out = {};
+  for (const row of data.assets) {
+    if (row.inside === undefined) continue;
+    if (!Array.isArray(row.inside) || typeof row.path !== "string") {
+      throw new Error(`loadInsidePoints: malformed "inside" entry for ${row?.id ?? row?.path}`);
+    }
+    const pts = [];
+    for (const p of row.inside) {
+      if (!Array.isArray(p) || p.length !== 3 || !p.every((n) => Number.isFinite(n))) {
+        throw new Error(
+          `loadInsidePoints: invalid coordinate in "inside" for ${row.id ?? row.path}`,
+        );
+      }
+      pts.push(p);
+    }
+    if (pts.length) {
       const rel = row.path.replace(/^res:\/\//, "");
       const norm = path.relative(REPO_ROOT, path.join(sketchDir, rel)).split(path.sep).join("/");
-      const pts = row.inside.filter(
-        (p) => Array.isArray(p) && p.length === 3 && p.every((n) => Number.isFinite(n)),
-      );
-      if (pts.length) out[norm] = pts;
+      out[norm] = pts;
     }
-  } catch {
-    return out;
   }
   return out;
 }
@@ -1187,7 +1212,13 @@ export function analyzeGlb(
     }
   }
   if (grainMap) {
-    const worldNum = /world_one\//i.test(relPath) ? 1 : /world_two\//i.test(relPath) ? 2 : 0;
+    const worldNum = /world_one\//i.test(relPath)
+      ? 1
+      : /world_two\//i.test(relPath)
+        ? 2
+        : /world_three\//i.test(relPath)
+          ? 3
+          : 0;
     const table = worldNum ? grainMap[worldNum] : null;
     if (table) {
       for (const isl of islands) {

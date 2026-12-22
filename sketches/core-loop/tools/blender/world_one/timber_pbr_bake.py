@@ -126,6 +126,21 @@ def main():
     sv = float(np.mean(np.abs(albedo[0, :] - albedo[-1, :])))
     print(f"BAKED w1_timber (1024x1024) wrap_diff u={su:.4f} v={sv:.4f}")
 
+    beam_alb = np.rot90(albedo, k=1)
+    beam_rgh = np.rot90(rough, k=1)
+    n_rot = np.rot90(normal, k=1).copy()
+    nx = n_rot[..., 0] - 0.5
+    ny = n_rot[..., 1] - 0.5
+    n_rot[..., 0] = np.clip(-ny + 0.5, 0.0, 1.0)
+    n_rot[..., 1] = np.clip(nx + 0.5, 0.0, 1.0)
+    bbase = os.path.join(OUT_DIR, "w1_timber_beam")
+    pb.save_raw_png(bbase + "_albedo.png", beam_alb)
+    pb.save_raw_png(bbase + "_normal.png", n_rot)
+    pb.save_raw_png(bbase + "_roughness.png", beam_rgh)
+    bsu = float(np.mean(np.abs(beam_alb[:, 0] - beam_alb[:, -1])))
+    bsv = float(np.mean(np.abs(beam_alb[0, :] - beam_alb[-1, :])))
+    print(f"BAKED w1_timber_beam (1024x1024) wrap_diff u={bsu:.4f} v={bsv:.4f}")
+
 
 if __name__ == "__main__":
     main()

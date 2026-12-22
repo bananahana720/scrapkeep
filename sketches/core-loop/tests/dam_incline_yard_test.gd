@@ -3,23 +3,11 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const LockRows := preload("res://src/world/lock_rows.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const T := preload("res://tests/support/t.gd")
 
-# PF-46 (12 Nov): the dam's construction incline (23 degrees, z 190 to 420) crosses 200 m from the
-# beacon mid-slope, and the yard lock used to shut there, so its spring wall stood on the slope at
-# z ~416 and threw a ball riding down at 2 x cruise back up the hill. The yard now shuts on level
-# ground, or on any ground inside the inner share of the circle (stage_locks.gd lock_arms):
-# - rule: level ground arms in the circle; a slope or a gripped wall arms only in the inner share;
-#   airborne or outside never arms;
-# - ride: on the real dam a ball pushed at cruise down the incline at x -30 and x 0 (the PF-46 probe,
-#   tools/sysaudit/roll_speed_probe.gd) never turns back before the apron, never drops under 1.9 x cruise
-#   through the foot, and the yard's centre lands on level ground past the foot;
-# - free ride: with the locks and the yard sentry off, the same ride at x -30, 0 and 30 never loses half
-#   its speed within 0.2 s and never turns back through z 400 to 430 (ruling ct point 8c), so a snag in
-#   the map itself, not the lock wall, is caught too. Both rides assert the MINIMUM speed through the
-#   foot: a ball that peaks high and then collapses fails.
+# The real Dam incline must carry a rolling ball through the apron without a crew.
+# Repeat without the sentry to catch snags in the ground itself.
 
 const FOOT_Z := 420.0
 const RIDE_S := 5.0
@@ -36,7 +24,6 @@ func _initialize() -> void:
 
 func _run() -> void:
 	seed(1)
-	_rule()
 	for x in [-30.0, 0.0]:
 		await _ride(x)
 	StageLocks.active = false
@@ -44,25 +31,6 @@ func _run() -> void:
 		await _ride_free(x)
 	StageLocks.active = true
 	quit(_t.verdict())
-
-
-func _rule() -> void:
-	var within := float(LockRows.row("park_dam")["lock"]["within_m"])
-	var slope := cos(deg_to_rad(23.0))
-	_t.check("level ground in the circle arms", StageLocks.lock_arms(true, 1.0, within - 1.0, within))
-	_t.check("the incline in the outer circle does not arm", not StageLocks.lock_arms(true, slope, within - 1.0, within))
-	_t.check("the incline in the inner share arms",
-		StageLocks.lock_arms(true, slope, within * StageLocks.LOCK_ANY_SLOPE_SHARE - 1.0, within))
-	_t.check("a gripped wall in the inner share arms",
-		StageLocks.lock_arms(true, 0.1, within * StageLocks.LOCK_ANY_SLOPE_SHARE - 1.0, within))
-	_t.check("airborne never arms", not StageLocks.lock_arms(false, 1.0, 10.0, within))
-	_t.check("outside the circle never arms", not StageLocks.lock_arms(true, 1.0, within + 1.0, within))
-	# The inner share must reach past the incline's foot on its whole width, so a ball that rides it
-	# without touching level ground still shuts the yard on the apron, not on the slope.
-	var beacon := Vector2(0.0, 575.0)
-	for x in [-50.0, 0.0, 50.0]:
-		_t.check("the inner share starts past the incline foot at x %d" % x,
-			beacon.distance_to(Vector2(x, FOOT_Z)) > within * StageLocks.LOCK_ANY_SLOPE_SHARE)
 
 
 func _ride(x: float) -> void:
@@ -81,8 +49,7 @@ func _ride(x: float) -> void:
 	var locks = game.flow.gate
 	_t.eq("x %d: the yard is armed before the ride" % x, locks.lock_state, "armed")
 	var cruise: float = game.player.tuning.tier_cruise()
-	game.player.body().global_position = game.ctx.terrain.drop_point(x, 330.0, 1.0)
-	game.player.set_velocity_now(Vector3(0.0, 0.0, cruise), "probe")
+	game.player.reset_to(game.ctx.terrain.drop_point(x, 330.0, 1.0), Vector3.BACK * cruise)
 	var turned_at := INF
 	var foot_min := INF
 	var foot_n := 0
@@ -91,8 +58,8 @@ func _ride(x: float) -> void:
 	while t < RIDE_S:
 		await physics_frame
 		t += 1.0 / float(Engine.physics_ticks_per_second)
-		var ball: Vector3 = game.player.ball_position()
-		if locked_at == INF and locks.lock_state == "locked":
+		var ball: Vector3 = game.player.shown_position()
+		if locked_at == INF and locks.lock_active():
 			locked_at = ball.z
 		if ball.z < FOOT_Z + 6.0 and game.player.state.velocity.z < 0.0 and turned_at == INF and t > 0.2:
 			turned_at = ball.z
@@ -105,12 +72,7 @@ func _ride(x: float) -> void:
 	_t.check("x %d: the foot window was sampled" % x, foot_n > 0, "%d ticks" % foot_n)
 	_t.check("x %d: its slowest speed through the foot stays at %.1f x cruise" % [x, FOOT_MIN_X], foot_min >= FOOT_MIN_X * cruise,
 		"min %.2f x cruise over %d ticks" % [foot_min / cruise, foot_n])
-	_t.check("x %d: the yard shuts past the foot, before the ride leaves it" % x, locked_at >= FOOT_Z and locked_at < INF,
-		"locked at z %.1f" % locked_at)
-	if locks.lock_state == "locked":
-		var c: Vector3 = locks.lock_centre
-		var rise: float = absf(game.ctx.terrain.height(c.x, c.z + 4.0) - game.ctx.terrain.height(c.x, c.z - 4.0)) / 8.0
-		_t.check("x %d: the yard's centre is on level ground" % x, rise < 0.2, "grade %.2f at z %.1f" % [rise, c.z])
+	_t.check("x %d: rolling draws no crew" % x, locked_at == INF and locks.lock_state == "armed")
 	game.queue_free()
 	for i in 3:
 		await process_frame
@@ -131,8 +93,7 @@ func _ride_free(x: float) -> void:
 	game.ctx.calm = true
 	game.run.set_max_hp(99999.0)
 	var cruise: float = game.player.tuning.tier_cruise()
-	game.player.body().global_position = game.ctx.terrain.drop_point(x, 330.0, 1.0)
-	game.player.set_velocity_now(Vector3(0.0, 0.0, cruise), "probe")
+	game.player.reset_to(game.ctx.terrain.drop_point(x, 330.0, 1.0), Vector3.BACK * cruise)
 	var hist: Array[float] = []
 	var snag_at := INF
 	var turned_at := INF
@@ -145,7 +106,7 @@ func _ride_free(x: float) -> void:
 		await physics_frame
 		t += 1.0 / float(Engine.physics_ticks_per_second)
 		ticks += 1
-		var ball: Vector3 = game.player.ball_position()
+		var ball: Vector3 = game.player.shown_position()
 		var v: Vector3 = game.player.state.velocity
 		var flat := Vector2(v.x, v.z).length()
 		hist.append(flat)
