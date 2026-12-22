@@ -144,7 +144,9 @@ func _choose_way(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 		if high[r] == -INF:
 			continue
 		var way := _own.rotated(Vector3.UP, TAU * r / RAYS)
-		var ahead := _own.dot(way) >= OWN_WAY_DOT
+		# A neighbouring ray can see a terrace while the ball's own ray
+		# runs along its edge for the entire flight.
+		var ahead := _own.dot(way) >= OWN_WAY_DOT and high[0] != -INF and far[0] <= far[r] + STEP_M
 		# A way with deck on both sides of it leads onto the deck, not along its edge.
 		var cost := far[r] - (REACH_M * SIDE_RAYS if ahead else 0.0)
 		for k in range(1, SIDE_RAYS + 1):

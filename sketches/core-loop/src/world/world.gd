@@ -522,15 +522,16 @@ func host_home_body(home_id: String) -> bool:
 	var at2: Vector2 = home["at"]
 	var yaw_deg: float = float(home["yaw_deg"])
 	var ground_y: float = terrain.height(at2.x, at2.y) if terrain != null else 0.0
-	var brk: Dictionary = home.get("break", {})
-	var break_by := String(brk.get("by", ""))
+	var break_rule: Dictionary = home.get("break", {})
+	var break_by := String(break_rule.get("by", ""))
 	var row := EnemyCampBodies.make_piece_row(
 		piece_id, enemy_kind, Vector3(at2.x, ground_y, at2.y), yaw_deg,
-		float(brk.get("hp", 60.0)), break_by, int(brk.get("scrap", 12)),
+		float(break_rule.get("hp", 60.0)), break_by, int(break_rule.get("scrap", 12)),
 		ParkTerrain.draw_regions,
 		{
 			"on_break": func(_id: String, at: Vector3) -> void: _on_camp_broken(home_id, at),
 		})
+	row.only_by = break_rule.get("only_by", "")
 	if crown_works != null:
 		# Keep the flash on the mechanism so its ropes remain visible.
 		row.spark_scale = 0.25

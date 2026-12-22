@@ -183,6 +183,7 @@ class Piece extends RefCounted:
 	var on_break: Callable = Callable()
 	var on_hit_fx: Callable = Callable()
 	var hit_at := -1000.0
+	var damage_at := -1000.0
 	var wobble_t := 0.0
 	var wobble_dir := Vector3.ZERO
 	var base_visual_pos := Vector3.ZERO
@@ -493,10 +494,16 @@ func hit_piece(id: String, move: String, base_damage: float, at: Vector3, dir: V
 	if p.max_hp <= 0.0:
 		_shatter(p, at, dir, speed, radial, source, _last_heft)
 		return {"hit": true, "broken": true, "dealt": 0.0, "hp": 0.0}
-	var gap := CAMP_DAMAGE_GAP_S if move == "damage" else CAMP_HIT_GAP_S
-	if _clock - p.hit_at < gap:
+	# A bolt that arrives just ahead of the roller must not shield
+	# the machine from that ram. Debounce the two contacts separately.
+	var shot := move == "damage"
+	var last := p.damage_at if shot else p.hit_at
+	if _clock - last < (CAMP_DAMAGE_GAP_S if shot else CAMP_HIT_GAP_S):
 		return {"hit": false, "broken": false, "dealt": 0.0, "hp": p.hp}
-	p.hit_at = _clock
+	if shot:
+		p.damage_at = _clock
+	else:
+		p.hit_at = _clock
 	var mult := 1.0 if (p.break_by == "" or move == p.break_by) else CAMP_OTHER_MULT
 	var dealt := maxf(0.0, base_damage * mult)
 	p.hp = maxf(0.0, p.hp - dealt)
@@ -740,7 +747,7 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 		if not p.intact:
 			continue
 		if p.max_hp > 0.0:
-			if p.only_by != "" and p.only_by != _contact_move():
+			if p.only_by != "" and p.only_by != _contact_move(p):
 				continue
 			var fraction := _contact_fraction(p, ball_pos, motion)
 			if fraction != INF:
@@ -771,13 +778,14 @@ func _resolve_contacts(contacts: Array[Dictionary], start: Vector3, motion: Vect
 			break
 		var at := _closest(p, start + motion * float(hit.fraction))
 		var damage := CAMP_BASE_HIT * minf(speed / maxf(_live_cruise(), 0.01), 1.5)
-		hit_piece(p.id, _contact_move(), damage, at, motion.normalized(), speed)
+		hit_piece(p.id, _contact_move(p), damage, at, motion.normalized(), speed)
 		if p.intact:
 			blocked = hit.fraction
 
 
-func _contact_move() -> String:
-	return "smash" if _swing_heft_bonus > 0 else "ram"
+func _contact_move(p: Piece) -> String:
+	# A swinging roller still makes direct body contact with a ram lock.
+	return "smash" if _swing_heft_bonus > 0 and p.only_by != "ram" else "ram"
 
 
 # In box space, the nearest feature changes only at a face plane. Within
@@ -1009,7 +1017,8 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 	if not _no_visuals:
 		if is_heavy:
 			_ensure_camp_fx_pools()
-			_spawn_camp_dust(p.centre.y - p.half.y, p.half, _dust_kind_of(p), at, dir, speed)
+			if p.spark_scale >= 1.0:
+				_spawn_camp_dust(p.centre.y - p.half.y, p.half, _dust_kind_of(p), at, dir, speed)
 			var flash := p.centre if p.spark_scale < 1.0 else at + Vector3.UP * 0.9
 			spawn_sparks(flash, 12, dir, speed, false, p.spark_scale)
 		var n := SHARDS_LIGHT if p.tier <= 2 else SHARDS_HEAVY

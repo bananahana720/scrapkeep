@@ -694,7 +694,8 @@ static func _home_row(out: Array, id: String, row: Dictionary, rows: Dictionary,
 	if _fields(out, id, row["reinforce"], REINFORCE_FIELDS) and not ctx.is_empty():
 		if not ctx["packs"].has(row["reinforce"]["pack"]):
 			_add(out, id, "pack", "pack %s is not one of world %s's packs %s" % [row["reinforce"]["pack"], ctx["world"], str(ctx["packs"])])
-	_fields(out, id, row["break"], BREAK_FIELDS)
+	if _fields(out, id, row["break"], BREAK_FIELDS) and row["break"].has("only_by"):
+		_fields(out, id, row["break"], {"only_by": HOME_BREAK})
 	if row.has("post"):
 		_fields(out, id, row["post"], POST_FIELDS)
 

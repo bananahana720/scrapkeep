@@ -235,7 +235,16 @@ static func _on_ground(graph, box: Rect2) -> bool:
 	return high - low <= 2.0
 
 
-static func _perches(prepared: Dictionary, seed_value: int, placed_sites: Array, trade: Dictionary, slots: int) -> Array:
+static func _perches(prepared: Dictionary, seed_value: int, placed_sites: Array, trade: Dictionary, slots: int, stage: int, map) -> Array:
+	# A tight terrace must fit the surplus set before we choose its
+	# ordinary subset. Otherwise a centre hook can strand both ends.
+	var capacity := slots
+	if prepared.anchors.is_empty():
+		capacity = maxi(slots, Modifier.max_slots(stage, Modifier.authored(map)))
+	return _pick_perches(prepared, seed_value, placed_sites, trade, capacity).slice(0, slots)
+
+
+static func _pick_perches(prepared: Dictionary, seed_value: int, placed_sites: Array, trade: Dictionary, slots: int) -> Array:
 	var order: Array = prepared.get("vertical_anchors", []).duplicate()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([seed_value, "vertical"])
@@ -269,6 +278,19 @@ static func _perches(prepared: Dictionary, seed_value: int, placed_sites: Array,
 				return out
 			if out.all(func(p): return p.at.distance_to(candidate.at) >= gap):
 				out.append(candidate)
+	if not nearby.is_empty() and out.size() < slots:
+		# Replace one late pick with a pair of free neighbours.
+		for i in range(out.size() - 1, -1, -1):
+			var trial := out.duplicate()
+			trial.remove_at(i)
+			var free := nearby.filter(func(c):
+				return c != out[i] and trial.all(func(p): return p.at.distance_to(c.at) >= CACHE_HALF * 2.0))
+			for first in free:
+				for second in free:
+					if first.at.distance_to(second.at) >= CACHE_HALF * 2.0:
+						out[i] = first
+						out.append(second)
+						return out
 	return out
 
 
@@ -389,7 +411,7 @@ static func draw(prepared: Dictionary, map, stage: int, rng: RandomNumberGenerat
 
 	result.sites.sort_custom(func(a, b): return cost(a.interior) > cost(b.interior) or (cost(a.interior) == cost(b.interior) and a.interior.id < b.interior.id))
 	if perches:
-		result["vertical_caches"] = _perches(prepared, rng.seed, placed, trade, slots)
+		result["vertical_caches"] = _perches(prepared, rng.seed, placed, trade, slots, stage, map)
 	return result
 
 
@@ -413,7 +435,7 @@ static func stage_sites(graph, map, run, layout_seed: int, trade := {}, prepared
 	if cached.has("sites"):
 		# Older entrances store ground rooms only. The perch stream never consumes a room roll.
 		var slots := Modifier.slots(modifier, run.stage, Modifier.authored(map))
-		cached["vertical_caches"] = _perches(layout, draw_seed, cached.sites, trade, slots) if modifier.get("vertical_caches", true) else []
+		cached["vertical_caches"] = _perches(layout, draw_seed, cached.sites, trade, slots, run.stage, map) if modifier.get("vertical_caches", true) else []
 		return cached.sites.duplicate(true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = draw_seed

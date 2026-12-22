@@ -92,6 +92,13 @@ func _groups() -> void:
 		t.check("staffed " + id, d.home_live(id) and pieces.has_piece("camp_" + id))
 		d.arrivals.append({"kind": d.KIND_NAMES.find(home.enemy), "at": home.at, "left": 5.0})
 		if not _plant("home"):
+			if id == "mast_cutters":
+				var shears: Vector3 = pieces.body_of("camp_" + id).position
+				pieces.hit_piece("camp_" + id, "damage", 200.0, shears, Vector3.BACK, 14.0)
+				t.eq("autofire leaves the shears for the roller", pieces.state_of("camp_" + id), "intact")
+			if id == "gauntlet_anchor_crew":
+				var crane: Vector3 = pieces.body_of("camp_" + id).position
+				pieces.hit_piece("camp_" + id, "damage", 4.0, crane, Vector3.BACK, 14.0)
 			_hit("camp_" + id)
 		t.check("stops " + home.enemy, not d.home_live(id) and d.arrivals.is_empty() and d.request_arrivals(home.enemy, 1, Vector2.ZERO, Vector2.UP) == 0)
 		var lock: Dictionary = locks.lock_row()
