@@ -1,0 +1,113 @@
+extends SceneTree
+
+# A floor blow climbs a wall only so far, and the mark shows exactly what is hit (combat/reach.gd).
+# PLANT --plant-mark-only-cap -> [ring on the floor, 3 m up the wall: the mark and the hit agree]
+
+const T := preload("res://tests/support/t.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
+const Reach := preload("res://src/combat/reach.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+
+const FOOT := 4.0
+# Metres of rise per metre out past the foot of the wall: about 72 degrees.
+const RISE := 3.0
+
+var t := T.new("wall_reach_test")
+var world: Node3D
+
+
+# A level floor with a wall standing along x = FOOT, and a gentle hill behind, at -x.
+class Canyon extends RefCounted:
+	func height(x: float, _z: float) -> float:
+		if x > FOOT:
+			return (x - FOOT) * RISE
+		return maxf(-x - 4.0, 0.0) * 0.55
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	world = Node3D.new()
+	root.add_child(world)
+	var canyon := Canyon.new()
+	var floor_ring: Node3D = Telegraph.ring(world, canyon, Threat.Type.INSTANT, Vector3(1.0, 0.0, 0.0), 10.0)
+	_up_the_wall("ring on the floor", floor_ring, canyon, 0.0, [true, true, false, false])
+
+	var aimed: Node3D = Telegraph.ring(world, canyon, Threat.Type.INSTANT, _on_wall(canyon, 8.0, 0.0), 6.0)
+	_up_the_wall("ring aimed at a ball on the wall", aimed, canyon, 0.0, [true, true, true, true])
+
+	var side: Node3D = Telegraph.lane(world, canyon, Threat.Type.LANE, Vector3(1.0, 0.0, -20.0), Vector3.BACK, 40.0, 14.0)
+	_up_the_wall("street along the foot of the wall", side, canyon, 0.0, [true, true, false, false])
+
+	var into: Node3D = Telegraph.lane(world, canyon, Threat.Type.LANE, Vector3(-2.0, 0.0, 30.0), Vector3.RIGHT, 9.0, 4.0)
+	_up_the_wall("street aimed up the wall", into, canyon, 30.0, [true, true, true, true])
+
+	var slag := Hazard.new()
+	slag.ground = func(point: Vector3) -> float: return canyon.height(point.x, point.z)
+	slag.commit_annulus("slag", Threat.Type.INSTANT, Vector3(1.0, 0.0, 0.0), Vector2(0.0, 10.0), 3.5, 1.0, 0.5)
+	world.add_child(slag)
+	_up_the_wall("boss pool on the floor", slag, canyon, 0.0, [true, true, false, false])
+
+	var bolt := Hazard.new()
+	bolt.ground = slag.ground
+	bolt.commit_annulus("bolt", Threat.Type.INSTANT, Vector3(1.0, 0.0, 0.0), Vector2(0.0, 10.0), 3.5, 1.0, 0.5)
+	bolt.tall = true
+	world.add_child(bolt)
+	_up_the_wall("bolt from the sky", bolt, canyon, 0.0, [true, true, true, true])
+
+	var hill: Node3D = Telegraph.ring(world, canyon, Threat.Type.INSTANT, Vector3(-2.0, 0.0, 0.0), 12.0)
+	var crest := Vector3(-12.0, canyon.height(-12.0, 0.0) + Tuning.RADIUS, 0.0)
+	t.check("a hill 4 m above the blow's floor is still floor", canyon.height(-12.0, 0.0) > Reach.CLIMB_M
+		and hill.contains(crest))
+	quit(t.verdict())
+
+
+# The ball's centre when it rolls on the wall `up` metres above the floor.
+func _on_wall(canyon: Canyon, up: float, z: float) -> Vector3:
+	var x := FOOT + up / RISE - 0.001
+	return Vector3(x, canyon.height(x, z) + Tuning.RADIUS, z)
+
+
+func _up_the_wall(name: String, mark: Node3D, canyon: Canyon, z: float, hit: Array) -> void:
+	if mark.has_method("set_progress"):
+		mark.set_progress(0.5)
+	else:
+		mark.step(0.1)
+	if T.plant_active("--plant-mark-only-cap"):
+		mark.tall = true
+	var heights := [0.0, 1.5, 3.0, 8.0]
+	for i in heights.size():
+		var at := _on_wall(canyon, heights[i], z)
+		var where := "%s, %s m up the wall: " % [name, heights[i]]
+		t.eq(where + "the hit", mark.contains(at), hit[i])
+		t.eq(where + "the mark and the hit agree", _lit(mark.light(), canyon, at), mark.contains(at))
+
+
+# Whether the light takes the surface under the ball: the height window and the wall cut of
+# assets/shaders/ground_light.gdshader, read from the numbers the light holds.
+func _lit(light: GeometryInstance3D, canyon: Canyon, ball: Vector3) -> bool:
+	var surface := canyon.height(ball.x, ball.z)
+	var origin: Vector4 = light.get_instance_shader_parameter("origin")
+	var p := Vector2(ball.x - origin.x, ball.z - origin.z)
+	var band: Vector4 = light.get_instance_shader_parameter("band")
+	var above := surface - origin.y - (light.get_instance_shader_parameter("slope") as Vector2).dot(p)
+	if above < band.x or above > band.y:
+		return false
+	var middle: Vector4 = light.get_instance_shader_parameter("middle")
+	var near: Vector4 = light.get_instance_shader_parameter("floor_near")
+	var far: Vector4 = light.get_instance_shader_parameter("floor_far")
+	var from := Vector2(middle.x, middle.y)
+	var line := Vector2(middle.z, middle.w) - from
+	var along := clampf((p - from).dot(line) / maxf(line.length_squared(), 0.0001), 0.0, 1.0) * 7.0
+	var posts := [near.x, near.y, near.z, near.w, far.x, far.y, far.z, far.w]
+	var i := mini(int(along), 6)
+	var floor_y := lerpf(posts[i], posts[i + 1], along - i)
+	var rise := (canyon.height(ball.x + 0.5, ball.z) - canyon.height(ball.x - 0.5, ball.z))
+	var upright := 1.0 / sqrt(1.0 + rise * rise)
+	var climb: Vector2 = GroundLight.shared_material().get_shader_parameter("climb")
+	return not (upright < climb.y and surface - floor_y > climb.x)

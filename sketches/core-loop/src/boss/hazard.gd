@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
+const Reach := preload("res://src/combat/reach.gd")
 
 enum Shape { SECTOR, ANNULUS, LANE }
 enum { WARN, LIVE, DONE }
@@ -34,6 +35,9 @@ var back := 0.0
 var length := 0.0
 var half_width := 0.0
 var reach := 3.0
+# The blow really goes up, so it is not cut off on walls (reach.gd). Set after a commit.
+var tall := false
+var _reach := Reach.new()
 var ground := Callable()
 var ground_many := Callable()
 var excluded := Callable()
@@ -107,6 +111,7 @@ func _times(threat_type: int, warn: float, live: float) -> void:
 	type = threat_type
 	warn_seconds = maxf(warn_floor, warn)
 	live_seconds = live
+	tall = false
 	name = "Hazard_%s" % attack_id
 
 
@@ -231,6 +236,9 @@ func finish() -> void:
 
 func invalidate_ground() -> void:
 	_ground_cache.clear()
+	_reach.forget()
+	if _light != null:
+		_light.forget()
 	if _painter != null:
 		_painter.invalidate_ground()
 	_built = false
@@ -312,6 +320,10 @@ func contains(point: Vector3) -> bool:
 			in_shape = along >= -back and along <= length and absf(local.dot(side())) <= half_width
 	if not in_shape:
 		return false
+	if not tall and ground.is_valid():
+		_reach.lay(descriptor(), ground_at)
+		if not _reach.reaches(point, ground_at):
+			return false
 	var above := point.y - ground_at(point)
 	return above <= reach and above >= -2.0
 
@@ -346,6 +358,8 @@ static func _flat(v: Vector3) -> Vector3:
 func descriptor() -> Dictionary:
 	var d := {"type": type, "tone": Palette.HAZARD if color == Palette.BRASS else color, "centre": centre, "reach": reach, "progress": warn_fraction(),
 		"live": state == LIVE}
+	if tall:
+		d["tall"] = true
 	if fine_lines:
 		d["fine_lines"] = true
 		if state == WARN and is_instance_valid(_preceding_sweep) and not _preceding_sweep.is_done():

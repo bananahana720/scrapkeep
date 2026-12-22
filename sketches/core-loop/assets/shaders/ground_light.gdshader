@@ -11,6 +11,8 @@ render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_fro
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec3 ink : source_color = vec3(0.09, 0.07, 0.07);
 global uniform vec4 horde_sight_ball;
+// Metres a wall takes the light above the floor, and how upright a wall is (src/combat/reach.gd).
+uniform vec2 climb = vec2(2.0, 0.766);
 
 // xyz the zone's origin; w 0 for a disc or slice, 1 for a street.
 instance uniform vec4 origin;
@@ -28,6 +30,20 @@ instance uniform vec4 tone : source_color;
 instance uniform vec4 fill;
 // Ring segments left dark (hazard.gd RING_SEGMENTS), 24 bits to a word.
 instance uniform uvec2 open_bits;
+// The zone's middle line from the origin (x, z of both ends) and the ground height along it.
+instance uniform vec4 middle;
+instance uniform vec4 floor_near;
+instance uniform vec4 floor_far;
+
+float floor_under(vec2 p) {
+	vec2 line = middle.zw - middle.xy;
+	float share = clamp(dot(p - middle.xy, line) / max(dot(line, line), 0.0001), 0.0, 1.0);
+	float along = share * 7.0;
+	int i = min(int(along), 6);
+	float a = i < 4 ? floor_near[i] : floor_far[i - 4];
+	float b = i + 1 < 4 ? floor_near[i + 1] : floor_far[i - 3];
+	return mix(a, b, along - float(i));
+}
 
 float wrap_angle(float a) {
 	return mod(a + PI, TAU) - PI;
@@ -79,13 +95,17 @@ void fragment() {
 			discard;
 		}
 	}
-	// Surfaces that face up, to about 78 degrees from level: floors, banks and pipe walls, never
-	// the side of a wall or a machine.
 	face = normalize(face);
 	if (dot(face, CAMERA_POSITION_WORLD - at) < 0.0) {
 		face = -face;
 	}
-	float lie = smoothstep(0.17, 0.27, face.y);
+	// A wall takes the light only as high as the blow reaches up it.
+	if (face.y < climb.y && at.y - floor_under(p) > climb.x) {
+		discard;
+	}
+	// Surfaces that face up, to about 83 degrees from level: floors, banks and ridable walls,
+	// never the side of a box or a machine.
+	float lie = smoothstep(0.08, 0.16, face.y);
 
 	float u = 2.0;
 	float span = 1.0;

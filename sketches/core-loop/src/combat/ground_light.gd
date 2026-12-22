@@ -7,6 +7,7 @@ extends MeshInstance3D
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Reach := preload("res://src/combat/reach.gd")
 const SHADER_PATH := "res://assets/shaders/ground_light.gdshader"
 
 # What the light does with its share; the shader's numbers.
@@ -34,6 +35,7 @@ static var _drum: CylinderMesh
 static var _material: ShaderMaterial
 
 var _key := []
+var _reach := Reach.new()
 # Lowest and highest metres from the tilted ground plane that take the light.
 var _span := Vector2.ZERO
 # Below 1 for a lesser blow.
@@ -55,6 +57,7 @@ static func shared_material() -> ShaderMaterial:
 		_material = ShaderMaterial.new()
 		_material.shader = load(SHADER_PATH)
 		_material.render_priority = Threat.PRIORITY
+		_material.set_shader_parameter("climb", Vector2(Reach.CLIMB_M, Reach.WALL_Y))
 	return _material
 
 
@@ -106,6 +109,12 @@ func _process(delta: float) -> void:
 	set_instance_shader_parameter("fill", share)
 
 
+# The ground changed under the mark.
+func forget() -> void:
+	_key = []
+	_reach.forget()
+
+
 # The world box of what takes the light. The mesh is only a window onto it, and larger.
 func lit_box() -> AABB:
 	return _lit
@@ -132,7 +141,7 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 	var c: Vector3 = d["centre"]
 	var kind := kind_of(d)
 	var lane: bool = d["form"] == "lane"
-	var key: Array = [c, lane]
+	var key: Array = [c, lane, d.get("tall", false)]
 	if lane:
 		key.append_array([d["dir"], d["back"], d["length"], d["half_width"]])
 	else:
@@ -196,7 +205,7 @@ func _shape(d: Dictionary, ground: Callable) -> void:
 		half = Vector2((length + back) * 0.5, width)
 		for i in 7:
 			var at := c + along * lerpf(-back, length, i / 6.0)
-			for across: float in [-width, 0.0, width]:
+			for across: float in [-width, -width * 0.5, 0.0, width * 0.5, width]:
 				samples.append(at + side * across)
 		mesh = _box
 	else:
@@ -243,6 +252,19 @@ func _shape(d: Dictionary, ground: Callable) -> void:
 		low = minf(low, off)
 		high = maxf(high, off)
 	_span = Vector2(low - BELOW_M, high + ABOVE_M)
+	# The plane can stand well off the floor between samples, at the foot of a wall or in a pipe:
+	# take the light from the floor itself up to where the blow stops.
+	_reach.lay(d, ground)
+	for at in samples:
+		var plane := c.y + slope.x * (at.x - c.x) + slope.y * (at.z - c.z)
+		var under := _reach.floor_at(at) if not d.get("tall", false) else c.y
+		_span.x = minf(_span.x, under - plane - BELOW_M)
+		if not d.get("tall", false):
+			_span.y = maxf(_span.y, under + Reach.CLIMB_M + 0.2 - plane)
+	var floor_posts := _reach.posts
+	set_instance_shader_parameter("middle", Vector4(_reach.from.x - c.x, _reach.from.z - c.z, _reach.to.x - c.x, _reach.to.z - c.z))
+	set_instance_shader_parameter("floor_near", Vector4(floor_posts[0], floor_posts[1], floor_posts[2], floor_posts[3]))
+	set_instance_shader_parameter("floor_far", Vector4(floor_posts[4], floor_posts[5], floor_posts[6], floor_posts[7]))
 	set_instance_shader_parameter("origin", origin)
 	set_instance_shader_parameter("extent", extent)
 	set_instance_shader_parameter("slope", slope)

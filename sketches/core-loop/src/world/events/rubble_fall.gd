@@ -115,6 +115,7 @@ func _commit() -> void:
 	hazard = Hazard.new()
 	hazard.ground = ground_at
 	hazard.commit_annulus(id, Threat.Type.INSTANT, centre, Vector2(0.0, radius), REACH_M, warn_s, LIVE_S)
+	hazard.tall = true  # The slab comes down from above.
 	hazard.owner_voice = voice
 	hazard.mechanic_tag = tag
 	if _is_leaving and (not on_ball.is_valid() or not WarningGap.open(get_tree())):

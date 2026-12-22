@@ -5,6 +5,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
+const Reach := preload("res://src/combat/reach.gd")
 
 const PRIORITY := Threat.PRIORITY
 const LIFT := 0.2
@@ -24,6 +25,9 @@ var length := 0.0
 var width := 0.0
 var reach_up := 3.5
 var aerial := false
+# The blow really goes up, so it is not cut off on walls (reach.gd).
+var tall := false
+var _reach := Reach.new()
 var terrain
 var progress := 0.0
 var age := 0.0
@@ -172,6 +176,11 @@ static func ground_under(terrain_ref, point: Vector3) -> float:
 func contains(point: Vector3) -> bool:
 	if not _covers(point):
 		return false
+	if not aerial and not tall and terrain != null:
+		var height := func(at: Vector3) -> float: return ground_under(terrain, at)
+		_reach.lay(descriptor(), height)
+		if not _reach.reaches(point, height):
+			return false
 	var ground: float = center.y if aerial else (ground_under(terrain, point) if terrain != null else center.y)
 	var above := point.y - ground
 	return above <= reach_up and above >= (0.0 if aerial else -2.0)
@@ -298,6 +307,8 @@ func descriptor() -> Dictionary:
 		d["ground_strike"] = true
 	if _fine_lines:
 		d["fine_lines"] = true
+	if tall:
+		d["tall"] = true
 	match shape:
 		Shape.RING:
 			d["form"] = "radial"

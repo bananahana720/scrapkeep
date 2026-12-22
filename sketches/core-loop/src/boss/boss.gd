@@ -707,6 +707,7 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 	var band := Works.sweep_band(to_ball.length())
 	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, band, bearing - sweep * Rules.CRANE_SPAN * 0.5,
 		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, ChallengeDials.tell("brindle", Rules.CRANE_WARN, Hazard.MIN_WARN), Rules.CRANE_SWEEP)
+	h.tall = true  # The boom swings overhead and is not stopped by the lie of the ground.
 	var previous = _cranes[1 - i].get("hazard")
 	h.hold_fill_until_clear(previous)
 	var handover := 0.0
