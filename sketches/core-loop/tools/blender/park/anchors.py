@@ -670,137 +670,249 @@ def saguaro(base, variant):
 
 
 # World 3 pale granite cairn palette (encoded cleanly for anchor_cairn.gdshader:
-# neutral pale granite blocks, dark warm tarred mast, cool dark iron eye, bright cream linen band).
-GRANITE_A = ("aeaba5", "a4a19b", "86837e")
-GRANITE_B = ("a2a09a", "989690", "7c7a75")
-GRANITE_C = ("b6b3ac", "aba8a2", "8e8b85")
+# neutral pale granite blocks, dark warm tarred mast & cord, cool dark iron eye,
+# bright unbleached cream linen band).
+GRANITE_A = ("b4b1aa", "aaa7a0", "8c8983")
+GRANITE_B = ("a6a49e", "9c9a94", "807e79")
+GRANITE_C = ("bcb9b2", "b2afa8", "94918b")
 GRANITE_STONES = [GRANITE_A, GRANITE_B, GRANITE_C]
 TAR_MAST = ("2c251e", "241e18", "181410")
 CAIRN_IRON = ("4d525a", "42474f", "32363d")
 LINEN_CREAM = ("f5edd6", "efe4c8", "d6c9a8")
 
+
+def _stone_slab(base, y_lo, y_hi, rad_lo, rad_hi, sides, center, yaw, tilt_x, tilt_z, tone, rng,
+                rad_scale_x=1.0, rad_scale_z=1.0, asym=0.14):
+    """Add one closed angular 4-to-6-sided granite block with flat split faces,
+    gentle tilt so no horizontal ring runs all the way round, and XY clamped
+    strictly inside [-3.94, 3.94] so bevel/polish never leaves the post box."""
+    cx, cz = center
+    ym = (y_lo + y_hi) * 0.5
+    half_h = (y_hi - y_lo) * 0.5
+    rad_jitter = [1.0 + rng.uniform(-asym, asym) for _ in range(sides)]
+    top_scale = [rng.uniform(0.92, 1.06) for _ in range(sides)]
+    cos_x, sin_x = math.cos(tilt_x), math.sin(tilt_x)
+    cos_z, sin_z = math.cos(tilt_z), math.sin(tilt_z)
+    lim = POST_HALF - 0.08
+
+    def _xform(lx, ly, lz):
+        # Tilt around X then Z, then translate and clamp inside post box footprint.
+        y1 = ly * cos_x - lz * sin_x
+        z1 = ly * sin_x + lz * cos_x
+        x2 = lx * cos_z - y1 * sin_z
+        y2 = lx * sin_z + y1 * cos_z
+        wx = max(-lim, min(lim, cx + x2))
+        wz = max(-lim, min(lim, cz + z1))
+        wy = max(-SINK, min(TOP, ym + y2))
+        return (wx, wy, wz)
+
+    lo_pts = []
+    hi_pts = []
+    for i in range(sides):
+        a = yaw + 2.0 * math.pi * i / sides + rng.uniform(-0.14, 0.14)
+        ca, sa = math.cos(a), math.sin(a)
+        rl = rad_lo * rad_jitter[i]
+        rh = rad_hi * rad_jitter[i] * top_scale[i]
+        # Undercut / slope each corner height subtly so edges are never perfectly level.
+        yl = -half_h + (0.0 if y_lo <= -SINK + 0.01 else rng.uniform(-0.10, 0.10) * min(1.0, half_h))
+        yh = half_h + rng.uniform(-0.11, 0.11) * min(1.0, half_h)
+        p_lo = _xform(ca * rl * rad_scale_x, yl, sa * rl * rad_scale_z)
+        p_hi = _xform(ca * rh * rad_scale_x, yh, sa * rh * rad_scale_z)
+        if y_lo <= -SINK + 0.01:
+            p_lo = (p_lo[0], -SINK, p_lo[2])
+        lo_pts.append(p_lo)
+        hi_pts.append(p_hi)
+
+    verts = lo_pts + hi_pts
+    faces = []
+    for i in range(sides):
+        j = (i + 1) % sides
+        faces.append((i, j, sides + j, sides + i))
+    faces.append(tuple(range(sides, 2 * sides)))
+    faces.append(tuple(range(sides - 1, -1, -1)))
+    base.add(verts, faces, tone, mottle=0.04, centre=(cx, ym, cz))
+
+
+def _hanging_ribbon(base, anchor, side_dir, drop_len, w_top, w_end, thick, tone, twist=0.22):
+    """Curved solid cloth end sweeping outward and downward at ~42-50 deg so
+    all 1.65-1.95 m hangs free in open air clear of the top granite block."""
+    ax, ay, az = anchor
+    dx, dz = side_dir
+    dlen = max(1e-5, math.hypot(dx, dz))
+    dx, dz = dx / dlen, dz / dlen
+    # Perpendicular horizontal axis for ribbon width
+    px, pz = -dz, dx
+    segs = 5
+    verts = []
+    out_span = drop_len * 0.72
+    drop_span = drop_len * 0.69
+    for s in range(segs + 1):
+        t = s / segs
+        # Gentle catenary/wind sag: pulls clear outward first, then droops steeply near tip.
+        out = out_span * (1.28 * t - 0.28 * t * t)
+        dy = -drop_span * (0.45 * t + 0.55 * t * t)
+        cx = ax + dx * out
+        cy = ay + dy
+        cz = az + dz * out
+        hw = 0.5 * (w_top + (w_end - w_top) * t)
+        ht = 0.5 * thick * (1.0 - 0.12 * t)
+        tw = twist * t
+        ct, st = math.cos(tw), math.sin(tw)
+        wx, wz = px * ct + dx * st, pz * ct + dz * st
+        nx, nz = dx * ct - px * st, dz * ct - pz * st
+        # Orient ribbon face roughly upright-diagonal (tilted slightly across its width too).
+        verts.extend([
+            (cx - wx * hw - nx * ht, cy + hw * 0.18, cz - wz * hw - nz * ht),
+            (cx + wx * hw - nx * ht, cy - hw * 0.18, cz + wz * hw - nz * ht),
+            (cx + wx * hw + nx * ht, cy - hw * 0.18, cz + wz * hw + nz * ht),
+            (cx - wx * hw + nx * ht, cy + hw * 0.18, cz - wz * hw + nz * ht),
+        ])
+    faces = []
+    for s in range(segs):
+        a0 = s * 4
+        b0 = (s + 1) * 4
+        for k in range(4):
+            kn = (k + 1) % 4
+            faces.append((a0 + k, a0 + kn, b0 + kn, b0 + k))
+    faces.append((0, 3, 2, 1))
+    end = segs * 4
+    faces.append((end, end + 1, end + 2, end + 3))
+    base.add(verts, faces, tone, mottle=0.02)
+
+
+# Three distinct hand-piled dry-stone cairn stacks (5..8 angular blocks each,
+# 4..6 flat sides, 0.3..0.6 m horizontal shifts, one thin wedge stone, one clear
+# overhanging block, broad base filling +/-4 m solid box in y = 0..3 m).
+# Block tuple: (y_lo, y_hi, rad_lo, rad_hi, sides, cx, cz, yaw_deg, tilt_x_deg, tilt_z_deg, sx, sz)
 CAIRN_V = {
     "a": {
-        "sides": 9,
-        "h": [1.95, 1.75, 1.65, 1.45, 1.35],
-        "r": [3.55, 3.00, 2.55, 2.05, 1.65],
-        "drift": [(0.0, 0.0), (0.14, 0.04), (0.28, 0.08), (0.36, 0.06), (0.42, 0.04)],
-        "mast_bot": 6.85,
-        "mast_r": 0.28,
-        "tail_side": 1.0,
-        "tail_mode": "pennant",
-        "extra_stone": (-2.45, 0.05, 0.65, 0.95, 0.72, 0.85),
+        "blocks": [
+            (-1.00, 1.15, 3.65, 3.45, 5,  0.10, -0.08,  14,  2.5, -2.0, 1.06, 1.04),
+            ( 0.85, 2.38, 3.35, 3.05, 6, -0.35,  0.22,  48, -4.5,  3.5, 1.04, 1.02),
+            ( 2.10, 3.45, 2.75, 2.55, 4,  0.18, -0.18,  22,  5.0, -4.0, 1.08, 0.96),
+            # Thin wedge stone tucked beneath block 4 on the +X side
+            ( 3.22, 3.62, 1.45, 1.25, 4,  0.88,  0.12,   8, -6.5,  5.0, 1.22, 0.72),
+            # Clearly overhanging slab cantilevering +X
+            ( 3.38, 4.72, 2.85, 2.70, 5,  0.62,  0.18,  72, -3.5,  6.0, 1.12, 0.92),
+            ( 4.46, 5.75, 2.25, 1.98, 6,  0.12, -0.22, 118,  5.5, -4.5, 1.00, 1.08),
+            ( 5.52, 6.82, 1.82, 1.56, 5,  0.48,  0.14,  34, -4.0,  3.5, 1.02, 0.95),
+        ],
+        # Low angular foot stones filling the 0..3 m solid box edges cleanly
+        "buttresses": [
+            (-1.00, 1.65, 1.65, 1.35, 4, -2.42,  2.15,  32, -4.0,  4.0, 1.02, 1.04),
+            (-1.00, 1.50, 1.55, 1.25, 4,  2.38, -2.20,  64,  3.0, -5.0, 1.04, 0.98),
+            (-1.00, 2.25, 1.60, 1.20, 5, -2.35, -2.25,  18,  5.0,  3.0, 1.00, 1.02),
+            (-1.00, 1.95, 1.55, 1.25, 4,  2.42,  2.22,  45, -3.5, -4.0, 1.00, 1.00),
+        ],
+        "mast": (0.48, 0.14, 6.62, 0.31),
+        "tail": ((0.88, 0.45), 1.85, 0.62, 0.38, 0.14, 0.25),
     },
     "b": {
-        "sides": 8,
-        "h": [1.65, 1.40, 1.35, 1.30, 1.30, 1.25],
-        "r": [3.45, 2.95, 2.65, 2.25, 1.95, 1.55],
-        "drift": [(0.0, 0.0), (0.22, 0.12), (0.50, 0.26), (0.78, 0.36), (0.98, 0.40), (1.10, 0.36)],
-        "mast_bot": 6.95,
-        "mast_r": 0.30,
-        "tail_side": -1.0,
-        "tail_mode": "drape",
-        "extra_stone": (-2.30, 0.10, -0.85, 1.05, 0.88, 0.92),
+        "blocks": [
+            (-1.00, 0.95, 3.60, 3.40, 6, -0.10,  0.12,   6, -2.0,  3.0, 1.05, 1.06),
+            ( 0.72, 1.92, 3.25, 3.00, 4,  0.38, -0.22,  38,  4.0, -5.0, 1.08, 0.98),
+            ( 1.68, 2.86, 2.88, 2.68, 5, -0.18,  0.24,  76, -5.5,  3.5, 1.02, 1.06),
+            ( 2.62, 3.66, 2.48, 2.25, 6,  0.36, -0.14,  18,  6.0, -4.0, 1.06, 0.96),
+            # Thin wedge stone tucked on the -X face
+            ( 3.46, 3.84, 1.38, 1.18, 4, -0.82, -0.18,  28,  5.5, -6.5, 1.18, 0.72),
+            # Broad overhanging shelf cantilevering strongly toward -X
+            ( 3.62, 4.68, 2.95, 2.75, 5, -0.64, -0.24, 108,  3.0, -6.5, 1.14, 0.92),
+            ( 4.46, 5.64, 2.15, 1.92, 4, -0.14,  0.24,  52, -5.0,  4.5, 1.04, 1.02),
+            ( 5.42, 6.80, 1.74, 1.48, 6, -0.52, -0.10,  14,  4.5, -3.5, 0.96, 1.08),
+        ],
+        "buttresses": [
+            (-1.00, 1.80, 1.62, 1.30, 5,  2.42,  2.22,  24, -4.0, -4.5, 1.02, 1.02),
+            (-1.00, 1.55, 1.60, 1.28, 4, -2.42, -2.20,  58,  4.5,  3.5, 1.00, 1.02),
+            (-1.00, 2.35, 1.58, 1.22, 4,  2.40, -2.18,  12,  3.5, -5.0, 1.02, 1.00),
+            (-1.00, 1.90, 1.58, 1.26, 5, -2.38,  2.24,  42, -5.0,  3.5, 1.00, 1.00),
+        ],
+        "mast": (-0.52, -0.10, 6.60, 0.32),
+        "tail": ((-0.92, 0.38), 1.92, 0.62, 0.38, 0.14, -0.28),
     },
     "c": {
-        "sides": 10,
-        "h": [2.45, 2.15, 1.75, 1.80],
-        "r": [3.65, 2.35, 2.98, 1.85],
-        "drift": [(0.0, 0.0), (-0.12, 0.08), (-0.28, 0.14), (-0.18, 0.06)],
-        "mast_bot": 6.80,
-        "mast_r": 0.34,
-        "tail_side": 1.0,
-        "tail_mode": "twin",
-        "extra_stone": (2.35, 0.10, 0.75, 0.92, 0.78, 0.88),
+        "blocks": [
+            (-1.00, 1.45, 3.68, 3.42, 4,  0.00,  0.05,  42,  2.0, -2.5, 1.08, 1.06),
+            ( 1.20, 2.95, 2.85, 2.60, 5, -0.44, -0.16,  14, -5.5,  4.5, 1.04, 1.04),
+            # Thin wedge stone jammed beneath wide tabletop overhang on +X
+            ( 2.74, 3.14, 1.48, 1.28, 4,  0.76,  0.22,  22, -6.0,  6.5, 1.24, 0.70),
+            # Chunky wide overhanging tabletop block shifted +X
+            ( 2.92, 4.78, 3.12, 2.90, 6,  0.46,  0.18,  68,  3.5, -4.5, 1.08, 0.96),
+            ( 4.54, 6.84, 2.18, 1.88, 5, -0.04, -0.20, 102, -4.5,  4.0, 1.02, 1.06),
+        ],
+        "buttresses": [
+            (-1.00, 2.10, 1.66, 1.34, 4, -2.42,  2.20,  16, -3.5,  4.5, 1.02, 1.00),
+            (-1.00, 1.95, 1.62, 1.30, 5,  2.42, -2.18,  52,  4.0, -4.0, 1.02, 1.02),
+            (-1.00, 2.40, 1.60, 1.24, 4,  2.38,  2.22,  28, -4.5, -3.5, 1.00, 1.02),
+            (-1.00, 1.75, 1.60, 1.28, 4, -2.40, -2.22,  66,  5.0,  3.0, 1.00, 1.00),
+        ],
+        "mast": (-0.04, -0.20, 6.64, 0.34),
+        "tail": ((0.62, -0.78), 1.78, 0.64, 0.40, 0.14, 0.22),
     },
 }
 
 
 def cairn(base, variant):
-    """Hand-piled pale granite cairn (moss added on north face in shader) with
-    a single tarred-timber mast, iron eye ring, and worn cream linen band."""
+    """Hand-piled pale granite cairn (moss on ledges, joints, and foot in shader)
+    with a tarred timber mast, forged iron eye, and wound cream hook band with
+    double tarred cord and one loose hanging end."""
     p = CAIRN_V[variant]
     r = base.rng
-    overlap = 0.08
-    hs = p["h"]
-    span = (p["mast_bot"] + 0.18) + SINK + overlap * (len(hs) - 1)
-    hs = [h * span / sum(hs) for h in hs]
-    y = -SINK
-    below_top = None
-    mast_x = mast_z = 0.0
-    for k, (h, rad, (dx, dz)) in enumerate(zip(hs, p["r"], p["drift"])):
-        sides = p["sides"]
-        base.look = {"bevel": 0.14, "sharp": 68.0, "segments": 1}
-        taper = r.uniform(0.88, 0.98) if variant != "c" or k != 2 else 1.02
+    base.look = {"bevel": 0.0, "sharp": 52.0}
+
+    for k, (ylo, yhi, rlo, rhi, sides, cx, cz, yaw_d, tx_d, tz_d, sx, sz) in enumerate(p["blocks"]):
         tone = GRANITE_STONES[(k + (0 if variant == "a" else 1 if variant == "b" else 2)) % len(GRANITE_STONES)]
-        phase = r.uniform(0, 2 * math.pi)
-        radii = jitter(r, sides, 0.14)
-        cx = dx + r.uniform(-0.10, 0.10)
-        cz = dz + r.uniform(-0.10, 0.10)
-        # Keep footprint safely inside [-4, 4]
-        lim = max(0.0, POST_HALF - 0.18 - rad * max(radii))
-        cx = max(-lim, min(lim, cx))
-        cz = max(-lim, min(lim, cz))
-        lo_ring, top_ring = base.frustum(y, y + h, rad, rad * taper, sides, tone, (cx, cz), (cx, cz),
-                                         phase=phase, radii=radii, caps=(False, True), mottle=0.05)
-        if below_top is not None:
-            base.floor(lo_ring, tone, 0.05)
-            base.joints.append(("stone %d" % k, lo_ring, below_top, 0.25))
-        below_top = top_ring
-        y += h - overlap
-        mast_x, mast_z = cx, cz
-    ytop = y + overlap
+        _stone_slab(base, ylo, yhi, rlo, rhi, sides, (cx, cz),
+                    math.radians(yaw_d), math.radians(tx_d), math.radians(tz_d),
+                    tone, r, rad_scale_x=sx, rad_scale_z=sz, asym=0.14)
 
-    # Single loose counterbalance / buttress granite block wedged at base
-    ex, ey, ez, sx, sy, sz = p["extra_stone"]
-    base.look = {"bevel": 0.10, "sharp": 70.0}
-    base.rock((ex, ey, ez), (sx, sy, sz), GRANITE_B)
+    for k, (ylo, yhi, rlo, rhi, sides, cx, cz, yaw_d, tx_d, tz_d, sx, sz) in enumerate(p["buttresses"]):
+        tone = GRANITE_STONES[(k + 1) % len(GRANITE_STONES)]
+        _stone_slab(base, ylo, yhi, rlo, rhi, sides, (cx, cz),
+                    math.radians(yaw_d), math.radians(tx_d), math.radians(tz_d),
+                    tone, r, rad_scale_x=sx, rad_scale_z=sz, asym=0.10)
 
+    mast_x, mast_z, ytop, mr = p["mast"]
     # Short tarred-timber mast wedged cleanly into the top granite block (ytop -> TOP 9.0)
-    mr = p["mast_r"]
-    base.look = {"bevel": 0.03, "sharp": 60.0}
-    base.frustum(ytop - 0.25, TOP, mr * 1.06, mr * 0.90, 8, TAR_MAST,
+    base.look = {"bevel": 0.0, "sharp": 58.0}
+    base.frustum(ytop - 0.35, TOP, mr * 1.06, mr * 0.90, 8, TAR_MAST,
                  (mast_x, mast_z), (mast_x, mast_z), caps=(False, True), mottle=0.03)
     # Wooden wedges bracing the mast base inside the stone top
     for wk in range(3 if variant == "c" else 2):
-        wa = wk * (2.0 * math.pi / (3 if variant == "c" else 2)) + 0.4
-        wx = mast_x + math.cos(wa) * (mr * 1.25)
-        wz = mast_z + math.sin(wa) * (mr * 1.25)
-        base.box((wx - 0.14, ytop - 0.12, wz - 0.14), (wx + 0.14, ytop + 0.36, wz + 0.14),
+        wa = wk * (2.0 * math.pi / (3 if variant == "c" else 2)) + 0.45
+        wx = mast_x + math.cos(wa) * (mr * 1.32)
+        wz = mast_z + math.sin(wa) * (mr * 1.32)
+        base.box((wx - 0.14, ytop - 0.14, wz - 0.14), (wx + 0.14, ytop + 0.36, wz + 0.14),
                  TAR_MAST, skip=("-y",), mottle=0.02)
 
-    # Forged iron collar cap & thick eye ring near top (hook point stays ~y 8.45..8.55)
+    # Forged iron collar cap & thick eye ring near top (hook point stays y = 8.52)
     eye_y = TOP - 0.48
-    base.look = {"bevel": 0.02}
-    base.frustum(eye_y - 0.22, eye_y + 0.22, mr * 1.18, mr * 1.18, 8, CAIRN_IRON,
-                 (mast_x, mast_z), (mast_x, mast_z), caps=(True, True), mottle=0.02)
     base.look = {"bevel": 0.0}
-    base.ring((mast_x + mr * 0.95, eye_y, mast_z), 0.42, 0.10, CAIRN_IRON, segments=10, sides=4)
-
-    # Bold worn cream linen band tied right below the iron eye (reads at 80 m vs stone & cloud!)
-    band_lo = ytop + 0.34
-    band_hi = eye_y - 0.22
-    base.look = {"bevel": 0.02}
-    base.frustum(band_lo, band_hi, mr * 1.38, mr * 1.34, 8, LINEN_CREAM,
+    base.frustum(eye_y - 0.18, eye_y + 0.22, mr * 1.22, mr * 1.20, 8, CAIRN_IRON,
                  (mast_x, mast_z), (mast_x, mast_z), caps=(True, True), mottle=0.02)
-    # Fluttering / draped cream cloth tail(s) for unmistakable silhouette sign
-    ts = p["tail_side"]
-    tmode = p["tail_mode"]
-    if tmode == "pennant":
-        base.box((mast_x + mr * 1.20 * ts, band_lo + 0.04, mast_z - 0.08),
-                 (mast_x + (mr * 1.20 + 0.95) * ts, band_hi - 0.06, mast_z + 0.08),
-                 LINEN_CREAM, mottle=0.02)
-    elif tmode == "drape":
-        base.box((mast_x + (mr * 1.20 + 0.62) * ts, band_lo - 0.26, mast_z - 0.09),
-                 (mast_x + mr * 1.15 * ts, band_hi - 0.04, mast_z + 0.09),
-                 LINEN_CREAM, mottle=0.02)
-    else:  # twin
-        for side_s in (-1.0, 1.0):
-            x0 = mast_x + mr * 1.18 * side_s
-            x1 = mast_x + (mr * 1.18 + 0.52) * side_s
-            base.box((min(x0, x1), band_lo - 0.16, mast_z - 0.08),
-                     (max(x0, x1), band_hi - 0.08, mast_z + 0.08),
-                     LINEN_CREAM, mottle=0.02)
+    base.ring((mast_x + mr * 0.98, eye_y, mast_z), 0.42, 0.10, CAIRN_IRON, segments=10, sides=4)
+
+    # Wound cream linen band (~1.05 m high) framed by dark tarred cord above & below
+    band_hi = eye_y - 0.32
+    band_lo = band_hi - 1.05
+    band_mid = 0.5 * (band_lo + band_hi)
+    # Lower and upper dark tarred cord lashings
+    base.frustum(band_lo - 0.17, band_lo, mr * 1.66, mr * 1.68, 8, TAR_MAST,
+                 (mast_x, mast_z), (mast_x, mast_z), caps=(True, True), mottle=0.02)
+    base.frustum(band_hi, band_hi + 0.15, mr * 1.68, mr * 1.64, 8, TAR_MAST,
+                 (mast_x, mast_z), (mast_x, mast_z), caps=(True, True), mottle=0.02)
+    # Wound cloth body with gentle wrapped bulge at mid-height
+    base.frustum(band_lo, band_mid, mr * 1.50, mr * 1.62, 8, LINEN_CREAM,
+                 (mast_x, mast_z), (mast_x, mast_z), caps=(True, False), mottle=0.02)
+    base.frustum(band_mid, band_hi, mr * 1.62, mr * 1.48, 8, LINEN_CREAM,
+                 (mast_x, mast_z), (mast_x, mast_z), caps=(False, True), mottle=0.02)
+
+    # One loose cream cloth end sweeping outward & downward (1.75..1.92 m, fully clear of top stone)
+    tail_dir, tail_len, w_top, w_end, thick, twist = p["tail"]
+    dl = max(1e-5, math.hypot(tail_dir[0], tail_dir[1]))
+    tdx, tdz = tail_dir[0] / dl, tail_dir[1] / dl
+    anchor = (mast_x + tdx * mr * 1.56, band_hi - 0.16, mast_z + tdz * mr * 1.56)
+    base.look = {"bevel": 0.0}
+    _hanging_ribbon(base, anchor, (tdx, tdz), tail_len, w_top, w_end, thick, LINEN_CREAM, twist=twist)
 
 
 FAMILIES = {"hoodoo": (hoodoo, 1301), "basalt": (basalt, 1311), "timber": (timber, 1321), "saguaro": (saguaro, 1331), "cairn": (cairn, 1341)}

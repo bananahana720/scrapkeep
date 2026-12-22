@@ -1,9 +1,10 @@
 shader_type spatial;
 
-// Single-draw shader for Islands anchor_cairn_{a,b,c}: wears the exact World 3
-// granite from highdraft_surface.gdshaderinc on stone blocks, adds weathered moss
-// on the north side (-Z), and keeps the tarred mast, forged iron eye, and worn
-// cream linen band crisp from 80 m against both stone and cloud.
+// Single-draw shader for Islands anchor_cairn_{a,b,c}: wears the World 3
+// granite from highdraft_surface.gdshaderinc on stone blocks, places patchy
+// moss only on ledges, in joints, and at the foot, and keeps the tarred mast
+// and cord, forged iron eye, and wound cream linen band crisp from 80 m against
+// both stone and cloud.
 
 #include "res://assets/shaders/world_surface.gdshaderinc"
 #include "res://assets/park/highdraft_surface.gdshaderinc"
@@ -35,18 +36,19 @@ void fragment() {
 	vec3 n_w = normalize(world_nrm);
 	if (is_cream) {
 		// Worn cream linen hook sign: matte unbleached cloth, bright enough from 80 m.
-		float weave = world_patch(local_pos.xy * 11.0 + local_pos.z * 7.0) * 0.07;
-		ALBEDO = vec3(0.92, 0.86, 0.70) * (0.94 + weave);
-		ROUGHNESS = 0.92;
+		float weave = world_patch(local_pos.xy * 11.0 + local_pos.z * 7.0) * 0.08;
+		float fold_shade = 0.90 + 0.10 * sin(local_pos.y * 14.0 + local_pos.x * 5.0);
+		ALBEDO = vec3(0.95, 0.89, 0.72) * (0.94 + weave) * fold_shade;
+		ROUGHNESS = 0.93;
 		METALLIC = 0.0;
-		SPECULAR = 0.12;
+		SPECULAR = 0.10;
 	} else if (is_tar) {
-		// Dark tarred timber mast & wedges (strong contrast framing the cream band).
-		float grain = world_patch(vec2(local_pos.x * 5.0 + local_pos.z * 5.0, local_pos.y * 1.4)) * 0.025;
-		ALBEDO = vec3(0.052, 0.041, 0.032) + vec3(grain);
-		ROUGHNESS = 0.86;
+		// Dark tarred timber mast, wedges, and cord lashings framing the cream band.
+		float grain = world_patch(vec2(local_pos.x * 5.0 + local_pos.z * 5.0, local_pos.y * 1.4)) * 0.02;
+		ALBEDO = vec3(0.042, 0.034, 0.026) + vec3(grain);
+		ROUGHNESS = 0.88;
 		METALLIC = 0.02;
-		SPECULAR = 0.22;
+		SPECULAR = 0.20;
 	} else if (is_iron) {
 		// Forged dark gunmetal iron collar & hook eye.
 		ALBEDO = vec3(0.11, 0.12, 0.135);
@@ -54,18 +56,32 @@ void fragment() {
 		METALLIC = 0.68;
 		SPECULAR = 0.50;
 	} else {
-		// Pale World 3 granite from high_rock (exact wall granite of 1034515b21).
+		// Pale World 3 granite from high_rock.
 		Surface rock = high_rock(world_pos, n_w, 0.0, 0.0, world_pos);
-		vec3 col = rock.albedo * mix(vec3(1.06, 1.05, 1.02), vec3(0.92, 0.91, 0.89), clamp(sat * 2.0, 0.0, 1.0));
-		// Slightly darken base foot where cairn sits on the deck/cloth.
-		float foot = 1.0 - smoothstep(0.0, 2.2, local_pos.y);
-		col *= mix(1.0, 0.68, foot * 0.55);
-		// Weathered olive-sage moss on the north side (-Z) and shaded lower ledges.
-		float north = smoothstep(0.10, 0.65, -n_w.z + n_w.y * 0.22);
-		float patch_n = world_patch(world_pos.xz * 0.45 + world_pos.y * 0.35);
-		float moss = north * smoothstep(0.28, 0.68, patch_n) * (0.45 + 0.55 * (1.0 - smoothstep(2.0, 7.2, local_pos.y)));
-		vec3 moss_col = mix(vec3(0.19, 0.23, 0.13), vec3(0.29, 0.33, 0.19), patch_n);
-		ALBEDO = mix(col, moss_col, clamp(moss * 0.82, 0.0, 0.82));
+		vec3 col = rock.albedo * mix(vec3(1.08, 1.07, 1.04), vec3(0.93, 0.92, 0.90), clamp(sat * 2.0, 0.0, 1.0));
+		// Slightly darken base foot where cairn meets the deck.
+		float foot_dark = 1.0 - smoothstep(0.0, 1.6, local_pos.y);
+		col *= mix(1.0, 0.72, foot_dark * 0.48);
+
+		// Patchy moss ONLY on flat ledges, in shaded joints, and at the very foot.
+		// Mid-block vertical faces stay pale granite (never a green post).
+		float patch_a = world_patch(world_pos.xz * 0.75 + world_pos.y * 0.55);
+		float patch_b = world_patch(world_pos.xz * 1.9 - world_pos.y * 1.1);
+		float clump = smoothstep(0.38, 0.74, 0.65 * patch_a + 0.35 * patch_b);
+		float north_bias = mix(0.65, 1.0, clamp(-n_w.z * 0.5 + 0.5, 0.0, 1.0));
+
+		// 1. Ledges (upward-facing stone tops).
+		float ledge = smoothstep(0.56, 0.84, n_w.y) * clump * north_bias * 0.80;
+		// 2. Joints & recesses (baked AO darkening + tight low-occlusion rock seams).
+		float baked_crevice = 1.0 - smoothstep(0.24, 0.44, luma);
+		float joint = max(baked_crevice, (1.0 - smoothstep(0.30, 0.56, rock.occlusion)) * 0.85);
+		joint *= smoothstep(0.30, 0.72, patch_a) * north_bias * (1.0 - smoothstep(5.8, 6.9, local_pos.y)) * 0.72;
+		// 3. Foot edge meeting the turf.
+		float foot_moss = (1.0 - smoothstep(0.05, 0.95, local_pos.y)) * clump * north_bias * 0.75;
+
+		float moss = clamp(max(ledge, max(joint, foot_moss)), 0.0, 0.82);
+		vec3 moss_col = mix(vec3(0.18, 0.22, 0.11), vec3(0.29, 0.33, 0.17), patch_b);
+		ALBEDO = mix(col, moss_col, moss);
 		NORMAL = normalize(mat3(VIEW_MATRIX) * rock.normal);
 		ROUGHNESS = mix(rock.roughness, 0.96, moss);
 		METALLIC = 0.0;
