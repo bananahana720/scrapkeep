@@ -7,6 +7,7 @@ const Layout := preload("res://src/world/camp_layout.gd")
 const Ground := preload("res://src/world/camp_ground.gd")
 const Yard := preload("res://src/world/camp_yard.gd")
 const Gate := preload("res://src/world/camp_gate.gd")
+const Breath := preload("res://src/world/camp_breath.gd")
 const Horizon := preload("res://src/world/camp_horizon.gd")
 const Progress := preload("res://src/core/progress.gd")
 const Fence := preload("res://src/world/camp_fence.gd")
@@ -113,6 +114,7 @@ var _look_owner: Node3D
 var land: Ground
 var yard: Yard
 var gate: Gate
+var breath: Breath
 var fence: Fence
 var horizon: Horizon
 var _to_build: Array[Callable] = []
@@ -560,9 +562,9 @@ func _physics_process(delta: float) -> void:
 		_place_ball()
 
 
-func puff(at: Vector3, many: int) -> void:
+func puff(at: Vector3, many: int, colour := Breath.STEAM) -> void:
 	if _motion_enabled():
-		FxLibrary.burst(root, "steam_puff", HUB_ORIGIN + at, many)
+		breath.blow(at, many, colour)
 
 
 func _on_ring(at: Vector3, points: int) -> void:
@@ -573,7 +575,7 @@ func _on_ring(at: Vector3, points: int) -> void:
 
 
 func _on_fence_broke(_panel: int, at: Vector3) -> void:
-	puff(at, 5)
+	puff(at, 9, Breath.DUST)
 	var audio = game.audio()
 	if audio != null:
 		audio.play_at("bay_pins", root.position + at)
@@ -649,6 +651,8 @@ func _furnish() -> void:
 	gate = Gate.new()
 	root.add_child(gate)
 	gate.setup(yard)
+	breath = Breath.new()
+	root.add_child(breath)
 	gate.leaked.connect(puff)
 	fence = Fence.new()
 	root.add_child(fence)
@@ -951,7 +955,7 @@ func _pet_react() -> void:
 	pet_reactions += 1
 	if is_instance_valid(root) and _motion_enabled():
 		FxLibrary.burst(root, "brass_spark", _pet.global_position + Vector3.UP * 0.8, 8, Palette.BRASS)
-		FxLibrary.burst(root, "steam_puff", _pet.global_position + Vector3.UP * 0.2, 4)
+		puff(root.to_local(_pet.global_position) + Vector3.UP * 0.2, 4, Breath.DUST)
 	var audio = game.audio()
 	if audio != null:
 		audio.chirp("primer_set")

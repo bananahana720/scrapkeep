@@ -423,16 +423,24 @@ func _fire() -> void:
 	burn.shader = load("res://assets/park/camp/camp_fire.gdshader")
 	flames.material_override = burn
 	holder.add_child(flames)
+	_smoke(holder, Vector3(0.36, 2.32, -0.1), Vector2(1.5, 2.3))
+	_smoke(holder, Vector3(-0.1, 2.2, 0.35), Vector2(3.2, 6.5), Color(0.58, 0.50, 0.50), 0.26)
+
+
+# A thread of steam or smoke that stands over `foot`.
+func _smoke(holder: Node3D, foot: Vector3, size: Vector2, tint := Color(0.86, 0.72, 0.64), thick := 0.42) -> void:
 	var steam := MeshInstance3D.new()
 	steam.name = "Steam"
 	var card := QuadMesh.new()
-	card.size = Vector2(1.5, 2.3)
+	card.size = size
 	steam.mesh = card
-	steam.position = Vector3(0.36, 2.32 + card.size.y * 0.5, -0.1)
+	steam.position = foot + Vector3.UP * size.y * 0.5
 	steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	steam.extra_cull_margin = 1.5
 	var wisp := ShaderMaterial.new()
 	wisp.shader = load("res://assets/park/camp/camp_steam.gdshader")
+	wisp.set_shader_parameter("tint", tint)
+	wisp.set_shader_parameter("thick", thick)
 	steam.material_override = wisp
 	holder.add_child(steam)
 
@@ -518,6 +526,7 @@ func _wagon() -> void:
 				kit.box(Vector3(0.4 if k % 2 == 0 else 2.4, 0.27, 2.9 if k % 2 == 0 else 0.4), Transform3D(Basis(Vector3.UP, 0.05 * sin(k * 2.0)),
 					Vector3(x, _drop("wagon", x, 0.0) + 0.12 + k * 0.27, 0.0 if k % 2 == 0 else 0.9)), "timber")
 	var holder := _hold(kit, "wagon", {"window_light": Vector3(-2.2, FLOOR + 1.6, 2.6), "door_light": Vector3(1.7, FLOOR + 1.6, 0.6), "chimney": Vector3(3.45, FLOOR + HIGH + 2.5, -0.7)})
+	_smoke(holder, Vector3(3.45, FLOOR + HIGH + 1.9, -0.7), Vector2(3.0, 6.4), Color(0.78, 0.74, 0.80), 0.62)
 	_solid_box(holder, Vector3(LONG + 0.2, 4.6, DEEP + 0.2), Vector3(0.0, 2.3, 0.0))
 
 
