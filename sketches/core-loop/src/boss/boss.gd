@@ -1277,6 +1277,7 @@ func _commit_charge(cued := false) -> void:
 	var aim := ball
 	if not into_wall or to_ball.length() > 20.0:
 		aim = PackPressure.lead_aim(ctx.player, from, warn, Rules.CHARGE_SPEED, half + CHARGE_REACH, half + Tuning.RADIUS)
+		aim = Works.intercept(arena, ball, ctx.player.planar_velocity(), from, warn, half + CHARGE_REACH, aim)
 	var to_aim := Vector3(aim.x - from.x, 0.0, aim.z - from.z)
 	var heading := _aim_at(aim)
 	var to_wall := _travel_to_rim(from, heading)

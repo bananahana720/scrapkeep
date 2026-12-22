@@ -13,6 +13,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 # PLANT --plant-stale-landing -> [90 Hz 28 m/s roll keeps the whole bail-out in view]
+# PLANT --plant-late-bow -> [the bow meets a rolling line across the bowl]
 # PLANT --plant-full-bank -> [one leading third leaves the opposite bank dry]
 # PLANT --plant-red-pour -> [the warning gives way to cooling iron and one dimmable light]
 # PLANT --plant-trap -> [90 Hz 28 m/s steer clears the pour]
@@ -60,9 +61,16 @@ func _pour(start: float, speed: float) -> Flood:
 
 func _shape() -> void:
 	var good := Works.BANK_GAP >= 3.0
+	var meets := true
 	for v: float in [-28.0, -14.0, 14.0, 28.0]:
 		var origin := signf(v) * 3.08
 		var h := _pour(origin, v)
+		var ball := _bowl.point_at(origin, MID)
+		var aim := Works.intercept(_bowl, ball, Arena.tangent(origin) * v, Vector3.ZERO, Rules.CHARGE_WARN, 8.5, ball)
+		if T.plant_active("--plant-late-bow"):
+			aim = ball
+		var arrival := Rules.CHARGE_WARN + (MID - 8.5) / Rules.CHARGE_SPEED
+		meets = meets and aim.distance_to(_bowl.point_at(origin + v * arrival / MID, MID)) < 0.2
 		if T.plant_active("--plant-full-bank"):
 			h.a_to = h.a_from + TAU
 		var lead := origin + 1.5 * v / MID
@@ -71,6 +79,7 @@ func _shape() -> void:
 			var spot := _bowl.point_at(lead + signf(v) * offset, MID, 1.0)
 			good = good and h.contains(spot) == (offset < TAU / 3.0)
 		h.free()
+	_t.check("the bow meets a rolling line across the bowl", meets)
 	_t.check("one leading third leaves the opposite bank dry", good)
 	var h := _pour(0.0, 14.0)
 	var iron := h.get_node("MoltenIron") as MeshInstance3D

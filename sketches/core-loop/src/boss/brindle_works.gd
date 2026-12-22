@@ -423,6 +423,27 @@ static func bank_ready(phase: int, elapsed: float) -> bool:
 	return since_launch >= 0.0 and (phase == 3 or (phase == 4 and since_launch < 2.0 * (Rules.SLAG_WARN + BANK_LIVE + BANK_GAP)))
 
 
+# A straight lead runs into the wall on a fast bank ride. The bow can
+# still cut across the bowl. Solve once at commitment, including the tell.
+static func intercept(arena, ball: Vector3, velocity: Vector3, from: Vector3, warn: float, reach: float, fallback: Vector3) -> Vector3:
+	var radius: float = arena.radius_of(ball)
+	var angle: float = arena.angle_of(ball)
+	var speed: float = velocity.dot(arena.tangent(angle))
+	if radius < arena.FLOOR_R - 4.0 or absf(speed) < maxf(12.0, 0.9 * velocity.length()):
+		return fallback
+	var start := warn
+	var end: float = warn + 2.0 * arena.BANK_R / Rules.CHARGE_SPEED
+	# At the upper bound the bow has travelled the whole diameter.
+	for i in 10:
+		var time := (start + end) * 0.5
+		var spot: Vector3 = arena.point_at(angle + speed * time / radius, radius)
+		if (spot - from).slide(Vector3.UP).length() > reach + Rules.CHARGE_SPEED * (time - warn):
+			start = time
+		else:
+			end = time
+	return arena.point_at(angle + speed * end / radius, radius)
+
+
 # Follow the tangent around the bank rather than projecting straight
 # through its wall. Lock the leading third of the bowl for the whole pour.
 static func heat_bank(mark, arena, ball: Vector3, velocity: Vector3) -> void:
