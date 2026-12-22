@@ -4,6 +4,12 @@ extends RefCounted
 # Rows say where he works. The mind knows no nodes: it hears when the ball comes by and names the move to play.
 
 const ROWS := {
+	"park_pit": {
+		"job": "scales",
+		# The hut stands ten metres right of the haul track, its plate in the track: the ball rolls over it toward +z.
+		"at": Vector2(-36.0, -335.0),
+		"looks_at": Vector2(-26.0, -335.0),
+	},
 	"park_islands": {
 		"job": "desk",
 		# Ten metres left of the tram's cable, looking up the deck to the lip the ball comes over two seconds earlier.
