@@ -138,14 +138,16 @@ static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 
 static func _rim(row: Dictionary, ground: Callable, kit: Dictionary) -> void:
 	var f := ParkStamps.frame(row)
+	# The rim of a hole looks inward.
+	var turn := signf(float(f["height"]))
 	for side in [[f["along"], f["length"], f["width"]], [-f["along"], f["length"], f["width"]], [f["across"], f["width"], f["length"]], [-f["across"], f["width"], f["length"]]]:
 		var out: Vector2 = side[0]
 		var tangent := Vector2(out.y, -out.x)
 		for u in _tiles(side[2]):
-			var p: Vector2 = f["at"] + out * (float(side[1]) * 0.5 - 0.6) + tangent * u
+			var p: Vector2 = f["at"] + out * (float(side[1]) * 0.5 - 0.6 * turn + (1.6 if turn < 0.0 else 0.0)) + tangent * u
 			var a := _y(ground, p - tangent * 8.0)
 			var b := _y(ground, p + tangent * 8.0)
-			_add(kit, "hd_deck_edge", _seat(Vector3(p.x, (a + b) * 0.5 + 0.06, p.y), tangent, out, 0.0, (b - a) / 16.0))
+			_add(kit, "hd_deck_edge", _seat(Vector3(p.x, (a + b) * 0.5 + 0.06, p.y), tangent, out * turn, 0.0, (b - a) / 16.0))
 
 
 static func _tiles(width: float) -> Array[float]:

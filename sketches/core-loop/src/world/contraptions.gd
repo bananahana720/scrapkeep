@@ -724,6 +724,7 @@ func reset() -> void:
 			child.free()
 	_thermal_quiet = 0.0
 	_glaze_quiet = 0.0
+	glazes.assign(glazes.filter(func(g: Dictionary) -> bool: return not g.has("spilt")))
 	if map.get_script().resource_path == "res://src/world/map_reach.gd":
 		load("res://src/presentation/spillway_scenery.gd").dress_props(self)
 
@@ -1244,6 +1245,13 @@ func _step_glaze_job(deadline: int) -> void:
 		# The machine frame can arrive first when the sheen spans several slices.
 		move_child(band, _glaze_job["child_index"])
 	_glaze_job.clear()
+
+
+# A slick that was not there at the start, such as spilt dye. A reset dries it up.
+func add_slick(strip: Array, push: float, cap: float) -> void:
+	var slick := _build_glaze({"strips": [strip], "push": push, "cap": cap})
+	slick["spilt"] = true
+	glazes.append(slick)
 
 
 func _on_glaze(g: Dictionary, ball: Vector3, velocity: Vector3) -> bool:

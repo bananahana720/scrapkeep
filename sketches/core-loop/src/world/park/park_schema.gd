@@ -130,6 +130,11 @@ const COVERS := ["hard", "soft", "surface"]
 const CLEAR_VIEW_FIELDS := {"depth_m": "n", "half_width_m": "n"}
 # A landing curve (stamp "catch"): size[1] is the height of its edge; the slopes are rise over run at its foot and edge.
 const CATCH_FIELDS := {"drop": "n", "foot_slope": "n", "edge_slope": "n"}
+const SMASH_PIECES := ["warp_frame", "dye_vat"]
+# Things to smash that stand in groups: "at" is [x, z, yaw] for each. Optional: "opens" (a park row whose hole they
+# keep covered), "stops_nest" (a home row), "yarn_to" ([x, z]) and "spill" (each piece leaves a slick along its yaw).
+const SMASH_FIELDS := {"id": "s", "piece": SMASH_PIECES, "at": "a"}
+const SPILL_FIELDS := {"length_m": "n", "width_m": "n", "push": "n", "cap": "n"}
 const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
@@ -267,6 +272,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		for row in park["ring_rows"]:
 			if row is Dictionary and row.has("y") and not (_is_num(row["y"]) and park.has("air")):
 				_add(out, String(row.get("id", "ring_rows")), "ring_height", "a ring hangs in the air only in a park with an air row, at a number y")
+	if park.has("smash_rows"):
+		var groups := _rows(out, park, "smash_rows", SMASH_FIELDS)
+		for id in groups:
+			_smash_row(out, id, groups[id], rows, homes)
 	if park.has("air"):
 		_fields(out, "air", park["air"], AIR_FIELDS)
 	if park.has("far_rooms"):
@@ -683,6 +692,20 @@ static func _activity_pack(out: Array, id: String, row: Dictionary) -> void:
 	for kind in pack:
 		if not (kind is String and (Director.KIND_NAMES.has(kind) or SET_PIECE_KINDS.has(kind) or Rogue.ROWS.has(kind))):
 			_add(out, id, "reference", "pack kind %s is no roster kind" % str(kind))
+
+
+static func _smash_row(out: Array, id: String, row: Dictionary, rows: Dictionary, homes: Dictionary) -> void:
+	for spot in row["at"]:
+		if not _is_vec(spot, 3):
+			_add(out, id, "type", "a piece stands at [x, z, yaw], not %s" % str(spot))
+	if row.has("opens") and float(rows.get(row["opens"], {}).get("size", [0, 0, 0])[1]) >= 0.0:
+		_add(out, id, "reference", "opens names a park row that is a hole (a height below 0), not %s" % str(row["opens"]))
+	if row.has("stops_nest") and not homes.has(row["stops_nest"]):
+		_add(out, id, "reference", "stops_nest %s is no home row" % str(row["stops_nest"]))
+	if row.has("yarn_to") and not _is_vec(row["yarn_to"], 2):
+		_add(out, id, "type", "yarn_to is [x, z]")
+	if row.has("spill"):
+		_fields(out, id, row["spill"], SPILL_FIELDS)
 
 
 static func _home_row(out: Array, id: String, row: Dictionary, rows: Dictionary, ctx: Dictionary) -> void:
