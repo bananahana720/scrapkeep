@@ -25,7 +25,7 @@ const ROWS := {
 }
 
 const ACTIVITY_WORDS := {
-	"enemy_camp": "Clear the camp",
+	"enemy_camp": "Clear the outpost",
 	"ambush_altar": "Break the ambush",
 	"cracked_cache": "Crack open the cache",
 	"hold_the_relay": "Hold the relay",
@@ -40,7 +40,7 @@ const ACTIVITY_WORDS := {
 }
 
 const DONE_WORDS := {
-	"enemy_camp": "Camp cleared",
+	"enemy_camp": "Outpost cleared",
 	"ambush_altar": "Ambush broken",
 	"cracked_cache": "Cache cracked",
 	"hold_the_relay": "Relay held",
@@ -99,7 +99,7 @@ static func activity_words(kind: String, called := "") -> String:
 const JOB_TAGS := {
 	"hold_the_relay": "Hold relay",
 	"hauler_bounty": "Stop hauler",
-	"enemy_camp": "Clear camp",
+	"enemy_camp": "Clear outpost",
 }
 
 

@@ -87,6 +87,7 @@ def solid(part, corners, color):
     faces = [bm.faces.new([vs[3], vs[2], vs[1], vs[0]]), bm.faces.new([vs[4], vs[5], vs[6], vs[7]])]
     for k in range(4):
         faces.append(bm.faces.new([vs[k], vs[(k + 1) % 4], vs[4 + (k + 1) % 4], vs[4 + k]]))
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
     return part.paint(faces, SLOT, color)
 
 
@@ -346,6 +347,11 @@ def adit_collider(root):
              (x0, a0 + ADIT_CAP[0], za), (x1, a0 + ADIT_CAP[0], za), (x1, a1 + ADIT_CAP[0], zb), (x0, a1 + ADIT_CAP[0], zb)])
     mesh = bpy.data.meshes.new(ADIT_COL)
     mesh.from_pydata(verts, [], faces)
+    bm_col = bmesh.new()
+    bm_col.from_mesh(mesh)
+    bmesh.ops.recalc_face_normals(bm_col, faces=bm_col.faces[:])
+    bm_col.to_mesh(mesh)
+    bm_col.free()
     mesh.update()
     obj = bpy.data.objects.new(ADIT_COL, mesh)
     bpy.context.scene.collection.objects.link(obj)

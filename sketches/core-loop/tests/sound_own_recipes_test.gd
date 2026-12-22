@@ -4,6 +4,7 @@ const T := preload("res://tests/support/t.gd")
 const Gear := preload("res://src/core/field_tools.gd")
 const Foley := preload("res://src/presentation/foley_audio.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const Harmony := preload("res://src/presentation/harmony.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -28,7 +29,8 @@ const ClassDef := preload("res://src/core/class_def.gd")
 # scripts/gate/sound-recipes-receipt.mjs runs this test and turns the output into the receipt.
 
 const PLANT_ID := "plant_recipe_removed"
-const CUES_PINNED := 231
+# Includes the Camp jukebox (lounge_flip) and lap finish (lap_done_beeps).
+const CUES_PINNED := 233
 const CLASS_SYMBOLS := ["class_motif", "class_break", "motif_release", "mind_quote", "motif_accumulate", "motif_line", "motif_stinger"]
 # Real recipes the plant checks bake something longer than the fallback blip.
 const REAL_IDS := ["slam_boom", "found_chime", "threat_whistle", "sling_kick", "lap_start_tick"]
@@ -62,6 +64,10 @@ func _initialize() -> void:
 	var after_short := after.keys().filter(func(c): return not after[c].own)
 	var caught: bool = victim != "" and after.has(PLANT_ID) and not after[PLANT_ID].own and after_short.size() == short.size() + 1
 	var blip := int(0.12 * SfxBank.RATE)
+	# The default key has baked WAVs. Transpose to exercise the recipes even if their trim entries remain.
+	for id in ["lounge_flip", "lap_done_beeps"]:
+		var frames := SfxBank.samples_at(id, Harmony.STEP, 1).size()
+		_t.check("%s synthesizes more than the fallback blip" % id, frames > blip, str(frames))
 	var real_ok := true
 	var real_sizes: Array = []
 	for id in REAL_IDS:

@@ -252,7 +252,7 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 
 	var bite_body := ValveBiteBody.new()
 	bite_body.name = id + "_bite"
-	bite_body.collision_layer = Augments.WORLD_MASK
+	bite_body.collision_layer = Augments.GRAPPLE_HANDLE_MASK
 	bite_body.collision_mask = 0
 	bite_body.add_to_group(Augments.ANCHOR_GROUP)
 	bite_body.add_to_group(Augments.WORLD_ANCHOR_GROUP)

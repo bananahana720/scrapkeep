@@ -341,7 +341,7 @@ var _copper_mat: Material
 var _ring_mat: Material
 var _hook_mat: Material
 var _steam_mat: Material
-var _bite_ring_mat: StandardMaterial3D
+var _bite_ring_mat: ShaderMaterial
 var _mast_mat: StandardMaterial3D
 var _bite_collar_mesh: ArrayMesh
 var guide_marks: GuideMarks
@@ -402,25 +402,21 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_bite_collars.clear()
 	_fx_clock = 0.0
 	_last_ball = Vector3(spawn_xz.x, 0.0, spawn_xz.y) if spawn_xz.is_finite() else Vector3.ZERO
-	_gauge_mat = _styled_solid(Palette.SAND)
-	_needle_mat = _styled_solid(Palette.CHARCOAL)
-	_rust_mat = _styled_solid(Palette.RUST)
-	_copper_mat = _styled_solid(Palette.COPPER)
-	_ring_mat = _styled_solid(Palette.AMBER, 0.8)
+	var world_num := _world_for_map(map)
+	_gauge_mat = GuideMarks.make_world_pbr_material(world_num, Palette.SAND, 0.22, 0.72, 2.2)
+	_needle_mat = GuideMarks.make_world_pbr_material(world_num, Palette.CHARCOAL, 0.68, 0.48, 1.8)
+	_rust_mat = GuideMarks.make_world_pbr_material(world_num, Palette.RUST, 0.34, 0.76, 2.6)
+	_copper_mat = GuideMarks.make_world_pbr_material(world_num, Palette.COPPER, 0.62, 0.50, 2.4)
+	_ring_mat = GuideMarks.make_mouth_ring_material(world_num, 3.5)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
-	_bite_ring_mat = _make_collar_mat(Palette.ARC, 1.35, 0.96)
-	_bite_ring_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	_bite_ring_mat.distance_fade_min_distance = 4.5
-	_bite_ring_mat.distance_fade_max_distance = 9.0
+	_bite_ring_mat = GuideMarks.make_shackle_material()
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
-	_bite_collar_mesh = _make_collar_ring_mesh(0.85, 0.12, 12)
+	_bite_collar_mesh = GuideMarks.shackle_mesh()
 	if guide_marks != null and is_instance_valid(guide_marks):
 		guide_marks.queue_free()
-	guide_marks = GuideMarks.new()
-	add_child(guide_marks)
-	guide_marks.setup(ground, _world_for_map(map))
+		guide_marks = null
 	_unbuilt = map.contraptions.duplicate()
 	if spawn_xz.is_finite():
 		_unbuilt.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -481,6 +477,11 @@ func build_next() -> void:
 
 
 func _build_spec(spec: Dictionary, incremental := false) -> Dictionary:
+	# The first device pays for its guides inside the same build budget.
+	if guide_marks == null:
+		guide_marks = GuideMarks.new()
+		add_child(guide_marks)
+		guide_marks.setup(ground, _world_for_map(map))
 	var item := {}
 	match spec["kind"]:
 		"barge":
@@ -1004,133 +1005,235 @@ func _build_glaze(spec: Dictionary, incremental := false) -> Dictionary:
 	for s: Array in spec["strips"]:
 		var yaw := deg_to_rad(float(s[2]))
 		strips.append({"centre": Vector2(float(s[0]), float(s[1])), "along": Vector2(sin(yaw), cos(yaw)), "half": float(s[3]) * 0.5, "inner": float(s[4]), "outer": float(s[5])})
-	if bool(spec.get("sheen", false)) and not strips.is_empty():
+	var finish := String(spec.get("finish", ""))
+	if bool(spec.get("sheen", false)) and not strips.is_empty() and GLAZE_FINISHES.has(finish):
 		if not _glaze_job.is_empty():
 			_step_glaze_job(-1)
-		_start_glaze_sheen(strips)
+		_start_glaze_sheen(strips, finish)
 		_step_glaze_job(Time.get_ticks_usec() + GLAZE_SLICE_USEC if incremental else -1)
 	return {"spec": spec, "strips": strips}
 
 
-const SHEEN_STEP_M := 6.0
-const SHEEN_ACROSS_M := 2.0
-const SHEEN_LIFT := 0.06
+# Single finish-keyed look table for glaze speed strips across all worlds (zero park-name branches).
+const GLAZE_FINISHES := {
+	"sluice": "res://assets/park/spillway_glaze.tres",
+	"bore": "res://assets/park/bore_glaze.tres",
+	"wind": "res://assets/park/wind_glaze.tres",
+}
+const SHEEN_STEP_M := 2.0
+const SHEEN_COLS := 4
+const SHEEN_LIFT := 0.16
 
 
-func _start_glaze_sheen(strips: Array) -> void:
+static func glaze_material_for(finish: String) -> Material:
+	if not GLAZE_FINISHES.has(finish):
+		return null
+	return load(String(GLAZE_FINISHES[finish])) as Material
+
+
+static func _group_glaze_chains(strips: Array) -> Array:
+	var chains: Array = []
+	var cur: Array = []
+	for s_var in strips:
+		var s: Dictionary = s_var
+		if not cur.is_empty():
+			var prev: Dictionary = cur[cur.size() - 1]
+			var p_end: Vector2 = (prev["centre"] as Vector2) + (prev["along"] as Vector2) * float(prev["half"])
+			var s_start: Vector2 = (s["centre"] as Vector2) - (s["along"] as Vector2) * float(s["half"])
+			var dot_a := (prev["along"] as Vector2).dot(s["along"] as Vector2)
+			if p_end.distance_to(s_start) > 22.0 or dot_a < 0.25:
+				chains.append(_sample_glaze_chain(cur))
+				cur = []
+		cur.append(s)
+	if not cur.is_empty():
+		chains.append(_sample_glaze_chain(cur))
+	return chains
+
+
+static func _catmull_rom(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
+	var t2 := t * t
+	var t3 := t2 * t
+	return 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
+
+
+static func _sample_glaze_chain(chain_strips: Array) -> Dictionary:
+	# Build control points: start end of first strip, all strip centres, end of last strip.
+	var ctrl_p: Array[Vector2] = []
+	var ctrl_in: Array[float] = []
+	var ctrl_out: Array[float] = []
+	var first: Dictionary = chain_strips[0]
+	ctrl_p.append((first["centre"] as Vector2) - (first["along"] as Vector2) * float(first["half"]))
+	ctrl_in.append(float(first["inner"]))
+	ctrl_out.append(float(first["outer"]))
+	for s_var in chain_strips:
+		var s: Dictionary = s_var
+		ctrl_p.append(s["centre"] as Vector2)
+		ctrl_in.append(float(s["inner"]))
+		ctrl_out.append(float(s["outer"]))
+	var last: Dictionary = chain_strips[chain_strips.size() - 1]
+	ctrl_p.append((last["centre"] as Vector2) + (last["along"] as Vector2) * float(last["half"]))
+	ctrl_in.append(float(last["inner"]))
+	ctrl_out.append(float(last["outer"]))
+
+	var pts: Array[Vector2] = []
+	var ins: Array[float] = []
+	var outs: Array[float] = []
+	var n_ctrl := ctrl_p.size()
+	for i in n_ctrl - 1:
+		var p1 := ctrl_p[i]
+		var p2 := ctrl_p[i + 1]
+		var p0 := p1 - (p2 - p1) if i == 0 else ctrl_p[i - 1]
+		var p3 := p2 + (p2 - p1) if i + 2 >= n_ctrl else ctrl_p[i + 2]
+		var seg_len := p1.distance_to(p2)
+		var steps := maxi(1, ceili(seg_len / SHEEN_STEP_M))
+		var start_k := 0 if i == 0 else 1
+		for k in range(start_k, steps + 1):
+			var t := float(k) / float(steps)
+			pts.append(_catmull_rom(p0, p1, p2, p3, t))
+			ins.append(lerpf(ctrl_in[i], ctrl_in[i + 1], t))
+			outs.append(lerpf(ctrl_out[i], ctrl_out[i + 1], t))
+
+	var arcs: Array[float] = [0.0]
+	var total := 0.0
+	for i in range(1, pts.size()):
+		total += pts[i].distance_to(pts[i - 1])
+		arcs.append(total)
+	return {"pts": pts, "ins": ins, "outs": outs, "arcs": arcs, "total": total}
+
+
+func _start_glaze_sheen(strips: Array, finish: String) -> void:
 	_glaze_job = {
-		"strips": strips,
-		"strip_idx": 0,
+		"chains": _group_glaze_chains(strips),
+		"finish": finish,
+		"phase": "build",
+		"chain_idx": 0,
 		"side_idx": 0,
 		"row_idx": 0,
-		"prev_row": PackedVector3Array(),
+		"row_base": 0,
 		"verts": PackedVector3Array(),
 		"normals": PackedVector3Array(),
-		"colors": PackedColorArray(),
+		"uvs": PackedVector2Array(),
+		"uv2s": PackedVector2Array(),
+		"indices": PackedInt32Array(),
 	}
-
-
-func _sample_glaze_row(strip: Dictionary, along: Vector2, side: Vector2, half: float, rows: int, cols: int, sign_v: float, r: int) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	out.resize(cols + 1)
-	var u: float = -half + half * 2.0 * float(r) / float(rows)
-	var inner: float = float(strip["inner"])
-	var outer: float = float(strip["outer"])
-	var centre: Vector2 = strip["centre"]
-	var base_p: Vector2 = centre + along * u
-	for c in cols + 1:
-		var v: float = lerpf(inner, outer, float(c) / float(cols)) * sign_v
-		var p: Vector2 = base_p + side * v
-		out[c] = (ground.call(p.x, p.y, 0.0) as Vector3) + Vector3.UP * SHEEN_LIFT
-	return out
 
 
 func _step_glaze_job(deadline: int) -> void:
 	if _glaze_job.is_empty():
 		return
-	var strips: Array = _glaze_job["strips"]
+	var chains: Array = _glaze_job["chains"]
 	var verts: PackedVector3Array = _glaze_job["verts"]
 	var normals: PackedVector3Array = _glaze_job["normals"]
-	var colors: PackedColorArray = _glaze_job["colors"]
-	var light_col := Palette.VERDIGRIS.lightened(0.35)
-	var dark_col := Palette.VERDIGRIS
-	while int(_glaze_job["strip_idx"]) < strips.size():
-		var strip: Dictionary = strips[int(_glaze_job["strip_idx"])]
-		var along: Vector2 = strip["along"]
-		var side := Vector2(along.y, -along.x)
-		var half: float = strip["half"]
-		var rows := maxi(1, ceili(half * 2.0 / SHEEN_STEP_M))
-		var cols := maxi(1, ceili((float(strip["outer"]) - float(strip["inner"])) / SHEEN_ACROSS_M))
-		while int(_glaze_job["side_idx"]) < 2:
-			var sign_v: float = -1.0 if int(_glaze_job["side_idx"]) == 0 else 1.0
-			var prev_row: PackedVector3Array = _glaze_job["prev_row"]
-			var r: int = int(_glaze_job["row_idx"])
-			if prev_row.is_empty():
-				prev_row = _sample_glaze_row(strip, along, side, half, rows, cols, sign_v, r)
-				_glaze_job["prev_row"] = prev_row
-			while r < rows:
-				var curr_row := _sample_glaze_row(strip, along, side, half, rows, cols, sign_v, r + 1)
-				var col := light_col if r % 2 == 0 else dark_col
-				for c in cols:
-					var q0 := prev_row[c]
-					var q1 := curr_row[c]
-					var q2 := curr_row[c + 1]
-					var q3 := prev_row[c + 1]
-					for tri_idx in 2:
-						var a := q0
-						var b := q1 if tri_idx == 0 else q2
-						var d := q2 if tri_idx == 0 else q3
-						var cross := (b - a).cross(d - a)
-						if cross.y > 0.0:
-							var tmp := b
-							b = d
-							d = tmp
-							cross = -cross
-						var n := (-cross).normalized()
-						verts.append(a)
-						verts.append(b)
-						verts.append(d)
-						normals.append(n)
-						normals.append(n)
-						normals.append(n)
-						colors.append(col)
-						colors.append(col)
-						colors.append(col)
-				prev_row = curr_row
-				r += 1
-				_glaze_job["row_idx"] = r
-				_glaze_job["prev_row"] = prev_row
-				if deadline >= 0 and Time.get_ticks_usec() >= deadline:
-					_glaze_job["verts"] = verts
-					_glaze_job["normals"] = normals
-					_glaze_job["colors"] = colors
-					return
-			_glaze_job["side_idx"] = int(_glaze_job["side_idx"]) + 1
+	var uvs: PackedVector2Array = _glaze_job["uvs"]
+	var uv2s: PackedVector2Array = _glaze_job["uv2s"]
+	var indices: PackedInt32Array = _glaze_job["indices"]
+	if String(_glaze_job.get("phase", "build")) == "build":
+		var cols := SHEEN_COLS
+		var stride := cols + 1
+		while int(_glaze_job["chain_idx"]) < chains.size():
+			var chain: Dictionary = chains[int(_glaze_job["chain_idx"])]
+			var pts: Array = chain["pts"]
+			var ins: Array = chain["ins"]
+			var outs: Array = chain["outs"]
+			var arcs: Array = chain["arcs"]
+			var total: float = float(chain["total"])
+			var n_pts := pts.size()
+			if n_pts >= 2:
+				while int(_glaze_job["side_idx"]) < 2:
+					var sign_v := -1.0 if int(_glaze_job["side_idx"]) == 0 else 1.0
+					var ri: int = int(_glaze_job["row_idx"])
+					var prev_base: int = int(_glaze_job["row_base"])
+					while ri < n_pts:
+						var p: Vector2 = pts[ri]
+						var p_prev: Vector2 = pts[maxi(0, ri - 1)]
+						var p_next: Vector2 = pts[mini(n_pts - 1, ri + 1)]
+						var tan_v := p_next - p_prev
+						var along := tan_v.normalized() if tan_v.length_squared() > 0.00001 else Vector2.DOWN
+						var side := Vector2(along.y, -along.x) * sign_v
+						var inner: float = float(ins[ri])
+						var outer: float = float(outs[ri])
+						var width := maxf(outer - inner, 0.001)
+						var arc_m: float = float(arcs[ri])
+						var end_m := minf(arc_m, total - arc_m)
+						var row_base := verts.size()
+						for c in stride:
+							var across := float(c) / float(cols)
+							var v_dist := lerpf(inner, outer, across)
+							var wp := p + side * v_dist
+							verts.append(ground.call(wp.x, wp.y, SHEEN_LIFT) as Vector3)
+							normals.append(Vector3.UP)
+							uvs.append(Vector2(across, arc_m))
+							var side_m := minf(across * width, (1.0 - across) * width)
+							uv2s.append(Vector2(minf(side_m, end_m), total * 0.5))
+						if ri > 0:
+							for c in cols:
+								var a := prev_base + c
+								var b := prev_base + c + 1
+								var d := row_base + c
+								var e := row_base + c + 1
+								for tri in [[a, b, d], [b, e, d]]:
+									var i0: int = tri[0]
+									var i1: int = tri[1]
+									var i2: int = tri[2]
+									var cross := (verts[i1] - verts[i0]).cross(verts[i2] - verts[i0])
+									if cross.y > 0.0:
+										var tmp_i := i1
+										i1 = i2
+										i2 = tmp_i
+										cross = -cross
+									var n := (-cross).normalized() if cross.length_squared() > 0.00001 else Vector3.UP
+									indices.append(i0)
+									indices.append(i1)
+									indices.append(i2)
+									normals[i0] = n
+									normals[i1] = n
+									normals[i2] = n
+						prev_base = row_base
+						ri += 1
+						if (ri & 3) == 0 and deadline >= 0 and Time.get_ticks_usec() >= deadline:
+							_glaze_job["row_idx"] = ri
+							_glaze_job["row_base"] = prev_base
+							_glaze_job["verts"] = verts
+							_glaze_job["normals"] = normals
+							_glaze_job["uvs"] = uvs
+							_glaze_job["uv2s"] = uv2s
+							_glaze_job["indices"] = indices
+							return
+					_glaze_job["side_idx"] = int(_glaze_job["side_idx"]) + 1
+					_glaze_job["row_idx"] = 0
+					_glaze_job["row_base"] = 0
+			_glaze_job["chain_idx"] = int(_glaze_job["chain_idx"]) + 1
+			_glaze_job["side_idx"] = 0
 			_glaze_job["row_idx"] = 0
-			_glaze_job["prev_row"] = PackedVector3Array()
-		_glaze_job["strip_idx"] = int(_glaze_job["strip_idx"]) + 1
-		_glaze_job["side_idx"] = 0
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.albedo_texture = Palette.painted_texture(128)
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 3.2
-	mat.roughness = 0.25
-	mat.metallic_specular = 0.6
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.surface_set_material(0, mat)
-	var band := MeshInstance3D.new()
-	band.name = "GlazeSheen"
-	band.mesh = mesh
-	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(band)
+			_glaze_job["row_base"] = 0
+		_glaze_job["phase"] = "commit"
+		_glaze_job["verts"] = verts
+		_glaze_job["normals"] = normals
+		_glaze_job["uvs"] = uvs
+		_glaze_job["uv2s"] = uv2s
+		_glaze_job["indices"] = indices
+		if deadline >= 0:
+			return
+	var finish: String = String(_glaze_job["finish"])
+	var mat := glaze_material_for(finish)
+	if not verts.is_empty() and not indices.is_empty() and mat != null:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+		arrays[Mesh.ARRAY_INDEX] = indices
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var band := MeshInstance3D.new()
+		band.name = "GlazeSheen"
+		band.mesh = mesh
+		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		band.set_meta("glaze_finish", finish)
+		if finish != "sluice":
+			band.material_override = mat
+		add_child(band)
 	_glaze_job.clear()
 
 
@@ -1210,17 +1313,39 @@ func step_sightline_motion(delta: float) -> void:
 	if guide_marks != null and is_instance_valid(guide_marks):
 		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 		guide_marks.update(_last_ball, cam, delta)
+	var cam_pos := Vector3.ZERO
+	var cam_fwd := Vector3.FORWARD
+	var has_cam := false
+	if is_inside_tree():
+		var cam := get_viewport().get_camera_3d()
+		if cam != null:
+			cam_pos = cam.global_position
+			cam_fwd = -cam.global_basis.z
+			has_cam = true
 	for entry in _bite_collars:
 		var collar = entry["node"]
 		if collar == null or not is_instance_valid(collar):
 			continue
-		var cnode := collar as Node3D
+		var cnode := collar as GeometryInstance3D
 		if not cnode.visible:
 			continue
-		cnode.rotate_y(delta * 1.45)
-		cnode.rotate_x(delta * 0.65)
-		var cbreathe := 1.0 + 0.08 * sin(_fx_clock * 2.6 + float(entry["phase"]))
-		cnode.scale = Vector3.ONE * (float(entry["base_scale"]) * cbreathe)
+		# Gentle hanging shackle sway (reduced_motion already returned early above).
+		var phase := float(entry["phase"])
+		cnode.rotation.y = sin(_fx_clock * 0.72 + phase) * 0.35 + phase
+		cnode.rotation.z = sin(_fx_clock * 1.15 + phase * 1.3) * 0.07
+		cnode.scale = Vector3.ONE * float(entry["base_scale"])
+		var focus := 0.0
+		var pos := cnode.global_position
+		var dist := _last_ball.distance_to(pos)
+		if dist <= 46.0:
+			var reach_w := 1.0 - smoothstep(26.0, 46.0, dist)
+			var aim_w := 1.0
+			if has_cam:
+				var to_hook := pos - cam_pos
+				if to_hook.length_squared() > 0.01:
+					aim_w = smoothstep(0.80, 0.96, cam_fwd.dot(to_hook.normalized()))
+			focus = reach_w * aim_w
+		cnode.set_instance_shader_parameter("focus", focus)
 
 
 func _notification(what: int) -> void:
@@ -1537,7 +1662,7 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 	add_child(root)
 	var ring := MeshInstance3D.new()
 	ring.mesh = PropMeshes.launcher_mouth_ring(float(spec["radius"]))
-	ring.material_override = _ring_mat
+	ring.material_override = GuideMarks.make_mouth_ring_material(_world_for_map(map), float(spec["radius"]))
 	ring.position = mouth + Vector3.DOWN * 0.8
 	root.add_child(ring)
 	var target: Vector3 = spec["target"]
@@ -2496,10 +2621,12 @@ static func _set_bite_enabled(body: Variant, enabled: bool) -> void:
 	if body == null or not is_instance_valid(body) or not (body is CollisionObject3D):
 		return
 	var co := body as CollisionObject3D
-	co.collision_layer = Augments.GRAPPLE_HANDLE_MASK if enabled else 0
+	# A parked stage masks newly built handles until landing. A redundant reset
+	# must leave that mask alone while the shape is already enabled.
 	for child in co.get_children():
-		if child is CollisionShape3D:
-			(child as CollisionShape3D).disabled = not enabled
+		if child is CollisionShape3D and child.disabled == enabled:
+			co.collision_layer = Augments.GRAPPLE_HANDLE_MASK if enabled else 0
+			child.disabled = not enabled
 
 
 func _attach_bite_collar(body: Node3D, collar_scale: float) -> MeshInstance3D:
@@ -2667,37 +2794,4 @@ static func _make_anchor_mast_mesh(height: float, ring_r: float) -> ArrayMesh:
 		st.add_vertex(cap_c)
 		st.add_vertex(Vector3(cos(a1) * cap_r, height, sin(a1) * cap_r))
 		st.add_vertex(Vector3(cos(a0) * cap_r, height, sin(a0) * cap_r))
-	return st.commit()
-
-
-static func _make_collar_mat(color: Color, emit: float, alpha: float) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if alpha < 0.99 else BaseMaterial3D.TRANSPARENCY_DISABLED
-	mat.albedo_color = Color(color.r, color.g, color.b, alpha)
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = FlashGuard.info(emit) if FlashGuard.on else emit
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return mat
-
-
-static func _make_collar_ring_mesh(radius: float, tube: float, sides: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for axis in [Vector3.UP, Vector3.RIGHT]:
-		var basis := Basis.IDENTITY if axis == Vector3.UP else Basis(Vector3.FORWARD, PI * 0.5)
-		for i in sides:
-			var a0 := TAU * float(i) / float(sides)
-			var a1 := TAU * float(i + 1) / float(sides)
-			var inner_r := radius - tube
-			var outer_r := radius + tube
-			var p0: Vector3 = basis * Vector3(cos(a0) * inner_r, 0.0, sin(a0) * inner_r)
-			var p1: Vector3 = basis * Vector3(cos(a0) * outer_r, 0.0, sin(a0) * outer_r)
-			var p2: Vector3 = basis * Vector3(cos(a1) * outer_r, 0.0, sin(a1) * outer_r)
-			var p3: Vector3 = basis * Vector3(cos(a1) * inner_r, 0.0, sin(a1) * inner_r)
-			var n: Vector3 = (basis * Vector3.UP).normalized()
-			for v in [p0, p1, p2, p0, p2, p3]:
-				st.set_normal(n)
-				st.add_vertex(v)
 	return st.commit()

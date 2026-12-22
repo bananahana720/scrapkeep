@@ -1588,56 +1588,14 @@ static func _split(scene: Node) -> Dictionary:
 	return {"core": core, "pod": pod}
 
 
-static func _tool_head(pilot: String) -> Node3D:
-	var head := Node3D.new()
-	var kit := ClassDef.by_id(pilot)
-	var ink := Palette.solid(kit.color, 0.35)
-	var metal := Palette.solid(Palette.CHARCOAL)
-	var base := MeshInstance3D.new()
-	base.mesh = PropMeshes.bevel_prop_box(Vector3(0.48, 0.19, 0.34))
-	Palette.override_surface(base, 0, metal)
-	base.position = Vector3(0.0, 0.24, -0.92)
-	head.add_child(base)
-	for side in [-1.0, 1.0]:
-		var tine := MeshInstance3D.new()
-		var tip := MeshInstance3D.new()
-		tine.position = base.position + Vector3(side * 0.16, 0.03, -0.2)
-		match kit.weapon_id:
-			"claw_sweep":
-				tine.mesh = PropMeshes.bevel_prop_box(Vector3(0.16, 0.15, 0.52))
-				tine.rotation.y = side * 0.24
-				tip.mesh = PropMeshes.bevel_prop_box(Vector3(0.12, 0.22, 0.16))
-				tip.position.z = -0.23
-			"ledger_reader":
-				tine.mesh = PropMeshes.bevel_prop_box(Vector3(0.13, 0.28, 0.36))
-				tip.mesh = PropMeshes.bevel_prop_box(Vector3(0.16, 0.08, 0.23))
-				tip.position = Vector3(0.0, 0.1, -0.16)
-			"forked_lead":
-				tine.mesh = PropMeshes.beam_cylinder_shell(0.045, 0.54)
-				tine.rotation.x = PI * 0.5
-				tip.mesh = PropMeshes.bevel_prop_box(Vector3(0.105, 0.17, 0.1))
-				tip.position.y = -0.23
-			_:
-				var bore := 0.12 if kit.weapon_id == "cannon_lane" else 0.075
-				tine.mesh = PropMeshes.beam_cylinder_shell(bore, 0.44)
-				tine.rotation.x = PI * 0.5
-				tip.mesh = preload("res://src/presentation/craft/enemy_boss_craft.gd").reward_canister_band(bore * 1.2, 0.09)
-				tip.position.y = -0.2
-		Palette.override_surface(tine, 0, metal)
-		Palette.override_surface(tip, 0, ink)
-		tine.add_child(tip)
-		head.add_child(tine)
-	return head
-
-
 func mount_weapon(pod: Node3D, pilot: String) -> Node3D:
 	var seat := pod if pilot in COCKPIT_WEAPONS else pod.get_node_or_null("WeaponRing") as Node3D
-	if seat == null or not PILOTS.has(pilot):
+	if seat == null or not WEAPONS.has(pilot):
 		return null
 	var held := seat.get_node_or_null(WEAPON_NODE) as Node3D
 	if held != null:
 		return held
-	var weapon := _addon(String(WEAPONS[pilot])) as Node3D if WEAPONS.has(pilot) else _tool_head(pilot)
+	var weapon := _addon(String(WEAPONS[pilot])) as Node3D
 	if weapon == null:
 		return null
 	weapon.name = WEAPON_NODE

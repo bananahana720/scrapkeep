@@ -40,19 +40,7 @@ const LATERAL_MAX_M := 12.0
 const KINK_MIN_DEG := 18.0
 const EXCESS_MIN_M := 1.25
 const FLAGGED: Array = [
-	"park_sinkhole:lava_channel_6>lava_channel_7",
-	"park_sinkhole:main_tube_upper_5>main_tube_upper_6",
-	"park_sinkhole:main_tube_upper_7>main_tube_upper_8",
-	"park_sinkhole:main_tube_lower_3>main_tube_lower_4",
-	"park_sinkhole:main_tube_lower_9>main_tube_lower_10",
-	"park_sinkhole:west_gallery_6>west_gallery_7",
-	"park_sinkhole:west_gallery_7>west_gallery_8",
-	"park_sinkhole:east_drift_8>east_drift_9",
-	"park_sinkhole:skylight_chain_3>skylight_chain_4",
-	"park_sinkhole:skylight_chain_5>skylight_chain_6",
-	"park_sinkhole:cannon_tube_5>cannon_tube_6",
-	"park_sinkhole:east_haulage_5>east_haulage_6",
-	"park_sinkhole:west_breakthrough_5>west_breakthrough_6",
+	"park_sinkhole:lava_channel_12>lava_channel_13",
 ]
 
 var t := T.new("park_wash_elbow_test")
@@ -264,36 +252,49 @@ func _run() -> void:
 	var hairpins := table.filter(func(m): return float(m["turn"]) > 90.0)
 	t.check("no elbow turns past 90 deg, where the axis kink would read acute (%d)" % hairpins.size(), hairpins.is_empty())
 
-	# Positive controls.
-	for name in ["park_sinkhole:main_tube_lower_3>main_tube_lower_4", "park_sinkhole:main_tube_upper_7>main_tube_upper_8"]:
-		var present: bool = by_name.has(name)
-		t.check("positive control %s is an elbow" % name, present)
-		if present:
-			var m: Dictionary = by_name[name]
-			t.check("positive control %s flagged (kink %.1f, rise %.2f, excess %.2f)" % [name, m["kink"], m["rise"], m["excess"]], m["flagged"])
-	# Negative controls: a straight mid-run, and the real elbows that must not flag.
+	# Positive controls: the real needle spikes were cut, so plant two spikes in memory to prove the detector still flags them.
 	var sink: Callable = grounds.get("park_sinkhole", Callable())
 	if sink.is_valid():
-		var f12: Dictionary = frames_by_map["park_sinkhole"]["lava_channel_12"]
-		var len12 := float(f12["length"])
-		var mid := mid_rise(f12, -10.0, 10.0, sink)
-		var des := designed(f12)
-		t.check("negative control: lava_channel_12 mid-run (length %.0f) rises %.2f, designed %.2f, within 0.6 m" % [len12, mid, des], len12 > 50.0 and absf(mid - des) <= 0.6)
+		var f3: Dictionary = frames_by_map["park_sinkhole"]["main_tube_lower_3"]
+		var f4: Dictionary = frames_by_map["park_sinkhole"]["main_tube_lower_4"]
+		var raised_cell := func(x: float, z: float) -> float:
+			var y: float = float(sink.call(x, z))
+			return y + (6.0 if Vector2(x, z).distance_to(Vector2(-68.1, 94.6)) <= 3.0 else 0.0)
+		var m_cell := measure(f3, f4, raised_cell)
+		t.check("positive control (planted raised cell at lower_3>4): flagged (kink %.1f, excess %.2f)" % [m_cell["kink"], m_cell["excess"]], m_cell["flagged"] and float(m_cell["excess"]) >= 5.0)
+		var pa: Dictionary = f3.duplicate(true)
+		var pb: Dictionary = f3.duplicate(true)
+		pa["at"] = Vector2(0.0, 0.0)
+		pa["along"] = Vector2(0.0, 1.0)
+		pa["across"] = Vector2(1.0, 0.0)
+		pb["along"] = Vector2(sin(deg_to_rad(36.0)), cos(deg_to_rad(36.0)))
+		pb["across"] = Vector2(cos(deg_to_rad(36.0)), -sin(deg_to_rad(36.0)))
+		pb["at"] = (pa["at"] as Vector2) + (pa["along"] as Vector2) * (float(pa["length"]) * 0.5) + (pb["along"] as Vector2) * (float(pb["length"]) * 0.5)
+		var steep_join := func(x: float, z: float) -> float:
+			var dx := absf(x)
+			return 6.0 if (z >= 10.0 and z <= 40.0 and dx >= 4.0 and dx <= 10.0) else 0.0
+		var m_join := measure(pa, pb, steep_join)
+		t.check("positive control (planted 36 deg steep join): flagged (kink %.1f, excess %.2f)" % [m_join["kink"], m_join["excess"]], m_join["flagged"] and float(m_join["excess"]) >= 2.0)
+		t.check("planted: the lower_3>4 raised-cell excess at kink 0 does not flag", not flag(0.0, m_cell["excess"]))
+		t.check("planted: the lower_3>4 kink at excess 0 does not flag", not flag(m_cell["kink"], 0.0))
+		t.check("planted: the lower_3>4 kink and raised-cell excess flag", flag(m_cell["kink"], m_cell["excess"]))
+	# Negative controls: a straight mid-run away from the drop slope, and real elbows that must not flag.
+	if sink.is_valid():
+		var f18: Dictionary = frames_by_map["park_sinkhole"]["lava_channel_18"]
+		var len18 := float(f18["length"])
+		var mid := mid_rise(f18, -10.0, 10.0, sink)
+		var des := designed(f18)
+		t.check("negative control: lava_channel_18 mid-run (length %.0f) rises %.2f, designed %.2f, within 0.6 m" % [len18, mid, des], len18 > 50.0 and absf(mid - des) <= 0.6)
 		t.check("negative control: the mid-run does not flag at kink 0", not flag(0.0, mid - des))
 	var calm := table.filter(func(m): return not m["flagged"] and m["kink"] <= 10.0)
 	t.check("negative control: some real elbow with kink <= 10 deg is unflagged (%d)" % calm.size(), calm.size() >= 1)
 	if not calm.is_empty():
 		print("calm elbow control: %s kink %.1f excess %.2f" % [calm[0]["name"], calm[0]["kink"], calm[0]["excess"]])
-	for name in ["park_sinkhole:east_haulage_6>east_haulage_7", "park_pit:dump_wash_1>dump_wash_2"]:
+	for name in ["park_sinkhole:east_drift_7>east_drift_8", "park_pit:dump_wash_1>dump_wash_2"]:
 		var present: bool = by_name.has(name)
 		t.check("negative control %s is an elbow" % name, present)
 		if present:
 			t.check("negative control %s not flagged (kink %.1f, excess %.2f)" % [name, by_name[name]["kink"], by_name[name]["excess"]], not by_name[name]["flagged"])
-	# Planted: a flagged elbow's numbers with the kink set to 0 must not flag; its kink with no excess must not flag either.
-	var a: Dictionary = by_name.get("park_sinkhole:main_tube_lower_3>main_tube_lower_4", {"kink": 48.7, "excess": 15.4})
-	t.check("planted: the lower_3>4 excess at kink 0 does not flag", not flag(0.0, a["excess"]))
-	t.check("planted: the lower_3>4 kink at excess 0 does not flag", not flag(a["kink"], 0.0))
-	t.check("planted: the lower_3>4 kink and excess flag", flag(a["kink"], a["excess"]))
 	# Planted at the bounds: a bank notch just over both flags; one just under either does not.
 	t.check("planted: kink 18.5 and excess 1.30 flag", flag(18.5, 1.30))
 	t.check("planted: kink 17.5 and excess 1.30 do not flag", not flag(17.5, 1.30))

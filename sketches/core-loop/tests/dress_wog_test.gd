@@ -3,6 +3,7 @@ extends "res://tests/dress_material_test.gd"
 const Scenery := preload("res://src/presentation/spillway_scenery.gd")
 const Reach := preload("res://src/world/map_reach.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const RisingAir := preload("res://src/world/rising_air.gdshader")
 # 9d13fc6fe / 8d9e1e9e6 added convex grapple targets for the Reach cable, wall and valve.
 # 49fd9ae2f isolates them from the ball. All prior rows survive, with shifted child indices.
 const PHYSICS_BASELINE := "res://tests/fixtures/dress_wog_physics.json"
@@ -169,11 +170,11 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 		elif role == "recess" and view.mesh is BoxMesh:
 			_finish(view, "wall crack or valve spoke", Palette.CHARCOAL, Palette.CHARCOAL)
 			dark_cracks += 1
-		var is_plume := (view.mesh is CylinderMesh and is_equal_approx(view.mesh.height, 40.0)) \
-			or (view.mesh is ArrayMesh and is_equal_approx(view.mesh.get_aabb().size.y, 40.0) and std_mat != null and std_mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA)
-		if is_plume:
-			_require(view.material_override.albedo_color == Color(Palette.SAND, 0.12), "thermal plume remains translucent bone, harmless")
-			_require(view.material_override.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA, "thermal plume stays transparent")
+		var air := view.material_override as ShaderMaterial
+		if air != null and air.shader == RisingAir:
+			_require(is_equal_approx(view.mesh.get_aabb().size.y, 40.0), "thermal air rises the full 40 m")
+			_require(air.get_shader_parameter("tint").s < 0.1 and air.get_shader_parameter("alpha") <= 0.5,
+				"thermal air stays pale and see-through, harmless")
 			plumes += 1
 		if view.name == &"ShackleRing":
 			_check_ring(view, devices.cables[0]["from"])
@@ -215,7 +216,7 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 	_require(valve_views.size() == 2 and valve_views.all(func(v): return v.material_override == null and not v.has_meta("spillway_finish")),
 		"the valve wheel is the recipe's two base views, left to their slot materials")
 	print("wog signal Stage2: spawn/valve amber #e5a044 + charcoal; 14 grapple caps amber emit=1.2; one cable hook; 13 ancient lenses blue #3d8bff emit=2.4")
-	print("wog signal contraptions: 2 copper/charcoal grates; copper shutter; sandstone/verdigris wall; two fracture panels; 2 bone plumes alpha=0.12; no hostile red")
+	print("wog signal contraptions: 2 copper/charcoal grates; copper shutter; sandstone/verdigris wall; two fracture panels; 2 columns of pale rising air; no hostile red")
 
 
 func _snapshot(node: Node, at: String, rows: Array) -> void:

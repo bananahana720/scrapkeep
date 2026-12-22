@@ -12,7 +12,7 @@ static func rows(s: Dictionary, stage_count: int) -> Array:
 		["res_timer", "%d:%02d" % [int(s["time"]) / 60, int(s["time"]) % 60], "time", KEPT],
 		["obj_beacon", "%d/%d" % [s["stages"], stage_count], "stages", KEPT],
 		["res_mass", str(s["scrap"]), "scrap", LOST],
-		["cat_transform", str((s["parts"] as Array).size()), "parts bolted on", LOST],
+		["cat_transform", str((s["parts"] as Array).size() + (s.get("panels", []) as Array).size()), "parts bolted on", LOST],
 		["thr_instant", str(s["kills"]), "clocked out", KEPT],
 	]
 	if int(s["events_won"]) > 0:

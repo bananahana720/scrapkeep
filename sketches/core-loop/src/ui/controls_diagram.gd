@@ -13,32 +13,32 @@ const ClassDef := preload("res://src/core/class_def.gd")
 
 
 const VERB_ROWS := [
-	["roll", "drive, relative to where the camera looks. At top speed walls and overhang lips count as ground", "drive"],
-	["look", "look", "look"],
-	["jump", "jump and double jump. Sable vault-kicks off a steep face in the air, and mounted she holds and releases to slingshot. Kest holds falling to glide, and holds in his own blast to rocket jump", "jump"],
-	["fire", "left click fires your pick, the weapon unless you picked 2 or 3. Sable and Rivet fire while held; Kest holds to aim a sticky charge, releases to throw. A special fills while held and fires on release", "fire"],
-	["select", "1, 2, 3 pick what left click does. 1 is the weapon, 2 the special and 3 the line skill. A cast, or 3 s without one, returns to 1", "pick"],
-	["harpoon", "the harpoon. Press hooks the aim point, hold keeps the line, release flings. During a charge it cancels. With a line skill loaded, the next hook carries it", "harpoon"],
-	["winch", "pull the harpoon line in. Smashes on a body and winches on the world", "winch"],
-	["haul", "brakes on the ground and slams in the air", "brake/slam"],
-	["boost", "your go verb, which is Sable's boost, Rivet's sprint (hold) and Kest's smoke blink", "boost"],
-	["ultimate", "your ultimate, when the ring round the crosshair is full. It rides a line or a launch to where you aim and your tech fires on the way. Jump bails out", "ultimate"],
-	["interact", "interact with the device you face within 18 m (the lock holds after you pass it). Hold it for anything with a cost or a bet, press it for a cache. At a relay mast each hold raises the bet one step (up to x4, one more clears it) until you roll into its ring. Inside an amber lane it arms the ride. Sable, with nothing in reach, plants a pylon on a steep face or a close wall hook, and again to drop off", "use / ride"],
+	["roll", "move relative to where the camera looks. At top speed walls and overhang lips count as ground"],
+	["look", "look"],
+	["jump", "jump and double jump. Sable vault-kicks off a steep face in the air, and mounted she holds and releases to slingshot. Kest holds falling to glide, and holds in his own blast to rocket jump"],
+	["fire", "left click fires your pick, the weapon unless you picked 2 or 3. Sable and Rivet fire while held; Kest holds to aim a sticky charge, releases to throw. A special fills while held and fires on release"],
+	["select", "1, 2, 3 pick what left click does. 1 is the weapon, 2 the special and 3 the line skill. A cast, or 3 s without one, returns to 1"],
+	["harpoon", "the harpoon. Press hooks the aim point, hold keeps the line, release flings. During a charge it cancels. With a line skill loaded, the next hook carries it"],
+	["winch", "pull the harpoon line in. Smashes on a body and reels in on the world"],
+	["haul", "brakes on the ground and slams in the air"],
+	["boost", "your go verb, which is Sable's boost, Rivet's sprint (hold) and Kest's smoke blink"],
+	["ultimate", "your ultimate, when the ring round the crosshair is full. It rides a line or a launch to where you aim and your tech fires on the way. Jump bails out"],
+	["active", "fire your racked special, when specials are on (D-pad down on a pad)"],
+	["interact", "use the device you face within 18 m (the lock holds after you pass it). Hold it for anything with a cost or a bet, press it for a cache. At a relay mast each hold raises the bet one step (up to x4, one more clears it) until you roll into its ring. Inside an amber lane it arms the ride. Sable, with nothing in reach, plants a pylon on a steep face or a close wall hook, and again to drop off"],
 ]
 const MENU_ROWS := [
-	{"keys": "Tab (hold)", "does": "field notes and the codex; the game pauses while held; Q / E switch pages", "caps": ["key_tab"], "short": "notes"},
-	{"keys": ". , / ;", "does": "the radio, with . for the next station, , for back, / to skip the track and ; to keep the track on through a boss"},
-	{"keys": "F", "does": "fire the racked active, when actives are on (the D-pad down on a pad); nothing is racked otherwise"},
-	{"keys": "C", "does": "use a held consumable"},
-	{"keys": "- / =", "does": "music volume down / up (also in the pause menu)"},
-	{"keys": "[ / ]", "does": "effects volume down / up (also in the pause menu)"},
+	{"keys": "Tab (hold)", "does": "field notes; the game pauses while held; Q / E switch pages", "caps": ["key_tab"], "short": "notes"},
+	{"keys": ". , / ;", "does": "the radio, with . for the next station, , for back, / to skip the song and ; to keep the song on through a boss"},
+	{"keys": "C", "does": "use a held item"},
+	{"keys": "- / =", "does": "music volume down / up (also in Settings > Sound)"},
+	{"keys": "[ / ]", "does": "effects volume down / up (also in Settings > Sound)"},
 	{"keys": "M", "does": "mute or unmute"},
-	{"keys": "P / Esc", "does": "opens the pause menu with resume, new run, field notes, music and effects volume, and quit with X (hold)", "caps": ["key_p"], "short": "pause"},
-	{"keys": "R (hold)", "does": "new run as the same pilot, from world 1. Release before holding again", "caps": ["key_r"], "short": "hold restart"},
+	{"keys": "P / Esc", "does": "opens the pause menu with resume, new run, field notes, settings, and quit with X (hold)", "caps": ["key_p"], "short": "pause"},
+	{"keys": "R (hold)", "does": "new run as the same pilot, from world 1. Release before holding again", "caps": ["key_r"], "short": "restart"},
 	{"keys": "F1", "does": "with --dev only, the tuning panel (frees the mouse)"},
 	{"keys": "F3", "does": "with --dev only, frame smoothing on or off for this session (Settings, Display keeps it)"},
 	{"keys": "F4", "does": "with --dev only, saves every tuning value to user://tuning-<time>.json"},
-	{"keys": "Esc", "does": "quit, outside play"},
+	{"keys": "Esc", "does": "back one menu, or focus Quit on the title"},
 ]
 static var CONTROLS := controls()
 
@@ -47,21 +47,13 @@ static func controls() -> Array:
 	var out := []
 	for spec in VERB_ROWS:
 		var verb: String = spec[0]
-		out.append({"keys": Bindings.label(verb), "does": spec[1], "caps": verb_caps(verb), "short": spec[2]})
+		out.append({"keys": Bindings.live_label(verb), "does": spec[1], "caps": verb_caps(verb), "short": Bindings.display_name(verb)})
 	out.append_array(MENU_ROWS)
 	return out
 
 
 static func verb_caps(verb: String) -> Array:
-	if verb == "select":
-		return Bindings.SELECT_ACTIONS.map(func(action):
-			return "key_" + OS.get_keycode_string(Bindings.VERBS["select"]["actions"][action]["keys"][0]).to_lower())
-	if verb != "roll":
-		return [Bindings.glyph(verb)]
-	var caps := []
-	for action in ["cl_forward", "cl_left", "cl_back", "cl_right"]:
-		caps.append("key_" + OS.get_keycode_string(Bindings.VERBS["roll"]["actions"][action]["keys"][0]).to_lower())
-	return caps
+	return Bindings.live_caps(verb)
 
 
 const ROWS := [
@@ -108,15 +100,16 @@ func set_class(class_def: Resource) -> void:
 
 
 static func entries(class_def) -> Dictionary:
+	CONTROLS = controls()
 	var out := {}
 	for row in CONTROLS:
 		if not (row.has("caps") and row.has("short")):
 			continue
 		var caps: Array = row["caps"]
-		var short: String = row["short"]
-		short = short.replace("use / ride", "use/ride").replace("hold restart", "hold-restart")
+		var short: String = String(row["short"]).to_lower()
+		short = short.replace("use / ride", "use").replace("brake / slam", "brake/slam").replace("hold restart", "restart")
 		for i in caps.size():
-			var label := short if i == 0 and not (short == "drive" and ARROWS.has(caps[i])) else ""
+			var label := short if i == 0 and not (short == "move" and ARROWS.has(caps[i])) else ""
 			out[caps[i]] = {"label": label, "icon": "", "tone": Color(Palette.SAND, 0.8),
 				"lit": false, "extra": "", "extra_icon": ""}
 	if class_def == null:
@@ -300,6 +293,11 @@ func _mouse() -> void:
 		else:
 			box.corner_radius_top_right = int(MOUSE_SIZE.x * 0.45)
 		draw_style_box(box, half)
+		var mark_y := half.get_center().y
+		var side_x := body.position.x - 1.0 if i == 0 else body.end.x + 1.0
+		var wing := -8.0 if i == 0 else 8.0
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(side_x, mark_y - 7.0), Vector2(side_x + wing, mark_y), Vector2(side_x, mark_y + 7.0)]), tone)
 		if entry["icon"] != "":
 			draw_texture_rect(Icons.texture(entry["icon"]), Rect2(half.get_center() - Vector2(ICON, ICON) * 0.5, Vector2(ICON, ICON)), false,
 				Icons.tint(entry["icon"], tone))

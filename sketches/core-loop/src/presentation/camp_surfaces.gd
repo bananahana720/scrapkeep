@@ -1,0 +1,194 @@
+extends RefCounted
+
+const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
+const DigScenery := preload("res://src/presentation/dig_scenery.gd")
+const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const Palette := preload("res://src/core/palette.gd")
+
+static var _w2_cache := {}
+static var _errors: Array[String] = []
+static var _prewarmed_worlds := {}
+
+
+static func reset_for_tests() -> void:
+	_w2_cache.clear()
+	_errors.clear()
+	_prewarmed_worlds.clear()
+
+
+static func last_errors() -> Array[String]:
+	return _errors.duplicate()
+
+
+static func clear_errors() -> void:
+	_errors.clear()
+
+
+static func has_surface(world_num: int, mat_name: String) -> bool:
+	var table: Dictionary = EnemyCampBodies.MATERIAL_SURFACES.get(world_num, {})
+	return table.has(mat_name)
+
+
+static func resolve(world_num: int, mat_name: String, unique := false) -> Material:
+	var table: Dictionary = EnemyCampBodies.MATERIAL_SURFACES.get(world_num, {})
+	if not table.has(mat_name):
+		var msg := "camp_surfaces: unmapped material '%s' for world %d" % [mat_name, world_num]
+		_errors.append(msg)
+		push_error(msg)
+		return null
+	var spec: Dictionary = table[mat_name]
+	var source := String(spec.get("source", ""))
+	if source == "lamp":
+		return null
+	if source == "w1":
+		var kind := String(spec["kind"])
+		var base := SpillwayScenery.w1_pbr_material(kind)
+		if base == null:
+			var msg := "camp_surfaces: missing w1_pbr_material('%s') for '%s'" % [kind, mat_name]
+			_errors.append(msg)
+			push_error(msg)
+			return null
+		if unique:
+			var copy := base.duplicate() as ShaderMaterial
+			copy.set_meta("camp_surface_kind", kind)
+			copy.set_meta("camp_base_tint", copy.get_shader_parameter("tint_color"))
+			return copy
+		return base
+	if source == "w1_pending":
+		var kind := String(spec["kind"])
+		if SpillwayScenery.W1_PBR_SETS.has(kind):
+			var ready := SpillwayScenery.w1_pbr_material(kind)
+			if unique and ready != null:
+				var copy := ready.duplicate() as ShaderMaterial
+				copy.set_meta("camp_surface_kind", kind)
+				copy.set_meta("camp_base_tint", copy.get_shader_parameter("tint_color"))
+				return copy
+			return ready
+		# Temporary fallback ONLY for timber until the building artist's branch adds W1_PBR_SETS["timber"].
+		return null
+	if source == "w2":
+		var kind := String(spec["kind"])
+		var base_w2 := _w2_pbr_material(kind)
+		if base_w2 == null:
+			var msg := "camp_surfaces: missing NB3_W2_PBR['%s'] for '%s'" % [kind, mat_name]
+			_errors.append(msg)
+			push_error(msg)
+			return null
+		if unique:
+			var copy_w2 := base_w2.duplicate() as StandardMaterial3D
+			copy_w2.set_meta("camp_surface_kind", kind)
+			copy_w2.set_meta("camp_base_color", copy_w2.albedo_color)
+			if bool(spec.get("scorch", false)):
+				var scorched := copy_w2.albedo_color.darkened(0.55)
+				copy_w2.albedo_color = scorched
+				copy_w2.set_meta("camp_base_color", scorched)
+			return copy_w2
+		return base_w2
+	var err := "camp_surfaces: unknown source '%s' for '%s'" % [source, mat_name]
+	_errors.append(err)
+	push_error(err)
+	return null
+
+
+static func _w2_pbr_material(slot: String) -> StandardMaterial3D:
+	if not DigScenery.NB3_W2_PBR.has(slot):
+		return null
+	if _w2_cache.has(slot):
+		return _w2_cache[slot] as StandardMaterial3D
+	var cfg: Dictionary = DigScenery.NB3_W2_PBR[slot]
+	var vc := StandardMaterial3D.new()
+	vc.resource_name = "camp_w2_" + slot
+	vc.vertex_color_use_as_albedo = true
+	vc.albedo_color = cfg["tint"]
+	vc.roughness = float(cfg["rough"])
+	vc.metallic = float(cfg["metal"])
+	var base := "res://assets/textures/pbr/" + String(cfg["prefix"])
+	var alb_path := base + "_albedo.png"
+	var alb := load(alb_path) as Texture2D if ResourceLoader.exists(alb_path) else null
+	if alb != null:
+		vc.albedo_texture = alb
+		vc.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		vc.uv1_triplanar = true
+		vc.uv1_world_triplanar = bool(cfg["world"])
+		vc.uv1_scale = Vector3.ONE / float(cfg["tile"])
+		var n_path := base + "_normal.png"
+		var n_tex := load(n_path) as Texture2D if ResourceLoader.exists(n_path) else null
+		if n_tex != null:
+			vc.normal_enabled = true
+			vc.normal_texture = n_tex
+			vc.normal_scale = float(cfg["normal"])
+		var r_path := base + "_roughness.png"
+		var r_tex := load(r_path) as Texture2D if ResourceLoader.exists(r_path) else null
+		if r_tex != null:
+			vc.roughness_texture = r_tex
+			vc.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	else:
+		Palette.surface_grain(vc)
+	vc.set_meta("camp_base_color", vc.albedo_color)
+	_w2_cache[slot] = vc
+	return vc
+
+
+static func apply_to_node(visual_root: Node3D, world_num: int, unique_materials := true) -> void:
+	if visual_root == null or not is_instance_valid(visual_root):
+		return
+	for node in visual_root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null or String(mi.name) == "Lamp":
+			continue
+		for s in mi.mesh.get_surface_count():
+			var orig := mi.mesh.surface_get_material(s)
+			if orig == null:
+				continue
+			var mat_name := String(orig.resource_name).to_lower()
+			if mat_name == "lamp" or mat_name == "":
+				continue
+			var mapped := resolve(world_num, mat_name, unique_materials)
+			if mapped != null:
+				mi.set_surface_override_material(s, mapped)
+			elif unique_materials and orig is StandardMaterial3D:
+				# Only w1_pending (timber) keeps its original material until PBR lands.
+				var copy := (orig as StandardMaterial3D).duplicate()
+				copy.vertex_color_use_as_albedo = true
+				copy.set_meta("camp_base_color", copy.albedo_color)
+				mi.set_surface_override_material(s, copy)
+
+
+static func darken_node(visual_root: Node3D, hp_ratio: float) -> void:
+	if visual_root == null or not is_instance_valid(visual_root):
+		return
+	var wear := 1.0 - clampf(hp_ratio, 0.0, 1.0)
+	for node in visual_root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if String(mi.name) == "Lamp" or mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.get_surface_override_material(s)
+			if mat == null:
+				mat = mi.material_override
+			if mat == null or mat.has_meta("camp_glow") or mat.has_meta("camp_lamp"):
+				continue
+			if mat is ShaderMaterial:
+				var sm := mat as ShaderMaterial
+				if not sm.has_meta("camp_base_tint"):
+					sm.set_meta("camp_base_tint", sm.get_shader_parameter("tint_color"))
+				var bt: Color = sm.get_meta("camp_base_tint")
+				sm.set_shader_parameter("tint_color", bt.darkened(wear * 0.44).lerp(Color(0.20, 0.17, 0.16), wear * 0.22))
+			elif mat is StandardMaterial3D:
+				var std := mat as StandardMaterial3D
+				if not std.has_meta("camp_base_color"):
+					std.set_meta("camp_base_color", std.albedo_color)
+				var bc: Color = std.get_meta("camp_base_color")
+				std.albedo_color = bc.darkened(wear * 0.44).lerp(Palette.CHARCOAL, wear * 0.22)
+
+
+static func prewarm(world_num: int) -> void:
+	if _prewarmed_worlds.has(world_num):
+		return
+	_prewarmed_worlds[world_num] = true
+	var table: Dictionary = EnemyCampBodies.MATERIAL_SURFACES.get(world_num, {})
+	for mat_name in table:
+		var spec: Dictionary = table[mat_name]
+		if String(spec.get("source", "")) == "lamp":
+			continue
+		resolve(world_num, String(mat_name), false)

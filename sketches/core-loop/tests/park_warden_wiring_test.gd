@@ -4,6 +4,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const GrappleSolids := preload("res://tests/support/grapple_solids.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Measured by entering every alpha and default-table stage on 560d177 before the fix.
@@ -185,6 +186,7 @@ func _run() -> void:
 	var game = _game_for("park")
 	var files := DirAccess.get_files_at("res://src/world/park/")
 	var present := 0
+	var rings := []
 	var first_path := ""
 	for file in files:
 		if not file.ends_with(".json"):
@@ -205,8 +207,15 @@ func _run() -> void:
 		else:
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
 			_check_park(game, path, stage)
+			await physics_frame
+			await physics_frame
+			GrappleSolids.check(self, game.player.get_node("RigidBall"), t, file)
+			_check_ring(game.flow.beacon, game.ctx.terrain, file)
+			rings.append(stage)
 			if first_path.is_empty():
 				first_path = path
+	rings.sort()
+	t.eq("checked the readiness ring on every park", rings, range(1, ParkDefs.COUNT + 1))
 	t.check("park JSON files present", present > 0, "%d files" % present)
 	# Current stage files may all say 30 m. A test-owned JSON copy separates reach from the
 	# table radius, so falling back to the stage row cannot silently pass.
@@ -385,3 +394,27 @@ func _check_unchanged(game, stage: int, table: String) -> void:
 	_near3(label + " home unchanged", w.home, UNCHANGED_PLACEMENTS[stage - 1])
 	_near3(label + " position unchanged", w.global_position, UNCHANGED_PLACEMENTS[stage - 1])
 	_check_pulse(w, label, float(expected["radius"]), float(expected["spec"]["reach"]))
+
+
+func _check_ring(beacon, terrain, label: String) -> void:
+	var ring := beacon.get_node("ReadinessRing") as MeshInstance3D
+	var low := INF
+	var high := -INF
+	var outer := 0.0
+	var faces := ring.mesh.get_faces()
+	for v in faces:
+		var p := ring.to_global(v)
+		var clearance: float = p.y - terrain.height(p.x, p.z)
+		low = minf(low, clearance)
+		high = maxf(high, clearance)
+		outer = maxf(outer, Vector2(p.x - beacon.global_position.x, p.z - beacon.global_position.z).length())
+	t.check(label + " readiness ring sits on the ground", low > 0.07 and low < 0.075 and high > 0.107 and high < 0.111,
+		"clearance %.3f to %.3f m" % [low, high])
+	# A thin dash can cut through a slope even with both ends above the ground.
+	var inside := INF
+	for i in range(0, faces.size(), 3):
+		var centre := ring.to_global((faces[i] + faces[i + 1] + faces[i + 2]) / 3.0)
+		inside = minf(inside, centre.y - terrain.height(centre.x, centre.z))
+	t.check(label + " every ring triangle centre clears the ground", inside > 0.0, "%.3f m" % inside)
+	t.check(label + " readiness ring marks the engage radius", absf(outer - beacon.radius) < beacon.radius * 0.02,
+		"outer %.3f m vs reach %.3f m" % [outer, beacon.radius])

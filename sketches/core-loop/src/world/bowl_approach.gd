@@ -64,13 +64,12 @@ var _piece_models: Array = []
 func setup(context) -> void:
 	ctx = context
 	name = "BowlApproach"
-	ctx.events.stage_entered.connect(func(stage: int, _retry: bool): _build(stage))
 	ctx.events.stage_content_cleared.connect(func(_reason: String): _clear())
 	set_physics_process(false)
 	set_process(false)
 
 
-static func plan(points: PackedVector2Array, gaps: Array, clear_of: Array, ground: Callable) -> Dictionary:
+static func plan(points: PackedVector2Array, gaps: Array, clear_of: Array, ground: Callable, anchors := {}) -> Dictionary:
 	var out := {"racks": [], "bridge": {}}
 	var total := 0.0
 	for i in range(1, points.size()):
@@ -78,7 +77,7 @@ static func plan(points: PackedVector2Array, gaps: Array, clear_of: Array, groun
 	var floor_m := maxf(STEP_M, total - LAST_M)
 	var d := total - STEP_M
 	while d >= floor_m and out["bridge"].is_empty():
-		if _suits(points, d - PLATE_DEEP_M, d + PLATE_DEEP_M, PLATE_HALF_M, gaps, clear_of, ground):
+		if _suits(points, d - PLATE_DEEP_M, d + PLATE_DEEP_M, PLATE_HALF_M, gaps, clear_of, ground, anchors):
 			var here := SurveyPosts.along(points, d)
 			out["bridge"] = {"at": _on_ground(here["at"], ground), "heading": here["heading"], "along": d}
 		d -= STEP_M
@@ -86,7 +85,7 @@ static func plan(points: PackedVector2Array, gaps: Array, clear_of: Array, groun
 	var next: float = (float(out["bridge"]["along"]) if not out["bridge"].is_empty() else total) - RACK_EVERY_M * 0.5
 	while out["racks"].size() < RACKS and next - run >= floor_m:
 		var from := next - run
-		if _suits(points, from, next, RACK_SIDE_M, gaps, clear_of, ground):
+		if _suits(points, from, next, RACK_SIDE_M, gaps, clear_of, ground, anchors):
 			var first := SurveyPosts.along(points, from)
 			var crates := []
 			for i in CRATES:
@@ -117,7 +116,7 @@ static func _on_ground(at: Vector2, ground: Callable) -> Vector3:
 	return Vector3(at.x, ground.call(at.x, at.y), at.y)
 
 
-static func _suits(points: PackedVector2Array, from: float, to: float, half: float, gaps: Array, clear_of: Array, ground: Callable) -> bool:
+static func _suits(points: PackedVector2Array, from: float, to: float, half: float, gaps: Array, clear_of: Array, ground: Callable, anchors: Dictionary) -> bool:
 	if from < 0.0 or gaps.any(func(g: Array) -> bool: return from <= g[1] and to >= g[0]):
 		return false
 	var first := SurveyPosts.along(points, from)
@@ -134,25 +133,36 @@ static func _suits(points: PackedVector2Array, from: float, to: float, half: flo
 			var off: Vector2 = here["at"] + here["heading"].orthogonal() * side
 			if absf(float(ground.call(off.x, off.y)) - y) > half * SurveyPosts.SLOPE:
 				return false
-			if clear_of.any(func(c: Dictionary) -> bool: return SurveyPosts.near(c, off)):
+			if _blocked(off, clear_of, anchors):
 				return false
-		if clear_of.any(func(c: Dictionary) -> bool: return SurveyPosts.near(c, here["at"])):
+		if _blocked(here["at"], clear_of, anchors):
 			return false
 		height = y
 		d += 1.0
 	return true
 
 
-static func plan_for(map, ground: Callable) -> Dictionary:
+static func _blocked(point: Vector2, clear_of: Array, anchors: Dictionary) -> bool:
+	for zone: Dictionary in clear_of:
+		if SurveyPosts.near(zone, point):
+			return true
+	return not ParkRecipes.has_post_room(anchors, point, ANCHOR_CLEAR_M)
+
+
+static func plan_for(map, ground: Callable, placer: ParkRecipes.Placer = null) -> Dictionary:
 	if not "approach" in map or map.approach.is_empty() or map.scrap_trail.is_empty():
 		return {}
 	var trail: Dictionary = map.scrap_trail
 	var clear_of: Array = SurveyPosts.keep_clear(map)
-	var fields: Dictionary = ParkRecipes.field_posts(map.park["park_rows"], ParkRecipes.clear_zones(map.park))
+	var anchors := {}
+	var fields: Dictionary = placer.anchor_fields() if placer != null else ParkRecipes.field_posts(map.park["park_rows"], ParkRecipes.clear_zones(map.park))
 	for i in fields:
-		for post in fields[i]:
-			clear_of.append({"at": post, "r": ANCHOR_CLEAR_M})
-	return plan(trail["points"], trail.get("gaps", []), clear_of, ground)
+		for post: Vector2 in fields[i]:
+			var cell := Vector2i((post / ANCHOR_CLEAR_M).floor())
+			if not anchors.has(cell):
+				anchors[cell] = []
+			anchors[cell].append(post)
+	return plan(trail["points"], trail.get("gaps", []), clear_of, ground, anchors)
 
 
 static func stand_in(home: Vector3, radius: float, eye: Vector3, far: float) -> Transform3D:
@@ -171,12 +181,9 @@ func furnace_home() -> Vector3:
 	return _furnace_home
 
 
-func _build(stage: int) -> void:
+func build(stage: int, planned: Dictionary) -> void:
 	_clear()
-	if not on(ctx):
-		return
 	var map = ctx.terrain.map_for(stage)
-	var planned := plan_for(map, func(x: float, z: float) -> float: return ctx.terrain.height(x, z))
 	if planned.is_empty():
 		return
 	_rng.seed = hash([ctx.rng.seed, ctx.run.run_seed, stage, "bowl_approach"])
