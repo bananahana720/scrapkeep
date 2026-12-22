@@ -12,6 +12,7 @@ const T := preload("res://tests/support/t.gd")
 
 const REACH_M := 0.3
 const SETTLE_TICKS := 16
+const LOOK_DOWN_M := 80.0
 
 var _t := T.new("marks_stand_test")
 var _game
@@ -44,6 +45,14 @@ func _physics_process(_delta: float) -> bool:
 		if gap > REACH_M:
 			floating.append("%s %.1f m over %s" % [mark.get_path(), gap, mark.global_position.round()])
 	_t.eq("%s: every mark stands on something" % park, floating, [] as Array[String])
+	var hung: Array[String] = []
+	for paint: Node in root.find_children("LandingMark_*", "MeshInstance3D", true, false):
+		var mesh := paint as MeshInstance3D
+		if mesh.is_visible_in_tree():
+			var gap := _paint_gap(mesh)
+			if gap > REACH_M:
+				hung.append("%s %.1f m over %s" % [mesh.name, gap, mesh.get_aabb().get_center().round()])
+	_t.eq("%s: launch paint lies on something" % park, hung, [] as Array[String])
 	if _stage == 1:
 		_planted_faults(marks[0])
 	if _stage == ParkDefs.COUNT:
@@ -83,6 +92,16 @@ func _gap(mark: Node3D) -> float:
 	return low - ground
 
 
+# Metres between the middle of a patch of paint and what is under it.
+func _paint_gap(paint: MeshInstance3D) -> float:
+	var at := (paint.global_transform * paint.mesh.get_aabb()).get_center()
+	var ground: float = _game.world.terrain.height(at.x, at.z)
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * LOOK_DOWN_M)
+	var hit := paint.get_world_3d().direct_space_state.intersect_ray(ray)
+	var under := ground if hit.is_empty() else maxf(ground, (hit["position"] as Vector3).y)
+	return at.y - under
+
+
 func _planted_faults(standing: Node3D) -> void:
 	var sign: Node3D = CrewSign.make("cross", Color.WHITE)
 	_game.add_child(sign)
@@ -95,3 +114,9 @@ func _planted_faults(standing: Node3D) -> void:
 	var bare: Node3D = SalvageSignal.mount(stand, Vector3.UP * 5.0, "cross", 1.0, 5.0)
 	_t.check("planted: a seal with no post is caught", _gap(bare) > REACH_M, "%.2f" % _gap(bare))
 	stand.free()
+	var sky := MeshInstance3D.new()
+	sky.mesh = PlaneMesh.new()
+	_game.add_child(sky)
+	sky.global_position = standing.global_position + Vector3(0.0, 9.0, 6.0)
+	_t.check("planted: paint hung in the air is caught", _paint_gap(sky) > REACH_M, "%.2f" % _paint_gap(sky))
+	sky.free()

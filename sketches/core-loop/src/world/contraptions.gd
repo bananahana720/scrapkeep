@@ -2670,12 +2670,6 @@ static func _world_for_map(stage_map) -> int:
 	return 1
 
 
-func sightline_pulse_phase(stream_idx := 0) -> float:
-	if guide_marks == null or not is_instance_valid(guide_marks):
-		return -1.0
-	return guide_marks.pulse_phase(stream_idx)
-
-
 func _dress_grapple_glb(model: Node3D) -> void:
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
