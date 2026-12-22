@@ -10,6 +10,8 @@ const HIGH_M := 17.0
 const TOP_M := 22.5
 const BELLY_M := 2.2
 const ROLLED := 0.07
+# Rolled up it is a slim bundle against the mast.
+const BUNDLE_M := Vector2(0.34, 0.52)
 const OPEN_S := 1.6
 # How fast the news of the freed wind runs from deck to deck.
 const NEWS_MPS := 160.0
@@ -18,11 +20,17 @@ const ROWS := 8
 
 var _run
 var _shape: ArrayMesh
+var _roll := CylinderMesh.new()
 var _sails: Array[Dictionary] = []
 
 
 func _init() -> void:
 	name = NAME
+	_roll.top_radius = BUNDLE_M.x
+	_roll.bottom_radius = BUNDLE_M.y
+	_roll.height = HIGH_M
+	_roll.radial_segments = 10
+	_roll.rings = 1
 	set_process(false)
 
 
@@ -38,7 +46,14 @@ func hang(foot: Vector3, out: Vector2, cloth: Material) -> void:
 	sail.position = foot + Vector3.UP * TOP_M
 	sail.rotation.y = atan2(-out.y, out.x)
 	add_child(sail)
-	_sails.append({"view": sail, "share": 0.0, "wait": INF})
+	var bundle := MeshInstance3D.new()
+	bundle.name = "Bundle%d" % _sails.size()
+	bundle.mesh = _roll
+	bundle.material_override = cloth
+	bundle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bundle.position = sail.position + Vector3(out.x, 0.0, out.y) * BUNDLE_M.y + Vector3.DOWN * HIGH_M * 0.5
+	add_child(bundle)
+	_sails.append({"view": sail, "bundle": bundle, "share": 0.0, "wait": INF})
 	_set_share(_sails.back(), 0.0)
 
 
@@ -80,6 +95,8 @@ func _process(delta: float) -> void:
 
 static func _set_share(sail: Dictionary, share: float) -> void:
 	sail.share = share
+	sail.view.visible = share > 0.0
+	sail.bundle.visible = share < 0.3
 	var out := lerpf(ROLLED, 1.0, ease(share, 0.4))
 	sail.view.scale = Vector3(out, 1.0, out)
 

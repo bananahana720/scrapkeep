@@ -29,6 +29,8 @@ const LANDING_SHARE := 0.62
 # A curve that runs right round a deck is sewn from this many sheets.
 const RING_SHEETS := 8
 const MAST_OUT_M := 2.6
+const CREAM := Color("e9ddc4")
+const SAIL_STRIP_M := 2.2
 const MAST_ROPE_M := 24.5
 const ROPE_M := 0.18
 const ROPE_COLOUR := Color("4a3b2e")
@@ -104,6 +106,9 @@ static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 	var lie := func(u: float, v: float) -> Vector2: return foot + across * u + along * v
 	var at := _sheet(root, row, ground, landing, kit, f["length"], f["width"], lie, String(row["id"]))
 	var linen := _material(Vector4(0.0, 900.0, 1.0, 1.0), across, along)
+	linen.set_shader_parameter("strip_m", SAIL_STRIP_M)
+	for colour: String in ["canvas", "ochre"]:
+		linen.set_shader_parameter(colour, CREAM)
 	for side: float in [-1.0, 1.0]:
 		var beside: Vector2 = foot + along * (f["length"] + 4.0) + across * side * (half - 1.0)
 		var base := _y(ground, beside) - 1.0
