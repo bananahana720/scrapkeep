@@ -1013,17 +1013,17 @@ static func patch_quip_text(visit: int) -> String:
 
 const YARD_HANDOFFS := [
 	{"id": "call.yard.relay_camp", "after": "hold_the_relay", "next_stop": "enemy_camp", "speaker": "caisson_crew",
-		"text": "Relay held. Clear the outpost and we'll open the yard."},
+		"text": "Relay held. Clear the outpost for double cogs."},
 	{"id": "call.yard.camp_relay", "after": "enemy_camp", "next_stop": "hold_the_relay", "speaker": "caisson_crew",
-		"text": "Outpost's clear. Hold the relay and we'll open the yard."},
+		"text": "Outpost's clear. Hold the relay for double cogs."},
 	{"id": "call.yard.hauler_camp", "after": "hauler_bounty", "next_stop": "enemy_camp", "speaker": "crown_watch",
-		"text": "Hauler down. Clear the outpost and the yard opens."},
+		"text": "Hauler down. Clear the outpost for double cogs."},
 	{"id": "call.yard.camp_hauler", "after": "enemy_camp", "next_stop": "hauler_bounty", "speaker": "crown_watch",
-		"text": "Outpost's clear. Stop the hauler and the yard opens."},
+		"text": "Outpost's clear. Stop the hauler for double cogs."},
 	{"id": "call.yard.relay_hauler", "after": "hold_the_relay", "next_stop": "hauler_bounty", "speaker": "crown_watch",
-		"text": "Relay held. Just the hauler between you and an open yard."},
+		"text": "Relay held. Stop the hauler for double cogs."},
 	{"id": "call.yard.hauler_relay", "after": "hauler_bounty", "next_stop": "hold_the_relay", "speaker": "crown_watch",
-		"text": "Hauler down. Hold the relay and we'll open the yard."},
+		"text": "Hauler down. Hold the relay for double cogs."},
 ]
 
 

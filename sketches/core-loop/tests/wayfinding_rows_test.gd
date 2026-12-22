@@ -3,64 +3,25 @@ extends SceneTree
 # Wayfinding data keys, visited state and pack read (design-v3/WAYFINDING.md sections 3, 4, 6, 7;
 # ruling ek, unit E1-14):
 # - ParkSchema optional keys: cable_rows, district_rows, approach (with optional far_card outside play_rect).
-# - StageLocks read-only pips_lit() / packs_wanted() matching cable-dead order (pip_index < pips_lit()),
-#   including enemy_camp and 75 s clock clamp openings, and clean reset on stage entry / retry.
 # - SiteMarkers per-kind visited state: flips once, idempotent, resets on entry / retry / clear,
 #   furnace never flips, bone/copper colour law (never mint #8BF0D3), zero static var leaks.
-# - The Flume's own rows on disk (E3-01): its cable and district rows, and its cable drawn on its baked ground.
+# - The rows on disk (E3-01): one cable per conduit in every park that has conduits, and the Flume's districts.
 
 const T := preload("res://tests/support/t.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
-const ParkDefs := preload("res://src/core/park_defs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
-const StageLocks := preload("res://src/world/stage_locks.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
-const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
-const ParkProps := preload("res://src/presentation/park_props.gd")
 
 const PARK_DIR := "res://src/world/park/"
 # The Flume's districts in ride order (NAMES.md "Places in world 1"), and how near its home a cable's crew end stands.
 const FLUME_DISTRICTS := ["Weir Bobsled", "Trestle Span", "Headhouse Overlook"]
 const CABLE_HOME_M := 30.0
-# As conduit_cable_test: a casting stands CASTING.y - CAST_BURY_M over the ground; nothing of a cable stands higher.
-const CABLE_FLOAT_MAX_M := 2.0
 
 var _t := T.new("wayfinding_rows_test")
-
-
-class FakeMap extends RefCounted:
-	var title := ""
-
-	func _init(name_in: String) -> void:
-		title = name_in
-
-
-class FakeTerrain extends RefCounted:
-	var current_map: FakeMap
-
-	func map():
-		return current_map
-
-
-class FakeFlow extends RefCounted:
-	var gate
-	var sealed := true
-	var warden = null
-
-	func in_stage() -> bool:
-		return true
-
-	func show_start_card() -> void:
-		pass
-
-
-class FakePlayer extends RefCounted:
-	func ball_position() -> Vector3:
-		return Vector3.ZERO
 
 
 # The three plume sources SiteMarkers.sites() reads, so the test drives real plume keys, not hand-written ones.
@@ -91,44 +52,6 @@ class FakeWorld extends RefCounted:
 	var rogue_plan := {}
 
 
-class FakeCtx extends RefCounted:
-	var calm := false
-	var stages = ParkDefs
-	var terrain: FakeTerrain
-	var flow: FakeFlow
-	var player: FakePlayer
-	var events: GameEvents
-
-
-# The Flume's own park file and baked ground under the cable drawing, and a gate whose pips the test lights.
-class GroundTerrain extends RefCounted:
-	var current
-	var ground: Callable
-
-	func map():
-		return current
-
-	func height(x: float, z: float) -> float:
-		return (ground.call(x, z, 0.0) as Vector3).y
-
-
-class PipGate extends RefCounted:
-	var lit := 0
-
-	func pips_lit() -> int:
-		return lit
-
-
-class CableFlow extends RefCounted:
-	var gate := PipGate.new()
-
-
-class CableCtx extends RefCounted:
-	var terrain := GroundTerrain.new()
-	var events
-	var flow := CableFlow.new()
-
-
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -136,12 +59,11 @@ func _initialize() -> void:
 func _run() -> void:
 	_schema_existing_parks()
 	_fixture_park_wayfinding()
+	_cable_rows_on_disk()
 	_flume_rows_on_disk()
-	await _flume_cable_on_ground()
 	_schema_cable_rows()
 	_schema_district_rows()
 	_schema_approach()
-	_locks_pips_lit()
 	_site_markers_visited()
 	quit(_t.verdict())
 
@@ -172,7 +94,7 @@ func _fixture_park_wayfinding() -> void:
 	_t.check("park_test.json loads via ParkSchema.load_park with 0 errors", read["errors"].is_empty(), ParkSchema.describe(read["errors"]))
 	var park: Dictionary = read["data"]
 
-	# 1. cable_rows: explicitly present and empty (LockRows.row("park_test") asks for 0 gate packs).
+	# 1. cable_rows: explicitly present and empty (LockRows.row("park_test") asks for 0 conduits).
 	_t.check("park_test.json carries cable_rows", park.has("cable_rows") and park["cable_rows"] is Array)
 	_t.eq("park_test.json cable_rows is empty for 0-pack fixture", park.get("cable_rows", null), [])
 
@@ -256,10 +178,42 @@ func _fixture_park_wayfinding() -> void:
 	holder.free()
 
 
-# E3-01 (WAYFINDING.md sections 2.2, 3 and 6): park_flume.json carries its own cable and district rows on disk. One cable
-# per pack the Flume's gate asks for, in pip order, each to a home row and ending beside it, every point inside play_rect;
-# three districts named in ride order, each on a grade world_look.gd owns, that do not overlap and cover play_rect, so the
-# drop-in, the siphon camp and the Warden's beacon fall in the first, second and third.
+# Every park with conduits carries one cable per conduit, in pip order, each to a home row and ending beside it, every
+# point inside play_rect. (How a cable is drawn on the ground: conduit_cable_test.)
+func _cable_rows_on_disk() -> void:
+	var with_cables := LockRows.ROWS.keys().filter(func(map_id): return int(LockRows.row(map_id).get("conduits", 0)) > 0)
+	_t.check("a park with conduits exists", not with_cables.is_empty())
+	for map_id: String in with_cables:
+		var park := _load_json(map_id)
+		var pr: Array = park["play_rect"]
+		var play_box := Rect2(float(pr[0]), float(pr[1]), float(pr[2]), float(pr[3]))
+		var sites := {}
+		for row in park["park_rows"]:
+			sites[String(row["id"])] = Vector2(float(row["at"][0]), float(row["at"][1]))
+		var homes := {}
+		for home in park["home_rows"]:
+			homes[String(home["id"])] = sites.get(String(home["site"]), Vector2.INF)
+		var cables: Array = park.get("cable_rows", [])
+		var want := int(LockRows.row(map_id)["conduits"])
+		var pips: Array = cables.map(func(c): return int(c["pip"]))
+		pips.sort()
+		_t.eq("%s carries one cable per conduit, pips 1 to N" % map_id, pips, range(1, want + 1))
+		for cable in cables:
+			var id := "%s %s" % [map_id, cable["id"]]
+			var via: Array = cable["via"]
+			_t.check("%s runs to a home row" % id, homes.has(String(cable["to"])), String(cable["to"]))
+			_t.check("%s lays at least one via point" % id, not via.is_empty())
+			if via.is_empty() or not homes.has(String(cable["to"])):
+				continue
+			_t.check("%s stays inside play_rect" % id,
+				via.all(func(p): return play_box.has_point(Vector2(float(p[0]), float(p[1])))))
+			var gap: float = Vector2(float(via[-1][0]), float(via[-1][1])).distance_to(homes[String(cable["to"])])
+			_t.check("%s ends beside its home (within %.0f m)" % [id, CABLE_HOME_M], gap <= CABLE_HOME_M, "%.1f m" % gap)
+
+
+# E3-01 (WAYFINDING.md sections 2.2 and 6): park_flume.json carries its own district rows on disk. Three districts named in
+# ride order, each on a grade world_look.gd owns, that do not overlap and cover play_rect, so the drop-in, the siphon camp
+# and the Warden's beacon fall in the first, second and third. It has no conduits, so the schema refuses a cable row.
 func _flume_rows_on_disk() -> void:
 	var path := PARK_DIR + "park_flume.json"
 	var read := ParkSchema.load_park(path)
@@ -267,36 +221,6 @@ func _flume_rows_on_disk() -> void:
 	var park: Dictionary = read["data"]
 	var pr: Array = park["play_rect"]
 	var play_box := Rect2(float(pr[0]), float(pr[1]), float(pr[2]), float(pr[3]))
-
-	var sites := {}
-	for row in park["park_rows"]:
-		sites[String(row["id"])] = Vector2(float(row["at"][0]), float(row["at"][1]))
-	var homes := {}
-	for home in park["home_rows"]:
-		homes[String(home["id"])] = sites.get(String(home["site"]), Vector2.INF)
-	var cables: Array = park.get("cable_rows", [])
-	var want := int(LockRows.row("park_flume")["gate"]["packs"])
-	if cables.is_empty():
-		# Slice 6 / F016: park_flume omits decorative floor cables (park_schema.gd permits empty cable_rows).
-		_t.eq("park_flume omits decorative floor cables (F016)", cables.size(), 0)
-	else:
-		_t.eq("park_flume carries one cable per pack its gate asks for", cables.size(), want)
-		var pips: Array = cables.map(func(c): return int(c["pip"]))
-		pips.sort()
-		_t.eq("park_flume cable pips run 1 to N", pips, range(1, want + 1))
-	for cable in cables:
-		var id := String(cable["id"])
-		_t.check("flume %s runs to a home row" % id, homes.has(String(cable["to"])), String(cable["to"]))
-		var via: Array = cable["via"]
-		_t.check("flume %s lays at least one via point" % id, not via.is_empty())
-		if via.is_empty() or not homes.has(String(cable["to"])):
-			continue
-		var inside: bool = via.all(func(p): return play_box.has_point(Vector2(float(p[0]), float(p[1]))))
-		_t.check("flume %s stays inside play_rect" % id, inside)
-		var end := Vector2(float(via[-1][0]), float(via[-1][1]))
-		var home_at: Vector2 = homes[String(cable["to"])]
-		_t.check("flume %s ends beside its home (within %.0f m)" % [id, CABLE_HOME_M], end.distance_to(home_at) <= CABLE_HOME_M,
-			"%.1f m" % end.distance_to(home_at))
 
 	var districts: Array = park.get("district_rows", [])
 	_t.eq("park_flume names its three districts in ride order", districts.map(func(r): return String(r["name"])), FLUME_DISTRICTS)
@@ -333,71 +257,12 @@ func _flume_rows_on_disk() -> void:
 
 	var map := ParkMap.new(path)
 	_t.check("ParkMap loads park_flume.json cleanly", map.ok and map.errors.is_empty(), ParkSchema.describe(map.errors))
-	_t.eq("ParkMap carries the Flume's cable rows (intentionally empty, F016)", map.park.get("cable_rows", []).size(), 0)
 	_t.eq("ParkMap carries the Flume's district rows", map.park.get("district_rows", []).size(), 3)
-
-
-# The Flume's cable drawn by conduit_cable.gd on the Flume's own baked ground: built alive on entry, one draw with no
-# shadow and no collider, laid on the ground end to end (no point floats over it or sinks past its ends), dead and marked
-# visited once its pip lights, alive again on retry.
-func _flume_cable_on_ground() -> void:
-	var world := ParkProps.world_for("park_flume")
-	var ctx := CableCtx.new()
-	ctx.terrain.current = world["map"]
-	ctx.terrain.ground = world["ground"]
-	ctx.events = GameEvents.new()
-	root.add_child(ctx.events)
-	var markers := SiteMarkers.new()
-	var cable := ConduitCable.new()
-	root.add_child(cable)
-	cable.setup(ctx, markers)
-	ctx.events.stage_entered.emit(2, false)
-	await process_frame
-	var rows: Array = world["map"].park.get("cable_rows", [])
-	var list: Array = cable.cables()
-	_t.eq("the Flume builds one cable per cable row", list.size(), rows.size())
-	for c: Dictionary in list:
-		var view: MeshInstance3D = c["view"]
-		var id := String(c["id"])
-		_t.check("flume %s is alive on entry" % id, not bool(c["dead"]))
-		_t.eq("flume %s is one surface (one draw)" % id, view.mesh.get_surface_count(), 1)
-		_t.eq("flume %s casts no shadow" % id, view.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-		_t.eq("flume %s has no collider" % id, view.find_children("*", "CollisionObject3D", true, false).size(), 0)
-		var worst_float := 0.0
-		var worst_sink := 0.0
-		var faces: PackedVector3Array = view.mesh.get_faces()
-		for k in range(0, faces.size(), 7):
-			var v := faces[k]
-			var over: float = v.y - ctx.terrain.height(v.x, v.z)
-			worst_float = maxf(worst_float, over)
-			worst_sink = minf(worst_sink, over)
-		_t.check("flume %s floats nowhere over the ground" % id, worst_float <= CABLE_FLOAT_MAX_M, "%.2f m" % worst_float)
-		_t.check("flume %s sinks nowhere past its ends" % id, worst_sink >= -(ConduitCable.SINK_M + ConduitCable.CAST_BURY_M + 2.0),
-			"%.2f m" % worst_sink)
-	ctx.flow.gate.lit = 1
-	cable.refresh()
-	if not list.is_empty():
-		var first: Dictionary = cable.cables()[0]
-		_t.check("the Flume's one pip lit: its cable is dead", bool(first["dead"]))
-		_t.eq("the dead Flume cable is marked severed", String(markers.visited_state("cable:" + String(first["id"])).get("mark", "")), "severed")
-		ctx.flow.gate.lit = 0
-		ctx.events.stage_entered.emit(2, true)
-		await process_frame
-		_t.check("retry: the Flume's cable is alive again", cable.cables().size() == rows.size() and not bool(cable.cables()[0]["dead"]))
-	else:
-		ctx.flow.gate.lit = 0
-		ctx.events.stage_entered.emit(2, true)
-		await process_frame
-		_t.eq("retry: the Flume stays cable-free (F016)", cable.cables().size(), 0)
-	cable.free()
-	markers.free()
-	ctx.events.queue_free()
-	await process_frame
 
 
 func _dam_cables(park: Dictionary) -> Array:
 	var home_ids: Array = (park["home_rows"] as Array).map(func(r): return String(r["id"]))
-	var want := int(LockRows.row("park_dam")["gate"]["packs"])
+	var want := int(LockRows.row("park_dam")["conduits"])
 	var out := []
 	for i in want:
 		out.append({
@@ -433,14 +298,14 @@ func _schema_cable_rows() -> void:
 	errs = ParkSchema.validate(empty_test)
 	_t.check("0-pack park with empty cable_rows passes", errs.is_empty(), ParkSchema.describe(errs))
 
-	var ctx_two := ParkSchema.stage_context("park_test").merged({"gate_packs": 2}, true)
+	var ctx_two := ParkSchema.stage_context("park_test").merged({"conduits": 2}, true)
 	var two_test := fixture.duplicate(true)
 	two_test["cable_rows"] = [
 		{"id": "c1", "pip": 1, "to": "wash_chasers", "via": []},
 		{"id": "c2", "pip": 2, "to": "ledge_lobbers", "via": [[-100.0, 50.0]]},
 	]
 	errs = ParkSchema.validate(two_test, ctx_two)
-	_t.check("park_test with ctx gate_packs=2 and 2 cables passes", errs.is_empty(), ParkSchema.describe(errs))
+	_t.check("park_test with ctx conduits=2 and 2 cables passes", errs.is_empty(), ParkSchema.describe(errs))
 
 	# Planted cable_rows errors.
 	_plant(valid_dam, "cable_rows not an array", "cable_rows", "type", func(p): p["cable_rows"] = {})
@@ -450,7 +315,7 @@ func _schema_cable_rows() -> void:
 	_plant(valid_dam, "cable fractional pip", "dam_cable_1", "cable", func(p): p["cable_rows"][0]["pip"] = 1.5)
 	_plant(valid_dam, "duplicate cable pip", "dam_cable_2", "duplicate", func(p): p["cable_rows"][1]["pip"] = 1)
 	_plant(valid_dam, "missing cable pip 5", "cable_rows", "cable", func(p): p["cable_rows"].pop_back())
-	_plant(valid_dam, "cable pip past gate packs", "dam_cable_6", "cable", func(p):
+	_plant(valid_dam, "cable pip past conduits", "dam_cable_6", "cable", func(p):
 		p["cable_rows"].append({"id": "dam_cable_6", "pip": 6, "to": p["cable_rows"][0]["to"], "via": []}))
 	_plant(fixture, "0-pack park with a cable", "cable_rows", "cable", func(p):
 		p["cable_rows"] = [{"id": "c1", "pip": 1, "to": "wash_chasers", "via": []}])
@@ -523,85 +388,6 @@ func _schema_approach() -> void:
 	_plant(valid_dam, "far_card empty to", "approach", "missing", func(p): p["approach"]["far_card"]["to"] = "")
 	_plant(valid_dam, "far_card non-positive size", "approach", "approach", func(p): p["approach"]["far_card"]["size"] = [0, 120])
 	_plant(valid_dam, "far_card bad yaw_deg", "approach", "type", func(p): p["approach"]["far_card"]["yaw_deg"] = "north")
-
-
-func _dead_cables(locks: StageLocks) -> Array:
-	var out := []
-	var lit := locks.pips_lit()
-	for i in locks.packs_wanted():
-		out.append(i < lit)
-	return out
-
-
-func _locks_pips_lit() -> void:
-	var holder := Node3D.new()
-	root.add_child(holder)
-	var ctx := FakeCtx.new()
-	ctx.events = GameEvents.new()
-	holder.add_child(ctx.events)
-	ctx.terrain = FakeTerrain.new()
-	ctx.flow = FakeFlow.new()
-	ctx.player = FakePlayer.new()
-	var locks := StageLocks.new()
-	holder.add_child(locks)
-	locks.setup(ctx)
-
-	# Dam: 5 packs -> 5 pips/cables in fixed order.
-	ctx.terrain.current_map = FakeMap.new("park_dam")
-	ctx.events.stage_entered.emit(1, false)
-	_t.eq("dam wants 5 packs", locks.packs_wanted(), 5)
-	_t.eq("dam starts with 0 pips lit", locks.pips_lit(), 0)
-	_t.eq("all 5 cables alive on entry", _dead_cables(locks), [false, false, false, false, false])
-
-	for k in range(1, 5):
-		locks.cleared = k
-		_t.eq("after %d pack(s) pips_lit is %d" % [k, k], locks.pips_lit(), k)
-		var dead := _dead_cables(locks)
-		var expect := []
-		for i in 5:
-			expect.append(i < k)
-		_t.eq("cable-dead order matches pip_index < %d" % k, dead, expect)
-
-	# Enemy camp opens clamp early -> every remaining pip lights and kills every remaining cable.
-	locks.cleared = 2
-	_t.eq("at 2 cleared before camp, pips_lit is 2", locks.pips_lit(), 2)
-	ctx.events.activity_done.emit("enemy_camp", Vector3.ZERO)
-	locks._step_gate()
-	_t.check("enemy_camp opens the clamp", not locks.locked())
-	_t.eq("enemy_camp lights all 5 pips", locks.pips_lit(), 5)
-	_t.eq("all 5 cables dead once enemy_camp opens clamp", _dead_cables(locks), [true, true, true, true, true])
-
-	# Retry resets pips_lit back to 0 and revives every cable.
-	ctx.events.stage_entered.emit(1, true)
-	_t.check("retry re-shuts dam clamp", locks.locked())
-	_t.eq("retry resets pips_lit to 0", locks.pips_lit(), 0)
-	_t.eq("all 5 cables alive after retry", _dead_cables(locks), [false, false, false, false, false])
-
-	# 75 s engaged clock opens clamp -> every remaining pip lights and kills every remaining cable.
-	ctx.events.warden_engaged.emit(1)
-	locks._engaged_s = float(LockRows.row("park_dam")["gate"]["max_s"])
-	locks._step_gate()
-	_t.check("75 s clock opens the clamp", not locks.locked())
-	_t.eq("75 s clock lights all 5 pips", locks.pips_lit(), 5)
-	_t.eq("all 5 cables dead once clock opens clamp", _dead_cables(locks), [true, true, true, true, true])
-
-	# Stage 2 (park_flume): 1 pack -> 1 pip/cable.
-	ctx.terrain.current_map = FakeMap.new("park_flume")
-	ctx.events.stage_entered.emit(2, false)
-	_t.eq("flume wants 1 pack", locks.packs_wanted(), 1)
-	_t.eq("flume starts with 0 pips lit", locks.pips_lit(), 0)
-	locks.cleared = 1
-	locks._step_gate()
-	_t.eq("flume pack lights pip 1", locks.pips_lit(), 1)
-	_t.eq("flume cable dead", _dead_cables(locks), [true])
-
-	# Park with no gate row (park_pit): 0 wanted, 0 lit.
-	ctx.terrain.current_map = FakeMap.new("park_pit")
-	ctx.events.stage_entered.emit(3, false)
-	_t.eq("park_pit wants 0 packs", locks.packs_wanted(), 0)
-	_t.eq("park_pit pips_lit is 0", locks.pips_lit(), 0)
-
-	holder.free()
 
 
 func _site_markers_visited() -> void:
