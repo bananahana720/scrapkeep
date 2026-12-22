@@ -11,9 +11,9 @@ const Palette := preload("res://src/core/palette.gd")
 #   trade  goes `by` on every other tick, from the start or (`odd`) one tick later. `line` hangs a rope of
 #          that thickness from the part's top to where it hung before
 #   cross  runs from `from` to `to` on one tick and back on the next
-#   sway   a dark arm with a pale blade that stands at `at` and flies to its other side on every tick, like a
+#   sway   a dark arm with two crossed pale blades, next to the part `beside`, that stands at `at` and flies to its other side on every tick, like a
 #          metronome, fastest on the tick itself, where the knock sounds. It swings on until the next one, so it
-#          stands still only when a tick is late. The blade stays above any jump
+#          stands still only when a tick is late. The blades stay above any jump
 # The blow takes STRIKE of a turn. A part is wound up at the whole turn, which is where a late tick finds it.
 const STRIKE := 0.24
 const CREEP := 0.16
@@ -146,25 +146,30 @@ static func _shuttle(visual: Node3D, row: Dictionary) -> Node3D:
 
 
 static func _arm(visual: Node3D, row: Dictionary) -> Node3D:
+	var beside := visual.find_child(row["beside"], true, false)
+	if beside == null:
+		return null
 	var arm := MeshInstance3D.new()
 	arm.name = "Arm"
 	var mesh := ArrayMesh.new()
-	_add_box(mesh, ARM_M, ARM_M.y * 0.5, Palette.CABLE)
-	_add_box(mesh, BLADE_M, ARM_M.y - BLADE_M.y * 0.5, Palette.LEDGER_CREAM)
+	var blade := Vector3.UP * (ARM_M.y - BLADE_M.y * 0.5)
+	_paint_boxes(mesh, ARM_M, [Transform3D(Basis.IDENTITY, Vector3.UP * ARM_M.y * 0.5)], Palette.CABLE)
+	_paint_boxes(mesh, BLADE_M, [Transform3D(Basis.IDENTITY, blade), Transform3D(Basis(Vector3.UP, PI * 0.5), blade)], Palette.LEDGER_CREAM)
 	arm.mesh = mesh
 	arm.position = row["at"]
-	visual.add_child(arm)
+	beside.get_parent().add_child(arm)
 	return arm
 
 
-static func _add_box(mesh: ArrayMesh, size: Vector3, up_m: float, paint: Color) -> void:
+static func _paint_boxes(mesh: ArrayMesh, size: Vector3, places: Array[Transform3D], paint: Color) -> void:
 	var box := BoxMesh.new()
 	box.size = size
 	var coat := StandardMaterial3D.new()
 	coat.albedo_color = paint
 	coat.roughness = 0.8
 	var part := SurfaceTool.new()
-	part.append_from(box, 0, Transform3D(Basis.IDENTITY, Vector3.UP * up_m))
+	for place in places:
+		part.append_from(box, 0, place)
 	part.set_material(coat)
 	part.commit(mesh)
 

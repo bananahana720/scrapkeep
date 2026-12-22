@@ -24,8 +24,8 @@ func _initialize() -> void:
 		var strokes := WorkStrokes.bind(body, rows)
 		t.check(kind + " has a part for every stroke", strokes.size() == rows.size() and rows.size() >= 2, str(strokes.size()))
 		_moves(kind, strokes)
-		_shows(kind, strokes)
 		body.queue_free()
+		_shows(kind, rows)
 	t.check("cloth hangs still on the whole turn and cracks after it", TickWatch.crack_of(12.0).y == 0.0
 		and TickWatch.crack_of(12.1).y > 0.6 and TickWatch.crack_of(12.999).y < 0.001)
 	quit(t.verdict())
@@ -36,7 +36,7 @@ func _body(rows: Array) -> Node3D:
 	var body := Node3D.new()
 	root.add_child(body)
 	for row: Dictionary in rows:
-		for key in ["node", "paint"]:
+		for key in ["node", "paint", "beside"]:
 			if row.has(key) and body.find_child(row[key], true, false) == null:
 				var part := MeshInstance3D.new()
 				part.name = row[key]
@@ -76,17 +76,40 @@ func _moves(kind: String, strokes: Array[WorkStrokes.Stroke]) -> void:
 	t.check(kind + " ends a turn where the next begins", ends.all(func(same): return same))
 
 
-# The tip of the arm on the roof: far over on one tick, back on the next, and never in between when a tick is late.
-func _shows(kind: String, strokes: Array[WorkStrokes.Stroke]) -> void:
+# The arm on the machine as it is built: its foot on the roof, its tip far over on one tick and back on the next,
+# its blade above any jump. The visual's middle is the machine's middle.
+func _shows(kind: String, rows: Array) -> void:
+	var visual := Bodies.build_visual(kind)
+	var strokes := WorkStrokes.bind(visual, rows)
 	var arms := strokes.filter(func(s: WorkStrokes.Stroke): return s.move == WorkStrokes.Move.SWAY)
-	var tips := [4.0, 5.0, 6.0].map(func(work: float) -> Vector3:
-		WorkStrokes.pose(strokes, work)
-		return arms[0].node.transform * Vector3(0.0, WorkStrokes.ARM_M.y, 0.0) if not arms.is_empty() else Vector3.ZERO)
-	t.check(kind + " swings an arm that a passing ball can see", arms.size() == 1 and tips[0].distance_to(tips[1]) > 5.0
-		and tips[0].is_equal_approx(tips[2]), str(tips))
+	t.eq(kind + " has one arm", arms.size(), 1)
+	var arm: Node3D = arms[0].node
+	var over_ground := Vector3.UP * float(Bodies.spec_for(kind)["size"].y) * 0.5
+	var foot := _in(visual, arm).origin + over_ground
+	var roof := 0.0
+	for part: MeshInstance3D in visual.find_children("*", "MeshInstance3D", true, false):
+		var box := _in(visual, part) * part.get_aabb()
+		if part != arm and Rect2(box.position.x, box.position.z, box.size.x, box.size.z).has_point(Vector2(foot.x, foot.z)):
+			roof = maxf(roof, box.end.y + over_ground.y)
+	t.check(kind + " carries its arm on the roof", absf(foot.y - roof) < 0.4, "foot %.2f m, roof %.2f m" % [foot.y, roof])
 	var low := INF
-	for k in STEPS if not arms.is_empty() else 0:
+	var tips := []
+	for k in STEPS * 2 + 1:
 		WorkStrokes.pose(strokes, 4.0 + float(k) / STEPS)
+		if k % STEPS == 0:
+			tips.append(_in(visual, arm) * Vector3(0.0, WorkStrokes.ARM_M.y, 0.0))
 		for side in [-0.5, 0.5]:
-			low = minf(low, (arms[0].node.transform * Vector3(WorkStrokes.BLADE_M.x * side, WorkStrokes.ARM_M.y - WorkStrokes.BLADE_M.y, 0.0)).y)
-	t.check(kind + " keeps the blade above a jump", low > ABOVE_JUMP_M and low < INF, "%.1f m" % low)
+			low = minf(low, (_in(visual, arm) * Vector3(WorkStrokes.BLADE_M.x * side, WorkStrokes.ARM_M.y - WorkStrokes.BLADE_M.y, 0.0)).y)
+	t.check(kind + " swings an arm that a passing ball can see", tips[0].distance_to(tips[1]) > 5.0 and tips[0].is_equal_approx(tips[2]), str(tips))
+	t.check(kind + " keeps the blade above a jump", low + over_ground.y > ABOVE_JUMP_M, "%.1f m" % (low + over_ground.y))
+	visual.free()
+
+
+# Where a part stands in the machine. The scene tree has no world positions yet while a test script starts.
+func _in(visual: Node3D, part: Node3D) -> Transform3D:
+	var at := part.transform
+	var above := part.get_parent()
+	while above != visual:
+		at = (above as Node3D).transform * at
+		above = above.get_parent()
+	return at
