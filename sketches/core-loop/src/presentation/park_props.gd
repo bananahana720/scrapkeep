@@ -1705,6 +1705,8 @@ func _stage_entered(_stage: int, _retry: bool) -> void:
 
 func _clear_stage(_reason: String) -> void:
 	visible = false
+	# A park still waiting on its ground must not build over whatever replaced it.
+	_pending = false
 
 
 func _exit_tree() -> void:

@@ -36,6 +36,18 @@ lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
 
 [shader_globals]
 
+bowl_ground={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+bowl_rim={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+bowl_rise={
+"type": "float",
+"value": 0.0
+}
 cliff_cut={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
@@ -122,3 +134,10 @@ water_datum={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+
+[threading]
+
+; Low priority jobs get three quarters of the worker threads, not Godot's 0.3. One background load
+; holds two places while it preloads a shader or scene, so a four-thread computer needs three for the
+; shader compile the main thread waits for to start.
+worker_pool/low_priority_thread_ratio=0.75

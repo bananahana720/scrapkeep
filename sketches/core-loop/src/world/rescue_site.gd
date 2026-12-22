@@ -1,9 +1,11 @@
 class_name RescueSite
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const Interactables := preload("res://src/world/interactables.gd")
+const Counterweight := preload("res://src/world/counterweight_rescue.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -17,7 +19,7 @@ const MODEL := "res://assets/models/world_one/rescue_cage.glb"
 const SCARF := "res://assets/models/world_one/rescue_keeper_scarf.glb"
 const SCARF_AT := Vector3(1.4, 2.55, 1.4)
 const REQUIRED := ["CageFrame", "CageGate", "CageLatch", "CageSeat"]
-const PILOT_QUESTS := {"rivet": "runner_gunner", "dig": "demolitions_caster"}
+const PILOT_QUESTS := {"rivet": "runner_gunner", "dig": "demolitions_caster", "isles": "tally"}
 const UNLOCK_CLIP := "unlock"
 const IDLE_CLIP := "idle_loop"
 const POSE_BLEND_FREED := "big_cheer"
@@ -53,6 +55,7 @@ class Cage extends "res://src/world/device.gd":
 	var owner_site
 	var progress := 0.0
 	var breaking := false
+	var quiet := false
 	var _bars: Node3D
 	var _freed_wall: Node3D
 	var _model_gate: MeshInstance3D
@@ -415,12 +418,12 @@ func setup(ctx_ref, interact_ref) -> void:
 	name = "RescueSites"
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
-	ctx.events.run_started.connect(func(_class_id: String): _done.clear())
+	ctx.events.run_started.connect(func(_class_id: String): forget())
 	if ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and not AppShell.headless():
 		for p in [model_path, scarf_path]:
 			if ResourceLoader.exists(p) and not ResourceLoader.has_cached(p) and not _loading_paths.has(p):
-				if ResourceLoader.load_threaded_request(p) == OK:
-					_loading_paths.append(p)
+				BackgroundLoads.request(p)
+				_loading_paths.append(p)
 
 
 func _on_stage_entered(_stage: int, retry: bool) -> void:
@@ -441,6 +444,12 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 
 
 func _spawn_cage(spec: Dictionary) -> void:
+	if String(spec.get("by", "")) == Counterweight.BY:
+		var rig := Counterweight.new()
+		add_child(rig)
+		rig.setup(ctx, self, spec)
+		cages.append(rig)
+		return
 	var cage := Cage.new()
 	cage.owner_site = self
 	add_child(cage)
@@ -465,8 +474,8 @@ func finish_build() -> void:
 
 func _settle_loads() -> void:
 	for p: String in _loading_paths:
-		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(p)
+		if BackgroundLoads.status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			BackgroundLoads.take(p)
 	_loading_paths.clear()
 
 
@@ -480,11 +489,11 @@ func _process(_delta: float) -> void:
 		_pending_specs.clear()
 		return
 	for p: String in _loading_paths.duplicate():
-		var status := ResourceLoader.load_threaded_get_status(p)
+		var status := BackgroundLoads.status(p)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			ResourceLoader.load_threaded_get(p)
+			BackgroundLoads.take(p)
 		_loading_paths.erase(p)
 	var next_spec: Dictionary = _pending_specs[0]
 	var q := String(next_spec.get("quest", ""))
@@ -498,7 +507,9 @@ func _process(_delta: float) -> void:
 
 
 func _exit_tree() -> void:
-	_settle_loads()
+	for p: String in _loading_paths:
+		BackgroundLoads.drop(p)
+	_loading_paths.clear()
 	StageReaper.flush(self)
 
 
@@ -509,7 +520,7 @@ func clear() -> void:
 	var dying: Array = []
 	var old_cages: Array = cages.duplicate()
 	for cage in old_cages:
-		if is_instance_valid(cage):
+		if is_instance_valid(cage) and cage is Cage:
 			system.unregister(cage)
 			if defer_free:
 				for child in cage.get_children():
@@ -522,6 +533,11 @@ func clear() -> void:
 			cage.queue_free()
 
 
+# A new run has rescued nobody yet.
+func forget() -> void:
+	_done.clear()
+
+
 func is_done(quest: String) -> bool:
 	return bool(_done.get(quest, false))
 
@@ -529,7 +545,7 @@ func is_done(quest: String) -> bool:
 func waiting() -> Array:
 	var out := []
 	for c in cages:
-		if is_instance_valid(c) and not c.spent:
+		if is_instance_valid(c) and not c.spent and not c.quiet:
 			out.append({"quest": c.quest, "at": c.global_position})
 	return out
 

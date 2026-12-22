@@ -110,7 +110,7 @@ const SPECS := {
 		"world": 1,
 		"model": "res://assets/models/world_one/camp_mag_trapper.glb",
 		"remains_model": "res://assets/models/world_one/camp_mag_trapper_remains.glb",
-		"size": Vector3(6.06, 5.15, 2.95),
+		"size": Vector3(6.06, 5.15, 3.4),
 		"door": Vector3(0.0, 0.2, 2.5),
 		"door_dir": Vector3(0.0, 0.0, 1.0),
 		"door_axis": "x",
@@ -417,6 +417,7 @@ static var _scene_cache := {}
 static var _tex_cached: Texture2D = null
 static var _surface_applier: Callable = Callable()
 static var _damage_applier: Callable = Callable()
+static var _rock_applier: Callable = Callable()
 
 
 static func reset_for_tests() -> void:
@@ -425,6 +426,7 @@ static func reset_for_tests() -> void:
 	_tex_cached = null
 	_surface_applier = Callable()
 	_damage_applier = Callable()
+	_rock_applier = Callable()
 
 
 static func _reset() -> void:
@@ -435,8 +437,24 @@ static func set_surface_applier(cb: Callable) -> void:
 	_surface_applier = cb
 
 
+static func set_rock_applier(cb: Callable) -> void:
+	_rock_applier = cb
+
+
 static func set_damage_applier(cb: Callable) -> void:
 	_damage_applier = cb
+
+
+## Puts the world's surfaces on a model built outside this file, when presentation is up.
+static func dress(model: Node, world_num: int) -> void:
+	if _surface_applier.is_valid():
+		_surface_applier.call(model, world_num, false)
+
+
+## Draws a model's rock as the park's own, `slot` naming whether it stands or has fallen.
+static func dress_rock(model: Node, slot: String) -> void:
+	if _rock_applier.is_valid():
+		_rock_applier.call(model, slot)
 
 
 static func spec_for(enemy_kind: String) -> Dictionary:
