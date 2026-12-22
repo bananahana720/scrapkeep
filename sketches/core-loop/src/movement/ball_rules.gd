@@ -205,6 +205,19 @@ static func tick_steer(state, delta: float) -> void:
 	state.steer_boost = move_toward(state.steer_boost, state.cruise_boost, Tuning.STEER_FOLLOW * delta)
 
 
+# Under an open sail a hand on W flies where it looks. The push stands across the travel, so it bends
+# the line and never brakes it, and it lets go as the flight comes round. It belongs to W, alone or
+# with A or D: it fades with the forward part of the stick and is gone at A, D and S.
+static func sail_push(state, tuning, held: Vector3, move: Vector2) -> Vector3:
+	var travel := Vector3(state.velocity.x, 0.0, state.velocity.z)
+	if move.y <= 0.0 or held.length_squared() < 0.0001 or travel.length_squared() < 1.0:
+		return Vector3.ZERO
+	travel = travel.normalized()
+	var way := held.normalized()
+	var share := minf(1.0, move.y / (move.length() * Tuning.STEER_KEY))
+	return (way - travel * way.dot(travel)) * tuning.f("sail_turn") * share
+
+
 static func slope_gravity(state, tuning) -> Vector3:
 	var g: Vector3 = Vector3.DOWN * tuning.f("gravity")
 	if not state.grounded:

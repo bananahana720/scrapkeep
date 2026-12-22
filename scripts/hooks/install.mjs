@@ -18,7 +18,7 @@ if (check.status !== 0) {
 
 ensureNodeModules(root, { log: (msg) => console.log(msg) });
 
-for (const hook of ["pre-commit", "pre-push"]) {
+for (const hook of ["pre-commit", "pre-merge-commit", "pre-push"]) {
   const hookFile = path.join(root, "scripts", "hooks", hook);
   if (existsSync(hookFile)) {
     try {
