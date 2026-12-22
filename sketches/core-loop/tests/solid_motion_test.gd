@@ -13,6 +13,11 @@ const Intent := preload("res://src/movement/intent.gd")
 const Events := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
+# A machine that hides underground is only there to be touched now and then, so the passes go on until each one was met
+# in all three ways.
+const SHORTEST_S := 8
+const LONGEST_S := 32
+
 var t := T.new("solid_motion_test")
 var game
 var probes: Array[Probe] = []
@@ -93,7 +98,9 @@ func _roster(hz: int) -> void:
 	await physics_frame
 	for probe in probes:
 		probe.machine.process_mode = Node.PROCESS_MODE_ALWAYS
-	for tick in hz * 8:
+	for tick in hz * LONGEST_S:
+		if tick >= hz * SHORTEST_S and probes.all(func(probe): return probe.hits.min() > 0):
+			break
 		for probe in probes:
 			probe.sample(tick, hz)
 		await physics_frame

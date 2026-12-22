@@ -1,5 +1,7 @@
 extends RefCounted
 
+const AppShell := preload("res://src/core/app_shell.gd")
+
 # The incline skip travels 334.7 m in 9 s. Its smoothstep peaks at
 # 1.5 times the mean, or 55.8 m/s. Leave room for discrete contacts.
 const LIMIT_MPS := 60.0
@@ -32,7 +34,7 @@ static func verify(state: PhysicsDirectBodyState3D, tree: SceneTree) -> bool:
 		return true
 	push_error(message)
 	# A watched game goes on, a headless run ends red.
-	if DisplayServer.get_name() != "headless":
+	if not AppShell.headless():
 		return true
 	tree.quit(1)
 	return false
