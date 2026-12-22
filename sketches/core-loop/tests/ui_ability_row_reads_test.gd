@@ -20,7 +20,8 @@ const T := preload("res://tests/support/t.gd")
 #   e  the notes' ultimate key wears the meter arc, inside its tile;
 #   f  a tool that calls grows without ever covering its neighbour;
 #   g  at most four ready tools stand at full size, the picked and the last used ones; what refills
-#      is clearly smaller, and one that is ready again after its use comes back to the front.
+#      is clearly smaller, and one that is ready again after its use comes back to the front;
+#   h  while the ball rolls the row shows one key at most, and none while a key stands on a thing.
 
 var _t := T.new("ui_ability_row_reads_test")
 
@@ -162,4 +163,13 @@ func _ranks() -> void:
 	settle.call({3: "cooling"})
 	settle.call({})
 	_t.eq("g: ready again, what was used last stands in front", bar.front(), ["tool5", "tool3", "tool0", "tool1"] as Array[String])
+	settle.call({1: "active", 4: "active"})
+	var keys := func() -> int: return range(6).filter(func(i): return bar.key_presence("tool%d" % i) > 0.0).size()
+	_t.check("h: two tools call and one key shows", bar.presence("tool1") > 0.0 and bar.presence("tool4") > 0.0 and keys.call() == 1, "%d keys" % keys.call())
+	bar.key_elsewhere = true
+	_t.eq("h: and none while a key stands on a thing", keys.call(), 0)
+	bar.key_elsewhere = false
+	bar.resting = true
+	settle.call({})
+	_t.eq("h: at rest the whole row has its keys", keys.call(), 6)
 	bar.free()

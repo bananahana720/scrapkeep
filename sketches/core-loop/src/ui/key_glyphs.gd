@@ -430,6 +430,10 @@ static func glyph_of(verb: String) -> String:
 func _drawn(prompt: Dictionary) -> bool:
 	if prompt["verb"] in RETICLE_VERBS:
 		return true
+	# One key at a time: a sign on a thing goes first, unless a hit is closing.
+	var hud = game.get("hud")
+	if not calls_first() and hud != null and hud.has_method("key_sign_up") and hud.key_sign_up():
+		return false
 	var world := prompt_point(prompt["verb"])
 	if world == Vector3.INF:
 		return false
@@ -438,6 +442,11 @@ func _drawn(prompt: Dictionary) -> bool:
 		return true
 	var cam: Camera3D = camera.cam
 	return not cam.is_position_behind(world) and cam.get_viewport().get_visible_rect().has_point(cam.unproject_position(world))
+
+
+# A closing hit, or the way out of an ultimate: this key goes before every other.
+func calls_first() -> bool:
+	return shown.any(func(prompt): return prompt["verb"] == urgent or prompt["verb"] in RETICLE_VERBS)
 
 
 func shown_glyphs() -> Array[String]:

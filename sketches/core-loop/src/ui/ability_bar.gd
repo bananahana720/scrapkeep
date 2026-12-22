@@ -80,6 +80,10 @@ var _was_pulsing := false
 # move, all of them are there with their keys.
 var resting := true
 var _keys := 1.0
+# A key already stands on a thing out there: the row keeps its own to itself.
+var key_elsewhere := false
+var _key_of := ""
+var _was_elsewhere := false
 var _there := {}
 var _stay := {}
 # Where a calling tool stands while the row is away: next to the gauge, in the row's own order.
@@ -129,13 +133,13 @@ func front() -> Array[String]:
 	return out
 
 
-# The key of a tool: with the whole row while the ball rests, else only with the tool that calls.
+# The key of a tool: with the whole row while the ball rests, else one, with the last tool to call.
 func key_presence(slot: String) -> float:
-	return maxf(_keys, presence(slot))
+	return maxf(_keys, presence(slot) if slot == _key_of and not key_elsewhere else 0.0)
 
 
 func _any_key() -> bool:
-	return _keys > 0.0 or slots.any(func(entry): return presence(slot_name(entry)) > 0.0)
+	return _keys > 0.0 or slots.any(func(entry): return key_presence(slot_name(entry)) > 0.0)
 
 
 func _speaks(entry: Dictionary) -> bool:
@@ -163,12 +167,24 @@ func _step_presence(delta: float) -> void:
 		_stay[name] = maxf(0.0, left - delta)
 		_there[name] = now
 		moved = moved or now != was
-	moved = _step_places() or moved
+	var caller := _last_caller()
+	moved = _step_places() or moved or caller != _key_of or key_elsewhere != _was_elsewhere
+	_key_of = caller
+	_was_elsewhere = key_elsewhere
 	var keys := move_toward(_keys, 1.0 if resting else 0.0, delta / LEAVE_S)
 	moved = moved or keys != _keys
 	_keys = keys
 	if moved:
 		queue_redraw()
+
+
+func _last_caller() -> String:
+	var best := _key_of
+	for entry in slots:
+		var name := slot_name(entry)
+		if float(_stay.get(name, 0.0)) > float(_stay.get(best, 0.0)):
+			best = name
+	return best
 
 
 func _step_places() -> bool:

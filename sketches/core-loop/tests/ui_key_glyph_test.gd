@@ -1,5 +1,6 @@
 extends SceneTree
 
+const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
@@ -92,6 +93,16 @@ func _physics_process(_delta: float) -> bool:
 		_report("boost yields while steering is new or the cable is taut", not "boost" in glyphs.shown_verbs(), str(focus))
 	glyphs.step(0.016, at_hump)
 	_report("boost returns on release", "boost" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
+	_report("(premise) its key is drawn", glyphs.shown_glyphs().size() == 1, str(glyphs.shown_glyphs()))
+	var door := WorldPrompt.new()
+	door.keycap = "key_e"
+	_game.hud.prompt_rects[door] = Rect2(0.0, 0.0, 10.0, 10.0)
+	_report("a key on a door is the only key", glyphs.shown_glyphs().is_empty(), str(glyphs.shown_glyphs()))
+	glyphs.urgent = "boost"
+	_report("unless a hit is closing", glyphs.shown_glyphs().size() == 1, str(glyphs.shown_glyphs()))
+	glyphs.urgent = ""
+	_game.hud.prompt_rects.erase(door)
+	door.free()
 	glyphs.new_run()
 
 	_game.events.line_state_changed.emit("smash_committed", null, Vector3.ZERO, "")

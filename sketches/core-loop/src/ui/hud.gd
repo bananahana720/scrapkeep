@@ -1975,7 +1975,7 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 		var prompt: Label = entry[1]
 		var is_key_prompt: bool = prompt is WorldPrompt and prompt.keycap != ""
 		if is_key_prompt:
-			if key_prompt_shown or prompt != chosen_key_prompt:
+			if key_prompt_shown or prompt != chosen_key_prompt or key_glyphs.calls_first():
 				continue
 		prompt.near = entry[0] <= prompt.detail_range + (1.5 if prompt.near and prompt.visible else 0.0)
 		if prompt is WorldPrompt and not prompt.limit_offer(brief_offers):
@@ -2007,6 +2007,10 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 	for prompt in previous:
 		if is_instance_valid(prompt) and not prompt.owner_placed and not prompt_rects.has(prompt):
 			prompt.hide()
+
+
+func key_sign_up() -> bool:
+	return prompt_rects.keys().any(func(prompt): return is_instance_valid(prompt) and prompt is WorldPrompt and prompt.keycap != "")
 
 
 static func prompt_spot(prompt, at: Vector2, size: Vector2, taken: Array[Rect2]) -> Rect2:
@@ -2255,6 +2259,7 @@ func _process(delta: float) -> void:
 			slots.append(AbilitySlots.ultimate_slot(game))
 		slots = _met.known(slots)
 		ability_bar.update_slots(slots, tint, shape)
+		ability_bar.key_elsewhere = key_sign_up() or not key_glyphs.shown_glyphs().is_empty()
 		if hud_slow:
 			ability_bar.hide_keys(key_glyphs.shown_glyphs())
 		reticle.gauge_color = tint
