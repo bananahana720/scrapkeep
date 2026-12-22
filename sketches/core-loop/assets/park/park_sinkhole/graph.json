@@ -1,30 +1,45 @@
 {
-  "bake_sha256": "8112fd7a75d3fa2670924e5cd02d9b852d0b6760b596d3c9b85ab931a8160e27",
+  "bake_sha256": "3ef5f0c3743ec40a9dada7ae18e7a8fed79a77a0f00ceebe16ef1af671d29b6b",
   "beacon_ok": true,
-  "breaches": [],
-  "bytes": 836250,
-  "edges": 307265,
+  "breaches": [
+    {
+      "action": "move",
+      "detail": "within 40 m of the door: home roof_prop_crew (site great_room)",
+      "pocket": "great_room_camp",
+      "rule": "clear_ring"
+    },
+    {
+      "action": "move",
+      "detail": "within 40 m of the door: home lower_jaws (site main_tube_lower_4)",
+      "pocket": "sealed_crosscut",
+      "rule": "clear_ring"
+    }
+  ],
+  "bytes": 835174,
+  "edges": 307184,
   "first_failed": "",
   "flags": {
-    "deck": 34,
-    "door_ok": 40055,
+    "deck": 25,
+    "door_ok": 40046,
     "line": 265,
-    "open": 40415,
-    "sight_ok": 7388,
+    "open": 40406,
+    "sight_ok": 7387,
     "under": 20
   },
-  "full_visit_m": 1721,
-  "full_visit_ratio": "1.615",
-  "graph_sha256": "67fd2f0ff35870465fa2080512c25be419eb3726bb6f10a2c7eac7ff26e243fa",
+  "full_visit_m": 1609,
+  "full_visit_ratio": "1.510",
+  "graph_sha256": "ca2fe4d3b62e939127e9a8ef628fa0830c79aaa83e0f06b8181e43aeb8bbb162",
   "line_errors": [],
   "line_path_nodes": 93,
   "longest_est_m": 2448,
   "map": "park_sinkhole",
-  "nodes": 40435,
-  "park_sha256": "dc95e0e4aad1e84446e3cb3dd43f7b6e115537fcb425a598f2283714b52ff12a",
+  "nodes": 40426,
+  "park_sha256": "09479d8b93b22765d52466fb65565ecb3d55a63046d44e9fc1c6b48aca218b25",
   "pockets": [
     {
-      "clear_ring": [],
+      "clear_ring": [
+        "home roof_prop_crew (site great_room)"
+      ],
       "d_landmark": 374,
       "d_spawn": 694,
       "detour_m": 0,
@@ -67,7 +82,7 @@
       ],
       "id": "east_chamber_bounty",
       "kind": "hauler_bounty",
-      "nearest_door": 303,
+      "nearest_door": 246,
       "nearest_door_id": "sealed_crosscut",
       "pay_named": "",
       "pay_rarities": [
@@ -95,7 +110,7 @@
       ],
       "id": "west_chamber_cache",
       "kind": "cracked_cache",
-      "nearest_door": 228,
+      "nearest_door": 205,
       "nearest_door_id": "sealed_crosscut",
       "pay_named": "",
       "pay_rarities": [
@@ -161,15 +176,17 @@
       "site": "main_tube_lower_9"
     },
     {
-      "clear_ring": [],
-      "d_landmark": 238,
-      "d_spawn": 828,
-      "detour_m": 87,
-      "door_at": [
-        -80,
-        152
+      "clear_ring": [
+        "home lower_jaws (site main_tube_lower_4)"
       ],
-      "door_m": 79,
+      "d_landmark": 308,
+      "d_spawn": 758,
+      "detour_m": 41,
+      "door_at": [
+        -56,
+        72
+      ],
+      "door_m": 49,
       "flags": [
         "open",
         "door_ok",
@@ -177,7 +194,7 @@
       ],
       "id": "sealed_crosscut",
       "kind": "cracked_wall",
-      "nearest_door": 228,
+      "nearest_door": 205,
       "nearest_door_id": "west_chamber_cache",
       "pay_named": "",
       "pay_rarities": [],
@@ -186,8 +203,8 @@
       "site": "crosscut_drift"
     }
   ],
-  "reward_ratio": "0.775",
-  "ride_edges": 12,
+  "reward_ratio": "0.712",
+  "ride_edges": 11,
   "routes": {
     "bore_shaft": [],
     "breach_caps": [],
@@ -226,10 +243,10 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.615
+      "value": 1.51
     }
   ],
-  "tool_sha256": "2e6e70e024a0934beff95aa484b71e6c31fd21cbef679224fb42eb0748a71cde",
+  "tool_sha256": "a10fae08ced58830e89f9644947d3a7f9233ff38d45c61be376b12dae634f82e",
   "zones": {
     "anchors": [
       {
@@ -257,36 +274,12 @@
         "viable": true
       },
       {
-        "cost": 632.6,
-        "d_landmark": -1.0,
-        "name": "skylight_3",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
         "cost": 584.3,
         "d_landmark": 442.9,
         "name": "west_chamber",
         "on_route": false,
         "rank": 2,
         "viable": true
-      },
-      {
-        "cost": 580.2,
-        "d_landmark": 634.5,
-        "name": "skylight_2",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 524.6,
-        "d_landmark": -1.0,
-        "name": "skylight_1",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
       },
       {
         "cost": 491.6,
@@ -329,11 +322,11 @@
         "viable": false
       }
     ],
-    "count": 125,
+    "count": 123,
     "crossings": {
-      "drop": 40,
-      "ride": 12,
-      "walk": 243
+      "drop": 37,
+      "ride": 11,
+      "walk": 246
     },
     "hidden": [
       {
@@ -341,7 +334,7 @@
         "id": "sealed_crosscut",
         "zones": [
           "crosscut_drift",
-          "open.2"
+          "main_tube_lower_3"
         ]
       }
     ]

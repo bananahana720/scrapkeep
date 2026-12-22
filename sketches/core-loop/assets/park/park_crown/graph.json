@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "bae85a89c4551563f57b26639410ceee512d81181d3c39f84b1878d5d17ec52d",
+  "bake_sha256": "55556685afe4b66184fd00327cc18579f8162ab221b188008d4c473ec054be50",
   "beacon_ok": false,
   "breaches": [
     {
@@ -75,23 +75,23 @@
       "rule": "pay"
     }
   ],
-  "bytes": 764168,
-  "edges": 316300,
+  "bytes": 155070,
+  "edges": 31073,
   "first_failed": "beacon_ok",
   "flags": {
     "deck": 0,
-    "door_ok": 39590,
+    "door_ok": 3613,
     "line": 127,
-    "open": 40401,
+    "open": 4424,
     "sight_ok": 3852,
-    "under": 0
+    "under": 35977
   },
   "full_visit_m": 1626,
   "full_visit_ratio": "1.357",
-  "graph_sha256": "fe965730a8e8b7c5b50e79a709bf449dbceeb6ba97bcec97125c7be9538ec8f4",
+  "graph_sha256": "c276988a925802755be2f396b8a913729efd039f236e9b4e9fb59907ac936e87",
   "line_errors": [],
   "line_path_nodes": 103,
-  "longest_est_m": 2319,
+  "longest_est_m": 1555,
   "map": "park_crown",
   "nodes": 40401,
   "park_sha256": "de713d41f522ff8725e2d5d4ffe8dcb0939fe60d380d10a3fc185b4bc0b745af",
@@ -229,7 +229,7 @@
     "run": false
   },
   "spawn_beacon_m": 1199,
-  "spawn_beacon_share": "0.517",
+  "spawn_beacon_share": "0.771",
   "stage_checked": [
     "beacon_ok"
   ],
@@ -241,7 +241,7 @@
       "value": 1.357
     }
   ],
-  "tool_sha256": "05e8b26c540665f33f93d42f8bc5e5c31e84d61779ddc74f9b2889bd53498fe0",
+  "tool_sha256": "a10fae08ced58830e89f9644947d3a7f9233ff38d45c61be376b12dae634f82e",
   "zones": {
     "anchors": [
       {
@@ -253,11 +253,19 @@
         "viable": false
       },
       {
+        "cost": 1109.1,
+        "d_landmark": 136.3,
+        "name": "crown_bowl_rim",
+        "on_route": false,
+        "rank": 1,
+        "viable": true
+      },
+      {
         "cost": 977.3,
         "d_landmark": 404.6,
         "name": "drum_raft",
         "on_route": false,
-        "rank": 1,
+        "rank": 2,
         "viable": true
       },
       {
@@ -265,7 +273,7 @@
         "d_landmark": 729.8,
         "name": "kite_raft",
         "on_route": false,
-        "rank": 2,
+        "rank": 3,
         "viable": true
       },
       {
@@ -281,7 +289,7 @@
         "d_landmark": 1052.7,
         "name": "storm_raft",
         "on_route": false,
-        "rank": 3,
+        "rank": 4,
         "viable": true
       },
       {
@@ -295,9 +303,9 @@
     ],
     "count": 13,
     "crossings": {
-      "drop": 10,
+      "drop": 1,
       "ride": 4,
-      "walk": 8
+      "walk": 7
     },
     "hidden": []
   }
