@@ -9,9 +9,17 @@ const float SEA_TILE = 4096.0;
 const float SEA_HIGH = 340.0;
 const float SEA_PIXELS = 1024.0;
 
+// Near the parks the sea lies calm: the same heads at a quarter of their size, from 24 m under its level to 21 m over it.
+const vec2 SEA_CALM = vec2(950.0, 3400.0);
+
+// How wide a cell of the sheet is out there. far_land.gd cuts it so.
+float sea_cell(vec2 at) {
+	return clamp(0.16 * (max(abs(at.x), abs(at.y)) - 900.0), 24.0, 420.0);
+}
+
 // Two copies of the tile, one larger and turned, drift at their own pace and the higher one
 // shows. So heads rise and sink and the tile never lines up. x and y slope, z height, w open sky.
-vec4 sea_at(vec2 at, float t, float metres) {
+vec4 sea_rolling(vec2 at, float t, float metres) {
 	float lod = log2(max(metres * SEA_PIXELS / SEA_TILE, 1.0));
 	vec2 a = (at - sea_wind * t) / SEA_TILE;
 	const mat2 TURN = mat2(vec2(0.5299, 0.8480), vec2(-0.8480, 0.5299));
@@ -25,9 +33,23 @@ vec4 sea_at(vec2 at, float t, float metres) {
 	return mix(one, two, smoothstep(-12.0, 12.0, two.z - one.z)) - vec4(0.0, 0.0, 190.0, 0.0);
 }
 
-// The sheet has no finer shape than this, so whatever meets it asks for the same.
+vec4 sea_at(vec2 at, float t, float metres) {
+	float wild = smoothstep(SEA_CALM.x, SEA_CALM.y, length(at));
+	vec4 c = vec4(0.0);
+	if (wild < 1.0) {
+		vec4 calm = sea_rolling(at * 4.0, t, metres * 4.0);
+		float over = clamp((calm.z + 20.0) / 150.0, -1.0, 1.0);
+		c += vec4(calm.xy * 0.62, 22.0 * over * (1.5 - 0.5 * over * over) , calm.w) * (1.0 - wild);
+	}
+	if (wild > 0.0) {
+		c += sea_rolling(at, t, metres) * wild;
+	}
+	return c;
+}
+
+// The sheet has no finer shape than its cells, so whatever meets it asks for the same.
 float sea_top(vec2 at, float t) {
-	return sea_at(at, t, 260.0).z;
+	return sea_at(at, t, sea_cell(at)).z;
 }
 
 // White with a breath of the sun's colour: light has bounced many times inside.
