@@ -149,6 +149,9 @@ class Course extends RefCounted:
 	func throat() -> float:
 		return open_m - mouth_m if open_m > 0.0 else -mouth_m * 0.5
 
+	func bank_end() -> float:
+		return lead * 0.5 if open_m > 0.0 else throat()
+
 	func ring(s: float, grow := 0.0) -> PackedVector3Array:
 		var out := PackedVector3Array()
 		var f := frame(s)
@@ -387,12 +390,14 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 	stations.append_array(Course.stations(-course.mouth_m, course.throat()).slice(1))
 	# Roll the back of each shoulder down to the ground too. A ball
 	# coming from behind must not be able to squeeze under the water.
-	stations.append_array(Course.stations(course.throat(), 0.0).slice(1))
+	var seam := course.bank_end()
+	var foot := seam - course.throat()
+	stations.append_array(Course.stations(course.throat(), foot).slice(1))
 	var flank := APRON_SPAN / 2 - TROUGH_SIDE
 	for j in stations.size():
 		var s := stations[j]
-		var ring := course.ring(minf(s, course.throat()))
-		var back := maxf(s - course.throat(), 0.0)
+		var ring := course.ring(minf(s, seam))
+		var back := maxf(s - seam, 0.0)
 		var row := PackedVector3Array()
 		for i in range(-APRON_SPAN / 2, APRON_SPAN / 2 + 1):
 			var edge := clampi(i, -TROUGH_SIDE, TROUGH_SIDE)
@@ -401,7 +406,12 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 			point += course.first.x * signi(i) * APRON_FLANK_M * distance
 			var y := (ground.call(point.x, point.z, 0.0) as Vector3).y - APRON_SINK
 			var rise := smoothstep(0.0, float(lip), j) * (1.0 - smoothstep(0.0, 1.0, distance))
-			point.y = lerpf(y, point.y, rise * smoothstep(0.0, course.throat(), s))
+			point.y = lerpf(y, point.y, rise * smoothstep(foot, seam, s))
+			# Round the outside of the bank back towards the water.
+			if course.open_m > 0.0 and distance > 0.0:
+				var shoulder := 4.0 * distance * (1.0 - distance)
+				var rim := smoothstep(-course.mouth_m - course.apron_m, -course.mouth_m, s)
+				point.y += 2.5 * shoulder * shoulder * rim * smoothstep(seam, course.throat(), s)
 			row.append(point)
 		out.append(row)
 	return out
@@ -619,13 +629,14 @@ static func _open_flare(way: Course, wall: SweptRock, throat: float) -> void:
 # Rises from the ground to the rim's own curve, so the oval's low sides are never a step.
 static func _lay_apron(way: Course, bed: Array[PackedVector3Array], rock: SweptRock) -> void:
 	var last := PackedVector3Array()
+	var seam := way.bank_end()
 	for j in bed.size():
 		var row := bed[j].duplicate()
 		if way.return_m <= 0.0:
 			for i in row.size():
 				row[i].y = way.apron(absf((row[i] - way.start).dot(way.first.x)), row[i].y, float(j) / (bed.size() - 1))
 		var s := (row[0] - way.start).dot(way.first.z)
-		if way.return_m > 0.0 and s > -way.mouth_m + 0.01 and s <= way.throat() + 0.01:
+		if way.return_m > 0.0 and s > -way.mouth_m + 0.01 and s <= seam + 0.01:
 			var side := APRON_SPAN / 2 - TROUGH_SIDE + 1
 			var along := Vector2(j - 1, j) * STEP_M
 			rock.join(last.slice(0, side), row.slice(0, side), along, true, false)

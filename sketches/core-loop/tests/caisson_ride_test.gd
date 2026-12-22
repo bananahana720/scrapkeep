@@ -1,6 +1,7 @@
 extends SceneTree
 # smoke: solo fixed-fps=90
 
+const Augments := preload("res://src/movement/augments.gd")
 const Fight := preload("res://src/combat/caisson_fight.gd")
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -75,7 +76,13 @@ func _side_entry(tube: WaterTube) -> void:
 	for side: float in [-1.0, 1.0]:
 		var ball: Player = _start(way, 0.0, 14.0, 5046.25).ball
 		var p := way.frame(-way.mouth_m + 3.0).origin + way.first.x * side * 16.0
-		p.y = terrain.height(p.x, p.z) + Tuning.RADIUS + 0.15
+		# The dry apron can stand above the terrain underneath it.
+		p.y = terrain.height(p.x, p.z)
+		var ray := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 6.0, p - Vector3.UP, Augments.WORLD_MASK)
+		var floor_hit := world.get_world_3d().direct_space_state.intersect_ray(ray)
+		if not floor_hit.is_empty():
+			p = floor_hit.position
+		p.y += Tuning.RADIUS + 0.15
 		ball.reset_to(p, -way.first.x * side * 14.0)
 		var entered := false
 		for tick in 2 * Engine.physics_ticks_per_second:
