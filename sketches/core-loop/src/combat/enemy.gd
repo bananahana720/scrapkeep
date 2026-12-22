@@ -1348,6 +1348,8 @@ func shoved_off(from: Vector3) -> void:
 # A machine's marked blow, which costs the big-hit share. `scale` is for a
 # harder run. Bosses without a body call RunState.big_hit instead.
 func deal_big_hit(shove: Vector3, scale := 1.0) -> void:
+	if scale <= 0.0:
+		return
 	big_scale = scale
 	hit_player.emit(DamageRule.marked(scale), shove)
 	big_scale = 0.0

@@ -698,7 +698,7 @@ func mend_piece() -> void:
 
 
 func big_hit_open() -> bool:
-	return _big_hit_wait <= 0.0001
+	return alive() and not consumable_grace_active() and _big_hit_wait <= 0.0001
 
 
 # Takes the one big-hit slot. False means another landed too recently, and the
@@ -719,7 +719,7 @@ func big_hit_landing() -> bool:
 # A boss's or machine's marked blow. `scale` is for a harder run or a glancing
 # touch; armour, parts and pilots still apply. False when the blow was refused.
 func big_hit(source: String, scale := 1.0) -> bool:
-	if not claim_big_hit():
+	if scale <= 0.0 or not claim_big_hit():
 		return false
 	damage(DamageRule.marked(scale), source)
 	return true
