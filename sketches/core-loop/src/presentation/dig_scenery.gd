@@ -258,7 +258,6 @@ func _park_step() -> bool:
 			if _vault == null or not _vault.build_next(_scenery):
 				if _vault != null:
 					_vault.sun(WorldLook.sun_way(WorldLook.MAP_LIGHT[_sites.map.title]))
-					_fx.skylight_shafts.append_array(_vault.shafts())
 				_phase = 7
 	return _phase < 7
 
