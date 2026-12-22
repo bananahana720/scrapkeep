@@ -53,6 +53,9 @@ const CABLE_S := 0.3
 const LAMP_NEAR := 30.0
 const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
+# In a fight the lamp stands over the thing itself, this high, with a point down to it.
+const WHERE_LIFT_M := 3.0
+const WHERE_POINT := 12.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
 const MOUNT_ROWS := ["ride_sheet", "line_fight"]
 
@@ -168,6 +171,11 @@ func targets() -> Array[Dictionary]:
 				if member != null:
 					out.append({"at": member.global_position, "kind": "pack_arrived", "icon": Objectives.glyph("break_yard_crew")})
 				return out
+			var here = where_now()
+			if here != null:
+				if here.is_finite():
+					out.append({"at": here + Vector3.UP * WHERE_LIFT_M, "kind": "warden_engaged", "icon": _row_icon(), "on_it": true})
+				return out
 			var marks := _mount_marks()
 			out.append_array(marks)
 			if is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
@@ -198,6 +206,13 @@ func targets() -> Array[Dictionary]:
 					out.append({"at": target["at"], "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true,
 						"tag": Objectives.tag(target["what"]) if target.get("show_tag", true) else ""})
 	return out
+
+
+# The one place a fight sends the player to, on the ground. INF: nowhere right now. Null: this fight
+# names none, and its own marks stand.
+func where_now():
+	var warden = game.flow.warden
+	return warden.where_now() if engaged and is_instance_valid(warden) and warden.has_method("where_now") else null
 
 
 func _mount_marks() -> Array[Dictionary]:
@@ -480,7 +495,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
-			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
+			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at), "on_it": target.get("on_it", false)}
 	_edge_latched = next_latched
 	var room := mark_view(size)
 	var centre := size * 0.5
@@ -512,7 +527,11 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift})
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
-	if not lit.is_empty():
+	if lit.get("on_it", false):
+		var room_for := Rect2(view.position + Vector2(0.0, LAMP_SIZE.y), view.size - Vector2(0.0, LAMP_SIZE.y))
+		out.append({"lamp": lit.lamp.clamp(room_for.position, room_for.end) - Vector2(0.0, WHERE_POINT + LAMP_SIZE.y * 0.5), "strength": 1.0, "on_it": true})
+		away.clear()
+	elif not lit.is_empty():
 		var far := sqrt(lit.m)
 		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
 		if strength > 0.0:
@@ -824,6 +843,13 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	for marker in _shown:
+		if marker.has("on_it"):
+			var foot: Vector2 = marker.lamp + Vector2(0.0, LAMP_SIZE.y * 0.5 + WHERE_POINT)
+			var down := PackedVector2Array([foot, foot + Vector2(-11.0, -16.0), foot + Vector2(11.0, -16.0)])
+			draw_polyline(PackedVector2Array([down[0], down[1], down[2], down[0], down[1]]), UiDraw.OUTLINE, 5.0, true)
+			draw_colored_polygon(down, Palette.SODIUM)
+			_draw_lamp(marker.lamp, 1.0, 1.0)
+			continue
 		if marker.has("lamp"):
 			var hook: Vector2 = marker.lamp - Vector2(0.0, LAMP_SIZE.y * 0.45)
 			draw_line(Vector2(hook.x, 0.0), hook, Color(UiDraw.OUTLINE, 0.9 * marker.strength), 4.0, true)
