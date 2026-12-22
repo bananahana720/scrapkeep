@@ -35,7 +35,12 @@ const AXLE_CLEAR := 6.0
 const LAST_PHASE := 4
 const CONTACTS := Rules.CONTACT_KINDS
 const SLOW_SHARE := 0.5
-const NEAR_HUB := 5.0
+# A slower ball has no line to read.
+const BEND_SPEED := 4.0
+const BEND_MOST := 2.5
+const BEND_SECONDS := 0.8
+# A line that passes this near the machine ends at it.
+const BLOCKED_R := 4.0
 const GUARD_PAD := 0.4
 const SOUNDS := ["cog_tick", "cog_tick", "cog_tick", "lock_tick", "arena_lock_slam", "dry_tick", "dry_tick", "dry_tick"]
 
@@ -48,7 +53,9 @@ const TIRED_SECONDS := 20.0
 const BEHIND := deg_to_rad(100.0)
 const IN_FRONT := deg_to_rad(80.0)
 const SLAP_AT := deg_to_rad(55.0)
-const SLAP_RANGE := 19.0
+const SLAP_RANGE := 24.0
+# How far round from where it faces the last glove can still slap.
+const SLAP_ROUND := deg_to_rad(145.0)
 const SLAP_REST := 1.1
 const LOOSE_WARN := 1.0
 const OFFER_AHEAD := 5.0
@@ -105,6 +112,8 @@ var _slap_rest := 0.0
 var _behind := false
 var _leaning := 0.0
 var _whip := 0.0
+var _went := Vector3.ZERO
+var _bend := 0.0
 
 
 func setup(ctx_ref) -> void:
@@ -213,6 +222,7 @@ func _build_pad(center: Vector3) -> void:
 	hand = ClockHand.new()
 	room.add_child(hand)
 	gloves = MindGloves.new()
+	gloves.ground = room.surface
 	room.add_child(gloves)
 
 
@@ -322,6 +332,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_step_husk_takeover(delta)
 	_step_foot(delta)
+	_step_bend(delta)
 	if phase == 3:
 		room.hang_weights(true)
 	if phase == LAST_PHASE:
@@ -340,6 +351,9 @@ func _step_room(delta: float) -> void:
 	gloves.global_position = Vector3(warden.global_position.x, _top(), warden.global_position.z) if is_instance_valid(warden) else gloves.global_position
 	if rest.offering():
 		gloves.offer(delta, _offer_at(ball), ball)
+	for attack in attacks:
+		if attack["family"] == "plate" and is_instance_valid(attack["hazards"][0]):
+			gloves.reach_out(attack["hazards"][0])
 	gloves.step(delta, guard.cover if state == FIGHT else "", guard.gloves, state == FIGHT and phase == LAST_PHASE, guard_open() and not _struck)
 	gloves.nudge(ball, ctx.player.state.velocity)
 	if beat.running:
@@ -502,25 +516,50 @@ func ball_slow() -> bool:
 	return ctx.player.planar_velocity().length() < SLOW_SHARE * float(ctx.tuning.f("cruise"))
 
 
-# Where a ball that keeps its line will be when the mark strikes, inside the room.
-static func ahead_of(ball: Vector3, velocity: Vector3, seconds: float, hub: Vector3) -> Vector3:
-	var out := Vector3(ball.x - hub.x + velocity.x * seconds, 0.0, ball.z - hub.z + velocity.z * seconds)
+# Where a ball that keeps its line will be when the mark strikes, inside the room. `bend` is how fast that line
+# turns, in radians a second: a ball that circles the clock keeps its circle.
+static func ahead_of(ball: Vector3, velocity: Vector3, seconds: float, hub: Vector3, bend := 0.0) -> Vector3:
+	var way := Vector3(velocity.x, 0.0, velocity.z) * seconds
+	var turned := bend * seconds
+	if absf(turned) > 0.01:
+		way = way * (sin(turned) / turned) + Vector3.UP.cross(way) * ((1.0 - cos(turned)) / turned)
+	var out := Vector3(ball.x - hub.x, 0.0, ball.z - hub.z) + way
 	return Vector3(hub.x, ball.y, hub.z) + out.limit_length(MindRoom.rim_r())
 
 
-# From the second phase on one mark of every cycle lies where the ball is going: by turns the hand's and the glove's in
-# the second, always the hand's in the third. A ball that only rolls on is never safe. Steer, brake or jump.
+# The way from the machine to where the ball will be. The machine stands in the middle, so a ball that comes at it is
+# still on its own side when the mark strikes.
+static func way_ahead(from: Vector3, ball: Vector3, there: Vector3) -> Vector3:
+	var here := Vector2(ball.x - from.x, ball.z - from.z)
+	var out := Vector2(there.x - from.x, there.z - from.z)
+	if Geometry2D.get_closest_point_to_segment(Vector2.ZERO, here, out).length() < BLOCKED_R:
+		out = here
+	return Vector3(out.x, 0.0, out.y).normalized()
+
+
+func _way_ahead(from: Vector3, seconds: float) -> Vector3:
+	var ball: Vector3 = ctx.player.ball_position()
+	return way_ahead(from, ball, ahead_of(ball, ctx.player.planar_velocity(), seconds, _hub(), _bend))
+
+
+# How fast the ball's line turns, evened out over a moment so a bump is not read as a turn.
+func _step_bend(delta: float) -> void:
+	var going: Vector3 = ctx.player.planar_velocity()
+	var turn := 0.0
+	if going.length() > BEND_SPEED and _went.length() > BEND_SPEED:
+		turn = clampf(_went.signed_angle_to(going, Vector3.UP) / delta, -BEND_MOST, BEND_MOST)
+	_went = going
+	_bend = lerpf(_bend, turn, 1.0 - exp(-delta / BEND_SECONDS))
+
+
+# From the second phase on the glove slaps where the ball is going, and so does the hand: every other cycle in the
+# second, always in the third. A ball that only rolls on is never safe. Steer, brake or jump.
 func _commit_hand() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	var center := _hub()
 	var warn := (BANG - MARK) * beat.seconds
-	var at := ball
-	if _hand_leads():
-		at = ahead_of(ball, ctx.player.planar_velocity(), warn, center)
-	var out := Vector3(at.x - center.x, 0.0, at.z - center.z)
-	if out.length() < NEAR_HUB:
-		out = Vector3(ball.x - center.x, 0.0, ball.z - center.z)
-	_aim = out.normalized() if out.length() > 0.1 else hand.heading
+	var out := _way_ahead(center, warn) if _hand_leads() else way_ahead(center, ball, ball)
+	_aim = out if out != Vector3.ZERO else hand.heading
 	_lay(MindAttacks.hand_lane(center, _aim, MindRoom.rim_r(), warn), ball, MARK, BANG)
 
 
@@ -536,14 +575,12 @@ func _open() -> void:
 	hand.slam()
 	room.burst_under(hand)
 	warden.open_guard(OPEN_COUNTS[phase - 1] * beat.seconds + GUARD_PAD)
-	if phase == 2 and guard.gloves > 0:
+	if phase >= 2 and guard.gloves > 0:
 		var center := _hub()
 		var ball: Vector3 = ctx.player.ball_position()
 		var warn := (SLAP_LANDS - BANG) * beat.seconds
-		var at := ball if _hand_leads() else ahead_of(ball, ctx.player.planar_velocity(), warn, center)
-		var out := Vector3(at.x - center.x, 0.0, at.z - center.z)
-		out = out.normalized() if out.length() > 0.1 else Vector3.FORWARD
-		_lay(MindAttacks.glove_slap(center, out, warn), ball, BANG, SLAP_LANDS)
+		var out := _way_ahead(center, warn)
+		_lay(MindAttacks.glove_slap(center, out if out != Vector3.ZERO else hand.heading, warn), ball, BANG, SLAP_LANDS)
 
 
 func _shut() -> void:
@@ -657,9 +694,16 @@ func _step_loose(delta: float) -> void:
 		warden.open_guard(GUARD_PAD)
 	elif guard_open():
 		warden.close_guard()
-	if attacks.is_empty() and _slap_rest <= 0.0 and absf(turn) < SLAP_AT and to.length() < SLAP_RANGE:
+	if attacks.is_empty() and _slap_rest <= 0.0 and not _behind and to.length() < SLAP_RANGE:
 		_slap_rest = SLAP_REST
-		_lay(MindAttacks.glove_slap(Vector3(warden.global_position.x, _top(), warden.global_position.z), gloves.facing, LOOSE_WARN), ball, -1, -1)
+		var from := Vector3(warden.global_position.x, _top(), warden.global_position.z)
+		_lay(MindAttacks.glove_slap(from, _slap_way(_way_ahead(from, LOOSE_WARN)), LOOSE_WARN, MindAttacks.LOOSE_REACH), ball, -1, -1)
+
+
+# The last glove slaps where the ball is going, as far round as its arm goes. Behind the machine it cannot reach.
+func _slap_way(to: Vector3) -> Vector3:
+	var turn := gloves.facing.signed_angle_to(to, Vector3.UP)
+	return gloves.facing.rotated(Vector3.UP, clampf(turn, -SLAP_ROUND, SLAP_ROUND))
 
 
 # Puts one mark on the floor. Between two counts it follows the clock, so it lands on the beat and not near it.
@@ -686,6 +730,9 @@ func _step_attacks() -> void:
 			attacks.erase(attack)
 			continue
 		var gone := delta
+		# A clock that is held open does not hold up the slap: it still lands the same number of counts later.
+		if attack["from"] == BANG and beat.held():
+			attack["to"] = -1
 		if attack["to"] >= 0 and h.state == h.WARN and beat.running:
 			var share := clampf((beat.position - attack["from"]) / float(attack["to"] - attack["from"]), 0.0, 1.0)
 			gone = h.warn_seconds * share - h.age
@@ -720,7 +767,6 @@ func _begin_rest() -> void:
 	if sound != null:
 		stops = sound.band_plays_off()
 	rest.begin(stops)
-	gloves.ground = room.surface
 	gloves.hold_out()
 	room.leave_wreck(warden.global_position)
 	if is_instance_valid(_dress):

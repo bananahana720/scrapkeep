@@ -18,7 +18,7 @@ const T := preload("res://tests/support/t.gd")
 const FIGHT_CAP := 90 * 150
 const STATE_FRAMES := 90 * 10
 const TICKS := 90.0
-const CLOSED := 90 * 2
+const CLOSED := 90 * 6
 
 var _t := T.new("mind_fight_test")
 var _game
@@ -91,6 +91,8 @@ func _walk() -> void:
 	var covered_tries := 0
 	var front_blows := 0
 	var closed := 0
+	var held_slap := false
+	var slaps := {2: [], 3: [], 4: []}
 	var frames := 0
 	while Harness._alive(Harness.target(mod)) and frames < FIGHT_CAP:
 		var phase: int = mod.phase
@@ -108,7 +110,10 @@ func _walk() -> void:
 				var at: Vector3 = lane.centre + lane.heading * lane.length * 0.5
 				game.player.reset_to(mod.drop_point(at.x, at.z, game.tuning.RADIUS))
 				break
-		if not mod.guard_open():
+		if phase == 2 and slaps[2].is_empty():
+			# The clock helps a player who finds no way in: it holds the guard open, and the slap still lands.
+			mod.guard.idle_cycles = MindGuard.STUCK_CYCLES
+		elif not mod.guard_open():
 			var before: int = mod.guard.blows
 			_hit(mod, "ram")
 			_hit(mod, "slam")
@@ -135,12 +140,20 @@ func _walk() -> void:
 		if mod.phase >= 2 and is_instance_valid(lower) and is_instance_valid(upper):
 			lower_first = lower_first or (lower.position.y < 1.0 and upper.position.y < 4.0)
 			upper_followed = upper_followed or (lower_first and upper.position.y > 5.0)
+		for attack in mod.attacks:
+			var mark = attack["hazards"].front()
+			if attack["family"] == "plate" and mark.is_live():
+				held_slap = held_slap or mod.beat.held()
+				slaps[mod.phase].append(_glove_on(mod.gloves, mark))
 		frames += 1
 		await physics_frame
 	var defeated: bool = seen.defeated > defeated_before and not Harness._alive(Harness.target(mod))
 	print("mind fight: %d frame(s), %d attack(s), %d landing(s), phase %d, blows %s" % [frames, mod.attack_count,
 		mod.landings.size(), mod.phase, blows])
 	_t.check("defeated within the cap", defeated, "%d of %d frames" % [frames, FIGHT_CAP])
+	for phase in slaps:
+		_t.check("phase %d: a glove is down on every mark it strikes" % phase, not slaps[phase].is_empty() and not false in slaps[phase], "%d frame(s)" % slaps[phase].size())
+	_t.check("a clock that is held open does not hold up the slap", held_slap)
 	_t.eq("a shut guard takes no blow", shut_blows, 0)
 	_t.eq("the last glove takes no blow from the front", front_blows, 0)
 	_t.eq("a blow by the covered way does not count", covered_blows, 0)
@@ -169,6 +182,15 @@ func _walk() -> void:
 		"state %s, run_won %s" % [flow.state_name(), flow.run_won])
 	_t.eq("run_ended(true) once", seen.won, [true])
 	_t.check("leaving the arena freed the marks", mod.attacks.is_empty(), "%d attack(s) held" % mod.attacks.size())
+
+
+func _glove_on(gloves: Node3D, mark) -> bool:
+	for glove in gloves.get_children():
+		var up: float = glove.global_position.y - gloves.global_position.y
+		var along: float = mark.lane_along(glove.global_position)
+		if glove.visible and up < 2.0 and along > 4.0 and along < mark.length and absf(mark.lane_lateral(glove.global_position)) < 0.5:
+			return true
+	return false
 
 
 func _landings(landings: Array) -> void:

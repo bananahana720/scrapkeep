@@ -8,6 +8,7 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MindGuard := preload("res://src/boss/mind_guard.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
 
 const MODEL := "res://assets/models/bosses/mind_hand.glb"
 const SCALE := 1.05
@@ -37,6 +38,13 @@ const TOPPLE := 0.55
 const NUDGE_R := 2.6
 const NUDGE_SHARE := 0.6
 const PULL := 22.0
+# A slap: the glove hangs over the near end of its mark, comes down on the beat and skids to the far end.
+const SLAP_NEAR := 5.0
+const SLAP_UP := 8.0
+const SLAP_FALLS_AT := 0.86
+const SLAP_TIP := 3.5
+const SLAP_STAYS := 0.35
+const SLAP_SETTLE := 9.0
 
 signal landed(at)
 
@@ -54,6 +62,9 @@ var _near: Array = []
 var _offer: Node3D
 var _offered := 0.0
 var _clock := 0.0
+var _slap: Hazard
+var _slap_stays := 0.0
+var _slap_end := Transform3D.IDENTITY
 var _glow := 0.0
 var _plate: StandardMaterial3D
 var _bar: StandardMaterial3D
@@ -161,6 +172,40 @@ static func _stop_bar() -> ArrayMesh:
 	return st.commit()
 
 
+# The glove that will strike along this mark. It shows where the mark comes from and when it lands.
+func reach_out(mark: Hazard) -> void:
+	_slap = mark
+
+
+func slapping() -> bool:
+	return is_instance_valid(_slap) or _slap_stays > 0.0
+
+
+func _step_slap(hand: Node3D, delta: float) -> void:
+	if not is_instance_valid(_slap):
+		_slap_stays -= delta
+		hand.global_transform = _slap_end
+		return
+	var way := _slap.heading
+	var share := _slap.live_fraction() if _slap.is_live() else 0.0
+	var along := lerpf(SLAP_NEAR, _slap.length - SLAP_TIP, share)
+	var at := _slap.centre + way * along
+	at.y = ground.call(at.x, at.z) + LIES_UP
+	var palm := Basis.looking_at(Vector3.DOWN, way).get_rotation_quaternion()
+	if _slap.is_live() or _slap.is_done():
+		hand.global_transform = Transform3D(Basis(palm), at)
+		_slap_end = hand.global_transform
+		_slap_stays = SLAP_STAYS
+		return
+	var falls := clampf((_slap.warn_fraction() - SLAP_FALLS_AT) / (1.0 - SLAP_FALLS_AT), 0.0, 1.0)
+	var ease := 1.0 - exp(-SLAP_SETTLE * delta)
+	if falls <= 0.0:
+		hand.global_position = hand.global_position.lerp(at + Vector3.UP * SLAP_UP, ease)
+	else:
+		hand.global_position = hand.global_position.lerp(at, falls * falls)
+	hand.quaternion = hand.quaternion.slerp(palm, ease)
+
+
 # While the guard is `open`, an arrow shows the way in. `cover` names the way they block, `left` how many are left, `lone` the last glove that turns to face the ball.
 func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> void:
 	_clock += delta
@@ -169,11 +214,15 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
 	var ease := 1.0 - exp(-SETTLE * delta)
 	for k in _hands.size():
 		var hand := _hands[k]
-		var there := k < left and (cover != "" or lone)
+		var slaps := k == left - 1 and slapping()
+		var there := k < left and (cover != "" or lone or slaps)
 		if there and not hand.visible:
 			hand.position = Vector3.UP * AWAY_UP + Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 4.0) * AWAY_R
 		hand.visible = there
 		if not there:
+			continue
+		if slaps:
+			_step_slap(hand, delta)
 			continue
 		var out := facing if lone else Vector3.RIGHT.rotated(Vector3.UP, TAU * k / maxi(1, left) + _clock * SPIN)
 		var want := out * SIDE_R

@@ -28,6 +28,7 @@ func run(t) -> void:
 	_hands_off(t)
 	_fair(t)
 	_ahead(t)
+	_ahead_on_a_circle(t)
 
 
 # {count: [seconds it was passed]} over some seconds, with the music `heard` as a Callable(clock) -> bar row.
@@ -176,9 +177,9 @@ func _fair(t) -> void:
 		beat.tempo(phase)
 		var warn := (BANG - MARK) * beat.seconds
 		marks.append(["hand, phase %d" % phase, MindAttacks.hand_lane(Vector3.ZERO, Vector3.FORWARD, MindRoom.rim_r(), warn), 15])
-		if phase == 2:
-			marks.append(["glove, phase 2", MindAttacks.glove_slap(Vector3.ZERO, Vector3.FORWARD, warn), 0])
-	marks.append(["last glove", MindAttacks.glove_slap(Vector3.ZERO, Vector3.FORWARD, Mind.LOOSE_WARN), 0])
+		if phase >= 2:
+			marks.append(["glove, phase %d" % phase, MindAttacks.glove_slap(Vector3.ZERO, Vector3.FORWARD, warn), 0])
+	marks.append(["last glove", MindAttacks.glove_slap(Vector3.ZERO, Vector3.FORWARD, Mind.LOOSE_WARN, MindAttacks.LOOSE_REACH), 0])
 	for row in marks:
 		var d: Dictionary = row[1]
 		var caught := []
@@ -203,7 +204,7 @@ func _ahead(t) -> void:
 				var velocity: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(turn)) * speed
 				var there: Vector3 = Mind.ahead_of(from, velocity, warn, Vector3.ZERO)
 				var straight: Vector3 = from + velocity * warn
-				if straight.length() > MindRoom.rim_r() - Tuning.RADIUS or straight.length() < Mind.NEAR_HUB:
+				if straight.length() > MindRoom.rim_r() - Tuning.RADIUS or straight.length() < Mind.BLOCKED_R:
 					continue
 				var lane: Dictionary = MindAttacks.hand_lane(Vector3.ZERO, there.normalized(), MindRoom.rim_r(), warn)
 				if not _under(lane, straight):
@@ -215,6 +216,35 @@ func _ahead(t) -> void:
 					held.append([speed, from, turn])
 	t.eq("a ball that keeps its line is under the mark when it strikes", missed, [])
 	t.eq("a turn of 35 degrees gets it out", held, [])
+	var ball := Vector3(15, 0, 0)
+	t.eq("a ball that comes at the machine is met on its own side", Mind.way_ahead(Vector3.ZERO, ball, Vector3(-15, 0, 2)), Vector3.RIGHT)
+	t.eq("a ball that passes it wide is met where it goes", Mind.way_ahead(Vector3.ZERO, ball, Vector3(0, 0, 15)), Vector3.BACK)
+
+
+# Circling the clock is a line too. The mark waits on the circle; braking or turning out of it gets the ball clear.
+func _ahead_on_a_circle(t) -> void:
+	var beat := MindBeat.new()
+	beat.tempo(3)
+	var warn := (BANG - MARK) * beat.seconds
+	var missed := []
+	var held := []
+	for speed in [14.0, 20.0, 28.0]:
+		for radius in [14.0, 20.0, 28.0]:
+			for way in [-1.0, 1.0]:
+				var bend: float = way * speed / radius
+				var from := Vector3(radius, 0.0, 0.0)
+				var velocity: Vector3 = Vector3.FORWARD * way * speed
+				var there: Vector3 = Mind.ahead_of(from, velocity, warn, Vector3.ZERO, bend)
+				var lane: Dictionary = MindAttacks.hand_lane(Vector3.ZERO, there.normalized(), MindRoom.rim_r(), warn)
+				if not _under(lane, from.rotated(Vector3.UP, bend * warn)):
+					missed.append([speed, radius, way])
+				var late: float = 0.35
+				var at: Vector3 = from.rotated(Vector3.UP, bend * late)
+				var going: Vector3 = velocity.rotated(Vector3.UP, bend * late)
+				if _under(lane, at + going * (warn - late) * 0.5) and _under(lane, at + going * (warn - late)):
+					held.append([speed, radius, way])
+	t.eq("a ball that keeps its circle is under the mark when it strikes", missed, [])
+	t.eq("half its speed or a straight line gets it out", held, [])
 
 
 func _under(lane: Dictionary, ball: Vector3) -> bool:

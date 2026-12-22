@@ -20,7 +20,8 @@ const RUSH_LIVE := 0.6
 const RUSH_HALF_BAND := 4.0
 const HAND_LIVE := 0.2
 const HAND_HALF := 3.0
-const SLAP_REACH := 15.0
+const SLAP_REACH := 28.0
+const LOOSE_REACH := 22.0
 const SLAP_HALF := 2.8
 const PLATE_WARN := 1.8
 const PLATE_LIVE := 1.0
@@ -121,13 +122,13 @@ static func hand_lane(center: Vector3, out: Vector3, reach: float, warn: float) 
 	return d
 
 
-# A glove slaps flat on the floor in front of the Mind.
-static func glove_slap(at: Vector3, out: Vector3, warn: float) -> Dictionary:
+# A glove slaps the floor at the Mind's foot and skids out to `reach`.
+static func glove_slap(at: Vector3, out: Vector3, warn: float, reach := SLAP_REACH) -> Dictionary:
 	var d := _base("plate", 0, "lane", Threat.Type.LANE, warn, HAND_LIVE)
 	d["from"] = at
 	d["dir"] = out
 	d["behind"] = 0.0
-	d["ahead"] = SLAP_REACH
+	d["ahead"] = reach
 	d["half"] = SLAP_HALF
 	return d
 
