@@ -36,6 +36,10 @@ const LEAP_GROUND_PROBE := 4.0
 # for a knock taken in the crouch.
 const LEAP_TOP_MPS := 54.0
 const LEAP_TRIES := 8
+# It can come down on the ball. Pushed out of it in one tick while it snaps round to face it, the hull would pass
+# SolidWatch.LIMIT_MPS, so it climbs out and turns at these speeds at most. Together, at its rim, they make 54 m/s.
+const SLIDE_TOP_MPS := 45.0
+const TURN_TOP_RAD := 13.0
 const CHARGE_BRACE := 1.0
 const CHARGE_LENGTH := 30.0
 const CHARGE_WIDTH := 4.6
@@ -816,7 +820,14 @@ func _pose(delta: float) -> void:
 			to = telegraph().dir
 		if to.length() > 0.5:
 			var want := atan2(-to.x, -to.z)
-			rotation.y = lerp_angle(rotation.y, want, 1.0 - exp(-8.0 * delta))
+			var turn := angle_difference(rotation.y, want) * (1.0 - exp(-8.0 * delta))
+			rotation.y += clampf(turn, -TURN_TOP_RAD * delta, TURN_TOP_RAD * delta)
+
+
+func _slide_body() -> void:
+	var before := global_position
+	super._slide_body()
+	global_position = before + (global_position - before).limit_length(SLIDE_TOP_MPS * get_physics_process_delta_time())
 
 
 func _primitive_pose(delta: float) -> void:
