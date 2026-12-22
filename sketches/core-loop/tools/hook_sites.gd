@@ -53,7 +53,7 @@ func _run() -> void:
 			game.flow.enter_boss(Vector3.ZERO)
 			game.ctx.boss.set_physics_process(false)
 		game.run.set_max_hp(99999.0)
-		rows.append(await measure(id, site, OS.get_environment("PLANT") == "no_bite" and id == "flume_hollow_trestles"))
+		rows.append(await measure(id, site, OS.get_environment("PLANT") == "no_bite" and id == "bowl_mast"))
 	print("HOOK_SITES ", JSON.stringify(rows))
 	game.free()
 	await process_frame

@@ -26,7 +26,6 @@ const MAPS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_isla
 # World's survey candidates the rules drop, by park: [site, why the rules reject it].
 # dam_mb_late (detour 221 m) is kept under DETOUR_MAX_M = 450.0 per D10.
 const DROPPED := {
-	"park_flume": [{"id": "flume_mb_late", "at": [48, 208], "radius_m": 38, "near": "siphon_span", "third": "late", "miniboss": "miniboss"}, "is not OPEN ground"],
 	"park_pit": [{"id": "pit_mb_late", "at": [-104, 208], "radius_m": 44, "near": "hoist_house", "third": "late", "miniboss": "rogue_skip"}, "hazard rows in the disc"],
 }
 
@@ -62,8 +61,8 @@ func _run() -> void:
 	var first: Dictionary = good["miniboss_sites"][0]
 	var mid: Dictionary = good["miniboss_sites"][1]
 
-	var other_line := {"id": "dam_west_wash", "route": "west_wash_run", "hazards": ["west_wash_flash_flood"], "reward": "west_wash",
-		"payload": {"kind": "relic_vault", "at": [-120, -88], "cores": 1}}
+	var other_line := {"id": "dam_crest", "route": "crest_line", "hazards": ["east_bench_dropship"], "reward": "east_abutment",
+		"payload": {"kind": "relic_vault", "at": [170, 585], "cores": 1}}
 	_red("held-out: a different valid dam line stays green", RiskSites.validate(_with_risk(good, [other_line]), park, graph), false)
 	_red("schema mismatch turns red", RiskSites.validate(_with(good, {"schema": "scrapkeep-sites/0"}), park, graph), true, "schema:")
 	_red("map mismatch turns red", RiskSites.validate(_with(good, {"map": "park_flume"}), park, graph), true, "map:")

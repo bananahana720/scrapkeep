@@ -10,6 +10,7 @@ extends SceneTree
 # Checks: 10 time (six time rows, fields, sun peak, six stage ids, row count), 6 stage look, 6 stage entry,
 # 12 timing, 12 look (fog, sky, music, sound id), 12 handling, 1 planted control, 6 park fog (the stage's loaded park
 # file gives the fog the file read does). The check count is fixed below.
+const Worlds := preload("res://src/core/worlds.gd")
 const Weather := preload("res://src/world/events/weather.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
@@ -182,17 +183,29 @@ func _stage_look(stage: int) -> void:
 	var base: Dictionary = WorldLook.row(world)
 	var time: Dictionary = WorldLook.time_row(stage)
 	var look := WorldLook.stage_look(stage, world)
-	var dome: bool = base.get("sky") == "dome"
-	var sun_ok: bool = look.sun_rotation == time.sun_rotation and look.sun_color == time.sun_color and look.ambient == time.ambient
-	var energy_ok: bool = is_equal_approx(float(look.energy), float(base.energy if dome else time.energy)) \
-		and is_equal_approx(float(look.sun_energy), float(base.sun_energy if dome else time.sun_energy))
-	var world_ok := not base.is_empty()
-	for key in base:
-		if key in ["sun_rotation", "sun_color", "sun_energy", "ambient", "energy"]:
-			continue
-		world_ok = world_ok and look.get(key) == base[key]
-	_check("stage %d look is its time over world %d" % [stage, world], sun_ok and energy_ok and world_ok,
-		"dome %s energy %.3f sun %.3f" % [str(dome), float(look.energy), float(look.sun_energy)])
+	var expected := base.merged(time, true)
+	expected.time = WorldLook.time_id(stage)
+	if base.sky == "dome":
+		expected.energy = base.energy
+		expected.sun_energy = base.sun_energy
+	var map := String(ParkDefs.of(stage).map)
+	var park: Dictionary = WorldLook.PARK_ROWS.get(world, {})
+	var layered := base.merged(park, true).merged(time, true)
+	layered.time = expected.time
+	if not park.is_empty():
+		layered.fog = WorldLook.park_fog(map)
+		for key in Worlds.park_keep_time_keys(world):
+			if park.has(key):
+				layered[key] = park[key]
+		var dusk = Worlds.park_dusk_sun_color(world)
+		if layered.time == "dusk" and dusk != null:
+			layered.sun_color = dusk
+	if layered.sky == "dome":
+		layered.energy = park.get("energy", base.energy)
+		layered.sun_energy = park.get("sun_energy", base.sun_energy)
+	var actual := WorldLook.stage_look(stage, world, map)
+	_check("stage %d applies world, park and time lighting" % stage, look == expected and actual == layered,
+		"base matches %s, park matches %s" % [look == expected, actual == layered])
 
 
 # Stage entry runs the real hook: the environment must hold the stage's look, not the world row.

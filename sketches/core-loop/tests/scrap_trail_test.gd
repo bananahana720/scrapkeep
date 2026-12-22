@@ -2,13 +2,13 @@ extends SceneTree
 
 # Scrap on the beat along the floor line of the dam and the flume (ruling cd, Andrew 9 Nov 2026): one piece every 9.8 m
 # of ground rolled, two beats at the 14 m/s cruise at 172 BPM, in eight-piece phrases with four empty beats between,
-# from the drop-in to the Warden's engage ring; no gears and no fabricator hoops.
+# from the drop-in to the Warden's engage ring; no gears or extra hoops.
 #   lay-out   scrap_field.gd trail_spots on made ground: the spacing, the phrases and the rest on the flat; the same
 #             rolled distance up a slope; no piece on a ledge's face and none in a gap, with the beat kept; a phrase the
 #             line ends inside left out; the same answer twice, with no rng to draw.
 #   maps      park_map.gd scrap_trail for the dam and the flume: the line's floor row, from the spawn through the camp to
-#             the engage ring, a gap for each built kicker the line crosses; scrap_lines stays empty (fabricators stand on scrap
-#             lines, and the ruling is no hoops); the other parks and a floor line with no scrap row carry no trail.
+#             the engage ring, a gap for each built kicker the line crosses; only ring_rows place hoops;
+#             the other parks and a floor line with no scrap row carry no trail.
 #   schema    park_schema.gd validate_lines takes the scrap row, and a planted bad row turns it red.
 #   fold      drops past the scrap cap fold into each other and leave the trail's pieces where they were laid.
 #   ladder    the real field's magnet and the real scrap streak, stepped at 90 ticks a second with the ball rolling a
@@ -25,7 +25,6 @@ const T := preload("res://tests/support/t.gd")
 const SPACING := 9.8
 const TRAIL := {"spacing_m": SPACING, "phrase": 8, "rest": 4}
 const WORLD_1 := {"park_dam": "domes_camp", "park_flume": "siphon_camp"}
-const GAPS := {"park_dam": 0, "park_flume": 4}
 const OTHER_PARKS := ["park_pit", "park_sinkhole", "park_islands", "park_crown", "park_test"]
 const CRUISE := 14.0
 const TICK := 1.0 / 90.0
@@ -105,11 +104,10 @@ func _maps() -> void:
 		t.near("%s: and ends on the engage ring" % id, points[-1].distance_to(map.beacon), map.reach_m, 0.01)
 		var camp: Vector2 = ParkMap.place_of(map.park, WORLD_1[id])
 		t.check("%s: it leads through the camp" % id, camp in points, str(camp))
-		# The dam's kickers are stamped into the ground; the flume's line crosses four plate kickers.
-		var gaps: Array = trail["gaps"]
 		t.check("%s: a gap for each built kicker the line crosses" % id,
-			gaps.size() == GAPS[id] and gaps.all(func(g: Array) -> bool: return g[1] > g[0]), str(gaps))
-		t.eq("%s: no scrap lines, so no gears and no fabricator hoops" % id, map.scrap_lines.size(), 0)
+			_gaps_match(map.park.park_rows, points, trail.gaps), str(trail.gaps))
+		t.check("planted: a gap across the whole trail fails", not _gaps_match(map.park.park_rows, points, [[0.0, INF]]))
+		t.eq("%s: no secondary scrap lines" % id, map.scrap_lines.size(), 0)
 	for id: String in OTHER_PARKS:
 		var map = ParkMap.new("res://src/world/park/%s.json" % id)
 		t.check("%s carries no scrap trail" % id, map.ok and map.scrap_trail.is_empty(), str(map.errors))
@@ -175,3 +173,25 @@ func _ladder() -> void:
 	t.eq("at twice cruise too, and the rest still ends the run", _rungs(CRUISE * 2.0), phrase + phrase + phrase)
 	var walk := _rungs(7.0)
 	t.check("at a 7 m/s walk nothing climbs: the window carries the run", walk.size() == 24 and walk.max() == 0, str(walk))
+
+
+func _gaps_match(rows: Array, points: PackedVector2Array, gaps: Array) -> bool:
+	var ramps := rows.filter(func(r): return r.element == "kicker" and r.get("stamp", "") == "")
+	var along := 0.0
+	var entries := 0
+	var inside := false
+	for i in range(1, points.size()):
+		var length := points[i - 1].distance_to(points[i])
+		for metre in ceili(length):
+			var p := points[i - 1].move_toward(points[i], metre)
+			var hit := ramps.any(func(r): return ParkMap.footprint_contains(r, p, ParkMap.TRAIL_GAP_MARGIN_M))
+			if hit and not inside:
+				entries += 1
+			inside = hit
+			var d := along + metre
+			if hit and not gaps.any(func(g): return d >= g[0] - 1.0 and d <= g[1] + 1.0):
+				return false
+			if not hit and gaps.any(func(g): return d > g[0] + 1.0 and d < g[1] - 1.0):
+				return false
+		along += length
+	return entries == gaps.size() and gaps.all(func(g): return g[1] > g[0])

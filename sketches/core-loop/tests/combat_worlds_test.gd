@@ -90,10 +90,10 @@ func _pieces() -> void:
 	var unnamed: Array = []
 	for kind in Roster.ROWS:
 		if combat._target_class_of_kind(kind) == "adds" and not (Roster.is_reinforcement(kind)
-				or Roster.row(kind).has("priority") or Roster.is_world_kind(kind)):
+				or Roster.row(kind).has("priority") or Roster.is_world_kind(kind) or kind in Roster.homeless()):
 			unnamed.append(kind)
 	_t.check("every roster kind classed as adds is a reinforcement, special spawn or world kind", unnamed.is_empty(), "unnamed %s" % [unnamed])
-	for kind in ["drill_crew", "boom_tender", "jolt_layer"]:
+	for kind in ["drill_crew", "boom_tender", "chaser", "kite_drone"]:
 		_t.check("%s is a world kind" % kind, Roster.is_world_kind(kind), kind)
 	var hand = load("res://src/combat/enemy.gd").new()
 	hand.kind = "mind_hand"

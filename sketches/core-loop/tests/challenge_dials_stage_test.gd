@@ -1,12 +1,15 @@
 # per-stage dial lists; the mobs wire on the real combat, the pulse wire on a Warden
 extends SceneTree
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
 # The per-stage lists (`*_by_stage`, six entries): parse and validation, the 1.0 read for any stage
 # outside the list, stage_mult() as the global mult times the stage's entry, and two wire points
@@ -53,18 +56,8 @@ func _rules() -> void:
 	_t.eq("a six-entry list parses", parsed["mobs.damage_by_stage"], [2.0, 1.0, 1.5, 1.0, 1.0, 0.5])
 	_t.eq("a short list parses as given", parsed["warden.pulse_cycle_by_stage"], [3.0])
 	for key in KEYS:
-		# World 1 mob hits ship at x2.6 on the dam and x2.5 on the flume (W46-S1), W2/3 at identity; its own checks are below.
-		if key == "mobs.damage_by_stage":
-			_t.eq("mobs.damage_by_stage ships calibrated W1/W2 values and W3 identity", ChallengeDials.value(key), [2.6, 2.5, 11.2, 12.5, 1.0, 1.0])
-			continue
-		if key == "warden.pulse_damage_by_stage":
-			_t.eq("warden.pulse_damage_by_stage ships calibrated W1/W2 values and W3 identity", ChallengeDials.value(key), [4.0, 4.5, 36.0, 34.0, 1.0, 1.0])
-			continue
 		if key == "warden.pulse_cycle_by_stage":
 			_t.eq("warden.pulse_cycle_by_stage ships calibrated W1/W2 values", ChallengeDials.value(key), [1.0, 0.85, 0.78, 0.52, 1.0, 1.0])
-			continue
-		if key == "warden.slag_damage_by_stage":
-			_t.eq("warden.slag_damage_by_stage ships x4.5 on the flume only (W46-S1)", ChallengeDials.value(key), [1.0, 4.5, 1.0, 1.0, 1.0, 1.0])
 			continue
 		if key == "mobs.interval_scale_by_stage":
 			_t.eq("mobs.interval_scale_by_stage ships x0.7 on the flume only (W1-31)", ChallengeDials.value(key), [1.0, 0.7, 1.0, 1.0, 1.0, 1.0])
@@ -94,8 +87,14 @@ func _rules() -> void:
 	_t.eq("a bad command-line list is refused", ChallengeDials.rejected.size(), 4)
 	ChallengeDials.set_overrides({"mobs.damage_by_stage": 1.5, "brindle.damage_by_phase": 2.0})
 	_t.eq("a scalar for a list dial is refused (by_stage and by_phase)", ChallengeDials.rejected.size(), 6)
-	_t.eq("and leaves the (tuned) default", ChallengeDials.value("brindle.damage_by_phase"), [2.5, 3.2, 2.5, 1.0])
+	_t.eq("and leaves the default", ChallengeDials.value("brindle.damage_by_phase"), ChallengeDials.ONES4)
 	ChallengeDials.reset()
+
+
+# A pack's strike costs a ball under cruise, one at a time: rest it and clear the bookings.
+func _slow_and_unbooked() -> void:
+	_game.player.set_velocity_now(Vector3.ZERO)
+	AttackBudget.reset_tree(self)
 
 
 func _run() -> void:
@@ -112,41 +111,42 @@ func _run() -> void:
 	_game.run.max_hp = 100000.0
 	_game.run.hp = 100000.0
 	_game.ctx.events.player_hit.connect(func(amount: float, source: String): _hits.append([source, amount]))
-	# Mobs at the defaults: the dam (stage 1) takes x2.6, the flume (stage 2) takes x2.5 (W46-S1).
+	# Mobs at the defaults: the stage's share of the standard hull, whatever the attacker carries.
 	ChallengeDials.reset()
 	for stage in [1, 2]:
 		_game.run.stage = stage
 		_hits.clear()
+		_slow_and_unbooked()
 		_game.combat._on_player_hit(10.0, Vector3.ZERO, "chaser")
 		var got := float(_hits[-1][1]) if not _hits.is_empty() else -1.0
-		_t.near("default stage %d chaser hit" % stage, got, 26.0 if stage == 1 else 25.0)
+		_t.near("default stage %d chaser hit" % stage, got, DamageRule.ordinary(LandingBook.hit_share(stage)))
 	# Mobs: stage 1 triples, stage 3 does not.
-	ChallengeDials.set_overrides({"mobs.damage_by_stage": [3, 1, 1, 1, 1, 1]})
-	for stage in [1, 3]:
+	ChallengeDials.set_overrides({"mobs.damage_by_stage": [3, 1, 1, 1, 1, 1], "warden.slag_damage_by_stage": [3, 1, 1, 1, 1, 1]})
+	for hit in [["chaser", 1], ["chaser", 3]]:
+		var stage: int = hit[1]
 		_game.run.stage = stage
 		_hits.clear()
-		_game.combat._on_player_hit(10.0, Vector3.ZERO, "chaser")
+		_slow_and_unbooked()
+		_game.combat._on_player_hit(10.0, Vector3.ZERO, hit[0])
 		var got := float(_hits[-1][1]) if not _hits.is_empty() else -1.0
-		_t.near("stage %d chaser hit with mobs.damage_by_stage [3,1,..]" % stage, got, 30.0 if stage == 1 else 10.0)
-	# Warden at the defaults (W46-S1): the dam's pulse hits x4.0 and the flume's hits x4.5 on a 5.1 s
-	# cycle (the dam keeps 6 s, wave 39), the Dig's is the base; the ring charges the same PULSE_TELEGRAPH seconds everywhere, so no tell is shorter.
+		_t.near("stage %d %s hit with its damage_by_stage [3,1,..]" % [stage, hit[0]], got, DamageRule.ordinary(LandingBook.hit_share(stage)) * (3.0 if stage == 1 else 1.0))
+	# Warden at the defaults: a pulse is one marked blow on every stage. The cycle still tightens by
+	# stage, and the ring charges the same PULSE_TELEGRAPH seconds everywhere, so no tell is shorter.
 	ChallengeDials.reset()
 	for stage in [1, 2, 3]:
-		var pulse_mult := 4.0 if stage == 1 else (4.5 if stage == 2 else 36.0)
-		_t.near("default stage %d pulse hit" % stage, _pulse_at(stage), Warden.PULSE_DAMAGE * pulse_mult, 0.001)
+		_t.near("default stage %d pulse hit" % stage, _pulse_at(stage), DamageRule.marked(), 0.001)
 		_t.near("default stage %d pulse cycle" % stage, Warden.pulse_cycle(stage), Warden.PULSE_CYCLE * (1.0 if stage == 1 else (0.85 if stage == 2 else 0.78)), 0.001)
 		_t.near("default stage %d pulse telegraph is the whole PULSE_TELEGRAPH" % stage, Warden.pulse_telegraph(stage), Warden.PULSE_TELEGRAPH, 0.0)
 		_t.near("default stage %d pulse charged that long on the Warden" % stage, _last_charge, Warden.PULSE_TELEGRAPH, DT + 0.0001)
-	# The planted case: the lists at identity are the game before this unit; the same reads must give the
-	# base hit and cycle, or the checks above say nothing about the dials.
-	ChallengeDials.set_overrides({"warden.pulse_damage_by_stage": [1, 1, 1, 1, 1, 1], "warden.pulse_cycle_by_stage": [1, 1, 1, 1, 1, 1]})
-	_t.near("planted: at identity the dam's pulse is the base hit", _pulse_at(1), Warden.PULSE_DAMAGE, 0.001)
+	# The planted case: the cycle list at identity is the game before it, so the same read must give the
+	# base cycle, or the checks above say nothing about the dial.
+	ChallengeDials.set_overrides({"warden.pulse_cycle_by_stage": [1, 1, 1, 1, 1, 1]})
 	_t.near("planted: at identity the dam's cycle is the base cycle", Warden.pulse_cycle(1), Warden.PULSE_CYCLE, 0.001)
 	# Warden: the pulse on a stage 1 and a stage 3 Warden.
 	ChallengeDials.set_overrides({"warden.pulse_damage_by_stage": [2, 1, 1, 1, 1, 1], "warden.pulse_cycle_by_stage": [1, 1, 0.5, 1, 1, 1]})
 	for stage in [1, 3]:
 		var amount := _pulse_at(stage)
-		_t.near("stage %d pulse with warden.pulse_damage_by_stage [2,1,..]" % stage, amount, Warden.PULSE_DAMAGE * (2.0 if stage == 1 else 1.0))
+		_t.near("stage %d pulse with warden.pulse_damage_by_stage [2,1,..]" % stage, amount, DamageRule.marked() * (2.0 if stage == 1 else 1.0))
 	_t.near("stage 1 pulse cycle is unmoved", Warden.pulse_cycle(1), Warden.PULSE_CYCLE)
 	_t.near("stage 3 pulse cycle is halved", Warden.pulse_cycle(3), Warden.PULSE_CYCLE * 0.5)
 	ChallengeDials.reset()

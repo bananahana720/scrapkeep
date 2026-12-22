@@ -79,6 +79,7 @@ var _intro_tried := false
 var intro_hold := false
 var _intro_idle := 0.0
 var _ctx
+var _deck_job := -1
 var deck_antics: Array = []
 var _deck_pilots: Array = []
 var look_target := 1
@@ -143,6 +144,13 @@ func setup(ctx, staged := false) -> void:
 	camera.environment = _environment
 	stage.add_child(camera)
 	camera.current = true
+	var mask := camera.cull_mask
+	var cold: bool = staged and ctx.root.first_start()
+	if cold:
+		camera.cull_mask = 0
+		var warm := ctx.root.get_node_or_null("BakeWarm") as Node
+		if warm != null:
+			warm.prepare_first_park()
 	if staged:
 		# Draw each addition behind the menu. A disabled viewport would
 		# defer every surface until the frame that reveals the full deck.
@@ -161,8 +169,22 @@ func setup(ctx, staged := false) -> void:
 	if staged:
 		await get_tree().process_frame
 	_build_companion()
+	if staged:
+		await get_tree().process_frame
 	_build_sun()
+	if staged:
+		await get_tree().process_frame
 	cast_hero()
+	if cold:
+		await RenderingServer.frame_post_draw
+		# Surface compiles share Godot's worker queue. Let queued jobs
+		# start before the first draw that will wait for their results.
+		_deck_job = WorkerThreadPool.add_task(_queued)
+		while _deck_job >= 0 and not WorkerThreadPool.is_task_completed(_deck_job):
+			await get_tree().process_frame
+		_settle_deck()
+		camera.cull_mask = mask
+		await RenderingServer.frame_post_draw
 	_layer = CanvasLayer.new()
 	_layer.name = "TitleBackdrop"
 	_layer.layer = 4
@@ -185,6 +207,20 @@ func setup(ctx, staged := false) -> void:
 	ctx.events.boss_arena_entered.connect(_boss_met)
 	GraphicsPreset.register_dressing_host(self)
 	show_flow(ctx.flow.state_name())
+
+
+func _exit_tree() -> void:
+	_settle_deck()
+
+
+func _settle_deck() -> void:
+	if _deck_job >= 0:
+		WorkerThreadPool.wait_for_task_completion(_deck_job)
+		_deck_job = -1
+
+
+static func _queued() -> void:
+	pass
 
 
 func show_flow(state: String) -> void:
@@ -675,7 +711,7 @@ func _build_lights() -> void:
 	_environment.tonemap_exposure = WorldLook.TITLE.exposure
 	_environment.tonemap_agx_contrast = WorldLook.TITLE.contrast
 	_environment.adjustment_enabled = true
-	_environment.adjustment_saturation = 1.38
+	_environment.adjustment_saturation = WorldLook.TITLE.saturation
 	_environment.glow_intensity = WorldGrade.BASE.glow_intensity
 	_environment.glow_hdr_threshold = WorldGrade.BASE.glow_hdr_threshold
 	_environment.ssao_radius = 0.45

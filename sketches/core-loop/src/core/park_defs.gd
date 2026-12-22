@@ -16,60 +16,60 @@ const PACKS_DIG_BASE := [
 	{"id": "dig_shallow", "kinds": ["burrower", "burrower", "lamp_swarm"]},
 	{"id": "dig_bore", "kinds": ["drill_crew", "burrower", "prop_crew"]},
 	{"id": "dig_lamps", "kinds": ["lamp_swarm", "lamp_swarm", "drill_crew"]},
-	{"id": "dig_split", "kinds": ["pit_jaw", "prop_crew", "prop_crew"]},
-	{"id": "dig_linked", "kinds": ["lamp_swarm", "drill_crew", "burrower"]},
-	{"id": "dig_shift", "kinds": ["prop_crew", "drill_crew", "prop_crew"]},
-	{"id": "dig_guard", "kinds": ["pit_jaw", "pit_jaw", "burrower"]},
-	{"id": "dig_dispatch", "kinds": ["lamp_swarm", "burrower", "burrower"]},
+	{"id": "dig_split", "kinds": ["prop_crew", "pit_jaw", "burrower"]},
+	{"id": "dig_linked", "kinds": ["drill_crew", "burrower", "burrower"]},
+	{"id": "dig_shift", "kinds": ["drill_crew", "prop_crew", "lamp_swarm"]},
+	{"id": "dig_guard", "kinds": ["pit_jaw", "lamp_swarm", "burrower"]},
+	{"id": "dig_dispatch", "kinds": ["lamp_swarm", "lamp_swarm", "burrower"]},
 ]
 const PACKS_DEEP_BASE := [
 	{"id": "deep_bore", "kinds": ["drill_crew", "burrower", "burrower"]},
 	{"id": "deep_lamps", "kinds": ["lamp_swarm", "lamp_swarm", "burrower"]},
-	{"id": "deep_linked", "kinds": ["lamp_swarm", "drill_crew", "lamp_swarm"]},
+	{"id": "deep_linked", "kinds": ["drill_crew", "lamp_swarm", "lamp_swarm"]},
 	{"id": "deep_crew", "kinds": ["drill_crew", "drill_crew", "lamp_swarm", "prop_crew"]},
 	{"id": "deep_shift", "kinds": ["prop_crew", "drill_crew", "drill_crew", "burrower"]},
 	{"id": "deep_jaws", "kinds": ["pit_jaw", "pit_jaw", "drill_crew", "burrower"]},
-	{"id": "deep_guard", "kinds": ["pit_jaw", "pit_jaw", "lamp_swarm"]},
-	{"id": "deep_haul", "kinds": ["burrower", "prop_crew", "lamp_swarm"]},
+	{"id": "deep_guard", "kinds": ["pit_jaw", "lamp_swarm", "burrower"]},
+	{"id": "deep_haul", "kinds": ["prop_crew", "lamp_swarm", "lamp_swarm"]},
 ]
 const PACKS_DRAFT_BASE := [
 	{"id": "draft_cut", "kinds": ["line_cutter", "line_cutter", "kite_drone"]},
-	{"id": "draft_anchor", "kinds": ["anchor_crew", "line_cutter", "ballast_heavy"]},
+	{"id": "draft_anchor", "kinds": ["anchor_crew", "line_cutter", "line_cutter"]},
 	{"id": "draft_kites", "kinds": ["kite_drone", "kite_drone", "gap_net"]},
-	{"id": "draft_linked", "kinds": ["linker", "ballast_heavy", "kite_drone"]},
-	{"id": "draft_guard", "kinds": ["deflector", "anchor_crew", "gap_net"]},
-	{"id": "draft_dispatch", "kinds": ["swarm_remnant", "gap_net", "ballast_heavy"]},
+	{"id": "draft_linked", "kinds": ["ballast_heavy", "kite_drone", "line_cutter"]},
+	{"id": "draft_guard", "kinds": ["gap_net", "anchor_crew", "kite_drone"]},
+	{"id": "draft_dispatch", "kinds": ["ballast_heavy", "gap_net", "line_cutter"]},
 	{"id": "draft_shift", "kinds": ["gap_net", "anchor_crew", "line_cutter"]},
 ]
 const PACKS_CROWN_BASE := [
 	{"id": "crown_cut", "kinds": ["line_cutter", "kite_drone", "gap_net"]},
 	{"id": "crown_anchor", "kinds": ["anchor_crew", "ballast_heavy", "line_cutter"]},
 	{"id": "crown_kites", "kinds": ["kite_drone", "kite_drone", "gap_net", "ballast_heavy"]},
-	{"id": "crown_linked", "kinds": ["linker", "ballast_heavy", "line_cutter", "kite_drone"]},
-	{"id": "crown_guard", "kinds": ["swarm_remnant", "deflector", "gap_net"]},
+	{"id": "crown_linked", "kinds": ["ballast_heavy", "line_cutter", "line_cutter", "kite_drone"]},
+	{"id": "crown_guard", "kinds": ["anchor_crew", "kite_drone", "kite_drone"]},
 	{"id": "crown_shift", "kinds": ["gap_net", "anchor_crew", "ballast_heavy"]},
 	{"id": "crown_sweep", "kinds": ["anchor_crew", "kite_drone", "line_cutter"]},
-	{"id": "crown_wall", "kinds": ["deflector", "ballast_heavy", "gap_net"]},
+	{"id": "crown_wall", "kinds": ["ballast_heavy", "gap_net", "kite_drone"]},
 ]
 const ELITE_SPILLWAY := AlphaDefs.ELITE_SPILLWAY
 const DIG_ELITE := AlphaDefs.DIG_ELITE
 const ELITE_HIGHDRAFT := AlphaDefs.ELITE_HIGHDRAFT
 const PRESSURE := [
-	{"pack_scale": 1.03, "interval_scale": 0.95, "elite_rate": 0.60, "posture_curve": 1.00, "boss_phase_scale": 1.00},
-	{"pack_scale": 1.04, "interval_scale": 0.92, "elite_rate": 0.80, "posture_curve": 1.00, "boss_phase_scale": 1.10},
-	{"pack_scale": 1.20, "interval_scale": 0.90, "elite_rate": 1.00, "posture_curve": 1.05, "boss_phase_scale": 1.15},
-	{"pack_scale": 1.25, "interval_scale": 0.88, "elite_rate": 1.20, "posture_curve": 1.05, "boss_phase_scale": 1.20},
-	{"pack_scale": 1.30, "interval_scale": 0.85, "elite_rate": 1.40, "posture_curve": 1.10, "boss_phase_scale": 1.25},
-	{"pack_scale": 1.40, "interval_scale": 0.80, "elite_rate": 1.60, "posture_curve": 1.10, "boss_phase_scale": 1.30},
+	{"pack_scale": 0.84, "interval_scale": 0.95, "elite_rate": 0.60, "posture_curve": 1.00, "boss_phase_scale": 1.00},
+	{"pack_scale": 0.86, "interval_scale": 0.92, "elite_rate": 0.80, "posture_curve": 1.00, "boss_phase_scale": 1.10},
+	{"pack_scale": 0.92, "interval_scale": 0.90, "elite_rate": 1.00, "posture_curve": 1.05, "boss_phase_scale": 1.15},
+	{"pack_scale": 0.96, "interval_scale": 0.88, "elite_rate": 1.20, "posture_curve": 1.05, "boss_phase_scale": 1.20},
+	{"pack_scale": 1.00, "interval_scale": 0.85, "elite_rate": 1.40, "posture_curve": 1.10, "boss_phase_scale": 1.25},
+	{"pack_scale": 1.06, "interval_scale": 0.80, "elite_rate": 1.60, "posture_curve": 1.10, "boss_phase_scale": 1.30},
 ]
 
 const COPPER_GALLERY := {"model": "pit", "speed": 23.0, "cars": 14, "dust": .0042, "lift_m": 58.0,
 	"lode": Color("4ccfff"), "vent": Color("6dcfff"), "cage": Color("61ceff"), "dry_rock": 0.0}
 # Cold blue belongs to the water here, so the dry rock and its lamps stay warm.
-const BASALT_GALLERY := {"model": "sinkhole", "speed": 26.0, "cars": 18, "dust": .0056,
+const BASALT_GALLERY := {"model": "sinkhole", "speed": 26.0, "cars": 18, "dust": .0056, "lift_m": 4.0,
 	"lode": Color("d88438"), "vent": Color("f2e4c4"), "cage": Color("e8a654"), "dry_rock": 1.0}
-const QUARRY_GROUND := {"maps": ["w2_cinder_slag", "w2_basalt_strata"], "metres": [10.0, 8.0], "tint": Color(1.0, 0.89, 0.78)}
-const SINKHOLE_GROUND := {"maps": QUARRY_GROUND.maps, "metres": QUARRY_GROUND.metres, "tint": Color(1.0, 0.94, 0.88)}
+const QUARRY_GROUND := {"maps": ["w2_cinder_slag", "w2_basalt_strata"], "metres": [10.0, 8.0], "tint": Color(1.0, 0.89, 0.78), "basalt": Color(0.45, 0.47, 0.51)}
+const SINKHOLE_GROUND := {"maps": QUARRY_GROUND.maps, "metres": QUARRY_GROUND.metres, "tint": Color(1.0, 0.94, 0.88), "basalt": Color(0.45, 0.50, 0.58)}
 # Heights are surface offsets. The raised channel skin gives way to bare rock at the bend.
 const SINKHOLE_CARTWAY := {
 	"foot": Vector2(-520, -606), "yaw_deg": -78.0,
@@ -90,7 +90,7 @@ const LOOKOUT_DECK := [
 const LOOKOUT_LAMP := {"post": "hoodoo_post_23", "mount": Vector3(-0.85, 4.5, -2.1), "scale": 4.0}
 const FLOOR_PATCHES := {
 	"park_dam": {"slickrock": true, "scour": Color(0.72, 0.64, 0.57), "stain": Color(0.88, 0.76, 0.64), "scour_scale": 0.05, "stain_scale": 0.11},
-	"park_flume": {"slickrock": true, "scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
+	"park_flume": {"slickrock": true, "banks": preload("res://assets/park/flume_canyon.gdshaderinc"), "scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
 	"park_pit": {"ground": QUARRY_GROUND, "gallery": COPPER_GALLERY, "banks": preload("res://assets/park/pit_strata.gdshaderinc"),
 		"scour": Color(0.52, 0.60, 0.69), "stain": Color(0.71, 0.76, 0.83), "scour_scale": 0.045, "stain_scale": 0.095},
 	"park_sinkhole": {"ground": SINKHOLE_GROUND, "gallery": BASALT_GALLERY, "cartway": SINKHOLE_CARTWAY,
@@ -101,7 +101,7 @@ const FLOOR_PATCHES := {
 
 const PARK_PLACEMENTS := {
 	"park_dam": [
-		{"id": "dam_bet_crate", "device": "bet_crate", "at": Vector2(-360.0, -496.0), "face": Vector2(0.0, -1.0)},
+		{"id": "dam_bet_crate", "device": "bet_crate", "at": Vector2(-40.0, -328.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_flume": [
 		{"id": "penstock_salvage", "device": "salvage_lock", "at": Vector2(332.0, 618.0), "face": Vector2(-0.5, -0.8660254)},
@@ -122,8 +122,8 @@ const PARK_PLACEMENTS := {
 }
 
 const PARK_RELIC_SPOTS := {
-	"park_dam": Vector2(168.0, -496.0),
-	"park_flume": Vector2(88.0, -496.0),
+	"park_dam": Vector2(88.0, -400.0),
+	"park_flume": Vector2(-325.0, -485.0),
 	"park_pit": Vector2(200.0, -160.0),
 	"park_sinkhole": Vector2(-75.0, -395.0),
 	"park_islands": Vector2(-320.0, 112.0),
@@ -133,7 +133,7 @@ const PARK_RELIC_SPOTS := {
 const WORLD_FINDS := {
 	"pit_drill_seep": {
 		"world": 2, "map": "park_pit", "kind": "crack",
-		"spots": [{"site": "pit_bench_4", "at": [-138, -12], "face": [1, 0]}, {"site": "pit_bench_3", "at": [-210, -70], "face": [1, 0]}],
+		"spots": [{"site": "pit_bench_4", "at": [-138, -12], "face": [1, 0]}, {"site": "pit_bench_3", "at": [-215, -92], "face": [1, 0]}],
 		"name": "Cut Bench Seep",
 		"log": "Pit survey: ground water found the bench cut before the pumps did. Bricked shut; mortar still wet.",
 		"codex": {"id": "dig_pit_seep", "category": "world", "name": "Bench Seep",
@@ -143,7 +143,7 @@ const WORLD_FINDS := {
 	},
 	"pit_hoist_radio": {
 		"world": 2, "map": "park_pit", "kind": "radio",
-		"spots": [{"site": "pit_bench_3", "at": [220, -90], "face": [-1, 0]}, {"site": "pit_bench_2", "at": [230, -155], "face": [-1, 0]}],
+		"spots": [{"site": "pit_bench_3", "at": [236, -98], "face": [-1, 0]}, {"site": "pit_bench_2", "at": [258, -148], "face": [-1, 0]}],
 		"name": "Hoist Shift Wireless",
 		"log": "Hoist house note: spare wireless left humming behind the timber lagging. Crew counted seven knocks and stopped knocking.",
 		"codex": {"id": "dig_hoist_radio", "category": "world", "name": "Seven Knocks",
@@ -153,7 +153,7 @@ const WORLD_FINDS := {
 	},
 	"sinkhole_cenote_seep": {
 		"world": 2, "map": "park_sinkhole", "kind": "crack",
-		"spots": [{"site": "main_tube_lower_4", "at": [-112, 126], "face": [-1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
+		"spots": [{"site": "main_tube_lower_4", "at": [-112, 126], "face": [1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
 		"name": "Caisson Backwash",
 		"log": "Pump crew chalk: caisson bled sideways into the rock room. Door wedged from inside.",
 		"codex": {"id": "dig_cenote_seep", "category": "world", "name": "Backwash Wall",
@@ -216,7 +216,7 @@ const WORLD_FINDS := {
 # A park's opening warning and the time between ordinary threats, in seconds.
 const EVENT_RHYTHMS := {
 	"park_dam": {"opening": "plunge_pool_flood", "alternate": "east_bench_dropship", "first_s": Vector2i(21, 26), "gap_s": Vector2i(10, 14)},
-	"park_flume": {"opening": "hollow_trestle_collapse", "alternate": "wasteway_flash_flood", "first_s": Vector2i(16, 21), "gap_s": Vector2i(7, 10)},
+	"park_flume": {"opening": "wasteway_flash_flood", "alternate": "wasteway_flash_flood", "first_s": Vector2i(16, 21), "gap_s": Vector2i(7, 10)},
 	"park_pit": {"opening": "tailings_slump", "alternate": "bench3_drill_barge", "first_s": Vector2i(20, 25), "gap_s": Vector2i(10, 13)},
 	"park_sinkhole": {"opening": "cenote_drain", "alternate": "west_roof_cave_in", "first_s": Vector2i(17, 22), "gap_s": Vector2i(8, 11)},
 	"park_islands": {"opening": "fin_rim_collapse", "alternate": "mooring_dropship", "first_s": Vector2i(19, 24), "gap_s": Vector2i(9, 13)},
