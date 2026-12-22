@@ -84,10 +84,10 @@ class Drawer extends RefCounted:
 	var up := 0.0
 	var fighting := false
 
-	func open_for_line(_urgent: bool, _in_fight := false) -> bool:
+	func open_for_line(_urgent: bool, _in_fight := false, _past_marks := false) -> bool:
 		return true
 
-	func say_line(speaker: String, words: String, _urgent := false) -> void:
+	func say_line(speaker: String, words: String, _urgent := false, _through_fight := false) -> void:
 		lines.append(words)
 		up = 2.0
 		said.emit("call")

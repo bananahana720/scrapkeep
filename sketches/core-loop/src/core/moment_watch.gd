@@ -2,7 +2,7 @@ extends Node
 
 # Turns what happens in a run into moments for the line director, tells it what each instant is
 # like, and hands the line it picks to whoever shows lines. That "drawer" offers
-# open_for_line(urgent), say_line(speaker, words, urgent), showing(), in_combat(), stand_down()
+# open_for_line(urgent, in_fight, past_marks), say_line(speaker, words, urgent, through_fight), showing(), in_combat(), stand_down()
 # and the signal said(mood). Other owners report what only they can know through notice().
 
 const Director := preload("res://src/core/line_director.gd")
@@ -13,6 +13,7 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const Hush := preload("res://src/core/hush.gd")
+const FightWatch := preload("res://src/core/fight_watch.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
 # The boss at the end of each world, by the id its lines speak under, and the place its arena
@@ -62,6 +63,10 @@ var logging := false
 
 var _quiet_scene := Hush.new()
 var _boss_phase := 1
+var _fight := FightWatch.new()
+# The physics frames of the last fall and the last landing on a hook: the two come together.
+var _fall_frame := -10
+var _hook_frame := -10
 
 var _game
 var _drawer
@@ -126,9 +131,19 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 		_boss_phase = phase
 		notice("boss_beat", {"phase": ["3", "2_to_3"] if phase == 3 else phase}))
 	events.shot_fired.connect(func(_w: String, _from: Vector3, _to: Vector3): _pair("first_shot"))
-	events.enemy_struck.connect(func(_enemy: Node3D, kind: String, _force: float): _finisher = MOVES.get(kind, "shoot"))
-	events.harpoon_smashed.connect(func(_enemy: Node3D, _at: Vector3, _speed: float): _finisher = "hook")
+	events.enemy_struck.connect(func(enemy: Node3D, kind: String, _force: float):
+		_finisher = MOVES.get(kind, "shoot")
+		_fight.struck(enemy))
+	events.harpoon_smashed.connect(func(_enemy: Node3D, _at: Vector3, _speed: float):
+		_finisher = "hook"
+		_hook_frame = Engine.get_physics_frames()
+		if _hook_frame - _fall_frame <= 1:
+			_fight.last_move("hook"))
 	events.enemy_killed.connect(_on_enemy_killed)
+	# Raised right after the fall of a special machine.
+	events.special_broken.connect(func(_kind: String):
+		if Engine.get_physics_frames() == _fall_frame:
+			_fight.big())
 
 
 # A moment only its owner can see (the double beat, a cage rolled past), also raised through
@@ -222,6 +237,9 @@ func step(delta: float) -> void:
 	_watch_quiet(delta)
 	_watch_places()
 	_watch_fights()
+	var over := _fight.step(delta, _game.player.shown_position())
+	if not over.is_empty():
+		notice("fight_over", over)
 	_watch_opening()
 	_watch_reading(delta)
 	# Nobody warns of a hull that has been mended since.
@@ -231,8 +249,9 @@ func step(delta: float) -> void:
 	if row.is_empty():
 		return
 	var speaker := String(row.speaker)
-	var urgent: bool = director.last_pick.moment == "low_health" or Director.is_other_side(speaker)
-	_drawer.say_line(speaker, String(row.text), urgent)
+	var rule: Dictionary = MomentRows.ROWS[director.last_pick.moment]
+	var urgent: bool = rule.get("in_fight", false) or Director.is_other_side(speaker)
+	_drawer.say_line(speaker, String(row.text), urgent, rule.get("after_fight", false))
 	_on_air = row if director.must_be_read(row, director.last_pick.moment) else {}
 	_up_for = 0.0
 	if Director.question(row) != "":
@@ -251,6 +270,7 @@ func _scene() -> Dictionary:
 		"free": _drawer.open_for_line(false),
 		"free_fight": _drawer.open_for_line(false, true),
 		"free_urgent": _drawer.open_for_line(true),
+		"free_marks": _drawer.open_for_line(false, true, true),
 		"machines": _machines(),
 		"speaking": _drawer.showing(),
 		"fighting": _drawer.in_combat(),
@@ -463,6 +483,7 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 	_quiet = 0.0
 	_calm = 0.0
 	_finisher = ""
+	_fight.reset()
 	director.enter_place()
 	if run.run_id != _run_id:
 		_run_id = run.run_id
@@ -511,8 +532,9 @@ func _on_boss_defeated() -> void:
 	notice("boss_beat", {"phase": "defeat"})
 
 
-func _on_player_hit(_amount: float, _source: String) -> void:
+func _on_player_hit(amount: float, _source: String) -> void:
 	director.hit()
+	_fight.blow(amount / maxf(1.0, _run().max_hp))
 	# A landing that hurt is not one to boast of.
 	_spoiled = _air > 0.0
 	_landing = {}
@@ -522,6 +544,7 @@ func _on_player_hit(_amount: float, _source: String) -> void:
 
 
 func _on_player_died() -> void:
+	_fight.reset()
 	if _game.player != null:
 		LineMemory.came_to_grief(memory, _place(), _game.player.shown_position(), _game.flow.last_hit_source())
 		LineMemory.died(memory, _place())
@@ -534,13 +557,24 @@ func _on_bumped(_at: Vector3, normal: Vector3, speed: float) -> void:
 		notice("flight_stupid", {"into": "wall"})
 
 
-func _on_enemy_killed(_kind: String, at: Vector3, _scrap: int) -> void:
+func _on_enemy_killed(kind: String, at: Vector3, _scrap: int) -> void:
 	var cause := String(_run().last_kill_source)
+	if _playing() and at.distance_to(_game.player.shown_position()) <= PACK_M:
+		_note_fall(kind, cause)
 	if not cause in ODD_KILLS:
 		return
 	var combat = _game.get("combat")
 	if combat != null and combat.spatial_hash.query_radius(at, PACK_M).is_empty():
 		notice("odd_win", {"cause": cause})
+
+
+func _note_fall(kind: String, cause: String) -> void:
+	_fall_frame = Engine.get_physics_frames()
+	var move := "" if cause in ODD_KILLS else (_finisher if _finisher != "" else "shoot")
+	if _fall_frame - _hook_frame <= 1:
+		move = "hook"
+	var combat = _game.get("combat")
+	_fight.fell(kind, move, combat.spatial_hash.query_radius(_game.player.shown_position(), FightWatch.JOIN_M) if combat != null else [])
 
 
 # A big thing came apart.

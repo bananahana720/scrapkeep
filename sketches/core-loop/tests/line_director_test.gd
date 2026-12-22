@@ -448,6 +448,9 @@ func _boss() -> void:
 	var late := _play(director, 1.7, fight.merged({"speaking": true}, true))
 	late.append_array(_play(director, 0.2, fight))
 	_t.eq("a cue a second and a half late is gone", late, [])
+	director = _director([_row("beat", "boss_beat", "waking", {"needs": ["phase=3"]})])
+	director.notice("boss_cue", {"who": "waking", "what": "piece_off", "phase": 3})
+	_t.eq("a cue may use a line that needs nothing but the phase", _play(director, 0.1, fight), ["beat"])
 
 
 # Everybody quiet for a scene (hush.gd), with the chooser as moment_watch.gd ties them.

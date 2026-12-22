@@ -6,7 +6,8 @@
 // A sheet is tab separated with a header row. Columns: id, speaker, moment, line, and any of
 // act ("1" or "1,2,3"), needs ("fact", "fact>=3", "fact=value", joined with ";"), follows,
 // star ("*"), rests, place (a map id), pilot, thing (what the line points at, see
-// thing_rows.gd), family (one line of a family per run), words (ignored, counted here).
+// thing_rows.gd), family (one line of a family per run), special (one more fact the line needs,
+// such as what kind of fight it was), words (ignored, counted here).
 //   --without  leave these rows out
 //   --starred  take only the rows marked with a star
 //   --check    report problems and write nothing
@@ -110,7 +111,7 @@ export function readSheets(sheets, { speakers, moments, facts, stands, limits = 
       if (words > cap) bad.push(`${words} words, ${cap} at most`);
       const sign = BANNED.find((s) => text.includes(s));
       if (sign) bad.push(`has "${sign}"`);
-      const needs = list(cell("needs"), ";");
+      const needs = [...list(cell("needs"), ";"), ...list(cell("special"), ";")];
       const odd = needs.find((need) => !NEED.test(need));
       if (odd) bad.push(`need "${odd}" is not fact, fact>=3 or fact=value`);
       for (const need of needs) {

@@ -11,9 +11,13 @@ extends RefCounted
 # rank settles a tie between moments that are equally specific. wait: seconds a moment holds
 # out for a free instant before it is gone. in_fight: whoever answers it may speak in a fight.
 # per_act: lines it gets in each act. every: seconds between two lines of it.
+# after_fight: warning marks and whatever is still coming do not stop it, and a fight does not
+# take it down. It is never said late: cut off, it is not said again. fight_over carries "count",
+# "hit", "move" and what a sheet's "special" names (fight_watch.gd).
 # boss: the boss's own word. It does not sit out the rest after another line, and any two such
 # lines are 20 s apart. boss_cue carries "who" (waking, mind) and "what" (hit_big, piece_off,
 # missed, hit_landed).
+# also: it may be answered with that moment's rows as well.
 # quiet: a line of its own accord. set_piece: not an answer either, it comes when it comes. Two
 # lines of the others, the answers to something the player did, never follow each other.
 # first_call: beats every other moment, plays its rows in sheet order, one after the other
@@ -33,7 +37,7 @@ const ROWS := {
 	"opening": {"rank": 98, "wait": 2.0, "first_call": true, "set_piece": true, "fixed": true, "must_read": true},
 	"low_health": {"rank": 95, "wait": 10.0, "in_fight": true, "per_act": 1, "set_piece": true, "words": 8},
 	"boss_beat": {"rank": 90, "wait": 3.0, "set_piece": true, "boss": true},
-	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true},
+	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true, "also": "boss_beat"},
 	"pair_setup": {"rank": 85, "wait": 8.0, "set_piece": true, "fixed": true, "odds": true, "must_read": true},
 	"first_words": {"rank": 80, "wait": 80.0},
 	"back_again": {"rank": 70, "wait": 20.0},
@@ -55,6 +59,7 @@ const ROWS := {
 	"pack_work": {"rank": 38, "wait": 2.0, "every": 45.0, "set_piece": true, "words": 8},
 	"flight_stupid": {"rank": 35, "wait": 2.0, "words": 8},
 	"flight_long": {"rank": 30, "wait": 2.0, "words": 8},
+	"fight_over": {"rank": 36, "wait": 2.0, "every": 75.0, "after_fight": true, "words": 8},
 	"near_miss": {"rank": 20, "wait": 1.5, "every": 60.0, "words": 8},
 	"quiet_long": {"rank": 10, "wait": 2.0, "quiet": true},
 }
@@ -89,7 +94,7 @@ const RESCUES := {"dig": "kest", "isles": "tally"}
 
 # What a moment's own detail may carry, for a line's needs to name.
 const CARRIED := ["count", "move", "step", "phase", "pilot_moment", "place", "by", "into", "things", "cause", "trick", "seconds",
-	"neighbour_freed", "beside", "id", "who", "what"]
+	"neighbour_freed", "beside", "id", "who", "what", "hit", "untouched", "hit_hard", "hook", "slam"]
 
 # Speakers who have words while there is a fight on, by their id up to the first "_". A new
 # voice from outside goes here.

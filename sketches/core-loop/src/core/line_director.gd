@@ -190,7 +190,8 @@ func cut() -> void:
 		heard[row.id] = _last.was
 	(recent.get(row.speaker, []) as Array).pop_back()
 	_last_speaker = ""
-	_again.append({"row": row, "moment": _last.moment})
+	if not MOMENTS[_last.moment].get("after_fight", false):
+		_again.append({"row": row, "moment": _last.moment})
 	_rest = minf(_rest, CUT_REST)
 	dropped.emit(_last.moment, "cut")
 	_last = {}
@@ -331,10 +332,11 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 			if not _fits(row, rule, facts, scene):
 				continue
 			var other_side := is_other_side(speaker)
-			var room := "free_urgent" if rule.get("in_fight", false) else ("free_fight" if other_side else "free")
+			var past: bool = rule.get("after_fight", false)
+			var room := "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side else "free"))
 			if not scene.get(room, false):
 				_waiting[moment].why = "screen"
-			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side):
+			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past):
 				_waiting[moment].why = "fight"
 			else:
 				candidates.append(_ranked(row, moment, rule))
@@ -405,6 +407,8 @@ static func _is_answer(rule: Dictionary) -> bool:
 # The rows that may be looked at now: of a moment told in order, only the next one.
 func _in_turn(moment: String, rule: Dictionary, scene: Dictionary) -> Array:
 	var rows: Array = _rows_by_moment.get(moment, [])
+	if rule.has("also"):
+		rows = rows + _rows_by_moment.get(rule.also, [])
 	if not rule.get("first_call", false):
 		return rows
 	for row in rows:

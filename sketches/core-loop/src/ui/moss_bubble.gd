@@ -616,18 +616,18 @@ func _is_urgent_call(row: Dictionary) -> bool:
 
 
 # Whether a line may start now. An urgent one may come in a fight and past a warning mark;
-# `in_fight` alone still yields to the mark.
-func open_for_line(urgent: bool, in_fight := false) -> bool:
-	if not urgent and WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
+# `in_fight` alone still yields to the mark; `past_marks` passes it but yields to a find's card.
+func open_for_line(urgent: bool, in_fight := false, past_marks := false) -> bool:
+	if not (urgent or past_marks) and WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
 		return false
 	var opening = _game.get("opening")
-	return _game.flow.in_play() and not _waits(urgent or in_fight) and not _reading() and not (opening != null and opening.live) \
+	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
 		and not visible and _exchange.is_empty() and _intro_queue.is_empty() and _hello_due == 0
 
 
-func say_line(speaker: String, words: String, urgent := false) -> void:
+func say_line(speaker: String, words: String, urgent := false, through_fight := false) -> void:
 	_call_quiet = 0.0
-	_on_air = {"when": "low_hull"} if urgent else {}
+	_on_air = {"when": "low_hull"} if urgent else ({"through_fight": true} if through_fight else {})
 	_present(speaker, words, 0.0 if MomentRows.VOICES.has(speaker) else _voice(speaker, words))
 
 
@@ -733,7 +733,7 @@ func _tick_call(delta: float) -> void:
 	if combat:
 		_breathe_quiet = 0.0
 		_beat_wait_from = -1
-		if _call_up() and not _is_urgent_call(_on_air):
+		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight"):
 			hush()
 	else:
 		_breathe_quiet += delta
