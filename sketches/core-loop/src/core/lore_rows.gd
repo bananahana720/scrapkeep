@@ -1106,8 +1106,6 @@ const WORLD_CALLS := [
 		"text": ["Crown Warden broken. Three perches quiet, storm still on time.", "Last gate open. Crown watch marked your arrival in ink.", "Spire gates unlocked. Set your own return time up there."]},
 	{"id": "call.highdraft.rim", "on": "event_started", "arg": [0, "fin_rim_collapse"], "world": 3, "speaker": "roost_crew",
 		"text": ["Rim's gone. West cable's still singing.", "Lost a chunk of the rim. Net caught our lunch."]},
-	{"id": "call.highdraft.gauntlet", "on": "event_started", "arg": [0, "gauntlet_dropship"], "world": 3, "speaker": "crown_watch",
-		"text": ["Dropship in the Gauntlet. Nobody told them about the lightning.", "Fleet's down in the Gauntlet. They brought metal umbrellas."]},
 	{"id": "call.highdraft.strikes", "on": "event_started", "arg": [0, "needle_strikes"], "world": 3, "speaker": "crown_watch",
 		"text": ["Needle took a strike. Foreman wants the sky grounded.", "Strike on the needle. Ink's still smoking on his order."]},
 	{"id": "call.highdraft.hauler", "on": "activity_done", "arg": [0, "hauler_bounty"], "world": 3, "speaker": "mind",
