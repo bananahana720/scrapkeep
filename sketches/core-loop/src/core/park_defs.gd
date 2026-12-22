@@ -1,6 +1,7 @@
 extends "res://src/core/stage_table.gd"
 
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
+const RockBeds := preload("res://src/core/rock_beds.gd")
 
 const MINIBOSSES := {1: "miniboss", 2: "rogue_skip", 3: "rogue_tender"}
 const BOSS := AlphaDefs.BOSS
@@ -103,6 +104,55 @@ const FLOOR_PATCHES := {
 		"banks": preload("res://assets/park/highdraft_ground.gdshaderinc"), "scour": Color(0.84, 0.70, 0.58), "stain": Color(0.98, 0.88, 0.76), "scour_scale": 0.05, "stain_scale": 0.11},
 	"park_crown": {"ground": CROWN_GROUND, "banks": preload("res://assets/park/highdraft_ground.gdshaderinc"),
 		"scour": Color(0.68, 0.65, 0.72), "stain": Color(0.86, 0.82, 0.78), "scour_scale": 0.048, "stain_scale": 0.11},
+}
+
+# Layer indices in assets/textures/surfaces/surfaces.json.
+# Beds hold period in metres, base rock, hard rock and varnish.
+# Floor holds soil, packed road, gravel and mud. Slab is layer 3 throughout.
+const CANYON := Vector4(RockBeds.PERIOD, 0, 1, 2)
+const SPILLWAY := Vector4(4, 5, 7, 6)
+const HIGHDRAFT := Vector4(6, 5, 7, 4)
+const GRANITE_TOPS := "res://assets/textures/surfaces/granite_tops.webp"
+# What world_surface.gd lays on the rock and the ground of a place.
+const SURFACES := {
+	"park_dam": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
+	"park_flume": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
+	"camp": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
+	"park_pit": {
+		"stack": "world_two", "beds": Vector4(12, 0, 1, 2), "floor": Vector4(7, 4, 3, 2),
+		"rock_shader": "res://assets/park/spillway_wall.gdshader",
+		"excavation": Vector3(-100, 50, 20), # Floor, rim and bench lift in metres.
+	},
+	"park_sinkhole": {
+		"stack": "world_two", "beds": Vector4(7, 6, 5, 1), "floor": Vector4(7, 4, 3, 5),
+		"rock_shader": "res://assets/park/basalt_wall.gdshader", "column_m": 1.43,
+	},
+	"park_islands": {
+		"stack": "world_three", "beds": Vector4(14, 0, 1, 2), "floor": HIGHDRAFT,
+		"rock_shader": "res://assets/park/highdraft_wall.gdshader", "tops": GRANITE_TOPS,
+		# Yards where people worked, laid with dry stone.
+		"paved": ["loom_yard", "loom_net_pad", "loom_bench", "mooring_pad", "quay_winch_pad", "kite_winch_pad", "lookout_shoulder", "rope_field"],
+	},
+	"park_crown": {
+		"stack": "world_three", "beds": Vector4(10, 0, 1, 2), "floor": HIGHDRAFT,
+		"rock_shader": "res://assets/park/highdraft_wall.gdshader", "tops": GRANITE_TOPS,
+		"canvas": ["yard", "drum", "storm_raft_ramp", "drum_raft_ramp", "kite_raft_ramp"],
+	},
+	# The very old hole. It has no baked ground maps: its own shader says where the gravel lies.
+	"hole": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY, "deposits": false},
+}
+# Whose loose stones lie at the feet of the walls, see rubble.gd. Those of World 1 where nothing is said.
+const RUBBLE := {"park_pit": "w2", "park_sinkhole": "w2", "park_islands": "w3", "park_crown": "w3"}
+# The open cut keeps the park's standing dust. Aim across the benches from
+# behind the player's left shoulder on the +Z approach.
+const LIGHT := {
+	"park_pit": {"sky": "hdri", "ambient": Color("c2c7d0"), "energy": 0.28, "exposure": 1.08,
+		"sun_rotation": Vector3(-48.0, 135.0, 0.0), "sun_color": Color("ffeac6"), "sun_energy": 2.0,
+		"fill_color": Color("b5c8dd"), "horizon_fill": 0.06, "ground_fill": 0.25,
+		"fog_tint": Color("dfd3bc"), "fog_sky_affect": 0.18, "bounce": {"adjustment_contrast": 1.02},
+		"grade": {"top": Color("80b6e4"), "horizon": Color("f8dfbd"), "recolor": 0.2, "highlight": 4.0,
+			"glow": Color("50361a"), "energy": 1.0},
+		"lamps": {"count": 6, "energy": 0.18, "range": 4.0, "attenuation": 1.4, "every": 0.25}},
 }
 
 const PARK_PLACEMENTS := {

@@ -1,45 +1,12 @@
 extends RefCounted
 
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
 const BED_PIXELS_PER_METRE := 20
 
-# Layer indices in assets/textures/surfaces/surfaces.json.
-# Beds hold period in metres, base rock, hard rock and varnish.
-# Floor holds soil, packed road, gravel and mud. Slab is layer 3 throughout.
-const CANYON := Vector4(RockBeds.PERIOD, 0, 1, 2)
-const SPILLWAY := Vector4(4, 5, 7, 6)
-const HIGHDRAFT := Vector4(6, 5, 7, 4)
 # Dry granite seen without the scans, on the title.
 const GRANITE_PLAIN := "res://assets/textures/surfaces/granite_plain%s.webp"
 const POST_FOOT_M := 5.0
-const GRANITE_TOPS := "res://assets/textures/surfaces/granite_tops.webp"
-const PARKS := {
-	"park_dam": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
-	"park_flume": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
-	"camp": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
-	"park_pit": {
-		"stack": "world_two", "beds": Vector4(12, 0, 1, 2), "floor": Vector4(7, 4, 3, 2),
-		"rock_shader": "res://assets/park/spillway_wall.gdshader",
-		"excavation": Vector3(-100, 50, 20), # Floor, rim and bench lift in metres.
-	},
-	"park_sinkhole": {
-		"stack": "world_two", "beds": Vector4(7, 6, 5, 1), "floor": Vector4(7, 4, 3, 5),
-		"rock_shader": "res://assets/park/basalt_wall.gdshader", "column_m": 1.43,
-	},
-	"park_islands": {
-		"stack": "world_three", "beds": Vector4(14, 0, 1, 2), "floor": HIGHDRAFT,
-		"rock_shader": "res://assets/park/highdraft_wall.gdshader", "tops": GRANITE_TOPS,
-		# Yards where people worked, laid with dry stone.
-		"paved": ["loom_yard", "loom_net_pad", "loom_bench", "mooring_pad", "quay_winch_pad", "kite_winch_pad", "lookout_shoulder", "rope_field"],
-	},
-	"park_crown": {
-		"stack": "world_three", "beds": Vector4(10, 0, 1, 2), "floor": HIGHDRAFT,
-		"rock_shader": "res://assets/park/highdraft_wall.gdshader", "tops": GRANITE_TOPS,
-		"canvas": ["yard", "drum", "storm_raft_ramp", "drum_raft_ramp", "kite_raft_ramp"],
-	},
-	# The very old hole. It has no baked ground maps: its own shader says where the gravel lies.
-	"hole": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY, "deposits": false},
-}
 const DEPOSIT_SIDE := 801
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const STACK := "res://assets/textures/surfaces/%s_%s.webp"
@@ -139,11 +106,11 @@ static func post_rock(source: Material) -> ShaderMaterial:
 
 
 static func is_granite(id: String) -> bool:
-	return PARKS.get(id, {}).has("tops")
+	return ParkDefs.SURFACES.get(id, {}).has("tops")
 
 
 static func rock_material(id: String) -> ShaderMaterial:
-	var row: Dictionary = PARKS.get(id, {})
+	var row: Dictionary = ParkDefs.SURFACES.get(id, {})
 	if not row.has("rock_shader"):
 		return null
 	var rock := ShaderMaterial.new()
@@ -153,11 +120,11 @@ static func rock_material(id: String) -> ShaderMaterial:
 
 # What load_park reads, for whoever reads it in beforehand.
 static func files(id: String) -> Array[String]:
-	return [STACK % [PARKS[id].stack, "ah"], STACK % [PARKS[id].stack, "nr"]]
+	return [STACK % [ParkDefs.SURFACES[id].stack, "ah"], STACK % [ParkDefs.SURFACES[id].stack, "nr"]]
 
 
 func load_park(id: String, rows: Array) -> void:
-	_row = PARKS.get(id, {})
+	_row = ParkDefs.SURFACES.get(id, {})
 	if _row.is_empty() or not ResourceLoader.exists(STACK % [_row.stack, "ah"]):
 		return
 	_ah = load(STACK % [_row.stack, "ah"])

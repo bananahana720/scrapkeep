@@ -4,6 +4,7 @@ const StrikeGlow := preload("res://src/presentation/strike_glow.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 
 const ROWS := {
@@ -45,17 +46,6 @@ const PARK_ROWS := {
 			"specular": 0.03, "colour": Color("ffe3bf")}},
 	3: {"sky": "hdri", "fill": 0.42, "fill_pitch": -42.0, "fill_color": Color("b4bbc4"), "ground_color": Color("e4e8ec"),
 		"exposure": 1.06, "saturation": 1.24, "fog_sky_affect": 0.18, "cloud": Color("efe9dc"), "air": {}},
-}
-# The open cut keeps the park's standing dust. Aim across the benches from
-# behind the player's left shoulder on the +Z approach.
-const MAP_LIGHT := {
-	"park_pit": {"sky": "hdri", "ambient": Color("c2c7d0"), "energy": 0.28, "exposure": 1.08,
-		"sun_rotation": Vector3(-48.0, 135.0, 0.0), "sun_color": Color("ffeac6"), "sun_energy": 2.0,
-		"fill_color": Color("b5c8dd"), "horizon_fill": 0.06, "ground_fill": 0.25,
-		"fog_tint": Color("dfd3bc"), "fog_sky_affect": 0.18, "bounce": {"adjustment_contrast": 1.02},
-		"grade": {"top": Color("80b6e4"), "horizon": Color("f8dfbd"), "recolor": 0.2, "highlight": 4.0,
-			"glow": Color("50361a"), "energy": 1.0},
-		"lamps": {"count": 6, "energy": 0.18, "range": 4.0, "attenuation": 1.4, "every": 0.25}},
 }
 const PARK_DIR := "res://src/world/park/"
 static var _park_fog := {}
@@ -402,7 +392,7 @@ static func stage_look_proto(stage: int, world: int, map := "", park_file := {},
 		look.merge(W2_PROTO_VARIANTS[proto_id], true)
 		look["w2_proto"] = proto_id
 	elif not park.is_empty():
-		look.merge(MAP_LIGHT.get(map, {}), true)
+		look.merge(ParkDefs.LIGHT.get(map, {}), true)
 	var variant: Dictionary = LOOK_ROWS.get(look_id, {})
 	if not variant.is_empty():
 		look.merge(variant, true)

@@ -16,7 +16,7 @@ extends SceneTree
 
 const CliffShape := preload("res://src/world/park/cliff_shape.gd")
 const CragShape := preload("res://src/world/park/crag_shape.gd")
-const WorldSurface := preload("res://src/presentation/world_surface.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const CliffMesher := preload("res://tools/cliff_mesher.gd")
 const ParkSpill := preload("res://src/world/park/park_spill.gd")
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
@@ -293,7 +293,7 @@ static func outline_of(map_id: String, ground: CliffShape.Ground) -> CragShape.O
 		return null
 	var cloth := PackedByteArray()
 	cloth.resize(CliffShape.SIDE * CliffShape.SIDE)
-	var slung: Array = WorldSurface.PARKS[map_id].get("canvas", [])
+	var slung: Array = ParkDefs.SURFACES[map_id].get("canvas", [])
 	for row: Dictionary in park.park_rows:
 		if not slung.has(String(row.id)):
 			continue
