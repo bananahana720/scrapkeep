@@ -1,9 +1,10 @@
 extends RefCounted
 
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
-const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const Palette := preload("res://src/core/palette.gd")
+# Loaded on first use, so the title and World 1 never pull in the second world's scenery.
+const DIG_SCENERY := "res://src/presentation/dig_scenery.gd"
 
 static var _w2_cache := {}
 static var _errors: Array[String] = []
@@ -91,11 +92,12 @@ static func resolve(world_num: int, mat_name: String, unique := false) -> Materi
 
 
 static func _w2_pbr_material(slot: String) -> StandardMaterial3D:
-	if not DigScenery.NB3_W2_PBR.has(slot):
-		return null
 	if _w2_cache.has(slot):
 		return _w2_cache[slot] as StandardMaterial3D
-	var cfg: Dictionary = DigScenery.NB3_W2_PBR[slot]
+	var sets: Dictionary = load(DIG_SCENERY).NB3_W2_PBR
+	if not sets.has(slot):
+		return null
+	var cfg: Dictionary = sets[slot]
 	var vc := StandardMaterial3D.new()
 	vc.resource_name = "camp_w2_" + slot
 	vc.vertex_color_use_as_albedo = true

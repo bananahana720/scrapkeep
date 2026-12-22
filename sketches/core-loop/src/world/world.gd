@@ -794,7 +794,7 @@ func _mark_landing(stage: int, retry: bool) -> void:
 	launch.aim(next, ctx.camera)
 	if (not retry and stage == 1) or ctx.run.snapshot_value("stage") != stage:
 		return
-	var entry: Vector3 = ctx.run.snapshot_value("entry_position") if retry else terrain.spawn_point(stage) + Vector3.UP * 14.0
+	var entry: Vector3 = ctx.run.snapshot_value("entry_position") if retry else terrain.spawn_point(stage) + Vector3.UP * ctx.flow.entry_lift(stage)
 	launch.mark_landing(entry, ctx.run.snapshot_value("entry_velocity"), Callable(terrain, "height"), ctx.tuning)
 
 
@@ -1214,9 +1214,11 @@ func _step_director(delta: float) -> void:
 
 
 func _on_reward_chosen(_part_id: String) -> void:
+	if ctx.flow.riding_exit():
+		return
 	var player = ctx.player
 	launch.gravity = ctx.tuning.f("gravity")
-	var velocity := Launch.launch_velocity(player.state.velocity, ctx.tuning.f("cruise"), ctx.heading())
+	var velocity := Launch.launch_velocity(player.state.velocity, ctx.flow.exit_speed(), ctx.heading())
 	var start := Launch.rail_start(player.state.velocity)
 	if Vector2(start.x, start.z).length() < 0.5:
 		start = velocity

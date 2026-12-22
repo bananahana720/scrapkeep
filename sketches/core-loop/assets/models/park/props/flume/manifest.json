@@ -173,12 +173,12 @@
       "res://assets/models/park/props/flume/bunk_cots_a_lod2.glb"
      ],
      "tris": [
-      1356,
-      678,
-      200
+      2702,
+      1350,
+      400
      ],
-     "radius": 1.602,
-     "height": 1.61
+     "radius": 1.899,
+     "height": 1.66
     },
     "b": {
      "lod": [
@@ -187,12 +187,12 @@
       "res://assets/models/park/props/flume/bunk_cots_b_lod2.glb"
      ],
      "tris": [
-      1236,
-      618,
-      184
+      2510,
+      1254,
+      372
      ],
-     "radius": 1.612,
-     "height": 1.952
+     "radius": 1.824,
+     "height": 1.66
     },
     "c": {
      "lod": [
@@ -201,12 +201,12 @@
       "res://assets/models/park/props/flume/bunk_cots_c_lod2.glb"
      ],
      "tris": [
-      1624,
-      812,
-      244
+      2254,
+      1126,
+      316
      ],
-     "radius": 1.721,
-     "height": 1.049
+     "radius": 1.67,
+     "height": 1.083
     }
    }
   },

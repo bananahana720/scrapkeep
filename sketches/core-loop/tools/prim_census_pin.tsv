@@ -117,4 +117,3 @@ roll_glass.gd	SphereMesh	Juice/MeshInstance3D/RollGlass	code	-	transparent coati
 roll_track.gd	BoxMesh	Node3D/PresentationFx/RollTrack	code	-	projection volumes stamp the short-lived track behind the ball
 arena.gd	TorusMesh	Node3D/SlagBowl/PressureWave	code	-	FurnacePressure previews the expanding shock wave with a brass ring
 game.gd	QuadMesh	Node3D/PresentationFx/MeshInstance3D	code	-	contact flash and combination marks use flat impact cards
-site_beats.gd	SphereMesh	World/Node3D/MultiMeshInstance3D	code	-	site warning spray uses 24 emissive particles timed to land together
