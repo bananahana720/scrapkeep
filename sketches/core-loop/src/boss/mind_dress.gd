@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Warden := preload("res://src/combat/warden.gd")
@@ -95,14 +96,13 @@ static func prepare() -> void:
 	if AppShell.headless():
 		return
 	for path in [base_path, kit_path]:
-		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path)
+		if ResourceLoader.exists(path) and BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			BackgroundLoads.request(path)
 
 
 static func settle() -> void:
 	for path in [base_path, kit_path]:
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(path)
+		BackgroundLoads.drop(path)
 
 
 static func attach(owner_module):
@@ -127,8 +127,8 @@ static func attach(owner_module):
 
 
 static func _take(path: String) -> Resource:
-	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		return ResourceLoader.load_threaded_get(path)
+	if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		return BackgroundLoads.take(path)
 	return null
 
 

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
@@ -1034,7 +1035,7 @@ class ParkBuild extends Node:
 
 	func _exit_tree() -> void:
 		if pass_ != null:
-			pass_.settle_loads()
+			pass_.drop_loads()
 
 
 static func is_park_built(stage_root: Node3D) -> bool:
@@ -1161,20 +1162,19 @@ class ParkPass extends RefCounted:
 			for relief in _relief_list:
 				var path := String(relief.path)
 				if not _relief_loading.has(path) and ResourceLoader.exists(path):
-					if ResourceLoader.load_threaded_request(path) == OK:
-						_relief_loading.append(path)
+					BackgroundLoads.request(path)
+					_relief_loading.append(path)
 
-	func settle_loads() -> void:
+	func drop_loads() -> void:
 		for path: String in _relief_loading:
-			if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-				_relief_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+			BackgroundLoads.drop(path)
 		_relief_loading.clear()
 
 	func _poll_relief_loads() -> void:
 		for path: String in _relief_loading.duplicate():
-			var status := ResourceLoader.load_threaded_get_status(path)
+			var status := BackgroundLoads.status(path)
 			if status == ResourceLoader.THREAD_LOAD_LOADED:
-				_relief_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+				_relief_scenes[path] = BackgroundLoads.take(path) as PackedScene
 			if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				_relief_loading.erase(path)
 
@@ -1240,7 +1240,7 @@ class ParkPass extends RefCounted:
 				if packed == null:
 					if _relief_loading.has(path):
 						_relief_loading.erase(path)
-						packed = ResourceLoader.load_threaded_get(path) as PackedScene
+						packed = BackgroundLoads.take(path) as PackedScene
 					else:
 						packed = load(path) as PackedScene
 					_relief_scenes[path] = packed

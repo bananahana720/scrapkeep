@@ -1,7 +1,7 @@
 extends Node3D
 
 const StrikeRig := preload("res://src/world/strike_rig.gd")
-
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -129,8 +129,8 @@ static func reset_for_tests() -> void:
 
 static func settle_loads() -> void:
 	for path: String in _loading_glbs:
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			var loaded := ResourceLoader.load_threaded_get(path) as PackedScene
+		if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			var loaded := BackgroundLoads.take(path) as PackedScene
 			if loaded != null:
 				_store_loaded_glb(path, loaded)
 	_loading_glbs.clear()
@@ -142,15 +142,16 @@ static func _request_glb(path: String) -> void:
 	for lid in LANDMARK_MODELS:
 		if LANDMARK_MODELS[lid] == path and _landmark_scenes.has(lid):
 			return
-	if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+	if ResourceLoader.exists(path):
+		BackgroundLoads.request(path)
 		_loading_glbs.append(path)
 
 
 static func _poll_glbs() -> void:
 	for path: String in _loading_glbs.duplicate():
-		var status := ResourceLoader.load_threaded_get_status(path)
+		var status := BackgroundLoads.status(path)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			var loaded := ResourceLoader.load_threaded_get(path) as PackedScene
+			var loaded := BackgroundLoads.take(path) as PackedScene
 			if loaded != null:
 				_store_loaded_glb(path, loaded)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
@@ -230,7 +231,7 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 	if not _landmark_scenes.has(landmark_id):
 		if _loading_glbs.has(path):
 			_loading_glbs.erase(path)
-			_landmark_scenes[landmark_id] = ResourceLoader.load_threaded_get(path) as PackedScene
+			_landmark_scenes[landmark_id] = BackgroundLoads.take(path) as PackedScene
 		else:
 			_landmark_scenes[landmark_id] = ResourceLoader.load(path) as PackedScene
 	var packed: PackedScene = _landmark_scenes.get(landmark_id)
@@ -1496,7 +1497,7 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 		if packed == null:
 			if _loading_glbs.has(glb_path):
 				_loading_glbs.erase(glb_path)
-				packed = ResourceLoader.load_threaded_get(glb_path) as PackedScene
+				packed = BackgroundLoads.take(glb_path) as PackedScene
 			else:
 				packed = load(glb_path) as PackedScene
 			if packed != null:

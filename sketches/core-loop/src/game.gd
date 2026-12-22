@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const FX_LIBRARY_PATH := "res://src/presentation/fx_library.gd"
 const RUN_STATE_PATH := "res://src/core/run_state.gd"
@@ -221,7 +222,6 @@ var camp_hub:
 		return camp_hub
 var _menu_step := 0
 var _menu_wait := -1
-var _menu_requested := -1
 var _bg_queue: Array[String] = []
 var _bg_inflight := ""
 var _bg_loaded := {}
@@ -274,7 +274,6 @@ var _booted_in_steps := false
 const CAMP_WAIT := "Lighting the lamps"
 var _pending_pilot := -1
 var _gameplay_bg_queue: Array[String] = []
-var _gameplay_bg_inflight := ""
 var _park_scripts_total := 0
 var _gameplay_bg_total := 0
 var _gameplay_bg_done := 0
@@ -627,14 +626,18 @@ func _begin_gameplay_bg_load() -> void:
 	_gameplay_bg_total = _gameplay_bg_queue.size()
 	_gameplay_bg_done = 0
 	_gameplay_setup_step = -1
-	_gameplay_bg_inflight = ""
+	# Asked all at once: the player waits for these, and asked one by one each would queue behind
+	# every load the world starts meanwhile.
+	for path in _gameplay_bg_queue:
+		if not _bg_loaded.has(path) and ResourceLoader.exists(path):
+			BackgroundLoads.request(path)
 
 
 func _step_gameplay_bg_load() -> void:
 	if _gameplay_ready or not _menu_ready:
 		return
 	# The player and park can be assembled while the same loader continues
-	# through combat and presentation. Keep script requests serial.
+	# through combat and presentation.
 	var loaded := _gameplay_bg_done == _gameplay_bg_total
 	if _gameplay_setup_step < 0 and _gameplay_bg_done >= _park_scripts_total:
 		_gameplay_setup_step = 0
@@ -644,44 +647,27 @@ func _step_gameplay_bg_load() -> void:
 		if play_pending() and not _gameplay_ready and screens != null:
 			screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 		return
-	if not _gameplay_bg_inflight.is_empty():
-		match ResourceLoader.load_threaded_get_status(_gameplay_bg_inflight):
-			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-				if play_pending() and screens != null:
-					screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
-				return
-			ResourceLoader.THREAD_LOAD_LOADED:
-				_bg_loaded[_gameplay_bg_inflight] = ResourceLoader.load_threaded_get(_gameplay_bg_inflight)
-				_boot("loaded " + _gameplay_bg_inflight.get_file())
-				_gameplay_bg_done += 1
-				_gameplay_bg_inflight = ""
-			_:
-				var failed_path := _gameplay_bg_inflight
-				_gameplay_bg_inflight = ""
-				var fallback := load(failed_path)
-				if fallback != null:
-					_bg_loaded[failed_path] = fallback
-				_gameplay_bg_done += 1
-	if _gameplay_bg_inflight.is_empty():
-		while not _gameplay_bg_queue.is_empty():
-			var next_path: String = _gameplay_bg_queue.pop_front()
-			if _bg_loaded.has(next_path) or not ResourceLoader.exists(next_path):
-				_gameplay_bg_done += 1
-				continue
-			if ResourceLoader.has_cached(next_path):
-				_bg_loaded[next_path] = load(next_path)
-				_gameplay_bg_done += 1
-				continue
-			if ResourceLoader.load_threaded_request(next_path, "", false) == OK:
-				_gameplay_bg_inflight = next_path
-				break
-			var resource := load(next_path)
-			if resource != null:
-				_bg_loaded[next_path] = resource
-			_gameplay_bg_done += 1
+	while not _gameplay_bg_queue.is_empty():
+		var path := _gameplay_bg_queue[0]
+		if _bg_loaded.has(path):
+			BackgroundLoads.drop(path)
+		elif ResourceLoader.exists(path):
+			match BackgroundLoads.status(path):
+				ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+					break
+				ResourceLoader.THREAD_LOAD_LOADED:
+					_bg_loaded[path] = BackgroundLoads.take(path)
+					_boot("loaded " + path.get_file())
+				_:
+					BackgroundLoads.drop(path)
+					var fallback := load(path)
+					if fallback != null:
+						_bg_loaded[path] = fallback
+		_gameplay_bg_queue.pop_front()
+		_gameplay_bg_done += 1
 	if play_pending() and screens != null:
 		screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
-	if _gameplay_bg_inflight.is_empty() and _gameplay_bg_queue.is_empty():
+	if _gameplay_bg_queue.is_empty():
 		_boot("bg_scripts_loaded")
 		# Read the workshop and pause menu while we build the world.
 		for step in RUN_MENU_STEPS:
@@ -1258,13 +1244,7 @@ func _take_script(path: String) -> Script:
 		return _bg_loaded[path] as Script
 	if _bg_inflight == path:
 		_bg_inflight = ""
-		var threaded: Script = ResourceLoader.load_threaded_get(path) as Script
-		if threaded != null:
-			_bg_loaded[path] = threaded
-			return threaded
-	if _menu_requested >= 0 and _menu_requested < MENU_PATHS.size() and MENU_PATHS[_menu_requested] == path:
-		_menu_requested = -1
-		var threaded: Script = ResourceLoader.load_threaded_get(path) as Script
+		var threaded: Script = BackgroundLoads.take(path) as Script
 		if threaded != null:
 			_bg_loaded[path] = threaded
 			return threaded
@@ -1275,20 +1255,11 @@ func _take_script(path: String) -> Script:
 
 
 func _settle_bg_loads() -> void:
-	if not _gameplay_bg_inflight.is_empty():
-		if ResourceLoader.load_threaded_get_status(_gameplay_bg_inflight) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_bg_loaded[_gameplay_bg_inflight] = ResourceLoader.load_threaded_get(_gameplay_bg_inflight)
-		_gameplay_bg_inflight = ""
+	for path in _gameplay_bg_queue:
+		BackgroundLoads.drop(path)
 	_gameplay_bg_queue.clear()
-	if not _bg_inflight.is_empty():
-		if ResourceLoader.load_threaded_get_status(_bg_inflight) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_bg_loaded[_bg_inflight] = ResourceLoader.load_threaded_get(_bg_inflight)
-		_bg_inflight = ""
-	if _menu_requested >= 0 and _menu_requested < MENU_PATHS.size():
-		var path: String = MENU_PATHS[_menu_requested]
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_bg_loaded[path] = ResourceLoader.load_threaded_get(path)
-		_menu_requested = -1
+	BackgroundLoads.drop(_bg_inflight)
+	_bg_inflight = ""
 	_bg_queue.clear()
 
 
@@ -1302,18 +1273,18 @@ func workshop() -> Node:
 	return get_node("Workshop")
 
 
-# Poll one ResourceLoader.load_threaded_request at a time; parallel preload requests deadlock in Godot.
 func _step_menu_modules_later() -> void:
 	if not _gameplay_ready and _gameplay_bg_done < _gameplay_bg_total:
 		return
 	if not _bg_inflight.is_empty():
-		match ResourceLoader.load_threaded_get_status(_bg_inflight):
+		match BackgroundLoads.status(_bg_inflight):
 			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				pass
 			ResourceLoader.THREAD_LOAD_LOADED:
-				_bg_loaded[_bg_inflight] = ResourceLoader.load_threaded_get(_bg_inflight)
+				_bg_loaded[_bg_inflight] = BackgroundLoads.take(_bg_inflight)
 				_bg_inflight = ""
 			_:
+				BackgroundLoads.drop(_bg_inflight)
 				_bg_inflight = ""
 	if _bg_inflight.is_empty():
 		while not _bg_queue.is_empty():
@@ -1323,9 +1294,9 @@ func _step_menu_modules_later() -> void:
 			if ResourceLoader.has_cached(next_path):
 				_bg_loaded[next_path] = load(next_path)
 				continue
-			if ResourceLoader.load_threaded_request(next_path, "", false) == OK:
-				_bg_inflight = next_path
-				break
+			BackgroundLoads.request(next_path)
+			_bg_inflight = next_path
+			break
 	if _gameplay_ready and _menu_step >= MENU_STEPS and flow != null and flow.state_name() == "title" and camp_hub != null and _bg_inflight.is_empty():
 		camp_hub.build_a_little()
 	if not _gameplay_ready or _menu_wait < 0 or _menu_step >= MENU_STEPS:

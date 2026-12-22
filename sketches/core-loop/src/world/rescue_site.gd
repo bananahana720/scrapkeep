@@ -1,6 +1,7 @@
 class_name RescueSite
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const Interactables := preload("res://src/world/interactables.gd")
@@ -419,8 +420,8 @@ func setup(ctx_ref, interact_ref) -> void:
 	if ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and not AppShell.headless():
 		for p in [model_path, scarf_path]:
 			if ResourceLoader.exists(p) and not ResourceLoader.has_cached(p) and not _loading_paths.has(p):
-				if ResourceLoader.load_threaded_request(p) == OK:
-					_loading_paths.append(p)
+				BackgroundLoads.request(p)
+				_loading_paths.append(p)
 
 
 func _on_stage_entered(_stage: int, retry: bool) -> void:
@@ -465,8 +466,8 @@ func finish_build() -> void:
 
 func _settle_loads() -> void:
 	for p: String in _loading_paths:
-		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(p)
+		if BackgroundLoads.status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			BackgroundLoads.take(p)
 	_loading_paths.clear()
 
 
@@ -480,11 +481,11 @@ func _process(_delta: float) -> void:
 		_pending_specs.clear()
 		return
 	for p: String in _loading_paths.duplicate():
-		var status := ResourceLoader.load_threaded_get_status(p)
+		var status := BackgroundLoads.status(p)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			ResourceLoader.load_threaded_get(p)
+			BackgroundLoads.take(p)
 		_loading_paths.erase(p)
 	var next_spec: Dictionary = _pending_specs[0]
 	var q := String(next_spec.get("quest", ""))
@@ -498,7 +499,9 @@ func _process(_delta: float) -> void:
 
 
 func _exit_tree() -> void:
-	_settle_loads()
+	for p: String in _loading_paths:
+		BackgroundLoads.drop(p)
+	_loading_paths.clear()
 	StageReaper.flush(self)
 
 
