@@ -2,13 +2,13 @@ extends SceneTree
 
 const UndrawnPlaces := preload("res://tools/qa/undrawn_places.gd")
 const Game := preload("res://src/game.gd")
-const CampHub := preload("res://src/world/camp_hub.gd")
+const CampLayout := preload("res://src/world/camp_layout.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Invisible walls found by tools/qa/collision_sweep.gd (30 Oct, Andrew's first sitting):
-#   - a solid camp prop collides as a hull of its first mesh up to SOLID_TOP_M, not a box round the whole mesh: each
-#     cottonwood's box took its crown down to the ground, 8.4 x 6.6 m round a 1.2 m trunk;
+#   - a tree in Camp is solid where its trunks are drawn and not round its crown: a box round the whole tree once took
+#     the crown down to the ground, 8.4 x 6.6 m round a 1.2 m trunk;
 #   - a waisted anchor post (hoodoo a, size 10) splits its upper column, so no one hull spans the narrow neck under the cap.
 # Ungrounded rests found by tools/spot_sweep.gd (ruling aa), each rolled out of from every side with --leave=1:
 #   - the dam's river-canyon crevice (red team greedy, w29): the lobber ledge stopped one 2 m grid step short of the
@@ -34,41 +34,33 @@ func _run() -> void:
 		await process_frame
 	var hub = game.camp_hub
 	hub.ensure_built()
-	var trees := 0
-	for holder: Node in hub.root.get_children():
-		if not String(holder.name).contains("Node3D") and not String(holder.name).begins_with("Prop_cottonwood"):
-			continue
-		var body := holder.get_node_or_null("Collider") as StaticBody3D
-		if body == null or not holder.has_node("cottonwood_Trunk"):
-			continue
-		trees += 1
-		var shape := (body.get_child(0) as CollisionShape3D).shape
-		_t.check("a cottonwood collides as a hull (%s)" % holder.name, shape is ConvexPolygonShape3D, str(shape))
-		if not shape is ConvexPolygonShape3D:
-			continue
-		var lo := Vector3(INF, INF, INF)
-		var hi := -lo
-		var mid := PackedVector3Array()
-		for p: Vector3 in (shape as ConvexPolygonShape3D).points:
-			lo = lo.min(p)
-			hi = hi.max(p)
-			if p.y > 1.5:
-				mid.append(p)
-		var trunk_r := 0.0
-		for p in mid:
-			trunk_r = maxf(trunk_r, Vector2(p.x, p.z).distance_to(Vector2(0.24, 0.05)))
-		_t.check("%s: hull reaches SOLID_TOP_M and no higher (%.2f m)" % [holder.name, hi.y], absf(hi.y - CampHub.SOLID_TOP_M) < 0.01)
-		_t.check("%s: above the root flare the hull is the trunk (widest %.2f m from its axis, want < 1.2)" % [holder.name, trunk_r],
-			not mid.is_empty() and trunk_r < 1.2)
-	_t.eq("six cottonwoods checked", trees, 6)
-	var jukebox: Node = hub.piece("moss_jukebox")
-	var jb := jukebox.get_node_or_null("Collider") as StaticBody3D if jukebox != null else null
-	var jshape: Shape3D = (jb.get_child(0) as CollisionShape3D).shape if jb != null and jb.get_child_count() > 0 else null
-	var jtop := -INF
-	if jshape is ConvexPolygonShape3D:
-		for p: Vector3 in (jshape as ConvexPolygonShape3D).points:
-			jtop = maxf(jtop, p.y)
-	_t.check("the jukebox cabinet stays solid to its top (%.2f m, cabinet 2.6 m)" % jtop, jtop > 2.5)
+	# The old cottonwood by the table is solid where its two trunks are drawn, and nowhere round them.
+	var space: PhysicsDirectSpaceState3D = hub.root.get_world_3d().direct_space_state
+	await physics_frame
+	var tree: Array = CampLayout.OLD_TREE
+	var stands := Transform3D(Basis(Vector3.UP, deg_to_rad(tree[3])).scaled(Vector3.ONE * float(tree[4])), Vector3(tree[1], hub.plaza_top(Vector2(tree[1], tree[2])), tree[2]))
+	var hits := func(at: Vector3) -> bool:
+		var ask := PhysicsPointQueryParameters3D.new()
+		ask.position = hub.root.to_global(at)
+		return not space.intersect_point(ask).is_empty()
+	for trunk: Array in CampLayout.TRUNKS:
+		var foot: Vector3 = trunk[0]
+		_t.check("a trunk stops the ball", hits.call(stands * (foot + Vector3.UP * 1.5)))
+	var loose := 0
+	for k in 24:
+		var around := Vector3(cos(k * TAU / 24.0), 0.0, sin(k * TAU / 24.0)) * 2.1
+		loose += int(hits.call(stands * (around + Vector3.UP * 1.5)))
+	_t.eq("nothing unseen stands round the trunks", loose, 0)
+	var jukebox: Node3D = hub.piece("moss_jukebox")
+	var cabinet := AABB()
+	for view: MeshInstance3D in jukebox.find_children("*", "MeshInstance3D", true, false):
+		cabinet = cabinet.merge(jukebox.global_transform.affine_inverse() * view.global_transform * view.get_aabb()) if cabinet.has_volume() else jukebox.global_transform.affine_inverse() * view.global_transform * view.get_aabb()
+	var box_top := -INF
+	for shape: CollisionShape3D in jukebox.find_children("*", "CollisionShape3D", true, false):
+		var box := jukebox.global_transform.affine_inverse() * shape.global_transform * shape.shape.get_debug_mesh().get_aabb()
+		box_top = maxf(box_top, box.end.y)
+	_t.check("the jukebox cabinet is solid as high as a ball is, and not above what is drawn (%.2f m, drawn to %.2f m)" % [box_top, cabinet.end.y],
+		box_top > 1.4 and box_top < cabinet.end.y + 0.1)
 
 	var row := {"id": "hoodoo_1", "recipe": "anchor_hoodoo", "size": [283, 10, 273]}
 	var fit := ParkRecipes.anchor_fit_boxes(row)

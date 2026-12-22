@@ -41,12 +41,23 @@ func push_from(centre: Vector3, radius: float) -> void:
 		material.set_shader_parameter("ball", Vector4(centre.x, centre.y, centre.z, radius))
 
 
-# Another light than the one the leaves were matched to: their colour, times this.
-func shade(by: Vector3) -> void:
+# Another light than the one the plants were matched to: the leaves' colour, and the bark's, times these.
+func shade(by: Vector3, bark := Vector3.ONE) -> void:
 	for material in _materials:
+		if material.shader == BARK:
+			material.set_shader_parameter("shade", bark)
 		var tint = material.get_shader_parameter("tint")
 		if tint is Vector3:
 			material.set_shader_parameter("tint", tint * by)
+
+
+# Each step of detail holds this many times as far: for a small place with few plants, seen from standing still.
+func hold_detail(by: float) -> void:
+	for material in _materials:
+		for fade in ["near_fade", "far_fade"]:
+			var across = material.get_shader_parameter(fade)
+			if across is Vector2:
+				material.set_shader_parameter(fade, Vector2(across.y * by - FADE_M, across.y * by))
 
 
 func _plant(stands: Array, ground: Callable) -> void:

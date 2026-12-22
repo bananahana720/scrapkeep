@@ -7,6 +7,8 @@ const Layout := preload("res://src/world/camp_layout.gd")
 const Ground := preload("res://src/world/camp_ground.gd")
 const Yard := preload("res://src/world/camp_yard.gd")
 const Gate := preload("res://src/world/camp_gate.gd")
+const Horizon := preload("res://src/world/camp_horizon.gd")
+const Progress := preload("res://src/core/progress.gd")
 const Fence := preload("res://src/world/camp_fence.gd")
 const Fetch := preload("res://src/world/camp_fetch.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -49,7 +51,7 @@ const LIGHTS := [
 	{"place": "gate", "at": Vector3(-4.5, 7.3, 1.9), "color": Color("ffc98a"), "energy": 12.0, "range": 28.0, "to": Vector3(0.6, 0.0, 6.0), "angle": 42.0},
 	{"place": "table", "at": Vector3(-2.6, 4.3, 0.0), "color": Color("ffb765"), "energy": 3.6, "range": 14.0},
 	{"place": "table", "at": Vector3(2.8, 4.3, 0.0), "color": Color("ffb765"), "energy": 3.6, "range": 14.0},
-	{"place": "wagon", "at": Vector3(-1.4, 2.6, 3.4), "color": Color("ff9d45"), "energy": 2.6, "range": 9.0},
+	{"place": "moss", "at": Vector3(0.2, 2.7, 0.9), "color": Color("ffa850"), "energy": 5.0, "range": 13.0},
 ]
 
 const CREW_ZONE_M := 6.0
@@ -64,6 +66,7 @@ const REACT_COOLDOWN_S := 2.0
 const QUIP_HOLD_S := 2.2
 const QUIP_PER_WORD_S := 0.28
 const QUIP_FADE_S := 0.3
+const QUIP_REST_S := 1.4
 const QUIP_WIDTH := 330.0
 const BIN_AT := Vector3(1.9, 0.0, 0.9)
 const BIN_LIFT := 0.55
@@ -110,6 +113,7 @@ var land: Ground
 var yard: Yard
 var gate: Gate
 var fence: Fence
+var horizon: Horizon
 var _to_build: Array[Callable] = []
 var _flames: Array[Light3D] = []
 var _spawn := Vector3.ZERO
@@ -122,6 +126,7 @@ var _quip: Control
 var _quip_tile
 var _quip_label: Label
 var _quip_hold := 0.0
+var _quip_rest := 0.0
 var _quip_tween: Tween
 var _bins: MultiMeshInstance3D
 var _sleeves: MultiMeshInstance3D
@@ -353,7 +358,10 @@ func enter_walk() -> void:
 	GraphicsPreset.enter_world(_look_owner, game.ctx.terrain.environment, WorldLook.CAMP, "camp")
 	game.ctx.terrain.veil(true)
 	land.surface.activate()
-	FarLand.stand(land, Ground.ID, game.ctx.terrain.environment)
+	if horizon == null:
+		horizon = Horizon.new()
+		FarLand.stand(land, Ground.ID, game.ctx.terrain.environment, horizon.views(HUB_ORIGIN))
+	horizon.light(Progress.worlds_beaten(game.ctx.profile))
 	_place_ball()
 	if game.has_method("gate_label"):
 		set_label("gate", game.gate_label())
@@ -361,6 +369,7 @@ func enter_walk() -> void:
 	fence.mend()
 	walks += 1
 	_quipped.clear()
+	_quip_rest = 0.0
 	_pair_played_this_walk = false
 	_cached_journal_pages_ready = false
 	_stand_crew()
@@ -422,6 +431,11 @@ func _process(delta: float) -> void:
 		_quip_hold -= delta
 		if _quip_hold <= 0.0:
 			_end_quip(false)
+			_quip_rest = QUIP_REST_S
+	elif walking:
+		_quip_rest -= delta
+		if _quip_rest <= 0.0:
+			_let_one_speak()
 	if walking and not _inside.is_empty():
 		var now_interact := Glyphs.of("interact")
 		var now_jump := Glyphs.of("jump")
@@ -628,7 +642,7 @@ func _on_land(at: Vector2, lift := 0.0) -> Vector3:
 	return Vector3(at.x, land.height(at.x, at.y) + lift, at.y)
 
 
-func _place(stem: String, xf: Transform3D) -> Node3D:
+func place_piece(stem: String, xf: Transform3D) -> Node3D:
 	var path := ModelVariants.path(GLB_DIR + stem + ".glb")
 	var scenes := Recipes._load(path)
 	if scenes.is_empty():
@@ -667,10 +681,10 @@ func _place_layout() -> void:
 	_pieces["spil9"] = yard.places["pen"]
 	var pen: Node3D = yard.places["pen"]
 	var home: Vector3 = to_local_point(socket("camp_pet_pen", "pet_home").origin)
-	_pet = _place("camp_pet", Layout.place(home, pen.rotation.y + Fetch.REST_YAW))
+	_pet = place_piece("camp_pet", Layout.place(home, pen.rotation.y + Fetch.REST_YAW))
 	if _pet != null:
 		_pet.get_node("Collider").free()
-		var toy := _place("camp_toy_ball", Layout.place(home + _pet.basis.z * 1.2, 0.0))
+		var toy := place_piece("camp_toy_ball", Layout.place(home + _pet.basis.z * 1.2, 0.0))
 		if toy != null:
 			toy.get_node("Collider").free()
 			_seat(toy)
@@ -965,8 +979,20 @@ func _build_figure(def, index: int) -> Node3D:
 	holder.set_meta("sitter", HeroAssets.sit(fitted.pilot, id, index))
 	holder.set_meta("crew_index", index)
 	_crew[id] = holder
-	add_zone("crew_" + id, holder.global_position, CREW_ZONE_M, _quip_from.bind(id))
+	add_zone("crew_" + id, holder.global_position, CREW_ZONE_M)
 	return holder
+
+
+# At one table everybody hears the ball come: the nearest who has not spoken yet does, and the others wait their turn.
+func _let_one_speak() -> void:
+	var here := to_local_point(ball.shown_position())
+	var nearest := ""
+	for id: String in _crew:
+		if not _quipped.has(id) and inside("crew_" + id) and (nearest == "" or
+				here.distance_squared_to(_crew[id].position) < here.distance_squared_to(_crew[nearest].position)):
+			nearest = id
+	if nearest != "":
+		_quip_from(nearest)
 
 
 func _quip_from(class_id: String) -> void:
@@ -979,9 +1005,9 @@ func _quip_from(class_id: String) -> void:
 	var pair_blocked: bool = _pair_played_this_walk or (game != null and game.get("bot_driven") == true)
 	var pages := _journal_pages()
 	var beat := PilotStory.pick_camp_beat(flying_id, class_id, crew_standing(), camp_store, codex, pages, walks, pair_blocked)
+	_quipped[class_id] = true
 	if beat.is_empty():
 		return
-	_quipped[class_id] = true
 	if bool(beat.get("consumes_pair_budget", false)):
 		_pair_played_this_walk = true
 		var cid := String(beat.get("codex_id", ""))

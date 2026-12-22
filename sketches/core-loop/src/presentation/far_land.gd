@@ -40,14 +40,17 @@ var _paints: Array[ShaderMaterial] = []
 var _slices: Array[MeshInstance3D] = []
 var _environment: Environment
 var _seen := []
+var _guests: Array[MeshInstance3D] = []
 
 
-static func stand(stage_root: Node3D, map: String, environment: Environment) -> void:
+# `guests` are views of the place's own that stand out there, drawn in this land's light and air.
+static func stand(stage_root: Node3D, map: String, environment: Environment, guests: Array[MeshInstance3D] = []) -> void:
 	if not ROWS.has(map) or stage_root == null or stage_root.get_node_or_null(NAME) != null:
 		return
 	var land: Node3D = new()
 	land.name = NAME
 	stage_root.add_child(land)
+	land._guests = guests
 	land.start(map, environment)
 
 
@@ -150,6 +153,10 @@ func finish() -> void:
 		for paint in _paints:
 			paint.set_shader_parameter("sea_level", _row.sea)
 			paint.set_shader_parameter("sea_shape", _maps.sea_maps)
+	for view in _guests:
+		_always_drawn(view)
+		add_child(view)
+		_paints.append(view.material_override)
 	_dome()
 	_files = {}
 	_maps = {}
