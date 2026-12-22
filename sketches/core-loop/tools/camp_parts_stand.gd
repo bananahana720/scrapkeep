@@ -12,7 +12,7 @@ extends "res://tools/camp_look.gd"
 const CampKit := preload("res://src/world/camp_kit.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const BALL_DIAMETER := 2.1
-const DEFAULT_SPOT := Vector2(-5.5, -2.5)
+const DEFAULT_SPOT := Vector2(-3.5, 4.0)
 
 var glb_paths: PackedStringArray = PackedStringArray()
 var stand_spot := DEFAULT_SPOT
@@ -144,6 +144,13 @@ func _make_scale_ball(diameter: float) -> MeshInstance3D:
 	return mi
 
 
+func _hide_ui(node: Node) -> void:
+	if node is CanvasLayer:
+		(node as CanvasLayer).visible = false
+	for child in node.get_children():
+		_hide_ui(child)
+
+
 func _snap(path: String) -> void:
 	await _frames(4)
 	var img := root.get_viewport().get_texture().get_image()
@@ -172,6 +179,7 @@ func _run() -> void:
 			break
 		await process_frame
 	await _frames(45)
+	_hide_ui(game)
 
 	var stand := Node3D.new()
 	stand.name = "PartsStand"
@@ -236,14 +244,14 @@ func _run() -> void:
 			shots.append(bname)
 
 		if want_ball:
-			var bx := local_x + bounds.end.x + BALL_DIAMETER * 0.5 + 0.65
-			var bz := local_z + 0.35
+			var bx := local_x + bounds.end.x + BALL_DIAMETER * 0.5 + 0.85
+			var bz := local_z - 0.15
 			var by: float = hub.land.height(bx, bz) + BALL_DIAMETER * 0.5
 			scale_ball.position = Vector3(bx, by, bz)
 			scale_ball.visible = true
-			var s_target := target.lerp(scale_ball.global_position, 0.28)
-			var sd := maxf(4.6, size_max * 1.45)
-			free_cam.global_position = s_target + Vector3(sd * 0.45, maxf(1.2, bounds.size.y * 0.38), sd * 0.92)
+			var s_target := target.lerp(scale_ball.global_position, 0.36)
+			var sd := maxf(5.8, (bounds.size.x + BALL_DIAMETER + 1.4) * 1.45)
+			free_cam.global_position = s_target + Vector3(sd * 0.25, maxf(1.35, bounds.size.y * 0.42), sd * 0.96)
 			free_cam.look_at(s_target, Vector3.UP)
 			var sname := "%s_scale.png" % stem
 			await _snap(out.path_join(sname))
