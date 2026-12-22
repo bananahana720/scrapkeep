@@ -409,6 +409,10 @@ func _sync_station() -> void:
 	_vent_here = _vent_here and vent
 	if wanted and vent and not _vent_here and _vent_visit == visit:
 		wanted = game.player.planar_velocity().length() < VENT_STOP_MPS
+	# A ball rushing past chooses nothing: a greeting that is still being read stays up. Slow down and
+	# the station takes the screen at once.
+	if wanted and bubble.greeting() and not station_prompt.visible:
+		wanted = game.player.planar_velocity().length() < VENT_STOP_MPS
 	# A forge or gate in reach is a choice on the screen: it is the one card while the ball is there.
 	var busy = game.ctx.get("screen_busy")
 	if busy != null:
