@@ -5,7 +5,8 @@ extends SceneTree
 # cottonwoods and spill mist on the dam and the flume, the Dig's cut kit, carts and lamp lines with
 # their effects on the pit and the sinkhole, and the Highdraft's thermal vents, wind effects and
 # ball-centred sky on the islands and the crown. Each is built on the entry, stands clear of every
-# built row, collides with nothing, and comes back after its stage is freed and entered again.
+# built row, and comes back after its stage is freed and entered again. Only the physical basalt
+# ribs have colliders, one per column.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -14,6 +15,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const HighdraftFinishes := preload("res://src/presentation/highdraft_finishes.gd")
+const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const Spillway := preload("res://src/presentation/spillway_scenery.gd")
 
 const NODES := {1: "SpillwayScenery", 2: "DigScenery", 3: "HighdraftScenery"}
@@ -59,8 +61,12 @@ func _run() -> void:
 		var scenery: Node3D = stage_root.get_node_or_null(NODES[world])
 		if scenery == null:
 			continue
-		_t.check("stage %d scenery collides with nothing" % stage, _bodies(scenery) == 0 and _bodies(stage_root.get_node_or_null("Cottonwoods")) == 0)
 		var sites := ParkSites.new(map, terrain.ground_callable(stage), stage)
+		var columns := 0
+		if map.park.landmark.kind == "sinkhole":
+			columns = _check_basalt(scenery, sites)
+		_t.check("stage %d has no collision in decorative scenery" % stage, _bodies(scenery) == 2 * columns
+			and _bodies(stage_root.get_node_or_null("Cottonwoods")) == 0)
 		var blocked := []
 		var count := 0
 		for holder in [scenery, stage_root.get_node_or_null("Cottonwoods")]:
@@ -117,6 +123,29 @@ func _run() -> void:
 	game.queue_free()
 	await physics_frame
 	quit(_t.verdict())
+
+
+func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
+	var view := scenery.get_node_or_null("BasaltHexBundles") as MultiMeshInstance3D
+	var bodies := scenery.get_node_or_null("BasaltColumnColliders")
+	var specs := DigScenery.malpais_basalt_specs()
+	var count := specs.size()
+	if not _t.check("each Sinkhole basalt rib has one body", count == 24 and view != null and view.multimesh != null
+			and view.multimesh.instance_count == count and bodies != null and bodies.get_child_count() == count):
+		return 0
+	for i in count:
+		var body := bodies.get_child(i) as StaticBody3D
+		var shape := body.get_child(0) as CollisionShape3D if body != null and body.get_child_count() == 1 else null
+		var cylinder := shape.shape as CylinderShape3D if shape != null else null
+		var drawn := DigScenery.basalt_column_transform(specs[i], sites.height(specs[i].at))
+		if DisplayServer.get_name() != "headless":
+			_t.check("basalt rib %d is drawn at its mark" % i, view.multimesh.get_instance_transform(i).is_equal_approx(drawn))
+		var scale := float(specs[i].scale)
+		_t.check("basalt rib %d has its own matching solid cylinder" % i, cylinder != null and not shape.disabled
+			and body.collision_layer == 1 and body.transform.is_equal_approx(drawn.orthonormalized())
+			and shape.position.is_equal_approx(Vector3.UP * 5.2 * scale)
+			and is_equal_approx(cylinder.radius, 1.65 * scale) and is_equal_approx(cylinder.height, 11.2 * scale))
+	return count
 
 
 func _check_lookout(stage: Node3D, ball: Vector3, camera: Camera3D, terrain) -> void:

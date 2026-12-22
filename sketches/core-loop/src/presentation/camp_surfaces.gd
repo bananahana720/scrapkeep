@@ -1,9 +1,10 @@
 extends RefCounted
 
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
-const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const Palette := preload("res://src/core/palette.gd")
+# Loaded on first use, so the title and World 1 never pull in the second world's scenery.
+const DIG_SCENERY := "res://src/presentation/dig_scenery.gd"
 
 static var _w2_cache := {}
 static var _w3_cache := {}
@@ -31,12 +32,19 @@ static func has_surface(world_num: int, mat_name: String) -> bool:
 	return table.has(mat_name)
 
 
-static func resolve(world_num: int, mat_name: String, unique := false) -> Material:
+static func _report(message: String, error_sink: Callable) -> void:
+	_errors.append(message)
+	if error_sink.is_valid():
+		error_sink.call(message)
+	else:
+		push_error(message)
+
+
+static func resolve(world_num: int, mat_name: String, unique := false, error_sink := Callable()) -> Material:
 	var table: Dictionary = EnemyCampBodies.MATERIAL_SURFACES.get(world_num, {})
 	if not table.has(mat_name):
 		var msg := "camp_surfaces: unmapped material '%s' for world %d" % [mat_name, world_num]
-		_errors.append(msg)
-		push_error(msg)
+		_report(msg, error_sink)
 		return null
 	var spec: Dictionary = table[mat_name]
 	var source := String(spec.get("source", ""))
@@ -47,8 +55,7 @@ static func resolve(world_num: int, mat_name: String, unique := false) -> Materi
 		var base := SpillwayScenery.w1_pbr_material(kind)
 		if base == null:
 			var msg := "camp_surfaces: missing w1_pbr_material('%s') for '%s'" % [kind, mat_name]
-			_errors.append(msg)
-			push_error(msg)
+			_report(msg, error_sink)
 			return null
 		if unique:
 			var copy := base.duplicate() as ShaderMaterial
@@ -73,8 +80,7 @@ static func resolve(world_num: int, mat_name: String, unique := false) -> Materi
 		var base_w2 := _w2_pbr_material(kind)
 		if base_w2 == null:
 			var msg := "camp_surfaces: missing NB3_W2_PBR['%s'] for '%s'" % [kind, mat_name]
-			_errors.append(msg)
-			push_error(msg)
+			_report(msg, error_sink)
 			return null
 		if unique:
 			var copy_w2 := base_w2.duplicate() as StandardMaterial3D
@@ -91,8 +97,7 @@ static func resolve(world_num: int, mat_name: String, unique := false) -> Materi
 		var base_w3 := _w3_pbr_material(kind_w3)
 		if base_w3 == null:
 			var msg_w3 := "camp_surfaces: missing Highdraft PBR['%s'] for '%s'" % [kind_w3, mat_name]
-			_errors.append(msg_w3)
-			push_error(msg_w3)
+			_report(msg_w3, error_sink)
 			return null
 		if unique:
 			var copy_w3 := base_w3.duplicate() as StandardMaterial3D
@@ -101,8 +106,7 @@ static func resolve(world_num: int, mat_name: String, unique := false) -> Materi
 			return copy_w3
 		return base_w3
 	var err := "camp_surfaces: unknown source '%s' for '%s'" % [source, mat_name]
-	_errors.append(err)
-	push_error(err)
+	_report(err, error_sink)
 	return null
 
 
@@ -163,11 +167,12 @@ static func _w3_pbr_material(slot: String) -> StandardMaterial3D:
 
 
 static func _w2_pbr_material(slot: String) -> StandardMaterial3D:
-	if not DigScenery.NB3_W2_PBR.has(slot):
-		return null
 	if _w2_cache.has(slot):
 		return _w2_cache[slot] as StandardMaterial3D
-	var cfg: Dictionary = DigScenery.NB3_W2_PBR[slot]
+	var sets: Dictionary = load(DIG_SCENERY).NB3_W2_PBR
+	if not sets.has(slot):
+		return null
+	var cfg: Dictionary = sets[slot]
 	var vc := StandardMaterial3D.new()
 	vc.resource_name = "camp_w2_" + slot
 	vc.vertex_color_use_as_albedo = true

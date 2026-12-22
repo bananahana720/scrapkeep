@@ -310,60 +310,145 @@ def granary_jars(p, v, rng):
 @K.kind("column_stubs", hero=False, tags=[], variants="abc", polish_opts={"detail": 1},
         story="Broken basalt column stubs from the tube floor, pale lichen on their tops.")
 def column_stubs(p, v, rng):
-    spots = [(0, 0, 1.2), (1.05, 0.2, 0.8), (-0.95, 0.35, 1.0), (0.4, 1.0, 0.6), (-0.3, -1.0, 0.9)]
+    spots = [(0, 0, 1.2), (1.02, 0.22, 0.82), (-0.95, 0.35, 1.02), (0.4, 0.98, 0.62), (-0.32, -0.98, 0.88)]
+    dark_b = shade(BASALT, 0.68)
     for i, (x, y, h) in enumerate(spots):
         if v == "b":
-            h = h * 2.0
+            h = h * 1.9
+        rz = rng.uniform(0, 1.0)
         if v == "c" and i % 2:
-            p.cyl(0.42, h, (x * 1.4, y * 1.4, 0.4), BASALT, segs=6, rot=(FLAT, 0, i), style="hard")
+            # Fallen broken hex column resting solidly on the ground with a wedge chip beside it.
+            fx, fy = x * 1.32, y * 1.32
+            p.cyl(0.41, h * 0.92, (fx, fy, 0.36), tint(BASALT, rng, 0.1), segs=6, r2=0.37,
+                  rot=(FLAT, 0.0, rz), style="hard")
+            p.cyl(0.36, 0.09, (fx + math.sin(rz) * h * 0.44, fy - math.cos(rz) * h * 0.44, 0.34),
+                  shade(BASALT, 1.15), segs=6, r2=0.31, rot=(FLAT, 0.06, rz), style="hard")
+            p.box((0.28, 0.22, 0.14), (fx + 0.36, fy - 0.24, 0.05), tint(BASALT, rng, 0.1),
+                  rot=(0.06, -0.05, rz + 0.4), style="hard", jit=0.012)
             continue
-        top = rng.uniform(-0.04, 0.04)
-        p.cyl(0.46, h, (x, y, h / 2), tint(BASALT, rng, 0.12), segs=6, rot=(top, -top, rng.uniform(0, 1)), style="hard")
-        p.ico(0.5, (x, y, h + 0.02), LICHEN if (i + (v == "c")) % 2 == 0 else tint(LIME, rng), scale=(1, 1, 0.3), subdiv=0, style="round")
-    p.ico(0.35, (0.7, 1.5, 0.2), LICHEN, scale=(1.4, 1.0, 0.4), subdiv=0, style="soft")
+        tx, ty = rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04)
+        base_col = tint(BASALT, rng, 0.12)
+        h_low = h * 0.56
+        h_hi = h * 0.38
+        # Flared ground-embedded base collar so the shaft carries weight into the cave floor.
+        p.cyl(0.51, 0.16, (x, y, 0.08), dark_b, segs=6, r2=0.46, rot=(0, 0, rz), style="hard")
+        # Lower tapered basalt shaft.
+        p.cyl(0.45, h_low, (x, y, 0.08 + h_low / 2), base_col, segs=6, r2=0.42, rot=(tx, ty, rz), style="hard")
+        # Recessed horizontal cooling-crack band between joints.
+        z_crack = 0.08 + h_low
+        p.cyl(0.38, 0.08, (x + ty * h_low * 0.5, y - tx * h_low * 0.5, z_crack + 0.02),
+              dark_b, segs=6, r2=0.39, rot=(tx, ty, rz), style="hard")
+        # Upper stepped fractured segment.
+        p.cyl(0.43, h_hi, (x + ty * h_low * 0.5, y - tx * h_low * 0.5, z_crack + 0.04 + h_hi / 2),
+              tint(BASALT, rng, 0.1), segs=6, r2=0.39, rot=(tx * 1.1, ty * 1.1, rz + 0.04), style="hard")
+        # Tilted fractured bevel cap so the top catches cave skylight instead of stamping flat.
+        z_top = z_crack + 0.04 + h_hi
+        cap_rx = rng.uniform(-0.14, 0.14)
+        cap_ry = rng.uniform(-0.14, 0.14)
+        p.cyl(0.39, 0.14, (x, y, z_top + 0.02), shade(base_col, 1.18), segs=6, r2=0.34,
+              rot=(cap_rx, cap_ry, rz), style="hard")
+        # Flush lichen crust plate embedded tightly into the cap angle so it never detaches in LOD2.
+        lich_col = LICHEN if (i + (v == "c")) % 2 == 0 else tint(LIME, rng, 0.08)
+        p.cyl(0.28, 0.06, (x + 0.04, y - 0.02, z_top + 0.072), lich_col, segs=6, r2=0.25,
+              rot=(cap_rx, cap_ry, rz + 0.3), style="hard", jit=0.01)
+    # Fractured basalt talus chips wedged around the cluster skirt.
+    for sx, sy, w, rz in ((0.64, -0.58, 0.28, 0.5), (-0.72, -0.44, 0.24, 1.2), (0.72, 1.38, 0.32, 0.2)):
+        p.box((w, w * 0.72, 0.14), (sx, sy, 0.05), tint(BASALT, rng, 0.12),
+              rot=(0.04, -0.05, rz), style="hard", jit=0.012)
+    p.cyl(0.28, 0.05, (0.72, 1.38, 0.11), LICHEN, segs=6, rot=(0.04, -0.05, 0.2), style="hard", jit=0.01)
 
 
 @K.kind("rain_gauge", hero=False, tags=["sign"], polish_opts={"detail": 1},
         story="Drip gauge on a short post: the crew counted every drop falling down from the skylights.")
 def rain_gauge(p, v, rng):
-    lean = (0.25, 0.1, 0) if v == "b" else (0, 0, 0)
-    for k, (sx, sy, w, rz) in enumerate(((0.3, 0.2, 0.5, 0.4), (-0.3, 0.15, 0.4, 1.1), (0.0, -0.3, 0.45, 0.2))):
-        p.box((w, w * 0.8, 0.22), (sx, sy, 0.11), tint(C["concrete_light"], rng, 0.08), rot=(0, 0, rz), style="hard_smooth", jit=0.02)
-    p.beam((0, 0, 0.25), (0.2 * lean[0] * 4, 0, 1.0), 0.2, C["timber_pale"], style="hard")
-    ox = lean[0] * 0.8
-    p.cyl(0.4, 0.36, (ox, 0, 1.2), C["iron_light"], segs=6, r2=0.55, style="hard_smooth")
-    tx, ty, z0, zt, fill = ox, -0.2, 0.35, 1.05, (0.35 if v == "a" else 0.2)
-    p.cyl(0.1, 0.04, (tx, ty, z0 - 0.02), C["iron_light"], segs=8, style="hard")
-    p.cyl(0.09, fill, (tx, ty, z0 + fill / 2), STEEL, segs=8, style="hard")
-    p.cyl(0.09, zt - z0 - fill, (tx, ty, z0 + fill + (zt - z0 - fill) / 2), PALE_PAINT, segs=8, style="hard")
-    for k in range(5):
-        p.box((0.09 if k % 2 == 0 else 0.06, 0.03, 0.025), (tx - 0.05, ty - 0.075, 0.47 + 0.12 * k), C["charcoal"],
-              style="fine", jit=0.004)
-    p.ico(0.25, (0.6, -0.6, 0.15), LICHEN, scale=(1.3, 1, 0.4), subdiv=0, style="soft", jit=0.02)
-    if v == "b":
-        p.cyl(0.18, 0.3, (-0.9, -0.5, 0.18), C["iron_light"], segs=6, rot=(0, FLAT, 0.4), style="hard_smooth")
+    bent = v == "b"
+    lean_x = 0.22 if bent else 0.0
+    # Mortared stepped stone/concrete footing pad + iron anchor plate with corner bolts.
+    p.box((0.92, 0.84, 0.16), (0.0, 0.0, 0.08), tint(C["concrete_light"], rng, 0.06), style="hard", jit=0.018)
+    p.box((0.68, 0.62, 0.12), (0.02, -0.02, 0.21), tint(LIME_D, rng, 0.08), rot=(0, 0, 0.08), style="hard", jit=0.015)
+    p.box((0.36, 0.36, 0.035), (0.0, 0.0, 0.28), C["iron"], style="hard")
+    for bx in (-0.13, 0.13):
+        for by in (-0.13, 0.13):
+            p.cyl(0.025, 0.04, (bx, by, 0.305), C["iron_light"], segs=6, style="hard")
+    # Chamfered timber upright + angled iron mounting bracket supporting the collector funnel.
+    p.beam((0.0, 0.0, 0.28), (lean_x, 0.0, 1.08), 0.17, C["timber_pale"], style="hard")
+    p.box((0.21, 0.21, 0.05), (lean_x, 0.0, 1.08), C["iron"], style="hard")
+    p.beam((lean_x * 0.55, -0.08, 0.72), (lean_x, -0.22, 1.06), 0.05, C["iron_light"], h=0.04)
+    # Flanged collector funnel with rolled upper rim and dark recessed interior bowl.
+    p.cyl(0.11, 0.16, (lean_x, 0.0, 1.15), C["iron_light"], segs=10, r2=0.22, style="hard_smooth")
+    p.cyl(0.22, 0.24, (lean_x, 0.0, 1.32), STEEL_D, segs=12, r2=0.42, style="hard_smooth")
+    p.torus(0.42, 0.032, (lean_x, 0.0, 1.44), C["iron_light"], major=12, minor=4, style="hard")
+    p.cyl(0.36, 0.05, (lean_x, 0.0, 1.425), C["charcoal"], segs=12, style="hard")
+    # Graduated sight tube clamped to the post front with iron strap bands & brass drain petcock.
+    tx, ty, z0, zt = lean_x * 0.65, -0.175, 0.38, 1.04
+    fill = 0.36 if not bent else 0.18
+    p.cyl(0.085, 0.045, (tx, ty, z0 - 0.01), C["iron_light"], segs=10, style="hard")
+    p.cyl(0.03, 0.11, (tx + 0.085, ty, z0 - 0.01), COPPER, segs=6, rot=(0, FLAT, 0), style="hard")
+    p.cyl(0.072, fill, (tx, ty, z0 + fill / 2), STEEL, segs=10, style="hard_smooth")
+    p.cyl(0.072, zt - z0 - fill, (tx, ty, z0 + fill + (zt - z0 - fill) / 2), PALE_PAINT, segs=10, style="hard_smooth")
+    for sz in (0.48, 0.92):
+        p.box((0.19, 0.19, 0.038), (tx * (sz / 0.7), -0.09, sz), C["iron"], style="hard")
+        p.torus(0.08, 0.016, (tx, ty, sz), C["iron_light"], major=10, minor=3, style="hard")
+    p.torus(0.078, 0.016, (tx, ty, zt), C["iron_light"], major=10, minor=3, style="hard")
+    # Alternating major/minor graduation tick marks flush along the sight tube front face.
+    for k in range(6):
+        maj = k % 2 == 0
+        p.box((0.085 if maj else 0.05, 0.018, 0.016), (tx, ty - 0.074, 0.44 + 0.1 * k),
+              C["charcoal"], style="fine")
+    # Flush corner lichen patch on the footing pad.
+    p.cyl(0.18, 0.03, (0.34, -0.28, 0.17), LICHEN, segs=7, style="hard", jit=0.015)
+    if bent:
+        p.cyl(0.14, 0.24, (-0.76, -0.44, 0.14), C["iron_light"], segs=8, rot=(0, FLAT, 0.4), style="hard_smooth")
+        p.torus(0.135, 0.015, (-0.87, -0.48, 0.14), C["iron"], rot=(0, FLAT, 0.4), major=8, minor=3, style="flat")
 
 
 @K.kind("coat_hooks", hero=False, tags=["soft"], polish_opts={"detail": 1},
         story="Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended.")
 def coat_hooks(p, v, rng):
-    p.box((1.0, 0.7, 0.2), (0, 0, 0.1), C["timber_dark"])
+    p.box((1.12, 0.76, 0.16), (0, 0, 0.08), C["timber_dark"], style="hard")
+    p.box((1.06, 0.14, 0.04), (0, -0.22, 0.17), C["timber_grey"], style="hard")
     if v == "a":
-        p.beam((0, 0, 0.2), (0, 0, 1.4), 0.2, C["timber_pale"])
-        p.box((1.3, 0.16, 0.14), (0, 0, 1.3), C["timber_pale"])
-        for x in (-0.5, 0, 0.5):
-            p.rod((x, -0.1, 1.3), (x, -0.32, 1.24), 0.04, C["iron_light"], segs=6)
-        p.ico(0.34, (-0.5, -0.42, 0.82), C["canvas_dark"], scale=(0.9, 0.5, 1.5), subdiv=0, style="round")
-        p.ico(0.15, (-0.78, -0.42, 0.75), C["canvas_dark"], scale=(0.5, 0.5, 1.5), subdiv=0, style="round")
-        p.ico(0.15, (-0.22, -0.42, 0.75), C["canvas_dark"], scale=(0.5, 0.5, 1.5), subdiv=0, style="round")
-        lamp(p, (0.5, -0.45, 0.88), -FLAT, s=0.8, sg=6)
-        mug(p, (0.0, -0.4, 1.12))
-        p.ico(0.22, (0.4, 0.5, 0.2), C["canvas"], scale=(1.2, 0.9, 0.55), subdiv=0, style="round")
+        # Braced upright post & bolted iron crossbar.
+        p.beam((0, 0, 0.14), (0, 0, 1.46), 0.19, C["timber_pale"])
+        for sx in (-1, 1):
+            p.beam((sx * 0.42, 0.0, 0.14), (0.0, 0.0, 0.62), 0.1, C["timber_dark"])
+            p.beam((sx * 0.34, 0.0, 1.02), (sx * 0.56, 0.0, 1.28), 0.08, C["timber_dark"])
+        p.box((1.38, 0.16, 0.15), (0, 0, 1.32), C["timber_pale"], style="hard")
+        p.box((1.4, 0.035, 0.09), (0, -0.09, 1.32), C["iron"], style="hard")
+        # Three curved steel J-hooks (shaft + downturned bend + upturned lip).
+        for x in (-0.5, 0.0, 0.5):
+            p.cyl(0.032, 0.04, (x, -0.115, 1.32), C["iron_light"], segs=6, rot=(FLAT, 0, 0), style="hard")
+            p.rod((x, -0.11, 1.32), (x, -0.29, 1.27), 0.026, C["iron_light"], segs=6)
+            p.rod((x, -0.29, 1.27), (x, -0.31, 1.37), 0.022, C["iron_light"], segs=6)
+        # Tailored draped miner's canvas coat actually hanging from the left hook.
+        p.torus(0.045, 0.014, (-0.5, -0.28, 1.28), C["canvas"], rot=(0, FLAT, 0), major=6, minor=3, style="flat")
+        p.box((0.22, 0.12, 0.09), (-0.5, -0.31, 1.23), C["canvas"], rot=(0.15, 0, 0), style="flat")
+        p.box((0.46, 0.14, 0.15), (-0.5, -0.31, 1.13), C["canvas_dark"], rot=(0.05, 0, 0), style="hard")
+        # Left & right draped coat front panels with central lapel split + darker hem flaps.
+        for sd in (-1, 1):
+            p.box((0.2, 0.11, 0.56), (-0.5 + sd * 0.125, -0.33, 0.8),
+                  tint(C["canvas_dark"], rng, 0.06), rot=(0.04, sd * -0.05, sd * 0.06), style="hard")
+            p.box((0.22, 0.09, 0.08), (-0.5 + sd * 0.135, -0.34, 0.52),
+                  shade(C["canvas_dark"], 0.8), rot=(0.06, sd * -0.06, sd * 0.06), style="flat")
+            # Draped empty sleeves hanging slightly down and inward with cuff rings.
+            p.beam((-0.5 + sd * 0.23, -0.31, 1.13), (-0.5 + sd * 0.3, -0.33, 0.68), 0.12,
+                   tint(C["canvas_dark"], rng, 0.07), h=0.1, style="hard")
+            p.cyl(0.062, 0.06, (-0.5 + sd * 0.3, -0.33, 0.67), shade(C["canvas_dark"], 0.78), segs=6, style="flat")
+        # Center hook: tin mug suspended by its handle.
+        mug(p, (0.0, -0.34, 1.1))
+        # Right hook: unlit hand lamp wired directly onto the J-hook.
+        p.rod((0.5, -0.3, 1.32), (0.5, -0.34, 1.24), 0.018, C["iron_light"], segs=4, style="flat")
+        lamp(p, (0.5, -0.34, 0.84), -FLAT, s=0.8, sg=6)
+        # Grounded folded canvas rag beside the base skid.
+        p.box((0.36, 0.26, 0.07), (0.42, 0.42, 0.035), C["canvas"], rot=(0.03, 0, 0.45), style="hard")
+        p.box((0.24, 0.18, 0.05), (0.38, 0.4, 0.08), C["canvas_stain"], rot=(-0.05, 0.06, 0.2), style="flat")
     else:
-        p.beam((0.2, 0.2, 0.3), (1.4, 0.7, 0.28), 0.2, C["timber_grey"])
-        p.box((0.14, 1.3, 0.14), (1.2, 0.5, 0.35), C["timber_grey"], rot=(0, 0, 0.8))
-        p.ico(0.45, (-0.5, -0.6, 0.18), C["canvas_dark"], scale=(1.7, 1.0, 0.35), rot=(0, 0, 0.5), subdiv=0, style="round")
-        lamp(p, (0.3, -0.9, 0.0), 2.4, s=0.8, sg=6)
+        p.beam((0.18, 0.16, 0.2), (1.36, 0.66, 0.18), 0.19, C["timber_grey"])
+        p.box((0.15, 1.32, 0.14), (1.16, 0.48, 0.24), C["timber_grey"], rot=(0, 0, 0.8))
+        p.box((0.86, 0.48, 0.09), (-0.42, -0.58, 0.05), C["canvas_dark"], rot=(0.04, 0, 0.5), style="soft")
+        p.box((0.52, 0.14, 0.08), (-0.72, -0.34, 0.06), shade(C["canvas_dark"], 0.85), rot=(0, 0, 0.85), style="soft")
+        p.box((0.46, 0.13, 0.07), (-0.28, -0.84, 0.06), shade(C["canvas_dark"], 0.85), rot=(0, 0, 0.12), style="soft")
+        lamp(p, (0.32, -0.88, 0.0), 2.4, s=0.8, sg=8)
         fern_tuft(p, rng, (-0.9, 0.4, 0.0), 6, 0.8, FERN, 0.4)
 
 

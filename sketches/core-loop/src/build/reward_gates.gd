@@ -63,6 +63,7 @@ var _gates: Array[Node3D] = []
 var _spin := 0.0
 var _warned_blocked := false
 var _fixed := false
+var _one_way := false
 var _mesh_cache := {}
 var _curtain_shader := Shader.new()
 
@@ -115,7 +116,7 @@ func step(ball: Vector3, heading: Vector3) -> bool:
 		var was: float = _last_side.get(i, along)
 		_last_side[i] = along
 		var through := was < 0.0 and along >= 0.0
-		if _fixed and was > 0.0 and along <= 0.0:
+		if _fixed and not _one_way and was > 0.0 and along <= 0.0:
 			through = true
 		if through and inside_arch(rel, offer["facing"]):
 			var id: String = offer["part_id"]
@@ -237,6 +238,7 @@ func _place(ball: Vector3, heading: Vector3) -> void:
 	_above.clear()
 	var plan := choose_placement(ball, heading)
 	_fixed = plan.get("fixed", false)
+	_one_way = plan.get("one_way", false)
 	var facing: Vector3 = plan["facing"]
 	for i in _ids.size():
 		var at: Vector3 = plan["spots"][i]
@@ -294,12 +296,12 @@ func _slot_plan(count: int) -> Dictionary:
 			if slots.size() > 1 and absf(_terrain.height(at.x, at.y) - ground) > SLOT_LINE_DROP:
 				return {}
 			spots.append(_terrain.drop_point(at.x, at.y, 0.0))
-		return {"facing": facing, "spots": spots, "climb": 0.0, "distance": 0.0, "blocked": false, "fixed": true}
+		return {"facing": facing, "spots": spots, "climb": 0.0, "distance": 0.0, "blocked": false, "fixed": true, "one_way": slots[0].get("one_way", false)}
 	for i in count:
 		var pick := (slots.size() - 1) / 2 if count == 1 else roundi(float(i) * (slots.size() - 1) / (count - 1))
 		var at: Vector2 = slots[mini(pick, slots.size() - 1)]["at"]
 		spots.append(_terrain.drop_point(at.x, at.y, 0.0))
-	return {"facing": facing, "spots": spots, "climb": 0.0, "distance": 0.0, "blocked": false, "fixed": true}
+	return {"facing": facing, "spots": spots, "climb": 0.0, "distance": 0.0, "blocked": false, "fixed": true, "one_way": slots[0].get("one_way", false)}
 
 
 func _candidate(ball: Vector3, ground: float, facing: Vector3, distance: float, spread: float, count: int, exclude: Array) -> Dictionary:

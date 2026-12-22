@@ -2,7 +2,7 @@ extends SceneTree
 
 # A ball that rolls between a reward arch's posts and under its crossbar takes that arch's part at any
 # height, mid-jump included. Height is its own bound (the crossbar); it never counts as a sideways miss.
-# Free-placed gates count a crossing from the near side only; gates on a map's slots count the far side too.
+# Free-placed gates and a map's one_way slots count a crossing from the near side only; other slots count the far side too.
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -56,17 +56,25 @@ func _run() -> void:
 	t.near("sideways ignores height", RewardGates.sideways(Vector3(3.0, 5.2, -7.0), Vector3.FORWARD), 3.0)
 	_fabricator(holder)
 
-	var terrain = Terrain.new({"DEFS": [{"stage": 1, "world": 1, "map": "park_dam"}]})
-	terrain.build(holder)
-	terrain.use(1)
-	gates.setup(terrain)
+	var flume = _on_map(holder, gates, "park_flume")
 	t.check("slot gate: a near-side pass 5.2 m up chooses", _cross(gates, 5.2, 0.0, false), "")
 	t.check("slot gate: a crossing from the far side chooses", _cross(gates, 1.2, 0.0, true), "")
 	t.check("slot gate: a ball flying over the crossbar chooses nothing", not _cross(gates, 9.0, 0.0, true), "")
+	var dam = _on_map(holder, gates, "park_dam")
+	t.check("one-way slot gate: a near-side pass 5.2 m up chooses", _cross(gates, 5.2, 0.0, false), "")
+	t.check("one-way slot gate: a crossing from the far side chooses nothing", not _cross(gates, 1.2, 0.0, true), "")
 
 	holder.queue_free()
 	await process_frame
 	quit(t.verdict())
+
+
+func _on_map(holder: Node3D, gates, map_id: String):
+	var terrain = Terrain.new({"DEFS": [{"stage": 1, "world": 1, "map": map_id}]})
+	terrain.build(holder)
+	terrain.use(1)
+	gates.setup(terrain)
+	return terrain
 
 
 func _fabricator(holder: Node3D) -> void:
