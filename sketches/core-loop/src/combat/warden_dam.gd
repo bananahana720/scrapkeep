@@ -124,12 +124,12 @@ func step(w, delta: float) -> void:
 	if ball.z >= w.home.z - 10.0 and absf(ball.x - w.home.x) <= 46.0:
 		player.add_external_accel(Vector3.FORWARD * clampf((v.z + 28.0) * 6.0, 0.0, 95.0))
 	_recoil = move_toward(_recoil, 0.0, delta * 0.55)
-	# On the first ride the winch follows the ball across a lane seam.
-	# Keep the carriage on the rail. Later gates demand a straighter line.
-	var side := 22.0 if count.phase == 1 else 5.0
+	# When all three doors open the drum can pay out across the whole
+	# rail. Move the machine to meet the rider, keeping contact physical.
+	var side := 33.0 if count.jammed else (22.0 if count.phase == 1 else Count.SPAN)
 	var target := clampf(ball.x - w.home.x, -33.0, 33.0)
 	var across := clampf(target - count.lane * Count.PITCH, -side, side) if riding else 0.0
-	_reach = move_toward(_reach, across, (24.0 if count.phase == 1 else 15.0) * delta)
+	_reach = move_toward(_reach, across, (38.0 if count.jammed else 24.0) * delta)
 	_grace = maxf(0.0, _grace - delta)
 	_pressure(w, delta, ball, v)
 	var cycle := count.turns
@@ -149,7 +149,7 @@ func step(w, delta: float) -> void:
 	var rel := ball - base
 	var wide := 42.0 if count.jammed else (12.0 if count.phase == 1 else Count.SPAN)
 	var speed := Vector2(v.x, v.z).length()
-	var offset := rel.x - _reach if count.phase == 1 and riding else rel.x
+	var offset := rel.x - _reach if count.phase == 1 and riding and not count.jammed else rel.x
 	if absf(offset) > wide or rel.z > Count.RUN + 1.0 or rel.z < -18.0:
 		_leave(w)
 		return

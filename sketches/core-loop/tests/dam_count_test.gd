@@ -54,6 +54,9 @@ func _cycle(hz: int) -> void:
 	t.check("20 seconds chooses closest gate %d" % hz, c.lane == -1 and c.helped and c.duration == 6.0)
 	c.lose_chunk()
 	t.check("boiler opens all three %d" % hz, c.phase == 3 and c.jammed and c.duration == 12.0)
+	for tick in hz * 21:
+		c.advance(dt, -30.0)
+	t.check("help keeps all three doors centred", c.jammed and c.lane == 0)
 	c = Count.new()
 	c.jam(7.0)
 	c.advance(dt, 0.0)

@@ -108,6 +108,8 @@ func _roll(w, d, i: int) -> void:
 	var top: float = d.crest(w).y
 	var hz := Engine.physics_ticks_per_second
 	var line := Vector3(base.x, 0, base.z - d.count.LAMP_RUN)
+	if i == 2:
+		line.x += -20.0 if "--left" in OS.get_cmdline_user_args() else 20.0
 	for tick in hz * 10:
 		if d.count.lit_steps() > 0:
 			break

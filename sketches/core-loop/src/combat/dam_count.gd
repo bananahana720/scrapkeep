@@ -55,6 +55,8 @@ func _begin(next: int, delay: float) -> void:
 	lane = next
 	time = -delay
 	jammed = phase == 3 or _pending > 0.0
+	if jammed:
+		lane = 0
 	duration = (_pending if _pending > 0.0 else JAM) if jammed else OPEN
 	_pending = 0.0
 	helped = false
@@ -64,7 +66,7 @@ func _begin(next: int, delay: float) -> void:
 # The keeper can see an incoming roll before the fight banner. Count
 # down to one second short of the lip, then let the clock run normally.
 func approach(distance: float, across: float, velocity: Vector3) -> void:
-	if phase != 1 or turns != 0 or time >= COUNT or velocity.z < SKIM or distance < -22.0:
+	if jammed or phase != 1 or turns != 0 or time >= COUNT or velocity.z < SKIM or distance < -22.0:
 		return
 	var eta := maxf(0.0, distance / velocity.z)
 	var aim := across + velocity.x * eta
