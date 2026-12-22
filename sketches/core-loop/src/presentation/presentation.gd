@@ -76,6 +76,14 @@ var _phase_windups := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
+# Loaded when the hole is opened: it brings the far land, and none of that belongs at the title.
+const CRATER_SCENERY := "res://src/presentation/crater_scenery.gd"
+
+
+func dress_hole(crater: Node3D) -> void:
+	var environment: Environment = ctx.terrain.environment if ctx.terrain != null else null
+	if environment != null:
+		load(CRATER_SCENERY).dress(crater, environment, ctx.player)
 
 
 # The very old hole's evening light, held while the ride's node is up.

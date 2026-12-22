@@ -5,6 +5,7 @@ const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Beacon := preload("res://src/core/beacon.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
+const CraterScenery := preload("res://src/presentation/crater_scenery.gd")
 const Device := preload("res://src/world/device.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
@@ -128,17 +129,22 @@ func _check_beacon_craft() -> void:
 
 
 func _check_victory_lap_craft() -> void:
-	var ring := VictoryLap._vent_ring_mesh()
-	var plume := VictoryLap._vent_plume_mesh()
+	var vent: Node3D = (load(CraterScenery.VENT) as PackedScene).instantiate()
+	var meshes: Array = vent.find_children("*", "MeshInstance3D", true, false).map(
+		func(view: MeshInstance3D) -> Mesh: return view.mesh)
+	var tris := 0
+	for mesh: Mesh in meshes:
+		tris += _tri_count(mesh)
 	var flare := VictoryLap._star_flare_mesh()
-	_t.check("victory lap vent ring, plume, and star-burst flare are crafted ArrayMeshes",
-		ring is ArrayMesh and plume is ArrayMesh and flare is ArrayMesh
-		and _tri_count(ring) >= 200 and _tri_count(plume) >= 120 and _tri_count(flare) >= 48,
-		"ring=%d plume=%d flare=%d tris" % [_tri_count(ring), _tri_count(plume), _tri_count(flare)])
+	_t.check("victory lap vent and star-burst flare are crafted ArrayMeshes",
+		not meshes.is_empty() and meshes.all(func(mesh: Mesh) -> bool: return mesh is ArrayMesh)
+		and tris >= 2000 and flare is ArrayMesh and _tri_count(flare) >= 48,
+		"vent=%d in %d meshes, flare=%d tris" % [tris, meshes.size(), _tri_count(flare)])
 	var raw_torus := TorusMesh.new()
 	_t.check("planted trap: raw TorusMesh vent ring rejected",
-		_is_raw_primitive(raw_torus) and not _is_raw_primitive(ring),
-		"raw=%s crafted=%s" % [raw_torus.get_class(), ring.get_class()])
+		_is_raw_primitive(raw_torus) and not meshes.any(func(mesh: Mesh) -> bool: return _is_raw_primitive(mesh)),
+		"raw=%s crafted=%d meshes" % [raw_torus.get_class(), meshes.size()])
+	vent.free()
 
 
 func _check_stations_and_marks_craft() -> void:
@@ -188,7 +194,6 @@ func _check_stations_and_marks_craft() -> void:
 
 func _reset_all() -> void:
 	Beacon.reset_for_tests()
-	VictoryLap.reset_for_tests()
 	Device.reset_for_tests()
 	Fabricators.reset_for_tests()
 	TierMark.reset_for_tests()
