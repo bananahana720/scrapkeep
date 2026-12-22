@@ -52,11 +52,25 @@ func _run() -> void:
 		"%d ticks, counts %s" % [waited, counts.slice(-8)])
 	_t.check("every model read ahead is whole and the bowl is dressed", not Requisition._ahead.values().has(null)
 		and bowl.get_node_or_null("ArenaBowlDress") != null and not bowl.is_inside_tree())
-	_t.check("the gates draw the bowl's checkers", Arena._looks_warm)
+	_t.check("the gates prepare the bowl's surface textures", Arena._looks_warm)
 	_t.check("the bowl built ahead stays built on later ticks", Arena.warm_ahead() and BowlDress._ahead.is_empty())
 	var fortress: Node3D = Requisition._ahead.get(Requisition.model_path)
-	flow.enter_boss(Vector3.ZERO)
 	var boss = _game.ctx.boss
+	boss.prepare_arena_frame()
+	_t.check("the first hull slice leaves the fortress unattached", is_instance_valid(fortress) and fortress.get_parent() == null)
+	for _step in 12:
+		if boss.has_node("ArenaSurfaceSamples"):
+			break
+		boss.prepare_arena_frame()
+	var prepared := fortress.find_parent("Requisition")
+	_t.check("the ship is dressed off-tree before the fight", prepared != null and not prepared.is_inside_tree()
+		and prepared.is_ancestor_of(fortress))
+	boss.prepare_arena_frame()
+	var samples: Node = boss.get_node_or_null("ArenaSurfaceSamples")
+	_t.check("the park submits only the render samples", samples != null and samples.get_child_count() > 0
+		and samples.get_children().all(func(view): return view is GeometryInstance3D and view.layers == 0))
+	flow.enter_boss(Vector3.ZERO)
+	_t.check("the entry uses the prepared ship and releases its samples", boss.ship == prepared and samples != null and samples.is_queued_for_deletion())
 	_t.check("the entry takes the bowl built ahead", boss.arena == bowl and bowl.is_inside_tree() and Arena._ahead_bowl == null)
 	var yard = bowl.get_node_or_null("ArenaBowlDress/FleetYard")
 	_t.check("the yard built ahead is on the game bus once the bowl enters", yard != null
@@ -70,7 +84,23 @@ func _run() -> void:
 	_game.queue_free()
 	await physics_frame
 	_t.check("the game's exit frees what is still held", Requisition._ahead.is_empty() and not is_instance_valid(scooter))
+	_check_missing_kit()
 	quit(_t.verdict())
+
+
+func _check_missing_kit() -> void:
+	var fallback := Arena.new()
+	var original := BowlDress.asset_dir
+	BowlDress.asset_dir = "res://missing_bowl/"
+	while not fallback.build_step():
+		pass
+	BowlDress.asset_dir = original
+	var surfaces := fallback.get_children().filter(func(view):
+		return view.get_meta("bowl_surface", "") in ["Floor", "Bank", "RimWall", "Ramp", "Kicker"])
+	_t.check("a missing kit leaves every ride surface painted on both sides", surfaces.size() == 7 and surfaces.all(func(view):
+		var mat = view.material_override
+		return mat is StandardMaterial3D and mat.get_meta("greybox_checker", false) and mat.cull_mode == BaseMaterial3D.CULL_DISABLED))
+	fallback.free()
 
 
 func _held() -> int:

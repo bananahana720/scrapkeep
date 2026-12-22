@@ -4,7 +4,7 @@ extends SceneTree
 # 1. During Stage 1, unowned ParkRender2 stays hidden with shader_override_enabled == false,
 #    while prewarm_render() warms the next park's textures and pre-assigns the cached
 #    immutable override Shader.
-# 2. When Stage 2 claims ParkRender2, dress_floor() reuses Stage 1's cached override Shader
+# 2. When Stage 2 claims ParkRender2, dress_floor() reuses the Flume's cached override Shader
 #    resource and binds the shared Shader RID to ParkRender2's material without compiling
 #    a fresh override Shader.
 # 3. Switching across World 2 (Pit/Sinkhole), World 3 (Islands, then the Crown with no override), and back to
@@ -17,6 +17,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
+const CANYON := preload("res://assets/park/flume_canyon.gdshaderinc")
 const STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
 const DECKS := preload("res://assets/park/highdraft_strata.gdshaderinc")
 const BASALT := preload("res://assets/park/sinkhole_strata.gdshaderinc")
@@ -59,28 +60,30 @@ func _run() -> void:
 		and r1.material.shader_override.code.count(SLICKROCK.code) == 1)
 	_t.check("Stage 1 unowned ParkRender2 stays hidden with shader_override_enabled false",
 		not r2.visible and not r2.material.shader_override_enabled)
-	_t.check("Stage 1 prewarm assigns cached slickrock Shader to unowned ParkRender2",
-		r2.material.shader_override != null and is_same(r2.material.shader_override, r1.material.shader_override),
+	_t.check("Stage 1 prewarm assigns cached canyon Shader to unowned ParkRender2",
+		r2.material.shader_override != null and not is_same(r2.material.shader_override, r1.material.shader_override)
+		and r2.material.shader_override.code.count(CANYON.code) == 1,
 		"r2=%s r1=%s" % [r2.material.shader_override, r1.material.shader_override])
-	_t.eq("Stage 1 prewarm compiles exactly 1 cached override shader", int(stats1["override_shaders"]), 1)
+	_t.eq("Stage 1 prewarm compiles one override per distinct bank shader", int(stats1["override_shaders"]), 2)
 	_t.check("Stage 1 prewarm caches floor textures and binds shared shader RID",
 		int(stats1["warm_textures"]) >= 2 and int(stats1["shared_shader_binds"]) >= 1, str(stats1))
 	_t.check("ParkRender1 and ParkRender2 keep independent Terrain3DAssets",
 		r1.assets != null and r2.assets != null and r1.assets != r2.assets)
 
-	# 2. Claiming Stage 2 reuses Stage 1's cached override Shader and binds its shared RID.
+	# 2. Claiming Stage 2 reuses the Flume's cached override Shader and binds its shared RID.
+	var warm_shader: Shader = r2.material.shader_override
 	var s1_shader: Shader = r1.material.shader_override
 	var binds_before_s2 := int(stats1["shared_shader_binds"])
 	terrain.prepare(2)
 	terrain.use(2)
 	await process_frame
 	var stats2: Dictionary = ParkTerrain.prewarm_stats()
-	_t.check("Stage 2 ParkRender2 activates slickrock using the exact prewarmed Shader resource",
-		r2.visible and r2.material.shader_override_enabled and is_same(r2.material.shader_override, s1_shader))
-	_t.eq("Stage 2 adds 0 new override shaders to cache", int(stats2["override_shaders"]), 1)
+	_t.check("Stage 2 ParkRender2 activates canyon using the exact prewarmed Shader resource",
+		r2.visible and r2.material.shader_override_enabled and is_same(r2.material.shader_override, warm_shader))
+	_t.eq("Stage 2 adds 0 new override shaders to cache", int(stats2["override_shaders"]), int(stats1["override_shaders"]))
 	_t.check("Stage 2 binds the shared compiled Shader RID on ParkRender2",
 		int(stats2["shared_shader_binds"]) > binds_before_s2, "%d -> %d" % [binds_before_s2, int(stats2["shared_shader_binds"])])
-	_t.eq("Stage 2 shader carries slickrock exactly once", r2.material.shader_override.code.count(SLICKROCK.code), 1)
+	_t.eq("Stage 2 shader carries canyon exactly once", r2.material.shader_override.code.count(CANYON.code), 1)
 	_t.check("Stage 2 shader compiles with uniforms", not r2.material.shader_override.get_shader_uniform_list().is_empty())
 
 	# 3. World transitions (Pit -> Sinkhole -> Islands -> Crown -> Flume) keep cached shaders immutable and reusable.
@@ -123,8 +126,8 @@ func _run() -> void:
 	terrain.use(2)
 	await process_frame
 	var r_back: Node3D = terrain.park_ground(2).terrain3d
-	_t.check("Returning to Stage 2 reuses cached SLICKROCK shader with 0 new cache entries",
-		r_back.material.shader_override_enabled and is_same(r_back.material.shader_override, s1_shader)
+	_t.check("Returning to Stage 2 reuses cached canyon shader with 0 new cache entries",
+		r_back.material.shader_override_enabled and is_same(r_back.material.shader_override, warm_shader)
 		and int(ParkTerrain.prewarm_stats()["override_shaders"]) == count_before_return)
 
 	# 4. reset_for_tests clears static caches for --shuffle determinism.

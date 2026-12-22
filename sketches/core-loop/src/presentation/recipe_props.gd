@@ -152,6 +152,10 @@ static func _place(path: String, parent: Node3D, xform: Transform3D, prefix: Str
 		view.transform = xform * relative_transform(source, scene)
 		out.append(view)
 	scene.free()
+	# The copied meshes do not retain their PackedScene. Keep one reference
+	# with the views so the next copy can reuse the imported resource.
+	if not out.is_empty() and not preload("res://src/core/app_shell.gd").headless():
+		out[0].set_meta(&"recipe_source", packed)
 	return out
 
 

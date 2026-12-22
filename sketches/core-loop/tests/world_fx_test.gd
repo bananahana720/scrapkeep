@@ -373,7 +373,7 @@ func _park_sidecars() -> void:
 	var want_ambient := {
 		"park_dam": ["dam_swift", "dusk_quail", "puddle_toad", "weir_keeper"],
 		"park_flume": ["dam_swift", "dusk_quail", "puddle_toad", "weir_keeper"],
-		"park_pit": ["horned_lizard", "pit_burro", "prospector", "tube_bat"],
+		"park_pit": ["horned_lizard", "pit_burro", "prospector"],
 		"park_sinkhole": ["horned_lizard", "pit_burro", "prospector", "tube_bat"],
 		"park_islands": ["bighorn_lamb", "canyon_wren", "net_weaver"],
 		"park_crown": ["bighorn_lamb", "canyon_wren", "net_weaver"],

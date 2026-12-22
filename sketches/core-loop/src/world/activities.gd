@@ -819,14 +819,22 @@ func _arm(site: Site) -> void:
 
 
 func _on_launched(_velocity: Vector3) -> void:
-	_drop_ahead()
 	var flow = ctx.get("flow")
+	# A ride emits launched at the crest, in the very tick that takes the sites.
+	if flow != null and flow.has_method("riding_exit") and flow.riding_exit() and flow.state_name() == "launch":
+		return
+	_drop_ahead()
 	if flow == null or not flow.state_name() in ["gates", "launch"] or ctx.stages.is_world_last(ctx.run.stage):
 		return
 	_start_ahead(ctx.run.stage + 1)
 
 
 func _on_flow_changed(state: String) -> void:
+	if state == "launch" and ctx.flow.has_method("riding_exit") and ctx.flow.riding_exit():
+		_drop_ahead()
+		if not ctx.stages.is_world_last(ctx.run.stage):
+			_start_ahead(ctx.run.stage + 1)
+		return
 	if state != "victory":
 		return
 	_drop_ahead()
