@@ -338,7 +338,12 @@ func _skipped_when_engaged() -> void:
 	var flashes := []
 	game.flow.start_card.visibility_changed.connect(func(): flashes.append(game.flow.start_pick_open()))
 	game.ctx.spawner.strike(warden, "ram", 400.0)
-	_t.check("first ram can damage the guard without a crew", warden.posture() > before or warden.staggered())
+	_t.check("a ram without the water starts the fight and takes nothing", warden.chunks_left() == 3 and warden.posture() == before)
+	var guard = warden.posture_model()
+	guard.contact = true
+	game.ctx.spawner.strike(warden, "ram", 400.0)
+	guard.contact = false
+	_t.check("the first ride's ram takes a piece without a crew", warden.chunks_left() == 2)
 	_t.check("the Warden wakes without a yard or a card", game.flow.engaged() and not game.flow.gate.yard_ahead() and not game.flow.start_pick_open())
 	game.player.intent.brake_held = true
 	game.player.state.grounded = true

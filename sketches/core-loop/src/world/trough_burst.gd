@@ -109,7 +109,7 @@ func burst(reach: Vector2, stands: Transform3D, now: Transform3D, ball: Vector3,
 			piece.node.transform = Transform3D(piece.stands, at)
 			continue
 		var inward := moved.basis * (_trough.line.side(d) * -sin(angle) + Vector3.UP * cos(angle))
-		piece.node.transform = Transform3D(Basis(inward.cross(along), along, inward).orthonormalized(), at)
+		piece.node.transform = Transform3D(Basis(along.cross(inward), along, inward).orthonormalized(), at)
 		piece.speed = out * lerpf(OUT_MPS.x, OUT_MPS.y, _luck(k, 4)) + Vector3.UP * lerpf(UP_MPS.x, UP_MPS.y, _luck(k, 5)) \
 			+ (flat * KEEPS + _aside(flat, out, _luck(k, 9)) * ASIDE_MPS) * maxf(out.dot(flat.normalized()), 0.0)
 		piece.spin = Vector3(_luck(k, 6) - 0.5, _luck(k, 7) - 0.5, _luck(k, 8) - 0.5) * 2.0 * SPIN
