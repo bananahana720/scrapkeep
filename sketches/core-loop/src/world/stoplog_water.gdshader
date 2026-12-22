@@ -13,7 +13,7 @@ uniform float body_deep_m = 0.7;
 uniform float rise_m = 4.0;
 uniform float fade_m = 30.0;
 uniform float half_m = 20.0;
-uniform vec3 silt : source_color = vec3(0.31, 0.23, 0.17);
+uniform vec3 silt : source_color = vec3(0.46, 0.28, 0.16);
 uniform vec3 foam : source_color = vec3(0.78, 0.70, 0.60);
 
 varying float back_m;
@@ -42,6 +42,7 @@ void fragment() {
 	float streak = smoothstep(0.55, 0.98, sin(UV.y * half_m * 1.3 + sin(along * 0.21) * 2.0) * 0.5 + 0.5 + sin(along * 0.7) * 0.14);
 	float white = clamp(1.0 - back_m / 7.0 + streak * 0.35 + (1.0 - smoothstep(0.05, 0.35, deep_m)) * 0.5, 0.0, 1.0);
 	ALBEDO = mix(silt, foam, white);
-	ROUGHNESS = 0.25;
+	ROUGHNESS = 0.35;
+	SPECULAR = 0.25;
 	ALPHA = mix(0.78, 0.95, white);
 }

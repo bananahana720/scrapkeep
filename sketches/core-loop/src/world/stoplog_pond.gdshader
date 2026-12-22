@@ -3,8 +3,8 @@ shader_type spatial;
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 
 // The standing water behind the timbers of stoplogs.gd: brown silt water, wind ripples running to the wall.
-uniform vec3 silt : source_color = vec3(0.40, 0.29, 0.20);
-uniform vec3 glint : source_color = vec3(0.74, 0.70, 0.64);
+uniform vec3 silt : source_color = vec3(0.50, 0.31, 0.18);
+uniform vec3 glint : source_color = vec3(0.82, 0.68, 0.52);
 
 varying vec3 at;
 
@@ -27,7 +27,7 @@ void fragment() {
 	float grazing = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	float crest = smoothstep(0.62, 0.95, here) * near;
 	ALBEDO = mix(silt, glint, clamp(grazing * 0.55 + crest * 0.45, 0.0, 1.0));
-	ROUGHNESS = 0.12;
-	SPECULAR = 0.6;
+	ROUGHNESS = 0.3;
+	SPECULAR = 0.25;
 	ALPHA = 0.86;
 }
