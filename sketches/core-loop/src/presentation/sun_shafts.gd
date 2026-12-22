@@ -7,7 +7,7 @@ const DUST := preload("res://assets/textures/pbr/works_steel_wear.webp")
 const LEAST_FACING := 0.12
 const REACH_M := 70.0
 ## A hole in the roof stands in still dust, so its beam shows more than a window's.
-const ROOF_HAZE := 0.035
+const ROOF_HAZE := 0.07
 
 class Opening:
 	var corner: Vector3

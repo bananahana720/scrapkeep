@@ -29,7 +29,7 @@ vec3 hall_firelight(vec3 at, vec3 normal) {
 		float edge = max(1.0 - pow(far / max(hall_fires[k].w, 0.01), 4.0), 0.0);
 		lit += max(dot(normal, to / far), 0.0) * edge * edge / far;
 	}
-	return hall_fire * lit * 3.2;
+	return hall_fire * lit * 1.9;
 }
 
 vec3 hall_mirror(vec3 at, vec3 normal, vec3 from_eye, float rough) {

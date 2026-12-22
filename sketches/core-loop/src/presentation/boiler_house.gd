@@ -77,7 +77,7 @@ static func _stand(iron: Iron, row: Dictionary, x: float, y: float) -> void:
 	# The tall one stands before the boiler, turns under the roof and drops its steam in the main.
 	var foot: Vector3 = spot.call(RISER_AT, 0.0)
 	var top := y - at.y + 0.9
-	_pipe(iron, PackedVector3Array([foot, foot + Vector3.UP * top, Vector3(x, at.y + top, foot.z), Vector3(x, y, foot.z)]), RISER_R, 12, Iron.Paint.PRIMER)
+	_pipe(iron, PackedVector3Array([foot, foot + Vector3.UP * top, Vector3(x, at.y + top, foot.z), Vector3(x, y, foot.z)]), RISER_R, 12, Iron.Paint.IRON)
 	_collar(iron, foot + Vector3.UP * 0.08, Vector3.UP, RISER_R * 2.0, 0.16, Iron.Paint.IRON)
 	for high: float in [VALVE_Y - 0.7, VALVE_Y + 0.7, 8.6]:
 		_flange(iron, foot + Vector3.UP * high, Vector3.UP, RISER_R)

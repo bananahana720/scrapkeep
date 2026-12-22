@@ -15,8 +15,8 @@ enum Paint { TEAL, CREAM, ORANGE, IRON, PRIMER, YELLOW }
 enum Rivets { NONE, EDGE, ROWS, GRID }
 enum Scan { STAINED, LAYERS, BOARDS, CRACKED }
 
-const PAINTS := [Color(0.24, 0.52, 0.50), Color(0.86, 0.82, 0.72), Color(0.96, 0.47, 0.11),
-	Color(0.42, 0.50, 0.50), Color(0.58, 0.27, 0.18), Color(0.86, 0.62, 0.16)]
+const PAINTS := [Color(0.24, 0.52, 0.50), Color(0.86, 0.82, 0.72), Color(0.94, 0.56, 0.26),
+	Color(0.42, 0.50, 0.50), Color(0.50, 0.30, 0.22), Color(0.86, 0.62, 0.16)]
 ## Far from every edge, so a round bar shows no seam.
 const NO_EDGE := Vector2(400.0, 400.0)
 
