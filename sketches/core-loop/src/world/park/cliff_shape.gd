@@ -434,6 +434,11 @@ func stand_at(at_x: float, at_z: float) -> void:
 	dip = -RockBeds.dip(x, z)
 
 
+# Whether anyone can look between two tiles that meet at this point.
+func is_seam_open(_at: Vector3) -> bool:
+	return true
+
+
 # Whether a wall or its hem is in this cell of the ground, or in one of the cells around it for 2 rings.
 func is_near_wall(rings: int) -> bool:
 	if beside_wall or rings < 2:

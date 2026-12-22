@@ -182,5 +182,11 @@ func _no_rock() -> void:
 	off = FAR
 
 
+# A step on a deck ends in the stone of the deck itself, which reaches a little further in than BEHIND_M and is one piece.
+func is_seam_open(at: Vector3) -> bool:
+	stand_at(at.x, at.z)
+	return off > 0.0 or off < -BEHIND_M - 1.4
+
+
 func is_near_wall(rings: int) -> bool:
 	return not sheer and off < 0.0 and super(rings)

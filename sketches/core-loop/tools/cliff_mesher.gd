@@ -402,6 +402,8 @@ func _add_skirt() -> void:
 	var normal := _outward()
 	var inner := {}
 	for edge: Vector2i in open:
+		if not (shape.is_seam_open(points[edge.x]) or shape.is_seam_open(points[edge.y])):
+			continue
 		for p: int in [edge.x, edge.y]:
 			if not inner.has(p):
 				inner[p] = points.size()
