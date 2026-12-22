@@ -145,6 +145,9 @@ func _run() -> void:
 	_t.check("HUD on restores camp hints", _screens.camp_page().visible and line_card.visible, "")
 	_t.check("a dry line card shows on entering the walk", line_card != null and line_card.get_child_count() > 0
 		and line_card.get_child(0).text.length() > 10 and line_card.mouse_filter == Control.MOUSE_FILTER_IGNORE, str(line_card))
+	var line_box := (line_card as Control).get_global_rect()
+	var keys_box := (_screens.camp_page().find_child("WalkKeys", true, false).get_parent() as Control).get_global_rect()
+	_t.check("the line stands clear of the key strip", keys_box.size.x > 100.0 and not line_box.grow(6.0).intersects(keys_box), "%s, %s" % [line_box, keys_box])
 	_t.eq("the flow stays on the title", flow.state_name(), "title")
 	_t.check("the run is not in play", not flow.in_play(), "")
 	_t.check("the ball is unfrozen", not player.frozen(), "")
