@@ -123,16 +123,17 @@ func _check_wall(id: String, face: float) -> void:
 	var bounds: AABB = _dest().bounds_of(id)
 	var at := bounds.get_center()
 	var dir := -Vector3(sin(deg_to_rad(face)), 0.0, cos(deg_to_rad(face)))
-	var got := await _ram(Vector2(at.x, at.z), -dir)
+	var got := await _ram(Vector2(at.x, at.z), dir)
 	_t.check("%s: it breaks" % id, _dest().state_of(id) != "intact", _dest().state_of(id))
 	_t.check("%s: the ball goes through" % id, got.through > 1.0, str(got))
 	_t.check("%s: the ball keeps its speed" % id, got.lowest >= got.before * KEEP, str(got))
 	print("MEASURE %s: speed %.1f, lowest %.1f" % [id, got.before, got.lowest])
 	# Planted fault: the rock beside it does not break, so the same ram must fail the speed check.
 	await _fresh()
-	var jamb: AABB = _dest().bounds_of(id + "_jamb_back")
+	var jamb: AABB = _dest().bounds_of(id + "_jamb_w")
 	var rock := Vector2(jamb.get_center().x, jamb.get_center().z)
-	var stopped := await _ram(rock, -dir)
+	var across := Vector3(cos(deg_to_rad(face)), 0.0, -sin(deg_to_rad(face)))
+	var stopped := await _ram(rock, across)
 	_t.check("planted fault: ramming solid rock fails the speed check", not stopped.lowest >= stopped.before * KEEP, str(stopped))
 
 
@@ -150,29 +151,27 @@ func _check_short_cut() -> void:
 	print("MEASURE sealed_crosscut: speed %.1f, lowest %.1f" % [got.before, got.lowest])
 
 
-func _lit(id: String) -> bool:
-	for marker in get_nodes_in_group(SmashKits.LAMP_GROUP):
-		var p: Vector3 = (marker as Node3D).global_position
-		var c: Vector3 = _dest().bounds_of(id).get_center()
-		if Vector2(p.x - c.x, p.z - c.z).length() < 2.5:
-			return true
-	return false
+func _lamps_lit() -> int:
+	return get_nodes_in_group(SmashKits.LAMP_GROUP).size()
 
 
+# The park's own lamp row, filled out with its model as a drawn park fills it.
 func _check_lamp() -> void:
-	await _fresh()
-	if not _game.ctx.destructibles.has_piece("sink_lamp_1"):
-		_t.check("the first lamp is in the park", false)
+	var row: Dictionary = {}
+	for at: Dictionary in _game.ctx.terrain.map().park.destructible_rows:
+		if at["id"] == "sink_lamp_1":
+			row = at
+	if not _t.check("the first lamp is in the park", not row.is_empty()):
 		return
-	# Lamp markers live on the drawn model, which a headless park leaves out.
-	var drawn := not get_nodes_in_group(SmashKits.LAMP_GROUP).is_empty()
-	if not drawn:
-		return
-	_t.check("the lamp is lit while it stands", _lit("sink_lamp_1"))
-	_t.check("planted fault: the unlit check fails on a standing lamp", not (not _lit("sink_lamp_1")))
-	_strike("sink_lamp_1")
-	await _ticks(2)
-	_t.check("a broken lamp is dark", not _lit("sink_lamp_1"))
+	var before := _lamps_lit()
+	var built: Dictionary = SmashKits.rows([row], Callable(_game.ctx.terrain, "height"), true)[0]
+	root.add_child(built.visual)
+	_t.check("a standing lamp post is a lamp", _lamps_lit() == before + 1)
+	_t.check("planted fault: an unbroken post fails the dark check", not _lamps_lit() == before)
+	built.on_break.call(built.id, built.at)
+	_t.check("a broken lamp is dark", _lamps_lit() == before)
+	built.visual.queue_free()
+	built.remains.free()
 
 
 func _walking() -> Node:
