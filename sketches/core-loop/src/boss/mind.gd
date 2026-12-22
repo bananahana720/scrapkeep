@@ -15,6 +15,7 @@ const MindGloves := preload("res://src/boss/mind_gloves.gd")
 const ClockHand := preload("res://src/boss/mind_clock_hand.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
+const Habits := preload("res://src/combat/habits.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 
 const BOSS_ID := "mind"
@@ -278,7 +279,7 @@ func _step_room(delta: float) -> void:
 	room.step(delta, ball, kit.anchor_body if kit != null and kit.hooked else null)
 	hand.step(delta, ball)
 	gloves.global_position = Vector3(warden.global_position.x, _top(), warden.global_position.z) if is_instance_valid(warden) else gloves.global_position
-	gloves.step(delta, guard.cover if state == FIGHT else "", guard.gloves, state == FIGHT and phase == LAST_PHASE)
+	gloves.step(delta, guard.cover if state == FIGHT else "", guard.gloves, state == FIGHT and phase == LAST_PHASE, guard_open() and not _struck)
 	if beat.running:
 		room.show_beat(_rings_lit(), guard_open(), 1.0 - beat.within())
 	else:
@@ -437,7 +438,8 @@ func machine_blow(result: Dictionary, kind: String) -> Dictionary:
 
 func _show_habit() -> void:
 	if warden.fleet != null:
-		warden.fleet.mind_adapt("ram" if guard.cover == MindGuard.SIDES else "smash", MindGloves.ICONS[guard.cover], warden.global_position + Vector3.UP * 5.0)
+		var habit := "ram" if guard.cover == MindGuard.SIDES else "smash"
+		warden.fleet.mind_adapt(habit, Habits.BRACES[habit]["icon"], warden.global_position + Vector3.UP * 5.0)
 
 
 func _on_cabinet_burst(at: Vector3) -> void:
@@ -643,20 +645,20 @@ func music_state() -> Dictionary:
 
 # The one thing to do now.
 func plate_reading(_warden = null) -> Dictionary:
-	return {"phase": phase if active() else 0, "open": guard_open(), "job": _job()}
+	return {"phase": phase if active() else 0, "open": guard_open(), "job": job()}
 
 
-func _job() -> String:
+func job() -> String:
 	if not active() or not is_instance_valid(warden):
 		return ""
 	if phase == LAST_PHASE:
 		return "mind_strike" if guard_open() else "mind_behind"
 	if guard_open() and not _struck:
 		return {"": "mind_strike", MindGuard.SIDES: "mind_over", MindGuard.TOP: "mind_side"}[guard.cover]
-	return "mind_weight" if phase == 3 and _weight_ready() != null else "mind_dodge"
+	return "mind_weight" if phase == 3 and weight_ready() != null else "mind_dodge"
 
 
-func _weight_ready():
+func weight_ready():
 	var best = null
 	for weight in room.weights:
 		if weight.hookable() and (best == null or weight.global_position.distance_squared_to(ctx.player.ball_position()) < best.global_position.distance_squared_to(ctx.player.ball_position())):
@@ -666,9 +668,9 @@ func _weight_ready():
 
 func plate_targets(_warden = null) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	match _job():
+	match job():
 		"mind_weight":
-			out.append({"at": _weight_ready().global_position, "what": "latch"})
+			out.append({"at": weight_ready().global_position, "what": "latch"})
 		"mind_strike", "mind_side":
 			out.append({"at": warden.global_position + Vector3.UP * 1.6, "what": "", "show_tag": false})
 		"mind_over":
@@ -684,4 +686,4 @@ func objective_text() -> String:
 		"mind_over": "Its gloves cover the sides. Come in over the top.",
 		"mind_side": "Its gloves cover the top. Hit it from the side.",
 		"mind_weight": "Hook a hanging weight and hold on to jam the clock.",
-		"mind_behind": "Its last glove faces you. Get behind it."}.get(_job(), "")
+		"mind_behind": "Its last glove faces you. Get behind it."}.get(job(), "")

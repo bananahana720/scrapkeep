@@ -5,8 +5,8 @@ extends Node3D
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const Icons := preload("res://src/ui/icons.gd")
 const MindGuard := preload("res://src/boss/mind_guard.gd")
 
 const MODEL := "res://assets/models/bosses/mind_hand.glb"
@@ -19,13 +19,15 @@ const AWAY_R := 7.0
 const SPIN := 0.5
 const SETTLE := 6.0
 const GLOW_SECONDS := 0.35
-const ICONS := {MindGuard.SIDES: "trg_on_speed_tier_up", MindGuard.TOP: "trg_on_smash"}
+const ARROW_R := 7.0
+const ARROW_BOB := 0.7
 
 var facing := Vector3.FORWARD
 
 var _hands: Array[Node3D] = []
 var _flying: Array[Dictionary] = []
-var _sign: Sprite3D
+var _from_above: Node3D
+var _from_sides: Node3D
 var _clock := 0.0
 var _glow := 0.0
 var _plate: StandardMaterial3D
@@ -40,13 +42,37 @@ func _init() -> void:
 		hand.visible = false
 		add_child(hand)
 		_hands.append(hand)
-	_sign = Sprite3D.new()
-	_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_sign.no_depth_test = true
-	_sign.pixel_size = 0.03
-	_sign.modulate = Palette.HAZARD
-	_sign.visible = false
-	add_child(_sign)
+	var lit := Palette.solid(Palette.ANCIENT, 1.4, false)
+	lit.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_from_above = Node3D.new()
+	for turn in 2:
+		var down := _arrow(lit)
+		down.rotation = Vector3(0.0, PI * 0.5 * turn, -PI * 0.5)
+		_from_above.add_child(down)
+	add_child(_from_above)
+	_from_sides = Node3D.new()
+	for k in 4:
+		var inward := _arrow(lit)
+		inward.position = Vector3.RIGHT.rotated(Vector3.UP, -TAU * k / 4.0) * ARROW_R + Vector3.UP * 0.4
+		inward.rotation.y = PI - TAU * k / 4.0
+		_from_sides.add_child(inward)
+	add_child(_from_sides)
+
+
+# A flat arrow that points along +x: the way in the gloves leave clear.
+func _arrow(material: Material) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = PropMeshes.cached_mesh("mind_way_in", func() -> ArrayMesh:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		PropMeshes.bevel_box(st, Vector3(-0.9, 0.0, 0.0), Vector3(1.8, 0.16, 0.7), 0.04)
+		for p in [Vector3(0.0, 0.08, -1.2), Vector3(1.6, 0.08, 0.0), Vector3(0.0, 0.08, 1.2), Vector3(0.0, -0.08, -1.2), Vector3(0.0, -0.08, 1.2), Vector3(1.6, -0.08, 0.0)]:
+			st.add_vertex(p)
+		st.generate_normals()
+		return st.commit())
+	view.material_override = material
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
 
 
 func _glove() -> Node3D:
@@ -73,8 +99,8 @@ func _glove() -> Node3D:
 	return root
 
 
-# `cover` names the way they block, `left` how many are left, `lone` the last glove that turns to face the ball.
-func step(delta: float, cover: String, left: int, lone: bool) -> void:
+# While the guard is `open`, an arrow shows the way in. `cover` names the way they block, `left` how many are left, `lone` the last glove that turns to face the ball.
+func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> void:
 	_clock += delta
 	_glow = maxf(0.0, _glow - delta)
 	_plate.emission_energy_multiplier = FlashGuard.emit(0.5 + 2.0 * _glow / GLOW_SECONDS)
@@ -95,10 +121,11 @@ func step(delta: float, cover: String, left: int, lone: bool) -> void:
 			stance = Basis.looking_at(Vector3.UP, out)
 		hand.position = hand.position.lerp(want, ease)
 		hand.quaternion = hand.quaternion.slerp(stance.get_rotation_quaternion(), ease)
-	_sign.visible = cover != "" and not lone
-	if _sign.visible:
-		_sign.texture = Icons.texture(ICONS[cover])
-		_sign.position = Vector3.UP * 9.6
+	var bob := 0.0 if MotionPrefs.reduced_motion else ARROW_BOB * absf(sin(_clock * 4.0))
+	_from_above.visible = open and cover == MindGuard.SIDES and not lone
+	_from_above.position.y = 8.6 + bob
+	_from_sides.visible = open and cover == MindGuard.TOP and not lone
+	_from_sides.scale = Vector3.ONE + Vector3(1.0, 0.0, 1.0) * 0.12 * bob
 	_step_flying(delta)
 
 

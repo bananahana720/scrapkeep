@@ -6,7 +6,6 @@ extends Node3D
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const Shower := preload("res://src/world/salvage_shower.gd")
 const Weight := preload("res://src/boss/mind_weight.gd")
 
 const FLOOR_R := 36.0
@@ -227,7 +226,6 @@ func _burst(box: Node3D, velocity: Vector3) -> void:
 		add_child(card)
 		card.global_position = at + Vector3(sin(k * 2.4), 0.5 * cos(k * 1.7), cos(k * 2.4))
 		_cards.append({"node": card, "velocity": velocity * 0.55 + Vector3(sin(k * 2.4) * 6.0, 7.0 + k % 5, cos(k * 2.4) * 6.0), "left": 1.8})
-	Shower.spill(self, to_local(at), 0.0, 0.35)
 	box.queue_free()
 	cabinet_burst.emit(at)
 

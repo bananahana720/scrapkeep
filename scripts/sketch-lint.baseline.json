@@ -167,7 +167,6 @@
   },
   "L12": {
     "sketches/core-loop/src/boss/boss.gd": 1,
-    "sketches/core-loop/src/boss/mind.gd": 3,
     "sketches/core-loop/src/build/maker_bonuses.gd": 2,
     "sketches/core-loop/src/combat/combat.gd": 15,
     "sketches/core-loop/src/combat/crew_fitter.gd": 1,

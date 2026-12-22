@@ -104,7 +104,7 @@ func _play(who: String) -> void:
 		var ball: Vector3 = player.ball_position()
 		if OS.has_environment("TRACE") and fmod(clock, 0.5) < 1.0 / hz:
 			print("  %.1f s beat %.1f r %.1f up %.1f v %.1f open %s cover %s blows %d" % [clock, mind.beat.position if mind.beat.running else -1.0,
-				Vector2(ball.x - mind.warden.global_position.x, ball.z - mind.warden.global_position.z).length(), ball.y - mind._top(),
+				Vector2(ball.x - mind.warden.global_position.x, ball.z - mind.warden.global_position.z).length(), ball.y - mind.warden.global_position.y,
 				player.body().linear_velocity.length(), mind.guard_open(), mind.guard.cover, mind.guard.blows])
 		var out: Vector3 = ball - mind.warden.global_position
 		out.y = 0.0
@@ -128,9 +128,9 @@ func _play(who: String) -> void:
 					_roll(danger)
 				elif mind.phase == 4 and not mind.guard_open():
 					_roll(_round_the_back(out))
-				elif mind.phase == 3 and mind._job() == "mind_weight" and mind.guard.idle_cycles >= 0 and not player.kit.hooked:
+				elif mind.phase == 3 and mind.job() == "mind_weight" and mind.guard.idle_cycles >= 0 and not player.kit.hooked:
 					_roll(side)
-					var weight = mind._weight_ready()
+					var weight = mind.weight_ready()
 					if weight.global_position.distance_to(ball) < 32.0:
 						player.grapple_to(weight.global_position, Vector3.DOWN, weight)
 				elif mind.guard_open() and seen_open > REACT:
