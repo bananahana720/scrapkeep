@@ -4,7 +4,8 @@ extends SceneTree
 #   - whoever rolls out to the north, past the gate or far beside it, starts the run, and the ball keeps its
 #     speed and its way; nothing pulls it into the gate;
 #   - a ball that lies in the gate is thrown, however slowly it came;
-#   - rolling about in Camp, all the way round the gate too, never starts a run;
+#   - rolling about in Camp, all the way round the gate too, never starts a run, and neither does a ball that
+#     slides over the line while its player steers it back;
 #   - on every other side the ground climbs until the ball rolls back, at full boost and with jumps, and nobody is
 #     put back at the start;
 #   - a ball that does fall out of the world comes back behind a short dark.
@@ -50,6 +51,7 @@ func _run() -> void:
 		await process_frame
 	await _rock()
 	await _round()
+	await _turn_round()
 	await _fall()
 	await _way_out("beside the gate", Vector2(15.0, Gate.GONE_Z + 8.0), Vector3(3.0, 0.0, -19.0), false)
 	await _way_out("far beside the gate, slowly", Vector2(48.0, Gate.GONE_Z + 2.0), Vector3(1.0, 0.0, -4.0), false)
@@ -63,6 +65,9 @@ func _rule() -> void:
 	_t.check("one that stands has not", not Gate.leaves(out, Vector3.ZERO))
 	_t.check("one that comes back has not", not Gate.leaves(out, Vector3(0.0, 0.0, 20.0)))
 	_t.check("one that crosses in front of the line has not", not Gate.leaves(Vector3(0.0, 1.0, -95.0), Vector3(5.0, 0.0, -30.0)))
+	_t.check("one whose player steers on has left", Gate.leaves(out, Vector3(0.0, 0.0, -20.0), Vector3(0.6, 0.0, -0.8)))
+	_t.check("one whose player turns it round has not", not Gate.leaves(out, Vector3(0.0, 0.0, -20.0), Vector3(0.9, 0.0, 0.3)))
+	_t.check("but far enough out it has all the same", Gate.leaves(Vector3(0.0, 1.0, Gate.FAR_GONE_Z - 1.0), Vector3(0.0, 0.0, -20.0), Vector3.BACK))
 
 
 func _set_down(at: Vector2, velocity := Vector3.ZERO) -> void:
@@ -121,6 +126,22 @@ func _round() -> void:
 			break
 	_source.hold = {}
 	_t.check("a round behind the gate stays a round", reached == ROUND.size() and _game.flow.state_name() == "title", "%d of %d, at %s, %s" % [reached, ROUND.size(), _here().round(), _game.flow.state_name()])
+
+
+# Over the bank at full roll, then steered back: the ball slides on beyond the line, and comes home.
+func _turn_round() -> void:
+	_set_down(Vector2(-8.0, -98.0), Vector3(0.0, 0.0, -22.0))
+	var farthest := 0.0
+	_source.hold = {"move": Vector2(0.0, 1.0)}
+	for i in 8 * Engine.physics_ticks_per_second:
+		_game.camera.snap(Vector3.FORWARD if _here().z > Gate.GONE_Z + 5.0 and farthest > Gate.GONE_Z + 5.0 else Vector3.BACK)
+		await physics_frame
+		farthest = minf(farthest, _here().z)
+		if _game.flow.state_name() != "title" or _game.launch_take.busy() or farthest < Gate.GONE_Z and _here().z > Gate.GONE_Z + 20.0:
+			break
+	_source.hold = {}
+	_t.check("a ball that is turned round beyond the line comes home", farthest < Gate.GONE_Z and _here().z > Gate.GONE_Z + 20.0
+		and not _game.launch_take.busy() and _game.flow.state_name() == "title", "as far as %.0f, now %.0f" % [farthest, _here().z])
 
 
 func _fall() -> void:

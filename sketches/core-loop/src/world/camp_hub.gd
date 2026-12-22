@@ -558,7 +558,7 @@ func _physics_process(delta: float) -> void:
 	var here := to_local_point(game.player.ball_position())
 	var going: Vector3 = game.player.planar_velocity()
 	var ready := _takes_station_input()
-	if gate.step(delta, here, going, ready, _motion_enabled()) or ready and Gate.leaves(here, going):
+	if gate.step(delta, here, going, ready, _motion_enabled()) or ready and Gate.leaves(here, going, game.player.drive_heading()):
 		game.launch_from_gate()
 	fence.step(delta, here, going)
 	if here.y < land.height(here.x, here.z) + FALL_BELOW and _rescue == null and not game.launch_take.busy():

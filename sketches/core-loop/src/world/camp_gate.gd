@@ -10,6 +10,10 @@ const Recipes := preload("res://src/world/park/park_recipes.gd")
 const STANDS_MPS := 0.6
 # North of this, in Camp's metres, over the last bank, a ball on its way out has left.
 const GONE_Z := -116.0
+# From here on it has left even if its player would sooner turn round.
+const FAR_GONE_Z := -150.0
+# Whoever steers at least this much northward, as a share of all they steer, does not want to turn round.
+const ONWARD := 0.3
 # In the gate's own metres, its mouth towards +Z.
 const CRADLE_X := 2.3
 const CRADLE_Z := [-3.4, 2.9]
@@ -84,9 +88,12 @@ func holds(at: Vector3) -> bool:
 	return absf(here.x) < CRADLE_X and here.z > CRADLE_Z[0] and here.z < REACH_Z and here.y < 3.0
 
 
-# Whether a ball there, moving so, both in Camp's metres, is on its way out into the country.
-static func leaves(at: Vector3, velocity: Vector3) -> bool:
-	return at.z < GONE_Z and velocity.z < -STANDS_MPS
+# Whether a ball there, moving so, both in Camp's metres, is on its way out into the country. `steered` is the way
+# its player steers it, ZERO if they let it roll: a ball that only slides on while they turn it round stays.
+static func leaves(at: Vector3, velocity: Vector3, steered := Vector3.ZERO) -> bool:
+	if at.z > GONE_Z or velocity.z > -STANDS_MPS:
+		return false
+	return at.z < FAR_GONE_Z or steered.is_zero_approx() or -steered.normalized().z > ONWARD
 
 
 # `at` and `velocity` are the ball's in Camp's metres. True in the one step that takes the ball,
