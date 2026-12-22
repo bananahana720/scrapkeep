@@ -132,12 +132,6 @@ func _tool_detail() -> void:
 		_bolts.append(bolt)
 		var speck := _nut(_hump, 0.16 + 0.07 * (i % 3), axis * 4.7, _dark)
 		_dust.append(speck)
-	for n in _brood.size():
-		var bug := _brood[n]
-		_ring(bug, 0.86, Vector3.UP * 0.25, _iron)
-		for side in [-1, 1]:
-			_box(bug, Vector3(0.44, 0.64, 1.93), Vector3(side * 0.95, -0.19, 0), _iron)
-			_nut(bug, 0.18, Vector3(side * 0.53, 0.37, 0.8), _gold)
 	# Cast knuckle and two offset telescoping spars above the brush head.
 	_clutch = _nut(_broom, 1.8, Vector3(0, 1.65, 9.1), _iron)
 	_ring(_clutch, 1.25, Vector3.UP * 0.65, _hot)
@@ -335,6 +329,28 @@ func line_shaft(radius: float) -> void:
 	stone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+# The broom can fling a fitter straight through the chase camera.
+func _brood_finish(source: StandardMaterial3D) -> StandardMaterial3D:
+	var mat := source.duplicate() as StandardMaterial3D
+	Palette.fade_scenery(mat)
+	return mat
+
+
+func _build_brood() -> void:
+	var iron := _brood_finish(_iron)
+	var mint := _brood_finish(_mint)
+	var gold := _brood_finish(_gold)
+	var dark := _brood_finish(_dark)
+	for i in Floors.LEAVES:
+		var bug := _nut(_tools, 1.1, Vector3.ZERO, dark)
+		_nut(bug, 0.42 + 0.2 * (i % 3), Vector3.UP * 0.65, mint)
+		_brood.append(bug)
+		_ring(bug, 0.86, Vector3.UP * 0.25, iron)
+		for side in [-1, 1]:
+			_box(bug, Vector3(0.44, 0.64, 1.93), Vector3(side * 0.95, -0.19, 0), iron)
+			_nut(bug, 0.18, Vector3(side * 0.53, 0.37, 0.8), gold)
+
+
 func build_tools() -> void:
 	_tools = Node3D.new()
 	add_child(_tools)
@@ -346,10 +362,7 @@ func build_tools() -> void:
 	_box(_broom, Vector3(0.48, 0.21, 18), Vector3(0, 1.77, 18), _danger)
 	for i in 10:
 		_box(_broom, Vector3(0.6, 0.15, 1.6), Vector3(0, 0.1, 9.0 + 2 * i), _gold).rotation.y = 0.55
-	for i in Floors.LEAVES:
-		var bug := _nut(_tools, 1.1, Vector3.ZERO, _dark)
-		_nut(bug, 0.42 + 0.2 * (i % 3), Vector3.UP * 0.65, _mint)
-		_brood.append(bug)
+	_build_brood()
 	_mark = _ring(_tools, 5, Vector3.ZERO, _danger)
 	_tool_detail()
 	_slab = _box(_tools, Vector3(6, 0.6, 5), Vector3.ZERO, _iron)
