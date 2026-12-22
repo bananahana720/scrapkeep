@@ -23,7 +23,7 @@ const TINTS := {
 }
 const KINDS := ["channel", "kicker", "pipe", "board", "crane", "post", "prop"]
 const BAND_M := 4.0
-## Water drags a ball whose underside is this close to the channel's surface.
+## Water drags a ball this close above or below the channel's surface, and none that passes under the channel.
 const WET_M := 1.8
 const PUSH_MPS2 := 14.0
 ## How fast water in a bend brings the ball's travel round to the channel's heading, per second.
@@ -391,7 +391,7 @@ func _push_along(ball: Vector3, velocity: Vector3) -> void:
 		return
 
 
-## Where along `path` a ball touches the channel, or null when it is elsewhere or in the air.
+## Where along `path` a ball touches the channel, or null when it is elsewhere, in the air or underneath.
 static func _place_in(path: Array, ball: Vector3) -> PipeSweep.Frame:
 	var near: PipeSweep.Frame = path[0]
 	for f: PipeSweep.Frame in path:
@@ -401,7 +401,7 @@ static func _place_in(path: Array, ball: Vector3) -> PipeSweep.Frame:
 	var across := rel.dot(near.right)
 	if absf(rel.dot(near.forward)) > PipeSweep.STEP_M * 2.0 or absf(across) > near.half + 1.0:
 		return null
-	return near if rel.dot(near.up) - PipeSweep.rise(near, across) <= WET_M else null
+	return near if absf(rel.dot(near.up) - PipeSweep.rise(near, across)) <= WET_M else null
 
 
 ## A sideways force, at right angles to the travel, so it turns a ball without spending its speed. No

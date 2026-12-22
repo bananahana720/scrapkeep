@@ -20,6 +20,7 @@ const T := preload("res://tests/support/t.gd")
 #    its kick the same keys stay low;
 #  - skill pays: holding forward only is the slowest way out, and a boost, the grate and the high
 #    road each leave faster;
+#  - the roof's water takes a ball on the roof and leaves one on the yard floor below it alone;
 #  - the ball is never hidden: every face of the building carries the see-through cut; planted, a
 #    plain mesh does not.
 # The harpoon also cannot take the gantry's hook, which no line may hang from.
@@ -34,6 +35,9 @@ const HALL_MPS := 50.0
 const PAYS_MPS := 3.0
 ## How far west an overshoot may run before the wall has turned it.
 const TURNED_X := -30.0
+## The same spot by the hall's east wall, on the roof's water and on the yard floor under it.
+const ON_ROOF := Vector3(146.0, 21.0, 498.0)
+const IN_YARD := Vector3(146.0, 1.4, 498.0)
 
 var _t := T.new("pipe_works_test")
 var _game: Node
@@ -52,6 +56,8 @@ func _run() -> void:
 	_lines = Lines.all()
 	for row: Dictionary in _park["pipe_rows"]:
 		_t.eq("row %s is accepted" % row["id"], PipeWorks.validate_row(row), "")
+	_t.eq("a ball on the roof is in the roof's water", _game.world.pipe_works.channel_under(ON_ROOF), "spill_chute")
+	_t.eq("a ball in the yard under the roof's edge is in no water", _game.world.pipe_works.channel_under(IN_YARD), "")
 	var over: Dictionary = await _drive("over -3 v19")
 	await _two_ways(over)
 	await _overshoot()
