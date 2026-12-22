@@ -2,14 +2,12 @@ extends RefCounted
 
 const Count := preload("res://src/combat/dam_count.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-const AppShell := preload("res://src/core/app_shell.gd")
 const CORE_RADIUS := 4.6
 const TIMBER_TIME := 1.2
 
 # The winch yields to the rider. Use the combat door for the hit, but
 # don't leave a solid kinematic body across the takeoff or the runout.
 class GatePosture extends "res://src/combat/boss_posture.gd":
-	var mounted_warden: WeakRef
 	var contact := false
 
 	func judge(hit: Dictionary) -> Dictionary:
@@ -35,25 +33,28 @@ var riding := false
 var timber := false
 var _running := false
 var _struck := false
+var _entry_speed := 0.0
 var _recoil := 0.0
 var _clock := 0.0
 var _view
 var _trace := OS.has_environment("DAM_TRACE")
-var _after := ""
-var _after_time := 0.0
+var _after: Array[Dictionary] = []
+var _source := ""
 
 
 func install(w) -> void:
 	w.replace_posture(GatePosture.new())
-	w.posture_model().chunks = 3
+	w.posture_model().chunks = w.chunk_count()
+	w.set_meta("plate_name", "Dam Warden")
 	w.hide_placeholder_body()
 	for child in w.get_children():
 		if child is CollisionShape3D:
 			child.disabled = true
-	if not AppShell.headless():
-		_view = preload("res://src/presentation/dam_winch.gd").new()
-		w.add_child(_view)
-		_view.build(w)
+	w.set_meta("warden_hint", "")
+
+
+func bind_winch(view) -> void:
+	_view = view
 
 
 func jam_gates(seconds: float) -> void:
@@ -102,6 +103,8 @@ func step(w, delta: float) -> void:
 	if not _running:
 		_running = true
 		_log(w, "start")
+		if _trace:
+			ctx.events.player_hit.connect(_record_hit.bind(w))
 	_clock += delta
 	_recoil = move_toward(_recoil, 0.0, delta * 0.55)
 	var before := count.lamps()
@@ -116,9 +119,8 @@ func step(w, delta: float) -> void:
 	if _trace:
 		if Engine.get_physics_frames() % 30 == 0:
 			_log(w, "roll")
-		if _after != "" and _clock >= _after_time:
-			_log(w, _after)
-			_after = ""
+		while not _after.is_empty() and _clock >= _after[0].at:
+			_log(w, _after.pop_front().event)
 	var base := foot(w)
 	var rel := ball - base
 	var wide := 42.0 if count.jammed else Count.SPAN
@@ -128,8 +130,8 @@ func step(w, delta: float) -> void:
 		return
 	# The first ripple reaches a running ball before the falling lip.
 	# No steering force. A crosswise roll stays crosswise.
-	if rel.z < 0.0 and count.time > 1.0 and speed > 10.0 and v.z > 8.0 and speed < 19.0:
-		player.add_external_accel(Vector3(v.x, 0, v.z).normalized() * 20.0)
+	if rel.z < 0.0 and count.time > 1.0 and speed > 8.0 and v.z > 5.0 and speed < 19.0:
+		player.add_external_accel(Vector3(v.x, 0, v.z).normalized() * 38.0)
 	if not sheet_live():
 		return
 	if count.phase == 2 and timber:
@@ -147,18 +149,21 @@ func step(w, delta: float) -> void:
 		if not _struck and absf(rel.x) <= Count.SPAN and absf(rel.z - 5.0) <= 5.0 and rel.y < 4.0:
 			_hurt(w, "water")
 		return
-	if v.z <= 0.0 or _struck:
+	if v.z <= 0.0:
 		_leave(w)
 		return
 	if not riding:
 		if rel.z > Count.RUN - 7.0 or rel.y > Count.RISE:
 			return
 		riding = true
+		_entry_speed = speed
 		w.fleet.events().world_fact.emit("ride_sheet", ball)
 		_log(w, "ride")
 	var distance := Count.RUN - rel.z
 	var ground := lerpf(base.y + Tuning.RADIUS, 0.0, rel.z / Count.RUN)
-	player.add_external_accel(Count.lift(distance, ball.y - ground, v, player.tuning.f("gravity")))
+	var lift := Count.lift(distance, ball.y - ground, v, player.tuning.f("gravity"))
+	var skim := Vector3(v.x, 0, v.z).normalized() * clampf((_entry_speed - speed) * 8.0, 0.0, 16.0)
+	player.add_external_accel(lift + skim)
 	if ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS:
 		var posture: GatePosture = w.posture_model()
 		posture.contact = true
@@ -198,18 +203,22 @@ func _leave(w) -> void:
 
 func _hurt(w, kind: String) -> void:
 	_struck = true
+	_source = kind
 	w.hit_player.emit(0.20 * w.fleet.ctx.run.max_hp, Vector3(0, 3, -9))
-	_log(w, kind)
-	_after = "after_" + kind
-	_after_time = _clock + 0.12
+	_source = ""
+
+
+func _record_hit(amount: float, source: String, w) -> void:
+	if not is_instance_valid(w):
+		return
+	var event := "hit_%s_%.2f" % [_source if _source else source.replace(" ", "-"), amount]
+	_log(w, event)
+	_after.append({"event": "after_" + event, "at": _clock + 0.12})
 
 
 func _clunk(w) -> void:
-	var sound = preload("res://src/presentation/world_fx/world_fx_anchor.gd").WorldSound.audio
-	if is_instance_valid(sound):
-		sound.play_at("warden_gate_refused", crest(w), 5.0, 0.78 + 0.14 * count.lamps(), "SFX", "warden_gate_clunk")
-		if count.live():
-			sound.play_at("ride_sheet", foot(w), 4.0, 1.0, "SFX", "sluice_gush_roar")
+	if _view != null:
+		_view.clunk(self, w)
 	_log(w, "lamp")
 
 
@@ -219,6 +228,6 @@ func _log(w, event: String) -> void:
 	var ball: Vector3 = w.fleet.ctx.player.shown_position()
 	var v: Vector3 = w.fleet.ctx.player.body().linear_velocity
 	var run = w.fleet.ctx.run
-	print("SLUICE %d %.3f %d %s %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %d %.2f" % [
+	print("SLUICE %d %.3f %d %s %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %d %.2f %.2f" % [
 		Engine.get_process_frames(), _clock, count.phase, event, run.hp, Vector2(v.x, v.z).length(),
-		ball.x, ball.y, ball.z, v.x, v.y, v.z, count.lane, count.time])
+		ball.x, ball.y, ball.z, v.x, v.y, v.z, count.lane, count.time, run.max_hp])

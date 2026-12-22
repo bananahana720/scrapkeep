@@ -224,7 +224,7 @@ const EVENT_RHYTHMS := {
 }
 
 const PARKS := [
-	{"map": "park_dam", "warden_hint": ""},
+	{"map": "park_dam"},
 	{"map": "park_flume", "name": "The Flume"},
 	{"map": "park_pit", "packs": PACKS_DIG_BASE},
 	{"map": "park_sinkhole", "packs": PACKS_DEEP_BASE},

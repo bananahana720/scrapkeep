@@ -919,8 +919,12 @@ static func pulse_cycle(at_stage := 0) -> float:
 	return ChallengeDials.floored(PULSE_CYCLE, ChallengeDials.stage_mult("warden.pulse_cycle", at_stage))
 
 
+func chunk_count() -> int:
+	return 3 if _is_mounted_dam() else BossPosture.CHUNKS
+
+
 func chunks_lost() -> int:
-	_lost_peak = maxi(_lost_peak, BossPosture.CHUNKS - phase_chunks_left())
+	_lost_peak = maxi(_lost_peak, chunk_count() - phase_chunks_left())
 	return _lost_peak
 
 

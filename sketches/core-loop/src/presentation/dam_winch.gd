@@ -22,7 +22,6 @@ var _bulbs: Array[MeshInstance3D] = []
 var _chutes: Array[MeshInstance3D] = []
 var _flood: MeshInstance3D
 var _spray := 0.0
-var _clearance := INF
 var _live := false
 
 
@@ -191,3 +190,11 @@ func release(root: Node3D) -> void:
 	fall.tween_property(_core, "global_position:y", -6.0, 0.49).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	fall.parallel().tween_property(_core, "rotation:x", 1.25, 0.49)
 	fall.tween_callback(_core.queue_free)
+
+
+func clunk(driver, w) -> void:
+	var sound = preload("res://src/presentation/world_fx/world_fx_anchor.gd").WorldSound.audio
+	if is_instance_valid(sound):
+		sound.play_at("warden_gate_refused", driver.crest(w), 5.0, 0.78 + 0.14 * driver.count.lamps(), "SFX", "warden_gate_clunk")
+		if driver.count.live():
+			sound.play_at("ride_sheet", driver.foot(w), 4.0, 1.0, "SFX", "sluice_gush_roar")

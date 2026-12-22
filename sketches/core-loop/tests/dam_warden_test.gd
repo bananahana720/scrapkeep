@@ -1,0 +1,100 @@
+# smoke: solo timeout=180s
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Dam := preload("res://src/combat/warden_dam.gd")
+const Flume := preload("res://src/combat/warden_reactor.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
+var t := T.new("dam_warden_test")
+var game
+var writes := 0
+var phases := []
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	game.ctx.calm = true
+	game.flow.force_warden = true
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(1)
+	await physics_frame
+	await physics_frame
+	var w = game.flow.warden
+	var d = w.mount_driver
+	t.check("Dam row selects its own driver", d is Dam and w.chunks_left() == 3)
+	var rig = game.ctx.terrain.park_rows(1).landmark.get_node("DamRig")
+	rig.jam_gates(7.0)
+	var p = game.player
+	p.reset_to(game.ctx.terrain.drop_point(0, 570, 1.1))
+	game.ctx.spawner.strike(w, "ram", 400.0)
+	for i in 65:
+		await physics_frame
+	t.eq("dry impact leaves all three", w.chunks_left(), 3)
+	t.check("external boiler reaches the parked winch", d.count.jammed and d.count.duration == 7.0)
+	game.run.damage(1000000.0, "warden")
+	await physics_frame
+	game.flow.retry_stage()
+	await physics_frame
+	await physics_frame
+	w = game.flow.warden
+	var next = w.mount_driver
+	t.check("death clears held water", next != d and not next.count.broken and not next.sheet_live() and w.chunks_left() == 3)
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
+	var other = game.flow.warden
+	t.check("Flume keeps its own four chunks", other.mount_driver is Flume and other.chunks_left() == 4 and other.variant == "meltdown")
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
+	w = game.flow.warden
+	d = w.mount_driver
+	t.check("new stage resets the count", d != next and d.count.lane == 0 and not d.count.broken and d.count.phase == 1)
+	p.body().velocity_setting.connect(func(): writes += 1)
+	game.events.fight_phase_changed.connect(func(_fight, phase, total): phases.append([phase, total]))
+	game.ctx.spawner.strike(w, "ram", 400.0)
+	for i in 3:
+		await _roll(w, d, i)
+	t.eq("boiler after second chunk", phases, [[1, 3], [2, 3], [3, 3]])
+	game.free()
+	quit(t.verdict())
+
+
+func _roll(w, d, i: int) -> void:
+	var p = game.player
+	var base: Vector3 = d.foot(w)
+	var hz := Engine.physics_ticks_per_second
+	var line := Vector3(base.x, 0, base.z - 15.0)
+	for tick in hz * 10:
+		if d.count.time >= 1.95:
+			break
+		await physics_frame
+	p.reset_to(game.ctx.terrain.drop_point(line.x, line.z, 1.05))
+	game.camera.yaw = PI
+	p.source.hold = {"move": Vector2.UP * -1.0}
+	writes = 0
+	var peak := 0.0
+	var arrival := 0.0
+	var start: int = w.chunks_left()
+	for tick in hz * 4:
+		await physics_frame
+		var at: Vector3 = p.shown_position()
+		if at.z >= base.z and arrival == 0.0:
+			arrival = p.planar_velocity().length()
+		peak = maxf(peak, at.y)
+		if not is_instance_valid(w) or w.chunks_left() < start:
+			break
+	p.source.hold.clear()
+	var label := "ride %d" % (i + 1)
+	t.check(label + " reaches water from rest", arrival >= 14.0, str(arrival))
+	t.check(label + " lift without velocity writes", peak > 4.0 and writes == 0, str([peak, writes]))
+	t.check(label + " costs one chunk", (not game.flow.sealed if i == 2 else w.chunks_left() == start - 1), str(p.shown_position()))

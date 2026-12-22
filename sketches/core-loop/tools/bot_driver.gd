@@ -2581,9 +2581,11 @@ func _ride_gate(target, ball: Vector3, delta: float) -> void:
 	_harpoon_commit = false
 	var live: bool = driver.sheet_live()
 	var ready: bool = driver.count.time >= 2.2 if _sheet_timed() else live and driver.count.time >= 3.0 + _reaction()
-	var near := absf(ball.x - foot.x) < 6.0 and ball.z < foot.z + 2.0
-	var launch: bool = driver.riding or (ready and near)
-	var mark := core if launch else foot + Vector3.FORWARD * 13.0
+	var charge := "sluice %d" % driver.count.turns
+	if ready and absf(ball.x - foot.x) < 3.5 and ball.z <= foot.z - 12.0 and driver.count.time < 3.0 + driver.count.duration - 1.8:
+		_fight_phase = charge
+	var launch: bool = driver.riding or _fight_phase == charge
+	var mark := core if launch else foot + Vector3.FORWARD * 16.0
 	if _flat(ball, foot) > SHEET_HAND_REACH or not game.flow.engaged():
 		_goal = "roll to spillway sheet"
 		_act(core if not game.flow.engaged() else mark, target, delta, target)
@@ -2595,9 +2597,7 @@ func _ride_gate(target, ball: Vector3, delta: float) -> void:
 	var wish := (offset * 1.6).limit_length(17.0) - planar
 	if launch:
 		wish = Vector3(clampf((core.x - ball.x) * 3.0 - planar.x, -10.0, 10.0), 0.0, 9.0)
-	var yaw: float = game.camera.yaw
-	var local := wish.normalized().rotated(Vector3.UP, -yaw)
-	source.hold["move"] = Vector2(local.x, -local.z)
+	source.hold["move"] = _world_to_stick(wish.normalized())
 	if not launch and offset.length() < 2.0:
 		source.hold["brake_held"] = true
 	elif launch and not live and pilot.state.grounded and pilot.verb_ready("boost") and absf(offset.x) < 2.0:
