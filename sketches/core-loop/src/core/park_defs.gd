@@ -123,7 +123,7 @@ const PARK_PLACEMENTS := {
 
 const PARK_RELIC_SPOTS := {
 	"park_dam": Vector2(168.0, -496.0),
-	"park_flume": Vector2(88.0, -496.0),
+	"park_flume": Vector2(-325.0, -485.0),
 	"park_pit": Vector2(200.0, -160.0),
 	"park_sinkhole": Vector2(-75.0, -395.0),
 	"park_islands": Vector2(-320.0, 112.0),
