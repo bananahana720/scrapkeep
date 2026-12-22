@@ -16,6 +16,9 @@ const ROOM_NEAR_M := 3.0
 const ROOM_CLEAR_M := 7.0
 const ROOM_CROWD_COST := 4.0
 const ROOM_LET_GO := 4.0
+const ROOM_SEAM := 4.0
+# The arms feel the rock again only from their next physics step, so the eye waits for them.
+const ROOM_SETTLE_S := 0.05
 # Looking steeply down, a ball on the ceiling needs a taller picture.
 const ROOM_WIDE_DEG := 12.0
 const ROOM_WIDE_TILT := Vector2(-0.20, -0.45)
@@ -162,6 +165,12 @@ var _contact_subject: Node3D
 var _room: Node3D
 var _room_slip := Vector3.ZERO
 var _room_wide := 0.0
+# Where the lens stood in the last picture, seen from the ball in its own directions, whether a
+# room held it then, and what is left of the step between the two ways of holding it.
+var _room_eye := Vector3.INF
+var _room_had := false
+var _room_seam := Vector3.ZERO
+var _room_settle := 0.0
 var _query := PhysicsShapeQueryParameters3D.new()
 var _fov_add := 0.0
 var _glance_subject: Node3D
@@ -278,6 +287,9 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 	_room = null
 	_room_slip = Vector3.ZERO
 	_room_wide = 0.0
+	_room_eye = Vector3.INF
+	_room_seam = Vector3.ZERO
+	_room_settle = 0.0
 	global_position = target.shown_position() + Vector3.UP * 0.8
 	rotation = Vector3(0.0, yaw, 0.0)
 	if arm != null:
@@ -807,8 +819,45 @@ static func _seeded_shake_rng() -> RandomNumberGenerator:
 # spring arms (including the shot origin) and both aim bases alone.
 func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vector3.INF) -> void:
 	if target == null or cam == null or not cam.current:
+		_room_eye = Vector3.INF
 		return
 	var ball: Vector3 = target.shown_position()
+	_frame_ball(ball, floor_at, cut_rock, previous)
+	_ease_room(ball, floor_at)
+
+
+# A room and the open air hold the lens in different places. The step between them is walked off
+# after the change, in the lens's own directions, so the player looks round freely meanwhile.
+func _ease_room(ball: Vector3, floor_at: Callable) -> void:
+	var view := cam.global_basis
+	var held := room() != null
+	var at := cam.global_position
+	var delta := get_process_delta_time()
+	if held != _room_had and _room_eye.is_finite():
+		_room_settle = ROOM_SETTLE_S
+	_room_had = held
+	if _room_settle > 0.0 and _room_eye.is_finite():
+		_room_settle -= delta
+		_room_seam = _room_eye - view.inverse() * (at - ball)
+	if _room_seam != Vector3.ZERO:
+		_room_seam *= exp(-ROOM_SEAM * delta)
+		if _room_seam.length_squared() < 0.0001:
+			_room_seam = Vector3.ZERO
+		var motion := view * _room_seam
+		if held:
+			cam.global_position = _inside(at + motion)
+		else:
+			_query.transform = Transform3D(Basis.IDENTITY, at)
+			_query.motion = motion
+			var free := get_world_3d().direct_space_state.cast_motion(_query)
+			at += motion * (free[0] if free.size() > 0 else 0.0)
+			if floor_at.is_valid():
+				at.y = maxf(at.y, minf(cam.global_position.y, float(floor_at.call(at.x, at.z)) + CAM_FLOOR_CLEARANCE))
+			cam.global_position = at
+	_room_eye = view.inverse() * (cam.global_position - ball)
+
+
+func _frame_ball(ball: Vector3, floor_at: Callable, cut_rock: Callable, previous: Vector3) -> void:
 	var local := cam.to_local(ball)
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	var depth := clampf(-local.z, 4.6 / half, 24.0 / half)
