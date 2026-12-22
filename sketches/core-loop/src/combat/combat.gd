@@ -64,6 +64,9 @@ const TallyKit := preload("res://src/combat/tally_kit.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const LAUNCH_CLEAR_M := 8.0
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
 const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
@@ -393,6 +396,9 @@ var actives
 var ally_husks
 var last_player_hit := {}
 var _hit_attack := ""
+var _hit_big := 0.0
+var _hit_from := Vector3.INF
+var _hit_body: Node = null
 var last_impact := {}
 var _cloud := {}
 var _sentry := {}
@@ -497,6 +503,8 @@ func setup(ctx_ref) -> void:
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
 	_wire_redline()
+	if not ctx.events.player_blow.is_connected(_on_player_blow):
+		ctx.events.player_blow.connect(_on_player_blow)
 	if _arc_mark_mesh == null:
 		_arc_ring()
 	for _i in 12:
@@ -545,6 +553,7 @@ func setup(ctx_ref) -> void:
 		_on_grapple_fired_muts(anchor)
 		_on_cannon_grapple_fired(anchor))
 	ctx.events.player_died.connect(_on_player_died)
+	ctx.events.dismounted.connect(_on_launched_off)
 	consumables.setup(ctx, self)
 	tally.setup(ctx, self)
 	ctx.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
@@ -869,6 +878,11 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		enemy.threat_level = _threat()
 	if "landed_attack" in enemy:
 		enemy.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_attack = String(enemy.landed_attack))
+	if "big_scale" in enemy:
+		enemy.hit_player.connect(func(_amount: float, _shove: Vector3):
+			_hit_big = enemy.big_scale
+			_hit_body = enemy
+			_hit_from = enemy.global_position if enemy.big_scale > 0.0 else Vector3.INF)
 	enemy.hit_player.connect(_on_player_hit.bind(kind))
 	if enemy.has_signal("counter_hit"):
 		enemy.counter_hit.connect(_on_player_hit.bind("warden_counter"))
@@ -1443,7 +1457,7 @@ func _escape_act() -> void:
 	if not last_player_hit.is_empty() and int(last_player_hit.get("frame", -1)) == Engine.get_physics_frames():
 		away = ball - Vector3(last_player_hit["from"])
 		away.y = 0.0
-	if away.length_squared() < 0.0001:
+	if speed >= DamageRule.KEEP_SPEED or away.length_squared() < 0.0001:
 		away = v
 	away = away.normalized() if away.length_squared() > 0.0001 else Vector3.FORWARD
 	if style == "shove":
@@ -1901,6 +1915,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_clock += delta
 	_since_slingshot += delta
+	_watch_ball()
 	var had_overdrive := _overdrive > 0.0
 	_overdrive = maxf(0.0, _overdrive - delta)
 	if had_overdrive and _overdrive <= 0.0:
@@ -5654,13 +5669,73 @@ func _warn_no_director() -> void:
 		push_warning("combat: no World director; enemy and hit scales read neutral")
 
 
+# The booking table needs to know when the ball is slow or mounted, and which
+# side the pack should leave open.
+func _watch_ball() -> void:
+	var player = ctx.player
+	var mounted: bool = player.kit.mounted
+	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage)
+	player.set_hemmed_in(mounted and LandingBook.under_attack())
+	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
+		return
+	var launch := Vector3.ZERO
+	if mounted and not player.kit.slingshot_aim.is_empty():
+		launch = player.kit.slingshot_aim["dir"]
+	var bodies: Array = []
+	if not LandingBook.exit_open():
+		for enemy in get_tree().get_nodes_in_group("enemy"):
+			if enemy is Node3D:
+				bodies.append((enemy as Node3D).global_position)
+	LandingBook.choose_exit(launch, bodies, _room_along)
+
+
+# How far the ball could roll along a heading before rock stops it.
+func _room_along(yaw: float) -> float:
+	var from: Vector3 = ctx.player.shown_position() + Vector3.UP * 0.4
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3(sin(yaw), 0.0, cos(yaw)) * LandingBook.EXIT_REACH, 1)
+	var hit: Dictionary = ctx.player.get_world_3d().direct_space_state.intersect_ray(query)
+	return LandingBook.EXIT_REACH if hit.is_empty() else from.distance_to(hit["position"])
+
+
+# A launch off a mount shoves clear everything near it and breaks what they were
+# winding up.
+func _on_launched_off(velocity: Vector3) -> void:
+	if velocity.length() < 1.0 or not ctx.flow.in_play():
+		return
+	var at: Vector3 = ctx.player.ball_position()
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if enemy is EnemyBase and not enemy.is_dead() and enemy.global_position.distance_to(at) <= LAUNCH_CLEAR_M:
+			enemy.shoved_off(at)
+
+
 func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	var attack := _hit_attack
+	var big := _hit_big
+	var from := _hit_from
 	_hit_attack = ""
-	if not ctx.flow.in_play():
+	_hit_big = 0.0
+	_hit_from = Vector3.INF
+	var body := _hit_body
+	_hit_body = null
+	if not ctx.flow.in_play() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
+		# Refused whole: nothing that goes with the blow happens either.
+		if big > 0.0 and is_instance_valid(body):
+			body.blow_landed = false
 		return
-	if ctx.run != null and ctx.run.consumable_grace_active():
-		return
+	if big == 0.0:
+		# Speed is armour against a pack's ordinary strikes: from cruise up they
+		# glance off, pushing without costing or taking speed.
+		if ctx.player.planar_velocity().length() >= ctx.tuning.f("cruise"):
+			amount = 0.0
+			shove = DamageRule.shove(ctx.player.state.velocity, shove)
+		# One booking for the whole field: a second strike inside the stage's gap
+		# is spent, whoever deals it.
+		elif amount > 0.0 and not LandingBook.open():
+			return
+	# Nothing is a pull or a lure, which shoves and costs nothing. Anything else
+	# costs what the damage rule says, whatever number the attacker carries.
+	if amount > 0.0:
+		amount = ctx.run.marked(big) if big > 0.0 else DamageRule.ordinary(LandingBook.hit_share(ctx.run.stage))
 	if source not in ["warden", "warden_counter", "vault"]:
 		var director = _director()
 		if director != null:
@@ -5674,14 +5749,29 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 			if armor_mult < 1.0:
 				amount *= armor_mult
 				shove *= 0.35
-	last_player_hit = {"from": ctx.player.ball_position() - shove, "shove": shove, "source": source, "frame": Engine.get_physics_frames(), "attack": attack}
+	# A blow that does not push still has a side it came from.
+	if from == Vector3.INF or not shove.is_zero_approx():
+		from = ctx.player.ball_position() - shove
 	var riding: bool = ultimate != null and ultimate.active()
-	ctx.run.damage(amount, source)
+	if amount > 0.0:
+		LandingBook.landed()
+	ctx.run.damage(amount, source, {"from": from, "attack": attack, "marked": big > 0.0, "shove": shove})
 	if not riding:
 		_charge_assist("hull")
 	if ctx.calm or riding:
 		return
+	if amount > 0.0:
+		shove = DamageRule.shove(ctx.player.state.velocity, shove)
 	ctx.player.crowd_control("knock", shove / get_physics_process_delta_time())
+
+
+# The blow the ball just took, however it was dealt.
+func _on_player_blow(blow: Dictionary) -> void:
+	last_player_hit = blow
+	# A boss's blow never passes _on_player_hit, and the pack keeps its distance
+	# from it too.
+	if blow["marked"]:
+		LandingBook.landed()
 
 
 func _wire_redline() -> void:
@@ -5905,6 +5995,8 @@ func _on_stage_content_cleared(_reason: String) -> void:
 
 
 func _start_attempt() -> void:
+	AttackBudget.reset_tree(get_tree())
+	last_player_hit = {}
 	_clear_fight()
 	_clear_input_buffers()
 	_deferred_procs.clear()

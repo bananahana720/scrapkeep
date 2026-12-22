@@ -276,8 +276,11 @@ func _chunks() -> void:
 		await _seconds(0.3)
 		await _fill()
 		_player.reset_to(_ground(OUT))
+		_game.run.hp = _game.run.max_hp * 0.5
 		await _smash(_top())
 		await _frames(2)
+		var mended: float = _game.run.hp / _game.run.max_hp - 0.5
+		_report("smash %d gives 15%% of full health back" % (chunk + 1), absf(mended - 0.15) < 0.001, "%.4f came back" % mended)
 		if is_instance_valid(_warden):
 			_report("smash %d removes exactly one chunk" % (chunk + 1), before - _warden.hp == HP / 4.0 and _warden.chunks_left() == left - 1 and not _warden.staggered(),
 				"hp %.1f to %.1f, chunks %d to %d, staggered %s" % [before, _warden.hp, left, _warden.chunks_left(), _warden.staggered()])

@@ -107,15 +107,15 @@ func _bank() -> void:
 
 
 func _shed_and_hurt() -> void:
-	# Armour only: 100 scrap, a 5 HP hit takes 50 scrap and nothing from the hull.
+	# Armour takes its half: 100 scrap, a 5 HP hit takes 25 of it and 2.5 HP of hull.
 	var rig := _rig(true)
 	var run: RunState = rig["run"]
 	run.grant_start_mass(100.0)
 	var soft := _played(rig["audio"], func(): run.damage(5.0, "t"))
 	var hurts := soft.filter(func(c): return c[1] == "hurt")
 	var sheds := soft.filter(func(c): return String(c[1]).begins_with("armor_shed"))
-	_check("absorbed hit sheds plates", sheds.size() == 1 and hurts.is_empty() and is_equal_approx(run.hp, run.max_hp),
-		"a 5 HP hit on 100 scrap played %s, hull untouched at %.0f" % [soft, run.hp])
+	_check("armoured hit sheds plates and hurts", sheds.size() == 1 and hurts.size() == 1 and is_equal_approx(run.hp, run.max_hp - 2.5),
+		"a 5 HP hit on 100 scrap played %s, hull at %.1f" % [soft, run.hp])
 	# Reaching the hull: 20 scrap left, a 12 HP hit takes it all and 10 HP of hull.
 	run.mass = 20.0
 	var hard := _played(rig["audio"], func(): run.damage(12.0, "t"))
@@ -203,7 +203,7 @@ func _deflect() -> void:
 	run.deflect_hook = Callable()
 	# The next hit is not read as deflected because of the last one: it sheds.
 	var shed := _played(rig["audio"], func(): run.damage(5.0, "t"))
-	_check("shed unchanged", shed.size() == 1 and String(shed[0][1]).begins_with("armor_shed"), "the next 5 HP hit played %s" % [shed])
+	_check("shed unchanged", shed.size() == 2 and String(shed[0][1]).begins_with("armor_shed"), "the next 5 HP hit played %s" % [shed])
 	run.mass = 20.0
 	var hull := _played(rig["audio"], func(): run.damage(12.0, "t"))
 	_check("hull hit unchanged", hull.size() == 2 and String(hull[0][1]).begins_with("armor_shed") and hull[1][1] == "hurt",

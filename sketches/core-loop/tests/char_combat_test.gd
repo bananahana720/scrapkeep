@@ -1,5 +1,6 @@
 extends SceneTree
 
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -267,6 +268,9 @@ func _sprint_start() -> void:
 
 
 func _sprint_hit() -> void:
+	# A pack's strike glances off a ball at cruise, so the sprint is caught as it starts.
+	_player.set_velocity_now(Vector3.ZERO)
+	AttackBudget.reset_tree(self)
 	_record["hp"] = _game.run.hp
 	_record["v"] = _player.state.velocity
 	_game.ctx.calm = false
@@ -284,6 +288,8 @@ func _sprint_release() -> void:
 
 
 func _sprint_plain_hit() -> void:
+	_player.set_velocity_now(Vector3.ZERO)
+	AttackBudget.reset_tree(self)
 	_record["hp2"] = _game.run.hp
 	_record["v2"] = _player.state.velocity
 	_game.ctx.calm = false

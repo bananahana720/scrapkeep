@@ -374,6 +374,10 @@ func _wants_attack(to_ball: Vector3) -> bool:
 	return to_ball.length() <= attack_range and (standing_adds() < ADD_CAP or _flush_ready()) and fleet != null and fleet.combat != null
 
 
+func attack_lead(_to_ball: Vector3) -> float:
+	return FLUSH_WARN if _flush_ready() else WARN
+
+
 func _commit(to_ball: Vector3) -> Node3D:
 	_facing(-to_ball)
 	_flush_active = _flush_ready()

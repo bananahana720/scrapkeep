@@ -407,6 +407,16 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 		_stagger()
 
 
+func attack_lead(to_ball: Vector3) -> float:
+	if _can_hurl(to_ball):
+		return SLAM_WARN
+	if not affix.is_empty() and _next_affix:
+		return float(affix.warn_seconds)
+	if _can_charge(to_ball):
+		return CHARGE_WARN + maxf(0.0, to_ball.length() - CHARGE_HIT_REACH) / CHARGE_SPEED
+	return SLAM_WARN
+
+
 func _commit(to_ball: Vector3) -> Node3D:
 	_slam_recovery = false
 	var keep_pose := _noticing() and reaction_pivot != null
