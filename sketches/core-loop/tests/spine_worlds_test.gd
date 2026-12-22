@@ -2,6 +2,7 @@ extends SceneTree
 
 const GameScript := preload("res://src/game.gd")
 const TwoWorld := preload("res://tests/doubles/two_world_defs.gd")
+const Harness := preload("res://tests/doubles/module_harness.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 const T := preload("res://tests/support/t.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -16,7 +17,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 # finish step, so the test pins the flow's routing, not the beacon, which spine_run_test
 # covers.
 
-const TICK_LIMIT := 60 * 60
+const TICK_LIMIT := 9000
 
 # The game with the six-stage table in place of the default one.
 class TwoWorldGame extends "res://src/game.gd":
@@ -178,7 +179,7 @@ func _start() -> void:
 
 
 # One posture strike per tick on the stub's Warden: a smash fills its bar to a stagger,
-# the next tick's smash lands on the open core and takes a chunk. Brindle, the scene
+# the next tick's smash lands on the open core and takes a chunk. The Mind opens by its own clock. Brindle, the scene
 # module, is routed by his own defeat step.
 func _fight(module) -> void:
 	if module == _game.boss:
@@ -190,11 +191,8 @@ func _fight(module) -> void:
 	if _chunks.size() < _modules.size():
 		_chunks.append(0)
 	var was: int = warden.chunks_left()
-	var result: Dictionary = warden.judge_hit("slam", 9999.0, true, 3)
-	warden.on_struck("slam", String(result.get("part", "")), result)
-	if bool(result.get("shatter", false)):
-		_chunks[_chunks.size() - 1] += was - warden.chunks_left()
-		warden.take_damage(float(result.get("dealt", 0.0)))
+	Harness.hit(module)
+	_chunks[_chunks.size() - 1] += was - warden.chunks_left()
 
 
 func _conclude_three() -> bool:

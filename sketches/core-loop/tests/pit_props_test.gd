@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=360s
 
 # The mine's falling loads on a small test ground, with the real ball, the real physics tick and real enemies.
 # 1. Each of the five loads, knocked out at two speeds: the ball keeps at least KEEP of its speed half a
@@ -7,6 +8,7 @@ extends SceneTree
 # 3. What broke stays broken over a retry and is whole again when the stage is entered afresh.
 # 4. Each load dropped on a resting ball, twelve places each: the ball is not inside it and can roll away.
 # 5. The same end at 60, 90 and 120 Hz.
+# 6. The rail cart leaves by itself or when its chocks go, and takes no speed from a ball it passes or lies in front of.
 
 const Game := preload("res://src/game.gd")
 const Ground := preload("res://tests/support/pit_falls_map.gd")
@@ -14,6 +16,7 @@ const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
 const Director := preload("res://src/world/director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const T := preload("res://tests/support/t.gd")
 
 const GROUND := "res://tests/support/pit_falls_ground.json"
@@ -67,6 +70,7 @@ func _run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	await _ticks(20)
+	await _check_cover()
 
 	for load_id in LOADS:
 		for speed: float in SPEEDS:
@@ -74,6 +78,7 @@ func _run() -> void:
 	await _check_slam()
 	await _check_planted_stop()
 	await _check_retry()
+	await _check_rail()
 	for load_id in LOADS:
 		await _check_resting(load_id)
 	await _check_rates()
@@ -126,6 +131,27 @@ func _check_schema() -> void:
 	bad.fall_rows[2].typo = 1
 	var found := ParkSchema.describe(ParkSchema.validate(bad))
 	_t.check("schema refuses an unknown nest, kind and field", found.contains("nobody") and found.contains("piano") and found.contains("typo"), found)
+
+
+# The camera can end up behind what falls, so every mesh of a load has to open around the pilot.
+func _check_cover() -> void:
+	await _fresh()
+	var meshes: Array = _falls().find_children("*", "MeshInstance3D", true, false)
+	var shut := meshes.filter(func(mesh: MeshInstance3D) -> bool: return mesh.mesh != null and not mesh.is_in_group(HordeCover.HULL_GROUP))
+	_t.check("every mesh of a load opens around the pilot", not meshes.is_empty() and shut.is_empty(), "%d of %d do not" % [shut.size(), meshes.size()])
+	var rock := 0
+	var painted := 0
+	for mesh: MeshInstance3D in meshes:
+		if not String(mesh.owner.scene_file_path if mesh.owner != null else mesh.scene_file_path).contains("pit_shored_brow"):
+			continue
+		for i in mesh.mesh.get_surface_count():
+			if mesh.mesh.surface_get_material(i).resource_name not in ["rock", "world_rock", "world_rock_loose"]:
+				continue
+			rock += 1
+			var drawn := mesh.get_active_material(i)
+			if drawn == null or drawn.resource_name not in ["world_rock", "world_rock_loose"]:
+				painted += 1
+	_t.check("the brow and what falls of it are the mine's own rock", rock > 0 and painted == 0, "%d of %d rock surfaces are not" % [painted, rock])
 
 
 # A crew that stands still where it is put, so the check is about what falls on it.
@@ -270,6 +296,45 @@ func _check_retry() -> void:
 		"cart %s brow %s nest live %s" % [_falls().state_of("lip_cart"), _falls().state_of("brow"), str(_game.world.director.home_live("under_cart"))])
 
 
+func _flat_speed() -> float:
+	return Vector2(_game.player.state.velocity.x, _game.player.state.velocity.z).length()
+
+
+func _check_rail() -> void:
+	await _fresh()
+	# The track leaves at an angle to (66, 90) and runs straight on from there.
+	var end := Vector2(66.0, 90.0 + 160.0 - Vector2(6.0, 30.0).length())
+	_t.check("rail: it waits at the start", _falls().state_of("rail") == "held", _falls().state_of("rail"))
+	var crew := _crew(_on_ground(66.0, 140.0, 0.0))
+	_t.check("rail: it leaves by itself", await _until(func() -> bool: return _falls().state_of("rail") != "held", 400))
+	_t.check("rail: it ends at the end of its track", await _until(func() -> bool: return _falls().state_of("rail") == "down")
+			and Vector2(_falls().rest_of("rail").x, _falls().rest_of("rail").z).distance_to(end) < 0.1, str(_falls().rest_of("rail")))
+	_t.check("rail: it runs over what stands on the track", _dead(crew))
+	_game.flow.retry_stage()
+	await _ticks(4)
+	_t.check("retry: the rail cart is still down", _falls().state_of("rail") == "down")
+
+	# A ball ahead on the track, and the chocks knocked out behind it: the cart goes through.
+	await _fresh()
+	_game.player.reset_to(_on_ground(66.0, 100.0), Vector3(0, 0, 12))
+	_strike_part("rail", "cart")
+	await _ticks(2)
+	var before := _flat_speed()
+	var slowest := before
+	for i in 90:
+		await physics_frame
+		slowest = minf(slowest, _flat_speed())
+	_t.check("rail: the cart passing through the ball takes no speed", _falls().state_of("rail") != "held" and slowest >= before * KEEP,
+			"before %.1f slowest %.1f" % [before, slowest])
+	await _until(func() -> bool: return _falls().state_of("rail") == "down")
+
+	# And into the wreck it leaves.
+	_game.player.reset_to(_on_ground(end.x, end.y - 10.0), Vector3(0, 0, 14))
+	await _ticks(90)
+	_t.check("rail: a ball rolls through the wreck", _game.player.ball_position().z > end.y + 2.0 and _flat_speed() >= 14.0 * KEEP,
+			"at %s speed %.1f" % [str(_game.player.ball_position()), _flat_speed()])
+
+
 func _resting_spots(load_id: String) -> Array:
 	var out: Array = []
 	var rest: Vector3 = _falls().rest_of(load_id)
@@ -351,6 +416,8 @@ func _check_rates() -> void:
 		for load_id in LOADS:
 			at.append(falls.state_of(load_id))
 			at.append(falls.rest_of(load_id).snapped(Vector3.ONE * 0.05))
+		at.append(falls.state_of("rail"))
+		at.append(falls.rest_of("rail").snapped(Vector3.ONE * 0.05))
 		at.append(falls.logs_of("rick").map(func(p: Vector3) -> Vector3: return p.snapped(Vector3.ONE * 0.05)))
 		ends[hz] = at
 		falls.queue_free()

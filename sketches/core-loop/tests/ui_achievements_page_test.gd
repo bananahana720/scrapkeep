@@ -140,16 +140,13 @@ func _run() -> void:
 	await _settle(0.5)
 	var hud = _game.hud
 	_game.events.achievement_earned.emit("first_win")
-	await _frames(3)
-	_t.eq("P3-5 an earn shows one toast with the row's name", hud.ach_toasts(), [Achievements.toast_text("first_win")])
-	await _settle(3.4)
-	_t.check("P3-5 the toast ends after about 3 s", hud.ach_toasts().is_empty(), "%s" % [hud.ach_toasts()])
+	await _settle(0.5)
+	_t.check("P3-5 an earn during a run shows nothing and waits", hud.ach_toasts().is_empty() and hud.ach_waiting() == [Achievements.toast_text("first_win")],
+		"showing %s waiting %s" % [hud.ach_toasts(), hud.ach_waiting()])
 	_game.flow._engage()
 	_t.check("P3-5 the Warden fight is live", _game.flow.engaged() and _game.flow.sealed, "engaged %s sealed %s" % [_game.flow.engaged(), _game.flow.sealed])
 	_game.events.achievement_earned.emit("first_event")
 	_game.events.achievement_earned.emit("full_rack")
-	await _settle(0.5)
-	_t.check("P3-5 during a live Warden fight the toast waits", hud.ach_toasts().is_empty() and hud.ach_waiting() == [Achievements.toast_text("first_event"), Achievements.toast_text("full_rack")], "showing %s waiting %s" % [hud.ach_toasts(), hud.ach_waiting()])
 	_game.flow._unseal()
 	# The Warden's crowd is removed for real (its telegraphs would keep the screen loud), and the
 	# director spawns no next one, so the bounds below are the source's constants alone.
@@ -157,14 +154,15 @@ func _run() -> void:
 	for node in _game.get_tree().get_nodes_in_group("enemy"):
 		node.queue_free()
 	await _settle(0.5)
-	# 2026-11-11 (wave 36): a ball still rolling can pass a reward gate while the cards below come, and
-	# the gate's own crate and take then hold the one line. The gates close so the line is the earns alone.
-	_game.build.gates.close()
-	# The screen has to be quiet for two seconds after the fight (screen_busy.gd), then the cards come one
-	# at a time in the order earned: each is awaited, and a card that never shows fails the check.
-	_t.eq("P3-5 after the fight the first shows", await _next_toast(ScreenBusy.SETTLE), [Achievements.toast_text("first_event")])
-	_t.eq("P3-5 then the next, in order", await _next_toast(Hud.ACH_TOTAL), [Achievements.toast_text("full_rack")])
-	_t.eq("P3-5 the Warden's own earn comes last", await _next_toast(Hud.ACH_TOTAL + ScreenBusy.SETTLE), [Achievements.toast_text("warden_broken")])
+	var earned: Array = ["first_win", "first_event", "full_rack", "warden_broken"].map(func(id): return Achievements.toast_text(id))
+	_t.check("P3-5 after the fight the run is still on, so they all wait", hud.ach_toasts().is_empty() and hud.ach_waiting().slice(0, earned.size()) == earned,
+		"showing %s waiting %s" % [hud.ach_toasts(), hud.ach_waiting()])
+	# Back at Camp the screen has to be quiet for two seconds (screen_busy.gd), then the notes come one
+	# at a time in the order earned: each is awaited, and a note that never shows fails the check.
+	_game.flow.show_title()
+	_t.eq("P3-5 once the run is left the first shows", await _next_toast(Hud.ACH_TOTAL + ScreenBusy.SETTLE), [earned[0]])
+	for i in [1, 2, 3]:
+		_t.eq("P3-5 then the next, in order (%d)" % i, await _next_toast(Hud.ACH_TOTAL + ScreenBusy.SETTLE), [earned[i]])
 	_t.check("P3-5 no record card joined that line", hud.tune_waiting().is_empty(), "%s" % [hud.tune_waiting()])
 	# 2026-10-05 (wave 14, prog-G10): the page after a won run's bus facts, on its own bus.
 	var bus = GameEvents.new()

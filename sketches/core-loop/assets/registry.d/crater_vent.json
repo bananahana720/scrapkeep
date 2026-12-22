@@ -1,0 +1,70 @@
+{
+ "assets": [
+  {
+   "id": "crater_vent",
+   "path": "res://assets/models/crater/vent.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/crater_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/crater/vent.py",
+    "note": "Procedural vertex-coloured vent of the very old hole: broken concrete apron, bolted cast iron collar, bell-mouthed throat with an iron lined shaft, and the torn grate, shaped to the slope it sits in."
+   }
+  },
+  {
+   "id": "crater_vent_debris",
+   "path": "res://assets/models/crater/vent_debris.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/crater_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/crater/vent.py",
+    "note": "Torn sections of the grate and loose bars lying on the slope round the vent."
+   }
+  },
+  {
+   "id": "crater_ridge_lamp",
+   "path": "res://assets/models/crater/ridge_lamp.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/old_hole.gd",
+   "provenance": {
+    "recipe": "tools/blender/crater/props.py",
+    "note": "The survey lamp at the end of each ridge line."
+   }
+  },
+  {
+   "id": "crater_way_lamp",
+   "path": "res://assets/models/crater/way_lamp.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/old_hole.gd",
+   "provenance": {
+    "recipe": "tools/blender/crater/props.py",
+    "note": "The lantern posts up the way home."
+   }
+  },
+  {
+   "id": "crater_gate",
+   "path": "res://assets/models/crater/gate.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/old_hole.gd",
+   "provenance": {
+    "recipe": "tools/blender/crater/props.py",
+    "note": "The gate on the rim with its string of lanterns."
+   }
+  },
+  {
+   "id": "crater_lunch_tin",
+   "path": "res://assets/models/crater/lunch_tin.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/old_hole.gd",
+   "provenance": {
+    "recipe": "tools/blender/crater/props.py",
+    "note": "The empty enamel lunch tin beside the vent."
+   }
+  }
+ ]
+}

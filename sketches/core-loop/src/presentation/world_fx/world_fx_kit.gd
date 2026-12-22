@@ -234,11 +234,12 @@ void fragment() {
 			edge_weight = 0.95;
 		}
 	} else if (shape == 2) {
-		vec2 q = abs(p);
-		float chip = max(q.x * 1.15 + q.y * 0.45, q.y * 1.10 + q.x * 0.35);
+		// A torn flake: a bent, lopsided oval with a ragged edge. Nothing in the air shows a corner.
 		float grit = texture(erosion_mask, uv_p * 1.6 + vec2(v_seed * 0.47, v_seed * 0.83)).g;
-		a = smoothstep(0.86, 0.72, chip - (grit - 0.5) * 0.25);
-		rim = ink > 0.0 ? smoothstep(0.62, 0.80, chip - (grit - 0.5) * 0.25) : 0.0;
+		vec2 q = vec2(p.x * 1.4 + (v_seed - 0.5) * 0.5 * p.y + 0.2 * (p.y * p.y - 0.3), p.y);
+		float chip = length(q) - (grit - 0.5) * 0.3;
+		a = smoothstep(0.90, 0.76, chip) * smoothstep(1.0, 0.92, r);
+		rim = ink > 0.0 ? smoothstep(0.64, 0.82, chip) : 0.0;
 		col *= FRONT_FACING ? 1.0 : 0.72;
 	} else if (shape == 3) {
 		// Scalloped hand-painted Spillway foam rings OR serrated shockwave/relay rings!
@@ -266,10 +267,10 @@ void fragment() {
 			col = mix(col * 0.90, mix(col * 1.22, vec3(0.99, 0.94, 0.72), 0.45), core);
 		}
 	} else if (shape == 4) {
-		// Faceted 4-point comic diamond glint (zero blurry cross).
+		// Four thin rays round a round core.
 		vec2 q = abs(p);
 		float d_star = min(q.x * 4.8 + q.y * 0.95, q.y * 4.8 + q.x * 0.95);
-		float d_core = (q.x + q.y) * 1.7;
+		float d_core = r * 2.2;
 		float shape_d = min(d_star, d_core);
 		float aa = max(fwidth(shape_d), 0.018);
 		a = 1.0 - smoothstep(0.88 - aa, 0.96 + aa, shape_d);
@@ -333,6 +334,8 @@ static func facing_of(shape: String) -> int:
 
 
 static func style_of(id: String) -> int:
+	if id in ["spill_surge_mist", "spill_surge_plume", "spill_bridge_dust"]:
+		return 4
 	if id in ["spill_mist", "dig_haze"]:
 		return 8
 	if id == "spill_midges":
@@ -343,13 +346,12 @@ static func style_of(id: String) -> int:
 		return 6
 	if id in ["dig_rockfall_dust", "dig_vent_steam", "dig_drill_grit"]:
 		return 5
-	if id.begins_with("spill_powerhouse") or id.begins_with("lm_penstock") or id.begins_with("camp_fire_smoke") \
-			or id.begins_with("camp_kettle") or id in ["lm_island_dust_trail", "mod_hidden_haze"]:
+	if id.begins_with("spill_powerhouse") or id.begins_with("lm_penstock") or id in ["lm_island_dust_trail", "mod_hidden_haze"]:
 		return 2
 	if id.begins_with("spill_") or id.begins_with("lm_dam"):
 		return 1
 	if id.begins_with("relay_") or id in ["dig_lamp_specks", "dig_drill_sparks", "lm_headframe_beam_dust",
-			"lm_headframe_sheave_sparks", "lm_island_tether_sparks", "camp_fire_embers", "camp_fireflies"]:
+			"lm_headframe_sheave_sparks", "lm_island_tether_sparks", "camp_fire_embers"]:
 		return 3
 	if id.begins_with("hd_") or id.begins_with("lm_spire") or id == "weather_storm_rain":
 		return 4

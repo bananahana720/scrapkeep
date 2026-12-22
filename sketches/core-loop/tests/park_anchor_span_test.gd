@@ -2,8 +2,8 @@ extends SceneTree
 # Islands anchor posts (#241 ruling 6330671507 item 2): clear_zones skips a footprint that spans the park
 # (park_recipes.gd spans_park: park_map.gd mesa_edge's rule, a stamped terrain/coping band with no y whose size[2] reaches the
 # play rect's extent on its cross axis), and keeps every route lane.
-# (a) islands places posts and its full-width bands are no footprint zone;
-# (b) each field keeps every clear lattice point and leaves lanes and landings open;
+# (a) islands, whose decks stand apart over open sky, plants no loose posts and no full-width band is left in it;
+# (b) the other five parks keep their post counts (pinned at b12fd171, unchanged at 74682daf);
 # (c) a full-width row's route lanes still clear a post;
 # (d) the cross axis on a non-square rect at yaw 0 and 90, and a full-width built solid (no stamp, or a y) keeps out.
 # Evidence limit: placement data only.
@@ -55,13 +55,19 @@ func _field_errors(park: Dictionary) -> Array:
 	return errors
 
 
+func _posts(park: Dictionary) -> int:
+	var zones := ParkRecipes.clear_zones(park)
+	var n := 0
+	for row: Dictionary in ParkRecipes.placed_rows(park):
+		if ParkRecipes.is_anchor_field(row):
+			n += ParkRecipes.anchor_posts(row, zones).size()
+	return n
+
+
 func _run() -> void:
 	var islands := _park("park_islands")
-	var mesa := {}
-	for row: Dictionary in islands["park_rows"]:
-		if row["id"] == "lookout_mesa":
-			mesa = row
-	_t.check("(a) lookout_mesa spans the park", ParkRecipes.spans_park(mesa, islands))
+	_t.eq("(a) islands plants no loose posts", _posts(islands), 0)
+	_t.check("(a) no islands row spans the park", not islands["park_rows"].any(func(row: Dictionary) -> bool: return ParkRecipes.spans_park(row, islands)))
 	var footprints := ParkRecipes.clear_zones(islands).filter(func(z: Dictionary) -> bool: return not z.has("a"))
 	_t.check("(a) no footprint zone is 1,600 m across", footprints.all(func(z: Dictionary) -> bool: return (z["size"] as Vector2).y < 1600.0))
 	for stage in ParkDefs.DEFS:

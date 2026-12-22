@@ -4,24 +4,25 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 # One thing to read at a time (moss_bubble.gd _tick_turn): the stage's hello and the Warden's
 # line give the screen to a comic beat's words and take their turn again when the beat has been
-# read. Found on film at the flume: the Warden's reveal card comes up over the crew's hello, in
-# the bubble's place, on the sighting that also brings the Warden's own line.
+# read. A Warden or boss whose name card introduces them gets no written line as well: it is
+# only spoken.
 #
 #   W0     the story hears a sighting before the bubble does, so the reveal card is already
-#          reading when the bubble asks and the Warden's line never shows for a frame under it
-#   W1-W3  the film's case, by the game's real sighting: the flume Warden's reveal card comes up
-#          over the crew's hello; the hello goes down, the Warden's line waits, and both take
-#          their turns when the card has gone
-#   W4-W5  a Warden's line that is up when a beat starts goes down and comes back whole
+#          reading when the bubble asks
+#   W1-W3  by the game's real sighting: the flume Warden's reveal card comes up over the crew's
+#          hello; the hello goes down and takes its turn when the card has gone, and the
+#          Warden's line is never written under or after it
+#   W4-W5  a written Warden's line that is up when a beat starts goes down and comes back whole
 #   H1-H2  a hello never starts under a beat
 #   H3-H6  a hello that is up when a beat starts goes down, keeps its line, leaves the talk key
 #          to the world, and comes back at the same line
 #   H7     cruise speed leaves a held hello behind, as it leaves one that is up
 #   H8-H9  the Warden's engagement and a shot end a held hello
-#   B1     a boss's line is not held by a card (ruling cf: his line follows his picture)
+#   B1     a boss's name card introduces them: no written line beside it
 #   B2     an intro waits behind a hello that is waiting its own turn
 
 const SETTLE_FRAMES := 12
@@ -85,11 +86,14 @@ func _physics_process(_delta: float) -> bool:
 			_frames = 0
 		"flume":
 			# A calm test game places no Warden; the reveal reads the real one's kind.
+			ClearScreen.now(_game)
 			_game.flow.force_warden = true
 			_game.flow.enter_stage(2, Vector3.ZERO, false)
 			_phase = "checks"
 			_frames = 0
 		"checks":
+			# The stage's own name card has the screen first; the hello waits for it.
+			ClearScreen.now(_game)
 			_wardens_line()
 			_hellos()
 			_boss_line()
@@ -103,6 +107,7 @@ func _wardens_line() -> void:
 	var line := _intro("1-2", "warden")
 	# The run's cold open is still reading after the jump to the flume, and the hello waits for it.
 	_beat.stop_all()
+	_hello()
 	_bubble._process(DT)
 	var hello: String = _bubble.text
 	_t.check("the flume crew's hello is up", _bubble.visible and _bubble._exchange.size() > 1 and _bubble._exchange_index == 0, "bubble '%s'" % hello)
@@ -114,16 +119,17 @@ func _wardens_line() -> void:
 	_t.check("W1 the flume Warden's sighting plays its reveal card", _beat.id == "flume_warden_reveal" and _game.presentation.reading(),
 		"beat '%s', reading %s" % [_beat.id, _game.presentation.reading()])
 	_bubble._process(DT)
-	_t.check("W2 the hello goes down for the card and the Warden's line waits: nothing in the bubble", not line.is_empty() and not _bubble.visible
-			and not _bubble._exchange.is_empty() and _bubble._intro_queue.size() == 1,
-		"bubble '%s', hello lines %d, queued %d" % [_bubble.text, _bubble._exchange.size(), _bubble._intro_queue.size()])
+	_t.check("W2 the hello goes down for the card", not _bubble.visible and not _bubble._exchange.is_empty(),
+		"bubble '%s', hello lines %d" % [_bubble.text, _bubble._exchange.size()])
 	_beat.stop_all()
 	_bubble._process(DT)
-	_t.check("W3 the card gone, the hello is back at its line and the Warden's line still waits its turn", _bubble.visible and _bubble.text == hello
-			and _bubble._intro_queue.size() == 1, "bubble '%s', queued %d" % [_bubble.text, _bubble._intro_queue.size()])
+	_t.check("W3 the card gone, the hello is back at its line", _bubble.visible and _bubble.text == hello, "bubble '%s'" % _bubble.text)
 	for i in _bubble._exchange.size():
 		_press("cl_interact")
-	_t.check("W3b and comes up after the hello's last line", _showing(line), "bubble '%s'" % _bubble.text)
+	_t.check("W3b the card introduced the Warden: no written line follows the hello", not line.is_empty() and not _bubble.visible,
+		"bubble '%s'" % _bubble.text)
+	_write_wardens_line()
+	_t.check("with no name card the Warden's line is written", _showing(line), "bubble '%s'" % _bubble.text)
 	_t.check("the beat stands in for any card", _beat.play(BEAT) and _game.presentation.reading())
 	_bubble._process(DT)
 	_t.check("W4 a Warden's line that is up when a beat starts goes down and waits", not _bubble.visible and _bubble._intro_queue.size() == 1,
@@ -133,6 +139,11 @@ func _wardens_line() -> void:
 	_t.check("W5 and comes back with its whole time", _showing(line) and _bubble._hold >= _bubble.INTRO_HOLD - DT,
 		"bubble '%s', hold %.2f s" % [_bubble.text, _bubble._hold])
 	_bubble._end_intro()
+
+
+func _write_wardens_line() -> void:
+	_bubble._intros_played.clear()
+	_bubble._queue_intro("1-2", true)
 
 
 func _hellos() -> void:
@@ -193,20 +204,25 @@ func _hellos() -> void:
 
 func _boss_line() -> void:
 	var line := _intro("1-2", "brindle", _game.run.class_id())
+	_game.events.boss_arena_entered.emit()
+	_t.check("B1 the boss's name card introduces them: no written line beside it", not line.is_empty()
+			and _game.presentation.introducing(false) and not _showing(line), "bubble '%s'" % _bubble.text)
+	_beat.stop_all()
+	_bubble.stand_down()
+	_game.ctx.screen_busy.drop_all()
+	_bubble._process(DT)
+	_t.check("B1b nor after it", not _showing(line), "bubble '%s'" % _bubble.text)
+	# A written line, with a hello waiting for the card.
+	var written := _intro("1-2", "warden")
 	_beat.play(BEAT)
-	_game.events.boss_arena_entered.emit()
-	_t.check("B1 a boss's line comes up beside a card", _game.presentation.reading() and _showing(line), "bubble '%s'" % _bubble.text)
-	_bubble._end_intro()
-	# The same line again, this time with a hello waiting for the card.
-	_bubble._intros_played.clear()
 	_hello()
-	_game.events.boss_arena_entered.emit()
+	_write_wardens_line()
 	_bubble._process(DT)
 	var waits: bool = not _bubble.visible and _bubble._hello_due == _game.run.stage and _bubble._intro_queue.size() == 1
 	_beat.stop_all()
 	_bubble._process(DT)
 	var hello_first: bool = _bubble.visible and not _bubble._exchange.is_empty() and _bubble._intro_queue.size() == 1
 	_bubble.dismiss_exchange()
-	_t.check("B2 an intro waits behind a hello that is waiting its turn, then follows it", waits and hello_first and _showing(line),
+	_t.check("B2 an intro waits behind a hello that is waiting its turn, then follows it", waits and hello_first and _showing(written),
 		"waited %s, hello first %s, bubble '%s'" % [waits, hello_first, _bubble.text])
 	_bubble._end_intro()

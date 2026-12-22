@@ -145,6 +145,10 @@ func _ready() -> void:
 			if ctx != null and ctx.get("events") != null:
 				_flow = ctx.get("flow")
 				_busy = ctx.get("screen_busy")
+				if _busy != null:
+					_busy.lost.connect(func(key: String):
+						if key == _slot and _started_ms >= 0:
+							dismiss(false))
 				watch(ctx.events)
 		node = node.get_parent()
 
@@ -196,12 +200,13 @@ func held() -> bool:
 
 func show_discovery(title: String, category: String, detail := "", kicker := "New synergy", id := "", kind := DEFAULT_KIND,
 		tint = null, every_time := false) -> void:
+	if title.strip_edges() == "":
+		return
 	var style := "banner"
 	var key := id if id != "" else "%s:%s" % [category, title]
 	if cards:
 		style = "auto"
-		if profile == null and storage_dir != "":
-			profile = UiProfile.new(storage_dir)
+		_open_record()
 		if _queue.any(func(item: Array): return item[6] == key):
 			return
 		if every_time:
@@ -229,6 +234,10 @@ func queued() -> int:
 	return _queue.size()
 
 
+func has_queued(key: String) -> bool:
+	return showing() and _slot == key or _queue.any(func(item: Array): return item[6] == key)
+
+
 func emblem() -> Texture2D:
 	if not showing():
 		return null
@@ -246,6 +255,17 @@ func dismiss(clear_queue := true) -> void:
 			for item in _queue:
 				_busy.done(item[6])
 		_queue.clear()
+
+
+# Told about on another card: a later find of it raises none here.
+func mark_seen(key: String) -> void:
+	_open_record()
+	_mark_seen(key)
+
+
+func _open_record() -> void:
+	if profile == null and storage_dir != "":
+		profile = UiProfile.new(storage_dir)
 
 
 func _was_seen(key: String) -> bool:
@@ -371,7 +391,8 @@ func _process(_delta: float) -> void:
 	if _started_ms < 0:
 		show_next()
 		return
-	if WhyCallout.warden_fight_live(_flow):
+	# A bigger card took the screen: this one has been read or missed.
+	if WhyCallout.warden_fight_live(_flow) or _busy != null and not _busy.holds(_slot):
 		dismiss(false)
 		return
 	var t := (int(now_ms.call()) - _started_ms) / 1000.0

@@ -1,0 +1,15 @@
+[
+ "res://assets/plants/w2_fern_a.glb",
+ "res://assets/plants/w2_cave.png",
+ "res://assets/plants/w2_cave_n.png",
+ "res://assets/plants/w2_fern_b.glb",
+ "res://assets/plants/w2_moss_a.glb",
+ "res://assets/plants/w2_roots_a.glb",
+ "res://assets/plants/w2_root.png",
+ "res://assets/plants/w2_root_n.png",
+ "res://assets/plants/w1_leaf.png",
+ "res://assets/shaders/flora_leaf.gdshader",
+ "res://assets/shaders/flora_bark.gdshader",
+ "res://assets/shaders/flora_litter.gdshader",
+ "res://assets/shaders/flora_drift.gdshader"
+]

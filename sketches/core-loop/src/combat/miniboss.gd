@@ -32,6 +32,14 @@ const WORLD_LAYER := 1
 const LEAP_CLEAR := RADIUS + 0.5
 const LEAP_RAY_LIFT := 0.5
 const LEAP_GROUND_PROBE := 4.0
+# The leap always takes SLAM_LEAP, so a far landing makes it a fast solid. This leaves room under SolidWatch.LIMIT_MPS
+# for a knock taken in the crouch.
+const LEAP_TOP_MPS := 54.0
+const LEAP_TRIES := 8
+# It can come down on the ball. Pushed out of it in one tick while it snaps round to face it, the hull would pass
+# SolidWatch.LIMIT_MPS, so it climbs out and turns at these speeds at most. Together, at its rim, they make 54 m/s.
+const SLIDE_TOP_MPS := 45.0
+const TURN_TOP_RAD := 13.0
 const CHARGE_BRACE := 1.0
 const CHARGE_LENGTH := 30.0
 const CHARGE_WIDTH := 4.6
@@ -330,6 +338,7 @@ func _begin_attack(to_ball: Vector3) -> void:
 		# It lands as the ring fills, at the end of the crouch and the leap, on ground it can reach.
 		AttackBudget.claim(self, slam_crouch + SLAM_LEAP)
 		var at := _slam_spot(PackPressure.lead_aim(target, global_position, slam_crouch + SLAM_LEAP, 0.0, 0.0, BODY_CONTACT))
+		at = _within_leap(at)
 		_leap_to = Vector3(at.x, terrain.height(at.x, at.z) + HALF_HEIGHT, at.z)
 		_commit_ring(Threat.Type.INSTANT, at, SLAM_RADIUS, 4.0)
 		_facts_manage(telegraph())
@@ -365,6 +374,40 @@ func _slam_spot(led: Vector3) -> Vector3:
 	if space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * LEAP_GROUND_PROBE * 2.0, WORLD_LAYER)).is_empty():
 		return ball
 	return Vector3(at.x, ball.y, at.z)
+
+
+# How far across the ground a leap may land, `rise` metres above or below where it began.
+static func leap_reach(rise: float) -> float:
+	var fall := (4.0 * SLAM_HEIGHT + absf(rise)) / SLAM_LEAP
+	return sqrt(maxf(0.0, LEAP_TOP_MPS * LEAP_TOP_MPS - fall * fall)) * SLAM_LEAP
+
+
+# `at`, or the nearest clear ground to it on the way there that the leap can reach. Its own spot when there is none.
+func _within_leap(at: Vector3) -> Vector3:
+	var foot := global_position + Vector3.DOWN * HALF_HEIGHT
+	for k in LEAP_TRIES:
+		var spot := at.lerp(foot, float(k) / LEAP_TRIES)
+		var ground: float = terrain.height(spot.x, spot.z)
+		if Vector2(spot.x - foot.x, spot.z - foot.z).length() > leap_reach(ground - foot.y):
+			continue
+		if k == 0:
+			return at
+		spot.y = ground
+		if _room_to_land(spot):
+			return spot
+	return foot
+
+
+func _room_to_land(spot: Vector3) -> bool:
+	if not is_inside_tree():
+		return true
+	var query := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = RADIUS
+	query.shape = ball
+	query.transform.origin = spot + Vector3.UP * HALF_HEIGHT
+	query.collision_mask = WORLD_LAYER
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 func _after_slam() -> void:
@@ -777,7 +820,14 @@ func _pose(delta: float) -> void:
 			to = telegraph().dir
 		if to.length() > 0.5:
 			var want := atan2(-to.x, -to.z)
-			rotation.y = lerp_angle(rotation.y, want, 1.0 - exp(-8.0 * delta))
+			var turn := angle_difference(rotation.y, want) * (1.0 - exp(-8.0 * delta))
+			rotation.y += clampf(turn, -TURN_TOP_RAD * delta, TURN_TOP_RAD * delta)
+
+
+func _slide_body() -> void:
+	var before := global_position
+	super._slide_body()
+	global_position = before + (global_position - before).limit_length(SLIDE_TOP_MPS * get_physics_process_delta_time())
 
 
 func _primitive_pose(delta: float) -> void:

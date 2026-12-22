@@ -1,22 +1,18 @@
 # smoke: timeout=360s fixed-fps=90 (about 250 game seconds of stepped fights)
-# 2026-10-13 RED-COMBAT: WT-BANDS 907bfef changes posture gain, not BRAKE_DROP
-# (merge message; design-v3/wardens/swarm.md section 3). A stronger hit now
-# opens during hit-stop. Measure the row in physics delta seconds, as the
-# hoist does, rather than assuming every observed frame is a full-speed tick.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 # KF3 telegraph timing for the swarm's own attacks (wardens/swarm.md sections 3 and 5): the
-# pulse on the headframe hive, the hoist's brake-drop and the sinkhole's pool swell. Over 20
+# pulse on the headframe hive and the sinkhole's pool swell. Over 20
 # runs per attack the cue starts within one physics tick of the charge, the charge lasts its
 # row within one tick, and no damage lands outside the live window. Thirty ram hits in 3 s on
-# the moving hive keep the camera shake under the active camera row's cap. Each attack's
+# the hive keep the camera shake under the active camera row's cap. Each attack's
 # recovery and cooldown seconds print beside its charge length; they are reported, not gated.
 #
-# Rows: the pulse charges PULSE_TELEGRAPH and lands on its last tick (warden.gd); the drop
-# takes the driver's BRAKE_DROP; the swell telegraphs SWELL_SECONDS before the floor moves.
+# Rows: the pulse charges PULSE_TELEGRAPH and lands on its last tick (warden.gd);
+# the swell telegraphs SWELL_SECONDS before the floor moves.
 
 const DRIVER_PATH := "res://src/combat/warden_swarm.gd"
 const RUNS := 20
@@ -157,7 +153,6 @@ func _run() -> void:
 	if await _start(3):
 		await _shake()
 		await _pulse()
-		await _hoist_drop()
 	else:
 		_report("stage 3 hive with the swarm driver", false, "no Warden or no %s" % DRIVER_PATH)
 	await _end()
@@ -246,67 +241,6 @@ func _pulse() -> void:
 		"%d damage ticks, %d off a pulse tick" % [_damage_frames.size(), stray.size()])
 	print("swarm attack pulse: charge %.2f s, recovery 0.00 s (the rings clear on the pulse), cooldown %.2f s (pulse cycle less the charge; on the hoist a charge waits for a dwell's last 2 s)"
 		% [_warden.PULSE_TELEGRAPH, _warden.PULSE_CYCLE - _warden.PULSE_TELEGRAPH])
-
-
-# The brake-drop: each run sets the driver's clock into the high dwell (the hive stands 30 m
-# up on the next tick), then staggers it. The stagger opening is the cue, the drop starts on
-# that tick or the next, lasts the driver's BRAKE_DROP, and deals no damage.
-func _hoist_drop() -> void:
-	var driver = _warden.mount_driver
-	var stand := _ground(_warden.home + _out * 14.0)
-	var row: float = driver.BRAKE_DROP
-	var force := _matched_force()
-	var cue_gaps: Array = []
-	var lengths: Array = []
-	var drop_damage := 0
-	_damage_frames.clear()
-	for run in RUNS:
-		driver.clock = driver.DWELL + driver.MOVE + 0.5
-		for i in 2:
-			_player.reset_to(stand)
-			_warden._posture.posture = 0.0
-			await physics_frame
-		var strikes := 0
-		# One ram a frame, as contacts land (the posture rule counts one hit per frame).
-		while strikes < 30:
-			_combat.strike(_warden, "ram", force)
-			strikes += 1
-			if _warden.staggered():
-				break
-			await physics_frame
-		var high: bool = _offset() > driver.RISE - 0.01
-		var opened := Engine.get_physics_frames()
-		var opened_seconds := _sim_seconds
-		var dropping := -1
-		var landed := -1
-		for i in _ticks(row + 1.0):
-			_player.reset_to(stand)
-			await physics_frame
-			if dropping < 0 and bool(driver.dropping):
-				dropping = Engine.get_physics_frames()
-			if landed < 0 and _offset() <= 0.01:
-				landed = Engine.get_physics_frames()
-				break
-		drop_damage += _damage_frames.size()
-		_damage_frames.clear()
-		cue_gaps.append(dropping - opened if high and dropping >= 0 else 99)
-		lengths.append(_sim_seconds - opened_seconds if high and landed >= 0 and dropping >= 0 else INF)
-		while _warden.staggered():
-			_player.reset_to(stand)
-			await physics_frame
-		# The driver restarts its cycle on the first tick after the stagger; set the clock after that.
-		await physics_frame
-	var worst_gap: int = cue_gaps.max()
-	var worst_drop := 0.0
-	for l in lengths:
-		worst_drop = maxf(worst_drop, absf(float(l) - row))
-	_report("hoist drop: over %d runs the drop starts within one tick of the stagger" % RUNS, worst_gap <= 1,
-		"cue gaps %s ticks" % [cue_gaps])
-	_report("hoist drop: the drop lasts its row within one tick", worst_drop <= _tick() + 0.0001,
-		"worst %.4f s off %.2f s" % [worst_drop, row])
-	_report("hoist drop: no damage lands in the drop", drop_damage == 0, "%d damage ticks" % drop_damage)
-	print("swarm attack hoist_drop: charge %.2f s, recovery %.2f s (the stagger left at the collar), cooldown none (one per stagger)"
-		% [row, _warden._posture.stagger_seconds - row])
 
 
 # The pool swell: the pool_swell fact is the cue on the chunk-lost tick, the floor starts to

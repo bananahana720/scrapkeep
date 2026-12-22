@@ -118,36 +118,9 @@ def ground(base, collider, rng, rim, leeward):
     return edge
 
 
-def copse(base, rng, x, z, h, hand):
-    y = height(x, z)
-    elbow = (x-.09*h, y+.29*h, z+.07*h)
-    knee = (x+.26*h*hand, y+.55*h, z+.20*h)
-    base.rope((x, y-.2, z), elbow, .13*h, .11*h, col("673b28"))
-    base.rope(elbow, knee, .10*h, .11*h, col("432b26"))
-    for dx, dy, dz in [(-.48, .79, -.12), (.13, 1, .21), (.6, .65, .15), (.21, .68, -.24)]:
-        tip = (knee[0] + dx*h, y+dy*h, z+dz*h)
-        base.rope(knee, tip, h*.09, h*.065, col("663a29"))
-        for _ in range(4):
-            c = (tip[0]+rng.uniform(-.16, .16)*h, tip[1]+rng.uniform(-.08, .07)*h, tip[2]+rng.uniform(-.12, .12)*h)
-            bush(base, rng, c, h*rng.uniform(.18, .35))
-
-
-def bush(s, rng, c, size):
-    tier = []
-    for y, k in ((-.45, .48), (-.13, 1), (.32, .78), (.48, .36)):
-        ring = []
-        for i in range(6):
-            a = math.tau*i/6
-            r = k * size * rng.uniform(.77, 1.21)
-            ring.append((c[0] + math.cos(a)*r, c[1] + (y+rng.uniform(-.08,.08))*size, c[2]+math.sin(a)*r))
-        tier.append(ring)
-    for i, color in enumerate(["16484b", "55974c", "bcd848"]):
-        s.ring_solid(tier[i], tier[i+1], dim(col(color), rng.uniform(.88, 1.16)), caps=(i == 0, i == 2))
-
-
 def wind_harvester(base, rng):
     # A salvaged turbine housing hangs from the outboard rock. Its open centre
-    # and broken teeth sit entirely outside the path, with creepers overhead.
+    # and broken teeth sit entirely outside the path.
     hub = (-15.4, 1.1, 14.3)
 
     def arc(angle, radius, depth):
@@ -168,47 +141,29 @@ def wind_harvester(base, rng):
                 tone = "a34225"
             base.poly([a[k-1], a[k], b[k], b[k-1]], col(tone), inside=arc(angle+.1, 5.05, 0))
         if i % 2 == 0:
-            base.chunk(arc(angle, 5, -1.38), (.28, .25, .24), .25, i, col("54332a"), jitter=.1)
+            base.chunk(arc(angle, 5, -1.3), (.28, .25, .24), .25, i, col("54332a"), jitter=.1)
             root = arc(angle, 4.41, -.22)
             tip = arc(angle + .25, rng.uniform(2.4, 3.7), .44)
             base.rope(root, tip, .65, .53, col("3d8581"))
-        if 5 <= i <= 11:
-            bush(base, rng, arc(angle, 5.63, -.32), rng.uniform(.75, 1.24))
-            x, y, z = arc(angle, 5.17, -1.32)
-            for k in range(rng.randint(3, 9)):
-                base.chunk((x+.09*k, y-.47*k, z), (.47, .66, .52), .48*k, i*23+k, col("739d36"), top=.61)
 
 
-def gardens(base, grasses, rng, rim_rows, leeward):
+def rim_stones(base, pebbles, rng, rim_rows, leeward):
+    # Bare rock and grit only: the parks plant their own trees and grass.
     if leeward:
         wind_harvester(base, rng)
-        copse(base, rng, 8.9, 28.3, 6.2, 1)
-        # Keep the hoop-side crown below the chase view on the swept landing.
-        copse(base, rng, -9.5, 10.5, 1.35, -1)
-    else:
-        copse(base, rng, 9.4, 15.5, 5.1, 1)
-        copse(base, rng, -9.6, 29.6, 3.7, -1)
-        copse(base, rng, 8.6, 18.2, 2.6, 1)
     for i, (z, left, right) in enumerate(rim_rows[2:-2]):
         for hand, rim in ((-1, left), (1, right)):
-            size = rng.uniform(.53, 1.39)
-            if leeward and hand < 0 and z <= 15:
-                size *= .52
-            bush(base, rng, point(.965*rim, z, .12), size)
             for k in range(2):
                 x = rim - hand*rng.uniform(1.2, 2.9)
                 p = point(x, z + rng.uniform(-.4, .4), -.07)
                 base.chunk(p, (.64, rng.uniform(.07, .29), .42), .6*k, 42*i+k,
                            col(rng.choice(["953f29","e7994c","efd8a1"])), top=.69)
-            for k in range(3):
+            for k in range(2):
                 x = rim - hand*rng.uniform(.2, 1.8)
-                p = point(x, z+rng.uniform(-.55, .55), -.1)
-                grasses.tuft(p, rng.uniform(.5, 1.06), 3, col(rng.choice(["aec648","decc59","8aaa39"])), i*11+k)
-            if i%3 == 0:
-                for k in range(6):
-                    x = rim + hand*(.12 + .04*k)
-                    base.chunk((x, height(rim,z)-.47*k, z+.11*k), (.64-.045*k,.72,.65), .3*k, i*12+k,
-                               col("9cac37" if k%2 else "537331"), jitter=.7, top=.76)
+                p = point(x, z+rng.uniform(-.55, .55), -.07)
+                size = rng.uniform(.1, .26)
+                pebbles.chunk(p, (size*1.3, size*.6, size), rng.uniform(0, math.tau), i*11+k,
+                              col(rng.choice(["953f29","b98a63","efd8a1"])), top=.6)
 
 
 def inlay(s, leeward):
@@ -231,7 +186,7 @@ def inlay(s, leeward):
 
 def salvage_apron(s, edge):
     # The old air dock is bolted around the rock, flush with its leading edge.
-    # The plate ends break off where the two juniper roots split the seams.
+    # The plate ends break off where the rock has split the seams.
     def section(p):
         x, y, z = p
         w = math.hypot(x, min(0, z-9))
@@ -262,17 +217,17 @@ def salvage_apron(s, edge):
 def build(out, recipe, leeward):
     rng = random.Random(722 if leeward else 572)
     rim = [(z, -r-1.0, -l) for z, l, r in RIM] if leeward else RIM
-    base, collider, grasses, trims = [Surf(recipe + end) for end in ["", "-col", "_detail1", "_detail2"]]
+    base, collider, pebbles, trims = [Surf(recipe + end) for end in ["", "-col", "_detail1", "_detail2"]]
     edge = ground(base, collider, rng, rim, leeward)
     check_closed(base)
     check_closed(collider)
-    gardens(base, grasses, rng, rim, leeward)
+    rim_stones(base, pebbles, rng, rim, leeward)
     inlay(trims, leeward)
     salvage_apron(trims, edge)
-    for surface in (base, collider, grasses, trims):
+    for surface in (base, collider, pebbles, trims):
         surface.v = [flight_profile(p, leeward) for p in surface.v]
     for name, surfaces, budget in [(recipe, [(base, "elastomer"), (collider, None)], (8000,24000)),
-                                  (grasses.name, [(grasses,"elastomer")], (1500,3000)),
+                                  (pebbles.name, [(pebbles,"elastomer")], (1500,3000)),
                                   (trims.name, [(trims,"elastomer")], (1500,3000))]:
         row = export(name, surfaces, out)
         print(recipe, row["meshes"])
