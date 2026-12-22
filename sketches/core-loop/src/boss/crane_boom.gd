@@ -73,6 +73,9 @@ func deploy(mast: Vector3, head: Vector3, hazard, calm: bool, brace := Vector3.Z
 			if not calm:
 				var tangent := Vector3(-sin(hazard.a_to), 0.0, cos(hazard.a_to)) * signf(hazard.a_to - hazard.a_from)
 				carry = tangent * 1.85 * smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.16, 0.36, t))
+	# Between sweeps the jib must still support the stolen load.
+	if not calm and (not is_instance_valid(hazard) or hazard.is_done()):
+		reach = maxf(reach, smoothstep(8.0, 12.0, (head - mast).slide(Vector3.UP).length()))
 	if reach <= 0.0 and brace == Vector3.ZERO:
 		visible = false
 		return mast

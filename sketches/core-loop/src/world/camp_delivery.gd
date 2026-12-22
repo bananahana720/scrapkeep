@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Layout := preload("res://src/world/camp_layout.gd")
+const Layout := preload("res://src/world/camp_fair_layout.gd")
 const Mail := preload("res://src/world/camp_mail_meshes.gd")
 const Crossing := preload("res://src/world/camp_crossing.gd")
 const Play := preload("res://src/world/camp_play_meshes.gd")

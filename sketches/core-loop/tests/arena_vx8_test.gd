@@ -37,8 +37,9 @@ func _run() -> void:
 		t.check("each rim vent has its nozzle model", nozzles.size() == 4 and nozzles.all(func(v): return not v.mesh is PrimitiveMesh), "%d nozzles" % nozzles.size())
 		for view: MeshInstance3D in rig:
 			# The masts and booms are weathered steel so they stand out from the copper ramps (pull request 1129).
-			t.check("rig part is mast steel, not copper and not hazard striped", view.material_override is BaseMaterial3D
-				and not view.material_override.get_meta("greybox_checker", false)
-				and view.material_override.albedo_color == Palette.MAST_STEEL and Palette.MAST_STEEL != Palette.COPPER, String(view.name))
+			var paint := view.material_override as ShaderMaterial
+			t.check("rig steel stays visible with the ball cutaway", paint != null
+				and paint.shader == preload("res://src/world/clear_view_props.gd").PAINT and view.layers != 0
+				and paint.get_shader_parameter("paint") == Palette.MAST_STEEL and Palette.MAST_STEEL != Palette.COPPER, String(view.name))
 	game.free()
 	quit(t.verdict())

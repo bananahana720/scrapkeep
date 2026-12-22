@@ -63,6 +63,10 @@ func _init(read: Dictionary) -> void:
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(column)
 	if String(read["next"]) != "":
+		# The rung is work still to do, and its name alone reads as something already won.
+		var kicker := UiDraw.label(UiTokens.BODY, UiTokens.ACCENT, "Try next", HORIZONTAL_ALIGNMENT_LEFT, UiFonts.face(UiTokens.Hand.KEEPER))
+		kicker.name = "TryNext"
+		column.add_child(kicker)
 		var head := _line(column)
 		head.add_child(_icon("ring", _works().quiet, ICON))
 		_flap = AchievementsPage.flap(String(read["name"]), UiTokens.LABEL)

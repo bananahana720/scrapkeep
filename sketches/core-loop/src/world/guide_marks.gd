@@ -1,17 +1,14 @@
 extends Node3D
 
-# Diegetic wayfinding marks for launchers and zip cables:
-# - flight(): soft directional motes flowing along the real RideRail arc (faded out before the lens)
-# - mouth_ring(): ground-conformed scuffed ring / mist lip around a launcher mouth
-# - landing(): terrain-conformed painted/dusted target ring with a slow inward pulse
+# Wayfinding marks people made for launchers and zip cables. Nothing is drawn in the air:
+# - flight(): paint around the mouth and where the launcher throws you
+# - mouth_ring() / landing(): terrain-conformed old paint, rutted where wheels ran through
 # - cable(): weathered steel hooded work lamps clipped along the cable + arrival bell bumper
 # Pick per-world look from WORLD_LOOKS (zero map-name switches).
 
-const MoteShader := preload("res://src/world/guide_mote.gdshader")
 const LandingShader := preload("res://src/world/guide_landing.gdshader")
 const LampShader := preload("res://src/world/guide_lamp.gdshader")
 const BumperShader := preload("res://src/world/guide_bumper.gdshader")
-const DebrisShader := preload("res://src/world/guide_debris.gdshader")
 const ShackleShader := preload("res://src/world/guide_shackle.gdshader")
 const MouthRingShader := preload("res://src/world/guide_mouth_ring.gdshader")
 
@@ -31,80 +28,11 @@ const FINISH_WORLD := {
 	"wind": 3,
 }
 
-# Data table for per-world look: dust/steam (Spillway), mineral grit + embers (The Dig), cloud shreds (Highdraft).
+# Paint and lamp colours of each world.
 const WORLD_LOOKS := {
-	1: {
-		"sky_ref": Color("a6bdd4"),
-		"mote_tint": Color("ead2a8"),
-		"mote_accent": Color("f7faf8"),
-		"mote_alpha": 0.64,
-		"mote_feather": 0.84,
-		"mote_width": 1.35,
-		"mote_len": 6.4,
-		"mote_count": 30,
-		"mote_accent_every": 3,
-		"mote_ember": 0.0,
-		"mote_speed": 0.88,
-		"debris_kind": "leaf",
-		"debris_colors": [Color("6b2612"), Color("4a2b12"), Color("a15d10")],
-		"debris_accent": Color("b86e16"),
-		"debris_spark_every": 0,
-		"debris_size": Vector3.ONE * 0.055,
-		"debris_count": 68,
-		"debris_speed": 0.82,
-		"chalk": Color("f3ead2"),
-		"scuff": Color("2a221c"),
-		"lamp_bulb": Color("f2bc64"),
-		"lamp_steel": Color("33322e"),
-	},
-	2: {
-		"sky_ref": Color("858783"),
-		"mote_tint": Color("dce7ea"),
-		"mote_accent": Color("f59842"),
-		"mote_alpha": 0.66,
-		"mote_feather": 0.78,
-		"mote_width": 1.25,
-		"mote_len": 5.8,
-		"mote_count": 32,
-		"mote_accent_every": 5,
-		"mote_ember": 1.0,
-		"mote_speed": 0.98,
-		"debris_kind": "chip",
-		"debris_colors": [Color("181b20"), Color("2a3038"), Color("121519")],
-		"debris_accent": Color("ff9e2c"),
-		"debris_spark_every": 3,
-		"debris_size": Vector3.ONE * 0.065,
-		"debris_count": 72,
-		"debris_speed": 0.94,
-		"chalk": Color("e8edf0"),
-		"scuff": Color("16191c"),
-		"lamp_bulb": Color("f4a64a"),
-		"lamp_steel": Color("26292b"),
-	},
-	3: {
-		"sky_ref": Color("eef2f6"),
-		"mote_tint": Color("f8fafb"),
-		"mote_accent": Color("54738c"),
-		"mote_alpha": 0.56,
-		"mote_feather": 0.86,
-		"mote_width": 1.50,
-		"mote_len": 6.8,
-		"mote_count": 28,
-		"mote_accent_every": 3,
-		"mote_ember": 0.0,
-		"mote_speed": 1.04,
-		"debris_kind": "leaf",
-		"debris_colors": [Color("8a6a3a"), Color("6e4a22"), Color("9c7a44")],
-		"debris_accent": Color("7a5a2c"),
-		"debris_spark_every": 0,
-		"debris_size": Vector3.ONE * 0.055,
-		"debris_count": 70,
-		"debris_speed": 0.98,
-		"chalk": Color("2c343b"),
-		"scuff": Color("eef3f7"),
-		"lamp_bulb": Color("ffd27d"),
-		"lamp_steel": Color("2d3439"),
-	},
+	1: {"chalk": Color("d9d0b6"), "scuff": Color("2a221c"), "lamp_bulb": Color("f2bc64"), "lamp_steel": Color("33322e")},
+	2: {"chalk": Color("cfd2cd"), "scuff": Color("16191c"), "lamp_bulb": Color("f4a64a"), "lamp_steel": Color("26292b")},
+	3: {"chalk": Color("2c343b"), "scuff": Color("d8dde1"), "lamp_bulb": Color("ffd27d"), "lamp_steel": Color("2d3439")},
 }
 
 const LAMP_SPACING_M := 8.5
@@ -114,57 +42,21 @@ const LANDING_RINGS := 5
 const LANDING_LIFT_M := 0.08
 const MOUTH_RING_LIFT_M := 0.07
 const PLATFORM_SNAP_M := 2.5
-const NEAR_FADE_END_M := 9.0
-const NEAR_FADE_START_M := 16.0
-const FAR_FADE_START_M := 148.0
-const FAR_FADE_END_M := 104.0
-const DEBRIS_FAR_FADE_START_M := 190.0
-const DEBRIS_FAR_FADE_END_M := 136.0
+# A target this far over the terrain is a drop: the ball comes down on the ground under it.
+const DROP_ONTO_M := 6.0
 const VIEW_END_M := 220.0
-const MIN_SKY_CONTRAST := 0.25
-# What the wind carries along an arc is a real leaf or a grit chip, never a plate that reads as a pickup.
-const MAX_DEBRIS_M := 0.08
-# The largest per-piece scale `guide_debris.gdshader` applies.
-const DEBRIS_SCALE_MAX := 1.34
 
 var ground: Callable = Callable()
 var world_id := 1
 var clock := 0.0
 
-var _mote_streams: Array[Dictionary] = []
-var _debris_streams: Array[Dictionary] = []
 var _landing_mats: Array[ShaderMaterial] = []
 var _lamp_mats: Array[ShaderMaterial] = []
-var _mote_mesh: ArrayMesh
-var _debris_meshes: Dictionary = {}
 var _lamp_mesh: ArrayMesh
 var _bumper_mesh: ArrayMesh
 var _bumper_mat: ShaderMaterial
-
-
-static func luma(c: Color) -> float:
-	return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
-
-
-static func color_contrast(fg: Color, bg: Color) -> float:
-	return absf(luma(fg) - luma(bg))
-
-
-static func debris_sky_contrast(for_world: int) -> float:
-	var look: Dictionary = WORLD_LOOKS.get(clampi(for_world, 1, 3), WORLD_LOOKS[1])
-	var sky: Color = look["sky_ref"]
-	var best := 0.0
-	for c: Color in look["debris_colors"]:
-		best = maxf(best, color_contrast(c, sky))
-	return best
-
-
-# The longest side of the biggest piece in a world's arc stream, in metres.
-static func debris_max_m(for_world: int) -> float:
-	var look: Dictionary = WORLD_LOOKS.get(clampi(for_world, 1, 3), WORLD_LOOKS[1])
-	var mesh := _make_stone_chip_mesh() if look["debris_kind"] == "chip" else _make_leaf_flake_mesh()
-	var box: Vector3 = mesh.get_aabb().size * (look["debris_size"] as Vector3)
-	return box[box.max_axis_index()] * DEBRIS_SCALE_MAX
+# Paint laid on a deck the terrain does not know of, checked against it once physics can answer.
+var _raised: Array[Dictionary] = []
 
 
 static func world_for_spec(spec: Dictionary, fallback_world := 1) -> int:
@@ -178,16 +70,10 @@ func setup(ground_ref: Callable, initial_world := 1) -> void:
 	name = "GuideMarks"
 	ground = ground_ref
 	world_id = clampi(initial_world, 1, 3)
-	_mote_streams.clear()
-	_debris_streams.clear()
 	_landing_mats.clear()
 	_lamp_mats.clear()
+	_raised.clear()
 	clock = 0.0
-	_mote_mesh = _make_mote_ribbon_mesh(1.0, 1.0)
-	_debris_meshes = {
-		"leaf": _make_leaf_flake_mesh(),
-		"chip": _make_stone_chip_mesh(),
-	}
 	_lamp_mesh = _make_work_lamp_mesh()
 	_bumper_mesh = _make_arrival_bumper_mesh()
 	_bumper_mat = _make_bumper_material()
@@ -199,164 +85,60 @@ func _look(for_world: int) -> Dictionary:
 
 func flight(id: String, mouth: Vector3, ride, target: Vector3, radius: float, spec := {}) -> Node3D:
 	var w_id := world_for_spec(spec, world_id)
-	var look := _look(w_id)
 	var holder := Node3D.new()
 	holder.name = id + "_ArcGuide"
-	var total_t := maxf(0.2, float(ride.flight))
-	var count := int(look["mote_count"])
-	var accent_every := int(look["mote_accent_every"])
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = _mote_mesh
-	mm.instance_count = count
-	var mat := ShaderMaterial.new()
-	mat.shader = MoteShader
-	mat.set_shader_parameter("tint", look["mote_tint"])
-	mat.set_shader_parameter("accent", look["mote_accent"])
-	mat.set_shader_parameter("alpha", float(look["mote_alpha"]))
-	mat.set_shader_parameter("feather", float(look["mote_feather"]))
-	mat.set_shader_parameter("ember_accent", float(look.get("mote_ember", 0.0)))
-	mat.set_shader_parameter("near_fade_start", NEAR_FADE_START_M)
-	mat.set_shader_parameter("near_fade_end", NEAR_FADE_END_M)
-	mat.set_shader_parameter("far_fade_start", FAR_FADE_START_M)
-	mat.set_shader_parameter("far_fade_end", FAR_FADE_END_M)
-	mat.set_shader_parameter("view_fade", 1.0)
-	var offsets := PackedFloat32Array()
-	var accents := PackedFloat32Array()
-	offsets.resize(count)
-	accents.resize(count)
-	for i in count:
-		offsets[i] = float(i) / float(count)
-		accents[i] = 1.0 if (accent_every > 0 and i % accent_every == 0) else 0.0
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "FlightMoteStream"
-	mmi.multimesh = mm
-	mmi.material_override = mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.extra_cull_margin = 16.0
-	_range_part(mmi, VIEW_END_M)
-	holder.add_child(mmi)
-	var stream := {
-		"id": id,
-		"ride": ride,
-		"flight_t": total_t,
-		"mmi": mmi,
-		"mm": mm,
-		"mat": mat,
-		"offsets": offsets,
-		"accents": accents,
-		"width": float(look["mote_width"]),
-		"length": float(look["mote_len"]),
-		"rate": float(look["mote_speed"]) / total_t,
-		"mouth": mouth,
-		"mid": ride.point_at(total_t * 0.5),
-		"target": target,
-		"phase": fmod(mouth.x * 0.04 + mouth.z * 0.03, 1.0),
-		"last_u0": 0.0,
-		"positions": PackedVector3Array(),
-	}
-	_pose_stream(stream, 0.0)
-	_mote_streams.append(stream)
-	# One solid world-lit wind-carried debris MultiMesh per launcher for 60 m readability in color & greyscale.
-	var d_count := int(look["debris_count"])
-	var d_spark_every := int(look["debris_spark_every"])
-	var d_colors: Array = look["debris_colors"]
-	var d_accent: Color = look["debris_accent"]
-	var d_mm := MultiMesh.new()
-	d_mm.transform_format = MultiMesh.TRANSFORM_3D
-	d_mm.use_colors = true
-	d_mm.use_custom_data = true
-	d_mm.mesh = _debris_meshes.get(String(look["debris_kind"]), _debris_meshes["leaf"])
-	d_mm.instance_count = d_count
-	var d_mat := ShaderMaterial.new()
-	d_mat.shader = DebrisShader
-	d_mat.set_shader_parameter("arc_origin", ride.origin)
-	d_mat.set_shader_parameter("arc_velocity", ride.velocity)
-	d_mat.set_shader_parameter("arc_gravity", float(ride.gravity))
-	d_mat.set_shader_parameter("arc_flight_t", total_t)
-	d_mat.set_shader_parameter("arc_rate", float(look["debris_speed"]) / total_t)
-	d_mat.set_shader_parameter("arc_phase", fmod(mouth.x * 0.04 + mouth.z * 0.03, 1.0))
-	d_mat.set_shader_parameter("arc_time", 0.0)
-	d_mat.set_shader_parameter("debris_size", look["debris_size"] as Vector3)
-	d_mat.set_shader_parameter("near_fade_start", NEAR_FADE_START_M)
-	d_mat.set_shader_parameter("near_fade_end", NEAR_FADE_END_M)
-	d_mat.set_shader_parameter("far_fade_start", DEBRIS_FAR_FADE_START_M)
-	d_mat.set_shader_parameter("far_fade_end", DEBRIS_FAR_FADE_END_M)
-	d_mat.set_shader_parameter("view_fade", 1.0)
-	d_mat.set_shader_parameter("spark_emit", FlashGuard.info(2.8) if FlashGuard.on else 2.8)
-	var arc_min := Vector3(minf(mouth.x, target.x), minf(mouth.y, target.y), minf(mouth.z, target.z))
-	var arc_max := Vector3(maxf(mouth.x, target.x), maxf(mouth.y, target.y), maxf(mouth.z, target.z))
-	var apex_pt: Vector3 = ride.point_at(total_t * 0.5)
-	arc_min = Vector3(minf(arc_min.x, apex_pt.x), minf(arc_min.y, apex_pt.y), minf(arc_min.z, apex_pt.z)) - Vector3.ONE * 12.0
-	arc_max = Vector3(maxf(arc_max.x, apex_pt.x), maxf(arc_max.y, apex_pt.y), maxf(arc_max.z, apex_pt.z)) + Vector3.ONE * 12.0
-	d_mm.custom_aabb = AABB(arc_min, arc_max - arc_min)
-	for i in d_count:
-		var offset := float(i) / float(d_count)
-		var seed := fposmod(float(i) * 0.6180339 + mouth.x * 0.013, 1.0)
-		var is_spark := d_spark_every > 0 and i % d_spark_every == 0
-		# Static identity transform; vertex shader computes exact parabola pose from INSTANCE_CUSTOM + arc_time.
-		d_mm.set_instance_transform(i, Transform3D.IDENTITY)
-		d_mm.set_instance_color(i, d_accent if is_spark else (d_colors[i % d_colors.size()] as Color))
-		d_mm.set_instance_custom_data(i, Color(offset, seed, 1.0 if is_spark else 0.0, 1.0))
-	var d_mmi := MultiMeshInstance3D.new()
-	d_mmi.name = "FlightDebrisStream"
-	d_mmi.multimesh = d_mm
-	d_mmi.material_override = d_mat
-	d_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	d_mmi.extra_cull_margin = 20.0
-	_range_part(d_mmi, VIEW_END_M)
-	holder.add_child(d_mmi)
-	var d_stream := {
-		"id": id,
-		"mmi": d_mmi,
-		"mat": d_mat,
-		"mouth": mouth,
-		"mid": apex_pt,
-	}
-	_debris_streams.append(d_stream)
-	# Conformed landing mark at the real arc target.
-	var land_node := landing(id, target, maxf(3.2, radius * 1.1), w_id)
-	holder.add_child(land_node)
-	# Conformed mouth ring (replaces floating flat _RimHalo).
-	var mouth_node := _mouth_ring(id, mouth, maxf(radius * 1.12, 3.0), w_id)
-	holder.add_child(mouth_node)
+	var way: Vector3 = ride.velocity_at(float(ride.flight))
+	var run := Vector2(way.x, way.z).normalized()
+	var land_radius := maxf(3.2, radius * 1.1)
+	holder.add_child(landing(id, target, land_radius, w_id, run))
+	holder.add_child(_mouth_ring(id, mouth, maxf(radius * 1.12, 3.0), w_id, run))
 	add_child(holder)
 	return holder
 
 
-func _mouth_ring(id: String, mouth: Vector3, radius: float, w_id: int) -> MeshInstance3D:
-	var look := _look(w_id)
-	var node := MeshInstance3D.new()
+func _mouth_ring(id: String, mouth: Vector3, radius: float, w_id: int, run := Vector2.DOWN) -> MeshInstance3D:
+	var node := _painted(Vector2(mouth.x, mouth.z), radius, MOUTH_RING_LIFT_M, mouth.y, w_id, run, 0.6)
 	node.name = id + "_MouthMark"
-	node.mesh = _conformed_disc_mesh(Vector2(mouth.x, mouth.z), radius, MOUTH_RING_LIFT_M, mouth.y)
-	var mat := ShaderMaterial.new()
-	mat.shader = LandingShader
-	mat.set_shader_parameter("chalk_color", look["chalk"])
-	mat.set_shader_parameter("scuff_color", look["scuff"])
-	mat.set_shader_parameter("opacity", 0.52)
-	mat.set_shader_parameter("pulse_amp", 0.45 if FlashGuard.on else 0.75)
-	mat.set_shader_parameter("pulse_phase", 0.0)
-	node.material_override = mat
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_range_part(node, VIEW_END_M)
-	_landing_mats.append(mat)
 	return node
 
 
-func landing(id: String, target: Vector3, radius := 3.8, for_world := -1) -> MeshInstance3D:
+func landing(id: String, target: Vector3, radius := 3.8, for_world := -1, run := Vector2.DOWN) -> MeshInstance3D:
 	var w_id := world_id if for_world < 0 else clampi(for_world, 1, 3)
+	var node := _painted(Vector2(target.x, target.z), radius, LANDING_LIFT_M, target.y, w_id, run, 0.9)
+	node.name = "LandingMark_" + id
+	if _on_deck(target.x, target.z, target.y):
+		_raised.append({"node": node, "at": target})
+	return node
+
+
+func _on_deck(x: float, z: float, y: float) -> bool:
+	var under := _sample_y(x, z, y)
+	return y - under > DROP_ONTO_M or under - y > PLATFORM_SNAP_M
+
+
+# Where no deck answers, the launch ends in the air and there is nothing to paint.
+func _physics_process(_delta: float) -> void:
+	for row in _raised:
+		var node: MeshInstance3D = row["node"]
+		var at: Vector3 = row["at"]
+		if is_instance_valid(node):
+			var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP, at + Vector3.DOWN * 1.5)
+			node.visible = not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	_raised.clear()
+
+
+# Old paint on the ground; `run` is the way wheels cross it.
+func _painted(centre: Vector2, radius: float, lift_m: float, fallback_y: float, w_id: int, run: Vector2,
+		opacity: float) -> MeshInstance3D:
 	var look := _look(w_id)
 	var node := MeshInstance3D.new()
-	node.name = "LandingMark_" + id
-	node.mesh = _conformed_disc_mesh(Vector2(target.x, target.z), radius, LANDING_LIFT_M, target.y)
+	node.mesh = _conformed_disc_mesh(centre, radius, lift_m, fallback_y)
 	var mat := ShaderMaterial.new()
 	mat.shader = LandingShader
 	mat.set_shader_parameter("chalk_color", look["chalk"])
 	mat.set_shader_parameter("scuff_color", look["scuff"])
-	mat.set_shader_parameter("opacity", 0.88)
-	mat.set_shader_parameter("pulse_amp", 0.55 if FlashGuard.on else 1.0)
-	mat.set_shader_parameter("pulse_phase", 0.0)
+	mat.set_shader_parameter("run_dir", run)
+	mat.set_shader_parameter("opacity", opacity)
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_range_part(node, VIEW_END_M)
@@ -417,18 +199,13 @@ func cable(id: String, from: Vector3, to: Vector3, spec := {}) -> Node3D:
 	return holder
 
 
-func update(ball_pos: Vector3, camera: Camera3D, delta: float) -> void:
+# Only the cable lamps and their bell move.
+func update(_ball_pos: Vector3, _camera: Camera3D, delta: float) -> void:
 	var calm := MotionPrefs.reduced_motion
 	if not calm and delta > 0.0:
 		clock += delta
-	var cam_pos := camera.global_position if camera != null else ball_pos
-	var cam_fwd := -camera.global_basis.z if camera != null else Vector3.FORWARD
 	var pulse_rate := 0.38 if not FlashGuard.on else 0.28
 	var run_phase := fposmod(clock * pulse_rate, 1.0)
-	for mat in _landing_mats:
-		if is_instance_valid(mat):
-			mat.set_shader_parameter("pulse_phase", fposmod(clock * 0.32, 1.0))
-			mat.set_shader_parameter("pulse_amp", 0.0 if calm else (0.55 if FlashGuard.on else 1.0))
 	for mat in _lamp_mats:
 		if is_instance_valid(mat):
 			mat.set_shader_parameter("run_phase", run_phase)
@@ -436,95 +213,10 @@ func update(ball_pos: Vector3, camera: Camera3D, delta: float) -> void:
 	if _bumper_mat != null and is_instance_valid(_bumper_mat):
 		_bumper_mat.set_shader_parameter("run_phase", run_phase)
 		_bumper_mat.set_shader_parameter("pulse_amp", 0.0 if calm else (0.55 if FlashGuard.on else 1.0))
-	var ref_pos := cam_pos if camera != null else ball_pos
-	for stream in _mote_streams:
-		var mmi: MultiMeshInstance3D = stream["mmi"]
-		if mmi == null or not is_instance_valid(mmi) or not mmi.visible:
-			continue
-		var mid: Vector3 = stream["mid"]
-		var mouth: Vector3 = stream["mouth"]
-		var d_ref := minf(ref_pos.distance_to(mouth), ref_pos.distance_to(mid))
-		var prox := 1.0 - smoothstep(FAR_FADE_END_M, FAR_FADE_START_M, d_ref)
-		var to_mid := mid - cam_pos
-		var look_dot := cam_fwd.dot(to_mid.normalized()) if to_mid.length_squared() > 0.01 else 1.0
-		var view_w := smoothstep(-0.35, 0.25, look_dot)
-		var mat: ShaderMaterial = stream["mat"]
-		mat.set_shader_parameter("view_fade", clampf(prox * mix_f(0.45, 1.0, view_w), 0.0, 1.0))
-		if not calm and delta > 0.0 and prox > 0.001:
-			_pose_stream(stream, clock)
-	for d_stream in _debris_streams:
-		var dmmi: MultiMeshInstance3D = d_stream["mmi"]
-		if dmmi == null or not is_instance_valid(dmmi) or not dmmi.visible:
-			continue
-		var d_mid: Vector3 = d_stream["mid"]
-		var d_mouth: Vector3 = d_stream["mouth"]
-		var d_ref := minf(ref_pos.distance_to(d_mouth), ref_pos.distance_to(d_mid))
-		var d_prox := 1.0 - smoothstep(DEBRIS_FAR_FADE_END_M, DEBRIS_FAR_FADE_START_M, d_ref)
-		var d_to_mid := d_mid - cam_pos
-		var d_look := cam_fwd.dot(d_to_mid.normalized()) if d_to_mid.length_squared() > 0.01 else 1.0
-		var d_view := smoothstep(-0.35, 0.20, d_look)
-		var d_mat: ShaderMaterial = d_stream["mat"]
-		d_mat.set_shader_parameter("view_fade", clampf(d_prox * mix_f(0.55, 1.0, d_view), 0.0, 1.0))
-		if not calm and delta > 0.0 and d_prox > 0.001:
-			d_mat.set_shader_parameter("arc_time", clock)
 
 
 static func mix_f(a: float, b: float, t: float) -> float:
 	return a + (b - a) * t
-
-
-func _pose_stream(stream: Dictionary, t_clock: float) -> void:
-	var mm: MultiMesh = stream["mm"]
-	var ride = stream["ride"]
-	var total_t: float = float(stream["flight_t"])
-	var offsets: PackedFloat32Array = stream["offsets"]
-	var accents: PackedFloat32Array = stream["accents"]
-	var width: float = float(stream["width"])
-	var base_len: float = float(stream["length"])
-	var rate: float = float(stream["rate"])
-	var phase: float = float(stream["phase"])
-	var positions := PackedVector3Array()
-	positions.resize(offsets.size())
-	var u0 := 0.0
-	for i in offsets.size():
-		var u := fposmod(offsets[i] + t_clock * rate + phase, 1.0)
-		if i == 0:
-			u0 = u
-		var t := u * total_t
-		var p: Vector3 = ride.point_at(t)
-		var vel: Vector3 = ride.velocity_at(t)
-		var speed := vel.length()
-		var fwd := vel / maxf(speed, 0.001) if speed > 0.05 else Vector3.FORWARD
-		var stretch := base_len * clampf(speed / 20.0, 0.78, 1.65)
-		var size_var := 0.76 + 0.48 * fposmod(float(i) * 0.6180339, 1.0)
-		var up := Vector3.UP if absf(fwd.y) < 0.96 else Vector3.RIGHT
-		var basis := Basis.looking_at(fwd, up)
-		# Small organic cross-stream drift so wisps never march like darts on a wire.
-		var side_drift := sin(float(i) * 2.39996 + u * 6.28318) * 0.72
-		var vert_drift := cos(float(i) * 1.732 + u * 4.1) * 0.45
-		var pos := p + basis.x * side_drift + basis.y * vert_drift
-		# Local -Z points along fwd; ribbon lies along Z with width on X.
-		mm.set_instance_transform(i, Transform3D(basis.scaled_local(Vector3(width * size_var, width * size_var, stretch * size_var)), pos))
-		mm.set_instance_color(i, Color(accents[i], u, 0.0, 1.0))
-		positions[i] = p
-	stream["last_u0"] = u0
-	stream["positions"] = positions
-
-
-func pulse_phase(stream_idx := 0) -> float:
-	if stream_idx < 0 or stream_idx >= _mote_streams.size():
-		return -1.0
-	return float(_mote_streams[stream_idx]["last_u0"])
-
-
-func mote_positions(stream_idx := 0) -> PackedVector3Array:
-	if stream_idx < 0 or stream_idx >= _mote_streams.size():
-		return PackedVector3Array()
-	return _mote_streams[stream_idx]["positions"]
-
-
-func stream_count() -> int:
-	return _mote_streams.size()
 
 
 func lamp_count() -> int:
@@ -545,8 +237,7 @@ func _conformed_disc_mesh(centre: Vector2, radius: float, lift_m: float, fallbac
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings: Array = []
-	var center_ground_y := _sample_y(centre.x, centre.y, fallback_y)
-	var seat_on_platform := absf(center_ground_y - fallback_y) > PLATFORM_SNAP_M
+	var seat_on_platform := _on_deck(centre.x, centre.y, fallback_y)
 	for ri in range(LANDING_RINGS + 1):
 		var frac := float(ri) / float(LANDING_RINGS)
 		var rr := radius * frac
@@ -589,27 +280,6 @@ func _conformed_disc_mesh(centre: Vector2, radius: float, lift_m: float, fallbac
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(u0, v1))
 			st.add_vertex(p10)
-	return st.commit()
-
-
-# Crossed elongated ribbon quad (readable from side AND above/below without flat billboard flipping).
-static func _make_mote_ribbon_mesh(half_w: float, length: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var z_head := -length * 0.5
-	var z_tail := length * 0.5
-	for tilt in [0.0, PI * 0.5]:
-		var basis := Basis(Vector3.FORWARD, tilt)
-		var p0 := basis * Vector3(-half_w, 0.0, z_head)
-		var p1 := basis * Vector3(half_w, 0.0, z_head)
-		var p2 := basis * Vector3(half_w, 0.0, z_tail)
-		var p3 := basis * Vector3(-half_w, 0.0, z_tail)
-		var n := basis * Vector3.UP
-		for tri in [[p0, Vector2(0.0, 0.0)], [p1, Vector2(1.0, 0.0)], [p2, Vector2(1.0, 1.0)],
-				[p0, Vector2(0.0, 0.0)], [p2, Vector2(1.0, 1.0)], [p3, Vector2(0.0, 1.0)]]:
-			st.set_normal(n)
-			st.set_uv(tri[1])
-			st.add_vertex(tri[0])
 	return st.commit()
 
 
@@ -767,40 +437,6 @@ static func make_mouth_ring_material(for_world: int, radius := 3.5) -> ShaderMat
 static func _range_part(node: GeometryInstance3D, end_m: float) -> void:
 	node.visibility_range_end = end_m
 	node.visibility_range_end_margin = 20.0
-
-
-# Curved dry leaf / rust flake mesh for World 1 wind-carried debris.
-# A pointed leaf with its stalk, one unit long, folded a little along the midrib.
-static func _make_leaf_flake_mesh() -> ArrayMesh:
-	var outline: Array[Vector2] = [
-		Vector2(0.0, -0.5), Vector2(0.15, -0.29), Vector2(0.27, -0.03), Vector2(0.21, 0.21),
-		Vector2(0.07, 0.36), Vector2(0.014, 0.39), Vector2(0.012, 0.5), Vector2(-0.012, 0.5),
-		Vector2(-0.016, 0.39), Vector2(-0.1, 0.34), Vector2(-0.23, 0.16), Vector2(-0.25, -0.08),
-		Vector2(-0.13, -0.31),
-	]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rib := Vector3(0.0, -0.05, 0.02)
-	for i in outline.size():
-		var from := outline[i]
-		var to := outline[(i + 1) % outline.size()]
-		var p := Vector3(from.x, absf(from.x) * 0.3, from.y)
-		var q := Vector3(to.x, absf(to.x) * 0.3, to.y)
-		var n := (p - rib).cross(q - rib).normalized()
-		for v in [rib, p, q]:
-			st.set_normal(n)
-			st.add_vertex(v)
-	return st.commit()
-
-
-# A rounded grit pebble, a unit across.
-static func _make_stone_chip_mesh() -> Mesh:
-	var pebble := SphereMesh.new()
-	pebble.radius = 0.44
-	pebble.height = 0.66
-	pebble.radial_segments = 9
-	pebble.rings = 4
-	return pebble
 
 
 # Single smooth forged steel shackle / eye with thin inlaid mint enamel line (COLOR.r=1 enamel, 0 steel).

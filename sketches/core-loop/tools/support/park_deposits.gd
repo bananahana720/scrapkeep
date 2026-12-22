@@ -2,6 +2,7 @@ extends RefCounted
 
 # One texel per ground sample. The channels record metres to the haul line,
 # metres to the nearest steep face, grade, and metres to runoff or still water.
+# On the table tops over open sky no water runs. There the last channel records metres to the rim.
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const SIDE := 801
 const COUNT := SIDE * SIDE
@@ -24,6 +25,9 @@ static func bake(park: Dictionary, ground: PackedFloat32Array, graph, path: Pack
 	face.fill(RANGE)
 	var wash := _runoff(ground)
 	_basins(park, wash)
+	if park.has("air"):
+		for i in COUNT:
+			wash[i] = 0.0 if ground[i] < float(park["air"]["net_y"]) else RANGE
 	var bytes := PackedByteArray()
 	bytes.resize(COUNT * 4)
 	for z in range(1, SIDE - 1):

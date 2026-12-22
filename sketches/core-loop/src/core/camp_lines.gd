@@ -8,7 +8,7 @@ const STREAK_WINS := 2
 
 const FIRST := [
 	"Camp log opened. Nothing in it yet, which is the cleanest it will be.",
-	"Fire pit lit. Bench count: two. Occupants: none, so far.",
+	"The fire is lit and the kettle is on. There is room at the table.",
 	"Ledger is blank. Tally has sharpened a pencil for it and is being brave about that.",
 	"First entry waits for a first run. The pencil has been counted.",
 ]
