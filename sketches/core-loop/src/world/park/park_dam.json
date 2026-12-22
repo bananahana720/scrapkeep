@@ -179,7 +179,7 @@
  "contraption_rows": [
   {"id": "rim_zip", "kind": "cable", "site": "east_haul_road", "recipe": "gauge", "finish": "sluice", "from": [110, 53.2, 300], "to": [60, 19.5, 533], "radius": 4.0, "floor": 18.0},
   {"id": "crest_trebuchet", "kind": "launcher", "site": "east_abutment", "recipe": "trebuchet", "style": "trebuchet", "at": [192, 548], "radius": 3.5, "target": [40, 101.5, 650], "floor": 30.0, "min_flight": 3.2, "charge": 4.0},
-  {"id": "pool_geyser", "kind": "launcher", "site": "plunge_pool", "recipe": "geyser_vent", "style": "geyser", "at": [-110, 540], "radius": 3.5, "target": [-30, 32, 584], "floor": 16.0, "min_flight": 2.2, "charge": 3.0},
+  {"id": "pool_geyser", "kind": "launcher", "site": "plunge_pool", "recipe": "geyser_vent", "style": "geyser", "at": [-110, 540], "radius": 3.5, "target": [-51, 12.9, 576], "floor": 16.0, "min_flight": 2.2, "charge": 3.0},
   {"id": "spray_thermal", "kind": "thermal", "site": "toe_apron", "recipe": "geyser_vent", "finish": "sluice", "at": [-40, 520], "radius": 6.0, "height": 60.0},
   {"id": "gallery_valve", "kind": "valve", "site": "service_ledge", "recipe": "gauge", "at": [-190, 535], "door": {"at": [-167, 545], "size": [12, 6, 1], "turn": 0.6}, "cache": {"at": [-196, 548]}, "codex": {"id": "spillway_gallery_cache", "title": "Spillway gallery cache", "category": "world", "name": "Spillway gallery cache", "hint": "A gauge on the service ledge ticks toward a sealed gallery."}},
   {"id": "slot_bulkhead", "kind": "cracked_wall", "site": "corkscrew_slot", "recipe": "gauge", "finish": "sluice", "at": [20, 30], "size": [10, 8, 1.4], "turn": 0.25, "break_at_cruise": true, "model": "world_one/slot_bulkhead", "wreck": "world_one/slot_bulkhead_broken", "stays": ["BulkheadFrame"]},
@@ -187,7 +187,7 @@
   {"id": "culvert_glaze", "kind": "glaze", "site": "headrace", "recipe": "geyser_vent", "finish": "sluice", "strips": [[128, -35, 0, 140, 11, 16.5]], "push": 6.0, "cap": 30.0, "sheen": true},
   {"id": "apron_sluice", "kind": "sluice_valve", "site": "toe_apron", "recipe": "gauge", "finish": "sluice", "at": [66, 494], "lane": {"from": [66, 504], "to": [66, 572], "half_width": 5.0, "reach": 4.0}, "charge": 16.0, "price": 20},
   {"id": "pump_yard_sluice", "kind": "sluice_valve", "site": "east_bench_flats", "recipe": "gauge", "finish": "sluice", "at": [176, 492], "lane": {"from": [172, 478], "to": [138, 478], "half_width": 7.0, "reach": 7.0}, "charge": 14.0, "price": 20},
-  {"id": "apron_overlook_geyser", "kind": "launcher", "site": "toe_apron", "recipe": "geyser_vent", "style": "geyser", "at": [84, 448], "radius": 3.5, "target": [120, 22.0, 515], "floor": 18.0, "min_flight": 2.0, "charge": 3.0}
+  {"id": "apron_overlook_geyser", "kind": "launcher", "site": "toe_apron", "recipe": "geyser_vent", "style": "geyser", "at": [84, 448], "radius": 3.5, "target": [126, 21.0, 526], "floor": 18.0, "min_flight": 2.0, "charge": 3.0}
  ],
  "weather_rows": [
   {"id": "dawn_still", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.0006, "color": "#a3bdd0"}, "sky": "clear", "sound": "canyon_dawn_bed", "event_odds": {}, "handling": "none"},

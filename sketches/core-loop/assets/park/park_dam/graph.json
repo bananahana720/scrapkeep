@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "a19ebfff8abf816b281d02182b28648498891e5879fd66581914132926d97331",
+  "bake_sha256": "6f4230ad9be3bcac037a003f7dae98c195203add3840f6cc8ff884622c12f536",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,7 +9,7 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1140100,
+  "bytes": 1140089,
   "edges": 306775,
   "files": {
     "deposits.bin": "78447dc039bd4ee988b8b8a78c88e9c9e81f2002d7086153b0b3c9689ec00d07"
@@ -25,13 +25,13 @@
   },
   "full_visit_m": 1783,
   "full_visit_ratio": "1.627",
-  "graph_sha256": "9695f6ac646aea78bca1faffebedbd7c52745aaa4fd07b8ebf01c28fac1594b2",
+  "graph_sha256": "8c870fde8aa1dd7c1b5e3e046465ea59dcc5520e63b71f0c389bff0481a98e14",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2423,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "58d56e70f73c4276df8ed496404a1098c5d7e75c68b399b7aa3d5d7d78fe217f",
+  "park_sha256": "4781e32b59428286ff8c8eb6f923f50a22219db3b6fd3509f19cf29660b242cf",
   "pockets": [
     {
       "clear_ring": [],
@@ -240,20 +240,20 @@
   "zones": {
     "anchors": [
       {
-        "cost": 1243.2,
-        "d_landmark": 65.0,
-        "name": "pool_pillar",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
         "cost": 1226.5,
         "d_landmark": 156.1,
         "name": "crest_rail",
         "on_route": false,
         "rank": 1,
         "viable": true
+      },
+      {
+        "cost": 1207.7,
+        "d_landmark": 65.0,
+        "name": "pool_pillar",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
       },
       {
         "cost": 1202.5,
