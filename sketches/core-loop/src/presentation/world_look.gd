@@ -542,7 +542,7 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	if park.get("event_rows", []).any(func(row): return row.effect.has("needles")) and not ctx.root.has_node("StrikeGlow"):
 		var glow := StrikeGlow.new()
 		glow.name = "StrikeGlow"
-		glow.setup(ctx, LampPool.lamp())
+		glow.setup(ctx, LampPool.lamp(), LampPool.lamp())
 		ctx.root.add_child(glow)
 	if look.has("lamps") and ctx.player != null:
 		var pool := LampPool.find(root)

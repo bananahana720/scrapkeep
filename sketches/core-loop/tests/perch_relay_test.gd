@@ -11,9 +11,17 @@ var t := T.new("perch_relay_test")
 
 class Roller extends Node3D:
 	var at := Vector3.INF
+	var travel := Vector3.ZERO
+
+	func planar_velocity() -> Vector3:
+		return travel
 
 	func shown_position() -> Vector3:
 		return at
+
+
+class Rows extends Node3D:
+	var landmark := Node3D.new()
 
 
 class Bowl:
@@ -34,8 +42,11 @@ func _run() -> void:
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_crown.json"))
 	var spec: Dictionary = park.landmark.warden.duplicate(true)
 	t.check("Crown uses the relay", spec.get("strike_relay", false))
+	var normal := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
-		_fight(spec, hz)
+		Engine.physics_ticks_per_second = hz
+		await _fight(spec, hz)
+	Engine.physics_ticks_per_second = normal
 	park.landmark.warden.path.pop_back()
 	t.check("refuse a missing perch", str(Schema.validate(park)).contains("three perches"))
 	quit(t.verdict())
@@ -53,6 +64,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	arena.add_child(roller)
 	hand.setup(roller, bowl, arena, func(): return true, 1.0, spec)
 	hand.set_physics_process(false)
+	hand.set_process(false)
 	var mind = hand.mount_driver
 	var relay := Relay.new()
 	root.add_child(relay)
@@ -62,7 +74,15 @@ func _fight(row: Dictionary, hz: int) -> void:
 	var b := Vector3(39, 128, 447.5)
 	mind.mount_offset(hand, 30.0)
 	t.check("wait for arrival", mind.phase == "perched" and mind.perch_clock == 0.0)
-	relay.start(hand, carry, bowl, null)
+	var rows := Rows.new()
+	rows.add_child(rows.landmark)
+	arena.add_child(rows)
+	relay.start(hand, carry, bowl, rows)
+	t.check("intact stone is narrow during the fight", rows.landmark.scale.x * 50.0 <= 8.1)
+	roller.at = Vector3(0, 129, 400)
+	roller.travel = Vector3.RIGHT * 20.0
+	t.check("teaching mark stays put", mind.aim(hand) == Vector3(0, 0, 400))
+	t.check("no crossing early", not mind.crossing(hand).is_finite())
 	_mark(hand, roller, bowl, arena, hz)
 	for tick in range(1, 8 * hz):
 		mind.mount_offset(hand, 30.0 + tick * dt)
@@ -81,6 +101,14 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("no delivery above or beyond ring", hand.chunks_left() == 4)
 	relay.step(dt, b + Vector3.LEFT * 14.0)
 	t.check("perched spend loses one", hand.hp == 1050 and carry.seconds_left() == 0)
+	roller.at = Vector3(0, 129, 400)
+	t.check("lead at speed", mind.aim(hand).is_equal_approx(Vector3(mind.MARK_S * 20, 0, 400)))
+	roller.at = Vector3(120, 129, 470)
+	t.check("stay inside rim", mind.aim(hand).x + mind.MARK_M <= 135)
+	roller.travel = Vector3.ZERO
+	for foot in [a, b]:
+		roller.at = foot
+		t.check("no strike on a foot", (mind.aim(hand) - Vector3(foot.x, 0, foot.z)).length() > 14 + mind.MARK_M)
 	mind.mount_offset(hand, 46.0)
 	t.check("first chunk reverses the next hop", relay.destination == a)
 	relay.step(dt, b)
@@ -95,6 +123,14 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("roll split instead of climbing", relay.source == Vector3(0, 128, 470))
 	relay.step(dt, relay.source)
 	t.check("gap gives a charge", carry.seconds_left() == 9.0)
+	var hub := Vector3(0, 0, 470)
+	roller.at = relay.source
+	t.check("no strike in gap", mind.aim(hand).distance_to(hub) > 8 + mind.MARK_M)
+	var post: Vector3 = hand.home + mind.perch_offsets[mind.perch]
+	post.y = 0.0
+	var cross_at: Vector3 = mind.crossing(hand)
+	t.check("cross between safe circles", cross_at.distance_to(hub) > 17 and cross_at.distance_to(post) > 23 \
+			and Geometry3D.get_closest_point_to_segment(cross_at, hub, post).distance_to(cross_at) < 0.01)
 	carry.spend()
 	t.check("a crew spend retires the pickup", not relay.target().is_finite())
 	mind.mount_offset(hand, 62.5)
@@ -108,9 +144,30 @@ func _fight(row: Dictionary, hz: int) -> void:
 		safe = safe and paint != null and paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER \
 				and paint.distance_fade_min_distance >= 5.0
 	t.check("rings and spire clear the near view", safe and pieces.size() >= 5)
-	relay.won()
+	var hits := []
+	hand.hit_player.connect(func(_amount, shove): hits.append([shove, hand.big_scale]))
+	for tick in hz * 10:
+		if carry.tick_fuse(dt):
+			relay.expire()
+	t.check("fuse counts once as marked damage", hits == [[Vector3.UP * 4, 1.0]])
+	roller.at = relay.destination - Vector3.BACK * 14
+	roller.travel = Vector3.BACK * 20
+	var stump := Node3D.new()
+	stump.set_meta("park_recipe", "anchor_hoodoo")
+	rows.add_child(stump)
+	stump.position = relay.destination
+	await _approach(roller.at, hand, relay, arena, hz)
+	hand.target = roller
+	var road := relay.find_children("*", "StaticBody3D", true, false)
+	var open := road.size() == 2 and not stump.visible
+	for half: StaticBody3D in road:
+		var toe := half.to_global(Vector3(0, -20, -7.5)) - roller.at
+		open = open and half.collision_layer == 1 and toe.z > 15 and toe.z < 60 and absf(toe.x) < 4.1 \
+				and toe.y < 0 and toe.y > -1.0 and half.basis.y.z > 0.9 and half.basis.y.y > 0.2
+	t.check("road opens ahead of winner", open)
 	t.check("unseal clears the storm", not relay.active and carry.seconds_left() == 0)
 	relay.restore()
+	t.check("restore clears road and returns post", rows.landmark.visible and rows.landmark.scale == Vector3.ONE and stump.visible)
 	relay.free()
 	arena.free()
 
@@ -133,3 +190,44 @@ func _mark(hand, roller, bowl, arena, hz: int) -> void:
 	roller.at = Vector3(0, 129, 0)
 	mind.strike_ground(hand, ring, 1.0)
 	t.check("one marked hit inside", hits == [[Vector3.UP * 4, 1.0]])
+	hits.clear()
+	mind.strike_ground(hand, ring, 1.0, ring)
+	t.check("overlap only hits once", hits.size() == 1)
+
+
+func _approach(at: Vector3, hand, relay, arena, hz: int) -> void:
+	var floor_body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(300, 2, 300)
+	shape.shape = box
+	floor_body.position = at - Vector3.UP
+	floor_body.add_child(shape)
+	arena.add_child(floor_body)
+	var player := preload("res://src/movement/player_ball.gd").new()
+	var events := preload("res://src/core/game_events.gd").new()
+	var tuning := preload("res://src/movement/tuning.gd").new()
+	tuning.set_value("cruise", 21.1)
+	arena.add_child(events)
+	arena.add_child(player)
+	player.setup(tuning, events, at + Vector3(0, 1.2, -60))
+	player.source = preload("res://src/movement/intent.gd").Scripted.new()
+	player.source.hold = {"move": Vector2(0, -1)}
+	for i in 5 * hz:
+		await physics_frame
+		if player.shown_position().z >= at.z:
+			break
+	tuning.reset()
+	hand.target = player
+	var speed := player.planar_velocity().z
+	relay.won()
+	var peak := 0.0
+	var climb := INF
+	for tick in hz * 5:
+		relay.step(1.0 / hz, player.shown_position())
+		await physics_frame
+		peak = maxf(peak, player.shown_position().y - at.y - 1.0)
+		if peak > 1.0:
+			climb = minf(climb, float(tick + 1) / hz)
+	print("ROAD %d Hz straight at %.2f m/s climbed 1 m after %.2f s, peak %.2f m" % [hz, speed, climb, peak])
+	t.check("ride the road hands straight at %d" % hz, absf(speed - 20.0) < 0.5 and climb <= 5.0 and peak > 4.0)

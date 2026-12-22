@@ -843,7 +843,10 @@ func _step_pulse(delta: float, inside: bool) -> void:
 		_flare_picked = _flaring >= 0
 		if spec.get("strike_relay", false):
 			_charge_len = mount_driver.MARK_S
-			_commit_ring(Threat.Type.INSTANT, target.shown_position(), mount_driver.MARK_M, 3.0, Palette.HAZARD)
+			_commit_ring(Threat.Type.INSTANT, mount_driver.aim(self), mount_driver.MARK_M, 3.0, Palette.HAZARD)
+			var crossing: Vector3 = mount_driver.crossing(self)
+			if crossing.is_finite():
+				_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, crossing, mount_driver.MARK_M, 3.0)
 		else:
 			_commit_ring(Threat.Type.INSTANT, global_position, pulse_radius, LIFT_REACH_UP, Palette.SAND)
 			_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, CORE_RADIUS)
@@ -958,12 +961,12 @@ func _pulse() -> void:
 	last_pulse_lifted = not lightning and ring != null and ring.contains(ball)
 	if lightning and is_instance_valid(ring):
 		_strike_frames = STRIKE_FRAMES
-		mount_driver.strike_ground(self, ring, ChallengeDials.stage_mult("warden.pulse_damage", stage))
+		mount_driver.strike_ground(self, ring, ChallengeDials.stage_mult("warden.pulse_damage", stage), _core_ring)
 	elif last_pulse_lifted:
 		target.crowd_control("warden_pulse", Vector3.UP * PULSE_LIFT / get_physics_process_delta_time())
 	if is_instance_valid(_core_ring) and not _dead:
 		_strike_frames = STRIKE_FRAMES
-	if is_instance_valid(_core_ring) and _core_ring.contains(ball):
+	if not lightning and is_instance_valid(_core_ring) and _core_ring.contains(ball):
 		_meltdown_sear(ball)
 		deal_big_hit(Vector3.ZERO, ChallengeDials.stage_mult("warden.pulse_damage", stage))
 	if _flaring >= 0:
@@ -1233,6 +1236,11 @@ func monster_build() -> bool:
 
 func apply_posture_hit(result: Dictionary) -> void:
 	_apply_posture(result)
+
+
+func strike_expired() -> void:
+	if spec.get("strike_relay", false) and not _dead:
+		deal_big_hit(Vector3.UP * 4.0, ChallengeDials.stage_mult("warden.pulse_damage", stage))
 
 
 # Use the normal stagger, chunk and death hooks. In flight the charge stays

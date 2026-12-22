@@ -1762,6 +1762,8 @@ func objective_reading() -> Dictionary:
 	if id == "":
 		return {"id": "", "icon": "", "words": "", "color": Palette.SAND, "progress": -1.0, "distance": -1, "step": 0}
 	var words := Objectives.words(id)
+	if id == "break_guard" and warden != null and warden.get("spec") is Dictionary:
+		words = warden.spec.get("guard_line", words)
 	if id == "hold_line" and flow.riding_exit():
 		words = flow.objective_text()
 	var icon := Objectives.glyph(id)

@@ -87,6 +87,7 @@ func _engage(stage: int) -> void:
 	relay = Relay.new()
 	add_child(relay)
 	relay.bolt.connect(_relay_bolt)
+	relay.fracture.connect(func(at): _world.ctx.events.world_fact.emit("crust_crack_landed", at))
 	_world.ctx.events.beacon_unsealed.connect(relay.won.unbind(1))
 	relay.start(hand, carry, _world.terrain, _world.terrain.park_rows(stage))
 
@@ -195,6 +196,9 @@ func _miss(ctx, ball: Vector3) -> void:
 	_arc(ball, ball + Vector3.UP * POP_M)
 	_crack(ball)
 	_sound(ball)
+	if relay != null and relay.active:
+		relay.expire()
+		return
 	var body: RigidBody3D = ctx.player.body()
 	body.apply_central_impulse(Vector3.UP * body.mass * sqrt(2.0 * ctx.tuning.f("gravity") * POP_M))
 	ctx.run.damage(ctx.run.max_hp * MISS_SHARE, "lightning")
