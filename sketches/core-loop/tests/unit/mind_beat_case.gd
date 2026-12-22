@@ -6,10 +6,14 @@ extends RefCounted
 
 const MindBeat := preload("res://src/boss/mind_beat.gd")
 const MindGuard := preload("res://src/boss/mind_guard.gd")
+const Mind := preload("res://src/boss/mind.gd")
+const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const MindRoom := preload("res://src/boss/mind_room.gd")
 const Habits := preload("res://src/combat/habits.gd")
 
 const MARK := 2
 const BANG := 4
+const ROLL := 14.0
 
 
 func run(t) -> void:
@@ -21,6 +25,7 @@ func run(t) -> void:
 	_guard(t)
 	_help(t)
 	_hands_off(t)
+	_fair(t)
 
 
 # {count: [seconds it was passed]} over some seconds, with the music `heard` as a Callable(clock) -> bar row.
@@ -158,3 +163,25 @@ func _hands_off(t) -> void:
 		"ctx.player.reset_to(at)", "ctx.player.body().apply_central_impulse(push)", "kit.hooked = false", "kit.release_hook()", "ctx.camera.yaw = 0.0"]
 	t.eq("a write planted in it is caught", _touches("\n".join(planted)), planted)
 	t.eq("a plain read is not", _touches("var gap := ctx.player.state.velocity == Vector3.ZERO\nvar ball: Vector3 = ctx.player.ball_position()"), [])
+
+
+# A ball that rolls straight on at 14 m/s from the middle of a mark is out before it strikes. The hand is as long as the
+# room, so only a ball that rolls along the hand's own line stays under it.
+func _fair(t) -> void:
+	var marks := []
+	for phase in [1, 2, 3]:
+		var beat := MindBeat.new()
+		beat.tempo(phase)
+		var warn := (BANG - MARK) * beat.seconds
+		marks.append(["hand, phase %d" % phase, MindAttacks.hand_lane(Vector3.ZERO, Vector3.FORWARD, MindRoom.rim_r(), warn), 15])
+		if phase == 2:
+			marks.append(["glove, phase 2", MindAttacks.glove_slap(Vector3.ZERO, Vector3.FORWARD, warn), 0])
+	marks.append(["last glove", MindAttacks.glove_slap(Vector3.ZERO, Vector3.FORWARD, Mind.LOOSE_WARN), 0])
+	for row in marks:
+		var d: Dictionary = row[1]
+		var caught := []
+		for turn in range(0, 91, 5):
+			var at: Vector3 = d["dir"] * d["ahead"] * 0.5 + d["dir"].rotated(Vector3.UP, deg_to_rad(turn)) * ROLL * d["warn"]
+			if absf(at.x) <= d["half"] and at.dot(d["dir"]) <= d["ahead"]:
+				caught.append(turn)
+		t.check("%s: a straight roll at %d m/s is out in time" % [row[0], ROLL], caught.all(func(turn): return turn < row[2]), "caught at %s degrees off the line, %.2f s" % [caught, d["warn"]])

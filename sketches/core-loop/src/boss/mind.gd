@@ -27,8 +27,6 @@ const BANG := 4
 const OPEN_COUNTS := [4, 4, 3]
 const SLAP_LANDS := 6
 const JAM_COUNTS := 8.0
-# What a marked blow costs here, in big hits. Armour takes its half.
-const HIT_SCALE := [1.2, 1.6, 2.0, 2.0]
 const TOWER_R := 2.4
 const TOWER_UP := 9.0
 const AXLE_CLEAR := 6.0
@@ -50,6 +48,7 @@ const IN_FRONT := deg_to_rad(80.0)
 const SLAP_AT := deg_to_rad(55.0)
 const SLAP_RANGE := 19.0
 const SLAP_REST := 1.1
+const LOOSE_WARN := 1.0
 
 var beat := MindBeat.new()
 var guard := MindGuard.new()
@@ -529,7 +528,7 @@ func _step_loose(delta: float) -> void:
 		warden.close_guard()
 	if attacks.is_empty() and _slap_rest <= 0.0 and absf(turn) < SLAP_AT and to.length() < SLAP_RANGE:
 		_slap_rest = SLAP_REST
-		_lay(MindAttacks.glove_slap(Vector3(warden.global_position.x, _top(), warden.global_position.z), gloves.facing, 1.0), ball, -1, -1)
+		_lay(MindAttacks.glove_slap(Vector3(warden.global_position.x, _top(), warden.global_position.z), gloves.facing, LOOSE_WARN), ball, -1, -1)
 
 
 # Puts one mark on the floor. Between two counts it follows the clock, so it lands on the beat and not near it.
@@ -563,7 +562,7 @@ func _step_attacks() -> void:
 		if h.is_live() and not attack["landed"] and h.contains(ball):
 			attack["landed"] = true
 			landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})
-			ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", HIT_SCALE[phase - 1], phase))
+			ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", 1.0, phase))
 		if h.is_done():
 			h.queue_free()
 			attacks.erase(attack)

@@ -14,6 +14,7 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 const MindGuard := preload("res://src/boss/mind_guard.gd")
 
 const CAP_SECONDS := 420.0
+const CAP_CARELESS := 120.0
 const CIRCLE := 20.0
 const PACE := 22.0
 const REACT := 0.35
@@ -90,7 +91,8 @@ func _play(who: String) -> void:
 	var seen_open := 0.0
 	var landings := 0
 	var clock := 0.0
-	while mind.active() and clock < CAP_SECONDS:
+	var cap := CAP_SECONDS if who == "reader" else CAP_CARELESS
+	while mind.active() and clock < cap:
 		await physics_frame
 		clock += 1.0 / hz
 		if not mind.active() or not is_instance_valid(mind.warden):

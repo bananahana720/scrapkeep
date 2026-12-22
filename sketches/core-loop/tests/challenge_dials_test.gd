@@ -5,7 +5,6 @@ const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Waking := preload("res://src/boss/waking.gd")
-const Mind := preload("res://src/boss/mind.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const Warden := preload("res://src/combat/warden.gd")
@@ -240,7 +239,7 @@ func _run() -> void:
 	await _period("The Waking", 2, "waking", ChallengeDials.period("waking", Waking.ATTACK_PERIOD, 1))
 	await _waking_punish()
 	await _waking_clock_after_jam()
-	await _hazard("The Mind", 3, "mind", "rush", "mind_rush", DamageRule.marked(Mind.HIT_SCALE[0]))
+	await _hazard("The Mind", 3, "mind", "rush", "mind_rush", DamageRule.marked())
 	_plate_window()
 	_game.free()
 	ChallengeDials.reset()
@@ -276,7 +275,7 @@ func _hazard(label: String, world: int, boss: String, family: String, source: St
 		mod.ctx.root.add_child(h)
 		var attack := {"hazards": [h], "family": family, "landed": false, "descs": [d], "aimed": true, "from": -1, "to": -1}
 		mod.attacks.append(attack)
-		while not h.is_done():
+		while is_instance_valid(h) and not h.is_done():
 			await physics_frame
 		var mine: Array = _hits.filter(func(e): return e[0] == source)
 		_t.check("%s hit lands once at x%.0f" % [label, mult], attack["landed"] and mine.size() == 1, str(_hits))
