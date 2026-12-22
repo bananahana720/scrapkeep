@@ -32,7 +32,7 @@ const SKY_RING := 460.0
 const CLOUD_DECK_Y := -32.0
 const CLOUD_DECK_SIZE := 1600.0
 const PARK_DECK_DROP := 40.0
-# How far the deepest gaps in the clouds lie under a net. The heads rise to where the net is stretched the most.
+# How far the deepest gaps in the clouds lie under a net. The heads end below the net at its deepest.
 const CLOUD_UNDER_NET_M := 28.0
 const CLOUD_CELL_M := 14.0
 const CLOUD_SEA := preload("res://assets/materials/highdraft/cloud_sea.gdshader")
