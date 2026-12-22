@@ -138,7 +138,6 @@ const CABLE_FIELDS := {"id": "s", "pip": "n", "to": "s", "via": "a"}
 const HALL_FIELDS := {"id": "s", "shell": "a", "live_wall": "s", "live_walls": "a", "pieces": "a", "live_slide": "o", "turbine": "o",
 	"jet": "o", "boiler": "o"}
 const SHELL_FIELDS := {"at": "v3", "size": "v3"}
-const SHELL_CARRY_FIELDS := {"carry_mps": "n", "carry_grip": "n"}
 const LIVE_WALL_FIELDS := {"id": "s", "centre": "v2", "radius": "n", "foot_m": "n", "height_m": "n", "lead_m": "n", "flare_m": "n", "flare_run_m": "n",
 	"runout_m": "n", "runout_height_m": "v2", "runout_mps": "n", "runout_grip": "n", "still_grip": "n", "bands": "a"}
 const BAND_FIELDS := {"bottom": "v2", "top": "v2", "speed_mps": "n", "grip": "n"}
@@ -446,8 +445,6 @@ static func _wear_row(out: Array, id: String, row: Dictionary) -> void:
 static func _hall_row(out: Array, id: String, row: Dictionary) -> void:
 	for part in row["shell"]:
 		_fields(out, id, part, SHELL_FIELDS)
-		if SHELL_CARRY_FIELDS.keys().any(func(key): return part.has(key)):
-			_fields(out, id, part, SHELL_CARRY_FIELDS)
 	if _fields(out, id, row["live_slide"], LIVE_SLIDE_FIELDS):
 		_fields(out, id, row["live_slide"]["curb"], CURB_FIELDS)
 	_fields(out, id, row["turbine"], TURBINE_FIELDS)

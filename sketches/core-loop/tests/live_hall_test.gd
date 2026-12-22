@@ -3,6 +3,8 @@ extends SceneTree
 # The Dam's powerhouse hall on the real park, driven with real inputs only (tools/support/hall_drive.gd):
 #  - lanes: from three lanes at four speeds, a hands-off ball at cruise speed or better leaves the wide wall no slower
 #    than it came in, and the table is printed;
+#  - slow: a ball that enters too slow for the wall and only holds forward still leaves the hall, whether or not the
+#    driver turns the view, and a low wall beside the way out keeps such a ball inside;
 #  - hands: on both walls the same entry with different hands gives different exits, and the narrow wall pays the driver
 #    who steers to stay on its strip;
 #  - contact: with its surface standing still the same wall gives no speed, so the carry comes from touching it;
@@ -20,6 +22,11 @@ const PARK := "res://src/world/park/park_dam.json"
 const LANES := [131.0, 133.5, 136.0]
 const LANE_SLACK := 1.0
 const SPEEDS := [32.0, 36.0, 40.0, 46.0]
+const SLOW_LANES := [132.0, 136.0]
+const SLOW_SPEEDS := [18.0, 22.0]
+# Each of these ends in the corner behind the boiler when a wall stands beside the way out.
+const TRAPPED := [[130.0, 18.0], [132.0, 18.0], [132.0, 12.0]]
+const OUTSIDE_X := 92.0
 
 var _t := T.new("live_hall_test")
 var _drive := HallDrive.new()
@@ -34,6 +41,7 @@ func _run() -> void:
 	_jet()
 	await _drive.boot(self)
 	await _lanes()
+	await _slow()
 	await _hands()
 	await _contact()
 	await _boiler()
@@ -94,6 +102,40 @@ func _lanes() -> void:
 			var r := await _door("wide", x, v, "forward")
 			_t.check("wide wall, lane x %.1f at %d m/s, hands off: leaves the hall no slower than it came in" % [x, v],
 				r.mouth >= r["in"] - LANE_SLACK, _line(r))
+
+
+func _slow() -> void:
+	for x: float in SLOW_LANES:
+		for v: float in SLOW_SPEEDS:
+			for still_view in [false, true]:
+				await _drive.fresh(self, "wide")
+				var r := await _slow_door(x, v, still_view)
+				_t.check("lane x %.0f at %d m/s, forward only%s: gets out of the hall" % [x, v, ", view never turned" if still_view else ""],
+					r.end.x <= OUTSIDE_X, "%s, end %s" % [_line(r), r.end.round()])
+	var kept := []
+	for lane: Array in TRAPPED:
+		await _drive.fresh(self, "wide")
+		_wall_beside_the_way_out()
+		var r := await _slow_door(lane[0], lane[1], false)
+		if r.end.x > OUTSIDE_X:
+			kept.append(r.end.round())
+	_t.check("planted: a low wall north of the shutters keeps such a ball inside", not kept.is_empty(), str(kept))
+
+
+func _wall_beside_the_way_out() -> void:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(1.2, 4.0, 22.0)
+	wall.add_child(shape)
+	_drive.hall.add_child(wall)
+	wall.position = Vector3(99.4, 2.0, 530.0)
+	wall.physics_material_override = PhysicsMaterial.new()
+	wall.physics_material_override.friction = 0.05
+
+
+func _slow_door(x: float, v: float, still_view: bool) -> Dictionary:
+	return await _drive.from_door(self, x, v, "forward", {"stop_x": OUTSIDE_X, "limit_s": 14.0, "still_view": still_view})
 
 
 func _hands() -> void:
