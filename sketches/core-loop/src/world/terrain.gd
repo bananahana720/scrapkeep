@@ -527,12 +527,17 @@ func geometry_root(index: int) -> Node3D:
 	return _roots[_ensure(index)]
 
 
-# The plants of a stage give way to a rolling ball; returns where shrubs broke.
+# The plants of a stage give way to a rolling ball; returns where something broke.
 func roll_through_plants(index: int, centre: Vector3, radius: float, velocity: Vector3) -> Array[Vector3]:
-	var plants = _plants.get(index - 1)
-	if is_instance_valid(plants):
-		return plants.roll_through(centre, radius, velocity)
-	return [] as Array[Vector3]
+	var broken: Array[Vector3] = []
+	var root := _roots[index - 1] if index >= 1 and index <= _roots.size() else null
+	if not is_instance_valid(root):
+		return broken
+	# The park's own holder, and any a recipe has perched under this stage.
+	for plants: Node3D in root.get_tree().get_nodes_in_group(Flora.GROUP):
+		if root.is_ancestor_of(plants):
+			broken.append_array(plants.roll_through(centre, radius, velocity))
+	return broken
 
 
 func height(x: float, z: float) -> float:

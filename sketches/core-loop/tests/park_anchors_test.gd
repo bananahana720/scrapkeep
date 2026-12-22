@@ -48,6 +48,7 @@ func _run() -> void:
 		for v: String in VARIANTS:
 			_check("anchor_%s_%s" % [fam, v])
 		_place("anchor_" + fam)
+	_planted()
 	_fitted()
 	_stale()
 	_probe()
@@ -68,6 +69,10 @@ func _place(recipe: String) -> void:
 	_t.check("(e) %s keeps greybox's posts and colliders" % recipe, posts > 1 and posts == int(plain.get_meta("anchor_posts", -1))
 		and shapes.size() == posts * maxi(1, ParkRecipes.anchor_fit_boxes(row).size()) and ParkRecipes.collider_shapes(plain).size() == posts, "posts %d shapes %d" % [posts, shapes.size()])
 	_t.check("(e) %s draws the kit, not grey posts" % recipe, node.get_meta("anchor_kit", false) and not plain.get_meta("anchor_kit", true))
+	if node.has_node("Flora"):		# drawn as its plants: see _planted
+		_t.check("(f) %s does not stand in and preloads its three variants" % recipe, not ParkRecipes.stands_in(row) and ParkRecipes.row_paths(row) == ParkRecipes.anchor_paths(recipe))
+		parent.free()
+		return
 	var tall := 14.0 + ParkRecipes.ANCHOR_SINK_M
 	var bad := []
 	var view := node.get_node_or_null("Posts") as MultiMeshInstance3D
@@ -102,6 +107,27 @@ func _place(recipe: String) -> void:
 	_t.check("(e) %s draws every post once in its variant, stretched on Y over its collider" % recipe, draws.size() == posts and bad.is_empty(), "drawn %d of %d; %s" % [draws.size(), posts, str(bad.slice(0, 3))])
 	_t.check("(f) %s does not stand in and preloads its three variants" % recipe, not ParkRecipes.stands_in(row) and ParkRecipes.row_paths(row) == ParkRecipes.anchor_paths(recipe))
 	parent.free()
+
+
+# A few saguaro posts are drawn as the planted saguaro: one where each collider is,
+# and a fast ball finds it there.
+func _planted() -> void:
+	var row := {"id": "lone", "element": "anchor_field", "at": [40, -20], "y": null, "size": [30, 10, 30],
+		"yaw_deg": 90, "ride_fact": "", "recipe": "anchor_saguaro", "stamp": "", "budget": "detail", "landform": "saguaro_stand"}
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var node: Node3D = ParkRecipes.place_row(row, holder, func(_x: float, _z: float) -> float: return 0.0)
+	var posts := ParkRecipes.anchor_posts(row)
+	var plants := node.get_node_or_null("Flora") as Node3D
+	_t.check("(p) a small saguaro stand is drawn as plants, not posts", posts.size() > 1 and posts.size() <= 24
+		and plants != null and not node.has_node("Posts"), "posts %d" % posts.size())
+	var found := 0
+	for p in posts:
+		if plants != null:
+			found += plants.roll_through(Vector3(p.x, 1.0, p.y), 1.0, Vector3(14.0, 0.0, 0.0)).size()
+	_t.eq("(p) a fast ball finds a plant at every post", found, posts.size())
+	_t.eq("(p) and every post keeps its collider", ParkRecipes.collider_shapes(node).size(), posts.size() * maxi(1, ParkRecipes.anchor_fit_boxes(row).size()))
+	holder.free()
 
 
 func _scene(path: String) -> Node:
