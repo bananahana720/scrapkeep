@@ -1,0 +1,10 @@
+{
+  "bake_json_sha256": "f3117d7399236244bdc6d724292497eb992396cd5f92329061179e38f0bbc3d6",
+  "files": {
+    "works.bin": "fbe7d96abe63597480addeb2a270a42e9ffe95bbf5a9d2359113d5ef5b3ae763"
+  },
+  "map": "park_pit",
+  "park_sha256": "46cd69013439fe4820055165b7a8a68f207c05db05603ec4e658ede173e96320",
+  "schema": "scrapkeep-works/1",
+  "tool_sha256": "b150af158bf7619f0d066acf838a6303b45c4f0bff3be7d31957d19aa25ecdce"
+}

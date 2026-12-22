@@ -4,6 +4,7 @@ const StrikeRig := preload("res://src/world/strike_rig.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
+const SmashKits := preload("res://src/world/smash_kits.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
@@ -806,6 +807,9 @@ func reset() -> void:
 	_register_sluice_devices()
 	for w in walls:
 		w["broken"] = false
+		var rubble := get_node_or_null(NodePath(String(w["body"].name) + "_broken"))
+		if rubble != null:
+			rubble.free()
 		if w.has("wreck"):
 			(w["wreck"] as Node3D).visible = false
 		w["body"].position = w["home"]
@@ -2570,6 +2574,8 @@ func _build_wall(spec: Dictionary) -> Dictionary:
 	box.size = size
 	shape.shape = box
 	body.add_child(shape)
+	if spec.has("kit"):
+		return _dress_kit_wall(spec, body, foot)
 	if spec.has("model"):
 		return _build_model_wall(spec, body, foot)
 	var panel := CrackedCache.model_part("CacheWall", body) if spec.get("finish", "sluice") == "sluice" else null
@@ -2606,6 +2612,20 @@ func _build_wall(spec: Dictionary) -> Dictionary:
 	var wb_fb := _make_bite_body(String(spec["id"]) + "_bite", body.position + Vector3.UP * 0.8, WALL_BITE_R, self)
 	var wc_fb := _attach_bite_collar(wb_fb, 1.25)
 	return {"spec": spec, "body": body, "home": body.position, "broken": false, "bite_body": wb_fb, "bite_collar": wc_fb}
+
+
+## A cracked wall whose look is a smash kit's: whole until broken, then a ring of rock and thrown plates.
+func _dress_kit_wall(spec: Dictionary, body: StaticBody3D, foot: Vector3) -> Dictionary:
+	var size: Vector3 = spec["size"]
+	var shatter := SmashKits.dress_wall(self, body, spec["kit"], size)
+	body.position = foot + Vector3.UP * (size.y * 0.5 - 0.6)
+	body.rotation.y = spec["turn"]
+	_range_tree(body)
+	add_child(body)
+	var bite := _make_bite_body(String(spec["id"]) + "_bite", body.position + Vector3.UP * 0.8, WALL_BITE_R, self)
+	var collar := _attach_bite_collar(bite, 1.25)
+	return {"spec": spec, "body": body, "home": body.position, "broken": false, "bite_body": bite,
+		"bite_collar": collar, "shatter": shatter}
 
 
 # A wall with a model of its own. Broken, the parts of its wreck named in stays are left standing.
@@ -2653,6 +2673,8 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 		if flat < WALL_SPEED or ahead > WALL_REACH + flat / 30.0 or side > float(w["spec"]["size"].x) * 0.5 + 1.0 or absf(rel.y) > 4.0:
 			return
 	w["broken"] = true
+	if w.has("shatter"):
+		w["shatter"].call(body.global_transform, Vector3(velocity.x, 0.0, velocity.z).normalized())
 	if w.has("wreck"):
 		(w["wreck"] as Node3D).visible = true
 	body.position = (w["home"] as Vector3) + Vector3.DOWN * 400.0

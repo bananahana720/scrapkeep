@@ -39,6 +39,7 @@ const ThrowLine := preload("res://src/world/throw_line.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
+const SmashKits := preload("res://src/world/smash_kits.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const SmashGroups := preload("res://src/world/smash_groups.gd")
@@ -515,7 +516,9 @@ func _on_stage_content_cleared(reason: String) -> void:
 
 func _host_destructibles(map) -> void:
 	_release_destructibles()
-	var raw_rows := _destructible_rows(map)
+	var standing := {}
+	var park_rows := _destructible_rows(map)
+	var raw_rows := SmashKits.rows(park_rows, Callable(terrain, "height"), ParkTerrain.draw_regions, standing)
 	if raw_rows.is_empty() and SmashGroups.rows_of(map).is_empty():
 		return
 	var rows: Array = []
@@ -548,7 +551,31 @@ func _host_destructibles(map) -> void:
 		pieces.finish_build()
 	ctx.destructibles = pieces
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
+	if not ctx.events.enemy_spawned.is_connected(_on_enemy_dressed):
+		ctx.events.enemy_spawned.connect(_on_enemy_dressed)
+	for post in SmashKits.walkers(park_rows, Callable(terrain, "height"), ParkTerrain.draw_regions,
+			Callable(ctx.player, "ball_position"), _wake_false_lamp):
+		pieces.add_child(post)
+	var noise := SmashKits.noise(park_rows, standing, Callable(terrain, "height"), _park_sfx)
+	if noise != null:
+		pieces.add_child(noise)
 	smash_groups = SmashGroups.install(map, pieces, self, ParkTerrain.draw_regions)
+
+
+func _wake_false_lamp(kind: String, at: Vector3) -> Node3D:
+	if ctx.spawner == null or ctx.calm:
+		return null
+	return ctx.spawner.spawn_enemy(kind, at + Vector3.UP)
+
+
+func _on_enemy_dressed(enemy: Node3D, _kind: String) -> void:
+	SmashKits.strip(enemy)
+
+
+func _park_sfx(id: String, at: Vector3, db: float, pitch: float) -> void:
+	var presentation = ctx.root.get("presentation")
+	if presentation != null:
+		presentation.audio.play_at(id, at, db, pitch, "SFX", id)
 
 
 func _ensure_destructibles(map):
@@ -819,11 +846,15 @@ func _host_falls(map, stage: int) -> void:
 		"gravity": ctx.tuning.f("gravity"),
 		"combat": ctx.spawner,
 		"draw": ParkTerrain.draw_regions,
+		"sky_open": func(parent: Node3D, index: int, foot: Vector3, hole_h: float) -> void:
+			if presentation != null:
+				presentation.open_sky(parent, index, foot, hole_h),
+		"sky_close": func() -> void:
+			if is_instance_valid(presentation):
+				presentation.close_sky(),
 		"home_at": _home_at,
 		"flatten": flatten_home,
-		"sfx": func(id: String, at: Vector3, db: float, pitch: float) -> void:
-			if presentation != null:
-				presentation.audio.play_at(id, at, db, pitch, "SFX", id),
+		"sfx": _park_sfx,
 		"shake": func(at: Vector3) -> void:
 			if presentation != null:
 				presentation.juice.on_piece_shattered(5, at),
