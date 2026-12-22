@@ -103,7 +103,7 @@ func _physics_process(delta: float) -> void:
 		meet("active")
 	if abilities.casting != AbilityState.UNSTARTED:
 		meet("cast")
-	if fight_live(game.flow) or game.flow.calm():
+	if fight_live(game.flow) or game.flow.calm() or shut_in(game):
 		_withdraw()
 		return
 	var ult_ready: bool = AbilitySlots.ultimate_of(game)["state"] == AbilityState.READY
@@ -121,6 +121,12 @@ func _physics_process(delta: float) -> void:
 
 static func fight_live(flow) -> bool:
 	return (flow.engaged() and flow.sealed) or flow.state_name() == "boss"
+
+
+# In a closed tube nothing is told. What was met there is told outside.
+static func shut_in(game_ref) -> bool:
+	var camera = game_ref.get("camera")
+	return camera != null and camera.room() != null
 
 
 static func start_card_up(game_ref) -> bool:
