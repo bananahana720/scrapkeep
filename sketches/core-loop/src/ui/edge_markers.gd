@@ -30,7 +30,6 @@ const POCKET_EYE_M := 2.0
 const POCKET_STEP_M := 4.0
 const POCKET_DOOR_LIFT := 1.5
 const POCKET_RANGE_SLACK := 0.01
-const CLAMP_ROW := "break_clamp_crews"
 const MARK_RADIUS_M := 1.6
 const MARK_MIN := 24.0
 const MARK_MAX := 56.0
@@ -170,9 +169,6 @@ func targets() -> Array[Dictionary]:
 			elif game.beacon != null:
 				out.append({"at": game.beacon.global_position, "kind": "beacon_charge_changed", "state": game.beacon.state_id(), "icon": _glyph("obj_beacon")})
 			out.append_array(incoming_targets())
-			var crew = _clamp_crew()
-			if crew != null:
-				out.append({"at": crew.global_position, "kind": "pack_arrived", "icon": Objectives.glyph(CLAMP_ROW)})
 			if not engaged:
 				var gate = flow.get("gate")
 				var stop: Dictionary = gate.job_target() if gate != null and gate.has_method("job_target") else {}
@@ -418,14 +414,7 @@ func _row_icon() -> String:
 
 
 func _glyph(fallback: String) -> String:
-	return Objectives.glyph(objective_id) if objective_id not in ["", "find_activity", CLAMP_ROW] else fallback
-
-
-func _clamp_crew() -> Node3D:
-	var gate = game.flow.get("gate")
-	if objective_id != CLAMP_ROW or gate == null or not gate.has_method("clamp_crew") or game.player == null:
-		return null
-	return gate.clamp_crew(game.player.shown_position())
+	return Objectives.glyph(objective_id) if objective_id not in ["", "find_activity"] else fallback
 
 
 func _yard_crew() -> Node3D:

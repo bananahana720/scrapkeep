@@ -57,10 +57,10 @@ def build_whole():
     gcyl(base, "cast_bronze", 0.14, 0.06, 0.58, segs=8, at=(0.0, 3.71, 0.0), color=w3.C_BRONZE)
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)
 
-    # Glow: inner white-violet storm charge core suspended inside the jar
+    # Glow: slimmed inner charge core (halved belly radius so translucent glass & rope net read clearly in front!)
     glow = Part("Glow")
-    glow.cyl("lightning", 0.48, 0.60, 0.85, segs=12, loc=w3.g(0.0, 1.38, 0.0))
-    glow.cyl("lightning", 0.60, 0.42, 0.92, segs=12, loc=w3.g(0.0, 2.24, 0.0))
+    glow.cyl("lightning", 0.24, 0.32, 0.78, segs=12, loc=w3.g(0.0, 1.44, 0.0))
+    glow.cyl("lightning", 0.32, 0.22, 0.80, segs=12, loc=w3.g(0.0, 2.20, 0.0))
     w3.finish_pivot(glow, (0.0, 1.85, 0.0), parent=root, weather=False)
     return root
 

@@ -62,6 +62,8 @@ const PinHash := preload("res://tests/support/pin_hash.gd")
 # 2026-12-21 islands re-pin: tests/fixtures/pins/park_dressing_5.pin re-recorded, because stage 5 has new decks,
 # falls, cables, grapple posts and things to smash, so the ground and the scatter keep-outs both moved. The others
 # unchanged.
+# 2026-12-21 flume ride re-pin: stage 2 park_dressing_2 re-recorded, because the old hollow trestle rows left the map and
+# their scatter keep-outs went with them. The others unchanged.
 const PINS := {
 	1: ["park_dam", 13],
 	2: ["park_flume", 13],

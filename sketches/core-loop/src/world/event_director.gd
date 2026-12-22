@@ -42,6 +42,9 @@ const PARK_GROUND_CAP := 2
 const PARK_FAMILY_CAP := 1
 const PARK_CLOCK_SLACK_S := 0.00000001
 const PARK_FLOOD_HOLD_CAP_S := 2.0
+# A Warden fight is this wide. Inside it the park's own clock starts nothing; a player who runs
+# further than this from an awake Warden gets the park back.
+const PARK_FIGHT_M := 200.0
 const PARK_LAND_FACTS := {
 	"ground_slump": "ground_slump_landed",
 	"flood_rising": "flood_landed", "fleet_inbound": "fleet_landed",
@@ -77,6 +80,8 @@ var _park_quiet_until := -INF
 var _park_opening := ""
 var _park_next_s := 0.0
 var _park_gap_s := Vector2i.ZERO
+var _park_fight := false
+var _quiet_during_fight := false
 
 
 func _init(seed_value: int, def: Dictionary, map, cruise: float, height: Callable) -> void:
@@ -412,13 +417,25 @@ func _clear_gate_warnings(facts: Array) -> void:
 			state.pending = 0
 		if state.phase != ANNOUNCED:
 			continue
-		_park_end(state, facts)
-		state.holding = false
+		_call_off(state, facts)
 		if trigger != "warden_phase":
 			state.phase = WAITING
 			state.ready_s = _park_quiet_until
 			if trigger == "activity":
 				state.pending = 1
+
+
+func _call_off_clock(facts: Array) -> void:
+	for state in _park_states:
+		if state.phase == ANNOUNCED and state.row.trigger.on == "clock_tier":
+			_call_off(state, facts)
+			state.phase = WAITING
+			state.ready_s = stage_time
+
+
+func _call_off(state: Dictionary, facts: Array) -> void:
+	_park_end(state, facts)
+	state.holding = false
 
 
 func _park_delay(id: String, span: Vector2i) -> int:
@@ -427,6 +444,7 @@ func _park_delay(id: String, span: Vector2i) -> int:
 
 func _build_park(park: Dictionary, height: Callable, mix: Dictionary, opening: String) -> void:
 	_park = park.duplicate(true)
+	_quiet_during_fight = _park.get("landmark", {}).get("warden", {}).get("quiet_park", false)
 	_park_height = height
 	for site in _park.get("park_rows", []):
 		_park_sites[site.id] = site
@@ -461,15 +479,26 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 		_park_entry_tier = _park_tier
 	for phase in context.get("warden_phases", []):
 		notify_warden_phase(phase)
-	if _park_break_pending:
+	# A ride can take the pilot outside the yard halfway through a fight.
+	# Preserve permanent terrain and the base sky. Passing weather clears.
+	var reserved := _quiet_during_fight and context.has("warden_at")
+	if _park_break_pending or reserved:
 		_clear_gate_warnings(facts)
+	_park_fight = reserved or (context.has("warden_at") and ball.distance_to(context.warden_at) <= PARK_FIGHT_M)
+	if _park_fight:
+		_call_off_clock(facts)
 	var ctx := context.duplicate(false)
 	ctx.merge({"clock_s": stage_time, "ball": ball, "velocity": velocity, "delta_s": delta,
 		"grounded": context.get("grounded", ball.y <= float(_park_height.call(ball.x, ball.z)) + float(context.get("ball_radius_m", 1.2)))}, false)
 	for state in _park_states:
 		state.context = ctx
 		if state.phase == LIVE:
-			_park_step_live(state, delta, ball, velocity, ctx, facts)
+			if reserved and state.weather and _park_front(state.row):
+				_park_end(state, facts)
+			else:
+				_park_step_live(state, delta, ball, velocity, ctx, facts)
+	if reserved:
+		return
 	for state in _park_states:
 		if state.phase != ANNOUNCED or now < state.due_s:
 			continue
@@ -536,6 +565,8 @@ func _park_triggered(state: Dictionary) -> bool:
 	match state.row.trigger.on:
 		"always": return true
 		"clock_tier":
+			if _park_fight:
+				return false
 			# Warnings already due on entry share the opening music bar.
 			var tier := int(state.row.trigger.value)
 			var tier_ready := _park_tier >= tier

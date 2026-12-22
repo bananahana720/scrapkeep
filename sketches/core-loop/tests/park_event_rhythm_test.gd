@@ -6,7 +6,7 @@ const RunState := preload("res://src/core/run_state.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Director := preload("res://src/world/event_director.gd")
 const FAR := Vector3(3000, 1, 3000)
-const OPENERS := ["plunge_pool_flood", "hollow_trestle_collapse", "tailings_slump", "cenote_drain", "fin_rim_collapse", "needle_strikes"]
+const OPENERS := ["plunge_pool_flood", "wasteway_flash_flood", "tailings_slump", "cenote_drain", "fin_rim_collapse", "needle_strikes"]
 
 var t := T.new("park_event_rhythm_test")
 
@@ -49,6 +49,7 @@ func _initialize() -> void:
 			_reaction(def, map, hz)
 			_rising_threat(stage, def, map, hz)
 			_active_entry(def, map, hz)
+			_warden_fight(def, map, hz)
 	quit(t.verdict())
 
 
@@ -94,7 +95,10 @@ func _timeline(stage: int, def: Dictionary, map: Map, hz: int, seed_n := 7) -> A
 		var kinds := {}
 		for row in map.park.event_rows:
 			kinds[row.id] = row.kind
-		t.check(label + "changes the opening hazard", kinds.has(opening) and kinds[opening] != kinds[primary])
+		if opening != primary:
+			t.check(label + "changes the opening hazard", kinds.has(opening) and kinds[opening] != kinds[primary])
+		else:
+			t.check(label + "uses the sole clock-tier hazard", kinds.has(opening))
 	var front: String = map.park.weather_rows[1].id
 	var dt := 1.0 / hz
 	for frame in 100 * hz:
@@ -109,7 +113,14 @@ func _timeline(stage: int, def: Dictionary, map: Map, hz: int, seed_n := 7) -> A
 			elif fact.kind == "started":
 				started[fact.id] = true
 	t.check(label + " opens with the park's own warning", not warnings.is_empty() and warnings[0][0] == opening and started.has(opening), str(warnings))
-	t.check(label + " clock warnings are spaced and keep full lead", warnings.size() >= 3 and spaced and lead_ok)
+	var clock_rows := 0
+	for row in map.park.event_rows:
+		if row.trigger.on == "clock_tier":
+			clock_rows += 1
+	for row in map.park.weather_rows:
+		if row.trigger.on == "clock_tier":
+			clock_rows += 1
+	t.check(label + " clock warnings are spaced and keep full lead", warnings.size() >= mini(3, clock_rows) and spaced and lead_ok)
 	t.check(label + " the passing front lands over the local sky", started.has(front), str(started.keys()))
 	return warnings
 
@@ -165,3 +176,59 @@ func _active_entry(def: Dictionary, map: Map, hz: int) -> void:
 			if fact.kind == "announced":
 				due.erase(fact.id)
 	t.check("%s at %d Hz keeps the first tier's cues together on a hot start" % [def.map, hz], due.is_empty(), str(due))
+
+
+# A fight normally reserves its yard. A long ride can reserve the entire park.
+func _warden_fight(def: Dictionary, map: Map, hz: int) -> void:
+	var director := _director(7, def, map)
+	var dt := 1.0 / hz
+	var label := "%s at %d Hz" % [def.map, hz]
+	director.advance(dt, FAR, Vector3.ZERO)
+	var facts := director.advance(dt, FAR, Vector3.ZERO, {"clock_tier": 3})
+	t.check(label + " has a warning up when the Warden wakes", _clock_facts(facts, ["announced"]) > 0)
+	var reserve: bool = map.park.landmark.warden.get("quiet_park", false)
+	var near := {"clock_tier": 4, "warden_at": FAR + Vector3(Director.PARK_FIGHT_M - 1.0, 0, 0)}
+	var far := {"clock_tier": 4, "warden_at": FAR + Vector3(Director.PARK_FIGHT_M + 1.0, 0, 0)}
+	facts = director.advance(dt, FAR, Vector3.ZERO, near)
+	t.check(label + " takes that warning back", _clock_facts(facts, ["ended"]) > 0)
+	var clock := 0
+	for frame in 60 * hz:
+		clock += _clock_facts(director.advance(dt, FAR, Vector3.ZERO, near), ["announced", "started"])
+	t.eq(label + " starts nothing by the clock during the fight", clock, 0)
+	for row in map.park.event_rows:
+		if row.trigger.on != "warden_phase":
+			continue
+		director.notify_warden_phase(row.trigger.value)
+		facts = director.advance(dt, FAR, Vector3.ZERO, near)
+		var announced := facts.any(func(f): return f.kind == "announced" and f.id == row.id)
+		t.eq(label + " observes the fight rule for " + row.id, announced, not reserve)
+	clock = 0
+	for frame in 30 * hz:
+		clock += _clock_facts(director.advance(dt, FAR, Vector3.ZERO, far), ["announced"])
+	if reserve:
+		_live_front(def, map, hz, far)
+		t.eq(label + " rides outside the yard stay quiet", clock, 0)
+		director.notify_warden_phase("broken")
+		for frame in 50 * hz:
+			clock += _clock_facts(director.advance(dt, FAR, Vector3.ZERO, {"clock_tier": 4}), ["announced"])
+		t.check(label + " resumes after the gate clears", clock > 0)
+	else:
+		t.check(label + " comes back for a player who ran off", clock > 0)
+
+
+func _live_front(def: Dictionary, map: Map, hz: int, fight: Dictionary) -> void:
+	var director := _director(7, def, map)
+	var front: String = map.park.weather_rows[1].id
+	var dt := 1.0 / hz
+	for frame in 100 * hz:
+		var tier := 0 if frame < 30 * hz else 3
+		for fact in director.advance(dt, FAR, Vector3.ZERO, {"clock_tier": tier}):
+			if fact.kind == "started" and fact.id == front:
+				var facts := director.advance(dt, FAR, Vector3.ZERO, fight)
+				t.check("%s clears as the fight starts at %d Hz" % [front, hz], facts.any(func(f): return f.id == front and f.kind == "ended"))
+				return
+	t.check("front reached the fight", false)
+
+
+func _clock_facts(facts: Array, kinds: Array) -> int:
+	return facts.filter(func(f): return f.kind in kinds and f.row.trigger.on == "clock_tier").size()

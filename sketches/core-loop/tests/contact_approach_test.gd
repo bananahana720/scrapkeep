@@ -95,7 +95,7 @@ func _run() -> void:
 		await _live_push(hz)
 		await _instant_push(hz, false)
 		await _instant_push(hz, true)
-		for move in ["rebound", "stomp", "air_jump", "arena_wall", "tarn", "remembered_cannon", "pylon_engineer", "haul"]:
+		for move in ["rebound", "stomp", "air_jump", "direct_reversal", "tarn", "remembered_cannon", "pylon_engineer", "haul"]:
 			await _crossing(move, hz)
 	Engine.physics_ticks_per_second = original
 	quit(t.verdict())
@@ -547,8 +547,8 @@ func _crossing(move: String, hz: int) -> void:
 			world.add_child(anchor)
 			player.grapple_to(anchor.global_position, Vector3.BACK, anchor)
 			player.source.hold = {"harpoon_held": true, "winch_held": true}
-		elif move == "arena_wall":
-			player.set_velocity_now(player.state.velocity.bounce(old), "arena_wall")
+		elif move == "direct_reversal":
+			player.set_velocity_now(player.state.velocity.bounce(old), "direct_reversal")
 		else:
 			if move == "pylon_engineer":
 				_wall()

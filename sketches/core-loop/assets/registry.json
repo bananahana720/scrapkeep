@@ -41658,6 +41658,1657 @@
    }
   },
   {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      -1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_neg_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_pos_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      1.25,
+      -0.035
+     ],
+     "name": "plate",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      3.0,
+      1.54,
+      0.21
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "canal_gauge_board_1",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeBoard"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_1.glb",
+   "pivot": "floor, middle; face towards -z (upstream)",
+   "provenance": {
+    "note": "Enamel gauge board 1: ruler, red high water mark, big worn number",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 694
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 7,
+   "id": "canal_gauge_board_1_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeShardMid",
+    "GaugeShardNegX",
+    "GaugeShardPosX",
+    "GaugeStumps"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_1_broken.glb",
+   "pivot": "model origin as the whole board",
+   "provenance": {
+    "note": "Post stumps (they stay) and the plate torn in three, in place",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 1150
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      -1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_neg_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_pos_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      1.25,
+      -0.035
+     ],
+     "name": "plate",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      3.0,
+      1.54,
+      0.21
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "canal_gauge_board_2",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeBoard"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_2.glb",
+   "pivot": "floor, middle; face towards -z (upstream)",
+   "provenance": {
+    "note": "Enamel gauge board 2: ruler, red high water mark, big worn number",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 742
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 7,
+   "id": "canal_gauge_board_2_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeShardMid",
+    "GaugeShardNegX",
+    "GaugeShardPosX",
+    "GaugeStumps"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_2_broken.glb",
+   "pivot": "model origin as the whole board",
+   "provenance": {
+    "note": "Post stumps (they stay) and the plate torn in three, in place",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 1198
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      -1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_neg_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_pos_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      1.25,
+      -0.035
+     ],
+     "name": "plate",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      3.0,
+      1.54,
+      0.21
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "canal_gauge_board_3",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeBoard"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_3.glb",
+   "pivot": "floor, middle; face towards -z (upstream)",
+   "provenance": {
+    "note": "Enamel gauge board 3: ruler, red high water mark, big worn number",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 742
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 7,
+   "id": "canal_gauge_board_3_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeShardMid",
+    "GaugeShardNegX",
+    "GaugeShardPosX",
+    "GaugeStumps"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_3_broken.glb",
+   "pivot": "model origin as the whole board",
+   "provenance": {
+    "note": "Post stumps (they stay) and the plate torn in three, in place",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 1198
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      -1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_neg_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_pos_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      1.25,
+      -0.035
+     ],
+     "name": "plate",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      3.0,
+      1.54,
+      0.21
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "canal_gauge_board_4",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeBoard"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_4.glb",
+   "pivot": "floor, middle; face towards -z (upstream)",
+   "provenance": {
+    "note": "Enamel gauge board 4: ruler, red high water mark, big worn number",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 730
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 7,
+   "id": "canal_gauge_board_4_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeShardMid",
+    "GaugeShardNegX",
+    "GaugeShardPosX",
+    "GaugeStumps"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_4_broken.glb",
+   "pivot": "model origin as the whole board",
+   "provenance": {
+    "note": "Post stumps (they stay) and the plate torn in three, in place",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 1186
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.037,
+      2.007,
+      -0.016
+     ],
+     "name": "planks",
+     "node": "IntakeBoard",
+     "shape": "box",
+     "size": [
+      5.024,
+      4.014,
+      0.234
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      1.925,
+      0.17
+     ],
+     "name": "rails",
+     "node": "IntakeBoard",
+     "shape": "box",
+     "size": [
+      4.92,
+      3.03,
+      0.18
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "canal_intake_board",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "IntakeBoard"
+   ],
+   "path": "res://assets/models/world_one/canal_intake_board.glb",
+   "pivot": "floor, middle; painted face towards -z (upstream)",
+   "provenance": {
+    "note": "Five upright planks on three rails; a red triangle warning and a band of slashes, worn; nail heads with rust under them",
+    "recipe": "tools/blender/world_one/canal_intake_board.py"
+   },
+   "ships": true,
+   "size_m": [
+    5.02,
+    4.01,
+    0.39
+   ],
+   "tris": 1504
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 12,
+   "id": "canal_intake_board_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "IntakePlank1",
+    "IntakePlank2",
+    "IntakePlank3Lower",
+    "IntakePlank3Upper",
+    "IntakePlank4",
+    "IntakePlank5"
+   ],
+   "path": "res://assets/models/world_one/canal_intake_board_broken.glb",
+   "pivot": "model origin as the whole board; each piece's node sits at its own middle",
+   "provenance": {
+    "note": "The board in six pieces, in place, to be thrown; visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_intake_board.py"
+   },
+   "ships": true,
+   "size_m": [
+    5.02,
+    4.01,
+    0.39
+   ],
+   "tris": 1668
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      4.0,
+      0.3
+     ],
+     "name": "lining",
+     "node": "CanalLining",
+     "shape": "box",
+     "size": [
+      46.0,
+      8.0,
+      0.6
+     ]
+    }
+   ],
+   "draws": 3,
+   "id": "canal_lining",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "CanalLining"
+   ],
+   "path": "res://assets/models/world_one/canal_lining.glb",
+   "pivot": "floor, middle of the face; face towards -z, 0.6 m deep",
+   "provenance": {
+    "note": "46 x 8 m of poured slabs with joints, one level water line, grass, weep stains and one sunk cracked slab",
+    "recipe": "tools/blender/world_one/canal_lining.py"
+   },
+   "ships": true,
+   "size_m": [
+    45.96,
+    8.91,
+    1.14
+   ],
+   "tris": 6864
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      4.0,
+      0.3
+     ],
+     "name": "lining",
+     "node": "CanalLining",
+     "shape": "box",
+     "size": [
+      46.0,
+      8.0,
+      0.6
+     ]
+    }
+   ],
+   "draws": 3,
+   "id": "canal_lining_b",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "CanalLining"
+   ],
+   "path": "res://assets/models/world_one/canal_lining_b.glb",
+   "pivot": "floor, middle of the face; face towards -z, 0.6 m deep",
+   "provenance": {
+    "note": "The same lining with other joints and no sunk slab, to alternate with canal_lining",
+    "recipe": "tools/blender/world_one/canal_lining.py"
+   },
+   "ships": true,
+   "size_m": [
+    46.37,
+    8.64,
+    0.86
+   ],
+   "tris": 7192
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      1.5,
+      0.01
+     ],
+     "name": "bricks",
+     "node": "LooseBricks",
+     "shape": "box",
+     "size": [
+      4.0,
+      3.0,
+      0.42
+     ]
+    },
+    {
+     "center": [
+      0.25,
+      2.77,
+      -0.29
+     ],
+     "name": "drip_stub",
+     "node": "LooseBricks",
+     "shape": "box",
+     "size": [
+      0.3,
+      0.34,
+      0.18
+     ]
+    }
+   ],
+   "draws": 3,
+   "id": "canal_loose_bricks",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "LooseBricks"
+   ],
+   "path": "res://assets/models/world_one/canal_loose_bricks.glb",
+   "pivot": "floor, middle; face towards -z",
+   "provenance": {
+    "note": "Eleven loose courses with two bricks missing, a dripping pipe stub, a dark stain with a lime crust and weed at its foot",
+    "recipe": "tools/blender/world_one/canal_secrets.py"
+   },
+   "ships": true,
+   "size_m": [
+    4.0,
+    3.0,
+    0.68
+   ],
+   "tris": 3916
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 13,
+   "id": "canal_loose_bricks_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "BrickClump01",
+    "BrickClump02",
+    "BrickClump03",
+    "BrickClump04",
+    "BrickClump05",
+    "BrickClump06",
+    "BrickClump07",
+    "BrickClump08",
+    "BrickClump09",
+    "BrickClump10",
+    "BrickClump11",
+    "BrickClump12",
+    "DripStub"
+   ],
+   "path": "res://assets/models/world_one/canal_loose_bricks_broken.glb",
+   "pivot": "model origin as the whole patch; each clump's node sits at its own middle",
+   "provenance": {
+    "note": "The pipe stub (it stays) and twelve clumps of brick in place; visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_secrets.py"
+   },
+   "ships": true,
+   "size_m": [
+    4.04,
+    2.98,
+    0.61
+   ],
+   "tris": 4580
+  },
+  {
+   "class": "landmark",
+   "collision_boxes": [
+    {
+     "axis": "z",
+     "center": [
+      0,
+      0,
+      0.02
+     ],
+     "height": 2.95,
+     "name": "pig",
+     "node": "Pig",
+     "radius": 1.0,
+     "shape": "cylinder"
+    }
+   ],
+   "draws": 2,
+   "id": "canal_pig",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "Pig"
+   ],
+   "path": "res://assets/models/world_one/canal_pig.glb",
+   "pivot": "middle of its axis, nose towards +z; lay it across the canal (yaw 90) to roll it",
+   "provenance": {
+    "note": "A pipe pig: two scraper cups, two wire brush rings, teal body, a painted face on a red nose, a hauling eye at the tail",
+    "recipe": "tools/blender/world_one/canal_pig.py"
+   },
+   "ships": true,
+   "size_m": [
+    2.01,
+    2.01,
+    2.99
+   ],
+   "tris": 3696
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "name": "hump",
+     "node": "PigRack",
+     "points": [
+      [
+       -6.0,
+       0.0,
+       -4.5
+      ],
+      [
+       -6.0,
+       0.22,
+       -3.2
+      ],
+      [
+       -6.0,
+       0.68,
+       -2.0
+      ],
+      [
+       -6.0,
+       1.3,
+       -0.9
+      ],
+      [
+       -6.0,
+       1.9,
+       0.0
+      ],
+      [
+       -6.0,
+       1.9,
+       3.3
+      ],
+      [
+       -6.0,
+       0.55,
+       4.5
+      ],
+      [
+       -6.0,
+       0.0,
+       4.5
+      ],
+      [
+       6.0,
+       0.0,
+       -4.5
+      ],
+      [
+       6.0,
+       0.22,
+       -3.2
+      ],
+      [
+       6.0,
+       0.68,
+       -2.0
+      ],
+      [
+       6.0,
+       1.3,
+       -0.9
+      ],
+      [
+       6.0,
+       1.9,
+       0.0
+      ],
+      [
+       6.0,
+       1.9,
+       3.3
+      ],
+      [
+       6.0,
+       0.55,
+       4.5
+      ],
+      [
+       6.0,
+       0.0,
+       4.5
+      ]
+     ],
+     "shape": "convex"
+    },
+    {
+     "center": [
+      0.0,
+      2.16,
+      0.9
+     ],
+     "name": "rail_front",
+     "node": "PigRack",
+     "shape": "box",
+     "size": [
+      11.5,
+      0.28,
+      0.28
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      2.16,
+      2.45
+     ],
+     "name": "rail_back",
+     "node": "PigRack",
+     "shape": "box",
+     "size": [
+      11.5,
+      0.28,
+      0.28
+     ]
+    }
+   ],
+   "draws": 3,
+   "id": "canal_pig_rack",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "PigRack"
+   ],
+   "path": "res://assets/models/world_one/canal_pig_rack.glb",
+   "pivot": "floor, middle; the ramp is on -z (upstream)",
+   "provenance": {
+    "note": "A poured hump with painted arrows up its ramp and a steel lip, a teal cradle for five pigs on top. The hump stays when the pigs go; use the convex shape for it",
+    "recipe": "tools/blender/world_one/canal_pig.py"
+   },
+   "ships": true,
+   "size_m": [
+    12.0,
+    2.5,
+    9.0
+   ],
+   "tris": 2220
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      0.61,
+      0.0
+     ],
+     "name": "rail",
+     "node": "Rail",
+     "shape": "box",
+     "size": [
+      10.0,
+      1.22,
+      0.2
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "canal_rail",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "Rail"
+   ],
+   "path": "res://assets/models/world_one/canal_rail.glb",
+   "pivot": "floor, middle; along x",
+   "provenance": {
+    "note": "10 m two-pipe handrail on six bolted posts with painted bands",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    10.0,
+    1.25,
+    0.4
+   ],
+   "tris": 1432
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 6,
+   "id": "canal_rail_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "RailEnds",
+    "RailLength1",
+    "RailLength2",
+    "RailLength3",
+    "RailLength4"
+   ],
+   "path": "res://assets/models/world_one/canal_rail_broken.glb",
+   "pivot": "model origin as the whole rail",
+   "provenance": {
+    "note": "The two end posts with torn pipe and four stumps (they stay) and four bent lengths, in place",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    10.01,
+    1.22,
+    0.9
+   ],
+   "tris": 1632
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "name": "log",
+     "node": "Stoplog",
+     "shape": "box",
+     "size": [
+      11.0,
+      1.2,
+      1.2
+     ]
+    }
+   ],
+   "draws": 3,
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "timber, iron shoes and flat paint for the gauge: painted on iron or wood, the marks vanish in shade",
+   "id": "canal_stoplog",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "Stoplog"
+   ],
+   "path": "res://assets/models/world_one/canal_stoplog.glb",
+   "pivot": "middle of the log; stack at y = 0.6 + 1.2 i, unrotated, gauge face towards -z (upstream)",
+   "provenance": {
+    "note": "Dry stoplog: heavy squared timber with checks, iron-shod ends, painted gauge ticks that run unbroken up a stack of eight",
+    "recipe": "tools/blender/world_one/canal_stoplog.py"
+   },
+   "ships": true,
+   "size_m": [
+    11.0,
+    1.25,
+    1.29
+   ],
+   "tris": 1101
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "center": [
+      -6.275,
+      5.1,
+      0.0
+     ],
+     "name": "pier_neg_x",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      1.45,
+      10.2,
+      2.2
+     ]
+    },
+    {
+     "center": [
+      -5.275,
+      5.1,
+      -0.72
+     ],
+     "name": "slot_neg_x_front",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      0.65,
+      10.2,
+      0.16
+     ]
+    },
+    {
+     "center": [
+      -5.275,
+      5.1,
+      0.72
+     ],
+     "name": "slot_neg_x_back",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      0.65,
+      10.2,
+      0.16
+     ]
+    },
+    {
+     "center": [
+      -6.25,
+      0.275,
+      -1.16
+     ],
+     "name": "foot_neg_x_front",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      1.34,
+      0.55,
+      0.16
+     ]
+    },
+    {
+     "center": [
+      -6.25,
+      0.275,
+      1.16
+     ],
+     "name": "foot_neg_x_back",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      1.34,
+      0.55,
+      0.16
+     ]
+    },
+    {
+     "center": [
+      6.275,
+      5.1,
+      0.0
+     ],
+     "name": "pier_pos_x",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      1.45,
+      10.2,
+      2.2
+     ]
+    },
+    {
+     "center": [
+      5.275,
+      5.1,
+      -0.72
+     ],
+     "name": "slot_pos_x_front",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      0.65,
+      10.2,
+      0.16
+     ]
+    },
+    {
+     "center": [
+      5.275,
+      5.1,
+      0.72
+     ],
+     "name": "slot_pos_x_back",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      0.65,
+      10.2,
+      0.16
+     ]
+    },
+    {
+     "center": [
+      6.25,
+      0.275,
+      -1.16
+     ],
+     "name": "foot_pos_x_front",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      1.34,
+      0.55,
+      0.16
+     ]
+    },
+    {
+     "center": [
+      6.25,
+      0.275,
+      1.16
+     ],
+     "name": "foot_pos_x_back",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      1.34,
+      0.55,
+      0.16
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      10.6,
+      0.0
+     ],
+     "name": "head_girder",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      14.0,
+      0.8,
+      1.5
+     ]
+    },
+    {
+     "center": [
+      5.825,
+      9.801,
+      -0.951
+     ],
+     "name": "winch",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      1.85,
+      1.297,
+      1.224
+     ]
+    }
+   ],
+   "draws": 3,
+   "id": "canal_stoplog_frame",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "StoplogFrame"
+   ],
+   "path": "res://assets/models/world_one/canal_stoplog_frame.glb",
+   "pivot": "floor, middle of the opening; unrotated, front towards -z (upstream)",
+   "provenance": {
+    "note": "Two three-pour concrete piers with teal steel log slots, a riveted head girder, hand winch and chain; numbers 1 to 8 for the gauge. Stays when the logs go",
+    "recipe": "tools/blender/world_one/canal_stoplog.py"
+   },
+   "ships": true,
+   "size_m": [
+    14.0,
+    11.0,
+    2.8
+   ],
+   "tris": 4662
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "name": "log",
+     "node": "Stoplog",
+     "shape": "box",
+     "size": [
+      11.0,
+      1.2,
+      1.2
+     ]
+    }
+   ],
+   "draws": 3,
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "timber, iron shoes and flat paint for the gauge: painted on iron or wood, the marks vanish in shade",
+   "id": "canal_stoplog_line",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "Stoplog"
+   ],
+   "path": "res://assets/models/world_one/canal_stoplog_line.glb",
+   "pivot": "middle of the log; stack at y = 0.6 + 1.2 i, unrotated, gauge face towards -z (upstream)",
+   "provenance": {
+    "note": "Water-line stoplog: heavy squared timber with checks, iron-shod ends, painted gauge ticks that run unbroken up a stack of eight",
+    "recipe": "tools/blender/world_one/canal_stoplog.py"
+   },
+   "ships": true,
+   "size_m": [
+    11.0,
+    1.25,
+    1.29
+   ],
+   "tris": 1128
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 5,
+   "id": "canal_stoplog_line_snap",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "StoplogHalfNegX",
+    "StoplogHalfPosX"
+   ],
+   "path": "res://assets/models/world_one/canal_stoplog_line_snap.glb",
+   "pivot": "model origin as the whole log; each half's node sits at its own middle",
+   "provenance": {
+    "note": "The same log snapped into two splintered halves; swap for the whole one in place. Visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_stoplog.py"
+   },
+   "ships": true,
+   "size_m": [
+    11.0,
+    1.25,
+    1.29
+   ],
+   "tris": 1236
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 5,
+   "id": "canal_stoplog_snap",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "StoplogHalfNegX",
+    "StoplogHalfPosX"
+   ],
+   "path": "res://assets/models/world_one/canal_stoplog_snap.glb",
+   "pivot": "model origin as the whole log; each half's node sits at its own middle",
+   "provenance": {
+    "note": "The same log snapped into two splintered halves; swap for the whole one in place. Visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_stoplog.py"
+   },
+   "ships": true,
+   "size_m": [
+    11.0,
+    1.25,
+    1.29
+   ],
+   "tris": 1209
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "name": "log",
+     "node": "Stoplog",
+     "shape": "box",
+     "size": [
+      11.0,
+      1.2,
+      1.2
+     ]
+    }
+   ],
+   "draws": 3,
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "timber, iron shoes and flat paint for the gauge: painted on iron or wood, the marks vanish in shade",
+   "id": "canal_stoplog_wet",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "Stoplog"
+   ],
+   "path": "res://assets/models/world_one/canal_stoplog_wet.glb",
+   "pivot": "middle of the log; stack at y = 0.6 + 1.2 i, unrotated, gauge face towards -z (upstream)",
+   "provenance": {
+    "note": "Drowned stoplog: heavy squared timber with checks, iron-shod ends, painted gauge ticks that run unbroken up a stack of eight",
+    "recipe": "tools/blender/world_one/canal_stoplog.py"
+   },
+   "ships": true,
+   "size_m": [
+    11.0,
+    1.25,
+    1.29
+   ],
+   "tris": 1128
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 5,
+   "id": "canal_stoplog_wet_snap",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "StoplogHalfNegX",
+    "StoplogHalfPosX"
+   ],
+   "path": "res://assets/models/world_one/canal_stoplog_wet_snap.glb",
+   "pivot": "model origin as the whole log; each half's node sits at its own middle",
+   "provenance": {
+    "note": "The same log snapped into two splintered halves; swap for the whole one in place. Visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_stoplog.py"
+   },
+   "ships": true,
+   "size_m": [
+    11.0,
+    1.25,
+    1.29
+   ],
+   "tris": 1236
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      1.5,
+      0.367
+     ],
+     "name": "bar_1",
+     "node": "TrashBar",
+     "shape": "box",
+     "size": [
+      0.6,
+      3.0,
+      0.993
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      4.5,
+      1.1
+     ],
+     "name": "bar_2",
+     "node": "TrashBar",
+     "shape": "box",
+     "size": [
+      0.6,
+      3.0,
+      0.993
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      7.5,
+      1.833
+     ],
+     "name": "bar_3",
+     "node": "TrashBar",
+     "shape": "box",
+     "size": [
+      0.6,
+      3.0,
+      0.993
+     ]
+    },
+    {
+     "name": "bar_hull",
+     "node": "TrashBar",
+     "points": [
+      [
+       -0.3,
+       0.0,
+       -0.19
+      ],
+      [
+       -0.3,
+       0.0,
+       0.143
+      ],
+      [
+       0.3,
+       0.0,
+       -0.19
+      ],
+      [
+       0.3,
+       0.0,
+       0.143
+      ],
+      [
+       -0.3,
+       9.0,
+       2.01
+      ],
+      [
+       -0.3,
+       9.0,
+       2.343
+      ],
+      [
+       0.3,
+       9.0,
+       2.01
+      ],
+      [
+       0.3,
+       9.0,
+       2.343
+      ]
+     ],
+     "shape": "convex"
+    }
+   ],
+   "draws": 2,
+   "id": "canal_trash_bar",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "TrashBar"
+   ],
+   "path": "res://assets/models/world_one/canal_trash_bar.glb",
+   "pivot": "foot of the bar on the floor, head leaning to +z (downstream)",
+   "provenance": {
+    "note": "A raked flat bar with a proud nose and rivets, rust and a silt line, snagged weed and wire. Use the convex hull for collision; the three boxes are the fallback",
+    "recipe": "tools/blender/world_one/canal_trash_rack.py"
+   },
+   "ships": true,
+   "size_m": [
+    0.86,
+    9.08,
+    2.51
+   ],
+   "tris": 1408
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [],
+   "draws": 2,
+   "id": "canal_trash_bar_bent",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "TrashBarBent"
+   ],
+   "path": "res://assets/models/world_one/canal_trash_bar_bent.glb",
+   "pivot": "foot of the bar on the floor, the rest laid towards +z",
+   "provenance": {
+    "note": "The bar run over, laid downstream from a short stump; same foot as the whole bar. Lies under 1.1 m, no collision wanted",
+    "recipe": "tools/blender/world_one/canal_trash_rack.py"
+   },
+   "ships": true,
+   "size_m": [
+    1.15,
+    1.16,
+    8.89
+   ],
+   "tris": 746
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      0.25,
+      1.05
+     ],
+     "name": "post",
+     "node": "TrashPost",
+     "shape": "box",
+     "size": [
+      1.1,
+      0.5,
+      3.5
+     ]
+    },
+    {
+     "name": "leg_front",
+     "node": "TrashPost",
+     "points": [
+      [
+       0.18,
+       0.396,
+       -0.128
+      ],
+      [
+       -0.18,
+       0.396,
+       -0.128
+      ],
+      [
+       -0.18,
+       0.504,
+       -0.472
+      ],
+      [
+       0.18,
+       0.504,
+       -0.472
+      ],
+      [
+       0.18,
+       8.496,
+       2.411
+      ],
+      [
+       -0.18,
+       8.496,
+       2.411
+      ],
+      [
+       -0.18,
+       8.604,
+       2.067
+      ],
+      [
+       0.18,
+       8.604,
+       2.067
+      ]
+     ],
+     "shape": "convex"
+    },
+    {
+     "name": "leg_back",
+     "node": "TrashPost",
+     "points": [
+      [
+       0.0,
+       0.458,
+       2.246
+      ],
+      [
+       0.255,
+       0.45,
+       2.5
+      ],
+      [
+       -0.0,
+       0.442,
+       2.754
+      ],
+      [
+       -0.255,
+       0.45,
+       2.5
+      ],
+      [
+       0.0,
+       8.558,
+       2.484
+      ],
+      [
+       0.255,
+       8.55,
+       2.739
+      ],
+      [
+       -0.0,
+       8.542,
+       2.993
+      ],
+      [
+       -0.255,
+       8.55,
+       2.739
+      ]
+     ],
+     "shape": "convex"
+    },
+    {
+     "center": [
+      0.0,
+      8.75,
+      2.489
+     ],
+     "name": "head",
+     "node": "TrashPost",
+     "shape": "box",
+     "size": [
+      0.7,
+      0.72,
+      1.0
+     ]
+    }
+   ],
+   "draws": 3,
+   "id": "canal_trash_post",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "TrashPost"
+   ],
+   "path": "res://assets/models/world_one/canal_trash_post.glb",
+   "pivot": "floor, at the line of the bars' feet; place half a sill beyond the last bar",
+   "provenance": {
+    "note": "A raked A-frame on a concrete foot carrying the end of the head beam",
+    "recipe": "tools/blender/world_one/canal_trash_rack.py"
+   },
+   "ships": true,
+   "size_m": [
+    1.1,
+    9.11,
+    3.69
+   ],
+   "tris": 340
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "name": "sill",
+     "node": "TrashSill",
+     "points": [
+      [
+       -2.0,
+       0.0,
+       -0.75
+      ],
+      [
+       -2.0,
+       0.16,
+       -0.34
+      ],
+      [
+       -2.0,
+       0.16,
+       0.34
+      ],
+      [
+       -2.0,
+       0.0,
+       0.75
+      ],
+      [
+       2.0,
+       0.0,
+       -0.75
+      ],
+      [
+       2.0,
+       0.16,
+       -0.34
+      ],
+      [
+       2.0,
+       0.16,
+       0.34
+      ],
+      [
+       2.0,
+       0.0,
+       0.75
+      ]
+     ],
+     "shape": "convex"
+    },
+    {
+     "center": [
+      0.0,
+      8.75,
+      2.489
+     ],
+     "name": "head_beam",
+     "node": "TrashSill",
+     "shape": "box",
+     "size": [
+      4.0,
+      0.6,
+      0.8
+     ]
+    }
+   ],
+   "draws": 3,
+   "id": "canal_trash_sill",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "TrashSill"
+   ],
+   "path": "res://assets/models/world_one/canal_trash_sill.glb",
+   "pivot": "floor, under the bar's foot; x along the rack",
+   "provenance": {
+    "note": "4 m of sill and head beam with the seat for one bar at the middle; stays when the bar goes. The sill's sloped faces let the ball ride over",
+    "recipe": "tools/blender/world_one/canal_trash_rack.py"
+   },
+   "ships": true,
+   "size_m": [
+    4.0,
+    9.05,
+    3.64
+   ],
+   "tris": 464
+  },
+  {
    "id": "bola_thrower_clips",
    "path": "res://assets/models/world_one/clips/bola_thrower_clips.glb",
    "class": "enemy",
@@ -41943,6 +43594,73 @@
     "draws": 6
    },
    "exception_why": "Opt-in device with independently controlled state parts; existing prop class covers one small static mesh. Limits asserted by device_props_asset_test."
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      -0.155,
+      0.0
+     ],
+     "name": "plate",
+     "node": "CrackedPlate",
+     "shape": "box",
+     "size": [
+      5.0,
+      0.36,
+      5.0
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "cracked_plate",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "CrackedPlate"
+   ],
+   "path": "res://assets/models/world_one/cracked_plate.glb",
+   "pivot": "floor level, middle; the concrete stands 2.5 cm above it, so it can lie on the floor without flickering",
+   "provenance": {
+    "note": "Five wedges of concrete in a bolted iron frame: a star crack, a worn red ring and arrows into its eye",
+    "recipe": "tools/blender/world_one/canal_secrets.py"
+   },
+   "ships": true,
+   "size_m": [
+    5.0,
+    0.39,
+    5.0
+   ],
+   "tris": 1188
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 6,
+   "id": "cracked_plate_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "PlateFrame",
+    "PlateWedge1",
+    "PlateWedge2",
+    "PlateWedge3",
+    "PlateWedge4",
+    "PlateWedge5"
+   ],
+   "path": "res://assets/models/world_one/cracked_plate_broken.glb",
+   "pivot": "model origin as the whole plate; each wedge's node sits at its own middle",
+   "provenance": {
+    "note": "The frame (it stays, with the hole inside it) and the five wedges in place; visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_secrets.py"
+   },
+   "ships": true,
+   "size_m": [
+    5.0,
+    0.39,
+    5.0
+   ],
+   "tris": 1176
   },
   {
    "path": "res://assets/models/world_one/dam.glb",
@@ -42447,6 +44165,184 @@
    "exception_why": "winch drone test ceiling 4 draws"
   },
   {
+   "id": "fd_bridge_bay",
+   "path": "res://assets/models/world_one/fd_bridge_bay.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/brindle_polar.gd (Brindle 120 m crane bridge bay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_bridge_bay.py",
+    "solid_box": [
+     10.04,
+     3.39,
+     4.19
+    ],
+    "note": "10 m modular truss bay (12x make 120 m), twin trusses 2.8 m high x 3.3 m apart, plank walkway, park-bench green slats, stolen ship's rail on +Z. Pivot at centre of lower chord."
+   }
+  },
+  {
+   "id": "fd_bridge_end",
+   "path": "res://assets/models/world_one/fd_bridge_end.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/brindle_polar.gd (Brindle crane bridge end carriage)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_bridge_end.py",
+    "solid_box": [
+     2.64,
+     2.5,
+     5.6
+    ],
+    "note": "End truck with Body (motor under upside-down clawfoot bathtub cover, warning lamp), Wheel_1 and Wheel_2 at z=±1.70 (radius 0.50, axis along X)."
+   }
+  },
+  {
+   "id": "fd_bundle",
+   "path": "res://assets/models/world_one/fd_bundle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/crane_load.gd (Brindle crane stolen armour bundle)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_bundle.py",
+    "solid_box": [
+     3.58,
+     3.21,
+     3.64
+    ],
+    "note": "Twelve stolen player-armour chunks matching crafted_ball_gear.gd chained round clean teal lifting eye (Eye, inner R=1.47, outer R=1.79). Origin at centre."
+   }
+  },
+  {
+   "id": "fd_chair",
+   "path": "res://assets/models/world_one/fd_chair.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/brindle_perch.gd (Brindle suspended Admiral chair)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_chair.py",
+    "solid_box": [
+     3.73,
+     3.16,
+     3.13
+    ],
+    "note": "Tufted barber chair bolted to brass ship's binnacle with pedal-car footrest, steel lamp bails, order lamps (Lamp_L, Lamp_R), and megaphone horn (Horn). Brindle sits at (0,-0.2,0) facing -Z; cables hold (±1.56, 1.45, 0.97)."
+   },
+   "exception": {
+    "tris": 9000,
+    "verts": 14000,
+    "draws": 10
+   },
+   "exception_why": "Four separate nodes (Frame, Lamp_L, Lamp_R, Horn) with per-node order lamp and horn materials."
+  },
+  {
+   "id": "fd_furnace_mouth",
+   "path": "res://assets/models/world_one/fd_furnace_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/brindle_works.gd (Brindle Slag Bowl furnace mouth)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_furnace_mouth.py",
+    "solid_box": [
+     6.5,
+     6.8,
+     3.85
+    ],
+    "note": "Flared iron cupola on 3.56 m swivel with brick throat (3.9 m opening), stolen front door '47' with letter slot (Door_L), stop-sign patched iron door (Door_R), and 4 knock-off plates (Plate_1..Plate_4). Opening faces -Z; origin at swivel base center."
+   },
+   "exception": {
+    "tris": 9000,
+    "verts": 27000,
+    "draws": 21
+   },
+   "exception_why": "Eight independently animated/destructible nodes (Swivel, Throat, Door_L, Door_R, Plate_1..Plate_4) using existing W1 PBR surface sets."
+  },
+  {
+   "id": "fd_jib_fallen",
+   "path": "res://assets/models/world_one/fd_jib_fallen.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/boss/brindle_works.gd (Brindle torn magnet crane arm)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_jib_fallen.py",
+    "solid_box": [
+     1.63,
+     1.86,
+     8.09
+    ],
+    "note": "Buckled lattice crane boom with jagged torn near end (z=0) running -Z to bent tip and round scrap electromagnet hanging by slack chain. Pivot at near end."
+   }
+  },
+  {
+   "id": "fd_rail_bay",
+   "path": "res://assets/models/world_one/fd_rail_bay.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/brindle_polar.gd (Brindle 60 m circular rim rail bay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_rail_bay.py",
+    "solid_box": [
+     8.1,
+     1.26,
+     1.5
+    ],
+    "note": "8 m curved I-beam rail bent to R=60 m (48x close the ring) with corbel rim brackets and fishplates. Pivot at middle of arc on top of rail."
+   }
+  },
+  {
+   "id": "fd_scooter",
+   "path": "res://assets/models/world_one/fd_scooter.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/brindle_works.gd (Brindle phase-4 getaway scooter)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_scooter.py",
+    "solid_box": [
+     6.43,
+     6.88,
+     5.12
+    ],
+    "note": "Oversized stolen child's kick-scooter with twin rocket bottles (Body), tractor Seat at (-2.75, 3.03, 1.2), Wheel_F/Wheel_R, 5.6 m Pennant mast at (1.55, 1.65, 1.2), and salvage drums Case_1/Case_2 at (±1.55, 0.45, 0.48)."
+   },
+   "exception": {
+    "tris": 9000,
+    "verts": 15000,
+    "draws": 12
+   },
+   "exception_why": "Seven independently animated/sheddable nodes (Body, Seat, Wheel_F, Wheel_R, Pennant, Case_1, Case_2) matching brindle_works.gd."
+  },
+  {
+   "id": "fd_trolley",
+   "path": "res://assets/models/world_one/fd_trolley.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/brindle_polar.gd (Brindle crane hoist trolley)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_trolley.py",
+    "solid_box": [
+     4.44,
+     2.26,
+     4.1
+    ],
+    "note": "Hoist trolley with Body (4 wheels, underside yellow road-sign patch, hook block, ship's rail), Drum_1, Drum_2. Cable fairleads at (±1.6, -0.58, 0.0). Pivot at frame centre."
+   }
+  },
+  {
+   "id": "fd_valve_wheel",
+   "path": "res://assets/models/world_one/fd_valve_wheel.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/boss/brindle_works.gd (Brindle rim river quench valve wheel)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_valve_wheel.py",
+    "solid_box": [
+     5.05,
+     1.74,
+     5.05
+    ],
+    "note": "5 m spoked valve wheel with 1.12 m ramming grips (Wheel, spins around local Y matching brindle_works.gd) and flanged pipe stub/pawl (Stand). Pivot at wheel centre."
+   }
+  },
+  {
    "id": "find_kit",
    "path": "res://assets/models/world_one/find_kit.glb",
    "class": "prop",
@@ -42462,6 +44358,199 @@
     "draws": 4
    },
    "exception_why": "A kit of four independently placed parts, one draw each; a field find draws at most three of them. Limits asserted by the recipe and activities_test."
+  },
+  {
+   "class": "gate",
+   "collision_boxes": [
+    {
+     "center": [
+      -1.83,
+      2.25,
+      0.0
+     ],
+     "name": "guide_neg_x",
+     "node": "ShutterFrame",
+     "shape": "box",
+     "size": [
+      0.34,
+      4.45,
+      0.4
+     ]
+    },
+    {
+     "center": [
+      1.83,
+      2.25,
+      0.0
+     ],
+     "name": "guide_pos_x",
+     "node": "ShutterFrame",
+     "shape": "box",
+     "size": [
+      0.34,
+      4.45,
+      0.4
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      4.695,
+      0.0
+     ],
+     "name": "head_box",
+     "node": "ShutterFrame",
+     "shape": "box",
+     "size": [
+      4.0,
+      0.66,
+      0.76
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      2.287,
+      -0.087
+     ],
+     "name": "curtain",
+     "node": "ShutterCurtain",
+     "shape": "box",
+     "size": [
+      3.36,
+      4.308,
+      0.314
+     ]
+    },
+    {
+     "center": [
+      -1.56,
+      1.475,
+      -0.48
+     ],
+     "name": "wheel",
+     "node": "ShutterWheel",
+     "shape": "box",
+     "size": [
+      0.94,
+      0.94,
+      0.24
+     ]
+    }
+   ],
+   "draws": 5,
+   "id": "gallery_shutter",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "ShutterCurtain",
+    "ShutterFrame",
+    "ShutterWheel"
+   ],
+   "path": "res://assets/models/world_one/gallery_shutter.glb",
+   "pivot": "floor level, middle; face towards -z (the approach). The model stands 2.5 cm above it, so place the pivot on the floor",
+   "provenance": {
+    "note": "Roller shutter in two iron guides under a riveted head box; red hand wheel and shaft on the -x side; hazard paint on the bottom bar",
+    "recipe": "tools/blender/world_one/canal_gallery_shutter.py"
+   },
+   "ships": true,
+   "size_m": [
+    4.03,
+    5.0,
+    0.98
+   ],
+   "tris": 2958
+  },
+  {
+   "class": "gate",
+   "collision_boxes": [
+    {
+     "center": [
+      -1.83,
+      2.25,
+      0.0
+     ],
+     "name": "guide_neg_x",
+     "node": "ShutterFrame",
+     "shape": "box",
+     "size": [
+      0.34,
+      4.45,
+      0.4
+     ]
+    },
+    {
+     "center": [
+      1.83,
+      2.25,
+      0.0
+     ],
+     "name": "guide_pos_x",
+     "node": "ShutterFrame",
+     "shape": "box",
+     "size": [
+      0.34,
+      4.45,
+      0.4
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      4.695,
+      0.0
+     ],
+     "name": "head_box",
+     "node": "ShutterFrame",
+     "shape": "box",
+     "size": [
+      4.0,
+      0.66,
+      0.76
+     ]
+    },
+    {
+     "center": [
+      -1.56,
+      1.475,
+      -0.48
+     ],
+     "name": "wheel",
+     "node": "ShutterWheel",
+     "shape": "box",
+     "size": [
+      0.94,
+      0.94,
+      0.24
+     ]
+    }
+   ],
+   "draws": 10,
+   "id": "gallery_shutter_torn",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "ShutterFlap",
+    "ShutterFrame",
+    "ShutterRemnant",
+    "ShutterSlat1",
+    "ShutterSlat2",
+    "ShutterSlat3",
+    "ShutterSlat4",
+    "ShutterSlat5",
+    "ShutterWheel"
+   ],
+   "path": "res://assets/models/world_one/gallery_shutter_torn.glb",
+   "pivot": "floor level, middle, as gallery_shutter",
+   "provenance": {
+    "note": "The frame and wheel as before; the top slats and ragged stubs still in the guides, the lower left peeled inward, five slats thrown through. Flap and slats are visual only",
+    "recipe": "tools/blender/world_one/canal_gallery_shutter.py"
+   },
+   "ships": true,
+   "size_m": [
+    4.03,
+    5.02,
+    4.77
+   ],
+   "tris": 3206
   },
   {
    "id": "head_gate_board",
@@ -42538,6 +44627,79 @@
    }
   },
   {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      0.8,
+      0.0
+     ],
+     "name": "crate",
+     "node": "MortarCrate",
+     "shape": "box",
+     "size": [
+      1.55,
+      1.6,
+      1.55
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "mortar_crate",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "MortarCrate"
+   ],
+   "path": "res://assets/models/world_one/mortar_crate.glb",
+   "pivot": "floor, middle; warning towards -z",
+   "provenance": {
+    "note": "Slatted crate with iron corners, a red warning diamond and seven plugs of bung mortar with fuses",
+    "recipe": "tools/blender/world_one/canal_yard.py"
+   },
+   "ships": true,
+   "size_m": [
+    1.55,
+    1.61,
+    1.6
+   ],
+   "tris": 1706
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 13,
+   "id": "mortar_crate_burst",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "CrateBase",
+    "CrateBoard1",
+    "CrateBoard2",
+    "CrateBoard3",
+    "CrateBoard4",
+    "CrateBoard5",
+    "CrateBoard6",
+    "MortarPlug1",
+    "MortarPlug2",
+    "MortarPlug3",
+    "MortarPlug4",
+    "MortarPlug5"
+   ],
+   "path": "res://assets/models/world_one/mortar_crate_burst.glb",
+   "pivot": "model origin as the whole crate; each piece's node sits at its own middle",
+   "provenance": {
+    "note": "The floor, irons and straw, six boards and five plugs where they stood, to be thrown; visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_yard.py"
+   },
+   "ships": true,
+   "size_m": [
+    1.55,
+    1.61,
+    1.6
+   ],
+   "tris": 1158
+  },
+  {
    "id": "overtime_bell",
    "path": "res://assets/models/world_one/overtime_bell.glb",
    "class": "detail",
@@ -42580,6 +44742,61 @@
     "recipe": "tools/blender/pilot_patch.py",
     "spec": "design-v3/pilots/patch.md §4",
     "note": "Patch hand-ownership husk overlay: crisp cold-white circular sticker with test-card pink #ea7fa0 paw print and trailing cut black command cable. Closed watertight procedural bmesh."
+   }
+  },
+  {
+   "id": "ph_boiler",
+   "path": "res://assets/models/world_one/ph_boiler.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_boiler.py",
+    "note": "The Fleet boiler; FireDoor, FireGlow and ReliefLever are separate nodes, NozzleOut and WhistleOut mark the steam."
+   }
+  },
+  {
+   "id": "ph_boiler_break",
+   "path": "res://assets/models/world_one/ph_boiler_break.glb",
+   "inside": [
+    [
+     0,
+     4.6,
+     -4.3
+    ]
+   ],
+   "class": "chunk",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_boiler.py",
+    "note": "Plate1..Plate5 and the Firebox left standing with its door open; visual only."
+   },
+   "exception": {
+    "tris": 7000
+   },
+   "exception_why": "One-off wreck the player stands in front of after the first stage's biggest smash: a coal bed in the open firebox and six-sided bolt heads on the thrown plates; the recipe asserts the limit."
+  },
+  {
+   "id": "ph_boiler_detail1",
+   "path": "res://assets/models/world_one/ph_boiler_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_boiler.py",
+    "note": "Second rivet rows and small pipes; show inside 60 m at the boiler's transform."
+   }
+  },
+  {
+   "id": "ph_boiler_detail2",
+   "path": "res://assets/models/world_one/ph_boiler_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_boiler.py",
+    "note": "Scale weeps and loose fixings; show inside 25 m at the boiler's transform."
    }
   },
   {
@@ -42649,6 +44866,99 @@
    }
   },
   {
+   "id": "ph_control_chair",
+   "path": "res://assets/models/world_one/ph_control_chair.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_control_room.py",
+    "note": "The chair pulled up to the gauges."
+   }
+  },
+  {
+   "id": "ph_control_coats",
+   "path": "res://assets/models/world_one/ph_control_coats.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_control_room.py",
+    "note": "Six hooks, five coats; the sixth hook is lower and more worn."
+   }
+  },
+  {
+   "id": "ph_control_gauges",
+   "path": "res://assets/models/world_one/ph_control_gauges.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_control_room.py",
+    "note": "Gauge wall and log desk."
+   }
+  },
+  {
+   "id": "ph_control_kettle",
+   "path": "res://assets/models/world_one/ph_control_kettle.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_control_room.py",
+    "note": "Kettle on a warm pipe; SteamOut at the spout."
+   }
+  },
+  {
+   "id": "ph_control_tin",
+   "path": "res://assets/models/world_one/ph_control_tin.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_control_room.py",
+    "note": "Shut lunch tin."
+   }
+  },
+  {
+   "id": "ph_control_tin_open",
+   "path": "res://assets/models/world_one/ph_control_tin_open.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_control_room.py",
+    "note": "Opened lunch tin with its lunch left out."
+   }
+  },
+  {
+   "id": "ph_magnet_frame",
+   "path": "res://assets/models/world_one/ph_magnet_frame.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_magnet_frame.py",
+    "note": "The trappers' magnet on its gantry; LegL and LegR with their _Lower halves, Beam, Magnet and Scrap."
+   },
+   "exception": {
+    "tris": 4800,
+    "draws": 7
+   },
+   "exception_why": "One-off smashable camp: seven parts that move on their own (two leg halves a side, beam, magnet, loose scrap) and six-sided bolt heads; the recipe asserts both limits."
+  },
+  {
+   "id": "ph_magnet_frame_folded",
+   "path": "res://assets/models/world_one/ph_magnet_frame_folded.glb",
+   "class": "chunk",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_magnet_frame.py",
+    "note": "The same five parts, collapsed."
+   }
+  },
+  {
    "id": "ph_roof_glass",
    "path": "res://assets/models/world_one/ph_roof_glass.glb",
    "class": "prop",
@@ -42690,6 +45000,83 @@
    "provenance": {
     "recipe": "tools/blender/world_one/ph_roof_slab.py",
     "note": "2x2 coffered underside ribs, chamfered coping, cast-in drainage scupper with ponding stain, corner lifting lugs, and tie plates."
+   }
+  },
+  {
+   "id": "ph_steam_main_elbow",
+   "path": "res://assets/models/world_one/ph_steam_main_elbow.glb",
+   "inside": [
+    [
+     0.703,
+     0,
+     1.697
+    ]
+   ],
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "90 degree bend towards +x."
+   }
+  },
+  {
+   "id": "ph_steam_main_split",
+   "path": "res://assets/models/world_one/ph_steam_main_split.glb",
+   "inside": [
+    [
+     0,
+     0,
+     2
+    ],
+    [
+     0,
+     0,
+     6
+    ]
+   ],
+   "class": "chunk",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "SideA and SideB, torn apart at the middle flange."
+   }
+  },
+  {
+   "id": "ph_steam_main_straight",
+   "path": "res://assets/models/world_one/ph_steam_main_straight.glb",
+   "inside": [
+    [
+     0,
+     0,
+     2
+    ]
+   ],
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "Lagged steam main, 8 m, with its two mismatched hangers."
+   }
+  },
+  {
+   "id": "ph_steam_main_valve",
+   "path": "res://assets/models/world_one/ph_steam_main_valve.glb",
+   "inside": [
+    [
+     0,
+     0,
+     0.3
+    ]
+   ],
+   "class": "park_large",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "Inline valve; Wheel turns on its stem."
    }
   },
   {
@@ -42767,6 +45154,71 @@
    "provenance": {
     "recipe": "tools/blender/world_one/ph_wall_panel.py",
     "note": "3D brick courses with missing pockets and the shared 3.85 m brown flood tide line darkening all lower courses."
+   }
+  },
+  {
+   "id": "ph_water_pipe_collar",
+   "path": "res://assets/models/world_one/ph_water_pipe_collar.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "Bolted coupling."
+   }
+  },
+  {
+   "id": "ph_water_pipe_elbow",
+   "path": "res://assets/models/world_one/ph_water_pipe_elbow.glb",
+   "inside": [
+    [
+     0.533,
+     0,
+     2.679
+    ]
+   ],
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "45 degree bend towards +x."
+   }
+  },
+  {
+   "id": "ph_water_pipe_split",
+   "path": "res://assets/models/world_one/ph_water_pipe_split.glb",
+   "inside": [
+    [
+     0,
+     0,
+     5
+    ]
+   ],
+   "class": "chunk",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "HalfA and HalfB, the straight split lengthwise, and the Stumps that stay."
+   }
+  },
+  {
+   "id": "ph_water_pipe_straight",
+   "path": "res://assets/models/world_one/ph_water_pipe_straight.glb",
+   "inside": [
+    [
+     0,
+     0,
+     5
+    ]
+   ],
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "The station's numbered river main, 4 m across, 10 m, running +z from the origin."
    }
   },
   {
@@ -43893,6 +46345,212 @@
    "exception_why": "Three separately placed parts (mast, boom, vent nozzle), one draw each; four masts and four vents per bowl. Limits asserted by the recipe."
   },
   {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "center": [
+      -4.725,
+      4.0,
+      -0.02
+     ],
+     "name": "post_neg_x",
+     "node": "Bulkhead",
+     "shape": "box",
+     "size": [
+      0.55,
+      8.0,
+      0.8
+     ]
+    },
+    {
+     "center": [
+      -4.685,
+      0.15,
+      -0.025
+     ],
+     "name": "shoe_neg_x",
+     "node": "Bulkhead",
+     "shape": "box",
+     "size": [
+      0.63,
+      0.3,
+      1.05
+     ]
+    },
+    {
+     "center": [
+      4.725,
+      4.0,
+      -0.02
+     ],
+     "name": "post_pos_x",
+     "node": "Bulkhead",
+     "shape": "box",
+     "size": [
+      0.55,
+      8.0,
+      0.8
+     ]
+    },
+    {
+     "center": [
+      4.685,
+      0.15,
+      -0.025
+     ],
+     "name": "shoe_pos_x",
+     "node": "Bulkhead",
+     "shape": "box",
+     "size": [
+      0.63,
+      0.3,
+      1.05
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      0.13,
+      -0.036
+     ],
+     "name": "sill",
+     "node": "Bulkhead",
+     "shape": "box",
+     "size": [
+      8.9,
+      0.33,
+      0.752
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      3.955,
+      -0.092
+     ],
+     "name": "plate",
+     "node": "Bulkhead",
+     "shape": "box",
+     "size": [
+      9.0,
+      7.67,
+      0.585
+     ]
+    }
+   ],
+   "draws": 3,
+   "id": "slot_bulkhead",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "Bulkhead"
+   ],
+   "path": "res://assets/models/world_one/slot_bulkhead.glb",
+   "pivot": "floor, middle; face towards -z (the slot's approach)",
+   "provenance": {
+    "note": "Riveted teal plate on five beams between two posts, sill with hazard paint, a rusted split with two branches where it will give",
+    "recipe": "tools/blender/world_one/canal_bulkhead.py"
+   },
+   "ships": true,
+   "size_m": [
+    10.0,
+    8.03,
+    1.05
+   ],
+   "tris": 2983
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 16,
+   "id": "slot_bulkhead_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "BulkheadFrame",
+    "BulkheadPanel1",
+    "BulkheadPanel2",
+    "BulkheadPanel3",
+    "BulkheadPanel4",
+    "BulkheadPanel5",
+    "BulkheadPanel6"
+   ],
+   "path": "res://assets/models/world_one/slot_bulkhead_broken.glb",
+   "pivot": "model origin as the whole bulkhead; each panel's node sits at its own middle",
+   "provenance": {
+    "note": "Posts and sill (they stay) and six torn panels that fit together in place; panels are visual chunks",
+    "recipe": "tools/blender/world_one/canal_bulkhead.py"
+   },
+   "ships": true,
+   "size_m": [
+    10.0,
+    8.03,
+    1.05
+   ],
+   "tris": 2660
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "name": "plank",
+     "node": "Plank",
+     "shape": "box",
+     "size": [
+      6.0,
+      0.28,
+      1.22
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "slot_plank",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "Plank"
+   ],
+   "path": "res://assets/models/world_one/slot_plank.glb",
+   "pivot": "middle of the plank; long axis x, top at y = +0.11",
+   "provenance": {
+    "note": "A thick checked plank, strapped with iron at both ends; the slot's walk is five of them",
+    "recipe": "tools/blender/world_one/canal_bulkhead.py"
+   },
+   "ships": true,
+   "size_m": [
+    6.0,
+    0.3,
+    1.21
+   ],
+   "tris": 348
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 4,
+   "id": "slot_plank_snap",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "PlankHalfNegX",
+    "PlankHalfPosX"
+   ],
+   "path": "res://assets/models/world_one/slot_plank_snap.glb",
+   "pivot": "model origin as the whole plank; each half's node sits at its own middle",
+   "provenance": {
+    "note": "The plank in two splintered halves; visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_bulkhead.py"
+   },
+   "ships": true,
+   "size_m": [
+    6.0,
+    0.3,
+    1.21
+   ],
+   "tris": 448
+  },
+  {
    "id": "stake_shrine_pedestal",
    "path": "res://assets/models/world_one/stake_shrine_pedestal.glb",
    "class": "landmark",
@@ -43902,6 +46560,164 @@
     "recipe": "tools/blender/stake_shrine_pedestal.py",
     "concept": "assets/concepts/salvage_heroes_sheet.jpg"
    }
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "axis": "x",
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "height": 8.0,
+     "name": "drum",
+     "node": "SurgeTank",
+     "radius": 3.535,
+     "shape": "cylinder"
+    }
+   ],
+   "draws": 3,
+   "id": "surge_tank",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "SurgeTank"
+   ],
+   "path": "res://assets/models/world_one/surge_tank.glb",
+   "pivot": "middle of the drum's axis, which lies along x; it rolls towards +z",
+   "provenance": {
+    "note": "Riveted teal drum: three courses, strapped seams with rivets, rust bloom, dished ends with a manway and a drain, hazard band, stencilled 4 twice, torn pipe stubs",
+    "recipe": "tools/blender/world_one/canal_surge_tank.py"
+   },
+   "ships": true,
+   "size_m": [
+    8.48,
+    7.24,
+    7.16
+   ],
+   "tris": 6420
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "name": "chock",
+     "node": "SurgeTankChock",
+     "points": [
+      [
+       -0.6,
+       0.0,
+       1.3
+      ],
+      [
+       -0.6,
+       0.25,
+       1.3
+      ],
+      [
+       -0.6,
+       0.413,
+       1.65
+      ],
+      [
+       -0.6,
+       0.628,
+       2.0
+      ],
+      [
+       -0.6,
+       0.906,
+       2.35
+      ],
+      [
+       -0.6,
+       1.157,
+       2.6
+      ],
+      [
+       -0.6,
+       1.157,
+       3.15
+      ],
+      [
+       -0.6,
+       0.3,
+       3.65
+      ],
+      [
+       -0.6,
+       0.0,
+       3.65
+      ],
+      [
+       0.6,
+       0.0,
+       1.3
+      ],
+      [
+       0.6,
+       0.25,
+       1.3
+      ],
+      [
+       0.6,
+       0.413,
+       1.65
+      ],
+      [
+       0.6,
+       0.628,
+       2.0
+      ],
+      [
+       0.6,
+       0.906,
+       2.35
+      ],
+      [
+       0.6,
+       1.157,
+       2.6
+      ],
+      [
+       0.6,
+       1.157,
+       3.15
+      ],
+      [
+       0.6,
+       0.3,
+       3.65
+      ],
+      [
+       0.6,
+       0.0,
+       3.65
+      ]
+     ],
+     "shape": "convex"
+    }
+   ],
+   "draws": 2,
+   "id": "surge_tank_chock",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "SurgeTankChock"
+   ],
+   "path": "res://assets/models/world_one/surge_tank_chock.glb",
+   "pivot": "floor under the tank's axis: place at the tank's x and z; 180 degrees for the far side",
+   "provenance": {
+    "note": "A two-piece timber chock with a hollow face for the drum, an iron strap, a red pull ring and side arrows",
+    "recipe": "tools/blender/world_one/canal_surge_tank.py"
+   },
+   "ships": true,
+   "size_m": [
+    1.34,
+    1.25,
+    2.43
+   ],
+   "tris": 472
   },
   {
    "id": "trough_band",
@@ -44119,6 +46935,28 @@
    "exception_why": "One riveted gate panel, one draw, readable from both faces at 10 to 12 m wide. Limits asserted by the recipe."
   },
   {
+   "id": "wasteway_log",
+   "path": "res://assets/models/world_one/wasteway_log.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard damming stop-log)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/wasteway_log.py",
+    "solid_box": [
+     10.92,
+     1.21,
+     1.26
+    ],
+    "note": "Squared 11 m dam stop-log, wet/black below, lifting eyes at ends, hanging weed. Nodes: Half_L, Half_R meeting along interlocking splintered cut."
+   },
+   "exception": {
+    "tris": 500,
+    "verts": 1000,
+    "draws": 4
+   },
+   "exception_why": "Two independent breakable halves (Half_L, Half_R), each with timber_beam + forged sluice_iron end eye (4 draws)."
+  },
+  {
    "path": "res://assets/models/world_one/water_edges.glb",
    "class": "scenery",
    "ships": true,
@@ -44178,6 +47016,344 @@
    "provenance": {
     "recipe": "tools/blender/world_one/works_sluice.py",
     "note": "Procedural vertex-coloured canal check gate (W1-93 looping worker): static channel, piers and hoist deck, a lifting leaf with its rising stem, and a handwheel, as separately driven nodes."
+   }
+  },
+  {
+   "id": "yard_bank_rib",
+   "path": "res://assets/models/world_one/yard_bank_rib.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard curved bank buttress rib)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_bank_rib.py",
+    "solid_box": [
+     7.68,
+     7.03,
+     0.78
+    ],
+    "note": "Curved saddle touching outside of R_IN=7.0, SHELL=0.35 (R_OUT=7.35) arc up to 75 deg, two raking props, mudsill. Origin on floor line of wall; ball from +X."
+   },
+   "exception": {
+    "tris": 1200,
+    "verts": 2400,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis, plus sluice_iron."
+  },
+  {
+   "id": "yard_bank_rib_detail1",
+   "path": "res://assets/models/world_one/yard_bank_rib_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard bank rib bolts overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_bank_rib.py",
+    "solid_box": [
+     3.61,
+     5.79,
+     0.85
+    ],
+    "note": "Hex bolt heads on gusset straps (culled past 150 m)."
+   }
+  },
+  {
+   "id": "yard_barge_lit",
+   "path": "res://assets/models/world_one/yard_barge_lit.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard lived-in lit barge)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_barge.py",
+    "solid_box": [
+     15.39,
+     12.57,
+     15.46
+    ],
+    "note": "barge.py hull profile with plank house, warm Light through gaps, ajar door with boot on sill, stove pipe, bent Aerial with lead-in wire. Nodes: Hull, House, Light, Aerial. Origin like barge.glb (deck y=1.0, keel y=-3.6)."
+   },
+   "exception": {
+    "tris": 7000,
+    "verts": 8000,
+    "draws": 5
+   },
+   "exception_why": "Hull (sluice_iron) + House (timber, timber_beam) + Light (lamp) + Aerial (sluice_iron) = 5 draws."
+  },
+  {
+   "id": "yard_barge_lit_detail1",
+   "path": "res://assets/models/world_one/yard_barge_lit_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard lit barge close-up bolts overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_barge.py",
+    "solid_box": [
+     6.3,
+     2.16,
+     15.49
+    ],
+    "note": "Latch hex bolts and side window mullion bars (culled past 150 m)."
+   }
+  },
+  {
+   "id": "yard_barge_split",
+   "path": "res://assets/models/world_one/yard_barge_split.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard split open barge wreck)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_barge.py",
+    "solid_box": [
+     22.52,
+     6.0,
+     14.7
+    ],
+    "note": "Same hull split along keel rolled outward 22 deg; clear 4.30 m entrance on -Z into open Room (cot, stove, shelf, lit radio dial). Nodes: Half_A, Half_B (keel pivots at ground y=0), Room, Light."
+   },
+   "exception": {
+    "tris": 9000,
+    "verts": 10000,
+    "draws": 6
+   },
+   "exception_why": "Half_A + Half_B (sluice_iron) + Room (timber, timber_beam, sluice_iron) + Light (lamp) = 6 draws."
+  },
+  {
+   "id": "yard_bollard",
+   "path": "res://assets/models/world_one/yard_bollard.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard mooring bollard)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_bollard.py",
+    "solid_box": [
+     1.68,
+     3.0,
+     2.28
+    ],
+    "note": "One-trunk grooved bollard, iron cap/shoe, raking backstay strut (+Z). Origin on ground. Hideable RopeTurns node; Empty RopeOut at (0, 2.20, -0.58)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Base (timber, sluice_iron) + hideable RopeTurns (mooring_rope) = 3 draws."
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      1.5,
+      0.0
+     ],
+     "name": "box",
+     "node": "YardBox",
+     "shape": "box",
+     "size": [
+      4.0,
+      3.0,
+      3.0
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "yard_box",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "YardBox"
+   ],
+   "path": "res://assets/models/world_one/yard_box.glb",
+   "pivot": "floor, middle; hasp towards -z",
+   "provenance": {
+    "note": "A steel site box on skids: riveted corners, strapped lid, hasp and padlock, stencil 47",
+    "recipe": "tools/blender/world_one/canal_yard.py"
+   },
+   "ships": true,
+   "size_m": [
+    4.0,
+    2.99,
+    3.0
+   ],
+   "tris": 1856
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      1.535,
+      0.0
+     ],
+     "name": "box",
+     "node": "YardBoxDented",
+     "shape": "box",
+     "size": [
+      4.0,
+      3.07,
+      3.0
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "yard_box_dented",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "YardBoxDented"
+   ],
+   "path": "res://assets/models/world_one/yard_box_dented.glb",
+   "pivot": "floor, middle; hasp towards -z",
+   "provenance": {
+    "note": "The site box stove in on its front and one side, lid sprung",
+    "recipe": "tools/blender/world_one/canal_yard.py"
+   },
+   "ships": true,
+   "size_m": [
+    4.0,
+    3.07,
+    3.0
+   ],
+   "tris": 1856
+  },
+  {
+   "id": "yard_crate",
+   "path": "res://assets/models/world_one/yard_crate.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard slatted rope crate)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [
+     2.2,
+     1.98,
+     2.2
+    ],
+    "note": "Slatted timber crate with warning corners and coiled pale mooring_rope visible inside."
+   },
+   "exception": {
+    "tris": 500,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical posts) and timber_beam (horizontal slats) for L36 grain direction, plus mooring_rope coil (3 draws)."
+  },
+  {
+   "id": "yard_crate_broken",
+   "path": "res://assets/models/world_one/yard_crate_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard smashed rope crate remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [
+     3.35,
+     0.27,
+     3.13
+    ],
+    "note": "Flat plank splinters under 0.5 m high, 1 draw."
+   }
+  },
+  {
+   "id": "yard_drum",
+   "path": "res://assets/models/world_one/yard_drum.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard ribbed steel tar drum)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [
+     1.7,
+     2.32,
+     1.7
+    ],
+    "note": "Ribbed steel tar drum with signal_orange hazard band and bung caps."
+   },
+   "exception": {
+    "tris": 500,
+    "verts": 1000,
+    "draws": 2
+   },
+   "exception_why": "Uses sluice_iron and signal_orange (2 draws)."
+  },
+  {
+   "id": "yard_drum_broken",
+   "path": "res://assets/models/world_one/yard_drum_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard crushed tar drum remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [
+     3.02,
+     0.39,
+     3.1
+    ],
+    "note": "Crushed steel drum over tar spill under 0.5 m high, 1 draw."
+   }
+  },
+  {
+   "id": "yard_mooring_eye",
+   "path": "res://assets/models/world_one/yard_mooring_eye.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard iron bow mooring eye)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_mooring_eye.py",
+    "solid_box": [
+     2.0,
+     1.56,
+     1.19
+    ],
+    "note": "Bolted iron bow plate and horizontal forged ring. Origin on plate back (z=0), ring toward -Z."
+   }
+  },
+  {
+   "id": "yard_rope",
+   "path": "res://assets/models/world_one/yard_rope.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard straight tight mooring rope)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_rope.py",
+    "solid_box": [
+     0.55,
+     0.55,
+     4.0
+    ],
+    "note": "0.55 m thick x 4.0 m straight tight 3-strand rope with flat ends for end-to-end tiling and 10% stretch. Origin at one end, runs -Z."
+   }
+  },
+  {
+   "id": "yard_rope_end",
+   "path": "res://assets/models/world_one/yard_rope_end.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard snapped mooring rope brush end)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_rope.py",
+    "solid_box": [
+     1.18,
+     1.25,
+     1.97
+    ],
+    "note": "0.55 m rope end with 7 sprung-open brush strands. Origin at whole end, runs -Z."
+   }
+  },
+  {
+   "id": "yard_rope_heap",
+   "path": "res://assets/models/world_one/yard_rope_heap.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard coiled loose rope heap)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_rope.py",
+    "solid_box": [
+     4.16,
+     0.76,
+     3.58
+    ],
+    "note": "Flat loose coils under 0.9 m so ball rolls cleanly over. Origin on ground."
    }
   },
   {
@@ -44636,6 +47812,21 @@
    "path": "res://assets/models/world_three/crown_scorch.glb",
    "class": "prop",
    "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown scorch strip with three-tongue tapered ends)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_scorch.py",
+    "solid_box": [
+     2.06,
+     0.05,
+     12.0
+    ]
+   }
+  },
+  {
+   "id": "crown_scorch_tile",
+   "path": "res://assets/models/world_three/crown_scorch_tile.glb",
+   "class": "prop",
+   "ships": true,
    "loader": "src/presentation/highdraft_scenery.gd (Crown flat tileable scorch strip)",
    "provenance": {
     "recipe": "tools/blender/world_three/crown_scorch.py",
@@ -45077,7 +48268,7 @@
    },
    "exception": {
     "tris": 3000,
-    "verts": 4600,
+    "verts": 6000,
     "draws": 6
    },
    "exception_why": "Three state nodes (Taut, Frayed, Cut) each using tarred_rope + cast_bronze thimbles (6 draws)."
@@ -46577,6 +49768,39 @@
    }
   },
   {
+   "id": "nb3_w1_hot_steel_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w1_hot_steel_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+   }
+  },
+  {
+   "id": "nb3_w1_hot_steel_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w1_hot_steel_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+   }
+  },
+  {
+   "id": "nb3_w1_hot_steel_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w1_hot_steel_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+   }
+  },
+  {
    "id": "nb3_w1_sluice_iron_albedo.png",
    "path": "res://assets/textures/pbr/nb3_w1_sluice_iron_albedo.png",
    "class": "texture",
@@ -46607,6 +49831,39 @@
    "provenance": {
     "recipe": "gemini-api image -m gemini-nano-banana-3 + gouache roughness map (1024x1024, mipmapped)",
     "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w1_soot_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w1_soot_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+   }
+  },
+  {
+   "id": "nb3_w1_soot_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w1_soot_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+   }
+  },
+  {
+   "id": "nb3_w1_soot_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w1_soot_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
    }
   },
   {
@@ -47032,6 +50289,39 @@
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
     "note": "1024x1024 tileable roughness map for board-formed poured concrete."
+   }
+  },
+  {
+   "id": "w1_mooring_rope_albedo.png",
+   "path": "res://assets/textures/pbr/w1_mooring_rope_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless pale dry 3-strand helical manila/hemp rope albedo (runs along V, wraps U)."
+   }
+  },
+  {
+   "id": "w1_mooring_rope_normal.png",
+   "path": "res://assets/textures/pbr/w1_mooring_rope_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless tangent-space normal map (+Y up) for mooring rope."
+   }
+  },
+  {
+   "id": "w1_mooring_rope_roughness.png",
+   "path": "res://assets/textures/pbr/w1_mooring_rope_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless roughness map for mooring rope."
    }
   },
   {
@@ -47881,9 +51171,38 @@
   "camp_trophy_wall",
   "camp_winch_drone",
   "camp_winch_drone_remains",
+  "canal_gauge_board_1",
+  "canal_gauge_board_1_broken",
+  "canal_gauge_board_2",
+  "canal_gauge_board_2_broken",
+  "canal_gauge_board_3",
+  "canal_gauge_board_3_broken",
+  "canal_gauge_board_4",
+  "canal_gauge_board_4_broken",
+  "canal_intake_board",
+  "canal_intake_board_broken",
+  "canal_lining",
+  "canal_lining_b",
   "canal_lip",
   "canal_lip_detail1",
   "canal_lip_detail2",
+  "canal_loose_bricks",
+  "canal_loose_bricks_broken",
+  "canal_pig",
+  "canal_pig_rack",
+  "canal_rail",
+  "canal_rail_broken",
+  "canal_stoplog",
+  "canal_stoplog_frame",
+  "canal_stoplog_line",
+  "canal_stoplog_line_snap",
+  "canal_stoplog_snap",
+  "canal_stoplog_wet",
+  "canal_stoplog_wet_snap",
+  "canal_trash_bar",
+  "canal_trash_bar_bent",
+  "canal_trash_post",
+  "canal_trash_sill",
   "cannon_launcher_body",
   "cannon_launcher_detail1",
   "cannon_launcher_detail2",
@@ -47922,6 +51241,8 @@
   "cottonwood_detail2",
   "cottonwood_trunk",
   "cracked_cache",
+  "cracked_plate",
+  "cracked_plate_broken",
   "crate_icon_sheet",
   "crater_ending",
   "crater_ending_detail1",
@@ -47960,6 +51281,7 @@
   "crown_meter_cabinet_broken",
   "crown_meter_house",
   "crown_scorch",
+  "crown_scorch_tile",
   "crown_storm_kite",
   "crown_storm_kite_broken",
   "cut_face_long",
@@ -49128,6 +52450,16 @@
   "fabricator_hoop",
   "fabricator_hoop_detail1",
   "fabricator_hoop_detail2",
+  "fd_bridge_bay",
+  "fd_bridge_end",
+  "fd_bundle",
+  "fd_chair",
+  "fd_furnace_mouth",
+  "fd_jib_fallen",
+  "fd_rail_bay",
+  "fd_scooter",
+  "fd_trolley",
+  "fd_valve_wheel",
   "find_kit",
   "floating_island",
   "floating_island_detail1",
@@ -49159,6 +52491,8 @@
   "foreman_clips",
   "foreman_kindness_pillar",
   "foreman_kindness_pillar_tripo",
+  "gallery_shutter",
+  "gallery_shutter_torn",
   "gallery_wash",
   "gallery_wash_detail1",
   "gallery_wash_detail2",
@@ -49460,6 +52794,8 @@
   "mixer_wreck_a_lod2_tripo",
   "mixer_wreck_a_tripo",
   "mooring_reel",
+  "mortar_crate",
+  "mortar_crate_burst",
   "moss_hover_barge",
   "moss_hover_barge_detail1",
   "moss_hover_barge_detail2",
@@ -49493,9 +52829,15 @@
   "nb3_w1_dam_concrete_albedo.png",
   "nb3_w1_dam_concrete_normal.png",
   "nb3_w1_dam_concrete_roughness.png",
+  "nb3_w1_hot_steel_albedo.png",
+  "nb3_w1_hot_steel_normal.png",
+  "nb3_w1_hot_steel_roughness.png",
   "nb3_w1_sluice_iron_albedo.png",
   "nb3_w1_sluice_iron_normal.png",
   "nb3_w1_sluice_iron_roughness.png",
+  "nb3_w1_soot_albedo.png",
+  "nb3_w1_soot_normal.png",
+  "nb3_w1_soot_roughness.png",
   "nb3_w1_spillway_water_albedo.png",
   "nb3_w1_spillway_water_normal.png",
   "nb3_w1_spillway_water_roughness.png",
@@ -49635,16 +52977,32 @@
   "penstock_run",
   "penstock_run_detail1",
   "penstock_run_detail2",
+  "ph_boiler",
+  "ph_boiler_break",
+  "ph_boiler_detail1",
+  "ph_boiler_detail2",
   "ph_brick_chunks",
   "ph_brick_infill_loose",
   "ph_brick_infill_whole",
   "ph_concrete_bay",
   "ph_concrete_bay_detail1",
   "ph_concrete_bay_detail2",
+  "ph_control_chair",
+  "ph_control_coats",
+  "ph_control_gauges",
+  "ph_control_kettle",
+  "ph_control_tin",
+  "ph_control_tin_open",
+  "ph_magnet_frame",
+  "ph_magnet_frame_folded",
   "ph_roof_glass",
   "ph_roof_glass_broken",
   "ph_roof_glass_shards",
   "ph_roof_slab",
+  "ph_steam_main_elbow",
+  "ph_steam_main_split",
+  "ph_steam_main_straight",
+  "ph_steam_main_valve",
   "ph_steel_shutter",
   "ph_steel_shutter_folded",
   "ph_steel_window",
@@ -49652,6 +53010,10 @@
   "ph_steel_window_panes",
   "ph_wall_panel_clean",
   "ph_wall_panel_tide",
+  "ph_water_pipe_collar",
+  "ph_water_pipe_elbow",
+  "ph_water_pipe_split",
+  "ph_water_pipe_straight",
   "pilot-illustrated-fabric.webp",
   "pilot_cannon_anim",
   "pilot_cannon_anim_tripo",
@@ -49915,6 +53277,8 @@
   "skylight_lip_detail1",
   "skylight_lip_detail2",
   "slag_bowl_kit",
+  "slot_bulkhead",
+  "slot_bulkhead_broken",
   "slot_canyon_flow",
   "slot_canyon_flow_bend15",
   "slot_canyon_flow_bend15_detail1",
@@ -49924,6 +53288,8 @@
   "slot_canyon_flow_bend30_detail2",
   "slot_canyon_flow_detail1",
   "slot_canyon_flow_detail2",
+  "slot_plank",
+  "slot_plank_snap",
   "sluice_shed_a_lod1_tripo",
   "sluice_shed_a_lod2_tripo",
   "sluice_shed_a_tripo",
@@ -49979,6 +53345,8 @@
   "surge_pylon_48",
   "surge_pylon_48_detail1",
   "surge_pylon_48_detail2",
+  "surge_tank",
+  "surge_tank_chock",
   "survey_mast_40",
   "survey_mast_40_detail1",
   "survey_mast_40_detail2",
@@ -50049,6 +53417,9 @@
   "w1_concrete_albedo.png",
   "w1_concrete_normal.png",
   "w1_concrete_roughness.png",
+  "w1_mooring_rope_albedo.png",
+  "w1_mooring_rope_normal.png",
+  "w1_mooring_rope_roughness.png",
   "w1_signal_orange_albedo.png",
   "w1_signal_orange_normal.png",
   "w1_signal_orange_roughness.png",
@@ -50111,6 +53482,7 @@
   "wash_dropin_lip",
   "wash_dropin_lip_detail1",
   "wash_dropin_lip_detail2",
+  "wasteway_log",
   "weir_apron",
   "weir_apron_detail1",
   "weir_apron_detail2",
@@ -50126,6 +53498,22 @@
   "works_derrick",
   "works_sluice",
   "workshop-enamel-painted.webp",
+  "yard_bank_rib",
+  "yard_bank_rib_detail1",
+  "yard_barge_lit",
+  "yard_barge_lit_detail1",
+  "yard_barge_split",
+  "yard_bollard",
+  "yard_box",
+  "yard_box_dented",
+  "yard_crate",
+  "yard_crate_broken",
+  "yard_drum",
+  "yard_drum_broken",
+  "yard_mooring_eye",
+  "yard_rope",
+  "yard_rope_end",
+  "yard_rope_heap",
   "zip_anchor_mast",
   "zip_shackle_ring"
  ]

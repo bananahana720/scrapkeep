@@ -229,6 +229,9 @@ var _shown: Array[Node3D] = []
 var _scheduled := {}
 var _extra_queue: Array = []
 var _pending_stage := 0
+var _first_total := 0
+var _preparing := false
+var _spawn_materials := {}
 var _shown_frame := -1
 var _shown_covered := false
 var _piece_mat: StandardMaterial3D
@@ -259,8 +262,7 @@ static func hook(ctx_ref) -> void:
 		ctx_ref.events.boss_arena_entered.connect(Threat.Painter.prepare_lane.bind(node))
 	if not AppShell.headless() and not SimClock.ticks and ctx_ref.flow != null and ctx_ref.flow.state_name() in ["title", "class_select"]:
 		node._queue_stage_extras(0)
-		# Fetch the first park's models as the deck comes together. The
-		# disabled park viewport cannot stand and draw the enemies yet.
+		# Fetch the first park's models as the deck comes together.
 		var world: int = ctx_ref.stages.world_of(1)
 		var rigs: Array = WORLD_RIGS.get(world, []) if EnemyMotion.active() else []
 		for path in rigs + WORLD_EXTRA_GLBS.get(world, []):
@@ -268,7 +270,27 @@ static func hook(ctx_ref) -> void:
 				node._extra_queue.append({"kind": "glb", "path": path})
 
 
+func prepare_first_park() -> void:
+	# The horde pool is cleared on stage entry. Save the live enemy bodies
+	# for that point and submit the shared views under the deck instead.
+	_preparing = true
+	var row: Dictionary = ctx.stages.of(1)
+	_queue_stage_extras(ctx.stages.world_of(1), String(row.get("warden_family", "")), "", String(row.get("map", "")))
+	if not _firsts_done and _first_queue.is_empty():
+		_first_queue = firsts()
+	set_process(true)
+
+
+func _batch_count() -> int:
+	return _queue.size() + _first_queue.size() + _extra_queue.size() + _shown.size()
+
+
+func first_batches() -> Vector2i:
+	return Vector2i(maxi(0, _first_total - _batch_count()), _first_total)
+
+
 func _on_stage_entered(stage: int, _retry: bool) -> void:
+	_spawn_materials.clear()
 	if SimClock.ticks and not Terrain.threaded_in_bot_runs:
 		return
 	if not AppShell.headless() and not SimClock.ticks:
@@ -286,7 +308,8 @@ func _queue_stage(stage: int) -> void:
 			var live_pacing: bool = not AppShell.headless() and not SimClock.ticks
 			# The horde pool drops its distant models between fights.
 			var pool := HordePool.for_root(ctx.root) as HordePool if live_pacing else null
-			_to_stand = _stage_kinds(row).filter(func(kind) -> bool:
+			var kinds := _stage_kinds(row)
+			_to_stand = kinds.filter(func(kind) -> bool:
 				return kind not in _standing and (not _stood.has(kind) or (pool != null and not pool.has_dressing(kind))))
 			var boss := ""
 			if live_pacing and ctx != null and ctx.flow != null and ctx.stages.BOSS != "" and ctx.stages.is_world_last(stage):
@@ -295,6 +318,8 @@ func _queue_stage(stage: int) -> void:
 					boss = String(boss_row.kind)
 			var draws: Array = BOSS_DRAWS.get(boss, [])
 			for item in WORLD_KITS.get(world, []) + (WORLD_RIGS.get(world, []) if EnemyMotion.active() else []):
+				if live_pacing and item is Script and kind_of(item) not in kinds:
+					continue
 				if live_pacing and item is String:
 					if item == VENT_GLB and "vent" not in draws:
 						continue
@@ -432,6 +457,8 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 			_extra_queue.append({"kind": "combat_group", "id": group_id})
 
 	var pilot_id: String = String(ctx.run.class_id()) if ctx != null and ctx.run != null and ctx.run.has_method("class_id") else "runner_gunner"
+	if pilot_id.is_empty() or _preparing:
+		return
 	var shell_key := "shell_" + pilot_id
 	if not _scheduled.has(shell_key):
 		_scheduled[shell_key] = true
@@ -908,11 +935,9 @@ static func _collect_wave_materials(all_worlds: bool = true) -> Array:
 	var lifted := Palette.solid(Palette.SAND, 0.0)
 	lifted.next_pass = BakeLook.edge_lift()
 	out.append({"mat": lifted, "box": true})
-	for mode in [0, 1, 2]:
-		var gm := ShaderMaterial.new()
-		gm.shader = Vfx.GLYPH_SHADER
-		gm.set_shader_parameter("mode", mode)
-		out.append({"mat": gm, "box": false})
+	var gm := ShaderMaterial.new()
+	gm.shader = Vfx.GLYPH_SHADER
+	out.append({"mat": gm, "box": false})
 	for look_spec in [["puff", "mix"], ["glow", "mix"], ["glow", "add"], ["streak", "mix"], ["streak", "add"], ["chunk", "mix"], ["star", "mix"], ["bead", "mix"]]:
 		var lm := FxLibrary.look_material(String(look_spec[0]), String(look_spec[1]))
 		if lm != null:
@@ -1035,7 +1060,11 @@ func _process(_delta: float) -> void:
 		return
 	var live: bool = not AppShell.headless() and not SimClock.ticks
 	if _pending_stage > 0:
+		var first := _preparing
+		_preparing = false
 		_queue_stage(_pending_stage)
+		if first:
+			_first_total = _batch_count()
 		_pending_stage = 0
 	if live:
 		_prefetch_paths()
@@ -1053,13 +1082,13 @@ func _process(_delta: float) -> void:
 	if is_warmed():
 		set_process(false)
 		return
-	if live and (BuildBudget.priority_active() or not BuildBudget.has_room(2000)):
+	if live and ((not _preparing and BuildBudget.priority_active()) or not BuildBudget.has_room(2000)):
 		return
 
 	# CPU work can share a slice. Limit draws separately because creating
 	# a mesh can be cheap even when its first driver compilation is costly.
 	var step_t0 := Time.get_ticks_usec()
-	var batch: bool = live and (get_viewport().disable_3d or (ctx.root.launch_take != null and ctx.root.launch_take.busy()))
+	var batch: bool = live and not _preparing and not ctx.root.first_start() and (get_viewport().disable_3d or (ctx.root.launch_take != null and ctx.root.launch_take.busy()))
 	while not _queue.is_empty() or not _first_queue.is_empty() or not _extra_queue.is_empty():
 		var holder: Node3D
 		if not _queue.is_empty():
@@ -1117,12 +1146,27 @@ func _advance_shown(live: bool, frame: int) -> void:
 	var debris: Array[Node3D] = []
 	for holder in _shown:
 		if holder.has_meta("spawn_warm"):
-			if not holder.has_meta("debris_warm"):
+			var kind := kind_of(holder.get_child(0).get_script())
+			if not holder.has_meta("debris_warm") and not _stood.has(kind):
 				holder.set_meta("debris_warm", true)
 				glow_warm(holder)
+				# A later park can introduce an enemy while the ball is
+				# moving. Submit its surfaces without forcing a visible draw.
+				if live and not ctx.root.launch_take.busy():
+					for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
+						view.layers = 0
 				debris.append(holder)
 				continue
-			var kind := kind_of(holder.get_child(0).get_script())
+			if live and ctx.root.first_start():
+				# Dropping the last user of a material waits for its shader's
+				# outstanding pipeline jobs. Keep one sample of each variant.
+				for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+					if view.mesh == null:
+						continue
+					for i in view.mesh.get_surface_count():
+						var mat := view.get_active_material(i)
+						if mat != null:
+							_spawn_materials[mat] = true
 			_stood[kind] = true
 			_standing.erase(kind)
 		holder.queue_free()

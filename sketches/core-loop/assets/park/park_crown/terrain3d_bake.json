@@ -1,5 +1,5 @@
 {
-  "bake_json_sha256": "ca52b0dd333d7fefed94e1177c00f4ebb55393fd92e377eea0afe19f9dfe77d9",
+  "bake_json_sha256": "5174f055b8822d435436dbe967e179aec4967a88e13d6380931aa75d8a98b2e4",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
@@ -74,5 +74,5 @@
     }
   ],
   "schema": "scrapkeep-terrain3d-bake/1",
-  "tool_sha256": "3796e7add56be48534e31416f7949644c804f6615c8cece1c84a275c83c2149a"
+  "tool_sha256": "534f1d17c10179c4574a3da675ee74c527aac234b23ab4c1dde616b2fcb4a2ed"
 }

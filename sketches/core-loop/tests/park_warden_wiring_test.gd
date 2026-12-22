@@ -211,6 +211,7 @@ func _run() -> void:
 			await physics_frame
 			GrappleSolids.check(self, game.player.get_node("RigidBall"), t, file)
 			_check_ring(game.flow.beacon, game.ctx.terrain, file)
+			await _check_alone(game, file)
 			rings.append(stage)
 			if first_path.is_empty():
 				first_path = path
@@ -341,6 +342,35 @@ func _check_park(game, path: String, stage: int) -> void:
 	t.near(label + " spec reach", float(w.spec.get("reach", -1.0)), float(mark["reach_m"]))
 	t.near(label + " Warden reach", w.reach, float(mark["reach_m"]))
 	_check_pulse(w, label, 30.0, float(mark["reach_m"]))
+
+
+# The park's clock stands still beside an awake Warden, and only there.
+func _check_alone(game, label: String) -> void:
+	var clocked := []
+	for row in game.ctx.terrain.map().park.event_rows + game.ctx.terrain.map().park.weather_rows:
+		if row.trigger.on == "clock_tier":
+			clocked.append(row.id)
+	var called := []
+	var note := func(id: String, _seconds: float, _at: Vector3):
+		if id in clocked:
+			called.append(id)
+	game.ctx.events.event_announced.connect(note)
+	var w = game.flow.warden
+	game.ctx.events.enemy_struck.emit(w, "ram", 1.0)
+	t.check(label + " wakes its Warden when struck", game.flow.engaged())
+	game.player.reset_to(w.global_position + Vector3(0, 2, 40))
+	game.world.events.stage_time += 300.0
+	for tick in 4:
+		await physics_frame
+	t.eq(label + " calls nothing into the fight", called, [])
+	game.player.reset_to(w.global_position + Vector3(0, 2, -400))
+	# The park looks at its clock once a second.
+	for tick in 2 * Engine.physics_ticks_per_second:
+		if not called.is_empty():
+			break
+		await physics_frame
+	t.check(label + " calls again for a ball that ran off", not called.is_empty())
+	game.ctx.events.event_announced.disconnect(note)
 
 
 func _check_pulse(w, label: String, radius: float, engage: float) -> void:

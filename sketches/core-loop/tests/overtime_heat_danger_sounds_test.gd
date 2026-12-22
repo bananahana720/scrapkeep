@@ -63,7 +63,7 @@ func _overtime(t) -> void:
 		t.check("%s plays a sound no other row plays" % kind, not heard.has(sound) and not own.has(sound) and sound != "found_chime", sound)
 		own[sound] = true
 	t.eq("looped over the three overtime rows", looped, 3)
-	t.check("overtime sounds are not the arena or gate sounds", not own.has("arena_unlock_bells") and not own.has("warden_gate_pip") and not own.has("warden_gate_release"))
+	t.check("overtime sounds are not the arena or gate sounds", not own.has("yard_bells") and not own.has("call_tick") and not own.has("call_success"))
 
 
 func _bank(t) -> void:
