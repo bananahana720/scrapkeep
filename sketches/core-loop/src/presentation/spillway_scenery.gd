@@ -27,6 +27,11 @@ const W1_PBR_SETS := {
 	"teal_paint": {"tex": "teal_paint", "dir": "res://assets/textures/pbr/w1_", "kind_id": 8, "scale": 4.2, "normal_scale": 0.88, "roughness": 0.60, "metallic": 0.28, "tint": Color(1.10, 1.12, 1.10)},
 	"timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(0.96, 0.94, 0.92)},
 	"trough_staves": {"tex": "trough_staves", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 3.5, "normal_scale": 1.12, "roughness": 0.84, "metallic": 0.0, "tint": Color(1.02, 1.00, 0.98)},
+	# The canal kit's hewn timber: the timber maps lifted to dry weathered wood. Vertex colour is a shade
+	# multiplier (dry, wet, fresh split), so each piece paints its own water line.
+	"canal_timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(2.06, 2.02, 1.86)},
+	# Flat vertex colour with no maps, for what has no material of its own: weed, grass, enamel.
+	"paint": {"tex": "", "kind_id": 15, "scale": 1.0, "normal_scale": 0.0, "roughness": 0.8, "metallic": 0.0, "tint": Color(1, 1, 1)},
 }
 const W1_CONCRETE_ROWS := ["gatehouse", "annex", "powerhouse", "west_wash", "half_pipe_concrete", "wasteway_chute", "weir_chute", "weir_apron", "main_canal", "lateral_canal", "butte_gap", "plunge_pool", "training_wall", "abutment", "service_ledge", "lobber_ledge", "dam_spillway_tunnel", "spillway_tunnel", "anchor_block"]
 const W1_IRON_ROWS := ["kicker", "mast", "pylon", "crane", "bridge", "rail", "truss", "intake", "spout", "reach", "siphon_span", "crib", "valve", "survey", "flume_ride_pier", "bend_zip_pier", "bluff_ride_pier", "siphon_ride_pier", "gap_work_deck", "crew_ledges"]
@@ -200,7 +205,8 @@ uniform float normal_strength = 0.85;
 uniform float base_roughness = 0.92;
 uniform float base_metallic = 0.0;
 // 0 dam_concrete, 1 dam_landmark, 2 sluice_iron, 3 penstock_iron, 4 canyon_curb, 5 spillway_water,
-// 6 brick_infill, 7 window_glass, 8 teal_paint, 14 timber.
+// 6 brick_infill, 7 window_glass, 8 teal_paint, 14 timber,
+// 15 paint, 16 canal_timber.
 uniform int kind_id = 0;
 
 const vec3 W1_KEY_DIR = vec3(-0.48, 0.72, -0.50);
@@ -341,6 +347,14 @@ void fragment() {
 			alb = env_top_dust(alb, wn.y, 0.18);
 			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.44);
 			ao_val = clamp(0.90 + 0.10 * env_luma(tex_alb) - plume * 0.10, 0.58, 1.0);
+		} else if (kind_id == 15) {
+			// Flat paint: matte, no dust or seams.
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.30);
+		} else if (kind_id == 16) {
+			// Canal timber: wet and water line are painted on the pieces, never read from world height.
+			alb = env_top_dust(alb, wn.y, 0.16);
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.30);
+			ao_val = clamp(0.86 + 0.6 * env_luma(tex_alb), 0.70, 1.0);
 		} else if (kind_id == 14) {
 			// Old square-sawn redwood standing in water: silver-grey sun-bleached tops & upper grain, dark wet bases.
 			float top_silver = clamp(smoothstep(0.30, 0.85, wn.y) * 0.85 + smoothstep(3.0, 9.8, wp.y) * 0.58 * (0.65 + 0.35 * micro), 0.0, 1.0);
