@@ -44,6 +44,7 @@ import {
   lintL23,
   lintL24,
   lintL26,
+  lintL40,
   lintL27,
   lintL27Owners,
   lintL28,
@@ -381,7 +382,10 @@ test("L11's frozen allow table matches the game source, and a planted branch in 
 test("L12f flags a write to a fault switch from game code, and passes reads, the declaration and the home's reset", () => {
   const switches = {
     lead_plant: { home: "src/combat/pack_pressure.gd", why: "a planted lead" },
-    _test_pending: { home: "src/core/cosmetics.gd", why: "planted pending art" },
+    _test_pending: {
+      home: "src/core/cosmetics.gd",
+      why: "planted pending art",
+    },
   };
   const fails = [
     'PackPressure.lead_plant = "full"\n',
@@ -523,7 +527,9 @@ test("L13 flags raw DisplayServer.get_name() in src/ outside app_shell.gd and na
 });
 
 test("L8 passes a listed sim read, and flags a drifted count and a stale entry", () => {
-  const allowed = { "src/presentation/hero_assets.gd": { sites: 1, why: "sight target" } };
+  const allowed = {
+    "src/presentation/hero_assets.gd": { sites: 1, why: "sight target" },
+  };
   const lens = "var dir = target.ball_position() - origin\n";
   assert.deepEqual(
     lintL8("x/hero_assets.gd", "src/presentation/hero_assets.gd", lens, allowed),
@@ -594,7 +600,12 @@ test("L2 flags a raw write and passes a read", () => {
 
 test("L3 flags a dangling flag and a dangling tuning key, and passes real ones", () => {
   const bad = lintL3(
-    [{ path: "t.gd", text: 'args = ["--wrong=1"]\nt.set_option("nope", "x")\n' }],
+    [
+      {
+        path: "t.gd",
+        text: 'args = ["--wrong=1"]\nt.set_option("nope", "x")\n',
+      },
+    ],
     tuning,
   );
   assert.equal(bad.length, 2);
@@ -682,7 +693,12 @@ test("the baseline silences listed offenders and shrinks only", () => {
     { rule: "L1", path: "a.gd", line: 3, message: "m" },
     { rule: "L1", path: "new.gd", line: 1, message: "m" },
   ];
-  const baseline = { L1: ["a.gd", "fixed.gd", "gone.gd"], L2: [], L3: [], L4: [] };
+  const baseline = {
+    L1: ["a.gd", "fixed.gd", "gone.gd"],
+    L2: [],
+    L3: [],
+    L4: [],
+  };
   const out = applyBaseline(findings, baseline, (file) => file !== "gone.gd");
   assert.deepEqual(
     out.map((item) => `${item.rule} ${item.path}`),
@@ -732,7 +748,10 @@ const wardenDress = (light) => `func _dress_warden(warden) -> void:
 \twarden.add_child(base)
 ${light ? "\tvar cool := OmniLight3D.new()\n\tbase.add_child(cool)\n" : "\t# OmniLight3D.new() would be freed with the Warden\n"}`;
 const owners = {
-  "src/presentation/hero_assets.gd": { sites: 1, owner: "MossBay barge, session-lived" },
+  "src/presentation/hero_assets.gd": {
+    sites: 1,
+    owner: "MossBay barge, session-lived",
+  },
 };
 
 test("L6 flags a Light3D created under a stage-freed node in an unlisted file", () => {
@@ -996,7 +1015,12 @@ test("words: a bad line planted in a real UI file is found by the same reader an
 });
 
 test("words: the count baseline holds a file at its count, fails it above, and asks to lower or drop it below", () => {
-  const hit = (filePath) => ({ rule: "W6", path: filePath, line: 1, message: "m" });
+  const hit = (filePath) => ({
+    rule: "W6",
+    path: filePath,
+    line: 1,
+    message: "m",
+  });
   const baseline = { W6: { "a.gd": 2, "b.gd": 2, "c.gd": 1 } };
   const out = applyBaseline(
     [hit("a.gd"), hit("a.gd"), hit("b.gd"), hit("b.gd"), hit("b.gd"), hit("d.gd")],
@@ -1062,10 +1086,34 @@ test("L11 edge extractor captures preload, extends, class_name, load, and tscn w
 
 test("L11a detects compile-time SCCs and ignores runtime-only load cycles", () => {
   const edges = [
-    { from: "src/a/one.gd", to: "src/b/two.gd", line: 1, kind: "preload", compileTime: true },
-    { from: "src/b/two.gd", to: "src/a/one.gd", line: 2, kind: "class_name", compileTime: true },
-    { from: "src/c/x.gd", to: "src/c/y.gd", line: 1, kind: "preload", compileTime: true },
-    { from: "src/c/y.gd", to: "src/c/x.gd", line: 3, kind: "load", compileTime: false },
+    {
+      from: "src/a/one.gd",
+      to: "src/b/two.gd",
+      line: 1,
+      kind: "preload",
+      compileTime: true,
+    },
+    {
+      from: "src/b/two.gd",
+      to: "src/a/one.gd",
+      line: 2,
+      kind: "class_name",
+      compileTime: true,
+    },
+    {
+      from: "src/c/x.gd",
+      to: "src/c/y.gd",
+      line: 1,
+      kind: "preload",
+      compileTime: true,
+    },
+    {
+      from: "src/c/y.gd",
+      to: "src/c/x.gd",
+      line: 3,
+      kind: "load",
+      compileTime: false,
+    },
   ];
   const sccs = lintL11a(edges, "p");
   assert.deepEqual(
@@ -1132,7 +1180,13 @@ test("L11b enforces 7-tier DAG, strict boot allowlist, and unconditional test-im
         kind: "preload",
         compileTime: true,
       },
-      { from: "src/core/a.gd", to: "src/ui/b.gd", line: 7, kind: "preload", compileTime: true },
+      {
+        from: "src/core/a.gd",
+        to: "src/ui/b.gd",
+        line: 7,
+        kind: "preload",
+        compileTime: true,
+      },
     ],
     "p",
   );
@@ -1220,7 +1274,14 @@ test("syncBaseline strictly ratchets downward and refuses any raised count, new 
   assert.equal(raisedCount.ok, false);
 
   const expandedScc = syncBaseline(
-    [{ rule: "L11a", path: "p/a.gd <-> p/b.gd <-> p/c.gd <-> p/d.gd", line: 1, message: "scc" }],
+    [
+      {
+        rule: "L11a",
+        path: "p/a.gd <-> p/b.gd <-> p/c.gd <-> p/d.gd",
+        line: 1,
+        message: "scc",
+      },
+    ],
     current,
   );
   assert.equal(expandedScc.ok, false);
@@ -1786,6 +1847,21 @@ test("L26: flags *_test.gd files with no real assertion or verdict call", () => 
   assert.deepEqual(lintL26("sketches/core-loop/tests/support/helper.gd", emptyTest), []);
 });
 
+test("L40: flags a script's .new handed over as a value, which the exported game cannot compile", () => {
+  const planted = [
+    "func setup() -> void:",
+    "\tCourse.set_view(Flood.new)",
+    '\tCourse.set_view(Callable(Flood, "new"))',
+    "\tvar made := Flood.new ()",
+    '\tprint("Flood.new") # Flood.new',
+  ].join("\n");
+  const hits = lintL40("sketches/core-loop/src/presentation/planted.gd", planted);
+  assert.deepEqual(
+    hits.map((h) => [h.rule, h.line]),
+    [["L40", 2]],
+  );
+});
+
 test("L22: enforces >= 15px floor in src/presentation/ and on draw_string 6th arg", () => {
   const planted = [
     "extends Node2D",
@@ -1980,7 +2056,9 @@ test("L15: flags hardcoded 90/120 Hz literals and fails on shrunk, empty, or del
   assert.equal(zeroLeft.length, 1);
   assert.match(zeroLeft[0].message, /remove the entry/);
 
-  const deleted = lintL15Baseline(new Set(), "sketches/core-loop", { [rel]: 1 });
+  const deleted = lintL15Baseline(new Set(), "sketches/core-loop", {
+    [rel]: 1,
+  });
   assert.equal(deleted.length, 1);
   assert.equal(deleted[0].rule, "L15");
   assert.match(deleted[0].message, /test file that is gone: remove the entry/);
