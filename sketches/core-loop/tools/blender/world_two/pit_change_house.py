@@ -4,7 +4,7 @@ One file, read by src/world/scene_set.gd. "whole" is everything that stands, as 
 touched it. The same parts follow one by one ("post_0", "roof_1", "rail_0", "boot_07_a"), each with its origin in its own
 middle; "bit_wall_3_5" is one board of wall_3, for when that wall is hit. What hangs has its origin at the beam, so it can
 swing: "cloth_04" or "hook_12", and "chain_04", the end of the same chain that comes down behind and is tied to the rail.
-Meshes wear the shared surfaces: canal_timber, sluice_iron, and flat_paint for cloth and leather.
+Meshes wear the shared surfaces: canal_timber, canal_beam, sluice_iron, and flat_paint for cloth and leather.
 Godot's axes in every number: x along the shed, y up, +z the open side.
 
   blender -b --threads 2 --python-exit-code 1 -P tools/blender/world_two/pit_change_house.py -- [--out FOLDER] [--render FOLDER]
@@ -25,7 +25,7 @@ import common
 import cycles_device
 from common import Part
 
-for _slot, _metal in {"canal_timber": 0.0, "sluice_iron": 0.35, "flat_paint": 0.0}.items():
+for _slot, _metal in {"canal_timber": 0.0, "canal_beam": 0.0, "sluice_iron": 0.35, "flat_paint": 0.0}.items():
     common.SLOTS[_slot] = {"vc": True, "rough": 0.85, "metal": _metal}
 
 NAME = "pit_change_house"
@@ -38,8 +38,8 @@ STEP = 0.914
 HUNG = 10
 PLACES = 15
 
-WOOD = (0.62, 0.59, 0.54)
-OLD_WOOD = (0.50, 0.47, 0.43)
+WOOD = (0.80, 0.82, 0.84)
+OLD_WOOD = (0.62, 0.64, 0.66)
 IRON = (0.34, 0.29, 0.26)
 RUSTED = (0.55, 0.30, 0.17)
 BRASS = (0.55, 0.42, 0.18)
@@ -226,7 +226,7 @@ class Cloths:
                 turn = v.normal.to_track_quat("Z", "Y")
                 start = v.co + v.normal * 0.006
                 hits = sum(1 for r in rays if tree.ray_cast(start, turn @ Vector(r), 0.22)[0] is not None)
-                open_to[v] = 1.0 - 0.62 * hits / len(rays)
+                open_to[v] = 1.0 - 0.50 * hits / len(rays)
             news = {v: part.bm.verts.new(v.co + lift) for v in open_to}
             for k, f in enumerate(made):
                 nf = part.bm.faces.new([news[v] for v in f.verts])
@@ -236,7 +236,7 @@ class Cloths:
                     grit = noise.noise(v.co * 9.0 + seed) * 0.5 + 0.5
                     lies = max(v.normal.z, 0.0) ** 0.55 + 0.45 * max(0.0, 1.0 - (top - v.co.z) / 0.30)
                     dust = min(0.88, dusty * (0.07 + lies * (0.55 + 0.75 * grit)))
-                    worn = 0.90 + 0.20 * noise.noise(v.co * 3.1 + seed)
+                    worn = 1.25 + 0.20 * noise.noise(v.co * 3.1 + seed)
                     loop[part.col] = common.rgba(shade(blend(shade(base, worn), CLOTH_DUST, dust), open_to[v]))
             bm.free()
 
@@ -557,7 +557,8 @@ def beam(p, a, b, w, h, rng, base=WOOD):
     """w is its width seen from above, h its height, for a beam that lies along the shed."""
     if abs(b[0] - a[0]) > abs(b[1] - a[1]) + abs(b[2] - a[2]):
         w, h = h, w
-    p.beam("canal_timber", at(*a), at(*b), w, h, color=tone(rng, base), roll=0.0)
+    stands = abs(b[1] - a[1]) > abs(b[0] - a[0]) + abs(b[2] - a[2])
+    p.beam("canal_timber" if stands else "canal_beam", at(*a), at(*b), w, h, color=tone(rng, base), roll=0.0)
 
 
 def posts(rng):
@@ -685,7 +686,7 @@ def roofs(rng):
         cover = 6
         wide = (x1 - x0) / cover
         for k in range(cover):
-            if (b, k) == (1, 2):
+            if (b, k) in ((0, 2), (1, 2), (1, 5)):
                 continue
             rust = blend(RUSTED, (0.62, 0.58, 0.53), rng.uniform(0.15, 0.85))
             slip = 0.34 if (b, k) == (2, 1) else rng.uniform(-0.03, 0.04)
