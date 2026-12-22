@@ -1,0 +1,239 @@
+{
+ "assets": [
+  {
+   "id": "ramp_cover_straight",
+   "path": "res://assets/models/world_one/ramp_cover_straight.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (World 1 Flume covered plank ramp, straight 10 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "solid_box": [9.48, 8.73, 10.0],
+    "note": "10 m covered timber snow-shed ramp section: 8 m smooth flat rolling floor (y=0, wheel-rut tone stripes), posts outside floor (x=+-4.35), ceiling >=7.35 m for trailing camera, slatted open roof casting sun stripes. Origin at lower floor center, +Z rolling direction."
+   },
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Separate timber (vertical posts/siding), timber_beam (horizontal floor/rafters/roof), and sluice_iron (tie straps) draws so wood grain follows beam length."
+  },
+  {
+   "id": "ramp_cover_straight_lod1",
+   "path": "res://assets/models/world_one/ramp_cover_straight_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD1 of ramp_cover_straight)",
+   "provenance": {"recipe": "tools/blender/world_one/flume_ramp.py", "note": "LOD1 of ramp_cover_straight."},
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_cover_straight_lod2",
+   "path": "res://assets/models/world_one/ramp_cover_straight_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD2 of ramp_cover_straight)",
+   "provenance": {"recipe": "tools/blender/world_one/flume_ramp.py", "note": "LOD2 of ramp_cover_straight."},
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_cover_bend",
+   "path": "res://assets/models/world_one/ramp_cover_bend.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (World 1 Flume covered plank ramp, 24 deg right bend)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "24 deg right turn (toward -X in +Z rolling dir), R=24 m arc length 10.05 m, flush seams, one small iron oil-can hook on left (+X) inner post at mid-bend. End frame at (-2.075, 0, 9.762), yaw -24 deg."
+   },
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Separate timber, timber_beam, and sluice_iron draws for axis-aligned wood grain and iron hook/straps."
+  },
+  {
+   "id": "ramp_cover_bend_lod1",
+   "path": "res://assets/models/world_one/ramp_cover_bend_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD1 of ramp_cover_bend)",
+   "provenance": {"recipe": "tools/blender/world_one/flume_ramp.py", "note": "LOD1 of ramp_cover_bend."},
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_cover_bend_lod2",
+   "path": "res://assets/models/world_one/ramp_cover_bend_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD2 of ramp_cover_bend)",
+   "provenance": {"recipe": "tools/blender/world_one/flume_ramp.py", "note": "LOD2 of ramp_cover_bend."},
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_cover_bend_l",
+   "path": "res://assets/models/world_one/ramp_cover_bend_l.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (World 1 Flume covered plank ramp, 24 deg left mirror)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "Mirrored 24 deg left turn (toward +X in +Z rolling dir), R=24 m, small iron oil-can hook on inner post."
+   },
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Separate timber, timber_beam, and sluice_iron draws for axis-aligned wood grain and iron hook/straps."
+  },
+  {
+   "id": "ramp_cover_bend_l_lod1",
+   "path": "res://assets/models/world_one/ramp_cover_bend_l_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD1 of ramp_cover_bend_l)",
+   "provenance": {"recipe": "tools/blender/world_one/flume_ramp.py", "note": "LOD1 of ramp_cover_bend_l."},
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_cover_bend_l_lod2",
+   "path": "res://assets/models/world_one/ramp_cover_bend_l_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD2 of ramp_cover_bend_l)",
+   "provenance": {"recipe": "tools/blender/world_one/flume_ramp.py", "note": "LOD2 of ramp_cover_bend_l."},
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_cover_mouth",
+   "path": "res://assets/models/world_one/ramp_cover_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (World 1 Flume covered plank ramp, lower mouth)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "solid_box": [9.48, 8.73, 10.0],
+    "note": "Lower 10 m end framing the 8 x 6 m gate opening at z=0 and stepping straight up to y>=7.35 m inside."
+   },
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Separate timber, timber_beam, and sluice_iron draws."
+  },
+  {
+   "id": "ramp_cover_mouth_lod1",
+   "path": "res://assets/models/world_one/ramp_cover_mouth_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD1 of ramp_cover_mouth)",
+   "provenance": {"recipe": "tools/blender/world_one/flume_ramp.py", "note": "LOD1 of ramp_cover_mouth."},
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_cover_mouth_lod2",
+   "path": "res://assets/models/world_one/ramp_cover_mouth_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD2 of ramp_cover_mouth)",
+   "provenance": {"recipe": "tools/blender/world_one/flume_ramp.py", "note": "LOD2 of ramp_cover_mouth."},
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_cover_exit",
+   "path": "res://assets/models/world_one/ramp_cover_exit.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (World 1 Flume covered plank ramp, torn upper exit)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "note": "Upper 10 m end torn open to the sky past z=3 m with clean flat rolling lip at z=10 and under-lip protruding planks. Left (+X) side torn low and wide open so the cream pump in the drum stays in sight before leaving the lip."
+   },
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Separate timber, timber_beam, and sluice_iron draws."
+  },
+  {
+   "id": "ramp_cover_exit_lod1",
+   "path": "res://assets/models/world_one/ramp_cover_exit_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD1 of ramp_cover_exit)",
+   "provenance": {"recipe": "tools/blender/world_one/flume_ramp.py", "note": "LOD1 of ramp_cover_exit."},
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_cover_exit_lod2",
+   "path": "res://assets/models/world_one/ramp_cover_exit_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD2 of ramp_cover_exit)",
+   "provenance": {"recipe": "tools/blender/world_one/flume_ramp.py", "note": "LOD2 of ramp_cover_exit."},
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_gate_shut",
+   "path": "res://assets/models/world_one/ramp_gate_shut.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (World 1 Flume ramp shut boarded gate)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "solid_box": [8.0, 6.0, 0.48],
+    "note": "8 x 6 m double-door gate nailed shut with crosswise planks and iron strap hinges."
+   },
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Separate timber, timber_beam, and sluice_iron draws."
+  },
+  {
+   "id": "ramp_gate_shut_lod1",
+   "path": "res://assets/models/world_one/ramp_gate_shut_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD1 of ramp_gate_shut)",
+   "provenance": {"recipe": "tools/blender/world_one/flume_ramp.py", "note": "LOD1 of ramp_gate_shut."},
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_gate_shut_lod2",
+   "path": "res://assets/models/world_one/ramp_gate_shut_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD2 of ramp_gate_shut)",
+   "provenance": {"recipe": "tools/blender/world_one/flume_ramp.py", "note": "LOD2 of ramp_gate_shut."},
+   "exception": {"tris": 4000, "verts": 8000, "draws": 3},
+   "exception_why": "Matches LOD0 material slots."
+  },
+  {
+   "id": "ramp_gate_leaves",
+   "path": "res://assets/models/world_one/ramp_gate_leaves.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (World 1 Flume ramp swinging gate leaves)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_ramp.py",
+    "solid_box": [8.0, 6.0, 0.44],
+    "note": "Same 8 x 6 m gate split into two separate pivot nodes (Leaf_L at x=+4.0, Leaf_R at x=-4.0) with origins at the outer hinges so they can swing or burst."
+   },
+   "exception": {"tris": 4000, "verts": 8000, "draws": 6},
+   "exception_why": "Two separate hinged pivot nodes (Leaf_L, Leaf_R) x 3 material slots (timber, timber_beam, sluice_iron)."
+  },
+  {
+   "id": "ramp_gate_leaves_lod1",
+   "path": "res://assets/models/world_one/ramp_gate_leaves_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD1 of ramp_gate_leaves)",
+   "provenance": {"recipe": "tools/blender/world_one/flume_ramp.py", "note": "LOD1 of ramp_gate_leaves."},
+   "exception": {"tris": 4000, "verts": 8000, "draws": 6},
+   "exception_why": "Matches LOD0 material slots across Leaf_L and Leaf_R."
+  },
+  {
+   "id": "ramp_gate_leaves_lod2",
+   "path": "res://assets/models/world_one/ramp_gate_leaves_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (LOD2 of ramp_gate_leaves)",
+   "provenance": {"recipe": "tools/blender/world_one/flume_ramp.py", "note": "LOD2 of ramp_gate_leaves."},
+   "exception": {"tris": 4000, "verts": 8000, "draws": 6},
+   "exception_why": "Matches LOD0 material slots across Leaf_L and Leaf_R."
+  }
+ ]
+}
