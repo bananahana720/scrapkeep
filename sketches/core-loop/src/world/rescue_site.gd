@@ -13,6 +13,8 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Struck := preload("res://src/world/struck.gd")
+const Broken := preload("res://src/world/broken.gd")
 const MODEL := "res://assets/models/world_one/rescue_cage.glb"
 const SCARF := "res://assets/models/world_one/rescue_keeper_scarf.glb"
 const SCARF_AT := Vector3(1.4, 2.55, 1.4)
@@ -37,11 +39,28 @@ const ROPE_COLOUR := Color("4a3b2e")
 const DROP_G := 30.0
 const NET_GIVES_M := 4.0
 const LAND_FROM_M := 5.0
+# The bars are one solid box until a hit or the lock opens them.
+const SOLID_HALF := Vector3(1.52, 1.66, 1.52)
+# What a touch does: a sway that dies, and the prisoner looks up.
+const SWAY_RAD := 0.06
+const SWAY_HZ := 3.0
+const SWAY_DIES := 3.2
+const SWAY_SECONDS := 1.4
+const LOOK_SECONDS := 1.6
+# What a hit does: the door and whatever stands in the ball's path leave ahead of it.
+const DOOR_PACE := 1.25
+const DOOR_LEAST_MPS := 11.0
+const DOOR_LIFT_MPS := 9.0
+const PATH_HALF_M := 1.3
+const LEAP_SECONDS := 0.24
+const RUNG_SOUND := "clank"
+const BURST_SOUND := "destructible_steel"
 
 var ctx
 var system
 var cages: Array = []
 var _done := {}
+var _wrecks := {}
 var _pending_specs: Array = []
 var _pending_stage_id := -1
 var _entry_skip_frame := -1
@@ -71,6 +90,18 @@ class Cage extends "res://src/world/device.gd":
 	var _drop := -1.0
 	var _swing := 0.0
 	var _rope: MeshInstance3D
+	var _struck := Struck.new()
+	var _shell: Node3D
+	var _solid: CollisionShape3D
+	var _wreck: Broken
+	var _aloft := false
+	var _rest := Vector3(0.0, 1.6, 2.1)
+	var _rest_yaw := PI
+	var _leap := FREE_MOVE
+	var _sway_axis := Vector3.RIGHT
+	var _sway := 0.0
+	var _swayed := -1.0
+	var _looking := 0.0
 
 	func _init() -> void:
 		family = "ally"
@@ -92,14 +123,52 @@ class Cage extends "res://src/world/device.gd":
 		if _scarf != null:
 			_scarf.position = SCARF_AT
 			add_child(_scarf)
-		if owner_site != null and owner_site.is_done(quest):
-			_bars.visible = false
+		var done: bool = owner_site != null and owner_site.is_done(quest)
+		if done:
 			spent = true
 		else:
 			_seal = SalvageSignal.mount(self, Vector3.UP * 4.55, Interactables.row(family).shape, 0.86)
+			_add_bars_body()
+		_gather_shell(ring_node)
+		for view in _solid_views():
+			Broken.islands(view.mesh)
+		var wreck: Variant = owner_site.wreck_of(quest) if done else null
+		if wreck != null:
+			_break_apart(wreck, 0.0, Vector3.ZERO)
+			_wreck.settle()
+			_rest_beside(wreck, Vector3.ZERO)
+		elif done:
+			_bars.visible = false
 		_visual_state()
 		if spec.has("hang"):
 			_hang_out(ring_node)
+
+	func _add_bars_body() -> void:
+		var body := StaticBody3D.new()
+		body.name = "CageBars"
+		body.position = Vector3.UP * SOLID_HALF.y
+		_solid = CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = SOLID_HALF * 2.0
+		_solid.shape = box
+		body.add_child(_solid)
+		add_child(body)
+
+	# Everything that sways with the cage hangs under one node.
+	func _gather_shell(ring_node: Node) -> void:
+		_shell = Node3D.new()
+		_shell.name = "Shell"
+		for child in get_children():
+			if child != ring_node and child != _prompt_anchor:
+				remove_child(child)
+				_shell.add_child(child)
+		add_child(_shell)
+
+	# The drawn parts of the cage itself: what a hit breaks up.
+	func _solid_views() -> Array:
+		return _shell.find_children("*", "MeshInstance3D", true, false).filter(func(view: MeshInstance3D):
+			return view.mesh != null and view.is_visible_in_tree() \
+				and not [_pilot, _scarf, _seal].any(func(other): return other != null and (view == other or other.is_ancestor_of(view))))
 
 	# The cage hangs from a gallows, out over the edge its ring stands at. Freed or fallen, it ends up on the ring.
 	func _hang_out(ring_node: Node) -> void:
@@ -107,7 +176,7 @@ class Cage extends "res://src/world/device.gd":
 		_sling = Node3D.new()
 		_sling.name = "Sling"
 		for child in get_children():
-			if child != ring_node and child != _prompt_anchor:
+			if child != ring_node and child != _prompt_anchor and child != _wreck:
 				remove_child(child)
 				_sling.add_child(child)
 		add_child(_sling)
@@ -130,8 +199,8 @@ class Cage extends "res://src/world/device.gd":
 		if _sling == null:
 			return
 		if _rope != null:
-			_rope.visible = not spent and _drop < 0.0
-		if spent:
+			_rope.visible = (not spent or _aloft) and _drop < 0.0
+		if spent and not _aloft:
 			_sling.transform = Transform3D.IDENTITY
 			return
 		if _drop >= 0.0:
@@ -284,13 +353,13 @@ class Cage extends "res://src/world/device.gd":
 				_add_part(wall, rail_mesh, Vector3(0.0, y, 0.0), steel)
 
 	func _visual_state() -> void:
-		_bars.visible = not spent
+		_bars.visible = not spent and _wreck == null
 		if _scarf != null:
 			_scarf.visible = spent
 		if _model_gate != null:
 			_model_gate.visible = not spent
 		if _open_walls != null:
-			_open_walls.visible = spent
+			_open_walls.visible = spent and _wreck == null
 		if _freed_wall != null:
 			_freed_wall.visible = spent
 			_freed_wall.rotation.x = PI * 0.5 if spent else 0.0
@@ -323,19 +392,18 @@ class Cage extends "res://src/world/device.gd":
 				_free_tween.kill()
 				_free_tween = null
 			_pilot.position = Vector3(0.0, 1.25 + (0.25 if breaking else 0.0), -0.25)
-			_pilot.rotation.y = PI + (0.2 * sin(fill * TAU) if breaking else 0.0)
+			_pilot.rotation = Vector3(0.0, PI + (0.2 * sin(fill * TAU) if breaking else 0.0), 0.0)
 			return
 		if _free_tween != null and _free_tween.is_valid():
 			return
-		var rest := Vector3(0.0, 1.6, 2.1)
-		if _pilot.position.is_equal_approx(rest) or not _freed_now or not is_inside_tree() \
+		if _pilot.position.is_equal_approx(_rest) or not _freed_now or not is_inside_tree() \
 				or EnemyMotion.motion_scale <= 0.0:
-			_pilot.position = rest
-			_pilot.rotation.y = PI
+			_pilot.position = _rest
+			_pilot.rotation = Vector3(0.0, _rest_yaw, 0.0)
 			return
-		_free_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_free_tween.tween_property(_pilot, "position", rest, FREE_MOVE)
-		_free_tween.tween_property(_pilot, "rotation:y", PI, FREE_MOVE)
+		_free_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+		_free_tween.tween_property(_pilot, "position", _rest, _leap)
+		_free_tween.tween_property(_pilot, "rotation", Vector3(0.0, _rest_yaw, 0.0), _leap)
 
 	func ready_now() -> bool:
 		return not spent and not breaking and _drop < 0.0
@@ -356,7 +424,9 @@ class Cage extends "res://src/world/device.gd":
 		return false
 
 	func tick(delta: float) -> void:
-		if _sling != null and not spent:
+		_take_hit(delta)
+		_step_answer(delta)
+		if _sling != null and (not spent or _aloft):
 			_swing += delta
 			if _drop >= 0.0:
 				_drop += delta
@@ -376,10 +446,191 @@ class Cage extends "res://src/world/device.gd":
 		breaking = false
 		spent = true
 		_seal.finish(true)
+		if _solid != null:
+			_solid.disabled = true
 		_visual_state()
 		_place_sling()
 		system.fired(self)
 		owner_site.complete(quest)
+
+	# Asked before the physics step: a hit takes the bars away before the ball reaches them.
+	func _take_hit(delta: float) -> void:
+		if _wreck != null or _drop >= 0.0 or ctx == null or ctx.get("player") == null:
+			return
+		var frame := global_transform.translated_local(Vector3.UP * SOLID_HALF.y)
+		if _shell.is_inside_tree():
+			frame = _shell.global_transform.translated_local(Vector3.UP * SOLID_HALF.y)
+		var blow := _struck.ask([{"frame": frame, "half": SOLID_HALF}], ctx.player.ball_position(),
+			ctx.player.state.velocity, delta, float(spec.get("hard", Struck.HARD_SPEED)))
+		if blow.is_empty():
+			return
+		if blow["hard"]:
+			_burst(blow)
+		else:
+			_ring(blow)
+
+	# A touch: the bars ring, the cage sways and the prisoner looks up.
+	func _ring(blow: Dictionary) -> void:
+		var along := _flat_local(-(blow["face"] as Vector3))
+		_sway_axis = Vector3.UP.cross(along).normalized()
+		_sway = SWAY_RAD * clampf(float(blow["speed"]) / Struck.HARD_SPEED, 0.3, 1.0)
+		_swayed = 0.0
+		_sound(RUNG_SOUND, blow["at"], -6.0, 0.72)
+		if not spent and _pilot != null:
+			_looking = LOOK_SECONDS
+			var to := _shell.to_local(ctx.player.ball_position()) - _pilot.position
+			_pilot.rotation = Vector3(0.35, atan2(to.x, to.z) + PI, 0.0)
+			if _animator != null and _animator.has_animation(IDLE_CLIP):
+				_pose = ""
+				_animator.play(IDLE_CLIP, POSE_BLEND)
+
+	# A hit: the cage bursts the way the ball is going, and the prisoner is free.
+	func _burst(blow: Dictionary) -> void:
+		var along := _flat_local(blow["dir"])
+		var from := to_local(ctx.player.ball_position())
+		var speed: float = ctx.player.state.velocity.length()
+		_sound(BURST_SOUND, blow["at"], 0.0, 0.85)
+		_sound(RUNG_SOUND, blow["at"], 0.0, 0.55)
+		var was_free := spent
+		_aloft = _sling != null and not spent
+		_swayed = -1.0
+		_looking = 0.0
+		if _shell.is_inside_tree():
+			_shell.transform = Transform3D.IDENTITY
+		_break_apart(along, speed, from)
+		owner_site.note_wreck(quest, along)
+		if _free_tween != null:
+			_free_tween.kill()
+			_free_tween = null
+		if _pilot != null and _pilot.get_parent() != self:
+			_pilot.reparent(self)
+		_rest_beside(along, from)
+		_leap = LEAP_SECONDS
+		_freed_now = true
+		if was_free:
+			_visual_state()
+		else:
+			_free()
+
+	# Out of the ball's way, on the side of its path the ball is not.
+	func _rest_beside(along: Vector3, from: Vector3) -> void:
+		var side := along.cross(Vector3.UP).normalized()
+		if from.dot(side) > 0.0:
+			side = -side
+		_rest = side * 2.9 + Vector3.UP * 1.6
+		_rest_yaw = atan2(-side.x, -side.z) + PI
+
+	func _flat_local(world_way: Vector3) -> Vector3:
+		var local := global_transform.basis.inverse() * world_way
+		local.y = 0.0
+		return local.normalized() if local.length() > 0.3 else Vector3.BACK
+
+	# Every part of the cage leaves its place: the door and what stands in the path fly ahead,
+	# the walls and posts beside it fall outward, the floor rails stay as the ruin.
+	func _break_apart(along: Vector3, speed: float, from: Vector3) -> void:
+		if _solid != null:
+			_solid.disabled = true
+		_wreck = Broken.new()
+		_wreck.name = "Wreck"
+		add_child(_wreck)
+		var to_cage := global_transform.affine_inverse()
+		var side := Vector3.UP.cross(along).normalized()
+		var pace := maxf(speed * DOOR_PACE, DOOR_LEAST_MPS)
+		var door := _group("Door", Vector3(0.0, 1.6, 1.45))
+		var seat := _group("Seat", Vector3(0.0, 0.7, -0.28))
+		var posts := {}
+		var bars: Array = []
+		var rails: Array = []
+		for view: MeshInstance3D in _solid_views():
+			# A hanging cage keeps its frame on the rope; only the bars are knocked out of it.
+			if _aloft and view.name == &"CageFrame":
+				continue
+			var at_view: Transform3D = to_cage * view.global_transform
+			var material := view.get_active_material(0)
+			for island: Dictionary in Broken.islands(view.mesh):
+				var at: Transform3D = at_view * Transform3D(Basis.IDENTITY, island["centre"])
+				var size: Vector3 = (at.basis * (island["size"] as Vector3)).abs()
+				var centre := at.origin
+				var piece := MeshInstance3D.new()
+				piece.mesh = island["mesh"]
+				piece.material_override = material
+				piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if centre.y + size.y * 0.5 <= 0.35:
+					_wreck.add_child(piece)
+					piece.transform = at
+				elif absf(centre.x) > 1.15 and absf(centre.z) > 1.15:
+					var key := Vector2(signf(centre.x), signf(centre.z))
+					if not posts.has(key):
+						posts[key] = _group("Post", Vector3(key.x * 1.4, 1.6, key.y * 1.4))
+					_into(posts[key], piece, at)
+				elif centre.z > 1.15 and absf(centre.x) < 1.0 and centre.y < 2.9 and size.y > 0.4:
+					_into(door, piece, at)
+				elif view.name == &"CageSeat":
+					_into(seat, piece, at)
+				else:
+					_wreck.add_child(piece)
+					piece.transform = at
+					(rails if centre.y > 2.9 else bars).append([piece, size])
+			view.visible = false
+		var floor_y := func(local: Vector3) -> float:
+			var world := global_transform * local
+			return ctx.terrain.height(world.x, world.z) - global_position.y
+		var axis := side
+		if door.get_child_count() > 0:
+			_wreck.fling(door, Vector3(2.46, 3.0, 0.2), along * pace + Vector3.UP * DOOR_LIFT_MPS, axis, 1, floor_y)
+		if seat.get_child_count() > 0:
+			_wreck.fling(seat, Vector3(1.2, 1.2, 1.0), along * pace * 0.8 + Vector3.UP * 6.0, axis, 2, floor_y)
+		for i in rails.size():
+			var centre: Vector3 = rails[i][0].position
+			var out := Vector3(centre.x, 0.0, centre.z).normalized()
+			_wreck.fling(rails[i][0], rails[i][1], out * 5.0 + along * pace * 0.45 + Vector3.UP * (7.0 + i % 3), axis, 1, floor_y)
+		for i in bars.size():
+			var centre: Vector3 = bars[i][0].position
+			var across := Vector3(centre.x, 0.0, centre.z).dot(side)
+			if absf(across) < PATH_HALF_M:
+				_wreck.fling(bars[i][0], bars[i][1], along * pace * (0.95 + 0.07 * (i % 4)) + side * across * 3.0 + Vector3.UP * (4.0 + i % 5), axis, 1 + i % 2, floor_y)
+			else:
+				_wreck.tip(bars[i][0], Vector3(centre.x, 0.0, centre.z), side * signf(across), 0.02 * (i % 3))
+		for key in posts:
+			var post: Node3D = posts[key]
+			var foot := Vector3(post.position.x, 0.0, post.position.z)
+			var out := side * signf(foot.dot(side) - from.dot(side) * 0.5)
+			if _scarf != null and key == Vector2(1.0, 1.0):
+				_scarf.reparent(post)
+			_wreck.tip(post, foot, (out + along * 0.35).normalized())
+		if speed <= 0.0:
+			_wreck.settle()
+
+	func _group(label: String, at: Vector3) -> Node3D:
+		var group := Node3D.new()
+		group.name = label
+		group.position = at
+		_wreck.add_child(group)
+		return group
+
+	static func _into(group: Node3D, piece: MeshInstance3D, at: Transform3D) -> void:
+		group.add_child(piece)
+		piece.transform = group.transform.affine_inverse() * at
+
+	func _step_answer(delta: float) -> void:
+		if _wreck != null:
+			_wreck.step(delta)
+		if _swayed >= 0.0:
+			_swayed += delta
+			var lean := _sway * exp(-SWAY_DIES * _swayed) * sin(TAU * SWAY_HZ * _swayed) * EnemyMotion.motion_scale
+			if _swayed >= SWAY_SECONDS:
+				_swayed = -1.0
+				lean = 0.0
+			_shell.transform = Transform3D(Basis(_sway_axis, lean), Vector3.ZERO)
+		if _looking > 0.0:
+			_looking -= delta
+			if _looking <= 0.0 and not spent:
+				_pose = ""
+				_visual_state()
+
+	func _sound(sound: String, at: Vector3, db: float, pitch: float) -> void:
+		if ctx.get("root") != null and ctx.root.get("presentation") != null:
+			ctx.root.presentation.audio.play_at("world_fact", at, db, pitch, "SFX", sound)
 
 
 static func _scarf() -> Node3D:
@@ -416,6 +667,7 @@ func setup(ctx_ref, interact_ref) -> void:
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
 	ctx.events.run_started.connect(func(_class_id: String): _done.clear())
+	ctx.events.run_started.connect(func(_class_id: String): _wrecks.clear())
 	if ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and not AppShell.headless():
 		for p in [model_path, scarf_path]:
 			if ResourceLoader.exists(p) and not ResourceLoader.has_cached(p) and not _loading_paths.has(p):
@@ -429,6 +681,7 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		for quest in _done.keys():
 			if ShiftVariants.cage_salvage_scrap(String(quest)) > 0:
 				_done.erase(quest)
+				_wrecks.erase(quest)
 	var map = ctx.terrain.map()
 	var specs: Array = []
 	if "rescue_sites" in map:
@@ -546,6 +799,15 @@ func drop(quest: String) -> void:
 	var found = cage(quest)
 	if found != null:
 		found.drop()
+
+
+# A cage that was hit open stays broken for the run: the way the pieces went, or null.
+func wreck_of(quest: String) -> Variant:
+	return _wrecks.get(quest)
+
+
+func note_wreck(quest: String, along: Vector3) -> void:
+	_wrecks[quest] = along
 
 
 func complete(quest: String) -> void:
