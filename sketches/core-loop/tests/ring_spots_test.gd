@@ -4,6 +4,9 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Terrain := preload("res://src/world/terrain.gd")
+const Interactables := preload("res://src/world/interactables.gd")
+const RiskSites := preload("res://src/world/park/risk_sites.gd")
+const Secrets := preload("res://src/core/secrets.gd")
 
 # Validates every ring_rows entry of the parks against the baked ground. Every park has one line spot, its selling rack.
 # A park may also have one gift spot, where the first gift hangs.
@@ -15,6 +18,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 #     further than FAR_FROM_ROAD_M, on another way in, may leave it. That the line itself buys nothing is hook_rack_test's "past";
 #   - not within 12 m of an activity, a contraption or the start of a cable, because both would answer the same roll.
 #   - its whole rack stands 12 m clear of every cable: its start takes each ball near it, and its line is ridden through.
+#   - its whole rack stands 12 m clear of every fixed find: the relic, the contract stand, the wards and the caches.
 # Also plants bad rows and asserts the checker rejects them.
 
 const LINES_PATH := "res://assets/park/%s/lines.json"
@@ -27,6 +31,7 @@ const MIN_CLEAR_M := 40.0
 const ROW_CLEAR_M := 12.0
 # From the road point to the far post of the rack, on either shoulder.
 const RACK_REACH_M := 24.0
+const FIND_SEEDS := 24
 const PROBE_SAMPLES := 12
 const NEAR_ROAD_M := 20.0
 const FAR_FROM_ROAD_M := 40.0
@@ -102,6 +107,9 @@ func _run() -> void:
 			var on_site := {"kind": "line", "at": Vector2(site[0], site[1]), "facing": Vector3.BACK}
 			var site_errs := _check_row(on_site, park, terrain, space, exclude, segs, siblings)
 			_report("planted ring on an activity rejected", site_errs.any(func(e: String): return e.begins_with("stands on")), "; ".join(site_errs))
+			var stand := {"kind": "line", "at": Interactables.contract_spot_for(mid, park.play_rect) + Vector2(12.0, 0.0), "facing": Vector3.BACK}
+			var stand_errs := _check_row(stand, park, terrain, space, exclude, segs, siblings)
+			_report("planted rack behind the contract stand rejected", stand_errs.any(func(e: String): return e.begins_with("hangs behind")), "; ".join(stand_errs))
 			var cable: Dictionary = park.park["contraption_rows"].filter(func(line: Dictionary) -> bool: return line["kind"] == "cable")[0]
 			var cable_from := Vector2(cable["from"][0], cable["from"][-1])
 			var cable_to := Vector2(cable["to"][0], cable["to"][-1])
@@ -216,7 +224,25 @@ func _check_row(row: Dictionary, park, terrain, space: PhysicsDirectSpaceState3D
 		if near[0].distance_to(near[1]) < ROW_CLEAR_M:
 			errs.append("hangs in the way of the cable %s (%.1f m < %.0f m)" % [line["id"], near[0].distance_to(near[1]), ROW_CLEAR_M])
 
+	for thing: Array in _fixed_things(park):
+		var gap := (thing[1] as Vector2).distance_to(Geometry2D.get_closest_point_to_segment(thing[1], at2 - across, at2 + across))
+		if gap < ROW_CLEAR_M:
+			errs.append("hangs behind %s (%.1f m < %.0f m)" % [thing[0], gap, ROW_CLEAR_M])
+
 	return errs
+
+
+func _fixed_things(park) -> Array:
+	var mid := String(park.park["map"])
+	var out := [["the relic", Interactables.relic_spot_for(mid)], ["the contract stand", Interactables.contract_spot_for(mid, park.play_rect)]]
+	for list: Array in [Interactables.PARK_PLACEMENTS.get(mid, []), RiskSites.risk_payloads(mid, park.park), Secrets.ward_sites(park.park)]:
+		for thing: Dictionary in list:
+			out.append([String(thing["id"]), thing["at"]])
+	# A find has a few possible places, and the seed picks one.
+	for seed_value in FIND_SEEDS:
+		for thing: Dictionary in Secrets.find_sites(mid, seed_value) + Secrets.find_sites(mid, seed_value, Secrets.WORLD_FINDS):
+			out.append([String(thing["find"]), thing["at"]])
+	return out.filter(func(thing: Array) -> bool: return thing[1] != Vector2.INF)
 
 
 func _ground_rids(terrain, stage: int) -> Array:
