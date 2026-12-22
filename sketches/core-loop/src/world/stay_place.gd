@@ -7,8 +7,8 @@ extends Node3D
 # It takes hits until the Warden fight begins: a step has to stand through the park, not just the last blow.
 # A row can own an event instead. Then the first step starts that event and always may; each later one, while the event
 # still waits, gives it its whole warning again; and the pot is paid when what came down lies still, or when the Warden
-# falls before it began. Whoever stops hitting gets the event. The event shows the steps itself, so its row needs no
-# pieces.
+# falls before it began. Whoever leaves the park while it still comes down is paid on leaving. Whoever stops hitting
+# gets the event. The event shows the steps itself, so its row needs no pieces.
 # It has no body and never touches the ball. Nothing here is saved: a stage entered again starts at step 0.
 
 const Activities := preload("res://src/world/activities.gd")
@@ -68,6 +68,8 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	_ctx.events.activity_done.connect(_on_job_done)
 	_ctx.events.beacon_unsealed.connect(_on_warden_down)
 	_ctx.events.event_started.connect(_on_event_started)
+	# The way out is taken: that is before the cleared stage is saved or left.
+	_ctx.events.flow_changed.connect(func(state: String): if state == "launch": _on_leaving())
 	if draw:
 		_build()
 
@@ -211,13 +213,20 @@ func _on_event_started(id: String) -> void:
 		_still = float(_row.event.still_s)
 
 
-func _pay() -> void:
+func _on_leaving() -> void:
+	if _still >= 0.0:
+		_still = -1.0
+		_pay(true)
+
+
+# A panel lies where the ball is and is picked up. Whoever is on the way out could not pick it up any more, so they get it.
+func _pay(leaving := false) -> void:
 	var at: Vector3 = _ctx.player.shown_position()
 	var finds := pot.duplicate()
 	var last := (_row.steps as Array).slice(0, step).filter(func(row): return row.find != "none").size()
 	_world().director.clear_risk_beacons()
 	if last > 0:
-		_ctx.build.overtime_paid(at, last, finds)
+		_ctx.build.overtime_paid(at, last, finds, leaving)
 		_ctx.events.world_fact.emit("overtime_paid", at)
 	step = 0
 	pot.clear()

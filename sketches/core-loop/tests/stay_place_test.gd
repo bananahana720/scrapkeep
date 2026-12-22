@@ -232,6 +232,7 @@ func _event() -> void:
 		Engine.physics_ticks_per_second = rate
 		await _taken(rate)
 		await _fought(rate)
+		await _left(rate)
 	Engine.physics_ticks_per_second = hz
 	await _enter(3, true)
 	g.events.enemy_struck.emit(g.flow.warden, "ram", 1.0)
@@ -310,6 +311,28 @@ func _fought(rate: int) -> void:
 	t.check("the way still opens, after the quiet, at %d Hz" % rate, after >= EventDirector.PARK_QUIET_S, "%.2f s" % after)
 	await _hold(clear, rate, 4.0, func(): return false)
 	t.eq("and pays nothing more at %d Hz" % rate, _finds(), paid)
+
+
+# The event has begun, the Warden falls and the way out is taken, all before the rock lies still. The pot is paid on
+# leaving, once, with the panel in hand, and not to anyone who has to do the stage again.
+func _left(rate: int) -> void:
+	await _siren(rate, 3)
+	gained.clear()
+	g.flow.unseal()
+	t.eq("the Warden's fall does not pay a stay whose rock still moves at %d Hz" % rate, _finds(), 0)
+	var panels: int = g.run.panels.size()
+	g.events.reward_chosen.emit("")
+	var paid := _finds()
+	t.check("whoever leaves then is paid on leaving at %d Hz" % rate, paid > 0 and g.run.panels.size() == panels + 1, "%s, %d panels" % [gained, g.run.panels.size() - panels])
+	for i in 4 * rate:
+		await physics_frame
+	t.check("and only once at %d Hz" % rate, _finds() == paid and g.run.stage == 4, "%d, stage %d" % [_finds(), g.run.stage])
+	await _siren(rate, 3)
+	gained.clear()
+	await _enter(3, true)
+	for i in 4 * rate:
+		await physics_frame
+	t.eq("a retry is no leaving at %d Hz" % rate, _finds(), 0)
 
 
 # Start the event, hit again every 4 s until that many hits are in, and time it to its start.

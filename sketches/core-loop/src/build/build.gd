@@ -1497,14 +1497,19 @@ func job_paid(at: Vector3) -> void:
 		scrap.drop_panel(at, Panels.draw(panel_rng, _class_id()))
 
 
-func overtime_paid(at: Vector3, rings: int, finds: Array = []) -> void:
+# In hand, the panel goes straight to the pilot instead of on the ground.
+func overtime_paid(at: Vector3, rings: int, finds: Array = [], in_hand := false) -> void:
 	if scrapless() or rings <= 0:
 		return
 	_overtimes_paid += 1
 	var stage: int = ctx.flow.stage()
 	var rng := _offer_rng("overtime_%d" % _overtimes_paid)
 	var tree = ctx.player.tree if ctx.player != null else null
-	scrap.drop_panel(at, Panels.draw(rng, _class_id()))
+	var panel := Panels.draw(rng, _class_id())
+	if in_hand:
+		grant_panel(panel)
+	else:
+		scrap.drop_panel(at, panel)
 	var rares := (1 if rings >= 2 else 0) + (1 if rings >= 3 else 0)
 	for i in rares:
 		var is_top := rings >= 3 and i == rares - 1
