@@ -366,7 +366,7 @@ func _pause_asks() -> void:
 	menu.step_arm(0.0)
 	_t.check("moving the focus off the row drops the ask", menu.armed() == "" and menu.focused_id() == "notes", "armed '%s', focus '%s'" % [menu.armed(), menu.focused_id()])
 	_key(KEY_N)
-	_key(KEY_O)
+	_key(KEY_G)
 	_t.check("another row's key drops the ask", menu.armed() == "" and menu.settings_open(), "armed '%s'" % menu.armed())
 	_key(KEY_ESCAPE)
 	menu.press("quit")
