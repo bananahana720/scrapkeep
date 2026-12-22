@@ -38,6 +38,7 @@ var _rigid: Array[MeshInstance3D] = []
 var _note := 0
 var _note_at := 0.0
 var _ended := false
+var _quiet: AudioEffectAmplify
 var _trace := OS.has_environment("PUMP_TRACE")
 
 
@@ -359,6 +360,16 @@ func break_span(phase: int, dropped: bool, root: Node3D) -> void:
 	var events = get_parent().fleet.events()
 	events.stage_entered.connect(queue_free.unbind(2), CONNECT_ONE_SHOT)
 	reparent(root, true)
+	# Leave the snap audible, then clear the mix until the gates move.
+	# The river rig holds the music down through the first rush of water.
+	_quiet = AudioEffectAmplify.new()
+	AudioServer.add_bus_effect(0, _quiet)
+	var pause := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	pause.tween_interval(0.25)
+	pause.tween_property(_quiet, "volume_db", -70.0, 0.025)
+	pause.tween_interval(0.5)
+	pause.tween_property(_quiet, "volume_db", 0.0, 0.025)
+	pause.tween_callback(_restore_mix)
 	_handle.hide()
 	_arm.hide()
 	_glow.hide()
@@ -377,6 +388,20 @@ func break_span(phase: int, dropped: bool, root: Node3D) -> void:
 	blow.tween_property(_lid, "position", Vector3(0, 30, 0), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	blow.tween_property(_lid, "position", Vector3(-15, 5.2, 24), 0.78).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	blow.parallel().tween_property(_lid, "rotation", Vector3(0, 0, PI * 0.5), 0.78)
+
+
+func _exit_tree() -> void:
+	_restore_mix()
+
+
+func _restore_mix() -> void:
+	if _quiet == null:
+		return
+	for i in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, i) == _quiet:
+			AudioServer.remove_bus_effect(0, i)
+			break
+	_quiet = null
 
 
 func _process(_delta: float) -> void:

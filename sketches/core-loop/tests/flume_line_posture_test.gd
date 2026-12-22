@@ -49,7 +49,7 @@ func _run() -> void:
 	for i in 60:
 		game.ctx.spawner.strike(w, "bolt", 100.0)
 	t.check("shooting a closed lid cannot pay", w.posture() == 0.0 and w.chunks_left() == 3)
-	_spans(w)
+	await _spans(w)
 	prior.swing.lift = 0.5
 	game.run.damage(1000000.0, "warden")
 	await physics_frame
@@ -89,6 +89,16 @@ func _spans(w) -> void:
 			var nearest := Vector3.ZERO.clamp(box.position, box.end)
 			t.check("trestle beyond every lane", Vector2(nearest.x, nearest.z).length() > 37.0)
 	t.eq("one span per chunk", spans, 3)
+	var mix := AudioServer.get_bus_effect_count(0)
+	view.break_span(3, false, w.world_root)
+	await _frames(roundi(Engine.physics_ticks_per_second * 0.45))
+	var cut := AudioServer.get_bus_effect_count(0) == mix + 1
+	if cut:
+		var effect := AudioServer.get_bus_effect(0, mix) as AudioEffectAmplify
+		cut = effect != null and effect.volume_db <= -60.0
+	t.check("the bell falls in silence", cut)
+	await _frames(roundi(Engine.physics_ticks_per_second * 0.5))
+	t.eq("mix restored for the river", AudioServer.get_bus_effect_count(0), mix)
 	view.free()
 
 
