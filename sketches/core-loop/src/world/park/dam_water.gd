@@ -15,10 +15,13 @@ uniform float front = 0.0;
 uniform float breadth;
 uniform float sheet_length;
 uniform bool flooded;
+uniform float underside = 1.0;
 uniform float roll_over;
 varying float run;
+varying float depth;
 void vertex() {
 	run = VERTEX.z;
+	depth = UV2.x;
 }
 uniform vec3 deep : source_color = vec3(0.07, 0.31, 0.35);
 uniform vec3 crest : source_color = vec3(0.82, 0.94, 0.90);
@@ -45,7 +48,7 @@ void fragment() {
 	// The race fans out into the reservoir. Leave a broken ribbon of foam.
 	float pool = smoothstep(roll_over, roll_over + 30.0, run);
 	float body = mix(0.61, 0.08, pool);
-	ALPHA = flow * (flooded ? 0.48 : body + froth * 0.32) * chase_coverage(VERTEX, VIEW_MATRIX);
+	ALPHA = flow * (flooded ? 0.48 * smoothstep(0.0, 0.25, depth) : body + froth * 0.32) * chase_coverage(VERTEX, VIEW_MATRIX) * (FRONT_FACING ? 1.0 : underside);
 }"""
 	if length_m > 0.0:
 		mat.set_shader_parameter("sheet_length", length_m)
@@ -53,5 +56,10 @@ void fragment() {
 		mat.set_shader_parameter("front", length_m + 10.0)
 		mat.set_shader_parameter("roll_over", length_m)
 		mat.set_shader_parameter("flooded", flooded)
-	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)
+	follow_settings(mat)
 	return mat
+
+
+# The water stands still under reduced motion and the flash guard. Call it again when either is switched.
+static func follow_settings(mat: ShaderMaterial) -> void:
+	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)

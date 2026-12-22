@@ -44,7 +44,7 @@ const TAG_PAD := Vector2(8.0, 4.0)
 const TAG_GAP := 6.0
 const TAG_SLIDE := 0.45
 const TAG_CLEAR := 2.0
-const MOUNT_ROWS := ["ride_sheet", "line_fight"]
+const MOUNT_ROWS := ["line_fight"]
 
 var game
 var objective_id := ""

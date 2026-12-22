@@ -140,12 +140,11 @@ const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_enga
 	"grow_return": "warden_engaged", "break_warden": "warden_engaged", "charge_beacon": "beacon_charge_changed",
 	"find_activity": "activity_done", "roll_gate": "reward_offered", "hold_line": "launched", "break_brindle": "boss_arena_entered",
 	"break_yard_crew": "pack_arrived",
-	"turn_bank": "warden_engaged", "fill_bowl": "warden_engaged", "take_ramp": "warden_engaged",
-	"ride_sheet": "warden_engaged", "line_fight": "warden_engaged",
+	"line_fight": "warden_engaged",
 	"shoot_magnets": "boss_arena_entered", "slam_caps": "boss_arena_entered", "bait_charge": "boss_arena_entered",
 	"ram_scooter": "boss_arena_entered"}
 const RING_ROWS := ["find_warden", "break_guard", "smash_core", "grow_return", "break_warden", "charge_beacon",
-	"ride_sheet", "line_fight"]
+	"line_fight"]
 const DONE_FACTS := {"yard_won": "yard"}
 const NOTE_KEY := "hud:note"
 const OPEN_ROWS := ["shoot_magnets", "slam_caps", "bait_charge"]

@@ -6,17 +6,14 @@ var t := T.new("dam_count_test")
 
 
 func _initialize() -> void:
+	_ways()
+	_alone()
 	for hz in [60, 90, 120]:
 		_cycle(hz)
 		for speed in [16.01, 24.0, 35.0]:
 			for lane in [-1, 0, 1]:
 				_rise(hz, lane, speed)
 				_arrival(hz, lane, speed)
-	t.check("inside the splash", Count.in_splash(Vector3(0, 1, 5)))
-	t.check("jump over the splash", not Count.in_splash(Vector3(0, 3, 5)))
-	for i in 16:
-		var roll := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 16) * 14.0 * 0.9
-		t.check("rolling straight clears the mark", not Count.in_splash(Vector3(0, 1, 5) + roll))
 	t.check("15.99 cannot lift", not Count.skims(15.99))
 	t.check("16.01 skims", Count.skims(16.01))
 	quit(t.verdict())
@@ -31,10 +28,6 @@ func _cycle(hz: int) -> void:
 		c.advance(dt, 0)
 		if before != c.lamps():
 			transitions.append(i + 1)
-		if i == int(1.7 * hz):
-			t.eq("first ground lamp", c.lit_steps(), 1)
-		if i == int(2.8 * hz):
-			t.eq("all ground lamps", c.lit_steps(), 3)
 		if i == 3 * hz - 1:
 			t.check("opens at third clunk %d" % hz, c.live())
 		if i == 6 * hz - 2:
@@ -89,3 +82,42 @@ func _arrival(hz: int, lane: int, speed: float) -> void:
 		if not c.live():
 			distance -= speed * dt
 	t.check("first gate meets approach", c.lane == lane and absf(distance / speed - 1.0) <= dt * 1.01)
+
+
+# One rule for all three rides: the ball comes the way the ride runs, foot first, and ends at the drum.
+func _ways() -> void:
+	var c := Count.new()
+	t.eq("the first ride runs up to the gate", [c.way(), c.crest()], [Vector3.BACK, Vector3(0, 10, -12)])
+	c.meet()
+	c.lose_chunk()
+	for side in [1, -1]:
+		c.lane = side
+		t.eq("the second runs along the dam, out of the gate %d" % side, c.way(), Vector3(-side, 0, 0))
+		var foot := c.ride_frame(Vector3(26.0 * side, 0, -32.0))
+		var drum := c.ride_frame(Vector3(-8.0 * side, 0, -32.0))
+		t.check("its foot and its drum lie 34 m apart in its own frame", foot.is_equal_approx(Vector3.ZERO) and drum.is_equal_approx(Vector3(0, 0, 34)), str([foot, drum]))
+	c.lose_chunk()
+	t.eq("the third runs up the river", c.way(), Vector3.BACK)
+	var ends := {}
+	var fastest := 0.0
+	for i in 840:
+		var x := Count.swing(i * 0.01)
+		fastest = maxf(fastest, absf(Count.swing(i * 0.01 + 0.01) - x) * 100.0)
+		if absf(absf(x) - 22.0) < 0.5:
+			ends[signf(x)] = ends.get(signf(x), 0.0) + 0.01
+	t.check("the loose drum rests two seconds at either end", ends.size() == 2 and ends[1.0] >= 2.0 and ends[-1.0] >= 2.0, str(ends))
+	t.check("and never jumps between them", fastest < 32.0, str(fastest))
+
+
+# Before anybody comes the gates open by the clock alone, one after the other.
+func _alone() -> void:
+	var c := Count.new()
+	var opened := []
+	for i in 40 * 90:
+		var was := c.live()
+		c.run_alone(1.0 / 90.0)
+		if c.live() and not was:
+			opened.append(c.lane)
+	t.eq("the clock works the gates in turn", opened.slice(0, 5), [0, -1, 0, 1, 0])
+	c.approach(120.0, 0.0, Vector3.BACK * 24.0)
+	t.check("a ball still a long way off does not hold the gate", c.alone and c.duration == Count.OPEN)

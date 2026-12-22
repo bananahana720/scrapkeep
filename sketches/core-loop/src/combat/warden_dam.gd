@@ -1,56 +1,83 @@
 extends RefCounted
 
 const Count := preload("res://src/combat/dam_count.gd")
-const DamageRule := preload("res://src/core/damage_rule.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const CORE_RADIUS := 4.6
 const TIMBER_TIME := 1.2
-const BANK := Vector2(76, -124)
-const BOWL := Vector2(0, -187)
-const RAMP := Vector2(0, -114)
-const BANK_RADIUS := 22.0
-const BOWL_RADIUS := 24.0
-enum Approach { STRAIGHT, BANK, BOWL, THROW, FED }
+# A ball flung out of the powerhouse needs no water: from this speed the first piece goes at a plain hit.
+# The drum is hauled across to bar the way of anything that fast, this far along the rail and out into the yard.
+const FLUNG := 28.0
+const BAR_REACH := 34.0
+const BAR_SPEED := 45.0
+const BAR_AHEAD := 1.6
+# Where the first piece's steam comes up, in metres from home: round the spot where a waiting ball stands.
+const LEAKS := [Vector3(0, 0, -63), Vector3(-9, 0, -59), Vector3(9, 0, -59)]
+const LEAK_AT := 1.6
+# A ball that waits this long, slower than this, has the next steam under it, whichever piece hangs.
+const WAITS := 4.0
+const WAITING_SPEED := 5.0
+
+# What one blow takes off a piece, as a share of it, by the ball's speed. Thrown by the water it is a whole
+# piece from WHOLE up. Without the machine's help, off the hook or out of a jump, never more than half.
+const WHOLE := 24.0
+const HALF := 0.5
+const HOOK_MIN := 8.0
+# How long the water must have carried the ball for the throw to be the water's.
+const CARRIED := 0.35
 
 # The winch yields to the rider. Use the combat door for the hit, but
 # don't leave a solid kinematic body across the takeoff or the runout.
 class GatePosture extends "res://src/combat/boss_posture.gd":
 	var mounted_warden: WeakRef
-	var contact := false
+	# The blow being struck, as a share of a piece, and what is left of the piece that hangs now.
+	var blow := 0.0
+	var piece := 1.0
 
 	func judge(hit: Dictionary) -> Dictionary:
 		var result := super.judge(hit)
 		result["gain"] = 0.0
-		if contact and hit.kind == "ram":
+		if blow > 0.0 and hit.kind == "ram":
 			result["part"] = hit.point
 			result["full"] = true
 			result["glance"] = false
-			result["shatter"] = true
-			result["dealt"] = float(hit.hp) / chunks
+			result["shatter"] = piece - blow < 0.001
+			result["crack"] = not result["shatter"]
+			result["dealt"] = float(hit.hp) * minf(blow, piece) / (piece + chunks - 1)
 		return result
 
 	func apply(result: Dictionary, frame: int) -> void:
-		if contact and result.get("shatter", false) and chunks > 0:
+		if blow <= 0.0 or chunks <= 0:
+			return
+		if result.get("shatter", false):
 			chunks -= 1
+			piece = 1.0
+			cracked = false
 			shatter_frame = frame
-			contact = false
+		elif result.get("crack", false):
+			piece -= blow
+			cracked = true
+		blow = 0.0
 
 
-var approach := Approach.STRAIGHT
 var count := Count.new()
 var vent := Vent.new()
-var _grace := 0.0
 var riding := false
 var timber := false
+var changeover := 0.0
 var _running := false
 var _struck := false
 var _entry_speed := 0.0
-var changeover := 0.0
 var _recoil := 0.0
 var _reach := 0.0
-var _curl := 0.0
-var _returning := false
+var _bar := Vector3.ZERO
+var _carried := 0.0
+var _touching := false
+var _leaked := -1
+var _wave: Node3D
+var _waited := 0.0
 var _clock := 0.0
 var _view
 var _trace := OS.has_environment("DAM_TRACE")
@@ -82,93 +109,45 @@ func jam_gates(seconds: float) -> void:
 
 
 func sheet_live() -> bool:
-	return count.live() and approach in [Approach.STRAIGHT, Approach.FED]
+	return count.live()
 
 
 func crest(w) -> Vector3:
-	# The runaway drum drags low upstream of the reward arches.
-	var last := count.phase == 3
-	return Vector3(w.home.x + count.lane * Count.PITCH, Count.RUNOUT_RISE if last else Count.RISE, w.home.z - (42.0 if last else 12.0))
+	var at: Vector3 = count.crest()
+	return Vector3(w.home.x + at.x, at.y, w.home.z + at.z)
 
 
 func foot(w) -> Vector3:
-	var at := crest(w) + Vector3.FORWARD * Count.RUN
+	var at := crest(w) - count.way() * Count.RUN
 	at.y = w.terrain.height(at.x, at.z)
 	return at
 
 
+# The gate the water of this ride comes out of.
+func gate_at(w) -> Vector3:
+	return Vector3(w.home.x + count.lane * Count.PITCH, 0.0, w.home.z + 19.0)
+
+
 func mount_offset(w, _time: float) -> Vector3:
-	var point := crest(w)
-	point.x = w.home.x + count.travel() + _reach
-	point.z += _recoil * 2.0
-	# Hold the drum above the approach. Pay out the last few metres
-	# only when the rider comes under it, including on the low exit.
-	var gap: float = point.z - w.fleet.ctx.player.shown_position().z
+	var ball: Vector3 = w.fleet.ctx.player.shown_position()
+	var point: Vector3 = w.home + count.drum()
+	point.y = count.drum().y
+	var ahead := count.way()
+	point += Vector3(ahead.z, 0.0, -ahead.x) * _reach + ahead * _recoil * 2.0
+	# Hold the drum above the approach. Pay out the last few metres only when the rider comes under it.
+	# Broken loose it drags low through the river, and is hauled clear while the gates are shut.
+	var gap: float = (point - ball).dot(ahead)
 	var high := 15.5 + 4.0 * smoothstep(12.0, 45.0, gap)
-	point.y = lerpf(point.y, high, smoothstep(4.0, 12.0, gap)) + _recoil * 11.0
-	return point - w.home - (w.family_point_at() - w.global_position)
-
-
-func route_point(w, side := 1) -> Vector3:
-	var spot := RAMP
-	if approach == Approach.BANK:
-		spot = Vector2(BANK.x * side, BANK.y)
-	elif approach == Approach.BOWL:
-		spot = BOWL
-	var x: float = w.home.x + spot.x
-	var z: float = w.home.z + spot.y
-	return Vector3(x, w.terrain.height(x, z) + 0.5, z)
-
-
-func plate_targets(w) -> Array[Dictionary]:
-	match approach:
-		Approach.BANK:
-			return [{"at": route_point(w), "what": "bank"}, {"at": route_point(w, -1), "what": "bank"}]
-		Approach.BOWL:
-			return [{"at": route_point(w), "what": "bowl"}]
-		Approach.THROW:
-			return [{"at": route_point(w), "what": "ramp"}]
-	return []
+	if count.phase == 3:
+		point.y = lerpf(high, point.y, smoothstep(Count.COUNT - 0.6, Count.COUNT, count.time))
+	else:
+		point.y = lerpf(point.y, high, smoothstep(4.0, 12.0, gap))
+	point.y += _recoil * 11.0
+	return point + _bar - w.home - (w.family_point_at() - w.global_position)
 
 
 func plate_reading(_w) -> Dictionary:
-	match approach:
-		Approach.BANK:
-			return {"mount": "dam_face", "route": "bank"}
-		Approach.BOWL:
-			return {"mount": "dam_face", "route": "bowl"}
-		Approach.THROW:
-			return {"mount": "dam_face", "route": "ramp"}
-	return {"mount": "dam_face", "open": sheet_live()}
-
-
-func _feed(w, ball: Vector3, velocity: Vector3) -> void:
-	var at := Vector2(ball.x - w.home.x, ball.z - w.home.z)
-	match approach:
-		Approach.BANK:
-			if Vector2(absf(at.x), at.y).distance_to(BANK) > BANK_RADIUS:
-				return
-			count.feed(1 if at.x > 0.0 else -1)
-			approach = Approach.FED
-		Approach.BOWL:
-			if at.distance_to(BOWL) > BOWL_RADIUS:
-				return
-			approach = Approach.THROW
-			count.feed(0)
-		Approach.THROW:
-			if velocity.z < 6.0 or absf(at.x) > 24.0 or absf(at.y - RAMP.y) > 13.0:
-				return
-			# The ramp's updraft only lifts. Steering and forward speed
-			# belong to the rider, even at an oblique entrance.
-			w.fleet.ctx.player.add_external_accel(Vector3.UP * 110.0)
-			if velocity.y < 11.0:
-				return
-			approach = Approach.FED
-		_:
-			return
-	if _view != null:
-		_view.burst(ball)
-	_log(w, "throw" if approach == Approach.FED and count.phase == 3 else "valve")
+	return {"mount": "dam_face"}
 
 
 func step(w, delta: float) -> void:
@@ -180,6 +159,8 @@ func step(w, delta: float) -> void:
 	var before := count.lamps()
 	count.approach(crest(w).z - Count.RUN - ball.z, ball.x - w.home.x, v)
 	if not ctx.flow.engaged() or w.hp <= 0.0:
+		if count.alone and w.hp > 0.0:
+			count.run_alone(delta)
 		if _view != null:
 			_view.pose(w, self)
 			if count.lamps() < before:
@@ -192,24 +173,26 @@ func step(w, delta: float) -> void:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
 	_clock += delta
 	changeover = maxf(0.0, changeover - delta)
-	_bank(player, ball - w.home, Vector3(v.x, 0.0, v.z))
 	_recoil = move_toward(_recoil, 0.0, delta * 0.55)
-	# When all three doors open the drum can pay out across the whole
-	# rail. Move the machine to meet the rider, keeping contact physical.
-	var side := 33.0 if count.jammed else (22.0 if count.phase == 1 else Count.SPAN)
-	var target := clampf(ball.x - w.home.x, -33.0, 33.0)
-	var across := clampf(target - count.lane * Count.PITCH, -side, side) if riding else 0.0
-	_reach = move_toward(_reach, across, (38.0 if count.jammed else 24.0) * delta)
-	_grace = maxf(0.0, _grace - delta)
-	_pressure(w, delta, ball, v)
 	var cycle := count.turns
-	_feed(w, ball, v)
-	if approach not in [Approach.BANK, Approach.BOWL]:
-		count.advance(delta, ball.x - w.home.x)
+	count.advance(delta, ball.x - w.home.x)
 	if cycle != count.turns:
+		count.meet()
 		_reset_sheet(w)
 	if count.lamps() < before or (cycle != count.turns and count.helped):
 		_clunk(w)
+	var base := foot(w)
+	var ahead := count.way()
+	var rel := count.ride_frame(ball - w.home)
+	rel.y = ball.y - base.y
+	var along := v.dot(ahead)
+	var speed := Vector2(v.x, v.z).length()
+	# Move the machine to meet the rider, keeping contact physical. Loose on its cable it meets nobody.
+	var side: float = [22.0, Count.SPAN, 0.0][count.phase - 1]
+	_reach = move_toward(_reach, clampf(rel.x, -side, side) if riding else 0.0, 24.0 * delta)
+	_bar = _bar.move_toward(_barring(w, ball, v), BAR_SPEED * delta)
+	_mark_wave(w)
+	_pressure(w, delta, ball, v)
 	if _view != null:
 		_view.pose(w, self)
 	if _trace:
@@ -217,29 +200,28 @@ func step(w, delta: float) -> void:
 			_log(w, "roll")
 		while not _after.is_empty() and _clock >= _after[0].at:
 			_log(w, _after.pop_front().event)
-	var base := foot(w)
-	var rel := ball - base
+	if sheet_live() and not pouring:
+		# The gate wave falls once, where the mark lay. The water behind it is the ride, not a floor attack.
+		if is_instance_valid(_wave) and _wave.contains(ball):
+			_struck = true
+			_hurt(w, "water", Vector3.UP * 3.0 - ahead * 9.0)
+		_clear_wave()
+	if _strikes(w, ball, speed):
+		return
 	var wide := 42.0 if count.jammed else (12.0 if count.phase == 1 else Count.SPAN)
-	var speed := Vector2(v.x, v.z).length()
 	var offset := rel.x - _reach if riding and not count.jammed else rel.x
-	if absf(offset) > wide or rel.z > Count.RUN + 1.0 or rel.z < -18.0:
+	if absf(offset) > wide or rel.z > Count.RUN + 1.0 or rel.z < -Count.RUN_UP:
 		_leave(w)
 		return
-	# The first ripple reaches a running ball before the falling lip.
-	# No steering force. A crosswise roll stays crosswise.
-	if rel.z < 0.0 and count.time > 1.0 and speed > 8.0 and v.z > 5.0 and speed < 19.0:
-		player.add_external_accel(Vector3(v.x, 0, v.z).normalized() * 38.0)
 	if not sheet_live():
 		return
-	# The breaking wave hits once, where the rim was. The water
-	# behind it is the ride, not a lingering floor attack.
-	if count.phase > 1 and not pouring and Count.in_splash(rel):
-		_hurt(w, "water")
-	if count.phase == 2 and timber and count.time < Count.COUNT + TIMBER_TIME:
+	if timber and count.time < Count.COUNT + TIMBER_TIME:
 		var log_at := log_position(w)
+		var gap := ball - log_at
+		var over := absf(gap.dot(ahead))
 		# A rider's bow wave reaches the rack before the lens can.
-		var bow := 7.0 if (riding or Count.skims(speed)) and v.z > 0.0 else 2.0
-		if absf(ball.x - log_at.x) < 8.0 and absf(ball.z - log_at.z) < bow and absf(ball.y - log_at.y) < 3.5:
+		var bow := 7.0 if (riding or Count.skims(speed)) and along > 0.0 else 2.0
+		if absf(gap.dot(Vector3(ahead.z, 0, -ahead.x))) < 8.0 and over < bow and absf(gap.y) < 3.5:
 			timber = false
 			if riding or Count.skims(speed):
 				ctx.run.add_scrap(12, ball)
@@ -247,94 +229,116 @@ func step(w, delta: float) -> void:
 					_view.break_timber(log_at)
 				_log(w, "smash")
 			elif not _struck:
-				_hurt(w, "timber")
+				_struck = true
+				_hurt(w, "timber", Vector3.UP * 3.0 - ahead * 9.0)
 	if rel.z < 0.0:
 		return
 	if not Count.skims(speed) and not riding:
 		return
-	if v.z <= 0.0:
+	if along <= 0.0:
 		_leave(w)
 		return
 	if not riding:
 		if rel.z > Count.RUN - 7.0 or rel.y > Count.RISE:
 			return
 		riding = true
+		_carried = 0.0
 		_entry_speed = speed
 		w.fleet.events().world_fact.emit("ride_sheet", ball)
 		_log(w, "ride")
-	var distance := Count.RUN - rel.z
 	var ground := lerpf(base.y + Tuning.RADIUS, 0.0, rel.z / Count.RUN)
-	var lift := Count.lift(distance, ball.y - ground, v, player.tuning.f("gravity"), crest(w).y)
+	var lift := Count.lift(Count.RUN - rel.z, ball.y - ground, Vector3(0, v.y, along), player.tuning.f("gravity"), crest(w).y)
 	var skim := Vector3(v.x, 0, v.z).normalized() * clampf((_entry_speed - speed) * 8.0, 0.0, 16.0)
 	player.add_external_accel(lift + skim)
-	if ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS:
-		var posture: GatePosture = w.posture_model()
-		posture.contact = true
-		w.fleet.combat.strike(w, "ram", speed * player.heft(), w.family_point())
-		posture.contact = false
+	if lift.y > 0.0 and not player.kit.hooked:
+		_carried += delta
 
 
-func in_backwash() -> bool:
-	return _returning or _curl != 0.0
+# One pass, one blow. True when it took the piece off.
+func _strikes(w, ball: Vector3, speed: float) -> bool:
+	var gap := ball.distance_to(w.family_point_at()) - CORE_RADIUS - Tuning.RADIUS
+	if gap > 0.0:
+		_touching = _touching and gap < 2.0
+		return false
+	if _touching or speed < HOOK_MIN:
+		return false
+	_touching = true
+	var hooked: bool = w.fleet.ctx.player.kit.hooked
+	var share := blow_share(speed, not hooked and riding and _carried >= CARRIED, not hooked and count.phase == 1)
+	var posture: GatePosture = w.posture_model()
+	var hung := posture.chunks
+	posture.blow = share
+	w.fleet.combat.strike(w, "ram", speed * w.fleet.ctx.player.heft(), w.family_point())
+	posture.blow = 0.0
+	if posture.chunks < hung:
+		return true
+	_recoil = maxf(_recoil, share * 0.7)
+	if _view != null:
+		_view.dent(ball)
+	_log(w, "dent_%.2f" % share)
+	return false
 
 
-# Two curved banks feed one another. At the doors the backwash curls
-# across the yard. At the lower lip it turns uphill again. The pressure
-# normal to the roll bends it without spending its forward speed.
-func _bank(player, at: Vector3, flat: Vector3) -> void:
-	if absf(at.x) > 48.0 or at.z < -118.0:
-		_curl = 0.0
-		_returning = false
-		return
+# `watered`: the water carried the ball up to the drum. `flung`: nothing but its own flight did, before the
+# first piece fell, so at powerhouse speed the turbine threw it.
+static func blow_share(speed: float, watered: bool, flung: bool) -> float:
+	if flung and speed >= FLUNG:
+		return 1.0
+	if watered:
+		return lerpf(HALF, 1.0, clampf(inverse_lerp(Count.SKIM, WHOLE, speed), 0.0, 1.0))
+	return HALF * clampf(speed / WHOLE, 0.0, 1.0)
+
+
+# How far the drum leaves its place to bar a flung ball: onto the ball's own line, never the other way round.
+func _barring(w, ball: Vector3, v: Vector3) -> Vector3:
+	var flat := Vector3(v.x, 0.0, v.z)
 	var speed := flat.length()
-	var dir := flat.normalized()
-	if _returning and approach in [Approach.BANK, Approach.BOWL] and at.z < -16.0:
-		_returning = false
-		_curl = 0.0
-	if _curl == 0.0:
-		if at.z >= -10.0 and not _returning:
-			_returning = true
-			if dir.z > -0.9 and speed >= 1.0:
-				_curl = -1.0 if at.x > 0.0 else 1.0
-		elif _returning and (at.z <= -90.0 or (at.z < -12.0 and dir.z > 0.65 and speed > 10.0)):
-			_returning = false
-			if dir.z <= 0.65:
-				_curl = 1.0 if at.x > 0.0 else -1.0
-	var out := -1.0 if _returning else 1.0
-	if _curl != 0.0 and dir.z * out >= 0.995:
-		_curl = 0.0
-	if _curl != 0.0:
-		var bend := Vector3(dir.z, 0.0, -dir.x) * _curl
-		player.add_external_accel(bend * clampf(speed * speed / 10.5, 0.0, 160.0))
-	if (in_backwash() or (count.phase > 1 and speed > 6.0)) and not player.intent.brake_held:
-		if _returning and speed < 5.0:
-			dir = Vector3.FORWARD
-		player.add_external_accel(dir * clampf((25.0 - speed) * 5.0, 0.0, 35.0))
+	if count.phase != 1 or speed < FLUNG:
+		return Vector3.ZERO
+	var place := crest(w)
+	var dir := flat / speed
+	var run := Vector3(place.x - ball.x, 0.0, place.z - ball.z).dot(dir)
+	if run <= 0.0 or run > speed * BAR_AHEAD + BAR_REACH:
+		return Vector3.ZERO
+	var spot := ball + dir * run
+	var fall := run / speed
+	spot.y = clampf(ball.y + v.y * fall - 13.0 * fall * fall, CORE_RADIUS, place.y + 5.0)
+	var now: Vector3 = w.family_point_at() - _bar
+	var haul := spot - now
+	return haul if Vector2(haul.x, haul.z).length() <= BAR_REACH else Vector3.ZERO
 
 
 func log_position(w) -> Vector3:
 	var t := clampf((count.time - Count.COUNT) / TIMBER_TIME, 0.0, 1.0)
-	return foot(w) + Vector3(0, 1.0 + Count.RISE * pow(1.0 - t, 2), Count.RUN * (1.0 - t) - 5.0 * t)
+	return foot(w) + Vector3.UP * (1.0 + Count.RISE * pow(1.0 - t, 2)) + count.way() * (Count.RUN * (1.0 - t) - 5.0 * t)
 
 
 func on_chunk_lost(w, left: int) -> void:
 	_log(w, "win" if left == 0 else "chunk")
 	riding = false
+	vent.clear()
+	_clear_wave()
 	if left == 0:
 		if _view != null:
 			_view.release(w.world_root)
 		return
 	changeover = 0.85
 	_recoil = 1.0
+	count.meet()
 	count.lose_chunk()
-	approach = Approach.BANK if left == 2 else Approach.BOWL
 	_reset_sheet(w)
+
+
+func on_exit(_w) -> void:
+	vent.clear()
+	_clear_wave()
 
 
 func _reset_sheet(w) -> void:
 	_leave(w)
 	_struck = false
 	timber = count.phase == 2
+	_clear_wave()
 	_log(w, "reset")
 
 
@@ -344,40 +348,59 @@ func _leave(w) -> void:
 	riding = false
 
 
+# The lamps' three seconds are the wave's warning: it lies where the water will fall and fills with them.
+func _mark_wave(w) -> void:
+	if count.time < 0.0 or sheet_live():
+		return
+	if not is_instance_valid(_wave):
+		var ahead := count.way()
+		var across := Vector3(ahead.z, 0.0, -ahead.x)
+		var from := foot(w) + ahead * Count.WAVE_AT - across * Count.WAVE_WIDE * 0.5
+		_wave = Telegraph.lane(w.world_root, w.terrain, Threat.Type.INSTANT, from, across, Count.WAVE_WIDE, Count.WAVE_DEEP, Count.WAVE_HIGH)
+	_wave.set_progress(count.time / Count.COUNT)
+
+
+func _clear_wave() -> void:
+	if is_instance_valid(_wave):
+		_wave.queue_free()
+	_wave = null
+
+
+# Steam from the pipes under the yard. While the first piece hangs it leaks from the same few joints, in time
+# with the lamps, and teaches. After that, and under anyone who only waits, a valve blows where the ball will be
+# if the player does nothing.
 func _pressure(w, delta: float, ball: Vector3, velocity: Vector3) -> void:
-	if count.phase == 1:
-		return
-	var active := vent.remaining > 0.0
+	var blew := vent.remaining > 0.0
 	if vent.step(delta, ball):
-		_hurt(w, "steam")
-	if active and vent.remaining == 0.0 and _view != null:
-		_view.burst(vent.centre)
-	if vent.cooldown > 0.0 or riding:
+		var away: Vector3 = ball - vent.centre
+		away.y = 0.0
+		_hurt(w, "steam", away.normalized() * 9.0 + Vector3.UP * 4.0)
+	if blew and vent.remaining == 0.0 and _view != null:
+		_view.burst(w, vent.centre)
+	_waited = _waited + delta if Vector2(velocity.x, velocity.z).length() < WAITING_SPEED else 0.0
+	if vent.remaining > 0.0 or riding:
 		return
-	var at := vent.predict(ball, velocity)
-	if absf(at.x - w.home.x) > 110.0 or at.z < w.home.z - 215.0 or at.z > w.home.z - 9.0:
-		return
-	at.y = w.terrain.height(at.x, at.z)
-	vent.arm(at)
+	var at: Vector3
+	if count.phase == 1 and _waited < WAITS:
+		if _leaked == count.turns or count.time < LEAK_AT or sheet_live():
+			return
+		_leaked = count.turns
+		at = w.home + LEAKS[count.turns % LEAKS.size()]
+	else:
+		if vent.cooldown > 0.0:
+			return
+		at = Vent.predict(ball, velocity)
+		if absf(at.x - w.home.x) > 110.0 or at.z < w.home.z - 215.0 or at.z > w.home.z + 12.0:
+			return
+	vent.arm(w.world_root, w.terrain, at)
 	if _view != null:
 		_view.whistle(at)
 	_log(w, "vent")
 
 
-func _hurt(w, kind: String) -> void:
-	if _grace > 0.0:
-		return
-	_grace = 0.8
-	if kind != "steam":
-		_struck = true
-	var pilot = w.fleet.ctx.player
-	var push := Vector3(0, 3, -9)
-	if kind == "steam":
-		var away: Vector3 = pilot.shown_position() - vent.centre
-		away.y = 0.0
-		push = away.normalized() * 9.0 + Vector3.UP * 4.0
+func _hurt(w, kind: String, push: Vector3) -> void:
 	_source = kind
-	w.deal_big_hit(DamageRule.shove(pilot.planar_velocity(), push))
+	w.deal_big_hit(push)
 	_source = ""
 
 

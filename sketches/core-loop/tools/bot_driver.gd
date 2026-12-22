@@ -2587,48 +2587,35 @@ func _ride_gate(target, ball: Vector3, delta: float) -> void:
 		source.press["harpoon_released"] = true
 	_harpoon_held = false
 	_harpoon_commit = false
-	var routes: Array = driver.plate_targets(target)
-	if not routes.is_empty():
-		var point: Vector3 = routes[0].at
-		if routes.size() > 1 and ball.x < target.home.x:
-			point = routes[1].at
-		_goal = "roll to " + routes[0].what
-		_look(ball, point, false, delta)
-		var line := Vector3(point.x - ball.x, 0, point.z - ball.z)
-		var wish: Vector3 = line.normalized() * 26.0 - pilot.planar_velocity() * 0.72
-		source.hold["move"] = _world_to_stick(wish.normalized())
-		return
-	var live: bool = driver.sheet_live()
-	var ready: bool = driver.count.time >= 2.2 if _sheet_timed() else live and driver.count.time >= 3.0 + _reaction()
-	var charge := "sluice %d" % driver.count.turns
-	if ready and absf(ball.x - foot.x) < 5.0 and ball.z <= foot.z - 12.0 and driver.count.time < 3.0 + driver.count.duration - 1.8:
-		_fight_phase = charge
-	var arriving: bool = driver.count.turns == 0 and live and ball.z < core.z and pilot.planar_velocity().z > 8.0
-	var aligned: bool = live and ball.z > foot.z - 26.0 and ball.z < foot.z + 4.0 and absf(ball.x - foot.x) < 12.0 and pilot.planar_velocity().z > 8.0
-	var launch: bool = aligned or arriving or driver.riding or _fight_phase == charge
-	var mark := core if launch else foot + Vector3.FORWARD * 16.0
-	if driver.count.phase > 1 and not launch and ball.z < foot.z - 18.0:
-		var line := Vector3(mark.x - ball.x, 0.0, mark.z - ball.z)
-		_goal = "bank back to the spillway"
-		_look(ball, core, true, delta)
-		var wish: Vector3 = line.normalized() * 26.0 - pilot.planar_velocity() * 0.75
-		source.hold["move"] = _world_to_stick(wish.normalized())
-		return
+	var count = driver.count
+	var planar: Vector3 = pilot.planar_velocity()
+	var ahead: Vector3 = count.way()
+	var across := Vector3(ahead.z, 0.0, -ahead.x)
+	# In the ride's own frame: x to its side, z along it from the foot.
+	var rel: Vector3 = count.ride_frame(ball - target.home)
+	var along := planar.dot(ahead)
 	if _flat(ball, foot) > SHEET_HAND_REACH or not game.flow.engaged():
 		_goal = "roll to spillway sheet"
-		_act(core if not game.flow.engaged() else mark, target, delta, target)
+		_act(core if not game.flow.engaged() else foot - ahead * 16.0, target, delta, target)
 		return
+	var live: bool = driver.sheet_live()
+	var ready: bool = count.time >= 2.2 if _sheet_timed() else live and count.time >= 3.0 + _reaction()
+	var charge := "sluice %d" % count.turns
+	# Once loose the drum swings: aim for where it will hang on arrival.
+	var line: float = count.swing(count.time + clampf((34.0 - rel.z) / 18.0, 0.0, 3.0)) if count.phase == 3 else 0.0
+	if ready and absf(rel.x - line) < 5.0 and rel.z <= -12.0 and count.time < 3.0 + count.duration - 1.8:
+		_fight_phase = charge
+	var launch: bool = driver.riding or (_fight_phase == charge and rel.z < 34.0) \
+		or (live and rel.z > -26.0 and rel.z < 4.0 and absf(rel.x - line) < 12.0 and along > 8.0)
 	_goal = "ride spillway sheet" if launch else "line up with gate"
 	_look(ball, core, true, delta)
-	var offset := Vector3(mark.x - ball.x, 0.0, mark.z - ball.z)
-	var planar: Vector3 = pilot.planar_velocity()
-	var wish := (offset * 1.6).limit_length(17.0) - planar
+	var wish := ((foot + across * line - ahead * 16.0 - ball) * Vector3(1, 0, 1) * 1.6).limit_length(17.0) - planar
 	if launch:
-		wish = Vector3(clampf((core.x - ball.x) * 3.0 - planar.x, -10.0, 10.0), 0.0, 9.0)
+		wish = across * clampf((line - rel.x) * 3.0 - planar.dot(across), -10.0, 10.0) + ahead * 9.0
 	source.hold["move"] = _world_to_stick(wish.normalized())
-	if not launch and offset.length() < 2.0:
+	if not launch and Vector2(rel.x - line, rel.z + 16.0).length() < 2.0:
 		source.hold["brake_held"] = true
-	elif launch and not live and pilot.state.grounded and pilot.verb_ready("boost") and absf(offset.x) < 2.0:
+	elif launch and not live and pilot.state.grounded and pilot.verb_ready("boost") and absf(rel.x - line) < 2.0:
 		source.press["shift_pressed"] = true
 		source.hold["shift_held"] = true
 

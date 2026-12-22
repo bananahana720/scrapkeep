@@ -15,10 +15,6 @@ const ROWS := {
 	"hold_line": {"glyph": "obj_gate", "words": "Hold your line"},
 	"break_brindle": {"glyph": "fac_fleet", "words": "Break Brindle's Requisition"},
 	"break_yard_crew": {"glyph": "cat_damage", "words": "Beat crew for a panel"},
-	"turn_bank": {"glyph": "obj_gate", "words": "Ride either bank"},
-	"fill_bowl": {"glyph": "obj_gate", "words": "Roll through the bowl"},
-	"take_ramp": {"glyph": "obj_gate", "words": "Launch off the ramp"},
-	"ride_sheet": {"glyph": "cat_defense", "words": "Ride the water sheet up"},
 	"line_fight": {"glyph": "cat_defense", "words": "Hook, shoot, smash core"},
 	"shoot_magnets": {"glyph": "fac_fleet", "words": "Shoot magnets, then cockpit"},
 	"slam_caps": {"glyph": "fac_fleet", "words": "Slam caps, then cockpit"},
@@ -67,9 +63,6 @@ const LOST_WORDS := {
 }
 
 const TAGS := {
-	"bank": "BANK",
-	"bowl": "BOWL",
-	"ramp": "RAMP",
 	"magnet": "MAGNET",
 	"cap": "VENT CAP",
 	"cockpit": "COCKPIT",
@@ -190,12 +183,9 @@ static func choose(reading: Dictionary) -> String:
 			if r["fight"] == "posture":
 				if not r["engaged"]:
 					return "find_warden"
+				# The Dam's lamps, water and drum say it themselves.
 				if r["mount"] == "dam_face":
-					match r.get("route", ""):
-						"bank": return "turn_bank"
-						"bowl": return "fill_bowl"
-						"ramp": return "take_ramp"
-					return "ride_sheet" if r["open"] else ""
+					return ""
 				if r["mount"] == "flume" and (r["staggered"] or not r["struggling"]):
 					return "line_fight"
 				if r["staggered"]:

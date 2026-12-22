@@ -20,10 +20,12 @@ const SignalBox := preload(MODELS + "dw_count_box.glb")
 const Timber := preload(MODELS + "dw_timber.glb")
 const Broken := preload(MODELS + "dw_timber_broken.glb")
 
+const GLOW := {"_warm": 0.14, "_lamp": 1.05, "_lens": 0.86}
+
 var _iron := _paint("283943")
-var _warm := _paint("bc6c27", 0.14)
-var _lamp := _paint("ffbd38", 1.05)
-var _lens := _paint("d7ff68", 0.86)
+var _warm := _paint("bc6c27", GLOW._warm)
+var _lamp := _paint("ffbd38", GLOW._lamp)
+var _lens := _paint("d7ff68", GLOW._lens)
 var _eyes: Array[MeshInstance3D] = []
 var _reserve: Array[Node3D] = []
 var _hung := 1
@@ -41,6 +43,8 @@ var _slats: Array[Node3D] = []
 var _split := 0.0
 var _split_angle := 0.0
 var _runaway := false
+var _yaw := 0.0
+var _settings := []
 var _ratchet := 0.0
 var _last_turn := 0
 var _trace := OS.has_environment("DAM_TRACE")
@@ -101,7 +105,7 @@ func build(w) -> void:
 	for glass in [_lamp, _lens]:
 		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		glass.render_priority = 10
-	_ground.build(w, _lamp, _warm)
+	_ground.build(w)
 	_frame.add_child(_hoist)
 	_frame.add_child(_bar)
 	_mount(_frame, Rail, Vector3(0, 24, 19))
@@ -170,14 +174,17 @@ func _flume(width: float) -> MeshInstance3D:
 			for j in [0, 1, 2, 2, 1, 3]:
 				st.add_index(2 * i - 2 + j)
 	st.generate_normals()
-	return _part(self, st.commit(), Vector3.ZERO, Water.river_material(Count.RUN, width))
+	var water := Water.river_material(Count.RUN, width)
+	# Seen from below, the sheet is a thin film: it must not wall in a ball that rolls under it.
+	water.set_shader_parameter("underside", 0.12)
+	return _part(self, st.commit(), Vector3.ZERO, water)
 
 
 # Only the length of the visible cable follows the sight line. The
 # physical target is independent of aim and the two coincide before a hit.
 # Intersect the vertical cable with a plane through the desired screen row.
-static func framed_eye(camera: Camera3D, ball: Vector3, drum: Vector3) -> Vector3:
-	var gap := drum.z - ball.z
+static func framed_eye(camera: Camera3D, ball: Vector3, drum: Vector3, ahead := Vector3.BACK) -> Vector3:
+	var gap := (drum - ball).dot(ahead)
 	if gap <= 5.7 or gap > 62.0 or camera.is_position_behind(drum) or camera.is_position_behind(ball):
 		return drum
 	var blend := smoothstep(5.7, 12.0, gap) * (1.0 - smoothstep(45.0, 62.0, gap))
@@ -193,26 +200,46 @@ static func framed_eye(camera: Camera3D, ball: Vector3, drum: Vector3) -> Vector
 	return drum
 
 
+# The settings menu opens in the middle of a fight too.
+func _follow_settings() -> void:
+	var now := [MotionPrefs.reduced_motion, FlashGuard.on]
+	if now == _settings:
+		return
+	_settings = now
+	for sheet in _chutes:
+		Water.follow_settings(sheet.material_override)
+	for glass in GLOW:
+		(get(glass) as StandardMaterial3D).emission_energy_multiplier = FlashGuard.emit(GLOW[glass])
+	_ground.follow_settings()
+
+
 func pose(w, driver) -> void:
+	_follow_settings()
 	var c: Count = driver.count
 	var open: bool = driver.sheet_live()
 	var base: Vector3 = to_local(driver.foot(w))
 	var point: Vector3 = to_local(w.family_point_at())
+	var dt := get_physics_process_delta_time()
+	var ahead: Vector3 = c.way()
+	var across := Vector3(ahead.z, 0.0, -ahead.x)
+	var facing := atan2(ahead.x, ahead.z)
 	if c.phase > _hung:
 		var spare := _reserve[c.phase - 2]
 		_hung = c.phase
 		spare.hide()
+		_core.scale = Vector3.ONE
 	_core.position = point
 	var camera := get_viewport().get_camera_3d()
 	if camera != null and w.fleet != null:
 		var ball: Vector3 = w.fleet.ctx.player.shown_position()
-		_core.global_position = framed_eye(camera, ball, _core.global_position)
+		if c.phase < 3 or not open:
+			_core.global_position = framed_eye(camera, ball, _core.global_position, c.way())
 		if _hung > 1 and not MotionPrefs.reduced_motion and driver.changeover > 0.0:
 			var origin := _reserve[_hung - 2].global_position
 			_core.global_position = origin.lerp(_core.global_position, 1.0 - smoothstep(0.0, 0.85, driver.changeover))
 	_hoist.position = Vector3(point.x, 0, 11)
-	_bar.position = Vector3(c.travel(), 27, -13)
-	_ground.pose(w, driver, base)
+	_bar.position = Vector3(c.lane * Count.PITCH if c.phase == 2 else c.drum().x, 27, -13)
+	_ground.pose(driver)
 	var spin := 15.0 if c.jammed else (6.0 if open else 0.7)
 	for drum in _drums:
 		if not MotionPrefs.reduced_motion:
@@ -235,16 +262,22 @@ func pose(w, driver) -> void:
 		_frame.position.y = 34.0 * smoothstep(-26.0, -2.0, runner.z - w.home.z)
 	var counting := c.time > 0.0 and not c.live()
 	var beat := 4 - c.lamps() if counting else 0
-	# Turn before the carriage finishes travelling, then face the approach.
-	var lead := clampf((base.x - point.x) / Count.PITCH, -1.0, 1.0)
-	_core.rotation.y = -0.72 * lead
+	# The eye looks where the ball has to come from. While the first piece hangs over a shut gate it
+	# looks after whoever rolls about below.
+	var look := facing
+	if c.phase == 1 and not open and w.fleet != null:
+		var seen: Vector3 = _core.global_position - w.fleet.ctx.player.shown_position()
+		look = atan2(seen.x, seen.z)
+	_yaw = lerp_angle(_yaw, look, 1.0 - exp(-7.0 * dt))
+	_core.rotation.y = _yaw
 	_core.rotation.x = -0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0
 	if beat > 0 and beat != _beat:
-		var source := global_position + Vector3(base.x, 11, 20)
-		# Keep the bearing of the door, even past the mixer's 140 m cutoff.
-		if camera != null:
+		var source: Vector3 = driver.gate_at(w) + Vector3.UP * 11.0
+		# In the fight, keep the bearing of the door at full level. Before it, the clock is only heard near by.
+		if camera != null and not c.alone:
 			source = camera.global_position + (source - camera.global_position).limit_length(18.0)
-		_play("quick_sync_horn" if beat == 1 else "sluice_gush_roar", source, 0.68 + 0.12 * beat)
+		if camera == null or camera.global_position.distance_to(source) < 140.0:
+			_play("quick_sync_horn" if beat == 1 else "sluice_gush_roar", source, 0.68 + 0.12 * beat)
 	_beat = beat
 	for eye in _eyes:
 		eye.material_override = _lens if open else _lamp
@@ -265,14 +298,13 @@ func pose(w, driver) -> void:
 		_claws[i].visible = c.phase < 3
 		_claws[i].rotation.z = (i * 2 - 1) * (0.27 + 1.0 * smoothstep(2.5, 3.1, c.time))
 		_chutes[i].visible = open and i == int(c.jammed)
-		_chutes[i].position = base + Vector3.UP * 0.3
+		var wide := 1.0
+		var shift := 0.0
 		if i == 0:
-			_chutes[i].position.x = point.x
-			_chutes[i].scale.x = 12.0 / Count.SPAN if c.phase == 1 else 1.0
-		else:
-			_chutes[i].scale.x = 1.0
-		_chutes[i].scale.y = (driver.crest(w).y - base.y - 1.2) / (Count.RISE - 1.0)
-	var dt := get_physics_process_delta_time()
+			wide = 12.0 / Count.SPAN if c.phase == 1 else 1.0
+			shift = clampf((point - base).dot(across), -Count.PITCH, Count.PITCH) if driver.riding else 0.0
+		var tall: float = (driver.crest(w).y - base.y - 1.2) / (Count.RISE - 1.0)
+		_chutes[i].transform = Transform3D(Basis(Vector3.UP, facing).scaled_local(Vector3(wide, tall, 1.0)), base + across * shift + Vector3.UP * 0.3)
 	_rack.visible = driver.timber and c.time > 1.0 and c.time < Count.COUNT + driver.TIMBER_TIME
 	_wood.visible = _split <= 0.0
 	_broken.visible = _split > 0.0
@@ -287,29 +319,30 @@ func pose(w, driver) -> void:
 			_slats[i].rotation = Vector3(_split_angle + 2.4 * u, 0.9 * side * u, 1.2 * side * u)
 	elif _rack.visible:
 		_rack.global_position = driver.log_position(w)
+		_rack.rotation.y = facing
 		_wood.rotation.x = (c.time - Count.COUNT) * 3.2
 	# An oblique ride can put the chase lens beside the end of the beam.
 	# The bow wave holds the rack uphill and the splinters fly on from it.
 	if driver.riding and _rack.visible and camera != null:
-		_rack.global_position.z = maxf(_rack.global_position.z, camera.global_position.z + 12.0)
+		_rack.global_position += ahead * maxf(0.0, 12.0 - (_rack.global_position - camera.global_position).dot(ahead))
 	if _trace and w.fleet != null and w.fleet.ctx.flow.engaged():
 		_clearance(driver, w)
 	if open and not _live:
 		for side in [-1, 1]:
 			var edge := 40.0 if c.jammed else Count.SPAN
-			_splash(driver.foot(w) + Vector3(side * edge, 0.5, 2.0), side)
+			_splash(driver.foot(w) + across * side * edge + ahead * 2.0 + Vector3.UP * 0.5, across * side)
 	_live = open
 	if c.phase > 1 and w.fleet != null:
 		var p = w.fleet.ctx.player
 		var ball: Vector3 = p.shown_position()
 		var velocity: Vector3 = p.planar_velocity()
-		if velocity.length() > 8.0 and ball.y < 1.25 and absf(ball.x) < 42.0 and ball.z > 512.0:
+		if velocity.length() > 8.0 and ball.y < 1.25 and absf(ball.x - w.home.x) < 42.0 and ball.z > w.home.z - 78.0:
 			_spray += velocity.length() * dt
 			if _spray > 4.0:
 				_spray = 0.0
 				var trail := ball - velocity.normalized() * 2.1 + Vector3.DOWN * 0.7
 				for side in [-1, 1]:
-					_splash(trail + velocity.normalized().cross(Vector3.UP) * side * 1.4, side)
+					_splash(trail + velocity.normalized().cross(Vector3.UP) * side * 1.4, Vector3.RIGHT * side)
 
 
 func _play(sound_id: String, at: Vector3, pitch := 1.0) -> void:
@@ -318,8 +351,8 @@ func _play(sound_id: String, at: Vector3, pitch := 1.0) -> void:
 		sound.play_at("ride_sheet", at, 3.0, pitch, "SFX", sound_id)
 
 
-func _splash(at: Vector3, side: int) -> void:
-	Fx.burst(self, "spark_core", at, 4, Color("9ce9ea"), Vector3(side, 0.5, 0), true)
+func _splash(at: Vector3, out: Vector3) -> void:
+	Fx.burst(self, "spark_core", at, 4, Color("9ce9ea"), out + Vector3.UP * 0.5, true)
 
 
 func break_timber(at: Vector3) -> void:
@@ -333,10 +366,28 @@ func whistle(at: Vector3) -> void:
 	_play("sluice_valve_warning", at)
 
 
-func burst(at: Vector3) -> void:
+func burst(w, at: Vector3) -> void:
+	_ground.erupt(w, at)
 	_play("sluice_valve_open", at)
 	for side in [-1, 1]:
-		_splash(at + Vector3.RIGHT * 4.0 * side, side)
+		_splash(at + Vector3.RIGHT * 4.0 * side, Vector3.RIGHT * side)
+
+
+# A blow that does not take the piece still shows: the drum stays dented, sparks fly and a hook arm is torn off.
+func dent(at: Vector3) -> void:
+	_play("destructible_timber", at, 0.72)
+	Fx.burst(self, "brass_spark", at, 16, Color("ffc078"), Vector3.UP, true)
+	_core.scale = Vector3(1.05, 0.93, 0.86)
+	for claw in _claws:
+		if claw.get_child_count() == 0:
+			continue
+		var arm := claw.get_child(0) as Node3D
+		arm.reparent(self, true)
+		var fall := arm.create_tween()
+		fall.tween_property(arm, "global_position:y", -6.0, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		fall.parallel().tween_property(arm, "rotation:x", 2.4, 0.7)
+		fall.tween_callback(arm.queue_free)
+		break
 
 
 func release(root: Node3D) -> void:

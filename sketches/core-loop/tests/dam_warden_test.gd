@@ -30,6 +30,7 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	_sight_lines()
+	_shares()
 	var bulb := game.beacon.get_node("FresnelCore") as MeshInstance3D
 	# The centre ride passes within a metre of this bulb at full charge.
 	var clear_to := bulb.visibility_range_begin - bulb.visibility_range_begin_margin
@@ -52,27 +53,8 @@ func _run() -> void:
 			break
 		await physics_frame
 	t.check("door is open", d.sheet_live())
-	p.reset_to(game.ctx.terrain.drop_point(0, 578, 1.1), Vector3.BACK * 34.0)
-	var entered := false
-	var returned := false
-	for tick in 3 * Engine.physics_ticks_per_second:
-		await physics_frame
-		entered = entered or p.shown_position().z > 580.0
-		if entered and p.shown_position().z < 578.0 and p.planar_velocity().z < -20.0:
-			returned = true
-			break
-	t.check("undertow returns a miss inside three seconds", returned, str([p.shown_position(), p.planar_velocity()]))
-	var quick := 0
-	var back := false
-	for tick in 7 * Engine.physics_ticks_per_second:
-		await physics_frame
-		if p.planar_velocity().length() >= 15.0:
-			quick += 1
-		if p.planar_velocity().z >= 20.0 and p.shown_position().z < 520.0:
-			back = true
-			t.check("bank carries speed", quick >= (tick + 1) * 0.8)
-			break
-	t.check("lower bank returns the ball uphill without input", back, str([p.shown_position(), p.planar_velocity()]))
+	await _marks(w, d)
+	await _dry_blows(w, d)
 	game.run.damage(1000000.0, "warden")
 	await physics_frame
 	game.flow.retry_stage()
@@ -82,13 +64,28 @@ func _run() -> void:
 	var next = w.mount_driver
 	t.check("death clears held water", next != d and not next.count.broken and not next.sheet_live() and w.chunks_left() == 3)
 	# Recorded diagonal entry from the yard. The ball crosses the seam
-	# between the left and middle lanes before it reaches the eye.
+	# between the left and middle lanes before it reaches the eye. One good blow has landed already.
+	w.posture_model().piece = 0.5
 	p.reset_to(game.ctx.terrain.drop_point(-15.24, 549.19, 1.05), Vector3(6.31, 3.22, 20.89))
 	for i in Engine.physics_ticks_per_second * 2:
 		await physics_frame
 		if w.chunks_left() == 2:
 			break
 	t.check("diagonal first ride follows the arrival", w.chunks_left() == 2, str(p.shown_position()))
+	# Out of the powerhouse at speed: the drum is hauled into the ball's own way and the first piece goes.
+	for flung in [[Vector3(20, 0, 573), 47.0], [Vector3(20, 0, 573), 29.0], [Vector3(70, 0, 552), 46.0], [Vector3(70, 0, 552), 35.0]]:
+		game.flow.enter_stage(1, Vector3.ZERO, false)
+		await physics_frame
+		await physics_frame
+		w = game.flow.warden
+		var from: Vector3 = game.ctx.terrain.drop_point(flung[0].x, flung[0].z, 1.05)
+		p.reset_to(from, Vector3(0 - from.x, 0, 578 - from.z).normalized() * flung[1])
+		game.ctx.spawner.strike(w, "ram", 1.0)
+		for i in Engine.physics_ticks_per_second * 3:
+			await physics_frame
+			if w.chunks_left() == 2:
+				break
+		t.check("flung at %d from %s takes a piece without water" % [flung[1], flung[0]], w.chunks_left() == 2, str([p.shown_position(), p.planar_velocity(), w.family_point_at()]))
 	game.flow.enter_stage(2, Vector3.ZERO, false)
 	await physics_frame
 	await physics_frame
@@ -117,52 +114,103 @@ func _run() -> void:
 	quit(t.verdict())
 
 
+# What a blow takes, as a share of the piece it lands on.
+func _shares() -> void:
+	for speed in [8.0, 16.0, 24.0, 50.0]:
+		t.check("off the hook at %d a blow takes half a piece at most" % speed, Dam.blow_share(speed, false, false) <= 0.5)
+		t.check("two good throws of the water take a piece at %d" % speed, Dam.blow_share(speed, true, false) >= 0.5)
+	t.eq("a fast throw of the water takes a whole one", Dam.blow_share(24.0, true, false), 1.0)
+	t.eq("and so does the powerhouse's", Dam.blow_share(28.0, false, true), 1.0)
+
+
+# A mark is honest when it lies where the ball will be, and fair when a brake or a jump gets the ball out.
+func _marks(w, d) -> void:
+	var p = game.player
+	var hz := Engine.physics_ticks_per_second
+	d.count.phase = 2
+	for speed in [14.0, 24.0, 30.0]:
+		for answer in ["", "brake", "jump"]:
+			var hits := [0]
+			var count_hit := func(_amount, source): if source == "warden": hits[0] += 1
+			game.events.player_hit.connect(count_hit)
+			d.vent.clear()
+			p.reset_to(game.ctx.terrain.drop_point(0, 400, 1.05), Vector3.BACK * speed)
+			game.camera.yaw = PI
+			await physics_frame
+			d.vent.arm(game, game.ctx.terrain, d.vent.predict(p.shown_position(), p.planar_velocity()))
+			p.source.hold = {"move": Vector2.UP * -1.0} if answer != "brake" else {"move": Vector2.UP, "brake_held": true}
+			for tick in int(1.4 * hz):
+				if answer == "jump" and tick == int(0.75 * hz):
+					p.source.press["jump_pressed"] = true
+				await physics_frame
+				d.vent.cooldown = 3.0
+			game.events.player_hit.disconnect(count_hit)
+			t.eq("steam at %d m/s, %s" % [speed, answer if answer else "carrying on"], hits[0], 1 if answer == "" else 0)
+	p.source.hold.clear()
+	d.count.phase = 1
+
+
+# A dry blow, the way a hook or a jump brings one, dents the drum and takes half the piece at most. The next one takes the rest.
+func _dry_blows(w, d) -> void:
+	var p = game.player
+	for blow in 2:
+		for tick in Engine.physics_ticks_per_second * 4:
+			if not d.sheet_live():
+				break
+			await physics_frame
+		var from: Vector3 = w.family_point_at() + Vector3(0, 0, -14)
+		p.reset_to(from, Vector3.BACK * 26.0)
+		for tick in Engine.physics_ticks_per_second:
+			await physics_frame
+			if w.chunks_left() < 3 or w.posture_model().piece < 1.0 - blow * 0.4:
+				break
+		if blow == 0:
+			t.check("one dry blow leaves the piece hanging, half gone at most", w.chunks_left() == 3 and w.posture_model().piece >= 0.499
+				and w.posture_model().piece < 1.0 and w.chunk_cracked(), str(w.posture_model().piece))
+		else:
+			t.check("the second takes it", w.chunks_left() == 2 or w.posture_model().piece < 0.1, str([w.chunks_left(), w.posture_model().piece]))
+
+
 func _roll(w, d, i: int) -> void:
 	var p = game.player
 	var hz := Engine.physics_ticks_per_second
+	var label := "ride %d" % (i + 1)
 	if i > 0:
-		t.check("same line cannot reopen the eye", d.plate_targets(w).size() == (2 if i == 1 else 1))
+		# The way that took the last piece is dry now.
 		p.reset_to(game.ctx.terrain.drop_point(0, 532, 1.05), Vector3.BACK * 22.0)
-		for tick in 3 * hz:
-			await physics_frame
-		t.check("the old approach stays dry", not d.sheet_live() and w.chunks_left() == 3 - i)
-		p.reset_to(d.route_point(w) + Vector3.UP, Vector3.BACK * 18.0)
-		await physics_frame
-		await physics_frame
-		if i == 2:
-			t.check("bowl points to the throw", d.approach == Dam.Approach.THROW and not d.sheet_live())
-			p.reset_to(d.route_point(w) + Vector3.UP, Vector3.BACK * 20.0)
-			for tick in hz / 3:
+		if i == 1:
+			for tick in 3 * hz:
 				await physics_frame
-			t.check("water throws the rider", d.approach == Dam.Approach.FED and p.body().linear_velocity.y > 3.0)
-		else:
-			t.check("bank feeds that side", d.approach == Dam.Approach.FED and d.count.lane == 1)
-	var base: Vector3 = d.foot(w)
-	var top: float = d.crest(w).y
-	var line := Vector3(base.x, 0, base.z - d.count.LAMP_RUN)
-	if i == 2:
-		line.x += -20.0 if "--left" in OS.get_cmdline_user_args() else 20.0
-	for tick in hz * 10:
-		if d.count.lit_steps() > 0:
+			t.check("straight at the turned drum takes nothing", w.chunks_left() == 2)
+	for tick in hz * 14:
+		if d.count.lamps() == 1 and d.count.time > 2.5:
 			break
 		await physics_frame
+	var ahead: Vector3 = d.count.way()
+	t.eq(label + " comes its own way", absf(ahead.x) > 0.5, i == 1)
+	var line: Vector3 = d.foot(w) - ahead * d.count.RUN_UP
+	if i == 2:
+		line.x += d.count.swing(d.count.time + 2.7)
 	p.reset_to(game.ctx.terrain.drop_point(line.x, line.z, 1.05))
-	game.camera.yaw = PI
+	game.camera.yaw = atan2(-ahead.x, -ahead.z)
 	p.source.hold = {"move": Vector2.UP * -1.0}
+	# One good blow has landed already: a throw from a standing start takes the other half.
+	w.posture_model().piece = 0.5
 	writes = 0
 	var peak := 0.0
 	var arrival := 0.0
+	var top: float = d.crest(w).y
 	var start: int = w.chunks_left()
+	var foot: Vector3 = d.foot(w)
 	for tick in hz * 4:
 		await physics_frame
 		var at: Vector3 = p.shown_position()
-		if at.z >= base.z and arrival == 0.0:
+		if (at - foot).dot(ahead) >= 0.0 and arrival == 0.0:
 			arrival = p.planar_velocity().length()
 		peak = maxf(peak, at.y)
 		if not is_instance_valid(w) or w.chunks_left() < start:
 			break
 	p.source.hold.clear()
-	var label := "ride %d" % (i + 1)
 	t.check(label + " reaches water from rest", arrival >= 16.0, str(arrival))
 	t.check(label + " lift without velocity writes", peak > top * 0.6 and writes == 0, str([peak, writes]))
 	t.check(label + " costs one chunk", (not game.flow.sealed if i == 2 else w.chunks_left() == start - 1), str(p.shown_position()))

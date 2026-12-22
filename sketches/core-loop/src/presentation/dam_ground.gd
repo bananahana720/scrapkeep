@@ -1,88 +1,66 @@
 extends Node3D
 
-const BossModel := preload("res://src/boss/boss_model.gd")
 const Water := preload("res://src/world/park/dam_water.gd")
-const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const Lamp := preload("res://assets/models/world_one/dw_ground_lamp.glb")
-const ROWS := 26
-const COLS := 18
+# The still water in the yard's hollow, level, in metres of world height. It fills from the point under the gates.
+const LEVEL := -1.85
+const SPRING := Vector2i(0, -60)
+const REACH := Rect2i(-42, -114, 84, 128)
+const CELL := 2
+const SQUARE: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]
 
 var _pool := MeshInstance3D.new()
-var _lanes: Array[Node3D] = []
-var _glass: Array[MeshInstance3D] = []
-var _boil := MeshInstance3D.new()
-var _valves: Array[MeshInstance3D] = []
-var _route := -1
 var _wash := MeshInstance3D.new()
 var _surge := 0.0
-var _lip := MeshInstance3D.new()
-var _on: Material
-var _off: Material
-var _last := Vector3.INF
-var _last_lip := Vector3.INF
-var _warning := Vector3.INF
 
 
-func build(w, lamp: Material, iron: Material) -> void:
-	_on = lamp
-	_off = iron
-	for lane in 3:
-		var row := Node3D.new()
-		add_child(row)
-		_lanes.append(row)
-		for k in 3:
-			var light := Lamp.instantiate() as Node3D
-			row.add_child(light)
-			# The low chase lens skims these plates after the rider passes.
-			for piece: MeshInstance3D in light.find_children("*", "MeshInstance3D", true, false):
-				BossModel.colour_view(piece)
-				piece.visibility_range_begin = 6.0
-				piece.visibility_range_begin_margin = 1.0
-			_glass.append(light.find_child("Chevron", true, false))
-	for i in 2:
-		var ring := MeshInstance3D.new()
-		ring.material_override = lamp
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_valves.append(ring)
-		add_child(ring)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in ROWS + 1:
-		for j in COLS + 1:
-			var uv := Vector2(float(j) / COLS, float(i) / ROWS)
-			var at := Vector3((uv.x - 0.5) * 84.0, 0, -114.0 + 128.0 * uv.y)
-			st.set_uv(uv)
-			st.add_vertex(_drape(w, at, 0.18))
-			if i and j:
-				var corner := (i - 1) * (COLS + 1) + j - 1
-				for k in [0, 1, COLS + 1, 1, COLS + 2, COLS + 1]:
-					st.add_index(corner + k)
-	st.generate_normals()
-	_pool.mesh = st.commit()
-	_pool.material_override = Water.river_material(128.0, 84.0, true)
-	var warning := StandardMaterial3D.new()
-	warning.albedo_color = Color("ff562c")
-	warning.emission_enabled = true
-	warning.emission = Color("ff562c")
-	warning.emission_energy_multiplier = FlashGuard.emit(1.0)
-	warning.cull_mode = BaseMaterial3D.CULL_DISABLED
-	# The rim follows a steep bank at the yard edge. Keep the rear
-	# arc out of the lens when the camera crosses the slope.
-	warning.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	warning.distance_fade_min_distance = 1.5
-	warning.distance_fade_max_distance = 4.0
-	var foam := warning.duplicate() as StandardMaterial3D
+func build(w) -> void:
+	_pool.mesh = _still(w)
+	_pool.material_override = Water.river_material(REACH.size.y, REACH.size.x, true)
+	var foam := StandardMaterial3D.new()
 	foam.albedo_color = Color("c7fff4")
+	foam.emission_enabled = true
 	foam.emission = Color("6cc6cd")
+	foam.cull_mode = BaseMaterial3D.CULL_DISABLED
+	foam.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	foam.distance_fade_min_distance = 1.5
+	foam.distance_fade_max_distance = 4.0
 	_wash.material_override = foam
-	_boil.hide()
-	_boil.material_override = warning
-	_lip.material_override = warning
-	for piece in [_pool, _boil, _lip, _wash]:
+	for piece in [_pool, _wash]:
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(piece)
+
+
+# Fills the hollow as far as the ground lets it. The sheet runs a cell into the rock all round, so the shore is where
+# the two really meet. UV2.x carries the depth of the water in metres, below zero inside the rock.
+func _still(w) -> ArrayMesh:
+	var deep := {}
+	var squares := {}
+	var open: Array[Vector2i] = [SPRING]
+	while not open.is_empty():
+		var at: Vector2i = open.pop_back()
+		if deep.has(at) or not REACH.has_point(at):
+			continue
+		deep[at] = LEVEL - float(w.terrain.height(w.home.x + at.x, w.home.z + at.y))
+		if deep[at] <= 0.0:
+			continue
+		for step in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			open.append(at + step * CELL)
+		for corner in SQUARE:
+			squares[at - corner * CELL] = true
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for square: Vector2i in squares:
+		for k in [0, 1, 2, 0, 2, 3]:
+			var at: Vector2i = square + SQUARE[k] * CELL
+			if not deep.has(at):
+				deep[at] = LEVEL - float(w.terrain.height(w.home.x + at.x, w.home.z + at.y))
+			st.set_uv(Vector2(at - REACH.position) / Vector2(REACH.size))
+			st.set_uv2(Vector2(deep[at], 0.0))
+			st.add_vertex(Vector3(at.x, LEVEL, at.y))
+	return st.commit()
 
 
 func _drape(w, at: Vector3, above: float) -> Vector3:
@@ -90,8 +68,7 @@ func _drape(w, at: Vector3, above: float) -> Vector3:
 	return at
 
 
-# Project the rim and its inward teeth onto the actual ground. No standing
-# billboard, and no pole of steam to hide the approaching drum.
+# A toothed ring of foam laid on the actual ground.
 func _rim(w, centre: Vector3, size: Vector2) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -108,53 +85,20 @@ func _rim(w, centre: Vector3, size: Vector2) -> ArrayMesh:
 	return st.commit()
 
 
-func pose(w, driver, base: Vector3) -> void:
-	if _route != driver.approach:
-		_route = driver.approach
-		var points: Array = driver.plate_targets(w)
-		for i in _valves.size():
-			var ring := _valves[i]
-			ring.visible = i < points.size()
-			if ring.visible:
-				var size := Vector2(24, 13)
-				if points[i].what != "ramp":
-					size = Vector2.ONE * (driver.BANK_RADIUS if points[i].what == "bank" else driver.BOWL_RADIUS)
-				ring.mesh = _rim(w, to_local(points[i].at), size)
-	var count = driver.count
-	_pool.visible = count.phase > 1 or driver.in_backwash()
-	var line := Vector3(count.travel(), base.y, base.z)
-	var moved := line != _last
-	for i in 3:
-		var strip := _lanes[i]
-		strip.visible = i == 1 or count.jammed
-		if not strip.visible:
-			continue
-		var x: float = (i - 1) * Count.PITCH if count.jammed else line.x
-		for k in 3:
-			var light := strip.get_child(k) as Node3D
-			if moved or not is_equal_approx(light.position.x, x) or light.position.z == 0.0:
-				var at := Vector3(x, 0.0, base.z - Count.LAMP_RUN + k * 7.0)
-				var along := _drape(w, at + Vector3.BACK, 0) - _drape(w, at + Vector3.FORWARD, 0)
-				var across := _drape(w, at + Vector3.RIGHT, 0) - _drape(w, at + Vector3.LEFT, 0)
-				light.basis = Basis.looking_at(-along, along.cross(across))
-				light.position = _drape(w, at, 0.28)
-			_glass[i * 3 + k].material_override = _on if k < count.lit_steps() else _off
-	_lip.visible = count.phase > 1 and count.time >= 0.0 and not count.live()
-	if _lip.visible and base != _last_lip:
-		_last_lip = base
-		_lip.mesh = _rim(w, base + Vector3.BACK * 5.0, Vector2(8.25, 4.5))
-	_last = line
-	var vent = driver.vent
-	# The fixed, toothed mark erupts outward at the instant of impact.
-	if _boil.visible and vent.remaining <= 0.0:
-		_surge = 0.42
-		_wash.mesh = _boil.mesh
-		_wash.position = Vector3.ZERO
+func follow_settings() -> void:
+	Water.follow_settings(_pool.material_override)
+	(_wash.material_override as StandardMaterial3D).emission_energy_multiplier = FlashGuard.emit(1.0)
+
+
+# The steam leaves its mark outward in the instant it blows.
+func erupt(w, at: Vector3) -> void:
+	_surge = 0.42
+	_wash.mesh = _rim(w, to_local(at), Vector2.ONE * Vent.RADIUS)
+
+
+func pose(driver) -> void:
+	_pool.visible = driver.count.phase > 1
 	_surge = maxf(0.0, _surge - get_physics_process_delta_time())
 	_wash.visible = _surge > 0.0
 	if _wash.visible:
 		_wash.position.y = sin(PI * _surge / 0.42) * 2.6
-	_boil.visible = vent.remaining > 0.0
-	if _boil.visible and _warning != vent.centre:
-		_warning = vent.centre
-		_boil.mesh = _rim(w, to_local(_warning), Vector2.ONE * Vent.RADIUS)
