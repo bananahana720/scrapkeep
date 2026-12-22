@@ -61089,8 +61089,7 @@
    "ships": true,
    "loader": "res://src/ui/ui_tokens.gd nine_patch()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #3E2219 center)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "drawn as HTML and CSS: dark steel plate with one worn upper edge, rendered to 256x256, 9-patch M=32"
    }
   },
   {
@@ -61100,8 +61099,7 @@
    "ships": true,
    "loader": "res://src/ui/ui_tokens.gd nine_patch()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #242A28 center)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "drawn as HTML and CSS: dark steel plate with one worn upper edge, rendered to 256x256, 9-patch M=32"
    }
   },
   {
@@ -61111,8 +61109,7 @@
    "ships": true,
    "loader": "res://src/ui/ui_tokens.gd nine_patch()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #10262A center, zero bolts, #9DFF3C corner seam)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "drawn as HTML and CSS: dark steel plate with one worn upper edge, rendered to 256x256, 9-patch M=32"
    }
   },
   {
@@ -61122,8 +61119,7 @@
    "ships": true,
    "loader": "res://src/ui/ui_tokens.gd nine_patch()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #161918 center, rough chalk rule + masking tape corners)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "drawn as HTML and CSS: dark steel plate with one worn upper edge, rendered to 256x256, 9-patch M=32"
    }
   },
   {

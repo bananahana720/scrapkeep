@@ -13,10 +13,8 @@ const LaunchCard := preload("res://src/ui/launch_card.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const RunStatus := preload("res://src/ui/run_status.gd")
 const Gauge := preload("res://src/ui/gauge.gd")
-const RestartMeter := preload("res://src/ui/restart_meter.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
-const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -263,9 +261,8 @@ func _initialize() -> void:
 
 	var ov := ObjectiveView.new()
 	ov.set_objective("res_scrap", "CLEAR SITE", Palette.SAND)
-	ov.set_detour("res_scrap", "DETOUR", Palette.AMBER)
-	_t.check("W1-118: ObjectiveView word_colors includes main and blended detour colors",
-		Capture._word_colors(ov).size() == 2)
+	_t.check("W1-118: ObjectiveView word_colors holds its one ink",
+		Capture._word_colors(ov).size() == 1)
 	ov.free()
 
 	var rs := RunStatus.new()
@@ -274,18 +271,13 @@ func _initialize() -> void:
 
 	var cog := Hud.CogChip.new()
 	cog.set_hook(2)
-	_t.check("W1-118: CogChip with hook exposes SAND and AMBER word_colors", Capture._word_colors(cog).size() == 2)
+	_t.check("W1-118: CogChip with hook writes in the one cream", Capture._word_colors(cog) == [Palette.LEDGER_CREAM])
 	cog.free()
 
 	var gg := Gauge.new("res_health", 120.0, false, "HEALTH")
 	gg.set_reading(1.0, Palette.ARC, "100")
 	_t.check("W1-118: Gauge word_colors matches gauge color", Capture._word_colors(gg)[0].is_equal_approx(Palette.ARC))
 	gg.free()
-
-	var rm := RestartMeter.new()
-	rm.set_fraction(0.5)
-	_t.check("W1-118: RestartMeter word_colors matches ACCENT", Capture._word_colors(rm)[0].is_equal_approx(UiTokens.ACCENT))
-	rm.free()
 
 	var ab := AbilityBar.new()
 	ab.slots = [{"id": "a", "key": "key_1", "state": "ready", "selected": true, "icon": "res_scrap", "cooldown_frac": 0.0}]
@@ -295,15 +287,9 @@ func _initialize() -> void:
 	var piece := WhyCallout.Piece.new()
 	piece.color = Palette.ARC
 	piece.label = "WRECK"
-	_t.check("W1-118: WhyCallout.Piece word_colors matches lightened color",
-		Capture._word_colors(piece)[0].is_equal_approx(Palette.ARC.lightened(0.35)))
+	_t.check("W1-118: WhyCallout.Piece writes in the one cream, whatever just happened",
+		Capture._word_colors(piece)[0].is_equal_approx(Palette.LEDGER_CREAM))
 	piece.free()
-
-	var ar := AimReticle.new()
-	ar.meter_full = true
-	_t.check("W1-118: AimReticle word_colors matches meter_rim(true)",
-		Capture._word_colors(ar)[0].is_equal_approx(AimReticle.meter_rim(true)))
-	ar.free()
 
 	var fs := FirstSteps.new()
 	var kg := KeyGlyphs.new()

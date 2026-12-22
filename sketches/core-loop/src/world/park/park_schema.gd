@@ -185,6 +185,10 @@ const LANDMARK_FIELDS := {
 	"budget": ["hero_landmark"], "sight_top": "v3", "sight_share": "n", "beacon": "v2", "reach_m": "n",
 	"warden": "o", "bay_dock": "o", "gate_slots": "a", "light": LIGHTS, "music": "s", "fragment": "s",
 }
+# Optional on the landmark, "goal_stops": places one can roll to on the way to the Warden, in order. The goal lamp
+# shows "at" until the ball has been inside "until" ([x_min, z_min, x_max, z_max]), then the next, at the end the Warden.
+# "mast": true puts the lamp on a mast beside the stop; without it only the screen shows the way.
+const GOAL_STOP_FIELDS := {"at": "v2", "until": "v4"}
 const WARDEN_FIELDS := {"mounting": "s", "anchor": "v3", "path": "a", "hardpoints": "n"}
 const SLOT_FIELDS := {"at": "v2", "facing_deg": "n"}
 const EVENT_FIELDS := {
@@ -598,6 +602,17 @@ static func _landmark(out: Array, landmark: Dictionary, ctx: Dictionary) -> void
 			_add(out, id, "type", "gate slot is not an object")
 		else:
 			_fields(out, id, slot, SLOT_FIELDS)
+	var stops = landmark.get("goal_stops", [])
+	if not stops is Array:
+		_add(out, id, "type", "goal_stops is not a list")
+		return
+	for stop in stops:
+		if not _fields(out, id, stop, GOAL_STOP_FIELDS):
+			continue
+		if stop.has("mast") and not stop["mast"] is bool:
+			_add(out, id, "type", "goal_stops.mast %s is not true or false" % str(stop["mast"]))
+		if float(stop["until"][0]) >= float(stop["until"][2]) or float(stop["until"][1]) >= float(stop["until"][3]):
+			_add(out, id, "goal_stops", "until %s must be [x_min, z_min, x_max, z_max]" % str(stop["until"]))
 
 
 static func _waymarks(out: Array, waymarks: Array, places: Dictionary) -> void:
