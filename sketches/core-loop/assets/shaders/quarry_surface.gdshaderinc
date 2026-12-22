@@ -19,7 +19,7 @@ vec3 quarry_tone(vec3 p, float cut) {
 	return mix(mineral, leached, low) * (1.12 - 0.41 * cut);
 }
 
-Surface quarry_rock(vec3 p, vec3 n, float cover, float wet) {
+Surface quarry_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	vec3 facet = world_facet(p, n);
 	vec3 w = max(pow(abs(facet), vec3(8.0)) - 0.001, vec3(0.0));
 	w /= dot(w, vec3(1.0));
@@ -73,7 +73,7 @@ Surface quarry_rock(vec3 p, vec3 n, float cover, float wet) {
 		WorldScan spoil = world_flat(world_floor_layers.y, p.xz, dx.xz, dy.xz, 2.0);
 		stone = world_blend(stone, spoil, dust);
 	}
-	return world_finish(stone, p, n, pixel, wet);
+	return world_finish(stone, shore, n, pixel, wet);
 }
 
 Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
