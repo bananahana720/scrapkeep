@@ -47,7 +47,7 @@ const ROWS := {
 	"park_crown": {
 		"jobs": [STORM, FREIGHT],
 		"lock": {"id": "summit_crew", "within_m": 210.0, "sentry": {"kind": "kite_drone", "within_m": 330.0, "ahead_m": 60.0, "side_m": 20.0}, "radius_m": 28.0, "ahead_m": 10.0, "max_s": 75.0, "wave_gap_s": 3.5,
-			"waves": [["line_cutter", "kite_drone", "kite_drone"], ["line_cutter", "line_cutter", "gap_net"], ["kite_drone", "lobber", "chaser", "gap_net"], ["line_cutter", "kite_drone", "dispatcher"], ["line_cutter", "line_cutter", "kite_drone", "gap_net"], ["kite_drone", "kite_drone", "gap_net", "dispatcher"], ["line_cutter", "line_cutter", "kite_drone", "kite_drone", "gap_net"]],
+			"waves": [["anchor_crew", "line_cutter", "line_cutter"], ["kite_drone", "kite_drone", "gap_net"], ["gap_net", "line_cutter", "kite_drone"], ["ballast_heavy", "kite_drone", "kite_drone"], ["anchor_crew", "kite_drone", "line_cutter"], ["ballast_heavy", "gap_net", "line_cutter", "line_cutter"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "ballast_heavy"}},
 	},
 }

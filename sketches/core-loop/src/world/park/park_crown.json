@@ -582,133 +582,16 @@
   }
  ],
  "event_rows": [
-  {
-   "id": "needle_strikes",
-   "kind": "lightning",
-   "family": "natural",
-   "site": "yard",
-   "trigger": {
-    "on": "clock_tier",
-    "value": 1
-   },
-   "weight": 1.0,
-   "telegraph": {
-    "lead_s": 3.5,
-    "form": "lightning_mark",
-    "on_bar": true
-   },
-   "live_s": 20.0,
-   "effect": {
-    "strike_m": 8.0,
-    "needles": [
-     [-14, -535], [5, -535],
-     [-6, -240], [6, -240], [14, -172], [-5, -172],
-     [6, 92], [-14, 138], [5, 138]
-    ],
-    "throwers": [
-     {"id": "thrower_landing", "wants": "strike_once"},
-     {"id": "thrower_yard", "wants": "strike"},
-     {"id": "thrower_drum", "wants": "strike"}
-    ],
-    "jars": [[16, 160], [27, 160], [38, 160]]
-   },
-   "route_change": {
-    "closes": [],
-    "opens": []
-   },
-   "hold_clear_m": 0.0,
-   "cooldown_s": 40.0,
-   "once": false,
-   "music_cue": {
-    "telegraph": "riser_natural",
-    "land": "drop_lightning"
-   }
-  },
-  {
-   "id": "gauntlet_dropship",
-   "kind": "zipline_drop",
-   "family": "fleet",
-   "site": "drum",
-   "trigger": {
-    "on": "clock_tier",
-    "value": 1
-   },
-   "weight": 1.0,
-   "telegraph": {
-    "lead_s": 10.0,
-    "form": "zipline_inbound",
-    "on_bar": true
-   },
-   "live_s": 0.0,
-   "effect": {
-    "trolley": "barge_zipline",
-    "home": "dropship_cutters",
-    "footprint_m": [
-     20,
-     16
-    ],
-    "anchor_m": [
-     60.0,
-     40.0
-    ],
-    "anchor_up_m": 35.0
-   },
-   "route_change": {
-    "closes": [],
-    "opens": []
-   },
-   "hold_clear_m": 25.0,
-   "cooldown_s": 0.0,
-   "once": true,
-   "music_cue": {
-    "telegraph": "riser_fleet",
-    "land": "drop_fleet_anvil"
-   }
-  },
-  {
-   "id": "collector_burst",
-   "kind": "boiler_burst",
-   "family": "industrial",
-   "site": "crown_collector",
-   "trigger": {
-    "on": "warden_phase",
-    "value": "chunk_2"
-   },
-   "weight": 1.0,
-   "telegraph": {
-    "lead_s": 5.0,
-    "form": "boiler_pressure",
-    "on_bar": true
-   },
-   "live_s": 8.0,
-   "effect": {
-    "hazard": "arc_steam_cone",
-    "hazard_m": [
-     24,
-     10
-    ],
-    "damage": 6.0,
-    "swap": "collector_catwalk_ramp"
-   },
-   "route_change": {
-    "closes": [],
-    "opens": []
-   },
-   "hold_clear_m": 14.0,
-   "cooldown_s": 0.0,
-   "once": true,
-   "music_cue": {
-    "telegraph": "riser_industrial",
-    "land": "drop_boiler"
-   }
-  }
+  {"id": "needle_strikes", "kind": "lightning", "family": "natural", "site": "yard", "trigger": {"on": "clock_tier", "value": 1}, "weight": 1.0, "telegraph": {"lead_s": 3.5, "form": "lightning_mark", "on_bar": true}, "live_s": 20.0, "effect": {"strike_m": 8.0, "needles": [[-14, -535], [5, -535], [-6, -240], [6, -240], [14, -172], [-5, -172], [6, 92], [-14, 138], [5, 138]], "throwers": [{"id": "thrower_landing", "wants": "strike_once"}, {"id": "thrower_yard", "wants": "strike"}, {"id": "thrower_drum", "wants": "strike"}], "jars": [[16, 160], [27, 160], [38, 160]]}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 0.0, "cooldown_s": 40.0, "once": false, "music_cue": {"telegraph": "riser_natural", "land": "drop_lightning"}},
+  {"id": "gauntlet_dropship", "kind": "zipline_drop", "family": "fleet", "site": "drum", "trigger": {"on": "clock_tier", "value": 1}, "weight": 1.0, "telegraph": {"lead_s": 10.0, "form": "zipline_inbound", "on_bar": true}, "live_s": 0.0, "effect": {"trolley": "barge_zipline", "home": "drum_nets", "footprint_m": [20, 16], "anchor_m": [60.0, 40.0], "anchor_up_m": 35.0}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 25.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_fleet", "land": "drop_fleet_anvil"}},
+  {"id": "collector_burst", "kind": "boiler_burst", "family": "industrial", "site": "crown_collector", "trigger": {"on": "warden_phase", "value": "chunk_2"}, "weight": 1.0, "telegraph": {"lead_s": 5.0, "form": "boiler_pressure", "on_bar": true}, "live_s": 8.0, "effect": {"hazard": "arc_steam_cone", "hazard_m": [24, 10], "damage": 6.0, "swap": "collector_catwalk_ramp"}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 14.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_industrial", "land": "drop_boiler"}}
  ],
  "home_rows": [
-  {"id": "mast_cutters", "enemy": "line_cutter", "site": "landing", "landform": "sky_island", "advantage": "Cutters work the east rigging on the Landing sheet while the storm wakes the middle row of needles.", "counter": "Ram them off the edge into cloud, or carry a live strike through the crew on your way to the first thrower.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "crown_cut"}, "break": {"by": "ram", "hp": 130.0, "scrap": 30}, "stops_kind": true, "dormant": false},
+  {"id": "mast_cutters", "enemy": "line_cutter", "site": "landing", "landform": "sky_island", "advantage": "Cutters work the east rigging on the Landing sheet while the storm wakes the middle row of needles.", "counter": "Ram them off the edge into cloud, or carry a live strike through the crew on your way to the first thrower.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "crown_cut"}, "break": {"by": "ram", "hp": 65, "scrap": 30}, "stops_kind": true, "dormant": false, "post": {"at": [44, -635], "yaw_deg": 0}},
   {"id": "alcove_anchor_crew", "enemy": "anchor_crew", "site": "yard", "landform": "sky_island", "advantage": "Mooring winch crew holds the Needle Yard west side above the undone lacing.", "counter": "Ram the capstan or cut all four ties to lower the west corner onto the ledge.", "reinforce": {"from_tier": 1, "every_s": 40.0, "max_alive": 2, "pack": "crown_anchor"}, "break": {"by": "ram", "hp": 75, "scrap": 35}, "stops_kind": true, "dormant": false, "post": {"at": [-55, -172], "yaw_deg": 90}},
-  {"id": "needle_kites", "enemy": "kite_drone", "site": "kite_raft", "landform": "sky_island", "advantage": "Storm kites on the Kite Raft steal strikes before they can hit the main terraces.", "counter": "Drop off the Yard's west edge onto the raft, break the winch, and ride the raft cable back to Drum Terrace.", "reinforce": {"from_tier": 1, "every_s": 25.0, "max_alive": 4, "pack": "crown_kites"}, "break": {"by": "damage", "hp": 170.0, "scrap": 30}, "stops_kind": true, "dormant": false},
-  {"id": "gauntlet_anchor_crew", "enemy": "ballast_heavy", "site": "drum", "landform": "sky_island", "advantage": "Ballast crew anchors the east side of the Drum Terrace near the Meter House.", "counter": "Drive through at speed to knock them off the terrace edge or discharge a carried strike.", "reinforce": {"from_tier": 0, "every_s": 35.0, "max_alive": 3, "pack": "crown_anchor"}, "break": {"by": "slam", "hp": 150.0, "scrap": 35}, "stops_kind": true, "dormant": false},
-  {"id": "dropship_cutters", "enemy": "line_cutter", "site": "drum", "landform": "sky_island", "advantage": "The dropship's deck lands on the Drum Terrace ahead of the final thrower.", "counter": "Carry the strike past them into the thrower, or use the ship ramp to cross the terrace at speed.", "reinforce": {"from_tier": 2, "every_s": 30.0, "max_alive": 3, "pack": "crown_cut"}, "break": {"by": "smash", "hp": 160.0, "scrap": 40}, "stops_kind": false, "dormant": true}
+  {"id": "needle_kites", "enemy": "kite_drone", "site": "kite_raft", "landform": "sky_island", "advantage": "Storm kites on the Kite Raft steal strikes before they can hit the main terraces.", "counter": "Drop off the Yard's west edge onto the raft, break the winch, and ride the raft cable back to Drum Terrace.", "reinforce": {"from_tier": 1, "every_s": 25.0, "max_alive": 4, "pack": "crown_kites"}, "break": {"by": "ram", "hp": 55, "scrap": 30}, "stops_kind": true, "dormant": false, "post": {"at": [-265, -150], "yaw_deg": 120}},
+  {"id": "gauntlet_anchor_crew", "enemy": "ballast_heavy", "site": "drum", "landform": "sky_island", "advantage": "Ballast crew anchors the east side of the Drum Terrace near the Meter House.", "counter": "Drive through at speed to knock them off the terrace edge or discharge a carried strike.", "reinforce": {"from_tier": 1, "every_s": 35.0, "max_alive": 3, "pack": "crown_guard"}, "break": {"by": "ram", "hp": 80, "scrap": 35}, "stops_kind": true, "dormant": false, "post": {"at": [55, 140], "yaw_deg": -95}},
+  {"id": "drum_nets", "enemy": "gap_net", "site": "drum", "landform": "sky_island", "advantage": "The net crew weaves catch nets at the west rim of Drum Terrace.", "counter": "Drive through the threads to jam the loom.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "crown_shift"}, "break": {"by": "ram", "hp": 85, "scrap": 40}, "stops_kind": true, "dormant": false, "post": {"at": [-62, 205], "yaw_deg": 145}}
  ],
  "contraption_rows": [
   {
@@ -832,7 +715,11 @@
    "handling": "none"
   }
  ],
- "activity_rows": [],
+ "activity_rows": [
+  {"id": "free_the_sheet", "activity": "enemy_camp", "site": "yard", "at": [-55, -172], "home": "alcove_anchor_crew", "pack": ["anchor_crew", "anchor_crew", "anchor_crew"], "pay": {"rarities": ["rare"]}},
+  {"id": "ground_the_kites", "activity": "enemy_camp", "site": "kite_raft", "at": [-265, -150], "home": "needle_kites", "pack": ["kite_drone", "kite_drone", "kite_drone"], "pay": {"rarities": ["rare"]}},
+  {"id": "cut_the_ballast", "activity": "enemy_camp", "site": "drum", "at": [55, 140], "home": "gauntlet_anchor_crew", "pack": ["ballast_heavy", "ballast_heavy", "ballast_heavy"], "pay": {"rarities": ["rare"]}}
+ ],
  "wear_rows": [
   {
    "id": "landing_ruts",

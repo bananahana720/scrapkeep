@@ -2,6 +2,7 @@ extends Node3D
 
 # These pieces live under the stage's destructible host. Its teardown
 # removes the ropes, both collision decks and all release state together.
+const Crews := preload("res://src/world/crown_crews.gd")
 const CANVAS := Color("317986")
 const SEAM := Color("fff0c2")
 const BRASS := Color("ffae36")
@@ -16,6 +17,11 @@ var _fall := 0.0
 var _lowered := false
 var _angle := 0.0
 var _draw := false
+var _crews := Crews.new()
+var _world
+var _snaps := []
+var _tails := []
+var _time := 0.0
 
 
 static func install(rows: Array, pieces, world, draw: bool):
@@ -32,6 +38,8 @@ static func install(rows: Array, pieces, world, draw: bool):
 func build(rows: Array, pieces, world, draw: bool, sheet: Dictionary) -> void:
 	destructibles = pieces
 	_draw = draw
+	_world = world
+	_crews.build(world, draw, self)
 	_winch = sheet["home"]
 	var at := Vector3(sheet["hinge"][0], 0, sheet["hinge"][1])
 	var span := float(sheet["length_m"])
@@ -52,6 +60,17 @@ func build(rows: Array, pieces, world, draw: bool, sheet: Dictionary) -> void:
 			_box(_sheet, Vector3(-span / 2.0, 0.02, width * z), Vector3(span, 0.07, 0.38), SEAM)
 		for i in 6:
 			_box(_ledge, Vector3(-1.0 - i * 2.1, -0.02, 0), Vector3(1.91, 0.12, width), BRASS if i in [0, 5] else CANVAS)
+		for i in 10:
+			var hem := _box(_ledge, Vector3(-13.0, -0.65, (i - 4.5) * width / 10.0), Vector3(0.16, 1.9 if i % 2 else 2.7, width * 0.098), SEAM if i % 3 == 0 else CANVAS)
+			hem.rotation.z = -0.34
+		for side in [-1, 1]:
+			var tail := Node3D.new()
+			_ledge.add_child(tail)
+			tail.position = Vector3(-2, 3.2, side * (width / 2.0 - 1.0))
+			_box(_ledge, tail.position - Vector3.UP * 1.6, Vector3(0.22, 3.3, 0.22), BRASS)
+			_box(tail, Vector3.DOWN * 1.38, Vector3(0.14, 2.76, 0.14), SEAM)
+			_box(tail, Vector3.DOWN * 2.76, Vector3(0.32, 0.46, 0.32), BRASS)
+			_tails.append(tail)
 	var post: Dictionary
 	for home in world.terrain.map().park.home_rows:
 		if home.id == _winch:
@@ -81,11 +100,12 @@ func build(rows: Array, pieces, world, draw: bool, sheet: Dictionary) -> void:
 
 
 func camp_broken(home: String) -> void:
+	_crews.stop(home)
 	if home != _winch:
 		return
 	for id in _ties:
 		destructibles.settle_broken(id)
-		_ties[id].visible = false
+		_snaps.push_front(_ties[id])
 	_ties.clear()
 	_release()
 
@@ -101,21 +121,50 @@ func _release() -> void:
 	if _lowered:
 		return
 	_lowered = true
-	_sheet.collision_layer = 0
-	_ledge.visible = true
-	_ledge.collision_layer = 1
+	_fall = -0.20
 
 
 func ledge_open() -> bool:
 	return _lowered and _sheet.collision_layer == 1 and _ledge.collision_layer == 1
 
 
+func quiet() -> bool:
+	return _crews.quiet()
+
+
 func step(delta: float) -> void:
-	if _lowered and _fall < 1.0:
-		_fall = minf(1.0, _fall + delta / 0.68)
-		_sheet.rotation.z = lerpf(-_angle, _angle, _fall * _fall)
-		if _fall >= 1.0:
+	_crews.step(delta)
+	_time += delta
+	if _lowered and _fall < 0.62:
+		var previous := _fall
+		_fall = minf(0.62, _fall + delta)
+		for i in _snaps.size():
+			var cut := clampf((_fall + 0.2 - 0.044 * i) / 0.065, 0.0, 1.0)
+			for line in _snaps[i].get_children():
+				line.scale.z = maxf(0.001, 1.0 - cut)
+				line.rotation.x += delta * cut * 2.5
+			_snaps[i].visible = cut < 1.0
+		if previous < 0.0 and _fall >= 0.0:
+			_sheet.collision_layer = 0
+			_ledge.visible = true
+			_ledge.collision_layer = 1
+			_sound("warn_flap", _sheet.position, 0.56)
+		var t := maxf(_fall, 0.0) / 0.62
+		_sheet.rotation.z = lerpf(-_angle, _angle, t * t)
+		if _fall >= 0.62:
 			_sheet.collision_layer = 1
+			_snaps.clear()
+			destructibles.raise_dust(_ledge.position, Vector3(2, 1, 8), "wood", Vector3.LEFT)
+			_sound("drop_thud", _ledge.position, 0.76)
+	if _lowered and _draw:
+		for i in _tails.size():
+			_tails[i].rotation.x = sin(_time * 2.3 + i * PI) * 0.85
+
+
+func _sound(key: String, at: Vector3, pitch: float) -> void:
+	var audio = _world.ctx.root.audio() if _draw else null
+	if is_instance_valid(audio):
+		audio.play_at("canvas_drop", at, 3.0, pitch, "SFX", key)
 
 
 func _deck(label: String, at: Vector3, span: float, width: float, color: Color) -> StaticBody3D:

@@ -515,6 +515,11 @@ func host_home_body(home_id: String) -> bool:
 		{
 			"on_break": func(_id: String, at: Vector3) -> void: _on_camp_broken(home_id, at),
 		})
+	if crown_works != null:
+		for part in row.fly_parts:
+			part.fwd = 0.18
+			part.side *= 7.0
+			part.lift *= 2.1
 	return bool(pieces.add_piece(row))
 
 
@@ -528,6 +533,8 @@ func _on_camp_broken(home_id: String, at: Vector3) -> void:
 		director.break_home(home_id)
 	if crown_works != null:
 		crown_works.camp_broken(home_id)
+		if stops_kind:
+			locks.stand_down(enemy_kind)
 	var pieces = ctx.get("destructibles") if ctx != null else null
 	if is_inside_tree():
 		for enemy in get_tree().get_nodes_in_group("enemy"):
@@ -1104,6 +1111,8 @@ static func arrival_sites(wave: Array, double_shift: bool) -> Array:
 
 
 func _step_director(delta: float) -> void:
+	if crown_works != null and crown_works.quiet():
+		return
 	director.spike = ctx.flow.state_name() == "beacon" or events.spike()
 	director.heft_class = ctx.run.heft_class()
 	_build_clock += delta

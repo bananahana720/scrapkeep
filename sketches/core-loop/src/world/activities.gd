@@ -558,7 +558,13 @@ func _enter_stage(retry: bool) -> void:
 func _attach_stage_site(site: Site, entry: Dictionary) -> void:
 	sites.append(site)
 	if site.id == "enemy_camp":
-		_host_camp_machine(site)
+		if entry.spec.has("home"):
+			# This job pays for the existing machine. Its workers belong to the home.
+			site.camp_piece_id = "camp_" + String(entry.spec.home)
+			site.camp_enemy_kind = site.rule.pack[0]
+			site.started = true
+		else:
+			_host_camp_machine(site)
 	if entry.spec.get("runoff", false):
 		var runoff := MonsoonRunoff.new()
 		site.add_child(runoff)
@@ -1094,7 +1100,7 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 	s.view.build(String(s.rule.cue.view) if s.rule.has("cue") else id, float(s.rule["ring"]), spec.get("tell", {}), tell_audio)
 	if s.rule.has("bundle"):
 		_build_pocket(s, spec)
-	elif id == "enemy_camp" and (spec.has("site") or not s.interior.is_empty()):
+	elif id == "enemy_camp" and not spec.has("home") and (spec.has("site") or not s.interior.is_empty()):
 		_build_hazard(s)
 	match id:
 		"hold_the_relay":
@@ -2045,7 +2051,7 @@ func live_camp_sites() -> Array:
 	for s in sites:
 		if not is_instance_valid(s) or s.done or s.id != "enemy_camp" or s.camp_piece_id == "":
 			continue
-		if not _is_camp_machine_broken(s):
+		if not s.camp_piece_id.begins_with("camp_") and not _is_camp_machine_broken(s):
 			var yaw_deg := rad_to_deg(atan2(-s.global_position.x, -s.global_position.z))
 			var smoke3 := EnemyCampBodies.smoke_world(s.camp_enemy_kind, s.global_position, yaw_deg)
 			out.append({"id": s.row_id if s.row_id != "" else s.camp_piece_id, "at": s.global_position, "smoke_at": smoke3})
