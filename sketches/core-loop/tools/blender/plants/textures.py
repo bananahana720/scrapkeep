@@ -378,8 +378,8 @@ def cottonwood_bark():
     sheet = paint.Sheet(w, h, wrap=True)
     for x in range(0, w, 44):
         for y in range(0, h, 110):
-            sheet.capsule((x, y, -34), (x, y + 150, -34), 32, 32, pick(rng, [(82, 70, 58), (70, 61, 51), (92, 80, 66)]), None, 0.1)
-    greys = [(134, 126, 112), (150, 142, 128), (116, 108, 96), (162, 154, 140), (128, 115, 98)]
+            sheet.capsule((x, y, -34), (x, y + 150, -34), 32, 32, pick(rng, [(122, 110, 96), (108, 98, 86), (134, 122, 106)]), None, 0.1)
+    greys = [(166, 158, 144), (184, 176, 162), (148, 140, 128), (196, 188, 172), (160, 148, 130)]
     lanes = []
     x = 0.0
     while x < w - 30:
@@ -415,10 +415,10 @@ def cottonwood_bark():
         length = rng.uniform(14, 70)
         c = pick(rng, greys, 14)
         sheet.path([(x, y, 20), (x + rng.uniform(-7, 7), y + length, 24)], rng.uniform(1.2, 3.2), 0.8,
-                   (c[0] - 22, c[1] - 22, c[2] - 22), c, 0.5)
+                   (c[0] - 18, c[1] - 18, c[2] - 18), c, 0.5)
     for _ in range(220):
         x, y = rng.uniform(0, w), rng.uniform(0, h)
-        sheet.capsule((x, y, 34), (x + rng.uniform(8, 24), y + rng.uniform(-4, 4), 34), 1.4, 0.9, (74, 62, 50), None, 0.2)
+        sheet.capsule((x, y, 34), (x + rng.uniform(8, 24), y + rng.uniform(-4, 4), 34), 1.4, 0.9, (116, 104, 90), None, 0.2)
     rgb, _alpha, normal = sheet.resolve(shade=0.5, reach=20, grain=0.16, seed=92)
     paint.write_png(os.path.join(OUT, "w1_bark_grey.png"), np.round(rgb).astype(np.uint8))
     paint.write_png(os.path.join(OUT, "w1_bark_grey_n.png"), np.round((normal * 0.5 + 0.5) * 255).astype(np.uint8))

@@ -43,29 +43,35 @@ func push_from(centre: Vector3, radius: float) -> void:
 
 func _plant(stands: Array, ground: Callable) -> void:
 	var placed := {}
-	var patches := SurfaceTool.new()
-	patches.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for stand: Array in stands:
 		var species: String = stand[0]
 		var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
-		var size: float = stand[4]
 		if not placed.has(species):
 			placed[species] = [] as Array[Transform3D]
-		placed[species].append(Transform3D(Basis(Vector3.UP, deg_to_rad(stand[3])).scaled(Vector3.ONE * size), at))
-		_patch(patches, ground, at, float(Rows.SPECIES[species].litter) * size, deg_to_rad(stand[3]))
+		placed[species].append(Transform3D(Basis(Vector3.UP, deg_to_rad(stand[3])).scaled(Vector3.ONE * float(stand[4])), at))
 	for species: String in placed:
 		_batch(species, placed[species])
 	_shed(stands, ground)
-	var litter := ShaderMaterial.new()
-	litter.shader = LITTER
-	litter.set_shader_parameter("albedo_tex", load(DIR + "w1_leaf.png"))
+	litter(self, stands, ground)
+
+
+# The litter and contact shade at the feet of `stands`, one mesh draped on the ground.
+static func litter(parent: Node3D, stands: Array, ground: Callable) -> void:
+	var patches := SurfaceTool.new()
+	patches.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for stand: Array in stands:
+		var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
+		_patch(patches, ground, at, float(Rows.SPECIES[stand[0]].litter) * float(stand[4]), deg_to_rad(stand[3]))
+	var material := ShaderMaterial.new()
+	material.shader = LITTER
+	material.set_shader_parameter("albedo_tex", load(DIR + "w1_leaf.png"))
 	patches.generate_normals()
 	var view := MeshInstance3D.new()
 	view.name = "Litter"
 	view.mesh = patches.commit()
-	view.material_override = litter
+	view.material_override = material
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(view)
+	parent.add_child(view)
 
 
 # Metres the nearest step of a species reaches, for whoever places it itself.
@@ -163,7 +169,7 @@ func _shed(stands: Array, ground: Callable) -> void:
 
 
 # A square of ground-hugging mesh. COLOR.r is the distance from the foot, 0..1.
-func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float, turn: float) -> void:
+static func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float, turn: float) -> void:
 	var points: Array[Vector3] = []
 	var reach: Array[float] = []
 	var uvs: Array[Vector2] = []

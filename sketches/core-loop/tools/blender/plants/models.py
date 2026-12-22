@@ -459,10 +459,10 @@ def cottonwood(seed, detail):
                 tube(step.bark, twig, [0.03, 0.022, 0.015, 0.008], 5, wind=(0.15, 0.6), phase=phase, bark_m=0.3, ao=(0.8, 0.9))
             ends.append((twig[-1], (twig[-1] - twig[-2]).normalized()))
         for end, ahead in ends:
-            bare = rng.random() < 0.18  # a twig the wind has stripped
+            bare = rng.random() < 0.3  # a twig the wind has stripped
             tint = tint_of(rng, 0.13, 0.06)
             phase = rng.random()
-            for n in range(8):
+            for n in range(6):
                 at = end + jitter(rng, 0.42) - ahead * rng.uniform(0.0, 0.3)
                 up = ahead * 0.35 + jitter(rng, 0.8) - UP * rng.uniform(0.2, 0.9)  # the sprays hang
                 face = jitter(rng, 1.0)
