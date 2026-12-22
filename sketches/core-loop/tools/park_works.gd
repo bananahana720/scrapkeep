@@ -10,7 +10,8 @@ extends SceneTree
 #            A  standing brine, 1.0 in the middle of a pool and 0.0 at the end of its crust
 #   layer 1  R  damp strips on a haul road, signed metres inside the strip, 0.5 at its edge
 #            G  distance back from a bench lip, measured on the upper bench only, 1.0 at LIP_M
-#            B, A free
+#            B  ground drilled for a blast, 1.0 inside; the shader sets the holes on a grid of its own
+#            A  free
 #
 # works.json holds the hashes scripts/park-bakes.mjs compares. assets/shaders/mine_ground.gdshaderinc draws the map.
 #
@@ -91,6 +92,8 @@ static func bake(works: Dictionary, ground: PackedFloat32Array) -> PackedByteArr
 				_patch(marks, 2, row, origin)
 			"brine":
 				_patch(marks, 3, row, origin)
+			"holes":
+				_field(water, 2, row, origin)
 	_lips(water, ground, origin)
 	marks.append_array(water)
 	return marks
@@ -178,6 +181,14 @@ static func _patch(marks: PackedByteArray, channel: int, row: Dictionary, origin
 			var p := (Vector2(x + 0.5, z + 0.5) + origin - centre).rotated(turn) / half
 			var k := (z * SIDE + x) * 4 + channel
 			marks[k] = maxi(marks[k], roundi(255.0 * clampf(1.0 - p.length(), 0.0, 1.0)))
+
+
+static func _field(marks: PackedByteArray, channel: int, row: Dictionary, origin: Vector2) -> void:
+	var half := Vector2(row.size[0], row.size[1]) * 0.5
+	var corner := Vector2(row.at[0], row.at[1]) - half - origin
+	for z in range(maxi(0, floori(corner.y)), mini(SIDE, ceili(corner.y + half.y * 2.0))):
+		for x in range(maxi(0, floori(corner.x)), mini(SIDE, ceili(corner.x + half.x * 2.0))):
+			marks[(z * SIDE + x) * 4 + channel] = 255
 
 
 # A lip is ground with a drop beside it. Its distance runs back over the upper bench and never down the face.

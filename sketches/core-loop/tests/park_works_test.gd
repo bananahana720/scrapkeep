@@ -26,6 +26,7 @@ func _initialize() -> void:
 		{"id": "pair", "kind": "track", "points": [[-100, -200], [-100, 0]]},
 		{"id": "ore", "kind": "brine" if T.plant_active("--plant-swap") else "spill", "at": [100, -100], "size": [40, 20]},
 		{"id": "salt", "kind": "brine", "at": [200, -100], "size": [40, 20]},
+		{"id": "round", "kind": "holes", "at": [300, -100], "size": [40, 20]},
 	]}
 	_map = Works.bake(works, _bench())
 	t.eq("two layers of four bytes", _map.size(), Works.SIDE * Works.SIDE * 4 * 2)
@@ -57,6 +58,8 @@ func _marks() -> void:
 	t.check("a pair of tracks is marked apart from the roads", _at(0, 1, -100, -100) < 0.08 and _at(0, 0, -100, -100) == 1.0)
 	t.check("spill and salt lie where their rows say", _at(0, 2, 100, -100) > 0.9 and _at(0, 3, 100, -100) == 0.0
 		and _at(0, 3, 200, -100) > 0.9 and _at(0, 2, 200, -100) == 0.0)
+	t.check("a drilled field fills its rectangle and nothing else", _at(1, 2, 300, -100) == 1.0 and _at(1, 2, 282, -92) == 1.0
+		and _at(1, 2, 322, -100) == 0.0 and _at(1, 2, 300, -88) == 0.0 and _at(0, 2, 300, -100) == 0.0)
 	t.check("a patch ends at its size", _at(0, 2, 124, -100) == 0.0 and _at(0, 2, 100, -87) == 0.0)
 
 

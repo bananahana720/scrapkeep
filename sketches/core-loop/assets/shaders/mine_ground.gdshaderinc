@@ -121,6 +121,25 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade) {
 		base.roughness -= 0.10 * groove;
 	}
 
+	// Holes drilled for the next blast, in staggered rows along the lip, each in a cone of its own pale dust.
+	float drilled = worn.b * (1.0 - smoothstep(0.25, 0.70, pixel)) * flat_ground;
+	if (drilled > 0.0) {
+		const vec2 spacing = vec2(4.6, 4.0);
+		vec2 grid = p.xz / spacing;
+		float stagger = 0.5 * mod(floor(grid.y), 2.0);
+		vec2 centre = (floor(grid + vec2(stagger, 0.0)) + vec2(0.5 - stagger, 0.5)) * spacing;
+		centre += 0.9 * (vec2(world_patch(centre * 0.37), world_patch(centre.yx * 0.41 + 5.0)) - 0.5);
+		drilled *= step(0.5, textureLod(world_works, vec3((centre - world_works_rect.xy) / world_works_rect.zw, 1.0), 0.0).b);
+		vec2 off = p.xz - centre;
+		float r = length(off);
+		float cone = (1.0 - smoothstep(0.62, 0.98, r + 0.30 * grit)) * drilled;
+		float hole = (1.0 - smoothstep(0.13, 0.19, r)) * drilled;
+		base.albedo = mix(base.albedo, mix(tone, vec3(0.50, 0.48, 0.44), 0.45) * (1.22 + 0.4 * grit), cone);
+		base.normal = normalize(mix(base.normal, normalize(n + vec3(off.x, 0.0, off.y) / max(r, 1e-3) * 0.55), cone * near));
+		base.albedo = mix(base.albedo, vec3(0.012), hole);
+		base.roughness = mix(base.roughness, 0.95, cone);
+	}
+
 	// Pit water leaves a white crust, then a wet brown one, then nothing but itself.
 	float pool = marks.a;
 	if (pool > 0.0) {
