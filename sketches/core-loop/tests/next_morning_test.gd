@@ -205,16 +205,26 @@ func _culprit() -> void:
 	var made := []
 	var ball: Vector3 = _game.player.shown_position()
 	for far in [30.0, 6.0]:
-		var body = _game.combat.spawn_enemy("chaser", ball + Vector3(far, 2.0, 0.0))
+		var body = _game.combat.spawn_enemy("lobber", ball + Vector3(far, 2.0, 0.0))
 		made.append(body)
 	var hit = _morning.hit
-	hit.show_hit({"by": "chaser"}, {})
+	hit.show_hit({"by": "lobber"}, {})
 	_t.check("M8 the nearest of its kind did it", made[1] != null and hit.place().is_equal_approx(made[1].global_position), str(hit.place()))
 	var cam := Camera3D.new()
 	root.add_child(cam)
 	var frame := Vector2(root.get_visible_rect().size)
 	cam.look_at_from_position(made[1].global_position + Vector3(0.0, 2.0, 14.0), made[1].global_position)
-	_t.check("M8 in the picture it gets a loop", not hit.loop_on(cam, frame).is_empty())
+	var loop: Dictionary = hit.loop_on(cam, frame)
+	_t.check("M8 in the picture it gets a loop", not loop.is_empty())
+	var low := INF
+	var high := -INF
+	for view: MeshInstance3D in made[1].visual_root().find_children("*", "MeshInstance3D", true, false):
+		if view.is_visible_in_tree():
+			var box := view.global_transform * view.get_aabb()
+			low = minf(low, cam.unproject_position(Vector3(made[1].global_position.x, box.end.y, made[1].global_position.z)).y)
+			high = maxf(high, cam.unproject_position(Vector3(made[1].global_position.x, box.position.y, made[1].global_position.z)).y)
+	_t.check("M8 from its feet to its head", is_finite(low) and maxf(absf(low - loop["centre"].y), absf(high - loop["centre"].y)) < loop["radius"] * 1.1,
+		"%.0f to %.0f in %s" % [low, high, loop])
 	cam.look_at_from_position(made[1].global_position + Vector3(0.0, 2.0, 14.0), made[1].global_position + Vector3(0.0, 0.0, 40.0))
 	_t.check("M8 behind the camera it gets none", hit.loop_on(cam, frame).is_empty())
 	cam.look_at_from_position(made[1].global_position + Vector3(0.0, 9.0, 4.0), made[1].global_position + Vector3(0.0, 3.0, 24.0))

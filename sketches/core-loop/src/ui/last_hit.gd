@@ -10,10 +10,13 @@ const DRAW_S := 0.28
 const SHADE := Color(0.02, 0.03, 0.04, 0.42)
 const STROKE := 7.0
 const UNDER := Color(0.02, 0.03, 0.04, 0.7)
-const ROOM := 1.35
+const ROOM := 1.15
 const LOOP_MIN := 44.0
 const LOOP_MAX_SHARE := 0.42
 const LOOP_STEPS := 56
+# Flags and beams may stick out of the loop, so a figure counts as at most this many times its own radius.
+const TALLEST := 4.0
+const FLAT := 0.08
 # A body this far over the edge, in shares of its loop, still counts as in the picture.
 const LOOP_OVER := 0.4
 # The pencil overshoots where it began, as a hand does.
@@ -24,6 +27,9 @@ const ARROW := 74.0
 var _game
 var _body: Node3D
 var _from := Vector3.INF
+# The middle of the whole figure, and how far it goes from there.
+var _middle := Vector3.INF
+var _reach := 1.0
 var _t := 0.0
 
 
@@ -39,12 +45,14 @@ func show_hit(row: Dictionary, blow: Dictionary) -> void:
 	var source := String(row.get("by", ""))
 	_from = Vector3(blow["from"]) if source != "" and String(blow.get("source", "")) == source and blow.get("from") is Vector3 else Vector3.INF
 	_body = _culprit(source)
+	_measure()
 	queue_redraw()
 
 
 func clear() -> void:
 	_body = null
 	_from = Vector3.INF
+	_middle = Vector3.INF
 	queue_redraw()
 
 
@@ -60,11 +68,11 @@ func place() -> Vector3:
 
 # {centre, radius} on screen while the thing is in the picture, else an empty one.
 func loop_on(cam: Camera3D, frame: Vector2) -> Dictionary:
-	var at := place()
+	var at := _middle
 	if not at.is_finite() or cam.is_position_behind(at):
 		return {}
 	var centre := cam.unproject_position(at)
-	var px := (cam.unproject_position(at + cam.global_basis.x * _reach()) - centre).length()
+	var px := (cam.unproject_position(at + cam.global_basis.x * _reach) - centre).length()
 	var radius := clampf(px * ROOM, LOOP_MIN, frame.y * LOOP_MAX_SHARE)
 	if not Rect2(Vector2.ZERO, frame).grow(radius * LOOP_OVER).has_point(centre):
 		return {}
@@ -75,9 +83,26 @@ func arrow_way(cam: Camera3D) -> Vector2:
 	return StopRing.ground_dir(cam, _game.ctx.player.shown_position(), place())
 
 
-func _reach() -> float:
-	var own = _body.get("radius") if is_instance_valid(_body) else null
-	return maxf(0.5, float(own)) if own is float else 1.0
+func _measure() -> void:
+	_middle = place()
+	_reach = 1.0
+	if not is_instance_valid(_body):
+		return
+	var own = _body.get("radius")
+	_reach = maxf(0.5, float(own)) if own is float else 1.0
+	var figure: Node = _body.visual_root() if _body.has_method("visual_root") else _body
+	var box := AABB()
+	for view: MeshInstance3D in figure.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null or not view.is_visible_in_tree():
+			continue
+		var part := view.global_transform * view.get_aabb()
+		# Marks painted on the ground and long beams are not the figure.
+		if part.size.y < FLAT or part.get_longest_axis_size() > _reach * TALLEST * 2.0:
+			continue
+		box = part if box.size == Vector3.ZERO else box.merge(part)
+	if box.size != Vector3.ZERO:
+		_middle = box.get_center()
+		_reach = clampf(box.get_longest_axis_size() * 0.5, _reach, _reach * TALLEST)
 
 
 # Several of a kind may stand about: the one that hit is the nearest to where the blow came from.
