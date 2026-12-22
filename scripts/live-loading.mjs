@@ -255,7 +255,8 @@ if (
   (cold30 && !cold.passed) ||
   (warm && (rolling - pick > 2000 || output.includes("SCRAPKEEP_BOOT first_start=true"))) ||
   !(roll > change) ||
-  (ride && (!(change > ms("LIVE_RIDE")) || roll - change >= 1000 || !(stillByPhase.change < 100))) ||
+  (ride &&
+    (!(change > ms("LIVE_RIDE")) || roll - change >= 1000 || !(stillByPhase.change < 100))) ||
   !compilations.stage1 ||
   startupStill > 500 ||
   still > 500 ||

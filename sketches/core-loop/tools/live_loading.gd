@@ -138,6 +138,9 @@ func _play(stage: int, boss := false) -> void:
 	var duration := 30000000 if stage == 1 and "--cold-30" in OS.get_cmdline_user_args() else 5500000
 	while Time.get_ticks_usec() - _playing_since < duration or _samples < 2:
 		await get_tree().process_frame
+		if get_tree().paused:
+			print("LIVE_CHOICE ms=%d" % Time.get_ticks_msec())
+			await _press(KEY_1)
 		if plant and _samples > 0:
 			plant = false
 			print("LIVE_PLANT ms=%d" % Time.get_ticks_msec())
