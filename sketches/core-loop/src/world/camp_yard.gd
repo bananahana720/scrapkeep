@@ -74,7 +74,7 @@ func _grow(stands: Array) -> void:
 
 # What the cottonwood dropped this autumn: the wind laid it in lines across its way, and against whatever stood in it.
 func _leaves() -> void:
-	const MANY := 1500
+	const MANY := 2300
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	var tree := Vector2(Layout.OLD_TREE[1], Layout.OLD_TREE[2])
@@ -152,7 +152,7 @@ static func _leaf() -> ArrayMesh:
 			for point: Vector2 in [Vector2.ZERO, EDGE[k], EDGE[k + 1]]:
 				st.set_color(Color.WHITE if point != Vector2.ZERO else Color(0.7, 0.66, 0.6))
 				st.set_normal(Vector3(-0.45 * side, 1.0, 0.0).normalized())
-				st.add_vertex(Vector3(side * point.x, 0.34 * absf(point.x) + 0.3 * maxf(point.y, 0.0) ** 2.0, point.y) * 0.17)
+				st.add_vertex(Vector3(side * point.x, 0.34 * absf(point.x) + 0.3 * maxf(point.y, 0.0) ** 2.0, point.y) * 0.105)
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED

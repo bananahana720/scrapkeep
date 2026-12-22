@@ -84,7 +84,7 @@ static func _dam(st: SurfaceTool) -> Array[Vector3]:
 static func _shoulder(st: SurfaceTool, side: float, from: float, crest: float) -> void:
 	const STEP := 6.0
 	var brow := func(out: float) -> float:
-		var rough := 5.0 * sin(out * 0.071 + side) + 3.0 * sin(out * 0.23 + side * 2.0) + 1.6 * sin(out * 0.61)
+		var rough := 3.0 * sin(out * 0.045 + side) + 0.8 * sin(out * 0.31 + side * 2.0)
 		var top := crest + lerpf(3.0, 30.0 if side > 0.0 else 17.0, smoothstep(0.0, 20.0, out))
 		var first := 92.0 if side > 0.0 else 150.0
 		top -= 52.0 * smoothstep(first, first + 16.0, out) + 118.0 * smoothstep(first + 34.0, first + 190.0, out)
@@ -99,7 +99,7 @@ static func _shoulder(st: SurfaceTool, side: float, from: float, crest: float) -
 			var face := 14.0 + 6.0 * sin(out * 0.13) - 20.0 * smoothstep(0.0, 40.0, out)
 			rows.append([Vector3(x, high, -face), Vector3(x, high * 0.62, 6.0 - face), Vector3(x, high * 0.56, 16.0 - face), Vector3(x, -10.0, 95.0 - face)])
 		for level in 3:
-			var tint := ROCK * (0.94 + 0.03 * sin(k * 1.9) + 0.10 * sin(level * 2.0))
+			var tint := ROCK * (1.35 + 0.03 * sin(k * 1.9) + 0.10 * sin(level * 2.0))
 			var quad: Array[Vector3] = [rows[0][level], rows[1][level], rows[1][level + 1], rows[0][level + 1]]
 			var way := (quad[3] - quad[0]).cross(quad[1] - quad[0]).normalized()
 			st.set_normal((way * signf(way.z) + Vector3.BACK * 1.6).normalized())
