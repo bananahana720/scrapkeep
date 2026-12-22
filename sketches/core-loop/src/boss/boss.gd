@@ -128,7 +128,7 @@ func _schedule_arena(stage: int) -> void:
 	if AppShell.headless() or not ctx.stages.is_world_last(stage):
 		return
 	var row: Dictionary = ctx.flow.boss_row(ctx.stages.world_of(stage))
-	if row.get("built", false) and row.get("script", "") == get_script().resource_path:
+	if row.get("built", false) and row.get("script", "") == ctx.flow.SCENE_BOSS:
 		set_process(true)
 
 
@@ -148,8 +148,11 @@ func _drop_preparation() -> void:
 
 
 func _process(_delta: float) -> void:
-	if active() or not ctx.flow.in_play():
-		return
+	if not active() and ctx.flow.in_play():
+		prepare_arena_frame()
+
+
+func prepare_arena_frame() -> void:
 	if _prepared_ship == null:
 		var started := Time.get_ticks_usec()
 		for i in 12:

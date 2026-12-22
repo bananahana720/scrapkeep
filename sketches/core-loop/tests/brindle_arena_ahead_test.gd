@@ -55,8 +55,16 @@ func _run() -> void:
 	_t.check("the gates draw the bowl's checkers", Arena._looks_warm)
 	_t.check("the bowl built ahead stays built on later ticks", Arena.warm_ahead() and BowlDress._ahead.is_empty())
 	var fortress: Node3D = Requisition._ahead.get(Requisition.model_path)
-	flow.enter_boss(Vector3.ZERO)
 	var boss = _game.ctx.boss
+	boss.prepare_arena_frame()
+	var prepared: Node3D = boss._prepared_ship
+	_t.check("the ship is dressed off-tree before the fight", prepared != null and not prepared.is_inside_tree()
+		and prepared.is_ancestor_of(fortress) and not boss._surfaces.is_empty())
+	boss.prepare_arena_frame()
+	_t.check("the park submits only the render samples", boss._samples.get_child_count() > 0
+		and boss._samples.get_children().all(func(view): return view is GeometryInstance3D and view.layers == 0))
+	flow.enter_boss(Vector3.ZERO)
+	_t.check("the entry uses the prepared ship and releases its samples", boss.ship == prepared and boss._samples == null)
 	_t.check("the entry takes the bowl built ahead", boss.arena == bowl and bowl.is_inside_tree() and Arena._ahead_bowl == null)
 	var yard = bowl.get_node_or_null("ArenaBowlDress/FleetYard")
 	_t.check("the yard built ahead is on the game bus once the bowl enters", yard != null
