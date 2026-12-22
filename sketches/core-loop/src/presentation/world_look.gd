@@ -43,6 +43,17 @@ const PARK_ROWS := {
 	3: {"sky": "hdri", "fill": 0.42, "fill_pitch": -42.0, "fill_color": Color("88a6ca"),
 		"exposure": 1.06, "saturation": 1.24, "fog_sky_affect": 0.18, "cloud": Color("efe9dc"), "air": {}},
 }
+# The open cut keeps the park's standing dust. Aim across the benches from
+# behind the player's left shoulder on the +Z approach.
+const MAP_LIGHT := {
+	"park_pit": {"sky": "hdri", "ambient": Color("c2c7d0"), "energy": 0.28, "exposure": 1.08,
+		"sun_rotation": Vector3(-48.0, 135.0, 0.0), "sun_color": Color("ffeac6"), "sun_energy": 2.0,
+		"fill_color": Color("b5c8dd"), "horizon_fill": 0.06, "ground_fill": 0.25,
+		"fog_tint": Color("dfd3bc"), "fog_sky_affect": 0.18, "bounce": {"adjustment_contrast": 1.02},
+		"grade": {"top": Color("80b6e4"), "horizon": Color("f8dfbd"), "recolor": 0.2, "highlight": 4.0,
+			"glow": Color("50361a"), "energy": 1.0},
+		"lamps": {"count": 6, "energy": 0.18, "range": 4.0, "attenuation": 1.4, "every": 0.25}},
+}
 const PARK_DIR := "res://src/world/park/"
 static var _park_fog := {}
 const ARENAS := {
@@ -161,14 +172,14 @@ const DISTRICT_GRADES := {
 	"flume_headhouse": {"time": "morning", "ambient": Color("bcccd1"), "fog_tint": Color("dcf0ec"),
 		"grade": {"top": Color("98d2ee"), "horizon": Color("fae0b8"), "glow": Color("543616")},
 		"exposure_add": -0.03, "saturation_add": -0.02},
-	"pit_moab_rim": {"time": "noon", "ambient": Color("567498"), "fog_tint": Color("48627a"),
-		"grade": {"top": Color("2c4870"), "horizon": Color("d89254"), "glow": Color("b6682e")},
+	"pit_moab_rim": {"time": "noon", "ambient": Color("bed1de"), "fog_tint": Color("d8d7cb"),
+		"grade": {"top": Color("80b6e4"), "horizon": Color("f9e4c8"), "glow": Color("50361a")},
 		"exposure_add": -0.02, "saturation_add": -0.02},
-	"pit_copper_benches": {"time": "noon", "ambient": Color("6e6c88"), "fog_tint": Color("66585c"),
-		"grade": {"top": Color("324668"), "horizon": Color("e29c5a"), "glow": Color("c47430")},
+	"pit_copper_benches": {"time": "noon", "ambient": Color("cfc3b8"), "fog_tint": Color("e0c5a0"),
+		"grade": {"top": Color("90b0cc"), "horizon": Color("f5d1a2"), "glow": Color("76401a")},
 		"exposure_add": -0.04, "saturation_add": 0.02},
-	"pit_headframe_collar": {"time": "noon", "ground_add": 0.035, "ambient": Color("445e82"), "fog_tint": Color("344a64"),
-		"grade": {"top": Color("1c3250"), "horizon": Color("bc7c4a"), "glow": Color("925228")},
+	"pit_headframe_collar": {"time": "noon", "ground_add": 0.035, "ambient": Color("a8b9ce"), "fog_tint": Color("c3c1b7"),
+		"grade": {"top": Color("709ecc"), "horizon": Color("efd4ae"), "glow": Color("523622")},
 		"exposure_add": -0.06, "saturation_add": -0.04},
 	"sinkhole_malpais_tube": {"time": "afternoon", "ambient": Color("3e5472"), "fog_tint": Color("2d4056"),
 		"grade": {"top": Color("1c2e48"), "horizon": Color("b87442"), "glow": Color("8e4822")},
@@ -359,6 +370,7 @@ static func stage_look(stage: int, world: int, map := "", park_file := {}, look_
 		var dusk_sun = Worlds.park_dusk_sun_color(world)
 		if dusk_sun != null and look.get("time", "") == "dusk":
 			look["sun_color"] = dusk_sun
+		look.merge(MAP_LIGHT.get(map, {}), true)
 	if base.get("sky") == "dome":
 		look.energy = base.energy
 		look.sun_energy = base.sun_energy
