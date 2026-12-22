@@ -26,7 +26,8 @@ void fragment() {
 	float s = flooded ? UV.y * sheet_length : UV.y;
 	float x = (UV.x - 0.5) * breadth;
 	float t = TIME * motion;
-	float h = s - t * (flooded ? 2.0 : 16.0);
+	float direction = s < 0.0 && front < 140.0 ? -1.0 : 1.0;
+	float h = s - t * (flooded ? 2.0 : 16.0 * direction);
 	float w = sin(x * 1.35 + sin(h * 0.15 - t) * 0.45);
 	float runnel = sin(x * 3.1 + w + 0.55 * sin(h * 0.31));
 	float ripple = sin(x * 0.65 + h * 0.54 + 1.65 * runnel);
