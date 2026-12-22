@@ -49,7 +49,7 @@ def main():
     low = ndimage.gaussian_filter(ndimage.minimum_filter(collar, 31), 6)
     under = (collar + (np.minimum(low, collar) - SUNK - collar) * fl.smooth(EDGE, EDGE - 12.0, far)).astype(np.float32)
     # Its maps are of the lowered land too, or a butte's shadow would lie blue across the flat.
-    ring = fl.net(under, fl.JOIN, UNDER, 8, 24, 20000, 0, 1e-4)
+    ring = fl.net(under, fl.JOIN, UNDER, 8, 24, 18500, 0, 1e-4)
     fl.write_wedges(fl.OUT / "hole", "Collar", ring)
     sun = fl.sun_of(SUN)
     fl.write_layers(fl.OUT / "hole", "own", [fl.clearance(wide, fl.WIDE, sun), fl.clearance(land, fl.NEAR, sun)]
