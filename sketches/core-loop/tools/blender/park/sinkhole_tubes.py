@@ -263,7 +263,7 @@ def shell1(spec):
 
 
 def shell2(spec):
-    """Small things only seen up close: chiseled basalt shards & iron tie-plates (lava), stalactite ribs (gallery), iron clamps & copper conduits (drift)."""
+    """Small things only seen up close: chiseled basalt shards & iron tie-plates (lava), drip stalagmites on the crest (gallery), iron clamps & copper conduits on the timber sets (drift)."""
     soup = Soup()
     half = spec["width"] / 2.0
     d = spec["depth"]
@@ -275,11 +275,14 @@ def shell2(spec):
             chisel_slab(soup, Vector((side * (half + 0.65 + hash01(k, 3, 43) * 2.4), d + sz * .32, z)), (sz, sz * .65, sz * 1.1),
                         tint(COL["basalt"], .16, k), tint(COL["polish_streak"], .10, k + 3), yaw=hash01(k, 4, 44) * 90)
         elif spec["kind"] == "gallery":
-            soup.cone(Vector((side * (half + 1.2 + hash01(k, 5, 45) * 2.0), d + 2.4, z)), .26, 1.3, 6, COL["lime_stain"], down=True)
+            soup.cone(Vector((side * (half + 1.2 + hash01(k, 5, 45) * 2.0), d - 0.2, z)), .34, 1.6, 6, COL["lime_stain"])
         else:
             if k % 2 == 0:
-                soup.box(Vector((side * (half + 0.60), d + 2.1, z)), (0.10, 0.52, 0.10), COL["copper"])
-                soup.box(Vector((side * (half + 0.70), d + 1.4, z)), (0.20, 0.20, 0.26), COL["iron_hi"])
+                # On a timber set's plate, so the fittings hang on something.
+                post = 3.0 + 6.0 * (k // 2)
+                plate = -1 if k % 4 else 1
+                soup.box(Vector((plate * (half + 0.60), d + 2.1, post)), (0.10, 0.52, 0.10), COL["copper"])
+                soup.box(Vector((plate * (half + 0.70), d + 1.4, post)), (0.20, 0.20, 0.26), COL["iron_hi"])
     return soup
 
 

@@ -22,6 +22,8 @@ const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
+const OwnFx := preload("res://src/presentation/own_fx.gd")
+const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -415,6 +417,10 @@ func _on_cause_armed(id: String) -> void:
 func _on_cause_fired(id: String, target: Node3D, at: Vector3) -> void:
 	# Lattice fires on every shot at the muzzle. The arcs already show
 	# the jump. A second billboard here would hang in the chase path.
+	var ring: Dictionary = _rings.get(id, {})
+	if not ring.is_empty() and _clock >= float(ring.get("again_at", 0.0)):
+		ring["shown_until"] = _clock + OwnFx.MOMENT_S
+		ring["again_at"] = _clock + RING_AGAIN_S
 	if id == "storm_lattice":
 		return
 	var shape := String(EventKinds.cause_row(id).get("shape", ""))
@@ -489,7 +495,7 @@ func play_fusion(key: String, at: Vector3, radius := 4.5) -> Dictionary:
 	var life := float(sig["life"])
 	var scale_m := clampf(radius * 0.72, 2.4, 5.2) * (1.0 + MIGHT_GLYPH * might)
 	var governed := _govern_fx("fusion_glyph")
-	if kill_mark != null:
+	if kill_mark != null and OwnFx.claim(3, at):
 		kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
 		kill_mark.fusion_burst(at + Vector3.UP * 0.9, scale_m, primary, accent, int(sig["style"]), governed)
 	glyph("fusion_glyph", at + Vector3.UP * 0.7, 0.8, maxf(2.4, radius * 0.7), life, Vector3.ZERO, String(shapes[0]), primary, "P5")
@@ -511,7 +517,7 @@ func impact_shockwave(at: Vector3, speed: float, normal := Vector3.UP, tint := C
 	var axis := normal.normalized() if normal.length_squared() > 0.001 else Vector3.UP
 	var radius := lerpf(2.8, 5.4, intensity) * (1.0 + MIGHT_GLYPH * might)
 	var governed := Density.live().apply(Density.class_of_kind("slammed"), 1.0, 1.0, 1.0)
-	if kill_mark != null:
+	if kill_mark != null and OwnFx.claim(2, at):
 		kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
 		kill_mark.shockwave(at + axis * 0.25, radius, primary, accent, governed)
 	glyph("shockwave_glyph", at + axis * 0.14, 0.9, radius * 1.18, lerpf(0.24, 0.36, intensity), axis, "ring", primary)
@@ -570,6 +576,8 @@ const RING_ALPHA := 0.8
 const RING_REST := 0.3
 const RING_READ := 2.5
 const RING_SETTLE := 1.0
+# A settled ring is gone from the ball; its combo firing brings it back, no oftener than this.
+const RING_AGAIN_S := 1.5
 
 
 func add_ring(id: String, tint: Color) -> void:
@@ -622,8 +630,8 @@ static func _ring_shader() -> Shader:
 
 static func ring_view(index: int, tint: Color) -> MeshInstance3D:
 	var ring := MeshInstance3D.new()
-	var radius := 1.32 + 0.12 * index
-	ring.mesh = CraftedGear.synergy_ring_mesh(radius, radius + 0.085, 64)
+	var radius := Tuning.RADIUS * 1.04 + 0.035 * index
+	ring.mesh = CraftedGear.synergy_ring_mesh(radius, radius + 0.045, 64)
 	var mat := ShaderMaterial.new()
 	mat.shader = _ring_shader()
 	mat.set_shader_parameter("tint", tint)
@@ -646,6 +654,9 @@ func clear_rings() -> void:
 
 
 func clear() -> void:
+	OwnFx.reset_for_tests()
+	_warnings = []
+	_warning_wait = 0.0
 	_armed_at = -INF
 	for g in _glyphs:
 		g["t"] = 1.0
@@ -994,6 +1005,10 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		_bucket_governed_glyphs += 1
 		if kind in MOOK_GLYPH_KINDS:
 			_bucket_mook_glyphs += 1
+	var own := OwnFx.glyph(kind, at, size_from, size_to, life)
+	if not own.is_empty():
+		size_from = own.from
+		size_to = own.to
 	var node: MeshInstance3D = slot["node"]
 	var refill := kind == "field_tool" and silhouette == Rows.shape("jumped")
 	slot["bank"] = player.state.air_actions if refill else 0
@@ -1011,6 +1026,7 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	slot["life"] = maxf(0.05, governed.z)
 	slot["from"] = size_from
 	slot["to"] = size_to
+	slot["rank"] = own.get("rank", 0)
 	slot["spin"] = 3.0 if not mark and silhouette in ["star", "burst", "diamond", "square", "core"] else 0.0
 	var pop: bool = not mark and (silhouette in POP_SHAPES or not _meshes.has(silhouette))
 	slot["alpha"] = FlashGuard.alpha(governed.x) if pop else FlashGuard.info(governed.x)
@@ -1022,6 +1038,9 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		var held := maxf(0.0, life - ImpactLook.COOL)
 		slot["life"] = maxf(0.05, held + ImpactLook.COOL * governed.z / maxf(life, 0.001))
 		slot["cool_from"] = held / float(slot.life)
+	if not own.is_empty():
+		slot["alpha"] *= own.alpha
+		slot["life"] = minf(slot["life"], OwnFx.MOMENT_S)
 	slot["ink_mode"] = ink_mode
 	slot["pop"] = pop
 	var fx_mode := "std"
@@ -1334,6 +1353,13 @@ func _build_trail() -> void:
 	juice.add_child(_lines)
 
 
+# A warning within this many ball radii of the ball, on screen, hushes our own effects.
+const OWN_NEAR_BALLS := 3.0
+const OWN_WARNING_MARGIN := 8.0
+const WARNING_SCAN_S := 0.06
+
+var _warning_wait := 0.0
+var _warnings: Array[Rect2] = []
 var _horde_step_accum := 0.0
 var _vfx_last_pframe := 0
 
@@ -1357,6 +1383,7 @@ func _process(delta: float) -> void:
 	if _glass != null:
 		_glass.show_speed(_motion.speed(player.state), camera != null and camera.get("reduced_motion") == true, _motion, player.get("class_def"))
 	_launch_boost = maxf(0.0, _launch_boost - delta)
+	_step_own(delta, shown)
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
 	var root_node = _root_cached
@@ -1377,6 +1404,9 @@ func _process(delta: float) -> void:
 		if g["t"] >= 1.0:
 			continue
 		g["t"] = minf(1.0, g["t"] + step_delta / g["life"])
+		# A stronger moment has taken the slot: the weaker one is done.
+		if g.get("rank", 0) > 0 and g["rank"] < OwnFx.moment_rank():
+			g["t"] = 1.0
 		if g["t"] >= 1.0:
 			g["node"].visible = false
 		else:
@@ -1390,9 +1420,11 @@ func _process(delta: float) -> void:
 				var age := _clock - float(entry["born"])
 				var angle := 0.0 if MotionPrefs.reduced_motion else age * float(entry["speed"])
 				node.basis = Basis(Vector3.UP, angle) * Basis(Vector3.RIGHT, entry["tilt"])
+				var again := _clock < float(entry.get("shown_until", 0.0))
+				node.visible = again or age < RING_READ + RING_SETTLE
 				var mat := (node as MeshInstance3D).material_override as ShaderMaterial
 				mat.set_shader_parameter("travel", angle * 0.34)
-				mat.set_shader_parameter("opacity", FlashGuard.info(ring_alpha(age)))
+				mat.set_shader_parameter("opacity", OwnFx.alpha(FlashGuard.info(RING_ALPHA if again else ring_alpha(age))))
 	_draw_pips(step_delta)
 	_govern(step_delta)
 	_emit_pops()
@@ -1407,6 +1439,22 @@ func _process(delta: float) -> void:
 		elif _motion.vault > 0.0:
 			tier = maxi(tier, SpeedTier.FAST)
 		_draw_trail(tier, step_dt, shown, horde_on)
+
+
+# The owner of the player's noise hears which patch of screen the ball needs and which
+# danger marks are up.
+func _step_own(delta: float, ball: Vector3) -> void:
+	var cam: Camera3D = camera.cam if camera != null else null
+	var near := Rect2()
+	if cam != null and cam.is_inside_tree() and not cam.is_position_behind(ball):
+		var at := cam.unproject_position(ball)
+		var reach := at.distance_to(cam.unproject_position(ball + cam.global_basis.y * Tuning.RADIUS)) * OWN_NEAR_BALLS
+		near = Rect2(at, Vector2.ZERO).grow(reach)
+	_warning_wait -= delta
+	if _warning_wait <= 0.0:
+		_warning_wait = WARNING_SCAN_S
+		_warnings = PlayerFx.warning_rects(get_tree(), cam, OWN_WARNING_MARGIN) if near.has_area() else ([] as Array[Rect2])
+	OwnFx.step(delta, near, _warnings)
 
 
 static func trail_near(point_m: float, ball_m: float) -> float:
@@ -1856,7 +1904,10 @@ func kill_look(at: Vector3, scale: float, pilot := Color.TRANSPARENT) -> void:
 	var cap := float(maxi(1, int(row.get("chain_cap", 7))))
 	var punch := clampf(float(_chain_rung) / cap, 0.0, 1.0)
 	kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
-	kill_mark.fire(at, KILL_MARK_M * scale, tint,
+	var size := KILL_MARK_M * scale
+	if not OwnFx.claim(1, at):
+		size = minf(size, OwnFx.SPARK_M)
+	kill_mark.fire(at, size, tint,
 		Density.live().apply(Density.class_of_kind("enemy_killed"), 1.0, 1.0, 1.0), punch)
 	var fx := FxLibrary.effects("enemy_killed")
 	var threat := in_threat_window()

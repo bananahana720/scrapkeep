@@ -205,23 +205,23 @@ func _preview() -> void:
 			var expected := "%s — Tier %d (%s)" % [rule.cue.word, tier, reward]
 			var labels: Array = s.find_children("*", "Label3D", true, false)
 			s.view.near(s.global_position + Vector3.RIGHT * (ActivityView.WORD_REACH + 1.0))
-			var outside_hidden: bool = labels.all(func(label): return not label.is_visible_in_tree())
+			var outside_hidden: bool = s.view.status() == ""
 			var distance := (float(rule.ring) + ActivityView.WORD_REACH) * 0.5
 			var ball: Vector3 = s.global_position + Vector3.RIGHT * distance
 			s.view.near(ball)
 			acts.step_pocket(s, H, ball)
-			var visible: Array = labels.filter(func(label): return label.is_visible_in_tree())
+			var written: Array = labels.filter(func(label): return label.is_visible_in_tree())
 			var preview_ok: bool = distance > float(rule.ring) and distance < ActivityView.WORD_REACH and not s.started and not s.done and not s.failed
-			var text_ok: bool = visible.size() == 1 and visible[0].text == expected
+			var text_ok: bool = written.is_empty() and s.view.status() == expected
 			readable += int(outside_hidden and preview_ok and text_ok)
 			if not outside_hidden or not preview_ok or not text_ok:
-				print("preview mismatch: %s pay=%s visible=%d want='%s'" % [kind, pay, visible.size(), expected])
+				print("preview mismatch: %s pay=%s written=%d said='%s' want='%s'" % [kind, pay, written.size(), s.view.status(), expected])
 			acts._finish(s, s.global_position)
 			s.view.near(ball)
-			hidden += int(s.done and labels.all(func(label): return not label.is_visible_in_tree()))
+			hidden += int(s.done and s.view.status() == "")
 			acts.clear()
-	t.check("one visible resolved reward label before commitment", readable == 28, "%d/28 previews: seven kinds x default/common/rare/named; outside start ring and inside WORD_REACH; hidden beyond reach" % readable)
-	t.check("completed pockets hide their stand label", hidden == 28, "%d/28 completions stay hidden after view.near" % hidden)
+	t.check("one resolved reward line before commitment, on the HUD and nowhere in the world", readable == 28, "%d/28 previews: seven kinds x default/common/rare/named; outside start ring and inside WORD_REACH; hidden beyond reach" % readable)
+	t.check("completed pockets drop their reward line", hidden == 28, "%d/28 completions stay silent after view.near" % hidden)
 
 
 func _ladder() -> void:
@@ -249,11 +249,11 @@ func _ladder() -> void:
 				var tier: int = acts.stand_odds(s).tier
 				rise = rise and tier > previous
 				previous = tier
-				shown = shown and s.tier_label.text.contains("Tier %d" % tier)
+				shown = shown and s.view.text.contains("Tier %d" % tier)
 				for seed_value in 20:
 					game.ctx.rng.seed = 100 + seed_value
 					s = _site(kind, admitted[1].at, admitted[1])
-					shown = shown and s.tier_label.text.contains("Tier %d" % tier)
+					shown = shown and s.view.text.contains("Tier %d" % tier)
 					acts._finish(s, s.global_position)
 					var bundle: Array = s.pickup_parts.duplicate()
 					var expected_rarity := "common" if kind == "movement_course" else "rare"
@@ -302,7 +302,7 @@ func _authored_pay() -> void:
 					var named := String(pay.get("named", ""))
 					var count := 1 if named != "" else int(Activities.RULES[kind].pay.parts)
 					var shown: int = acts.stand_odds(s).tier
-					var label: String = s.tier_label.text
+					var label: String = s.view.text
 					if fixture.row == 2:
 						game.ctx.rng.seed += 10000
 					var before := paid.size()
@@ -443,7 +443,13 @@ func _phase_matches(s, phase: String, audio, since: int, count: int) -> bool:
 	var key := String(s.rule.cue[phase])
 	var row := Rows.row(key)
 	var cues: Array = audio.cues_since(since).filter(func(c): return c[0] == key)
-	return cues.size() == count and cues.all(func(c): return c[1] == row.sound) and is_instance_valid(s.phase_view) and s.phase_view.get_child(0).material_override.albedo_color == row.color
+	return cues.size() == count and cues.all(func(c): return c[1] == row.sound) and _cue_plate(s) == row.color
+
+
+# The colour of the second plate the site hangs for its phase.
+func _cue_plate(s) -> Color:
+	var plate: MeshInstance3D = s.view.sign_post.get_node_or_null("Lean/Flag/Sheet0")
+	return plate.material_override.get_shader_parameter("paint") if plate != null else Color(0, 0, 0, 0)
 
 
 func _cues() -> void:

@@ -616,10 +616,6 @@ func _step_extra(step: Dictionary) -> Node3D:
 			return holder
 		"stage_props":
 			var holder := _make_extra_holder("props")
-			var beacon := MeshInstance3D.new()
-			beacon.mesh = PropMeshes.scrap_beacon_column(0.16, 0.06, ScrapField.PANEL_COLUMN)
-			beacon.material_override = ScrapField.beacon_material()
-			holder.add_child(beacon)
 			var plate_mesh := PanelShell.plate_mesh("tile")
 			if plate_mesh != null:
 				var plate_mi := MeshInstance3D.new()

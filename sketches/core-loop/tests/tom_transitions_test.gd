@@ -130,8 +130,7 @@ func _check_timed_objective_expiry(hud) -> void:
 	_t.eq("W1-112: HUD done beat surfaces Pickup expired", hud._done.words, "Pickup expired")
 	_t.check("planted W1-112 trap: lost_words differs from cleared done_words",
 		Objectives.lost_words("objective_limit") != Objectives.done_words("objective_limit"))
-	if site.tier_label != null:
-		_t.check("W1-112: expired tier label hides cleanly", not site.tier_label.visible)
+	_t.check("W1-112: an expired site falls silent", not site.view.speaking)
 	acts.clear()
 
 

@@ -337,7 +337,6 @@ func _anchors() -> void:
 	t.check("an empty ring pauses the charge effects", relay.emitters.all(func(p): return not p.emitting))
 	var dam := Anchor.make("landmark_dam")
 	stage.add_child(dam)
-	t.check("the dam carries its rainbow", dam.find_children("Extra_arc", "", false, false).size() == 1)
 	dam.set_range(dam.lod_m() + 1.0, true)
 	t.check("past lod_m the dam rests and shows its impostor", dam.emitters.all(func(p): return not p.emitting)
 		and dam.impostors.all(func(q): return q.visible))

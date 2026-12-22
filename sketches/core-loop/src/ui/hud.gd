@@ -1954,6 +1954,10 @@ func objective_reading() -> Dictionary:
 	var color := row_color(id)
 	if id == "find_activity":
 		words = Objectives.activity_words(String(site.id), activities.called(String(site.id)))
+		# What is written nowhere in the world: a stake, a count, a surge's state.
+		var said: String = site.view.status() if site.view != null else ""
+		if said != "":
+			words = said
 	elif id in OPEN_ROWS and reading.get("open", false):
 		icon = Objectives.COCKPIT_GLYPH
 	elif id == "break_brindle":

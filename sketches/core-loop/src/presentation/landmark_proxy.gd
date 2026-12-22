@@ -216,7 +216,7 @@ static func _sinkhole(node: Node3D) -> void:
 		var a := lerpf(-0.9, 0.9, i / 4.0)
 		var pos := Vector3(sin(a) * 9.0, -99.0 + 6.0 * cos(a * 2.0), 38.0 + 9.0 + absf(a) * 2.0)
 		_view(node, "NestCell%d" % i, cell_mesh, pos, BASALT)
-		_box(node, "NestSeam%d" % i, Vector3(0.55, 4.8, 3.25), pos, Palette.ANCIENT, true)
+		_box(node, "NestSeam%d" % i, Vector3(0.55, 4.8, 3.25), pos, IRON)
 
 
 static func _isle(node: Node3D, anchor_y: float) -> void:
