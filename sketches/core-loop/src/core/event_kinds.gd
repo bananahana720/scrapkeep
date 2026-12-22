@@ -78,6 +78,8 @@ const ROWS := {
 	"enemy_pinned": {"group": "combat", "color": Palette.COPPER, "shape": "burst", "sound": "hit_thwack", "sound_next": "pin_double_thwack", "hud": "", "objective": "", "priority": 1},
 	"enemy_walled": {"group": "combat", "color": Palette.SANDSTONE, "shape": "burst", "sound": "land_thud", "hud": "", "objective": "", "priority": 1},
 	"pack_offshift": {"group": "combat", "color": Palette.SANDSTONE, "shape": "ring", "sound": "valve_womp_hiss", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"pack_idle": {"group": "combat", "color": Palette.SANDSTONE, "shape": "ring", "sound": "scrap_tick", "sound_next": "", "hud": "", "objective": "", "priority": 0},
+	"pack_work": {"group": "combat", "color": Palette.SANDSTONE, "shape": "ring", "sound": "ui_tick", "sound_next": "", "hud": "", "objective": "", "priority": 0},
 	"enemy_ringed_out": {"group": "combat", "color": Palette.COPPER, "shape": "arrow", "sound": "near_whoosh", "sound_next": "ring_out_fall", "hud": "", "objective": "", "priority": 1},
 	"vault_kicked": {"group": "movement", "color": ClassDef.SABLE_COLOR, "shape": "ring", "sound": "pylon_eject", "sound_next": "sable_octave_leap", "hud": "", "objective": "", "priority": 1},
 	"gauge_charging": {"group": "combat", "color": Palette.SAND, "shape": "ring", "sound": "beacon_hum", "sound_next": "motif_accumulate", "hud": "", "objective": "", "priority": 1},

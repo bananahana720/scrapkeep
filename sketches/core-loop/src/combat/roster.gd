@@ -36,11 +36,10 @@ const T_LANE := Threat.Type.LANE
 const BASE_ROWS := {
 	"chaser": {"faction": FLEET, "role": "punisher", "mechanic": "lunge_lane", "telegraph": T_LANE, "world": 1, "holds": false,
 		"breaks": [], "tag": "", "tests": "speed",
-		"work": {"tool": "torch", "spot": 1.8, "cue": "weld", "sound": "field_splice", "alert": 32.0},
+		"work": {"act": "race", "sound": "field_pump_relay_active", "alert": 32.0},
 		"job": "Was a pipe pig that scraped the penstocks clear.",
 		"line": "Runs you down and lunges along a committed lane; a hard hit in the wind-up breaks the lunge."},
 	"lobber": {"stays": true, "faction": FLEET, "role": "punisher", "mechanic": "batted_shell", "telegraph": T_PROJECTILE, "world": 1, "holds": false,
-		"work": {"tool": "ram", "spot": 2.0, "cue": "patch", "sound": "field_pump_relay_fit", "alert": 85.0},
 		"breaks": [], "tag": "", "tests": "weapon",
 		"job": "Was a leak plugger that threw bungs at a breach.",
 		"line": "Lobs a shell at where you will be; roll into it fast and you bat it home."},
@@ -55,7 +54,6 @@ const BASE_ROWS := {
 		"line": "Seals the beacon: break it anywhere with enough punch, or through its family's weak point."},
 
 	"mag_trapper": {"stays": true, "faction": FLEET, "role": "controller", "mechanic": "mag_pit", "telegraph": T_INSTANT, "world": 1, "holds": true,
-		"work": {"tool": "magnet", "spot": 1.8, "cue": "carry", "sound": "field_pump_relay_active", "alert": 36.0},
 		"breaks": ["jump", "smash", "hook"], "tag": "hold_pit", "tag_next": "tag_mag_pit", "hold": "hold_pit", "tests": "heft",
 		"job": "Was the rack magnet that lifted scrap off the intake.",
 		"line": "Throws a magnetic pit disc that drags a ball lighter than its rating; heft rolls through it."},
@@ -78,7 +76,6 @@ const BASE_ROWS := {
 		"breaks": ["jump"], "tag": "vault_drop", "tag_next": "tag_shield_boing", "tests": "contact",
 		"line": "Braces a dish shield that throws you back at restitution 0.9; jump off the rebound for a x1.8 vault."},
 	"winch_drone": {"faction": FLEET, "role": "controller", "mechanic": "winch_pull", "telegraph": T_LANE, "world": 1, "holds": true,
-		"work": {"tool": "magnet", "spot": 1.7, "cue": "carry", "sound": "field_pump_relay_active", "alert": 50.0},
 		"breaks": ["jump", "boost", "smash", "hook"], "tag": "scrap_rip", "tag_next": "tag_winch_ratchet", "hold": "scrap_rip", "tests": "weapon",
 		"line": "Hovers out of ramming reach and winches you toward its pack; shoot it or break the cable."},
 	"gyro_jammer": {"faction": FLEET, "world": 0, "role": "controller", "mechanic": "gyro_drift", "telegraph": T_INSTANT, "holds": true,

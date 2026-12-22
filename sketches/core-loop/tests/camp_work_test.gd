@@ -1,0 +1,231 @@
+extends SceneTree
+
+# A pack at its nest is at work until it notices the ball. Then the news goes
+# from neighbour to neighbour, and everybody is a full enemy again.
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
+const CampWork := preload("res://src/combat/camp_work.gd")
+const Acts := preload("res://src/combat/camp_acts.gd")
+const Roster := preload("res://src/combat/roster.gd")
+const FAR := 90.0
+# Looks at a track this often for each second of it.
+const SAMPLES := 50.0
+const TICK_RATES := [60, 90, 120]
+
+var game
+var ball: Vector3
+var t := T.new("camp_work_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _frames(seconds: float) -> void:
+	for i in ceili(seconds * Engine.physics_ticks_per_second):
+		await physics_frame
+
+
+func _run() -> void:
+	_rows()
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.ctx.calm = true
+	game.ctx.rng.seed = 23
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	await _frames(0.1)
+	var spawn: Vector3 = game.ctx.terrain.spawn_point(1)
+	game.player.reset_to(game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05))
+	await _frames(1.0)
+	ball = game.player.shown_position()
+	await _at_work()
+	await _one_tells_the_next()
+	await _a_hit_wakes_them()
+	await _a_slam_is_heard()
+	await _quiet_gets_closer()
+	await _sent_ones_come()
+	await _dead_hands_leave()
+	await _too_near()
+	await _barrel_race()
+	await _next_place()
+	quit(t.verdict())
+
+
+# The data: every trade names an act that exists and closes its loop.
+func _rows() -> void:
+	for kind in Roster.ROWS:
+		var row: Dictionary = Roster.row(kind).get("work", {})
+		if not row.is_empty():
+			t.check("%s has an act of its own" % kind, Acts.ACTS.has(row.act))
+			t.check("%s has a sound for it" % kind, ResourceLoader.exists(CampWork.SOUND % row.sound))
+	for act_name in Acts.ACTS:
+		var act: Dictionary = Acts.ACTS[act_name]
+		t.check("%s lands its joke inside the loop" % act_name, act.beat > 0.0 and act.beat < act.loop)
+		var tracks: Array = act.cast + act.get("solo", []) + act.props.map(func(prop: Dictionary) -> Array: return prop.keys)
+		for i in tracks.size():
+			var fastest := 0.0
+			var last: Array = Acts.pose(tracks[i], 0.0, act.loop, act.get("smooth", false))
+			for step in range(1, int(act.loop * SAMPLES) + 1):
+				var now: Array = Acts.pose(tracks[i], step / SAMPLES, act.loop, act.get("smooth", false))
+				fastest = maxf(fastest, now[0].distance_to(last[0]) * SAMPLES)
+				last = now
+			if i < act.cast.size() + act.get("solo", []).size():
+				t.check("%s, hand %d never jumps" % [act_name, i], fastest < 22.0, "%.1f m/s" % fastest)
+
+
+func _pack(kinds: Array, away := FAR, patience := INF) -> Array:
+	CampWork.clear(self)
+	for old in get_nodes_in_group("enemy"):
+		old.queue_free()
+	game.player.reset_to(ball)
+	await _frames(0.1)
+	var out := []
+	for i in kinds.size():
+		out.append(game.combat.spawn_enemy(kinds[i], game.ctx.terrain.drop_point(ball.x + away, ball.z + 4.0 * i, 1.5)))
+	var scene := CampWork.gather(out, game.ctx.root, game.ctx.player, game.ctx.terrain, game.events, Vector3.RIGHT, patience)
+	await _frames(1.0)
+	return [scene, out]
+
+
+func _at_work() -> void:
+	for kinds in [["chaser", "chaser"], ["prop_crew", "prop_crew"], ["lamp_swarm", "lamp_swarm", "lamp_swarm"], ["kite_drone", "kite_drone"], ["chaser"], ["chaser", "lobber"]]:
+		var told := []
+		var made: Array = await _pack(kinds)
+		var label := " and ".join(kinds)
+		t.check("%s are at work" % label, made[0] != null and made[1].all(func(enemy) -> bool: return enemy.is_at_work()))
+		var from: Array = made[1].map(func(enemy) -> Vector3: return enemy.global_position)
+		var moved := 0.0
+		var deep := INF
+		for i in ceili(6.0 * Engine.physics_ticks_per_second):
+			await physics_frame
+			for n in made[1].size():
+				var enemy = made[1][n]
+				moved = maxf(moved, enemy.global_position.distance_to(from[n]))
+				deep = minf(deep, enemy.global_position.y - enemy.half_height - game.ctx.terrain.height(enemy.global_position.x, enemy.global_position.z))
+				if enemy.is_telegraphing():
+					told.append(enemy.kind)
+		t.check("%s do something" % label, moved > 0.5, "%.1f m" % moved)
+		t.check("%s stay above the ground" % label, deep > -0.05, "%.2f m" % deep)
+		t.eq("%s threaten nobody" % label, told, [])
+		t.check("%s are still at it" % label, made[1].all(func(enemy) -> bool: return enemy.is_at_work()))
+
+
+func _one_tells_the_next() -> void:
+	var made: Array = await _pack(["chaser", "chaser", "lobber", "chaser"])
+	var heard := []
+	var clock := [0]
+	for enemy in made[1]:
+		enemy.noticed.connect(func(cause: String): heard.append([cause, clock[0]]))
+	made[1][0].notice("seen")
+	for i in ceili(2.4 * Engine.physics_ticks_per_second):
+		clock[0] += 1
+		await physics_frame
+	t.eq("one sees it, the others are told", heard.map(func(row: Array) -> String: return row[0]), ["seen", "told", "told", "told"])
+	var when: Array = heard.map(func(row: Array) -> float: return float(row[1]) / Engine.physics_ticks_per_second)
+	t.check("one after the other, within about a second", when.size() == 4 and when[1] > 0.1 and when[2] > when[1] and when[3] > when[2] and when[3] < 1.3, str(when))
+	t.check("then all of them are awake", made[1].all(func(enemy) -> bool: return not enemy.is_at_work()))
+	t.check("and the turn runs out", made[1].all(func(enemy) -> bool: return absf(enemy.rotation.x) < 0.02 and absf(enemy.rotation.z) < 0.02))
+
+
+func _a_hit_wakes_them() -> void:
+	var made: Array = await _pack(["prop_crew", "prop_crew"])
+	var heard := []
+	made[1][1].noticed.connect(func(cause: String): heard.append(cause))
+	var hp: float = made[1][1].hp
+	made[1][1].take_damage(1.0)
+	await _frames(0.1)
+	t.eq("a hit is noticed", heard, ["hit"])
+	t.check("and counts in full", made[1][1].hp < hp)
+
+
+func _a_slam_is_heard() -> void:
+	var made: Array = await _pack(["chaser", "chaser"], 60.0)
+	game.events.slammed.emit(made[1][0].global_position + Vector3(20, 0, 0), 1.0, 1.0)
+	await _frames(0.05)
+	t.check("a slam near by is heard", made[1].any(func(enemy) -> bool: return not enemy.is_at_work()))
+	made = await _pack(["chaser", "chaser"], 100.0)
+	game.events.slammed.emit(ball, 1.0, 1.0)
+	await _frames(0.05)
+	t.check("a slam far off is not", made[1].all(func(enemy) -> bool: return enemy.is_at_work()))
+
+
+# Rolling up slowly from behind gets nearer than racing in.
+func _quiet_gets_closer() -> void:
+	var gaps := []
+	for speed in [6.0, 28.0]:
+		var made: Array = await _pack(["lamp_swarm", "lamp_swarm"])
+		var gap := INF
+		for i in ceili(20.0 * Engine.physics_ticks_per_second):
+			if made[1].any(func(enemy) -> bool: return not enemy.is_at_work()):
+				break
+			var to: Vector3 = made[0].global_position - game.player.shown_position()
+			game.player.set_velocity_now(Vector3(to.x, 0.0, to.z).normalized() * speed)
+			await physics_frame
+			gap = Vector2(to.x, to.z).length()
+		gaps.append(gap)
+	t.check("a slow ball gets closer than a fast one", gaps[0] < gaps[1] - 3.0, "%.1f m against %.1f m" % gaps)
+	t.check("nobody sleeps through a ball at the door", gaps[0] > 6.0)
+
+
+func _sent_ones_come() -> void:
+	var made: Array = await _pack(["chaser", "chaser"], FAR, 2.0)
+	await _frames(3.0)
+	t.check("a pack that was sent does not stay at it", made[1].all(func(enemy) -> bool: return not enemy.is_at_work()))
+
+
+func _dead_hands_leave() -> void:
+	var made: Array = await _pack(["chaser", "chaser"])
+	made[1][0].take_damage(99999.0)
+	await _frames(1.6)
+	t.check("the other one is not left at work beside it", not is_instance_valid(made[1][1]) or not made[1][1].is_at_work())
+
+
+func _too_near() -> void:
+	var made: Array = await _pack(["chaser", "chaser"], 14.0)
+	await _frames(1.0)
+	t.check("nobody pretends right in front of the ball", made[1].all(func(enemy) -> bool: return not is_instance_valid(enemy) or not enemy.is_at_work()))
+
+
+# They wait at the line, go when the ball comes, stay beside it and get off at the end.
+func _barrel_race() -> void:
+	var row := {"from": Vector2(ball.x + 60.0, ball.z + 14.0), "to": Vector2(ball.x + 175.0, ball.z + 14.0), "waits": "line_up", "act": "derby",
+		"sound": "field_pump_relay_active", "starts_m": 48.0}
+	for hz in TICK_RATES:
+		var usual := Engine.physics_ticks_per_second
+		Engine.physics_ticks_per_second = hz
+		CampWork.clear(self)
+		game.player.reset_to(ball)
+		await _frames(0.1)
+		var pack := []
+		for i in 2:
+			pack.append(game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(row.from.x, row.from.y + 4.0 * i, 1.5)))
+		var race := CampWork.line_up(row, pack, game.ctx.root, game.ctx.player, game.ctx.terrain, game.events)
+		await _frames(2.0)
+		t.check("nobody starts before the ball comes, %d Hz" % hz, not race.racing() and pack.all(func(enemy) -> bool: return enemy.is_at_work()))
+		var beside := 0.0
+		for i in ceili(8.0 * hz):
+			game.player.set_velocity_now(Vector3(30.0, game.player.state.velocity.y, 0.0))
+			await physics_frame
+			var by: float = game.player.shown_position().x
+			if race.racing() and pack.any(func(enemy) -> bool: return is_instance_valid(enemy) and enemy.is_at_work() and absf(enemy.global_position.x - by) < 30.0):
+				beside += 1.0 / hz
+			if pack.all(func(enemy) -> bool: return not is_instance_valid(enemy) or not enemy.is_at_work()):
+				break
+		t.check("they race beside the ball, %d Hz" % hz, beside > 3.0, "%.1f s" % beside)
+		t.check("and are enemies again at the end, %d Hz" % hz, pack.all(func(enemy) -> bool: return not is_instance_valid(enemy) or not enemy.is_at_work()))
+		Engine.physics_ticks_per_second = usual
+	game.player.reset_to(ball)
+
+
+func _next_place() -> void:
+	await _pack(["chaser", "chaser"])
+	game.events.stage_content_cleared.emit("arena")
+	await _frames(0.05)
+	t.check("the next place starts without a scene", get_nodes_in_group(CampWork.GROUP).is_empty())

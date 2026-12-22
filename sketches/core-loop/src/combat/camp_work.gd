@@ -1,190 +1,509 @@
 extends Node3D
 
+# A pack at its nest before it has noticed the ball: somebody at work. One of
+# these stands at each nest and moves everybody on its little stage. It lets go
+# of them one after the other, the way a nudge goes through a crew.
+const Acts := preload("res://src/combat/camp_acts.gd")
 const Palette := preload("res://src/core/palette.gd")
-const Motion := preload("res://src/core/motion_prefs.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const Roster := preload("res://src/combat/roster.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+
 const SOUND := "res://assets/audio/foley/%s.wav"
-const HEAR_M := 160.0
-const TURN_S := 0.24
+const DRAWN_M := 170.0
+const OVERHEARD_M := 55.0
+const LOOK_EVERY_S := 0.1
+# What gives the ball away, as a share of the row's own `alert` distance.
+const BEHIND := 0.55
+const ABOVE := 0.45
+const ABOVE_M := 5.0
+const QUIET := 0.7
+const QUIET_SPEED := 9.0
+const LOUD_SPEED := 19.0
+const TOUCHING_M := 8.0
+const SLAM_M := 40.0
+# The start they get, then the turn towards the ball, then they are off.
+const START_S := 0.22
+const START_UP := 0.42
+const TURN_S := 0.5
+const TOLD_S := 0.3
+const TOLD_MOST_S := 1.1
+const FALL := 24.0
+# They arrive by crane. From where it sets them down they roll to their places.
+const PLACES_S := 0.6
+const TIDY_S := 9.0
+# A race down a slope keeps the ball company: a little ahead of it, never slower
+# than the first number, never faster than the second.
+const RUN_SPEED := Vector2(12.0, 46.0)
+const RUN_AHEAD_M := 9.0
+const RUN_PUSH := 24.0
+const LEAP_UP := 1.6
+const KEG_RADIUS := 0.62
 
-var busy := true
+const GROUP := "camp_work"
+
+static var _streams := {}
+
 var _player
-var _range_sq: float
-var _head := Node3D.new()
-var _tool := Node3D.new()
+var _terrain
+var _events: Node
+var _pack: Array[Dictionary] = []
+var _acts: Array[Dictionary] = []
+var _props: Array[Dictionary] = []
+var _clock := 0.0
+var _look := 0.0
+var _overheard := false
+# A pack sent after the ball only stops for a moment. One that lives here waits.
+var _patience := INF
+var _left := -1.0
 var _sound: AudioStreamPlayer3D
-var _phase := 0.0
-var _next_sound := 0.0
-var _turn := 0.0
-var _from := 0.0
-var _spot: float
-var _cue: String
-var _sparks: Array[MeshInstance3D] = []
+var _run := {}
+var _run_speed := 0.0
+var _travel := 0.0
+var _leap := 0.0
 
 
-func setup(row: Dictionary, player, facing: Vector3, height: float) -> void:
-	name = "CampWork"
-	_player = player
-	_range_sq = float(row.alert) ** 2
-	_spot = float(row.spot)
-	_phase = float(absi(hash(Vector3i(global_position.round()))) % 103) * 0.049
-	rotation.y = atan2(-facing.x, -facing.z)
-	add_child(_head)
-	_head.position.y = height * 0.74
-	_box(_head, Vector3(0, 0, -0.32), Vector3(1.15, 0.72, 1.04), Palette.CHARCOAL)
-	_box(_head, Vector3(0, 0.37, -0.35), Vector3(1.32, 0.16, 1.24), Palette.COPPER)
-	_box(_head, Vector3(0, 0, -0.86), Vector3(0.86, 0.26, 0.1), Palette.ARC, 1.1)
-	add_child(_tool)
-	_tool.position = Vector3(0, 0.1, -_spot)
-	_cue = row.cue
-	_fit(row.tool)
+static func _reset() -> void:
+	_streams.clear()
+
+
+# Called with the stage, so that no file is read while the ball rolls.
+static func warm() -> void:
+	for kind in Roster.ROWS:
+		var row: Dictionary = Roster.ROWS[kind].get("work", {})
+		if row.has("sound") and not _streams.has(row.sound):
+			_streams[row.sound] = load(SOUND % row.sound)
+
+
+static func clear(tree: SceneTree) -> void:
+	for node in tree.get_nodes_in_group(GROUP):
+		node.queue_free()
+
+
+# Puts a freshly delivered pack to work. Null when none of them has a trade, or
+# the ball is so near that it would see them arrive.
+static func gather(pack: Array, parent: Node3D, player, terrain, events: Node, facing: Vector3, patience := INF) -> Node3D:
+	var able := pack.filter(func(enemy) -> bool: return is_instance_valid(enemy) and enemy.can_work())
+	if able.is_empty() or not able.any(func(enemy) -> bool: return Roster.row(enemy.kind).has("work")):
+		return null
+	var node = new()
+	node.name = "CampWork"
+	node._player = player
+	node._terrain = terrain
+	node._events = events
+	node._patience = patience
+	parent.add_child(node)
+	node.add_to_group(GROUP)
+	if is_instance_valid(events) and events.has_signal("slammed"):
+		events.slammed.connect(node.heard_slam.unbind(2))
+	var middle := Vector3.ZERO
+	for enemy in able:
+		middle += enemy.global_position / able.size()
+	node.global_position = Vector3(middle.x, terrain.height(middle.x, middle.z), middle.z)
+	node.rotation.y = atan2(-facing.x, -facing.z)
+	node._cast(able)
+	return node
+
+
+# A race with a start and an end in the world. The row says who, from where, to
+# where, and how far before the start line the ball sets it off.
+static func line_up(row: Dictionary, pack: Array, parent: Node3D, player, terrain, events: Node) -> Node3D:
+	var way: Vector2 = (row.to - row.from).normalized()
+	var node = new()
+	node.name = "CampRace"
+	node._player = player
+	node._terrain = terrain
+	node._events = events
+	parent.add_child(node)
+	node.add_to_group(GROUP)
+	node.global_position = Vector3(row.from.x, terrain.height(row.from.x, row.from.y), row.from.y)
+	node.rotation.y = atan2(-way.x, -way.y)
+	node._run = {"way": Vector3(way.x, 0.0, way.y), "from": node.global_position, "length": row.from.distance_to(row.to), "starts_m": row.starts_m, "on": false}
+	var act: Dictionary = Acts.ACTS[row.waits]
+	var stage := {"act": act, "at": Vector3.ZERO, "beat": -1, "kind": pack[0].kind}
+	node._acts.append(stage)
+	for i in pack.size():
+		node._join(pack[i], stage, act.cast[i % act.cast.size()], false, Vector3.ZERO, 0.0)
+	for prop in act.props:
+		node._place(prop, stage)
+	node._run.act = row.act
+	node._add_sound(row.sound)
+	node._play(0.0)
+	return node
+
+
+func racing() -> bool:
+	return _run.get("on", false)
+
+
+func _race(ball: Vector3, delta: float) -> void:
+	var to_ball: Vector3 = ball - _run.from
+	var along: float = to_ball.dot(_run.way)
+	var pace: float = _player.planar_velocity().dot(_run.way)
+	if not _run.on:
+		if along > -float(_run.starts_m) and pace > QUIET_SPEED * 0.5:
+			_go()
+		return
+	_leap += delta
+	if _leap < PLACES_S * 0.5:
+		return
+	var want := clampf(pace + (along + RUN_AHEAD_M - _travel) * 0.8, RUN_SPEED.x, RUN_SPEED.y)
+	_run_speed = move_toward(_run_speed, want, RUN_PUSH * delta)
+	_travel += _run_speed * delta
+	global_position = _run.from + _run.way * _travel
+	if _travel >= float(_run.length):
+		for hand in _pack.duplicate():
+			if is_instance_valid(hand.enemy) and hand.woken < 0.0:
+				hand.enemy.notice("seen")
+
+
+func _go() -> void:
+	_run.on = true
+	_clock = 0.0
+	var act: Dictionary = Acts.ACTS[_run.act]
+	var stage: Dictionary = _acts[0]
+	stage.act = act
+	stage.beat = -1
+	for i in _pack.size():
+		_pack[i].track = act.cast[i % act.cast.size()]
+		if is_instance_valid(_pack[i].enemy):
+			_pack[i].from = _pack[i].enemy.global_position
+	var row := 0
+	for prop in _props:
+		if prop.row.get("stays", false):
+			prop.loose = true
+			continue
+		prop.keys = act.props[row].keys
+		row += 1
+	_overheard = true
+	_say("pack_work", stage)
+
+
+# Everybody of one trade plays one act. Who has none joins the first act as its
+# second hand, or stands by.
+func _cast(able: Array) -> void:
+	var trades := {}
+	var idle := []
+	for enemy in able:
+		var row: Dictionary = Roster.row(enemy.kind).get("work", {})
+		if row.is_empty() or not Acts.ACTS.has(row.act):
+			idle.append(enemy)
+		elif trades.has(row.act):
+			trades[row.act].append(enemy)
+		else:
+			trades[row.act] = [enemy]
+	var slot := 0
+	for act_name in trades:
+		var players: Array = trades[act_name]
+		var act: Dictionary = Acts.ACTS[act_name]
+		while players.size() < act.cast.size() and not idle.is_empty():
+			players.append(idle.pop_front())
+		var row: Dictionary = Roster.row(players[0].kind).work
+		var stage := {"act": act, "at": Vector3(13.0 * (float(slot) - (trades.size() - 1) * 0.5), 0.0, 0.0), "beat": -1, "kind": players[0].kind}
+		_acts.append(stage)
+		var tracks := Acts.cast_of(act, players.size())
+		for i in players.size():
+			var stands := i >= tracks.size()
+			_join(players[i], stage, Acts.BYSTANDER if stands else tracks[i], stands,
+				Vector3(3.2 * (i - tracks.size()) - 3.0, 0.0, 5.6) if stands else Vector3.ZERO, float(row.alert))
+		for prop in act.props:
+			_place(prop, stage)
+		slot += 1
+	for i in idle.size():
+		_join(idle[i], _acts[0], Acts.BYSTANDER, true, Vector3(3.4 * i - 4.0, 0.0, 6.4), 32.0)
+	_add_sound(Roster.row(_acts[0].kind).work.get("sound", ""))
+	_play(0.0)
+
+
+func _add_sound(trade: String) -> void:
 	_sound = AudioStreamPlayer3D.new()
 	_sound.name = "WorkSound"
-	_sound.stream = load(SOUND % row.sound)
+	_sound.stream = _streams.get(trade)
 	_sound.bus = &"SFX"
 	_sound.volume_db = -12.0
 	_sound.unit_size = 30.0
-	_sound.max_distance = HEAR_M
+	_sound.max_distance = DRAWN_M
 	add_child(_sound)
-	step(0.0)
 
 
-func _fit(tool: String) -> void:
-	match tool:
-		"torch":
-			_welder()
-		"ram":
-			_box(self, Vector3(0, -0.68, -_spot), Vector3(2.1, 0.45, 1.4), Palette.VERDIGRIS)
-			_box(self, Vector3(0, -0.39, -_spot), Vector3(1.35, 0.17, 1.0), Palette.COPPER)
-			_box(_tool, Vector3(0, 0.45, 0), Vector3(0.3, 1.2, 0.3), Palette.STEEL)
-			_box(_tool, Vector3.ZERO, Vector3(0.95, 0.46, 0.75), Palette.BRASS)
-		"magnet", "hook":
-			_box(_tool, Vector3(0, 0.8, 0.8), Vector3(0.25, 0.22, 2.1), Palette.STEEL)
-			_box(_tool, Vector3(0, 0.4, 0), Vector3(0.13, 0.95, 0.13), Palette.CABLE)
-			if tool == "magnet":
-				_box(_tool, Vector3.ZERO, Vector3(1.1, 0.28, 0.74), Palette.COPPER)
-				for i in 3:
-					_box(_tool, Vector3(0, -0.24 - i * 0.14, 0), Vector3(1.92, 0.11, 1.1), Palette.SLATE)
-			else:
-				_box(_tool, Vector3(0, -0.42, 0), Vector3(0.6, 0.88, 0.6), Palette.SODIUM, 1.2)
-				for y in [-0.94, 0.08]:
-					_box(_tool, Vector3(0, y, 0), Vector3(0.88, 0.16, 0.88), Palette.CHARCOAL)
-		"jack":
-			_box(_tool, Vector3.ZERO, Vector3(0.32, 3.1, 0.42), Palette.COPPER)
-			_box(_tool, Vector3(0, 1.49, 0), Vector3(2.6, 0.32, 0.58), Palette.SANDSTONE)
-			for side in [-1, 1]:
-				_box(_tool, Vector3(0.4 * side, 1.0, 0), Vector3(0.19, 1.2, 0.32), Palette.BRASS).rotation.z = -0.8 * side
-		"auger":
-			_box(_tool, Vector3.ZERO, Vector3(0.34, 2.6, 0.34), Palette.STEEL)
-			for i in 6:
-				var tooth := _box(_tool, Vector3(0, -1.0 + i * 0.29, 0), Vector3(0.65 + i * 0.09, 0.21, 0.34), Palette.BRASS)
-				tooth.rotation.y = i * 0.74
-		"shears":
-			_box(self, Vector3(0, 0.1, -_spot), Vector3(3.6, 0.13, 0.13), Palette.SAND)
-			for side in [-1, 1]:
-				_box(_tool, Vector3.ZERO, Vector3(1.8, 0.17, 0.24), Palette.STEEL).rotation.z = side * 0.5
-			_box(_tool, Vector3.ZERO, Vector3(0.46, 0.46, 0.42), Palette.COPPER)
-		"yard":
-			_box(_tool, Vector3(0, 0.8, 0), Vector3(3.0, 0.16, 0.16), Palette.COPPER)
-			for i in 5:
-				var cloth := _box(_tool, Vector3(0.22 * i, 0.58 - i * 0.41, -0.12 * sin(i * 0.78)),
-					Vector3(2.52 - 0.44 * i, 0.45, 0.1), Palette.SAND if i != 1 else Palette.VERDIGRIS)
-				cloth.rotation.x = 0.22 * cos(i * 0.78)
-		"drum":
-			_box(self, Vector3(0, -0.72, -_spot), Vector3(0.42, 1.6, 0.42), Palette.CHARCOAL)
-			for i in 3:
-				_box(_tool, Vector3(0, -0.3 + i * 0.21, 0), Vector3(1.4, 0.18, 1.4), Palette.SAND).rotation.y = i * 0.45
-			_box(_tool, Vector3(0.9, 0.25, 0), Vector3(1.85, 0.17, 0.19), Palette.COPPER)
+func _join(enemy, stage: Dictionary, track, stands: bool, offset: Vector3, alert: float) -> void:
+	_pack.append({"enemy": enemy, "stage": stage, "track": track, "stands": stands, "offset": offset, "alert": alert,
+		"cause": "", "tell": INF, "woken": -1.0, "yaw": 0.0, "seat": _pack.size(), "from": enemy.global_position})
+	enemy.start_work(self)
 
 
-func _welder() -> void:
-	for side in [-1.0, 1.0]:
-		_box(self, Vector3(side * 0.6, -0.31, -_spot * 0.58), Vector3(0.14, 0.22, _spot), Palette.CHARCOAL)
-		_box(self, Vector3(side * 0.6, -0.51, -_spot * 0.52), Vector3(0.11, 0.12, _spot), Palette.COPPER).rotation.x = 0.42
-	_box(self, Vector3(0, -0.14, -_spot), Vector3(2.2, 0.18, 1.0), Palette.RUST)
-	_box(self, Vector3(0, -0.02, -_spot), Vector3(1.85, 0.09, 0.46), Palette.STEEL)
-	_box(_tool, Vector3(0, 0.48, 0.16), Vector3(0.24, 1.0, 0.24), Palette.BRASS).rotation.x = 0.34
-	_box(_tool, Vector3(0, 0.82, 0.72), Vector3(0.24, 0.24, 1.36), Palette.CHARCOAL)
-	_box(_tool, Vector3.ZERO, Vector3(0.23, 0.18, 0.24), Palette.ICE, 1.5)
-	for i in 9:
-		_sparks.append(_box(_tool, Vector3.ZERO, Vector3(0.06, 0.34, 0.06), Palette.SODIUM, 1.2))
+func _place(prop: Dictionary, stage: Dictionary) -> void:
+	var view := MeshInstance3D.new()
+	view.name = String(prop.mesh).capitalize()
+	view.mesh = PropMeshes.cached_mesh("camp/" + prop.mesh, _build.bind(prop.mesh))
+	view.material_override = EnemyModelKit.shared_archetype_material("wreck_shell", {
+		"use_vertex_color": true, "metallic": 0.14, "roughness": 0.5, "tex_scale": 0.7})
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.visibility_range_end = DRAWN_M
+	add_child(view)
+	_props.append({"view": view, "row": prop, "keys": prop.keys, "stage": stage, "size": float(prop.get("size", 1.0)), "flying": Vector3.ZERO, "loose": false})
 
 
-func _box(parent: Node3D, at: Vector3, size: Vector3, tint: Color, light := 0.0) -> MeshInstance3D:
-	var part := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh.material = Palette.solid(tint, light)
-	part.mesh = mesh
-	part.position = at
-	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(part)
-	return part
+func working(enemy) -> bool:
+	return _pack.any(func(hand: Dictionary) -> bool: return hand.enemy == enemy and hand.woken < 0.0)
 
 
-func alert() -> void:
-	if not busy:
-		return
-	busy = false
-	_sound.stop()
-	_from = _head.rotation.y
-	_tool.hide()
-	for child in get_children():
-		if child is MeshInstance3D:
-			child.hide()
+# This one noticed. The others hear it from their neighbour, nearest first.
+func wake(enemy, cause: String) -> void:
+	for hand in _pack:
+		if hand.enemy == enemy and hand.woken < 0.0:
+			hand.woken = 0.0
+			hand.cause = cause
+			hand.yaw = enemy.rotation.y
+			if racing():
+				_let_roll(hand)
+			enemy.noticed.emit(cause)
+			if cause != "told":
+				_tell_from(enemy)
+			return
 
 
-func step(dt: float) -> bool:
+# Whoever jumps off leaves the barrel to roll on by itself.
+func _let_roll(hand: Dictionary) -> void:
+	var keg: int = hand.seat
+	if keg < _props.size() and not _props[keg].loose:
+		_props[keg].loose = true
+		_props[keg].flying = _run.way * _run_speed + Vector3.UP * 2.0
+
+
+func _tell_from(enemy) -> void:
+	var from: Vector3 = enemy.global_position
+	var asleep := _pack.filter(func(hand: Dictionary) -> bool: return hand.woken < 0.0 and is_instance_valid(hand.enemy))
+	asleep.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.enemy.global_position.distance_squared_to(from) < b.enemy.global_position.distance_squared_to(from))
+	var step := minf(TOLD_S, TOLD_MOST_S / maxf(1.0, asleep.size()))
+	for i in asleep.size():
+		asleep[i].tell = minf(asleep[i].tell, _clock + step * (i + 1))
+
+
+# Dead, or called away.
+func leave(enemy) -> void:
+	_pack = _pack.filter(func(hand: Dictionary) -> bool: return hand.enemy != enemy)
+
+
+func _first_awake(cause: String) -> void:
+	for hand in _pack:
+		if hand.woken < 0.0 and is_instance_valid(hand.enemy):
+			hand.enemy.notice(cause)
+			return
+
+
+func heard_slam(at: Vector3) -> void:
+	for hand in _pack:
+		if hand.woken < 0.0 and is_instance_valid(hand.enemy) and hand.enemy.global_position.distance_to(at) < SLAM_M:
+			hand.enemy.notice("heard")
+			return
+
+
+func _physics_process(delta: float) -> void:
+	_clock += delta
 	var ball: Vector3 = _player.shown_position()
-	var d2 := global_position.distance_squared_to(ball)
-	if d2 <= _range_sq:
-		alert()
-	if not busy:
-		_turn += dt
-		var to := to_local(ball)
-		var t := smoothstep(0.0, TURN_S, _turn)
-		_head.rotation = Vector3(lerpf(-0.42, 0.0, t), lerp_angle(_from, atan2(-to.x, -to.z), t), 0.0)
-		_head.scale = Vector3.ONE * maxf(0.01, 1.0 - smoothstep(0.16, TURN_S, _turn))
-		return _turn < TURN_S
-	if d2 > HEAR_M * HEAR_M:
-		return true
-	_phase += dt
-	_next_sound -= dt
-	if _next_sound <= 0.0:
-		_sound.play()
-		_next_sound = 2.85 + 0.73 * sin(_phase * 1.35)
-	var sweep := sin(_phase * 1.95)
-	_head.rotation = Vector3(-0.42, -sweep * 0.46, 0)
-	match _cue:
-		"patch":
-			_tool.position.y = -0.08 + absf(sweep) * 0.98
-		"carry":
-			_tool.position = Vector3(sweep * 0.83, 0.4 + 0.3 * cos(_phase * 3.9), -_spot)
+	if not _run.is_empty() and not _pack.is_empty():
+		_race(ball, delta)
+	var away := global_position.distance_to(ball)
+	_look -= delta
+	if _look <= 0.0 and _run.is_empty():
+		_look = LOOK_EVERY_S
+		if _clock > _patience:
+			_patience = INF
+			_first_awake("heard")
+		_watch(ball)
+	for hand in _pack.duplicate():
+		if not is_instance_valid(hand.enemy):
+			_pack.erase(hand)
+		elif hand.woken >= 0.0:
+			_startle(hand, ball, delta)
+		elif _clock >= hand.tell:
+			hand.enemy.notice("told")
+	if away < DRAWN_M:
+		_play(delta)
+	_kick(ball, delta)
+	if _pack.is_empty():
+		_pack_up(delta, away)
+
+
+# One look a tenth of a second is plenty for somebody who is busy.
+func _watch(ball: Vector3) -> void:
+	var speed: float = _player.planar_velocity().length()
+	var near := INF
+	for hand in _pack:
+		if hand.woken >= 0.0 or not is_instance_valid(hand.enemy):
+			continue
+		var to: Vector3 = ball - hand.enemy.global_position
+		var far := to.length()
+		near = minf(near, far)
+		var reach: float = hand.alert
+		var ahead: float = -hand.enemy.global_basis.z.dot(to / maxf(0.01, far))
+		var loud := speed > LOUD_SPEED
+		if ahead < 0.1 and not loud:
+			reach *= BEHIND
+		if to.y > ABOVE_M and to.y > far * 0.3:
+			reach *= ABOVE
+		if speed < QUIET_SPEED:
+			reach *= QUIET
+		if far < maxf(TOUCHING_M, reach):
+			hand.enemy.notice("heard" if ahead < 0.1 else "seen")
+			return
+	if near < OVERHEARD_M and not _overheard:
+		_overheard = true
+		_say("pack_idle", _acts[0])
+
+
+func _say(signal_name: String, stage: Dictionary) -> void:
+	if is_instance_valid(_events) and _events.has_signal(signal_name):
+		_events.emit_signal(signal_name, stage.kind, to_global(stage.at))
+
+
+func _play(delta: float) -> void:
+	for stage in _acts:
+		var act: Dictionary = stage.act
+		var beat := floori((_clock - float(act.beat)) / float(act.loop))
+		if beat > stage.beat and delta > 0.0:
+			stage.beat = beat
+			if _pack.any(func(hand: Dictionary) -> bool: return hand.stage == stage and hand.woken < 0.0):
+				if _sound.stream != null:
+					_sound.play()
+				if _overheard:
+					_say("pack_work", stage)
+	for hand in _pack:
+		if hand.woken >= 0.0 or not is_instance_valid(hand.enemy):
+			continue
+		var act: Dictionary = hand.stage.act
+		var pose := Acts.pose(hand.track, _clock, 0.0 if hand.stands else float(act.loop), act.get("smooth", false))
+		var spot := to_global(hand.stage.at + hand.offset + pose[0] * Vector3(1.0, 0.0, 1.0))
+		spot.y = _terrain.height(spot.x, spot.z) + hand.enemy.half_height + pose[0].y
+		var turn: Vector3 = pose[1]
+		if _clock < PLACES_S:
+			spot = hand.from.lerp(spot, smoothstep(0.0, 1.0, _clock / PLACES_S))
+			if racing():
+				spot.y += LEAP_UP * sin(PI * _clock / PLACES_S)
+		hand.enemy.global_transform = Transform3D(Basis(Vector3.UP, rotation.y) * Basis.from_euler(turn), spot)
+	for prop in _props:
+		if prop.loose or not is_instance_valid(prop.view) or not (racing() or _busy(prop.stage)):
+			continue
+		var pose := Acts.pose(prop.keys, _clock, float(prop.stage.act.loop))
+		var spot := to_global(prop.stage.at + pose[0] * Vector3(1.0, 0.0, 1.0))
+		spot.y = _terrain.height(spot.x, spot.z) + pose[0].y
+		var turn := Basis.from_euler(pose[1])
+		if prop.row.get("spins", false):
+			turn = turn * Basis(Vector3.RIGHT, -_travel / (KEG_RADIUS * prop.size))
+		prop.view.global_transform = Transform3D(Basis(Vector3.UP, rotation.y) * turn * Basis.from_scale(Vector3.ONE * prop.size), spot)
+
+
+# As soon as one of them has noticed, the tools of that act stay as they are.
+func _busy(stage: Dictionary) -> bool:
+	return _pack.any(func(hand: Dictionary) -> bool: return hand.stage == stage) \
+		and not _pack.any(func(hand: Dictionary) -> bool: return hand.stage == stage and hand.woken >= 0.0)
+
+
+# A start, a turn towards the ball, and then it belongs to itself again.
+func _startle(hand: Dictionary, ball: Vector3, delta: float) -> void:
+	hand.woken += delta
+	var enemy = hand.enemy
+	var to: Vector3 = ball - enemy.global_position
+	var t := clampf(hand.woken / TURN_S, 0.0, 1.0)
+	var hop := sin(PI * clampf(hand.woken / START_S, 0.0, 1.0)) * START_UP
+	var last := sin(PI * clampf((hand.woken - delta) / START_S, 0.0, 1.0)) * START_UP
+	enemy.global_position.y += hop - last
+	enemy.global_basis = Basis(Vector3.UP, lerp_angle(hand.yaw, atan2(-to.x, -to.z), smoothstep(0.3, 1.0, t)))
+	if t >= 1.0:
+		_pack.erase(hand)
+		enemy.end_work()
+
+
+func _kick(ball: Vector3, delta: float) -> void:
+	for prop in _props:
+		if not is_instance_valid(prop.view) or not prop.row.get("kick", false):
+			continue
+		var view: MeshInstance3D = prop.view
+		if not prop.loose:
+			var gap := view.global_position - ball
+			var push: Vector3 = _player.planar_velocity()
+			if Vector2(gap.x, gap.z).length() > Tuning.RADIUS + 0.7 or absf(gap.y) > 3.0 or push.length() < 3.0:
+				continue
+			prop.loose = true
+			prop.flying = push * 0.9 + Vector3.UP * (3.0 + push.length() * 0.18)
+		if prop.flying == Vector3.ZERO:
+			continue
+		prop.flying.y -= FALL * delta
+		view.global_position += prop.flying * delta
+		view.global_rotate(Vector3.UP.cross(prop.flying).normalized() if absf(prop.flying.x) + absf(prop.flying.z) > 0.1 else Vector3.RIGHT, prop.flying.length() * 0.6 * delta)
+		var ground: float = _terrain.height(view.global_position.x, view.global_position.z) + 0.4
+		if view.global_position.y < ground:
+			view.global_position.y = ground
+			prop.flying = Vector3(prop.flying.x * 0.6, -prop.flying.y * 0.35, prop.flying.z * 0.6)
+			if prop.flying.length() < 1.5:
+				prop.flying = Vector3.ZERO
+
+
+# Nobody is left. What they used lies about until the ball has gone by.
+func _pack_up(delta: float, away: float) -> void:
+	_left = maxf(0.0, _left) + delta
+	if _left > TIDY_S or away > DRAWN_M:
+		queue_free()
+
+
+static func _build(mesh: String) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	match mesh:
+		"barrel":
+			_barrel(st, Transform3D.IDENTITY)
+		"keg":
+			_barrel(st, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.85, 0, 0)))
+		"chequers":
+			for i in 12:
+				for j in 2:
+					_box(st, Vector3(i - 5.5, 0.05, j - 0.5), Vector3(0.98, 0.1, 0.98), Palette.LEDGER_CREAM if (i + j) % 2 == 0 else Palette.CHARCOAL)
 		"prop":
-			_tool.rotation.z = 0.26 * (sweep - 1.0)
-			_tool.position.y = 0.15 + 0.36 * sweep
-		"drill":
-			_tool.rotation.y = _phase * 4.2
-			_tool.position.y = 0.15 + 0.42 * sweep
-		"lamp":
-			_tool.position.y = 0.48 + 0.65 * sweep
-			_tool.rotation.z = 0.28 * cos(_phase * 1.95)
-		"splice":
-			_tool.position.x = sweep * 0.65
-			_tool.get_child(0).rotation.z = -absf(sweep) * 0.55
-			_tool.get_child(1).rotation.z = absf(sweep) * 0.55
-		"sail":
-			_tool.position.y = 0.58 * sweep
-			_tool.rotation.y = 0.38 * cos(_phase * 1.95)
-		"lash":
-			_tool.rotation.y = _phase * 1.5
-			_tool.position.y = 0.18 * sweep
-		"weld":
-			_tool.position.x = sweep * 0.8
-	if not _sparks.is_empty() and not Motion.reduced_motion:
-		for i in _sparks.size():
-			var t := fmod(_phase * 1.9 + i * 0.38, 1.0)
-			var v := Vector3(cos(i * 4.3), 1.8 + sin(i * 5.1) * 0.45, sin(i * 4.3))
-			_sparks[i].position = v * t - Vector3.UP * 1.8 * t * t
-			_sparks[i].rotation.z = atan2(-v.x, v.y - t * 3.6)
-			_sparks[i].scale = Vector3.ONE * (1.0 - t)
-	return true
+			_cyl(st, Vector3(0, 1.75, 0), 0.24, 0.24, 3.3, Palette.SANDSTONE)
+			_box(st, Vector3(0, 0.1, 0), Vector3(1.0, 0.2, 1.0), Palette.CHARCOAL)
+			_box(st, Vector3(0, 3.45, 0), Vector3(1.5, 0.24, 0.9), Palette.COPPER)
+			_cyl(st, Vector3(0, 1.1, 0), 0.33, 0.33, 0.2, Palette.BRASS)
+			_cyl(st, Vector3(0, 2.5, 0), 0.33, 0.33, 0.2, Palette.BRASS)
+		"plumb":
+			_box(st, Vector3(0, 1.75, 0), Vector3(0.05, 3.1, 0.05), Palette.LEDGER_CREAM)
+			_cyl(st, Vector3(0, 0.35, 0), 0.02, 0.2, 0.42, Palette.BRASS)
+			_box(st, Vector3(0, 3.3, 0.4), Vector3(0.1, 0.1, 0.95), Palette.CHARCOAL)
+		"line":
+			_box(st, Vector3(0, 4.05, 0), Vector3(7.4, 0.07, 0.07), Palette.SAND)
+			for side in [-1.0, 1.0]:
+				_cyl(st, Vector3(side * 3.7, 2.05, 0), 0.13, 0.11, 4.1, Palette.CHARCOAL)
+				_box(st, Vector3(side * 3.7, 0.08, 0), Vector3(0.9, 0.16, 0.9), Palette.RUST)
+		"lantern":
+			_box(st, Vector3(0, 0.72, 0), Vector3(0.05, 0.75, 0.05), Palette.SAND)
+			_cyl(st, Vector3(0, 0.36, 0), 0.34, 0.1, 0.2, Palette.CHARCOAL)
+			_cyl(st, Vector3(0, 0.0, 0), 0.3, 0.3, 0.52, Palette.SODIUM)
+			_cyl(st, Vector3(0, -0.32, 0), 0.36, 0.36, 0.14, Palette.CHARCOAL)
+		_:
+			_box(st, Vector3.ZERO, Vector3(0.9, 0.05, 0.6), Palette.LEDGER_CREAM)
+			_box(st, Vector3(0.3, 0.04, 0.1), Vector3(0.35, 0.05, 0.5), Palette.VERDIGRIS)
+	st.index()
+	return st.commit()
+
+
+static func _barrel(st: SurfaceTool, xf: Transform3D) -> void:
+	for row in [[0.85, KEG_RADIUS, 1.7, Palette.RUST], [0.2, 0.68, 0.14, Palette.CHARCOAL], [0.85, 0.68, 0.14, Palette.CHARCOAL], [1.5, 0.68, 0.14, Palette.CHARCOAL],
+			[1.72, 0.5, 0.06, Palette.SAND], [-0.02, 0.5, 0.06, Palette.SAND]]:
+		st.set_color((row[3] as Color).srgb_to_linear())
+		PropMeshes.bevel_cyl(st, Vector3(0, row[0], 0), row[1], row[1], row[2], 12, 0.03, 0.5, xf)
+	# A stripe down its side shows that it rolls.
+	for turn in [0.0, PI]:
+		st.set_color(Palette.SAND.srgb_to_linear())
+		PropMeshes.bevel_box(st, Vector3(0, 0.85, 0.64), Vector3(0.34, 1.5, 0.08), 0.02, 0.5, xf * Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO))
+
+
+static func _box(st: SurfaceTool, at: Vector3, size: Vector3, tint: Color) -> void:
+	st.set_color(tint.srgb_to_linear())
+	PropMeshes.bevel_box(st, Vector3.ZERO, size, 0.03, 0.5, Transform3D(Basis.IDENTITY, at))
+
+
+static func _cyl(st: SurfaceTool, at: Vector3, lower: float, upper: float, height: float, tint: Color) -> void:
+	st.set_color(tint.srgb_to_linear())
+	PropMeshes.bevel_cyl(st, at, lower, upper, height, 12, 0.03)

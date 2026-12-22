@@ -93,6 +93,7 @@ static var rim_color := Palette.ARC
 # The amount only says whether a blow hurts: combat sizes it by the damage rule.
 signal hit_player(amount: float, shove: Vector3)
 signal died(at: Vector3, scrap_value: int)
+signal noticed(cause: String)
 signal attack_phase(facts: Dictionary)
 
 const LAUNCH_SHOVE := 14.0
@@ -876,8 +877,7 @@ func knockdown_left() -> float:
 
 
 func knock(direction: Vector3, force: float) -> void:
-	if at_work():
-		_work.alert()
+	notice("hit")
 	if _dead or direction.length_squared() < 0.0001:
 		return
 	_flush_soa_clocks()
@@ -1150,8 +1150,8 @@ func impact_look() -> Dictionary:
 func take_damage(amount: float) -> float:
 	if _dead:
 		return 0.0
-	if amount > 0.0 and at_work():
-		_work.alert()
+	if amount > 0.0:
+		notice("hit")
 	var removed := minf(amount, hp)
 	hp -= amount
 	if hp <= 0.0:
@@ -1514,34 +1514,51 @@ func _flat_to_ball() -> Vector3:
 	return to
 
 
-# Only assigned on delivery to a nest or an outpost, never on a road spawn.
-func start_work(player, facing: Vector3) -> bool:
-	var task: Dictionary = _Roster.row(kind).get("work", {})
-	if task.is_empty() or _work != null or _dead or is_telegraphing() or not _elite_attack.is_empty():
-		return false
-	if global_position.distance_squared_to(player.shown_position()) <= float(task.alert) ** 2:
-		return false
-	_work = CampWork.new()
-	add_child(_work)
-	_work.setup(task, player, facing, half_height / body_size)
+# Something a pack does at its nest until one of them notices the ball. The
+# scene moves the body; nothing here does while it lasts.
+func can_work() -> bool:
+	return _work == null and not _dead and not is_telegraphing() and _elite_attack.is_empty()
+
+
+func start_work(scene: CampWork) -> void:
+	_work = scene
 	_refresh_priority()
 	soa_dirty = true
 	set_lod_tier(LodTier.NEAR)
 	_sync_step_rate()
-	return true
 
 
 func at_work() -> bool:
-	return _work != null and _work.busy
+	return is_instance_valid(_work) and _work.working(self)
+
+
+func is_at_work() -> bool:
+	return at_work()
+
+
+# "seen", "heard", "hit" or "told".
+func notice(cause: String) -> void:
+	if at_work():
+		_work.wake(self, cause)
+
+
+# Each kind turns to the ball about this fast by itself, so the turn it was
+# left with runs out at the same pace and the body never jerks.
+const WORK_TURN_RATE := 14.0
+
+
+func end_work() -> void:
+	_work = null
+	velocity = Vector3.ZERO
+	_refresh_priority()
+	_sync_step_rate()
 
 
 func _leave_work() -> void:
-	if _work == null:
-		return
-	_work.queue_free()
+	if is_instance_valid(_work):
+		_work.leave(self)
 	_work = null
-	_refresh_priority()
-	soa_dirty = true
+	rotation = Vector3.ZERO
 
 
 func can_rally() -> bool:
@@ -2206,13 +2223,6 @@ func _advance_lod_clocks(dt: float) -> void:
 
 
 func _lod_base_step(dt: float) -> void:
-	if _work != null:
-		if not _in_play():
-			return
-		if not _work.step(dt):
-			_leave_work()
-		elif at_work():
-			return
 	if not _elite_attack.is_empty() and _in_play() and is_instance_valid(target):
 		_step_elite_attack(dt)
 	if not _clips_tried:
@@ -2220,6 +2230,14 @@ func _lod_base_step(dt: float) -> void:
 		_clips = EnemyClips.seat(self)
 		if is_instance_valid(_clips):
 			_sync_step_rate()
+	if _work != null:
+		if is_instance_valid(_work):
+			return
+		end_work()
+	if rotation != Vector3.ZERO and not _dead:
+		rotation.y = lerp_angle(rotation.y, 0.0, 1.0 - exp(-WORK_TURN_RATE * dt))
+		if absf(rotation.y) < 0.01:
+			rotation = Vector3.ZERO
 	if lod_tier == LodTier.FAR:
 		return
 	_step_arrival(dt)
