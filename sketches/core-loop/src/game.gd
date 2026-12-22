@@ -94,6 +94,8 @@ const MOTION_STATIC_SPECS := [
 	[FLOURISH_PLAYER_PATH, "reduced_motion"],
 ]
 const GAMEPLAY_BG_PATHS := [
+	CLASS_CARD_PATH,
+	CLASS_PREVIEW_PATH,
 	WORLD_PATH,
 	COMBAT_PATH,
 	BUILD_PATH,
@@ -261,6 +263,7 @@ var _menu_music: AudioStreamPlayer
 var _menu_ready := false
 var _gameplay_ready := false
 var _pending_play_action := ""
+var _pending_pilot := -1
 var _gameplay_bg_queue: Array[String] = []
 var _gameplay_bg_inflight := ""
 var _gameplay_bg_total := 0
@@ -305,7 +308,7 @@ func gameplay_ready() -> bool:
 
 
 func play_pending() -> bool:
-	return not _pending_play_action.is_empty()
+	return _pending_pilot >= 0 or not _pending_play_action.is_empty()
 
 
 func reduced_motion_on() -> bool:
@@ -327,12 +330,27 @@ func _gameplay_stage_label() -> String:
 
 
 func request_play(action := "start") -> void:
-	if _gameplay_ready:
+	if _gameplay_ready or (action == "start" and screens != null and screens.roster_ready()):
 		_run_play_action(action)
 		return
 	_pending_play_action = action
 	if screens != null:
 		screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
+
+
+# Prepare the roster independently of the park. A player can read or turn a pilot
+# as soon as the pictures arrive, even while the run context is still absent.
+func _step_roster() -> void:
+	if screens == null or not _bg_loaded.has(CLASS_CARD_PATH):
+		return
+	if flow.state_name() == "title" and not screens.roster_ready():
+		screens.prepare_card()
+	if _pending_play_action == "start" and screens.roster_ready():
+		_pending_play_action = ""
+		screens.sync_play_waiting(false, 1.0)
+		flow.press_start()
+	if _bg_loaded.has(CLASS_PREVIEW_PATH):
+		screens.prepare_preview(_bg_loaded[CLASS_PREVIEW_PATH])
 
 
 func _run_play_action(action: String) -> void:
@@ -605,8 +623,7 @@ func _step_gameplay_bg_load() -> void:
 		screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 	if _gameplay_bg_inflight.is_empty() and _gameplay_bg_queue.is_empty():
 		_boot("bg_scripts_loaded")
-		# A queued Play enters class selection in the same frame as setup
-		# completes. Read its required menu scripts while we build the world.
+		# Read the workshop and pause menu while we build the world.
 		for step in RUN_MENU_STEPS:
 			_bg_queue.append(MENU_PATHS[step])
 		_gameplay_setup_step = 0
@@ -774,7 +791,7 @@ func _setup_gameplay_controls() -> void:
 	hud = _take_script(HUD_PATH).new()
 	hud.name = "Hud"
 	add_child(hud)
-	hud.setup(self)
+	hud.setup(self, screens.ui_profile)
 	if screens != null:
 		screens.bind_hud()
 		screens.bind_run_moments()
@@ -846,7 +863,12 @@ func _finish_gameplay_ready() -> void:
 		add_child(sitting_notes)
 	if dev and not test_mode:
 		load("res://src/dev/dev_console.gd").hook(self)
-	if not _pending_play_action.is_empty():
+	if _pending_pilot >= 0:
+		var index := _pending_pilot
+		_pending_pilot = -1
+		if flow.state_name() == "class_select":
+			pick_pilot(index)
+	elif not _pending_play_action.is_empty():
 		var action := _pending_play_action
 		_pending_play_action = ""
 		_run_play_action(action)
@@ -1645,6 +1667,8 @@ func _process(delta: float) -> void:
 	if _dead_c_latched and not Input.is_physical_key_pressed(KEY_C):
 		_dead_c_latched = false
 	_step_gameplay_bg_load()
+	if not _gameplay_ready:
+		_step_roster()
 	if _menu_music != null:
 		_step_menu_music(delta)
 	if test_mode:
@@ -1912,6 +1936,8 @@ func hold_for_dev(on: bool) -> void:
 
 
 func _on_flow_changed(_state: String) -> void:
+	if _state != "class_select":
+		_pending_pilot = -1
 	var playing: bool = flow.in_play()
 	if keyboard != null:
 		keyboard.walk = false
@@ -1954,6 +1980,12 @@ func stamp_launch_take(part_id: String) -> void:
 
 
 func pick_pilot(index: int) -> void:
+	if not _gameplay_ready:
+		if _pending_pilot < 0 and flow.state_name() == "class_select":
+			_pending_pilot = index
+			screens.wait_for_park(index)
+			screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
+		return
 	cover_park(false)
 	launch_take.live = _take_live()
 	launch_take.destination(ctx.stages.of(1))

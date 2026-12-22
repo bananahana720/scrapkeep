@@ -3,7 +3,7 @@ extends SceneTree
 
 # Verifies Question C: main.tscn loads only the minimal title+menu script graph before
 # SCRAPKEEP_MENU_READY, Settings/Help/Quit work immediately while gameplay scripts compile in
-# the background, an early Play press is held cleanly and fires the instant gameplay finishes,
+# the background, early Play opens portraits and a pending pilot pick can be cancelled,
 # and full pilot select -> Stage 1 entry completes with zero errors.
 
 const T := preload("res://tests/support/t.gd")
@@ -95,8 +95,21 @@ func _run() -> void:
 		start_btn.text if start_btn != null else "null")
 	_t.eq("the pressed button keeps its width", start_btn.get_global_rect().size.x, resting.size.x)
 
-	# 5. Background loader + incremental setup completes and automatically honours the queued Play.
+	# 5. Play opens a real roster while the world is absent. Back must drop a pending pick.
 	var frames := 0
+	while game.flow.state_name() != "class_select" and frames < FRAMES_MAX:
+		await process_frame
+		frames += 1
+	_t.check("pilots appear before the run is wired", not game.gameplay_ready() and game.world == null)
+	_t.check("every seat has its portrait", game.screens.roster_ready() and game.screens.class_cards().all(
+		func(card): return card.preview is TextureRect and card.preview.texture != null))
+	game.pick_pilot(0)
+	_t.check("confirm waits for the world", game.play_pending() and game.flow.state_name() == "class_select")
+	game.flow.show_title()
+	_t.check("Back cancels confirmation", not game.play_pending())
+	game.request_play()
+	_t.eq("Play reopens the roster", game.flow.state_name(), "class_select")
+	frames = 0
 	while not game.gameplay_ready() and frames < FRAMES_MAX:
 		await process_frame
 		frames += 1

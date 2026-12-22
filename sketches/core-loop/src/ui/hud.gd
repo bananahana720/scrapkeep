@@ -453,12 +453,12 @@ var _hud_setup := false
 var layout_runs := 0
 
 
-func setup(game_ref) -> void:
+func setup(game_ref, menu_profile = null) -> void:
 	game = game_ref
 	layer = 1
 	Icons.warm_common()
 	add_to_group(PlayerFx.KEEP_GROUP)
-	profile = UiProfile.new(game.storage_dir)
+	profile = menu_profile if menu_profile != null else UiProfile.new(game.storage_dir)
 
 	var instruments := Control.new()
 	_instruments = instruments

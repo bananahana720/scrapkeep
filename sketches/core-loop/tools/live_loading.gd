@@ -61,6 +61,12 @@ func _press(key: Key) -> void:
 		await get_tree().process_frame
 
 
+func _seed_run() -> void:
+	while game.run == null:
+		await get_tree().process_frame
+	game.run.run_seed_override = 1
+
+
 func _route() -> void:
 	while game.has_meta(&"intro_hold"):
 		await get_tree().process_frame
@@ -70,7 +76,8 @@ func _route() -> void:
 		print("LIVE_ACCEPTED ms=%d" % Time.get_ticks_msec())
 	while game.flow.state_name() != "class_select":
 		await get_tree().process_frame
-	game.run.run_seed_override = 1
+	_seed_run()
+	await RenderingServer.frame_post_draw
 	_totals("pilot")
 	print("LIVE_PILOT ms=%d" % Time.get_ticks_msec())
 	while game.screens.prologue_showing():

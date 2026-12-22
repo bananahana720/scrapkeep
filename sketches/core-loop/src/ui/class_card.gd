@@ -9,7 +9,7 @@ const KeycapView := preload("res://src/ui/keycap_view.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ClassKit := preload("res://src/ui/class_kit.gd")
-const ClassPreview := preload("res://src/ui/class_preview.gd")
+const PICTURE := "res://assets/ui/pilots/%s.png"
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
@@ -106,7 +106,17 @@ var key := ""
 # Which column of the row the card stands in.
 var column := 0
 var openness := 0.0
-var preview
+class Portrait extends TextureRect:
+	var paint_id := ""
+
+	func playing() -> bool:
+		return false
+
+
+var _portrait: Portrait
+var _live
+var preview:
+	get: return _live if _live != null else _portrait
 var _details: Array[CanvasItem] = []
 var _cells: Array = []
 var _compact_moves: Array[String] = []
@@ -175,8 +185,15 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 	_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_window.position = Vector2(PAD, PREVIEW_TOP)
 	add_child(_window)
-	preview = ClassPreview.new(def, Vector2(width - 2.0 * PAD, _preview_h), _compact)
-	_window.add_child(preview)
+	_portrait = Portrait.new()
+	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_portrait.custom_minimum_size = Vector2(width - 2.0 * PAD, _preview_h)
+	var path := PICTURE % def.id
+	if ResourceLoader.exists(path):
+		_portrait.texture = load(path)
+	_window.add_child(_portrait)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", int(ROW_GAP))
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -266,7 +283,7 @@ func span(closed_width: float, open_width: float) -> void:
 	_face_w = closed_width
 	if def == null:
 		return
-	preview.custom_minimum_size.x = open_width - 2.0 * PAD
+	_portrait.custom_minimum_size.x = open_width - 2.0 * PAD
 	_fit_face()
 	set_width(closed_width)
 
@@ -303,9 +320,12 @@ func _lay_out() -> void:
 	_window.size = Vector2(inner, height - PREVIEW_TOP - PAD)
 	_box.size = Vector2(_face_w - 2.0 * PAD, _window.size.y)
 	_box.position.x = floorf((inner - _box.size.x) * 0.5)
-	preview.size = Vector2(_open_w - 2.0 * PAD, _preview_h)
-	preview.position.x = floorf((inner - preview.size.x) * 0.5)
-	preview.set_window(inner)
+	_portrait.size = Vector2(_open_w - 2.0 * PAD, _preview_h)
+	_portrait.position.x = floorf((inner - _portrait.size.x) * 0.5)
+	if _live != null:
+		_live.size = _portrait.size
+		_live.position = _portrait.position
+		_live.set_window(inner)
 	_fade_rect.size.x = inner
 	if _compact:
 		_heading.size = Vector2(custom_minimum_size.x - 2.0 * (PAD + KEY_H), PREVIEW_TOP)
@@ -382,9 +402,12 @@ func shrink_preview(by: float) -> void:
 	if preview == null or by <= 0.0 or _compact:
 		return
 	_preview_h = maxf(PREVIEW_MIN, PREVIEW_H - by)
-	preview.custom_minimum_size.y = _preview_h
+	_portrait.custom_minimum_size.y = _preview_h
 	_spacer.custom_minimum_size.y = _preview_h
-	preview.size.y = _preview_h
+	_portrait.size.y = _preview_h
+	if _live != null:
+		_live.custom_minimum_size.y = _preview_h
+		_live.size.y = _preview_h
 	var top := PREVIEW_TOP + _preview_h - 40.0
 	_paint_row.position.y = top
 	_fade_rect.position.y = PREVIEW_TOP + _preview_h - UiTokens.EDGE
@@ -402,8 +425,40 @@ func reset() -> void:
 	_faded_in = 1.0
 	_apply()
 	queue_redraw()
-	if preview != null:
-		preview.reset()
+	if _live != null:
+		if _live.prepared():
+			_live.reset()
+		else:
+			retire_preview()
+
+
+func retire_preview() -> void:
+	if _live != null:
+		_live.free()
+		_live = null
+		_portrait.show()
+
+
+func prepare_preview(script: Script) -> void:
+	if locked:
+		return
+	if _live == null:
+		_live = script.new(def, _portrait.size, false, true)
+		_window.add_child(_live)
+		_window.move_child(_live, 0)
+		_live.paint_id = _portrait.paint_id
+		_live.open = openness
+		_lay_out()
+		return
+	if not _live.prepared():
+		_live.prepare_next()
+	elif is_inside_tree() and _portrait.visible:
+		# The live viewport drew beneath the portrait on the preceding frame.
+		_portrait.hide()
+
+
+func preview_visible() -> bool:
+	return _live != null and not _portrait.visible
 
 
 func words() -> String:
@@ -483,8 +538,8 @@ func hint_rect() -> Rect2:
 
 func set_locked(is_locked: bool, hint := "") -> void:
 	locked = is_locked
-	if preview != null:
-		preview.set_locked(locked)
+	if locked:
+		retire_preview()
 	hint_text = hint
 	if def == null:
 		return
@@ -515,11 +570,11 @@ func set_locked(is_locked: bool, hint := "") -> void:
 		shade.set_shader_parameter("level", LOCK_DIM)
 		shade.set_shader_parameter("colour", LOCK_COLOUR)
 		shade.set_shader_parameter("rim", color.lightened(0.2))
-		preview.material = shade
+		_portrait.material = shade
 		if _backing != null:
 			_backing.modulate = Color(0.68, 0.68, 0.72, 0.92)
 	else:
-		preview.material = null
+		_portrait.material = null
 		if _backing != null:
 			_backing.modulate = Color.WHITE
 	if _paint_row != null:
@@ -651,7 +706,9 @@ func cycle_paint() -> String:
 
 func _show_paint() -> void:
 	var id := paint_shown()
-	preview.paint_id = id
+	_portrait.paint_id = id
+	if _live != null:
+		_live.paint_id = id
 	if id == "":
 		_swatch.color = Color(Palette.SAND, 0.15)
 		_swatch.edge = Color(Palette.SAND, 0.7)
@@ -708,7 +765,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _look_input(event: InputEvent) -> bool:
-	if preview == null or not preview.has_method("look_drag"):
+	if not preview_visible():
 		return false
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
@@ -932,8 +989,8 @@ func _apply() -> void:
 	modulate = Color(0.78, 0.78, 0.78) if rival else Color.WHITE
 	for item in _details:
 		item.modulate.a = 0.0 if locked else k
-	if preview != null:
-		preview.open = openness
+	if _live != null:
+		_live.open = openness
 	if _heading != null:
 		var seen := lerpf(0.2, 1.0, _faded_in)
 		_heading.modulate.a = seen

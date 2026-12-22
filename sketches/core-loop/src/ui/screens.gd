@@ -175,6 +175,10 @@ var _prologue_line := -1
 var _level_tries := 0
 var _deck: Array = []
 var _deck_for: Array = []
+var ui_profile
+var _preview_script: Script
+var _presenting: Control
+var _boarding := -1
 var _deck_lock := {}
 var _deal_wait := 0.0
 const DEAL_AFTER := 0.6
@@ -183,6 +187,7 @@ var _glyph_device := ""
 
 func setup(game_ref) -> void:
 	game = game_ref
+	ui_profile = game.hud.profile if game.hud != null else preload("res://src/ui/ui_profile.gd").new(game.storage_dir)
 	layer = 5
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group(KEEP_CLEAR_GROUP)
@@ -391,7 +396,7 @@ func on_title_stage_ready() -> void:
 func sync_play_waiting(waiting: bool, progress: float, label := "") -> void:
 	if _play_status_box == null:
 		return
-	var show := waiting and _state == "title" and _actions.visible
+	var show := waiting and ((_state == "title" and _actions.visible) or _boarding >= 0)
 	_play_status_box.visible = show
 	if show:
 		_play_status_label.text = label if label != "" else "Loading"
@@ -636,6 +641,7 @@ func _on_flow_changed(state: String) -> void:
 	_content.visible = true
 	_veil.visible = true
 	_state = state
+	_boarding = -1
 	_recap.visible = state in END_STATES
 	PageShell.clear_children(_recap)
 	_play_plate = null
@@ -726,7 +732,7 @@ func _on_flow_changed(state: String) -> void:
 			_sync_class_select_glyphs()
 			_pilot_controls.visible = true
 			if _prologue_due():
-				game.hud.profile.mark_seen(PrologueRows.ID)
+				ui_profile.mark_seen(PrologueRows.ID)
 				_prologue_line = 0
 				_show_prologue_line()
 			_open_first_pilot()
@@ -877,8 +883,7 @@ func fade_for_launch() -> void:
 func _prologue_due() -> bool:
 	if not prologue_enabled:
 		return false
-	var profile = game.hud.profile if game.hud != null else null
-	return profile != null and not profile.seen(PrologueRows.ID)
+	return ui_profile != null and not ui_profile.seen(PrologueRows.ID)
 
 
 func prologue_showing() -> bool:
@@ -1618,6 +1623,11 @@ func _input(event: InputEvent) -> void:
 				if enter:
 					get_viewport().set_input_as_handled()
 					return
+	if _boarding >= 0:
+		if _backs(event):
+			game.flow.show_title()
+		get_viewport().set_input_as_handled()
+		return
 	if game.launch_take != null and game.launch_take.busy():
 		get_viewport().set_input_as_handled()
 		return
@@ -2147,7 +2157,7 @@ func _layout_backdrop() -> void:
 	var title_menu := _state == "title" and not _walking
 	var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
 	if _dawn_backdrop != null:
-		_dawn_backdrop.visible = title_menu and not stage_live
+		_dawn_backdrop.visible = _boarding >= 0 or (title_menu and not stage_live)
 	if not title and _title_more.visible:
 		_set_compact_title(false)
 	_title_shade.set_shader_parameter("compact", _title_more.visible)
@@ -2228,21 +2238,18 @@ func _process(delta: float) -> void:
 	if not visible and not (_state in MENU_STATES):
 		return
 	_deal_cards(delta)
+	if _state == "class_select":
+		if _preview_script == null and (not game.has_method("gameplay_ready") or game.gameplay_ready()):
+			_preview_script = load("res://src/ui/class_preview.gd")
+		if _preview_script != null:
+			_prepare_chosen()
 	if _glyph_device != Glyphs.device:
 		_sync_class_select_glyphs()
 	_step_title(delta)
 	_update_enabled()
 
 
-func _step_title(delta: float) -> void:
-	if _state != "title" or _play_plate == null:
-		return
-	var stage = game.presentation.get("title_stage") if game.presentation != null else null
-	var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
-	Wordmark.thump(_wordmark, stage.thump() if _wordmark.visible and stage != null else 0.0, _title_more.visible)
-	_play_plate.breathe(delta, reduced)
-	if game.has_method("gameplay_load_progress"):
-		_play_plate.show_progress(game.gameplay_load_progress())
+func _step_dawn(delta: float, reduced: bool) -> void:
 	if _dawn_backdrop.visible:
 		if _dawn_yard != null:
 			_dawn_time += delta
@@ -2252,6 +2259,22 @@ func _step_title(delta: float) -> void:
 		_dawn_sparks.visible = not reduced
 		if not reduced:
 			_dawn_sparks.advance(delta)
+
+
+
+func _step_title(delta: float) -> void:
+	var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
+	if _boarding >= 0:
+		_step_dawn(delta, reduced)
+		return
+	if _state != "title" or _play_plate == null:
+		return
+	var stage = game.presentation.get("title_stage") if game.presentation != null else null
+	Wordmark.thump(_wordmark, stage.thump() if _wordmark.visible and stage != null else 0.0, _title_more.visible)
+	_play_plate.breathe(delta, reduced)
+	if game.has_method("gameplay_load_progress"):
+		_play_plate.show_progress(game.gameplay_load_progress())
+	_step_dawn(delta, reduced)
 	if _title_more.visible and reduced:
 		_set_compact_title(false)
 		_layout_backdrop()
@@ -2393,6 +2416,47 @@ func _card_width(count: int) -> float:
 	return minf(CARD_MAX, (_screen().x - 2.0 * SIDE - (count - 1) * _card_gap(count)) / maxf(1.0, count))
 
 
+func roster_ready() -> bool:
+	return not _deck.is_empty() and _deck.size() == game.flow.classes.size()
+
+
+func prepare_card() -> void:
+	_deal_card()
+
+
+func prepare_preview(script: Script) -> void:
+	_preview_script = script
+	if _state == "title" and not _deck.is_empty():
+		_present(_deck[0])
+
+
+func _present(card: Control) -> void:
+	if is_instance_valid(_presenting) and _presenting != card:
+		_presenting.retire_preview()
+	_presenting = card
+	card.prepare_preview(_preview_script)
+
+
+func _prepare_chosen() -> void:
+	if _boarding >= 0:
+		_present(_deck[_boarding])
+		return
+	for card in _deck:
+		if card.is_open():
+			_present(card)
+			return
+
+
+func wait_for_park(index: int) -> void:
+	_boarding = index
+	end_prologue()
+	_deck[index].grab_focus()
+	_pilot_controls.hide()
+	_body.hide()
+	_dawn_backdrop.show()
+	_footer.setup([{"cap": "key_esc", "say": "Esc"}, {"say": "back"}])
+
+
 func _deal_card() -> bool:
 	var classes: Array = game.flow.classes
 	var pilots: Array = classes.filter(game.pilot_unlocked)
@@ -2452,10 +2516,6 @@ func _deal_cards(delta: float) -> void:
 	if _state != "title" or game.flow == null:
 		return
 	if game.has_method("gameplay_ready") and not game.gameplay_ready():
-		# Deal off-tree one pilot at a time as soon as unlocks are known.
-		# Waiting for the entire park would force all seven into one frame.
-		if game.has_method("first_start") and game.first_start() and game.progress != null and _deck.size() < game.flow.classes.size():
-			_deal_card()
 		return
 	_deal_wait = maxf(0.0, _deal_wait - delta)
 	var stage = game.presentation.get("title_stage") if game.presentation != null else null

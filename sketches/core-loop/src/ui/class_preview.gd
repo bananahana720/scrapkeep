@@ -151,7 +151,10 @@ static func _has_shell(id: String) -> bool:
 	return HeroAssets.SHELLS.has(key)
 
 
-func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portrait := false) -> void:
+var _preparing := 0
+
+
+func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portrait := false, staged := false) -> void:
 	def = class_def
 	stretch = true
 	custom_minimum_size = size_hint
@@ -162,6 +165,10 @@ func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portr
 	_viewport.msaa_3d = Viewport.MSAA_4X
 	_viewport.size = Vector2i(size_hint)
 	add_child(_viewport)
+	if staged:
+		set_process(false)
+		_preparing = 1
+		return
 	_build_stage(portrait)
 	if portrait and def != null and not SHELL_PORTRAITS.has(def.id):
 		_painter = HeroAssets.previewing()
@@ -176,12 +183,35 @@ func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portr
 		return
 	if def != null and _has_shell(def.id):
 		_build_shell()
-		_build_props()
-		clock = _rest_phase() * LOOP
-		_pose(_rest_phase() - 0.01)
-		_pose(_rest_phase())
-		_follow = ball.position
-		_frame(0.0)
+		_finish_preview()
+
+
+func prepared() -> bool:
+	return _preparing == 0
+
+
+func prepare_next() -> void:
+	match _preparing:
+		1:
+			_build_stage(false)
+			_preparing = 2
+		2:
+			_sync_variant()
+			_build_shell()
+			_preparing = 3
+		3:
+			_finish_preview()
+			_preparing = 0
+			set_process(true)
+
+
+func _finish_preview() -> void:
+	_build_props()
+	clock = _rest_phase() * LOOP
+	_pose(_rest_phase() - 0.01)
+	_pose(_rest_phase())
+	_follow = ball.position
+	_frame(0.0)
 
 
 func _notification(what: int) -> void:
@@ -586,6 +616,8 @@ func _build_patch_props() -> void:
 
 
 func _process(delta: float) -> void:
+	if not prepared():
+		return
 	if ball == null or _hold_at > 0.0:
 		if _hold_at > 0.0:
 			_animator.advance(clampf(_hold_at - _animator.current_animation_position, 0.0, delta))
