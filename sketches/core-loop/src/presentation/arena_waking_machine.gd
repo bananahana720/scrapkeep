@@ -5,6 +5,7 @@ extends Node3D
 const Floors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const Props := preload("res://src/core/craft_prop_meshes.gd")
 const Guard := preload("res://src/core/flash_guard.gd")
 const Motion := preload("res://src/core/motion_prefs.gd")
@@ -74,8 +75,8 @@ static func prepare_models() -> void:
 		if _prewarmed.has(stem):
 			continue
 		if not AppShell.headless() and ResourceLoader.exists(path) \
-				and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path)
+				and BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			BackgroundLoads.request(path)
 
 
 static func warm_models() -> bool:
@@ -86,11 +87,11 @@ static func warm_models() -> bool:
 		if not ResourceLoader.exists(path):
 			_prewarmed[stem] = null
 			return false
-		var status := ResourceLoader.load_threaded_get_status(path)
+		var status := BackgroundLoads.status(path)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return false
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			_prewarmed[stem] = ResourceLoader.load_threaded_get(path)
+			_prewarmed[stem] = BackgroundLoads.take(path)
 		else:
 			_prewarmed[stem] = load(path)
 		return false
@@ -100,8 +101,7 @@ static func warm_models() -> bool:
 static func settle_models() -> void:
 	for stem in MODEL_STEMS:
 		var path: String = MODELS + stem + ".glb"
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(path)
+		BackgroundLoads.drop(path)
 	_prewarmed.clear()
 	_requested = false
 
@@ -117,8 +117,8 @@ static func take_model(stem: String) -> PackedScene:
 		return _prewarmed[stem] as PackedScene
 	var path: String = MODELS + stem + ".glb"
 	var packed: PackedScene = null
-	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
-		packed = ResourceLoader.load_threaded_get(path) as PackedScene
+	if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		packed = BackgroundLoads.take(path) as PackedScene
 	elif ResourceLoader.exists(path):
 		packed = load(path) as PackedScene
 	_prewarmed[stem] = packed
