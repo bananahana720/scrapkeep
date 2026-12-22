@@ -11,8 +11,7 @@ const T := preload("res://tests/support/t.gd")
 #   S1 a fresh save goes from the title into the first park: no pilot page, no kit card, no start card.
 #   S2 a pilot and a kit chosen once come back on the next run, after a death and after a new launch.
 #   S3 the pilot page stays one key away, and a saved run is never given up by the Play key.
-#   S4 a held restart key starts over in the first minute and never after it.
-#   S5 a profile from before kits were kept loads and starts.
+#   S4 a profile from before kits were kept loads and starts.
 
 const DIR := "user://straight_in_test/"
 const PATH := DIR + "run.json"
@@ -89,20 +88,6 @@ func _run() -> void:
 		await physics_frame
 	_t.check("S1 the pilot page's note is said over the radio instead", not _game.screens.prologue_due())
 
-	_t.check("S4 a young run may start over", _game.flow.restart_open())
-	var young: String = _game.run.run_id
-	_game.step_restart_hold(_game.RESTART_HOLD + 0.1, true)
-	_t.check("S4 holding the key does it", _game.run.run_id != young and _game.flow.in_stage())
-	_t.eq("S4 and keeps the kit", _picks(), first)
-	_game.step_restart_hold(0.0, false)
-	_game.run.run_time = _game.flow.RESTART_WINDOW
-	var old: String = _game.run.run_id
-	for i in 50:
-		_game.step_restart_hold(0.1, true)
-	_t.check("S4 after a minute the key cannot lose the run", _game.run.run_id == old and _game.restart_hold_fraction() == 0.0,
-		"fraction %.2f" % _game.restart_hold_fraction())
-	_game.step_restart_hold(0.0, false)
-
 	# The pilot page asks for a kit, and the answer is kept.
 	_game.flow.end_run_summary(false)
 	_game.flow.show_title()
@@ -157,10 +142,10 @@ func _old_profile() -> void:
 	file.store_string(JSON.stringify(doc))
 	file.close()
 	var read = Profile.new(path)
-	_t.check("S5 a profile without kits loads", read.load_profile() and read.last_pilot() == "runner_gunner", read.last_error)
-	_t.eq("S5 and has none", read.kept_kit("runner_gunner"), "")
+	_t.check("S4 a profile without kits loads", read.load_profile() and read.last_pilot() == "runner_gunner", read.last_error)
+	_t.eq("S4 and has none", read.kept_kit("runner_gunner"), "")
 	read.keep_kit("runner_gunner", "r_one")
-	_t.check("S5 a kit saves", read.save(), read.last_error)
+	_t.check("S4 a kit saves", read.save(), read.last_error)
 	var again = Profile.new(path)
 	again.load_profile()
-	_t.eq("S5 and comes back", again.kept_kit("runner_gunner"), "r_one")
+	_t.eq("S4 and comes back", again.kept_kit("runner_gunner"), "r_one")

@@ -35,7 +35,6 @@ const FIRST_DROP_SPEED := 0.8
 const RESCUE_DEPTH := 14.0
 const NET_DECK_SLACK := 2.0
 const NET_DAMP := 0.5
-const RESTART_WINDOW := 60.0
 
 var ctx
 var start_card
@@ -391,11 +390,6 @@ func new_run() -> void:
 		_set_state(CLASS_SELECT)
 		return
 	_begin_run(ctx.run.class_def, true)
-
-
-# A held key may start over while the run is young. Later that takes the pause menu, which asks twice.
-func restart_open() -> bool:
-	return ctx.run.run_time < RESTART_WINDOW
 
 
 func show_start_card() -> void:

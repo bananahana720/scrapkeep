@@ -34,6 +34,8 @@ const HARPOON_PATH := "res://src/movement/harpoon.gd"
 const GRIP_PATH := "res://src/movement/grip.gd"
 const AUGMENTS_PATH := "res://src/movement/augments.gd"
 const HUD_PATH := "res://src/ui/hud.gd"
+const NEXT_MORNING_PATH := "res://src/ui/next_morning.gd"
+const KeyGate := preload("res://src/ui/key_gate.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const FIELD_NOTES_PATH := "res://src/ui/field_notes.gd"
@@ -155,8 +157,6 @@ const MENU_MODULES_FRAMES_APART := 2
 
 
 const RESTART_HOLD := 0.5
-const NEXT_MORNING_PATH := "res://src/ui/next_morning.gd"
-const KeyGate := preload("res://src/ui/key_gate.gd")
 const GATE_OUT := 34.0
 const GATE_UP := 12.0
 const HIT_STOP_MIN := 0.035
@@ -1784,7 +1784,7 @@ func step_restart_hold(delta: float, r_down: bool) -> void:
 	if not flow.in_play() or not r_down or _restart_latched:
 		_restart_held = 0.0
 		return
-	if flow.store != null and (flow.state == flow.LAP or not flow.restart_open()):
+	if flow.store != null and flow.state == flow.LAP:
 		_restart_held = 0.0
 		return
 	_restart_held += delta
