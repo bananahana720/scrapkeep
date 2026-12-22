@@ -8,7 +8,7 @@ const View := preload("res://src/boss/brindle_view.gd")
 const Load := preload("res://src/boss/crane_load.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
-const BANK_LIVE := Rules.SLAG_LIVE + Rules.SLAG_WARN
+const BANK_LIVE := Rules.SLAG_LIVE
 const QUOTAS := [0, 4, 4, 6]
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
 var loads: Array[Load] = []
@@ -82,7 +82,7 @@ func enter(phase: int) -> void:
 	_loose = false
 	_lined_up = null
 	if _river != null:
-		_river.chair.visible = phase < 4
+		_river.chair.occupied(phase < 4)
 		_river.stoke(phase == 3)
 	if _mouth != null:
 		_mouth.basis = Basis.IDENTITY
@@ -286,7 +286,7 @@ func shed_case(at: Vector3) -> bool:
 
 
 func cooling(dt: float, phase: int, ball: Vector3) -> void:
-	if _river != null and phase <= 3:
+	if _river != null:
 		_river.chair.travel(ball, get_viewport().get_camera_3d(), dt)
 	if phase == 1 or phase == 3:
 		# The bowl floor is well below the deck. Present the opening
@@ -348,7 +348,6 @@ func signal_order(mark) -> void:
 func board_scooter(fallback: Vector3) -> Vector3:
 	if _river == null:
 		return fallback
-	_river.chair.hide()
 	return _river.chair.global_position
 
 
@@ -423,6 +422,19 @@ static func bank_ready(phase: int, elapsed: float) -> bool:
 static func heat_bank(mark, arena) -> void:
 	mark.commit_annulus("slag_ring_bank", mark.Threat.Type.INSTANT, arena.global_position,
 		Vector2(arena.FLOOR_R, arena.BANK_R - 3.0), Rules.SLAG_REACH, Rules.SLAG_WARN, BANK_LIVE)
+
+
+# Cut across the run to the other hook. Aim once, before painting
+# the strip, and never chase a player who changes course afterwards.
+func sweep_line(pivot: Vector3, ball: Vector3, velocity: Vector3) -> Vector3:
+	var at := ball
+	var bundle := nearest(ball, 1)
+	if bundle != null:
+		var path := (bundle.global_position - ball).slide(Vector3.UP)
+		at += path.limit_length(minf(14.0, velocity.length() * 1.15))
+	else:
+		at += (velocity * 0.65).limit_length(10.0)
+	return (at - pivot).slide(Vector3.UP)
 
 
 static func sweep_band(distance: float) -> Vector2:

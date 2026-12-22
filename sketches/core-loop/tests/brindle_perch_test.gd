@@ -20,6 +20,8 @@ class Floor:
 # PLANT --plant-distant-chair -> [90 Hz hoist clears the ball at warning size without changing aim]
 # PLANT --plant-boiled-crossing -> [90 Hz raised slag spares the river and gives a full warning]
 # PLANT --plant-endless-boil -> [abandoned boiler cools after two bank warnings]
+# PLANT --plant-snap-hoist -> [90 Hz a quick turn cannot drag the bridge]
+# PLANT --plant-cut-lines -> [90 Hz the empty chair swings on two connected lines]
 # PLANT --plant-short-jib -> [a distant sweep carries the old width out to the stopped ball]
 var _t := T.new("brindle_perch_test")
 
@@ -77,6 +79,7 @@ func _run() -> void:
 			good and missed <= 0.15 * 2 * hz, "%d misses, %.3f minimum" % [missed, lowest])
 		_t.check("%d Hz raised slag spares the river and gives a full warning" % hz,
 			mark.warn_seconds >= Rules.SLAG_WARN and not mark.contains(Vector3.RIGHT * 43.0) and mark.contains(Vector3.RIGHT * 51.0))
+		_rig(seat, camera, ball, hz)
 		mark.free()
 		seat.free()
 	var cycle := Rules.SLAG_WARN + Works.BANK_LIVE
@@ -90,3 +93,33 @@ func _run() -> void:
 		far.x < 30.0 and far.y > 30.0 and far.y - far.x == Rules.CRANE_BAND.y - Rules.CRANE_BAND.x)
 	bowl.free()
 	quit(_t.verdict())
+
+
+func _rig(seat: Perch, camera: Camera3D, ball: Vector3, hz: int) -> void:
+	var dt := 1.0 / hz
+	var bridge := seat.get_node("PolarCrane/Bridge") as Node3D
+	var truck := bridge.get_node("Trolley") as Node3D
+	var start := bridge.global_basis.x
+	var old_x := truck.position.x
+	camera.rotate_y(PI * 0.45)
+	seat.travel(ball, camera, dt)
+	if hz == 90 and T.plant_active("--plant-snap-hoist"):
+		bridge.rotate_y(PI * 0.45)
+	_t.check("%d Hz a quick turn cannot drag the bridge" % hz,
+		start.angle_to(bridge.global_basis.x) <= Perch.Polar.TURN * dt + 0.0001
+		and absf(truck.position.x - old_x) <= Perch.Polar.RUN * dt + 0.0001)
+	seat.occupied(false)
+	for i in hz / 2:
+		seat.travel(ball, camera, dt)
+	var lines := 0
+	for node in bridge.get_parent().get_children():
+		if node is MeshInstance3D:
+			var half: Vector3 = node.global_basis.y * 0.5
+			if hz == 90 and T.plant_active("--plant-cut-lines"):
+				half *= 0.5
+			if (node.global_position - half).distance_to(seat.global_position) < 2.5 \
+					and (node.global_position + half).distance_to(truck.global_position) < 1.9:
+				lines += 1
+	_t.check("%d Hz the empty chair swings on two connected lines" % hz,
+		lines == 2 and seat.visible and not seat.get_node("Signalman").visible
+		and (seat.global_position - truck.global_position).slide(Vector3.UP).length() > 1.0)

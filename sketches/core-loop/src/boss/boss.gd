@@ -560,7 +560,7 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 		return false
 	var pivot: Vector3 = ship.sweep_origin(i)
 	var centre := Vector3(pivot.x, arena.ground(pivot), pivot.z)
-	var to_ball := Vector3(ball.x - centre.x, 0.0, ball.z - centre.z)
+	var to_ball := works.sweep_line(centre, ball, ctx.player.planar_velocity())
 	var bearing: float = atan2(to_ball.z, to_ball.x) if to_ball.length() > 0.5 else arena.angle_of(pivot)
 	var sweep := 1.0 if i == 0 else -1.0
 	var h = _new_hazard()
