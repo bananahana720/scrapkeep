@@ -1,6 +1,5 @@
 # smoke: solo timeout=330s (one isolated fixed-90-fps skipper child jumped to stage 6; 300 s wall budget: the cap
-# catches a hang, not a slow box. The child ran 96-116 s on the w31 and w32 gate boxes and 164-188 s on w30's, where
-# the old 180 s budget killed it after its checks had passed)
+# catches a hang, not a slow box)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -9,17 +8,16 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The crown stall: a skipper jumped to stage 6 (Highdraft: the crown, the choir mind Warden on
-# the beacon island) must break the Warden within BUDGET_SECONDS of game time. The crown's
-# islands dogleg through the middle island, so the straight line from spawn to the Warden
-# leaves the spawn island for the net deck and meets the beacon's cliff, away from the shoulder
-# ramps beside the mid-to-beacon bridge. Seed 1 pressed that cliff until the watchdog; the
-# bot's fight climb route (bot_driver.gd _fight_way_up) is its way up. Without it it fails.
+# A skipper dropped at the start of the Crown (stage 6 of the park table) must carry the storm's bolt up to the
+# summit and break the Warden within BUDGET_SECONDS of game time, with ordinary inputs. It says that the whole way
+# works end to end: landing, throwers, bolt, posts, Warden. The map is checked by name, because stage 6 of the older
+# tables is another place.
 #
-# Evidence limit: one seed and one class on the default table; it says nothing about the
-# other pilots, the completionist, or feel.
+# Evidence limit: one seed and one pilot; it says nothing about the other pilots, the completionist, or feel.
 
 const SEED := 1
+const TABLE := "park"
+const MAP := "park_crown"
 const JUMP_STAGE := 6
 const BUDGET_SECONDS := 200.0
 const WALL_BUDGET := 300.0
@@ -50,6 +48,7 @@ func _initialize() -> void:
 	seed(SEED)
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = TABLE
 	root.add_child(_game)
 
 
@@ -86,6 +85,7 @@ func _finish() -> void:
 	_done = true
 	var ball: Vector3 = _game.player.ball_position()
 	_t.eq("stage", _game.run.stage, JUMP_STAGE)
+	_t.eq("map", String(_game.flow.stage_def().get("map", "")), MAP)
 	_t.check("Warden broken within %d s" % int(BUDGET_SECONDS), _driver.warden_broken(),
 		"%.1f s, bot outcome '%s', goal '%s', ball (%.0f, %.0f, %.0f)"
 		% [_seconds, _driver.outcome, _driver._goal, ball.x, ball.y, ball.z])

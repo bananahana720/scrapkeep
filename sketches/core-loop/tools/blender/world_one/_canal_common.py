@@ -5,7 +5,7 @@ first is -z, and it is placed unrotated in a canal that runs towards +z. Pivots 
 at the middle of the piece unless a recipe says otherwise.
 
 Built on ph_kit (Build, noise, finish). Surfaces are the World 1 sets: canal_timber, dam_concrete,
-brick_infill, teal_paint, sluice_iron, flat_paint. The colour painted on the corners multiplies the
+brick_infill, sluice_iron, flat_paint. The colour painted on the corners multiplies the
 texture, so paint and stains are colours on those slots. Edges, straps and bolts are painted lighter than
 the faces behind them, which is what reads in the Dam's shade.
 
@@ -52,6 +52,9 @@ WEED = "77854a"
 IRON = "8b837a"
 IRON_EDGE = "c4bbae"
 IRON_DARK = "5d5650"
+# Old plate: brown where the paint went and the skin held, darker in its folds.
+PLATE = "93806f"
+PLATE_DARK = "6a5b4f"
 RUST = "a45f3c"
 RUST_DARK = "774229"
 PAINT_WHITE = "e9e1ca"
@@ -142,6 +145,14 @@ def slab(b, mat, lo, hi, color, chamfer=0.04, edge=None):
         faces.append(new)
     sub.free()
     return faces
+
+
+def stood_in_water(b, level=TIDE):
+    """Dirt where water stood: browner and darker towards the floor, clean above the level."""
+    def dirt(at, colour):
+        deep = max(0.0, min(1.0, 1.0 - at.y / level)) ** 0.6
+        return tuple(v * (1.0 + (k - 1.0) * deep) for v, k in zip(colour, (0.62, 0.52, 0.42)))
+    b.tint(b.all_faces(), dirt)
 
 
 def pick(key, *colors):

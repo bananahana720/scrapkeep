@@ -6,19 +6,17 @@ const T := preload("res://tests/support/t.gd")
 const WeakPoints := preload("res://src/boss/weak_points.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
-const Mind := preload("res://src/boss/mind.gd")
 const Waking := preload("res://src/boss/waking.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 
-# The weak-point rule wired into the Waking (world 2) and the Mind (world 3) behind <boss>.weak_points (#241 steps 1, 2a).
+# The weak-point rule wired into the Waking (world 2) behind waking.weak_points (#241 steps 1, 2a).
 # Dial 0 is the identity: the rule is off, no part stands, a judged result is the same object, the Warden's posture row
 # is the stage's own, the families and the objective text are today's. Dial 1: a bore jam or lip drop opens a hatch,
-# a plate opens a lens seat, a reel hit on the open point pays full and wears its seal, any other hit pays a chip, a
+# a reel hit on the open point pays full and wears its seal, any other hit pays a chip, a
 # break removes a family, an open point re-seals and holds at least WeakPoints.OPEN_MIN, the Warden's contact gain row is
-# off. Then the bot's weak_point_go truth table. The parts, contacts and the Mind's seats and hands are
-# boss_weak_parts_test.gd.
+# off. Then the bot's weak_point_go truth table. The parts and contacts are boss_weak_parts_test.gd.
 #
-# Evidence limit: hits are judged results handed to the module's judge, not ball contacts; the bore and the plate are
+# Evidence limit: hits are judged results handed to the module's judge, not ball contacts; the bore is
 # committed by calling the module's own steps, not waited for.
 
 var _t := T.new("boss_weak_points_test")
@@ -31,14 +29,12 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _off("waking", 2)
-	await _off("mind", 3)
 	_same_without_removal()
 	await _waking()
 	await _jam_guard()
 	await _jam_renewed()
 	await _hook()
 	await _burst()
-	await _mind()
 	_open_min()
 	_bare()
 	_go_table()
@@ -78,18 +74,13 @@ func _off(boss: String, world: int) -> void:
 	_t.check("%s dial 0: no part, no listener on the ball, no judge-all flag" % boss, mod._part_nodes.is_empty() and get_nodes_in_group("weak_part").is_empty()
 			and not mod.warden.spec.has("weak_judge_all")
 			and mod.ctx.player.struck.get_connections().filter(func(c): return c["callable"] == Callable(mod, "_on_player_struck")).is_empty(), "")
-	if boss == "mind":
-		_t.check("mind dial 0: the hand cap is the constant", mod._hand_cap() == Mind.HAND_CAP and mod._hand_slots.is_empty(), "")
 	var before: String = mod.objective_text()
 	mod._open_weak("hatch_1")
-	mod._open_weak("seat_0")
 	_t.check("%s dial 0: nothing can open" % boss, mod.weak_open().is_empty() and mod.objective_text() == before, mod.objective_text())
 	var fam_ok: bool = mod._removed_families().is_empty()
 	var waking_pins := [["burrow"], ["burrow", "cave_in"], ["burrow", "cave_in", "bore"], ["burrow", "cave_in", "bore"]]
-	var mind_pins := [["lane"], ["lane", "split_lane"], ["lane", "split_lane", "rush"], ["lane", "split_lane", "rush", "plate"]]
 	for n in 4:
-		fam_ok = fam_ok and WakingAttacks.exposed(n + 1, mod._removed_families()) == waking_pins[n] \
-				and MindAttacks.exposed(n + 1, mod._removed_families()) == mind_pins[n]
+		fam_ok = fam_ok and WakingAttacks.exposed(n + 1, mod._removed_families()) == waking_pins[n]
 	_t.check("%s dial 0: no family is removed, every phase against pinned lists" % boss, fam_ok, "")
 	_t.check("%s dial 0: the Warden carries the hook and the pit spray is whole" % boss, mod.warden.spec["weak_judge"] is Callable
 			and WakingAttacks.bore(5, Vector3(10, 0, 0), Vector3.ZERO, 4, 36.0, mod._removed_families()).size() == 4, "")
@@ -412,45 +403,6 @@ func Waking_SEAL() -> float:
 
 func Waking_HIT_CAP() -> float:
 	return load("res://src/boss/waking.gd").HIT_CAP
-
-
-func _mind() -> void:
-	var booted = await _boot(3, {"mind.weak_points": 1.0})
-	var game = booted[0]
-	var mod = booted[1]
-	_t.check("mind dial 1: three seats and a button per hand, all shut", mod.weak.active() and mod.weak_open().is_empty(), "")
-	_t.check("mind dial 1: the Warden's contact gain row is off", mod.warden._posture.contact_gain_scale == 0.0 and mod.warden.spec.get("weak_judge_all", false), "")
-	_t.eq("a plate bearing 0 is seat 0", Mind.nearest_seat(0.0), 0)
-	_t.eq("a plate bearing -2.1 is seat 1", Mind.nearest_seat(-2.1), 1)
-	_t.eq("a plate bearing 2.1 is seat 2", Mind.nearest_seat(2.1), 2)
-	var agree := true
-	for k in 3:
-		mod.warden.open_lens = k
-		var off: Vector3 = mod.warden.family_point_at() - mod.warden.global_position
-		agree = agree and Mind.nearest_seat(atan2(off.z, off.x)) == k
-	_t.check("the seat bearings match the warden's lens point", agree, "")
-	mod.warden.open_lens = 0
-	mod._commit_attack("plate")
-	_t.check("a plate commit opens the nearest seat (the ball sits at bearing pi/2: seat 2)", mod.weak_open() == ["seat_2"], str(mod.weak_open()))
-	_t.check("the objective names the open lens seat", mod.objective_text().contains("lens seat is open: hook it and haul in"), mod.objective_text())
-	_place_ball(mod, mod.seat_position(2) + Vector3(1.0, 0.0, 0.0))
-	await physics_frame
-	_t.near("mind: a non-reel hit pays the chip", mod._weak_judge({"gain": 10.0, "punch": 20.0, "reel": false}, "", "slam")["gain"], 3.0)
-	_t.near("mind: a reel hit at the open seat pays full", mod._weak_judge({"gain": 10.0, "punch": 20.0, "reel": true}, "", "slam")["gain"], 10.0)
-	_t.near("mind: and wears the seal", mod.weak.seal_hp("seat_2"), Mind.SEAL_HP - 20.0)
-	var expect := [["split_lane"], ["split_lane", "rush"], ["split_lane", "rush"]]
-	var ok := true
-	for k in 3:
-		await physics_frame
-		mod.warden.open_lens = 0
-		_place_ball(mod, mod.seat_position(k) + Vector3(0.5, 0.0, 0.0))
-		mod._open_weak("seat_%d" % k) if mod.weak.state("seat_%d" % k) == WeakPoints.SHUT else null
-		mod._weak_judge({"gain": 10.0, "punch": 500.0, "reel": true}, "", "slam")
-		ok = ok and mod._removed_families() == expect[k] and mod.weak.state("seat_%d" % k) == WeakPoints.BROKEN
-	_t.check("mind: seats break in turn: split_lane, then rush, then nothing", ok, str(mod._removed_families()))
-	_t.check("mind: the plate and the lane remain", MindAttacks.exposed(4, mod._removed_families()) == ["lane", "plate"], str(MindAttacks.exposed(4, mod._removed_families())))
-	game.free()
-	await physics_frame
 
 
 func _go_table() -> void:

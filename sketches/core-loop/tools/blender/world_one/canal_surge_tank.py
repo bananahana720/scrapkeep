@@ -1,6 +1,6 @@
 """The surge tank that breaks loose and rolls down ahead of the ball, and the chocks that held it.
 
-surge_tank        a riveted teal drum on its side, 7 across and 8 long, axis along x. It rolls, so it
+surge_tank        a riveted iron drum on its side, 7 across and 8 long, axis along x. It rolls, so it
                   is finished all round: three courses, butt straps and rivet hoops, dished heads, a
                   manway, a hazard band and big stencilled numbers that show it turning
 surge_tank_chock  one of five timber chocks; its hollow face takes the drum's curve
@@ -23,8 +23,6 @@ R = 3.5
 HALF = 4.0
 SEGS = 36
 COURSES = [-3.4, -1.2, 1.2, 3.4]
-TEAL = kit.TEAL
-TEAL_DARK = kit.TEAL_DARK
 # Rust on the sluice iron slot.
 BLOOM = "b06a42"
 
@@ -47,9 +45,9 @@ def shell(b):
     def paint(seg, side):
         plate = (max(0, min(seg, len(profile) - 2)), side // 4)
         tone = 0.86 + 0.2 * noise("tank", *plate)
-        return shade(TEAL_DARK if noise("patch", *plate) > 0.82 else TEAL, tone)
+        return shade(c.PLATE_DARK if noise("patch", *plate) > 0.82 else c.PLATE, tone)
 
-    faces = c.loft(b, "teal_paint", rings, paint, smooth=False)
+    faces = c.loft(b, "sluice_iron", rings, paint, smooth=False)
     # Rust has come through in patches, thickest beside the seams and on the heads.
     for i, f in enumerate(faces[:(len(profile) - 1) * SEGS]):
         seg, side = divmod(i, SEGS)
@@ -109,9 +107,9 @@ def heads(b):
         # Stiffeners, so a turning end can be seen to turn.
         for k in range(4):
             a = TAU * k / 4 + 0.35
-            b.beam("teal_paint", (x, 0.45 * math.cos(a), 0.45 * math.sin(a)),
+            b.beam("sluice_iron", (x, 0.45 * math.cos(a), 0.45 * math.sin(a)),
                    (x, 1.62 * math.cos(a), 1.62 * math.sin(a)), 0.16, 0.09,
-                   color=(0.98, 0.96, 0.9) if k == 0 else TEAL_DARK)
+                   color=c.IRON_EDGE if k == 0 else c.PLATE_DARK)
     b.cyl("sluice_iron", (HALF - 0.05, 0, 0), (HALF + 0.14, 0, 0), 0.5, 14, c.IRON, smooth=False)
     for k in range(8):
         a = TAU * k / 8
@@ -162,7 +160,7 @@ def tank():
     stencil(b, "4", 0.0, TAU * 0.76, 2.1)
     stencil(b, "4", 0.0, TAU * 0.26, 2.1)
     # A hazard band by the drain end.
-    hoop(b, "dam_concrete", 2.15, 2.75, R - 0.1, R + 0.012, lambda k: c.PAINT_RED if k % 2 else c.PAINT_WHITE)
+    hoop(b, "dam_concrete", 2.15, 2.75, R - 0.1, R + 0.012, lambda k: shade(c.PAINT_RED, 0.8 + 0.3 * noise("band", k)) if noise("worn", k) > 0.3 else c.PLATE_DARK)
     # The torn stubs of the pipes it was joined by.
     for x, a in ((-2.4, 0.15), (0.6, 3.5)):
         base = round_point(x, a, R - 0.1)
@@ -177,7 +175,7 @@ def tank():
     boxes.shape("drum", "SurgeTank", shape="cylinder", axis="x", center=[0, 0, 0], radius=R + 0.035,
                 height=HALF * 2)
     c.ship(root, "surge_tank", "park_large", RECIPE,
-           "Riveted teal drum: three courses, strapped seams with rivets, rust bloom, dished ends with a manway and "
+           "Riveted iron drum: three courses, strapped seams with rivets, rust bloom, dished ends with a manway and "
            "a drain, hazard band, stencilled 4 twice, torn pipe stubs", "middle of the drum's axis, which lies "
            "along x; it rolls towards +z", boxes)
 

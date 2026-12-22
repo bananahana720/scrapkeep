@@ -356,11 +356,15 @@ void vertex() {
 		VERTEX = vec3(cos(theta) * r_cyl, y_cyl, sin(theta) * r_cyl);
 		NORMAL = normalize(vec3(cos(theta), 0.18, sin(theta)));
 	} else {
-		// Compact floating Highdraft grit chips hugging the spiral (ZERO tall vertical teardrop/cone specks!).
+		// Dry leaves carried up the column, each turning over as it goes.
+		float turn = fx_time * (2.0 + 3.0 * INSTANCE_CUSTOM.w) + INSTANCE_CUSTOM.y * 20.0;
+		float roll = turn * 0.7 + INSTANCE_CUSTOM.z * 6.283185;
+		mat3 over = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, cos(roll), sin(roll)), vec3(0.0, -sin(roll), cos(roll)));
+		mat3 round_ = mat3(vec3(cos(turn), 0.0, -sin(turn)), vec3(0.0, 1.0, 0.0), vec3(sin(turn), 0.0, cos(turn)));
 		float c = cos(base_angle);
 		float s = sin(base_angle);
-		vec3 chip = vec3(VERTEX.x * 0.95, VERTEX.y * 0.42, VERTEX.z * 0.95);
-		VERTEX = vec3(chip.x * c - chip.z * s, chip.y, chip.x * s + chip.z * c) + vec3(c * radius, y, s * radius);
+		NORMAL = round_ * (over * NORMAL);
+		VERTEX = round_ * (over * VERTEX) + vec3(c * radius, y, s * radius);
 	}
 
 	fade = smoothstep(0.0, 0.06, rise) * (1.0 - smoothstep(0.84, 1.0, rise));
@@ -375,16 +379,12 @@ void vertex() {
 
 void fragment() {
 	float op = mix(idle_opacity, occupied_opacity, occupied);
-	// Bold true-linear #3A444B slate-ink outline so ribbons & chips pop cleanly on both sky blue and sunlit sand!
+	// Bold true-linear #3A444B slate-ink outline so ribbons pop cleanly on both sky blue and sunlit sand!
 	vec3 slate_ink = vec3(0.025, 0.036, 0.044);
 	if (is_ribbon < 0.5) {
 		float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
-		float aa_m = max(fwidth(facing), 0.02);
-		float rim_m = 1.0 - smoothstep(0.32 - aa_m, 0.52 + aa_m, facing);
-		vec3 grit_col = mix(vec3(0.407, 0.533, 0.578), vec3(0.768, 0.720, 0.520), smoothstep(0.44, 0.68, facing));
-		grit_col = mix(grit_col, mix(lift_tint.rgb, vec3(0.84, 0.82, 0.68), 0.45), occupied * 0.35);
-		ALBEDO = mix(grit_col, slate_ink, rim_m * 0.96);
-		ALPHA = clamp(fade * clamp(op * 1.08, 0.0, 0.96), 0.0, 0.96);
+		ALBEDO = mix(vec3(0.085, 0.048, 0.022), vec3(0.30, 0.19, 0.08), facing);
+		ALPHA = clamp(fade * clamp(op * 1.3, 0.0, 1.0), 0.0, 1.0);
 	} else {
 		float brush = texture(wind_ribbon_map, ribbon_uv).r;
 		float across = 1.0 - abs(mesh_uv.x * 2.0 - 1.0);
@@ -721,6 +721,9 @@ func _step_valley(delta: float) -> void:
 			banks.set_shader_parameter("wind_seconds", _wind_seconds)
 		if fleet != null:
 			fleet.set_shader_parameter("wind_seconds", _wind_seconds)
+			if fleet.has_meta("collector_mats"):
+				for cm: ShaderMaterial in fleet.get_meta("collector_mats"):
+					cm.set_shader_parameter("wind_seconds", _wind_seconds)
 		if _shear_material != null and not FlashGuard.on:
 			_shear_seconds += delta
 			_shear_material.set_shader_parameter("wind_seconds", _shear_seconds)

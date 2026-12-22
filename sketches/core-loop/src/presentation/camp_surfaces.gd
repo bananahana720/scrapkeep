@@ -3,9 +3,11 @@ extends RefCounted
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const Palette := preload("res://src/core/palette.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 # Loaded on first use, so the title and World 1 never pull in the second world's scenery.
 const DIG_SCENERY := "res://src/presentation/dig_scenery.gd"
 
+static var _w1_extra_cache := {}
 static var _w2_cache := {}
 static var _w3_cache := {}
 static var _errors: Array[String] = []
@@ -13,6 +15,7 @@ static var _prewarmed_worlds := {}
 
 
 static func reset_for_tests() -> void:
+	_w1_extra_cache.clear()
 	_w2_cache.clear()
 	_w3_cache.clear()
 	_errors.clear()
@@ -110,6 +113,75 @@ static func resolve(world_num: int, mat_name: String, unique := false, error_sin
 	return null
 
 
+static func _w1_extra_material(slot: String) -> StandardMaterial3D:
+	if _w1_extra_cache.has(slot):
+		return _w1_extra_cache[slot] as StandardMaterial3D
+	var specs := {
+		"brick": {"prefix": "w1_brick", "tile": 2.4, "normal": 1.0, "rough": 0.90, "tint": Color(0.92, 0.88, 0.84)},
+		"timber": {"prefix": "w1_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.86, "tint": Color(1.05, 1.00, 0.95)},
+	}
+	if not specs.has(slot):
+		return null
+	var cfg: Dictionary = specs[slot]
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "camp_w1_" + slot
+	mat.albedo_color = cfg["tint"]
+	mat.roughness = float(cfg["rough"])
+	var base := "res://assets/textures/pbr/" + String(cfg["prefix"])
+	if ResourceLoader.exists(base + "_albedo.png"):
+		mat.albedo_texture = load(base + "_albedo.png") as Texture2D
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3.ONE / float(cfg["tile"])
+	if ResourceLoader.exists(base + "_normal.png"):
+		mat.normal_enabled = true
+		mat.normal_texture = load(base + "_normal.png") as Texture2D
+		mat.normal_scale = float(cfg["normal"])
+	if ResourceLoader.exists(base + "_roughness.png"):
+		mat.roughness_texture = load(base + "_roughness.png") as Texture2D
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	_w1_extra_cache[slot] = mat
+	return mat
+
+
+# Dress every non-rock slot on secret housings and fronts using the game's existing
+# World 1 (SpillwayScenery), World 2 (NB3_W2_PBR), and World 3 (Highdraft PBR) caches.
+static func dress_secret_slots(root: Node) -> void:
+	SpillwayScenery.dress_w1_slots(root)
+	var w2_map := {
+		"basalt_hex": "basalt_hex",
+		"basalt_columns": "basalt_columns",
+		"w2_timber_beam": "timber_beam",
+		"timber_beam": "timber_beam",
+		"timber_post": "timber_post",
+		"steel": "quarry_iron",
+	}
+	var w3_map := {
+		"ash_beam": "ash_beam",
+		"cast_bronze": "cast_bronze",
+	}
+	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null:
+			continue
+		for i in view.mesh.get_surface_count():
+			var src := view.mesh.surface_get_material(i)
+			if src == null:
+				continue
+			var slot := src.resource_name
+			var mat: Material = null
+			if w2_map.has(slot):
+				mat = _w2_pbr_material(String(w2_map[slot]))
+			elif w3_map.has(slot):
+				mat = _w3_pbr_material(String(w3_map[slot]))
+			elif slot in ["brick", "timber"]:
+				mat = _w1_extra_material(slot)
+			if mat != null:
+				view.set_surface_override_material(i, mat)
+# The Dig's stone, timber and iron for a shape drawn outside the Dig.
+static func w2_material(slot: String) -> StandardMaterial3D:
+	return _w2_pbr_material(slot)
+
+
 static func _w3_pbr_material(slot: String) -> StandardMaterial3D:
 	if _w3_cache.has(slot):
 		return _w3_cache[slot] as StandardMaterial3D
@@ -121,11 +193,11 @@ static func _w3_pbr_material(slot: String) -> StandardMaterial3D:
 		"ash_spar": {"prefix": "w3_ash_spar", "tint": Color.WHITE, "rough": 0.84, "metal": 0.02, "tile": 3.0, "normal": 0.78, "albedo": true, "triplanar": true},
 		"ash_beam": {"prefix": "w3_ash_beam", "tint": Color.WHITE, "rough": 0.84, "metal": 0.02, "tile": 3.0, "normal": 0.78, "albedo": true, "triplanar": true},
 		"ash_planks": {"prefix": "w3_ash_planks", "tint": Color.WHITE, "rough": 0.80, "metal": 0.02, "tile": 3.2, "normal": 0.85, "albedo": true, "triplanar": true},
-		"rope": {"prefix": "w3_tarred_rope", "tint": Color.WHITE, "rough": 0.88, "metal": 0.0, "tile": 1.0, "normal": 0.92, "albedo": true, "triplanar": false},
-		"tarred_rope": {"prefix": "w3_tarred_rope", "tint": Color.WHITE, "rough": 0.88, "metal": 0.0, "tile": 1.0, "normal": 0.92, "albedo": true, "triplanar": false},
+		"rope": {"prefix": "w3_tarred_rope", "tint": Color(1.06, 1.03, 0.98), "rough": 0.88, "metal": 0.0, "tile": 1.0, "normal": 0.92, "albedo": true, "triplanar": false},
+		"tarred_rope": {"prefix": "w3_tarred_rope", "tint": Color(1.06, 1.03, 0.98), "rough": 0.88, "metal": 0.0, "tile": 1.0, "normal": 0.92, "albedo": true, "triplanar": false},
 		"net": {"prefix": "nb3_w3_braided_net", "tint": Color.WHITE, "rough": 0.92, "metal": 0.0, "tile": 2.4, "normal": 0.86, "albedo": true, "triplanar": true},
-		"bronze": {"prefix": "w3_cast_bronze", "tint": Color(1.04, 1.00, 0.94), "rough": 0.54, "metal": 0.64, "tile": 2.4, "normal": 0.35, "albedo": true, "triplanar": true},
-		"cast_bronze": {"prefix": "w3_cast_bronze", "tint": Color(1.04, 1.00, 0.94), "rough": 0.54, "metal": 0.64, "tile": 2.4, "normal": 0.35, "albedo": true, "triplanar": true},
+		"bronze": {"prefix": "w3_cast_bronze", "tint": Color(1.12, 1.08, 1.02), "rough": 0.60, "metal": 0.28, "tile": 2.4, "normal": 0.42, "albedo": true, "triplanar": true},
+		"cast_bronze": {"prefix": "w3_cast_bronze", "tint": Color(1.12, 1.08, 1.02), "rough": 0.60, "metal": 0.28, "tile": 2.4, "normal": 0.42, "albedo": true, "triplanar": true},
 		"glass": {"prefix": "nb3_w3_sailcloth_canopy", "tint": Color(0.84, 0.92, 0.98, 0.48), "rough": 0.12, "metal": 0.05, "tile": 3.0, "normal": 0.0, "albedo": false, "triplanar": true, "transparent": true},
 		"dye": {"prefix": "nb3_w3_sailcloth_canopy", "tint": Color(0.95, 0.94, 0.92), "rough": 0.18, "metal": 0.04, "tile": 3.0, "normal": 0.0, "albedo": false, "triplanar": true},
 		"scorch": {"prefix": "nb3_w3_sailcloth_canopy", "tint": Color.WHITE, "rough": 0.96, "metal": 0.0, "tile": 3.5, "normal": 0.45, "albedo": false, "triplanar": true},
@@ -234,6 +306,18 @@ static func apply_to_node(visual_root: Node3D, world_num: int, unique_materials 
 				copy.vertex_color_use_as_albedo = true
 				copy.set_meta("camp_base_color", copy.albedo_color)
 				mi.set_surface_override_material(s, copy)
+
+
+# The surface pass only knows world one's rock; a park's scanned rock goes on by slot name.
+static func dress_rock(visual_root: Node3D, slot: String) -> void:
+	var named := StandardMaterial3D.new()
+	named.resource_name = slot
+	for node in visual_root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			if mi.mesh.surface_get_material(s).resource_name == "rock":
+				mi.set_surface_override_material(s, named)
+	WorldSurface.dress(visual_root)
 
 
 static func darken_node(visual_root: Node3D, hp_ratio: float) -> void:

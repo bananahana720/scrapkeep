@@ -4,6 +4,7 @@ signal island_tilted(degrees: float, away: Vector3)
 signal took_off(from_perch: int, to_perch: int)
 signal landed(perch: int)
 signal knocked_down(at: Vector3)
+signal lightning_at(at: Vector3)
 signal attack_cue(attack: String, seconds: float)
 signal attack_landed(attack: String)
 
@@ -20,6 +21,13 @@ const KNOCK_SECONDS := 1.0
 const FALL_ACCEL_FRACTION := 0.6
 const CLIMB_SECONDS := 2.0
 const BOWL_DROP := 30.0
+const MARK_M := 9.0
+const RIM_M := 126.0
+const FOOT_M := 14.0
+const GAP_M := 8.0
+const MARK_S := 1.45
+# The first hop comes soon, because it is what leaves the bolt.
+const FIRST_HOP_S := 2.5
 const PERCH_OFFSETS := [Vector3.ZERO, Vector3(39.0, 0.0, -67.5), Vector3(-39.0, 0.0, -67.5)]
 const ROWS := {
 	"pulse": {"charge": 2.0, "recovery": 0.0, "cooldown": 4.0},
@@ -53,6 +61,12 @@ var _to := Vector3.ZERO
 var _target_perch := 0
 var _offset := Vector3.ZERO
 var _room := LENS_DROP
+var _waiting := false
+# The relay sets this while the ball carries the bolt or comes for it: the hand stays on its post.
+var waits := false
+var _relay := false
+var _departed := -1
+var _hub := Vector3.ZERO
 
 
 func mount_offset(warden, clock: float) -> Vector3:
@@ -70,7 +84,56 @@ func mount_offset(warden, clock: float) -> Vector3:
 	return _offset
 
 
-func charge_allowed(_warden) -> bool:
+func start_relay(warden, center: Vector3) -> void:
+	_hub = _flat(center)
+	if not _ready:
+		_read(warden)
+	_waiting = false
+	perch_clock = _cycle - FIRST_HOP_S
+
+
+# Commit once. The rings never pursue a change of line after the tell.
+func aim(hand) -> Vector3:
+	var mark := _flat(hand.target.shown_position())
+	if hand.chunks_left() < 4:
+		mark += hand.target.planar_velocity() * MARK_S
+	mark = _hub + (mark - _hub).limit_length(RIM_M)
+	var post := _flat(hand.home + perch_offsets[perch])
+	mark = _clear(mark, post, FOOT_M)
+	if hand.chunks_left() <= 2:
+		mark = _clear(mark, _hub, GAP_M)
+	elif _departed >= 0:
+		mark = _clear(mark, _flat(hand.home + perch_offsets[_departed]), FOOT_M)
+	return mark
+
+
+static func _clear(at: Vector3, safe: Vector3, radius: float) -> Vector3:
+	var d := at - safe
+	if d.length() > radius + MARK_M:
+		return at
+	return safe + (d.normalized() if d.length_squared() > 0.001 else Vector3.RIGHT) * (radius + MARK_M + 0.5)
+
+
+func crossing(hand) -> Vector3:
+	if hand.chunks_left() > 2:
+		return Vector3.INF
+	# The gap and the post are 45 m apart. A second nine-metre disk
+	# leaves two metres clear at both ends of the straight route.
+	return _hub + (_flat(hand.home + perch_offsets[perch]) - _hub).normalized() * 19.5
+
+
+func strike_ground(hand, ring, cross_mark = null) -> void:
+	lightning_at.emit(ring.center)
+	var ball: Vector3 = hand.target.shown_position()
+	if is_instance_valid(cross_mark):
+		lightning_at.emit(cross_mark.center)
+	if ring.contains(ball) or (is_instance_valid(cross_mark) and cross_mark.contains(ball)):
+		hand.deal_big_hit(Vector3.UP * 4.0)
+
+
+func charge_allowed(warden) -> bool:
+	if _relay:
+		return not _waiting and phase == "perched" and perch_clock + MARK_S + 0.05 < _cycle
 	return _mounting != "spires" or phase == "perched"
 
 
@@ -125,6 +188,8 @@ func _read(warden) -> void:
 	_mounting = String(warden.mounting)
 	_cycle = float(warden.ADAPT_CYCLE)
 	var spec: Dictionary = warden.spec if warden.spec is Dictionary else {}
+	_relay = spec.get("strike_relay", false)
+	_waiting = _relay
 	var path = spec.get("path", [])
 	var first = null
 	if path is Array and path.size() >= 2:
@@ -199,13 +264,18 @@ func _knuckles(warden, lift: float) -> void:
 
 
 func _spires(warden, delta: float) -> Vector3:
+	if _waiting:
+		return perch_offsets[perch]
 	var staggered: bool = warden.staggered()
-	if not staggered and (phase == "perched" or phase == "flight"):
+	if not staggered and ((phase == "perched" and not waits) or phase == "flight"):
 		perch_clock += delta
 	match phase:
 		"perched":
-			if perch_clock >= _cycle and not _charging and not staggered:
-				var to := (perch + 1) % perch_offsets.size()
+			if perch_clock + 0.000001 >= _cycle and not _charging and not staggered:
+				# The broken hand doubles back for the second delivery.
+				var reverse: bool = _relay and warden.chunks_left() == 3
+				var to := posmod(perch + (-1 if reverse else 1), perch_offsets.size())
+				_departed = perch
 				took_off.emit(perch, to)
 				_target_perch = to
 				perch_clock = 0.0

@@ -26,6 +26,7 @@ static var _shared_charcoal: StandardMaterial3D
 static var _archetype_shader_base: Shader
 static var single_pass_outline_enabled := true
 static var _sight_ball := Vector4.ZERO
+static var _sight_held := false
 static var _clear_effects := false
 
 # The optional second ink pass must open the same pixels as its painted hull.
@@ -137,6 +138,7 @@ void fragment() {
 
 static func reset_for_tests() -> void:
 	_sight_ball = Vector4.ZERO
+	_sight_held = false
 	_clear_effects = false
 	RenderingServer.global_shader_parameter_set(CLEAR_EFFECTS, false)
 	RenderingServer.global_shader_parameter_set(SIGHT_BALL, _sight_ball)
@@ -225,11 +227,19 @@ static func ball_silhouette() -> Vector4:
 	return _sight_ball
 
 
+# The see-through is one global, so a view of its own scene (the ending's pictures) would be opened
+# round a ball that is not in it. Held, nothing opens until it is released.
+static func hold_silhouette(held: bool) -> void:
+	_sight_held = held
+	if held:
+		set_ball_silhouette(Vector3.ZERO, 0.0)
+
+
 static func set_ball_silhouette(at: Vector3, radius: float, crowded := false) -> void:
 	if crowded != _clear_effects:
 		_clear_effects = crowded
 		RenderingServer.global_shader_parameter_set(CLEAR_EFFECTS, crowded)
-	var ball := Vector4(at.x, at.y, at.z, radius)
+	var ball := Vector4.ZERO if _sight_held else Vector4(at.x, at.y, at.z, radius)
 	if ball == _sight_ball:
 		return
 	# Every hull and ink pass reads the same buffer, including ones created later this frame.

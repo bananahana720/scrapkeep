@@ -8,8 +8,10 @@ const RingRows := preload("res://src/core/ring_rows.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const SignMeshes := preload("res://src/core/sign_meshes.gd")
 
 
 static func reset_for_tests() -> void:
@@ -18,6 +20,10 @@ static func reset_for_tests() -> void:
 
 const RING := 5.0
 const SINK := 1.5
+# Top of the hoop model, where the ring's sign is bolted.
+const HOOP_CROWN := 9.0
+const TOPPER_M := 2.6
+const TOPPER_SHAPES := {KIND_LINE: "diamond", KIND_REPAIR: "cross", KIND_DEAR: "star"}
 const WIDTH := 8.0
 const COG_PRICES := {
 	"reroll_base": 30, "reroll_growth": 1.5, "cell_base": 40, "cell_growth": 1.6, "sell_share": 0.5,
@@ -35,8 +41,6 @@ const DETAIL_SHOW_M := 22.0
 const DETAIL_HIDE_M := 26.0
 const PRICE_FONT_PX := 22
 const DETAIL_FONT_PX := 16
-const TOAST_FONT_PX := 18
-const TOAST_SECONDS := 1.6
 const BURST_SECONDS := 0.45
 const SHUTTER_SPEED := 5.0
 const SHUTTER_DELAY := 0.32
@@ -44,6 +48,10 @@ const SIGN_LAYER := 2
 const TOP_BAND_PAD := 6.0
 const SIGN_SIDE_MARGIN := 12.0
 const SIGN_BOTTOM_MARGIN := 12.0
+# A badge keeps this far from a card, and once moved aside stays aside until it is this much
+# further clear again, so it never flickers at an edge.
+const CARD_GAP := 6.0
+const CARD_RELEASE := 12.0
 
 const KIND_LINE := "line"
 const KIND_REPAIR := "repair"
@@ -53,6 +61,9 @@ const COLOR_LINE := Palette.AMBER
 const COLOR_REPAIR := Color("59e3b8")
 const COLOR_DEAR := Palette.ARC
 const COLOR_DIM := Color("2a3138")
+
+# A counter bought at speed says what it gave on the HUD's message line.
+signal receipt(text: String, color: Color)
 
 const INGOT_TIERS := [1, 2, 3]
 const INGOT_RARITY := {1: "common", 2: "rare", 3: "relic"}
@@ -67,9 +78,6 @@ var _presses: Array[Dictionary] = []
 var _bursts: Array[Dictionary] = []
 var _sign_layer: CanvasLayer
 var _sign_canvas: Control
-var _toast_text := ""
-var _toast_left := 0.0
-var _toast_color := COLOR_REPAIR
 var _last_ball := Vector3.INF
 var _last_cogs := 0
 var _last_hp := 1.0
@@ -134,7 +142,8 @@ func lay_out(terrain, stage: int, class_id: String, rng: RandomNumberGenerator, 
 	var spots: Array = map_obj.ring_spots if map_obj != null and "ring_spots" in map_obj else []
 	if not spots.is_empty():
 		for spot in spots:
-			_add(terrain.drop_point(spot.at.x, spot.at.y, 0.0), spot.facing, held, "", spot.kind, stage)
+			var foot: Vector3 = Vector3(spot.at.x, spot.y, spot.at.y) if spot.has("y") else terrain.drop_point(spot.at.x, spot.at.y, 0.0)
+			_add(foot, spot.facing, held, "", spot.kind, stage)
 		return
 	var want := 1 + stage
 	var beacon: Vector3 = terrain.beacon_point(stage)
@@ -226,8 +235,6 @@ func clear() -> void:
 		if is_instance_valid(burst.get("node")):
 			(burst["node"] as Node).queue_free()
 	_bursts.clear()
-	_toast_text = ""
-	_toast_left = 0.0
 	if is_instance_valid(_sign_canvas):
 		_sign_canvas.queue_redraw()
 
@@ -495,16 +502,8 @@ func sold(fab: Dictionary) -> void:
 	else:
 		fab["closed"] = true
 		if kind == KIND_REPAIR:
-			show_toast("Hull +%d%%" % roundi(RingRows.REPAIR_SHARE * 100.0), COLOR_REPAIR)
+			receipt.emit("Hull +%d%%" % roundi(RingRows.REPAIR_SHARE * 100.0), COLOR_REPAIR)
 	_refresh_glyph(fab)
-
-
-func show_toast(text: String, color := COLOR_REPAIR) -> void:
-	_toast_text = text
-	_toast_color = color
-	_toast_left = TOAST_SECONDS
-	if is_instance_valid(_sign_canvas):
-		_sign_canvas.queue_redraw()
 
 
 func _spawn_burst(at: Vector3, facing: Vector3, color: Color) -> void:
@@ -635,48 +634,25 @@ func _build_hoop(fab: Dictionary) -> void:
 	shutter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(shutter)
 	fab["shutter_iris"] = shutter
-	# Distinct bold 3D silhouette topper on top of the ring (readable at 120 m without colour).
+	# The ring's sign: its kind cut from plate and strapped to the crown of the hoop.
 	var topper := Node3D.new()
 	topper.name = "PartGem"
-	topper.position = Vector3(0.0, RING * 2.0 - SINK + (2.3 if kind == KIND_DEAR else 1.85), 0.0)
+	topper.position = Vector3(0.0, HOOP_CROWN + TOPPER_M * 0.5 - 0.15, 0.0)
 	node.add_child(topper)
-	var topper_meshes: Array[MeshInstance3D] = []
-	match kind:
-		KIND_REPAIR:
-			var cross := MeshInstance3D.new()
-			cross.name = "RepairCross"
-			cross.mesh = _crafted_cross_mesh()
-			cross.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			topper.add_child(cross)
-			topper_meshes.append(cross)
-		KIND_DEAR:
-			var spire := MeshInstance3D.new()
-			spire.name = "RelicSpire"
-			spire.mesh = _crafted_relic_spire_mesh()
-			spire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			topper.add_child(spire)
-			topper_meshes.append(spire)
-			var halo_a := MeshInstance3D.new()
-			halo_a.name = "RelicHaloA"
-			halo_a.mesh = _crafted_halo_mesh(1.55)
-			halo_a.rotation = Vector3(0.45, 0.0, 0.35)
-			halo_a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			topper.add_child(halo_a)
-			topper_meshes.append(halo_a)
-			var halo_b := MeshInstance3D.new()
-			halo_b.name = "RelicHaloB"
-			halo_b.mesh = _crafted_halo_mesh(1.9)
-			halo_b.rotation = Vector3(-0.55, 0.8, -0.3)
-			halo_b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			topper.add_child(halo_b)
-			topper_meshes.append(halo_b)
-		_:
-			var gem := MeshInstance3D.new()
-			gem.name = "LineHexNut"
-			gem.mesh = _crafted_gem_mesh()
-			gem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			topper.add_child(gem)
-			topper_meshes.append(gem)
+	var plate := MeshInstance3D.new()
+	plate.name = "SignPlate"
+	plate.mesh = SignMeshes.plate(TOPPER_SHAPES[kind], TOPPER_M)
+	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	topper.add_child(plate)
+	for side in [-1.0, 1.0]:
+		var strap := MeshInstance3D.new()
+		strap.name = "Strap%d" % int(side + 1.0)
+		strap.mesh = SignMeshes.pipe()
+		strap.scale.y = TOPPER_M * 0.5
+		strap.material_override = PropMeshes.weathered_material(Palette.CHARCOAL, 0.55, 0.55)
+		strap.position = Vector3(side * TOPPER_M * 0.14, HOOP_CROWN + TOPPER_M * 0.1, 0.0)
+		node.add_child(strap)
+	var topper_meshes: Array[MeshInstance3D] = [plate]
 	fab["glyph"] = topper
 	fab["topper_meshes"] = topper_meshes
 	_paint_state(fab, false)
@@ -697,50 +673,6 @@ static func _crafted_chevron_mesh() -> ArrayMesh:
 			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(arm_len, 0.28, 0.14), 0.035, 0.6, xf)
 	st.generate_tangents()
 	return st.commit()
-
-
-static func _crafted_gem_mesh() -> ArrayMesh:
-	# Bold hex-prism diamond with caliper collar for Line (part) rings.
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	PropMeshes.bevel_cyl(st, Vector3(0.0, 0.72, 0.0), 1.1, 0.08, 1.15, 6, 0.05, 0.85)
-	PropMeshes.bevel_cyl(st, Vector3.ZERO, 1.25, 1.25, 0.34, 6, 0.06, 0.85)
-	PropMeshes.bevel_cyl(st, Vector3(0.0, -0.72, 0.0), 0.08, 1.1, 1.15, 6, 0.05, 0.85)
-	for sx in [-1.52, 1.52]:
-		PropMeshes.bevel_box(st, Vector3(sx, 0.0, 0.0), Vector3(0.28, 1.35, 0.38), 0.04, 0.8)
-	st.generate_tangents()
-	return st.commit()
-
-
-static func _crafted_cross_mesh() -> ArrayMesh:
-	# Oversized bold 3D Cross (+) for Repair rings (unmistakable at 120 m without colour).
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.88, 2.85, 0.56), 0.07, 0.85)
-	PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(2.85, 0.88, 0.56), 0.07, 0.85)
-	st.generate_tangents()
-	return st.commit()
-
-
-static func _crafted_relic_spire_mesh() -> ArrayMesh:
-	# Tall crowned relic star/spire for Dear rings.
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	PropMeshes.bevel_cyl(st, Vector3(0.0, 1.05, 0.0), 0.58, 0.06, 1.75, 4, 0.04, 0.9)
-	PropMeshes.bevel_cyl(st, Vector3(0.0, -0.95, 0.0), 0.06, 0.58, 1.55, 4, 0.04, 0.9)
-	PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(1.15, 1.15, 1.15), 0.16, 0.9,
-		Transform3D(Basis(Vector3.BACK, PI * 0.25) * Basis(Vector3.RIGHT, PI * 0.25), Vector3.ZERO))
-	st.generate_tangents()
-	return st.commit()
-
-
-static func _crafted_halo_mesh(radius: float) -> ArrayMesh:
-	var torus := TorusMesh.new()
-	torus.inner_radius = radius - 0.13
-	torus.outer_radius = radius + 0.13
-	torus.rings = 24
-	torus.ring_segments = 8
-	return _array_mesh_from_primitive(torus)
 
 
 func _refresh_glyph(fab: Dictionary) -> void:
@@ -810,9 +742,10 @@ func _apply_affordance_look(fab: Dictionary, ready: bool) -> void:
 		mat.metallic = 0.25
 		mat.roughness = 0.28
 	else:
-		mat.albedo_color = COLOR_DIM
+		# Old paint, not a black hole, when the ring will not sell.
+		mat.albedo_color = accent.lerp(COLOR_DIM, 0.55)
 		mat.emission_enabled = false
-		mat.metallic = 0.5
+		mat.metallic = 0.2
 		mat.roughness = 0.72
 	for mi: MeshInstance3D in fab.get("topper_meshes", []):
 		if is_instance_valid(mi):
@@ -882,22 +815,7 @@ static func short_item_label(fab: Dictionary) -> String:
 
 
 func _process(delta: float) -> void:
-	var motion_on := not MotionPrefs.reduced_motion
 	for fab in _fabs:
-		var kind := String(fab.get("kind", KIND_LINE))
-		var ready := bool(fab.get("affordable", false))
-		var closed := bool(fab.get("closed", false)) or float(fab["restock"]) > 0.0
-		var topper: Node3D = fab["glyph"]
-		if is_instance_valid(topper) and ready and not closed and motion_on:
-			if kind == KIND_DEAR:
-				topper.rotate_y(delta * 1.45)
-				var meshes: Array = fab.get("topper_meshes", [])
-				if meshes.size() > 1 and is_instance_valid(meshes[1]):
-					meshes[1].rotate_z(delta * 1.1)
-				if meshes.size() > 2 and is_instance_valid(meshes[2]):
-					meshes[2].rotate_x(-delta * 0.9)
-			else:
-				topper.rotate_y(delta * 2.2)
 		# Animate visual-only circular iris shutter after a brief delay so the camera clears the arch first.
 		var cur := float(fab.get("shutter_pos", 0.0))
 		var tgt := float(fab.get("shutter_target", 0.0))
@@ -934,12 +852,33 @@ func _process(delta: float) -> void:
 			mat.albedo_color = Color(col, FlashGuard.alpha(0.75) * (1.0 - t))
 			mat.emission_energy_multiplier = FlashGuard.emit(1.8, 0.85) * (1.0 - t)
 		i -= 1
-	if _toast_left > 0.0:
-		_toast_left = maxf(0.0, _toast_left - delta)
-		if _toast_left <= 0.0:
-			_toast_text = ""
 	if is_instance_valid(_sign_canvas):
 		_sign_canvas.queue_redraw()
+
+
+# `want` slid off any card, under it, over it or to a side of it: {rect, side}. It keeps the
+# side it took last while that side is free. An empty rect when there is no room at all.
+static func beside_cards(want: Rect2, view_size: Vector2, cards: Array[Rect2], last_side: int) -> Dictionary:
+	var gap := CARD_GAP + (CARD_RELEASE if last_side != 0 else 0.0)
+	if not cards.any(func(card: Rect2): return want.intersects(card.grow(gap))):
+		return {"rect": want, "side": 0}
+	var low := Vector2(SIGN_SIDE_MARGIN, WorldPrompt.top_band_y(view_size) + TOP_BAND_PAD)
+	var high := Vector2(view_size.x - want.size.x - SIGN_SIDE_MARGIN, view_size.y - want.size.y - SIGN_BOTTOM_MARGIN).max(low)
+	var best := {"rect": Rect2(), "side": 0}
+	var best_cost := INF
+	for card in cards:
+		var around := card.grow(CARD_GAP + 1.0)
+		var spots: Array[Vector2] = [Vector2(want.position.x, around.end.y), Vector2(want.position.x, around.position.y - want.size.y),
+			Vector2(around.end.x, want.position.y), Vector2(around.position.x - want.size.x, want.position.y)]
+		for i in spots.size():
+			var spot := Rect2(spots[i].clamp(low, high).round(), want.size)
+			if cards.any(func(other: Rect2): return spot.intersects(other.grow(CARD_GAP))):
+				continue
+			var cost := spot.position.distance_to(want.position) - (CARD_RELEASE * 4.0 if i + 1 == last_side else 0.0)
+			if cost < best_cost:
+				best_cost = cost
+				best = {"rect": spot, "side": i + 1}
+	return best
 
 
 class _RingSigns:
@@ -975,6 +914,7 @@ class _RingSigns:
 		var font := WorldPrompt.sign_font()
 		var ball: Vector3 = _owner_node._last_ball
 		var from := ball if ball.is_finite() else cam.global_position
+		var cards := ScreenCards.rects(get_tree())
 		for fab in _owner_node._fabs:
 			if bool(fab.get("closed", false)) or float(fab.get("restock", 0.0)) > 0.0:
 				fab["sign_shown"] = false
@@ -1015,7 +955,17 @@ class _RingSigns:
 			var carrier_w := 10.0
 			var box_w := pad_x * 2.0 + carrier_w + gap + cog_sz + gap + price_w
 			var box_h := maxf(cog_sz, font.get_height(PRICE_FONT_PX)) + pad_y * 2.0
+			var detail: String = _owner_node.short_item_label(fab) if show_detail else ""
+			var detail_w: float = font.get_string_size(detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX).x if detail != "" else 0.0
+			var detail_h: float = 4.0 + font.get_height(DETAIL_FONT_PX) if detail != "" else 0.0
 			var rect := badge_layout(view.size, screen, topper_screen, topper_behind, Vector2(box_w, box_h))
+			if rect.size != Vector2.ZERO:
+				var wide := maxf(box_w, detail_w)
+				var whole := Rect2(rect.position.x + (rect.size.x - wide) * 0.5, rect.position.y, wide, rect.size.y + detail_h)
+				var spot: Dictionary = _owner_node.beside_cards(whole, view.size, cards, int(fab.get("sign_side", 0)))
+				fab["sign_side"] = spot["side"]
+				var free: Rect2 = spot["rect"]
+				rect = Rect2(free.position + Vector2((wide - rect.size.x) * 0.5, 0.0), rect.size) if free.has_area() else Rect2()
 			fab["sign_rect"] = rect
 			if rect.size == Vector2.ZERO:
 				fab["sign_shown"] = false
@@ -1049,27 +999,12 @@ class _RingSigns:
 			var text_pos := Vector2(cog_center.x + cog_sz * 0.5 + gap, cy + (font.get_ascent(PRICE_FONT_PX) - font.get_descent(PRICE_FONT_PX)) * 0.5)
 			draw_string_outline(font, text_pos, price_str, HORIZONTAL_ALIGNMENT_LEFT, -1, PRICE_FONT_PX, 4, Color(0, 0, 0, 0.85))
 			draw_string(font, text_pos, price_str, HORIZONTAL_ALIGNMENT_LEFT, -1, PRICE_FONT_PX, ink)
-			if show_detail:
-				var detail: String = _owner_node.short_item_label(fab)
-				if detail != "":
-					_drawn_words.append(detail)
-					var dw := font.get_string_size(detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX).x
-					var dx := clampf(rect.position.x + (rect.size.x - dw) * 0.5, SIGN_SIDE_MARGIN, maxf(SIGN_SIDE_MARGIN, view.size.x - dw - SIGN_SIDE_MARGIN))
-					var dpos := Vector2(dx, rect.end.y + 4.0 + font.get_ascent(DETAIL_FONT_PX))
-					draw_string_outline(font, dpos, detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX, 4, Color(0, 0, 0, 0.85))
-					draw_string(font, dpos, detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX, accent if ready else ink)
-		if _owner_node._toast_left > 0.0 and _owner_node._toast_text != "":
-			var toast: String = _owner_node._toast_text
-			_drawn_words.append(toast)
-			var tw: float = font.get_string_size(toast, HORIZONTAL_ALIGNMENT_LEFT, -1, TOAST_FONT_PX).x
-			var top_band: float = WorldPrompt.top_band_y(view.size) + 28.0
-			var trect := Rect2(Vector2((view.size.x - tw) * 0.5 - 14.0, top_band).round(), Vector2(tw + 28.0, font.get_height(TOAST_FONT_PX) + 12.0).round())
-			var alpha := clampf(_owner_node._toast_left / 0.35, 0.0, 1.0)
-			draw_colored_polygon(_chamfer_poly(trect, 6.0), Color(0.05, 0.09, 0.12, 0.88 * alpha))
-			draw_polyline(_closed_poly(_chamfer_poly(trect, 6.0)), Color(_owner_node._toast_color, alpha), 2.0, true)
-			var tpos := Vector2(trect.position.x + 14.0, trect.position.y + 6.0 + font.get_ascent(TOAST_FONT_PX))
-			draw_string_outline(font, tpos, toast, HORIZONTAL_ALIGNMENT_LEFT, -1, TOAST_FONT_PX, 4, Color(0, 0, 0, 0.85 * alpha))
-			draw_string(font, tpos, toast, HORIZONTAL_ALIGNMENT_LEFT, -1, TOAST_FONT_PX, Color(0.96, 0.99, 1.0, alpha))
+			if detail != "":
+				_drawn_words.append(detail)
+				var dx := clampf(rect.position.x + (rect.size.x - detail_w) * 0.5, SIGN_SIDE_MARGIN, maxf(SIGN_SIDE_MARGIN, view.size.x - detail_w - SIGN_SIDE_MARGIN))
+				var dpos := Vector2(dx, rect.end.y + 4.0 + font.get_ascent(DETAIL_FONT_PX))
+				draw_string_outline(font, dpos, detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX, 4, Color(0, 0, 0, 0.85))
+				draw_string(font, dpos, detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX, accent if ready else ink)
 
 	func _draw_cog(center: Vector2, r: float, fg: Color, hole: Color) -> void:
 		var pts := PackedVector2Array()

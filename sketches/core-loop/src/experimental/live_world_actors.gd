@@ -930,7 +930,7 @@ func _hull_hazard(origin: Vector3, damage: float, source: String) -> void:
 	if out.length_squared() < 1e-4:
 		var v: Vector3 = player.state.velocity
 		out = Vector3(v.x, 0.0, v.z) if Vector2(v.x, v.z).length() > 0.1 else Vector3.FORWARD
-	player.set_velocity_now(player.state.velocity + out.normalized() * KNOCKBACK_MPS + Vector3.UP * KNOCKBACK_UP_MPS, source)
+	player.shove(out.normalized() * KNOCKBACK_MPS + Vector3.UP * KNOCKBACK_UP_MPS)
 
 
 func _step_squall(ball_pos: Vector3) -> void:

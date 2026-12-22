@@ -1,0 +1,255 @@
+extends SceneTree
+
+# The timber wall's rules (stoplog_flood.gd) with made-up balls and a made-up ground, and the Dam's own row.
+# (a) held water is level, only where the ground lies under it, and moves nothing;
+# (b) the flood pushes along the line only, never up, never against the ball, and never past the speed it is given;
+# (c) it reaches the end of its line and is gone, in the same time at 60, 90 and 120 Hz;
+# (d) it carries what is loose at its crest and leaves dry ground alone;
+# (e) the shader draws the depth the rules use;
+# (f) the Dam's wall closes the canal from bank to bank, leaves 14 m between the middle piers, and its pond has a floor;
+# (h) one ram through one bay takes the whole wall and the machine in front of it, once, at 60, 90 and 120 Hz, and the ball
+#     is never touched by timber;
+# (g) loose scrap in the water drifts along the ground, and scrap beside it stays.
+
+const Flood := preload("res://src/world/stoplog_flood.gd")
+const Stoplogs := preload("res://src/world/stoplogs.gd")
+const EventDirector := preload("res://src/world/event_director.gd")
+const ParkSchema := preload("res://src/world/park/park_schema.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
+const GraphTool := preload("res://tools/park_graph.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const Destructibles := preload("res://src/world/destructibles.gd")
+const ScrapField := preload("res://src/build/scrap_field.gd")
+
+const DAM := "res://src/world/park/park_dam.json"
+const CRUISE := 14.0
+
+var tick := 1.0 / Engine.physics_ticks_per_second
+var t := preload("res://tests/support/t.gd").new("stoplogs_test")
+
+
+func _initialize() -> void:
+	_held()
+	_push()
+	_ends()
+	_drift()
+	_shader()
+	_dam()
+	_scrap()
+	await process_frame
+	for hz in [60, 90, 120]:
+		_breaks(hz)
+	quit(t.verdict())
+
+
+# Flat to z 100, then a slope of 40 %, then flat again.
+static func _ground(_x: float, z: float) -> float:
+	return -clampf(z - 100.0, 0.0, 100.0) * 0.4
+
+
+static func _flood() -> Flood:
+	return Flood.new([[0, 0, 15], [0, 100, 15], [0, 200, 20], [20, 300, 25]], 20.0, Rect2(-20, -30, 40, 50), 0.5, 0.5, _ground)
+
+
+func _held() -> void:
+	var flood := _flood()
+	t.near("(a) the pond is level", flood.surface(Vector3(3, 0, -10)), 0.5, 0.001)
+	t.eq("(a) dry beside it", flood.surface(Vector3(40, 0, -10)), -INF)
+	for i in 200:
+		flood.step(0.02)
+	t.eq("(a) a held pond pushes nothing", flood.push(Vector3(0, 1, 10), Vector3.ZERO, CRUISE), Vector3.ZERO)
+	t.eq("(a) and does not run", flood.front, 20.0)
+
+
+func _push() -> void:
+	var flood := _flood()
+	flood.release()
+	var pushed := 0
+	var wrong := []
+	for i in 900:
+		flood.step(tick)
+		for back: float in [2.0, 20.0, 60.0]:
+			var d := flood.front - back
+			if d < 1.0 or d > flood.run.total - 1.0:
+				continue
+			for u: float in [-0.8, 0.0, 0.8]:
+				var p := flood.spot(d, u)
+				var ball := Vector3(p.x, _ground(p.x, p.y) + 1.0, p.y)
+				var along := flood.run.tangent(flood.locate(ball).x)
+				for velocity: Vector3 in [Vector3.ZERO, Vector3(along.x, 0, along.y) * 8.0, Vector3(along.x, 0, along.y) * 14.5, Vector3(along.x, 0, along.y) * 30.0,
+						Vector3(-along.x, 0, -along.y) * 6.0, Vector3(along.y, 0, -along.x) * 9.0]:
+					var push := EventDirector.never_brake(flood.push(ball, velocity, CRUISE), velocity)
+					if push.is_zero_approx():
+						continue
+					pushed += 1
+					var flat := Vector2(push.x, push.z)
+					if push.y != 0.0 or absf(flat.normalized().dot(along) - 1.0) > 0.001 or flat.length() > Flood.PUSH + 0.001 or velocity.length() >= CRUISE or push.dot(velocity) < -0.001:
+						wrong.append([ball, velocity, push])
+	t.check("(b) the flood pushes", pushed > 1000, str(pushed))
+	t.eq("(b) along the line, never up, back or past cruise", wrong.slice(0, 3), [])
+	var still := _flood()
+	still.release()
+	for i in 180:
+		still.step(tick)
+	t.eq("(b) nothing under a ball high above the water", still.push(Vector3(0, 6, still.front - 10.0), Vector3.ZERO, CRUISE), Vector3.ZERO)
+
+
+func _ends() -> void:
+	var took := []
+	for hz: int in [60, 90, 120]:
+		var flood := _flood()
+		flood.release()
+		var clock := 0.0
+		while flood.phase == Flood.RUNNING and clock < 60.0:
+			flood.step(1.0 / hz)
+			clock += 1.0 / hz
+		took.append(clock)
+		t.eq("(c) dry at the end, %d Hz" % hz, flood.surface(Vector3(0, 0, 60)), -INF)
+	t.check("(c) gone in the same time at every rate", took.max() - took.min() < 0.15 and took.max() < 40.0, str(took))
+
+
+func _drift() -> void:
+	var flood := _flood()
+	flood.release()
+	for i in 270:
+		flood.step(tick)
+	var at := flood.run.at(flood.front - 6.0)
+	var wet := Vector3(at.x, _ground(at.x, at.y), at.y)
+	t.check("(d) the crest carries along the line", flood.drift(wet).z > 5.0, str(flood.drift(wet)))
+	t.check("(d) the crest sweeps", flood.sweeps(wet))
+	for dry: Vector3 in [wet + Vector3(40, 0, 0), wet + Vector3(0, 0, 30)]:
+		t.eq("(d) dry ground stays still", flood.drift(dry), Vector3.ZERO)
+		t.check("(d) and sweeps nothing", not flood.sweeps(dry))
+
+
+func _shader() -> void:
+	var code := Stoplogs.WATER.code
+	for row in [["body_m", Flood.BODY_M], ["crest_m", Flood.CREST_M], ["body_deep_m", Flood.BODY_DEEP_M], ["rise_m", Flood.RISE_M], ["fade_m", Flood.FADE_M]]:
+		var said := RegEx.create_from_string("uniform float %s = ([0-9.]+);" % row[0]).search(code)
+		t.near("(e) shader %s" % row[0], float(said.get_string(1)) if said != null else -1.0, row[1], 0.0001)
+	t.check("(e) shader curve", code.contains("smoothstep(rise_m, 24.0, back)") and code.contains("smoothstep(body_m - 40.0, body_m, back)"))
+
+
+func _dam() -> void:
+	var map := ParkMap.new(DAM)
+	var rows: Array = map.park.stoplog_rows
+	t.eq("(f) the Dam has one wall", rows.size(), 1)
+	var row: Dictionary = rows[0]
+	var broken: Dictionary = ParkSchema.read_file(DAM).data.duplicate(true)
+	broken.stoplog_rows[0].wrecks = ["nobody"]
+	broken.stoplog_rows[0].run = [[0, 0]]
+	t.eq("(f) a bad wall is named twice", ParkSchema.validate(broken).filter(func(e): return e.id == row.id).size(), 2)
+	var ground: PackedFloat32Array = GraphTool.load_bake(ParkTerrain.bake_dir("park_dam"))["ground"]
+	var height := func(at_x: float, at_z: float) -> float: return Terrain.grid_height(ground, at_x, at_z)
+	var x := float(row.at[0])
+	var z := float(row.at[1])
+	var foot: float = height.call(x, z)
+	var edge: float = float(row.bays) * Stoplogs.BAY_M * 0.5
+	for side: float in [-1.0, 1.0]:
+		t.check("(f) the wall ends in the bank", height.call(x + side * edge, z) > foot + Stoplogs.LOGS_HIGH * Stoplogs.LOG_M, str(height.call(x + side * edge, z) - foot))
+	t.check("(f) 13.5 m or more between the middle piers", Stoplogs.OPEN_M >= 13.5, str(Stoplogs.OPEN_M))
+	var pond := Rect2(row.pond[0], row.pond[1], row.pond[2], row.pond[3])
+	var deepest := 0.0
+	var wet_m := 0.0
+	var d := pond.position.y
+	while d < z - 1.0:
+		var deep: float = float(row.level) - height.call(x, d)
+		deepest = maxf(deepest, deep)
+		wet_m += 1.0 if deep > 0.0 else 0.0
+		d += 1.0
+	t.check("(f) the pond is at most 0.6 m deep on the line", deepest > 0.2 and deepest <= 0.6, str(deepest))
+	t.check("(f) and 30 m long or more", wet_m >= 30.0, str(wet_m))
+
+
+func _scrap() -> void:
+	var field := ScrapField.new()
+	root.add_child(field)
+	field.setup()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	field.drop(Vector3(0, 0.6, 0), 1, rng)
+	field.drop(Vector3(50, 0.6, 0), 1, rng)
+	var stream := func(at: Vector3) -> Vector3: return Vector3(0, 0, 10) if absf(at.x) < 20.0 else Vector3.ZERO
+	t.eq("(g) one of two moves", field.carry(stream, func(_x, z): return z * 0.1, 0.1), 1)
+	field.queue_free()
+
+
+class FakeGround:
+	var waters: Array = []
+	func height(_x: float, _z: float) -> float:
+		return 0.0
+	func add_water(source: Object) -> void:
+		waters.append(source)
+	func remove_water(source: Object) -> void:
+		waters.erase(source)
+
+
+class FakeBall:
+	var state := {"velocity": Vector3.ZERO}
+	var at := Vector3.ZERO
+	var pushed := Vector3.ZERO
+	func ball_position() -> Vector3:
+		return at
+	func add_external_accel(accel: Vector3) -> void:
+		pushed += accel
+
+
+class FakeTuning:
+	func f(_key: String) -> float:
+		return CRUISE
+
+
+class FakeEvents:
+	signal world_fact(kind: String, at: Vector3)
+
+
+class FakeCtx:
+	var terrain := FakeGround.new()
+	var player := FakeBall.new()
+	var tuning := FakeTuning.new()
+	var events := FakeEvents.new()
+	var destructibles
+	var build = null
+	var calm := false
+
+
+func _breaks(hz: int) -> void:
+	var ctx := FakeCtx.new()
+	var facts := []
+	ctx.events.world_fact.connect(func(kind: String, _at: Vector3) -> void: facts.append(kind))
+	var pieces := Destructibles.new()
+	root.add_child(pieces)
+	pieces.build([], {"no_visuals": true, "cruise": CRUISE})
+	ctx.destructibles = pieces
+	pieces.add_piece({"id": "camp_gantry", "tier": 4, "at": Vector3(12, 3, 88), "size": Vector3(7, 6, 4), "hp": 140.0, "break_by": "ram"})
+	var wall := Stoplogs.new()
+	root.add_child(wall)
+	wall.setup(ctx, {"id": "wall", "at": [0, 100], "yaw_deg": 0, "bays": 3, "pond": [-23, 60, 46, 40], "level": 0.4,
+		"run": [[0, 84, 17], [0, 200, 18], [0, 300, 20]], "wrecks": ["gantry"]}, true)
+	t.eq("(h) three bays stand, %d Hz" % hz, range(3).filter(func(i): return pieces.state_of(wall.bay_id(i)) == "intact").size(), 3)
+	t.check("(h) water before the wall, none behind it", wall.water_surface(Vector3(0, 0, 90)) > 0.0 and wall.water_surface(Vector3(0, 0, 110)) == -INF)
+	ctx.player.at = Vector3(1, 1, 80)
+	ctx.player.state.velocity = Vector3(0, 0, 18)
+	var gap := INF
+	for i in hz * 2:
+		ctx.player.at += ctx.player.state.velocity / hz
+		pieces.on_ball(ctx.player.at, ctx.player.state.velocity, 1, 1.0 / hz)
+		if pieces.state_of(wall.bay_id(1)) == "intact":
+			gap = 100.0 - Stoplogs.LOG_M * 0.5 - ctx.player.at.z
+		wall._physics_process(1.0 / hz)
+		wall._process(1.0 / hz)
+	t.eq("(h) the whole wall is gone, %d Hz" % hz, range(3).filter(func(i): return pieces.state_of(wall.bay_id(i)) == "intact"), [])
+	t.eq("(h) and the gantry with it", pieces.state_of("camp_gantry"), "shattered")
+	t.eq("(h) told once", facts, ["timbers_gone"])
+	t.check("(h) it broke before the ball got there", gap > 1.0, "%.2f" % gap)
+	t.eq("(h) the flood never pushes a ball above cruise", ctx.player.pushed, Vector3.ZERO)
+	for i in hz * 40:
+		wall._physics_process(1.0 / hz)
+	for i in ceili(20.0 / tick):
+		wall._process(tick)
+	t.eq("(h) the ground ends dry", wall.water_surface(Vector3(0, 0, 90)), -INF)
+	t.check("(h) and no log is left lying", wall.find_children("StoplogHalf*", "MultiMeshInstance3D", true, false).all(func(v): return not v.visible))
+	wall.free()
+	t.eq("(h) the terrain forgets the pond", ctx.terrain.waters, [])
+	pieces.free()

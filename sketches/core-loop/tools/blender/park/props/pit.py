@@ -623,15 +623,11 @@ def rock_bucket(p, v, rng):
         p.box((1.9, 0.3, 0.3), (0, -0.78, 0.38), C["iron"], style="hard")
         for k in range(3):
             p.cyl(0.18, 0.5, (-0.6 + k * 0.6, -0.95, 0.35), C["iron_light"], segs=6, r2=0.07, rot=(math.pi / 2 + 0.1, 0, 0), style="hard")
-        cholla(p, 0.2, 0.1, 0.8, 1.0, rng, arms=2)
-        cholla(p, -0.5, 0.7, 0.0, 0.7, rng, arms=1)
     else:
         p.cyl(0.22, 0.9, (0.0, 0, 0.3), C["iron_light"], segs=6, r2=0.08, rot=(0, math.pi / 2 - 0.2, 0.5), style="hard")
         p.box((0.5, 0.3, 0.35), (-0.5, 0.2, 0.2), C["iron"], rot=(0, 0, 0.5), style="hard")
         rock(p, 0.7, -0.5, 0.0, 0.3, rng, vein=True)
         rock(p, -0.9, -0.5, 0.0, 0.22, rng)
-        cholla(p, 0.4, 0.6, 0.0, 1.0, rng, arms=1)
-        cholla(p, -0.2, -0.8, 0.0, 0.5, rng, arms=0)
 
 
 @K.kind("core_trays", tags=["soft"], variants="ab",
@@ -1140,9 +1136,6 @@ def haul_tyre(p, v, rng):
             a = math.tau * k / 20
             p.box((0.5, 0.18, 0.2), ((R + r * 0.6) * math.cos(a), (R + r * 0.6) * math.sin(a), 0.4), C["charcoal"], rot=(0, 0, a), style="fine")
         p.ico(1.0, (0, 0, 0.1), C["soil"], scale=(1.0, 1.0, 0.3), style="round")
-        for k in range(3):
-            a = math.tau * k / 3
-            p.ico(0.22, (0.4 * math.cos(a), 0.4 * math.sin(a), 0.42), tint(C["leaf"], rng, 0.05), scale=(1.0, 0.35, 1.2), rot=(0, 0, a), style="round")
     else:
         for k, (ox, oy) in enumerate(((0, 0), (0.35, 0.2))):
             z = 0.42 + k * 0.82

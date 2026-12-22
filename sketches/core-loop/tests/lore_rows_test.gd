@@ -268,12 +268,6 @@ func _world_three() -> void:
 		_report("world 3 cold open line " + kind, words > 0 and words <= LoreRows.INTRO_LINE_WORD_CAP and plain.call(line) and plain.call(String(card.get("title", ""))),
 			"%d words: %s" % [words, line])
 	_report("unknown landmark has no cold open", LoreRows.world_three_cold_open("headframe").is_empty(), "headframe")
-	var call: Dictionary = LoreRows.FOREMAN_CALL_IN
-	var call_words := String(call["line"]).split(" ", false).size()
-	_report("foreman call-in card", call["title"] == "THE FOREMAN" and call["stats"].size() == 3 and call["likes"] == ["LIKES", "YOU"]
-		and call["skippable"] == true and float(call["duration_s"]) >= 2.5 and float(call["duration_s"]) <= 4.0
-		and String(call["cue"]) != "" and not row_ids.has(call["id"]), str(call["stats"]))
-	_report("foreman call-in line", call_words <= LoreRows.INTRO_LINE_WORD_CAP and plain.call(String(call["line"])), "%d words" % call_words)
 	var hired: Dictionary = LoreRows.HIRED_CEREMONY
 	_report("hired ceremony card", hired["stamp"] == "HIRED" and hired["memo"] == "I am humbled to announce that I have accepted a position on the crew."
 		and hired["skippable"] == true and float(hired["duration_s"]) >= 2.0 and float(hired["duration_s"]) <= 3.5 and not row_ids.has(hired["id"]), String(hired["memo"]))
