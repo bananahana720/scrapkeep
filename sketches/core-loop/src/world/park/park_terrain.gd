@@ -378,6 +378,7 @@ const FLOOR_PATCHES := ParkDefs.FLOOR_PATCHES
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const PATCH_NOISE_PX := 256
+const WORLD_PAINT := "res://assets/shaders/world_surface.gdshaderinc"
 static var _patch_noise: Texture2D
 static var _generated_shader_code := ""
 static var _override_shaders: Dictionary = {}
@@ -482,7 +483,9 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 		}
 	}
 """)
-	code = code.insert(code.find("void vertex()"), '#include "res://assets/shaders/world_surface.gdshaderinc"\n')
+	# A park with a stone of its own brings its functions in a second include, named on the first line.
+	var paint := WORLD_PAINT if not banks.code.begins_with("// Paint: ") else banks.code.get_slice("\n", 0).trim_prefix("// Paint: ")
+	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % paint)
 	shader.code = code.insert(code.rfind("}"), banks.code)
 	shader.set_meta(&"generated", _generated_shader_code)
 	shader.set_meta(&"banks", banks)
