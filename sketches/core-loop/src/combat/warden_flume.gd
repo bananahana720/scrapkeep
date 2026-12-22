@@ -60,6 +60,10 @@ func bind_pump(view) -> void:
 	_view = view
 
 
+func line_fuse() -> Swing:
+	return swing
+
+
 func grip_point() -> Vector3:
 	var reach := sin(PI * swing.help_left / 2.0)
 	return pressure.origin + Vector3.UP * (6.0 + swing.lift * 4.0 - reach * 2.5) + _help_dir * reach * 7.0
@@ -125,6 +129,8 @@ func step(w, dt: float) -> void:
 		Swing.Beat.OPEN:
 			_cue(w, "release" if letting_go else "ram")
 			w.apply_posture_hit({"gain": 100.0, "lift": true})
+			if not w.staggered():
+				swing.lift = 0.0
 		Swing.Beat.EARLY:
 			_cue(w, "early")
 		Swing.Beat.VENT:

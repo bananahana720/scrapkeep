@@ -2,8 +2,6 @@ extends Node3D
 
 const Pressure := preload("res://src/combat/flume_pressure.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const SEGMENTS := 24
 const CLEAR := 10.0
 
 var _iron := _paint("34444a")
@@ -19,7 +17,6 @@ var _handle := Node3D.new()
 var _jet := Node3D.new()
 var _wave := Node3D.new()
 var _ring: MeshInstance3D
-var _line: Array[MeshInstance3D] = []
 var _teeth: Array[MeshInstance3D] = []
 var _spans: Array[Node3D] = []
 var _tracks: Array[Node3D] = []
@@ -88,8 +85,6 @@ func build(w) -> void:
 	_drum(_eye, 2.85, 3.4, 0, _cold, false)
 	for y in [-1.25, 0, 1.25]:
 		_drum(_eye, 3.05, 0.22, y, _white, false)
-	for i in SEGMENTS:
-		_line.append(_block(self, Vector3.ONE, Vector3.ZERO, _cold, false))
 	for i in 12:
 		var angle := TAU * i / 12.0
 		var tooth := _block(_lid, Vector3(1.25, 0.86, 0.7), Vector3(0, -3.13, 4.24).rotated(Vector3.UP, angle), _brass)
@@ -133,7 +128,6 @@ func pose(w, driver) -> void:
 	var swing = driver.swing
 	var pressure = driver.pressure
 	var camera := get_viewport().get_camera_3d()
-	var ball: Vector3 = w.fleet.ctx.player.shown_position()
 	_lid.global_position = driver.grip_point()
 	_eye.global_position = driver.core_point()
 	_eye.scale.y = 1.0 if w.staggered() else maxf(0.03, swing.lift * 0.75)
@@ -148,7 +142,6 @@ func pose(w, driver) -> void:
 	if note > _note:
 		_play("ride_cable_clink", _lid.global_position, 0.72 + note * 0.105)
 	_note = note
-	_draw_line(driver, ball)
 	for i in _tracks.size():
 		_tracks[i].visible = i >= swing.phase - 1
 	_jet.visible = pressure.warning > 0.0 or pressure.spray > 0.0
@@ -166,32 +159,6 @@ func pose(w, driver) -> void:
 		_clearance(camera, swing.phase)
 
 
-func _draw_line(driver, ball: Vector3) -> void:
-	var swing = driver.swing
-	var at := _lid.global_position
-	var side := (ball - at).cross(Vector3.UP).normalized()
-	for i in SEGMENTS:
-		var link := _line[i]
-		link.visible = swing.hooked
-		if not link.visible:
-			continue
-		var t := float(i + 1) / SEGMENTS
-		var point := _lid.global_position.lerp(ball, t)
-		if swing.ready():
-			var pulse: float = 0.0 if MotionPrefs.reduced_motion else driver.clock * 26.0
-			point += side * (0.38 * sin(TAU * t * 5.0 - pulse) * sin(PI * t))
-		elif not swing.taut:
-			point.y -= 2.0 * sin(PI * t)
-		var hot: bool = t <= swing.heat
-		var thick: float = 0.38 if hot else (0.2 if swing.taut else 0.12)
-		link.material_override = _white if hot and swing.heat - t < 0.05 else (_hot if hot else _cold)
-		var dir := point - at
-		if dir.length() > 0.001:
-			var up := Vector3.RIGHT if absf(dir.normalized().y) > 0.99 else Vector3.UP
-			link.global_transform = Transform3D(Basis.looking_at(dir, up).scaled_local(Vector3(thick, thick, dir.length() + 0.04)), (at + point) * 0.5)
-		at = point
-
-
 func _clearance(camera: Camera3D, phase: int) -> void:
 	var nearest := INF
 	for part in _rigid:
@@ -202,7 +169,7 @@ func _clearance(camera: Camera3D, phase: int) -> void:
 		part.visible = gap >= (CLEAR if part.visible else CLEAR + 1.0)
 		if _trace and part.is_visible_in_tree():
 			nearest = minf(nearest, gap)
-	if _trace:
+	if _trace and nearest < 90.0:
 		print("CLEARANCE %d %d %.2f" % [Engine.get_process_frames(), phase, nearest])
 
 
