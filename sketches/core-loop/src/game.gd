@@ -703,17 +703,18 @@ func _setup_gameplay_run() -> void:
 func _setup_gameplay_world() -> void:
 	world = _take_script(WORLD_PATH).new()
 	add_child(world)
-	await world.setup(ctx, _first_start)
+	var spread := not test_mode and not AppShell.headless()
+	await world.setup(ctx, spread)
 	var start_worlds: Array = ctx.stages.worlds()
 	var initial_world: int = int(start_worlds[0]) if not start_worlds.is_empty() else 1
-	if _first_start:
+	if spread:
 		await get_tree().process_frame
 	_ensure_world_scenery(initial_world)
 	ctx.events.stage_entered.connect(_dispatch_scenery_stage_entered)
 	ctx.events.world_entered.connect(_ensure_world_scenery)
 	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
 	ctx.events.flow_changed.connect(_on_flow_changed_world_hooks)
-	if _first_start:
+	if spread:
 		await get_tree().process_frame
 	_take_script(WORLD_LOOK_PATH).call("hook", ctx)
 	_take_script(WORLD_FX_PATH).call("hook", ctx)
