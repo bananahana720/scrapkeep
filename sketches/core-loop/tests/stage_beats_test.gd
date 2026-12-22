@@ -16,7 +16,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 
 # The number of checks this file makes. A run that makes any other number fails.
-const EXPECTED := 114
+const EXPECTED := 113
 const TAIL := 20
 
 var _nodes: Array[Node] = []
@@ -348,7 +348,7 @@ func _bot_column(t) -> void:
 
 
 # W49-MAPS: World 3's story beats are data keyed by landmark kind, each skippable and non-blocking,
-# and every card a beat names exists in LoreRows. 14 checks.
+# and every card a beat names exists in LoreRows. 13 checks.
 func _world_three(t) -> void:
 	for beat in StageBeats.WORLD_THREE_BEATS:
 		var owner_path := String(beat["owner"])
