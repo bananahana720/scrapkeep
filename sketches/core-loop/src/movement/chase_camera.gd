@@ -36,6 +36,9 @@ const SHOULDER_SIDE := 1.5
 const SHOULDER_UP := 0.7
 const SHOULDER_RATE := 12.0
 const KICK_RETURN := 14.0
+# The hardest single blow moves the lens this far, and many kicks together move it no farther.
+const KICK_MOST := 0.76
+const KICK_SPEED := 4.5
 const MAX_PUNCH := 20.0
 const FOV_CAP := 88.0
 const FOV_REST := 65.0
@@ -675,9 +678,24 @@ func punch_fov(amount: float, time: float) -> void:
 
 func kick(direction: Vector3, amount: float) -> void:
 	var impulse := direction.normalized() * amount * _comfort_scale() if direction.length_squared() > 0.0001 else Vector3.ZERO
-	_kick += impulse
+	_kick = _kicks_together(_kick, impulse, KICK_MOST)
 	if float(FEEL_PRESETS[feel_mode]["kick_spring"]) > 0.0:
-		_kick_vel += impulse * 4.5
+		_kick_vel = _kicks_together(_kick_vel, impulse * KICK_SPEED, KICK_MOST * KICK_SPEED)
+
+
+# Two kicks at once. The stronger one is felt whole, and the weaker adds only what is left up to `most`.
+static func _kicks_together(running: Vector3, new: Vector3, most: float) -> Vector3:
+	if (running + new).length() <= most:
+		return running + new
+	var strong := new if new.length() >= running.length() else running
+	var weak := running + new - strong
+	var spare := most * most - strong.length_squared()
+	if spare <= 0.0:
+		return strong
+	# How much of the weaker one fits: the length of strong + weak * share is just `most`.
+	var a := weak.length_squared()
+	var b := strong.dot(weak)
+	return strong + weak * ((sqrt(b * b + a * spare) - b) / a)
 
 
 func shake(amount: float, time := 0.4) -> void:
@@ -942,7 +960,7 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 			_lens_lags = _lens_lags or way != _lens_way
 			_follow_lens(ball, floor_at, way)
 		if not _in_rock:
-			cam.global_position = _over_ground(cam.global_position, ball, floor_at)
+			cam.global_position = _over_ground(cam.global_position, ball, floor_at) if floor_at.is_valid() else _over_slab(cam.global_position, ball)
 		var over := _over(cam.global_position, floor_at)
 		_lens_low = over < CAM_FLOOR_CLEARANCE - 0.01
 		_in_rock = over < 0.0 or _in_rock and (_lens_low or not _sees(cam.global_position, ball))
@@ -1016,7 +1034,8 @@ func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
 		return
 	var frame := yaw_basis() if way == LensWay.LAND else cam.global_basis
 	var last := _land_eye if way == LensWay.LAND else _room_eye
-	var at := cam.global_position
+	# In an arena a ramp's top is part of the way too, or the lens would be on it in one picture.
+	var at := cam.global_position if floor_at.is_valid() else _over_ground(cam.global_position, ball, floor_at)
 	var goal := frame.inverse() * (at - ball)
 	# Over the edge of a drop the view's own turn adds to the glide, so the glide is slower there.
 	var pace := DROP_PACE if _drop else FOLLOW_PACE
@@ -1026,6 +1045,7 @@ func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
 	_lens_lags = last.is_finite() and last.distance_to(goal) > most
 	# A place in the ground is left the same way whether the lens lags or not, or it would hop between the two.
 	if not _lens_lags and (way != LensWay.LAND or at.y >= _ground_under(at, ball, floor_at) + CAM_FLOOR_CLEARANCE):
+		cam.global_position = at
 		return
 	# A wall the ball rolls towards pushes the lens before it. The lens goes on to its place with the pace that leaves.
 	var stay := ball + frame * (last if last.is_finite() else goal)
@@ -1036,6 +1056,14 @@ func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
 	var next := _out_of_ground(pushed.move_toward(at, left * _picture_step()), ball, floor_at)
 	# In the rock of a wall the ball is seen through it, and nothing stands in the way.
 	cam.global_position = next if _over(next, floor_at) < 0.0 or _over(at, floor_at) < 0.0 else _slide(next, at, ball, floor_at)
+	if not floor_at.is_valid():
+		cam.global_position = _no_farther(stay, cam.global_position)
+
+
+# In an arena the next place that sees the ball can lie metres off, past a ramp or a beam. The lens goes there and
+# never jumps.
+func _no_farther(stay: Vector3, to: Vector3) -> Vector3:
+	return stay.move_toward(to, PUSH_PACE * _picture_step())
 
 
 func _over(at: Vector3, floor_at: Callable) -> float:
@@ -1091,6 +1119,11 @@ func _over_ground(at: Vector3, ball: Vector3, floor_at: Callable) -> Vector3:
 	if floor_at.is_valid() and float(floor_at.call(ball.x, ball.z)) < ball.y:
 		low = maxf(low, _ground_under(at, ball, floor_at))
 	return Vector3(at.x, maxf(at.y, low + CAM_FLOOR_CLEARANCE), at.z)
+
+
+# `at`, lifted over the built floor the ball is on or above. What stands higher is a ramp, and the lens glides up it.
+func _over_slab(at: Vector3, ball: Vector3) -> Vector3:
+	return Vector3(at.x, maxf(at.y, minf(_slab(at, ball), ball.y - ROOM_BALL_R) + CAM_FLOOR_CLEARANCE), at.z)
 
 
 # Opens the picture as far as the ball's lower edge asks for. It starts early and opens slower than the
@@ -1229,8 +1262,11 @@ func _steepness(x: float, z: float, floor_at: Callable) -> float:
 		float(floor_at.call(x, z + WALL_FEEL_M)) - float(floor_at.call(x, z - WALL_FEEL_M))).length() / (2.0 * WALL_FEEL_M)
 
 
-# The ground a lens at `at` has to stay over.
+# The ground a lens at `at` has to stay over. In an arena and under a roof none is known, and a built floor alone holds
+# the lens up (_slab).
 func _ground_under(at: Vector3, ball: Vector3, floor_at: Callable) -> float:
+	if not floor_at.is_valid():
+		return -INF
 	var ground := float(floor_at.call(at.x, at.z))
 	if not _walled or ground + CAM_FLOOR_CLEARANCE <= at.y:
 		return ground

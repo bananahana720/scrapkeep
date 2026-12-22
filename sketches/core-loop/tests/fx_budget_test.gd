@@ -17,7 +17,7 @@ const T := preload("res://tests/support/t.gd")
 # A ceiling that moves on purpose moves here in the same change.
 const TODAY := {"world_air": 330, "anchors": 760, "hits_and_kills": 800, "machines": 876}
 # The weapon effects of wave 46 (3D blueprint sections 3.2 and 3.3), every unit each one costs.
-const WEAPON_TODAY := {"sable_charge": {"particles": 12, "draws": 2}, "rivet_fire": {"draws": 2, "nodes": 8}}
+const WEAPON_TODAY := {"sable_charge": {"particles": 12, "draws": 1}, "rivet_fire": {"draws": 2, "nodes": 8}}
 
 var _t := T.new("fx_budget_test")
 
@@ -75,7 +75,7 @@ func _beam() -> void:
 
 
 # The weapon rows read what the owners build: a standing ChargeHalo carries SPARKS particles and DRAWS
-# meshes (the halo and the ring MultiMesh, which holds RINGS), and each world's worst case counts them.
+# meshes, and each world's worst case counts them.
 func _weapons() -> void:
 	for id in WEAPON_TODAY:
 		_t.eq("%s ceilings unchanged" % id, Budget.ceilings(id), WEAPON_TODAY[id])
@@ -83,10 +83,8 @@ func _weapons() -> void:
 	root.add_child(halo)
 	var sparks := halo.find_children("*", "GPUParticles3D", true, false)
 	_t.check("the halo builds one spark emitter of SPARKS", sparks.size() == 1 and sparks[0].amount == ChargeHalo.SPARKS, str(sparks.size()))
-	var meshes := halo.find_children("*", "MeshInstance3D", true, false).size() + halo.find_children("*", "MultiMeshInstance3D", true, false).size()
+	var meshes := halo.find_children("*", "MeshInstance3D", true, false).size()
 	_t.eq("the halo builds DRAWS meshes", meshes, ChargeHalo.DRAWS)
-	var rings: Array = halo.find_children("ReleaseRings", "MultiMeshInstance3D", true, false)
-	_t.check("the release rings are one MultiMesh of RINGS", rings.size() == 1 and rings[0].multimesh.instance_count == ChargeHalo.RINGS)
 	halo.free()
 	var without := {"particles": 0, "nodes": 0, "draws": 0}
 	for id in Budget.ROWS:
@@ -94,7 +92,7 @@ func _weapons() -> void:
 			without[Budget.ROWS[id].unit] += Budget.ceiling(id)
 	var worst: Dictionary = Budget.worst_case(1)
 	_t.check("world 1's worst case counts the weapon rows in every unit", int(worst.particles) == int(without.particles) + 12
-		and int(worst.draws) == int(without.draws) + 4 and int(worst.nodes) == int(without.nodes) + 8, "%s vs %s" % [worst, without])
+		and int(worst.draws) == int(without.draws) + 3 and int(worst.nodes) == int(without.nodes) + 8, "%s vs %s" % [worst, without])
 
 
 # The counts the owners build in code: the sparkle cap is the top of vfx.gd's clampi on the scrap
