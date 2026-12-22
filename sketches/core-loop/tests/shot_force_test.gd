@@ -47,9 +47,11 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = rate
 		await _held_fire(rate)
 		await _attacks_go_on(rate)
+		await _poses(rate)
 		await _heavy(rate)
 		await _left_alone(rate)
 	Engine.physics_ticks_per_second = original
+	await _charged_shot()
 	_game.free()
 	for pilot in STANDING_PILOTS:
 		await _boot(pilot)
@@ -162,6 +164,67 @@ func _attacks_go_on(rate: int) -> void:
 		if lunged:
 			break
 	_t.check("%d Hz a chaser under fire still attacks" % rate, wound and lunged, "wound up %s, lunged %s" % [wound, lunged])
+
+
+func _tilt(enemy: Node3D) -> float:
+	if enemy.reaction_pivot == null:
+		return 0.0
+	return rad_to_deg(enemy.reaction_pivot.basis.orthonormalized().y.angle_to(Vector3.UP))
+
+
+# The deepest lean over the next `seconds`, and the lean left at the end of them.
+func _lean(enemy: Node3D, seconds: float) -> Vector2:
+	var peak := 0.0
+	for i in roundi(seconds * Engine.physics_ticks_per_second):
+		await physics_frame
+		peak = maxf(peak, _tilt(enemy))
+	return Vector2(peak, _tilt(enemy))
+
+
+# How far a body leans to each gun, on machines that stand still so that only the hit moves them.
+func _poses(rate: int) -> void:
+	var enemy := _spawn("chaser", 24.0)
+	enemy.set_meta("clocked_out_until", Engine.get_physics_frames() + 100000)
+	await _wait(0.8)
+	var idle := (await _lean(enemy, 0.3)).x
+	_hit(enemy, "arc")
+	var tap := await _lean(enemy, 0.28)
+	_t.check("%d Hz Sable's shot leans a light machine and lets it up" % rate, tap.x > 13.0 and tap.x < 24.0 + idle and tap.y < 4.0 + idle,
+		"%.1f degrees, %.1f after 0.28 s, walking alone %.1f" % [tap.x, tap.y, idle])
+	var kicks := PackedStringArray()
+	var free := true
+	for i in 6:
+		_hit(enemy, "runner")
+		var kick := await _lean(enemy, 0.19)
+		kicks.append("%.1f>%.1f" % [kick.x, kick.y])
+		free = free and kick.x > 8.0 and kick.y <= maxf(0.5 * kick.x, idle + 1.0)
+	_t.check("%d Hz each of Rivet's hits is a kick of its own" % rate, free, "lean, and what is left before the next hit: %s" % ", ".join(kicks))
+
+
+# A held trigger, for real: the shot that leaves on release rocks a heavy machine further than a tap does.
+func _charged_shot() -> void:
+	var leans := []
+	for hold in [0.0, 0.9]:
+		var enemy := _spawn("plated_brute", 13.0)
+		await _wait(0.8)
+		var landed := [0]
+		var note := func(who: Node3D, _kind: String, _force: float) -> void: landed[0] += int(who == enemy)
+		_game.events.enemy_struck.connect(note)
+		_game.player.source.press = {"fire_pressed": true}
+		var peak := 0.0
+		for i in roundi((hold + 0.6) * Engine.physics_ticks_per_second):
+			var to: Vector3 = enemy.global_position - _game.ctx.aim_origin()
+			_game.camera.yaw = atan2(-to.x, -to.z)
+			_game.camera.pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.2, 1.2)
+			_game.player.source.hold = {"fire_held": true} if i < hold * Engine.physics_ticks_per_second else {}
+			await physics_frame
+			peak = maxf(peak, _tilt(enemy))
+		_game.player.source.hold = {}
+		_game.events.enemy_struck.disconnect(note)
+		leans.append(peak)
+		_t.check("a shot held %.1f s lands on the heavy machine" % hold, landed[0] >= 1, "%d hits" % landed[0])
+	_t.check("a charged shot rocks a heavy machine further than a tap", leans[1] > leans[0] * 1.25 and leans[1] < 22.0,
+		"tap %.1f degrees, held %.1f" % leans)
 
 
 func _heavy(rate: int) -> void:

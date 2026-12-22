@@ -246,6 +246,7 @@ var _react_pose := Quaternion.IDENTITY
 var _react_direction := Vector3.FORWARD
 var _react_speed := 0.0
 var _react_twist := 0.0
+var _react_lean := 1.0
 var _reaction_handed := false
 var _line_lean := 0.0
 var _line_lean_goal := 0.0
@@ -417,6 +418,7 @@ func react(reaction: String, direction: Vector3, handed := false, struck := true
 	_react_speed = _knocked_speed()
 	_react_time = 0.0
 	_react_twist = 0.0
+	_react_lean = 1.0
 	if struck and is_instance_valid(_clips):
 		_clips.hit()
 	_react_duration = float(_react_row["rise"]) + float(_react_row["hold"]) + float(_react_row["recover"])
@@ -493,7 +495,7 @@ func _update_reaction(delta: float) -> void:
 		var rise := float(_react_row["rise"])
 		var scale_angle := 1.0 / sqrt(maxf(weight, 1.0))
 		var axis := _reaction_axis(_react_direction)
-		var peak := deg_to_rad(float(_react_row["angle"])) * scale_angle
+		var peak := deg_to_rad(float(_react_row["angle"])) * scale_angle * _react_lean
 		var twist := deg_to_rad(_react_twist)
 		if _react_time >= _react_duration:
 			_react_pose = Quaternion.IDENTITY
@@ -906,6 +908,8 @@ func take_shot(hit: String, direction: Vector3, contact := Vector3.INF, share :=
 		_knock.y *= float(body["hop"])
 		_reel_left = maxf(_reel_left, float(row["reel_s"]))
 		react("reel", along, true, false)
+	elif row["react"] != "":
+		react(row["react"], along, true, false)
 	var side := 0.4 if knocks % 2 == 0 else -0.4
 	if contact.is_finite():
 		side = clampf((contact - global_position).cross(along).y / maxf(radius, 0.1) + 0.5 * side, -1.0, 1.0)
@@ -916,6 +920,14 @@ func take_shot(hit: String, direction: Vector3, contact := Vector3.INF, share :=
 	_press = ((_press if is_pressed() else Vector3.ZERO) + along * push).limit_length(EventKinds.PRESS_CAP * float(body["press"]))
 	_press_until = Engine.get_physics_frames() + ceili(_press.length() / EventKinds.PRESS_DECAY * Engine.physics_ticks_per_second) + 1
 	soa_dirty = true
+
+
+# The shot that just landed was held first: `charge` 0 to 1.
+func deepen_shot(charge: float) -> void:
+	if _dead or _react_row.is_empty() or _line_lean_goal != 0.0:
+		return
+	_react_lean = lerpf(1.0, EventKinds.CHARGED_LEAN, clampf(charge, 0.0, 1.0))
+	_react_twist *= _react_lean
 
 
 func is_pressed() -> bool:

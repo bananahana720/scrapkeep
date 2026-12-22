@@ -2447,6 +2447,8 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 			fused["pierce"] = int(fused["pierce"]) + extra_pierce
 		if no_chain:
 			fused["chain_jumps"] = 0
+		if source == "weapon" and shot_desc.has("charge"):
+			fused["charge"] = float(shot_desc["charge"])
 		if pierce_chip:
 			fused["pierce_chip"] = true
 		if breaks_props:
@@ -2468,6 +2470,8 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 				rec["pierce"] = int(rec["pierce"]) + extra_pierce
 			if no_chain:
 				rec["chain_jumps"] = 0
+			if source == "weapon" and shot_desc.has("charge"):
+				rec["charge"] = float(shot_desc["charge"])
 			if pierce_chip:
 				rec["pierce_chip"] = true
 			if breaks_props:
@@ -3056,6 +3060,8 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 	var chip := Weapons.PIERCE_CHIP if bool(bolt.get("pierce_chip", false)) else CHIP
 	var element := "frost" if bool(bolt.get("hoar", false)) else ("heat" if ShotBits.has(acts, ShotBits.bit("heat")) else "")
 	_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip, point, element)
+	if bolt.has("charge") and is_instance_valid(enemy) and enemy is EnemyBase:
+		(enemy as EnemyBase).deepen_shot(float(bolt["charge"]))
 	if long_barrel_stagger and is_instance_valid(enemy) and not enemy.is_dead() and enemy.has_method("react"):
 		enemy.react("stagger", bolt["dir"], true)
 	if bool(bolt.get("breaks_props", false)) and String(bolt.get("source", "")) == "weapon":

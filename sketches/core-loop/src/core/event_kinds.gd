@@ -225,35 +225,40 @@ const REACTIONS := {
 	"flinch": {"angle": 10.0, "rise": 0.03, "hold": 0.0, "recover": 0.09, "overshoot": 0.0, "tumble": 0.0, "limit": 0.15},
 	"stagger": {"angle": 28.0, "rise": 0.05, "hold": 0.07, "recover": 0.24, "overshoot": 0.18, "tumble": 0.0, "limit": 0.45},
 	"launch": {"angle": 65.0, "rise": 0.05, "hold": 0.0, "recover": 0.18, "overshoot": 0.0, "tumble": 220.0, "limit": 0.9},
+	"jolt": {"angle": 18.0, "rise": 0.03, "hold": 0.0, "recover": 0.19, "overshoot": 0.0, "tumble": 0.0, "limit": 0.25},
+	"rattle": {"angle": 12.0, "rise": 0.02, "hold": 0.0, "recover": 0.14, "overshoot": 0.0, "tumble": 0.0, "limit": 0.18},
 	"reel": {"angle": 34.0, "rise": 0.06, "hold": 0.1, "recover": 0.34, "overshoot": 0.22, "tumble": 0.0, "limit": 0.6},
 }
-# What a weapon's hit does on top of its IMPACT shove. press: speed in m/s that each hit adds to a light
-# machine's backward walk. reel_s: how long a heavy machine loses its step to a blast.
+# What a weapon's hit does on top of its IMPACT shove. react: the pose it makes in place of the IMPACT row's, ""
+# keeps that one. A quick gun rattles: each kick is over before its next shot lands. press: speed in m/s that each
+# hit adds to a light machine's backward walk. reel_s: how long a heavy machine loses its step to a blast.
 const SHOT_FORCE := {
-	"runner": {"press": 2.0, "reel_s": 0.0},
-	"arc": {"press": 1.5, "reel_s": 0.0},
-	"turret": {"press": 2.0, "reel_s": 0.0},
-	"ledger": {"press": 1.5, "reel_s": 0.0},
-	"cannon": {"press": 2.5, "reel_s": 0.0},
-	"sticky": {"press": 0.0, "reel_s": 0.7},
-	"line": {"press": 0.0, "reel_s": 0.7},
-	"burst": {"press": 0.0, "reel_s": 0.7},
-	"rocket": {"press": 0.0, "reel_s": 0.5},
+	"runner": {"react": "rattle", "press": 2.0, "reel_s": 0.0},
+	"arc": {"react": "jolt", "press": 1.5, "reel_s": 0.0},
+	"turret": {"react": "jolt", "press": 2.0, "reel_s": 0.0},
+	"ledger": {"react": "", "press": 1.5, "reel_s": 0.0},
+	"cannon": {"react": "", "press": 2.5, "reel_s": 0.0},
+	"sticky": {"react": "", "press": 0.0, "reel_s": 0.7},
+	"line": {"react": "", "press": 0.0, "reel_s": 0.7},
+	"burst": {"react": "", "press": 0.0, "reel_s": 0.7},
+	"rocket": {"react": "", "press": 0.0, "reel_s": 0.5},
 }
 # How a body of a given weight takes it, lightest first. press: share of the added walk. hop: share of a
 # blast's lift. twist: degrees the body turns when it is hit off its middle.
 const FORCE_CLASS := [
-	{"id": "light", "upto": 1.7, "press": 1.0, "hop": 1.0, "twist": 22.0, "reels": false},
-	{"id": "middle", "upto": 2.5, "press": 0.5, "hop": 1.0, "twist": 16.0, "reels": false},
-	{"id": "heavy", "upto": INF, "press": 0.0, "hop": 0.0, "twist": 12.0, "reels": true},
+	{"id": "light", "upto": 1.7, "press": 1.0, "hop": 1.0, "twist": 30.0, "reels": false},
+	{"id": "middle", "upto": 2.5, "press": 0.5, "hop": 1.0, "twist": 24.0, "reels": false},
+	{"id": "heavy", "upto": INF, "press": 0.0, "hop": 0.0, "twist": 18.0, "reels": true},
 ]
+# A fully charged shot leans and turns a body this much further. It shoves and hurts no more for it.
+const CHARGED_LEAN := 1.5
 # Added-up shots stay under every speed that breaks an attack, and far under any ram or slam.
 const PRESS_CAP := 3.0
 const PRESS_DECAY := 5.0
 # Pressed this hard, a machine takes no step of its own.
 const PRESS_STOPS_WALK := 1.8
 const IMPACT_STOPS := ["none", "hit", "heavy"]
-const IMPACT_REACTS := ["flinch", "stagger", "launch", "reel"]
+const IMPACT_REACTS := ["flinch", "stagger", "launch", "jolt", "rattle", "reel"]
 const IMPACT_FALLBACK := {"knock": 0.0, "lift": 0.0, "stop": "hit", "shake": 0.1, "react": "flinch"}
 
 const STOP_GAP_MS := 90
