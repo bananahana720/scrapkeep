@@ -169,8 +169,6 @@ func _arena_checks() -> void:
 	boss._posture.staggered = false
 	_game.hud._process(0.0)
 	_t.eq("P5 and its first again when the cockpit shuts", [_game.hud.objective_reading()["step"], _game.hud._objective.step], [0, 0])
-	_marker_checks(boss.plate_targets()[0]["at"])
-	await _sight_checks(boss.plate_targets()[0]["at"])
 	boss.jump_to_phase(2)
 	_t.eq("P5 phase two: the vent caps", _plate_row(), ["slam_caps", "", Objectives.glyph("slam_caps")])
 	_t.eq("P6 phase two: a marker for each vent cap, tagged", [_marks(), boss.ship.caps.size()],
@@ -193,6 +191,11 @@ func _arena_checks() -> void:
 		_t.check("P4 %s plate top-centre, inside the screen" % tag, absf(rect.get_center().x - size.x * 0.5) < 2.0 and rect.position.y >= 0.0 and rect.end.y < size.y * 0.5, str(rect))
 		_t.check("P4 %s plate clear of the objective plate" % tag, not rect.intersects(objective), "plate %s objective %s" % [rect, objective])
 	hud.layout(hud._screen_size())
+	# The caps stand still. Phase one names nothing until a crane has lifted a load, and then it swings.
+	var named: Array = boss.plate_targets()
+	if _t.check("P6 (premise) phase two names a cap to hit", named.size() == 1, str(named)):
+		_marker_checks(named[0]["at"])
+		await _sight_checks(named[0]["at"])
 
 
 func _plate_row() -> Array:
@@ -271,7 +274,11 @@ func _marker_checks(at: Vector3) -> void:
 	if _t.check("P6 (premise) the target projects on screen under the top band", Rect2(Vector2.ZERO, size).has_point(high) and high.y < room.position.y, "at %s, room %s" % [high, room]):
 		_t.check("P6 a target under the top band goes to the edge, with no brackets", markers.markers(size).all(func(m): return not m.has("box") or not m["box"].has_point(high)),
 			"markers %s" % [markers.markers(size)])
-	cam.look_at_from_position(at + Vector3(0.0, 0.0, 20.0), at + Vector3(0.0, 0.0, 40.0))
+	# Away from the cap and from Brindle, who stands on the cap's other side.
+	var eye := at + Vector3(0.0, 0.0, 20.0)
+	var hull: Vector3 = _game.boss.ship.hull.global_position
+	var aside := -(eye.direction_to(at) + eye.direction_to(Vector3(hull.x, eye.y, hull.z)))
+	cam.look_at_from_position(eye, eye + aside)
 	var away: Array = markers.markers(size)
 	_t.check("P6 out of view, his own head alone stands at the edge of the play view", away.size() == 1
 			and away[0].get("head", "") == "brindle" and _on_rim(view, away[0]["at"]), "markers %s" % [away])
@@ -290,7 +297,7 @@ func _sight_checks(at: Vector3) -> void:
 	_marks()
 	cam.look_at_from_position(at + Vector3(0.0, 0.0, 20.0), at)
 	var want: Vector2 = cam.unproject_position(at)
-	_t.check("P7 (premise) nothing stands between the camera and the magnet", markers.in_sight(cam, at))
+	_t.check("P7 (premise) nothing stands between the camera and the cap", markers.in_sight(cam, at))
 	var wall := StaticBody3D.new()
 	wall.collision_layer = 1
 	var shape := CollisionShape3D.new()
