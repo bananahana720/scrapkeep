@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode diffuse_lambert_wrap, specular_disabled, fog_disabled;
+render_mode diffuse_lambert_wrap, specular_disabled, cull_disabled, fog_disabled;
 
 // The Hanging Isle and what is built on it. A player sees it first from more than a kilometre away with the sun behind it,
 // so it takes light from the open sky all round, burns at its rim, and wears a thinner haze than the rest of the air.
