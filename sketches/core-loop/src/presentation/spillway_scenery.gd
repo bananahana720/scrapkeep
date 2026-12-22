@@ -496,15 +496,15 @@ static func _w1_riding_shader() -> Shader:
 	return _w1_riding_shader_cache
 
 
-# The finish of one named surface on a moving piece, or null when World 1 has no set of that name.
-static func w1_riding_material(kind: String) -> ShaderMaterial:
-	if not W1_PBR_SETS.has(kind):
-		return null
+# The finish of one named surface on a piece that may move, or null when World 1 has none of that name.
+# The poured concrete is fixed to the world, so concrete that moves wears its own maps.
+static func w1_riding_material(slot: String) -> Material:
+	var kind := "timber" if slot == "paint" else slot
+	if slot == "window_glass" or not W1_PBR_SETS.has(kind):
+		return w1_piece_material(slot)
 	var key := "riding:" + kind
 	if not _w1_park_mats.has(key):
-		var mat := w1_pbr_material(kind).duplicate() as ShaderMaterial
-		mat.shader = _w1_riding_shader()
-		_w1_park_mats[key] = mat
+		_w1_park_mats[key] = _w1_set_material(kind, _w1_riding_shader())
 	return _w1_park_mats[key]
 
 
@@ -531,11 +531,16 @@ static func w1_pbr_material(kind: String) -> ShaderMaterial:
 	if kind in W1_POURED_KINDS:
 		_w1_park_mats[kind] = POURED
 		return POURED
+	_w1_park_mats[kind] = _w1_set_material(kind, _w1_arch_shader())
+	return _w1_park_mats[kind]
+
+
+static func _w1_set_material(kind: String, shader: Shader) -> ShaderMaterial:
 	var spec: Dictionary = W1_PBR_SETS.get(kind, W1_PBR_SETS["dam_concrete"])
 	var tex_key := String(spec.get("tex", "dam_concrete"))
 	var tex_dir := String(spec.get("dir", W1_PBR_DIR))
 	var mat := ShaderMaterial.new()
-	mat.shader = _w1_arch_shader()
+	mat.shader = shader
 	mat.resource_name = "w1_" + kind
 	mat.set_shader_parameter("tint_color", spec["tint"])
 	mat.set_shader_parameter("tile_metres", float(spec["scale"]))
@@ -552,7 +557,6 @@ static func w1_pbr_material(kind: String) -> ShaderMaterial:
 	var rough := w1_pbr_texture(tex_key, "roughness", tex_dir)
 	if rough != null:
 		mat.set_shader_parameter("rough_tex", rough)
-	_w1_park_mats[kind] = mat
 	return mat
 
 
@@ -652,10 +656,23 @@ static func dress_w1_slots(root: Node) -> void:
 				_dress_w1_slot(view, i, mat.resource_name)
 
 
+static func w1_piece_material(slot: String) -> Material:
+	if slot == "window_glass":
+		return w1_glass_material()
+	if slot == "mooring_rope":
+		return w1_rope_material()
+	if slot == "paint":
+		return w1_pbr_material("timber")
+	if W1_PBR_SETS.has(slot):
+		return w1_pbr_material(slot)
+	return null
+
+
 static func _dress_w1_slot(view: MeshInstance3D, surface: int, slot: String) -> bool:
-	if not W1_PBR_SETS.has(slot):
+	var mat := w1_piece_material(slot)
+	if mat == null or slot == "paint" or slot == "mooring_rope":
 		return false
-	view.set_surface_override_material(surface, w1_glass_material() if slot == "window_glass" else w1_pbr_material(slot))
+	view.set_surface_override_material(surface, mat)
 	return true
 
 

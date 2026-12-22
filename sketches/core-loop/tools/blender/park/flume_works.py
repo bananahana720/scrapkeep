@@ -1374,7 +1374,7 @@ LINERS = {
     "liner_mesa_spill": {"style": "sandstone", "at": (-570.0, -520.0), "size": (120.0, 4.0, 30.0), "yaw": 90.0, "flush_lane": True},
     "liner_bend_return_wash": {"style": "sandstone", "at": (75.0, 35.0), "size": (147.6, 4.0, 50.0), "yaw": -28.3, "flush_lane": True},
     "liner_bench_run_wash": {"style": "sandstone", "at": (-80.0, 305.0), "size": (190.0, 4.0, 30.0), "yaw": -15.0, "flush_lane": True},
-    "liner_wasteway_chute": {"style": "concrete", "at": (85.0, 335.0), "size": (214.0, 10.0, 30.0), "yaw": 37.4, "gauge": True, "flush_lane": True},
+    "liner_wasteway_chute": {"style": "concrete", "at": (85.0, 335.0), "size": (214.0, 10.0, 30.0), "yaw": 37.4, "gauge": True, "flush_lane": True, "above_all_diags": True, "min_lift": 0.15},
     "liner_weir_chute": {"style": "concrete", "at": (-299.0, -595.0), "size": (140.0, 40.0, 30.0), "yaw": 90.0, "flush_lane": True},
     "liner_weir_pond": {"style": "pond", "at": (-650.0, -690.0), "size": (140.0, 3.0, 160.0), "yaw": 0.0, "flush_lane": True},
     "liner_main_canal": {"style": "canal", "at": (-385.0, -275.0), "size": (177.2, 3.0, 40.0), "yaw": 73.6, "flush_lane": True},
@@ -1773,6 +1773,10 @@ class FlushCell:
         inside a footprint."""
         row = self.row
         lx, lz = row.local(x, z)
+        if row.above_all_diags:
+            # Avoid Terrain3D vs ground_db diagonal flip z-fighting along steep curved lips.
+            off = max(self.off_at(lx, lz), row.min_lift)
+            return x, z, ground_at(x, z, row.park)[1] + off - row.g0
         off = max(self.off_at(lx, lz), MINV)
         if fp_inside(row.park, x, z):
             off = min(off, CAPV)
@@ -2267,6 +2271,8 @@ class Row:
         self.gap = spec.get("gap")
         self.gauge = spec.get("gauge", False)
         self.flush = spec.get("flush_lane", False)
+        self.above_all_diags = spec.get("above_all_diags", False)
+        self.min_lift = float(spec.get("min_lift", 0.0))
         self.ax, self.az = spec["at"]
         self.L, self.H, self.W = spec["size"]
         yaw = math.radians(spec["yaw"])

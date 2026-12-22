@@ -1585,7 +1585,7 @@ func objective_text() -> String:
 			return EventKinds.objective("reward_offered")
 		LAUNCH:
 			if riding_exit():
-				return "Ride the river up"
+				return _exit_ride.objective
 			return EventKinds.objective("launched" if _launched else "reward_chosen")
 		BOSS:
 			return _boss_objective()
@@ -1605,6 +1605,6 @@ func _set_state(next: int) -> void:
 	if next == GATES and ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		if map.has_method("exit_ride"):
-			_exit_ride = map.exit_ride(ctx.terrain.park_rows(ctx.run.stage), ctx.tuning.f("cruise"), arrival_heading_after(ctx.run.stage))
+			_exit_ride = map.exit_ride(ctx.terrain.park_rows(ctx.run.stage), ctx.tuning.f("cruise"), arrival_heading_after(ctx.run.stage), Callable(ctx.terrain, "height"))
 	state = next
 	ctx.events.flow_changed.emit(NAMES[next])

@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "53b5a8807e6b8074b793bc717976a1be1b5c9022e3b8f82cce068e62743315e7",
+  "bake_sha256": "114a8e7d4cb1c7a7f87fd56eb5855a5d67f299b959f1604af0730723b9d03f82",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,10 +9,10 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1128597,
-  "edges": 307163,
+  "bytes": 1127557,
+  "edges": 307742,
   "files": {
-    "deposits.bin": "e804ded9f1ec2b83de3b2cfa0f5c487a92f1432befcedd5b9ac17172af82edc5"
+    "deposits.bin": "c66be34ac3dab0c5e22d7e908eb03c4448263496161ae9970608ce9ae4e841ec"
   },
   "first_failed": "",
   "flags": {
@@ -20,27 +20,27 @@
     "door_ok": 40176,
     "line": 152,
     "open": 40413,
-    "sight_ok": 4027,
+    "sight_ok": 4031,
     "under": 0
   },
-  "full_visit_m": 1783,
-  "full_visit_ratio": "1.627",
-  "graph_sha256": "62d256a4143cb2361a0edcf87c5804284932ef30aade5085b8d529ca62450839",
+  "full_visit_m": 1772,
+  "full_visit_ratio": "1.618",
+  "graph_sha256": "cbe24aff4fcda5a3e532709fbd85ab0e97abfde6afac95a67b9b3d06f2ad43dd",
   "line_errors": [],
   "line_path_nodes": 103,
-  "longest_est_m": 2423,
+  "longest_est_m": 2427,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "cf5541c7ab6101b85529de77da4abb295286ad9f3aa4914637e593a5bba65fde",
+  "park_sha256": "4231f45657f042446cff8e2be1a591bf310cc950a04687fea77ddc93043fc4f5",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 902,
-      "d_spawn": 193,
+      "d_landmark": 910,
+      "d_spawn": 185,
       "detour_m": 0,
       "door_at": [
         112,
-        -264
+        -272
       ],
       "door_m": 0,
       "flags": [
@@ -217,13 +217,13 @@
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 1096,
-    "farther_share": "0.089",
+    "d_landmark": 1095,
+    "farther_share": "0.093",
     "ok": true,
     "run": true
   },
-  "spawn_beacon_m": 1096,
-  "spawn_beacon_share": "0.452",
+  "spawn_beacon_m": 1095,
+  "spawn_beacon_share": "0.451",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -233,14 +233,14 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.627
+      "value": 1.618
     }
   ],
   "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
   "zones": {
     "anchors": [
       {
-        "cost": 1243.2,
+        "cost": 1243.0,
         "d_landmark": 65.0,
         "name": "pool_pillar",
         "on_route": false,
@@ -248,23 +248,15 @@
         "viable": false
       },
       {
-        "cost": 1226.5,
-        "d_landmark": 156.1,
-        "name": "crest_rail",
+        "cost": 1103.4,
+        "d_landmark": 195.7,
+        "name": "service_ledge",
         "on_route": false,
         "rank": 1,
         "viable": true
       },
       {
-        "cost": 1202.5,
-        "d_landmark": 331.5,
-        "name": "crest_east_bank",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1045.7,
+        "cost": 1045.6,
         "d_landmark": 24.1,
         "name": "gate_row_apron",
         "on_route": true,
@@ -272,7 +264,7 @@
         "viable": true
       },
       {
-        "cost": 1042.5,
+        "cost": 1042.3,
         "d_landmark": 160.6,
         "name": "east_abutment",
         "on_route": false,
@@ -288,7 +280,7 @@
         "viable": false
       },
       {
-        "cost": 763.9,
+        "cost": 763.8,
         "d_landmark": 336.0,
         "name": "lip_shelf_4",
         "on_route": false,
@@ -313,7 +305,7 @@
       },
       {
         "cost": 42.9,
-        "d_landmark": 1045.0,
+        "d_landmark": 1044.8,
         "name": "intake_headworks",
         "on_route": true,
         "rank": 0,
@@ -321,18 +313,18 @@
       },
       {
         "cost": 0.0,
-        "d_landmark": 1081.2,
+        "d_landmark": 1081.0,
         "name": "intake_deck",
         "on_route": true,
         "rank": 0,
         "viable": true
       }
     ],
-    "count": 123,
+    "count": 114,
     "crossings": {
-      "drop": 86,
+      "drop": 74,
       "ride": 9,
-      "walk": 208
+      "walk": 199
     },
     "hidden": [
       {

@@ -38,6 +38,7 @@ const Stoplogs := preload("res://src/world/stoplogs.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const DestructibleVisuals := preload("res://src/presentation/destructible_visuals.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 
@@ -102,6 +103,7 @@ func setup(ctx_ref, staged := false) -> void:
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
 	PieceSurfaces.set_material_for(SpillwayScenery.w1_riding_material)
 	Stoplogs.set_foam_maker(WorldFxAnchor.make.bind("spill_flood"))
+	PieceSurfaces.set_visual_builder(DestructibleVisuals.build)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
 	if staged:

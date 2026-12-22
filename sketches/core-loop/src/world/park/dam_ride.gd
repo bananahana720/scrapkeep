@@ -3,13 +3,21 @@ extends RefCounted
 # A current, in metres relative to the foot of the spillway. Leave either
 # bank and gravity takes over. Only the idle pickup reaches beyond the banks.
 var foot: Vector3
+var axis: String
+var profile: String
 var width: float
+var gate_width: float
+var taper_start: float
+var taper_run: float
 var bend: float
 var rise: float
+var fall: float
 var run: float
 var lift: float
 var spill: float
 var pickup: float
+var objective := ""
+var _ground := Callable()
 var _idle := 0.0
 var _collecting := false
 var _climbed := false
@@ -22,20 +30,55 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
 
-func _init(exit: Dictionary, cruise: float, rig, heading: Vector3) -> void:
+func _init(exit: Dictionary, cruise: float, rig, heading: Vector3, ground := Callable()) -> void:
 	var row: Dictionary = exit["river"]
 	var p: Array = row["foot"]
 	foot = Vector3(p[0], p[1], p[2])
+	axis = String(row.get("axis", "z"))
+	profile = String(row.get("profile", "crest"))
 	width = row["width_m"]
-	bend = row["bend_m"]
-	rise = row["rise_m"]
+	gate_width = maxf(float(row.get("gate_width_m", width)), width)
+	taper_start = maxf(float(row.get("taper_start_m", 0.0)), 0.0)
+	taper_run = maxf(float(row.get("taper_run_m", 0.0)), 0.0)
+	bend = float(row.get("bend_m", 0.0))
+	rise = float(row.get("rise_m", 0.0))
+	fall = float(row.get("fall_m", 0.0))
 	run = row["run_m"]
-	lift = row["lift_mps"]
+	lift = float(row.get("lift_mps", 0.0))
 	spill = maxf(row["spill_mps"], cruise * float(exit["speed_cruise"]))
 	pickup = row["pickup_s"]
+	objective = String(row.get("objective", ""))
+	_ground = ground
 	_rig = rig
 	if _rig != null:
 		_rig.release_gates(self, heading)
+
+
+func half_width_at(along: float) -> float:
+	if gate_width <= width or taper_run <= 0.0:
+		return width * 0.5
+	var k := clampf((along - taper_start) / taper_run, 0.0, 1.0)
+	return lerpf(gate_width, width, k) * 0.5
+
+
+func sample_path(step_m := 10.0) -> PackedVector2Array:
+	var path := PackedVector2Array()
+	var end_s := run + 10.0
+	var s := 0.0
+	while s <= end_s + 0.01:
+		var clamped := minf(s, end_s)
+		var y: float
+		if _ground.is_valid():
+			var wx := foot.x + (clamped if axis == "x" else 0.0)
+			var wz := foot.z + (0.0 if axis == "x" else clamped)
+			y = float(_ground.call(wx, wz)) - foot.y + 0.45
+		else:
+			y = -fall * clampf(clamped / maxf(run, 1.0), 0.0, 1.0) + 0.45
+		path.append(Vector2(clamped, y))
+		if clamped >= end_s:
+			break
+		s += step_m
+	return path
 
 
 func clear() -> void:
@@ -67,6 +110,10 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 			var gate: Dictionary = offers[offers.size() >> 1]
 			var to: Vector3 = gate.at - foot - pos
 			to.y = 0.0
+			if profile == "channel":
+				var drift := (to * 1.5).limit_length(14.0) - Vector3(v.x, 0.0, v.z)
+				player.add_external_accel(drift.limit_length(16.0))
+				return false
 			# Come around to the yard side, then cross toward the spillway.
 			var ahead := to.dot(gate.facing)
 			var offset: Vector3 = to - gate.facing * ahead
@@ -76,6 +123,8 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 				_run_up = false
 			_push_toward(player, to + gate.facing * (4.0 if _run_up else -10.0), v)
 		return false
+	if profile == "channel":
+		return _step_channel(pos, v, player)
 	if absf(pos.x) > width * 0.5 or pos.z < -100.0:
 		if is_instance_valid(_spray):
 			_spray.material.set_shader_parameter("wash", 0.0)
@@ -95,6 +144,32 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	if _climbed and pos.z >= run and pos.y > rise - 10.0:
 		return true
 	player.add_external_accel(current(pos, v, gravity))
+	return false
+
+
+func _step_channel(pos: Vector3, v: Vector3, player) -> bool:
+	var along: float = pos.x if axis == "x" else pos.z
+	var side: float = pos.z if axis == "x" else pos.x
+	var v_along: float = v.x if axis == "x" else v.z
+	if absf(side) > half_width_at(along) or along < -100.0:
+		if _collecting:
+			var aim := Vector3(12.0 - along, 0.0, -side) if axis == "x" else Vector3(-side, 0.0, 12.0 - along)
+			_push_toward(player, aim, v)
+		return false
+	if along < 0.0:
+		if _collecting:
+			var push_in := Vector3(2.0 - along, 0.0, -side) if axis == "x" else Vector3(-side, 0.0, 2.0 - along)
+			_push_toward(player, push_in, v)
+		return false
+	_collecting = false
+	if not _entered:
+		_entered = true
+		spill = maxf(spill, v_along)
+	if along >= run:
+		return true
+	var target := spill + 2.0
+	var accel := clampf((target - v_along) * 4.0, 0.0, 45.0)
+	player.add_external_accel((Vector3.RIGHT if axis == "x" else Vector3.BACK) * accel)
 	return false
 
 
