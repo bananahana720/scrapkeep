@@ -112,7 +112,8 @@ func build() -> void:
 		display_tool(Vector3(0.0, HEIGHT + 1.0, HALF_D - 0.6), 2.5)
 		_build_rim_glow()
 		_clamps = Altar.Hopper.hardware(self, "CacheClamps", _clamp_mesh)
-		_signal = SalvageSignal.mount(self, Vector3(0, HEIGHT * 0.5, HALF_D + 1.75), Interactables.row(family).shape, 1.36)
+		var seal_at := Vector3(0, HEIGHT * 0.5, HALF_D + 1.75)
+		_signal = SalvageSignal.mount(self, seal_at, Interactables.row(family).shape, 1.36, ground_y(seal_at))
 		ctx.events.slammed.connect(_on_slammed)
 		chest.z = -HALF_D + 1.2
 	chest.y = ground_y(chest)
