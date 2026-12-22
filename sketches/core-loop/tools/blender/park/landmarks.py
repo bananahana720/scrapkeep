@@ -1983,13 +1983,60 @@ def build_spire():
     top = spire_shaft(el, 36, ys)
     spire_cap(el, 36, top, col("caprock"))
     annulus(ln, (0.0, 0.0), 2.4, 3.6, SPIRE_TOP, SPIRE_TOP + 0.04, 16, lambda i: col("lens"), sides=False)
-    for k in range(34):
-        a = TAU * (k + 0.4 * rnd(k, 1)) / 34
-        sz = 1.2 + 1.0 * rnd(k, 2)
-        r = SPIRE_WAIST - sz * 0.75 - 0.2
-        c = (r * math.sin(a), -1.0, r * math.cos(a))
-        hgt = min(3.0, 1.2 + 2.6 * rnd(k, 3))
-        el.chunk(c, (sz, hgt, sz * 0.9), a, 300 + k, shade(("cream", "sandstone", "slick_red")[k % 3], 1.0, (k, 4), 0.08), jitter=0.15, top=0.6)
+    pl = exempt["elastomer"]
+    # Dressed granite plinth: three stepped courses of ashlar blocks replacing the old flat red chunks.
+    for course, (y0, y1, r_out, n_blk, phase) in enumerate((
+        (-2.0, 1.2, 18.0, 24, 0.0),
+        (1.2, 3.4, 16.9, 22, 0.5),
+        (3.4, 5.2, 15.9, 20, 0.0),
+    )):
+        for k in range(n_blk):
+            a0 = TAU * (k + phase) / n_blk
+            a1 = TAU * (k + phase + 0.96) / n_blk
+            am = 0.5 * (a0 + a1)
+            tone = ("caprock", "cream", "sandstone")[(k + course) % 3]
+            c_blk = shade(tone, 0.92 + 0.08 * rnd(k, course + 7), (k, course, 9), 0.05)
+            r_in = SPIRE_WAIST - 0.8
+            r_hi = r_out - 0.08
+            pts_b = [(r_in * math.sin(a0), y0, r_in * math.cos(a0)),
+                     (r_out * math.sin(a0), y0, r_out * math.cos(a0)),
+                     (r_out * math.sin(a1), y0, r_out * math.cos(a1)),
+                     (r_in * math.sin(a1), y0, r_in * math.cos(a1))]
+            pts_t = [(r_in * math.sin(a0), y1, r_in * math.cos(a0)),
+                     (r_hi * math.sin(a0), y1, r_hi * math.cos(a0)),
+                     (r_hi * math.sin(a1), y1, r_hi * math.cos(a1)),
+                     (r_in * math.sin(a1), y1, r_in * math.cos(a1))]
+            pl.ring_solid(pts_b, pts_t, c_blk, caps=(False, True))
+    iron_band = lerp(col("iron"), col("cream"), 0.28)
+    # Three forged iron compression bands around the plinth and lower shaft.
+    for by, br, bh in ((1.22, 17.6, 0.36), (3.42, 16.5, 0.34), (6.10, 15.35, 0.34)):
+        annulus(pl, (0.0, 0.0), br - 0.45, br + 0.14, by - bh * 0.5, by + bh * 0.5, 36, lambda i: iron_band, sides=True)
+    # Eight leg-thick earth cables anchored from iron band lugs out into stone anchor blocks.
+    for k in range(8):
+        a = TAU * k / 8.0 + TAU / 16.0
+        ca, sa = math.cos(a), math.sin(a)
+        p_in = (16.55 * sa, 3.42, 16.55 * ca)
+        p_out = (24.4 * sa, -0.35, 24.4 * ca)
+        # Iron anchor lug on the middle compression band
+        box(pl, (16.2 * sa - 0.35, 3.05, 16.2 * ca - 0.35), (16.95 * sa + 0.35, 3.82, 16.95 * ca + 0.35), iron_band)
+        # Leg-thick earth cable (approx. 0.46 m diameter!) drawn as closed 6-sided strut
+        dx, dy, dz = p_out[0] - p_in[0], p_out[1] - p_in[1], p_out[2] - p_in[2]
+        ln = math.sqrt(dx * dx + dy * dy + dz * dz)
+        tx, tz = ca, -sa
+        nx, ny, nz = -dy * tz / ln, (dx * tz - dz * tx) / ln, dy * tx / ln
+        nl = math.sqrt(nx * nx + ny * ny + nz * nz)
+        nx, ny, nz = nx / nl, ny / nl, nz / nl
+        rc = 0.24
+        r0 = [(p_in[0] + (tx * math.cos(i * TAU / 6) + nx * math.sin(i * TAU / 6)) * rc,
+               p_in[1] + (ny * math.sin(i * TAU / 6)) * rc,
+               p_in[2] + (tz * math.cos(i * TAU / 6) + nz * math.sin(i * TAU / 6)) * rc) for i in range(6)]
+        r1 = [(p_out[0] + (tx * math.cos(i * TAU / 6) + nx * math.sin(i * TAU / 6)) * rc,
+               p_out[1] + (ny * math.sin(i * TAU / 6)) * rc,
+               p_out[2] + (tz * math.cos(i * TAU / 6) + nz * math.sin(i * TAU / 6)) * rc) for i in range(6)]
+        pl.ring_solid(r0, r1, iron_band, caps=(True, True))
+        # Dressed stone deadman anchor block where each earth cable enters the bowl rock
+        pl.chunk((24.6 * sa, -1.0, 24.6 * ca), (1.35, 1.85, 1.35), a, 700 + k, shade("caprock", 0.96, (k, 8), 0.05), jitter=0.06, top=0.82)
+        box(pl, (24.4 * sa - 0.36, -0.55, 24.4 * ca - 0.36), (24.4 * sa + 0.36, 0.25, 24.4 * ca + 0.36), iron_band)
     for k in range(18):
         a = TAU * rnd(k, 11)
         y1 = 300.0 - 120.0 * rnd(k, 12)
@@ -2023,7 +2070,7 @@ def build_spire():
     top_m = spire_shaft(mid["elastomer"], 16, [-2.0] + [16.0 * k for k in range(0, 21)] + [330.0], flutes=False)
     spire_cap(mid["elastomer"], 16, top_m, col("caprock"))
     top_f = spire_shaft(far["elastomer"], 10, [-2.0, 30.0, 60.0, 90.0, 120.0, 160.0, 200.0, 240.0, 280.0, 310.0, 330.0], flutes=False,
-                        colour=lambda k, n: col(("slick_red", "cream", "oxide", "sandstone")[k % 4]))
+                        colour=lambda k, n: col(("sandstone", "cream", "caprock", "sandstone")[k % 4]))
     spire_cap(far["elastomer"], 10, top_f, col("caprock"))
 
     s1, s2 = sky.Surf("landmark_spire_detail1"), sky.Surf("landmark_spire_detail2")

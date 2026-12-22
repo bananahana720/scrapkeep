@@ -19,6 +19,8 @@ uniform vec3 along = vec3(0.0, 0.0, 1.0);
 
 varying float loose;
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
@@ -41,6 +43,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec2 px = max(fwidth(UV), vec2(0.0001));
 	float strip = floor(UV.x / strip_m);
 	float in_strip = UV.x - (strip + 0.5) * strip_m;
@@ -80,10 +83,13 @@ void fragment() {
 	cloth *= mix(0.80, 1.08, grime);
 
 	float near = 1.0 - smoothstep(0.25, 1.2, max(px.x, px.y));
-	cloth *= mix(vec3(1.0), texture(weave, UV * 0.25).rgb * 1.22, 0.55 * near);
+	float close_2m = 1.0 - smoothstep(0.02, 0.14, max(px.x, px.y));
+	float warp_weft = sin(UV.x * 165.0) * sin(UV.y * 165.0) * 0.08 * close_2m;
+	cloth *= mix(vec3(1.0), texture(weave, UV * 0.25).rgb * 1.22, 0.55 * near) * (1.0 + warp_weft);
 
 	// It sags between its seams, creases where it is pulled, and dips where it is worn.
-	float slope_x = 0.20 * sin(6.28318 * in_strip / strip_m) * (1.0 - 0.5 * loose);
+	float rope_fold = sin(6.28318 * (UV.x / strip_m) * 2.0) * 0.14 * (1.0 - smoothstep(0.0, 0.65, to_seam));
+	float slope_x = 0.22 * sin(6.28318 * in_strip / strip_m) * (1.0 - 0.5 * loose) + rope_fold;
 	float crease = soft(vec2(UV.x * 0.9 + UV.y * 0.22, UV.y * 0.16)) - soft(vec2(UV.x * 0.9 + UV.y * 0.22 + 0.35, UV.y * 0.16));
 	slope_x += crease * 0.55 * near;
 	vec2 dip = hollow * worn_at * 0.75;
@@ -93,6 +99,7 @@ void fragment() {
 	ALBEDO = cloth;
 	ROUGHNESS = mix(0.95, 0.70, hollow);
 	SPECULAR = 0.16;
+	BACKLIGHT = cloth * mix(0.28, 0.52, loose);
 	// Sunlight comes through cloth, so its shaded side glows a little.
 	EMISSION = cloth * mix(vec3(0.115, 0.082, 0.050), vec3(0.27, 0.185, 0.11), loose);
 	vec2 to_lamp = (UV - lamp.xy) / lamp.z;
