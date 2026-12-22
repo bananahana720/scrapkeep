@@ -17,12 +17,18 @@ const AIM_GRACE := 0.12
 const SIGNAL_SHOW := 68.0
 const SIGNAL_HIDE := 78.0
 const SCAN_PERIOD := 0.15
+# A machine this many times the rope away already carries the ring, wide open.
+const FAR_REACH := 1.7
+const FAR_CONE := 0.94
 
 var _terrain
 var _rows: Node
 var _in_stage := false
 var _faces: Array[Socket] = []
 var _field: GrappleMark
+var _machine: GrappleMark
+var _ahead: Node3D
+var _look_left := 0.0
 var _aim_left := 0.0
 var _jaw: ArrayMesh
 var _lens: ArrayMesh
@@ -101,6 +107,10 @@ func _clear(_reason: String) -> void:
 	_scan_left = 0.0
 	_clock = 0.0
 	_drop_field()
+	_ahead = null
+	if _machine != null:
+		_machine.free()
+		_machine = null
 
 
 func _enter_stage(stage: int, _retry: bool) -> void:
@@ -186,6 +196,7 @@ func step(delta: float, state: Dictionary, reach: float, seated_tip: Vector3, fi
 			var angle := 1.48 * (1.0 - smoothstep(0.0, 1.0, face.travel)) if caught else sweep
 			vane.basis = Basis(Vector3.BACK, angle).scaled(Vector3(hand, 1.0, 1.0))
 	_step_field(delta, state, reach, seated_tip, fixed_eye)
+	_step_machine(delta, state, reach, still)
 
 
 func _step_signals(delta: float, ball: Vector3, still: bool) -> void:
@@ -266,7 +277,54 @@ func _step_jaws(face: Socket, delta: float, active: bool, caught: bool, opening:
 
 # Whether the forged ring is closed on the anchor, so nothing else needs to say so.
 func holding() -> bool:
-	return _field != null and _field.holding()
+	return _field != null and _field.holding() or _machine != null and _machine.holding()
+
+
+# One ring on one machine: the one on the rope, else the one the hook would take, else the next
+# one ahead, with its halves apart until it comes into reach.
+func _step_machine(delta: float, state: Dictionary, reach: float, still: bool) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var ball: Vector3 = state.shown_position
+	var held: bool = state.hooked and state.on_body and is_instance_valid(state.anchor_body) and not Augments.anchor_line(state.anchor_body)
+	var body: Node3D = state.anchor_body if held else null
+	if body == null and not state.hooked:
+		if int(state.aim.get("state", Augments.AIM_NONE)) == Augments.AIM_BODY and is_instance_valid(state.aim.get("body")):
+			body = state.aim.body
+		else:
+			_look_left -= delta
+			if _look_left <= 0.0:
+				_look_left = SCAN_PERIOD
+				_ahead = _next_machine(cam, ball, reach * FAR_REACH)
+			body = _ahead if is_instance_valid(_ahead) and Augments.hookable_body(_ahead) else null
+	if body == null and (_machine == null or not _machine.visible):
+		return
+	if _machine == null:
+		_machine = GrappleMark.new()
+		_machine.name = "MachineRing"
+		add_child(_machine)
+		_machine.on_machine()
+	if body != null:
+		var at := body.get_global_transform_interpolated().origin
+		_machine.gap = lerpf(GrappleMark.IN_REACH, 1.0, clampf((at.distance_to(ball) / reach - 1.0) * 6.0, 0.0, 1.0))
+		_machine.seat(at, at.direction_to(cam.global_position))
+	_machine.step(delta, body != null, held, ball, still)
+
+
+func _next_machine(cam: Camera3D, ball: Vector3, far: float) -> Node3D:
+	var ahead := -cam.global_basis.z
+	var best: Node3D = null
+	var most := FAR_CONE
+	for enemy: Node in get_tree().get_nodes_in_group("enemy"):
+		var body := enemy as Node3D
+		if body == null or body.global_position.distance_squared_to(ball) > far * far:
+			continue
+		var straight := cam.global_position.direction_to(body.global_position).dot(ahead)
+		if straight > most and Augments.hookable_body(body):
+			most = straight
+			best = body
+	return best
 
 
 func _drop_field() -> void:

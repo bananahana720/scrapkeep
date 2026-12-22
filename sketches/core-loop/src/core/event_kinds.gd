@@ -716,12 +716,12 @@ const TAG_GLYPHS := {
 
 const ACTIVITY_FIELDS := ["color", "motion", "shape", "sound", "word"]
 const ACTIVITY_ROWS := {
-	"enemy_camp": {"color": "amber", "motion": "steady", "shape": "cross", "sound": "found_chime", "word": "Outpost"},
-	"surge_run": {"color": "amber", "motion": "steady", "shape": "chevron", "sound": "found_chime", "word": "Surge"},
-	"ambush_altar": {"color": "amber", "motion": "steady", "shape": "cross", "sound": "found_chime", "word": "Ambush"},
-	"cracked_cache": {"color": "amber", "motion": "steady", "shape": "diamond", "sound": "found_chime", "word": "Cache"},
-	"hauler_bounty": {"color": "amber", "motion": "steady", "shape": "square", "sound": "found_chime", "word": "Bounty"},
-	"hold_the_relay": {"color": "amber", "motion": "steady", "shape": "cross", "sound": "found_chime", "word": "Relay"},
+	"enemy_camp": {"color": "amber", "motion": "steady", "shape": "machine", "sound": "found_chime", "word": "Outpost"},
+	"surge_run": {"color": "amber", "motion": "steady", "shape": "flood", "sound": "found_chime", "word": "Surge"},
+	"ambush_altar": {"color": "amber", "motion": "steady", "shape": "trap", "sound": "found_chime", "word": "Ambush"},
+	"cracked_cache": {"color": "amber", "motion": "steady", "shape": "crate", "sound": "found_chime", "word": "Cache"},
+	"hauler_bounty": {"color": "amber", "motion": "steady", "shape": "prize", "sound": "found_chime", "word": "Bounty"},
+	"hold_the_relay": {"color": "amber", "motion": "steady", "shape": "mast", "sound": "found_chime", "word": "Relay"},
 }
 
 

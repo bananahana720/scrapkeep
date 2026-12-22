@@ -1457,7 +1457,6 @@ export const L15_HZ_BASELINE = {
   "tests/entrance_closeup_test.gd": 1,
   "tests/exp04_grapple_sling_test.gd": 1,
   "tests/experimental_live_game_test.gd": 1,
-  "tests/field_tips_test.gd": 3,
   "tests/fight_phases_test.gd": 1,
   "tests/flume_side_spots_test.gd": 3,
   "tests/grapple_muts_test.gd": 1,

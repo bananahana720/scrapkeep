@@ -343,7 +343,7 @@ static func warm_views(glyphs: String) -> Array[Node3D]:
 
 
 func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_LIFE, size := 1.0) -> bool:
-	if root == null or not root.is_inside_tree() or text == "":
+	if not PlayerFx.COMIC_WORDS or root == null or not root.is_inside_tree() or text == "":
 		return false
 	if not force and _clock - _last_word < WORD_GAP:
 		return false

@@ -12,12 +12,11 @@ const Icons := preload("res://src/ui/icons.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
-const Gauge := preload("res://src/ui/gauge.gd")
+const BallGauge := preload("res://src/ui/ball_gauge.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const KeycapView := preload("res://src/ui/keycap_view.gd")
-const SpeedGlyph := preload("res://src/ui/speed_glyph.gd")
 const RunStatus := preload("res://src/ui/run_status.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const RestartMeter := preload("res://src/ui/restart_meter.gd")
@@ -28,9 +27,9 @@ const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const StopWarning := preload("res://src/presentation/stop_warning.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
-const FieldTips := preload("res://src/ui/field_tips.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
+const MetTools := preload("res://src/ui/met_tools.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
@@ -39,6 +38,7 @@ const RadioDial := preload("res://src/ui/radio_dial.gd")
 const Radio := preload("res://src/core/radio.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
+const BossSpot := preload("res://src/ui/boss_spot.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
 const NixieRail := preload("res://src/ui/nixie_rail.gd")
 const Consumables := preload("res://src/build/consumables.gd")
@@ -56,55 +56,71 @@ const Interactables := preload("res://src/world/interactables.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 
+# Money: a bare figure beside the gauge. It comes when the amount changes and leaves again.
 class CogChip extends Control:
 	const IconShapes := preload("res://src/core/icon_shapes.gd")
 	const ICON := "res_scrap"
-	const COLOR := Palette.STEEL
 	const HOOK_ICON := "res_heft"
-	const WIDTH := 80.0
+	const WIDTH := 96.0
 	const PIN_WIDTH := 60.0
-	const PAD_X := 10.0
+	const STAY_S := 3.0
+	const FADE_S := 0.35
 
 	var amount := 0
 	var hook_class := 0
+	var _left := 0.0
 	var _gear := IconShapes.raster(Icons.glyph_of(ICON))
-	var _plate := UiDraw.instrument_plate()
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		custom_minimum_size = Vector2(WIDTH, 34.0)
 		size = custom_minimum_size
+		modulate.a = 0.0
 
 	func set_amount(value: int) -> void:
 		if value != amount:
 			amount = value
-			queue_redraw()
+			wake()
 
 	func set_hook(heft_class: int) -> void:
 		if heft_class == hook_class:
 			return
 		hook_class = heft_class
 		size.x = WIDTH + (PIN_WIDTH if hook_class > 0 else 0.0)
+		wake()
+
+	func wake() -> void:
+		_left = STAY_S
+		modulate.a = 1.0
 		queue_redraw()
 
+	func _process(delta: float) -> void:
+		if _left <= 0.0:
+			return
+		_left = maxf(0.0, _left - delta)
+		modulate.a = clampf(_left / FADE_S, 0.0, 1.0)
+
+	func drawn_marks() -> bool:
+		return _left > 0.0
+
 	func drawn_words() -> PackedStringArray:
+		if _left <= 0.0:
+			return PackedStringArray()
 		var out := PackedStringArray([str(amount)])
 		if hook_class > 0:
 			out.append(RunState.roman(hook_class))
 		return out
 
 	func word_colors() -> Array[Color]:
-		return [Palette.SAND, Palette.AMBER] if hook_class > 0 else [Palette.SAND]
+		return [Palette.LEDGER_CREAM]
 
 	func _draw() -> void:
-		draw_style_box(_plate, Rect2(Vector2.ZERO, size).grow(-1.0))
 		var mid := size.y * 0.5
-		UiDraw.icon(self, _gear, Rect2(Vector2(3.0, mid - 16.0), Vector2(32.0, 32.0)), COLOR)
-		var font_size := UiTokens.BODY if amount < 1000 else UiTokens.CAPTION
-		UiDraw.text(self, PAD_X + 25.0, mid, str(amount), font_size, Palette.SAND, true)
+		UiDraw.icon(self, _gear, Rect2(Vector2(0.0, mid - 13.0), Vector2(26.0, 26.0)), Palette.LEDGER_CREAM)
+		UiDraw.text(self, 32.0, mid, str(amount), UiTokens.LABEL, Palette.LEDGER_CREAM, true)
 		if hook_class > 0:
-			UiDraw.icon(self, Icons.texture(HOOK_ICON), Rect2(Vector2(WIDTH - 4.0, mid - 10.0), Vector2(20.0, 20.0)), Icons.tint(HOOK_ICON, Palette.AMBER))
-			UiDraw.text(self, WIDTH + 18.0, mid, RunState.roman(hook_class), UiTokens.BODY, Palette.AMBER, true)
+			UiDraw.icon(self, Icons.texture(HOOK_ICON), Rect2(Vector2(WIDTH - 4.0, mid - 10.0), Vector2(20.0, 20.0)), Palette.LEDGER_CREAM)
+			UiDraw.text(self, WIDTH + 18.0, mid, RunState.roman(hook_class), UiTokens.BODY, Palette.LEDGER_CREAM, true)
 
 
 const TOAST_IN := 0.12
@@ -142,7 +158,7 @@ const TOAST_ICON := 26.0
 const PRESENTATION_OWNED := ["synergy_discovered"]
 const CARD_OWNED := ["run_started", "world_entered", "stage_entered", "stage_cleared", "launched", "boss_arena_entered"]
 const NOTABLE := ["scrap_lost"]
-const RETIRED_TOASTS := ["part_gained", "reward_chosen", "heft_class_changed", "heft_class_dropped"]
+const RETIRED_TOASTS := ["part_gained", "reward_chosen", "heft_class_changed", "heft_class_dropped", "scrap_lost", "event_ended", "core_gained"]
 const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_engaged", "smash_core": "warden_engaged",
 	"grow_return": "warden_engaged", "break_warden": "warden_engaged", "charge_beacon": "beacon_charge_changed",
 	"find_activity": "activity_done", "roll_gate": "reward_offered", "hold_line": "launched", "break_brindle": "boss_arena_entered",
@@ -156,6 +172,11 @@ const DONE_FACTS := {"yard_won": "yard"}
 const NOTE_KEY := "hud:note"
 const TOAST_KEY := "hud:toast"
 const RADIO_KEY := "hud:radio"
+# What a hit did is read off the machine that took it, not off a figure over it.
+const DAMAGE_NUMBERS := false
+const REST_MPS := 2.0
+const REST_LEAVE_MPS := 5.0
+const REST_AFTER_S := 0.8
 const BAR_BEHIND_A := 0.25
 const BAR_RELEASE := 24.0
 const BAR_FADE_S := 0.15
@@ -172,9 +193,7 @@ const TOAST_WIDTH := 800.0
 const MARGIN := 18.0
 const BOTTOM_GAP := float(UiTokens.GAP_L)
 const WALLET_GAP := float(UiTokens.GAP_XS)
-const HEALTH_BAR := 360.0
-const ARMOR_WORD := "Armour"
-const LOW_HEALTH := Gauge.LOW_HEALTH
+const LOW_HEALTH := BallGauge.LOW_HEALTH
 const FIELD_ARGS := {
 	"stage_cleared": "stage",
 	"event_announced": "event",
@@ -191,7 +210,6 @@ var key_glyphs
 var stop_ring
 var stop_warning
 var first_steps
-var field_tips
 var edge_markers
 var part_name
 var danger_mark
@@ -228,6 +246,8 @@ var _rode := false
 var _fast := false
 var _bar_home := Rect2()
 var _quiet := false
+var _still_s := REST_AFTER_S
+var _met := MetTools.new()
 var _quiet_hid: Array = []
 var _take_tiers := {}
 var _ach_word: Label
@@ -250,10 +270,10 @@ var _corner_chip: Control
 var _lower: Control
 var _restart: Control
 var _health: Control
-var _speed: Control
 var _plate: Control
 var _plate_floor := Vector2.ZERO
 var boss_plate: Control
+var boss_spot: Control
 var _engaged := false
 var _struggle := Objectives.Struggle.new()
 var _done := Objectives.Done.new()
@@ -261,8 +281,6 @@ var _detour_site = null
 var _detour_ticked = null
 var _detour_done := Objectives.Done.new()
 var _site = null
-const ARMOR_BAR := HEALTH_BAR
-const ARMOR_FLASH := 0.35
 const ARMOR_PEAK_FLOOR := 100.0
 class ConsumableSlot:
 	extends Control
@@ -458,14 +476,12 @@ class OutlinedIcon:
 			_plate.size = size + Vector2.ONE * (PAD * 2.0)
 
 
-var _armor: Control
 var _cogs: CogChip
 var chain_counter: Control
 var nixie_rail: Control
 var consumable_slot: Control
 var damage_numbers: Control
 var pickup_lines: Control
-var _armor_flash := 0.0
 var _armor_peak := ARMOR_PEAK_FLOOR
 var _companion: TextureRect
 var _companion_state := "none"
@@ -510,9 +526,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	first_steps = FirstSteps.new()
 	instruments.add_child(first_steps)
 	first_steps.setup(game, profile)
-	field_tips = FieldTips.new()
-	add_child(field_tips)
-	field_tips.setup(game, profile, self)
+	_met.setup(profile, game.events, func() -> bool: return game.ctx.profile != null and game.ctx.profile.stat("habit.runs_total") > 0.0)
 
 	_heading = CenterContainer.new()
 	_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -523,6 +537,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	_heading.add_child(launch_card)
 	launch_card.visibility_changed.connect(_sync_objective)
 	_status = RunStatus.new()
+	_status.visible = false
 	instruments.add_child(_status)
 
 	_toasts = VBoxContainer.new()
@@ -536,7 +551,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	_toasts.add_child(_toast_row)
 	_toast_plate = PanelContainer.new()
 	_toast_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var toast_style := UiTokens.plate(UiTokens.LINE)
+	var toast_style := UiDraw.instrument_plate(UiTokens.STEEL_FILL)
 	toast_style.content_margin_left = UiTokens.GAP_L
 	toast_style.content_margin_right = UiTokens.GAP_L
 	toast_style.content_margin_top = UiTokens.GAP_S
@@ -566,13 +581,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	ability_bar = AbilityBar.new()
 	instruments.add_child(ability_bar)
 	ability_bar.hidden_source = key_glyphs.shown_glyphs
-	_speed = SpeedGlyph.new()
-	instruments.add_child(_speed)
-	_health = Gauge.new("res_health", HEALTH_BAR, true)
+	_health = BallGauge.new()
 	instruments.add_child(_health)
-	_armor = Gauge.new("res_mass", ARMOR_BAR, true, ARMOR_WORD)
-	instruments.add_child(_armor)
-	_armor.visible = false
 	_cogs = CogChip.new()
 	instruments.add_child(_cogs)
 	chain_counter = ChainCounter.new()
@@ -592,14 +602,13 @@ func setup(game_ref, menu_profile = null) -> void:
 	var panel_fx = game.presentation.get("panel_fx") if game.get("presentation") != null else null
 	if panel_fx != null:
 		panel_fx.popped.connect(pickup_lines.show_line)
-	if game.presentation != null and game.presentation.get("juice") != null:
+	if DAMAGE_NUMBERS and game.presentation != null and game.presentation.get("juice") != null:
 		game.presentation.juice.number_sink = Callable(damage_numbers, "add")
 	_companion = OutlinedIcon.new()
 	_companion.custom_minimum_size = Vector2(TOAST_ICON, TOAST_ICON)
 	_companion.size = Vector2(TOAST_ICON, TOAST_ICON)
 	_companion.visible = false
 	instruments.add_child(_companion)
-	game.run.armor_hit.connect(func(_removed: float, _spill: int, _source: String): _armor_flash = ARMOR_FLASH)
 
 	reticle = AimReticle.new()
 	instruments.add_child(reticle)
@@ -616,9 +625,11 @@ func setup(game_ref, menu_profile = null) -> void:
 	why_callout.ball_box = ball_rect
 	part_name = PartName.new()
 	add_child(part_name)
+	boss_spot = BossSpot.new()
+	add_child(boss_spot)
 	danger_mark = DangerMark.new()
 	add_child(danger_mark)
-	_play_pieces.assign([_heading, _status, _toasts, ability_bar, _health, _speed, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
+	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
 	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
 
 	_build_ach_toast()
@@ -643,8 +654,6 @@ func setup(game_ref, menu_profile = null) -> void:
 			progress.story_chapter_punched.connect(_on_story_chapter_punched)
 	game.opening.turned.connect(_on_turned)
 	_connect_toasts(game.events)
-	game.events.boss_phase_changed.connect(func(_phase: int, phase_name: String):
-		toast_kind("boss_phase_changed", {"name": phase_name.capitalize()}))
 	game.events.event_ended.connect(_on_event_ended)
 	game.events.event_started.connect(_end_event_line)
 	game.events.event_announced.connect(_on_event_announced)
@@ -693,10 +702,8 @@ func setup(game_ref, menu_profile = null) -> void:
 		_begin_engagement(false)
 		_armor_peak = ARMOR_PEAK_FLOOR
 		_hud_last_armor_share = -1.0
-		_armor_flash = 0.0
 		part_name.clear()
-		_health.clear()
-		_armor.clear())
+		_health.clear())
 	_hud_setup = true
 	layout(_screen_size())
 
@@ -1304,8 +1311,7 @@ func _end_event_line(event_id: String) -> void:
 func _on_event_ended(event_id: String, outcome: String) -> void:
 	_end_event_line(event_id)
 	if outcome == "lost":
-		var called: String = game.world.activities.called(event_id)
-		toast(toast_text("event_ended", {"event": called if called != "" else event_id.replace("_", " ").capitalize()}), Palette.RUST, "wave", 2)
+		_note_detour(event_id, false)
 
 
 func toast_kind(kind: String, fields := {}, hold := -1.0, tint := Color(0, 0, 0, 0)) -> void:
@@ -1412,17 +1418,18 @@ static func toast_color(tint: Color) -> Color:
 
 func _show_toast(entry: Dictionary) -> void:
 	_toast = entry
-	var shown_color := toast_color(entry["color"])
+	var shown_color := Palette.LEDGER_CREAM
 	_toast_label.text = entry["text"]
 	_toast_label.add_theme_color_override("font_color", shown_color)
 	_toast_label.add_theme_font_size_override("font_size", TOAST_FONT.get(entry["priority"], TOAST_FONT[2]))
+	_toast_icon.visible = entry.has("kit")
 	_toast_icon.texture = entry.kit if entry.has("kit") else Icons.shape(entry["shape"])
 	_toast_icon.modulate = Color.WHITE
 	_toast_icon.self_modulate = Color.WHITE if entry.has("kit") else shown_color
 	if _toast_plate != null:
 		var plate_style := _toast_plate.get_theme_stylebox("panel") as StyleBoxFlat
 		if plate_style != null:
-			plate_style.border_color = shown_color
+			plate_style.border_color = UiTokens.STEEL_EDGE
 	_toast_row.visible = true
 	_toast_row.modulate.a = 0.0
 
@@ -1631,10 +1638,10 @@ func layout(size: Vector2) -> void:
 		_plate.position = Vector2((size.x - plate_size.x) * 0.5, top.position.y + PLATE_TOP)
 		if _heading != null:
 			_heading.position.y = _plate.position.y + plate_size.y + PLATE_GAP
-			# Keep the sightline below the phase diamonds clear for the raised weak point.
-			if _plate == boss_plate and _objective.visible and edge_markers.objective_id in OPEN_ROWS \
-					and MARGIN + _heading.size.x <= _plate.position.x:
-				_heading.position.x = MARGIN
+			# Beside the plate, not under it: the raised weak point is seen below the phase marks.
+			var beside: float = _plate.position.x - _heading.size.x - PLATE_GAP * 2.0
+			if _plate == boss_plate and _objective.visible and edge_markers.objective_id in OPEN_ROWS and beside >= MARGIN:
+				_heading.position = Vector2(beside, _plate.position.y + (BossPlate.SIZE.y - _heading.size.y) * 0.5)
 	if part_name != null:
 		part_name.position = Vector2.ZERO
 		part_name.size = size
@@ -1643,7 +1650,6 @@ func layout(size: Vector2) -> void:
 		if danger_mark != null:
 			danger_mark.position = Vector2.ZERO
 			danger_mark.size = size
-			danger_mark.avoid = part_name.avoid
 	if _status != null:
 		_status.position = Vector2(MARGIN, top.position.y + 12.0)
 
@@ -1656,22 +1662,15 @@ func layout(size: Vector2) -> void:
 	if ability_bar != null:
 		var bar_size: Vector2 = ability_bar.bar_size(maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2))
 		var bar_y := bottom.position.y + (bottom.size.y - bar_size.y) * 0.5
-		_bar_home = Rect2(Vector2((size.x - bar_size.x) * 0.5, bar_y), bar_size)
+		var beside := MARGIN + BallGauge.EXTENT + float(UiTokens.GAP_L)
+		_bar_home = Rect2(Vector2(beside, minf(bar_y, size.y - MARGIN - bar_size.y)), bar_size)
 		ability_bar.position = _bar_home.position
 		var slot_mid := bar_y + AbilityBar.SLOT * 0.5
-		if _health != null and _armor != null and _companion != null and _speed != null and _cogs != null:
-			# Reserve the hook even while empty so pinning it never shrinks a live health bar.
-			var room: float = ability_bar.position.x - MARGIN - BOTTOM_GAP - UiTokens.GAP_S - CogChip.WIDTH - CogChip.PIN_WIDTH
-			_health.fit_width(room)
-			_armor.fit_width(room)
-			var middle := bottom.get_center().y
-			_health.position = Vector2(MARGIN, middle + WALLET_GAP * 0.5)
-			_armor.position = Vector2(MARGIN, middle - WALLET_GAP * 0.5 - _armor.size.y)
-			var column := MARGIN + _health.size.x + UiTokens.GAP_S
-			_speed.position = Vector2(column, _armor.position.y + (_armor.size.y - _speed.size.y) * 0.5)
-			_cogs.position = Vector2(column, _health.position.y + (_health.size.y - _cogs.size.y) * 0.5)
-			_companion.position = Vector2(column + _speed.size.x + UiTokens.GAP_S,
-				_speed.position.y + (_speed.size.y - _companion.size.y) * 0.5)
+		if _health != null and _companion != null and _cogs != null:
+			_health.position = Vector2(MARGIN, size.y - MARGIN - _health.size.y)
+			var column: float = _health.position.x + _health.size.x + UiTokens.GAP_S
+			_cogs.position = Vector2(column, _bar_home.position.y - _cogs.size.y - AbilityBar.GLYPH_H - UiTokens.GAP_L)
+			_companion.position = Vector2(column, _cogs.position.y - _companion.size.y - UiTokens.GAP_XS)
 		if chain_counter != null:
 			chain_counter.position = Vector2(ability_bar.position.x + bar_size.x + BOTTOM_GAP, slot_mid - chain_counter.size.y * 0.5)
 	if pickup_lines != null:
@@ -1687,27 +1686,25 @@ func layout(size: Vector2) -> void:
 func _piece_sizes_match() -> bool:
 	if not _hud_setup:
 		return true
-	if _laid_pieces.size() != 12:
+	if _laid_pieces.size() != 10:
 		return false
 	return _laid_pieces[0] == _heading.get_combined_minimum_size() \
 		and _laid_pieces[1] == _health.size \
-		and _laid_pieces[2] == _armor.size \
-		and int(_laid_pieces[3]) == maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2) \
-		and _laid_pieces[4] == _plate_size() \
-		and _laid_pieces[5] == _cogs.size \
-		and bool(_laid_pieces[6]) == _armor.visible \
-		and bool(_laid_pieces[7]) == _companion.visible \
-		and bool(_laid_pieces[8]) == consumable_slot.showing() \
-		and float(_laid_pieces[9]) == consumable_slot.piece_rect().size.x \
-		and bool(_laid_pieces[10]) == nixie_rail.showing() \
-		and float(_laid_pieces[11]) == nixie_rail.piece_rect().size.x
+		and int(_laid_pieces[2]) == maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2) \
+		and _laid_pieces[3] == _plate_size() \
+		and _laid_pieces[4] == _cogs.size \
+		and bool(_laid_pieces[5]) == _companion.visible \
+		and bool(_laid_pieces[6]) == consumable_slot.showing() \
+		and float(_laid_pieces[7]) == consumable_slot.piece_rect().size.x \
+		and bool(_laid_pieces[8]) == nixie_rail.showing() \
+		and float(_laid_pieces[9]) == nixie_rail.piece_rect().size.x
 
 
 func _piece_sizes() -> Array:
-	if _heading == null or _health == null or _armor == null or ability_bar == null or _cogs == null or _companion == null or consumable_slot == null or nixie_rail == null:
+	if _heading == null or _health == null or ability_bar == null or _cogs == null or _companion == null or consumable_slot == null or nixie_rail == null:
 		return []
-	return [_heading.get_combined_minimum_size(), _health.size, _armor.size, maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2), _plate_size(),
-		_cogs.size, _armor.visible, _companion.visible, consumable_slot.showing(), consumable_slot.piece_rect().size.x, nixie_rail.showing(), nixie_rail.piece_rect().size.x]
+	return [_heading.get_combined_minimum_size(), _health.size, maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2), _plate_size(),
+		_cogs.size, _companion.visible, consumable_slot.showing(), consumable_slot.piece_rect().size.x, nixie_rail.showing(), nixie_rail.piece_rect().size.x]
 
 
 func mount_plate(plate: Control) -> void:
@@ -1736,10 +1733,9 @@ func _plate_size() -> Vector2:
 
 func piece_rects() -> Dictionary:
 	return {
-		"top": [_rect_of(_heading), _rect_of(_status)] + ([_rect_of(_plate)] if _plate != null else []),
+		"top": [_rect_of(_heading)] + ([_rect_of(_plate)] if _plate != null else []),
 		"toasts": [_rect_of(_toasts)],
-		"bottom": [_rect_of(ability_bar), _rect_of(_health), _rect_of(_speed), _rect_of(_cogs), _rect_of(chain_counter)]
-			+ ([_rect_of(_armor)] if _armor.visible else [])
+		"bottom": [_rect_of(ability_bar), _rect_of(_health), _rect_of(_cogs), _rect_of(chain_counter)]
 			+ ([_rect_of(_companion)] if _companion.visible else [])
 			+ ([nixie_rail.piece_rect()] if nixie_rail.showing() else [])
 			+ ([consumable_slot.piece_rect()] if consumable_slot.showing() else []),
@@ -2207,11 +2203,7 @@ var _hud_poll_tick := 0
 var _hud_last_state := ""
 var _hud_last_arena := false
 var _hud_last_cogs := -1
-var _hud_last_tier := -1
-var _hud_last_tip := "__unset__"
 var _hud_last_armor_share := -1.0
-var _hud_last_armor_flash := false
-var _hud_last_armor_vis := -1
 var _hud_mid_accum := 0.0
 var _hud_slow_accum := 0.0
 var _hud_phys_tick := 0
@@ -2310,18 +2302,19 @@ func _process(delta: float) -> void:
 				piece.visible = false
 	elif not _quiet:
 		_hud_last_quiet = false
+	if playing:
+		_health.follow(game.camera.cam, game.player.shown_position(), Tuning.RADIUS)
+		if boss_plate != null:
+			boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left())
+		else:
+			boss_spot.step(delta, null, null, 0.0, 0.0)
 	if hud_mid or not playing:
 		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
 		if playing:
 			danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape())
 		else:
 			danger_mark.aim(null, Vector3.ZERO, {})
-		danger_mark.visible = danger_mark.shown()
-	var want_armor_vis: bool = playing and game.run.armor_mode
-	var armor_vis_int := 1 if want_armor_vis else 0
-	if armor_vis_int != _hud_last_armor_vis:
-		_hud_last_armor_vis = armor_vis_int
-		_armor.visible = want_armor_vis
+		danger_mark.visible = danger_mark.shown() and not stop_ring.shown()
 	if hud_mid or not playing:
 		_step_companion(playing)
 	if not playing:
@@ -2329,9 +2322,7 @@ func _process(delta: float) -> void:
 		_hud_mid_accum = 0.0
 		_hud_slow_accum = 0.0
 		_hud_last_state = ""
-		_hud_last_armor_vis = -1
 		_hud_last_armor_share = -1.0
-		_hud_last_armor_flash = false
 		_restart.set_fraction(0.0)
 		_restart.visible = false
 		pickup_lines.step(delta)
@@ -2394,17 +2385,12 @@ func _process(delta: float) -> void:
 	_health.set_health(run.hp, run.max_hp, HullMark.held(run))
 	if run.armor_mode:
 		_armor_peak = maxf(_armor_peak, run.mass)
-		_armor_flash = maxf(0.0, _armor_flash - step_dt)
 		var armor_share := clampf(run.mass / _armor_peak, 0.0, 1.0)
-		var armor_flash_on := _armor_flash > 0.0
-		if absf(armor_share - _hud_last_armor_share) > 0.0005 or armor_flash_on != _hud_last_armor_flash:
+		if absf(armor_share - _hud_last_armor_share) > 0.004:
 			_hud_last_armor_share = armor_share
-			_hud_last_armor_flash = armor_flash_on
-			_armor.set_reading(armor_share, EventKinds.color("scrap_collected"), "%d%%" % roundi(armor_share * 100.0), armor_flash_on, Palette.AMBER)
-	var tier_now: int = game.player.state.tier
-	if tier_now != _hud_last_tier:
-		_hud_last_tier = tier_now
-		_speed.set_tier(tier_now)
+			_health.set_armour(armor_share)
+	else:
+		_health.set_armour(-1.0)
 	if run.cogs != _hud_last_cogs:
 		_hud_last_cogs = run.cogs
 		_cogs.set_amount(run.cogs)
@@ -2412,14 +2398,11 @@ func _process(delta: float) -> void:
 	var tint: Color = run.class_def.color if run.class_def != null else Palette.SAND
 	var shape: String = run.class_def.shape if run.class_def != null else "ring"
 	if hud_mid:
-		var slots: Array = _slots.slots(game, _kit_arriving)
+		_step_rest(mid_delta)
+		var slots: Array = _met.known(_slots.slots(game, _kit_arriving))
 		ability_bar.update_slots(slots, tint, shape)
 		if hud_slow:
 			ability_bar.hide_keys(key_glyphs.shown_glyphs())
-		var next_tip: String = tip_slot(field_tips.showing, slots)
-		if next_tip != _hud_last_tip:
-			_hud_last_tip = next_tip
-			ability_bar.point_at(next_tip)
 		reticle.gauge_color = tint
 		var combat = game.get("combat")
 		var driver = combat.get("weapon_driver") if combat != null else null
@@ -2428,22 +2411,19 @@ func _process(delta: float) -> void:
 		_step_ultimate(tint)
 		nixie_rail.set_piece = ability_bar.set_piece
 		consumable_slot.set_piece = ability_bar.set_piece
-	if (hud_mid or not playing) and (part_name.visible or danger_mark.visible):
+	if (hud_mid or not playing) and part_name.visible:
 		var cam := get_viewport().get_camera_3d()
 		if cam == null:
 			cam = game.camera.cam
 		var top: Vector3 = game.player.shown_position() + cam.global_basis.y * Tuning.RADIUS
 		if not cam.is_position_behind(top):
 			var over: Vector2 = cam.unproject_position(top)
-			danger_mark.follow(over)
 			if part_name.beside_tool and part_name.visible:
 				# The hardware settles on top of the cage. Keep the other prize beside it.
 				var edge := cam.unproject_position(top + cam.global_basis.x * Tuning.RADIUS * 2.25)
 				var width: float = part_name.rect().size.x
 				over.x = clampf(edge.x + width * 0.5, MARGIN + width * 0.5, size.x - MARGIN - width * 0.5)
-			part_name.follow(Vector2(over.x, danger_mark.rect().position.y) if danger_mark.visible else over)
-		else:
-			danger_mark.visible = false
+			part_name.follow(over)
 	if (hud_mid or not playing) and not _piece_sizes_match():
 		layout(size)
 
@@ -2453,13 +2433,13 @@ func _process(delta: float) -> void:
 		_restart.visible = hold > 0.0
 
 
-static func tip_slot(tip: String, slots: Array) -> String:
-	if tip == "active":
+static func verb_slot(verb: String, slots: Array) -> String:
+	if verb == "active":
 		for entry in slots:
 			if String(entry.get("id", "")).begins_with("active_"):
 				return AbilityBar.slot_name(entry)
 		return ""
-	if tip == "harpoon":
+	if verb == "harpoon":
 		var harpoon_key := Glyphs.of("harpoon")
 		for entry in slots:
 			if String(entry.get("key", "")) == harpoon_key or String(entry.get("id", "")) == "grapple":
@@ -2556,13 +2536,13 @@ func _on_verb_failed(verb: String, reason: String, _at: Vector3) -> void:
 		"boost":
 			ability_bar.refuse(AbilitySlots.AbilityState.MOVEMENT)
 		"harpoon":
-			var harpoon_slot := tip_slot("harpoon", ability_bar.slots)
+			var harpoon_slot := verb_slot("harpoon", ability_bar.slots)
 			if harpoon_slot == "" and ability_bar.slots.any(func(entry): return AbilityBar.slot_name(entry) == AbilitySlots.AbilityState.LINE):
 				harpoon_slot = AbilitySlots.AbilityState.LINE
 			if harpoon_slot != "":
 				ability_bar.refuse(harpoon_slot)
 		"active":
-			var active_slot := tip_slot("active", ability_bar.slots)
+			var active_slot := verb_slot("active", ability_bar.slots)
 			if active_slot != "":
 				ability_bar.refuse(active_slot)
 		"fire", "select":
@@ -2647,7 +2627,7 @@ func _drive_prompts(playing: bool, confirming: bool, lead: bool) -> void:
 func quiet(on: bool) -> void:
 	_quiet = on
 	# Leave the socket geometry available for a transfer on the very first frame.
-	for piece in [_instruments, edge_markers, danger_mark, pickup_lines, _corner_chip]:
+	for piece in [_instruments, edge_markers, boss_spot, danger_mark, pickup_lines, _corner_chip]:
 		if piece != null:
 			piece.modulate.a = 0.0 if on else 1.0
 	if on:
@@ -2671,6 +2651,16 @@ func _step_ride() -> void:
 	for piece in [_heading, key_glyphs, _corner_chip]:
 		if piece != null:
 			piece.modulate.a = 0.0 if riding or (_quiet and piece == _corner_chip) else 1.0
+
+
+# Standing still for a moment is when a player looks down: the tools and their keys come up then.
+func _step_rest(delta: float) -> void:
+	var speed: float = game.player.planar_velocity().length()
+	if speed > REST_LEAVE_MPS:
+		_still_s = 0.0
+	elif speed < REST_MPS:
+		_still_s += delta
+	ability_bar.resting = _still_s >= REST_AFTER_S and not _engaged
 
 
 # Going and coming have their own limits, so a ball at the bar's edge cannot make it flicker.
@@ -2698,10 +2688,7 @@ func _step_bar(delta: float) -> void:
 	for piece in [consumable_slot, nixie_rail]:
 		if piece != null and piece.showing():
 			right = minf(right, piece.piece_rect().position.x - BOTTOM_GAP)
-	var left := _speed.position.x + _speed.size.x
-	if _companion.visible:
-		left = _companion.position.x + _companion.size.x
-	var x := bar_x(ball, _bar_home, [right - _bar_home.size.x, left + BOTTOM_GAP], ability_bar.position.x)
+	var x := bar_x(ball, _bar_home, [right - _bar_home.size.x], ability_bar.position.x)
 	if x != ability_bar.position.x:
 		# It jumps and fades in: sliding there would cross the ball.
 		ability_bar.position.x = x

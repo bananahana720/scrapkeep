@@ -4,6 +4,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
+const Palette := preload("res://src/core/palette.gd")
 const GrappleSockets := preload("res://src/presentation/grapple_sockets.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -15,13 +16,13 @@ const CAST_SPEED := 112.0
 const CAST_MAX_TIME := 0.25
 
 
-const MIN_PX := 5.0
+const MIN_PX := 6.0
 const REF_HEIGHT := 1080.0
-const SLACK_RADIUS := 0.09
-const TAUT_RADIUS := 0.14
+const SLACK_RADIUS := 0.11
+const TAUT_RADIUS := 0.2
 const TAUT_LIGHTEN := 0.4
-const TAUT_MIN_PX := 14.0
-const TAUT_MAX_PX := 19.0
+const TAUT_MIN_PX := 16.0
+const TAUT_MAX_PX := 26.0
 const INK_PX := 2.4
 const BRIDLE_REACH := 2.7
 const BRIDLE_TRAVEL_TIME := 0.1
@@ -1040,7 +1041,8 @@ func _draw_lock(kit, ball: Vector3) -> void:
 	var lens := _line_lens()
 	var depth := maxf(lens.global_position.distance_to(at), 0.5)
 	var half := (BRACKET_BASE + depth * BRACKET_PER_METRE) * lock_scale
-	_bracket_material.albedo_color = EventKinds.line_color("locked")
+	# What can be used now is cream; what already holds is the teal of the cable.
+	_bracket_material.albedo_color = Palette.LEDGER_CREAM
 	var right := lens.global_basis.x
 	var up := lens.global_basis.y
 	var width := MARK_PX * depth / focal_px(lens)
@@ -1100,21 +1102,19 @@ func _draw_swing_arc(snap: Dictionary, ball: Vector3) -> void:
 	mesh.clear_surfaces()
 	var hooked := bool(snap.get("hooked", false))
 	var on_body := bool(snap.get("on_body", false))
-	var aim: Dictionary = snap.get("aim", {})
-	var aim_state := int(aim.get("state", Augments.AIM_NONE))
-	var show_world_swing := (hooked and not on_body) or (not hooked and (aim_state == Augments.AIM_REACH or aim_state == Augments.AIM_ASSIST))
+	# Only a hook that holds draws the way ahead: before that the closing ring is the whole answer.
+	var show_world_swing := hooked and not on_body
 	swing_arc.visible = show_world_swing
 	if not show_world_swing:
 		return
-	var anchor: Vector3 = snap.get("anchor", Vector3.ZERO) if hooked else aim.get("point", Vector3.ZERO)
+	var anchor: Vector3 = snap.get("anchor", Vector3.ZERO)
 	var rope: float = float(snap.get("rope", ball.distance_to(anchor)))
 	var vel: Vector3 = snap.get("velocity", Vector3.ZERO)
 	var pts := Harpoon.swing_arc_points(ball, vel, anchor, rope, 10)
 	if pts.size() < 2:
 		swing_arc.visible = false
 		return
-	var col := EventKinds.line_color("latched_world" if hooked else "locked")
-	_swing_arc_material.albedo_color = Color(col, 0.58 if hooked else 0.45)
+	_swing_arc_material.albedo_color = Color(EventKinds.line_color("latched_world"), 0.58)
 	var lens := _line_lens()
 	var focal := focal_px(lens)
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)

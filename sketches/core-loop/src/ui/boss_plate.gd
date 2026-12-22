@@ -6,14 +6,16 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
+const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 
 
-const SIZE := Vector2(420.0, 44.0)
+const SIZE := Vector2(236.0, 66.0)
 const GLANCE_SECONDS := 0.6
 const TICKS := [0.25, 0.5, 0.75]
-const FONT := UiTokens.BODY
+const FONT := UiTokens.LABEL
+const HEALTH_H := 14.0
 const MARGIN := float(UiTokens.GAP_L)
 const NAME_WIDTH := 138.0
 const PIP := 16.0
@@ -296,16 +298,11 @@ static func _stencil_face() -> Font:
 
 
 func rest_size() -> Vector2:
-	var pips_room := 0.0 if not rogue() else BossPosture.CHUNKS * (PIP + PIP_GAP) - PIP_GAP + GAP
-	return SIZE + Vector2(name_width() - NAME_WIDTH - pips_room + stamp_room(), 0.0)
-
-
-func stamp_room() -> float:
-	return maxf(0.0, ScrapFrame.stamp_reach() + GAP - MARGIN) if hand() == UiTokens.Hand.FLEET else 0.0
+	return Vector2(maxf(SIZE.x, name_width() + MARGIN * 2.0), SIZE.y)
 
 
 func _fit() -> void:
-	var want := rest_size() + (Vector2(0.0, PHASE_DROP) if _phases != null and phase_count() > 1 else Vector2.ZERO)
+	var want := rest_size()
 	custom_minimum_size = want
 	size = want
 
@@ -364,40 +361,47 @@ static func _fade(color: Color, alpha: float) -> Color:
 	return out
 
 
+# The name, and one bar in as many parts as the boss has: what is left of it, and nothing else.
 func _draw() -> void:
 	if not active():
 		return
-	var neutral := EventKinds.role_color("neutral")
-	var which := hand()
-	draw_style_box(frame_box(), Rect2(Vector2.ZERO, Vector2(size.x, SIZE.y)))
-	var mid := SIZE.y * 0.5
-	if which == UiTokens.Hand.ROGUE:
-		_hand_text(which, MARGIN, mid, rogue_label())
-	else:
-		_hand_text(which, MARGIN, mid, plate_name())
-	var x := MARGIN + name_width()
-	var right := size.x - MARGIN - stamp_room()
-	var drawn_pips := pips()
-	for pip in drawn_pips:
-		_draw_pip(Rect2(Vector2(x, mid - PIP * 0.5), Vector2(PIP, PIP)), pip, neutral)
-		x += PIP + PIP_GAP
-	if not drawn_pips.is_empty():
-		x += GAP - PIP_GAP
-	var bar := Rect2(Vector2(x, mid - BAR_HEIGHT * 0.5), Vector2(right - GLYPH - GAP - x, BAR_HEIGHT))
-	UiDraw.bar(self, bar, bar_fraction(), bar_color())
-	for tick in TICKS:
-		var tx: float = bar.position.x + bar.size.x * tick
-		draw_line(Vector2(tx, bar.position.y), Vector2(tx, bar.end.y), UiDraw.OUTLINE, 2.0)
-	var cap := bank_cap()
-	if cap > 0.0:
-		var cx: float = bar.position.x + bar.size.x * cap
-		draw_line(Vector2(cx, bar.position.y - BANK_POST), Vector2(cx, bar.end.y + BANK_POST), crack_backing(), 5.0)
-		draw_line(Vector2(cx, bar.position.y - BANK_POST), Vector2(cx, bar.end.y + BANK_POST), phase_color(), 2.0)
-	if glyph_id() != "":
-		var row := EventKinds.state_row(glyph_id())
-		var rect := Rect2(Vector2(right - GLYPH, mid - GLYPH * 0.5), Vector2(GLYPH, GLYPH))
-		UiDraw.icon(self, Icons.shape(String(row.get("shape", "none"))), rect, glyph_color())
-	_draw_phases()
+	UiDraw.steel_plate(self, Rect2(Vector2.ZERO, SIZE if size.x < SIZE.x else Vector2(size.x, SIZE.y)))
+	var mid := size.x * 0.5
+	var words := rogue_label() if rogue() else plate_name()
+	UiDraw.text(self, mid - UiDraw.width(words, FONT) * 0.5, 19.0, words, FONT, Palette.LEDGER_CREAM)
+	var line := Rect2(MARGIN, 38.0, size.x - MARGIN * 2.0, HEALTH_H)
+	draw_rect(line.grow(2.0), UiDraw.OUTLINE)
+	draw_rect(Rect2(line.position, Vector2(line.size.x * health(), line.size.y)), Palette.LEDGER_CREAM)
+	if rogue():
+		return
+	for i in range(1, BossPosture.CHUNKS):
+		var x := line.position.x + line.size.x * i / BossPosture.CHUNKS
+		draw_line(Vector2(x, line.position.y), Vector2(x, line.end.y), UiDraw.OUTLINE, 3.0)
+	if _warden.chunk_cracked():
+		var at := Vector2(line.position.x + line.size.x * health() - line.size.x * 0.5 / BossPosture.CHUNKS, line.get_center().y)
+		draw_polyline(PackedVector2Array([at + Vector2(-3.0, -HEALTH_H * 0.5), at + Vector2(3.0, -2.0), at + Vector2(-3.0, 2.0), at + Vector2(3.0, HEALTH_H * 0.5)]), UiDraw.OUTLINE, 3.0, true)
+
+
+# How much of it is left.
+func health() -> float:
+	if not active():
+		return 0.0
+	return bar_fraction() if rogue() else clampf(float(_warden.chunks_left()) / BossPosture.CHUNKS, 0.0, 1.0)
+
+
+# How far its guard is broken, 0 while it is open. And the share of its open time still to run.
+func guard() -> float:
+	return bar_fraction() if active() and not rogue() and not _open() else 0.0
+
+
+func open_left() -> float:
+	if not active() or not _open():
+		return 0.0
+	return 1.0 if rogue() else maxf(0.01, bar_fraction())
+
+
+func body() -> Node3D:
+	return _warden if active() else null
 
 
 func frame_box() -> StyleBox:

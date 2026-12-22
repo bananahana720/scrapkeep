@@ -4,7 +4,7 @@ const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
-const FieldTips := preload("res://src/ui/field_tips.gd")
+const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 
 const MINUTES := 15
 const FIGHT_WORD_BUDGET := 25
@@ -213,7 +213,7 @@ func _observe(delta: float) -> void:
 	var enemies := get_nodes_in_group("enemy").size()
 	_buckets[m]["peak_enemies"] = maxi(int(_buckets[m]["peak_enemies"]), enemies)
 	_buckets[m]["stage"] = maxi(int(_buckets[m]["stage"]), int(_game.run.stage))
-	var fight_live: bool = FieldTips.fight_live(_game.flow)
+	var fight_live: bool = KeyGlyphs.fight_live(_game.flow)
 	if fight_live:
 		_buckets[m]["warden_active_s"] = float(_buckets[m]["warden_active_s"]) + delta
 	if _game.hud != null:
@@ -230,20 +230,6 @@ func _observe(delta: float) -> void:
 					_fight_budget_violations.append({"t": _run_t(), "stage": int(_game.run.stage), "words": total})
 			else:
 				_peak_calm_words = maxi(_peak_calm_words, total)
-
-
-func _tip_audit() -> Dictionary:
-	var max_lines := 0
-	var max_words := 0
-	var multi_line: Array = []
-	for id in FieldTips.TIPS:
-		var text := String(FieldTips.TIPS[id])
-		var lines := text.split("\n", false).size()
-		max_lines = maxi(max_lines, lines)
-		max_words = maxi(max_words, WordBudget.words_in(text))
-		if lines > 1:
-			multi_line.append(id)
-	return {"tip_count": FieldTips.TIPS.size(), "max_lines": max_lines, "max_words": max_words, "multi_line": multi_line}
 
 
 func _finish(outcome: String) -> void:
@@ -292,7 +278,6 @@ func _finish(outcome: String) -> void:
 			"peak_fight_words": _peak_fight_words,
 			"peak_calm_words": _peak_calm_words,
 			"violations": _fight_budget_violations,
-			"tips": _tip_audit(),
 		},
 	}
 	if _out != "":

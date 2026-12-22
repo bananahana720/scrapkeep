@@ -159,14 +159,7 @@ func _check_objective_contrast() -> void:
 		var ratio := UiTokens.contrast(Hud.row_color(id), UiTokens.INK)
 		if ratio < 4.5:
 			low_rows.append("%s:%.2f" % [id, ratio])
-	var bad_past := []
-	for tint in [Palette.BRASS, Palette.HAZARD, Palette.ANCIENT, Palette.ARC]:
-		var past := ObjectiveView.past_step_ink(tint)
-		var ratio := UiTokens.contrast(past, UiTokens.INK)
-		if not is_equal_approx(past.a, 1.0) or ratio < 4.5 or past.is_equal_approx(tint):
-			bad_past.append("%s:%.2f(a=%.2f)" % [tint.to_html(false), ratio, past.a])
-	_report("objective contrast", low_rows.is_empty() and bad_past.is_empty(),
-		"low objective rows %s; bad past-step inks %s" % [low_rows, bad_past])
+	_report("objective contrast", low_rows.is_empty(), "low objective rows %s" % [low_rows])
 
 
 func _check_prompt_parse() -> void:

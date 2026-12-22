@@ -12,6 +12,7 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 
@@ -539,48 +540,24 @@ func _draw() -> void:
 		draw_arc(centre, HARPOON_RING, 0.0, TAU, 24, ink, HARPOON_WIDTH + 2.4, false)
 		draw_arc(centre, HARPOON_RING, 0.0, TAU, 24, _back(Color(ready, 0.28)), HARPOON_WIDTH, false)
 		draw_arc(centre, HARPOON_RING, -PI * 0.5, -PI * 0.5 + TAU * harpoon_fill, 24, _thin(ready), HARPOON_WIDTH, false)
-	if grace_frac > 0.0:
-		var grace_r := HARPOON_RING + 3.4
-		var grace_col := _thin(EventKinds.role_color("live"))
-		draw_arc(centre, grace_r, -PI * 0.5, -PI * 0.5 + TAU * grace_frac, 24, ink, 3.6, false)
-		draw_arc(centre, grace_r, -PI * 0.5, -PI * 0.5 + TAU * grace_frac, 24, grace_col, 1.8, false)
-	var pole_frac := Harpoon.pole_countdown_fraction(snap)
-	if pole_frac > 0.0:
-		var pole_r := HARPOON_RING - 3.6
-		var pole_col := _thin(EventKinds.line_color("broke" if bool(snap.get("pole_bracing", false)) else "locked"))
-		draw_arc(centre, pole_r, -PI * 0.5, -PI * 0.5 + TAU * pole_frac, 20, ink, 3.4, false)
-		draw_arc(centre, pole_r, -PI * 0.5, -PI * 0.5 + TAU * pole_frac, 20, pole_col, 1.8, false)
 	if gauge > 0.0:
 		draw_arc(centre, GAUGE_RING, 0.0, TAU, 24, ink, GAUGE_WIDTH + UiTokens.EDGE + 1.0, false)
 		draw_arc(centre, GAUGE_RING, -PI * 0.5, -PI * 0.5 + TAU * clampf(gauge, 0.0, 1.0), 24, _thin(gauge_color),
 			GAUGE_WIDTH + (1.5 if gauge >= 1.0 else 0.0), false)
-	_draw_meter(centre)
+	if meter_full or meter_active:
+		_draw_meter(centre)
 	match drawn_shape(style):
 		"dot":
 			draw_circle(centre, 4.2, ink)
 			draw_circle(centre, 2.5, color)
 		"cross":
-			draw_multiline(PackedVector2Array([
-				centre - Vector2(9.2, 0.0), centre + Vector2(9.2, 0.0),
-				centre - Vector2(0.0, 9.2), centre + Vector2(0.0, 9.2)]), ink, 4.4)
-			draw_multiline(PackedVector2Array([
-				centre - Vector2(8.0, 0.0), centre + Vector2(8.0, 0.0),
-				centre - Vector2(0.0, 8.0), centre + Vector2(0.0, 8.0)]), color, 2.2)
+			draw_circle(centre, 4.2, ink)
+			draw_circle(centre, 2.5, color)
 		"ring":
-			draw_circle(centre, RING, _back(Color(color, 0.24)))
-			draw_arc(centre, RING, 0.0, TAU, 20, ink, 5.0, false)
-			draw_arc(centre, RING, 0.0, TAU, 20, _thin(color), 2.5, false)
-			var brass := _thin(UiTokens.hand_edge(UiTokens.Hand.FLEET))
-			var tick_out := PackedVector2Array()
-			var tick_in := PackedVector2Array()
 			for i in 4:
-				var d := Vector2.from_angle(PI * 0.5 * float(i))
-				tick_out.append(centre + d * (RING - 1.5))
-				tick_out.append(centre + d * (RING + 3.2))
-				tick_in.append(centre + d * (RING - 1.0))
-				tick_in.append(centre + d * (RING + 2.5))
-			draw_multiline(tick_out, ink, 3.6)
-			draw_multiline(tick_in, brass, 1.6)
+				var from := PI * 0.5 * i + 0.16
+				draw_arc(centre, RING, from - 0.03, from + PI * 0.5 - 0.29, 10, ink, 6.0, true)
+				draw_arc(centre, RING, from, from + PI * 0.5 - 0.32, 10, _thin(Palette.LEDGER_CREAM), 3.0, true)
 			draw_circle(centre, 4.0, ink)
 			draw_circle(centre, 2.5, color)
 		"hollow_ring":
@@ -607,59 +584,18 @@ func _draw() -> void:
 				at + Vector2(0.0, DIAMOND), at + Vector2(-DIAMOND, 0.0), at + Vector2(0.0, -DIAMOND)])
 			draw_polyline(points, ink, 5.2, true)
 			draw_polyline(points, color, 2.6, true)
-	_draw_carrier_signifier(centre, style, ink, color)
 	_draw_cadence(centre)
-	_draw_hit_tick(centre)
-	_draw_deflect_pip(centre)
-	_draw_ack(centre)
 
 
-func _draw_carrier_signifier(centre: Vector2, style: Dictionary, ink: Color, color: Color) -> void:
-	var carrier := String(style.get("carrier_shape", ""))
-	if carrier == "":
+# Crossed bars on the crosshair: the thing under it is shut to you right now.
+func _draw_shut(centre: Vector2, style: Dictionary, ink: Color, color: Color) -> void:
+	if String(style.get("carrier_shape", "")) != "ward_x":
 		return
 	var c := _thin(color)
-	match carrier:
-		"reel_chevrons":
-			for side: float in [-1.0, 1.0]:
-				var x: float = side * (RING + 5.0)
-				var pts := PackedVector2Array([
-					centre + Vector2(x + side * 4.0, -5.0),
-					centre + Vector2(x, 0.0),
-					centre + Vector2(x + side * 4.0, 5.0),
-				])
-				draw_polyline(pts, ink, 4.0, true)
-				draw_polyline(pts, c, 2.0, true)
-		"pole_ring":
-			draw_arc(centre, RING + 4.0, 0.0, TAU, 32, ink, 3.2, false)
-			draw_arc(centre, RING + 4.0, 0.0, TAU, 32, c, 1.5, false)
-			for i in 4:
-				var d := Vector2.from_angle(PI * 0.25 + PI * 0.5 * float(i))
-				draw_line(centre + d * (RING + 2.0), centre + d * (RING + 7.5), ink, 3.4)
-				draw_line(centre + d * (RING + 2.5), centre + d * (RING + 7.0), c, 1.6)
-		"flail_hook":
-			var hook := PackedVector2Array([
-				centre + Vector2(0.0, RING + 2.0),
-				centre + Vector2(0.0, RING + 9.0),
-				centre + Vector2(-5.5, RING + 9.0),
-				centre + Vector2(-5.5, RING + 5.0),
-			])
-			draw_polyline(hook, ink, 4.2, true)
-			draw_polyline(hook, c, 2.2, true)
-		"swing_arc":
-			draw_arc(centre, RING + 4.0, PI * 0.15, PI * 0.85, 20, ink, 3.8, false)
-			draw_arc(centre, RING + 4.0, PI * 0.15, PI * 0.85, 20, c, 1.8, false)
-		"ward_x":
-			var d := RING * 0.55
-			draw_line(centre + Vector2(-d, -d), centre + Vector2(d, d), ink, 4.4)
-			draw_line(centre + Vector2(-d, d), centre + Vector2(d, -d), ink, 4.4)
-			draw_line(centre + Vector2(-d, -d), centre + Vector2(d, d), c, 2.2)
-			draw_line(centre + Vector2(-d, d), centre + Vector2(d, -d), c, 2.2)
-			var sz := maxi(UiTokens.CAPTION, WordBudget.CAPTION_MIN_PX)
-			var wide := UiDraw.width("GUARDED", sz)
-			var mid := word_mid(centre, sz, wide, _ball_on_screen())
-			if is_finite(mid):
-				UiDraw.text(self, centre.x - wide * 0.5, mid, "GUARDED", sz, c)
+	var d := RING * 0.55
+	for way: float in [-1.0, 1.0]:
+		draw_line(centre + Vector2(-d, -d * way), centre + Vector2(d, d * way), ink, 5.4, true)
+		draw_line(centre + Vector2(-d, -d * way), centre + Vector2(d, d * way), c, 2.8, true)
 
 
 # The height a word sits at: under the ring, over it if the ball is under, else nowhere.

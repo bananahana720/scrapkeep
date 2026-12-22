@@ -83,10 +83,9 @@ func _set_piece() -> void:
 	root.add_child(bar)
 	bar.update_slots([AbilityState.new().slots()[0]], Color.WHITE)
 	bar.set_piece = true
-	_t.check("c: in the set piece the marks dim and the plates stay solid", is_equal_approx(bar.self_modulate.a, AbilityBar.SET_PIECE_ALPHA)
-		and is_equal_approx(bar.modulate.a, 1.0) and bar.plates_shown(), "self %.2f, modulate %.2f, plates %s" % [bar.self_modulate.a, bar.modulate.a, bar.plates_shown()])
+	_t.check("c: in the set piece the tools are away", is_zero_approx(bar.self_modulate.a), "self %.2f" % bar.self_modulate.a)
 	bar.set_piece = false
-	_t.check("c: after it, full marks and no plates", is_equal_approx(bar.self_modulate.a, 1.0) and not bar.plates_shown())
+	_t.check("c: after it, full marks", is_equal_approx(bar.self_modulate.a, 1.0))
 	bar.free()
 
 

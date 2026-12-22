@@ -7,13 +7,9 @@ const Requisition := preload("res://src/boss/requisition.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# Brindle's dress (card BOSS-DRESS). Two pins:
+# Brindle's dress (card BOSS-DRESS).
 #
-# 1. The posture ring sits round the ship the player sees. It is the hull's posture chunks
-#    on the ground (warden_ring.gd), so it must centre on the Requisition, not wherever the
-#    hull's physics body was left, and its inner edge must clear the hull's footprint so the
-#    hull never hides an arc.
-# 2. Hazard stripes sit on the bow's ram lip only. The arenas sheet limits Brindle's stripes
+# Hazard stripes sit on the bow's ram lip only. The arenas sheet limits Brindle's stripes
 #    to the magnet underside, the throats and the bow; a full-face bow stripe read as striped
 #    hull sides at rest (wave 10 judges, w10-arenas.md:33). The BowRam's signal surface is a
 #    low band, never the whole plate.
@@ -42,10 +38,6 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	if not ok:
 		_failures += 1
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
-
-
-func _flat(v: Vector3) -> Vector2:
-	return Vector2(v.x, v.z)
 
 
 func _find(node: Node, wanted: String) -> Node:
@@ -103,17 +95,6 @@ func _run() -> void:
 		await process_frame
 	var ship: Node3D = _boss.ship
 	var hull = ship.hull
-	var ring = hull.get_node_or_null("WardenRing")
-	if ring == null:
-		_report("the ring sits round the ship", false, "no WardenRing on the hull")
-	else:
-		var off := _flat(ring.global_position).distance_to(_flat(ship.global_position))
-		_report("the ring sits round the ship", ring.visible and off < 0.5,
-			"ring at %s, ship at %s, %.2f m apart (hull node at %s)" % [ring.global_position, ship.global_position, off, hull.global_position])
-		var footprint := Vector2(Requisition.HULL.x, Requisition.HULL.z).length() * 0.5
-		var inner: float = ring._radius() - ring.BAND * 0.5 - ring.BACKING * 0.5
-		_report("the ring clears the hull", inner > footprint,
-			"ring inner edge %.2f m, hull half diagonal %.2f m" % [inner, footprint])
 	_stripe()
 	_mind_cards()
 	print("boss_dress_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))

@@ -263,7 +263,7 @@ func _check_hud_polish_and_traps() -> void:
 	]
 	hud._on_verb_failed("harpoon", "no_target", Vector3.ZERO)
 	var line_fallback_ok: bool = hud.ability_bar._refusals.has(AbilitySlots.AbilityState.LINE)
-	_report("harpoon verb_failed routes via tip_slot with safe LINE fallback", sable_routed and no_line_no_refuse and line_fallback_ok,
+	_report("harpoon verb_failed routes via verb_slot with safe LINE fallback", sable_routed and no_line_no_refuse and line_fallback_ok,
 		"sable=%s no_line=%s line_fallback=%s" % [sable_routed, no_line_no_refuse, line_fallback_ok])
 
 	hud.free()

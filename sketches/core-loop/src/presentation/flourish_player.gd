@@ -651,13 +651,14 @@ func _card(card: Array, slot: String, accent := "") -> Control:
 
 
 func _caption(text: String, slot: String) -> Control:
-	var panel := _panel(CAPTION_FILL, 3)
-	panel.name = "FlourishCaption"
-	panel.add_child(_wrapped(text, int(22 * _scale())))
-	_overlay.add_child(panel)
-	_seat(panel, _column_at(slot))
-	_pop(panel, 1.06)
-	return panel
+	var line := _wrapped(text, maxi(WordBudget.CAPTION_MIN_PX, int(24 * _scale())))
+	line.name = "FlourishCaption"
+	line.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
+	line.add_theme_color_override("font_outline_color", INK)
+	line.add_theme_constant_override("outline_size", int(6 * _scale()))
+	_overlay.add_child(line)
+	_seat(line, _column_at(slot))
+	return line
 
 
 func _panels(texts: Array) -> Control:

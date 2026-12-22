@@ -600,9 +600,6 @@ func brace_cranes(port, starboard, delta: float) -> void:
 	var reduced := _reduced_motion()
 	_scorches[0].trace(port, delta, reduced)
 	_scorches[1].trace(starboard, delta, reduced)
-	var ring: Node = hull.get_node_or_null("WardenRing")
-	if ring != null:
-		ring.yield_to_sweep(maxf(CraneBoom.sweep_weight(port), CraneBoom.sweep_weight(starboard)))
 	var calm := reduced or _staggered
 	var bowed := _breach.spread if _breach != null and not reduced and _phase == 1 and delta > 0.0 else 0.0
 	_buckle = _breach.recoil() if _breach != null and not reduced and delta > 0.0 else 0.0

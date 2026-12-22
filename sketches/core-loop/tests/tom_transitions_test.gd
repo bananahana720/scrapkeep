@@ -105,7 +105,7 @@ func _check_ability_reasons(hud) -> void:
 	_t.check("W1-06: spent timed slot reads as clock",
 		timed_slots.size() == 1 and AbilityBar.slot_reason(timed_slots[0]) == "clock")
 
-	var active_slot: String = hud.tip_slot("active", hud.ability_bar.slots)
+	var active_slot: String = hud.verb_slot("active", hud.ability_bar.slots)
 	_game.events.verb_failed.emit("active", "cooling", Vector3.ZERO)
 	_t.check("W1-06: verb_failed active shakes the active chip",
 		active_slot != "" and float(hud.ability_bar._refusals.get(active_slot, 0.0)) > 0.0,

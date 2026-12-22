@@ -5,7 +5,6 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 
 const FAST_FLAGS := ["bot-no-mix", "bot-no-visuals", "bot-no-pilot-tracks"]
 const UNREAD_VISUALS := [
-	"res://src/presentation/warden_ring.gd",
 	"res://src/presentation/set_dressing.gd", "res://src/presentation/vfx.gd"
 ]
 

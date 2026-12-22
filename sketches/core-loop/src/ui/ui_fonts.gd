@@ -1,15 +1,16 @@
 extends RefCounted
 
 
-const BOLD_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
-const MONO_PATH := "res://assets/fonts/NotoSansMono-Bold.ttf"
-const KEEPER_PATH := "res://assets/fonts/ArchivoBlack-Regular.ttf"
-const OLD_WORKS_PATH := "res://assets/fonts/IBMPlexSans-SemiBold.ttf"
+# One family everywhere. Figures come from its even-width set, so a changing number stands still.
+const BOLD_PATH := "res://assets/fonts/BarlowSemiCondensed-Bold.ttf"
+# Letters and marks the family lacks.
+const SPARE_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
+const FIGURES := "figures"
 const HAND_FACES := [
-	{"words": KEEPER_PATH, "numbers": MONO_PATH},
-	{"words": BOLD_PATH, "numbers": MONO_PATH},
-	{"words": OLD_WORKS_PATH, "numbers": MONO_PATH},
-	{"words": MONO_PATH, "numbers": MONO_PATH},
+	{"words": BOLD_PATH, "numbers": FIGURES},
+	{"words": BOLD_PATH, "numbers": FIGURES},
+	{"words": BOLD_PATH, "numbers": FIGURES},
+	{"words": BOLD_PATH, "numbers": FIGURES},
 ]
 
 static var _faces := {}
@@ -20,7 +21,7 @@ static func bold() -> Font:
 
 
 static func mono() -> Font:
-	return _face(MONO_PATH)
+	return _face(FIGURES)
 
 
 static func face(hand: int, numbers := false) -> Font:
@@ -33,15 +34,27 @@ static func reset_for_tests() -> void:
 
 static func _face(path: String) -> Font:
 	if not _faces.has(path):
-		_faces[path] = _load(path)
+		_faces[path] = _family(path == FIGURES) if path in [BOLD_PATH, FIGURES] else _load(path)
 	return _faces[path]
 
 
 static func vendored() -> bool:
-	for path in [BOLD_PATH, MONO_PATH, KEEPER_PATH, OLD_WORKS_PATH]:
+	for path in [BOLD_PATH, SPARE_PATH]:
 		if _face(path) == ThemeDB.fallback_font:
 			return false
 	return true
+
+
+static func _family(figures: bool) -> Font:
+	var base := _load(BOLD_PATH)
+	if base == ThemeDB.fallback_font:
+		return base
+	var out := FontVariation.new()
+	out.base_font = base
+	out.fallbacks = [_face(SPARE_PATH)]
+	if figures:
+		out.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
+	return out
 
 
 static func _load(path: String) -> Font:

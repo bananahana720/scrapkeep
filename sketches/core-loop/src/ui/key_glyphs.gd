@@ -1,6 +1,7 @@
 extends Control
 
 const AbilityState := preload("res://src/core/ability_state.gd")
+const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -11,7 +12,6 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 
 
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
-const FieldTips := preload("res://src/ui/field_tips.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BOOST_WAIT_MAX := 20.0
@@ -27,7 +27,7 @@ const LETGO := "letgo"
 const LETGO_WORD := "LET GO"
 const READ_AS := {"interact": "mount", "go": "boost", "bite": "hook"}
 const ULTIMATE_WORD := "ULTIMATE"
-const MAX_PROMPTS := 2
+const MAX_PROMPTS := 1
 const RETIRE_AFTER := {"harpoon": 3, "winch": 3, "smash": 5, "boost": 3, "interact": 3, "jump": 3, "letgo": 3, "ultimate": 3}
 const LINE_STAND := 1.5
 const RELEASE_GAIN := 0.8
@@ -35,11 +35,12 @@ const FAIL_RETURN := 3.0
 const IDLE_RETURN := 90.0
 const URGENT_SCALE := 2.0
 const KEY_H := 28.0
+const PLATE_PAD := 8.0
 const BALL_OFFSET := Vector2(52.0, -34.0)
 # The visible cage extends past the collider, especially during a bank or a landing.
 const CAGE_RADIUS := Tuning.RADIUS * 1.32
 const AIM_OFFSET := Vector2(34.0, 24.0)
-const STACK := 36.0
+const STACK := 44.0
 const WORD_SIZE := UiTokens.BODY
 
 var game
@@ -99,7 +100,7 @@ func new_run() -> void:
 		_forced[verb] = 0.0
 		_unused[verb] = 0.0
 		_revived[verb] = false
-		_first[verb] = true
+		_first[verb] = not retired(verb)
 		_free[verb] = 0.0
 	_stood = 0.0
 	_winch_held = false
@@ -268,7 +269,7 @@ func step(delta: float, view: Dictionary) -> void:
 		(_winch_held and not _release_cued) or (profile.uses("winch") == 0 and _stood < LINE_STAND))
 	var candidates: Array = []
 	for verb in PROMPT_VERBS:
-		if not ready[verb] or (verb == "winch" and _stood < LINE_STAND and not teach_pull):
+		if not ready[verb] or (verb == "winch" and line != "body" and _stood < LINE_STAND and not teach_pull):
 			continue
 		if _first[verb] or _forced[verb] > 0.0 or _revived[verb] or not retired(verb, line) or (verb == "jump" and vault_open):
 			var word := word_for(verb, line, _word_state(verb, view))
@@ -301,6 +302,10 @@ func step(delta: float, view: Dictionary) -> void:
 			if not _was_drawn.has(verb):
 				game.events.prompt_shown.emit(verb)
 	_was_drawn = drawn_now
+
+
+static func fight_live(flow) -> bool:
+	return (flow.engaged() and flow.sealed) or flow.state_name() == "boss"
 
 
 func vault_anchor() -> Vector3:
@@ -387,7 +392,7 @@ func drawn_words() -> PackedStringArray:
 func word_colors() -> Array[Color]:
 	if not visible or drawn_words().is_empty():
 		return []
-	return [EventKinds.UI_ROWS["key_glyph"]["color"], EventKinds.role_color("live")]
+	return [Palette.LEDGER_CREAM]
 
 
 func word_rects() -> Array[Rect2]:
@@ -479,7 +484,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_phys_accum = 0.0
 	var view := view_of(game.player)
-	view["fight"] = FieldTips.fight_live(game.flow)
+	view["fight"] = fight_live(game.flow)
 	view["learning_drive"] = "roll" in game.hud.first_steps.shown_ids()
 	step(delta, view)
 
@@ -552,16 +557,19 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 	if index >= _placed.size():
 		return
 	var placed: Dictionary = _placed[index]
-	var cap_color: Color = EventKinds.UI_ROWS["key_glyph"]["color"]
-	var live := EventKinds.role_color("live")
-	var cap := Keycap.draw(canvas, Vector2.ZERO, placed.glyph, cap_color, KEY_H)
+	# One plate: the key in cream enamel, then the picture and the one word of what it does.
+	var cream := Palette.LEDGER_CREAM
+	var bounds := _bounds(placed)
+	bounds.position -= placed.at
+	UiDraw.steel_plate(canvas, bounds.grow_individual(PLATE_PAD, PLATE_PAD * 0.7, PLATE_PAD + 3.0, PLATE_PAD * 0.7))
+	var cap := Keycap.draw(canvas, Vector2.ZERO, placed.glyph, cream if Keycap.is_mouse(placed.glyph) else UiTokens.INK, KEY_H, cream, cream.darkened(0.35))
 	var edge := cap.end.x + 5.0
 	if placed.verb == LETGO or placed.icon != "":
 		var box := Rect2(Vector2(edge, -KEY_H * 0.45), Vector2(KEY_H * 0.9, KEY_H * 0.9))
 		if placed.verb == LETGO:
-			canvas.draw_texture_rect(Icons.shape("arrow"), box, false, live)
+			canvas.draw_texture_rect(Icons.shape("arrow"), box, false, cream)
 		else:
-			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, live))
+			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, cream))
 		edge = box.end.x + 5.0
 	if placed.word != "":
-		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, live)
+		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, cream)

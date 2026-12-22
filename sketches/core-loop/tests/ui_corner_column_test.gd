@@ -6,7 +6,6 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const T := preload("res://tests/support/t.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const MusicCredit := preload("res://src/presentation/music_credit.gd")
-const FieldTips := preload("res://src/ui/field_tips.gd")
 
 # The top-right corner holds the radio chip in play, and the unlock plate (achievement, record,
 # radio take) and the field note pill once the run is over or on a menu: an unlock note never comes
@@ -111,7 +110,7 @@ func _marked(game, screen: Vector2) -> void:
 	var waited := 0.0
 	while waited < dial.SWELL * 2.0:
 		if hud.toast_texts().is_empty():
-			hud.toast(FieldTips.TIPS["cast"])
+			hud.toast("A pick with a cast time spends nothing if a knock or a second press stops it.")
 		await process_frame
 		waited += game.get_process_delta_time()
 		toast_rect = hud.piece_rects()["toasts"][0]

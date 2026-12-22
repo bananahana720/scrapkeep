@@ -6,7 +6,6 @@ const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const Panels := preload("res://src/build/panels.gd")
-const WardenRing := preload("res://src/presentation/warden_ring.gd")
 
 const MAX_PRIM_TRIANGLES := 768
 
@@ -20,7 +19,6 @@ func _initialize() -> void:
 func _run() -> void:
 	_check_accretion()
 	await _check_scrap_field()
-	_check_warden_ring()
 	quit(_t.verdict())
 
 
@@ -172,14 +170,3 @@ func _check_scrap_field() -> void:
 				mm_left += mm.visible_instance_count
 	_t.eq("instanced MultiMesh pickups drop to the 3 remaining far pieces", mm_left, 3)
 	field.free()
-
-
-func _check_warden_ring() -> void:
-	var warden := Node3D.new()
-	var ring := WardenRing.new()
-	ring.bind(warden)
-	var marks := _meshes(ring)
-	_t.eq("the ring draws fourteen floor marks", marks.size(), 14)
-	_t.check("no floor mark casts a shadow", _shadowed(ring).is_empty(), str(_shadowed(ring)))
-	ring.free()
-	warden.free()

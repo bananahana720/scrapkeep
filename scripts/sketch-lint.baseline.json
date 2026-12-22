@@ -32,7 +32,6 @@
   "W4": {},
   "W6": {
     "sketches/core-loop/src/presentation/title_intros.gd": 21,
-    "sketches/core-loop/src/ui/radio_dial.gd": 1,
     "sketches/core-loop/src/ui/settings_pages.gd": 1
   },
   "W7": {
@@ -133,7 +132,6 @@
     "sketches/core-loop/src/presentation/reward_ceremony.gd": 4,
     "sketches/core-loop/src/presentation/site_markers.gd": 1,
     "sketches/core-loop/src/presentation/title_intro_player.gd": 2,
-    "sketches/core-loop/src/presentation/warden_ring.gd": 1,
     "sketches/core-loop/src/world/activities.gd": 8,
     "sketches/core-loop/src/world/activity_view.gd": 1,
     "sketches/core-loop/src/world/camp_hub.gd": 16,
@@ -351,7 +349,6 @@
     "sketches/core-loop/tests/boss_charge_tear_test.gd": 2,
     "sketches/core-loop/tests/boss_clip_isolation_test.gd": 46,
     "sketches/core-loop/tests/boss_codex_detectors_test.gd": 13,
-    "sketches/core-loop/tests/boss_dress_test.gd": 1,
     "sketches/core-loop/tests/boss_flow_test.gd": 3,
     "sketches/core-loop/tests/boss_lead_line_test.gd": 22,
     "sketches/core-loop/tests/boss_momentum_test.gd": 7,
@@ -621,7 +618,6 @@
     "sketches/core-loop/tests/experimental_worlds23_and_bridge_test.gd": 2,
     "sketches/core-loop/tests/eye_film_view_test.gd": 4,
     "sketches/core-loop/tests/feel_rumble_carve_test.gd": 4,
-    "sketches/core-loop/tests/field_tips_test.gd": 12,
     "sketches/core-loop/tests/find_in_fight_test.gd": 19,
     "sketches/core-loop/tests/first_steps_hook_test.gd": 5,
     "sketches/core-loop/tests/first_steps_plate_test.gd": 11,

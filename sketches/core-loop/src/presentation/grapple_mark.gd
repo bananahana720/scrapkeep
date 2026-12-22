@@ -1,8 +1,8 @@
 extends Node3D
 
-# Where the hook will land: a small forged-steel ring in two toothed halves. Apart and
-# breathing means aim; snapped whole into the wall means it holds; flying apart means let
-# go. It keeps its size on screen, and thins rather than cover the ball.
+# Where the hook will land: a ring in two toothed halves, painted cream. Far apart: too far
+# away. Nearly closed and breathing: in reach. Snapped whole: it holds. Flying apart: let go.
+# It keeps its size on screen, and thins rather than cover the ball.
 
 const Tuning := preload("res://src/movement/tuning.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -18,7 +18,7 @@ const CLOSED_RADIUS := RING + BAR
 const OPEN_RADIUS := CLOSED_RADIUS + STROKE
 # Closed width at a middling distance, then the share of the picture's height it stays in.
 const WIDTH_M := 0.9
-const SHARE := Vector2(0.017, 0.048)
+const SHARE := Vector2(0.026, 0.055)
 # The ball's gear reaches past its shell; the mark keeps this much of the ball's circle clear.
 const BALL_ROOM := 1.2
 const BALL_ROOM_BACK := 1.4
@@ -26,6 +26,12 @@ const BITE_TIME := 0.1
 const THUD_TIME := 0.18
 const LEAVE_TIME := 0.16
 
+# How far apart the halves stand while nothing is hooked: 1 is out of reach.
+const IN_REACH := 0.42
+
+var gap := IN_REACH
+var share := SHARE
+var width_m := WIDTH_M
 var spread := 1.0
 var thin := false
 var _halves: Array[MeshInstance3D] = []
@@ -46,8 +52,8 @@ var _seated := false
 func _init() -> void:
 	var steel := StandardMaterial3D.new()
 	steel.vertex_color_use_as_albedo = true
-	steel.metallic = 0.45
-	steel.roughness = 0.34
+	steel.metallic = 0.0
+	steel.roughness = 0.6
 	steel.rim_enabled = true
 	steel.rim = 0.6
 	_steel = steel
@@ -78,6 +84,14 @@ func _init() -> void:
 	visible = false
 
 
+# A mark on a machine: larger, seen through whatever it wears, and without the spot lamp.
+func on_machine() -> void:
+	share = Vector2(0.045, 0.085)
+	width_m = 2.4
+	_steel = _bright
+	_bead.visible = false
+
+
 # Where the hook would bite, and the wall's outward normal.
 func seat(point: Vector3, normal: Vector3) -> void:
 	_point = point
@@ -104,7 +118,7 @@ func step(delta: float, wanted: bool, holding: bool, ball: Vector3, still: bool)
 	if holding and not _seated:
 		_thud = 0.0 if still else THUD_TIME
 	_seated = holding
-	var goal := 0.0 if holding and wanted else 1.0
+	var goal := 0.0 if holding and wanted else (gap if wanted else 1.0)
 	spread = goal if still else move_toward(spread, goal, delta / BITE_TIME)
 	_thud = maxf(0.0, _thud - delta)
 	_pose(ball, still)
@@ -117,12 +131,12 @@ func _pose(ball: Vector3, still: bool) -> void:
 	var thud := 1.0 + 0.4 * (_thud / THUD_TIME)
 	var basis := _facing * Basis(Vector3.BACK, sway)
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var size := WIDTH_M / (2.0 * CLOSED_RADIUS)
+	var size := width_m / (2.0 * CLOSED_RADIUS)
 	var depth := 0.0
 	if cam != null:
 		depth = maxf(0.1, (_point - cam.global_position).dot(-cam.global_basis.z))
 		var picture := 2.0 * depth * tan(deg_to_rad(cam.fov) * 0.5)
-		size = clampf(size, SHARE.x * picture / (2.0 * CLOSED_RADIUS), SHARE.y * picture / (2.0 * OPEN_RADIUS))
+		size = clampf(size, share.x * picture / (2.0 * CLOSED_RADIUS), share.y * picture / (2.0 * OPEN_RADIUS))
 	global_transform = Transform3D(basis.scaled(Vector3.ONE * size * thud * maxf(0.05, 1.0 - gone)), _point)
 	var rect := _screen_rect(cam, size)
 	thin = rect.size != Vector2.ZERO and (_over_ball(cam, ball, rect) or OwnFx.under_warning(rect))
@@ -138,7 +152,7 @@ func _pose(ball: Vector3, still: bool) -> void:
 	_bead.scale = Vector3.ONE * (0.6 if thin else 1.0)
 	(_bead.material_override as StandardMaterial3D).no_depth_test = thin
 	_glow.position = _bead.position
-	_glow.visible = not thin
+	_glow.visible = not thin and _bead.visible
 	var lamp := OwnFx.lamp(FlashGuard.info(0.55), depth) if cam != null else 0.0
 	(_glow.material_override as StandardMaterial3D).albedo_color.a = lamp * (1.0 - gone)
 
@@ -176,7 +190,7 @@ func _piece(label: String, shape: Mesh, finish: Material) -> MeshInstance3D:
 static func _half_mesh(bar: float) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var steel := Color(0.56, 0.57, 0.6)
+	var paint := Palette.LEDGER_CREAM.darkened(0.12)
 	var around := 8
 	var across := 6
 	var caps := {}
@@ -192,7 +206,7 @@ static func _half_mesh(bar: float) -> ArrayMesh:
 				var out := RING + thick * cos(round)
 				corners.append(Vector3(cos(pair.x) * out, sin(pair.x) * out, thick * sin(round)))
 			var wear := 0.5 + 0.5 * sin(i * 2.7 + j * 1.3)
-			var color := steel.lerp(Color(0.86, 0.86, 0.83), wear * 0.7)
+			var color := paint.lerp(Palette.LEDGER_CREAM, wear)
 			if wear < 0.18:
 				color = Color(0.34, 0.24, 0.18)
 			_face(tool, corners, core, color)

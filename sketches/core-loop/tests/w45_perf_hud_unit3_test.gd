@@ -538,7 +538,7 @@ func _ability_bar() -> void:
 	_t.check("bar: every slot state draws", draws.n > 0 and bar.slot_rects().size() == list.size(), "%d draws" % draws.n)
 	bar.set_piece = true
 	await _frames(2)
-	_t.check("bar: the set piece draws with its plates", bar.plates_shown())
+	_t.check("bar: the tools are away during the set piece", is_zero_approx(bar.self_modulate.a))
 	bar.set_piece = false
 	await _frames(2)
 	if headless:

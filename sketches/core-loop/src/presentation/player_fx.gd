@@ -74,6 +74,8 @@ const PILOT_WORDS := {
 	"line_splicer": {"launch": "ZIP-SNAP", "smash": "SPLICE"},
 }
 const WORD_POOL := 4
+# The world is steel and rock now: a hit is told by the hit.
+const COMIC_WORDS := false
 const WORDS_ALIVE := 2
 const WORD_GAP_S := 0.35
 const WORD_REPEAT_S := 1.2
@@ -820,7 +822,7 @@ func _keep_rects() -> Array[Rect2]:
 
 # Untyped: Godot rejects a freed instance for a typed parameter before validity checks run.
 func word(id: String, at: Vector3, color := Color.TRANSPARENT, foe = null) -> bool:
-	if not WORDS.has(id) or root == null or not root.is_inside_tree() or ScreenCards.quiet(root.get_tree()):
+	if not COMIC_WORDS or not WORDS.has(id) or root == null or not root.is_inside_tree() or ScreenCards.quiet(root.get_tree()):
 		return false
 	var repeat := BEAT_REPEAT_S if id == "beat" else WORD_REPEAT_S
 	if _clock - _last_word < WORD_GAP_S or _clock - float(_word_seen.get(id, -1.0e9)) < repeat:

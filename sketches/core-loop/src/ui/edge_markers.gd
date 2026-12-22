@@ -44,6 +44,16 @@ const TAG_PAD := Vector2(8.0, 4.0)
 const TAG_GAP := 6.0
 const TAG_SLIDE := 0.45
 const TAG_CLEAR := 2.0
+# One goal, one lamp: a real one on its mast at the place. While that one is out of sight, one on a
+# cable from the top of the picture, over the way to it, or at the edge with an arrow.
+const LAMP := preload("res://assets/ui/signs/goal_lamp.svg")
+const GLOW := preload("res://assets/ui/signs/glow.svg")
+const LAMP_SIZE := Vector2(56.0, 64.0)
+const CABLE_S := 0.3
+const LAMP_NEAR := 30.0
+const LAMP_FADE := 18.0
+const LAMP_POINT := 46.0
+const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
 const MOUNT_ROWS := ["ride_sheet", "line_fight"]
 
 var game
@@ -84,6 +94,7 @@ var _slide := {}
 var _incoming := {}
 var _edge_latched := {}
 var _breath_bucket := -1
+var _hung := 1.0
 
 
 func setup(game_ref) -> void:
@@ -446,9 +457,11 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var away: Array[Dictionary] = []
 	var groups: Array[Dictionary] = []
 	var next_latched := {}
+	var ball_at: Vector3 = game.player.shown_position()
+	var lit := {}
 	for target in targets():
 		var at: Vector3 = target["at"]
-		if (target.has("activity") or target["kind"] == "rescue_completed") and at != detour_at:
+		if not (target["kind"] in GOALS or target.has("job_step")):
 			continue
 		var projected := cam.unproject_position(at) if not cam.is_position_behind(at) else Vector2.INF
 		var is_mark := bool(target.get("mark", false))
@@ -469,7 +482,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			var color := marker_color(target)
 			_group(groups, {"box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0),
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
-				"tag": String(target.get("tag", "")) if seen else "", "seen": seen, "targets": [target]})
+				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
+		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
+			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
 	_edge_latched = next_latched
 	var room := mark_view(size)
 	var centre := size * 0.5
@@ -501,6 +516,16 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift})
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
+	if not lit.is_empty():
+		var far := sqrt(lit.m)
+		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
+		if strength > 0.0:
+			out.append({"lamp": Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * 0.5), "strength": strength})
+		away.clear()
+	elif away.size() > 1:
+		# The nearest one only. Two lamps would be two answers.
+		away.sort_custom(func(a, b): return a.at.distance_squared_to(ball_at) < b.at.distance_squared_to(ball_at))
+		away.resize(1)
 	var slid_now := {}
 	var ball: Vector3 = game.player.shown_position()
 	for target in away:
@@ -744,6 +769,29 @@ static func _on_edge(view: Rect2, centre: Vector2, dir: Vector2) -> Vector2:
 	return centre + dir * reach
 
 
+# The mast stands where the job waits, until the fight there has begun.
+func _step_mast(delta: float) -> void:
+	var mast = game.world.get("goal_mast") if game.world != null else null
+	if mast == null:
+		return
+	var at := _job_place()
+	if at.is_finite():
+		mast.stand_at(at, game.player.shown_position(), Callable(game.world.terrain, "height"))
+	else:
+		mast.leave()
+	var hung := 0.0 if mast.seen(_projection_camera(), delta) else 1.0
+	_hung = move_toward(_hung, hung, delta / CABLE_S)
+
+
+func _job_place() -> Vector3:
+	var flow = game.flow
+	if not flow.in_play() or engaged or yard_locked or flow.state_name() not in ["stage", "beacon"]:
+		return Vector3.INF
+	if flow.sealed and is_instance_valid(flow.warden):
+		return flow.warden.global_position
+	return game.beacon.global_position if game.beacon != null else Vector3.INF
+
+
 var _markers_accum := 0.0
 
 
@@ -751,6 +799,7 @@ func _process(delta: float) -> void:
 	if game == null:
 		return
 	step_incoming(delta)
+	_step_mast(delta)
 	var combat = game.get("combat")
 	var sh = combat.get("spatial_hash") if combat != null else null
 	var horde_cap = combat.get("HORDE_NEAR_CAP") if combat != null else null
@@ -775,61 +824,50 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var fleet_fill := UiTokens.hand_fill(UiTokens.Hand.FLEET)
 	for marker in _shown:
+		if marker.has("lamp"):
+			var hook: Vector2 = marker.lamp - Vector2(0.0, LAMP_SIZE.y * 0.45)
+			draw_line(Vector2(hook.x, 0.0), hook, Color(UiDraw.OUTLINE, 0.9 * marker.strength), 4.0, true)
+			_draw_lamp(marker.lamp, 1.0, marker.strength)
+			continue
 		if marker.has("box"):
 			_draw_mark(marker)
 			continue
 		var at: Vector2 = marker["at"]
 		var dir: Vector2 = marker["dir"]
-		var s: float = marker["size"]
-		var color := UiTokens.lift_contrast(marker["color"] as Color, fleet_fill, 4.5)
 		var side := Vector2(-dir.y, dir.x)
-		var tip := at
-		var chevron := PackedVector2Array([tip, tip - dir * s + side * s * 0.8, tip - dir * s * 0.55,
-			tip - dir * s - side * s * 0.8])
-		var ring := PackedVector2Array([chevron[0], chevron[1], chevron[2], chevron[3], chevron[0]])
-		draw_polyline(ring, UiDraw.OUTLINE, 4.2, false)
-		draw_colored_polygon(chevron, color)
-		draw_line(chevron[0], chevron[1], color.lightened(0.32), 1.5, false)
-		draw_polyline(ring, UiDraw.OUTLINE, 1.8, false)
-		var icon_at := tip - dir * s * ICON_BACK
-		UiDraw.badge_circle(self, icon_at, s * 0.62, fleet_fill, color)
+		var body := at - dir * LAMP_POINT
+		var point := PackedVector2Array([at, at - dir * 20.0 + side * 11.0, at - dir * 20.0 - side * 11.0])
+		draw_polyline(PackedVector2Array([point[0], point[1], point[2], point[0], point[1]]), UiDraw.OUTLINE, 5.0, true)
+		draw_colored_polygon(point, Palette.SODIUM)
+		_draw_lamp(body, 1.0, 1.0)
 		if marker.has("job_step"):
 			var number := str(marker.job_step)
-			UiDraw.text(self, icon_at.x - UiDraw.width(number, TAG_FONT, true) * 0.5, icon_at.y, number, TAG_FONT, color, true)
-			continue
-		UiDraw.icon(self, Icons.texture(marker["icon"]), Rect2(icon_at - Vector2(s, s) * 0.44, Vector2(s, s) * 0.88),
-			Icons.tint(marker["icon"], color))
+			UiDraw.text(self, body.x + 24.0, body.y, number, TAG_FONT, Palette.LEDGER_CREAM, true)
 
 
+func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
+	var glow := 150.0 * scaled
+	draw_texture_rect(GLOW, Rect2(at - Vector2.ONE * glow * 0.5, Vector2.ONE * glow), false, Color(Palette.SODIUM, 0.6 * strength))
+	var box := LAMP_SIZE * scaled
+	draw_texture_rect(LAMP, Rect2(at - box * 0.5, box), false, Color(1.0, 1.0, 1.0, strength))
+
+
+# What to hit: two cream arrowheads over it, pointing down at it.
 func _draw_mark(marker: Dictionary) -> void:
-	var rogue_fill := UiTokens.hand_fill(UiTokens.Hand.ROGUE)
-	var color: Color = marker["color"]
-	var lifted := UiTokens.lift_contrast(color, rogue_fill, 4.5)
 	var rest: Rect2 = marker["box"]
-	var reach := maxf(rest.size.x, rest.size.y) * 0.5
-	var box := rest.grow(reach * MARK_PULSE * sin(SimClock.display_msec() * 0.001 * TAU * MARK_HZ))
-	var arm := minf(box.size.x, box.size.y) * 0.22
-	for corner in [Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0)]:
-		var tip: Vector2 = box.position + box.size * corner
-		var inward: Vector2 = Vector2(1.0, 1.0) - corner * 2.0
-		var bracket := PackedVector2Array([tip + Vector2(inward.x * arm, 0.0), tip, tip + Vector2(0.0, inward.y * arm)])
-		draw_polyline(bracket, UiDraw.OUTLINE, MARK_STROKE + 4.0)
-		draw_polyline(bracket, color, MARK_STROKE)
+	var ink := Color(Palette.LEDGER_CREAM, (marker["color"] as Color).a)
+	var bob := 0.0 if UiTokens.reduced_motion else 3.0 * sin(SimClock.display_msec() * 0.001 * TAU * MARK_HZ)
+	var half := clampf(rest.size.x * 0.24, 11.0, 18.0)
+	var top := Vector2(rest.get_center().x, rest.position.y - 6.0 + bob)
+	for i in 2:
+		var tip := top - Vector2(0.0, i * half * 0.8)
+		var line := PackedVector2Array([tip + Vector2(-half, -half * 0.72), tip, tip + Vector2(half, -half * 0.72)])
+		draw_polyline(line, Color(UiDraw.OUTLINE, ink.a * 0.8), half * 0.36 + 4.0, true)
+		draw_polyline(line, ink, half * 0.36, true)
 	var tag: String = marker["tag"]
 	if tag == "":
 		return
-	var under: bool = marker.get("under", false)
-	var chip := tag_rect(rest, tag, under, float(marker.get("shift", 0.0)))
-	var stem_x := clampf(rest.get_center().x, chip.position.x + 8.0, chip.end.x - 8.0)
-	var stem := Vector2(stem_x, chip.position.y if under else chip.end.y)
-	var point := -1.0 if under else 1.0
-	var tri := PackedVector2Array([stem + Vector2(-6.0, -point), stem + Vector2(6.0, -point), stem + Vector2(0.0, (TAG_GAP + 2.0) * point)])
-	draw_colored_polygon(tri, rogue_fill)
-	draw_line(tri[0], tri[2], UiDraw.OUTLINE, 3.0, false)
-	draw_line(tri[1], tri[2], UiDraw.OUTLINE, 3.0, false)
-	draw_line(tri[0], tri[2], lifted, 1.4, false)
-	draw_line(tri[1], tri[2], lifted, 1.4, false)
-	UiDraw.pill(self, chip, rogue_fill, lifted)
-	UiDraw.text(self, chip.position.x + TAG_PAD.x, chip.get_center().y, tag, TAG_FONT, lifted)
+	var chip := tag_rect(rest, tag, marker.get("under", false), float(marker.get("shift", 0.0)))
+	UiDraw.steel_plate(self, chip)
+	UiDraw.text(self, chip.position.x + TAG_PAD.x, chip.get_center().y, tag, TAG_FONT, Palette.LEDGER_CREAM)

@@ -10,7 +10,6 @@ const ICON := 34.0
 const FONT := UiTokens.LABEL
 const GAP := 10.0
 const SIDE := 14.0
-const PAST_STEP_MIX := 0.75
 const DETOUR_ICON := 28.0
 const DETOUR_FONT := 20
 const DETOUR_GAP := 4.0
@@ -32,6 +31,10 @@ var detour_words := ""
 var detour_color := Color.WHITE
 var detour_metres := -1
 var detour_done := ""
+# The lamp in the world says where. The words say what, once, when it changes.
+const SAY_S := 4.0
+const FADE_S := 0.5
+var _left := 0.0
 
 
 func _init() -> void:
@@ -41,6 +44,8 @@ func _init() -> void:
 func set_objective(icon: String, text: String, tint: Color, broken := -1.0, distance := -1, finished := "", live := 0) -> void:
 	if icon == icon_id and text == words and tint == color and broken == progress and distance == metres and finished == done and live == step:
 		return
+	if text != words or finished != done or live != step:
+		say()
 	done = finished
 	step = live
 	icon_id = icon
@@ -64,8 +69,24 @@ func set_detour(icon: String, text: String, tint: Color, distance := -1, finishe
 	queue_redraw()
 
 
+func say() -> void:
+	_left = SAY_S + FADE_S
+	modulate.a = 1.0
+
+
+func saying() -> bool:
+	return _left > 0.0
+
+
+func _process(delta: float) -> void:
+	if _left <= 0.0:
+		return
+	_left = maxf(0.0, _left - delta)
+	modulate.a = clampf(_left / FADE_S, 0.0, 1.0)
+
+
 func extent() -> Vector2:
-	var length := ICON + GAP + UiDraw.width(words, FONT)
+	var length := UiDraw.width(line(), FONT)
 	var height := COMPACT_HEIGHT
 	if _detour_shown():
 		length = maxf(length, INSET + DETOUR_ICON + GAP + UiDraw.width(detour_words, DETOUR_FONT))
@@ -91,7 +112,7 @@ static func _metres_text(m: int) -> String:
 
 
 func _detour_shown() -> bool:
-	return words != "" and detour_words != ""
+	return false
 
 
 func _distance_column() -> float:
@@ -100,12 +121,17 @@ func _distance_column() -> float:
 	return 2.0 * GAP + UiDraw.width(_metres_text(maxi(farthest, 100)), FONT, true) if farthest >= 0 else 0.0
 
 
+# Only the step that counts now: what is done, and what comes after, would be two lines to read.
+func line() -> String:
+	var steps := words.split(", ")
+	var now := steps[clampi(step, 0, steps.size() - 1)].trim_prefix("then ")
+	return now.left(1).to_upper() + now.substr(1)
+
+
 func drawn_words() -> PackedStringArray:
 	var out := PackedStringArray()
 	if words != "":
-		out.append(words)
-		if metres >= 0:
-			out.append(distance_text())
+		out.append(line())
 	if _detour_shown():
 		out.append(detour_words)
 		if detour_metres >= 0:
@@ -113,16 +139,10 @@ func drawn_words() -> PackedStringArray:
 	return out
 
 
-static func past_step_ink(tint: Color) -> Color:
-	return Color(tint.lerp(Palette.STEEL, PAST_STEP_MIX), 1.0)
-
-
 func word_colors() -> Array[Color]:
 	if words == "":
 		return []
 	var out: Array[Color] = [Palette.LEDGER_CREAM]
-	if step > 0:
-		out.append(past_step_ink(color))
 	if _detour_shown():
 		out.append(_detour_text())
 	if metres >= 0 or (_detour_shown() and detour_metres >= 0):
@@ -133,33 +153,8 @@ func word_colors() -> Array[Color]:
 func _draw() -> void:
 	if words == "":
 		return
-	var rows := row_rects()
-	var plate := rows[0]
-	var mid := plate.get_center().y
-	var x := plate.position.x + SIDE
-	var badge := Vector2(x + ICON * 0.5, mid)
-	var ink := UiTokens.lift_contrast(color, UiTokens.INK, 4.5, Palette.LEDGER_CREAM)
-	UiDraw.pill(self, plate.grow(-1.5), Color("121e26"), Palette.COPPER)
-	draw_line(plate.position + Vector2(13, 2), Vector2(plate.end.x - 13, 2), Palette.SODIUM, 2.0)
-	UiDraw.badge_circle(self, badge, ICON * 0.5, Color("09141c"), ink)
-	var icon_rect := Rect2(badge - Vector2.ONE * ICON * 0.5, Vector2.ONE * ICON)
-	if done != "":
-		_draw_done(icon_rect.grow(-2.5), done, ink)
-	else:
-		UiDraw.icon(self, Icons.texture(icon_id), icon_rect.grow(-5.0), Icons.tint(icon_id, ink))
-	if progress >= 0.0:
-		draw_arc(badge, 16.0, 0.0, TAU, 32, UiDraw.OUTLINE, 4.6, true)
-		draw_arc(badge, 16.0, 0.0, TAU, 32, Color(ink, 0.25), 2.5, true)
-		if progress > 0.0:
-			draw_arc(badge, 16.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(progress, 0.0, 1.0), 32, ink, 2.8, true)
-	x += ICON + GAP
-	var parts := words.split(", ")
-	for i in parts.size():
-		x += UiDraw.text(self, x, mid, parts[i] + (", " if i < parts.size() - 1 else ""), FONT, past_step_ink(color) if i < step else Palette.LEDGER_CREAM)
-	if metres >= 0:
-		_draw_distance(plate, distance_text(), FONT)
-	if rows.size() == 2:
-		_draw_detour(rows[1])
+	var plate := row_rects()[0]
+	UiDraw.text(self, plate.get_center().x - UiDraw.width(line(), FONT) * 0.5, plate.get_center().y, line(), FONT, Palette.LEDGER_CREAM)
 
 
 func _draw_distance(plate: Rect2, value: String, px: int) -> void:
