@@ -27,7 +27,7 @@ import {
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
   console.log(
-    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss] [--ride] [--early-play] [--why] [--film] [--plant-live-stall | --plant-menu-stall]",
+    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss [--before-boss=SECONDS]] [--ride] [--early-play] [--why] [--film] [--plant-live-stall | --plant-menu-stall]",
   );
   console.log(
     "--why names what the game's threads and the driver did in every standstill over 0.3 s.",
@@ -40,6 +40,9 @@ if (args.includes("--help")) {
 const exe = args.find((a) => a.startsWith("--exe="))?.slice(6);
 const stage = Number(args.find((a) => a.startsWith("--stage="))?.slice(8) ?? 2);
 const film = args.includes("--film");
+const beforeBoss = Number(
+  args.find((a) => a.startsWith("--before-boss="))?.slice(14) ?? 0,
+);
 const why = args.includes("--why");
 const SAMPLE_HZ = 99;
 const ride = args.includes("--ride");
@@ -124,6 +127,7 @@ const spec = hardenGamescopeLaunch(
       ...(ride ? ["--live-ride"] : []),
       ...(earlyPlay ? ["--live-early-play"] : []),
       ...(boss ? ["--live-boss"] : []),
+      ...(beforeBoss ? ["--live-before-boss=" + beforeBoss] : []),
       ...(args.includes("--plant-menu-stall") ? ["--plant-menu-stall"] : []),
       ...(args.includes("--plant-live-stall") ? ["--plant-live-stall"] : []),
     ],
@@ -404,6 +408,7 @@ console.log({
   pilotToRoll: rolling - pick,
   stageChange: roll - change,
   arena,
+  arenaFinishedAhead: /LIVE_AHEAD finished=(\d)/.exec(output)?.[1],
   retry,
   title,
   still,
