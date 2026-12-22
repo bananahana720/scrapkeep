@@ -129,6 +129,7 @@ func setup(events_ref, run_ref, player_ref, codex_ref, dir: String) -> void:
 	events.event_started.connect(_on_event_started)
 	events.event_ended.connect(_on_event_ended)
 	events.player_died.connect(_on_player_died)
+	events.flow_changed.connect(_on_flow_changed)
 	events.run_ended.connect(_on_run_ended)
 	events.boss_phase_changed.connect(_on_boss_phase)
 	events.stage_content_cleared.connect(_on_stage_content_cleared)
@@ -436,7 +437,7 @@ func _on_event_ended(id: String, outcome: String) -> void:
 
 func _on_player_died() -> void:
 	_fight_open = false
-	var at: Vector3 = player.ball_position()
+	var at: Vector3 = player.shown_position()
 	var death := {"x": at.x, "y": at.y, "z": at.z, "ticks": _ticks()}
 	if _in_arena:
 		death["run_ticks"] = int(round(run.run_time * Engine.physics_ticks_per_second))
@@ -444,7 +445,13 @@ func _on_player_died() -> void:
 		(_record["arena"]["deaths"] as Array).append(death)
 	else:
 		_stage_list("deaths").append(death)
-	_write("died")
+
+
+# A retryable death stops at "dead". A terminal death goes straight to
+# summary, where run_ended writes the loss with the death already attached.
+func _on_flow_changed(state: String) -> void:
+	if state == "dead":
+		_write("died")
 
 
 func _on_stage_content_cleared(reason: String) -> void:

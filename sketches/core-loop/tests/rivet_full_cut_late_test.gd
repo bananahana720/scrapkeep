@@ -15,6 +15,7 @@ func _initialize() -> void:
 	_run()
 
 
+const AimPose := preload("res://tools/support/aim_pose.gd")
 const AIM := Vector3(0.98, -0.2, 0.0)
 
 
@@ -64,8 +65,7 @@ func _stand() -> Node3D:
 	var target := _enemy("chaser", 5.0)
 	target.set_physics_process(false)
 	_game.camera.set_physics_process(false)
-	_game.camera.cam.get_parent().global_position = _player.ball_position()
-	_game.camera.cam.global_basis = Basis.looking_at(Vector3.RIGHT)
+	AimPose.point(_game.camera, _player.shown_position(), Vector3.RIGHT)
 	_kit._last_aim = Vector3.RIGHT  # the strike aims from its last aim, not the camera, in a test
 	await physics_frame
 	await physics_frame

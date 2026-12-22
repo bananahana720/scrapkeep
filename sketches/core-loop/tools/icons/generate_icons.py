@@ -927,30 +927,38 @@ register(
 )
 
 
-def g_key_lmb():
+def mouse_button(left):
+    """A mouse with one filled button and an arrow outside the body, so the side still reads at HUD size."""
+    def x(at):
+        return at if left else 64 - at
     return [
-        rect(18, 8, 28, 46, fill=CHARCOAL, rx=13, stroke=BONE, width=3),
-        rect(19, 9, 12, 17, fill=BONE, rx=8),
-        line(32, 9, 32, 26, stroke=BONE, width=3),
+        path(f"M{x(12)} 12 L{x(2)} 20 L{x(12)} 28 Z", stroke="none", width=0, fill=BONE),
+        rect(min(x(14), x(52)), 6, 38, 52, fill=CHARCOAL, rx=16, stroke=BONE, width=4),
+        path(
+            f"M{x(33)} 6 H{x(30)} A16 16 0 0 {0 if left else 1} {x(14)} 22 V30 H{x(33)} Z",
+            stroke="none", width=0, fill=BONE,
+        ),
+        line(x(33), 6, x(33), 30, stroke=CHARCOAL, width=4, cap="butt"),
+        line(x(14), 30, x(52), 30, stroke=BONE, width=3, cap="butt"),
     ]
 
 
+def g_key_lmb():
+    return mouse_button(True)
+
+
 register(
-    "key_lmb", "Weapon", "A mouse body, the left button a solid bone fill, a clear divider",
+    "key_lmb", "Weapon", "A mouse body, the left button filled, an arrow pointing out on its left",
     plate_none, g_key_lmb,
 )
 
 
 def g_key_rmb():
-    return [
-        rect(18, 8, 28, 46, fill=CHARCOAL, rx=13, stroke=BONE, width=3),
-        rect(33, 9, 12, 17, fill=BONE, rx=8),
-        line(32, 9, 32, 26, stroke=BONE, width=3),
-    ]
+    return mouse_button(False)
 
 
 register(
-    "key_rmb", "Movement", "A mouse body, the right button a solid bone fill, a clear divider",
+    "key_rmb", "Movement", "A mouse body, the right button filled, an arrow pointing out on its right",
     plate_none, g_key_rmb,
 )
 

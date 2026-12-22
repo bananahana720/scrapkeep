@@ -181,7 +181,7 @@ static func _parts() -> Dictionary:
 	var gradient := []
 	for index in 32:
 		gradient.append(Color.WHITE * (index / 31.0))
-	_shared = {"cart": OwlSling.new().cart(), "wing": OwlSling.new().wing(), "band": OwlSling.new().band(),
+	_shared = {"cart": OwlSling.new().cart(), "wings": OwlSling.new().wings(), "band": OwlSling.new().band(),
 		"cup": OwlSling.new().cradle(), "bulb": shot, "finishes": OwlSling.owl_finishes(BODY_PAINT), "bounce": mask_texture(gradient, 32),
 		"patch": OwlSling.Contacts.patch()}
 	scene.free()
@@ -206,6 +206,19 @@ func is_clustering() -> bool:
 	return _cluster_active
 
 
+func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
+	if _dead:
+		return
+	if _cluster_active:
+		_cancel_cluster()
+	else:
+		AttackBudget.withdraw(self)
+	_clock = minf(_clock, CYCLE - TELEGRAPH)
+	recover_left = maxf(recover_left, seconds)
+	_show_charge(0.0)
+	super(seconds, direction, force)
+
+
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
@@ -214,6 +227,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_flash(step_dt)
 	_move(step_dt, Vector3.ZERO)
+	if _knockdown_left > 0.0:
+		recover_left = maxf(recover_left, _knockdown_left)
+		_show_charge(0.0)
+		return
 	_step_attack(step_dt)
 	if lod_tier == LodTier.NEAR and is_on_floor():
 		_contacts.project(reaction_pivot.transform * _swivel.transform * _cart.transform,

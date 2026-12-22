@@ -13180,7 +13180,8 @@
         ]
       ],
       "push": 9,
-      "cap": 26
+      "cap": 26,
+      "sheen": true
     },
     {
       "id": "fin_thermal",
@@ -13613,7 +13614,6 @@
       },
       "sky": "clear",
       "sound": "high_wind_bed",
-      "music_layer": "",
       "event_odds": {},
       "handling": "none"
     },
@@ -13633,7 +13633,6 @@
       },
       "sky": "clear",
       "sound": "cloud_hush_bed",
-      "music_layer": "layer_cloud_pad",
       "event_odds": {
         "mooring_dropship": 2.0
       },
@@ -13977,6 +13976,10 @@
       ],
       "width_m": 5.8
     }
+  ],
+  "ring_rows": [
+   {"id": "ring_line", "kind": "line", "at": [-71, -370], "heading_deg": -72.4},
+   {"id": "ring_repair", "kind": "repair", "at": [0, 354], "heading_deg": -57.7}
   ],
   "survival_rows": [
     {

@@ -166,6 +166,10 @@ func _process(delta: float) -> void:
 	if _wait > 0.0:
 		return
 	_wait = SEEK_EVERY
+	prepare_landmark()
+
+
+func prepare_landmark() -> void:
 	if not is_instance_valid(_rows):
 		_rows = stage_root.get_node_or_null("ParkRows") if is_instance_valid(stage_root) else null
 		if _rows == null:

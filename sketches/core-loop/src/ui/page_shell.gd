@@ -3,6 +3,7 @@ extends RefCounted
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 
 
 class HandNinePatch extends StyleBoxTexture:
@@ -38,10 +39,11 @@ class PlateBacking extends Node2D:
 		box.expand_margin_right = base.expand_margin_right
 		box.expand_margin_top = base.expand_margin_top
 		box.expand_margin_bottom = base.expand_margin_bottom
-		box.content_margin_left = pad_h
-		box.content_margin_right = pad_h
-		box.content_margin_top = pad_v
-		box.content_margin_bottom = pad_v
+		var floor_margin := ScrapFrame.inner_margin(which)
+		box.content_margin_left = maxf(pad_h, floor_margin)
+		box.content_margin_right = maxf(pad_h, floor_margin)
+		box.content_margin_top = maxf(pad_v, floor_margin)
+		box.content_margin_bottom = maxf(pad_v, floor_margin)
 		box.modulate_color = tint
 		return box
 
@@ -60,8 +62,8 @@ class PlateBacking extends Node2D:
 			"disabled":
 				tint = Color(0.68, 0.70, 0.72, 0.78)
 		var box := make_hand_nine_patch(which, left, top, tint)
-		box.content_margin_left = left
-		box.content_margin_right = right
+		box.content_margin_left = maxf(left, float(ScrapFrame.FRAME_THICKNESS.get(which, 24.0)))
+		box.content_margin_right = maxf(right, float(ScrapFrame.FRAME_THICKNESS.get(which, 24.0)))
 		box.content_margin_top = top
 		box.content_margin_bottom = bottom
 		return box

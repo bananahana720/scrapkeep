@@ -11,8 +11,9 @@ signal changed(level: float)
 const STEPS := 10
 const SEG_W := 12.0
 const SEG_GAP := 4.0
-const ARROW := 56.0
-const PAD := float(UiTokens.GAP_L)
+const ARROW := 40.0
+const PAD := float(UiTokens.GAP_XXL + 4.0)
+const NUM_W := 56.0
 const GLYPH := 26.0
 const HEIGHT := UiTokens.TARGET
 
@@ -47,7 +48,11 @@ func _init(bus_name := "", row_words := "", glyph_id := "", width := 420.0) -> v
 
 
 func drawn_words() -> PackedStringArray:
-	return PackedStringArray([words])
+	return PackedStringArray([words, value_text()])
+
+
+func value_text() -> String:
+	return "%d%%" % roundi(level * 100.0)
 
 
 func show_level(value: float) -> void:
@@ -91,7 +96,7 @@ func _field() -> Rect2:
 
 
 func up_rect() -> Rect2:
-	return Rect2(size.x - PAD - ARROW, _top, ARROW, size.y - _top)
+	return Rect2(size.x - PAD - NUM_W - ARROW, _top, ARROW, size.y - _top)
 
 
 func bar_rect() -> Rect2:
@@ -170,6 +175,9 @@ func _draw() -> void:
 			draw_rect(seg, UiTokens.ACCENT if has_focus() else ink)
 		else:
 			draw_rect(seg, UiTokens.LINE, false, 2.0)
+	var num := value_text()
+	var num_base := mid + (font.get_ascent(UiTokens.BODY) - font.get_descent(UiTokens.BODY)) * 0.5
+	draw_string(font, Vector2(size.x - PAD - UiFonts.width(num, UiTokens.BODY), num_base), num, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.BODY, ink)
 
 
 func _draw_arrow(rect: Rect2, direction: float, color: Color) -> void:
@@ -181,6 +189,12 @@ func _draw_arrow(rect: Rect2, direction: float, color: Color) -> void:
 
 func _draw_glyph(c: Vector2, color: Color) -> void:
 	match glyph:
+		"overall":
+			draw_rect(Rect2(c + Vector2(-11.0, -5.0), Vector2(6.0, 10.0)), color)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-5.0, -5.0), c + Vector2(3.0, -11.0),
+				c + Vector2(3.0, 11.0), c + Vector2(-5.0, 5.0)]), color)
+			draw_arc(c + Vector2(3.0, 0.0), 5.0, -0.9, 0.9, 8, color, 2.0)
+			draw_arc(c + Vector2(3.0, 0.0), 9.5, -0.9, 0.9, 10, color, 2.0)
 		"music":
 			draw_circle(c + Vector2(-6.0, 8.0), 4.5, color)
 			draw_circle(c + Vector2(7.0, 6.0), 4.5, color)

@@ -105,6 +105,10 @@ func _draw() -> void:
 			draw_circle(centre, PIP_R, ink)
 		else:
 			draw_arc(centre, PIP_R - 1.5, 0.0, TAU, 24, ink, 3.0)
+		if value != "":
+			var vfont := UiFonts.bold()
+			var vbase := size.y * 0.5 + (vfont.get_ascent(UiTokens.LABEL) - vfont.get_descent(UiTokens.LABEL)) * 0.5
+			draw_string(vfont, Vector2(centre.x - PIP_R - 10.0 - UiFonts.width(value, UiTokens.LABEL), vbase), value, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.LABEL, ink)
 		return
 	var font := UiFonts.bold()
 	var baseline := size.y * 0.5 + (font.get_ascent(UiTokens.LABEL) - font.get_descent(UiTokens.LABEL)) * 0.5
@@ -124,6 +128,9 @@ func _draw_field() -> void:
 		_capsule(track, ink if on else Color(UiTokens.INK, 0.0), ink)
 		var knob := Vector2(track.end.x - r if on else track.position.x + r, mid)
 		draw_circle(knob, r - 5.0, UiTokens.INK if on else ink)
+		var sfont := UiFonts.bold()
+		var sbase := mid + (sfont.get_ascent(UiTokens.BODY) - sfont.get_descent(UiTokens.BODY)) * 0.5
+		draw_string(sfont, Vector2(track.end.x + 12.0, sbase), "On" if on else "Off", HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.BODY, ink)
 		return
 	if waiting:
 		_draw_dots_at(Vector2(x, mid))
