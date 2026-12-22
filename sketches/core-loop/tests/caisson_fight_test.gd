@@ -295,9 +295,11 @@ func _quiet_ride(plant: bool) -> void:
 	var lead := float(out - first_ask) / hz
 	t.check("the Warden is asked for just before the way out", first_ask >= 0 and lead >= 0.15 and lead <= 0.45, str(lead))
 	# Miss it: the line and the arrow go, and the same mouth calls again.
-	player.reset_to(fight.centre + Vector3(0, 4, -40), Vector3.ZERO)
+	# Held in the open air over the rim, clear of the Warden and of every mouth.
+	var away: Vector3 = fight.centre + Vector3(0, 40, -40)
 	knocks.clear()
 	for tick in int((Fight.WINDOW + 1.0) * hz):
+		player.reset_to(away, Vector3.ZERO)
 		await physics_frame
 	t.check("a miss is called again from the mouth", fight.flying == -1 and knocks.size() == 2 and knocks[0][1] == fight.mouth(fight.lit), str(knocks))
 	t.eq("and asks for the tube again", game.hud.objective_reading()["words"], "Ride the lit tube")

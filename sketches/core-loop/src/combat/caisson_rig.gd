@@ -338,8 +338,9 @@ func drain(left: int) -> void:
 	if left == 1:
 		for i in lamps.size() - 1:
 			lamps[i].visible = false
+	# A rig drained to an earlier phase is a fight again: nothing of the ending runs on.
+	dark = 0.0 if left == 0 else -1.0
 	if left == 0:
-		dark = 0.0
 		for fall in falls:
 			fall.holder.queue_free()
 		falls.clear()
