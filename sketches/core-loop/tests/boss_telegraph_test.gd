@@ -15,6 +15,10 @@ const Hazard := preload("res://src/boss/hazard.gd")
 # A cued follow-up (fight_phases.gd: the Furnace reprise, the Scuttle hook turn) draws a
 # short tell, at least FightPhases.CUED_WARN, after its ratchet cue; its 1.0 s is counted
 # from the cue, which is announced on attack_cued.
+#
+# His jump off the broken ship is announced the same way. It draws the mark of its landing
+# instead of a threat, so every announcement has something on the floor that it speaks of.
+# PLANT --plant-bare-cue -> [announced ahead]
 
 const DT := 1.0 / 90.0
 const MIN_WARN := 1.0
@@ -87,6 +91,8 @@ func _physics_process(_delta: float) -> bool:
 				_game.run.add_scrap(300, Vector3.ZERO)
 		# What he drew on the last tick counts too.
 		_expose()
+	if OS.get_cmdline_user_args().has("--plant-bare-cue"):
+		_game.events.boss_attack_telegraphed.emit("charge", 2.0)
 	_finish()
 	print("boss_telegraph_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
@@ -105,6 +111,9 @@ func _expose() -> void:
 		_seen[h.get_instance_id()] = h.attack_id
 		if newest == null or h.age < newest.age:
 			newest = h
+	var landing = _boss.eject_mark()
+	if landing != null:
+		_seen[landing.get_instance_id()] = "eject"
 	var spot: Vector3
 	if newest == null:
 		var ship: Vector3 = _boss.ship.global_position
@@ -162,6 +171,7 @@ func _finish() -> void:
 			"%d %s hits, each inside a live committed area drawn for at least %.1f s before it went live (%d outside or early)"
 				% [hits.size(), family, MIN_WARN, early.size()])
 	var short := _announced.filter(func(a): return a[1] < MIN_WARN)
-	_report("announced ahead", _announced.size() == _seen.size() and short.is_empty(),
-		"%d threats committed and %d announced on the bus, the shortest %.2f s ahead"
-			% [_seen.size(), _announced.size(), _announced.map(func(a): return a[1]).min() if not _announced.is_empty() else -1.0])
+	var jumps := _announced.filter(func(a): return a[0] == "eject").size()
+	_report("announced ahead", _announced.size() == _seen.size() and jumps == _seen.values().count("eject") and short.is_empty(),
+		"%d threats and landings drawn and %d announced on the bus, %d of them his jump, the shortest %.2f s ahead"
+			% [_seen.size(), _announced.size(), jumps, _announced.map(func(a): return a[1]).min() if not _announced.is_empty() else -1.0])
