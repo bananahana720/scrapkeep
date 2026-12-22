@@ -49,6 +49,8 @@ func _run() -> void:
 	var holder := Node3D.new()
 	holder.name = "RingSpotCheck"
 	root.add_child(holder)
+	holder.add_child(Camera3D.new())
+	_report("terrain has a current camera", root.get_camera_3d() != null, str(root.get_camera_3d()))
 	var terrain := Terrain.new(ParkDefs)
 	terrain.build(holder, false)
 	await physics_frame
