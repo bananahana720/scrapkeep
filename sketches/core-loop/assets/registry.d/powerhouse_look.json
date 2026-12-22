@@ -1,0 +1,26 @@
+{
+ "assets": [
+  {
+   "id": "works_steel_wear.webp",
+   "path": "res://assets/textures/pbr/works_steel_wear.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "rust blooms, paint flakes, scratches and runs, one per channel, made from noise"
+   }
+  },
+  {
+   "id": "works_steel_dents.webp",
+   "path": "res://assets/textures/pbr/works_steel_dents.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "normal map of rolled plate: waves, dents and pits, made from noise"
+   }
+  }
+ ]
+}

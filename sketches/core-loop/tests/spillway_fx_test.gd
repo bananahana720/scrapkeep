@@ -107,6 +107,15 @@ func _run() -> void:
 			var ground: float = terrain.height(steam[0].global_position.x, steam[0].global_position.z)
 			_t.check("stage %d's steam stands on its roof, not under the ground" % stage, steam[0].global_position.y > ground,
 				"steam %.1f, ground %.1f" % [steam[0].global_position.y, ground])
+			for pipe: Dictionary in terrain.map().park.get("pipe_rows", []):
+				if pipe["id"] == "stack_tall":
+					var mouth := Vector3(pipe["from"][0], pipe["from"][1], pipe["from"][2])
+					_t.check("the powerhouse steams from its stack", steam[0].global_position.distance_to(mouth) < 1.0,
+						"steam %s, mouth %s" % [steam[0].global_position, mouth])
+					var plume := get_first_node_in_group("pipe_works").get_node_or_null("PipeLook/stack_tall/Smoke") as Node3D
+					_t.check("its plume rises from the same mouth", plume != null and plume.global_position.distance_to(mouth) < 0.1, str(plume))
+					var drawn: Array = steam[0].find_children("*", "VisualInstance3D", true, false).filter(func(v): return v.layers != 0)
+					_t.check("and no second puff is drawn over it", drawn.is_empty() and not steam[0].emitters.is_empty(), str(drawn))
 	_t.check("the parks' effects take their run's own particle seeds", looks.values().all(func(s): return s != 917))
 	# A second run on the same bot seed looks the same; another seed looks different.
 	var first := looks.duplicate()

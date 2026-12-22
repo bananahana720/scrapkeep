@@ -34,6 +34,9 @@ const HALL_MPS := 50.0
 const PAYS_MPS := 3.0
 ## How far west an overshoot may run before the wall has turned it.
 const TURNED_X := -30.0
+## The same spot by the hall's east wall, on the roof's water and on the yard floor under it.
+const ON_ROOF := Vector3(146.0, 21.0, 498.0)
+const IN_YARD := Vector3(146.0, 1.4, 498.0)
 ## How much higher the high road leaves the building than the roof way does.
 const HIGHER_M := 4.0
 
@@ -54,6 +57,8 @@ func _run() -> void:
 	_lines = Lines.all()
 	for row: Dictionary in _park["pipe_rows"]:
 		_t.eq("row %s is accepted" % row["id"], PipeWorks.validate_row(row), "")
+	_t.eq("a ball on the roof is in the roof's water", _game.world.pipe_works.channel_under(ON_ROOF), "spill_chute")
+	_t.eq("a ball in the yard under the roof's edge is in no water", _game.world.pipe_works.channel_under(IN_YARD), "")
 	var over: Dictionary = await _drive("over -3 v19")
 	await _two_ways(over)
 	await _overshoot()
@@ -61,6 +66,7 @@ func _run() -> void:
 	await _high_road(over)
 	await _skill_pays(over)
 	await _dry_underneath()
+	await _past_the_outlet()
 	_ball_in_sight()
 	var hook: CollisionObject3D = _game.world.pipe_works.crane("gantry").hook
 	_t.check("the harpoon cannot take the crane's hook", hook.collision_layer == 0
@@ -177,6 +183,21 @@ func _dry_underneath() -> void:
 	var on: float = await _drift(Vector3(135.0, 21.3, 508.0))
 	_t.check("the roof's water does not reach the ground under it", under < 0.5, "drifted %.1f m" % under)
 	_t.check("control: on the chute the same still ball is carried off", on > 3.0, "drifted %.1f m" % on)
+
+
+## A ball that leaves the roof late comes down over the high outlet, and flies on through it.
+func _past_the_outlet() -> void:
+	var player: Node3D = _game.player
+	player.source.hold = {}
+	player.reset_to(Vector3(92.0, 21.0, 574.0), Vector3(-34.0, 0.0, 2.0))
+	var slowest := INF
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+		if player.shown_position().x < 68.0:
+			break
+		slowest = minf(slowest, Vector2(player.state.velocity.x, player.state.velocity.z).length())
+	_t.check("a ball that comes down on the high outlet keeps its speed", player.shown_position().x < 68.0 and slowest > 28.0,
+		"at x %.0f, slowest %.0f m/s" % [player.shown_position().x, slowest])
 
 
 ## How far a ball put down still moves in a second and a half.

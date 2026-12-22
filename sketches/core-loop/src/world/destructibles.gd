@@ -1011,6 +1011,10 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 			_spawn_camp_dust(p, at, dir, speed)
 			spawn_sparks(at + Vector3.UP * 0.9, 12, dir, speed, false)
 		var n := SHARDS_LIGHT if p.tier <= 2 else SHARDS_HEAVY
+		if p.tint != "":
+			var place := Transform3D(p.basis, p.centre)
+			Kit.braced_burst(self, place, p.half * 2.0, place.affine_inverse() * at, dir * speed)
+			n = 0
 		for i in n:
 			_throw(_shards, p, at, dir, speed, FAMILY_BY_TIER.get(p.tier, "scrap"))
 		_throw(_puffs, p, at, Vector3.UP, 0.0, "puff")
@@ -1234,7 +1238,8 @@ func _register(row: Dictionary) -> Piece:
 	p.centre = _vec(row["at"])
 	p.half = _vec(row["size"]) * 0.5
 	p.basis = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0))))
-	p.family = String(row.get("family", FAMILY_BY_TIER.get(p.tier, "scrap")))
+	p.tint = String(row.get("tint", ""))
+	p.family = String(row.get("family", "steel" if p.tint != "" else FAMILY_BY_TIER.get(p.tier, "scrap")))
 	p.max_hp = maxf(0.0, float(row.get("hp", 0.0)))
 	p.hp = p.max_hp
 	p.break_by = String(row.get("break_by", ""))
@@ -1260,7 +1265,6 @@ func _register(row: Dictionary) -> Piece:
 			p.spin_rate = CAMP_SPIN_RAD_S
 			_animate(p)
 	p.order = _order.size()
-	p.tint = String(row.get("tint", ""))
 	p.drop_mps = float(row.get("drop_mps", 0.0))
 	var box := AABB()
 	var first := true
@@ -1364,7 +1368,7 @@ func _make_mesh(p: Piece) -> void:
 		var size := p.half * 2.0
 		var key := "%d:%.3f:%.3f:%.3f:%s" % [p.tier, size.x, size.y, size.z, p.tint]
 		if not _piece_meshes.has(key):
-			_piece_meshes[key] = Kit.piece_mesh(p.tier, size) if p.tint == "" else Kit.braced_mesh(size, Color(p.tint))
+			_piece_meshes[key] = Kit.piece_mesh(p.tier, size) if p.tint == "" else Kit.braced_mesh(size)
 		node.mesh = _piece_meshes[key]
 		node.material_override = _material if p.tint == "" else null
 		node.transform = Transform3D(p.basis, p.centre)
@@ -1374,6 +1378,12 @@ func _make_mesh(p: Piece) -> void:
 			node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(node)
 		p.mesh = node
+		if p.tint != "":
+			var frame := MeshInstance3D.new()
+			frame.name = "Frame_" + p.id
+			frame.mesh = Kit.braced_frame(size)
+			frame.transform = node.transform
+			add_child(frame)
 
 
 func _make_shard_mesh(family: String) -> void:

@@ -8,24 +8,28 @@ const GantryCrane := preload("res://src/world/park/gantry_crane.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
+const GROUP := "pipe_works"
+
+## Every row stands. `ground` answers the terrain height at (x, z).
+signal built(rows: Array, ground: Callable)
+## A ridden kicker gave way. `carried` is the ball's velocity as it left.
+signal kicker_broke(id: String, carried: Vector3)
+
 const TINTS := {
 	"plain": Color(0.42, 0.44, 0.47),
 	"way_out": Color(0.10, 0.75, 0.70),
 	"moves": Color(1.0, 0.72, 0.05),
 	"breaks": Color(0.95, 0.20, 0.55),
 }
-const KINDS := ["channel", "kicker", "pipe", "board", "crane", "post"]
+const KINDS := ["channel", "kicker", "pipe", "board", "crane", "post", "prop", "runner"]
 const BAND_M := 4.0
-const STILT_EVERY_M := 16.0
-## Water drags a ball whose underside is this close to the channel's surface.
+## Water drags a ball this close above the channel's surface. Under its floor it is dry.
 const WET_M := 1.8
 ## The longest edge of a triangle left beside a hole.
 const CUT_EDGE_M := 1.2
 const PUSH_MPS2 := 14.0
 ## How fast water in a bend brings the ball's travel round to the channel's heading, per second.
 const CARRY_RATE := 4.0
-const SHARDS := 14
-const SHARD_LIFE_S := 1.1
 const HOOK_R := 1.4
 
 
@@ -47,13 +51,14 @@ class Flow:
 
 
 var _flows: Array[Flow] = []
+var _channels := {}
 var _kickers: Array[Kicker] = []
 var _cranes := {}
-var _shards: Array = []
 var _materials := {}
 var _player: Node3D
 var _run: Object
 var _ground: Callable
+var _rows: Array = []
 
 
 static func validate_row(row: Dictionary) -> String:
@@ -66,6 +71,8 @@ static func validate_row(row: Dictionary) -> String:
 		"pipe": ["from", "to", "radius"],
 		"board": ["at", "size"],
 		"post": ["at", "from_y"],
+		"prop": ["at", "model"],
+		"runner": ["at", "radius", "tilt_deg"],
 		"crane": ["x", "rails_x", "rail_y", "hook_y", "park_z", "travel_z", "share", "drag", "brake", "return_s", "return_speed"]}[kind]
 	for key: String in need:
 		if not row.has(key):
@@ -107,6 +114,15 @@ func build(rows: Array, player: Node3D, run: Object, ground: Callable) -> void:
 					String(row.get("tint", "plain")), true)
 			"post":
 				_build_post(row)
+			"prop", "runner":
+				var spot := Node3D.new()
+				spot.name = String(row["id"])
+				add_child(spot)
+				spot.position = Vector3(row["at"][0], row["at"][1], row["at"][2])
+				spot.rotation.y = deg_to_rad(float(row.get("yaw_deg", 0.0)))
+				if row.has("solid"):
+					var size := Vector3(row["solid"][0], row["solid"][1], row["solid"][2])
+					_box(spot, Vector3.UP * size.y * 0.5, size, "plain", true)
 			"crane":
 				var crane := GantryCrane.new()
 				crane.name = String(row["id"])
@@ -114,10 +130,31 @@ func build(rows: Array, player: Node3D, run: Object, ground: Callable) -> void:
 				crane.setup(row, player, _box)
 				_cranes[String(row["id"])] = crane
 	ClearViewProps.mark(self)
+	_rows = rows
+	add_to_group(GROUP)
+	built.emit(rows, ground)
+
+
+## What it was built from, as `built` gives it.
+func plan() -> Array:
+	return [_rows, _ground]
 
 
 func crane(id: String) -> Node3D:
 	return _cranes.get(id)
+
+
+## The ball it was built for.
+func rider() -> Node3D:
+	return _player
+
+
+## The channel a ball at `ball` rolls in, or nothing.
+func channel_under(ball: Vector3) -> String:
+	for id: String in _channels:
+		if _place_in(_channels[id], ball) != null:
+			return id
+	return ""
 
 
 func kicker_intact(id: String) -> bool:
@@ -141,20 +178,9 @@ func _physics_process(_delta: float) -> void:
 		k.ridden = on
 
 
-func _process(delta: float) -> void:
-	for shard in _shards.duplicate():
-		shard[2] -= delta
-		if shard[2] <= 0.0:
-			shard[0].queue_free()
-			_shards.erase(shard)
-			continue
-		shard[1].y -= 26.0 * delta
-		(shard[0] as Node3D).position += shard[1] * delta
-		(shard[0] as Node3D).rotate_x(delta * 9.0)
-
-
 func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 	var path: Array[PipeSweep.Frame] = paths[row["id"]]
+	_channels[String(row["id"])] = path
 	var tris := PipeSweep.surface(path)
 	for hole: Array in row.get("holes", []):
 		tris = _cut(tris, hole)
@@ -173,15 +199,29 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 		_flows.append(flow)
 	if not row.get("stilts", false):
 		return
-	var next := STILT_EVERY_M
-	for f: PipeSweep.Frame in path:
-		if f.run < next:
-			continue
-		next += STILT_EVERY_M
-		var base: float = _ground.call(f.at.x, f.at.z) if _ground.is_valid() else 0.0
-		var top := f.at.y - 0.6
-		if top - base > 3.0:
-			_box(self, Vector3(f.at.x, (top + base) * 0.5, f.at.z), Vector3(1.2, top - base, 1.2), "plain", true)
+	var legs := _legs_body(String(row["id"]))
+	for bent in PipeSweep.bents(path, _ground):
+		for k in [0, 2]:
+			_leg(legs, bent[k], bent[k + 1])
+
+
+func _legs_body(id: String) -> StaticBody3D:
+	var legs := StaticBody3D.new()
+	legs.name = id + "_legs"
+	legs.collision_layer = Augments.WORLD_MASK
+	legs.collision_mask = 0
+	add_child(legs)
+	return legs
+
+
+func _leg(legs: StaticBody3D, foot: Vector3, head: Vector3, size := Vector3.ZERO) -> CollisionShape3D:
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size if size != Vector3.ZERO else Vector3(PipeSweep.LEG_M, head.y - foot.y, PipeSweep.LEG_M)
+	shape.shape = box
+	shape.position = (foot + head) * 0.5
+	legs.add_child(shape)
+	return shape
 
 
 func _build_kicker(row: Dictionary) -> void:
@@ -198,6 +238,7 @@ func _build_kicker(row: Dictionary) -> void:
 	_kickers.append(k)
 
 
+## `passes`: the pipe hangs where balls come down, so they fly on through it. Its piers stay solid.
 func _build_pipe(row: Dictionary) -> void:
 	var from := Vector3(row["from"][0], row["from"][1], row["from"][2])
 	var to := Vector3(row["to"][0], row["to"][1], row["to"][2])
@@ -209,6 +250,7 @@ func _build_pipe(row: Dictionary) -> void:
 	cylinder.radius = radius
 	cylinder.height = from.distance_to(to)
 	shape.shape = cylinder
+	shape.disabled = row.get("passes", false)
 	body.add_child(shape)
 	var view := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
@@ -221,13 +263,21 @@ func _build_pipe(row: Dictionary) -> void:
 	add_child(body)
 	var along := (to - from).normalized()
 	body.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, along)), (from + to) * 0.5)
+	var legs := _legs_body(String(row["id"]))
+	for rest in PipeSweep.saddles(row, _ground):
+		if rest.size() == 4:
+			for k in [0, 2]:
+				_leg(legs, rest[k], rest[k + 1])
+		else:
+			var level := Vector3(along.x, 0.0, along.z).normalized()
+			var pier := _leg(legs, rest[0], rest[1], Vector3(radius * 2.1, rest[1].y - rest[0].y, PipeSweep.PIER_LONG_M))
+			pier.basis = Basis(Vector3.UP.cross(level), Vector3.UP, level)
 
 
 ## A standing hook to swing round: a mast up to a ball the harpoon takes.
 func _build_post(row: Dictionary) -> void:
 	var at := Vector3(row["at"][0], row["at"][1], row["at"][2])
 	var foot := float(row["from_y"])
-	_box(self, Vector3(at.x, (at.y + foot) * 0.5, at.z), Vector3(0.6, at.y - foot, 0.6), "moves", false)
 	var knob := StaticBody3D.new()
 	knob.name = String(row["id"])
 	knob.collision_layer = Augments.WORLD_MASK
@@ -246,6 +296,7 @@ func _build_post(row: Dictionary) -> void:
 	view.mesh = mesh
 	view.material_override = _material("moves")
 	knob.add_child(view)
+	_box(knob, Vector3(0.0, (foot - at.y) * 0.5, 0.0), Vector3(0.6, at.y - foot, 0.6), "moves", false)
 	add_child(knob)
 	knob.position = at
 
@@ -333,17 +384,8 @@ func _material(tint: String) -> StandardMaterial3D:
 ## not add up.
 func _push_along(ball: Vector3, velocity: Vector3) -> void:
 	for flow in _flows:
-		var near: PipeSweep.Frame = flow.path[0]
-		for f: PipeSweep.Frame in flow.path:
-			if f.at.distance_squared_to(ball) < near.at.distance_squared_to(ball):
-				near = f
-		var rel := ball - near.at
-		var across := rel.dot(near.right)
-		if absf(rel.dot(near.forward)) > PipeSweep.STEP_M * 2.0 or absf(across) > near.half + 1.0:
-			continue
-		# Under the floor is dry: a roof's water must not reach the ball on the ground below it.
-		var height := rel.dot(near.up) - PipeSweep.rise(near, across)
-		if height < 0.0 or height > WET_M:
+		var near := _place_in(flow.path, ball)
+		if near == null:
 			continue
 		var accel := _round_the_bend(velocity, near.forward, flow.carry)
 		if velocity.dot(near.forward) < flow.speed:
@@ -352,6 +394,20 @@ func _push_along(ball: Vector3, velocity: Vector3) -> void:
 			continue
 		_player.add_external_accel(accel)
 		return
+
+
+## Where along `path` a ball touches the channel, or null when it is elsewhere, in the air or underneath.
+static func _place_in(path: Array, ball: Vector3) -> PipeSweep.Frame:
+	var near: PipeSweep.Frame = path[0]
+	for f: PipeSweep.Frame in path:
+		if f.at.distance_squared_to(ball) < near.at.distance_squared_to(ball):
+			near = f
+	var rel := ball - near.at
+	var across := rel.dot(near.right)
+	if absf(rel.dot(near.forward)) > PipeSweep.STEP_M * 2.0 or absf(across) > near.half + 1.0:
+		return null
+	var height := rel.dot(near.up) - PipeSweep.rise(near, across)
+	return near if height >= 0.0 and height <= WET_M else null
 
 
 ## A sideways force, at right angles to the travel, so it turns a ball without spending its speed. No
@@ -411,23 +467,7 @@ func _shatter(k: Kicker, carried: Vector3) -> void:
 	k.intact = false
 	k.shape.set_deferred("disabled", true)
 	k.mesh.visible = false
-	var first: PipeSweep.Frame = k.path[0]
-	var last: PipeSweep.Frame = k.path[k.path.size() - 1]
-	var centre := (first.at + last.at) * 0.5
-	var length := last.run
-	# The tray the glass covered stays behind as a low frame.
-	for side: float in [-1.0, 1.0]:
-		_box(self, Vector3(centre.x, first.at.y + 0.1, centre.z) + first.right * side * first.half,
-			Vector3(0.3, 0.2, length), "breaks", false)
-	for i in SHARDS:
-		var shard := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.7, 0.12, 0.7)
-		shard.mesh = mesh
-		shard.material_override = _material("breaks")
-		add_child(shard)
-		var spread := Vector3((i % 4) - 1.5, 0.0, (i / 4) - 1.5)
-		shard.position = centre + spread * 1.4
-		_shards.append([shard, carried * 0.35 + spread * 4.0 + Vector3.UP * (6.0 + i % 3), SHARD_LIFE_S])
+	kicker_broke.emit(k.id, carried)
 	if _run != null and k.scrap > 0:
-		_run.add_scrap(k.scrap, centre)
+		var middle: PipeSweep.Frame = k.path[k.path.size() / 2]
+		_run.add_scrap(k.scrap, middle.at)

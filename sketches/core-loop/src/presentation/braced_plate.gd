@@ -1,0 +1,215 @@
+extends RefCounted
+## What the old works closed an opening with, and what a fast ball goes through: orange plates under a crossed
+## brace. Upright it is a door of one or more leaves, flat it is a grate. The frame round the opening stays, with
+## the torn roots of the plates still in it.
+
+const Iron := preload("res://src/presentation/riveted_iron.gd")
+const WorksSound := preload("res://src/presentation/works_sound.gd")
+
+const EDGE_M := 0.42
+const BRACE_M := 0.46
+const PANEL_M := 2.3
+const SLACK_M := 0.09
+const SKIN_M := 0.05
+const GIRDER_M := 4.2
+## How far the girders stand out of the solid plate. The brace over them adds the rest a ball may dip into.
+const GIRDER_PROUD_M := 0.03
+## The skin lies in the shade of its own ribs.
+const SKIN_OPEN := 0.55
+## Share of a leaf's plates that rusted out long ago. One sees through there.
+const ROTTEN := 0.12
+const SLAT_M := 0.42
+const JAMB_M := 0.55
+const PIECES := 26
+const LIFE_S := 2.4
+const GRAVITY := 26.0
+
+
+## One piece that flies on and falls. Nothing of it is solid.
+class Shard extends Node3D:
+	var speed := Vector3.ZERO
+	var spin := Vector3.ZERO
+	var _age := 0.0
+
+	func _process(delta: float) -> void:
+		_age += delta
+		if _age > LIFE_S:
+			queue_free()
+			return
+		speed.y -= GRAVITY * delta
+		position += speed * delta
+		rotation += spin * delta
+		scale = Vector3.ONE * minf(1.0, (LIFE_S - _age) * 4.0)
+
+
+## The two ways a plate of `size` spreads, and the way it faces. An upright one has its height second.
+static func _axes(size: Vector3) -> Array[Vector3]:
+	match size.min_axis_index():
+		Vector3.AXIS_X:
+			return [Vector3.BACK * size.z, Vector3.UP * size.y, Vector3.RIGHT]
+		Vector3.AXIS_Y:
+			return [Vector3.RIGHT * size.x, Vector3.BACK * size.z, Vector3.UP]
+	return [Vector3.RIGHT * size.x, Vector3.UP * size.y, Vector3.BACK]
+
+
+static func _is_grate(size: Vector3) -> bool:
+	return size.min_axis_index() == Vector3.AXIS_Y
+
+
+static func _pile(size: Vector3) -> Iron:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(size)
+	return Iron.new(dice)
+
+
+static func whole(size: Vector3) -> ArrayMesh:
+	var iron := _pile(size)
+	var axes := _axes(size)
+	var thick: float = size[size.min_axis_index()]
+	if _is_grate(size):
+		_grate(iron, axes, thick)
+	else:
+		var leaves := maxi(1, roundi(axes[0].length() / axes[1].length() / 0.8))
+		var wide := axes[0] / leaves
+		for k in leaves:
+			var middle := wide * (k + 0.5) - axes[0] * 0.5
+			_leaf(iron, middle, wide - wide.normalized() * SLACK_M * 2.0, axes[1] - Vector3.UP * SLACK_M * 2.0, axes[2], thick, k)
+	return _paint(iron)
+
+
+static func _paint(iron: Iron) -> ArrayMesh:
+	var mesh := iron.mesh()
+	mesh.surface_set_material(0, Iron.steel())
+	return mesh
+
+
+## Built like a lock gate: a thin skin, uprights against it, girders across those and a crossed brace over all, the
+## same on both faces. Where the skin has rusted out the ribs still stand.
+static func _leaf(iron: Iron, middle: Vector3, wide: Vector3, tall: Vector3, out: Vector3, thick: float, side: int) -> void:
+	var x := wide.normalized()
+	var y := tall.normalized()
+	var turn := Basis(x, y, out)
+	var reach := thick * 0.5 + GIRDER_PROUD_M
+	var inner_w := wide.length() - EDGE_M * 2.0
+	var inner_h := tall.length() - EDGE_M * 2.0
+	var across := maxi(2, roundi(inner_w / PANEL_M))
+	var high := maxi(2, roundi(inner_h / PANEL_M))
+	var step := Vector2(inner_w / across, inner_h / high)
+	var corner := middle - x * inner_w * 0.5 - y * inner_h * 0.5
+	var spans := maxi(2, roundi(inner_h / GIRDER_M))
+	for i in across:
+		for j in high:
+			if iron.roll() < ROTTEN:
+				continue
+			for way: float in [-1.0, 1.0]:
+				iron.flat(corner + x * step.x * i + y * step.y * j + out * way * SKIN_M, x * step.x, y * step.y, out * way,
+					iron.tone(Iron.Rivets.EDGE, Iron.Paint.ORANGE, SKIN_OPEN))
+	for way: float in [-1.0, 1.0]:
+		iron.box(middle + x * way * (wide.length() - EDGE_M) * 0.5, Vector3(EDGE_M, tall.length(), reach * 2.0) * 0.5, turn, Iron.Paint.ORANGE)
+		iron.box(middle + y * way * (tall.length() - EDGE_M) * 0.5, Vector3(inner_w, EDGE_M, reach * 2.0) * 0.5, turn, Iron.Paint.ORANGE)
+		var deep := reach - SKIN_M
+		for k in range(1, across * 2):
+			var foot := corner + x * inner_w * k / (across * 2.0) + out * way * (SKIN_M + deep * 0.3)
+			iron.bar(foot, foot + y * inner_h, out, 0.24, deep * 0.6, Iron.Paint.ORANGE, 0.75)
+		for k in range(1, spans):
+			var from := corner + y * inner_h * k / spans + out * way * (SKIN_M + deep * 0.5)
+			iron.bar(from, from + x * inner_w, out, 0.5, deep, Iron.Paint.ORANGE, 0.95)
+		for lean: float in [-1.0, 1.0]:
+			var brace := x * inner_w + y * inner_h * lean
+			var along := brace.normalized()
+			iron.box(middle + out * way * (reach + (0.05 if lean > 0.0 else 0.03)), Vector3(brace.length() - 0.2, BRACE_M, 0.1) * 0.5,
+				Basis(along, out.cross(along), out), Iron.Paint.IRON, Iron.Rivets.ROWS)
+		iron.box(middle + out * way * (reach + 0.12), Vector3(1.5, 1.5, 0.06) * 0.5, turn, Iron.Paint.IRON, Iron.Rivets.GRID)
+	var hinge := middle + x * (wide.length() * 0.5 - 0.1) * (-1.0 if side == 0 else 1.0)
+	for share: float in [-0.36, 0.0, 0.36]:
+		iron.box(hinge + tall * share, Vector3(0.7, 0.5, reach * 2.0 + 0.12) * 0.5, turn, Iron.Paint.IRON, Iron.Rivets.GRID)
+
+
+static func _grate(iron: Iron, axes: Array[Vector3], thick: float) -> void:
+	var x := axes[0].normalized()
+	var z := axes[1].normalized()
+	var up := axes[2]
+	var wide := axes[0].length()
+	var long := axes[1].length()
+	var turn := Basis(x, up, z)
+	for way: float in [-1.0, 1.0]:
+		iron.box(x * way * (wide - EDGE_M) * 0.5, Vector3(EDGE_M, thick, long) * 0.5, turn, Iron.Paint.ORANGE)
+		iron.box(z * way * (long - EDGE_M) * 0.5, Vector3(wide - EDGE_M * 2.0, thick, EDGE_M) * 0.5, turn, Iron.Paint.ORANGE)
+		var brace := x * (wide - EDGE_M) + z * (long - EDGE_M) * way
+		iron.box(up * 0.02, Vector3(brace.length() - 0.3, thick - (0.0 if way > 0.0 else 0.02), BRACE_M) * 0.5,
+			Basis(brace.normalized(), up, brace.normalized().cross(up)), Iron.Paint.ORANGE, Iron.Rivets.ROWS)
+	var slats := roundi(long / SLAT_M)
+	for k in range(1, slats):
+		iron.box(z * (long * k / slats - long * 0.5) - up * 0.04, Vector3(wide - EDGE_M, thick - 0.1, 0.06) * 0.5, turn, Iron.Paint.IRON, Iron.Rivets.NONE)
+	for k in range(1, 5):
+		iron.box(x * (wide * k / 5.0 - wide * 0.5) - up * 0.07, Vector3(0.06, thick - 0.14, long - EDGE_M) * 0.5, turn, Iron.Paint.IRON, Iron.Rivets.NONE)
+
+
+## The iron round the opening. What is left of the plates hides inside them until they go.
+static func frame(size: Vector3) -> ArrayMesh:
+	var iron := _pile(size * 1.01)
+	var axes := _axes(size)
+	var x := axes[0].normalized()
+	var y := axes[1].normalized()
+	var out := axes[2]
+	var wide := axes[0].length()
+	var tall := axes[1].length()
+	var thick: float = size[size.min_axis_index()]
+	var turn := Basis(x, y, out)
+	var flush := _is_grate(size)
+	var deep := thick * 0.9 if flush else thick + 0.9
+	for way: float in [-1.0, 1.0]:
+		iron.box(x * way * (wide + JAMB_M) * 0.5, Vector3(JAMB_M, tall + JAMB_M * 2.0, deep) * 0.5, turn, Iron.Paint.CREAM, Iron.Rivets.EDGE)
+		if flush or way > 0.0:
+			iron.box(y * way * (tall + JAMB_M) * 0.5, Vector3(wide, JAMB_M, deep) * 0.5, turn, Iron.Paint.CREAM, Iron.Rivets.EDGE)
+	for edge in 4:
+		var inward: Vector3 = [x, -x, y, -y][edge]
+		var along := y if edge < 2 else x
+		var length := tall if edge < 2 else wide
+		var from := -inward * (wide if edge < 2 else tall) * 0.5
+		var run := -length * 0.5
+		while run < length * 0.5 - 1.0:
+			var strip := lerpf(0.4, 1.3, iron.roll())
+			if iron.roll() < 0.6:
+				var root := from + along * run
+				var bend := out * (iron.roll() - 0.5) * thick * 0.7
+				var tip := inward * lerpf(0.25, 0.95, iron.roll()) + along * (iron.roll() - 0.5) * 0.5 + bend
+				for way: float in [-1.0, 1.0]:
+					iron.torn(root + out * way * 0.01, root + along * strip + out * way * 0.01, root + tip, root + along * strip * 0.7 + tip * 0.6, out * way,
+						Iron.Paint.ORANGE)
+			run += strip + 0.2
+	return _paint(iron)
+
+
+## Plates and bars fly on with the ball, away from the way it went. `at` is where it struck, in the plate's own space.
+static func burst(parent: Node3D, place: Transform3D, size: Vector3, at: Vector3, carried: Vector3) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(place.origin)
+	var axes := _axes(size)
+	WorksSound.one_shot("works_grate_burst" if _is_grate(size) else "works_door_burst", parent, place * at)
+	var kinds: Array[ArrayMesh] = []
+	for k in 6:
+		var iron := Iron.new(dice)
+		if k < 4:
+			var x := axes[0].normalized() * dice.randf_range(1.0, 2.3)
+			var y := axes[1].normalized() * dice.randf_range(0.8, 2.0)
+			for way: float in [-1.0, 1.0]:
+				iron.torn((-x - y) * 0.5 + axes[2] * way * 0.02, (x - y * 0.8) * 0.5 + axes[2] * way * 0.02, (y - x * 0.7) * 0.5 + axes[2] * way * 0.02,
+					(x * 0.9 + y) * 0.5 + axes[2] * (way * 0.02 + 0.25), axes[2] * way, Iron.Paint.ORANGE)
+		else:
+			iron.bar(-axes[k - 4].normalized() * 1.4, axes[k - 4].normalized() * 1.4, axes[2], 0.3, 0.24, Iron.Paint.IRON if k == 4 else Iron.Paint.ORANGE)
+		kinds.append(_paint(iron))
+	for k in PIECES:
+		var spot := axes[0] * dice.randf_range(-0.45, 0.45) + axes[1] * dice.randf_range(-0.45, 0.45)
+		var away := spot - at
+		away -= axes[2] * away.dot(axes[2])
+		var reach := away.length() / size.length()
+		var shard := Shard.new()
+		var view := MeshInstance3D.new()
+		view.mesh = kinds[k % kinds.size()]
+		shard.add_child(view)
+		parent.add_child(shard)
+		shard.transform = place * Transform3D(Basis(), spot)
+		shard.speed = carried * lerpf(0.75, 0.2, sqrt(reach)) * dice.randf_range(0.7, 1.1) \
+			+ place.basis * away.normalized() * dice.randf_range(6.0, 15.0) + Vector3.UP * dice.randf_range(0.0, 6.0)
+		shard.spin = Vector3(dice.randf_range(-8.0, 8.0), dice.randf_range(-6.0, 6.0), dice.randf_range(-8.0, 8.0))

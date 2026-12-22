@@ -14,7 +14,13 @@
       "rows": [
         "powerhouse"
       ],
-      "lift": 0.5
+      "offset": [
+        17.2,
+        37.8,
+        38.6
+      ],
+      "lift": 0.5,
+      "unseen": true
     },
     {
       "set": "landmark_dam",
