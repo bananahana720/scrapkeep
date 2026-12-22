@@ -1,0 +1,49 @@
+{
+ "assets": [
+  {
+   "id": "fire_boiler",
+   "path": "res://assets/models/camp/fire_boiler.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fire_boiler.py",
+    "note": "Camp fire pit: half riveted boiler drum on cradle stones with grate, swinging kettle crane, and split wood pile."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Separate child nodes (grate, crane, wood_pile) plus base shell and concrete cradle stones."
+  },
+  {
+   "id": "fire_boiler_lod1",
+   "path": "res://assets/models/camp/fire_boiler_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fire_boiler.py",
+    "note": "Camp fire boiler LOD1 (~41% triangles)."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Matches LOD0 child node split (grate, crane, wood_pile, base iron and concrete)."
+  },
+  {
+   "id": "fire_boiler_lod2",
+   "path": "res://assets/models/camp/fire_boiler_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/fire_boiler.py",
+    "note": "Camp fire boiler LOD2 (~10% triangles)."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Matches LOD0 child node split (grate, crane, wood_pile, base iron and concrete)."
+  }
+ ]
+}
