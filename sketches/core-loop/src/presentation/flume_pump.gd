@@ -14,6 +14,15 @@ var _water := _paint("318b9f", 0.14)
 var _lid := Node3D.new()
 var _eye := Node3D.new()
 var _handle := Node3D.new()
+var _arm := Node3D.new()
+var _lamps: Array[MeshInstance3D] = []
+var _glow: MeshInstance3D
+var _pipe := Node3D.new()
+var _steam: Array[Node3D] = []
+var _lift := 0.0
+var _last := 0.0
+var _heat := 0.0
+var _yaw := 0.0
 var _jet := Node3D.new()
 var _wave := Node3D.new()
 var _ring: MeshInstance3D
@@ -65,31 +74,82 @@ func _drum(parent: Node3D, radius: float, height: float, y: float, mat: Material
 	return _part(parent, drum, Vector3.UP * y, mat, solid)
 
 
-func build(w) -> void:
-	name = "FlumePump"
-	top_level = true
-	global_position = w.mount_driver.pressure.origin
-	for node in [_lid, _eye, _jet, _wave]:
-		add_child(node)
-	_lid.add_child(_handle)
-	_drum(self, 4.5, 0.7, 0.35, _iron)
-	_drum(self, 3.9, 0.32, 0.75, _brass)
-	_drum(_lid, 4.4, 1.25, -3.25, _iron)
-	_drum(_lid, 4.55, 0.34, -3.75, _grip)
-	_drum(_lid, 3.65, 0.5, -2.55, _brass)
+# Revolve the skirt, shoulder and inner wall. Keep a clear bore for the rack.
+func _bell() -> void:
+	var profile := PackedVector2Array([Vector2(1.5, 0), Vector2(5.2, 0), Vector2(5.2, 0.6),
+			Vector2(4.55, 1.3), Vector2(4.0, 3.7), Vector2(2.7, 5.2), Vector2(1.5, 5.2), Vector2(1.5, 0)])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 48:
+		for j in range(1, profile.size()):
+			for k in [0, 1, 2, 2, 3, 0]:
+				var point := profile[j - 1 if k < 2 else j]
+				var angle := (i + (1 if k in [1, 2] else 0)) * TAU / 48.0
+				st.add_vertex(Vector3(0, point.y, point.x).rotated(Vector3.UP, angle))
+	st.generate_normals()
+	_iron.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_part(_lid, st.commit(), Vector3.ZERO, _iron)
+	for row in [[4.93, 0.59, _grip], [4.37, 2.6, _brass], [2.75, 5.1, _brass]]:
+		var rim := TorusMesh.new()
+		rim.inner_radius = row[0] - 0.3
+		rim.outer_radius = row[0] + 0.3
+		_part(_lid, rim, Vector3.UP * row[1], row[2])
+	for i in 12:
+		var angle := TAU * i / 12.0
+		var tooth := _block(_lid, Vector3(1.3, 0.75, 0.75), Vector3(0, 0.25, 4.85).rotated(Vector3.UP, angle), _brass)
+		tooth.rotation.y = angle
+		_teeth.append(tooth)
+
+
+func _tower() -> void:
+	_drum(self, 1.2, 15.5, 12.25, _iron)
+	for i in 4:
+		var angle := i * PI / 2.0
+		var rail := _block(self, Vector3(1.55, 15.4, 0.24), Vector3(0, 12.25, 1.05).rotated(Vector3.UP, angle), _brass)
+		rail.rotation.y = angle
+		for n in 10:
+			var lamp := _block(self, Vector3(1.35, 0.72, 0.32), Vector3(0, 6.8 + n * 1.35, 1.25).rotated(Vector3.UP, angle), _iron)
+			lamp.rotation.y = angle
+			_lamps.append(lamp)
+	_drum(self, 1.65, 0.55, 19.8, _brass)
+	_drum(self, 0.8, 1.9, 20.95, _iron)
+	_drum(self, 1.1, 0.42, 21.8, _grip)
+	_drum(_arm, 1.75, 0.9, 0, _brass)
+	_block(_arm, Vector3(4.8, 0.65, 0.8), Vector3(2.4, 0, 0), _brass)
+	_block(_handle, Vector3(0.44, 2.5, 0.44), Vector3.UP * 1.25, _brass)
 	var grip := TorusMesh.new()
 	grip.inner_radius = 1.55
 	grip.outer_radius = 2.36
 	_ring = _part(_handle, grip, Vector3.ZERO, _grip)
 	_ring.rotation.x = PI / 2.0
+	_pipe.position = Vector3(-3, 5, 0)
+	_drum(self, 1.05, 3.0, 0, _iron).transform = Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(-1.5, 5, 0))
+	_drum(_pipe, 1.05, 4.0, 0, _brass).transform = Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(-2, 0, 0))
+	_drum(_pipe, 1.36, 0.45, 0, _iron).rotation.z = PI / 2
+	var ring := TorusMesh.new()
+	ring.inner_radius = 4.5
+	ring.outer_radius = 5.1
+	_glow = _part(self, ring, Vector3.UP * 0.14, _grip, false)
+	for i in 4:
+		var steam: Node3D = preload("res://src/presentation/world_fx/world_fx_anchor.gd").make("dig_vent")
+		add_child(steam)
+		steam.position = Vector3(0, 1, 4.3).rotated(Vector3.UP, i * PI / 2.0)
+		_steam.append(steam)
+
+
+func build(w) -> void:
+	name = "FlumePump"
+	top_level = true
+	global_position = w.mount_driver.pressure.origin
+	for node in [_lid, _eye, _arm, _handle, _pipe, _jet, _wave]:
+		add_child(node)
+	_drum(self, 4.5, 0.7, 0.35, _iron)
+	_drum(self, 3.9, 0.32, 0.75, _brass)
+	_bell()
+	_tower()
 	_drum(_eye, 2.85, 3.4, 0, _cold, false)
 	for y in [-1.25, 0, 1.25]:
 		_drum(_eye, 3.05, 0.22, y, _white, false)
-	for i in 12:
-		var angle := TAU * i / 12.0
-		var tooth := _block(_lid, Vector3(1.25, 0.86, 0.7), Vector3(0, -3.13, 4.24).rotated(Vector3.UP, angle), _brass)
-		tooth.rotation.y = angle
-		_teeth.append(tooth)
 	for radius in [11.0, 19.0, 28.0]:
 		var track := Node3D.new()
 		add_child(track)
@@ -128,13 +188,35 @@ func pose(w, driver) -> void:
 	var swing = driver.swing
 	var pressure = driver.pressure
 	var camera := get_viewport().get_camera_3d()
-	_lid.global_position = driver.grip_point()
+	var dt: float = maxf(driver.clock - _last, 0.0)
+	_last = driver.clock
+	_lift = move_toward(_lift, 1.0 if w.staggered() else swing.lift, 2.6 * dt)
+	_lid.position.y = 0.65 + _lift * 9.85
+	_lid.rotation.y = _lift * PI / 2.0
 	_eye.global_position = driver.core_point()
-	_eye.scale.y = 1.0 if w.staggered() else maxf(0.03, swing.lift * 0.75)
-	_eye.visible = w.staggered() or swing.lift > 0.0
+	_eye.visible = _lift > 0.04
+	_eye.scale.y = maxf(0.03, _lift)
+	_glow.visible = _lift > 0.03
+	_glow.scale = Vector3(1.0 + _lift, 0.55, 1.0 + _lift)
+	for steam in _steam:
+		steam.visible = _lift > 0.15
+	_handle.global_position = driver.grip_point()
+	_handle.visible = not w.staggered()
+	_arm.position.y = _handle.position.y + 2.5
 	if camera != null:
 		var look := camera.global_position - _handle.global_position
-		_handle.rotation.y = atan2(look.x, look.z)
+		if _handle.position.length_squared() > _handle.position.y * _handle.position.y + 0.01:
+			look = _handle.position
+		_yaw = rotate_toward(_yaw, atan2(look.x, look.z), 3.0 * dt)
+	_handle.rotation.y = _yaw
+	_arm.rotation.y = _yaw - PI / 2.0
+	_arm.scale.x = maxf(1.0, Vector2(_handle.position.x, _handle.position.z).length() / 4.8)
+	_heat = move_toward(_heat, swing.heat, 4.0 * dt)
+	for i in _lamps.size():
+		var n := i % 10
+		var lit := n < _heat * 10
+		_lamps[i].material_override = (_hot if n >= 5 else _grip) if lit else _iron
+		_lamps[i].scale.x = 1.4 if lit else 0.75
 	_ring.material_override = _hot if swing.ready() else _grip
 	for i in _teeth.size():
 		_teeth[i].material_override = _grip if i < swing.lift * _teeth.size() else _brass
@@ -199,12 +281,21 @@ func break_span(phase: int, dropped: bool, root: Node3D) -> void:
 		fall.tween_property(span, "position", span.position + Vector3(-5, -26, -12), 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		fall.parallel().tween_property(span, "rotation:z", 1.4, 1.0)
 		fall.tween_callback(span.hide)
+	if phase == 2:
+		var snap := _pipe.create_tween()
+		snap.tween_property(_pipe, "rotation:z", PI * 0.45, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		snap.tween_property(_pipe, "position:y", -3.0, 0.34)
 	if phase != 3:
 		return
 	_ended = true
 	var events = get_parent().fleet.events()
 	events.stage_entered.connect(queue_free.unbind(2), CONNECT_ONE_SHOT)
 	reparent(root, true)
+	_handle.hide()
+	_arm.hide()
+	_glow.hide()
+	for steam in _steam:
+		steam.hide()
 	_eye.hide()
 	_wave.hide()
 	_jet.hide()
@@ -212,8 +303,8 @@ func break_span(phase: int, dropped: bool, root: Node3D) -> void:
 		track.hide()
 	var blow := _lid.create_tween()
 	blow.tween_property(_lid, "position", Vector3(0, 30, 0), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	blow.tween_property(_lid, "position", Vector3(-15, 5, 24), 0.78).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	blow.parallel().tween_property(_lid, "rotation:z", PI * 0.5, 0.78)
+	blow.tween_property(_lid, "position", Vector3(-15, 5.2, 24), 0.78).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	blow.parallel().tween_property(_lid, "rotation", Vector3(0, 0, PI * 0.5), 0.78)
 
 
 func _process(_delta: float) -> void:
