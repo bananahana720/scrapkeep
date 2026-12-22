@@ -21,8 +21,10 @@ const PARKS := {
 		"bed": [Vector2(-640, -74), Vector2(395, -102)], "seed": Vector2(0, -20), "box": Rect2(-404, -664, 712, 1088),
 		"low": 27.0, "high": 43.0, "top": 66.0,
 		"domes": [{"at": Vector2(0, -10), "r": 150.0, "high": 60.0}, {"at": Vector2(0, 350), "r": 150.0, "high": 58.0},
-			{"at": Vector2(-235, -590), "r": 120.0, "high": 56.0}],
-		"holes": [{"at": Vector2(-256, -582), "r": 50.0, "open": true}, {"at": Vector2(-188, -440), "r": 11.0}, {"at": Vector2(-7, -336), "r": 17.0},
+			{"at": Vector2(-235, -590), "r": 120.0, "high": 56.0},
+			# Room for a slow ball on the west gallery's steam jet, which flies 40 m high.
+			{"at": Vector2(-128, -84), "r": 60.0, "high": 58.0}],
+		"holes": [{"at": Vector2(-256, -582), "r": 50.0, "open": true}, {"at": Vector2(-188, -440), "r": 11.0}, {"at": Vector2(-7, -336), "r": 17.0, "bright": true},
 			{"at": Vector2(-318, -190), "r": 20.0}, {"at": Vector2(205, -180), "r": 14.0}, {"at": Vector2(-12, 34), "r": 25.0},
 			{"at": Vector2(64, -4), "r": 13.0, "open": true}, {"at": Vector2(172, 62), "r": 12.0}, {"at": Vector2(-226, 6), "r": 13.0},
 			{"at": Vector2(-84, 128), "r": 13.0}, {"at": Vector2(74, 236), "r": 15.0}, {"at": Vector2(-10, 372), "r": 50.0}]},
@@ -50,7 +52,9 @@ const RIM_SIDES := 48
 const SLAB_HOLE_M := 8.6
 const SLAB_REACH_M := 36.0
 const SLAB_THICK_M := 1.8
-const SHAFT_ALPHA := 0.16
+## Dust in the light under a hole. The one marked `bright` stands over the corkscrew's mouth and says: there.
+const SHAFT_ALPHA := 0.08
+const BRIGHT_ALPHA := 0.16
 ## Share of the hole's radius and metres above its edge, up the throat to the land above.
 const THROAT := [Vector2(1.05, 0.8), Vector2(0.99, 4.0), Vector2(1.10, 6.5), Vector2(1.03, 10.0), Vector2(1.17, 13.0)]
 const ROADS := ["tunnel", "half_pipe", "kicker"]
@@ -444,5 +448,5 @@ func _shaft(index: int) -> void:
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = norms
 	arrays[Mesh.ARRAY_TEX_UV] = marks
-	_made.append({"name": "SkylightShaft_%d" % index, "arrays": arrays, "alpha": SHAFT_ALPHA,
+	_made.append({"name": "SkylightShaft_%d" % index, "arrays": arrays, "alpha": BRIGHT_ALPHA if hole.has("bright") else SHAFT_ALPHA,
 		"shaft": {"from": from, "tall": from.y - float(_height.call(hole["at"])) + 1.0}})

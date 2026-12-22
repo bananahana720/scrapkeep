@@ -100,13 +100,14 @@ func _run() -> void:
 					"%d low of %d lenses" % [low, fx.lamp_centres.size()])
 				if stage == 4:
 					var globes := scenery.find_child("LampGlobes", true, false) as MultiMeshInstance3D
-					var dark := []
-					if globes != null:
-						for i in globes.multimesh.instance_count:
-							var globe := globes.multimesh.get_instance_transform(i).origin
-							if not fx.lamp_centres.any(func(at: Vector3) -> bool: return at.is_equal_approx(globe)):
-								dark.append(globe.round())
-					_t.check("every lamp post on the Sinkhole's road gives light", globes != null and globes.multimesh.instance_count >= 14 and dark.is_empty(), "dark: %s" % [dark])
+					# Headless drawing keeps no instance places, so the posts come from the rows they are built from.
+					var posts: Array = scenery.get_script().get_script_constant_map().get("LAMP_STRINGS", []).reduce(func(all: Array, string: Array) -> Array: return all + string, [])
+					var dark := posts.filter(func(post: Vector2) -> bool:
+						return not fx.lamp_centres.any(func(at: Vector3) -> bool:
+							return Vector2(at.x, at.z).distance_to(post) < 0.1 and absf(at.y - sites.height(post) - 4.62) < 0.5))
+					_t.check("every lamp post on the Sinkhole's road gives light",
+						posts.size() >= 14 and globes != null and globes.multimesh.instance_count == posts.size() and dark.is_empty(),
+						"%d posts, dark: %s" % [posts.size(), dark])
 				_t.check("stage %d cut faces raise grit" % stage, fx.faces.size() >= 6 and fx.grit.size() == 2, "%d faces" % fx.faces.size())
 				_t.check("stage %d's dig effects are live on entry" % stage, fx.active and fx.available)
 			3:

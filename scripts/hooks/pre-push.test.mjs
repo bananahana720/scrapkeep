@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {
   HIGH_LOAD_RATIO,
   HOOK_BUDGET_S,
@@ -9,6 +13,7 @@ import {
   isHighLoad,
   parseHookArgs,
   parsePushStdin,
+  writtenFiles,
   planHookChecks,
 } from "./pre-push.mjs";
 
@@ -68,6 +73,7 @@ test("planHookChecks selects only matching checks and keeps doc/sketch deletions
   );
   assert.deepEqual(deletedDocAndJs, {
     jsFiles: [],
+    scripts: ["sketches/core-loop/src/removed.gd"],
     hasSketch: true,
     hasDocsOrPkg: true,
     hasUiAudit: false,
@@ -78,6 +84,7 @@ test("planHookChecks selects only matching checks and keeps doc/sketch deletions
   const jsOnly = planHookChecks(["scripts/ci/affected.mjs"], (f) => existing.has(f));
   assert.deepEqual(jsOnly, {
     jsFiles: ["scripts/ci/affected.mjs"],
+    scripts: [],
     hasSketch: false,
     hasDocsOrPkg: false,
     hasUiAudit: false,
@@ -90,6 +97,7 @@ test("planHookChecks selects only matching checks and keeps doc/sketch deletions
   );
   assert.deepEqual(knownFailing, {
     jsFiles: [],
+    scripts: [],
     hasSketch: false,
     hasDocsOrPkg: true,
     hasUiAudit: false,
@@ -100,6 +108,7 @@ test("planHookChecks selects only matching checks and keeps doc/sketch deletions
   const nearMissLedger = planHookChecks(["docs/KNOWN-FAILING.tsv"], (f) => existing.has(f));
   assert.deepEqual(nearMissLedger, {
     jsFiles: [],
+    scripts: [],
     hasSketch: false,
     hasDocsOrPkg: false,
     hasUiAudit: false,
@@ -113,6 +122,7 @@ test("planHookChecks selects only matching checks and keeps doc/sketch deletions
   );
   assert.deepEqual(uiAndBriefs, {
     jsFiles: [],
+    scripts: [],
     hasSketch: true,
     hasDocsOrPkg: true,
     hasUiAudit: true,
@@ -241,4 +251,53 @@ test("executeHookPlan runs all planned checks strictly with zero skipped checks 
   );
   assert.equal(scriptsOnly.ok, false);
   assert.deepEqual(scriptsOnly.ranLabels, ["oxfmt(1)", "oxlint(1)", "check:node-arch"]);
+});
+
+test("a changed script is handed to the load check, and a failure there stops the push", () => {
+  const ran = [];
+  const result = executeHookPlan(
+    { jsFiles: [], scripts: ["sketches/core-loop/src/a.gd"] },
+    {
+      cwd: "/repo",
+      spawn: (cmd, args) => {
+        ran.push(args);
+        return { status: 1 };
+      },
+    },
+  );
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.ranLabels, ["load(1)"]);
+  assert.match(ran[0][0], /load-check\.mjs$/);
+  assert.deepEqual(ran[0].slice(1), ["sketches/core-loop/src/a.gd"]);
+});
+
+test("a merged trunk is not loaded again, but what the merge itself changed is", () => {
+  const cwd = mkdtempSync(path.join(os.tmpdir(), "pre-push-merge-"));
+  try {
+    const git = (...args) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
+        cwd,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    const commit = (file, body) => {
+      writeFileSync(path.join(cwd, file), body);
+      git("add", file);
+      git("commit", "-q", "-m", file);
+    };
+    git("init", "-q", "-b", "main");
+    commit("both.gd", "a\n\n\n\n\n\nz\n");
+    git("branch", "trunk");
+    commit("both.gd", "mine\n\n\n\n\n\nz\n");
+    const published = git("rev-parse", "HEAD");
+    git("switch", "-q", "trunk");
+    commit("theirs.gd", "theirs\n");
+    commit("both.gd", "a\n\n\n\n\n\ntheirs\n");
+    const trunk = git("rev-parse", "HEAD");
+    git("switch", "-q", "main");
+    git("merge", "-q", "--no-edit", "trunk");
+    assert.deepEqual([...writtenFiles(["HEAD", "--not", published, trunk], { cwd })], ["both.gd"]);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
 });

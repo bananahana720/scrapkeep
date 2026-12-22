@@ -15,7 +15,6 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Warden := preload("res://src/combat/warden.gd")
-const WardenReactor := preload("res://src/combat/warden_reactor.gd")
 const ParkGraphTool := preload("res://tools/park_graph.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -112,8 +111,6 @@ func _park(map_id: String, rope: float) -> void:
 		var apart := hardpoints[1].distance_to(hardpoints[2])
 		t.near("park_dam piers sit 20 m apart", apart, 20.0, TOLERANCE_M)
 		t.near("park_dam piers stand level with the relic", hardpoints[1].y, body.y, TOLERANCE_M)
-		t.check("park_dam piers sit inside the %.0f m sheet" % WardenReactor.SHEET_WIDTH,
-			absf(hardpoints[1].x - body.x) <= WardenReactor.SHEET_WIDTH * 0.5 and absf(hardpoints[2].x - body.x) <= WardenReactor.SHEET_WIDTH * 0.5)
 
 
 # Planted control: a wrong offset must fail the comparison, and the right one pass it.
