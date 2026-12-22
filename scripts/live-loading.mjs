@@ -5,8 +5,10 @@ import {
   pipelineTotals,
   rosterWindow,
 } from "./lib/live-loading.mjs";
-import { spawn } from "node:child_process";
+import { explain, filesUnder, parseSamples, standstills, threadLook } from "./lib/standstill.mjs";
+import { spawn, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { hardenGamescopeLaunch } from "./dev-console.mjs";
 import { REPO_ROOT } from "./lib/cli.mjs";
@@ -19,7 +21,10 @@ import {
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
   console.log(
-    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss] [--ride] [--early-play] [--film] [--plant-live-stall | --plant-menu-stall]",
+    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss [--before-boss=SECONDS]] [--ride] [--early-play] [--why] [--film] [--plant-live-stall | --plant-menu-stall]",
+  );
+  console.log(
+    "--why names what the game's threads and the driver did in every standstill over 0.3 s.",
   );
   console.log("Build the Linux proof executable with npm run sketch:export -- --self-play.");
   process.exit(0);
@@ -27,6 +32,9 @@ if (args.includes("--help")) {
 const exe = args.find((a) => a.startsWith("--exe="))?.slice(6);
 const stage = Number(args.find((a) => a.startsWith("--stage="))?.slice(8) ?? 2);
 const film = args.includes("--film");
+const beforeBoss = Number(args.find((a) => a.startsWith("--before-boss="))?.slice(14) ?? 0);
+const why = args.includes("--why");
+const SAMPLE_HZ = 99;
 const ride = args.includes("--ride");
 const earlyPlay = args.includes("--early-play");
 if (ride && stage !== 2) throw new Error("--ride follows the Dam into stage 2.");
@@ -43,6 +51,7 @@ const warm = args.find((a) => a.startsWith("--warm-from="))?.slice(12);
 if (warm && cold30) throw new Error("--cold-30 requires a fresh cache.");
 env.HOME = path.join(dir, "home");
 mkdirSync(env.HOME);
+const stores = () => filesUnder(dir).filter(({ file }) => /cache|vulkan/.test(file));
 Object.assign(env, { __GL_SHADER_DISK_CACHE_PATH: env.XDG_CACHE_HOME });
 if (warm) {
   for (const cache of [
@@ -53,6 +62,15 @@ if (warm) {
     cpSync(path.join(warm, cache), path.join(dir, cache), { recursive: true });
   }
 }
+const storesBefore = stores();
+if (!warm && storesBefore.length) throw new Error("A cold run needs empty shader stores.");
+// quirk: A fresh machine has not read the game's file yet, so its copy in memory goes too.
+if (!warm && exe) spawnSync("dd", ["if=" + path.resolve(exe), "iflag=nocache", "count=0"]);
+const machine = () => ({
+  load: +os.loadavg()[0].toFixed(1),
+  freeGb: +(os.freemem() / 2 ** 30).toFixed(1),
+});
+const machineBefore = machine();
 const spec = hardenGamescopeLaunch(
   {
     command: "gamescope",
@@ -73,7 +91,7 @@ const spec = hardenGamescopeLaunch(
       "--",
       "sh",
       "-c",
-      'echo LIVE_START; exec "$@"',
+      'echo LIVE_START pid=$$; exec "$@"',
       "game",
       ...(exe
         ? [path.resolve(exe)]
@@ -91,6 +109,7 @@ const spec = hardenGamescopeLaunch(
       ...(ride ? ["--live-ride"] : []),
       ...(earlyPlay ? ["--live-early-play"] : []),
       ...(boss ? ["--live-boss"] : []),
+      ...(beforeBoss ? ["--live-before-boss=" + beforeBoss] : []),
       ...(args.includes("--plant-menu-stall") ? ["--plant-menu-stall"] : []),
       ...(args.includes("--plant-live-stall") ? ["--plant-live-stall"] : []),
     ],
@@ -101,12 +120,31 @@ const child = spawn(spec.command, spec.args, { env: spec.env, detached: true });
 let output = "",
   video,
   started,
+  startedMs,
   previous,
   firstMotion,
   lastMotion,
   still = 0,
   at = 0;
 const changes = [];
+const lines = [];
+const looks = [];
+let gamePid, sampler, looking;
+function watchThreads(pid) {
+  gamePid = pid;
+  sampler = spawn(
+    "perf",
+    [
+      ...["record", "-q", "-e", "cycles:u", "-F", String(SAMPLE_HZ), "-k", "CLOCK_MONOTONIC"],
+      ...["-p", String(pid), "-o", path.join(dir, "perf.data")],
+    ],
+    { stdio: "ignore" },
+  );
+  looking = setInterval(() => {
+    const look = threadLook(pid);
+    if (look) looks.push({ at: elapsed(), ...look });
+  }, 50);
+}
 const phases = [{ name: "title", at: 0, startup: true }];
 const markers = new Map([
   ["LIVE_PILOT ms=", "pilot"],
@@ -229,13 +267,24 @@ function capture(node) {
 for (const stream of [child.stdout, child.stderr])
   stream.on("data", (data) => {
     output += data;
-    if (!started && output.includes("LIVE_START")) started = performance.now();
+    const start = !started && /LIVE_START pid=(\d+)/.exec(output);
+    if (start) {
+      started = performance.now();
+      startedMs = Number(process.hrtime.bigint()) / 1e6;
+      if (why) watchThreads(+start[1]);
+    }
+    if (started)
+      for (const text of String(data).split("\n")) if (text) lines.push({ at: elapsed(), text });
     const node = !video && /stream available on node ID: (\d+)/.exec(output);
     if (node) capture(node[1]);
     if (started) {
       for (const [key, name] of markers) {
         if (!output.includes(key)) continue;
-        phases.push({ name, at: elapsed(), startup: name === "pilot" || name === "launch" });
+        phases.push({
+          name,
+          at: elapsed(),
+          startup: name === "pilot" || name === "launch",
+        });
         markers.delete(key);
       }
     }
@@ -243,6 +292,8 @@ for (const stream of [child.stdout, child.stderr])
   });
 const code = await new Promise((resolve) => child.on("close", resolve));
 clearTimeout(timeout);
+clearInterval(looking);
+if (sampler && sampler.exitCode === null) await new Promise((done) => sampler.on("close", done));
 if (!video?.killed) video?.kill(film ? "SIGINT" : "SIGTERM");
 writeFileSync(path.join(dir, "play.log"), output);
 const ms = (name) => Number(new RegExp(name + " ms=(\\d+)").exec(output)?.[1]);
@@ -267,12 +318,46 @@ const plays = [...output.matchAll(/LIVE_PLAY stage=(\d+) samples=(\d+) max_us=(\
 );
 const { stillByPhase, startupStill } = pictureGaps(changes, phases);
 const compilations = pipelineTotals(output);
+const still300 = standstills(changes, 300);
+if (why) {
+  const report = spawnSync(
+    "perf",
+    ["script", "-i", path.join(dir, "perf.data"), "-F", "tid,time,ip,dso"],
+    { encoding: "utf8", maxBuffer: 2 ** 30 },
+  );
+  const samples = parseSamples(report.stdout ?? "", startedMs);
+  const seen = { looks, samples, lines, mainTid: gamePid, hz: SAMPLE_HZ };
+  writeFileSync(
+    path.join(dir, "why.json"),
+    JSON.stringify(
+      {
+        samples: samples.length,
+        stalls: still300.map((s) => explain(s, seen)),
+      },
+      null,
+      1,
+    ),
+  );
+  writeFileSync(path.join(dir, "looks.json"), JSON.stringify(looks));
+}
+const storesAfter = stores();
+writeFileSync(
+  path.join(dir, "stores.json"),
+  JSON.stringify({ storesBefore, storesAfter }, null, 1),
+);
+writeFileSync(
+  path.join(dir, "timeline.log"),
+  lines.map((line) => String(line.at).padStart(7) + " " + line.text).join("\n"),
+);
 writeFileSync(
   path.join(dir, "motion.json"),
   JSON.stringify({ changes, phases, stillByPhase, compilations }),
 );
 console.log({
   dir,
+  machine: [machineBefore, machine()],
+  storeFiles: [storesBefore.length, storesAfter.length],
+  standstills: still300.map(({ from, to }) => `${to - from} ms at ${from}`),
   stillByPhase,
   startupStill,
   startupFrames,
@@ -291,6 +376,7 @@ console.log({
   pilotToRoll: rolling - pick,
   stageChange: roll - change,
   arena,
+  arenaFinishedAhead: /LIVE_AHEAD finished=(\d)/.exec(output)?.[1],
   retry,
   title,
   still,

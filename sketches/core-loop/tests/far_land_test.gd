@@ -22,9 +22,10 @@ func _initialize() -> void:
 func _run() -> void:
 	var early := Node3D.new()
 	root.add_child(early)
-	FarLand.stand(early, "park_dam", Environment.new())
+	var guest := MeshInstance3D.new()
+	FarLand.stand(early, "park_dam", Environment.new(), [guest] as Array[MeshInstance3D])
 	early.free()
-	t.check("a stage may leave while its far land loads", true)
+	t.check("a stage that leaves while its far land loads takes the waiting guests with it", not is_instance_valid(guest))
 	var other := Node3D.new()
 	root.add_child(other)
 	FarLand.stand(other, "no_such_park", Environment.new())
