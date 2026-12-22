@@ -76,22 +76,25 @@ static func _parts() -> Dictionary:
 
 func _pose() -> void:
 	var progress := 0.0
-	if windup_pose_enabled and not _dead and not is_queued_for_deletion():
+	if not _dead and not is_queued_for_deletion():
 		if phase == Phase.WARN:
 			progress = clampf(_warn_progress(), 0.0, 1.0)
 		elif phase == Phase.LIVE:
 			progress = 1.0
 	var travel := smoothstep(0.0, 1.0, progress)
 	_set_wall(_wall_rest.interpolate_with(_wall_full, travel))
+	if not windup_pose_enabled:
+		travel = 0.0
 	_body.transform = Transform3D(Basis.from_scale(Vector3(1.0, lerpf(1.0, 0.85, travel), 1.0)),
 		Vector3(0.0, -0.165 * travel, 0.0))
 	_paint_rim()
 
 
 func _set_wall(pose: Transform3D) -> void:
-	if not _wall.transform.is_equal_approx(pose):
-		_wall.transform = pose
+	# The attack clock drives the shield even when the visual wind-up is disabled.
+	if not shape_owner_get_transform(_shield).is_equal_approx(pose):
 		shape_owner_set_transform(_shield, pose)
+	_wall.transform = pose if windup_pose_enabled else _wall_rest
 
 
 func vault_open() -> bool:
