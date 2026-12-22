@@ -886,7 +886,7 @@ func cue_state() -> String:
 	if not body_cue_enabled or _dead:
 		return ""
 	if state == State.WINDUP:
-		return "will_break"
+		return "windup"
 	if _interrupted_left > 0.0:
 		return "interrupted"
 	return ""

@@ -690,6 +690,7 @@ const STATE_ROWS := {
 	"chunk_shatter": {"color": "live", "motion": "none", "shape": "burst", "sound": "shatter", "verb": NONE, "word": ""},
 	"latched": {"color": "live", "motion": "steady", "shape": "diamond", "sound": NONE, "verb": NONE, "word": ""},
 	"will_break": {"color": "live", "motion": "pulse", "shape": "bar", "sound": NONE, "verb": NONE, "word": ""},
+	"windup": {"color": "hazard", "motion": "pulse", "shape": "bar", "sound": NONE, "verb": NONE, "word": ""},
 	"open": {"color": "live", "motion": "steady", "shape": "core", "sound": "boss_weak_hit", "verb": NONE, "word": ""},
 	"glancing": {"color": "slate", "motion": "none", "shape": "burst", "sound": "clank", "verb": NONE, "word": ""},
 	"interrupted": {"color": "live", "motion": "none", "shape": "star", "sound": NONE, "verb": NONE, "word": ""},
