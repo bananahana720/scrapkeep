@@ -57,8 +57,8 @@ def build_frame():
     cbox(iron, "sluice_iron", (1.15, 1.92, 1.15), (0.0, 9.65, 0.0), fl.C_IRON_DK, ch=0.03)
     gcyl(iron, "sluice_iron", 0.14, 0.14, 1.90, (0.0, 10.25, 0.80), fl.C_IRON_BRIGHT, segs=8, rot=(math.pi * 0.5, 0.0, 0.0))
     # Big spoked hand wheel facing +Z at (0, 10.25, 1.55) — closed manifold octagonal-cross-section torus!
-    wheel_r = 1.28
-    tube_r = 0.095
+    wheel_r = 1.36
+    tube_r = 0.135
     segs = 16
     tube_segs = 6
     rings = []

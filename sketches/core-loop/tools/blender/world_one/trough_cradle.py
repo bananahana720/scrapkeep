@@ -45,9 +45,9 @@ def build_base():
                 cbox(timber, "timber", (0.68, y_top - y_bot, 1.05), (x, (y_top + y_bot) * 0.5, 0.0), fl.C_TIMBER_WET, ch=0.03)
         # Two short vertical cheek posts standing outside the trough wall up to top lip (y = 10.1 m)
         cbox(timber, "timber", (0.64, 11.45, 0.92), (sx * 8.68, 4.45, 0.0), fl.C_TIMBER_MID, ch=0.035)
-        # Horizontal strut tying cheek post solidly into saddle wall at mid & upper heights
-        cbox(timber, "timber", (1.25, 0.46, 0.86), (sx * 8.20, 7.05, 0.0), fl.C_TIMBER_DRY, ch=0.025)
-        cbox(timber, "timber", (1.65, 0.46, 0.86), (sx * 7.95, 9.75, 0.0), fl.C_TIMBER_DRY, ch=0.025)
+        # Horizontal strut tying cheek post solidly into outer saddle wall (outside inner rim x=7.344!)
+        cbox(timber, "timber", (0.95, 0.46, 0.86), (sx * 8.28, 7.05, 0.0), fl.C_TIMBER_DRY, ch=0.025)
+        cbox(timber, "timber", (1.12, 0.46, 0.86), (sx * 8.22, 9.75, 0.0), fl.C_TIMBER_DRY, ch=0.025)
         # Angled knee braces supporting cheek posts down onto cap beam outer shoulders
         gbeam(timber, "timber", (sx * 6.10, -1.15, 0.0), (sx * 8.62, 3.85, 0.0), 0.48, fl.C_TIMBER_MID)
         gbeam(timber, "timber", (sx * 5.70, -1.15, 0.0), (sx * 7.85, 1.85, 0.0), 0.42, fl.C_TIMBER_WET)

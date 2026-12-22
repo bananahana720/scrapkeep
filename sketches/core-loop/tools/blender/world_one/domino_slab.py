@@ -205,23 +205,26 @@ def build_domino_wedge():
         (3, 0, 4, 7),  # -X side
     )
     fs = [wood.bm.faces.new(tuple(vs[i] for i in q)) for q in quads]
-    wood.paint(fs, "timber", fl.C_TIMBER_MID)
+    wood.paint(fs, "timber", fl.C_TIMBER_DRY)
 
     # Heavy forged iron nose bumper cap + side strapping bands inviting a high-speed ram!
     cbox(iron, "sluice_iron", (3.08, 0.56, 0.62), (0.0, 0.28, -1.78), fl.C_IRON_BRIGHT, ch=0.03)
     cbox(iron, "sluice_iron", (3.10, 0.34, 4.10), (0.0, 0.52, 0.0), fl.C_IRON_DK, ch=0.025)
     cbox(iron, "sluice_iron", (3.12, 0.32, 2.80), (0.0, 1.30, 0.62), fl.C_RUST, ch=0.02)
     # Iron flag pole bolted solidly into tall rear heel
-    gcyl(iron, "sluice_iron", 0.09, 0.09, 2.45, (0.0, 3.02, 1.55), fl.C_IRON_DK, segs=8)
+    gcyl(iron, "sluice_iron", 0.09, 0.09, 2.85, (0.0, 3.22, 1.55), fl.C_IRON_DK, segs=8)
 
     # Finish weathered timber & iron FIRST so bright warning flag & strike stripe keep crisp red/cream!
-    fl.paint_flume_weather(wood, wet_y=0.9, crust_strength=0.08)
-    fl.paint_flume_weather(iron, wet_y=0.8, crust_strength=0.0)
+    fl.paint_flume_weather(wood, wet_y=0.4, crust_strength=0.04)
+    fl.paint_flume_weather(iron, wet_y=0.5, crust_strength=0.0)
 
-    # High-visibility painted warning pennant + cream chevron + strike stripe on matte wood slot (strictly 2 draws!)
-    cbox(wood, "timber", (0.14, 0.92, 1.48), (0.0, 3.55, 0.85), fl.C_HAZARD, ch=0.015)
-    cbox(wood, "timber", (0.18, 0.22, 1.15), (0.0, 3.55, 0.88), fl.C_NUM_PAINT, ch=0.01)
-    cbox(wood, "timber", (2.60, 0.34, 0.14), (0.0, 0.30, -2.06), fl.C_HAZARD, ch=0.01)
+    # High-visibility painted warning pennant angled outward so it reads BOTH front-on and side-on!
+    cbox(wood, "timber", (1.68, 0.96, 0.14), (0.72, 4.02, 1.55), fl.C_HAZARD, ch=0.015)
+    cbox(wood, "timber", (1.28, 0.22, 0.18), (0.72, 4.02, 1.55), fl.C_NUM_PAINT, ch=0.01)
+    cbox(wood, "timber", (2.68, 0.42, 0.16), (0.0, 0.32, -2.08), fl.C_HAZARD, ch=0.01)
+    # Side chevron bars on both flanks so players rolling past at speed spot "HIT THIS WEDGE"
+    for sx in (-1.0, 1.0):
+        cbox(wood, "timber", (0.14, 0.44, 3.10), (sx * 1.48, 0.92, 0.15), fl.C_HAZARD, ch=0.01)
 
     fl.finish_flume(wood, (0.0, 0.0, 0.0), parent=root, weather=False)
     fl.finish_flume(iron, (0.0, 0.0, 0.0), parent=root, weather=False)
