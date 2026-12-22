@@ -235,7 +235,8 @@ func invalidate_ground() -> void:
 func ground_at(point: Vector3) -> float:
 	if not ground.is_valid():
 		return centre.y
-	var key := Vector2i(roundi(point.x * 50.0), roundi(point.z * 50.0))
+	# A shaft lip can be a full storey below a point in the same 2 cm cell.
+	var key := Vector2(point.x, point.z)
 	var cached = _ground_cache.get(key)
 	if cached != null:
 		return float(cached)
@@ -255,7 +256,7 @@ func _ground_many_cached(points: PackedVector2Array) -> PackedFloat64Array:
 	var miss_pts := PackedVector2Array()
 	for i in n:
 		var p := points[i]
-		var key := Vector2i(roundi(p.x * 50.0), roundi(p.y * 50.0))
+		var key := p
 		var cached = _ground_cache.get(key)
 		if cached != null:
 			out[i] = float(cached)
@@ -270,7 +271,7 @@ func _ground_many_cached(points: PackedVector2Array) -> PackedFloat64Array:
 				out[miss_idx[k]] = h
 				if _ground_cache.size() < 2048:
 					var p := miss_pts[k]
-					_ground_cache[Vector2i(roundi(p.x * 50.0), roundi(p.y * 50.0))] = h
+					_ground_cache[p] = h
 		else:
 			for k in miss_pts.size():
 				var p := miss_pts[k]
