@@ -280,12 +280,13 @@ func _queue_intro(zone: String, warden: bool) -> void:
 	_flush_intro()
 
 
-func _waits() -> bool:
+# A danger call does not wait for a thrown or just-hit ball to settle.
+func _waits(urgent := false) -> bool:
 	if get_tree().paused or _close_up():
 		return true
 	var busy = _busy()
 	# A line starts over a message or a note, never over a find's card already up: it waits.
-	if busy != null and _game.flow.in_play() and not busy.open_to(SLOT, busy.Rank.FIND):
+	if busy != null and _game.flow.in_play() and not busy.open_to(SLOT, busy.Rank.BOSS if urgent else busy.Rank.FIND):
 		return true
 	var opening = _game.get("opening")
 	return opening != null and opening.waits("moss")
@@ -312,7 +313,7 @@ func _holds_card() -> bool:
 		return true
 	if not busy.lost.is_connected(_on_card_lost):
 		busy.lost.connect(_on_card_lost)
-	return busy.claim(SLOT, busy.Rank.LINE)
+	return busy.claim(SLOT, busy.Rank.BOSS if _call_up() and _is_urgent_call(_on_air) else busy.Rank.LINE)
 
 
 # Something that matters more came up: the line is dropped, not stacked.
@@ -643,7 +644,7 @@ func _end_call() -> void:
 
 
 func _call_may_speak(urgent := false) -> bool:
-	if not _game.flow.in_play() or _waits() or _reading():
+	if not _game.flow.in_play() or _waits(urgent) or _reading():
 		return false
 	if not urgent and _in_combat():
 		return false

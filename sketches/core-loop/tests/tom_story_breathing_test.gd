@@ -55,6 +55,7 @@ func _fresh_profile() -> Profile:
 
 func _quiet() -> void:
 	_game.ctx.screen_busy.fight_over()
+	_settle_ball()
 	_bubble.stand_down()
 	_bubble.hide()
 	_bubble._process(LoreRows.CALL_GAP_S + 2.0)
@@ -115,6 +116,14 @@ func _stage_card_gone() -> void:
 	_game.presentation.flourish.stop_all()
 	_game.hud.launch_card.hide()
 	_game.ctx.screen_busy.drop_all()
+
+
+# Nothing new comes up for a ball that is thrown or just hit, and these checks are about lines: the
+# ball is at rest, and the screen's own clock has run past any hit from the check before.
+func _settle_ball() -> void:
+	_game.player.state.grounded = true
+	_game.player.state.velocity = Vector3.ZERO
+	_game.ctx.screen_busy.step(_game.ctx.screen_busy.HIT_S + 0.1)
 
 
 func _check_w1_no_prologue_prepend() -> void:
@@ -222,6 +231,7 @@ func _check_wire_hint() -> void:
 	events.world_fact.emit("patch.wire.w1", Vector3.ZERO)
 	for frame in ceili((MossBubble.FADE + 0.15) * Engine.physics_ticks_per_second):
 		await physics_frame
+	_settle_ball()
 	_bubble._process(MossBubble.CALL_BREATHE_S + 0.1)
 	_t.check("Opening the wall replaces the directions with the voice inside",
 		_bubble.visible and _bubble.caller() == "patch"

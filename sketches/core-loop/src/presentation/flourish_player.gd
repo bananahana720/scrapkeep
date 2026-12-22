@@ -84,6 +84,7 @@ func setup(ctx_ref) -> void:
 		ctx.events.achievement_earned.connect(func(earned: String):
 			if earned == "patch_spliced":
 				play("patch_sign_on"))
+		ctx.events.player_hit.connect(func(_amount: float, _source: String): _drop_introduction())
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if _busy() != null:
 		_busy().lost.connect(func(key: String):
@@ -260,9 +261,25 @@ func _free_card() -> void:
 		busy.done(SLOT)
 
 
+func _introducing() -> bool:
+	return id.ends_with("warden_reveal") or String(Rows.row(id).get("on", "")) == "arrival"
+
+
+# The fight has reached the player: a boss's name card is not read after that.
+func _drop_introduction() -> void:
+	if not playing or not _introducing():
+		return
+	for i in _pieces.size():
+		if String(_pieces[i].kind) == "card":
+			_started[i] = true
+	for entry in _live.duplicate():
+		if String(entry.piece.kind) == "card":
+			_drop(entry)
+
+
 # A boss's name plate never hides the ball or the thing to hit: it waits.
 func _covers_play() -> bool:
-	if not in_the_way.is_valid() or not (id.ends_with("warden_reveal") or String(Rows.row(id).get("on", "")) == "arrival"):
+	if not in_the_way.is_valid() or not _introducing():
 		return false
 	var plates: Array[Rect2] = []
 	for entry in _live:

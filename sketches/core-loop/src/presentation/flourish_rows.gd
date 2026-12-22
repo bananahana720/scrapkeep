@@ -32,7 +32,7 @@ const ROWS := {
 		]},
 	"flume_warden_reveal": {"priority": 2,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.8, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Slag lane: jump it"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Slag lane: jump it"]},
 		],
 		"short": [
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Slag lane: jump it"]},
@@ -56,7 +56,7 @@ const ROWS := {
 			"short": [{"kind": "glance", "anchor": "ship", "seconds": 0.7}]},
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9},
-			{"kind": "card", "at": 0.2, "for": 2.4, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Badger · Furnace Fleet"]},
+			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Badger · Furnace Fleet"]},
 		],
 		"short": [
 			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Back. On schedule."]},
@@ -120,7 +120,7 @@ const ROWS := {
 		]},
 	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.8, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Guard rack: bowl through"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Guard rack: bowl through"]},
 		],
 		"short": [
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Guard rack: bowl through"]},
@@ -153,7 +153,7 @@ const ROWS := {
 			"short": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}]},
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9, "colour": "ANCIENT"},
-			{"kind": "card", "at": 0.2, "for": 2.4, "slot": "left_low", "accent": "ANCIENT", "card": ["THE WAKING", "Buried excavator · Dig shift"]},
+			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "accent": "ANCIENT", "card": ["THE WAKING", "Buried excavator · Dig shift"]},
 		],
 		"short": [
 			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "accent": "ANCIENT", "card": ["THE WAKING", "Woken. Again."]},
@@ -193,7 +193,7 @@ const ROWS := {
 		]},
 	"hand_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 3,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.8, "slot": "left_top", "accent": "ANCIENT", "card": ["MIND WARDEN", "Watches your habits"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["MIND WARDEN", "Watches your habits"]},
 		],
 		"short": [
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["MIND WARDEN", "Watches your habits"]},
@@ -226,7 +226,7 @@ const ROWS := {
 			"short": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}]},
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9, "colour": "ANCIENT"},
-			{"kind": "card", "at": 0.2, "for": 2.4, "slot": "left_low", "accent": "ANCIENT", "card": ["THE MIND", "The Foreman · Crown Works", "Likes", "you"]},
+			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "accent": "ANCIENT", "card": ["THE MIND", "The Foreman · Crown Works", "Likes", "you"]},
 		],
 		"short": [
 			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "accent": "ANCIENT", "card": ["THE MIND", "On schedule", "Likes", "you"]},

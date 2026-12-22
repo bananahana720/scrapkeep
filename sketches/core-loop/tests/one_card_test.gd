@@ -366,6 +366,39 @@ func _check_open_core() -> void:
 		"shut %s, open %s, kept %s, numbers to %.0f, %.0f, %.0f" % [shut, open, kept, left, right, clear])
 
 
+# A boss's name card is short, and gone at the first hit.
+func _check_introductions() -> void:
+	var flourish = _game.presentation.flourish
+	var long := []
+	for id in FlourishRows.ROWS:
+		if id.ends_with("warden_reveal") or String(FlourishRows.row(id).get("on", "")) == "arrival":
+			for piece in FlourishRows.pieces(id, false):
+				if piece.kind == "card" and float(piece["for"]) > 2.0:
+					long.append(id)
+	flourish.stop_all()
+	ClearScreen.now(_game)
+	var covered: Callable = flourish.in_the_way
+	flourish.in_the_way = Callable()
+	_game.world.set_physics_process(false)
+	await _settle()
+	flourish.play("flume_warden_reveal")
+	for i in 5:
+		await process_frame
+	var up := _story_cards()
+	_game.events.player_hit.emit(1.0, "test")
+	await process_frame
+	await process_frame
+	_t.check("a boss's name card is two seconds or less and leaves at the first hit", long.is_empty() and up == 1 and _story_cards() == 0,
+		"long %s, up %d, after the hit %d" % [long, up, _story_cards()])
+	flourish.in_the_way = covered
+	_game.world.set_physics_process(true)
+
+
+func _story_cards() -> int:
+	return _game.presentation.flourish.live_nodes().filter(func(node): return is_instance_valid(node) and not node.is_queued_for_deletion()
+		and String(node.get_meta("flourish_kind", "")) == "card").size()
+
+
 # Every way a card or caption comes up, handed no words: none of them draws its box.
 func _check_empty_boxes() -> void:
 	var shop = _game.get_node("Workshop")
@@ -645,6 +678,7 @@ func _run() -> void:
 	await _check_plate()
 	await _check_empty_boxes()
 	_check_open_core()
+	await _check_introductions()
 
 	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "world crew card", "forge panel", "trophy words"]:
 		_t.check("the moments raised a %s" % name, _seen.has(name), "seen %s" % [_seen.keys()])
