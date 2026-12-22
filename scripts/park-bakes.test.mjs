@@ -101,7 +101,7 @@ test("a stamp's own file counts only for the parks that use that stamp", () =>
     const reasons = () =>
       staleMaps(dir)
         .filter(({ tool }) => tool === "park_bake")
-        .map(({ id, reasons }) => [id, reasons]);
+        .map((map) => [map.id, map.reasons]);
     const tool = `const TOOL_FILES := ["res://src/shared.gd"]\nconst STAMP_FILES := {\n\t"lay": "res://src/lay.gd",\n}\n`;
     write("tools/park_bake.gd", tool);
     write("src/lay.gd", "lay");
