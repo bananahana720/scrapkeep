@@ -24,6 +24,8 @@ const REST_S := 4.0
 # One of a pack at a time, and then nobody for a while: most rams have to hit.
 const PACK_REST_S := 9.0
 const DROP_M := 2.0
+# From here on it lets its own attack be and watches the ball come.
+const WATCH_S := 2.2
 # Seconds before the ball arrives that it starts to lean, and the metres it hops.
 # Early leaves the player time to follow, short lands close and stumbles.
 const WAYS := [
@@ -70,19 +72,22 @@ func rest(delta: float) -> void:
 	_rest = maxf(0.0, _rest - delta)
 
 
-# True in the tick it makes up its mind. Ask only while nothing else keeps the machine busy.
-func sees(unit: Node3D, target, radius: float) -> bool:
+# True while a fast ball comes straight at it and it means to jump. It stands and
+# watches then, and `phase` turns to LEAN in the tick it makes up its mind. Ask
+# only while nothing else keeps the machine busy.
+func watches(unit: Node3D, target, radius: float) -> bool:
 	if _rest > 0.0 or target.planar_velocity().length() < FAST_MPS or not _pack_ready(unit):
 		return false
 	var ball := BallSense.of(target, unit.global_position, radius)
-	if not ball.coming() or ball.gap > GRAZE_M or ball.above > OVERHEAD_M:
+	if not ball.coming() or ball.gap > GRAZE_M or ball.above > OVERHEAD_M or ball.seconds > WATCH_S:
+		return false
+	# Too late to get off the ground: a ball from round the corner simply hits.
+	if ball.seconds < LEAN_S + HOP_S * 0.5:
 		return false
 	if _next < 0:
 		_next = next_way()
-	# Too late to get off the ground: a ball from round the corner simply hits.
-	if ball.seconds > float(WAYS[_next].notice) or ball.seconds < LEAN_S + HOP_S * 0.5:
-		return false
-	_start(unit, ball)
+	if ball.seconds <= float(WAYS[_next].notice):
+		_start(unit, ball)
 	return true
 
 

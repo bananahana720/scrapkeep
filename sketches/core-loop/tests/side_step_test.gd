@@ -86,19 +86,26 @@ func _roll(speed: float, more := Callable(), hold_s := 3.0) -> Dictionary:
 
 
 func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0) -> Dictionary:
-	var out := {"states": [], "way": Vector3.ZERO, "moved": Vector3.ZERO, "rams": 0, "slowest": INF, "open": 0.0}
+	var out := {"states": [], "way": Vector3.ZERO, "moved": Vector3.ZERO, "rams": 0, "nearest": INF, "open": 0.0, "did": []}
 	var at := enemy.global_position
 	_rams = 0
 	_player.reset_to(_ground(at - Vector3.RIGHT * LINE_M, 1.1), Vector3.RIGHT * speed)
 	var leaned := Vector3.INF
+	var heading := Vector3.RIGHT
 	for i in roundi(hold_s * Engine.physics_ticks_per_second):
 		if _player.ball_position().x < at.x + 6.0 and _rams == 0:
-			var steer: Vector3 = more.call(enemy, i) if more.is_valid() else Vector3.RIGHT
-			_player.set_velocity_now(steer * speed + Vector3.UP * _player.state.velocity.y)
-			out.slowest = minf(out.slowest, _player.planar_velocity().length())
+			# A straight ram: aimed at the machine until it leans, and then straight on.
+			if more.is_valid():
+				heading = more.call(enemy, i)
+			elif out.states.is_empty():
+				heading = _flat(enemy.global_position - _player.ball_position()).normalized()
+			_player.set_velocity_now(heading * speed + Vector3.UP * _player.state.velocity.y)
 		await physics_frame
 		if not is_instance_valid(enemy) or enemy.is_dead():
 			break
+		out.nearest = minf(out.nearest, _flat(enemy.global_position - _player.ball_position()).length())
+		if out.did.is_empty() or out.did.back() != enemy.state_name():
+			out.did.append(enemy.state_name())
 		var phase: int = enemy.aside_phase()
 		if phase != SideStep.Phase.NONE and (out.states.is_empty() or out.states.back() != phase):
 			out.states.append(phase)
@@ -115,6 +122,7 @@ func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0) -> Dic
 func _straight(hz: int, speed: float) -> void:
 	var did := await _roll(speed)
 	var label := "%d Hz, %.0f m/s" % [hz, speed]
+	print("side_step %s: %s, nearest %.1f m, rams %d, open %.2f s" % [label, did.did, did.nearest, did.rams, did.open])
 	_t.eq("%s: it leans, hops and stands open" % label, did.states, [SideStep.Phase.LEAN, SideStep.Phase.HOP, SideStep.Phase.OPEN])
 	_t.eq("%s: a ball that keeps straight on misses it" % label, did.rams, 0)
 	_t.check("%s: it hops the way it leaned" % label, did.moved.length() > 2.0 and did.moved.normalized().dot(did.way) > 0.9, "%s after %s" % [did.moved, did.way])
@@ -136,6 +144,7 @@ func _followed() -> void:
 			if enemy.aside_phase() == SideStep.Phase.LEAN:
 				to += enemy.aside_way() * 3.4
 			return Vector3(to.x, 0.0, to.z).normalized())
+		print("side_step followed: %s, nearest %.1f m, rams %d" % [did.did, did.nearest, did.rams])
 		hits += mini(did.rams, 1)
 	_t.check("who follows the lean rams it", hits >= 3, "%d of 4" % hits)
 
@@ -168,8 +177,13 @@ func _pack() -> void:
 				SideStep.begin_stage(turn, 1)
 			tries += 1
 			var did := await _ram(enemy, 20.0)
+			print("side_step pack: %s, nearest %.1f m, rams %d" % [did.did, did.nearest, did.rams])
 			hits += mini(did.rams, 1)
 	_t.check("a pack of four: three of four straight rams hit", hits * 4 >= tries * 3, "%d of %d" % [hits, tries])
+
+
+static func _flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0.0, v.z)
 
 
 func _spawn(off: Vector3) -> Node3D:

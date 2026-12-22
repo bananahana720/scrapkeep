@@ -357,8 +357,13 @@ func _physics_process(delta: float) -> void:
 		_pose()
 		_paint_cue()
 		return
-	if state == State.CHASE and lod_tier == LodTier.NEAR and is_on_floor() and _knocked_speed() < 1.0 and _aside.sees(self, target, radius):
+	if state == State.CHASE and lod_tier == LodTier.NEAR and is_on_floor() and _knocked_speed() < 1.0 and _aside.watches(self, target, radius):
 		AttackBudget.withdraw(self)
+		if _aside.phase == SideStep.Phase.NONE:
+			_move(step_dt, Vector3.ZERO)
+			_pose()
+			_paint_cue()
+			return
 		state = State.ASIDE
 		_clock = 0.0
 	match state:
