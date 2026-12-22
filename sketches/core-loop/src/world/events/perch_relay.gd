@@ -296,3 +296,11 @@ func restore() -> void:
 			shape.set_deferred("disabled", false)
 	for half in _halves:
 		half.collision_layer = 0
+
+
+func _exit_tree() -> void:
+	# Detach the lenses and their surface overrides before their RIDs retire.
+	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = null
+		for i in mesh.get_surface_override_material_count():
+			mesh.set_surface_override_material(i, null)
