@@ -705,6 +705,164 @@
     3.64
    ],
    "tris": 464
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "axis": "x",
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "height": 8.0,
+     "name": "drum",
+     "node": "SurgeTank",
+     "radius": 3.535,
+     "shape": "cylinder"
+    }
+   ],
+   "draws": 3,
+   "id": "surge_tank",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "SurgeTank"
+   ],
+   "path": "res://assets/models/world_one/surge_tank.glb",
+   "pivot": "middle of the drum's axis, which lies along x; it rolls towards +z",
+   "provenance": {
+    "note": "Riveted teal drum: three courses, strapped seams with rivets, rust bloom, dished ends with a manway and a drain, hazard band, stencilled 4 twice, torn pipe stubs",
+    "recipe": "tools/blender/world_one/canal_surge_tank.py"
+   },
+   "ships": true,
+   "size_m": [
+    8.48,
+    7.24,
+    7.16
+   ],
+   "tris": 6420
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "name": "chock",
+     "node": "SurgeTankChock",
+     "points": [
+      [
+       -0.6,
+       0.0,
+       1.3
+      ],
+      [
+       -0.6,
+       0.25,
+       1.3
+      ],
+      [
+       -0.6,
+       0.413,
+       1.65
+      ],
+      [
+       -0.6,
+       0.628,
+       2.0
+      ],
+      [
+       -0.6,
+       0.906,
+       2.35
+      ],
+      [
+       -0.6,
+       1.157,
+       2.6
+      ],
+      [
+       -0.6,
+       1.157,
+       3.15
+      ],
+      [
+       -0.6,
+       0.3,
+       3.65
+      ],
+      [
+       -0.6,
+       0.0,
+       3.65
+      ],
+      [
+       0.6,
+       0.0,
+       1.3
+      ],
+      [
+       0.6,
+       0.25,
+       1.3
+      ],
+      [
+       0.6,
+       0.413,
+       1.65
+      ],
+      [
+       0.6,
+       0.628,
+       2.0
+      ],
+      [
+       0.6,
+       0.906,
+       2.35
+      ],
+      [
+       0.6,
+       1.157,
+       2.6
+      ],
+      [
+       0.6,
+       1.157,
+       3.15
+      ],
+      [
+       0.6,
+       0.3,
+       3.65
+      ],
+      [
+       0.6,
+       0.0,
+       3.65
+      ]
+     ],
+     "shape": "convex"
+    }
+   ],
+   "draws": 2,
+   "id": "surge_tank_chock",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "SurgeTankChock"
+   ],
+   "path": "res://assets/models/world_one/surge_tank_chock.glb",
+   "pivot": "floor under the tank's axis: place at the tank's x and z; 180 degrees for the far side",
+   "provenance": {
+    "note": "A two-piece timber chock with a hollow face for the drum, an iron strap, a red pull ring and side arrows",
+    "recipe": "tools/blender/world_one/canal_surge_tank.py"
+   },
+   "ships": true,
+   "size_m": [
+    1.34,
+    1.25,
+    2.43
+   ],
+   "tris": 472
   }
  ]
 }
