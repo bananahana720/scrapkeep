@@ -121,14 +121,31 @@ var _loose_chunk := false
 var _home_alive := {}
 var _home_enemy_map := {}
 var _home_alive_scans := 0
+var _map_reader: Thread
 
 
-func setup(ctx_ref) -> void:
+static func _read_maps(table) -> RefCounted:
+	# Terrain reads plain map data and joins its park-file workers. Keep
+	# that join off the menu thread. Only build() touches the scene tree.
+	return Terrain.new(table)
+
+
+func setup(ctx_ref, staged := false) -> void:
 	ctx = ctx_ref
 	name = "World"
-	terrain = Terrain.new(ctx.stages)
+	if staged:
+		_map_reader = Thread.new()
+	if _map_reader != null and _map_reader.start(_read_maps.bind(ctx.stages)) == OK:
+		while _map_reader.is_alive():
+			await get_tree().process_frame
+		terrain = _map_reader.wait_to_finish()
+	else:
+		terrain = Terrain.new(ctx.stages)
+	_map_reader = null
 	terrain.publish = ctx.events.world_fact.emit
-	terrain.build(ctx.root, ctx.root.get("ground_behind_menu") == true)
+	await terrain.build(ctx.root, ctx.root.get("ground_behind_menu") == true, staged)
+	if staged:
+		await get_tree().process_frame
 	ctx.terrain = terrain
 	_wire_terrain()
 	flood = Flood.new()
@@ -293,6 +310,10 @@ func _build_trail(stage: int, _retry: bool) -> void:
 		planned = BowlApproach.plan_for(terrain.map_for(stage), terrain.height, terrain.park_rows(stage))
 	survey_posts.build(stage, BowlApproach.taken(planned) if not planned.is_empty() else [])
 	bowl_approach.build(stage, planned)
+
+
+func preparing_machines(stage: int) -> bool:
+	return _building.has(stage) and can_process()
 
 
 func _add_contraptions(_active_stage := -1) -> void:
@@ -684,6 +705,8 @@ func _release_neutral_works(immediate := false) -> void:
 
 
 func _exit_tree() -> void:
+	if _map_reader != null and _map_reader.is_started():
+		_map_reader.wait_to_finish()
 	_release_destructibles(true)
 	_release_neutral_works(true)
 	StageReaper.flush(self)
