@@ -330,6 +330,11 @@ func _announced() -> void:
 			broke = i / 90.0
 			break
 	t.check("(i) the span groans over half a second before it breaks", groaned >= 0.0 and broke - groaned > 0.5, "%.2f and %.2f s" % [groaned, broke])
+	var low := 99.0
+	for speed: float in [20.0, 26.0, 34.0, 45.0]:
+		var there := maxf(TroughRide.BREAK_NEAR_M, speed * TroughRide.BREAK_LEAD_S) / speed
+		low = minf(low, TroughCourse.fallen_m(there, true))
+	t.check("(i) its pieces go up first and are well below the deck when the ball gets there", TroughCourse.fallen_m(0.2, true) < -1.0 and low > 10.0, "%.1f m below" % low)
 	for i in 30:
 		flood.show_ride(ride, ball, Vector3.ZERO, 0.1)
 	t.check("(i) and pours off its edge afterwards", flood.pour() > 0.3, str(flood.pour()))
@@ -337,6 +342,11 @@ func _announced() -> void:
 	for i in 30:
 		flood.show_ride(ride, ball, Vector3.ZERO, 0.1)
 	t.check("(i) and all is still when the water has gone", flood.still() and flood.pour() == 0.0)
+	t.eq("(i) a lift that throws nobody blows no plume", flood.plume(), 0.0)
+	flood.show_lift(Vector3.ZERO, false)
+	var idle := flood.plume()
+	flood.show_lift(Vector3.ZERO, true)
+	t.check("(i) and it blows highest for a rider who fell out", idle > 0.0 and flood.plume() > idle, "%.2f and %.2f" % [idle, flood.plume()])
 	flood.free()
 
 

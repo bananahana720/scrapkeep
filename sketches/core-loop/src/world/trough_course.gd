@@ -16,8 +16,11 @@ const TIMBER := Color(0.50, 0.47, 0.44)
 # A dropped span breaks in two, and the stretch between the halves is gone, so the hollow can still be crossed.
 const WRECK_SHARE := 0.40
 const FALL_GRAVITY := 16.0
-# The span that breaks in front of the rider bursts up over the rims first, so it is seen going.
+# The span that breaks in front of the rider bursts up over the rims first, so it is seen going, and then falls
+# faster, so it is out of the gap when the rider gets there.
 const BURST_MPS := 9.0
+const BURST_GRAVITY := 26.0
+const HALF_LATE_S := 0.28
 const WRECK_ROLL := 0.20
 const WRECK_YAW := 0.16
 const RIDE_LEAD_S := 0.75
@@ -419,6 +422,7 @@ func _aim_lift() -> void:
 func _process(delta: float) -> void:
 	if _flood != null:
 		_flood.show_ride(model, _ctx.player.shown_position(), _ctx.player.state.velocity, delta)
+		_flood.show_lift(_lift if _lift_armed else Vector3.INF, model.on_ground_line)
 
 
 # For the fight at the end of the ride: one of the held spans comes down, as soon as one is clear of the player.
@@ -453,6 +457,17 @@ func _drop(i: int) -> void:
 		_ctx.events.world_fact.emit("trestle_wrecked", middle)
 
 
+# How far below its place a piece is, this long after it went. Negative while it is still on its way up.
+static func fallen_m(late: float, bursts: bool) -> float:
+	return 0.5 * (BURST_GRAVITY if bursts else FALL_GRAVITY) * late * late - (BURST_MPS * late if bursts else 0.0)
+
+
+static func _lands_after(height: float, bursts: bool) -> float:
+	var up := BURST_MPS if bursts else 0.0
+	var pull := BURST_GRAVITY if bursts else FALL_GRAVITY
+	return (up + sqrt(up * up + 2.0 * pull * height)) / pull
+
+
 func _step_falls(delta: float) -> void:
 	for span in _spans:
 		if span.falling < 0.0:
@@ -461,20 +476,19 @@ func _step_falls(delta: float) -> void:
 		var moving := false
 		for half in 2:
 			var node := span.halves[half]
-			var late := span.falling - half * 0.28
+			var late := span.falling - half * HALF_LATE_S
 			if late <= 0.0:
 				moving = true
 				continue
 			var i := _spans.find(span)
 			var from := trough.line.at(_half_middle(i, half))
-			var burst := BURST_MPS if i == trough.break_span else 0.0
+			var bursts := i == trough.break_span
 			var rest := span.rests[half]
 			var height := maxf(from.y - rest.origin.y, 0.1)
-			var lands := (burst + sqrt(burst * burst + 2.0 * FALL_GRAVITY * height)) / FALL_GRAVITY
-			var share := clampf(late / lands, 0.0, 1.0)
-			var at := from.lerp(rest.origin, share * share)
-			at.y = maxf(from.y + burst * late - 0.5 * FALL_GRAVITY * late * late, rest.origin.y)
-			node.transform = Transform3D(Basis.IDENTITY.slerp(rest.basis, share * share if burst == 0.0 else share), at)
+			var share := clampf(late / _lands_after(height, bursts), 0.0, 1.0)
+			var at := from.lerp(rest.origin, share if bursts else share * share)
+			at.y = maxf(from.y - fallen_m(late, bursts), rest.origin.y)
+			node.transform = Transform3D(Basis.IDENTITY.slerp(rest.basis, share if bursts else pow(share, 4.0)), at)
 			if share < 1.0:
 				moving = true
 			elif node.visible and (span.wrecks[half].get_child(0) as CollisionShape3D).disabled:
