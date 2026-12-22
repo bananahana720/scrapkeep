@@ -1054,6 +1054,10 @@ func fit_camera_shell() -> void:
 		shell.name = "CameraShell"
 		shell.add_child(CollisionShape3D.new())
 		add_child(shell)
+		if has_meta("aside_layers"):
+			# It is set aside (combat.gd), so its new body is too, and comes back with it.
+			(get_meta("aside_layers") as Array).append([shell, shell.collision_layer, shell.collision_mask])
+			shell.collision_layer = 0
 	var drum := CylinderShape3D.new()
 	drum.radius = radius
 	drum.height = box.size.y

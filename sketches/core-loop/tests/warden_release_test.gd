@@ -154,6 +154,13 @@ func _shell(warden: Node3D) -> void:
 	t.eq("a waking one does again", shell.collision_layer, ChaseCamera.CAMERA_BODY_BIT)
 	g.ctx.spawner.set_aside(warden)
 	shell.free()
+	warden.get_node("CameraShell").free()
+	warden.fit_camera_shell()
+	var late: CollisionObject3D = warden.get_node("CameraShell")
+	t.eq("nor does one it is given while it sleeps", late.collision_layer, 0)
+	g.ctx.spawner.bring_back(warden)
+	t.eq("and that one comes back with it", late.collision_layer, ChaseCamera.CAMERA_BODY_BIT)
+	g.ctx.spawner.set_aside(warden)
 
 
 func _smash(piece: String) -> void:
