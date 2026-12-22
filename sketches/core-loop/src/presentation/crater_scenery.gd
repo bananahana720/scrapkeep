@@ -22,6 +22,8 @@ const RUBBLE := "res://assets/models/rubble/w1_%s.glb"
 const RIM := "res://assets/crater/rim.res"
 const ROCK := "res://assets/park/cliff_rock.gdshader"
 
+const PIECES := ["block_a", "block_b", "block_c", "block_d", "stone_a", "stone_b", "stone_c", "stone_d",
+	"scree_a", "scree_b", "scree_c", "spire_a", "spire_b", "spire_c"]
 const THROAT_R := 9.0
 const SEED := 1122
 
@@ -32,6 +34,20 @@ var _plumes: Array[ShaderMaterial] = []
 var _smoke: GPUParticles3D
 var _crater
 var _player
+
+
+# The shaders no park has compiled, and every file the hole is drawn from, for whoever means to
+# have them in hand before the ride.
+static func shaders() -> Array[String]:
+	return [GROUND, ROCK, STEAM, GLOW, EMBERS, FarLand.LAND]
+
+
+static func files() -> Array[String]:
+	var paths: Array[String] = [RIM, VENT, DEBRIS]
+	for piece in PIECES:
+		paths.append(RUBBLE % piece)
+	paths.append_array(FarLand.files(MAP))
+	return paths
 
 
 static func dress(crater: Node3D, environment: Environment, player) -> Node3D:

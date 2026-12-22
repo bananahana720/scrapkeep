@@ -42,6 +42,20 @@ static var _noise: FastNoiseLite
 var _surface: WorldSurface
 
 
+# As CraterScenery's: what the pictures compile and load.
+static func shaders() -> Array[String]:
+	return [GROUND, WALL, CraterScenery.ROCK, LAVA, TAILWATER, FarLand.LAND]
+
+
+static func files() -> Array[String]:
+	var paths: Array[String] = []
+	for row: Dictionary in ROWS.values():
+		if row.has("walls"):
+			paths.append(WALLS % row["walls"])
+		paths.append_array(FarLand.files(row["far"]))
+	return paths
+
+
 static func reset_for_tests() -> void:
 	_noise = null
 
