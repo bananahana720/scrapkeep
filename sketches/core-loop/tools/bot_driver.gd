@@ -2606,8 +2606,9 @@ func _swing_pump(target, delta: float) -> void:
 	var driver = target.mount_driver
 	var pilot = game.player
 	var ball: Vector3 = pilot.shown_position()
-	var mark: Vector3 = driver.core_point() if target.staggered() else driver.grip_point()
-	var to := Vector3(mark.x - ball.x, 0.0, mark.z - ball.z)
+	var centre: Vector3 = driver.core_point()
+	var mark: Vector3 = centre if target.staggered() else driver.grip_point()
+	var to := Vector3(centre.x - ball.x, 0.0, centre.z - ball.z)
 	var distance := to.length()
 	_harpoon_commit = false
 	_harpoon_held = false

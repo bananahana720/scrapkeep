@@ -1,6 +1,9 @@
 extends RefCounted
 
 const Swing := preload("res://src/combat/flume_swing.gd")
+const REST_REACH := 5.4
+const OFFER_REACH := 7.0
+const SLEW := 3.0
 const Pressure := preload("res://src/combat/flume_pressure.gd")
 
 # One volley cracks a chunk. A later volley or a pass through the eye
@@ -37,7 +40,8 @@ var pressure := Pressure.new()
 var clock := 0.0
 var _view
 var _released := false
-var _help_dir := Vector3.ZERO
+var arm_yaw := PI
+var _arm_time := 0.0
 var _lift_left := 0.0
 var _bank_reach := true
 var _returning := false
@@ -69,16 +73,29 @@ func line_fuse() -> Swing:
 	return swing
 
 
+func arm_extension() -> float:
+	return (OFFER_REACH - REST_REACH) * sin(PI * swing.help_left / 2.0)
+
+
 func grip_point() -> Vector3:
-	var reach := sin(PI * swing.help_left / 2.0)
-	return pressure.origin + Vector3.UP * (6.0 + swing.answer_height() + swing.lift * 4.0 - reach * 2.5) + _help_dir * reach * 7.0
+	var height := 6.0 + swing.answer_height() + swing.lift * 4.0 - sin(PI * swing.help_left / 2.0) * 2.5
+	var reach := Vector3.RIGHT.rotated(Vector3.UP, arm_yaw) * (REST_REACH + arm_extension())
+	return pressure.origin + reach + Vector3.UP * height
 
 
 func core_point() -> Vector3:
 	return pressure.origin + Vector3.UP * 2.4
 
 
-func mount_offset(w, _time: float) -> Vector3:
+func mount_offset(w, time: float) -> Vector3:
+	# Slew the real pin around the rack. Neither the renderer nor the
+	# camera decides where a line attaches, even on a headless run.
+	var dt := maxf(0.0, time - _arm_time)
+	_arm_time = time
+	if is_instance_valid(w.target):
+		var to: Vector3 = w.target.shown_position() - pressure.origin
+		if Vector2(to.x, to.z).length() > 3.0:
+			arm_yaw = rotate_toward(arm_yaw, atan2(-to.z, to.x), SLEW * dt)
 	return (core_point() if w.staggered() else grip_point()) - w.home
 
 
@@ -139,7 +156,6 @@ func step(w, dt: float) -> void:
 		_cue(w, "offer")
 	match beat:
 		Swing.Beat.HELPING:
-			_help_dir = Vector3(rel.x, 0, rel.z).normalized()
 			_cue(w, "offer")
 		Swing.Beat.RAM:
 			_cue(w, "ram")

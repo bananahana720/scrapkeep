@@ -4,6 +4,16 @@ const Pressure := preload("res://src/combat/flume_pressure.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CLEAR := 10.0
+const BossModel := preload("res://src/boss/boss_model.gd")
+const PUMP := "res://assets/models/world_one/flume_pump_"
+const COLUMN := [preload(PUMP + "column.glb"), preload(PUMP + "column_lod60.glb")]
+const BELL := [preload(PUMP + "bell.glb"), preload(PUMP + "bell_lod60.glb")]
+const CORE := [preload(PUMP + "core.glb"), preload(PUMP + "core_lod60.glb")]
+const ARM := [preload(PUMP + "arm.glb"), preload(PUMP + "arm_lod60.glb")]
+const HANDLE := [preload(PUMP + "handle.glb"), preload(PUMP + "handle_lod60.glb")]
+const WHISTLE := [preload(PUMP + "whistle.glb"), preload(PUMP + "whistle_lod60.glb")]
+const OUTLET := [preload(PUMP + "outlet.glb"), preload(PUMP + "outlet_lod60.glb")]
+const LAMP := [preload(PUMP + "lamp.glb"), preload(PUMP + "lamp_lod60.glb")]
 
 var _iron := _paint("34444a")
 var _brass := _paint("bc7336")
@@ -18,15 +28,22 @@ var _shutters := Node3D.new()
 var _aperture := 0.0
 var _handle := Node3D.new()
 var _arm := Node3D.new()
-var _lamps: Array[MeshInstance3D] = []
+var _extension: Node3D
+var _hanger: Node3D
+var _heat_ring: MeshInstance3D
+var _lamps: Array[Node3D] = []
+var _lenses: Array[MeshInstance3D] = []
+var _near: Dictionary[MeshInstance3D, Mesh] = {}
+var _far: Dictionary[MeshInstance3D, Mesh] = {}
+var _distant := false
+var _low_meshes: Dictionary[PackedScene, Dictionary] = {}
 var _glow: MeshInstance3D
 var _cap: MeshInstance3D
-var _pipe := Node3D.new()
+var _pipe: Node3D
 var _steam: Array[Node3D] = []
 var _lift := 0.0
 var _last := 0.0
 var _heat := 0.0
-var _yaw := 0.0
 var _jet := Node3D.new()
 var _arrows := Node3D.new()
 var _stamp := Node3D.new()
@@ -36,7 +53,6 @@ var _flood := Node3D.new()
 var _lip := Node3D.new()
 var _surface: ShaderMaterial
 var _ring: MeshInstance3D
-var _teeth: Array[MeshInstance3D] = []
 var _spans: Array[Node3D] = []
 var _tracks: Array[Node3D] = []
 var _rigid: Array[MeshInstance3D] = []
@@ -86,31 +102,39 @@ func _drum(parent: Node3D, radius: float, height: float, y: float, mat: Material
 	return _part(parent, drum, Vector3.UP * y, mat, solid)
 
 
-# Revolve the skirt, shoulder and inner wall. Keep a clear bore for the rack.
-func _bell() -> void:
-	var profile := PackedVector2Array([Vector2(1.5, 0), Vector2(5.2, 0), Vector2(5.2, 0.6),
-			Vector2(4.55, 1.3), Vector2(4.0, 3.7), Vector2(2.7, 5.2), Vector2(1.5, 5.2), Vector2(1.5, 0)])
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 48:
-		for j in range(1, profile.size()):
-			for k in [0, 1, 2, 2, 3, 0]:
-				var point := profile[j - 1 if k < 2 else j]
-				var angle := (i + (1 if k in [1, 2] else 0)) * TAU / 48.0
-				st.add_vertex(Vector3(0, point.y, point.x).rotated(Vector3.UP, angle))
-	st.generate_normals()
-	_iron.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_part(_lid, st.commit(), Vector3.ZERO, _iron)
-	for row in [[4.93, 0.59, _grip], [4.37, 2.6, _brass], [2.75, 5.1, _brass]]:
-		var rim := TorusMesh.new()
-		rim.inner_radius = row[0] - 0.3
-		rim.outer_radius = row[0] + 0.3
-		_part(_lid, rim, Vector3.UP * row[1], row[2])
-	for i in 12:
-		var angle := TAU * i / 12.0
-		var tooth := _block(_lid, Vector3(1.3, 0.75, 0.75), Vector3(0, 0.25, 4.85).rotated(Vector3.UP, angle), _brass)
-		tooth.rotation.y = angle
-		_teeth.append(tooth)
+# Both exports have the same named pivots. Retain one hierarchy so a
+# distance change cannot reset the lamps, the broken pipe or the flying lid.
+func _mount(parent: Node3D, pair: Array, at := Vector3.ZERO) -> Node3D:
+	var item := (pair[0] as PackedScene).instantiate() as Node3D
+	var lod: PackedScene = pair[1]
+	if not _low_meshes.has(lod):
+		var distant := lod.instantiate()
+		var named := {}
+		for low: MeshInstance3D in distant.find_children("*", "MeshInstance3D", true, false):
+			BossModel.colour_view(low)
+			named[low.name] = low.mesh
+		_low_meshes[lod] = named
+		distant.free()
+	parent.add_child(item)
+	item.position = at
+	for piece: MeshInstance3D in item.find_children("*", "MeshInstance3D", true, false):
+		BossModel.colour_view(piece)
+		_near[piece] = piece.mesh
+		_far[piece] = _low_meshes[lod][piece.name]
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if parent != _eye:
+			_rigid.append(piece)
+	return item
+
+
+func _detail(distance: float) -> void:
+	var far := distance > (57.0 if _distant else 63.0)
+	if far == _distant:
+		return
+	_distant = far
+	var meshes := _far if far else _near
+	for piece in meshes:
+		piece.mesh = meshes[piece]
 
 
 # The outer bell can stay partway up after a miss. The inner gate alone
@@ -133,36 +157,39 @@ func _pose_gate(open: bool, dt: float) -> void:
 	_aperture = move_toward(_aperture, 1.0 if open else 0.0, dt / 0.13)
 	_shutters.visible = _aperture < 1.0
 	_shutters.scale.y = maxf(0.01, 1.0 - _aperture)
+	if open or _eye.visible:
+		_heat_ring.visible = not open
 	_eye.visible = open
 	_glow.visible = open
 	_glow.scale = Vector3(1.0 + _aperture, 0.55, 1.0 + _aperture)
 
 
 func _tower() -> void:
-	_drum(self, 1.2, 15.5, 12.25, _iron)
+	var column := _mount(self, COLUMN)
+	_heat_ring = column.find_child("HeatRing", true, false)
+	_heat_ring.material_override = _hot
+	_mount(_lid, BELL)
+	var core := _mount(_eye, CORE)
+	var glass := core.find_child("CoreGlass", true, false) as MeshInstance3D
+	glass.material_override = _cold
+	var arm := _mount(_arm, ARM)
+	_extension = arm.find_child("ArmExt", true, false)
+	_hanger = arm.find_child("Hanger", true, false)
+	_hanger.add_child(_handle)
+	_handle.position.y = -2.5
+	_ring = _mount(_handle, HANDLE).find_child("Handle", true, false)
+	var whistle := _mount(self, WHISTLE, Vector3.UP * 20.0)
+	_cap = whistle.find_child("WhistleCap", true, false)
+	var outlet := _mount(self, OUTLET, Vector3.UP * 5.0)
+	outlet.rotation.y = -PI * 0.5
+	_pipe = outlet.find_child("OutletLong", true, false)
 	for i in 4:
 		var angle := i * PI / 2.0
-		var rail := _block(self, Vector3(1.55, 15.4, 0.24), Vector3(0, 12.25, 1.05).rotated(Vector3.UP, angle), _brass)
-		rail.rotation.y = angle
 		for n in 10:
-			var lamp := _block(self, Vector3(1.35, 0.72, 0.32), Vector3(0, 6.8 + n * 1.35, 1.25).rotated(Vector3.UP, angle), _iron)
+			var lamp := _mount(self, LAMP, Vector3(0, 6.8 + n * 1.35, 1.25).rotated(Vector3.UP, angle))
 			lamp.rotation.y = angle
 			_lamps.append(lamp)
-	_drum(self, 1.65, 0.55, 19.8, _brass)
-	_drum(self, 0.8, 1.9, 20.95, _iron)
-	_cap = _drum(self, 1.1, 0.42, 21.8, _grip)
-	_drum(_arm, 1.75, 0.9, 0, _brass)
-	_block(_arm, Vector3(4.8, 0.65, 0.8), Vector3(2.4, 0, 0), _brass)
-	_block(_handle, Vector3(0.44, 2.5, 0.44), Vector3.UP * 1.25, _brass)
-	var grip := TorusMesh.new()
-	grip.inner_radius = 1.55
-	grip.outer_radius = 2.36
-	_ring = _part(_handle, grip, Vector3.ZERO, _grip)
-	_ring.rotation.x = PI / 2.0
-	_pipe.position = Vector3(-3, 5, 0)
-	_drum(self, 1.05, 3.0, 0, _iron).transform = Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(-1.5, 5, 0))
-	_drum(_pipe, 1.05, 4.0, 0, _brass).transform = Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(-2, 0, 0))
-	_drum(_pipe, 1.36, 0.45, 0, _iron).rotation.z = PI / 2
+			_lenses.append(lamp.find_child("Lens", true, false))
 	var ring := TorusMesh.new()
 	ring.inner_radius = 4.5
 	ring.outer_radius = 5.1
@@ -247,19 +274,14 @@ func build(w) -> void:
 	name = "FlumePump"
 	top_level = true
 	global_position = w.mount_driver.pressure.origin
-	for node in [_lid, _eye, _shutters, _arm, _handle, _pipe, _jet, _wave]:
+	for node in [_lid, _eye, _shutters, _arm, _jet, _wave]:
 		add_child(node)
-	_drum(self, 4.5, 0.7, 0.35, _iron)
-	_drum(self, 3.9, 0.32, 0.75, _brass)
-	_bell()
 	_tower()
+	_low_meshes.clear()
 	_gate()
 	_boiling_water()
 	_bank_arrows()
 	_stamp_mark()
-	_drum(_eye, 2.85, 3.4, 0, _cold, false)
-	for y in [-1.25, 0, 1.25]:
-		_drum(_eye, 3.05, 0.22, y, _white, false)
 	for radius in [11.0, 19.0, 28.0]:
 		var track := Node3D.new()
 		add_child(track)
@@ -307,18 +329,12 @@ func pose(w, driver) -> void:
 	_pose_gate(w.staggered(), dt)
 	for steam in _steam:
 		steam.visible = _lift > 0.15
-	_handle.global_position = driver.grip_point()
-	_handle.visible = not w.staggered()
-	_ring.scale.z = 1.0 - 0.91 * smoothstep(0.0, 1.5, swing.answer_height())
-	_arm.position.y = _handle.position.y + 2.5
-	if camera != null:
-		var look := camera.global_position - _handle.global_position
-		if _handle.position.length_squared() > _handle.position.y * _handle.position.y + 0.01:
-			look = _handle.position
-		_yaw = rotate_toward(_yaw, atan2(look.x, look.z), 3.0 * dt)
-	_handle.rotation.y = _yaw
-	_arm.rotation.y = _yaw - PI / 2.0
-	_arm.scale.x = maxf(1.0, Vector2(_handle.position.x, _handle.position.z).length() / 4.8)
+	_arm.visible = not w.staggered()
+	_arm.position.y = driver.grip_point().y - global_position.y + 2.5
+	_arm.rotation.y = driver.arm_yaw
+	_extension.position.x = driver.arm_extension()
+	# Turn the yoke edge-on while there is no catch.
+	_hanger.rotation.y = PI * 0.5 * (1.0 - smoothstep(0.0, 1.5, swing.answer_height()))
 	_heat = move_toward(_heat, swing.heat, 4.0 * dt)
 	for i in _lamps.size():
 		var n := i % 10
@@ -327,12 +343,9 @@ func pose(w, driver) -> void:
 		# stays visible even when looking straight down the rope.
 		_lamps[i].position.y = lerpf(6.8 + n * 1.35, 15.95 + n * 0.39, _lift)
 		_lamps[i].scale.y = 1.0 - 0.62 * _lift
-		_lamps[i].material_override = (_hot if n >= 5 else _grip) if lit else _iron
-		_lamps[i].scale.x = 1.4 if lit else 0.75
-	_cap.material_override = _hot if swing.ready() else _grip
-	_ring.material_override = _hot if swing.ready() else _grip
-	for i in _teeth.size():
-		_teeth[i].material_override = _grip if i < swing.lift * _teeth.size() else _brass
+		_lenses[i].material_override = (_hot if n >= 5 else _grip) if lit else _iron
+	_cap.material_override = _hot if swing.ready() else null
+	_ring.material_override = _hot if swing.ready() else null
 	var note := floori(swing.heat * 10)
 	if note > _note and driver.clock >= _note_at:
 		_note_at = driver.clock + 0.07
@@ -375,9 +388,13 @@ func pose(w, driver) -> void:
 
 
 func _clearance(camera: Camera3D, phase: int) -> void:
+	_detail(camera.global_position.distance_to(global_position))
 	var nearest := INF
 	for part in _rigid:
 		if not is_instance_valid(part):
+			continue
+		if part == _heat_ring and (_eye.visible or _ended):
+			part.hide()
 			continue
 		var bounds := part.global_transform * part.get_aabb()
 		var gap := camera.global_position.distance_to(camera.global_position.clamp(bounds.position, bounds.end))
@@ -402,8 +419,8 @@ func cue(event: String, driver) -> void:
 		"vent":
 			_play("boiler_burst", _cap.global_position)
 			var pop := _cap.create_tween()
-			pop.tween_property(_cap, "position:y", 22.2, 0.1)
-			pop.tween_property(_cap, "position:y", 21.8, 0.24)
+			pop.tween_property(_cap, "position:y", 2.25, 0.1)
+			pop.tween_property(_cap, "position:y", 1.85, 0.24)
 		"open":
 			_play("warden_gate_release", _eye.global_position)
 			_play("sluice_valve_open", _eye.global_position)
@@ -425,8 +442,8 @@ func break_span(phase: int, dropped: bool, root: Node3D) -> void:
 		fall.tween_callback(span.hide)
 	if phase == 2:
 		var snap := _pipe.create_tween()
-		snap.tween_property(_pipe, "rotation:z", PI * 0.45, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		snap.tween_property(_pipe, "position:y", -3.0, 0.34)
+		snap.tween_property(_pipe, "rotation:x", PI * 0.45, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		snap.tween_property(_pipe, "position:y", -8.0, 0.34)
 	if phase != 3:
 		return
 	_ended = true
@@ -443,10 +460,11 @@ func break_span(phase: int, dropped: bool, root: Node3D) -> void:
 	pause.tween_interval(0.5)
 	pause.tween_property(_quiet, "volume_db", 0.0, 0.025)
 	pause.tween_callback(_restore_mix)
+	_heat_ring.hide()
 	_handle.hide()
 	_arm.hide()
 	_glow.hide()
-	for lamp in _lamps:
+	for lamp in _lenses:
 		lamp.material_override = _iron
 	for steam in _steam:
 		steam.hide()
