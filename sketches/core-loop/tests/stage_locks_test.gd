@@ -337,7 +337,12 @@ func _skipped_when_engaged() -> void:
 	var flashes := []
 	game.flow.start_card.visibility_changed.connect(func(): flashes.append(game.flow.start_pick_open()))
 	game.ctx.spawner.strike(warden, "ram", 400.0)
-	_t.check("first ram can damage the guard without a crew", warden.posture() > before or warden.staggered())
+	_t.check("a ram without the water starts the fight and takes nothing", warden.chunks_left() == 3 and warden.posture() == before)
+	var guard = warden.posture_model()
+	guard.contact = true
+	game.ctx.spawner.strike(warden, "ram", 400.0)
+	guard.contact = false
+	_t.check("the first ride's ram takes a piece without a crew", warden.chunks_left() == 2)
 	_t.check("the Warden wakes without a yard or a card", game.flow.engaged() and not game.flow.gate.yard_ahead() and not game.flow.start_pick_open())
 	game.player.intent.brake_held = true
 	game.player.state.grounded = true
@@ -411,6 +416,20 @@ func _vent_card() -> void:
 	var stopped: bool = await look.call(0.0)
 	_t.check("after it, the vent card opens once, stays while there, and returns only to a ball that stops",
 		first and stays and not passing and stopped, "first %s, still there %s, passing again %s, stopped %s" % [first, stays, passing, stopped])
+	# The same as a player has it: nothing is cleared off the screen by hand, and the ball stays at the vent.
+	var hz := Engine.physics_ticks_per_second
+	var rode := 0
+	var held := 0
+	var shut := 0
+	for i in 4 * hz:
+		by_vent.call(0.0)
+		await physics_frame
+		if i >= 2 * hz:
+			rode += int(game.flow.ride_carrying())
+			held += int(game.ctx.screen_busy.held_back())
+			shut += int(not panel.visible)
+	_t.check("a ball at the vent is no ride and nothing big is still falling, so its card stays up",
+		rode == 0 and held == 0 and shut == 0, "of %d ticks: riding %d, held back %d, card down %d" % [2 * hz, rode, held, shut])
 	game.free()
 	paused = false
 

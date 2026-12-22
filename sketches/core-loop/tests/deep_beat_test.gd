@@ -20,6 +20,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_blows()
 	_grid()
+	_strength()
 	_slow_motion()
 	_arrival()
 	_rolls()
@@ -81,6 +82,22 @@ func _grid() -> void:
 	for bpm in [172.0, 129.0]:
 		var eighths: float = DeepBeat.GAP_S * bpm / 60.0 * 2.0
 		t.check("the second blow lies on an eighth at %d" % bpm, absf(eighths - roundf(eighths)) < 0.001, str(eighths))
+
+
+func _strength() -> void:
+	var beat := DeepBeat.new()
+	var said := []
+	var blows := []
+	beat.falls.connect(func(row: Dictionary): said.append(row["strength"]))
+	beat.struck.connect(func(_blow: int, row: Dictionary): blows.append(row["strength"]))
+	beat.fall("here")
+	_times(beat, 90)
+	t.check("a beat is a whole one unless somebody asks for less", said == [1.0] and blows == [1.0, 1.0], "%s %s" % [said, blows])
+	beat.fall("hall", Vector3.ONE, 0.7)
+	beat.hold()
+	beat.go_on()
+	_times(beat, 90)
+	t.check("a weaker one says so, at both blows and after a pause", said == [1.0, 0.7, 0.7] and blows == [1.0, 1.0, 0.7, 0.7], "%s %s" % [said, blows])
 
 
 func _slow_motion() -> void:
