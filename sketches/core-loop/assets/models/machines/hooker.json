@@ -18,6 +18,12 @@
    1.0,
    -0.62
   ],
+  "Look": [
+   "HookerBody",
+   0.0,
+   2.84,
+   -0.1
+  ],
   "HookerHarpoon": [
    "HookerDavit",
    0.0,
@@ -241,6 +247,7 @@
  },
  "rolls": {},
  "load": "",
+ "sprung": "",
  "breaks": [
   {
    "name": "Part_Drum",
@@ -262,7 +269,7 @@
    "tool": false,
    "heart": [
     0.0,
-    1.0022,
+    0.8516,
     -0.0
    ]
   },
@@ -289,14 +296,26 @@
     1.1716,
     -0.7799
    ]
+  },
+  {
+   "name": "look",
+   "bone": "Look",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    -0.0,
+    0.0761,
+    0.0984
+   ]
   }
  ],
  "sockets": {
   "WarningLamp": [
-   "HookerBody",
+   "Look",
    0.0,
-   2.3113,
-   -0.3958,
+   -0.0287,
+   -0.0958,
    0.0,
    -0.2873,
    -0.9578

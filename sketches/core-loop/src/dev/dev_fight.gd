@@ -38,6 +38,7 @@ var _frozen := false
 var _stepping := false
 var _phys_steps := 0
 var _held_hook := Callable()
+var _line: Array[Node3D] = []
 var _spawned := 0
 var _held_actions := {}
 var yard_auto := false
@@ -136,11 +137,16 @@ func line_up(metres: float, line: Array[String]) -> String:
 		return "!no fight running yet: start a run first"
 	var ball: Vector3 = c.player.ball_position()
 	var view: Basis = game.camera.yaw_basis()
+	# The last line leaves without a trace: no wreck and no scrap in the next picture.
+	for old in _line:
+		if is_instance_valid(old):
+			old.queue_free()
+	_line.clear()
 	for i in line.size():
 		if not (line[i] in Combat.KINDS or Rogue.ROWS.has(line[i])):
 			return "!no enemy '%s'" % line[i]
 		var at := ball - view.z * metres + view.x * LINE_GAP * (i - (line.size() - 1) * 0.5)
-		c.spawner.spawn_enemy(line[i], c.terrain.drop_point(at.x, at.z, MOB_CLEARANCE), "")
+		_line.append(c.spawner.spawn_enemy(line[i], c.terrain.drop_point(at.x, at.z, MOB_CLEARANCE), ""))
 	_spawned += line.size()
 	return "%d in a line, %.0f m ahead" % [line.size(), metres]
 

@@ -4,7 +4,7 @@ extends RefCounted
 
 const SHADER := preload("res://assets/shaders/worn_surface.gdshader")
 # Rows of PAINTS in tools/blender/machines/kit.py.
-const PAINTS := [Color("2f5f5c"), Color("6b2c1c"), Color("2b2d30"), Color("cbbb8e"), Color("a8691f"), Color("46525a")]
+const PAINTS := [Color("3f8a84"), Color("8f3b24"), Color("2b2d30"), Color("ddcb9a"), Color("c07c26"), Color("46525a")]
 const DUST := Color("9c6b48")
 
 static var _material: ShaderMaterial

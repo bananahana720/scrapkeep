@@ -49,9 +49,10 @@ def chaser():
     spots = {"WheelRL": (-0.86, -0.96, 0.34), "WheelRR": (0.86, -0.96, 0.34), "WheelFL": (-1.0, 0.10, 0.34), "WheelFR": (1.0, 0.10, 0.34)}
     for name, at in spots.items():
         wheels(m, {name: at}, "ChaserLeg" + name[-2:], 0.34, 0.17, spokes=5, tyre="rubber", hub=0.08, rim=0.10, segs=14)
-    m.lamp("ChaserBody", (0, 0.0, 1.76), (0, 1, -0.3), 1.0, (0, -0.28, 1.36))
-    b.number((0.365, -0.27, 1.05), (1, 0, 0), 0.2)
-    b.number((-0.365, -0.27, 1.05), (-1, 0, 0), 0.2)
+    m.lamp("ChaserBody", (0, -0.16, 2.06), (0, 1, -0.12), 1.0, (0, -0.28, 1.36))
+    for s in (-1, 1):
+        b.box((0.05, 0.50, 0.38), (s * 0.36, -0.42, 1.12), mat="painted", paint="petrol", ch=0.012)
+        b.number((s * 0.387, -0.42, 1.12), (s, 0, 0), 0.32)
     # The tool. A shaft, a stack of cups, and a blade ring round the front.
     t = m.part("ChaserRam", (0, 0.0, 1.05), "ChaserBody")
     t.rod((0, -0.5, 1.05), (0, 0.72, 1.05), 0.095, 14, "steel")
@@ -59,12 +60,16 @@ def chaser():
     d = m.part("ChaserDisc", (0, 0.62, 1.05), "ChaserRam")
     d.stack.append(Matrix.Translation((0, 0.62, 1.05)) @ Matrix.Diagonal((0.86, 1, 0.86, 1)) @ Matrix.Translation((0, -0.62, -1.05)))
     d.lathe([(0, 0.12), (0.02, 0.70), (0.06, 0.86), (0.14, 0.93), (0.20, 0.93), (0.17, 0.80), (0.13, 0.12)], (0, 0.48, 1.05), (0, 2, 1.05), 18, "rubber")
-    d.lathe([(0, 0.12), (0, 0.80), (0.05, 0.88), (0.05, 1.0), (0.15, 1.04), (0.17, 1.02), (0.13, 0.86), (0.12, 0.74), (0.22, 0.30), (0.24, 0.0)],
-            (0, 0.68, 1.05), (0, 2, 1.05), 30, "steel")
+    # The rim scrapes, so it is bare and bright. The dish behind it is painted.
+    d.lathe([(0, 0.12), (0, 0.80), (0.05, 0.88), (0.05, 1.0)], (0, 0.68, 1.05), (0, 2, 1.05), 30, "steel")
+    d.lathe([(0.05, 1.0), (0.15, 1.04), (0.17, 1.02), (0.13, 0.85)], (0, 0.68, 1.05), (0, 2, 1.05), 30, "steel", wear=1.0)
+    d.lathe([(0.13, 0.85), (0.12, 0.74), (0.22, 0.30), (0.24, 0.0)], (0, 0.68, 1.05), (0, 2, 1.05), 30, "painted", "petrol")
+    d.number((0, 0.875, 1.05 + 0.53), (0, 0.975, 0.22), 0.40)
     for i in range(9):
         g = math.tau * i / 9
         c, s = math.cos(g), math.sin(g)
-        d.nut((0.66 * c, 0.815, 1.05 + 0.66 * s), (0, 1, 0), 0.045, 0.045)
+        if s < 0.8:
+            d.nut((0.66 * c, 0.815, 1.05 + 0.66 * s), (0, 1, 0), 0.045, 0.045)
         # Scraper blades, bolted on and swapped when blunt.
         with d.on(d.stack[-1] @ Matrix.Translation((0, 0.84, 1.05)) @ Matrix.Rotation(-g, 4, "Y")):
             d.box((0.12, 0.20, 0.30), (0.97, 0.05, 0), (0, 0, 12), "steel", ch=0.03)
@@ -76,8 +81,8 @@ def chaser():
     m.breaks = [["Part_Disc", "ChaserRam", 1.2], ["Part_Barrel", "ChaserBody", 1.0], ["Part_WheelL", "WheelFL", 0.3], ["Part_WheelR", "WheelRR", 0.3]]
     m.rolling, m.tools = ["Part_Disc", "Part_WheelL", "Part_WheelR"], ["Part_Disc"]
     # It carries the disc nose down, so that lamp and wheels show over it. Squaring the disc up is the sign.
-    m.pose("rest", ChaserRam=((0, -0.10, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-42, 0, 0)))
-    m.pose("notice", ChaserBody=((0, -0.05, 0.04), (8, 0, 0)), ChaserDisc=((0, 0, 0), (-24, 0, 0)))
+    m.pose("rest", ChaserRam=((0, -0.10, -0.10), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-20, 0, 0)))
+    m.pose("notice", ChaserBody=((0, -0.05, 0.04), (8, 0, 0)), ChaserDisc=((0, 0, 0), (-8, 0, 0)))
     m.pose("windup", ChaserBody=((0, -0.34, 0.02), (17, 0, 0)), ChaserRam=((0, -0.34, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (0, 70, 0)))
     m.pose("strike", ChaserBody=((0, 0.30, -0.05), (-6, 0, 0)), ChaserRam=((0, 0.95, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (0, -30, 0)))
     m.pose("spent", ChaserBody=((0, 0.05, 0), (-9, 0, 4)), ChaserRam=((0, 0.80, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-62, 0, 14)))
@@ -99,27 +104,34 @@ def lobber():
     c = m.part("LobberChassis", (0, 0, 0.6))
     c.box((1.25, 2.1, 0.34), (0, -0.1, 0.62), mat="painted", paint="red_lead", ch=0.04)
     c.box((1.45, 0.16, 0.44), (0, -1.20, 0.62), mat="cast", ch=0.05)
-    c.box((1.45, 0.16, 0.44), (0, 1.0, 0.62), mat="cast", ch=0.05)
+    c.box((1.45, 0.16, 0.44), (0, 1.0, 0.62), mat="painted", paint="ochre", ch=0.05)
     for s in (-1, 1):
         c.box((0.10, 1.7, 0.16), (s * 0.60, -0.1, 0.44), mat="cast")
     wheels(m, {"WheelFL": (-0.68, 0.55, 0.36), "WheelFR": (0.68, 0.55, 0.36), "WheelRL": (-0.68, -0.72, 0.36), "WheelRR": (0.68, -0.72, 0.36)},
            "LobberChassis", 0.36, 0.17, spokes=5, hub=0.10, rim=0.08, segs=20)
     # Engine house: the slab-sided box with the bell crank covers.
     b = m.part("LobberBody", (0, -0.1, 0.8), "LobberChassis")
-    b.plate([(-0.95, 0), (0.62, 0), (0.80, 0.35), (0.80, 1.35), (0.40, 1.85), (-0.50, 1.85), (-0.95, 1.35)], 0.95,
+    # It stands on a turntable with springs round it, so it leans when it throws and rocks when it is hit.
+    c.disc((0, -0.1, 0.83), (0, 0, 1), 0.60, 0.09, 24, "cast", ch=0.03)
+    b.disc((0, -0.1, 0.94), (0, 0, 1), 0.22, 0.20, 14, "steel")
+    for i in range(6):
+        g = math.tau * (i + 0.5) / 6
+        c.spring((0.43 * math.cos(g), -0.1 + 0.43 * math.sin(g), 0.86), (0.43 * math.cos(g), -0.1 + 0.43 * math.sin(g), 1.08), 0.085, 0.028, 2.5, 4, 6)
+    b.plate([(-0.95, 0.24), (0.68, 0.24), (0.80, 0.42), (0.80, 1.35), (0.40, 1.85), (-0.50, 1.85), (-0.95, 1.35)], 0.95,
             Matrix(((0, 0, 1, 0), (1, 0, 0, -0.1), (0, 1, 0, 0.8), (0, 0, 0, 1))), "painted", "petrol", 0.05)
     for s in (-1, 1):
         b.disc((s * 0.50, 0.12, 1.75), (1, 0, 0), 0.40, 0.12, 24, "painted", "petrol", ch=0.04)
         b.disc((s * 0.56, 0.12, 1.75), (1, 0, 0), 0.17, 0.14, 14, "cast")
-        b.tube([(s * 0.50, -0.7, 1.2), (s * 0.62, -0.74, 1.3), (s * 0.62, -0.78, 2.1), (s * 0.40, -0.72, 2.45)], 0.045, 8, "rubber", steps=5)
+        b.tube([(s * 0.50, -0.84, 1.75), (s * 0.62, -0.86, 1.8), (s * 0.62, -0.78, 2.1), (s * 0.40, -0.72, 2.45)], 0.045, 8, "rubber", steps=5)
         for i in range(8):
             g = math.tau * i / 8
             b.nut((s * 0.56, 0.12 + 0.32 * math.cos(g), 1.75 + 0.32 * math.sin(g)), (s, 0, 0), 0.03)
-        b.box((0.05, 0.62, 0.42), (s * 0.49, -0.45, 1.25), mat="painted", paint="petrol")
+        b.box((0.05, 0.74, 0.54), (s * 0.49, -0.52, 1.42), mat="painted", paint="petrol", ch=0.012)
     b.lathe([(0, 0.11), (0.5, 0.11), (0.5, 0.15), (0.6, 0.15), (0.6, 0.09), (0.45, 0.09)], (0.22, -0.55, 2.6), None, 14, "rust")
-    m.lamp("LobberBody", (-0.28, 0.36, 2.86), (0, 1, -0.2), 1.0, (-0.28, 0.1, 2.6))
-    b.number((0.516, -0.45, 1.25), (1, 0, 0), 0.34)
-    b.number((-0.516, -0.45, 1.25), (-1, 0, 0), 0.34)
+    m.lamp("LobberBody", (0, 0.46, 2.90), (0, 1, -0.12), 1.0, (0, 0.30, 2.5))
+    b.number((0, 0.712, 1.70), (0, 1, 0), 0.66)
+    b.number((0.518, -0.52, 1.42), (1, 0, 0), 0.46)
+    b.number((-0.518, -0.52, 1.42), (-1, 0, 0), 0.46)
     # The tool: twin rocker arms and the bucket, thrown over from the back.
     a = m.part("LobberArm", (0, 0.12, 1.75), "LobberBody")
     for s in (-1, 1):
@@ -133,7 +145,7 @@ def lobber():
         a.plate(front + list(reversed(back)), 0.10, Matrix(((0, 0, 1, s * 0.68), (1, 0, 0, 0.12), (0, 1, 0, 1.75), (0, 0, 0, 1))), "painted", "red_lead", 0.025,
                 holes=[circle(0.05, 10, (0.10, 0.75)), circle(0.05, 10, (0.10, 1.35))], edge=0.012)
         a.disc((s * 0.68, 0.12, 1.75), (1, 0, 0), 0.24, 0.17, 18, "cast")
-    a.rod((-0.68, 0.10, 3.1), (0.68, 0.10, 3.1), 0.06, 10, "steel")
+    a.rod((-0.68, 0.24, 3.38), (0.68, 0.24, 3.38), 0.06, 10, "steel")
     k = m.part("LobberBucket", (0, 0.10, 4.1), "LobberArm")
     # Bucket: a deep scoop, open to the front and up, with a worn lip and teeth.
     side = [(-0.45, 0.40), (-0.55, -0.05), (-0.35, -0.38), (0.10, -0.46), (0.85, -0.30), (0.95, -0.18), (0.45, 0.32)]
@@ -144,11 +156,14 @@ def lobber():
         k.beam((0, 0.10 + p[0], 4.22 + p[1]), (0, 0.10 + q[0], 4.22 + q[1]), 1.6, 0.05, "steel")
     for i in range(5):
         k.box((0.13, 0.30, 0.07), (-0.6 + 0.3 * i, 1.06, 3.98), (8, 0, 0), "steel", ch=0.025)
+    # The cutting edge, bright from the stones.
+    k.beam((-0.82, 0.99, 3.955), (0.82, 0.99, 3.955), 0.14, 0.07, "steel", ch=0.034)
     k.rod((-0.86, 0.10, 4.05), (0.86, 0.10, 4.05), 0.07, 10, "cast")
     m.load = "LobberLoad"
+    m.sprung = "LobberBody"
     load = m.part("LobberLoad", (0, 0.15, 4.15), "LobberBucket")
     for i, (x, y, z, r) in enumerate([(-0.38, 0.0, 0.02, 0.33), (0.30, 0.12, 0.05, 0.36), (0.0, -0.16, 0.20, 0.34), (0.05, 0.42, -0.06, 0.28), (-0.35, 0.45, -0.1, 0.24)]):
-        load.box((r * 1.7, r * 1.5, r * 1.3), (x, 0.15 + y, 4.18 + z), (i * 37, i * 53, i * 29), "cast", ch=0.09)
+        load.stone((x, 0.15 + y, 4.18 + z), r * 1.02, i)
     m.socket("Muzzle", (0, 0.15, 4.4), "LobberBucket")
     b.grease((0.55, 0.12, 1.75), 0.5)
     b.grease((-0.55, 0.12, 1.75), 0.5)

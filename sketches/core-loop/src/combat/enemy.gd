@@ -1796,7 +1796,7 @@ func sync_shader_instances(force := false) -> void:
 func _cache_reaction_mask(gi: GeometryInstance3D) -> void:
 	if gi is MeshInstance3D and gi.mesh != null and gi.mesh.get_surface_count() > 0:
 		var mat := gi.get_active_material(0) as ShaderMaterial
-		if mat != null and bool(mat.get_shader_parameter("mask_reaction")):
+		if mat != null and mat.get_shader_parameter("mask_reaction") == true:
 			_masked_hulls.append(gi)
 
 
@@ -2277,8 +2277,9 @@ func is_horde_throttled_clip() -> bool:
 	return _lod_horde_active and not _is_priority
 
 
+# A machine is one mesh, so its shadow costs one draw. A body of twenty parts has to earn it.
 func is_shadow_caster_kind() -> bool:
-	return _is_priority
+	return _is_priority or machine != null
 
 
 func is_telegraphing() -> bool:

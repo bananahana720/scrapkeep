@@ -36,6 +36,12 @@
    0.8,
    0.1
   ],
+  "Look": [
+   "LobberBody",
+   0.0,
+   2.9,
+   -0.46
+  ],
   "LobberArm": [
    "LobberBody",
    0.0,
@@ -278,6 +284,7 @@
   "WheelRR": 0.36
  },
  "load": "LobberLoad",
+ "sprung": "LobberBody",
  "breaks": [
   {
    "name": "Part_Bucket",
@@ -287,7 +294,7 @@
    "tool": false,
    "heart": [
     0.0,
-    0.1247,
+    0.0801,
     -0.2697
    ]
   },
@@ -311,8 +318,8 @@
    "tool": false,
    "heart": [
     0.0,
-    1.2,
-    0.075
+    1.22,
+    0.069
    ]
   },
   {
@@ -323,7 +330,7 @@
    "tool": false,
    "heart": [
     0.0,
-    -0.18,
+    -0.0475,
     0.1
    ]
   },
@@ -350,17 +357,29 @@
     0.0,
     -0.0
    ]
+  },
+  {
+   "name": "look",
+   "bone": "Look",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    -0.0,
+    0.0239,
+    0.1254
+   ]
   }
  ],
  "sockets": {
   "WarningLamp": [
-   "LobberBody",
-   -0.28,
-   2.0404,
-   -0.5581,
+   "Look",
    0.0,
-   -0.1961,
-   -0.9806
+   -0.0119,
+   -0.0993,
+   0.0,
+   -0.1191,
+   -0.9929
   ],
   "Muzzle": [
    "LobberBucket",

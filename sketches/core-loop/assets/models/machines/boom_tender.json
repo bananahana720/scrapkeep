@@ -18,6 +18,12 @@
    1.2,
    -0.7
   ],
+  "Look": [
+   "TenderHull",
+   0.0,
+   2.45,
+   -0.24
+  ],
   "Boom": [
    "BoomPost",
    0.0,
@@ -226,6 +232,7 @@
  },
  "rolls": {},
  "load": "",
+ "sprung": "",
  "breaks": [
   {
    "name": "Part_Spar",
@@ -247,7 +254,7 @@
    "tool": false,
    "heart": [
     0.0,
-    0.8079,
+    0.62,
     -0.03
    ]
   },
@@ -298,14 +305,26 @@
     0.0,
     0.0
    ]
+  },
+  {
+   "name": "look",
+   "bone": "Look",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    -0.0,
+    0.0889,
+    0.0943
+   ]
   }
  ],
  "sockets": {
   "WarningLamp": [
-   "TenderHull",
+   "Look",
    0.0,
-   1.917,
-   -0.3344,
+   -0.033,
+   -0.0944,
    0.0,
    -0.3304,
    -0.9439

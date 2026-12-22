@@ -31,6 +31,19 @@ const FREE_SPIN := 9.0
 const LEAN := 0.022
 const LEAN_MAX := 0.16
 const TREMBLE := 0.010
+# What stands on springs leans this much more than the wagon under it, and rocks longer.
+const SPRUNG := 2.3
+const SPRUNG_DAMP := 4.0
+const THROW_KICK := 2.6
+const HIT_KICK := Vector2(2.4, 1.7)
+# The head turns like a lamp on a joint: quick, with a short stop at each end.
+const HEAD := "Look"
+const HEAD_YAW := 2.4
+const HEAD_UP := 0.7
+const HEAD_DOWN := 0.6
+const HEAD_RATE := 7.0
+const IDLE_LOOK_S := 2.3
+const IDLE_LOOK := 0.85
 
 static var enabled := true
 static var _stock := {}
@@ -56,6 +69,11 @@ var _notice_left := 0.0
 var _was_working := false
 var _answer := ""
 var _answer_left := false
+# Where it has been told to look, or INF when it looks about by itself.
+var _look_point := Vector3.INF
+var _head := Vector2.ZERO
+var _head_bone := -1
+var _sprung_bone := -1
 var _clock := 0.0
 var _last_at := Vector3.INF
 var _speed := 0.0
@@ -93,6 +111,8 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	_dress(body.skin)
 	body.number = absi(hash(body.get_instance_id())) % 90 + 10
 	body.skin.set_instance_shader_parameter("inst_number", body.number)
+	body._head_bone = body.skeleton.find_bone(HEAD)
+	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
 	body._add_sockets()
 	parent.add_child(body)
 	body.settle()
@@ -220,6 +240,8 @@ func settle() -> void:
 	_notice_left = 0.0
 	_was_working = false
 	_answer = ""
+	_look_point = Vector3.INF
+	_head = Vector2.ZERO
 	_last_at = Vector3.INF
 	_speed = 0.0
 	_lean = Vector2.ZERO
@@ -247,6 +269,14 @@ func _ready() -> void:
 func _on_attack_phase(facts: Dictionary) -> void:
 	if String(facts.get("phase", "")) == TelegraphRecord.PHASE_ACTIVE:
 		_strike_age = 0.0
+		if _sprung_bone >= 0:
+			_lean_speed.x -= THROW_KICK * EnemyMotion.motion_scale
+
+
+# Turns its head to a point in the world and keeps it there. Vector3.INF lets it look about again.
+# Once it commits to a blow it looks at the ball, whatever it was told.
+func gaze(point: Vector3) -> void:
+	_look_point = point
 
 
 # How much of what it throws is lying ready, 0 to 1.
@@ -290,7 +320,26 @@ func _physics_process(delta: float) -> void:
 	clip_time += delta
 	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
 	_aim(_pull())
+	_turn_head(delta)
+	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
 	_write()
+
+
+func _turn_head(delta: float) -> void:
+	if _head_bone < 0:
+		return
+	var point := _look_point
+	if _pose in ["notice", "windup", "strike"] and enemy.target != null:
+		point = enemy.target.shown_position()
+	var want := Vector2.ZERO
+	if point.is_finite():
+		var to := skeleton.global_basis.orthonormalized().inverse() * (point - skeleton.to_global(skeleton.get_bone_global_pose(_head_bone).origin))
+		want = Vector2(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
+	else:
+		# A new spot every so often, and still in between.
+		want.x = (absi(hash(int(_clock / IDLE_LOOK_S) * 31 + number)) % 200 / 100.0 - 1.0) * IDLE_LOOK
+	want = Vector2(clampf(want.x, -HEAD_YAW, HEAD_YAW), clampf(want.y, -HEAD_DOWN, HEAD_UP))
+	_head = _head.lerp(want, 1.0 - exp(-HEAD_RATE * delta))
 
 
 func _choose(delta: float) -> String:
@@ -363,7 +412,7 @@ func _travel(delta: float) -> void:
 	_speed = speed
 	var sway := EnemyMotion.motion_scale
 	var want := Vector2(push * LEAN, 0.0) * sway
-	_lean_speed += ((want - _lean) * TURN_SPRING - _lean_speed * TURN_DAMP) * minf(delta, 1.0 / 30.0)
+	_lean_speed += ((want - _lean) * TURN_SPRING - _lean_speed * (SPRUNG_DAMP if _sprung_bone >= 0 else TURN_DAMP)) * minf(delta, 1.0 / 30.0)
 	_lean = (_lean + _lean_speed * delta).limit_length(LEAN_MAX)
 
 
@@ -380,6 +429,10 @@ func _write() -> void:
 			var jolt := sin(_clock * 23.0) * minf(absf(_speed), 8.0) * 0.0016 * sway
 			rot = Quaternion(Vector3.RIGHT, _lean.x + jolt) * Quaternion(Vector3.BACK, _lean.y + shake) * rot
 			off.y += absf(jolt) * 1.5
+		elif i == _sprung_bone:
+			rot = Quaternion(Vector3.RIGHT, _lean.x * SPRUNG) * Quaternion(Vector3.BACK, _lean.y * SPRUNG) * rot
+		elif i == _head_bone:
+			rot = Quaternion(Vector3.UP, _head.x) * Quaternion(Vector3.RIGHT, _head.y) * rot
 		if _wheels[i] != 0.0:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)
@@ -400,7 +453,7 @@ func _shrink(bone_name: String, size: float) -> void:
 
 
 # What can come off it, biggest first: {name, mesh, weight, rolls, tool, at}. `at` is where the part is
-# now, in the world. A tool is what the machine hits with; it still stands and drives without one.
+# now, in the world. "look" is the head with the lamp. A tool is what the machine hits with; it still stands and drives without one.
 func parts() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for part_name in _row.pieces:
@@ -451,7 +504,8 @@ func _hangs_on(bone_name: String, on: String) -> bool:
 
 # What the enemy asks of whatever plays its body.
 func hit() -> void:
-	_lean_speed += Vector2(1.5, 0.9 if (int(_clock * 10.0) & 1) == 0 else -0.9) * EnemyMotion.motion_scale
+	var side := 1.0 if (int(_clock * 10.0) & 1) == 0 else -1.0
+	_lean_speed += Vector2(HIT_KICK.x, HIT_KICK.y * side) * EnemyMotion.motion_scale
 
 
 func hold_contact(_seconds: float) -> void:

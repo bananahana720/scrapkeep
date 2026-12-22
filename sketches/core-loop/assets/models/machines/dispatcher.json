@@ -18,6 +18,12 @@
    3.2,
    -2.54
   ],
+  "Look": [
+   "DispatcherBody",
+   0.0,
+   2.48,
+   -0.52
+  ],
   "DispatcherRadar": [
    "DispatcherBody",
    0.85,
@@ -168,6 +174,7 @@
  },
  "rolls": {},
  "load": "",
+ "sprung": "",
  "breaks": [
   {
    "name": "Part_Neck",
@@ -189,7 +196,7 @@
    "tool": false,
    "heart": [
     0.0,
-    0.9626,
+    0.7116,
     -0.0
    ]
   },
@@ -204,14 +211,26 @@
     0.38,
     -0.0
    ]
+  },
+  {
+   "name": "look",
+   "bone": "Look",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.1364,
+    0.1216
+   ]
   }
  ],
  "sockets": {
   "WarningLamp": [
-   "DispatcherBody",
+   "Look",
    0.0,
-   2.0299,
-   -0.6453,
+   -0.0501,
+   -0.1253,
    0.0,
    -0.3714,
    -0.9285

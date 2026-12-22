@@ -36,6 +36,7 @@ const int GLASS = 8;
 const int ROPE = 9;
 const int ENAMEL = 10;
 const int NUMBER = 11;
+const int STONE = 12;
 
 varying flat vec3 ball_view;
 
@@ -71,10 +72,14 @@ void fragment() {
 	// 0 where the old skin holds longest, 1 where it lets go first.
 	float weak = clamp(0.62 - 1.5 * grey(chips.rgb) + 0.35 * (0.5 - chips.a) + 0.25 * (0.4 - grey(broad.rgb)), 0.0, 1.0);
 
-	vec4 iron = scan(UV, 1.6, 1.0);
-	float iron_tone = grey(iron.rgb) / 0.066;
-	vec4 worked = texture(surface_nr, vec3(UV / 1.6, 1.0));
-	vec3 bare = vec3(0.46, 0.45, 0.43) * mix(0.62, 1.0, clamp(iron_tone, 0.0, 1.6));
+	// Chips have a ragged edge.
+	float ragged = scan(UV.yx, 0.42, 2.0).a;
+	// Bare metal borrows its stains from the rust and its scratches from the paint: no scan with seams.
+	vec4 iron = scan(UV, 1.6, 3.0);
+	float iron_tone = grey(iron.rgb) / 0.057;
+	vec4 worked = texture(surface_nr, vec3(UV / 0.9, 0.0));
+	vec3 bare = vec3(0.50, 0.485, 0.46) * mix(0.62, 1.0, clamp(iron_tone, 0.0, 1.5));
+	vec3 bright = vec3(0.74, 0.72, 0.68);
 	vec4 rust_a = scan(UV, 1.2, 3.0);
 	vec4 rust_b = scan(UV, 1.6, 4.0);
 	vec3 rusty = mix(rust_a.rgb * 0.9, rust_b.rgb * 0.85, smoothstep(0.35, 0.6, broad.a));
@@ -89,7 +94,7 @@ void fragment() {
 	if (kind == PAINTED || kind == ENAMEL || kind == NUMBER) {
 		vec4 skin = scan(UV, 2.0, 0.0);
 		vec4 skin_n = texture(surface_nr, vec3(UV / 2.0, 0.0));
-		float hold = wear * 0.80 + weak * 0.62 + low * 0.10;
+		float hold = wear * (0.42 + 1.05 * ragged) + weak * 0.62 + low * 0.10;
 		vec3 fresh = paints[paint];
 		if (paint == top_coat && kind != ENAMEL) {
 			vec3 old = undercoat;
@@ -97,10 +102,12 @@ void fragment() {
 				float place = floor(plate.x * 2.0);
 				float digit = place < 1.0 ? float(inst_number / 10 % 10) : float(inst_number % 10);
 				float ink = texture(digits, vec2((digit + fract(plate.x * 2.0)) / 10.0, 1.0 - plate.y)).r;
-				old = mix(old, vec3(0.035, 0.033, 0.030), smoothstep(0.35, 0.65, ink));
+				ink = smoothstep(0.35, 0.65, ink);
+				old = mix(old, vec3(0.035, 0.033, 0.030), ink);
+				fresh = mix(fresh, undercoat, ink * 0.92);
 			}
 			// The old number was never painted over very well.
-			float off = hold + inst_chip * 0.72 + (kind == NUMBER ? 0.10 : 0.0);
+			float off = hold + inst_chip * 0.72;
 			fresh = mix(fresh, old, smoothstep(0.50, 0.53, off));
 		}
 		fresh *= mix(0.78, 1.18, clamp(grey(skin.rgb) / 0.12, 0.0, 1.0));
@@ -119,27 +126,29 @@ void fragment() {
 		}
 		col = mix(fresh, vec3(0.20, 0.052, 0.028), primer);
 		col = mix(col, under, gone);
-		rough = mix(kind == ENAMEL ? 0.24 : 0.56 + 0.16 * (1.0 - skin.a), mix(0.82, 0.42, rubbed), gone);
-		metal = gone * rubbed * 0.85;
+		rough = mix(kind == ENAMEL ? 0.24 : 0.56 + 0.16 * (1.0 - skin.a), mix(0.82, 0.50, rubbed), gone);
+		metal = gone * rubbed * 0.35;
 		bump = mix(skin_n.rgb, mix(texture(surface_nr, vec3(UV / 1.6, 4.0)).rgb, worked.rgb, rubbed), gone);
 		bump_depth = kind == ENAMEL ? 0.25 : 0.75;
 	} else if (kind == STEEL) {
 		float old = smoothstep(0.42, 0.70, weak + 0.35 * (1.0 - sky) - 0.45 * wear);
 		col = mix(bare, rusty, old * 0.8);
-		rough = mix(0.33 + 0.25 * worked.a, 0.85, old);
-		metal = 0.9 * (1.0 - old);
+		float shine = touched * sky;
+		col = mix(col, bright, shine * 0.8);
+		rough = mix(mix(0.62, 0.46, shine), 0.85, old);
+		metal = 0.35 * (1.0 - old);
 	} else if (kind == CAST) {
 		col = vec3(0.075, 0.072, 0.070) * mix(0.7, 1.35, clamp(iron_tone * 0.6, 0.0, 1.0));
 		float old = smoothstep(0.50, 0.75, weak + 0.25 * low);
 		col = mix(col, rusty * 0.7, old * 0.7);
 		col = mix(col, bare * 0.8, touched * sky);
 		rough = mix(0.70, 0.42, touched * sky);
-		metal = mix(0.25, 0.85, touched * sky) * (1.0 - old * 0.7);
+		metal = mix(0.10, 0.35, touched * sky) * (1.0 - old * 0.7);
 		bump_depth = 1.0;
 	} else if (kind == RUST) {
 		col = mix(rusty, bare * 0.6, touched * sky * 0.6);
 		rough = 0.86;
-		metal = touched * sky * 0.5;
+		metal = touched * sky * 0.3;
 		bump = texture(surface_nr, vec3(UV / 1.6, 4.0)).rgb;
 		bump_depth = 1.1;
 	} else if (kind == RUBBER) {
@@ -168,11 +177,17 @@ void fragment() {
 		rough = 0.86;
 		bump = texture(surface_nr, vec3(UV / 1.2, 7.0)).rgb;
 		bump_depth = 1.1;
+	} else if (kind == STONE) {
+		// Broken out of the ground it stands on.
+		col = dust_color * mix(0.55, 1.2, clamp(grey(scan(UV, 0.8, 4.0).rgb) / 0.11, 0.0, 1.0));
+		rough = 0.95;
+		bump = texture(surface_nr, vec3(UV / 0.8, 4.0)).rgb;
+		bump_depth = 1.2;
 	} else if (kind == BRASS) {
 		float dull = smoothstep(0.35, 0.75, weak + 0.6 * (1.0 - sky) - 0.5 * wear);
 		col = mix(vec3(0.60, 0.40, 0.15), vec3(0.17, 0.115, 0.055), dull);
 		rough = mix(0.30, 0.66, dull);
-		metal = mix(0.95, 0.5, dull);
+		metal = mix(0.5, 0.25, dull);
 		bump_depth = 0.4;
 	} else {
 		col = vec3(0.020, 0.024, 0.026);
@@ -188,7 +203,7 @@ void fragment() {
 		metal *= 1.0 - greasy * 0.6;
 		vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 		float lies = smoothstep(0.45, 0.95, dot(NORMAL, up));
-		float settle = low * low * 0.95 + lies * 0.50 + greasy * 0.15 + (1.0 - sky) * 0.18;
+		float settle = low * low * 0.95 + lies * 0.62 + greasy * 0.15 + (1.0 - sky) * 0.18;
 		float dusty = smoothstep(0.30, 0.95, settle + 0.40 * (iron.a - 0.5) - wear * 0.35) * dust_amount;
 		col = mix(col, dust_color * mix(0.85, 1.1, chips.a), dusty);
 		rough = mix(rough, 0.93, dusty);

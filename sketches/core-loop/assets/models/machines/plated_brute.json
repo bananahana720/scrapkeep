@@ -6,6 +6,12 @@
    0.6,
    -0.0
   ],
+  "Look": [
+   "BruteBody",
+   0.0,
+   3.98,
+   -0.62
+  ],
   "SlamPadLeft": [
    "BruteBody",
    -1.62,
@@ -189,6 +195,7 @@
  },
  "rolls": {},
  "load": "",
+ "sprung": "",
  "breaks": [
   {
    "name": "Part_WeightL",
@@ -223,7 +230,7 @@
    "heart": [
     0.0,
     1.615,
-    -0.011
+    0.1
    ]
   },
   {
@@ -261,14 +268,26 @@
     0.0,
     -0.055
    ]
+  },
+  {
+   "name": "look",
+   "bone": "Look",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.1658,
+    0.1102
+   ]
   }
  ],
  "sockets": {
   "WarningLamp": [
-   "BruteBody",
+   "Look",
    0.0,
-   3.3196,
-   -0.7407,
+   -0.0604,
+   -0.1207,
    0.0,
    -0.4472,
    -0.8944

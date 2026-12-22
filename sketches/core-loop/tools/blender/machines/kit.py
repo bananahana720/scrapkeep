@@ -18,6 +18,7 @@ over the crew's old cream, and the game can chip it off.
 import json
 import math
 import os
+import random
 
 import bmesh
 import bpy
@@ -27,7 +28,7 @@ from mathutils.geometry import tessellate_polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKETCH = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
-MATERIALS = ["painted", "steel", "cast", "rust", "rubber", "canvas", "timber", "brass", "glass", "rope", "enamel", "number"]
+MATERIALS = ["painted", "steel", "cast", "rust", "rubber", "canvas", "timber", "brass", "glass", "rope", "enamel", "number", "stone"]
 PAINTS = ["petrol", "red_lead", "graphite", "cream", "ochre", "slate"]
 POSES = ["rest", "notice", "windup", "strike", "spent", "work", "off", "crouch", "stumble", "wave", "brace", "hang"]
 # Dust reaches this high, in metres.
@@ -240,7 +241,15 @@ class Part:
                 for i in range(len(loop)):
                     j = (i + 1) % len(loop)
                     t = depth / 2 - c
-                    self.face([(*loop[i], -t), (*loop[j], -t), (*loop[j], t), (*loop[i], t)], mat, paint, [0.8] * 4, [_side(loop, i)] * 4)
+                    side = [_side(loop, i)] * 4
+                    if t < edge * 2.5:
+                        self.face([(*loop[i], -t), (*loop[j], -t), (*loop[j], t), (*loop[i], t)], mat, paint, [0.8] * 4, side)
+                        continue
+                    # A thick block: its wall is a face like any other, worn at the rims.
+                    k = t - edge
+                    self.face([(*loop[i], -t), (*loop[j], -t), (*loop[j], -k), (*loop[i], -k)], mat, paint, [0.9, 0.9, 0.0, 0.0], side)
+                    self.face([(*loop[i], -k), (*loop[j], -k), (*loop[j], k), (*loop[i], k)], mat, paint, [0.0] * 4, side)
+                    self.face([(*loop[i], k), (*loop[j], k), (*loop[j], t), (*loop[i], t)], mat, paint, [0.0, 0.0, 0.9, 0.9], side)
 
     def lathe(self, profile, a, b=None, segs=20, mat="steel", paint=0, smooth=35.0, arc=360.0, start=0.0, wear=None):
         """Turned work. profile = [(along, radius)] in metres from a towards b."""
@@ -400,8 +409,25 @@ class Part:
             u = m.to_3x3() @ Vector((math.cos(g), math.sin(g), 0))
             self.beam(c + u * hub * 0.8, c + u * (ri + 0.01), min(0.11, r * 0.22), width * 0.4, mat, paint, 0.012, up=d)
 
+    def stone(self, centre, r, seed):
+        """A broken stone out of this ground."""
+        roll = random.Random(seed)
+        bm = bmesh.new()
+        for _ in range(9 if COARSE else 15):
+            v = Vector((roll.gauss(0, 1), roll.gauss(0, 1), roll.gauss(0, 1))).normalized()
+            bm.verts.new(Vector(centre) + Vector((v.x * 1.15, v.y, v.z * 0.85)) * r * roll.uniform(0.85, 1.05))
+        bmesh.ops.convex_hull(bm, input=bm.verts)
+        bm.normal_update()
+        middle = Vector(centre)
+        for f in bm.faces:
+            ring = [v.co.copy() for v in f.verts]
+            if f.normal.dot(f.calc_center_median() - middle) < 0:
+                ring.reverse()
+            self.face(ring, "stone", 0, [0.5] * len(ring))
+        bm.free()
+
     def number(self, centre, normal, height, up=(0, 0, 1)):
-        """The crew number, two digits on a plate, under the Fleet's paint."""
+        """The crew number, two digits. The Fleet wrote it in cream on its own paint, over the old plate."""
         c, n, u = Vector(centre), Vector(normal).normalized(), Vector(up)
         side = u.cross(n).normalized()
         u = n.cross(side)
@@ -504,6 +530,9 @@ class Machine:
         # rolling and tools are names of pieces: the round ones, and the ones it hits with.
         self.rolling, self.tools = (), ()
         self.breaks = []
+        self.look = []
+        # The part that stands on springs, if it has one.
+        self.sprung = ""
 
     def part(self, name, pivot=(0, 0, 0), parent=None):
         self.parts[name] = Part(self, name, pivot, parent)
@@ -523,27 +552,36 @@ class Machine:
         self.rolls[part] = radius
 
     def lamp(self, part, loc, aim, size=1.0, stalk=None):
-        """The one warning lamp: a hooded lamp in a cage. The glass is dead until the strike is coming."""
-        p = self.parts[part]
+        """The head: the one warning lamp on a joint, so that it can look at things. A cream barrel with
+        a tail vane behind, a hood in front. The glass is dead until the strike is coming."""
+        base = self.parts[part]
         loc, aim = Vector(loc), Vector(aim).normalized()
-        if stalk is not None:
-            p.tube([stalk, (Vector(stalk) + loc) / 2 + Vector((0, 0, 0.05)), loc - aim * 0.12 * size], 0.035 * size, 8, "cast", steps=3)
+        foot = loc - Vector((0, 0, 0.24 * size))
+        base.tube([stalk if stalk is not None else foot - Vector((0, 0, 0.2)), (Vector(stalk or foot) + foot) / 2, foot], 0.04 * size, 8, "cast", steps=2)
+        base.disc(foot, (0, 0, 1), 0.10 * size, 0.06 * size, 12, "cast")
+        p = self.part("Look", loc, part)
+        for s in (-1, 1):
+            p.beam(foot + Vector((s * 0.05 * size, 0, 0.03 * size)), loc + Vector((s * 0.19 * size, 0, -0.02 * size)), 0.05 * size, 0.03 * size, "steel", up=(0, 1, 0))
+        p.rod(loc + Vector((-0.21 * size, 0, 0)), loc + Vector((0.21 * size, 0, 0)), 0.035 * size, 8, "steel")
         m, _ = frame(loc, loc + aim)
         m.translation = loc
         with p.on(m @ Matrix.Scale(size, 4)):
-            p.lathe([(-0.16, 0), (-0.16, 0.07), (-0.10, 0.135), (0.04, 0.155), (0.06, 0.175), (0.08, 0.175), (0.08, 0.14), (0.03, 0.13)], (0, 0, 0), None, 18, "cast", "graphite")
-            p.lathe([(-0.085, 0.139), (-0.080, 0.150), (-0.015, 0.158), (-0.010, 0.148)], (0, 0, 0), None, 18, "painted", "cream", wear=0.35)
+            p.lathe([(-0.40, 0), (-0.40, 0.07), (-0.33, 0.115), (-0.06, 0.150), (0.0, 0.150)], (0, 0, 0), None, 18, "painted", "cream", smooth=50)
+            p.lathe([(-0.02, 0.150), (0.0, 0.172), (0.08, 0.180), (0.08, 0.14), (0.03, 0.13)], (0, 0, 0), None, 18, "cast", "graphite")
             p.lens = True
             p.lathe([(0.03, 0.13), (0.075, 0.115), (0.115, 0.07), (0.13, 0)], (0, 0, 0), None, 18, "glass", smooth=80)
             p.lens = False
-            # The hood is a bent half sleeve above the glass.
-            top = 90.0
-            p.lathe([(0.05, 0.178), (0.30, 0.190), (0.30, 0.172), (0.05, 0.160)], (0, 0, 0), None, 12, "painted", "graphite", arc=200, start=top - 100)
+            # The hood is a bent half sleeve above the glass. frame() puts up along +Y here.
+            p.lathe([(0.05, 0.186), (0.36, 0.205), (0.36, 0.188), (0.05, 0.168)], (0, 0, 0), None, 12, "painted", "cream", arc=200, start=-10)
+            # The vane shows from behind and from the side which way it points.
+            p.plate([(0.0, -0.36), (0.19, -0.44), (0.19, -0.66), (0.0, -0.56), (-0.09, -0.60), (-0.09, -0.42)], 0.03,
+                    Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))), "painted", "cream", 0.006, edge=0.012)
             with p.detail():
                 for g in (0, 45, 90, 135):
                     c, s = math.cos(math.radians(g)), math.sin(math.radians(g))
                     p.tube([(c * 0.165, s * 0.165, 0.07), (c * 0.13, s * 0.13, 0.15), (0, 0, 0.19), (-c * 0.13, -s * 0.13, 0.15), (-c * 0.165, -s * 0.165, 0.07)], 0.008, 5, "steel", steps=2)
-        self.socket("WarningLamp", loc + aim * 0.1 * size, part, aim)
+        self.look = [["look", "Look", 0.3]]
+        self.socket("WarningLamp", loc + aim * 0.1 * size, "Look", aim)
 
     # -- writing -------------------------------------------------------------------------------
     def _shade(self):
@@ -672,7 +710,7 @@ class Machine:
             poses[name] = rows
         sockets = {name: [part, *turn(loc - self.parts[part].pivot), *turn(aim)] for name, (part, loc, aim) in self.sockets.items()}
         return {"parts": {p.name: [p.parent or "", *turn(p.pivot)] for p in self.parts.values()},
-                "poses": poses, "rolls": self.rolls, "load": self.load, "breaks": self.pieces(), "sockets": sockets}
+                "poses": poses, "rolls": self.rolls, "load": self.load, "sprung": self.sprung, "breaks": self.pieces(), "sockets": sockets}
 
     def joined(self, pose=None):
         """All parts in one mesh, with a vertex group for each."""
@@ -725,8 +763,8 @@ class Machine:
 
     def _claims(self):
         """The parts that go with each piece."""
-        head = {part: name for name, part, _ in self.breaks}
-        out = {name: [] for name, _, _ in self.breaks}
+        head = {part: name for name, part, _ in self.breaks + self.look}
+        out = {name: [] for name, _, _ in self.breaks + self.look}
         for part in self.parts:
             up = part
             while up and up not in head:
@@ -738,7 +776,7 @@ class Machine:
     def pieces(self):
         claims, rows = self._claims(), []
         assert set(self.rolling) | set(self.tools) <= set(claims), self.kind
-        for name, part, weight in self.breaks:
+        for name, part, weight in self.breaks + self.look:
             h = self._heart(claims[name]) - self.parts[part].pivot
             rows.append({"name": name, "bone": part, "weight": weight, "rolls": name in self.rolling, "tool": name in self.tools,
                 "heart": [round(h.x, 4), round(h.z, 4), round(-h.y, 4)]})
