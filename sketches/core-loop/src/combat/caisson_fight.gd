@@ -5,9 +5,8 @@ const Rig := preload("res://src/combat/caisson_rig.gd")
 const KNOCK_REACH := 9.5
 const ANSWER := 0.65
 const ECHO := 0.36
-const MOVE := 3.2
-const LOST := 10.0
-const HELP := 20.0
+const RELAY := 0.35
+const LONG := 2
 const TOUCH := 7.5
 const WINDOW := 4.5
 const STEP_SPEED := 28.0
@@ -19,13 +18,13 @@ var centre: Vector3
 var lit := -1
 var riding := -1
 var flying := -1
+var alternate := -1
 var _age := 0.0
-var _wait := 0.0
-var _knocks := 0
-var _answers := 0
-var _next := 0
-var _echo_at := 0.0
-var _changed := false
+var _reply := -1.0
+var _echo := -1.0
+var _left := 4
+var _predict := false
+var _roofs := 0
 var _roof := 6.0
 var _nest := 0.0
 var _brood
@@ -44,8 +43,8 @@ static func rows(warden) -> Array:
 func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
 	centre = floor_at
 	ways = tubes
-	_next = posmod(warden.fleet.ctx.run.run_seed, ways.size())
 	rig = Rig.new()
+	rig.name = "Caisson"
 	base.add_child(rig)
 	rig.build(centre, ways, warden.terrain)
 	warden.weight = 0.1
@@ -64,6 +63,10 @@ func job() -> String:
 		return "boost_tube"
 	if riding >= 0 or flying >= 0:
 		return "ram_warden"
+	if _reply >= 0.0:
+		return "hear_tube"
+	if alternate >= 0:
+		return "pick_tube"
 	return "ride_tube" if lit >= 0 else "knock_caisson"
 
 
@@ -74,7 +77,11 @@ func mouth(i: int) -> Vector3:
 func targets(warden) -> Array:
 	match job():
 		"knock_caisson": return [{"what": "plate", "at": centre + Vector3.UP}]
-		"ride_tube": return [{"what": "tube", "at": mouth(lit)}]
+		"ride_tube", "pick_tube":
+			var choices := [{"what": "short" if alternate >= 0 else "tube", "at": mouth(lit)}]
+			if alternate >= 0:
+				choices.append({"what": "high", "at": mouth(alternate)})
+			return choices
 		"ram_warden": return [{"what": "ram", "at": warden.global_position}]
 	return []
 
@@ -83,8 +90,16 @@ func offset(warden, delta: float) -> Vector3:
 	var look := centre + Vector3.UP * (4.0 if warden.chunks_left() == 1 else 11.0)
 	if flying >= 0:
 		look = _meet
+	elif _left == 1:
+		look += Vector3.BACK * 6.0
 	elif lit >= 0:
 		look += ways[lit].first.z * 6.0
+	if _called and _left > 1 and flying < 0 and riding < 0:
+		# The tender comes up beside the route, leaving the line to the mouth clear.
+		var p: Vector3 = warden.target.shown_position()
+		var side: Vector3 = ways[lit].first.x if lit >= 0 else Vector3.RIGHT
+		var stride := ((p - centre) * Vector3(1, 0, 1) + side * 6.0).limit_length(33.0)
+		look = centre + stride + Vector3.UP * (11.0 + stride.length_squared() / 80.0)
 	return warden.global_position.move_toward(look, delta * STEP_SPEED) - warden.home
 
 
@@ -104,32 +119,39 @@ func step(warden, delta: float) -> void:
 	_last = ball
 	if riding < 0 and flying < 0:
 		_floor(warden, ball, speed, delta)
-	rig.pose(delta, lit, _age)
+	rig.pose(delta, lit, _age, alternate)
 	if not warden.staggered():
 		warden.show_guard(0.75 if riding >= 0 else (0.45 if lit >= 0 else 0.0))
+
+
+func waiting_for_plate() -> bool:
+	return _inside and lit < 0 and _reply < 0.0
 
 
 func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 	var distance := ball.distance_to(centre)
 	var contact := distance < KNOCK_REACH and ball.y < centre.y + 4.5
-	if not _inside and contact and speed > 2.0 and lit < 0:
-		_knocks += 1
-		_age = 0.0
-		_wait = 0.0
+	if not _inside and contact and speed > 2.0 and lit < 0 and _reply < 0.0 and _left in [4, 1]:
+		_reply = ANSWER
 		rig.flash = 0.18
 		_sound(warden, centre, speed)
-		rig.loosen(warden.terrain, ball)
-		_roof = 5.0
+		_mark(warden, ball)
 	_inside = contact or (_inside and distance < KNOCK_REACH + 2.5)
-	_wait += delta
-	if distance > 75.0:
+	if _reply >= 0.0:
+		_reply -= delta
+		if _reply <= 0.0:
+			_answer(warden, ball)
+	elif _echo >= 0.0:
+		_echo -= delta
+		if _echo <= 0.0:
+			_echo = -1.0
+			_knock(warden, alternate if alternate >= 0 else lit)
+	if distance > 60.0:
 		return
 	_roof -= delta
-	if _roof <= 0.0 and distance < 39.0:
-		_sound(warden, warden.global_position, 20.0)
-		var path: Vector3 = ball - centre + warden.target.planar_velocity() * 0.8
-		rig.loosen(warden.terrain, centre + (path * Vector3(1, 0, 1)).limit_length(35.0))
-		_roof = 4.0 if warden.chunks_left() <= 2 else 6.0
+	if _roof <= 0.0 and (_left > 1 or lit >= 0) and distance < 43.0:
+		if _mark(warden, ball) and _left > 1 and _echo < 0.0:
+			_sound(warden, warden.global_position, 20.0)
 	if speed < 7.0:
 		_nest += delta
 		if _nest >= 1.5 and (_brood == null or _brood.alive().is_empty()):
@@ -137,32 +159,49 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 			_nest = 0.0
 	else:
 		_nest = 0.0
-	if lit < 0 and ((_knocks > 0 and _age >= ANSWER) or _wait >= HELP):
-		lit = _next % _count(warden)
-		_next += 1
-		_echo_at = 0.0
-		_age = 0.0
-		_changed = false
-		_answers = _knocks + 1
-		_knocks = 0
-	if lit < 0:
+
+
+func _mark(warden, ball: Vector3) -> bool:
+	var at := ball
+	if _predict:
+		at += warden.target.planar_velocity() * Rig.WARN
+	if not rig.loosen(warden.terrain, at):
+		return false
+	_roofs += 1
+	_predict = _left < 4 and not _predict
+	_roof = 3.2 if _left == 4 else maxf(0.95, 1.6 - 0.15 * _roofs)
+	return true
+
+
+func _answer(warden, ball: Vector3) -> void:
+	_reply = -1.0
+	_age = 0.0
+	lit = 0
+	if _left == 1:
+		lit = LONG
+		rig.answer_below(lit)
+		_sound(warden, centre + Vector3.DOWN * 4.0, 35.0)
 		return
-	if _answers > 0 and _age >= _echo_at:
-		_sound(warden, mouth(lit), 35.0)
-		_answers -= 1
-		_echo_at += ECHO
-		_wait = 0.0
-	if not _changed and _count(warden) == 2 and _age >= MOVE:
-		lit = 1 - lit
-		_changed = true
-		_age = 0.0
-		_sound(warden, mouth(lit), 35.0)
-	if _age >= LOST:
-		_reset()
+	if _left in [2, 3]:
+		lit = ahead(ball, warden.target.planar_velocity())
+		alternate = LONG
+		var home: Vector3 = mouth(lit) + ways[lit].first.z * 9.0 - Vector3.UP * 6.0
+		if _brood == null or _brood.alive().is_empty():
+			_brood = warden.fleet.spawn_guard(home, home - ways[lit].first.z * 9.0)
+		else:
+			_brood.home = home
+	_knock(warden, lit)
+	_echo = ECHO
 
 
-func _count(warden) -> int:
-	return ways.size() if warden.chunks_left() == 4 else mini(2, warden.chunks_left())
+func ahead(ball: Vector3, velocity: Vector3) -> int:
+	var projected := ball + velocity.normalized() * 40.0
+	return 0 if projected.distance_squared_to(mouth(0)) < projected.distance_squared_to(mouth(1)) else 1
+
+
+func _knock(warden, i: int) -> void:
+	rig.kick(i)
+	_sound(warden, mouth(i), 35.0)
 
 
 func _sound(warden, at: Vector3, speed: float) -> void:
@@ -176,7 +215,7 @@ func _ride(warden, ball: Vector3) -> void:
 		if ball.distance_to(warden.global_position) <= TOUCH and warden.staggered():
 			warden.fleet.combat.strike(warden, "ram", warden.target.body().linear_velocity.length())
 		elif _age >= WINDOW:
-			_reset()
+			flying = -1
 		return
 	if riding < 0:
 		for i in ways.size():
@@ -189,8 +228,8 @@ func _ride(warden, ball: Vector3) -> void:
 	var way = ways[riding]
 	var s: float = way.locate(ball).x
 	if _last.is_finite() and way.leaves(_last, ball):
-		if riding != lit:
-			_reset()
+		if riding != lit and riding != alternate:
+			riding = -1
 			return
 		flying = riding
 		riding = -1
@@ -223,15 +262,16 @@ static func landing(origin: Vector3, at: Vector3, velocity: Vector3, bottom: boo
 
 
 func lose(left: int) -> void:
+	_left = left
 	rig.drain(left)
-	_reset()
-
-
-func _reset() -> void:
 	lit = -1
+	alternate = -1
 	riding = -1
 	flying = -1
 	_age = 0.0
-	_wait = 0.0
-	_knocks = 0
-	_answers = 0
+	_echo = -1.0
+	_reply = RELAY if left in [2, 3] else -1.0
+	_inside = left == 1 and _last.distance_to(centre) < KNOCK_REACH + 2.5
+	_roof = 6.0 if left == 4 else 0.9
+	_roofs = 0
+	_predict = false

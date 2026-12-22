@@ -53,6 +53,8 @@ func _run() -> void:
 		await _wrong_tube()
 		await _fall(false)
 		await _fall(true)
+		await _relay()
+		_roof_limits()
 	StageLocks.active = locks
 	quit(t.verdict())
 
@@ -88,7 +90,7 @@ func _wrong_tube() -> void:
 	for i in 30:
 		await physics_frame
 		seen = seen or fight.riding >= 0
-	t.check("another tube still launches without opening the core", seen and fight.lit == -1 and not warden.staggered())
+	t.check("another tube still launches without opening the core", seen and fight.lit >= 0 and fight.flying == -1 and not warden.staggered())
 
 
 # Plant a stop on the actual hit signal. Sample before the next tick can cover it up.
@@ -107,3 +109,43 @@ func _fall(plant: bool) -> void:
 	if t.check("the falling slab hit once", speeds.size() == 1, str(speeds)):
 		t.eq("planted stop detected" if plant else "slab preserves the roll", speeds[0] < 6.0, plant)
 	t.check("cruise carries a ball beyond the mark", 14.0 * Rig.WARN > Rig.DANGER + 1.0)
+
+
+func _relay() -> void:
+	for left in [3, 2]:
+		fight.lose(left)
+		knocks.clear()
+		var i: int = left - 2
+		var way = fight.ways[i]
+		var speed: Vector3 = way.first.z * 16.0
+		var start: Vector3 = fight.centre + Vector3.UP * 2.0
+		player.reset_to(start, speed)
+		t.eq("no return to the plate", fight.job(), "hear_tube")
+		for tick in Engine.physics_ticks_per_second:
+			await physics_frame
+		t.eq("the light ahead follows the roll", fight.lit, i)
+		t.eq("two different choices", fight.targets(warden).size(), 2)
+		t.eq("the high way stays lit", fight.alternate, Fight.LONG)
+		t.eq("two knocks within a second", knocks.size(), 2)
+		var line: Vector3 = fight.mouth(i) - start
+		t.check("entry inside four seconds and sixty degrees", line.length() <= 64.0 and line.angle_to(speed) <= PI / 3.0)
+	fight.lose(1)
+	knocks.clear()
+	player.reset_to(fight.centre + Vector3.UP * 13.0 + Vector3.BACK * 27.0, Vector3.ZERO)
+	for tick in Engine.physics_ticks_per_second:
+		await physics_frame
+	t.check("no last answer before the ram", knocks.is_empty() and fight.lit == -1)
+	player.reset_to(fight.centre + Vector3(0, 4, -13), Vector3.BACK * 16)
+	for tick in Engine.physics_ticks_per_second * 2:
+		await physics_frame
+	t.check("one final answer from below", knocks.size() == 2 and knocks[1][1].y < fight.centre.y and fight.lit == Fight.LONG, str(knocks))
+
+
+func _roof_limits() -> void:
+	var rig: Rig = fight.rig
+	var c: Vector3 = fight.centre
+	rig.drain(0)
+	t.check("first slab gets a ring", rig.loosen(warden.terrain, c))
+	t.check("a planted overlap is refused", not rig.loosen(warden.terrain, c + Vector3.LEFT))
+	t.check("two separate marks fit", rig.loosen(warden.terrain, c + Vector3.RIGHT * 20.0))
+	t.check("a third mark has to wait", not rig.loosen(warden.terrain, c + Vector3.LEFT * 20.0))

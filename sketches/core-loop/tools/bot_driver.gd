@@ -2573,7 +2573,13 @@ func _caisson_fight(fight, target: Node3D, delta: float) -> void:
 				source.hold = {"move": _world_to_stick(forward.normalized()), "shift_held": true}
 		_look(ball, look, true, delta)
 		return
+	if _goal == "hear_tube":
+		source.hold = {}
+		_look(ball, target.global_position, true, delta)
+		return
 	var at: Vector3 = fight.mouth(fight.lit) if fight.lit >= 0 else fight.centre
+	if fight.waiting_for_plate():
+		at += fight.ways[0].first.z * 17.0
 	var wish: Vector3 = at - ball
 	wish.y = 0.0
 	if fight.flying >= 0:

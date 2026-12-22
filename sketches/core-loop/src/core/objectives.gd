@@ -20,6 +20,8 @@ const ROWS := {
 	"line_fight": {"glyph": "cat_defense", "words": "Hook, shoot, smash core"},
 	"knock_caisson": {"glyph": "cat_damage", "words": "Ram the iron plate"},
 	"boost_tube": {"glyph": "obj_warden", "words": "Boost up the bend"},
+	"hear_tube": {"glyph": "obj_warden", "words": "Listen for the knock"},
+	"pick_tube": {"glyph": "obj_warden", "words": "Choose a lit tube"},
 	"ride_tube": {"glyph": "obj_warden", "words": "Ride the lit tube"},
 	"slam_skip": {"glyph": "cat_damage", "words": "Slam the empty skip"},
 	"clear_skip": {"glyph": "cat_defense", "words": "Knock its swarm off"},
@@ -84,6 +86,8 @@ const TAGS := {
 	"core": "CORE",
 	"plate": "RAM",
 	"tube": "RIDE",
+	"short": "SHORT",
+	"high": "HIGH",
 	"skip": "SLAM",
 	"ram": "RAM",
 	"prop": "KNOCK OUT",
@@ -109,7 +113,7 @@ static func activity_words(kind: String, called := "") -> String:
 
 
 # Rows a place's machine may ask for by name.
-const MACHINE_ROWS := ["knock_caisson", "ride_tube", "boost_tube", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
+const MACHINE_ROWS := ["knock_caisson", "hear_tube", "pick_tube", "ride_tube", "boost_tube", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
 const JOB_TAGS := {
 	"hold_the_relay": "Hold relay",
 	"hauler_bounty": "Stop hauler",
