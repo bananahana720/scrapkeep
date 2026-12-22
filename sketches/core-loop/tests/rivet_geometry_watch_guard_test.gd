@@ -184,17 +184,22 @@ func _check_real_park_seal_and_stage_swap() -> void:
 			and ground1.tiles.all(func(tile): return ShapeBounds.is_sealed(tile))
 	_t.check("park_dam seals all 100 ParkTerrain heightmap tiles", all_tiles_sealed)
 
-	var rows1 := terrain.park_rows(1)
+	# The crown's hoodoo fields are the many-post bodies; the dam has none.
+	terrain.use(6)
+	await process_frame
+	var fields := terrain.park_rows(6)
 	var big_bodies := 0
 	var big_unsealed := 0
-	if rows1 != null:
-		for node in rows1.find_children("*", "StaticBody3D", true, false):
+	if fields != null:
+		for node in fields.find_children("*", "StaticBody3D", true, false):
 			var sb := node as StaticBody3D
 			if sb.get_shape_owners().size() > 16:
 				big_bodies += 1
 				if not ShapeBounds.is_sealed(sb):
 					big_unsealed += 1
-	_t.check("park_dam seals every multi-owner ParkRecipes anchor field", big_bodies >= 20 and big_unsealed == 0,
+	terrain.use(1)
+	await process_frame
+	_t.check("park_crown seals every multi-owner ParkRecipes anchor field", big_bodies >= 20 and big_unsealed == 0,
 		"big=%d unsealed=%d" % [big_bodies, big_unsealed])
 
 	var kit := RivetKit.new()

@@ -14,7 +14,7 @@ extends SceneTree
 #    own colour, charcoal a machine's steel); the smoke sits near them on purpose and is told from a pickup's column by
 #    shape and motion, which the PC film judges. Planted: a smoke row tinted amber fails the same function.
 # 4. Sight (map standard point 10a, "sight share per marker top"): on each world 1 park, for each fixed marked site
-#    (both rogue sites and every cage), the open 25 m grid cells between FULL_M and FAR_FULL_M of the site that see
+#    (both rogue sites and every cage), the 25 m grid cells a ball can roll to between FULL_M and FAR_FULL_M of it that see
 #    the plume's body (SIGHT_SHARE of its height, below the top where the smoke has thinned out) over the baked ground,
 #    at least SIGHT_MIN. Each prints `MAPCHECK <map> marker_sight <site> ...`.
 #    Planted: a plume sunk 400 m into the ground fails. Rib cache spots are drawn per run, so they are not in this read.
@@ -396,11 +396,13 @@ func _sight() -> void:
 			var r := marker_sight(bake["ground"], bake["holes"], graph, s["at"], h)
 			var ok: bool = r["share"] >= SIGHT_MIN
 			print("MAPCHECK %s marker_sight %s %.4f pass>=%.2f %s (%d cells)" % [map_id, s["id"], r["share"], SIGHT_MIN, "PASS" if ok else "FAIL", r["counted"]])
-			t.check("%s %s plume body seen from >= %.2f of open cells in reach" % [map_id, s["id"], SIGHT_MIN], ok, "%.4f" % r["share"])
+			t.check("%s %s plume body seen from >= %.2f of the ground a ball can reach" % [map_id, s["id"], SIGHT_MIN], ok, "%.4f" % r["share"])
 			if not planted_done:
 				planted_done = true
 				var sunk := marker_sight(bake["ground"], bake["holes"], graph, s["at"], -400.0)
 				t.check("planted: a plume sunk 400 m fails the sight line", sunk["share"] < SIGHT_MIN, "%.4f" % sunk["share"])
+				var walled := marker_sight(bake["ground"], bake["holes"], graph, Vector2(147, -82), h)
+				t.check("planted: the same plume between the canal's walls fails it", walled["share"] < SIGHT_MIN, "%.4f" % walled["share"])
 
 
 # The furnace column from across park_flume (transitions audit T6, sight share): the open 25 m cells from its near range

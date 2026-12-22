@@ -7800,6 +7800,90 @@
    }
   },
   {
+   "id": "dam_eye_fin_far",
+   "path": "res://assets/models/park/dam_eye_fin_far.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row eye_fin_far, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -12,
+     -0.5349,
+     -57
+    ],
+    "max": [
+     12,
+     52.1416,
+     57
+    ],
+    "size": [
+     24,
+     52.6765,
+     114
+    ]
+   }
+  },
+  {
+   "id": "dam_eye_fin_far_detail1",
+   "path": "res://assets/models/park/dam_eye_fin_far_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -12,
+     -0.4638,
+     -51.2459
+    ],
+    "max": [
+     12,
+     50.2319,
+     54.8906
+    ],
+    "size": [
+     24,
+     50.6957,
+     106.1365
+    ]
+   }
+  },
+  {
+   "id": "dam_eye_fin_far_detail2",
+   "path": "res://assets/models/park/dam_eye_fin_far_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -11.7649,
+     -0.3789,
+     -56.975
+    ],
+    "max": [
+     11.9095,
+     52.1087,
+     56.9731
+    ],
+    "size": [
+     23.6744,
+     52.4876,
+     113.9481
+    ]
+   }
+  },
+  {
    "id": "dam_eye_fin_west",
    "path": "res://assets/models/park/dam_eye_fin_west.glb",
    "class": "landform",
@@ -7972,6 +8056,426 @@
    }
   },
   {
+   "id": "dam_headrace",
+   "path": "res://assets/models/park/dam_headrace.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row headrace, material enamel; visibility range from the park_large class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23,
+     -19.5935,
+     57
+    ],
+    "max": [
+     23,
+     18.0733,
+     238
+    ],
+    "size": [
+     46,
+     37.6668,
+     181
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_detail1",
+   "path": "res://assets/models/park/dam_headrace_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -20.409,
+     -16.2865,
+     89.9856
+    ],
+    "max": [
+     21.227,
+     1.1835,
+     226.0811
+    ],
+    "size": [
+     41.636,
+     17.47,
+     136.0955
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_detail2",
+   "path": "res://assets/models/park/dam_headrace_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -22.9268,
+     -19.3792,
+     57.0716
+    ],
+    "max": [
+     21.9431,
+     -1.8099,
+     237.478
+    ],
+    "size": [
+     44.8699,
+     17.5693,
+     180.4064
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_drop_1",
+   "path": "res://assets/models/park/dam_headrace_drop_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row headrace_drop_1, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23,
+     -0.6551,
+     -15
+    ],
+    "max": [
+     23,
+     25.6487,
+     15
+    ],
+    "size": [
+     46,
+     26.3038,
+     30
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_drop_1_detail1",
+   "path": "res://assets/models/park/dam_headrace_drop_1_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23,
+     0.5692,
+     -10.07
+    ],
+    "max": [
+     23,
+     24.4363,
+     10.07
+    ],
+    "size": [
+     46,
+     23.8671,
+     20.14
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_drop_1_detail2",
+   "path": "res://assets/models/park/dam_headrace_drop_1_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -22.7979,
+     -0.6354,
+     -14.8675
+    ],
+    "max": [
+     22.953,
+     24.0084,
+     14.9596
+    ],
+    "size": [
+     45.7509,
+     24.6438,
+     29.8271
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_drop_2",
+   "path": "res://assets/models/park/dam_headrace_drop_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row headrace_drop_2, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23,
+     -0.5901,
+     -15
+    ],
+    "max": [
+     23,
+     27.1562,
+     15
+    ],
+    "size": [
+     46,
+     27.7463,
+     30
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_drop_2_detail1",
+   "path": "res://assets/models/park/dam_headrace_drop_2_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23,
+     0.6149,
+     -10.07
+    ],
+    "max": [
+     23,
+     26.3632,
+     10.07
+    ],
+    "size": [
+     46,
+     25.7483,
+     20.14
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_drop_2_detail2",
+   "path": "res://assets/models/park/dam_headrace_drop_2_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -22.5257,
+     -0.5364,
+     -14.8621
+    ],
+    "max": [
+     17.9453,
+     24.7346,
+     14.9847
+    ],
+    "size": [
+     40.471,
+     25.271,
+     29.8468
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_step_1",
+   "path": "res://assets/models/park/dam_headrace_step_1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row headrace_step_1, material enamel; visibility range from the park_large class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23,
+     -9.5309,
+     -157.75
+    ],
+    "max": [
+     23,
+     23.1592,
+     157.75
+    ],
+    "size": [
+     46,
+     32.6901,
+     315.5
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_step_1_detail1",
+   "path": "res://assets/models/park/dam_headrace_step_1_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -21.2332,
+     -7.3384,
+     -91.9311
+    ],
+    "max": [
+     21.2282,
+     12.668,
+     143.1644
+    ],
+    "size": [
+     42.4614,
+     20.0064,
+     235.0955
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_step_1_detail2",
+   "path": "res://assets/models/park/dam_headrace_step_1_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -22.6285,
+     -9.4865,
+     -131.9846
+    ],
+    "max": [
+     17.6298,
+     12.8654,
+     157.3874
+    ],
+    "size": [
+     40.2583,
+     22.3519,
+     289.372
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_step_2",
+   "path": "res://assets/models/park/dam_headrace_step_2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row headrace_step_2, material enamel; visibility range from the park_large class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23,
+     -10.6674,
+     77.75
+    ],
+    "max": [
+     23,
+     21.2997,
+     237.75
+    ],
+    "size": [
+     46,
+     31.9671,
+     160.0
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_step_2_detail1",
+   "path": "res://assets/models/park/dam_headrace_step_2_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -21.4998,
+     -9.4473,
+     110.7356
+    ],
+    "max": [
+     21.2248,
+     8.0658,
+     228.8311
+    ],
+    "size": [
+     42.7246,
+     17.5131,
+     118.0955
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_step_2_detail2",
+   "path": "res://assets/models/park/dam_headrace_step_2_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -22.9751,
+     -10.5474,
+     77.8815
+    ],
+    "max": [
+     17.905,
+     13.3801,
+     237.5477
+    ],
+    "size": [
+     40.8801,
+     23.9275,
+     159.6662
+    ]
+   }
+  },
+  {
    "id": "dam_incline_spine",
    "path": "res://assets/models/park/dam_incline_spine.glb",
    "class": "landform",
@@ -8052,6 +8556,174 @@
      7.7307,
      35.8354,
      91.5267
+    ]
+   }
+  },
+  {
+   "id": "dam_intake_chute",
+   "path": "res://assets/models/park/dam_intake_chute.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row intake_chute, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -24.5,
+     -1.4685,
+     -30
+    ],
+    "max": [
+     24.5,
+     31.5593,
+     30
+    ],
+    "size": [
+     49.0,
+     33.0278,
+     60
+    ]
+   }
+  },
+  {
+   "id": "dam_intake_chute_detail1",
+   "path": "res://assets/models/park/dam_intake_chute_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -20.95,
+     -0.8999,
+     -28
+    ],
+    "max": [
+     5.95,
+     17.0332,
+     28
+    ],
+    "size": [
+     26.9,
+     17.9331,
+     56
+    ]
+   }
+  },
+  {
+   "id": "dam_intake_chute_detail2",
+   "path": "res://assets/models/park/dam_intake_chute_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -24.1187,
+     -1.3923,
+     -29.3567
+    ],
+    "max": [
+     24.2626,
+     25.3323,
+     29.8159
+    ],
+    "size": [
+     48.3813,
+     26.7246,
+     59.1726
+    ]
+   }
+  },
+  {
+   "id": "dam_intake_deck",
+   "path": "res://assets/models/park/dam_intake_deck.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row intake_deck, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -24.5,
+     12.5015,
+     -28.5
+    ],
+    "max": [
+     24.5,
+     81.3925,
+     28.5
+    ],
+    "size": [
+     49.0,
+     68.891,
+     57.0
+    ]
+   }
+  },
+  {
+   "id": "dam_intake_deck_detail1",
+   "path": "res://assets/models/park/dam_intake_deck_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -20.95,
+     26.6129,
+     -26.5
+    ],
+    "max": [
+     5.95,
+     61.5309,
+     26.5
+    ],
+    "size": [
+     26.9,
+     34.918,
+     53.0
+    ]
+   }
+  },
+  {
+   "id": "dam_intake_deck_detail2",
+   "path": "res://assets/models/park/dam_intake_deck_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23.4763,
+     26.5134,
+     -27.8946
+    ],
+    "max": [
+     24.1587,
+     61.6598,
+     27.954
+    ],
+    "size": [
+     47.635,
+     35.1464,
+     55.8486
     ]
    }
   },
