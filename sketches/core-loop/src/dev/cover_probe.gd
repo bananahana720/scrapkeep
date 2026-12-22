@@ -37,7 +37,7 @@ func sample(game: Node, seconds: float) -> void:
 			continue
 		var hits := _hits(view as GeometryInstance3D, camera, lines)
 		if hits >= NEEDED:
-			print("SCRAPKEEP_COVER %.2f %s %d %s %s" % [seconds, place, hits, view.get_path(), _paint_of(view as GeometryInstance3D)])
+			print("SCRAPKEEP_COVER %.2f %s %d %s %s" % [seconds, place, hits, view.get_path(), _paint_of(view as GeometryInstance3D) + _maker_of(view, game)])
 	_sample_hud(game, camera, centre, seconds, place)
 
 
@@ -93,6 +93,17 @@ func _paint_of(view: GeometryInstance3D) -> String:
 	if paint is BaseMaterial3D:
 		return "alpha %.2f" % (paint as BaseMaterial3D).albedo_color.a
 	return "-"
+
+
+# Effects are often built without names: say which script's node holds the mesh.
+func _maker_of(view: Node, game: Node) -> String:
+	var node := view
+	while node != null and node != game:
+		var script := node.get_script() as Script
+		if script != null:
+			return " by " + script.resource_path.get_file()
+		node = node.get_parent()
+	return " by ?"
 
 
 func _sample_hud(game: Node, camera: Camera3D, centre: Vector3, seconds: float, place: String) -> void:
