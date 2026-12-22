@@ -55,7 +55,48 @@ func _initialize() -> void:
 	marks = _marks([{"id": "canal", "kind": "track", "points": [[200, 0], [200, 60]]}])
 	_t.check("concrete takes no relief", marks.all(func(mark: Decal) -> bool: return mark.texture_normal == null))
 	_t.eq("a net takes no mark", _marks([{"id": "net", "kind": "track", "points": [[400, 0], [400, 60]]}]).size(), 0)
+
+	var early := StubTerrain.new()
+	early.ready = true
+	GroundTraces.hook(early)
+	_t.eq("a park that stood before anybody listened has its marks", early.home.get_child_count(), 1)
+	early.stage_built.emit(1)
+	_t.eq("and has them once", early.home.get_child_count(), 1)
+	var late := StubTerrain.new()
+	GroundTraces.hook(late)
+	_t.eq("a park that is not built has none", late.home.get_child_count(), 0)
+	late.stage_built.emit(1)
+	_t.eq("until it is", late.home.get_child_count(), 1)
+	for stub in [early, late]:
+		stub.home.free()
 	quit(_t.verdict())
+
+
+class StubTerrain:
+	signal stage_built(index: int)
+
+	var park := {"trace_rows": [{"id": "way", "kind": "track", "points": [[0, 0], [0, 40]]}]}
+	var maps := [null]
+	var home := Node3D.new()
+	var ready := false
+
+	func is_ready(_stage: int) -> bool:
+		return ready
+
+	func map_for(_stage: int) -> StubTerrain:
+		return self
+
+	func geometry_root(_stage: int) -> Node3D:
+		return home
+
+	func ground_callable(_stage: int) -> Callable:
+		return func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, lift, z)
+
+	func park_ground(_stage: int) -> StubTerrain:
+		return self
+
+	func finish_at(_at: Vector3, _fallback: String) -> String:
+		return "sand"
 
 
 func _ground(x: float, z: float, lift: float) -> Vector3:

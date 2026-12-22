@@ -66,8 +66,12 @@ const COLOURS := {
 }
 
 
-static func hook(ctx) -> void:
-	ctx.terrain.stage_built.connect(_on_stage_built.bind(weakref(ctx.terrain)))
+static func hook(terrain) -> void:
+	terrain.stage_built.connect(_on_stage_built.bind(weakref(terrain)))
+	# The first park can stand behind the title before anybody listens.
+	for stage in range(1, terrain.maps.size() + 1):
+		if terrain.is_ready(stage):
+			_on_stage_built(stage, weakref(terrain))
 
 
 static func _on_stage_built(stage: int, terrain_ref: WeakRef) -> void:
@@ -75,7 +79,7 @@ static func _on_stage_built(stage: int, terrain_ref: WeakRef) -> void:
 	if terrain == null:
 		return
 	var map = terrain.map_for(stage)
-	if "park" in map and map.park.has("trace_rows"):
+	if "park" in map and map.park.has("trace_rows") and not terrain.geometry_root(stage).has_node("GroundTraces"):
 		var surface: Callable = terrain.park_ground(stage).finish_at.bind("sand")
 		# On cloth a dent is a mat, and highdraft_cloth.gd draws it.
 		var rows: Array = map.park["trace_rows"].filter(func(row: Dictionary) -> bool: return row["kind"] != "dent" or not map.park.has("air"))

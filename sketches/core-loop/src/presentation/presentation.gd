@@ -230,7 +230,7 @@ func setup(ctx_ref, staged := false) -> void:
 	site_markers = SiteMarkers.new()
 	add_child(site_markers)
 	site_markers.setup(ctx)
-	GroundTraces.hook(ctx)
+	GroundTraces.hook(ctx.terrain)
 	var trace_sight := TraceSight.new()
 	add_child(trace_sight)
 	trace_sight.setup(ctx)
