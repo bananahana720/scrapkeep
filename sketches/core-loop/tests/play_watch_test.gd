@@ -251,8 +251,8 @@ func _plate() -> void:
 	_watch.read_text(1.0)
 	_t.check("the first plate read is one objective row with its words", _watch.plates == 1 and _of("objective").size() == 1 and _of("objective")[0]["words"] == "FIND THE WARDEN", "%s" % [_of("objective")])
 	_watch.read_text(1.0)
-	_game.hud.id = "break_clamp_crews"
-	_game.hud.words = "BREAK THE CLAMP CREWS"
+	_game.hud.id = "break_yard_crew"
+	_game.hud.words = "BEAT CREW FOR A PANEL"
 	_watch.read_text(1.0)
 	_t.check("a row a plate change, none while it stands", _watch.plates == 2 and _of("objective").size() == 2, "%d rows" % _of("objective").size())
 

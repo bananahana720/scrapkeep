@@ -14,7 +14,7 @@ extends SceneTree
 #     - line_quiet_share >= 0.30 (base floor 0.25; was 0.255, 0-margin)
 #     - rideable aerial zipline cables (contraption_rows kind=="cable") >= 3 spanning Weir Bobsled,
 #       Trestle Span and Headhouse Overlook with every landing >= 2.35 m over baked ground
-#       (top-level gate-pack cable_rows stays matched to lock_rows.gd)
+#       (top-level conduit count stays matched to lock_rows.gd)
 #     - >= 10 m vertical climb ride translators >= 5 (base floor 4; was 4, 0-margin)
 #     - authored survival_rows arena holds >= 2 inside play_rect (was 1)
 #     - authored hard-cover sightline bastions (cover=="hard") and destructibles intact
@@ -321,8 +321,8 @@ func _check_flume() -> void:
 	for district in FLUME_DISTRICTS:
 		t.check("park_flume aerial cables connect district %s" % district, touched.has(district), str(touched))
 
-	var gate_packs := int(LockRows.row("park_flume")["gate"]["packs"])
-	t.eq("park_flume top-level cable_rows stays matched to gate packs", (park.get("cable_rows", []) as Array).size(), gate_packs)
+	var conduits := int(LockRows.row("park_flume")["conduits"])
+	t.eq("park_flume top-level cable_rows stays matched to conduits", (park.get("cable_rows", []) as Array).size(), conduits)
 
 	var ys := _node_heights(g)
 	var census := Census.measure("park_flume", park, g, ys, g.crossings())

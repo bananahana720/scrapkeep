@@ -191,6 +191,7 @@ func setup(ctx_ref) -> void:
 	locks = StageLocks.new()
 	ctx.root.add_child(locks)
 	locks.setup(ctx)
+	activities.job_pays = locks.job_pays
 
 
 func _setup_gorge() -> void:
@@ -1141,7 +1142,6 @@ func _step_director(delta: float) -> void:
 				if spawn.has("forward"):
 					var forward2: Vector2 = spawn.forward
 					enemy.rally_to(point + Vector3(forward2.x, 0.0, forward2.y) * 4.0, 0.65)
-			locks.note_member(enemy, int(spawn.get("pack", -1)), spawn.get("rider", false))
 		if spawn.get("elite", false) and enemy != null:
 			enemy.set_meta("elite_pack", true)
 	var pressure: float = minf(1.0, director.pressure(alive) + events.pressure_bonus())
@@ -1309,7 +1309,7 @@ func _pick_calm() -> bool:
 
 
 func _deliver_waiting_picks() -> void:
-	if _picks_waiting.is_empty() or not _pick_calm():
+	if _picks_waiting.is_empty() or not _pick_calm() or WhyCallout.warden_fight_live(ctx.flow):
 		return
 	var tree = ctx.player.tree
 	for stage in _picks_waiting:

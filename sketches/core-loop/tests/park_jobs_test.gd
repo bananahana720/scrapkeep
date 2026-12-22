@@ -39,7 +39,7 @@ class Approach extends Node:
 		locks.setup(self)
 		locks.set_physics_process(false)
 		events.world_fact.connect(func(id, _at):
-			if id == "arena_unlocked":
+			if id == "yard_won":
 				opened += 1)
 		events.beacon_unsealed.connect(func(_stage): awards.append("beacon"))
 		events.enemy_killed.connect(func(kind, _at, _value): awards.append(kind))
@@ -117,20 +117,21 @@ func _run() -> void:
 	yard.title = ParkDefs.of(2).map
 	yard.run = null
 	yard.events.stage_entered.emit(2, false)
-	t.eq("without a run, wayfinding still sees the clamp and no seeded job",
-		[yard.gate.packs_wanted(), yard.gate.locked(), yard.gate.job_remaining()], [1, true, []])
+	t.eq("without a run there is no seeded job", yard.gate.job_remaining(), [])
 	yard.free()
 	quit(t.verdict())
 
 
 func _try_route(yard: Approach, tag: String, needs: Array) -> void:
 	var at := Vector3(3.0, 4.0, 5.0)
+	t.check(tag + " all named jobs pay", needs.all(func(id): return yard.gate.job_pays(id)))
 	yard.events.event_ended.emit(needs[0], "lost")
 	yard.events.activity_done.emit("cracked_cache", at)
 	t.eq(tag + " losses and unrelated sites do not count", yard.gate.job_remaining(), needs)
 	if needs.size() > 1:
 		yard.events.activity_done.emit(needs[1], at)
 		yard.events.activity_done.emit(needs[1], at)
+		t.check(tag + " only the first success pays double", not yard.gate.job_pays(needs[1]) and yard.gate.job_pays(needs[0]))
 		t.eq(tag + " repeat credit cannot replace a different site", yard.gate.job_remaining(), [needs[0]])
 		t.check(tag + " remaining step updates", Objectives.yard_job(yard.gate.job_remaining()).contains(Objectives.activity_words(needs[0]).to_lower()))
 		yard.enter(yard.run.stage, yard.run.run_seed, true)
@@ -139,9 +140,9 @@ func _try_route(yard: Approach, tag: String, needs: Array) -> void:
 	t.check(tag + " waits for the last success", yard.gate.yard_ahead() and yard.opened == 0)
 	yard.events.activity_done.emit(needs[0], at)
 	yard.events.activity_done.emit(needs[0], at)
-	t.check(tag + " clears the yard and clamp", not yard.gate.yard_ahead() and not yard.gate.locked())
-	t.eq(tag + " releases deferred picks once", [yard.opened, yard.offers], [1, 1])
-	t.check(tag + " no yard prize or overtime", not yard.gate.lock_won and yard.gate.cleared == 0 and yard.gate.overtime.state == "")
+	t.check(tag + " sends the crew home", not yard.gate.yard_ahead() and not yard.gate.job_pays(needs[0]))
+	t.eq(tag + " releases the pick once without a victory cue", [yard.opened, yard.offers], [0, 1])
+	t.check(tag + " no yard prize or overtime", not yard.gate.lock_won and yard.gate.overtime.state == "")
 	t.check(tag + " no stale cue", Objectives.yard_job(yard.gate.job_remaining()).is_empty())
 
 

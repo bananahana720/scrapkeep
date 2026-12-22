@@ -608,14 +608,14 @@ static func _objective_ids() -> Array:
 	var ids := []
 	for state in ["stage", "beacon", "gates", "launch", "boss"]:
 		for fight in ["plating", "posture"]:
-			for mask in 256:
+			for mask in 128:
 				for lesson in ["plate", "caps", "magnet", "unknown"]:
 					for extra in [{}, {"mount": "dam_face"}, {"mount": "flume"},
 							{"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 3, "open": true}, {"phase": 4}]:
 						var reading := {"state": state, "fight": fight, "sealed": bool(mask & 1),
 							"engaged": bool(mask & 2), "staggered": bool(mask & 4), "struggling": bool(mask & 8),
 							"distance": 5.0 if mask & 16 else 90.0, "card": bool(mask & 32), "lesson": lesson, "site_at_hand": bool(mask & 32),
-							"yard_locked": bool(mask & 64), "clamp_shut": bool(mask & 128)}
+							"yard_locked": bool(mask & 64)}
 						reading.merge(extra, true)
 						var id := Objectives.choose(reading)
 						if id != "" and not ids.has(id):

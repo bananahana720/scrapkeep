@@ -205,7 +205,7 @@ static func stage_context(map_id: String, stages = ParkDefs) -> Dictionary:
 				packs.append(pack)
 	packs.append(WORLD_ANCIENTS[world])
 	return {"stage": stage, "world": world, "warden_family": WORLD_KINDS[world], "packs": packs,
-		"gate_packs": int(LockRows.row(map_id).get("gate", {}).get("packs", 0))}
+		"conduits": int(LockRows.row(map_id).get("conduits", 0))}
 
 
 static func read_file(path: String) -> Dictionary:
@@ -459,10 +459,10 @@ static func _cable_rows(out: Array, park: Dictionary, homes: Dictionary, ctx: Di
 		return
 	var raw: Array = park["cable_rows"]
 	var cables := _rows(out, park, "cable_rows", CABLE_FIELDS)
-	var want: int = int(ctx.get("gate_packs", LockRows.row(String(park["map"])).get("gate", {}).get("packs", 0)))
+	var want: int = int(ctx.get("conduits", LockRows.row(String(park["map"])).get("conduits", 0)))
 	if want <= 0:
 		if not raw.is_empty():
-			_add(out, "cable_rows", "cable", "gate asks for no packs, so park has no cables (got %d)" % raw.size())
+			_add(out, "cable_rows", "cable", "park has no conduits (got %d)" % raw.size())
 		return
 	var seen_pips := {}
 	for id in cables:
@@ -481,7 +481,7 @@ static func _cable_rows(out: Array, park: Dictionary, homes: Dictionary, ctx: Di
 		else:
 			seen_pips[pip] = id
 			if pip > want:
-				_add(out, id, "cable", "pip %d exceeds gate packs %d" % [pip, want])
+				_add(out, id, "cable", "pip %d exceeds conduit count %d" % [pip, want])
 	for k in range(1, want + 1):
 		if not seen_pips.has(k):
 			_add(out, "cable_rows", "cable", "missing cable for pip %d of %d" % [k, want])

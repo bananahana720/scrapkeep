@@ -178,14 +178,14 @@ func _whistle(game) -> void:
 	var locks = game.flow.gate
 	var row: Dictionary = LockRows.row("park_dam")["lock"]
 	var beacon: Vector3 = game.flow.beacon.global_position
-	var spot := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) * 0.75 + 10.0)
+	var spot := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) + 50.0)
 	var ground: Vector3 = game.ctx.terrain.drop_point(spot.x, spot.z, 1.0)
 	game.player.reset_to(ground, Vector3.ZERO)
 	var waited := 0
 	while locks.lock_state == "armed" and waited < 240:
 		await physics_frame
 		waited += 1
-	_t.eq("whistle: the yard shut", locks.lock_state, "locked")
+	_t.eq("whistle: the crew arrived", locks.lock_state, "fighting")
 	var waves: Array = row["waves"]
 	_facts.clear()
 	_t.check("whistle: no ring before the whistle", not (locks.has_method("has_wave_marks") and locks.call("has_wave_marks")))
