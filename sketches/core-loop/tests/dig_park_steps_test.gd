@@ -99,11 +99,12 @@ func _run() -> void:
 	while piece.unbuilt():
 		var before := built.size()
 		var continuing := piece.building_sheen()
+		var tube: bool = before < map.contraptions.size() and map.contraptions[before].kind == "water_tube"
 		piece.build_next()
-		slices_ok = slices_ok and built.size() == before + (0 if continuing else 1)
+		slices_ok = slices_ok and (built.size() == before + (0 if continuing else 1) or (tube and built.size() == before))
 	piece.finish()
 	var expected: Array = map.contraptions.map(func(spec): return spec.kind)
-	t.check("one device per call except finishing an existing glaze sheen", slices_ok and built == expected and built.size() > 1,
+	t.check("one device per call except a glaze sheen or a tube slice", slices_ok and built == expected and built.size() > 1,
 		"built %s, expected %s" % [built, expected])
 	t.check("contraptions built a device a call match setup's", _devices(once) == _devices(piece), "%s vs %s" % [_devices(once), _devices(piece)])
 	t.check("contraptions built a device a call have setup's nodes where setup put them", _nodes(once) == _nodes(piece), "%d vs %d nodes" % [_nodes(once).size(), _nodes(piece).size()])

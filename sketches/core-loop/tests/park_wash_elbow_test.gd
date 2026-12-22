@@ -27,6 +27,8 @@ extends SceneTree
 # positive controls move to the two still-flagged elbows with the widest margin over both bounds: main_tube_lower_3>4
 # (48.7 deg, 15.40 m) and main_tube_upper_7>8 (39.2 deg, 7.42 m). The remaining lava_channel elbow 6>7 (24.3 deg, 2.13)
 # is the next sinkhole wash easing target; its margin is smaller than the chosen controls'.
+# The sinkhole's upper tube is a closed corkscrew (water_tube.gd) with no wash rows, so its two elbows are gone and the
+# second positive control is main_tube_lower_9>10 (41.0 deg, 2.89 m).
 # FLAGGED pins the flagged set: a later easing PR shrinks it; a new or vanished entry fails with the diff.
 
 const T := preload("res://tests/support/t.gd")

@@ -1,25 +1,25 @@
 {
-  "bake_json_sha256": "4782327e6713f7158d70fd91f5b40798045e5dcecd75e01c017a971350c158e4",
+  "bake_json_sha256": "c20555e2e41c96afa4743c11d654472843d9bb53275646f307944a2e8f977d47",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
-    "region_c_2.bin": "5010d49e0657e978f1803a42caaf1c4b0117154473076bc7a4bdc34cf4b6b618",
-    "region_col_0.bin": "025958f460201bd034ecc27e9092708639b23cb42adab887a5171210c219c22a",
-    "region_col_1.bin": "7143ef83d29fc34624691809c03a8eb57a91f692bf5a0294674164901db528b8",
-    "region_col_2.bin": "9bfd06644854fe44bcef70045a9956a3594887ce9d83ec8cbc529bf0b7874ddd",
-    "region_col_3.bin": "f937407af6a5ae63dd101be63ace9455f2f7c8ea8617a1275396220bc80db17b",
-    "region_h_0.bin": "9ea4a085d216def4063cd43be88ffcc8bd95d824023cd17c7f9b6daf92161dc7",
-    "region_h_1.bin": "06c944d2bc5d3081be4680ef1c700d9432543bacdb9738941709c95893559ca3",
-    "region_h_2.bin": "fa9e15288a4150d23640896f9db70abbb45b4ebc8ae0476285cac9697684b6d6",
-    "region_h_3.bin": "6f2f50868a51ba7f3bec64090d679bf9891a4cb31a41a420e906db92646b6877"
+    "region_c_0.bin": "778e54b148a561fc9f72b7f6860e0e37869ab6d9e6bdd733b9038ac780acd197",
+    "region_col_0.bin": "05c08c71040d22958d4c72e08e9f5f89b3b8cfc74f07ecb2f01afa5b6f7d8aa4",
+    "region_col_1.bin": "0660dd0ea76041ce981012aff69f72bf576f4600744ab9c28829b8c18feb766e",
+    "region_col_2.bin": "fce79f37eed3172c88da811bcaba292e7e802ae41be34101d7bf89e1f02ad189",
+    "region_col_3.bin": "da4f98dd082544e5c48720e3435c05359b8cf4c78ad1535f284de0ad013c1818",
+    "region_h_0.bin": "88c2c0f53c8ce816ba0fe5ab7fad80bab1c61266748659f58c8941963d9aac24",
+    "region_h_1.bin": "587c9d0f8f47f11e49c2a4b98b18b2ec41acd4ee6253b30aaf8400e99523aeb2",
+    "region_h_2.bin": "7e2161ce8f58d7fdb1043f2898ac7b96f356a7764abb15cc4be15265b85903f7",
+    "region_h_3.bin": "f5cf5ca4a6f5c52205ac4d15fe0037f3c6737222770d2580be6327db60ce05ea"
   },
   "map": "park_sinkhole",
-  "park_sha256": "939b7473bc398ede3fcdf798d65a9470e04c1fef6a247e38bf254c3337439b6d",
+  "park_sha256": "1188674337367a2e681ada4e05d5e15e48490c6a407d08a5206a06c1501dbad4",
   "region_size": 1024,
   "regions": [
     {
       "color": "region_col_0.bin",
-      "control": "",
+      "control": "region_c_0.bin",
       "height": "region_h_0.bin",
       "height_range": [
         -100.0,
@@ -45,7 +45,7 @@
     },
     {
       "color": "region_col_2.bin",
-      "control": "region_c_2.bin",
+      "control": "",
       "height": "region_h_2.bin",
       "height_range": [
         -119.974998474121,

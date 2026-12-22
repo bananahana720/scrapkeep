@@ -39,7 +39,9 @@ const PARK_ROWS := {
 		"fill": 0.24, "fill_pitch": -48.0, "fill_color": Color("6a94c4"), "air": {},
 		"grade": {"top": Color("182d4a"), "horizon": Color("667c96"), "recolor": 0.72, "highlight": 1.18,
 			"glow": Color("b86e30"), "energy": 0.56},
-		"lamps": {"count": 6, "energy": 6.6, "range": 38.0, "attenuation": 0.90, "every": 0.25}},
+		# Rain leaves the park rock wet, so a lamp close over a ridge would mirror as a white patch: no more than a trace of shine.
+		"lamps": {"count": 6, "energy": 5.0, "range": 38.0, "attenuation": 0.90, "every": 0.25,
+			"specular": 0.03, "colour": Color("ffe3bf")}},
 	3: {"sky": "hdri", "fill": 0.42, "fill_pitch": -42.0, "fill_color": Color("88a6ca"),
 		"exposure": 1.06, "saturation": 1.24, "fog_sky_affect": 0.18, "cloud": Color("efe9dc"), "air": {}},
 }
@@ -562,7 +564,7 @@ class LampPool extends Node3D:
 		_spec = spec
 		_stage = stage_root
 		_player = player
-		var colour: Color = load("res://src/presentation/dig_scenery.gd").LAMP_LIGHT
+		var colour: Color = spec.get("colour", load("res://src/presentation/dig_scenery.gd").LAMP_LIGHT)
 		for i in int(spec.count):
 			var light := OmniLight3D.new()
 			light.name = "Lamp%d" % i
@@ -571,7 +573,7 @@ class LampPool extends Node3D:
 			light.omni_range = spec.range
 			light.omni_attenuation = spec.attenuation
 			light.shadow_enabled = false
-			light.light_specular = 0.2
+			light.light_specular = spec.get("specular", 0.2)
 			light.visible = false
 			add_child(light)
 			_lights.append(light)
