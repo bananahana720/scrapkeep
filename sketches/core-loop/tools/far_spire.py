@@ -51,6 +51,7 @@ SLABS = [
 ]
 # The outside faces: which way each looks (0 = +z, 90 = +x) and how far from the axis it stands.
 FACES_OUT = [(14, 13.9), (58, 13.5), (97, 14.2), (141, 13.4), (188, 14.1), (233, 13.6), (281, 14.2), (327, 13.5)]
+SHARD = 222       # the head of the one that stayed when the half beside it fell
 SEED = 17
 FACES = {"left": 8000, "right": 10100}
 # The coarser models: how many blocks of a column make one, and to how many metres their corners are rounded.
@@ -95,6 +96,7 @@ def blocks(seed):
             column = len(out)
             out.append((np.array(core), low, head, column))
             back, before = np.clip(rng.normal(0.9, 0.9), 0, 2.2), np.full(4, -1.0)
+            edge = np.full(4, -1.0)
             shelf = np.zeros(len(FACES_OUT))
             while low < head - 0.5:
                 high = low + rng.choice([rng.uniform(7, 12), rng.uniform(15, 26), rng.uniform(28, 48)], p=[0.25, 0.4, 0.35])
@@ -108,7 +110,12 @@ def blocks(seed):
                     turned = way((TURN if k < 2 else 90 + TURN + SKEW) + twist + rng.normal(0, 2.5), side * rng.normal(0.018, 0.03)) * side
                     inset = 0.6 * thin + np.clip(rng.normal(-0.35, 0.45), -1.0, 0.6)
                     # Hardly anything overhangs, and high up nothing stands on a narrower neck.
-                    before[k] = inset = max(inset, before[k] + (rng.uniform(0, 0.25) if low > 200 or (head == 222 and low > 90) else rng.uniform(-0.4, 0.1)))
+                    before[k] = inset = max(inset, before[k] + (rng.uniform(0, 0.25) if low > 200 or (head == SHARD and low > 90) else rng.uniform(-0.4, 0.1)))
+                    if head == SHARD and low > 90:
+                        # It stands alone against the sky: each block starts where the one below it ended, or behind that.
+                        lean = turned[1] * side
+                        before[k] = inset = max(inset, edge[k] + lean * (middle - low))
+                        edge[k] = inset + lean * (high - middle)
                     foot = np.array([0, middle, 0]) + (way(TURN) * mid_u + way(90 + TURN + SKEW) * mid_v)
                     # Distance of the joint from the column's middle, measured along the turned normal.
                     rows.append([*turned, turned @ foot + (at - (mid_u if k < 2 else mid_v)) * side - inset])
@@ -132,7 +139,9 @@ def blocks(seed):
                         inward = -(way(TURN) * su + way(90 + TURN + SKEW) * sv) / 1.41
                         if rng.random() < 0.6:
                             n = way(TURN) * su * rng.uniform(0.4, 2.2) + way(90 + TURN + SKEW) * sv
-                            cut((n[0], rng.normal(0, 0.03), n[2]), corner + inward * (thin + rng.uniform(0.8, 2.8)) + np.array([0, middle, 0]))
+                            lean, off = rng.normal(0, 0.03), rng.uniform(0.8, 2.8)
+                            if head != SHARD or low <= 90:
+                                cut((n[0], lean, n[2]), corner + inward * (thin + off) + np.array([0, middle, 0]))
                         # Long shards at the heads, shorter breaks below.
                         if (rng.random() < 0.7 if last else broken == su + 1 + (sv + 1) // 2) and not ledge:
                             n = way(TURN) * su * rng.uniform(0.3, 1.4) + way(90 + TURN + SKEW) * sv * rng.uniform(0.3, 1.4)
@@ -212,6 +221,9 @@ def carve(dx, seed=SEED, fine=True):
     stones = []
     for rows, low, high, core in blocks(seed):
         stones += [rows] if core >= 0 or not fine else pieces(rows, rng)
+        if fine and core < 0 and low == LOW - 2:
+            # A ball rolls against the blocks at the foot, so no split takes them far back from its walls.
+            stones.append(np.c_[rows[:, :3], rows[:, 3] - 0.3])
     for rows in stones:
         corners = body(rows)
         if corners is None:
