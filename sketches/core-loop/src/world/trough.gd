@@ -57,6 +57,8 @@ class Line extends RefCounted:
 	const NEAR_SEGMENTS := 5
 	const NEAR_M := 12.0
 	const ARC_STEPS := 20
+	const LIE_REACH := 2
+	const LIE_DOWN_M := 30.0
 
 	var _near := 0
 	var points := PackedVector3Array()
@@ -68,14 +70,28 @@ class Line extends RefCounted:
 		if not lead.is_empty() or ease_m > 0.0:
 			points = _resample(points)
 		runs.resize(points.size())
-		for i in range(1, points.size()):
-			total += points[i].distance_to(points[i - 1])
-			runs[i] = total
+		_measure()
 
 	# From here to there the floor falls away under a flying ball, and stays that much lower to the end.
 	func step_down(from: float, to: float, drop_m: float, lip_m: float, lip_run_m: float) -> void:
 		for i in points.size():
 			points[i].y += lip_m * smoothstep(from - lip_run_m, from, runs[i]) * (1.0 - smoothstep(from, to, runs[i])) - drop_m * smoothstep(from, to, runs[i])
+		_measure()
+
+	# From here on the line lies on the ground, and comes down to it over the first metres. The bumps are rounded off.
+	func lie_on(ground: Callable, from: float) -> void:
+		var first := _index(from) + 1
+		var heights := PackedFloat32Array()
+		for p in points:
+			heights.append(float(ground.call(p.x, p.z)))
+		for i in range(first, points.size()):
+			var sum := 0.0
+			for k in range(-LIE_REACH, LIE_REACH + 1):
+				sum += heights[clampi(i + k, 0, points.size() - 1)]
+			points[i].y = lerpf(points[i].y, sum / (LIE_REACH * 2 + 1), smoothstep(from, from + LIE_DOWN_M, runs[i]))
+		_measure()
+
+	func _measure() -> void:
 		total = 0.0
 		for i in range(1, points.size()):
 			total += points[i].distance_to(points[i - 1])
@@ -257,6 +273,11 @@ func seat_mouth(ground: Callable) -> void:
 	_apron.clear()
 	for p in ring(mouth_m):
 		_apron.append(minf(float(ground.call(p.x, p.z)) - APRON_SUNK_M - p.y, 0.0))
+
+
+# Lays the way along the canyon floor on the real ground, so water that runs there never hangs over it.
+func seat_ground_line(ground: Callable) -> void:
+	ground_line.lie_on(ground, spans[0].x)
 
 
 func wall_height() -> float:

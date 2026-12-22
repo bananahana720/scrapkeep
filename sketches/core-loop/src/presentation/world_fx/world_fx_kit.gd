@@ -331,6 +331,8 @@ static func facing_of(shape: String) -> int:
 
 
 static func style_of(id: String) -> int:
+	if id in ["spill_surge_mist", "spill_surge_plume"]:
+		return 4
 	if id in ["spill_mist", "dig_haze"]:
 		return 8
 	if id == "spill_midges":
@@ -349,7 +351,7 @@ static func style_of(id: String) -> int:
 	if id.begins_with("relay_") or id in ["dig_lamp_specks", "dig_drill_sparks", "lm_headframe_beam_dust",
 			"lm_headframe_sheave_sparks", "lm_island_tether_sparks", "camp_fire_embers", "camp_fireflies"]:
 		return 3
-	if id.begins_with("hd_") or id.begins_with("lm_spire") or id in ["weather_storm_rain", "spill_surge_mist", "spill_surge_plume"]:
+	if id.begins_with("hd_") or id.begins_with("lm_spire") or id == "weather_storm_rain":
 		return 4
 	return 0
 

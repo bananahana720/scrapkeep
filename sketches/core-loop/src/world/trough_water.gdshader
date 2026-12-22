@@ -76,7 +76,9 @@ void vertex() {
 	float across = UV.y * half_m;
 	float bowl = radius_m - sqrt(max(radius_m * radius_m - across * across, 0.0));
 	float level = deep_m * edge + chop * step(0.4, deep_m) - 0.12;
-	level = mix(level, min(level, bowl + NEAR_DEEP_M + chop * 0.3), open);
+	// Where it runs wide it has no wall to climb, and stays level with the ball that floats on it.
+	float over_ball = max(horde_sight_ball.y - at.y, NEAR_DEEP_M);
+	level = mix(level, min(level, mix(bowl + NEAR_DEEP_M, over_ball, wide) + chop * 0.3), open);
 	float up = max(level, (bowl + FILM_M) * film);
 	float lean = UV2.x * (1.0 - wide) * mix(1.0, 0.2, smoothstep(8.0, 40.0, back_m));
 	vec2 off = vec2(across, up - radius_m);

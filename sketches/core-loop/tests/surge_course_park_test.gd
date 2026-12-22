@@ -5,7 +5,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 # The flume's ride in the running game (activities.gd surge_run on a trough row, the park's sluice_surge row).
-# (a) the flume builds the trough with six marks, each on the trough's own floor;
+# (a) the flume builds the trough with six marks, each on the trough's own floor, and the way below it on the ground;
 # (b) rolling into the mouth opens the sluice: the park row is announced, then lands, and only then is the water let go,
 #     from behind the mouth;
 # (c) passing the marks in order wins it: one progress step per mark, the ride's own event ends won, the sluice row
@@ -19,6 +19,9 @@ const Intent := preload("res://src/movement/intent.gd")
 const SEED := 31
 const SLUICE_ID := "head_gate_sluice"
 const FLOOR_TOL_M := 0.3
+# The way below rounds the bumps off, and comes down to the ground over its first metres.
+const GROUND_TOL_M := 3.0
+const GROUND_FROM_M := 40.0
 # Off the ride and off the way below it.
 const OUTSIDE := Vector3(150.0, 0.0, -150.0)
 # Where the Warden is fought, and how long three spans take to come down.
@@ -27,7 +30,7 @@ const FALL_SECONDS := 8.0
 const OPEN_SECONDS := 12.0
 const GATE_FRAMES := 30
 const LOSE_SECONDS := 5.0
-const EXPECTED_CHECKS := 19
+const EXPECTED_CHECKS := 20
 
 var _game
 var _t := preload("res://tests/support/t.gd").new("surge_course_park_test")
@@ -116,6 +119,12 @@ func _win() -> void:
 		if hit.is_empty() or hit.collider.name != "TroughDeck" or absf(hit.position.y - mark.y) > FLOOR_TOL_M:
 			off.append([i, mark, hit.get("collider"), hit.get("position")])
 	_t.check("(a) every mark stands on the trough's floor", off.is_empty(), str(off))
+	var below = s.course.trough.ground_line
+	var worst := 0.0
+	for d in range(int(s.course.trough.spans[0].x + GROUND_FROM_M), int(below.total), 5):
+		var p: Vector3 = below.at(d)
+		worst = maxf(worst, absf(p.y - _game.ctx.terrain.height(p.x, p.z)))
+	_t.check("(a) the water below runs on the canyon's floor", worst < GROUND_TOL_M, "%.1f m off it" % worst)
 	var live := await _open(s)
 	var announced := _seen("event_announced", SLUICE_ID)
 	var started := _seen("event_started", "surge_run")

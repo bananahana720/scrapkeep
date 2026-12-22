@@ -86,6 +86,7 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 	_ground = Callable(_ctx.terrain, "height")
 	trough = Trough.from_row(row)
 	trough.seat_mouth(_ground)
+	trough.seat_ground_line(_ground)
 	model = TroughRide.new(trough)
 	var bake := _bake.bind(trough, _wreck_frames(), _edge_drop(), _baked)
 	if threaded:
