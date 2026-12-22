@@ -606,6 +606,12 @@ func drop_next_span() -> void:
 	_owed = mini(_owed + 1, model.held_standing())
 
 
+# This span comes down now, whoever is near.
+func bring_down(i: int) -> void:
+	model.fallen[i] = 1
+	_drop(i)
+
+
 func _drop_owed() -> void:
 	var velocity: Vector3 = _ctx.player.state.velocity
 	var places: Array[Vector3] = []
@@ -656,13 +662,15 @@ func _step_falls(delta: float) -> void:
 			var at := from.lerp(rest.origin, share * share)
 			at.y = maxf(from.y - 0.5 * FALL_GRAVITY * late * late, rest.origin.y)
 			node.transform = Transform3D(Basis.IDENTITY.slerp(rest.basis, pow(share, 4.0)), at)
-			if node.visible and _bursts(_half_reach(i, half), Transform3D(Basis.IDENTITY, from), node.transform, share >= 1.0):
+			var wreck := span.wrecks[half].get_child(0) as CollisionShape3D
+			# One that has landed is solid and stays: in pieces it would leave a wall that nobody sees.
+			if node.visible and wreck.disabled and _bursts(_half_reach(i, half), Transform3D(Basis.IDENTITY, from), node.transform, share >= 1.0):
 				node.visible = false
 				_ctx.events.world_fact.emit("trestle_wrecked", _ctx.player.ball_position() + Vector3.UP * 2.0)
 			if share < 1.0:
 				moving = true
-			elif node.visible and (span.wrecks[half].get_child(0) as CollisionShape3D).disabled:
-				(span.wrecks[half].get_child(0) as CollisionShape3D).disabled = span.smashed[half]
+			elif node.visible and wreck.disabled:
+				wreck.disabled = span.smashed[half]
 				node.visible = not span.smashed[half]
 				_ctx.events.world_fact.emit("trestle_wrecked", rest.origin + Vector3.UP * 2.0)
 		if not moving:
