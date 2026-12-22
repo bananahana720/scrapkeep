@@ -16,7 +16,6 @@ The recording check, then seven seeded bot runs one after another: to the end of
 with --full. <folder>/results gets the tables after every run, so a job cut short still leaves them, and a
 run that is there already is not played again. --extras then measures steering and lead_aim.`;
 
-// policy, seed, and whether the bot's stick weaves. The three skills come first.
 export const RUNS = [
   ["completionist", 1],
   ["camper", 1],
@@ -46,7 +45,6 @@ const node = (script, args) =>
     maxBuffer: 1 << 26,
   });
 
-// What Godot printed, from a measuring script with its own save folder.
 function measure(folder, script, wanted) {
   const env = buildGodotStateEnv(path.join(folder, "state"), { baseEnv: process.env });
   ensureGodotStateDirs(env);
@@ -115,9 +113,8 @@ function main(argv) {
     console.log(`${name}: ${errors.length} script errors`);
     if (errors.length)
       writeFileSync(path.join(kept, "errors.txt"), `${errors.slice(0, 20).join("\n")}\n`);
-    // Copied last: its presence says the run is done.
     copyFileSync(path.join(played, "arc.ndjson"), path.join(kept, "arc.ndjson"));
-    tables(results); // after each run, so a job cut short still leaves them
+    tables(results);
   }
   tables(results);
   if (flags.includes("--extras")) {

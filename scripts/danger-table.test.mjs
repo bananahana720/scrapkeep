@@ -36,7 +36,6 @@ const hit = (t, lost, hp) => ({
   max: 100,
 });
 
-// Forty health lost at second 1, then the slow mend from second 6 on.
 const run = [
   second(0, 100),
   hit(1, 40, 60),

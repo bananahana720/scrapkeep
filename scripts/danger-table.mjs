@@ -18,16 +18,12 @@ export const PLACES = [
   "Crown",
   "Mind",
 ];
-// A volley's marks are laid within this long of each other.
 const VOLLEY_S = 0.7;
 const RARELY = 0.2;
 const STEP_S = 0.1;
-// Seconds of fight further apart than this are two fights.
 const FIGHT_GAP_S = 5;
-// An armour gauge above this reads as full.
 const ARMOUR_FULL = 0.95;
 
-// The healing rules as they are, and the ones asked about.
 export const VARIANTS = [
   { name: "as played" },
   { name: "no slow mend in fights", stillInFights: true },
@@ -45,7 +41,7 @@ export function parseRows(text) {
       try {
         return [JSON.parse(line)];
       } catch {
-        return []; // a run stopped from outside can cut its last line
+        return [];
       }
     });
 }
@@ -61,7 +57,6 @@ const cogs = (here) => {
   return held.length ? [Math.round(median(held)), Math.max(...held)] : ["-", "-"];
 };
 
-/** Lowest health (share of full) in each place of one run, as it was played. */
 export function lows(rows) {
   const places = {};
   const at = (place) => (places[place] ??= { low: 1, below: 0, deaths: 0 });
@@ -70,7 +65,6 @@ export function lows(rows) {
       const share = row.hp / row.max;
       at(row.place).low = Math.min(at(row.place).low, share);
       if (share < 0.5) at(row.place).below += 1;
-      // The last second in a place says what was never spent there.
       if (row.cogs !== undefined) at(row.place).cogs = row.cogs;
     } else if (row.row === "hit") {
       at(row.place).low = Math.min(at(row.place).low, row.hp / row.max);
@@ -109,7 +103,6 @@ export function replay(rows, rule = {}) {
     (places[place] ??= { low: 0, deaths: 0 }).deaths += 1;
     places[place].low = 0;
     if (fight) places[place].fightLow = 0;
-    // The game would have started the stage again; carry on from what was recorded.
     hp = max;
     struck = -Infinity;
   };
@@ -154,7 +147,6 @@ export function replay(rows, rule = {}) {
   return places;
 }
 
-/** Each Warden or boss fight of one run: what it took, what came back and how low it went. */
 export function fights(rows) {
   const out = [];
   let fight;
@@ -201,10 +193,8 @@ export function fights(rows) {
   });
 }
 
-// The bot gave up: its own words for it, and self_play's exit code for a stall.
 const GAVE_UP = ["stalled", "boss_stalled", "fight_capped"];
 
-/** How one run ended. A run that was stopped is unfinished, not a death. */
 export function ending(rows) {
   const end = rows.findLast((r) => r.row === "end");
   const last = end ?? rows.findLast((r) => r.row === "s");
@@ -218,7 +208,6 @@ export function ending(rows) {
 
 const HOWS = ["automatic alone", "ball", "shot", "special or hook", "set off", "nothing recorded"];
 
-/** How the machines of each place fell, in the park and in its Warden or boss fight apart. */
 export function fallen(runs) {
   const found = new Map();
   const count = (place, part, fell) => {
@@ -241,7 +230,6 @@ export function fallen(runs) {
   );
 }
 
-/** Big hits and small ones apart, per place: what each was to cost, before and after the heat factor, and what it did. */
 export function hitSizes(runs) {
   const found = new Map();
   for (const hit of runs.flat().filter((r) => r.row === "hit")) {
@@ -268,7 +256,6 @@ export function hitSizes(runs) {
   );
 }
 
-/** Which attack took how much in one place, per run, in at most `limit` rows. `weaving` says which runs wove. */
 export function placeTable(runs, place, weaving = [], limit = 10) {
   const here = runs
     .map((rows, i) => ({ rows: rows.filter((r) => r.place === place), weave: Boolean(weaving[i]) }))
@@ -319,7 +306,6 @@ export function placeTable(runs, place, weaving = [], limit = 10) {
   ].join("\n");
 }
 
-/** Marks of one attack laid together count as one launch; it landed if any of them did. */
 export function volleys(marks) {
   const out = [];
   const open = {};
@@ -397,7 +383,6 @@ const sum = (object, into) => {
   for (const [key, value] of Object.entries(object ?? {})) into[key] = (into[key] ?? 0) + value;
 };
 
-// The two attacks that did the most to health and armour together, over all these fights.
 function worstOf(here) {
   const from = {};
   for (const fight of here) sum(fight.from, from);
