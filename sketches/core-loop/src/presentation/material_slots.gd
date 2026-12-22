@@ -32,6 +32,8 @@ const SLOTS := {
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [2]},
 	"glass": {"kind": "resource", "path": "res://assets/materials/dig_mechanical/glass.tres", "params": {},
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [2]},
+	"poured": {"kind": "resource", "path": "res://assets/park/poured_footing.tres", "params": {},
+		"triplanar_scale": 0.0, "textures": {}, "worlds": [2]},
 	"falling_water": {"kind": "resource", "path": "res://assets/materials/highdraft/falling_water.tres", "params": {},
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [1, 3]},
 	"ancient_lens": {"kind": "shader", "shader": "res://assets/materials/wog_signal.gdshader", "params": {"finish_kind": 0},

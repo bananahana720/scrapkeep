@@ -55,7 +55,7 @@ SKETCH = HERE.parents[2]
 MODELS = SKETCH / "assets/models/park"
 CLASSES = json.loads((SKETCH / "assets/asset_budgets.json").read_text())["classes"]
 HERO, DETAIL = CLASSES["hero_landmark"], CLASSES["detail"]
-SLOTS = ("enamel", "steel", "stone", "elastomer", "glass", "ancient_lens", "falling_water")
+SLOTS = ("enamel", "steel", "stone", "elastomer", "glass", "ancient_lens", "falling_water", "poured")
 TAU = math.tau
 UP = (0.0, 1.0, 0.0)
 FLUSH = 0.12
@@ -1240,6 +1240,25 @@ def pit_back():
     return [((f[0], -2.0, f[2]), (t[0], PIT_DECK_Y, t[2])) for f, t in zip(feet, tops)]
 
 
+def pit_footings(drawn, solid):
+    """A poured pedestal under each leg and back strut, the same block drawn and solid."""
+    flat = ((1.0, 0.0, 0.0), UP, (0.0, 0.0, 1.0))
+    blocks = [(pit_leg(i, -7.0), 1.65, 1.65, flat, -9.8, -6.4) for i in range(4)]
+    for f, t in pit_back():
+        along = sky.norm((t[0] - f[0], 0.0, t[2] - f[2]))
+        c = vlerp(f, t, (0.6 - f[1]) / (t[1] - f[1]))
+        blocks.append((c, 1.75, 1.9, ((-along[2], 0.0, along[0]), UP, along), -0.8, 1.4))
+    for c, hw, hl, axes, y0, y1 in blocks:
+        step = y1 - 0.35
+        for s in (drawn, solid):
+            obox(s, (c[0], (y0 + step) / 2, c[2]), (hw, (step - y0) / 2, hl), axes, col("concrete_dk" if s is drawn else "concrete"))
+            rings = []
+            for y, inset in ((step, 0.0), (y1, 0.2)):
+                rings.append([vadd(vadd((c[0], y, c[2]), axes[0], sx * (hw - inset)), axes[2], sz * (hl - inset))
+                              for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+            s.ring_solid(rings[0], rings[1], col("concrete"))
+
+
 def build_headframe():
     base, exempt, mid, far = View("landmark_headframe"), View("cradle"), View("landmark_headframe_mid"), View("landmark_headframe_far")
     colm = sky.Surf("landmark_headframe-col-col")
@@ -1250,6 +1269,8 @@ def build_headframe():
         lattice(st, a, b, 1.4, 0.9, 24, iron)
         c0, c1 = pit_leg(i, PIT_FOOT_Y), pit_leg(i, PIT_DECK_Y)
         beam(colm, c0, c1, 2.8, 2.8, iron)
+    pit_footings(base["poured"], colm)
+    pit_footings(mid["poured"], sky.Surf("unused"))
     levels = [-2.0, 14.0, 30.0, 46.0, 62.0, 78.0, 94.0, PIT_DECK_Y - 0.5]
     for k in range(len(levels) - 1):
         y0, y1 = levels[k], levels[k + 1]
