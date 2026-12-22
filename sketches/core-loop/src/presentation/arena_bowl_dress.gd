@@ -64,7 +64,7 @@ static func reset_for_tests() -> void:
 
 static var _ahead := {}
 static var _reading := {}
-static var _requested := {}
+static var _claims := {}
 
 
 # Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
@@ -92,9 +92,7 @@ static func warm() -> bool:
 
 static func drop_ahead() -> void:
 	_ahead.clear()
-	for path in _requested:
-		BackgroundLoads.drop(path)
-	_requested.clear()
+	BackgroundLoads.drop_claims(_claims)
 	_drop_reading()
 
 
@@ -109,15 +107,12 @@ static func _read(path: String):
 		return null
 	if AppShell.headless():
 		return load(path) as PackedScene
-	var status := BackgroundLoads.status(path)
-	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		BackgroundLoads.request(path)
-		_requested[path] = true
+	if not _claims.has(path):
+		BackgroundLoads.claim(_claims, path)
 		return false
-	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return false
-	_requested.erase(path)
-	return BackgroundLoads.take(path) as PackedScene if status == ResourceLoader.THREAD_LOAD_LOADED else null
+	return BackgroundLoads.take_claimed(_claims, path) as PackedScene
 
 
 static func _kits() -> Array:

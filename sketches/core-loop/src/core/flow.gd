@@ -235,9 +235,13 @@ func _load_module(path: String) -> Node:
 		return null
 	var script = _boss_reads.get(path)
 	if not script is Script:
-		script = BackgroundLoads.take(path) if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else null
-	if not script is Script:
-		script = load(path)
+		# A null read is one of ours still out: taken once, then held here.
+		var asked := _boss_reads.has(path) and _boss_reads[path] == null
+		script = BackgroundLoads.take(path) if asked else null
+		if not script is Script:
+			script = load(path)
+		if asked:
+			_boss_reads[path] = script
 	var module: Node = script.new()
 	add_child(module)
 	module.setup(ctx)

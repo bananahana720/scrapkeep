@@ -72,6 +72,7 @@ var _wave: Requisition.FurnacePressure.Wave
 var _combo_left := -1
 var _cranes: Array = [{}, {}]
 var _pickups: Array = []
+var _claims := {}
 var _slag_turn := 0
 var _next_lobber := 0.0
 var _lobbers: Array = []
@@ -146,9 +147,8 @@ func _schedule_arena(stage: int) -> void:
 		return
 	var row: Dictionary = ctx.flow.boss_row(ctx.stages.world_of(stage))
 	if row.get("built", false) and row.get("script", "") == ctx.flow.SCENE_BOSS:
-		if (_pickup_mesh == null and ResourceLoader.exists(PICKUP_PATH)
-			and BackgroundLoads.status(PICKUP_PATH) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE):
-			BackgroundLoads.request(PICKUP_PATH)
+		if _pickup_mesh == null and ResourceLoader.exists(PICKUP_PATH):
+			BackgroundLoads.claim(_claims, PICKUP_PATH)
 		# The crest changes stage in physics, before this frame's _process.
 		_arrival_frame = Engine.get_frames_drawn()
 		set_process(true)
@@ -156,6 +156,7 @@ func _schedule_arena(stage: int) -> void:
 
 func _exit_tree() -> void:
 	_drop_preparation()
+	BackgroundLoads.drop_claims(_claims)
 
 
 func _drop_preparation() -> void:
@@ -876,10 +877,8 @@ func _place_pickup(at: Vector3, value: int, source: String) -> void:
 
 func _ensure_pickup_assets() -> void:
 	if _pickup_mesh == null:
-		var packed: PackedScene
-		if BackgroundLoads.status(PICKUP_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			packed = BackgroundLoads.take(PICKUP_PATH) as PackedScene
-		elif ResourceLoader.exists(PICKUP_PATH):
+		var packed := BackgroundLoads.take_claimed(_claims, PICKUP_PATH) as PackedScene
+		if packed == null and ResourceLoader.exists(PICKUP_PATH):
 			packed = load(PICKUP_PATH) as PackedScene
 		var scene := packed.instantiate() if packed != null else null
 		var part := scene.find_child("ScrapChunk", true, false) as MeshInstance3D if scene != null else null

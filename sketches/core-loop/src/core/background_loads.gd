@@ -89,6 +89,24 @@ static func drop(path: String) -> void:
 	_leave(path)
 
 
+# take and drop release one ask, whoever calls them. An owner that may not be the only one to ask
+# for a path keeps its asks in claims, so it never releases another's.
+static func claim(claims: Dictionary, path: String) -> void:
+	if not claims.has(path):
+		claims[path] = true
+		request(path)
+
+
+static func take_claimed(claims: Dictionary, path: String) -> Resource:
+	return take(path) if claims.erase(path) else null
+
+
+static func drop_claims(claims: Dictionary) -> void:
+	for path: String in claims:
+		drop(path)
+	claims.clear()
+
+
 # Ends the running loads and forgets the waiting ones: the engine aborts when it quits mid-load.
 static func settle() -> void:
 	for path in _waiting:

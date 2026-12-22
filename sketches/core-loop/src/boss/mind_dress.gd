@@ -100,18 +100,20 @@ var _iris_deg := 8.0
 var _cadence_scale := 1.0
 
 
+static var _claims := {}
+
+
 static func prepare() -> void:
 	# Godot's headless dummy rasterizer mesh RIDs are not thread-safe; keep loads on the main thread.
 	if AppShell.headless():
 		return
 	for path in [base_path, kit_path]:
-		if ResourceLoader.exists(path) and BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			BackgroundLoads.request(path)
+		if ResourceLoader.exists(path):
+			BackgroundLoads.claim(_claims, path)
 
 
 static func settle() -> void:
-	for path in [base_path, kit_path]:
-		BackgroundLoads.drop(path)
+	BackgroundLoads.drop_claims(_claims)
 
 
 static func attach(owner_module):
@@ -136,9 +138,7 @@ static func attach(owner_module):
 
 
 static func _take(path: String) -> Resource:
-	if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		return BackgroundLoads.take(path)
-	return null
+	return BackgroundLoads.take_claimed(_claims, path)
 
 
 static func _has_parts(scene: Node, parts: Array) -> bool:
