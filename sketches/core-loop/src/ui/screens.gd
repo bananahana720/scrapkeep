@@ -2162,7 +2162,7 @@ func _layout_backdrop() -> void:
 	var title_menu := _state == "title" and not _walking
 	var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
 	if _dawn_backdrop != null:
-		_dawn_backdrop.visible = _boarding >= 0 or (title_menu and not stage_live)
+		_dawn_backdrop.visible = _boarding >= 0 or ((title_menu or _state == "class_select") and not stage_live)
 	if not title and _title_more.visible:
 		_set_compact_title(false)
 	_title_shade.set_shader_parameter("compact", _title_more.visible)
@@ -2268,7 +2268,7 @@ func _step_dawn(delta: float, reduced: bool) -> void:
 
 func _step_title(delta: float) -> void:
 	var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
-	if _boarding >= 0:
+	if _state == "class_select":
 		_step_dawn(delta, reduced)
 		return
 	if _state != "title" or _play_plate == null:
@@ -2422,6 +2422,10 @@ func _card_width(count: int) -> float:
 
 func roster_ready() -> bool:
 	return not _deck.is_empty() and _deck.size() == game.flow.classes.size()
+
+
+func roster_visible() -> bool:
+	return roster_ready() and _choices.is_visible_in_tree() and _content.modulate.a >= 0.5 and _deck[0].size.x > 0.0
 
 
 func prepare_card() -> void:

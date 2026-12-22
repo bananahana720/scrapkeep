@@ -139,6 +139,10 @@ func _run() -> void:
 	_t.eq("pilot pick after staged boot enters stage", game.flow.state_name(), "stage")
 	_t.eq("stage 1 is active", int(game.run.stage), 1)
 	_t.check("player ball is unfrozen in stage 1", not game.player.frozen())
+	_t.check("quick launch skips the unused deck", game.presentation.title_stage == null)
+	game.flow.show_title()
+	await process_frame
+	_t.check("return builds the live title", game.presentation.title_stage != null and game.presentation.title_stage.active)
 
 	# 7. Constant-sync guard for copied lightweight menu strings.
 	var screens_script: Script = load("res://src/ui/screens.gd") as Script

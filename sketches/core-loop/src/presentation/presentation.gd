@@ -63,6 +63,7 @@ var site_markers: Node3D
 var conduit_cable: Node3D
 var w50_assets: Node3D
 var title_stage: Node
+var _building_title := false
 var ui_hidden := false
 var auto_banner := true
 var _dismiss_wired := {}
@@ -142,9 +143,14 @@ func setup(ctx_ref, staged := false) -> void:
 	companion_body.setup(ctx)
 	if staged:
 		await get_tree().process_frame
-	title_stage = TitleStage.new()
-	add_child(title_stage)
-	await title_stage.setup(ctx, staged)
+	# A quick player may have left the deck before its models even loaded.
+	if ctx.flow.state_name() == "class_select" and (staged or ctx.root.play_pending()):
+		if ctx.root.first_start():
+			var warm := ctx.root.get_node_or_null("BakeWarm") as Node
+			if warm != null:
+				warm.prepare_first_park()
+	else:
+		await prepare_title(staged)
 	var layer := CanvasLayer.new()
 	layer.name = "CodexBannerLayer"
 	layer.layer = 40
@@ -317,6 +323,17 @@ func _ring_warden(warden) -> void:
 	var ring := WardenRing.new()
 	warden.add_child(ring)
 	ring.bind(warden)
+
+
+func prepare_title(staged: bool) -> void:
+	if _building_title or title_stage != null:
+		return
+	_building_title = true
+	var deck := TitleStage.new()
+	add_child(deck)
+	await deck.setup(ctx, staged)
+	title_stage = deck
+	_building_title = false
 
 
 func wire_optional() -> void:

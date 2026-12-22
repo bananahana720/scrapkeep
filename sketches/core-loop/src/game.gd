@@ -319,14 +319,15 @@ func gameplay_load_progress() -> float:
 	if _gameplay_ready:
 		return 1.0
 	var total := maxi(1, _gameplay_bg_total + GAMEPLAY_SETUP_STEPS)
-	var step_done := maxi(0, _gameplay_setup_step)
+	var step_done := maxi(0, _gameplay_setup_step - int(_building_module))
 	return clampf(float(_gameplay_bg_done + step_done) / float(total), 0.0, 0.99)
 
 
 func _gameplay_stage_label() -> String:
-	if _gameplay_setup_step >= 0 and _gameplay_setup_step < GAMEPLAY_STAGE_LABELS.size():
-		return GAMEPLAY_STAGE_LABELS[_gameplay_setup_step]
-	return "Loading"
+	var step := _gameplay_setup_step - int(_building_module)
+	if step >= 0 and step < GAMEPLAY_STAGE_LABELS.size():
+		return GAMEPLAY_STAGE_LABELS[step]
+	return "Gathering gear  %d / %d" % [_gameplay_bg_done, _gameplay_bg_total]
 
 
 func request_play(action := "start") -> void:
@@ -852,7 +853,10 @@ func _finish_gameplay_ready() -> void:
 		_menu_wait = MENU_MODULES_FRAMES_APART
 		for step in range(RUN_MENU_STEPS, MENU_STEPS):
 			_bg_queue.append(MENU_PATHS[step])
-		_prepare_chase_view()
+		if presentation.title_stage != null:
+			_prepare_chase_view()
+		elif flow.state_name() == "title":
+			_restore_title()
 	if screens != null:
 		screens.sync_play_waiting(false, 1.0)
 	if _launch_flag("--self-play") and not test_mode and not _launch_flag("--live-early-play"):
@@ -872,6 +876,13 @@ func _finish_gameplay_ready() -> void:
 		var action := _pending_play_action
 		_pending_play_action = ""
 		_run_play_action(action)
+
+
+func _restore_title() -> void:
+	await presentation.prepare_title(not test_mode and not AppShell.headless())
+	if presentation.title_stage != null:
+		presentation.title_stage.set_reduced_motion(reduced_motion_on())
+		screens.on_title_stage_ready()
 
 
 func _prepare_chase_view() -> void:
@@ -1936,6 +1947,8 @@ func hold_for_dev(on: bool) -> void:
 
 
 func _on_flow_changed(_state: String) -> void:
+	if _state == "title" and _gameplay_ready and presentation != null and presentation.title_stage == null:
+		_restore_title()
 	if _state != "class_select":
 		_pending_pilot = -1
 	var playing: bool = flow.in_play()
