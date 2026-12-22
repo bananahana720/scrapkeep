@@ -95,6 +95,10 @@ var death_save_hook := Callable()
 var death_save_spent := false
 var defend_hook := Callable()
 var ride_hook := Callable()
+# The road out of a cleared stage, where nothing hurts, and how hard the fight in
+# front of the ball hits. Flow answers both.
+var ride_out_hook := Callable()
+var fight_scale_hook := Callable()
 var taken_hook := Callable()
 var _wear_accum := 0.0
 var metrics := {}
@@ -625,6 +629,18 @@ func consumable_grace_active() -> bool:
 	return consumable_grace_left > 0.0 and alive()
 
 
+# Nothing counts during a grace time or on the ride out.
+func shielded() -> bool:
+	return consumable_grace_active() or (ride_out_hook.is_valid() and bool(ride_out_hook.call()))
+
+
+# What a big marked hit costs here. `harder` is a harder-run setting or a
+# glancing touch; how hard the fight hits is its stage or boss row.
+func marked(harder := 1.0) -> float:
+	var fight := float(fight_scale_hook.call()) if fight_scale_hook.is_valid() else 1.0
+	return DamageRule.marked(fight * harder)
+
+
 func add_relic(relic_id: String, source: String) -> bool:
 	if not Relics.can_hold(relic_id, class_id(), relics):
 		return false
@@ -701,10 +717,10 @@ func big_hit_open() -> bool:
 	return _big_hit_wait <= 0.0001
 
 
-# Takes the one big-hit slot. False means another landed too recently, and the
-# caller drops this one whole: no damage, no shove.
+# Takes the one big-hit slot. False means the ball is shielded or another landed
+# too recently, and the caller drops this one whole: no damage, no shove.
 func claim_big_hit() -> bool:
-	if not big_hit_open():
+	if shielded() or not big_hit_open():
 		return false
 	_big_hit_wait = DamageRule.BIG_HIT_GAP_S
 	_big_hit_tick = Engine.get_physics_frames()
@@ -716,19 +732,19 @@ func big_hit_landing() -> bool:
 	return _big_hit_tick == Engine.get_physics_frames()
 
 
-# A boss's or machine's marked blow. `scale` is for a harder run or a glancing
+# A boss's or machine's marked blow. `harder` is for a harder run or a glancing
 # touch; armour, parts and pilots still apply. False when the blow was refused.
-func big_hit(source: String, scale := 1.0) -> bool:
+func big_hit(source: String, harder := 1.0) -> bool:
 	if not claim_big_hit():
 		return false
-	damage(DamageRule.marked(scale), source)
+	damage(marked(harder), source)
 	return true
 
 
 func damage(amount: float, source: String) -> void:
 	if not alive() or amount <= 0.0:
 		return
-	if consumable_grace_active() and amount < SCRIPTED_KILL and source != "foreman_memo":
+	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
 		return
 	if taken_hook.is_valid():
 		amount *= float(taken_hook.call(source))

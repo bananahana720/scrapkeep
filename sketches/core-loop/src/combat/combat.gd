@@ -5713,14 +5713,24 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	_hit_from = Vector3.INF
 	if not ctx.flow.in_play():
 		return
-	if ctx.run != null and ctx.run.consumable_grace_active():
+	if ctx.run != null and ctx.run.shielded():
 		return
 	if big > 0.0 and ctx.run != null and not ctx.run.claim_big_hit():
 		return
+	if big == 0.0 and source != "warden_counter":
+		# Speed is armour against a pack's ordinary strikes: from cruise up they
+		# glance off, pushing without costing or taking speed.
+		if ctx.player.planar_velocity().length() >= ctx.tuning.f("cruise"):
+			amount = 0.0
+			shove = DamageRule.shove(ctx.player.state.velocity, shove)
+		# One booking for the whole field: a second strike inside the stage's gap
+		# is spent, whoever deals it.
+		elif amount > 0.0 and not LandingBook.open():
+			return
 	# Nothing is a pull or a lure, which shoves and costs nothing. Anything else
 	# costs what the damage rule says, whatever number the attacker carries.
 	if amount > 0.0:
-		amount = DamageRule.marked(big) if big > 0.0 else DamageRule.ordinary(LandingBook.hit_share(ctx.run.stage))
+		amount = ctx.run.marked(big) if big > 0.0 else DamageRule.ordinary(LandingBook.hit_share(ctx.run.stage))
 	if source not in ["warden", "warden_counter", "vault"]:
 		var director = _director()
 		if director != null:

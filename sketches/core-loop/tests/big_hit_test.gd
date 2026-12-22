@@ -1,10 +1,12 @@
 extends SceneTree
-# The rules every big marked hit shares. Each real attack is fired at a ball
+# The rules hits on the ball share. Each real big attack is fired at a ball
 # rolling 8, 14 and 24 m/s with its push from eight sides: the ball keeps its
-# speed and line. Then the one-hit-per-0.8 s rule, mending in a big fight, and
-# that a big hit looks apart from a pack hit.
+# speed and line. Then what a hit costs in each fight, speed as armour against a
+# pack, the space between two hits, mending in a big fight, and that a big hit
+# looks apart from a pack hit.
 # PLANT --plant-raw-shove -> [rogue sweep keeps 90% speed]
 # PLANT --plant-no-gap -> [90 Hz: a second big hit inside 0.8 s is refused]
+# PLANT --plant-own-scale -> [no fight passes its own scale]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -13,6 +15,13 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+const RunState := preload("res://src/core/run_state.gd")
+const AlphaDefs := preload("res://src/core/alpha_defs.gd")
+const SliceDefs := preload("res://src/core/slice_defs.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const Worlds := preload("res://src/core/worlds.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 
 const BOSS_PATH := "res://src/boss/boss.gd"
@@ -21,6 +30,13 @@ const SIDES := 8
 const KEPT := 0.9
 const TURN_MAX_DEG := 25.0
 const MEASURE_TICKS := 2
+# Under cruise, where a pack's ordinary strikes still cost.
+const PACK_SPEED := 12.0
+# The usual full health of a player in each stage and boss fight, over 100.
+const STAGE_SCALES := [1.0, 1.35, 1.4, 1.6, 1.6, 1.6]
+const BOSS_SCALES := {"brindle": 1.5, "waking": 1.6, "mind": 1.6}
+# Every script that takes pieces off a Warden or boss, and so gives health back.
+const MENDERS := ["boss/boss.gd", "boss/colossal_boss.gd", "boss/mind.gd", "combat/warden.gd"]
 # Every script that lands a big hit. A new one must join the roster below.
 const HITTERS := ["boss/boss.gd", "boss/mind.gd", "boss/waking.gd", "combat/enemy.gd", "combat/miniboss.gd", "combat/rogue.gd", "combat/warden.gd", "core/run_state.gd"]
 
@@ -55,10 +71,15 @@ func _run() -> void:
 	_game.events.player_hit.connect(func(_amount: float, _source: String): _landed += 1)
 	_spot = _game.player.ball_position()
 	_check_every_hitter_is_listed()
+	_check_no_fight_sets_its_own_cost()
+	_check_what_each_fight_costs()
 	await _check_roster()
 	_check_gap()
 	await _check_refused_hit_does_not_push()
 	_check_mending()
+	await _check_speed_armour()
+	await _check_shielded()
+	await _check_one_booking()
 	await _check_big_hit_reads_apart()
 	await _check_warden_pulse()
 	_game.free()
@@ -82,6 +103,107 @@ func _scan(dir: String, found: Array) -> void:
 				found.append(dir.path_join(file).trim_prefix("res://src/"))
 
 
+# How hard a fight hits is one number in its stage or boss row. An attacker
+# names at most a harder-run dial, and none works out a cost from the player.
+func _check_no_fight_sets_its_own_cost() -> void:
+	var sources := {}
+	_read("res://src", sources)
+	if T.plant_active("--plant-own-scale"):
+		sources["plant.gd"] = "warden.deal_big_hit(push, 1.0)"
+	var calls := 0
+	var own: Array = []
+	for file in sources:
+		var code: String = sources[file]
+		for args in _calls(code, "deal_big_hit("):
+			calls += 1
+			if args.size() > 1 and not args[1].begins_with("\""):
+				own.append("%s: deal_big_hit(%s)" % [file, ", ".join(args)])
+		for args in _calls(code, ".big_hit("):
+			calls += 1
+			if args.size() > 1 and not args[1].contains("ChallengeDials."):
+				own.append("%s: big_hit(%s)" % [file, ", ".join(args)])
+		for args in _calls(code, "hit_player.emit("):
+			if args[0].contains("max_hp"):
+				own.append("%s: hit_player.emit(%s)" % [file, ", ".join(args)])
+		if file not in ["core/run_state.gd", "combat/enemy.gd"] and code.contains("DamageRule.marked("):
+			own.append("%s: DamageRule.marked" % file)
+		if file != "combat/enemy.gd" and RegEx.create_from_string("\\bbig_scale\\s*=[^=]").search(code) != null:
+			own.append("%s: sets big_scale" % file)
+	_t.check("there are big hits to read", calls >= 8, "%d calls" % calls)
+	_t.check("no fight passes its own scale", own.is_empty(), "; ".join(own))
+	var mending: Array = MENDERS.filter(func(file: String) -> bool: return String(sources.get(file, "")).contains("mend_piece()"))
+	_t.eq("every fight with pieces gives health back for one", mending, MENDERS)
+
+
+func _read(dir: String, into: Dictionary) -> void:
+	for sub_dir in DirAccess.get_directories_at(dir):
+		_read(dir.path_join(sub_dir), into)
+	for file in DirAccess.get_files_at(dir):
+		if file.ends_with(".gd"):
+			into[dir.path_join(file).trim_prefix("res://src/")] = FileAccess.get_file_as_string(dir.path_join(file))
+
+
+# The arguments of each call of `name` in `code`, declarations left out.
+func _calls(code: String, name: String) -> Array:
+	var out: Array = []
+	var at := code.find(name)
+	while at >= 0:
+		if code.substr(maxi(0, at - 5), mini(at, 5)) != "func ":
+			var args: Array = []
+			var depth := 0
+			var start := at + name.length()
+			for i in range(start, code.length()):
+				var c := code[i]
+				if c in ["(", "[", "{"]:
+					depth += 1
+				elif c in [")", "]", "}"]:
+					depth -= 1
+				if depth < 0 or (depth == 0 and c == ","):
+					args.append(code.substr(start, i - start).strip_edges())
+					start = i + 1
+				if depth < 0:
+					break
+			out.append(args)
+		at = code.find(name, at + name.length())
+	return out
+
+
+# Every stage and boss row says how hard it hits, and a ball with the health a
+# player usually has there outlives four big hits and dies at the fifth.
+func _check_what_each_fight_costs() -> void:
+	for table in [AlphaDefs.DEFS, ParkDefs.DEFS]:
+		_t.eq("each stage's row says how hard it hits", table.map(func(row: Dictionary): return row.get("big_hit")), STAGE_SCALES)
+	_t.check("the slice's stages say it too", SliceDefs.DEFS.all(func(row: Dictionary): return row.has("big_hit")))
+	var fights: Array = []
+	for stage in STAGE_SCALES.size():
+		fights.append({"name": "stage %d" % (stage + 1), "stage": stage + 1, "boss": false, "scale": STAGE_SCALES[stage]})
+	for id in Worlds.BOSSES:
+		var world: int = Worlds.ROWS.filter(func(row: Dictionary): return row["boss"] == id)[0]["id"]
+		fights.append({"name": id, "stage": _game.ctx.stages.last_of(world), "boss": true, "scale": BOSS_SCALES.get(id, 0.0)})
+	var held_stage: int = _game.run.stage
+	var held_state: int = _game.flow.state
+	for fight in fights:
+		_game.run.stage = fight["stage"]
+		_game.flow.state = _game.flow.BOSS if fight["boss"] else _game.flow.STAGE
+		var events := GameEvents.new()
+		var run := RunState.new(events)
+		run.fight_scale_hook = _game.flow.hit_scale
+		run.set_max_hp(100.0 * fight["scale"])
+		run.hp = run.max_hp
+		for i in 4:
+			run.advance(1.0, false)
+			run.big_hit("test")
+		var after_four := run.hp
+		run.advance(1.0, false)
+		run.big_hit("test")
+		_t.check("%s: a usual ball outlives four big hits and dies at the fifth" % fight["name"],
+			after_four > 0.0 and not run.alive(), "health %.1f after four, %.1f after five, scale %.2f" % [after_four, run.hp, _game.flow.hit_scale()])
+		events.free()
+	_game.run.stage = held_stage
+	_game.flow.state = held_state
+	_t.eq("a harder run multiplies on top", _game.run.marked(1.3), DamageRule.marked(1.3 * _game.flow.hit_scale()))
+
+
 # Each row lands one attack with its own push pointing along `dir`, through the
 # enemy's public door, so combat decides what the ball feels.
 func _roster() -> Array:
@@ -96,7 +218,9 @@ func _roster() -> Array:
 	rows.append({"name": "miniboss charge", "push": true, "fire": func(dir: Vector3):
 		mini.deal_big_hit(Miniboss.charge_push(dir))})
 	var boss_script := load(BOSS_PATH) as GDScript
-	if boss_script.get_script_method_list().any(func(method: Dictionary): return method["name"] == "shove_ball"):
+	var has_shove := boss_script.get_script_method_list().any(func(method: Dictionary): return method["name"] == "shove_ball")
+	_t.check("Brindle's push is there to measure", has_shove)
+	if has_shove:
 		var boss = boss_script.new()
 		boss.ctx = _game.ctx
 		_game.add_child(boss)
@@ -106,8 +230,7 @@ func _roster() -> Array:
 			rows.append({"name": "Brindle %s" % move[0], "push": true, "fire": func(dir: Vector3):
 				_game.run.big_hit("brindle_%s" % move[0])
 				boss.shove_ball("brindle_%s" % move[0], dir * float(move[1]) + Vector3.UP * float(move[2]))})
-	else:
-		print("PENDING: %s has no public shove_ball, so Brindle's pushes are not measured here" % BOSS_PATH)
+	_t.check("the roster has the rogue's, the mini-boss's and Brindle's attacks", rows.size() == Rogue.ATTACKS.size() + 4 and not Rogue.ATTACKS.is_empty(), "%d rows" % rows.size())
 	return rows
 
 
@@ -123,7 +246,7 @@ func _check_big_hit_reads_apart() -> void:
 				mini.hit_player.emit(10.0, dir)
 			else:
 				mini.deal_big_hit(Miniboss.charge_push(dir))}
-		await _strike(row, Vector3.RIGHT * 20.0, Vector3.BACK)
+		await _strike(row, Vector3.RIGHT * PACK_SPEED, Vector3.BACK)
 		seen[case] = {"band": juice.vfx.edge.band_fraction(), "shards": int(juice.vfx.spawned.get("burst_debris", 0)) - shards}
 	juice.set_reduced_motion(false)
 	_t.check("a big hit flashes a wider edge than a pack hit", seen["big"]["band"] > seen["pack"]["band"], str(seen))
@@ -160,6 +283,65 @@ func _check_warden_pulse() -> void:
 		_t.check("the Warden's pulse keeps 90%% of %d m/s" % speed, after.length() >= KEPT * speed, "%.1f m/s" % after.length())
 
 
+# From cruise up a pack's strike glances: it costs nothing and takes no speed.
+func _check_speed_armour() -> void:
+	var mini = _spawn("miniboss")
+	var row := {"name": "pack", "push": true, "fire": func(dir: Vector3): mini.hit_player.emit(10.0, dir * 8.0)}
+	var cruise: float = _game.ctx.tuning.f("cruise")
+	for speed in [8.0, cruise - 1.0, cruise + 0.1, 19.97, 24.0]:
+		var moved: Array = await _strike(row, Vector3.RIGHT * speed, Vector3.LEFT)
+		var cost: float = 100000.0 - _game.run.hp
+		if speed < cruise:
+			_t.check("a pack hit costs a ball at %.1f m/s" % speed, cost > 0.0, "cost %.2f" % cost)
+		else:
+			_t.check("a pack hit costs a ball at %.1f m/s nothing and takes no speed" % speed,
+				cost == 0.0 and _flat(moved[1]).length() >= KEPT * speed, "cost %.2f, %.1f m/s" % [cost, _flat(moved[1]).length()])
+
+
+# Nothing counts in a grace time or on the ride out.
+func _check_shielded() -> void:
+	var mini = _spawn("miniboss")
+	_game.run.stage = 3
+	_t.near("a run's marked hit costs what flow says of the stage it is in", _game.run.marked(), 28.0, 0.001)
+	_game.run.stage = 1
+	_t.eq("the ride out is wired to flow", _game.run.ride_out_hook.get_method(), &"calm")
+	var riding: Callable = _game.run.ride_out_hook
+	for case in ["on the ride out", "in grace time"]:
+		for kind in ["pack", "big"]:
+			var row := {"name": kind, "push": true, "fire": func(dir: Vector3):
+				if case == "on the ride out":
+					_game.run.ride_out_hook = func(): return true
+				else:
+					_game.run.grant_consumable_grace(2.0)
+				if kind == "pack":
+					mini.hit_player.emit(10.0, dir * 8.0)
+				else:
+					mini.deal_big_hit(Miniboss.charge_push(dir))
+					_game.run.big_hit("test")
+					_game.run.damage(10.0, "test")}
+			var moved: Array = await _strike(row, Vector3.ZERO, Vector3.BACK)
+			_t.check("%s a %s hit costs nothing and pushes nothing" % [case, kind],
+				_game.run.hp == 100000.0 and _flat(moved[1]).length() < 1.0, "health %.1f, %.1f m/s" % [_game.run.hp, _flat(moved[1]).length()])
+			_game.run.ride_out_hook = riding
+			_game.run.advance(3.0)
+
+
+# One booking for the whole field: two attackers striking together land once.
+func _check_one_booking() -> void:
+	var rogue = _spawn("rogue_crane")
+	var mini = _spawn("miniboss")
+	for case in [["pack", "pack"], ["big", "big"], ["big", "pack"]]:
+		var row := {"name": "two", "push": false, "fire": func(dir: Vector3):
+			for i in 2:
+				var attacker = [rogue, mini][i]
+				if case[i] == "pack":
+					attacker.hit_player.emit(10.0, dir)
+				else:
+					attacker.deal_big_hit(dir)}
+		await _strike(row, Vector3.ZERO, Vector3.BACK)
+		_t.eq("two attackers, a %s then a %s hit on one tick, land once" % case, _landed, 1)
+
+
 func _spawn(kind: String) -> Node3D:
 	var enemy: Node3D = _game.ctx.spawner.spawn_enemy(kind, _spot + Vector3(60.0, 2.0, 60.0))
 	enemy.set_physics_process(false)
@@ -179,6 +361,8 @@ func _clear_strays() -> void:
 # Fires `row` at a ball moving at `velocity`; returns it before and after.
 func _strike(row: Dictionary, velocity: Vector3, dir: Vector3) -> Array:
 	_clear_strays()
+	while not LandingBook.open():
+		await physics_frame
 	Harness.put_ball(_game, _spot, velocity)
 	await physics_frame
 	await physics_frame

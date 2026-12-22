@@ -54,7 +54,6 @@ const MELTDOWN_OVERHEAT_PULSES := 5
 const MELTDOWN_OVERHEAT_RADIUS := 8.0
 const MELTDOWN_OVERHEAT_WARN := 0.72
 const MELTDOWN_OVERHEAT_PERIOD := 0.50
-const MELTDOWN_OVERHEAT_MULT := 1.25
 const DAM_VENT_RADIUS := 6.5
 const DAM_VENT_HEIGHT := 12.0
 const DAM_VENT_WARN := 0.88
@@ -140,6 +139,10 @@ var _flaring := -1
 var _shrug_left := -1.0
 var _flare_picked := false
 var _bitten := -1
+
+
+func _harder(dial: String) -> float:
+	return ChallengeDials.stage_mult(dial if dial != "" else "warden.pulse_damage", stage)
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float, spec_ref := {}) -> void:
@@ -398,7 +401,7 @@ func _step_slag(delta: float) -> void:
 	var touching: bool = ball_state != null and ball_state.on_floor() and _slag_burns(_ball())
 	if _slag_floor.step(delta, touching):
 		_meltdown_sear(_ball())
-		deal_big_hit(Vector3.ZERO, ChallengeDials.stage_mult("warden.slag_damage", stage))
+		deal_big_hit(Vector3.ZERO, "warden.slag_damage")
 
 
 func _meltdown_sear(ball: Vector3) -> void:
@@ -469,8 +472,7 @@ func _step_splash(delta: float, inside: bool) -> void:
 		var ball := _ball()
 		if _splash_ring.contains(ball):
 			_meltdown_sear(ball)
-			var mult := MELTDOWN_OVERHEAT_MULT if _splash_overheat else 1.0
-			deal_big_hit(Vector3.ZERO, ChallengeDials.stage_mult("warden.pulse_damage", stage) * mult)
+			deal_big_hit(Vector3.ZERO)
 		_cancel_splash(false)
 		return
 	_splash_ring = null
@@ -940,7 +942,7 @@ func _pulse() -> void:
 		_strike_frames = STRIKE_FRAMES
 	if is_instance_valid(_core_ring) and _core_ring.contains(ball):
 		_meltdown_sear(ball)
-		deal_big_hit(Vector3.ZERO, ChallengeDials.stage_mult("warden.pulse_damage", stage))
+		deal_big_hit(Vector3.ZERO)
 	if _flaring >= 0:
 		_shrug_left = shrug_delay
 		if shrug_delay <= 0.0:

@@ -109,6 +109,8 @@ func bind_gameplay(ctx_ref, beacon_ref) -> void:
 	beacon = beacon_ref
 	if classes.is_empty():
 		classes = ClassDef.all()
+	ctx.run.ride_out_hook = calm
+	ctx.run.fight_scale_hook = func() -> float: return hit_scale()
 	if start_card == null:
 		var layer := CanvasLayer.new()
 		layer.layer = 5
@@ -938,6 +940,13 @@ func discovery_burst(at: Vector3) -> void:
 
 func can_replay_final_stage() -> bool:
 	return boss_active and ctx.run.has_stage_start(final_stage())
+
+
+# How hard marked hits land here: the boss's row in a boss fight, else the
+# stage's (core/alpha_defs.gd, core/worlds.gd).
+func hit_scale() -> float:
+	var row: Dictionary = boss_row(ctx.stages.world_of(ctx.run.stage)) if state == BOSS else ctx.stages.of(ctx.run.stage)
+	return float(row.get("big_hit", 1.0))
 
 
 # A boss, or a Warden that has woken.

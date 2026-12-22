@@ -229,6 +229,11 @@ static func landed() -> void:
 	_last_hit = now()
 
 
+# Whether the last hit is far enough back for another to land.
+static func open() -> bool:
+	return now() - _last_hit >= ticks(row().gap - LATE_S)
+
+
 static func pending() -> int:
 	_prune()
 	var t := now()

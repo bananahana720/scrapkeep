@@ -1345,12 +1345,18 @@ func shoved_off(from: Vector3) -> void:
 	_AttackBudget.forget(self)
 
 
-# A machine's marked blow, which costs the big-hit share. `scale` is for a
-# harder run. Bosses without a body call RunState.big_hit instead.
-func deal_big_hit(shove: Vector3, scale := 1.0) -> void:
-	big_scale = scale
-	hit_player.emit(DamageRule.marked(scale), shove)
+# A machine's marked blow. No attacker says how much it costs: the stage's row
+# does (core/alpha_defs.gd). `dial` names a harder-run setting other than the
+# body's own. Bosses without a body call RunState.big_hit instead.
+func deal_big_hit(shove: Vector3, dial := "") -> void:
+	big_scale = _harder(dial)
+	hit_player.emit(DamageRule.marked(big_scale), shove)
 	big_scale = 0.0
+
+
+# What a harder run multiplies this body's marked blows by.
+func _harder(_dial: String) -> float:
+	return 1.0
 
 
 func break_attack() -> void:
