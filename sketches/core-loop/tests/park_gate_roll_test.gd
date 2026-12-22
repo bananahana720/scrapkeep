@@ -17,6 +17,8 @@ const Run := preload("res://src/core/run_state.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Swarm := preload("res://src/combat/warden_swarm.gd")
 const Posture := preload("res://src/combat/boss_posture.gd")
+const Hoist := preload("res://src/combat/pit_hoist.gd")
+const HoistRig := preload("res://src/combat/pit_hoist_rig.gd")
 const IDS := ["rivet_plating", "pylon_capacitor", "grapple_coil"]
 const MASSES := [0.0, 5046.25]
 const STARTS := 8
@@ -151,6 +153,20 @@ func _park(terrain, world) -> void:
 			for count in counts:
 				for gate in count:
 					rows.append(_approach(world, terrain, at, mass, count, gate))
+	# The open shaft is part of the terrain. The ramps and the draft that lifts a ball
+	# out of it belong to the rig left behind when the Warden dies.
+	if spec.has("skips"):
+		var anchor: Array = spec.anchor
+		var home := Vector3(anchor[0], anchor[1], anchor[2])
+		var hoist := Hoist.new(spec.skips.size())
+		hoist.lose_chunk(0)
+		hoist.step(3.0)
+		var rig := HoistRig.new()
+		world.add_child(rig)
+		rig.build(home + Vector3.UP * (Hoist.LEVEL - Warden.HALF_HEIGHT), spec.skips, terrain, hoist)
+		rig.break_deck()
+		for row in rows:
+			rig.open_draft(row.ball)
 	await _roll(rows, is_finite(floor_y))
 	for mass in MASSES:
 		for count in counts:

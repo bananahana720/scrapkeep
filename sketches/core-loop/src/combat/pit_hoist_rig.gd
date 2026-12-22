@@ -64,8 +64,6 @@ var _ropes: Array[Array] = []
 var _cage_rope: MeshInstance3D
 var _leaves: Array[MeshInstance3D] = []
 var _pieces: Array = []
-var _outliving = null
-var _draft_wait := 0.0
 
 
 # What a mark or a drone should stand on near the hoist: the land, the ramps, the skips and the deck.
@@ -366,7 +364,7 @@ func _let_fly(node: Node3D, velocity: Vector3, spin: Vector3) -> void:
 
 # Called when the Warden goes and the shaft is open: the iron stays until the stage does.
 func outlive(warden) -> void:
-	_outliving = warden.target
+	open_draft(warden.target)
 	if warden.fleet != null:
 		var events = warden.fleet.events()
 		SignalLifetime.listen(self, events.stage_content_cleared, func(_reason = ""): queue_free())
@@ -385,21 +383,35 @@ func _physics_process(delta: float) -> void:
 		piece["node"].global_position += piece["velocity"] * delta
 		if piece["spin"].length_squared() > 0.0:
 			piece["node"].global_rotate(piece["spin"].normalized(), piece["spin"].length() * delta)
-	_blow_out(delta)
 
 
-func _blow_out(delta: float) -> void:
-	_draft_wait = maxf(0.0, _draft_wait - delta)
-	if _outliving == null or not is_instance_valid(_outliving) or _draft_wait > 0.0:
-		return
-	var local: Vector3 = _outliving.ball_position() - global_position
-	if Vector2(local.x, local.z).length() > SHAFT_RADIUS or local.y > -DRAFT_DEPTH:
-		return
-	var rising: float = _outliving.body().linear_velocity.y
-	if rising >= DRAFT_SPEED:
-		return
-	_draft_wait = DRAFT_SECONDS
-	_outliving.add_external_accel(Vector3.UP * (DRAFT_SPEED - rising) / maxf(delta, 0.0001))
+# Each ball gets its own release timer when the deck gives way.
+func open_draft(player) -> void:
+	var draft := ShaftDraft.new()
+	draft.ball = player
+	draft.origin = global_position
+	add_child(draft)
+
+
+class ShaftDraft:
+	extends Node
+
+	var ball
+	var origin: Vector3
+	var wait := 0.0
+
+	func _physics_process(delta: float) -> void:
+		wait = maxf(0.0, wait - delta)
+		if not is_instance_valid(ball) or wait > 0.0:
+			return
+		var local: Vector3 = ball.shown_position() - origin
+		if Vector2(local.x, local.z).length() > SHAFT_RADIUS or local.y > -DRAFT_DEPTH:
+			return
+		var rising: float = ball.body().linear_velocity.y
+		if rising >= DRAFT_SPEED:
+			return
+		wait = DRAFT_SECONDS
+		ball.add_external_accel(Vector3.UP * (DRAFT_SPEED - rising) / maxf(delta, 0.0001))
 
 
 func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Material) -> void:
