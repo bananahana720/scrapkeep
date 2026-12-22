@@ -192,6 +192,10 @@ func prepared() -> bool:
 
 
 func prepare_next() -> void:
+	# A quick pick hides the roster before the cockpit has drawn. Keep the
+	# selected viewport rendering beneath its portrait until boarding.
+	if _preparing and not is_visible_in_tree():
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	match _preparing:
 		1:
 			_build_stage(false)
@@ -199,6 +203,7 @@ func prepare_next() -> void:
 		2:
 			_sync_variant()
 			_build_shell(false)
+			_frame(0.0)
 			_preparing = 3
 		3:
 			if not _finish_shell.is_empty():
