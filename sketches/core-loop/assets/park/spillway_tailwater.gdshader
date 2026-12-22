@@ -85,15 +85,16 @@ void fragment() {
 	float raw = textureLod(water_depth, SCREEN_UV, 0.0).r;
 	vec4 bed = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
 	float gap = max(0.0, -bed.z / max(bed.w, 0.00001) + VERTEX.z);
-	float contact = 1.0 - smoothstep(0.0, 0.09, gap);
+	float contact = 1.0 - smoothstep(0.0, 0.027, gap);
 	float motion = smoothstep(0.53, 0.72, current.z + 0.12 * wind);
-	float foam = (fringe * 0.36 + contact * 0.31) * motion;
+	float froth = texture(cloud, p * 0.54 + current.xy * 0.07).r;
+	float foam = (fringe * 0.21 + contact * 0.10) * motion * smoothstep(0.36, 0.72, froth);
 	foam = clamp(foam + crest * (0.34 + lace) + trough * lace, 0.0, 1.0);
 
 	vec3 wave = normalize(vec3(ripple.x, 1.0, ripple.y));
 	NORMAL = mat3(VIEW_MATRIX) * wave;
 	float facing = clamp(dot(VIEW, NORMAL), 0.0, 1.0);
-	float shore = smoothstep(0.02, 0.42, rim) * (1.0 - contact);
+	float shore = smoothstep(0.02, 0.42, rim) * (1.0 - 0.63 * contact);
 	float mirror = (0.045 + 0.91 * pow(1.0 - facing, 3.7)) * (1.0 - foam) * shore;
 	float path = rim / max(0.32, facing);
 	vec3 through = exp(-vec3(1.45, 0.87, 1.12) * path);

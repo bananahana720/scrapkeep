@@ -32,9 +32,9 @@ void fragment() {
 	float billow = 0.48 * curls.g + 0.52 * air.r;
 	float fringe = 1.0 - smoothstep(0.14, 0.98, edge + 0.72 * (0.51 - billow));
 	float core = 1.0 - smoothstep(0.02, 0.72, length(puff * vec2(1.12, 0.94) + vec2(0.0, 0.18)));
-	float shape = (1.0 - smoothstep(0.76, 0.98, edge)) * (fringe + core * 0.52);
+	float shape = (1.0 - smoothstep(0.57, 0.89, edge)) * (fringe + core * 0.52);
 	// Several veils can pass between the chase camera and the rider at once.
-	float near_fade = smoothstep(6.0, 19.0, distance_m);
+	float near_fade = smoothstep(8.0, 20.0, distance_m);
 	float lift = smoothstep(0.0, 1.25, clearance + 0.82 * (density - 0.50));
 	ALBEDO = mix(vec3(0.53, 0.60, 0.62), vec3(1.85, 1.83, 1.72), density);
 	NORMAL = VIEW_MATRIX[1].xyz;
