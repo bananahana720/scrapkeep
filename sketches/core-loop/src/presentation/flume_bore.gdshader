@@ -35,13 +35,13 @@ void vertex() {
 void fragment() {
 	vec3 curl = water_current(erosion, bed, -clock * 3.3);
 	float side = 1.0 - smoothstep(12.0, 16.0, abs(bed.y) + curl.x);
-	float foam = smoothstep(0.46, 0.93, crest + (curl.z - 0.55) * 1.65 - 0.1 * bed.x);
+	float foam = smoothstep(0.34, 0.85, crest + (curl.z - 0.75) * 1.65 - 0.14 * bed.x);
 	vec3 silt = mix(vec3(0.006, 0.029, 0.021), vec3(0.072, 0.12, 0.084), curl.z);
 	vec3 froth = vec3(0.56, 0.66, 0.57) * (0.78 + 0.35 * curl.y);
 	float opacity = smoothstep(0.01, 0.27, crest);
 	if (vapour) {
 		float h = bed.x / 6.0;
-		opacity = 0.35 * smoothstep(0.42, 0.8, curl.z - 0.32 * h) * (1.0 - smoothstep(0.08, 1.0, h));
+		opacity = 0.34 * smoothstep(0.49, 0.94, curl.z - 0.36 * h + 0.14 * sin(bed.y * 2.1 + 4.0 * h + clock * 5.0)) * (1.0 - smoothstep(0.08, 1.0, h));
 		foam = 1.0;
 	}
 	ALBEDO = mix(silt, froth, foam);

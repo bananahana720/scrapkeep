@@ -32,9 +32,14 @@ void fragment() {
 	float r = length(bed);
 	vec3 curl = water_current(erosion, bed, clock * 2.6);
 	float rim = 1.0 - smoothstep(0.55, 2.25, abs(run - 0.74 + curl.x));
-	float churn = sin(r * 3.7 + clock * 11.0 + 5.6 * curl.y);
-	float foam = smoothstep(0.73, 0.94, curl.z + 0.15 * churn + rim * 0.48);
-	vec3 silt = mix(vec3(0.009, 0.024, 0.017), vec3(0.039, 0.097, 0.069), curl.z);
+	// Break the foam into drifting eddies. A periodic radial wave here
+	// reads as concentric target markings from the top of the bank.
+	vec2 drift = bed * 0.54 + vec2(clock * 1.6, -clock * 0.73);
+	float roll = sin(drift.x + 2.5 * sin(drift.y + curl.x * 3.0));
+	float churn = sin(dot(drift, vec2(1.62, 2.32)) + 3.4 * roll + 4.2 * curl.y);
+	float eddy = 0.35 * roll + 0.24 * churn + 0.41 * sin(drift.y * 1.7 + churn + curl.x * 5.0);
+	float foam = smoothstep(0.61, 0.96, eddy + (curl.z - 0.75) * 1.75 + rim * 1.18);
+	vec3 silt = mix(vec3(0.009, 0.024, 0.017), vec3(0.042, 0.11, 0.078), 0.5 + 0.45 * eddy);
 	vec3 pool = mix(silt, vec3(0.49, 0.57, 0.47), foam);
 	float cover = 1.0 - smoothstep(radius - 0.95, radius, r + 0.54 * curl.x);
 	float water = advancing ? smoothstep(0.0, 0.25, run) : fill;
