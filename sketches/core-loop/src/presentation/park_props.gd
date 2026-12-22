@@ -1,6 +1,7 @@
 extends Node3D
 
 const ParkSites := preload("res://src/presentation/park_sites.gd")
+const ParkScenes := preload("res://src/presentation/park_scenes.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -1779,6 +1780,20 @@ func _take() -> void:
 	_cache_owner = map_id
 	_jobs = jobs(instances, _low)
 	_reads = _uncached(out["paths"])
+	var stage: int = ctx.terrain.stage
+	var pfile := load_json(file_path(map_id))
+	var scene_rows: Array = []
+	for srow in pfile.get("scenes", []):
+		if srow is Dictionary:
+			scene_rows.append({
+				"id": String(srow.get("id", "")),
+				"at": srow.get("at", []),
+				"yaw_deg": float(srow.get("yaw_deg", 0.0)),
+				"hit_node": String(srow.get("hit_node", "")),
+				"hit_kind": String(srow.get("hit_kind", "")),
+				"hit_axis": String(srow.get("hit_axis", "x")),
+			})
+	ParkScenes.attach_for_map(self, map_id, scene_rows, ctx.terrain.ground_callable(stage))
 
 
 static func _uncached(paths: Array) -> Array:
