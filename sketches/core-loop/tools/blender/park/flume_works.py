@@ -2946,7 +2946,67 @@ def export(name, builders, rail, out_dir):
     return path
 
 
+def export_slotted(name, builders, rail, out_dir):
+    import bpy
+    common.reset()
+    kit.PARTS.clear()
+    root = common.empty(name + "_recipe")
+    mats = {}
+    for obj_name, slot_name, fn in builders:
+        s = Surf(obj_name, "enamel", smooth=False)
+        fn(s)
+        obj = s.finish(root)
+        if slot_name != "enamel":
+            mat = mats.get(slot_name)
+            if mat is None:
+                mat = obj.data.materials[0].copy()
+                mat.name = slot_name
+                mats[slot_name] = mat
+            obj.data.materials[0] = mat
+    for k, p in enumerate(rail):
+        common.empty("%s-rail_%02d" % (name, k), kit.xyz(p), root)
+    path = Path(out_dir) / (name + ".glb")
+    common.export(root, str(path))
+    return path
+
+
+def build_giant(rid, out_dir):
+    import flume_giants
+    spec = RECIPES[rid]
+    gs = flume_giants.GIANT_SPECS[rid]
+    rail = flume_rail2(spec["flume"], rid) if spec["kind"] == "flume" else []
+    base_builders = list(gs["base"]) + [(rid + COL_NODE, "enamel", spec["col"])]
+    plans = [
+        (rid, base_builders, rail, "base"),
+        (rid + "_detail1", list(gs["d1"]), [], "detail"),
+        (rid + "_detail2", list(gs["d2"]), [], "detail"),
+    ]
+    if "far" in gs:
+        plans.append((rid + "_far", list(gs["far"]), [], "base"))
+    rows = []
+    for name, builders, rails, cls in plans:
+        path = export_slotted(name, builders, rails, out_dir)
+        info = grind.gltf_info(path)
+        tris = info["metrics"]["triangles"]
+        verts = info["metrics"]["vertices"]
+        cap = {"tris": 8000, "verts": 24000} if cls == "base" else {"tris": 4000, "verts": 8000}
+        assert tris <= cap["tris"], (name, tris, cap)
+        assert verts <= cap["verts"], (name, verts, cap)
+        draws = info["metrics"]["draws"] - (1 if name == rid else 0)
+        assert draws <= 2, (name, draws, 2)
+        if name == rid:
+            assert (rid + COL_NODE) in [m[0] for m in info["meshes"]], (name, info["meshes"])
+            assert sum(1 for n in info["nodes"] if n.startswith(rid + "-rail_")) == len(rail), (name, info["nodes"])
+        row = {"file": path.name, "triangles": tris, "vertices": verts, "draws": draws,
+               "materials": info["metrics"]["materials"], "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+        print("FLUME_GIANTS_EXPORT", rid, json.dumps(row, sort_keys=True))
+        rows.append(row)
+    return rows
+
+
 def build(rid, out_dir):
+    if rid in ("gap_work_deck", "crib_pier_24x28x20", "flume_pour_spout"):
+        return build_giant(rid, out_dir)
     if rid in LINERS:
         return liner_build(rid, out_dir)
     spec = RECIPES[rid]
@@ -3060,6 +3120,10 @@ def check(rid, out_dir):
             base_top = max(p[1] for p in mesh_positions(doc, binary, next(n for n in mesh_nodes(doc) if not n.endswith("-col"))))
             if abs(base_top - whi[1]) > 0.001:
                 fails.append("%s: drawn top %.4f != collider top %.4f" % (rid, base_top, whi[1]))
+        if rid in ("gap_work_deck", "crib_pier_24x28x20"):
+            # Rebuilt giants keep the exact collider above; visual trusses/bents/notches may sit within 0.3 m of ride surfaces
+            # and gap_work_deck bents reach concrete footings planted in park_flume/ground.bin below y = 0.
+            return fails
         tops = {"box": 0.001, "wedge": 0.02}[spec["kind"]]
         for name in (rid, rid + "_detail1", rid + "_detail2"):
             d, b = read_glb(Path(out_dir) / (name + ".glb"))
