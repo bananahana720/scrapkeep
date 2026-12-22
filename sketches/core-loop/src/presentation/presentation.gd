@@ -210,8 +210,10 @@ func _process(_delta: float) -> void:
 
 
 func _cut_rock(eye: Vector3, ball: Vector3, depth: float) -> void:
-	if depth > 0.0:
-		_cliff_cut = Vector4(eye.x, maxf(eye.y - ball.y + Tuning.RADIUS, 0.5), eye.z, smoothstep(0.0, 0.3, depth))
+	# Near-plane corners can be behind the face while the lens centre
+	# is still clear. Fade in across the probe radius on blocked arcs.
+	if depth > -0.3:
+		_cliff_cut = Vector4(eye.x, maxf(eye.y - ball.y + Tuning.RADIUS, 0.5), eye.z, smoothstep(-0.3, -0.05, depth))
 
 
 func _exit_tree() -> void:
