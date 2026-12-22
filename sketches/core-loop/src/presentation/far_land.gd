@@ -10,6 +10,7 @@ const RockBeds := preload("res://src/core/rock_beds.gd")
 
 const NAME := "FarLand"
 const DIR := "res://assets/far/"
+const LAND := "res://assets/shaders/far_land.gdshader"
 # The scans and where in their width the sun stands (tools/far_sky.py prints it).
 const SKIES := {"dawn": 0.6068, "morning": 0.5972, "noon": 0.5951, "afternoon": 0.6003, "golden": 0.6383, "dusk": 0.6012}
 # land: the world's shared rings, turned by quarter turns and set at a height to suit the park.
@@ -22,6 +23,7 @@ const ROWS := {
 	"park_sinkhole": {"sky": "afternoon"},
 	"park_islands": {"land": "high", "sky": "golden", "sea": -330.0},
 	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -300.0},
+	"hole": {"land": "plateau", "sky": "golden", "y": -162.0, "beds": true, "lake": 124.0},
 }
 # Each ring's half width, its first layer of shape (slopes, open sky, shore), its sun layer in the park's own file
 # and its marks: washes and tracks, or in mining country spoil at 0 and lava at 1.
@@ -56,6 +58,11 @@ func start(map: String, environment: Environment) -> void:
 	if ResourceLoader.exists(path):
 		BackgroundLoads.request(path)
 		_bundle = path
+
+
+# What a map's far land is loaded from, for whoever means to have it in hand early.
+static func files(map: String) -> Array[String]:
+	return [DIR + map + ".tres"]
 
 
 func is_ready() -> bool:

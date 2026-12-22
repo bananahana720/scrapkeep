@@ -1686,6 +1686,29 @@
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
    }
+  },
+  {
+   "id": "far_hole_collar",
+   "path": "res://assets/far/hole_collar.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "recipe": "tools/crater_land.py",
+    "note": "The strip from the very old hole's own ground to the shared rings."
+   }
+  },
+  {
+   "id": "far_hole.webp",
+   "path": "res://assets/far/hole.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "tools/crater_land.py",
+    "note": "The sun's clearance over the ring round the very old hole, and the collar's slopes."
+   }
   }
  ]
 }

@@ -783,23 +783,16 @@ func _ending(game) -> void:
 	root.add_child(sequence)
 	sequence.start(game)
 	sequence.advance(Ending.ESTABLISH_SECONDS)
-	var camera := sequence.camera
-	var crew := sequence.shell.position
-	var height := camera.position.y - crew.y
-	var overlook := height > 5.0 and camera.is_position_in_frustum(crew)
+	var framed := sequence.camera.is_position_in_frustum(sequence.shell.position)
 	sequence.advance(Ending.TOTAL_SECONDS - sequence.elapsed - 1.0)
-	for i in 60:
-		if sequence.crater.find_children("*", "MeshInstance3D", true, false).size() > 0:
-			break
-		await process_frame
-		sequence.advance(0.0)
+	await process_frame
 	var detail := {}
-	for mesh in sequence.crater.find_children("*", "MeshInstance3D", true, false):
+	for mesh in sequence.supper.find_children("*", "MeshInstance3D", true, false):
 		if mesh.mesh != null and mesh.is_visible_in_tree():
 			detail[mesh.mesh] = true
-	_record("WORLD-04", "world_meteor_ending", {"dressed": detail.size() >= 6,
-		"overlook": overlook},
-		{"meshes": detail.size(), "height": height})
+	_record("WORLD-04", "world_ending_supper", {"dressed": detail.size() >= 6,
+		"framed": framed},
+		{"meshes": detail.size()})
 	sequence.cancel()
 	sequence.queue_free()
 

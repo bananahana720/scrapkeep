@@ -177,6 +177,9 @@ static func dress_secret_slots(root: Node) -> void:
 				mat = _w1_extra_material(slot)
 			if mat != null:
 				view.set_surface_override_material(i, mat)
+# The Dig's stone, timber and iron for a shape drawn outside the Dig.
+static func w2_material(slot: String) -> StandardMaterial3D:
+	return _w2_pbr_material(slot)
 
 
 static func _w3_pbr_material(slot: String) -> StandardMaterial3D:

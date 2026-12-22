@@ -23,6 +23,8 @@ const PARKS := {
 	},
 	"park_islands": {"stack": "world_three", "beds": Vector4(14, 0, 1, 2), "floor": HIGHDRAFT},
 	"park_crown": {"stack": "world_three", "beds": Vector4(10, 0, 1, 2), "floor": HIGHDRAFT},
+	# The very old hole. It has no baked ground maps: its own shader says where the gravel lies.
+	"hole": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY, "deposits": false},
 }
 const DEPOSIT_SIDE := 801
 const STACK := "res://assets/textures/surfaces/%s_%s.webp"
@@ -94,7 +96,7 @@ func load_park(id: String, rows: Array) -> void:
 	_ah = load(STACK % [_row.stack, "ah"])
 	_nr = load(STACK % [_row.stack, "nr"])
 	_bedding = _bed_texture()
-	_deposits = _read_deposits(id)
+	_deposits = _read_deposits(id) if _row.get("deposits", true) else null
 	if _row.has("column_m"):
 		_lava = _lava_field(rows)
 
@@ -181,6 +183,11 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_column_m", _row.get("column_m", 0.0))
 	RenderingServer.global_shader_parameter_set(&"world_excavation", _row.get("excavation", Vector3.ZERO))
 	RenderingServer.global_shader_parameter_set(&"world_beds", _row.beds)
+
+
+# Whether this row's scans are the ones on the card.
+func is_active() -> bool:
+	return _active == self
 
 
 func release() -> void:
