@@ -37,22 +37,28 @@ void fragment() {
 		discard;
 	}
 	vec3 p = eye + ray * (start + thickness * .5);
-	// Broken edges of the skylight cast fingers of shade across both the dust
-	// and the first solid ledge. The light falls away before the end of the volume.
 	vec2 slit = p.xz * vec2(4.6, 2.8);
 	float gaps = env_noise2(slit) * .69 + env_noise2(slit * 2.6 + 7.2) * .31;
 	float haze = env_noise2(p.xy * 3.0 + TIME * vec2(.085, .025));
-	float dust = min(thickness * .023, .44) * radial * smoothstep(-.98, .17, p.y);
-	float streak = smoothstep(.17, .67, gaps) * (.76 + .48 * haze);
+	float dust = min(thickness * .023, .44) * radial;
+	float streak;
 	vec3 hit = eye + ray * stop;
 	float pool = max(0.0, 1.0 - dot(hit, hit));
+	// Broken edges of the skylight cast fingers of shade across the first solid ledge.
+	float ledge = .16 + smoothstep(.17, .67, gaps) * (.76 + .48 * haze);
 	if (lamp > .5) {
 		// Lit dust, not a beam: thickest under the hood, thinning downward, with no side to see.
 		float cone = 1.0 - smoothstep(0.0, 1.0, length(p.xz) / max(.18, .6 - p.y * .45));
-		dust *= cone * smoothstep(-.35, 1.0, p.y) * 1.6;
+		dust *= cone * smoothstep(-.35, 1.0, p.y) * 1.6 * smoothstep(-.98, .17, p.y);
 		streak = (.8 + .3 * gaps) * (.72 + .5 * haze);
+		ledge = .16 + streak;
+	} else {
+		// Daylight through a hole: one soft body with no side to point at, brightest at the
+		// hole (p.y -.6) and gone before the floor.
+		dust *= radial * 1.5 * smoothstep(-.94, -.6, p.y) * (1.0 - .6 * smoothstep(-.55, .5, p.y));
+		streak = .58 + .28 * haze;
 	}
 	ALBEDO = mix(vec3(1.0, .69, .41), vec3(1.0, .54, .18), lamp);
 	float weight = smoothstep(0.0, max(.02, clearance * 1.5), thickness);
-	ALPHA = weight * fade * (dust + .24 * pool * pool) * (.16 + streak);
+	ALPHA = weight * fade * (dust * (.16 + streak) + .24 * pool * pool * ledge);
 }
