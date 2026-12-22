@@ -7,6 +7,7 @@ const PANEL_STEP := 0.6
 const LAND := 0.84
 const LAND_SHORT := 0.58
 const GLOVE_OUT := 4.2
+const LEDGER_LINE := "One ball, on loan. Not returned."
 const COLLAPSE := {"full": [{"kind": "collapse", "seconds": LAND}], "short": [{"kind": "collapse", "seconds": LAND_SHORT}]}
 const LINE_WORD_CAP := 14
 const SLOTS := ["ticket", "left_top", "left_low", "column", "centre"]
@@ -85,9 +86,12 @@ const ROWS := {
 			"short": [{"kind": "glance", "anchor": "scooter", "at": 0.6, "seconds": 1.2}]},
 		"full": [{"kind": "speed_lines", "at": 0.0, "for": 1.0}],
 		"short": [{"kind": "speed_lines", "at": 0.0, "for": 0.8}]},
-	"brindle_rout": {"priority": 3, "on": "rout", "boss": "brindle", "settle": 0.56, "quiet": 0.48,
+	"brindle_rout": {"priority": 3, "on": "rout", "boss": "brindle", "settle": 0.56, "quiet": 0.48, "hold_cap": 3.6, "play_out": true,
 		"world": COLLAPSE,
-		"full": [{"kind": "stamp", "at": LAND + 0.55, "for": 0.55, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}],
+		"full": [
+			{"kind": "stamp", "at": LAND + 0.55, "for": 0.55, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"},
+			{"kind": "caption", "at": LAND + 1.2, "for": 2.0, "slot": "left_low", "text": LEDGER_LINE},
+		],
 		"short": [{"kind": "stamp", "at": LAND_SHORT + 0.55, "for": 0.55, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 	"cannon_sign_on": {"pilot": "cannon", "priority": 3, "on": "sign_on", "boss": "mind", "earned": "mind_quieted",
 		"full": [

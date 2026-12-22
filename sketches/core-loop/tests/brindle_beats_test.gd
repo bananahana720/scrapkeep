@@ -160,7 +160,7 @@ func _first_run() -> void:
 	var expect: float = Rows.length("brindle_rout", false) + Rows.length("tarn_sign_on", false) - Flow.VICTORY_SECONDS
 	_t.check("20 Tarn's grant was earned in this fight", _game.ctx.profile.earned("brindle_routed"), "")
 	_t.check("21 the rout plays in full", flow.state_name() == "victory" and player.playing and player.id == "brindle_rout" and not player.short, "%s %s" % [flow.state_name(), player.id])
-	_t.check("22 the window grows by the rout and sign-on, capped", is_equal_approx(hold, clampf(expect, 0.0, Cues.HOLD_CAP)) and is_equal_approx(flow._victory_left, Flow.VICTORY_SECONDS + hold),
+	_t.check("22 the window grows by the rout and sign-on, capped", is_equal_approx(hold, clampf(expect, 0.0, float(Rows.row("brindle_rout").hold_cap))) and is_equal_approx(flow._victory_left, Flow.VICTORY_SECONDS + hold),
 		"hold %.2f, left %.2f" % [hold, flow._victory_left])
 	_t.check("23 the victory card waits over the world", screens != null and not screens.visible and flow.victory_veil == Rows.length("brindle_rout", false), "veil %.2f" % flow.victory_veil)
 	var crest := _live_seal()
