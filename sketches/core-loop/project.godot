@@ -109,3 +109,9 @@ water_datum={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+
+[threading]
+
+; Half the worker threads may run low priority jobs, not Godot's 0.3: an eight-thread computer gets
+; four places for background loads, shader compiles and the game's own worker jobs.
+worker_pool/low_priority_thread_ratio=0.5
