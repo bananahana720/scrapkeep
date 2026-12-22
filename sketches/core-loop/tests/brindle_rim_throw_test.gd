@@ -7,6 +7,9 @@ const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Works := preload("res://src/boss/brindle_works.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const Flood := preload("res://src/boss/bank_flood.gd")
+const HotFloor := preload("res://src/combat/hot_floor.gd")
+const Poured := preload("res://tests/support/poured.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
@@ -35,6 +38,7 @@ const PRESS := 25.0
 # PLANT --plant-unscaled-hit -> [90 Hz crane lands on a stopped bare ball]
 # PLANT --plant-late-paint -> [90 Hz crane clears the entire strip at 14 m/s]
 # PLANT --plant-early-bank -> [90 Hz overlapping bank burns wait for landing and share one hit]
+# PLANT --plant-eager-bank -> [90 Hz the bank burns when the drawn front reaches the ball, not before]
 var _t := T.new("brindle_rim_throw_test")
 var _game
 var _boss
@@ -475,6 +479,12 @@ func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
 		valid, "at %s, hits %s, lost %.1f of %.1f" % [at, _hits, cost, _game.run.max_hp])
 
 
+# A burn that does not wait for its slag to be drawn.
+class EagerFlood extends Flood:
+	func _shows(_point: Vector3) -> bool:
+		return true
+
+
 # Put a second burn under the ball one tick later. Leaving a stopped
 # ball on two simultaneous marks must still cost just one hit.
 func _check_bank(hz: int) -> void:
@@ -483,11 +493,15 @@ func _check_bank(hz: int) -> void:
 	var tick_seconds := 1.0 / hz
 	var doubled := false
 	var first := -1.0
+	var drawn := -1.0
+	var pour: Hazard
 	for tick in 6 * hz:
 		Harness.put_ball(_game, at)
 		_boss.advance(tick_seconds)
 		if not doubled and not _boss.active_hazards().is_empty():
-			var twin := preload("res://src/boss/bank_flood.gd").new()
+			pour = _boss.active_hazards()[0]
+			var eager := hz == 90 and T.plant_active("--plant-eager-bank")
+			var twin: Flood = EagerFlood.new() if eager else Flood.new()
 			twin.ground = _boss.arena.ground
 			Works.heat_bank(twin, _boss.arena, at, Vector3.ZERO)
 			if hz == 90 and T.plant_active("--plant-early-bank"):
@@ -497,9 +511,18 @@ func _check_bank(hz: int) -> void:
 			doubled = true
 		if first < 0.0 and not _hits.is_empty():
 			first = (tick + 1) * tick_seconds
+		if drawn < 0.0 and is_instance_valid(pour) and Poured.over(pour, at):
+			drawn = (tick + 1) * tick_seconds
+	# The warning keeps its whole length; the pour's run down the bank can only add to it.
+	var landed_at := Rules.EJECT_FLIGHT + Rules.SLAG_WARN
 	_t.check("%d Hz overlapping bank burns wait for landing and share one hit" % hz,
-		doubled and absf(first - Rules.EJECT_FLIGHT - Rules.SLAG_WARN - 0.5) <= 3 * tick_seconds and _hits.size() == 1
+		doubled and first >= landed_at + HotFloor.FIRST_S - 3 * tick_seconds and _hits.size() == 1
 			and _hits[0].source == "brindle_slag", "first %.3f, hits %s" % [first, _hits])
+	# A hot floor hits after FIRST_S in contact, and contact starts when the slag is seen there.
+	var due := drawn + HotFloor.FIRST_S
+	_t.check("%d Hz the bank burns when the drawn front reaches the ball, not before" % hz,
+		drawn > 0.0 and first >= due - 2 * tick_seconds and first <= due + 3 * tick_seconds,
+		"drawn over the ball at %.3f, first burn %.3f" % [drawn, first])
 
 
 # Cross straight through the entire width, from either far edge as well
