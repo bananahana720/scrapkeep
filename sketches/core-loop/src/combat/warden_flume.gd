@@ -172,7 +172,7 @@ func step(w, dt: float) -> void:
 			if swing.return_left > 0.0:
 				w.set_harpoon_anchor(false)
 			_cue(w, "vent")
-			_hurt(w, "vent", rel.normalized() * 9.0 + Vector3.UP * 3.0)
+			_hurt(w, "vent", rel.normalized())
 
 
 func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
@@ -181,9 +181,9 @@ func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
 	var spray := pressure.spray
 	if pressure.step_strike(dt, swing.phase, ball, v, swing.hooked):
 		if pressure.stamp:
-			_hurt(w, "stamp", Vector3.UP * 7.0)
+			_hurt(w, "stamp", Vector3.ZERO)
 		else:
-			_hurt(w, "jet", pressure.heading * 9.0 + Vector3.UP * 3.0)
+			_hurt(w, "jet", pressure.heading)
 	if before == 0.0 and pressure.warning > 0.0:
 		_cue(w, "stamp" if pressure.stamp else "jet")
 	if pressure.stamp and spray <= 0.0 and pressure.spray > 0.0:
@@ -198,7 +198,7 @@ func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
 		Pressure.Wash.LOW:
 			var out := ball - pressure.origin
 			out.y = 0.0
-			_hurt(w, "flood", out.normalized() * 8.0 + Vector3.UP * 4.0)
+			_hurt(w, "flood", out.normalized())
 		Pressure.Wash.HIGH:
 			swing.catch_crest()
 			_cue(w, "ride")
@@ -230,9 +230,18 @@ func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
 		pilot.add_external_accel(Vector3.UP * rise)
 
 
-func _hurt(w, kind: String, push: Vector3) -> void:
+static func strike_push(kind: String, dir: Vector3) -> Vector3:
+	match kind:
+		"stamp":
+			return Vector3.UP * 7.0
+		"flood":
+			return dir * 8.0 + Vector3.UP * 4.0
+	return dir * 9.0 + Vector3.UP * 3.0
+
+
+func _hurt(w, kind: String, dir: Vector3) -> void:
 	_source = kind
-	w.deal_big_hit(push)
+	w.deal_big_hit(strike_push(kind, dir))
 	_source = ""
 
 

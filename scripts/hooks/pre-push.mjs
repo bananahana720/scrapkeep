@@ -8,6 +8,7 @@ import { filterFormatTargets } from "../ci/format-changed.mjs";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
 import { REPO_ROOT, isMain } from "../lib/cli.mjs";
 import { gitLines } from "../lib/git.mjs";
+import { loadPrivateWords, scanCommits } from "../lib/private-words.mjs";
 
 const root = REPO_ROOT;
 const ZERO_SHA = "0000000000000000000000000000000000000000";
@@ -62,6 +63,15 @@ export function changedFilesForRange(
   return [...new Set(gitLines(args, { cwd, spawn }))];
 }
 
+export function writtenFiles(revisions, { cwd = root } = {}) {
+  if (!revisions.length) return new Set();
+  return new Set(
+    gitLines(["log", "-c", "--no-renames", "--name-only", "--pretty=format:", ...revisions], {
+      cwd,
+    }),
+  );
+}
+
 export function planHookChecks(changedFiles, exists = (f) => existsSync(path.join(root, f))) {
   const jsFiles = filterFormatTargets(changedFiles, exists);
   const hasSketch = changedFiles.some((f) => f.startsWith("sketches/core-loop/"));
@@ -69,7 +79,30 @@ export function planHookChecks(changedFiles, exists = (f) => existsSync(path.joi
   const hasUiAudit = changedFiles.some((f) => UI_AUDIT_TRIGGER.test(f));
   const hasBriefs = changedFiles.some((f) => BRIEFS_TRIGGER.test(f));
   const hasKnownFailing = changedFiles.includes(KNOWN_FAILING_LEDGER);
-  return { jsFiles, hasSketch, hasDocsOrPkg, hasUiAudit, hasBriefs, hasKnownFailing };
+  const scripts = changedFiles.filter(
+    (f) => f.startsWith("sketches/core-loop/") && f.endsWith(".gd"),
+  );
+  return { jsFiles, scripts, hasSketch, hasDocsOrPkg, hasUiAudit, hasBriefs, hasKnownFailing };
+}
+
+export function checkPushedPrivate(
+  revisions,
+  { cwd = root, env = process.env, errLog = console.error } = {},
+) {
+  if (!revisions.length) return true;
+  const { words, problem } = loadPrivateWords(cwd, env);
+  if (problem) errLog(`pre-push[private]: ${problem}`);
+  const commits = gitLines(["rev-list", ...revisions], { cwd });
+  const leaks = scanCommits(cwd, { commits, words });
+  if (!leaks.length) return true;
+  errLog("pre-push[private]: the repository is public and this push would publish:");
+  for (const { where, why } of leaks.slice(0, 20)) errLog(`  ${where} ${why}`);
+  if (leaks.length > 20) errLog(`  and ${leaks.length - 20} more`);
+  errLog(
+    "Nothing was sent. Take it out of every commit that holds it: make a new branch from the last",
+  );
+  errLog("pushed commit and commit the clean files there. A pushed commit cannot be taken back.");
+  return false;
 }
 
 function runStep(label, cmd, args, { cwd = root, spawn = spawnSync } = {}) {
@@ -103,6 +136,7 @@ export function executeHookPlan(
   } = {},
 ) {
   let ok = true;
+  let loadMs = 0;
   const ranLabels = [];
 
   if (plan.jsFiles.length > 0) {
@@ -204,7 +238,19 @@ export function executeHookPlan(
     if (!r.ok) ok = false;
   }
 
-  return { ok, ranLabels };
+  if (plan.scripts?.length > 0) {
+    ranLabels.push(`load(${plan.scripts.length})`);
+    const r = runStep(
+      "load",
+      process.execPath,
+      [path.join(cwd, "scripts/load-check.mjs"), ...plan.scripts],
+      { cwd, spawn },
+    );
+    loadMs = r.ms;
+    if (!r.ok) ok = false;
+  }
+
+  return { ok, ranLabels, loadMs };
 }
 
 export function evaluateHookOutcome({
@@ -275,18 +321,31 @@ if (isMain(import.meta.url)) {
   try {
     const opts = parseHookArgs(process.argv.slice(2));
     let files = [];
+    let unpublished = [];
     if (opts.base) {
       files = gitLines(["diff", "--no-renames", "--name-only", `${opts.base}...HEAD`]);
+      unpublished = [`${opts.base}..HEAD`];
     } else {
       const stdin = process.stdin.isTTY ? "" : readFileSync(0, "utf8");
       const ranges = parsePushStdin(stdin);
       files = [...new Set(ranges.flatMap((range) => changedFilesForRange(range)))];
+      if (ranges.length) {
+        unpublished = [...ranges.map((range) => range.localSha), "--not", "--remotes"];
+      }
     }
 
     const plan = planHookChecks(files);
-    const { ok, ranLabels } = executeHookPlan(plan);
+    // quirk: a merge of the trunk changes hundreds of scripts that were loaded when they were
+    // quirk: pushed there, so only what these commits wrote themselves is loaded again.
+    const written = writtenFiles(unpublished);
+    plan.scripts = plan.scripts.filter((file) => written.has(file));
+    const clean = checkPushedPrivate(unpublished);
+    const checked = executeHookPlan(plan);
+    const ok = clean && checked.ok;
+    const ranLabels = [...(unpublished.length ? ["private"] : []), ...checked.ranLabels];
+    const { loadMs } = checked;
     const loadEnd = os.loadavg()[0];
-    const elapsedS = (performance.now() - started) / 1000;
+    const elapsedS = (performance.now() - started - loadMs) / 1000;
     const outcome = evaluateHookOutcome({
       ok,
       elapsedS,

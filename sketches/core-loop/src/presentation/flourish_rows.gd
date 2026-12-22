@@ -226,8 +226,6 @@ const ROWS := {
 	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 0.3, "hold_cap": 3.6, "play_out": true,
 		"full": [
 			{"kind": "stamp", "at": GLOVE_OUT, "for": 1.4, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"},
-			{"kind": "caption", "at": GLOVE_OUT, "for": 1.4, "slot": "left_low",
-				"text": ["Foreman: \"Humbled to announce I'm crew.\"", "Foreman: \"Humbled to announce my demotion.\""]},
 		],
 		"short": [{"kind": "stamp", "at": GLOVE_OUT, "for": 1.4, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 }
