@@ -15,14 +15,17 @@ const FITTINGS := {
 
 const ROWS := {
 	"burrower": {"faction": "fleet", "role": "punisher", "mechanic": "burrow_lane", "telegraph": Threat.Type.INSTANT, "holds": false,
+		"work": {"tool": "jack", "spot": 1.75, "cue": "prop", "sound": "prop_crew_strain", "alert": 31.0},
 		"breaks": ["speed", "smash"], "tag": "", "tests": "speed", "script": "res://src/combat/burrower.gd", "world": 2,
 		"secondary": "wall_skim", "secondary_counter": "slam_airborne_pin",
 		"line": "Hunts a slow ball on the floor and bursts up under it; carve the wall or take the air, or slam its marker from above."},
 	"drill_crew": {"faction": "fleet", "role": "punisher", "mechanic": "bore_breach", "telegraph": Threat.Type.INSTANT, "holds": false,
+		"work": {"tool": "auger", "spot": 1.95, "cue": "drill", "sound": "field_quarry_bellows_active", "alert": 34.0},
 		"breaks": ["smash"], "tag": "", "tests": "heft", "script": "res://src/combat/drill_crew.gd", "world": 2,
 		"secondary": "core_jet", "secondary_counter": "bait_rubble_shortcut",
 		"line": "Bores a breach where you will be and the floor caves in; smash the rig mid-bore to stop it."},
 	"lamp_swarm": {"faction": "fleet", "role": "controller", "mechanic": "lure_bloom", "telegraph": Threat.Type.WAVE, "holds": false,
+		"work": {"tool": "hook", "spot": 1.65, "cue": "lamp", "sound": "lift_cage_arrive", "alert": 33.0},
 		"breaks": ["boost"], "tag": "", "tests": "steer", "script": "res://src/combat/lamp_swarm.gd", "world": 2,
 		"secondary": "flash_beam", "secondary_counter": "boost_apex_warden_posture",
 		"line": "Blooms a ring of lure lamps that bends your steering toward the light; boost straight through the wave."},
