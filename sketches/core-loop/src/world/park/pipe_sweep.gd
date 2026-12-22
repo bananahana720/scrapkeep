@@ -19,6 +19,10 @@ const CHORD_DROP_M := 0.8
 const TRUSS_M := 2.4
 ## Under a truss a ball has room to roll, or there is no truss.
 const HEADROOM_M := 2.6
+const SADDLE_M := 18.0
+## A block carries a pipe up to this height, legs carry it above.
+const PIER_M := 7.0
+const PIER_LONG_M := 2.4
 
 
 class Frame:
@@ -128,6 +132,34 @@ static func bents(path: Array[Frame], ground: Callable) -> Array[PackedVector3Ar
 				pair.append_array([foot, head])
 		if pair.size() == 4:
 			out.append(pair)
+	return out
+
+
+## What a standing pipe rests on, every SADDLE_M along it, in the same four points as `bents`. A pipe close to the
+## ground lies on a pier instead: two points, foot and head of one block.
+static func saddles(row: Dictionary, ground: Callable) -> Array[PackedVector3Array]:
+	var from := Vector3(row["from"][0], row["from"][1], row["from"][2])
+	var to := Vector3(row["to"][0], row["to"][1], row["to"][2])
+	var radius := float(row["radius"])
+	var out: Array[PackedVector3Array] = []
+	var level := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	if level.length() < SADDLE_M:
+		return out
+	var side := Vector3.UP.cross(level.normalized())
+	var count := floori(from.distance_to(to) / SADDLE_M)
+	for k in count:
+		var middle := from.lerp(to, (k + 0.6) / count)
+		var belly := middle + Vector3.DOWN * radius * from.distance_to(to) / level.length()
+		var low := _ground_at(ground, belly)
+		var tall := belly.y - low
+		if tall > PIER_M:
+			var pair := PackedVector3Array()
+			for way: float in [-1.0, 1.0]:
+				var head := belly + side * way * radius * 0.62 + Vector3.DOWN * BEAM_M
+				pair.append_array([Vector3(head.x, _ground_at(ground, head), head.z), head])
+			out.append(pair)
+		elif tall > -radius * 0.5:
+			out.append(PackedVector3Array([Vector3(belly.x, low, belly.z), belly + Vector3.UP * radius * 0.7]))
 	return out
 
 

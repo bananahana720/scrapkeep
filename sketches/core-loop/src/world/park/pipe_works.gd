@@ -154,23 +154,29 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 		_flows.append(flow)
 	if not row.get("stilts", false):
 		return
-	var legs := StaticBody3D.new()
-	legs.name = String(row["id"]) + "_legs"
-	legs.collision_layer = Augments.WORLD_MASK
-	legs.collision_mask = 0
-	add_child(legs)
+	var legs := _legs_body(String(row["id"]))
 	for bent in PipeSweep.bents(path, _ground):
 		for k in [0, 2]:
 			_leg(legs, bent[k], bent[k + 1])
 
 
-func _leg(legs: StaticBody3D, foot: Vector3, head: Vector3) -> void:
+func _legs_body(id: String) -> StaticBody3D:
+	var legs := StaticBody3D.new()
+	legs.name = id + "_legs"
+	legs.collision_layer = Augments.WORLD_MASK
+	legs.collision_mask = 0
+	add_child(legs)
+	return legs
+
+
+func _leg(legs: StaticBody3D, foot: Vector3, head: Vector3, size := Vector3.ZERO) -> CollisionShape3D:
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(PipeSweep.LEG_M, head.y - foot.y, PipeSweep.LEG_M)
+	box.size = size if size != Vector3.ZERO else Vector3(PipeSweep.LEG_M, head.y - foot.y, PipeSweep.LEG_M)
 	shape.shape = box
 	shape.position = (foot + head) * 0.5
 	legs.add_child(shape)
+	return shape
 
 
 func _build_kicker(row: Dictionary) -> void:
@@ -210,6 +216,15 @@ func _build_pipe(row: Dictionary) -> void:
 	add_child(body)
 	var along := (to - from).normalized()
 	body.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, along)), (from + to) * 0.5)
+	var legs := _legs_body(String(row["id"]))
+	for rest in PipeSweep.saddles(row, _ground):
+		if rest.size() == 4:
+			for k in [0, 2]:
+				_leg(legs, rest[k], rest[k + 1])
+		else:
+			var level := Vector3(along.x, 0.0, along.z).normalized()
+			var pier := _leg(legs, rest[0], rest[1], Vector3(radius * 2.1, rest[1].y - rest[0].y, PipeSweep.PIER_LONG_M))
+			pier.basis = Basis(Vector3.UP.cross(level), Vector3.UP, level)
 
 
 func _solid(id: String, tris: Array, tint: String) -> StaticBody3D:

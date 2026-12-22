@@ -79,7 +79,7 @@ void fragment() {
 	float rough = mix(0.72, 1.0, nr.a);
 	// Warm cream grey of this dam, whatever stone the scan was cast from.
 	float grey = dot(col, vec3(0.3, 0.55, 0.15));
-	col = mix(col, grey * vec3(1.18, 1.0, 0.80), 0.8) * (deck ? 1.15 : 2.0);
+	col = mix(col, grey * vec3(1.28, 1.0, 0.72), 0.85) * (deck ? 1.15 : 2.0);
 
 	vec2 rim = min(p, size - p);
 	float edge = min(rim.x, rim.y);

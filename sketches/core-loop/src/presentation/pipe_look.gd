@@ -17,10 +17,17 @@ const CHUNK := 8
 const POUR := 6
 ## One ring of a main.
 const RING_M := 3.1
+## How far one can see into a cut main.
+const DARK_RINGS := 6
 const GRAVITY := 26.0
 const BALL_MPS := 50.0
 const WATER_MPS := 17.0
 const IRON_RANGE_M := 420.0
+## A thin board whose foot is higher than this stands on towers.
+const HANGS_M := 24.0
+const BAY_M := 7.4
+const PIER_WIDE_M := 1.1
+const INSET_M := 0.22
 const PANES := 4
 const SHARDS := 34
 const SHARD_LIFE_S := 2.2
@@ -63,24 +70,43 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 		if not works.has_node(id):
 			continue
 		match row["kind"]:
-			"channel" when float(row.get("flow_mps", 0.0)) > 0.0:
-				_clear(works.get_node(id))
-				look.channel(row, ground)
-			"channel" when row.has("skirt_to"):
+			"channel" when row.has("skirt_to") and float(row.get("flow_mps", 0.0)) == 0.0:
 				_clear(works.get_node(id))
 				look.ramp(row)
+			"channel":
+				_clear(works.get_node(id))
+				look.channel(row, ground, _others(row, rows))
 			"board":
 				_clear(works.get_node(id))
-				look.screen(row, ground)
+				if float(row["at"][1]) - float(row["size"][1]) * 0.5 > HANGS_M and float(row["size"][2]) < 3.0:
+					look.screen(row, ground)
+				else:
+					look.slab(row)
 			"kicker":
 				look.skylight(row, works.get_node(id).get_child(1))
 			"pipe":
 				_clear(works.get_node(id))
-				look.main(row, ground)
+				look.main(row, ground, _joins(row, rows, ground))
 			"crane":
 				_clear(works.get_node(id))
 				look.crane(row, works.crane(id))
 	return look
+
+
+## The paths of the channels this one opens into.
+static func _others(row: Dictionary, rows: Array) -> Array:
+	return rows.filter(func(other: Dictionary) -> bool: return row.get("merges", []).has(other.get("id"))).map(PipeSweep.frames)
+
+
+## Whether the lower end of a main meets another one or the ground.
+static func _joins(row: Dictionary, rows: Array, ground: Callable) -> bool:
+	var end: Array = row["from"]
+	if absf(float(end[1]) - float(ground.call(float(end[0]), float(end[2])))) < 1.0:
+		return true
+	for other: Dictionary in rows:
+		if other.get("kind", "") == "pipe" and other["id"] != row["id"] and (other["to"] == end or other["from"] == end):
+			return true
+	return false
 
 
 static func _clear(built: Node) -> void:
@@ -88,32 +114,45 @@ static func _clear(built: Node) -> void:
 		grey.visible = false
 
 
-func channel(row: Dictionary, ground: Callable) -> void:
+func channel(row: Dictionary, ground: Callable, others: Array) -> void:
 	_dice.seed = hash(String(row["id"]))
 	var path := PipeSweep.frames(row)
 	var lanes := _lanes(path)
 	var courses := (path.size() - 1) / COURSE
 	var skin := Iron.new(_dice)
 	var iron := Iron.new(_dice)
+	var bed := Iron.new(_dice)
 	for c in courses:
 		var first := c * COURSE
 		var last := path.size() - 1 if c == courses - 1 else first + COURSE
-		_course(skin, iron, path, lanes, c, first, last)
+		_course(skin, iron, path, lanes, c, first, last, func(p: Vector3) -> bool: return _open(row, others, p))
 		_rib(iron, path[first])
 		if c == courses - 1:
 			_rib(iron, path[last])
-		if first % PipeSweep.BAY == 0 and first + PipeSweep.BAY < path.size():
+		if row.has("skirt_to"):
+			for side: float in [-1.0, 1.0]:
+				_side_wall(bed, path[first], path[last], side, float(row["skirt_to"]))
+		elif first % PipeSweep.BAY == 0 and first + PipeSweep.BAY < path.size():
 			_truss_bay(iron, path[first], path[first + PipeSweep.BAY], ground)
 		if (c + 1) % CHUNK == 0 or c == courses - 1:
 			skin.show(self)
 			iron.show(self, IRON_RANGE_M)
 			skin = Iron.new(_dice)
 			iron = Iron.new(_dice)
+	bed.show(self, 0.0, Iron.concrete())
 	if row.get("stilts", false):
 		for bent in PipeSweep.bents(path, ground):
 			var legs := Iron.new(_dice)
 			_bent(legs, bent)
 			legs.show(self, IRON_RANGE_M)
+
+
+## Where a channel has no floor: a hole cut for a grate, or the room of a channel it opens into.
+static func _open(row: Dictionary, others: Array, p: Vector3) -> bool:
+	for hole: Array in row.get("holes", []):
+		if absf(p.x - float(hole[0])) <= float(hole[2]) and absf(p.z - float(hole[1])) <= float(hole[3]):
+			return true
+	return others.any(func(path: Array) -> bool: return PipeSweep.holds(path, p))
 
 
 static func _foot(f: PipeSweep.Frame) -> float:
@@ -182,7 +221,7 @@ static func _settle(f: PipeSweep.Frame, bend: Vector3, mps: float) -> Vector2:
 
 ## One course of plates, and the thick edge that carries their lips.
 func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[Vector4], c: int, first: int,
-		last: int) -> void:
+		last: int, open: Callable) -> void:
 	var mid := path[(first + last) / 2]
 	var cuts := _strakes(mid, c)
 	for k in cuts.size() - 1:
@@ -208,6 +247,8 @@ func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[
 			for j in cols:
 				var a := i * (cols + 1) + j
 				var b := a + cols + 1
+				if open.call((skin.at[top[a]] + skin.at[top[b + 1]]) * 0.5):
+					continue
 				skin.quad(top[a], top[b], top[b + 1], top[a + 1])
 				iron.quad(low[a], low[b], low[b + 1], low[a + 1])
 	for side: float in [-1.0, 1.0]:
@@ -366,28 +407,35 @@ func ramp(row: Dictionary) -> void:
 
 
 func _deck(deck: Iron, path: Array[PipeSweep.Frame], first: int, last: int) -> void:
-	var slabs := maxi(1, roundi(path[first].half / 4.0))
+	var mid := path[(first + last) / 2]
+	var slabs := maxi(1, roundi(_reach(mid) / 4.0))
+	var parts := 1 if _foot(mid) < 0.1 else 5
 	for k in slabs:
 		var look := deck.pour(Iron.Scan.STAINED if k % 2 == 0 else Iron.Scan.CRACKED, 1.0, true)
-		var of := Vector2(path[last].run - path[first].run, path[first].half * 2.0 / slabs)
+		var of := Vector2(path[last].run - path[first].run, _reach(mid) * 2.0 / slabs)
 		var ends := PackedInt32Array()
 		for i in range(first, last + 1):
 			var f := path[i]
-			for j in 2:
-				var s := lerpf(-f.half, f.half, float(k + j) / slabs)
-				ends.append(deck.ridden(f.at + f.right * s, f.up, f.forward, f.right, Vector2(f.run - path[first].run, of.y * j), of, look,
-					f.run, s, Vector4(0.0, f.half * 0.34, f.half, 0.0)))
+			for j in parts + 1:
+				var s := lerpf(-1.0, 1.0, (k + float(j) / parts) / slabs) * _reach(f)
+				var spot := _spot(f, s)
+				ends.append(deck.ridden(spot.at, spot.out, f.forward, spot.across, Vector2(f.run - path[first].run, of.y * j / parts), of, look,
+					f.run, s, Vector4(0.0, f.half * 0.34, _reach(f), 0.0)))
 		for i in last - first:
-			deck.quad(ends[i * 2], ends[i * 2 + 2], ends[i * 2 + 3], ends[i * 2 + 1])
+			for j in parts:
+				var a := i * (parts + 1) + j
+				deck.quad(ends[a], ends[a + parts + 1], ends[a + parts + 2], ends[a + 1])
 
 
 func _side_wall(walls: Iron, a: PipeSweep.Frame, b: PipeSweep.Frame, side: float, floor_y: float) -> void:
 	var out := a.right * side
 	var pier := 0.7
-	var length := a.at.distance_to(b.at)
+	var lip_a := _spot(a, _reach(a) * side).at
+	var lip_b := _spot(b, _reach(b) * side).at
+	var length := lip_a.distance_to(lip_b)
 	for part: Vector3 in [Vector3(0.0, pier, 0.0), Vector3(pier, length, 0.3)]:
-		var near := a.at.lerp(b.at, part[0] / length) + out * (a.half - part[2])
-		var far := a.at.lerp(b.at, part[1] / length) + out * (a.half - part[2])
+		var near := lip_a.lerp(lip_b, part[0] / length) - out * part[2]
+		var far := lip_a.lerp(lip_b, part[1] / length) - out * part[2]
 		if maxf(near.y, far.y) <= floor_y + 0.05:
 			continue
 		var low_near := Vector3(near.x, floor_y, near.z)
@@ -402,6 +450,99 @@ func _side_wall(walls: Iron, a: PipeSweep.Frame, b: PipeSweep.Frame, side: float
 			for corner: Array in [[low_near, near, along], [low_far, far, -along]]:
 				if corner[1].y - floor_y > 0.1:
 					walls.flat(corner[0], corner[1] - corner[0], out * part[2], corner[2], walls.pour(Iron.Scan.BOARDS, 0.8))
+
+
+## A wall or a roof of the building, told apart by the side it is thinnest on.
+func slab(row: Dictionary) -> void:
+	_dice.seed = hash(String(row["id"]))
+	var size := Vector3(row["size"][0], row["size"][1], row["size"][2])
+	var turn := Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0))))
+	var middle := Vector3(row["at"][0], row["at"][1], row["at"][2])
+	var stone := Iron.new(_dice)
+	var iron := Iron.new(_dice)
+	var glass := Iron.new(_dice)
+	if size.y < minf(size.x, size.z):
+		_roof(stone, iron, middle, size, turn)
+	else:
+		var long := turn.x * size.x if size.x >= size.z else turn.z * size.z
+		var thin := turn.z * size.z if size.x >= size.z else turn.x * size.x
+		for way: float in [-1.0, 1.0]:
+			_wall(stone, iron, glass, middle - long * 0.5 - Vector3.UP * size.y * 0.5 + thin * way * 0.5, long, size.y, thin.normalized() * way)
+			var end := middle + long * way * 0.5 - thin * 0.5 - Vector3.UP * size.y * 0.5
+			stone.flat(end, thin, Vector3.UP * size.y, long * way, stone.pour(Iron.Scan.BOARDS))
+			stone.flat(middle - long * 0.5 - thin * 0.5 + Vector3.UP * way * size.y * 0.5, long, thin, Vector3.UP * way, stone.pour(Iron.Scan.STAINED))
+	stone.show(self, 0.0, Iron.concrete())
+	iron.show(self, IRON_RANGE_M)
+	glass.show(self, IRON_RANGE_M, Iron.glass())
+
+
+## One face of a wall from its lower corner: piers flush with the solid face, bays set back between them, and a tall
+## steel window in every bay that has the height for one.
+func _wall(stone: Iron, iron: Iron, glass: Iron, corner: Vector3, long: Vector3, tall: float, out: Vector3) -> void:
+	var along := long.normalized()
+	var length := long.length()
+	var up := Vector3.UP
+	var bays := maxi(1, roundi(length / BAY_M))
+	var step := length / bays
+	if step < PIER_WIDE_M * 3.0:
+		stone.flat(corner, long, up * tall, out, stone.pour(Iron.Scan.LAYERS))
+		return
+	for k in bays + 1:
+		var from := clampf(step * k - PIER_WIDE_M * 0.5, 0.0, length)
+		var to := clampf(step * k + PIER_WIDE_M * 0.5, 0.0, length)
+		stone.flat(corner + along * from, along * (to - from), up * tall, out, stone.pour(Iron.Scan.BOARDS))
+		for edge: float in ([to] if k == 0 else [from] if k == bays else [from, to]):
+			stone.flat(corner + along * edge, -out * INSET_M, up * tall, along * (1.0 if edge == to else -1.0), stone.pour(Iron.Scan.BOARDS, 0.7))
+	for k in bays:
+		var at := corner + along * (step * k + PIER_WIDE_M * 0.5) - out * INSET_M
+		var wide := step - PIER_WIDE_M
+		if tall < 14.0:
+			stone.flat(at, along * wide, up * tall, out, stone.pour(Iron.Scan.LAYERS, 0.85))
+			continue
+		var sill := tall * 0.45
+		var head := tall * 0.86
+		stone.flat(at, along * wide, up * sill, out, stone.pour(Iron.Scan.LAYERS, 0.9))
+		stone.flat(at + up * head, along * wide, up * (tall - head), out, stone.pour(Iron.Scan.LAYERS, 0.8))
+		stone.flat(at + up * sill, along * wide, out * INSET_M, Vector3.UP, stone.pour(Iron.Scan.STAINED))
+		_window(iron, glass, at + up * sill, along * wide, up * (head - sill), out)
+
+
+## Small panes in a steel grid over a dark room. Some are gone.
+func _window(iron: Iron, glass: Iron, corner: Vector3, wide: Vector3, tall: Vector3, out: Vector3) -> void:
+	iron.flat(corner - out * 0.03, wide, tall, out, iron.tone(Iron.Rivets.NONE, Iron.Paint.IRON, 0.0))
+	var across := maxi(2, roundi(wide.length() / 0.9))
+	var high := maxi(2, roundi(tall.length() / 1.1))
+	for i in across:
+		for j in high:
+			if _dice.randf() < 0.14:
+				continue
+			glass.flat(corner + wide * i / across + tall * j / high + out * 0.02, wide / across, tall / high, out, glass.tone(Iron.Rivets.NONE, Iron.Paint.IRON))
+	for i in across + 1:
+		var thick := 0.14 if i % 3 == 0 else 0.06
+		iron.strap(corner + wide * i / across + out * 0.05, corner + wide * i / across + tall + out * 0.05, out, thick, Iron.Paint.TEAL)
+	for j in high + 1:
+		iron.strap(corner + tall * j / high + out * 0.055, corner + tall * j / high + wide + out * 0.055, out, 0.12 if j in [0, high] else 0.06, Iron.Paint.TEAL)
+
+
+func _roof(stone: Iron, iron: Iron, middle: Vector3, size: Vector3, turn: Basis) -> void:
+	var across := maxi(1, roundi(size.x / 6.0))
+	var down := maxi(1, roundi(size.z / 6.0))
+	var x := turn.x * size.x / across
+	var z := turn.z * size.z / down
+	var corner := middle - turn * (size * 0.5)
+	for i in across:
+		for j in down:
+			var at := corner + x * i + z * j
+			stone.flat(at + Vector3.UP * size.y, x, z, Vector3.UP, stone.pour(Iron.Scan.CRACKED if _dice.randf() < 0.3 else Iron.Scan.STAINED))
+			stone.flat(at, x, z, Vector3.DOWN, stone.pour(Iron.Scan.BOARDS, 0.35))
+	for way: float in [-1.0, 1.0]:
+		var side := turn.x * way
+		stone.flat(middle + side * size.x * 0.5 - turn.z * size.z * 0.5 - Vector3.UP * size.y * 0.5, turn.z * size.z, Vector3.UP * size.y, side, stone.pour(Iron.Scan.BOARDS))
+		side = turn.z * way
+		stone.flat(middle + side * size.z * 0.5 - turn.x * size.x * 0.5 - Vector3.UP * size.y * 0.5, turn.x * size.x, Vector3.UP * size.y, side, stone.pour(Iron.Scan.BOARDS))
+	for j in down + 1:
+		var at := corner + z * clampf(j, 0.04, down - 0.04) - Vector3.UP * 0.3
+		iron.bar(at, at + turn.x * size.x, Vector3.UP, 0.32, 0.6, Iron.Paint.IRON, 0.4)
 
 
 ## A concrete splash wall: smooth towards the water, ribbed behind, on lattice towers.
@@ -505,8 +646,9 @@ func shatter(id: String, carried: Vector3) -> void:
 
 
 ## A main the size of a house: rings of bent plates that lap over each other like the joints of a telescope, a band
-## at every second lap. A row with `cut` true ends in the ragged edge the cutters left.
-func main(row: Dictionary, ground: Callable) -> void:
+## at every second lap. Where it meets another main sits a cast ball joint. An end that meets nothing is where the
+## cutters went through.
+func main(row: Dictionary, ground: Callable, joined: bool) -> void:
 	_dice.seed = hash(String(row["id"]))
 	var from := Vector3(row["from"][0], row["from"][1], row["from"][2])
 	var to := Vector3(row["to"][0], row["to"][1], row["to"][2])
@@ -515,28 +657,88 @@ func main(row: Dictionary, ground: Callable) -> void:
 	var side := along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.BACK).normalized()
 	var up := side.cross(along)
 	var rings := roundi(from.distance_to(to) / RING_M)
-	var length := from.distance_to(to) / rings
+	var step := along * from.distance_to(to) / rings
 	var shell := Iron.new(_dice)
 	for k in rings:
-		var start := from + along * length * k
-		var cut := k == rings - 1 and bool(row.get("cut", false))
-		_ring(shell, start, along * length, side, up, radius + (0.0 if k % 2 == 0 else 0.028), k, cut)
-		if k % 2 == 0:
-			_band(shell, start, along, side, up, radius + 0.03)
+		var lap := radius + (0.0 if k % 2 == 0 else 0.028)
+		if k == 0 and not joined:
+			_ring(shell, from + step, -step, side, up, lap, k, true, true)
+		else:
+			_ring(shell, from + step * k, step, side, up, lap, k, false, not joined and k < DARK_RINGS)
+		if k % 2 == 1:
+			_band(shell, from + step * k, along, side, up, radius + 0.03)
 		if (k + 1) % CHUNK == 0 or k == rings - 1:
 			shell.show(self)
 			shell = Iron.new(_dice)
+	if not joined:
+		var deep := from + step * DARK_RINGS
+		shell.round_bar(PackedVector3Array([deep, deep + along * 0.1]), PackedFloat32Array([radius - 0.04, radius - 0.04]), 32, Iron.Paint.IRON, 0.0)
+		shell.show(self)
+		shell = Iron.new(_dice)
+	if joined:
+		_joint(shell, from, radius * 1.07)
+		shell.show(self)
+	var piers := Iron.new(_dice)
+	for rest in PipeSweep.saddles(row, ground):
+		var iron := Iron.new(_dice)
+		var middle := from.lerp(to, clampf((rest[1] - from).dot(along) / from.distance_to(to), 0.0, 1.0))
+		_band(iron, middle - along * 0.5, along, side, up, radius + 0.05)
+		_band(iron, middle + along * 0.5, along, side, up, radius + 0.05)
+		if rest.size() == 4:
+			_bent(iron, rest)
+		else:
+			_pier(piers, rest, radius, along)
+		iron.show(self, IRON_RANGE_M)
+	piers.show(self, 0.0, Iron.concrete())
 
 
-func _ring(shell: Iron, start: Vector3, along: Vector3, side: Vector3, up: Vector3, radius: float, k: int, cut: bool) -> void:
+## A block of concrete with battered top corners, as wide as the pipe it carries.
+func _pier(piers: Iron, rest: PackedVector3Array, radius: float, along: Vector3) -> void:
+	var level := Vector3(along.x, 0.0, along.z).normalized()
+	var side := Vector3.UP.cross(level)
+	var half := radius * 1.05
+	var deep := level * PipeSweep.PIER_LONG_M
+	var low := rest[0] - deep * 0.5 + Vector3.DOWN * 0.5
+	var tall := Vector3.UP * (rest[1].y - low.y)
+	for way: float in [-1.0, 1.0]:
+		piers.flat(low - side * half + deep * (0.5 + way * 0.5), side * half * 2.0, tall, level * way, piers.pour(Iron.Scan.BOARDS))
+		piers.flat(low + side * half * way, deep, tall, side * way, piers.pour(Iron.Scan.LAYERS))
+	piers.flat(low + tall - side * half, side * half * 2.0, deep, Vector3.UP, piers.pour(Iron.Scan.STAINED))
+
+
+## A ball of cast plates where two mains meet at an angle.
+func _joint(shell: Iron, middle: Vector3, radius: float) -> void:
+	var around := 8
+	var high := 6
+	var parts := 4
+	for n in around:
+		for m in high:
+			var look := shell.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL, 0.95)
+			var of := Vector2(TAU * radius / around * sin(PI * (m + 0.5) / high), PI * radius / high)
+			var ends := PackedInt32Array()
+			for i in parts + 1:
+				for j in parts + 1:
+					var turn := TAU * (n + float(i) / parts) / around
+					var fall := PI * (m + float(j) / parts) / high
+					var out := Vector3(sin(fall) * cos(turn), cos(fall), sin(fall) * sin(turn))
+					ends.append(shell.point(middle + out * radius, out, Vector3(-sin(turn), 0.0, cos(turn)),
+						Vector3(cos(fall) * cos(turn), -sin(fall), cos(fall) * sin(turn)), Vector2(of.x * i / parts, of.y * j / parts), of, look))
+			for i in parts:
+				for j in parts:
+					var a := i * (parts + 1) + j
+					shell.quad(ends[a], ends[a + parts + 1], ends[a + parts + 2], ends[a + 1])
+
+
+func _ring(shell: Iron, start: Vector3, along: Vector3, side: Vector3, up: Vector3, radius: float, k: int, cut: bool,
+		inside: bool) -> void:
 	var x := along.normalized()
 	var plates := maxi(4, roundi(TAU * radius / 3.2))
 	var parts := 5
 	var wide := TAU * radius / plates
 	var of := Vector2(along.length() + 0.12, wide)
-	for faced: float in ([1.0, -1.0] if cut else [1.0]):
+	for faced: float in ([1.0, -1.0] if inside else [1.0]):
 		for n in plates:
-			var look := shell.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL if faced > 0.0 else Iron.Paint.IRON, 0.95 if faced > 0.0 else 0.35)
+			var look := shell.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL if faced > 0.0 else Iron.Paint.IRON, 0.95 if faced > 0.0 else 0.5 / (k + 1.0))
 			var turn := TAU * (n + 0.5 * (k % 2)) / plates
 			var ends := PackedInt32Array()
 			for j in parts + 1:
