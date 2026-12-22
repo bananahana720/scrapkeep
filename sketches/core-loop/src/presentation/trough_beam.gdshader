@@ -53,8 +53,9 @@ void fragment() {
 	// Water from a leak above runs down the timber in streaks and keeps it black, with slime beside them.
 	float runs = cloud(vec2(UV.y * 9.0 + luck * 20.0, UV.x * 0.22)) * 0.65 + cloud(vec2(UV.y * 27.0, UV.x * 0.5)) * 0.35;
 	float wet = (1.0 - COLOR.a) * smoothstep(0.30, 0.52, runs);
-	float slime = (1.0 - COLOR.a) * smoothstep(0.22, 0.34, runs) * (1.0 - smoothstep(0.40, 0.55, runs));
-	colour = mix(colour * mix(1.0, 0.30, wet), vec3(0.075, 0.105, 0.035) * (0.5 + light * 1.5), slime * 0.55);
+	float slime = (1.0 - COLOR.a) * smoothstep(0.30, 0.38, runs) * (1.0 - smoothstep(0.42, 0.52, runs));
+	colour *= mix(1.0, 0.5, 1.0 - COLOR.a) * mix(1.0, 0.45, wet);
+	colour = mix(colour, vec3(0.040, 0.062, 0.022) * (0.5 + light * 1.5), slime * 0.5);
 	vec3 n = normalize(NORMAL);
 	vec3 px_x = cross(dFdy(VERTEX), n);
 	vec3 px_y = cross(n, dFdx(VERTEX));

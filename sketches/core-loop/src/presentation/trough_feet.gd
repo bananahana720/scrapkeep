@@ -11,13 +11,13 @@ const WORKS_NR := preload("res://assets/textures/surfaces/works_nr.webp")
 const REEDS := preload("res://assets/models/park/props/flume/reed_clump_b_lod1.glb")
 
 # Half widths of a block at its top and at its foot, how far it stands out of the ground and how deep it goes.
-const TOP_M := Vector2(0.78, 0.72)
-const FOOT_M := Vector2(1.15, 1.05)
-const OVER_M := 0.42
+const TOP_M := Vector2(0.88, 0.82)
+const FOOT_M := Vector2(1.3, 1.2)
+const OVER_M := 0.55
 const UNDER_M := 1.7
-const SHOE_M := Vector3(0.58, 0.07, 0.54)
+const SHOE_M := Vector3(0.62, 0.07, 0.58)
 const BOLT_M := Vector3(0.05, 0.13, 0.05)
-const BOLT_AT := Vector2(0.47, 0.43)
+const BOLT_AT := Vector2(0.50, 0.46)
 const FAR_M := 420.0
 const RINGS: Array[float] = [0.3, 0.6, 0.82, 1.0]
 const AROUND := 14
@@ -34,6 +34,11 @@ func _init() -> void:
 	var clump := REEDS.instantiate()
 	_reeds = (clump.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 	clump.free()
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.roughness = 0.8
+	_materials["reed"] = paint
 
 
 # `feet`: [where a leg meets the ground, the way across the trough] for each.
@@ -66,7 +71,7 @@ func view(mesh: ArrayMesh, timber: TroughTimber) -> MeshInstance3D:
 	return out
 
 
-func _material(slot: String, shader: Shader) -> ShaderMaterial:
+func _material(slot: String, shader: Shader) -> Material:
 	if not _materials.has(slot):
 		var out := ShaderMaterial.new()
 		out.shader = shader
@@ -127,6 +132,7 @@ func puddle(at: Vector3, wide: float, luck: float, ground: Callable) -> Node3D:
 	var reeds := MultiMeshInstance3D.new()
 	reeds.name = "Reeds"
 	reeds.multimesh = green
+	reeds.material_override = _materials["reed"]
 	reeds.visibility_range_end = REED_FAR_M
 	out.add_child(reeds)
 	return out

@@ -95,7 +95,7 @@ const EXPOSED_FACES := {
 	"liner_weir_chute": LINER,
 	"liner_wasteway_chute": LINER,
 	"half_pipe_concrete": LINER,
-	"weir_apron": LINER,
+	"weir_apron": preload("res://assets/park/weir_apron.tres"),
 	"flume_intake_16": CONDUIT,
 	"flume_reach_120": CONDUIT,
 	"flume_siphon_span": CONDUIT,

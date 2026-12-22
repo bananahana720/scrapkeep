@@ -28,12 +28,12 @@ void fragment() {
 	vec2 at = world.xz + luck * 40.0;
 	float ragged = cloud(at * 0.55) * 0.6 + cloud(at * 1.7) * 0.28 + cloud(at * 5.0) * 0.12;
 	float off = length(UV) + (ragged - 0.5) * 0.75;
-	float damp = 1.0 - smoothstep(0.45, 0.86, off);
-	float pool = 1.0 - smoothstep(0.10, 0.24, off);
+	float damp = 1.0 - smoothstep(0.62, 0.98, off);
+	float pool = 1.0 - smoothstep(0.16, 0.32, off);
 	float fine = cloud(at * 14.0) * 0.6 + cloud(at * 31.0) * 0.4;
-	float moss = smoothstep(0.26, 0.45, off) * (1.0 - smoothstep(0.60, 0.80, off)) * smoothstep(0.40, 0.62, cloud(at * 2.3 + 9.0) * 0.6 + fine * 0.4);
+	float moss = smoothstep(0.34, 0.55, off) * (1.0 - smoothstep(0.78, 0.96, off)) * smoothstep(0.40, 0.62, cloud(at * 2.3 + 9.0) * 0.6 + fine * 0.4);
 	ALBEDO = mix(mix(vec3(0.085, 0.043, 0.022), vec3(0.045, 0.030, 0.020), pool), vec3(0.085, 0.120, 0.022) * (0.6 + fine), moss);
-	ALPHA = damp * mix(0.82, 0.95, max(pool, moss)) * smoothstep(1.0, 0.92, length(UV));
+	ALPHA = damp * mix(0.88, 0.97, max(pool, moss)) * smoothstep(1.0, 0.92, length(UV));
 	ROUGHNESS = mix(0.55, 0.06, pool);
 	SPECULAR = 0.5;
 }

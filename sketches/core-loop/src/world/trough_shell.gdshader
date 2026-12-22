@@ -135,7 +135,7 @@ void fragment() {
 		float wide = mix(0.25, 1.0, smoothstep(0.0, 5.0, down)) * mix(0.7, 1.3, cloud(vec2(down * 1.3, leak + 7.0)));
 		leak_wet = step(0.5, abs(leak)) * smoothstep(0.0, 0.3, down) * (1.0 - smoothstep(8.0, 9.4, down)) * (1.0 - smoothstep(wide * 0.75, wide, off));
 		float slime = leak_wet * smoothstep(wide * 0.4, wide * 0.8, off) * smoothstep(0.35, 0.7, mottled);
-		wood = mix(wood * mix(1.0, 0.26, leak_wet), vec3(0.075, 0.105, 0.035) * (0.5 + light * 1.5), slime * 0.6);
+		wood = mix(wood * mix(1.0, 0.26, leak_wet), vec3(0.040, 0.062, 0.022) * (0.5 + light * 1.5), slime * 0.5);
 	}
 
 	// The staves' edges are rounded, and between them it is dark, or stopped with pale oakum.
