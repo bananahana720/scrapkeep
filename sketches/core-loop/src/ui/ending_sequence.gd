@@ -13,7 +13,6 @@ const EndingStage := preload("res://src/presentation/ending_stage.gd")
 const RescueSite := preload("res://src/world/rescue_site.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
-const PageShell := preload("res://src/ui/page_shell.gd")
 const MusicCredit := preload("res://src/presentation/music_credit.gd")
 
 const WORLD_SECONDS := 12.0
@@ -23,8 +22,11 @@ const CREDITS_SECONDS := 18.0
 const CREDITS_LINE_SECONDS := 4.5
 # Supper stays up by itself after the last credit, with the sign-off under it.
 const HOLD_SECONDS := 6.0
-const HINT_BAND := 72.0
-const CREDITS_WIDTH := 0.4
+const HINT_BAND := 56.0
+# Two lines of the picture's words, above the hint. The credits roll stops short of it.
+const COPY_HEIGHT := 110.0
+const SHADE_FROM := 0.68
+const CREDITS_WIDTH := 0.34
 const SKIP_HINT := [{"say": "Any key skips to the summary"}]
 const PRELUDE_HINT := [{"say": "Any key skips to the victory lap"}]
 const SUPPER_HINT := [{"say": "Any key goes to the title"}]
@@ -55,12 +57,10 @@ var _world_label: Label
 var _copy: Label
 var _credits: Label
 var _credits_clip: Control
-var _hint_band: ColorRect
 var skip_hint
-var _bar_top: ColorRect
-var _bar_bottom: ColorRect
+var _picture: TextureRect
+var _shade: TextureRect
 var _credits_back: ColorRect
-var _credits_band: ColorRect
 var _cut: ColorRect
 var quiet_gun: Node3D
 var cannon_answered := false
@@ -115,13 +115,13 @@ func _build_view() -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if visible else SubViewport.UPDATE_DISABLED
 	viewport.gui_disable_input = true
 	add_child(viewport)
-	var view := TextureRect.new()
-	view.texture = viewport.get_texture()
-	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	view.stretch_mode = TextureRect.STRETCH_SCALE
-	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(view)
+	_picture = TextureRect.new()
+	_picture.texture = viewport.get_texture()
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.stretch_mode = TextureRect.STRETCH_SCALE
+	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_picture)
 	_scene = Node3D.new()
 	# The camera and everything in the picture move by the drawn frame, not by the physics tick.
 	_scene.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -142,8 +142,10 @@ func _build_view() -> void:
 	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_environment.glow_enabled = true
 	_environment.glow_intensity = 0.5
+	_environment.ssao_enabled = true
+	_environment.ssao_radius = 1.2
+	_environment.ssao_intensity = 2.2
 	_environment.fog_enabled = true
-	_environment.fog_density = 0.0016
 	_environment.fog_sky_affect = 0.0
 	env.environment = _environment
 	_scene.add_child(env)
@@ -153,39 +155,19 @@ func _build_view() -> void:
 	_sun.directional_shadow_max_distance = 90.0
 	_scene.add_child(_sun)
 	var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.OLD_WORKS]
-	_bar_top = _backing(0.0, 0.14, works.fill)
-	_dress_ceramic_rail(_bar_top, false)
-	_bar_bottom = _backing(0.73, 1.0, works.fill)
-	_dress_ceramic_rail(_bar_bottom, true)
-	_world_label = _label(UiTokens.LABEL, works.ink)
-	_world_label.add_theme_font_override("font", UiFonts.face(UiTokens.Hand.OLD_WORKS, true))
+	# The picture has the whole screen; only a soft fade lies under the words.
+	_shade = _fade_to_dark(SHADE_FROM, works.fill)
+	_world_label = _caption_label(UiTokens.LABEL, works.ink)
 	_world_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_world_label.anchor_bottom = 0.135
-	_world_label.offset_top = 0.0
-	_world_label.offset_bottom = 0.0
-	_world_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_world_label.offset_top = UiTokens.GAP_XL
+	_world_label.offset_bottom = UiTokens.GAP_XL + UiTokens.LABEL * 3
 	_world_label.text = String(Worlds.ENDING.title)
-	var top_plaque := PanelContainer.new()
-	top_plaque.name = "OldWorksTopPlaque"
-	top_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_plaque.anchor_left = 0.5
-	top_plaque.anchor_right = 0.5
-	top_plaque.anchor_top = 0.1
-	top_plaque.anchor_bottom = 0.88
-	top_plaque.offset_left = -280.0
-	top_plaque.offset_right = 280.0
-	top_plaque.offset_top = 0.0
-	top_plaque.offset_bottom = 0.0
-	PageShell.dress_hand_panel(top_plaque, UiTokens.Hand.OLD_WORKS, UiTokens.GAP_XL, UiTokens.GAP_XS)
-	_bar_top.add_child(top_plaque)
-	_world_label.visibility_changed.connect(func(): top_plaque.visible = _world_label.visible)
-	_copy = _label(UiTokens.LABEL, works.ink)
-	_copy.add_theme_font_override("font", UiFonts.face(UiTokens.Hand.OLD_WORKS))
+	_copy = _caption_label(UiTokens.HEADING, works.ink)
 	_copy.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_copy.offset_left = 60.0
-	_copy.offset_right = -60.0
-	_copy.offset_top = -205.0
-	_copy.offset_bottom = -65.0
+	_copy.offset_left = 120.0
+	_copy.offset_right = -120.0
+	_copy.offset_top = -HINT_BAND - COPY_HEIGHT
+	_copy.offset_bottom = -HINT_BAND
 	_copy.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_credits_back = _backing(0.0, 1.0, Color(works.fill, 0.55))
@@ -193,7 +175,7 @@ func _build_view() -> void:
 	_credits_back.visible = false
 	_credits_clip = Control.new()
 	_credits_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_credits_clip.offset_bottom = -HINT_BAND
+	_credits_clip.offset_bottom = -HINT_BAND - COPY_HEIGHT
 	# The roll keeps to the left so it never covers the people at the table.
 	_credits_clip.anchor_right = CREDITS_WIDTH
 	_credits_clip.clip_contents = true
@@ -207,25 +189,13 @@ func _build_view() -> void:
 	_credits.text = CREDITS
 	_credits.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_credits_band = _backing(0.73, 1.0, works.fill)
-	_dress_ceramic_rail(_credits_band, true)
-	_credits_band.visible = false
-	_hint_band = ColorRect.new()
-	_hint_band.name = "HintBand"
-	_hint_band.color = works.fill
-	_hint_band.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_hint_band.offset_top = -HINT_BAND
-	_hint_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_hint_band)
 	skip_hint = CreditsHint.new()
 	skip_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	skip_hint.offset_top = -HINT_BAND
 	skip_hint.offset_bottom = 0.0
 	skip_hint.setup(SKIP_HINT)
 	add_child(skip_hint)
-	move_child(_credits_band, -1)
 	move_child(_copy, -1)
-	move_child(_hint_band, -1)
 	move_child(skip_hint, -1)
 	_cut = _backing(0.0, 1.0, Color(Palette.CHARCOAL, 0.0))
 
@@ -249,12 +219,26 @@ static func compose_credits(stats: Dictionary, music: PackedStringArray) -> Stri
 	return text.substr(0, thanks) + "\n\n" + block + text.substr(thanks)
 
 
-func letterbox_bars() -> Array:
-	return [_bar_top, _bar_bottom, _credits_band]
-
-
+# The strip the skip hint sits in; nothing else is written there.
 func hint_band_rect() -> Rect2:
-	return _hint_band.get_global_rect()
+	return skip_hint.get_global_rect()
+
+
+# Where the words go: the lower part, on the fade.
+func picture_rect() -> Rect2:
+	return _picture.get_global_rect()
+
+
+func shade_rect() -> Rect2:
+	return _shade.get_global_rect()
+
+
+func words_font_size() -> int:
+	return _copy.get_theme_font_size("font_size")
+
+
+func words_rect() -> Rect2:
+	return _copy.get_global_rect()
 
 
 func credits_rect() -> Rect2:
@@ -278,50 +262,61 @@ func _backing(top: float, bottom: float, color: Color) -> ColorRect:
 	return rect
 
 
-func _dress_ceramic_rail(bar: ColorRect, top_edge: bool) -> void:
-	var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.OLD_WORKS]
-	bar.draw.connect(func():
-		var w := bar.size.x
-		var h := bar.size.y
-		if w < 16.0 or h < 8.0:
-			return
-		var y := 2.0 if top_edge else h - 3.0
-		var seam_y := 6.0 if top_edge else h - 7.0
-		var dir := 1.0 if top_edge else -1.0
-		bar.draw_line(Vector2(0.0, y), Vector2(w, y), works.edge, 3.0)
-		var span := minf(w * 0.42, 640.0)
-		var x0 := (w - span) * 0.5
-		var x1 := (w + span) * 0.5
-		var notch := 14.0
-		var pts := PackedVector2Array([
-			Vector2(x0, seam_y),
-			Vector2(w * 0.5 - notch, seam_y),
-			Vector2(w * 0.5 - notch + 5.0, seam_y + 5.0 * dir),
-			Vector2(w * 0.5 + notch - 5.0, seam_y + 5.0 * dir),
-			Vector2(w * 0.5 + notch, seam_y),
-			Vector2(x1, seam_y),
-		])
-		bar.draw_polyline(pts, Color(works.seam, 0.88), 2.0, true))
+# Clear at the top of its span, dark enough at the foot for pale words to read on any picture.
+func _fade_to_dark(from: float, colour: Color) -> TextureRect:
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	ramp.colors = PackedColorArray([Color(colour, 0.0), Color(colour, 0.62), Color(colour, 0.9)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = ramp
+	texture.fill_from = Vector2(0.0, 0.0)
+	texture.fill_to = Vector2(0.0, 1.0)
+	texture.width = 4
+	texture.height = 256
+	var shade := TextureRect.new()
+	shade.texture = texture
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.anchor_top = from
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+	return shade
 
 
-func _runner() -> String:
-	return String(game.run.class_def.id) if game.run.class_def != null else "pylon_engineer"
+# Words laid straight on a picture carry their own outline.
+func _caption_label(size_px: int, color: Color) -> Label:
+	var label := _label(size_px, color)
+	label.add_theme_font_override("font", UiFonts.face(UiTokens.Hand.OLD_WORKS, true))
+	label.add_theme_color_override("font_outline_color", Palette.CHARCOAL)
+	label.add_theme_constant_override("outline_size", 6)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return label
 
 
-# The pilots this run got out of a cage, from the run's own record.
-func _freed_pilots() -> Array[String]:
-	var freed: Array[String] = []
-	for quest in game.run.freed():
+static func _runner(of_game) -> String:
+	return String(of_game.run.class_def.id) if of_game.run.class_def != null else "pylon_engineer"
+
+
+# The pilots this run got out of a cage. A save from before runs recorded that shows who the Camp has.
+static func home_pilots(of_game) -> Array[String]:
+	var home: Array[String] = []
+	if not of_game.run.records_freed():
+		for pilot in RescueSite.PILOT_QUESTS.values():
+			if String(pilot) != _runner(of_game) and of_game.ctx.profile.has_pilot(String(pilot)):
+				home.append(String(pilot))
+		return home
+	for quest in of_game.run.freed():
 		var pilot := String(RescueSite.PILOT_QUESTS.get(quest, ""))
 		if pilot != "":
-			freed.append(pilot)
-	return freed
+			home.append(pilot)
+	return home
 
 
 func _build_picture(key) -> Node3D:
 	var picture := EndingStage.new()
 	_scene.add_child(picture)
-	picture.build(key, _freed_pilots(), _runner(), shell, Tuning.RADIUS)
+	picture.build(key, home_pilots(game), _runner(game), shell, Tuning.RADIUS)
 	picture.visible = false
 	return picture
 
@@ -475,7 +470,6 @@ func _advance_supper(at: float) -> void:
 	var rolling := phase == "credits"
 	_credits_back.visible = rolling
 	_credits_clip.visible = rolling
-	_credits_band.visible = true
 	_world_label.visible = false
 	_set_credits_copy(at)
 	if rolling:
@@ -486,7 +480,7 @@ func _advance_supper(at: float) -> void:
 
 func _roll_credits(p: float) -> void:
 	var view_h := get_viewport_rect().size.y
-	var height := view_h - HINT_BAND
+	var height := view_h - HINT_BAND - COPY_HEIGHT
 	if UiTokens.reduced_motion:
 		var page_count := maxi(1, _credits_pages.size())
 		var page_idx := mini(page_count - 1, int(p * float(page_count)))
@@ -502,10 +496,10 @@ func _roll_credits(p: float) -> void:
 
 
 func _set_credits_copy(credits_at: float) -> void:
-	var close: Array = Worlds.ENDING.close
+	var close := Worlds.ending_close(home_pilots(game))
 	var slot := int(credits_at / CREDITS_LINE_SECONDS)
 	_copy.visible = true
-	_copy.text = String(close[slot]) if slot < close.size() else String(Worlds.ENDING.sign)
+	_copy.text = close[slot] if slot < close.size() else String(Worlds.ENDING.sign)
 	if UiTokens.reduced_motion:
 		_copy.modulate.a = 1.0
 	else:
@@ -567,6 +561,7 @@ func _light(light: Dictionary) -> void:
 	_environment.ambient_light_color = light.ambient
 	_environment.ambient_light_energy = light.ambient_energy
 	_environment.fog_light_color = light.fog
+	_environment.fog_density = light.haze
 	_sun.light_color = light.sun
 	_sun.light_energy = light.sun_energy
 	_sun.rotation_degrees = light.sun_rotation

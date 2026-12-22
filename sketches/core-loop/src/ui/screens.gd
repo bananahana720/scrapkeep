@@ -64,7 +64,7 @@ const ENDING_HOLD := 1.0
 const PILOT_LINE := "Loose cannons, all of them. Pick one."
 const COMIC_PAGE_PATH := "res://src/ui/comic_page.gd"
 const COMIC_HEIGHT := 0.5
-const STAT_WORD_FONT := UiTokens.CAPTION
+const STAT_WORD_FONT := UiTokens.BODY
 const COMIC_MAX_HEIGHT := 540.0
 const COMIC_BODY_LINES := 3
 const COMIC_MIN_HEIGHT := 240.0
@@ -797,7 +797,8 @@ func _on_flow_changed(state: String) -> void:
 				_show_tip(game.flow.death_tip)
 			_show_chase()
 			_summary_stats()
-			_show_results_pilot()
+			if not game.flow.supper_due:
+				_show_results_pilot()
 			if game.flow.supper_due:
 				# The won run ends on people, so its numbers lead on to supper and nowhere else.
 				_action("supper", "key_enter", "To supper")
@@ -1582,7 +1583,8 @@ func _open_ending() -> void:
 	var ending_lines := PackedStringArray()
 	for row in Worlds.ROWS:
 		ending_lines.append_array(PackedStringArray(row.get("ending_log", [])))
-	ending_lines.append_array(PackedStringArray(Worlds.ENDING["close"]))
+	var home: Array = _ending_sequence_script().call("home_pilots", game)
+	ending_lines.append_array(PackedStringArray(Worlds.ending_close(home)))
 	_ending_body.text = "\n".join(ending_lines) + "\n\n" + String(Worlds.ENDING["sign"])
 	_ending.visible = true
 	_ending_left = ENDING_HOLD
@@ -2078,10 +2080,10 @@ func _stat_cell(chip: Array) -> VBoxContainer:
 	icon.modulate = icons.call("tint", chip[0], Palette.SAND)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size = Vector2(30.0, 30.0)
+	icon.custom_minimum_size = Vector2(36.0, 36.0)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(icon)
-	var value := _label(UiTokens.LABEL)
+	var value := _label(UiTokens.HEADING)
 	value.add_theme_font_override("font", UiFonts.mono())
 	value.text = chip[1]
 	row.add_child(value)

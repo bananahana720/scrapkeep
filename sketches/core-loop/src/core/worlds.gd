@@ -86,9 +86,23 @@ const ENDING := {
 		"Moss has a needle through my glove. Says supper won't mend it.",
 		"Tally laid the three leaves beside the repair sheet. The torn edges fit.",
 	],
+	# The pilot who has to be home for each closing line to be true, or "" for any run.
+	"close_about": ["", "tally"],
 	"sign": "Return trip entered. We filled in the time ourselves. Filed by the bay crew.",
 	"free_roll": {"skippable": true, "blocking": false},
 }
+
+# The closing lines that match the table. A run that brought nobody home has an empty place to show.
+static func ending_close(home: Array) -> Array[String]:
+	var lines: Array[String] = []
+	for i in ENDING.close.size():
+		var about := String(ENDING.close_about[i])
+		if about == "" or about in home:
+			lines.append(String(ENDING.close[i]))
+	if home.is_empty():
+		lines.append(String(BOSSES["mind"]["epitaph"]))
+	return lines
+
 
 static func row(world: int) -> Dictionary:
 	for r in ROWS:

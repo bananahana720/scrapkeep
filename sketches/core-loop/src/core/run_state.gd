@@ -164,6 +164,11 @@ func freed() -> Array:
 	return Array(extra.get(FREED_KEY, []))
 
 
+# A run that has recorded from its first stage answers for itself, even when it freed nobody.
+func records_freed() -> bool:
+	return extra.has(FREED_KEY)
+
+
 func _on_rescue_completed(quest: String) -> void:
 	var held := freed()
 	if not quest in held:
@@ -798,6 +803,8 @@ func _on_stage_entered(_index: int, retry: bool) -> void:
 	consumable_grace_left = 0.0
 	if retry:
 		return
+	if world == 0 and stage == 1 and not records_freed():
+		extra[FREED_KEY] = []
 	var model := Companion.new()
 	if model.from_dict(companion):
 		model.reset_escape()

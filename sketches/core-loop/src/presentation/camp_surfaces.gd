@@ -91,6 +91,11 @@ static func resolve(world_num: int, mat_name: String, unique := false) -> Materi
 	return null
 
 
+# The Dig's stone, timber and iron for a shape drawn outside the Dig.
+static func w2_material(slot: String) -> StandardMaterial3D:
+	return _w2_pbr_material(slot)
+
+
 static func _w2_pbr_material(slot: String) -> StandardMaterial3D:
 	if _w2_cache.has(slot):
 		return _w2_cache[slot] as StandardMaterial3D

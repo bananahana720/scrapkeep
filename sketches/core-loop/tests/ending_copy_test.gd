@@ -30,6 +30,8 @@ func _run() -> void:
 	_game.flow.enter_stage(StageDefs.COUNT, Vector3.ZERO, false)
 	await _frames(2)
 	_t.check("fixture has no Dig geometry", not _game.ctx.terrain.is_built(StageDefs.first_of(2)))
+	# Every closing line plays only for a run that brought Tally home.
+	_game.run.extra[_game.run.FREED_KEY] = ["isles"]
 	_force_win()
 	var seq = _game.screens.ending_sequence
 	if not _t.check("ending sequence starts", is_instance_valid(seq) and seq.active):
@@ -65,6 +67,10 @@ func _copy_table() -> void:
 	lines.append_array(Worlds.ENDING.close)
 	lines.append(Worlds.ENDING.sign)
 	_t.eq("close has two lines", Worlds.ENDING.close.size(), 2)
+	_t.eq("each closing line says who it is about", Worlds.ENDING.close_about.size(), Worlds.ENDING.close.size())
+	_t.eq("with Tally home both closing lines play", Worlds.ending_close(["tally"]), Worlds.ENDING.close)
+	_t.eq("without Tally the Tally line stays unsaid", Worlds.ending_close(["runner_gunner"]), [Worlds.ENDING.close[0]])
+	_t.eq("with nobody home the empty place is named", Worlds.ending_close([]), [Worlds.ENDING.close[0], Worlds.BOSSES.mind.epitaph])
 	var longest := 0
 	var fragment := false
 	for line in lines:
