@@ -186,8 +186,7 @@ static func _metal(side: int) -> StandardMaterial3D:
 
 static func _dark() -> StandardMaterial3D:
 	if not _metals.has("dark"):
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color.BLACK
+		var mat := Palette.solid(Color.BLACK)
 		mat.roughness = 1.0
 		mat.metallic_specular = 0.0
 		_metals["dark"] = mat
