@@ -224,6 +224,10 @@ func _use_swoop(_to_ball: Vector3) -> bool:
 	return dives > swoops and crossing_gap
 
 
+func attack_lead(to_ball: Vector3) -> float:
+	return SWOOP_WARN if _use_swoop(to_ball) else PRIMARY_WARN + DIVE
+
+
 func _commit(to_ball: Vector3) -> Node3D:
 	var is_swoop := _use_swoop(to_ball)
 	_swoop = is_swoop

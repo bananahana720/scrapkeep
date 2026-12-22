@@ -21,6 +21,7 @@ var _peak := 0.0
 var _left := 0.0
 var _life := 0.4
 var _notch_left := 0.0
+var _notch_scale := 1.0
 
 
 func _init() -> void:
@@ -30,15 +31,17 @@ func _init() -> void:
 	set_process(false)
 
 
-func flash(toward: Vector2, tint: Color, strength: float, seconds: float) -> void:
+# A wider `band` also draws a longer-lived, larger notch.
+func flash(toward: Vector2, tint: Color, strength: float, seconds: float, band := BAND) -> void:
 	direction = toward.normalized() if toward.length() > 0.01 else Vector2.ZERO
 	color = tint
-	_band = BAND
+	_band = band
+	_notch_scale = band / BAND
 	_peak = clampf(strength * minf(flash_scale, FlashGuard.info(1.0)), 0.0, 1.0)
 	_life = maxf(0.05, seconds)
 	_left = _life
 	alpha = _peak
-	_notch_left = NOTCH_S if direction != Vector2.ZERO else 0.0
+	_notch_left = NOTCH_S * _notch_scale if direction != Vector2.ZERO else 0.0
 	set_process(true)
 	queue_redraw()
 
@@ -92,21 +95,21 @@ func _process(delta: float) -> void:
 		set_process(false)
 
 
-static func notch_points(toward: Vector2, view: Vector2) -> PackedVector2Array:
+static func notch_points(toward: Vector2, view: Vector2, size_scale := 1.0) -> PackedVector2Array:
 	var dir := toward.normalized()
 	var half := view * 0.5 - Vector2.ONE * NOTCH_INSET
 	var to_side := half.x / absf(dir.x) if absf(dir.x) > 0.001 else INF
 	var to_top := half.y / absf(dir.y) if absf(dir.y) > 0.001 else INF
 	var tip := view * 0.5 + dir * minf(to_side, to_top)
-	var keep := NOTCH_INSET + NOTCH_WIDE * 0.5
+	var keep := NOTCH_INSET + NOTCH_WIDE * size_scale * 0.5
 	var out := Vector2(signf(dir.x), 0.0)
 	if to_side <= to_top:
 		tip.y = clampf(tip.y, keep, view.y - keep)
 	else:
 		tip.x = clampf(tip.x, keep, view.x - keep)
 		out = Vector2(0.0, signf(dir.y))
-	var base := tip - out * NOTCH_DEEP
-	var side := Vector2(-out.y, out.x) * NOTCH_WIDE * 0.5
+	var base := tip - out * NOTCH_DEEP * size_scale
+	var side := Vector2(-out.y, out.x) * NOTCH_WIDE * size_scale * 0.5
 	return PackedVector2Array([tip, base + side, base - side])
 
 
@@ -114,7 +117,7 @@ func _draw() -> void:
 	if alpha > 0.001:
 		_draw_bands()
 	if _notch_left > 0.0:
-		var wedge := notch_points(direction, size)
+		var wedge := notch_points(direction, size, _notch_scale)
 		draw_colored_polygon(wedge, UiTokens.INK)
 		wedge.append(wedge[0])
 		draw_polyline(wedge, Color(color, 1.0), UiTokens.FOCUS_EDGE, true)

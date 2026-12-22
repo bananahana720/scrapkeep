@@ -166,7 +166,9 @@ const JUICE := {
 		"near_m": 6.0, "near_kick": 0.6},
 	"rocket_jumped": {"kick": 0.8, "punch_fov": 8.0, "squash": 0.35},
 	"near_miss": {"punch_fov": -5.0, "grace_ms": 250},
-	"player_hit": {"edge_s": 0.4, "edge_alpha": 0.65, "squash": 0.18, "color": Palette.HAZARD},
+	"player_hit": {"edge_s": 0.4, "edge_alpha": 0.65, "squash": 0.18, "color": Palette.HAZARD,
+		# A big marked hit: a wider, longer flash, a knock from its side and armour flying off.
+		"big_edge_s": 0.8, "big_edge_alpha": 0.95, "big_band": 0.26, "big_kick": 0.8, "big_shards": 18},
 	"scrap_lost": {"pulse": -0.22},
 	"beacon_unsealed": {"punch_fov": 9.0},
 	"quick_break": {"fountain": 28, "rise": 7.0},

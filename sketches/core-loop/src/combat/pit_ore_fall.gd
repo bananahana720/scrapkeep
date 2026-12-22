@@ -11,7 +11,6 @@ const LEAD := 1.2
 const RADIUS := 5.0
 const BESIDE := 2.0 * RADIUS + 0.5
 const DROP := 34.0
-const SHARE := 0.2
 const SHOVE := 4.0
 const ROCK := 2.2
 const REST := 2.5
@@ -97,9 +96,9 @@ func _land(fall: Dictionary) -> void:
 	var target = _warden.target
 	if is_instance_valid(fall["ring"]):
 		if fall["ring"].contains(target.ball_position()):
-			hits += 1
 			var run: Vector3 = target.planar_velocity()
-			_warden.hit_player.emit(_warden.fleet.ctx.run.max_hp * SHARE, run.normalized() * SHOVE)
+			if _warden.deal_big_hit(run.normalized() * SHOVE):
+				hits += 1
 		fall["ring"].queue_free()
 	_rig.shatter_rock(fall["rock"])
 	_fact(FACT, fall["at"])

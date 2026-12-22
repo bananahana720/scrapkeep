@@ -14,6 +14,7 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const HotFloor := preload("res://src/combat/hot_floor.gd")
 
 signal counter_hit(amount: float, shove: Vector3)
 
@@ -42,9 +43,6 @@ const SLAG_LENGTH := 14.0
 const SLAG_WIDTH := 4.0
 const SLAG_SECONDS := 6.0
 const SLAG_WARN := 1.0
-const SLAG_DAMAGE := 4.0
-const MELTDOWN_SEAR_SHARE := 0.60
-const MELTDOWN_SEAR_MAX := 600
 const MELTDOWN_JET_LENGTH := 32.0
 const MELTDOWN_JET_WIDTH := 4.5
 const MELTDOWN_JET_HEIGHT := 20.0
@@ -54,7 +52,6 @@ const MELTDOWN_OVERHEAT_PULSES := 5
 const MELTDOWN_OVERHEAT_RADIUS := 8.0
 const MELTDOWN_OVERHEAT_WARN := 0.72
 const MELTDOWN_OVERHEAT_PERIOD := 0.50
-const MELTDOWN_OVERHEAT_MULT := 1.25
 const DAM_VENT_RADIUS := 6.5
 const DAM_VENT_HEIGHT := 12.0
 const DAM_VENT_WARN := 0.88
@@ -132,7 +129,7 @@ var _armed := 0.0
 var _judged := 0
 var _guard_scatter_frame := -1
 var _guard_paid_scatters := 0
-var _slag_burn := 0.0
+var _slag_floor := HotFloor.new()
 var _lens_clock := 0.0
 var _mount_clock := 0.0
 var _frozen_tick := -1
@@ -140,6 +137,10 @@ var _flaring := -1
 var _shrug_left := -1.0
 var _flare_picked := false
 var _bitten := -1
+
+
+func _harder(dial: String) -> float:
+	return ChallengeDials.stage_mult(dial if dial != "" else "warden.pulse_damage", stage)
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float, spec_ref := {}) -> void:
@@ -392,42 +393,12 @@ func _step_slag(delta: float) -> void:
 			if is_instance_valid(lane["node"]):
 				lane["node"].queue_free()
 			slag_lanes.erase(lane)
-	if slag_lanes.is_empty() or staggered() or target == null:
-		_slag_burn = 0.0
-		return
-	var ball_state = target.get("state")
+	var ball_state = target.get("state") if target != null and not staggered() and not slag_lanes.is_empty() else null
 	if ball_state != null and not ball_state.on_floor() and fleet != null and _over_slag(_ball()):
 		fleet.discover("slag_hop", _ball())
-	if ball_state == null or not ball_state.on_floor() or not _slag_burns(_ball()):
-		_slag_burn = 0.0
-		return
-	_slag_burn += SLAG_DAMAGE * delta
-	if _slag_burn >= SLAG_DAMAGE:
-		_slag_burn -= SLAG_DAMAGE
-		_meltdown_sear(_ball())
-		hit_player.emit(SLAG_DAMAGE * ChallengeDials.stage_mult("warden.slag_damage", stage), Vector3.ZERO)
-
-
-func _meltdown_sear(ball: Vector3) -> void:
-	if variant != "meltdown" or fleet == null or fleet.ctx == null or target == null:
-		return
-	if _ball_cruising():
-		return
-	var run = fleet.ctx.get("run")
-	if run == null or not run.armor_mode or run.mass < 1.0:
-		return
-	var sear := clampi(int(round(run.mass * MELTDOWN_SEAR_SHARE)), 0, MELTDOWN_SEAR_MAX)
-	if sear > 0:
-		run.lose_scrap(sear, ball, "warden")
-
-
-func _ball_cruising() -> bool:
-	if target == null:
-		return false
-	var tuning = target.get("tuning")
-	if tuning == null or not target.has_method("planar_velocity"):
-		return false
-	return target.planar_velocity().length() >= tuning.f("cruise")
+	var touching: bool = ball_state != null and ball_state.on_floor() and _slag_burns(_ball())
+	if _slag_floor.step(delta, touching):
+		deal_big_hit(Vector3.ZERO, "warden.slag_damage")
 
 
 func _is_mounted_dam() -> bool:
@@ -485,10 +456,8 @@ func _step_splash(delta: float, inside: bool) -> void:
 		_emit_ring_phase(_splash_instance, "W01", PHASE_STRIKE, 1.0, _splash_ring)
 		_splash_phase = PHASE_STRIKE
 		var ball := _ball()
-		if _splash_ring.contains(ball) and not _ball_cruising():
-			_meltdown_sear(ball)
-			var mult := MELTDOWN_OVERHEAT_MULT if _splash_overheat else 1.0
-			hit_player.emit(PULSE_DAMAGE * ChallengeDials.stage_mult("warden.pulse_damage", stage) * mult, Vector3.ZERO)
+		if _splash_ring.contains(ball):
+			deal_big_hit(Vector3.ZERO)
 		_cancel_splash(false)
 		return
 	_splash_ring = null
@@ -950,14 +919,16 @@ static func pulse_telegraph(at_stage := 0) -> float:
 func _pulse() -> void:
 	var ball := _ball()
 	var ring := telegraph()
-	last_pulse_lifted = ring != null and ring.contains(ball)
-	if last_pulse_lifted:
-		target.crowd_control("warden_pulse", Vector3.UP * PULSE_LIFT / get_physics_process_delta_time())
 	if is_instance_valid(_core_ring) and not _dead:
 		_strike_frames = STRIKE_FRAMES
+	# In the core the pulse is one blow: a refused one lifts nothing either.
+	var refused := false
 	if is_instance_valid(_core_ring) and _core_ring.contains(ball):
-		_meltdown_sear(ball)
-		hit_player.emit(PULSE_DAMAGE * ChallengeDials.stage_mult("warden.pulse_damage", stage), Vector3.ZERO)
+		refused = not deal_big_hit(Vector3.ZERO)
+	last_pulse_lifted = not refused and ring != null and ring.contains(ball)
+	if last_pulse_lifted:
+		var lift := DamageRule.shove(target.state.velocity, Vector3.UP * PULSE_LIFT)
+		target.crowd_control("warden_pulse", lift / get_physics_process_delta_time())
 	if _flaring >= 0:
 		_shrug_left = shrug_delay
 		if shrug_delay <= 0.0:

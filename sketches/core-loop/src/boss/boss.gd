@@ -1,5 +1,6 @@
 extends Node
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
@@ -650,7 +651,7 @@ func _crane_catch(i: int, ball: Vector3, magnet_at: Vector3) -> void:
 		var amount := clampi(int(round(ctx.run.mass * steal_share)), Rules.STEAL_MIN, steal_cap)
 		taken = ctx.run.lose_scrap(amount, ball, "crane")
 	if not reeling():
-		ctx.run.damage(ChallengeDials.damage("brindle", Rules.CRANE_DAMAGE, phase), "crane")
+		ctx.run.big_hit("crane", ChallengeDials.damage("brindle", 1.0, phase))
 		if not ctx.flow.in_play():
 			return
 	if taken <= 0:
@@ -682,6 +683,11 @@ func _tug(ball: Vector3, magnet_at: Vector3) -> void:
 	pull = pull.normalized() if pull.length() > 0.1 else Vector3.ZERO
 	var step := maxf(_delta, 1.0 / float(Engine.physics_ticks_per_second))
 	ctx.player.crowd_control("brindle_tug", (Vector3.UP * Rules.TUG_LIFT + pull * Rules.TUG_PULL) / step, false)
+
+
+# What one of his blows does to the ball, never costing it speed.
+func shove_ball(kind: String, dv: Vector3) -> void:
+	_shove_ball(kind, DamageRule.shove(ctx.player.state.velocity, dv))
 
 
 # Keep Engine.time_scale transitions from skewing knockback (dividing by _delta during hit-stop scales by 1/HIT_STOP_SCALE).
@@ -1208,8 +1214,7 @@ func _reel_sear(ball: Vector3, cause: String) -> void:
 func _slag_hit(h, ball: Vector3, skim := false) -> void:
 	if not skim:
 		_reel_sear(ball, "brindle_slag")
-	var dmg := ChallengeDials.damage("brindle", Rules.SLAG_DAMAGE, phase) * (Rules.SKIM_SLAG_MULT if skim else 1.0)
-	ctx.run.damage(dmg, "brindle_slag")
+	ctx.run.big_hit("brindle_slag", ChallengeDials.damage("brindle", 1.0, phase) * (Rules.SKIM_SLAG_MULT if skim else 1.0))
 	if not ctx.flow.in_play():
 		return
 	_grace[h.get_instance_id()] = clock + Rules.SLAG_GRACE
@@ -1226,7 +1231,7 @@ func _slag_hit(h, ball: Vector3, skim := false) -> void:
 			break
 	var v: Vector3 = ctx.player.state.velocity
 	var up := maxf(0.0, Rules.SLAG_BOUNCE_UP - v.y)
-	_shove_ball("brindle_slag", Vector3.UP * up + way * Rules.SLAG_BOUNCE_OUT)
+	shove_ball("brindle_slag", Vector3.UP * up + way * Rules.SLAG_BOUNCE_OUT)
 
 
 func _clear_arc(from: Vector3, launch: Vector3) -> bool:
@@ -1409,8 +1414,7 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 func _charge_hit(h, ball: Vector3, skim := false) -> void:
 	if not skim:
 		_reel_sear(ball, "brindle_charge")
-	var dmg := Rules.CHARGE_DAMAGE if skim else ChallengeDials.damage("brindle", Rules.CHARGE_DAMAGE, phase)
-	ctx.run.damage(dmg, "brindle_charge")
+	ctx.run.big_hit("brindle_charge", 1.0 if skim else ChallengeDials.damage("brindle", 1.0, phase))
 	if not ctx.flow.in_play():
 		return
 	_grace[h.get_instance_id()] = clock + Rules.CHARGE_GRACE
@@ -1421,7 +1425,7 @@ func _charge_hit(h, ball: Vector3, skim := false) -> void:
 	var v: Vector3 = ctx.player.state.velocity
 	var along: float = v.dot(h.heading)
 	var up := maxf(0.0, Rules.CHARGE_SHOVE_UP - v.y)
-	_shove_ball("brindle_charge", away * Rules.CHARGE_SHOVE_SIDE + Vector3.UP * up - h.heading * minf(0.0, along))
+	shove_ball("brindle_charge", away * Rules.CHARGE_SHOVE_SIDE + Vector3.UP * up - h.heading * minf(0.0, along))
 	ship.hull.add_collision_exception_with(ctx.player.body())
 	ship.follow_shoved_rider(ctx.player.body())
 	_ghost_until = clock + Rules.CHARGE_GRACE

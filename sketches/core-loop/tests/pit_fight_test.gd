@@ -86,6 +86,7 @@ func _initialize() -> void:
 			await _misses()
 		if parts.is_empty() or "ore" in parts:
 			_ore_marks()
+			_ore_damage()
 		if parts.is_empty() or "retry" in parts:
 			await _retry_fall()
 		if parts.is_empty() or "fight" in parts:
@@ -322,6 +323,45 @@ func _ore_marks() -> void:
 				straight == leading and clear and not early and ore.landed == 2 and ore.hits == 0,
 				"phase %d, %.0f m/s" % [phase, run.length()])
 			ore.clear()
+
+
+# Drive the real ore ring through the Warden's damage signal, including the shared hit gap.
+func _ore_damage() -> void:
+	var state = game.run
+	var mass: float = state.mass
+	var armor: bool = state.armor_mode
+	state.armor_mode = true
+	state.grant_start_mass(0.0)
+	state.advance(1.0)
+	var before: float = state.hp
+	var fast := Vector3.BACK * 24.0
+	var hits := _take_ore(fast)
+	t.check("a marked ore strike hurts at speed even with a larger hull",
+		hits == 1 and is_equal_approx(before - state.hp, 28.0), "lost %.2f, hits %d" % [before - state.hp, hits])
+	state.advance(0.79)
+	before = state.hp
+	hits = _take_ore(Vector3.ZERO)
+	t.check("a second rock inside the shared gap costs nothing", hits == 0 and state.hp == before,
+		"lost %.2f, hits %d" % [before - state.hp, hits])
+	state.advance(0.01)
+	state.grant_start_mass(1000.0)
+	before = state.hp
+	hits = _take_ore(Vector3.ZERO)
+	t.check("when the gap ends armour takes half the marked ore hit",
+		hits == 1 and is_equal_approx(before - state.hp, 14.0), "lost %.2f, hits %d" % [before - state.hp, hits])
+	state.armor_mode = armor
+	state.grant_start_mass(mass)
+
+
+func _take_ore(velocity: Vector3) -> int:
+	var ore := Ore.new(pit.rig, warden)
+	var from: Vector3 = pit.rig.run_up(0) + pit.rig.bearings[0] * 38.0 + Vector3.UP
+	player.reset_to(from, velocity)
+	ore.step(4.0, true, Hoist.Phase.SWARM)
+	player.reset_to(from + velocity * 1.2, velocity)
+	ore.step(1.21, false, Hoist.Phase.SWARM)
+	ore.clear()
+	return ore.hits
 
 
 # A retry between the prop breaking and the cage landing must not leave a second deck over the new shaft.
