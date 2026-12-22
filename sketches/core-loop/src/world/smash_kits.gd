@@ -16,6 +16,8 @@ const KNOCK_EVERY := 3
 const WAKE_M := 30.0
 ## The node name of what an enemy wears.
 const COSTUME := "Costume"
+## What a broken wall leaves is named after the wall, with this behind it.
+const RUBBLE := "_rubble"
 
 # size: the solid box, its foot on the floor. parts: a model whose Part nodes fly off when it breaks.
 const KITS := {
@@ -191,7 +193,7 @@ static func dress_wall(parent: Node3D, body: Node3D, kit_id: String, size: Vecto
 	_model(body, kit.model, drop)
 	return func(at: Transform3D, along: Vector3) -> void:
 		var broken := Node3D.new()
-		broken.name = body.name + "_broken"
+		broken.name = body.name + RUBBLE
 		parent.add_child(broken)
 		broken.global_transform = at
 		_model(broken, kit.remains, drop)
