@@ -198,7 +198,6 @@ const CORE_ROW_TABLES = {
     "ROWS",
     "WORLD_TWO_COLD_OPEN",
     "WORLD_THREE_COLD_OPEN",
-    "KEST_RESCUE_BANTER",
   ],
   "src/core/pilot_story.gd": ["CHAPTERS"],
   "src/core/event_kinds.gd": ["LOOT_ROWS"],

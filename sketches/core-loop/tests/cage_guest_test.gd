@@ -61,10 +61,23 @@ func _one(row: Dictionary) -> void:
 
 	_rescued.clear()
 	_moments.clear()
-	rescue.cage(quest).fire()
-	rescue.cage(quest).tick(RescueSites.BREAK_SECONDS + 0.1)
+	var cage = rescue.cage(quest)
+	var ahead: Vector3 = -_game.camera.yaw_basis().z
+	ahead = Vector3(ahead.x, 0.0, ahead.z).normalized()
+	var ball: Vector3 = cage.global_position - ahead * 5.0
+	_game.player.reset_to(_game.ctx.terrain.drop_point(ball.x, ball.z, 1.05), Vector3.ZERO)
+	for i in 10:
+		await physics_frame
+	cage.fire()
+	cage.tick(RescueSites.BREAK_SECONDS + 0.1)
+	_t.check("%s: no other goal while they say thank you" % quest, rescue.thanking() and _game.hud.detour_reading({"id": "find_warden"}).is_empty())
+	_t.check("%s: they are out of the cage" % quest, _game.presentation.neighbours.freed() != null and cage.find_child("CageGuest", true, false) == null)
 	_t.eq("%s: opening it for a neighbour still completes the rescue" % quest, _rescued, [quest])
-	_t.check("%s: and the right one says thank you" % quest, _moments == [["cage_thanks", {"by": row["who"]}]], str(_moments))
+	_t.check("%s: nobody thanks before they stand in the open" % quest, _moments.is_empty(), str(_moments))
+	for i in roundi((RescueSites.THANKS_S + 0.5) * Engine.physics_ticks_per_second):
+		await physics_frame
+	_t.check("%s: three seconds later the goals are back" % quest, not rescue.thanking())
+	_t.check("%s: and the right one says thank you once, seen by the ball" % quest, _moments == [["cage_thanks", {"by": row["who"]}]], str(_moments))
 
 
 func _expect_guest(quest: String, why: String) -> void:

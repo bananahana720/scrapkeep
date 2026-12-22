@@ -1801,6 +1801,8 @@ func detour_reading(goal: Dictionary) -> Dictionary:
 	var ball: Vector3 = game.player.shown_position()
 	var warden = game.flow.warden if is_instance_valid(game.flow.warden) else null
 	var rescue = game.world.get("rescue")
+	if rescue != null and rescue.thanking():
+		return {}
 	if rescue != null:
 		for waiting in rescue.waiting():
 			var at: Vector3 = waiting["at"]

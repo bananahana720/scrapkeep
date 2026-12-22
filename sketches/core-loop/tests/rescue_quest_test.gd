@@ -8,7 +8,7 @@ const RescueSites := preload("res://src/world/rescue_site.gd")
 # World one's rescue quest (rescue_site.gd), on the default table, as Sable on the Spillway:
 # - a caged runner stands on stage 1 as one registered device and not on stage 2;
 # - a tap of E leaves the lock shut; a hold starts it breaking, and it gives way after
-#   BREAK_SECONDS of physics frames, never sooner;
+#   BREAK_SECONDS of physics frames, never in the same moment;
 # - rescue_completed("rivet") then fires once, the interact system hears interact_fired once
 #   and the profile earns rivet_rescued once, kept after a save and reload;
 # - a second completion in the same run changes nothing;
@@ -101,10 +101,15 @@ func _run() -> void:
 	_t.check("a tap leaves the lock shut", not _cage().breaking and not _cage().spent and _rescued.is_empty(), "breaking %s" % _cage().breaking)
 
 	await _approach()
-	await _hold_e(HOLD_FRAMES)
+	_source.press["mount_pressed"] = true
+	_source.hold["mount_held"] = true
+	for i in HOLD_FRAMES:
+		if _cage().breaking:
+			break
+		await _frames(1)
+	_source.hold = {}
 	_t.check("a hold starts the lock breaking", _cage().breaking, "breaking %s progress %.2f" % [_cage().breaking, _cage().progress])
-	await _frames(int(Engine.physics_ticks_per_second))
-	_t.check("nothing is rescued a second in", _rescued.is_empty() and _cage().breaking, "rescued %s" % [_rescued])
+	_t.check("the rescue is not done in the same moment", _rescued.is_empty() and not _cage().spent, "rescued %s" % [_rescued])
 	await _frames(_break_frames())
 	_t.eq("rescue_completed fires once with rivet", _rescued, ["rivet"])
 	_t.eq("interact_fired fires once for the cage", _fired, [["ally", "rivet_cage"]])

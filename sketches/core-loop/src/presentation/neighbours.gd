@@ -6,6 +6,7 @@ extends Node3D
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const FloatFlock := preload("res://src/presentation/float_flock.gd")
+const FreedShow := preload("res://src/presentation/freed_show.gd")
 
 const LOOK_EVERY_S := 0.15
 const SMASH_MPS := 15.0
@@ -38,6 +39,8 @@ var _look_wait := 0.0
 var _sound_wait := 0.0
 var _enemies := PackedVector3Array()
 var _marks: Array[Node] = []
+var _freed: FreedShow
+var _thanked := false
 
 
 func setup(context) -> void:
@@ -74,6 +77,43 @@ func somebody(kind: String) -> Node3D:
 	return body
 
 
+# A cage broke open. Its body comes out here, from where it sat, and shows itself to the ball.
+func let_out(body: Node3D, animator: AnimationPlayer, who: String) -> void:
+	_drop_freed()
+	_freed = FreedShow.new()
+	_freed.name = "Freed"
+	add_child(_freed)
+	_thanked = false
+	_freed.setup(body, animator, who, ctx.player.shown_position(), ctx.player.state.velocity, _ground(ctx.terrain.stage))
+
+
+# The one who has just been freed, as long as they are about.
+func freed() -> FreedShow:
+	return _freed
+
+
+func _drop_freed() -> void:
+	if _freed != null:
+		_freed.queue_free()
+		_freed = null
+
+
+func _step_freed(delta: float) -> void:
+	if _freed == null:
+		return
+	_freed.step(minf(delta, 0.1), ctx.player.shown_position(), ctx.player.state.velocity)
+	if not _thanked and _freed.seen_by(get_viewport().get_camera_3d()):
+		_thanked = true
+		ctx.events.moment_seen.emit("cage_thanks", {"by": _freed.who})
+	if _freed.over():
+		_drop_freed()
+
+
+func _ground(stage: int) -> Callable:
+	var ground: Callable = ctx.terrain.ground_callable(stage)
+	return func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y
+
+
 func _smashed(at: Vector3) -> void:
 	flock.scare(at)
 
@@ -82,10 +122,10 @@ func _people(stage: int) -> void:
 	for view in _views:
 		view.queue_free()
 	_views.clear()
-	var ground: Callable = ctx.terrain.ground_callable(stage)
+	_drop_freed()
 	var map_id := String(ctx.stages.of(stage).map)
 	flock.setup(AmbientKinds.floats_in(map_id), ctx.run.run_seed + stage,
-		func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y,
+		_ground(stage),
 		func(at: Vector3) -> float:
 			var under: Dictionary = ctx.terrain.material_at(at)
 			return float(under["surface_y"]) if under.get("material", "") == "water" else -INF,
@@ -98,7 +138,10 @@ func _people(stage: int) -> void:
 
 func _process(delta: float) -> void:
 	visible = ctx.flow.in_play() and not ctx.flow.boss_active
-	if not visible or _views.is_empty():
+	if not visible:
+		return
+	_step_freed(delta)
+	if _views.is_empty():
 		return
 	_look_wait -= delta
 	if _look_wait <= 0.0:

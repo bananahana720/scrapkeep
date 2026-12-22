@@ -20,6 +20,9 @@ const GONE_S := 7.0
 const TURN_RATE := 9.0
 const LOOK_AHEAD := [0.0, 12.0, 24.0, 36.0]
 const STEP_UP := 0.9
+# Ground that falls or rises more than this within one stride of STRIDE_M ends there: an edge or a wall.
+const EDGE_M := 2.0
+const STRIDE_M := 2.0
 
 enum { FLUNG, RUN, GO, GONE }
 
@@ -104,6 +107,8 @@ func _flung(dt: float, ball: Vector3, level: Vector3) -> void:
 	vel = Vector3(now.x, vel.y - GRAVITY * dt, now.z)
 	pos += vel * dt
 	spin = TAU * clampf(t / _air_s, 0.0, 1.0)
+	if t > _air_s + 0.4:
+		pos = _place(ball)
 	if vel.y < 0.0 and pos.y <= _ground(pos):
 		pos.y = _ground(pos)
 		spin = 0.0
@@ -140,15 +145,31 @@ func _go(dt: float, ball: Vector3) -> void:
 func _walk(dt: float, want: Vector3, pull: float) -> void:
 	var now := _flat(vel).move_toward(want, pull * dt)
 	var next := pos + now * dt
-	if _ground(next) - pos.y > maxf(STEP_UP, now.length() * dt * 1.5):
+	var rise := _ground(next) - pos.y
+	if rise > maxf(STEP_UP, now.length() * dt * 1.5) or rise < -EDGE_M:
 		now = Vector3.ZERO
 		next = pos
 	vel = now
 	pos = Vector3(next.x, move_toward(pos.y, _ground(next), maxf(12.0, now.length() * 2.0) * dt), next.z)
 
 
+# Where they want to be: beside the ball's line and ahead of it, as far as the ground carries them there.
 func _place(ball: Vector3) -> Vector3:
-	return ball + _way * (AHEAD_M + maxf(0.0, _pace - RUN_MPS) * LEAD_S) + _across() * side * OUT_M
+	var out := _firm(ball, _across() * side, OUT_M)
+	return _firm(out, _way, AHEAD_M + maxf(0.0, _pace - RUN_MPS) * LEAD_S)
+
+
+func _firm(from: Vector3, way: Vector3, far: float) -> Vector3:
+	var at := Vector3(from.x, _ground(from), from.z)
+	var gone := 0.0
+	while gone < far:
+		var next := at + way * minf(STRIDE_M, far - gone)
+		next.y = _ground(next)
+		if absf(next.y - at.y) > EDGE_M:
+			break
+		at = next
+		gone += STRIDE_M
+	return at
 
 
 func _face(to: Vector3, rate: float, dt: float) -> void:

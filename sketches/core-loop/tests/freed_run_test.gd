@@ -22,6 +22,7 @@ func _initialize() -> void:
 	for turn: float in [-0.9, 0.9]:
 		_is_seen(60, 15.0, 1.5, turn)
 	_takes_the_side_with_room()
+	_stays_on_firm_ground()
 	_goes_home()
 	quit(_t.verdict())
 
@@ -89,6 +90,25 @@ func _takes_the_side_with_room() -> void:
 		_t.check("a wall at x %d: they land and run on the other side" % (walled * 3), run.pos.x * walled < 0.0 and not inside, "%.1f" % run.pos.x)
 	var edge := func(x: float, _z: float) -> float: return -20.0 if x > 4.0 else 0.0
 	_t.eq("nor over an edge", FreedRun.roomier_side(edge, Vector3.UP, Vector3.BACK, -1.0), 1.0)
+
+
+# A cage hangs out over an edge: nobody is flung into the depth, whether the ball stops there or turns along it.
+func _stays_on_firm_ground() -> void:
+	var edge := func(_x: float, z: float) -> float: return -200.0 if z > 3.0 else 0.0
+	for pace: float in [0.0, 8.0, 20.0]:
+		var run := FreedRun.new()
+		var ball := Vector3(0.0, 1.0, -2.0)
+		run.setup(Vector3(0.0, 0.0, 0.0), ball, Vector3(0.0, 0.0, pace), edge)
+		var lowest := 0.0
+		var seen := 0.0
+		for i in 180:
+			var v := Vector3(0.0, 0.0, pace) if ball.z < 0.0 else Vector3.ZERO
+			ball += v / 60.0
+			run.step(1.0 / 60.0, ball, v)
+			lowest = minf(lowest, run.pos.y)
+			seen += 1.0 / 60.0 if _seen(run.pos, ball, 0.0) else 0.0
+		_t.check("an edge ahead at %d m/s: they stay on the ground" % pace, lowest > -0.5 and run.pos.z < 3.5, "%.1f m, z %.1f" % [lowest, run.pos.z])
+		_t.check("an edge ahead at %d m/s: and in the picture" % pace, seen > 2.0, "%.2f s" % seen)
 
 
 func _goes_home() -> void:

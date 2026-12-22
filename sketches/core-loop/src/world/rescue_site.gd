@@ -16,28 +16,26 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MomentRows := preload("res://src/core/moment_rows.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const MODEL := "res://assets/models/world_one/rescue_cage.glb"
 const SCARF := "res://assets/models/world_one/rescue_keeper_scarf.glb"
 const SCARF_AT := Vector3(1.4, 2.55, 1.4)
 const REQUIRED := ["CageFrame", "CageGate", "CageLatch", "CageSeat"]
 const PILOT_QUESTS := {"rivet": "runner_gunner", "dig": "demolitions_caster"}
-const UNLOCK_CLIP := "unlock"
-const IDLE_CLIP := "idle_loop"
-const POSE_BLEND_FREED := "big_cheer"
 const POSE_BLEND := 0.15
-const FREE_MOVE := 0.45
-# What a neighbour does where a pilot slumps, heaves and cheers.
-const GUEST_CLIPS := {"slump": "idle", "heave": "react", "big_cheer": "move"}
+# What a neighbour does where a pilot slumps and heaves.
+const GUEST_CLIPS := {"slump": "idle", "heave": "react"}
 const GUEST_SEAT := Vector3(0.0, 1.3, -0.25)
-const GUEST_OUT := Vector3(0.0, 0.0, 2.6)
-const GUEST_HOME := Vector3(9.0, 0.0, 2.6)
-const GUEST_THANKS_S := 1.4
-const GUEST_WALK_S := 4.0
+const PILOT_SEAT := Vector3(0.0, 1.25, -0.25)
 static var model_path := MODEL
 static var scarf_path := SCARF
 
 
-const BREAK_SECONDS := 2.0
+# The door flies on the hit itself. This is how long whoever sits there takes to get up.
+const BREAK_SECONDS := 0.25
+# For this long after a cage opens nothing else asks for a look: no new goal, no new attack, no new arrival.
+const THANKS_S := 3.0
 const RING_RADIUS := 4.0
 # A cage on a gallows.
 const GALLOWS_OVER_M := 7.5
@@ -57,6 +55,7 @@ var _sat := {}
 var _pending_specs: Array = []
 var _pending_stage_id := -1
 var _entry_skip_frame := -1
+var _thanks_left := 0.0
 var _loading_paths: Array[String] = []
 
 
@@ -77,7 +76,6 @@ class Cage extends "res://src/world/device.gd":
 	var _animator: AnimationPlayer
 	var _pose := ""
 	var _freed_now := false
-	var _free_tween: Tween
 	var _scarf: Node3D
 	var _sling: Node3D
 	var _hang := Vector3.ZERO
@@ -251,7 +249,7 @@ class Cage extends "res://src/world/device.gd":
 		elif class_id != "":
 			_pilot = Node3D.new()
 			_pilot.name = "RescuedPilot"
-			_pilot.position = Vector3(0.0, 1.25, -0.25)
+			_pilot.position = PILOT_SEAT
 			_pilot.scale = Vector3.ONE * 1.6
 			add_child(_pilot)
 			var pres = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
@@ -261,8 +259,6 @@ class Cage extends "res://src/world/device.gd":
 			_animator = fitted.get("animator")
 			if shared_assets == null:
 				assets.free()
-			if _animator != null:
-				_animator.animation_finished.connect(_on_pilot_clip_done)
 
 	func _seat_guest() -> void:
 		var pres = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
@@ -276,12 +272,6 @@ class Cage extends "res://src/world/device.gd":
 			return
 		_pilot.add_child(body)
 		_animator = body.find_child("AnimationPlayer", true, false) as AnimationPlayer
-
-	func _on_pilot_clip_done(clip: StringName) -> void:
-		var cheer_done := String(clip) == POSE_BLEND_FREED and spent
-		if (String(clip) == UNLOCK_CLIP or cheer_done) and _animator.has_animation(IDLE_CLIP):
-			_pose = IDLE_CLIP
-			_animator.play(IDLE_CLIP, 0.1)
 
 	func _build_freed_walls() -> void:
 		var steel := PropMeshes.salvage_wear_material(Palette.CHARCOAL.lightened(0.06), Palette.STEEL, Palette.CHARCOAL, 0.66, 0.44, 0.0, "cage_freed_iron")
@@ -313,20 +303,20 @@ class Cage extends "res://src/world/device.gd":
 				_add_part(wall, rail_mesh, Vector3(0.0, y, 0.0), steel)
 
 	func _visual_state() -> void:
-		_bars.visible = not spent
+		var open := spent or breaking
+		_bars.visible = not open
 		if _scarf != null:
 			_scarf.visible = spent
 		if _model_gate != null:
-			_model_gate.visible = not spent
+			_model_gate.visible = not open
 		if _open_walls != null:
-			_open_walls.visible = spent
+			_open_walls.visible = open
 		if _freed_wall != null:
-			_freed_wall.visible = spent
-			_freed_wall.rotation.x = PI * 0.5 if spent else 0.0
+			_freed_wall.visible = open
+			_freed_wall.rotation.x = PI * 0.5 * (1.0 if spent else lerpf(0.4, 1.0, clampf(progress / BREAK_SECONDS, 0.0, 1.0))) if open else 0.0
 		if _latch == null:
 			return
 		var fill := clampf(progress / BREAK_SECONDS, 0.0, 1.0)
-		_bars.position.y = fill * 0.75 if breaking else 0.0
 		_latch.rotation.z = fill * PI * 0.5 if breaking else 0.0
 		_signal.albedo_color = Palette.ARC if spent else (Palette.SAND if breaking else Palette.SLATE)
 		_signal.emission_enabled = true
@@ -336,11 +326,9 @@ class Cage extends "res://src/world/device.gd":
 			_place_pilot(fill)
 		if breaking:
 			_freed_now = true
-		var pose := "big_cheer" if spent else ("heave" if breaking else "slump")
-		if spent and _freed_now and _animator != null and _animator.has_animation(UNLOCK_CLIP):
-			pose = UNLOCK_CLIP if _pose != IDLE_CLIP else IDLE_CLIP
-		elif spent and _pose == IDLE_CLIP:
-			pose = IDLE_CLIP
+		if _pilot == null:
+			return
+		var pose := "heave" if breaking else "slump"
 		if guest != "":
 			pose = GUEST_CLIPS.get(pose, "idle")
 		if pose != _pose and _animator != null and _animator.has_animation(pose):
@@ -348,47 +336,24 @@ class Cage extends "res://src/world/device.gd":
 			_pose = pose
 			_animator.play(pose, blend)
 
-	# Out, a moment to say thank you, then home, off to the side of the way the ball came.
-	func _place_guest() -> void:
-		if not spent:
-			_pilot.position = GUEST_SEAT + Vector3.UP * (0.25 if breaking else 0.0)
-			_pilot.rotation.y = PI
-			return
-		if _free_tween != null:
-			return
-		if not _freed_now or not is_inside_tree():
-			_pilot.visible = false
-			return
-		_free_tween = create_tween()
-		_free_tween.tween_property(_pilot, "position", GUEST_OUT, FREE_MOVE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_free_tween.tween_interval(GUEST_THANKS_S)
-		_free_tween.tween_property(_pilot, "rotation:y", PI * 1.5, 0.3)
-		_free_tween.tween_property(_pilot, "position", GUEST_HOME, GUEST_WALK_S)
-		_free_tween.tween_property(_pilot, "scale", Vector3.ONE * 0.01, 0.3)
-		_free_tween.tween_callback(_pilot.hide)
-
 	func _place_pilot(fill: float) -> void:
-		if guest != "":
-			_place_guest()
+		if spent:
+			_let_out()
 			return
-		if not spent:
-			if _free_tween != null:
-				_free_tween.kill()
-				_free_tween = null
-			_pilot.position = Vector3(0.0, 1.25 + (0.25 if breaking else 0.0), -0.25)
-			_pilot.rotation.y = PI + (0.2 * sin(fill * TAU) if breaking else 0.0)
-			return
-		if _free_tween != null and _free_tween.is_valid():
-			return
-		var rest := Vector3(0.0, 1.6, 2.1)
-		if _pilot.position.is_equal_approx(rest) or not _freed_now or not is_inside_tree() \
-				or EnemyMotion.motion_scale <= 0.0:
-			_pilot.position = rest
-			_pilot.rotation.y = PI
-			return
-		_free_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_free_tween.tween_property(_pilot, "position", rest, FREE_MOVE)
-		_free_tween.tween_property(_pilot, "rotation:y", PI, FREE_MOVE)
+		_pilot.position = (GUEST_SEAT if guest != "" else PILOT_SEAT) + Vector3.UP * (0.25 if breaking else 0.0)
+		_pilot.rotation.y = PI + (0.2 * sin(fill * TAU) if breaking else 0.0)
+
+	# Out of the cage and into the open, where the ball sees them (neighbours.gd). An old cage stands empty.
+	func _let_out() -> void:
+		var body := _pilot
+		_pilot = null
+		var pres = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
+		var people = pres.get("neighbours") if pres != null else null
+		if _freed_now and is_inside_tree() and people != null:
+			people.let_out(body, _animator, owner_site.who_in(quest))
+		else:
+			body.queue_free()
+		_animator = null
 
 	func ready_now() -> bool:
 		return not spent and not breaking and _drop < 0.0
@@ -526,7 +491,8 @@ func _settle_loads() -> void:
 	_loading_paths.clear()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_thanks_left -= delta
 	if _pending_specs.is_empty():
 		return
 	if Engine.get_process_frames() <= _entry_skip_frame:
@@ -561,6 +527,7 @@ func _exit_tree() -> void:
 
 
 func clear() -> void:
+	_thanks_left = 0.0
 	_pending_specs.clear()
 	_pending_stage_id = -1
 	var defer_free: bool = ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and is_inside_tree()
@@ -584,6 +551,16 @@ func clear() -> void:
 # one of the park's neighbours is. This is their kind, "" while the cage is the pilot's own.
 func guest_in(quest: String) -> String:
 	return String(_sat.get(quest, {}).get("kind", ""))
+
+
+# The person the lines know: the neighbour in the cage, else its pilot.
+func who_in(quest: String) -> String:
+	return String(_sat.get(quest, {}).get("who", MomentRows.RESCUES.get(quest, quest)))
+
+
+# Somebody has just been freed. The player looks at them now, and nothing else should ask for a look.
+func thanking() -> bool:
+	return _thanks_left > 0.0
 
 
 func _seat(spec: Dictionary) -> void:
@@ -631,6 +608,8 @@ func complete(quest: String) -> void:
 		var found = cage(quest)
 		var at: Vector3 = found.global_position if found != null else Vector3.ZERO
 		ctx.run.add_scrap(salvage, at)
+	_thanks_left = THANKS_S
+	AttackBudget.hold_new(THANKS_S)
+	if ctx.root != null and ctx.root.get("world") != null and ctx.root.world.get("events") != null:
+		ctx.root.world.events.hold_new(THANKS_S)
 	ctx.events.rescue_completed.emit(quest)
-	if guest_in(quest) != "":
-		ctx.events.moment_seen.emit("cage_thanks", {"by": _sat[quest]["who"]})

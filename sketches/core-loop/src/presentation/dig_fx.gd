@@ -85,8 +85,6 @@ func bind_context(ctx, stage: int) -> void:
 			ctx.events.boss_arena_entered.connect(_dismiss_cards)
 		if ctx.events.has_signal("flow_changed"):
 			ctx.events.flow_changed.connect(_on_flow_changed)
-		if ctx.events.has_signal("rescue_completed"):
-			ctx.events.rescue_completed.connect(_on_rescue_completed)
 		ctx.terrain.stage_freed.connect(_on_stage_freed)
 	_on_stage_entered(stage, false)
 
@@ -116,8 +114,6 @@ func _on_stage_freed(stage: int) -> void:
 		_ctx.events.boss_arena_entered.disconnect(_dismiss_cards)
 	if _ctx.events.has_signal("flow_changed") and _ctx.events.flow_changed.is_connected(_on_flow_changed):
 		_ctx.events.flow_changed.disconnect(_on_flow_changed)
-	if _ctx.events.has_signal("rescue_completed") and _ctx.events.rescue_completed.is_connected(_on_rescue_completed):
-		_ctx.events.rescue_completed.disconnect(_on_rescue_completed)
 	_dismiss_cards()
 	active = false
 	set_process(false)
@@ -137,24 +133,6 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 		if not card.is_empty():
 			_cold_open_shown = true
 			_enqueue(card)
-
-
-func _on_rescue_completed(quest_id: String) -> void:
-	if not active or _map == null or not ("park" in _map):
-		return
-	var matched := false
-	for row in _map.park.get("rescue_rows", []):
-		if String(row.get("quest", "")) == quest_id:
-			matched = true
-			break
-	if not matched:
-		return
-	var world = _ctx.root.get("world") if _ctx != null and _ctx.get("root") != null else null
-	var rescue = world.get("rescue") if world != null else null
-	if rescue != null and rescue.has_method("guest_in") and rescue.guest_in(quest_id) != "":
-		return
-	for beat in LoreRows.kest_rescue_banter():
-		_enqueue(beat)
 
 
 func _deactivate() -> void:
