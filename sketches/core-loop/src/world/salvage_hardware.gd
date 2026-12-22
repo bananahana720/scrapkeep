@@ -41,7 +41,12 @@ static func part(parent: Node3D, key: String, maker: Callable, far := 220.0, sha
 	return view
 
 
-static func badge(parent: Node3D, shape: String, far := 160.0) -> MeshInstance3D:
+# The pictures on the signs that a seal says in fewer strokes.
+const SEAL_OF := {"mast": "radio", "flood": "chevron"}
+
+
+static func badge(parent: Node3D, picture: String, far := 160.0) -> MeshInstance3D:
+	var shape: String = SEAL_OF.get(picture, picture)
 	return part(parent, "Seal_" + shape, func() -> ArrayMesh: return new().seal(shape), far)
 
 

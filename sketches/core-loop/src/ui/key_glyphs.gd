@@ -1,6 +1,7 @@
 extends Control
 
 const AbilityState := preload("res://src/core/ability_state.gd")
+const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -11,35 +12,53 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 
 
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
-const FieldTips := preload("res://src/ui/field_tips.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
-const BOOST_WAIT_MAX := 20.0
+const PigRun := preload("res://src/world/pig_run.gd")
+# Done once, the boost key is not said again at the next hump.
+const BOOST_REST := 20.0
 
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
-const BALL_VERBS := ["boost", "interact", "jump"]
+const BALL_VERBS := ["boost", "interact", "jump", LUNCH]
 const RETICLE_VERBS := ["ultimate", "recall", "bail"]
 const ULTIMATE_EXITS := {
 	"windup": {"verb": "recall", "word": "CANCEL"},
 	"flight": {"verb": "bail", "word": "BAIL OUT"},
 }
 const LETGO := "letgo"
+# The second lunch: once a run, when health first runs low. The track under its key says hold.
+const LUNCH := "lunch"
+const LUNCH_SHOWN := 10.0
 const LETGO_WORD := "LET GO"
+# The key and a picture say what a press does. Only a way out keeps its word: it is read once, in a hurry.
+const WORDED := [LETGO, "recall", "bail"]
+const PICTURES := {LETGO: "arrow", "ultimate": "star", LUNCH: "plus"}
+# The boost key stands at the foot of a hump that throws the ball, for one who rolls up to it.
+const HUMP_FROM := 50.0
+const HUMP_CONE := 0.5
+# The trigger, on the first machine far enough away that rolling is the slower answer. Once.
+const SHOOT := "fire"
+const SHOOT_FROM := 25.0
+const SHOOT_TO := 70.0
+const SHOOT_CONE := 0.9
+const LOOK_PERIOD := 0.25
 const READ_AS := {"interact": "mount", "go": "boost", "bite": "hook"}
 const ULTIMATE_WORD := "ULTIMATE"
-const MAX_PROMPTS := 2
-const RETIRE_AFTER := {"harpoon": 3, "winch": 3, "smash": 5, "boost": 3, "interact": 3, "jump": 3, "letgo": 3, "ultimate": 3}
+const MAX_PROMPTS := 1
+const RETIRE_AFTER := {"harpoon": 3, "winch": 3, "smash": 5, "boost": 3, "interact": 3, "jump": 3, "letgo": 3, "ultimate": 3, "fire": 1}
 const LINE_STAND := 1.5
 const RELEASE_GAIN := 0.8
 const FAIL_RETURN := 3.0
 const IDLE_RETURN := 90.0
 const URGENT_SCALE := 2.0
 const KEY_H := 28.0
+const TRACK_H := 4.0
+const PLATE_PAD := 8.0
 const BALL_OFFSET := Vector2(52.0, -34.0)
 # The visible cage extends past the collider, especially during a bank or a landing.
 const CAGE_RADIUS := Tuning.RADIUS * 1.32
-const AIM_OFFSET := Vector2(34.0, 24.0)
-const STACK := 36.0
+# Beside the ring on the thing, not on it.
+const THING_OFFSET := Vector2(78.0, 0.0)
+const STACK := 44.0
 const WORD_SIZE := UiTokens.BODY
 
 var game
@@ -61,7 +80,13 @@ var _placed: Array = []
 var _labels: Array[Node2D] = []
 var _left_of_anchor := {}
 var _was_drawn := {}
-var _boost_wait := 0.0
+var _boost_rest := 0.0
+var _lunch_left := 0.0
+var _held := 0.0
+var _prey: Node3D
+var _hump := Vector3.INF
+var _face := Vector3.INF
+var _look_left := 0.0
 
 
 func setup(game_ref, profile_ref) -> void:
@@ -81,10 +106,14 @@ func setup(game_ref, profile_ref) -> void:
 	game.events.boosted.connect(func(_direction: Vector3): record_use("boost"))
 	game.events.sprint_started.connect(func(_direction: Vector3): record_use("boost"))
 	game.events.blink_used.connect(func(_from: Vector3, _to: Vector3): record_use("boost"))
+	game.events.shot_fired.connect(func(_weapon: String, _from: Vector3, _to: Vector3): record_use(SHOOT))
 	game.events.mounted.connect(func(_at: Vector3, _banked: float): record_use("interact"))
 	game.events.dismounted.connect(func(velocity: Vector3):
 		if velocity.length() > 0.1:
 			record_use("jump"))
+	if game.events.has_signal("lunch_wanted"):
+		game.events.connect("lunch_wanted", func(): _lunch_left = LUNCH_SHOWN)
+		game.events.connect("lunch_eaten", func(): _lunch_left = 0.0)
 	if game.events.has_signal("ultimate_started"):
 		game.events.ultimate_started.connect(func(_id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
 			record_use("ultimate"))
@@ -99,13 +128,15 @@ func new_run() -> void:
 		_forced[verb] = 0.0
 		_unused[verb] = 0.0
 		_revived[verb] = false
-		_first[verb] = true
+		_first[verb] = not retired(verb)
 		_free[verb] = 0.0
 	_stood = 0.0
 	_winch_held = false
 	_release_cued = false
 	_letgo_latch = 0
-	_boost_wait = 0.0
+	_boost_rest = 0.0
+	_lunch_left = 0.0
+	_prey = null
 	shown = []
 	_was_drawn = {}
 
@@ -127,6 +158,10 @@ static func verb_of_use(use: String) -> String:
 func record_use(use: String) -> void:
 	if not game.flow.in_play():
 		return
+	if use == SHOOT:
+		if not retired(SHOOT):
+			profile.add_use(SHOOT)
+		return
 	profile.add_use(use)
 	var verb := verb_of_use(use)
 	_unused[verb] = 0.0
@@ -135,6 +170,8 @@ func record_use(use: String) -> void:
 	_free[verb] = 0.0
 	if verb == "winch":
 		_stood = 0.0
+	if verb == "boost":
+		_boost_rest = BOOST_REST
 
 
 func returned(verb: String, reason := "") -> void:
@@ -201,7 +238,6 @@ static func view_of(player) -> Dictionary:
 		"charging": (special != null and special.charging) or kit.slingshot.charging,
 		"mounted": kit.mounted,
 		"airborne": not player.state.grounded,
-		"fast": player.speed_tier() >= SpeedTier.FAST,
 		"winching": kit.winching,
 		"swing_gain": player.swing_gain() if kit.winching else 0.0,
 		"points": {"harpoon": kit.aim.get("point", Vector3.INF), "winch": kit.anchor if kit.on_body else player.shown_position(), "boost": player.shown_position(),
@@ -229,10 +265,15 @@ func step(delta: float, view: Dictionary) -> void:
 	for verb in PROMPT_VERBS:
 		if not ready.has(verb):
 			ready[verb] = false
-	if view.get("fight", false) and profile.uses("ultimate") == 0:
-		ready["ultimate"] = false
-	_boost_wait = BOOST_WAIT_MAX if view.get("fast", true) else _boost_wait + delta
-	if _boost_wait < BOOST_WAIT_MAX or view.get("learning_drive", false) or view["line"] != "":
+	# In a Warden's fight no key asks for a mount.
+	if view.get("fight", false):
+		ready["interact"] = false
+		if profile.uses("ultimate") == 0:
+			ready["ultimate"] = false
+	_boost_rest = maxf(0.0, _boost_rest - delta)
+	_hump = view.get("hump", Vector3.INF)
+	_face = view.get("face", Vector3.INF)
+	if not _hump.is_finite() or (_boost_rest > 0.0 and _forced["boost"] <= 0.0) or view.get("learning_drive", false) or view["line"] != "":
 		ready["boost"] = false
 	# Keep the first steer legible. A deliberate attempt, a mount or a live
 	# line still gets its own prompt, and hidden hints keep their first turn.
@@ -263,12 +304,16 @@ func step(delta: float, view: Dictionary) -> void:
 	_points = view["points"].duplicate()
 	if _vault != Vector3.INF:
 		_points["jump"] = _vault
+	if _hump.is_finite():
+		_points["boost"] = _hump
+	if _face.is_finite():
+		_points["interact"] = _face
 	_line = line
 	var teach_pull: bool = line == "world" and ready["winch"] and (
 		(_winch_held and not _release_cued) or (profile.uses("winch") == 0 and _stood < LINE_STAND))
 	var candidates: Array = []
 	for verb in PROMPT_VERBS:
-		if not ready[verb] or (verb == "winch" and _stood < LINE_STAND and not teach_pull):
+		if not ready[verb] or (verb == "winch" and line != "body" and _stood < LINE_STAND and not teach_pull):
 			continue
 		if _first[verb] or _forced[verb] > 0.0 or _revived[verb] or not retired(verb, line) or (verb == "jump" and vault_open):
 			var word := word_for(verb, line, _word_state(verb, view))
@@ -276,6 +321,13 @@ func step(delta: float, view: Dictionary) -> void:
 			candidates.append({"verb": verb, "state": _state_of(verb, view), "word": word})
 	if line == "world" and not teach_pull and _letgo_latch >= 1 and _letgo_latch <= RETIRE_AFTER[LETGO]:
 		candidates.append({"verb": LETGO, "state": _state_of("winch", view), "word": LETGO_WORD})
+	if view.has("prey") and not retired(SHOOT) and not view.get("learning_drive", false):
+		_points[SHOOT] = view["prey"]
+		candidates.append({"verb": SHOOT, "state": _state_of(SHOOT, view), "word": ""})
+	if _lunch_left > 0.0 and view.get("lunch", false):
+		_lunch_left -= delta
+		_points[LUNCH] = _points["boost"]
+		candidates = [{"verb": LUNCH, "state": _state_of(LUNCH, view), "word": ""}]
 	if candidates.size() > 1:
 		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			var ra: int = Bindings.STATES.find(a["state"])
@@ -286,7 +338,7 @@ func step(delta: float, view: Dictionary) -> void:
 	shown = candidates.slice(0, MAX_PROMPTS)
 	for prompt in shown:
 		var verb: String = prompt["verb"]
-		if verb != LETGO and not (verb == "jump" and vault_only) and (_first[verb] or _revived[verb]):
+		if verb in PROMPT_VERBS and not (verb == "jump" and vault_only) and (_first[verb] or _revived[verb]):
 			_free[verb] += delta
 			if _free[verb] >= FAIL_RETURN:
 				_first[verb] = false
@@ -303,6 +355,10 @@ func step(delta: float, view: Dictionary) -> void:
 	_was_drawn = drawn_now
 
 
+static func fight_live(flow) -> bool:
+	return (flow.engaged() and flow.sealed) or flow.state_name() == "boss"
+
+
 func vault_anchor() -> Vector3:
 	if not is_inside_tree():
 		return Vector3.INF
@@ -317,12 +373,52 @@ func vault_anchor() -> Vector3:
 	return Vector3.INF
 
 
+# A key on the thing it works on needs no picture either: the thing says the rest.
+func on_thing(verb: String) -> bool:
+	match verb:
+		"harpoon", SHOOT: return true
+		"winch": return _line == "body"
+		"jump": return _vault != Vector3.INF
+		"boost": return _hump.is_finite()
+		"interact": return _face.is_finite()
+	return false
+
+
+func _far_machine(delta: float) -> Vector3:
+	if retired(SHOOT):
+		return Vector3.INF
+	var cam: Camera3D = game.camera.cam
+	var ball: Vector3 = game.player.shown_position()
+	_look_left -= delta
+	if _look_left <= 0.0:
+		_look_left = LOOK_PERIOD
+		_prey = null
+		var nearest := SHOOT_TO
+		for enemy in get_tree().get_nodes_in_group("enemy"):
+			var far: float = enemy.global_position.distance_to(ball) if enemy is Node3D else INF
+			if far >= SHOOT_FROM and far < nearest and cam.global_position.direction_to(enemy.global_position).dot(-cam.global_basis.z) > SHOOT_CONE:
+				nearest = far
+				_prey = enemy
+	return _prey.global_position if is_instance_valid(_prey) else Vector3.INF
+
+
+func _hump_ahead() -> Vector3:
+	var ball: Vector3 = game.player.shown_position()
+	var way: Vector3 = game.player.planar_velocity()
+	for run in get_tree().get_nodes_in_group(PigRun.HUMP_GROUP):
+		var at: Vector3 = run.sign_place()
+		if at.distance_to(ball) <= HUMP_FROM and run.before_hump(ball) and (way.length() < 1.0 or way.normalized().dot(ball.direction_to(at)) > HUMP_CONE):
+			return at
+	return Vector3.INF
+
+
 func prompt_point(verb: String) -> Vector3:
 	return _points.get("winch" if verb == LETGO else verb, Vector3.INF)
 
 
 static func _order(verb: String) -> int:
-	return PROMPT_VERBS.size() if verb == LETGO else PROMPT_VERBS.find(verb)
+	var at := PROMPT_VERBS.find(verb)
+	return at if at >= 0 else PROMPT_VERBS.size()
 
 
 static func glyph_of(verb: String) -> String:
@@ -330,12 +426,17 @@ static func glyph_of(verb: String) -> String:
 		LETGO: return Glyphs.of("harpoon")
 		"recall": return Glyphs.of("ultimate")
 		"bail": return Glyphs.of("jump")
+		LUNCH: return Glyphs.consumable()
 	return Glyphs.of(verb)
 
 
 func _drawn(prompt: Dictionary) -> bool:
 	if prompt["verb"] in RETICLE_VERBS:
 		return true
+	# One key at a time: a sign on a thing goes first, unless a hit is closing.
+	var hud = game.get("hud")
+	if not calls_first() and hud != null and hud.has_method("key_sign_up") and hud.key_sign_up():
+		return false
 	var world := prompt_point(prompt["verb"])
 	if world == Vector3.INF:
 		return false
@@ -344,6 +445,11 @@ func _drawn(prompt: Dictionary) -> bool:
 		return true
 	var cam: Camera3D = camera.cam
 	return not cam.is_position_behind(world) and cam.get_viewport().get_visible_rect().has_point(cam.unproject_position(world))
+
+
+# A closing hit, or the way out of an ultimate: this key goes before every other.
+func calls_first() -> bool:
+	return shown.any(func(prompt): return prompt["verb"] == urgent or prompt["verb"] in RETICLE_VERBS)
 
 
 func shown_glyphs() -> Array[String]:
@@ -379,7 +485,7 @@ func drawn_words() -> PackedStringArray:
 		if not _drawn(prompt):
 			continue
 		out.append_array(Keycap.words(glyph_of(prompt["verb"])))
-		if prompt["word"] != "":
+		if prompt["word"] != "" and prompt["verb"] in WORDED:
 			out.append(prompt["word"])
 	return out
 
@@ -387,7 +493,7 @@ func drawn_words() -> PackedStringArray:
 func word_colors() -> Array[Color]:
 	if not visible or drawn_words().is_empty():
 		return []
-	return [EventKinds.UI_ROWS["key_glyph"]["color"], EventKinds.role_color("live")]
+	return [Palette.LEDGER_CREAM]
 
 
 func word_rects() -> Array[Rect2]:
@@ -404,10 +510,12 @@ static func _bounds(item: Dictionary) -> Rect2:
 	var at: Vector2 = item["at"]
 	var size := Keycap.size_of(item["glyph"], KEY_H)
 	var left := at - size * 0.5
-	if item["verb"] == LETGO or item["icon"] != "":
+	if PICTURES.has(item["verb"]) or item["icon"] != "":
 		size.x += 5.0 + KEY_H * 0.9
 	if item["word"] != "":
 		size.x += 5.0 + UiDraw.width(item["word"], WORD_SIZE)
+	if item["verb"] == LUNCH:
+		size.y += TRACK_H + 5.0
 	return Rect2(left, size)
 
 
@@ -479,7 +587,17 @@ func _physics_process(delta: float) -> void:
 	else:
 		_phys_accum = 0.0
 	var view := view_of(game.player)
-	view["fight"] = FieldTips.fight_live(game.flow)
+	view["fight"] = fight_live(game.flow)
+	var prey := _far_machine(delta)
+	if prey.is_finite():
+		view["prey"] = prey
+	view["hump"] = _hump_ahead()
+	if view["ready"]["interact"]:
+		view["face"] = game.player.mount_spot()
+	var lunch = game.ctx.get("lunch")
+	if lunch != null:
+		view["lunch"] = lunch.lunch_ready()
+		_held = lunch.progress()
 	view["learning_drive"] = "roll" in game.hud.first_steps.shown_ids()
 	step(delta, view)
 
@@ -496,10 +614,10 @@ func _placements() -> Array:
 			continue
 		if prompt["verb"] in RETICLE_VERBS:
 			var gap := (cam.get_viewport().get_visible_rect().size * 0.5 + Vector2(0.0, AimReticle.meter_radius())).round()
-			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"], "glyph": glyph_of(prompt["verb"]), "icon": ""})
+			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"] if prompt["verb"] in WORDED else "", "glyph": glyph_of(prompt["verb"]), "icon": ""})
 			continue
 		var verb: String = prompt.verb
-		var by_ball := (verb in BALL_VERBS and not (verb == "jump" and _vault != Vector3.INF)) \
+		var by_ball := (verb in BALL_VERBS and not on_thing(verb)) \
 			or (_line == "world" and verb in ["winch", LETGO])
 		var at := cam.unproject_position(ball if by_ball else prompt_point(verb)).round()
 		var anchor_x := at.x
@@ -507,10 +625,10 @@ func _placements() -> Array:
 			at += BALL_OFFSET + Vector2(0.0, STACK * stacked)
 			stacked += 1
 		else:
-			at += AIM_OFFSET
-		out.append({"verb": prompt["verb"], "at": at, "anchor_x": anchor_x, "word": prompt["word"],
-			"glyph": glyph_of(prompt["verb"]),
-			"icon": "" if prompt["verb"] == LETGO else icon_of(prompt["verb"], _line)})
+			at += THING_OFFSET
+		var alone := on_thing(verb)
+		out.append({"verb": verb, "at": at, "anchor_x": anchor_x, "word": prompt["word"] if verb in WORDED else "",
+			"glyph": glyph_of(verb), "icon": "" if alone or PICTURES.has(verb) else icon_of(verb, _line)})
 	if not out.is_empty():
 		_clear_sight(cam, ball, out)
 	return out
@@ -544,7 +662,7 @@ func _process(_delta: float) -> void:
 		label.position = item.at
 		label.scale = Vector2.ONE * (URGENT_SCALE if item.verb == urgent else 1.0)
 		if i >= previous.size() or item.glyph != previous[i].glyph or item.word != previous[i].word \
-				or item.icon != previous[i].icon or item.verb != previous[i].verb:
+				or item.icon != previous[i].icon or item.verb != previous[i].verb or item.verb == LUNCH:
 			label.queue_redraw()
 
 
@@ -552,16 +670,23 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 	if index >= _placed.size():
 		return
 	var placed: Dictionary = _placed[index]
-	var cap_color: Color = EventKinds.UI_ROWS["key_glyph"]["color"]
-	var live := EventKinds.role_color("live")
-	var cap := Keycap.draw(canvas, Vector2.ZERO, placed.glyph, cap_color, KEY_H)
+	# One plate: the key in cream enamel. Beside the ball also the picture of what it does.
+	var cream := Palette.LEDGER_CREAM
+	var bounds := _bounds(placed)
+	bounds.position -= placed.at
+	UiDraw.steel_plate(canvas, bounds.grow_individual(PLATE_PAD, PLATE_PAD * 0.7, PLATE_PAD if placed.word == "" else PLATE_PAD + 3.0, PLATE_PAD * 0.7))
+	var cap := Keycap.draw(canvas, Vector2.ZERO, placed.glyph, cream if Keycap.is_mouse(placed.glyph) else UiTokens.INK, KEY_H, cream, cream.darkened(0.35))
 	var edge := cap.end.x + 5.0
-	if placed.verb == LETGO or placed.icon != "":
+	if PICTURES.has(placed.verb) or placed.icon != "":
 		var box := Rect2(Vector2(edge, -KEY_H * 0.45), Vector2(KEY_H * 0.9, KEY_H * 0.9))
-		if placed.verb == LETGO:
-			canvas.draw_texture_rect(Icons.shape("arrow"), box, false, live)
+		if PICTURES.has(placed.verb):
+			canvas.draw_texture_rect(Icons.shape(PICTURES[placed.verb]), box, false, cream)
 		else:
-			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, live))
+			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, cream))
 		edge = box.end.x + 5.0
+	if placed.verb == LUNCH:
+		var track := Rect2(bounds.position.x, bounds.end.y - TRACK_H, bounds.size.x, TRACK_H)
+		canvas.draw_rect(track, Color(cream, 0.3))
+		canvas.draw_rect(Rect2(track.position, Vector2(track.size.x * _held, TRACK_H)), cream)
 	if placed.word != "":
-		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, live)
+		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, cream)

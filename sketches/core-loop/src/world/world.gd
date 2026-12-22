@@ -22,6 +22,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const Interact := preload("res://src/world/interact.gd")
 const Activities := preload("res://src/world/activities.gd")
 const SurveyPosts := preload("res://src/world/survey_posts.gd")
+const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
@@ -47,6 +48,8 @@ const Stoplogs := preload("res://src/world/stoplogs.gd")
 const SurgeTank := preload("res://src/world/surge_tank.gd")
 const KitDressing := preload("res://src/world/kit_dressing.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
+const HungLine := preload("res://src/world/hung_line.gd")
+const WorkCrew := preload("res://src/world/work_crew.gd")
 const CanalRake := preload("res://src/world/canal_rake.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
@@ -102,6 +105,7 @@ var interact
 var locks
 var activities
 var survey_posts: Node3D
+var goal_mast: Node3D
 var bowl_approach: Node3D
 var beat_watch: BeatWatch
 var rescue
@@ -225,6 +229,8 @@ func setup(ctx_ref, staged := false) -> void:
 	survey_posts = SurveyPosts.new()
 	ctx.root.add_child(survey_posts)
 	survey_posts.setup(ctx)
+	goal_mast = GoalMast.new()
+	ctx.root.add_child(goal_mast)
 	bowl_approach = BowlApproach.new()
 	ctx.root.add_child(bowl_approach)
 	bowl_approach.setup(ctx)
@@ -567,12 +573,12 @@ func _ensure_destructibles(map):
 	return pieces
 
 
-# Machines a park's own rows place on the breakable pieces: timber walls and rakes.
+# Machines a park's own rows place: timber walls, rakes, what hangs from cables and who stands at work.
 func _host_park_works(map) -> void:
 	_release_park_works()
 	if not "park" in map:
 		return
-	for kind in [Stoplogs, CanalRake, PigRun, SurgeTank, KitDressing]:
+	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
 			var work: Node3D = kind.new()

@@ -1010,8 +1010,7 @@ static func _halo_sphere_mesh(radius: float, segs := 14, rings := 10) -> ArrayMe
 	return st.commit()
 
 
-# Pairs of modelled mine lamps mark every lip flagged with `lip_lamps`;
-# a scaled housing from the same kit crowns the headframe with a steady red lamp.
+# Pairs of modelled mine lamps mark every lip flagged with `lip_lamps`.
 func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 	var lips: Array[Vector3] = []
 	for row: Dictionary in sites.map.park.get("park_rows", []):
@@ -1110,48 +1109,6 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 			scenery.add_child(mmi)
 			if spec[0] == "PitLipBulbs" and _fx != null and _fx.available:
 				_fx.lamp_views.append(mmi)
-
-	var st: Array = sites.map.park.get("landmark", {}).get("sight_top", [])
-	if st.size() >= 3:
-		var top := Vector3(float(st[0]), float(st[1]) + 2.8, float(st[2]))
-		if base_mesh != null:
-			var housing := MeshInstance3D.new()
-			housing.name = "HeadframeLampHousing"
-			housing.mesh = base_mesh
-			housing.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.45), Vector3(float(st[0]), float(st[1]) - 0.4, float(st[2]) - 1.5))
-			housing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			scenery.add_child(housing)
-		var red_core := MeshInstance3D.new()
-		red_core.name = "HeadframeRedLamp"
-		var core_mat := StandardMaterial3D.new()
-		core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		core_mat.albedo_color = Color(1.0, 0.24, 0.16)
-		core_mat.disable_fog = true
-		if lamp_mesh != null:
-			red_core.mesh = lamp_mesh
-			red_core.scale = Vector3.ONE * 8.5
-		else:
-			var fallback_box := BoxMesh.new()
-			fallback_box.size = Vector3.ONE * 3.0
-			red_core.mesh = fallback_box
-		red_core.material_override = core_mat
-		red_core.position = top
-		red_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		scenery.add_child(red_core)
-
-		var red_halo := MeshInstance3D.new()
-		red_halo.name = "HeadframeRedHalo"
-		var h_mesh := _halo_sphere_mesh(11.5, 14, 10)
-		var h_mat := ShaderMaterial.new()
-		h_mat.shader = LAMP_HALO_SHADER
-		h_mat.set_shader_parameter("glow_color", Color(1.0, 0.18, 0.12))
-		h_mat.set_shader_parameter("intensity", 1.25)
-		h_mat.set_shader_parameter("sharpness", 3.0)
-		red_halo.mesh = h_mesh
-		red_halo.material_override = h_mat
-		red_halo.position = top
-		red_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		scenery.add_child(red_halo)
 
 
 # Three kit-built mine gantry swing frames along the east cable run so an open bench offers
