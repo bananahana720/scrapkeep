@@ -193,6 +193,7 @@ const LET_GO_M := 100.0
 
 var ctx
 var sites: Array = []
+var job_pays := Callable()
 var _keep_map
 var _keep_rows: Array = []
 var _piece_paid := false
@@ -268,6 +269,7 @@ class Site extends Node3D:
 	var reward_parts: Array = []
 	var cap: Node3D
 	var pickup_taken := false
+	var double_cogs := false
 	var inside_pickup := true
 	var fired_glow: StandardMaterial3D
 	var hazards: Array = []
@@ -2081,6 +2083,18 @@ static func draw_marks(graph, seed_value: int, pool: Array = []) -> Array:
 	return marks
 
 
+func event_in_progress() -> bool:
+	for site in sites:
+		if not is_instance_valid(site) or site.done or site.failed or site.rule.finishes == "trade":
+			continue
+		if site.rule.finishes == "brute_dead":
+			if site.bounty_active:
+				return true
+		elif site.started or site.warning_left >= 0.0:
+			return true
+	return false
+
+
 func live_camp_sites() -> Array:
 	var out := []
 	for s in sites:
@@ -2878,6 +2892,8 @@ func _finish(s: Site, at: Vector3) -> void:
 		return
 	assert(s.rule.has("pay"), "activities: rule missing pay for '%s'" % s.id)
 	s.done = true
+	# Reserve the bonus on completion. Two crates may be picked up in either order.
+	s.double_cogs = job_pays.is_valid() and job_pays.call(s.id)
 	for hazard in s.hazards:
 		hazard.stop()
 	if s.rule.has("bundle"):
@@ -2976,7 +2992,7 @@ func _pay_scrap(s: Site, at: Vector3) -> void:
 		# Keep more than the starting lead over the flood.
 		if model.gate_distances[-1] - model.front > -model.front_start:
 			cogs += int(pay.speed_bonus)
-	ctx.run.add_cogs(cogs)
+	ctx.run.add_cogs(cogs * 2 if s.double_cogs else cogs)
 	if s.stakes != null:
 		s.stakes.set_parts("")
 	if pay.has("curse") and s.pickup_taken:

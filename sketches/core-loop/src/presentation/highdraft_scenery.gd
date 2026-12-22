@@ -14,6 +14,7 @@ const SkyNet := preload("res://src/presentation/sky_net.gd")
 const Skyline := preload("res://src/presentation/highdraft_skyline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
+const Secrets := preload("res://src/core/secrets.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
@@ -1307,9 +1308,10 @@ static func _crown_secrets_and_trace(parent: Node3D, state: Node, map, ground: C
 	_build_runner_trace(parent, map, ground)
 
 
-# Secret 1: The Deaf Needle (54, -500) — silent leaning hollow needle with cracked amber seam.
+# Secret 1: The Deaf Needle — silent leaning hollow needle with cracked amber seam.
 static func _build_deaf_needle(parent: Node3D, state: Updater, map, ground: Callable) -> void:
-	var at := Vector2(54.0, -500.0)
+	var spot: Dictionary = ParkDefs.WORLD_FINDS.crown_meander_seep.spots[0]
+	var at := Vector2(spot.at[0], spot.at[1])
 	var by: float = _height(ground, map, at.x, at.y)
 	var holder := Node3D.new()
 	holder.name = "SecretDeafNeedle"
@@ -1343,17 +1345,19 @@ static func _build_deaf_needle(parent: Node3D, state: Updater, map, ground: Call
 	ClearViewProps.mark(holder)
 
 
-# Secret 2: Ledge Under the Edge (-20, -338) — blinking radio lamp visible beneath thrower 1's arc.
+# Secret 2: Ledge Under the Edge — blinking radio lamp visible beneath thrower 1's arc.
 static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	# The shelf hangs out of reach. Its relay on the lip takes the hit.
-	var at := Vector2(-20, -326)
+	var spot: Dictionary = ParkDefs.WORLD_FINDS.crown_apron_radio.spots[0]
+	var at := Vector2(spot.at[0], spot.at[1])
 	var relay := (load(HD_DIR + "crown_meter_cabinet.glb") as PackedScene).instantiate() as Node3D
 	relay.name = "LedgeReceiver"
+	relay.rotation.y = atan2(spot.face[0], spot.face[1])
 	relay.position = Vector3(at.x, _height(ground, map, at.x, at.y) - 0.25, at.y)
 	parent.add_child(relay)
 	state.fronts[at] = relay
-	var lip_y: float = _height(ground, map, -20.0, -329.0)
-	var shelf_pos := Vector3(-20.0, lip_y - 11.5, -338.0)
+	var lip_y: float = _height(ground, map, at.x, at.y - 3.0)
+	var shelf_pos := Vector3(at.x, lip_y - 11.5, at.y - 12.0)
 	var holder := Node3D.new()
 	holder.name = "SecretUnderEdgeLedge"
 	holder.position = shelf_pos
@@ -1428,18 +1432,19 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 		state.secret_lamp_mat = lmat
 
 
-# Secret 3: Storm Shelter (112, 520) — 4x5 m bolted shelter frame + wind-banging door + warm interior lamp.
+# Secret 3: Storm Shelter — 4x5 m bolted shelter frame + wind-banging door + warm interior lamp.
 static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Callable) -> void:
-	var at := Vector2(112.0, 520.0)
+	var room: Dictionary = Secrets.STAGE_ROOMS.highdraft_storm_bunker
+	var at := Vector2(room.at[0], room.at[1])
 	var by: float = _height(ground, map, at.x, at.y)
 	var holder := Node3D.new()
 	holder.name = "SecretStormShelter"
-	var to_spire := Vector2(-at.x, 470.0 - at.y).normalized()
+	var facing := Vector2(room.face[0], room.face[1]).normalized()
 	# The recess extends 2.8 m behind the door. Centre it on the solid.
-	var front := at + to_spire * 1.4
+	var front := at + facing * 1.4
 	holder.position = Vector3(front.x, by - 0.25, front.y)
 	state.fronts[at] = holder
-	holder.rotation.y = atan2(to_spire.x, to_spire.y)
+	holder.rotation.y = atan2(facing.x, facing.y)
 	parent.add_child(holder)
 	var frame_mat := StandardMaterial3D.new()
 	frame_mat.albedo_color = Color(0.24, 0.27, 0.28)
@@ -1617,7 +1622,7 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 		var gap_at := float(canopy.get("gap_at", 0.0))
 		var gap_outer := float(canopy.get("gap_outer", 40.0))
 
-		# Side edges: hd_canvas_edge on the slung sheets, hd_deck_edge on the Kite Raft.
+		# Side edges: hd_canvas_edge on the slung sheets, hd_deck_edge on the side rafts.
 		var edge_count := maxi(1, int(floor(float(sz[0]) / HD_TILE_M)))
 		var edge_step := float(sz[0]) / float(edge_count)
 		for side in [-1.0, 1.0]:
@@ -1637,7 +1642,7 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 					edges.append(xf)
 
 		if is_raft:
-			# Front/back timber deck edges on the Kite Raft.
+			# Front/back timber deck edges on the side rafts.
 			var z_count := maxi(1, int(floor(float(sz[2]) / HD_TILE_M)))
 			var z_step := float(sz[2]) / float(z_count)
 			for end_s in [-1.0, 1.0]:
@@ -1696,7 +1701,7 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 				var center2: Vector2 = lip2 - along * 17.0
 				aprons.append(_oriented_xf(Vector3(center2.x, lip_y + 0.05, center2.y), Vector3(across.x, 0.0, across.y), Vector3(-along.x, 0.0, -along.y)))
 
-			# Undone lacing apron leading off the Yard west notch toward the Kite Raft.
+			# Undone lacing apron leading off the notch toward a side raft.
 			if gap_side != 0.0:
 				var g_out: Vector2 = across * gap_side
 				var g_tang: Vector2 = along
@@ -1718,7 +1723,7 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 					var fy: float = _height(ground, map, fp.x, fp.y)
 					frames.append(_oriented_xf(Vector3(fp.x, fy - 0.1, fp.y), Vector3(across.x, 0.0, across.y), Vector3(-along.x, 0.0, -along.y)))
 
-		# Masts at corners & shoulders (skipping the Yard's undone lacing gap).
+		# Masts at corners & shoulders (skipping the undone lacing gaps).
 		var mast_h := 35.0
 		var steps := 3 if float(sz[0]) >= 200.0 else 2
 		for side in [-1.0, 1.0]:

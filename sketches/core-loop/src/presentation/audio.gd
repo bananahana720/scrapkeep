@@ -3497,7 +3497,6 @@ func _connect_all(events) -> void:
 		_guard_warned.clear()
 		_cadence_prev.clear()
 		_visited_sites_seen.clear()
-		_cable_flips = 0
 		_sync_rail_ids()
 		_synth_form_state = "closed"
 		_line_was = ""
@@ -3533,7 +3532,6 @@ func _connect_all(events) -> void:
 		_phase_music_done = 0
 		_cadence_prev.clear()
 		_visited_sites_seen.clear()
-		_cable_flips = 0
 		_sync_rail_ids()
 		_line_was = ""
 		_stop_hum()
@@ -3640,9 +3638,6 @@ func wire_optional() -> void:
 		_set_world_fact(kind)
 		if kind == "cache_spent":
 			_play_site_flip("cache_spent:%d,%d" % [roundi(at.x), roundi(at.z)])
-		elif kind == "warden_gate_pip" and _site_markers() == null:
-			_cable_flips += 1
-			_play_site_flip("cable:%d" % _cable_flips)
 		if kind == "bay_jukebox":
 			jukebox_flipped()
 		elif kind == "fabricator_used":
@@ -3737,7 +3732,6 @@ func wire_optional() -> void:
 		_chase_lead0 = -1.0
 		_cadence_prev.clear()
 		_visited_sites_seen.clear()
-		_cable_flips = 0
 		_sync_rail_ids()
 		# An arena starts its own armour measure, as a stage does, and a retry puts back the
 		# latch the arena was entered with.
@@ -4483,7 +4477,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_phase_music_done = 0
 	_cadence_prev.clear()
 	_visited_sites_seen.clear()
-	_cable_flips = 0
 	_sync_rail_ids()
 	_reset_stage_music(retry)
 	_set_incoming_at = -1.0
@@ -6914,7 +6907,6 @@ var _cadence_prev := {}
 var _rail_ids := {}
 var _rail_wired_buffs: Object = null
 var _visited_sites_seen := {}
-var _cable_flips := 0
 var voice_mode := VOICE_SYNTH
 var voice_dir := ""
 var _voice_clips := {}

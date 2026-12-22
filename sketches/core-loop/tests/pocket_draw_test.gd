@@ -93,6 +93,17 @@ func _run() -> void:
 			t.eq("draw cache document validates", model.validate_doc(doc, stage), "")
 			var restored: Dictionary = model.from_doc(doc)
 			t.check("JSON cache round trip", restored.get(str(stage), {}).get("sites", []) == run.pocket_draw_cache.get(str(stage), {}).get("sites", []))
+			if seed_value == 0 and not specs.is_empty():
+				run.pocket_draw_cache = restored
+				t.eq("a saved room that still fits keeps its roll", model.stage_sites(graph, map, run, 123, trade, prepared), specs)
+				# A past map could put a room where the new map starts the player.
+				var old: Dictionary = doc.duplicate(true)
+				var spot: Dictionary = old[str(stage)].sites[0]
+				spot.node = graph.spawn_node
+				spot.at = [graph.px[spot.node], graph.pz[spot.node]]
+				t.eq("old layout is a valid save", model.validate_doc(old, stage), "")
+				run.pocket_draw_cache = model.from_doc(old)
+				t.check("a displaced room is redrawn from the seed", model.stage_sites(graph, map, run, 78000, trade, prepared) == specs)
 			if stage == 5 and seed_value == 0:
 				_failure(model, prepared, map, graph, stage)
 				var bad: Dictionary = doc.duplicate(true)

@@ -1,5 +1,5 @@
 {
-  "bake_json_sha256": "d93e6169906875099edb849ce4b53efe96f657f87f6aa6ef30d229c3330f949e",
+  "bake_json_sha256": "bae85a89c4551563f57b26639410ceee512d81181d3c39f84b1878d5d17ec52d",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
@@ -8,16 +8,16 @@
     "region_c_2.bin": "b716c82b0d4b8b81aacf537d3b71cd4d00d2c07ebf388b3b520c036a329c3ddc",
     "region_c_3.bin": "66e686d61daa8a2f1b5eacfb1a7bb51891e0a88057071738da1c6b56fb87e479",
     "region_col_0.bin": "3f81a3367b14c8d7047e9ac3c0db5acfedd596cb0e89ca8d6ec8871c0565e494",
-    "region_col_1.bin": "1c2a303ffc20a53f14717730998e38cfe510d7adc5082fb75796083b2fabcb6e",
+    "region_col_1.bin": "67a4b9729f64f941300079a457ded45e9aa44541d15af4ecde5d306269ad41bb",
     "region_col_2.bin": "a373d4209dcfcf27f9c3965e54aa7df80a5ced1a6de95e80d04a92239e68d157",
-    "region_col_3.bin": "13625b10e90f93a281035b4dbc0dadb0c9e126a554ab8e811267d7cf02186b38",
+    "region_col_3.bin": "49ad805db537c0c00b37c74daa3a607493eccd50bb78b13d8c3589b8420a3f19",
     "region_h_0.bin": "5a24b20cfce129e6302dd1f6ed1f876c8580cd2c4cc8534c43553eb8b480fe25",
-    "region_h_1.bin": "fff4f3bf3d0dfa6d702452ffd3d839821c00bacd3ae6d10a698a03819730b915",
+    "region_h_1.bin": "b56ecad650ffe616a0bafc4ffd3c0b7b644c8cf29419bbb23d7c1b1514d27044",
     "region_h_2.bin": "29f00f20e8bf0de5c59e5fd35352651359388ee7d3f1bf7d57a63fa53bc1c6fc",
-    "region_h_3.bin": "64bc6a3a67ef155e81a58cc562da2c11cc5331135bfd4227be192cd281f2f41a"
+    "region_h_3.bin": "331aafe0f52da66a804cebf742485a5be62a7d8b808194925fb73046e40ffd90"
   },
   "map": "park_crown",
-  "park_sha256": "8b6684c70e20692596327f05b5ffdd0755616e4c4cd4f1528bfd86a6bfc35eef",
+  "park_sha256": "de713d41f522ff8725e2d5d4ffe8dcb0939fe60d380d10a3fc185b4bc0b745af",
   "region_size": 1024,
   "regions": [
     {
@@ -74,5 +74,5 @@
     }
   ],
   "schema": "scrapkeep-terrain3d-bake/1",
-  "tool_sha256": "2326c3e87a6d74589b7077a2f51cd7414c7203df0a0f16b590aef5105bfd1edd"
+  "tool_sha256": "49dce1cff85caaaafdde6bb940166b1800bc8da0b651513c1ca85ef58d18f684"
 }

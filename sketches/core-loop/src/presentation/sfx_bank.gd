@@ -150,8 +150,8 @@ const TRIM_DB := {
 	"pilot_unlocked_tarn": -9.0, "pilot_unlocked_tally": -9.0, "pilot_unlocked_cannon": -9.0, "pilot_unlocked_patch": -9.0,
 	"kill_chain_tier": 0.0, "chain_crash": -12.0, "drop_landing": -3.0, "door_tick": -9.0,
 	"return_launch_arpeggio": -4.0, "lift_hiss": -9.0, "crater_hold": -12.0,
-	"arena_lock_slam": -2.0, "arena_wave_whistle": -6.0, "arena_unlock_bells": -4.0, "warden_gate_pip": -7.0,
-	"warden_gate_clunk": -10.0, "warden_gate_release": -3.0,
+	"yard_arrival": -2.0, "arena_wave_whistle": -6.0, "yard_bells": -4.0, "call_tick": -7.0,
+	"dam_leaf_clunk": -10.0, "call_success": -3.0,
 	"call_ink": -6.0, "call_drop": -8.0, "heat_kettle": -9.0,
 	"overtime_offer": -8.0, "overtime_ring": -5.0, "overtime_pay": -6.0,
 	"heat_rise": -8.0, "heat_cool": -10.0, "heat_hot_hit": -6.0,
@@ -1445,18 +1445,18 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _lift_hiss()
 		"crater_hold":
 			return hold("crater", _ctx_step() * Harmony.STEPS_PER_BEAT * 2)
-		"arena_lock_slam":
-			return _arena_lock_slam()
+		"yard_arrival":
+			return _yard_arrival()
 		"arena_wave_whistle":
 			return _arena_wave_whistle()
-		"arena_unlock_bells":
-			return _arena_unlock_bells()
-		"warden_gate_pip":
-			return _warden_gate_pip()
-		"warden_gate_clunk":
-			return _warden_gate_clunk()
-		"warden_gate_release":
-			return _warden_gate_release()
+		"yard_bells":
+			return _yard_bells()
+		"call_tick":
+			return _call_tick()
+		"dam_leaf_clunk":
+			return _dam_leaf_clunk()
+		"call_success":
+			return _call_success()
 		"call_ink":
 			return _call_ink()
 		"call_drop":
@@ -2866,7 +2866,7 @@ static func _return_launch_arpeggio() -> PackedFloat32Array:
 	return _arpeggio(Harmony.LAUNCH_TUNE, 0.07, "mallet", 0.5)
 
 
-static func _arena_lock_slam() -> PackedFloat32Array:
+static func _yard_arrival() -> PackedFloat32Array:
 	return _mix([[_noise(0.5, 180.0, 60.0, 7.0), 0, 1.0],
 		[_tone(0.7, _hz(38), _hz(31), "sine", 4.0), 0, 0.9],
 		[_tone(0.18, _hz(62), 0.0, "square_dark", 9.0), Synth.seconds(0.06), 0.45],
@@ -2879,22 +2879,22 @@ static func _arena_wave_whistle() -> PackedFloat32Array:
 		[_noise(0.04, 1400.0, 900.0, 60.0), 0, 0.4], [_noise(0.04, 1400.0, 900.0, 60.0), Synth.seconds(0.45), 0.4]])
 
 
-static func _arena_unlock_bells() -> PackedFloat32Array:
+static func _yard_bells() -> PackedFloat32Array:
 	var score := [[0, 69, 1, "mallet", 0.62], [1, 72, 1, "mallet", 0.68], [2, 74, 4, "bell", 0.82],
 		[2, 86, 4, "bell", 0.32], [2, 62, 4, "keys", 0.28], [2, 69, 4, "keys", 0.24]]
 	return _mix([[_noise(0.04, 2800.0, 1400.0, 80.0), 0, 0.5],
 		[Synth.render_score(score, 0.05), Synth.seconds(0.04), 1.0]])
 
 
-static func _warden_gate_pip() -> PackedFloat32Array:
+static func _call_tick() -> PackedFloat32Array:
 	return _mix([[_fm(0.32, _hz(74), 2.0, 1.4, 9.0), 0, 1.0], [_noise(0.03, 3600.0, 2400.0, 90.0), 0, 0.3]])
 
 
-static func _warden_gate_clunk() -> PackedFloat32Array:
+static func _dam_leaf_clunk() -> PackedFloat32Array:
 	return _mix([[_noise(0.12, 420.0, 260.0, 30.0), 0, 1.0], [_tone(0.14, _hz(45), _hz(43), "square_dark", 22.0), 0, 0.6]])
 
 
-static func _warden_gate_release() -> PackedFloat32Array:
+static func _call_success() -> PackedFloat32Array:
 	var parts := []
 	for i in 6:
 		parts.append([_noise(0.03, 2200.0 + 300.0 * i, 1200.0, 80.0), Synth.seconds(0.05 * i), 0.5])

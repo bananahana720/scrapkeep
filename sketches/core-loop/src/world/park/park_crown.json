@@ -2,7 +2,6 @@
  "schema": "scrapkeep-park/1",
  "map": "park_crown",
  "size_m": 1600,
- "far_rooms": false,
  "air": {"sail": false, "net_y": 18.0, "throw_up": 84.0, "throw_out": 26.0},
  "time_of_day": "dusk",
  "spawn": {
@@ -245,7 +244,11 @@
     "sag": 0.004,
     "sag_ramp_m": 60,
     "end_lip_m": 12,
-    "end_slope": 0.9
+    "end_slope": 0.9,
+    "gap_side": 1,
+    "gap_at": 129,
+    "gap_inner": 14,
+    "gap_outer": 34
    },
    "hole": false,
    "budget": "landform",
@@ -321,7 +324,11 @@
     "sag": 0.004,
     "sag_ramp_m": 60,
     "end_lip_m": 12,
-    "end_slope": 0.9
+    "end_slope": 0.9,
+    "gap_side": 1,
+    "gap_at": 36,
+    "gap_inner": 14,
+    "gap_outer": 30
    },
    "hole": false,
    "budget": "landform",
@@ -330,6 +337,134 @@
     "side_raft"
    ],
    "fragment": "fleet_gauntlet_winch"
+  },
+  {
+   "id": "storm_raft",
+   "element": "sky_island",
+   "landform": "sky_island",
+   "society": "net_weaver",
+   "at": [
+    200,
+    -410
+   ],
+   "y": null,
+   "size": [
+    152,
+    25,
+    200
+   ],
+   "yaw_deg": 180,
+   "verb": "roll",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "",
+   "stamp": "canopy",
+   "canopy": {
+    "y_end": 25,
+    "sag": 0.0,
+    "end_lip_m": 0.0,
+    "end_slope": 0.0
+   },
+   "hole": false,
+   "budget": "landform",
+   "routes": [],
+   "fragment": ""
+  },
+  {
+   "id": "storm_raft_ramp",
+   "element": "flow_line",
+   "landform": "sky_island",
+   "society": "net_weaver",
+   "at": [
+    85,
+    -466
+   ],
+   "y": null,
+   "size": [
+    28,
+    23,
+    24
+   ],
+   "yaw_deg": 90,
+   "verb": "roll",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "",
+   "stamp": "canopy",
+   "canopy": {
+    "y_end": 25,
+    "sag": 0.0,
+    "end_lip_m": 0.0,
+    "end_slope": 0.0
+   },
+   "hole": false,
+   "budget": "landform",
+   "routes": [],
+   "fragment": ""
+  },
+  {
+   "id": "drum_raft",
+   "element": "sky_island",
+   "landform": "sky_island",
+   "society": "net_weaver",
+   "at": [
+    200,
+    154
+   ],
+   "y": null,
+   "size": [
+    104,
+    94,
+    128
+   ],
+   "yaw_deg": 180,
+   "verb": "roll",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "",
+   "stamp": "canopy",
+   "canopy": {
+    "y_end": 94,
+    "sag": 0.0,
+    "end_lip_m": 0.0,
+    "end_slope": 0.0
+   },
+   "hole": false,
+   "budget": "landform",
+   "routes": [],
+   "fragment": ""
+  },
+  {
+   "id": "drum_raft_ramp",
+   "element": "flow_line",
+   "landform": "sky_island",
+   "society": "net_weaver",
+   "at": [
+    113,
+    176
+   ],
+   "y": null,
+   "size": [
+    44,
+    94,
+    24
+   ],
+   "yaw_deg": 90,
+   "verb": "roll",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "",
+   "stamp": "canopy",
+   "canopy": {
+    "y_end": 94,
+    "sag": 0.0,
+    "end_lip_m": 0.0,
+    "end_slope": 0.0
+   },
+   "hole": false,
+   "budget": "landform",
+   "routes": [],
+   "fragment": ""
   },
   {
    "id": "kite_raft",

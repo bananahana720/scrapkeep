@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Stage 6, park_crown: climbing canopy terraces from y=46 to y=128 via three throwers,
-# one Kite Raft side deck + cable, and the summit bowl + spire raised +140 m (bowl_floor 128).
+# three side rafts and a cable, and the summit bowl + spire raised +140 m (bowl_floor 128).
 #
 # Pins:
 #   freshness   bake.json and graph.json match park_crown.json, tools and outputs.
@@ -10,7 +10,7 @@ extends SceneTree
 #   waymarks    drop_in, yard, drum, landmark, in that order.
 #   landmark    crown_spire, beacon [0, 470], reach_m 120, mind Warden on spires mounting at
 #               bowl_floor 128 (anchor [0, 158, 515], 3-perch path +140 m from legacy datum).
-#   climb       five canopy rows (landing, yard, drum, kite_raft, kite_raft_ramp), three single-row
+#   climb       nine canopy rows (Landing, Yard, Drum, three rafts and their ramps), three single-row
 #               throwers (thrower_landing, thrower_yard, thrower_drum) firing immediately (charge 0),
 #               one raft cable (raft_line), zero greybox recipes.
 #   events      kept events (needle_strikes, gauntlet_dropship, collector_burst) with resolving
@@ -39,7 +39,7 @@ const LINES_PATH := "res://assets/park/park_crown/lines.json"
 const PLANT_PATH := "user://park_crown_plant.json"
 
 const WAYMARKS := ["drop_in", "yard", "drum", "landmark"]
-const CANOPY_ROWS := ["landing", "yard", "drum", "kite_raft", "kite_raft_ramp"]
+const CANOPY_ROWS := ["landing", "yard", "drum", "storm_raft", "storm_raft_ramp", "kite_raft", "kite_raft_ramp", "drum_raft", "drum_raft_ramp"]
 const THROWERS := ["thrower_landing", "thrower_yard", "thrower_drum"]
 const KEPT_EVENTS := ["needle_strikes", "gauntlet_dropship", "collector_burst"]
 const LANDMARK_ID := "crown_spire"
@@ -139,6 +139,10 @@ func _run() -> void:
 	var planted := pin_failures(plant)
 	print("[planted] %s" % "; ".join(planted))
 	t.eq("planted copy breaks three pins", planted.size(), 3)
+
+	var ramp_plant: Dictionary = park.duplicate(true)
+	ramp_plant["park_rows"] = ramp_plant["park_rows"].filter(func(row): return row["id"] != "storm_raft_ramp")
+	t.eq("missing east ramp breaks the canopy pin", pin_failures(ramp_plant), ["canopy row storm_raft_ramp missing or wrong stamp"])
 
 	var gb_plant: Dictionary = park.duplicate(true)
 	for r in gb_plant["park_rows"]:

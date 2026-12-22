@@ -140,13 +140,13 @@ const RETIRED_TOASTS := ["part_gained", "reward_chosen", "heft_class_changed", "
 const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_engaged", "smash_core": "warden_engaged",
 	"grow_return": "warden_engaged", "break_warden": "warden_engaged", "charge_beacon": "beacon_charge_changed",
 	"find_activity": "activity_done", "roll_gate": "reward_offered", "hold_line": "launched", "break_brindle": "boss_arena_entered",
-	"break_yard_crew": "pack_arrived", "break_clamp_crews": "pack_arrived",
+	"break_yard_crew": "pack_arrived",
 	"ride_sheet": "warden_engaged", "line_fight": "warden_engaged",
 	"shoot_magnets": "boss_arena_entered", "slam_caps": "boss_arena_entered", "bait_charge": "boss_arena_entered",
 	"ram_scooter": "boss_arena_entered"}
 const RING_ROWS := ["find_warden", "break_guard", "smash_core", "grow_return", "break_warden", "charge_beacon",
 	"ride_sheet", "line_fight"]
-const DONE_FACTS := {"arena_unlocked": "yard", "warden_gate_opened": "clamp"}
+const DONE_FACTS := {"yard_won": "yard"}
 const NOTE_KEY := "hud:note"
 const OPEN_ROWS := ["shoot_magnets", "slam_caps", "bait_charge"]
 const PLATE_TOP := 6.0
@@ -645,7 +645,7 @@ func setup(game_ref) -> void:
 			_note_detour(id, false))
 	game.events.beacon_unsealed.connect(func(_stage: int): _done.note(Objectives.done_words("warden")))
 	game.events.world_fact.connect(func(kind: String, _at: Vector3):
-		if DONE_FACTS.has(kind) and (kind != "warden_gate_opened" or _engaged):
+		if DONE_FACTS.has(kind):
 			_done.note(Objectives.done_words(DONE_FACTS[kind]), true, true))
 	game.events.posture_changed.connect(_on_posture)
 	game.events.launched.connect(_on_launched)
@@ -1647,7 +1647,7 @@ func wallet_cogs() -> int:
 static func row_color(id: String) -> Color:
 	if id == "charge_beacon":
 		return EventKinds.state_color("beacon_open")
-	if id in ["break_yard_crew", "break_clamp_crews"]:
+	if id == "break_yard_crew":
 		return Palette.SLATE_INK
 	return EventKinds.color(ROW_COLOR[id])
 
@@ -1746,7 +1746,6 @@ func objective_reading() -> Dictionary:
 		"card": launch_card.showing(),
 		"site_at_hand": site != null,
 		"yard_locked": gate != null and gate.lock_active(),
-		"clamp_shut": gate != null and gate.locked(),
 	}
 	var driver = warden.get("mount_driver") if warden != null else null
 	if driver != null and driver.has_method("plate_reading"):
@@ -1781,7 +1780,7 @@ func objective_reading() -> Dictionary:
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
 	return {"id": id, "icon": icon, "words": words, "color": color,
-		"progress": _clamp_fraction(gate) if id == "break_clamp_crews" else gate.yard_fraction() if id == "break_yard_crew" \
+		"progress": gate.yard_fraction() if id == "break_yard_crew" \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
 		"step": Objectives.live_step(id, String(asked[0]["what"]) if not asked.is_empty() else "")}
@@ -1794,7 +1793,7 @@ func detour_reading(goal: Dictionary) -> Dictionary:
 	var held_run: bool = is_instance_valid(_detour_site) and _detour_site == _site
 	if (held_run or _detour_done.showing()) and goal_id in ["find_warden", "find_activity"]:
 		return _held_detour(held_run)
-	if game.flow.pick_on_stop() and goal_id in ["find_warden", "find_activity", "break_clamp_crews"]:
+	if game.flow.pick_on_stop() and goal_id in ["find_warden", "find_activity", "roll_gate"]:
 		return {"what": "start_pick", "icon": "obj_scrapper", "color": Palette.AMBER,
 			"words": "%s  Brake for gear" % Keycap.label(Glyphs.of("haul")), "distance": -1}
 	if not Objectives.detour_shown(goal_id):
@@ -1890,10 +1889,6 @@ func plate_shown(reading := {}) -> Dictionary:
 		return reading
 	return {"id": reading["id"], "icon": "", "words": _done.words, "color": EventKinds.color("activity_done") if _done.won else toast_color(Palette.RUST),
 		"progress": -1.0, "distance": -1, "step": 0, "done": "won" if _done.won else "lost"}
-
-
-static func _clamp_fraction(gate) -> float:
-	return clampf(float(gate.cleared) / float(gate.packs_wanted()), 0.0, 1.0) if gate.packs_wanted() > 0 else 0.0
 
 
 func place_prompts(size: Vector2, playing: bool) -> void:

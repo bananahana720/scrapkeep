@@ -89,9 +89,9 @@ const ECLIPSE_CACHES := {
 	"park_crown": {
 		"id": "cracked_cache",
 		"row": "eclipse_crown_cache",
-		"site": "drum",
-		"at": Vector2(-62.0, 95.0),
-		"face": Vector2(1.0, 0.0),
+		"site": "storm_raft",
+		"at": Vector2(288.0, -352.0),
+		"face": Vector2(-1.0, 0.0),
 		"pay": {"rarities": ["rare"]},
 	},
 }

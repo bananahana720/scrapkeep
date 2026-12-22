@@ -238,10 +238,9 @@ static func _on_ground(graph, box: Rect2) -> bool:
 static func _perches(prepared: Dictionary, seed_value: int, placed_sites: Array, trade: Dictionary, slots: int, stage: int, map) -> Array:
 	# A tight terrace must fit the surplus set before we choose its
 	# ordinary subset. Otherwise a centre hook can strand both ends.
-	var capacity := slots
-	if prepared.anchors.is_empty():
-		capacity = maxi(slots, Modifier.max_slots(stage, Modifier.authored(map)))
-	return _pick_perches(prepared, seed_value, placed_sites, trade, capacity).slice(0, slots)
+	var needed := maxi(0, slots - placed_sites.size())
+	var capacity := maxi(needed, Modifier.max_slots(stage, Modifier.authored(map)) - placed_sites.size())
+	return _pick_perches(prepared, seed_value, placed_sites, trade, capacity).slice(0, needed)
 
 
 static func _pick_perches(prepared: Dictionary, seed_value: int, placed_sites: Array, trade: Dictionary, slots: int) -> Array:
@@ -257,7 +256,7 @@ static func _pick_perches(prepared: Dictionary, seed_value: int, placed_sites: A
 		rooms.append(Rect2(site.at - Vector2.ONE * size * 0.5, Vector2.ONE * size))
 	var out := []
 	var nearby := []
-	while not order.is_empty() and out.size() + placed_sites.size() < slots:
+	while not order.is_empty() and out.size() < slots:
 		var index := rng.randi_range(0, order.size() - 1)
 		var c: Dictionary = order[index]
 		order[index] = order.back()
@@ -265,13 +264,11 @@ static func _pick_perches(prepared: Dictionary, seed_value: int, placed_sites: A
 		if rooms.any(func(room): return _box_distance(room, c.at) <= Placement.RING_M + CACHE_HALF):
 			continue
 		if out.any(func(p): return p.at.distance_to(c.at) < VERTICAL_CACHE_GAP_M):
-			if prepared.anchors.is_empty():
-				nearby.append(c)
+			nearby.append(c)
 			continue
 		out.append(c)
-	# Narrow terraces have no room anchors. Keep the widely spaced picks
-	# first, then fill spare slots from the same safe hook sites. Even at
-	# the closest spacing, two cache footprints cannot overlap.
+	# Even a park with room anchors can run out of space after a trade.
+	# Fill spare slots from safe hooks without overlapping cache footprints.
 	for gap in [VERTICAL_CACHE_GAP_M * 0.5, CACHE_HALF * 2.0]:
 		for candidate in nearby:
 			if out.size() >= slots:
@@ -432,8 +429,10 @@ static func stage_sites(graph, map, run, layout_seed: int, trade := {}, prepared
 	if layout.is_empty():
 		layout = prepare_world(graph, map) if world_aware else prepare(graph, map)
 	var draw_seed := hash([layout_seed, run.run_seed, run.stage, "pocket_draw"])
-	if cached.has("sites"):
-		# Older entrances store ground rooms only. The perch stream never consumes a room roll.
+	# A saved entrance can predate a terrain rebuild. Keep the old roll only
+	# if each room and its door still fit, otherwise draw from the same seed.
+	if cached.has("sites") and cached.sites.all(func(site): return _fits(layout, site.interior, site, [], {})):
+		# The perch stream never consumes a room roll.
 		var slots := Modifier.slots(modifier, run.stage, Modifier.authored(map))
 		cached["vertical_caches"] = _perches(layout, draw_seed, cached.sites, trade, slots, run.stage, map) if modifier.get("vertical_caches", true) else []
 		return cached.sites.duplicate(true)

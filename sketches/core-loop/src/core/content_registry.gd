@@ -93,13 +93,13 @@ const GOLDEN_HASHES := {
 	"event_kinds.ACTIVITY_ROWS": "24c6ab907f0ebebb0591f5ab134f7dac72002f2617c8dc541de7facf7cc89768",
 	"event_kinds.LOOT_ROWS": "d4c8f52197ece082a337887a4d5358e6b611be8856bd10b61d534e43b53c76b3",
 	"event_kinds.UI_ROWS": "b74acb43d11edb7aceb1a4ed67e538be4ed51533f17e5fc2db1d3a44f882c609",
-	"event_kinds.WORLD_ROWS": "5625bfb2bbde40b9a2cd039346d7973b16c983d893b1627c15cd8c6776c5deb2",
+	"event_kinds.WORLD_ROWS": "47fdc0d35f5d37faadba7aa2c84b02d6a27bf96c71faac88ff6d91ee394ecdcf",
 	"event_kinds.THREAT_ROWS": "416e903fae944310bd492312f6fb7630c62b3f16f9f05f2789d7206019d431ad",
 	"event_kinds.ATTACK_ROWS": "a038dd726cd7a6352c5386c342036c7c8977aab25b5086adce81d85a86bd9b99",
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
 	"event_kinds.REACTIONS": "d69f61edda9075f25e0724226f87be0d35cb9688f1d840b76da4003371b92189",
 	"event_kinds.CODEX_CATEGORIES": "4a61092895a1a12b1981249a32217abfacddc1bdec293c03948ca9f245700016",
-	"objectives.ROWS": "5e5b45acbb7c5bbd583c6c01268d268248558052f75a6f3240891f799b333f37",
+	"objectives.ROWS": "0a4f6f7d4deb8383237ba86cbaa713e19360c8164ed2e0a86dc739cd4889583a",
 	"lore_rows.ROWS": "27bf10713aea7329475ea16d03ba30be88458dc6897aad2f69e5981de42acf8f",
 	"music_rows.ROWS": "c4fed9fb2ee5b44c992e89878321dcd019a0e19b870d90c79d505ae017b946e2",
 	"windup_rows.ROWS": "5869d6d2acd2f9ce4d16a348006614d9f2366d4ed23a2d154d69621305464aba",
@@ -114,7 +114,7 @@ const GOLDEN_HASHES := {
 	"worlds.ROWS": "0b98f965ab2a8087648eeff77741a9421b93508c43aeddecef06f01bc4b0a843",
 	"worlds.BOSSES": "3b5017ee75a74448939a96442ce223c6724e2fad73a2556a3c778ab8c7b0c398",
 	"alpha_defs.DEFS": "677227a13c8223e649d6e234c3d8124ebb54c8a6eedfe981b0616ec0824331b4",
-	"park_defs.DEFS": "ed3c77637ede9d986dcf3b89847ce41b3b562e8056959377a7f31a3452a3fb31",
+	"park_defs.DEFS": "62c4c0b38eaabb86b960e9844fc83d6f89fbe05688bc259a9209a2deb7d19dc8",
 	"slice_defs.DEFS": "07f1063c887db1ebb5dd62af276e99458cb6ca7ba2d4dffdcf563c2cc2fe491a",
 	"roster.ROWS": "2f1604ee0b9b942e57dd41a18c55f4b06e0e0b427ab6b6d333b4a1a4c4db6572",
 	"pockets.ROWS": "0b0ec94881fb4120daeb6f187a43702d607db57fa26f8fc0602fa26af2da4158",
@@ -608,14 +608,14 @@ static func _objective_ids() -> Array:
 	var ids := []
 	for state in ["stage", "beacon", "gates", "launch", "boss"]:
 		for fight in ["plating", "posture"]:
-			for mask in 256:
+			for mask in 128:
 				for lesson in ["plate", "caps", "magnet", "unknown"]:
 					for extra in [{}, {"mount": "dam_face"}, {"mount": "flume"},
 							{"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 3, "open": true}, {"phase": 4}]:
 						var reading := {"state": state, "fight": fight, "sealed": bool(mask & 1),
 							"engaged": bool(mask & 2), "staggered": bool(mask & 4), "struggling": bool(mask & 8),
 							"distance": 5.0 if mask & 16 else 90.0, "card": bool(mask & 32), "lesson": lesson, "site_at_hand": bool(mask & 32),
-							"yard_locked": bool(mask & 64), "clamp_shut": bool(mask & 128)}
+							"yard_locked": bool(mask & 64)}
 						reading.merge(extra, true)
 						var id := Objectives.choose(reading)
 						if id != "" and not ids.has(id):
