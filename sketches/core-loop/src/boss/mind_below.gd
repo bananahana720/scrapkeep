@@ -7,10 +7,12 @@ const BossModel := preload("res://src/boss/boss_model.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const DeepBeat := preload("res://src/core/deep_beat.gd")
 
+# The name this floor asks for the game's one double beat by.
+const PLACE := "mind_hall"
 const LONG := "below_long"
 const SHORT := "below_short"
-const SHORT_AFTER := 0.5
 const PRIORITY := 3
 const TIN := "res://assets/models/camp/story/lunch_tin_closed.glb"
 # The hall is built for machines, and a tin has to be seen hopping from across it.
@@ -20,7 +22,7 @@ const SHAFT := preload("res://src/boss/mind_below.gdshader")
 # While the machine still fights: a pair every so often. The first blow stops the machine, and for a second after the other
 # it stands loose.
 const EVERY := 4.0
-const LISTENS := SHORT_AFTER + 1.0
+const LISTENS := DeepBeat.GAP_S + DeepBeat.LOOSE_S
 
 const PULL := 22.0
 const HOP_LONG := 5.4
@@ -55,7 +57,9 @@ var _sound
 var _parts: Array[Dictionary] = []
 var _swarms: Array[MultiMeshInstance3D] = []
 var _tins: Array[Dictionary] = []
-var _queue: Array[Dictionary] = []
+var _deep: DeepBeat
+var _strength := 1.0
+var _asks := false
 var _glow_age := INF
 var _glow_most := 0.0
 var _shaft: MeshInstance3D
@@ -69,8 +73,11 @@ func _init() -> void:
 	name = "MindBelow"
 
 
-func build(sound, tops: Array) -> void:
+func build(sound, tops: Array, deep: DeepBeat) -> void:
 	_sound = sound
+	_deep = deep
+	_deep.struck.connect(_on_struck)
+	_deep.dropped.connect(_on_dropped)
 	_rng.seed = 41
 	_shaft_mat = ShaderMaterial.new()
 	_shaft_mat.shader = SHAFT
@@ -131,10 +138,23 @@ func spill(from: Vector3, ball: Vector3, looking: Vector3) -> void:
 		swarm.multimesh.visible_instance_count = PARTS / 2
 
 
-# One pair of blows, `strength` 1 for a whole one.
+# One pair of blows as soon as no other falls, `strength` 1 for a whole one.
 func beat(strength := 1.0) -> void:
-	_queue.append({"left": 0.0, "strong": true, "strength": strength})
-	_queue.append({"left": SHORT_AFTER, "strong": false, "strength": strength})
+	_strength = strength
+	_asks = true
+
+
+func _on_struck(blow_number: int, falling: Dictionary) -> void:
+	if falling["place"] != PLACE:
+		return
+	if blow_number == 1:
+		_listens = LISTENS
+	_strike(blow_number == 1, falling["strength"])
+
+
+func _on_dropped(falling: Dictionary) -> void:
+	if falling["place"] == PLACE:
+		_listens = 0.0
 
 
 # The pairs that come while the machine fights without its clock, the first one `after` seconds from now.
@@ -145,7 +165,7 @@ func keep_beating(after: float) -> void:
 func fall_silent() -> void:
 	_wait = INF
 	_listens = 0.0
-	_queue.clear()
+	_asks = false
 
 
 # The machine stands still and hears it.
@@ -165,14 +185,11 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> void:
 	_listens = maxf(0.0, _listens - delta)
 	_wait -= delta
 	if _wait <= 0.0:
-		_wait += EVERY
-		_listens = LISTENS
 		beat()
-	for due in _queue.duplicate():
-		due["left"] -= delta
-		if due["left"] <= 0.0:
-			_queue.erase(due)
-			_strike(due["strong"], due["strength"])
+	if _asks and _deep.fall(PLACE, global_position, _strength):
+		_asks = false
+		if _wait <= 0.0:
+			_wait = EVERY
 	_glow_age += delta
 	_show_glow()
 	_step_parts(delta, to_local(ball), velocity)

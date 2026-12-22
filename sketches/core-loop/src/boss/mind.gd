@@ -248,7 +248,7 @@ func _build_pad(center: Vector3) -> void:
 	below = MindBelow.new()
 	below.ground = room.surface
 	room.add_child(below)
-	below.build(_sound(), room.cabinet_tops())
+	below.build(_sound(), room.cabinet_tops(), ctx.deep_beat)
 	below.blow.connect(_on_blow_below)
 
 

@@ -5,6 +5,7 @@ const Harness := preload("res://tests/doubles/module_harness.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const MindRest := preload("res://src/boss/mind_rest.gd")
 const MindRoom := preload("res://src/boss/mind_room.gd")
+const DeepBeat := preload("res://src/core/deep_beat.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Half the width of a glove and the ball beside it.
@@ -67,7 +68,7 @@ func _clock(rate: int) -> void:
 			started.append([k, snappedf(rest.clock, 0.05)])
 		worst = maxf(worst, rest.red() - before + 1.0)
 		if rest.beat_due() > 0.0:
-			beats.append(snappedf(rest.clock, 0.05))
+			beats.append(snappedf(rest.clock + DeepBeat.LEAD_S, 0.05))
 	_t.eq("%d Hz: four gloves start down in turn" % rate, started.map(func(s): return s[0]), [0, 1, 2, 3])
 	_t.check("%d Hz: the light only ever goes down, to nothing" % rate, is_equal_approx(worst, 1.0) and is_zero_approx(rest.red()), "%.3f %.3f" % [worst, rest.red()])
 	_t.check("%d Hz: the hands stand still and the sky is back" % rate, is_zero_approx(rest.turning()) and is_equal_approx(rest.sky(), 1.0))
@@ -101,6 +102,8 @@ func _fall(game, mod) -> void:
 	var wind := 0.0
 	var held_until := 0.0
 	var blows := []
+	var strengths := []
+	game.ctx.deep_beat.struck.connect(func(_blow: int, beat: Dictionary): strengths.append(beat["strength"]))
 	var hops := [0.0]
 	var stirred := [0.0]
 	mod.below.blow.connect(func(_strong: bool): blows.append(snappedf(mod.rest.clock, 0.05)); stirred[0] = maxf(stirred[0], player.planar_velocity().length()))
@@ -145,6 +148,10 @@ func _fall(game, mod) -> void:
 	_t.eq("four gloves come down", landed.size(), 4)
 	_t.check("the last glove and its tail leave three seconds of silence before the first beat", lands[-1] <= MindRest.LATEST and MindRest.LATEST + MindRest.TAIL + MindRest.SILENCE <= MindRest.BEATS[0], "%s" % [lands])
 	_t.eq("six blows come from below, each pair long and short", blows.size(), 6)
+	_t.eq("the late pair is the softer one", strengths, [1.0, 1.0, 1.0, 1.0, 0.7, 0.7])
+	for k in blows.size():
+		var due: float = MindRest.BEATS[k / 2] + DeepBeat.GAP_S * (k % 2)
+		_t.check("blow %d falls when it is due" % (k + 1), absf(blows[k] - due) < 0.08, "%.2f for %.2f s" % [blows[k], due])
 	_t.check("what lies on the floor hops half a metre", hops[0] > 0.4 and hops[0] < 1.5, "%.2f m" % hops[0])
 	_t.check("the wind comes back only when the last glove is held out", wind >= MindRest.OFFER_AT and wind < MindRest.OFFER_AT + 0.3, "%.2f s" % wind)
 	for k in range(1, landed.size()):

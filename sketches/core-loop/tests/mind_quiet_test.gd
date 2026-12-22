@@ -119,7 +119,7 @@ func _wins() -> void:
 		await physics_frame
 		loudest = maxf(loudest, bed.volume_db)
 	_t.eq("in the silence the ball is heard rolling", game.audio().weather_bed(), Mind.ROLL)
-	var chimes := game.audio().cue_log.filter(func(cue): return cue[0] == "carved").size()
+	var chimes: int = game.audio().cue_log.filter(func(cue): return cue[0] == "carved").size()
 	game.events.carved.emit(game.player.ball_position(), 1.0, 16.0)
 	_t.eq("a finished curve has no chime there", game.audio().cue_log.filter(func(cue): return cue[0] == "carved").size(), chimes)
 	_t.check("and no card comes up", not game.ctx.screen_busy.settled(0.0))
