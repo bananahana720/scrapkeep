@@ -93,18 +93,19 @@ func _yard() -> void:
 	var lock: Dictionary = LockRows.row(role).lock
 	var beacon: Vector3 = game.flow.beacon.global_position
 	var spot := beacon - Vector3.BACK * (float(lock.within_m) - 50.0)
-	var anchor: Vector3 = game.ctx.terrain.drop_point(spot.x, spot.z, 1.0)
-	game.player.reset_to(anchor, Vector3.ZERO)
-	game.camera.snap(beacon - spot)
+	# Keep the observer in the yard. A knockback can otherwise
+	# retire the crew while we are still counting warnings.
+	var stand: Vector3 = game.ctx.terrain.drop_point(spot.x, spot.z, 1.0)
 	for wave in lock.waves:
 		game.run.set_max_hp(99999.0)
-		game.player.reset_to(anchor, Vector3.ZERO)
-		game.player.set_velocity_now(Vector3.ZERO)
+		game.player.reset_to(stand)
 		game.camera.snap(beacon - spot)
 		var crew: Array = []
 		for tick in 1000:
 			if game.run.max_hp < 99999.0:
 				game.run.set_max_hp(99999.0)
+			if game.player.shown_position().distance_to(stand) > 1.0:
+				game.player.reset_to(stand)
 			await physics_frame
 			crew = locks.crew_alive()
 			if not crew.is_empty():
@@ -119,11 +120,8 @@ func _yard() -> void:
 		var window: float = 8.0
 		var observed := {}
 		for tick in maxi(1, floori(window * Engine.physics_ticks_per_second)):
-			# A shove can now take the rider out of the optional fight. Keep this
-			# staged observer in the yard for the full sample of every wave.
-			if game.player.shown_position().distance_to(anchor) > float(lock.radius_m):
-				game.player.reset_to(anchor, Vector3.ZERO)
-				game.camera.snap(beacon - spot)
+			if game.player.shown_position().distance_to(stand) > 1.0:
+				game.player.reset_to(stand)
 			await physics_frame
 			observed = census.reading(ids)
 			if observed.seen == ids.size() and observed.warnings == ids.size():

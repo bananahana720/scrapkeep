@@ -87,6 +87,17 @@ func _ram(unit, dir: Vector3, speed: float, heft: float) -> void:
 	unit.knock(dir + Vector3.UP * 0.35, Contact.ram_knock(Augments.RAM_KNOCK, speed, heft))
 
 
+func _solid_overhang(unit) -> bool:
+	for id in unit.get_shape_owners():
+		if unit.is_shape_owner_disabled(id):
+			continue
+		for i in unit.shape_owner_get_shape_count(id):
+			var box := unit.shape_owner_get_shape(id, i) as BoxShape3D
+			if box != null and box.size.x > 2.0 * unit.radius:
+				return true
+	return false
+
+
 func _until_dead(unit, frames: int) -> bool:
 	var id: int = unit.get_instance_id() if is_instance_valid(unit) else 0
 	for frame in frames:
@@ -187,7 +198,9 @@ func _ballast() -> void:
 	await _post(heavy)
 	var grown_rams: bool = not Contact.rebounds(heavy.PLANT_WEIGHT, 2.2, false)
 	_ram(heavy, heavy.rim["dir"], BLAZING, 2.2)
-	rung = await _until_dead(heavy, 180)
+	await physics_frame
+	t.check("the thrown heavy still has a solid overhang", _solid_overhang(heavy))
+	rung = await _until_dead(heavy, 179)
 	t.check("BH-5 a grown blazing ram rings out a planted heavy", grown_rams and rung,
 		"ram lands %s, rung out %s" % [grown_rams, rung])
 
@@ -312,7 +325,9 @@ func _gap_net() -> void:
 	await _frames(2)
 	id = net.get_instance_id()
 	net.knock((net.nets[0]["normal"] as Vector3) + Vector3.UP * 0.3, 30.0)
-	var down: bool = await _until_dead(net, 180)
+	await physics_frame
+	t.check("the thrown post still has a solid overhang", _solid_overhang(net))
+	var down: bool = await _until_dead(net, 179)
 	t.check("GN-4 a post knocked off its rim drops the net", down and deaths.get(id, "") == "ring_out", "death '%s'" % deaths.get(id, ""))
 
 	_grow(2.3)

@@ -29,7 +29,6 @@ extends SceneTree
 #    site, and one over each rib cache the build placed; freeing the cage takes its plume down.
 
 const T := preload("res://tests/support/t.gd")
-const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const Sight := preload("res://tests/park_landmark_sight_test.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
@@ -356,9 +355,9 @@ static func fixed_sites(map_id: String, park: Dictionary) -> Array:
 	return out
 
 
-# {share, counted}: with a graph, only cells a ball can roll to from the start count. Open cells between FULL_M and FAR_FULL_M of at that see a point height_m over its ground.
-static func marker_sight(ground: PackedFloat32Array, holes: PackedByteArray, at: Vector2, height_m: float,
-		inner := SiteMarkers.FULL_M, reach := SiteMarkers.FAR_FULL_M, graph = null) -> Dictionary:
+# {share, counted}: open cells between FULL_M and FAR_FULL_M of at that see a point height_m over its ground.
+static func marker_sight(ground: PackedFloat32Array, holes: PackedByteArray, graph, at: Vector2, height_m: float,
+		inner := SiteMarkers.FULL_M, reach := SiteMarkers.FAR_FULL_M) -> Dictionary:
 	var top := Vector3(at.x, Sight.height(ground, at.x, at.y) + height_m, at.y)
 	var counted := 0
 	var clear := 0
@@ -372,9 +371,7 @@ static func marker_sight(ground: PackedFloat32Array, holes: PackedByteArray, at:
 				continue
 			var ci := clampi(floori((x + Sight.HALF_M) / 2.0), 0, BAKE_CELLS - 1)
 			var cj := clampi(floori((z + Sight.HALF_M) / 2.0), 0, BAKE_CELLS - 1)
-			if holes[cj * BAKE_CELLS + ci] != 0:
-				continue
-			if graph != null and graph.d_spawn_node(graph.nearest(Vector2(x, z))) == INF:
+			if holes[cj * BAKE_CELLS + ci] != 0 or not Sight.reachable(graph, x, z):
 				continue
 			counted += 1
 			var eye := Vector3(x, Sight.height(ground, x, z) + Sight.EYE_M, z)
@@ -391,20 +388,20 @@ func _sight() -> void:
 		var bake: Dictionary = tool.load_bake("%s/%s" % [Sight.OUT_DIR, map_id])
 		if not t.check("%s bake loads" % map_id, bake["errors"].is_empty(), str(bake["errors"])):
 			continue
-		var graph = ParkGraph.read("res://assets/park/%s/graph.bin" % map_id)
+		var graph = Sight.ParkGraph.read("%s/%s/graph.bin" % [Sight.OUT_DIR, map_id])
 		var sites := fixed_sites(map_id, park)
 		t.check("%s has marked sites" % map_id, sites.size() >= 2, "%d" % sites.size())
 		for s in sites:
 			var h: float = float(SiteMarkers.KINDS[s["kind"]]["height"]) * SIGHT_SHARE
-			var r := marker_sight(bake["ground"], bake["holes"], s["at"], h, SiteMarkers.FULL_M, SiteMarkers.FAR_FULL_M, graph)
+			var r := marker_sight(bake["ground"], bake["holes"], graph, s["at"], h)
 			var ok: bool = r["share"] >= SIGHT_MIN
 			print("MAPCHECK %s marker_sight %s %.4f pass>=%.2f %s (%d cells)" % [map_id, s["id"], r["share"], SIGHT_MIN, "PASS" if ok else "FAIL", r["counted"]])
 			t.check("%s %s plume body seen from >= %.2f of the ground a ball can reach" % [map_id, s["id"], SIGHT_MIN], ok, "%.4f" % r["share"])
 			if not planted_done:
 				planted_done = true
-				var sunk := marker_sight(bake["ground"], bake["holes"], s["at"], -400.0)
+				var sunk := marker_sight(bake["ground"], bake["holes"], graph, s["at"], -400.0)
 				t.check("planted: a plume sunk 400 m fails the sight line", sunk["share"] < SIGHT_MIN, "%.4f" % sunk["share"])
-				var walled := marker_sight(bake["ground"], bake["holes"], Vector2(147, -82), h, SiteMarkers.FULL_M, SiteMarkers.FAR_FULL_M, graph)
+				var walled := marker_sight(bake["ground"], bake["holes"], graph, Vector2(147, -82), h)
 				t.check("planted: the same plume between the canal's walls fails it", walled["share"] < SIGHT_MIN, "%.4f" % walled["share"])
 
 
@@ -416,13 +413,14 @@ func _furnace_sight(foot: Vector2) -> void:
 	var bake: Dictionary = tool.load_bake("%s/park_flume" % Sight.OUT_DIR)
 	if not t.check("park_flume bake loads for the furnace", bake["errors"].is_empty(), str(bake["errors"])):
 		return
+	var graph = Sight.ParkGraph.read("%s/park_flume/graph.bin" % Sight.OUT_DIR)
 	var row: Dictionary = SiteMarkers.KINDS["furnace"]
 	var near: Vector2 = row["near"]
-	var r := marker_sight(bake["ground"], bake["holes"], foot, float(row["height"]) * SIGHT_SHARE, near.y, FURNACE_REACH_M)
+	var r := marker_sight(bake["ground"], bake["holes"], graph, foot, float(row["height"]) * SIGHT_SHARE, near.y, FURNACE_REACH_M)
 	var ok: bool = r["share"] >= FURNACE_SIGHT_MIN
 	print("MAPCHECK park_flume furnace_sight %.4f pass>=%.2f %s (%d cells)" % [r["share"], FURNACE_SIGHT_MIN, "PASS" if ok else "FAIL", r["counted"]])
 	t.check("the furnace column is seen from >= %.2f of park_flume's open cells" % FURNACE_SIGHT_MIN, ok, "%.4f" % r["share"])
-	var sunk := marker_sight(bake["ground"], bake["holes"], foot, -400.0, near.y, FURNACE_REACH_M)
+	var sunk := marker_sight(bake["ground"], bake["holes"], graph, foot, -400.0, near.y, FURNACE_REACH_M)
 	t.check("planted: the column sunk 400 m fails the furnace sight line", sunk["share"] < FURNACE_SIGHT_MIN, "%.4f" % sunk["share"])
 
 
