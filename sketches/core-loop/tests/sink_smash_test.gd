@@ -44,6 +44,8 @@ func _run() -> void:
 	await _check_lamp()
 	await _check_walker()
 	_game.queue_free()
+	await process_frame
+	await process_frame
 	quit(_t.verdict())
 
 
