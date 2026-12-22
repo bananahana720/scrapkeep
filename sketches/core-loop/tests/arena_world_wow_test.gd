@@ -3,6 +3,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Lighting := preload("res://tests/support/lighting_harness.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
+const Mind := preload("res://src/boss/mind.gd")
 const MindRoom := preload("res://src/boss/mind_room.gd")
 
 var t := T.new("arena_world_wow_test")
@@ -33,8 +34,14 @@ func _run() -> void:
 	t.eq("pit has its own lighting phase", dress.phase_visual_state().phase, 4)
 	Harness.enter_world(game, 3)
 	var mind = Harness.module(game, 3)
-	var mesas := mind.pad.find_child("DistantMesas", true, false) as MultiMeshInstance3D
-	t.check("stepped horizon surrounds summit", mesas != null and mesas.multimesh.instance_count == 7 and mesas.multimesh.mesh.get_aabb().size.y > 75.0)
+	var land = mind.pad.find_child("FarLand", true, false)
+	if land != null:
+		land.finish()  # without a park behind it the arena's own distance is still loading here
+	t.check("the sea of cloud and its pillars go on behind the summit", land != null and land.is_visible_in_tree()
+		and land.global_position.is_zero_approx() and land.find_child("CloudSea", true, false) != null)
+	var towers := land.find_child("Towers", true, false) as MeshInstance3D if land != null else null
+	t.check("dead clock towers stand out there with their lights on", towers != null and towers.visible
+		and is_equal_approx(towers.material_override.get_shader_parameter("lights"), 1.0))
 	await _heights(mind)
 	game.free()
 	quit(t.verdict())
@@ -56,7 +63,7 @@ func _heights(mind) -> void:
 	t.check("they lie under the floor at first", ramps.all(func(ramp): return not ramp.visible and ramp.collision_layer == 0))
 	mind.jump_to_phase(2)
 	mind.ctx.player.reset_to(mind.drop_point(hub.x, hub.z + 30.0, mind.ctx.player.tuning.RADIUS))
-	for i in ceili((MindRoom.KICK_SECONDS + 0.2) * Engine.physics_ticks_per_second):
+	for i in ceili((Mind.PLATE_SECONDS + MindRoom.KICK_SECONDS + 0.2) * Engine.physics_ticks_per_second):
 		await physics_frame
 	for ramp in ramps:
 		var lip: Vector3 = ramp.to_global(Vector3(MindRoom.KICK_IN + 0.2, 0.0, 0.0))

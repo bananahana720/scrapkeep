@@ -281,6 +281,7 @@ func _hide_stage_behind_arena() -> void:
 	if _arena_dress == null or ctx == null or ctx.terrain == null:
 		return
 	var stage_root: Node3D = ctx.terrain.geometry_root(ctx.terrain.stage)
+	_arena_dress.take_distance(stage_root, ctx.terrain.environment)
 	if stage_root != null and is_instance_valid(stage_root) and stage_root != pad:
 		if stage_root.visible:
 			_hidden_stage_nodes.append(stage_root)
@@ -479,6 +480,8 @@ func _step_rest(delta: float) -> void:
 			_hear_roll()
 	if rest.lamps_sink():
 		ctx.lamps.sink(MindRest.NOTCH_SECONDS)
+		if is_instance_valid(_arena_dress):
+			_arena_dress.lights_down()
 	for k in rest.step(delta):
 		if k < MindRest.GLOVES - 1:
 			gloves.drop(_rest_at(k), MindRest.FALL)
