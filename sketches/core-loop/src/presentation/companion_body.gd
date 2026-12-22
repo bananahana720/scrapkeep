@@ -25,7 +25,7 @@ const HALO_ENERGY := {"empty": 0.15, "full": 3.0}
 const WORD_LIFE := 0.7
 const WORD_SIZE := 0.012
 const HULL_LIFT := 0.51
-const SIDE := 1.7
+const SIDE := 2.3
 # Past the ball as the player sees it, so it never stands in front of the floor marks.
 const BEYOND := 0.9
 # Smaller than its mark scale: a companion, not a second ball.
