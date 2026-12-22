@@ -6,7 +6,8 @@ extends SceneTree
 # machines too: the health a stay of 20 s costs at each step, on the same seeds. The health is given back every tick, so
 # a stay is never cut short. The ball circles the place at speed and does not fight or dodge: this is a steady player's
 # upper bound, not a played stay.
-#   godot --headless --fixed-fps 90 --path sketches/core-loop --script res://tools/stay_cost_probe.gd -- --stage=6 [--seeds=4]
+#   godot --headless --fixed-fps 90 --path sketches/core-loop --script res://tools/stay_cost_probe.gd -- --stage=6 --part=held|free|0|1|2|3 [--seeds=4]
+# One part a run, so the parts can run side by side: the lightning with the kites held or free, or the stay at a step.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -22,6 +23,7 @@ const RING_M := 14.0
 var g
 var stage := 6
 var seeds := 4
+var part := "held"
 var lost := {}
 var hits := 0
 
@@ -36,6 +38,8 @@ func _run() -> void:
 			stage = int(arg.trim_prefix("--stage="))
 		elif arg.begins_with("--seeds="):
 			seeds = int(arg.trim_prefix("--seeds="))
+		elif arg.begins_with("--part="):
+			part = arg.trim_prefix("--part=")
 	Engine.physics_ticks_per_second = HZ
 	g = Game.new()
 	g.test_mode = true
@@ -50,13 +54,12 @@ func _run() -> void:
 		hits += 1)
 	await physics_frame
 	await _enter(1)
-	if g.world.strike_field() != null:
-		for free in [false, true]:
-			await _lightning(false, free)
-			await _lightning(true, free)
-			await _get_away(free)
-	for step in 4:
-		await _stays(step)
+	if part.is_valid_int():
+		await _stays(int(part))
+	elif g.world.strike_field() != null:
+		await _lightning(false, part == "free")
+		await _lightning(true, part == "free")
+		await _get_away(part == "free")
 	g.free()
 	quit(0)
 
