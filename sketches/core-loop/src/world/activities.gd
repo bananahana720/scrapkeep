@@ -2828,16 +2828,16 @@ func _spawn_bounty(s: Site) -> void:
 
 
 func _bounty_crate(hauler: Node3D, color: Color) -> MeshInstance3D:
-	var glow := Palette.solid(color, 1.6)
-	glow.albedo_texture = Palette.painted_texture()
-	glow.uv1_triplanar = true
-	glow.uv1_scale = Vector3.ONE / 1.4
+	var paint := Palette.solid(color)
+	paint.albedo_texture = Palette.painted_texture()
+	paint.uv1_triplanar = true
+	paint.uv1_scale = Vector3.ONE / 1.4
 	var crate := CrackedCache.model_part("CacheChest", hauler)
 	crate.transform = Transform3D(Basis.from_scale(Vector3(0.7, 0.73, 0.95)), Vector3.ZERO)
-	crate.material_override = glow
+	crate.material_override = paint
 	var lid := CrackedCache.model_part("CacheLid", crate)
 	lid.position = Vector3.UP * 1.35
-	lid.material_override = glow
+	lid.material_override = paint
 	return crate
 
 

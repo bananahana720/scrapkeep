@@ -5,6 +5,7 @@ extends RefCounted
 
 const Icons := preload("res://src/core/icon_shapes.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const Palette := preload("res://src/core/palette.gd")
 
 # Thicker than the real sheet, so the edge-on plate does not shimmer away.
 const SHEET_M := 0.07
@@ -13,7 +14,7 @@ const CELLS := 40
 const BOARD_M := 0.1
 # A board panel is wider than the shape sawn out of it, which keeps this share of its half width.
 const BOARD_MARGIN := 1.15
-const SAWN := 0.8
+const SAWN := 0.72
 # Half the gap between two planks, in the panel's own units.
 const GAP := 0.022
 
@@ -27,6 +28,57 @@ static func _cut_pipe() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	PropMeshes.bevel_cyl(st, Vector3.ZERO, PIPE_RADIUS_M, PIPE_RADIUS_M, 1.0, 8, 0.0)
+	return st.commit()
+
+
+# A lit bulb of `size` metres, and the iron cage over it.
+static func bulb(size: float) -> ArrayMesh:
+	return PropMeshes.cached_mesh("crew_sign_bulb:%.2f" % size, _cut_bulb.bind(size))
+
+
+static func cage(size: float) -> ArrayMesh:
+	return PropMeshes.cached_mesh("crew_sign_cage:%.2f" % size, _cut_cage.bind(size))
+
+
+# A crew's caged lamp on a short post, its foot at the origin and sunk far enough to stand on a slope.
+static func lamp_post(height: float) -> Node3D:
+	var made := Node3D.new()
+	var size := 0.24
+	var iron := PropMeshes.weathered_material(Palette.CHARCOAL, 0.55, 0.55)
+	var post := MeshInstance3D.new()
+	post.name = "Post"
+	post.mesh = pipe()
+	post.material_override = iron
+	post.scale = Vector3(0.6, height + 0.6, 0.6)
+	post.position.y = (height - 0.6) * 0.5
+	made.add_child(post)
+	for part: Array in [["Cage", cage(size), iron], ["Lamp", bulb(size), Palette.solid(Palette.AMBER, 2.2)]]:
+		var view := MeshInstance3D.new()
+		view.name = part[0]
+		view.mesh = part[1]
+		view.material_override = part[2]
+		view.position.y = height + size * 1.4
+		made.add_child(view)
+	return made
+
+
+static func _cut_bulb(size: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, size * 0.5, size * 0.5, size * 1.1, 10, size * 0.3)
+	return st.commit()
+
+
+static func _cut_cage(size: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bar := Vector3(size * 0.09, size * 1.5, size * 0.09)
+	for side in 4:
+		var at := Vector3(size * 0.7, 0.0, 0.0).rotated(Vector3.UP, side * PI * 0.5)
+		PropMeshes.bevel_box(st, at, bar, 0.005)
+	PropMeshes.bevel_cyl(st, Vector3.UP * size * 0.8, size * 0.95, size * 0.25, size * 0.35, 10, 0.01)
+	PropMeshes.bevel_cyl(st, Vector3.DOWN * size * 0.8, size * 0.75, size * 0.75, size * 0.16, 10, 0.01)
+	PropMeshes.bevel_cyl(st, Vector3.DOWN * size * 1.15, size * 0.16, size * 0.16, size * 0.7, 6, 0.0)
 	return st.commit()
 
 

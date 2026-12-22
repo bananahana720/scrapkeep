@@ -79,7 +79,7 @@ static func face(glyph: String, width: float, how: String) -> ArrayMesh:
 		"boards":
 			return SignMeshes.board(glyph, width)
 		"pennant":
-			return SignMeshes.plate(glyph, width * 0.7)
+			return SignMeshes.plate(glyph, width * 0.85)
 	return SignMeshes.plate(glyph, width)
 
 
@@ -126,10 +126,10 @@ func _ready() -> void:
 
 func _cage_lamp() -> void:
 	var lamp_size := _width * 0.13
-	var cage := _part("Cage", PropMeshes.cached_mesh("crew_sign_cage:%.2f" % lamp_size, _cage_mesh.bind(lamp_size)), _iron())
+	var cage := _part("Cage", SignMeshes.cage(lamp_size), _iron())
 	cage.position.y = _width * 0.5 + lamp_size * 1.4
 	_head.add_child(cage)
-	_lamp = _part("Lamp", PropMeshes.cached_mesh("crew_sign_bulb:%.2f" % lamp_size, _bulb_mesh.bind(lamp_size)), _bulb)
+	_lamp = _part("Lamp", SignMeshes.bulb(lamp_size), _bulb)
 	_lamp.position.y = cage.position.y
 	_head.add_child(_lamp)
 
@@ -178,11 +178,11 @@ func _pennant(tint: Color) -> Node3D:
 	var flag_cloth := Node3D.new()
 	flag_cloth.name = "Plate"
 	var length := _width * 1.65
-	var along := SignMeshes.PIPE_RADIUS_M + _width * 0.42
+	var along := SignMeshes.PIPE_RADIUS_M + _width * 0.47
 	var emblem := _part("Sheet0", face(shape, _width, style), _stirring(tint, along, length))
 	emblem.position.x = along
 	flag_cloth.add_child(emblem)
-	var cloth := _part("Cloth", SignMeshes.cloth(length, _width * 0.9), _stirring(CLOTH, SignMeshes.PIPE_RADIUS_M, length))
+	var cloth := _part("Cloth", SignMeshes.cloth(length, _width * 0.95), _stirring(CLOTH, SignMeshes.PIPE_RADIUS_M, length))
 	cloth.position.x = SignMeshes.PIPE_RADIUS_M
 	flag_cloth.add_child(cloth)
 	return flag_cloth
@@ -375,24 +375,4 @@ static func _collar_mesh() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var radius := SignMeshes.PIPE_RADIUS_M
 	PropMeshes.bevel_cyl(st, Vector3.ZERO, radius * 2.1, radius * 1.35, 0.24, 8, 0.02)
-	return st.commit()
-
-
-static func _bulb_mesh(size: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	PropMeshes.bevel_cyl(st, Vector3.ZERO, size * 0.5, size * 0.5, size * 1.1, 10, size * 0.3)
-	return st.commit()
-
-
-static func _cage_mesh(size: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var bar := Vector3(size * 0.09, size * 1.5, size * 0.09)
-	for side in 4:
-		var at := Vector3(size * 0.7, 0.0, 0.0).rotated(Vector3.UP, side * PI * 0.5)
-		PropMeshes.bevel_box(st, at, bar, 0.005)
-	PropMeshes.bevel_cyl(st, Vector3.UP * size * 0.8, size * 0.95, size * 0.25, size * 0.35, 10, 0.01)
-	PropMeshes.bevel_cyl(st, Vector3.DOWN * size * 0.8, size * 0.75, size * 0.75, size * 0.16, 10, 0.01)
-	PropMeshes.bevel_cyl(st, Vector3.DOWN * size * 1.15, size * 0.16, size * 0.16, size * 0.7, 6, 0.0)
 	return st.commit()
