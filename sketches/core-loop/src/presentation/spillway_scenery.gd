@@ -51,6 +51,7 @@ const CONDUIT := preload("res://assets/park/spillway_conduit.tres")
 const GALLERY := preload("res://assets/park/spillway_gallery.tres")
 const FOUNDRY := preload("res://assets/park/spillway_foundry.tres")
 const DECK := preload("res://assets/park/spillway_deck.tres")
+const CANAL := preload("res://assets/park/canal_lining.tres")
 const FIELD_MATERIALS := {
 	"anchor_hoodoo": preload("res://assets/park/spillway_hoodoo.tres"),
 	"anchor_saguaro": preload("res://assets/park/spillway_saguaro.tres"),
@@ -136,6 +137,13 @@ const EXPOSED_FACES := {
 	"anchor_block_16x28x8": CONDUIT,
 	"dam_apron_kicker": DECK,
 	"landmark_dam": preload("res://assets/park/dam_concrete.tres"),
+	"dam_intake_deck": CANAL,
+	"dam_intake_chute": CANAL,
+	"dam_headrace": CANAL,
+	"dam_headrace_step_1": CANAL,
+	"dam_headrace_step_2": CANAL,
+	"dam_headrace_drop_1": CANAL,
+	"dam_headrace_drop_2": CANAL,
 }
 const ESCARPMENT := {"path": "res://assets/models/park/spillway_escarpment.glb", "range_m": 0.0, "shadow": false}
 const SKY_LIGHT := preload("res://assets/park/spillway_skylight.tres")
