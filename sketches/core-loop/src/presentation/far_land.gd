@@ -410,6 +410,8 @@ func _stand_towers() -> void:
 # The nearer a pillar the finer its mesh. It turns coarse a little farther out than it turned fine.
 func show_levels(eye: Vector3) -> void:
 	for pillar: Array in _pillars:
+		if not (is_instance_valid(pillar[0]) and is_instance_valid(pillar[1])):
+			continue
 		var view: MeshInstance3D = pillar[0]
 		var far: float = Vector2(view.position.x - eye.x, view.position.z - eye.z).length() / pillar[2]
 		var level: int = pillar[4]
