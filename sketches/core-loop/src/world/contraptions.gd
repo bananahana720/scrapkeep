@@ -1833,12 +1833,15 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		shackle.position = shackle.basis * (Vector3.UP * (float(spec["radius"]) + 0.35))
 		_range_part(shackle)
 		hook.add_child(shackle)
-		ClearViewProps.mark(hook)
+		ClearViewProps.mark(hook, 10.0)
 	var floor_at: Vector3 = ground.call(from.x, from.z, 0.0)
 	var clearance := from.y - floor_at.y - BALL_CLEARANCE
 	var bite_r := maxf(CABLE_BITE_MIN_R, minf(float(spec["radius"]) * 0.55, clearance))
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", from, bite_r, self)
 	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
+	if collar != null:
+		collar.visibility_range_begin = 10.0
+		collar.visibility_range_begin_margin = 2.0
 	_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
 	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true)
 	if guide_marks != null and is_instance_valid(guide_marks):

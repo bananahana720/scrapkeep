@@ -180,6 +180,7 @@ func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []
 	_bracket_material = _material(true)
 	_bracket_material.vertex_color_use_as_albedo = true
 	brackets = _node("LockBrackets", _bracket_material)
+	GrappleSockets.clear_lens(brackets)
 	_ring_material = _material(true)
 	post_ring = _node("PostRing", _ring_material)
 	_add_ink_underlay(post_ring, "PostRingInk", true)

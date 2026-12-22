@@ -272,6 +272,14 @@ func _drop_field() -> void:
 	_aim_left = 0.0
 
 
+# A lock can linger behind the ball as a tram rounds a bend. Cull only
+# the marker at the final camera position, keeping aim and jaw travel live.
+static func clear_lens(marker: GeometryInstance3D) -> void:
+	marker.visibility_range_begin = 5.0
+	marker.visibility_range_begin_margin = 0.75
+	marker.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
+
 func _step_field(delta: float, state: Dictionary, reach: float, seated_tip: Vector3, fixed_eye: bool) -> void:
 	var aim: Dictionary = state.aim
 	var hooked: bool = state.hooked
@@ -292,6 +300,8 @@ func _step_field(delta: float, state: Dictionary, reach: float, seated_tip: Vect
 		if _field == null:
 			_field = _make_face()
 			_field.name = "FieldSocket"
+			for part: MeshInstance3D in _field.get_children():
+				clear_lens(part)
 		var facing := Basis.looking_at(-normal, Vector3.UP if absf(normal.y) < 0.99 else Vector3.FORWARD)
 		_field.place(Transform3D(facing.scaled(Vector3.ONE * FIELD_SCALE), point))
 		_field.visible = true
