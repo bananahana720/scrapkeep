@@ -225,6 +225,7 @@ const BALE_SPIN := 9.0
 const TIE_SPEED := 48.0
 const TIE_SECONDS := 2.0
 const TIE_FRESH_S := 3.0
+const TIE_TRAIL_S := 0.08
 const TIE_TOUCH := 0.6
 const TIE_DAMAGE := 34.0
 const TIE_RADIUS := 5.0

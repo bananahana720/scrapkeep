@@ -92,6 +92,11 @@ func _throw_bale(from: Vector3, into: Node3D) -> void:
 	bale.name = "ScrapBale"
 	bale.mesh = PropMeshes.bevel_prop_box(Vector3.ONE * Weapons.BALE_SIZE)
 	bale.material_override = PropMeshes.weathered_material(Palette.BRASS, 0.6, 0.6)
+	for side in [Vector3(1.06, 1.06, 0.16), Vector3(0.16, 1.06, 1.06)]:
+		var band := MeshInstance3D.new()
+		band.mesh = PropMeshes.bevel_prop_box(side * Weapons.BALE_SIZE)
+		band.material_override = Palette.unshaded(ctx.player.class_color())
+		bale.add_child(band)
 	ctx.root.add_child(bale)
 	bale.global_position = from + Vector3.UP * Weapons.BALE_SIZE * 0.5
 	_flights.append({"body": bale, "into": into, "at": into.global_position, "left": Weapons.TIE_SECONDS, "bale": true})
@@ -141,6 +146,7 @@ func _fly(f: Dictionary, delta: float) -> bool:
 		return false
 	if float(f["left"]) <= 0.0:
 		return false
+	_trail(f, body.global_position, delta)
 	if f["bale"]:
 		body.global_position += way.normalized() * Weapons.TIE_SPEED * delta
 		body.rotate(Vector3.RIGHT, Weapons.BALE_SPIN * delta)
@@ -149,6 +155,17 @@ func _fly(f: Dictionary, delta: float) -> bool:
 	body.velocity = way.normalized() * Weapons.TIE_SPEED
 	body.move_and_slide()
 	return true
+
+
+# What flies draws a bright line behind it, so it reads among the scrap of a fight.
+func _trail(f: Dictionary, at: Vector3, delta: float) -> void:
+	f["trail"] = float(f.get("trail", 0.0)) - delta
+	if float(f["trail"]) > 0.0:
+		return
+	if f.has("was"):
+		combat.effects.arc(f["was"], at + Vector3.UP * 0.8, ctx.player.class_color())
+	f["trail"] = Weapons.TIE_TRAIL_S
+	f["was"] = at + Vector3.UP * 0.8
 
 
 func _arrive(f: Dictionary) -> void:

@@ -91,7 +91,11 @@ func _near() -> Dictionary:
 	for enemy in game.combat.nearest_enemies(ball, 120.0, 8):
 		var at: Vector3 = enemy.global_position
 		machines.append({"kind": enemy.get("kind"), "at": [at.x, at.y, at.z]})
-	return {"at": [ball.x, ball.y, ball.z], "speed": [speed.x, speed.z], "aim": [aim.x, aim.z], "machines": machines}
+	var eye: Vector3 = get_viewport().get_camera_3d().global_position
+	var hook: Dictionary = game.player.kit.aim
+	var body = hook.get("body")
+	return {"at": [ball.x, ball.y, ball.z], "speed": [speed.x, speed.z], "aim": [aim.x, aim.z], "tilt": rad_to_deg(asin(clampf(aim.y, -1.0, 1.0))),
+		"eye": [eye.x, eye.y, eye.z], "hook": body.get("kind") if is_instance_valid(body) else null, "hooked": game.player.kit.hooked, "machines": machines}
 
 
 func _keys(keys: Array) -> void:
