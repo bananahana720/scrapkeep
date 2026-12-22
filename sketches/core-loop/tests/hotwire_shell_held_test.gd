@@ -1,11 +1,11 @@
 extends SceneTree
 
-const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Build := preload("res://src/build/build.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Parts := preload("res://src/build/parts.gd")
 
 # Fitting the hot-wired Riveted Shell is a real choice (world 1 design pass, 9 Nov). Until now
@@ -15,10 +15,10 @@ const Parts := preload("res://src/build/parts.gd")
 # the held part pays what its card says on top of them.
 # 1. Not held (the flag on, as shipped): 5 scrap per absorbed HP and air steering x0.75, exactly
 #    as before, through the real Warden break, the offer and Recycle (which pays its cogs once).
-# 2. Fit, then the striped gate taken: the armour goes twice as far again (2.5 scrap per HP, a
-#    12 HP hit on 200 mass costs 30) and air steering takes x0.75 again; nothing is handed over
+# 2. Fit, then the striped gate taken: the armour takes three quarters of a hit and goes twice as far again (2.5
+#    scrap per HP: a 12 HP hit on 200 mass costs 22.5 scrap and 3 HP) and air steering takes x0.75 again; nothing is handed over
 #    on fitting, no other tuning value moves, and fitting plays no inversion cue.
-# 3. The card's words are those two numbers.
+# 3. The card's words are those numbers.
 # 4. An inversion still lifts the held shell to its own factor (S4: x1.25 for 2 s after a vault),
 #    cues once each way, and drops back to the held shell's resting factor.
 # 5. It follows the part: losing the part returns the baseline; the flag off is the bare game.
@@ -111,19 +111,18 @@ func _run() -> void:
 		"mass %.0f, hp %.0f, max hp %.0f, moved %s, cues %s" % [run.mass, run.hp, run.max_hp, moved, _cues])
 	var hp_before: float = run.hp
 	run.damage(12.0, "t")
-	var taken := 12.0 * DamageRule.ARMOUR_SHARE
-	_t.check("a 12 HP hit on 200 mass pays for the armour's share at the shell's price, the hull takes the rest",
-		is_equal_approx(run.mass, 200.0 - taken * run.scrap_per_hp) and is_equal_approx(run.hp, hp_before - (12.0 - taken)),
-		"mass %.0f, hp %.0f" % [run.mass, run.hp])
+	_t.check("held: armour takes three quarters of a hit", is_equal_approx(run.armour_share, 0.75), "share %.2f" % run.armour_share)
+	_t.check("a 12 HP hit on 200 mass costs 22.5 scrap and 3 HP", is_equal_approx(run.mass, 177.5) and is_equal_approx(run.hp, hp_before - 3.0),
+		"mass %.1f, hp %.0f" % [run.mass, run.hp])
 	build.recompute()
 	build.recompute()
-	_t.check("it survives a recompute", is_equal_approx(run.scrap_per_hp, 2.5) and is_equal_approx(_ratio(), 0.5625),
+	_t.check("it survives a recompute", is_equal_approx(run.armour_share, 0.75) and is_equal_approx(run.scrap_per_hp, 2.5) and is_equal_approx(_ratio(), 0.5625),
 		"cost %.2f, air x%.4f" % [run.scrap_per_hp, _ratio()])
 	_t.check("a held shell is never offered again", Parts.hotwire_offer(true, run.parts, 1).is_empty(), "offer %s" % [Parts.hotwire_offer(true, run.parts, 1)])
 
-	# 3. The card says those two numbers.
+	# 3. The card says those numbers.
 	var line := String(Parts.def(SHELL).verb)
-	_t.check("the card's words are the fitted numbers", "Double" in line and "25%" in line, "gate card line '%s'" % line)
+	_t.check("the card's words are the fitted numbers", "75%" in line and "not 50%" in line and "25%" in line, "gate card line '%s'" % line)
 
 	# 4. An inversion lifts the held shell and drops back to its resting factor.
 	_game.tuning.set_option("world_one_builds", "on")
@@ -148,11 +147,12 @@ func _run() -> void:
 	_game.tuning.set_option("hotwire_shell", "off")
 	build.recompute()
 	_t.check("the flag off is the bare game, part or no part", not build.shell_held() and run.scrap_per_hp == RunState.SCRAP_PER_HP
+		and run.armour_share == DamageRule.ARMOUR_SHARE
 		and is_equal_approx(_ratio(), 1.0), "cost %.1f, air x%.4f" % [run.scrap_per_hp, _ratio()])
 	_game.tuning.set_option("hotwire_shell", "on")
 	run.remove_part(SHELL)
 	build.recompute()
 	_t.check("losing the part returns the baseline", not build.shell_held() and run.scrap_per_hp == Build.SHELL_SCRAP_PER_HP
-		and is_equal_approx(_ratio(), Build.SHELL_AIR_FACTOR), "cost %.1f, air x%.4f" % [run.scrap_per_hp, _ratio()])
+		and run.armour_share == DamageRule.ARMOUR_SHARE and is_equal_approx(_ratio(), Build.SHELL_AIR_FACTOR), "cost %.1f, air x%.4f" % [run.scrap_per_hp, _ratio()])
 	_game.free()
 	quit(_t.verdict())

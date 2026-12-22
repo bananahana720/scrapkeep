@@ -1,16 +1,17 @@
 extends SceneTree
 
-const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# Hot-wired H1, Riveted Shell (--hotwire-shell=on, BUILD-SYSTEMS.md). Armour mode: the scrap layer
-# costs 5 scrap per absorbed HP instead of 10 inside the one damage order, and 75% of the mass
-# actually removed spills. Always: airborne drive acceleration x0.75 as a build-owned tuning mod
+# Hot-wired H1, Riveted Shell (--hotwire-shell=on, BUILD-SYSTEMS.md). Armour mode: armour takes half
+# of a hit and costs 5 scrap per absorbed HP instead of 10 inside the one damage order, and 75% of the
+# mass actually removed spills. With the part itself held, armour takes three quarters at 2.5 scrap. Always: airborne drive acceleration x0.75 as a build-owned tuning mod
 # that survives a recompute; ground steering and every other tuning value stay as they are.
 # Evidence limit: a fixture on the real Game with a scripted intent and a fake ball state for the
 # drive maths; it does not judge how the air penalty feels.
@@ -37,43 +38,48 @@ func _check(label: String, ok: bool, detail: String) -> void:
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
-func _run(armor: bool, shell_cost: float) -> RunState:
+func _run(armor: bool, shell_cost: float, share := DamageRule.ARMOUR_SHARE) -> RunState:
 	var events := GameEvents.new()
 	_nodes.append(events)
 	var run := RunState.new(events)
 	run.begin(load("res://src/core/class_def.gd").by_id("pylon_engineer"))
 	run.armor_mode = armor
 	run.scrap_per_hp = shell_cost
+	run.armour_share = share
 	run.grant_start_mass(200.0)
 	return run
 
 
 func _initialize() -> void:
-	# The order in isolation: 12 HP post-mitigation on 200 mass. The armour takes its share of
-	# the hit and pays for it in scrap; the hull takes the rest.
-	var taken := 12.0 * DamageRule.ARMOUR_SHARE
-	var hull := 12.0 - taken
+	# The order in isolation: 12 HP post-mitigation on 200 mass.
 	var base := _run(true, RunState.SCRAP_PER_HP)
 	base.damage(12.0, "t")
-	_check("base cost", is_equal_approx(base.mass, 200.0 - taken * RunState.SCRAP_PER_HP) and is_equal_approx(base.hp, 100.0 - hull),
+	_check("base cost", is_equal_approx(base.mass, 140.0) and is_equal_approx(base.hp, 94.0),
 		"12 on 200 at 10/HP: mass %.0f, hp %.0f" % [base.mass, base.hp])
 	var shell := _run(true, 5.0)
 	var spills := []
 	shell.armor_hit.connect(func(removed: float, spill: int, _s: String): spills.append([removed, spill]))
 	shell.damage(12.0, "t")
-	var removed := taken * 5.0
-	_check("shell cost", is_equal_approx(shell.mass, 200.0 - removed) and is_equal_approx(shell.hp, 100.0 - hull) and is_equal_approx(shell.metrics["hull_damage"], hull),
-		"12 on 200 at 5/HP: mass %.0f (%.0f removed), hp %.0f, hull damage %.0f" % [shell.mass, removed, shell.hp, shell.metrics["hull_damage"]])
-	var spill := int(round(removed * RunState.SPILL_SHARE))
-	_check("shell spill", spills == [[removed, spill]] and is_equal_approx(shell.metrics["destroyed"], removed - spill),
-		"spill %s: 75%% of the %.0f removed, not of twice that; destroyed %.0f" % [spills, removed, shell.metrics["destroyed"]])
-	# Overflow past the scrap layer: the armour's share of a 16 hit is more than 30 mass at 5/HP
-	# can pay for, so it pays 6 HP and the rest reaches the hull.
+	_check("shell cost", is_equal_approx(shell.mass, 170.0) and is_equal_approx(shell.hp, 94.0) and is_equal_approx(shell.metrics["hull_damage"], 6.0),
+		"12 on 200 at 5/HP: mass %.0f (30 removed), hp %.0f, hull damage %.0f" % [shell.mass, shell.hp, shell.metrics["hull_damage"]])
+	_check("shell spill", spills == [[30.0, 23]] and is_equal_approx(shell.metrics["destroyed"], 7.0),
+		"spill %s: 75%% of the 30 removed, not of 60; destroyed %.0f" % [spills, shell.metrics["destroyed"]])
+	# Past the scrap layer: armour's half of 20 is 10, but 30 mass at 5/HP holds 6, so 14 reach the hull.
 	var thin := _run(true, 5.0)
 	thin.mass = 30.0
-	thin.damage(16.0, "t")
-	_check("shell overflow", thin.mass == 0.0 and is_equal_approx(thin.hp, 90.0),
-		"16 on 30 at 5/HP: mass %.0f, hp %.0f (6 absorbed, 10 to the hull)" % [thin.mass, thin.hp])
+	thin.damage(20.0, "t")
+	_check("shell overflow", thin.mass == 0.0 and is_equal_approx(thin.hp, 86.0),
+		"20 on 30 at 5/HP: mass %.0f, hp %.0f (6 absorbed, 14 to the hull)" % [thin.mass, thin.hp])
+	# The part itself: three quarters of a hit, at half the scrap for each HP.
+	var held := _run(true, 5.0 / HotwireRules.RIVETED_ARMOUR, HotwireRules.RIVETED_SHARE)
+	held.damage(12.0, "t")
+	_check("riveted cost", is_equal_approx(held.mass, 177.5) and is_equal_approx(held.hp, 97.0),
+		"12 on 200 with the part: mass %.1f (22.5 removed), hp %.0f" % [held.mass, held.hp])
+	var worn := _run(true, 5.0 / HotwireRules.RIVETED_ARMOUR, HotwireRules.RIVETED_SHARE)
+	worn.mass = 30.0
+	worn.damage(20.0, "t")
+	_check("riveted overflow", worn.mass == 0.0 and is_equal_approx(worn.hp, 92.0),
+		"20 on 30 with the part: mass %.0f, hp %.0f (12 absorbed, 8 to the hull)" % [worn.mass, worn.hp])
 	# Air control maths through the real rules.
 	var t := Tuning.new()
 	var state := FakeState.new()
@@ -159,8 +165,7 @@ func _game_checks() -> void:
 		"two recomputes %.4f; with a x%.2f part %.4f; part removed %.4f" % [twice, part_mod, with_part, tuning.f("air_control")])
 	# Real damage through the game's run object.
 	run.damage(12.0, "t")
-	var armour := 12.0 * DamageRule.ARMOUR_SHARE
-	_check("game damage order", is_equal_approx(run.mass, 200.0 - armour * 5.0) and is_equal_approx(run.hp, hp_before - (12.0 - armour)),
+	_check("game damage order", is_equal_approx(run.mass, 170.0) and is_equal_approx(run.hp, hp_before - 6.0),
 		"12 on 200: mass %.0f, hp %.0f" % [run.mass, run.hp])
 	# Off again: back to base cost and air.
 	tuning.set_value("hotwire_shell", 0.0)
