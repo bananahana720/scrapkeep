@@ -9,9 +9,12 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
+const Rogue := preload("res://src/combat/rogue.gd")
 const LevelGround := preload("res://tests/support/level_ground.gd")
 const T := preload("res://tests/support/t.gd")
 
+# What the crane turns after the ball in one step.
+const TURN_DEG := 9.3
 # The lift of the push and a tick of the slope.
 const SLACK := 2.0
 const WATCH_S := 2.0
@@ -32,8 +35,10 @@ func _run() -> void:
 	await _boot()
 	await _resting("chaser", Chaser.State.WINDUP, Chaser.SHOVE)
 	await _resting("miniboss", Miniboss.State.CHARGE_BRACE, Miniboss.CHARGE_SHOVE)
+	await _resting("rogue_skip", Rogue.State.WIND, Rogue.ATTACKS["haul"]["shove"])
 	await _head_on()
 	await _crossing()
+	await _swung_gate()
 	quit(_t.verdict())
 
 
@@ -157,4 +162,38 @@ func _crossing() -> void:
 		slowest = minf(slowest, player.state.velocity.dot(heading))
 	_t.check("crossing: the lunge reaches the ball", _hits > 0)
 	_t.check("crossing: the ball keeps its own heading's speed", slowest >= 14.0 - SLACK, "slowest %.1f across the lane" % slowest)
+	enemy.free()
+
+
+# The crane's gate hangs far out in front of it, so a turn on the spot sweeps it much faster than
+# the body moves. It stands here without thinking and is turned as far as it turns in one step.
+func _swung_gate() -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	var player = _game.player
+	player.reset_to(_spot)
+	for i in 90:
+		await physics_frame
+	var at: Vector3 = player.shown_position()
+	var enemy = _game.combat.spawn_enemy("rogue_crane", _spot + Vector3(0.0, 2.0, 12.0))
+	enemy.live = func(): return false
+	enemy.hp = 100000.0
+	enemy.fit_site(Rogue.SITE_FULL_M * Rogue.SCALE_MAX)
+	var out := 0.0
+	for id in enemy.get_shape_owners():
+		out = maxf(out, -enemy.shape_owner_get_transform(id).origin.z)
+	var body := at + Vector3(2.4, 0.0, out)
+	body.y = _game.ctx.terrain.height(body.x, body.z) + enemy.half_height
+	enemy.global_position = body
+	enemy.rotation = Vector3.ZERO
+	for i in 30:
+		player.reset_to(at)
+		await physics_frame
+	enemy.rotation.y = deg_to_rad(TURN_DEG)
+	var fastest := 0.0
+	for i in 10:
+		await physics_frame
+		fastest = maxf(fastest, _planar(player.state.velocity).length())
+	_t.check("swung gate: a resting ball %.1f m from the crane's centre is not thrown" % _planar(body - at).length(),
+		fastest <= SLACK, "fastest %.1f" % fastest)
 	enemy.free()

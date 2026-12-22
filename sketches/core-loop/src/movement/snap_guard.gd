@@ -7,7 +7,9 @@ extends Node
 
 const SolidWatch := preload("res://src/movement/solid_watch.gd")
 
-const REACH := 8.0
+# How far off a body's centre can be while a part of it meets the ball: the crane's gate hangs
+# 8.6 m out at full size.
+const REACH := 16.0
 
 var _ball: RigidBody3D
 var _exceptions
