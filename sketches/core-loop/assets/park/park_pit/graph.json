@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "d17858311afe204e4df18970344295c5904163601e81a44de6ee3bce5525140b",
+  "bake_sha256": "337653901ed659744f866dde202979d696d142b0758bb90ff50e9d15a58a8ecd",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,7 +9,7 @@
       "rule": "clear_ring"
     }
   ],
-  "bytes": 792906,
+  "bytes": 797082,
   "edges": 307271,
   "first_failed": "",
   "flags": {
@@ -22,13 +22,13 @@
   },
   "full_visit_m": 1904,
   "full_visit_ratio": "2.109",
-  "graph_sha256": "d201bd78285c054df2fe99308c9e9d125d99e45b573027bfc1cdb43c475fb16e",
+  "graph_sha256": "2ccf952114b864dddbf70f966aec4d2c3a654e3d3bf1192fbf4beec6bac2782a",
   "line_errors": [],
   "line_path_nodes": 109,
   "longest_est_m": 4093,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "f0f3743ea75b427a9a55b4dd2b3bdce7cdfed1ee5e92177d0349aa60840a7387",
+  "park_sha256": "051ff10730f9775f21fc0290529d010d658f61454bf12724501fb7691b1c91c2",
   "pockets": [
     {
       "clear_ring": [],
@@ -282,14 +282,6 @@
         "viable": false
       },
       {
-        "cost": 765.7,
-        "d_landmark": 165.2,
-        "name": "nest_floor_augers",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
         "cost": 695.1,
         "d_landmark": 252.3,
         "name": "nest_bench4_lamps",
@@ -306,8 +298,8 @@
         "viable": false
       },
       {
-        "cost": 647.1,
-        "d_landmark": 403.0,
+        "cost": 655.1,
+        "d_landmark": 395.0,
         "name": "nest_bench3_jaws",
         "on_route": false,
         "rank": 0,
@@ -346,22 +338,6 @@
         "viable": false
       },
       {
-        "cost": 514.8,
-        "d_landmark": 413.3,
-        "name": "nest_bench2_saw",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 403.9,
-        "d_landmark": 507.7,
-        "name": "nest_bench1_augers",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
         "cost": 387.9,
         "d_landmark": 571.8,
         "name": "fall_hill_shoulder_1_w_2",
@@ -386,18 +362,18 @@
         "viable": false
       }
     ],
-    "count": 86,
+    "count": 105,
     "crossings": {
-      "drop": 63,
+      "drop": 74,
       "ride": 9,
-      "walk": 119
+      "walk": 171
     },
     "hidden": [
       {
         "count": 1,
         "id": "adit_valve",
         "zones": [
-          "pit_bench_3.2"
+          "pit_bench_3.3"
         ]
       }
     ]

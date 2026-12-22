@@ -1,5 +1,6 @@
 extends SceneTree
 
+const WeaponRig := preload("res://src/presentation/weapon_rig_fx.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Dispatcher := preload("res://src/combat/dispatcher.gd")
 const T := preload("res://tests/support/t.gd")
@@ -75,5 +76,22 @@ func _run() -> void:
 			await process_frame
 		t.eq(label + " frees with no engine error", error_log.errors, before)
 		t.check(label + " releases its band", band.get_ref() == null)
+	# A draft can replace the split drum before the renderer sees its first frame.
+	var ring := Node3D.new()
+	root.add_child(ring)
+	var rig := WeaponRig.new()
+	ring.add_child(rig)
+	rig.set_build_mods(0, ["split"])
+	var drum := rig.find_child("RotaryDrum", true, false) as MeshInstance3D
+	var yoke := rig.find_child("Yoke", true, false) as MeshInstance3D
+	var brass: WeakRef = weakref(drum.get_active_material(0))
+	var steel: WeakRef = weakref(yoke.get_active_material(0))
+	var errors_before := error_log.errors
+	rig.set_build_mods(0, ["split", "kinetic", "spiral"])
+	for i in 2:
+		await process_frame
+	t.eq("replacing the split drum in one draft retires its surfaces cleanly", error_log.errors, errors_before)
+	t.check("the retired drum releases its brass and steel", brass.get_ref() == null and steel.get_ref() == null)
+	ring.free()
 	OS.remove_logger(error_log)
 	quit(t.verdict())

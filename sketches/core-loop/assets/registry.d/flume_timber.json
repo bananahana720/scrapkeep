@@ -5,6 +5,7 @@
    "path": "res://assets/models/world_one/trough_cradle.glb",
    "class": "park_large",
    "ships": true,
+   "inside": [[0.0, 3.0, 0.0]],
    "loader": "src/world/trough.gd (World 1 Flume trestle cradle)",
    "provenance": {
     "recipe": "tools/blender/world_one/trough_cradle.py",
@@ -392,6 +393,7 @@
    "path": "res://assets/models/world_one/head_gate_frame.glb",
    "class": "park_large",
    "ships": true,
+   "inside": [[1.5, 4.0, 0.0]],
    "loader": "src/world/trough.gd (World 1 Flume head gate frame)",
    "provenance": {
     "recipe": "tools/blender/world_one/head_gate.py",
