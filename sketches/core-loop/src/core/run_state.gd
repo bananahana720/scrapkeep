@@ -78,7 +78,6 @@ var _seen_wardens := {}
 var stage_time := 0.0
 var since_damage := 99.0
 var _big_hit_wait := 0.0
-var _big_hit_tick := -1
 var retries := 0
 var over := false
 var bot_driven := false
@@ -95,10 +94,11 @@ var death_save_hook := Callable()
 var death_save_spent := false
 var defend_hook := Callable()
 var ride_hook := Callable()
-# The road out of a cleared stage, where nothing hurts, and how hard the fight in
-# front of the ball hits. Flow answers both.
+# The road out of a cleared stage, where nothing hurts, and how hard and from
+# where the fight in front of the ball hits. Flow answers all three.
 var ride_out_hook := Callable()
 var fight_scale_hook := Callable()
+var fight_at_hook := Callable()
 var taken_hook := Callable()
 var _wear_accum := 0.0
 var metrics := {}
@@ -251,7 +251,6 @@ func begin(chosen_class: Resource) -> void:
 	stage_time = 0.0
 	since_damage = 99.0
 	_big_hit_wait = 0.0
-	_big_hit_tick = -1
 	retries = 0
 	over = false
 	anomalies.clear()
@@ -724,13 +723,7 @@ func claim_big_hit() -> bool:
 	if not big_hit_open():
 		return false
 	_big_hit_wait = DamageRule.BIG_HIT_GAP_S
-	_big_hit_tick = Engine.get_physics_frames()
 	return true
-
-
-# True on the tick a big hit landed, so it can look and sound apart from a knock.
-func big_hit_landing() -> bool:
-	return _big_hit_tick == Engine.get_physics_frames()
 
 
 # A boss's or machine's marked blow. `harder` is for a harder run or a glancing
@@ -738,11 +731,12 @@ func big_hit_landing() -> bool:
 func big_hit(source: String, harder := 1.0) -> bool:
 	if harder <= 0.0 or not claim_big_hit():
 		return false
-	damage(marked(harder), source)
+	damage(marked(harder), source, {"marked": true, "from": fight_at_hook.call() if fight_at_hook.is_valid() else Vector3.INF})
 	return true
 
 
-func damage(amount: float, source: String) -> void:
+# `blow` is what is known about where it came from, for what the player is shown.
+func damage(amount: float, source: String, blow := {}) -> void:
 	if not alive() or amount <= 0.0:
 		return
 	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
@@ -752,15 +746,21 @@ func damage(amount: float, source: String) -> void:
 	if defend_hook.is_valid():
 		amount = float(defend_hook.call(amount, hp))
 	if armor_mode:
-		_damage_armored(amount, source)
+		_damage_armored(amount, source, blow)
 		return
 	hp = _after_hit(amount)
 	_try_death_save()
 	since_damage = 0.0
 	_try_escape_window()
-	events.player_hit.emit(amount, source)
+	_tell(amount, source, blow)
 	if hp <= 0.0:
 		events.player_died.emit()
+
+
+func _tell(amount: float, source: String, blow: Dictionary) -> void:
+	events.player_blow.emit({"amount": amount, "source": source, "from": blow.get("from", Vector3.INF), "attack": blow.get("attack", ""),
+		"marked": blow.get("marked", false), "shove": blow.get("shove", Vector3.ZERO), "frame": Engine.get_physics_frames()})
+	events.player_hit.emit(amount, source)
 
 
 func _after_hit(amount: float, hit: float = -1.0) -> float:
@@ -770,7 +770,7 @@ func _after_hit(amount: float, hit: float = -1.0) -> float:
 	return maxf(0.0, hp - amount)
 
 
-func _damage_armored(amount: float, source: String) -> void:
+func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 	var share := clampf(mitigation, 0.0, 1.0)
 	if brace_hook.is_valid():
 		var brace: float = clampf(float(brace_hook.call(source)), 0.0, 1.0)
@@ -780,7 +780,7 @@ func _damage_armored(amount: float, source: String) -> void:
 	since_damage = 0.0
 	if left <= 0.0:
 		_try_escape_window()
-		events.player_hit.emit(amount, source)
+		_tell(amount, source, blow)
 		return
 	var riding: bool = ride_hook.is_valid() and bool(ride_hook.call())
 	var absorbed := 0.0 if riding else minf(left * DamageRule.ARMOUR_SHARE, mass / scrap_per_hp)
@@ -804,7 +804,7 @@ func _damage_armored(amount: float, source: String) -> void:
 		hp = after
 	_try_death_save()
 	_try_escape_window()
-	events.player_hit.emit(amount, source)
+	_tell(amount, source, blow)
 	if hp <= 0.0:
 		events.player_died.emit()
 
@@ -1146,7 +1146,6 @@ func enter_stage(index: int) -> void:
 func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: float) -> void:
 	stage_time = 0.0
 	_big_hit_wait = 0.0
-	_big_hit_tick = -1
 	_snapshot = {
 		"stage": stage,
 		"trade_memory": trade_memory.duplicate(true),
@@ -1270,7 +1269,6 @@ func restore() -> void:
 	stage_time = 0.0
 	since_damage = 99.0
 	_big_hit_wait = 0.0
-	_big_hit_tick = -1
 	retries += 1
 	over = false
 	if armor_mode:
@@ -1668,7 +1666,6 @@ func from_entrance_doc(doc) -> bool:
 	stage_time = 0.0
 	since_damage = 99.0
 	_big_hit_wait = 0.0
-	_big_hit_tick = -1
 	_stage_starts = {}
 	part_offers = doc.get("part_offers", {}).duplicate()
 	pocket_draw_cache = PocketDraw.from_doc(doc.pocket_draw_cache) if doc.has("pocket_draw_cache") else {}

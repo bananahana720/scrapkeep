@@ -1,7 +1,9 @@
 extends SceneTree
-# The rules hits on the ball share. Each real big attack is fired at a ball
-# rolling 8, 14 and 24 m/s with its push from eight sides: the ball keeps its
-# speed and line. Then what a hit costs in each fight, speed as armour against a
+# The rules hits on the ball share. Every script that lands a marked blow is
+# found by reading the source, and each one that pushes is fired at a ball
+# rolling 8, 14 and 24 m/s: the ball keeps its speed and line. The rogue's and
+# mini-boss's pushes come from eight sides; the Warden and Brindle attack for
+# themselves. Then what a hit costs in each fight, speed as armour against a
 # pack, the space between two hits, mending in a big fight, and that a big hit
 # looks apart from a pack hit.
 # PLANT --plant-raw-shove -> [rogue sweep keeps 90% speed]
@@ -11,7 +13,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tools/support/boss_harness.gd")
-const Rules := preload("res://src/boss/boss_rules.gd")
+const Arena := preload("res://src/boss/arena.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
@@ -24,7 +26,6 @@ const Worlds := preload("res://src/core/worlds.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 
-const BOSS_PATH := "res://src/boss/boss.gd"
 const SPEEDS := [8.0, 14.0, 24.0]
 const SIDES := 8
 const KEPT := 0.9
@@ -37,13 +38,17 @@ const STAGE_SCALES := [1.0, 1.35, 1.4, 1.6, 1.6, 1.6]
 const BOSS_SCALES := {"brindle": 1.5, "waking": 1.6, "mind": 1.6}
 # Every script that takes pieces off a Warden or boss, and so gives health back.
 const MENDERS := ["boss/boss.gd", "boss/colossal_boss.gd", "boss/mind.gd", "combat/warden.gd"]
-# Every script that lands a big hit. A new one must join the roster below.
-const HITTERS := ["boss/boss.gd", "boss/mind.gd", "boss/waking.gd", "combat/enemy.gd", "combat/miniboss.gd", "combat/rogue.gd", "combat/warden.gd", "core/run_state.gd"]
+# How this test drives each machine that pushes with a marked blow, and the ones
+# whose blows are damage alone. A machine in neither fails the test.
+const FIRED := ["boss/boss.gd", "combat/miniboss.gd", "combat/rogue.gd", "combat/warden.gd"]
+const DAMAGE_ONLY := ["boss/mind.gd", "boss/waking.gd"]
+const PUSHES := ["crowd_control(", "set_velocity", "apply_central", "add_external_accel", "shove_ball("]
 
 var _t := T.new("big_hit_test")
 var _game
 var _spot := Vector3.ZERO
 var _landed := 0
+var _sources: Array[String] = []
 var _mine: Array = []
 
 
@@ -68,9 +73,11 @@ func _run() -> void:
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	_game.run.set_max_hp(100000.0)
 	_game.run.hp = 100000.0
-	_game.events.player_hit.connect(func(_amount: float, _source: String): _landed += 1)
+	_game.events.player_blow.connect(func(blow: Dictionary):
+		_landed += 1
+		_sources.append(blow["source"]))
 	_spot = _game.player.ball_position()
-	_check_every_hitter_is_listed()
+	_check_every_hitter_is_driven()
 	_check_no_fight_sets_its_own_cost()
 	_check_what_each_fight_costs()
 	await _check_roster()
@@ -82,25 +89,20 @@ func _run() -> void:
 	await _check_one_booking()
 	await _check_big_hit_reads_apart()
 	await _check_warden_pulse()
+	await _check_brindle()
 	_game.free()
 	quit(_t.verdict())
 
 
-func _check_every_hitter_is_listed() -> void:
-	var found: Array = []
-	_scan("res://src", found)
-	found.sort()
-	_t.eq("every script that lands a big hit is in this test's list", found, HITTERS)
-
-
-func _scan(dir: String, found: Array) -> void:
-	for sub in DirAccess.get_directories_at(dir):
-		_scan(dir.path_join(sub), found)
-	for file in DirAccess.get_files_at(dir):
-		if file.ends_with(".gd"):
-			var code := FileAccess.get_file_as_string(dir.path_join(file))
-			if code.contains("deal_big_hit(") or code.contains("big_hit(source") or code.contains(".big_hit("):
-				found.append(dir.path_join(file).trim_prefix("res://src/"))
+func _check_every_hitter_is_driven() -> void:
+	var sources := {}
+	_read("res://src", sources)
+	var found: Array = sources.keys().filter(func(file: String) -> bool:
+		return not _calls(sources[file], "deal_big_hit(").is_empty() or not _calls(sources[file], ".big_hit(").is_empty())
+	_t.check("there are machines with marked blows", not found.is_empty())
+	_t.eq("each machine with a marked blow is driven here", found.filter(func(file: String) -> bool: return file not in FIRED and file not in DAMAGE_ONLY), [])
+	for file in DAMAGE_ONLY:
+		_t.check("%s still only takes health" % file, file in found and not PUSHES.any(func(push: String) -> bool: return String(sources[file]).contains(push)))
 
 
 # How hard a fight hits is one number in its stage or boss row. An attacker
@@ -217,20 +219,7 @@ func _roster() -> Array:
 		mini.deal_big_hit(Miniboss.slam_push(dir))})
 	rows.append({"name": "miniboss charge", "push": true, "fire": func(dir: Vector3):
 		mini.deal_big_hit(Miniboss.charge_push(dir))})
-	var boss_script := load(BOSS_PATH) as GDScript
-	var has_shove := boss_script.get_script_method_list().any(func(method: Dictionary): return method["name"] == "shove_ball")
-	_t.check("Brindle's push is there to measure", has_shove)
-	if has_shove:
-		var boss = boss_script.new()
-		boss.ctx = _game.ctx
-		_game.add_child(boss)
-		boss.set_physics_process(false)
-		boss.set_process(false)
-		for move in [["charge", Rules.CHARGE_SHOVE_SIDE, 5.0], ["slag", Rules.SLAG_BOUNCE_OUT, Rules.SLAG_BOUNCE_UP]]:
-			rows.append({"name": "Brindle %s" % move[0], "push": true, "fire": func(dir: Vector3):
-				_game.run.big_hit("brindle_%s" % move[0])
-				boss.shove_ball("brindle_%s" % move[0], dir * float(move[1]) + Vector3.UP * float(move[2]))})
-	_t.check("the roster has the rogue's, the mini-boss's and Brindle's attacks", rows.size() == Rogue.ATTACKS.size() + 4 and not Rogue.ATTACKS.is_empty(), "%d rows" % rows.size())
+	_t.check("the roster has the rogue's and the mini-boss's attacks", rows.size() == Rogue.ATTACKS.size() + 2 and not Rogue.ATTACKS.is_empty(), "%d rows" % rows.size())
 	return rows
 
 
@@ -340,6 +329,44 @@ func _check_one_booking() -> void:
 					attacker.deal_big_hit(dir)}
 		await _strike(row, Vector3.ZERO, Vector3.BACK)
 		_t.eq("two attackers, a %s then a %s hit on one tick, land once" % case, _landed, 1)
+
+
+# His own slag and his own charge, run by him in a real fight. The ball is held
+# where each reaches it, rolling, until a blow lands.
+func _check_brindle() -> void:
+	_game.run.stage = 2
+	_game.flow.enter_boss(Vector3(18.0, 0.0, 0.0))
+	for i in 30:
+		await physics_frame
+	var boss = _game.ctx.boss
+	_t.check("Brindle's fight starts", boss != null and boss.active())
+	for case in [["slag", 2], ["charge", 3]]:
+		for speed in SPEEDS:
+			boss.jump_to_phase(case[1])
+			var spot: Vector3
+			var line: Vector3
+			if case[0] == "slag":
+				spot = boss.arena.point_at(PI, (Arena.RING_A.x + Arena.RING_A.y) * 0.5, 1.0)
+				line = Arena.tangent(PI)
+			else:
+				spot = boss.arena.point_at(boss.arena.angle_of(boss.ship.global_position), 54.0, 1.2)
+				line = _flat(spot - boss.ship.global_position).normalized()
+			_game.run.advance(1.0)
+			_game.run.hp = 100000.0
+			_sources.clear()
+			var frames := 0
+			while frames < 1800 and not _sources.any(func(source: String) -> bool: return source.begins_with("brindle") or source == "crane"):
+				Harness.put_ball(_game, spot, line * float(speed))
+				await physics_frame
+				frames += 1
+			var before := _flat(line * float(speed))
+			for i in MEASURE_TICKS:
+				await physics_frame
+			var after := _flat(_game.player.state.velocity)
+			_t.check("Brindle's %s reaches a ball at %d m/s" % [case[0], speed], frames < 1800, "%d ticks, %s" % [frames, _sources])
+			_t.check("Brindle's %s keeps 90%% of %d m/s and turns at most 25 degrees" % [case[0], speed],
+				after.length() >= KEPT * speed and rad_to_deg(before.angle_to(after)) <= TURN_MAX_DEG,
+				"%.1f m/s, %.1f degrees" % [after.length(), rad_to_deg(before.angle_to(after))])
 
 
 func _spawn(kind: String) -> Node3D:

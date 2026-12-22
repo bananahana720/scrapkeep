@@ -97,8 +97,8 @@ const LAUNCH_SHOVE := 14.0
 
 # Above 0 while a marked blow is being dealt.
 var big_scale := 0.0
-# Set by whoever takes the blow being dealt.
-var blow_landed := false
+# Whoever takes the blow being dealt clears this to refuse it.
+var blow_landed := true
 
 const PHASE_WINDUP := _TelegraphRecord.PHASE_STARTUP
 const PHASE_STRIKE := _TelegraphRecord.PHASE_ACTIVE
@@ -1353,8 +1353,8 @@ func shoved_off(from: Vector3) -> void:
 # happens either. Bosses without a body call RunState.big_hit instead.
 func deal_big_hit(shove: Vector3, dial := "") -> bool:
 	var harder := _harder(dial)
-	blow_landed = false
-	if harder <= 0.0:
+	blow_landed = harder > 0.0
+	if not blow_landed:
 		return false
 	big_scale = harder
 	hit_player.emit(DamageRule.marked(harder), shove)

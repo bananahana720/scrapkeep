@@ -2031,9 +2031,6 @@ func _posture_signature() -> Array:
 
 
 func _publish_posture(before: Array) -> void:
-	# Attacking is how you heal: each piece knocked off gives health back.
-	for _piece in int(before[2]) - _posture.chunks:
-		ctx.run.mend_piece()
 	if before != _posture_signature() and is_instance_valid(ship) and is_instance_valid(ship.hull):
 		ctx.events.posture_changed.emit(ship.hull, _posture.posture, _posture.staggered)
 

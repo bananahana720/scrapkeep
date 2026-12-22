@@ -43,8 +43,6 @@ const SLAG_LENGTH := 14.0
 const SLAG_WIDTH := 4.0
 const SLAG_SECONDS := 6.0
 const SLAG_WARN := 1.0
-const MELTDOWN_SEAR_SHARE := 0.60
-const MELTDOWN_SEAR_MAX := 600
 const MELTDOWN_JET_LENGTH := 32.0
 const MELTDOWN_JET_WIDTH := 4.5
 const MELTDOWN_JET_HEIGHT := 20.0
@@ -400,19 +398,7 @@ func _step_slag(delta: float) -> void:
 		fleet.discover("slag_hop", _ball())
 	var touching: bool = ball_state != null and ball_state.on_floor() and _slag_burns(_ball())
 	if _slag_floor.step(delta, touching):
-		_meltdown_sear(_ball())
 		deal_big_hit(Vector3.ZERO, "warden.slag_damage")
-
-
-func _meltdown_sear(ball: Vector3) -> void:
-	if variant != "meltdown" or fleet == null or fleet.ctx == null or target == null:
-		return
-	var run = fleet.ctx.get("run")
-	if run == null or not run.armor_mode or run.mass < 1.0 or not run.big_hit_open():
-		return
-	var sear := clampi(int(round(run.mass * MELTDOWN_SEAR_SHARE)), 0, MELTDOWN_SEAR_MAX)
-	if sear > 0:
-		run.lose_scrap(sear, ball, "warden")
 
 
 func _is_mounted_dam() -> bool:
@@ -471,7 +457,6 @@ func _step_splash(delta: float, inside: bool) -> void:
 		_splash_phase = PHASE_STRIKE
 		var ball := _ball()
 		if _splash_ring.contains(ball):
-			_meltdown_sear(ball)
 			deal_big_hit(Vector3.ZERO)
 		_cancel_splash(false)
 		return
@@ -934,15 +919,16 @@ static func pulse_telegraph(at_stage := 0) -> float:
 func _pulse() -> void:
 	var ball := _ball()
 	var ring := telegraph()
-	last_pulse_lifted = ring != null and ring.contains(ball)
+	if is_instance_valid(_core_ring) and not _dead:
+		_strike_frames = STRIKE_FRAMES
+	# In the core the pulse is one blow: a refused one lifts nothing either.
+	var refused := false
+	if is_instance_valid(_core_ring) and _core_ring.contains(ball):
+		refused = not deal_big_hit(Vector3.ZERO)
+	last_pulse_lifted = not refused and ring != null and ring.contains(ball)
 	if last_pulse_lifted:
 		var lift := DamageRule.shove(target.state.velocity, Vector3.UP * PULSE_LIFT)
 		target.crowd_control("warden_pulse", lift / get_physics_process_delta_time())
-	if is_instance_valid(_core_ring) and not _dead:
-		_strike_frames = STRIKE_FRAMES
-	if is_instance_valid(_core_ring) and _core_ring.contains(ball):
-		_meltdown_sear(ball)
-		deal_big_hit(Vector3.ZERO)
 	if _flaring >= 0:
 		_shrug_left = shrug_delay
 		if shrug_delay <= 0.0:
@@ -1228,9 +1214,6 @@ func _apply_posture(result: Dictionary) -> void:
 	var chunks_before: int = _posture.chunks
 	_posture.apply(result, Engine.get_physics_frames())
 	if _posture.chunks < chunks_before:
-		if fleet != null and fleet.ctx != null and fleet.ctx.get("run") != null:
-			for i in chunks_before - _posture.chunks:
-				fleet.ctx.run.mend_piece()
 		_discharge.burst(CoreDischarge.Beat.BREAK)
 		_armed = float(result["dealt"])
 		if fleet != null:

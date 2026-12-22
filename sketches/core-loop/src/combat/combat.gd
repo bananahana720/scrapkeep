@@ -398,6 +398,7 @@ var last_player_hit := {}
 var _hit_attack := ""
 var _hit_big := 0.0
 var _hit_from := Vector3.INF
+var _hit_body: Node = null
 var last_impact := {}
 var _cloud := {}
 var _sentry := {}
@@ -502,6 +503,8 @@ func setup(ctx_ref) -> void:
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
 	_wire_redline()
+	if not ctx.events.player_blow.is_connected(_on_player_blow):
+		ctx.events.player_blow.connect(_on_player_blow)
 	if _arc_mark_mesh == null:
 		_arc_ring()
 	for _i in 12:
@@ -878,6 +881,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 	if "big_scale" in enemy:
 		enemy.hit_player.connect(func(_amount: float, _shove: Vector3):
 			_hit_big = enemy.big_scale
+			_hit_body = enemy
 			_hit_from = enemy.global_position if enemy.big_scale > 0.0 else Vector3.INF)
 	enemy.hit_player.connect(_on_player_hit.bind(kind))
 	if enemy.has_signal("counter_hit"):
@@ -5711,13 +5715,14 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	_hit_attack = ""
 	_hit_big = 0.0
 	_hit_from = Vector3.INF
-	if not ctx.flow.in_play():
+	var body := _hit_body
+	_hit_body = null
+	if not ctx.flow.in_play() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
+		# Refused whole: nothing that goes with the blow happens either.
+		if big > 0.0 and is_instance_valid(body):
+			body.blow_landed = false
 		return
-	if ctx.run != null and ctx.run.shielded():
-		return
-	if big > 0.0 and ctx.run != null and not ctx.run.claim_big_hit():
-		return
-	if big == 0.0 and source != "warden_counter":
+	if big == 0.0:
 		# Speed is armour against a pack's ordinary strikes: from cruise up they
 		# glance off, pushing without costing or taking speed.
 		if ctx.player.planar_velocity().length() >= ctx.tuning.f("cruise"):
@@ -5747,11 +5752,10 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	# A blow that does not push still has a side it came from.
 	if from == Vector3.INF or not shove.is_zero_approx():
 		from = ctx.player.ball_position() - shove
-	last_player_hit = {"from": from, "shove": shove, "source": source, "frame": Engine.get_physics_frames(), "attack": attack}
 	var riding: bool = ultimate != null and ultimate.active()
 	if amount > 0.0:
 		LandingBook.landed()
-	ctx.run.damage(amount, source)
+	ctx.run.damage(amount, source, {"from": from, "attack": attack, "marked": big > 0.0, "shove": shove})
 	if not riding:
 		_charge_assist("hull")
 	if ctx.calm or riding:
@@ -5759,6 +5763,15 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	if amount > 0.0:
 		shove = DamageRule.shove(ctx.player.state.velocity, shove)
 	ctx.player.crowd_control("knock", shove / get_physics_process_delta_time())
+
+
+# The blow the ball just took, however it was dealt.
+func _on_player_blow(blow: Dictionary) -> void:
+	last_player_hit = blow
+	# A boss's blow never passes _on_player_hit, and the pack keeps its distance
+	# from it too.
+	if blow["marked"]:
+		LandingBook.landed()
 
 
 func _wire_redline() -> void:

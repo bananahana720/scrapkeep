@@ -182,6 +182,11 @@ func _brace_scale(_kind: String) -> float:
 	return 1.0
 
 
+# Everything that can still be knocked off: the body's chunks and the weak parts.
+func pieces_left() -> int:
+	return warden.chunks_left() + weak.unbroken() if is_instance_valid(warden) else -1
+
+
 func _weak_judge(result: Dictionary, part := "", kind := "") -> Dictionary:
 	if not weak.active():
 		return result
@@ -205,8 +210,6 @@ func _weak_judge(result: Dictionary, part := "", kind := "") -> Dictionary:
 	if float(answer["damage"]) > 0.0 or bool(answer["broke"]):
 		ctx.events.boss_weak_point_hit.emit(id)
 		_sync_part(id)
-	if bool(answer["broke"]):
-		ctx.run.mend_piece()
 	out["gain"] = float(result.get("gain", 0.0)) * scale
 	return out
 
