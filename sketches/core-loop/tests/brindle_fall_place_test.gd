@@ -157,7 +157,22 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 		and absf(wreck.global_basis.y.y) < 0.01 and absf(end.y - boss.arena.ground(end) - 0.98) < 0.01
 		and boss.arena.radius_of(start) - boss.arena.radius_of(end) > 14.0 and lights.visible_instance_count == lights.instance_count
 		and lights.instance_count > 0, str(end))
-	var open_at: float = stamp.at + stamp["for"] + 0.48
+	var last: Dictionary = Rows.pieces("brindle_rout", short)[-1]
+	var book: Node3D = fall.get_node("Ledger")
+	var page := book.global_basis.y.normalized()
+	var toward := (camera.global_position - book.global_position).normalized()
+	var apart := INF
+	for point in parked + [fall.get_node("Admiral").global_position]:
+		apart = minf(apart, (point - book.global_position).slide(Vector3.UP).length())
+	var near := page.dot(toward)
+	var lies: bool = camera.is_position_in_frustum(book.global_position) and book.global_position.y - boss.arena.ground(book.global_position) < 1.0
+	_report(tag + " the ledger lies open in the shot and faces the winner", book.visible and lies and near > 0.45 and apart > 1.5,
+		"facing %.2f, nearest thing %.1f m, in the shot and down %s" % [near, apart, lies])
+	if not short:
+		_report(tag + " its line waits for the stamp and the book lies still by then", last.kind == "caption" and last.at >= stamp.at + stamp["for"]
+			and last.at >= flight + Fall.LEDGER_FLIGHT and last["for"] >= 2.0, "%.2f to %.2f s" % [last.at, last.at + last["for"]])
+	# The full form rests on the open book, so the last sparks go out under its line.
+	var open_at: float = minf(last.at + last["for"] + 0.48, flight + Shower.COOL_TIME - 0.5)
 	for frame in ceili(open_at * hz):
 		shower.advance(tick)
 	var was_paused := paused
@@ -171,6 +186,22 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	_report(tag + " rain pauses with play but burns out during the crest", rains_into_crest and shower.is_queued_for_deletion(), "opens %.3f" % open_at)
 	fall.free()
 	camera.free()
+
+
+# With reduced motion nobody falls, but what lies there afterwards is the same.
+func _check_still(boss) -> void:
+	var fall := Fall.new()
+	boss.arena.add_child(fall)
+	var wreck := fall.stage(null, boss.scooter.global_position, Rows.LAND, null)
+	fall.settle()
+	var book: Node3D = fall.get_node("Ledger")
+	var at := wreck.global_position
+	var page := book.global_position
+	fall.advance(0.5)
+	_report("without the fall the wreck and the open ledger lie at rest", book.visible and not fall.falling()
+		and at.is_equal_approx(wreck.global_position) and page.is_equal_approx(book.global_position)
+		and page.y - boss.arena.ground(page) < 1.0, str(page))
+	fall.free()
 
 
 func _run() -> void:
@@ -201,6 +232,7 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		for short in [false, true]:
 			_check_fall(boss, hz, short)
+	_check_still(boss)
 	var seen := {"visible": false}
 	var model: Node = boss.scooter.get_node_or_null("ScooterModel")
 	var admiral: Node = boss.scooter.get_node_or_null("Admiral")

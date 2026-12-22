@@ -2093,6 +2093,15 @@ func touches(other: Node3D) -> bool:
 	return _rigid.touching(other) or (is_instance_valid(other) and _strike_target == other)
 
 
+# A body that gives way costs the ball nothing: it rolls on through at the speed it came in with.
+func roll_through(body: PhysicsBody3D) -> void:
+	var before := pre_contact_velocity()
+	exceptions.hold(body)
+	exceptions.release(body)
+	if before.slide(Vector3.UP).length() > planar_velocity().length() + 0.5:
+		set_velocity_now(before)
+
+
 func contact_speed_for(enemy: Node3D, kind: String) -> float:
 	if resolving_contact(enemy, kind):
 		return _approach_speed

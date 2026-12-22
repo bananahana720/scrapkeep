@@ -80,9 +80,13 @@ func _physics_process(_delta: float) -> bool:
 		while _boss.clock < until:
 			_expose()
 			_boss.advance(DT)
+			# The pause between two big hits runs on the run's own clock.
+			_game.run.advance(DT)
 			_game.run.heal(1000.0)
 			if _game.run.mass < 200.0:
 				_game.run.add_scrap(300, Vector3.ZERO)
+		# What he drew on the last tick counts too.
+		_expose()
 	_finish()
 	print("boss_telegraph_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
