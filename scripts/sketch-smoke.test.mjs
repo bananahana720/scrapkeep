@@ -2085,3 +2085,13 @@ test("a pass that checked nothing is a failure, unless it says what it skipped",
   assert.equal(run("x_test: PASS (0 checks, 1 xfail)\n").ok, true);
   assert.equal(run("x_test: PASS (10 checks)\n").ok, true);
 });
+
+test("a relative game folder is refused, because the game would fall back to the real saves", () => {
+  assert.throws(() => userDataEnv("tmp/a", "linux", {}), /XDG_DATA_HOME=tmp\/a is not a full path/);
+  assert.throws(
+    () => userDataEnv("/t/a", "linux", { XDG_CONFIG_HOME: "config" }),
+    /XDG_CONFIG_HOME/,
+  );
+  assert.throws(() => userDataEnv("/t/a", "linux", { XDG_CACHE_HOME: "./c" }), /XDG_CACHE_HOME/);
+  assert.equal(userDataEnv("/t/a", "linux", { XDG_CONFIG_HOME: "/c" }).XDG_DATA_HOME, "/t/a");
+});
