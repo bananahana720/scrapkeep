@@ -2609,7 +2609,13 @@ func _swing_pump(target, delta: float) -> void:
 	var distance := to.length()
 	_harpoon_commit = false
 	_harpoon_held = false
-	if not game.flow.engaged() or distance > 43.0:
+	if pilot.kit.mounted:
+		_goal = "leave the mount"
+		source.press["mount_pressed"] = true
+		_plant_state = "idle"
+		_plant_cool = PLANT_EVERY
+		return
+	if not game.flow.engaged() or (distance > 43.0 and not target.staggered()):
 		_goal = "reach pump"
 		_act(mark, target, delta, target)
 		return
