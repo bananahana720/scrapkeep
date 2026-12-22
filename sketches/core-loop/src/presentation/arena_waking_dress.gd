@@ -1,5 +1,6 @@
 extends Node3D
 
+const Sieve := preload("res://src/presentation/arena_waking_sieve.gd")
 const Props := preload("res://src/core/craft_prop_meshes.gd")
 const Shaft := preload("res://src/presentation/arena_waking_shaft.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")

@@ -1220,6 +1220,7 @@ func _close_note() -> void:
 
 
 func _on_boss_entered() -> void:
+	_sieve_phase = 0
 	_close_note()
 	_boss_clock = 0.0
 	_window_hits = []
@@ -3333,7 +3334,67 @@ func trace_snapshot() -> Dictionary:
 	}
 
 
+var _sieve_phase := 0
+var _sieve_leaf := 0
+var _sieve_approach := false
+
+
+func _fight_sorter(boss, delta: float) -> void:
+	var f = boss.floors
+	var player = game.player
+	var flat: Vector3 = player.shown_position() - boss.arena_center()
+	flat.y = 0.0
+	if _sieve_phase != boss.phase:
+		_sieve_phase = boss.phase
+		_sieve_leaf = posmod(f.sector(flat) + seed_value % 3 - 1, f.LEAVES)
+		_sieve_approach = false
+	var target: Vector3
+	var slam := false
+	if boss.phase == 4:
+		var line: Vector3 = f.ramp_line
+		var lateral := absf(flat.dot(line.cross(Vector3.UP)))
+		if flat.dot(line) > 22 and lateral < 5:
+			_sieve_approach = true
+		if flat.dot(line) < 0 or lateral > 8:
+			_sieve_approach = false
+		target = line * (-5.0 if _sieve_approach else 27.0)
+		_goal = "ride wreckage" if _sieve_approach else "line up ramp"
+	else:
+		if boss.phase == 1 and f.leaves.has(f.CRACK):
+			_sieve_leaf = f.leaves.find(f.CRACK)
+		elif boss.phase == 2:
+			if f.repairs.size() >= 3:
+				_sieve_leaf = f.repairs.back()
+			elif f.leaves[_sieve_leaf] == f.TORN:
+				_sieve_leaf = posmod(_sieve_leaf + 2, f.LEAVES)
+				if f.leaves[_sieve_leaf] == f.TORN:
+					_sieve_leaf = f.leaves.find(f.WHOLE)
+					if _sieve_leaf < 0:
+						_sieve_leaf = f.leaves.find(f.PATCH)
+		elif boss.phase == 3:
+			if f.swept >= 3:
+				_sieve_leaf = f.leaves.find(f.TORN)
+			elif f.leaves[_sieve_leaf] != f.WHOLE and f.leaves.has(f.WHOLE):
+				_sieve_leaf = f.leaves.find(f.WHOLE)
+		target = f.target(_sieve_leaf)
+		slam = f.ready(_sieve_leaf) or (boss.phase == 2 and f.leaves[_sieve_leaf] == f.CRACK)
+		if boss.phase == 1 and not slam and f.leaves[_sieve_leaf] == f.CRACK:
+			target += f.spoke(_sieve_leaf).cross(Vector3.UP) * (8.0 if fmod(f.age, 4.0) < 2.0 else -8.0)
+		elif not slam and flat.distance_to(target) < 4.5:
+			target = -target
+		_goal = "slam leaf" if slam else "ram rivet"
+	_drive(boss.arena_center() + target, null, delta)
+	if slam and flat.distance_to(target) < 8.0 and f.opening < 0:
+		if player.state.grounded:
+			source.press["jump_pressed"] = true
+		elif player.state.velocity.y < 3.0:
+			source.hold["brake_held"] = true
+
+
 func _fight_posture_boss(boss, delta: float) -> void:
+	if String(boss.name) == "WakingBoss" and boss.active():
+		_fight_sorter(boss, delta)
+		return
 	_read_weak_points(boss, delta)
 	var target = boss.get("warden")
 	if not boss.has_method("active") or not boss.active() or not is_instance_valid(target) or not target is Node3D:

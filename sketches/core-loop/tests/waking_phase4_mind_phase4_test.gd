@@ -47,13 +47,14 @@ func _run() -> void:
 	var dress = game.find_child("WakingDress", true, false)
 	var waking = dress.get_parent()
 	var bell = dress.find_child("BellHousing", true, false)
-	checks.check("the seated drill has a bell", bell.is_visible_in_tree())
+	checks.check("the drill stays under the sieve", not bell.is_visible_in_tree() and not dress.kit.visible)
 	waking.set_physics_process(false)
-	waking.phase = 4
+	waking.jump_to_phase(4)
 	waking.warden.global_position = waking.arena_center() + Vector3.RIGHT * 13.0
 	await physics_frame
 	await physics_frame
-	checks.eq("the roaming drill uses its fourth pose", dress.phase_visual_state().phase, 4)
+	checks.check("the ramp exposes the sorter", dress.kit.is_visible_in_tree())
+	checks.eq("the sorter uses its fourth pose", dress.phase_visual_state().phase, 4)
 	for part in ["BellHousing", "CeilingCollar", "SpineInner", "SpineOuter", "VaneCasting0", "SeatTether"]:
 		checks.check("%s collapses with the empty shaft" % part, not dress.find_child(part, true, false).is_visible_in_tree())
 	var collar = waking.warden.find_child("PhaseReactorCollar", true, false)

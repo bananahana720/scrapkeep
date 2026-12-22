@@ -4,8 +4,45 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Posture := preload("res://src/combat/boss_posture.gd")
 
 const ID_PREFIX := "waking_floor_"
-const SPACING := 4.0
+const SPACING := 9.0
 const ANTHEM_BPM_DELTA := [0, 10, 20, 20]
+
+
+const THICKNESS := 0.8
+const LEAVES := 6
+const RING := 18.0
+const ARC := TAU / LEAVES
+const WARN := 1.0
+const BROOM_RATE := TAU / 10.0
+const RAMP_WIDTH := 13.0
+const RAMP_RUN := 24.0
+const RAMP_HEIGHT := 5.0
+const ENTRY := 25.0
+const PATCH_SECONDS := 12.0
+
+enum { WHOLE, CRACK, TORN, PATCH, OPEN }
+
+var leaves := [WHOLE, WHOLE, WHOLE, WHOLE, WHOLE, WHOLE]
+var strikes := {}
+var hump := Vector3.FORWARD * 22.0
+var brood: Array[Vector3] = []
+var repairs: Array[int] = []
+var fitted := 0.0
+var broom := 0.0
+var swept := 0
+var ramp_line := Vector3.BACK
+var riding := false
+var opening := -1
+var guided := false
+var idle := 0.0
+var bite_left := 0.0
+var debris := Vector3.ZERO
+var debris_left := 0.0
+var next_attack := 5.0
+var age := 0.0
+var blows := 0
+var last_struck := -1
+var lockout := 0.0
 
 var names: Array
 var chunks: int
@@ -88,17 +125,167 @@ func phase_name() -> String:
 	var k := current_floor()
 	if k > 0 and k <= names.size():
 		return String(names[k - 1])
-	return "Pit"
+	return "Tidy"
 
 
 func anthem_bpm_delta() -> int:
 	return ANTHEM_BPM_DELTA[music_phase() - 1]
 
 
-func objective() -> String:
-	if defeated():
-		return "The Waking is down"
+static func sector(at: Vector3) -> int:
+	return posmod(roundi(atan2(at.x, at.z) / ARC), LEAVES)
+
+
+static func spoke(i: int) -> Vector3:
+	return Vector3(sin(i * ARC), 0.0, cos(i * ARC))
+
+
+func descend(k: int) -> void:
+	chunks_shattered(k)
+	age = 0.0
+	leaves.fill(WHOLE)
+	strikes.clear()
+	repairs.clear()
+	brood.clear()
+	fitted = 0.0
+	bite_left = 0.0
+	debris_left = 0.0
+	next_attack = 5.0
+	opening = -1
+	last_struck = -1
+	lockout = 0.0
+	_progress()
+	if k == 1:
+		for i in 3:
+			brood.append(Vector3(-3.0 * i, 0, -24))
+	elif k == 2:
+		for i in LEAVES:
+			brood.append(spoke(i) * RING)
+
+
+func _progress() -> void:
+	idle = 0.0
+	guided = false
+
+
+func target(i: int) -> Vector3:
+	return strikes.get(i, spoke(i) * RING)
+
+
+func ready(i: int) -> bool:
+	match current_floor():
+		1:
+			return leaves[i] == CRACK and hump.distance_to(target(i)) <= 8.0
+		2:
+			return leaves[i] == TORN and repairs.size() >= 3
+		3:
+			return swept >= 3 and leaves[i] == TORN
+	return false
+
+
+# A ram crosses a rivet. A slam can land anywhere on a leaf.
+func strike(at: Vector3, slam: bool, speed: float) -> bool:
+	if opening >= 0 or current_floor() == 0 or at.length() > 29.5 or at.length() < 2.0:
+		return false
+	var i := sector(at)
+	var old: int = leaves[i]
+	var ram := speed >= (8.0 if old == PATCH else 14.0) and at.distance_to(target(i)) < 4.0
+	if not slam and (not ram or last_struck == i or lockout > 0.0):
+		return false
+	if ready(i) and (slam or current_floor() != 1) and (current_floor() != 1 or hump.distance_to(at) <= 10.0):
+		leaves[i] = OPEN
+		opening = i
+		ramp_line = spoke(i)
+	elif old == WHOLE or old == PATCH:
+		leaves[i] = TORN if old == PATCH else CRACK
+		strikes[i] = at
+	elif old == CRACK and current_floor() == 2:
+		leaves[i] = TORN
+	else:
+		return false
+	if leaves[i] == TORN:
+		repairs.append(i)
+	last_struck = i
+	lockout = 0.6
+	_progress()
+	return true
+
+
+# Advance mechanical work only. Time cannot open a leaf or finish the ride.
+func tick(dt: float, ball: Vector3) -> String:
+	age += dt
+	idle += dt
+	lockout -= dt
+	if last_struck >= 0 and ball.distance_to(target(last_struck)) > 6.0:
+		last_struck = -1
+	if opening >= 0:
+		return ""
+	var cue := ""
+	if idle + 0.00001 >= 20.0 and not guided and (current_floor() in [0, 3] or age + dt < next_attack):
+		guided = true
+		cue = "guide"
 	var k := current_floor()
-	if k == 0:
-		return "In the pit: shatter the last chunk"
-	return "%s floor: shatter a chunk to drop it" % names[k - 1]
+	if k == 2 and not repairs.is_empty():
+		fitted += dt
+		for j in brood.size():
+			var goal := target(repairs.front()) + Vector3.RIGHT * (j * 2.3)
+			brood[j] = brood[j].move_toward(goal, dt * 8.0)
+		if fitted + 0.00001 >= PATCH_SECONDS:
+			leaves[repairs.pop_front()] = PATCH
+			fitted = 0.0
+			cue = "patch"
+	if k == 3 and age >= 2.0:
+		broom = (age - 2.0) * BROOM_RATE
+		for i in LEAVES:
+			if leaves[i] == CRACK and absf(angle_difference(broom, i * ARC)) < 0.055:
+				leaves[i] = TORN
+				brood[i] = Vector3.ZERO
+				swept += 1
+				_progress()
+				cue = "sweep"
+	if k == 0 or k == 3:
+		return cue
+	if bite_left > 0.0:
+		bite_left -= dt
+		if bite_left < 0.00001:
+			bite_left = 0.0
+			return "bite"
+	elif debris_left > 0.0:
+		debris_left -= dt
+		if debris_left < 0.00001:
+			debris_left = 0.0
+			return "fall"
+	else:
+		var aim := ball.limit_length(25.0)
+		if k == 1 and leaves.has(CRACK):
+			if leaves[sector(ball)] == CRACK:
+				aim = target(sector(ball))
+			elif guided:
+				aim = target(leaves.find(CRACK))
+		hump = hump.move_toward(aim, dt * (12.0 if guided else (3.2 if k == 1 else 6.0)))
+		if age >= next_attack:
+			blows += 1
+			next_attack += 5.0
+			if blows % 2 == 1:
+				bite_left = WARN
+				return "rattle"
+			debris = ball.limit_length(28.0)
+			debris_left = WARN
+			return "loose"
+	return cue
+
+
+func ramp_height(p: Vector3) -> float:
+	var along := ENTRY - p.dot(ramp_line)
+	if absf(p.dot(ramp_line.cross(Vector3.UP))) > RAMP_WIDTH * 0.5 or along < 0.0 or along > RAMP_RUN:
+		return 0.0
+	return along * RAMP_HEIGHT / RAMP_RUN
+
+
+func ride(p: Vector3, grounded: bool) -> bool:
+	var h := ramp_height(p)
+	if h <= 0.0 or p.y < h - 0.2 or p.y > h + 2.5:
+		riding = false
+	elif grounded and h < 2.0:
+		riding = true
+	return riding and h > RAMP_HEIGHT - 0.6
