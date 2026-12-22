@@ -1,12 +1,12 @@
 // What a mine drives, spills and drips on its ground. The map comes from the park file's works, see tools/park_works.gd.
 
-// Crushed rock keeps the colour of the bench it was dug from, rim to floor.
+// Crushed rock lies on a bench in the colour of the face it was cut from, rim to floor.
 vec3 mine_bench_tone(float y) {
 	const vec3 tones[7] = {
-		vec3(0.375, 0.262, 0.183), vec3(0.330, 0.196, 0.143), vec3(0.385, 0.283, 0.162), vec3(0.262, 0.226, 0.243),
-		vec3(0.345, 0.303, 0.208), vec3(0.372, 0.366, 0.330), vec3(0.372, 0.366, 0.330)
+		vec3(0.352, 0.226, 0.166), vec3(0.395, 0.300, 0.186), vec3(0.268, 0.244, 0.270), vec3(0.376, 0.318, 0.222),
+		vec3(0.430, 0.414, 0.378), vec3(0.318, 0.326, 0.300), vec3(0.318, 0.326, 0.300)
 	};
-	float level = clamp(-y / 20.0, 0.0, 5.0);
+	float level = clamp(-y / world_excavation.z, 0.0, 5.0);
 	int above = int(level);
 	return mix(tones[above], tones[above + 1], smoothstep(0.30, 0.70, fract(level)));
 }
@@ -62,7 +62,7 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade) {
 		WorldScan ore = world_scatter(world_floor_layers.z, p.xz, dx, dy, mix(1.7, 2.9, 1.0 - heap));
 		float cover = heap * 1.35 + 0.42 * clod + 0.30 * grit + 0.62 * (ore.ah.a - 0.5);
 		float t = smoothstep(0.24, 0.40, cover);
-		vec3 dug = mine_bench_tone(p.y + 20.0) * mix(vec3(1.0), vec3(0.82, 1.03, 0.98), step(0.62, fract(p.y * 0.05 + 0.3)));
+		vec3 dug = mine_bench_tone(p.y + world_excavation.z) * mix(vec3(1.0), vec3(0.82, 1.03, 0.98), step(0.62, fract(p.y * 0.05 + 0.3)));
 		base.albedo = mix(base.albedo, dug * (0.40 + 1.05 * ore.ah.a), t);
 		base.normal = normalize(mix(base.normal, normalize(n + ore.slope * 1.15 * near), t));
 		base.roughness = mix(base.roughness, 0.93, t);

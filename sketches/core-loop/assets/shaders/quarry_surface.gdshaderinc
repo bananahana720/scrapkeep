@@ -1,33 +1,36 @@
-// A mine cuts level benches through a dipping ore body. Keep the ore
-// continuous through bench corners and onto the waste scattered below.
+// The beds a mine cuts through, floor to rim, in bench heights above the floor. They lie flat, so every bench
+// face shows its own, and what fell off it below has the same colour.
+const float QUARRY_FOOT[11] = { 7.0, 6.55, 5.5, 5.0, 4.28, 4.0, 3.18, 2.16, 2.0, 1.12, 0.30 };
+const vec3 QUARRY_BED[12] = {
+	vec3(0.470, 0.412, 0.340), vec3(0.300, 0.158, 0.122), vec3(0.437, 0.345, 0.225), vec3(0.330, 0.205, 0.148),
+	vec3(0.262, 0.120, 0.100), vec3(0.500, 0.470, 0.415), vec3(0.430, 0.312, 0.172), vec3(0.205, 0.187, 0.242),
+	vec3(0.512, 0.492, 0.450), vec3(0.392, 0.318, 0.212), vec3(0.500, 0.494, 0.468), vec3(0.205, 0.285, 0.262)
+};
+
 vec3 quarry_tone(vec3 p, float cut) {
-	float level = (p.y - world_excavation.x) / (world_excavation.y - world_excavation.x);
-	vec2 ore = p.xz + vec2(0.62, -0.81) * p.y;
-	float tear = world_patch(ore / 5.6);
-	vec2 warp = vec2(world_patch(ore / 37.0), world_patch(ore / 28.0 + 7.6));
-	vec2 body = (ore + warp * 29.0 + 4.0 * tear) / 85.0;
-	float vein = world_patch(body) + 0.19 * (world_patch(body * 3.1) - 0.5) + 0.06 * (tear - 0.5);
-	vec3 rust = vec3(0.258, 0.126, 0.112);
-	vec3 gold = vec3(0.423, 0.322, 0.198);
-	vec3 slate = vec3(0.201, 0.185, 0.241);
-	vec3 chalk = vec3(0.531, 0.523, 0.497);
-	vec3 mineral = mix(rust, gold, smoothstep(0.27, 0.37, vein));
-	mineral = mix(mineral, slate, smoothstep(0.42, 0.52, vein));
-	mineral = mix(mineral, chalk, smoothstep(0.64, 0.71, vein));
-	vec3 leached = mix(vec3(0.189, 0.277, 0.264), chalk, smoothstep(0.22, 0.66, vein));
-	float low = 1.0 - smoothstep(0.03, 0.35, level + 0.12 * (warp.x - 0.5));
-	return mix(mineral, leached, low) * (1.12 - 0.41 * cut);
+	float side = dot(p.xz, vec2(0.71, -0.70));
+	float tear = world_patch(vec2(side / 5.6, p.y / 2.3));
+	float sag = world_patch(p.xz / 74.0) - 0.5;
+	float h = p.y + 2.2 * sag + 1.1 * (tear - 0.5);
+	float level = (h - world_excavation.x) / world_excavation.z;
+	vec3 bed = QUARRY_BED[0];
+	for (int i = 0; i < 11; i++) {
+		bed = mix(QUARRY_BED[i + 1], bed, smoothstep(-0.018, 0.018, level - QUARRY_FOOT[i]));
+	}
+	// Thin partings inside a bed, long along the wall and a hand to a metre high.
+	float parting = world_patch(vec2(h / 1.3, side / 61.0)) + 0.5 * world_patch(vec2(h / 0.43 + 7.0, side / 23.0));
+	return bed * (0.80 + 0.30 * parting) * (1.12 - 0.41 * cut);
 }
 
 Surface quarry_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	vec3 facet = world_facet(p, n);
 	vec3 w = max(pow(abs(facet), vec3(8.0)) - 0.001, vec3(0.0));
 	w /= dot(w, vec3(1.0));
-	float h = p.y + dot(p.xz, vec2(-0.19, 0.084));
+	float h = p.y + dot(p.xz, vec2(-0.012, 0.006));
 	vec2 along = vec2(p.x - p.z, h);
 	float fracture = world_patch(along * vec2(0.19, 0.38));
 	float seam = world_patch(along * vec2(0.027, 0.054)) * 0.72 + 0.28 * fracture;
-	float plane = h + p.x * 0.43 - p.z * 0.64 + 6.0 * (world_patch(p.xz * 0.025) - 0.5);
+	float plane = 0.35 * h + p.x * 0.43 - p.z * 0.64 + 6.0 * (world_patch(p.xz * 0.025) - 0.5);
 	float split = abs(plane - 1.9 * fracture - 125.0 * round(plane / 125.0));
 	float fault = 1.0 - smoothstep(0.21, 1.45, split);
 	vec3 q = vec3(p.x, -h, p.z);
