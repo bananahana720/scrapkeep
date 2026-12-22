@@ -179,8 +179,6 @@ const RELIEF := {
 	],
 	"landmark_penstock_tower": [
 		{"path": "res://assets/models/park/spillway_penstock.glb", "range_m": 568.0, "shadow": true},
-		{"path": "res://assets/models/park/spillway_pump_house.glb", "range_m": 208.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_exchanger.glb", "range_m": 252.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_weir_reach.glb", "range_m": 370.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_trestle_springs.glb", "range_m": 373.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_sluice_race.glb", "range_m": 390.0, "shadow": false},
