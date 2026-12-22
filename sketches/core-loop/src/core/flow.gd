@@ -737,6 +737,10 @@ func riding_exit() -> bool:
 	return _exit_ride != null
 
 
+func presenting_gates() -> bool:
+	return not riding_exit() or _exit_ride.reveal_in <= 0.0
+
+
 func _clear_exit_ride() -> void:
 	if riding_exit():
 		_exit_ride.clear()

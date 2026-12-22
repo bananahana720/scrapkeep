@@ -65,6 +65,13 @@ func _run() -> void:
 	for i in 3:
 		await _roll(w, d, i)
 	t.eq("boiler after second chunk", phases, [[1, 3], [2, 3], [3, 3]])
+	t.check("no draft on the last impact", not game.build.gates.visible and not game.flow.presenting_gates())
+	for i in int(0.72 * Engine.physics_ticks_per_second):
+		await physics_frame
+	t.check("eye falls and opening stays empty", not game.build.gates.visible)
+	for i in int(0.14 * Engine.physics_ticks_per_second):
+		await physics_frame
+	t.check("choice returns after the quiet", game.flow.presenting_gates() and game.build.gates.visible)
 	game.free()
 	quit(t.verdict())
 
@@ -74,9 +81,9 @@ func _roll(w, d, i: int) -> void:
 	var base: Vector3 = d.foot(w)
 	var top: float = d.crest(w).y
 	var hz := Engine.physics_ticks_per_second
-	var line := Vector3(base.x, 0, base.z - 15.0)
+	var line := Vector3(base.x, 0, base.z - d.count.LAMP_RUN)
 	for tick in hz * 10:
-		if d.count.time >= 1.95:
+		if d.count.lit_steps() > 0:
 			break
 		await physics_frame
 	p.reset_to(game.ctx.terrain.drop_point(line.x, line.z, 1.05))
@@ -96,6 +103,6 @@ func _roll(w, d, i: int) -> void:
 			break
 	p.source.hold.clear()
 	var label := "ride %d" % (i + 1)
-	t.check(label + " reaches water from rest", arrival >= 14.0, str(arrival))
+	t.check(label + " reaches water from rest", arrival >= 16.0, str(arrival))
 	t.check(label + " lift without velocity writes", peak > top * 0.6 and writes == 0, str([peak, writes]))
 	t.check(label + " costs one chunk", (not game.flow.sealed if i == 2 else w.chunks_left() == start - 1), str(p.shown_position()))

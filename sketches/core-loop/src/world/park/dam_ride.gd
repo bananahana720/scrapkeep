@@ -2,6 +2,9 @@ extends RefCounted
 
 # A current, in metres relative to the foot of the spillway. Leave either
 # bank and gravity takes over. Only the idle pickup reaches beyond the banks.
+# The eye drops for 0.3 s. Let the player see the empty opening
+# for another half second before presenting the rewards.
+var reveal_in := 0.8
 var foot: Vector3
 var width: float
 var bend: float
@@ -49,6 +52,7 @@ func clear() -> void:
 
 
 func step(delta: float, player, offers: Array, chosen: bool) -> bool:
+	reveal_in = maxf(0.0, reveal_in - delta)
 	var pos: Vector3 = player.shown_position() - foot
 	var v: Vector3 = player.state.velocity
 	var gravity: float = player.tuning.f("gravity")
