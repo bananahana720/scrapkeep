@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { filterFormatTargets } from "../ci/format-changed.mjs";
+import { lastPushed, localCommits, refusePush } from "../commit-identity.mjs";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
 import { REPO_ROOT, isMain } from "../lib/cli.mjs";
 import { gitLines } from "../lib/git.mjs";
@@ -102,6 +103,14 @@ export function checkPushedPrivate(
     "Nothing was sent. Take it out of every commit that holds it: make a new branch from the last",
   );
   errLog("pushed commit and commit the clean files there. A pushed commit cannot be taken back.");
+  return false;
+}
+
+export function checkPushedIdentity(revisions, { cwd = root, errLog = console.error } = {}) {
+  const shas = localCommits(revisions, { cwd });
+  if (!shas.length) return true;
+  const tip = revisions[0].split("..").at(-1);
+  errLog(refusePush(shas, lastPushed(tip, { cwd })));
   return false;
 }
 
@@ -339,9 +348,10 @@ if (isMain(import.meta.url)) {
     // quirk: pushed there, so only what these commits wrote themselves is loaded again.
     const written = writtenFiles(unpublished);
     plan.scripts = plan.scripts.filter((file) => written.has(file));
+    const named = checkPushedIdentity(unpublished);
     const clean = checkPushedPrivate(unpublished);
     const checked = executeHookPlan(plan);
-    const ok = clean && checked.ok;
+    const ok = named && clean && checked.ok;
     const ranLabels = [...(unpublished.length ? ["private"] : []), ...checked.ranLabels];
     const { loadMs } = checked;
     const loadEnd = os.loadavg()[0];
