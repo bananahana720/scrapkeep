@@ -154,8 +154,8 @@ const RUNNER_FIELDS := {"colour": RUNNER_COLOURS, "mark": RUNNER_MARKS}
 # braked to "at"; "stop", waited at "at" and rolled on. "yaw_deg" is the way it rolled. On cloth (highdraft_cloth.gd):
 # "dent", a mat a ball came down on; "patch", one new square on old cloth; "split_sail", a torn sail on a mast.
 # Any of them can have a small thing lying "beside" it, at "beside_at".
-const TRACE_FIELDS := {"id": "s", "kind": ["track", "skid", "stop", "dent", "patch", "split_sail"]}
-const TRACE_POINTS := ["track"]
+const TRACE_FIELDS := {"id": "s", "kind": ["track", "skid", "stop", "scratches", "arrow", "knocks", "circle", "dent", "patch", "split_sail"]}
+const TRACE_POINTS := ["track", "circle"]
 const TRACE_SPOT_FIELDS := {"at": "v2", "yaw_deg": "n"}
 const TRACE_BESIDE_FIELDS := {
 	"beside": ["crumbs", "glove", "button", "washer", "pencil", "boot_print", "grease", "punched_board", "hello", "numbered_planks"],

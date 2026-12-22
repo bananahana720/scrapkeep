@@ -1,9 +1,16 @@
 extends RefCounted
 
-# Marks a small ball left in a park's ground, from the rows "trace_rows": "track", a smooth band with a thin wheel line
-# on either side; "skid", the same band smeared where it braked; "stop", a deeper oval where it waited. They are
-# projected onto whatever is drawn there, so they lie in the ground, take its light, and stop no ball.
-# tools/trace_marks.py draws the tiles. The kinds that lie on cloth are in highdraft_cloth.gd.
+# Marks a small ball left in a park, from the rows "trace_rows". They are projected onto whatever is drawn there, so
+# they lie in the ground or the wall, take its light, and stop no ball. tools/trace_marks.py draws the tiles.
+#   track    a smooth band with a thin wheel line on either side, along "points"
+#   circle   the same, where the points go round
+#   skid     the band smeared where it braked. It ends at "at"
+#   stop     a deeper oval where it waited
+#   scratches  nine short starts side by side, "at" in their middle
+#   dent     where it came down hard on open ground
+#   knocks   a row of dents low on a wall. "at" is on the wall, "yaw_deg" the way the ball went into it
+#   arrow    chalk, low on a wall or a post. "at" is on it, "yaw_deg" the way the arrow points
+# "beside" may name a small mark that lies at "beside_at". The kinds that lie on cloth are in highdraft_cloth.gd.
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
@@ -15,6 +22,19 @@ const TILE_M := 4.0
 const SKID_TILE_M := 8.3
 const RUNS := ["run_a", "run_b"]
 const SKID := ["skid_a", "skid_b"]
+# Metres across and along of the tiles that stand alone.
+const SINGLES := {
+	"scratch": Vector2(2.4, 5.0), "dent": Vector2(4.0, 4.0), "boot_print": Vector2(1.0, 1.6), "grease": Vector2(2.4, 2.4),
+	"knock_a": Vector2(2.2, 2.2), "knock_b": Vector2(2.2, 2.2), "knock_c": Vector2(2.2, 2.2),
+	"arrow": Vector2(1.0, 2.0), "hello": Vector2(1.0, 1.0),
+}
+const SCRATCHES := 9
+const SCRATCH_APART_M := 1.9
+const KNOCKS := ["knock_a", "knock_b", "knock_c", "knock_b", "knock_a", "knock_c", "knock_b"]
+const KNOCK_APART_M := 1.85
+# A small ball's middle over the ground, and the height a small hand reaches.
+const KNOCK_HIGH_M := 0.85
+const CHALK_HIGH_M := 1.0
 # How far a track runs into a stop and out of it again.
 const STOP_WAY_M := 24.0
 # Reaches the drawn ground where it lies off the solid one, and leaves the glass of a ball rolling over it alone.
@@ -23,13 +43,15 @@ const FADE_FROM_M := 150.0
 const FADE_OVER_M := 50.0
 const DUST := "dust"
 const HARD := "hard"
+const WALL := "wall"
 # By what the baked surface says is there. A net takes no mark.
 const GROUNDS := {"sand": DUST, "sandstone": DUST, "tailings": DUST, "concrete": HARD, "basalt": HARD}
 # How much of a mark's own colour covers the ground's, and that colour, by world.
-const COLOUR_SHARE := {DUST: 0.5, HARD: 0.8}
+const COLOUR_SHARE := {DUST: 0.5, HARD: 0.8, WALL: 0.95}
 const COLOURS := {
 	DUST: {1: Color(1.0, 0.62, 0.40), 2: Color(0.62, 0.44, 0.34), 3: Color(0.86, 0.80, 0.70)},
 	HARD: {1: Color(0.95, 0.90, 0.82), 2: Color(0.72, 0.70, 0.70), 3: Color(0.86, 0.86, 0.86)},
+	WALL: {1: Color(0.98, 0.94, 0.88), 2: Color(0.96, 0.95, 0.93), 3: Color(0.96, 0.96, 0.96)},
 }
 
 
@@ -55,12 +77,25 @@ static func build(parent: Node3D, rows: Array, ground: Callable, surface: Callab
 	for row: Dictionary in rows:
 		var tiles: Array[Dictionary] = []
 		match String(row["kind"]):
-			"track":
+			"track", "circle":
 				tiles = _run(way(row["points"]))
 			"skid":
 				tiles = _skid(row)
 			"stop":
 				tiles = _stop(row)
+			"scratches":
+				tiles = _scratches(row)
+			"dent":
+				tiles = [_single("dent", _point(row["at"]), _ahead(row))]
+			"knocks":
+				_knocks(root, row, ground, world)
+			"arrow":
+				_chalk(root, "arrow", _point(row["at"]), _ahead(row), ground, world)
+		match String(row.get("beside", "")):
+			"boot_print", "grease":
+				tiles.append(_single(row["beside"], _point(row["beside_at"]), _ahead(row)))
+			"hello":
+				_chalk(root, "hello", _point(row["beside_at"]), _ahead(row), ground, world)
 		for tile in tiles:
 			_lay(root, tile, ground, surface, world)
 	return root
@@ -122,7 +157,45 @@ static func _stop(row: Dictionary) -> Array[Dictionary]:
 	return out
 
 
+static func _scratches(row: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var ahead := _ahead(row)
+	for k in SCRATCHES:
+		# No two tries began at the same place or went quite the same way.
+		var way := ahead.rotated(0.05 * sin(k * 2.7))
+		out.append(_single("scratch", _point(row["at"]) + ahead.orthogonal() * SCRATCH_APART_M * (k - (SCRATCHES - 1) * 0.5) + ahead * 0.9 * sin(k * 4.1), way))
+	return out
+
+
+static func _single(tile: String, at: Vector2, ahead: Vector2) -> Dictionary:
+	var half: Vector2 = ahead * SINGLES[tile].y * 0.5
+	return {"tile": tile, "from": at - half, "to": at + half}
+
+
+static func _knocks(root: Node3D, row: Dictionary, ground: Callable, world: int) -> void:
+	var into := _ahead(row)
+	for k in KNOCKS.size():
+		var at := _point(row["at"]) + into.orthogonal() * (KNOCK_APART_M * (k - (KNOCKS.size() - 1) * 0.5) + 0.22 * sin(k * 5.3))
+		var foot: Vector3 = ground.call(at.x - into.x, at.y - into.y, 0.0)
+		var spot := Vector3(at.x, foot.y + KNOCK_HIGH_M + 0.10 * sin(k * 3.7), at.y)
+		# Each one turned, so the same dent is not seen twice.
+		var out := Vector3(-into.x, 0.0, -into.y)
+		var along := Vector3.UP.rotated(out, k * 2.1)
+		_project(root, WALL, KNOCKS[k], world, Transform3D(Basis(out.cross(along), out, along), spot), SINGLES[KNOCKS[k]])
+
+
+# Drawn on whatever stands there, seen from both sides of the way it points.
+static func _chalk(root: Node3D, tile: String, at: Vector2, ahead: Vector2, ground: Callable, world: int) -> void:
+	var foot: Vector3 = ground.call(at.x, at.y, 0.0)
+	var out := Vector3(ahead.y, 0.0, -ahead.x)
+	var along := Vector3(ahead.x, 0.0, ahead.y) if tile == "arrow" else Vector3.DOWN
+	_project(root, WALL, tile, world, Transform3D(Basis(out.cross(along), out, along), foot + Vector3.UP * CHALK_HIGH_M), SINGLES[tile])
+
+
 static func _ahead(row: Dictionary) -> Vector2:
+	if row.has("points"):
+		var points: Array = row["points"]
+		return (_point(points[-1]) - _point(points[0])).normalized()
 	var yaw := deg_to_rad(float(row["yaw_deg"]))
 	return Vector2(sin(yaw), cos(yaw))
 
@@ -150,19 +223,27 @@ static func _lay(root: Node3D, tile: Dictionary, ground: Callable, surface: Call
 	var up := along.cross(across).normalized()
 	if up.y < 0.0:
 		up = -up
+	var size := Vector2(WIDE_M, back.distance_to(front) + LAP_M)
+	if tile["tile"] in SINGLES:
+		size = SINGLES[tile["tile"]]
+	# Halfway between the chord and the ground under it, so a hump or a dip stays inside the box.
+	_project(root, kind, tile["tile"], world, Transform3D(Basis(up.cross(along), up, along), (centre + (back + front) * 0.5) * 0.5), size)
+
+
+static func _project(root: Node3D, kind: String, tile: String, world: int, place: Transform3D, size: Vector2) -> void:
 	var mark := Decal.new()
-	mark.texture_albedo = load(PICTURES % [kind, tile["tile"], "colour"])
-	mark.texture_orm = load(PICTURES % [kind, tile["tile"], "surface"])
-	if kind == DUST:
-		mark.texture_normal = load(PICTURES % [kind, tile["tile"], "normal"])
+	mark.texture_albedo = load(PICTURES % [kind, tile, "colour"])
+	mark.texture_orm = load(PICTURES % [kind, tile, "surface"])
+	var relief := PICTURES % [kind, tile, "normal"]
+	if ResourceLoader.exists(relief):
+		mark.texture_normal = load(relief)
 	mark.modulate = COLOURS[kind][world]
-	mark.albedo_mix = COLOUR_SHARE[kind]
-	mark.size = Vector3(WIDE_M, DEEP_M, back.distance_to(front) + LAP_M)
+	mark.albedo_mix = 0.95 if tile == "grease" else COLOUR_SHARE[kind]
+	mark.size = Vector3(size.x, DEEP_M, size.y)
 	mark.upper_fade = 0.1
 	mark.lower_fade = 0.1
 	mark.distance_fade_enabled = true
 	mark.distance_fade_begin = FADE_FROM_M
 	mark.distance_fade_length = FADE_OVER_M
-	# Halfway between the chord and the ground under it, so a hump or a dip stays inside the box.
-	mark.transform = Transform3D(Basis(up.cross(along), up, along), (centre + (back + front) * 0.5) * 0.5)
+	mark.transform = place
 	root.add_child(mark)

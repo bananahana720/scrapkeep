@@ -21,6 +21,10 @@ WIDE = 256
 # track is seen almost edge-on, and fine rows would drag the thin lines into a smaller, blurred picture.
 WIDE_M = 2.4
 TILES = {"run_a": (4.3, 256), "run_b": (4.3, 256), "start": (4.3, 256), "skid_a": (8.6, 512), "skid_b": (8.6, 512), "stop": (4.3, 256)}
+# Marks that stand alone: metres across, metres along, pixels each way.
+SINGLES = {"scratch": (2.4, 5.0, 256, 256), "dent": (4.0, 4.0, 256, 256)}
+WALL = {"knock_a": (2.2, 2.2, 256, 256), "knock_b": (2.2, 2.2, 256, 256), "knock_c": (2.2, 2.2, 256, 256), "arrow": (1.0, 2.0, 128, 256), "hello": (1.0, 1.0, 128, 128)}
+SMALL = {"boot_print": (1.0, 1.6, 128, 192), "grease": (2.4, 2.4, 192, 192)}
 LAP_M = 0.3
 BAND_M = 0.42
 WHEEL_M = 0.6
@@ -29,9 +33,12 @@ SKID_M = 2 * (TILES["skid_a"][0] - LAP_M)
 
 
 def lay_out(tile):
-    global LONG_M, UU, VV
-    LONG_M, rows = TILES[tile]
-    across = (np.arange(WIDE) + 0.5) / WIDE * WIDE_M - WIDE_M / 2
+    global WIDE_M, LONG_M, UU, VV
+    if tile in TILES:
+        (LONG_M, rows), WIDE_M, columns = TILES[tile], 2.4, WIDE
+    else:
+        WIDE_M, LONG_M, columns, rows = {**SINGLES, **WALL, **SMALL}[tile]
+    across = (np.arange(columns) + 0.5) / columns * WIDE_M - WIDE_M / 2
     UU, VV = np.meshgrid(across, (np.arange(rows) + 0.5) / rows * LONG_M)
 
 
@@ -51,6 +58,16 @@ def noise(rng, across_m, along_m, gone_m=0.0):
     top = grid[j, i] * (1 - fx) + grid[j, i + 1] * fx
     low = grid[j + 1, i] * (1 - fx) + grid[j + 1, i + 1] * fx
     return top * (1 - fy) + low * fy
+
+
+def pitted(rng, lump_m):
+    """Noise from about -1 to 1 that runs no way more than another."""
+    white = rng.normal(0.0, 1.0, UU.shape)
+    ku = np.fft.fftfreq(UU.shape[1], WIDE_M / UU.shape[1])
+    kv = np.fft.fftfreq(UU.shape[0], LONG_M / UU.shape[0])
+    soft = np.exp(-((ku[None, :] ** 2 + kv[:, None] ** 2) * (lump_m * 1.6) ** 2))
+    out = np.real(np.fft.ifft2(np.fft.fft2(white) * soft))
+    return np.clip(out / (2.2 * out.std()), -1.0, 1.0)
 
 
 def gone(tile):
@@ -117,7 +134,7 @@ def ends(tile, strength):
 
 
 def normal(height):
-    dx = np.gradient(height, WIDE_M / WIDE, axis=1)
+    dx = np.gradient(height, WIDE_M / height.shape[1], axis=1)
     dy = np.gradient(height, LONG_M / len(height), axis=0)
     n = np.stack([-dx, dy, np.ones_like(height)], -1)
     return n / np.linalg.norm(n, axis=-1, keepdims=True)
@@ -168,20 +185,146 @@ def hard(tile, rng):
     return tone, strength, np.zeros_like(UU), np.ones_like(UU), rough
 
 
-GROUNDS = {"dust": dust, "hard": hard}
+def rings(at_u=0.0, at_v=None):
+    """Metres from a point of the tile, and the angle there."""
+    du, dv = UU - at_u, VV - (LONG_M / 2 if at_v is None else at_v)
+    return np.hypot(du, dv), np.arctan2(dv, du)
+
+
+def around(rng, angle, lumps, count=3):
+    """A wavy value from about -1 to 1 for every angle."""
+    out = np.zeros_like(angle)
+    for k in range(count):
+        out += rng.uniform(0.4, 1.0) * np.sin(angle * int(lumps * 1.7**k) + rng.uniform(0, 6.28)) / (k + 1)
+    return out / 1.4
+
+
+def line(points, half_m):
+    """How near a pixel lies to a line through these points, 1 on it, 0 beside it."""
+    far = np.full_like(UU, 99.0)
+    for (au, av), (bu, bv) in zip(points, points[1:]):
+        lu, lv = bu - au, bv - av
+        k = np.clip(((UU - au) * lu + (VV - av) * lv) / (lu * lu + lv * lv), 0.0, 1.0)
+        far = np.minimum(far, np.hypot(UU - au - k * lu, VV - av - k * lv))
+    return 1.0 - step(half_m * 0.6, half_m * 1.2, far)
+
+
+def knock(tile, rng):
+    """A ball ran into a hard wall here: a dish as wide as the ball, a crushed floor, a broken rim, cracks going out."""
+    far, angle = rings()
+    wide = {"knock_a": 0.66, "knock_b": 0.60, "knock_c": 0.70}[tile] * (1.0 + 0.045 * around(rng, angle, 5))
+    r = far / wide
+    dish = np.clip(1.0 - r * r, 0.0, 1.0)
+    inside = 1.0 - step(0.94, 1.03, r)
+    lumps = 0.8 * pitted(rng, 0.12) + 0.35 * pitted(rng, 0.03)
+    chipped = (1.0 - step(1.05, 1.20 + 0.10 * around(rng, angle, 9), r)) * (1.0 - inside)
+    cracks = np.zeros_like(UU)
+    for k in range(8):
+        way = k * 6.283 / 8 + rng.uniform(-0.3, 0.3)
+        out = [(np.cos(way) * wide_m, LONG_M / 2 + np.sin(way) * wide_m) for wide_m in [0.62]]
+        reach = rng.uniform(0.16, 0.38)
+        for _ in range(3):
+            way += rng.uniform(-0.45, 0.45)
+            out.append((out[-1][0] + np.cos(way) * reach / 2, out[-1][1] + np.sin(way) * reach / 2))
+        cracks = np.maximum(cracks, line(out, 0.013) * (1.0 - step(0.75, 1.07, far)))
+    height = -0.27 * dish**0.85 + 0.010 * lumps * inside - 0.035 * chipped * (0.7 + 0.5 * lumps) - 0.02 * cracks
+    strength = np.maximum.reduce([0.97 * inside, 0.9 * chipped, 0.9 * cracks])
+    # Fresh stone is pale where it broke, and dull where the ball pressed it.
+    tone = 0.30 + 0.05 * lumps - 0.10 * dish
+    tone = tone * (1 - chipped) + (0.56 + 0.08 * lumps) * chipped
+    tone = tone * (1 - cracks) + 0.06 * cracks
+    shade = 1.0 - 0.45 * dish - 0.5 * cracks
+    return tone, strength, height, shade, 0.9 - 0.25 * dish
+
+
+def chalk(tile, rng):
+    """Drawn by hand, low down. The tile's way is the way the arrow points."""
+    if tile == "arrow":
+        strokes = [[(-0.03, 0.18), (0.02, 0.8), (-0.01, 1.76)], [(-0.36, 1.32), (-0.17, 1.56), (0.0, 1.80)], [(0.35, 1.28), (0.18, 1.54), (-0.02, 1.78)]]
+        half = 0.05
+    else:
+        # An open hand, held up.
+        strokes = [[(-0.20, 0.88), (-0.24, 0.58), (-0.36, 0.42)], [(-0.24, 0.60), (-0.20, 0.24)], [(-0.08, 0.52), (-0.06, 0.14)], [(0.06, 0.52), (0.09, 0.16)], [(0.18, 0.56), (0.24, 0.26)], [(0.18, 0.56), (0.17, 0.88)]]
+        half = 0.022
+    drawn = np.zeros_like(UU)
+    for stroke in strokes:
+        drawn = np.maximum(drawn, line([(u + rng.uniform(-0.01, 0.01), v) for u, v in stroke], half))
+    grain = np.clip(0.75 + 0.9 * noise(rng, 0.016, 0.016) + 0.35 * noise(rng, 0.08, 0.08), 0.0, 1.0)
+    return np.full_like(UU, 0.82), 0.92 * drawn * grain, np.zeros_like(UU), np.ones_like(UU), np.full_like(UU, 0.95)
+
+
+def pressed(tile, rng):
+    """One hit from above in soft ground: "dent" where a ball came down hard, "boot_print" two soles one after the other."""
+    lumps = pitted(rng, 0.14) + 0.4 * pitted(rng, 0.04)
+    if tile == "dent":
+        far, angle = rings()
+        r = far / (1.02 * (1.0 + 0.04 * around(rng, angle, 6)))
+        dish = np.clip(1.0 - r * r, 0.0, 1.0)
+        rim = np.exp(-(((r - 1.13) / 0.12) ** 2)) * (0.8 + 0.25 * around(rng, angle, 7))
+        thrown = (1.0 - step(1.15, 1.75 + 0.25 * around(rng, angle, 11), r)) * step(0.9, 1.1, r)
+        height = -0.36 * dish + 0.13 * rim + 0.02 * lumps * np.maximum(thrown, dish)
+        strength = np.maximum.reduce([0.95 * step(0.0, 0.15, dish), 0.85 * rim, 0.55 * thrown * step(-0.2, 0.6, lumps)])
+        tone = 0.42 - 0.16 * dish + 0.24 * np.clip(rim, 0, 1) + 0.05 * lumps
+        return tone, np.clip(strength, 0, 1), height, 1.0 - 0.5 * dish, 0.92 - 0.2 * dish
+    sole = np.zeros_like(UU)
+    tread = np.zeros_like(UU)
+    for u, v, turn in ((-0.17, 0.45, -0.10), (0.17, 1.15, 0.12)):
+        du, dv = (UU - u) + turn * (VV - v), VV - v
+        # A heel, a waist and a broad front, toes ahead.
+        half = np.interp(dv, [-0.30, -0.24, -0.12, 0.0, 0.14, 0.24, 0.31], [0.03, 0.105, 0.11, 0.085, 0.135, 0.12, 0.03])
+        one = (1.0 - step(0.88, 1.08, np.abs(du) / half + 0.12 * lumps)) * (np.abs(dv) < 0.31)
+        one = one * np.where((dv > -0.11) & (dv < -0.03), 0.45, 1.0)
+        sole = np.maximum(sole, one)
+        tread += one * step(0.0, 0.8, np.sin(dv * 95.0)) * step(-0.9, 0.3, lumps)
+    lip = np.clip(np.hypot(*np.gradient(sole)) * 5.0, 0, 1) * (1 - sole)
+    height = -0.035 * sole - 0.012 * tread + 0.012 * lip
+    return 0.36 - 0.09 * tread + 0.05 * lumps + 0.2 * lip, np.maximum(0.9 * sole, 0.6 * lip), height, 1.0 - 0.3 * sole, np.full_like(UU, 0.85)
+
+
+def grease(tile, rng):
+    """Drops that fell from something in a hurry."""
+    spot = np.zeros_like(UU)
+    for k in range(15):
+        v = rng.uniform(0.15, 2.2)
+        far, angle = rings(rng.normal(0.0, 0.22), v)
+        spot = np.maximum(spot, 1.0 - step(0.8, 1.05, far / (rng.uniform(0.03, 0.17) * (1.0 + 0.12 * around(rng, angle, 4)))))
+    return np.full_like(UU, 0.035), 0.93 * spot, np.zeros_like(UU), np.ones_like(UU), np.full_like(UU, 0.22)
+
+
+def scratch(paint):
+    """A start that came to nothing: the wheels spun, dug in, and let go after a few metres."""
+
+    def drawn(tile, rng):
+        tone, strength, height, shade, rough = paint("skid_a", rng)
+        spun = np.exp(-(((VV - 0.75) / 0.42) ** 2)) * (1.0 - step(0.24, 0.56, np.abs(UU) + 0.35 * (VV - 0.75) ** 2))
+        go = step(0.12, 0.75, VV - 0.9 * UU**2 + 0.1 * noise(rng, 0.12, 0.2)) * (1.0 - step(2.6, 4.7, VV + 0.35 * noise(rng, 0.16, 0.6)))
+        tone = tone * (1.0 - 0.5 * spun * (1.0 if height.any() else 0.7))
+        if height.any():
+            height = (height - 0.10 * spun + 0.05 * np.exp(-(((VV - 0.24) / 0.12) ** 2)) * step(0.7, 0.4, np.abs(UU))) * go
+        return tone, np.clip(np.maximum(strength, 0.95 * spun) * go, 0, 1), height, shade * (1 - 0.3 * spun), rough
+
+    return drawn
+
+
+# What is drawn for each ground: the tiles, and who draws them.
+GROUNDS = {
+    "dust": {**dict.fromkeys(TILES, dust), "scratch": scratch(dust), "dent": pressed, "boot_print": pressed, "grease": grease},
+    "hard": {**dict.fromkeys(TILES, hard), "scratch": scratch(hard), "grease": grease},
+    "wall": {"knock_a": knock, "knock_b": knock, "knock_c": knock, "arrow": chalk, "hello": chalk},
+}
 
 
 def main(folder):
     folder.mkdir(parents=True, exist_ok=True)
-    for ground, draw in GROUNDS.items():
-        for k, tile in enumerate(TILES):
+    for ground, tiles in GROUNDS.items():
+        for k, (tile, draw) in enumerate(tiles.items()):
             lay_out(tile)
             tone, strength, height, shade, rough = draw(tile, np.random.default_rng(4100 if tile.startswith("skid") else 4101 + k))
             tone = np.clip(tone, 0, 1)
             # The tones above are linear light. The file holds sRGB.
             srgb = np.where(tone < 0.0031308, tone * 12.92, 1.055 * np.maximum(tone, 1e-6) ** (1 / 2.4) - 0.055)
             pictures = {
-                "colour": np.dstack([srgb, srgb, srgb, ends(tile, strength)]),
+                "colour": np.dstack([srgb, srgb, srgb, ends(tile, strength) if tile in TILES else strength]),
                 "surface": np.dstack([np.clip(shade, 0, 1), np.clip(rough, 0.05, 1), np.zeros_like(shade)]),
             }
             if height.any():

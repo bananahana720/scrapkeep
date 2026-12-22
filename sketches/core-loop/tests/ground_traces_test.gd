@@ -26,6 +26,19 @@ func _initialize() -> void:
 	_t.check("at its place", Vector2(ovals[0].position.x, ovals[0].position.z).distance_to(Vector2(50, 0)) < 0.1)
 	_t.check("the way in and the way out join it", _covered(marks, GroundTraces.way([[50, -20], [50, 20]])))
 
+	marks = _marks([{"id": "tries", "kind": "scratches", "at": [0, 30], "yaw_deg": 0}])
+	_t.eq("nine starts side by side", marks.size(), 9)
+	_t.near("as wide as a road", _far_end(marks, Vector2(1, 0)) + _far_end(marks, Vector2(-1, 0)), 15.2, 1.0)
+
+	marks = _marks([{"id": "wall", "kind": "knocks", "at": [30, 10], "yaw_deg": 90}])
+	_t.check("the dents lie on the wall", marks.all(func(mark: Decal) -> bool: return absf(mark.position.x - 30.0) < 0.01))
+	_t.check("low on it", marks.all(func(mark: Decal) -> bool: return absf(mark.position.y - _ground(29, mark.position.z, 0.0).y - 0.85) < 0.3))
+	_t.check("and are lit from the side the ball came from", marks.all(func(mark: Decal) -> bool: return mark.basis.y.x < -0.99))
+
+	marks = _marks([{"id": "post", "kind": "arrow", "at": [30, 10], "yaw_deg": 90, "beside": "hello", "beside_at": [28, 10]}])
+	_t.check("the arrow points where the row says", (marks[0] as Decal).basis.z.x > 0.99)
+	_t.eq("with the small mark beside it", (marks[1] as Decal).position.x, 28.0)
+
 	marks = _marks([{"id": "canal", "kind": "track", "points": [[200, 0], [200, 60]]}])
 	_t.check("concrete takes no relief", marks.all(func(mark: Decal) -> bool: return mark.texture_normal == null))
 	_t.eq("a net takes no mark", _marks([{"id": "net", "kind": "track", "points": [[400, 0], [400, 60]]}]).size(), 0)
