@@ -244,7 +244,7 @@ func advance(delta: float) -> void:
 	var focus: Node3D = works.nearest(ball, phase) if phase < 3 else (scooter if phase == 4 else ship.hull)
 	works.watch(focus, phase)
 	works.nudge(delta, focus)
-	works.cooling(delta, phase)
+	works.cooling(delta, phase, ball)
 	_step_vents(ball)
 	_step_hazards(delta, ball)
 	_step_trail(ball)

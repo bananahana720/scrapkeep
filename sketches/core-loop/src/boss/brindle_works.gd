@@ -60,7 +60,7 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 	_mouth.mesh = lip
 	_mouth.material_override = Palette.unshaded(Palette.HAZARD)
 	ship.add_child(_mouth)
-	_mouth.position = Vector3(0.0, 9.6, 4.4)
+	_mouth.position = Vector3(0.0, 11.8, 3.0)
 	_lighting = arena.get_node_or_null("BowlLighting")
 	if _lighting != null:
 		_lighting.mount(_mouth)
@@ -75,6 +75,8 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 
 func enter(phase: int) -> void:
 	hits = 0
+	if _river != null:
+		_river.stoke(phase == 3)
 	if _mouth != null:
 		_mouth.basis = Basis.IDENTITY
 	if phase <= 2:
@@ -155,10 +157,13 @@ func cooled(point: Vector3) -> bool:
 
 
 func nearest(ball: Vector3, phase: int) -> Node3D:
-	var target: Node3D
+	var target: Node3D = null
 	if phase == 2 and is_instance_valid(_lined_up) and _lined_up.visible:
 		return _lined_up
-	for node in loads if phase == 1 else vents:
+	var candidates: Array = vents
+	if phase == 1:
+		candidates = loads
+	for node in candidates:
 		if not node.visible or (phase == 1 and node.is_dead()):
 			continue
 		if target == null or node.global_position.distance_squared_to(ball) < target.global_position.distance_squared_to(ball):
@@ -236,15 +241,20 @@ func shed_case(at: Vector3) -> bool:
 	return true
 
 
-func cooling(dt: float, phase: int) -> void:
-	if phase == 1:
-		var face := Vector3.UP
-		for load in loads:
-			if load.hooked or load.airborne():
-				face = (Vector3.UP + mouth().direction_to(load.global_position).slide(Vector3.UP) * 0.85).normalized()
+func cooling(dt: float, phase: int, ball: Vector3) -> void:
+	if phase == 1 or phase == 3:
+		# The bowl floor is well below the deck. Present the opening
+		# broadside at ball height, then turn to meet a taut line.
+		var aim := ball
+		for cargo in loads:
+			if cargo.hooked:
+				aim = cargo.global_position
 				break
-		var turn := Quaternion(Vector3.UP, _mouth.get_parent_node_3d().global_basis.inverse() * face)
-		_mouth.basis = Basis(_mouth.basis.get_rotation_quaternion().slerp(turn, minf(1.0, dt * 4.5)))
+		var face := mouth().direction_to(aim).slide(Vector3.UP)
+		if face.length_squared() > 0.02:
+			var local := _mouth.get_parent_node_3d().global_basis.inverse() * face
+			var turn := Basis.looking_at(local) * Basis(Vector3.RIGHT, -PI * 0.5)
+			_mouth.basis = _mouth.basis.slerp(turn, minf(1.0, dt * 5.0))
 	if phase == 3:
 		_mist -= dt
 		if _mist <= 0.0:
@@ -322,7 +332,7 @@ func drop_booms(ship: Node3D) -> void:
 # Sweep the bow along the committed lane against each shoe and lattice.
 # Choose the first contact before painting the lane, never retarget mid-run.
 func obstacle(from: Vector3, heading: Vector3, bow: float, length: float, width: float) -> Dictionary:
-	var nearest := {}
+	var first := {}
 	for jib in _jibs:
 		if not jib.visible:
 			continue
@@ -333,8 +343,8 @@ func obstacle(from: Vector3, heading: Vector3, bow: float, length: float, width:
 			if distance < 4.0 or distance >= length or absf(offset.dot(heading.cross(Vector3.UP))) > width + 0.7:
 				continue
 			length = distance
-			nearest = {"part": jib, "distance": distance, "at": p}
-	return nearest
+			first = {"part": jib, "distance": distance, "at": p}
+	return first
 
 
 func crush(obstacle_hit: Dictionary) -> void:

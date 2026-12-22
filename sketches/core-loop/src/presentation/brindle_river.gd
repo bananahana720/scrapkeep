@@ -1,6 +1,7 @@
 extends Node3D
 
 const Spillway := preload("res://src/presentation/spillway_scenery.gd")
+const Fx := preload("res://src/presentation/fx_library.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
@@ -12,6 +13,7 @@ var _core: MeshInstance3D
 var _iron: Material
 var _teal: Material
 var _water: Material
+var _exhaust: GPUParticles3D
 
 
 # Made with the bowl while the loading cover is up.
@@ -22,6 +24,20 @@ func build(arena: Node3D) -> void:
 	_teal = Spillway.w1_pbr_material("teal_paint")
 	_water = Spillway.w1_pbr_material("spillway_water")
 	_heat = Palette.unshaded(Color("ffbf45"))
+	# Leave a widening trail over the tracks. The plume stays in world
+	# space when the carriage rushes forward.
+	_exhaust = Fx.build("steam_jet")
+	var soot := _exhaust.process_material.duplicate() as ParticleProcessMaterial
+	soot.initial_velocity_max = 11.0
+	soot.initial_velocity_min = 8.5
+	soot.scale_max = 6.0
+	soot.scale_min = 3.8
+	_exhaust.process_material = soot
+	_exhaust.lifetime = 1.9
+	_exhaust.amount = 23
+	_exhaust.visibility_aabb = AABB(Vector3(-56, -3, -56), Vector3(112, 32, 112))
+	_exhaust.set_instance_shader_parameter("tint", Color("53413b"))
+	add_child(_exhaust)
 	# The raised arena sits above the stage terrain. Continue its sandstone
 	# terraces out to the haze so flying over a bank never reveals that seam.
 	_strip(self, [Vector2(59, 7), Vector2(82, 4), Vector2(109, 5), Vector2(131, 0),
@@ -50,7 +66,12 @@ func build(arena: Node3D) -> void:
 
 
 func fit(mouth: MeshInstance3D, vents: Array[Node3D]) -> void:
+	_exhaust.reparent(mouth.get_parent(), false)
+	_exhaust.position = Vector3(0, 10.2, -3.4)
 	_throat.reparent(mouth, false)
+	var swivel := _disc(mouth.get_parent(), 1.78, 6.8, 8.4, _iron)
+	swivel.position.z = mouth.position.z
+	_disc(swivel, 2.1, 0.65, 1.68, _teal)
 	_core.material_override = mouth.material_override
 	for vent in vents:
 		_disc(vent, 0.73, 0.92, 0.0, _iron)
@@ -70,6 +91,11 @@ func fit(mouth: MeshInstance3D, vents: Array[Node3D]) -> void:
 			var handle := _box(hub, Vector3(0.54, 1.12, 0.52), _iron)
 			handle.rotation.y = i * PI / 2.0
 			handle.position = handle.basis.z * 2.19
+
+
+func stoke(charging: bool) -> void:
+	_exhaust.visible = charging
+	_exhaust.emitting = charging and not MotionPrefs.reduced_motion
 
 
 func flood(index: int) -> void:

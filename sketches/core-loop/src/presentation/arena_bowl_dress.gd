@@ -385,6 +385,7 @@ func _surfaces(arena: Node3D) -> void:
 				ribs.mount(view, "RimButtresses", "sluice")
 			"Ramp":
 				view.material_override = ramp_mat
+				view.set_meta("ramp_index", ramps.size())
 				ramps.append(view.transform * (view.get_meta(rules.WEDGE_FRAME) as Transform3D))
 			"Kicker":
 				view.material_override = ramp_mat

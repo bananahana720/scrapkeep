@@ -9,6 +9,8 @@ var _arena
 var _player
 var _panels: Array[MeshInstance3D] = []
 var _hidden := {}
+var _ribs: MultiMesh
+var _frames: Array[Transform3D] = []
 
 
 func bind(arena, player, ship: Node3D) -> void:
@@ -17,9 +19,19 @@ func bind(arena, player, ship: Node3D) -> void:
 	_player = player
 	# The ramp cheeks are solid, double-sided wedges in the arena, outside
 	# Requisition's contact-subject hierarchy. The lens can be inside one.
+	var braces := arena.get_node_or_null("RivetedRampChevrons") as MultiMeshInstance3D
+	if braces != null:
+		_ribs = braces.multimesh
+		for i in _ribs.instance_count:
+			_frames.append(_ribs.get_instance_transform(i))
 	for child in arena.get_children():
 		if child is MeshInstance3D and child.get_meta("bowl_surface", "") in ["Ramp", "Kicker", "Mast", "Crossbar"]:
 			guard(child)
+			for brace in child.find_children("*", "MeshInstance3D", true, false):
+				guard(brace)
+		elif child.name.begins_with("KickerWedge"):
+			for shell in child.find_children("*", "MeshInstance3D", true, false):
+				guard(shell)
 	for mesh: MeshInstance3D in ship.find_children("*", "MeshInstance3D", true, false):
 		if mesh.mesh != null and mesh.get_aabb().size.length() >= 1.0:
 			_panels.append(mesh)
@@ -53,11 +65,35 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 	var rider := get_tree().get_first_node_in_group("brindle_rout_focus") as Node3D if rout else null
 	if rider != null:
 		var back := camera.global_basis.z
-		var separation := (lens - rider.global_position).dot(back)
-		var retreat := clampf(6.5 - separation, 0.0, 12.0)
+		var framed := camera.get_camera_transform().affine_inverse() * rider.global_position
+		var area := camera.get_viewport().get_visible_rect().size
+		var half_height := tan(deg_to_rad(camera.fov * 0.5))
+		var half_width := half_height * area.aspect()
+		# The airborne rider spans about four metres. Leave room for
+		# his tumble even if he skids across the outer third of the shot.
+		var side := (absf(framed.x) + 2.4) / (0.78 * half_width)
+		var top := (absf(framed.y) + 1.2) / (0.87 * half_height)
+		var retreat := clampf(maxf(6.5, maxf(side, top)) + framed.z, 0.0, 18.0)
 		if retreat > 0.0:
 			camera.global_position += back * retreat
 			lens += back * retreat
+	# A shove can put the spring endpoint in empty space beyond the
+	# 60 m rim. The sightline then cuts through the riveted inner wall.
+	# Retract along the lens-to-ball segment, keeping the ball centred.
+	var edge: float = _arena.BANK_R - 0.65
+	var flat: Vector3 = (lens - _arena.global_position).slide(Vector3.UP)
+	if flat.length_squared() > edge * edge:
+		var toward := (ball - lens).slide(Vector3.UP)
+		var a := toward.length_squared()
+		var b := flat.dot(toward)
+		var disc := b * b - a * (flat.length_squared() - edge * edge)
+		var shift := flat.limit_length(edge) - flat
+		if a > 0.001 and disc >= 0.0 and b < 0.0:
+			var share := (-b - sqrt(disc)) / a
+			if share < 0.66:
+				shift = (ball - lens) * share
+		camera.global_position += shift
+		lens += shift
 	# A hull probe may choose an empty point beneath the thin, double-sided
 	# riveted bowl floor. Keep the near plane on the playing side of the bank.
 	var lift: float = _arena.ground(lens) + 0.42 - lens.y
@@ -69,12 +105,27 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 			continue
 		var faded := _hidden.has(mesh)
 		var margin := 0.55 if faded else 0.28
+		if mesh in _props:
+			margin += 0.65
 		var aim := rider if rider != null else focus
 		var covers_target := is_instance_valid(aim) and mesh in _props and blocks(mesh, lens, aim.global_position, margin)
 		if covers_target or blocks(mesh, lens, ball, margin):
 			if not faded:
 				_hidden[mesh] = mesh.layers
+				_set_braces(mesh, false)
 			mesh.layers = 0
 		elif faded:
 			mesh.layers = _hidden[mesh]
 			_hidden.erase(mesh)
+			_set_braces(mesh, true)
+
+
+# Riveted supports share one draw call across all ramps. Only collapse
+# the obstructing ramp's instance, keeping the others visible.
+func _set_braces(mesh: MeshInstance3D, show: bool) -> void:
+	if mesh.has_meta("ramp_index") and _ribs != null:
+		var i: int = mesh.get_meta("ramp_index")
+		var pose := _frames[i]
+		if not show:
+			pose.origin.y -= 100.0
+		_ribs.set_instance_transform(i, pose)
