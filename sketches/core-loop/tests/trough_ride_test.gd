@@ -2,8 +2,10 @@ extends SceneTree
 
 # The Flume's ride rules (trough.gd, trough_ride.gd) with made-up balls and no world.
 # (a) the shape: 16 m across, walls over 8 m that curl in at the top, and a mouth twice as wide; in a bend the outside
-#     wall stays so and the inside one drops to under 2 m, so the ball sees out;
+#     wall stays so and the inside one drops to under 2 m, so the ball sees out. Not in the first bend, where the ground
+#     lies near the rim: there it stands over 4 m;
 # (b) the water pushes along the trough only: never up, never sideways, never against the ball, and not above its cap;
+#     it starts close behind the ball, catches a slow one and never overtakes a fast one;
 # (c) a stopped ball is caught, carried, and never held;
 #     a ball rolling against it is lifted, never braked;
 # (d) a span drops never within 20 m of the ball, at 60, 90 and 120 Hz, riding, stopped or fallen out. One span drops in
@@ -52,6 +54,7 @@ func _initialize() -> void:
 	broken.trough_rows[0].stands_m = 10.0
 	t.check("a span that starts inside the mouth is named", ParkSchema.validate(broken).any(func(e): return e.id == "trough_big"))
 	_shape()
+	_behind()
 	_push()
 	for hz in [60, 90, 120]:
 		_spans(hz)
@@ -93,6 +96,12 @@ func _shape() -> void:
 	var bend := _leaning(trough, true)
 	var walls := _walls(trough, bend)
 	t.check("(a) in a bend the outside wall stands and the inside one is 1.5 to 2 m", walls.x > 8.0 and walls.y >= 1.5 and walls.y <= 2.0, "%.2f and %.2f m at %.0f" % [walls.x, walls.y, bend])
+	var bank_m := float(row.first_bank.until_m)
+	var lowest := INF
+	for d in range(int(trough.mouth_m + trough.mouth_len_m), int(bank_m)):
+		lowest = minf(lowest, _walls(trough, d).y)
+	t.check("(a) in the first bend the inside wall stands over 4 m", lowest > 4.0, "%.1f m" % lowest)
+	t.check("(a) and the rim has no step where that ends", absf(_walls(trough, bank_m - 0.5).y - _walls(trough, bank_m + 0.5).y) < 0.3)
 	var closed := row.duplicate(true)
 	closed.low_wall_m = 8.0
 	t.check("(a) a bend walled in on both sides is caught", _walls(Trough.from_row(closed), bend).y > 2.0)
@@ -132,6 +141,27 @@ func _walls(trough: Trough, d: float) -> Vector2:
 	var left := ring[0].y - trough.line.at(d).y
 	var right := ring[Trough.PROFILE].y - trough.line.at(d).y
 	return Vector2(right, left) if trough.lean(d) > 0.0 else Vector2(left, right)
+
+
+# Behind a ball that rides at one speed all the way, let go the way the course does it.
+func _behind() -> void:
+	for speed: float in [14.0, 22.0, 34.0, 45.0]:
+		var ride := _ride()
+		var d := ride.trough.mouth_m + 8.0
+		ride.comes_behind(_at(ride, d))
+		ride.begin()
+		t.near("(b) at %.0f m/s the water starts 50 m behind" % speed, d - ride.front, 50.0, 1.0)
+		var near := INF
+		var far := 0.0
+		while d < 600.0:
+			d += speed / 90.0
+			ride.step(1.0 / 90.0, _at(ride, d), ride.line().tangent(d) * speed)
+			near = minf(near, d - ride.front)
+			far = maxf(far, d - ride.front)
+		if speed < TroughRide.FRONT_MPS:
+			t.check("(b) and catches up with a slow ball", near < 0.0, "%.0f m" % near)
+		else:
+			t.check("(b) and stays 40 to 60 m behind a fast one", near >= 40.0 and far <= 60.0, "%.0f to %.0f m" % [near, far])
 
 
 func _push() -> void:
@@ -361,6 +391,15 @@ func _lens() -> void:
 	t.check("(l) it stays between the walls", worst <= 0.0, "%.2f m through" % worst)
 	# The steepest place is the tipped edge passing under the lens; on the ride itself it is under 0.4 m.
 	t.check("(l) and is moved by less than 0.6 m more for each metre of trough", jump < 0.6, "%.2f m" % jump)
+	var cutting := 0.0
+	for d in range(int(trough.mouth_m + trough.mouth_len_m), int(row.first_bank.until_m), 2):
+		for share: float in [0.4, 0.7, 0.95]:
+			var up := -trough.arcs(d).x * share
+			var ball := trough.on_wall(d, up) + trough.line.side(d) * -sin(up) + Vector3.UP * cos(up)
+			for ahead: float in [25.0, 60.0]:
+				var looks := ((trough.line.at(d + ahead) - ball) * Vector3(1.0, 0.0, 1.0)).normalized()
+				cutting = maxf(cutting, _through_wall(trough, trough.eye_inside(ball - looks * 8.0 + Vector3.UP * 1.5, ball, looks, 0.0, 0.0), Vector2.ZERO))
+	t.check("(l) nor does it end up behind the inside wall of the first bend when the ball cuts it", cutting <= 0.0, "%.2f m through" % cutting)
 	var ball := trough.on_wall(350.0, 0.0) + Vector3.UP
 	var side := trough.line.side(350.0)
 	for free: Array in [["looking across", ball - side * 9.0, ball, side], ["over the rim", ball + Vector3.UP * 14.0 - side * 9.0, ball, trough.line.tangent(350.0)],

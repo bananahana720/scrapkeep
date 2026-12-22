@@ -472,8 +472,9 @@ static func _beam(a: Vector3, b: Vector3, thick: float) -> Transform3D:
 	return Transform3D(Basis(across * thick, b - a, across.cross(up) * thick), (a + b) * 0.5)
 
 
+# The water of the next ride comes from close behind the ball that starts it.
 func settle() -> void:
-	pass
+	model.comes_behind(_ctx.player.ball_position())
 
 
 # Whether the ball is where the ride starts. Nothing starts while the last water is still running out.
@@ -522,6 +523,11 @@ func ride_wish(ball: Vector3) -> Vector3:
 		var climb := velocity.dot(side * cos(angle) + Vector3.UP * sin(angle)) / trough.radius
 		turn = clampf((trough.lean(at.x + velocity.length() * RIDE_LOOK_S) - angle) * 2.0 - climb * 0.4, -1.0, 1.0)
 	return along.rotated(Vector3.UP, -turn * RIDE_TURN)
+
+
+# The end of the ride, whichever way the ball goes down.
+func goal_point() -> Vector3:
+	return trough.line.at(trough.line.total)
 
 
 func next_gate_point() -> Vector3:

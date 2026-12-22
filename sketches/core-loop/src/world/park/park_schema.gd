@@ -215,6 +215,7 @@ const RAKE_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "span": "n", "rise"
 const PIG_FIELDS := {"id": "s", "muzzle": "v2", "period_s": "n", "crew": "s", "run": "a", "rack": "v2", "rack_yaw_deg": "n"}
 const TANK_FIELDS := {"id": "s", "run": "a"}
 const DRESSING_FIELDS := {"id": "s", "model": "s", "from": "v2", "to": "v2", "lean_deg": "n"}
+const TROUGH_BANK_FIELDS := {"until_m": "n", "wall_m": "n"}
 const TROUGH_GAP_FIELDS := {"at_m": "n", "len_m": "n", "drop_m": "n", "sags_m": "n", "sag_m": "n", "lip_m": "n", "open_wall_m": "n"}
 # A still trough (flume_chute.gd) and a run of slabs that goes over (domino_run.gd).
 const CHUTE_FIELDS := {
@@ -599,6 +600,8 @@ static func _trough_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "range", "the spans start after the mouth has closed, and there is at least one")
 	if row.has("gap") and _fields(out, id, row["gap"], TROUGH_GAP_FIELDS) and float(row["gap"]["at_m"]) <= float(row["stands_m"]):
 		_add(out, id, "range", "the span that breaks stands behind the first one")
+	if row.has("first_bank"):
+		_fields(out, id, row["first_bank"], TROUGH_BANK_FIELDS)
 	if float(row["held_spans"]) > 0.0 and not row.has("gap"):
 		_add(out, id, "range", "held spans are the ones behind the span that breaks, so there must be one")
 

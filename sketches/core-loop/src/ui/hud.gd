@@ -6,6 +6,7 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Objectives := preload("res://src/core/objectives.gd")
+const Activities := preload("res://src/world/activities.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -2051,7 +2052,7 @@ func detour_reading(goal: Dictionary) -> Dictionary:
 			best_m = m
 	if is_instance_valid(_detour_site) and _detour_site.started and not _detour_site.done and not _detour_site.failed \
 			and _detour_site.rule.finishes != "trade":
-		var to_kept: Vector3 = _detour_site.global_position - ball
+		var to_kept: Vector3 = Activities.goal_of(_detour_site) - ball
 		if _detour_site.surge_live or Vector2(to_kept.x, to_kept.z).length() <= game.world.activities.LET_GO_M:
 			return _site_row(_detour_site, int(to_kept.length()))
 	var interact = game.world.get("interact")
@@ -2086,7 +2087,7 @@ static func _ahead_of(ball: Vector3, point: Vector3, goal: Vector3) -> bool:
 
 func _site_row(site, metres: int, words := "") -> Dictionary:
 	var kind := String(site.id)
-	return {"what": kind, "at": site.global_position, "icon": Objectives.glyph("find_activity"),
+	return {"what": kind, "at": Activities.goal_of(site), "icon": Objectives.glyph("find_activity"),
 		"color": EdgeMarkers.marker_color({"activity": String(site.rule.get("cue", {}).get("view", kind))}),
 		"words": words if words != "" else Objectives.activity_words(kind, game.world.activities.called(kind)), "distance": metres}
 
@@ -2418,7 +2419,7 @@ func _process(delta: float) -> void:
 			_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if goal["id"] in OPEN_ROWS else BoxContainer.ALIGNMENT_CENTER
 		edge_markers.objective_id = goal["id"]
 		edge_markers.objective_icon = goal["icon"]
-		edge_markers.detour_at = _site.global_position if goal["id"] == "find_activity" else detour.get("at", Vector3.INF)
+		edge_markers.detour_at = Activities.goal_of(_site) if goal["id"] == "find_activity" else detour.get("at", Vector3.INF)
 		edge_markers.tool_icon = detour.icon if FieldTools.ROWS.has(detour.get("what", "")) else ""
 		edge_markers.engaged = _engaged
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
