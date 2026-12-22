@@ -8,13 +8,15 @@ extends RefCounted
 # once, the width of the arc the pack leaves open, and the share of the standard
 # hull (core/damage_rule.gd) an ordinary hit costs (rolling or stopped).
 const STAGES := [
-	{"warn": 1.5, "gap": 0.6, "attackers": 2, "exit_deg": 90.0, "hit": 0.10},
-	{"warn": 1.4, "gap": 0.55, "attackers": 2, "exit_deg": 84.0, "hit": 0.12},
+	{"warn": 1.5, "gap": 0.6, "attackers": 3, "exit_deg": 90.0, "hit": 0.10},
+	{"warn": 1.4, "gap": 0.55, "attackers": 3, "exit_deg": 84.0, "hit": 0.12},
 	{"warn": 1.3, "gap": 0.45, "attackers": 3, "exit_deg": 78.0, "hit": 0.13},
 	{"warn": 1.2, "gap": 0.45, "attackers": 3, "exit_deg": 72.0, "hit": 0.14},
 	{"warn": 1.1, "gap": 0.4, "attackers": 4, "exit_deg": 66.0, "hit": 0.15},
 	{"warn": 1.0, "gap": 0.35, "attackers": 4, "exit_deg": 60.0, "hit": 0.16},
 ]
+# How late a hit may run before its booking has to move.
+const LATE_S := 0.05
 const SLOW_SPEED := 4.0
 const SLOW_AFTER := 0.25
 const STOPPED_AFTER := 1.0
@@ -24,6 +26,8 @@ const GO_SPEED := 9.0
 const GO_DIST := 8.0
 # How near a body has to be to stand in the way out.
 const EXIT_REACH := 12.0
+# Right under the ball a unit stands in no one's way.
+const UNDER_BALL := 2.0
 const EXIT_STEPS := 24
 const EXIT_TURN := deg_to_rad(35.0)
 # One attacker may have a main attack, a second blow and an elite trick booked.
@@ -177,6 +181,32 @@ static func due(unit: Object, lead: float, slot := MAIN) -> bool:
 	return not entry.is_empty() and now() >= float(entry.tick) - ticks(lead)
 
 
+# Whether an attack this slow to arrive has missed the unit's booking already.
+static func too_late(unit: Object, lead: float, slot := MAIN) -> bool:
+	var entry := entry_of(unit, slot)
+	return _slow and not entry.is_empty() and now() + ticks(lead) > float(entry.tick) + ticks(LATE_S)
+
+
+# An attacker that starts later than its booking would land later. Its booking
+# slides to the first moment from then that keeps the gap; it has been warned
+# for already. True when it can go now.
+static func keeps_gap(unit: Node3D, lead: float, slot := MAIN) -> bool:
+	var entry := entry_of(unit, slot)
+	var lands := now() + ticks(lead)
+	if not _slow or lands <= float(entry.tick) + ticks(LATE_S):
+		return true
+	var gap := ticks(row().gap)
+	var taken: Array = _entries.values().filter(func(e: Dictionary) -> bool: return e.id != entry.id).map(
+		func(e: Dictionary) -> float: return e.tick)
+	taken.sort()
+	var at := maxf(lands, _last_hit + gap)
+	for other in taken:
+		if at > other - gap and at < other + gap:
+			at = other + gap
+	entry.tick = at
+	return at <= lands
+
+
 static func cancel(unit: Object, slot := MAIN) -> void:
 	_entries.erase(_key(unit, slot))
 
@@ -262,7 +292,7 @@ static func in_exit(point: Vector3) -> bool:
 	if not exit_open():
 		return false
 	var flat := Vector2(point.x - _ball_at.x, point.z - _ball_at.z)
-	return flat.length() < EXIT_REACH and absf(angle_difference(_exit_yaw, yaw_to(point))) < exit_half()
+	return flat.length() > UNDER_BALL and flat.length() < EXIT_REACH and absf(angle_difference(_exit_yaw, yaw_to(point))) < exit_half()
 
 
 # Which way a waiting body should drift: out of the way out at full speed,

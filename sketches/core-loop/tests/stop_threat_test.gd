@@ -8,7 +8,7 @@ extends SceneTree
 #             stage's attackers are booked at once
 #   life      with the usual armour, death comes 7 to 9 s after the first hit
 #   way out   no chaser stands in the open arc; one jump press at the first wedge
-#             launches and takes no damage
+#             launches and takes no damage, also with the camera facing the rock
 #   charge    a hit that lands while the slingshot charges leaves it charging
 #   rolling   a hit changes a rolling ball's speed by no more than its shove
 # Planted faults, each of which must fail: --plant-gap books two hits together,
@@ -71,7 +71,8 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = rate
 		Engine.max_physics_steps_per_frame = 8
 		await _under_attack(rate)
-		await _escape(rate)
+		await _escape(rate, false)
+		await _escape(rate, true)
 		await _charging(rate)
 	await _rolling()
 	_game.free()
@@ -199,11 +200,13 @@ func _under_attack(rate: int) -> void:
 	await _frames(3)
 
 
-func _escape(rate: int) -> void:
+func _escape(rate: int, facing_rock: bool) -> void:
 	var at := await _mount()
+	var view := "camera facing the rock" if facing_rock else "camera along the wall"
 	if at == Vector3.INF:
-		_test.check("%d Hz: mounted to escape" % rate, false)
+		_test.check("%d Hz: mounted to escape, %s" % [rate, view], false)
 		return
+	_game.camera.snap(Vector3.RIGHT if facing_rock else Vector3.BACK)
 	_surround(at)
 	_ticks = 0
 	while _now() < 8.0 and not LandingBook.incoming().any(func(h: Dictionary) -> bool: return h.left <= h.warn):
@@ -218,8 +221,8 @@ func _escape(rate: int) -> void:
 		await _frames(1)
 		launched = launched or not _game.player.kit.mounted
 	var gone := Vector2(_game.player.shown_position().x - at.x, _game.player.shown_position().z - at.z).length()
-	_test.check("%d Hz: one press at the first wedge gets away" % rate, launched and gone > 10.0, "wedge at %.2f s, launched %s, %.0f m away 4 s later" % [wedge_at, launched, gone])
-	_test.check("%d Hz: and takes no hit doing it" % rate, _hits.is_empty(), str(_hits))
+	_test.check("%d Hz: one press at the first wedge gets away, %s" % [rate, view], launched and gone > 10.0, "wedge at %.2f s, launched %s, %.0f m away 4 s later" % [wedge_at, launched, gone])
+	_test.check("%d Hz: and takes no hit doing it, %s" % [rate, view], _hits.is_empty(), str(_hits))
 
 
 func _charging(rate: int) -> void:
