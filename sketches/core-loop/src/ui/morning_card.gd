@@ -21,9 +21,11 @@ const IRON_LIT := Color("5b6661")
 const TIN := Color("7f8b87")
 const TIN_LIT := Color("b4bcb4")
 
-const DOWN_S := 0.45
-const PUNCH_S := 0.62
-const UP_S := 1.05
+const DOWN_S := 0.2
+const PUNCH_S := 0.55
+# It stands on the hole long enough to be seen before it goes up again.
+const LIFT_AT_S := 0.8
+const UP_S := 1.15
 const HOLES_PER_ROW := 8
 const ROWS := 4
 const CARD := Rect2(430.0, 190.0, 740.0, 520.0)
@@ -149,9 +151,9 @@ func _draw_clock() -> void:
 	if _t < DOWN_S:
 		lift = 1.0
 	elif _t < PUNCH_S:
-		lift = 1.0 - ease((_t - DOWN_S) / (PUNCH_S - DOWN_S), 2.6)
-	else:
-		lift = ease((_t - PUNCH_S) / (UP_S - PUNCH_S), 0.6)
+		lift = 1.0 - ease((_t - DOWN_S) / (PUNCH_S - DOWN_S), 1.8)
+	elif _t > LIFT_AT_S:
+		lift = ease((_t - LIFT_AT_S) / (UP_S - LIFT_AT_S), 1.6)
 	var up := Vector2(0.0, -HOLE_R - lift * 420.0)
 	if lift >= 1.0 and _t > PUNCH_S:
 		return

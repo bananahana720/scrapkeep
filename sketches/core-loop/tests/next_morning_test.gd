@@ -19,6 +19,8 @@ const T := preload("res://tests/support/t.gd")
 #   M5 a key still held or hammered from the fight does not skip the picture.
 #   M6 the ball leaves the gate as a fresh run does, and does not move behind the card.
 #   M7 Moss has a line for everything that hits, and it fits the card.
+#   M9 the ball bursts and its plates come to rest while the world stands still; nothing lies over the picture
+#      but the loop, which has the whole screen; the next run has a whole ball and its hud again.
 #   M8 the thing that did it is the nearest of its kind, and what is off screen has no loop.
 
 const DIR := "user://next_morning_test/"
@@ -118,6 +120,7 @@ func _run() -> void:
 
 	_t.check("M4 the world stands still", paused and _morning.holding())
 	_t.check("M4 the page is away", not _game.screens.visible)
+	_broken()
 	_morning.press(_key(KEY_SPACE))
 	_morning.step(DT)
 	_t.eq("M5 a key from the fight does not skip the picture", _morning.phase, NextMorning.HELD)
@@ -125,6 +128,7 @@ func _run() -> void:
 	print("TIMING last hit to rolling, left alone %.2f s" % alone)
 	_t.check("M3 left alone it rolls within 5 s", alone <= 5.0 and _game.flow.in_stage() and _game.run.run_id != first, "%.2f s" % alone)
 	_t.check("M4 and the world moves", not paused)
+	_t.check("M9 the next run has a whole ball and its hud", not _game.presentation.ball_break.broken() and _shell().visible and _game.hud.visible)
 	await physics_frame
 	await physics_frame
 	_t.check("M6 the ball leaves the gate rolling", _game.player.state.velocity.length() > 1.0, str(_game.player.state.velocity))
@@ -152,8 +156,10 @@ func _run() -> void:
 
 	await _die("chaser")
 	_morning.step(DT)
-	_morning.press(_key(KEY_TAB))
+	# The real way in: the field notes listen for the same key.
+	root.push_input(_key(KEY_TAB))
 	_t.check("M4 one key opens the page with the numbers", _game.screens.visible and not _morning.busy() and _game.flow.state_name() == "summary")
+	_t.check("M4 and not the field notes", not _game.notes_held() and _game.hud.visible)
 	_t.eq("M1 four deaths are four mornings", LastDay.mornings(profile), 4)
 	_game.summary_latched = false
 	_game.screen_key(KEY_N)
@@ -170,6 +176,29 @@ func _run() -> void:
 	_lines()
 	_wipe()
 	quit(_t.verdict())
+
+
+func _shell() -> Node3D:
+	return _game.player.roll_node().get_parent()
+
+
+func _broken() -> void:
+	var shown: Vector2 = root.get_visible_rect().size
+	_t.check("M9 the loop has the whole screen", _morning.hit.is_visible_in_tree() and _morning.hit.size.is_equal_approx(shown), "%s of %s" % [_morning.hit.size, shown])
+	_t.check("M9 the hud is out of the picture", not _game.hud.visible)
+	var fall = _game.presentation.ball_break
+	_t.check("M9 the shell is gone and lies about in plates", fall.broken() and not _shell().visible and fall.plates().size() >= 12)
+	for i in 220:
+		fall._process(DT)
+	var low := INF
+	var high := -INF
+	var far := 0.0
+	for plate in fall.plates():
+		var over: float = plate.global_position.y - _game.ctx.terrain.ground_below(plate.global_position)
+		low = minf(low, over)
+		high = maxf(high, over)
+		far = maxf(far, Vector2(plate.position.x, plate.position.z).length())
+	_t.check("M9 the plates rest on the ground near by", low > 0.0 and high < 0.6 and far > 1.5 and far < 12.0, "%.2f to %.2f, %.1f m" % [low, high, far])
 
 
 func _culprit() -> void:

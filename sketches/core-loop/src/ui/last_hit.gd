@@ -28,7 +28,7 @@ var _t := 0.0
 func setup(game) -> void:
 	_game = game
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 # `row` is the day as it was kept, `blow` the last blow that landed, if it was the one that ended the run.

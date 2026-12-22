@@ -12,6 +12,7 @@ const StatusMarks := preload("res://src/presentation/status_marks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
+const BallBreak := preload("res://src/presentation/ball_break.gd")
 const TitleStage := preload("res://src/presentation/title_stage.gd")
 const WardenRing := preload("res://src/presentation/warden_ring.gd")
 const WardenScript := preload("res://src/combat/warden.gd")
@@ -60,6 +61,7 @@ var machine_fx
 var player_fx
 var line_view
 var grapple_rig
+var ball_break: BallBreak
 var status_marks
 var armour_marks
 var banner
@@ -184,6 +186,9 @@ func setup(ctx_ref, staged := false) -> void:
 	var companion_body := CompanionBody.new()
 	add_child(companion_body)
 	companion_body.setup(ctx)
+	ball_break = BallBreak.new()
+	add_child(ball_break)
+	ball_break.setup(ctx)
 	if staged:
 		await get_tree().process_frame
 	# A quick player may have left the deck before its models even loaded.

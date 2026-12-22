@@ -17,7 +17,7 @@ const HOLD_S := 2.0
 const COVER_S := 0.18
 const CARD_S := 2.0
 # The card has been punched and stands still when the new run is built behind it.
-const BUILD_AT_S := 1.1
+const BUILD_AT_S := MorningCard.UP_S
 const LIFT_S := 0.28
 # A park that never reports ready must not keep the player on the card.
 const READY_MAX_S := 12.0
@@ -32,6 +32,7 @@ var _t := 0.0
 var _pressed := false
 var _rolling := false
 var _launch := Vector3.ZERO
+var _hud_was := true
 
 
 func setup(game_ref) -> void:
@@ -74,6 +75,8 @@ func _begin() -> void:
 	visible = true
 	_enter(HELD)
 	_rolling = false
+	_hud_was = game.hud.visible
+	game.hud.visible = false
 	hit.show_hit(LastDay.last_hit(game.ctx.profile), game.combat.last_player_hit)
 	game.sync_holds()
 	game.capture_mouse.call_deferred(true)
@@ -88,6 +91,8 @@ func _enter(next: int) -> void:
 
 
 func _close() -> void:
+	if phase == HELD or (phase == CARD and not _rolling):
+		game.hud.visible = _hud_was
 	phase = OFF
 	visible = false
 	hit.clear()
@@ -130,6 +135,7 @@ func _open_card() -> void:
 # The ball waits at the gate while the card still covers it.
 func _start_run() -> void:
 	_rolling = true
+	game.hud.visible = _hud_was
 	hit.clear()
 	card.offer_page(false)
 	game.flow.new_run()

@@ -1967,8 +1967,10 @@ func notes_held() -> bool:
 	return _notes_held
 
 
-# The trophy takes the next key, so the notes never open on top of it.
+# The trophy takes the next key, so the notes never open on top of it. After a lost run their key opens the page.
 func notes_blocked() -> bool:
+	if next_morning != null and next_morning.busy():
+		return true
 	var ceremony = presentation.get("ceremony") if is_instance_valid(presentation) else null
 	return _shop_pausing() or (is_instance_valid(ceremony) and ceremony.active())
 
