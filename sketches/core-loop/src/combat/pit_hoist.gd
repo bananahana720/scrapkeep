@@ -20,6 +20,7 @@ const OPEN_SECONDS := 4.5
 const OPEN_PER_SPARE := 0.12
 const OPEN_MAX := 6.0
 const SKIP_RETURN := 5.0
+const SKIP_TRAVEL := 15.0
 const IDLE_SECONDS := 20.0
 const NUDGE_SHARE := 0.5
 const HUNG := 26.0
@@ -133,7 +134,11 @@ func drain() -> Array:
 func step(delta: float) -> void:
 	match phase:
 		Phase.SKIP, Phase.SWARM:
+			var before := height
 			_step_cage(delta)
+			# The catch can close the final gap over several ticks. Keep the rope taut.
+			if is_open():
+				height = move_toward(before, LEVEL, SKIP_TRAVEL * LEVEL / SKIP_DROP * delta)
 			_step_idle(delta)
 		Phase.PROP:
 			_step_snap(delta)
@@ -219,6 +224,7 @@ func _step_skips(delta: float) -> void:
 		if phase >= Phase.PROP:
 			drops[i] = minf(SKIP_DROP, drops[i] + SKIP_RETURN * 2.0 * delta)
 		elif i == last_skip:
-			drops[i] = height / LEVEL * SKIP_DROP
+			# Take up slack over time when switching to the other skip.
+			drops[i] = move_toward(drops[i], height / LEVEL * SKIP_DROP, SKIP_TRAVEL * delta)
 		else:
 			drops[i] = maxf(0.0, drops[i] - SKIP_RETURN * delta)
