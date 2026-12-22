@@ -108,7 +108,36 @@ static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMate
 	var mills := Node3D.new()
 	mills.name = "WindCollectors"
 	parent.add_child(mills)
-	_outcrops(mills, models.find_child("WindHarp", true, false), paint, light.collectors, true)
+	var spin_a := paint.duplicate() as ShaderMaterial
+	spin_a.set_shader_parameter("spinning", true)
+	spin_a.set_shader_parameter("hub_y", 38.0)
+	var spin_b := paint.duplicate() as ShaderMaterial
+	spin_b.set_shader_parameter("spinning", true)
+	spin_b.set_shader_parameter("hub_y", 42.0)
+	var rows_a_near: Array = []
+	var rows_a_far: Array = []
+	var rows_b_near: Array = []
+	var rows_b_far: Array = []
+	for i in light.collectors.size():
+		var row: Array = light.collectors[i]
+		var pos: Vector3 = row[0]
+		var dist_xz := Vector2(pos.x, pos.z).length()
+		var is_far := dist_xz >= 680.0
+		var entry := [row, i]
+		if i % 2 == 0:
+			if is_far:
+				rows_a_far.append(entry)
+			else:
+				rows_a_near.append(entry)
+		else:
+			if is_far:
+				rows_b_far.append(entry)
+			else:
+				rows_b_near.append(entry)
+	_collector_batch(mills, models, "WindHarpA_Tower", "WindHarpA_Wheel", paint, spin_a, rows_a_near, "A_Near")
+	_collector_batch(mills, models, "WindHarpA_Far_Tower", "WindHarpA_Far_Wheel", paint, spin_a, rows_a_far, "A_Far")
+	_collector_batch(mills, models, "WindHarpB_Tower", "WindHarpB_Wheel", paint, spin_b, rows_b_near, "B_Near")
+	_collector_batch(mills, models, "WindHarpB_Far_Tower", "WindHarpB_Far_Wheel", paint, spin_b, rows_b_far, "B_Far")
 	var tug := models.find_child("Salvager", true, false) as MeshInstance3D
 	if tug == null:
 		return null
@@ -127,7 +156,50 @@ static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMate
 		batch.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * row[1]), row[0]))
 		batch.set_instance_custom_data(i, Color(orbit.x, orbit.y, orbit.z, orbit.w))
 	_draw(parent, "SalvageFlight", batch, canvas).extra_cull_margin = sweep + 30.0
+	var collectors_out := [spin_a, spin_b]
+	canvas.set_meta("collector_mats", collectors_out)
 	return canvas
+
+
+static func _collector_batch(parent: Node3D, models: Node, tower_name: String, wheel_name: String, tower_mat: Material, wheel_mat: Material, entries: Array, tag: String) -> void:
+	if entries.is_empty():
+		return
+	var tower_src := models.find_child(tower_name, true, false) as MeshInstance3D
+	var wheel_src := models.find_child(wheel_name, true, false) as MeshInstance3D
+	var placements: Array = []
+	for entry in entries:
+		var row: Array = entry[0]
+		var basis := Basis(Vector3.UP, deg_to_rad(row[3])).scaled(Vector3(row[1], row[2], row[1]))
+		placements.append(Transform3D(basis, row[0]))
+	if tower_src != null:
+		var tb := MultiMesh.new()
+		tb.transform_format = MultiMesh.TRANSFORM_3D
+		tb.mesh = tower_src.mesh
+		tb.instance_count = placements.size()
+		for i in placements.size():
+			tb.set_instance_transform(i, placements[i])
+		var tv := _draw(parent, "Tower_%s" % tag, tb, tower_mat)
+		tv.set_meta("placements", placements)
+	if wheel_src != null:
+		var wb := MultiMesh.new()
+		wb.transform_format = MultiMesh.TRANSFORM_3D
+		wb.use_custom_data = true
+		wb.mesh = wheel_src.mesh
+		wb.instance_count = placements.size()
+		for i in placements.size():
+			var idx: int = entry_idx(entries[i])
+			var speed := 0.055 + 0.022 * float(idx % 5)
+			var phase := 0.9 * float(idx)
+			var dir_sign := 1.0 if idx % 2 == 0 else -1.0
+			wb.set_instance_transform(i, placements[i])
+			wb.set_instance_custom_data(i, Color(speed, phase, dir_sign, 1.0))
+		var wv := _draw(parent, "Wheel_%s" % tag, wb, wheel_mat)
+		wv.extra_cull_margin = 36.0
+		wv.set_meta("placements", placements)
+
+
+static func entry_idx(entry: Array) -> int:
+	return int(entry[1])
 
 
 static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material, rows: Array, distant := false) -> void:
