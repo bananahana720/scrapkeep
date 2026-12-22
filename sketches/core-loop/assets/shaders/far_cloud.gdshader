@@ -15,23 +15,30 @@ varying vec3 place;
 
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	place.y = sea_level + sea_top(place.xz, TIME, 130.0);
+	place.y = sea_level + sea_top(place.xz, TIME);
 	POSITION = far_place(VIEW_MATRIX * vec4(place, 1.0), PROJECTION_MATRIX);
 }
 
 void fragment() {
-	float pixel = length(fwidth(place.xz)) * 0.5;
-	float e = max(9.0, pixel * 1.5);
-	float here = sea_top(place.xz, TIME, pixel);
-	vec3 n = normalize(vec3(here - sea_top(place.xz + vec2(e, 0.0), TIME, pixel), e * 1.25,
-			here - sea_top(place.xz + vec2(0.0, e), TIME, pixel)));
+	float pixel = length(fwidth(place.xz)) * 0.4;
+	vec4 here = sea_at(place.xz, TIME, pixel);
+	vec3 n = normalize(vec3(here.x, 0.5 * sqrt(max(0.05, 1.0 - 4.0 * dot(here.xy, here.xy))), here.y));
 	vec3 toward = normalize(place - CAMERA_POSITION_WORLD);
+	// Heads between here and a low sun throw soft shade.
+	vec2 flat_way = normalize(sun_way.xz + 0.0001);
+	float climb = max(sun_way.y, 0.05) / max(length(sun_way.xz), 0.1);
+	float hidden = 0.0;
+	for (int i = 0; i < 4; i++) {
+		float reach = 45.0 * exp2(float(i));
+		float over = sea_at(place.xz + flat_way * reach, TIME, max(pixel, reach * 0.25)).z - here.z - reach * climb;
+		hidden = max(hidden, over / (14.0 + 0.22 * reach));
+	}
+	float lit = 1.0 - 0.8 * smoothstep(0.0, 1.0, hidden);
 	// Light soaks through cloud, so the shaded side stays bright and rims glow against the sun.
-	float wrap = clamp((dot(n, sun_way) + 0.42) / 1.42, 0.0, 1.0);
-	float through_edge = pow(max(dot(toward, sun_way), 0.0), 6.0) * pow(1.0 - max(dot(n, -toward), 0.0), 2.0);
-	float hollow = smoothstep(-70.0, 70.0, here);
-	vec3 c = sun_colour * sun_energy * (0.85 * wrap * wrap + 0.9 * through_edge) * mix(0.55, 1.0, hollow)
-			+ sky_colour * sky_energy * mix(0.75, 1.15, hollow);
+	float wrap = clamp((dot(n, sun_way) + 0.35) / 1.35, 0.0, 1.0);
+	float glow = pow(max(dot(toward, sun_way), 0.0), 5.0) * pow(1.0 - max(dot(n, -toward), 0.0), 2.0);
+	vec3 c = cloud_light(sun_colour * sun_energy, sky_colour * sky_energy * (0.45 + 0.65 * here.w),
+			(0.62 * wrap + 0.35 * glow) * lit + 0.10 * here.w);
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place);
-	ALBEDO = 0.62 * c * through + air_light(toward) * (1.0 - through);
+	ALBEDO = under_park_fog(c * through + air_light(toward) * (1.0 - through), toward, distance(CAMERA_POSITION_WORLD, place));
 }

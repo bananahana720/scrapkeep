@@ -44,6 +44,6 @@ void fragment() {
 	vec3 two = scan(mix(ray, drifted(ray, (b - 0.5) * CYCLE_S), low));
 	vec3 c = mix(one, two, smoothstep(0.0, 1.0, mix_b)) * sky_level;
 	float haze = 1.0 - smoothstep(0.0, 0.085, ray.y);
-	ALBEDO = mix(c, air_light(ray), haze);
+	ALBEDO = under_park_fog(mix(c, air_light(ray), haze), ray, 1.0e5);
 	ALPHA = 1.0;
 }

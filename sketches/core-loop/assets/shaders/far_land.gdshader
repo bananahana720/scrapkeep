@@ -7,6 +7,8 @@ uniform sampler2DArray shape : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2DArray clear : filter_linear_mipmap, repeat_disable;
 uniform float shape_layer = 0.0;
 uniform float clear_layer = 0.0;
+uniform float mark_layer = 4.0;
+uniform float mined = 0.0;
 uniform float half_m = 3072.0;
 uniform vec3 sun_way = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_colour : source_color = vec3(1.0, 0.85, 0.65);
@@ -17,7 +19,7 @@ uniform vec3 fill_way = vec3(0.0, 1.0, 0.0);
 uniform vec3 fill_colour : source_color = vec3(0.55, 0.72, 0.89);
 uniform float fill_energy = 0.0;
 uniform vec3 bounce_colour : source_color = vec3(0.75, 0.45, 0.30);
-uniform vec3 plant_colour : source_color = vec3(0.27, 0.26, 0.17);
+uniform vec3 plant_colour : source_color = vec3(0.37, 0.36, 0.25);
 uniform float plant_share = 0.55;
 // The bed table of the near cliffs (src/core/rock_beds.gd): colour, and hardness in alpha.
 uniform sampler2D country_beds : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -61,6 +63,10 @@ void fragment() {
 	n = normalize(mat3(MODEL_MATRIX) * n);
 	float open_sky = texture(shape, vec3(at, shape_layer + 2.0)).r;
 	float clearing = texture(clear, vec3(place.xz / (2.0 * half_m) + 0.5, clear_layer)).r;
+	float mark = texture(shape, vec3(at, mark_layer)).r;
+	float spoil = mined * smoothstep(0.45, 0.10, mark);
+	float lava = mined * smoothstep(0.62, 0.95, mark);
+	float wash = (1.0 - mined) * mark;
 	float face = smoothstep(0.17, 0.40, 1.0 - n.y);
 	float pixel = max(length(fwidth(place.xz)), fwidth(place.y));
 	// Beds run nearly level through every wall and lean a little across the land.
@@ -73,6 +79,9 @@ void fragment() {
 	float far_out = dot(place.xz, place.xz) / (2500.0 * 2500.0);
 	float level = place.y + dot(place.xz, country_dip.xy) / sqrt(1.0 + far_out)
 			+ smoothstep(0.1, 0.6, far_out) * (9.0 * broad + 3.0 * world_patch(place.xz / 170.0));
+	// Out there the same beds draw together and spread apart, so thick cliffs stand over thin ledges.
+	float apart = smoothstep(0.25, 0.9, far_out);
+	level += apart * 40.0 * world_patch(vec2(level / 105.0, 7.7));
 	vec4 bed = textureGrad(country_beds, vec2(0.5, level / country_dip.z), vec2(0.0, dFdx(level)) / country_dip.z,
 			vec2(0.0, dFdy(level)) / country_dip.z);
 	hard = mix(hard, bed.a, country_share);
@@ -89,11 +98,15 @@ void fragment() {
 	vec3 rock = wall.rgb * vec3(1.09, 0.81, 0.78) * (0.72 + 0.62 * thick) * (0.8 + 0.45 * thin);
 	// The scan gives the grain, the table the colour. Whole formations differ a little in tone.
 	vec3 grain = wall.rgb / max(mix(mean(world_beds.y), mean(world_beds.z), hard), vec3(0.02));
-	vec3 country = bed.rgb * clamp(grain, 0.35, 2.2) * (0.86 + 0.28 * world_patch(vec2(level / 92.0, 2.3)));
+	vec3 country = bed.rgb * clamp(grain, 0.35, 2.2) * mix(0.86, 0.62, apart) * (1.0 + mix(0.33, 1.15, apart) * world_patch(vec2(level / 92.0, 2.3)));
+	// Beds pinch out along a wall, and rubble slopes hide them.
+	float bedded = smoothstep(0.26, 0.46, 1.0 - n.y) * mix(1.0, smoothstep(0.22, 0.58, world_patch(vec2(dot(place.xz, vec2(0.7, -0.7)) / 420.0, level / 41.0))), apart);
 	// Sheer walls break in upright joints and weep dark varnish, which hides much of the banding there.
 	float sheer = smoothstep(0.52, 0.80, 1.0 - n.y);
 	vec3 plain = textureLod(country_beds, vec2(0.5), 9.0).rgb;
-	country = mix(country, plain * clamp(grain, 0.35, 2.2) * (0.9 + 0.55 * bed.a), 0.55 * sheer);
+	vec3 smooth_rock = plain * clamp(grain, 0.35, 2.2) * (0.80 + 0.40 * world_patch(vec2(level / 92.0, 2.3)));
+	country = mix(smooth_rock, country, bedded);
+	country = mix(country, plain * clamp(grain, 0.35, 2.2) * (0.9 + 0.55 * bed.a), mix(0.55, 0.30, apart) * sheer);
 	rock = mix(rock, country, country_share);
 	float joint = side.x * world_patch(vec2(place.z / 11.0, y / 130.0)) + side.y * world_patch(vec2(place.x / 11.0, y / 130.0));
 	float weep = side.x * world_patch(vec2(place.z / 37.0, y / 260.0 + 3.0)) + side.y * world_patch(vec2(place.x / 37.0, y / 260.0 + 3.0));
@@ -103,20 +116,53 @@ void fragment() {
 	vec3 soil = mean(world_floor_layers.x);
 	vec3 dust = mean(world_floor_layers.y);
 	float drift = world_patch(place.xz / 210.0) * 0.6 + world_patch(place.xz / 47.0) * 0.4;
-	vec3 floor_c = mix(soil, dust, 0.25 + 0.6 * drift);
+	vec3 floor_c = mix(soil, dust, 0.45 + 0.5 * drift);
 	// Two sizes of the same scan, so neither its tile nor its stones can be read from here.
 	vec3 scan = textureGrad(world_ah, vec3(place.xz / 19.0, world_floor_layers.x), dx.xz / 19.0, dy.xz / 19.0).rgb
 			+ textureGrad(world_ah, vec3(place.zx / 73.0 + 0.4, world_floor_layers.x), dx.zx / 73.0, dy.zx / 73.0).rgb;
 	floor_c *= mix(vec3(1.0), scan / max(2.0 * soil, vec3(0.02)), 0.7);
+	// Dust in the pores takes the redness out of level ground.
+	floor_c = mix(vec3(dot(floor_c, vec3(0.3, 0.59, 0.11))), floor_c, 0.74) * 1.18;
+	// Red country has the park's own sand: warm and pale, with red soil showing through in tongues.
+	float tongue = smoothstep(0.47, 0.60, world_patch(place.xz / vec2(88.0, 52.0) + 0.9 * world_patch(place.xz / 31.0)));
+	floor_c *= mix(vec3(1.0), mix(vec3(1.95, 1.50, 1.05), vec3(1.65, 0.98, 0.66), tongue), country_share);
 	// Dry washes run pale through darker ground, gravel gathers where water slows.
 	floor_c *= 0.82 + 0.42 * world_patch(vec2(dot(place.xz, vec2(0.8, 0.6)) / 38.0, dot(place.xz, vec2(-0.6, 0.8)) / 145.0));
-	// Sage and juniper, seen from here as a dull stain that likes the hollows.
-	float brush = smoothstep(0.42, 0.72, 0.55 * world_patch(place.xz / 130.0 + 9.0) + 0.45 * world_patch(place.xz / 19.0));
-	floor_c = mix(floor_c, plant_colour, plant_share * brush * smoothstep(0.80, 0.95, n.y));
+	// Sage and juniper stand apart from each other, thick in the hollows and thin on the rises.
+	// Past the size of a pixel they become a dull stain of the same mean.
+	float thick_in = smoothstep(0.30, 0.75, 0.6 * world_patch(place.xz / 160.0 + 9.0) + 0.4 * world_patch(place.xz / 41.0));
+	thick_in = mix(max(thick_in, 0.34), 1.0, 0.7 * smoothstep(0.01, 0.07, wash)) * (1.0 - smoothstep(0.10, 0.25, wash));
+	thick_in = max(thick_in, 0.75 * mined) * (1.0 - spoil) * (1.0 - 0.8 * lava);
+	float level_ground = smoothstep(mix(0.80, 0.70, mined), mix(0.95, 0.86, mined), n.y);
+	// Sand lies pale where water ran and where wheels went.
+	floor_c = mix(floor_c, vec3(0.56, 0.425, 0.315) * (0.85 + 0.3 * drift), 0.85 * smoothstep(0.07, 0.34, wash) * smoothstep(0.86, 0.95, n.y));
+	vec2 cell = place.xz / 6.5;
+	vec2 seat = floor(cell);
+	vec2 off = fract(cell) - 0.5 - 0.6 * (vec2(world_grain(seat), world_grain(seat + 31.0)) - 0.5);
+	float size = world_grain(seat + 57.0);
+	float bush = step(size, 0.85 * thick_in) * smoothstep(0.30, 0.14, length(off) / (0.32 + 0.55 * size * size));
+	// Farther out only junipers stand out, one to a wider cell.
+	vec2 wide_cell = place.xz / 17.0;
+	vec2 wide_seat = floor(wide_cell);
+	vec2 wide_off = fract(wide_cell) - 0.5 - 0.6 * (vec2(world_grain(wide_seat + 5.0), world_grain(wide_seat + 77.0)) - 0.5);
+	float tree = step(world_grain(wide_seat + 13.0), 0.9 * thick_in) * smoothstep(0.155, 0.075, length(wide_off) + 0.05 * world_patch(place.xz / 1.7)) * smoothstep(0.12, 0.5, pixel);
+	float stain = 0.16 * thick_in;
+	bush = mix(bush * 1.5, stain * 0.5, smoothstep(1.2, 3.6, pixel));
+	tree = mix(tree * 1.6, stain * 0.6, smoothstep(3.5, 9.0, pixel));
+	float brush_cover = mix(plant_share, 0.8, mined) * level_ground * max(bush, tree);
+	floor_c = mix(floor_c, plant_colour, clamp(brush_cover, 0.0, 0.9));
 	float skirt = smoothstep(0.985, 0.90, n.y);
 	floor_c = mix(floor_c, mix(mean(world_beds.z) * vec3(1.09, 0.81, 0.78), plain, country_share)
 			* (0.75 + 0.5 * drift), 0.55 * skirt);
+	// Mining country: dry grey-green hills, pale dumps streaked with ochre, black lava.
+	vec3 hill = mix(vec3(0.255, 0.225, 0.150), vec3(0.330, 0.270, 0.195), drift) * (0.7 + 0.6 * dot(scan, vec3(0.17)) / max(dot(soil, vec3(0.33)), 0.02));
+	floor_c = mix(floor_c, mix(hill, plant_colour * 0.7, clamp(brush_cover, 0.0, 0.9)), mined);
+	vec3 tip = mix(vec3(0.46, 0.435, 0.385), vec3(0.47, 0.345, 0.195), smoothstep(0.45, 0.70, world_patch(vec2(dot(place.xz, vec2(0.6, 0.8)) / 130.0, place.y / 55.0))));
+	tip *= 0.78 + 0.4 * world_patch(vec2(dot(place.xz, vec2(0.8, -0.6)) / 9.0, place.y / 70.0));
+	rock = mix(rock, mix(rock, hill * 1.1, 0.55), mined);
 	vec3 base = mix(floor_c, rock, face);
+	base = mix(base, tip * clamp(grain, 0.6, 1.5), spoil);
+	base = mix(base, vec3(0.075, 0.068, 0.064) * (0.7 + 0.8 * drift), lava);
 	// A lake that rises and falls leaves a pale crust on its walls, and a dark wet line below it.
 	if (lake_level > -5000.0) {
 		float above = place.y - lake_level;
@@ -136,15 +182,16 @@ void fragment() {
 	float open = open_sky * (0.60 + 0.40 * n.y) * (1.0 + 0.5 * relief);
 	vec3 light = sun_colour * sun_energy * sun + sky_colour * sky_energy * open
 			+ fill_colour * fill_energy * max(dot(n, fill_way), 0.0) * open_sky
-			+ bounce_colour * sun_colour * sun_energy * 0.10 * open_sky * (1.0 - 0.7 * n.y);
+			+ bounce_colour * sun_colour * sun_energy * 0.26 * (0.35 + 0.65 * open_sky) * (1.0 - 0.85 * n.y);
 	vec3 toward = normalize(place - CAMERA_POSITION_WORLD);
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place);
 	vec3 seen = base * light;
 	if (sea_level > -5000.0) {
 		// Cloud laps against the rock and thins out above its own top.
-		float over = place.y - sea_level - sea_top(place.xz, TIME, 130.0);
-		vec3 mist = 0.62 * (sun_colour * sun_energy * 0.42 + sky_colour * sky_energy);
-		seen = mix(mist, seen, 1.0 - exp(-max(over, 0.0) / 34.0));
+		float over = place.y - sea_level - sea_top(place.xz, TIME);
+		over -= 46.0 * world_patch(vec2(dot(place.xz, vec2(0.7, 0.7)) / 70.0 - 0.05 * TIME, place.y / 24.0)) - 12.0;
+		vec3 mist = cloud_light(sun_colour * sun_energy, sky_colour * sky_energy, 0.30);
+		seen = mix(mist, seen, 1.0 - exp(-max(over, 0.0) / 30.0));
 	}
-	ALBEDO = seen * through + air_light(toward) * (1.0 - through);
+	ALBEDO = under_park_fog(seen * through + air_light(toward) * (1.0 - through), toward, distance(CAMERA_POSITION_WORLD, place));
 }

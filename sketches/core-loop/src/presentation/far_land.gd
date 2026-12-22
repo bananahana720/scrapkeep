@@ -12,6 +12,7 @@ const DIR := "res://assets/far/"
 const LAND := "res://assets/shaders/far_land.gdshader"
 const WATER := "res://assets/shaders/far_water.gdshader"
 const SKY := "res://assets/shaders/far_sky.gdshader"
+const SEA := DIR + "sea.webp"
 const CLOUD := "res://assets/shaders/far_cloud.gdshader"
 # The scans and where in their width the sun stands (tools/far_sky.py prints it).
 const SKIES := {"dawn": 0.6068, "morning": 0.5972, "noon": 0.5951, "afternoon": 0.6003, "golden": 0.6383, "dusk": 0.6012}
@@ -20,14 +21,14 @@ const SKIES := {"dawn": 0.6068, "morning": 0.5972, "noon": 0.5951, "afternoon": 
 const ROWS := {
 	"park_dam": {"land": "plateau", "sky": "dawn", "beds": true, "lake": 124.0},
 	"park_flume": {"land": "plateau", "sky": "morning", "turn": 1, "y": -92.0, "beds": true, "lake": 124.0},
-	"park_pit": {"land": "mine", "sky": "noon"},
-	"park_sinkhole": {"land": "mine", "sky": "afternoon", "turn": 2, "y": -100.0},
+	"park_pit": {"land": "mine", "sky": "noon", "mined": true},
+	"park_sinkhole": {"land": "mine", "sky": "afternoon", "turn": 2, "y": -100.0, "mined": true},
 	"park_islands": {"land": "high", "sky": "golden", "sea": -330.0},
 	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -300.0},
 }
-# Each ring's half width, its first layer of shape (slopes, open sky, shore) and its layer in the park's own file:
-# sun over the wide ring, sun over the near ring, then four of the collar's shape and its sun.
-const LEVELS := {"Collar": [1400.0, 2, 6], "Near": [3072.0, 0, 1], "Wide": [12288.0, 0, 0]}
+# Each ring's half width, its first layer of shape (slopes, open sky, shore), its sun layer in the park's own file
+# and its marks: washes and tracks, or in mining country spoil at 0 and lava at 1.
+const LEVELS := {"Collar": [1400.0, 2, 6, 7], "Near": [3072.0, 0, 1, 4], "Wide": [12288.0, 0, 0, 4]}
 
 var _waiting: Array[String] = []
 var _maps := {}
@@ -65,8 +66,11 @@ func is_ready() -> bool:
 
 
 func _pictures() -> Array[String]:
-	return [DIR + _row.land + "_wide.webp", DIR + _row.land + "_near.webp", DIR + _map + ".webp",
+	var all: Array[String] = [DIR + _row.land + "_wide.webp", DIR + _row.land + "_near.webp", DIR + _map + ".webp",
 		DIR + "sky/%s_fine.webp" % _row.sky]
+	if _row.has("sea"):
+		all.append(SEA)
+	return all
 
 
 func _process(_delta: float) -> void:
@@ -128,6 +132,10 @@ func finish() -> void:
 			continue
 		var model := scene.instantiate()
 		for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			if not LEVELS.has(String(view.name)):
+				view.material_override = _iron()
+				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				continue
 			var level: Array = LEVELS[String(view.name)]
 			var paint := ShaderMaterial.new()
 			paint.shader = got[LAND]
@@ -138,6 +146,8 @@ func finish() -> void:
 			paint.set_shader_parameter("half_m", level[0])
 			paint.set_shader_parameter("shape_layer", level[1])
 			paint.set_shader_parameter("clear_layer", level[2])
+			paint.set_shader_parameter("mark_layer", level[3])
+			paint.set_shader_parameter("mined", 1.0 if _row.get("mined", false) else 0.0)
 			if beds != null:
 				paint.set_shader_parameter("country_beds", beds)
 				paint.set_shader_parameter("country_dip", Vector3(RockBeds.DIP.x, RockBeds.DIP.y, RockBeds.PERIOD))
@@ -159,11 +169,21 @@ func finish() -> void:
 		for ring in ["near", "wide"]:
 			water.set_shader_parameter("shape_" + ring, got.get(DIR + "%s_%s.webp" % [_row.land, ring]))
 	if _row.has("sea"):
-		_sheet("CloudSea", got[CLOUD], Vector2(26000, 26000), Vector2i(150, 150), Vector3.ZERO)
+		_sheet("CloudSea", got[CLOUD], Vector2(25000, 25000), Vector2i(87, 87), Vector3.ZERO)
 		for paint in _paints:
 			paint.set_shader_parameter("sea_level", _row.sea)
+			paint.set_shader_parameter("sea_shape", got.get(SEA))
 	_dome(got)
 	follow_light()
+
+
+# A headframe and poles close behind the rim, in the engine's own light and fog.
+static func _iron() -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color(0.36, 0.31, 0.27)
+	paint.roughness = 0.9
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return paint
 
 
 # The table as a strip one period high.
@@ -249,12 +269,18 @@ func follow_light() -> void:
 		_seen.clear()
 		return
 	var now := [weakref(sun), sun.light_color, sun.light_energy, sun.global_basis.z, _environment.fog_light_color,
-		_environment.fog_density, _environment.ambient_light_color, _environment.ambient_light_energy]
+		_environment.fog_density if _environment.fog_enabled else 0.0, _environment.ambient_light_color, _environment.ambient_light_energy]
 	if _seen.size() == now.size() and _seen.slice(1) == now.slice(1):
 		return
 	_seen = now
 	var fill := sun.get_parent().get_node_or_null("SkyFill") as DirectionalLight3D
+	var fog := _environment.fog_light_color.srgb_to_linear() * _environment.fog_light_energy
+	var glare := sun.light_color.srgb_to_linear() * sun.light_energy * PI * _environment.fog_sun_scatter
 	for paint in _paints:
+		paint.set_shader_parameter("park_fog", _seen[5])
+		paint.set_shader_parameter("park_fog_colour", Vector3(fog.r, fog.g, fog.b))
+		paint.set_shader_parameter("park_fog_sun", Vector3(glare.r, glare.g, glare.b))
+		paint.set_shader_parameter("park_sun_way", sun.global_basis.z)
 		paint.set_shader_parameter("sun_colour", sun.light_color)
 		paint.set_shader_parameter("sun_energy", sun.light_energy)
 		paint.set_shader_parameter("sun_way", sun.global_basis.z)
