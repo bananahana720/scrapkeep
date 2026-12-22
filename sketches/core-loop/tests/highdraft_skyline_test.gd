@@ -58,6 +58,8 @@ func _run() -> void:
 				else:
 					obstructions.append_array(_blocked(map, formation.transform * formation.mesh.get_aabb()))
 		t.check(park + " groups distant spires without losing the skyline", silhouettes >= 32 and batches * 2 <= silhouettes)
+		var rotors := valley.get_node("WindCollectors").get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("Rotor_"))
+		t.check(park + " loads spinning wind wheel rotors (not VehicleWheel3D)", rotors.size() >= 2, str(rotors.size()))
 		t.check("%s keeps the landmark, updrafts, lifts and cables clear" % park, obstructions.is_empty(), str(obstructions))
 		var kites := valley.get_node_or_null("SalvageFlight") as MultiMeshInstance3D
 		t.check("%s carries a fleet beyond both sides of the first crossing" % park, kites != null
@@ -152,8 +154,8 @@ func _shelves(park: String, light: Dictionary, batch: MultiMesh) -> void:
 			Vector3(-143, 186, 449), Vector3(143, 186, 449), Vector3(-130, 105, 460), Vector3(155, 105, 438),
 		],
 		"park_crown": [
-			Vector3(8, 189, -520), Vector3(110, 55, -185), Vector3(55, 47, -62), Vector3(-411, 188, 281),
-			Vector3(249, 65, 321), Vector3(98, 118, 363), Vector3(90, 38, 370),
+			Vector3(-75, 44, -710), Vector3(0, 24, -412), Vector3(0, 48, -342), Vector3(105, 66, -195),
+			Vector3(0, 74, 18), Vector3(0, 92, 315), Vector3(0, 88, 635),
 		],
 	}
 	for point: Vector3 in coverage[park]:

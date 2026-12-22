@@ -1,8 +1,59 @@
-{"schema": "scrapkeep-sites/1", "map": "park_crown",
+{
+ "schema": "scrapkeep-sites/1",
+ "map": "park_crown",
  "miniboss_sites": [
-  {"id": "crown_mb_early", "at": [-88, -600], "radius_m": 38, "near": "watch_butte", "third": "early", "miniboss": "rogue_tender"},
-  {"id": "crown_mb_mid", "at": [24, -304], "radius_m": 40, "near": "turnstone", "third": "mid", "miniboss": "rogue_tender"},
-  {"id": "crown_mb_late", "at": [-16, -48], "radius_m": 38, "near": "meander_bend", "third": "late", "miniboss": "rogue_tender"}],
+  {
+   "id": "crown_mb_early",
+   "at": [
+    -20,
+    -610
+   ],
+   "radius_m": 38,
+   "near": "landing",
+   "third": "early",
+   "miniboss": "rogue_tender"
+  },
+  {
+   "id": "crown_mb_mid",
+   "at": [
+    35,
+    -240
+   ],
+   "radius_m": 30,
+   "near": "yard",
+   "third": "mid",
+   "miniboss": "rogue_tender"
+  },
+  {
+   "id": "crown_mb_late",
+   "at": [
+    -30,
+    100
+   ],
+   "radius_m": 30,
+   "near": "drum",
+   "third": "late",
+   "miniboss": "rogue_tender"
+  }
+ ],
  "risk_rows": [
-  {"id": "crown_west_alcove", "route": "west", "hazards": ["needle_strikes"], "reward": "alcove_ledge",
-   "payload": {"kind": "cursed_altar", "tier": 3, "cores": 2, "at": [-216, -96]}}]}
+  {
+   "id": "crown_west_alcove",
+   "route": "side_raft",
+   "hazards": [
+    "needle_strikes",
+    "raft_drop"
+   ],
+   "reward": "kite_raft",
+   "payload": {
+    "kind": "cursed_altar",
+    "tier": 3,
+    "cores": 2,
+    "at": [
+     -238,
+     -180
+    ]
+   }
+  }
+ ]
+}

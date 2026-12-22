@@ -415,35 +415,36 @@ func _check_ground_rows(kit: Dictionary) -> void:
 	_t.check("planted: a file without ground_rows has no ground_rows error", not ParkProps.file_errors(file, kit, map).any(func(e: String) -> bool: return e.begins_with("ground_rows")))
 
 
-# low_ground_rows, low clutter in area rows (opt-in): crown's drop_ramp is a 160 by 200 m flow_line, islands' lookout_mesa a 1,600 m
+# low_ground_rows, low clutter in area rows (opt-in): crown's landing is a 350 by 140 m sky_island (home site mast_cutters), islands' lookout_mesa a 1,600 m
 # home stamp. A listed row admits instances up to LOW_GROUND_MAX_M; every other rule still applies.
 func _check_low_ground(kit: Dictionary) -> void:
 	var crown := ParkProps.world_for("park_crown")
 	var cmap = crown["map"]
 	var cground: Callable = crown["ground"]
-	var row := _park_row(cmap, "drop_ramp")
-	_t.check("crown has the drop_ramp flow_line", not row.is_empty() and row["element"] == "flow_line")
+	var row := _park_row(cmap, "landing")
+	_t.check("crown has the landing sky_island", not row.is_empty() and row["element"] == "sky_island")
 	var points := _row_grid(row, 6, 10)
 	var plain := ParkProps.context(cmap, cground, crown["stage"])
 	var listed := ParkProps.context(cmap, cground, crown["stage"])
-	listed.use_low_ground_rows(["drop_ramp"])
+	listed.use_low_ground_rows(["landing"])
 	var low := 0.8
 	var ok := _first_low([], points, kit, listed, cground, low)
-	_t.check("planted: a 0.8 m prop inside a listed flow_line passes every rule", not ok.is_empty(), "%d candidates" % points.size())
+	_t.check("planted: a 0.8 m prop inside a listed sky_island passes every rule", not ok.is_empty(), "%d candidates" % points.size())
 	if not ok.is_empty():
 		var at := Vector2(ok["pos"].x, ok["pos"].z)
 		_t.eq("planted: a 1.4 m prop at the same point fails low_ground alone", _rules(_with(ok, "height", 1.4), listed), ["low_ground"])
 		_t.eq("planted: a 1.0 m prop at the same point passes", _rules(_with(ok, "height", 1.0), listed), [])
-		_t.eq("planted: the same 0.8 m point with the row unlisted fails keepout alone", _rules(ok, plain), ["keepout"])
+		var plain_rules := _rules(ok, plain)
+		_t.check("planted: the same 0.8 m point with the row unlisted fails keepout and home_clear", plain_rules.has("keepout") and plain_rules.has("home_clear"), str(plain_rules))
 		# A kicker run-out over the point: keepout, though the row is listed.
 		var kicked := ParkProps.context(cmap, cground, crown["stage"])
-		kicked.use_low_ground_rows(["drop_ramp"])
+		kicked.use_low_ground_rows(["landing"])
 		var rows: Array = cmap.park["park_rows"]
 		kicked.sites._keepouts = ParkProps.kicker_keepouts(kicked.sites._keepouts, [{"id": "planted_lip", "at": at - Vector2(0.0, 20.0), "dir": Vector2(0.0, 1.0), "width": 20.0}], rows)
 		_t.eq("planted: a 0.8 m prop inside a listed row and a kicker run-out fails keepout", _rules(ok, kicked), ["keepout"])
 		# A planted camp 10 m off: home_clear still binds in a listed row.
 		var camped := ParkProps.context(cmap, cground, crown["stage"])
-		camped.use_low_ground_rows(["drop_ramp"])
+		camped.use_low_ground_rows(["landing"])
 		camped.camps.append(at + Vector2(10.0, 0.0))
 		_t.eq("planted: a 0.8 m prop 10 m from a camp inside a listed row fails home_clear alone", _rules(ok, camped), ["home_clear"])
 	var near_line := _first_low(["line_clear"], _row_grid(row, 2, 4), kit, listed, cground, low, func(inst: Dictionary) -> bool:
@@ -467,7 +468,7 @@ func _check_low_ground(kit: Dictionary) -> void:
 	_t.check("planted: a bare-string low_ground_rows is a file error", ParkProps.file_errors(wide, kit, imap).any(func(e: String) -> bool: return e.begins_with("low_ground_rows")))
 	_t.check("planted: the 1,600 m lookout_mesa home stamp is accepted", rows_ok.call(["lookout_mesa"], imap))
 	_t.check("planted: a sky_island strip (anvil_rock) and a 240 by 140 m sky_island (twin_fins) are accepted", rows_ok.call(["anvil_rock", "twin_fins"], imap))
-	_t.check("planted: crown's drop_ramp is accepted", rows_ok.call(["drop_ramp"], cmap))
+	_t.check("planted: crown's landing is accepted", rows_ok.call(["landing"], cmap))
 
 	# A listed home stamp: the home's footprint stops being home_clear, its camps do not.
 	var mesa := _park_row(imap, "lookout_mesa")

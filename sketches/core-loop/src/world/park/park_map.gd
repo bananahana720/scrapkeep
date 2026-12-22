@@ -47,6 +47,10 @@ func _init(park_path := FIXTURE) -> void:
 	ok = true
 
 
+func air() -> Dictionary:
+	return park.get("air", {})
+
+
 func breathers() -> Array:
 	return BreatherRows.rows(title).duplicate(true) if ok else []
 
@@ -167,6 +171,8 @@ func _fill() -> void:
 	for row in park["activity_rows"]:
 		var site := _variant(row)
 		site.merge({"row": row["id"], "site": row["site"], "at": _v2(row["at"])})
+		if row.has("home"):
+			site["home"] = row["home"]
 		if row.has("route"):
 			site["route"] = String(row["route"])
 		if row.has("trough"):
