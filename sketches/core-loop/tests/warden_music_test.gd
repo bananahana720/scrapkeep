@@ -19,6 +19,7 @@ func _initialize() -> void:
 	_dam()
 	_every_park()
 	_back_in_fight()
+	_fall()
 	_guests()
 	_breath()
 	WardenMusic.reset_for_tests()
@@ -118,6 +119,25 @@ func _back_in_fight() -> void:
 		band.start_level(band.clock, true)
 		_to(band, 0.6)
 		t.check(park + " has its entrance again in the next fight", _loud(band, "drums") < 0.3, "%.2f" % _loud(band, "drums"))
+
+
+# As the game plays it: the Warden's fall takes the band's own tune away until the closing chord,
+# and thin armour takes it away in the fight. The park's tune is all there is then, so it stays.
+func _fall() -> void:
+	WardenMusic.reset_for_tests()
+	for park: String in WardenMusic.ROWS:
+		for armour in [1.0, 0.1]:
+			var band := _fight(park)
+			var now := {"threat": 0.2, "chain": 0.0, "approach": 0.0, "armour": armour}
+			band.commit_parameters(0, now, false, false, "beat")
+			_to(band, 8.0)
+			band.set_warden_state("open")
+			_to(band, 2.0)
+			var open := _loud(band, "other", true)
+			band.commit_parameters(band.clock, now, true, false, "warden_broken")
+			band.warden_broken()
+			_to(band, 2.0)
+			t.check("%s keeps its tune through the Warden's fall, armour %.1f" % [park, armour], band.section == "break" and open > 1.0 and _loud(band, "other", true) > 1.0, "%s open %.2f fall %.2f" % [band.section, open, _loud(band, "other", true)])
 
 
 # Six parks, one shape: a quiet start, a fight with room above it, a breath with the park's tune

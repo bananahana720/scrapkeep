@@ -1458,8 +1458,9 @@ func _gain_of(stem_row: Dictionary, stem := "", at := "") -> float:
 		return 0.0
 	var theme := String(manifest.get("theme", ""))
 	if stem_row.has("pack"):
-		pass
-	elif stem != "" and STEM_BALANCE_DB.has(theme):
+		# A guest is there for its section alone; what takes the band's own tune away leaves it be.
+		return db_to_linear(db) * trim_of(stem, at)
+	if stem != "" and STEM_BALANCE_DB.has(theme):
 		db += float((STEM_BALANCE_DB[theme] as Dictionary).get(stem, 0.0))
 	elif not form.is_empty():
 		db += WardenMusic.own_db(form, section if at == "" else at, stem, resumed)
