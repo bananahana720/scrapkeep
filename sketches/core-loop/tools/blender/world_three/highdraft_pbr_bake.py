@@ -277,23 +277,23 @@ def bake_cast_bronze(u, v):
     verdigris = pb.smoothstep(0.50, 0.90, low_place * (0.48 + 0.85 * patina_n) + (1.0 - broad_age) * 0.16)
     worn = pb.smoothstep(0.62, 0.96, peen_n * 0.68 + broad_age * 0.36 + (sand - 0.5) * 0.14) * (1.0 - verdigris)
 
-    c_bronze_dk = np.array([0.36, 0.27, 0.17], dtype=np.float32)
-    c_bronze_mid = np.array([0.52, 0.39, 0.24], dtype=np.float32)
-    c_bronze_warm = np.array([0.60, 0.45, 0.28], dtype=np.float32)
-    c_bronze_hi = np.array([0.78, 0.63, 0.39], dtype=np.float32)
-    c_verd_dk = np.array([0.24, 0.38, 0.32], dtype=np.float32)
-    c_verd_lt = np.array([0.36, 0.53, 0.45], dtype=np.float32)
+    c_bronze_dk = np.array([0.46, 0.35, 0.22], dtype=np.float32)
+    c_bronze_mid = np.array([0.62, 0.48, 0.30], dtype=np.float32)
+    c_bronze_warm = np.array([0.70, 0.55, 0.34], dtype=np.float32)
+    c_bronze_hi = np.array([0.80, 0.66, 0.42], dtype=np.float32)
+    c_verd_dk = np.array([0.30, 0.42, 0.36], dtype=np.float32)
+    c_verd_lt = np.array([0.40, 0.52, 0.46], dtype=np.float32)
 
     base = c_bronze_dk * (1.0 - peen_n[..., None]) + c_bronze_mid * peen_n[..., None]
-    base = base * (1.0 - broad_age[..., None] * 0.36) + c_bronze_warm * (broad_age[..., None] * 0.36)
-    base *= (0.92 + 0.16 * sand[..., None] - 0.12 * pits[..., None])
-    col = base * (1.0 - worn[..., None] * 0.52) + c_bronze_hi * (worn[..., None] * 0.52)
+    base = base * (1.0 - broad_age[..., None] * 0.34) + c_bronze_warm * (broad_age[..., None] * 0.34)
+    base *= (0.94 + 0.12 * sand[..., None] - 0.08 * pits[..., None])
+    col = base * (1.0 - worn[..., None] * 0.44) + c_bronze_hi * (worn[..., None] * 0.44)
     v_col = c_verd_dk * (1.0 - patina_n[..., None]) + c_verd_lt * patina_n[..., None]
-    col = col * (1.0 - verdigris[..., None] * 0.46) + v_col * (verdigris[..., None] * 0.46)
+    col = col * (1.0 - verdigris[..., None] * 0.40) + v_col * (verdigris[..., None] * 0.40)
 
-    normal = pb.height_to_normal(height, strength=3.4)
-    rough = 0.46 + 0.12 * (1.0 - sand) - 0.20 * worn + 0.36 * verdigris + 0.12 * pits
-    rough = np.clip(rough, 0.24, 0.92)
+    normal = pb.height_to_normal(height, strength=2.2)
+    rough = 0.52 + 0.06 * (1.0 - sand) - 0.07 * worn + 0.10 * verdigris + 0.04 * pits
+    rough = np.clip(rough, 0.45, 0.65)
     return col, normal, rough
 
 

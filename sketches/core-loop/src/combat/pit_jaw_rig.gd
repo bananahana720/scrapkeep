@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Forge := preload("res://src/combat/creature_forge.gd")
 const Kit := preload("res://src/combat/enemy_model_kit.gd")
 const Geo := preload("res://src/combat/projectile.gd")
 const Paint := preload("res://src/core/palette.gd")
@@ -8,7 +9,7 @@ const CHIPS := 16
 
 var _anchor := MeshInstance3D.new()
 var _rows: Array[MultiMeshInstance3D] = []
-var _chips: MultiMeshInstance3D
+var _chips: Forge.Assembly
 
 
 func _init(pivot: Node3D, lips: Array[Node3D]) -> void:
@@ -40,17 +41,17 @@ func _init(pivot: Node3D, lips: Array[Node3D]) -> void:
 			var inward := 0.20 if dist_from_mid == 0 else (0.14 if dist_from_mid == 1 else 0.08)
 			var point := Vector3(1.215 * sin(arc), 0.09, side * 1.965 * cos(arc))
 			var aim := Basis(Vector3.UP, atan2(sin(arc) * 1.965, side * cos(arc) * 1.215)) * Basis(Vector3.RIGHT, -inward)
-			teeth.multimesh.set_instance_transform(index, Transform3D(aim.scaled_local(Vector3(w_scale, h_scale, w_scale)), point))
+			teeth.place(index, Transform3D(aim.scaled_local(Vector3(w_scale, h_scale, w_scale)), point))
 	set_load(0.0)
 
 
-static func _batch(parent: Node3D, label: String, count: int, mesh: Mesh, metal: Material) -> MultiMeshInstance3D:
-	var row := MultiMeshInstance3D.new()
+static func _batch(parent: Node3D, label: String, count: int, mesh: Mesh, metal: Material) -> Forge.Assembly:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = mesh
+	batch.instance_count = count
+	var row := Forge.Assembly.new(batch)
 	row.name = label
-	row.multimesh = MultiMesh.new()
-	row.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	row.multimesh.mesh = mesh
-	row.multimesh.instance_count = count
 	row.material_override = metal
 	row.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(row)
@@ -126,4 +127,4 @@ func plant(age: float, lift := 0.0) -> void:
 		var point := Vector3(side * 1.5, 0.16, 0.0) + dir * (0.36 + progress * 0.85)
 		point.y += progress * (1.0 - progress) * (1.2 + index % 4 * 0.6)
 		var flight := Basis(dir.cross(Vector3.UP), -progress * PI)
-		_chips.multimesh.set_instance_transform(index, Transform3D(flight.scaled(Vector3.ONE * (1.0 - progress)), point))
+		_chips.place(index, Transform3D(flight.scaled(Vector3.ONE * (1.0 - progress)), point))

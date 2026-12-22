@@ -56,11 +56,11 @@
     "note": "Six separate interlocking chunk nodes (Chunk_1..Chunk_6) fitting the 14 x 3 x 10 m footprint. Origin bottom center."
    },
    "exception": {
-    "tris": 2000,
-    "verts": 4000,
-    "draws": 6
+    "tris": 2500,
+    "verts": 5000,
+    "draws": 12
    },
-   "exception_why": "Six separate chunk nodes (Chunk_1..Chunk_6) required so game code can scatter each rock piece individually."
+   "exception_why": "Six separate chunk nodes (Chunk_1..Chunk_6), each with basalt_columns on vertical pencil sides and basalt_hex on top/bottom ends."
   },
   {
    "id": "sink_roof_rim",
@@ -182,9 +182,9 @@
    "exception": {
     "tris": 1800,
     "verts": 3600,
-    "draws": 7
+    "draws": 14
    },
-   "exception_why": "Seven separate plate nodes (Plate_1..Plate_7) required so game code can burst each lava plate individually."
+   "exception_why": "Seven separate basalt-pencil bundle nodes (Plate_1..Plate_7), each with basalt_columns on vertical sides and basalt_hex on ends."
   },
   {
    "id": "sink_crust_wall_ring",
