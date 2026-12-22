@@ -1,7 +1,7 @@
 extends Node3D
 
 # A wall whose surface moves (park file `hall_rows`, `live_walls`): a straight lead, a quarter turn about `centre`, a
-# straight runout that stands still. The first `flare_run_m` of the lead open outward by `flare_m`, to gather a ball into
+# straight runout at `runout_mps`, which carries off a ball that leans on it. The first `flare_run_m` of the lead open outward by `flare_m`, to gather a ball into
 # the line. The ball is carried by friction against that surface and by nothing else, so it can leave, brake or change
 # height at any moment. Physics sees one StaticBody3D per band and section with a constant surface velocity.
 #
@@ -68,7 +68,7 @@ func build(row: Dictionary) -> void:
 			_strip(section, band.bottom, band.top, band)
 			below = band.top
 		_strip(section, below, [_height, _height], still)
-	_strip(RUNOUT, [0.0, 0.0], row.runout_height_m, still)
+	_strip(RUNOUT, [0.0, 0.0], row.runout_height_m, {"speed_mps": float(row.runout_mps), "grip": float(row.runout_grip)})
 
 
 # The strips as built, for whoever draws them: {section, faces, uvs, speed_mps, grip}. Faces are in the park's own
@@ -137,6 +137,8 @@ func _strip(section: String, low: Array, high: Array, surface: Dictionary) -> vo
 		body.constant_angular_velocity = Vector3(0.0, -speed / _radius, 0.0)
 	elif section == LEAD:
 		body.constant_linear_velocity = Vector3(0.0, 0.0, speed)
+	else:
+		body.constant_linear_velocity = Vector3(-speed, 0.0, 0.0)
 	add_child(body)
 	body.position = _centre
 	_strips.append({"section": section, "faces": faces, "uvs": uvs, "speed_mps": speed, "grip": float(surface.grip)})

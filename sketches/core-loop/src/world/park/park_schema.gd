@@ -139,7 +139,7 @@ const HALL_FIELDS := {"id": "s", "shell": "a", "live_wall": "s", "live_walls": "
 	"jet": "o", "boiler": "o"}
 const SHELL_FIELDS := {"at": "v3", "size": "v3"}
 const LIVE_WALL_FIELDS := {"id": "s", "centre": "v2", "radius": "n", "foot_m": "n", "height_m": "n", "lead_m": "n", "flare_m": "n", "flare_run_m": "n",
-	"runout_m": "n", "runout_height_m": "v2", "still_grip": "n", "bands": "a"}
+	"runout_m": "n", "runout_height_m": "v2", "runout_mps": "n", "runout_grip": "n", "still_grip": "n", "bands": "a"}
 const BAND_FIELDS := {"bottom": "v2", "top": "v2", "speed_mps": "n", "grip": "n"}
 const LIVE_SLIDE_FIELDS := {"at": "v2", "heading_deg": "n", "across_m": "n", "radius_m": "n", "steep_deg": "n", "flat_deg": "n",
 	"carry_deg": "n", "speed_mps": "n", "grip": "n", "curb": "o"}

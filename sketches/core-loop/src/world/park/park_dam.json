@@ -307,13 +307,13 @@
     {"at": [120.0, 19.5, 530.0], "size": [40, 1, 54]}
    ],
    "live_walls": [
-    {"id": "wide", "centre": [120, 535], "radius": 18, "foot_m": 4, "height_m": 12, "lead_m": 70, "flare_m": 4, "flare_run_m": 20, "runout_m": 62, "runout_height_m": [12, 4], "still_grip": 0.3,
+    {"id": "wide", "centre": [120, 535], "radius": 18, "foot_m": 4, "height_m": 12, "lead_m": 70, "flare_m": 4, "flare_run_m": 20, "runout_m": 62, "runout_height_m": [12, 4], "runout_mps": 24, "runout_grip": 0.5, "still_grip": 0.3,
      "bands": [
       {"bottom": [0, 0], "top": [3, 3], "speed_mps": 14, "grip": 0.3},
       {"bottom": [3, 3], "top": [6, 6], "speed_mps": 22, "grip": 0.5},
       {"bottom": [6, 6], "top": [12, 12], "speed_mps": 30, "grip": 0.8}
      ]},
-    {"id": "narrow", "centre": [120, 535], "radius": 18, "foot_m": 4, "height_m": 12, "lead_m": 70, "flare_m": 4, "flare_run_m": 20, "runout_m": 62, "runout_height_m": [12, 4], "still_grip": 0.05,
+    {"id": "narrow", "centre": [120, 535], "radius": 18, "foot_m": 4, "height_m": 12, "lead_m": 70, "flare_m": 4, "flare_run_m": 20, "runout_m": 62, "runout_height_m": [12, 4], "runout_mps": 24, "runout_grip": 0.5, "still_grip": 0.05,
      "bands": [
       {"bottom": [0.3, 3], "top": [2.8, 5.5], "speed_mps": 26, "grip": 0.9}
      ]}
