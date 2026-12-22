@@ -3,6 +3,7 @@ extends Node3D
 const AppShell := preload("res://src/core/app_shell.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Face := preload("res://src/presentation/arena_mind_face.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
@@ -20,16 +21,8 @@ const PARTS := {
 }
 const FLOOR_LIFT := 0.02
 const ISLAND_SINK := 0.4
-const FLOOR_TILE := 6.4
 const FLOOR_SIDES := 72
 const SKY_RING := 460.0
-const INLAY_LIFT := 0.035
-const INLAY_WIDTH := 0.78
-const INLAY_RINGS := [6.5, 13.5, 22.0, 30.0, 34.2]
-const INLAY_THRESHOLD_RING := 33.1
-const INLAY_SPOKES := 12
-const INLAY_IRON := Color("272d30")
-const INLAY_COPPER := Color("84603e")
 const POST_COUNT := 32
 const POST_OUT := 1.05
 const DECK_ROUGHNESS := 0.46
@@ -238,8 +231,8 @@ static func _rebuild_mesh(source: Mesh) -> ArrayMesh:
 	return mesh
 
 
-static func warm_materials() -> Array[StandardMaterial3D]:
-	return [_slot_material("stone", null), _slot_material("steel", null), _slot_material("glass", null)]
+static func warm_materials() -> Array[Material]:
+	return [Face.floor_material(), _slot_material("stone", null), _slot_material("steel", null), _slot_material("glass", null)]
 
 
 static func _slot_material(slot: String, texture: Texture2D) -> StandardMaterial3D:
@@ -291,7 +284,7 @@ func _build(meshes: Dictionary, radius: float, rim: Vector2) -> void:
 	_ribs = get_node_or_null("UndersideRibs") as MultiMeshInstance3D
 	_rib_base_xfs = ribs.duplicate()
 	_wet_deck(island)
-	_inlays(radius)
+	_inlays()
 	var posts: Array[Transform3D] = []
 	for k in POST_COUNT:
 		var angle := TAU * (k + 0.5) / POST_COUNT
@@ -361,14 +354,14 @@ func _deck(radius: float) -> void:
 	for i in FLOOR_SIDES:
 		for p in [Vector3.ZERO, Vector3.RIGHT.rotated(Vector3.UP, -TAU * i / FLOOR_SIDES) * radius, Vector3.RIGHT.rotated(Vector3.UP, -TAU * (i + 1) / FLOOR_SIDES) * radius]:
 			st.set_normal(Vector3.UP)
-			st.set_tangent(Plane(1.0, 0.0, 0.0, 1.0))
-			st.set_uv(Vector2(p.x, p.z) / FLOOR_TILE)
 			st.add_vertex(p)
 	var view := MeshInstance3D.new()
 	view.name = "DialFloor"
 	view.mesh = st.commit()
-	view.material_override = Finishes.deck_material()
+	view.material_override = Face.floor_material()
 	view.position.y = FLOOR_LIFT
+	# The island below throws the shadow; a sheet this flat would only stripe itself.
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(view)
 
 
@@ -382,58 +375,10 @@ func _wet_deck(island: MeshInstance3D) -> void:
 		mesh.surface_set_material(i, wet)
 
 
-func _inlays(radius: float) -> void:
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	var strip := func(a: Vector2, b: Vector2, colour: Color, width := INLAY_WIDTH) -> void:
-		var side := (b - a).orthogonal().normalized() * width * 0.5
-		var quad := [a - side, b - side, b + side, a - side, b + side, a + side]
-		for p: Vector2 in quad:
-			vertices.append(Vector3(p.x, INLAY_LIFT, p.y))
-			normals.append(Vector3.UP)
-			colors.append(colour)
-	var all_rings: Array = INLAY_RINGS.duplicate()
-	all_rings.append(INLAY_THRESHOLD_RING)
-	for r: float in all_rings:
-		var segments := int(ceil(TAU * r / 2.0))
-		var col := INLAY_COPPER if r == INLAY_RINGS[-1] or r == INLAY_RINGS[2] else INLAY_IRON
-		var width := INLAY_WIDTH * 1.15 if r == INLAY_RINGS[-1] or r == INLAY_THRESHOLD_RING else INLAY_WIDTH
-		for k in segments:
-			var a0 := TAU * k / segments
-			var a1 := TAU * (k + 1) / segments
-			strip.call(Vector2(cos(a0), sin(a0)) * r, Vector2(cos(a1), sin(a1)) * r, col, width)
-	for k in INLAY_SPOKES:
-		var angle := TAU * k / INLAY_SPOKES
-		var dir := Vector2(cos(angle), sin(angle))
-		var cardinal := k % 3 == 0
-		var col := INLAY_COPPER if cardinal else INLAY_IRON
-		strip.call(dir * INLAY_RINGS[0], dir * minf(INLAY_RINGS[-1], radius - 1.5), col, INLAY_WIDTH * (1.25 if cardinal else 0.85))
-		if cardinal:
-			var perp := dir.orthogonal()
-			var base_pt := dir * INLAY_RINGS[3]
-			strip.call(base_pt - perp * 1.9, dir * (INLAY_RINGS[3] + 1.8), INLAY_COPPER, INLAY_WIDTH * 0.85)
-			strip.call(base_pt + perp * 1.9, dir * (INLAY_RINGS[3] + 1.8), INLAY_COPPER, INLAY_WIDTH * 0.85)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var material := StandardMaterial3D.new()
-	material.resource_name = "inlay"
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.roughness = 0.34
-	material.metallic = 0.58
-	material.metallic_specular = 0.72
-	preload("res://src/presentation/world23_chunk_craft.gd").enrich_standard_pbr(material, 0.36, 0.25)
-	mesh.surface_set_material(0, material)
+func _inlays() -> void:
 	var view := MeshInstance3D.new()
 	view.name = "DeckInlays"
-	view.mesh = mesh
+	view.mesh = Face.marks()
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(view)
 

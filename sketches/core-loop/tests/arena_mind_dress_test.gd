@@ -177,18 +177,20 @@ func _surface_checks(dress: Node3D) -> void:
 		var mesh: Mesh = view.mesh if view is MeshInstance3D else view.multimesh.mesh
 		for i in mesh.get_surface_count():
 			surfaces += 1
-			var laid: bool = view.name == "DialFloor"
-			var material := (view.material_override if laid else mesh.surface_get_material(i)) as BaseMaterial3D
+			if view.name == "DialFloor":
+				var face := view.material_override as ShaderMaterial
+				_t.check("the dial is enamel painted from the kit's textures", face != null and face.get_shader_parameter("tex_tone") is Texture2D and face.get_shader_parameter("tex_grain") is Texture2D)
+				_t.check("the dial has no emission", face != null and not face.shader.code.contains("EMISSION"))
+				continue
+			var material := mesh.surface_get_material(i) as BaseMaterial3D
 			_t.check("surface retains vertex colours or an explicit texture: " + String(view.name), material != null
 				and (material.vertex_color_use_as_albedo or material.albedo_texture != null))
 			_t.check("scenery has no emission: " + String(view.name), material != null and not material.emission_enabled)
-			if laid:
-				continue
 			var arrays := mesh.surface_get_arrays(i)
 			_t.check("surface keeps authored colours: " + String(view.name), arrays[Mesh.ARRAY_COLOR] != null
 				and arrays[Mesh.ARRAY_COLOR].size() == arrays[Mesh.ARRAY_VERTEX].size())
-	# The five reused Highdraft parts, the Sky-Deck's edge posts, its inlay sheet and the floor laid in metres.
-	_t.eq("the summit kit uses eight surfaces", surfaces, 8)
+	# The five reused Highdraft parts, the Sky-Deck's edge posts, its inlay sheet in iron and in paint, and the floor laid in metres.
+	_t.eq("the summit kit uses nine surfaces", surfaces, 9)
 	# Malformed surface materials are a normal loader rejection, never a null dereference.
 	var null_mat := ArrayMesh.new()
 	null_mat.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (BoxMesh.new() as Mesh).surface_get_arrays(0))
@@ -238,25 +240,33 @@ func _geometry_checks(dress: Node3D) -> void:
 
 
 # W49-MAPS Crown Sky-Deck (rubric B6): the inlays lie flush under the telegraph drawing (hazard.gd DRAW_LIFT 0.08)
-# inside the fight circle, in muted copper and iron: never HAZARD-bright, never the Kindness purple, never lit. The
+# inside the fight circle, in muted copper and iron and dull bone paint: never HAZARD-bright, never the Kindness purple, never lit. The
 # posts stand wholly outside the 36 m collider so no ball rolls through one.
 func _deck_checks(dress: Node3D) -> void:
 	var inlays := dress.get_node("DeckInlays") as MeshInstance3D
-	var arrays := inlays.mesh.surface_get_arrays(0)
+	var points := PackedVector3Array()
+	var colours := PackedColorArray()
+	for i in inlays.mesh.get_surface_count():
+		points.append_array(inlays.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+		colours.append_array(inlays.mesh.surface_get_arrays(i)[Mesh.ARRAY_COLOR])
 	var flush := true
 	var inside := true
-	for point: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+	for point: Vector3 in points:
 		flush = flush and point.y > 0.02 and point.y < 0.08
 		inside = inside and Vector2(point.x, point.z).length() <= 36.0
 	_t.check("inlays lie between the stone top and the telegraph drawing", flush)
 	_t.check("inlays stay inside the fight circle", inside)
 	var muted := true
-	for c: Color in arrays[Mesh.ARRAY_COLOR]:
+	for c: Color in colours:
 		var hue := c.h * 360.0
 		var purple := c.s > 0.2 and hue >= 300.0 and hue <= 330.0
 		var near_hazard := c.s > 0.5 and c.v > 0.7 and (hue < 25.0 or hue > 350.0)
-		muted = muted and c.v <= 0.55 and c.s <= 0.6 and not purple and not near_hazard
-	_t.check("inlays are muted copper and iron, not HAZARD or Kindness", muted)
+		muted = muted and c.v <= (0.55 if c.s > 0.25 else 0.75) and c.s <= 0.6 and not purple and not near_hazard
+	var up := true
+	for i in range(0, points.size(), 3):
+		up = up and (points[i + 2] - points[i]).cross(points[i + 1] - points[i]).y > 0.0
+	_t.check("every inlay faces up, so the sky lights it", up)
+	_t.check("inlays are muted copper, iron and bone, not HAZARD or Kindness", muted)
 	var material := inlays.mesh.surface_get_material(0) as BaseMaterial3D
 	_t.check("inlays carry no emission", material != null and not material.emission_enabled)
 	var posts := dress.get_node("EdgePosts") as MultiMeshInstance3D
