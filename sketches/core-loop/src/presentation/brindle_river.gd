@@ -16,6 +16,22 @@ var _water: Material
 var _exhaust: GPUParticles3D
 
 
+# The shared sandstone shader cuts away scenery near the chase lens.
+# The bank has open sky beneath it, so expose stone under that cut.
+static func line_bank(bank: MeshInstance3D) -> void:
+	var lining := MeshInstance3D.new()
+	lining.name = "BankLining"
+	lining.mesh = bank.mesh
+	var stone := StandardMaterial3D.new()
+	stone.albedo_texture = Spillway.w1_pbr_texture("canyon_curb", "albedo")
+	stone.uv1_triplanar = true
+	stone.uv1_scale = Vector3.ONE / 8.5
+	lining.material_override = stone
+	lining.position.y = -0.16
+	lining.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bank.add_child(lining)
+
+
 # Made with the bowl while the loading cover is up.
 func build(arena: Node3D) -> void:
 	name = "RiverIntake"

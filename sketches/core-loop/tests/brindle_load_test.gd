@@ -37,6 +37,15 @@ func _run() -> void:
 		_t.check("ram opens vent %d once" % i, works.open_vent(at, at.normalized() * 14.0) and not works.open_vent(at, at.normalized() * 14.0))
 		for j in 4:
 			_t.check("after %d vents, quarter %d matches its valve" % [i + 1, j], works.cooled(works.vents[j].global_position * 0.5) == (j <= i))
+	works.enter(2)
+	var last := works.vents.back() as Node3D
+	var glance := Vector3.RIGHT * 8.0
+	var side := last.global_position + Vector3.UP * 4.8
+	works.nudge(19.9, last)
+	_t.check("a glancing hit cannot knock a locked wheel loose", not works.open_vent(side, glance))
+	works.nudge(0.11, last)
+	_t.check("the whistle frees the pawls for a moving ball only",
+		not works.open_vent(side, Vector3.ZERO) and works.open_vent(side, glance) and works.reminders == 1)
 	works.free()
 	quit(_t.verdict())
 

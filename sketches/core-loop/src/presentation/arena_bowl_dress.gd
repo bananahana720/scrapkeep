@@ -374,7 +374,9 @@ func _surfaces(arena: Node3D) -> void:
 	for view: MeshInstance3D in arena.get_children().filter(func(n): return n is MeshInstance3D):
 		match view.get_meta("bowl_surface", ""):
 			"Floor": view.material_override = floor_mat
-			"Bank": view.material_override = bank_mat
+			"Bank":
+				view.material_override = bank_mat
+				River.line_bank(view)
 			"RimWall":
 				view.material_override = wall_mat
 				var ribs := IndustrialKit.new()

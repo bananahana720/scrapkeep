@@ -12,6 +12,7 @@ var loads: Array[Load] = []
 var vents: Array[Node3D] = []
 var opened := 0
 var _lined_up: Node3D
+var _loose := false
 var hits := 0
 var reminders := 0
 var _burst: Callable
@@ -75,6 +76,8 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 
 func enter(phase: int) -> void:
 	hits = 0
+	_loose = false
+	_lined_up = null
 	if _river != null:
 		_river.stoke(phase == 3)
 	if _mouth != null:
@@ -131,11 +134,12 @@ func open_vent(ball: Vector3, velocity: Vector3) -> bool:
 		return false
 	for i in vents.size():
 		var at := vents[i].global_position
-		if vents[i].visible and ball.distance_squared_to(at) <= 18.0:
+		var reach_squared := 28.09 if _loose else 18.0
+		if vents[i].visible and ball.distance_squared_to(at) <= reach_squared:
 			# Hit the wheel face down its feed line. A fast, glancing
 			# ram can also knock the pawl out of the way.
 			var outward := vents[i].global_basis.y
-			if velocity.normalized().dot(outward) < 0.60 and velocity.length() < 24.0:
+			if not _loose and velocity.normalized().dot(outward) < 0.60 and velocity.length() < 24.0:
 				continue
 			_lined_up = null
 			opened |= 1 << i
@@ -179,10 +183,18 @@ func nudge(dt: float, target: Node3D) -> void:
 	reminders += 1
 	if _audio != null:
 		_audio.play_at("slammed", target.global_position, -3.0, 1.1, "SFX", "womp")
-	_burst.call(self, "steam_puff", target.global_position, 14)
+	if _burst.is_valid():
+		_burst.call(self, "steam_puff", target.global_position, 14)
 	if target is Load:
 		target.rattle()
 	elif target in vents:
+		# Twenty seconds without a quench blows the pawls off the
+		# remaining wheels. Now even a side swipe can turn them.
+		if not _loose:
+			_loose = true
+			for vent in vents:
+				if vent.visible:
+					vent.create_tween().tween_property(vent, "scale", Vector3(1.28, 1.0, 1.28), 0.4)
 		var wheel := target.get_node_or_null("Spokes")
 		if wheel != null:
 			wheel.create_tween().tween_property(wheel, "rotation:y", PI * 0.5, 0.5).as_relative()
