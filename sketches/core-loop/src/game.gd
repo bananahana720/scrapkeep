@@ -154,8 +154,8 @@ const MENU_MODULES_FRAMES_APART := 2
 
 
 const RESTART_HOLD := 0.5
-const GATE_OUT := 9.0
-const GATE_UP := 15.0
+const GATE_OUT := 34.0
+const GATE_UP := 12.0
 const HIT_STOP_MIN := 0.035
 const HIT_STOP_MAX := 0.08
 const HIT_STOP_SCALE := 1.0
@@ -2096,8 +2096,9 @@ func _fire_gate() -> void:
 	var out: Vector3 = camp_hub.zone_position("gate") - camp_hub.root.global_position
 	out.y = 0.0
 	out = out.normalized() if out.length() > 0.01 else Vector3.FORWARD
+	camp_hub.gate.fire()
 	player.set_frozen(false)
-	player.set_velocity_now(out * GATE_OUT + Vector3.UP * GATE_UP)
+	player.set_velocity_now(out * maxf(GATE_OUT, player.planar_velocity().length()) + Vector3.UP * GATE_UP)
 	_launch_whoosh()
 
 

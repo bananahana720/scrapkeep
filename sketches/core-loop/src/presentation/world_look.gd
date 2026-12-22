@@ -85,13 +85,16 @@ const DAYLIT_ARENAS := {"brindle": {"world": 1, "time": "noon", "over": {
 	"grade": {"top": Color("e8e2d0"), "horizon": Color("ffdda4"), "recolor": 0.24, "highlight": 7.0,
 		"glow": Color("583414"), "energy": 1.05},
 	"fog": {"color": Color("b49a74"), "density": 0.0017, "aerial_perspective": 0.32}, "fill_color": Color("a6b8c8")}}}
-const CAMP := {"name": "camp", "sky": "hdri", "background": Color("15223e"),
-	"ambient": Color("7088b4"), "energy": 0.19, "ground_fill": 0.272, "horizon_fill": 0.20, "exposure": 1.10, "saturation": 1.30,
-	"fog": {"color": Color("476693"), "density": 0.0033, "light_energy": 0.54, "sun_scatter": 0.04}, "fog_sky_affect": 0.26,
-	"sun_color": Color("91b6ff"), "sun_energy": 1.10, "sun_rotation": Vector3(-37.0, -35.0, 0.0),
-	"sun_visible": true, "fill": 0.19, "fill_pitch": -45.0, "fill_color": Color("72bcd6"), "air": {},
+# Last light. The sun is behind the east rim, so what falls on Camp is the evening sky: `sun` is that
+# sky's bright side, broad and blue. `last_sun` still burns on the top of the wall, see camp_light.gdshaderinc.
+const CAMP := {"name": "camp", "sky": "hdri", "background": Color("1d2f55"),
+	"ambient": Color("7f90bd"), "energy": 0.34, "ground_fill": 0.10, "horizon_fill": 0.12, "exposure": 1.12, "saturation": 1.18, "contact_radius": 1.1,
+	"fog": {"color": Color("51689a"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0}, "fog_sky_affect": 0.1,
+	"sun_color": Color("aeb9dc"), "sun_energy": 0.55, "sun_rotation": Vector3(-52.0, 118.0, 0.0),
+	"sun_visible": true, "fill": 0.22, "fill_pitch": -40.0, "fill_color": Color("7f9ad6"), "air": {},
 	"time": "dusk", "grade": {"top": Color("12245b"), "horizon": Color("ee8791"), "recolor": 0.76, "highlight": 1.6,
-		"glow": Color("b55231"), "energy": 0.48}}
+		"glow": Color("b55231"), "energy": 0.48},
+	"last_sun": {"last_sun_way": Vector3(0.937, 0.070, -0.341), "last_sun_colour": Color("ff8a45"), "last_sun_energy": 2.6, "shade_y": 27.0}}
 # The very old hole: late sun low over the rim, and a warm haze that the far parks stand in.
 const HOLE := {"name": "hole", "sky": "hdri", "background": Color("1c2a48"),
 	"ambient": Color("93a4d6"), "energy": 0.6, "exposure": 1.02, "saturation": 1.12,

@@ -15,8 +15,9 @@ const SKY := "res://assets/shaders/far_sky.gdshader"
 const SEA := DIR + "sea.webp"
 const CLOUD := "res://assets/shaders/far_cloud.gdshader"
 # The scans and where in their width the sun stands (tools/far_sky.py prints it).
-const SKIES := {"dawn": 0.6068, "morning": 0.5972, "noon": 0.5951, "afternoon": 0.6003, "golden": 0.6383, "dusk": 0.6012}
+const SKIES := {"dawn": 0.6068, "morning": 0.5972, "noon": 0.5951, "afternoon": 0.6003, "golden": 0.6383, "dusk": 0.6012, "evening": 0.6}
 # land: the world's shared rings, turned by quarter turns and set at a height to suit the park.
+# home: where the middle of the place lies. sun: a sun of its own, where the place itself is already in shade.
 # beds: the rock is the country of src/core/rock_beds.gd. lake: height of the drowned valley's water on that land. sea: height of the cloud sea.
 const ROWS := {
 	"park_dam": {"land": "plateau", "sky": "dawn", "beds": true, "lake": 124.0},
@@ -25,6 +26,8 @@ const ROWS := {
 	"park_sinkhole": {"land": "mine", "sky": "afternoon", "turn": 2, "y": -100.0, "mined": true},
 	"park_islands": {"land": "high", "sky": "golden", "sea": -330.0},
 	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -300.0},
+	"camp": {"land": "plateau", "sky": "evening", "y": -150.0, "beds": true, "home": Vector3(3000.0, 0.0, 3000.0),
+		"sun": {"rotation": Vector3(-4.0, 110.0, 0.0), "colour": Color("ff8f4e"), "energy": 1.9}},
 }
 # Each ring's half width, its first layer of shape (slopes, open sky, shore), its sun layer in the park's own file
 # and its marks: washes and tracks, or in mining country spoil at 0 and lava at 1.
@@ -147,6 +150,7 @@ func finish() -> void:
 			paint.set_shader_parameter("shape_layer", level[1])
 			paint.set_shader_parameter("clear_layer", level[2])
 			paint.set_shader_parameter("mark_layer", level[3])
+			paint.set_shader_parameter("home", _row.get("home", Vector3.ZERO))
 			paint.set_shader_parameter("mined", 1.0 if _row.get("mined", false) else 0.0)
 			if beds != null:
 				paint.set_shader_parameter("country_beds", beds)
@@ -268,25 +272,27 @@ func follow_light() -> void:
 	if sun == null:
 		_seen.clear()
 		return
-	var now := [weakref(sun), sun.light_color, sun.light_energy, sun.global_basis.z, _environment.fog_light_color,
+	var own: Dictionary = _row.get("sun", {})
+	var way := Basis.from_euler(own.rotation * (PI / 180.0)).z if own.has("rotation") else sun.global_basis.z
+	var now := [weakref(sun), own.get("colour", sun.light_color), own.get("energy", sun.light_energy), way, _environment.fog_light_color,
 		_environment.fog_density if _environment.fog_enabled else 0.0, _environment.ambient_light_color, _environment.ambient_light_energy]
 	if _seen.size() == now.size() and _seen.slice(1) == now.slice(1):
 		return
 	_seen = now
 	var fill := sun.get_parent().get_node_or_null("SkyFill") as DirectionalLight3D
 	var fog := _environment.fog_light_color.srgb_to_linear() * _environment.fog_light_energy
-	var glare := sun.light_color.srgb_to_linear() * sun.light_energy * PI * _environment.fog_sun_scatter
+	var glare := (_seen[1] as Color).srgb_to_linear() * float(_seen[2]) * PI * _environment.fog_sun_scatter
 	for paint in _paints:
 		paint.set_shader_parameter("park_fog", _seen[5])
 		paint.set_shader_parameter("park_fog_colour", Vector3(fog.r, fog.g, fog.b))
 		paint.set_shader_parameter("park_fog_sun", Vector3(glare.r, glare.g, glare.b))
-		paint.set_shader_parameter("park_sun_way", sun.global_basis.z)
-		paint.set_shader_parameter("sun_colour", sun.light_color)
-		paint.set_shader_parameter("sun_energy", sun.light_energy)
-		paint.set_shader_parameter("sun_way", sun.global_basis.z)
+		paint.set_shader_parameter("park_sun_way", way)
+		paint.set_shader_parameter("sun_colour", _seen[1])
+		paint.set_shader_parameter("sun_energy", _seen[2])
+		paint.set_shader_parameter("sun_way", way)
 		if fill != null:
 			paint.set_shader_parameter("fill_colour", fill.light_color)
 			paint.set_shader_parameter("fill_energy", fill.light_energy if fill.visible else 0.0)
 			paint.set_shader_parameter("fill_way", fill.global_basis.z)
-		paint.set_shader_parameter("sky_turn", SKIES[_row.sky] + atan2(sun.global_basis.z.x, sun.global_basis.z.z) / TAU)
+		paint.set_shader_parameter("sky_turn", SKIES[_row.sky] + atan2(way.x, way.z) / TAU)
 		paint.set_shader_parameter("sky_colour", _environment.ambient_light_color)

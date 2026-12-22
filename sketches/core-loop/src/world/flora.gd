@@ -20,8 +20,12 @@ const LITTER_TILE := Rect2(0.5, 0.5, 0.25, 0.25)
 var _materials: Array[ShaderMaterial] = []
 
 
-static func build(parent: Node3D, map, ground: Callable) -> Node3D:
-	var stands: Array = Rows.STANDS.get(map.get("title"), [])
+static func stands_for(map) -> Array:
+	return Rows.STANDS.get(map.get("title"), [])
+
+
+# stands: [species, x, z, turn in degrees, size]. ground gives the point at x, z and so many metres above it.
+static func build(parent: Node3D, stands: Array, ground: Callable) -> Node3D:
 	if stands.is_empty():
 		return null
 	var holder := new()
@@ -35,6 +39,14 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 func push_from(centre: Vector3, radius: float) -> void:
 	for material in _materials:
 		material.set_shader_parameter("ball", Vector4(centre.x, centre.y, centre.z, radius))
+
+
+# Another light than the one the leaves were matched to: their colour, times this.
+func shade(by: Vector3) -> void:
+	for material in _materials:
+		var tint = material.get_shader_parameter("tint")
+		if tint is Vector3:
+			material.set_shader_parameter("tint", tint * by)
 
 
 func _plant(stands: Array, ground: Callable) -> void:

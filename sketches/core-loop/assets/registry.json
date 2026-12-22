@@ -453,6 +453,39 @@
    }
   },
   {
+   "id": "far_camp.webp",
+   "path": "res://assets/far/camp.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py camp: the last sun's clearance over each ring, and the collar's slopes."
+   },
+   "exception": {
+    "max_side": 8192
+   },
+   "exception_why": "Eight grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
+  },
+  {
+   "id": "far_camp_collar",
+   "path": "res://assets/far/camp_collar.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py camp: the strip from Camp's own rim to the shared rings."
+   },
+   "exception": {
+    "tris": 70000,
+    "verts": 36000,
+    "draws": 1
+   },
+   "exception_why": "All ground from Camp's rim to 1.4 km in one draw, without collision or shadow."
+  },
+  {
    "id": "far_high",
    "path": "res://assets/far/high.glb",
    "class": "landform",
@@ -891,6 +924,28 @@
     "recipe": "python tools/far_sky.py dusk industrial_sunset_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "colour and light"
+   }
+  },
+  {
+   "id": "far_sky_evening_fine.webp",
+   "path": "res://assets/far/sky/evening_fine.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
+   "id": "far_sky_evening_light.hdr",
+   "path": "res://assets/far/sky/evening_light.hdr",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
    }
   },
   {
@@ -1693,6 +1748,24 @@
     "recipe": "tools/blender/camp/dressing.py",
     "note": "Camp hub kit (storyboard 7, hub ring). Authored procedurally in this repository from kit.Surface parts (tools/blender/camp/_camp.py); no imported mesh, texture or scan. assets/models/camp/camp.PROVENANCE.txt. sha256 b03899b935ee922f8cd5a8e26b091db07f3a4c6be16c19ded1f37ca48a4146d9"
    }
+  },
+  {
+   "id": "camp_ground",
+   "path": "res://assets/models/camp/camp_ground.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/camp_ground.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original side canyon worn by water and rockfall in tools/camp_land.py",
+    "recipe": "python tools/camp_land.py"
+   },
+   "exception": {
+    "tris": 180000,
+    "verts": 92000,
+    "draws": 1
+   },
+   "exception_why": "All of Camp's ground in one draw; the ball rolls on a height map of its own (assets/park/camp/solid.bin)."
   },
   {
    "id": "camp_lamp_post",
@@ -53011,6 +53084,17 @@
    }
   },
   {
+   "id": "camp_marks.png",
+   "path": "res://assets/park/camp/marks.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_ground.gd",
+   "provenance": {
+    "source": "Tracks, gravel, damp and ruts worked out in tools/camp_land.py",
+    "recipe": "python tools/camp_land.py"
+   }
+  },
+  {
    "id": "spillway_cloud.png",
    "path": "res://assets/park/spillway_cloud.png",
    "class": "texture",
@@ -54922,6 +55006,7 @@
   "camp_fire_pit",
   "camp_gap_net",
   "camp_gap_net_remains",
+  "camp_ground",
   "camp_hooker",
   "camp_hooker_remains",
   "camp_kite_drone",
@@ -54941,6 +55026,7 @@
   "camp_lockers_detail2",
   "camp_mag_trapper",
   "camp_mag_trapper_remains",
+  "camp_marks.png",
   "camp_moss_stall",
   "camp_moss_stall_detail1",
   "camp_moss_stall_detail2",
@@ -56276,6 +56362,8 @@
   "fabricator_hoop",
   "fabricator_hoop_detail1",
   "fabricator_hoop_detail2",
+  "far_camp.webp",
+  "far_camp_collar",
   "far_high",
   "far_high_near.webp",
   "far_high_wide.webp",
@@ -56304,6 +56392,8 @@
   "far_sky_dawn_light.hdr",
   "far_sky_dusk_fine.webp",
   "far_sky_dusk_light.hdr",
+  "far_sky_evening_fine.webp",
+  "far_sky_evening_light.hdr",
   "far_sky_golden_fine.webp",
   "far_sky_golden_light.hdr",
   "far_sky_morning_fine.webp",
