@@ -8,12 +8,14 @@ const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const HighdraftMap := preload("res://src/world/map_highdraft.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
+const SkyNet := preload("res://src/presentation/sky_net.gd")
 const Skyline := preload("res://src/presentation/highdraft_skyline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 
 const DIR := "res://assets/models/highdraft/"
 const NODE_NAME := "HighdraftScenery"
@@ -30,6 +32,10 @@ const SKY_RING := 460.0
 const CLOUD_DECK_Y := -32.0
 const CLOUD_DECK_SIZE := 1600.0
 const PARK_DECK_DROP := 40.0
+# How far the deepest gaps in the clouds lie under a net. The heads rise to where the net is stretched the most.
+const CLOUD_UNDER_NET_M := 28.0
+const CLOUD_CELL_M := 14.0
+const CLOUD_SEA := preload("res://assets/materials/highdraft/cloud_sea.gdshader")
 const LOOK := Finishes.LOOK
 
 static var dir := DIR
@@ -248,7 +254,13 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 	for i in 17:
 		for j in 17:
 			low = minf(low, _height(ground, map, rect.position.x + rect.size.x * i / 16.0, rect.position.y + rect.size.y * j / 16.0))
-	state.sky = _sky_pieces(scenery, minf(0.0, low - PARK_DECK_DROP - CLOUD_DECK_Y))
+	var net_y: float = map.sky_below() if map.has_method("sky_below") else -INF
+	if net_y > -INF:
+		state.sky = _sky_pieces(scenery, net_y - CLOUD_UNDER_NET_M - CLOUD_DECK_Y)
+		_raise_clouds(state.sky.get_node("CloudPlane"))
+		state.net = SkyNet.build(scenery, rect, net_y, ground)
+	else:
+		state.sky = _sky_pieces(scenery, minf(0.0, low - PARK_DECK_DROP - CLOUD_DECK_Y))
 	_valley(scenery, state, map, ground)
 	state.fx = HighdraftFx.install(scenery, state, map)
 	Finishes.bind_fx_textures(state.fx)
@@ -1911,6 +1923,22 @@ static func _sky_pieces(parent: Node3D, drop := 0.0) -> Node3D:
 	return sky
 
 
+# A net is looked down through, so its clouds have real height instead of a painted top.
+static func _raise_clouds(deck: MeshInstance3D) -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * CLOUD_DECK_SIZE * 1.5
+	plane.subdivide_width = int(plane.size.x / CLOUD_CELL_M)
+	plane.subdivide_depth = plane.subdivide_width
+	deck.mesh = plane
+	var clouds := ShaderMaterial.new()
+	clouds.shader = CLOUD_SEA
+	clouds.set_shader_parameter("billows", ParkTerrain.patch_noise())
+	if FlashGuard.on or HighdraftFx.preferred:
+		clouds.set_shader_parameter("drift", 0.0)
+	deck.material_override = clouds
+	deck.extra_cull_margin = CLOUD_UNDER_NET_M
+
+
 # Only the net has an open view of the low offshore rocks. The parks have
 # solid ground over this whole ring and their own banks at each shelf.
 static func _offshore(sky: Node3D) -> void:
@@ -1996,6 +2024,7 @@ class Updater extends Node3D:
 	var fleet: ShaderMaterial
 	var fx: Node3D
 	var sky: Node3D
+	var net: MeshInstance3D
 	var valley_root: Node3D
 	var _contraptions: Node
 	var _on_built: Callable
@@ -2048,6 +2077,8 @@ class Updater extends Node3D:
 			row["state"] = want
 		if sky != null and ball != Vector3.INF:
 			sky.position = Vector3(ball.x, sky.position.y, ball.z)
+		if net != null:
+			net.step(delta, ball)
 		if fx != null:
 			fx.step(delta, ball)
 

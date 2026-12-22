@@ -35,6 +35,8 @@ var pole_time := 0.0
 var rewind_left := 0.0
 
 var gliding := false
+# Set by the place: over open sky every ball has a sail.
+var open_sky := false
 
 var slamming := false
 var slam_fall := 0.0

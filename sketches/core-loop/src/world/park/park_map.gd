@@ -47,6 +47,10 @@ func _init(park_path := FIXTURE) -> void:
 	ok = true
 
 
+func air() -> Dictionary:
+	return park.get("air", {})
+
+
 func breathers() -> Array:
 	return BreatherRows.rows(title).duplicate(true) if ok else []
 

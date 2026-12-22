@@ -14,6 +14,7 @@ const EventView := preload("res://src/world/event_view.gd")
 const Launch := preload("res://src/world/launch.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const CatchNet := preload("res://src/world/catch_net.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Interact := preload("res://src/world/interact.gd")
@@ -45,6 +46,8 @@ const MINIBOSS_FALLBACK := "chaser"
 const ROGUE_CLEARANCE := 4.8
 const VAULT_KIND := "vault"
 const TAILWIND := 0.7
+const SKY_SWEEP_S := 0.4
+const SKY_LOST_M := 6.0
 const SAIL_WIND := 0.5
 const NEUTRAL_WORKS_FACTS := ["shift_over", "launcher_charging", "reactor_vented"]
 
@@ -78,6 +81,8 @@ var _building := {}
 var _entry_skip_frame := -1
 var terrain_view
 var ride
+var catch_net
+var _sky_sweep := 0.0
 var interact
 var locks
 var activities
@@ -354,6 +359,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	breach = Breach.new(m.breach_plates) if "breach_plates" in m else null
 	if contraptions.has(stage):
 		contraptions[stage].reset()
+	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"))
+	ctx.player.kit.open_sky = m.has_method("air") and bool(m.air().get("sail", false))
 	layer = ""
 	var drawn: int = ctx.rng.randi()
 	if not retry or _stage_seed == 0:
@@ -819,6 +826,7 @@ func _physics_process(delta: float) -> void:
 		_step_cinder(delta, ball)
 	_show_ride()
 	_watch_ground(delta, ball)
+	_step_net(delta, ball, velocity)
 	if not riding:
 		_watch_rogue(ball)
 	_watch_layer(delta, ball)
@@ -828,6 +836,36 @@ func _physics_process(delta: float) -> void:
 		player.add_external_accel(flood.external_accel(ball, velocity) + events.push(ball, velocity))
 	_step_director(delta)
 	_step_cut_governor(delta, ball, velocity)
+
+
+func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
+	if catch_net == null:
+		return
+	_sky_sweep -= delta
+	if _sky_sweep <= 0.0:
+		_sky_sweep = SKY_SWEEP_S
+		_lose_the_fallen(terrain.map().sky_below() - SKY_LOST_M)
+	if ctx.player.frozen():
+		return
+	if ride != null or launch.flying():
+		catch_net.reset()
+		return
+	var push: Vector3 = catch_net.step(delta, ball, velocity, ctx.heading())
+	if push != Vector3.ZERO:
+		ctx.player.add_external_accel(push)
+	for fact in catch_net.facts:
+		ctx.events.world_fact.emit(fact, ball)
+		if fact == CatchNet.THROW and not ctx.player.kit.gliding:
+			ctx.player.refresh_air()
+		elif fact == CatchNet.CATCH:
+			_discover(codex_world.note("net", {"at": ball}))
+
+
+# A machine that went through the net does not come back, however it got there.
+func _lose_the_fallen(below: float) -> void:
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if enemy is Node3D and enemy.global_position.y < below and enemy.has_method("ring_out") and enemy.ring_outs_here():
+			enemy.ring_out()
 
 
 var _cut_gov_air_refilled := false
