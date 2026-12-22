@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const StartDrive := preload("res://src/dev/start_drive.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -94,6 +95,7 @@ static func hook(game_ref) -> void:
 	var console := new()
 	game_ref.add_child(console)
 	console.setup(game_ref)
+	StartDrive.attach(game_ref)
 
 
 func setup(game_ref) -> void:

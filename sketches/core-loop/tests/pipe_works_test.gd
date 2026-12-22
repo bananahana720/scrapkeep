@@ -5,6 +5,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The powerhouse pipes (park_dam.json pipe_rows), driven on the real Dam: up the red ramp, over the
@@ -15,7 +16,8 @@ const T := preload("res://tests/support/t.gd")
 #  - every drive reaches the yard, and at least 9 of 12 leave the pipe faster than they came to the
 #    ramp (the slice test fails a design under 7 in 10);
 #  - the same entry ends differently for a driver who boosts, brakes or steers;
-#  - a kicker ridden shatters and pays its scrap once.
+#  - a kicker ridden shatters and pays its scrap once;
+#  - the crane's hook is out of the harpoon's reach while the crane line is unfinished.
 # Planted: the same drive on a dry pipe must not leave faster than it came, so the speed check is
 # shown to fail before its passes are trusted.
 
@@ -68,6 +70,7 @@ func _run() -> void:
 	await _from_the_lip()
 	await _inputs_matter()
 	await _kicker()
+	_hook_out_of_reach()
 	await _dry_pipe()
 	quit(_t.verdict())
 
@@ -111,6 +114,12 @@ func _kicker() -> void:
 		await physics_frame
 	_t.check("the middle kicker shatters once ridden", not works.kicker_intact("kicker_mid"))
 	_t.check("its tray pays scrap", _game.run.scrap > scrap, "%d to %d" % [scrap, _game.run.scrap])
+
+
+func _hook_out_of_reach() -> void:
+	var hook: CollisionObject3D = _game.world.pipe_works.crane("gantry").hook
+	_t.check("the harpoon cannot take the crane's hook", hook.collision_layer == 0
+		and not hook.is_in_group(Augments.ANCHOR_GROUP) and not hook.is_in_group(Augments.WORLD_ANCHOR_GROUP))
 
 
 func _dry_pipe() -> void:

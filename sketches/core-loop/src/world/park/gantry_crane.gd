@@ -2,7 +2,7 @@ extends Node3D
 ## A bridge crane whose hook the harpoon grabs. While the ball hangs from it the motor hauls the
 ## bridge along its rails at `haul_mps`, and the trolley takes `share` of the equal and opposite of
 ## every horizontal push the line gives the ball, so a swing adds to the haul. With nobody on it the
-## motor returns it to park.
+## motor returns it to park. A row with `grab` false leaves the hook out of the harpoon's reach.
 
 const Augments := preload("res://src/movement/augments.gd")
 
@@ -58,10 +58,12 @@ func setup(row: Dictionary, player: Node3D, paint: Callable) -> void:
 	hook = Hook.new()
 	hook.name = "Hook"
 	hook.sync_to_physics = false
-	hook.collision_layer = Augments.WORLD_MASK
+	var grab := bool(row.get("grab", true))
+	hook.collision_layer = Augments.WORLD_MASK if grab else 0
 	hook.collision_mask = 0
-	hook.add_to_group(Augments.ANCHOR_GROUP)
-	hook.add_to_group(Augments.WORLD_ANCHOR_GROUP)
+	if grab:
+		hook.add_to_group(Augments.ANCHOR_GROUP)
+		hook.add_to_group(Augments.WORLD_ANCHOR_GROUP)
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = HOOK_RADIUS
