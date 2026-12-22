@@ -191,7 +191,7 @@ static func dress_wall(parent: Node3D, body: Node3D, kit_id: String, size: Vecto
 	_model(body, kit.model, drop)
 	return func(at: Transform3D, along: Vector3) -> void:
 		var broken := Node3D.new()
-		broken.name = body.name + "_broken"
+		broken.name = body.name + "_rubble"
 		parent.add_child(broken)
 		broken.global_transform = at
 		_model(broken, kit.remains, drop)
