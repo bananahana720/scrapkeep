@@ -5,7 +5,7 @@ extends SceneTree
 # up, first on made-up ground with a slope or a wall behind the ball, then in every park: where a run starts, at
 # the landmark's foot, before its dock, below two sheer walls and at places players reported.
 # PLANT --plant-whole-ball -> [flat ground: the lens stays over the ground]
-# PLANT --plant-high-ground -> [half the ball stays in sight up to 20 degrees up]
+# PLANT --plant-high-ground -> [most of the ball stays in sight up to 20 degrees up]
 # PLANT --plant-near-drop -> [over the edge and down: most of the ball stays in sight up to 20 degrees up]
 # PLANT --plant-no-ease -> [flat ground: the picture never steps]
 # PLANT --plant-low-lens -> [before a sheer wall the ball leaves the crosshair free]
@@ -248,7 +248,7 @@ func _in_sight(label: String, drops: Array, height: Callable) -> void:
 				if out.least < least:
 					least = out.least
 					note = "z %.0f, %.0f degrees up, %d m/s" % [at.y, degrees, speed]
-	t.check("%s: half the ball stays in sight up to 20 degrees up" % label, least >= 0.5, "%.0f%% at %s" % [least * 100.0, note])
+	t.check("%s: most of the ball stays in sight up to 20 degrees up" % label, least >= 0.75, "%.0f%% at %s" % [least * 100.0, note])
 
 
 # A ball that rolls over the edge of a drop leaves the ground there and lands farther down.
