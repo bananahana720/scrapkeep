@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { CLOUD_LINUX_GODOT, godotStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const root = REPO_ROOT;
 const sketch = path.join(root, "sketches/core-loop");
@@ -424,4 +425,9 @@ async function main() {
   process.exit(result.measured ? (result.pass ? 0 : 1) : 2);
 }
 
-if (isMain(import.meta.url)) await main();
+if (isMain(import.meta.url)) {
+  if (process.argv.includes("--run")) {
+    await enterQueue({ cores: CORES.fast, kind: "headless", label: "pacing" });
+  }
+  await main();
+}

@@ -21,6 +21,7 @@ import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp as compileGlob, parseTsv } from "./lib/fs-walk.mjs";
 import { gitOptional } from "./lib/git.mjs";
 import { resolveGodotBinary, scratchHomeEnv, userDataEnv } from "./lib/godot-runtime.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const root = REPO_ROOT;
 const TIMINGS_FILE = path.join(root, "scripts", "sketch-fast.timings.json");
@@ -1412,4 +1413,7 @@ async function main() {
   process.exit(receiptFailure ?? (ok ? 0 : 1));
 }
 
-if (isMain(import.meta.url)) main();
+if (isMain(import.meta.url)) {
+  await enterQueue({ cores: CORES.fast, kind: "headless", label: "smoke" });
+  main();
+}

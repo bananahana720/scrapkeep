@@ -7,6 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { copySave, savePath, userDir, launch } from "./lib/play-runtime.mjs";
 import { checkRenderLog } from "./lib/render-errors.mjs";
 import { privateSink } from "./lib/film-sink.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 function gamescopeNode(pid, env) {
   const dump = JSON.parse(execFileSync("pw-dump", ["-N"], { env, maxBuffer: 1 << 28 }));
@@ -107,6 +108,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
   if (!Number.isSafeInteger(fps) || fps <= 0) throw new Error("Invalid fps");
   const src = opts.save && savePath(opts.save);
   if (src && !existsSync(path.join(src, "run.json"))) throw new Error("Missing run.json in " + src);
+  await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "film" });
   const out = path.resolve(folder);
   mkdirSync(path.dirname(out), { recursive: true });
   mkdirSync(out);

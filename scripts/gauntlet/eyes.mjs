@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 
 import { ensureStems } from "../stems-sync.mjs";
 import { honestFlags, loadLanes, selectHighlight, verifyBarProvenance } from "./gate.mjs";
+import { CORES, enterQueue } from "../lib/queue.mjs";
 export { loadLanes, verifyBarProvenance };
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -858,6 +859,9 @@ export function main(argv = process.argv.slice(2)) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (["lane", "capture"].includes(process.argv[2])) {
+    await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "eyes" });
+  }
   try {
     process.exitCode = main();
   } catch (err) {
