@@ -173,7 +173,7 @@ func _check_hints() -> void:
 		var beat := Achievements.beat_of(id)
 		_report("save %s's story for the reward" % def.display_name, def.starter or (beat != "" and not hint.contains(beat) and Achievements.toast_text(id).ends_with("\n" + beat)), hint)
 	_report("hint with no row", ClassCard.unlock_hint(_stub("no_such_pilot"), null) == "", "unknown pilot")
-	_report("hint Rivet label", ClassCard.unlock_hint(_game.flow.classes[1], _game.progress) == "Open the cage. The runner never clocked out.", "class row label")
+	_report("hint Rivet label", ClassCard.unlock_hint(_game.flow.classes[1], _game.progress) == "Open the cage. The machinist never clocked out.", "class row label")
 	_report("hint Kest text", ClassCard.unlock_hint(_game.flow.classes[2], _game.progress) == String(_game.flow.classes[2].unlock["label"]), "class row label")
 	_report("hint Tarn text", ClassCard.unlock_hint(_game.flow.classes[3], _game.progress) == "Rout Brindle. Somebody signs on the day he falls.", "class row label")
 	var by_id := {}

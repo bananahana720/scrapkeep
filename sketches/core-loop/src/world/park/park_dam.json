@@ -201,7 +201,7 @@
   {"id": "incline_cache", "activity": "cracked_cache", "site": "construction_incline", "at": [-44, 255], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
  ],
  "rescue_rows": [
-  {"id": "rivet_cage", "site": "headrace_step_1", "at": [142, -316], "face": [-1, 0], "quest": "rivet", "pilot": "runner_gunner", "prompt": "free the runner"}
+  {"id": "rivet_cage", "site": "headrace_step_1", "at": [142, -316], "face": [-1, 0], "quest": "rivet", "pilot": "runner_gunner", "prompt": "free the machinist"}
  ],
  "sunk_rows": [
   {"id": "headrace_skin", "rect": [107, -248, 42, 466], "drop_m": 6},
