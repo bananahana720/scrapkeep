@@ -24,8 +24,8 @@ const NEAR_M := 90.0
 # How far past the lake its mirror still shows the cave. Farther rock only stands in the haze.
 const CAVE_M := 140.0
 # What of the cave stands in the water: its lit air as it is, its rock in a plain dress.
-# The light of the fixed lamps stays out: along the top of a bank it leaves a row of bright dashes one pixel high.
-const LIT_AIR := ["SkylightShaft_*", "LightShafts", "BucketLight"]
+# The pools of light under the lamps stay out: along the top of a bank they leave a row of bright dashes one pixel high.
+const LIT_AIR := ["SkylightShaft_*", "LightShafts"]
 const ROOF := {"BrokenArch": true, "PendantStone": true, "Vault*": false}
 const GLOOM := Color(0.016, 0.0135, 0.0135)
 const BALL_PART_M := 0.6
@@ -150,11 +150,7 @@ func _copy_cave() -> void:
 		_cave_parts[next]["surfaces"] = range(mesh.get_surface_count()).map(func(i: int) -> Array: return mesh.surface_get_arrays(i))
 		_cave_parts[next].erase("mesh")
 	elif not _cave_parts.is_empty():
-		_cave_task = WorkerThreadPool.add_task(CaveCopy.join.bind(_cave_parts, _box.get_center(), _cave_reach(), _cave_copy), false, "still lake cave")
-
-
-func _cave_reach() -> float:
-	return _box.grow(CAVE_M).size.length() * 0.5
+		_cave_task = WorkerThreadPool.add_task(CaveCopy.join.bind(_cave_parts, _box.get_center(), _box.grow(CAVE_M).size.length() * 0.5, _cave_copy), false, "still lake cave")
 
 
 func _add_rock(label: String, arrays: Array) -> void:
@@ -165,7 +161,6 @@ func _add_rock(label: String, arrays: Array) -> void:
 	var skin := ShaderMaterial.new()
 	skin.shader = ROCK
 	skin.set_shader_parameter("water_y", _level)
-	skin.set_shader_parameter("near", Vector3(_box.get_center().x, _box.get_center().y, _cave_reach()))
 	var twin := MeshInstance3D.new()
 	twin.name = label
 	twin.mesh = rock
@@ -552,7 +547,7 @@ func _raise_posts(hooks: Array[Transform3D], notes: Array[Color]) -> void:
 
 # A strip of wet stone and a thin line of light along the water's edge.
 func _lay_shore() -> void:
-	# Without the banks the mirror would show its empty background between the roof and the water's far edge.
+	# The banks shut the mirror in all round. Where nothing is drawn it can show a bright sky.
 	var banks := []
 	banks.resize(Mesh.ARRAY_MAX)
 	banks[Mesh.ARRAY_VERTEX] = _shore_strip["banks"]

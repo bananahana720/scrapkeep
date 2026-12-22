@@ -7,8 +7,6 @@ render_mode unshaded, cull_back, fog_disabled;
 // UV2 holds the heights between which the wall of a hole goes from gloom to the day outside, or nothing.
 uniform float water_y = 0.0;
 uniform vec3 stone = vec3(0.024, 0.0185, 0.0135);
-// The lake's middle and how far round it the rock is drawn. Some of these meshes run on for a kilometre.
-uniform vec3 near = vec3(0.0, 0.0, 1e6);
 varying vec3 place;
 
 void vertex() {
@@ -18,7 +16,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (place.y < water_y || distance(place.xz, near.xy) > near.z) {
+	if (place.y < water_y) {
 		discard;
 	}
 	float beds = world_patch(vec2(place.x - place.z, place.y * 2.6) / 7.0);

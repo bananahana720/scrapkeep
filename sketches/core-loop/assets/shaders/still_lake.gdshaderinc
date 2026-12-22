@@ -4,7 +4,7 @@
 // What moves the still lake, shared by the water and by the lamps that hang over it. src/presentation/still_lake.gd
 // fills these in. Times are seconds on the lake's own clock.
 uniform float clock = 0.0;
-// The ball's way over the water, the newest point first: x, z, when it was there, its speed. Speed 0 parts two ways.
+// The ball's way over the water, the newest point first: x, z, when it was there, its speed. Speed 0 begins a new way.
 uniform vec4 way[48];
 uniform int way_count = 0;
 // x, z, when it began, how hard.
@@ -58,7 +58,7 @@ vec2 lake_stir(vec2 at, float pixel) {
 	for (int i = 0; i + 1 < way_count; i++) {
 		vec4 a = way[i];
 		vec4 b = way[i + 1];
-		if (b.w <= 0.0) {
+		if (a.w <= 0.0) {
 			continue;
 		}
 		vec2 ab = b.xy - a.xy;
@@ -69,7 +69,7 @@ vec2 lake_stir(vec2 at, float pixel) {
 			nearest = far;
 			out_way = off;
 			age = clock - mix(a.z, b.z, u);
-			speed = mix(max(a.w, b.w), b.w, u);
+			speed = mix(a.w, b.w, u);
 		}
 	}
 	if (age < WAKE_SECONDS) {

@@ -152,6 +152,9 @@ func _edge() -> void:
 		t.check("it runs along the shore and nowhere else", points.size() > 1000 and off == 0, "%d of %d off" % [off, points.size()])
 		var banks := lake.get_node("Roof/Banks") as MeshInstance3D
 		t.check("the mirror has the banks, and no other eye", banks != null and banks.layers == StillLake.MIRROR_BIT)
+		if banks != null:
+			var corners: PackedVector3Array = banks.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			t.check("a lid shuts them from above", Array(corners.slice(-6)).all(func(corner: Vector3) -> bool: return is_equal_approx(corner.y, banks.get_aabb().end.y)))
 		t.check("they stand all round behind the lake, higher than the roof", banks != null and banks.get_aabb().encloses(AABB(Vector3(-160, level + 1.0, 50), Vector3(330, 40, 230))))
 	_drop(lake, ball)
 
