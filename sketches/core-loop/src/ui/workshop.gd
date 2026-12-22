@@ -7,6 +7,7 @@ const StationStrip := preload("res://src/ui/station_strip.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
+const MomentWatch := preload("res://src/core/moment_watch.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
@@ -67,6 +68,10 @@ func setup(game_ref) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	bubble = MossBubble.new()
 	add_child(bubble)
+	var lines := MomentWatch.new()
+	add_child(lines)
+	lines.setup(game, bubble)
+	game.ctx.lines = lines
 	station_prompt.name = "StationPrompt"
 	station_prompt.visible = false
 	station_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE

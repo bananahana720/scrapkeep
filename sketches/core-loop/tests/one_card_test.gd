@@ -473,7 +473,7 @@ func _check_empty_boxes() -> void:
 
 	# The opening crew ticket folds: its plate leaves with its words.
 	var line := Label.new()
-	line.text = "His boots are here."
+	line.text = "Boots are here. They aren’t."
 	var ticket := CrewTicket.new(line, 424.0, 64.0)
 	var blank := CrewTicket.new(Label.new(), 424.0, 64.0)
 	root.add_child(ticket)

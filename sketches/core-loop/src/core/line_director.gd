@@ -1,0 +1,518 @@
+extends RefCounted
+
+# Who speaks, and when. It is told what happened and what this instant is like, and answers
+# with one line row or nothing. It draws nothing and plays nothing: whoever asks shows and
+# voices the row. A moment waits a few seconds for a free instant and is then gone, so no
+# line is ever saved up. Silence is the normal state.
+
+# A moment that was let go without a line, and what stood in its way last.
+signal dropped(moment: String, why: String)
+
+const RunFacts := preload("res://src/core/run_facts.gd")
+const MomentRows := preload("res://src/core/moment_rows.gd")
+const ThingRows := preload("res://src/core/thing_rows.gd")
+
+const MOMENTS := MomentRows.ROWS
+
+const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
+const CREWS := ["pump_crew", "flume_crew", "dig_crew", "caisson_crew", "roost_crew", "crown_watch"]
+const BOSSES := ["brindle", "waking", "mind"]
+const OTHER_SIDE := MomentRows.OTHER_SIDE
+
+const REST_MIN := 30.0
+const REST_SPREAD := 16
+const QUIET_ACT := 4
+const HIT_QUIET := 1.0
+const PLACE_QUIET := 10.0
+const WORDS := 12
+const RESTS := 2
+# A line that rests this many runs is said once ever.
+const ONCE := 99
+const SOUND_GAP := 4.0
+# The rest after a line that was taken down before it could be read.
+const CUT_REST := 3.0
+const PAIR_ODDS := 3
+# Facts counted here, from what this run has heard: the lines that asked for each.
+const COUNTED := ["name_slips", "packed"]
+# A row's "family" holds its marks, with ";" between them, all about this run. For one speaker:
+# "once:x" (or a bare name) one such line, "max<n>:x" n of them, "near:x" the next NEAR lines do
+# not carry it, "not<n>:x" after n-1 lines in a row with it the next is without it, "lead:x" one
+# such line, and until it is heard it goes before the speaker's other quiet lines, "before:m" not
+# once a line of the moment m was heard and "after:m" only then. "gap:self": not if the last
+# line was this speaker's. "all<n>:x": n such lines from everybody together. A moment that is
+# "fixed" counts for the marks and is never held back by them.
+const NEAR := 2
+# How many of a speaker's last lines are kept for the marks: "not<n>" reaches n-1 back.
+const KEPT := 8
+
+# The run each line was last heard in, by id. The caller keeps it from run to run.
+var heard := {}
+# speaker -> the marks of the last NEAR lines of theirs heard in this run. The caller may keep it.
+var recent := {}
+# What the last row was picked over, for a written record of a run.
+var last_pick := {}
+
+var _rows_by_moment := {}
+var _run_seed := 0
+var _run_no := 1
+var _waiting := {}
+var _rest := 0.0
+var _said := 0
+var _since_hit := INF
+var _since_sound := INF
+var _place_age := INF
+var _since := {}
+var _used_in_act := {}
+var _last_speaker := ""
+# The last line said, and the lines that have to come again.
+var _last := {}
+var _again: Array = []
+var _answered := false
+var _all_rows: Array = []
+
+
+func _init(rows: Array = []) -> void:
+	_all_rows = rows
+	for row in rows:
+		var moment := String(row.get("moment", ""))
+		if not _rows_by_moment.has(moment):
+			_rows_by_moment[moment] = []
+		(_rows_by_moment[moment] as Array).append(row)
+
+
+# run_seed decides between equals; run_no counts runs, for lines that rest between them.
+func start_run(run_seed: int, run_no: int, heard_so_far: Dictionary) -> void:
+	_run_seed = run_seed
+	_run_no = run_no
+	heard = heard_so_far
+	recent = {}
+	last_pick = {}
+	_waiting.clear()
+	_rest = 0.0
+	_said = 0
+	_since_hit = INF
+	_since_sound = INF
+	_place_age = INF
+	_since.clear()
+	_used_in_act.clear()
+	_last_speaker = ""
+	_last = {}
+	_again.clear()
+	_answered = false
+
+
+# A new park, or the same one again: what happened before it is over.
+func enter_place() -> void:
+	for moment in _waiting:
+		dropped.emit(moment, "left the park")
+	_waiting.clear()
+	_place_age = 0.0
+
+
+func notice(moment: String, detail: Dictionary = {}) -> void:
+	if MOMENTS.has(moment):
+		_waiting[moment] = {"age": 0.0, "detail": detail, "why": "no free instant"}
+
+
+func forget(moment: String) -> void:
+	_waiting.erase(moment)
+
+
+func waiting() -> bool:
+	return not (_waiting.is_empty() and _again.is_empty())
+
+
+func is_waiting(moment: String) -> bool:
+	return _waiting.has(moment)
+
+
+# Whether the line just said is one that has to be read.
+func must_be_read(row: Dictionary, moment: String) -> bool:
+	return MOMENTS[moment].get("must_read", false) or question(row) != ""
+
+
+# The line just said was taken down before it could be read: it was not said, and it comes
+# again at the next quiet moment.
+func cut() -> void:
+	if _last.is_empty():
+		return
+	var row: Dictionary = _last.row
+	if _last.was < 0:
+		heard.erase(row.id)
+	else:
+		heard[row.id] = _last.was
+	(recent.get(row.speaker, []) as Array).pop_back()
+	_last_speaker = ""
+	_again.append({"row": row, "moment": _last.moment})
+	_rest = minf(_rest, CUT_REST)
+	_last = {}
+
+
+# How many of a speaker's lines for a moment have ever been heard.
+func told_of(moment: String, speaker: String) -> int:
+	return _rows_by_moment.get(moment, []).filter(func(row): return row.speaker == speaker and heard.has(row.id)).size()
+
+
+static func is_other_side(speaker: String) -> bool:
+	return speaker.get_slice("_", 0) in OTHER_SIDE
+
+
+func hit() -> void:
+	_since_hit = 0.0
+
+
+# Somebody else put words up: the rest starts from those too.
+func spoke(act := 1) -> void:
+	_rest = maxf(_rest, _draw_rest(act))
+
+
+# A sound without words has its own, faster rule.
+func claim_sound(speaking: bool) -> bool:
+	if speaking or _since_sound < SOUND_GAP:
+		return false
+	_since_sound = 0.0
+	return true
+
+
+# `scene` says what this instant is like, see moment_watch.gd. Clocks always run; the scene is
+# only read while a moment is waiting.
+func step(delta: float, scene: Dictionary = {}) -> Dictionary:
+	_rest = maxf(0.0, _rest - delta)
+	_since_hit += delta
+	_since_sound += delta
+	_place_age += delta
+	for moment in _since:
+		_since[moment] += delta
+	for moment in _waiting.keys():
+		_waiting[moment].age += delta
+		if _waiting[moment].age > float(MOMENTS[moment].wait):
+			dropped.emit(moment, _waiting[moment].why)
+			_waiting.erase(moment)
+	if not waiting():
+		return {}
+	var blocker := _blocker(scene)
+	if blocker == "":
+		var again := _come_again(scene)
+		if not again.is_empty():
+			return again
+		return _pick(scene) if not _waiting.is_empty() else {}
+	for moment in _waiting:
+		_waiting[moment].why = blocker
+	return {}
+
+
+# What stands in the way of any line at all, or "".
+func _blocker(scene: Dictionary) -> String:
+	if _rest > 0.0:
+		return "resting after a line"
+	if _since_hit < HIT_QUIET:
+		return "just hit"
+	if _place_age < PLACE_QUIET:
+		return "just arrived"
+	if scene.get("speaking", false):
+		return "somebody speaking"
+	return "in the air or on a ride" if scene.get("aloft", false) else ""
+
+
+# A line that was cut comes before anything new, once the screen is its own and no fight is on.
+func _come_again(scene: Dictionary) -> Dictionary:
+	if not scene.get("free", false) or scene.get("fighting", false):
+		return {}
+	for kept in _again:
+		var speaker := String(kept.row.speaker)
+		if speaker in PILOTS and speaker != scene.get("pilot", ""):
+			continue
+		last_pick = {"row": kept.row, "moment": kept.moment, "detail": {}, "over": [], "also_waiting": _waiting.keys()}
+		_said_now(kept.row, kept.moment, scene)
+		return kept.row
+	return {}
+
+
+# What saying a line changes.
+func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
+	_last = {"row": row, "moment": moment, "was": int(heard.get(row.id, -1))}
+	_again = _again.filter(func(kept): return kept.row.id != row.id)
+	heard[row.id] = _run_no
+	var marks: Array = recent.get(row.speaker, [])
+	marks.append(String(row.get("family", "")).split(";", false))
+	recent[row.speaker] = marks.slice(-KEPT)
+	_last_speaker = row.speaker
+	_said += 1
+	_rest = maxf(_draw_rest(int(scene.get("act", 1))), MOMENTS[moment].get("hush", {}).get(row.speaker, 0.0))
+	var used := "%s/%d" % [moment, int(scene.get("act", 1))]
+	_used_in_act[used] = int(_used_in_act.get(used, 0)) + 1
+	_since[moment] = 0.0
+	_answered = _is_answer(MOMENTS[moment])
+
+
+func _pick(scene: Dictionary) -> Dictionary:
+	var pair_waits := _pair_waits(scene)
+	var owed := first_call_due(scene)
+	var counts := _counts()
+	var candidates: Array = []
+	for moment in _waiting:
+		var rule: Dictionary = MOMENTS[moment]
+		var why := ""
+		if _spent(moment, rule, scene):
+			why = "had its share for now"
+		elif _answered and _is_answer(rule):
+			why = "an answer came just before"
+		elif moment == "pair_setup" and owed:
+			why = "the opening comes first"
+		elif rule.get("odds", false) and not _odds(moment, scene):
+			why = "not in this run"
+		_waiting[moment].why = why if why != "" else "no line fits"
+		if why != "":
+			continue
+		var facts: Dictionary = (scene.get("facts", {}) as Dictionary).merged(_waiting[moment].detail, true)
+		facts.merge(counts, true)
+		for row in _in_turn(moment, rule, scene):
+			var speaker := String(row.speaker)
+			if pair_waits and moment != "pair_setup" and not _leads(rule) and speaker == scene.get("pilot", ""):
+				continue
+			if not _fits(row, rule, facts, scene):
+				continue
+			var other_side := is_other_side(speaker)
+			var room := "free_urgent" if rule.get("in_fight", false) else ("free_fight" if other_side else "free")
+			if not scene.get(room, false):
+				_waiting[moment].why = "the screen is taken"
+			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side):
+				_waiting[moment].why = "in a fight"
+			else:
+				candidates.append(_ranked(row, moment, rule))
+	if candidates.is_empty():
+		return {}
+	_let_lead(candidates)
+	candidates.sort_custom(_before)
+	var best: Dictionary = candidates[0]
+	var row: Dictionary = best.row
+	last_pick = {"row": row, "moment": best.moment, "detail": _waiting[best.moment].detail,
+		"over": candidates.slice(1).map(func(c): return c.row.id),
+		"also_waiting": _waiting.keys().filter(func(m): return m != best.moment)}
+	_said_now(row, best.moment, scene)
+	# Whatever else happened in the same breath is not saved for later.
+	for moment in _waiting.keys():
+		if moment == best.moment or not MOMENTS[moment].get("first", false):
+			if moment != best.moment:
+				dropped.emit(moment, "%s was picked" % row.id)
+			_waiting.erase(moment)
+	return row
+
+
+static func _leads(rule: Dictionary) -> bool:
+	return rule.get("first_call", false) or rule.get("first", false)
+
+
+# What a row still owes an answer to, or "".
+static func question(row: Dictionary) -> String:
+	for need in row.get("needs", []):
+		if String(need).begins_with("not_yet="):
+			return String(need).trim_prefix("not_yet=")
+	return ""
+
+
+# One answer an evening, and the earliest one still owed goes first.
+func _out_of_turn(asked: String, facts: Dictionary) -> bool:
+	if facts.get("told_tonight", false):
+		return true
+	for earlier in MomentRows.QUESTIONS:
+		if earlier == asked:
+			return false
+		if earlier in facts.get("not_yet", []) and not _all_rows.any(func(row): return question(row) == earlier and heard.has(row.id)):
+			return true
+	return false
+
+
+# A speaker with a quiet line that leads says it before their other quiet lines.
+func _let_lead(candidates: Array) -> void:
+	var leading := {}
+	for c in candidates:
+		if MOMENTS[c.moment].get("quiet", false) and _leads_quiet(c.row):
+			leading[c.row.speaker] = true
+	for i in range(candidates.size() - 1, -1, -1):
+		var c: Dictionary = candidates[i]
+		if leading.has(c.row.speaker) and MOMENTS[c.moment].get("quiet", false) and not _leads_quiet(c.row):
+			candidates.remove_at(i)
+
+
+static func _leads_quiet(row: Dictionary) -> bool:
+	return Array(String(row.get("family", "")).split(";", false)).any(func(mark): return mark.begins_with("lead:"))
+
+
+static func _is_answer(rule: Dictionary) -> bool:
+	return not (rule.get("quiet", false) or rule.get("set_piece", false))
+
+
+# The rows that may be looked at now: of a moment told in order, only the next one.
+func _in_turn(moment: String, rule: Dictionary, scene: Dictionary) -> Array:
+	var rows: Array = _rows_by_moment.get(moment, [])
+	if not rule.get("first_call", false):
+		return rows
+	for row in rows:
+		if row.speaker == scene.get("pilot", "") and not heard.has(row.id):
+			return [row]
+	return []
+
+
+func _counts() -> Dictionary:
+	var counts := {}
+	for fact in COUNTED:
+		counts[fact] = 0
+	for row in _all_rows:
+		if int(heard.get(row.id, -1)) != _run_no:
+			continue
+		for need in row.get("needs", []):
+			var fact := String(need).get_slice(">", 0).get_slice("=", 0)
+			if fact in COUNTED:
+				counts[fact] = int(counts.get(fact, 0)) + 1
+	return counts
+
+
+# Whether one of the line's marks shuts it out for now.
+func _marked_out(speaker: String, family: String) -> bool:
+	var lately: Array = recent.get(speaker, [])
+	for mark in family.split(";", false):
+		var kind := mark.get_slice(":", 0) if ":" in mark else "once"
+		var about := mark.get_slice(":", 1)
+		var shut := false
+		if kind == "near":
+			shut = lately.slice(-NEAR).any(func(marks): return mark in marks)
+		elif kind.begins_with("not"):
+			var back := int(kind.trim_prefix("not")) - 1
+			shut = lately.size() >= back and lately.slice(-back).all(func(marks): return mark in marks)
+		elif kind == "gap":
+			shut = speaker == _last_speaker
+		elif kind == "before" or kind == "after":
+			shut = _this_run().any(func(row): return row.speaker == speaker and row.moment == about) != (kind == "after")
+		elif kind.begins_with("all"):
+			shut = _carrying(_this_run(), mark) >= int(kind.trim_prefix("all"))
+		else:
+			var own := _this_run().filter(func(row): return row.speaker == speaker)
+			shut = _carrying(own, mark) >= (int(kind.trim_prefix("max")) if kind.begins_with("max") else 1)
+		if shut:
+			return true
+	return false
+
+
+func _this_run() -> Array:
+	return _all_rows.filter(func(row): return int(heard.get(row.id, -1)) == _run_no)
+
+
+static func _carrying(rows: Array, mark: String) -> int:
+	return rows.filter(func(row): return mark in String(row.get("family", "")).split(";", false)).size()
+
+
+func _spent(moment: String, rule: Dictionary, scene: Dictionary) -> bool:
+	if rule.has("every") and float(_since.get(moment, INF)) < float(rule.every):
+		return true
+	return rule.has("per_act") and int(_used_in_act.get("%s/%d" % [moment, int(scene.get("act", 1))], 0)) >= int(rule.per_act)
+
+
+func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictionary) -> bool:
+	if int(heard.get(row.id, -1)) == _run_no or (heard.has(row.id) and int(row.get("rests", RESTS)) >= ONCE):
+		return false
+	var asked := question(row)
+	if asked != "" and _out_of_turn(asked, facts):
+		return false
+	var acts: Array = row.get("act", [])
+	if not acts.is_empty() and not acts.has(int(scene.get("act", 1))):
+		return false
+	var speaker := String(row.speaker)
+	var pilot := String(scene.get("pilot", ""))
+	if speaker in PILOTS and speaker != pilot:
+		return false
+	if speaker in CREWS and speaker != scene.get("crew", ""):
+		return false
+	if speaker in BOSSES and speaker != scene.get("boss", "") and not (speaker in MomentRows.ROAMING and row.has("thing")):
+		return false
+	# A machine or a neighbour speaks when the moment is theirs, or when such a machine is near.
+	if MomentRows.VOICES.has(speaker):
+		var kind := speaker.trim_prefix("fleet_")
+		var by := String(facts.get("by", ""))
+		if by != kind if by != "" else not kind in scene.get("machines", []):
+			return false
+	if String(row.get("pilot", "")) not in ["", pilot]:
+		return false
+	if rule.get("earlier_park", false) and (speaker in CREWS or (MomentRows.VOICES.has(speaker) and not speaker.begins_with("fleet_"))):
+		var here: Array = scene.get("here", [])
+		if (row.get("needs", []) as Array).any(func(need): return String(need).get_slice(">", 0).get_slice("=", 0) in here):
+			return false
+	var place := String(scene.get("place", ""))
+	if not rule.get("first_call", false) and String(row.get("place", "")) not in ["", place]:
+		return false
+	var thing := String(row.get("thing", ""))
+	if thing != "" and not ThingRows.stands(thing, place, facts):
+		return false
+	if not rule.get("fixed", false) and _marked_out(speaker, String(row.get("family", ""))):
+		return false
+	if int(row.get("words", 0)) > int(rule.get("words", WORDS)) and not rule.get("first_call", false):
+		return false
+	var follows := String(row.get("follows", ""))
+	if follows != "" and int(heard.get(follows, _run_no)) >= _run_no:
+		return false
+	return (row.get("needs", []) as Array).all(func(need): return RunFacts.holds(facts, need))
+
+
+# Whether this pilot still owes the line that opens a new game.
+func first_call_due(scene: Dictionary) -> bool:
+	var facts: Dictionary = scene.get("facts", {})
+	for moment in _rows_by_moment:
+		if not MOMENTS.get(moment, {}).get("first_call", false) or told_of(moment, String(scene.get("pilot", ""))) > 0:
+			continue
+		for row in _in_turn(moment, MOMENTS[moment], scene):
+			if (row.get("needs", []) as Array).all(func(need): return RunFacts.holds(facts, need)):
+				return true
+	return false
+
+
+# A pilot's first line in the game has first call: until it is said, that pilot says nothing else.
+func _pair_waits(scene: Dictionary) -> bool:
+	if not _pair_due(scene):
+		return false
+	var pilot := String(scene.get("pilot", ""))
+	return _rows_by_moment.get("pair_setup", []).any(func(row):
+		return row.speaker == pilot and int(heard.get(row.id, -1)) != _run_no \
+			and ((row.get("act", []) as Array).is_empty() or row.act.has(int(scene.get("act", 1)))))
+
+
+func _pair_due(scene: Dictionary) -> bool:
+	return _odds("pair_setup", scene)
+
+
+# Certain on a pilot's first run, later in one run out of PAIR_ODDS.
+func _odds(moment: String, scene: Dictionary) -> bool:
+	return int(scene.get("pilot_runs", 1)) < 2 or posmod(hash([_run_seed, moment]), PAIR_ODDS) == 0
+
+
+func _ranked(row: Dictionary, moment: String, rule: Dictionary) -> Dictionary:
+	var last := int(heard.get(row.id, -1))
+	var specific: int = (row.get("needs", []) as Array).size()
+	if "after:turn" in String(row.get("family", "")).split(";", false):
+		specific += 1
+	for key in ["place", "pilot", "follows", "thing"]:
+		if String(row.get(key, "")) != "" and not (key == "pilot" and row.speaker in PILOTS):
+			specific += 1
+	return {"row": row, "moment": moment, "first": _leads(rule), "specific": specific, "rank": int(rule.rank), "last": last,
+		"fresh": last < 0 or _run_no - last > int(row.get("rests", RESTS)),
+		"draw": hash([_run_seed, String(row.id)])}
+
+
+# A line still resting from an earlier run comes only if nothing else fits.
+static func _before(a: Dictionary, b: Dictionary) -> bool:
+	if a.first != b.first:
+		return a.first
+	if a.fresh != b.fresh:
+		return a.fresh
+	for key in ["specific", "rank"]:
+		if a[key] != b[key]:
+			return a[key] > b[key]
+	for key in ["last", "draw"]:
+		if a[key] != b[key]:
+			return a[key] < b[key]
+	return String(a.row.id) < String(b.row.id)
+
+
+# 30 to 45 seconds, about 45 between lines with the wait for a moment.
+func _draw_rest(act: int) -> float:
+	var rest := REST_MIN + posmod(hash([_run_seed, _said, "rest"]), REST_SPREAD)
+	return rest * 2.0 if act >= QUIET_ACT else rest

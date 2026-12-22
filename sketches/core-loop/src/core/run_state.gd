@@ -900,11 +900,13 @@ func grant_start_mass(amount: float) -> void:
 
 const TRIGGERLESS_SOURCES := ["spark", "hazard"]
 var last_kill_triggerless := false
+var last_kill_source := ""
 var kill_tags := {}
 
 
 func record_kill(kind: String, at: Vector3, scrap_value: int, source := "") -> void:
 	kills += 1
+	last_kill_source = source
 	last_kill_triggerless = source in TRIGGERLESS_SOURCES
 	events.enemy_killed.emit(kind, at, scrap_value)
 	if kind in Roster.SPECIALS: events.special_broken.emit(kind)

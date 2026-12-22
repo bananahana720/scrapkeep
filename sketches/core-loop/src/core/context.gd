@@ -48,6 +48,8 @@ var destructibles: Node
 var rng := RandomNumberGenerator.new()
 var calm := false
 var screen_busy: Node
+# Who speaks when (moment_watch.gd): notice() a moment, claim_sound() before a wordless sound.
+var lines: Node
 var dev := false
 
 var _hit_stop: Callable

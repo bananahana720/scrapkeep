@@ -1,0 +1,661 @@
+extends SceneTree
+
+const T := preload("res://tests/support/t.gd")
+const Director := preload("res://src/core/line_director.gd")
+const LineRows := preload("res://src/core/line_rows.gd")
+const RunFacts := preload("res://src/core/run_facts.gd")
+const MomentRows := preload("res://src/core/moment_rows.gd")
+const ThingRows := preload("res://src/core/thing_rows.gd")
+
+# Who speaks, and when (line_director.gd), with no game around it.
+#
+#   --plant-saves-moments   a moment passed over is kept for later
+#   --plant-never-expires   a moment waits until it can be answered
+#   --plant-no-rest         one line follows another at once
+#   --plant-forgets         what was said is not remembered
+#   --plant-deaf-to-hits    a blow does not hold the line back
+#   --plant-loose-draw      ties are settled by chance
+#   --plant-answers-back    one answer follows another
+#   --plant-any-thing       a line points at a thing that is not there
+#   --plant-any-order       the opening is told in any order
+#   --plant-wrong-thing     a shipped line names a thing that stands nowhere
+#   --plant-wrong-fact      a shipped line asks for a fact nobody sets
+#   --plant-no-marks        marks hold no line back
+#   --plant-all-at-once     the evening's lines come in any number and order
+#   --plant-any-park        a crew remarks on a choice made where it stands
+#   --plant-no-lead         a leading line waits its turn like any other
+#   --plant-old-ties        a line changed by the turn is no more specific for it
+
+const HZ := [60.0, 90.0, 120.0]
+const RUNS := 200
+const RUN_S := 900.0
+const STEP := 0.5
+
+var _t := T.new("line_director_test")
+
+
+class SavesMoments extends Director:
+	func _pick(scene: Dictionary) -> Dictionary:
+		var kept := _waiting.duplicate(true)
+		var row := super(scene)
+		if not row.is_empty():
+			_waiting = kept
+			_waiting.erase(row.moment)
+			_rest = 0.0
+		return row
+
+
+class NeverExpires extends Director:
+	func step(delta: float, scene: Dictionary = {}) -> Dictionary:
+		for moment in _waiting:
+			_waiting[moment].age = 0.0
+		return super(delta, scene)
+
+
+class NoRest extends Director:
+	func _draw_rest(_act: int) -> float:
+		return 0.0
+
+
+class Forgets extends Director:
+	func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictionary) -> bool:
+		heard.erase(row.id)
+		return super(row, rule, facts, scene)
+
+
+class DeafToHits extends Director:
+	func hit() -> void:
+		pass
+
+
+class LooseDraw extends Director:
+	func _ranked(row: Dictionary, moment: String, rule: Dictionary) -> Dictionary:
+		var out := super(row, moment, rule)
+		out.draw = randi()
+		return out
+
+
+class AnswersBack extends Director:
+	func _spent(moment: String, rule: Dictionary, scene: Dictionary) -> bool:
+		_answered = false
+		return super(moment, rule, scene)
+
+
+class AnyThing extends Director:
+	func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictionary) -> bool:
+		var bare := row.duplicate()
+		bare.erase("thing")
+		return super(bare, rule, facts, scene)
+
+
+class AnyOrder extends Director:
+	func _in_turn(moment: String, _rule: Dictionary, _scene: Dictionary) -> Array:
+		var rows: Array = _rows_by_moment.get(moment, []).duplicate()
+		rows.reverse()
+		return rows
+
+
+class NoMarks extends Director:
+	func _marked_out(_speaker: String, _family: String) -> bool:
+		return false
+
+
+class AllAtOnce extends Director:
+	func _out_of_turn(_asked: String, _facts: Dictionary) -> bool:
+		return false
+
+
+class AnyPark extends Director:
+	func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictionary) -> bool:
+		return super(row, rule, facts, scene.merged({"here": []}, true))
+
+
+class NoLead extends Director:
+	func _let_lead(_candidates: Array) -> void:
+		pass
+
+
+class OldTies extends Director:
+	func _ranked(row: Dictionary, moment: String, rule: Dictionary) -> Dictionary:
+		var out := super(row, moment, rule)
+		if "after:turn" in String(row.get("family", "")):
+			out.specific -= 1
+		return out
+
+
+func _initialize() -> void:
+	_one_moment_one_line()
+	_late_is_gone()
+	_many_runs()
+	_same_run_same_lines()
+	_specific_and_rested()
+	_who_may_speak()
+	_gates()
+	_turns()
+	_jokes_and_things()
+	_marks()
+	_turn()
+	_evenings()
+	_opening()
+	_first_call()
+	_facts()
+	_shipped_rows()
+	quit(_t.verdict())
+
+
+func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Director:
+	var script = Director
+	var plants := {"--plant-saves-moments": SavesMoments, "--plant-never-expires": NeverExpires,
+		"--plant-no-rest": NoRest, "--plant-forgets": Forgets, "--plant-deaf-to-hits": DeafToHits,
+		"--plant-loose-draw": LooseDraw, "--plant-answers-back": AnswersBack, "--plant-any-thing": AnyThing,
+		"--plant-any-order": AnyOrder, "--plant-no-marks": NoMarks, "--plant-all-at-once": AllAtOnce,
+		"--plant-any-park": AnyPark, "--plant-no-lead": NoLead, "--plant-old-ties": OldTies}
+	for plant in plants:
+		if T.plant_active(plant):
+			script = plants[plant]
+	var director: Director = script.new(rows)
+	director.start_run(seed_of_run, run_no, heard.duplicate())
+	return director
+
+
+static func _row(id: String, moment: String, speaker := "moss", extra := {}) -> Dictionary:
+	var row := {"id": id, "speaker": speaker, "moment": moment, "text": "Line.", "words": 1}
+	row.merge(extra, true)
+	return row
+
+
+static func _scene(extra := {}) -> Dictionary:
+	var scene := {"free": true, "free_fight": true, "free_urgent": true, "machines": [], "speaking": false, "fighting": false, "aloft": false,
+		"act": 1, "pilot": "sable", "pilot_runs": 1, "crew": "pump_crew", "boss": "",
+		"place": "park_dam", "facts": {}}
+	scene.merge(extra, true)
+	return scene
+
+
+# Steps for `seconds` and returns every row said, in order.
+func _play(director: Director, seconds: float, scene := _scene(), delta := 0.1) -> Array:
+	var said: Array = []
+	for i in int(round(seconds / delta)):
+		var row := director.step(delta, scene)
+		if not row.is_empty():
+			said.append(row.id)
+	return said
+
+
+func _one_moment_one_line() -> void:
+	var director := _director([_row("a", "flight_long"), _row("b", "near_miss")])
+	director.notice("flight_long")
+	director.notice("near_miss")
+	var said := _play(director, 0.1)
+	_t.eq("two moments in one frame give one line", said, ["a"])
+	said = _play(director, 120.0)
+	_t.eq("the one passed over is never said later", said, [])
+
+
+func _late_is_gone() -> void:
+	for hz in HZ:
+		var director := _director([_row("a", "flight_long")])
+		var let_go: Array = []
+		director.dropped.connect(func(moment: String, why: String): let_go.append("%s: %s" % [moment, why]))
+		director.notice("flight_long")
+		var said := _play(director, 3.0, _scene({"aloft": true}), 1.0 / hz)
+		said.append_array(_play(director, 60.0, _scene(), 1.0 / hz))
+		_t.eq("a line that waited too long is dropped at %d Hz" % int(hz), said, [])
+		_t.eq("and it says why at %d Hz" % int(hz), let_go, ["flight_long: in the air or on a ride"])
+		director.notice("flight_long")
+		said = _play(director, 1.5, _scene({"aloft": true}), 1.0 / hz)
+		said.append_array(_play(director, 0.2, _scene(), 1.0 / hz))
+		_t.eq("a moment still fresh is answered on landing at %d Hz" % int(hz), said, ["a"])
+
+
+func _many_runs() -> void:
+	var rows: Array = []
+	var moments := ["flight_long", "near_miss", "quiet_long", "low_health"]
+	for moment in moments:
+		for i in 40:
+			rows.append(_row("%s.%d" % [moment, i], moment))
+	var repeats := 0
+	var soon_after_hit := 0
+	var gaps: Array[float] = []
+	var shortest := INF
+	for run in RUNS:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = run
+		var director := _director(rows, run)
+		var said := {}
+		var last_line := -INF
+		var last_hit := -INF
+		var clock := 0.0
+		while clock < RUN_S:
+			clock += STEP
+			if rng.randf() < STEP / 20.0:
+				director.hit()
+				last_hit = clock - STEP
+				director.notice("low_health")
+			if rng.randf() < STEP / 8.0:
+				director.notice(moments[rng.randi_range(0, 2)])
+			var row := director.step(STEP, _scene({"act": 1 + int(clock / (RUN_S / 3.0))}))
+			if row.is_empty():
+				continue
+			if said.has(row.id):
+				repeats += 1
+			said[row.id] = true
+			if clock - last_hit < Director.HIT_QUIET:
+				soon_after_hit += 1
+			if last_line > -INF:
+				gaps.append(clock - last_line)
+				shortest = minf(shortest, clock - last_line)
+			last_line = clock
+	var total := 0.0
+	for gap in gaps:
+		total += gap
+	var mean := total / maxf(1.0, gaps.size())
+	_t.eq("%d runs: no line twice in a run" % RUNS, repeats, 0)
+	_t.eq("%d runs: no line within a second of a hit" % RUNS, soon_after_hit, 0)
+	_t.check("%d runs: an average rest of 30 to 60 s" % RUNS, mean >= 30.0 and mean <= 60.0, "%.1f s over %d gaps" % [mean, gaps.size()])
+	_t.check("%d runs: never under 30 s of rest" % RUNS, shortest >= Director.REST_MIN, "%.1f s" % shortest)
+
+
+func _same_run_same_lines() -> void:
+	var rows: Array = []
+	for i in 12:
+		rows.append(_row("near.%d" % i, "quiet_long"))
+	var lines := func(seed_of_run: int) -> Array:
+		var director := _director(rows, seed_of_run)
+		var said: Array = []
+		for i in 6:
+			director.notice("quiet_long")
+			said.append_array(_play(director, 90.0))
+		return said
+	_t.eq("the same run number gives the same lines", lines.call(41), lines.call(41))
+	var differ := false
+	for seed_of_run in [42, 43, 44, 45]:
+		differ = differ or lines.call(seed_of_run) != lines.call(41)
+	_t.check("another run number gives other lines", differ)
+
+
+func _specific_and_rested() -> void:
+	var rows := [_row("plain", "same_hole"), _row("third", "same_hole", "moss", {"needs": ["count>=3"]})]
+	var director := _director(rows)
+	director.notice("same_hole", {"count": 3})
+	_t.eq("the line that needs more wins", _play(director, 0.1), ["third"])
+	director = _director(rows)
+	director.notice("same_hole", {"count": 2})
+	_t.eq("a need that is not met shuts its line out", _play(director, 0.1), ["plain"])
+
+	rows = [_row("old", "near_miss"), _row("new", "near_miss")]
+	director = _director(rows, 7, {"old": 2, "new": 4}, 6)
+	director.notice("near_miss")
+	_t.eq("a rested line comes before one still resting", _play(director, 0.1), ["old"])
+	director = _director(rows, 7, {"old": 5, "new": 5}, 6)
+	director.notice("near_miss")
+	_t.eq("a resting line comes when nothing else fits", _play(director, 0.1).size(), 1)
+
+	rows = [_row("first", "back_again"), _row("second", "back_again", "moss", {"follows": "first"})]
+	director = _director(rows)
+	director.notice("back_again")
+	_t.eq("a line that follows waits for the run after", _play(director, 0.1), ["first"])
+	director = _director(rows, 7, {"first": 1}, 2)
+	director.notice("back_again")
+	_t.eq("and then it is the more specific one", _play(director, 0.1), ["second"])
+
+
+func _who_may_speak() -> void:
+	var said := func(row: Dictionary, moment: String, scene: Dictionary) -> int:
+		var director := _director([row])
+		director.notice(moment)
+		return _play(director, 0.2, scene).size()
+	var sable := _row("s", "flight_long", "sable")
+	_t.eq("a pilot speaks from the ball", said.call(sable, "flight_long", _scene()), 1)
+	_t.eq("and from nowhere else", said.call(sable, "flight_long", _scene({"pilot": "kest"})), 0)
+	var crew := _row("c", "flight_long", "flume_crew")
+	_t.eq("a crew speaks only in its own park", said.call(crew, "flight_long", _scene()), 0)
+	_t.eq("and there it does", said.call(crew, "flight_long", _scene({"crew": "flume_crew"})), 1)
+	_t.eq("no pilot talks in a fight", said.call(sable, "flight_long", _scene({"fighting": true})), 0)
+	_t.eq("a boss does", said.call(_row("b", "boss_beat", "brindle"), "boss_beat", _scene({"fighting": true, "boss": "brindle"})), 1)
+	_t.eq("low health speaks in a fight", said.call(_row("m", "low_health"), "low_health", _scene({"fighting": true})), 1)
+	_t.eq("a quiet stretch takes a long line",
+		said.call(_row("l", "quiet_long", "moss", {"words": 12}), "quiet_long", _scene()), 1)
+	_t.eq("something that just happened takes eight words",
+		said.call(_row("l", "flight_long", "moss", {"words": 9}), "flight_long", _scene()), 0)
+	_t.eq("Brindle is heard where his thing stands",
+		said.call(_row("b", "quiet_long", "brindle", {"thing": "pylon"}), "quiet_long", _scene({"place": "park_flume"})), 1)
+	_t.eq("and otherwise only in his fight",
+		said.call(_row("b", "quiet_long", "brindle"), "quiet_long", _scene()), 0)
+	var bell := _row("g", "gave_away", "flume_crew", {"needs": ["bell_rung"]})
+	var rung := _scene({"crew": "flume_crew", "facts": {"bell_rung": true}})
+	_t.eq("a crew speaks of a choice from another park", said.call(bell, "gave_away", rung), 1)
+	_t.eq("not of one made here", said.call(bell, "gave_away", rung.merged({"here": ["bell_rung"]}, true)), 0)
+	_t.eq("Moss may", said.call(_row("m", "gave_away", "moss", {"needs": ["bell_rung"]}), "gave_away",
+		rung.merged({"here": ["bell_rung"]}, true)), 1)
+	_t.eq("a line for another act stays out", said.call(_row("a", "quiet_long", "moss", {"act": [2]}), "quiet_long", _scene()), 0)
+
+
+func _gates() -> void:
+	var rows := [_row("a", "near_miss"), _row("b", "near_miss"), _row("c", "near_miss")]
+	var director := _director(rows)
+	director.hit()
+	director.notice("near_miss")
+	_t.eq("nothing in the second after a hit", _play(director, 0.9), [])
+	director = _director(rows)
+	director.enter_place()
+	director.notice("near_miss")
+	_t.eq("nothing in the first ten seconds of a park", _play(director, 9.9), [])
+	director = _director(rows)
+	director.notice("near_miss")
+	_t.eq("nothing over somebody else", _play(director, 0.2, _scene({"speaking": true})), [])
+	director = _director(rows)
+	director.spoke()
+	director.notice("near_miss")
+	_t.eq("another voice starts the rest too", _play(director, 1.0), [])
+
+	director = _director(rows + [_row("still", "quiet_long")])
+	director.notice("near_miss")
+	var said := _play(director, 0.1)
+	_play(director, 45.0)
+	director.notice("quiet_long")
+	_play(director, 0.1)
+	_play(director, 5.0)
+	director.notice("near_miss")
+	said.append_array(_play(director, 0.1))
+	_t.eq("one near miss a minute", said.size(), 1)
+	_play(director, 45.0)
+	director.notice("near_miss")
+	_t.eq("and one after it", _play(director, 0.1).size(), 1)
+
+	var low := [_row("x", "low_health"), _row("y", "low_health")]
+	director = _director(low)
+	director.notice("low_health")
+	said = _play(director, 0.1)
+	_play(director, 100.0)
+	director.notice("low_health")
+	said.append_array(_play(director, 0.1))
+	_t.eq("low health once an act", said.size(), 1)
+	director.notice("low_health")
+	_t.eq("and again in the next", _play(director, 0.1, _scene({"act": 2})).size(), 1)
+
+	var gap := func(act: int) -> float:
+		var d := _director([_row("q1", "quiet_long"), _row("q2", "quiet_long")])
+		d.notice("quiet_long")
+		_play(d, 0.1, _scene({"act": act}))
+		var waited := 0.0
+		while waited < 200.0:
+			waited += 0.5
+			d.notice("quiet_long")
+			if not d.step(0.5, _scene({"act": act})).is_empty():
+				break
+		return waited
+	_t.check("the rest is doubled in the fourth act", gap.call(4) >= 60.0 and gap.call(1) <= 46.0,
+		"%.1f s and %.1f s" % [gap.call(4), gap.call(1)])
+
+	director = _director(rows)
+	_t.check("a sound may come", director.claim_sound(false))
+	director.step(3.9)
+	_t.check("not another within four seconds", not director.claim_sound(false))
+	director.step(0.2)
+	_t.check("none while somebody speaks", not director.claim_sound(true))
+	_t.check("then one again", director.claim_sound(false))
+
+
+# Two answers to what the player did never follow each other.
+func _turns() -> void:
+	var director := _director([_row("a", "near_miss"), _row("b", "flight_long"), _row("low", "low_health")])
+	director.notice("near_miss")
+	var said := _play(director, 0.1)
+	_play(director, 90.0)
+	director.notice("flight_long")
+	said.append_array(_play(director, 0.1))
+	_t.eq("an answer is not followed by an answer", said, ["a"])
+	director.notice("low_health")
+	_t.eq("but a warning is", _play(director, 0.1), ["low"])
+	_play(director, 90.0)
+	director.notice("flight_long")
+	_t.eq("and after it an answer may come again", _play(director, 0.1), ["b"])
+
+
+func _jokes_and_things() -> void:
+	var director := _director([_row("one", "quiet_long", "moss", {"family": "count"}),
+		_row("two", "quiet_long", "moss", {"family": "count"})])
+	director.notice("quiet_long")
+	var said := _play(director, 0.1)
+	_play(director, 90.0)
+	director.notice("quiet_long")
+	said.append_array(_play(director, 0.1))
+	_t.eq("a running joke once a run", said.size(), 1)
+
+	var marked := [_row("a1", "quiet_long", "moss", {"family": "near:x"}), _row("a2", "quiet_long", "moss", {"family": "near:x"}),
+		_row("p1", "quiet_long"), _row("p2", "quiet_long"), _row("k", "quiet_long", "sable", {"family": "near:x"})]
+	director = _director(marked)
+	said = []
+	for i in 5:
+		director.notice("quiet_long")
+		said.append_array(_play(director, 90.0))
+	var moss: Array = said.filter(func(id): return id != "k")
+	var first_at: int = moss.find("a1") if moss.find("a1") >= 0 else moss.find("a2")
+	var second_at: int = maxi(moss.find("a1"), moss.find("a2"))
+	_t.check("a marked line is not followed closely by its like", second_at - mini(first_at, second_at) > Director.NEAR
+		or moss.filter(func(id): return id.begins_with("a")).size() == 1, str(said))
+	_t.eq("another speaker's mark is their own", said.count("k"), 1)
+
+	director = _director([_row("first", "quiet_long", "moss", {"needs": ["name_slips=0"]}),
+		_row("after", "quiet_long", "moss", {"needs": ["name_slips>=1"]})])
+	director.notice("quiet_long")
+	said = _play(director, 0.1)
+	_play(director, 90.0)
+	director.notice("quiet_long")
+	said.append_array(_play(director, 0.1))
+	_t.eq("counted from what was heard", said, ["first", "after"])
+
+	var heard_in := func(row: Dictionary, detail: Dictionary, scene: Dictionary) -> int:
+		var one := _director([row])
+		one.notice(row.moment, detail)
+		return _play(one, 0.2, scene).size()
+	var pylon := _row("p", "quiet_long", "moss", {"thing": "pylon"})
+	_t.eq("a thing is pointed at where it stands", heard_in.call(pylon, {}, _scene({"place": "park_flume"})), 1)
+	_t.eq("and nowhere else", heard_in.call(pylon, {}, _scene()), 0)
+	var net := _row("n", "flight_stupid", "moss", {"thing": "net"})
+	_t.eq("the net is where the ball was caught", heard_in.call(net, {"into": "net"}, _scene()), 1)
+	_t.eq("not at a wall", heard_in.call(net, {"into": "wall"}, _scene()), 0)
+	var chaser := _row("f", "pack_idle", "fleet_chaser")
+	_t.eq("a machine that is there speaks", heard_in.call(chaser, {}, _scene({"machines": ["chaser"]})), 1)
+	_t.eq("one that is not does not", heard_in.call(chaser, {}, _scene({"machines": ["hooker"]})), 0)
+	_t.eq("the one that did it does", heard_in.call(chaser, {"by": "chaser"}, _scene()), 1)
+	var glove := _row("g", "trace_seen", "sable", {"thing": "glove"})
+	_t.eq("a trace shows what lies there", heard_in.call(glove, {"things": ["glove"]}, _scene()), 1)
+	_t.eq("and nothing else", heard_in.call(glove, {"things": []}, _scene()), 0)
+	_t.eq("one trace by its name", heard_in.call(_row("d", "trace_seen", "sable", {"thing": "dam_first"}),
+		{"things": ["track", "", "dam_first"]}, _scene()), 1)
+	var judge := _row("j", "cage_thanks", "dam_judge", {"needs": ["neighbour_freed>=1"]})
+	_t.eq("a neighbour freed before says so", heard_in.call(judge, {"by": "dam_judge", "neighbour_freed": 1}, _scene()), 1)
+	_t.eq("not the first time", heard_in.call(judge, {"by": "dam_judge", "neighbour_freed": 0}, _scene()), 0)
+	_t.eq("and not for another", heard_in.call(judge, {"by": "rope_hand", "neighbour_freed": 1}, _scene()), 0)
+
+
+func _marks() -> void:
+	# How many of `rows` one speaker says when each may come once.
+	var heard_of := func(rows: Array) -> Array:
+		var director := _director(rows)
+		var said: Array = []
+		for i in rows.size() + 2:
+			director.notice("quiet_long")
+			said.append_array(_play(director, 90.0))
+		return said
+	var themed: Array = range(5).map(func(i): return _row("t%d" % i, "quiet_long", "tarn", {"family": "max3:sun"}))
+	_t.eq("three of a theme a run", heard_of.call(themed.map(func(r): return r.merged({"speaker": "moss"}, true))).size(), 3)
+	var shaped: Array = range(4).map(func(i): return _row("s%d" % i, "quiet_long", "moss", {"family": "not3:i_first"}))
+	_t.eq("two of a shape in a row", heard_of.call(shaped).size(), 2)
+	var said: Array = heard_of.call(shaped + [_row("other", "quiet_long")])
+	_t.check("and a third after another shape", said.size() >= 3 and said.has("other"), str(said))
+	var two: Array = range(4).map(func(i): return _row("m%d" % i, "quiet_long", "moss", {"family": "max2:sun"}))
+	_t.eq("any number of a theme", heard_of.call(two).size(), 2)
+	_t.eq("one from everybody together", heard_of.call([_row("p1", "quiet_long", "moss", {"family": "all1:thanks"}),
+		_row("p2", "quiet_long", "sable", {"family": "all1:thanks"})]).size(), 1)
+	var own: Array = range(3).map(func(i): return _row("g%d" % i, "quiet_long", "moss", {"family": "gap:self"}))
+	_t.eq("not twice in a row from one speaker", heard_of.call(own).size(), 1)
+	_t.eq("again after another", heard_of.call(own + [_row("between", "quiet_long", "sable")]).size(), 3)
+
+	var numbers: Array = range(3).map(func(i): return _row("n%d" % i, "quiet_long", "moss", {"family": "not2:number"}))
+	_t.eq("one of a shape, then another", heard_of.call(numbers).size(), 1)
+
+	var passing := [_row("plain", "quiet_long", "moss", {"needs": ["runs=0"]}), _row("small", "quiet_long", "moss", {"family": "lead:small"}),
+		_row("small.2", "quiet_long", "moss", {"family": "lead:small"})]
+	var went := _director(passing)
+	var lines: Array = []
+	for i in 3:
+		went.notice("quiet_long")
+		lines.append_array(_play(went, 90.0, _scene({"facts": {"runs": 0}})))
+	_t.check("a leading line comes first, and only one of them", lines.size() == 2 and String(lines[0]).begins_with("small")
+		and lines[1] == "plain", str(lines))
+
+	var newer := [_row("old", "quiet_long", "tarn", {"needs": ["runs=0"]}), _row("new", "quiet_long", "tarn", {"family": "after:turn"}),
+		_row("t", "turn", "tarn")]
+	var changed := _director(newer)
+	changed.notice("turn")
+	_play(changed, 0.1, _scene({"pilot": "tarn", "facts": {"runs": 0}}))
+	_play(changed, 90.0, _scene({"pilot": "tarn", "facts": {"runs": 0}}))
+	changed.notice("quiet_long")
+	_t.eq("after the turn the changed line ties with a line that has a need",
+		changed._ranked(newer[1], "quiet_long", Director.MOMENTS.quiet_long).specific,
+		changed._ranked(newer[0], "quiet_long", Director.MOMENTS.quiet_long).specific)
+
+	var turning := [_row("t", "turn", "tarn"), _row("sorry", "quiet_long", "tarn", {"family": "before:turn"}),
+		_row("half", "quiet_long", "tarn", {"family": "after:turn"})]
+	var after_turn := func(director: Director) -> Array:
+		director.notice("turn")
+		var lines := _play(director, 0.1, _scene({"pilot": "tarn"}))
+		for i in 2:
+			_play(director, 90.0, _scene({"pilot": "tarn"}))
+			director.notice("quiet_long")
+			lines.append_array(_play(director, 0.1, _scene({"pilot": "tarn"})))
+		return lines
+	_t.eq("before and after the turn", after_turn.call(_director(turning)), ["t", "half"])
+	var next := _director(turning, 7, {"t": 1, "half": 1}, 2)
+	next.notice("quiet_long")
+	_t.eq("and free again in the next run", _play(next, 0.1, _scene({"pilot": "tarn"})), ["sorry"])
+
+
+# One line a pilot says at the knocked wall: before everything else, and not thrown away.
+func _turn() -> void:
+	var rows := [_row("turn", "turn", "tally", {"thing": "knocks", "place": "park_sinkhole"}),
+		_row("trace", "trace_seen", "tally"), _row("moss", "quiet_long"), _row("moss.2", "quiet_long")]
+	var scene := _scene({"pilot": "tally", "place": "park_sinkhole"})
+	var director := _director(rows)
+	director.notice("trace_seen")
+	director.notice("turn", {"things": ["knocks"]})
+	_t.eq("it comes before everything else", _play(director, 0.1, scene), ["turn"])
+	director.notice("quiet_long")
+	_t.eq("and after Tally's nobody speaks for a minute", _play(director, 59.0, scene), [])
+	director = _director(rows)
+	director.notice("turn", {"things": ["knocks"]})
+	director.notice("quiet_long")
+	var said := _play(director, 0.1, scene.merged({"aloft": true}, true))
+	said.append_array(_play(director, 20.0, scene))
+	_t.eq("it waits for a quiet instant", said.slice(0, 1), ["turn"])
+	var played := 0
+	for seed_of_run in 90:
+		var later := _director(rows, seed_of_run, {}, 3)
+		later.notice("turn", {"things": ["knocks"]})
+		played += _play(later, 0.1, scene.merged({"pilot_runs": 2}, true)).size()
+	_t.check("from the second run about one run in three", played >= 18 and played <= 42, "%d of 90" % played)
+
+
+# What the player has not seen is told, one answer an evening, the earliest first, once ever.
+func _evenings() -> void:
+	var rows := [_row("e.2", "quiet_long", "moss", {"needs": ["evening>=2", "not_yet=cages"], "rests": 99}),
+		_row("e.1", "quiet_long", "moss", {"needs": ["evening>=1", "not_yet=where"], "rests": 99})]
+	var tell := func(director: Director, facts: Dictionary) -> Array:
+		director.notice("quiet_long")
+		return _play(director, 90.0, _scene({"facts": facts}))
+	var second := {"evening": 2, "not_yet": ["where", "cages"]}
+	_t.eq("the earliest answer still owed", tell.call(_director(rows), second), ["e.1"])
+	_t.eq("one an evening", tell.call(_director(rows), second.merged({"told_tonight": true}, true)), [])
+	_t.eq("the next on a later one", tell.call(_director(rows, 7, {"e.1": 1}, 9), second), ["e.2"])
+	_t.eq("never one the player has seen", tell.call(_director(rows), {"evening": 2, "not_yet": ["cages"]}), ["e.2"])
+	_t.eq("and never twice", tell.call(_director(rows, 7, {"e.1": 1, "e.2": 2}, 9), second), [])
+
+
+func _opening() -> void:
+	var rows := [_row("o.1", "opening", "sable", {"needs": ["runs=0"], "place": "park_dam", "words": 9}),
+		_row("o.2", "opening", "sable", {"needs": ["runs=0"]}), _row("o.3", "opening", "sable", {"needs": ["runs=0"]}),
+		_row("plain", "flight_long", "sable", {"needs": ["runs=0"]}), _row("moss", "first_words"),
+		_row("pair", "pair_setup", "sable", {"needs": ["pilot_moment=long_landing"]})]
+	var director := _director(rows)
+	var fresh := _scene({"facts": {"runs": 0}, "place": "park_flume"})
+	director.notice("pair_setup", {"pilot_moment": "long_landing"})
+	_t.eq("her other first line waits for the opening", _play(director, 0.1, fresh), [])
+	director.notice("first_words")
+	director.notice("opening")
+	var said := _play(director, 0.1, fresh)
+	var waited := 0.0
+	while said.size() < 3 and waited < 200.0:
+		director.notice("opening")
+		said.append_array(_play(director, 0.5, fresh, 0.5))
+		waited += 0.5
+	_t.eq("it comes first, whole and in order", said, ["o.1", "o.2", "o.3"])
+	_t.check("with its silences", waited >= Director.REST_MIN * 2.0, "%.1f s" % waited)
+	var later := _director(rows, 7, {}, 2)
+	later.notice("opening")
+	_t.eq("a save with a run behind it never hears it", _play(later, 0.1, _scene({"facts": {"runs": 1}})), [])
+
+
+func _first_call() -> void:
+	var rows := [_row("first", "pair_setup", "sable", {"needs": ["pilot_moment=long_landing"]}),
+		_row("other", "flight_long", "sable")]
+	var director := _director(rows)
+	director.notice("flight_long")
+	_t.eq("a pilot says nothing before their first line", _play(director, 0.1), [])
+	director.notice("pair_setup", {"pilot_moment": "long_landing"})
+	_t.eq("which comes at its own moment", _play(director, 0.1), ["first"])
+	_play(director, 60.0)
+	director.notice("flight_long")
+	_t.eq("and then they are free", _play(director, 0.1), ["other"])
+	var played := 0
+	for seed_of_run in 90:
+		var later := _director(rows, seed_of_run, {"first": 1}, 3)
+		later.notice("pair_setup", {"pilot_moment": "long_landing"})
+		played += _play(later, 0.1, _scene({"pilot_runs": 2})).size()
+	_t.check("from the second run it comes about one run in three", played >= 18 and played <= 42, "%d of 90" % played)
+
+
+func _facts() -> void:
+	var facts := {"freed": ["rivet"], "kindness": 2.0, "bell_rung": true, "rival_1": "spared"}
+	for need in ["bell_rung", "freed", "freed=rivet", "kindness>=2", "kindness=2", "rival_1=spared", "freed>=1"]:
+		_t.check("fact holds: %s" % need, RunFacts.holds(facts, need))
+	for need in ["lunch_eaten", "freed=kest", "kindness>=3", "rival_1=finished", "lamp_taken=true"]:
+		_t.check("fact does not hold: %s" % need, not RunFacts.holds(facts, need))
+
+
+func _shipped_rows() -> void:
+	var rows: Array = LineRows.ROWS.duplicate()
+	if T.plant_active("--plant-wrong-thing"):
+		rows.append(_row("wrong.thing", "quiet_long", "moss", {"thing": "hen", "text": "Line."}))
+	if T.plant_active("--plant-wrong-fact"):
+		rows.append(_row("wrong.fact", "quiet_long", "moss", {"needs": ["brindle_hookt"], "text": "Line."}))
+	var ids := {}
+	var bad: Array = []
+	var nowhere: Array = []
+	var unset: Array = []
+	for row in rows:
+		if ids.has(row.id) or not Director.MOMENTS.has(row.moment) \
+				or int(row.words) > int(Director.MOMENTS[row.moment].get("words", Director.WORDS)) \
+				or String(row.text).split(" ", false).size() != int(row.words):
+			bad.append(row.id)
+		ids[row.id] = true
+		var thing := String(row.get("thing", ""))
+		if thing != "" and not thing in ThingRows.SHOWN_BY_MOMENT:
+			var parks: Dictionary = ThingRows.THINGS.get(thing, {})
+			var place := String(row.get("place", ""))
+			if parks.is_empty() or (place != "" and not parks.has(place)):
+				nowhere.append("%s: %s" % [row.id, thing])
+		for need in row.get("needs", []):
+			var fact := String(need).get_slice(">", 0).get_slice("=", 0)
+			if not RunFacts.known(fact) and not fact in MomentRows.CARRIED:
+				unset.append("%s: %s" % [row.id, fact])
+	_t.check("there are lines", not LineRows.ROWS.is_empty())
+	_t.eq("every shipped row is whole and fits", bad, [])
+	_t.eq("every thing a line points at stands where it says", nowhere, [])
+	_t.eq("every fact a line asks for is one somebody sets", unset, [])
+	for thing in ThingRows.THINGS:
+		for park in ThingRows.THINGS[thing]:
+			var layout := FileAccess.get_file_as_string("res://src/world/park/%s.json" % park)
+			_t.check("%s has its %s" % [park, thing], layout.contains(ThingRows.THINGS[thing][park]))

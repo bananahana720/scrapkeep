@@ -13,6 +13,8 @@ const WhyCallout := preload("res://src/ui/why_callout.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
+const MomentRows := preload("res://src/core/moment_rows.gd")
+const LineDirector := preload("res://src/core/line_director.gd")
 
 
 const TEXT_WIDTH := 330.0
@@ -39,8 +41,14 @@ const PLATE_HEAD := 10.0
 const CALL_DEFER_FRESH_S := 12.0
 const CALL_BREATHE_S := 1.2
 const BEAT_PHASE_TOL := 0.14
+# A park is quiet at first; a hello that has found no free moment by then plus 30 s is dropped.
+const HELLO_AFTER_S := LineDirector.PLACE_QUIET
+const HELLO_DROP_S := HELLO_AFTER_S + 30.0
 
 static var reduced_motion := false
+
+# Words went up; `said_mood` is what kind.
+signal said(said_mood: String)
 
 var text := ""
 var kind := "moss_beat"
@@ -75,6 +83,7 @@ var _intro_showing := false
 var _intro_row := {}
 var _hello_due := 0
 var _hello_retry := false
+var _hello_age := 0.0
 var _calls_played := {}
 var _pair_call_used := false
 var _call := {}
@@ -190,9 +199,9 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 		_end_call()
 	_end_exchange(false)
 	_end_intro()
-	_hello_due = 0
+	_hello_due = stage
 	_hello_retry = retry
-	_begin_exchange.call_deferred(stage, retry)
+	_hello_age = 0.0
 
 
 func _begin_exchange(stage: int, retry := false) -> void:
@@ -224,6 +233,18 @@ func _begin_exchange(stage: int, retry := false) -> void:
 	_zones_played[zone] = true
 	_exchange_index = 0
 	_show_exchange_line()
+
+
+func _tick_hello(delta: float) -> void:
+	if get_tree().paused:
+		return
+	_hello_age += delta
+	var lines = _game.ctx.get("lines")
+	# The hello also gives way to the line that opens a new game.
+	if _hello_age > HELLO_DROP_S or (lines != null and lines.opening_due()):
+		_hello_due = 0
+	elif _hello_age >= HELLO_AFTER_S and not _waits():
+		_begin_exchange(_hello_due, _hello_retry)
 
 
 func _zone_of(stage: int) -> String:
@@ -583,6 +604,26 @@ func _is_urgent_call(row: Dictionary) -> bool:
 	return String(row.get("when", "")) == "low_hull"
 
 
+# Whether a line may start now. An urgent one may come in a fight and past a warning mark;
+# `in_fight` alone still yields to the mark.
+func open_for_line(urgent: bool, in_fight := false) -> bool:
+	if not urgent and WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
+		return false
+	var opening = _game.get("opening")
+	return _game.flow.in_play() and not _waits(urgent or in_fight) and not _reading() and not (opening != null and opening.live) \
+		and not visible and _exchange.is_empty() and _intro_queue.is_empty() and _hello_due == 0
+
+
+func say_line(speaker: String, words: String, urgent := false) -> void:
+	_call_quiet = 0.0
+	_on_air = {"when": "low_hull"} if urgent else {}
+	_present(speaker, words, 0.0 if MomentRows.VOICES.has(speaker) else _voice(speaker, words))
+
+
+func in_combat() -> bool:
+	return _in_combat()
+
+
 func _fight() -> bool:
 	var flow = _game.flow
 	return WhyCallout.warden_fight_live(flow) or (flow.state_name() == "boss" and flow.boss_active)
@@ -729,7 +770,7 @@ func _audio():
 
 
 func _present(speaker: String, words: String, voice_s: float) -> void:
-	_say("%s: %s" % [LoreRows.SPEAKERS.get(speaker, speaker), words], "moss_beat", "call", 0.0, false, "", speaker, voice_s)
+	_say("%s: %s" % [LoreRows.SPEAKERS.get(speaker, MomentRows.VOICES.get(speaker, speaker)), words], "moss_beat", "call", 0.0, false, "", speaker, voice_s)
 	_hold = maxf(_hold, voice_s)
 
 
@@ -739,6 +780,11 @@ func row() -> Dictionary:
 
 func showing() -> bool:
 	return visible and modulate.a > 0.05 and text != ""
+
+
+# Whether these words are still up, not taken down and not replaced.
+func still_up(words: String) -> bool:
+	return visible and _hold > 0.0 and text.ends_with(words)
 
 
 func greeting() -> bool:
@@ -839,6 +885,7 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 	# It is on screen now, so it takes the card now: a ball leaving the ground before the next frame
 	# must not count it as something new and drop it.
 	_holds_card()
+	said.emit(mood)
 
 
 func _seat_caller(who: String, line: String, voice_s: float) -> String:
@@ -897,8 +944,8 @@ func _process(delta: float) -> void:
 		_moss_accum = 0.0
 	_tick_call(delta)
 	_tick_turn()
-	if _hello_due > 0 and not _waits():
-		_begin_exchange(_hello_due, _hello_retry)
+	if _hello_due > 0:
+		_tick_hello(delta)
 	if not _intro_queue.is_empty() and not visible:
 		_flush_intro()
 	if not _holds_card():
@@ -909,7 +956,8 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_gesture_clock += delta
 	_seat(delta)
-	if not _exchange.is_empty() and _rolled_off():
+	# A ball that rolls on ends the talk, but not before the line that is up could be read.
+	if not _exchange.is_empty() and _rolled_off() and _clock >= _hold:
 		_end_exchange()
 		return
 	if _exchange.is_empty() and not sticky and _hold > 0.0 and not get_tree().paused:
