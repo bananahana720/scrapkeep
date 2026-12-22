@@ -7,6 +7,11 @@ const Palette := preload("res://src/core/palette.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
 const MODEL := "res://assets/models/highdraft/w3_ore_bucket.glb"
+const TIMBER := "res://assets/textures/pbr/w3_ash_beam_%s.png"
+# Over the model's own colours this turns its red box into tarred timber and its hanger, rims and wheels into iron,
+# dark like the masts, so the car stands out before pale granite.
+const TAR := Color(0.51, 0.85, 1.2)
+const GRAIN_PER_M := 0.4
 const SPEED := 46.0
 # As much faster than the ball that knocks it loose.
 const AHEAD_OF_BALL := 1.3
@@ -56,6 +61,8 @@ func setup(from: Vector3, to: Vector3, car_row: Dictionary) -> void:
 	_car = Node3D.new()
 	if ResourceLoader.exists(MODEL):
 		var model := (load(MODEL) as PackedScene).instantiate() as Node3D
+		for view: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
+			view.material_override = _tarred()
 		ClearViewProps.mark(model)
 		_car.add_child(model)
 	add_child(_car)
@@ -160,6 +167,19 @@ func _show(since: float) -> void:
 		turn = turn * Basis.from_euler(WEDGE_SPIN * since)
 	_wedge.visible = _car.visible
 	_wedge.transform = Transform3D(turn.scaled(Vector3.ONE * _size), chock)
+
+
+static func _tarred() -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.albedo_color = TAR
+	paint.albedo_texture = load(TIMBER % "albedo")
+	paint.normal_enabled = true
+	paint.normal_texture = load(TIMBER % "normal")
+	paint.roughness_texture = load(TIMBER % "roughness")
+	paint.uv1_triplanar = true
+	paint.uv1_scale = Vector3.ONE * GRAIN_PER_M
+	return paint
 
 
 # A wooden wedge as tall as a pilot, painted like a warning, so it is the first thing seen on the cable.
