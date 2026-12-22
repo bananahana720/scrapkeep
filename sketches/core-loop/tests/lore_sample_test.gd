@@ -36,8 +36,9 @@ const SAMPLE := [
 	"Lookout scrap: island lights blink in order. Count starts before the first light.",
 ]
 
-# Cap edits: sample line index (1-based) to the shortened row text.
-const CAP_EDITS := {
+# Edits: sample line index (1-based) to the row's text now. 14 is the lamp count the story needs; the others fit the cap.
+const EDITS := {
+	14: "Lamp tally: six issued, six returned, seven lit. Nobody has gone down to ask.",
 	19: "Crew notice: borrowed lights go back on the rack. Even found ones.",
 	30: "Lookout scrap: island lights blink in order. Count starts before the first.",
 }
@@ -61,7 +62,7 @@ func _initialize() -> void:
 	_report("sample count", SAMPLE.size() == 30, "%d lines" % SAMPLE.size())
 	for index in range(SAMPLE.size()):
 		var number := index + 1
-		var expected: String = CAP_EDITS.get(number, SAMPLE[index])
+		var expected: String = EDITS.get(number, SAMPLE[index])
 		if number in RETIRED:
 			_report("retired line %d" % number, not texts.has(expected), expected)
 		else:

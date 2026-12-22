@@ -13,9 +13,11 @@ extends SceneTree
 # to where a ball comes from, and every field note of a park's zone has a row that carries its plate.
 # A park's reachable land stays under its cap, so no gap in its walls opens onto empty ground, and every place a ball
 # can roll or drop to has a way on to the landmark.
+# A cable takes every ball that comes near its start, so no stand, cache, parts rack or vent stands that near to it or in the
+# way of the ball it carries (ZIP_GRAB_M, ZIP_SIDE_M).
 # Planted: a point outside the play area, a point under a rim wall, a secret and a ward on a line, a
-# secret turned away from the road, a note whose row lost its fragment, a cap the land exceeds and a hollow
-# without a way on.
+# secret turned away from the road, a note whose row lost its fragment, a cap the land exceeds, a hollow
+# without a way on, a stand at a cable's start and one under its line.
 #
 # Every contraption a ball has to get to (KINDS, and each strip of a glaze) is held to more, in all six
 # parks: its start must be met by a ball without a hook, in plan and in height. A ball meets a start when it
@@ -34,6 +36,7 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const GraphLoader := preload("res://src/world/park/park_graph.gd")
 const OffRoad := preload("res://tests/support/off_road.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const Contraptions := preload("res://src/world/contraptions.gd")
 
 const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
 const REACH_RADIUS_M := 28.0
@@ -47,10 +50,18 @@ const KINDS := ["cable", "launcher", "lift", "thermal"]
 const JUMP_M := 3.25
 const BALL_R := 1.0
 const NODE_GAP_M := 6.0
+# A hook let go this near a cable's start still takes the cable (Contraptions.cables).
+const ZIP_GRAB_M := 12.0
+# Half a cache (6 m), the ball and a hand's width; a stand is as tall as a cache (CrackedCache.HEIGHT).
+const ZIP_SIDE_M := 8.0
+const STAND_TALL_M := 6.0
+const VENT_KINDS := ["thermal", "launcher"]
 const DROP_FROM_M := 12.0
 const DROP_MAX_M := 14.0
 # "park/row": who puts it right. A start nobody can meet yet stands here, and comes off once it is met.
 const UNMET := {}
+# "park/stand": who puts it right. A stand a cable's rider meets today, held to the same rule as UNMET.
+const ON_A_CABLE := {"park_pit/survival:copper_bench_yard": "the Pit"}
 
 const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
 const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2"}
@@ -112,8 +123,71 @@ func _run() -> void:
 		hollow_graph.d_land[n] = INF
 	t.check("plant: a hollow without a way on fails", not _hollows(hollow_graph).is_empty(), str(start))
 
+	_audit_cables()
 	_audit_starts()
 	quit(t.verdict())
+
+
+func _audit_cables() -> void:
+	var listed := ON_A_CABLE.keys()
+	for map_id in PARKS:
+		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
+		var blocked := _on_a_cable(park, _stands(map_id, park), ParkGround.ground(map_id))
+		var fresh := []
+		for label: String in blocked:
+			var key := "%s/%s" % [map_id, label]
+			if ON_A_CABLE.has(key):
+				listed.erase(key)
+				print("park_sites_reachable_test: known, %s: %s %s" % [ON_A_CABLE[key], key, blocked[label]])
+			else:
+				fresh.append("%s %s" % [label, blocked[label]])
+		t.check("%s: no stand, cache, parts rack or vent in the way of a zip line" % map_id, fresh.is_empty(), "\n".join(fresh))
+	t.check("every stand on the known list is still on a cable", listed.is_empty(),
+		"clear of the cable now, so its name must go from ON_A_CABLE: %s" % ", ".join(listed))
+
+	var flume: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_flume.json"))
+	for planted: Vector2 in [Vector2(124, 330), Vector2(140, 362)]:
+		t.check("plant: a stand at %s, on the forecourt's zip line, fails" % planted,
+			_on_a_cable(flume, [["planted", planted]], ParkGround.ground("park_flume")).has("planted"))
+	flume["ring_rows"].append({"id": "planted", "at": [124, 330]})
+	t.check("plant: a parts rack at the start of the forecourt's zip line fails",
+		_on_a_cable(flume, _stands("park_flume", flume), ParkGround.ground("park_flume")).has("rack:planted"))
+
+
+# What a ball rolls up to in a park: every site the audit asks about, the cages, the parts racks and the vents.
+func _stands(map_id: String, park: Dictionary) -> Array:
+	var out := _sites(map_id, park)
+	for cage in park.get("rescue_rows", []):
+		out.append(["rescue:" + String(cage["id"]), Vector2(float(cage["at"][0]), float(cage["at"][1]))])
+	for rack in park.get("ring_rows", []):
+		out.append(["rack:" + String(rack["id"]), Vector2(float(rack["at"][0]), float(rack["at"][1]))])
+	for row in park.get("contraption_rows", []):
+		if row["kind"] in VENT_KINDS:
+			out.append(["vent:" + String(row["id"]), Vector2(float(row["at"][0]), float(row["at"][-1]))])
+	return out
+
+
+func _on_a_cable(park: Dictionary, stands: Array, ground: Callable) -> Dictionary:
+	var out := {}
+	for row in park.get("contraption_rows", []):
+		if row["kind"] != "cable":
+			continue
+		var from := Vector3(row["from"][0], row["from"][1], row["from"][2])
+		var to := Vector3(row["to"][0], row["to"][1], row["to"][2])
+		var steps := ceili(from.distance_to(to))
+		for stand in stands:
+			var at: Vector2 = stand[1]
+			var foot: float = ground.call(at.x, at.y)
+			var start := from.distance_to(Vector3(at.x, clampf(from.y, foot, foot + STAND_TALL_M), at.y))
+			var side := INF
+			for i in steps + 1:
+				var p := from.lerp(to, float(i) / steps)
+				if p.y - Contraptions.CABLE_HANG - BALL_R < foot + STAND_TALL_M and p.y > foot:
+					side = minf(side, Vector2(p.x, p.z).distance_to(at))
+			if start < ZIP_GRAB_M or side < ZIP_SIDE_M:
+				out[stand[0]] = "at %s is %.1f m from the start of %s and %.1f m beside its line" % [
+					at, start, row["id"], side]
+	return out
 
 
 func _glides(map_id: String) -> void:
@@ -376,12 +450,8 @@ func _audit_park(map_id: String) -> Array[String]:
 
 	var off := OffRoad.from_lines(graph)
 	out.append_array(_notes_without_a_plate(map_id, park))
-	var sites := []
+	var sites := _sites(map_id, park)
 	var posts := []
-	for act in park.get("activity_rows", []):
-		sites.append(["activity:" + String(act["id"]), Vector2(float(act["at"][0]), float(act["at"][1]))])
-	for surv in park.get("survival_rows", []):
-		sites.append(["survival:" + String(surv["id"]), Vector2(float(surv["at"][0]), float(surv["at"][1]))])
 	for cage in park.get("rescue_rows", []):
 		posts.append(["rescue:" + String(cage["id"]), Vector2(float(cage["at"][0]), float(cage["at"][1]))])
 	var rows := {}
@@ -398,10 +468,6 @@ func _audit_park(map_id: String) -> Array[String]:
 			if row.get("kind") == "collapse":
 				at = row["effect"]["face"]["at"]  # the fall itself makes the way up to its site
 			posts.append(["%s:%s" % [table, row["id"]], Vector2(float(at[0]), float(at[1]))])
-	for place in ParkDefs.PARK_PLACEMENTS.get(map_id, []):
-		sites.append(["placement:" + String(place["id"]), place["at"] as Vector2])
-	if ParkDefs.PARK_RELIC_SPOTS.has(map_id):
-		sites.append(["relic_spot", ParkDefs.PARK_RELIC_SPOTS[map_id] as Vector2])
 	var finds := Secrets.all_finds()
 	for fid in finds:
 		var f: Dictionary = finds[fid]
@@ -410,25 +476,11 @@ func _audit_park(map_id: String) -> Array[String]:
 				var sp: Dictionary = f["spots"][i]
 				var label := "find:%s[%d]" % [fid, i]
 				var at := Vector2(float(sp["at"][0]), float(sp["at"][1]))
-				sites.append([label, at])
 				out.append(OffRoad.too_close(label, at, OffRoad.FIND_M, graph, off))
 				out.append(OffRoad.turned_away(label, at, Vector2(float(sp["face"][0]), float(sp["face"][1])), graph, off))
-	var rooms := Secrets.all_rooms()
-	rooms["clock_door"] = Secrets.DOOR
-	for rid in rooms:
-		var rm: Dictionary = rooms[rid]
-		if rm.get("map") == map_id:
-			sites.append(["secret_room:" + rid, Vector2(float(rm["at"][0]), float(rm["at"][1]))])
-	for node: Dictionary in PilotStory.PATCH_TRAIL.values():
-		var trail: Array = node["spots"].get(map_id, []) if node.has("spots") else []
-		for i in trail.size():
-			sites.append(["trail:%s[%d]" % [node["id"], i], Vector2(float(trail[i]["at"][0]), float(trail[i]["at"][1]))])
-	for payload: Dictionary in RiskSites.risk_payloads(map_id, park):
-		sites.append(["risk:" + String(payload["id"]), payload["at"]])
 	for ward: Dictionary in Secrets.ward_sites(park):
 		if ward["world"] == WORLD_OF[map_id]:
 			_wards_placed[ward["id"]] = true
-			sites.append(["ward:" + String(ward["id"]), ward["at"]])
 			out.append(OffRoad.too_close("ward:" + String(ward["id"]), ward["at"], OffRoad.WARD_M, graph, off))
 
 	var ground := ParkGround.ground(map_id)
@@ -443,6 +495,42 @@ func _audit_park(map_id: String) -> Array[String]:
 			if at_ground != "":
 				print("%s, asked at the ground's height: %s" % [map_id, at_ground])
 	return out.filter(func(line: String) -> bool: return line != "")
+
+
+# Every activity, camp, crate, cache, secret, note, prize and ward of a park, each as [label, Vector2].
+func _sites(map_id: String, park: Dictionary) -> Array:
+	var sites := []
+	for act in park.get("activity_rows", []):
+		sites.append(["activity:" + String(act["id"]), Vector2(float(act["at"][0]), float(act["at"][1]))])
+	for surv in park.get("survival_rows", []):
+		sites.append(["survival:" + String(surv["id"]), Vector2(float(surv["at"][0]), float(surv["at"][1]))])
+	for place in ParkDefs.PARK_PLACEMENTS.get(map_id, []):
+		sites.append(["placement:" + String(place["id"]), place["at"] as Vector2])
+	if ParkDefs.PARK_RELIC_SPOTS.has(map_id):
+		sites.append(["relic_spot", ParkDefs.PARK_RELIC_SPOTS[map_id] as Vector2])
+	var finds := Secrets.all_finds()
+	for fid in finds:
+		var f: Dictionary = finds[fid]
+		if f.get("map") == map_id:
+			for i in (f.get("spots", []) as Array).size():
+				var at: Array = f["spots"][i]["at"]
+				sites.append(["find:%s[%d]" % [fid, i], Vector2(float(at[0]), float(at[1]))])
+	var rooms := Secrets.all_rooms()
+	rooms["clock_door"] = Secrets.DOOR
+	for rid in rooms:
+		var rm: Dictionary = rooms[rid]
+		if rm.get("map") == map_id:
+			sites.append(["secret_room:" + rid, Vector2(float(rm["at"][0]), float(rm["at"][1]))])
+	for node: Dictionary in PilotStory.PATCH_TRAIL.values():
+		var trail: Array = node["spots"].get(map_id, []) if node.has("spots") else []
+		for i in trail.size():
+			sites.append(["trail:%s[%d]" % [node["id"], i], Vector2(float(trail[i]["at"][0]), float(trail[i]["at"][1]))])
+	for payload: Dictionary in RiskSites.risk_payloads(map_id, park):
+		sites.append(["risk:" + String(payload["id"]), payload["at"]])
+	for ward: Dictionary in Secrets.ward_sites(park):
+		if ward["world"] == WORLD_OF[map_id]:
+			sites.append(["ward:" + String(ward["id"]), ward["at"]])
+	return sites
 
 
 func _check_point(label: String, at: Vector2, park: Dictionary, graph, holes: PackedByteArray, ground := Callable()) -> String:

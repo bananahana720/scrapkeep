@@ -1583,6 +1583,11 @@ func start_ending_prelude() -> void:
 	if script == null:
 		game.flow.start_lap()
 		return
+	# A win still being told holds the victory banner back, and these screens stay hidden with it.
+	_veil_wait = 0.0
+	if _tween != null:
+		_tween.kill()
+	visible = true
 	_content.visible = false
 	_veil.visible = false
 	_ending_left = ENDING_HOLD

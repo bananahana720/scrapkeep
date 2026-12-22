@@ -17,7 +17,7 @@ const ROWS := {
 		"full": [
 			{"kind": "caption", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 4.0,
 				"card": ["PUMP CREW", "CLOCKED IN"],
-				"text": ["Our runner’s card punched in without him.", "His boots are here. He isn’t.", "His kettle’s still warm. Find him."]},
+				"text": ["Boots are here. They aren’t."]},
 		],
 		"short": [
 			{"kind": "stamp", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 1.8, "text": "CLOCKED IN"},

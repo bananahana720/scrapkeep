@@ -11,10 +11,10 @@
     "region_col_1.bin": "c4a0da5a5dc0be26c17a54d97853bc4b6bce2c9f375d58b99a284d8e535ad703",
     "region_col_2.bin": "8ddbc069b9dbe56d3fc7f59e08a5c6d27f9255c017cce9f34201bcf815c76c48",
     "region_col_3.bin": "efa10b74df497780da8f5a4e9080327e5f81d4ac995fe1db2067e65190b2972b",
-    "region_h_0.bin": "9c5b40bcca4eb330a56ca1c3cfa5e28a9780d4fe5c7c8d4a1d8a8db58307c372",
-    "region_h_1.bin": "2257f35047abc8f09a47c6ad2073423e2f0596053c0123320047b8aff802e90a",
-    "region_h_2.bin": "30c69d528fa9a8962684976a5e571eab61b23b67c7bdeb503ca1f0f20e2a03cc",
-    "region_h_3.bin": "9f2dbd40039cf6c74640cee2bcdf047ab6e4266172dfc9890c8909f0c366bf9f"
+    "region_h_0.bin": "814fe13e98e8a709720aa5e3e9d68ad4b868cd377424ab85f0b500ceada189e3",
+    "region_h_1.bin": "3e2d693427b3cbb560f9c68a34e673cd54fe9ffdf0087da34989413808d2a657",
+    "region_h_2.bin": "bd80c564713df09e32fdd7ba1efcc370f1fd7790c98ff66fa15badf1d9965178",
+    "region_h_3.bin": "a37381a7191611ccf641d323ebbefbf286cbe4dde4eda909287b7d7c0670fbe2"
   },
   "map": "park_islands",
   "park_sha256": "ab2058b5d578d294c98efe613d1960c69146d1e0f33f50ef16285d219216002e",
@@ -25,7 +25,7 @@
       "control": "region_c_0.bin",
       "height": "region_h_0.bin",
       "height_range": [
-        0.0,
+        -600.0,
         150.0
       ],
       "location": [
@@ -38,7 +38,7 @@
       "control": "region_c_1.bin",
       "height": "region_h_1.bin",
       "height_range": [
-        0.0,
+        -600.0,
         150.0
       ],
       "location": [
@@ -51,7 +51,7 @@
       "control": "region_c_2.bin",
       "height": "region_h_2.bin",
       "height_range": [
-        0.0,
+        -600.0,
         111.650001525879
       ],
       "location": [
@@ -64,7 +64,7 @@
       "control": "region_c_3.bin",
       "height": "region_h_3.bin",
       "height_range": [
-        0.0,
+        -600.0,
         77.7943954467773
       ],
       "location": [

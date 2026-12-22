@@ -6,6 +6,13 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MODEL_DIR := "res://assets/models/world_three/"
 const IRON_NORMAL := "res://assets/textures/pbr/w3_cast_bronze_normal.png"
 const IRON_ROUGH := "res://assets/textures/pbr/w3_cast_bronze_roughness.png"
+const ASH_SPAR_ALBEDO := "res://assets/textures/pbr/w3_ash_spar_albedo.png"
+const ASH_SPAR_NORMAL := "res://assets/textures/pbr/w3_ash_spar_normal.png"
+const ASH_SPAR_ROUGH := "res://assets/textures/pbr/w3_ash_spar_roughness.png"
+const ASH_BEAM_ALBEDO := "res://assets/textures/pbr/w3_ash_beam_albedo.png"
+const ASH_BEAM_NORMAL := "res://assets/textures/pbr/w3_ash_beam_normal.png"
+const ASH_BEAM_ROUGH := "res://assets/textures/pbr/w3_ash_beam_roughness.png"
+const ROPE_ALBEDO := "res://assets/textures/pbr/w3_tarred_rope_albedo.png"
 const ROPE_NORMAL := "res://assets/textures/pbr/w3_tarred_rope_normal.png"
 const ROPE_ROUGH := "res://assets/textures/pbr/w3_tarred_rope_roughness.png"
 const LOD_RANGES := [
@@ -34,8 +41,37 @@ const SCENES := [
 		"model": "w3_lightning_hut",
 		"at": Vector2(24.0, -258.0),
 		"yaw_deg": -150.3,
-		"y_offset": 0.36,
+		"y_offset": 0.62,
 		"slope_span_z": 0.0,
+		"ground_legs": {
+			"embed_m": 0.08,
+			"posts": [
+				{"at": Vector2(-1.64, -1.36), "top_y": 0.02, "size": 0.20, "foot": 0.52},
+				{"at": Vector2(0.0,   -1.36), "top_y": 0.02, "size": 0.20, "foot": 0.52},
+				{"at": Vector2(1.64,  -1.36), "top_y": 0.02, "size": 0.20, "foot": 0.52},
+				{"at": Vector2(-1.64,  1.96), "top_y": 0.02, "size": 0.20, "foot": 0.52},
+				{"at": Vector2(0.0,    1.96), "top_y": 0.02, "size": 0.20, "foot": 0.52},
+				{"at": Vector2(1.64,   1.96), "top_y": 0.02, "size": 0.20, "foot": 0.52},
+			],
+			"step_legs": [
+				{"at": Vector2(-0.52, 2.40), "top_y": -0.22, "size": 0.12, "foot": 0.28},
+				{"at": Vector2( 0.52, 2.40), "top_y": -0.22, "size": 0.12, "foot": 0.28},
+				{"at": Vector2(-0.52, 2.78), "top_y": -0.50, "size": 0.12, "foot": 0.28},
+				{"at": Vector2( 0.52, 2.78), "top_y": -0.50, "size": 0.12, "foot": 0.28},
+			],
+			"braces": [
+				[Vector2(-1.64, 1.96), Vector2(0.0, 1.96)],
+				[Vector2(0.0, 1.96), Vector2(1.64, 1.96)],
+				[Vector2(-1.64, -1.36), Vector2(-1.64, 1.96)],
+				[Vector2(1.64, -1.36), Vector2(1.64, 1.96)],
+			],
+			"uphill_ropes": {
+				"anchors_local": [Vector3(-1.48, 1.92, -1.18), Vector3(-1.48, 1.92, 1.18)],
+				"reach_m": 3.5,
+				"spread_z": 0.45,
+				"radius": 0.032,
+			},
+		},
 		"door_patch": {
 			"deck_at": Vector3(0.0, 0.105, 1.69),
 			"deck_size": Vector2(2.60, 0.98),
@@ -44,6 +80,35 @@ const SCENES := [
 		},
 		"node_materials": {
 			"Lamp": "amber_lamp",
+		},
+	},
+	{
+		"id": "glove_bench",
+		"marker_row": "yard",
+		"model": "w3_glove_bench",
+		"at": Vector2(24.0, -140.0),
+		"yaw_deg": -155.0,
+		"y_offset": 0.68,
+		"slope_span_z": 0.0,
+		"ground_legs": {
+			"embed_m": 0.08,
+			"posts": [
+				{"at": Vector2(-1.56, -0.34), "top_y": -0.02, "size": 0.14, "foot": 0.38},
+				{"at": Vector2( 1.56, -0.34), "top_y": -0.02, "size": 0.14, "foot": 0.38},
+				{"at": Vector2(-1.56,  0.34), "top_y": -0.02, "size": 0.14, "foot": 0.38},
+				{"at": Vector2( 1.56,  0.34), "top_y": -0.02, "size": 0.14, "foot": 0.38},
+			],
+			"step_legs": [],
+			"braces": [
+				[Vector2(-1.56, -0.34), Vector2(1.56, -0.34)],
+				[Vector2(-1.56,  0.34), Vector2(1.56,  0.34)],
+			],
+			"uphill_ropes": {
+				"anchors_local": [Vector3(-1.68, 1.66, -0.38)],
+				"reach_m": 2.8,
+				"spread_z": 0.0,
+				"radius": 0.032,
+			},
 		},
 	},
 ]
@@ -113,11 +178,182 @@ static func _build_scene(spec: Dictionary, map, ground: Callable) -> Node3D:
 			gi.visibility_range_end_margin = 4.0
 			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lvl == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(inst)
+	if spec.has("ground_legs"):
+		node.add_child(_build_ground_legs(spec["ground_legs"], node.position, yaw, map, ground, mat_cache))
 	if spec.has("door_patch"):
 		var dp: Dictionary = spec["door_patch"]
 		node.add_child(_build_deck_warm_patch(dp["deck_at"], dp["deck_size"], dp["deck_color"]))
 		node.add_child(_build_cloth_warm_patch(node.position, yaw, map, ground, dp["cloth_color"]))
 	return node
+
+
+static func _build_ground_legs(cfg: Dictionary, origin: Vector3, yaw: float, map, ground: Callable, mat_cache: Dictionary) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "GroundLegs"
+	var xf := Transform3D(Basis(Vector3.UP, yaw), origin)
+	var xf_inv := xf.affine_inverse()
+	var embed := float(cfg.get("embed_m", 0.08))
+	var spar_mat := _scene_material("ash_spar_tex", mat_cache)
+	var beam_mat := _scene_material("ash_beam_tex", mat_cache)
+	var rope_mat := _scene_material("hemp_tex", mat_cache)
+	var iron_mat := _scene_material("iron_flat", mat_cache)
+
+	var leg_bottoms := {}
+	var groups := [
+		["HutLeg", cfg.get("posts", []), true],
+		["HutStepLeg", cfg.get("step_legs", []), false],
+	]
+	for g in groups:
+		var prefix := String(g[0])
+		var list: Array = g[1]
+		var is_main := bool(g[2])
+		for idx in list.size():
+			var row: Dictionary = list[idx]
+			var loc2: Vector2 = row["at"]
+			var top_y := float(row["top_y"])
+			var sz := float(row["size"])
+			var foot_sz := float(row["foot"])
+			var wp := xf * Vector3(loc2.x, 0.0, loc2.y)
+			var gy := _ground_y(ground, map, wp.x, wp.z)
+			var local_gy := gy - origin.y
+			var bot_y := minf(top_y - 0.10, local_gy - embed)
+			var h := maxf(0.10, top_y - bot_y)
+			var bm := BoxMesh.new()
+			bm.size = Vector3(sz, h, sz)
+			var leg := MeshInstance3D.new()
+			leg.name = "%s_%d" % [prefix, idx]
+			leg.mesh = bm
+			leg.position = Vector3(loc2.x, bot_y + h * 0.5, loc2.y)
+			leg.material_override = spar_mat
+			leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			holder.add_child(leg)
+			leg_bottoms[loc2] = local_gy
+
+			# Broad foot board lying flush with the sampled cloth slope under this leg
+			var foot_h := 0.08 if is_main else 0.06
+			var fm := BoxMesh.new()
+			fm.size = Vector3(foot_sz, foot_h, foot_sz)
+			var foot := MeshInstance3D.new()
+			foot.name = "%sFoot_%d" % [prefix, idx]
+			foot.mesh = fm
+			var nrm := _ground_normal_local(wp.x, wp.z, yaw, map, ground)
+			var right := nrm.cross(Vector3.BACK)
+			if right.length_squared() < 0.001:
+				right = Vector3.RIGHT
+			else:
+				right = right.normalized()
+			var fwd := right.cross(nrm).normalized()
+			foot.basis = Basis(right, nrm, fwd)
+			foot.position = Vector3(loc2.x, local_gy + foot_h * 0.25, loc2.y)
+			foot.material_override = beam_mat
+			foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			holder.add_child(foot)
+
+			# Hemp lashings near the top of each main post when long enough to show
+			if is_main and top_y - local_gy > 0.28:
+				for ly_off in [0.14, 0.25]:
+					var lm := CylinderMesh.new()
+					lm.top_radius = sz * 0.68
+					lm.bottom_radius = sz * 0.68
+					lm.height = 0.055
+					lm.radial_segments = 8
+					var lash := MeshInstance3D.new()
+					lash.name = "HutLash_%d_%d" % [idx, int(ly_off * 100)]
+					lash.mesh = lm
+					lash.position = Vector3(loc2.x, top_y - ly_off, loc2.y)
+					lash.material_override = rope_mat
+					holder.add_child(lash)
+
+	# Diagonal timber cross-braces between main legs where space permits above cloth
+	for b_idx in (cfg.get("braces", []) as Array).size():
+		var pair: Array = cfg["braces"][b_idx]
+		var a2: Vector2 = pair[0]
+		var b2: Vector2 = pair[1]
+		var ga := float(leg_bottoms.get(a2, -0.3))
+		var gb := float(leg_bottoms.get(b2, -0.3))
+		var low_y := minf(ga, gb)
+		if low_y > -0.34:
+			continue
+		var p_low := Vector3(a2.x, ga + 0.16, a2.y) if ga < gb else Vector3(b2.x, gb + 0.16, b2.y)
+		var p_hi := Vector3(b2.x, -0.14, b2.y) if ga < gb else Vector3(a2.x, -0.14, a2.y)
+		holder.add_child(_beam_between("HutBrace_%d" % b_idx, p_low, p_hi, 0.075, beam_mat))
+
+	# Two uphill storm tie ropes anchored into the exact uphill cloth height
+	if cfg.has("uphill_ropes"):
+		var rcfg: Dictionary = cfg["uphill_ropes"]
+		var gx := (_ground_y(ground, map, origin.x + 1.0, origin.z) - _ground_y(ground, map, origin.x - 1.0, origin.z)) * 0.5
+		var gz := (_ground_y(ground, map, origin.x, origin.z + 1.0) - _ground_y(ground, map, origin.x, origin.z - 1.0)) * 0.5
+		var up_w := Vector2(gx, gz)
+		if up_w.length_squared() < 0.0001:
+			up_w = Vector2(1.0, 0.0)
+		else:
+			up_w = up_w.normalized()
+		var side_w := Vector2(-up_w.y, up_w.x)
+		var reach := float(rcfg.get("reach_m", 3.4))
+		var spread := float(rcfg.get("spread_z", 0.45))
+		var rad := float(rcfg.get("radius", 0.036))
+		var anchors: Array = rcfg.get("anchors_local", [])
+		for r_idx in anchors.size():
+			var a_loc: Vector3 = anchors[r_idx]
+			var a_w := xf * a_loc
+			var s_sign := 0.0 if anchors.size() == 1 else (-1.0 if r_idx == 0 else 1.0)
+			var peg_wx := a_w.x + up_w.x * reach + side_w.x * spread * s_sign
+			var peg_wz := a_w.z + up_w.y * reach + side_w.y * spread * s_sign
+			var peg_gy := _ground_y(ground, map, peg_wx, peg_wz)
+			var peg_bot := xf_inv * Vector3(peg_wx, peg_gy - 0.16, peg_wz)
+			var peg_top := xf_inv * Vector3(peg_wx + up_w.x * 0.10, peg_gy + 0.30, peg_wz + up_w.y * 0.10)
+			holder.add_child(_rod_between("HutStormPeg_%d" % r_idx, peg_bot, peg_top, 0.034, iron_mat))
+			var tie_loc := xf_inv * Vector3(peg_wx + up_w.x * 0.06, peg_gy + 0.18, peg_wz + up_w.y * 0.06)
+			var segs := 3
+			for s_idx in segs:
+				var t0 := float(s_idx) / float(segs)
+				var t1 := float(s_idx + 1) / float(segs)
+				var p0 := a_loc.lerp(tie_loc, t0) + Vector3(0.0, -0.56 * t0 * (1.0 - t0), 0.0)
+				var p1 := a_loc.lerp(tie_loc, t1) + Vector3(0.0, -0.56 * t1 * (1.0 - t1), 0.0)
+				holder.add_child(_rod_between("HutStormRope_%d_%d" % [r_idx, s_idx], p0, p1, rad, rope_mat))
+	return holder
+
+
+static func _ground_normal_local(wx: float, wz: float, yaw: float, map, ground: Callable) -> Vector3:
+	var step := 0.5
+	var hx := (_ground_y(ground, map, wx + step, wz) - _ground_y(ground, map, wx - step, wz)) / (2.0 * step)
+	var hz := (_ground_y(ground, map, wx, wz + step) - _ground_y(ground, map, wx, wz - step)) / (2.0 * step)
+	var n_world := Vector3(-hx, 1.0, -hz).normalized()
+	return (Basis(Vector3.UP, -yaw) * n_world).normalized()
+
+
+static func _beam_between(label: String, a: Vector3, b: Vector3, thickness: float, mat: Material) -> MeshInstance3D:
+	var span := a.distance_to(b)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(thickness, thickness, maxf(0.05, span))
+	var mi := MeshInstance3D.new()
+	mi.name = label
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = (a + b) * 0.5
+	var dir := (b - a).normalized()
+	var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.96 else Vector3.RIGHT
+	mi.basis = Basis.looking_at(dir, up)
+	return mi
+
+
+static func _rod_between(label: String, a: Vector3, b: Vector3, radius: float, mat: Material) -> MeshInstance3D:
+	var span := a.distance_to(b)
+	var cm := CylinderMesh.new()
+	cm.top_radius = radius
+	cm.bottom_radius = radius
+	cm.height = maxf(0.05, span)
+	cm.radial_segments = 6
+	var mi := MeshInstance3D.new()
+	mi.name = label
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.position = (a + b) * 0.5
+	var dir := (b - a).normalized()
+	var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.96 else Vector3.RIGHT
+	var b_z := Basis.looking_at(dir, up)
+	mi.basis = b_z * Basis(Vector3.RIGHT, PI * 0.5)
+	return mi
 
 
 static func _make_soft_patch_material(label: String, col: Color) -> StandardMaterial3D:
@@ -224,8 +460,37 @@ static func _scene_material(kind: String, mat_cache: Dictionary) -> StandardMate
 		mat = _pbr_vc_mat("w3_scene_amber_lamp", Color(1.18, 1.08, 0.94), 0.85, 0.0, IRON_NORMAL, IRON_ROUGH, 2.0, 0.0, false)
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.emission_enabled = false
+	elif kind == "ash_spar_tex":
+		mat = _pbr_tex_mat("w3_scene_ash_spar", Color(0.86, 0.82, 0.74), 0.86, 0.02, ASH_SPAR_ALBEDO, ASH_SPAR_NORMAL, ASH_SPAR_ROUGH)
+	elif kind == "ash_beam_tex":
+		mat = _pbr_tex_mat("w3_scene_ash_beam", Color(0.82, 0.77, 0.69), 0.86, 0.02, ASH_BEAM_ALBEDO, ASH_BEAM_NORMAL, ASH_BEAM_ROUGH)
+	elif kind == "hemp_tex":
+		mat = _pbr_tex_mat("w3_scene_hemp_tex", Color(1.24, 1.14, 0.96), 0.88, 0.0, ROPE_ALBEDO, ROPE_NORMAL, ROPE_ROUGH)
+	elif kind == "iron_flat":
+		mat = _pbr_tex_mat("w3_scene_iron_flat", Color(0.24, 0.24, 0.25), 0.52, 0.74, "", IRON_NORMAL, IRON_ROUGH)
 	if mat != null:
 		mat_cache[kind] = mat
+	return mat
+
+
+static func _pbr_tex_mat(label: String, tint: Color, rough: float, metal: float, a_path: String, n_path: String, r_path: String) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = label
+	mat.albedo_color = tint
+	mat.roughness = rough
+	mat.metallic = metal
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE * 0.75
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if not a_path.is_empty() and ResourceLoader.exists(a_path):
+		mat.albedo_texture = load(a_path) as Texture2D
+	if ResourceLoader.exists(n_path):
+		mat.normal_enabled = true
+		mat.normal_texture = load(n_path) as Texture2D
+		mat.normal_scale = 0.85
+	if ResourceLoader.exists(r_path):
+		mat.roughness_texture = load(r_path) as Texture2D
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	return mat
 
 
