@@ -2,6 +2,7 @@ extends SceneTree
 
 const Reactor := preload("res://src/combat/reactor_relic.gd")
 const Palette := preload("res://src/core/palette.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const GLB := "res://assets/models/world_one/enemy_reactor.glb"
 const BASE_CONSTS := {"VENT_RADIUS":5.5, "LEAD":1.0, "CHARGE":2.4, "CRATER":5.0,
 	"ERUPT_DAMAGE":14.0, "ERUPT_LIFT":9.0, "BURN":4.0, "HP":140.0, "BODY_RADIUS":1.6, "BODY_HALF":1.2}
@@ -212,11 +213,11 @@ func _materials(enemy: Node3D, body: MeshInstance3D, vents: MultiMeshInstance3D)
 		"ancient cast petrol enamel S/V <=45%, roughness .72, no rest emission")
 	enemy.flash()
 	enemy._update_flash(0.0)
-	_check(enemy._material.albedo_color.is_equal_approx(Palette.VERDIGRIS.lerp(Color(1,1,0.85),1)) and enemy._material.emission_enabled,
+	_check(HitEdge.worn_by(enemy) > 0 and enemy._material.albedo_color == Palette.VERDIGRIS,
 		"existing hit flash reaches glb body")
 	for i in 20:
 		enemy._update_flash(0.1)
-	_check(enemy._material.albedo_color == Palette.VERDIGRIS and not enemy._material.emission_enabled, "hit recovery restores unlit ancient petrol")
+	_check(HitEdge.worn_by(enemy) == 0 and enemy._material.albedo_color == Palette.VERDIGRIS and not enemy._material.emission_enabled, "hit recovery restores unlit ancient petrol")
 	var shader: ShaderMaterial = vents.material_override
 	_check(shader.get_shader_parameter("ancient_light") == Palette.ANCIENT
 		and shader.shader.code.contains("EMISSION = ancient_light.rgb * blue * (0.35 + 1.65 * charge)")

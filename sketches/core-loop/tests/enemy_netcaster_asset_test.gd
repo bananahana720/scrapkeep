@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 
 # C16 limits. The asset: 1,200 T / 3 D ceiling for the whole moving assembly (body plus the
 # runtime net box), opaque except the net plane itself, inside the envelope of the base masts
@@ -238,8 +239,7 @@ func _check_paint(caster: Node3D) -> void:
 		"resting state: the body is Fleet oxide (RUST)")
 	caster.flash()
 	caster._update_flash(0.0)
-	var want: Color = Palette.RUST.lerp(Color(1.0, 1.0, 0.85), 1.0)
-	_check(caster._material.albedo_color.is_equal_approx(want) and caster._material.emission_enabled, "hit state: the existing flash lerps the body toward cream with amber emission")
+	_check(HitEdge.worn_by(caster) > 0 and caster._material.albedo_color.is_equal_approx(Palette.RUST), "hit state: the outline lights and the paint stays oxide")
 	for i in 20:
 		caster._update_flash(0.1)
-	_check(caster._material.albedo_color.is_equal_approx(Palette.RUST) and not caster._material.emission_enabled, "recovery state: the body returns to oxide")
+	_check(HitEdge.worn_by(caster) == 0 and caster._material.albedo_color.is_equal_approx(Palette.RUST) and not caster._material.emission_enabled, "recovery state: the body returns to oxide")

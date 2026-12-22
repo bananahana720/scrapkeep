@@ -4,6 +4,7 @@ extends SceneTree
 
 const Lamp := preload("res://src/combat/lamp_swarm.gd")
 const T := preload("res://tests/support/t.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const GLB := "res://assets/models/world_two/enemy_lamp_swarm.glb"
 const BASE_CONSTS := {"HP": 35.0, "LAMP_COUNT": 3, "LAMP_RING": 1.3, "LAMP_HEIGHT": 1.6,
 	"LAMP_RADIUS": 0.3, "BLOOM_RADIUS": 9.0, "BLOOM_SPEED": 6.0, "BLOOM_REACH": 3.0,
@@ -260,7 +261,7 @@ func _check_cache(unit: Node3D) -> void:
 	t.check("pose and flash independent", unit._lamp_rig != other._lamp_rig and unit._material != other._material)
 	unit.flash()
 	unit._update_flash(0)
-	t.check("body flash retained", unit._material.emission_enabled and not other._material.emission_enabled)
+	t.check("body flash retained", body.material_overlay == HitEdge.material() and second.material_overlay == null and not unit._material.emission_enabled)
 	unit._update_flash(1)
-	t.check("flash settles to vertex paint", not unit._material.emission_enabled and unit._material.vertex_color_use_as_albedo)
+	t.check("flash settles to vertex paint", HitEdge.worn_by(unit) == 0 and unit._material.vertex_color_use_as_albedo)
 	other.free()

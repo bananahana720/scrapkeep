@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const Palette := preload("res://src/core/palette.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const GLB := "res://assets/models/world_one/enemy_miniboss.glb"
 const BASE_CONSTS := {
 	"HP": 600.0, "DEFAULT_PLATING": 38.0, "SCRAP": 24, "WEIGHT": 5.0,
@@ -229,9 +230,9 @@ func _check_poses(boss, shape: CollisionShape3D) -> void:
 		"shutters return to closed rest")
 	boss.flash()
 	boss._update_flash(0.05)
-	_check(boss._material.emission_enabled and boss._material.vertex_color_use_as_albedo, "body keeps inherited hit flash")
+	_check(HitEdge.worn_by(boss) > 0 and boss._material.vertex_color_use_as_albedo, "body keeps inherited hit flash")
 	boss._update_flash(1.0)
-	_check(not boss._material.emission_enabled and boss._material.albedo_color == Color.WHITE, "flash restores vertex-colour finish")
+	_check(HitEdge.worn_by(boss) == 0 and boss._material.albedo_color == Color.WHITE, "flash restores vertex-colour finish")
 
 
 func _check_cache(boss) -> void:

@@ -15,6 +15,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
@@ -206,7 +207,7 @@ const WORLD_LANDMARKS := {
 	2: ["dig_bore_thumper"],
 	3: ["highdraft_wind_pylon"],
 }
-const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks"]
+const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks", "hit_edge"]
 const GLYPHS_A_FRAME := 4
 const EXTRA_FX_PER_FRAME := 2
 const EXTRA_MATS_PER_FRAME := 4
@@ -1246,6 +1247,8 @@ static func first_view(first: String, parent: Node) -> Node3D:
 	match first:
 		"armour_read":
 			views = ArmourMarks.warm_views()
+		"hit_edge":
+			views = [HitEdge.warm_view()]
 		"synergy_ring":
 			views = [Vfx.ring_view(0, Color.WHITE)]
 		"arc_mark":

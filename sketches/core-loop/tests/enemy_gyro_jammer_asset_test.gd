@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Gyro := preload("res://src/combat/gyro_jammer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const GLB := "res://assets/models/world_one/enemy_gyro_jammer.glb"
 const BASE_CONSTS := {"FIELD_RADIUS": 7.0, "DRIFT": 11.0, "DRIFT_HZ": 0.7, "HP": 40.0}
 const BASE_RUNTIME := {
@@ -334,10 +335,10 @@ func _check_paint(jammer: Node3D, body: MeshInstance3D) -> void:
 	_check(jammer._base_color.is_equal_approx(Palette.RUST) and jammer._material.albedo_color.is_equal_approx(Palette.RUST), "resting oxide body")
 	jammer.flash()
 	jammer._update_flash(0.0)
-	_check(jammer._material.albedo_color.is_equal_approx(Color(1, 1, 0.85)) and jammer._material.emission_enabled, "existing hit flash")
+	_check(HitEdge.worn_by(jammer) > 0 and jammer._material.albedo_color.is_equal_approx(Palette.RUST), "a hit lights the outline and keeps the paint")
 	for i in 20:
 		jammer._update_flash(0.1)
-	_check(jammer._material.albedo_color.is_equal_approx(Palette.RUST) and not jammer._material.emission_enabled, "flash settles to oxide")
+	_check(HitEdge.worn_by(jammer) == 0 and jammer._material.albedo_color.is_equal_approx(Palette.RUST) and not jammer._material.emission_enabled, "flash settles to oxide")
 
 
 func _check_cache(jammer: Node3D, body: MeshInstance3D, aerial: MeshInstance3D) -> void:

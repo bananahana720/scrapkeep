@@ -5,6 +5,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Cutter := preload("res://src/combat/line_cutter.gd")
 const T := preload("res://tests/support/t.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const GLB := "res://assets/models/world_three/enemy_line_cutter.glb"
 const BASE_CONSTS := {"FLIGHT": 1.1, "HP": 38.0, "STING": 4.0, "HEIGHT": 2.2, "SPIN_RATE": 0.9, "RING_RADIUS": 2.6, "RING_REACH": 40.0}
 
@@ -131,9 +132,9 @@ func _run() -> void:
 		t.check("body and arm flash registration", unit._body.get_active_material(0) == unit._material and unit._throw_arm.get_active_material(0) == unit._material and unit._disc.get_active_material(0) != unit._material)
 		unit.flash()
 		unit._update_flash(0.01)
-		t.check("body hit flash", unit._material.emission_enabled and not other._material.emission_enabled)
+		t.check("body hit flash", unit._body.material_overlay == HitEdge.material() and HitEdge.worn_by(other) == 0 and unit._material.albedo_color.is_equal_approx(Color.WHITE))
 		unit._update_flash(1.0)
-		t.check("flash settles", not unit._material.emission_enabled and unit._material.albedo_color.is_equal_approx(Color.WHITE))
+		t.check("flash settles", HitEdge.worn_by(unit) == 0 and unit._material.albedo_color.is_equal_approx(Color.WHITE))
 		other.free()
 	t.check("same imported/live budget", live.draws == 3)
 	game.free()

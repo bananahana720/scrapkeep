@@ -3,6 +3,7 @@
 extends SceneTree
 
 const Palette := preload("res://src/core/palette.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const GLB := "res://assets/models/world_one/enemy_ramp_flipper.glb"
 const BASE_CONSTS := {"PLATE_RADIUS": 3.6, "LEAD": .9, "TILT": .35, "FLING_UP": 30.0,
 	"FLING_SIDE": 22.0, "RIDE_UP": 9.0, "HP": 45.0}
@@ -155,11 +156,11 @@ func _paint(enemy: Node3D, body: MeshInstance3D, plate: MeshInstance3D, raw: Nod
 	_check(enemy._base_color.is_equal_approx(Palette.RUST) and enemy._material.albedo_color.is_equal_approx(Palette.RUST), "resting body Fleet oxide")
 	enemy.flash()
 	enemy._update_flash(0.0)
-	_check(_mat(body, slot) == enemy._material and enemy._material.albedo_color.is_equal_approx(Palette.RUST.lerp(Color(1, 1, .85), 1.0))
-		and enemy._material.emission_enabled, "existing hit flash reaches GLB body")
+	_check(_mat(body, slot) == enemy._material and enemy._material.albedo_color.is_equal_approx(Palette.RUST)
+		and body.material_overlay == HitEdge.material(), "existing hit flash reaches GLB body")
 	for i in 20:
 		enemy._update_flash(.1)
-	_check(enemy._material.albedo_color.is_equal_approx(Palette.RUST) and not enemy._material.emission_enabled, "existing hit flash recovers to oxide")
+	_check(HitEdge.worn_by(enemy) == 0 and enemy._material.albedo_color.is_equal_approx(Palette.RUST) and not enemy._material.emission_enabled, "existing hit flash recovers to oxide")
 
 
 func _pose(enemy: Node3D, plate: MeshInstance3D) -> void:

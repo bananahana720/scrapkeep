@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 
 # C18 limits. The asset: 1,200 T / 4 D ceiling for the whole moving assembly (the drone's
 # runtime meshes are only the glb's three), opaque, inside the envelope of the base drone: the rotor
@@ -384,8 +385,7 @@ func _check_paint(drone: Node3D) -> void:
 		"resting state: the body is Fleet oxide (RUST)")
 	drone.flash()
 	drone._update_flash(0.0)
-	var want: Color = Palette.RUST.lerp(Color(1.0, 1.0, 0.85), 1.0)
-	_check(drone._material.albedo_color.is_equal_approx(want) and drone._material.emission_enabled, "hit state: the existing flash lerps the body toward cream with amber emission")
+	_check(HitEdge.worn_by(drone) > 0 and drone._material.albedo_color.is_equal_approx(Palette.RUST), "hit state: the outline lights and the paint stays oxide")
 	for i in 20:
 		drone._update_flash(0.1)
-	_check(drone._material.albedo_color.is_equal_approx(Palette.RUST) and not drone._material.emission_enabled, "recovery state: the body returns to oxide")
+	_check(HitEdge.worn_by(drone) == 0 and drone._material.albedo_color.is_equal_approx(Palette.RUST) and not drone._material.emission_enabled, "recovery state: the body returns to oxide")

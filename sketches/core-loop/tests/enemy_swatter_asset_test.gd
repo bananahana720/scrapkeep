@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const GLB := "res://assets/models/world_one/enemy_swatter.glb"
 const BASE_CONSTS := {"SWEEP_RADIUS": 7.5, "SWEEP_HALF_DEG": 55.0, "PADDLE_REACH": 1.6,
 	"BAT": 0.35, "KNOCK": 16.0, "HP": 45.0}
@@ -257,11 +258,11 @@ func _check_paint(unit: Node3D, body: MeshInstance3D, paddle: MeshInstance3D, sc
 		"oxide", "resting body uses Fleet oxide RUST")
 	unit.flash()
 	unit._update_flash(0.0)
-	_check(unit._material.albedo_color.is_equal_approx(Palette.RUST.lerp(Color(1, 1, 0.85), 1.0))
-		and unit._material.emission_enabled, "flash", "existing hit flash reaches the actual body surface")
+	_check(HitEdge.worn_by(unit) > 0 and unit._material.albedo_color.is_equal_approx(Palette.RUST),
+		"flash", "existing hit flash reaches the actual body surface")
 	for i in 20:
 		unit._update_flash(0.1)
-	_check(unit._material.albedo_color.is_equal_approx(Palette.RUST) and not unit._material.emission_enabled,
+	_check(HitEdge.worn_by(unit) == 0 and unit._material.albedo_color.is_equal_approx(Palette.RUST) and not unit._material.emission_enabled,
 		"flash-recover", "flash settles back to oxide without resting glow")
 
 

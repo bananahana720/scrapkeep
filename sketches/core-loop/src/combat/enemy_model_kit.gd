@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 
 # Inside the chase arm, dissolve foreground armour before it fills the lens.
 # Tall articulated parts can cross the sight line farther down the arm.
@@ -80,6 +81,7 @@ uniform float ink_fade_to = 70.0;
 instance uniform vec4 inst_flash_albedo = vec4(1.0, 1.0, 0.85, 0.0);
 instance uniform vec4 inst_emit_color = vec4(0.0, 0.0, 0.0, 0.0);
 instance uniform float inst_emit_energy = 0.0;
+%s
 
 varying vec3 v_local_pos;
 varying vec3 v_local_nrm;
@@ -117,7 +119,11 @@ void fragment() {
 		}
 	}
 	float reaction = mask_reaction ? COLOR.a : 1.0;
-	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0) * reaction);
+	// A standing tint paints the part. A hit or a strike lights an edge instead, and a
+	// strike also fills the part built to warn.
+	bool warns = mask_reaction && inst_hit_edge.w > 1.5;
+	float flash = clamp(inst_flash_albedo.a, 0.0, 1.0);
+	col = mix(col, inst_flash_albedo.rgb, flash * (inst_hit_edge.w < 0.5 || warns ? reaction : 0.0));
 	if (single_pass_outline) {
 		float dist_fade = 1.0 - smoothstep(ink_fade_from, ink_fade_to, view_dist);
 		float ndv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
@@ -125,9 +131,19 @@ void fragment() {
 		col = mix(col, ink_color.rgb, contour * 0.92);
 	}
 	ALBEDO = col;
-	// Only the visor warns. A strike also catches the dimly reflective armour.
-	float light_mask = inst_flash_albedo.a > 0.0 ? reaction : step(0.5, reaction);
+	// Only the visor warns. A hit leaves the standing lamps as they are.
+	float light_mask = step(0.5, reaction);
+	if (inst_hit_edge.w > 1.5) {
+		light_mask = warns ? reaction : 0.0;
+	} else if (inst_hit_edge.w < 0.5 && inst_flash_albedo.a > 0.0) {
+		light_mask = reaction;
+	}
 	EMISSION = surface_glow + inst_emit_color.rgb * (inst_emit_energy * light_mask);
+	if (inst_hit_edge.w > 0.5) {
+		vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		EMISSION += inst_flash_albedo.rgb * flash * float(%f)
+				* hit_edge(NORMAL, VIEW, world_normal, length(VERTEX));
+	}
 	ROUGHNESS = mat_roughness * finish.x;
 	METALLIC = mat_metallic * finish.y;
 	SPECULAR = mat_specular;
@@ -214,7 +230,8 @@ static func shared_painted_material(metallic := 0.0, roughness := -1.0) -> Mater
 static func _archetype_shader() -> Shader:
 	if _archetype_shader_base == null:
 		_archetype_shader_base = Shader.new()
-		_archetype_shader_base.code = _ARCHETYPE_SHADER_CODE % [SIGHT_UNIFORMS, SIGHT_VERTEX, SIGHT_FRAGMENT]
+		_archetype_shader_base.code = _ARCHETYPE_SHADER_CODE % [SIGHT_UNIFORMS, HitEdge.GLSL, SIGHT_VERTEX,
+				SIGHT_FRAGMENT, HitEdge.LIGHT]
 	return _archetype_shader_base
 
 

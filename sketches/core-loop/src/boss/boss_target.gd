@@ -2,10 +2,9 @@ extends AnimatableBody3D
 
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 
 const SLATE := Color("5d6b78")
-const HIT_GLOW := 0.7
-const HIT_POP := 1.5
 
 signal struck_impulse(direction: Vector3, strength: float)
 
@@ -29,6 +28,7 @@ var plating: float:
 
 var _tint_materials: Array = []
 var _flash := 0.0
+var _lit: Array[MeshInstance3D] = []
 var _rest_glow := Color.BLACK
 var _rest_energy := 0.0
 var _struck_seen := false
@@ -127,6 +127,12 @@ func knock(direction: Vector3, force: float) -> void:
 
 func flash() -> void:
 	_flash = 0.12
+	_lit = HitEdge.wearing(self, _tint_materials)
+	if not _lit.is_empty():
+		var color := Color(1.0, 1.0, 0.85)
+		if tint_state != "":
+			color = (_tint_materials[0] as StandardMaterial3D).albedo_color
+		HitEdge.light(_lit, Vector3.ZERO, color, FlashGuard.whiten(1.0), HitEdge.HIT)
 	struck_impulse.emit(Vector3.BACK, 0.55)
 
 
@@ -246,11 +252,5 @@ func _process(delta: float) -> void:
 		return
 	_flash -= delta
 	if _flash <= 0.0:
+		HitEdge.clear(_lit)
 		_show_rest()
-		return
-	var tinted := tint_state != ""
-	for mat in _tint_materials:
-		var m := mat as StandardMaterial3D
-		m.emission_enabled = true
-		m.emission = m.albedo_color if tinted else Color.WHITE
-		m.emission_energy_multiplier = FlashGuard.spike(0.0, HIT_GLOW if tinted else HIT_POP)

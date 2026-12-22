@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Kite := preload("res://src/combat/kite_drone.gd")
 const T := preload("res://tests/support/t.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const GLB := "res://assets/models/world_three/enemy_kite_drone.glb"
 var t := T.new("enemy_kite_drone_asset_test")
 var game
@@ -259,10 +260,10 @@ func _run() -> void:
 		t.check("cached meshes and separate instance state", other_pod != null and pod.mesh == other_pod.mesh and drone._material != other._material and drone._windup_rig != other._windup_rig)
 		drone.flash()
 		drone._update_flash(0.0)
-		t.check("existing flash fires independently", drone._material.emission_enabled and not other._material.emission_enabled)
+		t.check("a hit lights one drone alone", HitEdge.worn_by(drone) > 0 and HitEdge.worn_by(other) == 0 and drone._material.albedo_color.is_equal_approx(Color.WHITE))
 		for i in 20:
 			drone._update_flash(0.1)
-		t.check("flash restores painted finish", drone._material.albedo_color.is_equal_approx(Color.WHITE) and not drone._material.emission_enabled)
+		t.check("flash restores painted finish", HitEdge.worn_by(drone) == 0 and drone._material.albedo_color.is_equal_approx(Color.WHITE) and not drone._material.emission_enabled)
 		other.free()
 	var verdict := t.verdict()
 	if game != null:

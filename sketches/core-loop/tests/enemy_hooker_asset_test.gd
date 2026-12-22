@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 
 # C14 limits. The asset: 1,200 T / 3 D ceiling for the whole moving assembly (body plus harpoon),
 # opaque, inside the envelope the base gun, post and hazard tip stood in (post x 0.9, gun 1.5 m long
@@ -200,10 +201,9 @@ func _check_paint(hooker: Node3D) -> void:
 		"resting state: the body is Fleet oxide (RUST)")
 	hooker.flash()
 	hooker._update_flash(0.0)
-	var want: Color = Palette.RUST.lerp(Color(1.0, 1.0, 0.85), 1.0)
-	_check(hooker._material.albedo_color.is_equal_approx(want) and hooker._material.emission_enabled, "hit state: the existing flash lerps the body toward cream")
-	_check(hooker._material.emission.is_equal_approx(EventKinds.role_color("neutral")),
-		"hit state: the flash glows neutral, not amber (%s)" % hooker._material.emission.to_html(false))
+	_check(HitEdge.worn_by(hooker) > 0 and body.material_overlay == HitEdge.material(), "hit state: the body lights its outline")
+	_check(hooker._material.albedo_color.is_equal_approx(Palette.RUST) and not hooker._material.emission_enabled,
+		"hit state: the body keeps its own colour")
 	for i in 20:
 		hooker._update_flash(0.1)
-	_check(hooker._material.albedo_color.is_equal_approx(Palette.RUST) and not hooker._material.emission_enabled, "recovery state: the body returns to oxide")
+	_check(HitEdge.worn_by(hooker) == 0 and hooker._material.albedo_color.is_equal_approx(Palette.RUST), "recovery state: the light is gone")

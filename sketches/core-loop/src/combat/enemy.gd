@@ -18,6 +18,7 @@ const _EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
@@ -182,6 +183,12 @@ const CROWD_HITS := [
 var _hit_profile := SOLO_HIT
 var _flash := 0.0
 var _strike_frames := 0
+# Where the light of a hit points, from the knock that came with it.
+var _hit_from := Vector3.ZERO
+var _struck_from := Vector3.ZERO
+var _struck_tick := -1
+var _last_inst_edge := Vector4.ZERO
+var _plain_meshes: Array[MeshInstance3D] = []
 var _dead := false
 var _material: StandardMaterial3D
 var _base_color := Palette.RUST
@@ -872,6 +879,8 @@ func knock(direction: Vector3, force: float) -> void:
 		return
 	_flush_soa_clocks()
 	knocks += 1
+	_struck_from = -Vector3(direction.x, 0.0, direction.z).normalized()
+	_struck_tick = Engine.get_physics_frames()
 	_apply_knock(direction, force)
 	soa_dirty = true
 	if _lod_mode == LodStepMode.BATCHED and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
@@ -892,6 +901,7 @@ func flash() -> void:
 	if _lod_horde_active and _flash == 1.0 and _hit_profile == profile and not _shader_sync_dirty:
 		return
 	_hit_profile = profile
+	_hit_from = _struck_from if _struck_tick == Engine.get_physics_frames() else Vector3.ZERO
 	_flash = 1.0
 	soa_dirty = true
 	_paint_flash()
@@ -1770,8 +1780,17 @@ func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, 
 	if _shader_instances.is_empty():
 		return
 	var fv := Vector4(flash_col.r, flash_col.g, flash_col.b, flash_mix)
-	if fv == _last_inst_flash and emit_col == _last_inst_emit and is_equal_approx(emit_energy, _last_inst_energy):
+	# A flash is a hit or, in the danger red, a strike. A hit adds no glow of its own.
+	var edge := Vector4.ZERO
+	if flash_mix > 0.0 and flash_col == Palette.HAZARD:
+		edge.w = HitEdge.STRIKE
+	elif flash_mix > 0.0:
+		edge = Vector4(_hit_from.x, _hit_from.y, _hit_from.z, HitEdge.HIT)
+		emit_energy = 0.0
+	if fv == _last_inst_flash and edge == _last_inst_edge and emit_col == _last_inst_emit \
+			and is_equal_approx(emit_energy, _last_inst_energy):
 		return
+	_last_inst_edge = edge
 	_last_inst_flash = fv
 	_last_inst_emit = emit_col
 	_last_inst_energy = emit_energy
@@ -1787,6 +1806,7 @@ func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, 
 					part_fv.w *= 0.65
 					part_energy *= 0.22
 			gi.set_instance_shader_parameter("inst_flash_albedo", part_fv)
+			gi.set_instance_shader_parameter("inst_hit_edge", edge)
 			var gid := gi.get_instance_id()
 			if emit_energy <= 0.0 and _shader_rest_emit.has(gid):
 				var rest: Dictionary = _shader_rest_emit[gid]
@@ -1814,11 +1834,7 @@ func _paint_flash() -> void:
 	var energy := FlashGuard.spike(0.0, light * 2.0 * _hit_profile.y)
 	var emit_c := EventKinds.role_color("neutral")
 	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, energy)
-	if _material != null:
-		_material.albedo_color = _base_color.lerp(Color(1.0, 1.0, 0.85), w)
-		_material.emission_enabled = true
-		_material.emission = emit_c
-		_material.emission_energy_multiplier = energy
+	_light_plain(_hit_from, Color(1.0, 1.0, 0.85), w, HitEdge.HIT)
 
 
 func _update_flash(delta: float) -> void:
@@ -1840,19 +1856,26 @@ func _update_flash(delta: float) -> void:
 			_apply_rest_look()
 
 
+# `mat` names a warning part, which fills. Without one the body lights its outline.
 func _show_strike(mat: StandardMaterial3D = null, base := Color.WHITE) -> void:
 	var mix_amt := FlashGuard.info(STRIKE_TINT)
 	var energy := FlashGuard.spike(0.0, STRIKE_GLOW)
 	if mat == null:
 		_push_instance_shader(Palette.HAZARD, mix_amt, Palette.HAZARD, energy)
-		mat = _material
-		base = _base_color
-	if mat == null:
+		_light_plain(Vector3.ZERO, Palette.HAZARD, mix_amt, HitEdge.STRIKE)
 		return
 	mat.albedo_color = base.lerp(Palette.HAZARD, mix_amt)
 	mat.emission_enabled = true
 	mat.emission = Palette.HAZARD
 	mat.emission_energy_multiplier = energy
+
+
+func _light_plain(from: Vector3, color: Color, strength: float, kind: float) -> void:
+	if _material == null:
+		return
+	if _plain_meshes.is_empty() or not is_instance_valid(_plain_meshes[0]):
+		_plain_meshes = HitEdge.wearing(self, [_material])
+	HitEdge.light(_plain_meshes, from, color, strength, kind)
 
 
 func flash_amount() -> float:
@@ -1871,6 +1894,7 @@ func _settle_look() -> void:
 
 func _apply_rest_look() -> void:
 	_push_instance_shader(Color(1.0, 1.0, 0.85), 0.0, Color.BLACK, 0.0)
+	HitEdge.clear(_plain_meshes)
 	if _material == null:
 		return
 	_material.albedo_color = _base_color

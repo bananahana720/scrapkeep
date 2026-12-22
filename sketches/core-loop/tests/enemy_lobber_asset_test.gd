@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 
 # C11 triangle/envelope limits. WL splits the existing tube, raising the draw ceiling
 # from 3 to 5 while retaining 840 triangles and both original material slots.
@@ -191,13 +192,11 @@ func _check_paint(lobber: Node3D) -> void:
 	_check(lobber._material.albedo_color.is_equal_approx(Palette.RUST), "resting state: body albedo is oxide")
 	lobber.flash()
 	lobber._update_flash(0.0)
-	var hit: Color = lobber._material.albedo_color
-	var want: Color = Palette.VERDIGRIS.lerp(Color(1.0, 1.0, 0.85), 1.0)
-	_check(hit.is_equal_approx(want) and lobber._material.emission_enabled, "hit state: the flash lerps from verdigris toward cream with amber emission")
+	_check(HitEdge.worn_by(lobber) > 0 and lobber._material.albedo_color.is_equal_approx(Palette.RUST), "hit state: the outline lights and the paint stays oxide")
 	lobber._flash = 0.3
 	lobber._update_flash(0.0)
-	_check(lobber._material.albedo_color.is_equal_approx(Palette.VERDIGRIS.lerp(Color(1.0, 1.0, 0.85), lobber._flash)), "mid-flash colour still derives from verdigris")
+	_check(HitEdge.worn_by(lobber) > 0 and lobber._material.albedo_color.is_equal_approx(Palette.RUST), "mid-flash the paint is still oxide")
 	for i in 20:
 		lobber._update_flash(0.1)
-	_check(lobber._material.albedo_color.is_equal_approx(Palette.RUST) and not lobber._material.emission_enabled, "recovery state: the body returns to oxide with the flash emission off")
+	_check(HitEdge.worn_by(lobber) == 0 and lobber._material.albedo_color.is_equal_approx(Palette.RUST) and not lobber._material.emission_enabled, "recovery state: the body returns to oxide with the flash emission off")
 	_check(lobber._base_color == Palette.VERDIGRIS, "the event colour is unchanged after recovery")
