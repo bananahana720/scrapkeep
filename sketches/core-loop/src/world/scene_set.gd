@@ -8,6 +8,7 @@ extends Node3D
 #   post_* roof_*    a roof comes down when two of the posts under it are gone
 #   chain_04 rail_*  a chain end tied to a rail; when it goes, what hangs on the same chain comes down
 #   cloth_04 hook_04 hang from their own origin and sway
+#   boot_*           falls when the plank under it goes
 #   bit_wall_3_5     one piece of wall_3, which is drawn as one mesh until it is hit
 # Where a flying piece is follows from the time since it was struck, so it lands in the same spot at any frame rate.
 
@@ -22,6 +23,9 @@ const NEAR_M := 90.0
 const BALL_R := 1.0
 const STEP_M := 0.4
 const POSTS_TO_FALL := 2
+const PLANK_M := 2.0
+# The share of the ball's push that reaches what a struck plank carries.
+const KNOCK := 0.2
 const ROOF_WAIT_S := 0.3
 const LET_GO_WAIT_S := 0.12
 const SLIDE_S := 0.45
@@ -228,6 +232,10 @@ func _let_go(p: Piece, way: Vector3, at: Vector3) -> void:
 		for q in _hanging:
 			if q.number == p.number and not q.loose:
 				_drop(q, LET_GO_WAIT_S)
+	elif p.kind == "bench" and p.box.size.x > PLANK_M:
+		for q in _pieces:
+			if q.kind == "boot" and not q.loose and p.box.grow(0.1).has_point(Vector3(q.home.origin.x, p.box.get_center().y, p.box.get_center().z)):
+				_throw(q, way * KNOCK, at)
 	elif p.kind == "post":
 		for roof in _pieces:
 			if roof.kind == "roof" and not roof.loose and _under(roof).filter(func(q: Piece) -> bool: return q.loose).size() >= POSTS_TO_FALL:

@@ -6,6 +6,7 @@ extends SceneTree
 # (c) a ball passing in front leaves it whole; one rolling through between the posts takes bench, boots and boards
 #     with it, and the roof and the posts stay up;
 # (d) a chain knocked off its rail lets down what hangs on it, and nothing else;
+#     and no boot is left where its plank was; the breaking raises dust and is heard;
 # (e) two posts gone bring down the roof over them with its clothes, and no other roof;
 # (f) what flew lies on the ground, in the same place at 60, 90 and 120 Hz.
 # PLANT --plant-solid -> (b) a solid stands in it
@@ -20,6 +21,8 @@ const GRAVITY := 20.0
 const LONG_ENOUGH_S := 6.0
 
 var t := T.new("scene_set_test")
+var _dusts := 0
+var _sounds := 0
 
 
 func _initialize() -> void:
@@ -37,10 +40,15 @@ func _run() -> void:
 	still.free()
 	for speed: float in [14.0, 30.0]:
 		var through := _stand()
+		_dusts = 0
+		_sounds = 0
 		_roll(through, Vector3(-4.6, 1, 7), Vector3(-4.6, 1, -7), speed)
+		t.check("dust rises at the bench and at the wall", _dusts >= 2, str(_dusts))
+		t.check("and both are heard", _sounds >= 2, str(_sounds))
 		var what := "a ball at %d m/s through the middle of a bay" % int(speed)
 		t.check(what + " takes boots", _gone(through, "boot").size() >= 2, str(_gone(through, "boot")))
 		t.check(what + " takes the bench", _gone(through, "bit_bench").size() >= 2, str(_gone(through, "bit_bench")))
+		t.eq(what + " leaves no boot in the air over the broken bench", _gone(through, "boot").size(), 10)
 		t.check(what + " takes boards, not the wall", _gone(through, "bit_wall").size() in range(6, 18), str(_gone(through, "bit_wall").size()))
 		t.eq(what + " leaves the posts", _gone(through, "post").size(), 0)
 		t.eq(what + " leaves the roof", _gone(through, "roof").size(), 0)
@@ -90,7 +98,9 @@ func _rows() -> void:
 func _stand() -> SceneSet:
 	var place := SceneSet.new()
 	root.add_child(place)
-	place.setup(ROW, {"ground": func(_x: float, _z: float) -> float: return GROUND_Y, "gravity": GRAVITY})
+	place.setup(ROW, {"ground": func(_x: float, _z: float) -> float: return GROUND_Y, "gravity": GRAVITY,
+		"dust": func(_at: Vector3, _half: Vector3, _kind: String, _way: Vector3, _speed: float) -> void: _dusts += 1,
+		"sfx": func(_id: String, _at: Vector3, _db: float, _pitch: float) -> void: _sounds += 1})
 	place.set_process(false)
 	place.set_physics_process(false)
 	return place
