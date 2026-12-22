@@ -91,11 +91,11 @@ const AIM_SECONDS := 0.5
 # A ball at full speed sees the finished mark for this long. A shorter warning comes off the aim.
 const FAST_SEES := 0.9
 
-const CHARGE_WARN := 1.4
+const CHARGE_WARN := 1.6
 const CHARGE_SPEED := 30.0
 const CHARGE_OVERSHOOT := 10.0
 const CHARGE_RECOVER := 1.0
-const CHARGE_REST := 1.0
+const CHARGE_REST := 1.4
 const CHARGE_SHOVE_SIDE := 12.0
 const CHARGE_SHOVE_UP := 9.0
 const CHARGE_GRACE := 1.0

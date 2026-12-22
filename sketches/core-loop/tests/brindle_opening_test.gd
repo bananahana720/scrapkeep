@@ -99,7 +99,7 @@ func _crashes() -> void:
 					tween.custom_step(1.6)
 				var on := plates.filter(func(p): return p.visible).size()
 				var lit := embers.filter(func(p): return p.visible).size()
-				if left != 6 - crashes or on != left or lit != crashes:
+				if left != Works.QUOTAS[3] - crashes or on != left or lit != crashes:
 					bad.append([crashes, left, on, lit])
 			for h in _boss.hazards:
 				if not is_instance_valid(h) or not h is BankFlood or not h.is_live():
@@ -118,7 +118,7 @@ func _crashes() -> void:
 			shortest = minf(shortest, open_s)
 			open_s = 0.0
 		was = _boss.stunned()
-	_t.check("every crash takes one pip and one plate", crashes >= 4 and bad.is_empty(), "%d crashes, wrong %s" % [crashes, bad])
+	_t.check("every crash takes one pip and one plate", crashes >= Works.QUOTAS[3] - 1 and bad.is_empty(), "%d crashes, wrong %s" % [crashes, bad])
 	_t.check("no slag burns round him while he is open", live > 0 and wet == 0, "%d of %d live steps wet" % [wet, live])
 	_t.check("the next lane waits until he has shut", _lanes >= 4 and _early == 0, "%d of %d lanes early" % [_early, _lanes])
 	# From the far bank he is 45 m off. The hull and the ball take 8 of them.
