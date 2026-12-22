@@ -16,6 +16,9 @@ const PUFFS := HEAD + SKIRT
 const LIFE := 1.6
 const SCORCH_LIFE := 3.5
 const RISE_IN := 0.1
+# The smoke stands this much bigger than the blast reaches, so it reads across the park. The dust skirt and the scorch
+# keep to the true reach.
+const HEAD_BULK := 1.35
 const FALL := 24.0
 const GROUND_REACH := 2.5
 # Under every danger mark and combat line.
@@ -79,10 +82,14 @@ func build() -> void:
 	_puff_look = _look(1.0)
 	_puffs = _many(_square(), _puff_look, SLOTS * PUFFS)
 	_scorches = _many(_square(Basis(Vector3.RIGHT, -PI * 0.5)), _look(0.0), SLOTS)
-	var chunk := BoxMesh.new()
-	chunk.size = Vector3(1.0, 0.7, 0.85)
+	# Five sides and one ring: a broken shard with faces that catch the light differently, not a box.
+	var chunk := SphereMesh.new()
+	chunk.radius = 0.6
+	chunk.height = 0.85
+	chunk.radial_segments = 5
+	chunk.rings = 1
 	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Palette.CHARCOAL.lerp(Palette.RUST, 0.25)
+	stone.albedo_color = Palette.CHARCOAL.lerp(Palette.SANDSTONE, 0.4)
 	stone.roughness = 1.0
 	_rubble = _many(chunk, stone, SLOTS * RUBBLE, false)
 	for slot in SLOTS:
@@ -106,7 +113,7 @@ func blast(at: Vector3, reach: float) -> void:
 	for i in RUBBLE:
 		var turn := _rng.randf_range(0.0, TAU)
 		rocks.append({"move": Vector3(cos(turn), 0.0, sin(turn)) * _rng.randf_range(2.0, 7.0) + Vector3.UP * _rng.randf_range(7.0, 13.0),
-			"size": _rng.randf_range(0.3, 0.7), "spin": Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0), 1.0).normalized()})
+			"size": _rng.randf_range(0.4, 0.9), "spin": Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0), 1.0).normalized()})
 	_blasts[slot] = {"t": 0.0, "at": at, "reach": reach, "ground": ground, "bits": bits, "rocks": rocks}
 	_draw_blast(slot)
 	set_process(true)
@@ -195,8 +202,8 @@ func _draw_blast(slot: int) -> void:
 		else:
 			var level := float(i - SKIRT) / float(HEAD - 1)
 			where = foot + round_way * reach * 0.3 * bit["out"] * (0.4 + climbed) \
-				+ Vector3.UP * (0.4 + reach * 1.9 * level * climbed + 0.3 * bit["up"])
-			wide = reach * lerpf(0.85, 1.35, level) * lerpf(0.55, 1.0, thrown) * lerpf(0.85, 1.15, bit["up"])
+				+ Vector3.UP * (0.4 + reach * HEAD_BULK * 1.9 * level * climbed + 0.3 * bit["up"])
+			wide = reach * HEAD_BULK * lerpf(0.85, 1.35, level) * lerpf(0.55, 1.0, thrown) * lerpf(0.85, 1.15, bit["up"])
 			# Black at the root and pale at the crown, so one end of it stands out on any ground.
 			tone = Palette.CHARCOAL.lerp(Palette.SAND, 0.05 + 0.6 * level * level)
 			strength = 0.92 * (1.0 - smoothstep(0.7 + 0.3 * level, LIFE, t))
