@@ -1,9 +1,11 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 
 const WORLD_LAYER := 1
 const VIEW_END_M := 900.0
@@ -101,8 +103,8 @@ static func reset_for_tests() -> void:
 
 func settle_loads() -> void:
 	for p: String in _loading:
-		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_scenes[p] = ResourceLoader.load_threaded_get(p) as PackedScene
+		if BackgroundLoads.status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_scenes[p] = BackgroundLoads.take(p) as PackedScene
 	_loading.clear()
 
 
@@ -221,7 +223,9 @@ func _clear() -> void:
 
 
 func _exit_tree() -> void:
-	settle_loads()
+	for p: String in _loading:
+		BackgroundLoads.drop(p)
+	_loading.clear()
 	StageReaper.flush(self)
 
 
@@ -263,8 +267,8 @@ func _build_stage(stage: int) -> void:
 			for row in _pending_rows:
 				var p := String(KINDS[row.kind].model)
 				if not _scenes.has(p) and not _loading.has(p) and ResourceLoader.exists(p):
-					if ResourceLoader.load_threaded_request(p) == OK:
-						_loading.append(p)
+					BackgroundLoads.request(p)
+					_loading.append(p)
 		return
 	for row in rows:
 		var built := _build(row, ground)
@@ -351,10 +355,39 @@ static func _paint(root: Node) -> void:
 		if not _painted.has(source):
 			var mesh := source.duplicate() as Mesh
 			for s in mesh.get_surface_count():
-				var mat := StandardMaterial3D.new()
-				mat.vertex_color_use_as_albedo = true
-				mat.roughness = 0.78
-				mat.metallic = 0.15
+				var src_mat := mesh.surface_get_material(s)
+				var slot_name := String(src_mat.resource_name) if src_mat != null else ""
+				var mat: Material = null
+				if slot_name == "concrete":
+					var conc := StandardMaterial3D.new()
+					conc.vertex_color_use_as_albedo = true
+					conc.roughness = 0.88
+					conc.metallic = 0.0
+					conc.uv1_triplanar = true
+					conc.uv1_scale = Vector3.ONE * 0.28
+					var alb := load("res://assets/textures/pbr/w1_concrete_albedo.png") as Texture2D
+					if alb != null:
+						conc.albedo_texture = alb
+					var nrm := load("res://assets/textures/pbr/w1_concrete_normal.png") as Texture2D
+					if nrm != null:
+						conc.normal_enabled = true
+						conc.normal_texture = nrm
+						conc.normal_scale = 0.85
+					var rgh := load("res://assets/textures/pbr/w1_concrete_roughness.png") as Texture2D
+					if rgh != null:
+						conc.roughness_texture = rgh
+						conc.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+					mat = conc
+				elif slot_name == "steel":
+					var slot_row: Dictionary = MaterialSlots.row(slot_name)
+					if slot_row.get("kind") == "resource":
+						mat = load(String(slot_row["path"])) as Material
+				if mat == null:
+					var std := StandardMaterial3D.new()
+					std.vertex_color_use_as_albedo = true
+					std.roughness = 0.78
+					std.metallic = 0.15
+					mat = std
 				mesh.surface_set_material(s, mat)
 			_painted[source] = mesh
 		view.mesh = _painted[source]
@@ -367,9 +400,9 @@ func prepare_frame() -> void:
 	if not _pending_rows.is_empty() and Engine.get_process_frames() > _entry_skip_frame:
 		_entry_skip_frame = -1
 		for p: String in _loading.duplicate():
-			var status := ResourceLoader.load_threaded_get_status(p)
+			var status := BackgroundLoads.status(p)
 			if status == ResourceLoader.THREAD_LOAD_LOADED:
-				_scenes[p] = ResourceLoader.load_threaded_get(p) as PackedScene
+				_scenes[p] = BackgroundLoads.take(p) as PackedScene
 			if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				_loading.erase(p)
 		var next_row: Dictionary = _pending_rows[0]

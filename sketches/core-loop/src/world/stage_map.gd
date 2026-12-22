@@ -26,6 +26,16 @@ var scatter := {
 }
 
 
+# What the open sky of this place does to a ball; empty where there is ground everywhere.
+func air() -> Dictionary:
+	return {}
+
+
+# Land lower than this is sky, not ground. -INF where there is no open sky.
+func sky_below() -> float:
+	return float(air().get("net_y", -INF))
+
+
 func off_line(p: Vector2) -> float:
 	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, spawn, beacon))
 

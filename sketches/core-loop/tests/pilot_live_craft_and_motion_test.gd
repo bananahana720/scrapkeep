@@ -3,10 +3,10 @@ extends SceneTree
 const Mecha := preload("res://src/presentation/mecha_motion.gd")
 const Game := preload("res://src/game.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const CampLayout := preload("res://src/world/camp_layout.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Dispatcher := preload("res://src/combat/dispatcher.gd")
-const Recipes := preload("res://src/world/park/park_recipes.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const WeaponRigFx := preload("res://src/presentation/weapon_rig_fx.gd")
 const T := preload("res://tests/support/t.gd")
@@ -56,20 +56,13 @@ func _check_camp_floor_and_turntable() -> void:
 	await _frames(3)
 	var hub = _game.camp_hub
 	_t.check("camp walk entered", screens.walk_live() and hub.walking)
-	var ground: Node3D = hub.root.get_node_or_null("CampGround")
-	var disc := ground.get_node_or_null("SandstoneDisc") as MeshInstance3D if ground != null else null
-	var shape: CollisionShape3D = null
-	if ground != null:
-		for child in ground.get_children():
-			if child is CollisionShape3D and (child as CollisionShape3D).shape is CylinderShape3D:
-				shape = child
-				break
-	_t.check("SandstoneDisc and its cylinder collider exist", disc != null and shape != null)
-	if disc != null and shape != null:
-		var top: float = disc.position.y + disc.mesh.get_aabb().end.y
-		_t.check("SandstoneDisc top sits below the plaza apron at y = 0 (no coplanar overlap)",
-			top < -Recipes.SURFACE_LAYER_M * 2.0, "top=%.4f" % top)
-		_t.near("Camp ground collider keeps its walking floor at y = 0", shape.position.y + (shape.shape as CylinderShape3D).height * 0.5, 0.0, 0.0001)
+	# The ball rolls on what is drawn: solid ground lies under every place, at the height the land says.
+	var space: PhysicsDirectSpaceState3D = hub.root.get_world_3d().direct_space_state
+	for id: String in CampLayout.PLACES:
+		var spot: Vector2 = CampLayout.spot(id) + Vector2(9.0, 0.0)
+		var top: Vector3 = hub.root.to_global(Vector3(spot.x, hub.plaza_top(spot), spot.y))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(top + Vector3.UP * 0.5, top - Vector3.UP * 0.5))
+		_t.check("there is ground to roll on beside the %s" % id, not hit.is_empty() and absf(hit.position.y - top.y) < 0.3, str(hit.get("position", "none")))
 
 	var customize = screens._camp.customize
 	customize.reduced_motion = true

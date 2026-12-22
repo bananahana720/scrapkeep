@@ -14,11 +14,14 @@ const WhyCallout := preload("res://src/ui/why_callout.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const Crest := preload("res://src/core/crest_mark.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 
 
 signal started(part_id: String)
 signal revealed(part_id: String)
 signal closed(part_id: String)
+# A part's own card went up, so its codex record needs no card of its own.
+signal carded(part_id: String)
 
 const SETTING := "ceremony"
 const SEEN_FILE := "reward-finds.json"
@@ -29,6 +32,7 @@ const PAYOFF_BY_MOD := {"weapon_rate": "shot_fired", "weapon_range": "shot_fired
 const MAX_HELD := 3
 const VICTOR_TOP_M := 1.7
 const FIND_CARD := "part:"
+const CREST_SEEN_MS := 1500
 const CLOSE_SCREENS := ["title", "class_select", "summary", "dead"]
 
 var ctx
@@ -37,7 +41,8 @@ var juice
 var vfx
 var view
 var short := false
-var pause_armed := true
+# Off under test, where a trophy comes up as a card instead of the staged reveal.
+var crest_armed := true
 var rout_stamp_visible: Callable
 var _elapsed_s := 0.0
 var now_ms: Callable = func() -> int: return roundi(_elapsed_s * 1000.0)
@@ -53,15 +58,13 @@ var _retry_load := false
 var _queue: Array = []
 var _cards: Array = []
 var _slot := ""
+var _trophy_claiming := false
 var _active := {}
 var _embers: Control
 var _ember_ms := -1
 var _calm_since := -1
 var _armed: Array = []
 var _paid := {}
-var _held_velocity := Vector3.ZERO
-var _held_state_velocity := Vector3.ZERO
-var _holding := false
 
 
 static func victory_trophy(ctx) -> String:
@@ -88,12 +91,13 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var game = ctx.root
 	var dir: String = game.get("storage_dir") if game != null and game.get("storage_dir") != null else "user://"
-	pause_armed = not (game != null and bool(game.get("test_mode")))
+	crest_armed = not (game != null and bool(game.get("test_mode")))
 	short = float(SettingsStore.new(dir).comfort.get(SETTING, 1.0)) < 0.5
 	_seen_path = dir.path_join(SEEN_FILE)
 	_load_seen()
 	if _busy() != null:
 		_busy().add_source(active)
+		_busy().lost.connect(_on_card_lost)
 	var layer := CanvasLayer.new()
 	layer.name = "RewardLayer"
 	layer.layer = 41
@@ -250,7 +254,7 @@ func find_of(part_id: String, source: String) -> Dictionary:
 	var rarity := rarity_of(part_id)
 	var tier := tier_for(rarity, {"source": source, "first": first, "synergy": synergy if link == "lit" else "", "short": short})
 	return {"part": part_id, "source": source, "rarity": rarity, "tier": tier, "first": first, "synergy": synergy,
-		"partner": partner, "link": link, "at": int(now_ms.call()), "held": held}
+		"partner": partner, "link": link, "at": int(now_ms.call())}
 
 
 static func _partner(synergy: String, part_id: String, before: Array) -> String:
@@ -272,6 +276,11 @@ static func _fed(part_id: String, before: Array) -> Array:
 
 
 func present(find: Dictionary) -> void:
+	if find["source"] in EventKinds.CHOSEN_SOURCES:
+		# They just picked it: the chime and the ring on the ball say it landed.
+		find["tier"] = "rare" if flares(find["rarity"]) else "common"
+	elif find["tier"] == "ceremony" and not _is_crest(find):
+		find["tier"] = "reveal"
 	if find["tier"] in ["reveal", "ceremony"] and not _may_hold(find):
 		find["tier"] = "rare" if find["tier"] == "reveal" and flares(find["rarity"]) else "common"
 	presented.append([find["part"], find["tier"], find["source"], find["at"]])
@@ -289,13 +298,11 @@ func present(find: Dictionary) -> void:
 			_hold_card(find)
 		"ceremony":
 			audio.play("reward_common", 0.0, rung_pitch(find["rarity"]))
-			if not pause_armed:
-				_demote(find)
-			elif _is_crest(find):
+			if crest_armed:
 				_calm_since = -1
-				_queue.push_front(find)
-			else:
 				_queue.append(find)
+			else:
+				_demote(find)
 
 
 func _may_hold(find: Dictionary) -> bool:
@@ -307,6 +314,15 @@ func _is_held(part_id: String) -> bool:
 		if find["part"] == part_id:
 			return true
 	return not _active.is_empty() and _active["find"]["part"] == part_id
+
+
+func has_card(part_id: String) -> bool:
+	return _is_held(part_id) or not view.card.is_empty() and view.card.get("find", {}).get("part", "") == part_id
+
+
+# No room to hold another find: one more is named at the ball and never carded.
+func full() -> bool:
+	return _queue.size() + _cards.size() >= MAX_HELD
 
 
 func may_show_card() -> bool:
@@ -389,6 +405,7 @@ static func _is_crest(find: Dictionary) -> bool:
 func _show_card(find: Dictionary, start: int, in_ceremony: bool) -> void:
 	if not _display_only(find):
 		_mark_seen(find["part"])
+		carded.emit(find["part"])
 	view.card = card_state(find, start, in_ceremony)
 
 
@@ -484,12 +501,24 @@ func active() -> bool:
 	return not _active.is_empty()
 
 
-func holding() -> bool:
-	return _holding
+# The trophy is up or still to come: later beats of the win wait for it.
+func pending() -> bool:
+	return active() or not _queue.is_empty()
 
 
 func phase() -> String:
 	return String(_active.get("phase", ""))
+
+
+# Something that matters more took the screen. The find has had its chime.
+func _on_card_lost(key: String) -> void:
+	# The trophy's own claim keeps the card it pushes aside, to show again after it (_begin).
+	if key == _slot and not _trophy_claiming:
+		# Taken down for a ride or a fall, it comes back afterwards.
+		if _busy().held_back() and view.card.has("find"):
+			_cards.push_front(view.card["find"])
+		_slot = ""
+		view.card = {}
 
 
 func _process(delta: float) -> void:
@@ -528,13 +557,12 @@ func _step_queue(now: int) -> void:
 	var row := EventKinds.reward_row("ceremony")
 	if _busy() != null:
 		_busy().request(crate_key(_queue[0]["part"]), true)
-	var gate: bool = String(_queue[0]["source"]) == "boss" or may_show_card()
-	if not gate or not calm():
+	if not calm():
 		_calm_since = -1
 		return
 	if _calm_since < 0:
 		_calm_since = now
-	if _is_crest(_queue[0]) and rout_stamp_visible.is_valid() and rout_stamp_visible.call():
+	if rout_stamp_visible.is_valid() and rout_stamp_visible.call():
 		if _busy() != null:
 			_busy().ready(crate_key(_queue[0]["part"]))
 		return
@@ -548,18 +576,12 @@ static func crate_key(part_id: String) -> String:
 
 
 func _take_crate_slot(find: Dictionary) -> bool:
-	var gate = _busy()
-	if gate == null:
+	if _busy() == null:
 		return true
-	var beat: String = FIND_CARD + String(find["part"])
-	if gate.showing() == beat:
-		return true
-	var key := crate_key(find["part"])
-	if String(find["source"]) == "boss":
-		return gate.take(key)
-	if gate.waiting().has(beat):
-		return false
-	return gate.may_show(key, ScreenBusy.FIND_HOLD)
+	_trophy_claiming = true
+	var taken: bool = _busy().take(crate_key(find["part"]), ScreenBusy.Rank.VICTORY)
+	_trophy_claiming = false
+	return taken
 
 
 func _release_crate(find: Dictionary) -> void:
@@ -572,15 +594,6 @@ func _begin(find: Dictionary) -> void:
 	var now := int(now_ms.call())
 	var burst := now + int((float(row["in_s"]) + float(row["build_s"])) * 1000.0)
 	_active = {"find": find, "phase": "build", "start": now, "burst": burst}
-	_hold(true)
-	var hull: Array = []
-	for part in (find["held"] as Array):
-		var icon := icon_of(part)
-		if part != find["part"]:
-			hull.append(icon)
-	var slots := int(row["hull_slots"])
-	hull = hull.slice(maxi(0, hull.size() - (slots - 1)))
-	hull.append(icon_of(find["part"]))
 	if not view.card.is_empty() and not view.card.get("ceremony", false):
 		_cards.push_front(view.card["find"])
 		if _busy() != null and _slot != "":
@@ -594,7 +607,7 @@ func _begin(find: Dictionary) -> void:
 			_embers.show()
 	view.set_ceremony({"start_ms": now, "burst_ms": -1, "close_ms": -1, "in_s": row["in_s"], "build_s": row["build_s"],
 		"hold_s": row["hold_s"], "out_s": row["out_s"], "tint": RewardGates.rarity_color(find["rarity"]),
-		"class_color": _class_color(), "seed": absi(String(find["part"]).hash()), "hull": hull})
+		"class_color": _class_color(), "seed": absi(String(find["part"]).hash())})
 	audio.play("reward_ceremony")
 	started.emit(find["part"])
 
@@ -612,10 +625,10 @@ func _frame_victor() -> void:
 	view.ceremony["victor_top"] = camera.unproject_position(ball + Vector3.UP * VICTOR_TOP_M)
 
 
-static func ember_at(origin: Vector2, screen: Vector2, phase: float, strand: int) -> Vector2:
+static func ember_at(origin: Vector2, screen: Vector2, phase: float, strand: int, to := Vector2.INF) -> Vector2:
 	var curl := Vector2.from_angle(phase * TAU * 1.35 + strand * TAU / 3.0)
 	var span := minf(screen.x / 1600.0, screen.y / 900.0)
-	return origin.lerp(screen * 0.5, phase) + (curl * Vector2(81, 35) + Vector2.UP * 116) * sin(PI * phase) * span
+	return origin.lerp(screen * 0.5 if to == Vector2.INF else to, phase) + (curl * Vector2(81, 35) + Vector2.UP * 116) * sin(PI * phase) * span
 
 
 func _draw_handoff() -> void:
@@ -629,12 +642,14 @@ func _draw_handoff() -> void:
 	var origin := camera.unproject_position(badge.global_position)
 	var screen := get_viewport().get_visible_rect().size
 	var span := minf(screen.x / 1600.0, screen.y / 900.0)
+	# The embers fly to where the emblem stands: over the ball when it is crowned.
+	var emblem_at: Vector2 = view.emblem_at(screen)
 	for index in 30:
 		var phase := (seconds - index * 0.012) / 0.49
 		if phase < 0.0 or phase > 1.0:
 			continue
-		var at := ember_at(origin, screen, phase, index % 3)
-		var tail := ember_at(origin, screen, maxf(0.0, phase - 0.035), index % 3)
+		var at := ember_at(origin, screen, phase, index % 3, emblem_at)
+		var tail := ember_at(origin, screen, maxf(0.0, phase - 0.035), index % 3, emblem_at)
 		var alpha := FlashGuard.alpha(1.0 - smoothstep(0.8, 1.0, phase))
 		Crest.glow(_embers, at, Vector2.ONE * 30 * span, Color(Crest.GOLD, alpha * 0.64))
 		_embers.draw_line(tail, at, Color(Crest.GOLD, alpha), 4.0 * span, true)
@@ -682,7 +697,6 @@ func _close(now: int) -> void:
 	view.ceremony["close_ms"] = now
 	if view.card.get("crest", false) and ctx.flow.state_name() == "victory":
 		view.card["dock"] = true
-	_hold(false)
 	_arm(_active["find"])
 
 
@@ -697,6 +711,14 @@ func skip() -> void:
 			_close(now)
 
 
+# A crest comes up while the ball is still being driven: a key that plays the game is no wish to skip it before it has
+# been seen.
+func _still_driving(event: InputEvent) -> bool:
+	if not _is_crest(_active["find"]) or not FlourishPlayer.play_verb(event):
+		return false
+	return String(_active["phase"]) == "build" or int(now_ms.call()) < int(_active["burst"]) + CREST_SEEN_MS
+
+
 func _input(event: InputEvent) -> void:
 	if _active.is_empty() or String(_active["phase"]) == "out":
 		return
@@ -706,39 +728,15 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton or event is InputEventJoypadButton:
 		pressed = event.pressed
 	if pressed:
-		skip()
-		get_viewport().set_input_as_handled()
-
-
-func _hold(on: bool) -> void:
-	if _holding == on:
-		return
-	_holding = on
-	var body: RigidBody3D = ctx.player.body()
-	if on:
-		_held_velocity = body.linear_velocity
-		_held_state_velocity = ctx.player.state.velocity
-	var game = ctx.root
-	if game != null and game.has_method("sync_holds"):
-		game.sync_holds()
-	else:
-		get_tree().paused = on
-	if not on and (body.linear_velocity != _held_velocity or ctx.player.state.velocity != _held_state_velocity):
-		ctx.player.set_velocity_now(_held_velocity)
+		if not _still_driving(event):
+			skip()
+		# A driving key still drives.
+		if not FlourishPlayer.play_verb(event):
+			get_viewport().set_input_as_handled()
 
 
 func _exit_tree() -> void:
 	flush_pending()
-	if not _holding:
-		return
-	_holding = false
-	var game = ctx.root if ctx != null else null
-	if game != null and is_instance_valid(game) and game.is_inside_tree() and game.has_method("sync_holds"):
-		game.sync_holds()
-
-
-func held_velocity() -> Vector3:
-	return _held_velocity
 
 
 static func _display_only(find: Dictionary) -> bool:
@@ -861,7 +859,6 @@ func _reset(new_run: bool) -> void:
 		if _embers != null:
 			_embers.hide()
 		_release_crate(_active["find"])
-		_hold(false)
 		_active = {}
 		audio.stop(String(EventKinds.reward_row("ceremony")["sound"]))
 	view.set_ceremony({})

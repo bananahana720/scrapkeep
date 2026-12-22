@@ -1,0 +1,194 @@
+{
+ "assets": [
+  {
+   "id": "ml_bent_rail",
+   "path": "res://assets/models/dig_mechanical/ml_bent_rail.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_bent_rail_lod1",
+   "path": "res://assets/models/dig_mechanical/ml_bent_rail_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_bent_rail_lod2",
+   "path": "res://assets/models/dig_mechanical/ml_bent_rail_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_cable_reel",
+   "path": "res://assets/models/dig_mechanical/ml_cable_reel.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_cable_reel_lod1",
+   "path": "res://assets/models/dig_mechanical/ml_cable_reel_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_cable_reel_lod2",
+   "path": "res://assets/models/dig_mechanical/ml_cable_reel_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_drill_steels",
+   "path": "res://assets/models/dig_mechanical/ml_drill_steels.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_drill_steels_lod1",
+   "path": "res://assets/models/dig_mechanical/ml_drill_steels_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_drill_steels_lod2",
+   "path": "res://assets/models/dig_mechanical/ml_drill_steels_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_ore_bucket",
+   "path": "res://assets/models/dig_mechanical/ml_ore_bucket.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_ore_bucket_lod1",
+   "path": "res://assets/models/dig_mechanical/ml_ore_bucket_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_ore_bucket_lod2",
+   "path": "res://assets/models/dig_mechanical/ml_ore_bucket_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_shovel_dipper",
+   "path": "res://assets/models/dig_mechanical/ml_shovel_dipper.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_shovel_dipper_lod1",
+   "path": "res://assets/models/dig_mechanical/ml_shovel_dipper_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_shovel_dipper_lod2",
+   "path": "res://assets/models/dig_mechanical/ml_shovel_dipper_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_timber_crib",
+   "path": "res://assets/models/dig_mechanical/ml_timber_crib.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_timber_crib_lod1",
+   "path": "res://assets/models/dig_mechanical/ml_timber_crib_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_timber_crib_lod2",
+   "path": "res://assets/models/dig_mechanical/ml_timber_crib_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "old_workings",
+   "path": "res://assets/models/park/old_workings.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/old_workings.py"
+   }
+  }
+ ]
+}

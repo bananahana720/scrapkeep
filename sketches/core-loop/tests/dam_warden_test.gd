@@ -1,0 +1,183 @@
+# smoke: solo timeout=180s
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Winch := preload("res://src/presentation/dam_winch.gd")
+const Dam := preload("res://src/combat/warden_dam.gd")
+const Flume := preload("res://src/combat/warden_flume.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
+var t := T.new("dam_warden_test")
+var game
+var writes := 0
+var phases := []
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	game.ctx.calm = true
+	game.flow.force_warden = true
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(1)
+	await physics_frame
+	await physics_frame
+	_sight_lines()
+	var bulb := game.beacon.get_node("FresnelCore") as MeshInstance3D
+	# The centre ride passes within a metre of this bulb at full charge.
+	var clear_to := bulb.visibility_range_begin - bulb.visibility_range_begin_margin
+	t.check("lit beacon clears the eight metre chase boom in both directions",
+		clear_to >= 8.0 and bulb.visibility_range_begin_margin > 0.0 and bulb.visibility_range_begin <= 12.0)
+	var w = game.flow.warden
+	var d = w.mount_driver
+	t.check("Dam row selects its own driver", d is Dam and w.chunks_left() == 3)
+	var rig = game.ctx.terrain.park_rows(1).landmark.get_node("DamRig")
+	rig.jam_gates(7.0)
+	var p = game.player
+	p.reset_to(game.ctx.terrain.drop_point(0, 570, 1.1))
+	game.ctx.spawner.strike(w, "ram", 400.0)
+	for i in 65:
+		await physics_frame
+	t.eq("dry impact leaves all three", w.chunks_left(), 3)
+	t.check("external boiler reaches the parked winch", d.count.jammed and d.count.duration == 7.0)
+	for tick in 4 * Engine.physics_ticks_per_second:
+		if d.sheet_live():
+			break
+		await physics_frame
+	t.check("door is open", d.sheet_live())
+	p.reset_to(game.ctx.terrain.drop_point(0, 578, 1.1), Vector3.BACK * 34.0)
+	var entered := false
+	var returned := false
+	for tick in 3 * Engine.physics_ticks_per_second:
+		await physics_frame
+		entered = entered or p.shown_position().z > 580.0
+		if entered and p.shown_position().z < 578.0 and p.planar_velocity().z < -20.0:
+			returned = true
+			break
+	t.check("undertow returns a miss inside three seconds", returned, str([p.shown_position(), p.planar_velocity()]))
+	var quick := 0
+	var back := false
+	for tick in 7 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if p.planar_velocity().length() >= 15.0:
+			quick += 1
+		if p.planar_velocity().z >= 20.0 and p.shown_position().z < 520.0:
+			back = true
+			t.check("bank carries speed", quick >= (tick + 1) * 0.8)
+			break
+	t.check("lower bank returns the ball uphill without input", back, str([p.shown_position(), p.planar_velocity()]))
+	game.run.damage(1000000.0, "warden")
+	await physics_frame
+	game.flow.retry_stage()
+	await physics_frame
+	await physics_frame
+	w = game.flow.warden
+	var next = w.mount_driver
+	t.check("death clears held water", next != d and not next.count.broken and not next.sheet_live() and w.chunks_left() == 3)
+	# Recorded diagonal entry from the yard. The ball crosses the seam
+	# between the left and middle lanes before it reaches the eye.
+	p.reset_to(game.ctx.terrain.drop_point(-15.24, 549.19, 1.05), Vector3(6.31, 3.22, 20.89))
+	for i in Engine.physics_ticks_per_second * 2:
+		await physics_frame
+		if w.chunks_left() == 2:
+			break
+	t.check("diagonal first ride follows the arrival", w.chunks_left() == 2, str(p.shown_position()))
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
+	var other = game.flow.warden
+	t.check("Flume starts a fresh three chunks", other.mount_driver is Flume and other.chunks_left() == 3 and other.variant == "meltdown")
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
+	w = game.flow.warden
+	d = w.mount_driver
+	t.check("new stage resets the count", d != next and d.count.lane == 0 and not d.count.broken and d.count.phase == 1)
+	p.body().velocity_setting.connect(func(): writes += 1)
+	game.events.fight_phase_changed.connect(func(_fight, phase, total): phases.append([phase, total]))
+	game.ctx.spawner.strike(w, "ram", 400.0)
+	for i in 3:
+		await _roll(w, d, i)
+	t.eq("boiler after second chunk", phases, [[1, 3], [2, 3], [3, 3]])
+	t.check("no draft on the last impact", not game.build.gates.visible and not game.flow.presenting_gates())
+	for i in int(0.72 * Engine.physics_ticks_per_second):
+		await physics_frame
+	t.check("eye falls and opening stays empty", not game.build.gates.visible and game.build.gates.keep_clear_rects().is_empty())
+	for i in int(0.14 * Engine.physics_ticks_per_second):
+		await physics_frame
+	t.check("choice returns after the quiet", game.flow.presenting_gates() and game.build.gates.visible)
+	game.free()
+	quit(t.verdict())
+
+
+func _roll(w, d, i: int) -> void:
+	var p = game.player
+	var base: Vector3 = d.foot(w)
+	var top: float = d.crest(w).y
+	var hz := Engine.physics_ticks_per_second
+	var line := Vector3(base.x, 0, base.z - d.count.LAMP_RUN)
+	if i == 2:
+		line.x += -20.0 if "--left" in OS.get_cmdline_user_args() else 20.0
+	# The last ride's water still carries the ball back down the yard, and a ball at rest cannot
+	# climb against it. A player starts the next run once it lets go.
+	for tick in hz * 20:
+		if p.shown_position().z < base.z and not d.in_backwash():
+			break
+		await physics_frame
+	t.check("ride %d starts once the water has let go" % (i + 1), p.shown_position().z < base.z and not d.in_backwash(), str(p.shown_position()))
+	for tick in hz * 10:
+		if d.count.lit_steps() > 0:
+			break
+		await physics_frame
+	p.reset_to(game.ctx.terrain.drop_point(line.x, line.z, 1.05))
+	game.camera.yaw = PI
+	p.source.hold = {"move": Vector2.UP * -1.0}
+	writes = 0
+	var peak := 0.0
+	var arrival := 0.0
+	var start: int = w.chunks_left()
+	for tick in hz * 4:
+		await physics_frame
+		var at: Vector3 = p.shown_position()
+		if at.z >= base.z and arrival == 0.0:
+			arrival = p.planar_velocity().length()
+		peak = maxf(peak, at.y)
+		if not is_instance_valid(w) or w.chunks_left() < start:
+			break
+	p.source.hold.clear()
+	var label := "ride %d" % (i + 1)
+	t.check(label + " reaches water from rest", arrival >= 16.0, str(arrival))
+	t.check(label + " lift without velocity writes", peak > top * 0.6 and writes == 0, str([peak, writes]))
+	t.check(label + " costs one chunk", (not game.flow.sealed if i == 2 else w.chunks_left() == start - 1), str(p.shown_position()))
+
+
+# A separate lens samples the three approaches without changing gameplay aim.
+func _sight_lines() -> void:
+	var lens := Camera3D.new()
+	root.add_child(lens)
+	lens.fov = 75.0
+	for lane in [-1, 0, 1]:
+		var low := INF
+		var visible := true
+		for pitch in [-0.30, 0.0, 0.22]:
+			for gap in range(12, 46):
+				var height := 10.0 * pow(maxf(0.0, 1.0 - gap / 34.0), 2.0)
+				var ball := Vector3(lane * 22.0, height + 1.0, 578.0 - gap)
+				var drum := Vector3(ball.x, 16.0, 578.0)
+				lens.rotation = Vector3(pitch, PI, 0)
+				lens.global_position = ball + Vector3.UP * 0.8 + lens.basis.z * 8.0
+				var eye := Winch.framed_eye(lens, ball, drum)
+				var top := lens.unproject_position(ball + Vector3.UP).y
+				var bottom := lens.unproject_position(ball - Vector3.UP).y
+				var edge := lens.unproject_position(eye - Vector3.UP * 4.6).y
+				low = minf(low, (top - edge) / (bottom - top))
+				visible = visible and lens.is_position_in_frustum(eye)
+		t.check("lane %d eye clear over 12–45 m" % lane, visible and low >= 0.5, str(low))
+	lens.free()

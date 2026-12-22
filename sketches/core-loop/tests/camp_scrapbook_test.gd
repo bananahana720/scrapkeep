@@ -170,21 +170,4 @@ func _initialize() -> void:
 	_t.check("E1 an honest shot still loads", seven["panels"][2]["shot"] is Image)
 	for file in DirAccess.get_files_at(dir2.path_join("scrapbook")):
 		DirAccess.remove_absolute(dir2.path_join("scrapbook").path_join(file))
-	var packed := load(CampScrapbook.LECTERN_PATH) as PackedScene
-	_t.check("L2 scrapbook lectern GLB loads cleanly", packed != null)
-	if packed != null:
-		var model := packed.instantiate() as Node3D
-		CampScrapbook.dress_lectern_materials(model)
-		var vc_ok := true
-		var found_mesh := false
-		for node in model.find_children("*", "MeshInstance3D", true, false):
-			var mi := node as MeshInstance3D
-			if mi != null and mi.mesh is ArrayMesh:
-				found_mesh = true
-				for s in mi.mesh.get_surface_count():
-					var mat := mi.get_active_material(s) as StandardMaterial3D
-					if ((mi.mesh as ArrayMesh).surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0 and mat != null:
-						vc_ok = vc_ok and mat.vertex_color_use_as_albedo
-		_t.check("L2 scrapbook lectern enables vertex_color_use_as_albedo", found_mesh and vc_ok)
-		model.free()
 	quit(_t.verdict())

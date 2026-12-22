@@ -1,44 +1,57 @@
 {
-  "bake_sha256": "9de3857a9867b81f86f3c39a67326188e7e7954d07b71d33252b631f7f172447",
+  "bake_sha256": "9ed6141ec2ece90a59c6116b2a13057f53c0bf92f59a9734101598a8193a0469",
   "beacon_ok": true,
-  "breaches": [],
-  "bytes": 907632,
-  "edges": 328480,
+  "breaches": [
+    {
+      "action": "log",
+      "detail": "no clear ray from the door to a line node within 240 m",
+      "pocket": "cache_east_wing",
+      "rule": "sight"
+    },
+    {
+      "action": "log",
+      "detail": "no clear ray from the door to a line node within 240 m",
+      "pocket": "bounty_ore_bench",
+      "rule": "sight"
+    }
+  ],
+  "bytes": 169027,
+  "edges": 37775,
   "files": {
-    "deposits.bin": "bc00bfb4d126519bb906c4335e7f7a69bedc71e14cf59849b68baa4bf639cd38"
+    "deposits.bin": "441318b12a1eb397a9b87c904483e3a876b0b856965b869d18d72a5a575e143f"
   },
   "first_failed": "",
   "flags": {
-    "deck": 1416,
-    "door_ok": 39522,
-    "line": 411,
-    "open": 40594,
-    "sight_ok": 10869,
-    "under": 0
+    "deck": 0,
+    "door_ok": 4185,
+    "line": 185,
+    "open": 5048,
+    "sight_ok": 5710,
+    "under": 35353
   },
-  "full_visit_m": 2264,
-  "full_visit_ratio": "1.762",
-  "graph_sha256": "ec0305c1194170ac3041b3dc6d00f2181c03495a877c420063a29e373a3d1fa2",
+  "full_visit_m": -1,
+  "full_visit_ratio": "unreachable",
+  "graph_sha256": "38292f1c5e1b056feddabf2997f1a7ddccc308ee528028acf8647ad9a7c55a54",
   "line_errors": [],
-  "line_path_nodes": 150,
-  "longest_est_m": 2277,
+  "line_path_nodes": 75,
+  "longest_est_m": 1733,
   "map": "park_islands",
-  "nodes": 41817,
-  "park_sha256": "9c9a75176a40e3703bcf77569d3222458756bd29d2b30762c16e0c295477002f",
+  "nodes": 40401,
+  "park_sha256": "aa37dee8aea9c8b4cebac3ac67d9331fdad541a1dc0fc3448d40b68348f4531b",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 447,
-      "d_spawn": 838,
-      "detour_m": 0,
+      "d_landmark": 538,
+      "d_spawn": 861,
+      "detour_m": 99,
       "door_at": [
-        0,
-        104
+        104,
+        64
       ],
-      "door_m": 0,
+      "door_m": 99,
       "flags": [
         "open",
-        "line",
+        "door_ok",
         "sight_ok"
       ],
       "id": "camp_anvil",
@@ -51,79 +64,77 @@
       ],
       "role": "online",
       "sight_ok": true,
-      "site": "anvil_rock"
+      "site": "loom_yard"
     },
     {
       "clear_ring": [],
-      "d_landmark": 387,
-      "d_spawn": 1050,
-      "detour_m": 208,
+      "d_landmark": 709,
+      "d_spawn": 1021,
+      "detour_m": 318,
       "door_at": [
-        208,
-        240
+        312,
+        -64
       ],
-      "door_m": 208,
+      "door_m": 318,
       "flags": [
         "open",
-        "door_ok",
-        "sight_ok"
+        "door_ok"
       ],
       "id": "cache_east_wing",
       "kind": "cracked_cache",
-      "nearest_door": 314,
-      "nearest_door_id": "bounty_ore_bench",
+      "nearest_door": 516,
+      "nearest_door_id": "saddle_seam",
       "pay_named": "",
       "pay_rarities": [
         "rare"
       ],
       "role": "reward",
-      "sight_ok": true,
-      "site": "east_wing"
+      "sight_ok": false,
+      "site": "kite_roost"
     },
     {
       "clear_ring": [],
-      "d_landmark": 680,
-      "d_spawn": 735,
-      "detour_m": 184,
+      "d_landmark": 620,
+      "d_spawn": 1009,
+      "detour_m": 306,
       "door_at": [
-        184,
-        -56
+        -248,
+        40
       ],
-      "door_m": 184,
+      "door_m": 306,
       "flags": [
         "open",
-        "door_ok",
-        "sight_ok"
+        "door_ok"
       ],
       "id": "bounty_ore_bench",
       "kind": "hauler_bounty",
-      "nearest_door": 314,
-      "nearest_door_id": "cache_east_wing",
+      "nearest_door": 221,
+      "nearest_door_id": "saddle_seam",
       "pay_named": "",
       "pay_rarities": [
         "common",
         "rare"
       ],
       "role": "risk",
-      "sight_ok": true,
-      "site": "ore_bench"
+      "sight_ok": false,
+      "site": "mooring_mesa"
     },
     {
       "clear_ring": [],
-      "d_landmark": 1085,
-      "d_spawn": 292,
-      "detour_m": 145,
+      "d_landmark": 566,
+      "d_spawn": 819,
+      "detour_m": 96,
       "door_at": [
-        -136,
-        -472
+        104,
+        8
       ],
-      "door_m": 145,
+      "door_m": 96,
       "flags": [
         "open",
         "door_ok",
         "sight_ok"
       ],
-      "id": "saddle_relay",
+      "id": "loom_relay",
       "kind": "hold_the_relay",
       "nearest_door": -1,
       "nearest_door_id": "",
@@ -134,18 +145,18 @@
       ],
       "role": "event",
       "sight_ok": true,
-      "site": "saddle_shelf"
+      "site": "loom_deck"
     },
     {
       "clear_ring": [],
-      "d_landmark": 310,
-      "d_spawn": 1025,
-      "detour_m": 64,
+      "d_landmark": 521,
+      "d_spawn": 901,
+      "detour_m": 96,
       "door_at": [
-        -80,
-        264
+        104,
+        104
       ],
-      "door_m": 64,
+      "door_m": 96,
       "flags": [
         "open",
         "door_ok",
@@ -161,46 +172,18 @@
       ],
       "role": "skill",
       "sight_ok": true,
-      "site": "net_post_run"
+      "site": "loom_deck"
     },
     {
       "clear_ring": [],
-      "d_landmark": 717,
-      "d_spawn": 640,
-      "detour_m": 112,
+      "d_landmark": 607,
+      "d_spawn": 885,
+      "detour_m": 160,
       "door_at": [
-        112,
-        -120
+        -160,
+        32
       ],
-      "door_m": 112,
-      "flags": [
-        "open",
-        "door_ok",
-        "sight_ok"
-      ],
-      "id": "ore_chute_surge",
-      "kind": "surge_run",
-      "nearest_door": -1,
-      "nearest_door_id": "",
-      "pay_named": "",
-      "pay_rarities": [
-        "common",
-        "rare"
-      ],
-      "role": "event",
-      "sight_ok": true,
-      "site": "ore_chute"
-    },
-    {
-      "clear_ring": [],
-      "d_landmark": 1066,
-      "d_spawn": 388,
-      "detour_m": 244,
-      "door_at": [
-        232,
-        -416
-      ],
-      "door_m": 233,
+      "door_m": 152,
       "flags": [
         "open",
         "door_ok",
@@ -208,41 +191,32 @@
       ],
       "id": "saddle_seam",
       "kind": "cracked_wall",
-      "nearest_door": 387,
+      "nearest_door": 221,
       "nearest_door_id": "bounty_ore_bench",
       "pay_named": "",
       "pay_rarities": [],
       "role": "hidden",
       "sight_ok": true,
-      "site": "saddle"
+      "site": "loom_deck"
     }
   ],
-  "reward_ratio": "0.572",
-  "ride_edges": 27,
+  "reward_ratio": "0.786",
+  "ride_edges": 23,
   "routes": {
-    "carve_net": [],
     "east": [],
-    "envelope": [],
-    "fan_chute": [],
-    "fan_east": [],
-    "fan_envelope": [],
-    "fan_slab": [],
-    "fan_west": [],
+    "long": [],
     "main": [],
-    "slab": [],
-    "west": [],
-    "wing_east": [],
-    "wing_west": []
+    "west": []
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1285,
-    "farther_share": "0.148",
+    "farther_share": "0.031",
     "ok": true,
     "run": true
   },
   "spawn_beacon_m": 1285,
-  "spawn_beacon_share": "0.564",
+  "spawn_beacon_share": "0.741",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -250,72 +224,16 @@
   "targets": [
     {
       "name": "full_visit_ratio",
-      "ok": true,
+      "ok": false,
       "target": "at most 3.0",
-      "value": 1.762
+      "value": -1.0
     }
   ],
-  "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
+  "tool_sha256": "6ce594c7ffcde41f9e282d8f7a5d0abbbeef16310680a604f3c6aca2df810909",
   "zones": {
     "anchors": [
       {
-        "cost": 1398.3,
-        "d_landmark": 354.0,
-        "name": "lens_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1322.5,
-        "d_landmark": 389.3,
-        "name": "lens_rocks",
-        "on_route": false,
-        "rank": 1,
-        "viable": true
-      },
-      {
-        "cost": 1315.2,
-        "d_landmark": 132.8,
-        "name": "knuckle_w",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1313.9,
-        "d_landmark": 132.8,
-        "name": "knuckle_e",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1284.4,
-        "d_landmark": 502.9,
-        "name": "lens_foot_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1276.8,
-        "d_landmark": 371.1,
-        "name": "roost_foot_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1218.2,
-        "d_landmark": 85.3,
-        "name": "keel_rib_e",
-        "on_route": true,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1216.3,
+        "cost": 1225.7,
         "d_landmark": 85.3,
         "name": "keel_rib_w",
         "on_route": true,
@@ -323,99 +241,98 @@
         "viable": false
       },
       {
-        "cost": 1142.4,
-        "d_landmark": 142.6,
-        "name": "carve_step_lip_7.2",
+        "cost": 1225.7,
+        "d_landmark": 85.3,
+        "name": "keel_rib_e",
         "on_route": true,
         "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 1208.3,
+        "d_landmark": 75.9,
+        "name": "rope_field",
+        "on_route": true,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 992.1,
+        "d_landmark": 632.0,
+        "name": "kite_winch_pad",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 875.5,
+        "d_landmark": 540.6,
+        "name": "loom_net_pad",
+        "on_route": false,
+        "rank": 1,
         "viable": true
       },
       {
-        "cost": 1115.7,
-        "d_landmark": 572.8,
-        "name": "cage_catch_net",
+        "cost": 873.9,
+        "d_landmark": 410.7,
+        "name": "glide_bowl",
+        "on_route": true,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 839.1,
+        "d_landmark": 464.0,
+        "name": "loom_bench",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 826.9,
+        "d_landmark": 504.0,
+        "name": "loom_yard",
         "on_route": false,
         "rank": 2,
         "viable": true
       },
       {
-        "cost": 1021.3,
-        "d_landmark": 479.7,
-        "name": "wing_gust_lip_e",
+        "cost": 290.5,
+        "d_landmark": 1026.1,
+        "name": "tram_head",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 626.5,
-        "d_landmark": 1113.4,
-        "name": "post_field_lip_3",
+        "cost": 53.4,
+        "d_landmark": 1241.6,
+        "name": "lookout_shoulder",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 626.5,
-        "d_landmark": 1090.9,
-        "name": "post_field_lip_4",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 623.0,
-        "d_landmark": 762.2,
-        "name": "fin_west",
-        "on_route": false,
-        "rank": 3,
-        "viable": true
-      },
-      {
-        "cost": 249.8,
-        "d_landmark": 939.3,
-        "name": "sunwheel_bend",
+        "cost": 0.0,
+        "d_landmark": 1196.2,
+        "name": "lookout_mesa_fall",
         "on_route": true,
         "rank": 0,
-        "viable": true
-      },
-      {
-        "cost": 194.7,
-        "d_landmark": 1058.5,
-        "name": "leeward_mesa",
-        "on_route": true,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 123.4,
-        "d_landmark": 1121.8,
-        "name": "windward_mesa",
-        "on_route": true,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 68.0,
-        "d_landmark": 1350.7,
-        "name": "slickrock_run_shelf",
-        "on_route": false,
-        "rank": 4,
         "viable": true
       }
     ],
-    "count": 238,
+    "count": 47,
     "crossings": {
-      "drop": 110,
-      "ride": 25,
-      "walk": 454
+      "drop": 9,
+      "ride": 20,
+      "walk": 50
     },
     "hidden": [
       {
-        "count": 2,
+        "count": 1,
         "id": "saddle_seam",
         "zones": [
-          "saddle_step_1",
-          "slickrock_run.2"
+          "loom_deck_fall"
         ]
       }
     ]

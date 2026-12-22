@@ -721,6 +721,9 @@ func _step_valley(delta: float) -> void:
 			banks.set_shader_parameter("wind_seconds", _wind_seconds)
 		if fleet != null:
 			fleet.set_shader_parameter("wind_seconds", _wind_seconds)
+			if fleet.has_meta("collector_mats"):
+				for cm: ShaderMaterial in fleet.get_meta("collector_mats"):
+					cm.set_shader_parameter("wind_seconds", _wind_seconds)
 		if _shear_material != null and not FlashGuard.on:
 			_shear_seconds += delta
 			_shear_material.set_shader_parameter("wind_seconds", _shear_seconds)

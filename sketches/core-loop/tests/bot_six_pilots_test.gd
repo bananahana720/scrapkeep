@@ -43,7 +43,7 @@ func _initialize() -> void:
 	var jobs := []
 	for s in seeds:
 		jobs.append({"script": "res://tools/bot_run.gd", "home": base.path_join("home-%d" % s), "args": ["--out=" + base.path_join(str(s)),
-			"--policy=" + policy, "--seeds=%d" % s, "--pilot=" + pilot, "--trace=1"]})
+			"--policy=" + policy, "--seeds=%d" % s, "--table=default", "--pilot=" + pilot, "--trace=1"]})
 	var results := ChildRuns.run(jobs, CHILD_CAP_S)
 	var wins := 0
 	var table := []
