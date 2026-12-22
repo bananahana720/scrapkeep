@@ -1,0 +1,147 @@
+{
+ "assets": [
+  {
+   "id": "trough_cradle",
+   "path": "res://assets/models/world_one/trough_cradle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume trestle cradle)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_cradle.py",
+    "note": "20.2 x 11.9 x 1.5 m curved timber saddle hugging outer shell r=7.35 m with cheek posts, cap beam, knee braces, and +X walkway. Origin on floor line, ride -Z."
+   }
+  },
+  {
+   "id": "trough_cradle_detail1",
+   "path": "res://assets/models/world_one/trough_cradle_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume trestle cradle detail overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_cradle.py",
+    "note": "Bolted iron gusset heads and cleat overlay for trough_cradle (culled past 150 m)."
+   }
+  },
+  {
+   "id": "trough_legs_12",
+   "path": "res://assets/models/world_one/trough_legs_12.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 12 m trestle legs)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "12 m tall raking open timber trestle bent (12 m wide top, splay 0.16/m, X-bracing, mudsill). Origin at top centre under trough_cradle."
+   }
+  },
+  {
+   "id": "trough_legs_12_detail1",
+   "path": "res://assets/models/world_one/trough_legs_12_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 12 m trestle leg detail overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "Splice and X-brace bolt heads overlay for trough_legs_12."
+   }
+  },
+  {
+   "id": "trough_legs_24",
+   "path": "res://assets/models/world_one/trough_legs_24.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 24 m trestle legs)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "24 m tall raking open timber trestle bent (12 m wide top, splay 0.16/m, girts every 8 m, X-bracing, mudsill). Origin at top centre."
+   }
+  },
+  {
+   "id": "trough_legs_24_detail1",
+   "path": "res://assets/models/world_one/trough_legs_24_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 24 m trestle leg detail overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "Splice and X-brace bolt heads overlay for trough_legs_24."
+   }
+  },
+  {
+   "id": "trough_legs_48",
+   "path": "res://assets/models/world_one/trough_legs_48.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 48 m trestle legs)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "48 m tall raking open timber trestle bent (12 m wide top, splay 0.16/m, girts every 8 m, X-bracing, mudsill). Origin at top centre."
+   }
+  },
+  {
+   "id": "trough_legs_48_detail1",
+   "path": "res://assets/models/world_one/trough_legs_48_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 48 m trestle leg detail overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "Splice and X-brace bolt heads overlay for trough_legs_48."
+   }
+  },
+  {
+   "id": "trough_band",
+   "path": "res://assets/models/world_one/trough_band.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume iron barrel band)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_band.py",
+    "note": "Curved iron strap r=7.35 m, 115 deg each side with tensioning lugs and tie bolts. Origin on floor line."
+   }
+  },
+  {
+   "id": "w1_trough_staves_albedo.png",
+   "path": "res://assets/textures/pbr/w1_trough_staves_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[trough_staves]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_staves_bake.py",
+    "note": "1024x1024 tileable dry silver-weathered redwood trough staves albedo (8 planks per 3.5 m)."
+   }
+  },
+  {
+   "id": "w1_trough_staves_wet_albedo.png",
+   "path": "res://assets/textures/pbr/w1_trough_staves_wet_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[trough_staves]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_staves_bake.py",
+    "note": "1024x1024 tileable dark wet redwood trough staves albedo for waterline shader blending."
+   }
+  },
+  {
+   "id": "w1_trough_staves_normal.png",
+   "path": "res://assets/textures/pbr/w1_trough_staves_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[trough_staves]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_staves_bake.py",
+    "note": "1024x1024 tileable tangent-space normal map for trough staves."
+   }
+  },
+  {
+   "id": "w1_trough_staves_roughness.png",
+   "path": "res://assets/textures/pbr/w1_trough_staves_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[trough_staves]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_staves_bake.py",
+    "note": "1024x1024 tileable roughness map for trough staves."
+   }
+  }
+ ]
+}
