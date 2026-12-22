@@ -200,8 +200,9 @@ def _add_shaft_and_racks(p):
             gx, gy, gz, nx, ny, nz,
             pc.C_PUMP_IRON_DK if (7.95 < gy < 9.05 or 12.2 < gy < 12.52 or 15.9 < gy < 16.22 or gy > 19.5)
             else pc.C_PUMP_IRON,
-            oil_bias=0.30 * smoothstep(10.8, 4.8, gy) * (0.4 + 0.6 * max(0.0, math.sin(gy * 0.9)))
-            if (abs(gx) < 0.40 or abs(gz) < 0.40) else 0.0,
+            # Heavy oil streaks running down from all 4 cardinal rack rails
+            oil_bias=(0.62 * smoothstep(19.0, 5.2, gy) * (0.45 + 0.55 * max(0.0, math.sin(gy * 1.15 + gx * 2.0))))
+            if (abs(gx) < 0.46 or abs(gz) < 0.46) else 0.0,
         )
     ), smooth=True)
 
@@ -241,8 +242,8 @@ def _add_shaft_and_racks(p):
             ty = y_lo + i * step
             # Rubbed bright steel/brass on active travel range (Y=5.5..15.7), oil-dark higher up
             worn = ty < 15.8
-            tooth = gbox_rot(p, "hot_steel", (0.20, 0.26, 0.28),
-                             (ca * 1.20, ty, sa * 1.20),
+            tooth = gbox_rot(p, "hot_steel", (0.28, 0.26, 0.28),
+                             (ca * 1.16, ty, sa * 1.16),
                              (0.0, -a, 0.0), pc.C_IRON_WORN)
             col_t = mix3(pc.C_BRASS_DK, pc.C_IRON_WORN, 0.62) if worn else mix3(pc.C_PUMP_IRON_DK, pc.C_OIL, 0.45)
             pc.paint_faces(p, tooth, "hot_steel", lambda gx, gy, gz, nx, ny, nz, f, c=col_t:
@@ -262,6 +263,22 @@ def _add_shaft_and_racks(p):
             p.paint(cl, "hot_steel", pc.C_PUMP_IRON_DK)
 
 
+def _add_heat_ring(root):
+    # Unbaked emissive ring inside the R=4.85 tooth circle (Y=0.25..0.55), proud of R=4.50 foot wall.
+    # Fight builder drives its brightness so a thin red line glows between the locked teeth when shut.
+    p = Part("HeatRing")
+    ring = gpipe_shell(p, "lamp", [
+        (4.53, 0.25),
+        (4.65, 0.25),
+        (4.65, 0.55),
+        (4.53, 0.55),
+    ], segs=48, color=(1.0, 0.22, 0.06))
+    for f in ring:
+        f.smooth = True
+    p.paint(ring, "lamp", (1.0, 0.22, 0.06))
+    return pc.finish_pump(p, (0.0, 0.0, 0.0), parent=root)
+
+
 def build():
     pc.setup_pump_slots()
     root = common.empty("flume_pump_column")
@@ -271,7 +288,8 @@ def build():
         _add_arch_leg(p, ang)
     _add_shaft_and_racks(p)
     pc.finish_pump(p, (0.0, 0.0, 0.0), parent=root)
-    pc.export_pump(root, "flume_pump_column", max_tris=16000, max_draws=2)
+    _add_heat_ring(root)
+    pc.export_pump(root, "flume_pump_column", max_tris=16000, max_draws=3)
 
 
 if __name__ == "__main__":
