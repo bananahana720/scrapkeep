@@ -1,7 +1,6 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
-const HitEdge := preload("res://src/combat/hit_edge.gd")
 
 # Inside the chase arm, dissolve foreground armour before it fills the lens.
 # Tall articulated parts can cross the sight line farther down the arm.
@@ -78,10 +77,11 @@ uniform float ink_rim_power = 2.6;
 uniform float ink_fade_from = 48.0;
 uniform float ink_fade_to = 70.0;
 
-instance uniform vec4 inst_flash_albedo = vec4(1.0, 1.0, 0.85, 0.0);
-instance uniform vec4 inst_emit_color = vec4(0.0, 0.0, 0.0, 0.0);
-instance uniform float inst_emit_energy = 0.0;
-%s
+instance uniform vec4 inst_flash_albedo : instance_index(0) = vec4(1.0, 1.0, 0.85, 0.0);
+instance uniform vec4 inst_emit_color : instance_index(1) = vec4(0.0, 0.0, 0.0, 0.0);
+instance uniform float inst_emit_energy : instance_index(2) = 0.0;
+// What the light means (HitEdge). The lit outline itself is HitEdge's overlay.
+instance uniform vec4 inst_hit_edge : instance_index(3) = vec4(0.0);
 
 varying vec3 v_local_pos;
 varying vec3 v_local_nrm;
@@ -139,12 +139,6 @@ void fragment() {
 		light_mask = reaction;
 	}
 	EMISSION = surface_glow + inst_emit_color.rgb * (inst_emit_energy * light_mask);
-	if (inst_hit_edge.w > 0.5) {
-		vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		vec3 light = inst_hit_edge.w > 2.5 ? inst_emit_color.rgb * inst_emit_energy
-				: inst_flash_albedo.rgb * flash * float(%f);
-		EMISSION += light * hit_edge(NORMAL, VIEW, world_normal, length(VERTEX));
-	}
 	ROUGHNESS = mat_roughness * finish.x;
 	METALLIC = mat_metallic * finish.y;
 	SPECULAR = mat_specular;
@@ -231,8 +225,7 @@ static func shared_painted_material(metallic := 0.0, roughness := -1.0) -> Mater
 static func _archetype_shader() -> Shader:
 	if _archetype_shader_base == null:
 		_archetype_shader_base = Shader.new()
-		_archetype_shader_base.code = _ARCHETYPE_SHADER_CODE % [SIGHT_UNIFORMS, HitEdge.GLSL, SIGHT_VERTEX,
-				SIGHT_FRAGMENT, HitEdge.LIGHT]
+		_archetype_shader_base.code = _ARCHETYPE_SHADER_CODE % [SIGHT_UNIFORMS, SIGHT_VERTEX, SIGHT_FRAGMENT]
 	return _archetype_shader_base
 
 

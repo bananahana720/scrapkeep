@@ -1810,6 +1810,12 @@ func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, 
 					part_energy *= 0.22
 			gi.set_instance_shader_parameter("inst_flash_albedo", part_fv)
 			gi.set_instance_shader_parameter("inst_hit_edge", edge)
+			if edge.w > HitEdge.CUE - 0.5:
+				HitEdge.light([gi], Vector3.ZERO, emit_col, part_energy / HitEdge.LIGHT, edge.w)
+			elif edge.w > 0.0:
+				HitEdge.light([gi], Vector3(edge.x, edge.y, edge.z), flash_col, part_fv.w, edge.w)
+			else:
+				HitEdge.clear([gi])
 			var gid := gi.get_instance_id()
 			if emit_energy <= 0.0 and _shader_rest_emit.has(gid):
 				var rest: Dictionary = _shader_rest_emit[gid]
@@ -2221,6 +2227,9 @@ func _dress_bake() -> void:
 		var use_single_pass := bool(_EnemyModelKit.single_pass_outline_enabled)
 		if role == "warden" or not use_single_pass:
 			InkOutline.apply(self, role, owned)
+		InkOutline.weld(_shader_instances)
+		if _material != null:
+			InkOutline.weld(HitEdge.wearing(self, [_material]))
 		_cache_lod_nodes()
 		apply_shadow_lod(is_shadow_caster_kind() and lod_tier == LodTier.NEAR)
 		apply_outline_lod(lod_tier == LodTier.NEAR)

@@ -248,6 +248,18 @@ static func drawable(mesh: Mesh, surface: int, mat: Material) -> bool:
 	return false
 
 
+# Gives each body the welded normals without a line of its own, ahead of the first lit edge, so a
+# hull grown from them later has no gaps at hard corners.
+static func weld(views: Array) -> void:
+	for view in views:
+		if not is_instance_valid(view) or not (view is MeshInstance3D):
+			continue
+		var mi := view as MeshInstance3D
+		var welded := hull(mi.mesh) if mi.mesh != null else null
+		if welded != null and welded != mi.mesh:
+			mi.mesh = welded
+
+
 static func hull(mesh: Mesh) -> Mesh:
 	if mesh == null or mesh.has_meta("ink_hull_of"):
 		return mesh

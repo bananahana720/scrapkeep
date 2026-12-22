@@ -1,52 +1,70 @@
 extends RefCounted
 
-# A hit, a strike or a state cue shows as light along the outline, never as a filled body.
-# The enemy shader draws it itself; a body in a plain material wears one shared overlay
-# while lit.
+# A hit, a strike or a state cue shows as light along the outline, never as a filled body. A lit
+# body wears one shared overlay: its own hull, grown a few pixels past the silhouette. It is an
+# outline on flat faces and round ones alike. A hit grows only toward the striker.
 
 const HIT := 1.0
 const STRIKE := 2.0
 const CUE := 3.0
 # Flash guard holds the flash share to 0.3, so the edge is lit three times over.
 const LIGHT := 3.0
+# Widths in pixels of a 720p picture. The thin one is for a state cue and a hit whose side is not known.
+const WIDE_PX := 4.0
+const THIN_PX := 2.5
+const WIDTH_CAP_M := 0.12
+# A hit gives way near the lens, where the dent and the jolt say enough. Danger and a state the
+# ball can act on do not.
+const HIT_DARK_M := 6.0
+const HIT_FULL_M := 12.0
 
 # xyz of inst_hit_edge points at the striker in world space (zero: not known), w says
-# 0 off, HIT, STRIKE or CUE.
-const GLSL := """instance uniform vec4 inst_hit_edge = vec4(0.0);
+# 0 off, HIT, STRIKE or CUE. The enemy body shader declares the same slot.
+const _OVERLAY := """shader_type spatial;
+render_mode unshaded, cull_front, depth_draw_opaque, shadows_disabled, skip_vertex_transform;
 
-float hit_edge(vec3 view_normal, vec3 view_dir, vec3 world_normal, float view_dist) {
-	if (inst_hit_edge.w < 0.5) {
-		return 0.0;
+instance uniform vec4 inst_hit_edge : instance_index(3) = vec4(0.0);
+instance uniform vec4 inst_edge_light : source_color, instance_index(4) = vec4(0.0);
+
+void vertex() {
+	// CUSTOM0 carries the welded normal of the ink hull; a skinned one sits in the N/T frame.
+	vec3 welded = CUSTOM0.xyz;
+	float has = step(0.25, dot(welded, welded));
+	if (CUSTOM0.w > 0.5) {
+		vec3 n = normalize(NORMAL);
+		vec3 t = TANGENT - n * dot(n, TANGENT);
+		t = dot(t, t) > 1e-8 ? normalize(t) : normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+		welded = t * welded.x + cross(n, t) * welded.y + n * welded.z;
 	}
+	vec3 at = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 out_dir = normalize(MODELVIEW_NORMAL_MATRIX * mix(NORMAL, welded, has));
 	bool cue = inst_hit_edge.w > 2.5;
 	bool strike = inst_hit_edge.w > 1.5 && !cue;
-	vec3 from = inst_hit_edge.xyz;
-	bool sided = !strike && dot(from, from) > 0.01;
-	float grazing = 1.0 - clamp(dot(normalize(view_normal), view_dir), 0.0, 1.0);
-	// Thin all round for a state cue, and for a hit whose side is not known.
-	float band = sided || strike ? smoothstep(0.58, 0.70, grazing) : smoothstep(0.70, 0.80, grazing);
-	if (sided) {
-		band *= smoothstep(-0.35, 0.85, dot(world_normal, from));
-	}
-	// A hit gives way near the lens, where the dent and the jolt say enough. Danger and a
-	// state the ball can act on do not.
+	bool sided = !strike && !cue && dot(inst_hit_edge.xyz, inst_hit_edge.xyz) > 0.01;
+	float lit = inst_hit_edge.w < 0.5 ? 0.0 : clamp(inst_edge_light.a * float(%f), 0.0, 1.0);
 	if (!strike && !cue) {
-		band *= smoothstep(6.0, 12.0, view_dist);
+		lit *= smoothstep(float(%f), float(%f), length(at));
 	}
-	return band;
-}"""
-
-const _OVERLAY := """shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
-
-instance uniform vec4 inst_edge_light = vec4(0.0);
-
-%s
+	float side = 1.0;
+	if (sided) {
+		vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(out_dir, 0.0)).xyz);
+		side = smoothstep(-0.35, 0.6, dot(world_normal, normalize(inst_hit_edge.xyz)));
+	}
+	float per_px = 2.0 * max(-at.z, 0.01) / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]));
+	float px = (strike || sided ? float(%f) : float(%f)) * VIEWPORT_SIZE.y / 720.0;
+	float w = min(px * per_px, float(%f)) * side * lit;
+	// Out along the welded normal, then a little back along the eye's ray, so the rim stays behind the body.
+	at += out_dir * w + normalize(at) * (w * 0.35 + 0.005);
+	VERTEX = at;
+	NORMAL = out_dir;
+	POSITION = PROJECTION_MATRIX * vec4(at, 1.0);
+	if (IN_SHADOW_PASS || lit <= 0.0) {
+		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
+	}
+}
 
 void fragment() {
-	vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	ALBEDO = inst_edge_light.rgb * inst_edge_light.a * float(%f)
-			* hit_edge(NORMAL, VIEW, world_normal, length(VERTEX));
+	ALBEDO = inst_edge_light.rgb;
 }
 """
 
@@ -60,7 +78,7 @@ static func reset_for_tests() -> void:
 static func material() -> ShaderMaterial:
 	if _material == null:
 		var shader := Shader.new()
-		shader.code = _OVERLAY % [GLSL, LIGHT]
+		shader.code = _OVERLAY % [LIGHT, HIT_DARK_M, HIT_FULL_M, WIDE_PX, THIN_PX, WIDTH_CAP_M]
 		_material = ShaderMaterial.new()
 		_material.shader = shader
 	return _material
@@ -80,28 +98,30 @@ static func wearing(root: Node, materials: Array) -> Array[MeshInstance3D]:
 	return out
 
 
-static func light(meshes: Array[MeshInstance3D], from: Vector3, color: Color, strength: float, kind: float) -> void:
-	for mi in meshes:
-		if not is_instance_valid(mi):
+static func light(views: Array, from: Vector3, color: Color, strength: float, kind: float) -> void:
+	for view in views:
+		if not is_instance_valid(view) or not (view is MeshInstance3D):
 			continue
+		var mi := view as MeshInstance3D
 		mi.material_overlay = material()
 		mi.set_instance_shader_parameter(&"inst_edge_light", Color(color.r, color.g, color.b, strength))
 		mi.set_instance_shader_parameter(&"inst_hit_edge", Vector4(from.x, from.y, from.z, kind))
 
 
-static func clear(meshes: Array[MeshInstance3D]) -> void:
-	for mi in meshes:
-		if is_instance_valid(mi) and mi.material_overlay == _material and _material != null:
-			mi.material_overlay = null
+static func clear(views: Array) -> void:
+	for view in views:
+		if is_instance_valid(view) and view is MeshInstance3D and _wears_overlay(view):
+			(view as MeshInstance3D).material_overlay = null
 
 
-# The colour and strength of the light on `root`; clear when nothing under it is lit. A body in
-# the enemy shader draws its own edge, any other wears the shared overlay.
+# The colour and strength of the light on `root`; clear when nothing under it is lit.
 static func light_on(root: Node) -> Color:
 	for node in root.find_children("*", "MeshInstance3D", true, false):
-		var lit := _light_of(node as MeshInstance3D)
-		if lit.a > 0.0:
-			return lit
+		var mi := node as MeshInstance3D
+		if _wears_overlay(mi):
+			var lit: Color = mi.get_instance_shader_parameter(&"inst_edge_light")
+			if lit.a > 0.0:
+				return lit
 	return Color(0.0, 0.0, 0.0, 0.0)
 
 
@@ -109,32 +129,13 @@ static func light_on(root: Node) -> Color:
 static func worn_by(root: Node) -> int:
 	var count := 0
 	for node in root.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		if _wears_overlay(mi) or _shader_kind(mi) > 0.0:
+		if _wears_overlay(node):
 			count += 1
 	return count
 
 
 static func _wears_overlay(mi: MeshInstance3D) -> bool:
 	return _material != null and mi.material_overlay == _material
-
-
-static func _shader_kind(mi: MeshInstance3D) -> float:
-	var edge = mi.get_instance_shader_parameter(&"inst_hit_edge")
-	return (edge as Vector4).w if edge != null else 0.0
-
-
-static func _light_of(mi: MeshInstance3D) -> Color:
-	if _wears_overlay(mi):
-		return mi.get_instance_shader_parameter(&"inst_edge_light")
-	var kind := _shader_kind(mi)
-	if kind > STRIKE:
-		var glow: Color = mi.get_instance_shader_parameter(&"inst_emit_color")
-		return Color(glow.r, glow.g, glow.b, float(mi.get_instance_shader_parameter(&"inst_emit_energy")) / LIGHT)
-	if kind > 0.0:
-		var flash: Vector4 = mi.get_instance_shader_parameter(&"inst_flash_albedo")
-		return Color(flash.x, flash.y, flash.z, flash.w)
-	return Color(0.0, 0.0, 0.0, 0.0)
 
 
 static func warm_view() -> MeshInstance3D:
