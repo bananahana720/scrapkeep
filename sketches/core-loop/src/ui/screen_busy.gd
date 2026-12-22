@@ -58,7 +58,10 @@ func setup(ctx) -> void:
 			_starter = id)
 	events.pressure_changed.connect(func(pressure: float): _combat = MixRows.combat_after(_combat, pressure))
 	events.fight_phase_changed.connect(func(id: String, _phase: int, _phases: int): _fights[id] = true)
-	events.boss_arena_entered.connect(func(): _fights["boss"] = true)
+	events.boss_arena_entered.connect(func():
+		_fights["boss"] = true
+		# The launch that brought the ball here is over, and the world stops stepping before it can say so.
+		ride("world", false))
 	events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int): _fights.erase(kind))
 	events.boss_defeated.connect(func(): _fights.erase("boss"))
 	events.beacon_unsealed.connect(func(_stage: int): fight_over())
