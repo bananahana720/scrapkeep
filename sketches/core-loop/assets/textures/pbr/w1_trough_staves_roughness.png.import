@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bnwb86xqpxqe"
-path="res://.godot/imported/w1_trough_staves_roughness.png-91d083db312e92112a719fe24da3c653.ctex"
+path.bptc="res://.godot/imported/w1_trough_staves_roughness.png-91d083db312e92112a719fe24da3c653.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pbr/w1_trough_staves_roughness.png"
-dest_files=["res://.godot/imported/w1_trough_staves_roughness.png-91d083db312e92112a719fe24da3c653.ctex"]
+dest_files=["res://.godot/imported/w1_trough_staves_roughness.png-91d083db312e92112a719fe24da3c653.bptc.ctex"]
 
 [params]
 

@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://8lk20fqlkhar"
-path="res://.godot/imported/w1_trough_staves_normal.png-625b094c3335563806895f1192f3736c.ctex"
+path.bptc="res://.godot/imported/w1_trough_staves_normal.png-625b094c3335563806895f1192f3736c.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pbr/w1_trough_staves_normal.png"
-dest_files=["res://.godot/imported/w1_trough_staves_normal.png-625b094c3335563806895f1192f3736c.ctex"]
+dest_files=["res://.godot/imported/w1_trough_staves_normal.png-625b094c3335563806895f1192f3736c.bptc.ctex"]
 
 [params]
 

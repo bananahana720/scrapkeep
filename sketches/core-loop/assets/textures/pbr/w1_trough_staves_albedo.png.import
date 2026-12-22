@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3heturmo8q82"
-path="res://.godot/imported/w1_trough_staves_albedo.png-cf37efbecf371cb9059cb49bf7bb7578.ctex"
+path.bptc="res://.godot/imported/w1_trough_staves_albedo.png-cf37efbecf371cb9059cb49bf7bb7578.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pbr/w1_trough_staves_albedo.png"
-dest_files=["res://.godot/imported/w1_trough_staves_albedo.png-cf37efbecf371cb9059cb49bf7bb7578.ctex"]
+dest_files=["res://.godot/imported/w1_trough_staves_albedo.png-cf37efbecf371cb9059cb49bf7bb7578.bptc.ctex"]
 
 [params]
 
