@@ -15,6 +15,7 @@ const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
 const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
 const LAMP_STUMP_GLB := "res://assets/models/world_two/sink_lamp_post_stump.glb"
+const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const CounterweightDress := preload("res://src/presentation/counterweight_dress.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -266,6 +267,7 @@ func _park_step() -> bool:
 const PARK_RIM_ROWS := {"bank": ["open_pit", "tailings_bench"], "terrace": ["open_pit", "tailings_bench"],
 	"tunnel": ["lava_tube", "adit"], "half_pipe": ["lava_tube"], "drop": ["shaft", "lava_tube"]}
 const PARK_RIM_SEATS := 3
+const COUPLER_EVERY_M := 44.0
 const PARK_FACES_MAX := 48
 const PARK_TOE_MAX := 72
 
@@ -984,12 +986,12 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 		_place_moab_arches(batches, sites)
 		_place_copper_benches(batches, sites)
 		_place_moab_struts(batches, sites)
-		_build_command_cables(_scenery, sites, [
+		_lay_command_cables(_scenery, sites, [
 			[Vector2(-235.0, -320.0), Vector2(-180.0, -240.0), Vector2(-130.0, -140.0), Vector2(-95.0, -30.0),
 				Vector2(-75.0, 90.0), Vector2(-42.0, 195.0), Vector2(-12.0, 248.0)],
-			[Vector2(175.0, -162.0), Vector2(155.0, -85.0), Vector2(128.0, 15.0), Vector2(96.0, 120.0),
-				Vector2(56.0, 205.0), Vector2(18.0, 250.0)],
-		], 3.0)
+			[Vector2(175.0, -162.0), Vector2(155.0, -85.0), Vector2(128.0, 15.0), Vector2(100.0, 56.0), Vector2(88.0, 92.0),
+				Vector2(76.0, 130.0), Vector2(54.0, 172.0), Vector2(46.0, 210.0), Vector2(18.0, 250.0)],
+		])
 		_build_pit_waylamps(_scenery, sites)
 		_build_pit_swing_frames(_scenery, sites)
 		_build_pit_hill3_trace(_scenery, sites)
@@ -2110,26 +2112,67 @@ void fragment() {
 	holder.add_child(pools)
 
 
-# The cable is laid in straight pieces of at most piece_m, each end on the ground: short ones follow steps and slopes.
-func _build_command_cables(scenery: Node3D, sites: ParkSites, paths: Array, piece_m := 22.0) -> void:
+# A round cable that lies on the ground all the way, with a coupler every COUPLER_EVERY_M. It has no body: a ball rolls over it.
+func _lay_command_cables(scenery: Node3D, sites: ParkSites, paths: Array) -> void:
+	var holder := Node3D.new()
+	holder.name = "OldWorksCommandCables"
+	scenery.add_child(holder)
+	var jacket := StandardMaterial3D.new()
+	jacket.vertex_color_use_as_albedo = true
+	jacket.vertex_color_is_srgb = true
+	jacket.roughness = 0.9
+	var coupler := EnemyBossCraft.dig_cable_coupler(0.34)
+	var ground := func(x: float, z: float) -> float: return sites.height(Vector2(x, z))
+	var count := 0
+	for route_i in paths.size():
+		var line := PackedVector2Array(paths[route_i])
+		var cable := MeshInstance3D.new()
+		cable.name = "CommandConduitMesh"
+		cable.mesh = ConduitCable.cable_mesh(line, ground, -1.0, false)
+		cable.material_override = jacket
+		holder.add_child(cable)
+		var path := ConduitCable.lay(line, ground)
+		var due := COUPLER_EVERY_M * 0.5
+		for i in range(1, path.size()):
+			due -= path[i - 1].distance_to(path[i])
+			if due > 0.0:
+				continue
+			due += COUPLER_EVERY_M
+			var round_it := Basis.looking_at((path[i] - path[i - 1]).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
+			_add_cable_pulse(holder, coupler, Transform3D(round_it, path[i]), route_i, count)
+			count += 1
+
+
+func _add_cable_pulse(holder: Node3D, mesh: Mesh, xf: Transform3D, route_i: int, index: int) -> void:
+	var bead := MeshInstance3D.new()
+	bead.name = "CablePulse_%d_%d" % [route_i, index]
+	bead.mesh = mesh
+	bead.material_override = EnemyBossCraft.dig_cable_coupler_material()
+	bead.transform = xf
+	bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bead.visibility_range_end = 220.0
+	bead.visibility_range_end_margin = 0.0
+	holder.add_child(bead)
+	_fx.cable_pulses.append({"node": bead, "phase": float(index) * 0.65, "base_scale": 1.0})
+
+
+func _build_command_cables(scenery: Node3D, sites: ParkSites, paths: Array) -> void:
 	var holder := Node3D.new()
 	holder.name = "OldWorksCommandCables"
 	scenery.add_child(holder)
 	var conduit_mat := EnemyBossCraft.dig_conduit_material()
-	var pulse_mat := EnemyBossCraft.dig_cable_coupler_material()
 	var bead_mesh := EnemyBossCraft.dig_cable_coupler(0.48)
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var seg_mesh := EnemyBossCraft.dig_cable_segment(0.42, 0.24, 1.0)
 	var bead_idx := 0
-	var bead_every := roundi(44.0 / piece_m)
 	for route_i in paths.size():
 		var pts: Array = paths[route_i]
 		for k in range(pts.size() - 1):
 			var a2: Vector2 = pts[k]
 			var b2: Vector2 = pts[k + 1]
-			var steps := maxi(2, int(ceil(a2.distance_to(b2) / piece_m)))
+			var steps := maxi(2, int(ceil(a2.distance_to(b2) / 22.0)))
 			for s in steps:
 				var t0 := float(s) / float(steps)
 				var t1 := float(s + 1) / float(steps)
@@ -2144,18 +2187,8 @@ func _build_command_cables(scenery: Node3D, sites: ParkSites, paths: Array, piec
 				var mid := (p0 + p1) * 0.5
 				var basis := Basis.looking_at(seg.normalized(), Vector3.UP).scaled(Vector3(1.0, 1.0, length))
 				st.append_from(seg_mesh, 0, Transform3D(basis, mid))
-				if s % bead_every == 0:
-					var bead := MeshInstance3D.new()
-					bead.name = "CablePulse_%d_%d" % [route_i, bead_idx]
-					bead.mesh = bead_mesh
-					bead.material_override = pulse_mat
-					bead.position = mid + Vector3(0.0, 0.14, 0.0)
-					bead.basis = Basis.looking_at(seg.normalized(), Vector3.UP)
-					bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					bead.visibility_range_end = 220.0
-					bead.visibility_range_end_margin = 0.0
-					holder.add_child(bead)
-					_fx.cable_pulses.append({"node": bead, "phase": float(bead_idx) * 0.65, "base_scale": 1.0})
+				if s % 2 == 0:
+					_add_cable_pulse(holder, bead_mesh, Transform3D(Basis.looking_at(seg.normalized(), Vector3.UP), mid + Vector3(0.0, 0.14, 0.0)), route_i, bead_idx)
 					bead_idx += 1
 	st.generate_tangents()
 	var conduit := MeshInstance3D.new()
