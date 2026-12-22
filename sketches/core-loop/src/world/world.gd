@@ -24,6 +24,7 @@ const Activities := preload("res://src/world/activities.gd")
 const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
+const TraceWatch := preload("res://src/core/trace_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
@@ -104,6 +105,7 @@ var activities
 var survey_posts: Node3D
 var bowl_approach: Node3D
 var beat_watch: BeatWatch
+var trace_watch := TraceWatch.new()
 var rescue
 var layer := ""
 var swap_log: Array[Dictionary] = []
@@ -209,6 +211,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.events.landed.connect(func(_impact: float): launch.clear_landing())
 	ctx.events.element_resolved.connect(_on_element_resolved)
 	ctx.events.run_started.connect(func(_class_id: String):
+		trace_watch.new_run()
 		_picks_opened.clear()
 		_picks_waiting.clear()
 		_class_picks_owed = 0)
@@ -383,8 +386,20 @@ func _element_field():
 	return ctx.build.field if ctx != null and ctx.get("build") != null else null
 
 
+# What the watch tells is not yet sent: the moment_seen signal it goes to is not in this tree.
+func _watch_traces(delta: float, player) -> void:
+	if player.frozen():
+		return
+	var at: Vector3 = player.shown_position()
+	var velocity: Vector3 = player.state.velocity
+	for seen: Dictionary in trace_watch.step(delta, Vector2(at.x, at.z), Vector2(velocity.x, velocity.z)):
+		print_verbose("trace_seen %s" % seen)
+
+
 func _on_stage_entered(stage: int, retry: bool) -> void:
 	_loose_chunk = false
+	var map = ctx.terrain.map()
+	trace_watch.enter(map.park if map != null and "park" in map else {})
 	cinder_heat.reset()
 	cinder_heat.bind_field(_element_field())
 	if retry:
@@ -1033,6 +1048,7 @@ func _physics_process(delta: float) -> void:
 		_hold_ride(delta)
 	var ball: Vector3 = player.ball_position()
 	var velocity: Vector3 = player.state.velocity
+	_watch_traces(delta, player)
 	var dest: Variant = ctx.get("destructibles")
 	if is_instance_valid(dest):
 		dest.on_ball(player.shown_position(), velocity, ctx.run.heft_class(), delta)
