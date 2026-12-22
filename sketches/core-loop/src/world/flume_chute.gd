@@ -9,8 +9,8 @@ const DominoFall := preload("res://src/world/domino_fall.gd")
 
 const MODELS := "res://assets/models/world_one/"
 # What trough.gd asks for and only the ride uses: no mouth, no spans, no second way down.
-const STILL := {"mouth_m": -2.0, "mouth_len_m": 1.0, "stands_m": 0.0, "spans": 0, "lean_deg": 0.0,
-	"return_points": [], "return_width_m": 0.0}
+const STILL := {"mouth_m": -2.0, "mouth_len_m": 1.0, "stands_m": 0.0, "spans": 0, "held_spans": 0, "lean_deg": 0.0,
+	"low_wall_m": 0.0}
 const CRADLE_EVERY_M := 12.0
 const CAP_BEAM_M := 1.62
 const LEG_KITS := [12, 24, 48]
@@ -26,6 +26,11 @@ const VIEW_END_M := 700.0
 # stands out there shows between them; the wall the ball rides stays whole.
 const SOLID_DEG := 60.0
 const RAILS := [0, 2, Trough.PROFILE - 3, Trough.PROFILE - 1]
+# Every so many stave lengths a dark iron hoop, between them two tones of plank and a worn floor.
+const HOOP_EVERY := 4
+const PLANKS := [Color(0.62, 0.60, 0.57), Color(0.55, 0.53, 0.51)]
+const HOOP := Color(0.40, 0.38, 0.37)
+const FLOOR := Color(0.47, 0.47, 0.48)
 
 var trough: Trough
 
@@ -86,7 +91,7 @@ func setup(row: Dictionary, ground: Callable, pieces: Node, dress: Callable) -> 
 	for d in _every(CRADLE_EVERY_M, 0.0):
 		if d > 1.0 and d < total - 1.0:
 			_append(batches, frames.band, Transform3D(Basis.looking_at(trough.line.tangent(d), Vector3.UP), trough.line.at(d)))
-	_show_shell(shell.arrays)
+	_show_shell(shell.faces)
 	for kind in batches:
 		var view := MeshInstance3D.new()
 		view.name = "Frame_" + String(kind)
@@ -153,9 +158,7 @@ func _add_body(title: String, faces: PackedVector3Array) -> void:
 
 # The shell is seen from inside by the ball and from below by everyone else, and the timber's material draws one side
 # only: each face goes in twice, wound and lit for its own side.
-static func _two_sided(shell: Array, arc_deg: float) -> Array:
-	var faces: PackedVector3Array = shell[Mesh.ARRAY_VERTEX]
-	var tones: PackedColorArray = shell[Mesh.ARRAY_COLOR]
+static func _two_sided(faces: PackedVector3Array, arc_deg: float) -> Array:
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -166,10 +169,13 @@ static func _two_sided(shell: Array, arc_deg: float) -> Array:
 		var lean := absf((plank + 0.5) / Trough.PROFILE * 2.0 - 1.0) * arc_deg
 		if lean > SOLID_DEG and plank not in RAILS:
 			continue
+		@warning_ignore("integer_division")
+		var hooped := i / (6 * Trough.PROFILE) % HOOP_EVERY == 0
+		var tone: Color = HOOP if hooped else (FLOOR if absi(plank * 2 + 1 - Trough.PROFILE) <= 3 else PLANKS[plank % 2])
 		var out := (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).normalized()
 		for corner: int in [0, 1, 2, 0, 2, 1]:
 			points.append(faces[i + corner])
-			colors.append(tones[i + corner])
+			colors.append(tone)
 		for side: float in [1.0, 1.0, 1.0, -1.0, -1.0, -1.0]:
 			normals.append(out * side)
 	var arrays := []
@@ -180,8 +186,8 @@ static func _two_sided(shell: Array, arc_deg: float) -> Array:
 	return arrays
 
 
-func _show_shell(shell: Array) -> void:
-	var arrays := _two_sided(shell, trough.arc_deg)
+func _show_shell(inside: PackedVector3Array) -> void:
+	var arrays := _two_sided(inside, trough.arc_deg)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var view := MeshInstance3D.new()
