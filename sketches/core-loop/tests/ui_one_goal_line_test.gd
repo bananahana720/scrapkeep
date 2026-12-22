@@ -72,5 +72,20 @@ func _run() -> void:
 	_t.eq("its result is said there once", _said(), [Objectives.done_words(String(site.id), acts.called(String(site.id)))])
 	await _frames(int(ceil(Objectives.Done.SECONDS * Engine.physics_ticks_per_second)) + 10)
 	_t.eq("then the goal comes back", _said(), [goal])
+
+	# A run left behind gives the line back to the goal, once, and to no other side place.
+	var left = sites.filter(func(other): return other != site and not other.done)[0]
+	var run_words := Objectives.activity_words(String(left.id), acts.called(String(left.id)))
+	var away: Vector3 = left.global_position - _game.flow.warden.global_position
+	away.y = 0.0
+	left.started = true
+	var lines: Array = []
+	for metres in range(10, 241, 10):
+		_game.player.reset_to(left.global_position + away.normalized() * float(metres) + Vector3.UP)
+		await _frames(2)
+		var now := _said()
+		if lines.is_empty() or lines[-1] != now:
+			lines.append(now)
+	_t.eq("rolled away from a run, the goal is the only line that follows it", lines, [[run_words], [goal]])
 	_game.free()
 	quit(_t.verdict())
