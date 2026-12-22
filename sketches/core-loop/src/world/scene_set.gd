@@ -149,7 +149,6 @@ func _read(model: Node3D) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_quiet = maxf(_quiet - delta, 0.0)
 	if _player == null or _player.is_frozen() or _player.in_set_piece():
 		_last = Vector3.INF
 		return
@@ -158,6 +157,7 @@ func _physics_process(delta: float) -> void:
 
 # One tick of the ball: what it reached on its way here goes.
 func step_ball(ball: Vector3, velocity: Vector3, delta: float) -> void:
+	_quiet = maxf(_quiet - delta, 0.0)
 	var here := to_local(ball)
 	var before := here if not _last.is_finite() else _last
 	_last = here
