@@ -19,8 +19,10 @@ const ROLL_IN_M := 14.0
 const PAST_M := 250.0
 const TURNS_DEG := 90.0
 const CALL_M := Vector2(40.0, 60.0)
-# Speed, how far off the middle it rolls in, and how far ahead the player looks.
-const RIDES := [[14.0, 0.0, 45.0], [24.0, -6.0, 60.0], [30.0, 6.0, 60.0]]
+# Speed, how far off the middle it rolls in, and how far ahead the player looks: 110 m is right across the first bend.
+const RIDES := [[14.0, 0.0, 45.0], [24.0, -6.0, 110.0], [30.0, 0.0, 110.0], [30.0, 6.0, 80.0]]
+# Further down they look this far.
+const LOOKS_M := 45.0
 
 var _game
 var _course
@@ -87,7 +89,7 @@ func _ride(plan: Array, whole: bool) -> void:
 	for frame in 75 * hz:
 		var ball: Vector3 = _game.player.shown_position()
 		var on: Vector3 = line.locate(ball)
-		var looks: Vector3 = line.at(on.x + float(plan[2])) - ball
+		var looks: Vector3 = line.at(on.x + (float(plan[2]) if on.x < PAST_M else LOOKS_M)) - ball
 		_game.camera.yaw = rotate_toward(_game.camera.yaw, atan2(-looks.x, -looks.z), deg_to_rad(TURNS_DEG) / hz)
 		_game.player.source.hold = {"move": Vector2(0, 1)}
 		await physics_frame
