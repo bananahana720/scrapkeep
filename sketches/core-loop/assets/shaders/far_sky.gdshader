@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, fog_disabled, shadows_disabled, cull_disabled;
 
 // A scanned sky on a box around the lens (tools/far_sky.py). A small HDR picture has the
 // colour, a large one the fine shape of the clouds. Each patch of cloud slides along the
@@ -17,7 +17,8 @@ varying vec3 toward;
 void vertex() {
 	toward = VERTEX;
 	vec4 seen = PROJECTION_MATRIX * vec4(mat3(VIEW_MATRIX) * VERTEX * 100.0, 1.0);
-	POSITION = vec4(seen.xy, 1e-7 * seen.w, seen.w);
+	// As deep as the lens can draw. It goes first of the see-through things, so smoke stands before it.
+	POSITION = vec4(seen.xy, 0.0, seen.w);
 }
 
 vec3 scan(vec3 ray) {
@@ -42,6 +43,7 @@ void fragment() {
 	vec3 one = scan(mix(ray, drifted(ray, (a - 0.5) * CYCLE_S), low));
 	vec3 two = scan(mix(ray, drifted(ray, (b - 0.5) * CYCLE_S), low));
 	vec3 c = mix(one, two, smoothstep(0.0, 1.0, mix_b)) * sky_level;
-	float haze = 1.0 - smoothstep(-0.005, 0.06, ray.y);
+	float haze = 1.0 - smoothstep(0.0, 0.085, ray.y);
 	ALBEDO = mix(c, air_light(ray), haze);
+	ALPHA = 1.0;
 }
