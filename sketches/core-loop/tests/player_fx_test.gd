@@ -721,7 +721,6 @@ func _sable_halo(fx) -> void:
 	var Weapons := load("res://src/combat/weapons.gd")
 	var cadence: Dictionary = fx.weapon_cadence()
 	t.check("Sable's weapon is a tap-charge weapon, so she wears the halo", PlayerFx.halo_pilot(cadence), str(cadence.get("trigger")))
-	t.near("the tap floor is the casters' least charged bolt", ChargeHalo.TAP_FLOOR, float(Weapons.BASE[Weapons.ARC_CASTER]["charge_min"]))
 	t.check("frost is ice blue, never the old works' green", PlayerFx.ELEMENT_COLORS["frost"] == Palette.ICE and PlayerFx.ELEMENT_COLORS["frost"] != Palette.ANCIENT)
 	t.check("a frost part's mote is ice blue", PlayerFx.part_color("frost_vane") in [Palette.ICE, Palette.ICE.lerp(Color.WHITE, 0.25)], str(PlayerFx.part_color("frost_vane")))
 	fx.reduced_motion = false
@@ -753,50 +752,40 @@ func _sable_halo(fx) -> void:
 	t.check("a held full charge never flickers: it turns from rise to fall once at most, then holds", turns[0] <= 1 and halo.spawned.get("pulse", 0) == 1, str(turns))
 	var steady: float = halo.glow()
 
-	# A charged release: the halo ends and one ring leaves the prong tips.
+	# A charged release: the halo ends with one small arc at the prong tips, as a tap does.
+	# Nothing that grows wider than the ball stays behind.
 	var weapon := String(cadence.get("weapon", ""))
-	var taps: int = fx.spawned.get("sable_tap", 0)
+	var arcs: int = fx.spawned.get("sable_arc", 0)
 	_hold_charge(0.0)
 	_game.combat.weapon_driver._recover_s = 0.12
 	var tip: Vector3 = halo.tip()
 	_game.events.shot_fired.emit(weapon, tip, tip + Vector3(0, 0, -40))
-	t.check("a charged bolt fires the release ring and hides the halo", halo.rings_alive() == 1 and halo.spawned.get("release", 0) == 1
-		and not halo.halo_shown() and fx.spawned.get("sable_tap", 0) == taps)
-	await _settle(0.1)
-	var mid: float = halo.ring_radius(0)
-	t.check("the ring grows from 0.2 m toward 1.4 m", mid > ChargeHalo.RING_FROM and mid < ChargeHalo.RING_TO, "%.2f" % mid)
-	await _settle(0.15)
-	t.eq("the ring is gone after its life", halo.rings_alive(), 0)
+	t.check("a charged bolt hides the halo and leaves one arc", halo.spawned.get("release", 0) == 1
+		and not halo.halo_shown() and fx.spawned.get("sable_arc", 0) == arcs + 1)
 	_game.combat.weapon_driver._recover_s = 0.0
+	t.eq("the halo is all it draws", halo.find_children("*", "GeometryInstance3D", true, false).filter(
+		func(node): return node.is_visible_in_tree() and not node is GPUParticles3D).size(), 0)
 
-	# A spark: the jagged arc in vfx's glyph pool, and no ring.
+	# The arc comes from vfx's glyph pool.
 	var vfx = _game.presentation.vfx
 	_game.events.shot_fired.emit(weapon, tip, tip + Vector3(0, 0, -40))
 	var arc_up := false
 	for g in vfx._glyphs:
 		arc_up = arc_up or (g["t"] < 1.0 and g["node"].mesh == vfx._meshes["arc"])
-	t.check("a spark draws the tap arc from vfx's glyph pool, not a ring", fx.spawned.get("sable_tap", 0) == taps + 1 and arc_up and halo.rings_alive() == 0)
+	t.check("a spark draws the arc from vfx's glyph pool", fx.spawned.get("sable_arc", 0) == arcs + 2 and arc_up)
 	t.eq("the arc keeps vfx's pool size", vfx._glyphs.size(), vfx.POOL)
-
-	# Pools stay capped: three quick releases keep two rings, and a new halo never takes a third draw.
-	_game.combat.weapon_driver._recover_s = 0.12
-	for i in 3:
-		_game.events.shot_fired.emit(weapon, tip, tip + Vector3(0, 0, -40))
-	t.eq("the release rings stay pooled at 2", halo.rings_alive(), ChargeHalo.RINGS)
-	_game.combat.weapon_driver._recover_s = 0.0
 	await _frames(1)
 	_hold_charge(0.5)
 	await _frames(2)
-	t.check("a halo with rings alive stays within 2 draws", halo.draws_alive() <= ChargeHalo.DRAWS and halo.halo_shown(), str(halo.draws_alive()))
 
-	# A charge that drops with no bolt, and a cancelled gauge: the hoops collapse, no ring.
+	# A charge that drops with no bolt, and a cancelled gauge: the hoops collapse, no arc.
 	await _settle(0.3)
 	var releases: int = halo.spawned.get("release", 0)
 	_hold_charge(0.0)
 	await _frames(2)
 	t.check("a dropped charge collapses the hoops", halo.state() == "collapsing" and halo.spawned.get("cancel", 0) == 1)
 	await _settle(0.15)
-	t.check("the collapse ends in 0.1 s with no ring", halo.state() == "idle" and halo.rings_alive() == 0 and halo.spawned.get("release", 0) == releases)
+	t.check("the collapse ends in 0.1 s with no release", halo.state() == "idle" and halo.spawned.get("release", 0) == releases)
 	_hold_charge(0.6)
 	await _frames(2)
 	_game.events.gauge_cancelled.emit("test", "cancel")
@@ -804,11 +793,8 @@ func _sable_halo(fx) -> void:
 	_hold_charge(0.0)
 	await _settle(0.15)
 
-	# A gauge release: at or under the tap floor it is the arc, above it the ring.
-	_game.events.gauge_released.emit("test", 0.2)
-	t.check("a gauge released at the tap floor draws the arc", fx.spawned.get("sable_tap", 0) == taps + 2 and halo.rings_alive() == 0)
 	_game.events.gauge_released.emit("test", 0.8)
-	t.check("a gauge released above it fires the ring", halo.rings_alive() == 1)
+	t.eq("a gauge release draws the arc", fx.spawned.get("sable_arc", 0), arcs + 3)
 	await _settle(0.3)
 
 	# Reduce motion: the hoops hold still and throw no sparks; Reduce flashes cuts the full-charge swell.

@@ -44,7 +44,7 @@ const ROWS := {
 		"read": "one", "worlds": "water", "what": "the falls' mist cards, batched into one mesh per scenery build"},
 	"sable_charge": {"unit": "particles", "owner": "res://src/presentation/charge_halo.gd",
 		"const": "SPARKS", "more": {"draws": "DRAWS"}, "worlds": "all",
-		"what": "Sable's charge sparks; the halo and its release rings are DRAWS (owner player_fx)"},
+		"what": "Sable's charge sparks; the halo is DRAWS (owner player_fx)"},
 	"rivet_fire": {"unit": "draws", "owner": "res://src/presentation/player_fx.gd",
 		"const": "RIVET_DRAWS", "more": {"nodes": "CASINGS"}, "worlds": "all",
 		"what": "Rivet's muzzle flashes and spent casings, one MultiMesh each; CASINGS alive at most"},

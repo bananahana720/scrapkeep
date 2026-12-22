@@ -849,7 +849,7 @@
     "sketches/core-loop/tests/pipe_vault_wall_test.gd": 2,
     "sketches/core-loop/tests/plate_cue_test.gd": 8,
     "sketches/core-loop/tests/player_fx_brindle_test.gd": 8,
-    "sketches/core-loop/tests/player_fx_test.gd": 152,
+    "sketches/core-loop/tests/player_fx_test.gd": 150,
     "sketches/core-loop/tests/pocket_collision_test.gd": 2,
     "sketches/core-loop/tests/pocket_draw_test.gd": 10,
     "sketches/core-loop/tests/pocket_entry_test.gd": 14,

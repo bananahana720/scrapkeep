@@ -2261,28 +2261,22 @@ func _on_weapon_shot(weapon: String, from: Vector3, to: Vector3) -> void:
 	if halo_pilot(cadence):
 		_ensure_halo()
 		_halo_spent = true
-		if float(cadence.get("recover", 0.0)) > 0.0:
-			_halo.release(dir)
-		else:
-			_halo.tap()
-			_tap_arc(dir)
+		_release_halo(dir)
 	elif _pilot_id() == RIVET:
 		_rivet_shot(from, dir)
 
 
-func _on_gauge_released(_id: String, fraction: float) -> void:
+func _on_gauge_released(_id: String, _fraction: float) -> void:
 	if _halo == null or not halo_pilot(weapon_cadence()):
 		return
 	_halo_spent = true
-	if fraction <= ChargeHalo.TAP_FLOOR:
-		_halo.tap()
-		_tap_arc(_halo.forward())
-	else:
-		_halo.release(_halo.forward())
+	_release_halo(_halo.forward())
 
 
-func _tap_arc(dir: Vector3) -> void:
-	spawned["sable_tap"] = spawned.get("sable_tap", 0) + 1
+# One small arc at the prongs, tapped or charged. The bolt itself says how strong it was.
+func _release_halo(dir: Vector3) -> void:
+	_halo.release()
+	spawned["sable_arc"] = spawned.get("sable_arc", 0) + 1
 	if vfx != null:
 		vfx.glyph("shot_fired", _halo.tip(), ChargeHalo.ARC_LENGTH, ChargeHalo.ARC_LENGTH, ChargeHalo.ARC_LIFE, dir, "arc", Palette.ARC)
 
