@@ -5,6 +5,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const SHADER_PATH := "res://assets/shaders/mind_machine.gdshader"
 const AH_PATH := "res://assets/textures/surfaces/mind_ah.webp"
 const NR_PATH := "res://assets/textures/surfaces/mind_nr.webp"
+const GLASS_NORMAL_PATH := "res://assets/textures/pbr/nb3_ancient_enamel_ceramic_normal.png"
 
 const SLOT_MODES := {
 	"mn_iron": 0,
@@ -48,6 +49,9 @@ static func material_for(slot: String, tint := Color.WHITE) -> Material:
 		lm.albedo_color = Color("3c1412")
 		lm.roughness = 0.24
 		lm.metallic = 0.08
+		lm.normal_enabled = true
+		lm.normal_texture = load(GLASS_NORMAL_PATH) as Texture2D
+		lm.normal_scale = 0.12
 		lm.emission_enabled = false
 		lm.emission = Color("ff3420")
 		lm.emission_energy_multiplier = 0.0
@@ -58,6 +62,9 @@ static func material_for(slot: String, tint := Color.WHITE) -> Material:
 		wm.resource_name = "mn_lamp_lit"
 		wm.albedo_color = Color("dfc692")
 		wm.roughness = 0.28
+		wm.normal_enabled = true
+		wm.normal_texture = load(GLASS_NORMAL_PATH) as Texture2D
+		wm.normal_scale = 0.14
 		wm.emission_enabled = true
 		wm.emission = Color("e8b96a")
 		wm.emission_energy_multiplier = FlashGuard.emit(0.46)
@@ -69,6 +76,9 @@ static func material_for(slot: String, tint := Color.WHITE) -> Material:
 		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		gm.roughness = 0.08
 		gm.metallic = 0.10
+		gm.normal_enabled = true
+		gm.normal_texture = load(GLASS_NORMAL_PATH) as Texture2D
+		gm.normal_scale = 0.08
 		mat = gm
 	else:
 		return null
