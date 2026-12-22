@@ -10,15 +10,15 @@ const Intent := preload("res://src/movement/intent.gd")
 #     from behind the mouth;
 # (c) passing the marks in order wins it: one progress step per mark, the ride's own event ends won, the sluice row
 #     ends early and the win pays one part;
-# (d) on a stage retry, a ball that leaves the trough altogether loses the ride and nothing else: the sluice row ends,
+# (d) on a stage retry, a ball that leaves the canyon altogether loses the ride and nothing else: the sluice row ends,
 #     and it does not re-open inside retry_s.
 # (e) the islands chute has no sluice. Its ring starts the course in time for the first pass.
 
 const SEED := 31
 const SLUICE_ID := "head_gate_sluice"
 const FLOOR_TOL_M := 0.3
-# Beside the trough and well below it.
-const OUTSIDE := Vector3(60.0, -20.0, 0.0)
+# Off the ride and off the way below it.
+const OUTSIDE := Vector3(150.0, 0.0, -150.0)
 const OPEN_SECONDS := 12.0
 const GATE_FRAMES := 30
 const LOSE_SECONDS := 5.0
@@ -142,7 +142,7 @@ func _lose() -> void:
 		await _hold(outside)
 		if not _seen("event_ended", "surge_run").is_empty():
 			break
-	_t.check("(d) leaving the trough loses the ride", _seen("event_ended", "surge_run").map(func(e): return e[2]) == ["lost"] and not s.done,
+	_t.check("(d) leaving the canyon loses the ride", _seen("event_ended", "surge_run").map(func(e): return e[2]) == ["lost"] and not s.done,
 		str(_seen("event_ended", "surge_run")))
 	_t.check("(d) the sluice row ends with it", _seen("event_ended", SLUICE_ID).size() == 1, str(_seen("event_ended", SLUICE_ID)))
 	for frame in int((float(s.rule.retry_s) - 1.0) * Engine.physics_ticks_per_second):

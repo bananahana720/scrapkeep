@@ -14,6 +14,8 @@ uniform float radius_m = 7.0;
 uniform float flat_m = 2.0;
 uniform float wide_half_m = 0.0;
 uniform float wide_until_m = 0.0;
+// Between these two there is no floor: the water breaks up and falls white.
+uniform vec2 gap_m = vec2(-1.0, -1.0);
 uniform vec3 deep : source_color = vec3(0.16, 0.36, 0.36);
 uniform vec3 foam : source_color = vec3(0.86, 0.90, 0.88);
 
@@ -23,6 +25,7 @@ uniform float tongue_m = 14.0;
 
 varying float back_m;
 varying vec2 flow;
+varying float loose;
 
 float depth_behind(float back) {
 	if (back <= 0.0 || back >= body_m) {
@@ -50,6 +53,7 @@ void vertex() {
 	off = vec2(off.x * cos(lean) - off.y * sin(lean), off.x * sin(lean) + off.y * cos(lean));
 	VERTEX += side * (off.x + sin(lean) * flat_m * 0.5) + vec3(0.0, off.y + radius_m, 0.0);
 	NORMAL = normalize(vec3(-cos(UV.x * 0.9 + TIME * 7.0) * 0.18, 1.0, -cos(UV.x * 0.37 - TIME * 5.0) * 0.14));
+	loose = smoothstep(gap_m.x - 2.0, gap_m.x + 3.0, UV.x) * (1.0 - smoothstep(gap_m.y, gap_m.y + 6.0, UV.x));
 	flow = vec2(UV.x - TIME * 24.0, UV.y * half_m);
 }
 
@@ -58,8 +62,9 @@ void fragment() {
 		discard;
 	}
 	float streak = smoothstep(0.62, 0.95, sin(flow.y * 2.1 + sin(flow.x * 0.23) * 2.0) * 0.5 + 0.5 + sin(flow.x * 0.8) * 0.12);
-	float white = clamp(1.0 - abs(back_m) / 9.0, 0.25 * step(back_m, 0.0), 1.0) + streak * 0.35;
+	float white = clamp(1.0 - abs(back_m) / 9.0, 0.25 * step(back_m, 0.0), 1.0) + streak * 0.35 + loose * 0.7;
 	ALBEDO = mix(deep, foam, clamp(white, 0.0, 1.0));
 	ROUGHNESS = 0.2;
-	ALPHA = mix(0.80, 0.96, clamp(white, 0.0, 1.0));
+	float threads = sin(flow.y * 3.7 + sin(flow.x * 0.4)) * 0.5 + 0.5 + sin(flow.x * 1.1) * 0.25;
+	ALPHA = mix(0.80, 0.96, clamp(white, 0.0, 1.0)) * mix(1.0, smoothstep(0.35, 0.75, threads), loose);
 }

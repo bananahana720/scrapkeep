@@ -225,7 +225,7 @@ const ACT := [
 
 const OPEN := [
 	{"fact": "WORLD_ROWS:ancient_stirring", "traced": true, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
-		"what": "the ancient family's telegraph only prepares an overlay (ancient.gd handle, _prepare); nothing is drawn in the world until the land action. The announce toast and the edge marker do show, but name no place on the ground, so under the rule in this file the row stays open. Fires in the dam (toe_vents_wake) and the flume (bend_relic_wakes)", "severity": "info"},
+		"what": "the ancient family's telegraph only prepares an overlay (ancient.gd handle, _prepare); nothing is drawn in the world until the land action. The announce toast and the edge marker do show, but name no place on the ground, so under the rule in this file the row stays open. Fires in the dam (toe_vents_wake)", "severity": "info"},
 	{"fact": "music:riser_ancient", "traced": true, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
 		"what": "the riser that plays under ancient_stirring: the same missing mark in the world", "severity": "info"},
 	{"fact": "music:riser_mind_quote", "traced": false, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",

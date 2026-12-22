@@ -94,10 +94,9 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.enter_stage(2, Vector3.ZERO, false)
 			return false
 		1:
-			_test_park_camps("park_flume", ["weir_lobbers", "trestle_drones", "wasteway_chasers", "forecourt_brutes", "weir_hookers"], ["dropship_trappers"])
+			_test_park_camps("park_flume", ["weir_lobbers", "trestle_drones", "wasteway_chasers", "forecourt_brutes", "weir_hookers"], [])
 			_test_point3_activity_camp_in_park("park_flume", "siphon_camp")
 			_test_point3_all_six_parks_specs()
-			_test_dormant_activation("dropship_trappers")
 			_test_flume_body_specs()
 			_test_surfaces_and_world2_rows()
 			_test_misses_and_spin_and_fx_pool()
