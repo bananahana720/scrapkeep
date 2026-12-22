@@ -141,11 +141,16 @@ export function stillAsked(root, { sketch = DEFAULT_SKETCH, old = "HEAD" } = {})
     ref.startsWith("res://")
       ? `${sketch}/${ref.slice(6)}`
       : path.posix.join(path.posix.dirname(from), ref);
+  const parents = new Map();
+  const textOf = (file) => {
+    if (!parents.has(file)) parents.set(file, blobs(root, [`:${file}`]).get(`:${file}`) ?? "");
+    return parents.get(file);
+  };
   const inherited = (file, text, name, seen = new Set()) => {
     const found = /^(?:class_name\s+\w+\s+)?extends\s+(?:["']([^"']+)["']|(\w+))/m.exec(text);
     const parent = found?.[1] ? resolve(found[1], file) : found?.[2] && classFile(found[2]);
     if (!parent || seen.has(parent)) return false;
-    const above = blobs(root, [`:${parent}`]).get(`:${parent}`) ?? "";
+    const above = textOf(parent);
     return members(above).has(name) || inherited(parent, above, name, seen.add(parent));
   };
   const aliases = (file, target) =>
@@ -161,13 +166,19 @@ export function stillAsked(root, { sketch = DEFAULT_SKETCH, old = "HEAD" } = {})
     );
     const moved = Boolean(klass) && (classFile(klass) ?? file) !== file;
     const ask = new RegExp(`\\.${name}\\b|\\b(?:call|call_deferred)\\(\\s*&?["']${name}["']`);
+    // quirk: a test's names reach only a script that loads that test, so the same word anywhere else is a different thing.
+    const fromTest = file.startsWith(`${sketch}/${TESTS}`);
+    const loadedBy = fromTest ? path.posix.basename(file) : name;
     for (const [asker, text] of texts) {
+      // quirk: the plain searches come first; a removal of many names asks this hundreds of thousands of times.
+      if (!text.includes(loadedBy) || !text.includes(name)) continue;
       if (asker === file || declaring.get(asker).has(name) || !ask.test(text)) continue;
       const receivers = [...aliases(asker, file), ...(klass && !moved ? [klass] : [])];
       text.split("\n").forEach((line, index) => {
         if (!ask.test(line)) return;
         const code = bare(line);
-        const loose = !elsewhere && (ask.test(code) || /\bcall(?:_deferred)?\(/.test(code));
+        const loose =
+          !fromTest && !elsewhere && (ask.test(code) || /\bcall(?:_deferred)?\(/.test(code));
         // quirk: a name the game still declares somewhere is only surely lost when asked of this script.
         const direct = receivers.some((who) => new RegExp(`\\b${who}\\.${name}\\b`).test(code));
         if (direct || loose) found.push({ name, from: file, file: asker, line: index + 1 });

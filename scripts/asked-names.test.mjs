@@ -76,6 +76,25 @@ test("a name that is only moved or still kept by someone is not reported", () =>
   );
 });
 
+test("a test that goes away takes its names only from the scripts that load it", () => {
+  repo(
+    {
+      "tests/old_test.gd": "const T := 3\n",
+      "tools/probe.gd": "func run(relay):\n\tprint(relay.rule.T)\n",
+      "tools/reuse.gd":
+        'const Old = preload("res://tests/old_test.gd")\nfunc run():\n\tprint(Old.T)\n',
+    },
+    ({ root, asked }) => {
+      rmSync(path.join(root, SKETCH, "tests/old_test.gd"));
+      spawnSync("git", ["add", "-A"], { cwd: root });
+      assert.deepEqual(
+        asked().map(({ file }) => path.basename(file)),
+        ["reuse.gd"],
+      );
+    },
+  );
+});
+
 test("asking the script by its own name is reported even when the name lives elsewhere", () => {
   repo(
     {
