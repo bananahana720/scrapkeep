@@ -7,7 +7,9 @@ const T := preload("res://tests/support/t.gd")
 const FarLand := preload("res://src/presentation/far_land.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
 const MOST_TRIANGLES := 150000
-const MOST_DRAWS := 6
+# All slices in every direction, and the most one 75 degree view may draw.
+const MOST_SLICES := 30
+const MOST_DRAWS := 16
 const LAYERS := {"shape": 4, "clear": 1}
 
 var t := T.new("far_land_test")
@@ -63,8 +65,10 @@ func _park(park: String) -> void:
 		return
 	var views := land.find_children("*", "MeshInstance3D", true, false)
 	var names := views.map(func(view: Node) -> String: return String(view.name))
-	var wanted := ["Collar", "Near", "Wide", "Sky"]
 	var row: Dictionary = FarLand.ROWS[park]
+	var wanted := ["Sky"]
+	if row.has("land"):
+		wanted.append_array(["Collar", "Near", "Wide"])
 	if row.has("lake"):
 		wanted.append("Lake")
 	if row.has("sea"):
@@ -94,8 +98,39 @@ func _park(park: String) -> void:
 		if row.has("sea") and String(view.name) in ["CloudSea", "Collar", "Near", "Wide"]:
 			t.check("%s %s knows the shape of the cloud sea" % [park, view.name], view.material_override.get_shader_parameter("sea_shape") is Texture2DArray)
 	t.check(park + " a dust storm in the park reaches all the land and sky beyond it", clear.is_empty(), ", ".join(clear))
-	t.check("%s far land stays in its budget" % park, triangles <= MOST_TRIANGLES and views.size() <= MOST_DRAWS,
-		"%d triangles, %d draws" % [triangles, views.size()])
+	t.check("%s far land stays in its budget" % park, triangles <= MOST_TRIANGLES and views.size() <= MOST_SLICES,
+		"%d triangles, %d pieces" % [triangles, views.size()])
+	if row.has("land"):
+		_looking_round(park, land, views)
 	t.eq(park + " far land throws no shadow into the park", shadows, 0)
 	t.check(park + " far land has nothing to bump into", land.find_children("*", "CollisionObject3D", true, false).is_empty())
 	stage.free()
+
+
+# Only slices in view are drawn, and a slice in view is never dropped: every corner of its ground is tried.
+func _looking_round(park: String, land: Node3D, views: Array) -> void:
+	var camera := Camera3D.new()
+	camera.fov = 75.0
+	camera.far = 900.0
+	root.add_child(camera)
+	camera.position = Vector3(120, 60, -90)
+	var most := 0
+	var missing := PackedStringArray()
+	for heading in range(0, 360, 30):
+		camera.rotation = Vector3(-0.03, deg_to_rad(heading), 0)
+		var sides := camera.get_frustum().slice(2)
+		land.show_slices(sides)
+		var drawn := 0
+		for view: MeshInstance3D in views:
+			drawn += int(view.visible)
+			if view.visible:
+				continue
+			for point: Vector3 in view.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				var at := view.global_transform * point
+				if sides.all(func(side: Plane) -> bool: return not side.is_point_over(at)):
+					missing.append("%s at %d" % [view.get_parent().name, heading])
+					break
+		most = maxi(most, drawn)
+	camera.free()
+	t.check("%s draws only the slices in view" % park, most <= MOST_DRAWS, "%d draws of %d" % [most, views.size()])
+	t.check("%s never drops ground the player can see" % park, missing.is_empty(), ", ".join(missing))

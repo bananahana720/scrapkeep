@@ -62,6 +62,8 @@ void fragment() {
 	float pixel = max(length(dFdx(place.xz)), length(dFdy(place.xz)));
 	float near_map = 1.0 - smoothstep(2850.0, 3000.0, max(abs(own.x), abs(own.y)));
 	float edge = mix(texture(shape_wide, vec3(own / 24576.0 + 0.5, 3.0)).r, texture(shape_near, vec3(own / 6144.0 + 0.5, 3.0)).r, near_map);
+	// Next to the park the collar's own shore counts.
+	edge = mix(edge, texture(clear, vec3(place.xz / 2800.0 + 0.5, 5.0)).r, 1.0 - smoothstep(1330.0, 1385.0, max(abs(place.x), abs(place.z))));
 	float depth = max(edge - 0.3, 0.0) * 60.0;
 	float lit = mix(texture(clear, vec3(place.xz / 24576.0 + 0.5, 0.0)).r, texture(clear, vec3(place.xz / 6144.0 + 0.5, 1.0)).r,
 			1.0 - smoothstep(2850.0, 3000.0, max(abs(place.x), abs(place.z))));
@@ -81,7 +83,8 @@ void fragment() {
 	float crowd = mix(0.018, 0.115, rough);
 	vec3 up = normalize(vec3(-tilt.x, 1.0, -tilt.y));
 	float cosine = clamp(dot(up, -toward), 0.0, 1.0);
-	float mirror = 0.02 + 0.98 * pow(1.0 - min(cosine + 0.55 * crowd, 1.0), 5.0);
+	// Seen from afar, waves turn their near sides to the eye, so the water keeps some of its own dark.
+	float mirror = 0.02 + 0.98 * pow(1.0 - min(cosine + mix(0.55, 1.0, smoothstep(1500.0, 5000.0, metres)) * crowd, 1.0), 5.0);
 	vec3 back = reflect(toward, up);
 	back.y = abs(back.y);
 	vec3 sky = vec3(0.0);
@@ -92,7 +95,10 @@ void fragment() {
 	// Canyon walls stand in calm water. Ruffled water tips past them to the sky.
 	vec3 rock = shore_rock * (sun_colour * sun_energy * 0.30 + sky_colour * sky_energy * 0.8);
 	float wall = (1.0 - smoothstep(0.03, 0.17, back.y + crowd)) * (0.75 - 0.6 * rough);
-	sky = mix(sky, rock, wall * (1.0 - smoothstep(2500.0, 7000.0, metres)));
+	// Far off only the water near a bank mirrors it, in a dark band the wind tears open.
+	float bank = max(textureLod(shape_wide, vec3(own / 24576.0 + 0.5, 3.0), 3.0).r * 0.6 + textureLod(shape_wide, vec3(own / 24576.0 + 0.5, 3.0), 4.6).r * 0.4 - 0.3, 0.0);
+	float band = smoothstep(0.62, 0.22, bank + 0.45 * (broad - 0.5) + 0.25 * (gust - 0.5));
+	sky = mix(sky, rock, mix(wall, 0.85 * band, smoothstep(1500.0, 4500.0, metres)));
 
 	vec3 day = sun_colour * sun_energy * lit * max(sun_way.y, 0.04) + sky_colour * sky_energy + fill_colour * fill_energy * fill_way.y;
 	vec3 body = mix(shoal_colour, deep_colour, 1.0 - exp(-depth / 2.0)) * day;
@@ -107,6 +113,6 @@ void fragment() {
 	c = mix(c, vec3(0.5) * day, 0.3 * smoothstep(0.75, 0.15, depth + 0.35 * lap) * (1.0 - smoothstep(4.0, 14.0, pixel)));
 
 	// Damp air lies over the water, so its far end has no edge.
-	vec3 through = air_through(CAMERA_POSITION_WORLD, place) * (1.0 - smoothstep(3500.0, 10500.0, metres));
+	vec3 through = air_through(CAMERA_POSITION_WORLD, place) * (1.0 - 0.8 * smoothstep(4500.0, 12000.0, metres));
 	ALBEDO = under_park_fog(c * through + air_light(toward) * (1.0 - through), toward, distance(CAMERA_POSITION_WORLD, place));
 }

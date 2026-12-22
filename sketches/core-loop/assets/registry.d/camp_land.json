@@ -1,61 +1,6 @@
 {
  "assets": [
   {
-   "id": "far_camp.webp",
-   "path": "res://assets/far/camp.webp",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "provenance": {
-    "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py camp: the last sun's clearance over each ring, and the collar's slopes."
-   },
-   "exception": {
-    "max_side": 8192
-   },
-   "exception_why": "Eight grey layers of 1024 side by side. far_land.gd cuts them into an array, so no texture on the card is wider than 1024."
-  },
-  {
-   "id": "far_camp_collar",
-   "path": "res://assets/far/camp_collar.glb",
-   "class": "landform",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "origin": "centre",
-   "provenance": {
-    "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py camp: the strip from Camp's own rim to the shared rings."
-   },
-   "exception": {
-    "tris": 70000,
-    "verts": 36000,
-    "draws": 1
-   },
-   "exception_why": "All ground from Camp's rim to 1.4 km in one draw, without collision or shadow."
-  },
-  {
-   "id": "far_sky_evening_fine.webp",
-   "path": "res://assets/far/sky/evening_fine.webp",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "provenance": {
-    "recipe": "python tools/far_sky.py evening clear",
-    "source": "Original sky, worked out in tools/far_sky.py without a scan"
-   }
-  },
-  {
-   "id": "far_sky_evening_light.hdr",
-   "path": "res://assets/far/sky/evening_light.hdr",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "provenance": {
-    "recipe": "python tools/far_sky.py evening clear",
-    "source": "Original sky, worked out in tools/far_sky.py without a scan"
-   }
-  },
-  {
    "id": "camp_ground",
    "path": "res://assets/models/camp/camp_ground.glb",
    "class": "landform",

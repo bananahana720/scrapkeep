@@ -338,7 +338,7 @@ class Mine:
     """High desert plain worked for a century. Grey dumps with flat tops, a mountain cut into
     benches, and beyond them a field of cinder cones with their black lava."""
     name = "mine"
-    parks = {"park_pit": {"sun": (-48.0, 135.0), "headframe": (330, 1290), "poles": [(-760, 905), (-260, 872), (240, 930), (780, 890)]}, "park_sinkhole": {"sun": (-45.0, -15.0), "turn": 2, "y": -100.0}}
+    parks = {"park_pit": {"sun": (-48.0, 135.0), "headframe": (330, 1290), "poles": [(-760, 905), (-260, 872), (240, 930), (780, 890)]}}
     beds = Beds([(-900, 0.9), (-60, 0.4), (-14, 0.15), (30, 0.35), (90, 0.6), (150, 0.2), (235, 0.8), (300, 0.3),
                  (420, 0.7), (520, 0.35), (640, 0.8), (760, 0.4)], 9)
     # x, z, height, foot radius, crater share, side the crater broke out to
@@ -481,6 +481,18 @@ class High:
 
     def base(self, h, to_river, x, z, dx):
         return h < -552
+
+    def sink(self, wide, near):
+        """Thin fins and cones that only just reach through the cloud look like tents. They go under it."""
+        out = []
+        for h, half in ((wide, WIDE), (near, NEAR)):
+            dx = 2 * half / (h.shape[0] - 1)
+            floor = ndimage.grey_opening(h, size=int(130 / dx) | 1)
+            thin = ndimage.gaussian_filter((((h - floor) > 40) & (floor < -380) & (h < 40)).astype(np.float32), 14 / dx)
+            thin = np.clip(ndimage.grey_dilation(thin, size=int(60 / dx) | 1) * 2, 0, 1)
+            thin = ndimage.gaussian_filter(thin, 14 / dx) * smooth(-300, -380, floor)
+            out.append(np.where(h > floor, h + thin * (floor - h), h).astype(np.float32))
+        return out
 
 
 def washes(h, x, z, dx, seed, lowest):
@@ -798,7 +810,6 @@ def write_glb(path, meshes):
     body = struct.pack("<II", len(head), 0x4E4F534A) + head + struct.pack("<II", len(blob), 0x004E4942) + blob
     path.write_bytes(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
     settings(path, "model")
-    print(f"  {path.name} {path.stat().st_size / 1e6:.1f} MB", flush=True)
 
 
 def sampled(a, size):
@@ -840,12 +851,34 @@ def clearance(h, half, sun):
     return 0.5 + (sun[2] - np.arctan(np.maximum(tan, -1))) / np.radians(12)
 
 
-def write_layers(path, layers, size):
-    """Grey tiles side by side in one lossy picture. far_land.gd cuts them into an array."""
-    row = np.hstack([sampled(a, size) for a in layers])
-    Image.fromarray((row * 255 + 0.5).astype(np.uint8), "L").save(path, "WEBP", quality=82, method=4)
-    settings(path, "raw")
-    print(f"  {path.name} {path.stat().st_size / 1e6:.2f} MB", flush=True)
+def write_layers(folder, name, layers, size, across=1):
+    """Grey pictures of 2048 at most. `across` 2 lays four tiles into one, row by row."""
+    folder.mkdir(parents=True, exist_ok=True)
+    tiles = [sampled(a, size) for a in layers]
+    each = across * across
+    for i in range(0, len(tiles), each):
+        four = tiles[i:i + each]
+        picture = np.vstack([np.hstack(four[j:j + across]) for j in range(0, each, across)])
+        path = folder / f"{name}_{i // each}.webp"
+        Image.fromarray((picture * 255 + 0.5).astype(np.uint8), "L").save(path, "WEBP", quality=82, method=4)
+        settings(path, "raw")
+    print(f"  {folder.name}/{name}: {sum(p.stat().st_size for p in folder.glob(name + '_*.webp')) / 1e6:.2f} MB", flush=True)
+
+
+def write_wedges(folder, name, mesh, most=7600):
+    """One ring as slices round the park, each small enough for one model file."""
+    folder.mkdir(parents=True, exist_ok=True)
+    pos, nor, tri = mesh
+    middle = pos[tri].mean(1)
+    order = np.argsort(np.arctan2(middle[:, 0], middle[:, 2]), kind="stable")
+    parts = np.array_split(order, -(-len(tri) // most))
+    for old in folder.glob(f"{name.lower()}_*.glb*"):
+        if int(old.name.split("_")[-1].split(".")[0]) >= len(parts):
+            old.unlink()
+    for i, part in enumerate(parts):
+        used, back = np.unique(tri[part], return_inverse=True)
+        write_glb(folder / f"{name.lower()}_{i}.glb", {name: (pos[used], nor[used], back.reshape(-1, 3).astype(np.uint32))})
+    print(f"  {folder.name}/{name}: {len(parts)} slices", flush=True)
 
 
 def sun_of(row):
@@ -902,13 +935,16 @@ def iron(spec, collar):
 
 def dress(world, wide, near, wide_mark, near_mark, quick=False):
     OUT.mkdir(parents=True, exist_ok=True)
+    if hasattr(world, "sink"):
+        wide, near = world.sink(wide, near)
     scale = (0.5 if quick else 1.0) * getattr(world, "share", 1.0)
     meshes = {"Wide": net(wide, WIDE, NEAR, 48, 384, int(27000 * scale), 0, 1e-4),
               "Near": net(near, NEAR, JOIN, 24 if not quick else 40, 48, int(29500 * scale), 0, 1e-4)}
-    write_glb(OUT / f"{world.name}.glb", meshes)
+    for name, mesh in meshes.items():
+        write_wedges(OUT / world.name, name, mesh)
     lake = getattr(world, "lake", None)
     for name, h, mark, half in (("wide", wide, wide_mark, WIDE), ("near", near, near_mark, NEAR)):
-        write_layers(OUT / f"{world.name}_{name}.webp", shape_of(h, half) + [shore_of(h, half, lake), mark], 1024 if quick else 2048)
+        write_layers(OUT / world.name, name, shape_of(h, half) + [shore_of(h, half, lake), mark], 1024 if quick else 2048)
     for park, spec in world.parks.items():
         dress_park(world, park, spec, wide, near, near_mark, park_heights(park), quick)
 
@@ -917,15 +953,17 @@ def dress_park(world, park, spec, wide, near, near_mark, full, quick=False):
     lake, scale = getattr(world, "lake", None), (0.5 if quick else 1.0) * getattr(world, "share", 1.0)
     collar, land, mark = make_collar(world, near, near_mark, spec, full)
     ring = net(collar, JOIN, PARK, 8, 24 if not quick else 40, int(17500 * scale), 0, 1e-4)
-    write_glb(OUT / f"{park}_collar.glb", {"Collar": ring, **({"Works": iron(spec, collar)} if "headframe" in spec else {})})
+    write_wedges(OUT / park, "Collar", ring)
+    if "headframe" in spec:
+        write_glb(OUT / park / "works_0.glb", {"Works": iron(spec, collar)})
     sun = sun_of(spec["sun"])
     turn, up = spec.get("turn", 0), spec.get("y", 0.0)
     around = np.rot90(wide, -turn).copy()
     shore = shore_of(np.rot90(collar, turn) - up, JOIN, lake)
     if lake is not None:  # the sun falls on the water, not on the drowned floor
         around, land = np.maximum(around, lake), np.maximum(land, lake + up)
-    write_layers(OUT / f"{park}.webp", [clearance(around, WIDE, sun), clearance(land, NEAR, sun)]
-                 + shape_of(collar, JOIN) + [np.rot90(shore, -turn), clearance(collar, JOIN, sun), mark], 1024)
+    write_layers(OUT / park, "own", [clearance(around, WIDE, sun), clearance(land, NEAR, sun)]
+                 + shape_of(collar, JOIN) + [np.rot90(shore, -turn), clearance(collar, JOIN, sun), mark], 1024, 2)
 
 
 WORLDS = {"plateau": Plateau, "mine": Mine, "high": High}

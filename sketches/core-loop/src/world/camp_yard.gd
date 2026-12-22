@@ -37,22 +37,15 @@ var arms: Array[Node3D] = []
 var needles: Array[Node3D] = []
 
 
-func build(under: Node3D, land) -> void:
+# The yard is made in the pieces handed back, each short enough for one frame.
+func pieces(under: Node3D, land) -> Array[Callable]:
 	root = under
 	ground = land
-	_gate()
-	_table()
-	_fire()
-	_wagon()
-	_lockers()
-	_moss()
-	_music()
-	_book()
-	_board()
-	_pen()
-	_lane()
-	_bulb_string()
-	Scrap.strew(root, ground)
+	return [_gate, _table, _fire, _wagon, _lockers, _moss, _music, _book, _board, _pen, _lane, _bulb_string,
+		Scrap.strew.bind(root, ground), _grow]
+
+
+func _grow() -> void:
 	var brush: Array = JSON.parse_string(FileAccess.get_file_as_string(BRUSH))
 	flora = Flora.build(root, Layout.TREES + brush, func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, ground.height(x, z) + lift, z))
 	flora.shade(Vector3(0.62, 0.52, 0.55))

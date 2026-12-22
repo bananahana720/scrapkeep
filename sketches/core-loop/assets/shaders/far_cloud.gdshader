@@ -1,7 +1,10 @@
 shader_type spatial;
-render_mode unshaded, fog_disabled, shadows_disabled;
+render_mode unshaded, fog_disabled, shadows_disabled, blend_mix, depth_draw_always;
 
 // The top of the cloud sea. Its height moves in the vertex stage, its light in each pixel.
+// Stone standing in it is lost over the first metres of cloud, not cut off at a line.
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+const float CLOUD_THICK_M = 22.0;
 uniform vec3 sun_way = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_colour : source_color = vec3(1.0);
 uniform float sun_energy = 1.5;
@@ -12,6 +15,19 @@ uniform float sky_energy = 0.4;
 #include "res://assets/shaders/far_cloud.gdshaderinc"
 
 varying vec3 place;
+
+// How far along the eye's way the solid behind stands, with the far land's squeezed depth undone (far_place).
+float behind_m(vec2 screen, vec3 view, mat4 lens, mat4 unlens) {
+	float depth = textureLod(scene_depth, screen, 0.0).r;
+	vec4 last = lens * vec4(0.0, 0.0, -DEPTH_KEEP_M, 1.0);
+	float edge = last.z / last.w;
+	float deep = DEPTH_KEEP_M * edge / max(depth, 1.0e-9);
+	if (depth > edge) {
+		vec4 at = unlens * vec4(screen * 2.0 - 1.0, depth, 1.0);
+		deep = -at.z / at.w;
+	}
+	return deep * length(view) / max(-view.z, 0.001);
+}
 
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -41,4 +57,6 @@ void fragment() {
 			(0.62 * wrap + 0.35 * glow) * lit + 0.10 * here.w);
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place);
 	ALBEDO = under_park_fog(c * through + air_light(toward) * (1.0 - through), toward, distance(CAMERA_POSITION_WORLD, place));
+	float through_m = behind_m(SCREEN_UV, (VIEW_MATRIX * vec4(place, 1.0)).xyz, PROJECTION_MATRIX, INV_PROJECTION_MATRIX) - distance(CAMERA_POSITION_WORLD, place);
+	ALPHA = 1.0 - exp(-max(through_m, 0.0) / CLOUD_THICK_M);
 }

@@ -74,6 +74,14 @@ def write_hdr(path, rgb):
     Path(path).write_bytes(head + out.tobytes())
 
 
+def cut(name, whole, quality):
+    """The round of the horizon in four pictures of 2048."""
+    for i in range(4):
+        path = OUT / f"{name}_fine_{i}.webp"
+        whole.crop((i * 2048, 0, (i + 1) * 2048, whole.height)).save(path, "WEBP", quality=quality, method=4)
+        settings(path, "raw")
+
+
 def main(name, path):
     raw = read_hdr(path)
     h, w = raw.shape[:2]
@@ -100,12 +108,9 @@ def main(name, path):
     stops = np.log2(np.maximum(fine, 1e-5) / np.maximum(under, 1e-5))
     code = np.clip(stops / (2 * STOPS) + 0.5, 0, 1)
     OUT.mkdir(parents=True, exist_ok=True)
-    Image.fromarray((code * 255 + 0.5).astype(np.uint8), "L").save(OUT / f"{name}_fine.webp", "WEBP", quality=90, method=4)
+    cut(name, Image.fromarray((code * 255 + 0.5).astype(np.uint8), "L"), 90)
     write_hdr(OUT / f"{name}_light.hdr", small)
-    settings(OUT / f"{name}_fine.webp", "raw")
     settings(OUT / f"{name}_light.hdr", "exact")
-    for file in (f"{name}_fine.webp", f"{name}_light.hdr"):
-        print(f"  {file} {(OUT / file).stat().st_size / 1e6:.1f} MB")
 
 
 # A cloudless sky with the sun on the horizon: colour at each height in degrees, towards the
@@ -131,8 +136,10 @@ def clear(name):
     sky = np.exp(log) * (1 + 1.5 * glow[..., None])
     sky = ndimage.gaussian_filter(sky, (3, 6, 0), mode=("nearest", "wrap", "nearest"))
     write_hdr(OUT / f"{name}_light.hdr", sky)
-    Image.fromarray(np.full((16, 16), 128, np.uint8), "L").save(OUT / f"{name}_fine.webp", "WEBP", lossless=True)
-    settings(OUT / f"{name}_fine.webp", "raw")
+    for i in range(4):  # no cloud, no fine shapes
+        path = OUT / f"{name}_fine_{i}.webp"
+        Image.fromarray(np.full((16, 16), 128, np.uint8), "L").save(path, "WEBP", lossless=True)
+        settings(path, "raw")
     settings(OUT / f"{name}_light.hdr", "exact")
 
 

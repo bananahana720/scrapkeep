@@ -16,17 +16,23 @@ const SOLID_M := 192.0
 
 var surface
 var _heights := PackedFloat32Array()
-var _paints: Array[ShaderMaterial] = []
+var _home := Vector3.ZERO
+var _last_sun := {}
 
 
-# `paints` is the WorldSurface that puts World 1's rock and soil on the card.
-func build(home: Vector3, last_sun: Dictionary, paints) -> void:
+# `paints` is the WorldSurface that puts World 1's rock and soil on the card. The land is made in the pieces
+# handed back, each short enough for one frame.
+func pieces(home: Vector3, last_sun: Dictionary, paints) -> Array[Callable]:
 	name = "CampLand"
 	surface = paints
+	_home = home
+	_last_sun = last_sun
 	_read_heights()
-	_make_solid()
-	surface.load_park(ID, [])
-	var ground := _paint("camp_ground.gdshader", home, last_sun)
+	return [_make_solid, surface.load_park.bind(ID, []), _lay_ground, _hang_cliffs, _strew_stones]
+
+
+func _lay_ground() -> void:
+	var ground := _paint("camp_ground.gdshader")
 	ground.set_shader_parameter("marks", load(DIR + "marks.png"))
 	ground.set_shader_parameter("cliff_mask", CliffSkin.mask(ID))
 	var land: Node3D = (load(MODEL) as PackedScene).instantiate()
@@ -34,16 +40,22 @@ func build(home: Vector3, last_sun: Dictionary, paints) -> void:
 	for view: MeshInstance3D in land.find_children("*", "MeshInstance3D", true, false):
 		view.material_override = ground
 	add_child(land)
-	var rock := _paint("camp_rock.gdshader", home, last_sun)
+
+
+func _hang_cliffs() -> void:
+	var rock := _paint("camp_rock.gdshader")
 	var cliffs := CliffSkin.new()
 	add_child(cliffs)
 	cliffs.start(ID, false)
 	for tile: MeshInstance3D in cliffs.get_children():
 		tile.material_override = rock
+
+
+func _strew_stones() -> void:
 	var stones := Rubble.new()
 	add_child(stones)
 	stones.start(ID, false)
-	var stone := _paint("camp_stone.gdshader", home, last_sun)
+	var stone := _paint("camp_stone.gdshader")
 	for view: MultiMeshInstance3D in stones.find_children("*", "MultiMeshInstance3D", true, false):
 		if view.material_override != null:
 			view.material_override = stone
@@ -95,11 +107,10 @@ func _make_solid() -> void:
 	add_child(body)
 
 
-func _paint(shader: String, home: Vector3, last_sun: Dictionary) -> ShaderMaterial:
+func _paint(shader: String) -> ShaderMaterial:
 	var paint := ShaderMaterial.new()
 	paint.shader = load(DIR + shader)
-	paint.set_shader_parameter("home", home)
-	for key: String in last_sun:
-		paint.set_shader_parameter(key, last_sun[key])
-	_paints.append(paint)
+	paint.set_shader_parameter("home", _home)
+	for key: String in _last_sun:
+		paint.set_shader_parameter(key, _last_sun[key])
 	return paint

@@ -14,7 +14,7 @@ const DIG_SCENERY_PATH := "res://src/presentation/dig_scenery.gd"
 const HIGHDRAFT_SCENERY_PATH := "res://src/presentation/highdraft_scenery.gd"
 const SPILLWAY_SCENERY_PATH := "res://src/presentation/spillway_scenery.gd"
 const QUIET_GUN_PATH := "res://src/presentation/quiet_gun.gd"
-const FAR_FILES := ["res://src/presentation/far_land.gd", "res://assets/far/plateau.glb", "res://assets/far/park_dam.webp", "res://assets/far/sky/dawn_light.hdr"]
+const FAR_FILES := ["res://src/presentation/far_land.gd", "res://assets/far/park_dam.tres", "res://assets/far/plateau/wide_0.glb", "res://assets/far/park_dam/own_0.webp", "res://assets/far/sky/dawn_light.hdr"]
 
 var _t := T.new("boot_ending_lazy_test")
 

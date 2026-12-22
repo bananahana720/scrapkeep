@@ -109,6 +109,7 @@ var land: Ground
 var yard: Yard
 var gate: Gate
 var fence: Fence
+var _to_build: Array[Callable] = []
 var _flames: Array[Light3D] = []
 var _spawn := Vector3.ZERO
 var _crew := {}
@@ -544,19 +545,38 @@ func _on_fence_broke(_panel: int, at: Vector3) -> void:
 
 
 func ensure_built() -> void:
+	while not build_a_little():
+		pass
+
+
+# Makes one more piece of Camp, true once all of it stands. The title makes one a frame, so that
+# walking in costs no wait; whoever walks in earlier gets the rest at once.
+func build_a_little() -> bool:
 	if built:
-		return
-	built = true
-	root = Node3D.new()
-	root.name = "CampRoot"
-	root.position = HUB_ORIGIN
-	root.visible = false
-	add_child(root)
-	land = Ground.new()
-	root.add_child(land)
-	land.build(HUB_ORIGIN, WorldLook.CAMP.last_sun, WorldSurface.new())
-	yard = Yard.new()
-	yard.build(root, land)
+		return true
+	if root == null:
+		root = Node3D.new()
+		root.name = "CampRoot"
+		root.position = HUB_ORIGIN
+		root.visible = false
+		add_child(root)
+		land = Ground.new()
+		root.add_child(land)
+		yard = Yard.new()
+		_to_build = land.pieces(HUB_ORIGIN, WorldLook.CAMP.last_sun, WorldSurface.new()) + yard.pieces(root, land) + [_furnish]
+		for feature in FEATURES:
+			_to_build.append(feature.attach.bind(self))
+	else:
+		(_to_build.pop_front() as Callable).call()
+		if _to_build.is_empty():
+			var lane := root.get_node_or_null("CampSkee")
+			if lane != null:
+				lane.scored.connect(_on_ring)
+			built = true
+	return built
+
+
+func _furnish() -> void:
 	_place_layout()
 	gate = Gate.new()
 	root.add_child(gate)
@@ -575,11 +595,6 @@ func ensure_built() -> void:
 	_build_prompts()
 	_build_quip()
 	_build_records()
-	for feature in FEATURES:
-		feature.attach(self)
-	var lane := root.get_node_or_null("CampSkee")
-	if lane != null:
-		lane.scored.connect(_on_ring)
 
 
 func _camp_activity(active: bool, id: String) -> void:

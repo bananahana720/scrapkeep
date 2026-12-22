@@ -1,6 +1,8 @@
 """Shape Camp's side canyon, once, offline.
 
-  python camp_land.py [--far artifacts/local/far/plateau.npz]
+  python camp_land.py                    Camp's own ground
+  python camp_land.py --far plateau.npz  only the collar and light of its far land, from the kept World 1 rings;
+                                         then tools/far_bundle.py
 
 One height function gives every file: the two-metre grid the drawn rock is cut from
 (tools/camp_cliff_bake.gd), the one-metre grid the ball rolls on, the half-metre net
@@ -179,11 +181,23 @@ def save_gcpf(path, array, mode=2, block=4096):
     print(f"  {path.name} {path.stat().st_size / 1e6:.2f} MB")
 
 
+def dress_far(ground, path):
+    world, kept = far_land.Plateau(), np.load(path)
+    s = np.arange(2048) - 1024.0
+    full = height(*np.meshgrid(s, s))
+    inner = np.arange(1601) - HALF
+    full[224:1825, 224:1825] = two_metre(ground, *np.meshgrid(inner, inner))
+    far_land.dress_park(world, "camp", {"sun": SUN, "y": -150.0, "dam": False}, kept["wide"].astype(np.float32),
+                        kept["near"].astype(np.float32), kept["near_m"], full)
+
+
 def main(args):
     OUT.mkdir(parents=True, exist_ok=True)
     c = np.arange(801) * 2.0 - HALF
     x, z = np.meshgrid(c, c)
     ground = height(x, z)
+    if "--far" in args:
+        return dress_far(ground, args[args.index("--far") + 1])
     save_gcpf(OUT / "ground.bin", ground)
     gz, gx = np.gradient(ground, 2.0)
     steep = np.hypot(gx, gz)
@@ -233,14 +247,6 @@ def main(args):
     far_land.settings(path, "exact")
     note = Path(str(path) + ".import")
     note.write_text(note.read_text().replace("mipmaps/generate=false", "mipmaps/generate=true"))
-
-    if "--far" in args:
-        world = far_land.Plateau()
-        kept = np.load(args[args.index("--far") + 1])
-        s = np.arange(2048) - 1024.0
-        full = height(*np.meshgrid(s, s))
-        full[224:1825, 224:1825] = two_metre(ground, *np.meshgrid(np.arange(1601) - HALF, np.arange(1601) - HALF))
-        far_land.dress_park(world, "camp", {"sun": SUN, "y": -150.0, "dam": False}, kept["wide"].astype(np.float32), kept["near"].astype(np.float32), kept["near_m"], full)
 
 
 if __name__ == "__main__":
