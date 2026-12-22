@@ -77,7 +77,7 @@ const DRESSED := {
 	"pipeline_bridge": "dam_pipeline_bridge", "tailwater_window": "tailwater_window", "canal_lips": "dam_canal_lips",
 	"east_abutment": "dam_east_abutment", "eye_fall_spire_west": "dam_eye_fall_spire_west",
 	"apron_kicker": "dam_apron_kicker", "plunge_pool": "dam_plunge_pool", "powerhouse": "dam_powerhouse",
-	"toe_vent_pits": "dam_toe_vent_pits", "crest_rail": "dam_crest_rail", "intake_deck": "dam_intake_deck",
+	"crest_rail": "dam_crest_rail", "intake_deck": "dam_intake_deck",
 	"intake_chute": "dam_intake_chute", "headrace": "dam_headrace", "headrace_step_1": "dam_headrace_step_1",
 	"headrace_drop_1": "dam_headrace_drop_1", "headrace_step_2": "dam_headrace_step_2",
 	"headrace_drop_2": "dam_headrace_drop_2", "eye_fin_far": "dam_eye_fin_far"}
