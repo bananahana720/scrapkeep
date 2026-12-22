@@ -25,6 +25,10 @@ class DeferredRows extends Node3D:
 
 class MockIsleRig extends Node3D:
 	var carried: Array[Node] = []
+	var landmark := Node3D.new()
+
+	func _init() -> void:
+		add_child(landmark)
 
 	func carry_at_tip(view: Node) -> void:
 		carried.append(view)

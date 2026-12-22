@@ -31,8 +31,8 @@ func _run() -> void:
 	var batches := flight.get_children()
 	var plates: MultiMesh = flight.get_node("Plates").multimesh
 	var gears: MultiMesh = flight.get_node("Gears").multimesh
-	var traces: MultiMesh = flight.get_node("Traces").multimesh
-	_t.eq("three bounded draws", batches.size(), Budget.ceiling("pickup_flight"))
+	# Scrap and cogs are the whole effect: no ribbon, no glint.
+	_t.eq("two bounded draws", batches.size(), Budget.ceiling("pickup_flight"))
 	_t.check("batches idle until a real credit", not flight.visible and batches.all(func(c): return c.multimesh.visible_instance_count == 0))
 	_t.check("warnings draw over the flight", batches.all(func(c): return c.material_override.render_priority < Threat.LINE_UNDER_PRIORITY))
 	_t.check("batches never interpolate across payouts", batches.all(func(c): return not c.is_physics_interpolated()))
@@ -54,10 +54,9 @@ func _run() -> void:
 		flight.credit(Vector3.ZERO, 0, 3, false)
 		var first_arrival := -1.0
 		var last_arrival := -1.0
-		var flash := false
 		var full := false
 		var staggered := false
-		var expire := Flight.THROW + Flight.RETURN + 5 * Flight.STAGGER + Flight.GLINT
+		var expire := Flight.THROW + Flight.RETURN + 5 * Flight.STAGGER
 		for tick in range(1, ceili(expire * hz) + 2):
 			var age := tick * dt
 			var ball := Vector3(sin(age * 3.0), 0.0, -age * 23.0)
@@ -71,11 +70,10 @@ func _run() -> void:
 					first_arrival = age
 			elif full and visible_parts == 0 and last_arrival < 0.0:
 				last_arrival = age
-				flash = traces.visible_instance_count > 0
-		_t.check("both materials launch and return in succession at %d Hz" % hz, full and staggered and flash)
+		_t.check("both materials launch and return in succession at %d Hz" % hz, full and staggered)
 		_t.near("first catch at %d Hz" % hz, first_arrival, Flight.THROW + Flight.RETURN, dt + 0.0001)
 		_t.near("last catch at %d Hz" % hz, last_arrival, Flight.THROW + Flight.RETURN + 5 * Flight.STAGGER, dt + 0.0001)
-		_t.check("glints expire at %d Hz" % hz, not flight.visible and traces.visible_instance_count == 0)
+		_t.check("the flight ends with its last catch at %d Hz" % hz, not flight.visible)
 		_wreck_origin(flight, hz)
 		_release(flight, hz)
 		_crossing(flight, hz)
@@ -83,8 +81,8 @@ func _run() -> void:
 	_follow_ball(flight)
 	flight.clear()
 	flight.credit(Vector3.ONE, 1, 0, false)
-	flight.step(Flight.THROW + Flight.RETURN + Flight.GLINT + 0.001, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
-	_t.check("a lone plate retires with its own glint", not flight.visible)
+	flight.step(Flight.THROW + Flight.RETURN + 0.001, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+	_t.check("a lone plate retires as it lands", not flight.visible)
 	for i in 100:
 		flight.credit(Vector3.ONE, 1, 1, true)
 	flight.step(0.15, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
@@ -128,7 +126,6 @@ func _wreck_origin(flight: Flight, hz: int) -> void:
 	var drop := Vector3(2.0, 5.0, -1.0)
 	var plates := flight.get_node("Plates") as MultiMeshInstance3D
 	var metal := plates.material_override as ShaderMaterial
-	var trails: ShaderMaterial = flight.get_node("Traces").material_override
 	flight.clear()
 	flight.note_wreck(drop, 1.0, 1.38, 0.12)
 	flight.step(dt, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
@@ -138,9 +135,9 @@ func _wreck_origin(flight: Flight, hz: int) -> void:
 	flight.step(0.12 + Flight.REVEAL_GAP + 0.06, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
 	var rays: PackedVector2Array = metal.get_shader_parameter("fans")
 	var sources: PackedVector4Array = metal.get_shader_parameter("flights")
-	_t.check("metals and trails launch at the downed drone at %d Hz" % hz,
+	_t.check("metals launch at the downed drone at %d Hz" % hz,
 		Vector3(sources[0].x, sources[0].y, sources[0].z) == drop + Vector3.UP * 0.25
-		and rays[0].x > 1.38 and rays[0].y < 0.4 and rays == trails.get_shader_parameter("fans")
+		and rays[0].x > 1.38 and rays[0].y < 0.4
 		and plates.multimesh.visible_instance_count == 2 and flight.get_node("Gears").multimesh.visible_instance_count == 2)
 	flight.clear()
 	flight.note_wreck(Vector3.LEFT, 2.0, 1.38, 0.12)
@@ -169,22 +166,18 @@ func _release(flight: Flight, hz: int) -> void:
 	var scheduled := split + Flight.REVEAL_GAP
 	var plates: MultiMesh = flight.get_node("Plates").multimesh
 	var gears: MultiMesh = flight.get_node("Gears").multimesh
-	var traces: MultiMesh = flight.get_node("Traces").multimesh
 	for delay in [0.0, 0.13, 0.33]:
 		flight.clear()
 		flight.note_wreck(Vector3.RIGHT, 1.0, 1.25, split)
 		flight.credit(Vector3.ZERO, 1, 1, false, 1.0 + delay)
 		var first := INF
-		var first_trace := INF
 		for tick in range(1, ceili(0.42 * hz)):
 			flight.step(dt, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
 			if plates.visible_instance_count + gears.visible_instance_count > 0:
 				first = minf(first, tick * dt)
-			if traces.visible_instance_count > 0:
-				first_trace = minf(first_trace, tick * dt)
 		var wait := maxf(0.0, scheduled - delay)
 		_t.check("credit at %.2f s reveals metal after the casing at %d Hz" % [delay, hz],
-			first >= wait - 0.00001 and first <= wait + dt + 0.00001 and first == first_trace, str(first))
+			first >= wait - 0.00001 and first <= wait + dt + 0.00001, str(first))
 	flight.clear()
 	flight.note_wreck(Vector3.LEFT, 2.0, 1.0, split)
 	flight.credit(Vector3.ZERO, 1, 0, false, 2.0)
@@ -203,7 +196,7 @@ func _release(flight: Flight, hz: int) -> void:
 	flight.clear()
 	flight.step(scheduled + dt, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
 	_t.check("clear cancels pending arrivals at %d Hz" % hz,
-		not flight.visible and plates.visible_instance_count + gears.visible_instance_count + traces.visible_instance_count == 0)
+		not flight.visible and plates.visible_instance_count + gears.visible_instance_count == 0)
 
 
 func _crossing(flight: Flight, hz: int) -> void:
@@ -254,7 +247,6 @@ func _crossing(flight: Flight, hz: int) -> void:
 
 func _catches(flight: RecordedFlight, hz: int) -> void:
 	var dt := 1.0 / hz
-	var traces: MultiMesh = flight.get_node("Traces").multimesh
 	var plates: MultiMesh = flight.get_node("Plates").multimesh
 	var gears: MultiMesh = flight.get_node("Gears").multimesh
 	flight.clear()
@@ -270,20 +262,21 @@ func _catches(flight: RecordedFlight, hz: int) -> void:
 			last = absf(piece.a)
 			lanes[int(piece.b)] = piece.a
 	_t.check("plates and cogs open to opposite shoulders at %d Hz" % hz, ordered)
-	var caught := {}
+	var caught: Array[float] = []
 	var separate := true
 	var time := 0.15
 	while time < 1.3:
 		time += dt
 		flight.step(dt, Vector3.RIGHT * time * 12.0, Basis(Vector3.UP, time), Vector3.ONE)
-		for i in traces.visible_instance_count:
-			var ray: Color = flight.stamps[traces][i]
-			var rank := int(ray.b)
-			separate = separate and ray.a == lanes.get(rank)
-			if ray.r == 3.0 and not caught.has(rank):
-				separate = separate and rank == caught.size() and absf(time - 0.56 - rank * 0.07) <= dt + 0.0001
-				caught[rank] = time
-	_t.check("each arrival lights its own shoulder on a separate beat at %d Hz" % hz,
+		var left := plates.visible_instance_count + gears.visible_instance_count
+		while caught.size() < 8 - left:
+			separate = separate and absf(time - 0.56 - caught.size() * 0.07) <= dt + 0.0001
+			caught.append(time)
+		for metal in [plates, gears]:
+			for i in metal.visible_instance_count:
+				var piece: Color = flight.stamps[metal][i]
+				separate = separate and piece.a == lanes.get(int(piece.b))
+	_t.check("each arrival keeps its own shoulder and lands on a separate beat at %d Hz" % hz,
 		caught.size() == 8 and separate and not flight.visible, str(caught))
 	flight.clear()
 	flight.credit(Vector3.LEFT, 3, 3, false)
@@ -291,9 +284,8 @@ func _catches(flight: RecordedFlight, hz: int) -> void:
 	flight.credit(Vector3.RIGHT, 2, 2, false)
 	flight.step(dt, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
 	var metal_delays: PackedFloat32Array = flight.get_node("Plates").material_override.get_shader_parameter("delays")
-	var trace_delays: PackedFloat32Array = flight.get_node("Traces").material_override.get_shader_parameter("delays")
 	_t.check("a second wreck threads the gaps in the first stream at %d Hz" % hz,
-		metal_delays == trace_delays and is_zero_approx(metal_delays[0])
+		is_zero_approx(metal_delays[0])
 		and is_equal_approx(metal_delays[1], Flight.STAGGER * 0.5))
 	flight.credit(Vector3.RIGHT * 9.0, 2, 2, false)
 	flight.step(dt, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)

@@ -159,7 +159,7 @@ const TRIM_DB := {
 	"sluice_siren_two_tone": -6.0, "ride_rolling_metal": -9.0, "ride_bowl_carve": -9.0, "ride_drop_swoop": -8.0,
 	"ride_ledge_scuff": -10.0, "ride_hop_lift": -10.0, "ride_cable_clink": -9.0, "ride_sheet_swell": -9.0,
 	"steam_whistle_rise": -8.0, "reactor_vent_sine_plume": -7.0, "cannon_bang_rail_whoosh": -3.0, "sluice_gush_roar": -5.0,
-	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "hour_bell": 5.0, "hour_bell_tap": -1.0, "hour_bell_cracked": -6.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "lap_done_beeps": -8.0, "pins_crash": -5.0,
+	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "hour_bell": 5.0, "hour_bell_tap": -1.0, "hour_bell_cracked": -6.0, "below_long": 2.0, "below_short": 0.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "lap_done_beeps": -8.0, "pins_crash": -5.0,
 	"menu_move": -13.0, "menu_confirm": -10.0, "menu_back": -10.0, "ultimate_ready": -5.0,
 	"found_twinkle": -8.0, "verb_fail": -9.0, "gauge_dry_click": -10.0,
 	"drop_thud": -7.0, "drop_whiff": -11.0, "guard_creak": -6.0, "beacon_open_chime": -9.0, "callout_warden_chime": -8.0,
@@ -1515,6 +1515,10 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _lounge_flip()
 		"bay_bell_ring":
 			return _bay_bell_ring()
+		"below_long":
+			return _below(1.5, 74.0, 36.0, 3.0, 0.9)
+		"below_short":
+			return _below(0.7, 88.0, 46.0, 7.5, 0.55)
 		"hour_bell":
 			return _hour_bell()
 		"hour_bell_tap":
@@ -3103,6 +3107,13 @@ static func _lounge_flip() -> PackedFloat32Array:
 static func _bay_bell_ring() -> PackedFloat32Array:
 	return _mix([[_cut(_n("bell", 79), 1.0, 2400), 0, 0.8], [_fm(0.9, _hz(86), 2.76, 1.2, 4.5), 0, 0.35],
 		[_noise(0.01, 3000.0, 3000.0, 200.0, 0.001), 0, 0.3]])
+
+
+# A blow from far under the floor. It has no note: it slides down from the first moment. The upper body lets small
+# speakers carry it, and the ground answers with a rumble.
+static func _below(length: float, f0: float, f1: float, decay: float, rumble: float) -> PackedFloat32Array:
+	return _mix([[_tone(length, f0, f1, "sine", decay), 0, 1.0], [_tone(length * 0.8, f0 * 3.2, f1 * 3.8, "sine", decay * 1.3), 0, 0.9],
+		[_noise(0.12, 760.0, 220.0, 30.0), 0, 0.7], [_noise(length, 420.0, 190.0, decay * 1.1, 0.03), Synth.seconds(0.03), 2.0 * rumble]], true)
 
 
 # A cast bell of a tower clock on the note D4. The music is dense up to 1 kHz, so the bell is carried by its overtones:
