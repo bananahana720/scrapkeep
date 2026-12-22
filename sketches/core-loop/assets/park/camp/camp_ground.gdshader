@@ -26,7 +26,8 @@ float under_cliff(vec2 p) {
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - home;
 	// The wall opens for the lens when the ball hugs it (chase_cut). Without this there is sky behind it.
-	sunk = 1.8 * smoothstep(225.0, 252.0, under_cliff(place.xz));
+	// Steep ground goes back further: a block that stands deep in the wall would let it through.
+	sunk = mix(1.8, 2.7, smoothstep(0.8, 0.45, NORMAL.y)) * smoothstep(225.0, 252.0, under_cliff(place.xz));
 	VERTEX -= NORMAL * sunk;
 }
 
