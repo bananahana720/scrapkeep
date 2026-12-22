@@ -1358,7 +1358,7 @@ func _aim_bank(mark) -> void:
 
 
 func _step_vents(ball: Vector3) -> void:
-	if clock >= _next_attack and Works.bank_ready(phase, phase_clock) and not _in_transition() and not _cockpit_exposed():
+	if clock >= _next_attack and Works.bank_ready(phase, phase_clock) and not _in_transition() and not _cockpit_exposed() and not _lane_due():
 		var mark = _new_hazard(BankFlood)
 		_aim_bank(mark)
 		mark.take_aim(Rules.aim_of(mark.warn_seconds), _aim_bank)
@@ -1367,6 +1367,13 @@ func _step_vents(ball: Vector3) -> void:
 		_next_attack = clock + mark.warn_seconds + Works.BANK_LIVE + Works.BANK_GAP
 	if phase == 2 and not _in_transition() and works.open_vent(ball, ctx.player.planar_velocity()):
 		works.score(phase, ball, "cap_1")
+
+
+# Two dangers never share the red. A charge lane that lies, or that he owes before the bank could
+# burn, keeps the bank cold.
+func _lane_due() -> bool:
+	return charge_coming() or _charge.get("state", "") == CHARGE_HOOK or (phase == 3 and reeling() \
+		and _last_commit_at >= 0.0 and clock + Rules.SLAG_WARN > _last_commit_at + Rules.REEL_MAX_GAP)
 
 
 func _slag_hit(h, ball: Vector3) -> void:
@@ -1416,6 +1423,7 @@ func _step_charges(delta: float, ball: Vector3) -> void:
 				var at: Vector3 = ship.global_position + ship.heading * Rules.CIRCLE_SPEED * 0.45 * delta
 				if at.distance_to(arena.global_position) < Rules.CIRCLE_RADIUS:
 					ship.move_to(Vector3(at.x, arena.ground(at), at.z), ship.heading)
+				_sidle(delta)
 			if _charge["state"] == CHARGE_HOOK:
 				if _reel_plant != "no_brace" and not ship.bracing():
 					ship.set_hook_brace(true, _hook_token)
@@ -1429,6 +1437,8 @@ func _step_charges(delta: float, ball: Vector3) -> void:
 			if _charge["timer"] <= 0.0:
 				if _charge["state"] == CHARGE_REST:
 					if _in_transition() or (reeling() and _reel_plant == "stop") or clock - _last_open < Rules.SHUT_BEAT:
+						return
+					if _holds_charge(delta):
 						return
 					_commit_charge()
 				elif _charge["state"] == CHARGE_HOOK:
@@ -1448,6 +1458,58 @@ func _step_charges(delta: float, ball: Vector3) -> void:
 		_:
 			push_error("brindle charge in unknown state %s" % _charge.get("state"))
 			_charge = {"state": CHARGE_REST, "timer": _rest_time()}
+
+
+# He waits for a bank that is about to burn, then a moment longer until the player has him in the
+# picture and his lane lies on the ball. Meanwhile he scrapes and revs where he stands.
+func _holds_charge(delta: float) -> bool:
+	if reeling() and clock - _last_commit_at >= Rules.REEL_MAX_GAP:
+		return false
+	_charge["held"] = float(_charge.get("held", 0.0)) + delta
+	var early: bool = _charge["held"] < Rules.CHARGE_HOLD and not (_in_picture() and bool(_charge.get("clear", false)))
+	if not early and not _bank_warned():
+		works.rev(ship, false)
+		return false
+	works.rev(ship, true)
+	return true
+
+
+# A mast stands in every lane at the ball: he rolls round the bowl to the nearest place that has one.
+func _sidle(delta: float) -> void:
+	_charge["look"] = float(_charge.get("look", 0.0)) - delta
+	if _charge["look"] <= 0.0:
+		_charge["look"] = 0.1
+		_charge["clear"] = _charge_line(_charge_warn(false)).into_wall
+		_charge["berth"] = Vector3.INF if _charge["clear"] else _open_berth()
+	var berth: Vector3 = _charge.get("berth", Vector3.INF)
+	if berth.is_finite():
+		var at: Vector3 = (ship.global_position as Vector3).move_toward(berth, Rules.CHARGE_SIDLE * delta)
+		ship.move_to(Vector3(at.x, arena.ground(at), at.z), ship.heading)
+
+
+func _open_berth() -> Vector3:
+	var here: Vector3 = ship.global_position
+	var radius: float = arena.radius_of(here)
+	var half := Vector2(Requisition.HULL.x, Requisition.HULL.z) * 0.5
+	for step in range(1, 6):
+		for side: float in [1.0, -1.0]:
+			var there: Vector3 = arena.point_at(arena.angle_of(here) + side * step * 3.0 / maxf(radius, 8.0), radius)
+			if arena.stands_clear(there, ship.heading, half) and _charge_line(_charge_warn(false), there).into_wall:
+				return there
+	return Vector3.INF
+
+
+func holds_charge() -> bool:
+	return state == FIGHT and phase == 3 and is_instance_valid(ship) and ship.revving()
+
+
+func _in_picture() -> bool:
+	var camera: Camera3D = arena.get_viewport().get_camera_3d()
+	return camera == null or camera.is_position_in_frustum(ship.global_position + Vector3.UP * Requisition.HULL.y * 0.5)
+
+
+func _bank_warned() -> bool:
+	return hazards.any(func(h): return is_instance_valid(h) and h is BankFlood and not h.is_done() and not h.is_live())
 
 
 func _aim_at(ball: Vector3) -> Vector3:
@@ -1507,6 +1569,11 @@ func charge_aim() -> Dictionary:
 # The hull turns for that one from the first moment.
 func _slide_lane(h) -> void:
 	var line := _charge_line(h.seconds_until_live())
+	# A mast slid in between. He keeps the last lane that ran through to the wall.
+	if line.into_wall:
+		_charge["open"] = line.duplicate()
+	elif _charge.has("open"):
+		line = _charge["open"].duplicate()
 	_charge["wanted"] = line.heading
 	var bow: Vector3 = _charge["bow"]
 	line.heading = bow.rotated(Vector3.UP, bow.signed_angle_to(line.heading, Vector3.UP) * smoothstep(0.0, 1.0, (h.age + _delta) / h.aim_seconds))
@@ -1521,72 +1588,56 @@ func _draw_lane(h, line: Dictionary) -> void:
 	h.lane_front = half + CHARGE_REACH
 
 
-# The run he would make at this ball: its heading, its length, and what it ends on.
-func _charge_line(warn: float) -> Dictionary:
-	var from: Vector3 = ship.global_position
-	var half := Requisition.HULL.z * 0.5
+# The run he would make at this ball. It ends in the wall. Only where no such lane lies on the ball
+# does he pull up on the floor, and then the mark is that short.
+func _charge_line(warn: float, from: Vector3 = ship.global_position) -> Dictionary:
+	var half := Vector2(Requisition.HULL.x, Requisition.HULL.z) * 0.5
 	var ball: Vector3 = ctx.player.shown_position()
-	var to_ball := Vector3(ball.x - from.x, 0.0, ball.z - from.z)
-	var ball_heading := _aim_at(ball)
-	var overshoot := Works.run_on(phase_clock)
-	var into_wall := to_ball.length() + overshoot >= Works.travel_to_rim(arena, from, ball_heading)
-	var aim := ball
-	if not into_wall or to_ball.length() > 20.0:
-		var reach := half + CHARGE_REACH
-		var body := half + Tuning.RADIUS
-		if PackPressure.lead_plant != "":
-			aim = PackPressure.lead_aim(ctx.player, from, maxf(warn, PackPressure.LEAD_TELL_FULL), Rules.CHARGE_SPEED, reach, body)
-		else:
-			aim = Works.cut_off(arena, ball, ctx.player.planar_velocity(), from, warn, reach, body)
-	var to_aim := Vector3(aim.x - from.x, 0.0, aim.z - from.z)
-	var heading := _aim_at(aim)
-	var to_wall := Works.travel_to_rim(arena, from, heading)
-	if into_wall and to_wall < CHARGE_MIN_LANE:
-		heading = -heading
-		to_wall = Works.travel_to_rim(arena, from, heading)
-		into_wall = false
-	var wanted := to_aim.length() + overshoot
-	var length := to_wall if into_wall else maxf(0.0, minf(wanted, to_wall - Works.WALL_NEAR - CHARGE_RIM_CLEAR))
-	if not into_wall and length < CHARGE_MIN_LANE:
-		heading = ball_heading
-		length = to_ball.length() + overshoot
-	var run := Works.run_out(arena, from, heading, length, Vector2(Requisition.HULL.x, Requisition.HULL.z) * 0.5, into_wall, CHARGE_MIN_LANE, CHARGE_RIM_CLEAR)
-	var jib := works.obstacle(from, run.heading, half, run.length, Requisition.HULL.x * 0.5)
-	if not jib.is_empty():
-		run.length = jib.distance
-		run.into_wall = true
-	run["jib"] = jib
+	var reach := half.y + CHARGE_REACH
+	var body := half.y + Tuning.RADIUS
+	var aim: Vector3
+	if PackPressure.lead_plant != "":
+		aim = PackPressure.lead_aim(ctx.player, from, maxf(warn, PackPressure.LEAD_TELL_FULL), Rules.CHARGE_SPEED, reach, body)
+	else:
+		aim = Works.cut_off(arena, ball, ctx.player.planar_velocity(), from, warn, reach, body, PackPressure.turn_rate())
+	var run := Works.wall_run(arena, from, _aim_at(aim), aim, half)
+	if run.is_empty():
+		run = Works.short_run(arena, from, _aim_at(aim), (aim - from).slide(Vector3.UP).length() + Works.run_on(phase_clock), half, CHARGE_MIN_LANE)
 	return run
-
 
 func _run_charge(delta: float, ball: Vector3) -> void:
 	var h = _charge["hazard"]
 	var half := Requisition.HULL.z * 0.5
 	var front_before: float = _charge["travelled"] + half
-	_charge["travelled"] = minf(_charge["length"], _charge["travelled"] + Rules.CHARGE_SPEED * delta)
+	var pace := Rules.CHARGE_SPEED
+	if _charge.get("hit", false):
+		pace = maxf(2.0, sqrt(2.0 * Rules.CHARGE_BRAKE * (float(_charge["length"]) - float(_charge["travelled"]))))
+	_charge["travelled"] = minf(_charge["length"], _charge["travelled"] + minf(pace, Rules.CHARGE_SPEED) * delta)
 	var at: Vector3 = _charge["from"] + _charge["heading"] * _charge["travelled"]
 	ship.move_to(Vector3(at.x, arena.ground(at), at.z), _charge["heading"])
-	works.plough(ship.global_position, _charge["heading"], half, Requisition.HULL.x * 0.5, _charge["jib"])
+	works.plough(ship.global_position, _charge["heading"], half, Requisition.HULL.x * 0.5)
 	var front: float = _charge["travelled"] + half
-	h.lane_front = front + CHARGE_REACH
-	if h.contains(ball) and not _charge.get("hit", false) \
+	if not _charge.get("hit", false):
+		h.lane_front = front + CHARGE_REACH
+	if not _charge.get("hit", false) and h.contains(ball) \
 			and (not h.cued or h.age >= h.warn_seconds + 0.025):
 		var along: float = h.lane_along(ball)
 		if along >= front_before - half and along <= front + CHARGE_REACH:
 			_charge_hit(h, ball)
 			if not ctx.flow.in_play():
 				return
-	var will_hook: bool = not _charge["into_wall"] and not _charge.get("cued", false) \
+			if _charge.get("hit", false):
+				_brake_charge(h)
+	var will_hook: bool = not _charge["into_wall"] and not _charge.get("hit", false) and not _charge.get("cued", false) \
 		and _follow_ups() > 0 and not (reeling() and _reel_plant == "stop")
 	var rem_s: float = maxf(0.0, (float(_charge["length"]) - float(_charge["travelled"])) / Rules.CHARGE_SPEED)
 	if will_hook and rem_s <= Rules.HOOK_BRACE_LEAD and _reel_plant != "no_brace":
 		ship.set_hook_brace(true, h.get_instance_id())
 	if _charge["travelled"] >= _charge["length"]:
-		h.finish()
+		if not _charge.get("hit", false):
+			h.finish()
 		if _charge["into_wall"]:
 			var impact: Vector3 = ship.global_position + _charge.heading * half
-			if not _charge.jib.is_empty():
-				works.crush(_charge.jib)
 			works.score(phase, impact)
 			_stun(ChallengeDials.punish("brindle", Rules.WALL_STUN))
 			_discover(CodexEntries.WALL_BAIT, ship.global_position)
@@ -1599,6 +1650,16 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 		else:
 			ship.set_hook_brace(false)
 			_charge = {"state": CHARGE_RECOVER, "timer": Rules.CHARGE_RECOVER}
+
+
+# He got the ball, so this run pays nothing: the mark goes out and he brakes. He comes to rest past
+# the ball or in front of it, never on top of it.
+func _brake_charge(h) -> void:
+	h.finish()
+	var room := float(_charge["length"]) - float(_charge["travelled"]) - CHARGE_RIM_CLEAR
+	var stop := minf(room, Rules.CHARGE_SPEED * Rules.CHARGE_SPEED / (2.0 * Rules.CHARGE_BRAKE))
+	_charge["length"] = float(_charge["travelled"]) + (stop if room >= Rules.CHARGE_PASS else clampf(room, 0.0, 1.0))
+	_charge["into_wall"] = false
 
 
 func _charge_hit(h, ball: Vector3) -> void:
@@ -2088,6 +2149,7 @@ func _cancel_hazards() -> void:
 	_clear_reprise_preview()
 	if is_instance_valid(ship):
 		ship.set_hook_brace(false)
+		ship.rev(false)
 	var mark = eject_mark()
 	if mark != null:
 		mark.queue_free()

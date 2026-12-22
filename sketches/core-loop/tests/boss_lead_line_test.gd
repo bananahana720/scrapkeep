@@ -700,7 +700,7 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 	var pre := int(round(PRE_ROLL / DT))
 	var head := int(round(Rules.aim_of(Rules.CHARGE_WARN) / DT)) if hold == boss.CHARGE_REST else 0
 	_feed(path, 0, pre - head)
-	boss._charge = {"state": hold, "timer": 0.5 * DT}
+	boss._charge = {"state": hold, "timer": 0.5 * DT, "held": Rules.CHARGE_HOLD}
 	var out := {"hit": false, "moved": 0, "outside": 0, "tell": 0.0, "unled": false, "swung": 0.0}
 	var lane = null
 	var drawn := {}
@@ -748,6 +748,8 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 func _settle(boss) -> void:
 	_game.run.advance(2.0)
 	boss.clock += 2.0
+	# The bank stays cold through a trial. A charge waits for one that is about to burn.
+	boss.phase_clock = 0.0
 	boss.works.hits = 0
 
 
@@ -955,7 +957,7 @@ func _rest_at_bank_check(boss, centre: Vector3) -> void:
 		var pre := int(round(PRE_ROLL / DT))
 		_feed(path, 0, pre)
 		_settle(boss)
-		boss._charge = {"state": boss.CHARGE_REST, "timer": 0.5 * DT}
+		boss._charge = {"state": boss.CHARGE_REST, "timer": 0.5 * DT, "held": Rules.CHARGE_HOLD}
 		var length := -1.0
 		for k in range(0, 400):
 			_place(path[pre + k][0], path[pre + k][1])

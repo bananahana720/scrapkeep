@@ -24,10 +24,11 @@ const BANK_GAP := 3.1
 const BANK_LEAD := 1.5
 const CUT_STEP_S := 0.05
 const CUT_MAX_S := 5.0
+const BEND_MOST := 2.4
 const BANK_SPAN := TAU / 3.0
 const PATIENCE := 45.0
 const VENT_NEAR := 8.0
-const QUOTAS := [0, 4, 4, 4]
+const QUOTAS := [0, 4, 4, 5]
 const WALL_NEAR := 5.0
 const LAMP_BOW := Vector3(0.0, 5.1, -6.2)
 const LAMP_FURNACE := Vector3(0.0, 16.2, 3.0)
@@ -547,6 +548,22 @@ func horn(at: Vector3) -> void:
 		_audio.play_at("boss_attack_telegraphed", at, 1.0, 0.72, "SFX", "tele_charge_wall")
 
 
+# He holds a charge back: the furnace revs up from his side and iron scrapes under his keel.
+func rev(ship, on: bool) -> void:
+	if ship.revving() == on:
+		return
+	ship.rev(on)
+	if not on:
+		return
+	var at: Vector3 = ship.global_position
+	for side: float in [-1.0, 1.0]:
+		var keel: Vector3 = at + (ship.heading.cross(Vector3.UP) as Vector3) * side * Requisition.HULL.x * 0.5 + Vector3.UP * 0.4
+		_burst.call(self, "brass_spark", keel, 18)
+		_burst.call(self, "slam_dust", keel, 10)
+	if _audio != null:
+		_audio.play_at("boss_attack_telegraphed", at, -3.0, 1.35, "SFX", "tele_charge")
+
+
 func exposed() -> bool:
 	return returning() or not loads[0].is_dead() or not loads[1].is_dead()
 
@@ -577,31 +594,13 @@ func drop_booms(ship: Node3D) -> void:
 
 # Sweep the bow along the committed lane against each shoe and lattice.
 # Choose the first contact before painting the lane, never retarget mid-run.
-func obstacle(from: Vector3, heading: Vector3, bow: float, length: float, width: float) -> Dictionary:
-	var first := {}
-	for jib in _jibs:
-		if not jib.visible:
-			continue
-		var near := {}
-		for n in 9:
-			var p := jib.to_global(Vector3.FORWARD * n)
-			var distance := (p - from).dot(heading) - bow
-			if in_lane(p, from, heading, bow, width) and distance < near.get("distance", length):
-				near = {"part": jib, "distance": distance, "at": p}
-		# One nearer than a run-up does not stop him: he goes through it.
-		if near.get("distance", 0.0) >= RUN_UP:
-			length = near.distance
-			first = near
-	return first
-
-
 static func in_lane(p: Vector3, from: Vector3, heading: Vector3, half: float, width: float) -> bool:
 	var offset := p - from
 	return offset.dot(heading) >= -half and absf(offset.dot(heading.cross(Vector3.UP))) <= width + 0.7
 
 
 # Booms, ramps and kickers under the running hull break up. They cost him nothing and count for nobody.
-func plough(at: Vector3, heading: Vector3, half: float, width: float, target: Dictionary) -> void:
+func plough(at: Vector3, heading: Vector3, half: float, width: float) -> void:
 	for middle in get_parent().smash(at, heading, Vector2(width, half)):
 		_burst.call(self, "slam_dust", middle, 26)
 		_burst.call(self, "slam_ring", middle, 22)
@@ -610,7 +609,7 @@ func plough(at: Vector3, heading: Vector3, half: float, width: float, target: Di
 		if _audio != null:
 			_audio.play_at("slammed", middle, 0.0, 0.62, "SFX", "smash_crack")
 	for jib in _jibs:
-		if not jib.visible or jib == target.get("part"):
+		if not jib.visible:
 			continue
 		for n in 9:
 			var p := jib.to_global(Vector3.FORWARD * n)
@@ -656,42 +655,42 @@ static func pull_up(arena, from: Vector3, heading: Vector3, length: float, half:
 	return length
 
 
-# Where a run ends. One that would pull up a few metres short of the wall runs on into it: from the
-# ball the two look the same, so both have to crash.
-static func run_out(arena, from: Vector3, heading: Vector3, length: float, half: Vector2, into_wall: bool, shortest: float, clear: float) -> Dictionary:
-	heading = past_masts(arena, from, heading, length, half)
-	var to_wall := travel_to_rim(arena, from, heading)
-	if not into_wall:
-		length = pull_up(arena, from, heading, length, half, shortest, to_wall - clear)
-		if to_wall - length > WALL_NEAR:
-			return {"heading": heading, "length": length, "into_wall": false}
-	var line := clear_wall(arena, from, heading, half)
-	line["into_wall"] = true
-	return line
-
-
-# The nearest line that leaves every mast beside the hull.
-static func past_masts(arena, from: Vector3, heading: Vector3, length: float, half: Vector2) -> Vector3:
-	for step in 40:
+# The lane that runs past the ball and into the wall: the straightest one with a run-up, no mast in it
+# and the ball's place still inside. It digs in up to two metres deeper to end clear. Empty if there is none.
+static func wall_run(arena, from: Vector3, heading: Vector3, aim: Vector3, half: Vector2) -> Dictionary:
+	var to_aim := (aim - from).slide(Vector3.UP)
+	for step in 90:
+		var near := false
 		for side: float in [1.0, -1.0]:
 			var turned := heading.rotated(Vector3.UP, deg_to_rad(side * step))
-			if arena.lane_misses_masts(from, turned, length, half):
-				return turned
-	return heading
-
-
-# A run at the wall keeps the wall: it digs in up to two metres deeper or swings its line, a little to
-# miss the scenery, further when he is parked at the wall and has no run-up.
-static func clear_wall(arena, from: Vector3, heading: Vector3, half: Vector2) -> Dictionary:
-	for step in 60:
-		for side: float in [1.0, -1.0]:
-			var turned := heading.rotated(Vector3.UP, deg_to_rad(side * step * 2.0))
+			if to_aim.dot(turned) < 0.0 or absf(to_aim.dot(turned.cross(Vector3.UP))) > half.x:
+				continue
+			near = true
 			for deeper in 3:
 				var length: float = travel_to_rim(arena, from, turned) + deeper
 				if length >= RUN_UP and arena.lane_misses_masts(from, turned, length, half) \
 						and arena.stands_clear(from + turned * length, turned, half):
-					return {"heading": turned, "length": length}
-	return {"heading": heading, "length": travel_to_rim(arena, from, heading)}
+					return {"heading": turned, "length": length, "into_wall": true}
+		if not near:
+			break
+	return {}
+
+
+# A run with nothing to win for either side: it stops on the floor, well short of the wall, with no
+# mast in it. From the wall itself he swings round until he has room.
+static func short_run(arena, from: Vector3, heading: Vector3, wanted: float, half: Vector2, shortest: float) -> Dictionary:
+	# Standing against a mast every line grazes it. Then only the place where he stops has to be clear.
+	for grazes in [false, true]:
+		for step in 91:
+			for side: float in [1.0, -1.0]:
+				var turned := heading.rotated(Vector3.UP, deg_to_rad(side * step * 2.0))
+				var room := travel_to_rim(arena, from, turned) - WALL_NEAR - 1.0
+				if room < shortest * 2.0:
+					continue
+				var length := pull_up(arena, from, turned, clampf(wanted, shortest, room), half, shortest, room)
+				if (grazes or arena.lane_misses_masts(from, turned, length, half)) and arena.stands_clear(from + turned * length, turned, half):
+					return {"heading": turned, "length": length, "into_wall": false}
+	return {"heading": heading, "length": shortest, "into_wall": false}
 
 
 # Crashes still owed in the charge phase. The other phases keep the bar's own count.
@@ -714,9 +713,9 @@ static func bank_ready(phase: int, elapsed: float) -> bool:
 
 # Where a run that starts in `warn` seconds meets a ball that keeps its line at the speed it has. Nothing
 # rolls through his hull, so a ball coming at him is met where it would touch.
-static func cut_off(arena, ball: Vector3, velocity: Vector3, from: Vector3, warn: float, reach: float, body: float) -> Vector3:
+static func cut_off(arena, ball: Vector3, velocity: Vector3, from: Vector3, warn: float, reach: float, body: float, bend := 0.0) -> Vector3:
 	var meets := func(time: float) -> bool:
-		var gap := (ahead(arena, ball, velocity, time) - from).slide(Vector3.UP).length()
+		var gap := (ahead(arena, ball, velocity, time, bend) - from).slide(Vector3.UP).length()
 		return gap <= body or (time >= warn and gap <= reach + Rules.CHARGE_SPEED * (time - warn))
 	var late := 0.0
 	while late < CUT_MAX_S and not meets.call(late):
@@ -728,7 +727,7 @@ static func cut_off(arena, ball: Vector3, velocity: Vector3, from: Vector3, warn
 			late = mid
 		else:
 			early = mid
-	return ahead(arena, ball, velocity, late)
+	return ahead(arena, ball, velocity, late, bend)
 
 
 # Follow the tangent around the bank rather than projecting straight
@@ -760,11 +759,16 @@ func sweep_line(pivot: Vector3, ball: Vector3, velocity: Vector3) -> Vector3:
 	return (at - pivot).slide(Vector3.UP)
 
 
-# Where the ball will be if it keeps its line: straight across the floor, round the bowl on the bank.
-static func ahead(arena, ball: Vector3, velocity: Vector3, seconds: float) -> Vector3:
+# Where the ball will be if it keeps its line: straight across the floor, or on round the curve it is
+# rolling at `bend` radians a second, and round the bowl on the bank.
+static func ahead(arena, ball: Vector3, velocity: Vector3, seconds: float, bend := 0.0) -> Vector3:
 	var flat := velocity.slide(Vector3.UP)
 	var radius: float = arena.radius_of(ball)
+	var curved := minf(seconds, BEND_MOST / maxf(absf(bend), 0.001))
 	var straight := ball + flat * seconds
+	if absf(bend) > 0.05:
+		var turned := flat.rotated(Vector3.UP, -bend * curved)
+		straight = ball + (flat.cross(Vector3.UP) - turned.cross(Vector3.UP)) / bend + turned * (seconds - curved)
 	if radius > arena.FLOOR_R - 4.0:
 		var angle: float = arena.angle_of(ball)
 		var along: float = flat.dot(arena.tangent(angle))
