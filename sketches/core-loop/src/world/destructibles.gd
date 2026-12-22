@@ -335,6 +335,11 @@ func prepare_frame() -> void:
 
 func prepare_reap() -> void:
 	set_process(false)
+	# A piece still waiting in the queue holds a view that never joined the tree, so no reaper finds it.
+	for piece: Piece in _pieces.values():
+		for view in [piece.visual, piece.remains]:
+			if is_instance_valid(view) and view.get_parent() == null:
+				view.free()
 	_queue.clear()
 	_pieces.clear()
 	_order.clear()

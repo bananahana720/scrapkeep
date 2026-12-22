@@ -432,3 +432,12 @@ func _hosting() -> void:
 	_game.events.stage_content_cleared.emit("test")
 	_t.check("H6 a stage clear tears the module down and frees it", _ctx.destructibles == null and (not is_instance_valid(held) or held.is_queued_for_deletion())
 		and (not is_instance_valid(held) or held.ids().is_empty()))
+
+	var dressed := _row("crate", 1, at)
+	dressed["visual"] = Node3D.new()
+	var early := Destructibles.new()
+	early.build({"destructible_rows": [dressed]}, {"ctx": _ctx, "root": _ctx.root})
+	var waiting: bool = dressed["visual"].get_parent() == null
+	early.prepare_reap()
+	early.queue_free()
+	_t.check("H7 a stage left before its pieces are placed keeps none of their views", waiting and not is_instance_valid(dressed["visual"]))
