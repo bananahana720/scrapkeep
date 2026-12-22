@@ -1126,10 +1126,6 @@ func _awake_warden() -> Dictionary:
 	return {"warden_at": ctx.flow.warden.global_position} if WhyCallout.warden_fight_live(ctx.flow) else {}
 
 
-func _awake_warden() -> Dictionary:
-	return {"warden_at": ctx.flow.warden.global_position} if WhyCallout.warden_fight_live(ctx.flow) else {}
-
-
 func _on_park_warden_broken(_stage: int) -> void:
 	if events != null:
 		events.notify_warden_phase("broken")
