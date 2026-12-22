@@ -135,7 +135,7 @@ void fragment() {
 	thick_in = max(thick_in, 0.75 * mined) * (1.0 - spoil) * (1.0 - 0.8 * lava);
 	float level_ground = smoothstep(mix(0.80, 0.70, mined), mix(0.95, 0.86, mined), n.y);
 	// Sand lies pale where water ran and where wheels went.
-	floor_c = mix(floor_c, vec3(0.56, 0.425, 0.315) * (0.85 + 0.3 * drift), 0.85 * smoothstep(0.07, 0.34, wash) * smoothstep(0.86, 0.95, n.y));
+	floor_c = mix(floor_c, vec3(0.56, 0.375, 0.235) * (0.85 + 0.3 * drift) * mix(vec3(1.0), scan / max(2.0 * soil, vec3(0.02)), 0.5), 0.68 * smoothstep(0.07, 0.34, wash) * smoothstep(0.86, 0.95, n.y));
 	vec2 cell = place.xz / 6.5;
 	vec2 seat = floor(cell);
 	vec2 off = fract(cell) - 0.5 - 0.6 * (vec2(world_grain(seat), world_grain(seat + 31.0)) - 0.5);
@@ -155,11 +155,11 @@ void fragment() {
 	floor_c = mix(floor_c, mix(mean(world_beds.z) * vec3(1.09, 0.81, 0.78), plain, country_share)
 			* (0.75 + 0.5 * drift), 0.55 * skirt);
 	// Mining country: dry grey-green hills, pale dumps streaked with ochre, black lava.
-	vec3 hill = mix(vec3(0.255, 0.225, 0.150), vec3(0.330, 0.270, 0.195), drift) * (0.7 + 0.6 * dot(scan, vec3(0.17)) / max(dot(soil, vec3(0.33)), 0.02));
+	vec3 hill = mix(vec3(0.200, 0.205, 0.125), vec3(0.300, 0.262, 0.175), drift) * (0.7 + 0.6 * dot(scan, vec3(0.17)) / max(dot(soil, vec3(0.33)), 0.02));
 	floor_c = mix(floor_c, mix(hill, plant_colour * 0.7, clamp(brush_cover, 0.0, 0.9)), mined);
 	vec3 tip = mix(vec3(0.46, 0.435, 0.385), vec3(0.47, 0.345, 0.195), smoothstep(0.45, 0.70, world_patch(vec2(dot(place.xz, vec2(0.6, 0.8)) / 130.0, place.y / 55.0))));
 	tip *= 0.78 + 0.4 * world_patch(vec2(dot(place.xz, vec2(0.8, -0.6)) / 9.0, place.y / 70.0));
-	rock = mix(rock, mix(rock, hill * 1.1, 0.55), mined);
+	rock = mix(rock, mix(rock, hill * 1.1, 0.72), mined);
 	vec3 base = mix(floor_c, rock, face);
 	base = mix(base, tip * clamp(grain, 0.6, 1.5), spoil);
 	base = mix(base, vec3(0.075, 0.068, 0.064) * (0.7 + 0.8 * drift), lava);
