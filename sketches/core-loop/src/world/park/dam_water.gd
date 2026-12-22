@@ -15,6 +15,7 @@ uniform float front = 0.0;
 uniform float breadth;
 uniform float sheet_length;
 uniform bool flooded;
+uniform float keep_center = 0.0;
 uniform float roll_over;
 varying float run;
 void vertex() {
@@ -44,7 +45,7 @@ void fragment() {
 	// The race fans out into the reservoir. Leave a broken ribbon of foam.
 	float pool = smoothstep(roll_over, roll_over + 30.0, run);
 	float body = mix(0.61, 0.08, pool);
-	ALPHA = flow * (flooded ? 0.48 : body + froth * 0.32) * chase_coverage(VERTEX, VIEW_MATRIX);
+	ALPHA = flow * (flooded ? 0.48 : body + froth * 0.32) * mix(chase_coverage(VERTEX, VIEW_MATRIX), 1.0, keep_center);
 }"""
 	if length_m > 0.0:
 		mat.set_shader_parameter("sheet_length", length_m)

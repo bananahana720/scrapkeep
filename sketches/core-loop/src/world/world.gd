@@ -448,9 +448,36 @@ func _on_stage_content_cleared(_reason: String) -> void:
 
 func _host_destructibles(map) -> void:
 	_release_destructibles()
-	var rows := _destructible_rows(map)
-	if rows.is_empty():
+	var raw_rows := _destructible_rows(map)
+	if raw_rows.is_empty():
 		return
+	var rows: Array = []
+	for item in raw_rows:
+		if not (item is Dictionary):
+			rows.append(item)
+			continue
+		var r: Dictionary = (item as Dictionary).duplicate(true)
+		if r.has("ground_offset") and terrain != null and r.get("at") is Array:
+			var p: Array = r["at"]
+			r["at"] = [float(p[0]), terrain.height(float(p[0]), float(p[2])) + float(r["ground_offset"]), float(p[2])]
+		if r.has("glb") and ParkTerrain.draw_regions:
+			var glb_path := String(r["glb"])
+			if ResourceLoader.exists(glb_path):
+				var packed: PackedScene = load(glb_path)
+				if packed != null:
+					var vis := packed.instantiate()
+					if vis is Node3D:
+						var yaw := deg_to_rad(float(r.get("yaw_deg", 0.0)))
+						var p: Array = r["at"]
+						var vis_y: float = float(p[1]) - (float(r["size"][1]) * 0.5 if bool(r.get("origin_bottom", false)) else 0.0)
+						(vis as Node3D).transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(float(p[0]), vis_y, float(p[2])))
+						r["visual"] = vis
+		if r.has("triggers_event"):
+			var ev_id := String(r["triggers_event"])
+			r["on_break"] = func(_id: String, _at: Vector3) -> void:
+				if director != null and director.has_method("trigger_event"):
+					director.trigger_event(ev_id)
+		rows.append(r)
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
 	pieces.build({"destructible_rows": rows}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),

@@ -93,6 +93,7 @@ func release_gates(ride, heading: Vector3) -> void:
 		AudioServer.add_bus_effect(music, _swell)
 	_surface.set_shader_parameter("breadth", ride.width)
 	_surface.set_shader_parameter("roll_over", ride.run + 40.0 if _channel_mode else ride.bend + 30.0)
+	_surface.set_shader_parameter("keep_center", 1.0 if _channel_mode else 0.0)
 	_water = _channel_sheet(ride) if _channel_mode else _river_sheet(ride)
 	_water.visible = false
 	if _channel_mode:
@@ -187,6 +188,30 @@ func _open_river(delta: float) -> void:
 	var previous := _elapsed
 	_elapsed += delta
 	var sound = props.Anchor.WorldSound.audio
+	if _channel_mode:
+		# Wait 0.8 s (0.3 s bell blow-off + 0.5 s silence) with channel dry before opening and surging.
+		if _elapsed < QUIET:
+			return
+		for k in leaves.size():
+			var fraction := smoothstep(QUIET, QUIET + OPEN_SECONDS, _elapsed)
+			var turn := Basis(Vector3.UP, (1.0 if k == 0 else -1.0) * OPEN_CHANNEL_RAD * lerpf(_start, 1.0, fraction))
+			leaves[k].transform = rests[k] * Transform3D(turn, Vector3.ZERO)
+		if previous < QUIET:
+			openness = 1.0
+			if is_instance_valid(sound):
+				sound.play_at("ride_sheet", _water.global_position if is_instance_valid(_water) else leaves[0].global_position, 5.0, 1.0, "SFX", "sluice_gush_roar")
+			for falls in _races:
+				falls.visible = true
+		if _swell != null:
+			_swell.volume_db = lerpf(-55.0, 0.0, smoothstep(QUIET, QUIET + 0.7, _elapsed))
+			if _elapsed >= QUIET + 0.7:
+				_restore_music()
+		if is_instance_valid(_water):
+			_water.visible = true
+			_surface.set_shader_parameter("front", (_elapsed - QUIET) * 97.0)
+		if _elapsed > QUIET + 4.0:
+			set_physics_process(false)
+		return
 	for k in leaves.size():
 		var start := QUIET + STAGGER * k
 		if previous < start and _elapsed >= start and is_instance_valid(sound):
@@ -333,9 +358,9 @@ func _river_sheet(ride) -> MeshInstance3D:
 func _channel_sheet(ride) -> MeshInstance3D:
 	var half: float = ride.width * 0.5
 	var path := PackedVector2Array([
-		Vector2(0.0, -0.4), Vector2(22.0, -4.6), Vector2(50.0, -5.2),
-		Vector2(72.0, -8.8), Vector2(100.0, -9.2), Vector2(122.0, -12.6),
-		Vector2(ride.run + 10.0, -ride.fall + 1.0)])
+		Vector2(0.0, -13.2), Vector2(20.0, 0.8), Vector2(32.0, -4.8),
+		Vector2(50.0, -4.8), Vector2(80.0, -8.8), Vector2(100.0, -8.8),
+		Vector2(130.0, -12.8), Vector2(ride.run + 10.0, -ride.fall + 1.2)])
 	var mesh := ArrayMesh.new()
 	for edge in [false, true]:
 		var st := SurfaceTool.new()

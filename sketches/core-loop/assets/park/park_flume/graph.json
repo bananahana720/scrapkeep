@@ -1,36 +1,43 @@
 {
-  "bake_sha256": "03f55bd0383bc6be6cc5f90e25fcd1d63f97cb71711092503b9e351687e1523d",
+  "bake_sha256": "73eed72464be9143e73ba71c6d5d43d87b855b48f2db1ef396ae953a3a0de219",
   "beacon_ok": true,
-  "breaches": [],
-  "bytes": 994759,
-  "edges": 299678,
+  "breaches": [
+    {
+      "action": "log",
+      "detail": "no clear ray from the door to a line node within 240 m",
+      "pocket": "trestle_cache",
+      "rule": "sight"
+    }
+  ],
+  "bytes": 982638,
+  "edges": 299501,
   "first_failed": "",
   "flags": {
-    "deck": 327,
-    "door_ok": 39920,
+    "deck": 306,
+    "door_ok": 39913,
     "line": 386,
-    "open": 40630,
-    "sight_ok": 8644,
+    "open": 40623,
+    "sight_ok": 8732,
     "under": 0
   },
-  "full_visit_m": 2003,
-  "full_visit_ratio": "1.401",
-  "graph_sha256": "af9e629c516db0d5dd6b98acbf3b86b6c998fcadfb2d0ecfc28663f36303f54a",
+  "full_visit_m": 2036,
+  "full_visit_ratio": "1.424",
+  "graph_sha256": "871bab5fe44d732f46a43830da39455753bfb913be50bf5a62788723ece4f41b",
   "line_errors": [],
   "line_path_nodes": 134,
-  "longest_est_m": 5567,
+  "longest_est_m": 3891,
   "map": "park_flume",
-  "nodes": 40728,
-  "park_sha256": "68589cb8c558647a65c0b33a09eb6ded196eecf712554af184144d5411345c8b",
+  "nodes": 40707,
+  "park_sha256": "ccf6c350b8685240474f69154e61945d75a001e49ae53860a7d13257e614f88b",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 402,
-      "d_spawn": 1029,
+      "d_landmark": 410,
+      "d_spawn": 1021,
       "detour_m": 0,
       "door_at": [
         -24,
-        176
+        168
       ],
       "door_m": 0,
       "flags": [
@@ -52,29 +59,28 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 742,
-      "d_spawn": 784,
-      "detour_m": 218,
+      "d_landmark": 778,
+      "d_spawn": 769,
+      "detour_m": 228,
       "door_at": [
-        32,
-        -184
+        24,
+        -216
       ],
-      "door_m": 218,
+      "door_m": 228,
       "flags": [
         "open",
-        "door_ok",
-        "sight_ok"
+        "door_ok"
       ],
       "id": "trestle_cache",
       "kind": "cracked_cache",
-      "nearest_door": 217,
+      "nearest_door": 252,
       "nearest_door_id": "bench_bounty",
       "pay_named": "",
       "pay_rarities": [
         "rare"
       ],
       "role": "reward",
-      "sight_ok": true,
+      "sight_ok": false,
       "site": "canal_country_low"
     },
     {
@@ -109,12 +115,12 @@
       "clear_ring": [],
       "d_landmark": 341,
       "d_spawn": 1143,
-      "detour_m": 208,
+      "detour_m": 205,
       "door_at": [
         248,
         152
       ],
-      "door_m": 208,
+      "door_m": 205,
       "flags": [
         "open",
         "door_ok",
@@ -149,8 +155,8 @@
       ],
       "id": "bench_bounty",
       "kind": "hauler_bounty",
-      "nearest_door": 217,
-      "nearest_door_id": "trestle_cache",
+      "nearest_door": 232,
+      "nearest_door_id": "bend_cache",
       "pay_named": "",
       "pay_rarities": [
         "common",
@@ -164,12 +170,12 @@
       "clear_ring": [],
       "d_landmark": 348,
       "d_spawn": 1117,
-      "detour_m": 53,
+      "detour_m": 57,
       "door_at": [
         -24,
         264
       ],
-      "door_m": 57,
+      "door_m": 65,
       "flags": [
         "open",
         "door_ok",
@@ -187,7 +193,7 @@
     }
   ],
   "reward_ratio": "0.712",
-  "ride_edges": 74,
+  "ride_edges": 73,
   "routes": {
     "annex_ramp_line": [],
     "canal_lower": [],
@@ -206,12 +212,12 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1430,
-    "farther_share": "0.139",
+    "farther_share": "0.110",
     "ok": true,
     "run": true
   },
   "spawn_beacon_m": 1430,
-  "spawn_beacon_share": "0.257",
+  "spawn_beacon_share": "0.367",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -221,20 +227,12 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.401
+      "value": 1.424
     }
   ],
   "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
   "zones": {
     "anchors": [
-      {
-        "cost": 1490.9,
-        "d_landmark": 64.7,
-        "name": "head_house_trusses",
-        "on_route": false,
-        "rank": 1,
-        "viable": true
-      },
       {
         "cost": 1383.9,
         "d_landmark": 49.2,
@@ -468,11 +466,11 @@
         "viable": true
       }
     ],
-    "count": 142,
+    "count": 145,
     "crossings": {
-      "drop": 66,
-      "ride": 52,
-      "walk": 260
+      "drop": 68,
+      "ride": 51,
+      "walk": 266
     },
     "hidden": [
       {
