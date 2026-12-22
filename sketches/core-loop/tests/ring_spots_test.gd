@@ -6,10 +6,10 @@ const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 
 # Validates every ring_rows entry of the parks against the baked ground. Every park has one line spot and either one repair ring or, where
-# the first gift hangs on hooks, two gift spots: there the repair hangs on the rack at the line spot.
+# the first gift hangs on hooks, one gift spot: there the repair hangs on the rack at the line spot.
 #   - stands on ground (raycast hits static terrain with normal.y >= 0.5);
 #   - 8 m wide corridor is free of props and rock for 30 m either side;
-#   - faces along the route within 20 degrees;
+#   - faces along the route within 20 degrees, or, further than FAR_FROM_ROAD_M from it, toward the nearest way out;
 #   - not within 40 m of a reward gate, a spawn, or another ring;
 #   - repair rings sit 100 to 250 m before the Warden arena (beacon);
 #   - a line ring stands beside the route, never on it: a ring is bought by choice (ON_THE_ROAD names the parks still to move);
@@ -40,10 +40,11 @@ const FAST_RIDE := 45.0
 const PAST_CABLE_M := 30.0
 const GRAVITY := 26.0
 const ROAD_CLEAR_M := 20.0
+const FAR_FROM_ROAD_M := 40.0
 # Parks whose line ring still stands on the road, with whoever builds the park. It may only shrink.
 const ON_THE_ROAD := {
-	"park_dam": "the Dam's builder", "park_flume": "the Flume's builder", "park_pit": "the Pit's builder",
-	"park_islands": "the Islands' builder", "park_crown": "the Crown's builder",
+	"park_flume": "the Flume's builder", "park_pit": "the Pit's builder",
+	"park_islands": "the Islands' builder",
 }
 
 var _failures := 0
@@ -78,7 +79,7 @@ func _run() -> void:
 		var siblings: Array = park.ring_spots
 		var kinds := siblings.map(func(spot: Dictionary) -> String: return spot.kind)
 		kinds.sort()
-		_report("%s rings" % mid, kinds == ["line", "repair"] or kinds == ["gift", "gift", "line"], str(kinds))
+		_report("%s rings" % mid, kinds == ["line", "repair"] or kinds == ["gift", "line"], str(kinds))
 		var exclude := _ground_rids(terrain, stage)
 		var segs := _floor_segments(mid, park.park)
 		var space := root.get_world_3d().direct_space_state
@@ -100,6 +101,10 @@ func _run() -> void:
 			var bad_errs := _check_row(bad_row, park, terrain, space, exclude, segs, siblings)
 			_report("planted bad row rejected", not bad_errs.is_empty(), "caught %d error(s): %s" % [bad_errs.size(), "; ".join(bad_errs)])
 			var site: Array = park.park["activity_rows"][0]["at"]
+			var turned: Dictionary = siblings.filter(func(spot: Dictionary) -> bool: return spot.kind == "line")[0].duplicate()
+			turned["facing"] = (turned["facing"] as Vector3).rotated(Vector3.UP, PI * 0.5)
+			var turned_errs := _check_row(turned, park, terrain, space, exclude, segs, siblings)
+			_report("planted rack turned away from the way out rejected", turned_errs.any(func(e: String): return e.begins_with("facing")), "; ".join(turned_errs))
 			var on_site := {"kind": "line", "at": Vector2(site[0], site[1]), "facing": Vector3.BACK}
 			var site_errs := _check_row(on_site, park, terrain, space, exclude, segs, siblings)
 			_report("planted ring on an activity rejected", site_errs.any(func(e: String): return e.begins_with("stands on")), "; ".join(site_errs))
@@ -193,6 +198,10 @@ func _check_row(row: Dictionary, park, terrain, space: PhysicsDirectSpaceState3D
 				var sdir := (b - a).normalized()
 				var dot := clampf(f2.dot(sdir), -1.0, 1.0)
 				best_ang = rad_to_deg(acos(dot))
+		if best_dist > FAR_FROM_ROAD_M and not park.gate_slots.is_empty():
+			var outs: Array = park.gate_slots.map(func(slot: Dictionary) -> Vector2: return (slot["at"] as Vector2) - at2)
+			outs.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.length() < b.length())
+			best_ang = rad_to_deg(absf(f2.angle_to(outs[0])))
 		if best_ang > MAX_ROUTE_ANGLE_DEG:
 			errs.append("facing %.1f deg off route (max %.0f, dist %.1f m)" % [best_ang, MAX_ROUTE_ANGLE_DEG, best_dist])
 

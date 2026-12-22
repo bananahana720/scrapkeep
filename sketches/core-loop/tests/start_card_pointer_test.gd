@@ -84,6 +84,11 @@ func _begin(won: bool) -> void:
 	game.test_mode = false
 	game.bot_driven = false
 	game.flow.show_start_card()
+	if not won:
+		# Where a rack stands the gift hangs on it and no card comes. The card is for a map without one.
+		t.check("no card while the gift hangs on a rack", game.build.racks.gift_waits() and not game.flow.start_card.showing())
+		game.build.racks.clear()
+		game.flow.show_start_card()
 	await _frames(2)
 
 

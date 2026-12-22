@@ -71,7 +71,8 @@ static func row(pilot: String, id: String) -> Dictionary:
 	for r in list_for(pilot):
 		if r["id"] == id:
 			return r
-	return {}
+	# A park may hold a part ready that is not on this pilot's own list.
+	return _resolve({"do": "part", "part": id}) if Parts.has(id) else {}
 
 
 static func _resolve(spec: Dictionary) -> Dictionary:

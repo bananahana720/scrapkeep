@@ -860,8 +860,6 @@ const LOOT_ROWS := {
 	"shop_bought": {"group": "economy", "color": Palette.AMBER, "shape": "diamond", "sound": "part_get", "sound_next": "shop_bell", "hud": "", "objective": "", "priority": 2},
 	"shop_charge": {"group": "economy", "color": Palette.AMBER, "shape": "core", "sound": "core_socket", "sound_next": "shop_bell", "hud": "", "objective": "", "priority": 2},
 	"shop_rerolled": {"group": "economy", "color": Palette.SANDSTONE, "shape": "square", "sound": "clank", "sound_next": "bench_clank", "hud": "", "objective": "", "priority": 1},
-	"hook_taken": {"group": "economy", "color": Palette.AMBER, "shape": "diamond", "sound": "clank", "sound_next": "bench_clank", "hud": "", "objective": "", "priority": 2},
-	"hook_held": {"group": "economy", "color": Palette.SAND, "shape": "ring", "sound": "clank", "sound_next": "shop_bell", "hud": "", "objective": "", "priority": 2},
 	"shop_sold": {"group": "economy", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "scrap_tick", "sound_next": "bench_clank", "hud": "", "objective": "", "priority": 1},
 	"shop_refused": {"group": "economy", "color": Palette.SAND, "shape": "cross", "sound": "ui_tick", "sound_next": "moss_grumble", "hud": "", "objective": "", "priority": 1},
 	"moss_beat": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "sound_next": "moss_babble", "hud": "", "objective": "", "priority": 1},
@@ -900,6 +898,8 @@ static func reward_row(tier: String) -> Dictionary:
 
 const ANCIENT_LIGHT := Palette.ANCIENT
 const WORLD_ROWS := {
+	"hook_taken": {"group": "economy", "color": Palette.AMBER, "shape": "diamond", "sound": "smash_crack", "db": 11.0, "hud": "", "objective": "", "priority": 2},
+	"hook_held": {"group": "economy", "color": Palette.SAND, "shape": "ring", "sound": "clank", "sound_next": "bench_clank", "db": 11.0, "hud": "", "objective": "", "priority": 2},
 	"ground_slump": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "pattern": "dust_crack", "dust_height_m": 3.0, "crack_width_m": 0.3, "sound": "threat_tick", "sound_next": "rock_grind_dust_hiss", "hud": "", "objective": "", "priority": 2},
 	"ground_slump_landed": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "pattern": "dust_crack", "dust_height_m": 3.0, "crack_width_m": 0.3, "sound": "slam_boom", "sound_next": "rockfall_boom", "hud": "", "objective": "", "priority": 2},
 	"flood_rising": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "threat_whistle", "sound_next": "flood_falling_pure", "hud": "", "objective": "", "priority": 2},

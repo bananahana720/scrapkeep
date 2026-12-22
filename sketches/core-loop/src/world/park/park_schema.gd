@@ -160,6 +160,7 @@ const SPILL_FIELDS := {"at": "v2", "up_deg": "n", "wall_m": "n", "notch_m": "n",
 const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
 # "y" is optional: the foot of a ring that hangs in the air on a glide, instead of standing on the ground.
+# "always" is optional on a gift: the part one of its three hooks holds for every pilot.
 const RING_FIELDS := {"id": "s", "kind": ["line", "repair", "gift"], "at": "v2", "heading_deg": "n"}
 # A park over open sky. sail: every pilot can glide here. net_y: the height of the catch net; land below it is sky,
 # not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
@@ -319,6 +320,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		for row in park["ring_rows"]:
 			if row is Dictionary and row.has("y") and not (_is_num(row["y"]) and park.has("air")):
 				_add(out, String(row.get("id", "ring_rows")), "ring_height", "a ring hangs in the air only in a park with an air row, at a number y")
+			if row is Dictionary and row.has("always") and not (row.get("kind") == "gift" and row["always"] is String):
+				_add(out, String(row.get("id", "ring_rows")), "ring_always", "only a gift names a part it always holds")
 	if park.has("trace_rows"):
 		_rows(out, park, "trace_rows", TRACE_FIELDS)
 	if park.has("smash_rows"):

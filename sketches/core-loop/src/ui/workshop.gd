@@ -435,7 +435,7 @@ func station_key(event: InputEvent) -> bool:
 	if not game.flow.in_stage() or pick.is_open() or briefing() or companion_panel.is_open() or not event.is_pressed() or event.is_echo():
 		return false
 	var terminal = game.build.economy
-	if racked() and not _companion_wanted(event):
+	if racked():
 		return false
 	if _companion_wanted(event):
 		if not open_companion():

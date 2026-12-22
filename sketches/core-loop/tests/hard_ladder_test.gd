@@ -148,6 +148,8 @@ func _locked(game) -> void:
 	var was: bool = game.bot_driven
 	game.bot_driven = false
 	game.flow._begin_run(ClassDef.all()[0])
+	# Where a rack stands the gift hangs on it and this card never comes. It is for a map without one.
+	game.build.racks.clear()
 	game.flow.show_start_card()
 	var card = game.flow.start_card
 	for closed in [false, true]:

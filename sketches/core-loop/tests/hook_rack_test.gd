@@ -93,9 +93,15 @@ func _physics_process(_delta: float) -> bool:
 			if _wait >= maxi(2, roundi(SETTLE_S * Engine.physics_ticks_per_second)):
 				_judge()
 				_idx += 1
-				if _idx >= _cases.size():
-					return _finish()
-				_start_next()
+				if _idx < _cases.size():
+					_start_next()
+				else:
+					_start_turn()
+		"turn":
+			_wait += 1
+			if _wait == Engine.physics_ticks_per_second * 2:
+				_judge_turn()
+				return _finish()
 	return false
 
 
@@ -160,6 +166,48 @@ func _start_next() -> void:
 	_game.camera.snap(facing)
 	_source.hold = {"move": Vector2(0.0, 1.0)}
 	_phase = "roll"
+
+
+# The first rack a run reaches shows the gift alone. Once it is taken the paid pieces hang on the same rack.
+func _start_turn() -> void:
+	Engine.physics_ticks_per_second = 90
+	_racks.clear()
+	var at: Vector3 = _game.ctx.terrain.drop_point(AT.x, AT.y, 0.0)
+	_game.run.start_pick = {"options": ["hot_rivets", "cogs", "core"], "taken": "", "rerolls_left": 0}
+	for _twice in 2:
+		_game.run.hold_in_start_pick("double_feed")
+	_report("a park can hold one part ready among the three", _game.run.start_pick_options() == ["hot_rivets", "cogs", "double_feed"], str(_game.run.start_pick_options()))
+	_rack = _racks.hang_gift(at, Vector3(0.0, 0.0, 1.0), 1)
+	_rack.sells_next = true
+	var alone: bool = _racks.racks.size() == 1 and _racks.sells() and _racks.gift_waits() \
+		and _rack.hooks.all(func(hook) -> bool: return hook.row["kind"] == HookRacks.GIFT)
+	_report("the gift hangs alone first", alone, str(_rack.hooks.map(func(hook) -> String: return hook.row["kind"])))
+	_game.player.reset_to(at + Vector3(0.0, 1.05, 20.0))
+	_source.hold = {}
+	_game.run.cogs = 0
+	_racks.step(at + Vector3(0.0, 1.05, 20.0), Vector3.ZERO, 0.0)
+	var free: bool = _game.run.cogs == 0 and _rack.hooks.all(func(hook) -> bool: return hook.lit == HookRacks.HOLES)
+	_report("an empty purse lights every hole of a gift", free, "purse %d, lit %s" % [_game.run.cogs, _rack.hooks.map(func(hook) -> int: return hook.lit)])
+	var sizes: Array = _rack.hooks.filter(func(hook) -> bool: return hook.row["id"] != "cogs").map(func(hook) -> float: return snappedf(_longest(hook.part.get_child(0)) * hook.part.get_child(0).scale.x, 0.01))
+	_report("a small part hangs as big as a large one", sizes == [HookRacks.PART_M, HookRacks.PART_M], str(sizes))
+	_game.run.take_start_pick(2)
+	_wait = 0
+	_phase = "turn"
+
+
+func _longest(part: Node3D) -> float:
+	var box := AABB()
+	for mesh: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false):
+		var own: AABB = part.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
+		box = own if box.size == Vector3.ZERO else box.merge(own)
+	return box.get_longest_axis_size()
+
+
+func _judge_turn() -> void:
+	var kinds: Array = _racks.racks[0].hooks.map(func(hook) -> String: return hook.row["kind"]) if _racks.racks.size() == 1 else []
+	_report("the held part is on the ball", "double_feed" in _game.run.parts, str(_game.run.parts))
+	var down: bool = not kinds.is_empty() and _racks.racks[0].hooks.all(func(hook) -> bool: return not hook.open or hook.hoist <= 0.0)
+	_report("then the paid pieces come down on the same rack", kinds == ["part", "part", "repair"] and down and _racks.sells() and not _racks.gift_waits(), str(kinds))
 
 
 func _judge() -> void:

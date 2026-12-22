@@ -221,6 +221,8 @@ func _fill() -> void:
 		var spot := {"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))}
 		if row.has("y"):
 			spot["y"] = float(row["y"])
+		if row.has("always"):
+			spot["always"] = String(row["always"])
 		ring_spots.append(spot)
 
 	approach = {"to": park["approach"]["to"], "smoke": _v2(park["approach"]["smoke"])} if park.has("approach") else {}

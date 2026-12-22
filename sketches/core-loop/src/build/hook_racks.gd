@@ -22,8 +22,11 @@ const POST_ROOM := 2.6
 const BEAM_Y := 5.8
 const ROPE := 4.1
 const PART_REACH := 1.2
-const PART_SCALE := 3.2
-const FIT_SCALE := 0.9
+# Every part hangs equally big, whatever its size on the ball.
+const PART_M := 2.4
+const SHOW_YAW := 0.9
+const PLATE_SHARE := 0.6
+const FIT_M := 0.62
 const TAG_Y := -1.75
 const HOLES := 5
 const HIT_SPEED := 7.0
@@ -42,7 +45,11 @@ const NAG_S := 0.9
 const HOLE_EMPTY := Vector3(0.4, 1.0, 0.4)
 const HOIST_M := 3.0
 const HOIST_S := 0.45
-const OLD_FLY_S := 0.35
+# The part that makes room is thrown ahead of the ball, in sight, and comes back to the empty hook.
+const OLD_FLY_S := 1.0
+const OLD_AHEAD_S := 1.1
+const OLD_UP_M := 7.0
+const OLD_ASIDE_M := 7.0
 const LEVEL_M := 1.6
 const PART := "part"
 const REPAIR := "repair"
@@ -68,6 +75,7 @@ class Hook extends Node3D:
 	var keeps := false
 	var fly := -1.0
 	var fly_from := Vector3.ZERO
+	var fly_over := Vector3.ZERO
 
 	func at() -> Vector3:
 		return part.global_position if part != null else to_global(Vector3.DOWN * ROPE)
@@ -77,6 +85,8 @@ class Rack extends Node3D:
 	var kind := PART
 	var stage := 1
 	var purchases := 0
+	# A gift rack on a selling place: once the gift is taken, the paid pieces come down on it.
+	var sells_next := false
 	var hooks: Array[Hook] = []
 	var beam: Node3D
 	var shake := 0.0
@@ -111,7 +121,7 @@ func setup(ctx_ref) -> void:
 	_gold = Palette.solid(Palette.AMBER, 1.2, false)
 	_dark = Palette.solid(Palette.CHARCOAL, 0.0, false)
 	_dull = Palette.solid(Palette.SLATE, 0.0, false)
-	_cream = Palette.solid(Palette.LEDGER_CREAM, 0.0, false)
+	_cream = Palette.solid(Palette.LEDGER_CREAM, 0.35, false)
 	_frame = Palette.solid(Palette.VERDIGRIS)
 	_mint = Palette.solid(Fabricators.COLOR_REPAIR, 0.6, false)
 
@@ -141,17 +151,20 @@ func lay_out(terrain, stage: int) -> bool:
 	var map = terrain.map_for(stage) if terrain != null and terrain.has_method("map_for") else null
 	if map != null and "ring_spots" in map:
 		_spots = map.ring_spots.filter(func(spot: Dictionary) -> bool: return spot["kind"] in [Fabricators.KIND_LINE, GIFT])
+	for spot in _spots:
+		if spot.has("always"):
+			ctx.run.hold_in_start_pick(spot["always"])
 	return sells()
 
 
 func sells() -> bool:
 	return _spots.any(func(spot: Dictionary) -> bool: return spot["kind"] == Fabricators.KIND_LINE) \
-		or racks.any(func(rack: Rack) -> bool: return rack.kind == PART)
+		or racks.any(func(rack: Rack) -> bool: return rack.kind == PART or rack.sells_next)
 
 
-# The run's first gift hangs in the world while this is true, so no card asks for it.
+# The run's one gift hangs on the first rack the player reaches, wherever that is. While this is true no card asks for it.
 func gift_waits() -> bool:
-	return ctx.run.start_pick_pending() and (_spots.any(func(spot: Dictionary) -> bool: return spot["kind"] == GIFT) \
+	return ctx.run.start_pick_pending() and (not _spots.is_empty() \
 		or racks.any(func(rack: Rack) -> bool: return rack.kind == GIFT))
 
 
@@ -180,8 +193,11 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 	var eye := lens.global_position if lens != null else Vector3.INF
 	var from := ball if _last == Vector3.INF or _last.distance_to(ball) > SWEEP_MAX_M else _last
 	_last = ball
-	for rack in racks:
+	for rack: Rack in racks.duplicate():
 		if rack.global_position.distance_squared_to(ball) > BUILD_M * BUILD_M:
+			continue
+		if rack.sells_next and not ctx.run.start_pick_pending() and rack.hooks.all(func(hook: Hook) -> bool: return hook.hoist >= 1.0):
+			_turn_over(rack)
 			continue
 		_sync(rack)
 		for hook in rack.hooks:
@@ -197,11 +213,31 @@ func _raise_near(ball: Vector3) -> void:
 		var at: Vector2 = spot["at"]
 		if at.distance_to(Vector2(ball.x, ball.z)) <= BUILD_M:
 			_spots.erase(spot)
-			if spot["kind"] != GIFT:
-				hang_shop(_glide(at, spot["y"], spot["facing"]) if spot.has("y") else _shoulder(at, spot["facing"]), spot["facing"], _stage)
-			elif ctx.run.start_pick_pending():
-				hang_gift(ctx.terrain.drop_point(at.x, at.y, 0.0), spot["facing"], _stage)
+			_raise_spot(at, spot)
 			return
+
+
+func _raise_spot(at: Vector2, spot: Dictionary) -> void:
+	var facing: Vector3 = spot["facing"]
+	var gift: bool = ctx.run.start_pick_pending()
+	if spot["kind"] == GIFT:
+		if gift:
+			hang_gift(ctx.terrain.drop_point(at.x, at.y, 0.0), facing, _stage)
+		return
+	var foot := _glide(at, spot["y"], facing) if spot.has("y") else _shoulder(at, facing)
+	if gift:
+		hang_gift(foot, facing, _stage).sells_next = true
+	else:
+		hang_shop(foot, facing, _stage)
+
+
+# The gift is gone from this selling rack: its hooks are wound up, and the paid ones come down in their place.
+func _turn_over(rack: Rack) -> void:
+	var fresh := hang_shop(rack.global_position, -rack.global_basis.z, rack.stage)
+	for hook in fresh.hooks:
+		hook.hoist = 1.0
+	racks.erase(rack)
+	rack.queue_free()
 
 
 # A spot in the air: the parts hang level with the middle of the glide, and the glide itself runs through a gap.
@@ -286,9 +322,7 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 		rack.beam.add_child(hook)
 		_box(hook, Vector3(0.08, ROPE, 0.08), Vector3.DOWN * ROPE * 0.5, _dark)
 		hook.part = _shape(hook.row)
-		hook.part.scale = Vector3.ONE * (PART_SCALE if Parts.has(hook.row["id"]) else 1.0)
 		hook.part.position.y = -ROPE
-		_face_road(hook.part, hook.row["id"])
 		hook.add_child(hook.part)
 		_hang_tag(hook)
 		rack.hooks.append(hook)
@@ -296,15 +330,42 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 	return rack
 
 
-# On the ball a part points outward. On a hook that side looks at whoever comes down the road.
-static func _face_road(part: Node3D, id: String) -> void:
-	if Parts.has(id):
-		part.rotation.x = PI * 0.5
+# On the ball a part points outward. On a hook it hangs three quarters on, so its outline tells it from the next one.
+# Its tier plate stays behind it and smaller than the part.
+static func _show_piece(id: String, size: float) -> Node3D:
+	var piece := Accretion.piece(id)
+	piece.basis = Basis(Vector3.UP, SHOW_YAW) * Basis(Vector3.RIGHT, PI * 0.5)
+	for plate: Node3D in piece.get_children():
+		if plate.name.begins_with("Foot_"):
+			var body := _bounds(piece, plate).get_longest_axis_size()
+			plate.scale *= PLATE_SHARE * body / maxf(0.01, _bounds(plate).get_longest_axis_size())
+	var box := _bounds(piece)
+	var fit := size / maxf(0.01, box.get_longest_axis_size())
+	piece.scale = Vector3.ONE * fit
+	piece.position = -(piece.basis * box.get_center())
+	var shown := Node3D.new()
+	shown.add_child(piece)
+	return shown
+
+
+static func _bounds(top: Node3D, without: Node3D = null) -> AABB:
+	var box := AABB()
+	for mesh: MeshInstance3D in top.find_children("*", "MeshInstance3D", true, false):
+		if without != null and without.is_ancestor_of(mesh):
+			continue
+		var place := Transform3D.IDENTITY
+		var node: Node3D = mesh
+		while node != top:
+			place = node.transform * place
+			node = node.get_parent()
+		var part := place * mesh.get_aabb()
+		box = part if box.size == Vector3.ZERO else box.merge(part)
+	return box
 
 
 func _shape(row: Dictionary) -> Node3D:
 	if Parts.has(row["id"]):
-		return Accretion.piece(row["id"])
+		return _show_piece(row["id"], PART_M)
 	var patch := Node3D.new()
 	if row["kind"] != REPAIR:
 		var coin := _disc(0.85, 0.35, 8 if row["id"] == "cogs" else 24)
@@ -316,22 +377,19 @@ func _shape(row: Dictionary) -> Node3D:
 	return patch
 
 
-# Five cog holes are the whole price. A hole shines for every fifth the purse already covers.
+# Five cog holes are the whole price. A hole shines for every fifth the purse already covers, so all five shine on a gift.
 func _hang_tag(hook: Hook) -> void:
 	_box(hook, Vector3(2.1, 1.25, 0.1), Vector3(0.0, TAG_Y, 0.0), _dark)
 	_box(hook, Vector3(1.96, 1.11, 0.14), Vector3(0.0, TAG_Y, 0.0), _cream)
-	if hook.row["kind"] != GIFT:
-		_box(hook, Vector3(1.96, 0.5, 0.18), Vector3(0.0, TAG_Y + 0.28, 0.0), _dark)
-	for i in HOLES if hook.row["kind"] != GIFT else 0:
+	_box(hook, Vector3(1.96, 0.5, 0.18), Vector3(0.0, TAG_Y + 0.28, 0.0), _dark)
+	for i in HOLES:
 		var hole := _disc(0.18, 0.24, 8)
 		hole.position = Vector3((float(i) - float(HOLES - 1) * 0.5) * 0.37, TAG_Y + 0.28, 0.0)
 		hook.add_child(hole)
 		hook.holes.append(hole)
 	if hook.row["fits"] != "":
-		var twin := Accretion.piece(hook.row["fits"])
-		_face_road(twin, hook.row["fits"])
+		var twin := _show_piece(hook.row["fits"], FIT_M)
 		twin.position = Vector3(0.0, TAG_Y - 0.25, 0.12)
-		twin.scale = Vector3.ONE * FIT_SCALE
 		hook.add_child(twin)
 
 
@@ -356,7 +414,8 @@ func _sync(rack: Rack) -> void:
 			hook.open = hook.open and ctx.run.hp < ctx.run.max_hp - 0.01
 		elif hook.row["kind"] == GIFT:
 			hook.open = hook.open and ctx.run.start_pick_pending()
-		var lit := clampi(floori(float(HOLES) * ctx.run.cogs / maxi(1, rack.price(hook.row))), 0, HOLES)
+		var cost := rack.price(hook.row)
+		var lit := HOLES if cost <= 0 else clampi(floori(float(HOLES) * ctx.run.cogs / cost), 0, HOLES)
 		if lit != hook.lit:
 			hook.lit = lit
 			for i in hook.holes.size():
@@ -401,7 +460,7 @@ func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vect
 	elif hook.row["kind"] != GIFT:
 		var old := _in_its_place(hook.row["id"])
 		if old != "" and ctx.run.remove_part(old):
-			_hang_old(hook, old, ball)
+			_hang_old(hook, old, ball, way)
 		ctx.run.add_part(hook.row["id"], "dear_ring" if hook.row["kind"] == DEAR else "fabricator")
 
 
@@ -423,15 +482,14 @@ static func _place_of(id: String, held: Array) -> String:
 	return Parts.GRAPPLE_MUTATIONS[mut]["swaps"] if mut != "" and Synergies.evolution_live(id, held) else ""
 
 
-func _hang_old(hook: Hook, old: String, ball: Vector3) -> void:
-	hook.part = Accretion.piece(old)
-	_face_road(hook.part, old)
-	hook.part.scale = Vector3.ONE * PART_SCALE
+func _hang_old(hook: Hook, old: String, ball: Vector3, way: Vector3) -> void:
+	hook.part = _show_piece(old, PART_M)
 	hook.add_child(hook.part)
 	hook.spent = true
 	hook.keeps = true
 	hook.fly = 0.0
 	hook.fly_from = ball
+	hook.fly_over = ball + way * OLD_AHEAD_S + Vector3.UP * OLD_UP_M + way.cross(Vector3.UP).normalized() * OLD_ASIDE_M
 	hook.part.global_position = ball
 
 
@@ -451,7 +509,7 @@ func _swing(hook: Hook, delta: float) -> void:
 		hook.fly += delta / OLD_FLY_S
 		var t := minf(hook.fly, 1.0)
 		var home := hook.to_global(Vector3.DOWN * ROPE)
-		hook.part.global_position = hook.fly_from.lerp(home, t) + Vector3.UP * sin(t * PI) * 2.0
+		hook.part.global_position = hook.fly_from.lerp(hook.fly_over, t).lerp(hook.fly_over.lerp(home, t), t)
 		if t >= 1.0:
 			hook.fly = -1.0
 			hook.part.position = Vector3.DOWN * ROPE

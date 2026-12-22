@@ -480,9 +480,8 @@
   {"id": "east_haul_drop_lane", "points": [[120.0, 285.0], [136.0, 338.0], [148.0, 398.0], [154.0, 458.0], [142.0, 515.0], [92.0, 545.0], [32.0, 560.0]], "width_m": 6.2}
  ],
  "ring_rows": [
-  {"id": "gift_canal", "kind": "gift", "at": [128, 15], "heading_deg": 0},
-  {"id": "gift_late", "kind": "gift", "at": [131, 378], "heading_deg": 3},
-  {"id": "ring_line", "kind": "line", "at": [128, 140], "heading_deg": 5}
+  {"id": "gift_canal", "kind": "gift", "at": [128, 15], "heading_deg": 0, "always": "double_feed"},
+  {"id": "ring_line", "kind": "line", "at": [0, 500], "heading_deg": 0}
  ],
  "survival_rows": [
   {"id": "shelf_yard", "form": "yard", "at": [44, -312]},
