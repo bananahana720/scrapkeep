@@ -25,7 +25,7 @@ const HOP := 36.0
 const HOP_PER_SPEED := 0.4
 const WAYS := {
 	"slam": {"hop": 0.0, "from": 41.0, "to": 24.0},
-	"high": {"hop": 0.0, "from": 60.0, "to": 44.0},
+	"high": {"hop": 14.0, "from": 57.0, "to": 44.0},
 	"slant": {"hop": 0.0, "from": 41.0, "to": 24.0},
 	"early": {"hop": 22.0, "from": 66.0, "to": 44.0},
 	"late": {"hop": 0.0, "from": 30.0, "to": 12.0},
