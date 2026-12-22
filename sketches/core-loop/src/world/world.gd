@@ -825,6 +825,12 @@ func _physics_process(delta: float) -> void:
 	var dest: Variant = ctx.get("destructibles")
 	if is_instance_valid(dest):
 		dest.on_ball(player.shown_position(), velocity, ctx.run.heft_class(), delta)
+		if dest.take_floor_gave():
+			player.spend_slam()
+		if is_instance_valid(pipe_works):
+			for lid: String in pipe_works.lids():
+				if dest.state_of(lid) == "shattered":
+					pipe_works.open_lid(lid)
 	var riding: bool = ride != null or launch.flying()
 	if is_instance_valid(neutral_works):
 		neutral_works.set_calm(ctx.calm)
