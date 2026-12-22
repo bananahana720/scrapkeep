@@ -3580,6 +3580,17 @@
    }
   },
   {
+   "id": "mine_lift_dismantled",
+   "path": "res://assets/models/camp/story/mine_lift_dismantled.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 2/3 trace prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Dismantled mine lift (8 x 5 m): torch-cut cage, rails, halved sheave wheel, coiled rope on sleepers."
+   }
+  },
+  {
    "id": "rota_board",
    "path": "res://assets/models/camp/story/rota_board.glb",
    "class": "prop",
@@ -3591,6 +3602,17 @@
    }
   },
   {
+   "id": "signal_horns",
+   "path": "res://assets/models/camp/story/signal_horns.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 3 mast attachment",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Two-size brass signal horns on a forged cast-iron mast clamp."
+   }
+  },
+  {
    "id": "story_cup",
    "path": "res://assets/models/camp/story/story_cup.glb",
    "class": "prop",
@@ -3599,6 +3621,17 @@
    "provenance": {
     "recipe": "tools/blender/camp/story/story_cup.py",
     "note": "Enamel mug (~10x11 cm) with chipped dark rolled rim, D-handle, separate tea node surface."
+   }
+  },
+  {
+   "id": "ticket_desk",
+   "path": "res://assets/models/camp/story/ticket_desk.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands ticket desk prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Folding ticket desk with Stool, Stamp, TicketPile, hinged CashTinLid, parasol, and side price board."
    }
   },
   {
@@ -55099,6 +55132,17 @@
    }
   },
   {
+   "id": "ticket_price_board",
+   "path": "res://assets/textures/camp/story/ticket_price_board.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "ticket_desk.glb price board face",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Hand-painted fare board graphic (no text)."
+   }
+  },
+  {
    "id": "time_clock_dial",
    "path": "res://assets/textures/camp/story/time_clock_dial.png",
    "class": "texture",
@@ -58823,6 +58867,7 @@
   "mind_hand",
   "mind_hand_M1_M2_cast_atlas.png",
   "mind_hand_M4_signal_atlas.png",
+  "mine_lift_dismantled",
   "miners_cap",
   "miners_cap_detail1",
   "miners_cap_detail2",
@@ -59319,6 +59364,7 @@
   "shell_tarn_c4",
   "shell_tarn_c5",
   "shell_tarn_redjaw_teeth",
+  "signal_horns",
   "sink_caisson_plate",
   "sink_caisson_plate_dented",
   "sink_caisson_plate_torn",
@@ -59438,6 +59484,8 @@
   "tailwater_window",
   "thermal_air",
   "thermal_vent",
+  "ticket_desk",
+  "ticket_price_board",
   "timber_portal",
   "timber_portal_detail1",
   "timber_portal_detail2",
