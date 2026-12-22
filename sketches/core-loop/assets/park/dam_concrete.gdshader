@@ -47,10 +47,18 @@ void fragment() {
 		for (int i = 0; i < 4; i++) {
 			vec3 mouth = OUTLETS[i];
 			float off = abs(world.x - mouth.x);
-			if (off < mouth.z + 4.0 && world.y < mouth.y - 1.6) {
-				float under = 1.0 - smoothstep(mouth.z - 1.0, mouth.z + 4.0, off);
-				concrete_streak(s, mouth.y - 1.8, 14.0, under);
-				s.albedo = mix(s.albedo, s.albedo * vec3(0.52, 0.55, 0.47), under * exp((world.y - mouth.y) / 9.0));
+			float down = mouth.y - world.y;
+			if (down > 0.0 && off < mouth.z + 14.0) {
+				// The plume widens below the sill. Lime dries at its outer edge.
+				float wash = world_patch(world.xy * vec2(0.31, 0.13));
+				float runs = world_patch(world.xy * vec2(2.4, 0.28));
+				float edge = off - mouth.z - min(down * 0.38, 10.0) + 3.6 * (wash - 0.5) + runs;
+				float wet = (1.0 - smoothstep(-1.5, 1.0, edge)) * smoothstep(0.0, 2.0, down);
+				concrete_streak(s, mouth.y - 1.8, 14.0, wet);
+				s.albedo *= mix(vec3(1.0), vec3(0.28, 0.33, 0.31), wet);
+				s.roughness = mix(s.roughness, 0.26, wet);
+				float lime = concrete_line(abs(edge - 0.75), 0.48, s.pixel);
+				s.albedo = mix(s.albedo, vec3(0.8, 0.76, 0.64), lime * runs * smoothstep(0.0, 4.0, down));
 			}
 			concrete_rust(s, mouth.x - mouth.z * 0.7, mouth.y - 1.8, 0.45, 5.0);
 			concrete_rust(s, mouth.x + mouth.z * 0.55, mouth.y - 1.8, 0.3, 7.0);

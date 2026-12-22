@@ -193,6 +193,7 @@ const RELIEF_SURFACES := {
 	"ShaleFan": preload("res://assets/park/spillway_scree.tres"),
 	"Foundry": FOUNDRY,
 	"Spindrift": preload("res://assets/park/spillway_chute.tres"),
+	"Outlet": preload("res://assets/park/spillway_jet.tres"),
 	"SeepGarden": preload("res://assets/park/spillway_rosette.tres"),
 	"Drift": preload("res://assets/park/spillway_spray.tres"),
 }
