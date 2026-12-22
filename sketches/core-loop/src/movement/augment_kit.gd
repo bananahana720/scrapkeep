@@ -30,7 +30,8 @@ var smash_left := 0.0
 var smash_floor := 0.0
 var line_closing := 0.0
 var lock_body: Node3D = null
-# What the last look for a target weighed best, and which half of a crowd it took.
+# Where the last look for a target went, what it weighed best, and which half of a crowd it took.
+var lock_look := Vector3.ZERO
 var lock_best: Array[Dictionary] = []
 var lock_half := false
 var grip := ""
@@ -187,6 +188,7 @@ func clear_runtime() -> void:
 	slingshot_aim = {}
 	hemmed_in = false
 	lock_body = null
+	lock_look = Vector3.ZERO
 	lock_best = []
 	lock_half = false
 	rewind_left = 0.0

@@ -4,15 +4,16 @@ const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 
 
-# The held target keeps a wider cone and a head start, so the mark does not flicker between two.
+# The held target keeps a wider cone, so the mark does not flicker at its edge.
 const STICKY := 1.2
-const STAY := 0.15
 # The rope reaches the held target a little further, so the mark does not flip at its end.
 const HELD_REACH := 1.05
 # A near enemy beats a far one that is a little closer to the aim.
 const NEAR_WEIGHT := 0.5
-# What is chosen stays chosen until the aim is this far off it.
+# A choice between a hook point and an enemy stays until the aim is this far off it, one between two
+# enemies until the aim is this far past the middle between them.
 const HOLD_DEG := 2.0
+const ENEMY_HOLD_DEG := 0.5
 # A hook point this near the aim counts as aimed at. An enemy within POINT_TIE_DEG of it still wins.
 const POINT_DEG := 5.0
 const POINT_TIE_DEG := 3.0
@@ -27,6 +28,8 @@ const PARALLAX_MIN_CONE_DEG := 32.0
 const LINE_CHECKS := 6
 # Past this many enemies a look weighs one half of them, and the next look the other half.
 const CROWD := 80
+# A view that turned further than this since the last look sees another crowd, and weighs all of it.
+const JUMP_DEG := 5.0
 const BEYOND_CHECKS := 2
 # How far past the rope a target is still named, as a share of the rope.
 const BEYOND := 0.4
@@ -51,8 +54,10 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 		kit.lock_body = null
 		return handle
 	var last: Dictionary = kit.aim if kit.aim is Dictionary else {}
-	var held = kit.lock_body if is_instance_valid(kit.lock_body) else last.get("beyond", {}).get("body")
-	var found := _in_lock(_this_look(kit, enemies), held if is_instance_valid(held) else null, cone, from, forward, ball, reach)
+	var locked := is_instance_valid(kit.lock_body)
+	var held = kit.lock_body if locked else last.get("beyond", {}).get("body")
+	var found := _in_lock(_this_look(kit, enemies, forward), held if is_instance_valid(held) else null, locked, cone, from,
+		forward, ball, reach)
 	kit.lock_best = found.near + found.far
 	var pick := _first_free(space, found.near, from, ball)
 	var points := _hook_points(space, from, forward, ball, reach, last.get("point") if last.has("hook_point") else null,
@@ -81,8 +86,11 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 
 
 # All enemies, or in a crowd one half of them and the best of the look before, so none that matters drops out.
-static func _this_look(kit, enemies: Array) -> Array:
-	if enemies.size() <= CROWD:
+# Without such a look before, all of them.
+static func _this_look(kit, enemies: Array, forward: Vector3) -> Array:
+	var turned: float = forward.angle_to(kit.lock_look)
+	kit.lock_look = forward
+	if enemies.size() <= CROWD or kit.lock_best.is_empty() or turned > deg_to_rad(JUMP_DEG):
 		return enemies
 	kit.lock_half = not kit.lock_half
 	var middle := enemies.size() >> 1
@@ -218,7 +226,7 @@ static func _centre_on_eye(world: Dictionary, hit: Dictionary, space: PhysicsDir
 
 # Enemies near the aim, best first: "near" the rope reaches, "far" lie just past it. One that covers
 # the aim comes before every other. This runs over every enemy on every tick, so it does the least first.
-static func _in_lock(enemies: Array, held, cone: float, from: Vector3, forward: Vector3, ball: Vector3,
+static func _in_lock(enemies: Array, held, locked: bool, cone: float, from: Vector3, forward: Vector3, ball: Vector3,
 		reach: float) -> Dictionary:
 	var near: Array[Dictionary] = []
 	var far: Array[Dictionary] = []
@@ -226,7 +234,7 @@ static func _in_lock(enemies: Array, held, cone: float, from: Vector3, forward: 
 	var limit_squared := limit * limit
 	var ball_cone := cos(maxf(cone * 2.5, deg_to_rad(PARALLAX_MIN_CONE_DEG)))
 	if held != null:
-		_weigh_held(held, near, far, cone, from, forward, ball, reach)
+		_weigh_held(held, locked, near, far, cone, from, forward, ball, reach)
 	for enemy: Node3D in enemies:
 		var at := enemy.global_position
 		var from_ball := at - ball
@@ -251,8 +259,9 @@ static func _in_lock(enemies: Array, held, cone: float, from: Vector3, forward: 
 	return {"near": near, "far": far}
 
 
-# The target of the last look gets a wider cone, a longer rope and a head start.
-static func _weigh_held(held: Node3D, near: Array[Dictionary], far: Array[Dictionary], cone: float, from: Vector3,
+# The target of the last look gets a wider cone and a head start, and a longer rope if it was in reach. An
+# enemy right under the aim still comes before it.
+static func _weigh_held(held: Node3D, locked: bool, near: Array[Dictionary], far: Array[Dictionary], cone: float, from: Vector3,
 		forward: Vector3, ball: Vector3, reach: float) -> void:
 	var from_ball := held.global_position - ball
 	var from_eye := held.global_position - from
@@ -263,8 +272,8 @@ static func _weigh_held(held: Node3D, near: Array[Dictionary], far: Array[Dictio
 			or (gap > 0.05 and forward.angle_to(from_ball) > ball_cone):
 		return
 	var under := off <= deg_to_rad(HOLD_DEG)
-	var score := (0.0 if under else 10.0 + off / cone) + gap / reach * NEAR_WEIGHT - STAY
-	if gap <= reach * HELD_REACH:
+	var score := (0.0 if off <= 0.0 else 10.0 + off / cone) + gap / reach * NEAR_WEIGHT - 2.0 * deg_to_rad(ENEMY_HOLD_DEG) / cone
+	if gap <= reach * (HELD_REACH if locked else 1.0):
 		_keep(near, LINE_CHECKS, held, off, under, true, score)
 	else:
 		_keep(far, BEYOND_CHECKS, held, off, under, true, score)
