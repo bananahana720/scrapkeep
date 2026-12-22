@@ -132,7 +132,7 @@ const PARK_RELIC_SPOTS := {
 
 const WORLD_FINDS := {
 	"pit_drill_seep": {
-		"world": 2, "map": "park_pit", "kind": "crack",
+		"world": 2, "map": "park_pit", "kind": "crack", "front": "crust_wall", "housing": "w2_adit",
 		"spots": [{"site": "pit_bench_4", "at": [-138, -12], "face": [1, 0]}, {"site": "pit_bench_3", "at": [-215, -92], "face": [1, 0]}],
 		"name": "Cut Bench Seep",
 		"log": "Pit survey: ground water found the bench cut before the pumps did. Bricked shut; mortar still wet.",
@@ -142,7 +142,7 @@ const WORLD_FINDS := {
 			"text": "Seepage maps every old cut behind the open benches."},
 	},
 	"pit_hoist_radio": {
-		"world": 2, "map": "park_pit", "kind": "radio",
+		"world": 2, "map": "park_pit", "kind": "radio", "front": "caisson_plate", "housing": "w2_column_nook",
 		"spots": [{"site": "pit_bench_3", "at": [236, -98], "face": [-1, 0]}, {"site": "pit_bench_2", "at": [258, -148], "face": [-1, 0]}],
 		"name": "Hoist Shift Wireless",
 		"log": "Hoist house note: spare wireless left humming behind the timber lagging. Crew counted seven knocks and stopped knocking.",
@@ -152,7 +152,7 @@ const WORLD_FINDS := {
 			"text": "The hoist crews left a live set in the closed drift."},
 	},
 	"sinkhole_cenote_seep": {
-		"world": 2, "map": "park_sinkhole", "kind": "crack", "front": "crust_wall",
+		"world": 2, "map": "park_sinkhole", "kind": "crack", "front": "crust_wall", "housing": "w2_adit",
 		"spots": [{"site": "main_tube_lower_4", "at": [-112, 126], "face": [1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
 		"name": "Caisson Backwash",
 		"log": "Pump crew chalk: caisson bled sideways into the rock room. Door wedged from inside.",
@@ -162,7 +162,7 @@ const WORLD_FINDS := {
 			"text": "Where the pump caisson lost pressure, the rock opens behind a thin seal."},
 	},
 	"sinkhole_caisson_radio": {
-		"world": 2, "map": "park_sinkhole", "kind": "radio", "front": "caisson_plate",
+		"world": 2, "map": "park_sinkhole", "kind": "radio", "front": "caisson_plate", "housing": "w2_column_nook",
 		"spots": [{"site": "bore_apron", "at": [240, 120], "face": [-1, 0]}, {"site": "great_room", "at": [-50, -68], "face": [1, 0]}],
 		"name": "Deep Tube Signal",
 		"log": "Radio check: test carrier repeats every forty seconds inside the sealed bore apron. Signal stronger underground.",
@@ -172,7 +172,7 @@ const WORLD_FINDS := {
 			"text": "Relay technicians walled an emergency repeater behind the lower tube rock."},
 	},
 	"islands_truss_seep": {
-		"world": 3, "map": "park_islands", "kind": "crack",
+		"world": 3, "map": "park_islands", "kind": "crack", "housing": "w3_hollow_stone",
 		"spots": [{"site": "carve_step_1", "at": [-528, 136], "face": [1, 0]}, {"site": "east_wing", "at": [240, 136], "face": [-1, 0]}],
 		"name": "Cloud Condensation Pocket",
 		"log": "Lookout note: net mist pools behind the carve step masonry. Warm grease tin left beside the valve.",

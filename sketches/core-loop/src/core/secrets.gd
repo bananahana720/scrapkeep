@@ -29,7 +29,7 @@ const ROOMS := {
 const STAGE_ROOMS := {
 	"spillway_dam_vault": {
 		"world": 1, "map": "park_dam", "site": "east_abutment", "at": [152, 608], "skill": "momentum",
-		"front": "steel_shutter",
+		"front": "steel_shutter", "housing": "w1_pier",
 		"name": "East Abutment Vault",
 		"log": "Maintenance tally: east abutment locker bolted shut after the high-water shift. Wrenches still hung by size. Nobody logged the last check-in.",
 	},
@@ -75,7 +75,7 @@ const FIND_PAY := {"rarities": ["rare"]}
 
 const FINDS := {
 	"dam_turbine_hall": {
-		"world": 1, "map": "park_dam", "kind": "crack", "front": "brick_infill",
+		"world": 1, "map": "park_dam", "kind": "crack", "front": "brick_infill", "housing": "w1_fin_cave",
 		"spots": [{"site": "service_ledge", "at": [-176, 494], "face": [-1, -1]}, {"site": "eye_fin_east", "at": [20, 140], "face": [1, -3]}],
 		"name": "Turbine Hall Seep",
 		"log": "Maintenance note: the old turbine hall was bricked up after the flood. The bricks were not asked. Water found the way first.",
@@ -85,7 +85,7 @@ const FINDS := {
 			"text": "Follow the seep. Behind the dam's cracked faces the crew walled up rooms the flood had already found."},
 	},
 	"dam_shift_radio": {
-		"world": 1, "map": "park_dam", "kind": "radio", "front": "steel_window",
+		"world": 1, "map": "park_dam", "kind": "radio", "front": "steel_window", "housing": "w1_pump_hut",
 		"spots": [{"site": "dome_18", "at": [-156, -524], "face": [1, -1]}, {"site": "slot_fin_far", "at": [44, -244], "face": [-1, -1]}],
 		"name": "Night Shift Radio",
 		"log": "Night shift: radio left on in the spare room so the dam has company. Station went off air years ago. Radio did not.",
@@ -95,7 +95,7 @@ const FINDS := {
 			"text": "The pump crews walled their radios in with the spares. Some of them are still playing the lost tape."},
 	},
 	"flume_trestle_seep": {
-		"world": 1, "map": "park_flume", "kind": "crack", "front": "gate_boards",
+		"world": 1, "map": "park_flume", "kind": "crack", "front": "gate_boards", "housing": "w1_fin_cave",
 		"spots": [{"site": "mesa_spill", "at": [-512, -528], "face": [0, -1]}, {"site": "east_butte", "at": [-192, -248], "face": [-5, 2], "front": "crust_wall"}],
 		"name": "Spill Cellar",
 		"log": "Flume log: cellar under the spill flooded twice, sealed once. Crew kept the key. Lock was never fitted.",
@@ -105,7 +105,7 @@ const FINDS := {
 			"text": "The flume leaks into the cellars it was built over. A cracked face that drips is a door."},
 	},
 	"flume_crew_radio": {
-		"world": 1, "map": "park_flume", "kind": "radio", "front": "valve_door",
+		"world": 1, "map": "park_flume", "kind": "radio", "front": "valve_door", "housing": "w1_pump_hut",
 		"spots": [{"site": "weir_mesa", "at": [-480, -608], "face": [1, 0]}, {"site": "bluff_outcrop_5", "at": [200, 384], "face": [-1, 0], "front": "gate_boards"}],
 		"name": "Pond Shift Wireless",
 		"log": "Pond shift: the wireless stays tuned to the dance hour. Requests are taken. None played since the Mind clocked in.",
@@ -186,6 +186,9 @@ static func tune_open(profile, sitting := false) -> bool:
 
 
 static func _copy_front(dst: Dictionary, row: Dictionary, parent: Dictionary = {}) -> void:
+	var housing := String(row.get("housing", parent.get("housing", "")))
+	if not housing.is_empty():
+		dst["housing"] = housing
 	var front := String(row.get("front", parent.get("front", "")))
 	if front.is_empty():
 		return

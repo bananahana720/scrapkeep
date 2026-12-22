@@ -1083,6 +1083,8 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 		s.rule["face"] = spec["face"]
 	if spec.has("front"):
 		s.rule["front"] = spec["front"]
+	if spec.has("housing"):
+		s.rule["housing"] = spec["housing"]
 	if spec.has("workshop"):
 		s.rule["workshop"] = spec["workshop"]
 	if spec.has("size"):
@@ -1312,6 +1314,9 @@ func _build_cache(s: Site) -> void:
 			s.view.ring.visible = false
 		var fstate := SecretFronts.build(s, front_info, Callable(self, "_wall_body"))
 		s.wall = fstate["wall"]
+		if String(front_info.get("housing", "")) != "":
+			s.pedestal = s.to_global(fstate["reward_at"])
+			s.pedestal.y = ctx.terrain.height(s.pedestal.x, s.pedestal.z)
 		s.set_meta("front", String(front_info["front"]))
 		s.set_meta("front_state", fstate)
 		return
