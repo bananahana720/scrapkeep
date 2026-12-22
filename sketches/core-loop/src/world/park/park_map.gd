@@ -183,8 +183,11 @@ func _fill() -> void:
 
 	rescue_sites = []
 	for row in park.get("rescue_rows", []):
-		rescue_sites.append({"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"],
-			"at": _v2(row["at"]), "face": _v2(row["face"]).normalized()})
+		var site := {"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"],
+			"at": _v2(row["at"]), "face": _v2(row["face"]).normalized()}
+		if row.has("by"):
+			site.merge({"by": row["by"], "skip": _v2(row["skip"]), "wheel": _v2(row["wheel"]), "skip_yaw_deg": float(row["skip_yaw_deg"])})
+		rescue_sites.append(site)
 
 	survival_sites = []
 	for row in park.get("survival_rows", []):

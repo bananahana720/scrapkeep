@@ -130,6 +130,7 @@ const COVERS := ["hard", "soft", "surface"]
 const CLEAR_VIEW_FIELDS := {"depth_m": "n", "half_width_m": "n"}
 const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
+const COUNTERWEIGHT_FIELDS := {"by": ["counterweight"], "skip": "v2", "wheel": "v2", "skip_yaw_deg": "n"}
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
 const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
@@ -373,12 +374,27 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_activity_alts(out, id, activities[id])
 	for id in rescues:
 		_site(out, id, rescues[id], rows)
+		if rescues[id].has("by"):
+			_counterweight(out, id, rescues[id])
 		if String(rescues[id]["quest"]) == "":
 			_add(out, id, "missing", "a rescue names its quest")
 		var pilot := String(rescues[id]["pilot"])
 		if pilot != "" and ClassDef.by_id(pilot) == null:
 			_add(out, id, "reference", "pilot %s is no class id" % pilot)
 	return out
+
+
+# One rope over one wheel: the skip and the cage hang a wheel's width apart with the wheel between them.
+static func _counterweight(out: Array, id: String, row: Dictionary) -> void:
+	if not _fields(out, id, row, COUNTERWEIGHT_FIELDS):
+		return
+	var cage := Vector2(row["at"][0], row["at"][1])
+	var skip := Vector2(row["skip"][0], row["skip"][1])
+	var apart := cage.distance_to(skip)
+	if apart < 5.4 or apart > 6.5:
+		_add(out, id, "value", "skip and cage are %.1f m apart, a 5 m wheel wants 5.4 to 6.5" % apart)
+	if Vector2(row["wheel"][0], row["wheel"][1]).distance_to((cage + skip) * 0.5) > 0.5:
+		_add(out, id, "value", "the wheel is not between the skip and the cage")
 
 
 static func pilot_classes() -> Dictionary[String, String]:
