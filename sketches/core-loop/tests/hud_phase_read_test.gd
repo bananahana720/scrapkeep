@@ -229,7 +229,7 @@ func _marker_checks(at: Vector3) -> void:
 	_t.check("P6 the target in view wears the one mark", on.size() == 1, "markers %s, wanted one round %s" % [markers.markers(size), want])
 	if on.size() == 1:
 		var box: Rect2 = on[0]["box"]
-		_t.check("P6 it is the disc that says hit this, big enough to see", on[0]["here"] and box.size.x >= BossSpot.RADIUS.x * 2.0, str(on[0]))
+		_t.check("P6 it is the ring that says hit this, big enough to see", on[0]["here"] and box.size.x >= BossSpot.RADIUS.x * 2.0, str(on[0]))
 		_t.eq("P6 and it says so without a word", on[0]["tag"], "")
 		_t.check("P6 it sits between the top and bottom bands", EdgeMarkers.view_rect(size).encloses(EdgeMarkers.mark_rect(box, "")),
 			"mark %s room %s" % [EdgeMarkers.mark_rect(box, ""), EdgeMarkers.view_rect(size)])

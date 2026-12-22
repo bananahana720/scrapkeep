@@ -1,8 +1,8 @@
 extends Control
 
 # On the boss itself, at the place to hit. While it is guarded: a dark ring that closes in cream as
-# the guard gives way. Open: a solid cream disc under two arrowheads, eaten away as the time runs
-# out. How much of the boss is left stands on its plate and nowhere else.
+# the guard gives way. Open: a thin cream ring under two arrowheads, whose line runs out with the
+# time. What is to be hit stays in view through it. How much of the boss is left stands on its plate and nowhere else.
 
 const Palette := preload("res://src/core/palette.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -17,6 +17,12 @@ const SHOW := 0.04
 const FADE_S := 0.2
 const RIM := 6.0
 const BOB_HZ := 1.2
+# The ring's line, as a share of its radius, and the dark edge on each side of it.
+const LINE := 0.2
+const LINE_EDGE := 2.5
+# A ball this near fills the picture with the thing itself: the arrowheads alone mark it.
+const NEAR_M := 8.0
+const NEAR_RELEASE_M := 10.0
 # A ring that gave way to the ball comes back only once it stands this far clear of it.
 const CLEAR := 14.0
 
@@ -26,6 +32,8 @@ var _guard := 0.0
 var _open := 0.0
 var _there := 0.0
 var _waiting := false
+var _close := false
+var _ring := 1.0
 
 
 func _init() -> void:
@@ -46,6 +54,15 @@ func spot() -> Vector3:
 	return Vector3(_at.x, _at.y, _r + RIM)
 
 
+func ringed() -> bool:
+	return shown() and open() and _ring > 0.0
+
+
+# Near and far have their own limits, so a ball at the edge cannot make the ring flicker.
+static func too_near(metres: float, was: bool) -> bool:
+	return metres < (NEAR_RELEASE_M if was else NEAR_M)
+
+
 # The room the open mark takes, arrowheads and their bob included. Empty while it is not open.
 func mark_box() -> Rect2:
 	if not shown() or not open():
@@ -64,7 +81,7 @@ static func over_mark(plate: Rect2, mark: Rect2) -> Rect2:
 # `guard` is how far the guard is broken, `left` the share of its open time still to run. Nothing
 # here may cover the ball (`ball`, its box on screen): the guard ring waits, for the plate says the
 # same, and the open mark slides until it stands clear.
-func step(delta: float, body: Node3D, cam: Camera3D, guard: float, left: float, ball := Rect2()) -> void:
+func step(delta: float, body: Node3D, cam: Camera3D, guard: float, left: float, ball := Rect2(), ball_at := Vector3.INF) -> void:
 	var wanted := false
 	if is_instance_valid(body) and cam != null and (left > 0.0 or guard > SHOW):
 		var place := spot_of(body)
@@ -75,11 +92,13 @@ func step(delta: float, body: Node3D, cam: Camera3D, guard: float, left: float, 
 			_waiting = ball.has_area() and left <= 0.0 and apart < (CLEAR if _waiting else 0.0)
 			if ball.has_area() and left > 0.0 and apart < 0.0:
 				_at = clear_of(_at, ball.get_center(), ball.size.x * 0.5 + _r + RIM)
+			_close = ball_at.is_finite() and too_near(ball_at.distance_to(place), _close)
 			wanted = get_viewport_rect().has_point(_at) and not _waiting
 			_guard = guard
 			_open = left
 	var was := _there
 	_there = move_toward(_there, 1.0 if wanted else 0.0, delta / FADE_S)
+	_ring = move_toward(_ring, 0.0 if _close else 1.0, delta / FADE_S)
 	if _there == 0.0:
 		_open = 0.0
 	if _there > 0.0 or was > 0.0:
@@ -111,22 +130,17 @@ func _draw() -> void:
 		draw_arc(_at, _r, 0.0, TAU, 40, dark, RIM + 5.0, true)
 		draw_arc(_at, _r, -PI * 0.5, -PI * 0.5 + TAU * clampf(_guard, 0.0, 1.0), 40, cream, RIM, true)
 		return
-	draw_here(self, _at, _r, _there, _open)
+	draw_here(self, _at, _r, _there, _open, _ring)
 
 
 # "Hit this now": the one shape for it, on a boss as on anything else a fight wants struck.
-# `left` is the share of its time still to run.
-static func draw_here(canvas: CanvasItem, at: Vector2, r: float, there: float, left := 1.0) -> void:
+# `left` is the share of its time still to run, `ring` is 0 where the arrowheads alone are enough.
+static func draw_here(canvas: CanvasItem, at: Vector2, r: float, there: float, left := 1.0, ring := 1.0) -> void:
 	var cream := Color(Palette.LEDGER_CREAM, there)
-	canvas.draw_circle(at, r + 4.0, Color(UiTokens.STEEL_FILL, 0.85 * there), true, -1.0, true)
-	var points := PackedVector2Array([at])
-	var steps := maxi(2, ceili(left * 40.0))
-	for i in steps + 1:
-		points.append(at + Vector2.from_angle(-PI * 0.5 - TAU * left * i / steps) * r)
-	if left >= 0.999:
-		canvas.draw_circle(at, r, cream, true, -1.0, true)
-	else:
-		canvas.draw_colored_polygon(points, cream)
+	if ring > 0.0:
+		var line_px := r * LINE
+		canvas.draw_arc(at, r, 0.0, TAU, 48, Color(UiTokens.STEEL_FILL, 0.85 * there * ring), line_px + LINE_EDGE * 2.0, true)
+		canvas.draw_arc(at, r, -PI * 0.5 - TAU * clampf(left, 0.0, 1.0), -PI * 0.5, 48, Color(cream, there * ring), line_px, true)
 	var bob := 0.0 if UiTokens.reduced_motion else 4.0 * sin(SimClock.display_msec() * 0.001 * TAU * BOB_HZ)
 	for i in 2:
 		var tip := at - Vector2(0.0, r + 12.0 + bob + i * r * 0.55)

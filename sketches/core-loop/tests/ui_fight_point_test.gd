@@ -128,7 +128,7 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# What the fight wants hit now: one disc on it, as on an open boss, and only in the picture.
+# What the fight wants hit now: one ring on it, as on an open boss, and only in the picture.
 func _aims(guided: Node3D) -> void:
 	var warden := Rigged.new()
 	root.add_child(warden)
@@ -139,6 +139,14 @@ func _aims(guided: Node3D) -> void:
 	var shown := _shown(warden, true, "slam_skip")
 	_t.check("of two things to hit the nearer has the one mark", shown.size() == 1 and shown[0].get("here", false)
 		and shown[0].box.has_point(_cam.unproject_position(near)), str(shown))
+	_t.check("far off it stands in a ring", shown[0].ring)
+	var ball := Ball.new().shown_position()
+	var rings := []
+	for metres: float in [9.0, 7.0, 9.0, 11.0]:
+		warden.mount_driver.places = [ball + Vector3(0.0, 0.0, -metres)]
+		rings.append_array(_shown(warden, true, "slam_skip").map(func(m): return m.ring))
+	_t.eq("near, the arrowheads alone mark it, and the ring comes back with room to spare", rings, [true, false, false, true])
+	warden.mount_driver.places = [far, near]
 	_marks.foe_open = true
 	_t.eq("an open boss carries the mark itself", _shown(warden, true, "slam_skip").size(), 0)
 	_marks.foe_open = false

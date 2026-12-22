@@ -131,6 +131,7 @@ var _targets_cache: Array[Dictionary] = []
 var _shown: Array[Dictionary] = []
 var _slide := {}
 var _incoming := {}
+var _here_close := false
 var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
@@ -593,9 +594,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			var color := marker_color(target)
 			var strike := fighting() and not target.has("go")
 			if strike:
+				_here_close = BossSpot.too_near(at.distance_to(ball_at), _here_close)
 				half = clampf(half, BossSpot.RADIUS.x, BossSpot.RADIUS.y)
 				projected = _off_ball(projected, half + BossSpot.RIM, cam, ball_at)
-			_group(groups, {"box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0), "here": strike,
+			_group(groups, {"box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0), "here": strike, "ring": strike and not _here_close,
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
@@ -628,7 +630,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				away.append_array(group["targets"])
 			continue
 		taken.append(mark_rect(box, tag, under, shift))
-		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false)})
+		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false)})
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
 	if fighting():
@@ -1080,11 +1082,11 @@ func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2) -> void:
 	draw_texture_rect(HEADS[head], Rect2(middle - Vector2.ONE * HEAD_PX * 0.5, Vector2.ONE * HEAD_PX), false)
 
 
-# Two cream arrowheads pointing down at a place to go to. What to hit now has the disc as well.
+# Two cream arrowheads pointing down at a place to go to. What to hit now has the ring as well.
 func _draw_mark(marker: Dictionary) -> void:
 	var rest: Rect2 = marker["box"]
 	if marker.here:
-		BossSpot.draw_here(self, rest.get_center(), rest.size.x * 0.5, (marker["color"] as Color).a)
+		BossSpot.draw_here(self, rest.get_center(), rest.size.x * 0.5, (marker["color"] as Color).a, 1.0, 1.0 if marker.ring else 0.0)
 		return
 	var ink := Color(Palette.LEDGER_CREAM, (marker["color"] as Color).a)
 	var bob := 0.0 if UiTokens.reduced_motion else 3.0 * sin(SimClock.display_msec() * 0.001 * TAU * MARK_HZ)

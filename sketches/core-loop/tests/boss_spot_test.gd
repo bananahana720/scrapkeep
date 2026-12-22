@@ -45,6 +45,12 @@ func _run() -> void:
 			if not _spot.shown() or Vector2(at.x, at.y).distance_to(ball) < HALF + at.z - 0.5:
 				covered.append(Vector2(x, y))
 	_t.eq("open, it always shows and never covers the ball", covered, [])
+	var place := BossSpot.spot_of(_boss)
+	var rings := []
+	for metres: float in [9.0, 7.0, 9.0, 11.0]:
+		_spot.step(1.0, _boss, _cam, 0.0, 0.6, Rect2(), place + Vector3(metres, 0.0, 0.0))
+		rings.append(_spot.ringed())
+	_t.eq("near the boss the arrowheads stand alone, and the ring comes back with room to spare", rings, [true, false, false, true])
 	_hold(away, 0.0, 0.6)
 	var mark: Rect2 = _spot.mark_box()
 	var plate := Rect2(mark.get_center() - Vector2(60.0, 10.0), Vector2(120.0, 30.0))
