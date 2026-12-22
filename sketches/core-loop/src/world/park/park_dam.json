@@ -5,7 +5,7 @@
  "time_of_day": "dawn",
  "spawn": {"at": [128, -450], "heading_deg": 0},
  "atlas": {"origin": [0, 0], "heading_deg": 0},
- "exit": {"kind": "launch", "speed_cruise": 1.0, "opens": "warden_broken", "river": {"foot": [0, 0, 581], "width_m": 84, "bend_m": 26, "rise_m": 147, "run_m": 122, "lift_mps": 38, "spill_mps": 19, "pickup_s": 20}},
+ "exit": {"kind": "launch", "speed_cruise": 1.0, "opens": "warden_broken", "river": {"foot": [0, 0, 581], "width_m": 84, "bend_m": 26, "rise_m": 147, "run_m": 122, "lift_mps": 38, "spill_mps": 19, "pickup_s": 20, "objective": "Ride the river up"}},
  "arrives": {"kind": "land", "speed_cruise": 0.8, "from": "camp gate"},
  "play_rect": [-238, -488, 500, 1248],
  "approach": {"to": "slag_bowl", "smoke": [1230, 2000], "far_card": {"at": [-820, 1300], "to": "park_flume", "size": [360, 130], "yaw_deg": 150}},

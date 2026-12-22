@@ -33,6 +33,7 @@ const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
+const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
@@ -458,9 +459,28 @@ func _on_stage_content_cleared(_reason: String) -> void:
 
 func _host_destructibles(map) -> void:
 	_release_destructibles()
-	var rows := _destructible_rows(map)
-	if rows.is_empty():
+	var raw_rows := _destructible_rows(map)
+	if raw_rows.is_empty():
 		return
+	var rows: Array = []
+	for item in raw_rows:
+		if not (item is Dictionary):
+			rows.append(item)
+			continue
+		var r: Dictionary = (item as Dictionary).duplicate(true)
+		if r.has("ground_offset") and terrain != null and r.get("at") is Array:
+			var p: Array = r["at"]
+			r["at"] = [float(p[0]), terrain.height(float(p[0]), float(p[2])) + float(r["ground_offset"]), float(p[2])]
+		if r.has("glb") and ParkTerrain.draw_regions:
+			var vis := PieceSurfaces.build_visual(r)
+			if vis != null:
+				r["visual"] = vis
+		if r.has("triggers_event"):
+			var ev_id := String(r["triggers_event"])
+			r["on_break"] = func(_id: String, _at: Vector3) -> void:
+				if events != null:
+					events.trigger_event(ev_id)
+		rows.append(r)
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
 	pieces.build({"destructible_rows": rows}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
