@@ -30,7 +30,12 @@ const COARSE_M := 8.0
 const CHUNK := 40
 const WALL_RISE_M := 24.0
 const INTO_ROCK_M := 22.0
-const FOOT_AIR_M := 13.0
+const FOOT_AIR_M := 17.0
+## The last metres before the wall the roof hangs down like a curtain, steeper than the sun stands,
+## so neither the seam nor a line of sun along the top of the wall is ever seen.
+const CURTAIN_M := 12.0
+const CURTAIN_FROM_M := 15.0
+const CURTAIN_LOW_M := 7.0
 const LEDGE_M := 4.5
 const RIM_SIDES := 48
 ## The opening a loose slab fills, hidden behind the slab's ragged rim, and how far the low roof round it reaches.
@@ -154,6 +159,8 @@ func ceiling(x: float, z: float) -> float:
 	var beds := air / LEDGE_M
 	air = lerpf(air, LEDGE_M * (floorf(beds) + smoothstep(0.62, 1.0, beds - floorf(beds))), 0.8)
 	air += (_small.get_noise_2d(x, z) + 0.6) * -2.6 * (0.3 + 0.7 * open)
+	if wall < CURTAIN_FROM_M:
+		air = maxf(air - CURTAIN_M * (1.0 - smoothstep(4.0, CURTAIN_FROM_M, wall)), minf(air, CURTAIN_LOW_M))
 	var y := floor_at(z) + air
 	for slab: Dictionary in _slabs:
 		var off := Vector2(x, z).distance_to(slab["at"])
