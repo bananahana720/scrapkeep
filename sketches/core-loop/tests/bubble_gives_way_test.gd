@@ -121,15 +121,13 @@ func _wardens_line() -> void:
 	_bubble._process(DT)
 	_t.check("W2 the hello goes down for the card", not _bubble.visible and not _bubble._exchange.is_empty(),
 		"bubble '%s', hello lines %d" % [_bubble.text, _bubble._exchange.size()])
-	_t.check("W2b the card introduces the Warden: the line is not queued to be written", not line.is_empty()
-			and _bubble._intro_queue.is_empty() and _bubble._intros_played.has("1-2/warden"),
-		"queued %d, played %s" % [_bubble._intro_queue.size(), _bubble._intros_played.keys()])
 	_beat.stop_all()
 	_bubble._process(DT)
 	_t.check("W3 the card gone, the hello is back at its line", _bubble.visible and _bubble.text == hello, "bubble '%s'" % _bubble.text)
 	for i in _bubble._exchange.size():
 		_press("cl_interact")
-	_t.check("W3b nothing follows the hello's last line", not _bubble.visible, "bubble '%s'" % _bubble.text)
+	_t.check("W3b the card introduced the Warden: no written line follows the hello", not line.is_empty() and not _bubble.visible,
+		"bubble '%s'" % _bubble.text)
 	_write_wardens_line()
 	_t.check("with no name card the Warden's line is written", _showing(line), "bubble '%s'" % _bubble.text)
 	_t.check("the beat stands in for any card", _beat.play(BEAT) and _game.presentation.reading())
@@ -208,11 +206,12 @@ func _boss_line() -> void:
 	var line := _intro("1-2", "brindle", _game.run.class_id())
 	_game.events.boss_arena_entered.emit()
 	_t.check("B1 the boss's name card introduces them: no written line beside it", not line.is_empty()
-			and _game.presentation.introducing(false) and not _showing(line) and _bubble._intro_queue.is_empty()
-			and _bubble._intros_played.has("1-2/boss"), "bubble '%s', queued %d" % [_bubble.text, _bubble._intro_queue.size()])
+			and _game.presentation.introducing(false) and not _showing(line), "bubble '%s'" % _bubble.text)
 	_beat.stop_all()
 	_bubble.stand_down()
 	_game.ctx.screen_busy.drop_all()
+	_bubble._process(DT)
+	_t.check("B1b nor after it", not _showing(line), "bubble '%s'" % _bubble.text)
 	# A written line, with a hello waiting for the card.
 	var written := _intro("1-2", "warden")
 	_beat.play(BEAT)
