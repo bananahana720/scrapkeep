@@ -18,6 +18,7 @@ extends SceneTree
 # PLANT --plant-stop  -> (b) a slab stands in the trough, and (e) the ball runs into it
 # PLANT --plant-late  -> (c) the run takes longer than 9 s
 # PLANT --plant-short -> (d) the last slab falls short of the ledge
+# PLANT --plant-walls -> (k) walls drawn whole hide the slabs from the ride
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -38,6 +39,9 @@ const PARK := "res://src/world/park/park_flume.json"
 const ALL_DOWN_S := 9.0
 const LANES := [-3.0, 0.0, 3.0]
 const SPEEDS := [14.0, 24.0]
+const EYE_UP_M := 4.0
+const EYE_STEP_M := 20.0
+const SEEN_RAYS := 3
 
 
 # Holds the stick toward a point on the ground.
@@ -559,10 +563,55 @@ func _drawn() -> void:
 		# Godot draws the side from which a triangle's corners run clockwise.
 		up += int((corners[i + 2] - corners[i]).cross(corners[i + 1] - corners[i]).normalized().y > 0.7)
 	t.check("(k) the trough's floor is drawn facing the ball", up * 20 > corners.size() / 3, "%d of %d faces" % [up, corners.size() / 3])
+	_sightlines(corners)
 	chute.free()
 	pieces.free()
 	run.free()
 	_ran.append("_drawn")
+
+
+# From a ball's eye somewhere on the ride, what stands beside it shows past the trough's walls.
+func _sightlines(drawn: PackedVector3Array) -> void:
+	var trough = FlumeChute.trough_of(chute_row)
+	if T.plant_active("--plant-walls"):
+		drawn = trough.piece(0.0, trough.line.total).faces
+	var fall := DominoFall.new(row, ground)
+	var hidden := []
+	for i in fall.slabs.size():
+		var best := 0
+		var d := 0.0
+		while d < trough.line.total and best < SEEN_RAYS:
+			var eye: Vector3 = trough.line.at(d) + Vector3.UP * EYE_UP_M
+			var clear := 0
+			for up: float in [30.0, 40.0, 48.0]:
+				for across: float in [-4.0, 0.0, 4.0]:
+					clear += int(_sees(eye, fall.pose(i, 0.0) * Vector3(across, up, 0.0), drawn))
+			best = maxi(best, clear)
+			d += EYE_STEP_M
+		if best < SEEN_RAYS:
+			hidden.append("slab %d %d/9" % [i + 1, best])
+	t.check("(k) every slab's upper half shows from the ride", hidden.is_empty(), str(hidden))
+	# The lit window of the house the last slab leads to, from anywhere along the second stretch.
+	var at: Array = row.house.at
+	var window := Vector3(float(at[0]) - 1.4, float(ground.call(at[0], at[1])) + 2.3, float(at[1]) - 2.6)
+	var from := []
+	for d in range(200, int(trough.line.total), 20):
+		var eye: Vector3 = trough.line.at(d) + Vector3.UP * EYE_UP_M
+		if _sees(eye, window, drawn):
+			from.append(d)
+	t.check("(k) the lit window shows from the trough", from.size() >= 2, "from %s" % [from])
+
+
+# Nothing of the drawn trough nor of the ground stands between the two points.
+func _sees(eye: Vector3, at: Vector3, drawn: PackedVector3Array) -> bool:
+	for step in range(1, 100):
+		var p := eye.lerp(at, step / 100.0)
+		if float(ground.call(p.x, p.z)) > p.y:
+			return false
+	for i in range(0, drawn.size(), 3):
+		if Geometry3D.segment_intersects_triangle(eye, at, drawn[i], drawn[i + 1], drawn[i + 2]) != null:
+			return false
+	return true
 
 
 # Every check above hands the set pieces their ground itself. This one boots the game, so the world's own ground and

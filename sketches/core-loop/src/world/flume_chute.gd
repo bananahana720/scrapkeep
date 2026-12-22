@@ -22,6 +22,10 @@ const LOG_M := Vector3(6.6, 1.2, 1.1)
 const TRICKLE_M := 2.6
 const FLING_S := 2.6
 const VIEW_END_M := 700.0
+# A wall this high would hide everything beside the ride. Above this lean only the rail planks are drawn, so what
+# stands out there shows between them; the wall the ball rides stays whole.
+const SOLID_DEG := 60.0
+const RAILS := [0, 2, Trough.PROFILE - 3, Trough.PROFILE - 1]
 
 var trough: Trough
 
@@ -149,13 +153,19 @@ func _add_body(title: String, faces: PackedVector3Array) -> void:
 
 # The shell is seen from inside by the ball and from below by everyone else, and the timber's material draws one side
 # only: each face goes in twice, wound and lit for its own side.
-static func _two_sided(shell: Array) -> Array:
+static func _two_sided(shell: Array, arc_deg: float) -> Array:
 	var faces: PackedVector3Array = shell[Mesh.ARRAY_VERTEX]
 	var tones: PackedColorArray = shell[Mesh.ARRAY_COLOR]
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	for i in range(0, faces.size(), 3):
+		# Six corners to a stave's length of one plank, the planks in order across the profile.
+		@warning_ignore("integer_division")
+		var plank := (i / 6) % Trough.PROFILE
+		var lean := absf((plank + 0.5) / Trough.PROFILE * 2.0 - 1.0) * arc_deg
+		if lean > SOLID_DEG and plank not in RAILS:
+			continue
 		var out := (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).normalized()
 		for corner: int in [0, 1, 2, 0, 2, 1]:
 			points.append(faces[i + corner])
@@ -171,7 +181,7 @@ static func _two_sided(shell: Array) -> Array:
 
 
 func _show_shell(shell: Array) -> void:
-	var arrays := _two_sided(shell)
+	var arrays := _two_sided(shell, trough.arc_deg)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var view := MeshInstance3D.new()

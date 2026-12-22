@@ -18,6 +18,7 @@ const ENTRY_MPS := 14.0
 const DRIVE_S := 36.0
 const AFTER_FALL_S := 3.0
 const CLIMB_S := 14.0
+const LOOK_ASIDE := deg_to_rad(55.0)
 const CLIMB_FROM_M := 40.0
 const CLIMB_AIM_M := 14.0
 const CLIMB_MPS := 14.0
@@ -124,7 +125,11 @@ func _film() -> void:
 		var ball: Vector3 = _game.player.shown_position()
 		var d: float = line.locate(ball).x
 		steer.target = line.at(d + AHEAD_M) if d < line.total - AHEAD_M else YARD_AT
-		_look(steer.target - ball, step)
+		var way: Vector3 = steer.target - ball
+		# While the row is going over the player turns to watch the one that is falling; the stick still follows the trough.
+		if run.knocked() and run.lying() < run.count():
+			way = _turned(way, run.transform_of(run.lying()) * Vector3(0.0, DominoFall.HEIGHT_M * 0.5, 0.0) - ball)
+		_look(way, step)
 		if int(time) > said:
 			said = int(time)
 			print("DRIVE t=%d d=%.0f at=(%.0f,%.0f,%.0f) v=%.1f slabs_down=%d" % [said, d, ball.x, ball.y, ball.z,
@@ -134,6 +139,13 @@ func _film() -> void:
 
 func _look(way: Vector3, step: float) -> void:
 	_game.ctx.camera.yaw = lerp_angle(_game.ctx.camera.yaw, atan2(-way.x, -way.z), 1.0 - exp(-2.5 * step))
+
+
+# `way` swung toward `seen`, no further than a player glances aside while rolling.
+func _turned(way: Vector3, seen: Vector3) -> Vector3:
+	var flat := Vector2(way.x, way.z)
+	flat = flat.rotated(clampf(flat.angle_to(Vector2(seen.x, seen.z)), -LOOK_ASIDE, LOOK_ASIDE))
+	return Vector3(flat.x, 0.0, flat.y)
 
 
 # The cut: the ball rolls at the fallen last slab, up it, and into what stands on the ledge.
@@ -198,9 +210,9 @@ func _stills() -> void:
 		await process_frame
 	var last: Vector3 = run.fall.slabs[run.count() - 1].pivot
 	var ledge := Vector3(-308.5, 70.0, -205.6)
-	var eye: Vector3 = last + (last - ledge).normalized() * 34.0 + Vector3(14.0, 0.0, 0.0)
-	eye.y = _game.ctx.terrain.height(eye.x, eye.z) + 9.0
-	await _shot(cam, "4_last_slab_and_window", eye, ledge, 55.0)
+	var eye: Vector3 = ledge.lerp(last, 1.2) + Vector3(20.0, 0.0, 0.0)
+	eye.y = ledge.y + 14.0
+	await _shot(cam, "4_last_slab_and_window", eye, ledge.lerp(last, 0.35), 60.0)
 
 
 func _shot(cam: Camera3D, id: String, eye: Vector3, at: Vector3, fov: float, frames := 30) -> void:
