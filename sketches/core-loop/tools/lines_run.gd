@@ -83,6 +83,7 @@ func _hook() -> bool:
 	if lines == null or workshop == null or workshop.bubble == null:
 		return false
 	var bubble = workshop.bubble
+	lines.logging = true
 	bubble.said.connect(func(mood: String):
 		var pick: Dictionary = lines.director.last_pick
 		if not pick.is_empty() and pick != _pick:

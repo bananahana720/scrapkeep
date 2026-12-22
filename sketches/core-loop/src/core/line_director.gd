@@ -5,8 +5,15 @@ extends RefCounted
 # voices the row. A moment waits a few seconds for a free instant and is then gone, so no
 # line is ever saved up. Silence is the normal state.
 
-# A moment that was let go without a line, and what stood in its way last.
+# A moment that was let go without a line, and in one word what stood in its way last: resting,
+# hit, arrived, speaking, air, share, answered, opening, odds, nofit, screen, fight, outranked,
+# hush, cut, left (the park, before anything had stood in its way) or what its owner gave forget().
 signal dropped(moment: String, why: String)
+# A line was chosen to be shown now.
+signal picked(id: String, moment: String)
+
+# What a waiting moment says of itself before anything has stood in its way.
+const UNTRIED := "busy"
 
 const RunFacts := preload("res://src/core/run_facts.gd")
 const MomentRows := preload("res://src/core/moment_rows.gd")
@@ -110,7 +117,8 @@ func start_run(run_seed: int, run_no: int, heard_so_far: Dictionary) -> void:
 # A new park, or the same one again: what happened before it is over.
 func enter_place() -> void:
 	for moment in _waiting:
-		dropped.emit(moment, "left the park")
+		var why := String(_waiting[moment].why)
+		dropped.emit(moment, "left" if why == UNTRIED else why)
 	_waiting.clear()
 	_place_age = 0.0
 
@@ -119,7 +127,7 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 	if quiet.is_valid() and quiet.call():
 		dropped.emit(moment, "hush")
 	elif MOMENTS.has(moment):
-		_waiting[moment] = {"age": 0.0, "detail": detail, "why": "no free instant"}
+		_waiting[moment] = {"age": 0.0, "detail": detail, "why": UNTRIED}
 
 
 # Chooses a moment's line as it happens, for an owner that has to act on it, and keeps it for the
@@ -133,7 +141,7 @@ func choose(moment: String, detail: Dictionary, scene: Dictionary) -> Dictionary
 	var fitting := _in_turn(moment, rule, scene).filter(func(row): return _fits(row, rule, facts, scene)) \
 		.map(func(row): return _ranked(row, moment, rule))
 	if fitting.is_empty():
-		dropped.emit(moment, "no line fits")
+		dropped.emit(moment, "nofit")
 		_waiting.erase(moment)
 		return {}
 	fitting.sort_custom(_before)
@@ -150,7 +158,10 @@ func drop_all(why: String) -> void:
 	_last = {}
 
 
-func forget(moment: String) -> void:
+# Lets a moment go, with the word for why if it is one that was owed an answer.
+func forget(moment: String, why := "") -> void:
+	if why != "" and _waiting.has(moment):
+		dropped.emit(moment, why)
 	_waiting.erase(moment)
 
 
@@ -181,6 +192,7 @@ func cut() -> void:
 	_last_speaker = ""
 	_again.append({"row": row, "moment": _last.moment})
 	_rest = minf(_rest, CUT_REST)
+	dropped.emit(_last.moment, "cut")
 	_last = {}
 
 
@@ -230,7 +242,7 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	var alone := _waiting.keys().filter(func(m): return MOMENTS[m].get("alone", false))
 	var blocker := _blocker(scene, not alone.is_empty())
 	# A boss does not sit out the rest after somebody's line, only its own gap.
-	if blocker == "resting after a line":
+	if blocker == "resting":
 		alone = _waiting.keys().filter(func(m): return MOMENTS[m].get("boss", false))
 		if not alone.is_empty():
 			blocker = _blocker(scene, true)
@@ -247,14 +259,14 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 # What stands in the way of any line at all, or "".
 func _blocker(scene: Dictionary, past_rest: bool) -> String:
 	if _rest > 0.0 and not past_rest:
-		return "resting after a line"
+		return "resting"
 	if _since_hit < HIT_QUIET:
-		return "just hit"
+		return "hit"
 	if _place_age < PLACE_QUIET:
-		return "just arrived"
+		return "arrived"
 	if scene.get("speaking", false):
-		return "somebody speaking"
-	return "in the air or on a ride" if scene.get("aloft", false) else ""
+		return "speaking"
+	return "air" if scene.get("aloft", false) else ""
 
 
 # A line that was cut comes before anything new, once the screen is its own and no fight is on.
@@ -276,6 +288,7 @@ func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
 	_last = {"row": row, "moment": moment, "was": int(heard.get(row.id, -1))}
 	_again = _again.filter(func(kept): return kept.row.id != row.id)
 	heard[row.id] = _run_no
+	picked.emit(String(row.id), moment)
 	var marks: Array = recent.get(row.speaker, [])
 	marks.append(String(row.get("family", "")).split(";", false))
 	recent[row.speaker] = marks.slice(-KEPT)
@@ -299,14 +312,14 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 		var rule: Dictionary = MOMENTS[moment]
 		var why := ""
 		if _spent(moment, rule, scene):
-			why = "had its share for now"
+			why = "share"
 		elif _answered and _is_answer(rule):
-			why = "an answer came just before"
+			why = "answered"
 		elif moment == "pair_setup" and owed:
-			why = "the opening comes first"
+			why = "opening"
 		elif rule.get("odds", false) and not _odds(moment, scene):
-			why = "not in this run"
-		_waiting[moment].why = why if why != "" else "no line fits"
+			why = "odds"
+		_waiting[moment].why = why if why != "" else "nofit"
 		if why != "":
 			continue
 		var chosen = _waiting[moment].get("row")
@@ -320,9 +333,9 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 			var other_side := is_other_side(speaker)
 			var room := "free_urgent" if rule.get("in_fight", false) else ("free_fight" if other_side else "free")
 			if not scene.get(room, false):
-				_waiting[moment].why = "the screen is taken"
+				_waiting[moment].why = "screen"
 			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side):
-				_waiting[moment].why = "in a fight"
+				_waiting[moment].why = "fight"
 			else:
 				candidates.append(_ranked(row, moment, rule))
 	if candidates.is_empty():
@@ -339,7 +352,8 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 	for moment in _waiting.keys():
 		if moment == best.moment or not MOMENTS[moment].get("first", false):
 			if moment != best.moment:
-				dropped.emit(moment, "%s was picked" % row.id)
+				var fitted := candidates.any(func(c): return c.moment == moment)
+				dropped.emit(moment, "outranked" if fitted else String(_waiting[moment].why))
 			_waiting.erase(moment)
 	return row
 

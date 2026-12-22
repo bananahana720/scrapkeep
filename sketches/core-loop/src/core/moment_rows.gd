@@ -31,7 +31,7 @@ const ROWS := {
 	"turn": {"rank": 99, "wait": 60.0, "first": true, "set_piece": true, "fixed": true, "odds": true, "must_read": true,
 		"hush": {"tally": 60.0}},
 	"opening": {"rank": 98, "wait": 2.0, "first_call": true, "set_piece": true, "fixed": true, "must_read": true},
-	"low_health": {"rank": 95, "wait": 4.0, "in_fight": true, "per_act": 1, "set_piece": true, "words": 8},
+	"low_health": {"rank": 95, "wait": 10.0, "in_fight": true, "per_act": 1, "set_piece": true, "words": 8},
 	"boss_beat": {"rank": 90, "wait": 3.0, "set_piece": true, "boss": true},
 	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true},
 	"pair_setup": {"rank": 85, "wait": 8.0, "set_piece": true, "fixed": true, "odds": true, "must_read": true},

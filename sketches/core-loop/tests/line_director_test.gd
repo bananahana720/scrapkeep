@@ -255,7 +255,7 @@ func _late_is_gone() -> void:
 		var said := _play(director, 3.0, _scene({"aloft": true}), 1.0 / hz)
 		said.append_array(_play(director, 60.0, _scene(), 1.0 / hz))
 		_t.eq("a line that waited too long is dropped at %d Hz" % int(hz), said, [])
-		_t.eq("and it says why at %d Hz" % int(hz), let_go, ["flight_long: in the air or on a ride"])
+		_t.eq("and it says why at %d Hz" % int(hz), let_go, ["flight_long: air"])
 		director.notice("flight_long")
 		said = _play(director, 1.5, _scene({"aloft": true}), 1.0 / hz)
 		said.append_array(_play(director, 0.2, _scene(), 1.0 / hz))

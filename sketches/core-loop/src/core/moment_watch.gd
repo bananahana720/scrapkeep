@@ -13,6 +13,7 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const Hush := preload("res://src/core/hush.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 
 # The boss at the end of each world, by the id its lines speak under, and the place its arena
 # is to a line.
@@ -55,6 +56,9 @@ const PACK_M := 30.0
 
 var director: Director
 var memory := LineMemory.blank()
+# Writes one line into the game log for every line said and every moment let go. For agent play
+# and tests, never for a player.
+var logging := false
 
 var _quiet_scene := Hush.new()
 var _boss_phase := 1
@@ -93,6 +97,9 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	_quiet_scene.setup(events)
 	_quiet_scene.began.connect(_on_hush)
 	director.quiet = _quiet_scene.hushed
+	logging = game.get("test_mode") == true or AppShell.flag_value("--agent-play=", "", true) != ""
+	director.picked.connect(func(id: String, moment: String): _log("[said] %s %s" % [id, moment]))
+	director.dropped.connect(func(moment: String, why: String): _log("[silent] %s %s" % [moment, why]))
 	events.boss_arena_entered.connect(func(): _boss_phase = 1)
 	events.stage_entered.connect(_on_stage_entered)
 	events.beacon_unsealed.connect(func(_stage: int): _note_warden())
@@ -199,6 +206,11 @@ func fell(at: Vector3, caught_by_net: bool) -> void:
 	_spoiled = true
 
 
+func _log(line: String) -> void:
+	if logging:
+		print(line)
+
+
 func _physics_process(delta: float) -> void:
 	step(delta)
 
@@ -212,6 +224,9 @@ func step(delta: float) -> void:
 	_watch_fights()
 	_watch_opening()
 	_watch_reading(delta)
+	# Nobody warns of a hull that has been mended since.
+	if director.is_waiting("low_health") and _run().hp >= _run().max_hp * LOW_HULL:
+		director.forget("low_health", "mended")
 	var row := director.step(delta, _scene() if director.waiting() else {})
 	if row.is_empty():
 		return
