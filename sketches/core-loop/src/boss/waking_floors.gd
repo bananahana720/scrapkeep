@@ -13,11 +13,16 @@ const LEAVES := 6
 const RING := 18.0
 const ARC := TAU / LEAVES
 const WARN := 1.0
-const BROOM_RATE := TAU / 10.0
+const BROOM_RATE := TAU / 14.0
+const REVERSE_TIME := 1.5
+const TEARS := 5
+const FIRST_PASS := 3
+const THROWN := 5
 const RAMP_WIDTH := 13.0
-const RAMP_RUN := 24.0
-const RAMP_HEIGHT := 5.0
-const ENTRY := 25.0
+const RAMP_ARC := TAU * 5.0 / 6.0
+const RAMP_HEIGHT := 10.0
+const ENTRY := 21.5
+const RAMP_STEPS := 48
 const PATCH_SECONDS := 12.0
 
 enum { WHOLE, CRACK, TORN, PATCH, OPEN }
@@ -30,6 +35,9 @@ var repairs: Array[int] = []
 var fitted := 0.0
 var broom := 0.0
 var swept := 0
+var reversing := 0.0
+var direction := 1.0
+var ride_angle := 0.0
 var ramp_line := Vector3.BACK
 var riding := false
 var opening := -1
@@ -177,9 +185,9 @@ func ready(i: int) -> bool:
 		1:
 			return leaves[i] == CRACK and hump.distance_to(target(i)) <= 8.0
 		2:
-			return leaves[i] == TORN and repairs.size() >= 3
+			return leaves[i] == TORN and repairs.size() >= TEARS
 		3:
-			return swept >= 3 and leaves[i] == TORN
+			return swept >= THROWN and leaves[i] == TORN
 	return false
 
 
@@ -235,7 +243,10 @@ func tick(dt: float, ball: Vector3) -> String:
 			fitted = 0.0
 			cue = "patch"
 	if k == 3 and age >= 2.0:
-		broom = (age - 2.0) * BROOM_RATE
+		if reversing > 0.0:
+			reversing = maxf(0.0, reversing - dt)
+			return cue
+		broom += dt * broom_rate()
 		for i in LEAVES:
 			if leaves[i] == CRACK and absf(angle_difference(broom, i * ARC)) < 0.055:
 				leaves[i] = TORN
@@ -243,6 +254,10 @@ func tick(dt: float, ball: Vector3) -> String:
 				swept += 1
 				_progress()
 				cue = "sweep"
+				if swept == FIRST_PASS:
+					direction = -1.0
+					reversing = REVERSE_TIME
+					cue = "reverse"
 	if k == 0 or k == 3:
 		return cue
 	if bite_left > 0.0:
@@ -285,17 +300,31 @@ func work_at() -> Vector3:
 	return hump
 
 
+func broom_rate() -> float:
+	return BROOM_RATE if direction > 0.0 else -BROOM_RATE * 1.3
+
+
+func ramp_at(angle: float) -> Vector3:
+	return ramp_line.rotated(Vector3.UP, angle) * ENTRY + Vector3.UP * RAMP_HEIGHT * angle / RAMP_ARC
+
+
+func ramp_angle(p: Vector3) -> float:
+	return fposmod(atan2(p.x, p.z) - atan2(ramp_line.x, ramp_line.z), TAU)
+
+
 func ramp_height(p: Vector3) -> float:
-	var along := ENTRY - p.dot(ramp_line)
-	if absf(p.dot(ramp_line.cross(Vector3.UP))) > RAMP_WIDTH * 0.5 or along < 0.0 or along > RAMP_RUN:
+	var a := ramp_angle(p)
+	if absf(Vector2(p.x, p.z).length() - ENTRY) > RAMP_WIDTH * 0.5 or a > RAMP_ARC:
 		return 0.0
-	return along * RAMP_HEIGHT / RAMP_RUN
+	return RAMP_HEIGHT * a / RAMP_ARC
 
 
 func ride(p: Vector3, grounded: bool) -> bool:
 	var h := ramp_height(p)
-	if h <= 0.0 or p.y < h - 0.2 or p.y > h + 2.5:
+	if h <= 0.0 or p.y < h - 0.2 or p.y > h + 3.0:
 		riding = false
 	elif grounded and h < 2.0:
 		riding = true
-	return riding and h > RAMP_HEIGHT - 0.6
+	if riding:
+		ride_angle = ramp_angle(p)
+	return riding and ride_angle > RAMP_ARC - 0.17

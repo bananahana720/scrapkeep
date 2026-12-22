@@ -12,10 +12,13 @@ uniform int pattern;
 uniform int seam;
 uniform vec2 impact;
 uniform float strength;
+uniform vec2 crown = vec2(100.0);
+uniform vec2 brush = vec2(0.0);
 varying vec3 pos;
 
 void vertex() {
 	pos = VERTEX;
+	VERTEX.y += 0.68 * (1.0 - smoothstep(1.5, 9.5, distance(pos.xz, crown)));
 }
 
 float line(float d, float width) {
@@ -38,7 +41,8 @@ void fragment() {
 	float rib = min(abs(mod(rad + 3.0, 6.0) - 3.0), rim);
 	float aperture = min(web - gauge, rib - 0.37);
 	float wear = texture(rough, uv).r;
-	float dark = smoothstep(0.0, 0.14, aperture);
+	float dark = smoothstep(-0.08, 0.08, aperture);
+	if (aperture > 0.03 && pos.y > -0.05) { discard; }
 	vec2 delta = p - impact;
 	float theta = atan(delta.y, delta.x);
 	float dist = length(delta);
@@ -60,10 +64,13 @@ void fragment() {
 	albedo *= 1.0 - 0.85 * dark;
 	albedo += line(abs(aperture), 0.024) * 0.075;
 	float hot = line(abs(split - 0.23), 0.07) * fissure;
-	ALBEDO = mix(albedo, vec3(0.018, 0.009, 0.005), fissure);
+	vec2 blade = p - vec2(0.32, -0.35);
+	float shade = 1.0 - smoothstep(0.85, 2.05, length(blade - brush * clamp(dot(blade, brush), 0.0, 27.0)));
+	ALBEDO = mix(albedo, vec3(0.018, 0.009, 0.005), fissure) * (1.0 - 0.76 * shade);
 	NORMAL_MAP = texture(surface_normal, uv).rgb;
 	NORMAL_MAP_DEPTH = 0.86;
 	ROUGHNESS = clamp(wear, 0.43, 0.95);
 	METALLIC = max(metal, 0.54 * line(rib, 0.29));
-	EMISSION = strength * (vec3(0.97, 0.24, 0.035) * hot + vec3(0.18,0.09,0.023) * line(abs(rim - 0.46), 0.09));
+	float shine = 1.0 - smoothstep(2.0, 9.0, distance(p, crown));
+	EMISSION = strength * (vec3(1.0, 0.33, 0.045) * shine * (0.32 + 0.82 * dark) + vec3(0.97, 0.24, 0.035) * hot + vec3(0.18,0.09,0.023) * line(abs(rim - 0.46), 0.09));
 }

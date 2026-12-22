@@ -3346,29 +3346,29 @@ func _fight_sorter(boss, delta: float) -> void:
 	flat.y = 0.0
 	if _sieve_phase != boss.phase:
 		_sieve_phase = boss.phase
-		_sieve_leaf = posmod(f.sector(flat) + seed_value % 3 - 1, f.LEAVES)
+		var turn := int(seed_value / pow(3, boss.phase - 1)) % 3
+		_sieve_leaf = posmod(f.sector(flat) + turn - 1, f.LEAVES)
 		_sieve_approach = false
 	var target: Vector3
 	var slam := false
 	if boss.phase == 4:
-		var line: Vector3 = f.ramp_line
-		var across := line.cross(Vector3.UP)
-		var lateral := absf(flat.dot(across))
-		if flat.dot(line) > 22 and lateral < 5:
+		var angle: float = f.ramp_angle(flat)
+		if f.riding or (angle < 0.45 and absf(flat.length() - f.ENTRY) < 4.0):
 			_sieve_approach = true
-		if flat.dot(line) < -3.0 or lateral > 8:
+		if not f.riding and angle > 0.9 and angle < TAU - 0.45:
 			_sieve_approach = false
-		target = line * (-24.0 if _sieve_approach or f.riding else 27.0)
-		if not _sieve_approach and not f.riding and flat.dot(line) < 18.0:
-			# Go around the raised end instead of driving beneath the ramp.
-			var side := -1.0 if flat.dot(across) < 0.0 else 1.0
-			target = across * side * 15.0 + line * (23.0 if lateral > 9.0 else 0.0)
+		if _sieve_approach:
+			target = f.ramp_at(angle + 0.49)
+		else:
+			target = f.ramp_at(-0.22)
+			if flat.distance_to(target) < 4.0:
+				_sieve_approach = true
 		_goal = "ride wreckage" if _sieve_approach else "line up ramp"
 	else:
 		if boss.phase == 1 and f.leaves.has(f.CRACK):
 			_sieve_leaf = f.leaves.find(f.CRACK)
 		elif boss.phase == 2:
-			if f.repairs.size() >= 3:
+			if f.repairs.size() >= f.TEARS:
 				_sieve_leaf = f.repairs.back()
 			elif f.leaves[_sieve_leaf] == f.TORN:
 				_sieve_leaf = posmod(_sieve_leaf + 2, f.LEAVES)
@@ -3377,7 +3377,7 @@ func _fight_sorter(boss, delta: float) -> void:
 					if _sieve_leaf < 0:
 						_sieve_leaf = f.leaves.find(f.PATCH)
 		elif boss.phase == 3:
-			if f.swept >= 3:
+			if f.swept >= f.THROWN:
 				_sieve_leaf = f.leaves.find(f.TORN)
 			elif f.leaves[_sieve_leaf] != f.WHOLE and f.leaves.has(f.WHOLE):
 				_sieve_leaf = f.leaves.find(f.WHOLE)
@@ -3386,7 +3386,7 @@ func _fight_sorter(boss, delta: float) -> void:
 		if boss.phase == 1 and not slam and f.leaves[_sieve_leaf] == f.CRACK:
 			target += f.spoke(_sieve_leaf).cross(Vector3.UP) * (8.0 if fmod(f.age, 4.0) < 2.0 else -8.0)
 		elif not slam and flat.distance_to(target) < 6.0:
-			if f.leaves[_sieve_leaf] == f.WHOLE and player.planar_velocity().length() < 14.0:
+			if f.leaves[_sieve_leaf] in [f.WHOLE, f.PATCH] and player.planar_velocity().length() < 14.0:
 				slam = true
 			else:
 				target = -target

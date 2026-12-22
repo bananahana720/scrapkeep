@@ -174,19 +174,27 @@ func _sorter(hz: int) -> void:
 	_t.eq("first hole patched", f.leaves[2], Floors.PATCH)
 	f.tick(dt, -a)
 	_t.check("a patched leaf tears with one slow ram", f.strike(a, false, 9) and f.leaves[2] == Floors.TORN)
-	for i in [3, 4]:
+	for i in [3, 4, 5, 0]:
 		for n in 2:
 			f.strike(Floors.spoke(i) * 18.0, true, 0)
 	_t.check("break faster than repairs", f.strike(a, true, 0) and f.opening == 2)
 	f.descend(2)
 	for i in [1, 2, 3]:
 		f.strike(Floors.spoke(i) * 18.0, true, 0)
-	for j in 11 * hz:
+	for j in 12 * hz:
 		f.tick(dt, a)
 	_t.check("broom knocks out three fitters", f.swept == 3 and f.brood.count(Vector3.ZERO) == 3)
+	_t.check("reverse pass changes direction and keeps the deck locked", f.direction < 0.0 and not f.ready(2))
+	for i in [4, 5]:
+		f.strike(Floors.spoke(i) * 18.0, true, 0)
+	for j in 13 * hz:
+		f.tick(dt, a)
+	_t.check("return pass feeds two more fitters to the chute", f.swept == 5)
 	_t.check("the broom cannot drop the player", f.opening < 0 and f.strike(a, true, 0))
 	f.descend(3)
-	var crest := f.ramp_line * 2 + Vector3.UP * 5.8
+	var crest := f.ramp_at(Floors.RAMP_ARC - 0.06) + Vector3.UP
 	_t.check("no shortcut at the crest", not f.ride(crest, true))
-	f.ride(f.ramp_line * 23 + Vector3.UP, true)
+	for step in 1 + 8 * hz:
+		var angle := lerpf(0.1, Floors.RAMP_ARC - 0.21, step / float(8 * hz))
+		f.ride(f.ramp_at(angle) + Vector3.UP, true)
 	_t.check("a bottom-to-top ride lands the final hit", f.ride(crest, true))

@@ -10,6 +10,7 @@ const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 
 const BOSS_ID := "waking"
 const FLOOR_NAMES := ["Sweep", "Sort", "Throw out"]
+const CALLS := ["Slam a leaf", "Beat repairs", "Feed the broom", "Ride the ramp"]
 const FLOOR_WARN := WakingFloors.WARN
 const BANK_IN := 30.0
 const BANK_RISE := PAD_RADIUS - BANK_IN
@@ -42,6 +43,8 @@ var _swing_pass := -1
 func setup(ctx_ref) -> void:
 	super(ctx_ref)
 	name = "WakingBoss"
+	process_priority = 1
+	set_process(false)
 	ctx.events.slammed.connect(_slam_at)
 
 
@@ -82,6 +85,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_seat()
 	_phases = FightPhases.new(BOSS_ID, 4, BOSS_ID, ctx.events)
 	_phases.enter(1, 0.0)
+	warden.set_meta("plate_name", objective_text())
 	_dress = WakingDress.attach(self)
 	_arena_dress = ArenaWakingDress.attach(self)
 	_trace("start")
@@ -129,7 +133,7 @@ func _physics_process(delta: float) -> void:
 		_finishing += delta
 		_sieve.seat_bolt(_finishing / LAST_BOLT)
 		if _finishing >= LAST_BOLT:
-			_sound("clank", _center - floors.ramp_line + Vector3.UP * 5.0, 0.9)
+			_sound("clank", _center + floors.ramp_at(WakingFloors.RAMP_ARC), 0.9)
 			_restore_music()
 			_discover(CodexEntries.WAKING_FINAL_FLOOR, ball)
 			_trace("win")
@@ -145,7 +149,7 @@ func _physics_process(delta: float) -> void:
 	if floors.opening >= 0:
 		if clearance < -1.0:
 			_advance(phase + 1)
-	elif not _in_transition():
+	elif phase == 4 or not _in_transition():
 		_cue(cue, flat, clearance)
 		if not active():
 			return
@@ -209,14 +213,16 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 				_hurt(cue)
 		"patch", "sweep", "guide":
 			_sound("seal_ratchet", at + floors.work_at(), 1.1)
-	if phase == 3 and floors.age >= 3.0:
+		"reverse":
+			_sound("grown_rattle", at + floors.work_at(), 0.75)
+	if phase == 3 and floors.age >= 3.0 and floors.reversing <= 0.0:
 		var along := Vector3(sin(floors.broom), 0, cos(floors.broom))
 		var near := flat.distance_to(along * clampf(flat.dot(along), 9, 27)) < 1.65
 		var turn := floori(floors.broom / TAU)
-		if turn > _swing_pass:
+		if turn != _swing_pass:
 			_swing_pass = turn
 			_sound("scrap_rip", at + along * WakingFloors.RING, 0.7)
-		var riding_with: bool = ctx.player.planar_velocity().dot(along.rotated(Vector3.UP, PI * 0.5)) >= 13.5
+		var riding_with: bool = ctx.player.planar_velocity().dot(along.rotated(Vector3.UP, floors.direction * PI * 0.5)) >= 12.0
 		if near and not riding_with and clearance < 2.0 and clock - _last_broom > 2.0:
 			_last_broom = clock
 			_hurt("broom")
@@ -225,14 +231,13 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 func _hurt(kind: String) -> void:
 	var armored: bool = ctx.run.armor_mode and ctx.run.mass > 0.0
 	ctx.run.damage(ctx.run.max_hp * (0.1 if armored else 0.2), "waking_" + kind)
-	if active():
-		_trace("hit_" + kind)
+	_trace("hit_" + kind)
 
 
 func _trace(event: String) -> void:
 	if _trace_enabled:
-		print("SIEVE %d %.3f %d %s %.2f %.2f %s" % [Engine.get_process_frames(), clock, phase, event,
-			ctx.run.hp, _last_speed if event == "break" else ctx.player.planar_velocity().length(), str(ctx.player.shown_position() - _center)])
+		print("SIEVE %d %.3f %d %s %.2f %.2f %s armor=%.1f" % [Engine.get_process_frames(), clock, phase, event,
+			ctx.run.hp, _last_speed if event == "break" else ctx.player.planar_velocity().length(), str(ctx.player.shown_position() - _center), ctx.run.mass])
 
 
 func _audio():
@@ -252,18 +257,28 @@ func _finish() -> void:
 	var audio = _audio()
 	if audio != null and not audio.radio_silenced:
 		_silenced = true
+		set_process(true)
+		audio.set_radio_silenced(true)
+
+
+func _process(_delta: float) -> void:
+	# The radio replans every quarter second. Hold the cut after its
+	# plan until the last bolt seats without changing the listener's mix.
+	var audio = _audio()
+	if _silenced and audio != null and not audio.radio_silenced:
 		audio.set_radio_silenced(true)
 
 
 func _restore_music() -> void:
+	set_process(false)
 	if _silenced and _audio() != null:
 		_audio().set_radio_silenced(false)
 	_silenced = false
 
 
 func _seat() -> void:
-	var offset := floors.hump if phase < 4 else -floors.ramp_line * 4.0
-	warden.global_position = _deck() + offset + Vector3.UP * (-6.0 if phase < 4 else 1.6)
+	var offset := floors.hump if phase < 4 else floors.ramp_at(WakingFloors.RAMP_ARC)
+	warden.global_position = _deck() + offset + Vector3.UP * (-6.0 if phase < 4 else -2.0)
 
 
 func _advance(next: int) -> void:
@@ -278,6 +293,7 @@ func _advance(next: int) -> void:
 	if phase == 4:
 		_sieve.raise_ramp(floors.ramp_line)
 	_phases.enter(phase, clock)
+	warden.set_meta("plate_name", objective_text())
 	_show_preview(phase)
 	ctx.events.boss_phase_changed.emit(phase, floors.phase_name())
 	_trace("phase")
@@ -357,7 +373,7 @@ func plate_targets() -> Array[Dictionary]:
 
 
 func objective_text() -> String:
-	return "The Waking" if state == FIGHT else super()
+	return CALLS[phase - 1] if state == FIGHT else super()
 
 
 func _row() -> Dictionary:

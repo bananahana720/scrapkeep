@@ -44,5 +44,14 @@ func _run() -> void:
 		for i in 2:
 			t.near("one second marks", hits[i][2] - tells[i][2], 1.0, 0.02)
 			t.near("one fifth of hull", hits[i][1], game.run.max_hp * 0.2, 0.01)
+	game.run.armor_mode = true
+	game.run.mass = 800.0
+	boss.jump_to_phase(3)
+	player.reset_to(boss.arena_center() + Vector3.UP * 10 + Vector3.RIGHT * 18, Vector3.ZERO)
+	for tick in Engine.physics_ticks_per_second * 7:
+		await physics_frame
+	t.check("broom catches an idle ball on its first pass", hits.size() >= 3 and hits[2][0] == "waking_broom", str(hits))
+	if hits.size() >= 3:
+		t.near("armour halves the marked hit", hits[2][1], game.run.max_hp * 0.1, 0.01)
 	game.free()
 	quit(t.verdict())

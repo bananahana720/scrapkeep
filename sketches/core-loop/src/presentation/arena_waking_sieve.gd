@@ -29,13 +29,18 @@ const Dig := preload("res://src/presentation/dig_scenery.gd")
 const Guard := preload("res://src/core/flash_guard.gd")
 const Motion := preload("res://src/core/motion_prefs.gd")
 const SKINS := [
-	{"slot": "quarry_iron", "pitch": 0.86, "gauge": 0.21, "color": Color("d0efff")},
-	{"slot": "timber_strut", "pitch": 1.36, "gauge": 0.46, "color": Color("fff4c2")},
-	{"slot": "basalt_stone", "pitch": 3.2, "gauge": 0.73, "color": Color("ffa992")},
+	{"slot": "quarry_iron", "pitch": 1.08, "gauge": 0.20, "color": Color("d0efff")},
+	{"slot": "timber_strut", "pitch": 1.65, "gauge": 0.44, "color": Color("fff4c2")},
+	{"slot": "basalt_stone", "pitch": 3.2, "gauge": 0.87, "color": Color("ffa992")},
 ]
 const PAIRS := 12
 var _planks: StandardMaterial3D
 var _tip: Node3D
+var _shell: Node3D
+var _clutch: Node3D
+var _ore: Array[Node3D] = []
+var _hot := Palette.solid(Color("ff8736"), 2.4)
+
 var _trail: Node3D
 var _bolts: Array[Node3D] = []
 var _teeth: Array[Node3D] = []
@@ -96,16 +101,34 @@ static func _frame() -> ArrayMesh:
 
 
 func _tool_detail() -> void:
+	# Overlapping iron scales surround a hot flywheel below the actual holes.
+	_shell = Node3D.new()
+	_hump.add_child(_shell)
+	_nut(_shell, 7.5, Vector3.DOWN * 3.1, _dark)
+	for ring_radius in [4.4, 5.6, 6.9]:
+		_ring(_shell, ring_radius, Vector3.UP * 0.24, _hot)
+	for i in 16:
+		var angle := TAU * i / 16.0
+		var axis := Vector3(sin(angle), 0, cos(angle))
+		var scale_plate := _box(_shell, Vector3(1.54, 0.65, 5.6), axis * 5.4, _iron)
+		scale_plate.rotation = Vector3(0.26, angle, 0.0)
+		_nut(_shell, 0.32, axis * 5.3 + Vector3.UP * 0.47, _hot)
+	# Loose ore rides the grating, rising in a wave above the travelling head.
+	for i in 48:
+		var side := 0.15 + 0.19 * fposmod(i * 0.618, 1.0)
+		var rock := _box(_tools, Vector3(side * 1.5, side, side), Vector3.ZERO, _dark if i % 4 else _iron)
+		rock.rotation = Vector3(i, i * 1.3, i * 0.35)
+		_ore.append(rock)
 	# The moving crown pushes a row of captive pins out of their collars.
 	_tip = _nut(_hump, 2.3, Vector3.UP * 1.43, _iron)
 	_ring(_tip, 1.4, Vector3.UP * 0.78, _gold)
 	_nut(_tip, 0.76, Vector3.UP * 0.83, _dark)
 	for i in PAIRS:
 		var axis := Vector3.BACK.rotated(Vector3.UP, TAU * i / PAIRS)
-		var tooth := _box(_hump, Vector3(0.82, 1.35, 0.8), axis * 3.25, _iron)
+		var tooth := _box(_hump, Vector3(1.17, 2.24, 1.1), axis * 3.25, _iron)
 		tooth.rotation.y = TAU * i / PAIRS
 		_teeth.append(tooth)
-		var bolt := _nut(_hump, 0.24, axis * 4.35, _gold)
+		var bolt := _nut(_hump, 0.39, axis * 4.35, _gold)
 		_bolts.append(bolt)
 		var speck := _nut(_hump, 0.16 + 0.07 * (i % 3), axis * 4.7, _dark)
 		_dust.append(speck)
@@ -115,6 +138,15 @@ func _tool_detail() -> void:
 		for side in [-1, 1]:
 			_box(bug, Vector3(0.44, 0.64, 1.93), Vector3(side * 0.95, -0.19, 0), _iron)
 			_nut(bug, 0.18, Vector3(side * 0.53, 0.37, 0.8), _gold)
+	# Cast knuckle and two offset telescoping spars above the brush head.
+	_clutch = _nut(_broom, 1.8, Vector3(0, 1.65, 9.1), _iron)
+	_ring(_clutch, 1.25, Vector3.UP * 0.65, _hot)
+	_nut(_clutch, 0.78, Vector3.UP * 0.95, _dark)
+	for side in [-1, 1]:
+		_box(_broom, Vector3(0.74, 0.95, 10.0), Vector3(side * 0.65, 1.18, 4.5), _iron)
+		_box(_broom, Vector3(0.31, 0.5, 17.8), Vector3(side * 0.73, 1.32, 18.0), _gold)
+	for i in 6:
+		_box(_broom, Vector3(2.1, 1.16, 0.25), Vector3(0, 1.04, 10.3 + i * 3), _dark)
 	# Spring tines rake the loose metal ahead of the arm.
 	for i in 24:
 		var tine := _box(_broom, Vector3(0.34, 1.22, 0.43), Vector3(0.84, 0.65, 9.35 + i * 0.75), _iron)
@@ -140,6 +172,16 @@ func _tool_detail() -> void:
 func _working(f: Floors, k: int) -> void:
 	var t := f.age if not Motion.reduced_motion else 0.0
 	var warn := f.bite_left > 0.0
+	_shell.rotation.y = t * 0.46
+	_clutch.rotation.y = f.broom * 3.0
+	for i in _ore.size():
+		var rock := _ore[i]
+		rock.visible = k < 3
+		if k < 3:
+			var a := i * 2.4
+			var p := Vector3(sin(a), 0, cos(a)) * (7 + (i * 7) % 22)
+			var rise := 1.0 - smoothstep(3.0, 10.0, p.distance_to(f.hump))
+			rock.position = p + Vector3.UP * (0.14 + rise * (0.74 + absf(sin(9.0 * t + a)) * 0.86))
 	_tip.rotation.y = t * 0.52
 	_tip.position.y = 1.2 + 0.18 * sin(t * 4.0)
 	for i in PAIRS:
@@ -152,8 +194,8 @@ func _working(f: Floors, k: int) -> void:
 		_dust[i].position.y = 0.7 + 6.5 * lift * (1 - lift)
 	_trail.visible = k == 3
 	_chute.visible = k == 3
-	_trail.rotation.y = f.broom + Floors.BROOM_RATE
-	_broom.position.y = maxf(0, 2.0 - f.age) * 1.4
+	_trail.rotation.y = f.broom + f.broom_rate()
+	_broom.position.y = maxf(0, 2.0 - f.age) * 1.4 + sin(PI * f.reversing / Floors.REVERSE_TIME) * 2.5
 	_guide.visible = f.guided
 	_guide.position = f.work_at() + Vector3.UP * (_tools.position.y + 3.4 + sin(t * 4.0) * 0.6)
 	_guide.rotation.y = t * 1.8
@@ -175,8 +217,8 @@ func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> MeshInst
 
 func _ring(parent: Node3D, r: float, at: Vector3, mat: Material) -> MeshInstance3D:
 	var hoop := TorusMesh.new()
-	hoop.inner_radius = r - 0.25
-	hoop.outer_radius = r + 0.25
+	hoop.inner_radius = r - 0.11
+	hoop.outer_radius = r + 0.11
 	hoop.rings = 36
 	hoop.ring_segments = 6
 	return _mesh(parent, hoop, at, mat)
@@ -208,6 +250,16 @@ func build_floor(body: StaticBody3D, k: int, y: float, radius: float) -> void:
 		_planks = _metalwork("timber_strut")
 	var frame := Props.cached_mesh("waking_leaf_frame", _frame)
 	var shell := _surface(k)
+	# The layer beneath the visible grating stays dark until the fall.
+	var backing := CylinderMesh.new()
+	backing.top_radius = radius
+	backing.bottom_radius = radius
+	backing.height = 0.3
+	backing.radial_segments = 54
+	var well := Node3D.new()
+	body.add_child(well)
+	well.name = "CatchTray"
+	_mesh(well, backing, Vector3.UP * (y - 3.1), _dark)
 	for i in Floors.LEAVES:
 		var collision := CollisionShape3D.new()
 		collision.shape = wedge
@@ -223,7 +275,10 @@ func build_floor(body: StaticBody3D, k: int, y: float, radius: float) -> void:
 		_mesh(screen, frame, Vector3.ZERO, _iron)
 		screen.rotation.y = i * Floors.ARC
 		var center := Floors.spoke(i) * Floors.RING
-		var nut := _nut(leaf, 1.4, center, _gold)
+		var nut := _nut(leaf, 1.13, center, _iron)
+		_ring(nut, 0.78, Vector3.UP * 0.4, _gold)
+		_box(nut, Vector3(1.5, 0.14, 0.24), Vector3.UP * 0.43, _dark)
+		leaf.visible = k == 1
 		var ring := _ring(leaf, 3.8, center, _gold)
 		var staple := Node3D.new()
 		leaf.add_child(staple)
@@ -251,7 +306,13 @@ static func wedge_faces(points: PackedVector3Array) -> ArrayMesh:
 		var b := points[(i + 1) % points.size()]
 		var tris := [a, b, a + down, b, b + down, a + down]
 		if not a.is_zero_approx() and not b.is_zero_approx():
-			tris.append_array([b, a, Vector3.ZERO, a + down, b + down, down])
+			# Subdivide the casting so the advancing crown visibly bows its ribs.
+			for band in 20:
+				var outer := (band + 1) / 20.0
+				var inner := band / 20.0
+				tris.append_array([b * outer, a * outer, a * inner])
+				if band > 0:
+					tris.append_array([b * outer, a * inner, b * inner])
 		for p: Vector3 in tris:
 			st.set_uv(Vector2(p.x, p.z + p.y) / 4.0)
 			st.add_vertex(p)
@@ -281,8 +342,8 @@ func build_tools() -> void:
 	_ring(_hump, 3.2, Vector3.UP * 1.4, _dark)
 	_broom = Node3D.new()
 	_tools.add_child(_broom)
-	_box(_broom, Vector3(1.5, 1.2, 18), Vector3(0, 0.7, 18), _danger)
-	_box(_broom, Vector3(0.5, 0.5, 27), Vector3(0, 1.5, 13.5), _iron)
+	_box(_broom, Vector3(1.5, 1.15, 18), Vector3(0, 1.15, 18), _planks)
+	_box(_broom, Vector3(0.48, 0.21, 18), Vector3(0, 1.77, 18), _danger)
 	for i in 10:
 		_box(_broom, Vector3(0.6, 0.15, 1.6), Vector3(0, 0.1, 9.0 + 2 * i), _gold).rotation.y = 0.55
 	for i in Floors.LEAVES:
@@ -301,34 +362,50 @@ func build_tools() -> void:
 	_ramp.collision_mask = 0
 	add_child(_ramp)
 	_ramp.hide()
-	var length := Vector2(Floors.RAMP_RUN, Floors.RAMP_HEIGHT).length()
-	var size := Vector3(Floors.RAMP_WIDTH, Floors.THICKNESS, length)
-	var slope := atan2(Floors.RAMP_HEIGHT, Floors.RAMP_RUN)
-	var mid := Vector3(0, Floors.RAMP_HEIGHT * 0.5, Floors.ENTRY - Floors.RAMP_RUN * 0.5)
-	var box := BoxShape3D.new()
-	box.size = size
+	var faces := PackedVector3Array()
+	var step := Floors.RAMP_ARC / Floors.RAMP_STEPS
+	var pitch := atan2(Floors.RAMP_HEIGHT, Floors.ENTRY * Floors.RAMP_ARC)
+	for j in Floors.RAMP_STEPS:
+		var a := j * step
+		var b := a + step
+		var middle := (a + b) * 0.5
+		var lo := _edge(a, -1)
+		var hi := _edge(a, 1)
+		var lo_next := _edge(b, -1)
+		var hi_next := _edge(b, 1)
+		faces.append_array([lo, lo_next, hi, hi, lo_next, hi_next])
+		var frame := Basis(Vector3.UP, middle) * Basis(Vector3.BACK, pitch)
+		var at := _edge(middle, 0)
+		var plank := _planks if j % 3 else _dark
+		var size := Vector3(step * Floors.ENTRY, Floors.THICKNESS, Floors.RAMP_WIDTH)
+		var board := _box(_ramp, size, at - frame.y * size.y * 0.5, plank)
+		board.basis = frame
+		for side in [-1, 1]:
+			var edge: float = Floors.RAMP_WIDTH * side * 0.46
+			_box(board, Vector3(step * (Floors.ENTRY + edge) + 0.04, 0.72, 1.0), Vector3(0, 0.1, edge), _iron)
+			if j % 2 == 0:
+				_nut(board, 0.23, Vector3(0, 0.48, edge), _gold)
+				var arrow := _box(board, Vector3(0.36, 0.1, 5.4), Vector3(0, 0.49, side * 2.3), _mint)
+				arrow.rotation.y = -side * 0.42
+		if j % 4 == 2:
+			var rise := at.y + 0.4
+			_box(_ramp, Vector3(1.2, rise, 4.5), at - Vector3.UP * rise * 0.5, _iron).rotation.y = middle
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(faces)
+	shape.backface_collision = true
 	var collision := CollisionShape3D.new()
-	collision.shape = box
-	collision.rotation.x = slope
-	collision.position = mid - collision.basis.y * size.y * 0.5
+	collision.shape = shape
 	_ramp.add_child(collision)
-	var board := _box(_ramp, size, collision.position, _iron)
-	board.rotation.x = slope
-	for j in 16:
-		var wood := _planks if j % 3 != 0 else _dark
-		_box(board, Vector3(size.x - 0.55, 0.22, length / 16 - 0.06), Vector3(0, 0.34, (j - 7.5) * length / 16), wood)
-		for side in [-1, 1]:
-			_nut(board, 0.23, Vector3(side * 5.73, 0.54, (j - 7.5) * length / 16), _gold)
-	for side in [-1, 1]:
-		_box(board, Vector3(0.48, 0.56, length), Vector3(side * 6.25, 0.3, 0), _iron)
-	for j in 6:
-		for side in [-1, 1]:
-			var arrow := _box(board, Vector3(5.5, 0.1, 0.5), Vector3(side * 2.3, 0.51, j * 4 - 10), _mint)
-			arrow.rotation.y = -side * 0.45
-	_ring(_ramp, 1.6, Vector3(0, 5, -1), _iron)
-	_bolt = _nut(_ramp, 1.2, Vector3(0, 7.5, -1), _gold)
+	var end := _edge(Floors.RAMP_ARC, 0)
+	_ring(_ramp, 1.6, end, _iron)
+	_bolt = _nut(_ramp, 1.2, end + Vector3.UP * 2.5, _gold)
 	_nut(_bolt, 0.58, Vector3.DOWN * 1.2, _iron)
 	_box(_bolt, Vector3(1.2, 0.1, 0.21), Vector3.UP * 0.42, _iron)
+
+
+static func _edge(angle: float, side: int) -> Vector3:
+	var radial := Vector3(sin(angle), 0, cos(angle))
+	return radial * (Floors.ENTRY + side * Floors.RAMP_WIDTH * 0.5) + Vector3.UP * Floors.RAMP_HEIGHT * angle / Floors.RAMP_ARC
 
 
 func raise_ramp(line: Vector3) -> void:
@@ -338,7 +415,7 @@ func raise_ramp(line: Vector3) -> void:
 
 
 func seat_bolt(t: float) -> void:
-	_bolt.position.y = 5.0 + 2.5 * (1.0 - smoothstep(0.0, 1.0, t))
+	_bolt.position.y = Floors.RAMP_HEIGHT + 2.5 * (1.0 - smoothstep(0.0, 1.0, t))
 	_bolt.rotation.y = t * TAU
 
 
@@ -368,18 +445,27 @@ func pose(f: Floors, y: float) -> void:
 	if k == 0:
 		return
 	_hump.visible = k < 3
-	_hump.position = f.hump + Vector3.UP * (-0.85 + 0.25 * sin(f.age * 12.0))
+	_hump.position = f.hump + Vector3.UP * (-0.16 + 0.16 * sin(f.age * 6.0))
 	_mark.visible = f.bite_left > 0 or f.debris_left > 0
 	_mark.position = f.hump if f.bite_left > 0 else f.debris
 	_slab.visible = f.debris_left > 0
 	_slab.position = f.debris + Vector3.UP * f.debris_left * 8
 	_broom.visible = k == 3
 	_broom.rotation.y = f.broom
+	if k == 3:
+		var arm := Vector3.BACK.rotated(Vector3.UP, f.broom)
+		for i in Floors.LEAVES:
+			var direction := arm.rotated(Vector3.UP, -i * Floors.ARC)
+			leaves[k][i].skin.set_shader_parameter("brush", Vector2(direction.x, direction.z))
 	for i in Floors.LEAVES:
 		var row: Dictionary = leaves[k][i]
 		var state: int = f.leaves[i]
 		var at := f.target(i)
 		var work := f.ready(i)
+		row.leaf.visible = true
+		if k < 3:
+			var local := f.hump.rotated(Vector3.UP, -i * Floors.ARC)
+			row.skin.set_shader_parameter("crown", Vector2(local.x, local.z))
 		if row.state != state:
 			row.state = state
 			if k == 3 and state == Floors.TORN:
@@ -397,10 +483,12 @@ func pose(f: Floors, y: float) -> void:
 			row.patch.scale.x = clampf(f.fitted / Floors.PATCH_SECONDS, 0.01, 1.0)
 		elif state == Floors.PATCH:
 			row.patch.scale.x = 1.0
+		if f.opening >= 0:
+			row.leaf.get_parent().get_node("CatchTray").hide()
 		var bump := maxf(0.0, 1.0 - at.distance_to(f.hump) / 14.0) if k < 3 else 0.0
 		var knock := absf(sin(f.age * 32.0)) if f.bite_left > 0 and not Motion.reduced_motion else 0.0
 		row.nut.position = at + Vector3.UP * bump * (0.4 + knock)
-		row.screen.rotation.x = -bump * 0.016
+		row.screen.rotation.x = -bump * 0.009
 		if state == Floors.OPEN:
 			# The chosen casting tears off first and drops ahead of the ball.
 			var elapsed := _duration - _life

@@ -39,7 +39,7 @@ func _run() -> void:
 	for i in 20:
 		Harness.hit(boss)
 	t.eq("body spam cannot drop a sieve", boss.warden.chunks_left(), 4)
-	t.eq("no stale posture instruction", boss.objective_text(), "The Waking")
+	t.eq("no stale posture instruction", boss.objective_text(), "Slam a leaf")
 	var ball = game.player
 	var deck_at := center + Vector3.UP * 27
 	for speed in [8.0, 14.0, 24.0, 32.0, 38.0]:
