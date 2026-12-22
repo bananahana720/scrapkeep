@@ -10,8 +10,10 @@ var t := T.new("perch_relay_test")
 
 
 class Roller extends Node3D:
+	var at := Vector3.INF
+
 	func shown_position() -> Vector3:
-		return global_position
+		return at
 
 
 class Bowl:
@@ -110,11 +112,11 @@ func _mark(hand, roller, bowl, arena, hz: int) -> void:
 	var seconds := ceilf(mind.MARK_S * hz) / hz
 	t.check("visible mark for at least 0.9 seconds", seconds >= 0.9)
 	for speed in [14.0, 24.0]:
-		roller.global_position = Vector3(speed * seconds, 129, 0)
+		roller.at = Vector3(speed * seconds, 129, 0)
 		mind.strike_ground(hand, ring, 1.0)
-	roller.global_position = Vector3(0, 134, 0)
+	roller.at = Vector3(0, 134, 0)
 	mind.strike_ground(hand, ring, 1.0)
 	t.check("cruise and jump evade", hits.is_empty())
-	roller.global_position = Vector3(0, 129, 0)
+	roller.at = Vector3(0, 129, 0)
 	mind.strike_ground(hand, ring, 1.0)
 	t.check("one marked hit inside", hits == [[Vector3.UP * 4, 1.0]])
