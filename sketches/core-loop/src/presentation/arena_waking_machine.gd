@@ -557,7 +557,8 @@ func play_finale(f: Floors, scene: Finale, gaze: Vector3) -> void:
 	# The strike runs through the whole machine once. Then the light goes.
 	var jolt := exp(-struck * 5.0) * sin(struck * 26.0) if struck > 0.0 else 0.0
 	# On the rim it bows, and brings its brow down to the eyes of whoever looks up from below.
-	var bow := 0.42 * _high * smoothstep(0.0, 1.1, struck) if struck > 0.0 else 0.0
+	# It bows before it strikes: the bolt springs out of the brow at the blow.
+	var bow := 0.42 * _high * smoothstep(0.0, 0.9, t)
 	_head.rotation.x = bow - 0.10 * jolt
 	_head.rotation.z = 0.05 * jolt
 	var dark := smoothstep(0.1, 1.2, struck)
@@ -585,7 +586,7 @@ func _place_last(t: float, deck: Vector3) -> void:
 	_last.scale = Vector3.ONE * 0.72
 	if t < Finale.LOOSE:
 		var u := clampf((t - Finale.STRIKE) / (Finale.LOOSE - Finale.STRIKE), 0.0, 1.0)
-		_last.position = socket.lerp(lying, u) + Vector3.UP * 5.0 * u * (1.0 - u)
+		_last.position = socket.lerp(lying, u) + Vector3.UP * lerpf(5.0, 1.5, _high) * u * (1.0 - u)
 		_last.rotation = Vector3(u * 9.0, u * 4.0, 0)
 	elif t < Finale.PICK:
 		_last.position = lying
