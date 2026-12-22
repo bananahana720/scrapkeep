@@ -265,8 +265,11 @@ func step(delta: float, view: Dictionary) -> void:
 	for verb in PROMPT_VERBS:
 		if not ready.has(verb):
 			ready[verb] = false
-	if view.get("fight", false) and profile.uses("ultimate") == 0:
-		ready["ultimate"] = false
+	# In a Warden's fight no key asks for a mount.
+	if view.get("fight", false):
+		ready["interact"] = false
+		if profile.uses("ultimate") == 0:
+			ready["ultimate"] = false
 	_boost_rest = maxf(0.0, _boost_rest - delta)
 	_hump = view.get("hump", Vector3.INF)
 	_face = view.get("face", Vector3.INF)

@@ -63,6 +63,10 @@ func _physics_process(_delta: float) -> bool:
 	driving.learning_drive = false
 	glyphs.step(0.016, driving)
 	_report("mount gets its first turn", glyphs.shown_verbs() == ["interact"], str(glyphs.shown_verbs()))
+	driving.fight = true
+	glyphs.step(0.016, driving)
+	_report("no mount key while a Warden's fight runs", not "interact" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
+	driving.fight = false
 	driving.ready.interact = false
 	glyphs.step(0.016, driving)
 	_report("then the hook", glyphs.shown_verbs() == ["harpoon"], str(glyphs.shown_verbs()))
