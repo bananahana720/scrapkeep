@@ -41,6 +41,20 @@
    }
   },
   {
+   "id": "fd_ledger_open",
+   "path": "res://assets/models/world_one/fd_ledger_open.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/brindle_works.gd (Brindle fight ending prop: 3 m open ledger book)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_ledger_open.py",
+    "solid_box": [3.08, 0.34, 2.08],
+    "note": "Massive worn oxblood leather ledger lying open (~3 m wide), raised spine cords, riveted aged brass corner guards and clasps, arched rag pages with ruled sepia/crimson lines (no text), ribbon bookmark, and a real through-cut 0.48 m punched hole in the right page and cover."
+   },
+   "exception": {"tris": 5000, "verts": 10000, "draws": 2},
+   "exception_why": "Separate flat_paint (matte rag paper, ruled ink, worn leather) and sluice_iron (aged brass corner protectors and hole grommet) draws."
+  },
+  {
    "id": "fd_bridge_bay",
    "path": "res://assets/models/world_one/fd_bridge_bay.glb",
    "class": "landmark",
