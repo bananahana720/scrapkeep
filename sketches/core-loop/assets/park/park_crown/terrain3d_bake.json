@@ -1,5 +1,5 @@
 {
-  "bake_json_sha256": "f1ef233f0248dbb683c2fafde8e503ef639c232d2163cb02b3d537437699b617",
+  "bake_json_sha256": "dd50f2c4e7d5c20739052c9636f77056eae3fe9ac75e1a00b020f292bda0b042",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
@@ -17,7 +17,7 @@
     "region_h_3.bin": "19706391c5e6a4b91e88abf5d0d400bc941fa0664b67f0f2ecee96d1ad5bcd9a"
   },
   "map": "park_crown",
-  "park_sha256": "6f678eaf0b04d78a21a8b6c4581de5f68b71bd3d387803828d8d0c5d84121333",
+  "park_sha256": "580f182630829d0ea1207ed7ba197089ec3e2eb9cdd34876869e08e7123aae11",
   "region_size": 1024,
   "regions": [
     {
@@ -74,5 +74,5 @@
     }
   ],
   "schema": "scrapkeep-terrain3d-bake/1",
-  "tool_sha256": "2ac55039cf9b7e768a3d4516744db30bb4ae39943c1bb087e1f4cdc71369fb8b"
+  "tool_sha256": "9acc07aec418e48ac5a6526fcc870ba5a89c78f3cf714191e297f993945bbfce"
 }

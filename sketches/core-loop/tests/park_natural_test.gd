@@ -233,9 +233,13 @@ func _water_lifecycle() -> void:
 	var fixture := _fixture(fill, false, [drain])
 	var w = fixture[0]
 	var handler = fixture[1]
+	handler.prepare_water_views()
+	var previews: Array = handler.get_children()
+	t.check("preparing flood visuals leaves the basin dry", not w.terrain.flood.in_basin(Vector3.ZERO) and handler.active.is_empty())
 	for i in 53:
 		w.events.advance(0.1, FAR, Vector3.ZERO, {"clock_tier": 1, "grounded": true})
 	var state: Dictionary = handler.active.flood_fill
+	t.check("the flood reuses its covered draw at landing", state.water in previews and state.water.visible)
 	t.check("a local flood builds no light", state.water.find_children("*", "Light3D", true, false).is_empty())
 	var held: float = state.depth_m
 	# Under the director's 2 s cap on the wait for a grounded ball (PARK_FLOOD_HOLD_CAP_S, W1-148).

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const AimPose := preload("res://tools/support/aim_pose.gd")
 const BuildSweep := preload("res://tools/build_sweep.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
@@ -21,6 +22,14 @@ const BASELINE_SETS := [
 ]
 
 class MeasurementGame extends "res://src/game.gd":
+	# Game binds Progress to the profile on its first physics tick. The
+	# measuring tree must let that tick run before freezing normal processing.
+	var ticked := false
+
+	func _physics_process(delta: float) -> void:
+		super._physics_process(delta)
+		ticked = gameplay_ready()
+
 	func _chosen_table():
 		return preload("res://tools/support/two_world_defs.gd").FirstWorld
 
@@ -46,7 +55,7 @@ func _initialize() -> void:
 
 
 func _physics_process(_delta: float) -> bool:
-	if _game.flow == null or _started:
+	if not _game.ticked or _started:
 		return false
 	_started = true
 	prepare(_game)
@@ -92,8 +101,7 @@ static func prepare(game, class_index := 1) -> void:
 	game.player.reset_to(BALL)
 	game.player.body().global_position = BALL
 	game.player.active_body().freeze = true
-	game.camera.cam.get_parent().global_position = BALL
-	game.camera.cam.global_basis = Basis.IDENTITY
+	AimPose.point(game.camera, BALL, Vector3.FORWARD)
 	for group in ["enemy", "enemy_shot"]:
 		for node in game.get_tree().get_nodes_in_group(group):
 			node.remove_from_group(group)
@@ -162,6 +170,9 @@ static func _measure_one(game, scenario: Dictionary, distance: float, neighbours
 			+ Vector3.RIGHT * BuildSheet.POWER_CONTRACT["neighbour_spacing_m"] * i
 		targets.append(_dummy(game, at))
 		positions.append(at)
+	# These targets bypass spawn_enemy. Swapping an equal number in one
+	# physics frame otherwise leaves the previous scenario in the query.
+	combat.spatial_hash.rebuild(targets)
 	combat.bolts.clear()
 	combat.bolts.retired = 0
 	combat.bolts.fired = 0
@@ -204,6 +215,7 @@ static func _measure_one(game, scenario: Dictionary, distance: float, neighbours
 		"chain_jumps": pattern.chain_jumps,
 		"lattice": build.has_transformer("storm_lattice"),
 	}
+	combat.spatial_hash.clear()
 	for target in targets:
 		target.remove_from_group("enemy")
 		target.free()

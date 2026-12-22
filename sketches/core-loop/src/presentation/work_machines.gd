@@ -363,7 +363,7 @@ static func _paint(root: Node) -> void:
 var _wm_accum := 0.0
 
 
-func _process(delta: float) -> void:
+func prepare_frame() -> void:
 	if not _pending_rows.is_empty() and Engine.get_process_frames() > _entry_skip_frame:
 		_entry_skip_frame = -1
 		for p: String in _loading.duplicate():
@@ -380,6 +380,10 @@ func _process(delta: float) -> void:
 			if not built.is_empty():
 				machines.append(built)
 				_apply(built, 0.0)
+
+
+func _process(delta: float) -> void:
+	prepare_frame()
 	if machines.is_empty():
 		return
 	var tree := get_tree() if is_inside_tree() else null

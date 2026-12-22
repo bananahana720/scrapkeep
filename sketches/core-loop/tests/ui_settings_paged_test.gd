@@ -7,9 +7,9 @@ const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 
-# IN4: the settings page in four pages (Feel since wave 36). Display (fullscreen, quality), Controls (a key row
-# and a pad row per verb, Reset keys, the fixed verbs) and Look (stick speed, invert Y, dead
-# zone, mouse speed, aim assist). LB and RB, Q and E or a click on a tab switch pages; the
+# The settings page in five pages. Display (fullscreen, quality), Controls (a key row
+# and a pad row per verb, Reset keys, the fixed verbs), Look (stick speed, invert Y, dead
+# zone, mouse speed, aim assist), Sound (the three volumes) and Feel. LB and RB, Q and E or a click on a tab switch pages; the
 # d-pad reaches every row; Look rows step by Enter, A, a click and left and right; the page
 # last shown is kept for the session and the pause menu's Settings entry opens on it.
 
@@ -64,11 +64,11 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	await _settle(0.6)
 	var screens = _game.screens
-	_game.screen_key(KEY_S)
+	_game.screen_key(KEY_G)
 	await _settle(0.4)
 	_page = screens.settings_page()
 
-	_t.eq("four pages", SettingsPages.PAGES, ["display", "controls", "look", "feel"])
+	_t.eq("five pages", SettingsPages.PAGES, ["display", "controls", "look", "sound", "feel"])
 	_t.eq("the session starts on Display", _page.current_page(), "display")
 	_t.eq("Display holds fullscreen, quality, reduced motion, reduce flashes, frame smoothing, wide picture and Back", _page.page_ids(), ["fullscreen", "quality", "reduced_motion", "reduce_flashes", "frame_smoothing", "wide_picture", "back"])
 	_t.check("the title's page is shown with its first row focused", screens.settings_open() and _page.focused_id() == "fullscreen", "focus %s" % _page.focused_id())
@@ -80,11 +80,15 @@ func _run() -> void:
 	Push.key(root, KEY_E)
 	_t.eq("E goes to Look", _page.current_page(), "look")
 	Push.key(root, KEY_E)
+	_t.eq("E goes to Sound", _page.current_page(), "sound")
+	Push.key(root, KEY_E)
 	_t.eq("E goes to Feel", _page.current_page(), "feel")
 	Push.key(root, KEY_E)
 	_t.eq("E wraps to Display", _page.current_page(), "display")
 	Push.key(root, KEY_Q)
 	_t.eq("Q wraps back to Feel", _page.current_page(), "feel")
+	Push.key(root, KEY_Q)
+	_t.eq("Q goes to Sound", _page.current_page(), "sound")
 	Push.key(root, KEY_Q)
 	_t.eq("Q goes to Look", _page.current_page(), "look")
 	Push.key(root, KEY_Q)
@@ -92,11 +96,15 @@ func _run() -> void:
 	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
 	_t.eq("RB goes to Look", _page.current_page(), "look")
 	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
+	_t.eq("RB goes to Sound", _page.current_page(), "sound")
+	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
 	_t.eq("RB goes to Feel", _page.current_page(), "feel")
 	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
 	_t.eq("RB wraps to Display", _page.current_page(), "display")
 	Push.pad(root, JOY_BUTTON_LEFT_SHOULDER)
 	_t.eq("LB wraps back to Feel", _page.current_page(), "feel")
+	Push.pad(root, JOY_BUTTON_LEFT_SHOULDER)
+	_t.eq("LB goes to Sound", _page.current_page(), "sound")
 	Push.pad(root, JOY_BUTTON_LEFT_SHOULDER)
 	_t.eq("LB goes to Look", _page.current_page(), "look")
 	Push.pad(root, JOY_BUTTON_LEFT_SHOULDER)
@@ -108,6 +116,7 @@ func _run() -> void:
 	await _frames(2)
 	Push.click(root, _page._tabs["look"])
 	_t.eq("a click on the Look tab opens Look", _page.current_page(), "look")
+	await _frames(1)
 	Push.click(root, _page._tabs["display"])
 	_t.eq("a click on the Display tab opens Display", _page.current_page(), "display")
 
@@ -120,7 +129,8 @@ func _run() -> void:
 			"select_1", "pad_select_1", "select_2", "pad_select_2", "select_3", "pad_select_3", "ultimate", "pad_ultimate",
 			"active", "pad_active", "interact", "pad_interact", "reset", "back"],
 		"look": ["stick_sensitivity", "invert_y", "stick_deadzone", "mouse_sensitivity", "aim_assist", "back"],
-		"feel": ["music", "effects", "shake", "hitstop", "punch", "ceremony", "back"],
+		"sound": ["overall", "music", "effects", "muted", "back"],
+		"feel": ["shake", "hitstop", "punch", "ceremony", "back"],
 	}
 	for index in SettingsPages.PAGES.size():
 		var name: String = SettingsPages.PAGES[index]
@@ -169,7 +179,7 @@ func _run() -> void:
 	await _frames(2)
 	_t.check("Esc closes the page", not screens.settings_open(), "open")
 	_t.eq("the last page is kept", SettingsPages.last_page, 2)
-	_game.screen_key(KEY_S)
+	_game.screen_key(KEY_G)
 	await _frames(2)
 	_t.check("the title's page reopens on Look with its first row focused", screens.settings_open() and _page.current_page() == "look" and _page.focused_id() == "stick_sensitivity", "page %s focus %s" % [_page.current_page(), _page.focused_id()])
 	Push.key(root, KEY_Q)

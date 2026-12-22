@@ -1,20 +1,20 @@
 {
-  "bake_json_sha256": "ef58499e7fca73d087a82a1b19871814083098c2f043be396987759f4fce5153",
+  "bake_json_sha256": "bde32bf30692efc2213ef0766fd7f63b477d9c04c286303baf94e345955e6a14",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
     "region_c_2.bin": "5010d49e0657e978f1803a42caaf1c4b0117154473076bc7a4bdc34cf4b6b618",
-    "region_col_0.bin": "8c7cc2248c1f9f06c24a6be876187b73851250b3a4b39f9aea50f318b2d3d13b",
-    "region_col_1.bin": "a4569a5873942144f74541c2ff60f4f65b62a322d59caf7f24ccdb0e95ada2bd",
-    "region_col_2.bin": "d33be5b14c3154fa1e5dbcdb71d8dd92cec29f594a6582aff5ae0a6bac0c13a4",
-    "region_col_3.bin": "98ef0befc5b8ab3c02c48ac81a1404f4e00d73d74d2831aee2c59302db255ea6",
-    "region_h_0.bin": "28b38c68b8eb2e7558e0852aa1ed0293f30546ab80c4b4f8d335a1d0187f011f",
-    "region_h_1.bin": "4cae8297fa6adc7656c36db299fb0af9aee4679b9d2becf93e59dcbcd33fc0dc",
-    "region_h_2.bin": "1ac73c820a1f1460820f1ceac8c1e01313525188ce156916c64253a32ff0c6b7",
+    "region_col_0.bin": "88c2c23e47b37b030e0af09824569b13ed64583aed1a30f2a5922031ec867794",
+    "region_col_1.bin": "10940f86fd2e92673a9656d910eb2db615d705737d5d84a1beee504fa9699a96",
+    "region_col_2.bin": "c31ba2e924ebd6c758eed1e566e6a1f4cb2aecc627014b6c9018904309bc89b2",
+    "region_col_3.bin": "60dc372919e9c12bc1e05cfd8161954bf23af09cd6ff0a46829e1fe134613a6d",
+    "region_h_0.bin": "dd40e2c770069100a0261393563277174e202d43c3989b3db92ef1b27c4b4bcd",
+    "region_h_1.bin": "09845753d47aace39f3ccbb1109e0cdb89b66e483ce1f0751d12b74970bd73f3",
+    "region_h_2.bin": "2fa8a10635735943427ad5509bc9282244662317cf917f7c5bdd1d7011680401",
     "region_h_3.bin": "142de0647c8be82851c63ed23c03100e0aabdcfaef7a19d16e8ece717eac19a3"
   },
   "map": "park_sinkhole",
-  "park_sha256": "0a45c2fc13cd9e4e463addceb606306b89ab1ccfe3a11b5927cf05604f5e2d70",
+  "park_sha256": "b9c025f4eb6cb5f0113bc309196576466e58a84dea8f114796fc713866e15290",
   "region_size": 1024,
   "regions": [
     {
@@ -71,5 +71,5 @@
     }
   ],
   "schema": "scrapkeep-terrain3d-bake/1",
-  "tool_sha256": "2ac55039cf9b7e768a3d4516744db30bb4ae39943c1bb087e1f4cdc71369fb8b"
+  "tool_sha256": "9acc07aec418e48ac5a6526fcc870ba5a89c78f3cf714191e297f993945bbfce"
 }

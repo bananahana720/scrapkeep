@@ -8,7 +8,7 @@
    0.3,
    -607.9
   ],
-  "heading_deg": 0.0
+  "heading_deg": 0
  },
  "atlas": {
   "origin": [
@@ -19,7 +19,7 @@
  },
  "exit": {
   "kind": "launch",
-  "speed_cruise": 1.0,
+  "speed_cruise": 1,
   "opens": "warden_broken"
  },
  "arrives": {
@@ -258,6 +258,15 @@
     "hoist_house",
     "tipple_deck"
    ]
+  },
+  {
+   "id": "tailings_slide",
+   "from": "tailings_bench_east",
+   "to": "landmark",
+   "via": [
+    "tailings_bench_east",
+    "collar_dish"
+   ]
   }
  ],
  "park_rows": [
@@ -272,11 +281,11 @@
    ],
    "y": null,
    "size": [
-    260.0,
+    260,
     55,
     120
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "drop",
    "ride_fact": "ride_drop",
    "home": "",
@@ -300,11 +309,11 @@
    ],
    "y": null,
    "size": [
-    190.0,
-    55.0,
-    120.0
+    190,
+    55,
+    120
    ],
-   "yaw_deg": 180.0,
+   "yaw_deg": 180,
    "verb": "roll",
    "ride_fact": "",
    "home": "",
@@ -321,14 +330,14 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -20.0,
+    -20,
     -496.4
    ],
    "y": null,
    "size": [
     239,
     4.5,
-    33.0
+    33
    ],
    "yaw_deg": 0.28,
    "verb": "bank",
@@ -354,7 +363,7 @@
    "size": [
     234,
     5.4,
-    30.0
+    30
    ],
    "yaw_deg": -0.25,
    "verb": "drop",
@@ -380,7 +389,7 @@
    "size": [
     181,
     5.5,
-    22.0
+    22
    ],
    "yaw_deg": 0.38,
    "verb": "drop",
@@ -406,7 +415,7 @@
    "size": [
     137,
     5.8,
-    16.0
+    16
    ],
    "yaw_deg": -0.17,
    "verb": "pump",
@@ -433,9 +442,9 @@
    "size": [
     68,
     4.7,
-    21.0
+    21
    ],
-   "yaw_deg": -1.0,
+   "yaw_deg": -1,
    "verb": "bank",
    "ride_fact": "",
    "home": "undercut_lamps",
@@ -459,7 +468,7 @@
    "size": [
     89,
     3.7,
-    22.0
+    22
    ],
    "yaw_deg": 1.5,
    "verb": "bank",
@@ -478,14 +487,14 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -60.0,
+    -60,
     50.5
    ],
    "y": null,
    "size": [
-    651.0,
+    651,
     20,
-    780.0
+    780
    ],
    "yaw_deg": 0,
    "verb": "bank",
@@ -509,13 +518,13 @@
    "society": "mining",
    "at": [
     -42.5,
-    93.0
+    93
    ],
    "y": null,
    "size": [
-    566.0,
+    566,
     -20,
-    665.0
+    665
    ],
    "yaw_deg": 0,
    "verb": "roll",
@@ -534,14 +543,14 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -25.0,
+    -25,
     135.5
    ],
    "y": null,
    "size": [
-    481.0,
+    481,
     -20,
-    550.0
+    550
    ],
    "yaw_deg": 0,
    "verb": "roll",
@@ -561,13 +570,13 @@
    "society": "mining",
    "at": [
     -7.5,
-    178.0
+    178
    ],
    "y": null,
    "size": [
-    396.0,
+    396,
     -20,
-    435.0
+    435
    ],
    "yaw_deg": 0,
    "verb": "roll",
@@ -593,14 +602,13 @@
    "size": [
     300,
     -20,
-    300
+    302
    ],
    "yaw_deg": 0,
    "verb": "roll",
    "ride_fact": "ride_bowl",
    "home": "",
-   "recipe": "ore_bin",
-   "edge_kit": "bore_rail",
+   "recipe": "",
    "stamp": "plateau",
    "hole": false,
    "budget": "landform",
@@ -614,7 +622,7 @@
    "society": "mining",
    "at": [
     -412.5,
-    -80.0
+    -80
    ],
    "y": null,
    "size": [
@@ -642,16 +650,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -384.0,
-    -24.0
+    -384,
+    -24
    ],
    "y": null,
    "size": [
-    18.0,
+    18,
     -20,
-    46.0
+    46
    ],
-   "yaw_deg": 90.0,
+   "yaw_deg": 90,
    "verb": "cast",
    "ride_fact": "",
    "home": "",
@@ -671,7 +679,7 @@
    "society": "mining",
    "at": [
     -337.5,
-    80.0
+    80
    ],
    "y": null,
    "size": [
@@ -699,16 +707,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -309.0,
-    136.0
+    -309,
+    136
    ],
    "y": null,
    "size": [
-    16.0,
+    16,
     -20,
-    46.0
+    46
    ],
-   "yaw_deg": 90.0,
+   "yaw_deg": 90,
    "verb": "cast",
    "ride_fact": "",
    "home": "",
@@ -728,7 +736,7 @@
    "society": "mining",
    "at": [
     -262.5,
-    240.0
+    240
    ],
    "y": null,
    "size": [
@@ -756,16 +764,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -234.0,
-    292.0
+    -234,
+    292
    ],
    "y": null,
    "size": [
-    18.0,
+    18,
     -20,
-    50.0
+    50
    ],
-   "yaw_deg": 90.0,
+   "yaw_deg": 90,
    "verb": "cast",
    "ride_fact": "",
    "home": "",
@@ -785,7 +793,7 @@
    "society": "mining",
    "at": [
     -187.5,
-    240.0
+    240
    ],
    "y": null,
    "size": [
@@ -813,16 +821,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -159.0,
-    184.0
+    -159,
+    184
    ],
    "y": null,
    "size": [
-    16.0,
+    16,
     -20,
-    46.0
+    46
    ],
-   "yaw_deg": 90.0,
+   "yaw_deg": 90,
    "verb": "cast",
    "ride_fact": "",
    "home": "",
@@ -841,12 +849,12 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -95.0,
-    200.0
+    -95,
+    200
    ],
    "y": null,
    "size": [
-    103.0,
+    103,
     0.1,
     24
    ],
@@ -870,15 +878,15 @@
    "society": "mining",
    "at": [
     -262.5,
-    -10.0
+    -10
    ],
    "y": null,
    "size": [
-    100.0,
+    100,
     0.4,
     6
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "grind",
    "ride_fact": "ride_grapple_line",
    "home": "",
@@ -899,15 +907,15 @@
    "society": "mining",
    "at": [
     -262.5,
-    90.0
+    90
    ],
    "y": null,
    "size": [
-    100.0,
+    100,
     0.4,
     6
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "grind",
    "ride_fact": "ride_grapple_line",
    "home": "",
@@ -960,9 +968,9 @@
    ],
    "y": null,
    "size": [
-    40.0,
+    40,
     2.2,
-    40.0
+    40
    ],
    "yaw_deg": 0,
    "verb": "pump",
@@ -1004,7 +1012,8 @@
     "main",
     "east_benches",
     "conveyor_line",
-    "floor_bowl"
+    "floor_bowl",
+    "tailings_slide"
    ],
    "fragment": ""
   },
@@ -1184,16 +1193,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -115.0,
-    -241.0
+    -115,
+    -241
    ],
    "y": null,
    "size": [
-    80.0,
+    80,
     0.1,
     24
    ],
-   "yaw_deg": 90.0,
+   "yaw_deg": 90,
    "verb": "roll",
    "ride_fact": "ride_chute",
    "home": "",
@@ -1211,16 +1220,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -115.0,
-    -168.0
+    -115,
+    -168
    ],
    "y": null,
    "size": [
-    80.0,
+    80,
     0.1,
     20
    ],
-   "yaw_deg": 90.0,
+   "yaw_deg": 90,
    "verb": "roll",
    "ride_fact": "ride_chute",
    "home": "",
@@ -1238,16 +1247,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    250.0,
-    -152.0
+    250,
+    -152
    ],
    "y": null,
    "size": [
-    70.0,
+    70,
     0.1,
     20
    ],
-   "yaw_deg": 90.0,
+   "yaw_deg": 90,
    "verb": "roll",
    "ride_fact": "ride_chute",
    "home": "",
@@ -1269,11 +1278,11 @@
    ],
    "y": null,
    "size": [
-    250.0,
+    250,
     1.5,
-    10.0
+    10
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "swing",
    "ride_fact": "ride_bowl",
    "home": "",
@@ -1295,11 +1304,11 @@
    ],
    "y": null,
    "size": [
-    250.0,
+    250,
     2.5,
-    11.0
+    11
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "swing",
    "ride_fact": "ride_bowl",
    "home": "",
@@ -1316,16 +1325,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -185.0,
+    -185,
     -52.5
    ],
    "y": null,
    "size": [
-    45.0,
+    45,
     1.5,
-    10.0
+    10
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "swing",
    "ride_fact": "ride_bowl",
    "home": "",
@@ -1347,9 +1356,9 @@
    ],
    "y": null,
    "size": [
-    22.0,
+    22,
     1.6,
-    22.0
+    22
    ],
    "yaw_deg": 0,
    "verb": "bank",
@@ -1373,9 +1382,9 @@
    ],
    "y": null,
    "size": [
-    22.0,
+    22,
     1.6,
-    22.0
+    22
    ],
    "yaw_deg": 0,
    "verb": "bank",
@@ -1399,9 +1408,9 @@
    ],
    "y": null,
    "size": [
-    22.0,
+    22,
     1.6,
-    22.0
+    22
    ],
    "yaw_deg": 0,
    "verb": "bank",
@@ -1425,9 +1434,9 @@
    ],
    "y": null,
    "size": [
-    22.0,
+    22,
     1.6,
-    22.0
+    22
    ],
    "yaw_deg": 0,
    "verb": "bank",
@@ -1446,16 +1455,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    140.0,
-    -65.0
+    140,
+    -65
    ],
    "y": null,
    "size": [
-    84.0,
+    84,
     1.6,
-    56.0
+    56
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "pump",
    "ride_fact": "",
    "home": "",
@@ -1472,16 +1481,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    65.0,
-    190.0
+    65,
+    190
    ],
    "y": null,
    "size": [
-    76.0,
+    76,
     1.6,
-    68.0
+    68
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "pump",
    "ride_fact": "",
    "home": "",
@@ -1498,16 +1507,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    0.0,
-    -263.0
+    0,
+    -263
    ],
    "y": null,
    "size": [
-    24.0,
-    14.0,
-    130.0
+    24,
+    14,
+    130
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "drop",
    "ride_fact": "",
    "home": "",
@@ -1526,16 +1535,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    0.0,
-    -264.0
+    0,
+    -264
    ],
    "y": null,
    "size": [
-    22.0,
-    5.0,
-    130.0
+    22,
+    5,
+    130
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "drop",
    "ride_fact": "",
    "home": "",
@@ -1554,16 +1563,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    0.0,
-    -178.0
+    0,
+    -178
    ],
    "y": null,
    "size": [
-    24.0,
-    14.0,
-    130.0
+    24,
+    14,
+    130
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "drop",
    "ride_fact": "",
    "home": "",
@@ -1582,16 +1591,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    0.0,
-    -179.0
+    0,
+    -179
    ],
    "y": null,
    "size": [
-    22.0,
-    5.0,
-    130.0
+    22,
+    5,
+    130
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "drop",
    "ride_fact": "",
    "home": "",
@@ -1610,16 +1619,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    0.0,
-    -93.0
+    0,
+    -93
    ],
    "y": null,
    "size": [
-    24.0,
-    14.0,
-    130.0
+    24,
+    14,
+    130
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "drop",
    "ride_fact": "",
    "home": "",
@@ -1638,16 +1647,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    0.0,
-    -94.0
+    0,
+    -94
    ],
    "y": null,
    "size": [
-    22.0,
-    5.0,
-    130.0
+    22,
+    5,
+    130
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "drop",
    "ride_fact": "",
    "home": "",
@@ -1666,16 +1675,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    0.0,
-    -8.0
+    0,
+    -8
    ],
    "y": null,
    "size": [
-    24.0,
-    14.0,
-    130.0
+    24,
+    14,
+    130
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "drop",
    "ride_fact": "",
    "home": "",
@@ -1694,16 +1703,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    0.0,
-    -9.0
+    0,
+    -9
    ],
    "y": null,
    "size": [
-    22.0,
-    5.0,
-    130.0
+    22,
+    5,
+    130
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "drop",
    "ride_fact": "",
    "home": "",
@@ -1722,16 +1731,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    0.0,
-    77.0
+    0,
+    77
    ],
    "y": null,
    "size": [
-    24.0,
-    14.0,
-    130.0
+    24,
+    14,
+    130
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "drop",
    "ride_fact": "",
    "home": "",
@@ -1750,16 +1759,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    0.0,
-    76.0
+    0,
+    76
    ],
    "y": null,
    "size": [
-    22.0,
-    5.0,
-    130.0
+    22,
+    5,
+    130
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "drop",
    "ride_fact": "",
    "home": "",
@@ -1778,16 +1787,16 @@
    "landform": "mesa_rim",
    "society": "none",
    "at": [
-    260.0,
+    260,
     -517.5
    ],
    "y": null,
    "size": [
-    485.0,
-    45.0,
-    400.0
+    485,
+    45,
+    400
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -1804,16 +1813,16 @@
    "landform": "mesa_rim",
    "society": "none",
    "at": [
-    -565.0,
-    -170.0
+    -565,
+    -170
    ],
    "y": null,
    "size": [
-    1180.0,
-    45.0,
-    230.0
+    1180,
+    45,
+    230
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -1830,16 +1839,16 @@
    "landform": "mesa_rim",
    "society": "none",
    "at": [
-    450.0,
-    55.0
+    450,
+    55
    ],
    "y": null,
    "size": [
-    730.0,
-    45.0,
-    240.0
+    730,
+    45,
+    240
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -1856,16 +1865,16 @@
    "landform": "mesa_rim",
    "society": "none",
    "at": [
-    -55.0,
-    498.0
+    -55,
+    498
    ],
    "y": null,
    "size": [
-    244.0,
-    45.0,
-    1250.0
+    244,
+    45,
+    1250
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -1882,16 +1891,16 @@
    "landform": "mesa_rim",
    "society": "none",
    "at": [
-    -255.0,
+    -255,
     -517.5
    ],
    "y": null,
    "size": [
-    485.0,
-    45.0,
-    390.0
+    485,
+    45,
+    390
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -1908,16 +1917,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -78.0,
-    -264.0
+    -78,
+    -264
    ],
    "y": null,
    "size": [
-    28.0,
-    14.0,
-    26.0
+    28,
+    14,
+    26
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -1934,16 +1943,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -90.0,
-    -260.0
+    -90,
+    -260
    ],
    "y": null,
    "size": [
-    24.0,
+    24,
     7.5,
-    22.0
+    22
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -1960,16 +1969,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    78.0,
-    -264.0
+    78,
+    -264
    ],
    "y": null,
    "size": [
-    28.0,
-    14.0,
-    26.0
+    28,
+    14,
+    26
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -1986,16 +1995,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    90.0,
-    -260.0
+    90,
+    -260
    ],
    "y": null,
    "size": [
-    24.0,
+    24,
     7.5,
-    22.0
+    22
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2012,16 +2021,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -78.0,
-    -179.0
+    -78,
+    -179
    ],
    "y": null,
    "size": [
-    28.0,
-    14.0,
-    26.0
+    28,
+    14,
+    26
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2038,16 +2047,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -90.0,
-    -175.0
+    -90,
+    -175
    ],
    "y": null,
    "size": [
-    24.0,
+    24,
     7.5,
-    22.0
+    22
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2064,16 +2073,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    78.0,
-    -179.0
+    78,
+    -179
    ],
    "y": null,
    "size": [
-    28.0,
-    14.0,
-    26.0
+    28,
+    14,
+    26
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2090,16 +2099,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    90.0,
-    -175.0
+    90,
+    -175
    ],
    "y": null,
    "size": [
-    24.0,
+    24,
     7.5,
-    22.0
+    22
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2116,16 +2125,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -78.0,
-    -94.0
+    -78,
+    -94
    ],
    "y": null,
    "size": [
-    28.0,
-    14.0,
-    26.0
+    28,
+    14,
+    26
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2142,16 +2151,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -90.0,
-    -90.0
+    -90,
+    -90
    ],
    "y": null,
    "size": [
-    24.0,
+    24,
     7.5,
-    22.0
+    22
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2168,16 +2177,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    78.0,
-    -94.0
+    78,
+    -94
    ],
    "y": null,
    "size": [
-    28.0,
-    14.0,
-    26.0
+    28,
+    14,
+    26
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2194,16 +2203,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    90.0,
-    -90.0
+    90,
+    -90
    ],
    "y": null,
    "size": [
-    24.0,
+    24,
     7.5,
-    22.0
+    22
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2220,16 +2229,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -78.0,
-    -9.0
+    -78,
+    -9
    ],
    "y": null,
    "size": [
-    28.0,
-    14.0,
-    26.0
+    28,
+    14,
+    26
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2246,16 +2255,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -90.0,
-    -5.0
+    -90,
+    -5
    ],
    "y": null,
    "size": [
-    24.0,
+    24,
     7.5,
-    22.0
+    22
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2272,16 +2281,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    78.0,
-    -9.0
+    78,
+    -9
    ],
    "y": null,
    "size": [
-    28.0,
-    14.0,
-    26.0
+    28,
+    14,
+    26
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2298,16 +2307,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    90.0,
-    -5.0
+    90,
+    -5
    ],
    "y": null,
    "size": [
-    24.0,
+    24,
     7.5,
-    22.0
+    22
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2324,16 +2333,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -78.0,
-    76.0
+    -78,
+    76
    ],
    "y": null,
    "size": [
-    28.0,
-    14.0,
-    26.0
+    28,
+    14,
+    26
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2350,16 +2359,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    -90.0,
-    80.0
+    -90,
+    80
    ],
    "y": null,
    "size": [
-    24.0,
+    24,
     7.5,
-    22.0
+    22
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2376,16 +2385,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    78.0,
-    76.0
+    78,
+    76
    ],
    "y": null,
    "size": [
-    28.0,
-    14.0,
-    26.0
+    28,
+    14,
+    26
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2402,16 +2411,16 @@
    "landform": "open_pit",
    "society": "mining",
    "at": [
-    90.0,
-    80.0
+    90,
+    80
    ],
    "y": null,
    "size": [
-    24.0,
+    24,
     7.5,
-    22.0
+    22
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "bank",
    "ride_fact": "",
    "home": "",
@@ -2428,16 +2437,16 @@
    "landform": "adit",
    "society": "mining",
    "at": [
-    206.0,
-    -15.0
+    206,
+    -15
    ],
    "y": null,
    "size": [
-    12.0,
-    0.0,
-    12.0
+    12,
+    0,
+    12
    ],
-   "yaw_deg": 0.0,
+   "yaw_deg": 0,
    "verb": "roll",
    "ride_fact": "",
    "home": "adit_drill_crews",
@@ -2447,9 +2456,85 @@
    "budget": "detail",
    "routes": [],
    "fragment": ""
+  },
+  {
+   "id": "tailings_bench_east",
+   "element": "terrace",
+   "landform": "tailings_bench",
+   "society": "mining",
+   "at": [
+    141,
+    136
+   ],
+   "y": null,
+   "size": [
+    112,
+    0.1,
+    22
+   ],
+   "yaw_deg": 0,
+   "verb": "roll",
+   "ride_fact": "ride_bowl",
+   "home": "",
+   "recipe": "",
+   "stamp": "",
+   "hole": false,
+   "budget": "landform",
+   "routes": [
+    "tailings_slide"
+   ],
+   "fragment": "mining_tailings_pond"
   }
  ],
  "event_rows": [
+  {
+   "id": "tailings_slump",
+   "kind": "collapse",
+   "family": "natural",
+   "site": "tailings_bench_east",
+   "trigger": {
+    "on": "clock_tier",
+    "value": 1
+   },
+   "weight": 1,
+   "telegraph": {
+    "lead_s": 6,
+    "form": "ground_slump",
+    "on_bar": true
+   },
+   "live_s": 0,
+   "effect": {
+    "depth_m": 20,
+    "fill_s": 4,
+    "material": "tailings",
+    "swap": "tailings_slide_ramp",
+    "face": {
+     "at": [
+      141,
+      136
+     ],
+     "size": [
+      112,
+      20,
+      22
+     ],
+     "yaw_deg": 0
+    }
+   },
+   "route_change": {
+    "closes": [],
+    "opens": [
+     "tailings_slide"
+    ]
+   },
+   "hold_clear_m": 25,
+   "cooldown_s": 0,
+   "once": true,
+   "music_cue": {
+    "telegraph": "riser_natural",
+    "land": "drop_collapse"
+   }
+  },
   {
    "id": "bench3_drill_barge",
    "kind": "lift_cage",
@@ -2459,13 +2544,13 @@
     "on": "clock_tier",
     "value": 2
    },
-   "weight": 1.0,
+   "weight": 1,
    "telegraph": {
-    "lead_s": 10.0,
+    "lead_s": 10,
     "form": "cage_rising",
     "on_bar": true
    },
-   "live_s": 0.0,
+   "live_s": 0,
    "effect": {
     "cage": "ore_cage",
     "home": "barge_drill_crew",
@@ -2480,8 +2565,8 @@
      "barge_ramp"
     ]
    },
-   "hold_clear_m": 25.0,
-   "cooldown_s": 0.0,
+   "hold_clear_m": 25,
+   "cooldown_s": 0,
    "once": true,
    "music_cue": {
     "telegraph": "riser_fleet",
@@ -2499,14 +2584,14 @@
    },
    "weight": 0.8,
    "telegraph": {
-    "lead_s": 6.0,
+    "lead_s": 6,
     "form": "flood_rising",
     "on_bar": true
    },
-   "live_s": 40.0,
+   "live_s": 40,
    "effect": {
     "depth_m": 1.2,
-    "fill_s": 10.0,
+    "fill_s": 10,
     "material": "water"
    },
    "route_change": {
@@ -2515,8 +2600,8 @@
     ],
     "opens": []
    },
-   "hold_clear_m": 15.0,
-   "cooldown_s": 90.0,
+   "hold_clear_m": 15,
+   "cooldown_s": 90,
    "once": false,
    "music_cue": {
     "telegraph": "riser_natural",
@@ -2532,20 +2617,20 @@
     "on": "warden_phase",
     "value": "chunk_2"
    },
-   "weight": 1.0,
+   "weight": 1,
    "telegraph": {
-    "lead_s": 5.0,
+    "lead_s": 5,
     "form": "boiler_pressure",
     "on_bar": true
    },
-   "live_s": 8.0,
+   "live_s": 8,
    "effect": {
     "hazard": "steam_cone",
     "hazard_m": [
      24,
      10
     ],
-    "damage": 6.0,
+    "damage": 6,
     "swap": "hoist_house_roof_ramp"
    },
    "route_change": {
@@ -2556,8 +2641,8 @@
      "hoist_roof_line"
     ]
    },
-   "hold_clear_m": 14.0,
-   "cooldown_s": 0.0,
+   "hold_clear_m": 14,
+   "cooldown_s": 0,
    "once": true,
    "music_cue": {
     "telegraph": "riser_industrial",
@@ -2575,7 +2660,7 @@
    "counter": "The pond is dead flat and pale, so the dark 1.6 m marker reads from 40 m; slam it while hidden (burrower.gd:5-6) or roll off the bulging lane.",
    "reinforce": {
     "from_tier": 1,
-    "every_s": 20.0,
+    "every_s": 20,
     "max_alive": 4,
     "pack": "dig_shallow"
    },
@@ -2596,7 +2681,7 @@
    "counter": "The adit roof is the bench 2 tread above: drop onto the rig mid-bore and the bore stops (codex bore_breach, codex_entries.gd:75-78).",
    "reinforce": {
     "from_tier": 1,
-    "every_s": 25.0,
+    "every_s": 25,
     "max_alive": 2,
     "pack": "dig_bore"
    },
@@ -2617,7 +2702,7 @@
    "counter": "The stern ramp the landing drops is a kicker aimed at the mast: ram it at speed tier 2, or shoot the mast.",
    "reinforce": {
     "from_tier": 2,
-    "every_s": 30.0,
+    "every_s": 30,
     "max_alive": 2,
     "pack": "dig_bore"
    },
@@ -2638,7 +2723,7 @@
    "counter": "Stay on the high road or dive into the cut at speed and carry through the bloom.",
    "reinforce": {
     "from_tier": 1,
-    "every_s": 26.0,
+    "every_s": 26,
     "max_alive": 3,
     "pack": "dig_lamps"
    },
@@ -2659,7 +2744,7 @@
    "counter": "The mound shows on the cut floor from the top; slam it while hidden (burrower.gd:5-6), or spend a cast on the marker before the ball reaches it.",
    "reinforce": {
     "from_tier": 1,
-    "every_s": 24.0,
+    "every_s": 24,
     "max_alive": 3,
     "pack": "dig_shallow"
    },
@@ -2680,7 +2765,7 @@
    "counter": "Clear the lamps with a cast from the cut's top end before rolling in, or ride the cut's centre at cruise and break the plated rig the pack brings with the line skill.",
    "reinforce": {
     "from_tier": 0,
-    "every_s": 26.0,
+    "every_s": 26,
     "max_alive": 3,
     "pack": "dig_lamps"
    },
@@ -2714,9 +2799,9 @@
     1.2,
     14
    ],
-   "travel": 9.0,
-   "dwell": 3.0,
-   "offset": 0.0
+   "travel": 9,
+   "dwell": 3,
+   "offset": 0
   },
   {
    "id": "tipple_lift",
@@ -2728,9 +2813,9 @@
     262
    ],
    "radius": 4.5,
-   "rise": 40.0,
+   "rise": 40,
    "charge": 3.2,
-   "offset": 0.0
+   "offset": 0
   },
   {
    "id": "sump_geyser",
@@ -2745,12 +2830,12 @@
    "radius": 3.5,
    "target": [
     0,
-    -58.0,
+    -58,
     240
    ],
-   "floor": 16.0,
+   "floor": 16,
    "min_flight": 2.2,
-   "charge": 3.0
+   "charge": 3
   },
   {
    "id": "rim_zip",
@@ -2768,8 +2853,8 @@
     -37.5,
     -178
    ],
-   "radius": 6.0,
-   "floor": 22.0
+   "radius": 6,
+   "floor": 22
   },
   {
    "id": "adit_valve",
@@ -2831,8 +2916,8 @@
      -12
     ],
     "face": [
-     1.0,
-     0.0
+     1,
+     0
     ]
    },
    "codex": {
@@ -2855,8 +2940,8 @@
     210,
     -55
    ],
-   "radius": 5.0,
-   "height": 62.0
+   "radius": 5,
+   "height": 62
   },
   {
    "id": "dust_devil_floor",
@@ -2868,8 +2953,8 @@
     -30,
     160
    ],
-   "radius": 12.0,
-   "height": 60.0
+   "radius": 12,
+   "height": 60
   },
   {
    "id": "skip_cable",
@@ -2887,8 +2972,8 @@
     -77.5,
     25
    ],
-   "radius": 6.0,
-   "floor": 22.0
+   "radius": 6,
+   "floor": 22
   },
   {
    "id": "west_winze_cable",
@@ -2906,8 +2991,8 @@
     -97.5,
     170
    ],
-   "radius": 6.0,
-   "floor": 22.0
+   "radius": 6,
+   "floor": 22
   },
   {
    "id": "copper_amphitheater_east_zip",
@@ -2916,17 +3001,17 @@
    "recipe": "gauge",
    "finish": "bore",
    "from": [
-    250.0,
+    250,
     -57.5,
-    -60.0
+    -60
    ],
    "to": [
-    175.0,
-    -77.0,
-    125.0
+    175,
+    -77,
+    125
    ],
-   "radius": 6.0,
-   "floor": 24.0
+   "radius": 6,
+   "floor": 24
   },
   {
    "id": "hoist_overlook_zip",
@@ -2935,17 +3020,17 @@
    "recipe": "gauge",
    "finish": "bore",
    "from": [
-    -175.0,
+    -175,
     -85.3,
-    255.0
+    255
    ],
    "to": [
-    -55.0,
-    -97.0,
-    235.0
+    -55,
+    -97,
+    235
    ],
-   "radius": 6.0,
-   "floor": 24.0
+   "radius": 6,
+   "floor": 24
   }
  ],
  "weather_rows": [
@@ -2955,16 +3040,15 @@
    "trigger": {
     "on": "always"
    },
-   "lead_s": 0.0,
-   "live_s": 0.0,
-   "gap_s": 0.0,
+   "lead_s": 0,
+   "live_s": 0,
+   "gap_s": 0,
    "fog": {
     "density": 0.00065,
     "color": "#e8d7b0"
    },
    "sky": "clear",
    "sound": "heat_tick",
-   "music_layer": "shimmer_pad",
    "event_odds": {},
    "handling": "none"
   },
@@ -2975,16 +3059,15 @@
     "on": "clock_tier",
     "value": 2
    },
-   "lead_s": 6.0,
-   "live_s": 30.0,
-   "gap_s": 90.0,
+   "lead_s": 6,
+   "live_s": 30,
+   "gap_s": 90,
    "fog": {
     "density": 0.006,
     "color": "#c9a36b"
    },
    "sky": "dust",
    "sound": "dust_hiss",
-   "music_layer": "dust_grit",
    "event_odds": {
     "bench3_drill_barge": 1.5
    },
@@ -2997,8 +3080,8 @@
    "activity": "cracked_cache",
    "site": "pit",
    "at": [
-    -210,
-    -235
+    210,
+    -230
    ],
    "pack": [],
    "pay": {
@@ -3135,7 +3218,7 @@
      189
     ]
    ],
-   "width_m": 7.0
+   "width_m": 7
   },
   {
    "id": "west_bench_ruts",
@@ -3177,7 +3260,7 @@
      -165
     ]
    ],
-   "width_m": 6.0
+   "width_m": 6
   },
   {
    "id": "east_switchback_ruts",
@@ -3343,9 +3426,9 @@
    "id": "moab_rim_strut_w",
    "tier": 2,
    "at": [
-    -120.0,
-    -20.0,
-    -255.0
+    -120,
+    -20,
+    -255
    ],
    "size": [
     3.4,
@@ -3358,9 +3441,9 @@
    "id": "moab_switchback_strut",
    "tier": 2,
    "at": [
-    155.0,
-    -40.0,
-    -165.0
+    155,
+    -40,
+    -165
    ],
    "size": [
     3.4,
@@ -3373,9 +3456,9 @@
    "id": "moab_east_crib",
    "tier": 1,
    "at": [
-    215.0,
-    -60.0,
-    -65.0
+    215,
+    -60,
+    -65
    ],
    "size": [
     2.2,
@@ -3388,12 +3471,12 @@
    "id": "moab_west_b3_strut",
    "tier": 3,
    "at": [
-    -195.0,
-    -80.0,
-    55.0
+    -195,
+    -80,
+    55
    ],
    "size": [
-    4.0,
+    4,
     3.2,
     1.6
    ],
@@ -3403,9 +3486,9 @@
    "id": "moab_sump_strut",
    "tier": 2,
    "at": [
-    -120.0,
-    -100.0,
-    125.0
+    -120,
+    -100,
+    125
    ],
    "size": [
     3.4,
@@ -3418,9 +3501,9 @@
    "id": "moab_east_floor_strut",
    "tier": 2,
    "at": [
-    125.0,
-    -100.0,
-    115.0
+    105,
+    -100,
+    115
    ],
    "size": [
     3.4,
@@ -3433,14 +3516,14 @@
    "id": "moab_collar_crates",
    "tier": 1,
    "at": [
-    75.0,
-    -100.0,
-    220.0
+    75,
+    -100,
+    220
    ],
    "size": [
-    2.0,
+    2,
     1.4,
-    2.0
+    2
    ],
    "yaw_deg": -18
   },
@@ -3448,13 +3531,13 @@
    "id": "moab_collar_strut_w",
    "tier": 3,
    "at": [
-    -50.0,
-    -100.0,
-    265.0
+    -50,
+    -100,
+    265
    ],
    "size": [
     3.8,
-    3.0,
+    3,
     1.5
    ],
    "yaw_deg": 25
@@ -3463,9 +3546,9 @@
    "id": "pit_canal_breach_wall",
    "tier": 2,
    "at": [
-    -145.0,
+    -145,
     -18.7,
-    -235.0
+    -235
    ],
    "size": [
     4.2,
@@ -3479,14 +3562,14 @@
    "id": "pit_leach_pad_crib",
    "tier": 1,
    "at": [
-    165.0,
+    165,
     -18.7,
-    -235.0
+    -235
    ],
    "size": [
     2.4,
     1.6,
-    2.0
+    2
    ],
    "yaw_deg": 20
   },
@@ -3494,9 +3577,9 @@
    "id": "pit_west_haul_barricade",
    "tier": 2,
    "at": [
-    -245.0,
+    -245,
     -58.7,
-    -70.0
+    -70
    ],
    "size": [
     3.8,
@@ -3510,13 +3593,13 @@
    "id": "pit_adit_east_bulkhead",
    "tier": 3,
    "at": [
-    235.0,
+    235,
     -58.5,
-    -20.0
+    -20
    ],
    "size": [
-    4.0,
-    3.0,
+    4,
+    3,
     1.5
    ],
    "yaw_deg": -72,
@@ -3526,13 +3609,13 @@
    "id": "pit_barge_apron_wall",
    "tier": 3,
    "at": [
-    -255.0,
+    -255,
     -68.5,
-    225.0
+    225
    ],
    "size": [
-    4.0,
-    3.0,
+    4,
+    3,
     1.5
    ],
    "yaw_deg": 75,
@@ -3542,14 +3625,14 @@
    "id": "pit_deep_adit_housing",
    "tier": 4,
    "at": [
-    195.0,
+    195,
     -58.4,
-    40.0
+    40
    ],
    "size": [
     3.4,
     3.2,
-    3.0
+    3
    ],
    "yaw_deg": -25
   }
