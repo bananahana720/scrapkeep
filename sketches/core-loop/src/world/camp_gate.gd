@@ -26,7 +26,7 @@ const SWING_REST := 0.32
 const SWING_HEARS_M := 15.0
 const SWING_PUSH := 0.0085
 # This many m/s are added to every ball, so that a slow one moves them too.
-const SWING_EASY := 16.0
+const SWING_EASY := 20.0
 const SWING_MOST := 0.85
 
 # Steam came out there, in Camp's metres.
