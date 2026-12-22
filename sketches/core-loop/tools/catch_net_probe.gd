@@ -43,6 +43,7 @@ func _run() -> void:
 	terrain = Terrain.new(Islands)
 	var world := Node3D.new()
 	root.add_child(world)
+	world.add_child(Camera3D.new())
 	terrain.build(world)
 	terrain.use(1)
 	while not terrain.is_ready(1) or not terrain.rows_ready(1):
