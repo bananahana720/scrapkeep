@@ -87,12 +87,12 @@ func _build_subterranean_motes() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.instance_count = count
-	mm.mesh = _mote_box_mesh(Vector3(0.32, 0.48, 0.32))
+	mm.mesh = _ash_flake_mesh()
 	var mat := _make_mote_material()
 	var view := MultiMeshInstance3D.new()
 	view.name = "DigSubterraneanMotes"
 	view.multimesh = mm
-	# The shader repeats the same 28 embers through the whole mine.
+	# The shader repeats the same flakes of ash through the whole mine.
 	view.custom_aabb = AABB(Vector3(-900, -180, -900), Vector3(1800, 480, 1800))
 	view.material_override = mat
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -102,13 +102,14 @@ func _build_subterranean_motes() -> void:
 	mote_transforms.clear()
 	for i in count:
 		var origin := Vector3(rng.randf_range(-42.0, 42.0), rng.randf_range(2.0, 24.0), rng.randf_range(-42.0, 42.0))
-		var spark := (i % 6) != 0
-		# Vivid molten amber-gold embers (83% incandescent embers, 17% dark charcoal basalt ash).
-		var col := Color(0.99, 0.80, 0.30, 0.96) if spark else Color(0.24, 0.18, 0.14, 0.82)
-		var speed := rng.randf_range(0.75, 1.65) if spark else rng.randf_range(0.28, 0.64)
+		# Burnt-out ash, a few flakes paler than the rest; nothing in the air gives light.
+		var col := Color(0.46, 0.42, 0.37, 0.9) if i % 4 == 0 else Color(0.22, 0.19, 0.17, 0.9)
+		var speed := rng.randf_range(0.28, 0.75)
 		var phase := rng.randf_range(0.0, TAU)
-		_mote_seeds.append({"origin": origin, "speed": speed, "phase": phase, "spark": spark})
-		var xf := Transform3D(Basis.IDENTITY, origin)
+		var axis := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized()
+		var size := rng.randf_range(0.07, 0.17)
+		_mote_seeds.append({"origin": origin, "speed": speed, "phase": phase, "axis": axis, "size": size})
+		var xf := _flake_at(_mote_seeds[i], origin, phase)
 		mote_transforms.append(xf)
 		mm.set_instance_transform(i, xf)
 		mm.set_instance_color(i, col)
@@ -120,12 +121,10 @@ func _make_mote_material() -> ShaderMaterial:
 	if _mote_shader == null:
 		_mote_shader = Shader.new()
 		_mote_shader.code = """shader_type spatial;
-render_mode unshaded, cull_back, blend_mix, depth_draw_opaque;
-uniform sampler2D slag_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
-uniform vec3 ink_colour : source_color = vec3(0.11, 0.08, 0.06);
+render_mode cull_disabled, blend_mix, depth_draw_opaque;
 
 void vertex() {
-	// Wrap only when the ember has faded. Nearby embers stay in world space as the rider passes.
+	// Wrap only when a flake has shrunk away. Nearby flakes stay in world space as the rider passes.
 	vec3 cell = vec3(84.0, 34.0, 84.0);
 	vec3 offset = (MODEL_MATRIX[3].xyz - CAMERA_POSITION_WORLD - vec3(0, 6, 0)) / cell;
 	vec3 repeat_offset = floor(offset + .5);
@@ -135,57 +134,39 @@ void vertex() {
 }
 
 void fragment() {
-	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
-	float aa = max(fwidth(facing), 0.02);
-	float spark_flag = step(0.88, COLOR.a);
-	float vein = texture(slag_mask, UV * 1.4).b;
-	float rim = 1.0 - smoothstep(0.28 - aa, 0.46 + aa, facing);
-	// True-linear NB3 Dig molten ember ramp (#D96E2C -> #F09736 -> #F4C155 -> tight #FDEF98 core, zero HDR whiteout!).
-	vec3 ember_deep = vec3(0.694, 0.145, 0.022);
-	vec3 ember_mid = mix(ember_deep, vec3(0.905, 0.485, 0.072), smoothstep(0.28, 0.60, facing + vein * 0.22));
-	vec3 ember = mix(ember_mid, vec3(0.980, 0.840, 0.280), smoothstep(0.68, 0.88, facing + vein * 0.18));
-	// Deep glowing cinder-orange for secondary motes (zero dull flat grey silhouettes!).
-	vec3 cinder = mix(vec3(0.560, 0.085, 0.015), vec3(0.860, 0.280, 0.032), smoothstep(0.32, 0.72, facing + vein * 0.20));
-	vec3 fill = mix(cinder, ember, spark_flag);
-	vec3 edge = vec3(0.260, 0.048, 0.010);
-	ALBEDO = mix(fill, edge, rim * 0.92);
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
 	ALPHA = COLOR.a;
 }
 """
 	var mat := ShaderMaterial.new()
 	mat.shader = _mote_shader
-	var atlas := FxLibrary.erosion_atlas()
-	if atlas != null:
-		mat.set_shader_parameter("slag_mask", atlas)
 	return mat
 
 
-static func _mote_box_mesh(size: Vector3) -> ArrayMesh:
-	# Faceted teardrop-diamond shard (8 triangles) so Dig embers & volcanic ash read as crisp illustrated chips.
-	var r := maxf(size.x, size.z) * 0.55
-	var top := Vector3(0.0, size.y * 0.72, 0.0)
-	var bot := Vector3(0.0, -size.y * 0.48, 0.0)
-	var ring: Array[Vector3] = [
-		Vector3(r, 0.0, 0.0), Vector3(0.0, 0.0, r), Vector3(-r, 0.0, 0.0), Vector3(0.0, 0.0, -r),
-	]
+# A torn, slightly folded flake one metre across: seven uneven corners, so it never reads as a
+# diamond or a square.
+static func _ash_flake_mesh() -> ArrayMesh:
+	var reach: Array[float] = [0.55, 0.28, 0.47, 0.2, 0.5, 0.36, 0.26]
+	var rim: Array[Vector3] = []
+	for i in reach.size():
+		var turn := TAU * float(i) / float(reach.size())
+		rim.append(Vector3(cos(turn), sin(turn), 0.0) * reach[i] + Vector3(0.0, 0.0, 0.07 if i % 3 == 0 else -0.04))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 4:
-		var a: Vector3 = ring[i]
-		var b: Vector3 = ring[(i + 1) % 4]
-		for tri in [[top, b, a], [bot, a, b]]:
-			var v0: Vector3 = tri[0]
-			var v1: Vector3 = tri[1]
-			var v2: Vector3 = tri[2]
-			var n := (v1 - v0).cross(v2 - v0).normalized()
-			if n.dot(v0 + v1 + v2) < 0.0:
-				n = -n
-			for k in 3:
-				var p: Vector3 = tri[k]
-				st.set_normal(n)
-				st.set_uv(Vector2(0.5 + p.x / maxf(r * 2.0, 0.01), 0.5 + p.y / maxf(size.y, 0.01)))
-				st.add_vertex(p)
+	for i in rim.size():
+		var a: Vector3 = rim[i]
+		var b: Vector3 = rim[(i + 1) % rim.size()]
+		var face := a.cross(b).normalized()
+		for corner in [Vector3.ZERO, b, a]:
+			st.set_normal(face)
+			st.add_vertex(corner)
 	return st.commit()
+
+
+static func _flake_at(row: Dictionary, at: Vector3, turn: float) -> Transform3D:
+	return Transform3D(Basis(row["axis"] as Vector3, turn).scaled(Vector3.ONE * float(row["size"])), at)
 
 
 func bind_context(ctx, stage: int) -> void:
@@ -429,7 +410,7 @@ func _tick_wayfinding_fx() -> void:
 			var seed_row: Dictionary = _mote_seeds[i]
 			var origin: Vector3 = seed_row["origin"]
 			if calm:
-				var rest_xf := Transform3D(Basis.IDENTITY, origin)
+				var rest_xf := _flake_at(seed_row, origin, float(seed_row["phase"]))
 				mote_transforms[i] = rest_xf
 				mm.set_instance_transform(i, rest_xf)
 				continue
@@ -438,8 +419,7 @@ func _tick_wayfinding_fx() -> void:
 			var rise := fposmod(_clock * speed + phase, 14.0)
 			var sway_x := sin(_clock * 0.9 + phase) * 0.9
 			var sway_z := cos(_clock * 0.75 + phase) * 0.9
-			var scale_f := 1.0 + (0.35 * sin(_clock * 5.0 + phase) if bool(seed_row["spark"]) else 0.0)
-			var next_xf := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * scale_f), origin + Vector3(sway_x, rise, sway_z))
+			var next_xf := _flake_at(seed_row, origin + Vector3(sway_x, rise, sway_z), phase + _clock * speed * 2.4)
 			mote_transforms[i] = next_xf
 			mm.set_instance_transform(i, next_xf)
 
