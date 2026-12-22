@@ -8,7 +8,7 @@ const FIXTURES := "res://tests/fixtures/content_registry/"
 const TABLE_COUNT := 34
 # These two content pins exclude the stage table; unrelated registry pins stay canonical.
 const CONTENT_HASHES := {
-	"lore_rows.ROWS": "27bf10713aea7329475ea16d03ba30be88458dc6897aad2f69e5981de42acf8f",
+	"lore_rows.ROWS": "8ace9c52eff80e7f31f17e1e45e25c322f9a621c00b8b051c9a016c3c4875c36",
 	"music_rows.ROWS": "c4fed9fb2ee5b44c992e89878321dcd019a0e19b870d90c79d505ae017b946e2",
 }
 
