@@ -1105,7 +1105,21 @@ func telegraph() -> Node3D:
 	return _telegraph if is_instance_valid(_telegraph) else null
 
 
-func _die() -> void:
+# A recalled machine leaves without a kill, wreck, split or scrap award.
+func withdraw() -> void:
+	if _dead:
+		return
+	_leave_combat()
+	_AttackBudget.forget(self)
+	if _movement_index != null:
+		_movement_index.remove(self)
+		track_movement(null)
+	visible = false
+	set_physics_process(false)
+	queue_free()
+
+
+func _leave_combat() -> void:
 	_clear_elite_warning()
 	_dead = true
 	soa_dirty = true
@@ -1121,6 +1135,10 @@ func _die() -> void:
 	remove_from_group("enemy")
 	if kind == "warden" or kind == "swarm_remnant":
 		remove_from_group("windup_subject")
+
+
+func _die() -> void:
+	_leave_combat()
 	var horde := world_root != null and bool(world_root.get_meta("horde_active", false))
 	var pool := HordePool.for_root(world_root) as HordePool if horde else null
 	if pool != null:

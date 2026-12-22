@@ -1061,7 +1061,9 @@ func _live_sfx_voices() -> int:
 
 
 func _is_telegraph(kind: String, sound: String) -> bool:
-	return sound in DANGER_SOUNDS or EventKinds.THREAT_ROWS.has(kind)
+	# The caisson answer must carry across the bowl. Keep the music
+	# stinger that uses the same anvil on its ordinary mix.
+	return sound in DANGER_SOUNDS or EventKinds.THREAT_ROWS.has(kind) or (kind == "world_fact" and sound == "fleet_anvil")
 
 
 func _focus() -> void:

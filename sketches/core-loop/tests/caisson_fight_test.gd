@@ -132,7 +132,7 @@ func _relay() -> void:
 		t.eq("two knocks within a second", knocks.size(), 2)
 		var line: Vector3 = fight.mouth(i) - start
 		t.check("entry inside four seconds and sixty degrees", line.length() <= 64.0 and line.angle_to(speed) <= PI / 3.0)
-	fight.lose(1)
+	await _last_guards()
 	knocks.clear()
 	player.reset_to(fight.centre + Vector3.UP * 13.0 + Vector3.BACK * 27.0, Vector3.ZERO)
 	for tick in Engine.physics_ticks_per_second:
@@ -142,6 +142,34 @@ func _relay() -> void:
 	for tick in Engine.physics_ticks_per_second * 2:
 		await physics_frame
 	t.check("one final answer from below", knocks.size() == 2 and knocks[1][1].y < fight.centre.y and fight.lit == Fight.LONG, str(knocks))
+
+
+func _last_guards() -> void:
+	var outside = warden.fleet.combat.spawn_enemy("chaser", fight.centre + Vector3.RIGHT * 68.0)
+	var deaths := []
+	for i in 5:
+		var guard = warden.fleet.combat.spawn_enemy("chaser", fight.centre + Vector3.RIGHT * (i + 1))
+		guard.died.connect(func(at, _scrap): deaths.append(at))
+	t.check("the last cage waits below the water", not fight.rig.lantern.visible)
+	fight.lose(1)
+	t.eq("only two guards remain by the last lamp", _guard_count(), 2)
+	t.check("the gallery stays manned", not outside.is_dead())
+	warden.fleet.combat.spawn_enemy("chaser", fight.centre + Vector3.RIGHT * 3.0)
+	var before: Basis = fight.rig.lantern.basis
+	await physics_frame
+	await physics_frame
+	t.eq("late arrivals also withdraw", _guard_count(), 2)
+	t.check("calling off the brood gives no kills", deaths.is_empty())
+	t.check("the last cage turns", fight.rig.lantern.visible and not before.is_equal_approx(fight.rig.lantern.basis))
+	t.eq("one lamp burns", fight.rig.lamps.filter(func(lamp): return lamp.visible).size(), 1)
+
+
+func _guard_count() -> int:
+	var count := 0
+	for enemy in get_nodes_in_group("enemy"):
+		if enemy != warden and enemy.global_position.distance_to(fight.centre) < 54.0:
+			count += 1
+	return count
 
 
 func _roof_limits() -> void:

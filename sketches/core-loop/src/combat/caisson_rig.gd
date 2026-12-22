@@ -11,6 +11,7 @@ const IRON := Color(0.20, 0.19, 0.18)
 
 var water: MeshInstance3D
 var lamps := []
+var lantern: Node3D
 var strings := []
 var spills := []
 var puffs := []
@@ -67,6 +68,7 @@ func build(centre: Vector3, ways: Array, terrain) -> void:
 		p.y = terrain.height(p.x, p.z) + 1.5
 		_bar(p - Vector3.UP * 0.9, Vector3(0.22, 1.6, 0.22), _metal, "Post")
 		lamps.append(_bar(p, Vector3(0.65, 0.8, 0.65), _glow, "LastLamp"))
+	_last_light()
 	for way in ways:
 		var lip: Transform3D = way.frame(-way.mouth_m)
 		spills.append(_spill(lip, terrain))
@@ -96,6 +98,28 @@ func build(centre: Vector3, ways: Array, terrain) -> void:
 				pair.append(bulb)
 			chain.append(pair)
 		strings.append(chain)
+
+
+# The seventh lamp stays at the foot of a turning diamond cage. Two
+# crossed outlines keep it legible even when seen edge-on from a bank.
+func _last_light() -> void:
+	lantern = Node3D.new()
+	lantern.name = "SeventhLantern"
+	add_child(lantern)
+	lantern.global_position = lamps.back().global_position + Vector3.UP * 2.4
+	for plane in 2:
+		for i in 4:
+			var rib := MeshInstance3D.new()
+			rib.name = "Bow%d" % (plane * 4 + i)
+			rib.mesh = _box
+			rib.material_override = _glow
+			lantern.add_child(rib)
+			var angle := TAU * i / 4.0 + PI / 4.0
+			var face := Basis(Vector3.UP, plane * PI / 2.0) * Basis(Vector3.BACK, angle)
+			rib.position = face.y * (2.4 / sqrt(2.0))
+			rib.basis = face
+			rib.scale = Vector3(2.4 * sqrt(2.0) + 0.16, 0.28, 0.28)
+	lantern.visible = false
 
 
 # Project the glow down the curved bank. The bright end is just inside the mouth.
@@ -194,6 +218,7 @@ func _bar(at: Vector3, size: Vector3, material: Material, part: String) -> MeshI
 
 
 func drain(left: int) -> void:
+	lantern.visible = left <= 1
 	level = 0.0 if left <= 1 else (left - 1) * 19.6 / 3.0
 	if left == 1:
 		for i in lamps.size() - 1:
@@ -206,6 +231,8 @@ func drain(left: int) -> void:
 
 
 func pose(delta: float, lit: int, age: float, alternate := -1) -> void:
+	if lantern.visible:
+		lantern.rotate_y(delta * 0.85)
 	water.position.y = move_toward(water.position.y, level, delta * 5.0)
 	water.visible = water.position.y > 0.1
 	flash = maxf(0.0, flash - delta)

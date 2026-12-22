@@ -1,7 +1,10 @@
 extends RefCounted
 
+const Enemy := preload("res://src/combat/enemy.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
 
+const BANK_RADIUS := 54.0
+const LAST_GUARDS := 2
 const KNOCK_REACH := 9.5
 const ANSWER := 0.65
 const ECHO := 0.36
@@ -130,6 +133,8 @@ func step(warden, delta: float) -> void:
 		_called = ball.distance_to(centre) < 72.0
 		if not _called:
 			return
+	if _left == 1:
+		_clear_bank()
 	_age += delta
 	rig.drop(delta, warden, _brood)
 	_ride(warden, ball)
@@ -172,7 +177,7 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 	_roof -= delta
 	if _roof <= 0.0 and (_left > 1 or lit >= 0) and distance < 43.0:
 		_mark(warden, ball)
-	if speed < 7.0:
+	if _left > 1 and speed < 7.0:
 		_nest += delta
 		if _nest >= 1.5 and (_brood == null or _brood.alive().is_empty()):
 			_brood = warden.fleet.spawn_guard(ball, ball + Vector3.BACK * 6.0)
@@ -289,8 +294,25 @@ static func landing(origin: Vector3, at: Vector3, velocity: Vector3, bottom: boo
 	return origin + stride + Vector3.UP * (height + stride.length_squared() / 80.0)
 
 
+# Keep the first two guards in scene order. Late arrivals from the gallery
+# turn back as well, so that the last knock has room to be heard.
+func _clear_bank() -> void:
+	var guards := 0
+	for foe in rig.get_tree().get_nodes_in_group("enemy"):
+		if not foe is Enemy or not Enemy.is_ordinary_kind(foe.kind) or foe.is_dead():
+			continue
+		var offset: Vector3 = foe.global_position - centre
+		if offset.x * offset.x + offset.z * offset.z > BANK_RADIUS * BANK_RADIUS:
+			continue
+		guards += 1
+		if guards > LAST_GUARDS:
+			foe.withdraw()
+
+
 func lose(left: int) -> void:
 	_left = left
+	if left == 1:
+		_clear_bank()
 	rig.drain(left)
 	lit = -1
 	alternate = -1
