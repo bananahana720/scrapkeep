@@ -455,15 +455,31 @@ func _clear_gate_warnings(facts: Array) -> void:
 				state.pending = 1
 
 
-func _call_off_clock(facts: Array) -> void:
+# A Warden that wakes has the yard to itself: warnings are taken back and passing events stop.
+# Water drains the way it came. Ground an event has moved stays moved, since putting it back
+# would move the floor under the ball. What the Warden's own phases call is part of the fight.
+func _park_stand_down(facts: Array) -> void:
 	for state in _park_states:
-		if state.phase == ANNOUNCED and state.row.trigger.on == "clock_tier":
+		if state.row.trigger.on == "warden_phase":
+			continue
+		if state.phase == ANNOUNCED:
 			_call_off(state, facts)
 			state.phase = WAITING
 			state.ready_s = stage_time
 			# The clock never calls a row that is off, so the direct call it answered is kept.
-			if _park_off(state):
+			if state.row.trigger.on == "activity" or _park_off(state):
 				state.pending = 1
+		elif state.phase == LIVE and _park_passing(state):
+			if _park_is_flood(state.row) and state.rise_s > 0.0:
+				state.draining = true
+			else:
+				_park_end(state, facts)
+
+
+static func _park_passing(state: Dictionary) -> bool:
+	if state.weather:
+		return _park_front(state.row)
+	return float(state.row.live_s) > 0.0 and str(state.row.effect.get("swap", "")) == "" and state.row.kind not in ["collapse", "cave_in"]
 
 
 func _call_off(state: Dictionary, facts: Array) -> void:
@@ -524,7 +540,7 @@ func _park_called() -> bool:
 func _park_state(row: Dictionary, weather: bool) -> Dictionary:
 	return {"row": row, "weather": weather, "phase": WAITING, "ready_s": 0.0,
 		"due_s": 0.0, "holding": false, "pending": 0, "live_elapsed_s": 0.0,
-		"rise_s": 0.0, "collapse_s": 0.0, "waited_s": 0.0, "context": {}}
+		"rise_s": 0.0, "collapse_s": 0.0, "waited_s": 0.0, "draining": false, "context": {}}
 
 
 func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dictionary, facts: Array) -> void:
@@ -540,7 +556,7 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 		_clear_gate_warnings(facts)
 	_park_fight = context.has("warden_at") and ball.distance_to(context.warden_at) <= PARK_FIGHT_M
 	if _park_fight:
-		_call_off_clock(facts)
+		_park_stand_down(facts)
 	var ctx := context.duplicate(false)
 	ctx.merge({"clock_s": stage_time, "ball": ball, "velocity": velocity, "delta_s": delta,
 		"grounded": context.get("grounded", ball.y <= float(_park_height.call(ball.x, ball.z)) + float(context.get("ball_radius_m", 1.2)))}, false)
@@ -638,7 +654,8 @@ func _park_triggered(state: Dictionary) -> bool:
 			if not _park_opening.is_empty():
 				return state.row.id == _park_opening and (tier_ready or due)
 			return tier_ready and due
-		"warden_phase", "activity": return state.pending > 0
+		"warden_phase": return state.pending > 0
+		"activity": return state.pending > 0 and not _park_fight
 	return false
 
 
@@ -691,6 +708,14 @@ static func _park_downbeat(time_s: float, context: Dictionary) -> float:
 
 
 func _park_step_live(state: Dictionary, delta: float, ball: Vector3, velocity: Vector3, ctx: Dictionary, facts: Array) -> void:
+	if state.draining:
+		state.rise_s = maxf(0.0, float(state.rise_s) - delta)
+		var drain_ctx := ctx.duplicate(false)
+		drain_ctx.merge({"delta_s": 0.0, "rise_s": state.rise_s, "draining": true}, true)
+		_park_hook("step", state, drain_ctx)
+		if state.rise_s <= PARK_CLOCK_SLACK_S:
+			_park_end(state, facts)
+		return
 	var live_s := float(state.row.live_s)
 	var expired: bool = live_s > 0.0 and state.live_elapsed_s >= live_s - PARK_CLOCK_SLACK_S
 	if expired and _park_can_end(state):
@@ -765,6 +790,7 @@ func _park_can_end(state: Dictionary) -> bool:
 
 
 func _park_end(state: Dictionary, facts: Array) -> void:
+	state.draining = false
 	state.phase = DONE if not state.weather and state.row.once else COOLDOWN
 	state.ready_s = stage_time + float(state.row.gap_s if state.weather else state.row.cooldown_s)
 	_park_hook("end", state, state.context)
