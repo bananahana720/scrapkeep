@@ -627,6 +627,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	_busy.opening_line = _opening_line
 	if game.presentation != null and game.presentation.get("flourish") != null:
 		game.presentation.flourish.hold_intro = _hold_crew
+		game.presentation.flourish.in_the_way = plate_in_the_way
 	game.codex.lore_found.connect(func(_id: String): _show_lore())
 	game.events.achievement_earned.connect(func(id: String): _raise_card(Achievements.toast_text(id), false))
 	var progress = game.get("progress")
@@ -1860,6 +1861,21 @@ func card_rects() -> Array[Rect2]:
 	for piece in why_callout.callouts():
 		out.append(piece.get_global_rect())
 	return out.filter(func(rect: Rect2): return rect.has_area())
+
+
+# True while the ball or the thing to hit (a tag, the Warden, a weak point) is behind a plate. One
+# that is already waiting asks for room to spare, so it does not blink at the edge.
+func plate_in_the_way(plates: Array, waiting: bool) -> bool:
+	var play: Array[Rect2] = [ball_rect()]
+	play.append_array(edge_markers.tag_rects())
+	var warden = game.flow.warden
+	var cam: Camera3D = game.camera.cam
+	if cam != null and is_instance_valid(warden) and warden.has_method("weak_points"):
+		for at in [warden.global_position] + warden.weak_points().map(func(point): return point["at"]):
+			if not cam.is_position_behind(at):
+				play.append(Rect2(cam.unproject_position(at), Vector2.ONE))
+	var room := BALL_SIGN_RELEASE if waiting else 0.0
+	return plates.any(func(plate): return play.any(func(thing): return thing.has_area() and plate.grow(room).intersects(thing)))
 
 
 # Where the ball is drawn, in screen pixels; empty when it is behind the camera.

@@ -285,6 +285,39 @@ func _check_ride_words() -> void:
 		"loose %s, on the ride %s, just off it %s, later %s" % [loose, carried, tail, after])
 
 
+# The Warden's name plate waits, clock and all, while the ball or the thing to hit is behind it.
+func _check_plate() -> void:
+	var flourish = _game.presentation.flourish
+	var hud = _game.hud
+	# The forge panel outranks a crew line, so it goes back to being off.
+	_game.get_node("Workshop").armed = false
+	flourish.stop_all()
+	await _settle()
+	var ball: Rect2 = hud.ball_rect()
+	_t.check("a plate over the ball is in the way, and one clear of it is not",
+		ball.has_area() and hud.plate_in_the_way([ball.grow(40.0)], false) and not hud.plate_in_the_way([Rect2(0, 0, 4, 4)], false), str(ball))
+	var wired: bool = flourish.in_the_way == hud.plate_in_the_way
+	var covered := [true]
+	flourish.in_the_way = func(_plates, _waiting): return covered[0]
+	# A danger warning outranks the plate, so none may be up when it plays.
+	_game.world.set_physics_process(false)
+	hud.clear_toasts()
+	_busy().drop_all()
+	flourish.play("flume_warden_reveal")
+	for i in 30:
+		await process_frame
+	var hidden: bool = flourish.keep_clear_rects().is_empty()
+	var stood: float = flourish.clock
+	covered[0] = false
+	for i in 30:
+		await process_frame
+	_t.check("a covered Warden plate waits and comes once there is room", wired and hidden and stood < 0.1 and not flourish.keep_clear_rects().is_empty() and flourish.clock > stood,
+		"wired %s, hidden %s, clock %.2f then %.2f, shown %s" % [wired, hidden, stood, flourish.clock, flourish.keep_clear_rects()])
+	flourish.in_the_way = hud.plate_in_the_way
+	flourish.stop_all()
+	_game.world.set_physics_process(true)
+
+
 func _check_bar() -> void:
 	var bar := Rect2(600, 750, 400, 90)
 	var clear := Rect2(700, 500, 160, 160)
@@ -428,6 +461,7 @@ func _run() -> void:
 			faller.remove_from_group(ScreenCards.FALLING), [])
 
 	_check_bar()
+	await _check_plate()
 
 	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "world crew card", "forge panel", "trophy words"]:
 		_t.check("the moments raised a %s" % name, _seen.has(name), "seen %s" % [_seen.keys()])

@@ -57,6 +57,8 @@ var _wall := 0.0
 var run_seed := 0
 var played: Array = []
 var hold_intro := Callable()
+# Told the plate's rects and whether it is already waiting: true while play is behind them.
+var in_the_way := Callable()
 var _card_waiting := false
 var _waited := 0.0
 
@@ -258,9 +260,20 @@ func _free_card() -> void:
 		busy.done(SLOT)
 
 
+# A boss's name plate never hides the ball or the thing to hit: it waits.
+func _covers_play() -> bool:
+	if not in_the_way.is_valid() or not (id.ends_with("warden_reveal") or String(Rows.row(id).get("on", "")) == "arrival"):
+		return false
+	var plates: Array[Rect2] = []
+	for entry in _live:
+		if String(entry.piece.kind) != "sfx_word" and is_instance_valid(entry.node) and entry.node is Control:
+			plates.append(entry.node.get_global_rect())
+	return in_the_way.call(plates, _card_waiting)
+
+
 func _sync_layer() -> bool:
 	var paused := (is_inside_tree() and get_tree().paused) or (id == "cold_open" and hold_intro.is_valid() and bool(hold_intro.call()))
-	_card_waiting = not paused and not _has_card()
+	_card_waiting = not paused and (not _has_card() or _covers_play())
 	paused = paused or _card_waiting
 	if _layer.visible == paused:
 		_layer.visible = not paused
