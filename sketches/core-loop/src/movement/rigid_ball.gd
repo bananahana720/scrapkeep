@@ -102,10 +102,14 @@ static func _finite(v: Vector3) -> Vector3:
 
 
 # An impulse reaches the solver immediately, unlike a queued velocity replacement.
+# A replacement already queued would wipe the impulse, so the push joins it.
 func add_velocity(push: Vector3) -> void:
 	if not push.is_finite():
 		return
-	apply_central_impulse(push * mass)
+	if _pending_velocity != null:
+		_pending_velocity += push
+	else:
+		apply_central_impulse(push * mass)
 	if _submitted.is_finite():
 		_submitted += push
 
