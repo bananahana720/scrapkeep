@@ -293,7 +293,7 @@
     "main",
     "side_raft"
    ],
-   "fragment": "none_balanced_caps"
+   "fragment": "net_weaver_hoodoo_knots"
   },
   {
    "id": "drum",
@@ -329,7 +329,7 @@
     "main",
     "side_raft"
    ],
-   "fragment": ""
+   "fragment": "fleet_gauntlet_winch"
   },
   {
    "id": "kite_raft",
@@ -363,7 +363,7 @@
    "routes": [
     "side_raft"
    ],
-   "fragment": ""
+   "fragment": "fleet_kite_mooring"
   },
   {
    "id": "kite_raft_ramp",
@@ -478,7 +478,7 @@
    "hole": false,
    "budget": "landform",
    "routes": [],
-   "fragment": ""
+   "fragment": "fleet_collector_tag"
   },
   {
    "id": "perch_spires",
@@ -615,8 +615,8 @@
    "live_s": 0.0,
    "gap_s": 0.0,
    "fog": {
-    "density": 0.0005,
-    "color": "#6b5a6e"
+    "density": 0.00038,
+    "color": "#765d7a"
    },
    "sky": "storm_build",
    "sound": "storm_bed",
@@ -634,8 +634,8 @@
    "live_s": 45.0,
    "gap_s": 60.0,
    "fog": {
-    "density": 0.0014,
-    "color": "#4a4f63"
+    "density": 0.00105,
+    "color": "#525670"
    },
    "sky": "storm_build",
    "sound": "rain_bed",
