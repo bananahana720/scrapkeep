@@ -39,6 +39,7 @@ varying vec4 lane;
 varying vec3 world;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/works_hall.gdshaderinc"
 
 void vertex() {
 	size = UV2;
@@ -143,10 +144,12 @@ void fragment() {
 		col *= 1.0 - 0.42 * oil;
 		col *= 1.0 - 0.28 * arcs * smoothstep(0.35, 0.6, wide.g);
 		rough = mix(rough, 0.42, oil * 0.8);
-		float puddle = smoothstep(0.565, 0.60, wide.r * 0.78 + small.g * 0.22) * trodden;
-		float shore = smoothstep(0.50, 0.565, wide.r * 0.78 + small.g * 0.22) * trodden;
+		// Water draws a smooth line round a low place; only the damp beyond it is ragged.
+		float low = textureLod(wear_tex, world.xz / 17.0, 4.5).r * 0.85 + textureLod(wear_tex, world.zx / 5.3 + 0.4, 4.5).g * 0.15;
+		float puddle = smoothstep(0.555, 0.562 + pixel, low + (0.5 - ah.a) * 0.012) * trodden;
+		float shore = smoothstep(0.49, 0.555, low + (small.g - 0.5) * 0.06) * trodden;
 		col *= 1.0 - 0.42 * shore;
-		rough = mix(rough, 0.03, puddle);
+		rough = mix(rough, 0.012, puddle);
 		lean *= 1.0 - puddle;
 		still = puddle;
 		// A roof under the open sky: the red dust of the canyon in drifts, and dark rings where rain stood.
@@ -195,4 +198,8 @@ void fragment() {
 	AO_LIGHT_AFFECT = mix(0.95, 0.2, smoothstep(0.35, 0.7, panel.b));
 	float skyward = dot(NORMAL, -fall) * 0.5 + 0.5;
 	EMISSION = col * mix(ground_light, sky_light, skyward) * shade_fill * panel.b;
+	vec3 spot = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	EMISSION += col * hall_firelight(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	EMISSION += hall_mirror(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz,
+		(INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz, ROUGHNESS);
 }

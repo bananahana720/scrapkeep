@@ -30,9 +30,21 @@ const WATER_MPS := 17.0
 const IRON_RANGE_M := 420.0
 ## A thin board whose foot is higher than this stands on towers.
 const HANGS_M := 24.0
+## Every how many frames of a channel are enough to tell its two sides apart.
+const MIDDLE_STEP := 8
+## From the outside of a wall to clear air in the room.
+const WALL_IN_M := 1.4
+## A prop taller than this hides windows in the puddles.
+const BULK_M := 6.0
+## The light through a fire door: how far before the door it hangs, and how far it carries.
+const FIRE_OUT_M := 2.6
+const FIRE_REACH_M := 11.0
 const HALL_DAYLIGHT := 0.42
 const BAY_M := 7.4
 const PIER_WIDE_M := 1.1
+## Where a window starts and ends, as shares of its wall.
+const SILL := 0.45
+const HEAD := 0.86
 const INSET_M := 0.22
 const PANES := 4
 const SHARDS := 34
@@ -66,6 +78,7 @@ var _stripe := Iron.Paint.CREAM
 var _hall := AABB()
 ## Openings where the sun may fall in, as SunShafts.open takes them.
 var _sunlit := []
+var _fires: Array[Vector3] = []
 
 
 ## Dresses what `works` built from `rows` and hides the grey faces it stands in for. Each row is a part of its own,
@@ -79,6 +92,7 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 	Iron.concrete()
 	Iron.glass()
 	var hall := _hall_of(rows)
+	_mirror(hall, rows)
 	var parts: Array[Node3D] = []
 	var jobs: Array[Callable] = []
 	for row: Dictionary in rows:
@@ -119,11 +133,17 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 		WorkerThreadPool.add_group_task(_work.bind(jobs), jobs.size(), -1, true, "dress the pipe works"))
 	var shafts := SunShafts.new()
 	shafts.floor_y = hall.position.y
+	var fires := PackedVector4Array()
 	for part in parts:
 		for hole: Array in part._sunlit:
 			shafts.open.callv(hole)
+		for fire: Vector3 in part._fires:
+			fires.append(Vector4(fire.x, fire.y, fire.z, FIRE_REACH_M))
 		whole.add_child(part)
 	whole.add_child(shafts)
+	fires.resize(4)
+	for near: ShaderMaterial in [Iron.steel(), Iron.concrete()]:
+		near.set_shader_parameter("hall_fires", fires)
 	if hall.size != Vector3.ZERO:
 		whole.add_child(_indoors(hall))
 	var sound := WorksSound.new()
@@ -158,6 +178,8 @@ static func _others(row: Dictionary, rows: Array) -> Array:
 
 ## Whether the lower end of a main meets another one or the ground.
 static func _joins(row: Dictionary, rows: Array, ground: Callable) -> bool:
+	if row.get("torn", false):
+		return false
 	var end: Array = row["from"]
 	if absf(float(end[1]) - float(ground.call(float(end[0]), float(end[2])))) < 1.0:
 		return true
@@ -175,7 +197,24 @@ static func _hall_of(rows: Array) -> AABB:
 		var size := Vector3(row["size"][0], row["size"][1], row["size"][2])
 		var part := AABB(Vector3(row["at"][0], row["at"][1], row["at"][2]) - size * 0.5, size)
 		out = part if out.size == Vector3.ZERO else out.merge(part)
-	return out.grow(-1.4) if out.size != Vector3.ZERO else out
+	return out.grow(-WALL_IN_M) if out.size != Vector3.ZERO else out
+
+
+## Tells the wet surfaces where the windows of the room are, and which big things stand before them.
+static func _mirror(hall: AABB, rows: Array) -> void:
+	var bulks := PackedVector4Array()
+	for row: Dictionary in rows:
+		if row["kind"] == "prop" and row.has("solid") and float(row["solid"][1]) > BULK_M and bulks.size() < 4:
+			var size := Vector3(row["solid"][0], row["solid"][1], row["solid"][2])
+			bulks.append(Vector4(row["at"][0], row["at"][1] + size.y * 0.64, row["at"][2], maxf(size.x, size.z) * 0.57))
+	bulks.resize(4)
+	var low := hall.position - Vector3.UP * WALL_IN_M
+	var tall := hall.size.y + WALL_IN_M * 2.0
+	for wet: ShaderMaterial in [Iron.steel(), Iron.concrete()]:
+		wet.set_shader_parameter("hall_low", low)
+		wet.set_shader_parameter("hall_bulks", bulks)
+		wet.set_shader_parameter("hall_high", low + Vector3(hall.size.x, tall, hall.size.z) if hall.size != Vector3.ZERO else low)
+		wet.set_shader_parameter("hall_windows", Vector4(BAY_M, (BAY_M - PIER_WIDE_M) * 0.5, tall * SILL, tall * HEAD))
 
 
 static func _hangs(row: Dictionary) -> bool:
@@ -254,6 +293,9 @@ func prop(row: Dictionary) -> void:
 				view.set_surface_override_material(k, SpillwayScenery.w1_pbr_material(bare.resource_name))
 	ClearViewProps.mark(model)
 	add_child(model)
+	var fire := model.find_child("FireGlow", true, false) as Node3D
+	if fire != null:
+		_fires.append(model.transform * (fire.position + Vector3.FORWARD * FIRE_OUT_M))
 
 
 ## A lattice mast with a cast ball on top for the harpoon.
@@ -285,22 +327,31 @@ func channel(row: Dictionary, ground: Callable, others: Array) -> void:
 	var iron := Iron.new(_dice)
 	var bed := Iron.new(_dice)
 	_stripe = Iron.Paint.YELLOW if row.get("tint", "") == "moves" else Iron.Paint.CREAM
+	var middles := others.map(func(other: Array) -> Array: return other.slice(0, other.size(), MIDDLE_STEP))
+	var sides := middles.map(func(middle: Array) -> float: return _side(middle, path[0].at))
+	var gone := func(p: Vector3) -> bool:
+		if _open(row, others, p):
+			return true
+		for k in middles.size():
+			if _side(middles[k], p) * sides[k] < 0.0:
+				return true
+		return false
 	for c in courses:
 		var first := c * COURSE
 		var last := path.size() - 1 if c == courses - 1 else first + COURSE
 		for pile: Iron in [skin, iron, bed]:
 			pile.daylight = _daylight(path[first].at + Vector3.UP)
-		_course(skin, iron, path, lanes, c, first, last, func(p: Vector3) -> bool: return _open(row, others, p), ground)
-		_rib(iron, path[first], others)
+		_course(skin, iron, path, lanes, c, first, last, gone, ground)
+		_rib(iron, path[first], gone)
 		if c == courses - 1:
-			_rib(iron, path[last], others)
+			_rib(iron, path[last], gone)
 		if row.has("skirt_to"):
 			for side: float in [-1.0, 1.0]:
 				bed.daylight = _daylight(_widest(path[first], side) + path[first].right * side)
 				_side_wall(bed, path[first], path[last], side, float(row["skirt_to"]), PROUD_M)
 		elif _over(others, path[first].at) or _over(others, path[last].at):
 			if first % PipeSweep.BAY == 0:
-				_rods(iron, path[first])
+				_rods(iron, path[first], gone)
 		elif first % PipeSweep.BAY == 0 and first + PipeSweep.BAY < path.size():
 			_truss_bay(iron, path[first], path[first + PipeSweep.BAY], ground)
 		if (c + 1) % CHUNK == 0 or c == courses - 1:
@@ -338,21 +389,31 @@ static func _over(others: Array, p: Vector3) -> bool:
 
 
 ## A pair of rods from the lips up to the roof.
-func _rods(iron: Iron, f: PipeSweep.Frame) -> void:
+func _rods(iron: Iron, f: PipeSweep.Frame, gone: Callable) -> void:
 	for side: float in [-1.0, 1.0]:
 		var lip := _spot(f, _reach(f, side) * side).at + f.right * side * 0.2
 		var top := Vector3(lip.x, _hall.end.y + 0.6, lip.z)
-		if top.y - lip.y > 1.0:
+		if top.y - lip.y > 1.0 and not gone.call(lip):
 			iron.round_bar(PackedVector3Array([lip, top]), PackedFloat32Array([ROD_M, ROD_M]), 8, Iron.Paint.IRON)
 			iron.box(lip, Vector3(0.22, 0.16, 0.22), Basis(), Iron.Paint.IRON, Iron.Rivets.NONE)
 
 
-## Where a channel has no floor: a hole cut for a grate, or the room of a channel it opens into.
+## Where a channel has no floor: a hole cut for a grate, or the room of a channel it opens into. (`channel` also leaves out
+## all that lies past the middle of that one, seen from where this one starts.)
 static func _open(row: Dictionary, others: Array, p: Vector3) -> bool:
 	for hole: Array in row.get("holes", []):
 		if absf(p.x - float(hole[0])) <= float(hole[2]) and absf(p.z - float(hole[1])) <= float(hole[3]):
 			return true
 	return others.any(func(path: Array) -> bool: return PipeSweep.holds(path, p))
+
+
+## Metres right of the middle of the nearest piece of a channel.
+static func _side(path: Array, p: Vector3) -> float:
+	var best: PipeSweep.Frame = path[0]
+	for f: PipeSweep.Frame in path:
+		if f.at.distance_squared_to(p) < best.at.distance_squared_to(p):
+			best = f
+	return (p - best.at).dot(best.right)
 
 
 ## The radius of the wall's foot on one side: -1 is the left one, which a channel can do without.
@@ -525,7 +586,7 @@ func _rim(iron: Iron, path: Array[PipeSweep.Frame], first: int, last: int, side:
 
 
 ## A T-shaped rib under the plates, from lip to lip.
-func _rib(iron: Iron, f: PipeSweep.Frame, others: Array) -> void:
+func _rib(iron: Iron, f: PipeSweep.Frame, gone: Callable) -> void:
 	var left := -_reach(f, -1.0)
 	var right := _reach(f, 1.0)
 	var steps := maxi(2, ceili((right - left) / 1.3))
@@ -538,7 +599,7 @@ func _rib(iron: Iron, f: PipeSweep.Frame, others: Array) -> void:
 		var b_top := b.at - b.out * SKIN_M
 		var a_low := a.at - a.out * (SKIN_M + RIB_M)
 		var b_low := b.at - b.out * (SKIN_M + RIB_M)
-		if _open({}, others, a_low) or _open({}, others, b_low):
+		if gone.call(a_low) or gone.call(b_low):
 			continue
 		for way: float in [-1.0, 1.0]:
 			var off := f.forward * way
@@ -755,8 +816,8 @@ func _wall(stone: Iron, iron: Iron, glass: Iron, corner: Vector3, long: Vector3,
 		if tall < 14.0:
 			stone.flat(at, along * wide, up * tall, out, stone.pour(Iron.Scan.LAYERS, 0.85))
 			continue
-		var sill := tall * 0.45
-		var head := tall * 0.86
+		var sill := tall * SILL
+		var head := tall * HEAD
 		stone.flat(at, along * wide, up * sill, out, stone.pour(Iron.Scan.LAYERS, 0.9))
 		stone.flat(at + up * head, along * wide, up * (tall - head), out, stone.pour(Iron.Scan.LAYERS, 0.8))
 		stone.flat(at + up * sill, along * wide, out * INSET_M, Vector3.UP, stone.pour(Iron.Scan.STAINED))
@@ -933,7 +994,7 @@ func main(row: Dictionary, ground: Callable, joined: bool) -> void:
 			shell.show(self)
 			shell = Iron.new(_dice)
 	if not joined:
-		var deep := from + step * minf(DARK_RINGS, rings * 0.5)
+		var deep := from + step * minf(DARK_RINGS, rings if row.get("torn", false) else rings * 0.5)
 		shell.round_bar(PackedVector3Array([deep, deep + along * 0.1]), PackedFloat32Array([radius - 0.04, radius - 0.04]), 32, Iron.Paint.IRON, 0.0)
 		shell.show(self)
 		shell = Iron.new(_dice)

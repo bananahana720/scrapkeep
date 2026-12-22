@@ -316,7 +316,7 @@ func mesh() -> ArrayMesh:
 
 ## Adds what was piled up to `parent` as one draw, seen from as far as `reach` (0 is any distance).
 func show(parent: Node3D, reach := 0.0, material := steel()) -> void:
-	if at.is_empty():
+	if index.is_empty():
 		return
 	var view := MeshInstance3D.new()
 	view.mesh = mesh()

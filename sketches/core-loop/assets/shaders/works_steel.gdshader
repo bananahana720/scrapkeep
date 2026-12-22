@@ -36,6 +36,7 @@ varying vec4 lane;
 varying vec4 way;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/works_hall.gdshaderinc"
 
 void vertex() {
 	size = UV2;
@@ -215,8 +216,10 @@ void fragment() {
 	metal = bright * mix(0.48, 0.2, breath);
 
 	col *= 1.0 - gap * 0.88;
-	col *= 1.0 - ring * 0.42;
-	col *= 1.0 + head * 0.22;
+	// Light falls on a head from above, and it stands in its own shadow below.
+	float low_side = dot(off, down) / max(from_head, 0.001) * steep;
+	col *= 1.0 - ring * (0.42 + 0.34 * low_side);
+	col *= 1.0 + head * (0.22 - 0.55 * low_side * from_head / RIVET);
 	col *= 1.0 - (grime * 0.34 + far_row) * (1.0 - bright * 0.5);
 	metal *= 1.0 - gap;
 
@@ -250,11 +253,13 @@ void fragment() {
 		col = mix(col, sheet, film);
 		metal *= 1.0 - film * 0.85;
 		rough = mix(rough, 0.055, film);
-		lean = mix(lean, lean * 0.35 + ripple * 0.42, film);
+		lean = mix(lean, lean * 0.14 + ripple * 0.42, film);
 		col = mix(col, vec3(0.80, 0.84, 0.82), foam * 0.86);
 		rough = mix(rough, 0.62, foam);
 	}
 
+	// Running water smears what it mirrors along its way, and shows little of its ripples in it.
+	vec3 calm = normalize(NORMAL + (TANGENT * lean.x + BINORMAL * lean.y) * mix(1.0, 0.22, film));
 	NORMAL = normalize(NORMAL + TANGENT * lean.x + BINORMAL * lean.y);
 	ALBEDO = col;
 	ROUGHNESS = clamp(rough, 0.05, 1.0);
@@ -262,6 +267,10 @@ void fragment() {
 	SPECULAR = 0.5;
 	float skyward = dot(NORMAL, -fall) * 0.5 + 0.5;
 	EMISSION = col * (1.0 - metal * 0.6) * mix(ground_light, sky_light, skyward) * shade_fill * open;
+	vec3 spot = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	EMISSION += col * (1.0 - metal * 0.6) * hall_firelight(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	EMISSION += hall_mirror(spot, (INV_VIEW_MATRIX * vec4(calm, 0.0)).xyz,
+		(INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz, max(ROUGHNESS, 0.16 * film)) * mix(1.0, 0.35 + 1.1 * travel, film);
 	AO = open * (1.0 - grime * 0.3);
 	AO_LIGHT_AFFECT = mix(0.95, 0.25, smoothstep(0.35, 0.6, open));
 }
