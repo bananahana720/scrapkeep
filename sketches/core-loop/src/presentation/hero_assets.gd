@@ -1,5 +1,6 @@
 extends Node
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -263,7 +264,7 @@ func _exit_tree() -> void:
 			connection.bus.disconnect(connection.event, connection.callback)
 	_reaction_connections.clear()
 	_unwatch_hosts()
-	_settle_hero_loads()
+	_drop_hero_loads()
 	_clear_warden_stroke_state()
 	for rec in _players.values():
 		var pilot = rec.get("pilot")
@@ -588,7 +589,8 @@ func request_pilot_scene(pilot_id: String) -> void:
 	var path := String(PILOTS.get(pilot_id, ""))
 	if path.is_empty() or _scenes.has(path) or _pilot_loading.has(path) or AppShell.headless():
 		return
-	if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+	if ResourceLoader.exists(path):
+		BackgroundLoads.request(path)
 		_pilot_loading[path] = true
 
 
@@ -598,23 +600,21 @@ func poll_pilot_scene(pilot_id: String) -> bool:
 		return true
 	if not _pilot_loading.has(path):
 		return true
-	var status := ResourceLoader.load_threaded_get_status(path)
+	var status := BackgroundLoads.status(path)
 	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return false
 	_pilot_loading.erase(path)
 	if status == ResourceLoader.THREAD_LOAD_LOADED:
-		_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+		_scenes[path] = BackgroundLoads.take(path) as PackedScene
 	return true
 
 
-func _settle_hero_loads() -> void:
+func _drop_hero_loads() -> void:
 	if _warden_loading:
 		_warden_loading = false
-		if ResourceLoader.load_threaded_get_status(WARDEN_BASE) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_scenes[WARDEN_BASE] = ResourceLoader.load_threaded_get(WARDEN_BASE) as PackedScene
+		BackgroundLoads.drop(WARDEN_BASE)
 	for path: String in _pilot_loading.keys():
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+		BackgroundLoads.drop(path)
 	_pilot_loading.clear()
 
 
@@ -629,10 +629,10 @@ func _clear_warden_stroke_state() -> void:
 func _packed(path: String) -> PackedScene:
 	if _pilot_loading.has(path):
 		_pilot_loading.erase(path)
-		_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+		_scenes[path] = BackgroundLoads.take(path) as PackedScene
 	elif path == WARDEN_BASE and _warden_loading:
 		_warden_loading = false
-		_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+		_scenes[path] = BackgroundLoads.take(path) as PackedScene
 	if not _scenes.has(path):
 		_scenes[path] = load(path) as PackedScene if ResourceLoader.exists(path) else null
 	return _scenes[path] as PackedScene
@@ -3712,8 +3712,8 @@ func _prefetch_default_class_glbs() -> void:
 	for p in [SHELLS.get(cid, ""), PILOTS.get(cid, ""), WEAPONS.get(cid, "")]:
 		var path := String(p)
 		if path != "" and not _scenes.has(path) and not _pilot_loading.has(path) and ResourceLoader.exists(path):
-			if ResourceLoader.load_threaded_request(path) == OK:
-				_pilot_loading[path] = true
+			BackgroundLoads.request(path)
+			_pilot_loading[path] = true
 
 
 func _warm_rig_for_env() -> void:
@@ -3750,18 +3750,18 @@ func _step_prewarm() -> void:
 		if _prewarm_wait >= 0:
 			return
 		if not AppShell.headless() and not _scenes.has(WARDEN_BASE) and ResourceLoader.exists(WARDEN_BASE):
-			if ResourceLoader.load_threaded_request(WARDEN_BASE) == OK:
-				_warden_loading = true
-				return
+			BackgroundLoads.request(WARDEN_BASE)
+			_warden_loading = true
+			return
 		_begin_warden_stroke_prewarm()
 		return
 	if _warden_loading:
-		var status := ResourceLoader.load_threaded_get_status(WARDEN_BASE)
+		var status := BackgroundLoads.status(WARDEN_BASE)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return
 		_warden_loading = false
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			_scenes[WARDEN_BASE] = ResourceLoader.load_threaded_get(WARDEN_BASE) as PackedScene
+			_scenes[WARDEN_BASE] = BackgroundLoads.take(WARDEN_BASE) as PackedScene
 		_begin_warden_stroke_prewarm()
 		return
 	if not _warden_stroke_state.is_empty():
