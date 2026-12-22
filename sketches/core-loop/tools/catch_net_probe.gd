@@ -24,20 +24,28 @@ var hz := 90
 var count := 2000
 # Only balls that flew out over the gate.
 var past_gate := false
+# Only these samples, each told tick by tick when the net changes what it does.
+var only := PackedInt32Array()
 var next := 0
 var costs := PackedInt64Array()
 
 
 func _initialize() -> void:
+	rng.seed = SAMPLE_SEED
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--hz="):
 			hz = int(arg.trim_prefix("--hz="))
 		if arg.begins_with("--count="):
 			count = int(arg.trim_prefix("--count="))
 		past_gate = past_gate or arg == "--past-gate"
+		if arg.begins_with("--seed="):
+			rng.seed = int(arg.trim_prefix("--seed="))
+		if arg.begins_with("--only="):
+			for number in arg.trim_prefix("--only=").split(","):
+				only.append(int(number))
+			only.sort()
 	Engine.physics_ticks_per_second = hz
 	physics_interpolation = false
-	rng.seed = SAMPLE_SEED
 	_run.call_deferred()
 
 
@@ -53,7 +61,7 @@ func _run() -> void:
 		await physics_frame
 	terrain.finish_scatter(1)
 	var trials := []
-	for i in mini(count, POOL):
+	for i in mini(only.size() if only else count, POOL):
 		var player := PlayerBall.new()
 		var events := GameEvents.new()
 		world.add_child(events)
@@ -68,7 +76,7 @@ func _run() -> void:
 		for i in range(trials.size() - 1, -1, -1):
 			var trial: Dictionary = trials[i]
 			if _done(trial):
-				if next < count:
+				if next < (only[-1] if only else count):
 					trials[i] = _drop(trial.player)
 				else:
 					trial.player.set_frozen(true)
@@ -81,6 +89,13 @@ func _run() -> void:
 
 
 func _drop(player: PlayerBall) -> Dictionary:
+	var trial := _sample(player)
+	while only and next not in only:
+		trial = _sample(player)
+	return trial
+
+
+func _sample(player: PlayerBall) -> Dictionary:
 	var rect: Rect2 = terrain.map().play_rect
 	var start := Vector3.ZERO
 	var net_y: float = terrain.map().sky_below()
@@ -130,6 +145,9 @@ func _done(trial: Dictionary) -> bool:
 	var before := Time.get_ticks_usec()
 	var push := net.step(1.0 / hz, p, v, trial.way)
 	var elapsed := Time.get_ticks_usec() - before
+	if only and net.state != trial.get("state", ""):
+		trial.state = net.state
+		print("TELL %d %.2fs %s at %.0f/%.0f/%.0f going %.0f/%.0f/%.0f" % [trial.start[1], float(trial.ticks) / hz, net.state, p.x, p.y, p.z, v.x, v.y, v.z])
 	if not net.facts.is_empty():
 		costs.append(elapsed)
 	if CatchNet.THROW in net.facts:

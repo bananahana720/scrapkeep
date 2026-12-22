@@ -46,6 +46,11 @@ const LANDS_ALONG := 26.0
 # A ball that flew out over the gate comes back this slowly if it then rolls at the gate. Its speed comes back on the deck.
 const LANDS_AT_GATE := 14.0
 const AT_GATE_DOT := 0.5
+# Slower than this is too slow: the net first rolls the ball away from that deck, so that the arc to it gets flatter.
+const LANDS_SLOW := 15.0
+const ROOM_FOR_ARC := 60.0
+# The longest flight, less the time the ball already hung in the net.
+const FLIGHT_MOST_S := 7.0
 const SLOPE_M := 4.0
 const SOLVE_ROUNDS := 8
 const SOLVE_GAIN := 1.25
@@ -107,6 +112,13 @@ var _ahead := 0
 var _hidden_ahead := false
 # A place that can be reached, but where the ball would come down slowly.
 var _second_best := Vector3.INF
+var _second_lands := 0.0
+# The deck the ball rolls away from to make room, if it does.
+var _too_close := Vector3.INF
+var _hung := 0.0
+# Whether any place was near enough for an arc, blocked or not, and the way to the nearest one.
+var _reaches := false
+var _to_nearest := Vector2.ZERO
 var _thrown := false
 var _rolls := 0
 var _roll_left := 0.0
@@ -170,6 +182,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> Ve
 			_thrown = false
 			_rolls = 0
 			_roll_left = 0.0
+			_hung = 0.0
+			_too_close = Vector3.INF
 			_rank(ball, velocity, facing)
 			return _hang(delta, ball, velocity, facing)
 		HANGING:
@@ -251,10 +265,15 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	var from := ball.y + _up * THROW_LONG_S * 0.5
 	var ahead := PackedFloat64Array()
 	var behind := PackedFloat64Array()
+	var nearest := INF
+	_reaches = false
 	for i in _places.size():
 		var place := _places[i]
 		var to := Vector2(place.x, place.z) - here
 		var far := to.length()
+		if far < nearest:
+			nearest = far
+			_to_nearest = to / maxf(far, 1.0)
 		if far < ALONG_LEAST or far > ALONG_MOST * 6.0:
 			continue
 		var times := _times(place.y - from, far)
@@ -300,6 +319,8 @@ func _look(ball: Vector3, velocity: Vector3) -> bool:
 	for k in mini(TRIES_A_TICK, _ranked.size()):
 		# A slow way ahead still goes before any way back.
 		if k == _ahead:
+			if _makes_room():
+				return false
 			if _second_best.is_finite() and _try(ball, velocity, _second_best, 0.0):
 				return true
 			# A place lies ahead, but a cliff stands too close before it: first roll back from that cliff.
@@ -313,11 +334,21 @@ func _look(ball: Vector3, velocity: Vector3) -> bool:
 			return true
 	_ranked = _ranked.slice(TRIES_A_TICK)
 	_ahead -= TRIES_A_TICK
-	return _ranked.is_empty() and _second_best.is_finite() and _try(ball, velocity, _second_best, 0.0)
+	return _ranked.is_empty() and not _makes_room() and _second_best.is_finite() and _try(ball, velocity, _second_best, 0.0)
+
+
+# Only a slow arc was found. Once in each catch the ball stops looking and rolls away from that deck.
+func _makes_room() -> bool:
+	if not _second_best.is_finite() or _second_lands >= LANDS_SLOW or _rolls == ROLLS or _too_close.is_finite():
+		return false
+	_too_close = _second_best
+	_ranked.clear()
+	return true
 
 
 # Looks for a place. Where a wall stands in every way, the net first stops the ball and rolls it out from under the wall.
 func _hang(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> Vector3:
+	_hung += delta
 	if _roll_left > 0.0:
 		_roll_left -= delta
 		if _roll_left > 0.0:
@@ -338,7 +369,7 @@ func _hang(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> V
 	return Vector3.UP * (_gravity - velocity.y / delta) + _held_in(ball, velocity)
 
 
-# The middle of the widest open side, as fast as there is room, away from the wall ahead if several are as wide.
+# The middle of the widest open side, as fast as there is room.
 func _open_side(ball: Vector3) -> Vector3:
 	var here := Vector2(ball.x, ball.z)
 	var points := PackedVector2Array()
@@ -357,9 +388,17 @@ func _open_side(ball: Vector3) -> Vector3:
 	var best := Vector2.ZERO
 	var most := -INF
 	var far := SIDE_LOOKS_M[0]
+	# Nearer to a deck if none is in reach, else on along its own way if that is open, else back.
+	var against := _way
+	if not _reaches:
+		against = -_to_nearest * ROOM_FOR_ARC
+	elif room[posmod(roundi(_way.angle() / TAU * SIDES), SIDES)] == SIDE_LOOKS_M[-1]:
+		against = -_way
+	if _too_close.is_finite():
+		against = here.direction_to(Vector2(_too_close.x, _too_close.z)) * ROOM_FOR_ARC
 	for r in SIDES:
 		var way := Vector2.from_angle(TAU * r / SIDES)
-		var open := room[r] * 4.0 - way.dot(_way)
+		var open := room[r] * 4.0 - way.dot(against)
 		for k in [1, 2, 3]:
 			open += room[(r + k) % SIDES] + room[r - k]
 		if open > most and room[r] > SIDE_LOOKS_M[0]:
@@ -393,7 +432,9 @@ func _try(ball: Vector3, velocity: Vector3, place: Vector3, least: float) -> boo
 		if _clear(ball, velocity):
 			if _lands_along() >= least:
 				return true
-			_second_best = place if not _second_best.is_finite() else _second_best
+			if not _second_best.is_finite():
+				_second_best = place
+				_second_lands = _lands_along()
 		if is_equal_approx(wanted, times.y):
 			break
 	return false
@@ -405,7 +446,7 @@ func _times(rise: float, far: float) -> Vector2:
 	var least := sqrt(2.0 * _gravity * maxf(rise + OVER_THE_DECK_M, OVER_THE_DECK_M))
 	if least > most:
 		return Vector2(1.0, 0.0)
-	return Vector2(maxf(_flight(least, rise), far / ALONG_MOST), minf(_flight(most, rise), far / ALONG_LEAST))
+	return Vector2(maxf(_flight(least, rise), far / ALONG_MOST), minf(minf(_flight(most, rise), far / ALONG_LEAST), FLIGHT_MOST_S - _hung))
 
 
 func _flight(up: float, rise: float) -> float:
@@ -450,6 +491,7 @@ func _lands_along() -> float:
 func _clear(ball: Vector3, velocity: Vector3) -> bool:
 	if _arc[-1].distance_to(_goal) > MISSES_M:
 		return false
+	_reaches = true
 	var ahead := Vector2(_aim.x, _aim.z).normalized()
 	var side := ahead.orthogonal() * SIDE_M
 	var goal := Vector2(_goal.x, _goal.z)
