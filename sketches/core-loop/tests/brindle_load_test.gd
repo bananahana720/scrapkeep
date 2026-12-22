@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Rules := preload("res://src/boss/boss_rules.gd")
 const Load := preload("res://src/boss/crane_load.gd")
 const Works := preload("res://src/boss/brindle_works.gd")
 const Kit := preload("res://src/movement/augment_kit.gd")
@@ -9,6 +10,7 @@ const T := preload("res://tests/support/t.gd")
 const MAGNET := Vector3(0, 5, 0)
 const THROAT := Vector3(14, 7, 0)
 const AWAY := Vector3(0, 1, -10)
+# PLANT --plant-patient -> [90 Hz a stalled phase changes after forty-five seconds]
 # PLANT --plant-rigid-hook -> [90 Hz a minute pinned behind a ramp cannot wind up the grapple spring]
 # PLANT --plant-short-ram -> [90 Hz a ram at first surface contact releases the handle]
 var _t := T.new("brindle_load_test")
@@ -20,6 +22,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	for hz in [60, 90, 120]:
+		_impatient(hz)
 		_snag(hz)
 		_fling(hz, true)
 		_fling(hz, false)
@@ -135,3 +138,23 @@ func _snag(hz: int) -> void:
 		"peak extension %.3f m, cable after recovery %.2f m" % [peak, recovery])
 	cargo.free()
 	events.free()
+
+
+func _impatient(hz: int) -> void:
+	var works := Works.new()
+	root.add_child(works)
+	var vent := Node3D.new()
+	works.add_child(vent)
+	works.vents.append(vent)
+	works.enter(2)
+	var dt := 1.0 / hz
+	var elapsed := 45.0 if not (hz == 90 and T.plant_active("--plant-patient")) else 44.0
+	works.nudge(dt, vent, elapsed - dt)
+	var change := works.reminders == 0 and Works.impatience(45.0) == 0.0
+	works.nudge(dt, vent, elapsed)
+	works.nudge(dt, vent, elapsed + dt)
+	change = change and works.reminders == 1 and works.open_vent(Vector3.UP * 4.8, Vector3.RIGHT * 8.0)
+	change = change and Works.run_on(45.0) == Rules.CHARGE_OVERSHOOT and Works.run_on(48.0) > Works.run_on(45.0)
+	change = change and Works.pace({}, 60.0, 48.0, 20.0) < Works.pace({}, 60.0, 45.0, 20.0)
+	_t.check("%d Hz a stalled phase changes after forty-five seconds" % hz, change)
+	works.free()

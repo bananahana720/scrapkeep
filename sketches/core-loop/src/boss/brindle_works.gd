@@ -16,6 +16,7 @@ const RESIDUAL_HEAT := 2.2
 const BANK_GAP := 3.1
 const BANK_LEAD := 1.5
 const BANK_SPAN := TAU / 3.0
+const PATIENCE := 45.0
 const QUOTAS := [0, 4, 4, 6]
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
 var loads: Array[Load] = []
@@ -186,9 +187,20 @@ func nearest(ball: Vector3, phase: int) -> Node3D:
 	return target
 
 
-func nudge(dt: float, target: Node3D) -> void:
+static func impatience(elapsed: float) -> float:
+	return smoothstep(PATIENCE, PATIENCE + 3.0, elapsed)
+
+
+# An impatient charge needs another half second to brake. Commit the
+# extra distance when painting the lane, never once the hull is moving.
+static func run_on(elapsed: float) -> float:
+	return Rules.CHARGE_OVERSHOOT + Rules.CHARGE_SPEED * 0.5 * impatience(elapsed)
+
+
+func nudge(dt: float, target: Node3D, elapsed := 0.0) -> void:
 	_idle += dt
-	if _idle < 20.0 or not is_instance_valid(target):
+	var impatient := elapsed >= PATIENCE and elapsed - dt < PATIENCE
+	if (_idle < 20.0 and not impatient) or not is_instance_valid(target):
 		return
 	_idle = 0.0
 	reminders += 1
@@ -206,9 +218,19 @@ func nudge(dt: float, target: Node3D) -> void:
 			for vent in vents:
 				if vent.visible:
 					vent.create_tween().tween_property(vent, "scale", Vector3(1.28, 1.0, 1.28), 0.4)
-		var wheel := target.find_child("Wheel", true, false)
-		if wheel != null:
-			wheel.create_tween().tween_property(wheel, "rotation:y", PI * 0.5, 0.5).as_relative()
+		if impatient:
+			# Boiler pressure spins every remaining handwheel free.
+			for vent in vents:
+				if vent.visible:
+					_spin(vent, TAU)
+			return
+		_spin(target, PI * 0.5)
+
+
+func _spin(vent: Node3D, arc: float) -> void:
+	var wheel := vent.find_child("Wheel", true, false)
+	if wheel != null:
+		wheel.create_tween().tween_property(wheel, "rotation:y", arc, 0.5).as_relative()
 
 
 func fit_scooter(scooter: Node3D, craft) -> AnimationPlayer:
@@ -497,6 +519,7 @@ static func pace(eject: Dictionary, clock: float, phase_clock: float, gap: float
 	if burn > 0.0:
 		return lerpf(21.0, 26.0, smoothstep(0.0, 0.75, burn))
 	var speed := lerpf(22.0, Rules.SCOOTER_SPEED, maxf(smoothstep(9.0, 18.0, gap), smoothstep(18.0, 36.0, phase_clock)))
+	speed = lerpf(speed, Rules.SCOOTER_MIN_SPEED, impatience(phase_clock))
 	if clock < eject.get("slow_until", -1.0):
 		speed = maxf(Rules.SCOOTER_MIN_SPEED, speed * Rules.SCOOTER_SLOW)
 	return speed

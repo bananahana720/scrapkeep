@@ -247,7 +247,7 @@ func advance(delta: float) -> void:
 	arena.step(clock)
 	var focus: Node3D = works.nearest(ball, phase) if phase < 3 else (scooter if phase == 4 else ship.hull)
 	works.watch(focus, phase)
-	works.nudge(delta, focus)
+	works.nudge(delta, focus, phase_clock)
 	works.cooling(delta, phase, ball)
 	_step_vents(ball)
 	_step_hazards(delta, ball)
@@ -633,7 +633,7 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 		var arm := signf(Requisition.CRANE_PIVOTS[i].x)
 		var extend := works.loads[i].extension()
 		at += (ship.global_basis.x * arm * 8.0 + ship.global_basis.z * arm * 8.0) * extend
-		at = works.loads[i].offer(at, ship.global_position, ball, delta, arm)
+		at = works.loads[i].offer(at, ship.global_position, ball, delta, arm * (1.0 - Works.impatience(phase_clock)))
 		if c.has("dropped"):
 			var elapsed := clock - float(c.dropped)
 			at.y -= 3.0 * smoothstep(0.0, 0.6, elapsed)
@@ -1265,7 +1265,8 @@ func _commit_charge(cued := false) -> void:
 	var ball: Vector3 = ctx.player.shown_position()
 	var to_ball := Vector3(ball.x - from.x, 0.0, ball.z - from.z)
 	var ball_heading := _aim_at(ball)
-	var into_wall := to_ball.length() + Rules.CHARGE_OVERSHOOT >= _travel_to_rim(from, ball_heading)
+	var overshoot := Works.run_on(phase_clock)
+	var into_wall := to_ball.length() + overshoot >= _travel_to_rim(from, ball_heading)
 	var aim := ball
 	if not into_wall or to_ball.length() > 20.0:
 		aim = PackPressure.lead_aim(ctx.player, from, warn, Rules.CHARGE_SPEED, half + CHARGE_REACH, half + Tuning.RADIUS)
@@ -1277,11 +1278,11 @@ func _commit_charge(cued := false) -> void:
 		heading = -heading
 		to_wall = _travel_to_rim(from, heading)
 		into_wall = false
-	var wanted := to_aim.length() + Rules.CHARGE_OVERSHOOT
+	var wanted := to_aim.length() + overshoot
 	var length := to_wall if into_wall else maxf(0.0, minf(wanted, to_wall - CHARGE_RIM_CLEAR))
 	if not into_wall and length < CHARGE_MIN_LANE:
 		heading = ball_heading
-		length = to_ball.length() + Rules.CHARGE_OVERSHOOT
+		length = to_ball.length() + overshoot
 	var jib := works.obstacle(from, heading, half, length, Requisition.HULL.x * 0.5)
 	if not jib.is_empty():
 		length = jib.distance
