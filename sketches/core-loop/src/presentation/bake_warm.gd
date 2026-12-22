@@ -562,10 +562,7 @@ func _step_extra(step: Dictionary) -> Node3D:
 				foam.process_mode = Node.PROCESS_MODE_ALWAYS
 				foam.emitting = true
 				foam.preprocess = 0.05
-				# Releasing these shared particle shader users after one draw
-				# invalidates the live mist's transform binding in Godot 4.7.
-				_stage_kept.append(foam.process_material)
-				holder.add_child(foam)
+				_add_warm_views(holder, [foam])
 			_uncull(holder)
 			return holder
 		"vent":
@@ -899,7 +896,12 @@ func _add_warm_views(holder: Node3D, views: Array) -> void:
 	for view in views:
 		holder.add_child(view)
 		if view is GPUParticles3D:
-			(view as GPUParticles3D).restart()
+			# In Godot 4.7, freeing a preview's process material after its
+			# first draw can invalidate the live mist or power column's binding.
+			var particles := view as GPUParticles3D
+			if particles.process_material != null and not _stage_kept.has(particles.process_material):
+				_stage_kept.append(particles.process_material)
+			particles.restart()
 		elif view is CPUParticles3D:
 			(view as CPUParticles3D).restart()
 		if view is GeometryInstance3D and view.material_override != null and not _stage_kept.has(view.material_override):
