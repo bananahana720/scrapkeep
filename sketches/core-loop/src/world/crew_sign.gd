@@ -31,7 +31,7 @@ const KNOCK_M := Tuning.RADIUS + SignMeshes.PIPE_RADIUS_M + 0.1
 const LAMP_COLOR := Palette.AMBER
 const LAMP_ENERGY := 2.2
 # The lit paper in the boards is far wider than a bulb, so it burns lower or the shape blooms away.
-const LANTERN_ENERGY := 0.9
+const LANTERN_ENERGY := 0.7
 const PENNANT_HANG_RAD := -1.35
 const TIMBER := Color("6e4c32")
 const CLOTH := Color("4a4238")
@@ -99,7 +99,7 @@ func _build(tint: Color) -> void:
 	_head.add_child(_hinge)
 	_bulb = StandardMaterial3D.new()
 	if style == "boards":
-		_glow = tint.lerp(LAMP_COLOR, 0.3).lightened(0.25)
+		_glow = tint.lerp(LAMP_COLOR, 0.3)
 	_bulb.emission_enabled = true
 	_bulb.emission = _glow
 	match style:
