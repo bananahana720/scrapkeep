@@ -149,6 +149,8 @@ func _poll_glbs(blocking: bool) -> void:
 			continue
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			BackgroundLoads.take(p)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(p)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_loading_glbs.erase(p)
 

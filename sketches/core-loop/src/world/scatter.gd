@@ -443,6 +443,8 @@ class Chunked extends Node3D:
 					group.erase("path")
 					if status != ResourceLoader.THREAD_LOAD_FAILED and status != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 						group["source"] = Self._scene_source(BackgroundLoads.take(path) as PackedScene)
+					else:
+						BackgroundLoads.drop(path)
 			if group.has("material_path"):
 				var mat_path: String = group["material_path"]
 				var mat_status := BackgroundLoads.status(mat_path)
@@ -453,6 +455,8 @@ class Chunked extends Node3D:
 					if mat_status != ResourceLoader.THREAD_LOAD_FAILED and mat_status != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 						group["material"] = BackgroundLoads.take(mat_path) as Material
 						(group["material"] as Material).resource_name = String(group["slot"])
+					else:
+						BackgroundLoads.drop(mat_path)
 		if not waiting:
 			_launch()
 

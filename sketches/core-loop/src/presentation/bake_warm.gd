@@ -1111,6 +1111,8 @@ func _process(_delta: float) -> void:
 			continue
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			_held[path] = BackgroundLoads.take(path)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(path)
 		_loading.erase(path)
 
 	_advance_shown(live, Engine.get_frames_drawn())
