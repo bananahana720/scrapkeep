@@ -101,8 +101,13 @@ static func _inside(terrain, flat: Vector2, reach: float) -> bool:
 	return true
 
 
-const CHECKERS := [[Palette.CHARCOAL, Color("30302c")], [Palette.SANDSTONE, Palette.COPPER],
-	[Palette.RUST, Palette.CHARCOAL], [Palette.AMBER, Palette.CHARCOAL]]
+const FALLBACK_CHECKERS := {
+	"Floor": [Palette.CHARCOAL, Color("30302c")],
+	"Bank": [Palette.SANDSTONE, Palette.COPPER],
+	"RimWall": [Palette.RUST, Palette.CHARCOAL],
+	"Ramp": [Palette.AMBER, Palette.CHARCOAL],
+	"Kicker": [Palette.AMBER, Palette.CHARCOAL],
+}
 
 
 static var _looks_warm := false
@@ -130,8 +135,6 @@ static func reset_for_tests() -> void:
 
 static func warm_looks() -> bool:
 	if not _looks_warm:
-		for pair in CHECKERS:
-			Palette.checker_texture(pair[0], pair[1], 4, 64)
 		for id in NEUTRAL_LOOKS:
 			Palette.look_texture(id, true)
 		_looks_warm = true
@@ -335,12 +338,25 @@ func build_step() -> bool:
 			for a in VENT_ANGLES:
 				_vent(deg_to_rad(a))
 		5:
-			BowlDress.build(self)
+			if BowlDress.build(self) == null:
+				_dress_fallback()
 			StandCrew.build(self)
 		_:
 			return true
 	_built += 1
 	return false
+
+
+# Retiring the last temporary material can wait for its unfinished pipelines.
+# Only build the checker materials if the authored kit really is unavailable.
+func _dress_fallback() -> void:
+	for child in get_children():
+		var surface: String = child.get_meta("bowl_surface", "")
+		if child is MeshInstance3D and FALLBACK_CHECKERS.has(surface):
+			var pair: Array = FALLBACK_CHECKERS[surface]
+			var mat := Palette.striped(pair[0], pair[1])
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			child.material_override = mat
 
 
 func built() -> bool:
@@ -359,6 +375,10 @@ static func warm_bowl() -> bool:
 	return _ahead_bowl.build_step()
 
 
+static func prepared_geometry() -> Array[Node]:
+	return _ahead_bowl.find_children("*", "GeometryInstance3D", true, false) if _ahead_bowl != null else []
+
+
 static func take_ahead() -> Node3D:
 	var bowl := _ahead_bowl if _ahead_bowl != null else new()
 	_ahead_bowl = null
@@ -369,7 +389,7 @@ func _bowl_floor(body: StaticBody3D) -> void:
 	var floor_st := SurfaceTool.new()
 	floor_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_add_band(floor_st, Vector2(0.0, FLOOR_R), 0.0, TAU, SEGMENTS, 0.0)
-	_solid_part(body, floor_st, 0, "Floor")
+	_solid_part(body, floor_st, "Floor")
 
 
 func _bowl_bank(body: StaticBody3D) -> void:
@@ -382,7 +402,7 @@ func _bowl_bank(body: StaticBody3D) -> void:
 			var a0 := TAU * i / SEGMENTS
 			var a1 := TAU * (i + 1) / SEGMENTS
 			_quad(bank_st, _local(a0, r0), _local(a1, r0), _local(a1, r1), _local(a0, r1))
-	_solid_part(body, bank_st, 1, "Bank")
+	_solid_part(body, bank_st, "Bank")
 
 
 func _bowl_wall(body: StaticBody3D) -> void:
@@ -397,11 +417,11 @@ func _bowl_wall(body: StaticBody3D) -> void:
 		_quad(wall_st, _flat(a0, BANK_R, lo), _flat(a1, BANK_R, lo), _flat(a1, BANK_R, hi), _flat(a0, BANK_R, hi))
 		_quad(wall_st, _flat(a0, BANK_R, hi), _flat(a1, BANK_R, hi), _flat(a1, outer, hi), _flat(a0, outer, hi))
 		_quad(wall_st, _flat(a0, outer, hi), _flat(a1, outer, hi), _flat(a1, outer, lo - 2.0), _flat(a0, outer, lo - 2.0))
-	_solid_part(body, wall_st, 2, "RimWall")
+	_solid_part(body, wall_st, "RimWall")
 
 
-func _solid_part(body: StaticBody3D, st: SurfaceTool, checker: int, label: String) -> void:
-	var node := _mesh_node(st, Palette.striped(CHECKERS[checker][0], CHECKERS[checker][1]), label)
+func _solid_part(body: StaticBody3D, st: SurfaceTool, label: String) -> void:
+	var node := _mesh_node(st, null, label)
 	var shape := CollisionShape3D.new()
 	var trimesh: ConcavePolygonShape3D = node.mesh.create_trimesh_shape()
 	trimesh.backface_collision = true
@@ -471,7 +491,7 @@ func _wedge(body: StaticBody3D, foot: Vector3, forward: Vector3, length: float, 
 	_quad(st, points[4], points[5], points[3], points[2])
 	for p in [points[0], points[4], points[2], points[1], points[3], points[5]]:
 		st.add_vertex(p)
-	var node := _mesh_node(st, Palette.striped(CHECKERS[3][0], CHECKERS[3][1]), label)
+	var node := _mesh_node(st, null, label)
 	node.set_meta(WEDGE_FRAME, Transform3D(Basis(Vector3.UP.cross(f), Vector3.UP, f), foot))
 
 

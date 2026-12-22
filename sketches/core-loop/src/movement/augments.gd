@@ -66,6 +66,8 @@ const POLE_EXIT := 0.15
 const POLE_EXIT_SABLE := 0.25
 const POLE_EXIT_CAP := 60.0
 const WALKABLE_Y := 0.7
+# How squarely the view faces into a mount for a hemmed-in launch to turn round.
+const INTO_FACE := -0.5
 const FACE_REACH := 1.5
 const FACE_MAX_TILT := 0.866
 const FACE_RAYS := 8
@@ -603,7 +605,7 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 			kit.facts.append(["gauge_released", ["slingshot", gauge.fired_fraction]])
 			body_state.linear_velocity = kit.dismount_velocity
 			return false
-		kit.slingshot_aim = {"dir": mount_exit_direction(kit.mount_normal, aim),
+		kit.slingshot_aim = {"dir": mount_exit_direction(kit.mount_normal, aim, kit.hemmed_in),
 			"speed": _slingshot_shown(kit, tuning, aim, gauge.fraction()), "fill": gauge.fraction()}
 		_pin(body_state, kit.mount_point)
 		return true
@@ -642,7 +644,7 @@ static func _dismount(kit, velocity: Vector3) -> void:
 static func _slingshot(kit, tuning, aim: Basis, fraction := 0.0) -> Vector3:
 	var speed := maxf(tuning.f("jump_speed"), kit.mount_banked * tuning.f("slingshot_keep") + tuning.f("slingshot_boost"))
 	speed *= AbilityState.Gauge.scaled(fraction, 1.0, SLINGSHOT_FULL)
-	return mount_exit_direction(kit.mount_normal, aim) * speed
+	return mount_exit_direction(kit.mount_normal, aim, kit.hemmed_in) * speed
 
 
 static func _slingshot_shown(kit, tuning, aim: Basis, fraction: float) -> float:
@@ -888,8 +890,13 @@ static func bank_exit(v_in: float, anchor_to_ball: Vector3, aim: Basis, kit) -> 
 	return eject_direction(anchor_to_ball, aim) * (speed + mass_room(kit, speed))
 
 
-static func mount_exit_direction(normal: Vector3, aim: Basis) -> Vector3:
+# `away` is a ball the pack is attacking. Looking into a sloped face aims the
+# launch up it and drops the ball back, so that launch leaves the face instead.
+static func mount_exit_direction(normal: Vector3, aim: Basis, away := false) -> Vector3:
 	if normal.y < WALKABLE_Y:
+		var out := Vector3(normal.x, 0.0, normal.z).normalized()
+		if away and normal.y > 0.0 and (-aim.z).dot(out) < INTO_FACE:
+			return (out + Vector3.UP * 0.65).normalized()
 		return eject_direction(normal, aim)
 	var flat := Vector3(-aim.z.x, 0.0, -aim.z.z)
 	flat = flat.normalized() if flat.length_squared() > 0.001 else Vector3.FORWARD

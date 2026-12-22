@@ -2,6 +2,7 @@ extends "res://src/world/device.gd"
 
 
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const SECONDS := 30.0
 const RING := 10.0
 const BAND_SIZE := 1.42
@@ -146,12 +147,18 @@ func terms() -> String:
 	return "core in %d s" % int(SECONDS)
 
 
+func crew() -> Array[Dictionary]:
+	var stage := int(ctx.run.stage)
+	return PackMuster.form(PACK, int(ctx.stages.world_of(stage)), stage)
+
+
 func fire() -> bool:
 	pack.clear()
-	for i in PACK.size():
-		var a := TAU * float(i) / PACK.size() + rotation.y
+	var ranks := crew()
+	for i in ranks.size():
+		var a := TAU * float(i) / ranks.size() + rotation.y
 		var spot := global_position + Vector3(cos(a), 0.0, sin(a)) * RING
-		var enemy = ctx.spawner.spawn_enemy(PACK[i], ctx.terrain.drop_point(spot.x, spot.z, 2.4))
+		var enemy = PackMuster.send(ctx.spawner, ranks[i], ctx.terrain.drop_point(spot.x, spot.z, 2.4))
 		if enemy != null:
 			pack.append(enemy)
 	running = true

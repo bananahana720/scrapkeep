@@ -1,12 +1,14 @@
 extends SceneTree
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const HotFloor := preload("res://src/combat/hot_floor.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Warden's dials (warden.gd) on a meltdown Warden: the pulse hit on a ball under the core ring and
-# the slag burn on a ball in a filled lane scale with warden.pulse_damage_mult and slag_damage_mult;
+# the slag burn on a ball in a filled lane: the pulse scales with warden.pulse_damage_mult;
 # pulse_cycle_mult moves the pulse's start (cycle minus telegraph) and never under the 0.6 s floor.
 #
 # Evidence limit: the Warden is stepped by hand with a parked ball, as warden_meltdown_slag_test does.
@@ -48,7 +50,9 @@ func _run() -> void:
 	_game.run.set_max_hp(99999.0)
 	for mult in [1.0, 2.0]:
 		ChallengeDials.set_overrides({"warden.pulse_damage_mult": mult, "warden.slag_damage_mult": mult})
-		_check(mult)
+		_check(mult, mult)
+	ChallengeDials.set_overrides({"warden.slag_damage_by_stage": [3, 1, 1, 1, 1, 1]})
+	_check(1.0, 3.0)
 	ChallengeDials.set_overrides({"warden.pulse_cycle_mult": 0.5})
 	_t.near("pulse_cycle_mult 0.5 halves the cycle", Warden.pulse_cycle(), Warden.PULSE_CYCLE * 0.5)
 	ChallengeDials.set_overrides({"warden.pulse_cycle_mult": 0.01})
@@ -64,7 +68,7 @@ func _place_ball(at: Vector3) -> void:
 	_game.player.state.grounded = true
 
 
-func _check(mult: float) -> void:
+func _check(mult: float, slag: float) -> void:
 	var fleet := preload("res://src/combat/fleet.gd").new()
 	var ctx := CtxDouble.new()
 	ctx.events = _game.events
@@ -84,10 +88,8 @@ func _check(mult: float) -> void:
 		_place_ball(warden.global_position + Vector3(0.0, 1.0, 0.5))
 		warden._step_pulse(DT, true)
 		guard += 1
-	# This Warden stands on stage 1, where the pulse ships at x4.0 (W46-S1); the multiplier under test
-	# multiplies on top of it.
-	_t.check("x%.0f: the pulse landed on the core ring at the dam's x4.0" % mult, not _hits.is_empty() and is_equal_approx(float(_hits[0]), Warden.PULSE_DAMAGE * 4.0 * mult), str(_hits))
-	# Slag: a filled lane burns a ball inside it for SLAG_DAMAGE per second.
+	_t.check("x%.0f: the pulse landed on the core ring as one marked blow x mult" % mult, not _hits.is_empty() and is_equal_approx(float(_hits[0]), DamageRule.marked(mult)), str(_hits))
+	# Slag: a filled lane burns a ball that stays in it, as one marked blow x slag_damage_mult.
 	var lane: Dictionary = warden.slag_lanes[0] if warden.slag_lanes.size() == 1 else {}
 	var node = lane.get("node")
 	if node != null:
@@ -95,10 +97,10 @@ func _check(mult: float) -> void:
 		_place_ball(Vector3(inside.x, node.ground_under(node.terrain, inside) + 1.0, inside.z))
 		_hits.clear()
 		var t := 0.0
-		while t < Warden.SLAG_WARN + 1.5 and _hits.is_empty() and not warden.slag_lanes.is_empty():
+		while t < Warden.SLAG_WARN + HotFloor.FIRST_S + 1.0 and _hits.is_empty() and not warden.slag_lanes.is_empty():
 			warden._step_slag(DT)
 			t += DT
-		_t.check("x%.0f: the slag burn hits for SLAG_DAMAGE x mult" % mult, not _hits.is_empty() and is_equal_approx(float(_hits[0]), Warden.SLAG_DAMAGE * mult), str(_hits))
+		_t.check("x%.0f: the filled lane burns the ball" % slag, not _hits.is_empty() and is_equal_approx(float(_hits[0]), DamageRule.marked(slag)), str(_hits))
 	else:
 		_t.check("x%.0f: a slag lane was laid" % mult, false)
 	warden.free()

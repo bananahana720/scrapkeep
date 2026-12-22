@@ -30,7 +30,7 @@ const SHEET_WIDTH := 24.0
 const KEPT := 0.05
 const MISS_SAME := 0.01
 # The meltdown numbers this unit must not change (warden.gd, the W01 slag lane).
-const SLAG := {"SLAG_LENGTH": 14.0, "SLAG_WIDTH": 4.0, "SLAG_SECONDS": 6.0, "SLAG_WARN": 1.0, "SLAG_DAMAGE": 4.0, "MELTDOWN_WINDOW": 1.5}
+const SLAG := {"SLAG_LENGTH": 14.0, "SLAG_WIDTH": 4.0, "SLAG_SECONDS": 6.0, "SLAG_WARN": 1.0, "MELTDOWN_WINDOW": 1.5}
 
 var _t := T.new("warden_reactor_test")
 var _game

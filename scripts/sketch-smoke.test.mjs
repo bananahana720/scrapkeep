@@ -1776,6 +1776,48 @@ test("testFixedFps parses opt-in fixed-fps markers from the first five lines and
   );
 });
 
+test("script error stops a stalled child and fails only the active batch row", async () => {
+  const child = spawn(process.execPath, [
+    "-e",
+    `
+    console.log("note: SCRIPT ERROR: quoted text");
+    process.stderr.write("SCRIPT ER");
+    setImmediate(() => process.stderr.write("ROR: Invalid access to property 'at'\\n"));
+    setTimeout(() => process.exit(0), 10000);
+  `,
+  ]);
+  const failed = smoke.stopOnScriptError(child);
+  const [code, signal] = await once(child, "close");
+  assert.equal(failed(), true);
+  assert.equal(code, null);
+  assert.equal(signal, "SIGKILL");
+
+  const tests = ["tests/a.gd", "tests/b.gd", "tests/c.gd"];
+  const log = [
+    "BATCH START tests/a.gd",
+    "a: PASS",
+    "BATCH END tests/a.gd exit=0 ms=5",
+    "BATCH START tests/b.gd",
+    "SCRIPT ERROR: Invalid access to property 'at'",
+  ].join("\n");
+  const { createBatchCollector } = await import("./sketch-fast.mjs");
+  const collector = createBatchCollector(tests);
+  collector.pushStdout(log.slice(0, log.indexOf("ERROR:")));
+  collector.pushStdout(log.slice(log.indexOf("ERROR:")));
+  for (const batch of [smoke.splitBatch(log, tests), collector.finish()]) {
+    assert.deepEqual(
+      batch.done.map((row) => [row.test, row.exit]),
+      [
+        [tests[0], 0],
+        [tests[1], 1],
+      ],
+    );
+    assert.match(batch.done[1].output, /Invalid access/);
+    assert.equal(batch.cut, null);
+    assert.deepEqual(batch.rest, [tests[2]]);
+  }
+});
+
 test("splitBatch captures outside lines and batchHasOutsideError catches exit leaks", () => {
   const out = [
     "Godot Engine v4.7.2",

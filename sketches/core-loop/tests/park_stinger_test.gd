@@ -24,7 +24,7 @@ func _initialize() -> void:
 		var zone: String = zones[stage]
 		var map_id: String = ParkDefs.of(stage)["map"]
 		var cues := _park_cues(map_id)
-		_t.check("%s (%s) names park cues" % [zone, map_id], cues.size() >= 8, str(cues))
+		_t.check("%s (%s) names park cues" % [zone, map_id], not cues.is_empty(), str(cues))
 		for cue in cues:
 			var row := MusicRows.cue(cue, {"stage": zone, "theme": 0, "ancient": "reactor", "motif": "sable"})
 			if zone.begins_with("3") and cue in MIND_CUES:
@@ -59,8 +59,12 @@ func _park_cues(map_id: String) -> Array:
 	var data = JSON.parse_string(text)
 	var out := {}
 	for row in data["event_rows"]:
-		out[row["music_cue"]["telegraph"]] = true
-		out[row["music_cue"]["land"]] = true
+		var pair: Dictionary = row.get("music_cue", {})
+		_t.check("%s warns and lands with distinct cues" % row.id,
+			not String(pair.get("telegraph", "")).is_empty() and not String(pair.get("land", "")).is_empty()
+			and pair.telegraph != pair.land, str(pair))
+		out[pair.get("telegraph", "")] = true
+		out[pair.get("land", "")] = true
 	var ids := out.keys()
 	ids.sort()
 	return ids

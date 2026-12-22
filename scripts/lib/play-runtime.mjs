@@ -1,5 +1,14 @@
 import { spawn } from "node:child_process";
-import { closeSync, cpSync, existsSync, lstatSync, mkdirSync, openSync } from "node:fs";
+import {
+  closeSync,
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  symlinkSync,
+} from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { buildGodotLaunchSpec, hardenGamescopeLaunch } from "../dev-console.mjs";
 import { buildGodotStateEnv, ensureGodotStateDirs, requireGodotBinary } from "./godot-runtime.mjs";
@@ -36,10 +45,29 @@ export function copySave(source, target) {
   });
 }
 
+const shaderStore = path.join(
+  os.homedir(),
+  process.platform === "darwin" ? "Library/Caches" : ".cache",
+  "scrapkeep-dev",
+);
+
+// quirk: a fresh state folder compiles every shader again, minutes on a busy machine. Both stores name files by content, so checkouts can share them.
+export function shareShaders(out, env, store = shaderStore) {
+  const link = path.join(userDir(out), "shader_cache");
+  const [godot, driver] = ["godot", "driver"].map((name) => path.join(store, name));
+  for (const folder of [godot, driver, path.dirname(link)]) mkdirSync(folder, { recursive: true });
+  if (!existsSync(link)) symlinkSync(godot, link);
+  Object.assign(env, {
+    __GL_SHADER_DISK_CACHE_PATH: driver,
+    __GL_SHADER_DISK_CACHE_SIZE: String(4 * 1024 ** 3),
+  });
+}
+
 export function launch(out, { size, game, engine = [], headless = false, sink, fps = 60 }) {
   mkdirSync(out, { recursive: true });
   const env = buildGodotStateEnv(path.join(out, "state"));
   ensureGodotStateDirs(env);
+  if (!headless) shareShaders(out, env);
   const spec = buildGodotLaunchSpec({
     godotBin: requireGodotBinary(),
     mode: headless ? "headless" : "drawn",
