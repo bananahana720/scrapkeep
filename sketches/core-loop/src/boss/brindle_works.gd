@@ -27,7 +27,14 @@ const CUT_MAX_S := 5.0
 const BEND_MOST := 2.4
 const BANK_SPAN := TAU / 3.0
 const PATIENCE := 45.0
-const VENT_NEAR := 8.0
+# The ball's middle to the middle of a wheel. Drawn a metre and a half wider than the casting, and as much wider to catch.
+const WHEEL_SCALE := 1.6
+const WHEEL_UP := 4.0
+const WHEEL_REACH := 6.25
+const LOOSE_REACH := 7.25
+const LOOSE_SCALE := 1.2
+const VENT_NEAR := 9.5
+const SMASH_HOP := 4.0
 const QUOTAS := [0, 4, 4, 4]
 const WALL_NEAR := 5.0
 const LAMP_BOW := Vector3(0.0, 5.1, -6.2)
@@ -99,10 +106,11 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 	for degrees in arena.VENT_ANGLES:
 		var vent := _mount(self, VALVE)
 		vent.name = "Quench"
-		vent.global_position = arena.point_at(deg_to_rad(degrees), arena.VENT_R, 2.5)
+		vent.global_position = arena.point_at(deg_to_rad(degrees), arena.VENT_R, WHEEL_UP)
 		var axis := (vent.global_position - global_position).slide(Vector3.UP).normalized()
 		axis = axis.rotated(Vector3.UP, VALVE_SKEW[vents.size()])
 		vent.global_basis = Basis.looking_at(-axis) * Basis(Vector3.RIGHT, PI / 2)
+		vent.scale = Vector3(WHEEL_SCALE, 1.0, WHEEL_SCALE)
 		vents.append(vent)
 	_mouth = Node3D.new()
 	_mouth.name = "FurnaceThroat"
@@ -242,7 +250,7 @@ func _brush(ball: Vector3, velocity: Vector3) -> void:
 		elif not _brush_told and gap > _brush_gap + 0.25 and velocity.length_squared() >= 16.0:
 			_brush_told = true
 			brushes += 1
-			var rim := _brushed.global_position.move_toward(ball, 2.2)
+			var rim := _brushed.global_position.move_toward(ball, 2.2 * WHEEL_SCALE)
 			_burst.call(self, "brass_spark", rim, 18)
 			if _audio != null:
 				_audio.play_at("slammed", rim, -4.0, 1.5, "SFX", "smash_crack")
@@ -277,12 +285,12 @@ func rebuff(ball: Vector3, hull: Vector3, phase: int) -> void:
 
 func open_vent(ball: Vector3, velocity: Vector3) -> bool:
 	_brush(ball, velocity)
-	if _refused != null and ball.distance_squared_to(_refused.global_position) > 36.0:
+	if _refused != null and ball.distance_squared_to(_refused.global_position) > 64.0:
 		_refused = null
 	for i in vents.size():
 		var at := vents[i].global_position
-		var reach_squared := 28.09 if _loose else 18.0
-		if vents[i].visible and ball.distance_squared_to(at) <= reach_squared:
+		var reach := LOOSE_REACH if _loose else WHEEL_REACH
+		if vents[i].visible and ball.distance_to(at) <= reach:
 			if velocity.length_squared() < 16.0:
 				if _refused != vents[i]:
 					_refused = vents[i]
@@ -354,7 +362,7 @@ func nudge(dt: float, target: Node3D, elapsed := 0.0) -> void:
 			_loose = true
 			for vent in vents:
 				if vent.visible:
-					vent.create_tween().tween_property(vent, "scale", Vector3(1.28, 1.0, 1.28), 0.4)
+					vent.create_tween().tween_property(vent, "scale", Vector3(WHEEL_SCALE * LOOSE_SCALE, 1.0, WHEEL_SCALE * LOOSE_SCALE), 0.4)
 		if impatient:
 			# Boiler pressure spins every remaining handwheel free.
 			for vent in vents:
@@ -778,6 +786,17 @@ static func ahead(arena, ball: Vector3, velocity: Vector3, seconds: float, bend 
 			return arena.point_at(angle + along * seconds / maxf(radius, 1.0), out)
 	var r := minf(arena.radius_of(straight), arena.BANK_R - 3.0)
 	return arena.point_at(arena.angle_of(straight), r)
+
+
+# A smash into the scooter goes on along the bank behind him, low and never out over the rim. The faster
+# the ball, the more the round of the bowl carries it up by itself.
+static func smash_way(arena, at: Vector3, velocity: Vector3, his_way: float) -> Vector3:
+	var speed := maxf(velocity.length(), SMASH_HOP * 2.0)
+	var angle: float = arena.angle_of(at)
+	var along: float = velocity.dot(arena.tangent(angle))
+	var climb := clampf(velocity.dot(arena.dir(angle)), -speed * 0.5, 9.0 - 0.3 * speed)
+	var run := sqrt(speed * speed - climb * climb - SMASH_HOP * SMASH_HOP) * signf(along if absf(along) > 2.0 else his_way)
+	return arena.tangent(angle) * run + arena.dir(angle) * climb + Vector3.UP * SMASH_HOP
 
 
 static func sweep_band(distance: float) -> Vector2:
