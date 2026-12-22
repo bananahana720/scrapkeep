@@ -36,6 +36,7 @@ const LAMP_UP := 3.68
 const HALO_RADIUS := 1.5
 # Three, swept back deep enough to read as arrows from a bench, where the floor is seen almost edge on.
 const CHEVRONS := [-0.8, 0.6, 2.0]
+const CHEVRONS_GONE := 0.5
 # The chute is a grate, so the camera behind it still sees the ball.
 const BARS := 9
 const BAR_WIDE := 0.5
@@ -396,6 +397,8 @@ func _pose_floor() -> void:
 		bands.append_array(Look.stripe(Rescue.SKIP_WALL - 0.5, along, 0.6, -0.7, 8,
 			func(at: float, off: float) -> Vector3: return Vector3(off, _rig.floor_height(at) + 0.04, at)))
 	_chevrons.mesh = Look.skin(bands)
+	# They point the way while the skip waits. Tipped, they would stand up across the camera that follows you out.
+	_chevrons.visible = corners[-1].y < CHEVRONS_GONE
 
 
 # One length of the grate: bars on the floor's own line and a rail down each side, each seen from one face.
