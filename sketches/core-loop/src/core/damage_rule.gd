@@ -37,11 +37,11 @@ const KEEP_LIFT := 4.0
 static func shove(velocity: Vector3, push: Vector3) -> Vector3:
 	var motion := Vector3(velocity.x, 0.0, velocity.z)
 	var speed := motion.length()
-	if speed <= KEEP_SPEED:
+	if speed <= KEEP_SPEED - KEEP_BAND:
 		return push
 	var heading := motion / speed
 	var flat := Vector3(push.x, 0.0, push.z)
 	var along := flat.dot(heading)
 	var kept := heading * maxf(along, 0.0) + (flat - heading * along).limit_length(KEEP_SIDE * speed)
 	kept.y = minf(push.y, KEEP_LIFT)
-	return push.lerp(kept, clampf((speed - KEEP_SPEED) / KEEP_BAND, 0.0, 1.0))
+	return push.lerp(kept, clampf((speed - KEEP_SPEED + KEEP_BAND) / KEEP_BAND, 0.0, 1.0))
