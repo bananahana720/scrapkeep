@@ -30,6 +30,7 @@ func _run() -> void:
 		_landing(hz)
 	_far_away()
 	_shore()
+	await _edge()
 	_cave()
 	_floor()
 	quit(t.verdict())
@@ -129,13 +130,36 @@ func _shore() -> void:
 	_drop(lake, ball)
 
 
+# The strip along the shore follows the line where the ground comes up through the water.
+func _edge() -> void:
+	var ball := Ball.new()
+	ball.shown = Vector3(0, level + 0.9, 165)
+	var lake := _lake(ball)
+	for i in 500:
+		lake._process(0.01)
+		if lake.has_node("Edge"):
+			break
+		await process_frame
+	t.check("the shore has its strip", lake.has_node("Edge"))
+	if lake.has_node("Edge"):
+		var points: PackedVector3Array = lake.get_node("Edge").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var off := 0
+		var shut := SHORE.grow(3.0)
+		var middle := SHORE.grow(-3.0)
+		for point in points:
+			var at := Vector2(point.x, point.z)
+			off += int(not shut.has_point(at) or middle.has_point(at) or point.y < level)
+		t.check("it runs along the shore and nowhere else", points.size() > 1000 and off == 0, "%d of %d off" % [off, points.size()])
+	_drop(lake, ball)
+
+
 # The mirror's eye sees the shafts of light themselves and a plain twin of the roof, and no other eye sees the twin.
 func _cave() -> void:
 	var ball := Ball.new()
 	var lake := _lake(ball)
 	var cave := Node3D.new()
 	root.add_child(cave)
-	for label: String in ["SkylightShaft_3", "Vault0_40", "Land0_40"]:
+	for label: String in ["SkylightShaft_3", "Vault0_40", "Land0_40", "Throat3", "Throat4"]:
 		var part := MeshInstance3D.new()
 		part.name = label
 		part.mesh = BoxMesh.new()
@@ -144,7 +168,7 @@ func _cave() -> void:
 	lake.mirror_cave(cave)
 	var twins := lake.get_node("Roof").get_children()
 	t.check("a shaft of light stands in the mirror", cave.get_node("SkylightShaft_3").layers == 1 | StillLake.MIRROR_BIT)
-	t.check("the roof stands in it as one plain twin", twins.size() == 1 and twins[0].layers == StillLake.MIRROR_BIT and twins[0].global_position == Vector3(3, 20, 4))
+	t.check("the roof stands in it as one plain twin, an open hole with its sky, a shut one not", twins.size() == 3 and twins[0].layers == StillLake.MIRROR_BIT and twins[0].global_position == Vector3(3, 20, 4))
 	t.check("the rock itself and the land above stay out of it", cave.get_node("Vault0_40").layers == 1 and cave.get_node("Land0_40").layers == 1)
 	cave.free()
 	_drop(lake, ball)

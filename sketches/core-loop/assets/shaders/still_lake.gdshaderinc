@@ -84,7 +84,8 @@ vec2 lake_stir(vec2 at, float pixel) {
 		rough += (1.0 - smoothstep(0.7, 1.4 + 0.9 * age, side)) * fast * left * 0.45;
 	}
 
-	// Ripples stand round a rolling ball, tight in front and at its sides. When it stops they run out.
+	// Ripples stand round a rolling ball, tight in front and at its sides. When it stops they run out. Small waves
+	// break the lamps into dashes for 15 m around, and beyond that every lamp stays whole.
 	if (way_count > 0 && way[0].w > 0.0) {
 		vec2 off = at - way[0].xy;
 		float far = max(length(off), 0.05);
@@ -92,9 +93,10 @@ vec2 lake_stir(vec2 at, float pixel) {
 		vec2 ahead = way_count > 1 ? way[0].xy - way[1].xy : off;
 		float front = dot(off / far, ahead / max(length(ahead), 0.01));
 		float strong = smoothstep(0.4, 9.0, way[0].w) * exp(-since * 1.3) * mix(0.35, 1.0, smoothstep(-0.7, 0.5, front));
+		rough += (1.0 - smoothstep(4.0, 15.0, far)) * smoothstep(1.0, 9.0, way[0].w) * exp(-since * 1.1) * 0.22;
 		float out_m = max(far - 1.0 - since * 2.6, 0.0);
 		float k = 6.2832 / (0.75 + 0.12 * far);
-		slope += off / far * sin(k * (far - since * 2.6)) * exp(-out_m / 2.6) * exp(-0.5 * k * k * pixel * pixel * 0.35) * 0.30 * strong;
+		slope += off / far * sin(k * (far - since * 2.6)) * exp(-out_m / 3.6) * exp(-0.5 * k * k * pixel * pixel * 0.35) * 0.30 * strong;
 	}
 
 	for (int i = 0; i < ring_count; i++) {

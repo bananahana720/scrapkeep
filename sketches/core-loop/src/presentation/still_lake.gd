@@ -8,10 +8,12 @@ extends Node3D
 ##   posts    places of mooring posts with a low lamp and stones round the foot. Each stands on the waterline, on the
 ##            way from the middle of the lake through its place
 
+const Shoreline := preload("res://src/presentation/still_lake_edge.gd")
 const WATER := preload("res://src/presentation/still_lake_water.gdshader")
 const SHORE := preload("res://src/presentation/still_lake_shore.gdshader")
 const LAMP := preload("res://src/presentation/still_lake_lamp.gdshader")
 const ROCK := preload("res://src/presentation/still_lake_rock.gdshader")
+const EDGE := preload("res://src/presentation/still_lake_edge.gdshader")
 const UNDER := preload("res://src/presentation/still_lake_under.gdshader")
 
 const MIRROR_BIT := 1 << 19
@@ -60,6 +62,8 @@ var _ball_wait := 0.0
 var _skins: Array[ShaderMaterial] = []
 var _sheet: MeshInstance3D
 var _by := "camera"
+var _shore_task := -1
+var _shore_strip := {}
 var _roof_twins := Node3D.new()
 
 
@@ -79,6 +83,7 @@ func setup(row: Dictionary, height: Callable, roof: Callable) -> void:
 	_open_mirror()
 	_lay_water()
 	_hang_lamps()
+	_shore_task = WorkerThreadPool.add_task(Shoreline.trace.bind(_height, _box, _level, _shore_strip), false, "still lake shore")
 
 
 ## Puts the cave round the lake into its mirror: the shafts of light and the roof with its lamplight.
@@ -88,17 +93,33 @@ func mirror_cave(scenery: Node3D) -> void:
 			air.layers |= MIRROR_BIT
 	for label: String in ROOF:
 		for rock: MeshInstance3D in scenery.find_children(label, "MeshInstance3D", true, false):
-			var skin := ShaderMaterial.new()
-			skin.shader = ROCK
-			skin.set_shader_parameter("level", _level)
-			skin.set_shader_parameter("baked", ROOF[label])
-			var twin := MeshInstance3D.new()
-			twin.mesh = rock.mesh
-			twin.material_override = skin
-			twin.layers = MIRROR_BIT
-			twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_roof_twins.add_child(twin)
-			twin.global_transform = rock.global_transform
+			_twin(rock.mesh, rock.global_transform, ROOF[label])
+	# Where a shaft comes in, its hole is as bright as the day outside. A hole without a shaft is shut.
+	for hole: MeshInstance3D in scenery.find_children("Throat*", "MeshInstance3D", true, false):
+		if scenery.find_child("SkylightShaft_" + String(hole.name).trim_prefix("Throat"), true, false) == null:
+			continue
+		var space := hole.global_transform * hole.get_aabb()
+		_twin(hole.mesh, hole.global_transform, 0.0, Vector2(space.position.y, space.get_center().y))
+		var sky := PlaneMesh.new()
+		sky.size = Vector2(space.size.x, space.size.z)
+		sky.orientation = PlaneMesh.FACE_Y
+		sky.flip_faces = true
+		_twin(sky, Transform3D(Basis.IDENTITY, Vector3(space.get_center().x, space.end.y, space.get_center().z)), 0.0, Vector2(-1e6, -1e5))
+
+
+func _twin(mesh: Mesh, stands: Transform3D, baked: float, day := Vector2(1e6, 2e6)) -> void:
+	var skin := ShaderMaterial.new()
+	skin.shader = ROCK
+	skin.set_shader_parameter("level", _level)
+	skin.set_shader_parameter("baked", baked)
+	skin.set_shader_parameter("day", day)
+	var twin := MeshInstance3D.new()
+	twin.mesh = mesh
+	twin.material_override = skin
+	twin.layers = MIRROR_BIT
+	twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_roof_twins.add_child(twin)
+	twin.global_transform = stands
 
 
 func bind(player) -> void:
@@ -112,7 +133,17 @@ func _near() -> bool:
 	return _box.grow(NEAR_M).has_point(Vector2(at.x, at.z))
 
 
+func _exit_tree() -> void:
+	if _shore_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_shore_task)
+		_shore_task = -1
+
+
 func _process(delta: float) -> void:
+	if _shore_task >= 0 and WorkerThreadPool.is_task_completed(_shore_task):
+		WorkerThreadPool.wait_for_task_completion(_shore_task)
+		_shore_task = -1
+		_lay_shore()
 	var near := _near()
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if near and _by == "camera" else SubViewport.UPDATE_DISABLED
 	_roof_twins.visible = near and _by == "camera"
@@ -414,6 +445,29 @@ func _raise_posts(hooks: Array[Transform3D], notes: Array[Color]) -> void:
 	shore.layers = 1 | MIRROR_BIT
 	shore.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shore)
+
+
+# A strip of wet stone and a thin line of light along the water's edge.
+func _lay_shore() -> void:
+	if _shore_strip["verts"].is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _shore_strip["verts"]
+	arrays[Mesh.ARRAY_TEX_UV] = _shore_strip["marks"]
+	var strip := ArrayMesh.new()
+	strip.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var skin := ShaderMaterial.new()
+	skin.shader = EDGE
+	for word: String in ["lamp_map", "lamp_place"]:
+		skin.set_shader_parameter(word, _sheet.material_override.get_shader_parameter(word))
+	var view := MeshInstance3D.new()
+	view.name = "Edge"
+	view.mesh = strip
+	view.material_override = skin
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
+	_shore_strip = {}
 
 
 # The last wet place on the way out from the middle.

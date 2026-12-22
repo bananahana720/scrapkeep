@@ -63,7 +63,7 @@ void fragment() {
 		// Sharp for the lamps where the picture does not reach, and soft for their light on the roof: a wave leans
 		// into it and shows as a line of its own, even where the picture is all gloom.
 		vec3 above = textureLod(lamp_map, uv, 0.6).rgb * (1.0 - picture.a) * shine;
-		glint = (above + textureLod(lamp_map, uv, 3.2).rgb * roof_gain * max(shine, 0.2)) * moved * edge.x * edge.y;
+		glint = (above + textureLod(lamp_map, uv, 3.2).rgb * roof_gain * max(shine, 0.2)) * min(length(stir) * 3.0, 1.0) * edge.x * edge.y;
 	}
 
 	vec4 under = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(bed, SCREEN_UV, 0.0).r, 1.0);
