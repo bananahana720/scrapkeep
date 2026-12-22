@@ -273,7 +273,12 @@ func _saved_run() -> void:
 	for file in DirAccess.get_files_at(SAVED.get_base_dir()):
 		DirAccess.remove_absolute(SAVED.get_base_dir().path_join(file))
 	_game.flow.store = RunStore.new(SAVED)
-	_game.flow.launch_from_title(_game.gate_pilot())
+	# Somebody else sits at the gate than the one whose run waits.
+	var next: Resource = _game.gate_pilot()
+	var others: Array = _game.flow.classes.filter(func(def): return def.id != next.id)
+	var saved: Resource = others[0]
+	_game.flow.launch_from_title(saved)
+	_game.ctx.profile.set_last_pilot(next.id)
 	_game.run.add_cogs(7)
 	_game.flow.enter_stage(2, Vector3(0.0, 0.0, 14.0), false)
 	var id: String = _game.run.run_id
@@ -292,7 +297,8 @@ func _saved_run() -> void:
 			_set_down(Vector2(0.0, -66.5))
 			for i in 12:
 				await physics_frame
-			_t.eq("the prompt says whose run goes on", _hub.prompt_words(), ["Continue as %s" % _game.gate_pilot().display_name])
+			_t.check("another pilot than the saved one would start anew", _game.gate_pilot().id == next.id and next.display_name != saved.display_name)
+			_t.eq("the prompt says whose run goes on", _hub.prompt_words(), ["Continue as %s" % saved.display_name])
 			_game.screen_key(KEY_SPACE)
 		for i in 2 * Engine.physics_ticks_per_second:
 			if _game.launch_take.busy():
@@ -300,7 +306,8 @@ func _saved_run() -> void:
 			await physics_frame
 		_game.launch_take.set_process(false)
 		await _ride_out()
-		_t.check("%s leads back into the same run" % way, _game.flow.in_stage() and _game.run.run_id == id and _game.run.stage == 2 and _game.run.cogs == cogs,
+		_t.check("%s leads back into the same run" % way, _game.flow.in_stage() and _game.run.run_id == id and _game.run.stage == 2 and _game.run.cogs == cogs
+			and _game.run.class_def.id == saved.id,
 			"%s, stage %d, %s for %s, %d cogs" % [_game.flow.state_name(), _game.run.stage, _game.run.run_id, id, _game.run.cogs])
 		_t.eq("%s leaves the save as it was" % way, String(RunStore.new(SAVED).load().get("run_id", "")), id)
 		_t.check("%s ends the walk" % way, not _hub.walking)
