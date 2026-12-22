@@ -32,6 +32,8 @@ func _run() -> void:
 	await physics_frame
 	if T.plant_active("--matrix"):
 		await _matrix()
+	elif T.plant_active("--route"):
+		await _raft()
 	else:
 		await _groups()
 	g.free()
@@ -180,3 +182,41 @@ func _matrix() -> void:
 			var after := forward.dot(g.player.state.velocity)
 			var floor_rate := 0.85 if id.begins_with("camp_") else 0.95
 			t.check("ram " + id, pieces.state_of(copy) == "shattered" and after > before * floor_rate, "%.3f %.3f" % [before, after])
+
+
+# The baked walking graph cannot see a jump or a dropped sheet. Follow
+# the rolling line from the Yard through the winch and across the gap.
+func _raft() -> void:
+	var hz := Engine.physics_ticks_per_second
+	var pieces = g.ctx.destructibles
+	g.player.kit.set_on("glide", true)
+	g.player.reset_to(g.ctx.terrain.drop_point(20, -172, 1.15), Vector3.LEFT * 26)
+	g.camera.snap(Vector3.LEFT)
+	var air := 0.0
+	for tick in 14 * hz:
+		var at: Vector3 = g.player.shown_position()
+		var velocity: Vector3 = g.player.state.velocity
+		if tick % (hz / 2) == 0:
+			print("YARD ", tick, " ", at, " ", velocity)
+		if pieces.state_of("camp_needle_kites") == "shattered":
+			break
+		var target := Vector3(-265, 0, -150)
+		if at.x > -80:
+			target = Vector3(-95, 0, -173)
+		var to := target - at
+		if at.x < -200:
+			# Steer across the grade to cancel sideways drift after landing.
+			var seconds := maxf(0.2, to.x / minf(velocity.x, -1.0))
+			to.z += clampf(to.z / seconds - velocity.z, -6.0, 6.0) * 7.0
+		g.camera.yaw = rotate_toward(g.camera.yaw, atan2(-to.x, -to.z), PI / hz)
+		var controls := {"move": Vector2(0, 1)}
+		air = 0.0 if g.player.state.grounded else air + 1.0 / hz
+		if air > 0.12 and at.x > -180:
+			controls.jump_held = true
+			if g.player.state.air_actions > 0 and velocity.y < 3:
+				g.player.source.press = {"jump_pressed": true}
+		g.player.source.hold = controls
+		await physics_frame
+	t.eq("west capstan across live canvas", pieces.state_of("camp_alcove_anchor_crew"), "shattered")
+	t.eq("kite winch from Yard without a warp", pieces.state_of("camp_needle_kites"), "shattered")
+	print("RAFT ", g.player.shown_position(), " ", g.player.state.velocity)
