@@ -222,10 +222,9 @@ func _check_field_grid() -> void:
 
 func _run() -> void:
 	_check_field_grid()
-	_check_post_batches("park_islands", "hoodoo_field")
+	_check_post_batches("park_islands", "sky_island")
 	_check_post_batches("park_islands", "slickrock")
 	_check_post_batches("park_crown", "slickrock")
-	_check_post_batches("park_crown", "hoodoo_field")
 	var game := Game.new()
 	game.test_mode = true
 	game.table = "park"
