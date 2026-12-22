@@ -42,11 +42,16 @@ const SKINS := [
 ]
 const PAIRS := 12
 var _planks: StandardMaterial3D
+var _iron_vc: StandardMaterial3D
+var _planks_vc: StandardMaterial3D
+var _dark_vc: StandardMaterial3D
+var _hot_dim: StandardMaterial3D
 var _tip: Node3D
 var _shell: Node3D
 var _clutch: Node3D
 var _ore: Array[Node3D] = []
 var _hot := Palette.solid(Color("ff8736"), 2.4)
+var _glb_cache := {}
 
 var _trail: Node3D
 var _bolts: Array[Node3D] = []
@@ -107,64 +112,100 @@ static func _frame() -> ArrayMesh:
 	return st.commit()
 
 
+func _vc_mat(base: StandardMaterial3D, rough := -1.0, metal := -1.0) -> StandardMaterial3D:
+	var m := base.duplicate() as StandardMaterial3D
+	m.vertex_color_use_as_albedo = true
+	m.uv1_world_triplanar = false
+	if rough >= 0.0:
+		m.roughness = rough
+	if metal >= 0.0:
+		m.metallic = metal
+	return m
+
+
+func _load_waking_glb(stem: String) -> PackedScene:
+	if _glb_cache.has(stem):
+		return _glb_cache[stem]
+	var path := "res://assets/models/bosses/%s.glb" % stem
+	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
+	_glb_cache[stem] = packed
+	return packed
+
+
+func _put_waking_glb(stem: String, parent: Node3D, at := Vector3.ZERO, fade := false) -> Node3D:
+	var packed := _load_waking_glb(stem)
+	if packed == null:
+		push_error("arena_waking_sieve: missing GLB " + stem)
+		return Node3D.new()
+	var node := packed.instantiate() as Node3D
+	parent.add_child(node)
+	node.position = at
+	var iron_m := _debris_finish(_iron_vc) if fade else _iron_vc
+	var wood_m := _debris_finish(_planks_vc) if fade else _planks_vc
+	var rock_m := _debris_finish(_dark_vc) if fade else _dark_vc
+	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null:
+			continue
+		for s in view.mesh.get_surface_count():
+			var mat := view.mesh.surface_get_material(s)
+			var slot := String(mat.resource_name) if mat != null else ""
+			if slot == "lamp":
+				view.set_surface_override_material(s, _hot_dim)
+			elif slot == "timber":
+				view.set_surface_override_material(s, wood_m)
+			elif slot == "rock":
+				view.set_surface_override_material(s, rock_m)
+			else:
+				view.set_surface_override_material(s, iron_m)
+	return node
+
+
+func _ensure_vc_mats() -> void:
+	if _iron_vc != null:
+		return
+	if _planks == null:
+		_planks = _metalwork("timber_strut")
+	_iron_vc = _vc_mat(_iron, 0.58, 0.50)
+	_planks_vc = _vc_mat(_planks)
+	_dark_vc = _vc_mat(_dark)
+	_hot_dim = Palette.solid(Color("ff8736"), 0.92)
+
+
 func _tool_detail() -> void:
-	# Overlapping iron scales surround a hot flywheel below the actual holes.
-	_shell = Node3D.new()
-	_hump.add_child(_shell)
-	_nut(_shell, 7.5, Vector3.DOWN * 3.1, _dark)
-	for ring_radius in [4.4, 5.6, 6.9]:
-		_ring(_shell, ring_radius, Vector3.UP * 0.24, _hot)
-	for i in 16:
-		var angle := TAU * i / 16.0
-		var axis := Vector3(sin(angle), 0, cos(angle))
-		var scale_plate := _box(_shell, Vector3(1.54, 0.65, 5.6), axis * 5.4, _iron)
-		scale_plate.rotation = Vector3(0.26, angle, 0.0)
-		_nut(_shell, 0.32, axis * 5.3 + Vector3.UP * 0.47, _hot)
+	_ensure_vc_mats()
+	# Armoured Ø15 m drum + Ø8 m Crown + 12 moving teeth + 12 crisp hex pins from waking_crown_back.glb
+	var crown_glb := _put_waking_glb("waking_crown_back", _hump)
+	var shell_nd := crown_glb.find_child("Shell", true, false) as Node3D
+	_shell = shell_nd if shell_nd != null else Node3D.new()
+	var crown_nd := crown_glb.find_child("Crown", true, false) as Node3D
+	_crown = crown_nd if crown_nd != null else Node3D.new()
+	_tip = _nut(_crown, 0.1, Vector3.UP * 1.43, _iron_vc)
+	_tip.visible = false
+	for i in PAIRS:
+		var tn := crown_glb.find_child("Tooth_%d" % i, true, false) as Node3D
+		if tn != null:
+			_teeth.append(tn)
+		var pn := crown_glb.find_child("Pin_%d" % i, true, false) as Node3D
+		if pn != null:
+			_bolts.append(pn)
+		var axis := Vector3.BACK.rotated(Vector3.UP, TAU * i / PAIRS)
+		var speck := _nut(_hump, 0.16 + 0.07 * (i % 3), axis * 4.7, _dark)
+		_dust.append(speck)
 	# Loose ore rides the grating, rising in a wave above the travelling head.
 	for i in 48:
 		var side := 0.15 + 0.19 * fposmod(i * 0.618, 1.0)
 		var rock := _box(_tools, Vector3(side * 1.5, side, side), Vector3.ZERO, _dark if i % 4 else _iron)
 		rock.rotation = Vector3(i, i * 1.3, i * 0.35)
 		_ore.append(rock)
-	# The moving crown pushes a row of captive pins out of their collars.
-	_hump.add_child(_crown)
-	_tip = _nut(_crown, 2.3, Vector3.UP * 1.43, _iron)
-	_ring(_tip, 1.4, Vector3.UP * 0.78, _gold)
-	_nut(_tip, 0.76, Vector3.UP * 0.83, _dark)
-	for i in PAIRS:
-		var axis := Vector3.BACK.rotated(Vector3.UP, TAU * i / PAIRS)
-		var tooth := _box(_crown, Vector3(1.17, 2.24, 1.1), axis * 3.25, _iron)
-		tooth.rotation.y = TAU * i / PAIRS
-		_teeth.append(tooth)
-		var bolt := _nut(_hump, 0.39, axis * 4.35, _gold)
-		_bolts.append(bolt)
-		var speck := _nut(_hump, 0.16 + 0.07 * (i % 3), axis * 4.7, _dark)
-		_dust.append(speck)
-	# Cast knuckle and two offset telescoping spars above the brush head.
-	_clutch = _nut(_broom, 1.8, Vector3(0, 1.65, 9.1), _iron)
-	_ring(_clutch, 1.25, Vector3.UP * 0.65, _hot)
-	_nut(_clutch, 0.78, Vector3.UP * 0.95, _dark)
-	for side in [-1, 1]:
-		_box(_broom, Vector3(0.74, 0.95, 10.0), Vector3(side * 0.65, 1.18, 4.5), _iron)
-		_box(_broom, Vector3(0.31, 0.5, 17.8), Vector3(side * 0.73, 1.32, 18.0), _gold)
-	for i in 6:
-		_box(_broom, Vector3(2.1, 1.16, 0.25), Vector3(0, 1.04, 10.3 + i * 3), _dark)
-	# Spring tines rake the loose metal ahead of the arm.
-	for i in 24:
-		var tine := _box(_broom, Vector3(0.34, 1.22, 0.43), Vector3(0.84, 0.65, 9.35 + i * 0.75), _iron)
-		tine.rotation.z = -0.41
-	_ring(_broom, 2.7, Vector3.UP * 1.1, _gold)
-	_nut(_broom, 2.45, Vector3.UP * 0.63, _iron)
+	# Cast knuckle, telescoping spars, 18 m timber brush, and 24 spring tines from waking_broom.glb
+	var broom_glb := _put_waking_glb("waking_broom", _broom)
+	var ck := broom_glb.find_child("Clutch", true, false) as Node3D
+	_clutch = ck if ck != null else Node3D.new()
 	_trail = Node3D.new()
 	_tools.add_child(_trail)
 	for i in 9:
 		_box(_trail, Vector3(1.3, 0.08, 0.42), Vector3(0, 0.09, 10 + i * 2), _danger).rotation.y = -0.6
-	_chute = Node3D.new()
-	_tools.add_child(_chute)
-	for i in range(-3, 4):
-		_box(_chute, Vector3(1.47, 0.34, 6.0), Vector3(1.5 * i, 0.84, 32.6), _iron).rotation.x = -0.38
-	for side in [-1, 1]:
-		_box(_chute, Vector3(0.44, 1.15, 6), Vector3(5.4 * side, 1.4, 32.6), _gold).rotation.x = -0.38
+	_chute = _put_waking_glb("waking_chute", _tools, Vector3(0.0, 0.0, 32.6))
 	_guide = Node3D.new()
 	add_child(_guide)
 	for side in [-1, 1]:
@@ -256,7 +297,9 @@ func build_floor(body: StaticBody3D, k: int, y: float, radius: float) -> void:
 	if _deck_mesh == null:
 		_deck_mesh = wedge_faces(points)
 		_planks = _metalwork("timber_strut")
+	_ensure_vc_mats()
 	var frame := Props.cached_mesh("waking_leaf_frame", _frame)
+	var rib_packed := _load_waking_glb("waking_steel_rib")
 	var shell := _surface(k)
 	# The layer beneath the visible grating stays dark until the fall.
 	var backing := CylinderMesh.new()
@@ -280,20 +323,17 @@ func build_floor(body: StaticBody3D, k: int, y: float, radius: float) -> void:
 		leaf.position.y = y
 		var skin := shell.duplicate() as ShaderMaterial
 		var screen := _mesh(leaf, _deck_mesh, Vector3.ZERO, skin)
-		_mesh(screen, frame, Vector3.ZERO, _iron)
+		if rib_packed != null:
+			var rib := _put_waking_glb("waking_steel_rib", screen, Vector3(-0.17, 0.0, 0.0))
+			rib.rotation.y = Floors.ARC * 0.5
+		else:
+			_mesh(screen, frame, Vector3.ZERO, _iron)
 		screen.rotation.y = i * Floors.ARC
 		var center := Floors.spoke(i) * Floors.RING
-		var nut := _nut(leaf, 1.13, center, _iron)
-		_ring(nut, 0.78, Vector3.UP * 0.4, _gold)
-		_box(nut, Vector3(1.5, 0.14, 0.24), Vector3.UP * 0.43, _dark)
+		var nut := _put_waking_glb("waking_leaf_fastener", leaf, center)
 		leaf.visible = k == 1
 		var ring := _ring(leaf, 3.8, center, _gold)
-		var staple := Node3D.new()
-		leaf.add_child(staple)
-		for j in range(-1, 2):
-			_box(staple, Vector3(6.2, 0.22, 0.41), Vector3(0, 0, j * 2), _iron)
-			for side in [-1, 1]:
-				_nut(staple, 0.18 + (j + 1) * 0.07, Vector3(side * 2.5, 0.15, j * 2), _gold)
+		var staple := _put_waking_glb("waking_patch", leaf)
 		staple.hide()
 		var jaws := Node3D.new()
 		leaf.add_child(jaws)
@@ -351,18 +391,14 @@ func _debris_finish(source: StandardMaterial3D) -> StandardMaterial3D:
 
 
 func _build_brood() -> void:
-	var iron := _debris_finish(_iron)
-	var mint := _debris_finish(_mint)
-	var gold := _debris_finish(_gold)
-	var dark := _debris_finish(_dark)
+	_ensure_vc_mats()
 	for i in Floors.LEAVES:
-		var bug := _nut(_tools, 1.1, Vector3.ZERO, dark)
-		_nut(bug, 0.42 + 0.2 * (i % 3), Vector3.UP * 0.65, mint)
+		var bug := _put_waking_glb("waking_fitter", _tools, Vector3.ZERO, true)
+		for c_idx in 3:
+			var cap := bug.find_child("Cap_%d" % c_idx, true, false) as Node3D
+			if cap != null:
+				cap.visible = c_idx == (i % 3)
 		_brood.append(bug)
-		_ring(bug, 0.86, Vector3.UP * 0.25, iron)
-		for side in [-1, 1]:
-			_box(bug, Vector3(0.44, 0.64, 1.93), Vector3(side * 0.95, -0.19, 0), iron)
-			_nut(bug, 0.18, Vector3(side * 0.53, 0.37, 0.8), gold)
 
 
 func light_machine(eye: OmniLight3D, furnace: OmniLight3D) -> void:
@@ -372,14 +408,10 @@ func light_machine(eye: OmniLight3D, furnace: OmniLight3D) -> void:
 func build_tools() -> void:
 	_tools = Node3D.new()
 	add_child(_tools)
-	_hump = _nut(_tools, 4.0, Vector3.ZERO, _iron)
-	_ring(_hump, 3.2, Vector3.UP * 1.4, _dark)
+	_hump = Node3D.new()
+	_tools.add_child(_hump)
 	_broom = Node3D.new()
 	_tools.add_child(_broom)
-	_box(_broom, Vector3(1.5, 1.15, 18), Vector3(0, 1.15, 18), _planks)
-	_box(_broom, Vector3(0.48, 0.21, 18), Vector3(0, 1.77, 18), _danger)
-	for i in 10:
-		_box(_broom, Vector3(0.6, 0.15, 1.6), Vector3(0, 0.1, 9.0 + 2 * i), _gold).rotation.y = 0.55
 	_build_brood()
 	_mark = _ring(_tools, 5, Vector3.ZERO, _danger)
 	_tool_detail()
@@ -388,11 +420,11 @@ func build_tools() -> void:
 	_landing = _shell.duplicate() as Node3D
 	add_child(_landing)
 	for r in [3.0, 5.0, 7.0]:
-		_ring(_landing, r, Vector3.UP * 1.24, _hot)
+		_ring(_landing, r, Vector3.UP * 1.24, _hot_dim)
 	for i in 12:
 		var arm := Vector3.BACK.rotated(Vector3.UP, TAU * i / 12.0)
-		_box(_landing, Vector3(0.48, 0.18, 5.7), arm * 4 + Vector3.UP * 1.05, _iron).rotation.y = TAU * i / 12.0
-	_slab = _box(_tools, Vector3(6, 0.6, 5), Vector3.ZERO, _debris_finish(_iron))
+		_box(_landing, Vector3(0.48, 0.18, 5.7), arm * 4 + Vector3.UP * 1.05, _iron_vc).rotation.y = TAU * i / 12.0
+	_slab = _put_waking_glb("waking_falling_slab", _tools, Vector3.ZERO, true)
 	for i in 18:
 		var chip := _box(self, Vector3(0.24, 0.27, 1.3), Vector3.ZERO, _gold if i % 3 == 0 else _iron)
 		chip.hide()
@@ -418,22 +450,18 @@ func build_tools() -> void:
 		# exact same radial seams as the continuous collision surface.
 		frame.x = (_edge(b, 0) - _edge(a, 0)) / (step * Floors.ENTRY)
 		var at := _edge(middle, 0)
-		var plank := _planks if j % 3 else _dark
-		var size := Vector3(step * Floors.ENTRY, Floors.THICKNESS, Floors.RAMP_WIDTH)
-		var board := _box(_ramp, size, at - frame.y * size.y * 0.5, plank)
+		var board := _put_waking_glb("waking_climb_plank", _ramp, at)
 		board.basis = frame
 		_boards.append(board)
 		_board_frames.append(board.transform)
 		for side in [-1, 1]:
 			var edge: float = Floors.RAMP_WIDTH * side * 0.46
-			_box(board, Vector3(step * (Floors.ENTRY + edge) + 0.04, 0.72, 1.0), Vector3(0, 0.1, edge), _iron)
 			if j % 2 == 0:
-				_nut(board, 0.23, Vector3(0, 0.48, edge), _gold)
-				var arrow := _box(board, Vector3(0.36, 0.1, 5.4), Vector3(0, 0.49, side * 2.3), _mint)
+				var arrow := _box(board, Vector3(0.36, 0.1, 5.4), Vector3(0, 0.09, side * 2.3), _mint)
 				arrow.rotation.y = -side * 0.42
 		if j % 4 == 2:
 			var rise := at.y + 0.4
-			_box(_ramp, Vector3(1.2, rise, 4.5), at - Vector3.UP * rise * 0.5, _iron).rotation.y = middle
+			_box(_ramp, Vector3(1.2, rise, 4.5), at - Vector3.UP * rise * 0.5, _iron_vc).rotation.y = middle
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
 	shape.backface_collision = true
@@ -441,10 +469,8 @@ func build_tools() -> void:
 	collision.shape = shape
 	_ramp.add_child(collision)
 	var end := _edge(Floors.RAMP_ARC, 0)
-	_ring(_ramp, 1.6, end, _iron)
-	_bolt = _nut(_ramp, 1.2, end + Vector3.UP * 1.8, _gold)
-	_nut(_bolt, 0.58, Vector3.DOWN * 1.2, _iron)
-	_box(_bolt, Vector3(1.2, 0.1, 0.21), Vector3.UP * 0.42, _iron)
+	_ring(_ramp, 1.6, end, _iron_vc)
+	_bolt = _put_waking_glb("waking_climb_bolt", _ramp, end + Vector3.UP * 1.8)
 
 
 static func _edge(angle: float, side: int) -> Vector3:

@@ -122,6 +122,30 @@ def _build_head_body(root):
 
     # 3. Forward cast-iron eye turret & deep socket extending toward +Z (front of eye z=+6.6 m!)
     cbox(p, "steel", (6.2, 4.9, 2.6), (0.0, 0.05, 3.65), C_MINT, ch=0.08)
+    # Break up big flat turret flanks with a bent riveted cover plate, repair iron patch, and curved hoses!
+    for sx in (-1.0, 1.0):
+        # Bent riveted cover plate sitting on side cheek
+        mbox(p, "steel", (0.28, 2.35, 1.75), (sx * 3.16, 0.52, 3.55), (0.0, 0.0, sx * 0.08), color=C_CAST)
+        for rz in (2.92, 4.18):
+            for ry in (-0.32, 1.32):
+                w2.hex_bolt(p, "steel", (sx * 3.30, ry, rz), (sx, 0, 0), r=0.08, h=0.14, color=C_BARE)
+        # Bolted repair patch sheet overlapping lower side seam
+        cbox(p, "steel", (0.22, 1.12, 1.48), (sx * 3.14, -1.25, 3.65), C_RUST if sx < 0 else C_OIL, ch=0.025)
+        for rz in (3.10, 4.20):
+            w2.hex_bolt(p, "steel", (sx * 3.24, -1.25, rz), (sx, 0, 0), r=0.07, h=0.12, color=C_BARE)
+        # Thick curved hydraulic hoses bridging bell housing cheek -> jaw hinge boss!
+        w2.cable_tube(p, "steel", [
+            (sx * 3.10, 1.85, 2.40),
+            (sx * 4.15, 1.70, 2.55),
+            (sx * 4.70, 0.85, 2.75),
+            (sx * 4.55, 0.15, 2.85),
+        ], r=0.16, segs=8, color=C_OIL)
+        w2.cable_tube(p, "steel", [
+            (sx * 3.10, 1.35, 2.00),
+            (sx * 4.35, 1.15, 2.15),
+            (sx * 4.95, 0.45, 2.45),
+            (sx * 4.60, -0.15, 2.75),
+        ], r=0.11, segs=6, color=C_RUST)
     mcyl(p, "steel", 2.95, 2.65, 1.95, 20, (0.0, 0.0, 4.85), rot=(math.pi / 2, 0, 0), color=C_CAST)
     mcyl(p, "steel", 2.55, 2.38, 0.90, 20, (0.0, 0.0, 5.55), rot=(math.pi / 2, 0, 0), color=C_OIL)
     # Heavy outer aged-brass / warm-iron socket bezel collar + 16 bare-steel bolts
@@ -184,8 +208,14 @@ def _build_jaw(root, side, name):
     # Outer worn rivets along jaw shoulder
     for ry in (-1.55, -2.45):
         w2.hex_bolt(p, "steel", (px + side * 0.62, py + ry, pz + 0.35), (side, 0, 0), r=0.11, h=0.14, color=C_BARE)
-    # Glowing amber warning strip matching stand-in bar
-    cbox(lamp, "lamp", (0.38, 2.35, 0.30), (px, py - 2.75, pz + 0.78), (1.0, 0.65, 0.18), ch=0.02)
+    # Recessed iron bulkhead cage + cross-bars over dirty-amber glass leg lamp (NOT a white box!)
+    cbox(p, "steel", (0.58, 2.38, 0.24), (px, py - 2.75, pz + 0.62), C_OIL, ch=0.02)
+    cbox(lamp, "lamp", (0.34, 2.06, 0.18), (px, py - 2.75, pz + 0.72), (0.72, 0.46, 0.18), ch=0.015)
+    # Protective cast cage rails across dirty amber glass
+    for by in (-1.82, -2.28, -2.75, -3.22, -3.68):
+        cbox(p, "steel", (0.56, 0.09, 0.12), (px, py + by, pz + 0.82), C_OIL, ch=0.01)
+    for ox in (-0.22, 0.22):
+        cbox(p, "steel", (0.09, 2.26, 0.12), (px + ox, py - 2.75, pz + 0.81), C_RUST, ch=0.01)
 
     bmesh.ops.recalc_face_normals(p.bm, faces=p.bm.faces[:])
     jaw_obj = p.to_object(origin=g(px, py, pz), parent=root)
