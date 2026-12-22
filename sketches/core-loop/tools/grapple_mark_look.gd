@@ -33,7 +33,7 @@ func _still(label: String, marks: Array = []) -> void:
 	for mark in marks:
 		if mark != null and mark.visible:
 			spots.append("%s d=%.1f rim=%s" % [Vector2i(cam.unproject_position(mark.global_position)),
-				cam.global_position.distance_to(mark.global_position), mark.get_node("Rim").visible])
+				cam.global_position.distance_to(mark.global_position), mark.thin])
 	print("LOOK %s ball=%s %s" % [label, Vector2i(cam.unproject_position(_game.player.shown_position())), spots])
 
 
@@ -152,16 +152,24 @@ func _run() -> void:
 			rim.step(1.0 / 60.0, true, false, ball, false)
 			await process_frame
 		await _still("over_ball_rim", [rim])
-		var aside: Vector3 = cam.global_basis.x.slide(through.normal).normalized()
-		for reach in range(1, 40):
-			var at: Vector3 = through.position + aside * (reach * 0.25)
-			var hit := _ray(at + through.normal * 1.5, at - through.normal * 1.5)
-			if hit.is_empty():
-				continue
-			rim.seat(hit.position, hit.normal)
-			rim.step(1.0 / 60.0, true, false, ball, false)
-			if not rim.get_node("Rim").visible:
-				break
+		var free := {}
+		for way: Vector3 in [cam.global_basis.x, -cam.global_basis.x, cam.global_basis.y]:
+			var aside: Vector3 = way.slide(through.normal).normalized()
+			for reach in range(1, 120):
+				var at: Vector3 = through.position + aside * (reach * 0.25)
+				var hit := _ray(at + through.normal * 1.5, at - through.normal * 1.5)
+				if hit.is_empty():
+					continue
+				rim.seat(hit.position, hit.normal)
+				rim.step(1.0 / 60.0, true, false, ball, false)
+				if not rim.thin:
+					var off: float = hit.position.distance_to(through.position)
+					if free.is_empty() or off < free.off:
+						free = {"at": hit.position, "normal": hit.normal, "off": off}
+					break
+		print("LOOK nearest free spot %s" % free)
+		if not free.is_empty():
+			rim.seat(free.at, free.normal)
 		for i in 20:
 			rim.step(1.0 / 60.0, true, false, ball, false)
 			await process_frame

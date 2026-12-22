@@ -275,7 +275,7 @@ func _step_field(delta: float, state: Dictionary, reach: float, seated_tip: Vect
 	var aim: Dictionary = state.aim
 	var hooked: bool = state.hooked
 	var aim_state := int(aim.get("state", Augments.AIM_NONE))
-	var world := aim_state in [Augments.AIM_REACH, Augments.AIM_ASSIST] or Augments.anchor_line(aim.get("body"))
+	var world := marks_world(aim)
 	if hooked:
 		world = not state.on_body or Augments.anchor_line(state.anchor_body)
 	if fixed_eye or (hooked and not world) or (not hooked and aim.has("socket")):
@@ -302,6 +302,12 @@ func _step_field(delta: float, state: Dictionary, reach: float, seated_tip: Vect
 			_aim_left = 0.0
 	var still := HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion)
 	_field.step(delta, _aim_left > 0.0, hooked and seated_tip != Vector3.INF, ball, still)
+
+
+# Whether this aim is at a surface the ring marks. A cable eye wears its own jaws.
+static func marks_world(aim: Dictionary) -> bool:
+	var state := int(aim.get("state", Augments.AIM_NONE))
+	return not aim.has("socket") and (state in [Augments.AIM_REACH, Augments.AIM_ASSIST] or Augments.anchor_line(aim.get("body")))
 
 
 static func lead_over_rim(points: Array[Vector3], normal: Vector3) -> void:

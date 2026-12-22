@@ -1026,8 +1026,10 @@ func _draw_lock(kit, ball: Vector3) -> void:
 	mesh.clear_surfaces()
 	var casting := cast_progress < 1.0
 	var locked: bool = casting or (_state == "locked" and not kit.hooked)
-	brackets.visible = locked
-	if not locked:
+	# The ring already says where a wall will take the hook; the cage adds only the grip's kind.
+	var ringed: bool = not casting and GrappleSockets.marks_world(kit.aim) and String(kit.aim.get("grip", "")) == ""
+	brackets.visible = locked and not ringed
+	if not brackets.visible:
 		lock_scale = 1.0
 		return
 	var at: Vector3 = _cast_socket if casting else kit.aim.get("socket", kit.aim.get("point", Vector3.ZERO))

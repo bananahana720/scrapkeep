@@ -1,21 +1,24 @@
 extends Node3D
 
-# Where the hook will land: a small forged-steel ring with four claws. Claws apart and
-# hovering means aim; driven into the wall means it holds; lifting away means let go. It
-# keeps its size on screen and shrinks to a thin rim rather than cover the ball.
+# Where the hook will land: a small forged-steel ring in two toothed halves. Apart and
+# breathing means aim; snapped whole into the wall means it holds; flying apart means let
+# go. It keeps its size on screen, and thins rather than cover the ball.
 
 const Tuning := preload("res://src/movement/tuning.gd")
 const Palette := preload("res://src/core/palette.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
-# Outer radius of the clamped mark, and with the claws apart, in mesh units.
-const CLOSED_RADIUS := 2.45
+# The ring's radius and bar, then its outer radius closed and with the halves apart.
+const RING := 1.7
+const BAR := 0.42
+const THIN_BAR := 0.15
 const STROKE := 1.16
+const CLOSED_RADIUS := RING + BAR
 const OPEN_RADIUS := CLOSED_RADIUS + STROKE
-# Clamped width at a middling distance, then the share of the picture's height it stays in.
-const WIDTH_M := 1.1
-const SHARE := Vector2(0.017, 0.046)
+# Closed width at a middling distance, then the share of the picture's height it stays in.
+const WIDTH_M := 0.9
+const SHARE := Vector2(0.017, 0.048)
 # The ball's gear reaches past its shell; the mark keeps this much of the ball's circle clear.
 const BALL_ROOM := 1.2
 const BALL_ROOM_BACK := 1.4
@@ -24,9 +27,10 @@ const THUD_TIME := 0.18
 const LEAVE_TIME := 0.16
 
 var spread := 1.0
-var _claws: Array[MeshInstance3D] = []
-var _ring: MeshInstance3D
-var _rim: MeshInstance3D
+var thin := false
+var _halves: Array[MeshInstance3D] = []
+var _full: ArrayMesh
+var _fine: ArrayMesh
 var _bead: MeshInstance3D
 var _glow: MeshInstance3D
 var _point := Vector3.ZERO
@@ -34,23 +38,20 @@ var _facing := Basis.IDENTITY
 var _leave := LEAVE_TIME
 var _thud := 0.0
 var _clock := 0.0
-var _thin := false
 var _seated := false
 
 
 func _init() -> void:
 	var steel := StandardMaterial3D.new()
 	steel.vertex_color_use_as_albedo = true
-	steel.metallic = 0.7
-	steel.roughness = 0.38
+	steel.metallic = 0.45
+	steel.roughness = 0.34
 	steel.rim_enabled = true
-	steel.rim = 0.45
-	_ring = _piece("Ring", _ring_mesh(2.0, 0.34, 14, 6), steel)
-	var claw := _claw_pair_mesh()
-	_claws = [_piece("Starboard", claw, steel), _piece("Port", claw, steel)]
-	_claws[1].rotation.z = PI
-	_rim = _piece("Rim", _ring_mesh(2.0, 0.13, 20, 4), steel)
-	_rim.visible = false
+	steel.rim = 0.6
+	_full = _half_mesh(BAR)
+	_fine = _half_mesh(THIN_BAR)
+	_halves = [_piece("Starboard", _full, steel), _piece("Port", _full, steel)]
+	_halves[1].rotation.z = PI
 	var lit := StandardMaterial3D.new()
 	lit.albedo_color = Palette.ARC
 	lit.emission_enabled = true
@@ -81,6 +82,7 @@ func step(delta: float, wanted: bool, holding: bool, ball: Vector3, still: bool)
 	visible = wanted or _leave < LEAVE_TIME
 	if not visible:
 		spread = 1.0
+		thin = false
 		_seated = false
 		return
 	_clock += delta
@@ -95,10 +97,10 @@ func step(delta: float, wanted: bool, holding: bool, ball: Vector3, still: bool)
 
 func _pose(ball: Vector3, still: bool) -> void:
 	var gone := _leave / LEAVE_TIME
-	var breath := 0.0 if still or _seated else 0.09 * sin(_clock * 5.0) * spread
-	var turn := 0.0 if still else spread * (0.5 + 0.35 * sin(_clock * 1.7))
+	var breath := 0.0 if still or _seated else 0.1 * sin(_clock * 5.0) * spread
+	var sway := 0.0 if still else 0.3 * sin(_clock * 1.9) * spread
 	var thud := 1.0 + 0.4 * (_thud / THUD_TIME)
-	var basis := _facing * Basis(Vector3.BACK, turn)
+	var basis := _facing * Basis(Vector3.BACK, sway)
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var size := WIDTH_M / (2.0 * CLOSED_RADIUS)
 	var depth := 0.0
@@ -107,20 +109,19 @@ func _pose(ball: Vector3, still: bool) -> void:
 		var picture := 2.0 * depth * tan(deg_to_rad(cam.fov) * 0.5)
 		size = clampf(size, SHARE.x * picture / (2.0 * CLOSED_RADIUS), SHARE.y * picture / (2.0 * OPEN_RADIUS))
 	global_transform = Transform3D(basis.scaled(Vector3.ONE * size * thud * maxf(0.05, 1.0 - gone)), _point)
-	var apart := (spread + breath) * STROKE
-	var lift := 0.3 + spread * 0.5 + gone * 2.0
-	_ring.position.z = lift
-	_rim.position.z = lift
-	for index in _claws.size():
-		var hand := 1.0 if index == 0 else -1.0
-		_claws[index].position = Vector3(hand * apart, 0.0, lift - 0.3)
-	_bead.position = Vector3(0.0, 2.0, lift + 0.25)
-	_glow.position = _bead.position
 	var rect := _screen_rect(cam, size)
-	_thin = rect.size != Vector2.ZERO and (_over_ball(cam, ball, rect) or OwnFx.under_warning(rect))
-	for part in [_ring, _bead, _glow, _claws[0], _claws[1]]:
-		part.visible = not _thin
-	_rim.visible = _thin
+	thin = rect.size != Vector2.ZERO and (_over_ball(cam, ball, rect) or OwnFx.under_warning(rect))
+	var apart := (spread + breath + gone * 1.5) * STROKE
+	var lift := 0.3 + spread * 0.4 + gone * 2.0
+	for index in _halves.size():
+		var hand := 1.0 if index == 0 else -1.0
+		_halves[index].mesh = _fine if thin else _full
+		_halves[index].position = Vector3(hand * apart, 0.0, lift)
+	# The lamp names the exact spot while aiming, and moves to the rim once the hook sits there.
+	_bead.position = Vector3(0.0, (1.0 - spread) * RING, lift)
+	_bead.scale = Vector3.ONE * (0.6 if thin else 1.0)
+	_glow.position = _bead.position
+	_glow.visible = not thin
 	var lamp := OwnFx.lamp(FlashGuard.info(0.55), depth) if cam != null else 0.0
 	(_glow.material_override as StandardMaterial3D).albedo_color.a = lamp * (1.0 - gone)
 
@@ -139,7 +140,7 @@ func _over_ball(cam: Camera3D, ball: Vector3, mark: Rect2) -> bool:
 		return false
 	var at := cam.unproject_position(ball)
 	var shell := at.distance_to(cam.unproject_position(ball + cam.global_basis.y * Tuning.RADIUS))
-	var room := BALL_ROOM_BACK if _thin else BALL_ROOM
+	var room := BALL_ROOM_BACK if thin else BALL_ROOM
 	return at.distance_to(mark.get_center()) < shell * room + mark.size.x * 0.5
 
 
@@ -153,55 +154,53 @@ func _piece(label: String, shape: Mesh, finish: Material) -> MeshInstance3D:
 	return part
 
 
-# A hammered ring: flat facets, a little uneven, paler on the worn outer face.
-static func _ring_mesh(radius: float, bar: float, around: int, across: int) -> ArrayMesh:
+# The right-hand half of a hammered ring, with two teeth that reach in and down into the
+# wall: flat facets, a little uneven, paler where the face is worn.
+static func _half_mesh(bar: float) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var steel := Color(0.44, 0.45, 0.47)
+	var steel := Color(0.56, 0.57, 0.6)
+	var around := 8
+	var across := 6
+	var caps := {}
 	for i in around:
-		var from := TAU * i / around
-		var to := TAU * (i + 1) / around
-		var core := Vector3(cos((from + to) * 0.5), sin((from + to) * 0.5), 0.0) * radius
+		var from := -PI * 0.5 + PI * i / around
+		var to := -PI * 0.5 + PI * (i + 1) / around
+		var core := Vector3(cos((from + to) * 0.5), sin((from + to) * 0.5), 0.0) * RING
 		for j in across:
 			var corners: Array[Vector3] = []
 			for pair: Vector2 in [Vector2(from, j), Vector2(to, j), Vector2(to, j + 1), Vector2(from, j + 1)]:
 				var round := TAU * pair.y / across
-				var thick := bar * (1.0 + 0.16 * sin(pair.x * 5.0))
-				var out := radius + thick * cos(round)
+				var thick := bar * (1.0 + 0.14 * sin(pair.x * 6.0))
+				var out := RING + thick * cos(round)
 				corners.append(Vector3(cos(pair.x) * out, sin(pair.x) * out, thick * sin(round)))
 			var wear := 0.5 + 0.5 * sin(i * 2.7 + j * 1.3)
-			var color := steel.lerp(Color(0.72, 0.72, 0.7), wear * 0.6)
-			if wear < 0.2:
-				color = Color(0.3, 0.21, 0.16)
+			var color := steel.lerp(Color(0.86, 0.86, 0.83), wear * 0.7)
+			if wear < 0.18:
+				color = Color(0.34, 0.24, 0.18)
 			_face(tool, corners, core, color)
-	return tool.commit()
-
-
-# Two claws on the right-hand side: an arm off the ring that hooks down into the wall.
-static func _claw_pair_mesh() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Distance out from the centre, height off the wall, half width.
-	var path := [Vector3(1.9, 0.45, 0.34), Vector3(2.35, 0.5, 0.3), Vector3(2.45, 0.05, 0.26),
-		Vector3(2.15, -0.4, 0.13), Vector3(1.75, -0.6, 0.02)]
+			if i == 0:
+				caps[[0, j]] = [corners[0], corners[3]]
+			if i == around - 1:
+				caps[[1, j]] = [corners[1], corners[2]]
+	for end in 2:
+		var turn := -PI * 0.5 if end == 0 else PI * 0.5
+		var hub := Vector3(cos(turn), sin(turn), 0.0) * RING
+		var inward := hub + Vector3.RIGHT * 0.5
+		for j in across:
+			var edge: Array = caps[[end, j]]
+			_face(tool, [hub, edge[0], edge[1], hub], inward, Color(0.3, 0.31, 0.33))
 	for lean: float in [PI * 0.25, -PI * 0.25]:
 		var out := Vector3(cos(lean), sin(lean), 0.0)
 		var side := Vector3(-sin(lean), cos(lean), 0.0)
-		var last: Array[Vector3] = []
-		for index in path.size():
-			var step: Vector3 = path[index]
-			var middle := out * step.x + Vector3.BACK * step.y
-			var next: Array[Vector3] = []
-			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-				next.append(middle + side * corner.x * step.z + out * corner.y * step.z * 0.6)
-			if index > 0:
-				var before: Vector3 = path[index - 1]
-				var core := (middle + out * before.x + Vector3.BACK * before.y) * 0.5
-				for edge in 4:
-					var color := Color(0.58, 0.59, 0.6) if edge == 2 else Color(0.34, 0.35, 0.37)
-					var quad: Array[Vector3] = [last[edge], next[edge], next[(edge + 1) % 4], last[(edge + 1) % 4]]
-					_face(tool, quad, core, color.lerp(Color(0.8, 0.8, 0.78), index / 6.0))
-			last = next
+		var root: Array[Vector3] = []
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			root.append(out * (RING + corner.y * bar) + side * corner.x * bar * 1.4)
+		var tip := out * (RING * 0.42) + Vector3.FORWARD * 0.55
+		var core := (out * RING + tip) * 0.5
+		for index in 4:
+			var shade := Color(0.78, 0.78, 0.76) if index % 2 == 0 else Color(0.4, 0.41, 0.44)
+			_face(tool, [root[index], root[(index + 1) % 4], tip, tip], core, shade)
 	return tool.commit()
 
 
