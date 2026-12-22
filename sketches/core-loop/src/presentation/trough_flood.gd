@@ -7,6 +7,7 @@ const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
+const FloodDrift := preload("res://src/presentation/flood_drift.gd")
 const WATER := preload("res://src/world/trough_water.gdshader")
 const FALL := preload("res://src/world/trough_fall.gdshader")
 
@@ -26,11 +27,15 @@ const FLOW_MPS := 24.0
 const DUST_AT: Array[float] = [0.75, 0.92, 0.52]
 const DUST_S: Array[float] = [0.0, 0.35, 0.7]
 const DUST_FOR_S := 1.8
+# trough_shell.gdshader holds the lean of the fast water at the start of each of this many stretches of this length.
+const LEANS := 90
+const LEAN_CELL_M := 12.0
 
 var _trough: Trough
 var _shell: ShaderMaterial
 var _sheets: Array[MeshInstance3D] = []
 var _fall: MeshInstance3D
+var _drift: FloodDrift
 var _head: Node3D
 var _rims: Array[Node3D] = []
 var _lip: Node3D
@@ -64,6 +69,15 @@ func setup(of: Trough, sheets: Array, fall: Mesh, shell: ShaderMaterial) -> void
 			water.set_shader_parameter("bow_span", of.bow_span())
 			water.set_shader_parameter("bow_m", Vector2(of.sag_m, of.lip_m))
 		_sheets.append(_view(["TroughWater", "GroundWater"][i], sheets[i], water))
+	var leans := PackedFloat32Array()
+	for i in LEANS:
+		leans.append(of.lean(minf(i * LEAN_CELL_M, of.line.total)))
+	shell.set_shader_parameter("leans", leans)
+	for row: Array in [["radius_m", of.radius], ["flat_m", of.flat], ["crest_deep_m", TroughRide.CREST_M], ["body_deep_m", TroughRide.BODY_DEEP_M]]:
+		shell.set_shader_parameter(row[0], row[1])
+	_drift = FloodDrift.new()
+	_drift.setup(of, shell.get_shader_parameter("boards_ah"))
+	add_child(_drift)
 	if fall != null:
 		var curtain := ShaderMaterial.new()
 		curtain.shader = FALL
@@ -117,6 +131,10 @@ func show_ride(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float)
 		for sheet in _sheets:
 			sheet.material_override.set_shader_parameter("slip_mps", _slip)
 	_shell.set_shader_parameter("front_m", ride.trough_front if live else -1e4)
+	if live:
+		_drift.show_ride(ride, ball, delta)
+	elif not still():
+		_drift.still()
 	_show_head(ride if live and ride.front < ride.line().total else null, ball)
 	_show_fall(ride, live, delta)
 	_show_dust(ride)

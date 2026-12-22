@@ -37,9 +37,9 @@ void fragment() {
 	}
 	NORMAL = normalize(NORMAL + (vec3(folds.y, folds.x, 0.0) + vec3(froth - 0.5, 0.0, 0.0)) * 0.8);
 	vec3 foam = CREAM * mix(0.7, 1.0, froth);
-	ALBEDO = mix(mix(SILT, SILT_STIRRED, 0.5) * 1.6, foam, white);
+	ALBEDO = mix(FLOOD_LIT, foam, white);
 	// Light comes through falling water from behind.
-	BACKLIGHT = mix(SILT_STIRRED, foam, white) * 0.45;
+	BACKLIGHT = mix(FLOOD_LIT * 1.5, foam, white) * 0.45;
 	ROUGHNESS = mix(0.18, 0.8, white);
 	ALPHA = a;
 }

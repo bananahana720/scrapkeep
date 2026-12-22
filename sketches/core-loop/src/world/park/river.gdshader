@@ -42,18 +42,14 @@ void fragment() {
 	vec2 stands = water_standing(at_m, STANDING_M, STANDING_HIGH_M);
 	float steep = smoothstep(0.02, 0.5, 1.0 - abs(dot(frame[2], VIEW_MATRIX[1].xyz)));
 	float drift = texture(water_waves, run / vec2(61.0, 27.0)).b;
-	WaterRun w;
-	w.at = at_m;
-	w.travel = t * flow_mps;
-	w.stretch = mix(1.8, 3.0, steep);
+	WaterRun w = water_run(at_m, t * flow_mps, 2.2);
 	w.lean = (swell.xy * 1.4 + vec2(stands.y, 0.0)) * smoothstep(0.1, 1.2, bank.x);
-	w.chop = 1.0;
 	w.cover = mix(0.04, 0.34, smoothstep(0.42, 0.72, drift)) + 0.30 * smoothstep(0.05, 0.38, stands.x);
 	w.cover += 0.5 * (1.0 - smoothstep(0.0, 2.2, bank.y + (drift - 0.5) * 3.0)) + 0.5 * steep;
 	w.cover = mix(w.cover, 0.95, 1.0 - smoothstep(2.0, 40.0, back));
 	w.stirred = 0.25 + 0.6 * (1.0 - smoothstep(4.0, 70.0, back));
-	w.swallows = 1.1;
-	w.pixel = max(length(dFdx(at_m)), length(dFdy(at_m)));
+	w.swallows = 4.0;
+	w.crest = smoothstep(-0.25, 0.45, swell.z + stands.x);
 	WaterFace f = water_face(w, frame, VERTEX, VIEW, SCREEN_UV, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
 	ALBEDO = f.albedo;
 	EMISSION = f.emission;
@@ -65,5 +61,5 @@ void fragment() {
 	// The race fans out into the reservoir and leaves a broken ribbon of foam.
 	float pool = smoothstep(roll_over, roll_over + 30.0, at_m.x);
 	float fray = smoothstep(0.0, 0.5, bank.y + (f.web - 0.5) * 1.4) * smoothstep(-0.02, 0.08, bank.x);
-	ALPHA = fray * mix(1.0, f.white * 0.6, pool) * smoothstep(0.0, 1.5, back) * shown;
+	ALPHA = fray * mix(1.0, f.white * 0.6, pool) * smoothstep(0.0, 1.5, back) * shown * water_near(VERTEX);
 }

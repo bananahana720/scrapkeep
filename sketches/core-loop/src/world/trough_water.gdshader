@@ -29,6 +29,8 @@ uniform vec2 gap_m = vec2(-1.0, -1.0);
 uniform vec2 bow = vec2(0.0);
 const float FILM_HALF_M = 3.2;
 const float FILM_M = 0.22;
+// It begins in threads where it runs in over an edge that has just lost its span.
+const float FRAYS_M = 7.0;
 uniform float tongue_m = 14.0;
 // Metres a second the ball runs faster than the water. Below 0 the water overtakes it and the V points ahead.
 uniform float slip_mps = 0.0;
@@ -48,6 +50,7 @@ varying float clear;
 varying float deep_at;
 varying float half_at;
 varying float rough_head;
+varying float up_share;
 varying vec3 way_along;
 varying vec3 way_side;
 varying vec3 way_up;
@@ -105,8 +108,10 @@ void vertex() {
 	way_up = normalize(mat3(VIEW_MATRIX) * (vec3(0.0, cos(lean), 0.0) - side * sin(lean)));
 	NORMAL = vec3(0.0, 1.0, 0.0);
 	loose = smoothstep(gap_m.x - 2.0, gap_m.x + 3.0, UV.x) * (1.0 - smoothstep(gap_m.y, gap_m.y + 6.0, UV.x));
+	loose = max(loose, step(gone_m.x + 0.1, gone_m.y) * (1.0 - smoothstep(gone_m.y, gone_m.y + FRAYS_M, UV.x)));
 	at_m = vec2(UV.x, across);
 	deep_at = deep_m;
+	up_share = up / crest_deep_m;
 	half_at = half_m;
 }
 
@@ -129,34 +134,36 @@ void fragment() {
 	vec3 heap = water_wave(over, 5.0);
 	vec3 lump = water_wave(over.yx + 3.0, 2.2);
 	vec2 lumps = heap.xy * 1.6 + lump.yx * 3.2;
-	float high = heap.z / (HEIGHT_RMS_M * 5.0) * 0.5 + lump.z / (HEIGHT_RMS_M * 2.2) * 0.8;
+	// Metres over the middle of the waves here: the troughs are dark, the tops thin and lighter, and the foam sits on them.
+	float high_m = swell.z + stands.x * body + (heap.z * 1.6 + lump.z * 3.2) * rough_head * 0.6;
+	float top = smoothstep(-0.05, 0.40, high_m);
 
-	// White at the head, along the boards, on the crests of standing waves, and in drifts between.
-	float drift = texture(water_waves, run / vec2(71.0, 23.0)).b + 0.5 * (swell.z / (HEIGHT_RMS_M * 5.0 * 7.0));
-	float head = 1.0 - smoothstep(2.0, 46.0, torn);
-	float cover = mix(0.10, 0.52, smoothstep(0.38, 0.72, drift));
-	cover += 0.30 * smoothstep(0.02, 0.30, stands.x) * body;
-	cover += 0.55 * (1.0 - smoothstep(0.1, 1.7, to_edge + (drift - 0.5) * 1.6));
-	cover = mix(cover, 0.62 + 0.24 * high, head * head) + loose * 0.4;
+	// White on the tops, coarse and thick at the head and sparse behind it, and torn where the water beats on the boards.
+	float drift = texture(water_waves, run / vec2(71.0, 23.0)).b;
+	float head = 1.0 - smoothstep(4.0, 40.0, torn);
+	float cover = mix(0.04, 0.20, smoothstep(0.40, 0.68, drift)) + 0.42 * top;
+	cover += 0.42 * (1.0 - smoothstep(0.0, 1.1, to_edge + (drift - 0.5) * 1.8));
+	cover = mix(cover, 0.30 + 0.52 * top, head) + loose * 0.4;
+	// Its front stands over the boards like a wall, and under the lip there is no light and no foam.
+	float under = (1.0 - smoothstep(0.45, 1.0, up_share + ragged * 0.3)) * smoothstep(-1.0, 0.5, back_m) * (1.0 - smoothstep(4.0, 11.0, back_m)) * (1.0 - clear);
+	cover *= 1.0 - 0.85 * under;
 
 	vec3 ball = VERTEX - (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	float way = slip_mps < 0.0 ? -1.0 : 1.0;
 	float strength = step(0.001, horde_sight_ball.w) * body * smoothstep(0.5, 9.0, abs(slip_mps));
-	vec3 wake = water_wake(vec2(dot(ball, way_along) * way, dot(ball, way_side)), 5.0 + abs(slip_mps), strength, 0.0, ragged);
+	vec3 wake = water_wake(vec2(dot(ball, way_along) * way, dot(ball, way_side)), 5.0 + abs(slip_mps), strength, 0.0, texture(water_foam, run / vec2(7.0, 4.0) + 0.21).r - 0.5);
 	cover += wake.x;
 
-	WaterRun w;
-	w.at = at_m;
-	w.travel = TIME * FLOW_MPS;
-	w.stretch = 2.6;
+	WaterRun w = water_run(at_m, TIME * FLOW_MPS, 1.7);
 	w.lean = (swell.xy + vec2(stands.y, 0.0) + lumps * rough_head * 0.7) * body;
 	w.lean.y -= 0.7 * at_m.y / max(half_at * half_at, 1.0) * deep_at;
 	w.lean += wake.yz * vec2(way, 1.0);
-	w.chop = 1.0;
 	w.cover = cover * mix(1.0, 0.75, clear * (1.0 - head) * (1.0 - min(wake.x, 1.0)));
-	w.stirred = head;
-	w.swallows = 1.15;
-	w.pixel = max(length(dFdx(at_m)), length(dFdy(at_m)));
+	w.stirred = 1.0;
+	w.crest = smoothstep(-0.30, 0.50, high_m) * (1.0 - under);
+	w.coarse = 1.0 - smoothstep(8.0, 34.0, torn);
+	w.gloss = 0.5;
+	w.swallows = 2.6;
 	WaterFace f = water_face(w, mat3(way_along, way_side, way_up), VERTEX, VIEW, SCREEN_UV, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
 	ALBEDO = f.albedo;
 	EMISSION = f.emission;
@@ -168,7 +175,7 @@ void fragment() {
 
 	// Ahead of the head only its foam runs, in lace. In the gap it falls in threads.
 	float thin = water_white(f.web, smoothstep(-tongue_m, 0.0, torn) * 0.75, 0.2);
-	float fray = smoothstep(0.0, 0.35, to_edge + (f.web - 0.5) * 0.9);
+	float fray = smoothstep(0.0, 0.35, to_edge + (f.web - 0.5) * mix(0.9, 3.0, head) - 0.8 * head);
 	float threads = water_white(f.web, 0.62, 0.2);
-	ALPHA = mix(thin * 0.92, 1.0, smoothstep(-1.5, 1.0, torn)) * fray * mix(1.0, threads, loose) * shown;
+	ALPHA = mix(thin * 0.92, 1.0, smoothstep(-1.5, 1.0, torn)) * fray * mix(1.0, threads, loose) * shown * water_near(VERTEX);
 }

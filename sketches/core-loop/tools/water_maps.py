@@ -6,7 +6,7 @@ python tools/water_maps.py assets/textures/water [preview folder]
 water_waves.png  8 m a side. RG slope of short, sharp-crested waves (0.5 is level, 1.0 is SLOPE_FULL), B their height.
 water_foam.png   4 m a side. Each channel holds the order in which foam goes: at a coverage c, the pixels
                  over 1 - c are white. The values are ranked, so c is the share of the surface that is white at any c.
-                 R webs and strings round open cells, G froth of small bubbles, B strings drawn out along U.
+                 R torn pieces full of holes, G froth of small bubbles, B strings drawn out along U.
 """
 
 import sys
@@ -100,24 +100,24 @@ def bake_waves():
 
 
 def bake_foam():
-    u, v = stirred(5, 11.0, [(2, 4), (5, 9), (11, 18)])
+    # Eddies pull the foam apart a little. Stirred for longer it curls like marble, and no river does that.
+    u, v = stirred(1, 2.5, [(3, 6), (8, 14)])
     big = cells(u, v, 9 ** 2)
     mid = cells(u, v, 21 ** 2)
     small = cells(u, v, 52 ** 2)
     tiny = cells(u, v, 120 ** 2, 1.2)
-    patch = noise(1, 4, 1.4)
-    patch = map_coordinates(patch, [v % N, u % N], order=1, mode="grid-wrap")
+    at = lambda f: map_coordinates(f, [v % N, u % N], order=1, mode="grid-wrap")
+    rags = at(noise(5, 60, 1.25))
+    shreds = at(noise(18, 160, 1.0))
     grit = noise(60, 400, 0.6)
-    # Walls between cells carry the foam. Which size of cell shows changes from place to place.
     web = lambda d, w: np.exp(-((np.maximum(d, 0) / w) ** 0.9))
-    where = 1 / (1 + np.exp(-1.7 * patch))
-    lace = web(big, 0.10) * (0.35 + 0.65 * where) + (0.25 + 0.75 * where) * web(mid, 0.16) + 0.7 * where * web(small, 0.26)
-    lace += 0.20 * patch + 0.20 * web(tiny, 0.4) + 0.04 * grit
-    u, v = stirred(2, 5.0, [(6, 11), (14, 24)])
+    # A piece of foam is thick in its middle, holed by bubbles, and frays into crumbs at its rim.
+    lace = 1.0 * rags + 0.42 * shreds + 0.75 * web(mid, 0.20) + 0.85 * web(small, 0.30) + 0.35 * web(tiny, 0.4) + 0.10 * grit
+    u, v = stirred(1, 2.0, [(6, 11), (14, 24)])
     small, tiny = cells(u, v, 47 ** 2), cells(u, v, 110 ** 2, 1.2)
     froth = 0.8 * web(small, 0.3) + 0.85 * web(tiny, 0.4) + 0.20 * noise(4, 14, 1.0) + 0.05 * grit
 
-    su, sv = stirred(2, 4.5, [(3, 6), (8, 14)])
+    su, sv = stirred(1, 2.0, [(3, 6), (8, 14)])
     long_ = noise(3, 70, 0.75, 9.0)
     long_ = map_coordinates(long_, [sv % N, su % N], order=1, mode="grid-wrap")
     strings = long_ + 0.9 * web(mid, 0.2) + 0.7 * web(small, 0.3) + 0.35 * noise(1, 5, 1.2, 2.0) + 0.06 * grit
