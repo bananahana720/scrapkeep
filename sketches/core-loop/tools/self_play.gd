@@ -4,6 +4,7 @@ extends Node
 const BotDriver := preload("res://tools/bot_driver.gd")
 const QaWatch := preload("res://tools/qa_watch.gd")
 const ArcLog := preload("res://tools/arc_log.gd")
+const WeavingInput := preload("res://tools/weaving_input.gd")
 const EyeFilm := preload("res://tools/eye_film.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const RunState := preload("res://src/core/run_state.gd")
@@ -73,6 +74,7 @@ var _trace_file: FileAccess
 var _trace_s := 0.0
 var _trace_due := 0.0
 var _arc_plant := false
+var _weave := false
 var _read_gap := 0.0
 var _stages: Array[int] = []
 var _watch_told := false
@@ -153,6 +155,8 @@ func _ready() -> void:
 			_trace_s = float(arg.trim_prefix("--self-play-trace-s="))
 		elif arg == "--self-play-arc-plant":
 			_arc_plant = true
+		elif arg == "--self-play-weave":
+			_weave = true
 		elif arg.begins_with("--self-play-film="):
 			_film_dir = arg.trim_prefix("--self-play-film=")
 		elif arg.begins_with("--self-play-film-every="):
@@ -204,7 +208,7 @@ func _headless_sim() -> bool:
 func _exit_tree() -> void:
 	_render_errors.finish(get_tree())
 	if _arc != null:
-		_arc.close()
+		_arc.close(_driver.outcome if _driver != null else "", _quit_code)
 	if _probe != null:
 		_probe.write()
 
@@ -508,6 +512,8 @@ func _start() -> void:
 		_driver.class_index = BotDriver.class_index_for(_seed, _pilot)
 	game.run.run_seed_override = _seed
 	_driver.hands_off = _hands_off
+	if _weave:
+		_driver.source = WeavingInput.new()
 	_driver.tree_policy = "random"
 	if _plant_limit > 0.0:
 		_driver.stage_limit = _plant_limit

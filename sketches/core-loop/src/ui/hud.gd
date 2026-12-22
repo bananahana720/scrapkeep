@@ -2669,6 +2669,11 @@ func _step_fight_hint() -> void:
 	game.events.prompt_shown.emit(kind)
 
 
+# The armour gauge as last drawn, 0 to 1.
+func armour_share() -> float:
+	return maxf(0.0, _hud_last_armor_share)
+
+
 func toast_on_screen() -> String:
 	if _toast.is_empty() or launch_card.showing():
 		return ""

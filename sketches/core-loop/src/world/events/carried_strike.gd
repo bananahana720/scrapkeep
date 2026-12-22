@@ -3,6 +3,9 @@ extends RefCounted
 const StormSeek := preload("res://src/world/events/storm_seek.gd")
 
 signal launched(id: String, source: String)
+# What became of a charge, for whoever keeps count: "taken", "bitten", "eaten"
+# (the last of its fuse bitten off), "expired", or the reason given to spend().
+signal turned(what: String, left: float)
 
 const FUSE_S := 9.0
 const JUMP_S := 1.5
@@ -69,6 +72,7 @@ func take() -> bool:
 	_dry = 0.0
 	_rescue = ""
 	_retry = false
+	turned.emit("taken", _left)
 	return true
 
 
@@ -77,13 +81,15 @@ func jump() -> bool:
 	if _left <= 0.0:
 		return false
 	_left = maxf(0.0, _left - JUMP_S)
+	turned.emit("bitten" if _left > 0.0 else "eaten", _left)
 	return true
 
 
-func spend() -> bool:
+func spend(why := "spent") -> bool:
 	if _left <= 0.0:
 		return false
 	_left = 0.0
+	turned.emit(why, _left)
 	return true
 
 
@@ -102,6 +108,7 @@ func tick_fuse(delta: float) -> bool:
 		return false
 	_left = 0.0
 	_retry = true
+	turned.emit("expired", _left)
 	return true
 
 
@@ -147,7 +154,7 @@ func fire(id: String, once: bool) -> void:
 	if _latched.has(id):
 		launched.emit(id, "lit")
 		return
-	launched.emit(id, "carry" if spend() else "storm")
+	launched.emit(id, "carry" if spend("launcher") else "storm")
 	_dry = 0.0
 	_rescue = ""
 	if once:

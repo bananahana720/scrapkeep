@@ -222,7 +222,7 @@ func _deliver(ball: Vector3, at: Vector3) -> void:
 	var top: Vector3 = _hand.global_position
 	if not _hand.receive_strike():
 		return
-	_carry.spend()
+	_carry.spend("delivered")
 	bolt.emit(ball, at)
 	if at != top:
 		bolt.emit(at, top)
@@ -360,7 +360,7 @@ func won() -> void:
 	if not active:
 		return
 	active = false
-	_carry.spend()
+	_carry.spend("won")
 	_carry.mark_perch(Vector3.INF)
 	for ring in _rings:
 		ring.hide()

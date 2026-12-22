@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lows, page, replay, volleys } from "./danger-table.mjs";
+import { ending, fallen, fights, hitSizes, lows, page, replay, volleys } from "./danger-table.mjs";
 
 const second = (t, hp, extra = {}) => ({
   t,
@@ -77,4 +77,66 @@ test("a Warden attack that rarely lands is marked on the page", () => {
   const text = page([[second(0, 100), ...marks]]);
   assert.match(text, /! Dam steam vent\s+6\s+1\s+17/);
   assert.match(text, /Dam\s+1\s+100\s+100\s+0\s+0/);
+});
+
+test("each fight is counted apart, with what came back into it", () => {
+  const heal = { t: 3.5, row: "heal", place: "Dam", cause: "piece", offered: 15, gained: 15 };
+  const rows = [
+    second(0, 100, { gauge: 1 }),
+    second(1, 100, { fight: true, gauge: 1 }),
+    { ...hit(1.5, 30, 70), armoured: 12 },
+    second(2, 70, { fight: true, gauge: 0.5, mended: 2, armour_back: { drops: 4 } }),
+    heal,
+    second(4, 87, { fight: true, gauge: 0.99 }),
+    second(5, 87),
+    second(30, 90, { fight: true }),
+  ];
+  const [first, later] = fights(rows);
+  assert.deepEqual(
+    [first.lost, first.armourLost, first.pieces, first.overTime, first.back.drops, first.low],
+    [30, 12, 15, 2, 4, 0.7],
+  );
+  assert.equal(first.full, 2 / 3);
+  assert.equal(later.lost, 0);
+  assert.match(page([rows]), /Warden and boss fights/);
+  assert.match(page([rows]), /CALCULATED, not played/);
+});
+
+test("big hits and small ones are counted apart", () => {
+  const blow = (big, hot, planned) => ({
+    ...hit(1, planned, 50),
+    big,
+    hot,
+    planned,
+    scaled: hot ? planned * 1.5 : planned,
+  });
+  const [big, small] = hitSizes([
+    [blow(true, true, 20), blow(false, false, 4), blow(false, true, 6)],
+  ]);
+  assert.deepEqual([big.size, big.hits, big.hot, big.scaled], ["big", 1, 1, 30]);
+  assert.deepEqual(
+    [small.size, small.hits, small.hot, small.planned, small.scaled],
+    ["small", 2, 1, 10, 13],
+  );
+});
+
+test("a run that was stopped or timed out is not a death", () => {
+  const end = (outcome, code) => [second(1, 80), { t: 2, row: "end", place: "Dam", outcome, code }];
+  assert.equal(ending(end("died", 1)).how, "health at zero");
+  assert.equal(ending(end("fight_capped", 3)).how, "bot's time limit");
+  assert.equal(ending(end("", -1)).how, "stopped");
+  assert.equal(ending([second(1, 80)]).how, "stopped");
+  assert.equal(ending([...end("", -1), { row: "stopped" }]).how, "stopped: solid contact");
+  assert.equal(ending(end("won", 0)).how, "won");
+});
+
+test("machines that fell to automatic fire alone are counted by place and fight", () => {
+  const fell = (how, scrap, fight = false) => ({ row: "fell", place: "Dam", how, scrap, fight });
+  const rows = fallen([[fell("automatic alone", 3), fell("ball", 1), fell("shot", 2, true)]]);
+  const park = rows.find((r) => r.place === "Dam" && r.part === "park");
+  assert.deepEqual(
+    [park.machines, park.how["automatic alone"], park.autoScrap, park.scrap],
+    [2, 1, 3, 4],
+  );
+  assert.equal(rows.find((r) => r.place === "all" && r.part === "fight").machines, 1);
 });

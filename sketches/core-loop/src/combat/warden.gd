@@ -736,6 +736,8 @@ func _step_pulse(delta: float, inside: bool) -> void:
 		if spec.get("strike_relay", false):
 			_charge_len = mount_driver.MARK_S
 			_commit_ring(Threat.Type.INSTANT, mount_driver.aim(self), mount_driver.MARK_M, 3.0, Palette.HAZARD)
+			# The first bolts lie where the ball is, the later ones where it is going.
+			telegraph().attack_id = "crown_bolt" if chunks_left() < BossPosture.CHUNKS else "crown_first_bolt"
 			var crossing: Vector3 = mount_driver.crossing(self)
 			if crossing.is_finite():
 				_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, crossing, mount_driver.MARK_M, 3.0)
@@ -1151,7 +1153,9 @@ func apply_posture_hit(result: Dictionary) -> void:
 # Until the first delivery a lost bolt costs nothing: the ball is still learning where it goes.
 func strike_expired() -> void:
 	if spec.get("strike_relay", false) and not _dead and chunks_left() < BossPosture.CHUNKS:
+		blow_name = "crown_fuse"
 		deal_big_hit(Vector3.UP * 4.0)
+		blow_name = ""
 
 
 # Use the normal stagger, chunk and death hooks. In flight the charge stays

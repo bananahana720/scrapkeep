@@ -25,9 +25,13 @@ const ROWS := {
 	"flume_stamp": {"name": "Flume floor burst", "fight": "Flume Warden", "aim": AIMED},
 	"flume_flood": {"name": "Flume flood", "fight": "Flume Warden", "aim": PLACE},
 	"flume_vent": {"name": "Flume line vent", "fight": "Flume Warden", "aim": PLACE},
+	"pit_ore": {"name": "Pit falling ore", "fight": "Pit Warden"},
+	"crown_bolt": {"name": "Crown bolt", "fight": "Crown Warden", "aim": AIMED},
+	"crown_first_bolt": {"name": "Crown first bolt", "fight": "Crown Warden", "aim": TEACHING},
+	"crown_fuse": {"name": "Crown charge burnt out", "fight": "Crown Warden"},
 	"warden_core": {"name": "Warden core pulse", "fight": "Warden", "aim": PLACE},
 	"warden_counter": {"name": "Warden counter ring", "fight": "Warden", "aim": PLACE},
-	"warden_crossing": {"name": "Warden crossing mark", "fight": "Warden"},
+	"warden_crossing": {"name": "Warden crossing mark", "fight": "Warden", "aim": PLACE},
 	"warden_slag": {"name": "Warden slag lane", "fight": "Warden"},
 	"charge": {"name": "Brindle charge", "fight": "Brindle", "aim": AIMED},
 	"preview_charge": {"name": "Brindle charge preview", "fight": "Brindle"},
@@ -50,5 +54,7 @@ static func base_id(id: String) -> String:
 	return "_".join(parts)
 
 
+# Brindle's slag rings are lettered rather than numbered: "slag_ring_a" is a mark of "slag_ring".
 static func row(id: String) -> Dictionary:
-	return ROWS.get(base_id(id), {})
+	var base := base_id(id)
+	return ROWS.get("slag_ring" if base.begins_with("slag_ring_") else base, {})

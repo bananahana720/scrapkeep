@@ -799,19 +799,21 @@ func damage(amount: float, source: String, blow := {}) -> void:
 		note_spared(source, "shielded")
 		return
 	var planned := amount
+	var factor := 1.0
 	if taken_hook.is_valid():
-		amount *= float(taken_hook.call(source))
+		factor = float(taken_hook.call(source))
+		amount *= factor
 	if defend_hook.is_valid():
 		amount = float(defend_hook.call(amount, hp))
 	if armor_mode:
-		_damage_armored(amount, source, blow, planned)
+		_damage_armored(amount, source, blow, planned, factor)
 		return
 	var before := hp
 	hp = _after_hit(amount)
 	var lost := before - hp
 	_try_death_save()
 	since_damage = 0.0
-	_tell(amount, source, blow, {"planned": planned, "lost": lost, "armoured": 0.0})
+	_tell(amount, source, blow, {"planned": planned, "factor": factor, "lost": lost, "armoured": 0.0})
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:
@@ -833,7 +835,7 @@ func _after_hit(amount: float, hit: float = -1.0) -> float:
 	return maxf(0.0, hp - amount)
 
 
-func _damage_armored(amount: float, source: String, blow: Dictionary, planned: float) -> void:
+func _damage_armored(amount: float, source: String, blow: Dictionary, planned: float, factor: float) -> void:
 	var share := clampf(mitigation, 0.0, 1.0)
 	if brace_hook.is_valid():
 		var brace: float = clampf(float(brace_hook.call(source)), 0.0, 1.0)
@@ -842,7 +844,7 @@ func _damage_armored(amount: float, source: String, blow: Dictionary, planned: f
 	var left := 0.0 if deflected else amount * (1.0 - share)
 	since_damage = 0.0
 	if left <= 0.0:
-		_tell(amount, source, blow, {"planned": planned, "lost": 0.0, "armoured": 0.0})
+		_tell(amount, source, blow, {"planned": planned, "factor": factor, "lost": 0.0, "armoured": 0.0})
 		_try_escape_window()
 		events.player_hit.emit(amount, source)
 		return
@@ -869,7 +871,7 @@ func _damage_armored(amount: float, source: String, blow: Dictionary, planned: f
 		hp = after
 	var lost := before - hp
 	_try_death_save()
-	_tell(amount, source, blow, {"planned": planned, "lost": lost, "armoured": absorbed})
+	_tell(amount, source, blow, {"planned": planned, "factor": factor, "lost": lost, "armoured": absorbed})
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:

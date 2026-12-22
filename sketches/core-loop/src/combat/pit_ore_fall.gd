@@ -69,6 +69,7 @@ func _loose() -> void:
 func _mark(at: Vector3) -> void:
 	var up: float = _rig.ground.height(at.x, at.z)
 	var ring: Node3D = Telegraph.ring(_rig.get_parent(), _rig.ground, Threat.Type.INSTANT, Vector3(at.x, up, at.z), RADIUS)
+	ring.attack_id = "pit_ore"
 	var rock: Node3D = _rig.make_rock(ROCK)
 	rock.global_position = Vector3(at.x, up + DROP, at.z)
 	falls.append({"at": Vector3(at.x, up, at.z), "age": 0.0, "ring": ring, "rock": rock, "down": false})

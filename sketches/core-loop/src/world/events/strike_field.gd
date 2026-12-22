@@ -237,7 +237,7 @@ func _contact(enemy: Node3D, kind: String, _force: float) -> void:
 		relay.touch_hand(_world.ctx.player.shown_position())
 		return
 	if enemy.get("kind") == "warden":
-		if carry.spend():
+		if carry.spend("delivered"):
 			_arc(_world.ctx.player.shown_position(), enemy.global_position)
 			_crack(enemy.global_position)
 		return
@@ -283,7 +283,7 @@ func _pop(_id: String, at: Vector3) -> void:
 func _smash(at: Vector3) -> void:
 	# Only direct impacts emit jar_smashed. The other jars in the
 	# chain discharge into nearby enemies without extending the fuse.
-	carry.spend()
+	carry.spend("replaced")
 	carry.take()
 	bite_left = 0.0
 	_arc(at, _world.ctx.player.shown_position())

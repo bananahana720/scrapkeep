@@ -72,8 +72,12 @@ func step(delta: float, now: float) -> void:
 	_taken = 0.0
 
 
-func close() -> void:
+# `outcome` is the bot's own word for how it stopped and `code` its exit code;
+# a run cut short has neither.
+func close(outcome := "", code := -1) -> void:
 	_danger.close()
+	if _game.run != null:
+		_store({"t": snappedf(_t, 0.1), "row": "end", "outcome": outcome, "code": code, "stage": _game.run.stage, "place": _place()})
 	_file.close()
 
 

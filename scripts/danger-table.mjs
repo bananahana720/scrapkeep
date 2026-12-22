@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { isMain } from "./lib/cli.mjs";
 
@@ -22,6 +22,10 @@ export const PLACES = [
 const VOLLEY_S = 0.7;
 const RARELY = 0.2;
 const STEP_S = 0.1;
+// Seconds of fight further apart than this are two fights.
+const FIGHT_GAP_S = 5;
+// An armour gauge above this reads as full.
+const ARMOUR_FULL = 0.95;
 
 // The healing rules as they are, and the ones asked about.
 export const VARIANTS = [
@@ -29,6 +33,7 @@ export const VARIANTS = [
   { name: "no slow mend in fights", stillInFights: true },
   { name: "mend after 8 s", delay: 8 / 5 },
   { name: "piece gives 8 %", piece: 8 / 15 },
+  { name: "piece gives half", piece: 0.5 },
   { name: "all three", stillInFights: true, delay: 8 / 5, piece: 8 / 15 },
 ];
 
@@ -51,6 +56,10 @@ const median = (values) => {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
 const pct = (value) => `${Math.round(value * 100)}`;
+const cogs = (here) => {
+  const held = here.flatMap((p) => (p.cogs === undefined ? [] : [p.cogs]));
+  return held.length ? [Math.round(median(held)), Math.max(...held)] : ["-", "-"];
+};
 
 /** Lowest health (share of full) in each place of one run, as it was played. */
 export function lows(rows) {
@@ -61,6 +70,8 @@ export function lows(rows) {
       const share = row.hp / row.max;
       at(row.place).low = Math.min(at(row.place).low, share);
       if (share < 0.5) at(row.place).below += 1;
+      // The last second in a place says what was never spent there.
+      if (row.cogs !== undefined) at(row.place).cogs = row.cogs;
     } else if (row.row === "hit") {
       at(row.place).low = Math.min(at(row.place).low, row.hp / row.max);
     } else if (row.row === "died") {
@@ -88,14 +99,16 @@ export function replay(rows, rule = {}) {
   let next = 0;
   let max = seconds[0].max;
   let retried = false;
-  const note = (place) => {
+  const note = (place, fight) => {
     const share = Math.max(0, hp) / max;
     const seen = (places[place] ??= { low: 1, deaths: 0 });
     seen.low = Math.min(seen.low, share);
+    if (fight) seen.fightLow = Math.min(seen.fightLow ?? 1, share);
   };
-  const die = (place) => {
+  const die = (place, fight) => {
     (places[place] ??= { low: 0, deaths: 0 }).deaths += 1;
     places[place].low = 0;
+    if (fight) places[place].fightLow = 0;
     // The game would have started the stage again; carry on from what was recorded.
     hp = max;
     struck = -Infinity;
@@ -121,8 +134,8 @@ export function replay(rows, rule = {}) {
         max = event.max;
         hp -= event.lost;
         struck = event.t;
-        note(event.place);
-        if (hp <= 0) die(event.place);
+        note(event.place, event.fight);
+        if (hp <= 0) die(event.place, event.fight);
       } else if (event.cause === "death_save") {
         hp = Math.max(hp, event.offered);
       } else {
@@ -136,9 +149,123 @@ export function replay(rows, rule = {}) {
       retried = false;
     }
     hp = Math.min(hp, max);
-    note(second.place);
+    note(second.place, second.fight);
   }
   return places;
+}
+
+/** Each Warden or boss fight of one run: what it took, what came back and how low it went. */
+export function fights(rows) {
+  const out = [];
+  let fight;
+  for (const second of rows.filter((r) => r.row === "s")) {
+    if (!second.fight) continue;
+    if (!fight || fight.place !== second.place || second.t - fight.end > FIGHT_GAP_S) {
+      fight = { place: second.place, start: second.t - 1, end: second.t, seconds: [] };
+      out.push(fight);
+    }
+    fight.end = second.t;
+    fight.seconds.push(second);
+  }
+  return out.map(({ place, start, end, seconds }) => {
+    const during = rows.filter((r) => r.t > start && r.t <= end);
+    const hits = during.filter((r) => r.row === "hit");
+    const heals = during.filter((r) => r.row === "heal");
+    const back = {};
+    for (const second of seconds) sum(second.armour_back, back);
+    const from = {};
+    for (const hit of hits) sum({ [hit.attack]: hit.lost + (hit.armoured ?? 0) }, from);
+    const gauged = seconds.filter((s) => s.gauge !== undefined);
+    const total = (list, key) => list.reduce((n, r) => n + (r[key] ?? 0), 0);
+    return {
+      place,
+      from,
+      seconds: seconds.length,
+      lost: total(hits, "lost"),
+      armourLost: total(hits, "armoured"),
+      pieces: total(
+        heals.filter((r) => r.cause === "piece"),
+        "gained",
+      ),
+      otherHeal: total(
+        heals.filter((r) => r.cause !== "piece"),
+        "gained",
+      ),
+      overTime: total(seconds, "mended"),
+      back,
+      low: Math.min(...[...seconds, ...hits].map((r) => r.hp / r.max)),
+      full: gauged.length
+        ? gauged.filter((s) => s.gauge > ARMOUR_FULL).length / gauged.length
+        : null,
+    };
+  });
+}
+
+// The bot gave up: its own words for it, and self_play's exit code for a stall.
+const GAVE_UP = ["stalled", "boss_stalled", "fight_capped"];
+
+/** How one run ended. A run that was stopped is unfinished, not a death. */
+export function ending(rows) {
+  const end = rows.findLast((r) => r.row === "end");
+  const last = end ?? rows.findLast((r) => r.row === "s");
+  const where = last ? `${last.place} at ${Math.round(last.t)} s` : "before the first second";
+  if (rows.some((r) => r.row === "stopped")) return { how: "stopped: solid contact", where };
+  if (end?.outcome === "won") return { how: "won", where };
+  if (end?.outcome === "died" || end?.outcome === "lost") return { how: "health at zero", where };
+  if (GAVE_UP.includes(end?.outcome) || end?.code === 3) return { how: "bot's time limit", where };
+  return { how: end?.code === 0 ? "reached its goal" : "stopped", where };
+}
+
+const HOWS = ["automatic alone", "ball", "shot", "special or hook", "set off", "nothing recorded"];
+
+/** How the machines of each place fell, in the park and in its Warden or boss fight apart. */
+export function fallen(runs) {
+  const found = new Map();
+  const count = (place, part, fell) => {
+    const key = `${place} ${part}`;
+    if (!found.has(key))
+      found.set(key, { place, part, machines: 0, scrap: 0, autoScrap: 0, how: {} });
+    const row = found.get(key);
+    row.machines += 1;
+    row.scrap += fell.scrap;
+    row.how[fell.how] = (row.how[fell.how] ?? 0) + 1;
+    if (fell.how === "automatic alone") row.autoScrap += fell.scrap;
+  };
+  for (const fell of runs.flat().filter((r) => r.row === "fell")) {
+    count(fell.place, fell.fight ? "fight" : "park", fell);
+    count("all", fell.fight ? "fight" : "park", fell);
+  }
+  const order = [...PLACES, "all"];
+  return [...found.values()].sort(
+    (a, b) => order.indexOf(a.place) - order.indexOf(b.place) || b.part.localeCompare(a.part),
+  );
+}
+
+/** Big hits and small ones apart, per place: what each was to cost, before and after the heat factor, and what it did. */
+export function hitSizes(runs) {
+  const found = new Map();
+  for (const hit of runs.flat().filter((r) => r.row === "hit")) {
+    const size = hit.big ? "big" : "small";
+    const key = `${hit.place} ${size}`;
+    if (!found.has(key))
+      found.set(key, {
+        place: hit.place,
+        size,
+        hits: 0,
+        hot: 0,
+        planned: 0,
+        scaled: 0,
+        lost: 0,
+        armoured: 0,
+      });
+    const row = found.get(key);
+    row.hits += 1;
+    row.hot += hit.hot ? 1 : 0;
+    for (const amount of ["planned", "scaled", "lost", "armoured"]) row[amount] += hit[amount] ?? 0;
+  }
+  return [...found.values()].sort(
+    (a, b) => PLACES.indexOf(a.place) - PLACES.indexOf(b.place) || a.size.localeCompare(b.size),
+  );
 }
 
 /** Marks of one attack laid together count as one launch; it landed if any of them did. */
@@ -169,6 +296,7 @@ export function attacks(runs) {
         launched: 0,
         landed: 0,
         blows: 0,
+        hot: 0,
         lost: 0,
         armoured: 0,
         missed: {},
@@ -193,6 +321,7 @@ export function attacks(runs) {
     for (const hit of rows.filter((r) => r.row === "hit")) {
       const attack = at(hit.attack);
       attack.blows += 1;
+      attack.hot += hit.hot ? 1 : 0;
       attack.lost += hit.lost;
       attack.armoured += hit.armoured;
       attack.boss ||= hit.boss;
@@ -217,6 +346,18 @@ const sum = (object, into) => {
   for (const [key, value] of Object.entries(object ?? {})) into[key] = (into[key] ?? 0) + value;
 };
 
+// The two attacks that did the most to health and armour together, over all these fights.
+function worstOf(here) {
+  const from = {};
+  for (const fight of here) sum(fight.from, from);
+  const all = Object.values(from).reduce((n, v) => n + v, 0);
+  return Object.entries(from)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([name, value]) => `${name} ${pct(value / all)} %`)
+    .join(", ");
+}
+
 export function page(runs) {
   const played = runs.map(lows);
   const seen = PLACES.filter((p) => played.some((run) => run[p]));
@@ -224,7 +365,26 @@ export function page(runs) {
   const out = [`${runs.length} runs, ${won} won`, ""];
   out.push(
     table(
-      ["place", "runs", "low % median", "low % worst", "deaths", "s below half (median)"],
+      ["run", "ended", "where"],
+      runs.map((rows, i) => {
+        const { how, where } = ending(rows);
+        return [i + 1, how, where];
+      }),
+    ),
+    "",
+  );
+  out.push(
+    table(
+      [
+        "place",
+        "runs",
+        "low % median",
+        "low % worst",
+        "deaths",
+        "s below half (median)",
+        "cogs unspent at its end (median)",
+        "most",
+      ],
       seen.map((place) => {
         const here = played.flatMap((run) => (run[place] ? [run[place]] : []));
         return [
@@ -234,6 +394,7 @@ export function page(runs) {
           pct(Math.min(...here.map((p) => p.low))),
           here.reduce((n, p) => n + p.deaths, 0),
           median(here.map((p) => p.below)),
+          ...cogs(here),
         ];
       }),
     ),
@@ -251,6 +412,7 @@ export function page(runs) {
         "landed",
         "lands %",
         "blows",
+        "while hot",
         "% of health lost",
         "armour took",
         "missed mostly",
@@ -264,6 +426,7 @@ export function page(runs) {
           a.launched ? a.landed : "-",
           a.launched ? pct(a.landed / a.launched) : "-",
           a.blows,
+          a.hot,
           lost ? pct(a.lost / lost) : "0",
           Math.round(a.armoured),
           why
@@ -273,6 +436,43 @@ export function page(runs) {
       }),
     ),
   );
+
+  const fell = fallen(runs);
+  if (fell.length)
+    out.push(
+      "",
+      "How machines fell (% of machines; automatic alone = nothing the player did had hit it in the 4 s before)",
+      table(
+        ["place", "in", "machines per run", ...HOWS, "% of their scrap by automatic alone"],
+        fell.map((r) => [
+          r.place,
+          r.part,
+          (r.machines / runs.length).toFixed(1),
+          ...HOWS.map((how) => pct((r.how[how] ?? 0) / r.machines)),
+          r.scrap ? pct(r.autoScrap / r.scrap) : "-",
+        ]),
+      ),
+    );
+
+  const sizes = hitSizes(runs);
+  if (sizes.length)
+    out.push(
+      "",
+      "Big and small hits (health points; per hit: planned before the heat factor, hot after it, then what health and armour lost)",
+      table(
+        ["place", "size", "hits per run", "% hot", "planned", "after heat", "health", "armour"],
+        sizes.map((r) => [
+          r.place,
+          r.size,
+          (r.hits / runs.length).toFixed(1),
+          pct(r.hot / r.hits),
+          (r.planned / r.hits).toFixed(1),
+          (r.scaled / r.hits).toFixed(1),
+          (r.lost / r.hits).toFixed(1),
+          (r.armoured / r.hits).toFixed(1),
+        ]),
+      ),
+    );
 
   const aimed = all.filter((a) => a.boss && a.marks.some((m) => m.strike?.edge !== undefined));
   if (aimed.length)
@@ -306,6 +506,68 @@ export function page(runs) {
             side("beside"),
           ];
         }),
+      ),
+    );
+
+  const fought = runs.flatMap(fights);
+  const foughtIn = PLACES.filter((p) => fought.some((f) => f.place === p));
+  if (foughtIn.length)
+    out.push(
+      "",
+      "Warden and boss fights (median fight; health in points, armour in the health it would have saved)",
+      table(
+        [
+          "place",
+          "fights",
+          "s",
+          "health lost",
+          "armour lost",
+          "back: pieces",
+          "over time",
+          "other",
+          "armour back: drops",
+          "other",
+          "low %",
+          "low % worst",
+          "armour > 95 % of the time",
+          "most damage from",
+        ],
+        foughtIn.map((place) => {
+          const here = fought.filter((f) => f.place === place);
+          const mid = (of) => Math.round(median(here.map(of)));
+          const gauged = here.filter((f) => f.full !== null);
+          return [
+            place,
+            here.length,
+            mid((f) => f.seconds),
+            mid((f) => f.lost),
+            mid((f) => f.armourLost),
+            mid((f) => f.pieces),
+            mid((f) => f.overTime),
+            mid((f) => f.otherHeal),
+            mid((f) => f.back.drops ?? 0),
+            mid((f) =>
+              Object.entries(f.back).reduce((n, [k, v]) => (k === "drops" ? n : n + v), 0),
+            ),
+            pct(median(here.map((f) => f.low))),
+            pct(Math.min(...here.map((f) => f.low))),
+            gauged.length ? `${pct(median(gauged.map((f) => f.full)))} %` : "-",
+            worstOf(here),
+          ];
+        }),
+      ),
+    );
+
+  const charges = {};
+  for (const rows of runs)
+    for (const row of rows) if (row.row === "charge") sum({ [row.what]: 1 }, charges);
+  if (Object.keys(charges).length)
+    out.push(
+      "",
+      "Carried charges, all runs together (bitten = a small machine took part of the fuse; eaten = the last of it)",
+      table(
+        ["what became of it", "times"],
+        Object.entries(charges).sort((a, b) => b[1] - a[1]),
       ),
     );
 
@@ -365,12 +627,33 @@ export function page(runs) {
       ]),
     ),
   );
+  if (foughtIn.length)
+    out.push(
+      "",
+      "CALCULATED, not played: lowest health % inside the fight, median / worst",
+      table(
+        ["place", ...VARIANTS.map((v) => v.name)],
+        foughtIn.map((place) => [
+          place,
+          ...replays.map((byRun) => {
+            const here = byRun.flatMap((run) =>
+              run[place]?.fightLow === undefined ? [] : [run[place].fightLow],
+            );
+            return here.length ? `${pct(median(here))} / ${pct(Math.min(...here))}` : "-";
+          }),
+        ]),
+      ),
+    );
   return out.join("\n");
 }
 
 export function load(target) {
   const file = statSync(target).isDirectory() ? path.join(target, "arc.ndjson") : target;
-  return parseRows(readFileSync(file, "utf8"));
+  const rows = parseRows(readFileSync(file, "utf8"));
+  const log = path.join(path.dirname(file), "play.log");
+  if (existsSync(log) && readFileSync(log, "utf8").includes("Solid contact"))
+    rows.push({ row: "stopped" });
+  return rows;
 }
 
 if (isMain(import.meta.url)) {

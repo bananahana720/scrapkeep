@@ -230,6 +230,8 @@ var drivers: Dictionary = Companion.DRIVERS
 signal companion_assisted(assist: Dictionary)
 signal companion_assist_full
 signal flung(enemy: Node3D)
+# One hit a machine took and who dealt it, as the damage ledger files it.
+signal delivered(enemy: Node3D, source: String)
 var assist_charge := 0.0
 var assists := 0
 var last_assist := {}
@@ -1553,6 +1555,7 @@ func _record_delivered(enemy: Node3D, kind: String, removed: float, dealt: float
 	var bucket := _range_bucket(enemy)
 	var by_rng := _ledger["by_range"] as Dictionary
 	by_rng[bucket] = float(by_rng.get(bucket, 0.0)) + removed
+	delivered.emit(enemy, source)
 
 
 func _trail_deal(enemy: Node3D, amount: float, action := "spark", source := "persistent_actor") -> float:

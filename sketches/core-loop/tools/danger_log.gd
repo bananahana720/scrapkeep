@@ -21,6 +21,11 @@ const BLOW_AFTER_S := 0.25
 # A mark that never goes away is closed this long after its strike.
 const LINGER_S := 6.0
 const TOUCH_M := 0.5
+# A machine fell to automatic fire alone when nothing the player did had hit it this long before.
+const ALONE_S := 4.0
+# The damage ledger's sources. Anything else it files is a part firing by itself.
+const HOW := {"ram_or_contact": "ball", "drop_or_slam": "ball", "weapon": "shot", "special": "special or hook",
+	"debris": "set off"}
 
 var _game
 var _write: Callable
@@ -33,6 +38,9 @@ var _armour := {}
 var _kills := {}
 var _rolling := 0
 var _ticks := 0
+var _strikes: Object
+var _struck_by := {}
+var _fallen: Array[Dictionary] = []
 
 
 func setup(game, write: Callable, place: Callable) -> void:
@@ -50,6 +58,7 @@ func setup(game, write: Callable, place: Callable) -> void:
 	game.run.healed.connect(_on_healed)
 	game.run.armour_gained.connect(_on_armour)
 	game.run.blow_spared.connect(_on_spared)
+	game.ctx.spawner.delivered.connect(_on_delivered)
 
 
 func step(now: float) -> void:
@@ -62,6 +71,19 @@ func step(now: float) -> void:
 		_rolling += 1
 	for mark in _marks.duplicate():
 		_step_mark(mark)
+	_watch_charges()
+	_count_fallen()
+
+
+# The carried charge of a storm park, from whenever its field exists.
+func _watch_charges() -> void:
+	if _game.get("world") == null:
+		return
+	var field = _game.world.strike_field()
+	if not is_instance_valid(field) or field.carry == null or field.carry == _strikes:
+		return
+	_strikes = field.carry
+	field.carry.turned.connect(func(what: String, left: float): _row("charge", {"what": what, "left": snappedf(left, 0.01)}))
 
 
 # What the second that just ended healed, mended and could have mended.
@@ -76,6 +98,8 @@ func second() -> Dictionary:
 		for cause in _armour:
 			back[cause] = snappedf(_armour[cause], 0.01)
 		out["armour_back"] = back
+	if _game.hud != null and run.armor_mode:
+		out["gauge"] = snappedf(_game.hud.armour_share(), 0.01)
 	if not _kills.is_empty():
 		out["kills_by"] = _kills.duplicate()
 	_mended = 0.0
@@ -87,6 +111,7 @@ func second() -> Dictionary:
 
 
 func close() -> void:
+	_count_fallen()
 	for mark in _marks.duplicate():
 		_finish(mark)
 	_game.get_tree().node_added.disconnect(_on_node_added)
@@ -102,10 +127,45 @@ func _row(kind: String, row: Dictionary) -> void:
 func _on_node_added(node: Node) -> void:
 	if node is EnemyBase and not node.attack_phase.is_connected(_on_attack_phase):
 		node.attack_phase.connect(_on_attack_phase)
+		node.died.connect(_on_machine_died.bind(node))
 	elif node.get_script() == Telegraph or node.get_script() == Hazard:
 		var mark := {"node": node, "born": _now}
 		_marks.append(mark)
 		node.went_live.connect(_on_went_live.bind(node))
+
+
+func _on_delivered(enemy: Node3D, source: String) -> void:
+	var seen: Dictionary = _struck_by.get_or_add(enemy.get_instance_id(), {})
+	seen[HOW.get(source, "automatic")] = _now
+
+
+# The blow that killed it is filed after this, so it is judged on the next step.
+func _on_machine_died(_at: Vector3, scrap: int, node: Node) -> void:
+	if node.kind != "warden" and node.kind != "vault":
+		_fallen.append({"id": node.get_instance_id(), "kind": node.kind, "scrap": scrap, "last": String(node.last_damage_source),
+			"t": _now})
+
+
+func _count_fallen() -> void:
+	for fell in _fallen:
+		_row("fell", {"by": fell.kind, "how": _how(fell), "scrap": fell.scrap})
+		_struck_by.erase(fell.id)
+	_fallen.clear()
+
+
+# The player's own doing comes first; automatic fire counts only when it is alone.
+func _how(fell: Dictionary) -> String:
+	var seen: Dictionary = _struck_by.get(fell.id, {})
+	for how in ["ball", "shot", "special or hook", "set off"]:
+		if fell.t - float(seen.get(how, -INF)) <= ALONE_S:
+			return how
+	if fell.last == "air_ram":
+		return "ball"
+	if fell.last != "" and fell.last != "spark":
+		return "set off"
+	if fell.last == "spark" or fell.t - float(seen.get("automatic", -INF)) <= ALONE_S:
+		return "automatic alone"
+	return "nothing recorded"
 
 
 # An enemy says which of its rows a Telegraph it just laid belongs to.
@@ -167,7 +227,7 @@ func _open(mark: Dictionary) -> void:
 			mark["by"] = _boss_kind()
 		else:
 			mark["id"] = node.attack_id
-			mark["by"] = "warden" if node.attack_id.begins_with("warden_") else ""
+			mark["by"] = "warden" if String(MarkRows.row(node.attack_id).get("fight", "")).ends_with("Warden") else ""
 			if mark.has("facts"):
 				mark["by"] = mark.facts.owner
 				if mark.id == "":
@@ -303,7 +363,7 @@ func _striker(source: String, named: String) -> Dictionary:
 		if edge > Tuning.RADIUS + TOUCH_M:
 			continue
 		var same: bool = named == mark.id or mark.get("by", "") == source or source.begins_with(String(mark.id)) \
-				or _boss_source(source) == mark.id
+				or String(mark.id).begins_with(_boss_source(source))
 		if named != "" and named != mark.id:
 			continue
 		if not same and mark.get("by", "") != "":
@@ -328,10 +388,11 @@ func _on_blow(blow: Dictionary) -> void:
 	var from: Vector3 = blow.get("from", Vector3.INF)
 	var ball: Vector3 = player.ball_position()
 	var row := {"attack": _name(id), "id": id, "by": source, "boss": _is_boss(id, source),
-		"planned": snappedf(blow.get("planned", blow.amount), 0.01), "lost": snappedf(blow.get("lost", 0.0), 0.01),
+		"planned": snappedf(blow.get("planned", blow.amount), 0.01), "hot": float(blow.get("factor", 1.0)) > 1.0,
+		"scaled": snappedf(float(blow.get("planned", blow.amount)) * float(blow.get("factor", 1.0)), 0.01), "lost": snappedf(blow.get("lost", 0.0), 0.01),
 		"armoured": snappedf(blow.get("armoured", 0.0), 0.01), "speed": snappedf(player.planar_velocity().length(), 0.1),
 		"at": _spot(ball), "hp": snappedf(_game.run.hp, 0.1), "max": snappedf(_game.run.max_hp, 0.1),
-		"marked": not mark.is_empty()}
+		"big": blow.get("marked", false), "in_mark": not mark.is_empty()}
 	if from != Vector3.INF:
 		row["dist"] = snappedf(Vector2(ball.x - from.x, ball.z - from.z).length(), 0.1)
 	_row("hit", row)
