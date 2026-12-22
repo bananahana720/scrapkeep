@@ -79,7 +79,7 @@ vec2 lake_stir(vec2 at, float pixel) {
 		float spread = max(1.8, speed * 0.36);
 		float front = 0.7 + spread * age;
 		float left = pow(max(1.0 - age / WAKE_SECONDS, 0.0), 2.0);
-		slope += away * lake_train(side - front, 0.6 + 0.9 * age, 1.5 + 1.6 * age, pixel) * 0.42 * fast * left;
+		slope += away * lake_train(side - front, 0.45 + 0.45 * age, 1.1 + 0.9 * age, pixel) * 0.32 * fast * left;
 		// Only the narrow track of the ball itself stays rough, the water between it and the arms is smooth.
 		rough += (1.0 - smoothstep(0.7, 1.4 + 0.9 * age, side)) * fast * left * 0.45;
 	}

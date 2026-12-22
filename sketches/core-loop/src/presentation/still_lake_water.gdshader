@@ -14,7 +14,7 @@ uniform sampler2D lamp_map : repeat_disable, filter_linear_mipmap;
 // The place of that map: its corner and one over its size. And how high the lamps hang.
 uniform vec4 lamp_place;
 uniform float lamp_high = 8.6;
-uniform float roof_gain = 2.5;
+uniform float roof_gain = 1.6;
 
 varying vec3 place;
 
