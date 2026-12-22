@@ -121,12 +121,16 @@ func setup(ctx_ref) -> void:
 	ctx.events.enemy_struck.connect(_on_enemy_struck)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
 	set_process(false)
+	# The module can be loaded by the first stage_entered signal itself.
+	if not AppShell.headless() and ctx.run.stage > 0:
+		_schedule_arena(ctx.run.stage)
 
 
 func _schedule_arena(stage: int) -> void:
 	set_process(false)
 	if AppShell.headless() or not ctx.stages.is_world_last(stage):
 		_drop_preparation()
+	if AppShell.headless() or ctx.stages.BOSS == "":
 		return
 	var row: Dictionary = ctx.flow.boss_row(ctx.stages.world_of(stage))
 	if row.get("built", false) and row.get("script", "") == ctx.flow.SCENE_BOSS:
@@ -149,8 +153,13 @@ func _drop_preparation() -> void:
 
 
 func _process(_delta: float) -> void:
-	if not active() and ctx.flow.in_play():
+	if active() or not ctx.flow.in_stage() or ctx.flow.calm():
+		return
+	if ctx.stages.is_world_last(ctx.run.stage):
 		prepare_arena_frame()
+	elif Requisition.warm(true):
+		# Prepare individual meshes here. Assembly waits for the last park.
+		set_process(false)
 
 
 func prepare_arena_frame() -> void:
@@ -159,15 +168,19 @@ func prepare_arena_frame() -> void:
 		for i in 12:
 			if Arena.warm_ahead():
 				_prepared_ship = Requisition.new()
-				_prepared_ship.prepare_geometry(self)
-				_surfaces = Arena.prepared_geometry()
-				_surfaces.append_array(_prepared_ship.find_children("*", "GeometryInstance3D", true, false))
-				_samples = Node3D.new()
-				_samples.name = "ArenaSurfaceSamples"
-				add_child(_samples)
-				return
+				break
 			if Time.get_ticks_usec() - started >= 2000:
 				return
+		if _prepared_ship == null:
+			return
+	if _samples == null:
+		if not _prepared_ship.prepare_geometry_step(self):
+			return
+		_surfaces = Arena.prepared_geometry()
+		_surfaces.append_array(_prepared_ship.find_children("*", "GeometryInstance3D", true, false))
+		_samples = Node3D.new()
+		_samples.name = "ArenaSurfaceSamples"
+		add_child(_samples)
 		return
 	# Only render resources go into the live park. Keep collision bodies,
 	# combat groups and the arena's event bindings off the tree until entry.

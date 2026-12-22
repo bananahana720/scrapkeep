@@ -57,6 +57,11 @@ func _run() -> void:
 	var fortress: Node3D = Requisition._ahead.get(Requisition.model_path)
 	var boss = _game.ctx.boss
 	boss.prepare_arena_frame()
+	_t.check("the first hull slice leaves the fortress unattached", is_instance_valid(fortress) and fortress.get_parent() == null)
+	for _step in 12:
+		if boss.has_node("ArenaSurfaceSamples"):
+			break
+		boss.prepare_arena_frame()
 	var prepared := fortress.find_parent("Requisition")
 	_t.check("the ship is dressed off-tree before the fight", prepared != null and not prepared.is_inside_tree()
 		and prepared.is_ancestor_of(fortress))
