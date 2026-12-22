@@ -131,12 +131,12 @@ func fight_sites() -> Array:
 	return out
 
 
-func exit_ride(rows, cruise: float, heading: Vector3):
+func exit_ride(rows, cruise: float, heading: Vector3, ground := Callable()):
 	var exit: Dictionary = park.get("exit", {})
 	if not exit.has("river"):
 		return null
 	var rig = rows.landmark.get_node_or_null("DamRig") if rows != null and rows.landmark != null else null
-	return DamRide.new(exit, cruise, rig, heading)
+	return DamRide.new(exit, cruise, rig, heading, ground)
 
 
 func handover() -> Dictionary:
@@ -204,8 +204,13 @@ func _fill() -> void:
 
 	rescue_sites = []
 	for row in park.get("rescue_rows", []):
-		rescue_sites.append({"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"],
-			"at": _v2(row["at"]), "face": _v2(row["face"]).normalized()})
+		var site := {"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"],
+			"at": _v2(row["at"]), "face": _v2(row["face"]).normalized()}
+		if row.has("hang"):
+			site.merge({"hang": row["hang"], "net_y": float(park.get("air", {}).get("net_y", -INF))})
+		if row.has("by"):
+			site.merge({"by": row["by"], "skip": _v2(row["skip"]), "wheel": _v2(row["wheel"]), "skip_yaw_deg": float(row["skip_yaw_deg"])})
+		rescue_sites.append(site)
 
 	survival_sites = []
 	for row in park.get("survival_rows", []):
@@ -213,7 +218,10 @@ func _fill() -> void:
 
 	ring_spots = []
 	for row in park.get("ring_rows", []):
-		ring_spots.append({"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))})
+		var spot := {"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))}
+		if row.has("y"):
+			spot["y"] = float(row["y"])
+		ring_spots.append(spot)
 
 	approach = {"to": park["approach"]["to"], "smoke": _v2(park["approach"]["smoke"])} if park.has("approach") else {}
 
@@ -258,8 +266,10 @@ func _scrap_trail() -> Dictionary:
 				points.append(points[-1].lerp(at, t))
 			break
 		points.append(at)
+	# Nothing lies where the ball is in the air: over a kicker, or over a glide in a park with open sky.
+	var open_sky := sky_below() > -INF
 	var ramps: Array = park["park_rows"].filter(func(r: Dictionary) -> bool:
-		return r["element"] == "kicker" and String(r.get("stamp", "")) == "")
+		return (r["element"] == "kicker" and String(r.get("stamp", "")) == "") or (open_sky and r["verb"] == "glide"))
 	var gaps := []
 	var along := 0.0
 	var inside := false

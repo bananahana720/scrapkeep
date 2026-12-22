@@ -16,6 +16,8 @@ const LANDFORM_SURFACE := {
 	"lava_tube": 4, "meteor_crater": 4,
 }
 
+# The share of a butte's radius its side takes up.
+const BUTTE_SIDE := 0.15
 const ELLIPSES := ["butte", "spire", "bowl", "crater", "sinkhole"]
 
 
@@ -37,6 +39,7 @@ static func frame(row: Dictionary) -> Dictionary:
 		"width": maxf(float(size[2]), 0.001),
 		"ellipse": ELLIPSES.has(String(row["stamp"])),
 		"canopy": row.get("canopy", {}),
+		"catch": row.get("catch", {}),
 		"round_m": maxf(float(row.get("round_m", 0.0)), 0.0),
 		"end_slope": maxf(float(row.get("end_slope", 0.0)), 0.0),
 		"side_slope": float(row.get("side_slope", 0.25)),
@@ -81,7 +84,10 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 				# A floating deck ends at the lip. The catch net takes the drop.
 				if f.get("side_slope", 0.25) == 0.0:
 					return h
-				return h * clampf((1.0 - r) / 0.15, 0.0, 1.0)
+				if (f["catch"] as Dictionary).is_empty():
+					return h * clampf((1.0 - r) / BUTTE_SIDE, 0.0, 1.0)
+				var side := butte_side_m(f)
+				return h + catch_rise(f["catch"], clampf((1.0 - r) * minf(length, width) * 0.5 / side, 0.0, 1.0), side)
 			"spire":
 				return h * smoothstep(1.0, 0.4, r)
 			"bowl":
@@ -108,6 +114,8 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			var r_u := _round_u(u, length, float(f.get("round_m", 0.0)))
 			var rise := h * (0.5 - r_u)
 			return maxf(rise, -side_m) if f["banked"] else rise
+		"catch":
+			return h + catch_rise(f["catch"], 0.5 + u, length)
 		"talus_ramp":
 			var tr_u := _round_u(u, length, float(f.get("round_m", 0.0)))
 			var cur := h * (0.5 - tr_u)
@@ -161,6 +169,18 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			var end_lift := maxf(0.0, float(c.get("end_lip_m", 0.0)) - (0.5 - u) * length) * float(c.get("end_slope", 0.0))
 			return flat + sag * across_m * across_m * sag_ramp * gate + end_lift
 	return 0.0
+
+
+# How far a butte's side reaches in from its foot. A landing curve can name its own "side_m".
+static func butte_side_m(f: Dictionary) -> float:
+	return float((f["catch"] as Dictionary).get("side_m", minf(f["length"], f["width"]) * 0.5 * BUTTE_SIDE))
+
+
+# A landing curve: `drop` metres below the edge at its foot (t 0), then up, flatter and flatter, onto the edge (t 1).
+static func catch_rise(row: Dictionary, t: float, length: float) -> float:
+	var foot := (2.0 * t - 3.0) * t * t + 1.0
+	var climb := ((t - 2.0) * t + 1.0) * t * float(row["foot_slope"]) + (t - 1.0) * t * t * float(row["edge_slope"])
+	return length * climb - float(row["drop"]) * foot
 
 
 static func _open_end(end_m: float, length: float, width: float) -> float:

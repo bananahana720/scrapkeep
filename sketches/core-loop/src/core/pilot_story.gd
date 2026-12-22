@@ -913,15 +913,15 @@ const PATCH_TRAIL := {
 		"requires": "patch.rogue.w1",
 		"spots": {
 			"park_dam": [
-				{"site": "powerhouse", "at": [120, 530], "face": [0, -1],
+				{"site": "powerhouse", "at": [120, 530], "face": [0, -1], "front": "brick_infill",
 					"call": "Snipped that leash with kitchen shears. Check the powerhouse."},
-				{"site": "west_rim_bench", "at": [-224, 304], "face": [1, 0],
+				{"site": "west_rim_bench", "at": [-224, 304], "face": [1, 0], "front": "brick_infill",
 					"call": "Crane 14 finally sat down. Kettle's on at the west rim."},
 			],
 			"park_flume": [
-				{"site": "weir_mesa", "at": [-560, -620], "face": [-1, 1],
+				{"site": "weir_mesa", "at": [-524, -620], "face": [1, 0], "front": "gate_boards", "housing": "w1_pier",
 					"call": "That crane ate my jumper leads. Spares on the weir mesa."},
-				{"site": "wasteway_chute", "at": [248, 280], "face": [-1, -1],
+				{"site": "wasteway_chute", "at": [218, 280], "face": [-1, 0], "front": "gate_boards", "housing": "w1_pier",
 					"call": "Crane's asleep. Follow the chirping, east of the wasteway."},
 			],
 		},
@@ -954,9 +954,9 @@ const PATCH_TRAIL := {
 					"call": "Shimmed that governor with cardboard. Listen near the switchback camp."},
 			],
 			"park_sinkhole": [
-				{"site": "bore_apron", "at": [240, 150], "face": [-1, 0],
+				{"site": "bore_apron", "at": [135, 195], "face": [-1, 0], "front": "caisson_plate",
 					"call": "Skip threw my switchboard clear across the bore apron. Still chirps."},
-				{"site": "west_cenote", "at": [-318, -205], "face": [1, 0],
+				{"site": "west_cenote", "at": [-318, -205], "face": [1, 0], "front": "plank_dam",
 					"call": "Skip's quiet. Hear the echo by the west cenote?"},
 			],
 		},
@@ -983,10 +983,10 @@ const PATCH_TRAIL := {
 		"requires": "patch.rogue.w3",
 		"spots": {
 			"park_islands": [
-				{"site": "fin_west", "at": [-80, -256], "face": [0, 1],
-					"call": "Voided the Tender's service plan. Check below the west fin."},
-				{"site": "ore_adit", "at": [172, -136], "face": [0, 1],
-					"call": "Tender's stopped. Dish is uphill from the ore tunnel."},
+				{"site": "tram_halt", "at": [-56, -470], "face": [1, 0],
+					"call": "Voided the Tender's service plan. Check the tram halt's back corner."},
+				{"site": "loom_deck", "at": [126, -40], "face": [-1, 0],
+					"call": "Tender's stopped. Dish is on the loom deck's east edge."},
 			],
 			"park_crown": [
 				{"site": "landing", "at": [24, -548], "face": [0, -1],

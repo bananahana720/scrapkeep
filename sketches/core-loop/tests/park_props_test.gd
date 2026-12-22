@@ -27,6 +27,8 @@ const FIXTURE_MAP := "park_dam"
 const MIN_KINDS := 12
 const SYNTHETIC_VIGNETTES := 60
 
+const ISLAND_ROW := {"element": "sky_island", "recipe": "scatter"}
+
 var _t := T.new("park_props_test")
 
 
@@ -355,19 +357,14 @@ func _check_file_bands(file: Dictionary, kit: Dictionary) -> void:
 	_t.eq("planted: litter band [6, 64] passes", ParkProps.file_errors(ok, kit), [])
 
 
-# ground_rows, the explicit surfaces: islands' sky_island stamps are 1,600 m long, so ParkSites leaves them unbucketed; the
+# ground_rows, the explicit surfaces: islands' loom_deck, planted as a 314 m sky_island stamp, so ParkSites leaves it unbucketed; the
 # context indexes them itself. Listed rows are placement surfaces inset GROUND_ROW_INSET_M; every other rule still applies.
 func _check_ground_rows(kit: Dictionary) -> void:
 	var world := ParkProps.world_for("park_islands")
-	var map = world["map"]
+	var map = _planted_row(world["map"], "loom_deck", ISLAND_ROW)
 	var ground: Callable = world["ground"]
 	var c := ParkProps.context(map, ground, world["stage"])
-	var row := {}
-	for r: Dictionary in map.park["park_rows"]:
-		if r["id"] == "lookout_mesa" or r["id"] == "anvil_rock":
-			row = r
-			if r["id"] == "anvil_rock":
-				break
+	var row := _park_row(map, "loom_deck")
 	_t.check("islands has a long stamped sky_island row", not row.is_empty() and float(row["size"][2]) > ParkProps.ParkSites.STAMP_KEEP_M)
 	_t.check("the context indexes the long sky_island stamps ParkSites skips", c.stamped.size() > 0)
 	var half := ParkMap.footprint_half_extents(row)
@@ -390,8 +387,7 @@ func _check_ground_rows(kit: Dictionary) -> void:
 	var unlisted := _only("keepout", inner, kit, c, ground, none)
 	_t.check("planted: an unlisted sky_island point turns keepout red (a long stamp ParkSites skips)", not unlisted.is_empty(), "%d candidates" % inner.size())
 	var listed := ParkProps.context(map, ground, world["stage"])
-	# anvil_rock is covered by the long anvil_step drops, which block props since the long-stamp fix, so the file lists them too.
-	listed.use_ground_rows([row["id"], "anvil_step_1", "anvil_step_2", "anvil_step_3", "anvil_step_4"] if row["id"] == "anvil_rock" else [row["id"]])
+	listed.use_ground_rows([row["id"]])
 	var passes := _only_rules([], inner, kit, listed, ground)
 	_t.check("planted: a listed sky_island point at least 8 m inside passes every rule", not passes.is_empty())
 	var inset := _only_rules(["ground_row"], edge5, kit, listed, ground)
@@ -410,13 +406,13 @@ func _check_ground_rows(kit: Dictionary) -> void:
 		broken["ground_rows"] = bad
 		_t.check("planted: ground_rows %s is a file error" % var_to_str(bad), ParkProps.file_errors(broken, kit, map).any(func(e: String) -> bool: return e.begins_with("ground_rows")))
 	var fine := file.duplicate(true)
-	fine["ground_rows"] = ["twin_fins"]
+	fine["ground_rows"] = ["mooring_mesa"]
 	_t.check("planted: listing a non-home row is no ground_rows error", not ParkProps.file_errors(fine, kit, map).any(func(e: String) -> bool: return e.begins_with("ground_rows")))
 	_t.check("planted: a file without ground_rows has no ground_rows error", not ParkProps.file_errors(file, kit, map).any(func(e: String) -> bool: return e.begins_with("ground_rows")))
 
 
-# low_ground_rows, low clutter in area rows (opt-in): crown's landing is a 350 by 140 m sky_island (home site mast_cutters), islands' lookout_mesa a 1,600 m
-# home stamp. A listed row admits instances up to LOW_GROUND_MAX_M; every other rule still applies.
+# low_ground_rows, low clutter in area rows (opt-in): crown has a landing, islands' loom_deck a 314 m
+# stamp, planted here as a home. A listed row admits instances up to LOW_GROUND_MAX_M; every other rule still applies.
 func _check_low_ground(kit: Dictionary) -> void:
 	var crown := ParkProps.world_for("park_crown")
 	var cmap = crown["map"]
@@ -454,28 +450,29 @@ func _check_low_ground(kit: Dictionary) -> void:
 
 	# Schema: narrow features and narrow area rows are file errors; a long home stamp and a big flow_line are not.
 	var islands := ParkProps.world_for("park_islands")
-	var imap = islands["map"]
+	var imap = _planted_row(islands["map"], "loom_deck", ISLAND_ROW)
 	var file := {"schema": ParkProps.FILE_SCHEMA, "map": "park_islands", "kit": "res://x", "templates": {"t": {"props": [{"kind": "fix_bench", "v": "*", "at": [0, 0]}]}}, "spots": [{"id": "s", "template": "t", "at": [0, 0]}]}
 	var rows_ok := func(ids: Array, map) -> bool:
 		var f := file.duplicate(true)
 		f["low_ground_rows"] = ids
 		return not ParkProps.file_errors(f, kit, map).any(func(e: String) -> bool: return e.begins_with("low_ground_rows"))
-	for narrow in ["lookout_lip", "net_carve", "ore_adit", "fin_chute", "mooring_mesa", "run_turn_wash", "no_such_row"]:
+	for narrow in ["tram_head", "glide_halt", "mooring_bank_3", "kite_apron", "fin_west", "mooring_pad", "no_such_row"]:
 		_t.check("planted: listing %s is a file error" % narrow, not rows_ok.call([narrow], imap))
 	_t.check("planted: an empty or non-list low_ground_rows is a file error", not rows_ok.call([], imap))
 	var wide := file.duplicate(true)
 	wide["low_ground_rows"] = "lookout_mesa"
 	_t.check("planted: a bare-string low_ground_rows is a file error", ParkProps.file_errors(wide, kit, imap).any(func(e: String) -> bool: return e.begins_with("low_ground_rows")))
-	_t.check("planted: the 1,600 m lookout_mesa home stamp is accepted", rows_ok.call(["lookout_mesa"], imap))
-	_t.check("planted: a sky_island strip (anvil_rock) and a 240 by 140 m sky_island (twin_fins) are accepted", rows_ok.call(["anvil_rock", "twin_fins"], imap))
+	_t.check("planted: a 314 m home stamp (loom_deck) is accepted", rows_ok.call(["loom_deck"], _homed(imap, "loom_deck")))
+	_t.check("planted: a 160 m home stamp (lookout_mesa) is a file error", not rows_ok.call(["lookout_mesa"], _homed(imap, "lookout_mesa")))
+	_t.check("planted: a 160 by 120 m sky_island (lookout_mesa) with no home is accepted", rows_ok.call(["lookout_mesa"], imap))
 	_t.check("planted: crown's landing is accepted", rows_ok.call(["landing"], cmap))
 
 	# A listed home stamp: the home's footprint stops being home_clear, its camps do not.
-	var mesa := _park_row(imap, "lookout_mesa")
-	var mesa_points := _row_grid(mesa, 20, 10)
-	var iplain := ParkProps.context(imap, islands["ground"], islands["stage"])
-	var ilisted := ParkProps.context(imap, islands["ground"], islands["stage"])
-	ilisted.use_low_ground_rows(["lookout_mesa"])
+	var homed = _homed(imap, "loom_deck")
+	var mesa_points := _row_grid(_park_row(homed, "loom_deck"), 20, 10)
+	var iplain := ParkProps.context(homed, islands["ground"], islands["stage"])
+	var ilisted := ParkProps.context(homed, islands["ground"], islands["stage"])
+	ilisted.use_low_ground_rows(["loom_deck"])
 	var spot := _first_low([], mesa_points, kit, ilisted, islands["ground"], low)
 	_t.check("planted: a 0.8 m prop on a listed home stamp passes (no whole-footprint home_clear)", not spot.is_empty(), "%d candidates" % mesa_points.size())
 	if not spot.is_empty():
@@ -547,10 +544,10 @@ func _check_long_stamped(kit: Dictionary) -> void:
 		return d60.line_distance(Vector2(inst["pos"].x, inst["pos"].z)) - float(inst["radius"]) > ParkProps.LINE_CLEAR_MID_M and _blocked_by(d60, inst, "upper_slot_60"))
 	_t.check("planted: a 2.5 m prop inside a STAMP_NARROW_M-wide long flow_line, past the mid tier, fails keepout alone", not in_60.is_empty())
 
-	# A scatter-dressed row (World's ridden scatter rows): islands' net_bowl keeps tall and hero props out, lower ones stay
+	# A scatter-dressed row (World's ridden scatter rows), planted on islands' net_bowl, keeps tall and hero props out, lower ones stay
 	# under the line tiers.
 	var islw := ParkProps.world_for("park_islands")
-	var islmap = islw["map"]
+	var islmap = _planted_row(islw["map"], "net_bowl", {"recipe": ParkProps.ParkRecipes.SCATTER_DRESSED})
 	var islc := ParkProps.context(islmap, islw["ground"], islw["stage"])
 	var net := _park_row(islmap, "net_bowl")
 	_t.check("islands net_bowl is a scatter-dressed row the context indexes", not net.is_empty() and String(net["recipe"]) == ParkProps.ParkRecipes.SCATTER_DRESSED \
@@ -575,17 +572,18 @@ func _check_long_stamped(kit: Dictionary) -> void:
 	var pit_tall := _first_low([], pgrid, kit, pc, pit["ground"], 5.0)
 	_t.check("planted: a 5 m (tall) prop inside the unlisted pit bowl passes every rule", not pit_tall.is_empty(), "%d candidates" % pgrid.size())
 
-	# A narrow long stamped step face blocks: islands' 38 m anvil_step_2.
+	# A narrow long stamped drop blocks: islands' 46 m mooring_bank_1, planted here as a step face.
 	var stepw := ParkProps.world_for("park_islands")
-	var stepmap = stepw["map"]
-	var step := _park_row(stepmap, "anvil_step_2")
+	var stepmap = _copy(stepw["map"])
+	var step := _park_row(stepmap, "mooring_bank_1")
+	step["element"] = "drop"
 	var stepc := ParkProps.context(stepmap, stepw["ground"], stepw["stage"])
-	# anvil_rock (a sky_island, always blocking) covers the steps, so the control lists it: the step row is then the only blocker.
-	stepc.use_ground_rows(["anvil_rock"])
-	_t.check("islands anvil_step_2 is a narrow long stamped drop in the context", not step.is_empty() and step["element"] == "drop" and stepc.stamped.any(func(r: Dictionary) -> bool: return r["id"] == "anvil_step_2"))
+	# mooring_mesa (a sky_island, always blocking) lies under the bank, so the control lists it: the bank is then the only blocker.
+	stepc.use_ground_rows(["mooring_mesa"])
+	_t.check("planted: islands' mooring_bank_1 is a narrow long stamped drop in the context", not step.is_empty() and stepc.stamped.any(func(r: Dictionary) -> bool: return r["id"] == "mooring_bank_1"))
 	var in_step := _first_low(["keepout"], _row_grid(step, 6, 4), kit, stepc, stepw["ground"], low, func(inst: Dictionary) -> bool:
-		return _blocked_by(stepc, inst, "anvil_step_2"))
-	_t.check("planted: a 0.8 m prop inside unlisted anvil_step_2 (anvil_rock listed), clear of lines and capsules, fails keepout from that row alone", not in_step.is_empty())
+		return _blocked_by(stepc, inst, "mooring_bank_1"))
+	_t.check("planted: a 0.8 m prop inside unlisted mooring_bank_1 (mooring_mesa listed), clear of lines and capsules, fails keepout from that row alone", not in_step.is_empty())
 
 	# A long stamped ground row (open element, no home) still admits a prop.
 	var shelf := _park_row(dmap, "shelf_sag")
@@ -601,7 +599,7 @@ func _check_long_stamped(kit: Dictionary) -> void:
 	var imap = isl["map"]
 	var mesa := _park_row(imap, "lookout_mesa")
 	var both_ctx := ParkProps.context(imap, isl["ground"], isl["stage"])
-	both_ctx.use_ground_rows(["twin_fins"])
+	both_ctx.use_ground_rows(["mooring_mesa"])
 	both_ctx.use_low_ground_rows(["lookout_mesa"])
 	var low_spot := _first_low([], _row_grid(mesa, 10, 12), kit, both_ctx, isl["ground"], low)
 	_t.check("planted: a 0.8 m prop in listed low lookout_mesa (ground_rows present, not listing it) passes every rule", not low_spot.is_empty())
@@ -633,6 +631,30 @@ func _blocked_by(c, inst: Dictionary, id: String) -> bool:
 	var rest: String = c.keepout_at(at, margin, true)
 	c.stamped = kept
 	return full != "" and rest == "" and full == "built row " + id
+
+
+func _copy(map):
+	var copy := ParkMap.new()
+	copy.park = map.park.duplicate(true)
+	copy.play_rect = map.play_rect
+	copy.spawn = map.spawn
+	copy.landmark = map.landmark
+	return copy
+
+
+# A copy of the map in which park row `id` has these fields.
+func _planted_row(map, id: String, fields: Dictionary):
+	var copy = _copy(map)
+	_park_row(copy, id).merge(fields, true)
+	return copy
+
+
+# A copy of the map in which park row `id` is the site of a home.
+func _homed(map, id: String):
+	var copy = _copy(map)
+	_park_row(copy, id)["home"] = "planted_home"
+	copy.park["home_rows"].append((copy.park["home_rows"][0] as Dictionary).merged({"id": "planted_home", "site": id}, true))
+	return copy
 
 
 func _park_row(map, id: String) -> Dictionary:

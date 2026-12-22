@@ -3,6 +3,7 @@ extends RefCounted
 const SEEN_PREFIX := "flourish:"
 const MAX_SECONDS := 6.0
 const MAX_SHORT_SECONDS := 2.5
+const MAX_PLAY_OUT_SECONDS := 15.5
 const PANEL_STEP := 0.6
 const LAND := 0.84
 const LAND_SHORT := 0.58
@@ -23,71 +24,42 @@ const ROWS := {
 		]},
 	"rivet_freed": {"priority": 2, "pilot": "rivet", "quests": ["rivet"],
 		"full": [
-			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "KLANG", "anchor": "cage"},
 			{"kind": "panels", "at": 0.3, "for": 5.3,
 				"texts": ["The cage. Opened from inside.", ["They measured the bars. Twice.", "Visor up. Tiny proud eyes."],
 					["Moss packed spare lenses.", "Moss packed a spare visor.", "Moss had a feeling."]]},
-			{"kind": "stamp", "at": 1.8, "for": 2.2, "text": "BACK ON SHIFT", "colour": "ARC"},
 		],
 		"short": [
-			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "KLANG", "anchor": "cage"},
 			{"kind": "stamp", "at": 0.2, "for": 1.4, "text": "BACK ON SHIFT", "colour": "ARC"},
 		]},
 	"flume_warden_reveal": {"priority": 2,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 4.2, "slot": "left_top",
-				"card": ["MELTDOWN WARDEN", "Reactor · flume shift", "Core temp", "yes", "Slag lane", "hot. Jump it.", "Overtime", "unpaid"]},
-			{"kind": "sfx_word", "at": 0.2, "for": 1.2, "text": "FWOOMP", "anchor": "warden"},
-			{"kind": "caption", "at": 2.6, "for": 2.2, "slot": "left_low",
-				"text": ["Nobody told it the shift ended.", "It runs hot. It means well.", "Reactor family. Never misses a shift."]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Hook the yellow ring"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Slag lane: jump it"]},
-			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "FWOOMP", "anchor": "warden"},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Hook the yellow ring"]},
 		]},
 	"bowl_handoff": {"priority": 1,
 		"full": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "GATES OPEN", "colour": "ARC"},
-			{"kind": "caption", "at": 0.4, "for": 2.0, "slot": "left_low", "text": "Next stop: the Slag Bowl. Noon."},
-			{"kind": "sfx_word", "at": 2.0, "for": 1.4, "text": "HONK", "at_share": Vector2(0.70, 0.32)},
-			{"kind": "caption", "at": 2.4, "for": 2.2, "slot": "left_low",
-				"text": ["Brindle is on the clock. He rounded it up.", "Somewhere, a badger clears his throat.", "The Fleet is on schedule. Early, in fact."]},
+			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: SLAG BOWL", "colour": "ARC"},
 		],
 		"short": [
 			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: SLAG BOWL", "colour": "ARC"},
-			{"kind": "sfx_word", "at": 0.6, "for": 1.0, "text": "HONK", "at_share": Vector2(0.70, 0.32)},
 		]},
 	"spillway_clear": {"priority": 0,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.6, "slot": "left_top",
-				"card": ["SPILLWAY WORKS", "World one · shift log", "Pumps", "running", "Seals", "holding", "Overtime", "logged, not paid"]},
-			{"kind": "stamp", "at": 2.6, "for": 1.4, "text": "SHIFT COMPLETE", "colour": "AMBER"},
-			{"kind": "caption", "at": 4.0, "for": 2.0, "slot": "left_low", "text": [
-				"Shift log: seals checked. Gauges agree, for once.",
-				"Shift log: dam held. Flume drained. Weather blamed.",
-				"Shift log: pumps running. The river kept its side of it."]},
+			{"kind": "stamp", "at": 0.0, "for": 1.4, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 		],
 		"short": [
 			{"kind": "stamp", "at": 0.0, "for": 1.2, "text": "SHIFT COMPLETE", "colour": "AMBER"},
-			{"kind": "caption", "at": 1.2, "for": 1.3, "slot": "left_low", "text": [
-				"Shift log: seals checked. Gauges agree, for once.",
-				"Shift log: dam held. Flume drained. Weather blamed.",
-				"Shift log: pumps running. The river kept its side of it."]},
 		]},
 	"brindle_arrival": {"priority": 3, "on": "arrival", "boss": "brindle",
-		"world": {"full": [{"kind": "rise", "at": 0.0, "seconds": 1.4}, {"kind": "glance", "anchor": "ship", "seconds": 0.9},
-				{"kind": "slow", "at": 0.15, "for": 0.7, "scale": 0.3}],
+		"world": {"full": [{"kind": "rise", "at": 0.0, "seconds": 1.4}, {"kind": "glance", "anchor": "ship", "seconds": 0.9}],
 			"short": [{"kind": "glance", "anchor": "ship", "seconds": 0.7}]},
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9},
-			{"kind": "sfx_word", "at": 0.1, "for": 1.0, "text": "HONK", "anchor": "ship"},
-			{"kind": "inset", "at": 0.15, "for": 0.7, "anchor": "ship_body", "home": "ship", "toward": "arena"},
-			{"kind": "card", "at": 0.2, "for": 2.7, "slot": "left_low",
-				"card": ["ADMIRAL BRINDLE", "Badger · Furnace Fleet", "Ship", "the Requisition", "Schedule", "kept to the minute", "Retreat", "filed in advance"]},
-			{"kind": "sfx_word", "at": 1.4, "for": 0.9, "text": "CHUNK", "anchor": "ship"},
+			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Badger · Furnace Fleet"]},
 		],
 		"short": [
-			{"kind": "sfx_word", "at": 0.0, "for": 0.9, "text": "HONK", "anchor": "ship"},
 			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Back. On schedule."]},
 		]},
 	"brindle_phase_2": {"priority": 3, "on": "phase", "boss": "brindle", "phases": [2],
@@ -113,32 +85,30 @@ const ROWS := {
 			"short": [{"kind": "glance", "anchor": "scooter", "at": 0.6, "seconds": 1.2}]},
 		"full": [{"kind": "speed_lines", "at": 0.0, "for": 1.0}],
 		"short": [{"kind": "speed_lines", "at": 0.0, "for": 0.8}]},
-	"brindle_rout": {"priority": 3, "on": "rout", "boss": "brindle", "settle": 0.64, "quiet": 0.48,
+	"brindle_rout": {"priority": 3, "on": "rout", "boss": "brindle", "settle": 0.56, "quiet": 0.48,
 		"world": COLLAPSE,
-		"full": [{"kind": "stamp", "at": LAND, "for": 0.92, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}],
-		"short": [{"kind": "stamp", "at": LAND_SHORT, "for": 0.68, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
+		"full": [{"kind": "stamp", "at": LAND + 0.55, "for": 0.55, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}],
+		"short": [{"kind": "stamp", "at": LAND_SHORT + 0.55, "for": 0.55, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 	"cannon_sign_on": {"pilot": "cannon", "priority": 3, "on": "sign_on", "boss": "mind", "earned": "mind_quieted",
 		"full": [
-			{"kind": "stamp", "at": 0.0, "for": 2.3, "text": "BACK IN SERVICE", "colour": "ARC"},
-			{"kind": "caption", "at": 0.3, "for": 2.0, "slot": "left_low", "text": "It remembers the way home."},
+			{"kind": "stamp", "at": 0.0, "for": 2.0, "text": "BACK IN SERVICE", "colour": "ARC"},
 		],
-		"short": [{"kind": "stamp", "at": 0.0, "for": 1.5, "text": "BACK IN SERVICE", "colour": "ARC"}]},
+		"short": [
+			{"kind": "stamp", "at": 0.0, "for": 1.5, "text": "BACK IN SERVICE", "colour": "ARC"},
+		]},
 	"patch_sign_on": {"pilot": "patch", "priority": 2,
 		"full": [
-			{"kind": "stamp", "at": 0.0, "for": 2.3, "text": "ON THE WIRE", "colour": "ARC"},
-			{"kind": "caption", "at": 0.3, "for": 2.0, "slot": "left_low", "text": "Three chalk marks. One very long extension cord."},
+			{"kind": "stamp", "at": 0.0, "for": 2.0, "text": "ON THE WIRE", "colour": "ARC"},
 		],
-		"short": [{"kind": "stamp", "at": 0.0, "for": 1.5, "text": "ON THE WIRE", "colour": "ARC"}]},
+		"short": [
+			{"kind": "stamp", "at": 0.0, "for": 1.5, "text": "ON THE WIRE", "colour": "ARC"},
+		]},
 	"tarn_sign_on": {"pilot": "tarn", "priority": 3, "on": "sign_on", "boss": "brindle", "earned": "brindle_routed",
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top",
-				"card": ["TARN", "New pilot, claw bruiser", "Temperament", "gentle", "Machine", "is not", "Claws issued", "none"]},
-			{"kind": "stamp", "at": 0.0, "for": 2.0, "text": "HIRED", "colour": "AMBER"},
-			{"kind": "caption", "at": 0.3, "for": 1.7, "slot": "left_low", "text": ["Start date: today. Claw: own.", "Paperwork: one claw, unissued.", "Shift starts now. Gloves optional."]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["TARN", "New pilot, claw bruiser"]},
 		],
 		"short": [
 			{"kind": "card", "at": 0.0, "for": 1.6, "slot": "left_top", "card": ["TARN", "New pilot"]},
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "HIRED", "colour": "AMBER"},
 		]},
 	"dig_cold_open": {"priority": 1, "on": "cold_open", "world_id": 2,
 		"full": [
@@ -151,73 +121,42 @@ const ROWS := {
 		]},
 	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 4.2, "slot": "left_top", "accent": "ANCIENT",
-				"card": ["SWARM WARDEN", "Maintenance crew · Dig shift", "Triangles", "identical", "Guard rack", "bowl through it", "Harmony", "locked in unison"]},
-			{"kind": "sfx_word", "at": 0.2, "for": 1.2, "text": "BZZ-CLACK", "anchor": "warden"},
-			{"kind": "caption", "at": 2.6, "for": 2.2, "slot": "left_low",
-				"text": ["It counts and it carries. Break the chord.", "Every triangle filed in triplicate. Roll straight through.",
-					"The excavator's maintenance crew. Still clocking hours."]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["SWARM WARDEN", "Guard rack: bowl through"]},
-			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "BZZ-CLACK", "anchor": "warden"},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [
-			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "WHUMP", "anchor": "cage"},
 			{"kind": "panels", "at": 0.3, "for": 5.3,
 				"texts": ["The cage. Measured twice before opening.", ["She hovered over the latch. Then committed.", "Fuse lit. Dramatic pause. Clean exit."],
 					["Moss packed a longer fuse.", "Moss packed spare chalk for her.", "Moss knew she would wait for the count."]]},
-			{"kind": "stamp", "at": 1.8, "for": 2.2, "text": "BACK ON SHIFT", "colour": "ARC"},
 		],
 		"short": [
-			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "WHUMP", "anchor": "cage"},
 			{"kind": "stamp", "at": 0.2, "for": 1.4, "text": "BACK ON SHIFT", "colour": "ARC"},
 		]},
 	"waking_handoff": {"priority": 1, "on": "handoff", "world_id": 2,
 		"full": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "SHAFT OPEN", "colour": "ARC"},
-			{"kind": "caption", "at": 0.4, "for": 2.0, "slot": "left_low", "text": "Next stop: the deep sinkhole. Afternoon."},
-			{"kind": "sfx_word", "at": 2.0, "for": 1.4, "text": "KNOCK KNOCK", "at_share": Vector2(0.70, 0.32)},
-			{"kind": "caption", "at": 2.4, "for": 2.2, "slot": "left_low",
-				"text": ["Something under the bedrock knocked twice.", "The buried drill just rolled over in its sleep.",
-					"All six lamps flickered. The seventh stayed steady."]},
+			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: SINKHOLE", "colour": "ARC"},
 		],
 		"short": [
 			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: SINKHOLE", "colour": "ARC"},
-			{"kind": "sfx_word", "at": 0.6, "for": 1.0, "text": "KNOCK", "at_share": Vector2(0.70, 0.32)},
 		]},
 	"dig_clear": {"priority": 0, "on": "world_clear", "world_id": 2,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.6, "slot": "left_top", "accent": "ANCIENT",
-				"card": ["THE DIG", "World two · shift log", "Shaft", "quiet again", "Lamps", "seven on a six rack", "Floors", "counted downward"]},
-			{"kind": "stamp", "at": 2.6, "for": 1.4, "text": "SHIFT COMPLETE", "colour": "AMBER"},
-			{"kind": "caption", "at": 4.0, "for": 1.8, "slot": "left_low", "text": [
-				"Shift log: pit inspected. Nobody has knocked since.",
-				"Shift log: seven lamps racked. Only six were issued.",
-				"Shift log: bedrock holding. Moss packed fresh chalk."]},
+			{"kind": "stamp", "at": 0.0, "for": 1.4, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 		],
 		"short": [
 			{"kind": "stamp", "at": 0.0, "for": 1.2, "text": "SHIFT COMPLETE", "colour": "AMBER"},
-			{"kind": "caption", "at": 1.2, "for": 1.3, "slot": "left_low", "text": [
-				"Shift log: pit inspected. Nobody has knocked since.",
-				"Shift log: seven lamps racked. Only six were issued.",
-				"Shift log: bedrock holding. Moss packed fresh chalk."]},
 		]},
 	"waking_arrival": {"priority": 3, "on": "arrival", "boss": "waking",
-		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.9},
-				{"kind": "slow", "at": 0.15, "for": 0.7, "scale": 0.3}],
+		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.9}],
 			"short": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}]},
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9, "colour": "ANCIENT"},
-			{"kind": "sfx_word", "at": 0.1, "for": 1.0, "text": "KNOCK KNOCK", "anchor": "warden"},
-			{"kind": "inset", "at": 0.15, "for": 0.7, "anchor": "boss_body", "home": "warden", "toward": "ball"},
-			{"kind": "card", "at": 0.2, "for": 2.7, "slot": "left_low", "accent": "ANCIENT",
-				"card": ["THE WAKING", "Buried excavator · Dig shift", "Floors", "three, briefly", "Crew", "still fitting plates", "Preference", "five more minutes"]},
-			{"kind": "sfx_word", "at": 1.4, "for": 0.9, "text": "KRAAK", "anchor": "warden"},
+			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "accent": "ANCIENT", "card": ["THE WAKING", "Buried excavator · Dig shift"]},
 		],
 		"short": [
-			{"kind": "sfx_word", "at": 0.0, "for": 0.9, "text": "KNOCK KNOCK", "anchor": "warden"},
 			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "accent": "ANCIENT", "card": ["THE WAKING", "Woken. Again."]},
 		]},
 	"waking_phase_2": {"priority": 3, "on": "phase", "boss": "waking", "phases": [2],
@@ -255,105 +194,40 @@ const ROWS := {
 		]},
 	"hand_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 3,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 4.2, "slot": "left_top", "accent": "ANCIENT",
-				"card": ["MIND HAND", "Foreman guard · Highdraft shift", "Optic", "following you", "Motif", "quoted one note wrong", "Posture", "break it fast"]},
-			{"kind": "sfx_word", "at": 0.2, "for": 1.2, "text": "PING", "anchor": "warden"},
-			{"kind": "caption", "at": 2.6, "for": 2.2, "slot": "left_low",
-				"text": ["It holds the island up and watches your habits.", "Jointed, polite, and taking notes on your turns.",
-					"One note off on purpose. Switch your line."]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["MIND WARDEN", "Watches your habits"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["MIND HAND", "Watches your habits"]},
-			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "PING", "anchor": "warden"},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["MIND WARDEN", "Watches your habits"]},
 		]},
 	"tally_freed": {"priority": 2, "pilot": "tally", "on": "rescue", "world_id": 3, "quests": ["isles", "tally"],
 		"full": [
-			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "CLACK", "anchor": "cage"},
 			{"kind": "panels", "at": 0.3, "for": 5.3,
 				"texts": ["The cage. Lock picked before the latch cooled.", ["Key ring accounted for. Circuit back online.", "Tally checked the wire log. Three lines short."],
 					["Moss packed fresh jumper clips.", "Moss packed an honest ledger.", "Moss kept the switchboard warm."]]},
-			{"kind": "stamp", "at": 1.8, "for": 2.2, "text": "BACK ON SHIFT", "colour": "ARC"},
 		],
 		"short": [
-			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "CLACK", "anchor": "cage"},
 			{"kind": "stamp", "at": 0.2, "for": 1.4, "text": "BACK ON SHIFT", "colour": "ARC"},
 		]},
 	"crown_handoff": {"priority": 0, "on": "handoff", "world_id": 3,
 		"full": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "CROWN OPEN", "colour": "ARC"},
-			{"kind": "caption", "at": 0.4, "for": 2.0, "slot": "left_low", "text": "Next stop: the Crown Spire. Dusk."},
-			{"kind": "sfx_word", "at": 2.0, "for": 1.4, "text": "HMMMM", "at_share": Vector2(0.70, 0.32)},
-			{"kind": "caption", "at": 2.4, "for": 2.2, "slot": "left_low",
-				"text": ["The Foreman scheduled this meeting. On time.", "One cable left. The Mind is already waiting.",
-					"Dusk on the Spire. Leave the time blank."]},
+			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: THE CROWN", "colour": "ARC"},
 		],
 		"short": [
 			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: THE CROWN", "colour": "ARC"},
-			{"kind": "sfx_word", "at": 0.6, "for": 1.0, "text": "HMMMM", "at_share": Vector2(0.70, 0.32)},
 		]},
 	# The spire leans and the road rises first. Nothing is written over them.
 	"highdraft_clear": {"priority": 0, "on": "stage_clear", "world_id": 3, "after": 4.0,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.6, "slot": "left_top", "accent": "ANCIENT",
-				"card": ["THE HIGHDRAFT", "World three · shift log", "Cables", "holding a note", "Nets", "caught three spoons", "Crown gate", "open above"]},
-			{"kind": "stamp", "at": 2.6, "for": 1.4, "text": "SHIFT COMPLETE", "colour": "AMBER"},
-			{"kind": "caption", "at": 4.0, "for": 1.8, "slot": "left_low", "text": [
-				"Highdraft watch: west cable hums. The spire leans.",
-				"Highdraft watch: wind took a wrench. Sent back spoons.",
-				"Highdraft watch: last net rigged. The Foreman is waiting."]},
+			{"kind": "stamp", "at": 0.0, "for": 1.4, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 		],
 		"short": [
 			{"kind": "stamp", "at": 0.0, "for": 1.2, "text": "SHIFT COMPLETE", "colour": "AMBER"},
-			{"kind": "caption", "at": 1.2, "for": 1.3, "slot": "left_low", "text": [
-				"Highdraft watch: west cable hums. The spire leans.",
-				"Highdraft watch: wind took a wrench. Sent back spoons.",
-				"Highdraft watch: last net rigged. The Foreman is waiting."]},
 		]},
-	"mind_arrival": {"priority": 3, "on": "arrival", "boss": "mind",
-		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.9},
-				{"kind": "slow", "at": 0.15, "for": 0.7, "scale": 0.3}],
-			"short": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}]},
-		"full": [
-			{"kind": "speed_lines", "at": 0.0, "for": 0.9, "colour": "ANCIENT"},
-			{"kind": "sfx_word", "at": 0.1, "for": 1.0, "text": "PING", "anchor": "warden"},
-			{"kind": "inset", "at": 0.15, "for": 0.7, "anchor": "boss_body", "home": "warden", "toward": "ball"},
-			{"kind": "card", "at": 0.2, "for": 2.7, "slot": "left_low", "accent": "ANCIENT",
-				"card": ["THE MIND", "The Foreman · Crown Works", "Status", "aligned", "Waste", "designed out", "Likes", "you"]},
-			{"kind": "sfx_word", "at": 1.4, "for": 0.9, "text": "CLICK", "anchor": "warden"},
-		],
-		"short": [
-			{"kind": "sfx_word", "at": 0.0, "for": 0.9, "text": "PING", "anchor": "warden"},
-			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "accent": "ANCIENT",
-				"card": ["THE MIND", "On schedule", "Likes", "you"]},
-		]},
-	"mind_phase_2": {"priority": 3, "on": "phase", "boss": "mind", "phases": [2],
-		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}], "short": [{"kind": "glance", "anchor": "warden", "seconds": 0.6}]},
-		"full": [
-			{"kind": "caption", "at": 0.0, "for": 1.6, "slot": "left_low",
-				"text": ["Finger 04 clocks out. The Foreman adjusts the forecast.", "It learned your favourite turn. Polite of it.", "Foreman: \"Pivot noted. Realigning the deck.\""]},
-		],
-		"short": [
-			{"kind": "caption", "at": 0.0, "for": 1.2, "slot": "left_low",
-				"text": ["Finger 04 clocks out. The Foreman adjusts the forecast.", "It learned your favourite turn. Polite of it.", "Foreman: \"Pivot noted. Realigning the deck.\""]},
-		]},
-	"mind_phase_3": {"priority": 3, "on": "phase", "boss": "mind", "phases": [3],
-		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}], "short": [{"kind": "glance", "anchor": "warden", "seconds": 0.6}]},
-		"full": [
-			{"kind": "caption", "at": 0.0, "for": 1.6, "slot": "left_low",
-				"text": ["Key change. Even the Foreman heard the band lift.", "One finger left on the glove. No action required.", "Foreman: \"Scaling output. Thank you for your patience.\""]},
-		],
-		"short": [
-			{"kind": "caption", "at": 0.0, "for": 1.2, "slot": "left_low",
-				"text": ["Key change. Even the Foreman heard the band lift.", "One finger left on the glove. No action required.", "Foreman: \"Scaling output. Thank you for your patience.\""]},
-		]},
-	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 0.64, "quiet": 0.48,
-		"world": COLLAPSE, "fall": {"twist": -0.65, "tilt": 1.42, "travel": 4.8, "lift": 1.35, "sink": 0.12},
-		"full": [
-			{"kind": "stamp", "at": LAND, "for": 0.92, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"},
-			{"kind": "caption", "at": LAND, "for": 0.92, "slot": "left_low",
-				"text": ["Foreman: \"Humbled to announce I'm crew.\"", "Foreman: \"Humbled to announce my demotion.\""]},
-		],
-		"short": [{"kind": "stamp", "at": LAND_SHORT, "for": 0.68, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
+	# The ball is the player's until the row ends. The line comes after the second beat from below, as mind_rest.gd has it,
+	# and the rest of the row is the last glove being held out, with nothing written.
+	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 2.8, "hold_cap": 13.0, "play_out": true,
+		"full": [{"kind": "caption", "at": 10.1, "for": 2.5, "slot": "left_low", "text": "Foreman: \"That was never me. I was following.\""}],
+		"short": [{"kind": "caption", "at": 10.1, "for": 2.5, "slot": "left_low", "text": "Foreman: \"That was never me. I was following.\""}]},
 }
 
 
@@ -383,6 +257,14 @@ static func length(id: String, short: bool) -> float:
 # How long the screen stays empty before the first piece.
 static func wait(id: String) -> float:
 	return float(row(id).get("after", 0.0))
+
+
+# The longest a row may run. The caps are for rows that take the ball or cover the way; a play_out row
+# leaves the ball to the player and is as long as the scene it goes with.
+static func cap(id: String, short: bool) -> float:
+	if row(id).get("play_out", false):
+		return MAX_PLAY_OUT_SECONDS
+	return MAX_SHORT_SECONDS if short else MAX_SECONDS
 
 
 static func pick(value, run_seed: int, salt: String):

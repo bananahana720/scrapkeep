@@ -1,8 +1,8 @@
-"""World 1's water and steam, synthesized: the sounds of the Spillway's world effects (BACKLOG FX-09).
+"""Water and steam, synthesized: the Spillway's world effects (BACKLOG FX-09) and the closed water tube.
 
     python3 -I world_sfx.py <assets/audio/world>
 
-The rows that play them are world_fx_specs.gd SOUNDS; this script only makes the files. Each sound is
+The rows that play them are world_fx_specs.gd SOUNDS and tube_sound.gd; this script only makes the files. Each sound is
 the event it belongs to, in the 2010 band's garage-sampler register (Arlo samples the pistons and
 valves): real water and steam, a little cartoon in the splash. Nothing reads as a warning: no rising
 sweeps, no tritones, no metal ring, every hiss low-passed under about 4 kHz with a soft attack, and
@@ -18,10 +18,15 @@ no pulse on the 129 BPM grid.
   penstock_vent.wav   1.3 s  the penstock tower's relief valve (one per vent pulse): a low chuff
                              and a firmer jet, settling
   flood_foam.wav      3.0 s  loop: foam on a rising flood, a fizz of bubbles over a low wash
+  tube_water.wav     24.0 s  loop, stereo at 22.05 kHz: water running down an iron tube, heard from
+                             inside it. The tube shows as three broad humps too wide to be a note
+  tube_ring.wav      0.45 s  one ring of the tube going by: a soft push of air
+  tube_open.wav       1.9 s  the air letting go as the tube ends: a wide breath over a low heave
 
 Loops are made periodic (noise shaped in one FFT over the whole loop, every modulation a whole
 number of cycles, pops wrapped round the end), so they repeat without a seam. One-shots peak at
--6.1 dBFS like the ambient life; loops sit at -26 dBFS RMS. 44.1 kHz, mono, 16-bit, deterministic.
+-6.1 dBFS like the ambient life; loops sit at -26 dBFS RMS. 44.1 kHz and mono unless said, 16-bit,
+deterministic.
 """
 
 import sys
@@ -162,35 +167,84 @@ def flood_foam():
     return out
 
 
-def write(path, x, loop=False):
+def humps(x, rows):
+    """Lifts broad bands of a loop: rows of (Hz, dB, width in octaves)."""
+    spec = np.fft.rfft(x)
+    f = np.maximum(np.fft.rfftfreq(len(x), 1 / SR), 1.0)
+    lift = sum(db * np.exp(-0.5 * (np.log2(f / hz) / wide) ** 2) for hz, db, wide in rows)
+    return np.fft.irfft(spec * 10 ** (lift / 20), len(x))
+
+
+def tube_water():
+    n = round(24.0 * SR)
+    sides = []
+    for side in ("left", "right"):
+        r = rng("tube_water_" + side)
+        p = r.uniform(0, 2 * np.pi, 5)
+        rush = shaped(n, r, 130, 2600, -3.0) * lfo(n, 1, 0.12, p[0]) * lfo(n, 5, 0.10, p[1])
+        low = shaped(n, r, 45, 170, -1.0) * lfo(n, 2, 0.20, p[2])
+        thread = shaped(n, r, 1500, 4200, -2.0) * lfo(n, 3, 0.30, p[3]) * lfo(n, 7, 0.15, p[4])
+        x = humps(rush, ((165, 7.0, 0.28), (390, 6.0, 0.24), (760, 4.0, 0.22))) + low * 0.55 + thread * 0.16
+        sides.append(x / np.sqrt(np.mean(x * x)))
+    # A little of each side in the other, so a phone speaker or a mono mix loses nothing.
+    left, right = sides
+    return np.stack([left * 0.85 + right * 0.35, right * 0.85 + left * 0.35], axis=1)
+
+
+def tube_ring():
+    r = rng("tube_ring")
+    n = round(0.45 * SR)
+    t = np.arange(n) / n
+    push = np.sin(np.pi * np.clip(t / 0.9, 0, 1) ** 0.8) ** 2
+    return shaped(n, r, 180, 1500, -3.0) * push + shaped(n, r, 70, 240, -1.0) * push ** 1.5 * 0.7
+
+
+def tube_open():
+    r = rng("tube_open")
+    n = round(1.9 * SR)
+    t = t_of(1.9)[:n]
+    breath = shaped(n, r, 200, 3800, -2.5) * env(n, 0.10, 1.2, 1.8) * np.exp(-t / 0.75)
+    heave = shaped(n, r, 40, 170, -1.0) * env(n, 0.05, 1.0) * np.exp(-t / 0.5)
+    return breath + heave * 0.8
+
+
+def halved(x):
+    """A loop at half the rate, exact because the loop is periodic."""
+    n = len(x)
+    return np.fft.irfft(np.fft.rfft(x, axis=0)[:n // 4 + 1], n // 2, axis=0) * 0.5
+
+
+def write(path, x, loop=False, rate=SR):
     if loop:
-        x = x - x.mean()
+        x = halved(x) if rate == SR // 2 else x
+        x = x - x.mean(axis=0)
         x = x * 10 ** (LOOP_RMS_DB / 20) / (np.sqrt(np.mean(x * x)) + 1e-12)
     else:
         x = x * env(len(x), 0.002, 0.02)
         x = x * 10 ** (PEAK_DB / 20) / (np.abs(x).max() + 1e-9)
     x = np.clip(x, -0.99, 0.99)
     with wave.open(str(path), "wb") as w:
-        w.setnchannels(1)
+        w.setnchannels(x.shape[1] if x.ndim == 2 else 1)
         w.setsampwidth(2)
-        w.setframerate(SR)
+        w.setframerate(rate)
         w.writeframes((x * 32767).astype("<i2").tobytes())
     return x
 
 
 SOUNDS = (("spill_splash", spill_splash, False), ("spill_wake", spill_wake, True), ("spill_falls", spill_falls, True),
           ("dam_curtain", dam_curtain, True), ("steam_breath", steam_breath, False),
-          ("penstock_vent", penstock_vent, False), ("flood_foam", flood_foam, True))
+          ("penstock_vent", penstock_vent, False), ("flood_foam", flood_foam, True),
+          ("tube_water", tube_water, True, SR // 2), ("tube_ring", tube_ring, False), ("tube_open", tube_open, False))
 
 
 def main(argv):
     out = Path(argv[0])
     out.mkdir(parents=True, exist_ok=True)
-    for name, make, loop in SOUNDS:
-        x = write(out / f"{name}.wav", make(), loop)
+    for name, make, loop, *rate in SOUNDS:
+        x = write(out / f"{name}.wav", make(), loop, *rate)
         rms = 20 * np.log10(np.sqrt(np.mean(x * x)) + 1e-12)
         peak = 20 * np.log10(np.abs(x).max() + 1e-12)
-        print(f"{name}.wav {len(x) / SR:.2f} s  peak {peak:.1f} dBFS  rms {rms:.1f} dBFS{'  loop' if loop else ''}")
+        print(f"{name}.wav {len(x) / (rate[0] if rate else SR):.2f} s  peak {peak:.1f} dBFS  rms {rms:.1f} dBFS{'  loop' if loop else ''}")
 
 
 if __name__ == "__main__":

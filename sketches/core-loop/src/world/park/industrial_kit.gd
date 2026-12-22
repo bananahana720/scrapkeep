@@ -1,13 +1,13 @@
 extends RefCounted
 
 const Props := preload("res://src/core/craft_prop_meshes.gd")
-const FINISHES := {"sluice": Color("4d8982"), "bore": Color("c47a39"), "wind": Color("c2d4cb"), "brass": Color("d39a50")}
+const FINISHES := {"sluice": Color("4d8982"), "bore": Color("c47a39"), "wind": Color("9c907b"), "brass": Color("d39a50")}
 const LINES := {
 	"sluice_trestle": ["flume_bent_32", 0.14],
 	"sluice_conduit": ["flume_pour_spout", 0.28],
 	"bore_rail": ["ore_bin", 0.26],
 	"bore_portal": ["timber_portal", 0.65],
-	"wind_mooring": ["survey_mast_40", 0.2],
+	"wind_mooring": ["hd_sheerlegs_40", 0.2],
 }
 
 var steel := SurfaceTool.new()
@@ -30,7 +30,7 @@ static func beam(surface: SurfaceTool, a: Vector3, b: Vector3, width: float) -> 
 func mount(parent: Node3D, label: String, finish: String, at := Vector3.ZERO) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	var mesh := ArrayMesh.new()
-	steel.set_material(Props.weathered_material(Color("493f37"), 0.75, 0.48))
+	steel.set_material(Props.weathered_material(Color("6e6357"), 0.78, 0.34))
 	paint.set_material(Props.weathered_material(FINISHES[finish], 0.64, 0.38))
 	steel.commit(mesh)
 	paint.commit(mesh)
@@ -69,8 +69,8 @@ func line(parent: Node3D, row: Dictionary, ground: Callable) -> Transform3D:
 		if i > 0:
 			if recipe == "wind_mooring":
 				var sag := (last + head) * 0.5 - Vector3.UP * 0.85
-				beam(steel, last, sag, 0.11)
-				beam(steel, sag, head, 0.11)
+				beam(steel, last, sag, 0.16)
+				beam(steel, sag, head, 0.16)
 			else:
 				beam(paint, last, head, 0.5 if recipe == "sluice_conduit" else 0.23)
 				if recipe in ["sluice_trestle", "bore_portal"]:
@@ -113,14 +113,15 @@ func net_bollards(parent: Node3D, span: Rect2, height: float) -> void:
 		for z in [span.position.y, span.end.y]:
 			var foot := Vector3(x, height, z)
 			var inward := Vector3(span.get_center().x - x, 0, span.get_center().y - z).sign()
-			Props.bevel_cyl(steel, foot + Vector3.UP * 1.55, 1.1, 0.78, 3.6, 10, 0.1)
-			for y in [0.3, 2.5, 3.25]:
-				Props.bevel_cyl(paint, foot + Vector3.UP * y, 1.22, 1.22, 0.35, 10, 0.08)
+			# Weathered timber mooring post bound with dark wrought-iron collars (no candy stripes).
+			Props.bevel_cyl(steel, foot + Vector3.UP * 1.55, 0.92, 0.68, 3.4, 8, 0.08)
+			for y in [0.35, 2.85]:
+				Props.bevel_cyl(paint, foot + Vector3.UP * y, 0.98, 0.98, 0.22, 8, 0.04)
 			for axis: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
 				var cleat := foot + axis * inward * 7.0
-				beam(steel, foot + Vector3.UP * 2.9, cleat, 0.16)
-				Props.bevel_box(paint, cleat, Vector3(0.7, 0.6, 0.7))
-	mount(parent, "GuyBollards", "brass")
+				beam(steel, foot + Vector3.UP * 2.55, cleat, 0.16)
+				Props.bevel_box(paint, cleat, Vector3(0.66, 0.54, 0.66))
+	mount(parent, "GuyBollards", "wind")
 
 
 static func impact_rim(bowl: MeshInstance3D, faces: PackedVector3Array) -> void:

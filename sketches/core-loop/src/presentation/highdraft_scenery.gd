@@ -11,14 +11,18 @@ const Augments := preload("res://src/movement/augments.gd")
 const HighdraftMap := preload("res://src/world/map_highdraft.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const SkyNet := preload("res://src/presentation/sky_net.gd")
+const Secrets := preload("res://src/core/secrets.gd")
+const IsleCrown := preload("res://src/presentation/isle_crown.gd")
 const Skyline := preload("res://src/presentation/highdraft_skyline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
-const Secrets := preload("res://src/core/secrets.gd")
+const Cloth := preload("res://src/presentation/highdraft_cloth.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
+const WorldThreeScenes := preload("res://src/presentation/world3_scenes.gd")
 
 const DIR := "res://assets/models/highdraft/"
 const NODE_NAME := "HighdraftScenery"
@@ -37,8 +41,6 @@ const CLOUD_DECK_SIZE := 1600.0
 const PARK_DECK_DROP := 40.0
 # How far the deepest gaps in the clouds lie under a net. The heads rise to where the net is stretched the most.
 const CLOUD_UNDER_NET_M := 28.0
-const CLOUD_CELL_M := 14.0
-const CLOUD_SEA := preload("res://assets/materials/highdraft/cloud_sea.gdshader")
 const LOOK := Finishes.LOOK
 
 static var dir := DIR
@@ -264,11 +266,12 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 	var net_y: float = map.sky_below() if map.has_method("sky_below") else -INF
 	if net_y > -INF:
 		state.sky = _sky_pieces(scenery, net_y - CLOUD_UNDER_NET_M - CLOUD_DECK_Y, false)
-		_raise_clouds(state.sky.get_node("CloudPlane"))
 		state.net = SkyNet.build(scenery, rect, net_y, ground)
 	else:
 		state.sky = _sky_pieces(scenery, minf(0.0, low - PARK_DECK_DROP - CLOUD_DECK_Y))
 	_valley(scenery, state, map, ground)
+	if "park" in map:
+		Cloth.build(scenery, map, ground)
 	state.fx = HighdraftFx.install(scenery, state, map)
 	Finishes.bind_fx_textures(state.fx)
 	if contraptions != null:
@@ -1035,83 +1038,34 @@ static func _keepouts(map) -> Array:
 const VALLEY := {
 	"sky_island": {
 		"skyline": {
-			"sunlight": Color("fff8e5"), "shadow": Color("789ac6"),
+			"sunlight": Color("fff8e5"), "shadow": Color("789ac6"), "pools": false,
+			# Wind washing over each deck\'s edges: the lip, how far to the side, how far down.
 			"shelves": [
-				[Vector3(-79, 234, -583), -52, 12], [Vector3(89, 233, -574), 55, 12],
-				[Vector3(0, 231, -549), -68, 17], [Vector3(0, 220, -506), 69, 18],
-				[Vector3(7, 211, -454), -65, 14], [Vector3(4, 203, -388), 62, 12],
-				[Vector3(0, 169, -226), 86, 23], [Vector3(-97, 206, -235), -63, 35],
-				[Vector3(-195, 180, -266), 57, 20], [Vector3(266, 166, -167), -55, 27],
-				[Vector3(10, 146, -86), 42, 23], [Vector3(-282, 120, 60), -49, 34],
-				[Vector3(-358, 144, 235), 74, 46], [Vector3(95, 111, 134), 47, 24],
-				[Vector3(250, 93, 274), -63, 31], [Vector3(-162, 95, 343), 61, 36],
-				[Vector3(-432, 171, 452), 69, 65], [Vector3(402, 150, 473), -72, 58],
-				# Both cloud-wash crossings have a high arc and a flatter, faster line.
-				[Vector3(-143, 184, 450), -51, 48], [Vector3(143, 187, 446), 47, 53],
-				[Vector3(-128, 107, 464), -44, 38], [Vector3(158, 104, 434), 52, 36],
-				[Vector3(-71, 90, 489), -81, 39], [Vector3(91, 89, 557), 66, 36],
-				[Vector3(0, 214, 469), 148, 68], [Vector3(0, 64, 675), -74, 18],
+				[Vector3(-60, 98, -640), -52, 26], [Vector3(60, 98, -640), 55, 26],
+				[Vector3(-70, 78, -430), -65, 24], [Vector3(70, 78, -430), 62, 22],
+				[Vector3(-174, 80, 10), -57, 27], [Vector3(140, 80, 10), 55, 27],
+				[Vector3(-346, 72, 30), -74, 30], [Vector3(330, 68, -15), 63, 30],
+				[Vector3(-174, 74, 110), -61, 36], [Vector3(140, 74, 110), 52, 36],
+				[Vector3(-206, 48, 520), -69, 20], [Vector3(206, 48, 520), 72, 20],
+				[Vector3(0, 48, 728), -74, 18],
 			],
-			"spurs": [
-				[Vector3(-161, 184, -274), 0.49, 0.72, 17], [Vector3(189, 169, -126), 0.39, 0.61, 65],
-				[Vector3(-282, 141, 126), 0.44, 0.49, -65], [Vector3(164, 128, 88), 0.38, 0.57, 145],
-				[Vector3(-303, 113, 324), 0.54, 0.64, 95], [Vector3(339, 113, 375), 0.64, 0.77, 30],
-				[Vector3(-334, 125, 551), 0.56, 0.83, 20], [Vector3(168, 86, 637), 0.82, 0.68, 97],
-			],
-			"collectors": [
-				[Vector3(161, 255, -336), 1.17, 1.18, -25], [Vector3(-536, 199, -325), 2.1, 1.83, 55],
-				[Vector3(607, 176, 88), 1.94, 2.18, -68], [Vector3(-548, 174, 503), 1.12, 1.48, 82],
-				[Vector3(283, 148, 931), 2.35, 2.05, 146],
-			],
+			"collectors": [],
 			"traffic": [
-				[Vector3(1, 266, -252), 1.62, Vector4(95, 20, 0.27, 0.148)],
-				[Vector3(-209, 263, -371), 1.48, Vector4(95, 33, 0.6, 0.13)],
-				[Vector3(235, 213, -262), 1.34, Vector4(89, 20, 1.3, 0.105)],
-				[Vector3(0, 170, 38), 1.04, Vector4(133, 42, 4.2, 0.12)],
-				[Vector3(-358, 211, 322), 1.15, Vector4(144, 74, 0.5, 0.095)],
-				[Vector3(278, 154, 232), 1.46, Vector4(136, 69, 3.5, 0.11)],
-				[Vector3(0, 119, 712), 1.27, Vector4(131, 49, 2.1, 0.084)],
-			],
-			"mesas": [[Vector3(39, 190, -557), 0.21, 0.38, 36], [Vector3(-54, 186, -485), 0.31, 0.51, 150],
-				[Vector3(-30, 245, -543), 0.23, 0.23, -43]],
-			"needles": [[Vector3(-23, 182, -591), 0.21, 0.52, 35], [Vector3(26, 182, -519), 0.21, 0.44, -11],
-				[Vector3(-28, 184, -441), 0.32, 0.41, 92], [Vector3(32, 233, -468), 0.22, 0.25, 48],
-				[Vector3(48, 181, -327), 0.48, 0.66, 177], [Vector3(-48, 179, -320), 0.46, 0.57, -6],
-				[Vector3(18, 194, -585), 0.11, 0.17, -35], [Vector3(-17, 189, -532), 0.10, 0.21, 52],
-				[Vector3(21, 186, -475), 0.13, 0.18, 161]],
-			# Low pools of mist, then broken shelves and thin collars around individual spires.
-			# Each row gives the centre, width, height and peak opacity.
-			"banks": [
-				[Vector3(-9, 194, -581), 49, 13, 0.93], [Vector3(15, 192, -547), 62, 17, 0.93],
-				[Vector3(-18, 194, -511), 48, 15, 0.92], [Vector3(10, 192, -476), 54, 11, 0.93],
-				[Vector3(-18, 192, -445), 56, 14, 0.91], [Vector3(31, 191, -422), 44, 13, 0.97],
-				[Vector3(4, 192, -373), 73, 12, 0.90],
-				[Vector3(35, 210, -596), 47, 24, 0.93], [Vector3(-36, 205, -566), 53, 21, 0.95],
-				[Vector3(44, 197, -528), 66, 20, 0.96], [Vector3(-38, 204, -513), 38, 14, 0.96],
-				[Vector3(45, 200, -489), 48, 16, 0.95], [Vector3(-27, 196, -462), 45, 16, 0.93],
-				[Vector3(36, 197, -446), 48, 14, 0.95], [Vector3(-25, 196, -405), 52, 19, 0.92],
-				[Vector3(45, 195, -391), 46, 18, 0.92], [Vector3(-34, 193, -358), 53, 17, 0.96],
-				[Vector3(29, 223, -581), 39, 25, 0.98], [Vector3(-35, 222, -580), 52, 26, 0.96],
-				[Vector3(-27, 215, -550), 42, 22, 0.96], [Vector3(30, 218, -543), 38, 23, 0.95],
-				[Vector3(35, 212, -514), 49, 21, 0.98], [Vector3(-36, 211, -517), 51, 23, 0.98],
-				[Vector3(33, 203, -472), 40, 19, 0.94], [Vector3(-34, 201, -438), 41, 21, 0.97],
-				[Vector3(40, 197, -424), 47, 18, 0.97], [Vector3(-29, 196, -391), 49, 15, 0.97],
-				[Vector3(-23, 221, -599), 28, 6, 0.72], [Vector3(33, 217, -565), 42, 8, 0.85],
-				[Vector3(26, 209, -525), 33, 6, 0.79], [Vector3(-31, 212, -489), 39, 8, 0.76],
-				[Vector3(-28, 204, -450), 40, 8, 0.86], [Vector3(37, 203, -441), 37, 9, 0.71],
+				[Vector3(1, 196, -252), 1.62, Vector4(95, 20, 0.27, 0.148)],
+				[Vector3(-209, 193, -371), 1.48, Vector4(95, 33, 0.6, 0.13)],
+				[Vector3(235, 143, -262), 1.34, Vector4(89, 20, 1.3, 0.105)],
+				[Vector3(0, 100, 38), 1.04, Vector4(133, 42, 4.2, 0.12)],
+				[Vector3(-358, 141, 322), 1.15, Vector4(144, 74, 0.5, 0.095)],
+				[Vector3(278, 84, 232), 1.46, Vector4(136, 69, 3.5, 0.11)],
+				[Vector3(0, 49, 712), 1.27, Vector4(131, 49, 2.1, 0.084)],
 			],
 			"wisps": [
-				[Vector3(8, 236, -594), 23, 1.8, 0.73], [Vector3(-12, 234, -579), 23, 2.1, 0.64],
-				[Vector3(-21, 229, -556), 33, 1.6, 0.63], [Vector3(7, 230, -536), 19, 1.3, 0.75],
-				[Vector3(-9, 224, -525), 31, 2.3, 0.70], [Vector3(13, 218, -512), 25, 1.5, 0.71],
-				[Vector3(-10, 213, -493), 22, 1.6, 0.67], [Vector3(5, 212, -475), 29, 2.0, 0.61],
-				[Vector3(-5, 206, -461), 18, 1.3, 0.68], [Vector3(20, 206, -435), 22, 2.1, 0.70],
-				[Vector3(-7, 207, -422), 21, 1.4, 0.70], [Vector3(22, 205, -393), 25, 1.7, 0.63],
-				[Vector3(-16, 201, -373), 34, 1.9, 0.66],
+				[Vector3(26, 112, -594), 23, 1.8, 0.73], [Vector3(-30, 108, -570), 23, 2.1, 0.64],
+				[Vector3(34, 100, -540), 29, 1.6, 0.63], [Vector3(-26, 94, -512), 25, 1.5, 0.71],
+				[Vector3(24, 120, -290), 29, 2.0, 0.61], [Vector3(-22, 112, -200), 25, 1.7, 0.63],
+				[Vector3(28, 86, 190), 31, 2.3, 0.70], [Vector3(-34, 78, 250), 22, 2.1, 0.70],
 			],
-			"cloud_run": [Vector3(0, 191, -616), Vector3(0, 190, -350)],
-			"flight_line": Vector4(0, 215, -583, -0.11),
-			"bend": Vector3(-462, 96, 10.5),
+			"flight_line": Vector4(0, 100, -606, -0.053),
 		},
 		"keel_banks": [
 			[Vector3(-21, 35, -20), 48, 13, 0.66], [Vector3(26, 43, 6), 43, 9, 0.72],
@@ -1119,26 +1073,12 @@ const VALLEY := {
 			[Vector3(-39, 123, -41), 76, 17, 0.78], [Vector3(54, 186, 39), 99, 23, 0.86],
 			[Vector3(60, 209, -53), 87, 14, 0.76], [Vector3(-67, 262, -48), 117, 22, 0.84],
 		],
-		"dikes": [[-668.0, -210.0, 90.0, 1.6], [-700.0, 170.0, 96.0, 1.1], [672.0, 40.0, 86.0, 1.7], [700.0, 420.0, 80.0, 1.0]],
-		"tram_ends": [["lookout_line", 0], ["lookout_line", 1], ["bench_line", 0], ["ore_line", 1]],
+		"tram_ends": [["tramway", 0], ["long_tram", 0], ["roost_line", 0], ["kite_string", 0]],
 		"haul_line": [[625.0, -720.0], [625.0, -480.0], [625.0, -240.0], [625.0, 0.0], [625.0, 240.0], [625.0, 470.0]],
-		"gypsum": {"reach": 840.0, "count": 44, "y": 18.0, "rise": 4.0},
 	},
 	"spire": {
 		"skyline": {
-			"sunlight": Color("ffdfc5"), "shadow": Color("646f9e"), "mist_level": 14.0,
-			"clear_corridor_x": 380.0, "mist_y_shift": -110.0,
-			"mesas": [[Vector3(-420, 92, -480), 0.55, 0.72, -45], [Vector3(410, 108, -320), 0.52, 0.68, 141]],
-			"needles": [[Vector3(-290, 88, -560), 0.34, 0.52, 43], [Vector3(280, 96, -510), 0.30, 0.46, -20],
-				[Vector3(-340, 102, -240), 0.36, 0.58, 88], [Vector3(310, 118, -110), 0.34, 0.50, 56]],
-			"spurs": [
-				[Vector3(-290, 62, -448), 0.68, 0.84, 86], [Vector3(285, 68, -383), 0.58, 0.78, 112],
-				[Vector3(260, 74, -220), 0.54, 0.74, -43], [Vector3(295, 86, -80), 0.52, 0.78, 80],
-				[Vector3(-390, 68, -111), 0.54, 0.92, 62], [Vector3(280, 98, 90), 0.50, 0.66, 9],
-				[Vector3(-310, 88, 166), 0.58, 0.95, 43], [Vector3(285, 134, 140), 0.66, 0.84, 33],
-				[Vector3(-349, 108, 404), 0.68, 0.94, -136], [Vector3(265, 105, 386), 0.52, 0.68, -60],
-				[Vector3(-240, 112, 576), 0.73, 0.58, 124], [Vector3(318, 94, 545), 0.82, 0.86, 82],
-			],
+			"sunlight": Color("ffdfc5"), "shadow": Color("646f9e"), "pools": false,
 			"shelves": [
 				# Cloud collars hugging terrace undersides and hiding the sheer south drop-offs.
 				[Vector3(-75, 44, -710), -95, 30], [Vector3(75, 44, -710), 95, 30],
@@ -1156,11 +1096,7 @@ const VALLEY := {
 				[Vector3(-175, 118, 485), -120, 46], [Vector3(175, 118, 485), 120, 46],
 				[Vector3(0, 88, 635), 125, 42],
 			],
-			"collectors": [
-				[Vector3(-280, 128, -294), 1.48, 1.39, 22], [Vector3(415, 144, -463), 1.77, 1.6, -57],
-				[Vector3(305, 134, 28), 1.36, 1.13, -28], [Vector3(-547, 176, 241), 1.27, 1.56, 92],
-				[Vector3(-247, 133, 751), 2.24, 2.35, 31], [Vector3(557, 116, 589), 1.81, 1.6, 59],
-			],
+			"collectors": [],
 			"traffic": [
 				[Vector3(-240, 148, -539), 1.2, Vector4(82, 35, 4.8, 0.135)],
 				[Vector3(240, 134, -280), 0.93, Vector4(113, 51, 1.3, 0.145)],
@@ -1184,17 +1120,24 @@ const ROD_TIP := 31.5
 const TOWER_SHEAVE := 20.1
 const TOWER_OUT := 6.0
 const HAUL_OFFSET := 3.6
+# Where the ground under a tower lies below the park's net there is only cloud to look at: legs run on down into it.
+const TRESTLE_FOOT_Y := -70.0
+const TRESTLE_BAY_M := 11.0
+const TRESTLE_LEAN := Vector2(0.09, 0.055)
+const TOWER_FEET := Vector2(3.4, 2.2)
+const ROD_FEET := Vector2(6.0, 6.0)
 const BUCKETS_PER_LINE := 4
 const ROPE_WIDTH := 0.16
-const ROPE_COLOUR := Color("2a3231")
+const ROPE_COLOUR := Color("5a5146")
 const GROUNDING_COLOUR := Color("8a5f3c")
 
 
-static func _airspace(root: Node3D, state: Node, light: Dictionary, gusts: PackedVector3Array) -> void:
-	var formations := _scene("wind_mesas.glb")
-	var horizon := _scene("wind_horizon.glb")
+# Over a park the rock stands on its own feet and one sea of cloud reaches the horizon (far_land.gd), so none hangs here.
+static func _airspace(root: Node3D, state: Node, light: Dictionary, gusts: PackedVector3Array, hanging := true) -> void:
+	var formations := _scene("wind_mesas.glb") if hanging else null
+	var horizon := _scene("wind_horizon.glb") if hanging else null
 	var fleet := _scene("wind_fleet.glb")
-	state.banks = Skyline.build(root, light, formations, horizon, gusts)
+	state.banks = Skyline.build(root, light, formations, horizon, gusts, hanging)
 	state.fleet = Skyline.fleet(root, light, fleet)
 	for source in [horizon, formations, fleet]:
 		if source != null:
@@ -1257,12 +1200,18 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	parent.add_child(root)
 	state.valley_root = root
 	if dress.has("skyline"):
-		_airspace(root, state, dress.skyline, _park_gusts(map, ground))
+		var sky_light: Dictionary = dress.skyline.duplicate()
+		sky_light["deck_rects"] = _playable_deck_rects(map)
+		_airspace(root, state, sky_light, _park_gusts(map, ground), false)
 	if dress.has("keel_banks"):
 		var stage_root: Node = parent.get_parent()
+		var spawn := Vector3(map.spawn.x, _height(ground, map, map.spawn.x, map.spawn.y), map.spawn.y)
+		var on_the_isle := func(rig: Node) -> void:
+			rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
+			IsleCrown.dress(rig.landmark, spawn)
 		var rig := stage_root.find_child("IsleRig", true, false)
 		if rig != null:
-			rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
+			on_the_isle.call(rig)
 		else:
 			var rows := stage_root.get_node_or_null("ParkRows")
 			if rows != null and rows.has_signal("built") and (not rows.has_method("is_ready") or not rows.is_ready()):
@@ -1271,13 +1220,15 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 						return
 					var deferred_rig := stage_root.find_child("IsleRig", true, false)
 					if deferred_rig != null:
-						deferred_rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
+						on_the_isle.call(deferred_rig)
 				rows.built.connect(attach_keel, CONNECT_ONE_SHOT)
 	_seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground)
 	_seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground)
 	_launch_beacons(root, map, ground)
 	_canopy_rigging(root, map, ground)
+	_place_world3_built_examples(root, map, ground)
 	_crown_secrets_and_trace(root, state, map, ground)
+	WorldThreeScenes.place(root, map, ground)
 	_tramways(root, state, map, ground, dress)
 	_rods(root, state, map, ground, dress)
 	_kite_rings(root, state)
@@ -1325,16 +1276,15 @@ static func _build_deaf_needle(parent: Node3D, state: Updater, map, ground: Call
 	if ResourceLoader.exists(glb):
 		var sc := (load(glb) as PackedScene).instantiate() as Node3D
 		sc.name = "HollowNeedleBody"
+		CampSurfaces.apply_to_node(sc, 3, false)
 		for m in sc.find_children("*", "GeometryInstance3D", true, false):
 			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(sc)
 	state.fronts[at] = holder
-	# A warm split distinguishes the silent mast from the blue live ones.
+	# A warm jagged split distinguishes the silent mast from the blue live ones.
 	var seam := MeshInstance3D.new()
 	seam.name = "HollowCrackSeam"
-	var sm := BoxMesh.new()
-	sm.size = Vector3(0.65, 11.5, 2.2)
-	seam.mesh = sm
+	seam.mesh = _build_needle_crack_mesh()
 	seam.position = Vector3(0.0, 10.5, 0.0)
 	var seam_mat := StandardMaterial3D.new()
 	seam_mat.albedo_color = Color(0.95, 0.58, 0.18)
@@ -1342,10 +1292,60 @@ static func _build_deaf_needle(parent: Node3D, state: Updater, map, ground: Call
 	seam_mat.emission = Color(1.0, 0.62, 0.18)
 	FlashGuard.set_emission(seam_mat, 1.0, 2.0)
 	seam_mat.roughness = 0.65
+	seam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	seam.material_override = seam_mat
 	seam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(seam)
 	ClearViewProps.mark(holder)
+
+
+# Tapered, zig-zag lightning fissure wrapped through the needle shaft (pinches to sharp tips, never a flat box end).
+static func _build_needle_crack_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := [
+		Vector3(0.00, -4.60, 0.00),
+		Vector3(0.06, -3.55, 0.00),
+		Vector3(-0.08, -2.30, 0.00),
+		Vector3(0.10, -0.95, 0.00),
+		Vector3(-0.06, 0.45, 0.00),
+		Vector3(0.09, 1.85, 0.00),
+		Vector3(-0.07, 3.15, 0.00),
+		Vector3(0.04, 4.10, 0.00),
+		Vector3(0.00, 4.95, 0.00),
+	]
+	var widths := [0.008, 0.042, 0.075, 0.095, 0.11, 0.088, 0.064, 0.036, 0.006]
+	var depths := [0.46, 0.56, 0.60, 0.58, 0.54, 0.50, 0.46, 0.43, 0.36]
+	for i in pts.size() - 1:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		var wa: float = widths[i]
+		var wb: float = widths[i + 1]
+		var da: float = depths[i]
+		var db: float = depths[i + 1]
+		# Front/back jagged blade ribbon passing through the shaft so it reads from every azimuth.
+		var a0 := a + Vector3(-wa, 0.0, -da)
+		var a1 := a + Vector3(wa, 0.0, -da)
+		var a2 := a + Vector3(wa, 0.0, da)
+		var a3 := a + Vector3(-wa, 0.0, da)
+		var b0 := b + Vector3(-wb, 0.0, -db)
+		var b1 := b + Vector3(wb, 0.0, -db)
+		var b2 := b + Vector3(wb, 0.0, db)
+		var b3 := b + Vector3(-wb, 0.0, db)
+		for quad in [
+			[a0, a1, b1, b0],
+			[a2, a3, b3, b2],
+			[a1, a2, b2, b1],
+			[a3, a0, b0, b3],
+		]:
+			st.add_vertex(quad[0])
+			st.add_vertex(quad[1])
+			st.add_vertex(quad[2])
+			st.add_vertex(quad[0])
+			st.add_vertex(quad[2])
+			st.add_vertex(quad[3])
+	st.generate_normals()
+	return st.commit()
 
 
 # Local to the ledge radio. The six breakable meters share the same GLB.
@@ -1643,7 +1643,6 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 	var wheels: Array[Transform3D] = []
 	var frames: Array[Transform3D] = []
 	var ropes: Array[Transform3D] = []
-	var end_sills: Array[Transform3D] = []
 	var wall_skirts: Array[Transform3D] = []
 	var fallback_masts: Array[Transform3D] = []
 	var has_mast_glb := ResourceLoader.exists(HD_DIR + "hd_mast.glb")
@@ -1719,10 +1718,6 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 				# Overlap adjacent tiles slightly along X to close gaps on the parabolic curve.
 				end_xf.basis = end_xf.basis.scaled_local(Vector3(1.12, 1.0, 1.0))
 				ends.append(end_xf)
-				# Continuous dark tarred backing sill sealing any remaining triangular shadow gap underneath.
-				var sill_xf := _oriented_xf(Vector3(p2.x, py + 0.1, p2.y) + Vector3(back_out.x, 0.0, back_out.y) * 0.9, sloped_x, Vector3(back_out.x, 0.0, back_out.y))
-				sill_xf.basis = sill_xf.basis.scaled_local(Vector3(w_step * 1.18, 2.8, 1.6))
-				end_sills.append(sill_xf)
 
 			# Weathered canvas skirt covering the sheer south drop-off face down into the clouds.
 			var skirt_tiles := maxi(1, int(floor(float(sz[2]) / 24.0)))
@@ -1786,9 +1781,9 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 					fallback_masts.append(Transform3D(Basis.from_scale(Vector3(1.1, mast_h, 1.1)), base + Vector3(0.0, mast_h * 0.5, 0.0)))
 				var top := Vector3(p2.x, base_y + 24.5, p2.y)
 				var tie := Vector3(p2.x - across.x * side * 14.0, base_y + 0.5, p2.y - across.y * side * 14.0)
-				ropes.append(_rope_xf(top, tie, 0.20))
+				ropes.append(_rope_xf(top, tie, 0.10))
 				if prev_top != Vector3.INF:
-					ropes.append(_rope_xf(prev_top, top, 0.20))
+					ropes.append(_rope_xf(prev_top, top, 0.10))
 				prev_top = top
 
 	# Bullwheels flanking cable start & end anchors (only if clear of main line).
@@ -1805,6 +1800,8 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 			var off_x := -10.0 if wp.x < 0.0 else 10.0
 			var bx := wp.x + off_x
 			var by := _height(ground, map, bx, wp.z)
+			if by < map.sky_below():
+				continue		# no deck to stand on
 			wheels.append(Transform3D(Basis.IDENTITY, Vector3(bx, by - 0.2, wp.z)))
 
 	_place_hd_batch(parent, "HdCanvasEdges", "hd_canvas_edge", edges)
@@ -1829,16 +1826,9 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 		var cord := BoxMesh.new()
 		cord.size = Vector3(1.0, 1.0, 1.0)
 		var cord_mat := StandardMaterial3D.new()
-		cord_mat.albedo_color = ROPE_COLOUR
+		cord_mat.albedo_color = Color(0.42, 0.36, 0.30)
 		cord_mat.roughness = 0.92
 		_add_mm(parent, "CanopyRopes", cord, cord_mat, ropes)
-	if not end_sills.is_empty():
-		var sill_mesh := BoxMesh.new()
-		sill_mesh.size = Vector3.ONE
-		var sill_mat := StandardMaterial3D.new()
-		sill_mat.albedo_color = Color(0.18, 0.15, 0.14)
-		sill_mat.roughness = 0.92
-		_add_mm(parent, "CanopyEndSills", sill_mesh, sill_mat, end_sills)
 	if not wall_skirts.is_empty():
 		var skirt_mesh := BoxMesh.new()
 		skirt_mesh.size = Vector3.ONE
@@ -1870,6 +1860,177 @@ static func _add_mm(parent: Node3D, label: String, mesh: Mesh, mat: Material, xf
 	parent.add_child(view)
 
 
+static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) -> void:
+	if landmark_kind(map) != "sky_island":
+		return
+	var holder := Node3D.new()
+	holder.name = "World3BuiltExamples"
+	parent.add_child(holder)
+	# Piece #1: 40 m timber sheerlegs mast on lookout_mesa east shoulder (all 4 stays grounded, clear of bullwheel & 30 m flight line).
+	# Round static colliders on the two splayed legs & rear stiffback so the ball glances off (feet: x 31.2..43.4, z -664.4..-655.0, clear of road & screens).
+	var sy: float = _height(ground, map, 34.0, -660.0)
+	var legs_node := _place_hd_one(holder, "SheerlegsExample", "hd_sheerlegs_40", Vector3(34.0, sy - 0.55, -660.0), deg_to_rad(-118.0), true)
+	if legs_node != null:
+		_add_sheerlegs_colliders(legs_node)
+	# Piece #2 (capstan, bitts, windlass) live in park_islands.json smash_rows so they break without stopping the ball.
+	# Piece #4: Modular cliff plank walk hanging 1.6-3.0 m BELOW the east cliff rim of lookout_mesa.
+	# Stairs descend DOWN from the upper rim deck onto the hanging cliff walk (every brace goes down-and-in into rock).
+	# Per Islands' catch-net safety rule, static floor box sits ONLY on the deck side of the rim (|x| < 60).
+	var rim_n: float = _height(ground, map, 57.5, -694.0)
+	var y_top: float = rim_n - 1.35
+	var y_low: float = y_top - 2.88
+	for row: Array in [
+		["hd_walk_deck", 60.4, y_top, -694.0, 0.0],
+		["hd_walk_steps", 61.2, y_low, -687.0, PI],
+		["hd_walk_straight", 61.2, y_low, -681.0, 0.0],
+		["hd_walk_straight_broken", 61.2, y_low, -675.0, 0.0],
+		["hd_walk_corner", 61.2, y_low, -669.0, 0.0],
+	]:
+		var w_node := _place_hd_one(holder, String(row[0]), String(row[0]), Vector3(float(row[1]), float(row[2]), float(row[3])), float(row[4]))
+		if w_node != null and String(row[0]) == "hd_walk_deck":
+			_add_box_collider(w_node, Vector3(3.6, 0.28, 8.0), Vector3(-2.2, -0.14, 0.0))
+	# Piece #5: Three hanging weavers' houses tucked on raked rock braces off the west cliff rim of lookout_mesa,
+	# each suspended by two taut hemp ropes reaching up to a mooring bitt on the deck rim.
+	for row: Array in [
+		["hd_weaver_house_a", -61.8, -682.0, -5.6, 5.8],
+		["hd_weaver_house_b", -61.8, -668.0, -5.4, 5.6],
+		["hd_weaver_house_c", -61.8, -654.0, -5.0, 5.2],
+	]:
+		var rim_w: float = _height(ground, map, -58.5, float(row[2]))
+		var hy: float = rim_w + float(row[3])
+		_place_hd_one(holder, String(row[0]), String(row[0]), Vector3(float(row[1]), hy, float(row[2])), PI, true)
+		_place_hd_one(holder, String(row[0]) + "_Bitt", "hd_mooring_bitts", Vector3(-58.8, rim_w - 0.05, float(row[2])), PI * 0.5, true)
+	# Piece #6: Taut ropeway cables carrying basket, sacks & cloth bale between lookout_mesa and tram_halt.
+	var a_top := Vector3(34.0, sy + 33.5, -659.5)
+	var bh: float = _height(ground, map, 48.0, -432.0)
+	_place_hd_one(holder, "RopewayFarMast", "hd_mast", Vector3(48.0, bh - 0.15, -432.0), 0.0)
+	var b_top := Vector3(48.0, bh + 24.4, -432.0)
+	var cable_mat := CampSurfaces.resolve(3, "tarred_rope", false)
+	var cables: Array[Transform3D] = []
+	for offset_x: float in [-1.8, 1.8]:
+		var pa := a_top + Vector3(offset_x, 0.0, 0.0)
+		var pb := b_top + Vector3(offset_x, 0.0, 0.0)
+		var prev := pa
+		for s in range(1, 9):
+			var t := float(s) / 8.0
+			var cur := pa.lerp(pb, t) - Vector3.UP * (4.0 * 9.5 * t * (1.0 - t))
+			cables.append(_rope_xf(prev, cur, 0.16))
+			prev = cur
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = Vector3.ONE
+	_add_mm(holder, "RopewayExampleCables", box_mesh, cable_mat, cables)
+	for load_spec: Array in [
+		["hd_ropeway_basket", 0.24, -1.8],
+		["hd_ropeway_sacks", 0.50, 1.8],
+		["hd_ropeway_bale", 0.72, -1.8],
+	]:
+		var t := float(load_spec[1])
+		var ox := float(load_spec[2])
+		var p_load := (a_top + Vector3(ox, 0.0, 0.0)).lerp(b_top + Vector3(ox, 0.0, 0.0), t) - Vector3.UP * (4.0 * 9.5 * t * (1.0 - t))
+		_place_hd_one(holder, String(load_spec[0]), String(load_spec[0]), p_load, 0.0)
+
+
+static func _playable_deck_rects(map) -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	if map == null or not ("park" in map) or not (map.park is Dictionary):
+		return rects
+	for r: Dictionary in (map.park as Dictionary).get("park_rows", []):
+		if String(r.get("element", "")) not in ["ground", "sky_island", "bowl", "ledge"]:
+			continue
+		var at: Array = r.get("at", [])
+		var sz: Array = r.get("size", [])
+		if at.size() < 2 or sz.size() < 3:
+			continue
+		var cx := float(at[0])
+		var cz := float(at[1])
+		var hw := maxf(float(sz[0]), float(sz[2])) * 0.5
+		rects.append(Rect2(cx - hw, cz - hw, hw * 2.0, hw * 2.0))
+	return rects
+
+
+static func _add_sheerlegs_colliders(parent: Node3D) -> void:
+	var body := StaticBody3D.new()
+	body.name = "SheerlegsCol"
+	parent.add_child(body)
+	var poles := [
+		[Vector3(-5.2, 1.15, -0.45), Vector3(0.55, 36.8, 0.32), 0.50],
+		[Vector3(5.2, 1.15, 0.45), Vector3(-0.55, 36.8, -0.32), 0.50],
+		[Vector3(0.0, 1.15, -10.6), Vector3(0.0, 36.8, -0.55), 0.44],
+	]
+	for pole: Array in poles:
+		var a: Vector3 = pole[0]
+		var b: Vector3 = pole[1]
+		var cs := CollisionShape3D.new()
+		var cap := CapsuleShape3D.new()
+		cap.radius = float(pole[2])
+		cap.height = a.distance_to(b)
+		cs.shape = cap
+		var up := (b - a).normalized()
+		var side := up.cross(Vector3.FORWARD).normalized()
+		if side.length() < 0.1:
+			side = Vector3.RIGHT
+		cs.transform = Transform3D(Basis(side, up, side.cross(up).normalized()), (a + b) * 0.5)
+		body.add_child(cs)
+
+
+static func _add_box_collider(parent: Node3D, sz: Vector3, offset: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.name = "DeckCol"
+	parent.add_child(body)
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = sz
+	cs.shape = box
+	cs.position = offset
+	body.add_child(cs)
+
+
+static func _place_hd_one(parent: Node3D, label: String, asset: String, at: Vector3, yaw_rad: float, shadows := false) -> Node3D:
+	var path := HD_DIR + asset + ".glb"
+	if not ResourceLoader.exists(path):
+		return null
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return null
+	var inst := packed.instantiate() as Node3D
+	inst.name = label
+	inst.position = at
+	inst.rotation.y = yaw_rad
+	CampSurfaces.apply_to_node(inst, 3, false)
+	var has_lod1 := ResourceLoader.exists(HD_DIR + asset + "_lod1.glb")
+	var has_lod2 := ResourceLoader.exists(HD_DIR + asset + "_lod2.glb")
+	for m in inst.find_children("*", "GeometryInstance3D", true, false):
+		var gi := m as GeometryInstance3D
+		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if has_lod1:
+			gi.visibility_range_end = 45.0
+			gi.visibility_range_end_margin = 5.0
+	if has_lod1:
+		var lod1 := (load(HD_DIR + asset + "_lod1.glb") as PackedScene).instantiate() as Node3D
+		lod1.name = label + "_LOD1"
+		CampSurfaces.apply_to_node(lod1, 3, false)
+		for m in lod1.find_children("*", "GeometryInstance3D", true, false):
+			var gi := m as GeometryInstance3D
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			gi.visibility_range_begin = 45.0
+			gi.visibility_range_begin_margin = 5.0
+			gi.visibility_range_end = 135.0 if has_lod2 else 0.0
+			gi.visibility_range_end_margin = 10.0
+		inst.add_child(lod1)
+	if has_lod2:
+		var lod2 := (load(HD_DIR + asset + "_lod2.glb") as PackedScene).instantiate() as Node3D
+		lod2.name = label + "_LOD2"
+		CampSurfaces.apply_to_node(lod2, 3, false)
+		for m in lod2.find_children("*", "GeometryInstance3D", true, false):
+			var gi := m as GeometryInstance3D
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			gi.visibility_range_begin = 135.0
+			gi.visibility_range_begin_margin = 10.0
+		inst.add_child(lod2)
+	parent.add_child(inst)
+	return inst
+
+
 static func _place_hd_batch(parent: Node3D, group_name: String, asset: String, xfs: Array[Transform3D]) -> void:
 	if xfs.is_empty():
 		return
@@ -1879,7 +2040,8 @@ static func _place_hd_batch(parent: Node3D, group_name: String, asset: String, x
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return
-	var inst := packed.instantiate()
+	var inst := packed.instantiate() as Node3D
+	CampSurfaces.apply_to_node(inst, 3, false)
 	var holder := Node3D.new()
 	holder.name = group_name
 	parent.add_child(holder)
@@ -1893,15 +2055,21 @@ static func _place_hd_batch(parent: Node3D, group_name: String, asset: String, x
 		baked.resize(xfs.size())
 		for i in xfs.size():
 			baked[i] = xfs[i] * local_xf
+		var mesh_copy := src.mesh.duplicate() as Mesh
+		for s in mesh_copy.get_surface_count():
+			var ov := src.get_surface_override_material(s)
+			if ov != null:
+				mesh_copy.surface_set_material(s, ov)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = src.mesh
+		mm.mesh = mesh_copy
 		mm.instance_count = baked.size()
 		for i in baked.size():
 			mm.set_instance_transform(i, baked[i])
 		var view := MultiMeshInstance3D.new()
 		view.name = "%s_%d" % [asset, k]
 		view.multimesh = mm
+		view.set_meta("placements", baked)
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if src.material_override != null:
 			view.material_override = src.material_override
@@ -2060,16 +2228,16 @@ void fragment() {
 	float plate = 1.0 - smoothstep(0.74 - aa, 0.78 + aa, r);
 	// Forward chevron notches pointing toward the next island (+Z -> UV.y < 0.5).
 	float chev = smoothstep(0.08, 0.0, abs(abs(p.x) * 0.78 - (p.y + 0.16))) * step(0.18, r) * (1.0 - step(0.56, r)) * step(-0.22, p.y);
-	vec3 gunmetal = vec3(0.11, 0.16, 0.21);
-	vec3 brass = vec3(0.76, 0.54, 0.20);
-	vec3 cyan = vec3(0.18, 0.86, 0.94);
-	vec3 col = mix(vec3(0.09, 0.18, 0.24), gunmetal, bezel);
-	col = mix(col, brass, max(inner_ring * 0.85, chev * 0.90));
-	col = mix(col, cyan, cyan_ring);
+	vec3 iron = vec3(0.20, 0.19, 0.18);
+	vec3 ochre_brass = vec3(0.68, 0.54, 0.30);
+	vec3 linen_mark = vec3(0.78, 0.72, 0.58);
+	vec3 col = mix(vec3(0.26, 0.23, 0.19), iron, bezel);
+	col = mix(col, ochre_brass, max(inner_ring * 0.85, chev * 0.90));
+	col = mix(col, linen_mark, cyan_ring * 0.85);
 	ALBEDO = col;
-	EMISSION = cyan * cyan_ring * 0.85 + brass * max(inner_ring * 0.20, chev * 0.30);
-	ROUGHNESS = mix(0.62, 0.32, max(bezel, cyan_ring));
-	METALLIC = mix(0.25, 0.65, max(bezel, inner_ring));
+	EMISSION = ochre_brass * max(inner_ring * 0.08, chev * 0.14);
+	ROUGHNESS = mix(0.82, 0.52, max(bezel, cyan_ring));
+	METALLIC = mix(0.18, 0.55, max(bezel, inner_ring));
 	ALPHA = clamp(outer * max(max(plate * 0.62, bezel * 0.94), max(cyan_ring * 0.98, max(inner_ring * 0.88, chev * 0.90))), 0.0, 1.0);
 }
 """
@@ -2135,6 +2303,7 @@ static func _tramways(root: Node3D, state: Node, map, ground: Callable, dress: D
 		else:
 			rope.append(sheave)
 	_multi(root, "TramTowers", tower, towers)
+	trestles(root, "TramTrestles", tower, towers, TOWER_FEET, map.sky_below())
 	if rope.size() < 2:
 		return
 	root.add_child(_line_view("HaulRope", [rope], ROPE_WIDTH * 2.0, ROPE_COLOUR, 0.06))
@@ -2175,8 +2344,75 @@ static func _rods(root: Node3D, state: Node, map, ground: Callable, dress: Dicti
 			placed.append(Transform3D(Basis(Vector3.UP, deg_to_rad(fmod(float(x) * 7.0 + float(z) * 3.0, 360.0))).scaled(Vector3.ONE * scale), at))
 			state.rods.append({"tip": at + Vector3.UP * ROD_TIP * scale, "ground": at})
 	_multi(root, "GroundingRods", mesh, placed)
+	trestles(root, "RodTrestles", mesh, placed, ROD_FEET, map.sky_below())
 	if not lines.is_empty():
 		root.add_child(_line_view("GroundingLines", lines, 0.22, GROUNDING_COLOUR, 0.4))
+
+
+# Four leaning legs, ringed and cross-braced, under each of `placed` that stands lower than the net at `sky`, in the
+# steel of `mesh`. `feet` is half the spread of that mesh's own feet.
+static func trestles(root: Node3D, label: String, mesh: Mesh, placed: Array[Transform3D], feet: Vector2, sky: float) -> void:
+	var under: Array[Transform3D] = []
+	var deep := 0.0
+	var wide := 0.0
+	for at in placed:
+		if at.origin.y < sky and at.origin.y > TRESTLE_FOOT_Y:
+			under.append(Transform3D(at.basis.orthonormalized(), at.origin))
+			deep = maxf(deep, at.origin.y - TRESTLE_FOOT_Y)
+			wide = maxf(wide, at.basis.x.length())
+	if under.is_empty():
+		return
+	var steel := SurfaceTool.new()
+	steel.begin(Mesh.PRIMITIVE_TRIANGLES)
+	steel.set_color(_foot_colour(mesh))
+	var bays := ceili(deep / TRESTLE_BAY_M)
+	for k in bays:
+		var top := _trestle_ring(feet * wide, deep * k / bays)
+		var low := _trestle_ring(feet * wide, deep * (k + 1) / bays)
+		for i in 4:
+			var j := (i + 1) % 4
+			_strut(steel, top[i], low[i], 0.42)
+			_strut(steel, top[i], top[j], 0.24)
+			_strut(steel, top[i] if k % 2 == 0 else top[j], low[j] if k % 2 == 0 else low[i], 0.2)
+	var trestle := steel.commit()
+	trestle.surface_set_material(0, mesh.surface_get_material(0))
+	_multi(root, label, trestle, under)
+
+
+static func _trestle_ring(feet: Vector2, down: float) -> Array[Vector3]:
+	var half := feet + TRESTLE_LEAN * down
+	return [Vector3(half.x, -down, half.y), Vector3(-half.x, -down, half.y), Vector3(-half.x, -down, -half.y), Vector3(half.x, -down, -half.y)]
+
+
+# A square bar from a to b, open at its ends.
+static func _strut(steel: SurfaceTool, a: Vector3, b: Vector3, thick: float) -> void:
+	var along := (b - a).normalized()
+	var side := along.cross(Vector3.UP if absf(along.y) < 0.8 else Vector3.RIGHT).normalized()
+	var up := side.cross(along)
+	for k in 4:
+		var out := side.rotated(along, k * PI * 0.5)
+		var next := up.rotated(along, k * PI * 0.5)
+		var p := (out + next) * thick * 0.5
+		var q := (out - next) * thick * 0.5
+		steel.set_normal(out)
+		for v: Vector3 in [a + p, b + p, b + q, a + p, b + q, a + q]:
+			steel.add_vertex(v)
+
+
+# The colour a mesh wears where it meets the ground.
+static func _foot_colour(mesh: Mesh) -> Color:
+	var arrays := mesh.surface_get_arrays(0)
+	var colours = arrays[Mesh.ARRAY_COLOR]
+	if colours == null:
+		return Color.WHITE
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var sum := Color(0.0, 0.0, 0.0, 0.0)
+	var count := 0
+	for i in points.size():
+		if points[i].y > 0.5 and points[i].y < 5.0:
+			sum += colours[i]
+			count += 1
+	return sum / count if count > 0 else Color.WHITE
 
 
 static func _sag(a: Vector3, b: Vector3, segments: int) -> Array[Vector3]:
@@ -2290,6 +2526,8 @@ static func _sky_pieces(parent: Node3D, drop := 0.0, machines := true) -> Node3D
 	sky.name = "Sky"
 	parent.add_child(sky)
 	sky.position.y = drop
+	if not machines:
+		return sky
 	var craft := preload("res://src/presentation/world23_chunk_craft.gd")
 	var deck := MeshInstance3D.new()
 	deck.name = "CloudPlane"
@@ -2298,29 +2536,7 @@ static func _sky_pieces(parent: Node3D, drop := 0.0, machines := true) -> Node3D
 	deck.material_override = craft.build_cloud_sea_material(_cloud_material().albedo_texture, LOOK["cloud"], LOOK["fill"])
 	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sky.add_child(deck)
-	if not machines:
-		return sky
-	_landmark(sky, "sky_loom.glb", "LoomHull", "Loom", 205.0, SKY_RING + 20.0, -40.0, 2.4)
-	_landmark(sky, "sky_blades.glb", "BladeHull", "Blades", 335.0, SKY_RING + 40.0, -50.0, 2.0)
-	_landmark(sky, "sky_cradle.glb", "CradleHull", "CradleA", 95.0, SKY_RING, 30.0, 2.2)
-	_landmark(sky, "sky_cradle.glb", "CradleHull", "CradleB", 265.0, SKY_RING + 60.0, 55.0, 2.6)
 	return sky
-
-
-# A net is looked down through, so its clouds have real height instead of a painted top.
-static func _raise_clouds(deck: MeshInstance3D) -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE * CLOUD_DECK_SIZE * 1.5
-	plane.subdivide_width = int(plane.size.x / CLOUD_CELL_M)
-	plane.subdivide_depth = plane.subdivide_width
-	deck.mesh = plane
-	var clouds := ShaderMaterial.new()
-	clouds.shader = CLOUD_SEA
-	clouds.set_shader_parameter("billows", ParkTerrain.patch_noise())
-	if FlashGuard.on or HighdraftFx.preferred:
-		clouds.set_shader_parameter("drift", 0.0)
-	deck.material_override = clouds
-	deck.extra_cull_margin = CLOUD_UNDER_NET_M
 
 
 # Only the net has an open view of the low offshore rocks. The parks have
@@ -2383,6 +2599,21 @@ static func _bake_cloud() -> void:
 
 
 static func _landmark(parent: Node3D, file: String, hull: String, label: String, degrees: float, reach: float, base_y: float, scale: float) -> void:
+	var angle := deg_to_rad(degrees)
+	var xf := Transform3D(Basis(Vector3.UP, angle + PI * 0.5).scaled(Vector3.ONE * scale), Vector3(cos(angle) * reach, base_y, sin(angle) * reach))
+	if file.begins_with("hd_"):
+		var path := HD_DIR + file
+		if not ResourceLoader.exists(path):
+			return
+		var sc := (load(path) as PackedScene).instantiate() as Node3D
+		sc.name = label
+		sc.transform = xf
+		CampSurfaces.apply_to_node(sc, 3, false)
+		for m in sc.find_children("*", "GeometryInstance3D", true, false):
+			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			GraphicsPreset.register_scenery(m as GeometryInstance3D)
+		parent.add_child(sc)
+		return
 	var mesh := _mesh(file, hull)
 	if mesh == null:
 		return
@@ -2390,8 +2621,7 @@ static func _landmark(parent: Node3D, file: String, hull: String, label: String,
 	view.name = label
 	view.mesh = mesh
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var angle := deg_to_rad(degrees)
-	view.transform = Transform3D(Basis(Vector3.UP, angle + PI * 0.5).scaled(Vector3.ONE * scale), Vector3(cos(angle) * reach, base_y, sin(angle) * reach))
+	view.transform = xf
 	parent.add_child(view)
 	GraphicsPreset.register_scenery(view)
 

@@ -139,8 +139,8 @@ func _check_row_contracts() -> void:
 	for s in 16:
 		seen_dig[Rows.resolve("dig_cold_open", false, s)[0].text] = true
 		seen_hd[Rows.resolve("highdraft_cold_open", false, s)[0].text] = true
-		seen_kest[Rows.resolve("kest_freed", false, s)[1].texts[2]] = true
-		seen_tally[Rows.resolve("tally_freed", false, s)[1].texts[2]] = true
+		seen_kest[Rows.resolve("kest_freed", false, s)[0].texts[2]] = true
+		seen_tally[Rows.resolve("tally_freed", false, s)[0].texts[2]] = true
 	_t.check("17 variants vary across seeds",
 		seen_dig.size() > 1 and seen_hd.size() > 1 and seen_kest.size() > 1 and seen_tally.size() > 1,
 		"dig=%d hd=%d kest=%d tally=%d" % [seen_dig.size(), seen_hd.size(), seen_kest.size(), seen_tally.size()])
@@ -153,7 +153,7 @@ func _check_planted_traps() -> void:
 	_t.check("20 trap A 15-word line rejected", not res_a.is_empty(), str(res_a))
 
 	var bad_tone := Rows.row("waking_handoff").duplicate(true)
-	bad_tone["full"][1]["text"] = "Next stop the sinkhole!"
+	bad_tone["full"][0]["text"] = "Next stop the sinkhole!"
 	var res_b := _validate_row_data("trap_tone", bad_tone)
 	_t.check("21 trap B exclamation mark rejected", not res_b.is_empty(), str(res_b))
 

@@ -40,28 +40,12 @@ func _run() -> void:
 		var valley := scenery.get_node("ValleyDress")
 		if map.sky_below() > -INF:
 			var riding := scenery.get_node("Sky").get_children().map(func(piece: Node) -> String: return piece.name)
-			t.eq("%s shows no place over the net that rides along with the ball" % park, riding, ["CloudPlane"])
+			t.eq("%s has one sea of cloud, and it is far_land.gd's" % park, riding, [])
 		t.check("%s skyline has no collision" % park, valley.find_children("*", "CollisionObject3D", true, false).is_empty())
-		var obstructions := []
-		var batches := 0
-		var silhouettes := 0
-		for label in ["HangingMesas", "WindNeedles", "WindCollectors"]:
-			var view := valley.get_node_or_null(label) as Node3D
-			if not t.check("%s %s stand in the valley, independent of the moving sky" % [park, label],
-					view != null and view.get_child_count() > 0):
-				continue
-			for formation in view.get_children():
-				if formation is MultiMeshInstance3D:
-					var placements: Array = formation.get_meta("placements")
-					batches += 1
-					silhouettes += formation.multimesh.instance_count
-					t.eq(label + " batches every placement", formation.multimesh.instance_count, placements.size())
-					for pose: Transform3D in placements:
-						obstructions.append_array(_blocked(map, pose * formation.multimesh.mesh.get_aabb()))
-				else:
-					obstructions.append_array(_blocked(map, formation.transform * formation.mesh.get_aabb()))
-		t.check(park + " groups distant spires without losing the skyline", silhouettes >= 32 and batches * 2 <= silhouettes)
-		t.check("%s keeps the landmark, updrafts, lifts and cables clear" % park, obstructions.is_empty(), str(obstructions))
+		# Stone stands with its feet in the cloud (far_land.gd). None hangs in the sky, and no dead wheel either.
+		for label in ["HangingMesas", "WindNeedles"]:
+			t.check("%s has no %s" % [park, label], valley.find_child(label, true, false) == null)
+		t.eq(park + " holds up no wind wheel by nothing", valley.get_node("WindCollectors").get_child_count(), 0)
 		var kites := valley.get_node_or_null("SalvageFlight") as MultiMeshInstance3D
 		t.check("%s carries a fleet beyond both sides of the first crossing" % park, kites != null
 			and kites.multimesh.instance_count >= 6 and kites.multimesh.use_custom_data
@@ -107,52 +91,25 @@ func _render_slot() -> void:
 	stage.free()
 
 
-func _blocked(map, bounds: AABB) -> Array:
-	var blocked := []
-	var top: Array = map.park.landmark.sight_top
-	var at := Vector3(map.spawn.x, bounds.get_center().y, map.spawn.y)
-	if bounds.intersects_segment(at, Vector3(top[0], at.y, top[2])) != null:
-		blocked.append("landmark")
-	for row in map.park.contraption_rows:
-		if row.kind in ["thermal", "lift"]:
-			var center := Vector3(row.at[0], at.y, row.at[1])
-			if bounds.grow(row.radius).has_point(center):
-				blocked.append(row.id)
-		elif row.kind == "cable":
-			var start := Vector3(row.from[0], row.from[1], row.from[2])
-			var end := Vector3(row.to[0], row.to[1], row.to[2])
-			if bounds.grow(2.0).intersects_segment(start, end) != null:
-				blocked.append(row.id)
-	return blocked
-
-
 func _crossings(sky: Dictionary, batch: MultiMesh) -> void:
 	# Headless MultiMesh returns identity for every transform. Check the source
 	# positions and the populated batch separately.
 	t.check("the crossings share one populated wind batch", batch.use_custom_data
-		and batch.instance_count > sky.banks.size() + sky.wisps.size())
-	for gap: Vector3 in [Vector3(0, 236, -591), Vector3(0, 228, -533), Vector3(0, 214, -478)]:
-		var low := INF
-		var high := -INF
+		and batch.instance_count > sky.wisps.size())
+	# The first gap, where the ball crosses it: only wind, no pasted cloud. The one sea lies far below.
+	for gap: Vector3 in [Vector3(0, 110, -594), Vector3(0, 104, -555), Vector3(0, 96, -520)]:
 		var wisp := false
-		for row in sky.banks:
-			var relative: Vector3 = row[0] - gap
-			if absf(relative.z) <= 21.0 and absf(relative.x) <= 48.0:
-				low = minf(low, relative.y)
-				high = maxf(high, relative.y)
 		for row in sky.wisps:
 			var relative: Vector3 = row[0] - gap
-			if absf(relative.z) < 10.0 and absf(relative.y) < 6.0 and absf(relative.x) < 17.0:
-				wisp = wisp or (row[1] > 12.0 and row[2] < 2.5)
-		t.check("broken banks below %s" % gap, low < -18.0 and high - low > 12.0)
+			wisp = wisp or (absf(relative.z) < 24.0 and absf(relative.y) < 14.0 and absf(relative.x) < 40.0 and row[1] > 12.0 and row[2] < 2.5)
 		t.check("wind at flight height over %s" % gap, wisp)
 
 
 func _shelves(park: String, light: Dictionary, batch: MultiMesh) -> void:
 	var coverage := {
 		"park_islands": [
-			Vector3(0, 170, -225), Vector3(-358, 144, 235), Vector3(-440, 171, 470), Vector3(402, 150, 473),
-			Vector3(-143, 186, 449), Vector3(143, 186, 449), Vector3(-130, 105, 460), Vector3(155, 105, 438),
+			Vector3(60, 98, -640), Vector3(-70, 78, -430), Vector3(-174, 80, 10), Vector3(140, 74, 110),
+			Vector3(-346, 72, 30), Vector3(330, 68, -15), Vector3(-206, 48, 520), Vector3(206, 48, 520),
 		],
 		"park_crown": [
 			Vector3(-75, 44, -710), Vector3(0, 24, -412), Vector3(0, 48, -342), Vector3(105, 66, -195),
@@ -162,8 +119,8 @@ func _shelves(park: String, light: Dictionary, batch: MultiMesh) -> void:
 	for point: Vector3 in coverage[park]:
 		var nearby: bool = light.shelves.any(func(row: Array) -> bool:
 			return point.distance_to(row[0]) <= 22.0 and absf(row[1]) >= 30.0 and row[2] >= 10.0)
-		t.check("%s has layered cloud and wind at %s" % [park, point], nearby)
-	t.check("%s batches local shelves and crosswind" % park, batch.instance_count >= light.shelves.size() * 5)
+		t.check("%s has wind at %s" % [park, point], nearby)
+	t.check("%s batches local shelves and crosswind" % park, batch.instance_count >= light.shelves.size() * 2 and not light.pools)
 
 
 func _wind(fx: Node, material: ShaderMaterial, fleet: ShaderMaterial) -> void:

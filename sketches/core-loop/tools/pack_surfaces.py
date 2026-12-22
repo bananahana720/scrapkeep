@@ -56,6 +56,8 @@ def main():
     scans = Path(sys.argv[1])
     for name in sys.argv[2:] or table["stacks"]:
         rows = table["stacks"][name]
+        # Colour and normal. The game packs both again for the graphics card, so noisy scans can go lower.
+        quality = table.get("quality", {}).get(name, [88, 84])
         across = table["grid"][0] if len(rows) > 4 else 2
         down = (len(rows) + across - 1) // across
         sheets = [np.zeros((down * size, across * size, 4), np.uint8) for _ in range(2)]
@@ -65,8 +67,8 @@ def main():
             for sheet, part in zip(sheets, layer(scans / row["scan"], size)):
                 sheet[y:y + size, x:x + size] = part
             licence.append(f'Layer {i}: Poly Haven texture "{row["scan"]}", https://polyhaven.com/a/{row["scan"]}')
-        Image.fromarray(sheets[0]).save(HOME / f"{name}_ah.webp", quality=88, alpha_quality=86, method=5, exact=True)
-        Image.fromarray(sheets[1]).save(HOME / f"{name}_nr.webp", quality=84, alpha_quality=80, method=5, exact=True)
+        Image.fromarray(sheets[0]).save(HOME / f"{name}_ah.webp", quality=quality[0], alpha_quality=86, method=5, exact=True)
+        Image.fromarray(sheets[1]).save(HOME / f"{name}_nr.webp", quality=quality[1], alpha_quality=80, method=5, exact=True)
         (HOME / f"{name}.LICENSE.txt").write_text("\n".join([
             f"{name}_ah.webp and {name}_nr.webp", *licence,
             "Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license",

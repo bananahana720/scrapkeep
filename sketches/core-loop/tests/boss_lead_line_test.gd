@@ -450,9 +450,9 @@ func _enemy_tell(enemy, v: Dictionary) -> float:
 
 # Commits the variant's attack with the ball on path[at]: by hand, or through the cue for a cued
 # charge, whose ticks run on the path just before `at`. Returns the path index of the commit.
-func _commit(enemy, v: Dictionary, path: Array, at: int) -> int:
+func _commit(enemy, v: Dictionary, path: Array, at: int, from = null) -> int:
 	enemy._clear_telegraph()
-	enemy.global_position = _origin(v)
+	enemy.global_position = _origin(v) if from == null else from
 	enemy.velocity = Vector3.ZERO
 	if v["kind"] == "rogue_crane":
 		enemy._next = v["attack"]
@@ -584,9 +584,7 @@ func _slam_once(enemy, v: Dictionary, line: Dictionary, tell: float, origin = nu
 	var path := _path("straight", line, tell, _flat_y)
 	var pre := int(round(PRE_ROLL / DT))
 	_feed(path, 0, pre)
-	_commit(enemy, v, path, pre)
-	if origin != null:
-		enemy.global_position = origin
+	_commit(enemy, v, path, pre, origin)
 	var ring = enemy.telegraph()
 	var centre: Vector3 = ring.center
 	var ball: Vector3 = path[pre][0]

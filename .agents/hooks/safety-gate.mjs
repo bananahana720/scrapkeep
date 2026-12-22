@@ -3,6 +3,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { queueRefusal, shellWords } from "./queue-rule.mjs";
 
 const LIVE_SAVE_SEGMENT =
   /(?:\.local\/share\/godot|Library\/Application(?:\\|\s)+Support\/Godot)\/app_userdata\/core-loop(?:\b|\/|$)/i;
@@ -444,8 +445,8 @@ function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot) {
   return null;
 }
 
-function extractSegmentCommand(segment) {
-  const tokens = tokenize(segment);
+function extractSegmentCommand(segment, words = tokenize) {
+  const tokens = words(segment);
   const envVars = new Set();
   let i = 0;
   while (i < tokens.length) {
@@ -916,7 +917,15 @@ export function formatHookOutput(payload, result) {
   };
 }
 
-export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProjectGodot } = {}) {
+export function queueHere(env = process.env, home = os.homedir()) {
+  if (!existsSync(path.join(home, ".local", "bin", "cpuq"))) return null;
+  return { held: Boolean(env.CPUQ_HELD) };
+}
+
+export function evaluateHook(
+  payload,
+  { inspectProjectGodot = defaultInspectProjectGodot, queue = null } = {},
+) {
   const toolName = payload?.toolCall?.name ?? payload?.tool_name ?? "";
   const args = payload?.toolCall?.args ?? payload?.tool_input ?? {};
   const cwd = payload?.cwd ?? "";
@@ -1023,6 +1032,7 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     let exportedSaveIsolation = false;
     const assignedEnvVars = new Set();
     let askReason = null;
+    let bareGodot = false;
 
     for (const seg of segments) {
       const parsed = extractSegmentCommand(seg);
@@ -1051,13 +1061,17 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
         );
       }
 
-      if (isGodotCommand(parsed.cmdToken, parsed.cmdName)) {
-        const isInfoOnly = parsed.args.some(
+      const readings = [parsed, extractSegmentCommand(seg, shellWords)];
+      const godot = readings.find((r) => isGodotCommand(r.cmdToken, r.cmdName));
+      if (godot) {
+        const isInfoOnly = godot.args.some(
           (a) => a === "--version" || a === "--help" || a === "-h",
         );
         const hasSaveIsolation =
-          exportedSaveIsolation || [...parsed.envVars].some((k) => SAVE_ISOLATION_VAR_RE.test(k));
+          exportedSaveIsolation ||
+          readings.some((r) => [...r.envVars].some((k) => SAVE_ISOLATION_VAR_RE.test(k)));
         if (!isInfoOnly && !hasSaveIsolation) {
+          bareGodot = true;
           askReason ??=
             "Bare godot invocation without HOME or XDG_DATA_HOME save isolation can touch live Godot saves; use npm run / node scripts/ or isolate HOME/XDG_DATA_HOME under artifacts/local/.";
         }
@@ -1152,6 +1166,21 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
       }
     }
 
+    const refusal =
+      queue &&
+      queueRefusal(cmd, {
+        ...queue,
+        root: repoRoot,
+        isolation: SAVE_ISOLATION_VAR_RE,
+        isGodot: (token) => isGodotCommand(token, path.posix.basename(token)),
+      });
+    if (refusal) return deny(refusal);
+    if (queue && bareGodot) {
+      return deny(
+        `Refused: a godot call without its own save folder writes to the live saves. Put XDG_DATA_HOME="$PWD/artifacts/local/h/data" in front of it (text for a file is better written with the Write tool).`,
+      );
+    }
+
     if (askReason) return ask(askReason);
     if (NPM_PKG_MUTATE.test(cmd)) {
       return ask(
@@ -1179,7 +1208,7 @@ function main() {
     );
     return;
   }
-  const result = evaluateHook(payload);
+  const result = evaluateHook(payload, { queue: queueHere() });
   const formatted = formatHookOutput(payload, result);
   if (formatted !== null) {
     process.stdout.write(JSON.stringify(formatted) + "\n");

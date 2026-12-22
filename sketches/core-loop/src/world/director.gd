@@ -880,6 +880,15 @@ static func read_park(map_id: String) -> Dictionary:
 	var map = load("res://src/world/park/park_map.gd").new(path)
 	if not map.ok:
 		return {}
+	return _park_of(map)
+
+
+## Hands the director a park built outside the park folder, under a stage's map name.
+static func use_park(map_id: String, map: RefCounted) -> void:
+	_parks[map_id] = {"park": _park_of(map)}
+
+
+static func _park_of(map: RefCounted) -> Dictionary:
 	return {"map": map, "corridors": load("res://src/world/event_director.gd").new(0, {}, map, 0.0, Callable())}
 
 

@@ -18,6 +18,7 @@ const BRASS := Color("ffae36")
 const IRON := Color("203044")
 const HEMP := Color("a9824f")
 const ROPE_M := 0.11
+const ROPE_SURFACE := "res://assets/textures/pbr/w3_tarred_rope_"
 
 var destructibles
 var _sheet: StaticBody3D
@@ -250,6 +251,11 @@ func _rope(parent: Node3D, end: Vector3) -> void:
 	line.mesh.rings = 0
 	var hemp := StandardMaterial3D.new()
 	hemp.albedo_color = HEMP
+	hemp.normal_enabled = true
+	hemp.normal_texture = load(ROPE_SURFACE + "normal.png")
+	hemp.roughness_texture = load(ROPE_SURFACE + "roughness.png")
+	# One lay of the rope every 0.7 m, however long it is.
+	hemp.uv1_scale = Vector3(1.0, end.length() / 0.7, 1.0)
 	line.mesh.material = ClearViewProps.material(hemp)
 	parent.add_child(line)
 	line.set_meta("stretched", end)

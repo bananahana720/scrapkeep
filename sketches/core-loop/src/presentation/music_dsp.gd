@@ -12,6 +12,7 @@ const EQ_3K2_WARNING_DB := -4.0
 const LPF_REST_HZ := 20500.0
 const LPF_SLOW_HZ := 2500.0
 const LPF_LOW_HULL_HZ := 700.0
+const LPF_CLOSED_HZ := 2800.0
 
 const HPF_REST_HZ := 20.0
 const HPF_BUILD_MAX_HZ := 320.0
@@ -105,6 +106,8 @@ func step(delta: float, state: Dictionary) -> void:
 		want_lpf = minf(want_lpf, LPF_LOW_HULL_HZ)
 	if bool(state.get("slowed", false)):
 		want_lpf = minf(want_lpf, LPF_SLOW_HZ)
+	var closed := clampf(float(state.get("closed", 0.0)), 0.0, 1.0)
+	want_lpf = minf(want_lpf, LPF_REST_HZ * pow(LPF_CLOSED_HZ / LPF_REST_HZ, closed))
 	var lpf_time := GLIDE_DOWN_S if want_lpf < lpf_hz else GLIDE_UP_S
 	lpf_hz = _glide_hz(lpf_hz, want_lpf, dt, lpf_time)
 

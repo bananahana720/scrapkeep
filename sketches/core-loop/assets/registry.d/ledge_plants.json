@@ -1,0 +1,43 @@
+{
+ "assets": [
+  {
+   "id": "hr_ledge_bush",
+   "path": "res://assets/models/highdraft/hr_ledge_bush.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (ledge plants on the granite pillars)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_ledge_plants.py",
+    "source": "Poly Haven CC0 scans (pine_tree_01, island_tree_01..03, grass_medium_01/02, shrub_02..04)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 ledge vegetation instance."
+   }
+  },
+  {
+   "id": "hr_ledge_grass",
+   "path": "res://assets/models/highdraft/hr_ledge_grass.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (ledge plants on the granite pillars)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_ledge_plants.py",
+    "source": "Poly Haven CC0 scans (pine_tree_01, island_tree_01..03, grass_medium_01/02, shrub_02..04)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 ledge vegetation instance."
+   }
+  },
+  {
+   "id": "hr_pine_bent",
+   "path": "res://assets/models/highdraft/hr_pine_bent.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "highdraft_skyline.gd (ledge plants on the granite pillars)",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/build_ledge_plants.py",
+    "source": "Poly Haven CC0 scans (pine_tree_01, island_tree_01..03, grass_medium_01/02, shrub_02..04)",
+    "licence": "CC0 1.0 Universal",
+    "note": "World 3 ledge vegetation instance."
+   }
+  }
+ ]
+}

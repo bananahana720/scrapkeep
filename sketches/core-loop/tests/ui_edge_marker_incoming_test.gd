@@ -18,6 +18,28 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 var _t := preload("res://tests/support/t.gd").new("ui_edge_marker_incoming_test")
 
 
+class Fight extends Node3D:
+	var to = null
+
+	func where_now():
+		return to
+
+
+class Flow:
+	var warden
+	var gate = null
+	var sealed := true
+
+	func state_name() -> String:
+		return "beacon"
+
+
+class Run:
+	var flow := Flow.new()
+	var beacon = null
+	var world = null
+
+
 func _initialize() -> void:
 	var m = EdgeMarkers.new()
 	var at := Vector3(40.0, 3.0, -12.0)
@@ -50,6 +72,7 @@ func _initialize() -> void:
 	_arrow_slide_stays_on_the_edge()
 	_through_a_hold()
 	_ring_offer_goes_with_its_lead()
+	_a_fight_with_a_place_to_go()
 	quit(_t.verdict())
 
 
@@ -176,3 +199,22 @@ func _arrow_slide_stays_on_the_edge() -> void:
 	_t.check("with no clear spot it stays on the edge at its nearest end", stuck >= low and stuck <= 980.0, str(stuck))
 	var far := EdgeMarkers.arrow_slide(view, tip, dir, span, wall, 5000.0)
 	_t.check("and a held spot past the far end is clamped to it", far <= 980.0, str(far))
+
+
+# The arrow and the goal line never send the ball to two places.
+func _a_fight_with_a_place_to_go() -> void:
+	var m = EdgeMarkers.new()
+	var run := Run.new()
+	var warden := Fight.new()
+	root.add_child(warden)
+	warden.position = Vector3(9.0, 30.0, 9.0)
+	run.flow.warden = warden
+	m.game = run
+	m.engaged = true
+	_t.eq("a plain Warden is marked where it is", m.targets().map(func(target): return target["at"]), [warden.global_position])
+	warden.to = Vector3(39.0, 0.0, 447.0)
+	_t.eq("a fight with a place to go is marked there", m.targets().map(func(target): return target["at"]), [warden.to])
+	warden.to = Vector3.INF
+	_t.eq("and nowhere while it has none", m.targets(), [])
+	warden.free()
+	m.free()

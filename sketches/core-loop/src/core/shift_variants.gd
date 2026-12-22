@@ -81,8 +81,8 @@ const ECLIPSE_CACHES := {
 	"park_islands": {
 		"id": "cracked_cache",
 		"row": "eclipse_islands_cache",
-		"site": "isle_apron",
-		"at": Vector2(520.0, 728.0),
+		"site": "mooring_mesa",
+		"at": Vector2(-282.0, 138.0),
 		"face": Vector2(-1.0, 0.0),
 		"pay": {"rarities": ["rare"]},
 	},

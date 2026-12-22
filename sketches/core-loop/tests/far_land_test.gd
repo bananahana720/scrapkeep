@@ -7,7 +7,22 @@ const T := preload("res://tests/support/t.gd")
 const FarLand := preload("res://src/presentation/far_land.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
 const MOST_TRIANGLES := 150000
-const MOST_DRAWS := 6
+# All slices in every direction, and the most one 75 degree view may draw.
+const MOST_SLICES := 30
+const MOST_DRAWS := 16
+# A park in the clouds: some hundred pillars, each with its trees, and what a view of them may cost in triangles.
+const MOST_HIGH_TRIANGLES := 200000
+const MOST_PILLARS := 140
+const OPEN_AIR := 150.0
+const DECKS := {
+	"park_islands": [Vector2(-344, -88), Vector2(-56, -768), Vector2(56, -768), Vector2(328, -88), Vector2(328, 56), Vector2(176, 624),
+		Vector2(48, 720), Vector2(-48, 720), Vector2(-192, 592), Vector2(-344, 144)],
+	"park_crown": [Vector2(-296, -248), Vector2(-64, -768), Vector2(64, -768), Vector2(296, -480), Vector2(296, -336), Vector2(264, 200),
+		Vector2(112, 544), Vector2(32, 600), Vector2(-32, 600), Vector2(-112, 544), Vector2(-296, -112)],
+}
+const MOST_HIGH_DRAWS := 110
+# The lowest the calm cloud lies under a park (far_cloud.gdshaderinc).
+const CALM_FLOOR := -55.0
 const LAYERS := {"shape": 4, "clear": 1}
 
 var t := T.new("far_land_test")
@@ -43,10 +58,18 @@ func _run() -> void:
 func _park(park: String) -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
-	FarLand.stand(stage, park, Environment.new())
-	FarLand.stand(stage, park, Environment.new())
-	t.eq(park + " has one far land however often its stage is entered", stage.get_child_count(), 1)
-	var land := stage.get_child(0)
+	var sun := DirectionalLight3D.new()
+	var bounce := Node3D.new()
+	bounce.name = "GroundBounce"
+	sun.add_child(bounce)
+	stage.add_child(sun)
+	var air := Environment.new()
+	air.fog_enabled = true
+	air.fog_density = 0.0002
+	FarLand.stand(stage, park, air)
+	FarLand.stand(stage, park, air)
+	t.eq(park + " has one far land however often its stage is entered", stage.get_child_count(), 2)
+	var land := stage.get_child(1)
 	for i in 3:
 		await process_frame
 	land.finish()
@@ -55,8 +78,10 @@ func _park(park: String) -> void:
 		return
 	var views := land.find_children("*", "MeshInstance3D", true, false)
 	var names := views.map(func(view: Node) -> String: return String(view.name))
-	var wanted := ["Collar", "Near", "Wide", "Sky"]
 	var row: Dictionary = FarLand.ROWS[park]
+	var wanted := ["Sky"]
+	if row.has("land"):
+		wanted.append_array(["Pillar", "Trees", "Wide"] if row.has("sea") else ["Collar", "Near", "Wide"])
 	if row.has("lake"):
 		wanted.append("Lake")
 	if row.has("sea"):
@@ -75,10 +100,151 @@ func _park(park: String) -> void:
 			var level: Array = FarLand.LEVELS[String(view.name)]
 			for map: String in LAYERS:
 				var stack := view.material_override.get_shader_parameter(map) as Texture2DArray
-				var last: int = level[1] + LAYERS.shape - 1 if map == "shape" else level[2]
+				var last: int = maxi(level[1] + LAYERS.shape - 1, level[3]) if map == "shape" else level[2]
 				t.check("%s %s reads layers its %s map has" % [park, view.name, map], stack != null and stack.get_layers() > last)
-	t.check("%s far land stays in its budget" % park, triangles <= MOST_TRIANGLES and views.size() <= MOST_DRAWS,
-		"%d triangles, %d draws" % [triangles, views.size()])
+	air.fog_density = 0.003
+	land.follow_light()
+	var clear := PackedStringArray()
+	for view: MeshInstance3D in views:
+		if view.material_override is ShaderMaterial and not is_equal_approx(view.material_override.get_shader_parameter("park_fog"), 0.003):
+			clear.append(view.name)
+		if row.has("sea") and String(view.name) in ["CloudSea", "Pillar", "Wide"]:
+			t.check("%s %s knows the shape of the cloud sea" % [park, view.name], view.material_override.get_shader_parameter("sea_shape") is Texture2DArray)
+	t.check(park + " a dust storm in the park reaches all the land and sky beyond it", clear.is_empty(), ", ".join(clear))
+	if row.has("sea"):
+		_pillars(park, land, views)
+	else:
+		t.check("%s far land stays in its budget" % park, triangles <= MOST_TRIANGLES and views.size() <= MOST_SLICES,
+		"%d triangles, %d pieces" % [triangles, views.size()])
+	if row.has("land"):
+		_looking_round(park, land, views)
 	t.eq(park + " far land throws no shadow into the park", shadows, 0)
 	t.check(park + " far land has nothing to bump into", land.find_children("*", "CollisionObject3D", true, false).is_empty())
+	_taken_apart(park, land, views)
 	stage.free()
+
+
+# How far a point lies outside an outline, 0 inside.
+static func _off(outline: PackedVector2Array, at: Vector2) -> float:
+	if Geometry2D.is_point_in_polygon(at, outline):
+		return 0.0
+	var near := INF
+	for i in outline.size():
+		near = minf(near, at.distance_to(Geometry2D.get_closest_point_to_segment(at, outline[i], outline[(i + 1) % outline.size()])))
+	return near
+
+
+# Stone stands: every foot is under the cloud, no two of a kind stand side by side, and any view keeps its budget.
+func _pillars(park: String, land: Node3D, views: Array) -> void:
+	var pillars := []
+	for view: MeshInstance3D in views:
+		var paint := view.material_override as ShaderMaterial
+		if paint != null and paint.shader.resource_path.ends_with("far_pillar.gdshader") and paint.get_shader_parameter("solid") is Texture3D:
+			pillars.append(view)
+	t.check(park + " has a forest of pillars", pillars.size() >= 60 and pillars.size() <= MOST_PILLARS, str(pillars.size()))
+	var hanging := PackedStringArray()
+	var twins := PackedStringArray()
+	for view: MeshInstance3D in pillars:
+		if (view.global_transform * view.mesh.get_aabb()).position.y > CALM_FLOOR:
+			hanging.append(str(view.position))
+		var beside := INF
+		var other: MeshInstance3D
+		for each: MeshInstance3D in pillars:
+			var far := view.position.distance_to(each.position)
+			if each != view and far < beside:
+				beside = far
+				other = each
+		if other.material_override == view.material_override and beside < 200.0:
+			twins.append(str(view.position))
+	t.check(park + " hangs no stone in the air", hanging.is_empty(), ", ".join(hanging))
+	t.check(park + " never shows the same pillar twice side by side", twins.is_empty(), ", ".join(twins))
+	# No straight way from deck to deck leaves this outline, and a ball in the air needs room beside it.
+	land.show_levels(Vector3(0, 99000, 0))
+	var in_the_way := PackedStringArray()
+	for view: MeshInstance3D in pillars:
+		var near := INF
+		for corner: Vector3 in view.mesh.get_faces():
+			var at := view.global_transform * corner
+			if at.y > CALM_FLOOR:
+				near = minf(near, _off(DECKS[park], Vector2(at.x, at.z)))
+		if near < OPEN_AIR:
+			in_the_way.append("%.0v %.0f m" % [view.position, near])
+	t.check(park + " keeps the air between its decks free of far stone", in_the_way.is_empty(), ", ".join(in_the_way))
+	var count := {}
+	for view: MeshInstance3D in views:
+		count[view.mesh] = 0
+	var camera := Camera3D.new()
+	camera.fov = 75.0
+	root.add_child(camera)
+	var worst := 0
+	for place: Vector3 in [Vector3(0, 60, -640), Vector3(0, 100, 0), Vector3(400, 80, 0), Vector3(-400, 80, 200), Vector3(0, 100, 640)]:
+		land.show_levels(place)
+		camera.position = place
+		for heading in range(0, 360, 30):
+			camera.rotation = Vector3(0, deg_to_rad(heading), 0)
+			land.show_slices(camera.get_frustum().slice(2))
+			var drawn := 0
+			for view: MeshInstance3D in views:
+				if view.visible:
+					if count.get(view.mesh, 0) == 0:
+						count[view.mesh] = view.mesh.get_faces().size() / 3
+					drawn += count[view.mesh]
+			worst = maxi(worst, drawn)
+	camera.free()
+	t.check(park + " keeps its distance in budget whichever way one looks", worst > 0 and worst <= MOST_HIGH_TRIANGLES, "%d triangles" % worst)
+
+
+# A park the ball has left is freed piece by piece over many frames, and its land is still in the tree meanwhile.
+func _taken_apart(park: String, land: Node3D, views: Array) -> void:
+	var slices := views.filter(func(view: MeshInstance3D) -> bool:
+		return view.material_override is ShaderMaterial and view.material_override.get_shader_parameter("half_m") != null)
+	if slices.is_empty():
+		return
+	slices[0].free()
+	var left := slices.slice(1)
+	for view: MeshInstance3D in left:
+		view.visible = false
+	land.show_slices([])
+	t.check(park + " far land still draws while a park is taken apart", left.all(func(view): return view.visible))
+	# Stone and trees by turns.
+	var pillars := land.get_children().filter(func(view: Node) -> bool:
+		return view is MeshInstance3D and view.material_override is ShaderMaterial and view.material_override.get_shader_parameter("solid") != null)
+	if pillars.is_empty():
+		return
+	var last: MeshInstance3D = pillars[-2]
+	pillars[0].free()
+	pillars[3].free()
+	land.show_levels(last.position + Vector3(9000.0, 0.0, 0.0))
+	var far := last.mesh
+	land.show_levels(last.position)
+	t.check(park + " pillars still change with distance while a park is taken apart", last.mesh != far)
+
+
+# Only slices in view are drawn, and a slice in view is never dropped: every corner of its ground is tried.
+func _looking_round(park: String, land: Node3D, views: Array) -> void:
+	var camera := Camera3D.new()
+	camera.fov = 75.0
+	camera.far = 900.0
+	root.add_child(camera)
+	camera.position = Vector3(120, 60, -90)
+	var most := 0
+	var high: bool = FarLand.ROWS[park].has("sea")
+	var missing := PackedStringArray()
+	for heading in range(0, 360, 30):
+		camera.rotation = Vector3(-0.03, deg_to_rad(heading), 0)
+		var sides := camera.get_frustum().slice(2)
+		land.show_slices(sides)
+		var drawn := 0
+		for view: MeshInstance3D in views:
+			drawn += int(view.visible)
+			if view.visible:
+				continue
+			for point: Vector3 in view.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				var at := view.global_transform * point
+				if sides.all(func(side: Plane) -> bool: return not side.is_point_over(at)):
+					missing.append("%s at %d" % [view.get_parent().name, heading])
+					break
+		most = maxi(most, drawn)
+	camera.free()
+	t.check("%s draws only the slices in view" % park, most <= (MOST_HIGH_DRAWS if high else MOST_DRAWS), "%d draws of %d" % [most, views.size()])
+	t.check("%s never drops ground the player can see" % park, missing.is_empty(), ", ".join(missing))

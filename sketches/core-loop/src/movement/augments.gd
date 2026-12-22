@@ -43,6 +43,7 @@ const _ASSIST_SIN: Array[float] = [0.0, 0.70710678, 1.0, 0.70710678, 0.0, -0.707
 const WORLD_MASK := 1
 # Aim volumes for contraptions must never turn into solid terrain under the ball.
 const GRAPPLE_HANDLE_MASK := 1 << 12
+const HANDLES := &"grapple_handles"
 const STAKE_MASK := 128
 const STAKE_GROUP := "sable_stake"
 
@@ -105,6 +106,8 @@ const SURGE_SCALE := 1.3
 const RECOIL_SCALE := 1.3
 const RECOIL_LIFT := 1.5
 const SKID_KEEP := 0.6
+# The share of gravity left on a rising sail, for a pilot whose own glide meets open sky.
+const SAIL_CLIMB_GRAVITY := 0.6
 
 
 static func apply(kit, state, tuning, intent, aim: Basis, body_state) -> void:
@@ -426,6 +429,15 @@ static func _world_aim(state: int, hit: Dictionary) -> Dictionary:
 
 
 static func hookable_body(body) -> bool:
+	return _live_enemy(body) and not body.has_meta(HANDLES)
+
+
+# A body that lists handles is hooked by them and never by its own shell.
+static func handles_of(body) -> Array:
+	return body.get_meta(HANDLES) if _live_enemy(body) and body.has_meta(HANDLES) else []
+
+
+static func _live_enemy(body) -> bool:
 	return body is CollisionObject3D and not body.is_queued_for_deletion() and body.is_in_group("enemy") and (body.collision_layer & ENEMY_MASK) != 0 \
 		and not (body.has_method("is_dead") and body.is_dead())
 
@@ -441,7 +453,7 @@ static func _hook_ray(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vect
 		if hit.is_empty() or mask == WORLD_MASK:
 			break
 		var behind: bool = ((hit["position"] as Vector3) - ball).dot(dir) <= 0.0
-		if not (behind and hookable_body(hit["collider"])):
+		if not (behind and _live_enemy(hit["collider"])):
 			break
 		skipped.append(hit["rid"])
 		hit = {}
@@ -459,9 +471,15 @@ static func _can_hook(hit: Dictionary, walkable: bool) -> bool:
 
 static func _glide(kit, state, tuning, intent, aim: Basis, body_state, step: float) -> void:
 	var v: Vector3 = body_state.linear_velocity
-	kit.gliding = kit.on(GLIDE) and intent.jump_held and not state.grounded \
-		and state.air_actions <= 0 and v.y < 0.0 and not kit.slamming
+	var opens: bool = v.y < 0.0 or (kit.open_sky and kit.gliding) or kit.climbs_on_sail()
+	kit.gliding = kit.can_glide() and intent.jump_held and not state.grounded \
+		and state.air_actions <= 0 and opens and not kit.slamming
 	if not kit.gliding:
+		return
+	if v.y >= 0.0:
+		if kit.climbs_on_sail():
+			v.y += tuning.f("gravity") * (1.0 - SAIL_CLIMB_GRAVITY) * step
+			body_state.linear_velocity = v
 		return
 	# The engine has already pulled a full step of gravity into the velocity, so hand
 	# part of it back instead of fighting it with an opposing force.

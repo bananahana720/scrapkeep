@@ -10,7 +10,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 
 const ROOMS := {
 	"spillway_break_room": {
-		"world": 1, "map": "park_flume", "site": "the_siphon", "at": [8, 196], "skill": "momentum",
+		"world": 1, "map": "park_flume", "site": "siphon_turn_bank", "at": [-98, 158], "skill": "momentum",
 		"name": "Pump Crew Break Room",
 		"log": "Shift log, after hours: found the pump crew's break room behind the bench wash. Kettle still warm. Nobody admits to the kettle.",
 	},
@@ -20,7 +20,7 @@ const ROOMS := {
 		"log": "Survey tag: sealed adit by the barge apron, on no plan. Inside, a chalk tally of every shift that came back. Someone added yours.",
 	},
 	"highdraft_lookout": {
-		"world": 3, "map": "park_islands", "site": "fin_west", "at": [-48, -240], "skill": "grapple",
+		"world": 3, "map": "park_islands", "site": "fin_west_slot", "at": [-48, -240], "skill": "grapple",
 		"name": "Uncharted Lookout",
 		"log": "Rigging note: a hut on the west fin, never charted. One chair, facing where the Mind sits. Cushion worn. Visitor log signed: later.",
 	},
@@ -28,12 +28,14 @@ const ROOMS := {
 
 const STAGE_ROOMS := {
 	"spillway_dam_vault": {
-		"world": 1, "map": "park_dam", "site": "east_abutment", "at": [152, 608], "skill": "momentum",
+		"world": 1, "map": "park_dam", "site": "east_abutment", "at": [170, 608], "face": [0, -1], "skill": "momentum",
+		"front": "vault_shutter", "housing": "w1_pier",
 		"name": "East Abutment Vault",
 		"log": "Maintenance tally: east abutment locker bolted shut after the high-water shift. Wrenches still hung by size. Nobody logged the last check-in.",
 	},
 	"dig_cenote_alcove": {
 		"world": 2, "map": "park_sinkhole", "site": "west_cenote", "at": [-296, -232], "skill": "abilities",
+		"front": "plank_dam",
 		"name": "Cenote Core Alcove",
 		"log": "Bore log, deep shift: cut an alcove into the west cenote wall to cool the lamps. Left two chalk marks and a spare lamp wick.",
 	},
@@ -74,7 +76,7 @@ const FIND_PAY := {"rarities": ["rare"]}
 
 const FINDS := {
 	"dam_turbine_hall": {
-		"world": 1, "map": "park_dam", "kind": "crack",
+		"world": 1, "map": "park_dam", "kind": "crack", "front": "brick_infill", "housing": "w1_fin_cave",
 		"spots": [{"site": "service_ledge", "at": [-176, 494], "face": [-1, -1]}, {"site": "headrace_bank_west", "at": [80, 176], "face": [1, 0]}],
 		"name": "Turbine Hall Seep",
 		"log": "Maintenance note: the old turbine hall was bricked up after the flood. The bricks were not asked. Water found the way first.",
@@ -84,7 +86,7 @@ const FINDS := {
 			"text": "Follow the seep. Behind the dam's cracked faces the crew walled up rooms the flood had already found."},
 	},
 	"dam_shift_radio": {
-		"world": 1, "map": "park_dam", "kind": "radio",
+		"world": 1, "map": "park_dam", "kind": "radio", "front": "barred_window", "housing": "w1_pump_hut",
 		"spots": [{"site": "slot_cut_north", "at": [-78, -196], "face": [1, 0]}, {"site": "slot_cut_south", "at": [-78, -20], "face": [1, 0]}],
 		"name": "Night Shift Radio",
 		"log": "Night shift: radio left on in the spare room so the dam has company. Station went off air years ago. Radio did not.",
@@ -94,8 +96,8 @@ const FINDS := {
 			"text": "The pump crews walled their radios in with the spares. Some of them are still playing the lost tape."},
 	},
 	"flume_trestle_seep": {
-		"world": 1, "map": "park_flume", "kind": "crack",
-		"spots": [{"site": "mesa_spill", "at": [-512, -528], "face": [0, -1]}, {"site": "east_butte", "at": [-192, -248], "face": [-5, 2]}],
+		"world": 1, "map": "park_flume", "kind": "crack", "front": "gate_boards", "housing": "w1_fin_cave",
+		"spots": [{"site": "mesa_spill", "at": [-512, -528], "face": [0, -1]}, {"site": "east_butte", "at": [-192, -248], "face": [-5, 2], "front": "crust_wall"}],
 		"name": "Spill Cellar",
 		"log": "Flume log: cellar under the spill flooded twice, sealed once. Crew kept the key. Lock was never fitted.",
 		"codex": {"id": "spillway_flume_seep", "category": "world", "name": "Spill Cellar",
@@ -104,8 +106,8 @@ const FINDS := {
 			"text": "The flume leaks into the cellars it was built over. A cracked face that drips is a door."},
 	},
 	"flume_crew_radio": {
-		"world": 1, "map": "park_flume", "kind": "radio",
-		"spots": [{"site": "weir_mesa", "at": [-480, -608], "face": [1, 0]}, {"site": "bluff_outcrop_5", "at": [200, 384], "face": [-1, 0]}],
+		"world": 1, "map": "park_flume", "kind": "radio", "front": "barred_window", "housing": "w1_pump_hut",
+		"spots": [{"site": "weir_mesa", "at": [-480, -608], "face": [1, 0]}, {"site": "bluff_outcrop_5", "at": [200, 384], "face": [-1, 0], "front": "gate_boards"}],
 		"name": "Pond Shift Wireless",
 		"log": "Pond shift: the wireless stays tuned to the dance hour. Requests are taken. None played since the Mind clocked in.",
 		"codex": {"id": "spillway_crew_radio", "category": "world", "name": "Requests Taken",
@@ -118,7 +120,7 @@ const FINDS := {
 const WORLD_FINDS := ParkDefs.WORLD_FINDS
 const DOOR := {
 	"boss": "brindle", "under_s": 720.0, "world": 1, "map": "park_dam", "site": "intake_chute",
-	"at": [92, -352], "face": [1, -1],
+	"at": [92, -352], "face": [1, -1], "front": "valve_door",
 	"name": "Shift Clock Door",
 	"log": "Shift note: crews who clock Brindle out before the whistle get the side door. Do not tell the slow shift.",
 	"codex": {"id": "spillway_clock_door", "category": "world", "name": "Before the Whistle",
@@ -134,7 +136,7 @@ const WARDS := {
 	"flume_hollow_ward": {"world": 1, "site": "trestle_hollow", "at": [-40, 20]},
 	"pit_wash_ward": {"world": 2, "site": "pit", "at": [-180, -230]},
 	"sinkhole_cone_ward": {"world": 2, "site": "east_drift_11", "at": [120, -8]},
-	"islands_wing_ward": {"world": 3, "site": "mooring_pad_ramp", "at": [-168, 0]},
+	"islands_wing_ward": {"world": 3, "site": "loom_deck", "at": [-150, 60]},
 	"crown_bajada_ward": {"world": 3, "site": "landing", "at": [-62, -530]},
 }
 
@@ -142,6 +144,7 @@ const PLATE_NUDGES := {
 	"dam_era_gate_flags": [-4, 9],
 	"dam_dedication_plaque": [0, 10],
 	"ancient_eye_marks": [1.5, 0],
+	"dam_era_lookout_log": [8, -8],
 }
 
 const WORLD_CODEX := {1: ["spillway_turbine_seep", "spillway_shift_radio", "spillway_flume_seep", "spillway_crew_radio",
@@ -184,6 +187,22 @@ static func tune_open(profile, sitting := false) -> bool:
 	return open(profile, sitting)
 
 
+static func copy_front(dst: Dictionary, row: Dictionary, parent: Dictionary = {}) -> void:
+	var housing := String(row.get("housing", parent.get("housing", "")))
+	if not housing.is_empty():
+		dst["housing"] = housing
+	var front := String(row.get("front", parent.get("front", "")))
+	if front.is_empty():
+		return
+	dst["front"] = front
+	if bool(row.get("workshop", parent.has("workshop"))):
+		dst["workshop"] = true
+	if row.has("size"):
+		dst["size"] = row["size"]
+	elif parent.has("size"):
+		dst["size"] = parent["size"]
+
+
 static func room_sites(map_id: String, profile, sitting := false) -> Array:
 	var out := []
 	if not STAGE_ROOMS_PRE_WIN and not open(profile, sitting):
@@ -194,11 +213,8 @@ static func room_sites(map_id: String, profile, sitting := false) -> Array:
 			var row := {"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
 				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
 			if r.has("face"):
-				row["face"] = Vector2(r.face[0], r.face[1]).normalized()
-			if r.has("front"):
-				row["front"] = String(r["front"])
-			if r.has("size"):
-				row["size"] = r["size"]
+				row["face"] = Vector2(float(r["face"][0]), float(r["face"][1])).normalized()
+			copy_front(row, r)
 			out.append(row)
 	return out
 
@@ -214,11 +230,8 @@ static func stage_room_sites(map_id: String, profile, sitting := false) -> Array
 			var row := {"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
 				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
 			if r.has("face"):
-				row["face"] = Vector2(r.face[0], r.face[1]).normalized()
-			if r.has("front"):
-				row["front"] = String(r["front"])
-			if r.has("size"):
-				row["size"] = r["size"]
+				row["face"] = Vector2(float(r["face"][0]), float(r["face"][1])).normalized()
+			copy_front(row, r)
 			out.append(row)
 	return out
 
@@ -245,13 +258,7 @@ static func _find_site(id: String, kind: String, spot: Dictionary, parent: Dicti
 	var out := {"id": "cracked_cache", "row": id, "site": spot.site, "find": id, "kind": kind,
 		"at": Vector2(spot.at[0], spot.at[1]), "pay": FIND_PAY.duplicate(true),
 		"face": Vector2(spot.face[0], spot.face[1]).normalized()}
-	var front := String(spot.get("front", parent.get("front", "")))
-	if front != "":
-		out["front"] = front
-		if spot.has("size"):
-			out["size"] = spot["size"]
-		elif parent.has("size"):
-			out["size"] = parent["size"]
+	copy_front(out, spot, parent)
 	return out
 
 
@@ -359,10 +366,7 @@ static func door_sites(map_id: String, profile) -> Array:
 	var out := {"id": "cracked_cache", "row": "timed_door", "site": door["site"], "door": true,
 		"at": Vector2(float(door["at"][0]), float(door["at"][1])), "pay": FIND_PAY.duplicate(true),
 		"face": Vector2(float(door["face"][0]), float(door["face"][1])).normalized()}
-	if door.has("front"):
-		out["front"] = String(door["front"])
-	if door.has("size"):
-		out["size"] = door["size"]
+	copy_front(out, door)
 	return [out]
 
 

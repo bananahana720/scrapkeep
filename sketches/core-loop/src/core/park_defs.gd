@@ -42,14 +42,14 @@ const PACKS_DRAFT_BASE := [
 	{"id": "draft_shift", "kinds": ["gap_net", "anchor_crew", "line_cutter"]},
 ]
 const PACKS_CROWN_BASE := [
-	{"id": "crown_cut", "kinds": ["line_cutter", "line_cutter", "kite_drone"]},
-	{"id": "crown_anchor", "kinds": ["anchor_crew", "line_cutter", "line_cutter"]},
-	{"id": "crown_kites", "kinds": ["kite_drone", "kite_drone", "gap_net"]},
-	{"id": "crown_linked", "kinds": ["gap_net", "line_cutter", "line_cutter", "kite_drone"]},
-	{"id": "crown_guard", "kinds": ["ballast_heavy", "kite_drone", "kite_drone"]},
-	{"id": "crown_shift", "kinds": ["gap_net", "line_cutter", "kite_drone"]},
+	{"id": "crown_cut", "kinds": ["line_cutter", "kite_drone", "gap_net"]},
+	{"id": "crown_anchor", "kinds": ["anchor_crew", "ballast_heavy", "line_cutter"]},
+	{"id": "crown_kites", "kinds": ["kite_drone", "kite_drone", "gap_net", "ballast_heavy"]},
+	{"id": "crown_linked", "kinds": ["ballast_heavy", "line_cutter", "line_cutter", "kite_drone"]},
+	{"id": "crown_guard", "kinds": ["anchor_crew", "kite_drone", "kite_drone"]},
+	{"id": "crown_shift", "kinds": ["gap_net", "anchor_crew", "ballast_heavy"]},
 	{"id": "crown_sweep", "kinds": ["anchor_crew", "kite_drone", "line_cutter"]},
-	{"id": "crown_wall", "kinds": ["ballast_heavy", "gap_net", "line_cutter", "line_cutter"]},
+	{"id": "crown_wall", "kinds": ["ballast_heavy", "gap_net", "kite_drone"]},
 ]
 const ELITE_SPILLWAY := AlphaDefs.ELITE_SPILLWAY
 const DIG_ELITE := AlphaDefs.DIG_ELITE
@@ -81,14 +81,15 @@ const SINKHOLE_CARTWAY := {
 	],
 }
 const SKY_GROUND := {"deck_lanes": true, "mesh_size": 12, "maps": ["w3_aerial_deck", "w3_cloud_stone"], "metres": [24.0, 12.0], "tint": Color(0.88, 0.94, 1.0)}
-const CROWN_GROUND := {"deck_lanes": true, "cloth_load": true, "mesh_size": 12, "maps": ["w3_cloud_stone", "w3_sailcloth_canopy"], "metres": [14.0, 22.0], "tint": Color(0.96, 0.92, 0.86)}
+# The decks over open sky are cut from the red sandstone of the mesas around them.
+const DECK_GROUND := {"deck_lanes": true, "mesh_size": 12, "maps": SKY_GROUND.maps, "metres": SKY_GROUND.metres, "tint": Color(1.0, 0.90, 0.80)}
+const CROWN_GROUND := {"deck_lanes": true, "cloth_load": true, "mesh_size": 12, "maps": ["w3_braided_net", "w3_sailcloth_canopy"], "metres": [5.0, 22.0], "tint": Color(0.96, 0.92, 0.86)}
 # Broad, straight plates at the lookout, tapering into the haul ruts by the lip.
 const LOOKOUT_DECK := [
-	{"points": [[0, -728], [0, -606]], "width_m": 16.0, "plated": true},
-	{"points": [[0, -690], [-95, -590]], "width_m": 10.0, "plated": true},
+	{"points": [[0, -728], [0, -612]], "width_m": 16.0, "plated": true},
 ]
 # highdraft_scenery reads this per-map park dressing outside the stage rows so park and alpha keep the same keys.
-const LOOKOUT_LAMP := {"post": "hoodoo_post_23", "mount": Vector3(-0.85, 4.5, -2.1), "scale": 4.0}
+const LOOKOUT_LAMP := {"post": "lookout_cairn_2", "mount": Vector3(-0.85, 4.5, -2.1), "scale": 4.0}
 const FLOOR_PATCHES := {
 	"park_dam": {"slickrock": true, "scour": Color(0.72, 0.64, 0.57), "stain": Color(0.88, 0.76, 0.64), "scour_scale": 0.05, "stain_scale": 0.11},
 	"park_flume": {"slickrock": true, "banks": preload("res://assets/park/flume_canyon.gdshaderinc"), "scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
@@ -96,8 +97,9 @@ const FLOOR_PATCHES := {
 		"scour": Color(0.52, 0.60, 0.69), "stain": Color(0.71, 0.76, 0.83), "scour_scale": 0.045, "stain_scale": 0.095},
 	"park_sinkhole": {"ground": SINKHOLE_GROUND, "gallery": BASALT_GALLERY, "cartway": SINKHOLE_CARTWAY,
 		"banks": preload("res://assets/park/sinkhole_strata.gdshaderinc"), "scour": Color(0.61, 0.62, 0.66), "stain": Color(0.82, 0.80, 0.76), "scour_scale": 0.048, "stain_scale": 0.10},
-	"park_islands": {"ground": SKY_GROUND, "aprons": LOOKOUT_DECK, "lookout_lamp": LOOKOUT_LAMP, "scour": Color(0.61, 0.71, 0.78), "stain": Color(0.81, 0.87, 0.96), "scour_scale": 0.05, "stain_scale": 0.11},
-	"park_crown": {"ground": CROWN_GROUND, "banks": preload("res://assets/park/crown_bowl.gdshaderinc"),
+	"park_islands": {"ground": DECK_GROUND, "aprons": LOOKOUT_DECK, "lookout_lamp": LOOKOUT_LAMP,
+		"banks": preload("res://assets/park/highdraft_ground.gdshaderinc"), "scour": Color(0.84, 0.70, 0.58), "stain": Color(0.98, 0.88, 0.76), "scour_scale": 0.05, "stain_scale": 0.11},
+	"park_crown": {"ground": CROWN_GROUND, "banks": preload("res://assets/park/highdraft_ground.gdshaderinc"),
 		"scour": Color(0.68, 0.65, 0.72), "stain": Color(0.86, 0.82, 0.78), "scour_scale": 0.048, "stain_scale": 0.11},
 }
 
@@ -116,11 +118,15 @@ const PARK_PLACEMENTS := {
 		{"id": "sinkhole_bet_crate", "device": "bet_crate", "at": Vector2(-150.0, -460.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_islands": [
-		{"id": "islands_bet_crate", "device": "bet_crate", "at": Vector2(-64.0, -488.0), "face": Vector2(0.0, -1.0)},
+		{"id": "islands_bet_crate", "device": "bet_crate", "at": Vector2(-50.0, -440.0), "face": Vector2(1.0, 0.0)},
 	],
 	"park_crown": [
 		{"id": "crown_bet_crate", "device": "bet_crate", "at": Vector2(-35.0, -620.0), "face": Vector2(0.0, -1.0)},
 	],
+}
+
+const HOUSING_PROPS := {
+	"park_pit": [{"housing": "w2_adit", "at": [0.0, -688.0], "face_yaw_deg": 0.0}],
 }
 
 const PARK_RELIC_SPOTS := {
@@ -128,13 +134,13 @@ const PARK_RELIC_SPOTS := {
 	"park_flume": Vector2(-325.0, -485.0),
 	"park_pit": Vector2(200.0, -160.0),
 	"park_sinkhole": Vector2(-75.0, -395.0),
-	"park_islands": Vector2(-320.0, 112.0),
+	"park_islands": Vector2(-246.0, 86.0),
 	"park_crown": Vector2(38.0, -560.0),
 }
 
 const WORLD_FINDS := {
 	"pit_drill_seep": {
-		"world": 2, "map": "park_pit", "kind": "crack",
+		"world": 2, "map": "park_pit", "kind": "crack", "front": "crust_wall", "housing": "w2_adit",
 		"spots": [{"site": "pit_bench_4", "at": [-138, -12], "face": [1, 0]}, {"site": "pit_bench_3", "at": [-215, -92], "face": [1, 0]}],
 		"name": "Cut Bench Seep",
 		"log": "Pit survey: ground water found the bench cut before the pumps did. Bricked shut; mortar still wet.",
@@ -144,7 +150,7 @@ const WORLD_FINDS := {
 			"text": "Seepage maps every old cut behind the open benches."},
 	},
 	"pit_hoist_radio": {
-		"world": 2, "map": "park_pit", "kind": "radio",
+		"world": 2, "map": "park_pit", "kind": "radio", "front": "caisson_plate", "housing": "w2_column_nook",
 		"spots": [{"site": "pit_bench_3", "at": [236, -98], "face": [-1, 0]}, {"site": "pit_bench_2", "at": [258, -148], "face": [-1, 0]}],
 		"name": "Hoist Shift Wireless",
 		"log": "Hoist house note: spare wireless left humming behind the timber lagging. Crew counted seven knocks and stopped knocking.",
@@ -154,7 +160,7 @@ const WORLD_FINDS := {
 			"text": "The hoist crews left a live set in the closed drift."},
 	},
 	"sinkhole_cenote_seep": {
-		"world": 2, "map": "park_sinkhole", "kind": "crack",
+		"world": 2, "map": "park_sinkhole", "kind": "crack", "front": "crust_wall", "housing": "w2_adit",
 		"spots": [{"site": "main_tube_lower_4", "at": [-112, 126], "face": [1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
 		"name": "Caisson Backwash",
 		"log": "Pump crew chalk: caisson bled sideways into the rock room. Door wedged from inside.",
@@ -164,8 +170,8 @@ const WORLD_FINDS := {
 			"text": "Where the pump caisson lost pressure, the rock opens behind a thin seal."},
 	},
 	"sinkhole_caisson_radio": {
-		"world": 2, "map": "park_sinkhole", "kind": "radio",
-		"spots": [{"site": "bore_apron", "at": [240, 120], "face": [-1, 0]}, {"site": "great_room", "at": [-50, -68], "face": [1, 0]}],
+		"world": 2, "map": "park_sinkhole", "kind": "radio", "front": "caisson_plate", "housing": "w2_column_nook",
+		"spots": [{"site": "bore_apron", "at": [135, 165], "face": [-1, 0]}, {"site": "great_room", "at": [-50, -68], "face": [1, 0]}],
 		"name": "Deep Tube Signal",
 		"log": "Radio check: test carrier repeats every forty seconds inside the sealed bore apron. Signal stronger underground.",
 		"codex": {"id": "dig_tube_radio", "category": "world", "name": "Forty-Second Carrier",
@@ -174,23 +180,23 @@ const WORLD_FINDS := {
 			"text": "Relay technicians walled an emergency repeater behind the lower tube rock."},
 	},
 	"islands_truss_seep": {
-		"world": 3, "map": "park_islands", "kind": "crack",
-		"spots": [{"site": "carve_step_1", "at": [-528, 136], "face": [1, 0]}, {"site": "east_wing", "at": [240, 136], "face": [-1, 0]}],
+		"world": 3, "map": "park_islands", "kind": "crack", "front": "iron_hatch", "housing": "w3_hollow_stone",
+		"spots": [{"site": "net_bowl_deck", "at": [0, 684], "face": [0, -1]}],
 		"name": "Cloud Condensation Pocket",
-		"log": "Lookout note: net mist pools behind the carve step masonry. Warm grease tin left beside the valve.",
+		"log": "Lookout note: net mist pools under the south lip of the bowl. Warm grease tin left beside the valve.",
 		"codex": {"id": "highdraft_truss_seep", "category": "world", "name": "Mist Pocket",
 			"hint": "Wet stone above the cloud deck.",
-			"clue": "A damp cracked face off the carve step or east wing + a ram at speed",
+			"clue": "A damp cracked face on the south lip of the bowl + a ram at speed",
 			"text": "Highdraft rigging shelters collect cloud drip behind loose sandstone."},
 	},
 	"islands_lookout_radio": {
 		"world": 3, "map": "park_islands", "kind": "radio",
-		"spots": [{"site": "carve_step_1", "at": [-344, 136], "face": [1, 0]}, {"site": "net_post_run", "at": [56, 136], "face": [0, -1]}],
+		"spots": [{"site": "kite_roost", "at": [310, -5], "face": [-1, 0]}],
 		"name": "Roost Signal Box",
 		"log": "Tower diary: anemometer radio keeps ticking winds long after the vane snapped off.",
 		"codex": {"id": "highdraft_roost_radio", "category": "world", "name": "Lost Anemometer",
 			"hint": "Clicking wind gauges from inside the island rock.",
-			"clue": "A radio hum off the island fins or catch net + a ram at speed",
+			"clue": "A radio hum from the kite deck + a ram at speed",
 			"text": "The roost watch bricked their spare storm wireless into the mooring anchorage."},
 	},
 	"crown_meander_seep": {

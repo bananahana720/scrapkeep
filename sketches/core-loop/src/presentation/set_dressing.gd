@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -11,7 +12,10 @@ const Features := preload("res://src/world/features.gd")
 const Reach := preload("res://src/world/map_reach.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
+const LitterKits := preload("res://src/presentation/litter_kits.gd")
 const TARGET_AIR_SHADER := preload("res://assets/shaders/target_air.gdshader")
+const DUST_SHADER := preload("res://assets/shaders/air_dust.gdshader")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const KIT_PATH := "res://assets/models/world_one/clutter_kit.glb"
 const ROUTES := "res://src/world/reach_routes.json"
 const KIT_ORDER := ["rock_a", "rock_b", "rock_c", "slab_a", "slab_b", "plate_a", "plate_b", "stub_a", "tuft_a", "tuft_b"]
@@ -30,6 +34,7 @@ static var _route_warned := false
 
 var ctx
 var map_id := ""
+var world_id := 0
 var seed_value := 0
 var batches: Array[MultiMeshInstance3D] = []
 var _materials: Array[ShaderMaterial] = []
@@ -86,8 +91,8 @@ func setup(context) -> void:
 	else:
 		_dress_when_planned = true
 	if Terrain.worker_builds() and not AppShell.headless() and _kit.is_empty() and not _kit_loading and ResourceLoader.exists(KIT_PATH):
-		if ResourceLoader.load_threaded_request(KIT_PATH) == OK:
-			_kit_loading = true
+		BackgroundLoads.request(KIT_PATH)
+		_kit_loading = true
 
 func _stage_entered(_stage: int, _retry: bool) -> void:
 	var started := Time.get_ticks_usec()
@@ -130,11 +135,13 @@ func _build_stage(defer := false) -> void:
 		return
 	_built_for = key
 	map_id = ctx.stages.of(stage).map
+	world_id = int(ctx.stages.of(stage).get("world", 1))
 	seed_value = map_id.hash()
 	_ground = ctx.terrain.ground_callable(stage)
 	if planned.is_empty() and not from_worker:
 		var map = ctx.terrain.map_for(stage)
-		planned = plan(map_rows(map), keepouts(map, stage), _ground, seed_value, _flags())
+		var wid := world_id if (map.get("park") is Dictionary) else 0
+		planned = plan(map_rows(map), keepouts(map, stage), _ground, seed_value, _flags(map_id), [], wid)
 	_keep(key, planned)
 	if defer and Terrain.worker_builds() and not from_kept:
 		_queue_batches(planned)
@@ -144,7 +151,6 @@ func _build_stage(defer := false) -> void:
 		_build_props(planned)
 	if planned.has("dust"):
 		_dust = _batch("DustMotes", _quad(Vector2.ONE), planned.dust, Palette.SAND, true)
-		_dust.material_override.set_shader_parameter("opacity", 0.025)
 		_air_materials.append(_dust.material_override)
 	if planned.has("streaks"):
 		var streaks := _batch("SandStreaks", _quad(Vector2(1.8, 0.10)), planned.streaks, Palette.SAND, true)
@@ -159,11 +165,21 @@ func _queue_batches(planned: Dictionary) -> void:
 	_batch_queue.clear()
 	_entry_skip_frame = Engine.get_process_frames() + 3
 	if planned.has("rock"):
-		if not AppShell.headless() and _kit.is_empty() and not _kit_loading and ResourceLoader.exists(KIT_PATH):
-			if ResourceLoader.load_threaded_request(KIT_PATH) == OK:
+		if planned.has("world_litter"):
+			for cell_key: String in planned.world_litter:
+				var entry: Dictionary = planned.world_litter[cell_key]
+				var lid := String(entry["id"])
+				if LitterKits.has_lods(lid):
+					for lod in 3:
+						_batch_queue.append({"kind": "world_litter", "key": cell_key, "id": lid, "lod": lod})
+				else:
+					_batch_queue.append({"kind": "world_litter", "key": cell_key, "id": lid, "lod": 0})
+		else:
+			if not AppShell.headless() and _kit.is_empty() and not _kit_loading and ResourceLoader.exists(KIT_PATH):
+				BackgroundLoads.request(KIT_PATH)
 				_kit_loading = true
-		for kit_name in KIT_ORDER:
-			_batch_queue.append({"kind": "clutter", "name": kit_name})
+			for kit_name in KIT_ORDER:
+				_batch_queue.append({"kind": "clutter", "name": kit_name})
 		_batch_queue.append({"kind": "rock"})
 	if planned.has("dust"):
 		_batch_queue.append({"kind": "dust"})
@@ -190,7 +206,7 @@ func _step_batch_queue() -> void:
 		return
 	_entry_skip_frame = -1
 	if _kit_loading:
-		var status := ResourceLoader.load_threaded_get_status(KIT_PATH)
+		var status := BackgroundLoads.status(KIT_PATH)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return
 		_settle_kit_load()
@@ -209,6 +225,13 @@ func _step_batch_queue() -> void:
 
 func _run_batch_step(step: Dictionary) -> void:
 	match String(step["kind"]):
+		"world_litter":
+			var cell_key := String(step["key"])
+			var lid := String(step["id"])
+			var lod := int(step["lod"])
+			var entry: Dictionary = _pending_planned.world_litter[cell_key]
+			var suf := LitterKits.lod_suffix(lod) if LitterKits.has_lods(lid) else ""
+			_world_litter_batch("Litter_" + cell_key + suf, lid, entry["buf"], lod)
 		"clutter":
 			var meshes := _kit_meshes()
 			var kit_name := String(step["name"])
@@ -224,7 +247,6 @@ func _run_batch_step(step: Dictionary) -> void:
 			_batch("BrokenRock", _broken_rock, _pending_planned.rock, Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.28), false)
 		"dust":
 			_dust = _batch("DustMotes", _quad(Vector2.ONE), _pending_planned.dust, Palette.SAND, true)
-			_dust.material_override.set_shader_parameter("opacity", 0.025)
 			_air_materials.append(_dust.material_override)
 		"streaks":
 			var streaks := _batch("SandStreaks", _quad(Vector2(1.8, 0.10)), _pending_planned.streaks, Palette.SAND, true)
@@ -237,8 +259,8 @@ func _settle_kit_load() -> void:
 	if not _kit_loading:
 		return
 	_kit_loading = false
-	if ResourceLoader.load_threaded_get_status(KIT_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		var packed := ResourceLoader.load_threaded_get(KIT_PATH) as PackedScene
+	if BackgroundLoads.status(KIT_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		var packed := BackgroundLoads.take(KIT_PATH) as PackedScene
 		if packed != null and _kit.is_empty():
 			_extract_kit_meshes(packed)
 
@@ -269,13 +291,49 @@ func _clear_children() -> void:
 func _key(stage: int, root: Node3D) -> Array:
 	return [stage, ctx.stages.of(stage).map, Preset.current, root.get_instance_id()]
 
-func _flags() -> Dictionary:
+func _flags(park := "") -> Dictionary:
 	var preset: Dictionary = Preset.PRESETS[Preset.current]
-	return {"props": preset.get("set_dressing", false), "dust": preset.get("air_motes", false), "streaks": preset.get("air_streaks", false)}
+	# A park with a gallery is under rock: no wind, so neither dust nor sand hangs or runs in its air.
+	var open_air: bool = not ParkDefs.FLOOR_PATCHES.get(park, {}).has("gallery")
+	return {"props": preset.get("set_dressing", false), "dust": open_air and preset.get("air_motes", false),
+		"streaks": open_air and preset.get("air_streaks", false)}
 
 static func map_rows(map) -> Dictionary:
+	var work: Array[Vector2] = []
+	var lane_mask := {}
+	if "park" in map and map.park is Dictionary:
+		var worked_ids := {}
+		for key in ["home_rows", "contraption_rows", "activity_rows"]:
+			for entry in map.park.get(key, []):
+				if entry is Dictionary and entry.has("site"):
+					worked_ids[String(entry["site"])] = true
+		for slot in map.gate_slots:
+			_add_work_site(work, slot.at)
+		for site in map.activity_sites:
+			_add_work_site(work, site.at)
+		for row in map.park.get("park_rows", []):
+			if not (row is Dictionary):
+				continue
+			var rid := String(row.get("id", ""))
+			var recipe := String(row.get("recipe", ""))
+			var element := String(row.get("element", ""))
+			var authored := recipe != "" and recipe != "scatter" and recipe != "ground" and not recipe.begins_with("greybox") and element not in ["ground", "anchor_field", "bank", "drop", "sky_island"]
+			if not worked_ids.has(rid) and not authored:
+				continue
+			var at_arr = row.get("at", [])
+			if at_arr is Array and at_arr.size() >= 2:
+				_add_work_site(work, Vector2(float(at_arr[0]), float(at_arr[1])))
+		if "path" in map and not String(map.path).is_empty():
+			lane_mask = ParkMap.lane_mask_for(map.path, map.park)
 	return {"play_rect": map.play_rect, "scatter": map.scatter.duplicate(true), "structures": structure_points(map),
-		"sky_below": map.sky_below()}
+		"work_sites": work, "lane_mask": lane_mask, "sky_below": map.sky_below()}
+
+
+static func _add_work_site(work: Array[Vector2], at: Vector2) -> void:
+	for existing in work:
+		if existing.distance_to(at) < 10.0:
+			return
+	work.append(at)
 
 func _take_plan(key: Array) -> Dictionary:
 	if _prep.is_empty() or _prep.key != key:
@@ -313,15 +371,16 @@ func _prepare_next() -> void:
 	var keep := keepouts(map, next)
 	var ground: Callable = terrain.ground_callable(next)
 	var seed_next: int = String(ctx.stages.of(next).map).hash()
-	var flags := _flags()
+	var wid: int = int(ctx.stages.of(next).get("world", 1)) if ("park" in map and map.park is Dictionary) else 0
+	var flags := _flags(String(ctx.stages.of(next).map))
 	var out := {}
 	var stop := [false]
 	_prep = {"key": key, "out": out, "stop": stop,
-		"task": WorkerThreadPool.add_task(_plan_task.bind(rows, keep, ground, seed_next, flags, stop, out), false, "set dressing plan")}
+		"task": WorkerThreadPool.add_task(_plan_task.bind(rows, keep, ground, seed_next, flags, stop, out, wid), false, "set dressing plan")}
 
 
-static func _plan_task(rows: Dictionary, keep: Array, ground: Callable, seed_next: int, flags: Dictionary, stop: Array, out: Dictionary) -> void:
-	out.merge(plan(rows, keep, ground, seed_next, flags, stop))
+static func _plan_task(rows: Dictionary, keep: Array, ground: Callable, seed_next: int, flags: Dictionary, stop: Array, out: Dictionary, wid := 0) -> void:
+	out.merge(plan(rows, keep, ground, seed_next, flags, stop, wid))
 
 func _exit_tree() -> void:
 	_settle_kit_load()
@@ -334,7 +393,7 @@ func _exit_tree() -> void:
 static func release_shared() -> void:
 	_broken_rock = null
 
-static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: int, flags: Dictionary, stop: Array = []) -> Dictionary:
+static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: int, flags: Dictionary, stop: Array = [], wid := 0) -> Dictionary:
 	var p := Plan.new()
 	p.rng.seed = seed_number
 	p.ground = ground
@@ -345,30 +404,64 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 		return out
 	if flags.props:
 		var rect: Rect2 = map.play_rect
-		var clusters := _cluster_centres(p, map, rect, rows)
-		var lists := {}
-		for kit_name in KIT_ORDER:
-			lists[kit_name] = []
-		for centre: Vector2 in clusters:
-			if p.stopped():
-				return out
-			_place_cluster(p, centre, rect, rows, lists)
-		out.clutter = {}
-		for kit_name in KIT_ORDER:
-			out.clutter[kit_name] = _instance_buffer(p, lists[kit_name], "")
-		var rocks := []
-		for i in 700:
-			if p.stopped():
-				return out
-			var x := p.rng.randf_range(-192.0, 192.0)
-			var z := p.rng.randf_range(-192.0, 192.0)
-			var at := Vector2(x, z)
-			if rect.grow(10.0).has_point(at) or _normal(p, x, z).y >= Tuning.MAX_SLOPE_DOT or not _near_flat(p, at):
-				continue
-			var size := p.rng.randf_range(0.75, 1.9)
-			var tr := Transform3D(Basis(Vector3.UP, p.rng.randf_range(0.0, TAU)) * Basis.from_scale(Vector3(size, size * 0.7, size * 0.8)), p.ground.call(x, z, size * 0.15))
-			rocks.append(tr)
-		out.rock = _instance_buffer(p, rocks, "shade")
+		if wid > 0:
+			var wkit := LitterKits.kit_for(wid)
+			var lane_mask: Dictionary = map.get("lane_mask", {})
+			var cells := {}
+			var fans := _cliff_fans(p, rect, rows)
+			for fan: Dictionary in fans:
+				if p.stopped():
+					return out
+				_place_world_fan(p, fan, rect, rows, wkit, cells, lane_mask)
+			# Scrap lies ONLY in touching piles (5-15 pieces with one big piece) at worked sites,
+			# spaced so piles stay distinct heaps rather than continuous clutter across a district.
+			var work_sites: Array = map.get("work_sites", [])
+			var pile_spots: Array[Vector2] = []
+			for wp: Vector2 in work_sites:
+				if p.stopped():
+					return out
+				var too_close := false
+				for used in pile_spots:
+					if used.distance_to(wp) < 36.0:
+						too_close = true
+						break
+				if too_close:
+					continue
+				if _place_scrap_pile(p, wp, rect, rows, wkit, cells):
+					pile_spots.append(wp)
+			var cell_keys := cells.keys()
+			cell_keys.sort()
+			out.world_litter = {}
+			for cell_key: String in cell_keys:
+				var entry: Dictionary = cells[cell_key]
+				out.world_litter[cell_key] = {"id": entry["id"], "buf": _instance_buffer(p, entry["list"], "")}
+			out.clutter = {}
+			out.rock = PackedFloat32Array()
+		else:
+			var clusters := _cluster_centres(p, map, rect, rows)
+			var lists := {}
+			for kit_name in KIT_ORDER:
+				lists[kit_name] = []
+			for centre: Vector2 in clusters:
+				if p.stopped():
+					return out
+				_place_cluster(p, centre, rect, rows, lists)
+			out.clutter = {}
+			for kit_name in KIT_ORDER:
+				out.clutter[kit_name] = _instance_buffer(p, lists[kit_name], "")
+			var rocks := []
+			for i in 700:
+				if p.stopped():
+					return out
+				var x := p.rng.randf_range(-192.0, 192.0)
+				var z := p.rng.randf_range(-192.0, 192.0)
+				var at := Vector2(x, z)
+				if rect.grow(10.0).has_point(at) or _normal(p, x, z).y >= Tuning.MAX_SLOPE_DOT or not _near_flat(p, at):
+					continue
+				var size := p.rng.randf_range(0.75, 1.9)
+				var tr := Transform3D(Basis(Vector3.UP, p.rng.randf_range(0.0, TAU)) * Basis.from_scale(Vector3(size, size * 0.7, size * 0.8)), p.ground.call(x, z, size * 0.15))
+				rocks.append(tr)
+			out.rock = _instance_buffer(p, rocks, "shade")
 	if flags.dust:
 		var transforms := []
 		for i in 160:
@@ -406,6 +499,17 @@ static func _instance_buffer(p: Plan, transforms: Array, extra: String) -> Packe
 	return buffer
 
 func _build_props(planned: Dictionary) -> void:
+	if planned.has("world_litter"):
+		for cell_key: String in planned.world_litter:
+			var entry: Dictionary = planned.world_litter[cell_key]
+			var lid := String(entry["id"])
+			var buf: PackedFloat32Array = entry["buf"]
+			if LitterKits.has_lods(lid):
+				for lod in 3:
+					_world_litter_batch("Litter_" + cell_key + LitterKits.lod_suffix(lod), lid, buf, lod)
+			else:
+				_world_litter_batch("Litter_" + cell_key, lid, buf, 0)
+		return
 	var meshes := _kit_meshes()
 	for kit_name in KIT_ORDER:
 		_clutter_batch("Clutter_" + kit_name, meshes.get(kit_name), planned.clutter[kit_name])
@@ -417,6 +521,27 @@ func _build_props(planned: Dictionary) -> void:
 		pebble.rings = 3
 		_broken_rock = _broken_mesh(pebble)
 	_batch("BrokenRock", _broken_rock, planned.rock, Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.28), false)
+
+
+func _world_litter_batch(label: String, lid: String, buffer: PackedFloat32Array, lod := 0) -> MultiMeshInstance3D:
+	var mesh := LitterKits.load_mesh(lid, lod)
+	if mesh == null or buffer.is_empty():
+		return null
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = mesh
+	multi.instance_count = buffer.size() / 12
+	multi.buffer = buffer
+	var view := MultiMeshInstance3D.new()
+	view.name = label
+	view.multimesh = multi
+	view.set_meta("instance_buffer", buffer)
+	view.set_meta("clutter", true)
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	LitterKits.dress_batch(lid, view, lod)
+	add_child(view)
+	batches.append(view)
+	return view
 
 static func _quad(size: Vector2) -> QuadMesh:
 	var mesh := QuadMesh.new()
@@ -454,7 +579,7 @@ static func _cluster_centres(p: Plan, map: Dictionary, rect: Rect2, rows: Array)
 	for point in map.structures:
 		_try_centre(p, centres, point, rect, rows, 4.0)
 	for row in rows:
-		if not row.ride:
+		if not row.ride or row.get("no_edge", false):
 			continue
 		var points: PackedVector2Array = row.points
 		for i in points.size() - 1:
@@ -493,6 +618,208 @@ static func _at_cliff_foot(p: Plan, at: Vector2) -> bool:
 			if _normal(p, probe.x, probe.y).y < 0.6:
 				return true
 	return false
+
+static func _near_ride_line(rows: Array, at: Vector2, dist_m := 14.0, lane_mask := {}) -> bool:
+	for row in rows:
+		if row.get("ride", false) and distance_to_row(row, at) < dist_m:
+			return true
+	if not lane_mask.is_empty():
+		var cells: PackedByteArray = lane_mask["cells"]
+		var side := int(lane_mask["side"])
+		var step := float(lane_mask["step"])
+		var half := float(lane_mask["half"])
+		var r := maxi(1, ceili(dist_m / step))
+		var ci := clampi(roundi((at.x + half) / step), 0, side - 1)
+		var cj := clampi(roundi((at.y + half) / step), 0, side - 1)
+		var dist_sq := dist_m * dist_m
+		for j in range(maxi(0, cj - r), mini(side - 1, cj + r) + 1):
+			var dz := (-half + step * j) - at.y
+			for i in range(maxi(0, ci - r), mini(side - 1, ci + r) + 1):
+				if cells[j * side + i] == 0:
+					continue
+				var dx := (-half + step * i) - at.x
+				if dx * dx + dz * dz < dist_sq:
+					return true
+	return false
+
+
+static func _cliff_fans(p: Plan, rect: Rect2, rows: Array) -> Array[Dictionary]:
+	# Find wall/steep-slope feet across the park, with outward direction pointing into the flat.
+	# Start fans 5 m beyond the wall foot (where the cliffs skirt ends) and run out to 25 m.
+	var fans: Array[Dictionary] = []
+	var spacing := 22.0
+	var max_fans := 90
+	for _i in 35000:
+		if fans.size() >= max_fans or p.stopped():
+			break
+		var at := Vector2(p.rng.randf_range(rect.position.x + 8.0, rect.end.x - 8.0), p.rng.randf_range(rect.position.y + 8.0, rect.end.y - 8.0))
+		if _normal(p, at.x, at.y).y < 0.88 or p.over_sky(at.x, at.y):
+			continue
+		var wall_dir := _steep_wall_dir(p, at)
+		if wall_dir == Vector2.ZERO:
+			continue
+		var too_close := false
+		for existing in fans:
+			if (existing["at"] as Vector2).distance_to(at) < spacing:
+				too_close = true
+				break
+		if too_close:
+			continue
+		# Skip feet whose flat toe runs straight into a keepout immediately at the start of the fan.
+		var out_dir := -wall_dir
+		if blocked(rows, at + out_dir * 6.0, 2.0) != "":
+			continue
+		fans.append({"at": at, "out": out_dir})
+	return fans
+
+
+static func _steep_wall_dir(p: Plan, at: Vector2) -> Vector2:
+	# Return unit vector toward the steepest wall face within 3..9 m (zero if none).
+	var best_ny := 0.62
+	var best_dir := Vector2.ZERO
+	for k in 8:
+		var d := Vector2.from_angle(k * TAU / 8.0)
+		for reach: float in [3.0, 6.0, 9.0]:
+			var probe: Vector2 = at + d * reach
+			var ny := _normal(p, probe.x, probe.y).y
+			if ny < best_ny:
+				best_ny = ny
+				best_dir = d
+	return best_dir
+
+
+static func _append_cell_xf(cells: Dictionary, id: String, xf: Transform3D) -> void:
+	var cx := floori(xf.origin.x / LitterKits.CELL_M)
+	var cz := floori(xf.origin.z / LitterKits.CELL_M)
+	var key := "%s@%d,%d" % [id, cx, cz]
+	if not cells.has(key):
+		cells[key] = {"id": id, "list": []}
+	(cells[key]["list"] as Array).append(xf)
+
+
+static func _cell_pick(pool: Array, foot: Vector2, seed_offset: int) -> String:
+	var cx := floori(foot.x / LitterKits.CELL_M)
+	var cz := floori(foot.y / LitterKits.CELL_M)
+	var h := absi(cx * 73856093 ^ cz * 19349663 ^ seed_offset * 83492791)
+	if pool.size() <= 2:
+		return String(pool[h % pool.size()])
+	return String(pool[(h + (seed_offset % 2)) % pool.size()])
+
+
+static func _place_world_fan(p: Plan, fan: Dictionary, rect: Rect2, rows: Array, kit: Dictionary, cells: Dictionary, lane_mask := {}) -> void:
+	var foot: Vector2 = fan["at"]
+	var out_dir: Vector2 = fan["out"]
+	var base_ang := out_dir.angle()
+	var placed: Array = []
+	var anchors: Array = kit.anchors
+	var mids: Array = kit.mid
+	var smalls: Array = kit.small
+	var tufts: Array = kit.tufts
+	if anchors.is_empty():
+		return
+	# Pick up to 2 rock variants per 100 m cell so MultiMesh batch counts stay lean while neighbouring cells still vary.
+	var c_anchors := [_cell_pick(anchors, foot, 1), _cell_pick(anchors, foot, 2)]
+	var c_mids := [_cell_pick(mids, foot, 3), _cell_pick(mids, foot, 4)]
+	var c_smalls := [_cell_pick(smalls, foot, 5), _cell_pick(smalls, foot, 6)]
+	# 1. Fine stuff / scree right beyond the cliffs skirt (5..11 m out), dense.
+	for _i in p.rng.randi_range(5, 8):
+		var pool: Array = tufts if (not tufts.is_empty() and p.rng.randf() < 0.25) else c_smalls
+		var sm_id: String = pool[p.rng.randi() % pool.size()]
+		for _a in 4:
+			var at := foot + Vector2.from_angle(base_ang + p.rng.randf_range(-0.68, 0.68)) * p.rng.randf_range(5.0, 11.5)
+			if _place_world_piece(p, sm_id, at, rect, rows, cells, placed, _near_ride_line(rows, at, 14.0, lane_mask), 0.65):
+				break
+	# 2. Middle stones fanning further out (10..17 m), thinning.
+	for _i in p.rng.randi_range(3, 5):
+		var mid_id: String = c_mids[p.rng.randi() % c_mids.size()]
+		for _a in 4:
+			var at := foot + Vector2.from_angle(base_ang + p.rng.randf_range(-0.62, 0.62)) * p.rng.randf_range(10.0, 17.5)
+			if _place_world_piece(p, mid_id, at, rect, rows, cells, placed, _near_ride_line(rows, at, 14.0, lane_mask), 0.68):
+				break
+	# 3. Biggest blocks furthest out (15..25 m), each accompanied by 2-4 smaller stones so none sit alone.
+	for _b in p.rng.randi_range(1, 2):
+		var block_at := foot + Vector2.from_angle(base_ang + p.rng.randf_range(-0.55, 0.55)) * p.rng.randf_range(15.0, 25.0)
+		var near_line := _near_ride_line(rows, block_at, 14.0, lane_mask)
+		var pool: Array = c_mids if near_line else c_anchors
+		var bid: String = pool[p.rng.randi() % pool.size()]
+		if not _place_world_piece(p, bid, block_at, rect, rows, cells, placed, near_line, 0.72):
+			continue
+		var reach: float = placed[-1].z
+		for _s in p.rng.randi_range(2, 4):
+			var sid: String = c_smalls[p.rng.randi() % c_smalls.size()]
+			for _a in 3:
+				var sat := block_at + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * (reach + p.rng.randf_range(0.2, 2.2))
+				if _place_world_piece(p, sid, sat, rect, rows, cells, placed, _near_ride_line(rows, sat, 14.0, lane_mask), 0.60):
+					break
+
+
+static func _place_scrap_pile(p: Plan, site: Vector2, rect: Rect2, rows: Array, kit: Dictionary, cells: Dictionary) -> bool:
+	var scrap_pool: Array = kit.scrap
+	var big_pool: Array = kit.get("big_scrap", scrap_pool)
+	if scrap_pool.is_empty():
+		return false
+	var anchor := Vector2.INF
+	for _a in 8:
+		var cand := site + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * p.rng.randf_range(6.5, 16.0)
+		if rect.grow(-4.0).has_point(cand) and _normal(p, cand.x, cand.y).y >= 0.88 and blocked(rows, cand, 2.0) == "":
+			anchor = cand
+			break
+	if anchor == Vector2.INF:
+		return false
+	var placed: Array = []
+	var pile_cells := {}
+	var big_id: String = big_pool[p.rng.randi() % big_pool.size()]
+	if not _place_world_piece(p, big_id, anchor, rect, rows, pile_cells, placed, false, 0.22):
+		return false
+	# Pack 4..14 more pieces right up against the big piece so they touch in a single pile (5..15 total).
+	var extras := p.rng.randi_range(4, 14)
+	for _i in extras:
+		var sid: String = scrap_pool[p.rng.randi() % scrap_pool.size()]
+		for _a in 6:
+			var ref: Vector3 = placed[p.rng.randi() % placed.size()]
+			var ref_pos := Vector2(ref.x, ref.y)
+			var at := ref_pos + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * p.rng.randf_range(0.35, ref.z * 0.95 + 0.55)
+			if _place_world_piece(p, sid, at, rect, rows, pile_cells, placed, false, 0.22):
+				break
+	if placed.size() < 5:
+		return false
+	for key: String in pile_cells:
+		if not cells.has(key):
+			cells[key] = {"id": pile_cells[key]["id"], "list": []}
+		(cells[key]["list"] as Array).append_array(pile_cells[key]["list"])
+	return true
+
+
+static func _place_world_piece(p: Plan, id: String, at: Vector2, rect: Rect2, rows: Array, cells: Dictionary, placed: Array, cap_low: bool, min_sep_frac := 0.72) -> bool:
+	if not LitterKits.SPECS.has(id):
+		return false
+	var spec: Array = LitterKits.SPECS[id]
+	var scale_u := p.rng.randf_range(0.75, 1.24)
+	var height_m: float = float(spec[2]) * scale_u
+	if cap_low and height_m > 0.58:
+		return false
+	var footprint: float = float(spec[1]) * scale_u
+	if not rect.grow(-4.0).has_point(at) or _normal(p, at.x, at.y).y < 0.85 or blocked(rows, at, footprint) != "" or p.over_sky(at.x, at.y):
+		return false
+	for other: Vector3 in placed:
+		if Vector2(other.x, other.y).distance_to(at) < (other.z + footprint) * min_sep_frac:
+			return false
+	var basis := Basis(Vector3.UP, p.rng.randf_range(0.0, TAU))
+	if String(spec[5]) == "rock":
+		basis = basis * Basis(Vector3.RIGHT, p.rng.randf_range(-0.07, 0.07)) * Basis(Vector3.FORWARD, p.rng.randf_range(-0.07, 0.07))
+	elif String(spec[5]) == "scrap" and min_sep_frac < 0.4:
+		# Leaning slightly inside a scrap heap so pieces touch naturally.
+		basis = basis * Basis(Vector3.RIGHT, p.rng.randf_range(-0.14, 0.14)) * Basis(Vector3.FORWARD, p.rng.randf_range(-0.14, 0.14))
+	basis = basis.scaled_local(Vector3.ONE * scale_u)
+	var low := (p.ground.call(at.x, at.y, 0.0) as Vector3).y
+	for k in 4:
+		var spot: Vector2 = at + Vector2.from_angle(k * TAU / 4.0) * footprint * 0.65
+		low = minf(low, (p.ground.call(spot.x, spot.y, 0.0) as Vector3).y)
+	var sink_m: float = float(spec[3]) * height_m
+	_append_cell_xf(cells, id, Transform3D(basis, Vector3(at.x, low - sink_m, at.y)))
+	placed.append(Vector3(at.x, at.y, footprint))
+	return true
+
 
 static func _place_cluster(p: Plan, centre: Vector2, rect: Rect2, rows: Array, lists: Dictionary) -> void:
 	var placed: Array = []
@@ -538,7 +865,16 @@ static func keepouts(map, stage: int) -> Array:
 		rows.append(_row("scrap line", line, 3.0, true))
 	for kicker in map.kickers:
 		var dir: Vector2 = kicker.dir
-		rows.append(_row("kicker ramp", [kicker.at - dir * float(kicker.get("length", Reach.KICKER_LENGTH)), kicker.at + dir * 5.0], float(kicker.width) * 0.5 + 3.0, true))
+		var width := float(kicker.width)
+		var klen := float(kicker.get("length", Reach.KICKER_LENGTH))
+		if width > 40.0:
+			# Full-width step lips run transversely; a radius = width/2 circle would wipe the whole map.
+			var perp := Vector2(-dir.y, dir.x)
+			var lip := _row("kicker ramp", [kicker.at - perp * width * 0.5, kicker.at + perp * width * 0.5], klen * 0.5 + 4.0, true)
+			lip["no_edge"] = true
+			rows.append(lip)
+		else:
+			rows.append(_row("kicker ramp", [kicker.at - dir * klen, kicker.at + dir * 5.0], width * 0.5 + 3.0, true))
 	for slot in map.gate_slots:
 		rows.append(_row("reward gate slot", [slot.at], 6.0))
 	for site in map.activity_sites:
@@ -554,25 +890,9 @@ static func keepouts(map, stage: int) -> Array:
 			var ramp := Stamps.frame(row)
 			var half_run: Vector2 = ramp.along * ramp.length * 0.5
 			rows.append(_row("talus ramp", [ramp.at - half_run, ramp.at + half_run], ParkMap.LANE_REACH_M))
-		for el in map.park.get("elements", []):
-			if not (el is Dictionary):
-				continue
-			var kind := String(el.get("element", ""))
-			if kind == "ground" or kind == "anchor_field":
-				continue
-			var at_arr = el.get("at", [])
-			var sz_arr = el.get("size", [])
-			if at_arr is Array and at_arr.size() >= 2:
-				var rad := 6.0
-				if sz_arr is Array and sz_arr.size() >= 3:
-					rad = maxf(float(sz_arr[0]), float(sz_arr[2])) * 0.5 + 3.0
-				rows.append(_row("park element " + String(el.get("id", kind)), [Vector2(float(at_arr[0]), float(at_arr[1]))], rad))
-		for site_row in map.park.get("sites", []):
-			if site_row is Dictionary:
-				var at_s = site_row.get("at", [])
-				if at_s is Array and at_s.size() >= 2:
-					var fp := float(site_row.get("footprint_m", 12.0)) * 0.5 + 4.0
-					rows.append(_row("park site", [Vector2(float(at_s[0]), float(at_s[1]))], fp))
+		for group in map.park.get("smash_rows", []):
+			for spot in group["at"]:
+				rows.append(_row("thing to smash", [Vector2(float(spot[0]), float(spot[1]))], 6.0))
 	if map.get_script() == Reach:
 		rows.append_array(pilot_rows(load_routes()))
 		rows.append(_arc_row("sweeper ramp", Reach.SWEEP_CENTRE, Reach.SWEEP_ARC, Reach.SWEEP_WIDTH + Reach.SWEEP_BANK, Reach.SWEEP_FROM, Reach.SWEEP_TO))
@@ -690,6 +1010,8 @@ func _batch(label: String, mesh: Mesh, buffer: PackedFloat32Array, color: Color,
 	multi.buffer = buffer
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/shaders/target_air.gdshader") if air else preload("res://assets/shaders/target_dressing.gdshader")
+	if label == "DustMotes":
+		material.shader = DUST_SHADER
 	material.set_shader_parameter("base_color", color)
 	var view := MultiMeshInstance3D.new()
 	view.name = label
@@ -744,7 +1066,7 @@ func _process(delta: float) -> void:
 	last_process_frame = Engine.get_process_frames()
 
 func _work(delta: float) -> void:
-	if _kit_loading and ResourceLoader.load_threaded_get_status(KIT_PATH) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	if _kit_loading and BackgroundLoads.status(KIT_PATH) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		_settle_kit_load()
 		if not _active:
 			return

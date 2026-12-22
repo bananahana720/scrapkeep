@@ -6,6 +6,7 @@ signal fracture(at: Vector3)
 signal called(at: Vector3, burnt: float)
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const HitMarks := preload("res://src/core/hit_marks.gd")
 const Rig := preload("res://src/world/events/perch_rig.gd")
 const Mind := preload("res://src/combat/warden_mind.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
@@ -91,6 +92,8 @@ var _whole := {}
 
 func start(hand, carry, terrain, rows) -> void:
 	_hand = hand
+	# The bolt shows the hit. No word or number stands before it.
+	hand.set_meta(HitMarks.QUIET, true)
 	_carry = carry
 	_terrain = terrain
 	_rows = rows

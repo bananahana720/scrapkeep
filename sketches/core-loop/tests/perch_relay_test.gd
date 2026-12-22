@@ -179,6 +179,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	arena.add_child(mast)
 	relay.inside_foot = mast
 	relay.start(hand, carry, bowl, rows)
+	t.check("the bolt shows the hit: no word or number over it", hand.has_meta(preload("res://src/boss/boss_rules.gd").QUIET_HITS))
 	t.check("the climbed spire stands whole at the start", rows.landmark.is_visible_in_tree() and rows.landmark.scale == Vector3.ONE and rows.part("foot").visible)
 	t.check("its 15 m foot leaves every way between two posts free", [[0, 1], [1, 2], [2, 0]].all(func(way):
 		var from := _foot(spec, way[0])

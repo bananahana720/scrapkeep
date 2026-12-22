@@ -5,9 +5,15 @@ assets/music_ace/**/*.ogg
 assets/music_ace/.gdignore
 !assets/textures/*.webp.import
 !assets/textures/pbr/*.png.import
+!assets/textures/rubble/*.jpg.import
 !assets/textures/surfaces/*.webp.import
 !assets/textures/fx/*.png.import
 !assets/textures/ui/*.png.import
+!assets/textures/camp/*.png.import
+!assets/models/camp/*_face.png.import
+!assets/models/camp/story/*_enamel.png.import
+!assets/models/rubble/*_albedo.jpg.import
+!assets/textures/rubble/*.jpg.import
 !assets/cosmetics/decals/*.png.import
 !assets/models/warden_mantle_*.png.import
 !assets/models/world_one/dw_*.png.import
@@ -17,6 +23,8 @@ assets/music_ace/.gdignore
 !assets/models/pilot_*_anim.glb.import
 # Park dressing kit GLBs use our own LODs: Godot's automatic mesh LOD generation is off (Dressing lane, 2026-10-19).
 !assets/models/park/props/*/*.glb.import
+# Plants: leaf sheets need mipmaps and BPTC, and their GLBs carry their own detail steps (automatic mesh LOD off).
+!assets/plants/*.import
 # Local evidence (tools write here; the repo-root artifacts/local/ rule does not reach this folder).
 artifacts/local/
 .mcp/
