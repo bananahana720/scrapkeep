@@ -125,7 +125,9 @@ var might := 0.0
 const MIGHT_GLYPH := 0.15
 var heat := 0.0
 const HEAT_GLYPH := Color(1.0, 0.5, 0.12)
-var trails := true
+# The speed ribbons and the slivers along them. Off: beside a boosting or landing ball they read as two
+# feathers dropping seeds.
+var trails := false
 var pops := PopGate.new()
 var kill_mark: KillMark
 var hero_fx: HeroFx
