@@ -339,7 +339,9 @@ func show_next() -> void:
 	var id := String(item[6]).trim_prefix("set:").trim_prefix("part:")
 	_equipment = EquipmentAtlas.for_id(id)
 	_ingredients = ingredients(id) if _equipment != null and style == "card" else []
-	_pictures = CluePictures.pair(String(clue_of.call(id))) if clue_of.is_valid() and _ingredients.is_empty() else [] as Array[String]
+	_pictures = []
+	if clue_of.is_valid() and _ingredients.is_empty():
+		_pictures.assign(CluePictures.pair(String(clue_of.call(id))))
 	_icon.texture = _equipment if _equipment != null else CodexStyle.icon(item[1], item[7])
 	if _equipment != null and style == "banner":
 		# Keep the same landing space when the emblem replaces the category line.
