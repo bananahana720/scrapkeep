@@ -3,7 +3,10 @@ render_mode unshaded, fog_disabled, shadows_disabled;
 
 // Land beyond a park's edge, 0.8 to 12 km out. Slopes, sun shadow and open sky come
 // from maps made with the heights (tools/far_land.py).
-uniform sampler2D form : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2DArray shape : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2DArray clear : filter_linear_mipmap, repeat_disable;
+uniform float shape_layer = 0.0;
+uniform float clear_layer = 0.0;
 uniform float half_m = 3072.0;
 uniform vec3 sun_way = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_colour : source_color = vec3(1.0, 0.85, 0.65);
@@ -13,14 +16,18 @@ uniform float sky_energy = 0.4;
 uniform vec3 bounce_colour : source_color = vec3(0.75, 0.45, 0.30);
 uniform vec3 plant_colour : source_color = vec3(0.27, 0.26, 0.17);
 uniform float plant_share = 0.55;
+uniform float cloud_shade = 0.6;
+uniform vec2 cloud_wind = vec2(9.0, 4.0);
 #include "res://assets/shaders/far_air.gdshaderinc"
 #include "res://assets/shaders/world_surface.gdshaderinc"
 #include "res://assets/shaders/far_depth.gdshaderinc"
 #include "res://assets/shaders/far_cloud.gdshaderinc"
 
 varying vec3 place;
+varying vec2 own;
 
 void vertex() {
+	own = VERTEX.xz;
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	POSITION = far_place(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), PROJECTION_MATRIX);
 }
@@ -37,11 +44,15 @@ vec3 mean(float layer) {
 }
 
 void fragment() {
-	vec4 map = texture(form, place.xz / (2.0 * half_m) + 0.5);
+	// Two parks share a ring, turned, so its slopes turn with it. The sun is each park's own.
+	vec2 at = own / (2.0 * half_m) + 0.5;
 	vec3 n;
-	n.xz = map.rg * 2.0 - 1.0;
+	n.x = texture(shape, vec3(at, shape_layer)).r * 2.0 - 1.0;
+	n.z = texture(shape, vec3(at, shape_layer + 1.0)).r * 2.0 - 1.0;
 	n.y = sqrt(max(0.02, 1.0 - dot(n.xz, n.xz)));
-	n = normalize(n);
+	n = normalize(mat3(MODEL_MATRIX) * n);
+	float open_sky = texture(shape, vec3(at, shape_layer + 2.0)).r;
+	float clearing = texture(clear, vec3(place.xz / (2.0 * half_m) + 0.5, clear_layer)).r;
 	float face = smoothstep(0.17, 0.40, 1.0 - n.y);
 	float pixel = max(length(fwidth(place.xz)), fwidth(place.y));
 	// Beds run nearly level through every wall and lean a little across the land.
@@ -76,10 +87,14 @@ void fragment() {
 	vec3 base = mix(floor_c, rock, face);
 	// Cracks and ledges too small for the map tip the light.
 	float relief = (wall.a - 0.5) * face;
-	float sun = smoothstep(0.40, 0.60, map.b) * max(dot(n, sun_way) + relief * 0.35, 0.0);
-	float open = map.a * (0.60 + 0.40 * n.y) * (1.0 + 0.5 * relief);
+	float sun = smoothstep(0.40, 0.60, clearing) * max(dot(n, sun_way) + relief * 0.35, 0.0);
+	// Shadows of the clouds wander over the land, not over the park or its rim.
+	vec2 sail = place.xz - cloud_wind * TIME;
+	float cloud = 0.68 * world_patch(sail / 1700.0) + 0.24 * world_patch(sail / 520.0) + 0.08 * world_patch(sail / 170.0);
+	sun *= 1.0 - cloud_shade * smoothstep(0.52, 0.64, cloud) * smoothstep(900.0, 1700.0, length(place.xz));
+	float open = open_sky * (0.60 + 0.40 * n.y) * (1.0 + 0.5 * relief);
 	vec3 light = sun_colour * sun_energy * sun + sky_colour * sky_energy * open
-			+ bounce_colour * sun_colour * sun_energy * 0.10 * map.a * (1.0 - 0.7 * n.y);
+			+ bounce_colour * sun_colour * sun_energy * 0.10 * open_sky * (1.0 - 0.7 * n.y);
 	vec3 toward = normalize(place - CAMERA_POSITION_WORLD);
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place);
 	vec3 seen = base * light;

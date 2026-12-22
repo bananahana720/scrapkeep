@@ -9,17 +9,24 @@ type="CompressedTexture2D"
 
 [params]
 
-compress/mode={mode}
-compress/high_quality={fine}
+compress/mode=0
 compress/hdr_compression=0
 compress/normal_map=0
-mipmaps/generate={mips}
+mipmaps/generate=false
 roughness/mode=0
 process/fix_alpha_border=false
 process/premult_alpha=false
 process/hdr_as_srgb=false
 process/size_limit=0
 detect_3d/compress_to=0
+"""
+RAW = """[remap]
+
+importer="image"
+type="Image"
+
+[params]
+
 """
 MODEL = """[remap]
 
@@ -44,7 +51,6 @@ def settings(path, kind):
         return
     note.write_text({
         "model": MODEL,
-        "form": PICTURE.format(mode=2, fine="true", mips="true"),
-        "one": PICTURE.format(mode=2, fine="false", mips="false"),
-        "exact": PICTURE.format(mode=0, fine="false", mips="false"),
+        "raw": RAW,
+        "exact": PICTURE,
     }[kind])

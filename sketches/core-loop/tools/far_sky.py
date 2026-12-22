@@ -3,7 +3,7 @@
   python far_sky.py <name> <scan.hdr>     Radiance equirect, 8192 x 4096
 
 The scan is split in two. A small HDR picture holds colour and the smooth fall of
-light. A large one-channel picture holds how far each fine point departs from it, in
+light. A large grey picture holds how far each fine point departs from it, in
 stops, so clouds stay crisp without storing every pixel in HDR and clear sky cannot band.
 Rows run from 64 degrees above the horizon to 2 below. The sun's disc is cut out,
 the shader draws it where the stage's light stands. Prints the sun's bearing in the scan.
@@ -99,13 +99,11 @@ def main(name, path):
     stops = np.log2(np.maximum(fine, 1e-5) / np.maximum(under, 1e-5))
     code = np.clip(stops / (2 * STOPS) + 0.5, 0, 1)
     OUT.mkdir(parents=True, exist_ok=True)
-    picture = np.zeros((FINE[1], FINE[0], 3), np.uint8)
-    picture[..., 0] = (code * 255 + 0.5).astype(np.uint8)
-    Image.fromarray(picture).save(OUT / f"{name}_fine.png", optimize=True)
+    Image.fromarray((code * 255 + 0.5).astype(np.uint8), "L").save(OUT / f"{name}_fine.webp", "WEBP", quality=90, method=4)
     write_hdr(OUT / f"{name}_light.hdr", small)
-    settings(OUT / f"{name}_fine.png", "one")
+    settings(OUT / f"{name}_fine.webp", "raw")
     settings(OUT / f"{name}_light.hdr", "exact")
-    for file in (f"{name}_fine.png", f"{name}_light.hdr"):
+    for file in (f"{name}_fine.webp", f"{name}_light.hdr"):
         print(f"  {file} {(OUT / file).stat().st_size / 1e6:.1f} MB")
 
 

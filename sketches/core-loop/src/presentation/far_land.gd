@@ -2,7 +2,8 @@ extends Node3D
 
 # Real ground from a park's edge to the horizon: a collar that meets the park's own rim and
 # two wider rings the parks of one world share. tools/far_land.py makes the shapes and maps.
-# Everything loads on worker threads with the park. No collision, no shadows, three draws.
+# Everything loads and unpacks on worker threads with the park. No collision, no shadows,
+# three draws.
 
 const NAME := "FarLand"
 const DIR := "res://assets/far/"
@@ -22,9 +23,13 @@ const ROWS := {
 	"park_islands": {"land": "high", "sky": "golden", "sea": -330.0},
 	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -300.0},
 }
-const LEVELS := {"Collar": ["collar", 1400.0], "Near": ["near", 3072.0], "Wide": ["wide", 12288.0]}
+# Each ring's half width, its first layer of slopes and its layer in the park's own file:
+# sun over the wide ring, sun over the near ring, then three of slopes and the sun for the collar.
+const LEVELS := {"Collar": [1400.0, 2, 5], "Near": [3072.0, 0, 1], "Wide": [12288.0, 0, 0]}
 
 var _waiting: Array[String] = []
+var _maps := {}
+var _unpacking := -1
 var _row: Dictionary
 var _map := ""
 var _paints: Array[ShaderMaterial] = []
@@ -46,9 +51,8 @@ func start(map: String, environment: Environment) -> void:
 	_row = ROWS[map]
 	_environment = environment
 	var paths: Array[String] = [LAND, DIR + _row.land + ".glb", DIR + map + "_collar.glb"]
-	for level in LEVELS.values():
-		paths.append(DIR + "%s_%s.png" % [map, level[0]])
-	paths.append_array([SKY, WATER, CLOUD, DIR + "sky/%s_fine.png" % _row.sky, DIR + "sky/%s_light.hdr" % _row.sky])
+	paths.append_array(_pictures())
+	paths.append_array([SKY, WATER, CLOUD, DIR + "sky/%s_light.hdr" % _row.sky])
 	for path in paths:
 		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
 			_waiting.append(path)
@@ -58,22 +62,63 @@ func is_ready() -> bool:
 	return not _paints.is_empty()
 
 
+func _pictures() -> Array[String]:
+	return [DIR + _row.land + "_wide.webp", DIR + _row.land + "_near.webp", DIR + _map + ".webp",
+		DIR + "sky/%s_fine.webp" % _row.sky]
+
+
 func _process(_delta: float) -> void:
 	if not is_ready():
 		for path in _waiting:
 			if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				return
+		if _unpacking < 0:
+			_unpacking = WorkerThreadPool.add_task(_unpack.bind(_ready_pictures(), _maps), false, "far land maps")
+		if not WorkerThreadPool.is_task_completed(_unpacking):
+			return
 		finish()
 	follow_light()
+
+
+func _ready_pictures() -> Array[String]:
+	return _pictures().filter(func(path: String) -> bool: return path in _waiting)
+
+
+# The pictures are grey tiles side by side. The card gets one byte a pixel.
+static func _unpack(paths: Array[String], into: Dictionary) -> void:
+	for path in paths:
+		var picture: Image = ResourceLoader.load_threaded_get(path)
+		var high := picture.get_height()
+		if path.contains("/sky/"):
+			var sky: Image = picture.duplicate()
+			sky.convert(Image.FORMAT_L8)
+			into[path] = ImageTexture.create_from_image(sky)
+			continue
+		var tiles: Array[Image] = []
+		for i in picture.get_width() / high:
+			var tile := picture.get_region(Rect2i(i * high, 0, high, high))
+			tile.convert(Image.FORMAT_L8)
+			tile.generate_mipmaps()
+			tiles.append(tile)
+		var stack := Texture2DArray.new()
+		stack.create_from_images(tiles)
+		into[path] = stack
 
 
 func finish() -> void:
 	if is_ready():
 		return
-	var got := {}
+	if _unpacking < 0:
+		_unpack(_ready_pictures(), _maps)
+	else:
+		WorkerThreadPool.wait_for_task_completion(_unpacking)
+		_unpacking = -1
+	var got := _maps
 	for path in _waiting:
-		got[path] = ResourceLoader.load_threaded_get(path)
+		if not path in _pictures():
+			got[path] = ResourceLoader.load_threaded_get(path)
 	_waiting.clear()
+	_maps = {}
 	for file in [_row.land, _map + "_collar"]:
 		var scene: PackedScene = got.get(DIR + file + ".glb")
 		if scene == null:
@@ -83,8 +128,13 @@ func finish() -> void:
 			var level: Array = LEVELS[String(view.name)]
 			var paint := ShaderMaterial.new()
 			paint.shader = got[LAND]
-			paint.set_shader_parameter("form", got.get(DIR + "%s_%s.png" % [_map, level[0]]))
-			paint.set_shader_parameter("half_m", level[1])
+			var own: Texture2DArray = got.get(DIR + _map + ".webp")
+			var shared: Texture2DArray = got.get(DIR + "%s_%s.webp" % [_row.land, String(view.name).to_lower()], own)
+			paint.set_shader_parameter("shape", shared)
+			paint.set_shader_parameter("clear", own)
+			paint.set_shader_parameter("half_m", level[0])
+			paint.set_shader_parameter("shape_layer", level[1])
+			paint.set_shader_parameter("clear_layer", level[2])
 			view.material_override = paint
 			_always_drawn(view)
 			_paints.append(paint)
@@ -135,7 +185,7 @@ func _dome(got: Dictionary) -> void:
 		return
 	var paint := ShaderMaterial.new()
 	paint.shader = got[SKY]
-	paint.set_shader_parameter("sky_fine", got.get(DIR + "sky/%s_fine.png" % _row.sky))
+	paint.set_shader_parameter("sky_fine", got.get(DIR + "sky/%s_fine.webp" % _row.sky))
 	paint.render_priority = Material.RENDER_PRIORITY_MIN
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE * 2.0
@@ -151,8 +201,12 @@ func _dome(got: Dictionary) -> void:
 
 
 func _exit_tree() -> void:
+	if _unpacking >= 0:
+		WorkerThreadPool.wait_for_task_completion(_unpacking)
+		_unpacking = -1
 	for path in _waiting:
-		ResourceLoader.load_threaded_get(path)
+		if not _maps.has(path):
+			ResourceLoader.load_threaded_get(path)
 	_waiting.clear()
 
 

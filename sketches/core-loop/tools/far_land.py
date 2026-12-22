@@ -580,28 +580,41 @@ def write_glb(path, meshes):
     print(f"  {path.name} {path.stat().st_size / 1e6:.1f} MB", flush=True)
 
 
-def form_map(h, half, path, size, sun, wide=None):
-    """Red and green: slope east and north to south. Blue: how much of the sky is open, times the sun's
-    clearance over the land in its way (0.5 is the sun's own height)."""
-    n = h.shape[0]
-    dx = 2 * half / (n - 1)
+def sampled(a, size):
+    """0 to 1 values on the land's grid, read at the middle of each of `size` pixels."""
+    n = a.shape[0]
+    at = (np.arange(size) + 0.5) / size * (n - 1)
+    if size < n:
+        a = ndimage.gaussian_filter(a, 0.35 * n / size)
+    z, x = np.meshgrid(at, at, indexing="ij")
+    return np.clip(ndimage.map_coordinates(a, [z, x], order=1), 0, 1)
+
+
+def shape_of(h, half):
+    """Slope to the east, slope to the south (0.5 is level) and how much of the sky is open."""
+    dx = 2 * half / (h.shape[0] - 1)
     gz, gx = np.gradient(h, dx)
-    # Steep faces keep their direction. Slope is stored as a unit normal.
     k = 1 / np.sqrt(1 + gx * gx + gz * gz)
-    tan = horizon(h, dx, sun[0], sun[1], 4200.0, dx * 1.5)
-    clear = 0.5 + (sun[2] - np.arctan(np.maximum(tan, -1))) / np.radians(12)
     ao = np.ones_like(h)
     for s in (12, 40, 130, 400):
-        r = max(1.0, s / dx)
-        dip = ndimage.gaussian_filter(h, r) - h
+        dip = ndimage.gaussian_filter(h, max(1.0, s / dx)) - h
         ao -= 0.17 * np.clip(dip / (0.32 * s), -0.15, 1.0)
-    img = np.stack([-gx * k * 0.5 + 0.5, -gz * k * 0.5 + 0.5, np.clip(clear, 0, 1), np.clip(ao, 0, 1)], 2)
-    zoom = size / n
-    img = np.stack([ndimage.zoom(img[..., i], zoom, order=1) for i in range(4)], 2)[:size, :size]
-    a = (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)
-    Image.fromarray(a, "RGBA").save(path)
-    settings(path, "form")
-    print(f"  {path.name} {path.stat().st_size / 1e6:.1f} MB", flush=True)
+    return [-gx * k * 0.5 + 0.5, -gz * k * 0.5 + 0.5, ao]
+
+
+def clearance(h, half, sun):
+    """The sun's height over the land in its way: 0.5 is just hidden, the whole range is 12 degrees."""
+    dx = 2 * half / (h.shape[0] - 1)
+    tan = horizon(h, dx, sun[0], sun[1], 4200.0, dx * 1.5)
+    return 0.5 + (sun[2] - np.arctan(np.maximum(tan, -1))) / np.radians(12)
+
+
+def write_layers(path, layers, size):
+    """Grey tiles side by side in one lossy picture. far_land.gd cuts them into an array."""
+    row = np.hstack([sampled(a, size) for a in layers])
+    Image.fromarray((row * 255 + 0.5).astype(np.uint8), "L").save(path, "WEBP", quality=82, method=4)
+    settings(path, "raw")
+    print(f"  {path.name} {path.stat().st_size / 1e6:.2f} MB", flush=True)
 
 
 def sun_of(row):
@@ -616,14 +629,16 @@ def dress(world, wide, near, quick=False):
     meshes = {"Wide": net(wide, WIDE, NEAR, 48, 384, int(30000 * scale), 0, 1e-4),
               "Near": net(near, NEAR, JOIN, 24 if not quick else 40, 48, int(32000 * scale), 0, 1e-4)}
     write_glb(OUT / f"{world.name}.glb", meshes)
+    write_layers(OUT / f"{world.name}_wide.webp", shape_of(wide, WIDE), 1024 if quick else 2048)
+    write_layers(OUT / f"{world.name}_near.webp", shape_of(near, NEAR), 1024 if quick else 2048)
     for park, spec in world.parks.items():
         collar, land, _ = make_collar(world, near, park)
         ring = net(collar, JOIN, PARK, 8, 24 if not quick else 40, int(20000 * scale), 0, 1e-4)
         write_glb(OUT / f"{park}_collar.glb", {"Collar": ring})
         sun = sun_of(spec["sun"])
-        form_map(np.rot90(wide, -spec.get("turn", 0)).copy() + spec.get("y", 0.0), WIDE, OUT / f"{park}_wide.png", 1024 if quick else 2048, sun)
-        form_map(land, NEAR, OUT / f"{park}_near.png", 1024 if quick else 2048, sun)
-        form_map(collar, JOIN, OUT / f"{park}_collar.png", 1024, sun)
+        around = np.rot90(wide, -spec.get("turn", 0)).copy()
+        write_layers(OUT / f"{park}.webp", [clearance(around, WIDE, sun), clearance(land, NEAR, sun)]
+                     + shape_of(collar, JOIN) + [clearance(collar, JOIN, sun)], 1024)
 
 
 WORLDS = {"plateau": Plateau, "mine": Mine, "high": High}
