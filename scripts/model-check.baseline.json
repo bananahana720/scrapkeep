@@ -148,7 +148,6 @@
       "L35": 2
     },
     "sketches/core-loop/assets/models/highdraft/wind_fleet.glb": {
-      "L34": 3,
       "L35": 1
     },
     "sketches/core-loop/assets/models/item_parts/part_bladestorm_rotor_tripo.glb": {
@@ -287,7 +286,7 @@
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/landmark_penstock_tower.glb": {
-      "L35": 4
+      "L35": 2
     },
     "sketches/core-loop/assets/models/park/landmark_penstock_tower_mid.glb": {
       "L35": 1
@@ -315,9 +314,6 @@
     },
     "sketches/core-loop/assets/models/park/landmark_sky_island_mid.glb": {
       "L35": 47
-    },
-    "sketches/core-loop/assets/models/park/landmark_spire.glb": {
-      "L35": 15
     },
     "sketches/core-loop/assets/models/park/lava_channel.glb": {
       "L35": 2

@@ -327,6 +327,13 @@ func nudge(ball: Vector3, velocity: Vector3) -> void:
 			piece["hop"] = way + Vector3.UP * 7.0
 
 
+# A blow from below: every glove that lies on the floor jumps.
+func hop(speed: float) -> void:
+	for piece in _down:
+		if piece["landed"] and piece["hop"].y < 1.0:
+			piece["hop"].y = speed
+
+
 # On the flat it drags to a stop; on the bank it slides back down to the floor.
 func _rest_on_ground(piece: Dictionary, delta: float) -> void:
 	var at: Vector3 = piece["at"]

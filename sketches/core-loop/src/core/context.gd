@@ -7,6 +7,8 @@ const RunState := preload("res://src/core/run_state.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
+const DeepBeat := preload("res://src/core/deep_beat.gd")
+const RunLamps := preload("res://src/core/run_lamps.gd")
 
 
 var buffs: BuffLedger = BuffLedger.new():
@@ -48,6 +50,8 @@ var destructibles: Node
 var rng := RandomNumberGenerator.new()
 var calm := false
 var screen_busy: Node
+var deep_beat := DeepBeat.new()
+var lamps := RunLamps.new()
 var dev := false
 
 var _hit_stop: Callable

@@ -15,10 +15,11 @@ const TIPPED_REACH := 23.0
 const TIPPED_HEIGHT := 5.5
 const TIPPED_MOUTH := 5.5
 const TIPPED_DEEP := Vector2(2.5, 7.5)
-# In the last round the horn stands close in, on the very circle the short line swings the ball round. It keeps ahead of
-# the ball by this much until the cap is open, and then it stands still and the ball runs into it.
-const CLOSE_REACH := Vector2(13.0, 18.0)
-const CLOSE_AHEAD := 0.9
+# In the last round the horn stands on the very circle the line swings the ball round, near or far. It keeps ahead of the
+# ball by the way that takes it this many seconds until the cap is open, and then it stands still and the ball runs into it.
+const CLOSE_REACH := Vector2(13.0, 29.0)
+const CLOSE_MEET := 0.45
+const CLOSE_AHEAD := Vector2(0.3, 1.2)
 const CLOSE_SLEW := 16.0
 const SLEW := 4.0
 const IN_PLACE := 0.12
@@ -31,9 +32,9 @@ const MEET_TIPPED := 0.6
 # How far ahead of the line the horn stands when the cap opens.
 const AHEAD := 0.38
 # So near to the line the ball still goes in, with room to spare: whoever lets go at the first sign flies in too.
-const ON_LINE := 0.17
+const ON_LINE := 0.14
 # Holding forward with the view still turning after the ball bends its way outwards by about this much.
-const DRIFT := 0.04
+const DRIFT := 0.1
 # From this far ahead a horn is met most evenly.
 const PREFER := 1.2
 
@@ -95,7 +96,7 @@ func ahead() -> float:
 
 # Whether the horn stands where the cap may open.
 func in_place() -> bool:
-	return absf(ahead() - (CLOSE_AHEAD if close > 0.5 else AHEAD)) <= IN_PLACE
+	return absf(ahead() - (_lead if close > 0.5 else AHEAD)) <= IN_PLACE
 
 
 # 0 far from the line, 1 when a ball let go now flies into the middle of the mouth.
@@ -133,7 +134,8 @@ func turn(dt: float, ball: Vector3, motion: Vector3, wound: float) -> void:
 		# The line still draws the ball in. The horn comes in with it, or the ball would pass inside.
 		_circle = move_toward(_circle, clampf(Vector2(ball.x, ball.z).length(), CLOSE_REACH.x, CLOSE_REACH.y), CLOSE_SLEW * dt)
 		if wound < 1.0:
-			turned = clampf(angle_difference(horn_yaw(live), now + side * lerpf(_start, CLOSE_AHEAD, wound)), -SLEW * dt, SLEW * dt)
+			_lead = clampf(motion.length() / maxf(Vector2(ball.x, ball.z).length(), 1.0) * CLOSE_MEET, CLOSE_AHEAD.x, CLOSE_AHEAD.y)
+			turned = clampf(angle_difference(horn_yaw(live), now + side * lerpf(_start, _lead, wound)), -SLEW * dt, SLEW * dt)
 	elif wound < 1.0:
 		_lead = AHEAD
 		# A ball still being pulled in points past the pump. Follow the even circle it will settle on, and its real way

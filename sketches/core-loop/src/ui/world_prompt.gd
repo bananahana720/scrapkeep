@@ -157,6 +157,13 @@ func is_empty() -> bool:
 	return String(parts()["title"]) == "" and not _glyph
 
 
+# Awake, but with no name, key, price or filling ring to show from here: no plate is drawn for it.
+func says_nothing() -> bool:
+	var p := parts()
+	return String(p["title"]) == "" and keycap == "" and gauge < 0.0 and not _trading() \
+		and not (near and String(p["detail"]) != "")
+
+
 # While the player learns to steer or fits a kit, only an immediate purchase
 # merits a sign. Crossing the device can spend cogs, so keep the price.
 func limit_offer(on: bool) -> bool:
