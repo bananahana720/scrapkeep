@@ -1293,7 +1293,7 @@ func _step_menu_modules_later() -> void:
 			if ResourceLoader.load_threaded_request(next_path, "", false) == OK:
 				_bg_inflight = next_path
 				break
-	if _gameplay_ready and _menu_step >= MENU_STEPS and _state == "title" and camp_hub != null and _bg_inflight.is_empty():
+	if _gameplay_ready and _menu_step >= MENU_STEPS and flow != null and flow.state_name() == "title" and camp_hub != null and _bg_inflight.is_empty():
 		camp_hub.build_a_little()
 	if not _gameplay_ready or _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return

@@ -12,12 +12,16 @@ const PLACES := {
 	"lockers": {"at": Vector2(-41.5, -30.5), "yaw": 52.0},
 	"moss": {"at": Vector2(-42.0, 1.0), "yaw": 84.0},
 	"music": {"at": Vector2(-38.6, -5.6), "yaw": 62.0},
-	"book": {"at": Vector2(-37.4, 7.4), "yaw": 100.0},
+	"book": {"at": Vector2(-36.9, 8.4), "yaw": 100.0},
+	"trophies": {"at": Vector2(-39.6, 15.6), "yaw": 112.0},
+	"radio": {"at": Vector2(-42.6, -12.4), "yaw": 66.0},
 	"board": {"at": Vector2(-34.5, 30.5), "yaw": 118.0},
 	"pen": {"at": Vector2(39.0, -28.0), "yaw": -52.0},
 	"lane": {"at": Vector2(39.0, 26.0), "yaw": -58.0},
 	"fence": {"at": Vector2(-58.0, 21.0), "yaw": 80.0},
 	"wreck": {"at": Vector2(-60.0, -50.0), "yaw": 38.0},
+	"slab": {"at": Vector2(11.0, 73.0), "yaw": 171.0},
+	"generator": {"at": Vector2(-47.0, 9.5), "yaw": 118.0},
 }
 # The old cottonwood by the table: like TREES below, then, in its own metres, where its trunks stand with
 # their radius and height, and where on its low branch the string of bulbs is tied.
@@ -30,6 +34,12 @@ const BULB_RUNS := [[0, 1], [1, 2], [2, 0]]
 const BULB_GAP_M := 1.25
 # Who sits where at the table: across from its middle and to which side, in the metres it was drawn in.
 const SEATS := [[-4.4, -1], [-1.6, -1], [1.9, -1], [4.6, -1], [-3.1, 1], [3.3, 1], [0.4, 1]]
+# Who would sooner be busy elsewhere: the place, where in it they sit, and which way they look.
+const AWAY := {
+	"demolitions_caster": {"place": "fire", "at": Vector3(2.7, 0.0, 2.3), "yaw": 226.0},
+	"line_splicer": {"place": "wagon", "at": Vector3(1.7, 0.0, 3.55), "yaw": 180.0},
+}
+const STOOL_M := 0.76
 # Junipers, by hand: species, x, z, turn in degrees, size. tools/camp_cliff_bake.gd sows the brush.
 const TREES := [
 	OLD_TREE,

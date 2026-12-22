@@ -20,6 +20,8 @@ const BEAT_S := 2.5
 # A game is over when its ball has been this far from the lane, or this long off the lip.
 const LEAVE_M := 62.0
 const LEAVE_S := 45.0
+# No flight to the rings takes longer.
+const FLIGHT_S := 1.8
 const LIP_X := 2.7
 const LIP_Y := [0.3, 4.0]
 
@@ -128,8 +130,8 @@ func _physics_process(delta: float) -> void:
 func step(delta: float, at: Vector3) -> void:
 	var from := _last
 	_last = at
+	_since += delta
 	if playing:
-		_since += delta
 		if not _in_air and (_since > LEAVE_S or Vector2(at.x, at.z).length() > LEAVE_M):
 			end_game(true)
 	if not from.is_finite() or from.distance_to(at) > 6.0:
@@ -145,7 +147,7 @@ func step(delta: float, at: Vector3) -> void:
 		return
 	if from.z > _plane_z and at.z <= _plane_z:
 		_book(through(from.lerp(at, (from.z - _plane_z) / (from.z - at.z))), at)
-	elif at.z > _lip.z + 0.5 or at.y < _lip.y - 2.6:
+	elif at.z > _lip.z + 0.5 or at.y < _lip.y - 2.6 or _since > FLIGHT_S:
 		_book("", at)
 
 

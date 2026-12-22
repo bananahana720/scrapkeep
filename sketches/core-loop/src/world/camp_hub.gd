@@ -20,6 +20,7 @@ const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const FarLand := preload("res://src/presentation/far_land.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
+const Achievements := preload("res://src/core/achievements.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const EndingStage := preload("res://src/presentation/ending_stage.gd")
@@ -364,6 +365,7 @@ func enter_walk() -> void:
 	_cached_journal_pages_ready = false
 	_stand_crew()
 	_shelve_records()
+	_shelve_trophies()
 	_prompts.visible = true
 	walk_entered.emit()
 
@@ -455,6 +457,7 @@ func _step_camp_life(delta: float) -> void:
 			_react_cooldowns["pet"] = REACT_COOLDOWN_S
 			_pet_react()
 
+	_step_boots(delta, visitor, motion_on)
 	for cid in _crew:
 		var figure: Node3D = _crew[cid]
 		if not is_instance_valid(figure) or not figure.visible:
@@ -467,6 +470,18 @@ func _step_camp_life(delta: float) -> void:
 		if boost_now and flat_d <= CREW_LOOK_RADIUS and float(_react_cooldowns.get(cid, 0.0)) <= 0.0:
 			_react_cooldowns[cid] = REACT_COOLDOWN_S
 			_crew_perk_up(cid, "boost")
+
+
+# Moss's foot keeps time under the generator, and stops when a ball rolls up.
+func _step_boots(delta: float, visitor: Vector3, motion_on: bool) -> void:
+	var near := visitor.distance_to(yard.point("generator", "wrench")) < CREW_LOOK_RADIUS * 0.5
+	for k in yard.boots.size():
+		var side := -1.0 if k == 0 else 1.0
+		var want := side * (-0.05 if near else -0.28)
+		var tap := 0.16 * pow(maxf(0.0, sin(_life_clock * 6.4)), 3.0) if motion_on and not near and k == 1 and fmod(_life_clock, 9.0) > 2.6 else 0.0
+		var boot: Node3D = yard.boots[k]
+		boot.rotation.z = lerpf(boot.rotation.z, want, 1.0 - exp(-7.0 * delta))
+		boot.rotation.x = lerpf(boot.rotation.x, tap, 1.0 - exp(-24.0 * delta))
 
 
 func notify_purchase(at := Vector3.INF) -> int:
@@ -563,11 +578,13 @@ func build_a_little() -> bool:
 		land = Ground.new()
 		root.add_child(land)
 		yard = Yard.new()
-		_to_build = land.pieces(HUB_ORIGIN, WorldLook.CAMP.last_sun, WorldSurface.new()) + yard.pieces(root, land) + [_furnish]
+		_to_build = land.pieces(HUB_ORIGIN, WorldLook.CAMP.last_sun, WorldSurface.new())
+		_to_build.append_array(yard.pieces(root, land))
+		_to_build.append(_furnish)
 		for feature in FEATURES:
 			_to_build.append(feature.attach.bind(self))
 	else:
-		(_to_build.pop_front() as Callable).call()
+		_to_build.pop_front().call()
 		if _to_build.is_empty():
 			var lane := root.get_node_or_null("CampSkee")
 			if lane != null:
@@ -645,7 +662,7 @@ func _place(stem: String, xf: Transform3D) -> Node3D:
 func _place_layout() -> void:
 	for row: Array in [["camp_launch_gate", "gate"], ["camp_lockers", "lockers"], ["camp_moss_stall", "moss"], ["camp_tarp", "moss"],
 			["camp_shift_board", "board"], ["camp_pet_pen", "pen"], ["camp_fire_pit", "fire"], ["camp_table", "table"],
-			["camp_skee_lane", "lane"], ["moss_jukebox", "music"], ["camp_book", "book"]]:
+			["camp_skee_lane", "lane"], ["moss_jukebox", "music"], ["camp_book", "book"], ["camp_radio", "radio"], ["camp_trophies", "trophies"]]:
 		_pieces[row[0]] = yard.places[row[1]]
 	_pieces["spil9"] = yard.places["pen"]
 	var pen: Node3D = yard.places["pen"]
@@ -659,11 +676,11 @@ func _place_layout() -> void:
 			_seat(toy)
 			if has_socket("camp_pet", "mouth"):
 				_fetch = Fetch.new(pen.transform, _pet, toy)
-	var camp_fx := WorldFxAnchor.make("camp")
-	if camp_fx != null:
-		camp_fx.name = "CampFireFx"
-		root.add_child(camp_fx)
-		camp_fx.position = to_local_point(socket("camp_fire_pit", "fire").origin)
+	for row: Array in [["camp", "CampFireFx", "fire", "fire"], ["camp_generator", "CampGeneratorFx", "generator", "smoke"], ["camp_wrench", "CampWrenchFx", "generator", "wrench"]]:
+		var fx := WorldFxAnchor.make(row[0])
+		fx.name = row[1]
+		root.add_child(fx)
+		fx.position = yard.point(row[2], row[3])
 
 
 func _seat(holder: Node3D) -> void:
@@ -726,8 +743,8 @@ func _build_stations() -> void:
 	if cabinet != null:
 		add_station("jukebox", cabinet.global_position + Vector3(0.0, 1.0, 0.0), "Jukebox", "key_j", 3.0, func(): screens.toggle_jukebox())
 	add_station("logbook", socket("camp_moss_stall", "interact").origin, "Logbook", "key_l", 3.0, func(): screens.toggle_logbook())
-	add_station("achieve", socket("camp_moss_stall", "trophies").origin, "Trophy wall", "key_a", ZONE_RADIUS, func(): screens.toggle_achievements())
-	add_station("radio", socket("camp_moss_stall", "radio").origin, "Radio", "key_r", ZONE_RADIUS, func(): screens.toggle_radio())
+	add_station("achieve", socket("camp_trophies", "interact").origin, "Trophy wall", "key_a", ZONE_RADIUS, func(): screens.toggle_achievements())
+	add_station("radio", socket("camp_radio", "interact").origin, "Radio", "key_r", ZONE_RADIUS, func(): screens.toggle_radio())
 	add_station("dispatch", socket("camp_shift_board", "interact").origin, "Work orders", "interact", 3.5, screens.toggle_work_orders)
 	if _fetch != null:
 		add_station("pet", socket("camp_pet_pen", "interact").origin, "Throw ball", "interact", 6.0, _throw_ball)
@@ -901,6 +918,13 @@ func _stand_crew() -> void:
 		if figure != null:
 			figure.visible = stands
 			_zones["crew_" + String(def.id)]["area"].set_deferred("monitoring", stands)
+		# Whoever is not home yet has a cup waiting on their empty seat.
+		var home: bool = game.pilot_unlocked(def)
+		yard.cups[i].position = to_local_in("camp_table", ("cup_%d" if home else "seat_%d") % i)
+
+
+func to_local_in(id: String, socket_name: String) -> Vector3:
+	return _pieces[id].global_transform.affine_inverse() * socket(id, socket_name).origin
 
 
 func crew_standing() -> Array:
@@ -911,18 +935,12 @@ func crew_figure(class_id: String) -> Node3D:
 	return _crew.get(class_id)
 
 
-func crew_spot(index: int) -> Vector3:
-	return to_local_point(socket("camp_table", "seat_%d" % index).origin)
-
-
 func _build_figure(def, index: int) -> Node3D:
 	var id := String(def.id)
-	var table: Node3D = yard.places["table"]
 	var holder := Node3D.new()
 	holder.name = "Crew_" + id
 	root.add_child(holder)
-	# Everyone faces the table; a figure looks along its own -Z.
-	holder.transform = Layout.place(crew_spot(index), table.rotation.y + (PI if Layout.SEATS[index][1] < 0.0 else 0.0))
+	holder.transform = yard.seat(id, index)
 	var pod := Node3D.new()
 	pod.name = "Pod"
 	pod.scale = Vector3.ONE * CREW_SCALE
@@ -1101,6 +1119,14 @@ func found_b_sides() -> Array:
 
 func shelved_records() -> Array:
 	return _shelved.duplicate()
+
+
+# The shelves fill with the share of all deeds that are done, the first one at once.
+func _shelve_trophies() -> void:
+	var done: int = Achievements.ROWS.keys().filter(func(id): return camp_store != null and camp_store.earned(id)).size()
+	var shown := ceili(float(done) / Achievements.ROWS.size() * yard.trophies.size())
+	for k in yard.trophies.size():
+		yard.trophies[k].visible = k < shown
 
 
 func _shelve_records() -> void:

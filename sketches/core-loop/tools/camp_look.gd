@@ -32,9 +32,6 @@ func _run() -> void:
 	game.player.source = Intent.Scripted.new()
 	var started := Time.get_ticks_msec()
 	game.screens.toggle_camp()
-	for def in game.flow.classes:
-		if OS.get_cmdline_user_args().has("--home") and not def.starter:
-			game.ctx.profile.unlock_pilot(def.id)
 	print("look_walk: Camp opened in %d ms" % (Time.get_ticks_msec() - started))
 	var hub = game.camp_hub
 	if not hub.walking:
@@ -51,12 +48,21 @@ func _run() -> void:
 	turns = PackedFloat32Array([0.0])
 	for row: Array in VIEWS:
 		await _stop(row[1] + hub.HUB_ORIGIN, ground)
+	for line in _word("tour").split(";", false):
+		print("look_walk: %s: %s" % [line.strip_edges(), await _obey(line.strip_edges().split(" ", false), ground)])
 	print("look_walk: %d stops, %s" % [stops.size(), out])
 	if stay > 0.0:
 		await _serve(ground)
 	game.queue_free()
 	await _frames(4)
 	quit()
+
+
+func _word(key: String) -> String:
+	for word in OS.get_cmdline_user_args():
+		if word.begins_with("--%s=" % key):
+			return word.trim_prefix("--%s=" % key)
+	return ""
 
 
 func _obey(order: PackedStringArray, ground) -> String:

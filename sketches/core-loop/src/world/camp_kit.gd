@@ -18,6 +18,8 @@ const MATERIALS := {
 	"new_plank": ["w1_timber", 2.6, Color(2.3, 1.85, 1.4), 0.0, 1.0],
 	"concrete": ["nb3_w1_dam_concrete", 4.0, Color(0.62, 0.50, 0.42), 0.0, 1.0],
 	"canvas": ["nb3_w3_sailcloth_canopy", 3.4, Color(0.62, 0.50, 0.37), 0.0, 1.0],
+	"leather": ["nb3_w3_sailcloth_canopy", 1.1, Color(0.30, 0.17, 0.10), 0.0, 0.75],
+	"denim": ["nb3_w3_sailcloth_canopy", 0.9, Color(0.20, 0.24, 0.32), 0.0, 1.0],
 	"brass": ["w3_cast_bronze", 1.2, Color(1.1, 0.95, 0.70), 0.8, 0.8],
 }
 const GLOW := {"bulb": [Color("ffb45e"), 14.0], "lamp": [Color("ffd08c"), 9.0], "window": [Color("ff9d45"), 2.2], "ember": [Color("ff5a1c"), 3.0]}

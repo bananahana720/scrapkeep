@@ -8,9 +8,10 @@ import { parseArgs } from "node:util";
 import { isMain } from "./lib/cli.mjs";
 import { launch } from "./lib/play-runtime.mjs";
 
-const usage = `node scripts/look-walk.mjs <new folder> --stage=1..6|--camp [--every=90] [--at="x,z;x,z,heading"] [--turns=0,115] [--jitter=4] [--travel=4] [--hud] [--size=2560x1440] [--stay=600]
+const usage = `node scripts/look-walk.mjs <new folder> --stage=1..6|--camp [--every=90] [--at="x,z;x,z,heading"] [--turns=0,115] [--jitter=4] [--travel=4] [--hud] [--size=2560x1440] [--stay=600] [--tour="home 7; snap"]
 node scripts/look-walk.mjs <same folder> --do="reload res://a.gdshaderinc; snap 0 3"
 Draws the park through the chase camera at stops along the road to its Warden. --at names the places instead. --jitter=4 draws fractional shifts every fourth stop. --travel=4 adds millimetre probes and a 30 m pass every fourth stop. Use scripts/flicker.py to measure.
+--tour gives a Camp session its orders on the way, for a machine that cannot be talked to.
 --stay keeps the game open until no order came for that many seconds. Orders: reload <res path>, global <name> <value>, image <name> <file>, at <x> <z> [heading], snap [stop ...], view <x> <metres above ground> <z> <heading> <pitch> [fov] [frames in a row], run <script> [word ...], what <x> <y> [probe id] [half-metre step], cost <node name>..., quit.`;
 
 export function toolArgs(argv) {
@@ -29,6 +30,7 @@ export function toolArgs(argv) {
       stay: { type: "string" },
       do: { type: "string" },
       camp: { type: "boolean" },
+      tour: { type: "string" },
     },
   });
   if (positionals.length !== 1) throw new Error(usage);

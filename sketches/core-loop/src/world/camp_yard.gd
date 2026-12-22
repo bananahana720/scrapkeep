@@ -35,13 +35,16 @@ var places := {}
 var bulbs: Array[Vector3] = []
 var arms: Array[Node3D] = []
 var needles: Array[Node3D] = []
+var cups: Array[Node3D] = []
+var trophies: Array[Node3D] = []
+var boots: Array[Node3D] = []
 
 
 # The yard is made in the pieces handed back, each short enough for one frame.
 func pieces(under: Node3D, land) -> Array[Callable]:
 	root = under
 	ground = land
-	return [_gate, _table, _fire, _wagon, _lockers, _moss, _music, _book, _board, _pen, _lane, _bulb_string,
+	return [_gate, _table, _fire, _wagon, _lockers, _moss, _generator, _music, _radio, _trophies, _book, _board, _pen, _lane, _slab, _stools, _bulb_string,
 		Scrap.strew.bind(root, ground), _grow]
 
 
@@ -237,10 +240,13 @@ func _table() -> void:
 	kit.arc(Vector3(-0.6, TABLE_TOP + 0.42, -0.05), Vector3.RIGHT, Vector3.UP, 0.24, 0.0, 180.0, 0.03, 0.03, "iron")
 	kit.rod(Vector3(2.7, TABLE_TOP, 0.12), Vector3(2.7, TABLE_TOP + 0.2, 0.12), 0.42, "iron", 18, 0.5)
 	kit.box(Vector3(0.95, 0.06, 0.5), Transform3D(Basis(Vector3.UP, 0.3), Vector3(-2.8, TABLE_TOP + 0.03, 0.1)), "plank")
-	for k in Layout.SEATS.size():
-		var at: Vector3 = points["cup_%d" % k]
-		kit.rod(at, at + Vector3.UP * 0.2, 0.09, "brass" if k % 2 == 0 else "canvas", 12, 0.11)
 	var body := _hold(kit, "table", points, TABLE_SIZE)
+	for k in Layout.SEATS.size():
+		var cup := Kit.new()
+		cup.rod(Vector3.ZERO, Vector3.UP * 0.2, 0.09, "brass" if k % 2 == 0 else "canvas", 12, 0.11)
+		cup.rod(Vector3.UP * 0.185, Vector3.UP * 0.19, 0.095, "iron", 12)
+		cup.arc(Vector3(0.1, 0.11, 0.0), Vector3.RIGHT, Vector3.UP, 0.06, -90.0, 90.0, 0.025, 0.02, "iron", false, 6)
+		cups.append(cup.finish(body, "Cup%d" % k, Transform3D(Basis(Vector3.UP, k * 2.1), points["cup_%d" % k] * TABLE_SIZE), true, TABLE_SIZE))
 	_solid_box(body, Vector3(12.4, 1.5, 1.7) * TABLE_SIZE, Vector3(0.0, 0.75, 0.0) * TABLE_SIZE)
 
 
@@ -435,7 +441,78 @@ func _moss() -> void:
 	kit.box(Vector3(4.9, 0.1, 1.45), Transform3D(Basis(Vector3.UP, 0.02), Vector3(0.0, 1.55, 0.0)), "plank", true)
 	kit.box(Vector3(0.5, 0.42, 0.7), Transform3D(Basis(Vector3.UP, 0.4), Vector3(1.8, 1.8, 0.1)), "iron")
 	kit.box(Vector3(1.2, 0.7, 0.55), Transform3D(Basis(Vector3.UP, -0.3), Vector3(-1.5, 1.94, -0.2)), "timber")
-	_hold(kit, "moss", {"interact": Vector3(0.0, 1.0, 2.6), "seat": Vector3(0.0, 0.0, -1.5), "lamp": Vector3(0.0, 3.3, 0.2), "radio": Vector3(-7.6, 1.0, 1.0), "trophies": Vector3(-6.8, 1.0, 6.2)})
+	_hold(kit, "moss", {"interact": Vector3(0.0, 1.0, 2.6), "seat": Vector3(0.0, 0.0, -1.5), "lamp": Vector3(0.0, 3.3, 0.2)})
+
+
+# A small generator on a sled, its cable run to the bulbs, with somebody's legs sticking out from under it.
+func _generator() -> void:
+	var kit := Kit.new()
+	for x: float in [-1.0, 1.0]:
+		kit.box(Vector3(0.24, 0.24, 2.7), Transform3D(Basis.IDENTITY, Vector3(x, _drop("generator", x, 0.0) + 0.42, 0.0)), "timber", true)
+		for z: float in [-0.95, 0.95]:
+			kit.box(Vector3(0.5, 0.42, 0.34), Transform3D(Basis(Vector3.UP, x * z * 0.1), Vector3(x, _drop("generator", x, z) + 0.12, z)), "timber")
+	var deck := 0.62
+	kit.box(Vector3(2.4, 0.1, 2.3), Transform3D(Basis.IDENTITY, Vector3(0.0, deck, 0.0)), "plate", true)
+	kit.box(Vector3(1.2, 0.8, 0.95), Transform3D(Basis.IDENTITY, Vector3(-0.45, deck + 0.45, 0.1)), "iron", true)
+	for k in 7:
+		kit.box(Vector3(1.24, 0.03, 1.1), Transform3D(Basis.IDENTITY, Vector3(-0.45, deck + 0.24 + k * 0.095, 0.1)), "worn")
+	kit.rod(Vector3(0.2, deck + 0.5, 0.1), Vector3(1.1, deck + 0.5, 0.1), 0.38, "plate", 20)
+	for x: float in [0.32, 0.62, 0.95]:
+		kit.rod(Vector3(x, deck + 0.5, 0.1), Vector3(x + 0.05, deck + 0.5, 0.1), 0.42, "iron", 20)
+	kit.rod(Vector3(-1.1, deck + 0.5, 0.1), Vector3(-1.2, deck + 0.5, 0.1), 0.5, "iron", 24)
+	kit.rod(Vector3(-0.45, deck + 1.25, -0.15), Vector3(0.55, deck + 1.25, -0.15), 0.24, "plate", 18)
+	kit.rod(Vector3(0.1, deck + 1.47, -0.15), Vector3(0.1, deck + 1.54, -0.15), 0.06, "brass", 10)
+	kit.rod(Vector3(-0.9, deck + 0.8, -0.3), Vector3(-0.95, deck + 1.7, -0.45), 0.065, "iron", 10)
+	kit.rod(Vector3(-0.95, deck + 1.65, -0.45), Vector3(-0.8, deck + 1.85, -0.45), 0.065, "iron", 10, 0.075)
+	kit.box(Vector3(0.5, 0.4, 0.16), Transform3D(Basis.IDENTITY, Vector3(0.75, deck + 1.05, 0.35)), "timber")
+	for x: float in [0.62, 0.86]:
+		kit.rod(Vector3(x, deck + 1.08, 0.43), Vector3(x, deck + 1.08, 0.46), 0.085, "brass", 14)
+	# The roll of tools beside, a lamp on the ground and the board Moss lies on.
+	kit.box(Vector3(0.95, 0.05, 1.9), Transform3D(Basis.IDENTITY, Vector3(0.0, _drop("generator", 0.0, 1.4) + 0.06, 1.0)), "plank")
+	kit.box(Vector3(0.9, 0.03, 0.55), Transform3D(Basis(Vector3.UP, 0.5), Vector3(1.75, _drop("generator", 1.75, 1.7) + 0.05, 1.7)), "canvas")
+	for k in 4:
+		kit.rod(Vector3(1.5 + k * 0.15, _drop("generator", 1.75, 1.7) + 0.09, 1.55), Vector3(1.6 + k * 0.17, _drop("generator", 1.75, 1.7) + 0.09, 1.85 + 0.04 * (k % 2)), 0.024, "worn", 6)
+	var holder := _hold(kit, "generator", {"smoke": Vector3(-0.8, deck + 1.9, -0.45), "wrench": Vector3(0.0, 0.5, 0.4)})
+	for side: float in [-1.0, 1.0]:
+		var leg := Kit.new()
+		# Hip at the origin, the foot out along +Z, toes up.
+		var knee := Vector3(0.02 * side, 0.10 if side > 0.0 else 0.34, 0.62)
+		var heel := Vector3(0.05 * side, 0.0, 1.22 if side > 0.0 else 1.05)
+		leg.rod(Vector3(0.0, 0.05, 0.0), knee, 0.15, "denim", 14, 0.125)
+		leg.rod(knee, heel, 0.125, "denim", 14, 0.105)
+		leg.finish(holder, "Leg%d" % int(side), Transform3D(Basis.IDENTITY, Vector3(side * 0.2, _drop("generator", 0.0, 1.4) + 0.2, 0.75)))
+		var boot := Kit.new()
+		boot.rod(Vector3(0.0, 0.0, -0.16), Vector3(0.0, 0.0, 0.05), 0.125, "leather", 14, 0.13)
+		boot.box(Vector3(0.2, 0.36, 0.17), Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0.0, 0.13, 0.05)), "leather")
+		boot.rod(Vector3(0.0, 0.30, -0.02), Vector3(0.0, 0.30, 0.14), 0.1, "leather", 14, 0.105)
+		boot.box(Vector3(0.22, 0.52, 0.05), Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0.0, 0.12, 0.155)), "iron")
+		boots.append(boot.finish(holder, "Boot%d" % int(side), Transform3D(Basis(Vector3.BACK, -side * 0.28), holder.get_node("Leg%d" % int(side)).position + heel)))
+
+
+# A slab of the old dam, tipped on its own rubble: the jump from the road back into the yard.
+func _slab() -> void:
+	var kit := Kit.new()
+	var rows := []
+	var foot := _drop("slab", 0.0, -5.4)
+	for k in 13:
+		var z := -5.4 + k * 0.8
+		var t := k / 12.0
+		var y := maxf(foot + 2.7 * pow(t, 1.45), maxf(_drop("slab", -2.6, z), _drop("slab", 2.6, z)) + 0.03) if k > 0 else foot - 0.12
+		rows.append([Vector3(-2.9 + 0.35 * sin(k * 1.9), y, z), Vector3(0.0, y + 0.02, z), Vector3(2.9 + 0.3 * sin(k * 2.7 + 1.0), y, z)])
+	kit.ramp(rows, "concrete")
+	var edge: Vector3 = rows[-1][1]
+	kit.box(Vector3(5.5, 0.62, 0.5), Transform3D(Basis(Vector3.RIGHT, -0.36), edge + Vector3(0.0, -0.36, -0.3)), "concrete")
+	for k in 6:
+		var at := edge + Vector3(-2.3 + k * 0.92 + 0.1 * sin(k * 5.0), -0.28, -0.05)
+		kit.rod(at, at + Vector3(0.12 * sin(k * 2.0), 0.02 - 0.12 * (k % 3), 0.35 + 0.2 * (k % 2)), 0.028, "iron", 6)
+	for k in 9:
+		var x := -2.5 + (k % 3) * 2.5
+		var z := 3.4 - (k / 3) * 2.0
+		var low := _drop("slab", x, z)
+		var high := foot + 2.7 * pow((z + 5.4) / 9.6, 1.45) - 0.2
+		if high - low > 0.35:
+			kit.box(Vector3(1.6, high - low + 0.5, 1.5), Transform3D(Basis(Vector3.UP, 0.4 * sin(k * 3.3)), Vector3(x, (high + low) * 0.5 - 0.25, z)), "concrete", true)
+	_hold(kit, "slab", {"lip": edge})
 
 
 # Moss's music: a chest of planks with a brass horn and a dial that is always warm.
@@ -467,6 +544,73 @@ func _music() -> void:
 		last = at
 		width = next
 	_hold(kit, "music")
+
+
+# A field radio on two crates, its wire run up a pole.
+func _radio() -> void:
+	var kit := Kit.new()
+	var low := _drop("radio", 0.0, 0.0)
+	kit.box(Vector3(1.5, 0.6, 0.9), Transform3D(Basis.IDENTITY, Vector3(0.0, low + 0.28, 0.0)), "timber", true)
+	kit.box(Vector3(1.25, 0.5, 0.8), Transform3D(Basis(Vector3.UP, 0.12), Vector3(-0.06, low + 0.83, 0.0)), "timber", true)
+	for y: float in [0.12, 0.44]:
+		kit.box(Vector3(1.54, 0.2, 0.04), Transform3D(Basis.IDENTITY, Vector3(0.0, low + y, 0.46)), "plank")
+	var top := low + 1.08
+	kit.box(Vector3(1.05, 0.7, 0.5), Transform3D(Basis.IDENTITY, Vector3(-0.05, top + 0.35, 0.0)), "plate")
+	kit.box(Vector3(0.97, 0.62, 0.03), Transform3D(Basis.IDENTITY, Vector3(-0.05, top + 0.35, 0.255)), "iron")
+	kit.box(Vector3(0.34, 0.14, 0.02), Transform3D(Basis.IDENTITY, Vector3(-0.29, top + 0.5, 0.275)), "window")
+	for k in 6:
+		kit.box(Vector3(0.36, 0.025, 0.02), Transform3D(Basis.IDENTITY, Vector3(0.2, top + 0.17 + k * 0.07, 0.28)), "worn")
+	for x: float in [-0.4, -0.18]:
+		kit.rod(Vector3(x, top + 0.2, 0.26), Vector3(x, top + 0.2, 0.34), 0.07, "brass", 14)
+	kit.arc(Vector3(-0.05, top + 0.68, 0.0), Vector3.RIGHT, Vector3.UP, 0.26, 10.0, 170.0, 0.05, 0.03, "leather")
+	var pole := Vector3(0.95, low - 0.3, -0.35)
+	kit.rod(pole, pole + Vector3(0.05, 6.4, 0.0), 0.055, "iron", 10, 0.035)
+	for y: float in [4.6, 5.2, 5.7]:
+		kit.rod(pole + Vector3(-0.7 + (y - 4.6) * 0.3, y, 0.0), pole + Vector3(0.8 - (y - 4.6) * 0.3, y, 0.0), 0.018, "worn", 6)
+	_cable(kit, Vector3(0.4, top + 0.6, -0.2), pole + Vector3(0.05, 5.7, 0.0), 0.35, 0.014)
+	_hold(kit, "radio", {"interact": Vector3(0.0, 1.0, 0.9)})
+
+
+# Moss's shelves: a cup for every deed. What is not won yet has its place, and dust on it.
+func _trophies() -> void:
+	const WIDE := 4.2
+	const ROWS := 4
+	const EACH := 7
+	var kit := Kit.new()
+	for x: float in [-WIDE * 0.5, WIDE * 0.5]:
+		for z: float in [-0.28, 0.28]:
+			var low := _drop("trophies", x, z)
+			kit.bar(Vector3(x, low - 0.2, z), Vector3(x * 0.98, 3.1, z), 0.13, 0.13, "timber", true)
+	for row in ROWS:
+		kit.box(Vector3(WIDE + 0.25, 0.07, 0.68), Transform3D(Basis(Vector3.BACK, 0.006 * (row - 1.5)), Vector3(0.0, 0.62 + row * 0.68, 0.0)), "plank")
+	for k in 9:
+		kit.box(Vector3(0.44, 2.5, 0.04), Transform3D(Basis.IDENTITY, Vector3(-1.88 + k * 0.47, 1.75 + 0.03 * sin(k * 2.0), -0.35)), "timber")
+	kit.solid_box(Vector3(WIDE + 0.2, 3.0, 0.7), Transform3D(Basis.IDENTITY, Vector3(0.0, 1.5, 0.0)))
+	for x: float in [-1.5, 1.5]:
+		kit.bar(Vector3(x, 3.05, -0.36), Vector3(x, 3.32, 0.62), 0.09, 0.09, "timber")
+	kit.sheet([[Vector3(-2.5, 3.1, -0.6), Vector3(2.5, 3.1, -0.6)], [Vector3(-2.5, 3.36, 0.75), Vector3(2.5, 3.36, 0.75)]], "plate")
+	var holder := _hold(kit, "trophies", {"interact": Vector3(0.0, 1.0, 1.2)})
+	for k in ROWS * EACH:
+		var cup := Kit.new()
+		var of := "brass" if k % 3 != 1 else "worn"
+		match k % 4:
+			0:
+				cup.rod(Vector3.ZERO, Vector3.UP * 0.05, 0.12, "timber", 14)
+				cup.rod(Vector3.UP * 0.05, Vector3.UP * 0.17, 0.035, of, 10)
+				cup.rod(Vector3.UP * 0.17, Vector3.UP * 0.4, 0.07, of, 18, 0.15)
+				for side: float in [-1.0, 1.0]:
+					cup.arc(Vector3(side * 0.13, 0.3, 0.0), Vector3.RIGHT * side, Vector3.UP, 0.07, -90.0, 90.0, 0.03, 0.02, of, false, 7)
+			1:
+				cup.rod(Vector3(0.0, 0.17, -0.03), Vector3(0.0, 0.17, 0.03), 0.17, of, 22)
+				cup.rod(Vector3(0.0, 0.17, 0.03), Vector3(0.0, 0.17, 0.05), 0.07, "iron", 16)
+			2:
+				cup.rod(Vector3.ZERO, Vector3.UP * 0.32, 0.075, of, 16)
+				cup.rod(Vector3.UP * 0.32, Vector3.UP * 0.42, 0.075, of, 16, 0.02)
+			3:
+				cup.box(Vector3(0.3, 0.36, 0.05), Transform3D(Basis(Vector3.RIGHT, -0.16), Vector3(0.0, 0.18, 0.0)), "timber")
+				cup.box(Vector3(0.2, 0.2, 0.03), Transform3D(Basis(Vector3.RIGHT, -0.16), Vector3(0.0, 0.19, 0.035)), of)
+		trophies.append(cup.finish(holder, "Trophy%d" % k, Transform3D(Basis(Vector3.UP, 0.25 * sin(k * 4.0)),
+			Vector3(-WIDE * 0.5 + (k % EACH + 0.6) * WIDE / EACH, 0.66 + (ROWS - 1 - k / EACH) * 0.68, 0.06 * sin(k * 3.0)))))
 
 
 # The scrapbook lies open on a crate under a small lamp.
@@ -615,6 +759,31 @@ func _bulb_string() -> void:
 			kit.rod(at - Vector3.UP * 0.19, at - Vector3.UP * 0.31, 0.03, "bulb", 10, 0.055)
 			bulbs.append(at - Vector3.UP * 0.25)
 	kit.finish(root, "BulbString")
+
+
+# Where somebody sits: at the table, or on a crate where their work is. `y` is the height of the seat.
+func seat(class_id: String, index: int) -> Transform3D:
+	if not Layout.AWAY.has(class_id):
+		var table: Node3D = places["table"]
+		# Everyone faces the table; a figure looks along its own -Z.
+		return Layout.place(point("table", "seat_%d" % index), table.rotation.y + (PI if Layout.SEATS[index][1] < 0.0 else 0.0))
+	var row: Dictionary = Layout.AWAY[class_id]
+	var pose := Layout.pose(row.place)
+	var at: Vector3 = pose * (row.at as Vector3)
+	return Layout.place(Vector3(at.x, ground.height(at.x, at.z) + Layout.STOOL_M, at.z), pose.basis.get_euler().y + deg_to_rad(row.yaw))
+
+
+func _stools() -> void:
+	for id: String in Layout.AWAY:
+		var kit := Kit.new()
+		for k in 4:
+			kit.box(Vector3(0.66, 0.15, 0.05), Transform3D(Basis(Vector3.UP, 0.5 * PI * (k % 2)), Vector3(0.3 * float(k == 1) - 0.3 * float(k == 3), -0.16, 0.3 * float(k == 0) - 0.3 * float(k == 2))), "plank")
+			kit.box(Vector3(0.66, 0.15, 0.05), Transform3D(Basis(Vector3.UP, 0.5 * PI * (k % 2)), Vector3(0.3 * float(k == 1) - 0.3 * float(k == 3), -0.55, 0.3 * float(k == 0) - 0.3 * float(k == 2))), "plank")
+		for x: float in [-0.27, 0.27]:
+			for z: float in [-0.27, 0.27]:
+				kit.box(Vector3(0.09, 0.95, 0.09), Transform3D(Basis.IDENTITY, Vector3(x, -0.5, z)), "timber")
+		kit.box(Vector3(0.72, 0.06, 0.72), Transform3D(Basis.IDENTITY, Vector3(0.0, -0.03, 0.0)), "plank", true)
+		kit.finish(root, "Stool_" + id, seat(id, 0))
 
 
 # A slack line in ten straight pieces.

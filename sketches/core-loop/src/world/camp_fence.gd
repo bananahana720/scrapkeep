@@ -74,7 +74,7 @@ func step(delta: float, at: Vector3, velocity: Vector3) -> void:
 	for k in PANELS:
 		if _broken.has(k):
 			continue
-		var mid := _spot(k)
+		var mid := spot(k)
 		var gap := (mid.z - here.z) * signf(going.z)
 		if gap < -BALL_M or gap > BALL_M + absf(going.z) * AHEAD_S:
 			continue
@@ -88,7 +88,7 @@ func standing(panel: int) -> bool:
 
 
 # The middle of a panel at its foot, in the fence's own metres.
-func _spot(panel: int) -> Vector3:
+func spot(panel: int) -> Vector3:
 	var x := (panel - (PANELS - 1) * 0.5) * PANEL_M
 	var z := 0.6 * sin(panel * 0.48)
 	var at := transform * Vector3(x, 0.0, z)
@@ -98,7 +98,7 @@ func _spot(panel: int) -> Vector3:
 func _break(panel: int, across: float, going: Vector3) -> void:
 	_broken[panel] = true
 	var old := _panels[panel]
-	var mid := _spot(panel)
+	var mid := spot(panel)
 	old.visible = false
 	for body in old.find_children("*", "StaticBody3D", true, false):
 		body.process_mode = Node.PROCESS_MODE_DISABLED
@@ -149,7 +149,7 @@ func _stave(panel: int, k: int) -> Dictionary:
 
 func _panel(panel: int, dent: float) -> Node3D:
 	var kit := Kit.new()
-	var mid := _spot(panel)
+	var mid := spot(panel)
 	for k in STAVES:
 		var row := _stave(panel, k)
 		var bulge := dent * DENT_M * (1.0 - 0.45 * absf(row.x) / STAVE_M)
