@@ -156,6 +156,8 @@ func _impatient(hz: int) -> void:
 	works.nudge(dt, vent, elapsed + dt)
 	change = change and works.reminders == 1 and works.open_vent(Vector3.UP * (Works.WHEEL_REACH + 0.5), Vector3.RIGHT * 8.0)
 	change = change and Works.run_on(45.0) == Rules.CHARGE_OVERSHOOT and Works.run_on(48.0) > Works.run_on(45.0)
-	change = change and Works.pace({}, 60.0, 48.0, 20.0) < Works.pace({}, 60.0, 45.0, 20.0)
+	# The scooter does not wait that long. He tires between twenty and thirty seconds and stays at his slowest.
+	change = change and Works.pace({}, 60.0, 30.0, 20.0) < Works.pace({}, 60.0, 20.0, 20.0)
+	change = change and Works.pace({}, 60.0, 30.0, 20.0) == Rules.SCOOTER_MIN_SPEED and Works.pace({}, 60.0, 48.0, 20.0) == Rules.SCOOTER_MIN_SPEED
 	_t.check("%d Hz a stalled phase changes after forty-five seconds" % hz, change)
 	works.free()
