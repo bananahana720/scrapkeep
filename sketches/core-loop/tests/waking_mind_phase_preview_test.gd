@@ -67,7 +67,7 @@ func _waking_beats() -> void:
 		var hp_before: float = _game.run.hp
 		boss.jump_to_phase(next)
 		_advance_boss(boss, FightPhases.TRANSITION_SECONDS - 0.1, boss.rescue_point())
-		var marks := _game.find_children("*", "", true, false).filter(func(n): return n is Hazard)
+		var marks: Array = _game.find_children("*", "", true, false).filter(func(n): return n is Hazard)
 		_t.check("waking floor %d opens without a mark, an attack or damage" % next,
 			marks.is_empty() and _telegraphs.is_empty() and _game.run.hp == hp_before,
 			"marks=%s telegraphs=%s hp=%.1f->%.1f" % [marks, _telegraphs, hp_before, _game.run.hp])

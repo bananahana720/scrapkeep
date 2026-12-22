@@ -372,7 +372,8 @@ func _lamps() -> void:
 
 
 # The closing scene on one clock: every beat once, in order, at any rate; quiet between
-# the last bolt and the first knock; a long knock, then one half as long.
+# the last bolt and the first knock; a long knock, then one half as long. A knock that never
+# comes moves no bolt.
 func _finale(hz: int) -> void:
 	for answered in [true, false]:
 		var scene := Finale.new()
@@ -403,8 +404,16 @@ func _finale(hz: int) -> void:
 				ups.short = maxf(ups.short, up)
 		_t.eq("each beat once and in order at %d Hz" % hz, beats,
 			["wind", "wind", "wind", "wind", "wind", "wind", "strike", "place", "knock", "speak", "over"])
-		_t.check("two hops, the first high and the second low", ups.long > 0.9 and ups.short > 0.4 and ups.short < ups.long * 0.6, str(ups))
+		if answered:
+			_t.check("two hops, the first high and the second low", ups.long > 0.9 and ups.short > 0.4 and ups.short < ups.long * 0.6, str(ups))
+		else:
+			_t.check("no knock, no hop: the scene goes on without one", ups.long == 0.0 and ups.short == 0.0, str(ups))
 		_t.check("nothing stirs before the knock, and the bolts lie still before the line", quiet == 0.0 and not spoke_over)
+	var cut := Finale.new()
+	while cut.clock < Finale.KNOCK:
+		cut.tick(1.0 / hz)
+	var heard := [cut.blow(2), cut.blow(1), cut.blow(1), cut.blow(2), cut.blow(1), cut.blow(2)]
+	_t.eq("a knock cut off comes again from its long blow, and ends with one short", heard, [false, true, true, true, false, false])
 	_t.check("three seconds of nothing", Finale.KNOCK - Finale.PLACE >= 3.0)
 	_t.check("the hold before the strike is about two seconds", absf(Finale.STRIKE - 2.0) < 0.2 and Finale.drawn(1.9) > 0.95)
 

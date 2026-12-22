@@ -16,6 +16,7 @@ const CALLS := ["Slam a leaf", "Beat repairs", "Feed the broom", "Ride the ramp"
 const FAIR_WARN := 0.9
 const BLOW_HEIGHT := 2.2
 const BLOW_SECONDS := 0.14
+const KNOCK_PLACE := "waking_bolts"
 const BANK_IN := 30.0
 const BANK_RISE := PAD_RADIUS - BANK_IN
 const BANK_PROFILE_STEPS := 8
@@ -37,6 +38,7 @@ var _last_broom := -INF
 var _last_chip := -INF
 var _finale := Finale.new()
 var _quiet := false
+var _promised := false
 var _blow: Node3D
 var _strips: Array[Node3D] = []
 var _falling := false
@@ -55,7 +57,10 @@ func setup(ctx_ref) -> void:
 	name = "WakingBoss"
 	process_priority = 1
 	ctx.events.slammed.connect(_slam_at)
+	ctx.deep_beat.falls.connect(func(beat: Dictionary): _heard(beat, true))
 	ctx.deep_beat.struck.connect(_knocked)
+	if ctx.deep_beat.has_signal("dropped"):
+		ctx.deep_beat.connect("dropped", func(beat: Dictionary): _heard(beat, false))
 	ctx.events.shot_fired.connect(_shot)
 
 
@@ -111,8 +116,6 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_phases = FightPhases.new(BOSS_ID, 4, BOSS_ID, ctx.events)
 	_phases.enter(1, 0.0)
 	warden.set_meta("plate_name", objective_text())
-	# The sorter is the only body. Its look comes from the sieve, so nothing else is built here.
-	BossModel.hide_warden_body(warden)
 	_arena_dress = ArenaWakingDress.attach(self)
 	if _arena_dress != null:
 		_sieve.light_machine(_arena_dress.get_node("Eye"), _arena_dress.get_node("Furnace"))
@@ -144,6 +147,7 @@ func exit_arena() -> void:
 	_from_bank = false
 	_passed.clear()
 	_finale = Finale.new()
+	_promised = false
 	_falling = false
 	_slam = Vector3.INF
 	_phases = null
@@ -168,6 +172,8 @@ func _physics_process(delta: float) -> void:
 		_landed_at = clock
 		_trace("land")
 	_step_blow(delta)
+	# The Warden's look arrives a little after the Warden.
+	BossModel.hide_warden_body(warden)
 	if phase == 1 and _opening.holding(ctx, warden, clock, BossRules.INTRO_SECONDS):
 		floors.hold_attack()
 	var cue := floors.tick(delta, flat, ctx.player.planar_velocity())
@@ -469,10 +475,11 @@ func _play_finale(delta: float, ball: Vector3) -> void:
 	floors.follow(Vector3(ball.x - _center.x, 0.0, ball.z - _center.z))
 	_sieve.play_finale(floors, _finale, _gaze())
 	var at: Vector3 = _sieve.finale_at()
+	# It asks until a beat is its own. Another one may still be falling, or a pause cut it off.
+	if _finale.waits() and not _promised:
+		ctx.deep_beat.fall(KNOCK_PLACE, at)
 	for beat in beats:
 		match beat:
-			"knock":
-				ctx.deep_beat.fall("waking_bolts", at)
 			"wind":
 				_sound("seal_ratchet", at, 0.7 + 0.3 * _finale.clock / Finale.STRIKE)
 			"strike":
@@ -498,14 +505,19 @@ func _play_finale(delta: float, ball: Vector3) -> void:
 
 # The knock from below, one long blow and one short. The two sounds stand in until
 # ctx.deep_beat brings its own, then this keeps only the hop.
-func _knocked(which: int, _beat: Dictionary) -> void:
-	if not _finale.running():
+func _knocked(which: int, beat: Dictionary) -> void:
+	if beat.get("place", "") != KNOCK_PLACE or not _finale.blow(which):
 		return
-	_finale.blow(which)
 	_trace("knock%d" % which)
 	var below := _center + Vector3.DOWN * 14.0
 	_sound("grown_sub", below, 0.62 if which == 1 else 1.0)
 	_sound("slam_boom", below, 0.4 if which == 1 else 0.66)
+
+
+# Whether the scene's own beat is on its way.
+func _heard(beat: Dictionary, coming: bool) -> void:
+	if beat.get("place", "") == KNOCK_PLACE:
+		_promised = coming
 
 
 # How high the last blow has thrown the bolts, and where the last scene plays.
@@ -677,13 +689,17 @@ func _add_bank(body: StaticBody3D) -> void:
 	for j in BANK_PROFILE_STEPS + 1:
 		var a := PI * 0.5 * j / BANK_PROFILE_STEPS
 		profile.append(Vector2(BANK_IN + BANK_RISE * sin(a), top + BANK_RISE * (1.0 - cos(a))))
+	# The last plank of the curve still leans out a little, enough to lob a ball over the rim.
+	# Two low courses above it, felt and not seen, send it straight up and back in.
+	profile.append(Vector2(PAD_RADIUS, top + BANK_RISE + 0.8))
+	profile.append(Vector2(PAD_RADIUS - 0.1, top + BANK_RISE + 1.6))
 	var faces := PackedVector3Array()
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in BANK_SEGMENTS:
 		var a0 := TAU * i / BANK_SEGMENTS
 		var a1 := TAU * (i + 1) / BANK_SEGMENTS
-		for j in BANK_PROFILE_STEPS:
+		for j in profile.size() - 1:
 			var p := profile[j]
 			var q := profile[j + 1]
 			var lo0 := Vector3(cos(a0) * p.x, p.y, sin(a0) * p.x)
@@ -698,6 +714,8 @@ func _add_bank(body: StaticBody3D) -> void:
 			var tri_uvs := [Vector2(u0, v0), Vector2(u1, v1), Vector2(u0, v1), Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1)]
 			for idx in 6:
 				faces.append(tri_verts[idx])
+				if j >= BANK_PROFILE_STEPS:
+					continue
 				surface.set_uv(tri_uvs[idx])
 				surface.add_vertex(tri_verts[idx])
 	var shape := CollisionShape3D.new()

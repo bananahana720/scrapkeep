@@ -12,8 +12,8 @@ const PICK := 3.5
 const PLACE := 5.1
 # Three seconds in which nothing at all happens. Then the scene asks for the knock.
 const KNOCK := PLACE + 3.0
-# If the knock never comes, the scene goes on by itself.
-const PATIENCE := 2.0
+# How long it waits for the next blow. If none comes, the bolts lie still and the scene goes on.
+const PATIENCE := 3.0
 const GAP := 0.698
 # The bolts lie still again before anybody says a word.
 const REST := 1.2
@@ -24,6 +24,7 @@ const SHORT_BEAT := 0.3
 var clock := 0.0
 var _long_at := INF
 var _short_at := INF
+var _done_at := INF
 
 
 func running() -> bool:
@@ -34,11 +35,9 @@ func running() -> bool:
 func tick(delta: float) -> Array[String]:
 	var from := clock
 	clock += delta
-	if clock > KNOCK + PATIENCE and not is_finite(_long_at):
-		_long_at = clock
-	if clock > KNOCK + PATIENCE + GAP and not is_finite(_short_at):
-		_short_at = clock
-	var speak := _short_at + REST
+	if not is_finite(_done_at) and clock > (_long_at if is_finite(_long_at) else KNOCK) + PATIENCE:
+		_done_at = clock
+	var speak := _done_at + REST
 	var out: Array[String] = []
 	for at: float in WIND:
 		if from < at and at <= clock:
@@ -49,15 +48,25 @@ func tick(delta: float) -> Array[String]:
 	return out
 
 
+# True from the end of the silence until the short blow has landed.
+func waits() -> bool:
+	return clock >= KNOCK and not is_finite(_done_at)
+
+
 # The knock from below landed: 1 the long blow, 2 the short one. Anything before
-# the silence is over is not ours.
-func blow(which: int) -> void:
-	if clock < KNOCK:
-		return
-	if which == 1 and not is_finite(_long_at):
+# the silence is over is not ours. A pause cuts a knock off and it comes again from its
+# long blow, so the long one may land twice until the short one has.
+func blow(which: int) -> bool:
+	if not waits():
+		return false
+	if which == 1:
 		_long_at = clock
-	elif which == 2 and is_finite(_long_at) and not is_finite(_short_at):
+	elif is_finite(_long_at):
 		_short_at = clock
+		_done_at = clock
+	else:
+		return false
+	return true
 
 
 # True from the first blow on. The eye opens for it.

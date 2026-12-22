@@ -272,7 +272,7 @@ func _ride(speed: float, jump_at := -1.0) -> Dictionary:
 		var rise: float = ball.state.velocity.y
 		if not ball.state.grounded:
 			rise -= game.ctx.tuning.f("gravity") / Engine.physics_ticks_per_second
-		else:
+		elif not jumped:
 			# On the planks the push goes along them. Keeping the old fall would press the ball
 			# into the wood, and it would let go as a loss the moment the pushing stops.
 			rise = slope * speed
