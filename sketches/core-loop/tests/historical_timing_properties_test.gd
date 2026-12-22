@@ -48,6 +48,8 @@ class WardenClock extends "res://src/combat/warden.gd":
 	func prepare_clock(arena: Node3D, sample: RefCounted) -> void:
 		kind = "warden"
 		_posture = BossPosture.new()
+		_discharge = CoreDischarge.new(family)
+		add_child(_discharge)
 		target = sample
 		terrain = sample
 		world_root = arena

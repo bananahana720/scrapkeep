@@ -143,6 +143,12 @@ func _die_to_warden(heft: float, dying := -1.0) -> float:
 func _tag_on_summary() -> void:
 	var plating: float = await _die_to_warden(0.05)
 	var screens = _game.screens
+	var path: String = _game.run_log.storage_dir.path_join("runs.ndjson")
+	var rows := FileAccess.get_file_as_string(path).strip_edges().split("\n", false)
+	var loss: Dictionary = JSON.parse_string(rows[-1]) if not rows.is_empty() else {}
+	_t.eq("one log line for a terminal death", rows.size(), 1)
+	_t.check("the lost run carries the death", loss.get("outcome") == "lost" and loss.get("run_id") == _game.run.run_id
+			and loss.stages[0].deaths.size() == 1)
 	_t.eq("the run is over", _game.flow.state_name(), "summary")
 	_t.check("a short build reads the gap", _game.flow.death_tip.begins_with("Punch ") and _game.flow.death_tip.contains("met the Warden's plating %d." % int(plating)),
 		_game.flow.death_tip)
@@ -360,7 +366,7 @@ func _pause_asks() -> void:
 	menu.step_arm(0.0)
 	_t.check("moving the focus off the row drops the ask", menu.armed() == "" and menu.focused_id() == "notes", "armed '%s', focus '%s'" % [menu.armed(), menu.focused_id()])
 	_key(KEY_N)
-	_key(KEY_O)
+	_key(KEY_G)
 	_t.check("another row's key drops the ask", menu.armed() == "" and menu.settings_open(), "armed '%s'" % menu.armed())
 	_key(KEY_ESCAPE)
 	menu.press("quit")

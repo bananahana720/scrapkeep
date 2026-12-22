@@ -2,8 +2,10 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const BetCrate := preload("res://src/world/bet_crate.gd")
+# Load the device registry before its members. Loading BetCrate first leaves
+# the registry's script graph live at shutdown, even without a scene.
 const Interact := preload("res://src/world/interact.gd")
+const BetCrate := preload("res://src/world/bet_crate.gd")
 
 # The double-or-nothing crate on stage 1's bowl bank (LOOP-REDESIGN section 9), in the
 # running game as Rivet in calm. With no core it is not ready: the dial shows, the

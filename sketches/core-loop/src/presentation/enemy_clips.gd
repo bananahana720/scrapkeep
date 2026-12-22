@@ -81,7 +81,7 @@ const ROWS := {
 	"burrower": {"stride": 1.8, "parts": {"body": ["BurrowBody"]}},
 	"drill_crew": {"stride": 1.6, "parts": {"body": ["DrillCrewBody"], "bit": ["DrillBit"], "plate": ["DrillPlate"]}},
 	"lamp_swarm": {"stride": 1.8, "parts": {"body": ["enemy_lamp_swarm/LampSwarm/LampCrewBody"], "rig": ["enemy_lamp_swarm/LampSwarm/LampRig"]}},
-	"pit_jaw": {"stride": 1.6, "parts": {"frame": ["PitJawFrame"], "jaw_a": ["PitJawA"], "jaw_b": ["PitJawB"]}},
+	"pit_jaw": {"stride": 1.6, "parts": {"frame": ["PitJawFrame"], "jaw_a": ["PitJawPivot/PitJawA"], "jaw_b": ["PitJawPivot/PitJawB"]}},
 	"prop_crew": {"stride": 1.6, "parts": {"body": ["PropCrewBody"], "shore": ["PropShore"]}},
 	"line_cutter": {"stride": 2.0, "parts": {"body": ["CutterCrewBody"], "arm": ["ThrowArm"], "disc": ["CutterDisc"]}},
 	"anchor_crew": {"stride": 1.6, "parts": {"body": ["AnchorCrewBody", "AnchorWorkingTools"], "reel": ["DeckReel"]},

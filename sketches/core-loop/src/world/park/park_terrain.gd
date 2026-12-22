@@ -169,13 +169,18 @@ static func slot_target(slot: int) -> Color:
 	return Color(m.r * GROUND_FLOOR_MEAN.r, m.g * GROUND_FLOOR_MEAN.g, m.b * GROUND_FLOOR_MEAN.b)
 
 
-static func slot_tint(slot: int) -> Color:
+static func slot_tint(slot: int, map_id := "") -> Color:
 	match slot:
 		SLOT_CONCRETE:
 			return MULT_CONCRETE
 		SLOT_TAILINGS:
 			return MULT_TAILINGS
 		SLOT_BASALT:
+			if not map_id.is_empty():
+				var ground: Dictionary = ParkDefs.FLOOR_PATCHES.get(map_id, {}).get("ground", {})
+				if ground.has("basalt"):
+					var b: Color = ground["basalt"]
+					return Color(b.r, b.g, b.b, float(COLOR_ALPHA_BYTE) / 255.0)
 			return MULT_BASALT
 	return Color(1.0, 1.0, 1.0, float(COLOR_ALPHA_BYTE) / 255.0)
 
@@ -503,6 +508,8 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 	terrain3d = render if draw_regions else null
 	if terrain3d != null:
 		dress_floor(render, id)
+		if not RenderingServer.frame_pre_draw.is_connected(_align_on_cut):
+			RenderingServer.frame_pre_draw.connect(_align_on_cut)
 	baked = has_bake(id)
 	name = "Ground"
 	_regions.resize(REGION_COUNT)
@@ -573,7 +580,25 @@ func has_active_workers() -> bool:
 	return _task != -1 or _group != -1 or _shape_group != -1 or _shape_space.is_valid()
 
 
+# Terrain3D 1.0.2 recentres only on physics ticks. A camera can cut after the
+# last tick of this frame. Notify the collision-disabled render node alone.
+func _align_on_cut() -> void:
+	if not is_instance_valid(terrain3d) or not terrain3d.is_visible_in_tree():
+		return
+	var camera := terrain3d.get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var offset: Vector3 = camera.global_position - terrain3d.get_snapped_position()
+	if maxf(absf(offset.x), absf(offset.z)) < terrain3d.mesh_size * VERTEX_SPACING * 0.5:
+		return
+	if terrain3d.get_camera() != camera:
+		terrain3d.set_camera(camera)
+	terrain3d.notification(NOTIFICATION_PHYSICS_PROCESS)
+
+
 func stop_build() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_align_on_cut):
+		RenderingServer.frame_pre_draw.disconnect(_align_on_cut)
 	_cancel.stop()
 	set_process(false)
 	if _task != -1:
@@ -743,7 +768,7 @@ static func _load_tints_state(state: BuildState, path: String) -> void:
 	state.surface_slots = surface
 	var lookup := PackedByteArray()
 	for slot in 6:
-		var c := slot_tint(slot)
+		var c := slot_tint(slot, state.map_id)
 		lookup.append_array(PackedByteArray([roundi(c.r * 255.0), roundi(c.g * 255.0), roundi(c.b * 255.0), COLOR_ALPHA_BYTE]))
 	var pixels := PackedByteArray()
 	pixels.resize(CELLS * CELLS * 4)

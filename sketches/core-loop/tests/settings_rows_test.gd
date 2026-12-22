@@ -61,9 +61,11 @@ func _read(page, id: String) -> Dictionary:
 	return {"label": String(page.row(id).text), "value": "", "pip": -1}
 
 
-# True when a row's pip is the setting: filled when on, a ring when off, and no pip for a valued row.
+# True when a row's pip is the setting: filled when on, a ring when off, and optional On/Off text matches.
 func _follows(data: Dictionary, setting: bool) -> bool:
-	return int(data["pip"]) == (SettingRow.ON if setting else SettingRow.OFF) and String(data["value"]) == ""
+	var val := String(data["value"])
+	var val_ok := val == "" or val == ("On" if setting else "Off")
+	return int(data["pip"]) == (SettingRow.ON if setting else SettingRow.OFF) and val_ok
 
 
 func _setting(store, id: String) -> bool:
@@ -164,16 +166,17 @@ func _run() -> void:
 			var was: String = _read(page, id)["value"]
 			page.press(id)
 			_t.check("%s: stepping %s changes what is shown" % [host, id], _read(page, id)["value"] != was and _read(page, id)["value"].ends_with("%"), str(_read(page, id)))
-		# Feel: Find cards shows short or full beside its words.
-		page.show_page(3)
+		# Feel: Reward cards shows short or full beside its words.
+		page.show_page(4)
 		var ceremony = _game.presentation.get("ceremony")
 		var short_before: bool = ceremony.short
-		_t.eq("%s: Find cards shows its present step" % host, _read(page, "ceremony")["value"], "short" if short_before else "full")
+		_t.eq("%s: Reward cards shows its present step" % host, _read(page, "ceremony")["value"], "short" if short_before else "full")
 		page.press("ceremony")
-		_t.check("%s: Find cards steps and shows it" % host, ceremony.short != short_before
+		_t.check("%s: Reward cards steps and shows it" % host, ceremony.short != short_before
 			and _read(page, "ceremony")["value"] == ("short" if ceremony.short else "full"))
 		page.press("ceremony")
-		# Music: the bar's filled steps are the value.
+		# Sound: the bar's filled steps are the value.
+		page.show_page(3)
 		page.row("music").set_level(0.4)
 		_t.eq("%s: Music reads four steps of ten" % host, _read(page, "music")["value"], "4")
 

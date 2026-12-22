@@ -83,7 +83,7 @@ func _run() -> void:
 	await _frames(5)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
-	_game.screen_key(KEY_S)
+	_game.screen_key(KEY_G)
 	_page = _game.screens.settings_page()
 	_page.show_page(1)
 	_t.check("the settings page is open on Controls", _game.screens.settings_open() and _page.current_page() == "controls", "page %s" % _page.current_page())
@@ -101,7 +101,7 @@ func _run() -> void:
 		_t.eq("Winch keeps its own key", _page.row("winch").key, "key_z")
 		_page.press("pad_fire")
 		_button(JOY_BUTTON_RIGHT_STICK)
-		_t.check("Moving the stick click first requires freeing it", _page.row("pad_fire").text.contains("Taken") and _page.notice_text().begins_with("Winch uses"))
+		_t.check("Moving the stick click first requires freeing it", _page.row("pad_fire").text.contains("Taken") and _page.notice_text().begins_with("Reel uses"))
 		_page.press("pad_winch")
 		_button(JOY_BUTTON_PADDLE1)
 		_t.eq("Committing the paddle-only option frees the stick", _pads("cl_winch"), [JOY_BUTTON_PADDLE1])

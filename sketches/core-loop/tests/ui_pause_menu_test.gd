@@ -131,10 +131,10 @@ func _process(delta: float) -> bool:
 			var audio = _game.presentation.audio
 			Push.key(root, KEY_S)
 			var down: String = _menu.focused_id()
-			Push.key(root, KEY_O)
+			Push.key(root, KEY_G)
 			var page = _menu.settings_page()
 			page.show_page(3)
-			page.focus_first()
+			page.focus("music")
 			var on_music: String = page.focused_id()
 			var before: float = audio.volumes["Music"]
 			Push.key(root, KEY_A)
@@ -155,7 +155,7 @@ func _process(delta: float) -> bool:
 			_next("mouse_open")
 		"mouse_open":
 			Push.key(root, KEY_P)
-			Push.key(root, KEY_O)
+			Push.key(root, KEY_G)
 			_menu.settings_page().show_page(3)
 			_next("mouse")
 		"mouse":

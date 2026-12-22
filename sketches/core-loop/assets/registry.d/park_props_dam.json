@@ -14,17 +14,17 @@
     "min": [
      -3.7852,
      0,
-     -4.0562
+     -4.0602
     ],
     "max": [
      3.7852,
-     5.7162,
-     4.0562
+     5.5948,
+     4.0602
     ],
     "size": [
      7.5704,
-     5.7162,
-     8.1124
+     5.5948,
+     8.1204
     ]
    }
   },
@@ -42,17 +42,17 @@
     "min": [
      -3.7852,
      0,
-     -4.0532
+     -4.0571
     ],
     "max": [
      3.7853,
-     5.7146,
-     4.0511
+     5.5908,
+     4.055
     ],
     "size": [
      7.5705,
-     5.7146,
-     8.1043
+     5.5908,
+     8.1121
     ]
    }
   },
@@ -70,17 +70,17 @@
     "min": [
      -3.7762,
      0,
-     -4.0418
+     -4.0449
     ],
     "max": [
      3.783,
-     5.6939,
-     4.0715
+     5.5712,
+     4.0754
     ],
     "size": [
      7.5592,
-     5.6939,
-     8.1133
+     5.5712,
+     8.1203
     ]
    }
   },
@@ -98,17 +98,17 @@
     "min": [
      -3.7706,
      0,
-     -4.0547
+     -4.0585
     ],
     "max": [
      3.7706,
-     5.6786,
-     4.0547
+     5.5577,
+     4.0585
     ],
     "size": [
      7.5412,
-     5.6786,
-     8.1094
+     5.5577,
+     8.117
     ]
    }
   },
@@ -126,17 +126,17 @@
     "min": [
      -3.7682,
      0,
-     -4.0543
+     -4.0573
     ],
     "max": [
      3.7706,
-     5.6775,
-     4.0495
+     5.5577,
+     4.0534
     ],
     "size": [
      7.5388,
-     5.6775,
-     8.1038
+     5.5577,
+     8.1107
     ]
    }
   },
@@ -154,17 +154,17 @@
     "min": [
      -3.7821,
      0,
-     -4.0425
+     -4.0449
     ],
     "max": [
      3.7576,
-     5.6312,
-     4.0699
+     5.5128,
+     4.0738
     ],
     "size": [
      7.5397,
-     5.6312,
-     8.1124
+     5.5128,
+     8.1187
     ]
    }
   },
@@ -232,7 +232,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "survey_tripod variant a LOD2 (226 tris): A survey tripod knocked flat when the line broke, its plumb bob still on its cord. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "survey_tripod variant a LOD2 (360 tris): A survey tripod knocked flat when the line broke, its plumb bob still on its cord. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -241,14 +241,14 @@
      -1.3465
     ],
     "max": [
-     1.9929,
-     1.4912,
-     1.3513
+     1.9921,
+     1.4701,
+     1.3555
     ],
     "size": [
-     3.9875,
-     1.4912,
-     2.6978
+     3.9867,
+     1.4701,
+     2.702
     ]
    }
   },
@@ -316,23 +316,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "survey_tripod variant b LOD2 (226 tris): A survey tripod knocked flat when the line broke, its plumb bob still on its cord. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "survey_tripod variant b LOD2 (288 tris): A survey tripod knocked flat when the line broke, its plumb bob still on its cord. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.3774,
      0,
-     -1.7029
+     -1.7122
     ],
     "max": [
-     1.3851,
-     0.6781,
-     1.7342
+     1.3808,
+     0.669,
+     1.7228
     ],
     "size": [
-     2.7625,
-     0.6781,
-     3.4371
+     2.7582,
+     0.669,
+     3.435
     ]
    }
   },
@@ -344,23 +344,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant a LOD0 (12740 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; polished and baked."
+    "notes": "mixer_wreck variant a LOD0 (12784 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -2.1712,
      0,
-     -5.457
+     -5.292
     ],
     "max": [
      2.1712,
-     5.8906,
-     5.457
+     5.8545,
+     5.292
     ],
     "size": [
      4.3424,
-     5.8906,
-     10.914
+     5.8545,
+     10.584
     ]
    }
   },
@@ -372,23 +372,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant a LOD1 (6370 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "mixer_wreck variant a LOD1 (6392 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -2.1649,
      0,
-     -5.457
+     -5.292
     ],
     "max": [
      2.1712,
-     5.8906,
-     5.4567
+     5.8531,
+     5.2917
     ],
     "size": [
      4.3361,
-     5.8906,
-     10.9137
+     5.8531,
+     10.5837
     ]
    }
   },
@@ -400,23 +400,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant a LOD2 (1904 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "mixer_wreck variant a LOD2 (1910 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -2.1649,
      0,
-     -5.4494
+     -5.2844
     ],
     "max": [
-     2.1891,
-     5.8798,
-     5.4398
+     2.1672,
+     5.853,
+     5.2746
     ],
     "size": [
-     4.354,
-     5.8798,
-     10.8892
+     4.3321,
+     5.853,
+     10.559
     ]
    }
   },
@@ -428,23 +428,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant b LOD0 (17204 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; polished and baked."
+    "notes": "mixer_wreck variant b LOD0 (17248 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -4.2911,
      0,
-     -5.6954
+     -5.5304
     ],
     "max": [
      4.2911,
-     5.901,
-     5.6954
+     5.8649,
+     5.5304
     ],
     "size": [
      8.5822,
-     5.901,
-     11.3908
+     5.8649,
+     11.0608
     ]
    }
   },
@@ -456,23 +456,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant b LOD1 (8596 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "mixer_wreck variant b LOD1 (8618 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -4.2893,
      0,
-     -5.6954
+     -5.5304
     ],
     "max": [
      4.2911,
-     5.8996,
-     5.6954
+     5.8656,
+     5.5304
     ],
     "size": [
      8.5804,
-     5.8996,
-     11.3908
+     5.8656,
+     11.0608
     ]
    }
   },
@@ -484,23 +484,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant b LOD2 (2548 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "mixer_wreck variant b LOD2 (2555 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -4.2978,
      0,
-     -5.6878
+     -5.5228
     ],
     "max": [
      4.3036,
-     5.9061,
-     5.7097
+     5.8661,
+     5.5447
     ],
     "size": [
      8.6014,
-     5.9061,
-     11.3975
+     5.8661,
+     11.0675
     ]
    }
   },
@@ -512,23 +512,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant c LOD0 (14564 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; polished and baked."
+    "notes": "mixer_wreck variant c LOD0 (14608 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -4.9513,
      0,
-     -5.9363
+     -5.7713
     ],
     "max": [
      4.9513,
-     5.8911,
-     5.9363
+     5.855,
+     5.7713
     ],
     "size": [
      9.9026,
-     5.8911,
-     11.8726
+     5.855,
+     11.5426
     ]
    }
   },
@@ -540,23 +540,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant c LOD1 (7280 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "mixer_wreck variant c LOD1 (7302 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -4.9513,
      0,
-     -5.9363
+     -5.7713
     ],
     "max": [
      4.9513,
-     5.8911,
-     5.9298
+     5.855,
+     5.7648
     ],
     "size": [
      9.9026,
-     5.8911,
-     11.8661
+     5.855,
+     11.5361
     ]
    }
   },
@@ -568,23 +568,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant c LOD2 (2168 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "mixer_wreck variant c LOD2 (2174 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -4.9495,
      0,
-     -5.9286
+     -5.7636
     ],
     "max": [
      4.9495,
-     5.8647,
-     5.9298
+     5.8606,
+     5.7648
     ],
     "size": [
      9.899,
-     5.8647,
-     11.8584
+     5.8606,
+     11.5284
     ]
    }
   },
@@ -1240,7 +1240,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "stencil_post variant c LOD2 (65 tris): Stencil post and chalk tally board; variant c is the Fleet docket marker, a pile of 'surplus concrete' slabs. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stencil_post variant c LOD2 (88 tris): Stencil post and chalk tally board; variant c is the Fleet docket marker, a pile of 'surplus concrete' slabs. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -1268,23 +1268,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant a LOD0 (1012 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
+    "notes": "lunch_pail variant a LOD0 (1380 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.2141,
+     -1.2908,
      0,
-     -1.2481
+     -1.2871
     ],
     "max": [
-     1.2141,
-     1.1838,
-     1.2481
+     1.2908,
+     1.1818,
+     1.2871
     ],
     "size": [
-     2.4282,
-     1.1838,
-     2.4962
+     2.5816,
+     1.1818,
+     2.5742
     ]
    }
   },
@@ -1296,23 +1296,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant a LOD1 (506 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant a LOD1 (690 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2103,
+     -1.2819,
      0,
-     -1.2534
+     -1.292
     ],
     "max": [
-     1.2084,
-     1.1568,
-     1.249
+     1.2884,
+     1.1571,
+     1.2907
     ],
     "size": [
-     2.4187,
-     1.1568,
-     2.5024
+     2.5703,
+     1.1571,
+     2.5827
     ]
    }
   },
@@ -1324,23 +1324,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant a LOD2 (151 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant a LOD2 (197 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.226,
+     -1.2819,
      0,
-     -1.2492
+     -1.2906
     ],
     "max": [
-     1.2084,
-     1.1483,
-     1.249
+     1.3252,
+     1.1657,
+     1.288
     ],
     "size": [
-     2.4344,
-     1.1483,
-     2.4982
+     2.6071,
+     1.1657,
+     2.5786
     ]
    }
   },
@@ -1352,23 +1352,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant b LOD0 (1192 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
+    "notes": "lunch_pail variant b LOD0 (1296 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.343,
+     -1.3387,
      0,
-     -1.2477
+     -1.2988
     ],
     "max": [
-     1.343,
-     0.9009,
-     1.2477
+     1.3387,
+     0.9501,
+     1.2988
     ],
     "size": [
-     2.686,
-     0.9009,
-     2.4954
+     2.6774,
+     0.9501,
+     2.5976
     ]
    }
   },
@@ -1380,23 +1380,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant b LOD1 (591 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant b LOD1 (647 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.3416,
+     -1.3348,
      0,
-     -1.2536
+     -1.2988
     ],
     "max": [
-     1.3319,
-     0.8843,
-     1.2506
+     1.3298,
+     0.9363,
+     1.2946
     ],
     "size": [
-     2.6735,
-     0.8843,
-     2.5042
+     2.6646,
+     0.9363,
+     2.5934
     ]
    }
   },
@@ -1408,23 +1408,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant b LOD2 (172 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant b LOD2 (187 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.3601,
+     -1.3659,
      0,
-     -1.2495
+     -1.2962
     ],
     "max": [
-     1.3319,
-     0.8805,
-     1.2506
+     1.3298,
+     0.9042,
+     1.2946
     ],
     "size": [
-     2.692,
-     0.8805,
-     2.5001
+     2.6957,
+     0.9042,
+     2.5908
     ]
    }
   },
@@ -1436,23 +1436,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant c LOD0 (1988 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
+    "notes": "lunch_pail variant c LOD0 (1620 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.4928,
+     -1.4088,
      0,
-     -1.5499
+     -1.2694
     ],
     "max": [
-     1.4928,
-     1.1741,
-     1.5499
+     1.4088,
+     1.1706,
+     1.2694
     ],
     "size": [
-     2.9856,
-     1.1741,
-     3.0998
+     2.8176,
+     1.1706,
+     2.5388
     ]
    }
   },
@@ -1464,23 +1464,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant c LOD1 (986 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant c LOD1 (810 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.4931,
+     -1.3998,
      0,
-     -1.5466
+     -1.2752
     ],
     "max": [
-     1.4818,
-     1.1626,
-     1.5541
+     1.412,
+     1.1529,
+     1.2739
     ],
     "size": [
-     2.9749,
-     1.1626,
-     3.1007
+     2.8118,
+     1.1529,
+     2.5491
     ]
    }
   },
@@ -1492,23 +1492,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant c LOD2 (280 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant c LOD2 (231 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.5011,
+     -1.3998,
      0,
-     -1.5477
+     -1.2755
     ],
     "max": [
-     1.4818,
-     1.1494,
-     1.5541
+     1.4057,
+     1.1506,
+     1.2739
     ],
     "size": [
-     2.9829,
-     1.1494,
-     3.1018
+     2.8055,
+     1.1506,
+     2.5494
     ]
    }
   },
@@ -1828,22 +1828,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "cable_drum variant a LOD2 (197 tris): A wooden cable spool left flat on the ground, with a coil of rope the crew never stowed. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cable_drum variant a LOD2 (325 tris): A wooden cable spool left flat on the ground, with a coil of rope the crew never stowed. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -2.661,
+     -2.596,
      0,
      -2.4715
     ],
     "max": [
      2.6601,
-     1.7209,
+     1.6472,
      2.5316
     ],
     "size": [
-     5.3211,
-     1.7209,
+     5.2561,
+     1.6472,
      5.0031
     ]
    }
@@ -1912,23 +1912,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "cable_drum variant b LOD2 (214 tris): A wooden cable spool left flat on the ground, with a coil of rope the crew never stowed. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cable_drum variant b LOD2 (446 tris): A wooden cable spool left flat on the ground, with a coil of rope the crew never stowed. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -2.9534,
+     -2.8705,
      0,
-     -2.5876
+     -2.4628
     ],
     "max": [
      2.9127,
-     1.6354,
+     1.6766,
      2.4866
     ],
     "size": [
-     5.8661,
-     1.6354,
-     5.0742
+     5.7832,
+     1.6766,
+     4.9494
     ]
    }
   },
@@ -1996,7 +1996,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "cable_drum variant c LOD2 (366 tris): A wooden cable spool left flat on the ground, with a coil of rope the crew never stowed. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cable_drum variant c LOD2 (582 tris): A wooden cable spool left flat on the ground, with a coil of rope the crew never stowed. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -2006,12 +2006,12 @@
     ],
     "max": [
      3.8116,
-     1.4894,
+     1.4775,
      3.1562
     ],
     "size": [
      7.6209,
-     1.4894,
+     1.4775,
      6.2994
     ]
    }
@@ -2164,23 +2164,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "compressor_cart variant b LOD2 (221 tris): A squat two-wheel air compressor on its tow bar, one stubby whistle on top; nobody blew the shift whistle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "compressor_cart variant b LOD2 (280 tris): A squat two-wheel air compressor on its tow bar, one stubby whistle on top; nobody blew the shift whistle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -2.8388,
      0,
-     -2.2292
+     -2.2705
     ],
     "max": [
      2.8152,
-     2.6609,
+     2.6618,
      2.2578
     ],
     "size": [
      5.654,
-     2.6609,
-     4.487
+     2.6618,
+     4.5283
     ]
    }
   },
@@ -2500,7 +2500,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "cold_campfire variant c LOD2 (414 tris): A stone ring of a cold campfire: charred logs, a seat, and the crew's kettle waiting on a stone. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cold_campfire variant c LOD2 (524 tris): A stone ring of a cold campfire: charred logs, a seat, and the crew's kettle waiting on a stone. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -2752,23 +2752,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "laundry_line variant c LOD2 (272 tris): A crew washing line between two leaning posts: shirts, a towel, a sock, left out in the dawn wind. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "laundry_line variant c LOD2 (911 tris): A crew washing line between two leaning posts: shirts, a towel, a sock, left out in the dawn wind. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -2.4216,
+     -2.449,
      0,
-     -1.12
+     -1.1221
     ],
     "max": [
-     2.4312,
-     1.8891,
-     1.1347
+     2.4591,
+     1.8933,
+     1.1212
     ],
     "size": [
-     4.8528,
-     1.8891,
-     2.2547
+     4.9081,
+     1.8933,
+     2.2433
     ]
    }
   },
@@ -3004,7 +3004,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "sandbags variant c LOD2 (345 tris): A low curved wall of sandbags thrown up against the spring melt, slumping now. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "sandbags variant c LOD2 (435 tris): A low curved wall of sandbags thrown up against the spring melt, slumping now. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -3340,7 +3340,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "desert_scrub variant a LOD2 (424 tris): Brittlebush and creosote clumps: what grows once the works are quiet. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "desert_scrub variant a LOD2 (539 tris): Brittlebush and creosote clumps: what grows once the works are quiet. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -3349,13 +3349,13 @@
      -1.9255
     ],
     "max": [
-     2.135,
-     2.6055,
+     2.2042,
+     2.629,
      1.9374
     ],
     "size": [
-     4.3128,
-     2.6055,
+     4.382,
+     2.629,
      3.8629
     ]
    }
@@ -3424,23 +3424,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "desert_scrub variant b LOD2 (415 tris): Brittlebush and creosote clumps: what grows once the works are quiet. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "desert_scrub variant b LOD2 (1050 tris): Brittlebush and creosote clumps: what grows once the works are quiet. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.3148,
+     -1.3216,
      0,
-     -1.0796
+     -1.0714
     ],
     "max": [
      1.3089,
-     2.4102,
+     2.4168,
      1.0631
     ],
     "size": [
-     2.6237,
-     2.4102,
-     2.1427
+     2.6305,
+     2.4168,
+     2.1345
     ]
    }
   },
@@ -3480,7 +3480,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "desert_scrub variant c LOD1 (638 tris): Brittlebush and creosote clumps: what grows once the works are quiet. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "desert_scrub variant c LOD1 (811 tris): Brittlebush and creosote clumps: what grows once the works are quiet. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -3489,14 +3489,14 @@
      -1.3907
     ],
     "max": [
-     2.0519,
-     2.209,
-     1.4072
+     2.042,
+     2.2146,
+     1.4025
     ],
     "size": [
-     4.085,
-     2.209,
-     2.7979
+     4.0751,
+     2.2146,
+     2.7932
     ]
    }
   },
@@ -3508,7 +3508,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "desert_scrub variant c LOD2 (180 tris): Brittlebush and creosote clumps: what grows once the works are quiet. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "desert_scrub variant c LOD2 (803 tris): Brittlebush and creosote clumps: what grows once the works are quiet. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -3517,14 +3517,14 @@
      -1.3907
     ],
     "max": [
-     2.0505,
-     2.2062,
-     1.3919
+     2.042,
+     2.209,
+     1.4025
     ],
     "size": [
-     4.0836,
-     2.2062,
-     2.7826
+     4.0751,
+     2.209,
+     2.7932
     ]
    }
   },

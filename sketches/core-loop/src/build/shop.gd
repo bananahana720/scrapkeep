@@ -359,8 +359,7 @@ func sell_quote(part_id: String) -> int:
 		return -1
 	if not _can_remove(part_id):
 		return -1
-	var held: int = mini(ctx.run.parts.size() - 1, ctx.run.parts.find(part_id))
-	var now: float = Fabricators.price(part_id, held) * _price_scale()
+	var now: float = Fabricators.price(part_id, int(ctx.run.stage)) * _price_scale()
 	if part_id in Items.CELLS_FOR.values():
 		now = _cell_cost(ctx.run.parts.count(part_id) - 1)
 	return int(floor(now * Fabricators.COG_PRICES["sell_share"]))
@@ -416,9 +415,10 @@ func buy_top() -> Dictionary:
 
 
 func price(part_id: String) -> int:
+	var st: int = int(ctx.run.stage)
 	if ActiveOffers.is_offer(part_id):
-		return int(round(ActiveOffers.price(_active_row(part_id), Parts.priced_count(ctx.run.parts)) * _price_scale()))
-	return int(round(Fabricators.price(part_id, Parts.priced_count(ctx.run.parts)) * _price_scale()))
+		return int(round(ActiveOffers.price(_active_row(part_id), st) * _price_scale()))
+	return int(round(Fabricators.price(part_id, st) * _price_scale()))
 
 
 func _price_scale() -> float:

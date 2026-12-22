@@ -373,18 +373,27 @@ func _check_waking_anthems() -> void:
 	audio._phase_music_done = 1
 	audio._boss_phase = 1
 	events.boss_phase_changed.emit(2, "Seam")
-	var p2_clash := audio.cue_log.filter(func(c): return c[0] == "boss_phase_changed")
+	var phase_cues := func(): return audio.cue_log.filter(func(c): return c[0] == "boss_phase_changed")
+	var layers := func(c): return [c[1], c[2]]
+	var clash := func(c): return c[1] == "boss_phase" and c[2] == "beat"
+	var first := [["rockfall_boom", "now"], ["crater_crump_sub_boom", "now"], ["boss_phase", "beat"]]
+	_t.eq("the Waking adds two immediate impacts before its beat cue", phase_cues.call().map(layers), first)
+	var p2_clash: Array = phase_cues.call().filter(clash)
 	_t.check("Waking phase 2 routes to anthem-waking-heavy (+10 BPM) with clash",
 		audio.named.size() == 1 and audio.named[0][0] == "anthem-waking-heavy" and p2_clash.size() == 1 and int(p2_clash[0][3]) == int(audio.named[0][1]),
 		"named=%s clash=%s" % [str(audio.named), str(p2_clash)])
 	events.boss_phase_changed.emit(3, "Bedrock")
-	var p3_clash := audio.cue_log.filter(func(c): return c[0] == "boss_phase_changed")
+	# No time elapsed since Seam. Only the impacts have a repeat gap.
+	var next := [["rockfall_boom", "skip"], ["crater_crump_sub_boom", "skip"], ["boss_phase", "beat"]]
+	_t.eq("the repeat gap leaves the next beat audible", phase_cues.call().map(layers), first + next)
+	var p3_clash: Array = phase_cues.call().filter(clash)
 	_t.check("Waking phase 3 routes to anthem-waking-heavier (+20 BPM) with beat-locked clash",
 		audio.named.size() == 2 and audio.named[1][0] == "anthem-waking-heavier" and p3_clash.size() == 2 and int(p3_clash[1][3]) == int(audio.named[1][1]),
 		"named=%s clash=%s" % [str(audio.named), str(p3_clash)])
 	# Duplicate emit for same phase must be idempotent.
 	events.boss_phase_changed.emit(3, "Pit")
 	_t.eq("Waking pit sharing phase 3 does not re-trigger clash", audio.named.size(), 2)
+	_t.eq("Pit adds no extra impacts or beat", phase_cues.call().map(layers), first + next)
 	audio.free()
 	events.free()
 

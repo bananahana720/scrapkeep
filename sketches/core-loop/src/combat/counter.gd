@@ -123,6 +123,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_crew_built = true
 		_build_crew()
 		_build_tool()
+		preload("res://src/combat/enemy_footprint.gd").attach(self, kind, half_height)
 		EnemyModelKit.dress_enamel(kind, _material)
 		_eye = CrewLamp.fit(reaction_pivot, kind, world_root)
 	else:
@@ -263,6 +264,15 @@ func _roam(to_ball: Vector3) -> Vector3:
 	if distance < keep_near:
 		return -toward * walk_speed
 	return toward.cross(Vector3.UP) * _strafe * walk_speed * 0.5
+
+
+func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
+	if _dead:
+		return
+	_stagger()
+	stun_left = maxf(stun_left, seconds)
+	_rest = maxf(_rest, seconds)
+	super(seconds, direction, force)
 
 
 func knock(direction: Vector3, force: float) -> void:

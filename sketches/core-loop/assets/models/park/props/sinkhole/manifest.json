@@ -269,12 +269,12 @@
       "res://assets/models/park/props/sinkhole/column_stubs_a_lod2.glb"
      ],
      "tris": [
-      1420,
-      710,
-      212
+      2108,
+      1054,
+      314
      ],
-     "radius": 1.771,
-     "height": 1.364
+     "radius": 1.722,
+     "height": 1.398
     },
     "b": {
      "lod": [
@@ -283,12 +283,12 @@
       "res://assets/models/park/props/sinkhole/column_stubs_b_lod2.glb"
      ],
      "tris": [
-      1420,
-      710,
-      212
+      2104,
+      1052,
+      313
      ],
-     "radius": 1.79,
-     "height": 2.562
+     "radius": 1.713,
+     "height": 2.423
     },
     "c": {
      "lod": [
@@ -297,12 +297,12 @@
       "res://assets/models/park/props/sinkhole/column_stubs_c_lod2.glb"
      ],
      "tris": [
-      1180,
-      590,
-      176
+      1692,
+      846,
+      254
      ],
-     "radius": 1.754,
-     "height": 1.349
+     "radius": 1.72,
+     "height": 1.403
     }
    }
   },
@@ -320,12 +320,12 @@
       "res://assets/models/park/props/sinkhole/rain_gauge_a_lod2.glb"
      ],
      "tris": [
-      1580,
-      790,
-      234
+      1796,
+      898,
+      257
      ],
-     "radius": 0.838,
-     "height": 1.384
+     "radius": 0.623,
+     "height": 1.458
     },
     "b": {
      "lod": [
@@ -334,12 +334,12 @@
       "res://assets/models/park/props/sinkhole/rain_gauge_b_lod2.glb"
      ],
      "tris": [
-      1868,
-      934,
-      277
+      2220,
+      1110,
+      321
      ],
-     "radius": 1.088,
-     "height": 1.389
+     "radius": 0.866,
+     "height": 1.47
     }
    }
   },
@@ -357,12 +357,12 @@
       "res://assets/models/park/props/sinkhole/coat_hooks_a_lod2.glb"
      ],
      "tris": [
-      1600,
-      800,
-      240
+      1980,
+      990,
+      291
      ],
-     "radius": 0.981,
-     "height": 1.437
+     "radius": 0.933,
+     "height": 1.463
     },
     "b": {
      "lod": [
@@ -371,12 +371,12 @@
       "res://assets/models/park/props/sinkhole/coat_hooks_b_lod2.glb"
      ],
      "tris": [
-      1224,
-      606,
-      345
+      1756,
+      878,
+      227
      ],
-     "radius": 1.669,
-     "height": 0.557
+     "radius": 1.652,
+     "height": 0.561
     }
    }
   },
