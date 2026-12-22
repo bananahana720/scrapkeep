@@ -221,14 +221,9 @@ static func _scene_material(kind: String, mat_cache: Dictionary) -> StandardMate
 	elif kind == "hemp":
 		mat = _pbr_vc_mat("w3_scene_hemp", Color(1.06, 0.94, 0.80), 0.88, 0.0, ROPE_NORMAL, ROPE_ROUGH, 1.0, 0.95, false)
 	elif kind == "amber_lamp":
-		mat = StandardMaterial3D.new()
-		mat.resource_name = "w3_scene_amber_lamp"
-		mat.vertex_color_use_as_albedo = true
-		mat.albedo_color = Color(1.18, 1.08, 0.94)
+		mat = _pbr_vc_mat("w3_scene_amber_lamp", Color(1.18, 1.08, 0.94), 0.85, 0.0, IRON_NORMAL, IRON_ROUGH, 2.0, 0.0, false)
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.emission_enabled = false
-		mat.roughness = 0.85
-		mat.metallic = 0.0
 	if mat != null:
 		mat_cache[kind] = mat
 	return mat
