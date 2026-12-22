@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
+const Flight := preload("res://tests/support/band_flight.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The hand-overs between the recorded band on its own players and the synth in the music ring, in the
@@ -10,8 +11,8 @@ const T := preload("res://tests/support/t.gd")
 # - A death hands the music from the band to the synth. The pump whose frames cross the hand-over puts
 #   the synth's first frames in the ring, silent until its fade-in and playing once the band ramps out,
 #   so nothing is lost and nothing jumps in.
-# - A record released hands the music from the synth back to the band. The synth fades out under the
-#   band's first frames and is silent in the ring once its ramp has run.
+# - An ultimate's flight, recalled, hands the music from the synth back to the band. The synth fades
+#   out under the band's first frames and is silent in the ring once its ramp has run.
 # - A frame that stalls as the band comes back gets a cushion; the band's players start inside it, at
 #   their voices' places, before the frame draws.
 #
@@ -35,7 +36,7 @@ func _initialize() -> void:
 func _run() -> void:
 	for hz in [60, 90, 120]:
 		await _death_hands_to_the_synth(hz)
-		await _record_hands_back_to_the_band(hz)
+		await _flight_hands_back_to_the_band(hz)
 		await _stall_as_the_band_comes_back(hz)
 	quit(t.verdict())
 
@@ -82,17 +83,17 @@ func _death_hands_to_the_synth(hz: int) -> void:
 	await process_frame
 
 
-func _record_hands_back_to_the_band(hz: int) -> void:
-	var label := "%d Hz, a record released hands the synth back to the band" % hz
+func _flight_hands_back_to_the_band(hz: int) -> void:
+	var label := "%d Hz, a recalled flight hands the synth back to the band" % hz
 	var game := _boot()
 	var audio = game.presentation.audio
 	var engine = audio.engine
 	var tick := 1000000 / hz
 	_pump(audio, tick, 3.3)
-	audio.radio_play("miniboss", "miniboss", false)
+	Flight.take_off(game)
 	_pump(audio, tick, 2.0)
-	t.check("%s: the synth plays while the record holds" % label, not audio.ace_playing() and not engine.band_muted)
-	audio.radio_release()
+	t.check("%s: the synth plays through the flight" % label, not audio.ace_playing() and not engine.band_muted)
+	Flight.recall(game)
 	var fade_end: int = audio.ace.sound_from() + Ace.STOP_RAMP
 	var tail := 0.0
 	var seen := false
@@ -121,9 +122,9 @@ func _stall_as_the_band_comes_back(hz: int) -> void:
 	var engine = audio.engine
 	var tick := 1000000 / hz
 	_pump(audio, tick, 3.3)
-	audio.radio_play("miniboss", "miniboss", false)
+	Flight.take_off(game)
 	_pump(audio, tick, 2.0)
-	audio.radio_release()
+	Flight.recall(game)
 	audio.advance_device(STALL_USEC, false)
 	audio.begin_render_draw_window()
 	audio.end_render_draw_window()
