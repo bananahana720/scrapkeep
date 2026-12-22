@@ -433,18 +433,6 @@
    }
   },
   {
-   "id": "far_hole_collar_5",
-   "path": "res://assets/far/hole/collar_5.glb",
-   "class": "landform",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "origin": "centre",
-   "provenance": {
-    "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
-   }
-  },
-  {
    "id": "far_hole_own_0.webp",
    "path": "res://assets/far/hole/own_0.webp",
    "class": "texture",

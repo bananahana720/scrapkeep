@@ -40,6 +40,7 @@ const PARKS := {
 const DEPOSIT_SIDE := 801
 const WORKS_SIDE := 1024
 const WORKS_LAYERS := 2
+const WORKS_HEADER := 8
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const STACK := "res://assets/textures/surfaces/%s_%s.webp"
 
@@ -112,7 +113,7 @@ static func files(id: String) -> Array[String]:
 	return [STACK % [PARKS[id].stack, "ah"], STACK % [PARKS[id].stack, "nr"]]
 
 
-func load_park(id: String, rows: Array, works := {}) -> void:
+func load_park(id: String, rows: Array) -> void:
 	_row = PARKS.get(id, {})
 	if _row.is_empty() or not ResourceLoader.exists(STACK % [_row.stack, "ah"]):
 		return
@@ -122,9 +123,7 @@ func load_park(id: String, rows: Array, works := {}) -> void:
 	_deposits = _read_deposits(id) if _row.get("deposits", true) else null
 	if _row.has("column_m"):
 		_lava = _lava_field(rows)
-	if not works.get("rows", []).is_empty():
-		_works = _read_works(id)
-		_works_rect = Vector4(works.origin[0], works.origin[1], WORKS_SIDE, WORKS_SIDE)
+	_read_works("res://assets/park/%s/works.bin" % id)
 	if _row.has("tops"):
 		_tops = load(_row.tops)
 		_cover = _cover_map(rows, _row)
@@ -190,13 +189,16 @@ static func _read_deposits(id: String) -> Texture2D:
 
 
 # Ruts, spill, brine and bench lips, see tools/park_works.gd.
-static func _read_works(id: String) -> TextureLayered:
-	var path := "res://assets/park/%s/works.bin" % id
+# A park that was never dug has no such map.
+func _read_works(path: String) -> void:
+	if not FileAccess.file_exists(path):
+		return
 	var bytes := WORKS_SIDE * WORKS_SIDE * 4
 	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	if file == null or file.get_length() != bytes * WORKS_LAYERS:
-		push_error("Missing or invalid park works map %s" % path)
-		return null
+	if file == null or file.get_length() != WORKS_HEADER + bytes * WORKS_LAYERS:
+		push_error("Invalid park works map %s" % path)
+		return
+	_works_rect = Vector4(file.get_float(), file.get_float(), WORKS_SIDE, WORKS_SIDE)
 	var layers: Array[Image] = []
 	for i in WORKS_LAYERS:
 		var image := Image.create_from_data(WORKS_SIDE, WORKS_SIDE, false, Image.FORMAT_RGBA8, file.get_buffer(bytes))
@@ -204,7 +206,7 @@ static func _read_works(id: String) -> TextureLayered:
 		layers.append(image)
 	var works := Texture2DArray.new()
 	works.create_from_images(layers)
-	return works
+	_works = works
 
 
 # Five centimetres per texel keeps thin dark joints visible up close.

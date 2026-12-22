@@ -1,7 +1,8 @@
 extends SceneTree
 
 # What a mine drives, drips and spills on its ground. Reads the works of a park file and the baked heights and
-# writes assets/park/<map_id>/works.bin, one byte per channel, zstd, layer 0 then layer 1, SIDE x SIDE texels each:
+# writes assets/park/<map_id>/works.bin, zstd: the world x and z of the first texel as two 32-bit floats, then layer 0
+# and layer 1, SIDE x SIDE texels each, one byte per channel:
 #
 #   layer 0  R  distance to the nearest haul road's centre, 1.0 at two half widths
 #            G  distance to the nearest single pair of tyre tracks, 1.0 at TRACK_M
@@ -46,6 +47,8 @@ func _initialize() -> void:
 		return
 	var ground := raw.get_buffer(raw.get_length()).to_float32_array()
 	var out := FileAccess.open_compressed(dir + "/works.bin", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	for at: float in park.works.origin:
+		out.store_float(at)
 	out.store_buffer(bake(park.works, ground))
 	out.close()
 	var info := {
