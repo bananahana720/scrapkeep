@@ -120,6 +120,7 @@ var _refusal: Label
 var _play_status_box: VBoxContainer
 var _play_status_label: Label
 var _play_status_bar: ProgressBar
+var _play_back: CreditsHint
 var _primary_action_text := ""
 var _footer
 var _pilot_controls: HBoxContainer
@@ -366,6 +367,8 @@ func _build_play_status() -> void:
 	fill.bg_color = Palette.AMBER
 	_play_status_bar.add_theme_stylebox_override("fill", fill)
 	_play_status_box.add_child(_play_status_bar)
+	_play_back = CreditsHint.new()
+	_play_status_box.add_child(_play_back)
 	_content.add_child(_play_status_box)
 
 
@@ -403,15 +406,26 @@ func sync_play_waiting(waiting: bool, progress: float, label := "") -> void:
 	if show:
 		_play_status_label.text = label if label != "" else "Loading"
 		_play_status_bar.value = clampf(progress, 0.0, 1.0) * 100.0
+		_play_back.visible = _state == "title"
+		_play_back.setup([{"cap": "pad_b", "say": "B"}, {"say": "back"}] if Glyphs.is_pad() else [{"cap": "key_esc", "say": "Esc"}, {"say": "back"}])
 	var primary := _primary_title_button()
 	if primary != null:
 		if waiting:
 			primary.text = "Starting"
-			primary.disabled = true
 		elif _primary_action_text != "":
 			primary.text = _primary_action_text
-	if not waiting:
-		_update_enabled()
+	_update_enabled()
+
+
+# The way back is the only key the title and the pilot screen show while the park loads.
+func waiting_press(event: InputEvent) -> void:
+	if not _backs(event):
+		return
+	if _boarding >= 0:
+		game.flow.show_title()
+	else:
+		game.cancel_play()
+		_focus_title_primary()
 
 
 func _primary_title_button() -> Button:
@@ -1656,8 +1670,6 @@ func _input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 					return
 	if _boarding >= 0:
-		if _backs(event):
-			game.flow.show_title()
 		get_viewport().set_input_as_handled()
 		return
 	if game.launch_take != null and game.launch_take.busy():
@@ -2357,10 +2369,10 @@ func _update_enabled() -> void:
 	if _state == "summary" and game != null and game.summary_shut():
 		live = false
 	var waiting: bool = _state == "title" and game != null and game.has_method("play_pending") and game.play_pending()
-	var primary := _primary_title_button() if waiting else null
+	live = live and not waiting
 	for row in [_choices, _actions]:
 		for child in row.get_children():
-			(child as BaseButton).disabled = not live or child == primary
+			(child as BaseButton).disabled = not live
 	_title_more.disabled = not live
 	_refusal.visible = _state == "title" and _actions.visible and _refusal.text != ""
 

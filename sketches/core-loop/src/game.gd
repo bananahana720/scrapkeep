@@ -46,6 +46,7 @@ const MusicFiles := preload("res://src/presentation/music_files.gd")
 const PRESENTATION_PATH := "res://src/presentation/presentation.gd"
 const Bindings := preload("res://src/core/bindings.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const LoadingKeys := preload("res://src/ui/loading_keys.gd")
 const GRAPHICS_PRESET_PATH := "res://src/presentation/graphics_preset.gd"
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const ENEMY_MOTION_PATH := "res://src/presentation/enemy_motion.gd"
@@ -274,6 +275,7 @@ var _camp_wanted := false
 var _booted_in_steps := false
 const CAMP_WAIT := "Lighting the lamps"
 var _pending_pilot := -1
+var loading_keys: Node
 var _gameplay_bg_queue: Array[String] = []
 var _park_scripts_total := 0
 var _gameplay_bg_total := 0
@@ -340,6 +342,12 @@ func _gameplay_stage_label() -> String:
 	return "Gathering gear  %d / %d" % [_gameplay_bg_done, _gameplay_bg_total]
 
 
+func cancel_play() -> void:
+	_pending_play_action = ""
+	_camp_wanted = false
+	screens.sync_play_waiting(false, 1.0)
+
+
 func request_play(action := "start") -> void:
 	if _gameplay_ready or (action == "start" and screens != null and screens.roster_ready()):
 		_run_play_action(action)
@@ -369,6 +377,7 @@ func wait_for_camp() -> bool:
 	if not (_booted_in_steps or staged_boot_override) or _menu_step >= MENU_STEPS and camp_hub.built:
 		return false
 	_camp_wanted = true
+	screens.sync_play_waiting(true, camp_hub.how_built() if camp_hub != null else 0.0, CAMP_WAIT)
 	return true
 
 
@@ -557,7 +566,15 @@ func _prepare_menu_ui() -> void:
 	screens.name = "Screens"
 	add_child(screens)
 	screens.setup(self)
+	_hook_loading_keys()
 	_boot("menu_ui")
+
+
+func _hook_loading_keys() -> void:
+	loading_keys = LoadingKeys.new()
+	add_child(loading_keys)
+	loading_keys.add(play_pending, screens.waiting_press)
+	loading_keys.add(func() -> bool: return launch_take != null and launch_take.live and launch_take.busy())
 
 
 func _prepare_menu_title() -> void:
@@ -1108,6 +1125,7 @@ func _prepare_controls() -> void:
 	screens.name = "Screens"
 	add_child(screens)
 	screens.setup(self)
+	_hook_loading_keys()
 	_listen_for_tunes()
 	radio_deck = (load(RADIO_DECK_PATH) as Script).new()
 	radio_deck.name = "RadioDeck"
