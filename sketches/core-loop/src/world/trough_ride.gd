@@ -37,12 +37,20 @@ const RIDE_HEADROOM_M := 13.0
 const SPAN_CLEAR_M := 20.0
 const SPAN_LAG_M := 6.0
 const SPAN_GAP_S := 0.55
-# The span ahead goes this many seconds before the ball gets there, and never nearer than this. It is still falling when
-# the ball flies over it.
-const BREAK_LEAD_S := 1.4
-const BREAK_NEAR_M := 34.0
+# The first leg under the bridge goes when the ball is this near the edge, where the bend still shows the legs from the side.
+# A fast ball needs the seconds instead.
+const BREAK_NEAR_M := 88.0
+const BREAK_LEAD_S := 3.0
 # It groans this much earlier.
-const GROAN_S := 0.9
+const GROAN_S := 0.6
+# After the first leg: when the deck sags, and when the far half tears off and falls.
+const SAG_S := Vector2(0.55, 1.9)
+const SNAP_S := 2.05
+# The near half tips up as the ball rolls over its last metres, and never faster than this share of the way a second.
+const TIP_RUN_M := 20.0
+const TIP_PER_S := 2.0
+# The water hurries so that it goes over the edge this long before the ball.
+const WATER_FIRST_S := 0.35
 const FLOAT_ACCEL := 40.0
 const FLOAT_DAMP := 5.0
 
@@ -70,6 +78,10 @@ var elapsed := 0.0
 var caught := false
 var fallen := PackedByteArray()
 var on_ground_line := false
+# Seconds since the first leg under the bridge went, or -1. `sag` and `tip` are how far the deck has bent, 0 to 1.
+var breaking_s := -1.0
+var sag := 0.0
+var tip := 0.0
 
 var _met := false
 var _out_s := 0.0
@@ -219,7 +231,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> String:
 	_at = over.locate(ball)
 	var gap := _at.x - front
 	_met = _met or gap <= -CHASE_PAST_M or _ended
-	var ran := (FRONT_MPS if _met else CHASE_MPS) * delta
+	_bend(delta)
+	var ran := _front_mps() * delta
 	front += ran
 	trough_front += ran
 	caught = not _ended and depth_at(_at.x) > _at.z - 1.0 and depth_at(_at.x) > 0.5
@@ -241,6 +254,24 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> String:
 	return ""
 
 
+func _front_mps() -> float:
+	if breaking_s >= 0.0 and not on_ground_line and trough_front < trough.spans[trough.break_span].x:
+		var edge := trough.spans[trough.break_span].x
+		var left := (edge - _at.x) / maxf(_speed, 1.0) - WATER_FIRST_S
+		return clampf((edge - trough_front) / maxf(left, 0.1), FRONT_MPS, CHASE_MPS)
+	return FRONT_MPS if _met else CHASE_MPS
+
+
+func _bend(delta: float) -> void:
+	if breaking_s < 0.0:
+		return
+	breaking_s += delta
+	sag = pow(clampf(inverse_lerp(SAG_S.x, SAG_S.y, breaking_s), 0.0, 1.0), 1.6)
+	if breaking_s >= SNAP_S and not on_ground_line:
+		var edge := trough.spans[trough.break_span].x
+		tip = maxf(tip, move_toward(tip, clampf((_at.x - edge + TIP_RUN_M) / TIP_RUN_M, 0.0, 1.0), TIP_PER_S * delta))
+
+
 func _riding() -> bool:
 	if on_ground_line and _at.x > trough.spans[0].x:
 		return absf(_at.y) <= GROUND_OUT_M
@@ -250,7 +281,7 @@ func _riding() -> bool:
 # The one span that goes in front of the rider, early enough to be seen going.
 func _breaks_ahead(at: Vector3, early_s := 0.0) -> bool:
 	var i := trough.break_span
-	if i < 0 or fallen[i] == 1 or on_ground_line or _ended or not in_trough(at):
+	if i < 0 or breaking_s >= 0.0 or fallen[i] == 1 or on_ground_line or _ended or not in_trough(at):
 		return false
 	var ahead := trough.spans[i].x - at.x
 	return ahead > SPAN_CLEAR_M and ahead < maxf(BREAK_NEAR_M, _speed * BREAK_LEAD_S) + _speed * early_s
@@ -269,6 +300,8 @@ func drop_span(delta: float, ball: Vector3) -> int:
 	var at := trough.line.locate(ball)
 	var riding := in_trough(at)
 	if _breaks_ahead(at):
+		breaking_s = 0.0
+	if breaking_s >= SNAP_S and fallen[trough.break_span] == 0:
 		fallen[trough.break_span] = 1
 		return trough.break_span
 	if _since_span < SPAN_GAP_S:
@@ -358,10 +391,6 @@ func progress() -> float:
 
 func spike() -> bool:
 	return false
-
-
-func status() -> String:
-	return "In the water. Climb out." if caught else "Ride high. Stay ahead."
 
 
 func front_point() -> Vector2:

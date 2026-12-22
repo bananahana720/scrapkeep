@@ -4,7 +4,7 @@ render_mode diffuse_burley;
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 
 // The beams and the iron under the trough. UV is metres along the beam and across it, so the grain always runs the
-// way the tree grew. UV2.x is this beam's own luck, UV2.y is 1 on a sawn end.
+// way the tree grew. UV2.x is this beam's own luck, UV2.y is 1 on a sawn end. The colour's alpha is how dry it is.
 uniform sampler2DArray boards_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray boards_nr : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool iron = false;
@@ -15,6 +15,14 @@ const float IRON_LAYER = 7.0;
 
 float dice(float x) {
 	return fract(sin(x * 127.1 + 3.7) * 43758.5453);
+}
+
+float cloud(vec2 p) {
+	vec2 cell = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(dice(cell.x + cell.y * 57.0), dice(cell.x + 1.0 + cell.y * 57.0), f.x),
+		mix(dice(cell.x + cell.y * 57.0 + 57.0), dice(cell.x + cell.y * 57.0 + 58.0), f.x), f.y);
 }
 
 void fragment() {
@@ -42,6 +50,11 @@ void fragment() {
 		colour = mix(vec3(light), ah.rgb, mix(0.3, 0.75, dice(luck + 0.6))) * vec3(0.96, 0.96, 0.95) * tone * worn;
 		colour = mix(colour, colour * vec3(0.62, 0.54, 0.45), UV2.y);
 	}
+	// Water from a leak above runs down the timber in streaks and keeps it black, with slime beside them.
+	float runs = cloud(vec2(UV.y * 9.0 + luck * 20.0, UV.x * 0.22)) * 0.65 + cloud(vec2(UV.y * 27.0, UV.x * 0.5)) * 0.35;
+	float wet = (1.0 - COLOR.a) * smoothstep(0.30, 0.52, runs);
+	float slime = (1.0 - COLOR.a) * smoothstep(0.22, 0.34, runs) * (1.0 - smoothstep(0.40, 0.55, runs));
+	colour = mix(colour * mix(1.0, 0.30, wet), vec3(0.075, 0.105, 0.035) * (0.5 + light * 1.5), slime * 0.55);
 	vec3 n = normalize(NORMAL);
 	vec3 px_x = cross(dFdy(VERTEX), n);
 	vec3 px_y = cross(n, dFdx(VERTEX));
@@ -51,7 +64,7 @@ void fragment() {
 	float close = 1.0 - smoothstep(0.01, 0.05, max(length(dx), length(dy)));
 	NORMAL = normalize(n + (across * bump.x + along * bump.y) * size * close);
 	ALBEDO = colour;
-	ROUGHNESS = iron ? 0.55 + nr.a * 0.3 : 0.62 + nr.a * 0.35;
+	ROUGHNESS = mix(iron ? 0.55 + nr.a * 0.3 : 0.62 + nr.a * 0.35, 0.22, wet * 0.8);
 	METALLIC = iron ? 0.35 : 0.0;
 	SPECULAR = 0.35;
 }

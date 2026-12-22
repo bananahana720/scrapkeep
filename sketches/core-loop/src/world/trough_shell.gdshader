@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://src/world/trough_bow.gdshaderinc"
 
 // The trough's staves, laid out here in metres. Each layer of the sheet is one scanned board, 2 m long and one stave
 // wide. The gaps, the butt joints, the iron and the stains are where a crew would have put them.
@@ -25,6 +26,13 @@ const float BOLT_EVERY_M = 0.8;
 const float BOLT_M = 0.032;
 const vec2 PATCH_CELL_M = vec2(2.4, 11.0);
 const float PATCHED = 0.3;
+
+// How far this piece has sagged, and how far its edge has tipped up, 0 to 1.
+instance uniform vec2 bow = vec2(0.0);
+
+// One leak at most in each stretch of LEAK_CELL_M: metres down the trough, negative on its left side, 0 for none.
+uniform float leaks[90];
+const float LEAK_CELL_M = 12.0;
 
 varying float ahead_m;
 varying vec2 at_m;
@@ -56,6 +64,7 @@ vec3 board_at(float stave, float along) {
 }
 
 void vertex() {
+	VERTEX.y += bow_up(UV.x, bow);
 	ahead_m = UV.x - front_m;
 	at_m = vec2(UV2.x, UV.x);
 	over_line_m = UV2.y;
@@ -116,6 +125,18 @@ void fragment() {
 		seep = max(seep, drawn(off, wide, px.y) * (1.0 - j / 4.0) * step(0.45, dice(vec2(above, floor(at_m.y / 3.0)))));
 	}
 	wood = mix(wood, wood * vec3(0.42, 0.38, 0.33), seep * 0.8);
+
+	float leak_wet = 0.0;
+	if (FRONT_FACING) {
+		float leak = leaks[clamp(int((at_m.y - 1.4) / LEAK_CELL_M), 0, 89)];
+		leak = leak != 0.0 ? leak : leaks[clamp(int((at_m.y + 1.4) / LEAK_CELL_M), 0, 89)];
+		float down = 7.6 - at_m.x * sign(leak);
+		float off = abs(at_m.y - abs(leak) + (cloud(vec2(down * 0.5, leak)) - 0.5) * 0.7);
+		float wide = mix(0.25, 1.0, smoothstep(0.0, 5.0, down)) * mix(0.7, 1.3, cloud(vec2(down * 1.3, leak + 7.0)));
+		leak_wet = step(0.5, abs(leak)) * smoothstep(0.0, 0.3, down) * (1.0 - smoothstep(8.0, 9.4, down)) * (1.0 - smoothstep(wide * 0.75, wide, off));
+		float slime = leak_wet * smoothstep(wide * 0.4, wide * 0.8, off) * smoothstep(0.35, 0.7, mottled);
+		wood = mix(wood * mix(1.0, 0.26, leak_wet), vec3(0.075, 0.105, 0.035) * (0.5 + light * 1.5), slime * 0.6);
+	}
 
 	// The staves' edges are rounded, and between them it is dark, or stopped with pale oakum.
 	float side = in_x - 0.5;
@@ -182,7 +203,7 @@ void fragment() {
 
 	ALBEDO = colour * mix(1.0, 0.42, wet * (1.0 - soaked * 0.6));
 	EMISSION = vec3(0.50, 0.78, 0.74) * glint * coming * 0.16;
-	ROUGHNESS = mix(rough, 0.22, max(wet, seep * 0.4) * (1.0 - iron * 0.5));
+	ROUGHNESS = mix(rough, 0.22, max(max(wet, leak_wet * 0.8), seep * 0.4) * (1.0 - iron * 0.5));
 	METALLIC = iron * 0.35;
 	SPECULAR = 0.4;
 }

@@ -20,7 +20,11 @@ const APRON_SUNK_M := 0.25
 # How far up the curl still counts as inside, as a share of the radius.
 const INSIDE_SHARE := 0.5
 # The inside wall of a bend drops as the outside one is needed: from this share of the full lean, down to low by that one.
-const LIP_RUN_M := 12.0
+# How the stretch before the breaking span bends when its legs go: it sinks over this share of its length, comes back up
+# by this share of the sag to its edge, and tips up from here on.
+const SINKS := 0.46
+const RISES := 0.75
+const TIPS_FROM := 0.27
 # How the water leaves the broken edge.
 const FALL_MPS := 7.0
 const FALL_GRAVITY := 14.0
@@ -41,8 +45,13 @@ var arc_deg := 115.0
 var mouth_m := 0.0
 var mouth_len_m := 20.0
 var spans: Array[Vector2] = []
-# The span that falls in front of a rider, as an index into spans, or -1. `break_lip` is where the ball leaves the edge.
+# The span that falls in front of a rider, as an index into spans, or -1. The one before it sags, tips up under the ball
+# and stands until the ball is far away.
 var break_span := -1
+var sag_m := 0.0
+var lip_m := 0.0
+# The wall on the inside of the bend stays low up to the edge, so the rider sees the far half go.
+var _open_arc := PI
 # The last spans, which the flood leaves standing for the fight at the end of the ride.
 var held_spans := 0
 var low_arc_deg := 115.0
@@ -76,9 +85,9 @@ class Line extends RefCounted:
 		_measure()
 
 	# From here to there the floor falls away under a flying ball, and stays that much lower to the end.
-	func step_down(from: float, to: float, drop_m: float, lip_m: float, lip_run_m: float) -> void:
+	func step_down(from: float, to: float, drop_m: float) -> void:
 		for i in points.size():
-			points[i].y += lip_m * smoothstep(from - lip_run_m, from, runs[i]) * (1.0 - smoothstep(from, to, runs[i])) - drop_m * smoothstep(from, to, runs[i])
+			points[i].y -= drop_m * smoothstep(from, to, runs[i])
 		_measure()
 
 	# From here on the line lies on the ground, and comes down to it over the first metres. The bumps are rounded off.
@@ -225,7 +234,10 @@ static func from_row(row: Dictionary) -> Self:
 	var from := float(row["stands_m"])
 	var gap: Dictionary = row.get("gap", {})
 	if not gap.is_empty():
-		out.line.step_down(float(gap["at_m"]), float(gap["at_m"]) + float(gap["len_m"]), float(gap["drop_m"]), float(gap["lip_m"]), LIP_RUN_M)
+		out.line.step_down(float(gap["at_m"]), float(gap["at_m"]) + float(gap["len_m"]), float(gap["drop_m"]))
+		out.sag_m = float(gap["sag_m"])
+		out.lip_m = float(gap["lip_m"])
+		out._open_arc = acos(1.0 - float(gap["open_wall_m"]) / out.radius)
 	out.ground_line = Line.new(_corners(row["ground_points"]), float(row["bend_radius_m"]), 0.0, out.line.until(from))
 	out.held_spans = int(row["held_spans"])
 	out._cut_spans(from, int(row["spans"]), gap)
@@ -241,7 +253,7 @@ func _cut_spans(from: float, count: int, gap: Dictionary) -> void:
 	var stretches := [Vector2(from, line.total)]
 	if not gap.is_empty():
 		var at := float(gap["at_m"])
-		stretches = [Vector2(from, at), Vector2(at + float(gap["len_m"]), line.total)]
+		stretches = [Vector2(from, at - float(gap["sags_m"])), Vector2(at + float(gap["len_m"]), line.total)]
 	for stretch: Vector2 in stretches:
 		var parts := maxi(1, roundi(count * (stretch.y - stretch.x) / (line.total - from)))
 		if held_spans > 0 and break_span >= 0:
@@ -249,12 +261,32 @@ func _cut_spans(from: float, count: int, gap: Dictionary) -> void:
 		for i in parts:
 			spans.append(Vector2(lerpf(stretch.x, stretch.y, float(i) / parts), lerpf(stretch.x, stretch.y, float(i + 1) / parts)))
 		if not gap.is_empty() and break_span < 0:
-			break_span = spans.size()
-			spans.append(Vector2(stretch.y, stretch.y + float(gap["len_m"])))
+			var edge := stretch.y + float(gap["sags_m"])
+			break_span = spans.size() + 1
+			spans.append_array([Vector2(stretch.y, edge), Vector2(edge, edge + float(gap["len_m"]))])
 
 
 static func _corners(raw: Array) -> Array:
 	return raw.map(func(p: Array) -> Vector3: return Vector3(float(p[0]), float(p[1]), float(p[2])))
+
+
+# Where the bend begins, the edge, and the far end of what falls.
+func bow_span() -> Vector3:
+	return Vector3(spans[break_span - 1].x, spans[break_span].x, spans[break_span].y)
+
+
+# How far the deck stands over or under its line here, while the bridge breaks. `sag` and `tip` go from 0 to 1.
+# trough_bow.gdshaderinc bends the picture the same way.
+func bow(d: float, sag: float, tip: float) -> float:
+	if break_span < 1 or d <= spans[break_span - 1].x or d >= spans[break_span].y:
+		return 0.0
+	var from := spans[break_span - 1].x
+	var edge := spans[break_span].x
+	if d > edge:
+		return -sag * sag_m * (1.0 - RISES) * (1.0 - smoothstep(edge, spans[break_span].y, d))
+	var share := (d - from) / (edge - from)
+	return -sag * sag_m * (smoothstep(0.0, SINKS, share) - RISES * smoothstep(SINKS, 1.0, share)) \
+		+ tip * (lip_m + sag_m * (1.0 - RISES)) * pow(maxf(share - TIPS_FROM, 0.0) / (1.0 - TIPS_FROM), 2.0)
 
 
 # The mouth is a wide shallow apron that closes up into the full half round.
@@ -293,7 +325,16 @@ func arcs(d: float) -> Vector2:
 	var full := lerpf(MOUTH_ARC_DEG, arc_deg, _closed(d))
 	var lean_share := lean(d) / deg_to_rad(maxf(lean_deg, 1.0))
 	var low := func(share: float) -> float: return deg_to_rad(lerpf(full, minf(full, low_arc_deg), smoothstep(LOW_FROM_TO.x, LOW_FROM_TO.y, share)))
-	return Vector2(low.call(lean_share), low.call(-lean_share))
+	var out := Vector2(low.call(lean_share), low.call(-lean_share))
+	if break_span > 0 and d >= spans[break_span - 1].x and d <= spans[break_span].x:
+		var side := inner_side()
+		out[side] = minf(out[side], _open_arc)
+	return out
+
+
+# Which wall the rider looks over on the way to the breaking span: 0 the left one, 1 the right one.
+func inner_side() -> int:
+	return 0 if lean(spans[break_span - 1].x) > 0.0 else 1
 
 
 func ring(d: float) -> PackedVector3Array:

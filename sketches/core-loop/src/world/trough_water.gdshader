@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, depth_prepass_alpha;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://src/world/trough_bow.gdshaderinc"
 
 // Round the ball and the eye behind it the water stays this shallow, so the rider looks over it and never through it.
 const float NEAR_DEEP_M = 0.9;
@@ -22,6 +23,8 @@ uniform float wide_half_m = 0.0;
 uniform float wide_until_m = 0.0;
 // Between these two there is no floor: the water breaks up and falls white.
 uniform vec2 gap_m = vec2(-1.0, -1.0);
+// The floor bends while the bridge breaks, and the water lies on it.
+uniform vec2 bow = vec2(0.0);
 uniform vec3 deep : source_color = vec3(0.10, 0.31, 0.35);
 uniform vec3 bright : source_color = vec3(0.33, 0.62, 0.61);
 uniform vec3 foam : source_color = vec3(0.86, 0.95, 0.92);
@@ -85,6 +88,7 @@ void vertex() {
 	float lean = UV2.x * (1.0 - wide) * mix(1.0, 0.2, smoothstep(8.0, 40.0, back_m));
 	vec2 off = vec2(across, up - radius_m);
 	off = vec2(off.x * cos(lean) - off.y * sin(lean), off.x * sin(lean) + off.y * cos(lean));
+	VERTEX.y += bow_up(UV.x, bow) * (1.0 - smoothstep(bow_span.y, bow_span.y + 4.0, UV.x));
 	VERTEX += side * (off.x + sin(lean) * flat_m * 0.5) + vec3(0.0, off.y + radius_m, 0.0);
 	NORMAL = normalize(vec3(-cos(UV.x * 0.9 + TIME * 7.0) * 0.18, 1.0, -cos(UV.x * 0.37 - TIME * 5.0) * 0.14));
 	loose = smoothstep(gap_m.x - 2.0, gap_m.x + 3.0, UV.x) * (1.0 - smoothstep(gap_m.y, gap_m.y + 6.0, UV.x));

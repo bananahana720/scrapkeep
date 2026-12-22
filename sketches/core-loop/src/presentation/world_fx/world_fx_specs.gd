@@ -91,6 +91,9 @@ const SPECS := {
 	"spill_surge_jets": {"attach": "anchor", "shape": "streak", "blend": "mix", "width": 0.15, "level": true,
 		"max": 40, "life": 0.95, "speed": [8.0, 14.0], "dir": Vector3(0, 1, 0.35), "spread": 13.0, "gravity": -18.0,
 		"size": [0.7, 1.5], "emit": {"box": Vector3(0.5, 0.3, 6)}, "colour": "FOAM", "alpha": 0.8, "lod_m": 200.0, "low": 0.5},
+	"spill_bridge_dust": {"attach": "anchor", "shape": "dot", "blend": "mix", "level": true,
+		"max": 44, "life": 2.1, "speed": [2.0, 7.0], "dir": Vector3(0, 0.6, 1), "spread": 45.0, "gravity": -1.0, "damping": [1.5, 3.0],
+		"size": [6.0, 12.0], "emit": {"box": Vector3(3.0, 3.5, 0.5)}, "colour": ["SANDSTONE", "SAND"], "pick": "random", "alpha": 0.95, "grow": "grow", "lod_m": 220.0, "low": 0.5},
 	"spill_surge_drop": {"attach": "anchor", "shape": "streak", "blend": "mix", "width": 0.14, "level": true,
 		"max": 40, "life": 1.3, "speed": [1.0, 4.0], "dir": Vector3(0, 0.2, 1), "spread": 45.0, "gravity": -14.0,
 		"size": [0.7, 1.4], "emit": {"box": Vector3(6, 1, 1.5)}, "colour": "FOAM", "alpha": 0.7, "lod_m": 200.0, "low": 0.5},
@@ -327,6 +330,7 @@ const SETS := {
 	"spill_surge_rim": ["spill_surge_jets"],
 	"spill_surge_lip": ["spill_surge_drop"],
 	"spill_surge_ball": ["spill_surge_past"],
+	"spill_bridge": ["spill_bridge_dust"],
 	"spill_surge_lift": ["spill_surge_plume", "spill_surge_fountain"],
 	"dig_drill": ["dig_drill_grit", "dig_drill_sparks"],
 	"dig_ledge": ["dig_rockfall", "dig_rockfall_dust"],
@@ -376,6 +380,7 @@ const OVERLAYS := {
 
 const HOOKS := {
 	"ball_splash": {"effects": ["spill_splash_crown", "spill_splash_ring"], "word": "SPLOSH"},
+	"surge_splash": {"effects": ["spill_splash_crown", "spill_splash_ring"], "word": ""},
 	"relay_quarter": {"effects": ["relay_ring_tick"], "word": ""},
 	"relay_stake": {"effects": ["relay_stake_flare", "relay_stake_sparks"], "word": "RAISE"},
 	"relay_full": {"effects": ["relay_full_burst", "relay_full_ring"], "word": "KA-CHUNK"},
@@ -405,6 +410,7 @@ const GRAIN := {
 
 const SOUNDS := {
 	"ball_splash": {"file": "spill_splash", "play": "once", "db": -2.0, "unit_m": 10.0, "reach_m": 70.0},
+	"surge_splash": {"file": "spill_splash", "play": "once", "db": -2.0, "unit_m": 10.0, "reach_m": 70.0},
 	"spill_wake": {"file": "spill_wake", "play": "loop", "db": -4.0, "unit_m": 10.0, "reach_m": 60.0},
 	"spill_falls": {"file": "spill_falls", "play": "loop", "db": 0.0, "unit_m": 12.0, "reach_m": 110.0},
 	"landmark_dam": {"file": "dam_curtain", "play": "loop", "db": 2.0, "unit_m": 40.0, "reach_m": 320.0, "at": Vector3(0, -22, 3)},

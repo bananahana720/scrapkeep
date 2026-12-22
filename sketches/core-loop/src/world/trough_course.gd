@@ -6,6 +6,7 @@ extends Node3D
 
 const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
+const TroughBridge := preload("res://src/world/trough_bridge.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const SHELL := preload("res://src/world/trough_shell.gdshader")
 
@@ -13,16 +14,19 @@ const BENTS_PER_SPAN := 8
 # The two raking posts of a bent, as the timber models have them: thickness, half their width at the top, how far under
 # the floor line that is, and how much they spread per metre down.
 const LEG_M := 0.72
+const WALK_EVERY_M := 3.9
+# A leak springs at most this often, and where its leg is this long. trough_shell.gdshader keeps one in every cell.
+const LEAK_EVERY_M := 29.0
+const LEAK_TALL_M := Vector2(3.0, 40.0)
+const LEAK_CELL_M := 12.0
+const LEAK_CELLS := 90
+const MUD_M := Vector2(3.4, 5.6)
 const LEG_HALF_M := 6.0
 const LEG_TOP_M := 1.62
 const LEG_SPLAY := 0.16
 # A dropped span breaks in two, and the stretch between the halves is gone, so the hollow can still be crossed.
 const WRECK_SHARE := 0.40
 const FALL_GRAVITY := 16.0
-# The span that breaks in front of the rider bursts up over the rims first, so it is seen going, and then falls
-# faster, so it is out of the gap when the rider gets there.
-const BURST_MPS := 9.0
-const BURST_GRAVITY := 26.0
 const HALF_LATE_S := 0.28
 # The tallest trestle is well under the ground after falling this far.
 const MIDDLE_GONE_M := 60.0
@@ -55,6 +59,8 @@ var _ground := Callable()
 var _spans: Array[Span] = []
 # One body carries the whole running surface. Between two bodies the physics keeps the edges of a joint, and a fast ball trips on them.
 var _deck: StaticBody3D
+# The spans that break in front of the rider, or null. Their places in `_spans` stay empty.
+var _bridge: TroughBridge
 var _flood: Node3D
 var _timber: RefCounted
 var _task := -1
@@ -104,7 +110,9 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 	model = TroughRide.new(trough)
 	if _timber_view.is_valid():
 		_timber = _timber_view.call()
-	var bake := _bake.bind(trough, _wreck_frames(), _bents(), _hoops(), _timber, _edge_drop(), _baked)
+	var bents := _bents()
+	_spring_leaks(bents)
+	var bake := _bake.bind(trough, _wreck_frames(), bents, _hoops(), _walks(), _timber, _edge_drop(), _baked)
 	if threaded:
 		_task = WorkerThreadPool.add_task(bake, false, "trough")
 	else:
@@ -113,6 +121,7 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 
 
 func _exit_tree() -> void:
+	_tell_the_screen(false)
 	if _task != -1:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
@@ -130,6 +139,11 @@ func _wreck_frames() -> Array:
 	return out
 
 
+# The breaking span and the one before it, which trough_bridge.gd carries.
+static func _in_bridge(of: Trough, i: int) -> bool:
+	return of.break_span > 0 and (i == of.break_span or i == of.break_span - 1)
+
+
 # How far the water falls off the edge the breaking span leaves.
 func _edge_drop() -> float:
 	if trough.break_span < 0:
@@ -142,7 +156,7 @@ func _edge_drop() -> float:
 # Under every span, each with the ground its feet stand on.
 func _bents() -> Array:
 	return trough.spans.map(func(span: Vector2) -> Array:
-		return trough.bents(span.x, span.y, BENTS_PER_SPAN).map(func(bent: Dictionary) -> Dictionary:
+		return trough.bents(span.x, span.y, ceili((span.y - span.x) / TroughBridge.BENT_EVERY_M) if _in_bridge(trough, trough.spans.find(span)) else BENTS_PER_SPAN).map(func(bent: Dictionary) -> Dictionary:
 			var at: Vector3 = bent.at
 			var side: Vector3 = bent.side
 			var feet: Array[Vector3] = []
@@ -169,16 +183,47 @@ func _hoops() -> Array:
 			return hoop))
 
 
+# The walkway beside every span, in stretches short enough to follow its bends.
+func _walks() -> Array:
+	return trough.spans.map(func(span: Vector2) -> Array:
+		var count := ceili((span.y - span.x) / WALK_EVERY_M)
+		var step := (span.y - span.x) / count
+		var places := trough.bents(span.x - step * 0.5, span.y + step * 0.5, count + 1)
+		return range(count).map(func(i: int) -> Dictionary:
+			var a := _upright(places[i])
+			return {"frame": a, "to": a.affine_inverse() * _upright(places[i + 1]), "walls": places[i].walls, "to_walls": places[i + 1].walls,
+				"walk": int(places[i].d), "d": places[i].d + step * 0.5, "share": (i + 0.5) / count}))
+
+
+# Here and there water runs out at a joint and down one leg to the ground.
+func _spring_leaks(bents: Array) -> void:
+	var last := 0.0
+	for i in bents.size():
+		if _in_bridge(trough, i):
+			continue
+		for bent: Dictionary in bents[i]:
+			if bent.d - last < LEAK_EVERY_M or bent.tall < LEAK_TALL_M.x or bent.tall > LEAK_TALL_M.y:
+				continue
+			last = bent.d
+			var side := int(bent.d) % 2
+			bent["wet"] = Vector2(1.0 - side, side)
+
+
 # The bents of a span's first half, its middle and its second half, in the frame that piece is drawn in.
-static func _timber_pieces(timber: RefCounted, bents: Array, hoops: Array, frames: Array) -> Array:
+static func _timber_pieces(of: Trough, timber: RefCounted, bents: Array, hoops: Array, walks: Array, frames: Array) -> Array:
 	var out := []
 	for i in bents.size():
+		if _in_bridge(of, i):
+			out.append_array([null, null, null])
+			continue
 		var pieces := [[], [], []]
 		for k: int in bents[i].size():
 			var share: float = (k + 0.5) / bents[i].size()
-			pieces[_piece_at(share)].append({"frame": bents[i][k].frame, "tall": bents[i][k].tall, "walls": bents[i][k].walls})
+			pieces[_piece_at(share)].append({"frame": bents[i][k].frame, "tall": bents[i][k].tall, "walls": bents[i][k].walls, "wet": bents[i][k].get("wet", Vector2.ZERO)})
 		for hoop: Dictionary in hoops[i]:
 			pieces[_piece_at(hoop.share)].append({"frame": hoop.frame, "walls": hoop.walls, "band": true})
+		for walk: Dictionary in walks[i]:
+			pieces[_piece_at(walk.share)].append(walk.duplicate())
 		for part in 3:
 			var origin: Transform3D = Transform3D.IDENTITY if part == 1 else frames[i * 2 + part / 2].frame
 			for bent: Dictionary in pieces[part]:
@@ -191,15 +236,30 @@ static func _piece_at(share: float) -> int:
 	return 0 if share < WRECK_SHARE else (2 if share > 1.0 - WRECK_SHARE else 1)
 
 
-static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, timber: RefCounted, edge_drop: float, out: Dictionary) -> void:
+static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, walks: Array, timber: RefCounted, edge_drop: float, out: Dictionary) -> void:
 	out["bents"] = bents
-	out["timber"] = _timber_pieces(timber, bents, hoops, frames) if timber != null else []
+	out["timber"] = _timber_pieces(of, timber, bents, hoops, walks, frames) if timber != null else []
+	out["footings"] = bents.map(func(row: Array) -> ArrayMesh:
+		var feet := []
+		for bent: Dictionary in row:
+			if bent.tall >= LEG_TOP_M:
+				feet.append_array([[bent.feet[0], bent.side], [bent.feet[1], bent.side]])
+		return null if feet.is_empty() else timber.feet.bake(feet)) if timber != null else []
 	out["mouth"] = _shape_and_mesh(of.piece(of.mouth_m, of.spans[0].x))
-	out["spans"] = of.spans.map(func(span: Vector2) -> ConcavePolygonShape3D: return _shape(of.piece(span.x, span.y).faces))
-	out["halves"] = frames.map(func(f: Dictionary) -> Array: return _shape_and_mesh(of.piece(f.from, f.to, f.frame)))
-	out["middles"] = of.spans.map(func(span: Vector2) -> Array:
+	var in_bridge := range(of.spans.size()).map(func(i: int) -> bool: return _in_bridge(of, i))
+	out["spans"] = range(of.spans.size()).map(func(i: int) -> ConcavePolygonShape3D:
+		return null if in_bridge[i] else _shape(of.piece(of.spans[i].x, of.spans[i].y).faces))
+	out["halves"] = range(frames.size()).map(func(k: int) -> Array:
+		return [] if in_bridge[k / 2] else _shape_and_mesh(of.piece(frames[k].from, frames[k].to, frames[k].frame)))
+	out["middles"] = range(of.spans.size()).map(func(i: int) -> Array:
+		if in_bridge[i]:
+			return []
+		var span := of.spans[i]
 		var length := span.y - span.x
 		return _shape_and_mesh(of.piece(span.x + length * WRECK_SHARE, span.y - length * WRECK_SHARE)))
+	if of.break_span > 0:
+		var near := of.break_span - 1
+		out["bridge"] = TroughBridge.bake(of, bents.slice(near, near + 2), hoops.slice(near, near + 2), walks.slice(near, near + 2), timber)
 	out["fall"] = _mesh(of.fall_sheet(edge_drop)) if of.break_span >= 0 else null
 	out["water"] = [_mesh(Trough.sheet(of.line, 0.0, of.lean)), _mesh(Trough.sheet(of.ground_line, 0.0))]
 
@@ -233,10 +293,17 @@ func _attach() -> void:
 	var deck := _solid("TroughDeck", _baked.mouth[0])
 	deck.add_child(_view(_baked.mouth[1], shell))
 	for i in trough.spans.size():
-		_spans.append(_build_span(i, shell))
-		deck.add_child(_spans[i].deck)
+		_spans.append(null if _in_bridge(trough, i) else _build_span(i, shell))
+		if _spans[i] != null:
+			deck.add_child(_spans[i].deck)
+	if _baked.has("bridge"):
+		_bridge = TroughBridge.new()
+		add_child(_bridge)
+		_bridge.setup(trough, _baked.bridge, deck, shell, _timber, _ground, func(fact: String, at: Vector3) -> void: _ctx.events.world_fact.emit(fact, at))
 	_deck = deck
 	add_child(_deck)
+	if _timber != null:
+		_show_ground(shell)
 	if _flood_view.is_valid():
 		_flood = _flood_view.call()
 		add_child(_flood)
@@ -334,6 +401,24 @@ func _show_timber(piece: int, parent: Node3D) -> void:
 		parent.add_child(_timber.view(_baked.timber[piece]))
 
 
+# What stays where it is when the trough comes down.
+func _show_ground(shell: ShaderMaterial) -> void:
+	for mesh: ArrayMesh in _baked.footings:
+		if mesh != null:
+			add_child(_timber.feet.view(mesh, _timber))
+	var leaks := PackedFloat32Array()
+	leaks.resize(LEAK_CELLS)
+	for row: Array in _baked.bents:
+		for bent: Dictionary in row:
+			if not bent.has("wet"):
+				continue
+			var side := int(bent.wet.y)
+			leaks[int(bent.d / LEAK_CELL_M)] = bent.d * (side * 2.0 - 1.0)
+			var luck := fmod(bent.d * 0.37, 1.0)
+			add_child(_timber.feet.puddle(bent.feet[side], lerpf(MUD_M.x, MUD_M.y, luck), luck, _ground))
+	shell.set_shader_parameter("leaks", leaks)
+
+
 func _stand_legs(bents: Array, body: StaticBody3D) -> void:
 	for bent: Dictionary in bents:
 		if bent.tall < LEG_TOP_M:
@@ -421,8 +506,11 @@ func _physics_process(delta: float) -> void:
 	if _deck == null:
 		return
 	_step_falls(delta)
+	if _bridge != null:
+		_bridge.step(delta, model)
 	var ball: Vector3 = _ctx.player.ball_position()
 	_aim_lift()
+	_tell_the_screen(model.phase == TroughRide.RUNNING and not model.finished())
 	if model.phase == TroughRide.RUNNING:
 		var velocity: Vector3 = _ctx.player.state.velocity
 		_ctx.player.add_external_accel(EventDirector.never_brake(model.push(ball, velocity), velocity))
@@ -471,9 +559,17 @@ func _aim_lift() -> void:
 		_lift_past = Vector2(trough.line.locate(_lift).x, trough.ground_line.locate(_lift).x)
 
 
+# During the ride only danger speaks. Cards wait until it is over.
+func _tell_the_screen(on: bool) -> void:
+	var screen = _ctx.get("screen_busy") if _ctx != null else null
+	if is_instance_valid(screen) and screen.has_method("ride"):
+		screen.ride("trough %d" % get_instance_id(), on)
+
+
 func _process(delta: float) -> void:
 	if _flood != null:
 		_flood.show_ride(model, _ctx.player.shown_position(), _ctx.player.state.velocity, delta)
+		_flood.show_bow(model.sag, model.tip)
 		_flood.show_lift(_lift if _lift_armed else Vector3.INF, model.on_ground_line)
 
 
@@ -496,38 +592,26 @@ func _drop_owed() -> void:
 
 
 func _drop(i: int) -> void:
+	var reach := trough.spans[i]
+	_ctx.events.world_fact.emit("trestle_landed", trough.line.at((reach.x + reach.y) * 0.5))
+	if _in_bridge(trough, i):
+		_bridge.fall(i)
+		return
 	var span := _spans[i]
 	span.falling = 0.0
 	span.deck.disabled = true
 	for child in span.legs.get_children():
 		(child as CollisionShape3D).disabled = true
-	var reach := trough.spans[i]
-	var middle := trough.line.at((reach.x + reach.y) * 0.5)
-	_ctx.events.world_fact.emit("trestle_landed", middle)
-	if i == trough.break_span:
-		_ctx.events.world_fact.emit("trestle_wrecked", middle)
-
-
-# How far below its place a piece is, this long after it went. Negative while it is still on its way up.
-static func fallen_m(late: float, bursts: bool) -> float:
-	return 0.5 * (BURST_GRAVITY if bursts else FALL_GRAVITY) * late * late - (BURST_MPS * late if bursts else 0.0)
-
-
-static func _lands_after(height: float, bursts: bool) -> float:
-	var up := BURST_MPS if bursts else 0.0
-	var pull := BURST_GRAVITY if bursts else FALL_GRAVITY
-	return (up + sqrt(up * up + 2.0 * pull * height)) / pull
 
 
 func _step_falls(delta: float) -> void:
 	for span in _spans:
-		if span.falling < 0.0:
+		if span == null or span.falling < 0.0:
 			continue
 		span.falling += delta
 		var i := _spans.find(span)
-		var bursts := i == trough.break_span
 		# The stretch between the halves drops straight through and is gone. Nothing of it lies in the hollow.
-		var sunk := fallen_m(span.falling, bursts)
+		var sunk := 0.5 * FALL_GRAVITY * span.falling * span.falling
 		span.middle.position.y = -sunk
 		span.middle.visible = sunk < MIDDLE_GONE_M
 		var moving := span.middle.visible
@@ -540,10 +624,10 @@ func _step_falls(delta: float) -> void:
 			var from := trough.line.at(_half_middle(i, half))
 			var rest := span.rests[half]
 			var height := maxf(from.y - rest.origin.y, 0.1)
-			var share := clampf(late / _lands_after(height, bursts), 0.0, 1.0)
-			var at := from.lerp(rest.origin, share if bursts else share * share)
-			at.y = maxf(from.y - fallen_m(late, bursts), rest.origin.y)
-			node.transform = Transform3D(Basis.IDENTITY.slerp(rest.basis, share if bursts else pow(share, 4.0)), at)
+			var share := clampf(late / sqrt(2.0 * height / FALL_GRAVITY), 0.0, 1.0)
+			var at := from.lerp(rest.origin, share * share)
+			at.y = maxf(from.y - 0.5 * FALL_GRAVITY * late * late, rest.origin.y)
+			node.transform = Transform3D(Basis.IDENTITY.slerp(rest.basis, pow(share, 4.0)), at)
 			if share < 1.0:
 				moving = true
 			elif node.visible and (span.wrecks[half].get_child(0) as CollisionShape3D).disabled:

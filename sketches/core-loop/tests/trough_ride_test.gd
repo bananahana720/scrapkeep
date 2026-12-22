@@ -15,11 +15,15 @@ extends SceneTree
 # (h) no working machine stands in the trough, where the camera would fly through it;
 # (i) the flood is announced: its roar and spray grow as it nears, jets go over both rims in front of it, the span that
 #     breaks groans first and pours afterwards, and a dry trough is still;
+# (k) the bridge breaks in time to be seen, at 60, 90 and 120 Hz and from 14 to 34 m/s: its first leg goes over two seconds
+#     before the ball is at the edge and while the bend still shows it, the deck sags two metres before the ball is on it, the water is over the edge first,
+#     the far half is out of the way, and the near half tips up under the ball without a jolt and without a step;
 # (j) the last three spans are kept from the flood and come down one a call, never one the player is near.
 
 const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
+const TroughBridge := preload("res://src/world/trough_bridge.gd")
 const TroughFlood := preload("res://src/presentation/trough_flood.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
@@ -27,6 +31,8 @@ const WorkMachines := preload("res://src/presentation/work_machines.gd")
 
 const MACHINE_CLEAR_M := 8.0
 const HELD := 3
+# As fast as the deck may move up or down where the ball rolls on it.
+const DECK_MPS := 3.0
 
 var t := preload("res://tests/support/t.gd").new("trough_ride_test")
 var row := {}
@@ -46,9 +52,13 @@ func _initialize() -> void:
 	_ends()
 	_again()
 	_shader()
+	_bent_in_the_picture()
 	_clear_of_machines()
 	_announced()
 	_held()
+	for hz in [60, 90, 120]:
+		for speed: float in [14.0, 17.0, 24.0, 34.0]:
+			_bridge(hz, speed)
 	quit(t.verdict())
 
 
@@ -329,12 +339,7 @@ func _announced() -> void:
 		if ride.drop_span(1.0 / 90.0, _at(ride, d)) == trough.break_span:
 			broke = i / 90.0
 			break
-	t.check("(i) the span groans over half a second before it breaks", groaned >= 0.0 and broke - groaned > 0.5, "%.2f and %.2f s" % [groaned, broke])
-	var low := 99.0
-	for speed: float in [20.0, 26.0, 34.0, 45.0]:
-		var there := maxf(TroughRide.BREAK_NEAR_M, speed * TroughRide.BREAK_LEAD_S) / speed
-		low = minf(low, TroughCourse.fallen_m(there, true))
-	t.check("(i) its pieces go up first and are well below the deck when the ball gets there", TroughCourse.fallen_m(0.2, true) < -1.0 and low > 10.0, "%.1f m below" % low)
+	t.check("(i) the bridge groans over half a second before its first leg goes", groaned >= 0.0 and broke - TroughRide.SNAP_S - groaned > 0.5, "%.2f and %.2f s" % [groaned, broke])
 	for i in 30:
 		flood.show_ride(ride, ball, Vector3.ZERO, 0.1)
 	t.check("(i) and pours off its edge afterwards", flood.pour() > 0.3, str(flood.pour()))
@@ -354,3 +359,56 @@ func _drawn(arrays: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+
+# The picture bends by the same numbers as the ground under the ball.
+func _bent_in_the_picture() -> void:
+	var code := FileAccess.get_file_as_string("res://src/world/trough_bow.gdshaderinc")
+	for row: Array in [["SINKS", Trough.SINKS], ["RISES", Trough.RISES], ["TIPS_FROM", Trough.TIPS_FROM]]:
+		t.check("(k) the shader bends with the same %s" % row[0], code.contains("const float %s = %s;" % row))
+
+
+func _bridge(hz: int, speed: float) -> void:
+	var ride := _ride()
+	var trough := ride.trough
+	var near := trough.spans[trough.break_span - 1]
+	var deck := StaticBody3D.new()
+	var bridge := TroughBridge.new()
+	bridge.setup(trough, TroughBridge.bake(trough, [[], []], [[], []], [[], []], null), deck, ShaderMaterial.new(), null, func(_x: float, _z: float) -> float: return 0.0, func(_fact: String, _at: Vector3) -> void: pass)
+	ride.begin()
+	var d := near.y - speed * 6.0
+	ride.front = d - 10.0
+	ride.trough_front = ride.front
+	var clock := 0.0
+	var cracked := -1.0
+	var cracked_at := INF
+	var snapped := -1.0
+	var sagged := INF
+	var jolt := 0.0
+	while d < near.y:
+		clock += 1.0 / hz
+		d += speed / hz
+		var before := trough.bow(d, ride.sag, ride.tip)
+		ride.step(1.0 / hz, _at(ride, d), ride.line().tangent(d) * speed)
+		if ride.drop_span(1.0 / hz, _at(ride, d)) == trough.break_span:
+			bridge.fall(trough.break_span)
+			snapped = clock
+		bridge.step(1.0 / hz, ride)
+		if ride.breaking_s >= 0.0 and cracked < 0.0:
+			cracked = clock
+			cracked_at = d
+		if sagged == INF and trough.bow(lerpf(near.x, near.y, TroughBridge.Trough.SINKS), ride.sag, ride.tip) < -1.7:
+			sagged = d
+		if d > near.x:
+			jolt = maxf(jolt, absf(trough.bow(d, ride.sag, ride.tip) - before) * hz)
+	var name := "(k) %.0f m/s at %d Hz: " % [speed, hz]
+	t.check(name + "the first leg goes over two seconds before the edge", clock - cracked > 2.0, "%.2f s" % (clock - cracked))
+	t.check(name + "and where the bend still shows it", near.y - cracked_at > 75.0, "%.0f m" % (near.y - cracked_at))
+	t.check(name + "the deck has sagged before the ball is on it", sagged < near.x, "%.0f m" % sagged)
+	t.check(name + "the water is over the edge first", ride.trough_front > near.y, "%.1f m" % (ride.trough_front - near.y))
+	t.check(name + "the far half is out of the way", bridge.fallen_m(clock - snapped) > 5.0, "%.1f m" % bridge.fallen_m(clock - snapped))
+	t.check(name + "the edge stands up under the ball", ride.tip > 0.95 and bridge.edge_up_m() > trough.lip_m * 0.9, "%.2f m" % bridge.edge_up_m())
+	t.check(name + "the deck moves gently under it", jolt <= DECK_MPS, "%.1f m/s" % jolt)
+	t.check(name + "and joins the standing one without a step", absf(trough.bow(near.x + 0.1, ride.sag, ride.tip)) < 0.01)
+	bridge.free()
+	deck.free()

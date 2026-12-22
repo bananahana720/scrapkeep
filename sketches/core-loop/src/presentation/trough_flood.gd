@@ -20,6 +20,10 @@ const DRIP := 0.4
 const SPLASH_SLIP_MPS := 6.0
 const SPLASH_AGAIN_S := 4.0
 const LIFT_IDLE := 0.35
+# Where the bridge's joints burst, as a share of the way over it, how long after the first leg, and for how long.
+const DUST_AT: Array[float] = [0.75, 0.92, 0.52]
+const DUST_S: Array[float] = [0.0, 0.35, 0.7]
+const DUST_FOR_S := 1.8
 
 var _trough: Trough
 var _shell: ShaderMaterial
@@ -29,6 +33,7 @@ var _head: Node3D
 var _rims: Array[Node3D] = []
 var _lip: Node3D
 var _splash: Node3D
+var _dust: Array[Node3D] = []
 var _way_back: Node3D
 var _flow := 0.0
 var _was_caught := false
@@ -53,6 +58,8 @@ func setup(of: Trough, sheets: Array, fall: Mesh, shell: ShaderMaterial) -> void
 		water.set_shader_parameter("wide_until_m", of.mouth_m + of.mouth_len_m if i == 0 else 1e6)
 		if i == 0 and of.break_span >= 0:
 			water.set_shader_parameter("gap_m", of.spans[of.break_span])
+			water.set_shader_parameter("bow_span", of.bow_span())
+			water.set_shader_parameter("bow_m", Vector2(of.sag_m, of.lip_m))
 		_sheets.append(_view(["TroughWater", "GroundWater"][i], sheets[i], water))
 	if fall != null:
 		var curtain := ShaderMaterial.new()
@@ -61,6 +68,12 @@ func setup(of: Trough, sheets: Array, fall: Mesh, shell: ShaderMaterial) -> void
 		_lip = _anchor("spill_surge_lip")
 		_lip.position = of.line.at(of.spans[of.break_span].x) + Vector3.DOWN * 3.0
 		_lip.basis = _facing(of.line.tangent(of.spans[of.break_span].x))
+		for d: float in DUST_AT:
+			var puff := _anchor("spill_bridge")
+			var at := lerpf(of.spans[of.break_span - 1].x, of.spans[of.break_span].y, d)
+			var way := of.inner_side() * 2.0 - 1.0
+			puff.transform = Transform3D(_facing(of.line.side(at) * way), of.on_wall(at, of.arcs(at)[0 if way < 0.0 else 1] * way * 0.8))
+			_dust.append(puff)
 	_head = _anchor("spill_surge_head")
 	_rims = [_anchor("spill_surge_rim"), _anchor("spill_surge_rim")]
 	_splash = _anchor("spill_surge_ball")
@@ -98,6 +111,7 @@ func show_ride(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float)
 	_shell.set_shader_parameter("front_m", ride.trough_front if live else -1e4)
 	_show_head(ride if live and ride.front < ride.line().total else null, ball)
 	_show_fall(ride, live, delta)
+	_show_dust(ride)
 	_show_splash(ride if live else null, ball, velocity, delta)
 
 
@@ -131,6 +145,13 @@ func _show_fall(ride: TroughRide, live: bool, delta: float) -> void:
 	_lip.set_level(_flow, _flow < 0.02)
 
 
+# Dust bursts out of the joints of the bridge, over the rim on the side the rider sees.
+func _show_dust(ride: TroughRide) -> void:
+	for i in _dust.size():
+		var late := ride.breaking_s - DUST_S[i] if ride != null and ride.breaking_s >= 0.0 else -1.0
+		_dust[i].set_level(clampf(1.0 - late / DUST_FOR_S, 0.0, 1.0) if late >= 0.0 else 0.0, late < 0.0 or late > DUST_FOR_S)
+
+
 func _show_splash(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float) -> void:
 	_splash_wait -= delta
 	var caught := ride != null and ride.caught
@@ -138,10 +159,19 @@ func _show_splash(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: flo
 	var slip := TroughRide.FRONT_MPS - velocity.dot(along)
 	if caught and not _was_caught and _splash_wait <= 0.0:
 		_splash_wait = SPLASH_AGAIN_S
-		WorldFx.fire("ball_splash", ball)
+		WorldFx.fire("surge_splash", ball)
 	_was_caught = caught
 	_splash.transform = Transform3D(_facing(along), ball)
 	_splash.set_level(clampf(slip / TroughRide.FRONT_MPS, 0.0, 1.0), not caught or slip < SPLASH_SLIP_MPS)
+
+
+# The deck bends while the bridge breaks, and the water on it and off its edge goes with it.
+func show_bow(sag: float, tip: float) -> void:
+	if _fall != null:
+		var up_m := _trough.bow(_trough.spans[_trough.break_span].x, sag, tip)
+		_sheets[0].material_override.set_shader_parameter("bow", Vector2(sag, tip))
+		_fall.position.y = up_m
+		_lip.position.y = _trough.line.at(_trough.spans[_trough.break_span].x).y - 3.0 + up_m
 
 
 # The lift that throws back onto the trough blows a tall plume, so a rider who fell out sees and hears where it stands.
