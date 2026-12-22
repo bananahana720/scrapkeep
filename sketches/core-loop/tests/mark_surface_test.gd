@@ -187,10 +187,10 @@ func _lit(light: GeometryInstance3D, ground: Ground, at: Vector3) -> Dictionary:
 	var dx := ground.height(at.x + 0.5, at.z) - ground.height(at.x - 0.5, at.z)
 	var dz := ground.height(at.x, at.z + 0.5) - ground.height(at.x, at.z - 0.5)
 	var upright := 1.0 / sqrt(1.0 + dx * dx + dz * dz)
-	var climb = GroundLight.shared_material().get_shader_parameter("climb")
-	var walled := upright < climb.y and at.y - floor_y > climb.x
+	var climb: Variant = GroundLight.shared_material().get_shader_parameter("climb")
+	var walled: bool = upright < climb.y and at.y - floor_y > climb.x
 	edge = edge or (absf(at.y - floor_y - climb.x) < 0.25 and absf(upright - climb.y) < 0.1)
-	var lit := light.visible and d <= 0.0 and height >= band.x and height <= band.y and not walled and upright > 0.12
+	var lit: bool = light.visible and d <= 0.0 and height >= band.x and height <= band.y and not walled and upright > 0.12
 	return {"lit": lit, "edge": edge}
 
 
