@@ -24,6 +24,8 @@ func _run() -> void:
 	_arrival()
 	_rolls()
 	_stage()
+	_rests()
+	_stoplogs()
 	_owed()
 	await _view()
 	quit(t.verdict())
@@ -112,7 +114,7 @@ func _rolls() -> void:
 	for run_seed in 300:
 		var rows := BeatWatch.roll("park_dam", run_seed, 1)
 		sure += int(rows.any(func(row): return row["id"] == "opening") and rows.any(func(row): return row["id"] == "last_quiet"))
-		if rows.any(func(row): return row["id"] == "stoplogs"):
+		if rows.any(func(row): return row["id"] == "slot_bulkhead"):
 			came += 1
 	t.eq("the sure ones come in every run", sure, 300)
 	t.check("a place is freed in about two runs of three", came > 170 and came < 230, str(came))
@@ -194,25 +196,91 @@ func _stage() -> void:
 	watch.free()
 
 
+# A stage of the Dam with a ball that rolls from `from` with `velocity`, as [place, seconds] of every beat.
+func _roll_dam(run_seed: int, seen: bool, from: Vector3, velocity: Vector3, seconds: float, rows := []) -> Array:
+	var ctx := Ctx.new()
+	var watch := BeatWatch.new()
+	root.add_child(watch)
+	watch.setup(ctx)
+	watch.set_physics_process(false)
+	ctx.run.run_seed = run_seed
+	if seen:
+		ctx.profile.ids.append(BeatWatch.SEEN_KEY + "stoplogs")
+	ctx.events.stage_entered.emit(1, false)
+	if not rows.is_empty():
+		watch.rows = rows.duplicate()
+	ctx.player.at = from
+	ctx.player.state.velocity = velocity
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	for i in roundi(seconds * Engine.physics_ticks_per_second):
+		ctx.player.at += velocity * tick
+		watch._physics_process(tick)
+	var beats: Array = watch.fallen.map(func(beat): return [beat["id"], beat["s"]])
+	ctx.flow.free()
+	ctx.events.free()
+	watch.free()
+	return beats
+
+
+# The ball is at the second place from the start on, and the beat there waits for its rest and no longer.
+func _rests() -> void:
+	var quiet: Dictionary = BeatRows.of("park_dam").filter(func(row): return row["id"] == "last_quiet")[0]
+	var lake := {"id": "black_lake", "at": Vector2(5, 167), "near_m": 45.0, "always": true, "rest_s": 6.0}
+	var sure := {"id": "sure", "at": Vector2(5, 167), "near_m": 45.0, "always": true}
+	var some := {"id": "some", "at": Vector2(5, 167), "near_m": 45.0}
+	for case: Array in [[quiet, 10.0], [lake, 6.0], [sure, BeatWatch.APART_S], [some, BeatWatch.REST_S]]:
+		var row: Dictionary = case[0]
+		var here := Vector3(row["at"].x, 0, row["at"].y + 20.0)
+		var earlier := {"id": "earlier", "at": row["at"], "near_m": 45.0}
+		var beats := _roll_dam(1, true, here, Vector3.ZERO, 130.0, [earlier, row])
+		var gap: float = beats[1][1] - beats[0][1] if beats.size() > 1 else -1.0
+		t.check("%s: once, %d s after the beat before" % [row["id"], case[1]], beats.size() == 2 and beats[1][0] == row["id"]
+			and gap >= case[1] - 0.001 and gap < case[1] + 0.05, str(beats))
+		var after := _roll_dam(1, true, here, Vector3.ZERO, 5.0, [{"id": "opening", "after_s": 0.0, "always": true}, row])
+		t.check("%s does not wait for the opening beat" % row["id"], after.map(func(beat): return beat[0]) == ["opening", row["id"]]
+			and after[1][1] < 1.5, str(after))
+
+
+# Twenty runs, the ball at the stoplogs 20 s after the opening beat, for a player who has seen them freed and one who has not.
+func _stoplogs() -> void:
+	var at := Vector2(128, 90)
+	for seen in [false, true]:
+		for way: Array in [["straight", 18.0, 0.0], ["creeping", 5.0, 0.0], ["at the rim of the way", 18.0, 13.0]]:
+			var speed: float = way[1]
+			var good := 0
+			var odd := []
+			for run_seed in 20:
+				var beats := _roll_dam(run_seed, seen, Vector3(at.x + way[2], 0, at.y - speed * 22.2), Vector3(0, 0, speed), 30.0)
+				var there := beats.filter(func(beat): return beat[0] == "stoplogs")
+				if there.size() == 1 and there[0][1] > 15.0 and there[0][1] < 22.3:
+					good += 1
+				else:
+					odd.append([run_seed, beats])
+			t.eq("%s, %s: a beat at the stoplogs in 20 of 20 runs" % ["seen before" if seen else "never seen", way[0]], good, 20)
+			if not odd.is_empty():
+				print("  first odd run: %s" % [odd[0]])
+	t.check("a ball that turns in at the last moment still gets it", BeatWatch.due_at_last(Vector2(0, 12), Vector2(0, 18), 0.12))
+	t.check("one that is on time gets it on time", not BeatWatch.due_at_last(Vector2(0, 13), Vector2(0, 7), 0.12))
+
+
 func _owed() -> void:
 	var watch := BeatWatch.new()
 	var ctx := Ctx.new()
 	watch.ctx = ctx
 	var place: Dictionary = BeatRows.of("park_dam").filter(func(row): return row["id"] == "stoplogs")[0]
 	var here := func(run_seed: int) -> bool: return BeatWatch.roll("park_dam", run_seed, 1, watch.owed).any(func(row): return row["id"] == "stoplogs")
-	t.check("the first place comes in every run until it was seen", range(100).all(here))
+	t.check("the first place comes in every run, seen or not", range(100).all(here))
 	var at: Vector2 = place["at"]
 	watch.clock_s = 20.0
-	watch.last_s = 11.0
+	watch.last_s = 13.0
 	t.check("it comes to a slow ball too, and soon after another beat", watch.due(place, at + Vector2(0, 20), Vector2.ZERO))
-	watch.owed_s["stoplogs"] = 15.0
-	watch.last_s = 5.0
-	t.check("but not twice in a minute", not watch.due(place, at + Vector2(0, 20), Vector2.ZERO))
-	watch.owed_s.clear()
+	watch.last_s = 15.0
+	t.check("but two beats never run into each other", not watch.due(place, at + Vector2(0, 20), Vector2.ZERO))
+	watch.owed_s["stoplogs"] = 10.0
+	watch.last_s = 10.0
+	t.check("nor twice in a minute at one place", not watch.due(place, at + Vector2(0, 20), Vector2.ZERO))
 	watch.ctx.profile.ids.append(BeatWatch.SEEN_KEY + "stoplogs")
-	t.check("once seen it waits its turn and wants a rolling ball", not watch.due(place, at + Vector2(0, 20), Vector2.ZERO))
-	var came := range(300).filter(here).size()
-	t.check("once seen it comes in about two runs of three", came > 170 and came < 230, str(came))
+	t.check("once seen it still comes in every run", range(100).all(here))
 	ctx.flow.free()
 	ctx.events.free()
 	watch.free()
