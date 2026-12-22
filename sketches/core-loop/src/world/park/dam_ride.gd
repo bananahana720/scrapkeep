@@ -4,7 +4,7 @@ extends RefCounted
 # bank and gravity takes over. Only the idle pickup reaches beyond the banks.
 # The eye drops for 0.3 s. Let the player see the empty opening
 # for another half second before presenting the rewards.
-const APRON := -44.0
+const APRON := -38.0
 var reveal_in := 0.8
 var foot: Vector3
 var width: float

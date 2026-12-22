@@ -62,7 +62,7 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 		game.flow.enter_stage(1, Vector3.ZERO, false)
 	await physics_frame
 	await physics_frame
-	var z := 530.0 if idle else (538.0 if matrix else 581.0)
+	var z := 540.0 if idle else (544.0 if matrix else 581.0)
 	var at: Vector3 = terrain.drop_point(lane, z, player.tuning.RADIUS + 0.05)
 	player.reset_to(at, Vector3.BACK * speed)
 	game.flow.unseal()
@@ -100,6 +100,8 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 			t.check("still choosing before pickup", game.flow.state == game.flow.GATES and player.shown_position().distance_to(at) < 2.0)
 		if T.plant_active("--trace") and ticks % (hz / 2) == 0:
 			print("ride ", game.flow.state_name(), " ", player.shown_position(), " ", player.state.velocity)
+	if idle:
+		t.check("dry yard waits for idle pickup", ticks >= hz * 20)
 	if matrix:
 		_finish_lanes(hz)
 	if T.plant_active("--plant-cut"):

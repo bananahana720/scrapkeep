@@ -25,7 +25,7 @@ var _edge: ShaderMaterial
 
 var _elapsed := 0.0
 var _water: MeshInstance3D
-var _reflection: OmniLight3D
+var _reflection: Decal
 var _surface: ShaderMaterial
 var _lake: MeshInstance3D
 var _spans: Node3D
@@ -93,11 +93,19 @@ func release_gates(ride, heading: Vector3) -> void:
 	_surface.set_shader_parameter("roll_over", ride.bend + 30.0)
 	_water = _river_sheet(ride)
 	_water.visible = false
-	_reflection = OmniLight3D.new()
+	# Project reflected foam onto the actual sloping yard. No stage-owned
+	# runtime lights can survive the Forward+ terrain handoff.
+	var pool := GradientTexture2D.new()
+	pool.fill = GradientTexture2D.FILL_RADIAL
+	pool.fill_from = Vector2(0.5, 0.5)
+	pool.fill_to = Vector2(0.5, 1.0)
+	pool.gradient = Gradient.new()
+	pool.gradient.colors = PackedColorArray([Color("63e6e2"), Color.BLACK])
+	_reflection = Decal.new()
+	_reflection.size = Vector3(18, 36, 26)
+	_reflection.texture_emission = pool
+	_reflection.emission_energy = 0.0
 	_water.add_child(_reflection)
-	_reflection.light_color = Color("78f6ee")
-	_reflection.omni_range = 19.0
-	_reflection.light_energy = 0.0
 	var crown: Vector3 = ride.foot + Vector3(0.0, ride.rise, ride.run)
 	_lake.global_transform = Transform3D(Basis.IDENTITY, crown + Vector3(0.0, -1.5, 92.0))
 	var course := Basis(Vector3.UP, atan2(heading.x, heading.z))
@@ -186,7 +194,7 @@ func reflect_surge(at: Vector3, velocity: Vector3) -> void:
 		return
 	var ahead := Vector3(velocity.x, 0, velocity.z).normalized()
 	_reflection.global_position = at + ahead * 7.0 + Vector3.UP * 3.0
-	_reflection.light_energy = FlashGuard.emit(3.0) * smoothstep(BREAKTHROUGH, 0.8, _elapsed) * (1.0 - smoothstep(1.8, 3.5, _elapsed))
+	_reflection.emission_energy = FlashGuard.emit(1.4) * smoothstep(BREAKTHROUGH, 0.8, _elapsed) * (1.0 - smoothstep(1.8, 3.5, _elapsed))
 
 
 func _open_river(delta: float) -> void:
