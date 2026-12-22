@@ -25,7 +25,7 @@ func _initialize() -> void:
 func _turn(s: Swing, hz: int, speed: float, seconds: float, gap := 0.0) -> void:
 	for i in roundi(hz * seconds) + 1:
 		var radial := Vector2.RIGHT.rotated(i * speed / (24.0 * hz))
-		s.step(1.0 / hz, radial * 24.0, radial.orthogonal() * speed, true, gap, false)
+		s.step(1.0 / hz, radial * 24.0, -radial.orthogonal() * speed, true, gap, false)
 
 
 func _lift(hz: int, speed: float) -> void:
@@ -77,7 +77,7 @@ func _buy_time(hz: int) -> void:
 		var seconds: float = degrees / 180.0
 		for i in roundi(seconds * hz) + 1:
 			var radial := Vector2.RIGHT.rotated(PI * i * dt)
-			s.step(dt, radial * 8.0, radial.orthogonal() * 27.0, true, 0.0, false)
+			s.step(dt, radial * 8.0, -radial.orthogonal() * 27.0, true, 0.0, false)
 		var beat := s.step(dt, Vector2.RIGHT, Vector2.ZERO, false, 0.0, true)
 		t.eq("earned opening at %d degrees" % degrees, beat, Swing.Beat.OPEN)
 		t.near("arc buys time %d Hz" % hz, s.open_seconds(), minf(8.0, degrees / 30.0), 0.03)
@@ -219,7 +219,7 @@ func _reverse(hz: int) -> void:
 	s.step(dt, Vector2.ZERO, Vector2.ZERO, false, 0.0, false)
 	for i in hz:
 		var ray := Vector2.RIGHT.rotated(-i * dt)
-		s.step(dt, ray * 24.0, -ray.orthogonal() * 24.0, true, 0.0, false)
+		s.step(dt, ray * 24.0, ray.orthogonal() * 24.0, true, 0.0, false)
 	t.near("opposite arc winds the bell", s.lift, 2.0 / PI, 0.02)
 	s.advance()
 	t.eq("either way on the last crest", s.turn, 0.0)
