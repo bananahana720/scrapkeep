@@ -50,7 +50,7 @@ func _run() -> void:
 			for v in [22.0, 28.0, 34.0, 40.0, 46.0]:
 				cases.append(["door", "wide", x, v, "forward"])
 	if "roof" in opts.groups:
-		for x in [113.0, 115.0, 118.0, 121.0, 124.0]:
+		for x in [115.0, 117.0, 119.0, 122.0, 125.0]:
 			for v in [37.0, 42.0, 47.0]:
 				for hands in ["forward", "follow"]:
 					cases.append(["roof", "wide", x, v, hands])

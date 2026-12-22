@@ -342,7 +342,7 @@
     {"id": "hall_boiler", "tier": 1, "at": [107.0, 5.5, 503.0], "size": [11.0, 11, 11.0], "yaw_deg": 0, "tint": "#ff7a2f", "bar_mps": 27}
    ],
    "live_slide": {"at": [120, 494], "heading_deg": 0, "across_m": 14, "radius_m": 36, "steep_deg": 52, "flat_deg": 4, "carry_deg": 25, "speed_mps": 40, "grip": 0.8,
-    "curb": {"at": [127, 512], "radius_m": 38, "turn_deg": 62, "height_m": 2.6, "speed_mps": 40, "grip": 0.8}},
+    "curb": {"at": [127, 509.5], "radius_m": 38, "turn_deg": 62, "height_m": 2.6, "speed_mps": 48, "grip": 0.8}},
    "turbine": {"at": [120, 535], "floor_m": 3, "across_m": 18, "height_m": 8, "shaft_m": 8, "shaft_height_m": 16, "blades": 12, "spin_rad_s": 1.2},
    "jet": {"at": [125.5, 4, 507.5], "size": [25, 8, 5], "every_s": 12, "warn_s": 3, "live_s": 2, "first_s": 4, "wake_m": 130, "harmless_mps": 16, "damage": 6, "enemy_damage": 25, "enemy_toss": 14},
    "boiler": {"piece": "hall_boiler", "plate": {"at": [110, -3.5, 501], "size": [9, 0.8, 14], "pitch_deg": 0, "roll_deg": 45, "speed_mps": 40, "fuse_m": 5.4, "stroke_s": 0.18, "rest_s": 0.6}}}
