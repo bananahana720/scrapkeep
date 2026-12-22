@@ -188,6 +188,8 @@ static func choose(reading: Dictionary) -> String:
 			if r["fight"] == "posture":
 				if not r["engaged"]:
 					return "find_warden"
+				if r["mount"] == "dam_face":
+					return "ride_sheet"
 				if r["clamp_shut"]:
 					return "break_clamp_crews"
 				if r["mount"] == "flume" and (r["staggered"] or not r["struggling"]):
@@ -196,8 +198,6 @@ static func choose(reading: Dictionary) -> String:
 					return "smash_core"
 				if r["struggling"]:
 					return "grow_return"
-				if r["mount"] == "dam_face":
-					return "ride_sheet"
 				return "break_guard"
 			return "break_warden"
 		"gates":

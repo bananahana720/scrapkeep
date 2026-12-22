@@ -2971,6 +2971,8 @@ func _warden_scene(path: String) -> Node3D:
 
 
 func _dress_warden(warden) -> void:
+	if warden.get("mount_driver") != null and warden.mount_driver.has_method("jam_gates"):
+		return
 	if not is_inside_tree() or not is_instance_valid(warden) or not warden.is_inside_tree() or _wardens.has(warden.get_instance_id()):
 		return
 	if not warden.has_method("look_node") or not warden.has_method("kit_node"):

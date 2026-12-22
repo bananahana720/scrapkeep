@@ -1,0 +1,92 @@
+extends RefCounted
+
+# One clock for the gate, the clunks, the moving winch and the pilot.
+const COUNT := 3.0
+const OPEN := 3.0
+const RESET := 3.5
+const HELP := 20.0
+const JAM := 12.0
+const PITCH := 22.0
+const SKIM := 16.0
+const RUN := 34.0
+const RISE := 10.0
+const SPAN := 9.0
+
+var phase := 1
+var lane := 0
+var from_x := 0.0
+var time := 0.0
+var duration := OPEN
+var idle := 0.0
+var turns := 0
+var jammed := false
+var helped := false
+var broken := false
+var _pending := 0.0
+
+
+func live() -> bool:
+	return time >= COUNT and time < COUNT + duration
+
+
+func lamps() -> int:
+	return clampi(3 - floori(time + 0.000001), 0, 3)
+
+
+func travel() -> float:
+	return lerpf(from_x, PITCH * lane, smoothstep(-RESET, 0.7, time))
+
+
+func jam(seconds: float) -> void:
+	if seconds > 0.0:
+		broken = true
+		_pending = maxf(_pending, seconds)
+
+
+func _begin(next: int, delay: float) -> void:
+	from_x = travel()
+	lane = next
+	time = -delay
+	jammed = phase == 3 or _pending > 0.0
+	duration = (_pending if _pending > 0.0 else JAM) if jammed else OPEN
+	_pending = 0.0
+	helped = false
+	turns += 1
+
+
+func advance(dt: float, across: float) -> void:
+	idle += dt
+	time += dt
+	if absf(time - COUNT) < 0.000001:
+		time = COUNT
+	if _pending > 0.0:
+		_begin(lane, 0.0)
+	if idle >= HELP - 0.000001 and not helped and not live():
+		_begin(clampi(roundi(across / PITCH), -1, 1), 0.0)
+		helped = true
+		duration = maxf(6.0, duration)
+		idle = 0.0
+	elif time >= COUNT + duration - 0.000001:
+		_begin(-lane if phase == 2 else 0, RESET)
+
+
+func lose_chunk() -> void:
+	phase += 1
+	idle = 0.0
+	if phase == 3 and not broken:
+		jam(JAM)
+	_begin(1 if phase == 2 else 0, RESET)
+
+
+static func skims(speed: float) -> bool:
+	return speed >= SKIM
+
+
+static func lift(distance: float, height: float, velocity: Vector3, gravity: float) -> Vector3:
+	# Water supports the underside of the ball. Leaving the crest or
+	# jumping above it gives control straight back to gravity.
+	var u := clampf(1.0 - distance / RUN, 0.0, 1.0)
+	var slope := 2.0 * RISE * u / RUN
+	var rise := slope * velocity.z + 7.0 * (RISE * u * u - height)
+	var up := gravity + 22.0 * (rise - velocity.y)
+	return Vector3.UP * clampf(up, 0.0, 110.0)

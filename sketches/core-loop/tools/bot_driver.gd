@@ -84,8 +84,6 @@ const RUNUP_DROP := 2.0
 const RUNUP_STEP := 2.0
 const RUNUP_MIN := 8.0
 const SHEET_HAND_REACH := 60.0
-const SHEET_LAUNCH_LINED := 0.97
-const SHEET_HOLD_FIRE := 90.0
 const CHARGE_WINDOW := 6.0
 const CHARGE_PROGRESS := 2.0
 const RECOVER_BACK := 8.0
@@ -352,7 +350,6 @@ var _plant_target: Node3D = null
 var _boss_clock := 0.0
 var _hull_seen := -1.0
 const FIRST_45_S := 45.0
-var _sheet_live_s := -1.0
 var _punch_seen := 0.0
 var _knock_until := -1
 var _rings := BrindleRings.new()
@@ -408,7 +405,6 @@ var _cast_phase := ""
 var _cast_click_tick := -1
 var _ult_wait := 0.0
 var _active_wait := 0.0
-var _sheet_hold_fire := false
 var _cadence_index := 0
 var _cadence_reload_rolled := false
 var _cadence_reload_hit := false
@@ -820,7 +816,6 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_plate_hand = {}
 	_clear_chain_hand()
 	_active_wait = 0.0
-	_sheet_hold_fire = false
 	_cadence_reload_rolled = false
 	_cadence_reload_hit = false
 	_cadence_reload_pressed = false
@@ -2564,7 +2559,7 @@ func _is_flume_stage() -> bool:
 func _sheet_warden(target: Node3D) -> bool:
 	return target.get("family") == "reactor" and target.get("mounting") == "dam_face" \
 			and target.spec.get("park_landmark", false) and target.mount_driver != null \
-			and target.mount_driver.has_method("sheet_live")
+			and target.mount_driver.has_method("crest")
 
 
 func skip_activity(key: String) -> void:
@@ -2573,6 +2568,41 @@ func skip_activity(key: String) -> void:
 
 func hold_off_warden_line(seconds: float) -> void:
 	_line_hold_off = maxf(_line_hold_off, seconds)
+
+
+func _ride_gate(target, ball: Vector3, delta: float) -> void:
+	var driver = target.mount_driver
+	var foot: Vector3 = driver.foot(target)
+	var core: Vector3 = driver.crest(target)
+	var pilot = game.player
+	if pilot.kit.hooked:
+		source.press["harpoon_released"] = true
+	_harpoon_held = false
+	_harpoon_commit = false
+	var live: bool = driver.sheet_live()
+	var ready: bool = driver.count.time >= 2.2 if _sheet_timed() else live and driver.count.time >= 3.0 + _reaction()
+	var near := absf(ball.x - foot.x) < 6.0 and ball.z < foot.z + 2.0
+	var launch: bool = driver.riding or (ready and near)
+	var mark := core if launch else foot + Vector3.FORWARD * 13.0
+	if _flat(ball, foot) > SHEET_HAND_REACH or not game.flow.engaged():
+		_goal = "roll to spillway sheet"
+		_act(core if not game.flow.engaged() else mark, target, delta, target)
+		return
+	_goal = "ride spillway sheet" if launch else "line up with gate"
+	_look(ball, target.family_point_at(), true, delta)
+	var offset := Vector3(mark.x - ball.x, 0.0, mark.z - ball.z)
+	var planar: Vector3 = pilot.planar_velocity()
+	var wish := (offset * 1.6).limit_length(17.0) - planar
+	if launch:
+		wish = Vector3(clampf((core.x - ball.x) * 3.0 - planar.x, -10.0, 10.0), 0.0, 9.0)
+	var yaw: float = game.camera.yaw
+	var local := wish.normalized().rotated(Vector3.UP, -yaw)
+	source.hold["move"] = Vector2(local.x, -local.z)
+	if not launch and offset.length() < 2.0:
+		source.hold["brake_held"] = true
+	elif launch and not live and pilot.state.grounded and pilot.verb_ready("boost") and absf(offset.x) < 2.0:
+		source.press["shift_pressed"] = true
+		source.hold["shift_held"] = true
 
 
 func _anchor_fight(target: Node3D, short: bool, delta: float) -> void:
@@ -2600,87 +2630,7 @@ func _anchor_fight(target: Node3D, short: bool, delta: float) -> void:
 			_count("latch_bites_air")
 	_anchor_lined = lined
 	if _sheet_warden(target):
-		var sheet = target.mount_driver
-		var dir: Vector3 = sheet.sheet_dir if sheet.sheet_dir != Vector3.ZERO else sheet._face_heading(target)
-		var runup: float = minf(RUNUP, float(sheet.SHEET_RUN) - RUNUP_EDGE)
-		var foot: Vector3 = at + dir * runup + dir.cross(Vector3.UP) * sheet.lane_offset()
-		var live: bool = sheet.sheet_live()
-		if kit.hooked:
-			source.press["harpoon_released"] = true
-		var until_pulse: float = target._charge_len - target._charge_time if target._charging else target.cycle_now() - target._pulse_clock
-		if live and sheet.entered_sheet_cycle == sheet.gates_opened and game.player.body().get_colliding_bodies().has(target):
-			_fight_phase = "sheet return %d" % sheet.gates_opened
-		var rammed: bool = _fight_phase == "sheet return %d" % sheet.gates_opened
-		var launching: bool = (live and (not rammed or staggered)) or (not live and target._charging and until_pulse <= DROP_WAIT)
-		var timed := _sheet_timed()
-		if not timed:
-			if not live:
-				_sheet_live_s = -1.0
-			elif _sheet_live_s < 0.0:
-				_sheet_live_s = 0.0
-			else:
-				_sheet_live_s += delta
-			var seen: bool = live and _sheet_live_s >= _reaction() \
-					and band.reads(target.get_instance_id() * 1000 + int(sheet.gates_opened))
-			launching = seen and (not rammed or (staggered and _kit("weak_points")))
-		var steer: Vector3 = target.family_point_at() if launching else _ground_point(foot.x, foot.z)
-		_harpoon_held = false
-		_harpoon_commit = false
-		_anchor_below = 0.0
-		if _flat(ball, foot) > SHEET_HAND_REACH:
-			_goal = "roll to spillway sheet"
-			_act(steer, target, delta, target)
-			return
-		_goal = "ride spillway sheet" if live else "wait spillway sheet"
-		if trace and ticks % (Engine.physics_ticks_per_second / 4) == 0:
-			var bv: Vector3 = game.player.body().linear_velocity
-			print("    sheet t=%.2f live=%s launch=%s phase=%s ball=(%.1f, %.1f, %.1f) v=(%.1f, %.1f, %.1f) grounded=%s posture=%.1f staggered=%s entered=%d gates=%d riding=%s foot=(%.1f, %.1f)" % [
-				game.run.stage_time, live, launching, _fight_phase, ball.x, ball.y, ball.z, bv.x, bv.y, bv.z,
-				game.player.state.grounded, target.posture(), staggered, sheet.entered_sheet_cycle, sheet.gates_opened, sheet.riding, foot.x, foot.z])
-		var boost_clock := _boost_clock
-		var ignore_walls := _ignore_walls
-		_boost_clock = maxf(_boost_clock, delta)
-		_ignore_walls = launching
-		_slow_time = 0.0
-		_detour_time = 0.0
-		var hold_fire: bool = timed and (staggered or float(target.posture()) >= SHEET_HOLD_FIRE)
-		_sheet_hold_fire = hold_fire
-		_act(steer, target, delta, target, not timed)
-		_sheet_hold_fire = false
-		_ignore_walls = ignore_walls
-		_boost_clock = boost_clock
-		if hold_fire:
-			source.hold.erase("fire_held")
-			source.press.erase("fire_pressed")
-			source.press.erase("ultimate_pressed")
-			source.press.erase("active_pressed")
-		var offset := Vector3(steer.x - ball.x, 0.0, steer.z - ball.z)
-		var planar: Vector3 = game.player.planar_velocity()
-		var desired := offset.normalized() * minf(game.player.tuning.f("cruise"), offset.length() * RUNUP_DROP)
-		var change := desired - planar
-		var wish := change.normalized() if change.length() > game.player.tuning.RADIUS / RUNUP_DROP else Vector3.ZERO
-		var yaw: float = game.camera.yaw
-		var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
-		var right := Vector3(cos(yaw), 0.0, -sin(yaw))
-		source.hold["move"] = Vector2(wish.dot(right), wish.dot(forward))
-		if not launching:
-			source.press.erase("shift_pressed")
-			source.hold.erase("shift_held")
-			_boost_clock = 0.0
-			_shift_left = 0.0
-			if game.player.state.grounded and _flat(ball, foot) <= RUNUP_EDGE:
-				source.hold["brake_held"] = true
-		else:
-			source.hold.erase("brake_held")
-			if live and ball.y >= target.family_point_at().y:
-				source.hold["brake_held"] = true
-			var at_core: bool = planar.dot(dir) <= 0.0 \
-					and (planar.length() <= 1.0 or planar.normalized().dot(offset.normalized()) >= SHEET_LAUNCH_LINED)
-			if at_core and _boost_clock <= 0.0 and game.player.state.grounded and game.player.verb_ready("boost"):
-				source.press["shift_pressed"] = true
-				source.hold["shift_held"] = true
-				_boost_clock = BOOST_GAP
-				_shift_left = SHIFT_HOLD
+		_ride_gate(target, ball, delta)
 		return
 	if _line_hold_off > 0.0:
 		if kit.hooked:
@@ -4875,7 +4825,7 @@ func _ultimate_hands(fight: Node3D) -> void:
 func _active_hands(fight: Node3D) -> void:
 	if not _kit("active"):
 		return
-	if policy == "traversal" or _active_wait > 0.0 or _set_piece_up() or _cast_phase != "" or _chain_driving or _sheet_hold_fire:
+	if policy == "traversal" or _active_wait > 0.0 or _set_piece_up() or _cast_phase != "" or _chain_driving:
 		return
 	var combat = game.get("combat")
 	if combat == null:
@@ -5083,7 +5033,7 @@ func _roll_cadence_window() -> bool:
 
 
 func _cadence_fire_hand() -> void:
-	if _cast_phase != "" or policy == "traversal" or _chain_driving or _set_piece_up() or _sheet_hold_fire:
+	if _cast_phase != "" or policy == "traversal" or _chain_driving or _set_piece_up():
 		return
 	var player = game.get("player")
 	var abilities = player.get("abilities") if player != null else null

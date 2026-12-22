@@ -37,6 +37,7 @@ var warden: Node3D = null
 var openness := 0.0
 var _seek_left := 0.0
 var _released := false
+var _jam := 0.0
 
 
 static func attach(node: Node3D, recipe_props) -> Node:
@@ -144,7 +145,13 @@ func _exit_tree() -> void:
 	_restore_music()
 
 
+func jam_gates(seconds: float) -> void:
+	if not _released:
+		_jam = maxf(_jam, seconds)
+
+
 func reset_gates() -> void:
+	_jam = 0.0
 	_restore_music()
 	if is_instance_valid(_water):
 		_water.queue_free()
@@ -201,7 +208,11 @@ func _physics_process(delta: float) -> void:
 		if _seek_left <= 0.0:
 			_seek_left = SEEK_EVERY
 			warden = find_reactor(get_tree(), landmark.global_position)
-	pose(_driver(), delta)
+	var driver = _driver()
+	if _jam > 0.0 and driver != null:
+		driver.jam_gates(_jam)
+		_jam = 0.0
+	pose(driver, delta)
 
 
 func pose(driver, delta: float) -> void:
