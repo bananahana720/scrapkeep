@@ -74,7 +74,7 @@ def comparison(key, before, after):
     notes = []
     if key.endswith("-shade") and after[0] < 20:
         notes.append(f"p02 short {20 - after[0]}")
-    if after[1] > 1.15 * before[1]:
+    if after[1] * 100 > 115 * before[1]:
         notes.append(f"median over by {after[1] - 1.15 * before[1]:.1f}")
     for index, label in ((2, "p90"), (3, "p98")):
         if after[index] < before[index] - 1:
