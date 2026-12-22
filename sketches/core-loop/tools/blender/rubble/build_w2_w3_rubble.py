@@ -103,6 +103,37 @@ def _make_irregular_hex_column(radius, length, seed=1, segs_z=12):
     return obj
 
 
+def _export_column_group(obj, stem, wet_height=0.65):
+    """Export multi-column basalt group WITHOUT keep_largest_component (keeps all 5/2/3 columns intact!)."""
+    rc.ensure_closed_manifold(obj)
+    rc.print_dims(obj, stem)
+    # LOD0
+    l0 = obj.copy(); l0.data = obj.data.copy(); bpy.context.collection.objects.link(l0)
+    rc.paint_world_rock_vc(l0, wet_height=wet_height)
+    rc.export_glb(l0, stem)
+    # Solid (single clean proxy per group — keep all columns!)
+    sol = obj.copy(); sol.data = obj.data.copy(); bpy.context.collection.objects.link(sol)
+    rc.decimate_to(sol, 200)
+    rc.ensure_closed_manifold(sol)
+    sol.data.materials.clear()
+    sol.data.materials.append(rc.make_world_rock_material())
+    rc.export_glb(sol, f"{stem}_solid")
+    # LOD1
+    l1 = obj.copy(); l1.data = obj.data.copy(); bpy.context.collection.objects.link(l1)
+    rc.decimate_to(l1, 900)
+    rc.ensure_closed_manifold(l1)
+    rc.paint_world_rock_vc(l1, wet_height=wet_height)
+    rc.export_glb(l1, f"{stem}_lod1")
+    # LOD2
+    l2 = l1.copy(); l2.data = l1.data.copy(); bpy.context.collection.objects.link(l2)
+    rc.decimate_to(l2, 200)
+    rc.ensure_closed_manifold(l2)
+    rc.paint_world_rock_vc(l2, wet_height=wet_height)
+    rc.export_glb(l2, f"{stem}_lod2")
+    for o in (obj, l0, sol, l1, l2):
+        bpy.data.objects.remove(o, do_unlink=True)
+
+
 def build_w2_columns():
     # w2_column_a: group of FIVE irregular basalt columns still upright (hero 5.2 m + 4 stepped siblings)
     rc.reset_scene()
@@ -121,40 +152,37 @@ def build_w2_columns():
         c.data.update()
         cols.append(c)
     obj = rc.join_objects(cols, "w2_column_a")
-    rc.print_dims(obj, "w2_column_a")
-    rc.export_lods(obj, "w2_column_a", lod_tris=(3000, 900, 200), wet_height=0.75, solid=True)
+    _export_column_group(obj, "w2_column_a", wet_height=0.75)
 
-    # w2_column_b: 2 fallen broken basalt columns crossed cleanly on the ground
+    # w2_column_b: 2 fallen broken basalt columns crossed cleanly on the ground (both grounded at -0.34!)
     rc.reset_scene()
     c1 = _make_irregular_hex_column(0.52, 4.8, seed=21, segs_z=14)
     c1.data.transform(Euler((1.51, 0.0, 0.22)).to_matrix().to_4x4())
-    c1.data.transform(Matrix.Translation((-2.2, -0.35, 0.26)))
+    c1_lo = min(v.co.z for v in c1.data.vertices)
+    c1.data.transform(Matrix.Translation((-1.6, -0.35, -c1_lo - 0.34)))
     c2 = _make_irregular_hex_column(0.46, 2.8, seed=22, segs_z=10)
     c2.data.transform(Euler((1.42, 0.0, -0.88)).to_matrix().to_4x4())
-    c2.data.transform(Matrix.Translation((0.6, 1.05, 0.58)))
+    c2_lo = min(v.co.z for v in c2.data.vertices)
+    c2.data.transform(Matrix.Translation((0.7, 0.75, -c2_lo - 0.34)))
     obj = rc.join_objects([c1, c2], "w2_column_b")
-    zs = [v.co.z for v in obj.data.vertices]
-    obj.data.transform(Matrix.Translation((0.0, 0.0, -min(zs) - 0.34)))
-    obj.data.update()
-    rc.print_dims(obj, "w2_column_b")
-    rc.export_lods(obj, "w2_column_b", lod_tris=(3000, 900, 200), wet_height=0.55, solid=True)
+    _export_column_group(obj, "w2_column_b", wet_height=0.55)
 
-    # w2_column_c: 3 jagged snapped basalt stubs leaning outward from a broken socket
+    # w2_column_c: 3 jagged snapped basalt stubs leaning outward from a broken socket (all buried at -0.60)
     rc.reset_scene()
     stubs = [
-        (0.54, 4.0, (0.28, -0.18, 0.2), (-0.4, -0.2, -0.55), 31),
-        (0.48, 3.1, (-0.34, 0.26, 1.4), (0.55, 0.30, -0.55), 32),
-        (0.44, 2.4, (0.14, 0.42, -0.9), (0.15, -0.65, -0.55), 33),
+        (0.54, 4.0, (0.28, -0.18, 0.2), (-0.4, -0.2, -0.60), 31),
+        (0.48, 3.1, (-0.34, 0.26, 1.4), (0.55, 0.30, -0.60), 32),
+        (0.44, 2.4, (0.14, 0.42, -0.9), (0.15, -0.65, -0.60), 33),
     ]
     scols = []
     for r, h, rot, loc, seed in stubs:
         c = _make_irregular_hex_column(r, h, seed=seed, segs_z=10)
         c.data.transform(Euler(rot).to_matrix().to_4x4())
-        c.data.transform(Matrix.Translation(loc))
+        z_lo = min(v.co.z for v in c.data.vertices)
+        c.data.transform(Matrix.Translation((loc[0], loc[1], -z_lo - 0.60)))
         scols.append(c)
     obj = rc.join_objects(scols, "w2_column_c")
-    rc.print_dims(obj, "w2_column_c")
-    rc.export_lods(obj, "w2_column_c", lod_tris=(3000, 900, 200), wet_height=0.65, solid=True)
+    _export_column_group(obj, "w2_column_c", wet_height=0.65)
 
     # w2_column_d: single long fractured 6-sided basalt column lying flat (5.8 m)
     rc.reset_scene()
@@ -166,8 +194,7 @@ def build_w2_columns():
     c.data.transform(Matrix.Translation((-(min(xs) + max(xs)) * 0.5, -(min(ys) + max(ys)) * 0.5, -min(zs) - 0.38)))
     c.data.update()
     c.name = "w2_column_d"
-    rc.print_dims(c, "w2_column_d")
-    rc.export_lods(c, "w2_column_d", lod_tris=(3000, 900, 200), wet_height=0.50, solid=True)
+    _export_column_group(c, "w2_column_d", wet_height=0.50)
 
 
 W2_BLOCKS = [
@@ -315,7 +342,9 @@ def build_w2_scree():
         rc.paint_world_rock_vc(obj, wet_height=0.35)
         rc.export_glb(obj, stem)
         l1 = obj.copy(); l1.data = obj.data.copy(); bpy.context.collection.objects.link(l1)
+        rc.solid_voxel_remesh(l1, target_res=36)
         rc.decimate_to(l1, 1500)
+        rc.ensure_closed_manifold(l1)
         rc.paint_world_rock_vc(l1, wet_height=0.35)
         rc.export_glb(l1, f"{stem}_lod1")
         l2 = l1.copy(); l2.data = l1.data.copy(); bpy.context.collection.objects.link(l2)
@@ -407,8 +436,8 @@ def build_w3_caps():
          ("namaqualand_boulder_05", (2.05, 1.80, 3.60), (0.04, -0.05, 0.6), (0.0, 0.0, -0.55)),
          ("namaqualand_boulder_03", (3.60, 2.95, 1.75), (0.06, -0.04, 1.2), (0.14, -0.10, 2.75))),
         ("w3_cap_b", 6.1, 0.65, 97,
-         ("namaqualand_cliff_01", (2.40, 2.10, 4.95), (-0.05, 0.04, -0.4), (0.0, 0.0, -0.65)),
-         ("boulder_01", (4.35, 3.40, 2.05), (-0.04, 0.07, 0.9), (-0.18, 0.14, 4.05))),
+         ("namaqualand_boulder_03", (2.65, 2.35, 5.20), (-0.05, 0.04, -0.4), (0.0, 0.0, -0.65)),
+         ("boulder_01", (4.35, 3.40, 2.15), (-0.04, 0.07, 0.9), (-0.14, 0.10, 3.65))),
     ]
     for stem, top_h, sink, seed, neck_spec, cap_spec in caps:
         rc.reset_scene()
@@ -419,12 +448,12 @@ def build_w3_caps():
         rc.ensure_closed_manifold(nobj)
         rc.normalize_and_scale(nobj, nxyz, rot_euler=nrot, sink=0.0)
         nobj.data.transform(Matrix.Translation(npos))
-        # Pinch soft limestone waist tightly under the balanced cap!
+        # Pinch soft limestone waist tightly under the balanced cap (keep solid neck contact!)
         for v in nobj.data.vertices:
             zn = (v.co.z + sink) / max(0.5, top_h + sink)
-            pinch = 1.0 - 0.50 * math.exp(-((zn - 0.58) / 0.14) ** 2)
+            pinch = 1.0 - 0.42 * math.exp(-((zn - 0.56) / 0.15) ** 2)
             strata = math.sin(v.co.z * 5.2 + seed) * 0.05
-            f = max(0.36, pinch + strata)
+            f = max(0.46, pinch + strata)
             v.co.x *= f
             v.co.y *= f
         nobj.data.update()
