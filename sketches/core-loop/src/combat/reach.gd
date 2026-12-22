@@ -3,18 +3,22 @@ extends RefCounted
 # `reaches`; the mark (ground_light.gd) hands the same floor and numbers to its shader, so picture
 # and blow agree.
 #
-# A blow's floor is the ground along its middle line: the centre of a disc, the middle of a street
-# or a slice. A blow aimed at a ball already up a wall therefore lies up there with it. Away from
-# that line, a wall is reached no higher than CLIMB_M above the floor. Ground gentle enough to
-# roll up as floor is never cut.
+# A blow's floor is taken along its middle line: the centre of a disc, the middle of a street or a
+# slice. A disc aimed at a ball up a wall therefore lies up there with it. A street or a slice
+# walks its floor out from where it starts, and a wall it runs into does not lift that floor.
+# Above the floor, a wall is reached no higher than CLIMB_M. Ground gentle enough to roll up as
+# floor is never cut.
 
 const CLIMB_M := 2.0
 # Up a wall the mark is filled only this high; above it, to CLIMB_M, only its outline runs.
 const FILL_M := 0.2
 # A face whose upright part is less than this, about 40 degrees from level, is a wall.
 const WALL_Y := 0.766
-# Ground heights taken along the middle line.
+# Floor heights kept along the middle line, and how finely the ground is walked between them.
 const POSTS := 8
+const WALK_M := 1.0
+# Rise per metre at the angle of WALL_Y: the steepest the walked floor climbs.
+const WALL_GRADE := 0.839
 const SLOPE_STEP_M := 0.5
 # A floor this high cuts nothing: the blow really goes up (a falling slab, a bolt, a swung boom).
 const UNCUT := 1.0e5
@@ -36,13 +40,30 @@ func lay(d: Dictionary, ground: Callable) -> void:
 	from = ends[0]
 	to = ends[1]
 	posts.resize(POSTS)
-	for i in POSTS:
-		if tall:
-			posts[i] = UNCUT
-		elif ground.is_valid():
-			posts[i] = float(ground.call(from.lerp(to, i / float(POSTS - 1))))
-		else:
-			posts[i] = from.y
+	if tall:
+		posts.fill(UNCUT)
+	elif ground.is_valid():
+		_walk(ground)
+	else:
+		posts.fill(from.y)
+
+
+# The floor falls with the ground and climbs it no steeper than a wall's angle. A rise higher than
+# CLIMB_M above it is a wall or a ledge, and the floor stays where it was.
+func _walk(ground: Callable) -> void:
+	var length := Vector2(to.x - from.x, to.z - from.z).length()
+	var strides := maxi(1, ceili(length / ((POSTS - 1) * WALK_M)))
+	var climb := WALL_GRADE * length / ((POSTS - 1) * strides)
+	var level := float(ground.call(from))
+	posts[0] = level
+	for i in range(1, POSTS):
+		for stride in range(1, strides + 1):
+			var height := float(ground.call(from.lerp(to, (i - 1 + stride / float(strides)) / (POSTS - 1))))
+			if height - level <= climb:
+				level = height
+			elif height - level <= CLIMB_M:
+				level += climb
+		posts[i] = level
 
 
 # The ground changed under the mark.

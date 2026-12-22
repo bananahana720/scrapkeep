@@ -46,7 +46,7 @@ func _run() -> void:
 	_up_the_wall("street along the foot of the wall", side, canyon, 0.0, [true, true, false, false])
 
 	var into: Node3D = Telegraph.lane(world, canyon, Threat.Type.LANE, Vector3(-2.0, 0.0, 30.0), Vector3.RIGHT, 9.0, 4.0)
-	_up_the_wall("street aimed up the wall", into, canyon, 30.0, [true, true, true, true])
+	_up_the_wall("street fired up the wall", into, canyon, 30.0, [true, true, false, false])
 
 	var slag := Hazard.new()
 	slag.ground = func(point: Vector3) -> float: return canyon.height(point.x, point.z)
