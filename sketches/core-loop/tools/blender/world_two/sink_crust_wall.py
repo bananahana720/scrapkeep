@@ -20,10 +20,10 @@ import _camp_w2_common as w2  # noqa: E402
 from _camp_w2_common import Part, hn, g  # noqa: E402
 import common  # noqa: E402
 
-C_ROCK_LT = (0.88, 0.87, 0.84)
-C_ROCK_MID = (0.76, 0.75, 0.72)
-C_ROCK_WARM = (0.82, 0.70, 0.60)
-C_ROCK_SHADE = (0.64, 0.63, 0.61)
+C_ROCK_LT = (0.88, 0.90, 0.94)
+C_ROCK_MID = (0.76, 0.79, 0.84)
+C_ROCK_WARM = (0.78, 0.80, 0.83)
+C_ROCK_SHADE = (0.64, 0.67, 0.72)
 
 
 def _add_pencil(part, cx, cz, rx, rz, y0, y1, sides=6, yaw=0.0, top_tilt=(0.0, 0.0),

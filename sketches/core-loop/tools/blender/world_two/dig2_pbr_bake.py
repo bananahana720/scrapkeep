@@ -65,123 +65,82 @@ def _hex_grid(u, v, cols=4, rows=4):
 
 
 def bake_basalt_columns(u, v):
-    """Tall fluted vertical basalt columns in mid-grey with warm rust bloom (NO level courses)."""
-    n_cols = 8
-    warp = (pb.tile_fbm(u, v, 8, 2, 3, 7103) - 0.5) * 0.018
-    cu = np.mod(u + warp, 1.0) * n_cols
-    ci = np.floor(cu).astype(np.int64) % n_cols
-    fu = cu - np.floor(cu)
+    """Cool blue-grey volcanic basalt side: shallow horizontal cooling bands (10-30 cm) + cross-joints, NO wood streaks."""
+    # Rippled horizontal cooling bands varying along V (~11 irregular bands per 2.4 m tile -> ~22 cm spacing!)
+    w_v = (pb.tile_fbm(u, v, 4, 8, 3, 7103) - 0.5) * 0.032
+    vw = np.mod(v + w_v, 1.0)
+    band_low = 0.5 + 0.5 * np.sin(vw * math.tau * 9.0 + pb.tile_fbm(u, v, 3, 9, 2, 7121) * 1.8)
+    band_hi = 0.5 + 0.5 * np.sin(vw * math.tau * 19.0 + pb.tile_fbm(u, v, 6, 16, 2, 7139) * 1.4)
+    # Two clean occasional horizontal cross-joints where column cooled in steps
+    cj = np.zeros_like(u, dtype=np.float32)
+    for (jy, jw) in ((0.27, 0.011), (0.71, 0.009)):
+        dy = np.minimum(np.abs(vw - jy), 1.0 - np.abs(vw - jy))
+        cj = np.maximum(cj, 1.0 - pb.smoothstep(jw * 0.4, jw * 1.25, dy))
+    # Subtle chipped lip highlight just above/below horizontal cross-joints
+    lip = np.zeros_like(u, dtype=np.float32)
+    for jy in (0.27, 0.71):
+        dy = np.minimum(np.abs(vw - jy), 1.0 - np.abs(vw - jy))
+        lip = np.maximum(lip, (1.0 - pb.smoothstep(0.011, 0.032, dy)) * (1.0 - cj))
 
-    c_rand = pb.hash2(ci, np.zeros_like(ci), 7127)
-    c_warm = pb.hash2(ci, np.zeros_like(ci), 7159)
-    du = np.minimum(fu, 1.0 - fu)
-    joint = pb.smoothstep(0.018, 0.072, du)
-    flute_pos = 0.30 + 0.40 * c_rand
-    ridge_d = np.abs(fu - flute_pos)
-    facet_shade = np.where(fu < flute_pos, 1.08, 0.84)
-    bevel_edge = 1.0 - pb.smoothstep(0.018, 0.072, ridge_d)
+    # Fine isotropic crystalline basalt grain & micro-vesicles (NO vertical streaks!)
+    grain = pb.tile_fbm(u, v, 24, 24, 4, 7211, gain=0.58)
+    fine = pb.tile_fbm(u, v, 64, 64, 3, 7247, gain=0.58)
+    pits = pb.smoothstep(0.76, 0.88, pb.tile_fbm(u, v, 36, 36, 3, 7263))
 
-    striation = pb.tile_fbm(u, v, 44, 3, 4, 7211, gain=0.55)
-    pit = pb.tile_fbm(u, v, 22, 14, 4, 7247, gain=0.56)
-    rust_n = pb.tile_fbm(u, v, 10, 4, 3, 7297)
-    rust_patch = pb.smoothstep(0.46, 0.78, rust_n) * 0.42
-    rust_w = (1.0 - pb.smoothstep(0.02, 0.24, du)) * pb.smoothstep(0.38, 0.76, rust_n) * 0.55
+    # Cool blue-grey basalt (renders ~(0.28, 0.29, 0.31) in Sinkhole shade, zero brown!)
+    c_dark = np.array([0.40, 0.42, 0.47], dtype=np.float32)
+    c_mid = np.array([0.52, 0.55, 0.60], dtype=np.float32)
+    c_light = np.array([0.66, 0.69, 0.74], dtype=np.float32)
+    c_joint = np.array([0.20, 0.22, 0.26], dtype=np.float32)
+    c_rust = np.array([0.56, 0.39, 0.28], dtype=np.float32)
 
-    c_dark = np.array([0.40, 0.41, 0.44], dtype=np.float32)
-    c_mid = np.array([0.60, 0.62, 0.65], dtype=np.float32)
-    c_light = np.array([0.78, 0.79, 0.81], dtype=np.float32)
-    c_ochre = np.array([0.74, 0.55, 0.40], dtype=np.float32)
-    c_seam = np.array([0.20, 0.19, 0.21], dtype=np.float32)
-
-    tone = np.clip(striation * 0.55 + pit * 0.45, 0.0, 1.0)
+    tone = np.clip(grain * 0.48 + fine * 0.24 + band_low * 0.16 + band_hi * 0.12, 0.0, 1.0)
     alb = c_dark * (1.0 - tone[..., None]) + c_mid * tone[..., None]
-    alb = alb * (0.86 + 0.26 * c_rand[..., None]) * facet_shade[..., None]
-    alb = alb * (1.0 - bevel_edge[..., None] * 0.30) + c_light * (bevel_edge[..., None] * 0.30)
-    warm_w = np.clip(((c_warm > 0.58).astype(np.float32) * 0.24) + rust_patch * 0.55 + rust_w, 0.0, 0.65)
-    alb = alb * (1.0 - warm_w[..., None]) + c_ochre * warm_w[..., None]
-    alb = c_seam * (1.0 - joint[..., None]) + alb * joint[..., None]
-    alb = np.clip(alb, 0.16, 0.94)
+    alb = alb * (1.0 - lip[..., None] * 0.32) + c_light * (lip[..., None] * 0.32)
+    alb = alb * (1.0 - pits[..., None] * 0.22)
+    # Thin rust run strictly along horizontal cross-joints (< 8% of surface!)
+    rust_n = pb.tile_fbm(u, v, 10, 10, 3, 7297)
+    rust_edge = np.clip(lip * pb.smoothstep(0.62, 0.86, rust_n) * 0.55, 0.0, 0.55)
+    alb = alb * (1.0 - rust_edge[..., None]) + c_rust * rust_edge[..., None]
+    alb = c_joint * cj[..., None] + alb * (1.0 - cj[..., None])
+    alb = np.clip(alb, 0.18, 0.86)
 
-    col_h = 0.26 * (c_rand - 0.5)
-    ridge_h = (1.0 - np.abs(fu - flute_pos) * 1.4) * 0.34
-    height = np.clip(0.35 + col_h + ridge_h + 0.18 * striation + 0.12 * pit - (1.0 - joint) * 0.72, 0.0, 1.0)
-    normal = pb.height_to_normal(height, strength=6.8)
-    rough = np.clip(0.74 + 0.18 * (1.0 - tone) + 0.08 * (1.0 - joint), 0.60, 0.96)
+    height = np.clip(
+        0.38 + 0.18 * band_low + 0.12 * band_hi + 0.18 * grain + 0.10 * fine - pits * 0.24 - cj * 0.72,
+        0.0,
+        1.0,
+    )
+    normal = pb.height_to_normal(height, strength=5.8)
+    rough = np.clip(0.80 + 0.14 * (1.0 - tone) + 0.06 * cj, 0.68, 0.96)
     return alb, normal, rough
 
 
 def bake_basalt_hex(u, v):
-    """6-sided basalt column ends (~0.6..1.2 m across), mid-grey with warm rust bloom & organic breaks."""
-    edge, cid, f1 = _hex_grid(u, v, cols=4, rows=5)
-    w_jit = (pb.tile_fbm(u, v, 24, 24, 4, 7331, gain=0.60) - 0.5) * 0.022
-    seam = pb.smoothstep(0.008, 0.030, edge + w_jit)
-    rim_hi = (1.0 - pb.smoothstep(0.026, 0.056, edge + w_jit)) * seam
-
-    c_depth = pb.hash2(cid, np.zeros_like(cid), 7351)
-    c_warm = pb.hash2(cid, np.zeros_like(cid), 7393)
-    gran = pb.tile_fbm(u, v, 20, 20, 4, 7417, gain=0.58)
+    """Plain slightly dished cool-grey basalt column end (NO painted hex cracks inside 3D hex tops)."""
+    grain = pb.tile_fbm(u, v, 18, 18, 4, 7417, gain=0.58)
     fine = pb.tile_fbm(u, v, 56, 56, 3, 7459, gain=0.58)
-    rust_n = pb.tile_fbm(u, v, 8, 8, 3, 7481)
-    cross_n = pb.tile_fbm(u, v, 14, 14, 3, 7499)
-    cross_crack = pb.smoothstep(0.78, 0.88, cross_n) * 0.45
-    tex = np.clip(gran * 0.62 + fine * 0.38, 0.0, 1.0)
+    # Subtle conchoidal dish variation (natural volcanic break face, zero tile seams!)
+    dish = pb.tile_fbm(u, v, 3, 3, 3, 7481)
+    pits = pb.smoothstep(0.76, 0.88, pb.tile_fbm(u, v, 32, 32, 3, 7499))
 
-    c_deep = np.array([0.36, 0.37, 0.40], dtype=np.float32)
-    c_mid = np.array([0.58, 0.60, 0.63], dtype=np.float32)
-    c_hi = np.array([0.78, 0.79, 0.82], dtype=np.float32)
-    c_ochre = np.array([0.72, 0.54, 0.39], dtype=np.float32)
-    c_crack = np.array([0.19, 0.18, 0.20], dtype=np.float32)
+    c_dark = np.array([0.40, 0.42, 0.47], dtype=np.float32)
+    c_mid = np.array([0.53, 0.56, 0.61], dtype=np.float32)
+    c_hi = np.array([0.66, 0.69, 0.74], dtype=np.float32)
+    c_rust = np.array([0.56, 0.40, 0.29], dtype=np.float32)
 
-    cell_shade = 0.76 + 0.38 * c_depth
-    alb = (c_deep * (1.0 - tex[..., None]) + c_mid * tex[..., None]) * cell_shade[..., None]
-    warm_w = np.clip((c_warm > 0.60).astype(np.float32) * 0.28 + pb.smoothstep(0.50, 0.80, rust_n) * 0.30, 0.0, 0.56)
-    alb = alb * (1.0 - warm_w[..., None]) + (c_ochre * cell_shade[..., None]) * warm_w[..., None]
-    alb = alb * (1.0 - rim_hi[..., None] * 0.36) + c_hi * (rim_hi[..., None] * 0.36)
-    crack_m = np.clip((1.0 - seam) + cross_crack * 0.65, 0.0, 1.0)
-    alb = c_crack * crack_m[..., None] + alb * (1.0 - crack_m[..., None])
-    alb = np.clip(alb, 0.15, 0.94)
-
-    height = np.clip(0.35 + 0.34 * c_depth + 0.18 * tex - (1.0 - seam) * 0.72 - cross_crack * 0.28, 0.0, 1.0)
-    normal = pb.height_to_normal(height, strength=6.8)
-    rough = np.clip(0.74 + 0.18 * (1.0 - tex) + 0.08 * crack_m, 0.60, 0.96)
-    return alb, normal, rough
-
-
-def bake_basalt_stone(u, v):
-    """Natural fractured volcanic basalt rock with organic tilted beds & warm rust bloom (NO brick courses)."""
-    warp_x = (pb.tile_fbm(u, v, 4, 4, 3, 7703) - 0.5) * 0.14
-    warp_y = (pb.tile_fbm(u, v, 4, 4, 3, 7727) - 0.5) * 0.12
-    uw = np.mod(u + warp_x, 1.0)
-    vw = np.mod(v + warp_y, 1.0)
-
-    broad = pb.tile_fbm(uw, vw, 4, 6, 4, 7753, gain=0.56)
-    strata = pb.tile_fbm(uw, vw, 3, 12, 4, 7789, gain=0.54)
-    crag = pb.tile_fbm(u, v, 14, 14, 4, 7817, gain=0.58)
-    grit = pb.tile_fbm(u, v, 40, 40, 3, 7841, gain=0.56)
-    rust_n = pb.tile_fbm(u, v, 6, 6, 3, 7873)
-
-    fold1 = np.abs(pb.tile_fbm(uw, vw, 5, 7, 3, 7901) - 0.5)
-    fold2 = np.abs(pb.tile_fbm(uw, vw, 8, 5, 3, 7927) - 0.5)
-    crack = np.clip((1.0 - pb.smoothstep(0.015, 0.055, fold1)) + (1.0 - pb.smoothstep(0.012, 0.042, fold2)) * 0.75, 0.0, 1.0)
-
-    tone = np.clip(broad * 0.36 + strata * 0.28 + crag * 0.24 + grit * 0.12, 0.0, 1.0)
-    c_dk = np.array([0.36, 0.37, 0.40], dtype=np.float32)
-    c_mid = np.array([0.56, 0.58, 0.61], dtype=np.float32)
-    c_hi = np.array([0.76, 0.76, 0.78], dtype=np.float32)
-    c_rust = np.array([0.72, 0.52, 0.37], dtype=np.float32)
-    c_seam = np.array([0.19, 0.18, 0.20], dtype=np.float32)
-
-    alb = c_dk * (1.0 - tone[..., None]) + c_mid * tone[..., None]
-    hi_m = pb.smoothstep(0.68, 0.90, crag * 0.6 + strata * 0.4) * 0.38
+    tone = np.clip(grain * 0.46 + fine * 0.22 + dish * 0.32, 0.0, 1.0)
+    alb = c_dark * (1.0 - tone[..., None]) + c_mid * tone[..., None]
+    hi_m = pb.smoothstep(0.68, 0.90, dish * 0.65 + grain * 0.35) * 0.28
     alb = alb * (1.0 - hi_m[..., None]) + c_hi * hi_m[..., None]
-    rust_m = pb.smoothstep(0.45, 0.78, rust_n) * 0.46
+    alb = alb * (1.0 - pits[..., None] * 0.20)
+    # Tiny sparse rust specks (< 5% of surface)
+    rust_m = pb.smoothstep(0.74, 0.90, pb.tile_fbm(u, v, 8, 8, 3, 7501)) * 0.32
     alb = alb * (1.0 - rust_m[..., None]) + c_rust * rust_m[..., None]
-    alb = alb * (1.0 - crack[..., None] * 0.65) + c_seam * (crack[..., None] * 0.65)
-    alb = np.clip(alb, 0.16, 0.94)
+    alb = np.clip(alb, 0.18, 0.86)
 
-    height = np.clip(0.32 + 0.34 * strata + 0.22 * crag + 0.12 * grit - crack * 0.52, 0.0, 1.0)
-    normal = pb.height_to_normal(height, strength=6.5)
-    rough = np.clip(0.76 + 0.18 * (1.0 - tone) + 0.08 * crack, 0.62, 0.96)
+    height = np.clip(0.36 + 0.34 * dish + 0.20 * grain + 0.10 * fine - pits * 0.24, 0.0, 1.0)
+    normal = pb.height_to_normal(height, strength=4.8)
+    rough = np.clip(0.80 + 0.14 * (1.0 - tone) + 0.06 * pits, 0.68, 0.96)
     return alb, normal, rough
 
 
