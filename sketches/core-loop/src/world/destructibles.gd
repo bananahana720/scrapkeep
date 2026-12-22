@@ -810,7 +810,8 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 		var seen := _sweep(p, from, to)
 		var dir: Vector3 = seen["dir"]
 		var dist: float = seen["dist"]
-		if dist > reach or heading.dot(dir) < HEADING_COS:
+		var leaned_on := p.torn and dist <= CONTACT_M
+		if dist > reach or (heading.dot(dir) < HEADING_COS and not leaned_on):
 			continue
 		if p.loose or (effective_heft >= p.tier and flat >= _bar(p.tier)):
 			_shatter(p, seen["at"], heading, flat, false, "", effective_heft)
@@ -1394,6 +1395,8 @@ func _register(row: Dictionary) -> Piece:
 	p.basis = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0)))) * Basis(Vector3.RIGHT, deg_to_rad(float(row.get("pitch_deg", 0.0))))
 	p.tint = String(row.get("tint", ""))
 	p.torn = bool(row.get("torn", false))
+	# What stands half open holds no ball, however slow or light. Until then it is cover like any other piece.
+	p.loose = p.torn
 	p.family = String(row.get("family", "steel" if p.tint != "" else FAMILY_BY_TIER.get(p.tier, "scrap")))
 	p.max_hp = maxf(0.0, float(row.get("hp", 0.0)))
 	p.hp = p.max_hp
