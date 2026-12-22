@@ -9,6 +9,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 
 const GRAVITY := 26.0
 const BLAST_RADIUS := 3.6
@@ -28,6 +29,7 @@ const MORTAR_MODEL_PATH := "res://assets/models/vfx/ordnance_lobber_mortar.glb"
 signal hit_player(amount: float, shove: Vector3)
 signal exploded(at: Vector3, radius: float, hit: bool)
 signal returned_landed(shell: Node3D)
+signal hit_friend(friend: Node3D)
 
 var target
 var terrain
@@ -161,6 +163,8 @@ func _physics_process(delta: float) -> void:
 	_orient_shell(launch + Vector3.DOWN * GRAVITY * _age, delta)
 	if covered and not returned and _age < flight and _age > COVER_CLEAR_SECONDS and _burst_on_cover(before):
 		return
+	if not returned and _age > COVER_CLEAR_SECONDS and _burst_on_hooked(before):
+		return
 	_step_rim(delta)
 	if is_instance_valid(ring):
 		ring.set_progress(_age / flight)
@@ -181,6 +185,19 @@ func _physics_process(delta: float) -> void:
 		hit_player.emit(DAMAGE, away * SHOVE + Vector3.UP * 3.0)
 	exploded.emit(landing, BLAST_RADIUS, hit)
 	queue_free()
+
+
+# The ball can hold a machine up as a shield.
+func _burst_on_hooked(from: Vector3) -> bool:
+	var friend := OnTheHook.caught(target)
+	if friend == null or not OnTheHook.in_the_way(friend, from, position, SHELL_RADIUS):
+		return false
+	hit_friend.emit(friend)
+	exploded.emit(position, BLAST_RADIUS, false)
+	if is_instance_valid(ring):
+		ring.queue_free()
+	queue_free()
+	return true
 
 
 func _burst_on_cover(from: Vector3) -> bool:
