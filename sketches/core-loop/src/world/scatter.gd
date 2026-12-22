@@ -469,6 +469,9 @@ class Chunked extends Node3D:
 			_group = -1
 
 	func _process(_delta: float) -> void:
+		prepare_frame()
+
+	func prepare_frame() -> void:
 		var t0 := Time.get_ticks_usec()
 		if _last_frame_usec > 0:
 			frame_usec_max = maxi(frame_usec_max, t0 - _last_frame_usec)

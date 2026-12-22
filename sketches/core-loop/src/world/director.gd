@@ -64,6 +64,7 @@ const NEVER_HOLDS := ["warden"]
 const HORDE_TOTAL_BASE := Cards.HORDE_TOTAL_BASE
 const RISK_BEACON_MAX := 5
 const ARRIVAL := 1.0
+const EXIT_INTERVAL := 0.22
 const AHEAD_SHARE := 0.6
 const AHEAD_CONE := 0.6108652
 const AHEAD_RANGE := Vector2(60.0, 90.0)
@@ -150,6 +151,8 @@ static var _parks := {}
 var _home_sites := {}
 var _forward_homes: Array[Dictionary] = []
 var _stopped_kinds := {}
+var _home_timers := {}
+var _home_doors := {}
 
 
 func author(def: Dictionary, stages) -> void:
@@ -375,7 +378,7 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 
 
 func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := Vector2.ZERO,
-		forward := Vector2(0.0, 1.0)) -> Array[Dictionary]:
+		forward := Vector2(0.0, 1.0), home_alive := {}) -> Array[Dictionary]:
 	stage_time += delta
 	_spike_time = _spike_time + delta if spike else 0.0
 	var now := effective_tier()
@@ -389,8 +392,13 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	for a in arrivals.duplicate():
 		if a["left"] <= 0.0:
 			arrivals.erase(a)
-			if (a["at"] as Vector2).distance_to(ball) >= MIN_GAP and not _kind_stopped(a["kind"]):
-				var spawn := {"kind": a["kind"], "at": a["at"]}
+			if a.has("home") and not home_live(a.home):
+				continue
+			var at: Vector2 = a.get("exit", a.at)
+			if at.distance_to(ball) >= MIN_GAP and not _kind_stopped(a["kind"]):
+				var spawn := {"kind": a["kind"], "at": at}
+				if a.has("forward"):
+					spawn.forward = a.forward
 				if a.has("affix"):
 					spawn["affix"] = a["affix"]
 				spawn["pack"] = int(a.get("pack", -1))
@@ -400,13 +408,17 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 					spawn["elite"] = true
 				if a.has("requested"):
 					spawn["requested"] = true
+				if a.has("home"):
+					spawn["home"] = a["home"]
 				due.append(spawn)
 	if paused:
 		return due
 	var quiet := _breathe(delta, ball, _heading(velocity, forward))
+	if not quiet and _park_map != null:
+		_tick_home_timers(delta, ball, _heading(velocity, forward))
 	if mode == "credit":
 		if not quiet:
-			_credit_advance(delta, alive_count + due.size(), ball, velocity, forward)
+			_credit_advance(delta, alive_count + due.size(), ball, velocity, forward, home_alive)
 		else:
 			_accrue(delta)
 		return due
@@ -419,24 +431,26 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 		banked += ticks
 		return due
 	for _i in ticks:
-		_timer_pack(alive_count + due.size(), ball, velocity, forward)
+		_timer_pack(alive_count + due.size(), ball, velocity, forward, home_alive)
 	if banked > 0:
 		_release -= delta
-		if _release <= 0.0 and _timer_pack(alive_count + due.size(), ball, velocity, forward):
+		if _release <= 0.0 and _timer_pack(alive_count + due.size(), ball, velocity, forward, home_alive):
 			banked -= 1
 			_release = RELEASE_GAP
 	return due
 
 
-func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2) -> bool:
+func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive := {}) -> bool:
 	if alive + arrivals.size() >= cap():
 		return false
+	var room := cap() - (alive + arrivals.size())
+	if _try_home_reinforce(room, ball, _heading(velocity, forward), home_alive):
+		return true
 	if not authored.is_empty():
-		return _authored_arrival(cap() - (alive + arrivals.size()), ball, velocity, forward)
+		return _authored_arrival(room, ball, velocity, forward)
 	var at := spawn_spot(ball, velocity, forward)
 	if at == Vector2.INF:
 		return true
-	var room := cap() - (alive + arrivals.size())
 	var weight := reinforcement_weight()
 	var pack := compose() if weight > 0.0 and room >= 2 and _rng.randf() < weight else []
 	if pack.is_empty():
@@ -531,7 +545,7 @@ func _accrue(delta: float) -> void:
 		credit_bank[bucket] = minf(cap_b, float(credit_bank.get(bucket, 0.0)) + float(earmark[bucket]))
 
 
-func _credit_advance(delta: float, alive_count: int, ball: Vector2, velocity: Vector2, forward: Vector2) -> void:
+func _credit_advance(delta: float, alive_count: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive := {}) -> void:
 	var room := cap() - alive_count - arrivals.size()
 	if room <= 0:
 		return
@@ -555,6 +569,12 @@ func _credit_advance(delta: float, alive_count: int, ball: Vector2, velocity: Ve
 		var is_elite: bool = _next_pack == elite
 		var price := credit_pack_cost(kinds, is_elite)
 		if kinds.size() > room or price > spendable_credits():
+			return
+		if _try_home_reinforce(room, ball, _heading(velocity, forward), home_alive):
+			credits -= price
+			credits_spent += price
+			_arrivals_made += 1
+			room -= mini(room, 1)
 			return
 		var at := spawn_spot(ball, velocity, forward)
 		if at == Vector2.INF:
@@ -634,7 +654,8 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 	var side := Vector2(-heading.y, heading.x)
 	var vignette := Cards.pick_vignette(kinds, _pack_seq)
 	var riders := {}
-	var home_spots := _home_pack_spots(kinds, ball, heading, side, vignette, riders) if _park_map != null and not _forward_homes.is_empty() else {}
+	var owners := {}
+	var home_spots := _home_pack_spots(kinds, ball, heading, side, vignette, riders, owners) if _park_map != null and not _forward_homes.is_empty() else {}
 	var assigned: Array[Vector2] = []
 	for i in kinds.size():
 		var kind := KIND_NAMES.find(kinds[i])
@@ -662,6 +683,8 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 				continue
 		var arrival := {"kind": kind, "at": spot, "left": ARRIVAL, "pack": _pack_seq,
 			"role": role, "vignette": vignette}
+		if owners.has(i):
+			arrival["home"] = owners[i]
 		if elite_pack:
 			arrival["elite"] = true
 		if riders.has(i):
@@ -772,6 +795,8 @@ func _read_homes(map_id: String) -> void:
 	_home_sites.clear()
 	_stopped_kinds.clear()
 	_forward_homes.clear()
+	_home_timers.clear()
+	_home_doors.clear()
 	_park_map = null
 	breathers = []
 	_park_graph = null
@@ -789,6 +814,8 @@ func _read_homes(map_id: String) -> void:
 		var home: Dictionary = row.duplicate(true)
 		home.broken = false
 		homes.append(home)
+		var rein: Dictionary = home.get("reinforce", {})
+		_home_timers[home.id] = maxf(1.0, float(rein.get("every_s", 30.0)))
 	var graph_path := "res://assets/park/%s/graph.bin" % map_id
 	if FileAccess.file_exists(graph_path):
 		_graph_path = graph_path
@@ -943,6 +970,89 @@ static func off_ground(graph, node: int, grind: Dictionary) -> bool:
 	return "line" in graph.flag_names(node) or grind.has(graph.node_row(node))
 
 
+# Keep the planned site slots for formation selection. The warning and delivery
+# share the physical exit, even when the player moves during the countdown.
+func warn_home_crews() -> Dictionary:
+	var waves := {}
+	for a in arrivals:
+		if not a.has("home") or a.has("exit") or not _home_doors.has(a.home):
+			continue
+		var door: Dictionary = _home_doors[a.home]
+		var slot := int(waves.get(a.home, 0))
+		a.exit = door.at
+		a.forward = door.dir
+		a.left += slot * EXIT_INTERVAL
+		waves[a.home] = slot + 1
+	return waves
+
+
+func set_home_doors(doors: Dictionary) -> void:
+	_home_doors = doors.duplicate(true)
+
+
+func set_home_smoke(smoke_map: Dictionary) -> void:
+	set_meta("home_smoke", smoke_map.duplicate(true))
+
+
+func set_home_timer(id: String, seconds: float) -> void:
+	_home_timers[id] = seconds
+
+
+func home_timer(id: String) -> float:
+	return float(_home_timers.get(id, 0.0))
+
+
+func home_timer_ids() -> Array:
+	return _home_timers.keys()
+
+
+func home_reinforce_now(room: int, ball: Vector2, heading: Vector2, home_alive: Dictionary) -> bool:
+	return _try_home_reinforce(room, ball, heading, home_alive)
+
+
+func any_home_reinforce_due(ball: Vector2, heading: Vector2) -> bool:
+	if _park_map == null or _home_timers.is_empty():
+		return false
+	var visible := _window_homes(ball, heading)
+	if visible.is_empty():
+		return false
+	var cur_tier := effective_tier()
+	for home in visible:
+		var rein: Dictionary = home.get("reinforce", {})
+		if rein.is_empty() or cur_tier < int(rein.get("from_tier", 0)):
+			continue
+		var id := String(home.id)
+		if float(_home_timers.get(id, 1.0)) <= 0.0:
+			return true
+	return false
+
+
+func home_post(home: Dictionary) -> Dictionary:
+	if home.has("post") and home["post"] is Dictionary:
+		var post: Dictionary = home["post"]
+		var at_arr: Array = post.get("at", [0.0, 0.0])
+		return {"at": Vector2(float(at_arr[0]), float(at_arr[1])),
+			"yaw_deg": float(post.get("yaw_deg", 0.0)), "has_post": true}
+	var site: Dictionary = _home_sites.get(home.get("site", ""), {})
+	if site.is_empty():
+		return {"at": Vector2.ZERO, "yaw_deg": 0.0, "has_post": false}
+	var at_arr: Array = site.get("at", [0.0, 0.0])
+	return {"at": Vector2(float(at_arr[0]), float(at_arr[1])),
+		"yaw_deg": float(site.get("yaw_deg", 0.0)), "has_post": false}
+
+
+func home_row(id: String) -> Dictionary:
+	for home in homes:
+		if home.id == id:
+			var copy: Dictionary = home.duplicate(true)
+			var post := home_post(home)
+			copy["at"] = post["at"]
+			copy["yaw_deg"] = post["yaw_deg"]
+			copy["has_post"] = post["has_post"]
+			return copy
+	return {}
+
+
 func home_live(id: String) -> bool:
 	for home in homes:
 		if home.id == id:
@@ -952,9 +1062,14 @@ func home_live(id: String) -> bool:
 
 func live_homes() -> Array:
 	var out := []
+	var smoke_map: Dictionary = get_meta("home_smoke", {})
 	for home in homes:
-		if home_live(home.id):
-			out.append({"id": home.id, "at": _home_at(home)})
+		if not home.broken and not home.dormant:
+			var post := home_post(home)
+			out.append({"id": home.id, "at": post["at"], "yaw_deg": post["yaw_deg"],
+				"has_post": post["has_post"], "enemy": home.enemy, "site": home.site,
+				"smoke_at": smoke_map.get(home.id, Vector3.INF),
+				"break": home.get("break", {}), "reinforce": home.get("reinforce", {})})
 	return out
 
 
@@ -963,11 +1078,13 @@ func break_home(id: String) -> bool:
 		if home.id != id or home.broken:
 			continue
 		home.broken = true
+		_home_timers.erase(id)
 		if home.stops_kind:
 			_stopped_kinds[home.enemy] = true
-			for arrival in arrivals.duplicate():
-				if _kind_stopped(arrival.kind):
-					arrivals.erase(arrival)
+		for i in range(arrivals.size() - 1, -1, -1):
+			var arrival := arrivals[i]
+			if arrival.get("home", "") == id or _kind_stopped(arrival.kind):
+				arrivals.remove_at(i)
 		return true
 	return false
 
@@ -976,6 +1093,77 @@ func activate_home(id: String) -> bool:
 	for home in homes:
 		if home.id == id and not home.broken:
 			home.dormant = false
+			var rein: Dictionary = home.get("reinforce", {})
+			_home_timers[id] = maxf(1.0, float(rein.get("every_s", 30.0)))
+			return true
+	return false
+
+
+func _pending_from_home(id: String) -> int:
+	var n := 0
+	for arrival in arrivals:
+		if String(arrival.get("home", "")) == id:
+			n += 1
+	return n
+
+
+func _tick_home_timers(delta: float, ball: Vector2, heading: Vector2) -> void:
+	var visible := _window_homes(ball, heading)
+	var cur_tier := effective_tier()
+	for home in visible:
+		var rein: Dictionary = home.get("reinforce", {})
+		if rein.is_empty():
+			continue
+		if cur_tier < int(rein.get("from_tier", 0)):
+			continue
+		var id := String(home.id)
+		var left := float(_home_timers.get(id, float(rein.get("every_s", 30.0))))
+		_home_timers[id] = maxf(0.0, left - delta)
+
+
+func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive: Dictionary) -> bool:
+	if _park_map == null or room <= 0:
+		return false
+	var visible := _window_homes(ball, heading)
+	if visible.is_empty():
+		return false
+	var cur_tier := effective_tier()
+	for home in visible:
+		var id := String(home.id)
+		var rein: Dictionary = home.get("reinforce", {})
+		if rein.is_empty() or cur_tier < int(rein.get("from_tier", 0)):
+			continue
+		if float(_home_timers.get(id, 1.0)) > 0.0:
+			continue
+		var kind_name := String(home.enemy)
+		var kind := KIND_NAMES.find(kind_name)
+		if kind == -1 or not Roster.built(kind_name) or _kind_stopped(kind):
+			continue
+		var max_alive := int(rein.get("max_alive", 0))
+		var living := int(home_alive.get(id, 0)) + _pending_from_home(id)
+		if living >= max_alive:
+			continue
+		var door_info: Dictionary = _home_doors.get(id, {})
+		var spot: Vector2 = door_info.get("at", home_post(home)["at"])
+		var out_dir: Vector2 = door_info.get("dir", Vector2.DOWN)
+		if not play_rect.has_point(spot) or spot.distance_to(ball) < MIN_GAP:
+			continue
+		var want := 2 if (not authored.is_empty() and cur_tier >= 2) else 1
+		var count := mini(mini(room, max_alive - living), want)
+		var side := Vector2(-out_dir.y, out_dir.x)
+		var queued := 0
+		for i in count:
+			var offset := side * (PACK_SPREAD * 0.55 * (float(i) - float(count - 1) * 0.5)) + out_dir * 0.6
+			var at := spot + offset
+			if not play_rect.has_point(at) or at.distance_to(ball) < MIN_GAP:
+				at = spot
+			arrivals.append({"kind": kind, "at": at, "left": ARRIVAL, "pack": _pack_seq,
+				"home": id, "role": Cards.role_of(kind_name), "vignette": "camp_door"})
+			queued += 1
+		if queued > 0:
+			_pack_seq += 1
+			_home_timers[id] = maxf(1.0, float(rein.get("every_s", 30.0)))
+			_arrivals_made += 1
 			return true
 	return false
 
@@ -1000,8 +1188,10 @@ func _ahead(at: Vector2, ball: Vector2) -> bool:
 func _window_homes(ball: Vector2, heading := Vector2.ZERO) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for home in homes:
-		if home_live(home.id) and not _stopped_kinds.has(home.enemy) and _ahead(_home_at(home), ball) \
-				and facing(heading, _home_at(home) - ball, HOME_CONE):
+		if home.broken or home.dormant or _stopped_kinds.has(home.enemy):
+			continue
+		var at := _home_at(home)
+		if _ahead(at, ball) and facing(heading, at - ball, HOME_CONE):
 			out.append(home)
 	return out
 
@@ -1060,7 +1250,7 @@ func _contextual_pack_spot(at: Vector2, offset: Vector2, kind_name: String, ball
 
 
 func _home_pack_spots(kinds: Array, ball: Vector2, heading: Vector2, side: Vector2,
-		vignette := "anchor_ambush", riders := {}) -> Dictionary:
+		vignette := "anchor_ambush", riders := {}, owners := {}) -> Dictionary:
 	var spots := {}
 	var assigned: Array[Vector2] = []
 	var crew_home := {}
@@ -1091,6 +1281,7 @@ func _home_pack_spots(kinds: Array, ball: Vector2, heading: Vector2, side: Vecto
 		if group.size() == indices.size():
 			for i in indices:
 				spots[i] = group[i]
+				owners[i] = String(home.id)
 				assigned.append(group[i])
 		else:
 			for i in indices:
@@ -1101,6 +1292,7 @@ func _home_pack_spots(kinds: Array, ball: Vector2, heading: Vector2, side: Vecto
 					spot = _home_spot(home, ball, flat, assigned)
 				if spot != Vector2.INF:
 					spots[i] = spot
+					owners[i] = String(home.id)
 					assigned.append(spot)
 		if crew_home.is_empty() and indices.any(func(i: int) -> bool: return spots.has(i)):
 			crew_home = home
@@ -1121,6 +1313,7 @@ func _home_pack_spots(kinds: Array, ball: Vector2, heading: Vector2, side: Vecto
 			spot = _home_spot(crew_home, ball, flat, assigned)
 		if spot != Vector2.INF:
 			spots[i] = spot
+			owners[i] = String(crew_home.id)
 			assigned.append(spot)
 			if housed_crew:
 				riders[i] = true

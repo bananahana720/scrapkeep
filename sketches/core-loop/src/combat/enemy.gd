@@ -155,6 +155,7 @@ var wall_slams := 0
 var _walled_knock := -1
 
 var _knock := Vector3.ZERO
+var _knockdown_left := 0.0
 var _rally_left := 0.0
 var _rally_target := Vector3.ZERO
 # Duration, paint mix and time to peak in seconds. All hits respond on
@@ -791,6 +792,23 @@ func _set_health(value: float) -> void:
 	max_hp = value
 
 
+func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
+	if _dead:
+		return
+	_knockdown_left = maxf(_knockdown_left, seconds)
+	var push := direction if direction.length_squared() > 0.0001 else Vector3.UP
+	knock(push, force)
+	react("stagger", push, false, true)
+
+
+func is_knocked_down() -> bool:
+	return _knockdown_left > 0.0
+
+
+func knockdown_left() -> float:
+	return _knockdown_left
+
+
 func knock(direction: Vector3, force: float) -> void:
 	if _dead or direction.length_squared() < 0.0001:
 		return
@@ -1171,12 +1189,13 @@ func _release_status_rig_to_pool() -> void:
 
 const LIFE_TAGS: Array[StringName] = [
 	&"elite_affix", &"elite_stat", &"elite_shove", &"elite_pack", &"affix_world", &"affix_biome", &"affix_shape_carrier", &"affix_caption_px",
-	&"yard_crew", &"pack_seq", &"sandbox_slot", &"hazard_struck", &"armour_read", &"panel_reel_at", &"clocked_out_until", &"_juice_number_key",
+	&"yard_crew", &"pack_seq", &"home_id", &"sandbox_slot", &"hazard_struck", &"armour_read", &"panel_reel_at", &"clocked_out_until", &"_juice_number_key",
 ]
 
 
 func reset_for_pool() -> void:
 	_dead = true
+	_knockdown_left = 0.0
 	_lod_shadow_state = -1
 	_status_dense = false
 	_far_yaw_cached = INF
@@ -1964,6 +1983,8 @@ func _notification(what: int) -> void:
 
 func _advance_lod_clocks(dt: float) -> void:
 	_bait_clock += dt
+	if _knockdown_left > 0.0:
+		_knockdown_left = maxf(0.0, _knockdown_left - dt)
 	if _soaked_left > 0.0:
 		_soaked_left = maxf(0.0, _soaked_left - dt)
 
@@ -2362,7 +2383,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 	if _clips_tried:
 		f |= SOA_FLAG_CLIPS_READY
 	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
-			and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
+			and _clips_tried and _knock == Vector3.ZERO and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
 		f |= SOA_FLAG_CAN_FAST
 	if is_instance_valid(_proxy) and proxy_slot >= 0:
 		f |= SOA_FLAG_PROXIED
@@ -2981,7 +3002,7 @@ func _own_status_flags() -> Dictionary:
 	if _soaked_left > 0.0:
 		out["frost"] = true
 	var stun_on := _has_stun_prop and float(get("stun_left")) > 0.0
-	if stun_on or (_has_staggered_method and bool(call("staggered"))) or _line_lean != 0.0:
+	if stun_on or _knockdown_left > 0.0 or (_has_staggered_method and bool(call("staggered"))) or _line_lean != 0.0:
 		out["stagger"] = true
 	return out
 
@@ -2996,7 +3017,7 @@ func _update_status_visuals(dt: float) -> void:
 		_status_caps_checked = true
 		_has_stun_prop = "stun_left" in self
 		_has_staggered_method = has_method("staggered")
-	if _status_external.is_empty() and _soaked_left <= 0.0 and _line_lean == 0.0 \
+	if _status_external.is_empty() and _soaked_left <= 0.0 and _knockdown_left <= 0.0 and _line_lean == 0.0 \
 			and (not _has_stun_prop or float(get("stun_left")) <= 0.0) \
 			and (not _has_staggered_method or not bool(call("staggered"))):
 		if _status_active.is_empty() and _status_droop <= 0.0:
