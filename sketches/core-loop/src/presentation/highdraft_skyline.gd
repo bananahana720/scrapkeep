@@ -104,10 +104,11 @@ static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMate
 	var rows_a_far: Array = []
 	var rows_b_near: Array = []
 	var rows_b_far: Array = []
+	var deck_rects: Array = light.get("deck_rects", [])
 	for i in light.collectors.size():
 		var row: Array = light.collectors[i]
 		var pos: Vector3 = row[0]
-		var dist_xz := Vector2(pos.x, pos.z).length()
+		var dist_xz := _nearest_deck_dist(Vector2(pos.x, pos.z), deck_rects)
 		var is_far := dist_xz >= 680.0
 		var entry := [row, i]
 		if i % 2 == 0:
@@ -120,10 +121,23 @@ static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMate
 				rows_b_far.append(entry)
 			else:
 				rows_b_near.append(entry)
-	_collector_batch(mills, models, "WindHarpA_Tower", "WindHarpA_Rotor", paint, spin_a, rows_a_near, "A_Near")
-	_collector_batch(mills, models, "WindHarpA_Far_Tower", "WindHarpA_Far_Rotor", paint, spin_a, rows_a_far, "A_Far")
-	_collector_batch(mills, models, "WindHarpB_Tower", "WindHarpB_Rotor", paint, spin_b, rows_b_near, "B_Near")
-	_collector_batch(mills, models, "WindHarpB_Far_Tower", "WindHarpB_Far_Rotor", paint, spin_b, rows_b_far, "B_Far")
+	var loaded_harps: Array[Node] = []
+	for spec in [
+		["wind_harp_a.glb", "WindHarpA_Tower", "WindHarpA_Rotor", spin_a, rows_a_near, "A_Near"],
+		["wind_harp_a_far.glb", "WindHarpA_Far_Tower", "WindHarpA_Far_Rotor", spin_a, rows_a_far, "A_Far"],
+		["wind_harp_b.glb", "WindHarpB_Tower", "WindHarpB_Rotor", spin_b, rows_b_near, "B_Near"],
+		["wind_harp_b_far.glb", "WindHarpB_Far_Tower", "WindHarpB_Far_Rotor", spin_b, rows_b_far, "B_Far"],
+	]:
+		var src_root: Node = models
+		if models.find_child(String(spec[1]), true, false) == null:
+			var hpath := "res://assets/models/highdraft/" + String(spec[0])
+			if ResourceLoader.exists(hpath):
+				var hsc := (load(hpath) as PackedScene).instantiate()
+				loaded_harps.append(hsc)
+				src_root = hsc
+		_collector_batch(mills, src_root, String(spec[1]), String(spec[2]), paint, spec[3], spec[4], String(spec[5]))
+	for hnode in loaded_harps:
+		hnode.free()
 	var tug := models.find_child("Salvager", true, false) as MeshInstance3D
 	if tug == null:
 		return null
@@ -187,6 +201,18 @@ static func _collector_batch(parent: Node3D, models: Node, tower_name: String, w
 
 static func entry_idx(entry: Array) -> int:
 	return int(entry[1])
+
+
+static func _nearest_deck_dist(p: Vector2, rects: Array) -> float:
+	if rects.is_empty():
+		return p.length()
+	var best := INF
+	for rect in rects:
+		var r: Rect2 = rect
+		var dx := maxf(maxf(r.position.x - p.x, p.x - r.end.x), 0.0)
+		var dz := maxf(maxf(r.position.y - p.y, p.y - r.end.y), 0.0)
+		best = minf(best, sqrt(dx * dx + dz * dz))
+	return best
 
 
 static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material, rows: Array, distant := false) -> void:
