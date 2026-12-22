@@ -1,0 +1,213 @@
+extends "res://src/dev/heat_yard.gd"
+# Drives a park's ground before it is a park: `agent-play.mjs start --yard <name>` reads artifacts/local/grounds/<name>.f32
+# (heights, 801 x 801, 2 m apart) and <name>.json (what stands on it) and lays them in the sky above the first park.
+# Key 8 goes on to the next ground in that folder.
+
+const GreatBall := preload("res://src/world/great_ball.gd")
+const GreatClimb := preload("res://src/world/great_climb.gd")
+
+const DIR := "../../artifacts/local/grounds/"
+const N := 801
+const STEP := 2.0
+const HALF := 800.0
+const TILE := 80
+const STONE := Color(0.62, 0.55, 0.46)
+
+var land := PackedFloat32Array()
+var stone
+var climb
+var climb_turns := 0
+var _stone_view: MeshInstance3D
+var _follower: OmniLight3D
+var _quake := 0.0
+
+
+func height(x: float, z: float) -> float:
+	var i := clampf((x + HALF) / STEP, 0.0, N - 1.001)
+	var j := clampf((z + HALF) / STEP, 0.0, N - 1.001)
+	var a := int(i)
+	var b := int(j)
+	return lerpf(lerpf(land[b * N + a], land[b * N + a + 1], i - a), lerpf(land[(b + 1) * N + a], land[(b + 1) * N + a + 1], i - a), j - b)
+
+
+func _lay() -> Array:
+	var base := ProjectSettings.globalize_path("res://").path_join(DIR + String(name))
+	land = FileAccess.get_file_as_bytes(base + ".f32").to_float32_array()
+	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(base + ".json"))
+	global_position = Vector3(0, UP_M + 260.0, 0)
+	print("[heat] ground ", name)
+	for z in range(0, N - 1, TILE):
+		for x in range(0, N - 1, TILE):
+			_tile(x, z)
+	starts = []
+	for id in plan.lines:
+		var a: Array = plan.lines[id].pts[0]
+		var b: Array = plan.lines[id].pts[1]
+		var way := Vector3(b[0] - a[0], 0, b[1] - a[1]).normalized()
+		starts.append([Vector3(a[0], height(a[0], a[1]) + 1.3, a[1]), way])
+	var rows := []
+	for f in plan.fires:
+		var row := {"kind": "fire", "at": [f.x, f.y + 1.0, f.z], "size": [f.w, 4.0, f.l]}
+		if f.kind == "blue":
+			row["top"] = 1.4
+		rows.append(row)
+	for f in plan.pools:
+		rows.append({"kind": "pool", "at": [f.x, f.y, f.z], "size": [f.w, 1.0, f.l]})
+	for f in plan.get("glass", []):
+		rows.append({"kind": "melt", "form": "glass", "at": [f.x, f.y, f.z], "size": [f.w, 1.2, f.l], "yaw_deg": f.yaw, "back_s": 6.0})
+	for f in plan.get("draughts", []):
+		rows.append({"kind": "draught", "at": [f.x, f.y, f.z], "size": [f.w, f.h, f.l], "yaw_deg": f.yaw, "push": f.push})
+	if plan.has("round"):
+		_roll(plan.round)
+	if plan.has("climb"):
+		_heave(plan.climb, int(plan.climb_turns))
+	return rows
+
+
+func _next_ground() -> void:
+	var all: Array = Array(DirAccess.get_files_at(ProjectSettings.globalize_path("res://").path_join(DIR))).filter(func(f): return f.ends_with(".f32"))
+	var at := (all.find(String(name) + ".f32") + 1) % all.size()
+	for child in get_children():
+		if child not in [_lamp, _shell, _sparks, _trail]:
+			child.queue_free()
+	works = null
+	stone = null
+	climb = null
+	lane = 0
+	_views = {}
+	name = String(all[at]).get_basename()
+	await get_tree().process_frame
+	_build()
+	place()
+
+
+func _tile(x0: int, z0: int) -> void:
+	var data := PackedFloat32Array()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in TILE + 1:
+		for i in TILE + 1:
+			var y := land[(z0 + j) * N + x0 + i]
+			data.append(y)
+			st.add_vertex(Vector3((x0 + i) * STEP - HALF, y, (z0 + j) * STEP - HALF))
+	for j in TILE:
+		for i in TILE:
+			var a := j * (TILE + 1) + i
+			for k in [a, a + 1, a + TILE + 1, a + 1, a + TILE + 2, a + TILE + 1]:
+				st.add_index(k)
+	st.generate_normals()
+	var view := MeshInstance3D.new()
+	view.mesh = st.commit()
+	view.material_override = _clay()
+	add_child(view)
+	var shape := HeightMapShape3D.new()
+	shape.map_width = TILE + 1
+	shape.map_depth = TILE + 1
+	shape.map_data = data
+	var holder := CollisionShape3D.new()
+	holder.shape = shape
+	holder.scale = Vector3(STEP, 1.0, STEP)
+	holder.position = Vector3((x0 + TILE * 0.5) * STEP - HALF, 0, (z0 + TILE * 0.5) * STEP - HALF)
+	var body := StaticBody3D.new()
+	body.add_child(holder)
+	add_child(body)
+
+
+# Flat ground pale, steep ground dark, one fine line every 10 m of height.
+static func _clay() -> ShaderMaterial:
+	var look := ShaderMaterial.new()
+	look.shader = Shader.new()
+	look.shader.code = "shader_type spatial;\nvarying vec3 w;\nvarying float up;\nvoid vertex() { w = VERTEX; up = NORMAL.y; }\nvoid fragment() {\n\tvec2 c = floor(w.xz / 5.0);\n\tfloat k = mod(c.x + c.y, 2.0);\n\tvec3 flat_look = mix(vec3(0.42, 0.41, 0.40), vec3(0.48, 0.47, 0.45), k);\n\tvec3 steep = vec3(0.20, 0.15, 0.13);\n\tALBEDO = mix(steep, flat_look, smoothstep(0.80, 0.95, up));\n\tfloat l = abs(fract(w.y / 10.0 - 0.5) - 0.5) / max(fwidth(w.y / 10.0), 0.0001);\n\tALBEDO *= mix(0.6, 1.0, clamp(l, 0.0, 1.0));\n\tROUGHNESS = 0.9;\n}"
+	return look
+
+
+func _roll(rows: Array) -> void:
+	stone = GreatBall.new()
+	add_child(stone)
+	# It passes the crossing just before a ball that comes straight down the way in.
+	stone.setup(game.player, rows.map(func(q): return [q[0], q[2], q[1], q[3]]))
+	stone.struck.connect(func(v):
+		print("[heat] STRUCK at ", to_local(game.player.shown_position()).round())
+		_throw(v))
+	stone.knocked.connect(_knock)
+	_dress_stone(stone.body())
+
+
+func _dress_stone(on: Node3D) -> void:
+	_stone_view = MeshInstance3D.new()
+	_stone_view.mesh = _worn_ball()
+	_stone_view.material_override = _stone_look()
+	on.add_child(_stone_view)
+	_follower = OmniLight3D.new()
+	_follower.light_color = FIRE
+	_follower.light_energy = 6.0
+	_follower.omni_range = 26.0
+	add_child(_follower)
+	var dot := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	dot.mesh = mesh
+	mesh.radius = 1.0
+	mesh.height = 2.0
+	dot.material_override = _paint(FIRE, 1.6)
+	_follower.add_child(dot)
+
+
+func _heave(rows: Array, turns: int) -> void:
+	climb = GreatClimb.new()
+	add_child(climb)
+	climb_turns = turns
+	climb.setup(game.player, rows, turns, height)
+	climb.pushed.connect(func(left, strength): print("[heat] PUSH %.2f, %d turns left" % [strength, left]))
+	climb.arrived.connect(func(): print("[heat] HOME"))
+	climb.knocked.connect(func(kind, at): _knock(kind, to_global(at)))
+	_dress_stone(climb.body())
+
+
+func _knock(kind: String, at: Vector3) -> void:
+	var far: float = at.distance_to(game.player.shown_position())
+	_quake = maxf(_quake, (1.0 if kind == "long" else 0.6) * clampf(1.0 - far / 260.0, 0.0, 1.0))
+
+
+static func _worn_ball() -> ArrayMesh:
+	var whole := SphereMesh.new()
+	whole.radius = GreatBall.RADIUS
+	whole.height = GreatBall.RADIUS * 2.0
+	whole.radial_segments = 48
+	whole.rings = 32
+	var arrays := whole.get_mesh_arrays()
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in points.size():
+		points[i].y = maxf(points[i].y, -(GreatBall.RADIUS - GreatBall.FLAT_M))
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
+
+
+# Bands of worn bronze, so its turning can be seen, and the flat side bright from use.
+static func _stone_look() -> ShaderMaterial:
+	var look := ShaderMaterial.new()
+	look.shader = Shader.new()
+	look.shader.code = "shader_type spatial;\nuniform float loose = 0.0;\nvarying vec3 p;\nvoid vertex() { p = VERTEX; }\nvoid fragment() {\n\tfloat band = step(abs(p.x), 1.2) + step(abs(abs(p.x) - 5.0), 0.5) + step(abs(p.z), 0.5) * 0.7;\n\tfloat worn = smoothstep(-6.7, -7.0, p.y);\n\tALBEDO = mix(mix(vec3(0.42, 0.38, 0.33), vec3(0.55, 0.36, 0.16), clamp(band, 0.0, 1.0)), vec3(0.85, 0.8, 0.7), worn);\n\tROUGHNESS = mix(0.85, 0.3, max(worn, clamp(band, 0.0, 1.0) * 0.8));\n\tEMISSION = vec3(0.5, 0.42, 0.3) * loose * clamp(band, 0.0, 1.0);\n}"
+	return look
+
+
+func place() -> void:
+	super()
+	if climb != null:
+		climb.reset(climb_turns)
+	if stone != null and lane == 0:
+		var cross := Vector3(0, 0, -345)
+		stone.clock = fposmod(stone.path.wait_for(cross, 0.0) - 9.0, stone.path.lap_s())
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	_quake = maxf(0.0, _quake - delta * 3.0)
+	if climb != null:
+		_follower.position = climb.mate
+		_stone_view.material_override.set_shader_parameter("loose", 1.0 if climb.loose() else 0.0)
+	if stone == null:
+		return
+	var gap := clampf(stone.now.speed * 1.3, 11.0, 60.0)
+	_follower.position = stone.path.where(maxf(0.0, stone.clock - gap / maxf(stone.now.speed, 1.0))).at + Vector3.UP * 1.2

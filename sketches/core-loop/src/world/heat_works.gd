@@ -7,6 +7,7 @@ extends Node3D
 #   pool   a glowing ball is thrown out by its own steam
 #   melt   solid for a cold ball, gone for a hot one, and set again after "back_s" (0: never)
 #   gate   solid until the fuse that names it has burnt down
+#   draught  air drawn along its +z with "push" metres a second squared, the pull of a kiln
 #   lamp   lights when a glowing ball passes
 #   fuse   "points" instead of a place, "opens" the id of a gate. Catches from a hot ball anywhere along it.
 
@@ -103,6 +104,9 @@ func step(delta: float) -> void:
 			"pool":
 				if _rest <= 0.0 and glow.value > 0.0 and _inside(r, at, Tuning.RADIUS):
 					_quench(at, velocity)
+			"draught":
+				if _inside(r, at, 0.0):
+					ball.add_external_accel(r.frame.basis.z * float(r.row.push))
 			"melt":
 				_step_melt(r, delta, at, velocity)
 			"lamp":

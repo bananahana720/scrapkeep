@@ -24,7 +24,9 @@ func _ready() -> void:
 	_reply = inbox.path_join("ready.json")
 	var yard := AppShell.flag_value("--yard=", "", true)
 	if yard != "":
-		var node = load("res://src/dev/%s_yard.gd" % yard.get_file()).new()
+		var own := "res://src/dev/%s_yard.gd" % yard.get_file()
+		var node = load(own if ResourceLoader.exists(own) else "res://src/dev/ground_yard.gd").new()
+		node.name = yard.get_file()
 		node.game = get_parent()
 		get_parent().add_child.call_deferred(node)
 

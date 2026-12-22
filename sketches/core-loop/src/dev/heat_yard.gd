@@ -1,6 +1,7 @@
 extends Node3D
 # A grey yard high above the first park to try heat in the real game: `agent-play.mjs start --yard heat`.
-# Key 0 puts the ball back at the start of the lane it is in, 9 changes the lane. Nothing here ships in a park.
+# Key 0 puts the ball back at the start of the lane it is in, 9 changes the lane, 8 the ground where a yard has several.
+# Nothing here ships in a park.
 
 const HeatWorks := preload("res://src/world/heat_works.gd")
 
@@ -15,7 +16,7 @@ const CLAY := Color(0.55, 0.32, 0.22)
 
 # Lanes run along +z. A deck is a smooth strip through [z, y] points at x, `wide` across.
 # Lane 0 is the lesson, lane 1 the rhythm: fire, water, flight, five times. Lane 2 is blue fire and two ledges 21 m up.
-const STARTS := [Vector3(0, 23, 4), Vector3(200, 13, 4), Vector3(400, 13, 4)]
+const STARTS := [[Vector3(0, 23, 4), Vector3.BACK], [Vector3(200, 13, 4), Vector3.BACK], [Vector3(400, 13, 4), Vector3.BACK]]
 const DECKS := [
 	{"x": 0.0, "wide": 26.0, "line": [[0, 20], [22, 17], [44, 3], [62, 0], [122, 0]]},
 	{"x": 0.0, "wide": 40.0, "line": [[122, -14], [170, -14], [196, -11], [226, 2], [240, 6]]},
@@ -65,6 +66,7 @@ const ROWS := [
 var game
 var works: HeatWorks
 var lane := 0
+var starts: Array = STARTS
 var facts: Array[String] = []
 var _views := {}
 var _lamp: OmniLight3D
@@ -76,20 +78,24 @@ var _lights: Array = []
 var _was := {}
 var _flight := {}
 var _ready_in := 60
+var _opened := false
 
 
 func _physics_process(_delta: float) -> void:
 	if works == null:
-		if game.flow != null and game.flow.in_stage() and game.player != null and not get_tree().paused:
+		if not _opened and game.flow != null and game.flow.in_stage() and game.player != null and not get_tree().paused:
 			_ready_in -= 1
 			if _ready_in <= 0:
 				_open()
 		return
-	for key in [KEY_0, KEY_9]:
+	for key in [KEY_0, KEY_9, KEY_8]:
 		var down := Input.is_physical_key_pressed(key)
 		if down and not _was.get(key, false):
+			if key == KEY_8:
+				_next_ground()
+				return
 			if key == KEY_9:
-				lane = (lane + 1) % STARTS.size()
+				lane = (lane + 1) % starts.size()
 			place()
 		_was[key] = down
 	if to_local(game.player.shown_position()).y < -60.0:
@@ -113,15 +119,26 @@ func _measure() -> void:
 
 
 func _open() -> void:
+	_opened = true
 	top_level = true
 	global_position = game.player.shown_position() + Vector3.UP * UP_M
 	game.ctx.calm = true
-	for deck in DECKS:
-		_deck(deck)
+	_build()
+	_dress_ball()
+	_night()
+	place()
+
+
+func _next_ground() -> void:
+	pass
+
+
+func _build() -> void:
+	var rows := _lay()
 	works = HeatWorks.new()
 	add_child(works)
 	# HeatWorks speaks world metres, the yard is only moved up.
-	works.setup(game.player, ROWS.map(_lifted))
+	works.setup(game.player, rows.map(_lifted))
 	for r in works.rows:
 		_views[r] = _view(r)
 	works.thrown.connect(_on_steam)
@@ -130,9 +147,18 @@ func _open() -> void:
 	works.lit.connect(func(at): _say("lamp", at))
 	works.fuse_lit.connect(func(id): _say("fuse " + id, Vector3.ZERO))
 	works.opened.connect(func(id): _say("gate " + id, Vector3.ZERO))
-	_dress_ball()
-	_night()
-	place()
+
+
+# The one place a yard throws the ball.
+func _throw(v: Vector3) -> void:
+	game.player.set_velocity_now(v, "steam")
+
+
+# The ground of this yard, and what stands on it.
+func _lay() -> Array:
+	for deck in DECKS:
+		_deck(deck)
+	return ROWS
 
 
 func _say(what: String, at: Vector3) -> void:
@@ -142,16 +168,17 @@ func _say(what: String, at: Vector3) -> void:
 func _on_steam(at: Vector3, heat: float, v: Vector3) -> void:
 	_flight = {"from": to_local(at), "heat": heat, "speed": Vector2(game.player.state.velocity.x, game.player.state.velocity.z).length(), "out": Vector2(v.x, v.z).length(),
 		"lift": v.y, "top": -INF, "ticks": 0}
-	game.player.set_velocity_now(v, "steam")
+	_throw(v)
 	_puff(at, heat)
 
 
 func place() -> void:
 	works.reset()
 	_flight = {}
-	game.player.reset_to(to_global(STARTS[lane]), Vector3(0, 0, 8))
+	var way: Vector3 = starts[lane][1]
+	game.player.reset_to(to_global(starts[lane][0]), way * 8.0)
 	if game.camera != null:
-		game.camera.yaw = PI
+		game.camera.yaw = atan2(-way.x, -way.z)
 		game.camera.pitch = -0.16
 
 
@@ -237,6 +264,8 @@ func _view(r: Dictionary) -> Node3D:
 	var view := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = r.size
+	if r.kind == "draught":
+		view.visible = false
 	var paint := GREY
 	var glow := 0.0
 	match r.kind:
@@ -249,7 +278,7 @@ func _view(r: Dictionary) -> Node3D:
 			paint = WATER
 			glow = 0.25
 		"melt":
-			paint = GLAZE if r.row.form == "glass" else WAX
+			paint = GLAZE if r.row.get("form", "") == "glass" else WAX
 			glow = 0.12
 		"gate":
 			paint = CLAY
@@ -421,6 +450,9 @@ func _darken() -> void:
 		air.ambient_light_energy = 0.12
 		air.background_energy_multiplier = 0.05
 		air.fog_light_energy = 0.03
+		air.background_mode = Environment.BG_COLOR
+		air.background_color = Color(0.012, 0.02, 0.05)
+		air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 
 
 func _process(_delta: float) -> void:

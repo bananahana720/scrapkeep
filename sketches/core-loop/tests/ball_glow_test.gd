@@ -13,8 +13,8 @@ const RATES := [60, 90, 120]
 
 func _initialize() -> void:
 	var t := T.new("ball_glow_test")
-	for rate in RATES:
-		var tick := 1.0 / rate
+	for rate: int in RATES:
+		var tick: float = 1.0 / rate
 		var glow := Glow.new()
 		var burns: Array = []
 		for i in 4 * rate:
