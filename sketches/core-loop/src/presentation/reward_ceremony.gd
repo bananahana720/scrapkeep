@@ -13,6 +13,7 @@ const RewardView := preload("res://src/ui/reward_view.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const Crest := preload("res://src/core/crest_mark.gd")
+const Flourish := preload("res://src/presentation/flourish_player.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 
@@ -29,6 +30,7 @@ const PAYOFF_BY_MOD := {"weapon_rate": "shot_fired", "weapon_range": "shot_fired
 const MAX_HELD := 3
 const VICTOR_TOP_M := 1.7
 const FIND_CARD := "part:"
+const CREST_SEEN_MS := 1500
 const CLOSE_SCREENS := ["title", "class_select", "summary", "dead"]
 
 var ctx
@@ -697,6 +699,14 @@ func skip() -> void:
 			_close(now)
 
 
+# A crest comes up while the ball is still being driven: a key that plays the game is no wish to skip it before it has
+# been seen.
+func _still_driving(event: InputEvent) -> bool:
+	if not _is_crest(_active["find"]) or not Flourish.play_verb(event):
+		return false
+	return String(_active["phase"]) == "build" or int(now_ms.call()) < int(_active["burst"]) + CREST_SEEN_MS
+
+
 func _input(event: InputEvent) -> void:
 	if _active.is_empty() or String(_active["phase"]) == "out":
 		return
@@ -706,7 +716,8 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton or event is InputEventJoypadButton:
 		pressed = event.pressed
 	if pressed:
-		skip()
+		if not _still_driving(event):
+			skip()
 		get_viewport().set_input_as_handled()
 
 
