@@ -140,9 +140,9 @@ func _check_yard_pack_fight_breathing_beat() -> void:
 	events.pressure_changed.emit(0.85)
 	_t.check("yard pack fight sets ScreenBusy.fighting()", busy.fighting() and not _bubble._fight(),
 		"busy %s, hard_fight %s" % [busy.fighting(), _bubble._fight()])
-	events.evolution_fired.emit("hot_rivets")
+	events.trade_taken.emit("trade_safe", Vector3.ZERO)
 	_t.check("non-urgent call deferred during ScreenBusy.fighting() (0% overlap)",
-		not _bubble.visible and _bubble._deferred_call.get("id", "") == "call.spillway.evolved",
+		not _bubble.visible and _bubble._deferred_call.get("id", "") == "call.spillway.kindness",
 		"visible %s, deferred %s" % [_bubble.visible, _bubble._deferred_call.get("id", "")])
 	_bubble._process(0.5)
 	_t.check("still held while yard pack fight continues", not _bubble.visible and not _bubble._deferred_call.is_empty(),
@@ -153,7 +153,7 @@ func _check_yard_pack_fight_breathing_beat() -> void:
 	_t.check("held during 1.2s post-fight breathing beat (at 0.6s)", not _bubble.visible and not _bubble._deferred_call.is_empty(),
 		"visible %s, quiet %.2f" % [_bubble.visible, _bubble._breathe_quiet])
 	_bubble._process(0.7)
-	_t.check("deferred call releases after 1.2s breathing beat", _said_call("call.spillway.evolved"),
+	_t.check("deferred call releases after 1.2s breathing beat", _said_call("call.spillway.kindness"),
 		"bubble '%s'" % _bubble.text)
 	events.pressure_changed.emit(0.85)
 	_bubble._process(0.1)

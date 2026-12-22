@@ -85,7 +85,7 @@ func _run() -> void:
 		is_equal_approx(slate.r, Palette.SLATE.r) and is_equal_approx(slate.g, Palette.SLATE.g) and not is_equal_approx(other.r, Palette.SLATE.r), "slate %s other %s" % [slate, other])
 	_t.check("P3-1 the locked preview is greyed", card.preview.material != null and cards[0].preview.material == null, "material")
 	_t.check("P3-1 the lock replaces the role glyph", card._lock.visible and not card._glyph.visible and not cards[0]._lock.visible, "lock")
-	_t.eq("the locked card stops at the clue", card._hint.text, "Open the cage. The machinist never clocked out.")
+	_t.eq("the locked card stops at the clue", card._hint.text, "Open the first cage. Somebody is working in there.")
 	card.set_locked(true, HINT)
 	await _settle(0.5)
 	var calm := WordBudget.count(_game.screens)
