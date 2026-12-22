@@ -152,6 +152,12 @@ static func surface_height(r: float) -> float:
 	return BANK_H * t * t
 
 
+# The same curve for the shaders: centre and flat radius, then metres of rise per metre of run squared.
+func ground_curve() -> Dictionary:
+	var at := global_position
+	return {"flat": Vector4(at.x, at.y, at.z, FLOOR_R), "rise": BANK_H / ((BANK_R - FLOOR_R) * (BANK_R - FLOOR_R))}
+
+
 static func dir(angle: float) -> Vector3:
 	return Vector3(cos(angle), 0.0, sin(angle))
 

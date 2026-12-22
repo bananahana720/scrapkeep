@@ -15,6 +15,8 @@ func bind(arena, player, ship: Node3D) -> void:
 	process_priority = 110
 	_arena = arena
 	_player = player
+	var curve: Dictionary = arena.ground_curve()
+	_show_ground(curve.flat, curve.rise)
 	for child in arena.get_children():
 		if child is MeshInstance3D and child.get_meta("bowl_surface", "") in ["Ramp", "Kicker", "Mast", "Crossbar"]:
 			guard(child)
@@ -26,6 +28,16 @@ func bind(arena, player, ship: Node3D) -> void:
 	for mesh: MeshInstance3D in ship.find_children("*", "MeshInstance3D", true, false):
 		if mesh.mesh != null and mesh.get_aabb().size.length() >= 1.0:
 			_panels.append(mesh)
+
+
+func _exit_tree() -> void:
+	_show_ground(Vector4.ZERO, 0.0)
+
+
+# The see-through hole around the ball opens masts, ramps and hulls. It never opens the bowl itself.
+static func _show_ground(flat: Vector4, rise: float) -> void:
+	RenderingServer.global_shader_parameter_set(&"bowl_ground", flat)
+	RenderingServer.global_shader_parameter_set(&"bowl_rise", rise)
 
 
 func guard(prop: MeshInstance3D) -> void:
@@ -94,8 +106,8 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 		camera.global_position.y += lift
 		lens.y += lift
 	# Near the rim a steep bank may consume the entire spring arm.
-	# Keep the foreground cutaway between the lens and the pilot
-	# instead of shrinking the picture into the ability bar.
+	# Slide along the slope rather than shrink the picture into the
+	# ability bar, and always end on the playing side of the bank.
 	if not rout:
 		var framed := _bank_eye(camera, lens, ball)
 		camera.global_position += framed - lens
@@ -138,8 +150,14 @@ func _bank_eye(camera: Camera3D, lens: Vector3, ball: Vector3) -> Vector3:
 	if local.y <= ceiling and depth == local.z:
 		return lens
 	var eye := ball + camera.global_basis * Vector3(local.x, minf(local.y, ceiling), depth)
-	# On a cross-slope pass, slide downhill in the picture plane. The
-	# straight inward view has no lateral clearance and uses the cutaway.
+	# A bank steepens outward and the sightline does not. Closer to the ball the lens clears it
+	# at the same place in the picture.
+	for step in 6:
+		if eye.y >= _arena.ground(eye) + 0.42 or depth <= 4.6 / half:
+			break
+		depth = maxf(depth * 0.92, 4.6 / half)
+		eye = ball + camera.global_basis * Vector3(local.x, minf(local.y, depth * half * 0.38), depth)
+	# On a cross-slope pass, slide downhill in the picture plane.
 	var ground: float = _arena.ground(eye) + 0.42
 	if eye.y < ground:
 		var across := camera.global_basis.x
@@ -148,6 +166,5 @@ func _bank_eye(camera: Camera3D, lens: Vector3, ball: Vector3) -> Vector3:
 		var room := depth * half * 0.52
 		var slide := minf(room, (ground - eye.y) / maxf(absf(dot), 0.25))
 		eye -= across * signf(dot) * slide * smoothstep(0.15, 0.55, absf(dot))
-		eye.y = clampf(_arena.ground(eye) + 0.42, eye.y, eye.y + depth * half * 0.09)
-		eye.y = maxf(eye.y, _arena.global_position.y + 0.42)
+		eye.y = maxf(eye.y, _arena.ground(eye) + 0.42)
 	return eye
