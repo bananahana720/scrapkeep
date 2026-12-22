@@ -15427,18 +15427,18 @@
    },
    "bounds": {
     "min": [
-     -11.0563,
-     21.255,
+     -11.065,
+     21.2582,
      -1.93
     ],
     "max": [
-     11.0563,
-     25.545,
+     11.065,
+     25.5418,
      1.93
     ],
     "size": [
-     22.1126,
-     4.29,
+     22.13,
+     4.2836,
      3.86
     ]
    }
@@ -54462,7 +54462,11 @@
    "provenance": {
     "recipe": "tools/blender/world_one/works_sluice.py",
     "note": "Procedural vertex-coloured canal check gate (W1-93 looping worker): static channel, piers and hoist deck, a lifting leaf with its rising stem, and a handwheel, as separately driven nodes."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The concrete channel and the steel are two finishes, and the gate leaf and the handwheel each move on their own node (work_machines.gd), so four surfaces is the fewest. Measured from the model: 4 draws against 3, 4604 triangles, 8188 points. One stands in the Dam and one in the Flume."
   },
   {
    "id": "yard_bank_rib",
