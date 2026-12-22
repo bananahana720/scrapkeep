@@ -19,7 +19,51 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/park/highdraft_fleet.py",
-    "source": "Original broken wind collector and circling salvage glider"
+    "source": "Original circling salvage glider"
+   }
+  },
+  {
+   "id": "highdraft_wind_harp_a",
+   "path": "res://assets/models/highdraft/wind_harp_a.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/highdraft_skyline.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/highdraft_fleet.py",
+    "source": "48 m Hama-noria wind collector tower and turning rotor"
+   }
+  },
+  {
+   "id": "highdraft_wind_harp_a_far",
+   "path": "res://assets/models/highdraft/wind_harp_a_far.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/highdraft_skyline.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/highdraft_fleet.py",
+    "source": "Far LOD of 48 m Hama-noria wind collector"
+   }
+  },
+  {
+   "id": "highdraft_wind_harp_b",
+   "path": "res://assets/models/highdraft/wind_harp_b.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/highdraft_skyline.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/highdraft_fleet.py",
+    "source": "56 m Consuegra lattice wind collector tower and turning rotor"
+   }
+  },
+  {
+   "id": "highdraft_wind_harp_b_far",
+   "path": "res://assets/models/highdraft/wind_harp_b_far.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/highdraft_skyline.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/highdraft_fleet.py",
+    "source": "Far LOD of 56 m Consuegra lattice wind collector"
    }
   },
   {
