@@ -11,16 +11,18 @@ const Palette := preload("res://src/core/palette.gd")
 #   trade  goes `by` on every other tick, from the start or (`odd`) one tick later. `line` hangs a rope of
 #          that thickness from the part's top to where it hung before
 #   cross  runs from `from` to `to` on one tick and back on the next
-#   sway   a striped arm that stands at `at` and falls to its other side on every tick, like a metronome.
-#          It rises over the machine, so a late tick shows against the sky to a ball that races by
+#   sway   a dark arm with a pale blade that stands at `at` and flies to its other side on every tick, like a
+#          metronome, fastest on the tick itself, where the knock sounds. It swings on until the next one, so it
+#          stands still only when a tick is late. The blade stays above any jump
 # The blow takes STRIKE of a turn. A part is wound up at the whole turn, which is where a late tick finds it.
 const STRIKE := 0.24
 const CREEP := 0.16
 const SHUTTLE_M := Vector3(1.5, 0.5, 0.5)
 const LINE_TOP_M := 0.02
-const ARM_M := Vector3(0.75, 4.6, 0.22)
-const ARM_BANDS := 5
-const ARM_LEAN := 0.7
+const ARM_M := Vector3(0.32, 5.6, 0.32)
+const BLADE_M := Vector3(1.8, 1.9, 0.14)
+const ARM_LEAN := 0.6
+const ARM_BLOW := 0.65
 # Neither straight at the door nor along the wall, so the arm shows from every side.
 const ARM_AXIS := Vector3(0.57, 0.0, 0.82)
 
@@ -81,7 +83,9 @@ static func pose(strokes: Array[Stroke], work: float) -> void:
 			Move.TIP:
 				_turn(s, wound * s.step)
 			Move.SWAY:
-				_turn(s, (to_and_fro(work) * 2.0 - 1.0) * ARM_LEAN)
+				var there := float(turn & 1) * 2.0 - 1.0
+				var flown := 1.0 - pow(1.0 - minf(share / STRIKE, 1.0), 2.0)
+				_turn(s, there * ARM_LEAN * (lerpf(share, flown, ARM_BLOW) * 2.0 - 1.0))
 			_:
 				var at := to_and_fro(work + s.odd)
 				s.node.position = s.home.origin + s.by * at
@@ -145,21 +149,24 @@ static func _arm(visual: Node3D, row: Dictionary) -> Node3D:
 	var arm := MeshInstance3D.new()
 	arm.name = "Arm"
 	var mesh := ArrayMesh.new()
-	for paint in [Palette.SAND, Palette.RUST]:
-		var bands := SurfaceTool.new()
-		for k in range(mesh.get_surface_count(), ARM_BANDS, 2):
-			var band := BoxMesh.new()
-			band.size = Vector3(ARM_M.x, ARM_M.y / ARM_BANDS, ARM_M.z)
-			bands.append_from(band, 0, Transform3D(Basis.IDENTITY, Vector3.UP * band.size.y * (k + 0.5)))
-		var coat := StandardMaterial3D.new()
-		coat.albedo_color = paint
-		coat.roughness = 0.8
-		bands.set_material(coat)
-		bands.commit(mesh)
+	_add_box(mesh, ARM_M, ARM_M.y * 0.5, Palette.CABLE)
+	_add_box(mesh, BLADE_M, ARM_M.y - BLADE_M.y * 0.5, Palette.LEDGER_CREAM)
 	arm.mesh = mesh
 	arm.position = row["at"]
 	visual.add_child(arm)
 	return arm
+
+
+static func _add_box(mesh: ArrayMesh, size: Vector3, up_m: float, paint: Color) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	var coat := StandardMaterial3D.new()
+	coat.albedo_color = paint
+	coat.roughness = 0.8
+	var part := SurfaceTool.new()
+	part.append_from(box, 0, Transform3D(Basis.IDENTITY, Vector3.UP * up_m))
+	part.set_material(coat)
+	part.commit(mesh)
 
 
 static func _paint_of(part: Node3D, surface: int) -> Material:

@@ -12,6 +12,7 @@ const KINDS := ["line_cutter", "kite_drone", "anchor_crew", "ballast_heavy", "ga
 const STEPS := 200
 # The loom's shuttle, the longest way in one blow, does 0.19 m in a 200th of a turn at its fastest.
 const FASTEST_M := 0.2
+const ABOVE_JUMP_M := 7.0
 
 var t := T.new("work_strokes_test")
 
@@ -83,3 +84,9 @@ func _shows(kind: String, strokes: Array[WorkStrokes.Stroke]) -> void:
 		return arms[0].node.transform * Vector3(0.0, WorkStrokes.ARM_M.y, 0.0) if not arms.is_empty() else Vector3.ZERO)
 	t.check(kind + " swings an arm that a passing ball can see", arms.size() == 1 and tips[0].distance_to(tips[1]) > 5.0
 		and tips[0].is_equal_approx(tips[2]), str(tips))
+	var low := INF
+	for k in STEPS if not arms.is_empty() else 0:
+		WorkStrokes.pose(strokes, 4.0 + float(k) / STEPS)
+		for side in [-0.5, 0.5]:
+			low = minf(low, (arms[0].node.transform * Vector3(WorkStrokes.BLADE_M.x * side, WorkStrokes.ARM_M.y - WorkStrokes.BLADE_M.y, 0.0)).y)
+	t.check(kind + " keeps the blade above a jump", low > ABOVE_JUMP_M and low < INF, "%.1f m" % low)
