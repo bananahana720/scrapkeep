@@ -34,10 +34,22 @@ const SCENES := [
 		"model": "w3_lightning_hut",
 		"at": Vector2(24.0, -258.0),
 		"yaw_deg": -150.3,
-		"y_offset": 0.65,
+		"y_offset": 0.36,
 		"slope_span_z": 0.0,
 		"node_materials": {
 			"Lamp": "amber_lamp",
+		},
+	},
+	{
+		"id": "net_frame",
+		"marker_row": "loom_deck",
+		"model": "w3_net_frame",
+		"at": Vector2(28.0, 92.0),
+		"yaw_deg": -135.0,
+		"slope_span_z": 3.0,
+		"node_materials": {
+			"Lamp": "amber_lamp",
+			"Hit_frame": "hemp",
 		},
 	},
 ]

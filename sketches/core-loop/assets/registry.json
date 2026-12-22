@@ -55886,6 +55886,57 @@
    "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
   },
   {
+   "id": "w3_net_frame",
+   "path": "res://assets/models/world_three/w3_net_frame.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_net_frame.py",
+    "note": "Leaning net menders frame with half-mended raw linen catch net, needle, stool, lantern, Hit_frame, and Hit_floats."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp + Hit_frame + Hit_floats = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
+   "id": "w3_net_frame_lod1",
+   "path": "res://assets/models/world_three/w3_net_frame_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_net_frame.py",
+    "note": "Mid LOD1 of w3_net_frame."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp + Hit_frame + Hit_floats = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
+   "id": "w3_net_frame_lod2",
+   "path": "res://assets/models/world_three/w3_net_frame_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_net_frame.py",
+    "note": "Far LOD2 of w3_net_frame."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp + Hit_frame + Hit_floats = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
    "id": "iron_hatch",
    "path": "res://assets/models/world_three/iron_hatch.glb",
    "class": "park_large",
@@ -62788,6 +62839,9 @@
   "w3_lightning_hut",
   "w3_lightning_hut_lod1",
   "w3_lightning_hut_lod2",
+  "w3_net_frame",
+  "w3_net_frame_lod1",
+  "w3_net_frame_lod2",
   "w3_rope_walk",
   "w3_rope_walk_lod1",
   "w3_rope_walk_lod2",
