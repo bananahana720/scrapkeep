@@ -405,7 +405,7 @@ func _step_slag(delta: float) -> void:
 	if _slag_burn >= SLAG_DAMAGE:
 		_slag_burn -= SLAG_DAMAGE
 		_meltdown_sear(_ball())
-		hit_player.emit(SLAG_DAMAGE * ChallengeDials.stage_mult("warden.slag_damage", stage), Vector3.ZERO)
+		hit_player.emit(SLAG_DAMAGE, Vector3.ZERO)
 
 
 func _meltdown_sear(ball: Vector3) -> void:
@@ -488,7 +488,7 @@ func _step_splash(delta: float, inside: bool) -> void:
 		if _splash_ring.contains(ball) and not _ball_cruising():
 			_meltdown_sear(ball)
 			var mult := MELTDOWN_OVERHEAT_MULT if _splash_overheat else 1.0
-			hit_player.emit(PULSE_DAMAGE * ChallengeDials.stage_mult("warden.pulse_damage", stage) * mult, Vector3.ZERO)
+			deal_big_hit(Vector3.ZERO, ChallengeDials.stage_mult("warden.pulse_damage", stage) * mult)
 		_cancel_splash(false)
 		return
 	_splash_ring = null
@@ -957,7 +957,7 @@ func _pulse() -> void:
 		_strike_frames = STRIKE_FRAMES
 	if is_instance_valid(_core_ring) and _core_ring.contains(ball):
 		_meltdown_sear(ball)
-		hit_player.emit(PULSE_DAMAGE * ChallengeDials.stage_mult("warden.pulse_damage", stage), Vector3.ZERO)
+		deal_big_hit(Vector3.ZERO, ChallengeDials.stage_mult("warden.pulse_damage", stage))
 	if _flaring >= 0:
 		_shrug_left = shrug_delay
 		if shrug_delay <= 0.0:

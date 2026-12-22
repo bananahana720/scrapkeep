@@ -1,5 +1,6 @@
 extends SceneTree
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -150,7 +151,7 @@ func _slag_check() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var r: float = _boss.arena.radius_of(ball)
 	var slag_hits := _hits.filter(func(h): return h["source"] == "brindle_slag").size()
-	_report("slag bounces, never traps", first >= 0 and slag_hits == 1 and hp_before - _game.run.hp >= Rules.SLAG_DAMAGE - 0.01
+	_report("slag bounces, never traps", first >= 0 and slag_hits == 1 and hp_before - _game.run.hp >= DamageRule.marked() - 0.01
 			and (r < Arena.RING_A.x or r > Arena.RING_A.y) and worst_stay <= int(0.5 * 90),
 		"a ball resting in live slag took %d hit(s) for %.0f HP, spent at most %.2f s in the channel after it, and sat %.1f m out 1.5 s later (channel %.0f to %.0f m)"
 			% [slag_hits, hp_before - _game.run.hp, worst_stay / 90.0, r, Arena.RING_A.x, Arena.RING_A.y])

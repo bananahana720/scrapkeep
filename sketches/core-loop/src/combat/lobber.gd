@@ -245,7 +245,7 @@ func _step_attack(step_dt: float) -> void:
 		if _cluster_active:
 			_cancel_cluster()
 		else:
-			AttackBudget.withdraw(self)
+			_stand_down()
 		_pose(0.0)
 		return
 	var player = target.get("player") if "player" in target else target
@@ -259,7 +259,7 @@ func _step_attack(step_dt: float) -> void:
 		if _cluster_active:
 			_cancel_cluster()
 		else:
-			AttackBudget.withdraw(self)
+			_stand_down()
 		_clock = minf(_clock, CYCLE - TELEGRAPH)
 		_show_charge(0.0)
 		_pose(0.0)
@@ -270,7 +270,7 @@ func _step_attack(step_dt: float) -> void:
 		if _cluster_active:
 			_cancel_cluster()
 		else:
-			AttackBudget.withdraw(self)
+			_stand_down()
 		_clock = 0.0
 		if _watch_flight > 0.0:
 			_watch_flight = 0.0
@@ -288,20 +288,25 @@ func _step_attack(step_dt: float) -> void:
 		return
 	_clock += step_dt
 	if charge <= 0.0 and AttackBudget.clocked_out(self):
-		AttackBudget.withdraw(self)
+		_stand_down()
 		_clock = minf(_clock, CYCLE - TELEGRAPH)
 	if recovering():
-		AttackBudget.withdraw(self)
+		_stand_down()
 		recover_left = maxf(0.0, recover_left - step_dt)
 		_show_charge(0.0)
 		return
-	if charge <= 0.0 and _clock >= CYCLE - TELEGRAPH and _wants_cluster(to_ball):
-		if AttackBudget.ask(self):
-			_begin_cluster(to_ball)
-		else:
+	if charge <= 0.0:
+		if _clock < CYCLE - TELEGRAPH:
+			AttackBudget.withdraw(self)
+		elif _wants_cluster(to_ball):
+			if AttackBudget.ask(self, CLUSTER_TELEGRAPH + CLUSTER_FLIGHT):
+				_begin_cluster(to_ball)
+			else:
+				_clock = CYCLE - TELEGRAPH
+			return
+		elif not AttackBudget.ask_if_slow(self, TELEGRAPH + FLIGHT):
 			_clock = CYCLE - TELEGRAPH
-		return
-	AttackBudget.withdraw(self)
+			return
 	_show_charge(clampf((_clock - (CYCLE - TELEGRAPH)) / TELEGRAPH, 0.0, 1.0))
 	if _clock < CYCLE:
 		return
@@ -314,8 +319,22 @@ func _step_attack(step_dt: float) -> void:
 	_watch_shot(landing, FLIGHT)
 	_pose(1.0)
 	recover_left = recovery_seconds
+	AttackBudget.loose(self)
 	fired.emit(muzzle_point(), landing, FLIGHT)
 	released.emit(_shell_ring())
+
+
+func break_attack() -> void:
+	if _cluster_active:
+		_cancel_cluster()
+	elif charge > 0.0:
+		_clock = 0.0
+		_show_charge(0.0)
+
+
+func _stand_down() -> void:
+	AttackBudget.release(self)
+	AttackBudget.withdraw(self)
 
 
 static func should_cluster(flat_dist: float, speed: float, behind_cover: bool) -> bool:
@@ -386,7 +405,7 @@ func _fire_cluster() -> void:
 	_clock = 0.0
 	_show_charge(0.0)
 	recover_left = recovery_seconds
-	AttackBudget.release(self)
+	AttackBudget.loose(self)
 	var half_rad := deg_to_rad(CLUSTER_SPREAD_DEG * 0.5)
 	var bungs: Array = []
 	var before_ids := {}
@@ -425,10 +444,7 @@ func _cancel_cluster() -> void:
 	_cluster_active = false
 	_cluster_clock = 0.0
 	_clear_cluster_tele()
-	AttackBudget.release(self)
-	AttackBudget.withdraw(self)
-	AttackBudget.release(self)
-	AttackBudget.withdraw(self)
+	_stand_down()
 
 
 func _clear_cluster_tele() -> void:
