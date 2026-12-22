@@ -355,7 +355,7 @@ func _lay_heat(stage: int, m) -> void:
 		return
 	heat_works = HeatWorks.new()
 	terrain.geometry_root(stage).add_child(heat_works)
-	var ground: Callable = terrain.ground_callable(stage)
+	var ground := Callable(terrain, "height")
 	heat_works.setup(ctx.player, rows.map(func(row: Dictionary) -> Dictionary: return HeatWorks.on_ground(row, ground)))
 	heat_works.thrown.connect(func(_at: Vector3, _heat: float, velocity: Vector3) -> void: ctx.player.set_velocity_now(velocity, "steam"))
 	ctx.events.heat_laid.emit(heat_works)
