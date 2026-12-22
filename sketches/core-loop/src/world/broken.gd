@@ -1,12 +1,16 @@
 extends Node3D
 # What is left of a thing that a hit broke: its pieces, thrown or tipped over. Each piece's
 # place is worked out from the time since the break alone, so 60, 90 and 120 Hz lay it down
-# in the same spot, and it stays lying there. Visual only: nothing here touches the ball.
+# in the same spot, and it stays lying there. A wall stops a piece going sideways. Visual
+# only: nothing here touches the ball.
 
 const GRAVITY := 30.0
 const TIP_SECONDS := 0.32
 # A piece that falls this far under the break has gone over an edge.
 const GONE_M := 25.0
+# A thrown piece stops this far short of a wall.
+const WALL_GAP_M := 0.6
+const WORLD_MASK := 1
 
 static var _split := {}
 
@@ -96,9 +100,11 @@ func fling(piece: Node3D, size: Vector3, velocity: Vector3, axis: Vector3, turns
 	var thick := size[thin] * 0.5
 	var drop := from.origin.y - thick - float(floor_y.call(from.origin))
 	var time := _fall(velocity.y, drop)
-	var ground: float = floor_y.call(from.origin + Vector3(velocity.x, 0.0, velocity.z) * time)
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var halt := _wall_time(from.origin, flat, time)
+	var ground: float = floor_y.call(from.origin + flat * minf(time, halt))
 	time = _fall(velocity.y, from.origin.y - thick - ground)
-	_moving.append({"node": piece, "from": from, "rest": rest, "velocity": velocity,
+	_moving.append({"node": piece, "from": from, "rest": rest, "velocity": velocity, "halt": halt,
 		"axis": axis.normalized(), "turns": turns, "time": time, "gone": from.origin.y - ground > GONE_M})
 
 
@@ -112,6 +118,19 @@ static func _unit(axis: int) -> Vector3:
 	var out := Vector3.ZERO
 	out[axis] = 1.0
 	return out
+
+
+# When a wall stops a piece thrown from `from` going sideways at `flat`, or INF.
+func _wall_time(from: Vector3, flat: Vector3, time: float) -> float:
+	var far := flat * time
+	if not is_inside_tree() or far.length() < 0.1:
+		return INF
+	var to := from + far + far.normalized() * WALL_GAP_M
+	var query := PhysicsRayQueryParameters3D.create(global_transform * from, global_transform * to, WORLD_MASK)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return INF
+	return maxf(to_local(hit.position).distance_to(from) - WALL_GAP_M, 0.0) / flat.length()
 
 
 static func _fall(rise: float, drop: float) -> float:
@@ -149,6 +168,7 @@ func _pose(m: Dictionary, t: float) -> void:
 		node.transform = Transform3D(turn * from.basis, m["hinge"] + turn * (from.origin - m["hinge"]))
 		return
 	var velocity: Vector3 = m["velocity"]
-	var at := from.origin + velocity * t + Vector3.DOWN * GRAVITY * 0.5 * t * t
+	var side := minf(t, float(m["halt"]))
+	var at := from.origin + Vector3(velocity.x * side, velocity.y * t - GRAVITY * 0.5 * t * t, velocity.z * side)
 	var basis := Basis(m["axis"], TAU * int(m["turns"]) * share) * from.basis.orthonormalized().slerp((m["rest"] as Basis).orthonormalized(), share)
 	node.transform = Transform3D(basis.scaled_local(from.basis.get_scale()), at)

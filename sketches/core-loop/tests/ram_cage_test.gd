@@ -9,6 +9,9 @@ const RescueSites := preload("res://src/world/rescue_site.gd")
 #   touch    under the hit speed it stays locked, sways, and the ball comes back off the bars;
 #   hit      it opens in the frame of the contact, the rescue fires once, and the ball keeps
 #            its speed: what it loses across the cage is what it loses over open ground.
+# Then once: the Dam's broken cage is still broken when the stage is built again, a cage E
+# opened bursts to a later hit without a second rescue, and the hanging cage in the Islands
+# opens in the air and keeps its frame on the rope.
 # Planted faults, each must fail: "plant_deaf" raises the cage's own hit speed out of reach,
 # "plant_stop" leaves a second wall where the bars are.
 # Every wait is counted in physics frames; none reads the wall clock.
@@ -129,5 +132,46 @@ func _run() -> void:
 			"%.2f to %.2f m/s, open ground takes %.2f" % [before, after, open_ground])
 
 	Engine.physics_ticks_per_second = 90
+	await _after()
 	_game.free()
 	quit(_t.verdict())
+
+
+# The paths a single hit does not reach.
+func _after() -> void:
+	_game.flow.enter_stage(1, Vector3.ZERO, false)
+	await _frames(90)
+	var cage = _game.world.rescue.cage("rivet")
+	_t.check("a broken cage is still broken when the stage is built again", cage.spent and cage.find_child("Wreck", true, false) != null)
+	_t.check("and its bars are not solid", cage.find_child("CageBars", true, false) == null)
+
+	cage = await _fresh()
+	_rescued.clear()
+	cage.fire()
+	await _frames(int((RescueSites.BREAK_SECONDS + 0.5) * Engine.physics_ticks_per_second))
+	_t.check("E still opens the cage", cage.spent and cage.find_child("Wreck", true, false) == null)
+	await _roll(cage, HIT_MPS, 14.0)
+	_t.check("a hit bursts a cage E opened", cage.find_child("Wreck", true, false) != null)
+	_t.eq("without a second rescue", _rescued, ["rivet"])
+
+	_rescued.clear()
+	_game.world.rescue.forget()
+	_game.flow.enter_stage(5, Vector3.ZERO, false)
+	await _frames(180)
+	cage = _game.world.rescue.cage("isles")
+	if cage == null:
+		_t.check("the Islands stand Tally's cage", false)
+		return
+	var bars := cage.find_child("CageBars", true, false) as Node3D
+	var into: Vector3 = -cage.global_basis.z
+	var at: Vector3 = bars.global_position - into * 6.0 + Vector3.UP * 0.4
+	_game.player.reset_to(at, into * HIT_MPS)
+	_game.player.body().global_position = at
+	await _frames(Engine.physics_ticks_per_second)
+	_t.check("a hit opens the hanging cage", cage.spent and cage.find_child("Wreck", true, false) != null)
+	_t.eq("and frees the bookkeeper once", _rescued, ["isles"])
+	var frame := cage.find_child("CageFrame", true, false) as MeshInstance3D
+	_t.check("its frame stays on the rope", frame != null and frame.is_visible_in_tree())
+	var pilot := cage.find_child("RescuedPilot", true, false) as Node3D
+	_t.check("the bookkeeper lands by the ring", pilot != null and pilot.global_position.distance_to(cage.global_position) < 4.0,
+		"%.1f m" % (pilot.global_position.distance_to(cage.global_position) if pilot != null else -1.0))
