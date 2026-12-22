@@ -1,5 +1,5 @@
-"""The plants: junipers, cottonwood, brush and grass for world one, fern, moss and hanging
-roots for the Sinkhole.
+"""The plants: junipers, cottonwood, brush and grass for world one, dead brush for the Pit,
+fern, moss and hanging roots for the Sinkhole.
 
   blender -b --python-exit-code 1 -P tools/blender/plants/models.py [-- name ...]
 
@@ -256,7 +256,8 @@ def juniper(seed, detail, form=UPRIGHT):
 
 # --- sagebrush -------------------------------------------------------------
 
-def sagebrush(seed, detail):
+def sagebrush(seed, detail, alive=True):
+    """A sagebrush; one that is not alive holds only bare twigs."""
     rng = random.Random(seed)
     step = Step()
     crown = Vector((0.0, 0.22, 0.0))
@@ -271,13 +272,13 @@ def sagebrush(seed, detail):
         phase = rng.random()
         tube(step.bark, pts, [0.022 * (1.0 - 0.7 * i / 5) for i in range(6)], 7 if detail == 0 else 3,
              wind=(0.0, 0.3), phase=phase, tint=(1.08, 1.02, 0.92), ao=(0.45, 0.8), flute=0.2, lobes=3, twist=9.0, bark_m=0.3)
-        ends.append((pts[-1], (pts[-1] - pts[-2]).normalized(), phase, s % 7 == 3))
+        ends.append((pts[-1], (pts[-1] - pts[-2]).normalized(), phase, not alive or s % 7 == 3))
         for k in range(2):
             at, ahead = along(pts, rng.uniform(0.3, 0.75))
             twig = limb(rng, at, ahead + jitter(rng, 0.9) + UP * 0.3, rng.uniform(0.14, 0.3), 3, 0.3, 0.14)
             tube(step.bark, twig, [0.009, 0.007, 0.005, 0.003], 5 if detail == 0 else 3, wind=(0.15, 0.45), phase=phase,
                  tint=(1.1, 1.04, 0.95), ao=(0.55, 0.85), bark_m=0.2)
-            ends.append((twig[-1], (twig[-1] - twig[-2]).normalized(), phase, s % 7 == 3))
+            ends.append((twig[-1], (twig[-1] - twig[-2]).normalized(), phase, not alive or s % 7 == 3))
     for index, (end, ahead, phase, dead) in enumerate(ends):
         tint = tint_of(rng, 0.12, 0.05)
         for n in range(3 if dead else 9):
@@ -714,6 +715,7 @@ PLANTS = {
     "w1_bunchgrass_a": (bunchgrass, 37, 3),
     "w1_cottonwood_a": (cottonwood, 53, 2),
     "w1_rabbitbrush_a": (rabbitbrush, 61, 3),
+    "w2_deadbrush_a": (functools.partial(sagebrush, alive=False), 67, 2),
     "w2_fern_a": (fern, 71, 2),
     "w2_fern_b": (fern, 83, 2),
     "w2_moss_a": (mossbed, 89, 2),
