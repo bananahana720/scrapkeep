@@ -9,12 +9,17 @@ const Jobs := preload("res://src/core/brindle_jobs.gd")
 const RunFacts := preload("res://src/core/run_facts.gd")
 const BallSense := preload("res://src/combat/ball_sense.gd")
 const Figure := preload("res://src/presentation/brindle_figure.gd")
+const Hut := preload("res://src/presentation/weigh_hut.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const VIEW_END_M := 220.0
+# His book: the last weight he wrote down, kept from run to run.
+const BOOK := "brindle_last_weight"
 
 var ctx
 var figure: Figure
 var mind: Jobs.Mind
+var hut: Hut
 var _row := {}
 var _stage := -1
 var _wanted: Array[String] = []
@@ -56,6 +61,8 @@ func _enter(stage: int) -> void:
 
 
 func _files() -> Array[String]:
+	if _row.job == "scales":
+		return Figure.files() + Hut.files()
 	return Figure.files() + ([Jobs.JOBS[_row.job].furniture] as Array[String])
 
 
@@ -66,6 +73,7 @@ func _leave() -> void:
 	for child in get_children():
 		child.queue_free()
 	figure = null
+	hut = null
 	mind = null
 	_row = {}
 
@@ -85,10 +93,25 @@ func _process(delta: float) -> void:
 	var near := BallSense.sense(at, ctx.player.planar_velocity(), 0.0, place, 0.0, Jobs.SEES_S)
 	var metres := Vector2(at.x - place.x, at.z - place.z).length()
 	var move := mind.step(delta, near.seconds, near.gap, metres)
+	if hut != null and hut.step(delta, at - Vector3(0.0, Tuning.RADIUS, 0.0)):
+		move = mind.weighed(_weigh())
 	if move != "":
 		figure.play(move)
 	figure.gaze.target = at
 	figure.gaze.attention = mind.attention()
+
+
+# He writes down what the ball really weighs.
+func _weigh() -> String:
+	var heft: float = ctx.run.heft()
+	var entry := hut.weigh(heft, _last_weight())
+	if ctx.profile != null:
+		ctx.profile.camp_set(BOOK, heft)
+	return entry.found
+
+
+func _last_weight() -> float:
+	return float(ctx.profile.camp_get(BOOK, 0.0)) if ctx.profile != null else 0.0
 
 
 func _poll() -> void:
@@ -109,23 +132,37 @@ func _stand(got: Dictionary) -> void:
 	var ground: Callable = ctx.terrain.ground_callable(_stage)
 	var at: Vector2 = _row.at
 	var ahead: Vector2 = (_row.looks_at - at).normalized()
+	var place := Transform3D(Basis(Vector3.UP, atan2(-ahead.x, -ahead.y)), ground.call(at.x, at.y, 0.0))
+	var job: Dictionary = Jobs.JOBS[_row.job]
 	figure = Figure.new()
 	add_child(figure)
-	figure.global_position = ground.call(at.x, at.y, 0.0)
-	figure.rotation.y = atan2(-ahead.x, -ahead.y)
-	var art := {}
-	for kind in Figure.ART_KINDS:
-		art[kind] = got[Figure.ART % kind]
-	figure.build(got[Figure.MODEL], art)
-	var job: Dictionary = Jobs.JOBS[_row.job]
-	var furniture := (got[job.furniture] as PackedScene).instantiate() as Node3D
-	furniture.position = Vector3(0.0, 0.0, -float(job.ahead))
-	figure.add_child(furniture)
+	figure.build(got[Figure.MODEL], _art(got, Figure.ART, Figure.ART_KINDS))
+	var furniture: Node3D
+	if _row.job == "scales":
+		hut = Hut.new()
+		add_child(hut)
+		hut.global_transform = place
+		hut.build(got[Hut.MODEL], _art(got, Hut.ART, Hut.ART_KINDS))
+		hut.write(0.0, _last_weight())
+		furniture = hut
+		place = hut.stand().global_transform
+	else:
+		furniture = (got[job.furniture] as PackedScene).instantiate() as Node3D
+		furniture.position = Vector3(0.0, 0.0, -float(job.ahead))
+		figure.add_child(furniture)
+	figure.global_transform = place
 	for thing in job.held:
 		figure.hold(furniture.find_child(thing, true, false), job.held[thing])
 	for view: GeometryInstance3D in figure.find_children("*", "GeometryInstance3D", true, false):
 		view.visibility_range_end = VIEW_END_M
 	_take_up_work()
+
+
+func _art(got: Dictionary, path: String, kinds: Array) -> Dictionary:
+	var art := {}
+	for kind in kinds:
+		art[kind] = got[path % kind]
+	return art
 
 
 func _take_up_work() -> void:

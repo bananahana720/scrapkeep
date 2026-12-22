@@ -366,8 +366,9 @@ for s in ("R", "L"):
 def cloth_weights(p):
     w = RIG.by_bones(p, CHAINS, 0.045)
     skirt = ramp(p[:, 2], 0.66, 0.50)
+    sleeve = COAT.share(p, "arm", 0.035)
     for s, sg in (("R", 1), ("L", -1)):
-        off = ramp(p[:, 0] * sg, 0.17, 0.09)
+        off = np.maximum(ramp(p[:, 0] * sg, 0.17, 0.09), 1 - sleeve)
         for k_ in ("upper_arm.", "lower_arm."):
             w[k_ + s] = w[k_ + s] * (1 - off) * (1 - skirt)
         w["shoulder." + s] = w["shoulder." + s] * (1 - ramp(p[:, 0] * sg, 0.05, -0.02)) * (1 - skirt)
@@ -400,7 +401,14 @@ def panel(name, corners, rows, cols, thick, part, weights=None, lift=0.002, roun
         v, u = np.repeat(np.linspace(-1, 1, rows), cols), np.tile(np.linspace(-1, 1, cols), rows)
         grid = mid + (grid - mid) * (1 - round_ * (np.abs(u) * np.abs(v)) ** 3)[:, None]
     low, n = on_coat(grid, -0.004)
-    high = low + n * (thick + lift + 0.004)
+    high = (low + n * (thick + lift + 0.004)).reshape(rows, cols, 3)
+    for _ in range(4):
+        soft = high.copy()
+        soft[1:-1] = (high[:-2] + 2 * high[1:-1] + high[2:]) / 4
+        high = soft.copy()
+        high[:, 1:-1] = (soft[:, :-2] + 2 * soft[:, 1:-1] + soft[:, 2:]) / 4
+    high = high.reshape(-1, 3)
+    high = high + n * np.clip(thick + lift - COAT_CAST.dist(high), 0, 0.03)[:, None]
     pts = np.concatenate([high, low])
     faces, k_ = body.net((rows, cols)), rows * cols
     rim = [i for i in range(cols)] + [r * cols + cols - 1 for r in range(1, rows)] + [(rows - 1) * cols + i for i in range(cols - 2, -1, -1)] + [r * cols for r in range(rows - 2, 0, -1)]
@@ -442,6 +450,11 @@ for s in (1, -1):
         r_ = 0.108 + 0.004 * (i / 2)
         keep(gear, body.lathe("ring", c, (0, 1, 0), [(r_ - 0.004, y), (r_ + 0.003, y + 0.001), (r_ + 0.004, y + 0.006), (r_ + 0.003, y + 0.011), (r_ - 0.004, y + 0.012)], 22), fore, BRAID)
 say("clothes")
+
+# what shows between scarf and shoulders when he bends down
+band = body.lathe("neckband", (0, 0, 0.985), (0, 0, 1), [(0.232, 0.0), (0.238, 0.0), (0.206, 0.125), (0.200, 0.125), (0.232, 0.0)], 26)
+put(band.data, clay.points(band.data) * v3((1, 0.82, 1)))
+keep(gear, band, {"chest": 1.0}, WOOL)
 
 # collar turned up against the draught
 rows, cols = 6, 26
@@ -510,12 +523,12 @@ for s in (1, -1):
 # ---------------------------------------------------------------- what the job gives him
 
 HAT = {"cap": 1.0}
-CAT, CAX = v3((0, -0.010, 1.500)), v3((0.02, 0.10, 1.0))
+CAT, CAX = v3((0, -0.012, 1.486)), v3((0.02, -0.09, 1.0))
 oval = lambda ob: put(ob.data, (clay.points(ob.data) - CAT) * v3((0.95, 1.08, 1.0)) + CAT)
-for prof, part, sides in (([(0.0, 0.020), (0.120, 0.018), (0.160, -0.006), (0.164, 0.000), (0.161, 0.050), (0.164, 0.056)], CAP, 30),
-                          ([(0.161, 0.054), (0.172, 0.062), (0.196, 0.110), (0.198, 0.122), (0.188, 0.134), (0.120, 0.142), (0.0, 0.136)], CAP, 30),
+for prof, part, sides in (([(0.0, 0.020), (0.120, 0.018), (0.160, -0.006), (0.164, 0.000), (0.161, 0.050), (0.164, 0.056), (0.0, 0.056)], CAP, 30),
+                          ([(0.0, 0.052), (0.161, 0.054), (0.170, 0.062), (0.184, 0.104), (0.185, 0.114), (0.176, 0.124), (0.110, 0.130), (0.0, 0.124)], CAP, 30),
                           ([(0.160, 0.004), (0.1665, 0.006), (0.1665, 0.022), (0.160, 0.024)], BRAID, 30), ([(0.160, 0.032), (0.1665, 0.034), (0.1665, 0.050), (0.160, 0.052)], BRAID, 30),
-                          ([(0.194, 0.112), (0.2005, 0.114), (0.2015, 0.121), (0.197, 0.127)], BRAID, 30)):
+                          ([(0.181, 0.104), (0.1875, 0.106), (0.1885, 0.113), (0.183, 0.119)], BRAID, 30)):
     ob = body.lathe("cap", CAT, CAX, prof, sides)
     oval(ob)
     keep(gear, ob, HAT, part, node=CAP_N)
@@ -526,13 +539,13 @@ for lay_ in (0, 1):
         for j in range(15):
             a = math.radians(-66 + 132 * j / 14)
             r_ = 0.162 + 0.082 * v * math.cos(a * 0.98) ** 0.55
-            visor.append(CAT + v3((math.sin(a) * r_ * 0.95, math.cos(a) * r_ * 1.08, 0.004 - 0.046 * v ** 1.25 - 0.007 * lay_ - 0.016 * math.sin(a) ** 2 * v - 0.10 * math.cos(a) * 0.16)))
+            visor.append(CAT + v3((math.sin(a) * r_ * 0.95, math.cos(a) * r_ * 1.08, 0.004 - 0.046 * v ** 1.25 - 0.007 * lay_ - 0.016 * math.sin(a) ** 2 * v + 0.09 * math.cos(a) * 0.16)))
 f = body.net((4, 15)) + [tuple(60 + k for k in q[::-1]) for q in body.net((4, 15))]
 rim = list(range(15)) + [15 * r + 14 for r in range(1, 4)] + [45 + i for i in range(13, -1, -1)] + [15 * r for r in (2, 1)]
 f += [(rim[i], rim[(i + 1) % len(rim)], rim[(i + 1) % len(rim)] + 60, rim[i] + 60) for i in range(len(rim))]
 keep(gear, body.outward(body.obj("visor", visor, f)), HAT, VISOR, node=CAP_N)
-plate = Clay(False).add(block((0, 0.186, 1.574), (0.046, 0.007, 0.026), 0.005, rot(x=8)))
-keep(gear, plate.mesh("plate", (-0.07, 0.15, 1.53), (0.07, 0.22, 1.62), 0.003, 160), HAT, BRASS, node=CAP_N)
+plate = Clay(False).add(block((0, 0.178, 1.586), (0.040, 0.007, 0.022), 0.005, rot(x=14)))
+keep(gear, plate.mesh("plate", (-0.07, 0.14, 1.54), (0.07, 0.22, 1.64), 0.003, 160), HAT, BRASS, node=CAP_N)
 
 GL = {"specs": 1.0}
 for s in (1, -1):
@@ -545,7 +558,7 @@ for s in (1, -1):
 keep(gear, body.tube("bridge", [(-0.027, 0.322, 1.322), (0, 0.334, 1.334), (0.027, 0.322, 1.322)], [0.0036] * 3, 6), GL, BRASS, node=SPECS)
 
 sling = [(0.150, 0.06, 1.150), (0.120, 0.20, 1.060), (0.0, 0.27, 0.920), (-0.160, 0.24, 0.740), (-0.290, 0.06, 0.640), (-0.20, -0.22, 0.720), (0.0, -0.24, 0.900), (0.120, -0.14, 1.080)]
-st = body.strap("sling", COAT_CAST, sling, 0.046, 0.009, 6, loop=True)
+st = body.strap("sling", COAT_CAST, sling, 0.046, 0.019, 4, 0.014, loop=True)
 keep(gear, st, cloth_weights(clay.points(st.data)), LEATHER, node=BAG)
 bag = Clay(False).add(block((-0.345, 0.075, 0.560), (0.046, 0.115, 0.082), 0.022)).add(block((-0.362, 0.075, 0.602), (0.038, 0.119, 0.045), 0.014), 0.004)
 keep(gear, bag.mesh("bag", (-0.43, -0.07, 0.45), (-0.27, 0.22, 0.68), 0.006, 320), {"pelvis": 1.0}, LEATHER, node=BAG)
@@ -606,7 +619,7 @@ fp, fn, gp, gn = clay.points(FUR.data), clay.normals(FUR.data), clay.points(GEAR
 fur_ao, gear_ao = clay.shade(shown, fp, fn, 28, 0.22), clay.shade(shown, gp, gn, 28, 0.22)
 say("light")
 
-BLACK, SMOKE, WHITE, CREAM, GRIZZLE = [srgb(h) for h in ("1d1b1c", "3a3635", "ece7da", "d3c8b2", "8b857b")]
+BLACK, SMOKE, WHITE, CREAM, GRIZZLE = [srgb(h) for h in ("2a2625", "4b4644", "f8f4ea", "ddd3be", "a39d91")]
 
 
 def points_of(ob, name, width=1):
@@ -669,8 +682,8 @@ k = P(LID)
 col[k] = lay(np.tile(SMOKE, (len(p), 1)), srgb("a08a78"), ramp(off_eye, 0.0062, 0.0050) * 0.8)[k]
 ln[k] = (0.005 * ramp(off_eye, 0.0052, 0.0078))[k]
 k = P(LOCK)
-col[k] = lay(lay(np.tile(WHITE, (len(p), 1)), CREAM, noise(p, 0.02) * 0.5), GRIZZLE, ramp(-p[:, 1], 0.06, 0.13) * 0.7)[k]
-ln[k] = 0.013
+col[k] = lay(lay(np.tile(WHITE, (len(p), 1)), CREAM, noise(p, 0.02) * 0.5), GRIZZLE, ramp(-p[:, 1], 0.06, 0.13) * 0.5)[k]
+ln[k] = 0.021
 k = P(BROW)
 col[k] = lay(np.tile(WHITE, (len(p), 1)), GRIZZLE, noise(p, 0.010) * 0.4)[k]
 ln[k] = 0.009
@@ -694,7 +707,7 @@ for i in range(-5, 6):
     streak += (noise(p + comb * i * 0.0035, 0.0045) * 0.7 + noise(p + comb * i * 0.010, 0.013) * 0.3) / 11
 streak = (streak - 0.5) * 2.8 + 0.5
 col *= np.clip(0.80 + 0.45 * streak, 0.5, 1.35)[:, None]
-col *= (0.60 + 0.40 * ao)[:, None]
+col *= (0.76 + 0.24 * ao)[:, None]
 flow = np.stack([np.einsum("ij,ij->i", comb, sheet.t) * 0.5 + 0.5, np.einsum("ij,ij->i", comb, sheet.b) * 0.5 + 0.5, np.clip(ln / 0.064, 0, 1), ao], 1)
 bake.save(sheet.image(col), STEM + "_fur_c.png", True)
 bake.save(sheet.image(flow, 0.5), STEM + "_fur_f.png")
@@ -741,7 +754,7 @@ paint((WOOL,), wool, 0.92)
 paint((CAP,), flat("1f3d4e") * felt[:, None], 0.90)
 tarnish = ramp(grime, 0.42, 0.72)
 twist = 0.75 + 0.5 * (0.5 + 0.5 * np.sin((p[:, 0] + p[:, 1] + p[:, 2] * 1.7) * 900))
-paint((BRAID,), lay(flat("b08a3e") * twist[:, None], srgb("4f4a30"), tarnish * 0.65 + ramp(ao, 0.7, 0.35) * 0.3), 0.52, 0.55)
+paint((BRAID,), lay(flat("b08a3e") * twist[:, None], srgb("4f4a30"), tarnish * 0.42 + ramp(ao, 0.7, 0.35) * 0.25), 0.52, 0.55)
 brass = lay(flat("a9803a") * (0.75 + 0.5 * grime)[:, None], srgb("e0bf78"), edge * 0.8)
 paint((BRASS,), lay(brass, srgb("474428"), ramp(ao, 0.75, 0.35) * 0.7 + tarnish * 0.45), np.clip(0.34 + 0.35 * tarnish - 0.12 * edge, 0.18, 1), 0.92)
 for part_id, colour, worn, gloss in ((LEATHER, "5a3520", "a8794c", 0.50), (BOOT, "2b211c", "75573f", 0.46)):

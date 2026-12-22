@@ -13,6 +13,7 @@ const ROWS := {
 }
 
 # work: nobody there. rise: he has seen you. hold: until you are past. greet: as you go by. after: once you are gone.
+# Only at the scales: look: the plate felt you. book: he writes it down. awed: you are much heavier than last time.
 const JOBS := {
 	"desk": {
 		"furniture": "res://assets/models/camp/story/ticket_desk.glb",
@@ -22,6 +23,12 @@ const JOBS := {
 		"hooked": {"work": "desk_work", "rise": "desk_rise", "hold": "desk_offer", "greet": "desk_salute", "after": "desk_after_free"},
 		"singed": {"work": "desk_work", "rise": "desk_bill", "hold": "desk_bill_hold", "greet": "", "after": "desk_after_bill"},
 	},
+	# He stands at his own desk in front of the weighing hut: src/presentation/weigh_hut.gd.
+	"scales": {
+		"held": {"Counter": "counter", "Rider": "rider", "Pebble1": "pebble"},
+		"hooked": {"work": "scale_work", "rise": "scale_rise", "hold": "scale_watch", "greet": "", "after": "scale_missed", "look": "scale_look", "book": "scale_write", "awed": "scale_impressed"},
+		"singed": {"work": "scale_work", "rise": "scale_rise", "hold": "scale_watch", "greet": "", "after": "scale_missed", "look": "scale_look", "book": "scale_write", "awed": "scale_impressed"},
+	},
 }
 
 const SEES_S := 2.3
@@ -30,6 +37,8 @@ const GREETS_S := 0.45
 const NEAR_M := 13.0
 const LEFT_M := 17.0
 const LEFT_S := 0.35
+# He looks at the arm, at you, at the arm: when his eyes are on you, in seconds after the plate felt you.
+const EYES_ON_YOU := Vector2(0.85, 1.45)
 
 
 static func row(map_id: String) -> Dictionary:
@@ -43,6 +52,7 @@ class Mind:
 	var _away := 0.0
 	var _greeted := false
 	var _lengths: Dictionary
+	var _found := ""
 
 	# lengths: seconds of every move that is played once.
 	func _init(own_moves: Dictionary, lengths: Dictionary) -> void:
@@ -73,18 +83,30 @@ class Mind:
 			"greet":
 				if left <= 0.0:
 					return _start("after" if _away >= LEFT_S else "hold")
-			"after":
-				if coming or metres < NEAR_M:
+			"look":
+				if left <= 0.0:
+					return _start("awed" if _found == "much_heavier" else "book")
+			"after", "book", "awed":
+				# He lets nothing come between him and his book.
+				if state == "after" and (coming or metres < NEAR_M):
 					return _start("rise")
 				if left <= 0.0:
 					return _start("work")
 		return ""
+
+	# The plate felt the ball. found: what brindle_scales.gd says about it. Returns the move that starts now.
+	func weighed(found: String) -> String:
+		_found = found
+		return _start("look")
 
 	# How much his head follows the ball, 0 to 1.
 	func attention() -> float:
 		match state:
 			"rise", "hold", "greet":
 				return 1.0
+			"look":
+				var since := float(_lengths.get(moves.look, 0.0)) - left
+				return 1.0 if since > EYES_ON_YOU.x and since < EYES_ON_YOU.y else 0.0
 			"after":
 				return clampf(1.0 - (float(_lengths.get(moves.after, 1.0)) - left - 0.4) / 0.4, 0.0, 1.0)
 		return 0.0

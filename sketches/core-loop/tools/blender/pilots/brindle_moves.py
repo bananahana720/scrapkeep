@@ -30,6 +30,10 @@ JOINTS = {
     "bill_roll": ((0, EDGE + 0.030, TABLE + 0.010), "root"),
     "stamp": ((0.30, 0.54, TABLE), "root"),
     "slip": ((0.09, 0.53, TABLE + 0.002), "root"),
+    # The small scale on the weighing desk, where tools/blender/weigh_hut.py stands it: its beam, the sliding weight, a pebble.
+    "counter": ((-0.20, 0.68, 1.24), "root"),
+    "rider": ((-0.10, 0.68, 1.24), "counter"),
+    "pebble": ((-0.33, 0.68, 0.982), "root"),
 }
 for _s, _x in ((".R", 1), (".L", -1)):
     _at = lambda x, y, z, k=_x: (x * k, y, z)
@@ -97,7 +101,7 @@ class Own(body.Rig):
                     b.keyframe_insert("scale", frame=f)
 
 
-MOVED = {"root", "pelvis", "bill_roll", "stamp", "slip", "specs", "brow"}
+MOVED = {"root", "pelvis", "bill_roll", "stamp", "slip", "specs", "brow", "rider", "pebble"}
 SIZED = {"bill", "bill_roll", "slip", "strip.1", "hold.L", "pen"}
 
 
@@ -181,6 +185,12 @@ def solve(c):
         put("stamp", hand, move=place["hand.R"] + hand @ v3((-0.005, 0.105, -0.115)) - at["stamp"])
     else:
         put("stamp", own=np.eye(3, dtype=F))
+    put("counter", own=turned((0, 0, c["tilt"])))
+    put("rider", own=np.eye(3, dtype=F), move=(c["rider"], 0, 0))
+    pan = place["counter"] + turn["counter"] @ (at["pebble"] - at["counter"])
+    palm = turn["hand.L"]
+    held = place["hand.L"] + palm @ v3((0.012, 0.150, -0.048))
+    put("pebble", rot(x=c["pebble_turn"]) if c["pebble"] < 0.01 else palm @ rot(x=c["pebble_turn"]), move=pan * (1 - c["pebble"]) + held * c["pebble"] - at["pebble"])
     put("slip", own=turned((0, c["slip_yaw"], 0)), move=v3(c["slip_at"]) - at["slip"], size=max(c["slip"], 0.01))
     return out
 
@@ -208,17 +218,29 @@ def pose_at(keys, t):
 STEPS = {"stamp_held"}
 DOWN, AHEAD = (0, 0, -1), (0, 1, 0)
 SEATED = {
-    "sit": (0, -0.12, -0.135), "hips": (4, 0, 0), "spine": (13, 0, 0), "chest": (12, 0, 0), "neck": (2, 0, 0), "head": (14, 4, 0),
+    "sit": (0, -0.12, -0.135), "hips": (4, 0, 0), "spine": (8, 0, 0), "chest": (6, 0, 0), "neck": (0, 0, 0), "head": (4, 4, 0),
     "jaw": 0, "brow": 0, "cap": (0, 0, 0), "specs": 0.012, "ears": 0, "shrug": 0, "toes": 0,
     "r_at": (0.30, 0.435, TABLE + 0.118), "r_point": (-0.05, 1, -0.10), "r_palm": DOWN, "r_pole": (1, -0.5, -0.4), "r_curl": 38,
     "l_at": (-0.10, 0.400, TABLE + 0.052), "l_point": (0.45, 1, -0.05), "l_palm": DOWN, "l_pole": (1, -0.5, -0.4), "l_curl": 4,
     "roll": 0.01, "strip": 0.01, "pen": 0.01, "droop": 14, "sway": 0, "bill": 0, "bill_out": 0,
+    "tilt": 0, "rider": 0, "pebble": 0, "pebble_turn": 0,
     "stamp_held": 1, "slip": 1, "slip_at": (0.09, 0.53, TABLE + 0.002), "slip_yaw": 3,
 }
 PILE = (-0.24, 0.54, TABLE + 0.040)
 STAND = {"sit": (0, 0.02, 0.0), "hips": (0, 0, 0), "spine": (6, 0, 0), "chest": (4, 0, 0), "neck": (0, 0, 0), "head": (-2, 0, 0), "stamp_held": 0, "specs": 0.0}
-OFFER = {"r_at": (0.34, 0.56, 1.17), "r_point": (0.16, 1, 0.42), "r_palm": (-0.25, 0.35, -1), "r_curl": 34}
+OFFER = {"r_at": (0.41, 0.56, 1.02), "r_point": (0.10, 1, 0.24), "r_palm": (-0.25, 0.35, -1), "r_curl": 34}
 ROLL = {"l_at": (-0.20, 0.36, 1.00), "l_point": (0.55, 0.9, 0.05), "l_palm": (0.35, -0.1, -1), "l_curl": 46}
+
+# At the weighing desk he stands, his left paw on the wood, one claw of the right on the sliding weight.
+TOP = 0.88
+SLIDE = lambda x: {"r_at": (-0.037 + x, 0.50, 1.165), "rider": x}
+WEIGH = SEATED | {
+    "sit": (0, 0.02, 0.0), "hips": (0, 0, 0), "spine": (9, -3, 0), "chest": (7, -5, 0), "head": (5, -10, 3), "stamp_held": 0, "specs": 0.012, "tilt": 0,
+    "r_point": (-0.33, 0.94, 0.12), "r_palm": (-0.35, 0, -1), "r_curl": 18,
+    "l_at": (-0.42, 0.42, TOP + 0.056), "l_point": (0.15, 1, -0.05), "l_curl": 4,
+} | SLIDE(0.0)
+BOOK = {"r_at": (0.27, 0.42, TOP + 0.112), "r_point": (-0.05, 1, -0.45), "r_palm": (-0.7, 0, -0.7), "r_curl": 40, "pen": 1.0}
+TO_ARM = {"spine": (2, 14, 0), "chest": (-2, 20, 0), "neck": (-4, 12, 0), "head": (-12, 32, 0)}  # the tall arm, far to his right and above him
 
 CLIPS = {
     # Nobody comes. He stamps, squares the pile, looks up and down an empty queue, sighs, takes the next one.
@@ -260,8 +282,8 @@ CLIPS = {
         (0.50, {"sit": (0, 0.03, 0.035), "toes": 0.035, "spine": (2, 0, 0), "chest": (-2, 0, 0), "hips": (0, 0, 0), "roll": 1.0, "neck": (0, 0, 0), "specs": 0.0} | ROLL
          | {"r_at": (-0.02, 0.40, 1.04), "r_point": (-0.45, 1, 0.1), "r_palm": (-0.4, -0.2, -1), "r_curl": 34, "strip": 0.01}),
         (0.60, {"strip": 1.0, "droop": 20, "sway": -14}),
-        (0.78, {"r_at": (0.40, 0.34, 1.10), "r_point": (0.7, 0.7, 0.2), "chest": (0, 14, 0), "sit": (0, 0.02, 0.01), "toes": 0.0}),
-        (1.02, {"r_at": (0.35, 0.58, 1.20), "r_point": OFFER["r_point"], "r_palm": OFFER["r_palm"], "chest": (8, -4, 0), "spine": (9, 0, 0), "head": (-9, 0, 5), "sway": 12, "sit": (0, 0.05, 0.03), "toes": 0.03}),
+        (0.78, {"r_at": (0.45, 0.34, 0.98), "r_point": (0.7, 0.7, 0.2), "chest": (0, 14, 0), "sit": (0, 0.02, 0.01), "toes": 0.0}),
+        (1.02, {"r_at": (0.41, 0.59, 1.05), "r_point": OFFER["r_point"], "r_palm": OFFER["r_palm"], "chest": (8, -4, 0), "spine": (9, 0, 0), "head": (-9, 0, 5), "sway": 12, "sit": (0, 0.05, 0.03), "toes": 0.03}),
         (1.2, {"r_at": OFFER["r_at"], "chest": (6, -2, 0), "head": (-7, 0, 4), "sway": 0, "droop": 17, "ears": 10, "brow": 0.016, "slip": 1, "slip_at": SEATED["slip_at"], "slip_yaw": 3}),
     ]),
     "desk_offer": (2.0, []),
@@ -287,6 +309,39 @@ CLIPS = {
     "desk_bill_hold": (2.0, []),
     # He sniffs at the burnt sleeve, fans it, winds the bill up again and sits down to it.
     "desk_after_bill": (4.0, []),
+    # No lorries. He weighs a pebble: the slider a hair out, a hair back, level; writes it down; holds the pebble to his nose.
+    "scale_work": (9.0, [
+        (0.0, WEIGH | {"tilt": 3.5}),
+        (0.45, SLIDE(0.055) | {"tilt": 3.5}), (0.80, SLIDE(0.055) | {"tilt": -2.8, "ears": 0}), (1.25, SLIDE(0.030)), (1.55, {"tilt": 1.6}), (1.80, SLIDE(0.030) | {"brow": 0.0}),
+        (2.10, SLIDE(0.038) | {"tilt": -0.6, "head": (9, -12, 7), "brow": -0.008}), (2.45, {"tilt": 0.0, "head": (9, -12, 7), "brow": -0.008}),
+        (2.75, SLIDE(0.038) | {"head": (-3, -4, 0), "brow": 0.010, "chest": (3, 0, 0), "r_curl": 18, "pen": 0.01, "r_point": WEIGH["r_point"], "r_palm": WEIGH["r_palm"]}),
+        (3.00, {"r_at": (0.16, 0.38, 1.08), "pen": 0.01}), (3.05, {"pen": 1.0}),
+        (3.30, BOOK | {"head": (8, 12, 0), "chest": (9, 5, 0), "spine": (10, 3, 0)}),
+        (3.50, {"r_at": (0.31, 0.42, TOP + 0.112)}), (3.65, {"r_at": (0.26, 0.42, TOP + 0.112)}), (3.80, {"r_at": (0.33, 0.42, TOP + 0.112)}), (3.95, {"r_at": (0.28, 0.41, TOP + 0.112)}),
+        (4.15, {"r_at": (0.36, 0.41, TOP + 0.112)}), (4.30, {"r_at": (0.36, 0.41, TOP + 0.112), "l_at": WEIGH["l_at"], "l_point": WEIGH["l_point"], "l_palm": DOWN, "l_curl": 4}),
+        (4.75, {"r_at": (0.30, 0.36, TOP + 0.18), "l_at": (-0.32, 0.525, 1.035), "l_point": (-0.05, 1, -0.35), "l_curl": 14, "head": (7, -14, 0), "chest": (8, -6, 0), "spine": (9, -4, 0), "pebble": 0, "tilt": 0}),
+        (4.95, {"l_curl": 36, "l_at": (-0.32, 0.530, 1.030)}), (4.96, {"pebble": 1}),
+        (5.15, {"tilt": 9, "l_at": (-0.30, 0.46, 1.10)}), (5.35, {"tilt": 6}), (5.55, {"tilt": 8}),
+        (5.70, {"l_at": (-0.17, 0.32, 1.13), "l_point": (0.45, 0.55, 0.70), "l_palm": (0.35, -0.75, 0.45), "head": (12, -10, 8), "brow": 0.004, "chest": (4, -4, 0), "ears": 0}),
+        (6.10, {"head": (14, -8, 10), "brow": 0.018, "ears": 10}), (6.90, {"head": (12, -10, 8), "brow": 0.018, "l_at": (-0.17, 0.32, 1.14)}),
+        (7.20, {"head": (4, -6, 0), "brow": 0.0, "shrug": 0, "ears": 0, "l_at": (-0.17, 0.32, 1.13)}), (7.35, {"shrug": 6}), (7.60, {"shrug": 0}),
+        (7.90, {"l_at": (-0.32, 0.500, 1.080), "l_point": (-0.05, 1, -0.35), "l_palm": DOWN, "head": (8, -13, 0), "pebble": 1, "tilt": 8, "pen": 1.0, "r_at": (0.30, 0.36, TOP + 0.18)}),
+        (8.10, {"l_at": (-0.32, 0.530, 1.030), "pebble": 1, "l_curl": 36}), (8.11, {"pebble": 0}), (8.25, {"l_curl": 10, "tilt": 2, "pen": 0.01}),
+        (8.60, {"tilt": 5}), (9.0, WEIGH | {"tilt": 3.5})]),
+    # He hears you: claw off the slider, up on his toes, pen in his paw.
+    "scale_rise": (0.7, [
+        (0.0, WEIGH), (0.12, {"head": (-8, 0, 0), "ears": 18, "brow": 0.022, "tilt": 0, "pen": 0.01, "l_at": WEIGH["l_at"]}),
+        (0.40, {"r_at": (0.24, 0.40, 1.10), "r_point": (0.05, 1, 0.35), "r_palm": (-0.8, 0, -0.5), "r_curl": 40, "pen": 1.0, "sit": (0, 0.04, 0.03), "toes": 0.03, "spine": (4, 0, 0), "chest": (2, 0, 0), "specs": 0.0, "tilt": -3}),
+        (0.7, {"head": (-5, 0, 3), "ears": 12, "brow": 0.014, "tilt": 0, "sit": (0, 0.04, 0.0), "toes": 0.0})]),
+    "scale_watch": (2.0, []),
+    # The arm jumps: he looks at it, at you, at it again. The gaze takes his head in the middle of this.
+    "scale_look": (2.2, []),
+    # Written down, stamped with a nod, and back to the pebble.
+    "scale_write": (3.4, []),
+    # Much heavier than last time. The pen stops in the air, his mouth stays open, the cap comes up, and he never asks for the money.
+    "scale_impressed": (3.8, []),
+    # You went past beside the plate. All that wood polished for nothing.
+    "scale_missed": (2.4, []),
 }
 
 
@@ -295,7 +350,18 @@ def _end(name):
     return {k: (v.tolist() if isinstance(v, np.ndarray) else v) for k, v in pose_at(keys, seconds).items()}
 
 
+def _upright(keys):
+    """He works with his chin up: from the road his cap would hide his face."""
+    for _t, k in keys:
+        if k is SEATED:
+            continue
+        for name, share in (("spine", 0.6), ("chest", 0.5), ("head", 0.4)):
+            if name in k and k[name][0] > 0:
+                k[name] = (k[name][0] * share, *k[name][1:])
+
+
 def _write():
+    _upright(CLIPS["desk_work"][1])
     up = _end("desk_rise")
     x, y, z = up["r_at"]
     CLIPS["desk_offer"] = (2.0, [
@@ -310,7 +376,7 @@ def _write():
         (1.3, {"l_at": (-0.24, 0.32, 1.05), "l_point": ROLL["l_point"], "l_palm": ROLL["l_palm"], "chest": (3, 0, 0), "spine": (4, 0, 0), "l_pole": SEATED["l_pole"]})])
     done = _end("desk_salute")
     CLIPS["desk_after_free"] = (4.0, [
-        (0.0, done), (0.45, {"r_at": (0.34, 0.50, 1.12), "ears": 2, "brow": 0.006, "head": (-4, 0, 0), "jaw": 0}),
+        (0.0, done), (0.45, {"r_at": (0.40, 0.50, 1.00), "ears": 2, "brow": 0.006, "head": (-4, 0, 0), "jaw": 0}),
         (0.95, {"r_at": (0.14, 0.38, 1.08), "r_point": (-0.25, 1, 0.45), "head": (14, 8, 6), "chest": (6, 2, 0), "sway": 6, "roll": 1.0}),
         (1.45, {"r_at": (0.14, 0.38, 1.08), "head": (14, 8, 6), "shrug": 0, "brow": 0.004, "cap": (0, 0, 12), "l_at": (-0.24, 0.32, 1.05), "sit": (0, 0.0, 0.0)}),
         (1.62, {"shrug": 10, "head": (6, 0, 0), "brow": 0.018}), (1.95, {"shrug": 0, "roll": 0.01, "head": (10, -6, 0)}),
@@ -333,6 +399,37 @@ def _write():
         (2.35, {"bill_out": 0.0, "r_at": (0.08, 0.40, 0.84)}), (2.60, {"bill": 0.45, "r_at": (0.08, 0.52, 0.82), "l_at": (-0.12, 0.40, 0.84)}), (2.85, {"bill": 0.02, "r_at": (0.08, 0.40, 0.84), "l_at": (-0.12, 0.50, 0.82), "stamp_held": 0, "sit": billed["sit"], "slip": 0.01}),
         (2.95, {"bill": 0.0}), (3.4, {"sit": SEATED["sit"], "hips": SEATED["hips"], "ears": 0, "r_at": (0.26, 0.40, 0.90), "slip": 1}),
         (3.75, {"r_at": SEATED["r_at"], "stamp_held": 1}), (4.0, SEATED)])
+
+    ready = _end("scale_rise")
+    CLIPS["scale_watch"] = (2.0, [
+        (0.0, ready), (0.5, {"sit": (0, 0.05, 0.02), "toes": 0.02, "r_at": (0.24, 0.41, 1.12)}), (1.0, {"sit": ready["sit"], "toes": 0.0, "r_at": ready["r_at"], "ears": 16}),
+        (1.5, {"sit": (0, 0.05, 0.02), "toes": 0.02, "r_at": (0.24, 0.41, 1.12)}), (2.0, ready)])
+    CLIPS["scale_look"] = (2.2, [
+        (0.0, ready), (0.10, {"head": (-4, 0, 0), "neck": (0, 0, 0), "spine": ready["spine"], "chest": ready["chest"], "brow": 0.014, "jaw": 0}),
+        (0.32, TO_ARM | {"brow": 0.024, "ears": 20, "jaw": 9}), (0.75, TO_ARM),
+        (1.00, {"spine": (3, 4, 0), "chest": (1, 6, 0), "neck": (0, 0, 0), "head": (-4, 4, 0)}), (1.35, {"spine": (3, 4, 0), "chest": (1, 6, 0), "neck": (0, 0, 0), "head": (-4, 4, 0), "jaw": 4}),
+        (1.60, TO_ARM | {"brow": 0.018}), (2.0, TO_ARM | {"jaw": 2, "ears": 12}), (2.2, {"head": (-8, 28, 0)})])
+    seen = _end("scale_look")
+    CLIPS["scale_write"] = (3.4, [
+        (0.0, seen), (0.40, BOOK | {"spine": (11, 3, 0), "chest": (10, 5, 0), "neck": (0, 0, 0), "head": (8, 12, 0), "brow": -0.006, "jaw": 0, "ears": 4, "specs": 0.012}),
+        (0.58, {"r_at": (0.33, 0.42, TOP + 0.112)}), (0.72, {"r_at": (0.27, 0.42, TOP + 0.112)}), (0.88, {"r_at": (0.35, 0.42, TOP + 0.112)}), (1.02, {"r_at": (0.29, 0.41, TOP + 0.112)}),
+        (1.20, {"r_at": (0.40, 0.41, TOP + 0.112)}), (1.36, {"r_at": (0.40, 0.36, TOP + 0.24), "head": (8, 12, 0), "brow": -0.006}),
+        (1.55, {"r_at": (0.37, 0.41, TOP + 0.108)}), (1.75, {"r_at": (0.37, 0.41, TOP + 0.108), "head": (-4, 4, 0), "brow": 0.012, "chest": (4, 0, 0), "spine": (6, 0, 0)}),
+        (1.95, {"head": (10, 4, 0)}), (2.15, {"head": (0, 2, 0), "pen": 1.0, "r_point": BOOK["r_point"], "r_palm": BOOK["r_palm"], "r_curl": 40}),
+        (2.60, {"r_at": (0.14, 0.38, 1.10), "pen": 0.01, "tilt": 0, "head": (5, -6, 0), "ears": 0, "brow": 0.0}),
+        (3.4, WEIGH | {"tilt": 3.5})])
+    CLIPS["scale_impressed"] = (3.8, [
+        (0.0, seen), (0.25, {"jaw": 17, "brow": 0.028, "ears": 20, "pen": 1.0, "r_at": (0.24, 0.40, 1.08), "sit": (0, 0.0, 0.0), "cap": (0, 0, 0), "l_at": WEIGH["l_at"]}),
+        (0.45, {"pen": 0.01}), (0.90, {"jaw": 14, "l_at": (-0.30, 0.30, 1.10), "spine": (0, 6, 0), "chest": (-4, 8, 0), "neck": (0, 4, 0), "head": (-6, 10, 0)}),
+        (1.25, {"l_at": (-0.265, 0.235, 1.40), "l_point": (0.62, 0.05, 0.60), "l_palm": (0.55, 0.45, -0.6), "l_pole": (1, 0.0, -0.1), "l_curl": 30, "jaw": 12}),
+        (1.50, {"cap": (-14, 0, 0), "l_at": (-0.265, 0.235, 1.46), "head": (4, 4, 0)}), (2.05, {"cap": (-14, 0, 0), "l_at": (-0.265, 0.235, 1.46), "head": (6, 2, 0), "jaw": 3, "r_at": (0.24, 0.40, 1.08)}),
+        (2.35, {"cap": (0, 0, 5), "l_at": (-0.265, 0.235, 1.40), "l_point": (0.62, 0.05, 0.60), "l_palm": (0.55, 0.45, -0.6), "l_pole": (1, 0.0, -0.1), "l_curl": 30, "head": (0, 6, 0)}),
+        (2.90, {"l_at": WEIGH["l_at"], "l_point": WEIGH["l_point"], "l_palm": DOWN, "l_pole": WEIGH["l_pole"], "l_curl": 4, "head": (3, 4, 0), "brow": 0.008, "r_at": (0.14, 0.38, 1.10), "r_point": ready["r_point"], "r_palm": ready["r_palm"], "ears": 8, "jaw": 0, "tilt": 0}),
+        (3.8, WEIGH | {"tilt": 3.5})])
+    CLIPS["scale_missed"] = (2.4, [
+        (0.0, ready), (0.35, {"ears": 0, "brow": 0.004, "shrug": 0, "pen": 1.0, "r_at": ready["r_at"]}), (0.60, {"shrug": 7, "head": (-2, 0, 0)}),
+        (0.95, {"shrug": -4, "ears": -16, "brow": -0.006, "head": (14, 0, 0), "spine": (12, 0, 0), "chest": (10, 0, 0), "pen": 0.01, "tilt": 0}),
+        (1.5, {"r_at": (0.12, 0.38, 1.02), "head": (14, 0, 0)}), (2.4, WEIGH | {"tilt": 3.5})])
 
 
 _write()

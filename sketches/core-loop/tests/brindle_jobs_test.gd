@@ -20,6 +20,10 @@ func _init() -> void:
 	_stays_at_the_desk()
 	_comes_back_early()
 	_far_away_is_nothing()
+	for hz in RATES:
+		_weighs(hz, "heavier", "scale_write")
+		_weighs(hz, "much_heavier", "scale_impressed")
+		_weighs(hz, "", "scale_missed")
 	quit(_t.verdict())
 
 
@@ -74,3 +78,25 @@ func _comes_back_early() -> void:
 
 func _far_away_is_nothing() -> void:
 	_t.eq("a ball that goes by far off leaves him at work", _roll(90, 30.0, true, 60.0), [])
+
+
+# Past the scales at 33 m/s, over the plate when found says something and beside it when not.
+func _weighs(hz: int, found: String, last_move: String) -> void:
+	var lengths := {"scale_rise": 0.7, "scale_look": 2.2, "scale_write": 3.4, "scale_impressed": 3.8, "scale_missed": 2.4}
+	var mind := Jobs.Mind.new(Jobs.JOBS.scales.hooked, lengths)
+	var names := []
+	var eyes := []
+	for i in 14 * hz:
+		var t := float(i) / hz
+		var at := Vector3(7.3, 1.0, 165.0 - 33.0 * t)
+		var near := BallSense.sense(at, Vector3(0, 0, -33.0), 0.0, Vector3.ZERO, 0.0, Jobs.SEES_S)
+		var move := mind.step(1.0 / hz, near.seconds, near.gap, Vector2(at.x, at.z).length())
+		if found != "" and i == 5 * hz:
+			move = mind.weighed(found)
+		if move != "" and not names.has(move):
+			names.append(move)
+		if mind.state == "look" and (eyes.is_empty() or eyes[-1] != mind.attention()):
+			eyes.append(mind.attention())
+	var what := "%d Hz, %s" % [hz, found if found != "" else "beside the plate"]
+	_t.eq("his moves at the scales, " + what, names, ["scale_rise", "scale_watch"] + (["scale_look"] if found != "" else []) + [last_move, "scale_work"])
+	_t.eq("he looks at the arm, at you, at the arm, " + what, eyes, [0.0, 1.0, 0.0] if found != "" else [])

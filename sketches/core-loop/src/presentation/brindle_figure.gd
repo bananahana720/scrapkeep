@@ -9,7 +9,7 @@ const COAT := preload("res://assets/shaders/character_coat.gdshader")
 const MODEL := "res://assets/models/brindle.glb"
 const ART := "res://assets/textures/characters/brindle_%s.webp"
 const ART_KINDS := ["fur_c", "fur_f", "gear_c", "gear_n", "gear_m"]
-const LOOPS := ["desk_work", "desk_offer", "desk_bill_hold"]
+const LOOPS := ["desk_work", "desk_offer", "desk_bill_hold", "scale_work", "scale_watch"]
 const BLEND_S := 0.12
 const SINGED := 1.0
 const LOOK := {
@@ -25,6 +25,13 @@ const FACES := {
 	"desk_bill": [[0.0, "", 0.0], [0.15, "shout_open", 0.5], [0.4, "wince_squint", 0.6], [1.2, "species_quirk", 1.0]],
 	"desk_bill_hold": [[0.0, "species_quirk", 1.0]],
 	"desk_after_bill": [[0.0, "species_quirk", 1.0], [0.6, "wince_squint", 0.9], [1.0, "brace_grimace", 1.0], [2.0, "", 0.0]],
+	"scale_work": [[0.0, "wince_squint", 0.5], [2.6, "cheer_grin", 0.6], [3.3, "", 0.0], [3.7, "blink", 1.0], [3.85, "", 0.0], [5.7, "wince_squint", 0.6], [6.1, "cheer_grin", 0.8], [7.3, "", 0.0], [7.6, "blink", 1.0], [7.75, "", 0.0], [8.4, "wince_squint", 0.5]],
+	"scale_rise": [[0.0, "", 0.0], [0.15, "cheer_grin", 0.8]],
+	"scale_watch": [[0.0, "cheer_grin", 0.8]],
+	"scale_look": [[0.0, "", 0.0], [0.25, "shout_open", 0.4], [0.9, "species_quirk", 0.7], [1.5, "shout_open", 0.4]],
+	"scale_write": [[0.0, "", 0.0], [0.4, "wince_squint", 0.5], [1.6, "cheer_grin", 0.8], [2.6, "", 0.0]],
+	"scale_impressed": [[0.0, "shout_open", 1.0], [0.6, "blink", 1.0], [0.75, "shout_open", 1.0], [1.6, "cheer_grin", 0.7], [2.9, "", 0.0]],
+	"scale_missed": [[0.0, "", 0.0], [0.6, "brace_grimace", 0.5], [1.2, "", 0.0]],
 }
 const SHAPES := ["blink", "wince_squint", "cheer_grin", "brace_grimace", "shout_open", "species_quirk"]
 const FACE_RATE := 16.0
@@ -35,6 +42,7 @@ var _body: MeshInstance3D
 var _rig: Skeleton3D
 var _move := ""
 var _coats: Array[ShaderMaterial] = []
+var _things := {}
 
 
 static func files() -> Array[String]:
@@ -51,8 +59,12 @@ func build(scene: PackedScene, art: Dictionary) -> void:
 	var mats := Surface.dress(model, art, LOOK)
 	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		view.set_meta("no_ink", true)
-		if view.name == &"Brindle":
-			_body = view
+		_things[String(view.name)] = view
+		for i in view.mesh.get_surface_count():
+			var mat := view.get_surface_override_material(i) as ShaderMaterial
+			if mat != null and mat.shader == Surface.LENS:
+				view.set_surface_override_material(i, _reading_glass())
+	_body = _things.get("Brindle")
 	assert(not mats.is_empty() and _body != null)
 	for i in _body.mesh.get_surface_count():
 		var mat := _body.get_surface_override_material(i) as ShaderMaterial
@@ -60,6 +72,8 @@ func build(scene: PackedScene, art: Dictionary) -> void:
 			mat.shader = COAT
 			_coats.append(mat)
 	_player = model.find_children("*", "AnimationPlayer", true, false)[0]
+	# The importer leaves out what stands at rest. Those bones go back to rest instead of keeping the last move.
+	_player.deterministic = true
 	for move in LOOPS:
 		_player.get_animation(move).loop_mode = Animation.LOOP_LINEAR
 	gaze = Gaze.new()
@@ -67,7 +81,12 @@ func build(scene: PackedScene, art: Dictionary) -> void:
 	_rig.add_child(gaze)
 
 
+# His coat, and what he has for the player: tickets or a bill.
 func wear(hooked: bool) -> void:
+	for thing in ["TicketRoll", "Tickets"]:
+		_things[thing].visible = hooked
+	for thing in ["Bill", "BillRoll", "Pen"]:
+		_things[thing].visible = not hooked
 	for mat in _coats:
 		mat.set_shader_parameter("burnt", 0.0 if hooked else SINGED)
 
@@ -107,3 +126,12 @@ func _process(delta: float) -> void:
 	for own in SHAPES:
 		var i := _body.find_blend_shape_by_name(own)
 		_body.set_blend_shape_value(i, lerpf(_body.get_blend_shape_value(i), strength if own == shape else 0.0, ease_in))
+
+
+func _reading_glass() -> StandardMaterial3D:
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(0.80, 0.88, 0.86, 0.16)
+	glass.roughness = 0.05
+	glass.metallic_specular = 0.8
+	return glass
