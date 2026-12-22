@@ -1348,6 +1348,39 @@ static func _build_deaf_needle(parent: Node3D, state: Updater, map, ground: Call
 	ClearViewProps.mark(holder)
 
 
+# Local to the ledge radio. The six breakable meters share the same GLB.
+static func _light_receiver(relay: Node3D) -> void:
+	var pane := relay.find_child("Glass", true, false) as MeshInstance3D
+	var glass := pane.get_active_material(0).duplicate() as BaseMaterial3D
+	glass.albedo_color = Color("44586652")
+	glass.roughness = 0.32
+	glass.metallic_specular = 0.18
+	pane.material_override = glass
+	var needle := relay.find_child("Needle", true, false) as MeshInstance3D
+	var ink := StandardMaterial3D.new()
+	ink.albedo_color = Color("0a0806")
+	ink.roughness = 0.95
+	needle.material_override = ink
+	# Inside the bezel, behind the original tick marks and pointer.
+	var lamp := MeshInstance3D.new()
+	var dial := CylinderMesh.new()
+	dial.top_radius = 0.4
+	dial.bottom_radius = 0.4
+	dial.radial_segments = 18
+	dial.height = 0.01
+	lamp.mesh = dial
+	lamp.rotation.x = PI * 0.5
+	lamp.position = Vector3(0.0, 2.02, 0.275)
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color("ffc161")
+	glow.emission_enabled = true
+	glow.emission = Color(1.0, 0.53, 0.13)
+	FlashGuard.set_emission(glow, 1.2, 2.0)
+	lamp.material_override = glow
+	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	relay.add_child(lamp)
+
+
 # Secret 2: Ledge Under the Edge — blinking radio lamp visible beneath thrower 1's arc.
 static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	# The shelf hangs out of reach. Its relay on the lip takes the hit.
@@ -1360,6 +1393,7 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 	relay.scale = Vector3(find.size[0], find.size[1], find.size[2]) / Vector3(1.42, 3.03, 0.98)
 	relay.rotation.y = atan2(spot.face[0], spot.face[1])
 	relay.position = Vector3(at.x, _height(ground, map, at.x, at.y) - 0.25, at.y)
+	_light_receiver(relay)
 	parent.add_child(relay)
 	ClearViewProps.mark(relay)
 	state.fronts[at] = relay
