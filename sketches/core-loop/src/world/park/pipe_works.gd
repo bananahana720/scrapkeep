@@ -6,6 +6,7 @@ extends Node3D
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const GantryCrane := preload("res://src/world/park/gantry_crane.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
 const GROUP := "pipe_works"
 
@@ -20,8 +21,12 @@ const TINTS := {
 	"moves": Color(1.0, 0.72, 0.05),
 	"breaks": Color(0.95, 0.20, 0.55),
 }
-const KINDS := ["channel", "kicker", "pipe", "board", "crane"]
+const KINDS := ["channel", "kicker", "pipe", "board", "crane", "post"]
 const BAND_M := 4.0
+## Water drags a ball whose underside is this close to the channel's surface.
+const WET_M := 1.8
+const PUSH_MPS2 := 14.0
+const HOOK_R := 1.4
 
 
 class Kicker:
@@ -35,9 +40,9 @@ class Kicker:
 
 
 class Flow:
-	var body: StaticBody3D
 	var path: Array
 	var speed := 0.0
+	var push := 0.0
 
 
 var _flows: Array[Flow] = []
@@ -59,6 +64,7 @@ static func validate_row(row: Dictionary) -> String:
 	var need: Array = {"channel": ["at", "legs"], "kicker": ["at", "legs"],
 		"pipe": ["from", "to", "radius"],
 		"board": ["at", "size"],
+		"post": ["at", "from_y"],
 		"crane": ["x", "rails_x", "rail_y", "hook_y", "park_z", "travel_z", "share", "drag", "brake", "return_s", "return_speed"]}[kind]
 	for key: String in need:
 		if not row.has(key):
@@ -91,15 +97,22 @@ func build(rows: Array, player: Node3D, run: Object, ground: Callable) -> void:
 			"pipe":
 				_build_pipe(row)
 			"board":
-				_box(self, Vector3(row["at"][0], row["at"][1], row["at"][2]),
-					Vector3(row["size"][0], row["size"][1], row["size"][2]), String(row.get("tint", "plain")), true)
-				get_child(-1).name = String(row["id"])
+				var holder := Node3D.new()
+				holder.name = String(row["id"])
+				add_child(holder)
+				holder.position = Vector3(row["at"][0], row["at"][1], row["at"][2])
+				holder.rotation.y = deg_to_rad(float(row.get("yaw_deg", 0.0)))
+				_box(holder, Vector3.ZERO, Vector3(row["size"][0], row["size"][1], row["size"][2]),
+					String(row.get("tint", "plain")), true)
+			"post":
+				_build_post(row)
 			"crane":
 				var crane := GantryCrane.new()
 				crane.name = String(row["id"])
 				add_child(crane)
 				crane.setup(row, player, _box)
 				_cranes[String(row["id"])] = crane
+	ClearViewProps.mark(self)
 	_rows = rows
 	add_to_group(GROUP)
 	built.emit(rows, ground)
@@ -125,8 +138,7 @@ func _physics_process(_delta: float) -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
 	var ball: Vector3 = _player.ball_position()
-	for flow in _flows:
-		flow.body.constant_linear_velocity = _tangent(flow.path, ball) * flow.speed
+	_push_along(ball, _player.state.velocity)
 	for k in _kickers:
 		if not k.intact:
 			continue
@@ -139,18 +151,19 @@ func _physics_process(_delta: float) -> void:
 func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 	var path: Array[PipeSweep.Frame] = paths[row["id"]]
 	var tris := PipeSweep.surface(path)
+	for hole: Array in row.get("holes", []):
+		tris = tris.filter(func(t): return not _inside(hole, (t[0] + t[1] + t[2]) / 3.0))
 	for other: String in row.get("merges", []):
 		tris = tris.filter(func(t): return not PipeSweep.holds(paths[other], (t[0] + t[1] + t[2]) / 3.0))
 	if row.has("skirt_to"):
 		tris.append_array(PipeSweep.skirt(path, float(row["skirt_to"])))
 	var tint := String(row.get("tint", "plain"))
-	var body := _solid(String(row["id"]), tris, tint)
+	_solid(String(row["id"]), tris, tint)
 	if float(row.get("flow_mps", 0.0)) > 0.0:
 		var flow := Flow.new()
-		flow.body = body
 		flow.path = path
 		flow.speed = float(row["flow_mps"])
-		flow.body.constant_linear_velocity = path[0].forward * flow.speed
+		flow.push = float(row.get("push", PUSH_MPS2))
 		_flows.append(flow)
 	if not row.get("stilts", false):
 		return
@@ -225,6 +238,33 @@ func _build_pipe(row: Dictionary) -> void:
 			var level := Vector3(along.x, 0.0, along.z).normalized()
 			var pier := _leg(legs, rest[0], rest[1], Vector3(radius * 2.1, rest[1].y - rest[0].y, PipeSweep.PIER_LONG_M))
 			pier.basis = Basis(Vector3.UP.cross(level), Vector3.UP, level)
+
+
+## A standing hook to swing round: a mast up to a ball the harpoon takes.
+func _build_post(row: Dictionary) -> void:
+	var at := Vector3(row["at"][0], row["at"][1], row["at"][2])
+	var foot := float(row["from_y"])
+	_box(self, Vector3(at.x, (at.y + foot) * 0.5, at.z), Vector3(0.6, at.y - foot, 0.6), "moves", false)
+	var knob := StaticBody3D.new()
+	knob.name = String(row["id"])
+	knob.collision_layer = Augments.WORLD_MASK
+	knob.collision_mask = 0
+	knob.add_to_group(Augments.ANCHOR_GROUP)
+	knob.add_to_group(Augments.WORLD_ANCHOR_GROUP)
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = HOOK_R
+	shape.shape = sphere
+	knob.add_child(shape)
+	var view := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = HOOK_R
+	mesh.height = HOOK_R * 2.0
+	view.mesh = mesh
+	view.material_override = _material("moves")
+	knob.add_child(view)
+	add_child(knob)
+	knob.position = at
 
 
 func _solid(id: String, tris: Array, tint: String) -> StaticBody3D:
@@ -304,15 +344,27 @@ func _material(tint: String) -> StandardMaterial3D:
 	return _materials[tint]
 
 
-## Water runs down the path and drags whatever touches it, by contact and nothing else. A channel is
-## one body, because a ball at speed catches on the joint between two, so its surface takes the
-## path's direction where the ball is.
-static func _tangent(path: Array, p: Vector3) -> Vector3:
-	var near: PipeSweep.Frame = path[0]
-	for f: PipeSweep.Frame in path:
-		if f.at.distance_squared_to(p) < near.at.distance_squared_to(p):
-			near = f
-	return near.forward
+## Water runs down a channel and pushes whatever sits in it, up to the water's own speed. It is a
+## force and only ever adds: a ball already faster than the water keeps all of its speed. One push at
+## a time, so two channels that lap do not add up.
+func _push_along(ball: Vector3, velocity: Vector3) -> void:
+	for flow in _flows:
+		var near: PipeSweep.Frame = flow.path[0]
+		for f: PipeSweep.Frame in flow.path:
+			if f.at.distance_squared_to(ball) < near.at.distance_squared_to(ball):
+				near = f
+		var rel := ball - near.at
+		var across := rel.dot(near.right)
+		if absf(rel.dot(near.forward)) > PipeSweep.STEP_M * 2.0 or absf(across) > near.half + 1.0:
+			continue
+		if rel.dot(near.up) - PipeSweep.rise(near, across) > WET_M or velocity.dot(near.forward) >= flow.speed:
+			continue
+		_player.add_external_accel(near.forward * flow.push)
+		return
+
+
+static func _inside(hole: Array, p: Vector3) -> bool:
+	return absf(p.x - float(hole[0])) <= float(hole[2]) and absf(p.z - float(hole[1])) <= float(hole[3])
 
 
 static func _over(path: Array, p: Vector3) -> bool:

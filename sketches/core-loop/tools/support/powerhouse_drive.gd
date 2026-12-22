@@ -1,0 +1,126 @@
+extends RefCounted
+## Drives the Dam's powerhouse the way a keyboard does: the view turns toward the next point of a
+## line at a player's rate and forward is held, with boost, jump or a slam pressed at named points.
+## It reads what a driver would care about: speed on the way out, where the ball comes down and how
+## long it takes to reach the Warden.
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const StageLocks := preload("res://src/world/stage_locks.gd")
+
+const TURN_RATE := 150.0
+const REACH_M := 7.0
+## The Warden hangs on the dam face here; a ball this near it has arrived.
+const WARDEN := Vector2(0.0, 590.0)
+const ARRIVED_M := 32.0
+
+
+static func boot(tree: SceneTree) -> Node:
+	StageLocks.active = false
+	var game := Game.new()
+	game.test_mode = true
+	game.table = "park"
+	tree.root.add_child(game)
+	await tree.process_frame
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	for i in 120:
+		await tree.physics_frame
+	game.ctx.calm = true
+	game.run.set_max_hp(99999.0)
+	return game
+
+
+## A line is {from: Vector2, speed, via: [[x, z, {key: true}], ...], seconds}. Keys are "boost",
+## "jump", "slam" (pressed once, coming within reach of the point), "brake" and "coast" (held while
+## heading there) and "follow", which looks where the ball is going instead of at the point, as a
+## driver who only holds forward does.
+static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
+	game.world.rebuild_pipe_works()
+	game.world.rebuild_destructibles()
+	for i in 3:
+		await tree.physics_frame
+	var player = game.player
+	var from: Vector2 = line.from
+	var first: Array = line.via[0]
+	var toward := (Vector2(first[0], first[1]) - from).normalized()
+	var ground: float = game.ctx.terrain.height(from.x, from.y)
+	var ahead: float = game.ctx.terrain.height(from.x + toward.x * 4.0, from.y + toward.y * 4.0)
+	var at := Vector3(from.x, ground + 1.15, from.y)
+	var heading := Vector3(toward.x * 4.0, ahead - ground, toward.y * 4.0).normalized()
+	player.source.hold = {}
+	player.reset_to(at, heading * float(line.speed))
+	game.camera.snap(Vector3(toward.x, 0.0, toward.y))
+	var rate := Engine.physics_ticks_per_second
+	var out := {"exit_mps": 0.0, "exit_y": 0.0, "landing": Vector3.INF, "warden_s": -1.0, "warden_mps": 0.0,
+		"top_y": 0.0, "max_mps": 0.0, "min_mps": INF, "trace": [], "end": Vector3.ZERO, "stuck_s": 0.0}
+	var next := 0
+	var ticks := 0
+	var still := 0
+	var airborne := 0
+	var pressed := {}
+	while ticks < int(float(line.get("seconds", 20.0)) * rate):
+		at = player.ball_position()
+		var velocity: Vector3 = player.state.velocity
+		var point: Array = line.via[next]
+		var goal := Vector2(point[0], point[1])
+		var to_goal := goal - Vector2(at.x, at.z)
+		var passed := to_goal.dot(Vector2(velocity.x, velocity.z)) < 0.0 and to_goal.length() < 30.0
+		if (to_goal.length() < REACH_M or passed) and next < line.via.size() - 1:
+			next += 1
+			continue
+		var keys: Dictionary = point[2] if point.size() > 2 else {}
+		var want := atan2(-to_goal.x, -to_goal.y)
+		if keys.has("follow") and Vector2(velocity.x, velocity.z).length() > 4.0:
+			want = atan2(-velocity.x, -velocity.z)
+		game.camera.yaw = rotate_toward(game.camera.yaw, want, deg_to_rad(TURN_RATE) / rate)
+		var hold := {"move": Vector2(0, -1) if keys.has("brake") else (Vector2.ZERO if keys.has("coast") else Vector2(0, 1))}
+		# Each press happens once, as the ball comes within reach of its point.
+		if to_goal.length() < float(keys.get("within", 14.0)) and not pressed.has(next):
+			pressed[next] = true
+			if keys.has("boost"):
+				hold["shift_pressed"] = true
+			if keys.has("jump"):
+				hold["jump_pressed"] = true
+			if keys.has("slam"):
+				hold["ctrl_pressed"] = true
+		player.source.hold = hold
+		await tree.physics_frame
+		ticks += 1
+		at = player.ball_position()
+		var mps: float = player.state.velocity.length()
+		out.max_mps = maxf(out.max_mps, mps)
+		out.top_y = maxf(out.top_y, at.y)
+		if ticks > rate:
+			out.min_mps = minf(out.min_mps, mps)
+		if ticks % (rate / 6) == 0:
+			out.trace.append([snappedf(float(ticks) / rate, 0.01), at, mps, next])
+		# Out of the building: the first time the ball is west of its wall, south of its doors.
+		if out.exit_mps == 0.0 and at.x < 99.0 and at.z > 484.0:
+			out.exit_mps = mps
+			out.exit_y = at.y
+		if out.exit_mps > 0.0 and out.landing == Vector3.INF:
+			airborne = airborne + 1 if not player.state.grounded else 0
+			if airborne == 0 and out.has("flew"):
+				out.landing = at
+			elif airborne > rate / 6:
+				out["flew"] = true
+			elif not out.has("flew") and at.x < 70.0:
+				out.landing = at
+		if out.warden_s < 0.0 and Vector2(at.x, at.z).distance_to(WARDEN) <= ARRIVED_M:
+			out.warden_s = float(ticks) / rate
+			out.warden_mps = mps
+			break
+		still = still + 1 if mps < 3.0 and ticks > rate else 0
+		if still > rate:
+			break
+	out.stuck_s = float(still) / rate
+	out.end = player.ball_position()
+	return out
+
+
+static func describe(name: String, d: Dictionary) -> String:
+	var land: String = "-" if d.landing == Vector3.INF else "(%.0f, %.0f, %.0f)" % [d.landing.x, d.landing.y, d.landing.z]
+	return "%-18s out %4.0f at y %4.0f | down %-16s | Warden %5.1f s at %3.0f m/s | top y %3.0f max %3.0f | end (%.0f, %.0f, %.0f)" % [
+		name, d.exit_mps, d.exit_y, land, d.warden_s, d.warden_mps, d.top_y, d.max_mps, d.end.x, d.end.y, d.end.z]

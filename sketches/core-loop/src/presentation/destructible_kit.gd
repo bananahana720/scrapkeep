@@ -8,6 +8,7 @@ const TIER_MAX := 5
 const TRIANGLE_BUDGET := 3000
 const SHARD_TRIANGLE_BUDGET := 100
 const SHARD_MAX_M := 0.5
+const BRACE_GLOW := 0.45
 
 const FAMILIES := ["wood", "scrap", "masonry", "steel"]
 const FAMILY_BY_TIER := {1: "wood", 2: "scrap", 3: "masonry", 4: "steel", 5: "steel"}
@@ -131,6 +132,44 @@ static func piece_mesh(tier: int, size: Vector3) -> ArrayMesh:
 	mesh.set_meta("seam_thickness", gap)
 	mesh.set_meta("triangles", triangle_count(mesh))
 	return mesh
+
+
+## A plate in one colour with a raised dark cross on both broad faces: a door or a hatch that says
+## it breaks.
+static func braced_mesh(size: Vector3, tint: Color) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	var box := BoxMesh.new()
+	box.size = size
+	tool.append_from(box, 0, Transform3D.IDENTITY)
+	var mesh := tool.commit()
+	mesh.surface_set_material(0, _braced_paint(tint))
+	var thin := size.min_axis_index()
+	var normal := Vector3.ZERO
+	normal[thin] = 1.0
+	var u := Vector3.ZERO
+	var v := Vector3.ZERO
+	u[(thin + 1) % 3] = size[(thin + 1) % 3]
+	v[(thin + 2) % 3] = size[(thin + 2) % 3]
+	var bars := SurfaceTool.new()
+	for side: float in [1.0, -1.0]:
+		var along := u + v * side
+		var bar := BoxMesh.new()
+		bar.size = Vector3(along.length() * 0.82, clampf(along.length() * 0.07, 0.2, 0.9), size[thin] + 0.16)
+		var x := along.normalized()
+		bars.append_from(bar, 0, Transform3D(Basis(x, normal.cross(x), normal), Vector3.ZERO))
+	bars.commit(mesh)
+	mesh.surface_set_material(1, _braced_paint(tint.darkened(0.65)))
+	return mesh
+
+
+static func _braced_paint(tint: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 0.9
+	# Lit a little from inside, so the colour still reads on a face in shadow.
+	mat.emission_enabled = true
+	mat.emission = tint * BRACE_GLOW
+	return mat
 
 
 static func _slab_y(i: int, height: float, slab_h: float, gap: float) -> float:

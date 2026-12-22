@@ -607,6 +607,13 @@ func rebuild_pipe_works() -> void:
 	_host_pipe_works(terrain.map())
 
 
+## Stands the stage's breakables up again, whole and built.
+func rebuild_destructibles() -> void:
+	_host_destructibles(terrain.map())
+	if ctx.destructibles != null:
+		ctx.destructibles.finish_build()
+
+
 func _host_pipe_works(map) -> void:
 	_release_pipe_works()
 	var rows: Array = map.park.get("pipe_rows", []) if "park" in map else []

@@ -23,6 +23,7 @@ const RAM_MIN_PER_CRUISE := 0.85
 const REFUSED_FLOOR := 0.4
 const REFUSED_GAP_S := 3.0
 const CONTACT_M := BALL_RADIUS + 0.5
+const DROP_GAP_M := 0.35
 const HEADING_COS := 0.5
 const JUMP_RESET_M := 20.0
 const CAMP_BASE_HIT := 90.0
@@ -166,6 +167,8 @@ class Piece extends RefCounted:
 	var order := 0
 	var intact := true
 	var refused_at := -1000.0
+	var tint := ""
+	var drop_mps := 0.0
 	var body: StaticBody3D = null
 	var shape: CollisionShape3D = null
 	var mesh: MeshInstance3D = null
@@ -701,6 +704,7 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 	_have_prev = true
 	if _pieces.is_empty():
 		return
+	_land_on(ball_pos, velocity, heft_class, dt)
 	var flat_v := Vector3(velocity.x, 0.0, velocity.z)
 	var flat := flat_v.length()
 	if velocity.is_zero_approx():
@@ -712,7 +716,7 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 	var contacts: Array[Dictionary] = []
 	var effective_heft := mini(TIER_MAX, heft_class + clampi(_swing_heft_bonus, 0, 1))
 	for p in _near(from, ball_pos + motion, reach + BALL_RADIUS):
-		if not p.intact:
+		if not p.intact or p.drop_mps > 0.0:
 			continue
 		if p.max_hp > 0.0:
 			var fraction := _contact_fraction(p, ball_pos, motion)
@@ -942,6 +946,20 @@ func _live_cruise() -> float:
 	if not _cruise_override and is_instance_valid(_tuning):
 		return float(_tuning.f("cruise"))
 	return _cruise
+
+
+# A row's `drop_mps` makes its piece a floor: a ball rolls over it, and one that comes down on it at
+# that speed or faster goes through. A slam reaches it as any blast does.
+func _land_on(ball_pos: Vector3, velocity: Vector3, heft: int, dt: float) -> void:
+	var down := -velocity.y
+	var fall := maxf(0.0, down) * dt * 2.0 + DROP_GAP_M
+	for p in _near(ball_pos, ball_pos, BALL_RADIUS + fall):
+		if not p.intact or p.drop_mps <= 0.0 or down < p.drop_mps:
+			continue
+		var local := p.basis.inverse() * (ball_pos - p.centre)
+		var gap := local.y - p.half.y - BALL_RADIUS
+		if gap >= -BALL_RADIUS and gap <= fall and absf(local.x) <= p.half.x and absf(local.z) <= p.half.z:
+			_shatter(p, _closest(p, ball_pos), Vector3.DOWN, velocity.length(), false, "", heft)
 
 
 func _bar(tier: int) -> float:
@@ -1239,6 +1257,8 @@ func _register(row: Dictionary) -> Piece:
 			p.spin_rate = CAMP_SPIN_RAD_S
 			_animate(p)
 	p.order = _order.size()
+	p.tint = String(row.get("tint", ""))
+	p.drop_mps = float(row.get("drop_mps", 0.0))
 	var box := AABB()
 	var first := true
 	for sx in [-1.0, 1.0]:
@@ -1339,11 +1359,11 @@ func _make_mesh(p: Piece) -> void:
 		var node := MeshInstance3D.new()
 		node.name = "Intact_" + p.id
 		var size := p.half * 2.0
-		var key := "%d:%.3f:%.3f:%.3f" % [p.tier, size.x, size.y, size.z]
+		var key := "%d:%.3f:%.3f:%.3f:%s" % [p.tier, size.x, size.y, size.z, p.tint]
 		if not _piece_meshes.has(key):
-			_piece_meshes[key] = Kit.piece_mesh(p.tier, size)
+			_piece_meshes[key] = Kit.piece_mesh(p.tier, size) if p.tint == "" else Kit.braced_mesh(size, Color(p.tint))
 		node.mesh = _piece_meshes[key]
-		node.material_override = _material
+		node.material_override = _material if p.tint == "" else null
 		node.transform = Transform3D(p.basis, p.centre)
 		if maxf(size.x, maxf(size.y, size.z)) < BIG_EXTENT_M:
 			node.visibility_range_end = VIEW_END_M
