@@ -8,6 +8,7 @@ const Flume := preload("res://src/combat/warden_flume.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
+const Count := preload("res://src/combat/dam_count.gd")
 var t := T.new("dam_warden_test")
 var game
 var writes := 0
@@ -95,11 +96,14 @@ func _run() -> void:
 	t.eq("boiler after second chunk", phases, [[1, 3], [2, 3], [3, 3]])
 	t.check("no draft on the last impact", not game.build.gates.visible and not game.flow.presenting_gates())
 	var dry := true
+	var asked := ""
 	for i in int((DamRide.STILL - 0.1) * Engine.physics_ticks_per_second):
 		await physics_frame
 		dry = dry and not game.flow.ride_carrying()
+		asked += game.flow.objective_text()
 	t.check("the Warden falls and the opening stays empty", not game.build.gates.visible and game.build.gates.keep_clear_rects().is_empty())
 	t.check("no water takes the ball while the wreck lies there", dry)
+	t.eq("and nothing is asked of the player", asked, "")
 	for i in int(0.2 * Engine.physics_ticks_per_second):
 		await physics_frame
 	t.check("choice returns after the quiet", game.flow.presenting_gates() and game.build.gates.visible)
@@ -136,15 +140,17 @@ func _wakes(w) -> void:
 	t.check("a shot from behind the camera starts the fight", game.flow.engaged())
 	w = await _again()
 	_place(1.05, Vector3.FORWARD)
-	p.reset_to(w.family_point_at() + Vector3.FORWARD * 3.0, Vector3.BACK * 12.0)
-	await physics_frame
-	await physics_frame
+	# The drum pays out to the height of a ball that comes under it.
+	p.reset_to(w.mount_driver.crest(w) + Vector3.FORWARD * 4.0, Vector3.BACK * 12.0)
+	for i in hz / 10:
+		await physics_frame
 	t.check("a ball that touches it unseen starts the fight", game.flow.engaged())
 	w = await _again()
+	game.world.locks.lock_state = "armed"
 	_place(1.05, Vector3.BACK)
 	for i in 6:
 		await physics_frame
-	t.check("a ball in the yard that sees it starts the fight", game.flow.engaged(), str(w.family_point_at()))
+	t.check("a ball in the yard that sees it starts the fight, crew job or not", game.flow.engaged(), str(w.family_point_at()))
 
 
 func _place(above: float, look: Vector3, speed := Vector3.ZERO) -> void:
@@ -181,9 +187,10 @@ func _wreck(at: Vector3, speed: Vector3, label: String) -> void:
 		var drum: Vector3 = view.wreck_at()
 		if i > 0.2 * Engine.physics_ticks_per_second:
 			nearest = minf(nearest, drum.distance_to(p.shown_position()))
-		var gap: float = game.camera.global_position.distance_to(drum)
-		if gap >= Winch.WRECK_NEAR and game.camera.is_position_in_frustum(drum):
-			var tall := Dam.CORE_RADIUS / (gap * tan(deg_to_rad(game.camera.fov * 0.5)))
+		var lens := root.get_viewport().get_camera_3d()
+		var gap := lens.global_position.distance_to(drum)
+		if gap >= Winch.WRECK_NEAR and lens.is_position_in_frustum(drum):
+			var tall := Dam.CORE_RADIUS / (gap * tan(deg_to_rad(lens.fov * 0.5)))
 			most = maxf(most, PI * 0.25 * tall * tall * 9.0 / 16.0)
 	t.check(label + ": the wreck never comes down on the ball", nearest > Dam.CORE_RADIUS + 1.0, "%.1f m" % nearest)
 	t.check(label + ": the wreck covers less than a third of the picture", most < 1.0 / 3.0, "%.2f" % most)
@@ -258,7 +265,7 @@ func _roll(w, d, i: int) -> void:
 			break
 	p.source.hold.clear()
 	var label := "ride %d" % (i + 1)
-	t.check(label + " reaches water from rest", arrival >= 16.0, str(arrival))
+	t.check(label + " reaches the water fast enough from rest without boost", arrival >= Count.SKIM, str(arrival))
 	t.check(label + " lift without velocity writes", peak > top * 0.6 and writes == 0, str([peak, writes]))
 	t.check(label + " costs one chunk", (not game.flow.sealed if i == 2 else w.chunks_left() == start - 1), str(p.shown_position()))
 

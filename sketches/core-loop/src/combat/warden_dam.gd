@@ -65,6 +65,8 @@ func install(w) -> void:
 	w.set_meta("engage_radius", 82.0)
 	# The beacon stands between the yard and the gates, right in front of its face.
 	w.set_meta("hides_beacon", true)
+	# An open crew job in the yard does not keep it asleep before a ball that looks at it.
+	w.set_meta("starts_on_sight", true)
 	w.hide_placeholder_body()
 	for child in w.get_children():
 		if child is CollisionShape3D:
@@ -83,9 +85,16 @@ func in_sight_of(w, ball: Vector3) -> bool:
 	return _in_picture(w)
 
 
+# Only the direction counts: the drum drawn at the gates sinks or rises until the picture holds it.
 static func _in_picture(w) -> bool:
 	var camera: Camera3D = w.get_viewport().get_camera_3d()
-	return camera == null or camera.is_position_in_frustum(w.family_point_at())
+	if camera == null:
+		return true
+	var to: Vector3 = w.family_point_at() - camera.global_position
+	var ahead := -camera.global_basis.z
+	var size := camera.get_viewport().get_visible_rect().size
+	var half := atan(tan(deg_to_rad(camera.fov * 0.5)) * size.x / size.y)
+	return absf(Vector2(ahead.x, ahead.z).angle_to(Vector2(to.x, to.z))) < half
 
 
 func jam_gates(seconds: float) -> void:
@@ -180,10 +189,6 @@ func step(w, delta: float) -> void:
 	if absf(offset) > wide or rel.z > Count.RUN + 1.0 or rel.z < -18.0:
 		_leave(w)
 		return
-	# The first ripple reaches a running ball before the falling lip.
-	# No steering force. A crosswise roll stays crosswise.
-	if rel.z < 0.0 and count.time > 1.0 and speed > 8.0 and v.z > 5.0 and speed < 19.0:
-		player.add_external_accel(Vector3(v.x, 0, v.z).normalized() * 38.0)
 	if not sheet_live():
 		return
 	# The breaking wave hits once, where the rim was. The water
@@ -234,10 +239,10 @@ func in_backwash() -> bool:
 
 
 # Whether the ball is on its way back from the doors, for the water in the yard.
-# It ends at the lower lip or once the ball rolls uphill again. The ground alone
+# It ends at the lower lip, once the ball lies still or rolls uphill again. The ground alone
 # turns the ball: nothing here pushes it.
 func _bank(at: Vector3, flat: Vector3) -> void:
-	if absf(at.x) > 48.0 or at.z <= -90.0 or (at.z < -12.0 and flat.z > 10.0):
+	if absf(at.x) > 48.0 or at.z <= -90.0 or (at.z < -12.0 and (flat.z > 10.0 or flat.length() < 1.0)):
 		_returning = false
 	elif at.z >= -10.0:
 		_returning = true

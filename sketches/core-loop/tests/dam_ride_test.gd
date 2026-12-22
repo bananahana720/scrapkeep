@@ -66,7 +66,8 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 	var z := 540.0 if idle else (544.0 if matrix else 581.0)
 	var at: Vector3 = terrain.drop_point(lane, z, player.tuning.RADIUS + 0.05)
 	game.flow.unseal()
-	for i in ceili(DamRide.STILL * hz) + 1:
+	# Off it goes just before the water comes, or the water takes it from rest.
+	for i in floori(DamRide.STILL * hz) - 2:
 		player.reset_to(at)
 		await physics_frame
 	player.reset_to(at, Vector3.BACK * speed)

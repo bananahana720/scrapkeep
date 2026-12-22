@@ -29,7 +29,6 @@ const EYE_WIDE := 1.75
 # Two headlamps on its shoulders, dark until the fight begins.
 const SHOULDER := Vector3(3.9, 4.6, 0.0)
 const LAMP_WIDE := 1.25
-const BEAM_LONG := 26.0
 const BEAM := 2.2
 # The wreck comes down this far to the side of the ball, a little ahead of it, and lies there until the river takes it.
 const FALL_SIDE := 15.0
@@ -46,7 +45,6 @@ var _face := _paint(FACE)
 var _glass := _paint("fff1cf", BEAM)
 var _heads := Node3D.new()
 var _shells: Array[MeshInstance3D] = []
-var _cones: Array[MeshInstance3D] = []
 var _awake := 0.0
 var _clock := 0.0
 var _iron := _paint("283943")
@@ -201,39 +199,12 @@ func _headlamps() -> void:
 	var glass := SphereMesh.new()
 	glass.radius = LAMP_WIDE
 	glass.height = LAMP_WIDE
-	var light := _paint("ffffff")
-	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	light.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	light.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	light.vertex_color_use_as_albedo = true
-	light.cull_mode = BaseMaterial3D.CULL_DISABLED
-	light.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	light.distance_fade_min_distance = 5.0
-	light.distance_fade_max_distance = 14.0
 	for side in [-1.0, 1.0]:
 		var at := Vector3(SHOULDER.x * side, SHOULDER.y, 0.0)
 		_part(_heads, shell, at, _coat).rotation.x = PI * 0.5
 		var pane := _part(_heads, glass, at + Vector3.FORWARD * 0.95, _iron)
 		pane.rotation.x = PI * 0.5
 		_shells.append(pane)
-		_cones.append(_part(_heads, _cone(), at + Vector3.FORWARD * 1.2, light))
-
-
-# A beam that is brightest at the glass and gone at its end.
-static func _cone() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 20:
-		var rim: Array[Vector3] = []
-		for j in [i, i + 1]:
-			var a: float = TAU * j / 20.0
-			rim.append(Vector3(cos(a), sin(a), 0.0))
-		var near := [rim[0] * LAMP_WIDE * 0.8, rim[1] * LAMP_WIDE * 0.8]
-		var far := [rim[0] * 4.0 + Vector3.FORWARD * BEAM_LONG, rim[1] * 4.0 + Vector3.FORWARD * BEAM_LONG]
-		for corner in [[near[0], 0.3], [far[0], 0.0], [near[1], 0.3], [near[1], 0.3], [far[0], 0.0], [far[1], 0.0]]:
-			st.set_color(Color(1.0, 0.93, 0.76, corner[1]))
-			st.add_vertex(corner[0])
-	return st.commit()
 
 
 # The lamps go on with the fight and swing onto the ball.
@@ -250,7 +221,6 @@ func _look_for(w, dt: float) -> void:
 	_glass.emission_energy_multiplier = FlashGuard.emit(BEAM) * _awake
 	for i in 2:
 		_shells[i].material_override = _glass if _awake > 0.0 else _iron
-		_cones[i].visible = _awake > 0.0
 
 
 func _flume(width: float) -> MeshInstance3D:
@@ -470,9 +440,9 @@ func release(root: Node3D, player, events) -> void:
 	var dark := create_tween()
 	dark.tween_interval(FALL_SECONDS + 0.25)
 	for i in 2:
-		dark.tween_callback(_put_out.bind([_shells[i]], _cones[i]))
+		dark.tween_callback(_put_out.bind([_shells[i]]))
 		dark.tween_interval(0.35)
-	dark.tween_callback(_put_out.bind(_eyes, null))
+	dark.tween_callback(_put_out.bind(_eyes))
 	var swept := create_tween()
 	swept.tween_interval(LIES)
 	swept.tween_property(self, "position:y", position.y - 40.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -488,11 +458,9 @@ func _on_flow_changed(state: String) -> void:
 		queue_free()
 
 
-func _put_out(panes: Array, cone) -> void:
+func _put_out(panes: Array) -> void:
 	for pane: MeshInstance3D in panes:
 		pane.material_override = _iron
-	if cone != null:
-		cone.visible = false
 	_play("ride_cable_clink", _core.global_position, 0.7)
 
 

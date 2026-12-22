@@ -7,7 +7,8 @@ const RESET := 3.5
 const HELP := 20.0
 const JAM := 12.0
 const PITCH := 22.0
-const SKIM := 16.0
+# Below what a ball reaches from rest without boost (14), so holding forward is enough to ride.
+const SKIM := 13.0
 const RUN := 34.0
 const LAMP_RUN := 18.0
 const FIRST_LIGHT := 1.7

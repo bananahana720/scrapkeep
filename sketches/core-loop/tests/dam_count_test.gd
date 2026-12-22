@@ -17,8 +17,8 @@ func _initialize() -> void:
 	for i in 16:
 		var roll := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 16) * 14.0 * 0.9
 		t.check("rolling straight clears the mark", not Count.in_splash(Vector3(0, 1, 5) + roll))
-	t.check("15.99 cannot lift", not Count.skims(15.99))
-	t.check("16.01 skims", Count.skims(16.01))
+	t.check("just under the water's speed cannot lift", not Count.skims(Count.SKIM - 0.01))
+	t.check("just over it skims", Count.skims(Count.SKIM + 0.01))
 	quit(t.verdict())
 
 
