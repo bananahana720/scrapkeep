@@ -22,10 +22,10 @@ var _pending := Vector3.INF
 var _jar := false
 
 
-func setup(world, effect: Dictionary) -> void:
+func setup(world, needles: Array, jars := [], throwers := []) -> void:
 	_world = world
 	var points: Array[Vector3] = []
-	for xz in effect.needles:
+	for xz in needles:
 		var point := Vector3(xz[0], world.terrain.height(xz[0], xz[1]), xz[1])
 		points.append(point)
 		if not AppShell.headless():
@@ -36,7 +36,7 @@ func setup(world, effect: Dictionary) -> void:
 	carry = Strike.new(points)
 	_machines = world.contraptions.get(world.ctx.flow.stage())
 	if _machines != null:
-		_machines.bind_strike(carry)
+		_machines.bind_strike(carry, throwers)
 	var events = world.ctx.events
 	events.enemy_struck.connect(_contact)
 	events.player_died.connect(release)
@@ -44,7 +44,7 @@ func setup(world, effect: Dictionary) -> void:
 	events.stage_cleared.connect(release.unbind(1))
 	if is_instance_valid(world.ctx.destructibles):
 		world.ctx.destructibles.jar_smashed.connect(_smash)
-		for xz in effect.get("jars", []):
+		for xz in jars:
 			var at := Vector3(xz[0], world.terrain.height(xz[0], xz[1]) + 2.0, xz[1])
 			_add_jar(world.ctx.destructibles, at)
 	if not AppShell.headless():

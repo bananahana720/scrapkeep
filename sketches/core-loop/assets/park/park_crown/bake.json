@@ -52,7 +52,7 @@
     "min": -12.0
   },
   "map": "park_crown",
-  "park_sha256": "08546ff43399c29c98e62ccbb3cadd47d07d02f19e28150f34d1a057a27d1fc1",
+  "park_sha256": "e504082292856a7b8e1bb816eadc461ab7eb5f98a59f7ee655b0a8dde0970a86",
   "schema": "scrapkeep-park-bake/1",
   "tool_sha256": "0d9fe87a7a3a52f192431be90cdcba84398217b19baa06c957b7683e4efea636"
 }

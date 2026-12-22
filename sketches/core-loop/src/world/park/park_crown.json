@@ -7628,6 +7628,11 @@
      [-6, -240], [6, -240], [14, -172], [-5, -172],
      [6, 92], [-14, 138], [5, 138]
     ],
+    "throwers": [
+     {"id": "thrower_landing", "wants": "strike_once"},
+     {"id": "thrower_yard", "wants": "strike"},
+     {"id": "thrower_drum", "wants": "strike"}
+    ],
     "jars": [[16, 160], [27, 160], [38, 160]]
    },
    "route_change": {

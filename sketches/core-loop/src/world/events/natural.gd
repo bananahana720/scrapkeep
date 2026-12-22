@@ -132,7 +132,7 @@ func setup(world_ref) -> void:
 		if row.effect.has("needles"):
 			field = StrikeField.new()
 			add_child(field)
-			field.setup(world, row.effect)
+			field.setup(world, row.effect.needles, row.effect.get("jars", []), row.effect.get("throwers", []))
 		_adopt_row(row, planned[row.id])
 	_plan_marks(planned)
 	hits_enemies = HazardHits.applies_to(world.ctx.get("run"))

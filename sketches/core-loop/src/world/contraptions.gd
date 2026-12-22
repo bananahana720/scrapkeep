@@ -666,15 +666,20 @@ func _setup_caches() -> void:
 			_cache_rules.ctx.codex.declare(d["spec"]["codex"])
 
 
-func bind_strike(strike) -> void:
+func bind_strike(strike, throwers := []) -> void:
 	_strike = strike
+	var requests := {}
+	for row in throwers:
+		requests[row.id] = row.wants
+	for l in launchers:
+		l.wants = l.spec.get("wants", requests.get(l.spec.id, ""))
 
 
 func _next_thrower(ball: Vector3, dark_only := false) -> Dictionary:
 	var next := {}
 	var distance := INF
 	for l in launchers:
-		if l.spec.get("wants", "") not in ["strike", "strike_once"]:
+		if l.wants not in ["strike", "strike_once"]:
 			continue
 		if dark_only and _strike.powered(l.spec.id):
 			continue
@@ -906,7 +911,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var what: String = l["cycle"].step(delta)
 		if what == "charging":
 			facts.append({"kind": "fact", "fact": "launcher_charging", "at": l["mouth"]})
-		var wants := String(l.spec.get("wants", ""))
+		var wants := String(l.get("wants", ""))
 		var powered: bool = wants.is_empty() or (_strike != null and _strike.powered(l.spec.id))
 		_needle(l["needle"], l["cycle"].gauge() if powered else 0.0)
 		if not wants.is_empty():
