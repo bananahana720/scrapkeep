@@ -29,7 +29,9 @@ Tap 1 to pick Sable, then choose a kit by number. Move with WASD. Shift boosts a
 Hold keys or LMB, RMB, MMB for seconds. Use + to combine. Tap releases after 0.1 s.
 Use "click 300 280" in screen pixels. Look uses degrees right/down. Use --debug on act for ball position.
 Start accepts --save <folder or reach name> and --size 1600x900. Only a copy is used.
-Start accepts --yard heat for a grey test yard above the park, or --yard <name> for the ground in artifacts/local/grounds.
+Start accepts --yard heat for a grey test yard above the park, --yard round to roll beside the great ball, --yard climb
+to push it uphill, or --yard <name> for the ground in artifacts/local/grounds. In a yard 0 starts again, 9 changes the lane,
+8 the ground.
 In a yard, tap 0 to start over and 9 for the next lane.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.

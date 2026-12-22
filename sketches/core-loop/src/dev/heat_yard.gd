@@ -75,6 +75,7 @@ var _shell_look: ShaderMaterial
 var _sparks: GPUParticles3D
 var _trail: GPUParticles3D
 var _lights: Array = []
+var _sky: MeshInstance3D
 var _was := {}
 var _flight := {}
 var _ready_in := 60
@@ -90,14 +91,15 @@ func _physics_process(_delta: float) -> void:
 		return
 	for key in [KEY_0, KEY_9, KEY_8]:
 		var down := Input.is_physical_key_pressed(key)
-		if down and not _was.get(key, false):
+		var fresh: bool = down and not _was.get(key, false)
+		_was[key] = down
+		if fresh:
 			if key == KEY_8:
 				_next_ground()
 				return
 			if key == KEY_9:
 				lane = (lane + 1) % starts.size()
 			place()
-		_was[key] = down
 	if to_local(game.player.shown_position()).y < -60.0:
 		place()
 	_measure()
@@ -134,9 +136,9 @@ func _next_ground() -> void:
 
 
 func _build() -> void:
-	var rows := _lay()
 	works = HeatWorks.new()
 	add_child(works)
+	var rows := _lay()
 	# HeatWorks speaks world metres, the yard is only moved up.
 	works.setup(game.player, rows.map(_lifted))
 	for r in works.rows:
@@ -344,6 +346,10 @@ static func _cloud(count: int, life: float, size: Vector2, color: Color, fade: C
 	ramp.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
 	soft.gradient = ramp
 	look.albedo_texture = soft
+	# Thin close to the eye, so that no cloud ever covers the picture.
+	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	look.distance_fade_min_distance = 5.0
+	look.distance_fade_max_distance = 26.0
 	quad.material = look
 	out.draw_pass_1 = quad
 	var way := ParticleProcessMaterial.new()
@@ -437,17 +443,29 @@ static func heat_colour(value: float) -> Color:
 func _night() -> void:
 	process_priority = 1000
 	_lights = game.find_children("*", "DirectionalLight3D", true, false)
+	_sky = MeshInstance3D.new()
+	var dome := SphereMesh.new()
+	dome.radius = game.camera.cam.far * 0.9
+	dome.height = dome.radius * 2.0
+	_sky.mesh = dome
+	var look := ShaderMaterial.new()
+	look.shader = Shader.new()
+	look.shader.code = "shader_type spatial;\nrender_mode unshaded, cull_front, fog_disabled, shadows_disabled;\nvarying vec3 d;\nfloat h(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); }\nvoid vertex() { d = VERTEX; }\nvoid fragment() {\n\tvec3 n = normalize(d);\n\tvec3 c = floor(n * 90.0);\n\tfloat star = step(0.996, h(c)) * smoothstep(0.35, 0.0, length(fract(n * 90.0) - 0.5));\n\tALBEDO = mix(vec3(0.030, 0.034, 0.062), vec3(0.004, 0.007, 0.022), smoothstep(-0.05, 0.5, n.y)) + vec3(0.7, 0.75, 0.9) * star * smoothstep(0.0, 0.3, n.y);\n}"
+	_sky.material_override = look
+	_sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_sky)
+	_sky.top_level = true
 
 
 func _darken() -> void:
 	for light in _lights:
 		if is_instance_valid(light):
-			light.light_energy = 0.10
+			light.light_energy = 0.34
 			light.light_color = Color(0.55, 0.66, 1.0)
 	var air: Environment = game.ctx.terrain.environment
 	if air != null:
 		air.ambient_light_color = Color(0.45, 0.55, 0.9)
-		air.ambient_light_energy = 0.12
+		air.ambient_light_energy = 0.3
 		air.background_energy_multiplier = 0.05
 		air.fog_light_energy = 0.03
 		air.background_mode = Environment.BG_COLOR
@@ -460,11 +478,12 @@ func _process(_delta: float) -> void:
 		return
 	_darken()
 	var at: Vector3 = game.player.shown_position()
+	_sky.global_position = game.camera.cam.global_position
 	var heat := works.glow.value
 	var colour := heat_colour(heat)
 	_lamp.global_position = at + Vector3.UP * 1.5
-	_lamp.light_color = colour
-	_lamp.light_energy = heat * 7.0
+	_lamp.light_color = Color(1.0, 0.9, 0.75).lerp(colour, clampf(heat * 4.0, 0.0, 1.0))
+	_lamp.light_energy = maxf(1.2, heat * 7.0)
 	_shell.global_position = at
 	_shell_look.set_shader_parameter("hot", Color(colour, minf(1.0, heat)))
 	_sparks.global_position = at

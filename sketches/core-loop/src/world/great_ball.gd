@@ -1,7 +1,7 @@
 extends Node3D
 # A stone ball as big as a house on its round (great_path.gd). One side has worn flat, so it dips and knocks twice each
 # time it comes over that side. What it means for whoever is near: it throws you off its way, it can be leant on when it
-# is slow, and the air behind it carries you along.
+# is slow, and the air beside and behind it carries you along.
 
 const GreatPath := preload("res://src/world/great_path.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -24,11 +24,16 @@ const THROW_AHEAD_S := 0.08
 const THROW_REST_S := 0.9
 const THROW_SIDE := 17.0
 const THROW_UP := 15.0
-const WAKE_NEAR := 4.0
-const WAKE_FAR := 44.0
-const WAKE_WIDE := 11.0
+# From beside it to far behind it, measured from its middle.
+const WAKE_NEAR := -4.0
+const WAKE_FAR := 56.0
+const WAKE_WIDE := 16.0
 const WAKE_GRIP := 1.4
 const WAKE_MOST := 30.0
+# Well behind it the air also closes in, so the wake goes round a bend with you in it. Any steering beats it.
+const WAKE_CLOSE_FROM := 18.0
+const WAKE_CLOSE := 0.9
+const WAKE_CLOSE_MOST := 9.0
 
 var path := GreatPath.new()
 var clock := 0.0
@@ -121,7 +126,7 @@ func _step_ball(delta: float) -> void:
 		struck.emit(way * now.speed * 0.6 + side * THROW_SIDE + Vector3.UP * THROW_UP)
 		return
 	var behind := -off.dot(way)
-	if behind < WAKE_NEAR + RADIUS or behind > WAKE_FAR + RADIUS:
+	if behind < WAKE_NEAR or behind > WAKE_FAR:
 		return
 	# The air follows the way the ball has rolled, round the bends.
 	var then := path.where(maxf(0.0, clock - behind / maxf(now.speed, 1.0)))
@@ -129,7 +134,11 @@ func _step_ball(delta: float) -> void:
 	var along: Vector3 = global_basis * then.way
 	var beside: Vector3 = ball.ball_position() - here
 	beside -= along * beside.dot(along)
-	if Vector2(beside.x, beside.z).length() > WAKE_WIDE or beside.y > RADIUS * 2.0:
+	var out := Vector3(beside.x, 0.0, beside.z)
+	if out.length() > WAKE_WIDE or beside.y > RADIUS * 2.0:
 		return
 	in_wake = true
-	ball.add_external_accel(along * clampf((now.speed - velocity.dot(along)) * WAKE_GRIP, 0.0, WAKE_MOST))
+	var pull := along * clampf((now.speed - velocity.dot(along)) * WAKE_GRIP, 0.0, WAKE_MOST)
+	if behind > WAKE_CLOSE_FROM:
+		pull -= (out * WAKE_CLOSE).limit_length(WAKE_CLOSE_MOST)
+	ball.add_external_accel(pull)
