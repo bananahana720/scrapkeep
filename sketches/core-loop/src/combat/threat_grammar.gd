@@ -57,6 +57,7 @@ const EDGE_MAX := 0.22
 const TRACE_DASH := 0.7
 const TRACE_HALF := 0.07
 const RAIL := 0.25
+const AIM_STEP := 2.5
 const CAP := RAIL * 2.0
 const DASH_HALF := RAIL * 1.4
 const SHELL_EDGE := 0.6
@@ -423,6 +424,74 @@ static func static_marks(d: Dictionary) -> Array:
 
 static func all_marks(d: Dictionary) -> Array:
 	return marks(d, false) + marks(d, true)
+
+
+# While a machine still aims, its mark is the bare edge. It moves every tick, so it is laid straight on
+# the ground here and skips the fitting a resting mark gets.
+static func aim_marks(d: Dictionary, ground: Callable, lift: float) -> Array:
+	var alpha := hostile_edge_alpha() if stance(d["tone"]) == "hostile" else EDGE_ALPHA
+	var half := (RAIL if d["form"] == "lane" else edge_width(d) * 0.5)
+	var under := PackedVector3Array()
+	var line := PackedVector3Array()
+	for run: PackedVector3Array in _aim_runs(d):
+		_ribbon(under, run, half + UNDERLAY * 0.5, ground, lift)
+		_ribbon(line, run, half, ground, lift + 0.02)
+	var out := [_mark("edge_under", "under", Color(Palette.CHARCOAL, UNDERLAY_ALPHA), under), _mark("edge", "base", Color(d["tone"], alpha), line)]
+	for m in out:
+		m["abs"] = true
+	return out
+
+
+# The outline as lines with a point every AIM_STEP metres.
+static func _aim_runs(d: Dictionary) -> Array:
+	var c: Vector3 = d["centre"]
+	var runs := []
+	if d["form"] == "lane":
+		var half: float = d["half_width"]
+		var back := -float(d["back"])
+		var length: float = d["length"]
+		for ends in [[back, -half, length, -half], [back, half, length, half], [length, -half, length, half]]:
+			runs.append(_aim_run(_lane_at(d, ends[0], ends[1]), _lane_at(d, ends[2], ends[3])))
+		return runs
+	var a0: float = d["a0"]
+	var a1: float = d["a1"]
+	for r: float in [d["r_in"], d["r_out"]]:
+		if r <= 0.05:
+			continue
+		var n := maxi(12, ceili(absf(a1 - a0) * r / AIM_STEP))
+		var run := PackedVector3Array()
+		for i in n + 1:
+			run.append(_at(c, lerpf(a0, a1, float(i) / n), r))
+		runs.append(run)
+	if not is_full(d):
+		for a: float in [a0, a1]:
+			runs.append(_aim_run(_at(c, a, d["r_in"]), _at(c, a, d["r_out"])))
+	return runs
+
+
+static func _aim_run(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var n := maxi(1, ceili(from.distance_to(to) / AIM_STEP))
+	var run := PackedVector3Array()
+	for i in n + 1:
+		run.append(from.lerp(to, float(i) / n))
+	return run
+
+
+static func _ribbon(tris: PackedVector3Array, run: PackedVector3Array, half: float, ground: Callable, lift: float) -> void:
+	var last := run.size() - 1
+	var left := Vector3.ZERO
+	var right := Vector3.ZERO
+	for i in last + 1:
+		var way := (run[mini(i + 1, last)] - run[maxi(i - 1, 0)]).slide(Vector3.UP).normalized()
+		var side := way.cross(Vector3.UP) * half
+		var y: float = ground.call(run[i]) + lift
+		var l := Vector3(run[i].x - side.x, y, run[i].z - side.z)
+		var r := Vector3(run[i].x + side.x, y, run[i].z + side.z)
+		if i > 0:
+			for p: Vector3 in [left, l, r, left, r, right]:
+				tris.append(p)
+		left = l
+		right = r
 
 
 static func roles(d: Dictionary) -> Array:
