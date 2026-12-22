@@ -23,7 +23,7 @@ const LANDFORMS := ["slot_canyon", "arroyo", "dry_wash", "slickrock", "canal", "
 const SOCIETIES := ["none", "hohokam", "ancestral_puebloan", "mining", "dam_era", "fleet", "ancient", "net_weaver"]
 const VERBS := ["roll", "pump", "grind", "launch", "drop", "swing", "glide", "lift", "bank", "slam", "cast"]
 const STAMPS := ["", "wash", "channel", "ridge", "mesa", "butte", "spire", "bowl", "terrace", "crater",
-	"sinkhole", "ramp", "talus_ramp", "talus_mesa", "plateau"]
+	"sinkhole", "ramp", "talus_ramp", "talus_mesa", "plateau", "catch"]
 const BUDGETS := ["landform", "park_large", "hero_landmark", "detail"]
 const LANDMARK_KINDS := ["dam", "penstock_tower", "headframe", "sinkhole", "sky_island", "spire"]
 const LIGHTS := ["ancient_beam", ""]
@@ -128,6 +128,8 @@ const PARK_FIELDS := {
 const FITS := ["seat", "tile", "drape"]
 const COVERS := ["hard", "soft", "surface"]
 const CLEAR_VIEW_FIELDS := {"depth_m": "n", "half_width_m": "n"}
+# A landing curve (stamp "catch"): size[1] is the height of its edge; the slopes are rise over run at its foot and edge.
+const CATCH_FIELDS := {"drop": "n", "foot_slope": "n", "edge_slope": "n"}
 const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
@@ -549,12 +551,18 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		_add(out, id, "enum", "cover %s is not in its list" % str(row["cover"]))
 	if row.has("off_spine") and not row["off_spine"] is bool:
 		_add(out, id, "type", "off_spine %s is no bool" % str(row["off_spine"]))
+	if row.has("roped") and not row["roped"] is bool:
+		_add(out, id, "type", "roped %s is no bool" % str(row["roped"]))
 	if row.has("lip_lamps") and not row["lip_lamps"] is bool:
 		_add(out, id, "type", "lip_lamps %s is no bool" % str(row["lip_lamps"]))
 	if row.has("clear_view"):
 		if _fields(out, id, row["clear_view"], CLEAR_VIEW_FIELDS) \
 				and (float(row["clear_view"]["depth_m"]) <= 0.0 or float(row["clear_view"]["half_width_m"]) <= 0.0):
 			_add(out, id, "clear_view", "clear_view needs a depth_m and half_width_m above 0")
+	if (row["stamp"] == "catch") != row.has("catch"):
+		_add(out, id, "catch", "the catch stamp and the catch field need each other")
+	elif row.has("catch"):
+		_fields(out, id, row["catch"], CATCH_FIELDS)
 	if row.has("music_layer"):
 		var layer = row["music_layer"]
 		if not layer is String or not String(layer).begins_with(MUSIC_LAYER_PREFIX) or not EventKinds.WORLD_ROWS.has(layer):
