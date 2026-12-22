@@ -17,6 +17,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { copySave } from "../scripts/lib/play-runtime.mjs";
 import { privateSink } from "../scripts/lib/film-sink.mjs";
 import { parseInputs } from "../scripts/lib/play-input.mjs";
+import { frames } from "../scripts/lib/play-movie.mjs";
 
 test("chords preserve shared keys and spread a look over the requested frames", () => {
   assert.deepEqual(
@@ -150,4 +151,25 @@ test("save copies are independent and exclude links, logs and graphics caches", 
     writeFileSync(path.join(target, "run.json"), "changed");
     assert.equal(readFileSync(path.join(source, "run.json"), "utf8"), "original");
     for (const name of [...discarded, "link"]) assert.ok(!existsSync(path.join(target, name)));
+  }));
+
+test("a picture that is still being written waits for the next look", () =>
+  inTemporaryFolder("movie-test-", (dir) => {
+    const header = Buffer.alloc(332);
+    header.writeUInt32LE(48000, 308);
+    header.writeUInt16LE(16, 318);
+    header.write("movi", 328);
+    const chunk = (id, bytes, size = bytes.length) => {
+      const head = Buffer.alloc(8);
+      head.write(id);
+      head.writeUInt32LE(size, 4);
+      return Buffer.concat([head, bytes]);
+    };
+    const whole = [chunk("01wb", Buffer.alloc(4)), chunk("00db", Buffer.from("first picture!"))];
+    const cut = [chunk("01wb", Buffer.alloc(4)), chunk("00db", Buffer.from("half"), 20)];
+    writeFileSync(path.join(dir, "play.avi"), Buffer.concat([header, ...whole, ...cut]));
+    const seen = frames(dir);
+    assert.equal(seen.total, 1);
+    assert.equal(seen.pos, 332 + Buffer.concat(whole).length);
+    assert.equal(readFileSync(seen.final, "utf8"), "first picture!");
   }));
