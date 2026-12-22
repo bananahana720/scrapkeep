@@ -8,6 +8,8 @@ uniform float rim;
 uniform float seconds;
 uniform float open_heat;
 uniform float brightness;
+// Dry ground: centre in the bowl, then radius.
+uniform vec3 dry;
 varying vec2 bowl;
 
 float hash21(vec2 p) {
@@ -34,6 +36,7 @@ void vertex() {
 
 void fragment() {
 	if (!IN_SHADOW_PASS && (VERTEX.z > -0.45 || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
+	if (length(bowl - dry.xy) < dry.z) { discard; }
 	float radius = max(1.0, length(bowl));
 	float drop = rim - radius;
 	vec2 radial = bowl / radius;

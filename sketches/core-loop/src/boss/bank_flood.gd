@@ -8,6 +8,7 @@ const Pour := preload("res://assets/park/foundry_pour.gdshader")
 @onready var _iron := MeshInstance3D.new()
 @onready var _material := ShaderMaterial.new()
 var _glow: OmniLight3D
+var _dry := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -51,8 +52,16 @@ func land() -> void:
 	_iron.show()
 
 
+# The metal runs off round the wreck and leaves dry ground there. Paint and burn share the circle.
+func part(at: Vector3, radius: float) -> void:
+	_dry = Vector3(at.x - centre.x, at.z - centre.z, radius)
+	_material.set_shader_parameter("dry", _dry)
+
+
 # Leave the tail of the cooling animation on the bank after it is safe.
 func contains(point: Vector3) -> bool:
+	if Vector2(point.x - centre.x - _dry.x, point.z - centre.z - _dry.y).length() < _dry.z:
+		return false
 	return age < warn_seconds + live_seconds - 0.7 and super(point)
 
 

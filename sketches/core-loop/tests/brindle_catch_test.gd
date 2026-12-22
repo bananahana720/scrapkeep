@@ -86,7 +86,7 @@ func _crash() -> void:
 	_t.check("a charge leaves a bearing on the hull", target.size() == 1 and target[0].at == _boss.ship.hull.global_position)
 	_boss.works.score(3, _boss.ship.global_position)
 	for tween in get_processed_tweens():
-		tween.custom_step(0.6)
+		tween.custom_step(1.6)
 	_t.check("one shoe breaks free per crash", plates.size() == 6 and plates.filter(func(p): return p.visible).size() == 5)
 
 

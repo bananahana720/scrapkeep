@@ -28,7 +28,11 @@ const INTRO_SECONDS := 3.0
 const HULL_PLATING := 110.0
 const CLASH_PUNCH := 150.0
 const CLASH_STUN := 2.0
-const WALL_STUN := 2.6
+# A ball that saw the crash from the far bank rolls 40 m to him inside this window.
+const WALL_STUN := 3.6
+# Slag keeps this far from him while he is open, and his next lane waits until he has shut.
+const OPEN_DRY_R := 14.0
+const SHUT_BEAT := 0.5
 const CAP_MULT := 1.5
 const CONTACT_KINDS := ["stomp", "ram", "slam"]
 const CAP_KINDS := ["stomp", "slam"]

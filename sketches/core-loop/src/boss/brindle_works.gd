@@ -126,8 +126,9 @@ func score(phase: int, at: Vector3, part := "cockpit") -> void:
 	if phase in [1, 3] and _lighting != null:
 		_lighting.fracture(hits)
 	if phase == 3:
+		# No steam at the furnace here: it would hide the plate that flies off.
 		_burst.call(self, "slam_ring", at, 28)
-		_burst.call(self, "steam_puff", mouth(), 22)
+		_burst.call(self, "slam_dust", at, 18)
 	_burst.call(self, "brass_spark", at, 24)
 	_idle = 0.0
 	if _audio != null:
@@ -487,6 +488,43 @@ func obstacle(from: Vector3, heading: Vector3, bow: float, length: float, width:
 			length = distance
 			first = {"part": jib, "distance": distance, "at": p}
 	return first
+
+
+static func travel_to_rim(arena, from: Vector3, heading: Vector3) -> float:
+	var p := Vector2(from.x - arena.global_position.x, from.z - arena.global_position.z)
+	var d := Vector2(heading.x, heading.z)
+	var b := p.dot(d)
+	var c := p.length_squared() - Rules.CHARGE_STOP_R * Rules.CHARGE_STOP_R
+	return maxf(0.0, -b + sqrt(maxf(0.0, b * b - c)))
+
+
+# Where a run may end: never with the hull inside a ramp, a kicker or a mast. He runs on past one
+# if the bowl leaves room, or pulls up in front of it.
+static func pull_up(arena, from: Vector3, heading: Vector3, length: float, half: Vector2, shortest: float, longest: float) -> float:
+	for step in 40:
+		for candidate: float in [length + step, length - step]:
+			if candidate >= shortest and candidate <= longest and arena.stands_clear(from + heading * candidate, heading, half):
+				return candidate
+	return length
+
+
+# A run at the wall keeps the wall: it digs in up to two metres deeper or swings its line a little.
+static func clear_wall(arena, from: Vector3, heading: Vector3, half: Vector2) -> Dictionary:
+	for step in 13:
+		for side: float in [1.0, -1.0]:
+			var turned := heading.rotated(Vector3.UP, deg_to_rad(side * step * 2.0))
+			for deeper in 3:
+				var length: float = travel_to_rim(arena, from, turned) + deeper
+				if arena.stands_clear(from + turned * length, turned, half):
+					return {"heading": turned, "length": length}
+	return {"heading": heading, "length": travel_to_rim(arena, from, heading)}
+
+
+# Asks still open in this phase: loads, wheels or crashes.
+func tally(phase: int) -> Dictionary:
+	if phase < 1 or phase >= QUOTAS.size():
+		return {}
+	return {"of": QUOTAS[phase], "left": QUOTAS[phase] - hits}
 
 
 func crush(obstacle_hit: Dictionary) -> void:
