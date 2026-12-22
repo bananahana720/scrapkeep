@@ -39,6 +39,7 @@ func _initialize() -> void:
 	var reach := _reachable(t)
 	_check_enemies(t, reach)
 	_check_never(t, reach)
+	_check_retired(t)
 	_check_combat_detectors(t)
 	_check_world(t)
 	_check_bosses(t)
@@ -133,7 +134,25 @@ func _check_never(t, reach: Dictionary) -> void:
 	for kind in NEVER_SPAWNS:
 		t.check("never spawns " + kind, Roster.has(kind) and not reach.has(kind), "no table, site or summon reaches it")
 	for kind in Roster.ROWS:
-		t.check("accounted " + kind, reach.has(kind) or kind in NEVER_SPAWNS, "reachable, or listed as never spawning")
+		t.check("accounted " + kind, reach.has(kind) or kind in NEVER_SPAWNS or kind in Roster.homeless(),
+			"reachable, listed as never spawning, or a machine with no world")
+
+
+# A machine no park sends must not sit in the logbook as something still to meet, and a player
+# who met it keeps the entry.
+func _check_retired(t) -> void:
+	var codex = load("res://src/core/codex.gd").new()
+	for entry in CombatCodex.all():
+		codex.declare(entry)
+	var homeless := Roster.homeless()
+	var retired: Array = CombatCodex.DETECTORS.keys().filter(func(id: String) -> bool: return CombatCodex.DETECTORS[id]["kind"] in homeless)
+	var listed := func() -> Array: return codex.entries("enemy").map(func(e: Dictionary) -> String: return e["id"])
+	var shown: Array = retired.filter(func(id: String) -> bool: return id in listed.call())
+	t.check("no unmet entry for a machine with no world", not retired.is_empty() and shown.is_empty(), "%d such entries, shown %s" % [retired.size(), shown])
+	t.check("the other machines' entries stay listed", listed.call().size() == CombatCodex.all().size() - retired.size())
+	codex.mark_known(retired[0])
+	t.check("an entry already earned stays", retired[0] in listed.call(), str(retired[0]))
+	codex.free()
 
 
 func _check_combat_detectors(t) -> void:

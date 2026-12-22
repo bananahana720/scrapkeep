@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Roster := preload("res://src/combat/roster.gd")
 const CATEGORY := "enemy"
 const OWNER := "A combat"
 
@@ -466,8 +467,10 @@ static func flavour_ids() -> Array:
 
 static func all() -> Array:
 	var out := []
+	var homeless := Roster.homeless()
 	for row in ENTRIES:
 		var entry: Dictionary = row.duplicate()
+		entry["retired"] = String(DETECTORS.get(row["id"], {}).get("kind", "")) in homeless
 		entry["category"] = CATEGORY
 		entry["owner"] = OWNER
 		entry["participants"] = ["player"]
