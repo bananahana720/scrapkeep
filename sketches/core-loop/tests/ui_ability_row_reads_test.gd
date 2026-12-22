@@ -17,16 +17,19 @@ const T := preload("res://tests/support/t.gd")
 #      never fades out; after it, the plates go;
 #   d  the chain counter's links, times sign and two digits fit its box, and its text is still
 #      the count;
-#   e  the notes' ultimate key wears the meter arc, inside its tile.
+#   e  the notes' ultimate key wears the meter arc, inside its tile;
+#   f  a tool that calls grows without ever covering its neighbour.
 
 var _t := T.new("ui_ability_row_reads_test")
 
 
 func _initialize() -> void:
+	await process_frame
 	_reasons()
 	_set_piece()
 	_chain()
 	_notes_arc()
+	_no_overlap()
 	quit(_t.verdict())
 
 
@@ -109,3 +112,24 @@ func _notes_arc() -> void:
 	var side_room := 6.0 + ControlsDiagram.ICON * 0.5
 	_t.check("e: the arc stays inside its tile", reach <= minf(top_room, side_room), "reach %.1f, room %.1f" % [reach, minf(top_room, side_room)])
 	diagram.free()
+
+
+func _no_overlap() -> void:
+	var state := AbilityState.new()
+	var bar := AbilityBar.new()
+	root.add_child(bar)
+	bar.slots = state.slots()
+	bar.resting = false
+	var names := bar.slots.map(AbilityBar.slot_name)
+	for i in 60:
+		bar.step(1.0 / 60.0)
+	var worst := INF
+	for i in 40:
+		if i == 5:
+			for entry in bar.slots:
+				entry["selected"] = not entry.get("selected", false)
+		bar.step(1.0 / 60.0)
+		for n in names.size() - 1:
+			worst = minf(worst, bar.socket_on_screen(names[n + 1]).position.x - bar.socket_on_screen(names[n]).end.x)
+	_t.check("f: growing discs keep clear of each other", names.size() > 1 and worst > 0.0, "%d tools, least gap %.1f px" % [names.size(), worst])
+	bar.free()

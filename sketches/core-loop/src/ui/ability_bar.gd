@@ -40,7 +40,6 @@ const REST_SCALE := 0.8
 const FACE := 0.94
 const FACE_IN_RIM := 0.76
 const PICTURE := 0.58
-const PLACE_RATE := 14.0
 const COME_S := 0.10
 const LEAVE_S := 0.35
 
@@ -132,7 +131,7 @@ func _step_presence(delta: float) -> void:
 		_stay[name] = maxf(0.0, left - delta)
 		_there[name] = now
 		moved = moved or now != was
-	moved = _step_places(delta) or moved
+	moved = _step_places() or moved
 	var keys := move_toward(_keys, 1.0 if resting else 0.0, delta / LEAVE_S)
 	moved = moved or keys != _keys
 	_keys = keys
@@ -140,17 +139,15 @@ func _step_presence(delta: float) -> void:
 		queue_redraw()
 
 
-func _step_places(delta: float) -> bool:
+func _step_places() -> bool:
 	var moved := false
 	var x := 0.0
 	for entry in slots:
 		var name := slot_name(entry)
 		var side: float = SLOT * (CHIP_SCALE if is_chip(entry) else 1.0)
 		var width := side * tool_scale(name)
-		var to := x + (width - side) * 0.5
-		var now: float = to if not _called_x.has(name) or reduced_motion else lerpf(_called_x[name], to, 1.0 - exp(-PLACE_RATE * delta))
-		if absf(now - to) < 0.2:
-			now = to
+		# The place follows the size at once: a disc that grew first would cover its neighbour.
+		var now := x + (width - side) * 0.5
 		moved = moved or now != _called_x.get(name, INF)
 		_called_x[name] = now
 		x += width + GAP * 0.6
