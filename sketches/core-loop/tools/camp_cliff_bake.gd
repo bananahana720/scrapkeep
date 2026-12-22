@@ -23,7 +23,10 @@ const THREADS := 7
 const SOLID_M := 192.0
 const SOLID_SIDE := 385
 const STREWN := 60000
-const BRUSH := 260
+# Tries for the small stones the ball pushed aside, all within this far of the middle.
+const PUSHED := 170000
+const PUSHED_M := 92.0
+const BRUSH := 760
 
 
 func _initialize() -> void:
@@ -78,6 +81,7 @@ func _initialize() -> void:
 	var stones: Array[PackedFloat32Array] = ParkRubble.new(ground, _nothing_built(), "camp").lay([]).filter(
 		func(stone: PackedFloat32Array) -> bool: return Vector2(stone[0], stone[2]).length() < 230.0)
 	_strew(ground, stones)
+	_push_aside(stones)
 	var brush := _sow()
 	DirAccess.remove_absolute(DIR + "/graph.bin")
 	var wrong := ResourceSaver.save(pack, DIR + "/cliffs.res", ResourceSaver.FLAG_COMPRESS)
@@ -136,6 +140,29 @@ static func _strew(ground: CliffShape.Ground, stones: Array[PackedFloat32Array])
 		stones.append(PackedFloat32Array([x, y - size * rng.randf_range(0.10, 0.22), z, size, kind, rng.randf()]))
 
 
+# Along every rut and wheel mark lie the small stones that rolling squeezed out of it.
+static func _push_aside(stones: Array[PackedFloat32Array]) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SALT + 7
+	var lumps := FastNoiseLite.new()
+	lumps.seed = SALT + 7
+	lumps.frequency = 0.09
+	var marks := Image.load_from_file(ProjectSettings.globalize_path(DIR + "/marks.png"))
+	var fine := _solid()
+	for k in PUSHED:
+		var x := rng.randf_range(-PUSHED_M, PUSHED_M)
+		var z := rng.randf_range(-PUSHED_M, PUSHED_M)
+		var mark := marks.get_pixel(int((x + 128.0) * 8.0), int((z + 128.0) * 8.0))
+		if mark.r < 0.015 or mark.r > 0.30 or mark.b > 0.6 or rng.randf() > 0.42 * smoothstep(-0.35, 0.5, lumps.get_noise_2d(x, z)):
+			continue
+		var i := int(x + SOLID_M)
+		var j := int(z + SOLID_M)
+		var at := j * SOLID_SIDE + i
+		var y := lerpf(lerpf(fine[at], fine[at + 1], x + SOLID_M - i), lerpf(fine[at + SOLID_SIDE], fine[at + SOLID_SIDE + 1], x + SOLID_M - i), z + SOLID_M - j)
+		var size := clampf(0.055 / pow(rng.randf_range(0.02, 1.0), 0.45), 0.055, 0.26)
+		stones.append(PackedFloat32Array([x, y - size * 0.2, z, size, rng.randi_range(4, 7), rng.randf()]))
+
+
 # Sagebrush, rabbitbrush and bunchgrass in loose patches, thickest at the bank and by the wash, none where the ball rolls.
 static func _sow() -> Array:
 	var rng := RandomNumberGenerator.new()
@@ -165,7 +192,7 @@ static func _sow() -> Array:
 				clear = clear and at.distance_to(Vector2(row[1], row[2])) > 3.4 * float(row[4])
 			if not clear or mark.r > 0.10 or lean > 0.5 or mark.b > 0.5:
 				continue
-			if rng.randf() > 0.35 + 0.65 * smoothstep(45.0, 85.0, at.length()):
+			if rng.randf() > 0.42 + 0.58 * smoothstep(38.0, 80.0, at.length()):
 				continue
 			var bush := "rabbitbrush" if many % 3 == 0 else "sagebrush"
 			var kind := bush if sage and k % 3 != 1 else "bunchgrass"

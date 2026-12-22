@@ -57,11 +57,13 @@ void fragment() {
 		stones.ah.rgb *= stone_tint;
 		s = world_blend(s, stones, loose * (0.42 + 0.9 * stones.ah.a));
 	}
-	float damp = mark.b * inside;
+	float damp = clamp(mark.b * inside + 0.10 * grit * step(0.3, mark.b), 0.0, 1.0);
+	float water = smoothstep(0.80, 0.85, damp);
+	float wet = smoothstep(0.50, 0.78, damp);
 	if (damp > 0.02) {
 		WorldScan mud = world_flat(world_floor_layers.w, p, dx, dy, 2.0);
 		mud.ah.rgb *= dust_tint;
-		s = world_blend(s, mud, damp * 0.75);
+		s = world_blend(s, mud, smoothstep(0.1, 0.45, damp) * 0.86);
 	}
 	// A rut is a smooth dish with a little soil pushed out on both sides.
 	vec2 texel = vec2(1.0 / 2048.0, 0.0);
@@ -69,12 +71,27 @@ void fragment() {
 	normal = normalize(normal + vec3(dip.x, 0.0, dip.y) * inside * rut_relief / (RUT_M * 0.25));
 	float rut = clamp((mark.a - 0.25) / 0.6, 0.0, 1.0) * inside;
 	s.slope *= 1.0 - 0.45 * rut;
-	s.ah.rgb *= (0.80 + 0.34 * wide) * (0.92 + 0.16 * mid) * (1.0 + 0.10 * rut);
-	Surface soil = world_finish(s, place, normal, pixel, 0.55 * damp);
+	// Little sky gets down into a rut, and the loose soil on its shoulders is the palest there is.
+	float shoulder = clamp((0.25 - mark.a) / 0.16, 0.0, 1.0) * inside;
+	s.ah.rgb *= (0.76 + 0.42 * wide) * (0.90 + 0.20 * mid) * (1.0 - 0.34 * rut) * (1.0 + 0.24 * shoulder);
+	Surface soil = world_finish(s, place, normal, pixel, 0.75 * wet);
 	NORMAL = normalize((VIEW_MATRIX * vec4(soil.normal, 0.0)).xyz);
 	ALBEDO = soil.albedo;
 	AO = soil.occlusion;
 	ROUGHNESS = soil.roughness;
 	SPECULAR = 0.3;
 	EMISSION = soil.albedo * last_sun(place, soil.normal, 1.0);
+	if (water > 0.0) {
+		// Standing water: a hand deep, brown below and the evening on top of it.
+		vec3 toward = normalize(place - (CAMERA_POSITION_WORLD - home));
+		float shiver = 0.010 * (world_patch(place.xz * 2.1 + TIME * vec2(0.16, 0.11)) - 0.5);
+		vec3 face = normalize(vec3(shiver, 1.0, shiver * 0.7));
+		vec3 back = reflect(toward, face);
+		float mirror = 0.03 + 0.97 * pow(1.0 - max(dot(-toward, face), 0.0), 5.0);
+		NORMAL = normalize((VIEW_MATRIX * vec4(mix(soil.normal, face, water), 0.0)).xyz);
+		ALBEDO = mix(ALBEDO, soil.albedo * 0.30, water);
+		ROUGHNESS = mix(ROUGHNESS, 0.05, water);
+		AO = mix(AO, 1.0, water);
+		EMISSION = mix(EMISSION, evening(place, back) * mirror, water);
+	}
 }

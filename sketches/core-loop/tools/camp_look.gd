@@ -100,6 +100,10 @@ func _obey(order: PackedStringArray, ground) -> String:
 			game.screens.toggle_camp()
 			await _frames(30)
 			return "at the table: %s" % [hub.crew_standing()]
+		"beat":
+			game.ctx.profile.settle("ledger.found.%s" % order[1])
+			hub.horizon.light([1, 2, 3].filter(func(world: int) -> bool: return game.ctx.profile.is_settled("ledger.found.%d" % world)))
+			return "world %s beaten" % order[1]
 		"air":
 			game.ctx.terrain.environment.set(order[1], str_to_var(order[2]))
 			return "set %s" % order[1]

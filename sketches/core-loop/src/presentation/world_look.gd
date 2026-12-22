@@ -94,7 +94,7 @@ const CAMP := {"name": "camp", "sky": "hdri", "background": Color("1d2f55"),
 	"sun_visible": true, "fill": 0.22, "fill_pitch": -40.0, "fill_color": Color("7f9ad6"), "air": {},
 	"time": "dusk", "grade": {"top": Color("12245b"), "horizon": Color("ee8791"), "recolor": 0.76, "highlight": 1.6,
 		"glow": Color("b55231"), "energy": 0.48},
-	"last_sun": {"last_sun_way": Vector3(0.937, 0.070, -0.341), "last_sun_colour": Color("ff8a45"), "last_sun_energy": 2.6, "shade_y": 27.0}}
+	"last_sun": {"last_sun_way": Vector3(0.937, 0.070, -0.341), "last_sun_colour": Color("ffa06c"), "last_sun_energy": 2.2, "shade_y": 27.0}}
 # The very old hole: late sun low over the rim, and a warm haze that the far parks stand in.
 const HOLE := {"name": "hole", "sky": "hdri", "background": Color("1c2a48"),
 	"ambient": Color("93a4d6"), "energy": 0.6, "exposure": 1.02, "saturation": 1.12,
