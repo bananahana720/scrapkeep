@@ -45458,6 +45458,86 @@
    "exception_why": "A kit of four independently placed parts, one draw each; a field find draws at most three of them. Limits asserted by the recipe and activities_test."
   },
   {
+   "id": "flume_pump_arm",
+   "path": "res://assets/models/world_one/flume_pump_arm.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_arm.py",
+    "solid_box": [
+     8.87,
+     3.13,
+     3.05
+    ],
+    "note": "Yawing boom arm 4.8 x 0.65 x 0.8 m along +X, root pin at (0, 0, 0) (placed at Y=8.5). Separate telescoping ArmExt slides +2.2 m along +X to reach 7.0 m. Separate 2.5 m Hanger crescent yoke pivoted at its top (4.80, 0, 0), hugging the outer upper rim of the yellow handle so the Ø3.10 opening stays unobstructed. No yellow anywhere on arm or hanger. Three draws sharing hot_steel."
+   }
+  },
+  {
+   "id": "flume_pump_bell",
+   "path": "res://assets/models/world_one/flume_pump_bell.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_bell.py",
+    "solid_box": [
+     10.53,
+     5.8,
+     10.48
+    ],
+    "note": "Hollow cast-iron pressure bell, Ø10.4 skirt, Ø5.4 crown, 5.2 m high, Ø3.0 bore, no crown hooks. Smooth S-curve profile, asymmetric hot-side belly bulge, 3 cast rings, 8 skirt ribs, bolted waist patch, stitched crack with 7 iron staples, unlettered dark bronze foundry plate, 12 separate chamfered 1.3 x 0.75 x 0.75 antique brass teeth at R=4.85, bore rail rub marks, and finished ribbed heat-bright interior. Pivot at centre of bottom lip. Reused as spent bell. Single draw (hot_steel)."
+   }
+  },
+  {
+   "id": "flume_pump_column",
+   "path": "res://assets/models/world_one/flume_pump_column.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_column.py",
+    "solid_box": [
+     9.34,
+     20.03,
+     9.34
+    ],
+    "note": "Racked Ø2.4 x 20 m pressure column with 9 x 0.7 m round foot, 12 dog-clutch rim stops, four curved diagonal arch legs leaving the bottom 4.5 m clear through the eye on all cardinal axes, four toothed rack rails on cardinal faces, bolted collars, arm slew seat at Y=8.5, and top whistle flange at Y=20.0. Pivot at centre of foot. Single draw (hot_steel)."
+   }
+  },
+  {
+   "id": "flume_pump_core",
+   "path": "res://assets/models/world_one/flume_pump_core.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_core.py",
+    "solid_box": [
+     6.19,
+     3.45,
+     6.18
+    ],
+    "note": "Core pressure drum Ø5.6 x 3.4 m high, centre pivot (placed at Y=2.4). Three Ø6.1 x 0.22 m flanged hoops at local Y=-1.25, 0, +1.25 with bolted splice plates, 8 vertical tie-rods, 4 brass bleed cocks, and unbaked watertight hollow CoreGlass cylinder. Two draws (hot_steel, glass)."
+   }
+  },
+  {
+   "id": "flume_pump_handle",
+   "path": "res://assets/models/world_one/flume_pump_handle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_handle.py",
+    "solid_box": [
+     4.72,
+     4.7,
+     0.82
+    ],
+    "note": "Single thick yellow enamel oval ring, 4.72 x 4.72 x 0.81 m overall, clear opening Ø3.10 m, centre pivot, lies in XY facing +Z. Top forged mounting saddle, worn bare steel/brass rub patches along bottom and side hook arcs, primer chip halos. The only yellow part on the machine. Single draw (hot_steel)."
+   }
+  },
+  {
    "class": "gate",
    "collision_boxes": [
     {
@@ -53759,6 +53839,11 @@
   "flume_pour_spout",
   "flume_pour_spout_detail1",
   "flume_pour_spout_detail2",
+  "flume_pump_arm",
+  "flume_pump_bell",
+  "flume_pump_column",
+  "flume_pump_core",
+  "flume_pump_handle",
   "flume_reach_120",
   "flume_reach_120_detail1",
   "flume_reach_120_detail2",
