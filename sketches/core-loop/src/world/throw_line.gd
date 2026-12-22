@@ -7,6 +7,10 @@ const ThrowMachines := preload("res://src/world/throw_machines.gd")
 const TipDeck := preload("res://src/world/tip_deck.gd")
 const Palette := preload("res://src/core/palette.gd")
 
+# Beside the layout, not in it: nothing here shapes the ground, so moving a machine makes no baked map stale.
+const ROWS := "res://src/world/park/throws/%s.json"
+const RAMP_MAX_DEG := 22.0
+
 # The solid stands this far inside the face the ball is thrown from, so the throw always comes first.
 const INSET_M := 0.12
 const KICK_S := 0.34
@@ -28,6 +32,36 @@ var _bin := {}
 var _moving := {}
 var _heap: Node3D
 var _rng := RandomNumberGenerator.new()
+
+
+static func rows_of(map_id: String) -> Array:
+	var path := ROWS % map_id
+	if not FileAccess.file_exists(path):
+		return []
+	return JSON.parse_string(FileAccess.get_file_as_string(path))["throw_rows"]
+
+
+# What is wrong with a row, in words; empty when it can be built.
+static func faults(row: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var ids := []
+	for m in row["machines"]:
+		if m["id"] in ids:
+			out.append("%s stands twice" % m["id"])
+		ids.append(m["id"])
+		if not VOICE.has(m["kind"]):
+			out.append("%s is a %s, which nothing builds" % [m["id"], m["kind"]])
+	for m in row["machines"]:
+		for to in m["next"]:
+			if not (to is Array and to.size() == 2) and (to == m["id"] or not to in ids):
+				out.append("%s throws to %s, which is not another machine or a point" % [m["id"], to])
+		if m["next"].is_empty():
+			out.append("%s throws to nothing" % m["id"])
+	if not row["bin"]["by"] in ids:
+		out.append("no machine opens the bin")
+	if float(row["deck"]["rise_deg"]) <= 0.0 or float(row["deck"]["rise_deg"]) > RAMP_MAX_DEG:
+		out.append("the deck is no ramp a ball can climb")
+	return out
 
 
 # `ctx_ref` may be null: the rules and the solids need only the ground.
@@ -61,6 +95,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var push := step(delta, player.ball_position(), player.state.velocity)
 	if push != Vector3.ZERO:
+		# Told first: a launch ends the landing bonus, which would otherwise be taken back out of the throw.
+		_ctx.events.world_fact.emit("kicker_launch", player.ball_position())
 		player.add_velocity(push)
 
 

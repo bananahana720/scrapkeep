@@ -783,7 +783,7 @@ func _host_set_pieces(stage: int, map) -> void:
 			presentation.dress_world_rock(run)
 		domino_runs.append(run)
 		_set_pieces.append(run)
-	for row in park.get("throw_rows", []):
+	for row in ThrowLine.rows_of(String(park.get("map", ""))):
 		var line := ThrowLine.new()
 		ctx.root.add_child(line)
 		line.setup(ctx, row, ground, ctx.tuning.f("gravity"))

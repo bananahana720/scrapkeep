@@ -18,7 +18,7 @@ const RATES := [60, 90, 120]
 const RUN_S := 9.0
 const QUIET_S := 3.5
 const HOLDS := ["none", "forward", "steer"]
-const PARK := "res://src/world/park/park_pit.json"
+const ROWS := "res://src/world/park/throws/park_pit.json"
 
 var _t := T.new("throw_machines_test")
 var _world: Node3D
@@ -49,7 +49,7 @@ func _run() -> void:
 	_player.source = _source
 	_machines = Machines.new()
 	_world.add_child(_machines)
-	_machines.setup(JSON.parse_string(FileAccess.get_file_as_string(PARK))["throw_rows"][0]["machines"], func(_x: float, _z: float) -> float: return 0.0, 26.0)
+	_machines.setup(JSON.parse_string(FileAccess.get_file_as_string(ROWS))["throw_rows"][0]["machines"], func(_x: float, _z: float) -> float: return 0.0, 26.0)
 	for rate in RATES:
 		for mass in MASSES:
 			if rate != 90 and mass != "game":
