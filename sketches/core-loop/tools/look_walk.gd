@@ -174,6 +174,7 @@ func _serve(terrain) -> void:
 
 
 # reload <res path>...            read shaders and includes from disk again
+# dress <script path>...          read these scripts again and build the park's pipes anew
 # global <name> <value>           set a global shader value, written as in GDScript without spaces
 # image <name> <absolute path>    set a global shader texture from a picture on disk
 # at <x> <z> [heading]            a new stop
@@ -196,9 +197,8 @@ func _obey(order: PackedStringArray, terrain) -> String:
 				script.source_code = FileAccess.get_file_as_string(path)
 				if script.reload(true) != OK:
 					return "failed: dress %s" % path
-				script.set("_steel", null)
-				script.set("_concrete", null)
-				script.set("_glass", null)
+				if script.has_method("reset"):
+					script.reset()
 			var began := Time.get_ticks_msec()
 			game.world.rebuild_pipe_works()
 			began = Time.get_ticks_msec() - began

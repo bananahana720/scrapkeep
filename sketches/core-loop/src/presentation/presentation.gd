@@ -23,6 +23,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
+const PipeLook := preload("res://src/presentation/pipe_look.gd")
+const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
@@ -198,6 +200,8 @@ func setup(ctx_ref, staged := false) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		_ring_warden.call_deferred(enemy)
 		_read_windups(enemy)
+	for works in get_tree().get_nodes_in_group(PipeWorks.GROUP):
+		PipeLook.dress(works, works.plan()[0], works.plan()[1])
 
 
 func reading() -> bool:
@@ -244,6 +248,8 @@ func _on_node_added(node: Node) -> void:
 		_ring_warden.call_deferred(node)
 	if node.has_signal("attack_phase"):
 		_read_windups.call_deferred(node)
+	if node.get_script() == PipeWorks:
+		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground))
 
 
 var _boils_wired := false

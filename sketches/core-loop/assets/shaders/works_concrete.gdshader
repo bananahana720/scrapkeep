@@ -22,7 +22,7 @@ uniform vec3 paint_dark : source_color = vec3(0.24, 0.52, 0.50);
 uniform vec3 sand : source_color = vec3(0.60, 0.36, 0.24);
 uniform float foot_y = 0.0;
 uniform vec3 ground_light : source_color = vec3(0.62, 0.40, 0.27);
-uniform vec3 sky_light : source_color = vec3(0.46, 0.55, 0.66);
+uniform vec3 sky_light : source_color = vec3(0.52, 0.55, 0.60);
 uniform float shade_fill = 0.34;
 
 const float LIFT = 1.5;
@@ -79,7 +79,7 @@ void fragment() {
 	float rough = mix(0.72, 1.0, nr.a);
 	// Warm cream grey of this dam, whatever stone the scan was cast from.
 	float grey = dot(col, vec3(0.3, 0.55, 0.15));
-	col = mix(col, grey * vec3(1.08, 1.0, 0.88), 0.7) * 1.25;
+	col = mix(col, grey * vec3(1.18, 1.0, 0.80), 0.8) * (deck ? 1.15 : 2.0);
 
 	vec2 rim = min(p, size - p);
 	float edge = min(rim.x, rim.y);
@@ -129,11 +129,11 @@ void fragment() {
 		float block = step(0.5, fract(run / 12.0));
 		float laid = max(border, arrow * (1.0 - border) * (1.0 - gap));
 		vec3 paint = mix(paint_light, paint_dark, border * block);
-		float worn = 0.16 + 0.42 * kept + 0.30 * smoothstep(0.55, 0.9, broad.r) + chip * 0.3 - ah.a * 0.22;
+		float worn = 0.05 + 0.24 * kept + 0.26 * smoothstep(0.55, 0.9, broad.r) + chip * 0.3 - ah.a * 0.22;
 		float held = laid * smoothstep(worn - 0.05, worn + 0.05, mid.g * 0.65 + texture(wear_tex, p / 1.9).g * 0.35);
 		col = mix(col, col * vec3(0.62, 0.60, 0.58), kept * 0.45);
 		rough = mix(rough, 0.55, kept * 0.6);
-		col = mix(col, paint * (0.72 + 0.4 * grey), held * 0.93);
+		col = mix(col, paint * (0.95 + 0.5 * grey), held * 0.96);
 		rough = mix(rough, 0.62, held);
 		// Black rubber and iron dust along the way balls take, sand where nobody comes.
 		float marks = smoothstep(0.72, 0.98, texture(wear_tex, vec2(run / 9.0, s / 3.0)).b) * kept;

@@ -69,6 +69,9 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 			"channel" when row.has("skirt_to"):
 				_clear(works.get_node(id))
 				look.ramp(row)
+			"board":
+				_clear(works.get_node(id))
+				look.screen(row, ground)
 			"kicker":
 				look.skylight(row, works.get_node(id).get_child(1))
 			"pipe":
@@ -399,6 +402,43 @@ func _side_wall(walls: Iron, a: PipeSweep.Frame, b: PipeSweep.Frame, side: float
 			for corner: Array in [[low_near, near, along], [low_far, far, -along]]:
 				if corner[1].y - floor_y > 0.1:
 					walls.flat(corner[0], corner[1] - corner[0], out * part[2], corner[2], walls.pour(Iron.Scan.BOARDS, 0.8))
+
+
+## A concrete splash wall: smooth towards the water, ribbed behind, on lattice towers.
+func screen(row: Dictionary, ground: Callable) -> void:
+	_dice.seed = hash(String(row["id"]))
+	var middle := Vector3(row["at"][0], row["at"][1], row["at"][2])
+	var half := Vector3(row["size"][0], row["size"][1], row["size"][2]) * 0.5
+	var slab := Iron.new(_dice)
+	var iron := Iron.new(_dice)
+	var bays := maxi(1, roundi(half.x * 2.0 / 7.5))
+	var rows := maxi(1, roundi(half.y * 2.0 / 6.0))
+	var step := Vector3(half.x * 2.0 / bays, half.y * 2.0 / rows, 0.0)
+	var corner := middle - half
+	for k in bays:
+		for n in rows:
+			var at := corner + Vector3(step.x * k, step.y * n, 0.0)
+			slab.flat(at, Vector3(step.x, 0.0, 0.0), Vector3(0.0, step.y, 0.0), Vector3.FORWARD, slab.pour(Iron.Scan.LAYERS if (k + n) % 3 else Iron.Scan.STAINED))
+			slab.flat(at + Vector3(0.0, 0.0, half.z * 2.0), Vector3(step.x, 0.0, 0.0), Vector3(0.0, step.y, 0.0), Vector3.BACK, slab.pour(Iron.Scan.BOARDS, 0.8))
+	for y: float in [-half.y, half.y]:
+		slab.flat(middle + Vector3(-half.x, y, -half.z), Vector3(half.x * 2.0, 0.0, 0.0), Vector3(0.0, 0.0, half.z * 2.0), Vector3(0.0, y, 0.0), slab.pour(Iron.Scan.BOARDS))
+	for x: float in [-half.x, half.x]:
+		slab.flat(middle + Vector3(x, -half.y, -half.z), Vector3(0.0, 0.0, half.z * 2.0), Vector3(0.0, half.y * 2.0, 0.0), Vector3(x, 0.0, 0.0), slab.pour(Iron.Scan.BOARDS))
+	for k in bays + 1:
+		var x := corner.x + step.x * k
+		iron.bar(Vector3(x, middle.y - half.y, middle.z + half.z + 0.45), Vector3(x, middle.y + half.y, middle.z + half.z + 0.45), Vector3.BACK, 0.5, 0.9)
+		if k % 3 != 0:
+			continue
+		var z := middle.z + half.z + 0.9
+		var foot := Vector3(x, float(ground.call(x, z)), z)
+		var sections := maxi(1, roundi((middle.y - half.y - foot.y) / 9.0))
+		var head := Vector3(x, middle.y - half.y + 1.0, z)
+		for n in sections:
+			iron.laced(foot.lerp(head, float(n) / sections), foot.lerp(head, float(n + 1) / sections), Vector3.RIGHT, Vector3.BACK, 1.6)
+	for y: float in [-0.7, 0.0, 0.7]:
+		iron.bar(middle + Vector3(-half.x, half.y * y, half.z + 1.0), middle + Vector3(half.x, half.y * y, half.z + 1.0), Vector3.UP, 0.4, 0.5)
+	slab.show(self, 0.0, Iron.concrete())
+	iron.show(self, IRON_RANGE_M)
 
 
 ## A skylight on a sloping iron tray. The glass and its crossed orange bars hang from `view`, which goes when the ball

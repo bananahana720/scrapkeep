@@ -7,6 +7,10 @@ const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const GantryCrane := preload("res://src/world/park/gantry_crane.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
+const GROUP := "pipe_works"
+
+## Every row stands. `ground` answers the terrain height at (x, z).
+signal built(rows: Array, ground: Callable)
 ## A ridden kicker gave way. `carried` is the ball's velocity as it left.
 signal kicker_broke(id: String, carried: Vector3)
 
@@ -43,6 +47,7 @@ var _materials := {}
 var _player: Node3D
 var _run: Object
 var _ground: Callable
+var _rows: Array = []
 
 
 static func validate_row(row: Dictionary) -> String:
@@ -88,13 +93,21 @@ func build(rows: Array, player: Node3D, run: Object, ground: Callable) -> void:
 			"board":
 				_box(self, Vector3(row["at"][0], row["at"][1], row["at"][2]),
 					Vector3(row["size"][0], row["size"][1], row["size"][2]), String(row.get("tint", "plain")), true)
+				get_child(-1).name = String(row["id"])
 			"crane":
 				var crane := GantryCrane.new()
 				crane.name = String(row["id"])
 				add_child(crane)
 				crane.setup(row, player, _box)
 				_cranes[String(row["id"])] = crane
-	load("res://src/presentation/pipe_look.gd").dress(self, rows, ground)
+	_rows = rows
+	add_to_group(GROUP)
+	built.emit(rows, ground)
+
+
+## What it was built from, as `built` gives it.
+func plan() -> Array:
+	return [_rows, _ground]
 
 
 func crane(id: String) -> Node3D:

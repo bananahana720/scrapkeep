@@ -41,6 +41,12 @@ func _init(dice: RandomNumberGenerator) -> void:
 	_dice = dice
 
 
+static func reset() -> void:
+	_steel = null
+	_concrete = null
+	_glass = null
+
+
 static func steel() -> ShaderMaterial:
 	if _steel == null:
 		_steel = ShaderMaterial.new()

@@ -44,6 +44,12 @@ void vertex() {
 	lane = CUSTOM1;
 }
 
+// Place on a tile of `tile_m` that slides along at `mps`. Only the part within a tile is added, or a long game
+// would run out of digits.
+float ahead(float run, float tile_m, float mps) {
+	return run / tile_m - fract(TIME * mps / tile_m);
+}
+
 vec4 wear(vec2 at) {
 	return texture(wear_tex, at);
 }
@@ -109,24 +115,26 @@ void fragment() {
 	down = steep > 0.05 ? down / steep : vec2(0.0, 1.0);
 
 	// Water first: what lies under it is seen through its ripples.
-	float drift = TIME * water_mps * mix(0.12, 1.0, water_flow_scale);
+	float mps = water_mps * mix(0.12, 1.0, water_flow_scale);
+	float worn_wet = 0.0;
 	float film = 0.0;
 	float damp = 0.0;
 	float foam = 0.0;
 	vec2 ripple = vec2(0.0);
 	if (lane.w > 0.05) {
 		float across = way.y - lane.z;
-		float ragged = wear(vec2((way.x - drift) / 31.0, way.y / 9.0)).r - 0.5;
+		float ragged = wear(vec2(ahead(way.x, 31.0, mps), way.y / 9.0)).r - 0.5;
 		float edge = abs(across) / lane.w + ragged * 0.34;
 		film = 1.0 - smoothstep(0.93, 0.99, edge);
 		damp = 1.0 - smoothstep(1.02, 1.34, edge + (wear(way.xy / 7.0).g - 0.5) * 0.2);
-		vec2 fast = texture(dents_tex, vec2((way.x - drift) / 7.0, way.y / 2.6)).xy * 2.0 - 1.0;
-		vec2 slow = texture(dents_tex, vec2((way.x - drift * 0.31) / 17.0, way.y / 5.5 + 0.37)).xy * 2.0 - 1.0;
+		worn_wet = 1.0 - smoothstep(0.75, 1.15, edge);
+		vec2 fast = texture(dents_tex, vec2(ahead(way.x, 7.0, mps), way.y / 2.6)).xy * 2.0 - 1.0;
+		vec2 slow = texture(dents_tex, vec2(ahead(way.x, 17.0, mps * 0.31), way.y / 5.5 + 0.37)).xy * 2.0 - 1.0;
 		ripple = (fast * vec2(0.5, 1.0) + slow * vec2(0.8, 1.1)) * film;
-		float strings = wear(vec2((way.x - drift) / 19.0, way.y / 3.1)).b;
-		float lace = wear(vec2((way.x - drift * 0.93) / 11.0, way.y / 4.2)).g;
+		float strings = wear(vec2(ahead(way.x, 19.0, mps), way.y / 3.1)).b;
+		float lace = wear(vec2(ahead(way.x, 11.0, mps * 0.93), way.y / 4.2)).g;
 		float rim = smoothstep(0.62, 0.97, edge);
-		float churn = wear(vec2((way.x - drift * 0.8) / 43.0, way.y / 13.0)).r;
+		float churn = wear(vec2(ahead(way.x, 43.0, mps * 0.8), way.y / 13.0)).r;
 		foam = film * smoothstep(0.70 - rim * 0.22 - churn * 0.26, 1.10, strings * 0.60 + lace * 0.44);
 		p += ripple * 0.05;
 	}
@@ -162,8 +170,14 @@ void fragment() {
 	}
 	float bright = smoothstep(0.40, 0.72, rubbed + (travel - 0.5) * 0.36 + (broad.r - 0.5) * 0.34 + head * 0.12);
 
-	float trodden = smoothstep(0.20, 0.55, rubbed + (travel - 0.5) * 0.12);
-	float gone = age * (0.45 + 1.1 * broad.r) + trodden * 0.95 + (ring * 0.25 + head * 0.14) * (1.0 - trodden)
+	float trodden = max(smoothstep(0.20, 0.55, rubbed + (travel - 0.5) * 0.12), worn_wet);
+	if (lane.w > 0.05) {
+		// Nothing keeps its paint between the water and the lane beside it.
+		vec2 span = vec2(min(lane.x, lane.z), max(lane.x, lane.z));
+		float between = smoothstep(span.x - 0.4, span.x + 0.4, way.y) * (1.0 - smoothstep(span.y - 0.4, span.y + 0.4, way.y));
+		trodden = max(trodden, between * smoothstep(0.1, 0.5, 0.35 + broad.g * 0.4));
+	}
+	float gone = age * (0.15 + 1.5 * fract(seed * 5.3)) * (0.45 + 1.1 * broad.r) + trodden * 0.95 + (ring * 0.25 + head * 0.14) * (1.0 - trodden)
 		+ grime * 0.16 * near.r + smoothstep(0.80, 1.0, drip) * 0.10 * steep;
 	// One plate in sixteen was replaced late: primer, never painted over.
 	bool patched = ridden && fract(seed * 7.31) < 0.062;
@@ -187,20 +201,22 @@ void fragment() {
 
 	// Rust that ran: out of laps and rivets, down over the paint.
 	float ran = clamp(stain * (0.35 + 0.65 * near.r) + ring * 0.7
-		+ grime * smoothstep(0.55, 0.95, drip) * 0.9, 0.0, 1.0) * (1.0 - bright * 0.75);
+		+ grime * smoothstep(0.55, 0.95, drip) * 0.9, 0.0, 1.0) * (1.0 - bright * 0.75) * (1.0 - trodden * 0.85);
 	col = mix(col, rust * 1.05, ran * 0.72);
 	rough = mix(rough, 0.86, ran * 0.6);
 
 	// Bare steel: grey with a brown breath where water stood, scored along the run.
-	vec3 steel = mix(vec3(0.34, 0.33, 0.315), vec3(0.66, 0.65, 0.63), smoothstep(0.1, 0.9, travel * 0.7 + near.b * 0.3));
+	vec3 steel = mix(vec3(0.36, 0.35, 0.32), vec3(0.76, 0.75, 0.68), smoothstep(0.1, 0.9, travel * 0.7 + near.b * 0.3));
 	vec3 bronze = mix(vec3(0.24, 0.15, 0.085), vec3(0.40, 0.29, 0.17), near.b);
 	float breath = smoothstep(0.35, 0.85, broad.g * 0.5 + near.r * 0.55 - (rubbed - 0.6) * 0.8);
 	steel = mix(steel, bronze, breath * 0.85);
 	col = mix(col, steel, bright);
 	rough = mix(rough, mix(0.34, 0.60, near.b) + breath * 0.15, bright);
-	metal = bright * mix(0.58, 0.25, breath);
+	metal = bright * mix(0.48, 0.2, breath);
 
 	col *= 1.0 - gap * 0.88;
+	col *= 1.0 - ring * 0.42;
+	col *= 1.0 + head * 0.22;
 	col *= 1.0 - (grime * 0.34 + far_row) * (1.0 - bright * 0.5);
 	metal *= 1.0 - gap;
 
@@ -213,7 +229,15 @@ void fragment() {
 
 	// Relief: the plate's own waves, the rivet heads, the lap.
 	vec2 lean = (texture(dents_tex, own * 0.5).xy * 2.0 - 1.0) * mix(0.10, 0.05, bright);
-	lean += off / RIVET * head * 0.85;
+	lean += off / RIVET * head * 1.25;
+	// Paint has a thickness: its broken edge catches the light and drops a shadow on the rust.
+	if (pixel < 0.02) {
+		float step_m = 0.006 + pixel;
+		vec2 slope = vec2(wear(own + vec2(step_m / TILE, 0.0)).g, wear(own + vec2(0.0, step_m / TILE)).g) - near.g;
+		float lip = painted * (1.0 - painted) * 4.0 + smoothstep(gone - 0.05, gone, near.g) * (1.0 - painted);
+		lean -= slope / (length(slope) + 0.004) * lip * 0.7 * (1.0 - smoothstep(0.008, 0.02, pixel)) * (1.0 - trodden);
+		col *= 1.0 - (1.0 - painted) * smoothstep(gone - 0.06, gone, near.g) * 0.45 * (1.0 - trodden);
+	}
 	vec2 lap = vec2(p.x < size.x * 0.5 ? -1.0 : 1.0, p.y < size.y * 0.5 ? -1.0 : 1.0)
 		* (1.0 - smoothstep(vec2(0.006), vec2(0.022), rim_at)) * (1.0 - smoothstep(0.004, 0.02, pixel));
 	lean += lap * 0.5;
