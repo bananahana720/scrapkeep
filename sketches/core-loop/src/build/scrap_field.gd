@@ -1148,6 +1148,7 @@ func drop_cogs(at: Vector3, amount: int) -> void:
 		_burst(_add_cog(at + Vector3.UP * FALL_FROM, amount), at, _burst_spot(at, way, 0))
 	else:
 		for i in amount:
+			# A place on the old ring only seeds the gear's turn, as for the pieces.
 			var angle := TAU * i / float(amount)
 			var cog := _add_cog(at + Vector3(cos(angle) * COG_RING, FALL_FROM, sin(angle) * COG_RING), 1)
 			# Cogs take their places between the pieces'.
@@ -1213,7 +1214,8 @@ func drop(at: Vector3, amount: int, rng: RandomNumberGenerator) -> void:
 	begin_batch()
 	var pieces := mini(amount, HORDE_SCRAP_BURST) if horde_active else amount
 	var way := _burst_way(at)
-	# Roll every unit, so crowd size cannot change the next spill or reward.
+	# Roll every unit, so crowd size cannot change the next spill or reward. The place rolled
+	# only seeds a piece's shape and turn; `_burst` says where it goes.
 	for i in amount:
 		var offset := Vector3(rng.randf_range(-2.0, 2.0), 1.2, rng.randf_range(-2.0, 2.0))
 		if i < pieces:
@@ -1528,7 +1530,6 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 				is_caught = true
 				if pi != null:
 					_pulled(pi)
-					_move_to_dynamic(pi)
 			var phase: float = pi.phase if pi != null else float(_phase.get(item, 0.0))
 			var is_panel := pi == null and _panels.has(item)
 			if is_caught:
