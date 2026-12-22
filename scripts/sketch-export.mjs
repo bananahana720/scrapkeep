@@ -69,7 +69,8 @@ export const WIN_PROOFS = [
   },
 ];
 export const WIN_PROOF_TIMEOUT_S = 900;
-export const winProofTimeoutMs = (proof) => (proof.timeoutS ?? WIN_PROOF_TIMEOUT_S) * 1000;
+export const winProofTimeoutMs = (proof) =>
+  (proof.timeoutS ?? WIN_PROOF_TIMEOUT_S) * 1000;
 const errorLine = /^(SCRIPT ERROR|ERROR)\b/m;
 export const BOSS_SMOKE = ["bowl", "waking", "mind"];
 export const BOSS_SMOKE_QUEUE_WAIT_S = 600;
@@ -82,7 +83,9 @@ export const NOTICES = ["NOTICE", "licenses"];
 
 export async function copyNotices(destination, from = project) {
   for (const rel of NOTICES)
-    await cp(path.join(from, rel), path.join(destination, rel), { recursive: true });
+    await cp(path.join(from, rel), path.join(destination, rel), {
+      recursive: true,
+    });
 }
 
 export function missingStems(manifest, directory, exists = existsSync) {
@@ -97,7 +100,11 @@ export function missingStems(manifest, directory, exists = existsSync) {
   return missing;
 }
 
-export function trackedManifests(directory, list = readdirSync, exists = existsSync) {
+export function trackedManifests(
+  directory,
+  list = readdirSync,
+  exists = existsSync,
+) {
   return list(directory)
     .filter((track) => exists(path.join(directory, track, "manifest.json")))
     .sort();
@@ -113,15 +120,20 @@ export function parseArgs(argv) {
     if (arg === "--win-proof") runWinProof = true;
     else if (arg === "--boss-smoke-only") bossSmokeOnly = true;
     else if (arg === "--self-play") selfPlay = true;
-    else if (arg.startsWith("--stems-from=")) stemsFrom = arg.slice("--stems-from=".length);
-    else if (arg === "--stems-from" && i + 1 < argv.length) stemsFrom = argv[++i];
+    else if (arg.startsWith("--stems-from="))
+      stemsFrom = arg.slice("--stems-from=".length);
+    else if (arg === "--stems-from" && i + 1 < argv.length)
+      stemsFrom = argv[++i];
     else throw new Error("unknown argument: " + arg);
   }
   return { stemsFrom, winProof: runWinProof, bossSmokeOnly, selfPlay };
 }
 
 export function defaultStemsFrom(gitCommonDir) {
-  return path.join(path.dirname(gitCommonDir), "sketches/core-loop/assets/music_ace");
+  return path.join(
+    path.dirname(gitCommonDir),
+    "sketches/core-loop/assets/music_ace",
+  );
 }
 
 export function missingStemsMessage(missing, directory, fallback) {
@@ -130,10 +142,14 @@ export function missingStemsMessage(missing, directory, fallback) {
 
 export function bootFailures(output) {
   const failures = [];
-  if (errorLine.test(output)) failures.push("SCRIPT ERROR or ERROR line in the boot output");
-  const check = /^ACE_CHECK ready=(\w+) clips=(\d+) streams=(\d+)/m.exec(output);
+  if (errorLine.test(output))
+    failures.push("SCRIPT ERROR or ERROR line in the boot output");
+  const check = /^ACE_CHECK ready=(\w+) clips=(\d+) streams=(\d+)/m.exec(
+    output,
+  );
   if (!check) failures.push("no ACE_CHECK line in the boot output");
-  else if (check[1] !== "true") failures.push("the sequencer reported the stems not ready");
+  else if (check[1] !== "true")
+    failures.push("the sequencer reported the stems not ready");
   return failures;
 }
 
@@ -141,9 +157,13 @@ export function releaseGateFailures(output, status) {
   const lines = output.split("\n").map((line) => line.trim());
   const failed = lines.filter((line) => /-> FAIL$|: FAIL\b/.test(line));
   if (status !== 0 || failed.length > 0) {
-    return failed.length > 0 ? failed : [`release gate exited ${status} with no FAIL line`];
+    return failed.length > 0
+      ? failed
+      : [`release gate exited ${status} with no FAIL line`];
   }
-  return lines.some((line) => /^release_gate_placeholder_test: PASS\b/.test(line))
+  return lines.some((line) =>
+    /^release_gate_placeholder_test: PASS\b/.test(line),
+  )
     ? []
     : ["no release_gate_placeholder_test PASS line in the gate output"];
 }
@@ -158,7 +178,9 @@ export function parsePresets(text) {
     const header = /^\[(.+)\]$/.exec(line);
     if (header) current = sections[header[1]] = {};
     else if (current && line.indexOf("=") > 0)
-      current[line.slice(0, line.indexOf("="))] = line.slice(line.indexOf("=") + 1);
+      current[line.slice(0, line.indexOf("="))] = line.slice(
+        line.indexOf("=") + 1,
+      );
   }
   const presets = {};
   for (const [id, fields] of Object.entries(sections)) {
@@ -174,15 +196,21 @@ export function parsePresets(text) {
 export function proofPresetDrift(presets) {
   const shipped = presets[preset];
   const proof = presets[proofPreset];
-  if (!shipped || !proof) return [`preset "${shipped ? proofPreset : preset}" missing`];
+  if (!shipped || !proof)
+    return [`preset "${shipped ? proofPreset : preset}" missing`];
   const drift = [];
   const own = new Set(["name", "runnable", "exclude_filter"]);
   for (const part of ["fields", "options"]) {
-    const keys = new Set([...Object.keys(shipped[part]), ...Object.keys(proof[part])]);
+    const keys = new Set([
+      ...Object.keys(shipped[part]),
+      ...Object.keys(proof[part]),
+    ]);
     for (const key of keys) {
       if (part === "fields" && own.has(key)) continue;
       if (shipped[part][key] !== proof[part][key])
-        drift.push(`${part} ${key}: ${shipped[part][key]} shipped, ${proof[part][key]} proof`);
+        drift.push(
+          `${part} ${key}: ${shipped[part][key]} shipped, ${proof[part][key]} proof`,
+        );
     }
   }
   const list = (value) =>
@@ -194,7 +222,8 @@ export function proofPresetDrift(presets) {
     .filter((item) => item !== "tools/*")
     .join(", ");
   const got = list(proof.fields.exclude_filter).join(", ");
-  if (want !== got) drift.push(`exclude_filter: proof "${got}", want "${want}"`);
+  if (want !== got)
+    drift.push(`exclude_filter: proof "${got}", want "${want}"`);
   return drift;
 }
 
@@ -210,7 +239,8 @@ export function proofLibraries(files) {
 export function winProofFailures(output, status, rowsText) {
   const failures = [];
   if (status !== 0) failures.push("bot run exited " + status);
-  if (errorLine.test(output)) failures.push("SCRIPT ERROR or ERROR line in the bot run output");
+  if (errorLine.test(output))
+    failures.push("SCRIPT ERROR or ERROR line in the bot run output");
   const rows = (rowsText ?? "").split("\n").filter((line) => line.trim());
   if (rows.length !== 1) {
     failures.push(`expected one bots.ndjson row, found ${rows.length}`);
@@ -224,7 +254,9 @@ export function winProofFailures(output, status, rowsText) {
     return failures;
   }
   if (row.outcome !== "won")
-    failures.push(`outcome ${row.outcome} at stage ${row.stage_reached}, not won`);
+    failures.push(
+      `outcome ${row.outcome} at stage ${row.stage_reached}, not won`,
+    );
   else if (row.stage_reached !== WIN_STAGE)
     failures.push(`won at stage ${row.stage_reached}, not stage ${WIN_STAGE}`);
   return failures;
@@ -266,7 +298,10 @@ function defaultGpuProbe() {
   return res.status === 0 ? String(res.stdout ?? "") : "";
 }
 
-export function resolveBossSmokeGpu({ env = process.env, probe = defaultGpuProbe } = {}) {
+export function resolveBossSmokeGpu({
+  env = process.env,
+  probe = defaultGpuProbe,
+} = {}) {
   const override = String(env?.SCRAPKEEP_BOSS_SMOKE_GPU ?? "").trim();
   if (/^\d+$/.test(override)) return override;
   const gpus = String(probe() ?? "")
@@ -330,15 +365,20 @@ export function bossSmokeCrash(env) {
   const value = env.SCRAPKEEP_BOSS_SMOKE_CRASH;
   if (!value) return null;
   if (!BOSS_SMOKE.includes(value))
-    throw new Error(`SCRAPKEEP_BOSS_SMOKE_CRASH=${value} is not one of ${BOSS_SMOKE.join(", ")}`);
+    throw new Error(
+      `SCRAPKEEP_BOSS_SMOKE_CRASH=${value} is not one of ${BOSS_SMOKE.join(", ")}`,
+    );
   return value;
 }
 
 export function exitText(status, signal) {
   if (signal) return `signal ${signal}`;
-  if (status === 124) return `exit 124 (timed out after ${BOSS_SMOKE_TIMEOUT_S} s)`;
+  if (status === 124)
+    return `exit 124 (timed out after ${BOSS_SMOKE_TIMEOUT_S} s)`;
   if (status > 128) {
-    const name = Object.entries(os.constants.signals).find(([, n]) => n === status - 128)?.[0];
+    const name = Object.entries(os.constants.signals).find(
+      ([, n]) => n === status - 128,
+    )?.[0];
     if (name) return `exit ${status} (${name})`;
   }
   return `exit ${status}`;
@@ -352,15 +392,21 @@ export function bossSmokeFailures(boss, output, status, signal = null) {
   else if (status !== 0) failures.push(`${boss}: ${exitText(status, null)}`);
   const lines = output.split("\n");
   const pass = lines.findIndex(
-    (line) => line.startsWith(`BOSS_SMOKE boss=${boss} `) && line.trim().endsWith(" PASS"),
+    (line) =>
+      line.startsWith(`BOSS_SMOKE boss=${boss} `) &&
+      line.trim().endsWith(" PASS"),
   );
   if (pass < 0) failures.push(`${boss}: no BOSS_SMOKE PASS line`);
   for (const line of pass < 0 ? lines : lines.slice(0, pass))
-    if (/^(SCRIPT ERROR|ERROR)\b/.test(line) || /VK_ERROR|vulkan[^\n]*(error|fail)/i.test(line))
+    if (
+      /^(SCRIPT ERROR|ERROR)\b/.test(line) ||
+      /VK_ERROR|vulkan[^\n]*(error|fail)/i.test(line)
+    )
       failures.push(`${boss}: ${line.trim()}`);
   const device = output.match(deviceLine);
   if (!device) failures.push(`${boss}: no "Using Device" line`);
-  else if (device[1] !== "Vulkan") failures.push(`${boss}: renderer ${device[1]}, not Vulkan`);
+  else if (device[1] !== "Vulkan")
+    failures.push(`${boss}: renderer ${device[1]}, not Vulkan`);
   return failures;
 }
 
@@ -369,7 +415,8 @@ const runText = ({ status, signal, wall }) =>
 
 export function bossSmokeLine(boss, output, runResult) {
   const lines = output.split("\n");
-  const pass = lines.find((line) => line.startsWith(`BOSS_SMOKE boss=${boss} `)) ?? "";
+  const pass =
+    lines.find((line) => line.startsWith(`BOSS_SMOKE boss=${boss} `)) ?? "";
   const ticks = pass.match(/ticks=(\d+)/)?.[1] ?? "?";
   const stage = pass.match(/stage=(\d+)/)?.[1] ?? "?";
   const device = output.match(deviceLine)?.[2] ?? "unknown device";
@@ -416,7 +463,12 @@ export function runBossSmoke({
       wall: now() - started,
     };
     const output = (result.stdout ?? "") + (result.stderr ?? "");
-    const found = bossSmokeFailures(boss, output, result.status, runResult.signal);
+    const found = bossSmokeFailures(
+      boss,
+      output,
+      result.status,
+      runResult.signal,
+    );
     if (found.length > 0) {
       failures.push(...found);
       lines.push(bossSmokeFailLine(boss, found, runResult));
@@ -445,7 +497,12 @@ export function nextStepLine() {
 }
 
 export function packageName(sha7, dirty = false, selfPlay = false) {
-  return "scrapkeep-core-loop-" + sha7 + (dirty ? "-dirty" : "") + (selfPlay ? "-selfplay" : "");
+  return (
+    "scrapkeep-core-loop-" +
+    sha7 +
+    (dirty ? "-dirty" : "") +
+    (selfPlay ? "-selfplay" : "")
+  );
 }
 
 export function selfPlayPresetText(presetText, name = preset) {
@@ -504,18 +561,27 @@ export function tarArgs(outDir, sha7, dirty = false, selfPlay = false) {
 }
 
 function run(command, args, options = {}) {
-  return spawnSync(command, args, {
+  const from = performance.now();
+  const result = spawnSync(command, args, {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     timeout: 600_000,
     ...options,
   });
+  const seconds = Math.round((performance.now() - from) / 1000);
+  if (seconds >= 5)
+    console.log(
+      `${seconds} s: ${path.basename(command)} ${args.slice(-3).join(" ")}`,
+    );
+  return result;
 }
 
 function bossSmoke(crash) {
   const smoke = runBossSmoke({
     runner: (command, args) =>
-      run(command, args, { timeout: (BOSS_SMOKE_QUEUE_WAIT_S + BOSS_SMOKE_TIMEOUT_S + 60) * 1000 }),
+      run(command, args, {
+        timeout: (BOSS_SMOKE_QUEUE_WAIT_S + BOSS_SMOKE_TIMEOUT_S + 60) * 1000,
+      }),
     queue: gpuQueue,
     binary,
     project,
@@ -523,11 +589,13 @@ function bossSmoke(crash) {
     gpu: resolveBossSmokeGpu(),
   });
   for (const line of smoke.lines) console.log(line);
-  if (smoke.failures.length > 0) fail("boss smoke\n" + smoke.failures.join("\n"));
+  if (smoke.failures.length > 0)
+    fail("boss smoke\n" + smoke.failures.join("\n"));
   return smoke;
 }
 
-export const EXPORT_TEMPLATE_REL = "godot/export_templates/4.7.2.stable/linux_release.x86_64";
+export const EXPORT_TEMPLATE_REL =
+  "godot/export_templates/4.7.2.stable/linux_release.x86_64";
 
 export function resolveExportTemplate({
   env = process.env,
@@ -546,7 +614,10 @@ export function isolatedXdgEnv(baseEnv, stateDir) {
   return isolatedXdgStateEnv(baseEnv, stateDir);
 }
 
-export async function withIsolatedXdg(fn, { baseEnv = process.env, tmpRoot = os.tmpdir() } = {}) {
+export async function withIsolatedXdg(
+  fn,
+  { baseEnv = process.env, tmpRoot = os.tmpdir() } = {},
+) {
   const stateDir = await mkdtemp(path.join(tmpRoot, "scrapkeep-export-xdg-"));
   try {
     for (const dir of ["data", "config", "cache"])
@@ -576,7 +647,10 @@ async function main() {
   } catch (error) {
     fail(error.message);
   }
-  if (crash) console.log(`boss smoke: crash control on for ${crash} (SCRAPKEEP_BOSS_SMOKE_CRASH)`);
+  if (crash)
+    console.log(
+      `boss smoke: crash control on for ${crash} (SCRAPKEEP_BOSS_SMOKE_CRASH)`,
+    );
   if (args.bossSmokeOnly) {
     bossSmoke(crash);
     return;
@@ -584,7 +658,8 @@ async function main() {
   const template = resolveExportTemplate();
   if (!template)
     fail(
-      "export template missing: " + path.join(os.homedir(), ".local/share", EXPORT_TEMPLATE_REL),
+      "export template missing: " +
+        path.join(os.homedir(), ".local/share", EXPORT_TEMPLATE_REL),
     );
   const templateDataHome = path.resolve(template, "../../../..");
 
@@ -629,7 +704,11 @@ async function main() {
       Object.values(clip.files ?? {}).map((f) => `${track}/${f}`),
     ),
   );
-  const rejected = stemHashMismatches(path.join(stemRoot, STEM_HASHES), stemsFrom, named);
+  const rejected = stemHashMismatches(
+    path.join(stemRoot, STEM_HASHES),
+    stemsFrom,
+    named,
+  );
   if (rejected === null)
     fail(
       `no ${STEM_HASHES} in ${stemRoot}; the packed stems cannot be compared to what was cut (scripts/music/mx stem-hashes writes it)`,
@@ -640,136 +719,197 @@ async function main() {
         rejected.map((r) => `  ${r.file}: ${r.why}`).join("\n"),
     );
 
-  const presetText = await readFile(path.join(project, "export_presets.cfg"), "utf8");
+  const presetText = await readFile(
+    path.join(project, "export_presets.cfg"),
+    "utf8",
+  );
   for (const name of [preset, proofPreset]) {
-    const included = checkPreset({ sketch: project, presetText, presetName: name });
+    const included = checkPreset({
+      sketch: project,
+      presetText,
+      presetName: name,
+    });
     if (included.problems.length > 0)
       fail(`export include check "${name}"\n` + included.problems.join("\n"));
   }
 
-  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "");
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\..*/, "");
   const outDir = path.join(root, "artifacts/local/core-loop-export", stamp);
   const exe = path.join(outDir, "core-loop.x86_64");
-  const { smoke, bootText, stemCount } = await withIsolatedXdg(async (xdgEnv) => {
-    const imported = run(binary, ["--headless", "--path", project, "--editor", "--import"], {
-      env: xdgEnv,
-    });
-    if (imported.status !== 0 || errorLine.test(imported.stdout + imported.stderr))
-      fail("editor import failed\n" + (imported.stdout + imported.stderr).slice(-2000));
+  const { smoke, bootText, stemCount } = await withIsolatedXdg(
+    async (xdgEnv) => {
+      const imported = run(
+        binary,
+        ["--headless", "--path", project, "--editor", "--import"],
+        {
+          env: xdgEnv,
+        },
+      );
+      if (
+        imported.status !== 0 ||
+        errorLine.test(imported.stdout + imported.stderr)
+      )
+        fail(
+          "editor import failed\n" +
+            (imported.stdout + imported.stderr).slice(-2000),
+        );
 
-    const gate = run(
-      binary,
-      ["--headless", "--path", project, "--script", "res://tests/release_gate_placeholder_test.gd"],
-      { env: { ...xdgEnv, SCRAPKEEP_RELEASE_GATE: "1" } },
-    );
-    const gateFailures = releaseGateFailures(gate.stdout + gate.stderr, gate.status);
-    if (gateFailures.length > 0) fail("release gate\n" + gateFailures.join("\n"));
-
-    const placeholders = run(process.execPath, [
-      path.join(root, "scripts/placeholder-gate.mjs"),
-      "--project",
-      project,
-      "--limit",
-      "0",
-    ]);
-    const placeholderLine =
-      ((placeholders.stdout ?? "") + (placeholders.stderr ?? "")).trim().split("\n").pop() ||
-      "no output";
-    console.log("placeholder report (not blocking): " + placeholderLine);
-
-    const smokeRun = bossSmoke(crash);
-
-    await mkdir(outDir, { recursive: true });
-    // quirk: The GPU-backed editor rewrites project.godot while baking shaders.
-    const staging = path.join(xdgEnv.XDG_CACHE_HOME, "export-project");
-    await mkdir(staging);
-    for (const file of readdirSync(project)) {
-      if (file === "project.godot" || file === "export_presets.cfg") continue;
-      await symlink(path.join(project, file), path.join(staging, file));
-    }
-    await copyFile(path.join(project, "project.godot"), path.join(staging, "project.godot"));
-    await writeFile(
-      path.join(staging, "export_presets.cfg"),
-      args.selfPlay ? selfPlayPresetText(presetText) : presetText,
-    );
-    const spec = hardenGamescopeLaunch(
-      {
-        command: "gamescope",
-        wrapper: "gamescope",
-        args: [
-          "--backend",
-          "headless",
-          "-W",
-          "1280",
-          "-H",
-          "720",
-          "--",
-          binary,
-          "--audio-driver",
-          "Dummy",
+      const gate = run(
+        binary,
+        [
+          "--headless",
           "--path",
-          staging,
-          "--export-release",
-          preset,
-          exe,
+          project,
+          "--script",
+          "res://tests/release_gate_placeholder_test.gd",
         ],
-      },
-      withXdgDataHome(templateDataHome, xdgEnv),
-    );
-    const exported = run(spec.command, spec.args, { env: spec.env });
-    const exportText = exported.stdout + exported.stderr;
-    if (exported.status !== 0 || errorLine.test(exportText) || !existsSync(exe))
-      fail("export failed\n" + exportText.slice(-2000));
+        { env: { ...xdgEnv, SCRAPKEEP_RELEASE_GATE: "1" } },
+      );
+      const gateFailures = releaseGateFailures(
+        gate.stdout + gate.stderr,
+        gate.status,
+      );
+      if (gateFailures.length > 0)
+        fail("release gate\n" + gateFailures.join("\n"));
 
-    const shaders = exportText.match(/\.vulkan\.cache/g)?.length ?? 0;
-    if (!shaders) fail("export packed no baked Vulkan shaders");
-    console.log("baked Vulkan shader files: " + shaders);
-    await cp(stemsFrom, path.join(outDir, "music_ace"), {
-      recursive: true,
-      filter: (source) => !source.endsWith(".import") && !source.endsWith(".gdignore"),
-    });
-    let stemsCopied = 0;
-    for (const track of tracks) {
-      await mkdir(path.join(outDir, "music_ace", track), { recursive: true });
+      const placeholders = run(process.execPath, [
+        path.join(root, "scripts/placeholder-gate.mjs"),
+        "--project",
+        project,
+        "--limit",
+        "0",
+      ]);
+      const placeholderLine =
+        ((placeholders.stdout ?? "") + (placeholders.stderr ?? ""))
+          .trim()
+          .split("\n")
+          .pop() || "no output";
+      console.log("placeholder report (not blocking): " + placeholderLine);
+
+      const smokeRun = bossSmoke(crash);
+
+      await mkdir(outDir, { recursive: true });
+      // quirk: The GPU-backed editor rewrites project.godot while baking shaders.
+      const staging = path.join(xdgEnv.XDG_CACHE_HOME, "export-project");
+      await mkdir(staging);
+      for (const file of readdirSync(project)) {
+        if (file === "project.godot" || file === "export_presets.cfg") continue;
+        await symlink(path.join(project, file), path.join(staging, file));
+      }
       await copyFile(
-        path.join(stemRoot, track, "manifest.json"),
-        path.join(outDir, "music_ace", track, "manifest.json"),
+        path.join(project, "project.godot"),
+        path.join(staging, "project.godot"),
       );
-      stemsCopied += Object.keys(manifests[track].clips).length * manifests[track].stems.length;
-    }
-
-    const boot = run(exe, ["--headless", "--quit-after", "300", "--music=ace", "--ace-check"], {
-      cwd: outDir,
-      env: xdgEnv,
-    });
-    const bootOutput = boot.stdout + boot.stderr;
-    const failures = bootFailures(bootOutput);
-    if (boot.status !== 0) failures.push("boot exit " + boot.status);
-    if (failures.length > 0) fail(failures.join("; ") + "\n" + bootOutput.slice(-2000));
-
-    const parkBoot = run(exe, ["--headless", "--table=park", "--quit-after", "600"], {
-      cwd: outDir,
-      env: xdgEnv,
-    });
-    const parkText = parkBoot.stdout + parkBoot.stderr;
-    const parkErrors = parkText.split("\n").filter((line) => /^(SCRIPT ERROR|ERROR)\b/.test(line));
-    if (parkBoot.status !== 0 || parkErrors.length > 0)
-      fail(
-        "park table boot exit " +
-          parkBoot.status +
-          "\n" +
-          parkErrors.join("\n") +
-          "\n" +
-          parkText.slice(-1000),
+      await writeFile(
+        path.join(staging, "export_presets.cfg"),
+        args.selfPlay ? selfPlayPresetText(presetText) : presetText,
       );
-    return { smoke: smokeRun, bootText: bootOutput, stemCount: stemsCopied };
-  });
+      const spec = hardenGamescopeLaunch(
+        {
+          command: "gamescope",
+          wrapper: "gamescope",
+          args: [
+            "--backend",
+            "headless",
+            "-W",
+            "1280",
+            "-H",
+            "720",
+            "--",
+            binary,
+            "--audio-driver",
+            "Dummy",
+            "--path",
+            staging,
+            "--export-release",
+            preset,
+            exe,
+          ],
+        },
+        withXdgDataHome(templateDataHome, xdgEnv),
+      );
+      const exported = run(spec.command, spec.args, { env: spec.env });
+      const exportText = exported.stdout + exported.stderr;
+      if (
+        exported.status !== 0 ||
+        errorLine.test(exportText) ||
+        !existsSync(exe)
+      )
+        fail("export failed\n" + exportText.slice(-2000));
+
+      const shaders = exportText.match(/\.vulkan\.cache/g)?.length ?? 0;
+      if (!shaders) fail("export packed no baked Vulkan shaders");
+      console.log("baked Vulkan shader files: " + shaders);
+      await cp(stemsFrom, path.join(outDir, "music_ace"), {
+        recursive: true,
+        filter: (source) =>
+          !source.endsWith(".import") && !source.endsWith(".gdignore"),
+      });
+      let stemsCopied = 0;
+      for (const track of tracks) {
+        await mkdir(path.join(outDir, "music_ace", track), { recursive: true });
+        await copyFile(
+          path.join(stemRoot, track, "manifest.json"),
+          path.join(outDir, "music_ace", track, "manifest.json"),
+        );
+        stemsCopied +=
+          Object.keys(manifests[track].clips).length *
+          manifests[track].stems.length;
+      }
+
+      const boot = run(
+        exe,
+        ["--headless", "--quit-after", "300", "--music=ace", "--ace-check"],
+        {
+          cwd: outDir,
+          env: xdgEnv,
+        },
+      );
+      const bootOutput = boot.stdout + boot.stderr;
+      const failures = bootFailures(bootOutput);
+      if (boot.status !== 0) failures.push("boot exit " + boot.status);
+      if (failures.length > 0)
+        fail(failures.join("; ") + "\n" + bootOutput.slice(-2000));
+
+      const parkBoot = run(
+        exe,
+        ["--headless", "--table=park", "--quit-after", "600"],
+        {
+          cwd: outDir,
+          env: xdgEnv,
+        },
+      );
+      const parkText = parkBoot.stdout + parkBoot.stderr;
+      const parkErrors = parkText
+        .split("\n")
+        .filter((line) => /^(SCRIPT ERROR|ERROR)\b/.test(line));
+      if (parkBoot.status !== 0 || parkErrors.length > 0)
+        fail(
+          "park table boot exit " +
+            parkBoot.status +
+            "\n" +
+            parkErrors.join("\n") +
+            "\n" +
+            parkText.slice(-1000),
+        );
+      return { smoke: smokeRun, bootText: bootOutput, stemCount: stemsCopied };
+    },
+  );
 
   const head = run("git", ["-C", root, "rev-parse", "HEAD"]);
   if (head.status !== 0) fail("git HEAD not found\n" + head.stderr);
   const sha = head.stdout.trim();
   const sha7 = sha.slice(0, 7);
-  const status = run("git", ["-C", root, "status", "--porcelain", "--untracked-files=no"]);
+  const status = run("git", [
+    "-C",
+    root,
+    "status",
+    "--porcelain",
+    "--untracked-files=no",
+  ]);
   if (status.status !== 0) fail("git status failed\n" + status.stderr);
   const dirty = status.stdout.trim() !== "";
   const version = sha7 + (dirty ? "-dirty" : "");
@@ -789,7 +929,10 @@ async function main() {
     }),
   );
   await copyNotices(outDir);
-  await writeFile(path.join(outDir, "HOW-TO-RUN.txt"), howToRun({ sha7: version }));
+  await writeFile(
+    path.join(outDir, "HOW-TO-RUN.txt"),
+    howToRun({ sha7: version }),
+  );
   const tar = run("tar", tarArgs(outDir, sha7, dirty, args.selfPlay));
   if (tar.status !== 0) fail("tar failed\n" + tar.stderr);
   const tarball = path.join(
@@ -800,15 +943,27 @@ async function main() {
   const size = (await stat(exe)).size;
   console.log("version: " + version + " " + stamp);
   console.log(
-    "package: " + tarball + " (" + ((await stat(tarball)).size / 1048576).toFixed(1) + " MiB)",
+    "package: " +
+      tarball +
+      " (" +
+      ((await stat(tarball)).size / 1048576).toFixed(1) +
+      " MiB)",
   );
   console.log("executable: " + exe);
   console.log(
-    "pack size: " + size + " bytes (" + (size / 1048576).toFixed(1) + " MiB, pack embedded)",
+    "pack size: " +
+      size +
+      " bytes (" +
+      (size / 1048576).toFixed(1) +
+      " MiB, pack embedded)",
   );
   console.log("stems from: " + stemsFrom);
-  console.log("sidecar stems: " + stemCount + " in " + path.join(outDir, "music_ace"));
-  console.log("boot tail:\n" + bootText.trim().split("\n").slice(-6).join("\n"));
+  console.log(
+    "sidecar stems: " + stemCount + " in " + path.join(outDir, "music_ace"),
+  );
+  console.log(
+    "boot tail:\n" + bootText.trim().split("\n").slice(-6).join("\n"),
+  );
   if (proofLine) console.log(proofLine);
   if (args.selfPlay)
     console.log(
@@ -819,11 +974,15 @@ async function main() {
 
 async function winProof(outDir) {
   const drift = proofPresetDrift(
-    parsePresets(await readFile(path.join(project, "export_presets.cfg"), "utf8")),
+    parsePresets(
+      await readFile(path.join(project, "export_presets.cfg"), "utf8"),
+    ),
   );
-  if (drift.length > 0) fail("proof preset drifted from the shipped preset\n" + drift.join("\n"));
+  if (drift.length > 0)
+    fail("proof preset drifted from the shipped preset\n" + drift.join("\n"));
   const proofDir = outDir + "-win-proof";
-  if (existsSync(proofDir)) fail("win proof folder already exists: " + proofDir);
+  if (existsSync(proofDir))
+    fail("win proof folder already exists: " + proofDir);
   await mkdir(proofDir, { recursive: true });
   const pack = path.join(proofDir, "proof.pck");
   const exported = run(binary, [
@@ -842,7 +1001,11 @@ async function winProof(outDir) {
   for (const proof of WIN_PROOFS) {
     const base = path.join(proofDir, proof.dir);
     const result = await playProofTries(proof, (attempt) =>
-      playWinProof((proof.tries ?? 1) > 1 ? path.join(base, "try-" + attempt) : base, pack, proof),
+      playWinProof(
+        (proof.tries ?? 1) > 1 ? path.join(base, "try-" + attempt) : base,
+        pack,
+        proof,
+      ),
     );
     if (!result.ok) fail(proof.label + "\n" + result.failure);
     lines.push(result.line);
@@ -862,7 +1025,9 @@ async function playWinProof(base, pack, proof) {
       : [],
   );
   for (const rel of proofLibraries(libraryFiles)) {
-    await mkdir(path.join(path.dirname(pack), path.dirname(rel)), { recursive: true });
+    await mkdir(path.join(path.dirname(pack), path.dirname(rel)), {
+      recursive: true,
+    });
     await copyFile(path.join(project, rel), path.join(path.dirname(pack), rel));
   }
   const out = path.join(base, "run");
@@ -895,7 +1060,10 @@ async function playWinProof(base, pack, proof) {
       failure: failures.join("\n") + "\n" + botText.slice(-2000),
       summary: failures[0],
     };
-  return { ok: true, line: winProofLine(JSON.parse(rowsText.trim()), pack, proof) };
+  return {
+    ok: true,
+    line: winProofLine(JSON.parse(rowsText.trim()), pack, proof),
+  };
 }
 
 export async function playProofTries(proof, playOnce) {
@@ -908,7 +1076,9 @@ export async function playProofTries(proof, playOnce) {
   }
   const last = outcomes[outcomes.length - 1];
   if (!last.ok) return { ok: false, failure: last.failure, outcomes };
-  const earlier = outcomes.slice(0, -1).map((o, i) => `try ${i + 1}: ${o.summary}`);
+  const earlier = outcomes
+    .slice(0, -1)
+    .map((o, i) => `try ${i + 1}: ${o.summary}`);
   const note =
     tries > 1
       ? ` (try ${outcomes.length} of ${tries}${earlier.length ? "; " + earlier.join("; ") : ""})`
