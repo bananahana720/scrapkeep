@@ -4,7 +4,7 @@ render_mode specular_disabled;
 // The top of the clouds under a net: round heads in the sun with deep blue gaps between them.
 uniform sampler2D billows : repeat_enable, filter_linear_mipmap;
 uniform vec3 crest : source_color = vec3(0.98, 0.94, 0.88);
-uniform vec3 hollow : source_color = vec3(0.26, 0.40, 0.62);
+uniform vec3 hollow : source_color = vec3(0.55, 0.65, 0.80);
 // Metres from the deepest gap to the highest head.
 uniform float relief = 15.0;
 uniform float drift = 1.6;
@@ -30,15 +30,21 @@ void vertex() {
 	at.y += rise;
 }
 
+// The small curls a ball sees when it hangs in the net, too fine for the mesh.
+float curled(vec2 p, float lod) {
+	vec2 q = p + vec2(0.92, 0.38) * TIME * drift * 1.3;
+	return height(p, lod) + 0.055 * puff(q / 47.0, lod) + 0.03 * puff(q.yx / 19.0, lod);
+}
+
 void fragment() {
 	float blur = log2(1.0 + length(fwidth(at.xz)) * 0.8);
-	float here = height(at.xz, blur);
+	float here = curled(at.xz, blur);
 	const float STEP_M = 2.5;
-	vec2 slope = vec2(height(at.xz + vec2(STEP_M, 0.0), blur), height(at.xz + vec2(0.0, STEP_M), blur)) - here;
+	vec2 slope = vec2(curled(at.xz + vec2(STEP_M, 0.0), blur), curled(at.xz + vec2(0.0, STEP_M), blur)) - here;
 	vec3 up = normalize(vec3(-slope.x * relief, STEP_M, -slope.y * relief));
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
-	ALBEDO = mix(hollow, crest, smoothstep(0.24, 0.74, here));
+	ALBEDO = mix(hollow, crest, smoothstep(0.22, 0.70, here));
 	ROUGHNESS = 1.0;
-	// Light passes through a thin head, so the shaded side never goes grey.
-	EMISSION = ALBEDO * (0.10 + 0.16 * here);
+	// Light passes through a thin head, so a cloud in a deck's shadow stays a cloud.
+	EMISSION = ALBEDO * (0.26 + 0.20 * here);
 }

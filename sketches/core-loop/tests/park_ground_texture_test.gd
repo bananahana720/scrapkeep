@@ -13,6 +13,7 @@ const Table := preload("res://src/core/park_defs.gd")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const BASALT := preload("res://assets/park/sinkhole_strata.gdshaderinc")
 const STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
+const DECKS := preload("res://assets/park/highdraft_strata.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const QUARRY := ["w2_cinder_slag", "w2_basalt_strata"]
 const SKY := ["w3_aerial_deck", "w3_cloud_stone"]
@@ -74,8 +75,8 @@ func _run() -> void:
 			if stage == 5:
 				t.check("the approach carries a deck under both sides of the ball",
 					data.get_control_blend(Vector3(-5, 0, -702)) > 0.8 and data.get_control_blend(Vector3(5, 0, -702)) > 0.8)
-				t.check("the west sweep separates from the straight launch across bare stone",
-					data.get_control_blend(Vector3(-23, 0, -670)) > 0.8 and data.get_control_blend(Vector3(-11, 0, -670)) == 0.0
+				t.check("the launch lane keeps bare stone on both sides",
+					data.get_control_blend(Vector3(-23, 0, -670)) == 0.0 and data.get_control_blend(Vector3(23, 0, -670)) == 0.0
 					and data.get_control_blend(Vector3(5, 0, -670)) > 0.8)
 			t.check("stage %d leaves the shoulder clear" % stage, data.get_control_base_id(Vector3(530.0, 0.0, 430.0)) == 1 and data.get_control_blend(Vector3(530.0, 0.0, 430.0)) == 0.0)
 		for node in nodes:
@@ -91,6 +92,8 @@ func _run() -> void:
 			t.eq(label + " exposes ironstone only in the pit", beds, 1 if loaded.get(node) == 3 else 0)
 			var basalt := shader.code.count(BASALT.code) if active else 0
 			t.eq(label + " exposes vesicular basalt only in the sinkhole", basalt, 1 if loaded.get(node) == 4 else 0)
+			var decks := shader.code.count(DECKS.code) if active else 0
+			t.eq(label + " cuts red sandstone only on the islands", decks, 1 if loaded.get(node) == 5 else 0)
 			if active:
 				t.check(label + " has a compiled terrain shader", not shader.get_shader_uniform_list().is_empty())
 	t.eq("both terrain slots take a turn", loaded.size(), 2)
