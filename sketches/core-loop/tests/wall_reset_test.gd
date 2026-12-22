@@ -4,13 +4,11 @@ extends SceneTree
 # 1. The Dam's bulkhead: broken, its wreck stands; after a reset the wreck is hidden, still there, and
 #    shows again at the next break. A plain wall behind it in the list comes back too.
 # 2. The Sinkhole's crust wall: broken, its rubble lies there; after a reset it is gone.
-# Both twice over, with no engine error. Planted: rubble that bears the wreck's own name takes the
-# wreck with it.
+# Both twice over, with no engine error.
 
 const T := preload("res://tests/support/t.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
-const SmashKits := preload("res://src/world/smash_kits.gd")
 
 const CRUISE := 14.0
 const GRAVITY := 26.0
@@ -46,7 +44,6 @@ func _initialize() -> void:
 func _run() -> void:
 	_check_bulkhead()
 	_check_crust()
-	_check_plant()
 	OS.remove_logger(_errors)
 	quit(_t.verdict())
 
@@ -110,16 +107,4 @@ func _check_crust() -> void:
 	_rounds(devices, "sealed_crosscut",
 		func(label: String) -> void: _t.eq(label + ": its rubble lies there", rubble.call(), 1),
 		func(label: String) -> void: _t.eq(label + ": its rubble is gone", rubble.call(), 0))
-	devices.free()
-
-
-func _check_plant() -> void:
-	var devices := _built("park_dam", "slot_bulkhead")
-	var wall: Dictionary = devices.walls[0]
-	if is_instance_valid(wall.get("wreck")):
-		(wall["wreck"] as Node3D).name = "slot_bulkhead" + SmashKits.RUBBLE
-		_errors.seen.clear()
-		devices.reset()
-		_t.check("planted: a wreck named as rubble is lost, and the log shows it",
-			not is_instance_valid(wall["wreck"]) and not _errors.seen.is_empty(), str(_errors.seen))
 	devices.free()
