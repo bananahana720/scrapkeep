@@ -21,6 +21,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_table()
+	_anchor_processes()
 	_park_sidecars()
 	_readability()
 	_budgets()
@@ -29,6 +30,19 @@ func _run() -> void:
 	_anchors()
 	_cable()
 	quit(t.verdict())
+
+
+func _anchor_processes() -> void:
+	for id in ["spill_falls_spray", "spill_flood_foam", "spill_flood_flecks"]:
+		var a := Kit.build(id)
+		var b := Kit.build(id)
+		var process: WeakRef = weakref(a.process_material)
+		t.check("%s keeps live anchors independent" % id, a.process_material != b.process_material)
+		a.free()
+		var c := Kit.build(id)
+		t.check("%s reuses its retired material" % id, c.process_material == process.get_ref())
+		b.free()
+		c.free()
 
 
 func _table() -> void:
