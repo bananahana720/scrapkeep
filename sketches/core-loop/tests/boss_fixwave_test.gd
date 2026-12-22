@@ -9,23 +9,20 @@ const Arena := preload("res://src/boss/arena.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 # The fix wave's rules, tick by tick: pieces that cannot die are never crushable; the
-# rim rescue keeps the ball's direction round the ring; drones arrive on a marked pad
-# clear of the ball and aim at the arena's ground; the crust draws under telegraphs and
-# the slag leaves the quenched span open; a landing needs the ball on top; the chase
-# pays drone scrap; the clash preview counts ram punch only; and the boss publishes a
-# live objective and plating for the HUD. Repointed 2026-10-04 (F2a fix round): Brindle
+# rim rescue keeps the ball's direction round the ring; the slag leaves the quarter a
+# valve cooled open; a landing needs the ball on top; the chase pays drone scrap; the
+# clash preview counts ram punch only; and the boss publishes a live plating for the
+# HUD. No text explains this fight, so it publishes no objective. Repointed 2026-10-04 (F2a fix round): Brindle
 # is a posture body, so a cap landing and a stunned hull are measured as posture gain
 # on the hull's bar, not as HP lost from a pool.
 
 const DT := 1.0 / 90.0
-const DRONE_CLEAR := 8.0
 
 var _game
 var _double
 var _boss
 var _failures := 0
 var _started := false
-var _spawns: Array = []
 
 
 func _initialize() -> void:
@@ -48,10 +45,9 @@ func _physics_process(_delta: float) -> bool:
 	_boss = _game.boss
 	_game.ctx.calm = false
 	_game.player.source = Intent.Scripted.new()
-	_game.events.enemy_spawned.connect(func(e: Node3D, kind: String): _spawns.append({"enemy": e, "kind": kind, "clock": _boss.clock, "ball": _game.player.ball_position()}))
 	Harness.start_run(_game)
 	Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
-	_live_objective_checks(1)
+	_live_plating_check()
 	_rescue_direction()
 	_furnace_checks()
 	_charge_checks()
@@ -64,10 +60,6 @@ func _physics_process(_delta: float) -> bool:
 	return false
 
 
-func _has(name: String) -> bool:
-	return _boss.has_method(name)
-
-
 func _advance(seconds: float, ball = null) -> void:
 	for _i in int(seconds / DT):
 		if ball is Vector3:
@@ -76,12 +68,11 @@ func _advance(seconds: float, ball = null) -> void:
 		_game.run.heal(1000.0)
 
 
-func _live_objective_checks(expected_phase: int) -> void:
-	var text: String = _boss.objective_text() if _has("objective_text") else ""
-	var plating: float = _boss.live_plating() if _has("live_plating") else -1.0
+func _live_plating_check() -> void:
+	var plating: float = _boss.live_plating()
 	# Re-pinned 2026-10-15 (BRINDLE-SCUTTLE): hull plating 120 to 110 in boss_rules.gd.
-	_report("objective phase %d" % expected_phase, text.contains("crane magnets") and text.contains("plating 110") and plating == Rules.HULL_PLATING and _game.flow.boss_plating == Rules.HULL_PLATING,
-		"objective \"%s\", live plating %.0f, flow.boss_plating %.0f" % [text, plating, _game.flow.boss_plating])
+	_report("live plating phase 1", plating == 110.0 and plating == Rules.HULL_PLATING and _game.flow.boss_plating == plating,
+		"live plating %.0f, flow.boss_plating %.0f" % [plating, _game.flow.boss_plating])
 
 
 func _rescue_direction() -> void:
@@ -99,55 +90,24 @@ func _rescue_direction() -> void:
 
 func _furnace_checks() -> void:
 	_boss.jump_to_phase(2)
-	var text: String = _boss.objective_text() if _has("objective_text") else ""
-	_report("objective phase 2", text.contains("vent caps"), "objective \"%s\"" % text)
-
-	var hull_side: Vector3 = _boss.ship.hull.to_global(Vector3(5.6, 0.0, 0.0))
-	var pad := Vector3(hull_side.x, _boss.arena.ground(hull_side) + 1.0, hull_side.z)
-	var marked := -1.0
-	var pending: Array = []
-	for _i in int(9.0 / DT):
-		Harness.put_ball(_game, pad)
-		_boss.advance(DT)
-		pending = _boss.pending_drones() if _has("pending_drones") else []
-		if marked < 0.0 and not pending.is_empty():
-			marked = _boss.clock
-		if not _spawns.is_empty():
-			break
-	var first: Dictionary = _spawns[0] if not _spawns.is_empty() else {}
-	var lead: float = first.get("clock", -1.0) - marked
-	var clear: float = (first["enemy"] as Node3D).global_position.distance_to(first["ball"]) if not first.is_empty() else -1.0
-	var hull_gap: float = absf(_boss.ship.hull.to_local(first["enemy"].global_position).x) if not first.is_empty() else -1.0
-	_report("drone arrival", marked >= 0.0 and lead >= 0.999 and clear >= DRONE_CLEAR and hull_gap >= 7.0,
-		"a drone pad was marked %.2f s before the drone arrived, %.1f m from the ball (at least %.0f) and %.1f m off the hull's centre line"
-			% [lead, clear, DRONE_CLEAR, hull_gap])
-	var drone = first.get("enemy")
-	var aim_ok := false
-	if drone != null and drone.get("terrain") != null:
-		var p: Vector3 = _boss.arena.point_at(0.5, 30.0)
-		aim_ok = absf(drone.terrain.height(p.x, p.z) - _boss.arena.ground(p)) < 0.01
-	_report("drone aims at the arena", aim_ok, "the drone's ground query answers the arena floor, not the parked stage 30 m below: %s" % aim_ok)
-
 	var ring = null
-	for _i in int(8.0 / DT):
+	for _i in int(12.0 / DT):
 		for h in _boss.active_hazards():
 			if h.attack_id == "slag_ring_a" and h.is_live():
 				ring = h
 		if ring != null:
 			break
 		_boss.advance(DT)
-	var vent := deg_to_rad(Arena.VENT_ANGLES[0])
-	Harness.put_ball(_game, _boss.arena.point_at(vent, Arena.VENT_R, 1.0))
-	_boss.advance(DT)
+	var vent: float = _boss.arena.angle_of(_boss.works.vents[0].global_position)
 	var mid := (Arena.RING_A.x + Arena.RING_A.y) * 0.5
 	var quenched: Vector3 = _boss.arena.point_at(vent, mid)
-	var open: Vector3 = _boss.arena.point_at(PI, mid)
+	var opposite: Vector3 = _boss.arena.point_at(vent + PI, mid)
+	var hot_before: bool = ring != null and ring.draws(quenched)
+	Harness.put_ball(_game, _boss.works.vents[0].global_position, Arena.tangent(vent) * 8.0)
 	_boss.advance(DT)
-	var crust: Node = _boss.arena.get_node_or_null("Crust_0")
-	var crust_priority: int = (crust.material_override as Material).render_priority if crust != null else 99
-	var gap: bool = ring != null and ring.has_method("draws") and not ring.draws(quenched) and ring.draws(open)
-	_report("crust under telegraphs", crust_priority < 40 and gap,
-		"the crust draws at priority %d (telegraphs 40) and the live slag leaves the quenched span open: %s" % [crust_priority, gap])
+	var gap: bool = ring != null and not ring.draws(quenched) and ring.draws(opposite)
+	_report("a cooled quarter is open", hot_before and gap,
+		"the live slag burned the quarter before its valve was rammed: %s; after it that quarter is open and the opposite one burns: %s" % [hot_before, gap])
 
 	var cap = _boss.ship.caps[0]
 	var beside: Vector3 = _boss.ship.hull.to_global(Vector3(5.6, -2.0, 0.0))
@@ -187,11 +147,10 @@ func _charge_checks() -> void:
 	_boss.advance(DT)
 	var readout: String = _boss.ship.plate.text
 	var plate_colour: Color = _boss.ship.plate.get_theme_color("font_color")
-	var text: String = _boss.objective_text() if _has("objective_text") else ""
-	var plating: float = _boss.live_plating() if _has("live_plating") else -1.0
+	var plating: float = _boss.live_plating()
 	_double.punch_override = -1.0
-	_report("clash preview is ram only", shown == "slate" and readout.contains("bow plating 150") and plate_colour != Palette.AMBER and plating == Rules.CLASH_PUNCH and text.contains("Ram 0 / bow plating 150"),
-		"charging, with a 160 weapon and a standing ball: tint %s, readout \"%s\", objective \"%s\", live plating %.0f" % [shown, readout, text, plating])
+	_report("clash preview is ram only", shown == "slate" and readout.contains("bow plating 150") and plate_colour != Palette.AMBER and plating == Rules.CLASH_PUNCH,
+		"charging, with a 160 weapon and a standing ball: tint %s, readout \"%s\", live plating %.0f" % [shown, readout, plating])
 	_report("ship plate stays off prompts band", _boss.ship.plate.owner_placed and not _boss.ship.plate.visible,
 		"PF-54: owner_placed %s, visible %s" % [_boss.ship.plate.owner_placed, _boss.ship.plate.visible])
 	_double.strike(hull, "ram", _double.force_for("ram", 151.0))
@@ -205,7 +164,7 @@ func _charge_checks() -> void:
 	_double.strike(hull, "arc", 5.0)
 	var open_hit: float = _boss.posture() - before
 	var open_gain: float = BossPosture.OTHER_BASE * pow(float(Rules.POSTURE.get("mult_max", BossPosture.MULT_MAX)), float(Rules.POSTURE["curve"]))
-	var live: float = _boss.live_plating() if _has("live_plating") else -1.0
+	var live: float = _boss.live_plating()
 	_report("stunned hull uncrushable", stunned and not crushable and not would and is_equal_approx(open_hit, open_gain) and live < 1.0,
 		"stunned %s: crushable() %s, would_crush on a 500 ram %s, a 5 shot pressed the bar %.3f at the top ratio (want %.3f), live plating %.2f"
 			% [stunned, crushable, would, open_hit, open_gain, live])
@@ -225,10 +184,9 @@ func _ground_checks() -> void:
 func _chase_checks() -> void:
 	_boss.jump_to_phase(4)
 	_advance(Rules.EJECT_FLIGHT + 0.2)
-	var text: String = _boss.objective_text() if _has("objective_text") else ""
-	var plating: float = _boss.live_plating() if _has("live_plating") else -1.0
-	_report("objective chase", text.contains("scooter") and plating == 0.0 and _game.flow.boss_plating == 0.0,
-		"objective \"%s\", live plating %.0f, flow.boss_plating %.0f" % [text, plating, _game.flow.boss_plating])
+	var plating: float = _boss.live_plating()
+	_report("live plating chase", plating == 0.0 and _game.flow.boss_plating == 0.0,
+		"live plating %.0f, flow.boss_plating %.0f" % [plating, _game.flow.boss_plating])
 	var drop_at: Vector3 = _boss.arena.point_at(2.0, 30.0, 1.0)
 	var count: int = _boss.pickups_left().size()
 	_game.run.record_kill("lobber", drop_at, 4)

@@ -5,12 +5,13 @@ const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
+const Works := preload("res://src/boss/brindle_works.gd")
+const HotFloor := preload("res://src/combat/hot_floor.gd")
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
 
 # Drive the full stage, arena, scooter chase, victory and retry paths through the run flow.
 
 const DT := 1.0 / 90.0
-const BURST_PHASE_LIMIT := 20.0
 const LIMIT := 200.0
 
 # The legacy final-stage rule runs on a three-stage double using surviving maps.
@@ -153,7 +154,7 @@ func _quench_checks() -> void:
 			break
 		_boss.advance(DT)
 	var vent_angle := deg_to_rad(Arena.VENT_ANGLES[0])
-	Harness.put_ball(_game, _boss.arena.point_at(vent_angle, Arena.VENT_R, 1.0))
+	Harness.put_ball(_game, _boss.works.vents[0].global_position, Arena.tangent(vent_angle) * 8.0)
 	_boss.advance(DT)
 	var mid := (Arena.RING_A.x + Arena.RING_A.y) * 0.5
 	Harness.put_ball(_game, _boss.arena.point_at(vent_angle, mid, 1.0))
@@ -168,10 +169,11 @@ func _quench_checks() -> void:
 	var hits_on_crust := _slag_hits.size()
 	var rode: bool = _game.codex.known(CodexEntries.QUENCH_RIDE)
 	Harness.put_ball(_game, _boss.arena.point_at(PI, mid, 1.0))
-	for _tick in int(0.2 / DT):
+	# Hot floor gives a crossing ball a moment before it burns.
+	for _tick in int((HotFloor.FIRST_S + 0.1) / DT):
 		_boss.advance(DT)
 	_report("quench ride", ring != null and ring.is_live() and hits_on_crust == 0 and rode and _slag_hits.size() == 1 and _slag_hits[0]["inside"],
-		"a rim vent quenched ring A under the ball: %d slag hits on the crust, codex %s; off the crust it hit %d time(s), inside the live ring drawn 1 s ahead: %s"
+		"a rammed valve cooled ring A under the ball: %d slag hits on the crust, codex %s; off the crust it hit %d time(s), inside the live ring drawn 1 s ahead: %s"
 			% [hits_on_crust, rode, _slag_hits.size(), _slag_hits[0]["inside"] if _slag_hits.size() > 0 else false])
 
 
@@ -199,46 +201,40 @@ func _fight_to_the_end() -> void:
 	flow.retry_stage()
 	_states.append(flow.state_name())
 	var defeated_at := -1.0
-	var rammed := -1
-	var hull = _boss.ship.hull
+	var asked_at := [0.0]
 	while _boss.clock < LIMIT:
 		Harness.put_ball(_game, _above_cockpit())
-		for target in _boss.ship.magnets + _boss.ship.caps:
-			if not target.is_dead():
-				_double.strike(target, "arc", 1.0e9)
-		# Guns press the bar to a stagger; one ram per opening, a frame after it opened,
-		# cracks the chunk and the ram in the next opening shatters it.
-		if not hull.is_dead():
-			if not _boss.staggered():
-				_double.strike(hull, "arc", 1.0e9)
-			elif _boss._posture.staggers != rammed:
-				rammed = _boss._posture.staggers
-				await physics_frame
-				Harness.put_ball(_game, _above_cockpit())
-				_double.strike(hull, "ram", 150.0)
+		# One ask a tick: a load in the furnace, a valve rammed, a crash into the bank.
+		if _boss.phase < 4 and not _boss._in_transition():
+			_boss.works.score(_boss.phase, _boss.works.mouth())
+			if _boss.works.hits == Works.QUOTAS[_boss.phase] and asked_at.size() == _boss.phase:
+				asked_at.append(_boss.clock)
 		if _boss.scooter_landed():
-			Harness.put_ball(_game, _boss.scooter.global_position + Vector3.UP * 1.8)
-			_double.strike(_boss.scooter, "ram", 20.0)
+			Harness.put_ball(_game, _boss.scooter.global_position + Vector3.UP * 1.8, Vector3.DOWN * 8.0)
+			_game.player.touch_body(_boss.scooter, Vector3.UP)
 		_boss.advance(DT)
 		if _boss.state_name() == "defeated":
 			defeated_at = _boss.clock
 			break
 	var order: Array = _phases.map(func(p): return p["phase"])
 	var on_tick: bool = _phases.all(func(p): return p["live_phase"] == p["phase"] and p["phase_clock"] == 0.0)
-	var burst := defeated_at > 0.0 and order == [1, 2, 3, 4]
+	var unheld := defeated_at > 0.0 and order == [1, 2, 3, 4] and asked_at.size() == 4
 	for i in range(1, _phases.size()):
-		burst = burst and _phases[i]["clock"] - _phases[i - 1]["clock"] < BURST_PHASE_LIMIT
-	_report("burst damage breaks every phase before 20 s", burst and on_tick and _phases[3]["name"] == "chase",
-		"with infinite damage every tick boss_defeated came %.1f s after arena entry; phases %s at %s s, each published on the tick it began: %s"
-			% [defeated_at, str(order), str(_phases.map(func(p): return snappedf(p["clock"], 0.1))), on_tick])
+		unheld = unheld and _phases[i]["clock"] - asked_at[i] <= DT * 1.5
+	_report("a phase ends on the tick its last ask is met", unheld and on_tick and _phases[3]["name"] == "chase",
+		"boss_defeated came %.1f s after arena entry; phases %s at %s s, last asks at %s s, each published on the tick it began: %s"
+			% [defeated_at, str(order), str(_phases.map(func(p): return snappedf(p["clock"], 0.01))), str(asked_at.map(func(s): return snappedf(s, 0.01))), on_tick])
 	var breaks: Array = _phases.slice(1).map(func(p): return p["spilled"])
 	_report("phase breaks pay scrap", breaks.size() == 3 and breaks.all(func(v): return v >= Rules.BREAK_SPILL),
 		"each phase break spilled scrap to roll up around the ship: %s (at least %d each)" % [str(breaks), Rules.BREAK_SPILL])
 	var crest: Node3D = _boss.crest()
 	_report("crest", crest != null and crest.get_parent() == _game.player.roll_node() and _game.run.parts.has(Rules.CREST_PART),
 		"the admiral's crest rides on the ball's roll node (%s) and the run holds %s" % [crest != null and crest.get_parent() == _game.player.roll_node(), Rules.CREST_PART])
-	_report("scooter pace", _boss.scooter_speed() < _game.tuning.f("cruise"),
-		"the scooter runs the ring at %.1f m/s, under cruise %.1f, so a ball at cruise closes on it" % [Rules.SCOOTER_SPEED, _game.tuning.f("cruise")])
+	var cruise: float = _game.tuning.f("cruise")
+	var far: float = Works.pace({}, 0.0, 0.0, 18.0)
+	var tired: float = Works.pace({}, 0.0, 36.0, 0.0)
+	_report("scooter pace", far < cruise and tired < cruise,
+		"the scooter runs at %.1f m/s once it is 18 m ahead and at %.1f after 36 s, under cruise %.1f, so a ball at cruise closes on it" % [far, tired, cruise])
 	# The victory window is VICTORY_SECONDS plus the rout and sign-on flourishes' hold
 	# (flourish_cues.gd, at most HOLD_CAP on a profile's first rout), and the summary waits up to
 	# WIN_TELL_CAP more while the win is still being told (no frame runs inside this loop to finish it).
@@ -252,10 +248,6 @@ func _fight_to_the_end() -> void:
 		"flow went %s after boss_defeated; arena freed on the summary %s" % [str(tail), _boss.arena == null])
 
 
-# 2026-10-17 BRINDLE-HULL: the bodies follow the ship now, so the ball stands above the
-# cockpit end of the moving hull. This is a trap of the test double, not of real play:
-# boss_spawner_double.gd never calls judge_hit, so it routes a ram through contact_part,
-# and a ram from above a vent cap becomes a cap hit that never cracks the cockpit. The
-# old arena-centre spot only worked while the bodies stayed behind there.
+# Clear of everything he does, so the fight runs on its asks alone.
 func _above_cockpit() -> Vector3:
 	return _boss.ship.to_global(Vector3(0.0, 40.0, 4.8))

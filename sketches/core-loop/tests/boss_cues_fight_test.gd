@@ -239,8 +239,9 @@ func _mind(mod) -> void:
 			rose = rose or (halo.position.y > 0.55 and h.warn_fraction() > 0.7)
 			loaded = loaded or (clock.x > 0.75 and dial.visible and absf(dial.global_position.y - mod.warden.family_point_at().y) < 0.1)
 		else:
-			struck = h.has_node("AttackRupture") and halo.position.y < -0.35
-			recoiled = clock.y > 0.85 and clock.x < 0.1
+			# The hand opens the guard as it lands, so the halo drops to its open seat and the dial lets its wind go.
+			struck = h.has_node("AttackRupture") and halo.position.y < -0.3
+			recoiled = clock.x < 0.1 and clock.z > 0.0
 			break
 	_t.check("the Mind draws its halo up and snaps it down on the live lane", rose and struck)
 	_t.check("the Foreman winds the dial at lens height and releases it on impact", loaded and recoiled)

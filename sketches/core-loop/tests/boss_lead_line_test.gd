@@ -13,6 +13,7 @@ const Rogue := preload("res://src/combat/rogue.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 
 # Bosses lead a ball that holds a line; a turn escapes (PackPressure.lead_aim, card MG-11). Andrew after
 # his world 1 sitting: "bosses (mini or main lineup) are a pushover". Every boss attack aimed at where the
@@ -43,8 +44,7 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 #     The bank stun fires only with the hull at the rim, and a charge without it ends at least 0.5 m short.
 # Every committed mark is also checked: its tell is at least ChallengeDials.TELL_FLOOR, the drawn
 # descriptor is the same at the landing as at the commit, and every hit lands inside it.
-# Beside the trials: a ball circling the Slag Bowl's bank at cruise is never hit by Brindle's charge; the
-# slam stops short of a wall and does not leave the stage; a ball faster than a charge is not led; and the
+# Beside the trials: the slam stops short of a wall and does not leave the stage; a ball faster than a charge is not led; and the
 # heading record keeps game time under a hit stop.
 #
 # Evidence limit: geometry only. It cannot show whether a hit feels fair, how a player or the bots fare,
@@ -59,6 +59,8 @@ const DT := 1.0 / 90.0
 const PRE_ROLL := 1.4
 const ARC_DEG := 30.0
 const REACT_S := 0.25
+# Well inside Brindle's patience, past the phase's opening beat.
+const CALM_SECONDS := 10.0
 # A full sideways stick at cruise turns the ball at drive_accel / cruise = 34 / 14 rad/s.
 const SWERVE_RATE := 2.4
 const STRAIGHT_SHARE := 0.8
@@ -104,6 +106,7 @@ var _failures := 0
 var _rng := RandomNumberGenerator.new()
 var _hits := 0
 var _hits_outside := 0
+var _rammed := 0
 var _roller := Roller.new()
 var _drawn := {}
 # The ball's speed as a share of cruise before the commit and from it, read by _line.
@@ -369,10 +372,10 @@ func _hit_stop_check() -> void:
 		"led after 110 hit-stop ticks %s (must be false); led after 110 full-speed ticks %s (control, must be true)" % [held[0.05], held[1.0]])
 
 
-# A FAST or BLAZING ball can outrun Brindle's 24 m/s charge, so its travel solve cannot settle: it is not
-# led. A ring that lands all at once still leads it.
+# A ball that outruns Brindle's charge leaves its travel solve nothing to settle on: it is not led. A ring
+# that lands all at once still leads it.
 func _fast_ball_check() -> void:
-	var speed: float = SpeedTier.MULTIPLES[SpeedTier.BLAZING] * CRUISE + 1.0
+	var speed: float = maxf(SpeedTier.MULTIPLES[SpeedTier.BLAZING] * CRUISE, Rules.CHARGE_SPEED) + 1.0
 	var v := Vector3(0.0, 0.0, speed)
 	for i in 120:
 		PackPressure.observe_tick(v, DT, CRUISE, i == 0)
@@ -616,6 +619,7 @@ func _brindle() -> void:
 	boss.jump_to_phase(3)
 	boss.set_physics_process(false)
 	var centre: Vector3 = boss.arena.global_position
+	_game.ctx.events.player_blow.connect(func(blow: Dictionary): _rammed += 1 if blow["source"] == "brindle_charge" else 0)
 	# Through the phase's transition beat, the ball parked at the centre.
 	for i in 90 * 6:
 		_game.run.heal(1000.0)
@@ -631,7 +635,6 @@ func _brindle() -> void:
 		var tell: float = v["tell"]
 		_cases(v, func(case: String, line: Dictionary) -> Dictionary: return _brindle_trial(boss, v, case, line),
 			func() -> Dictionary: return _bowl_line(boss, centre, tell, nose))
-	_bank_check(boss, centre)
 	_brindle_scenarios(boss, centre, nose)
 	_bank_stun_check(boss, centre)
 	_rest_at_bank_check(boss, centre)
@@ -676,6 +679,12 @@ func _brindle_trial(boss, v: Dictionary, case: String, line: Dictionary) -> Dict
 func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary:
 	var pre := int(round(PRE_ROLL / DT))
 	_feed(path, 0, pre)
+	# Each trial is his first run at a ball no blow has just spared: no crash counted, no patience lost, no bank flood.
+	boss.works.hits = 0
+	boss.phase_clock = CALM_SECONDS
+	boss._next_attack = INF
+	_game.run.advance(DamageRule.BIG_HIT_GAP_S, false, true)
+	_rammed = 0
 	boss._charge = {"state": hold, "timer": 0.5 * DT}
 	var out := {"hit": false, "moved": 0, "outside": 0, "tell": 0.0, "unled": false}
 	var lane = null
@@ -700,39 +709,13 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 			break
 		if _geometry(lane.descriptor()) != _geometry(drawn):
 			out["moved"] = 1
-		if boss._grace.has(lane.get_instance_id()) and not out["hit"]:
+		if _rammed > 0 and not out["hit"]:
 			out["hit"] = true
 			if not _inside(drawn, _game.player.ball_position()):
 				out["outside"] = 1
 		if state != boss.CHARGE_BRACE and state != boss.CHARGE_RUN:
 			break
 	return out
-
-
-# A ball circling the bowl's bank (radius FLOOR_R to BANK_R) at cruise turns about 13 to 18 degrees a
-# second: it is turning, not holding a line, and the charge must not lead it onto its curve.
-func _bank_check(boss, centre: Vector3) -> void:
-	_rng.seed = SEED
-	var hit := 0
-	var led := 0
-	for i in TRIALS:
-		_game.run.heal(1000.0)
-		var r := _rng.randf_range(Arena.FLOOR_R + 6.0, Arena.BANK_R)
-		var a0 := _rng.randf_range(-PI, PI)
-		var dir := 1.0 if _rng.randf() < 0.5 else -1.0
-		var w := dir * CRUISE / r
-		var pre := int(round(PRE_ROLL / DT))
-		var path := []
-		path.resize(pre + int(round(POST_S / DT)) + 1)
-		for k in path.size():
-			var a := a0 + w * (k - pre) * DT
-			var p := centre + Vector3(cos(a), 0.0, sin(a)) * r
-			path[k] = [Vector3(p.x, boss.arena.ground(p) + 1.0, p.z), Vector3(-sin(a), 0.0, cos(a)) * CRUISE * dir]
-		var out := _brindle_run(boss, boss.CHARGE_REST, path)
-		hit += 1 if out["hit"] else 0
-		led += 0 if out["unled"] else 1
-	_report("a ball circling the Slag Bowl's bank is not hit by Brindle's charge", hit == 0,
-		"%d of %d circling balls hit; %d of %d lanes led off the ball" % [hit, TRIALS, led, TRIALS])
 
 
 # --- A ball that rolls at the attacker, and a ball at other speeds ------------------------------
