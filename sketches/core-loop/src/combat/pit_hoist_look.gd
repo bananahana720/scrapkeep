@@ -125,19 +125,41 @@ static func drum(radius: float, height: float, sides := 24) -> CylinderMesh:
 	return mesh
 
 
-# One grated leaf of the deck: bars across an eighth of the ring, open between them.
+const PLANKS := 9
+const SEAM := 0.05
+
+
+# The planks of one eighth of the closed deck, butted so that every other board is jointed in the middle.
 static func deck_leaf(inner: float, outer: float, thick: float, from: float, to: float, rise: Callable) -> ArrayMesh:
 	var faces := PackedVector3Array()
-	var bars := 9
-	for k in bars:
-		var r0 := lerpf(inner, outer, float(k) / bars)
-		var r1 := r0 + (outer - inner) / bars * 0.72
+	var wide := (outer - inner) / PLANKS
+	for k in PLANKS:
+		var r0 := inner + wide * k
+		var r1 := r0 + wide - SEAM
+		var middle := (from + to) * 0.5
+		var boards := [[from, middle], [middle, to]] if k % 2 else [[from, to]]
+		for board: Array in boards:
+			var gap := SEAM * 0.5 / r0
+			for j in 3:
+				var a := lerpf(board[0] + gap, board[1] - gap, j / 3.0)
+				var b := lerpf(board[0] + gap, board[1] - gap, (j + 1) / 3.0)
+				_slab(faces, [_polar(r0, a, rise), _polar(r0, b, rise), _polar(r1, b, rise), _polar(r1, a, rise)], thick)
+	return skin(faces)
+
+
+# The dark sheet under a leaf's planks, so nothing below shows between them.
+static func deck_bed(inner: float, outer: float, from: float, to: float, rise: Callable) -> ArrayMesh:
+	var faces := PackedVector3Array()
+	var under := Vector3.DOWN * 0.04
+	for k in PLANKS:
+		var r0 := lerpf(inner, outer, float(k) / PLANKS)
+		var r1 := lerpf(inner, outer, float(k + 1) / PLANKS)
 		for j in 3:
 			var a := lerpf(from, to, j / 3.0)
 			var b := lerpf(from, to, (j + 1) / 3.0)
-			_slab(faces, [_polar(r0, a, rise), _polar(r0, b, rise), _polar(r1, b, rise), _polar(r1, a, rise)], thick)
-		for edge in [from + 0.02, to - 0.02]:
-			_slab(faces, [_polar(r0, edge - 0.02, rise), _polar(r0, edge + 0.02, rise), _polar(r1, edge + 0.02, rise), _polar(r1, edge - 0.02, rise)], thick)
+			var quad := [_polar(r0, a, rise), _polar(r0, b, rise), _polar(r1, b, rise), _polar(r1, a, rise)].map(
+				func(at: Vector3) -> Vector3: return at + under)
+			faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
 	return skin(faces)
 
 

@@ -297,7 +297,11 @@ func _build_deck() -> void:
 	deck.add_child(_collider(faces))
 	_place(deck)
 	for k in LEAVES:
-		var leaf := Look.view(Look.deck_leaf(HATCH, DECK_RADIUS, 0.4, TAU * k / LEAVES, TAU * (k + 1) / LEAVES, dished), _look.dark_iron())
+		var from := TAU * k / LEAVES
+		var to := TAU * (k + 1) / LEAVES
+		var leaf := Look.view(Look.deck_leaf(HATCH, DECK_RADIUS, 0.4, from, to, dished), _look.sleeper())
+		# Its inner edge runs under the cage's plate, so the shaft does not show round it.
+		leaf.add_child(Look.view(Look.deck_bed(HATCH - 0.3, DECK_RADIUS, from, to, dished), _look.dark_iron()))
 		add_child(leaf)
 		_leaves.append(leaf)
 
