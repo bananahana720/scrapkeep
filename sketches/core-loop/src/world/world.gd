@@ -1147,9 +1147,11 @@ func _step_director(delta: float) -> void:
 
 
 func _on_reward_chosen(_part_id: String) -> void:
+	if ctx.flow.riding_exit():
+		return
 	var player = ctx.player
 	launch.gravity = ctx.tuning.f("gravity")
-	var velocity := Launch.launch_velocity(player.state.velocity, ctx.tuning.f("cruise"), ctx.heading())
+	var velocity := Launch.launch_velocity(player.state.velocity, ctx.flow.exit_speed(), ctx.heading())
 	var start := Launch.rail_start(player.state.velocity)
 	if Vector2(start.x, start.z).length() < 0.5:
 		start = velocity

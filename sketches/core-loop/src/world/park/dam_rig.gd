@@ -16,6 +16,7 @@ var rests: Array[Transform3D] = []
 var warden: Node3D = null
 var openness := 0.0
 var _seek_left := 0.0
+var _released := false
 
 
 static func attach(node: Node3D) -> Node:
@@ -35,7 +36,20 @@ static func attach(node: Node3D) -> Node:
 	return rig
 
 
+func release_gates() -> void:
+	_released = true
+
+
+func reset_gates() -> void:
+	_released = false
+	openness = 0.0
+	pose(null, 0.0)
+
+
 func _physics_process(delta: float) -> void:
+	if _released:
+		pose(null, delta)
+		return
 	if not _has_reactor():
 		_seek_left -= delta
 		if _seek_left <= 0.0:
@@ -45,7 +59,7 @@ func _physics_process(delta: float) -> void:
 
 
 func pose(driver, delta: float) -> void:
-	var open: bool = driver != null and driver.sheet_live()
+	var open: bool = _released or (driver != null and driver.sheet_live())
 	if open:
 		openness = minf(1.0, openness + delta / OPEN_SECONDS)
 	else:

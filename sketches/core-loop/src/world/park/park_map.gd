@@ -1,6 +1,7 @@
 extends "res://src/world/stage_map.gd"
 
 
+const DamRide := preload("res://src/world/park/dam_ride.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -110,6 +111,11 @@ func fight_sites() -> Array:
 		out.append({"id": String(lock["id"]), "kind": "yard", "at": beacon,
 			"ring": Vector2(maxf(0.0, within * share - ahead - radius), within - ahead + radius)})
 	return out
+
+
+func exit_ride(ground: Node, cruise: float):
+	var exit: Dictionary = park.get("exit", {})
+	return DamRide.new(exit, ground, cruise) if exit.has("river") else null
 
 
 func handover() -> Dictionary:
