@@ -976,7 +976,6 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 		_build_pit_secret_clues(_scenery, sites)
 	elif landmark_kind == "sinkhole":
 		_place_malpais_basalt(sites)
-		_build_skylight_shafts(_scenery, sites)
 		_build_lamp_string(_scenery, sites)
 		_build_command_cables(_scenery, sites, [
 			[Vector2(16.0, -345.0), Vector2(68.0, -295.0), Vector2(78.0, -215.0), Vector2(12.0, -168.0),
@@ -1856,94 +1855,6 @@ static func basalt_glance_material() -> PhysicsMaterial:
 	mat.friction = 0.05
 	mat.bounce = 0.35
 	return mat
-
-
-func _build_skylight_shafts(scenery: Node3D, sites: ParkSites) -> void:
-	var holder := Node3D.new()
-	holder.name = "SkylightShafts"
-	scenery.add_child(holder)
-	var shaft_shader := Shader.new()
-	shaft_shader.code = """
-shader_type spatial;
-render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
-uniform vec4 beam_color : source_color;
-uniform float alpha_scale = 0.20;
-void fragment() {
-	float v_fade = smoothstep(0.0, 0.28, UV.y) * smoothstep(1.0, 0.16, UV.y);
-	float edge = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.55);
-	float rays = 0.78 + 0.22 * sin(UV.x * 37.6991) * sin(UV.x * 18.8495 + 1.1);
-	ALBEDO = beam_color.rgb;
-	ALPHA = v_fade * edge * rays * alpha_scale;
-}
-"""
-	var specs := [
-		{"at": Vector2(-246.0, -614.0), "top_r": 7.5, "bot_r": 18.0, "h": 68.0, "alpha": 0.34, "phase": 0.0},
-		{"at": Vector2(-188.0, -456.0), "top_r": 4.8, "bot_r": 11.5, "h": 46.0, "alpha": 0.20, "phase": 1.1},
-		{"at": Vector2(0.0, -355.0), "top_r": 6.5, "bot_r": 15.0, "h": 48.0, "alpha": 0.24, "phase": 0.7},
-		{"at": Vector2(0.0, -15.0), "top_r": 8.0, "bot_r": 19.0, "h": 54.0, "alpha": 0.18, "phase": 1.7},
-		{"at": Vector2(0.0, 368.0), "top_r": 24.0, "bot_r": 48.0, "h": 145.0, "alpha": 0.22, "phase": 2.8},
-	]
-	for i in specs.size():
-		var spec: Dictionary = specs[i]
-		var at: Vector2 = spec["at"]
-		var top_r: float = float(spec["top_r"])
-		var bot_r: float = float(spec["bot_r"])
-		var h: float = spec["h"]
-		var floor_y: float = sites.height(at)
-		var mat := ShaderMaterial.new()
-		mat.shader = shaft_shader
-		mat.set_shader_parameter("beam_color", Color(0.98, 0.91, 0.72, 1.0))
-		mat.set_shader_parameter("alpha_scale", float(spec["alpha"]))
-		var shaft := MeshInstance3D.new()
-		shaft.name = "SkylightShaft_%d" % i
-		shaft.mesh = EnemyBossCraft.dig_skylight_beam(top_r, bot_r, h, 20)
-		shaft.material_override = mat
-		shaft.position = Vector3(at.x, floor_y + h * 0.48, at.y)
-		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		shaft.visibility_range_end = 280.0
-		shaft.visibility_range_end_margin = 0.0
-		holder.add_child(shaft)
-		_fx.skylight_shafts.append({"node": shaft, "phase": float(spec["phase"]), "base_alpha": float(spec["alpha"])})
-	_build_skylight_roof_collar(holder, Vector2(-246.0, -614.0), sites.height(Vector2(-246.0, -614.0)) + 68.0)
-
-
-func _build_skylight_roof_collar(parent: Node3D, center: Vector2, roof_y: float) -> void:
-	# Arched volcanic cavern roof framing the skylight hole high above the drop (1 draw call, zero shadows)
-	# so looking up reveals an organic rock ceiling with daylight pouring through, never a flat plate.
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs := 28
-	var inner_r := 18.0
-	var mid_r := 44.0
-	var outer_r := 125.0
-	for i in segs:
-		var a0 := float(i) * TAU / float(segs)
-		var a1 := float(i + 1) * TAU / float(segs)
-		var j0 := 1.0 + 0.16 * sin(a0 * 3.0 + 0.4) + 0.09 * cos(a0 * 7.0)
-		var j1 := 1.0 + 0.16 * sin(a1 * 3.0 + 0.4) + 0.09 * cos(a1 * 7.0)
-		var ir0 := inner_r * j0
-		var ir1 := inner_r * j1
-		var p_in0 := Vector3(cos(a0) * ir0, roof_y + 4.5 + 2.5 * sin(a0 * 5.0), sin(a0) * ir0)
-		var p_in1 := Vector3(cos(a1) * ir1, roof_y + 4.5 + 2.5 * sin(a1 * 5.0), sin(a1) * ir1)
-		var p_lip0 := Vector3(cos(a0) * (mid_r * j0), roof_y - 4.0 + 3.0 * cos(a0 * 4.0), sin(a0) * (mid_r * j0))
-		var p_lip1 := Vector3(cos(a1) * (mid_r * j1), roof_y - 4.0 + 3.0 * cos(a1 * 4.0), sin(a1) * (mid_r * j1))
-		var p_out0 := Vector3(cos(a0) * outer_r, roof_y - 14.0 + 4.0 * sin(a0 * 3.0), sin(a0) * outer_r)
-		var p_out1 := Vector3(cos(a1) * outer_r, roof_y - 14.0 + 4.0 * sin(a1 * 3.0), sin(a1) * outer_r)
-		var col_rim := Color(0.28, 0.23, 0.19)
-		var col_mid := Color(0.065, 0.060, 0.068)
-		var col_far := Color(0.024, 0.023, 0.028)
-		var n_rim := Vector3(-cos(a0), -0.65, -sin(a0)).normalized()
-		var n_rim1 := Vector3(-cos(a1), -0.65, -sin(a1)).normalized()
-		_push_quad(st, p_in0, p_in1, p_lip1, p_lip0, n_rim, n_rim1, Vector3.DOWN, Vector3.DOWN, col_rim, col_rim, col_mid, col_mid)
-		_push_quad(st, p_lip0, p_lip1, p_out1, p_out0, Vector3.DOWN, Vector3.DOWN, Vector3.DOWN, Vector3.DOWN, col_mid, col_mid, col_far, col_far)
-	var roof := MeshInstance3D.new()
-	roof.name = "SkylightRoofCollar"
-	roof.mesh = st.commit()
-	roof.material_override = _slot_material("basalt_stone")
-	roof.position = Vector3(center.x, 0.0, center.y)
-	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	roof.visibility_range_end = 420.0
-	parent.add_child(roof)
 
 
 func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:

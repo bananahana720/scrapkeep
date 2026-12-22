@@ -612,8 +612,9 @@ def drift_fixtures(spec):
     col_ih = tunnels.common.mix("4b5663", "bone", .38)
     for k in range(int(spec["length"] / 3)):
         if k % 2 == 0:
+            # On a timber set's plate, so the fittings hang on something.
             side = -1 if (k // 2) % 2 else 1
-            z = 1.5 + k * 3 + hash01(k, 1, 41)
+            z = 3.0 + 6.0 * (k // 2)
             soup.box(Vector((side * (half + 0.60), d + 2.1, z)), (0.10, 0.52, 0.10), C["copper"])
             soup.box(Vector((side * (half + 0.70), d + 1.4, z)), (0.20, 0.20, 0.26), col_ih)
     return soup

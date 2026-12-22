@@ -129,7 +129,8 @@ func build() -> void:
 			display_tool(Vector3(0.0, HEIGHT + 1.0, HALF_D - 0.6), 2.5)
 			_build_rim_glow()
 			_clamps = Altar.Hopper.hardware(self, "CacheClamps", _clamp_mesh)
-			_signal = SalvageSignal.mount(self, Vector3(0, HEIGHT * 0.5, HALF_D + 1.75), Interactables.row(family).shape, 1.36)
+			var seal_at := Vector3(0, HEIGHT * 0.5, HALF_D + 1.75)
+			_signal = SalvageSignal.mount(self, seal_at, Interactables.row(family).shape, 1.36, ground_y(seal_at))
 			chest.z = -HALF_D + 1.2
 		ctx.events.slammed.connect(_on_slammed)
 	chest.y = ground_y(chest)
@@ -544,6 +545,20 @@ static func parts() -> Array:
 
 static func model_part(part_name: String, parent: Node3D) -> MeshInstance3D:
 	return ModelKit.attach(parts(), part_name, parent)
+
+
+# The cache's own chest with its lid shut, painted one colour, for whatever else carries one.
+static func painted_chest(parent: Node3D, color: Color) -> MeshInstance3D:
+	var paint := Palette.solid(color)
+	paint.albedo_texture = Palette.painted_texture()
+	paint.uv1_triplanar = true
+	paint.uv1_scale = Vector3.ONE / 1.4
+	var chest := model_part("CacheChest", parent)
+	chest.material_override = paint
+	var lid := model_part("CacheLid", chest)
+	lid.position = Vector3.UP * 1.35
+	lid.material_override = paint
+	return chest
 
 
 func _on_world_fact(kind: String, at: Vector3) -> void:

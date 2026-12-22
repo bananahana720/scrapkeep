@@ -322,10 +322,6 @@ const SETS := {
 	"mod_far": ["mod_far_flare"],
 }
 
-const EXTRAS := {
-	"landmark_dam": [{"shape": "arc", "size": Vector2(70, 70), "colour": "MIST", "alpha": 0.3, "at": Vector3(0, -26, 22)}],
-}
-
 const DRESSING := {
 	"dig_lamp_motion": {"low": 0.0},
 	"dig_cut_grit": {"low": 0.0},

@@ -2,6 +2,7 @@ extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const OwnFx := preload("res://src/presentation/own_fx.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Game := preload("res://src/game.gd")
@@ -279,6 +280,7 @@ func _reset() -> void:
 	ClassPreview.reset_for_tests()
 	ThreadGuard.reset_for_tests()
 	PlayerFx.reset_for_tests()
+	OwnFx.reset_for_tests()
 	ModelVariants.reset_for_tests()
 	ModelVariantPaths.reset_for_tests()
 	Foreman.reset_for_tests()

@@ -1969,7 +1969,7 @@ def build_sinkhole():
             depth = max(0.2, depth - (CLEAR + 0.3 - dist))
         central = abs(x) < 5.0 and j < 5
         hexcell(sto, (x, y, z), (0.0, 0.0, -1.0), 0.92, depth, shade("basalt_dk", 1.0, (i, j, 63), 0.12),
-                rim=(ln, col("lens")) if central and rnd(i, j, 64) > 0.35 else None, open_end=rnd(i, j, 65) > 0.6)
+                rim=(e, col("copper")) if central and rnd(i, j, 64) > 0.35 else None, open_end=rnd(i, j, 65) > 0.6)
     for k in range(6):
         x = -14.0 + 28.0 * rnd(k, 66)
         y = SINK_FLOOR + 3.0 + 9.0 * rnd(k, 67)

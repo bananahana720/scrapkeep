@@ -818,36 +818,6 @@ static func dig_conduit_material() -> ShaderMaterial:
 	return craft_shader_material("dig_conduit", "oil_slicked_iron", Palette.VERDIGRIS.darkened(0.16), Palette.CHARCOAL, 0.66, 0.32, Palette.ANCIENT, 0.0)
 
 
-static func dig_skylight_beam(top_r: float, bot_r: float, height: float, segs := 20) -> ArrayMesh:
-	var key := "dig_skylight_beam:%.2f:%.2f:%.2f:%d" % [top_r, bot_r, height, segs]
-	return _cached(key, func(surfaces: Dictionary, order: Array[String]):
-		var st := _slot_st(surfaces, order, "skylight_beam")
-		var hh := height * 0.5
-		var bands := 4
-		for b in bands:
-			var f0 := float(b) / float(bands)
-			var f1 := float(b + 1) / float(bands)
-			var y0 := lerpf(hh, -hh, f0)
-			var y1 := lerpf(hh, -hh, f1)
-			var r0 := lerpf(top_r, bot_r, f0)
-			var r1 := lerpf(top_r, bot_r, f1)
-			for i in segs:
-				var a0 := TAU * float(i) / float(segs)
-				var a1 := TAU * float(i + 1) / float(segs)
-				var u0 := float(i) / float(segs)
-				var u1 := float(i + 1) / float(segs)
-				var p00 := Vector3(cos(a0) * r0, y0, sin(a0) * r0)
-				var p10 := Vector3(cos(a1) * r0, y0, sin(a1) * r0)
-				var p11 := Vector3(cos(a1) * r1, y1, sin(a1) * r1)
-				var p01 := Vector3(cos(a0) * r1, y1, sin(a0) * r1)
-				var mid := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
-				var dy := y0 - y1
-				var dr := r1 - r0
-				var n := (mid * dy + Vector3.UP * dr).normalized()
-				_add_quad_uv(st, p00, p10, p11, p01, n, Vector2(u0, f0), Vector2(u1, f0), Vector2(u1, f1), Vector2(u0, f1), Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE)
-	)
-
-
 static func dig_skylight_collar(top_r: float) -> ArrayMesh:
 	var key := "dig_skylight_collar:%.2f" % top_r
 	return _cached(key, func(surfaces: Dictionary, order: Array[String]):

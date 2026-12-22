@@ -505,7 +505,8 @@ func redraw_count() -> int:
 
 
 func drawn_shape(style: Dictionary) -> String:
-	if player.kit.hooked:
+	# The forged ring on the wall already says the hook will take there.
+	if player.kit.hooked or (style["shape"] == "ring" and Harpoon.marks_surface(reading())):
 		return "dot"
 	return style["shape"]
 
@@ -540,7 +541,8 @@ func _draw() -> void:
 		_cover = cover(centre)
 	var color: Color = style["color"]
 	var ink := _back(UiDraw.OUTLINE)
-	if player.kit.on(Augments.GRAPPLE):
+	# A ring round the crosshair only while the launcher refills; a ready one needs none.
+	if player.kit.on(Augments.GRAPPLE) and snappedf(harpoon_fill, 0.04) < 1.0:
 		var ready := EventKinds.line_color("locked")
 		draw_arc(centre, HARPOON_RING, 0.0, TAU, 24, ink, HARPOON_WIDTH + 2.4, false)
 		draw_arc(centre, HARPOON_RING, 0.0, TAU, 24, _back(Color(ready, 0.28)), HARPOON_WIDTH, false)
