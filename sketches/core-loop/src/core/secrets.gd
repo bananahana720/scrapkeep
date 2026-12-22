@@ -29,11 +29,13 @@ const ROOMS := {
 const STAGE_ROOMS := {
 	"spillway_dam_vault": {
 		"world": 1, "map": "park_dam", "site": "east_abutment", "at": [152, 608], "skill": "momentum",
+		"front": "steel_shutter",
 		"name": "East Abutment Vault",
 		"log": "Maintenance tally: east abutment locker bolted shut after the high-water shift. Wrenches still hung by size. Nobody logged the last check-in.",
 	},
 	"dig_cenote_alcove": {
 		"world": 2, "map": "park_sinkhole", "site": "west_cenote", "at": [-296, -232], "skill": "abilities",
+		"front": "plank_dam",
 		"name": "Cenote Core Alcove",
 		"log": "Bore log, deep shift: cut an alcove into the west cenote wall to cool the lamps. Left two chalk marks and a spare lamp wick.",
 	},
@@ -73,7 +75,7 @@ const FIND_PAY := {"rarities": ["rare"]}
 
 const FINDS := {
 	"dam_turbine_hall": {
-		"world": 1, "map": "park_dam", "kind": "crack",
+		"world": 1, "map": "park_dam", "kind": "crack", "front": "brick_infill",
 		"spots": [{"site": "service_ledge", "at": [-176, 494], "face": [-1, -1]}, {"site": "eye_fin_east", "at": [20, 140], "face": [1, -3]}],
 		"name": "Turbine Hall Seep",
 		"log": "Maintenance note: the old turbine hall was bricked up after the flood. The bricks were not asked. Water found the way first.",
@@ -83,7 +85,7 @@ const FINDS := {
 			"text": "Follow the seep. Behind the dam's cracked faces the crew walled up rooms the flood had already found."},
 	},
 	"dam_shift_radio": {
-		"world": 1, "map": "park_dam", "kind": "radio",
+		"world": 1, "map": "park_dam", "kind": "radio", "front": "steel_window",
 		"spots": [{"site": "dome_18", "at": [-156, -524], "face": [1, -1]}, {"site": "slot_fin_far", "at": [44, -244], "face": [2, -1]}],
 		"name": "Night Shift Radio",
 		"log": "Night shift: radio left on in the spare room so the dam has company. Station went off air years ago. Radio did not.",
@@ -93,7 +95,7 @@ const FINDS := {
 			"text": "The pump crews walled their radios in with the spares. Some of them are still playing the lost tape."},
 	},
 	"flume_trestle_seep": {
-		"world": 1, "map": "park_flume", "kind": "crack",
+		"world": 1, "map": "park_flume", "kind": "crack", "front": "gate_boards",
 		"spots": [{"site": "mesa_spill", "at": [-512, -528], "face": [0, -1]}, {"site": "field_bank_4", "at": [-528, -304], "face": [1, -1]}],
 		"name": "Spill Cellar",
 		"log": "Flume log: cellar under the spill flooded twice, sealed once. Crew kept the key. Lock was never fitted.",
@@ -103,7 +105,7 @@ const FINDS := {
 			"text": "The flume leaks into the cellars it was built over. A cracked face that drips is a door."},
 	},
 	"flume_crew_radio": {
-		"world": 1, "map": "park_flume", "kind": "radio",
+		"world": 1, "map": "park_flume", "kind": "radio", "front": "valve_door",
 		"spots": [{"site": "weir_pond", "at": [-576, -664], "face": [1, 0]}, {"site": "canal_wash_1", "at": [-104, -708], "face": [-1, 1]}],
 		"name": "Pond Shift Wireless",
 		"log": "Pond shift: the wireless stays tuned to the dance hour. Requests are taken. None played since the Mind clocked in.",
@@ -117,7 +119,7 @@ const FINDS := {
 const WORLD_FINDS := ParkDefs.WORLD_FINDS
 const DOOR := {
 	"boss": "brindle", "under_s": 720.0, "world": 1, "map": "park_dam", "site": "top_shelf_deck",
-	"at": [-208, -720], "face": [2, 1],
+	"at": [-208, -720], "face": [2, 1], "front": "valve_door",
 	"name": "Shift Clock Door",
 	"log": "Shift note: crews who clock Brindle out before the whistle get the side door. Do not tell the slow shift.",
 	"codex": {"id": "spillway_clock_door", "category": "world", "name": "Before the Whistle",
@@ -183,6 +185,19 @@ static func tune_open(profile, sitting := false) -> bool:
 	return open(profile, sitting)
 
 
+static func _copy_front(dst: Dictionary, row: Dictionary, parent: Dictionary = {}) -> void:
+	var front := String(row.get("front", parent.get("front", "")))
+	if front.is_empty():
+		return
+	dst["front"] = front
+	if bool(row.get("workshop", parent.has("workshop"))):
+		dst["workshop"] = true
+	if row.has("size"):
+		dst["size"] = row["size"]
+	elif parent.has("size"):
+		dst["size"] = parent["size"]
+
+
 static func room_sites(map_id: String, profile, sitting := false) -> Array:
 	var out := []
 	if not STAGE_ROOMS_PRE_WIN and not open(profile, sitting):
@@ -192,10 +207,7 @@ static func room_sites(map_id: String, profile, sitting := false) -> Array:
 		if r["map"] == map_id:
 			var row := {"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
 				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
-			if r.has("front"):
-				row["front"] = String(r["front"])
-			if r.has("size"):
-				row["size"] = r["size"]
+			_copy_front(row, r)
 			out.append(row)
 	return out
 
@@ -210,10 +222,7 @@ static func stage_room_sites(map_id: String, profile, sitting := false) -> Array
 		if r["map"] == map_id:
 			var row := {"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
 				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
-			if r.has("front"):
-				row["front"] = String(r["front"])
-			if r.has("size"):
-				row["size"] = r["size"]
+			_copy_front(row, r)
 			out.append(row)
 	return out
 
@@ -240,13 +249,7 @@ static func _find_site(id: String, kind: String, spot: Dictionary, parent: Dicti
 	var out := {"id": "cracked_cache", "row": id, "site": spot.site, "find": id, "kind": kind,
 		"at": Vector2(spot.at[0], spot.at[1]), "pay": FIND_PAY.duplicate(true),
 		"face": Vector2(spot.face[0], spot.face[1]).normalized()}
-	var front := String(spot.get("front", parent.get("front", "")))
-	if front != "":
-		out["front"] = front
-		if spot.has("size"):
-			out["size"] = spot["size"]
-		elif parent.has("size"):
-			out["size"] = parent["size"]
+	_copy_front(out, spot, parent)
 	return out
 
 
@@ -255,7 +258,11 @@ static func find_sites(map_id: String, seed: int, rows := FINDS) -> Array:
 	for id in rows:
 		var f: Dictionary = rows[id]
 		if f.map == map_id:
-			out.append(_find_site(id, f.kind, find_spot(id, seed, rows), f))
+			var spots: Array = f["spots"]
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash("%s:%d" % [id, seed])
+			var picked: Dictionary = spots[rng.randi_range(0, spots.size() - 1)]
+			out.append(_find_site(id, f.kind, picked, f))
 	return out
 
 
@@ -305,8 +312,8 @@ static func find_entry(id: String) -> Dictionary:
 	return WORLD_FINDS.get(id, {})
 
 
-static func find_spot(id: String, seed: int, rows := {}) -> Dictionary:
-	var entry: Dictionary = rows[id] if rows.has(id) else find_entry(id)
+static func find_spot(id: String, seed: int) -> Dictionary:
+	var entry := find_entry(id)
 	var spots: Array = entry["spots"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s:%d" % [id, seed])
@@ -348,16 +355,12 @@ static func door_open(profile) -> bool:
 
 
 static func door_sites(map_id: String, profile) -> Array:
-	var door: Dictionary = DOOR
-	if door["map"] != map_id or not door_open(profile):
+	if DOOR["map"] != map_id or not door_open(profile):
 		return []
-	var out := {"id": "cracked_cache", "row": "timed_door", "site": door["site"], "door": true,
-		"at": Vector2(float(door["at"][0]), float(door["at"][1])), "pay": FIND_PAY.duplicate(true),
-		"face": Vector2(float(door["face"][0]), float(door["face"][1])).normalized()}
-	if door.has("front"):
-		out["front"] = String(door["front"])
-	if door.has("size"):
-		out["size"] = door["size"]
+	var out := {"id": "cracked_cache", "row": "timed_door", "site": DOOR["site"], "door": true,
+		"at": Vector2(float(DOOR["at"][0]), float(DOOR["at"][1])), "pay": FIND_PAY.duplicate(true),
+		"face": Vector2(float(DOOR["face"][0]), float(DOOR["face"][1])).normalized()}
+	_copy_front(out, DOOR)
 	return [out]
 
 

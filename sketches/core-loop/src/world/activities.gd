@@ -1080,6 +1080,8 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 		s.rule["face"] = spec["face"]
 	if spec.has("front"):
 		s.rule["front"] = spec["front"]
+	if spec.has("workshop"):
+		s.rule["workshop"] = spec["workshop"]
 	if spec.has("size"):
 		s.rule["size"] = spec["size"]
 	if BARS.has(spec.get("bar", "")):
@@ -1383,14 +1385,18 @@ func _seep_tell(s: Site) -> void:
 	if _find_wet == null:
 		_find_wet = _solid(Palette.CHARCOAL.lerp(Palette.VERDIGRIS, 0.35))
 	var wet := _find_wet
+	var seep_z := 0.52
+	if s.has_meta("front_state"):
+		var fsz: Vector3 = (s.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
+		seep_z = fsz.z * 0.5 + 0.05
 	for k in FIND_SEEP_STREAKS.size():
 		var streak: Vector3 = FIND_SEEP_STREAKS[k]
 		var mark: Node3D = FindKit.part("FindSeep", s.wall)
 		if mark != null:
-			mark.position = Vector3(streak.x, streak.y, 0.52)
+			mark.position = Vector3(streak.x, streak.y, seep_z)
 			mark.scale = Vector3(streak.z, WALL_HEIGHT * 0.8, 1.0)
 		else:
-			mark = _mesh_box(s.wall, Vector3(streak.z, WALL_HEIGHT * 0.8, 0.04), Vector3(streak.x, streak.y, 0.52), wet)
+			mark = _mesh_box(s.wall, Vector3(streak.z, WALL_HEIGHT * 0.8, 0.04), Vector3(streak.x, streak.y, seep_z), wet)
 		mark.name = "FindSeep%d" % k
 	var glint: Node3D = WorldFxAnchor.make("secret")
 	glint.name = "FindGlint"
@@ -1406,7 +1412,11 @@ func _dress_door(s: Site) -> void:
 		ctx.codex.declare(Secrets.DOOR["codex"])
 	var clock := Node3D.new()
 	clock.name = "DoorClock"
-	clock.position = Vector3(0.0, 1.3, 0.52)
+	var clock_z := 0.52
+	if s.has_meta("front_state"):
+		var fsz: Vector3 = (s.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
+		clock_z = fsz.z * 0.5 + 0.06
+	clock.position = Vector3(0.0, 1.3, clock_z)
 	s.wall.add_child(clock)
 	var casing := MeshInstance3D.new()
 	casing.mesh = PropMeshes.door_clock_casing(DOOR_CLOCK_M)
@@ -1511,7 +1521,12 @@ func _chalk_tally(wall: Node3D) -> void:
 	var chalk := _solid(Palette.LEDGER)
 	var tally := Node3D.new()
 	tally.name = "RoomTally"
-	tally.position = ROOM_TALLY_AT
+	var pos := ROOM_TALLY_AT
+	var owner: Node = wall.get_parent()
+	if owner != null and owner.has_meta("front_state"):
+		var fsz: Vector3 = (owner.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
+		pos = Vector3(-minf(fsz.x * 0.25, 2.2), 0.2, fsz.z * 0.5 + 0.06)
+	tally.position = pos
 	wall.add_child(tally)
 	var stroke_mesh := PropMeshes.chalk_stroke(ROOM_TALLY_STROKE.x, ROOM_TALLY_STROKE.y)
 	for k in 4:
@@ -2753,7 +2768,8 @@ func _break_wall(s: Site) -> void:
 	s.wall.position += Vector3.DOWN * 400.0
 	s.wall.visible = false
 	if s.has_meta("front_state"):
-		SecretFronts.break_open(s, s.get_meta("front_state"), s, Callable(SfxBank, "stream"))
+		var ball_v: Vector3 = ctx.player.state.velocity if ctx != null and ctx.player != null and ctx.player.state != null else Vector3.ZERO
+		SecretFronts.break_open(s, s.get_meta("front_state"), s, Callable(SfxBank, "stream"), ball_v)
 	if s.fired_glow != null:
 		s.fired_glow.emission_enabled = true
 		s.fired_glow.emission = Palette.SAND
