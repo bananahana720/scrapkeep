@@ -42301,6 +42301,13 @@
   {
    "id": "ph_boiler_break",
    "path": "res://assets/models/world_one/ph_boiler_break.glb",
+   "inside": [
+    [
+     0,
+     4.6,
+     -4.3
+    ]
+   ],
    "class": "chunk",
    "ships": true,
    "loader": "none yet: placed by the Dam powerhouse level data (design A)",
@@ -42541,6 +42548,13 @@
   {
    "id": "ph_steam_main_elbow",
    "path": "res://assets/models/world_one/ph_steam_main_elbow.glb",
+   "inside": [
+    [
+     0.703,
+     0,
+     1.697
+    ]
+   ],
    "class": "prop",
    "ships": true,
    "loader": "none yet: placed by the Dam powerhouse level data (design A)",
@@ -42552,6 +42566,18 @@
   {
    "id": "ph_steam_main_split",
    "path": "res://assets/models/world_one/ph_steam_main_split.glb",
+   "inside": [
+    [
+     0,
+     0,
+     2
+    ],
+    [
+     0,
+     0,
+     6
+    ]
+   ],
    "class": "chunk",
    "ships": true,
    "loader": "none yet: placed by the Dam powerhouse level data (design A)",
@@ -42563,6 +42589,13 @@
   {
    "id": "ph_steam_main_straight",
    "path": "res://assets/models/world_one/ph_steam_main_straight.glb",
+   "inside": [
+    [
+     0,
+     0,
+     2
+    ]
+   ],
    "class": "prop",
    "ships": true,
    "loader": "none yet: placed by the Dam powerhouse level data (design A)",
@@ -42574,6 +42607,13 @@
   {
    "id": "ph_steam_main_valve",
    "path": "res://assets/models/world_one/ph_steam_main_valve.glb",
+   "inside": [
+    [
+     0,
+     0,
+     0.3
+    ]
+   ],
    "class": "park_large",
    "ships": true,
    "loader": "none yet: placed by the Dam powerhouse level data (design A)",
@@ -42673,6 +42713,13 @@
   {
    "id": "ph_water_pipe_elbow",
    "path": "res://assets/models/world_one/ph_water_pipe_elbow.glb",
+   "inside": [
+    [
+     0.533,
+     0,
+     2.679
+    ]
+   ],
    "class": "prop",
    "ships": true,
    "loader": "none yet: placed by the Dam powerhouse level data (design A)",
@@ -42684,6 +42731,13 @@
   {
    "id": "ph_water_pipe_split",
    "path": "res://assets/models/world_one/ph_water_pipe_split.glb",
+   "inside": [
+    [
+     0,
+     0,
+     5
+    ]
+   ],
    "class": "chunk",
    "ships": true,
    "loader": "none yet: placed by the Dam powerhouse level data (design A)",
@@ -42695,6 +42749,13 @@
   {
    "id": "ph_water_pipe_straight",
    "path": "res://assets/models/world_one/ph_water_pipe_straight.glb",
+   "inside": [
+    [
+     0,
+     0,
+     5
+    ]
+   ],
    "class": "prop",
    "ships": true,
    "loader": "none yet: placed by the Dam powerhouse level data (design A)",

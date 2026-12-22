@@ -134,7 +134,7 @@ def stencil(b, text, z_mid, angle, height=1.3, color=None, r=WR):
             tone = mix(enamel, "7f9a8e", 0.4 * noise("wear", ch, int(z_mid), i, s))
             for k in range(len(pts) - 1):
                 (lo0, hi0), (lo1, hi1) = rims[k], rims[k + 1]
-                b.face("paint", [on(left, q, 0.012) for q in (lo0, lo1, hi1, hi0)], tone)
+                b.face("flat_paint", [on(left, q, 0.012) for q in (lo0, lo1, hi1, hi0)], tone)
             # Rounded ends.
             for end, sign, t in ((0, -1.0, dirs[0]), (len(pts) - 1, 1.0, dirs[-1])):
                 p, (lo, hi) = pts[end], rims[end]
@@ -142,7 +142,7 @@ def stencil(b, text, z_mid, angle, height=1.3, color=None, r=WR):
                 nose = [(p[0] + tx * half * 0.8 + (q[0] - p[0]) * 0.55, p[1] + ty * half * 0.8 + (q[1] - p[1]) * 0.55)
                         for q in (lo, hi)]
                 fan = [lo, nose[0], nose[1], hi] if sign > 0 else [hi, nose[1], nose[0], lo]
-                b.face("paint", [on(left, q, 0.012) for q in fan], tone)
+                b.face("flat_paint", [on(left, q, 0.012) for q in fan], tone)
             # Flaked paint: the pipe's own teal showing through.
             if noise("chip", ch, int(z_mid), i, s) > 0.45:
                 k = int(noise("where", ch, i, s) * (len(pts) - 1))
@@ -161,12 +161,12 @@ def water_paint(pos, c):
 
 def water_body(b, path, segs=24):
     b.tube("teal_paint", path, WR, segs, kit.TEAL, caps=False)
-    b.tube("teal_paint", list(reversed(path)), WR - 0.18, 16, TEAL_IN, caps=False)
+    b.tube("teal_paint", path, WR - 0.18, 16, TEAL_IN, caps=False, inward=True)
 
 
 def water_flange(b, at, axis, segs=24, bolts=14):
     flange(b, "teal_paint", at, axis, WR - 0.18, WR + 0.3, 0.3, kit.TEAL_DARK, segs, bolts, 0.12,
-           shade(kit.TEAL_DARK, 1.12), drip_mat="paint", drip_color="7d5a40")
+           shade(kit.TEAL_DARK, 1.12), drip_mat="flat_paint", drip_color="7d5a40")
 
 
 def water_straight():
@@ -180,17 +180,17 @@ def water_straight():
     stencil(b, "148", 1.75, 46.0, 1.2)
     # A white datum band either side of the middle, and the maker's brass plate between them.
     for z in (4.0, 6.0):
-        b.lathe("paint", (0, 0, z), [(WR + 0.008, -0.09), (WR + 0.008, 0.09)], 24, kit.ENAMEL, rot=(90, 0, 0))
+        b.lathe("flat_paint", (0, 0, z), [(WR + 0.008, -0.09), (WR + 0.008, 0.09)], 24, kit.ENAMEL, rot=(90, 0, 0))
 
     def shoulder(z, a, out=0.02):
         return V((WR + out) * math.sin(math.radians(a)), (WR + out) * math.cos(math.radians(a)), z)
 
-    b.face("paint", [shoulder(5.45, 62), shoulder(4.55, 62), shoulder(4.55, 48), shoulder(5.45, 48)], kit.BRASS)
+    b.face("flat_paint", [shoulder(5.45, 62), shoulder(4.55, 62), shoulder(4.55, 48), shoulder(5.45, 48)], kit.BRASS)
     for k in range(3):
-        b.face("paint", [shoulder(5.3, 59 - 4 * k, 0.03), shoulder(4.7 + 0.15 * k, 59 - 4 * k, 0.03),
+        b.face("flat_paint", [shoulder(5.3, 59 - 4 * k, 0.03), shoulder(4.7 + 0.15 * k, 59 - 4 * k, 0.03),
                          shoulder(4.7 + 0.15 * k, 57.6 - 4 * k, 0.03), shoulder(5.3, 57.6 - 4 * k, 0.03)], "6b5322")
     for z, a in ((4.62, 63.5), (5.38, 63.5), (4.62, 46.5), (5.38, 46.5)):
-        b.bolt("paint", shoulder(z, a), shoulder(0, a, 0), 0.05, "b08a40")
+        b.bolt("flat_paint", shoulder(z, a), shoulder(0, a, 0), 0.05, "b08a40")
     kit.node("End", (0, 0, 10.0), root)
     b.done(parent=root)
     kit.finish(root, "ph_water_pipe_straight.glb", 2000, 2)
@@ -221,7 +221,7 @@ def water_elbow():
     b.tint(b.all_faces(), water_paint)
     mid = arc_path(7.0, 45.0, 2)[1]
     a, u, v = frame(arc_dir(22.5))
-    b.lathe("paint", mid, [(WR + 0.008, -0.09), (WR + 0.008, 0.09)], 24, kit.ENAMEL, rot=(90, 22.5, 0))
+    b.lathe("flat_paint", mid, [(WR + 0.008, -0.09), (WR + 0.008, 0.09)], 24, kit.ENAMEL, rot=(90, 22.5, 0))
     kit.node("End", end, root).rotation_euler = (0, 0, math.radians(45))
     b.done(parent=root)
     kit.finish(root, "ph_water_pipe_elbow.glb", 2000, 2)
@@ -233,13 +233,13 @@ def water_collar():
     b.tube("teal_paint", [V(0, 0, -0.45), V(0, 0, 0.45)], WR + 0.14, 24, kit.TEAL_DARK, caps=False)
     for z in (-0.5, 0.5):
         flange(b, "teal_paint", (0, 0, z), (0, 0, 1), WR - 0.02, WR + 0.34, 0.2, kit.TEAL_DARK, 24, 16, 0.1,
-               shade(kit.TEAL_DARK, 1.12), drip_mat="paint", drip_color="7d5a40")
+               shade(kit.TEAL_DARK, 1.12), drip_mat="flat_paint", drip_color="7d5a40")
     for k in range(6):
         t = TAU * k / 6 + 0.25
         d = V(math.cos(t), math.sin(t), 0)
-        b.beam("paint", d * (WR + 0.24) + V(0, 0, -0.6), d * (WR + 0.24) + V(0, 0, 0.6), 0.09, color="b9b4a4")
+        b.beam("flat_paint", d * (WR + 0.24) + V(0, 0, -0.6), d * (WR + 0.24) + V(0, 0, 0.6), 0.09, color="b9b4a4")
         for z in (-0.62, 0.62):
-            b.bolt("paint", d * (WR + 0.24) + V(0, 0, z), (0, 0, z), 0.1, "77736a")
+            b.bolt("flat_paint", d * (WR + 0.24) + V(0, 0, z), (0, 0, z), 0.1, "77736a")
     b.tint(b.all_faces(), water_paint)
     b.done(parent=root)
     kit.finish(root, "ph_water_pipe_collar.glb", 2000, 2)
@@ -267,7 +267,7 @@ def water_split():
             inner.append(row_i)
         # The torn rim is bare steel, so the thickness of the plate reads.
         faces = b.sheet("teal_paint", outer, inner, kit.TEAL, inner_color="5a4636", edge_color="b7a48f",
-                        edge_mat="paint")
+                        edge_mat="flat_paint")
         b.tint([f for f in faces if f.material_index == 0], water_paint)
         if name == "HalfA":
             stencil(b, "147", 8.25, 46.0, 1.2)
@@ -311,7 +311,7 @@ def lagging(b, path_at, s0, s1, key, segs=12, colour=LAG):
         path.append(path_at(s)[0])
         radii.append(SR + 0.06 + 0.2 * noise(key, i) - (0.08 if i in (0, n) else 0.0))
     tones = [colour, LAG_DIRTY, shade(colour, 0.86), LAG_DIRTY, shade(colour, 1.08)]
-    b.tube("paint", path, radii, segs, colour, smooth=True, caps=False,
+    b.tube("flat_paint", path, radii, segs, colour, smooth=True, caps=False,
            color_at=lambda i: tones[int(noise(key, "t", i) * len(tones))])
     for k, s in enumerate((s0 + 0.18, s1 - 0.18)):
         at, d = path_at(s)
@@ -332,7 +332,7 @@ def lagging(b, path_at, s0, s1, key, segs=12, colour=LAG):
     rag = [hem(0.34, 0.0, 0.0), hem(-0.34, 0.0, 0.0), hem(-0.38, 0.86, 0.14), hem(-0.14, 1.0, 0.2),
            hem(0.1, 0.9, 0.17), hem(0.3, 0.97, 0.12)]
     for side in (1, -1):
-        b.face("paint", rag if side > 0 else list(reversed(rag)), LAG_DIRTY)
+        b.face("flat_paint", rag if side > 0 else list(reversed(rag)), LAG_DIRTY)
 
 
 def chain(b, x, z, y0, y1):
@@ -363,8 +363,8 @@ def hanger_bodge(b, z):
     """A bent bar, a turnbuckle and a length of rope, none of them meant for this."""
     ring = [V((SR + 0.2) * math.sin(TAU * j / 10), (SR + 0.2) * math.cos(TAU * j / 10), z + 0.1 * (j % 2))
             for j in range(11)]
-    b.tube("paint", ring, 0.07, 4, kit.ROPE, caps=False)
-    b.tube("paint", [V(0.05, SR + 0.2, z), V(0.3, 2.4, z + 0.12), V(0.12, 3.1, z)], 0.075, 5, kit.ROPE)
+    b.tube("flat_paint", ring, 0.07, 4, kit.ROPE, caps=False)
+    b.tube("flat_paint", [V(0.05, SR + 0.2, z), V(0.3, 2.4, z + 0.12), V(0.12, 3.1, z)], 0.075, 5, kit.ROPE)
     b.box("hot_steel", (0.2, 0.55, 0.2), (0.12, 3.25, z), kit.STEEL_PALE)
     b.tube("hot_steel", [V(0.12, 3.4, z), V(-0.35, 4.1, z - 0.1), V(-0.3, HANG, z - 0.1)], 0.07, 5, "6a4a38")
     b.beam("hot_steel", (-1.0, HANG - 0.1, z - 0.35), (0.45, HANG - 0.06, z + 0.1), 0.2, color=kit.WOOD_DARK)
@@ -377,7 +377,7 @@ def straight_at(s):
 def steam_pipe(b, path, segs=12, inner=True):
     b.tube("hot_steel", path, SR, segs, kit.STEEL_PALE, caps=False)
     if inner:
-        b.tube("hot_steel", list(reversed(path)), SR - 0.1, 10, "14100f", caps=False)
+        b.tube("hot_steel", path, SR - 0.1, 10, "14100f", caps=False, inward=True)
 
 
 def steam_flange(b, at, axis, bolts=5, color=kit.RUST):
@@ -487,8 +487,8 @@ def steam_split():
                 base = d * (SR + 0.02) + V(0, 0, z1 - 0.3 * tail)
                 side = V(math.cos(a), -math.sin(a), 0) * 0.18
                 tip = base + d * (0.3 + 0.5 * noise(name, "r", k)) + V(0, -0.3, tail * 0.5)
-                b.face("paint", [base - side, base + side, tip], LAG_DIRTY)
-                b.face("paint", [base + side, base - side, tip], LAG_DIRTY)
+                b.face("flat_paint", [base - side, base + side, tip], LAG_DIRTY)
+                b.face("flat_paint", [base + side, base - side, tip], LAG_DIRTY)
         b.done(origin=(0, 0, (z0 + z1) / 2), parent=root)
     kit.finish(root, "ph_steam_main_split.glb", 6000, 23)
 

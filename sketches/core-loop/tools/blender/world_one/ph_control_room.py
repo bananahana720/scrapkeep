@@ -43,8 +43,8 @@ def blotch(b, mat, at, u, v, rx, ry, color, key, sides=7):
 
 def dial(b, x, y, z, r, needle_deg, key, red_from=200.0):
     """A brass-rimmed gauge facing -z."""
-    b.cyl("paint", (x, y, z), (x, y, z - 0.11), r * 1.18, 16, BRASS, smooth=False)
-    b.cyl("paint", (x, y, z - 0.11), (x, y, z - 0.125), r, 16, kit.ENAMEL, smooth=False)
+    b.cyl("flat_paint", (x, y, z), (x, y, z - 0.11), r * 1.18, 16, BRASS, smooth=False)
+    b.cyl("flat_paint", (x, y, z - 0.11), (x, y, z - 0.125), r, 16, kit.ENAMEL, smooth=False)
 
     def at(deg, rr, lift=0.0):
         a = math.radians(deg)
@@ -54,33 +54,33 @@ def dial(b, x, y, z, r, needle_deg, key, red_from=200.0):
 
     for k in range(10):
         deg = k * 30.0
-        b.beam("paint", at(deg, r * 0.72), at(deg, r * 0.9), r * 0.07, 0.008, color=INK)
+        b.beam("flat_paint", at(deg, r * 0.72), at(deg, r * 0.9), r * 0.07, 0.008, color=INK)
     for k in range(3):
         deg = red_from + 14 + k * 20
-        b.beam("paint", at(deg - 9, r * 0.82, 0.004), at(deg + 9, r * 0.82, 0.004), r * 0.16, 0.006, color=kit.HAZARD)
-    b.beam("paint", at(needle_deg + 180, r * 0.25, 0.02), at(needle_deg, r * 0.8, 0.02), r * 0.09, 0.012, color="1c1a19")
-    b.cyl("paint", (x, y, z - 0.13), (x, y, z - 0.165), r * 0.14, 8, BRASS, smooth=False)
+        b.beam("flat_paint", at(deg - 9, r * 0.82, 0.004), at(deg + 9, r * 0.82, 0.004), r * 0.16, 0.006, color=kit.HAZARD)
+    b.beam("flat_paint", at(needle_deg + 180, r * 0.25, 0.02), at(needle_deg, r * 0.8, 0.02), r * 0.09, 0.012, color="1c1a19")
+    b.cyl("flat_paint", (x, y, z - 0.13), (x, y, z - 0.165), r * 0.14, 8, BRASS, smooth=False)
 
 
 def small_wheel(b, x, y, z, r, color):
     ring = [V(x + r * math.cos(TAU * k / 12), y + r * math.sin(TAU * k / 12), z) for k in range(13)]
-    b.tube("paint", ring, r * 0.13, 5, color, caps=False)
+    b.tube("flat_paint", ring, r * 0.13, 5, color, caps=False)
     for k in range(4):
         a = TAU * k / 4 + 0.4
-        b.beam("paint", (x, y, z), (x + r * math.cos(a), y + r * math.sin(a), z), r * 0.1, color=color)
-    b.cyl("paint", (x, y, z + 0.2), (x, y, z - 0.05), r * 0.14, 8, DARK)
+        b.beam("flat_paint", (x, y, z), (x + r * math.cos(a), y + r * math.sin(a), z), r * 0.1, color=color)
+    b.cyl("flat_paint", (x, y, z + 0.2), (x, y, z - 0.05), r * 0.14, 8, DARK)
 
 
 def gauges():
     root = kit.node("ControlGaugesModel")
     b = Build("Wall")
-    b.box("paint", (4.3, 0.55, 0.55), (0, 0.275, 0.1), PLINTH)
+    b.box("flat_paint", (4.3, 0.55, 0.55), (0, 0.275, 0.1), PLINTH)
     b.box("teal_paint", (4.2, 2.5, 0.28), (0, 1.8, 0.16), kit.TEAL)
     b.box("teal_paint", (4.36, 0.14, 0.36), (0, 3.1, 0.14), kit.TEAL_DARK)
     for x in (-2.08, -0.7, 0.7, 2.08):
         b.box("teal_paint", (0.1, 2.5, 0.08), (x, 1.8, -0.01), kit.TEAL_DARK)
         for y in (0.7, 1.45, 2.2, 2.9):
-            b.bolt("paint", (x, y, -0.05), (0, 0, -1), 0.03, "9fb0a6",
+            b.bolt("flat_paint", (x, y, -0.05), (0, 0, -1), 0.03, "9fb0a6",
                    drip=[((x, y - 0.026, -0.052), 0.014), ((x, y - 0.11, -0.052), 0.0)])
     dial(b, 0.0, 2.35, 0.02, 0.44, 118.0, "main")
     dial(b, -1.38, 2.52, 0.02, 0.27, 40.0, "a")
@@ -88,37 +88,37 @@ def gauges():
     dial(b, 1.38, 2.52, 0.02, 0.27, 76.0, "c")
     dial(b, 1.38, 1.82, 0.02, 0.27, 12.0, "d")
     # Station number on an enamel plate over the big gauge.
-    b.box("paint", (0.9, 0.2, 0.04), (0, 2.96, 0.0), kit.ENAMEL)
+    b.box("flat_paint", (0.9, 0.2, 0.04), (0, 2.96, 0.0), kit.ENAMEL)
     for k, x in enumerate((-0.26, -0.09, 0.08, 0.25)):
-        b.box("paint", (0.07, 0.11, 0.02), (x, 2.96, -0.025), INK)
+        b.box("flat_paint", (0.07, 0.11, 0.02), (x, 2.96, -0.025), INK)
     small_wheel(b, -0.6, 1.5, -0.2, 0.27, "9a3f2c")
     small_wheel(b, 0.62, 1.5, -0.2, 0.2, DARK)
     for k, x in enumerate((-0.18, 0.04, 0.26)):
-        b.box("paint", (0.1, 0.36, 0.08), (x, 1.55, 0.0), DARK)
+        b.box("flat_paint", (0.1, 0.36, 0.08), (x, 1.55, 0.0), DARK)
         top = 1.72 if k != 1 else 1.42
-        b.beam("paint", (x, 1.55, -0.03), (x, top, -0.26), 0.05, color="b9b2a4")
-        b.lathe("paint", (x, top - 0.02, -0.28), [(0.02, -0.06), (0.055, 0.0), (0.02, 0.06)], 8, "1f1b19")
+        b.beam("flat_paint", (x, 1.55, -0.03), (x, top, -0.26), 0.05, color="b9b2a4")
+        b.lathe("flat_paint", (x, top - 0.02, -0.28), [(0.02, -0.06), (0.055, 0.0), (0.02, 0.06)], 8, "1f1b19")
     for x, c in ((-1.85, "8c3326"), (1.85, "38583c")):
-        b.lathe("paint", (x, 2.82, 0.025), [(0.09, 0.0), (0.075, 0.05), (0.02, 0.09)], 10, c, rot=(-90, 0, 0))
+        b.lathe("flat_paint", (x, 2.82, 0.025), [(0.09, 0.0), (0.075, 0.05), (0.02, 0.09)], 10, c, rot=(-90, 0, 0))
     # Impulse pipes down behind the desk.
     for x, x1 in ((-1.38, -1.7), (1.38, 1.72), (0.0, 0.34)):
-        b.tube("paint", [V(x, 1.5 if x else 1.88, -0.02), V(x1, 1.25, -0.04), V(x1, 0.55, -0.04)], 0.035, 6,
+        b.tube("flat_paint", [V(x, 1.5 if x else 1.88, -0.02), V(x1, 1.25, -0.04), V(x1, 0.55, -0.04)], 0.035, 6,
                "a96d3c")
     # The log desk, its book open, pencil lying across it.
-    b.box("paint", (2.3, 0.07, 0.62), (0, 1.0, -0.3), kit.WOOD, rot=(-5, 0, 0))
-    b.box("paint", (2.3, 0.1, 0.05), (0, 0.97, -0.61), kit.WOOD_DARK)
+    b.box("flat_paint", (2.3, 0.07, 0.62), (0, 1.0, -0.3), kit.WOOD, rot=(-5, 0, 0))
+    b.box("flat_paint", (2.3, 0.1, 0.05), (0, 0.97, -0.61), kit.WOOD_DARK)
     for x in (-1.0, 1.0):
-        b.beam("paint", (x, 0.55, -0.02), (x, 0.97, -0.5), 0.07, color=DARK)
+        b.beam("flat_paint", (x, 0.55, -0.02), (x, 0.97, -0.5), 0.07, color=DARK)
     for s in (-1, 1):
-        b.box("paint", (0.34, 0.035, 0.42), (s * 0.175 - 0.25, 1.06, -0.32), PAPER, rot=(-5, 0, s * 4))
+        b.box("flat_paint", (0.34, 0.035, 0.42), (s * 0.175 - 0.25, 1.06, -0.32), PAPER, rot=(-5, 0, s * 4))
         for k in range(6):
             w = 0.26 if (k + (s > 0) * 3) % 5 else 0.12
             if s > 0 and k > 2:
                 continue
-            b.box("paint", (w, 0.006, 0.016), (s * 0.175 - 0.25 - (0.26 - w) / 2, 1.084, -0.47 + 0.055 * k), INK,
+            b.box("flat_paint", (w, 0.006, 0.016), (s * 0.175 - 0.25 - (0.26 - w) / 2, 1.084, -0.47 + 0.055 * k), INK,
                   rot=(-5, 0, s * 4))
-    b.beam("paint", (-0.02, 1.095, -0.46), (0.22, 1.1, -0.2), 0.025, color="c89132")
-    b.lathe("paint", (0.72, 1.04, -0.3), [(0.02, 0.0), (0.085, 0.01), (0.095, 0.2), (0.08, 0.2), (0.07, 0.04)], 10,
+    b.beam("flat_paint", (-0.02, 1.095, -0.46), (0.22, 1.1, -0.2), 0.025, color="c89132")
+    b.lathe("flat_paint", (0.72, 1.04, -0.3), [(0.02, 0.0), (0.085, 0.01), (0.095, 0.2), (0.08, 0.2), (0.07, 0.04)], 10,
             "d8d3c4")
     b.done(parent=root)
     kit.finish(root, "ph_control_gauges.glb", 4000, 2)
@@ -129,26 +129,26 @@ def chair():
     b = Build("Chair")
     seat = 0.66
     for x in (-0.33, 0.33):
-        b.beam("paint", (x * 1.15, 0.0, -0.36), (x, seat, -0.3), 0.09, color=kit.WOOD_DARK)
-        b.beam("paint", (x * 1.15, 0.0, 0.4), (x, seat, 0.3), 0.09, color=kit.WOOD_DARK)
-        b.beam("paint", (x, seat, 0.3), (x * 0.96, 1.52, 0.44), 0.09, color=kit.WOOD)
-        b.beam("paint", (x * 1.08, 0.22, -0.34), (x * 1.08, 0.22, 0.37), 0.05, color=kit.WOOD_DARK)
-    b.beam("paint", (-0.36, 0.3, -0.33), (0.36, 0.3, -0.33), 0.055, color=kit.WOOD_DARK)
-    b.box("paint", (0.8, 0.08, 0.72), (0, seat + 0.02, 0.0), kit.WOOD)
-    b.box("paint", (0.42, 0.012, 0.5), (0.02, seat + 0.064, -0.08), "9b7650")
+        b.beam("flat_paint", (x * 1.15, 0.0, -0.36), (x, seat, -0.3), 0.09, color=kit.WOOD_DARK)
+        b.beam("flat_paint", (x * 1.15, 0.0, 0.4), (x, seat, 0.3), 0.09, color=kit.WOOD_DARK)
+        b.beam("flat_paint", (x, seat, 0.3), (x * 0.96, 1.52, 0.44), 0.09, color=kit.WOOD)
+        b.beam("flat_paint", (x * 1.08, 0.22, -0.34), (x * 1.08, 0.22, 0.37), 0.05, color=kit.WOOD_DARK)
+    b.beam("flat_paint", (-0.36, 0.3, -0.33), (0.36, 0.3, -0.33), 0.055, color=kit.WOOD_DARK)
+    b.box("flat_paint", (0.8, 0.08, 0.72), (0, seat + 0.02, 0.0), kit.WOOD)
+    b.box("flat_paint", (0.42, 0.012, 0.5), (0.02, seat + 0.064, -0.08), "9b7650")
     # A flat old cushion, dented where somebody sat.
-    b.lathe("paint", (0.0, seat + 0.06, 0.02), [(0.3, 0.0), (0.355, 0.05), (0.3, 0.095), (0.17, 0.07), (0.004, 0.064)],
+    b.lathe("flat_paint", (0.0, seat + 0.06, 0.02), [(0.3, 0.0), (0.355, 0.05), (0.3, 0.095), (0.17, 0.07), (0.004, 0.064)],
             10, "7c4038", smooth=False)
     for y, z, h in ((1.02, 0.36, 0.1), (1.43, 0.43, 0.2)):
-        b.box("paint", (0.72, h, 0.06), (0, y, z), kit.WOOD, rot=(9, 0, 0))
+        b.box("flat_paint", (0.72, h, 0.06), (0, y, z), kit.WOOD, rot=(9, 0, 0))
     for x in (-0.13, 0.13):
-        b.beam("paint", (x, 1.04, 0.37), (x, 1.36, 0.42), 0.07, 0.03, color=kit.WOOD)
+        b.beam("flat_paint", (x, 1.04, 0.37), (x, 1.36, 0.42), 0.07, 0.03, color=kit.WOOD)
     # A scarf left over the back.
-    b.box("paint", (0.2, 0.62, 0.035), (-0.21, 1.22, 0.49), "b9542f", rot=(7, 0, 4))
-    b.box("paint", (0.2, 0.36, 0.035), (-0.2, 1.36, 0.385), "b9542f", rot=(9, 0, -3))
-    b.box("paint", (0.2, 0.05, 0.16), (-0.2, 1.545, 0.44), "a84b2a", rot=(0, 0, 0))
+    b.box("flat_paint", (0.2, 0.62, 0.035), (-0.21, 1.22, 0.49), "b9542f", rot=(7, 0, 4))
+    b.box("flat_paint", (0.2, 0.36, 0.035), (-0.2, 1.36, 0.385), "b9542f", rot=(9, 0, -3))
+    b.box("flat_paint", (0.2, 0.05, 0.16), (-0.2, 1.545, 0.44), "a84b2a", rot=(0, 0, 0))
     for y in (0.98, 1.06):
-        b.box("paint", (0.205, 0.04, 0.045), (-0.21 - (y - 0.98) * 0.07, y, 0.462 + (y - 0.98) * 0.12), "d8c9a0",
+        b.box("flat_paint", (0.205, 0.04, 0.045), (-0.21 - (y - 0.98) * 0.07, y, 0.462 + (y - 0.98) * 0.12), "d8c9a0",
               rot=(7, 0, 4))
     b.done(parent=root)
     kit.finish(root, "ph_control_chair.glb", 2000, 2)
@@ -195,23 +195,23 @@ def kettle():
     base = V(0.22, y + 0.232, 0.0)
     b = Build("Kettle")
     enamel = "4a6d8c"
-    b.lathe("paint", base, [(0.03, 0.0), (0.21, 0.0), (0.25, 0.08), (0.23, 0.24), (0.15, 0.33), (0.11, 0.35),
+    b.lathe("flat_paint", base, [(0.03, 0.0), (0.21, 0.0), (0.25, 0.08), (0.23, 0.24), (0.15, 0.33), (0.11, 0.35),
                             (0.03, 0.36)], 14, enamel)
-    b.lathe("paint", base, [(0.252, 0.075), (0.252, 0.1)], 14, kit.ENAMEL)
-    b.lathe("paint", base + V(0, 0.36, 0), [(0.12, -0.02), (0.1, 0.02), (0.03, 0.04), (0.02, 0.07), (0.045, 0.1),
+    b.lathe("flat_paint", base, [(0.252, 0.075), (0.252, 0.1)], 14, kit.ENAMEL)
+    b.lathe("flat_paint", base + V(0, 0.36, 0), [(0.12, -0.02), (0.1, 0.02), (0.03, 0.04), (0.02, 0.07), (0.045, 0.1),
                                              (0.015, 0.12)], 10, "2a2624")
-    b.tube("paint", [base + V(0.19, 0.11, 0), base + V(0.34, 0.2, 0), base + V(0.42, 0.34, 0)], [0.065, 0.045, 0.028],
+    b.tube("flat_paint", [base + V(0.19, 0.11, 0), base + V(0.34, 0.2, 0), base + V(0.42, 0.34, 0)], [0.065, 0.045, 0.028],
            8, enamel)
     arc = [base + V(0.2 * math.cos(math.radians(a)), 0.27 + 0.27 * math.sin(math.radians(a)), 0)
            for a in range(10, 171, 20)]
-    b.tube("paint", arc, 0.022, 6, "2a2624")
-    b.tube("paint", arc[3:6], 0.04, 7, kit.WOOD)
+    b.tube("flat_paint", arc, 0.022, 6, "2a2624")
+    b.tube("flat_paint", arc[3:6], 0.04, 7, kit.WOOD)
     # Chips in the enamel, where it has been set down for years.
     for k in range(5):
         a = TAU * noise("chip", k)
         p = base + V(0.246 * math.cos(a), 0.06 + 0.05 * noise("chy", k), 0.246 * math.sin(a))
         out = V(math.cos(a), 0, math.sin(a))
-        blotch(b, "paint", p + out * 0.006, V(0, 1, 0).cross(out), (0, 1, 0), 0.028, 0.022, "23211f", "chip%d" % k, 5)
+        blotch(b, "flat_paint", p + out * 0.006, V(0, 1, 0).cross(out), (0, 1, 0), 0.028, 0.022, "23211f", "chip%d" % k, 5)
     b.done(origin=base, parent=root)
     kit.node("SteamOut", base + V(0.43, 0.36, 0), root)
     kit.finish(root, "ph_control_kettle.glb", 2000, 2)
@@ -310,20 +310,20 @@ def tin_open():
     # One half of a sandwich still in the tin; the other bitten and left on its cloth with an apple.
     def half(at, tri, k):
         for y, h, col in ((0.0, 0.045, "d9b877"), (0.045, 0.03, "8a5a3c"), (0.075, 0.045, "c99a58")):
-            b.poly_solid("paint", [at + V(x, y + h, z) for x, z in reversed(tri)],
+            b.poly_solid("flat_paint", [at + V(x, y + h, z) for x, z in reversed(tri)],
                          [at + V(x, y, z) for x, z in reversed(tri)], col)
 
     half(V(-0.06, 0.06, 0.0), [(-0.19, -0.13), (0.09, -0.13), (-0.19, 0.13)], 0)
-    b.box("paint", (0.44, 0.012, 0.38), (-0.14, 0.006, -0.46), "cfd3d6", rot=(0, 14, 0))
-    b.box("paint", (0.42, 0.004, 0.05), (-0.14, 0.014, -0.4), "b9452f", rot=(0, 14, 0))
+    b.box("flat_paint", (0.44, 0.012, 0.38), (-0.14, 0.006, -0.46), "cfd3d6", rot=(0, 14, 0))
+    b.box("flat_paint", (0.42, 0.004, 0.05), (-0.14, 0.014, -0.4), "b9452f", rot=(0, 14, 0))
     half(V(-0.16, 0.012, -0.46), [(0.12, 0.11), (-0.12, 0.11), (-0.04, 0.04), (-0.02, -0.03), (0.05, -0.02),
                                   (0.11, -0.07)], 1)
-    b.lathe("paint", (0.18, 0.05, -0.02), [(0.02, 0.0), (0.075, 0.015), (0.11, 0.09), (0.095, 0.165), (0.04, 0.18),
+    b.lathe("flat_paint", (0.18, 0.05, -0.02), [(0.02, 0.0), (0.075, 0.015), (0.11, 0.09), (0.095, 0.165), (0.04, 0.18),
                                             (0.008, 0.155)], 12, "a9b23c")
-    b.beam("paint", (0.18, 0.18, -0.02), (0.2, 0.255, -0.015), 0.016, color="4a321c")
+    b.beam("flat_paint", (0.18, 0.18, -0.02), (0.2, 0.255, -0.015), 0.016, color="4a321c")
     # Crumbs on the lid's lip.
     for k in range(5):
-        b.lump("paint", (-0.2 + 0.34 * noise("crumb", k), 0.036, 0.08 + 0.06 * noise("cz", k)), (0.03, 0.02, 0.03),
+        b.lump("flat_paint", (-0.2 + 0.34 * noise("crumb", k), 0.036, 0.08 + 0.06 * noise("cz", k)), (0.03, 0.02, 0.03),
                "crumb%d" % k, "d9b877")
     seen(b, "hot_steel")
     b.done(parent=root)

@@ -3,9 +3,9 @@ ph_magnet_frame, ph_control_room).
 
 Everything here speaks Godot axes: x right, y up, z towards the back of the piece, metres. A
 material's name picks its surface in game (spillway_scenery.gd W1_PBR_SETS): hot_steel, soot,
-teal_paint and sluice_iron are textured in world space over the vertex colour painted here; `paint`
-stays flat vertex colour and `fire_glow` is emissive. A name with no texture set keeps the imported
-vertex-coloured material.
+teal_paint and sluice_iron are textured in world space over the vertex colour painted here; flat_paint
+is that colour with no texture and `fire_glow` is emissive. A name with no set keeps the imported
+material, which ignores the vertex colour of a plain `paint` slot: do not use it.
 
 Recipes run under Blender, one process each:
 
@@ -25,6 +25,7 @@ common.reset()
 common.SLOTS.update({
     "hot_steel": {"vc": True, "rough": 0.62, "metal": 0.45},
     "soot": {"vc": True, "rough": 0.98},
+    "flat_paint": {"vc": True, "rough": 0.8},
     "teal_paint": {"vc": True, "rough": 0.55, "metal": 0.1},
     "sluice_iron": {"vc": True, "rough": 0.75, "metal": 0.35},
     "fire_glow": {"color": "ff7a1e", "emit": 3.0, "rough": 0.4},
@@ -169,8 +170,9 @@ class Build:
                 side * (w / 2) + up * (h / 2), side * (-w / 2) + up * (h / 2)]
         return self.poly_solid(mat, [a + r for r in ring], [b + r for r in ring], color)
 
-    def tube(self, mat, path, radius, segs, color, caps=True, smooth=True, color_at=None):
-        """A round sweep along a polyline. radius is a number or one per point."""
+    def tube(self, mat, path, radius, segs, color, caps=True, smooth=True, color_at=None, inward=False):
+        """A round sweep along a polyline. radius is a number or one per point. inward turns every face to
+        the axis, for the liner of a pipe you can see into; reversing the path does not do that."""
         segs = sides_of(segs)
         pts = [V(q) for q in path]
         n = len(pts)
@@ -193,12 +195,16 @@ class Build:
             col = color_at(i) if color_at else color
             for k in range(segs):
                 j = (k + 1) % segs
-                f = self.bm.faces.new((rows[i][k], rows[i][j], rows[i + 1][j], rows[i + 1][k]))
+                quad = (rows[i][k], rows[i][j], rows[i + 1][j], rows[i + 1][k])
+                f = self.bm.faces.new(quad[::-1] if inward else quad)
                 f.smooth = smooth
                 self.p.paint([f], mat, col)
                 faces.append(f)
         if caps:
-            ends = [self.bm.faces.new(list(reversed(rows[0]))), self.bm.faces.new(rows[-1])]
+            first, last = list(reversed(rows[0])), rows[-1]
+            if inward:
+                first, last = rows[0], list(reversed(rows[-1]))
+            ends = [self.bm.faces.new(first), self.bm.faces.new(last)]
             self.p.paint([ends[0]], mat, color_at(0) if color_at else color)
             self.p.paint([ends[1]], mat, color_at(n - 2) if color_at else color)
             faces += ends
