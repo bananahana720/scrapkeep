@@ -120,6 +120,7 @@ func _groups() -> void:
 			if id == "gauntlet_anchor_crew":
 				var crane: Vector3 = pieces.body_of("camp_" + id).position
 				pieces.hit_piece("camp_" + id, "damage", 4.0, crane, Vector3.BACK, 14.0)
+				pieces.hit_piece("camp_" + id, "smash", 4.0, crane, Vector3.BACK, 14.0)
 			_hit("camp_" + id)
 		t.check("stops " + home.enemy, not d.home_live(id) and d.arrivals.is_empty() and d.request_arrivals(home.enemy, 1, Vector2.ZERO, Vector2.UP) == 0)
 		var lock: Dictionary = locks.lock_row()

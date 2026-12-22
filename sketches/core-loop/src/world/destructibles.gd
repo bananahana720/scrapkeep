@@ -184,6 +184,7 @@ class Piece extends RefCounted:
 	var on_hit_fx: Callable = Callable()
 	var hit_at := -1000.0
 	var damage_at := -1000.0
+	var ram_at := -1000.0
 	var wobble_t := 0.0
 	var wobble_dir := Vector3.ZERO
 	var base_visual_pos := Vector3.ZERO
@@ -494,14 +495,17 @@ func hit_piece(id: String, move: String, base_damage: float, at: Vector3, dir: V
 	if p.max_hp <= 0.0:
 		_shatter(p, at, dir, speed, radial, source, _last_heft)
 		return {"hit": true, "broken": true, "dealt": 0.0, "hp": 0.0}
-	# A bolt that arrives just ahead of the roller must not shield
-	# the machine from that ram. Debounce the two contacts separately.
+	# A bolt or a swing that lands just ahead of the roller must not
+	# shield the machine from that ram. Debounce each contact separately.
 	var shot := move == "damage"
-	var last := p.damage_at if shot else p.hit_at
+	var ram := move == "ram"
+	var last := p.damage_at if shot else (p.ram_at if ram else p.hit_at)
 	if _clock - last < (CAMP_DAMAGE_GAP_S if shot else CAMP_HIT_GAP_S):
 		return {"hit": false, "broken": false, "dealt": 0.0, "hp": p.hp}
 	if shot:
 		p.damage_at = _clock
+	elif ram:
+		p.ram_at = _clock
 	else:
 		p.hit_at = _clock
 	var mult := 1.0 if (p.break_by == "" or move == p.break_by) else CAMP_OTHER_MULT
