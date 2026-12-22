@@ -95,6 +95,18 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("roll split instead of climbing", relay.source == Vector3(0, 128, 470))
 	relay.step(dt, relay.source)
 	t.check("gap gives a charge", carry.seconds_left() == 9.0)
+	carry.spend()
+	t.check("a crew spend retires the pickup", not relay.target().is_finite())
+	mind.mount_offset(hand, 66.5)
+	t.check("the next hop restores the pickup", relay.target() == relay.source)
+	relay.step(dt, relay.source)
+	var safe := true
+	var pieces := relay.find_children("*", "MeshInstance3D", true, false)
+	for piece: MeshInstance3D in pieces:
+		var paint := piece.material_override as StandardMaterial3D
+		safe = safe and paint != null and paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER \
+				and paint.distance_fade_min_distance >= 5.0
+	t.check("rings and spire clear the near view", safe and pieces.size() >= 5)
 	relay.won()
 	t.check("unseal clears the storm", not relay.active and carry.seconds_left() == 0)
 	relay.restore()

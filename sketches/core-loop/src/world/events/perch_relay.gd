@@ -132,7 +132,21 @@ func _after_hit() -> void:
 func target() -> Vector3:
 	if not active or _crashing:
 		return Vector3.INF
-	return destination if _carry.seconds_left() > 0.0 else source
+	# A crew can take the charge between hops. The old pickup is then dark.
+	return destination if _carry.seconds_left() > 0.0 else _carry.needle()
+
+
+# A ground ring can pass directly through the chase view on a fast turn.
+# Discard its near pixels rather than hiding an entire distant marker.
+static func _marker_paint(tint: Color, lit := false) -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = tint
+	if not lit:
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	paint.distance_fade_min_distance = 5.0
+	paint.distance_fade_max_distance = 10.0
+	return paint
 
 
 func _ring(at: Vector3) -> MeshInstance3D:
@@ -141,10 +155,7 @@ func _ring(at: Vector3) -> MeshInstance3D:
 	hoop.outer_radius = FOOT
 	hoop.inner_radius = FOOT - 1.2
 	ring.mesh = hoop
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = COLD
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring.material_override = paint
+	ring.material_override = _marker_paint(COLD)
 	add_child(ring)
 	ring.global_position = at + Vector3.UP * 0.55
 	return ring
@@ -163,10 +174,7 @@ func _arrow(at: Vector3) -> Node3D:
 			var box := BoxMesh.new()
 			box.size = Vector3(1.0, 5.0, 1.0)
 			bar.mesh = box
-			var paint := StandardMaterial3D.new()
-			paint.albedo_color = SINK
-			paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			bar.material_override = paint
+			bar.material_override = _marker_paint(SINK)
 			bar.position = axis * 10.0 + Vector3.UP * 6.0 + axis.cross(Vector3.UP) * side * 1.5
 			bar.rotate(axis, side * 0.7)
 			marker.add_child(bar)
@@ -194,6 +202,7 @@ func _block(size: Vector3, at: Vector3) -> StaticBody3D:
 	var box := BoxMesh.new()
 	box.size = size
 	mesh.mesh = box
+	mesh.material_override = _marker_paint(Color.WHITE, true)
 	body.add_child(mesh)
 	var collider := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
