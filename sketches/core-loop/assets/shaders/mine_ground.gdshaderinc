@@ -24,13 +24,16 @@ vec2 mine_rut(float d, float centre) {
 
 Surface mine_ground(Surface base, vec3 p, vec3 n, float grade) {
 	vec2 at = (p.xz - world_works_rect.xy) / world_works_rect.zw;
-	if (world_works_rect.z == 0.0 || any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0)))) { return base; }
+	if (world_works_rect.z == 0.0) { return base; }
+	// Over its last metres the map fades into ground where nobody worked. The colour of the benches runs on past it.
+	vec2 from_rim = min(at, 1.0 - at) * world_works_rect.zw;
+	float mapped = smoothstep(0.0, 8.0, min(from_rim.x, from_rim.y));
 	vec2 dx = dFdx(p.xz);
 	vec2 dy = dFdy(p.xz);
 	float pixel = max(length(dx), length(dy));
 	float near = 1.0 - smoothstep(0.03, 0.20, pixel);
-	vec4 laid = texture(world_works, vec3(at, 0.0));
-	vec4 worn = texture(world_works, vec3(at, 1.0));
+	vec4 laid = mix(vec4(1.0, 1.0, 0.0, 0.0), texture(world_works, vec3(at, 0.0)), mapped);
+	vec4 worn = mix(vec4(0.0, 1.0, 0.0, 0.0), texture(world_works, vec3(at, 1.0)), mapped);
 	float grit = world_patch(p.xz * 2.3) - 0.5;
 	float clod = world_patch(p.xz * 0.71 + 4.1) - 0.5;
 	float drift = world_patch(p.xz * 0.17 + 9.3) - 0.5;
