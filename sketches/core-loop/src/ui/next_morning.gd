@@ -13,7 +13,7 @@ enum { OFF, HELD, CARD, LIFT }
 const LAYER := 118
 # A key hammered in the last fight is not an answer to the picture.
 const DEAF_S := 0.35
-const HOLD_S := 1.5
+const HOLD_S := 2.0
 const COVER_S := 0.18
 const CARD_S := 2.0
 # The card has been punched and stands still when the new run is built behind it.

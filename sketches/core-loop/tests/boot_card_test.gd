@@ -10,6 +10,7 @@ extends SceneTree
 # code 1, with and without the card (tests/support/boot_broken_child.gd, one process a case).
 
 const Push := preload("res://tools/support/push.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const T := preload("res://tests/support/t.gd")
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
@@ -123,6 +124,7 @@ func _logo_arrival() -> void:
 func _end(game) -> void:
 	if game.flow.in_play():
 		game.flow.end_run_summary(false)
+	BackgroundLoads.settle()
 	game.free()
 
 

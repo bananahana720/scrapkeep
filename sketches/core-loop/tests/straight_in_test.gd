@@ -16,6 +16,8 @@ const T := preload("res://tests/support/t.gd")
 
 const DIR := "user://straight_in_test/"
 const PATH := DIR + "run.json"
+# A call already on the air is heard out first.
+const RADIO_WAIT_S := 15
 
 var _t := T.new("straight_in_test")
 var _game
@@ -81,10 +83,10 @@ func _run() -> void:
 	var shop = _game.get_node("Workshop")
 	_t.check("S1 no card holds the ball", not shop.pick.is_open() and not shop.pausing() and not paused and not _game.flow.start_pick_open(),
 		"weapon %s, workshop %s, paused %s, start pick %s, waits %s, yard %s" % [shop.pick.is_open(), shop.pausing(), paused, _game.flow.start_pick_open(), _game.flow.start_pick_waits(), _game.flow.start_pick_at_yard()])
-	for i in 240:
+	for i in Engine.physics_ticks_per_second * RADIO_WAIT_S:
 		if not _game.screens.prologue_due():
 			break
-		await process_frame
+		await physics_frame
 	_t.check("S1 the pilot page's note is said over the radio instead", not _game.screens.prologue_due())
 
 	_t.check("S4 a young run may start over", _game.flow.restart_open())
