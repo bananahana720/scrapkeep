@@ -46,6 +46,8 @@ func _run() -> void:
 	game.events.caisson_knock.connect(func(at: Vector3, speed: float): knocks.append([clock, at, speed]))
 	var rate := Engine.physics_ticks_per_second
 	if t.check("the park uses the caisson", fight != null):
+		_deck(0, 0)
+		t.eq("three strings of twelve light pairs", fight.rig.find_children("RunLamp*", "Node3D", false, false).size(), 72)
 		for hz in [60, 90, 120]:
 			Engine.physics_ticks_per_second = hz
 			await _knock(hz)
@@ -56,6 +58,7 @@ func _run() -> void:
 		await _wrong_tube()
 		await _fall(false)
 		await _fall(true)
+		await _still_hit()
 		await _relay()
 		_roof_limits()
 	StageLocks.active = locks
@@ -114,9 +117,32 @@ func _fall(plant: bool) -> void:
 	t.check("cruise carries a ball beyond the mark", 14.0 * Rig.WARN > Rig.DANGER + 1.0)
 
 
+func _still_hit() -> void:
+	var rig: Rig = fight.rig
+	var pushes := []
+	warden.hit_player.connect(func(_amount, shove): pushes.append(shove), CONNECT_ONE_SHOT)
+	player.reset_to(fight.centre + Vector3.UP, Vector3.ZERO)
+	await physics_frame
+	rig.loosen(warden.terrain, fight.centre - Vector3.RIGHT * 2.0)
+	rig.drop(Rig.WARN, warden, null)
+	t.check("a stopped ball is thrown away from the impact", pushes.size() == 1 and pushes[0].x > 0, str(pushes))
+
+
+func _deck(plate: int, boards: int) -> void:
+	var deck := fight.rig.deck as Node3D
+	var models := deck.find_children("KnockPlate", "MeshInstance3D", true, false)
+	var wedges := deck.find_children("FloorWedge", "MeshInstance3D", true, false)
+	t.check("one plate shows at a time", models.size() == 3 and models[plate].visible
+		and models.filter(func(node): return node.visible).size() == 1)
+	t.check("sixteen wedges cover the lift", wedges.size() == 32 and wedges[16 * boards].is_visible_in_tree()
+		and wedges.filter(func(node): return node.is_visible_in_tree()).size() == 16)
+	t.eq("the deck adds no collision", deck.find_children("*", "CollisionObject3D", true, false).size(), 0)
+
+
 func _relay() -> void:
 	for left in [3, 2]:
 		fight.lose(left)
+		_deck(1, 3 - left)
 		knocks.clear()
 		var i: int = left - 2
 		var way = fight.ways[i]
@@ -153,6 +179,7 @@ func _last_guards() -> void:
 		guard.died.connect(func(at, _scrap): deaths.append(at))
 	t.check("the last cage waits below the water", not fight.rig.lantern.visible)
 	fight.lose(1)
+	_deck(2, 1)
 	t.check("a splitter cannot bud between checks", splitter.is_dead())
 	t.eq("only two guards remain by the last lamp", _guard_count(), 2)
 	t.check("the gallery stays manned", not outside.is_dead())

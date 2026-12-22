@@ -1,13 +1,17 @@
 extends Node3D
 
 # The lamps count from the gallery down to the last shift on the floor.
+const Deck := preload("res://src/combat/caisson_deck.gd")
+const Paint := preload("res://src/core/craft_prop_meshes.gd")
+const LOW := preload("res://assets/models/world_two/bc_run_lamp_low.glb")
+const TALL := preload("res://assets/models/world_two/bc_run_lamp_tall.glb")
+const BEAM := preload("res://assets/models/world_two/bc_warning_beam.glb")
 const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const WARN := 1.2
 const DANGER := 8.0
 const WARM := Color(1.0, 0.52, 0.12)
-const IRON := Color(0.20, 0.19, 0.18)
 
 var water: MeshInstance3D
 var lamps := []
@@ -17,15 +21,13 @@ var spills := []
 var puffs := []
 var kicks := []
 var _dust := QuadMesh.new()
-var plate: MeshInstance3D
+var deck := Deck.new()
 var flash := 0.0
 var level := 0.0
 var dark := -1.0
 var falls := []
 var _box := BoxMesh.new()
 var _glow := StandardMaterial3D.new()
-var _metal := StandardMaterial3D.new()
-var _lamp := SphereMesh.new()
 
 
 func build(centre: Vector3, ways: Array, terrain) -> void:
@@ -35,28 +37,13 @@ func build(centre: Vector3, ways: Array, terrain) -> void:
 	_glow.emission_enabled = true
 	_glow.emission = WARM
 	_glow.emission_energy_multiplier = 1.0
-	_metal.albedo_color = IRON
 	Palette.fade_scenery(_glow)
-	Palette.fade_scenery(_metal)
 	_glow.distance_fade_min_distance = 6.0
 	_glow.distance_fade_max_distance = 11.0
 	_make_dust()
-	plate = _disc(8.5, 0.45, _metal)
-	plate.name = "KnockPlate"
-	plate.position.y = 0.22
-	for i in 16:
-		var angle := TAU * i / 16
-		var ray := Vector3(sin(angle), 0, cos(angle))
-		var p := centre + ray * 8.0
-		p.y = terrain.height(p.x, p.z) + 0.22
-		_bar(p, Vector3(1.8, 0.18, 0.6), _glow, "PlateTooth").rotation.y = angle
-		for rung in 3:
-			var r: float = [33.0, 26.0, 18.0][rung]
-			p = centre + ray * r
-			p.y = terrain.height(p.x, p.z) + 0.15
-			_bar(p, Vector3(0.55, 0.35, 2.6), _metal, "Sleeper").rotation.y = angle
-			if rung > 0:
-				_bar(p + Vector3.UP * 0.5, Vector3(0.35, 0.42, 0.35), _metal, "Stud")
+	deck.name = "CaissonDeck"
+	get_parent().add_child(deck)
+	deck.build(centre, terrain)
 	var wet := Palette.water(Color(0.06, 0.54, 0.79))
 	wet.albedo_color.a = 0.29
 	water = _disc(39.5, 0.06, wet)
@@ -66,8 +53,7 @@ func build(centre: Vector3, ways: Array, terrain) -> void:
 	for i in 7:
 		var p := centre + Vector3(0, 0, 36.0 - 5.0 * i)
 		p.y = terrain.height(p.x, p.z) + 1.5
-		_bar(p - Vector3.UP * 0.9, Vector3(0.22, 1.6, 0.22), _metal, "Post")
-		lamps.append(_bar(p, Vector3(0.65, 0.8, 0.65), _glow, "LastLamp"))
+		lamps.append(_lamp(p, true, "LastLamp"))
 	_last_light()
 	for way in ways:
 		var lip: Transform3D = way.frame(-way.mouth_m)
@@ -92,8 +78,7 @@ func build(centre: Vector3, ways: Array, terrain) -> void:
 				if s < -way.mouth_m:
 					p = centre + way.first.z * (radius - 25.0 + j * 5.0) + f.basis.x * side * (3.5 + j * 1.6)
 					p.y = terrain.height(p.x, p.z) + 0.8
-				var bulb := _bar(p, Vector3(0.65, 2.2 if j == 5 else 0.85, 0.65), _glow, "RunLamp")
-				bulb.mesh = _lamp
+				var bulb := _lamp(p, j == 5, "RunLamp")
 				bulb.visible = false
 				pair.append(bulb)
 			chain.append(pair)
@@ -206,18 +191,21 @@ func _disc(radius: float, depth: float, material: Material) -> MeshInstance3D:
 	return node
 
 
-func _bar(at: Vector3, size: Vector3, material: Material, part: String) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	node.name = part + str(get_child_count())
-	node.mesh = _box
-	node.material_override = material
-	node.scale = size
-	add_child(node)
-	node.global_position = at
-	return node
+# Only the glass lights up. Keep the stake in the bank between answers.
+func _lamp(at: Vector3, tall: bool, label: String) -> MeshInstance3D:
+	var post := (TALL if tall else LOW).instantiate() as Node3D
+	post.name = label + str(get_child_count())
+	add_child(post)
+	Paint.apply_paint(post)
+	var glass := post.find_child("Lamp", true, false) as MeshInstance3D
+	post.global_position = at - glass.position
+	glass.material_override = _glow
+	glass.scale *= 2.8
+	return glass
 
 
 func drain(left: int) -> void:
+	deck.set_stage(left)
 	lantern.visible = left <= 1
 	level = 0.0 if left <= 1 else (left - 1) * 19.6 / 3.0
 	if left == 1:
@@ -236,7 +224,7 @@ func pose(delta: float, lit: int, age: float, alternate := -1) -> void:
 	water.position.y = move_toward(water.position.y, level, delta * 5.0)
 	water.visible = water.position.y > 0.1
 	flash = maxf(0.0, flash - delta)
-	plate.material_override = _glow if flash > 0.0 else _metal
+	deck.light(_glow if flash > 0.0 else null)
 	for i in strings.size():
 		var on := i == lit or i == alternate
 		var pulse := minf(1.0, kicks[i] + delta / 0.65)
@@ -267,8 +255,10 @@ func loosen(terrain, at: Vector3) -> bool:
 	holder.name = "RoofFall"
 	add_child(holder, true)
 	var ring := Telegraph.ring(holder, terrain, Threat.Type.INSTANT, at, DANGER, 2.1)
-	var stone := _bar(ring.center + Vector3.UP * 23.0, Vector3(6.0, 1.8, 6.0), _metal, "RoofSlab")
-	stone.reparent(holder)
+	var stone := BEAM.instantiate() as Node3D
+	holder.add_child(stone)
+	Paint.apply_paint(stone)
+	stone.global_position = ring.center + Vector3.UP * 22.0
 	var dust := []
 	for i in 18:
 		var p: Vector3 = ring.center + Vector3.BACK.rotated(Vector3.UP, TAU * i / 18) * DANGER
@@ -287,7 +277,7 @@ func drop(delta: float, warden, brood) -> void:
 		for i in fall.dust.size():
 			var grit: Array = fall.dust[i]
 			grit[0].global_position.y = grit[1] + 6.0 * fposmod(i * 0.37 - share * 2.5, 1.0)
-		fall.stone.global_position.y = fall.ring.center.y + 0.9 + 22.0 * (1.0 - pow(share, 4))
+		fall.stone.global_position.y = fall.ring.center.y + 22.0 * (1.0 - pow(share, 4))
 		if share < 1.0:
 			continue
 		var ball: Vector3 = warden.target.shown_position()
