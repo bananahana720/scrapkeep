@@ -22,9 +22,6 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("in"))
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("out"))
 	_reply = inbox.path_join("ready.json")
-	var events = get_parent().events
-	if events != null:
-		events.line_state_changed.connect(_note_line)
 
 
 func _exit_tree() -> void:
@@ -37,6 +34,9 @@ func _physics_process(_delta: float) -> void:
 	if get_parent().has_meta(&"intro_hold") or Engine.get_process_frames() == _frame:
 		return
 	_frame = Engine.get_process_frames()
+	var events = get_parent().events
+	if events != null and not events.line_state_changed.is_connected(_note_line):
+		events.line_state_changed.connect(_note_line)
 	if _left == 0:
 		if not _steps.is_empty():
 			_steps.pop_front()
@@ -68,6 +68,7 @@ func _read() -> Dictionary:
 	var game := get_parent()
 	var ball: Vector3 = game.player.shown_position()
 	var line: Dictionary = game.player.grapple_rig_state()
+	var lens := get_viewport().get_camera_3d()
 	var near: Array = []
 	if game.combat != null:
 		for enemy in game.combat.spatial_hash.query_radius(ball, 60.0, 0.5):
@@ -75,6 +76,8 @@ func _read() -> Dictionary:
 				near.append([enemy.name, str(enemy.global_position.snappedf(0.1))])
 	return {
 		"yaw_deg": rad_to_deg(PI - game.camera.yaw) if game.camera != null else 0.0,
+		"eye": str(lens.global_position) if lens != null else "",
+		"look": str(-lens.global_basis.z) if lens != null else "",
 		"speed": (line["velocity"] as Vector3).length(),
 		"hooked": line["hooked"], "on_body": line["on_body"], "anchor": str(line["anchor"]),
 		"chain": line["chain"], "heard": _heard.duplicate(), "near": near,
@@ -102,11 +105,24 @@ func _receive() -> bool:
 				SafeStore.write_atomic(_reply, "{}")
 				get_tree().quit()
 				return false
+			if req.cmd.has("warp"):
+				_warp(req.cmd.warp)
 			_steps = req.cmd.steps
 			_debug = req.cmd.debug
 			return true
 		OS.delay_msec(15)
 	return false
+
+
+# Sets the ball down near a thing to test one contact. A film with a warp is no proof of normal play.
+func _warp(to: Array) -> void:
+	var game := get_parent()
+	var at: Vector3 = game.ctx.terrain.drop_point(float(to[0]), float(to[1]), 2.0)
+	if to.size() > 3:
+		at.y = float(to[3])
+	game.player.reset_to(at)
+	if game.camera != null:
+		game.camera.yaw = PI - deg_to_rad(float(to[2]))
 
 
 func _keys(keys: Array) -> void:
