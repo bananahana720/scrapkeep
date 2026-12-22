@@ -422,7 +422,7 @@ static func bank_ready(phase: int, elapsed: float) -> bool:
 # Follow the tangent around the bank rather than projecting straight
 # through its wall. Lock the leading third of the bowl for the whole pour.
 static func heat_bank(mark, arena, ball: Vector3, velocity: Vector3) -> void:
-	var offset := (ball - arena.global_position).slide(Vector3.UP)
+	var offset: Vector3 = (ball - arena.global_position).slide(Vector3.UP)
 	var angle := atan2(offset.z, offset.x)
 	var speed := Vector3(-sin(angle), 0.0, cos(angle)).dot(velocity)
 	var radius := clampf(offset.length(), arena.FLOOR_R, arena.BANK_R)

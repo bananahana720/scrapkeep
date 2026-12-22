@@ -67,9 +67,6 @@ func fit(mouth: MeshInstance3D, vents: Array[Node3D]) -> void:
 	_exhaust.reparent(mouth.get_parent(), false)
 	_exhaust.position = Vector3(0, 10.2, -3.4)
 	chair.build(get_parent(), mouth.get_parent(), _iron)
-	var swivel := _disc(mouth.get_parent(), 1.78, 6.8, 8.4, _iron)
-	swivel.position.z = mouth.position.z
-	_disc(swivel, 2.1, 0.65, 1.68, _teal)
 	for vent in vents:
 		# The feeder's raised chevrons point at the side that releases the pawl.
 		for j in 7:
