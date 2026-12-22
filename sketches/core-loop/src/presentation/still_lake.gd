@@ -26,13 +26,9 @@ const STRIDE_M := 1.3
 const REST_MPS := 0.4
 const LAMP_SIZES := [0.7, 1.1, 1.8]
 const POST_LAMP_M := 1.15
-const BLOW_AHEAD_M := 14.0
 # Metres a second, metres the swell is long, seconds to die away, how far it swings the lamps above (0 to 1).
 const RING_STEP := Vector4(2.4, 0.9, 1.1, 0.0)
 const RING_LANDING := Vector4(6.5, 2.6, 1.3, 0.4)
-# The second blow is sharper and faster: it catches the first one some 65 m out.
-const RING_FIRST := Vector4(36.0, 15.0, 3.0, 1.0)
-const RING_SECOND := Vector4(58.0, 9.0, 2.6, 1.0)
 
 ## Where the low lamps on the shore hang. The cave's own pool of real lights lights the ground there.
 var shore_lamps: Array[Vector3] = []
@@ -73,20 +69,8 @@ func setup(row: Dictionary, height: Callable, roof: Callable) -> void:
 	_hang_lamps()
 
 
-func bind(player, beat) -> void:
+func bind(player) -> void:
 	_player = player
-	if beat != null and not beat.struck.is_connected(blow):
-		beat.struck.connect(blow)
-
-
-## One blow of the double beat, on its tick: 1 is long and low, 2 short and higher.
-func blow(which: int, _beat := {}) -> void:
-	if not _near():
-		return
-	# It starts under the player's half of the lake, a little toward the middle, and never right at the ball.
-	var ball := Vector2(_player.shown_position().x, _player.shown_position().z)
-	var at := (ball + (_box.get_center() - ball + Vector2(0.0, 1.0)).normalized() * BLOW_AHEAD_M).clamp(_box.position, _box.end)
-	_ring(at, 0.26 if which == 2 else 0.32, RING_SECOND if which == 2 else RING_FIRST)
 
 
 func _near() -> bool:

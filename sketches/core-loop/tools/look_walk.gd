@@ -578,8 +578,6 @@ func _console(line: String) -> String:
 	var word := line.get_slice(" ", 0)
 	var rest := line.get_slice(" ", 1)
 	match word:
-		"beat":
-			game.ctx.deep_beat.fall("look", game.player.shown_position())
 		"time":
 			# "time 0" holds a wake or a ring still, so its cost can be measured.
 			Engine.time_scale = rest.to_float()

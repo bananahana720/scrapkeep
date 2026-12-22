@@ -5,8 +5,6 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const StillLake := preload("res://src/presentation/still_lake.gd")
 const LakeRows := preload("res://src/core/lake_rows.gd")
-const BeatRows := preload("res://src/world/beat_rows.gd")
-const DeepBeat := preload("res://src/core/deep_beat.gd")
 
 const SHORE := Rect2(-82, 134, 176, 68)
 
@@ -30,7 +28,6 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		_wake(hz)
 		_landing(hz)
-		_blows(hz)
 	_far_away()
 	_shore()
 	quit(t.verdict())
@@ -40,12 +37,12 @@ func _ground(at: Vector2) -> float:
 	return level - 0.1 if SHORE.has_point(at) else level + 3.0
 
 
-func _lake(ball: Ball, beat = null) -> StillLake:
+func _lake(ball: Ball) -> StillLake:
 	var lake := StillLake.new()
 	root.add_child(ball)
 	root.add_child(lake)
 	lake.setup(row, _ground, func(_x, _z): return level + 17.0)
-	lake.bind(ball, beat)
+	lake.bind(ball)
 	lake.set_process(false)
 	return lake
 
@@ -102,28 +99,6 @@ func _landing(hz: int) -> void:
 		_drop(lake, ball)
 
 
-func _blows(hz: int) -> void:
-	var ball := Ball.new()
-	ball.shown = Vector3(-30, level + 0.9, 160)
-	var beat := DeepBeat.new()
-	var lake := _lake(ball, beat)
-	_roll(lake, ball, Vector3.ZERO, 0.1, hz)
-	beat.fall("black_lake", ball.shown)
-	for i in 3 * hz:
-		beat.step(1.0 / hz, 1.0)
-		lake._process(1.0 / hz)
-		if _told(lake, "ring_count") == 2:
-			break
-	var rings: PackedVector4Array = _told(lake, "rings")
-	var kinds: PackedVector4Array = _told(lake, "ring_kind")
-	t.check("each blow starts one ring at %d Hz" % hz, _told(lake, "ring_count") == 2)
-	t.check("they begin as far apart as the blows at %d Hz" % hz, absf(rings[1].z - rings[0].z - DeepBeat.GAP_S) < 2.0 / hz)
-	t.check("the first is long, the second short and faster", kinds[0].y > kinds[1].y and kinds[1].x > kinds[0].x and kinds[0].x > 30.0)
-	var off := Vector2(rings[0].x, rings[0].y).distance_to(Vector2(-30, 160))
-	t.check("a ring begins near the ball, not at it", off > 5.0 and off < 20.0)
-	_drop(lake, ball)
-
-
 func _far_away() -> void:
 	var ball := Ball.new()
 	ball.shown = Vector3(0, level + 0.9, 165)
@@ -149,6 +124,4 @@ func _shore() -> void:
 		var at := Vector2(lamp.x, lamp.z)
 		t.check("the lamp at %s hangs low over the waterline" % at, lamp.y > level + 0.3 and lamp.y < level + 2.0 and SHORE.grow(1.5).has_point(at) and not SHORE.grow(-2.5).has_point(at))
 		t.check("the lamp at %s leaves the quiet shore alone" % at, not quiet.has_point(at))
-	var places: Array = BeatRows.of("park_sinkhole").filter(func(place: Dictionary) -> bool: return place["id"] == "black_lake")
-	t.check("the double beat always comes to the lake", places.size() == 1 and places[0]["always"] and SHORE.has_point(places[0]["at"]))
 	_drop(lake, ball)

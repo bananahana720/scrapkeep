@@ -136,7 +136,7 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 			fx.bind_context(ctx, stage)
 			var lake := root.get_node_or_null("DigScenery/StillLake") as StillLake
 			if lake != null:
-				lake.bind(ctx.player, ctx.deep_beat)
+				lake.bind(ctx.player)
 			# The rescue sites stand on the same signal: dress theirs once they are all in.
 			CounterweightDress.dress.call_deferred(ctx)
 		return

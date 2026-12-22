@@ -414,8 +414,6 @@ func _register() -> void:
 		return fight.cogs(DevCommands.whole(args, 0, 100)))
 	commands.add("calm", "[on|off]", "stop packs, the Warden and event pushes", func(args: Array[String]):
 		return fight.set_calm(DevCommands.flag(args, 0, game.ctx.calm if game.ctx != null else false)))
-	commands.add("beat", "", "let the double beat fall on the next beat of the music", func(_args: Array[String]):
-		return "the double beat falls" if game.ctx.deep_beat.fall("dev", game.player.shown_position()) else "!it is already falling")
 	commands.add("time", "<scale>", "time scale: 0 freezes, 0.25 slow, 1 normal", func(args: Array[String]):
 		return fight.set_time(DevCommands.number(args, 0, 1.0)))
 	commands.add("freeze", "", "freeze or resume time (photo mode)", func(_args: Array[String]): return fight.toggle_freeze())
