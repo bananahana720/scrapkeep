@@ -152,6 +152,12 @@ static func surface_height(r: float) -> float:
 	return BANK_H * t * t
 
 
+# The same curve for the shaders: centre and flat radius, then metres of rise per metre of run squared.
+func ground_curve() -> Dictionary:
+	var at := global_position
+	return {"flat": Vector4(at.x, at.y, at.z, FLOOR_R), "rise": BANK_H / ((BANK_R - FLOOR_R) * (BANK_R - FLOOR_R))}
+
+
 static func dir(angle: float) -> Vector3:
 	return Vector3(cos(angle), 0.0, sin(angle))
 
@@ -170,6 +176,36 @@ func angle_of(point: Vector3) -> float:
 
 func point_at(angle: float, r: float, lift := 0.0) -> Vector3:
 	return global_position + dir(angle) * r + Vector3.UP * (surface_height(r) + lift)
+
+
+# Does a rectangle on the ground stand clear of every ramp, kicker and mast?
+func stands_clear(at: Vector3, heading: Vector3, half: Vector2) -> bool:
+	var flat := at - global_position
+	var here := Vector2(flat.x, flat.z)
+	var ahead := Vector2(heading.x, heading.z).normalized()
+	for degrees in MAST_ANGLES:
+		var offset: Vector2 = Vector2.from_angle(deg_to_rad(degrees)) * MAST_R - here
+		if absf(offset.dot(ahead)) < half.y + 1.0 and absf(offset.dot(ahead.orthogonal())) < half.x + 1.0:
+			return false
+	for degrees in RAMP_ANGLES:
+		var out := Vector2.from_angle(deg_to_rad(degrees))
+		if _boxes_meet(here, ahead, half, out * (RAMP_FROM + RAMP_TO) * 0.5, out, Vector2(RAMP_HALF_WIDTH, (RAMP_FROM - RAMP_TO) * 0.5)):
+			return false
+	for degrees in KICKER_ANGLES:
+		var out := Vector2.from_angle(deg_to_rad(degrees))
+		if _boxes_meet(here, ahead, half, out * KICKER_R, out, Vector2(KICKER_LENGTH * 0.5, KICKER_HALF_WIDTH)):
+			return false
+	return true
+
+
+# Two rectangles, each by centre, long axis and half size (across, along).
+static func _boxes_meet(a: Vector2, a_way: Vector2, a_half: Vector2, b: Vector2, b_way: Vector2, b_half: Vector2) -> bool:
+	for axis in [a_way, a_way.orthogonal(), b_way, b_way.orthogonal()]:
+		var reach := a_half.y * absf(a_way.dot(axis)) + a_half.x * absf(a_way.orthogonal().dot(axis)) \
+			+ b_half.y * absf(b_way.dot(axis)) + b_half.x * absf(b_way.orthogonal().dot(axis))
+		if absf((b - a).dot(axis)) >= reach:
+			return false
+	return true
 
 
 static func tangent(angle: float) -> Vector3:

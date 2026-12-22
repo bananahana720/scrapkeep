@@ -23,8 +23,7 @@ const BLURB_Y := 80.0
 const MARGIN := 18.0
 const CREDIT_GAP := 12.0
 const SWELL := 2.6
-const STAMP := 0.5
-const WORD := "KSSHT!"
+const FADE := 0.3
 const METER := [3, 5, 0, 6]
 const LAYERS := 4
 const TEACH := 4.0
@@ -33,9 +32,11 @@ const TEACH_KEYS := [["cl_radio_prev", "key_comma", -1], ["cl_radio_next", "key_
 
 var deck
 var hold_peek := Callable()
+# Asked before the open card goes up over the play; `asked` is the player turning the dial.
+var may_open := Callable()
 var _peek_held := false
 var _swell := 0.0
-var _stamp := 0.0
+var _light := 0.0
 var _teach := 0.0
 var _peek := 0.0
 var _said := ""
@@ -50,9 +51,15 @@ func _init() -> void:
 	size = FOLDED
 
 
-func swell() -> void:
+func swell(asked := false) -> void:
+	if may_open.is_valid() and not may_open.call(asked):
+		return
 	_swell = SWELL
-	_stamp = STAMP
+
+
+# Another card took the screen: folds back to the chip.
+func fold() -> void:
+	_swell = 0.0
 
 
 func teach() -> void:
@@ -72,8 +79,14 @@ func swollen() -> bool:
 	return _swell > 0.0
 
 
+# The dial is there while somebody turns it, while it teaches its keys and while a borrowed song
+# names who made it. The rest of the time the music needs no picture.
+func wanted() -> bool:
+	return swollen() or teaching() or (says() and String(_read.get("credit", "")) != "")
+
+
 func says() -> bool:
-	return swollen() or teaching() or (_peek > 0.0 and not _peek_held)
+	return not _read.get("quiet", false) and (swollen() or (_peek > 0.0 and not _peek_held))
 
 
 func drawn_marks() -> bool:
@@ -89,8 +102,6 @@ func contrast_words() -> PackedStringArray:
 	if teaching():
 		for row in TEACH_KEYS:
 			out.append_array(Keycap.words(Glyphs.of_action(String(row[0]), String(row[1]))))
-	if _stamp > 0.0:
-		out.append(WORD)
 	return out
 
 
@@ -108,9 +119,6 @@ func word_colors() -> Array[Color]:
 	if teaching():
 		var a := clampf(_teach / 0.5, 0.0, 1.0)
 		append_unique.call(UiTokens.INK.lerp(Palette.SAND, a))
-	if _stamp > 0.0:
-		var s := clampf(_stamp / STAMP * 1.6, 0.0, 1.0)
-		append_unique.call(Palette.CHARCOAL.lerp(Palette.AMBER, s))
 	return out
 
 
@@ -225,16 +233,19 @@ func _process(delta: float) -> void:
 		_dial_poll_accum = 0.0
 	else:
 		_dial_poll_accum = 0.0
-	visible = deck != null and deck.is_live()
-	if not visible:
+	if deck == null or not deck.is_live():
+		visible = false
+		_light = 0.0
 		_said = ""
 		_peek = 0.0
 		_peek_held = false
 		_dial_accum = 0.0
 		return
 	_swell = maxf(0.0, _swell - delta)
-	_stamp = maxf(0.0, _stamp - delta)
 	_teach = maxf(0.0, _teach - delta)
+	_light = move_toward(_light, 1.0 if wanted() else 0.0, delta / FADE)
+	visible = _light > 0.0
+	self_modulate.a = _light
 	if not _peek_held:
 		_peek = maxf(0.0, _peek - delta)
 	_dial_accum += delta
@@ -245,7 +256,7 @@ func _process(delta: float) -> void:
 	_dial_accum = 0.0
 	_read = deck.reading()
 	var said := "%s|%s|%s" % [_read.get("call", ""), _read.get("dial", ""), _read.get("line", "")]
-	if said != _said:
+	if said != _said and not _read.get("quiet", false):
 		if _said != "":
 			_peek = PEEK
 		_said = said
@@ -267,7 +278,7 @@ func _process(delta: float) -> void:
 	position = Vector2(screen.x - size.x - MARGIN, top.position.y + 12.0)
 	var draw_sig := [said, String(_read.get("station", "")), String(_read.get("color", "")), String(_read.get("credit", "")),
 		bool(_read.get("off", false)), bool(_read.get("pinned", false)),
-		says(), _swell > 0.0, _stamp > 0.0, _teach > 0.0, size.round(), position.round(),
+		says(), _swell > 0.0, _teach > 0.0, size.round(), position.round(),
 		roundi(_bars[0] * 32.0), roundi(_bars[1] * 32.0), roundi(_bars[2] * 32.0), roundi(_bars[3] * 32.0)]
 	if draw_sig != _last_draw_sig:
 		_last_draw_sig = draw_sig
@@ -280,8 +291,7 @@ func _draw() -> void:
 	var color := tint(String(_read.get("color", "")))
 	var off: bool = _read.get("off", false)
 	var plate := Rect2(Vector2.ZERO, size)
-	var rim := Palette.SLATE if off else color
-	UiDraw.pill(self, plate, Color(Palette.CHARCOAL, 0.9), rim.darkened(0.18))
+	UiDraw.steel_plate(self, plate)
 	var knob := Vector2(23.0, 23.0)
 	draw_circle(knob, 15.0, Palette.CABLE)
 	draw_circle(knob, 12.0, Color(0.08, 0.09, 0.09) if off else color.darkened(0.45))
@@ -302,18 +312,13 @@ func _draw() -> void:
 			draw_string(font, text["at"], text["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, text["px"], text["color"])
 	if teaching():
 		_draw_keys(color)
-	if _stamp > 0.0:
-		var s := clampf(_stamp / STAMP * 1.6, 0.0, 1.0)
-		draw_set_transform(Vector2(-86.0, 30.0), -0.14, Vector2.ONE * lerpf(1.0, 1.3, s))
-		draw_string(font, Vector2(2, 2), WORD, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.LABEL, Color(Palette.CHARCOAL, s))
-		draw_string(font, Vector2.ZERO, WORD, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.LABEL, Color(Palette.AMBER, s))
-		draw_set_transform(Vector2.ZERO)
 
 
 func _draw_keys(color: Color) -> void:
 	var a := clampf(_teach / 0.5, 0.0, 1.0)
 	var y := size.y + 8.0 + TEACH_KEY_H * 0.5
-	var x := 2.0
+	# The row ends at the chip's right edge, so it stays on screen under a folded chip.
+	var x := size.x - _keys_width()
 	for row in TEACH_KEYS:
 		var key := Glyphs.of_action(String(row[0]), String(row[1]))
 		var cap := Keycap.size_of(key, TEACH_KEY_H)
@@ -322,6 +327,14 @@ func _draw_keys(color: Color) -> void:
 		var arrow := 14.0 if int(row[2]) != 2 else 22.0
 		_draw_arrow(Vector2(x + arrow * 0.5, y), int(row[2]), Color(color, a))
 		x += arrow + 14.0
+
+
+func _keys_width() -> float:
+	var width := 0.0
+	for row in TEACH_KEYS:
+		var key := Glyphs.of_action(String(row[0]), String(row[1]))
+		width += Keycap.size_of(key, TEACH_KEY_H).x + 6.0 + (14.0 if int(row[2]) != 2 else 22.0) + 14.0
+	return width - 14.0
 
 
 func _draw_arrow(at: Vector2, kind: int, color: Color) -> void:

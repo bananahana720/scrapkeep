@@ -26,6 +26,7 @@ var landmark := Vector3.INF
 var contraptions: Array = []
 var bay_dock := {}
 var reach_m := 0.0
+var goal_stops: Array = []
 var time_of_day := ""
 var rescue_sites: Array = []
 var survival_sites: Array = []
@@ -131,12 +132,12 @@ func fight_sites() -> Array:
 	return out
 
 
-func exit_ride(rows, cruise: float, heading: Vector3):
+func exit_ride(rows, cruise: float, heading: Vector3, ground := Callable()):
 	var exit: Dictionary = park.get("exit", {})
 	if not exit.has("river"):
 		return null
 	var rig = rows.landmark.get_node_or_null("DamRig") if rows != null and rows.landmark != null else null
-	return DamRide.new(exit, cruise, rig, heading)
+	return DamRide.new(exit, cruise, rig, heading, ground)
 
 
 func handover() -> Dictionary:
@@ -166,6 +167,7 @@ func _fill() -> void:
 	var mark: Dictionary = park["landmark"]
 	beacon = _v2(mark["beacon"])
 	reach_m = float(mark["reach_m"])
+	goal_stops = mark.get("goal_stops", [])
 	landmark = _v3(mark["sight_top"])
 	bay_dock = {"at": _v2(mark["bay_dock"]["at"]), "facing": facing(float(mark["bay_dock"]["facing_deg"]))}
 	gate_slots = []
@@ -204,11 +206,13 @@ func _fill() -> void:
 
 	rescue_sites = []
 	for row in park.get("rescue_rows", []):
-		rescue_sites.append({"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"],
-			"at": _v2(row["at"]), "face": _v2(row["face"]).normalized()})
+		var site := {"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"],
+			"at": _v2(row["at"]), "face": _v2(row["face"]).normalized()}
 		if row.has("hang"):
-			rescue_sites[-1]["hang"] = row["hang"]
-			rescue_sites[-1]["net_y"] = float(park.get("air", {}).get("net_y", -INF))
+			site.merge({"hang": row["hang"], "net_y": float(park.get("air", {}).get("net_y", -INF))})
+		if row.has("by"):
+			site.merge({"by": row["by"], "skip": _v2(row["skip"]), "wheel": _v2(row["wheel"]), "skip_yaw_deg": float(row["skip_yaw_deg"])})
+		rescue_sites.append(site)
 
 	survival_sites = []
 	for row in park.get("survival_rows", []):

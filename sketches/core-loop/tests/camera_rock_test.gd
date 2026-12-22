@@ -1,6 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-thin-ground -> [a free camera position is used whenever the wall permits one]
+# PLANT --plant-near-lens -> [0 bank shows the whole sphere wherever a free place does]
 const T := preload("res://tests/support/t.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -9,6 +10,8 @@ const Sites := preload("res://tools/support/cliff_sites.gd")
 const Chase := preload("res://src/movement/chase_camera.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const State := preload("res://src/movement/ball_state.gd")
+# The lens walks out of the rock instead of jumping: so long may a free place wait for it.
+const WAIT_S := 0.25
 var t := T.new("camera_rock_test")
 var ground: ParkTerrain
 var probe := PhysicsShapeQueryParameters3D.new()
@@ -43,7 +46,7 @@ func _run() -> void:
 		await physics_frame
 		var sites := Sites.find(ground)
 		t.check("%s finds six tall steep walls" % row.map, sites.size() == 6, str(sites.size()))
-		var counts := {"below": 0, "avoidable": 0, "seconds": 0.0, "frames": 0, "reads": 0, "peak_reads": 0, "framing": 0, "altered": 0, "uncovered": 0}
+		var counts := {"below": 0, "avoidable": 0, "seconds": 0.0, "frames": 0, "reads": 0, "peak_reads": 0, "framing": 0, "altered": 0, "uncovered": 0, "late": 0}
 		for site in sites:
 			for hz: int in [60, 90, 120]:
 				for speed in [0.0, 14.0, 24.0]:
@@ -58,6 +61,7 @@ func _run() -> void:
 	ParkTerrain.draw_regions = original
 	await _turn()
 	await _banks()
+	_retracting_hook()
 	t.check("a free camera position is used whenever the wall permits one", missed == 0, str(missed))
 	t.check("the whole shell fits", framing == 0, str(framing))
 	t.check("neither arm nor aim was steered", altered == 0, str(altered))
@@ -85,6 +89,8 @@ func _track(at: Vector3, wall: Vector3, angle: float, hz: int, speed: float, cou
 	root.add_child(rig)
 	rig.setup(ball, Tuning.new())
 	rig.snap(heading)
+	# The camera learns here how long a picture lasts.
+	rig._process(1.0 / hz)
 	var cam := rig.cam
 	cam.make_current()
 	cam.fov = lerpf(Chase.FOV_REST, Chase.FOV_FAST, speed / 24.0)
@@ -94,7 +100,11 @@ func _track(at: Vector3, wall: Vector3, angle: float, hz: int, speed: float, cou
 	var basis := cam.global_basis
 	var steps := roundi(hz * 0.1)
 	var sample := Callable() if T.plant_active("--plant-thin-ground") else _height
-	for tick in steps:
+	var late := 0
+	var tick := -1
+	# A lens still on its way at the end is watched until it has arrived or is too late.
+	while tick + 1 < steps or late > 0 and late <= WAIT_S * hz:
+		tick += 1
 		ball.at = at + ball.state.velocity * (float(tick) / hz - 0.05)
 		ball.at.y = _height(ball.at.x, ball.at.z) + Tuning.RADIUS
 		rig.global_position = ball.at + Vector3.UP * 0.8
@@ -126,24 +136,29 @@ func _track(at: Vector3, wall: Vector3, angle: float, hz: int, speed: float, cou
 		if buried:
 			counts.below += 1
 			counts.seconds += 1.0 / hz
-			if _has_exit(ball.at, basis, cam.fov):
+			late = late + 1 if _has_exit(ball.at, basis, cam.fov, _height) else 0
+			counts.late = maxi(counts.late, roundi(late * 1000.0 / hz))
+			if late > WAIT_S * hz:
 				if counts.avoidable == 0:
 					probe.transform.origin = eye
 					print("MISS ball=", ball.at, " camera=", eye, " floor=", _height(eye.x, eye.z),
 						" overlaps=", space.intersect_shape(probe, 1).size(), " bearing=", angle, " speed=", speed)
 				counts.avoidable += 1
+				late = 0
+		else:
+			late = 0
 	rig.free()
 
 
 # Independent witnesses inside the permitted framing envelope. A free eye
 # proves an avoidable failure even when the wall is too thin to hit a probe.
-func _has_exit(ball: Vector3, basis: Basis, fov: float) -> bool:
-	var space := ground.get_world_3d().direct_space_state
+func _has_exit(ball: Vector3, basis: Basis, fov: float, height: Callable) -> bool:
+	var space := rig.get_world_3d().direct_space_state
 	for half in [4.5, 4.6]:
 		for x in [0.0, -0.85, 0.85, -0.425, 0.425]:
 			for y in [0.45, 0.0]:
 				var eye: Vector3 = ball + basis * Vector3(x, y, 1.0 / tan(deg_to_rad(fov) * 0.5)) * half
-				if eye.y < _height(eye.x, eye.z) + Chase.CAM_FLOOR_CLEARANCE:
+				if eye.y < float(height.call(eye.x, eye.z)) + Chase.CAM_FLOOR_CLEARANCE:
 					continue
 				probe.transform.origin = eye
 				if space.intersect_shape(probe, 1).is_empty():
@@ -152,7 +167,8 @@ func _has_exit(ball: Vector3, basis: Basis, fov: float) -> bool:
 
 
 # A continuous pan past a single planar 20 m wall. No neighbouring props
-# or corners can explain a jump at either edge of the blocked arc.
+# or corners can explain a jump at either edge of the blocked arc. The view turns as a player turns it: set
+# once, then turned from picture to picture. The ball stays whole all the way.
 func _turn() -> void:
 	var wall := StaticBody3D.new()
 	var collider := CollisionShape3D.new()
@@ -178,9 +194,12 @@ func _turn() -> void:
 		var previous := Vector3.ZERO
 		var peak := 0.0
 		var when := 0.0
+		var hidden := 0
+		rig.snap(Vector3.FORWARD)
 		for tick in 4 * hz + 1:
 			var angle := -90.0 + 45.0 * tick / hz
-			rig.snap(Vector3.LEFT.rotated(Vector3.UP, deg_to_rad(angle)))
+			rig.yaw = deg_to_rad(90.0 + angle)
+			rig._process(1.0 / hz)
 			rig.cam.global_position = rig.global_position
 			rig.frame_pod(_bench)
 			var eye := rig.cam.global_position
@@ -188,8 +207,12 @@ func _turn() -> void:
 				peak = eye.distance_to(previous)
 				when = angle
 			previous = eye
+			var local := rig.cam.to_local(ball.at)
+			var bounds := _bounds(local.y, -local.z, tan(deg_to_rad(rig.cam.fov) * 0.5))
+			hidden += int(-local.z <= Tuning.RADIUS or bounds.x < -1.0 or bounds.y > 1.0)
 		t.check("%d Hz pan past the wall stays continuous" % hz, peak * hz <= 18.0,
 			"peak %.3f m at %.2f degrees" % [peak, when])
+		t.check("%d Hz pan past the wall shows the whole sphere" % hz, hidden == 0, str(hidden))
 	rig.free()
 	wall.free()
 
@@ -256,6 +279,10 @@ func _bank(label: String, bank: Callable, at: Vector3, heading: float) -> void:
 	var lo := 1.0
 	var hi := 0.0
 	var clipped := 0
+	var missed := 0
+	var least := 1.0
+	var low := INF
+	var level := 0
 	var steered := 0
 	var frames := 0
 	for speed: float in [0.0, 30.0]:
@@ -273,6 +300,8 @@ func _bank(label: String, bank: Callable, at: Vector3, heading: float) -> void:
 					var shot := cam.sight.global_transform
 					var axes := cam.global_basis
 					rig.frame_pod(bank)
+					if T.plant_active("--plant-near-lens"):
+						cam.global_position = at + (cam.global_position - at) * 0.3
 					if arm != rig.arm.global_transform or shot != cam.sight.global_transform or not axes.is_equal_approx(cam.global_basis):
 						steered += 1
 					var local := cam.to_local(at)
@@ -280,12 +309,63 @@ func _bank(label: String, bank: Callable, at: Vector3, heading: float) -> void:
 					var vertical := _bounds(local.y, -local.z, half)
 					var horizontal := _bounds(local.x, -local.z, half * 16.0 / 9.0)
 					var height := (vertical.y - vertical.x) * 0.5
-					lo = minf(lo, height)
-					hi = maxf(hi, height)
+					low = minf(low, cam.global_position.y - float(bank.call(cam.global_position.x, cam.global_position.z)))
+					if pitch <= 15:
+						least = minf(least, _share(cam, at))
 					if -local.z <= Tuning.RADIUS or vertical.x < -1 or vertical.y > 1 or horizontal.x < -1 or horizontal.y > 1:
 						clipped += 1
+						level += int(pitch <= 30)
+						probe.shape = rig.arm.shape
+						probe.collision_mask = rig.arm.collision_mask
+						missed += int(_has_exit(at, axes, Chase.FOV_FAST if speed > 0.0 else Chase.FOV_REST, bank))
+					elif pitch <= 15:
+						lo = minf(lo, height)
+						hi = maxf(hi, height)
 					frames += 1
-	print("BANK ", label, " frames=%d clipped=%d height=%.4f..%.4f steered=%d" % [frames, clipped, lo, hi, steered])
-	t.check(label + " bank shows the whole sphere at 4 to 25 percent", clipped == 0 and lo >= 0.04 and hi <= 0.25 and steered == 0)
+	print("BANK ", label, " frames=%d clipped=%d missed=%d least=%.2f height=%.4f..%.4f low=%.2f steered=%d" % [frames, clipped, missed, least, lo, hi, low, steered])
+	t.check(label + " bank shows the whole sphere wherever a free place does", missed == 0, str(missed))
+	t.check(label + " bank shows half the sphere up to 15 degrees up", least >= 0.5, "%.0f%%" % (least * 100.0))
+	t.check(label + " bank shows a whole sphere at 4 to 25 percent", lo >= 0.04 and hi <= 0.25, "%.3f to %.3f" % [lo, hi])
+	t.check(label + " bank leaves arm and aim alone", steered == 0, str(steered))
+	if label == "0":
+		t.check("flat ground shows the whole sphere up to 30 degrees up", level == 0, str(level))
+	if label != "60":
+		t.check(label + " bank never buries the lens", low >= 0.25, "%.2f m" % low)
 	rig.free()
 	body.free()
+
+
+# How much of the sphere stands inside the picture, over forty places spread evenly on it.
+func _share(cam: Camera3D, at: Vector3) -> float:
+	var half := tan(deg_to_rad(cam.fov) * 0.5)
+	var seen := 0
+	for k in 40:
+		var up := 1.0 - (k + 0.5) / 20.0
+		var spot := cam.to_local(at + Vector3(sqrt(1.0 - up * up), 0.0, 0.0).rotated(Vector3.UP, k * 2.399963) * Tuning.RADIUS + Vector3.UP * up * Tuning.RADIUS)
+		seen += int(-spot.z > cam.near and absf(spot.y) < -spot.z * half and absf(spot.x) < -spot.z * half * 16.0 / 9.0)
+	return seen / 40.0
+
+
+func _retracting_hook() -> void:
+	var ball := Target.new()
+	ball.at = Vector3(230, -13, 480)
+	var floor_at := func(_x: float, _z: float) -> float: return -14.0
+	rig = Chase.new()
+	root.add_child(rig)
+	rig.setup(ball, Tuning.new())
+	var cam := rig.cam
+	cam.make_current()
+	for hz: int in [60, 90, 120]:
+		rig.snap(Vector3.FORWARD, 0.5)
+		rig._process(1.0 / hz)
+		var axes := cam.global_basis
+		for angle: float in [63.5, 70.33, 74.5, 78.0]:
+			cam.fov = angle
+			cam.global_position = ball.at + axes.z * 9.0
+			cut = false
+			rig.frame_pod(floor_at, _cut_rock)
+			var local := cam.to_local(ball.at)
+			var bounds := _bounds(local.y, -local.z, tan(deg_to_rad(angle) * 0.5))
+			t.check("%d Hz hook clears the drum floor" % hz, not cut and cam.global_position.y >= -13.71)
+			t.check("upward aim and whole pod survive", axes.is_equal_approx(cam.global_basis) and bounds.x > -1.0 and bounds.y < 1.0 and bounds.y - bounds.x <= 0.50)
+	rig.free()

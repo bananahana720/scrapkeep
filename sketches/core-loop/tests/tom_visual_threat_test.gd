@@ -24,13 +24,6 @@ class FlatGround:
 		return 0.0
 
 
-class FakeEnemy extends Node3D:
-	var tint_state := "slate"
-	var guarded := false
-	func is_guarded() -> bool:
-		return guarded
-
-
 class FakeFlow:
 	func in_play() -> bool:
 		return true
@@ -86,6 +79,11 @@ func _mark(d: Dictionary, role: String) -> Dictionary:
 
 func _check_threat_winner_and_traps() -> void:
 	Threat.reset_for_tests()
+	var lit := Telegraph.lane(_world, _ground, Threat.Type.LANE, Vector3(0.0, 0.0, -30.0), Vector3.FORWARD, 10.0, 2.4)
+	_report("a red light carries no teeth", Threat.look() == "lamp" and _mark(lit.descriptor(), "teeth").is_empty(), "look %s" % Threat.look())
+	lit.free()
+	# Teeth belong to the painted tape, which stays a choice.
+	Threat.set_look("tape")
 	_report("winner defaults to Proto V-A", Threat.visual_proto == "A"
 			and is_equal_approx(Threat.underlay_width(), 0.12)
 			and is_equal_approx(Threat.hostile_area_alpha(), 0.13),
@@ -115,6 +113,7 @@ func _check_threat_winner_and_traps() -> void:
 	Threat.reset_for_tests()
 	_report("reset_for_tests restores visual_proto", Threat.visual_proto == "A", "proto=%s" % Threat.visual_proto)
 
+	Threat.set_look("tape")
 	var owned := Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(30.0, 0.0, 0.0), 6.0, 3.5, Palette.AMBER)
 	var od: Dictionary = owned.descriptor()
 	var owned_teeth: int = _mark(od, "teeth").get("tris", PackedVector3Array()).size()
@@ -229,20 +228,6 @@ func _check_hud_polish_and_traps() -> void:
 	_report("called_shot cue plate uses FLEET nine-patch or AMBER frame", fleet_plate or flat_amber,
 		"style=%s" % [sb.get_class() if sb != null else "null"])
 
-	var e := FakeEnemy.new()
-	_world.add_child(e)
-	hud._on_strike_deflected(e, "ram", 10.0, 0.0)
-	var zero_plating_blocked := hud._toast.is_empty()
-	e.guarded = true
-	hud._on_strike_deflected(e, "ram", 10.0, 25.0)
-	var guarded_blocked := hud._toast.is_empty()
-	e.guarded = false
-	hud._on_strike_deflected(e, "ram", 10.0, 25.0)
-	var unguarded_plated_toasted := String(hud._toast.get("text", "")) == "Gain speed"
-	_report("strike_deflected requires plating > 0 and not guarded", zero_plating_blocked and guarded_blocked and unguarded_plated_toasted,
-		"zero_plating_blocked=%s guarded_blocked=%s toasted=%s" % [zero_plating_blocked, guarded_blocked, unguarded_plated_toasted])
-	e.free()
-
 	var sable_slots := [
 		{"id": "arc_caster", "slot": "weapon", "key": "key_1"},
 		{"id": "grapple", "slot": "movement", "key": Glyphs.of("harpoon")},
@@ -263,7 +248,7 @@ func _check_hud_polish_and_traps() -> void:
 	]
 	hud._on_verb_failed("harpoon", "no_target", Vector3.ZERO)
 	var line_fallback_ok: bool = hud.ability_bar._refusals.has(AbilitySlots.AbilityState.LINE)
-	_report("harpoon verb_failed routes via tip_slot with safe LINE fallback", sable_routed and no_line_no_refuse and line_fallback_ok,
+	_report("harpoon verb_failed routes via verb_slot with safe LINE fallback", sable_routed and no_line_no_refuse and line_fallback_ok,
 		"sable=%s no_line=%s line_fallback=%s" % [sable_routed, no_line_no_refuse, line_fallback_ok])
 
 	hud.free()

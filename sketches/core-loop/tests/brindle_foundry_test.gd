@@ -1,12 +1,13 @@
 extends SceneTree
 
+# PLANT --plant-outside-lamp -> [90 Hz one lamp behind the doors follows the throat and goes dark on closure]
 # PLANT --plant-sagging-winch -> [60 Hz the loaded winch and jib rise together above the roof]
 # PLANT --plant-rigid-deck -> [60 Hz the breaking blow pitches the deck and drops the shoe at the stopped sweep]
 # PLANT --plant-dead-stacks -> [60 Hz the pressure climbs the chimneys before the annulus commits and vents on that tick]
 # PLANT --plant-short-draw -> [60 Hz the magnet holds high and outboard as the field closes]
 # PLANT --plant-stalled-wave -> [60 Hz the pressure wave leaves the wheels and reaches the marked rim]
-# PLANT --plant-flat-bank -> [the outer arc follows the rising bank and flattens on return]
 
+const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -38,7 +39,6 @@ func _run() -> void:
 	Harness.enter(_game, Vector3.FORWARD * 18.0)
 	_boss = _game.boss
 	_boss.set_physics_process(false)
-	await _ring_fit()
 	var motion := MotionPrefs.reduced_motion
 	var guard := FlashGuard.on
 	for hz in [60, 90, 120]:
@@ -48,6 +48,7 @@ func _run() -> void:
 		if hz != 60:
 			_boss.enter_arena(Vector3.FORWARD * 18.0)
 		Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 40.0)
+		_throat(hz)
 		await _break_crane(hz)
 		_furnace(hz)
 		_boss.exit_arena()
@@ -57,35 +58,6 @@ func _run() -> void:
 	await process_frame
 	await physics_frame
 	quit(_t.verdict())
-
-
-func _ring_fit() -> void:
-	var ship = _boss.ship
-	var arena = _boss.arena
-	var start: Vector3 = ship.global_position
-	for i in 6:
-		await process_frame
-	var ring := ship.hull.get_node_or_null("WardenRing") as Node3D
-	if not _t.check("the hull carries a posture ring", ring != null):
-		return
-	var arc := ring.get_node("Arc0") as MeshInstance3D
-	var original := arc.mesh
-	for i in 16:
-		ship.move_to(arena.point_at(0.0, 16.0 + 0.08 * i), ship.heading)
-		await process_frame
-	_t.check("the flat floor ring follows the ship without remeshing", original != null and arc.mesh == original
-		and Vector2(ring.global_position.x, ring.global_position.z).distance_to(Vector2(ship.global_position.x, ship.global_position.z)) < 0.1)
-	ship.move_to(arena.point_at(0.0, 41.0), ship.heading)
-	await process_frame
-	await process_frame
-	if T.plant_active("--plant-flat-bank"):
-		arc.mesh = original
-	var bank := arc.get_aabb().size.y
-	ship.move_to(start, ship.heading)
-	await process_frame
-	await process_frame
-	_t.check("the outer arc follows the rising bank and flattens on return", bank > 1.0 and arc.get_aabb().size.y < 0.01,
-		"bank %.2f m, floor %.2f m" % [bank, arc.get_aabb().size.y])
 
 
 func _advance(seconds: float) -> void:
@@ -106,7 +78,8 @@ func _break_crane(hz: int) -> void:
 	var roof := drive.get_node("WindingHouse") as MeshInstance3D
 	var height := roof.get_aabb().end.y + drive.position.y
 	var sweep
-	for tick in 6 * hz:
+	# His first attack waits until he is introduced and in view, or for the opening's cap.
+	for tick in ceili((6.0 + OpeningBeat.CAP_SECONDS) * hz):
 		_advance(_dt)
 		for h in _boss.active_hazards():
 			if h.attack_id == "crane_0" and h.warn_fraction() >= 0.67:
@@ -132,11 +105,10 @@ func _break_crane(hz: int) -> void:
 	var rim: float = field.get_instance_shader_parameter("charge_radius")
 	_t.check("%d Hz the magnet holds high and outboard as the field closes" % hz,
 		(quiet or (drum.y > 10.7 and absf(drum.x) > 5.0)) and rim < 2.2, "drum %s, radius %.2f" % [drum, rim])
-	for i in 4:
-		_game.combat.strike(ship.hull, "ram", 150.0)
+	# Returned loads buckle the hull. A bump alone cannot.
+	for i in _boss.works.QUOTAS[1] - 1:
+		_boss.works.score(1, _boss.works.mouth())
 		await physics_frame
-		if _boss.staggered():
-			break
 	_advance(0.30)
 	_t.check("%d Hz the loaded jack extends over the kneeling chassis" % hz,
 		winch.position.y > 5.5 if not quiet else is_equal_approx(winch.position.y, lift))
@@ -147,9 +119,9 @@ func _break_crane(hz: int) -> void:
 	var stopped_at: Vector3 = ship.magnets[0].global_position
 	var track := ship.get_node("Scorch0") as MeshInstance3D
 	var old := deck.transform
-	_game.player.smash_landing = ship.hull
-	_game.combat.strike(ship.hull, "ram", 150.0)
-	_game.player.smash_landing = null
+	# The final furnace impact cuts power to the other arm mid-sweep.
+	for impact in _boss.works.QUOTAS[1] - _boss.works.hits:
+		_boss.works.score(_boss.phase, _boss.works.mouth())
 	_advance(0.13)
 	if hz == 60 and T.plant_active("--plant-rigid-deck"):
 		deck.transform = old
@@ -235,3 +207,20 @@ func _furnace(hz: int) -> void:
 	_boss.jump_to_phase(3)
 	_advance(0.60)
 	_t.check("%d Hz the heat clears when the chimneys fold" % hz, not left.visible and not right.visible and not bank.visible)
+
+
+func _throat(hz: int) -> void:
+	var mouth := _boss.ship.get_node("FurnaceThroat") as Node3D
+	var lamps: Array = _game.find_children("BrindleThroat*", "OmniLight3D", true, false)
+	if not _t.eq("one session lamp for the furnace", lamps.size(), 1):
+		return
+	var lamp := lamps[0] as OmniLight3D
+	_boss.arena.step_lighting(1, true, 0.5)
+	if hz == 90 and T.plant_active("--plant-outside-lamp"):
+		lamp.global_position = mouth.to_global(Vector3.UP)
+	var local := mouth.to_local(lamp.global_position)
+	var lit := lamp.visible and not lamp.shadow_enabled and lamp.light_energy > 0.0
+	_boss.arena.step_lighting(1, false, 0.5)
+	_t.check("%d Hz one lamp behind the doors follows the throat and goes dark on closure" % hz,
+		lit and local.y < 0.0 and local.y > -2.5 and local.slide(Vector3.UP).length() < 1.95
+		and not lamp.visible and lamp.light_energy == 0.0)

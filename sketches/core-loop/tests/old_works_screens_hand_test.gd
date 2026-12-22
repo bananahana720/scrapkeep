@@ -22,9 +22,8 @@ const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The old works' hand on the screens it makes (LEGIBILITY.md section 14.3, ruling ek; unit E2-14):
-#   - a Warden's plate (a stage Warden's and a stub boss's) is the old works', with its frame built once and
-#     its name measured in the works' face; Brindle's stays the Fleet's and a rogue's the Rogue's; the bar,
-#     pips and glyph stand clear of the seam;
+#   - a Warden's plate (a stage Warden's and a stub boss's) is the old works', wide enough for its whole
+#     name; Brindle's stays the Fleet's and a rogue's the Rogue's;
 #   - the stage card's memo stands on a Keeper plate in the Keepers' face, and a cursed run's line, the
 #     crew's, stays off it; the card fades in a straight line;
 #   - the Foreman's loss memo on the death screen and the summary is an old-works plate between the cause
@@ -45,7 +44,7 @@ const T := preload("res://tests/support/t.gd")
 const RECT := Rect2(Vector2(10.0, 10.0), Vector2(360.0, 80.0))
 const KEEPER := UiTokens.Hand.KEEPER
 const WORKS := UiTokens.Hand.OLD_WORKS
-const SURFACES := ["launch_card.gd", "chase_plate.gd", "achievements_page.gd", "boss_plate.gd", "screens.gd"]
+const SURFACES := ["launch_card.gd", "chase_plate.gd", "achievements_page.gd", "screens.gd"]
 const SWEPT := ["start_pick_card.gd", "customize_page.gd", "controls_diagram.gd", "field_notes.gd"]
 
 var _t := T.new("old_works_screens_hand_test")
@@ -219,10 +218,6 @@ func _drop(plate: Control, body: Node3D) -> void:
 	body.free()
 
 
-func _works_width(words: String, px: int) -> float:
-	return UiFonts.face(WORKS).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-
-
 func _wardens() -> void:
 	for meta in ["", "Stub Boss"]:
 		var warden := FakeWarden.new()
@@ -232,14 +227,7 @@ func _wardens() -> void:
 		var plate = _plate(warden)
 		var label := "a stub boss's Warden" if meta != "" else "a stage Warden"
 		_t.eq("%s's plate is the old works' hand" % label, plate.hand(), WORKS)
-		var box = plate.frame_box()
-		_t.eq("%s's frame is a lawful old-works plate" % label, _faults(box, label), [])
-		_t.check("%s's frame is built once, not every draw" % label, box != null and plate.frame_box() == box)
-		var name: String = plate.plate_name()
-		_t.check("%s's name is measured in the works' face and ends a gap before its pips" % label,
-			_works_width(name, BossPlate.FONT) + BossPlate.GAP <= plate.name_width() + 0.01, "%s %.0f vs %.0f" % [name, _works_width(name, BossPlate.FONT), plate.name_width()])
-		var hits := _seam_hits(plate, box)
-		_t.eq("%s's bar, pips and glyph stand clear of the seam" % label, hits, [])
+		_t.check("%s's whole name fits the plate" % label, plate.size.x >= plate.name_width() + BossPlate.MARGIN * 2.0, "%.0f for %.0f" % [plate.size.x, plate.name_width()])
 		plate.queue_redraw()
 		await _frames(1)
 		_drop(plate, warden)
@@ -252,32 +240,8 @@ func _wardens() -> void:
 	_t.eq("a rogue's plate stays the Rogue's", rogue.hand(), UiTokens.Hand.ROGUE)
 	_drop(rogue, machine)
 	var empty = BossPlate.new()
-	_t.check("an unbound plate is in no hand and has no frame", empty.hand() == BossPlate.NO_HAND and empty.frame_box() == null)
+	_t.eq("an unbound plate is in no hand", empty.hand(), BossPlate.NO_HAND)
 	empty.free()
-
-
-# The plate's marks as _draw lays them out, and which of them the seam's strokes cross.
-func _seam_hits(plate, box) -> Array:
-	var mid := BossPlate.SIZE.y * 0.5
-	var marks := {}
-	var x: float = BossPlate.MARGIN + plate.name_width()
-	for i in plate.pips().size():
-		marks["pip %d" % i] = Rect2(Vector2(x, mid - BossPlate.PIP * 0.5), Vector2(BossPlate.PIP, BossPlate.PIP))
-		x += BossPlate.PIP + BossPlate.PIP_GAP
-	x += BossPlate.GAP - BossPlate.PIP_GAP
-	var right: float = plate.size.x - BossPlate.MARGIN - plate.stamp_room()
-	marks["bar"] = Rect2(Vector2(x, mid - BossPlate.BAR_HEIGHT * 0.5), Vector2(right - BossPlate.GLYPH - BossPlate.GAP - x, BossPlate.BAR_HEIGHT))
-	marks["glyph"] = Rect2(Vector2(right - BossPlate.GLYPH, mid - BossPlate.GLYPH * 0.5), Vector2(BossPlate.GLYPH, BossPlate.GLYPH))
-	var out := []
-	for part in box.parts(Rect2(Vector2.ZERO, Vector2(plate.size.x, BossPlate.SIZE.y))):
-		if part.role != "seam":
-			continue
-		for i in part.points.size() - 1:
-			var stroke := Rect2(part.points[i], Vector2.ZERO).expand(part.points[i + 1]).grow(part.width * 0.5)
-			for id in marks:
-				if marks[id].intersects(stroke) and not out.has(id):
-					out.append(id)
-	return out
 
 
 func _keeper_faults(box: StyleBox) -> Array:

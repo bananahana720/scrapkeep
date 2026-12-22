@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Sample := preload("res://tests/support/park_sample.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -34,7 +35,7 @@ func _frames(count: int) -> void:
 				flood_surface_seen = true
 				flood_material_seen = flood_material_seen or game.ctx.terrain.material_at(state.at).get("material") == "water"
 				flood_max_depth = maxf(flood_max_depth, float(state.depth_m))
-			var flash: Dictionary = handlers.natural.active.get("west_wash_flash_flood", {})
+			var flash: Dictionary = handlers.natural.active.get("slot_flash_flood", {})
 			if not flash_checked and flash.get("water") != null and float(flash.depth_m) >= flash_expected_depth - 0.0001:
 				flash_checked = true
 				_check_flash_surface(flash)
@@ -72,7 +73,7 @@ func _mesh_y(triangles: Array, point: Vector2) -> float:
 
 func _check_flash_surface(state: Dictionary) -> void:
 	var triangles := _mesh_triangles(state.water)
-	var row: Dictionary = game.ctx.terrain.map().park.event_rows.filter(func(r): return r.id == "west_wash_flash_flood")[0]
+	var row: Dictionary = game.ctx.terrain.map().park.event_rows.filter(func(r): return r.id == "slot_flash_flood")[0]
 	var expected_depth := minf(float(row.effect.depth_m), ParkSchema.MAX_EVENT_WATER_M)
 	var terrain = game.ctx.terrain
 	var max_depth := -INF
@@ -113,11 +114,13 @@ func _run() -> void:
 	game.events.event_started.connect(func(id): started.append(id))
 	game.events.event_ended.connect(func(id, _outcome): ended.append(id))
 	game.events.world_fact.connect(func(kind, _at): forms.append(kind))
+	# The shipped row is off; this run's copy is switched on as the sample.
+	Sample.switch_on(game.ctx.terrain.map_for(1).park, ["plunge_pool_flood", "slot_flash_flood", "powerhouse_boiler"])
 	game.flow.press_start()
 	game.flow.choose_class(1)
 	await _frames(4)
 	t.eq("real Game uses park_dam", game.ctx.terrain.map().title, "park_dam")
-	var flash_row: Dictionary = game.ctx.terrain.map().park.event_rows.filter(func(row): return row.id == "west_wash_flash_flood")[0]
+	var flash_row: Dictionary = game.ctx.terrain.map().park.event_rows.filter(func(row): return row.id == "slot_flash_flood")[0]
 	flash_expected_depth = minf(float(flash_row.effect.depth_m), ParkSchema.MAX_EVENT_WATER_M)
 	game.player.set_frozen(true)
 	Engine.time_scale = 10.0

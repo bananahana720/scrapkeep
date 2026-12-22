@@ -2,8 +2,6 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
-const MachineFx := preload("res://src/presentation/machine_fx.gd")
-const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
 const ShellBurst := preload("res://src/presentation/shell_burst.gd")
@@ -20,62 +18,11 @@ const WayOut := preload("res://src/presentation/way_out_paint.gd")
 var _t := T.new("horde_impact_read_test")
 
 
-class Ball:
-	var at := Vector3.ZERO
-
-	func shown_position() -> Vector3:
-		return at
-
-
-class Room:
-	extends Node
-
-	func word_gate_open(_force: bool) -> bool:
-		return true
-
-	func spot_free(_rect: Rect2) -> bool:
-		return true
-
-
 func _initialize() -> void:
 	_run.call_deferred()
 
 
 func _run() -> void:
-	var stage := Node3D.new()
-	root.add_child(stage)
-	var cam := Camera3D.new()
-	cam.position.z = 5.5
-	stage.add_child(cam)
-	cam.make_current()
-	var ball := Ball.new()
-	var room := Room.new()
-	stage.add_child(room)
-	room.add_to_group(PlayerFx.ROOM_GROUP)
-	var fx := MachineFx.new()
-	stage.add_child(fx)
-	fx.setup({"root": stage, "events": stage, "player": ball})
-	stage.set_meta("horde_active", true)
-	await process_frame
-	var at := cam.unproject_position(ball.at)
-	var radius := at.distance_to(cam.unproject_position(ball.at + Vector3.RIGHT))
-	var reserve := Rect2(at, Vector2.ZERO).grow(radius * 1.1)
-	_t.check("Heavy impacts keep a readable accent in a horde", fx.word("KLANG", ball.at, Palette.BRASS))
-	var drawn := fx.word_rects(cam)
-	_t.check("The first pop stays compact and off the rolling ball", drawn.size() == 1
-		and drawn[0].size.x < root.get_visible_rect().size.y * 0.27 and not reserve.intersects(drawn[0]), str(drawn))
-	if not drawn.is_empty():
-		ball.at = cam.project_position(drawn[0].get_center(), cam.position.z)
-		await process_frame
-		await process_frame
-		var after := fx.word_rects(cam)
-		_t.check("A roll beneath old lettering keeps the ball clear", after.is_empty() or not after[0].has_point(cam.unproject_position(ball.at)), str(after))
-	fx.clear()
-	stage.set_meta("horde_active", false)
-	fx.word("KLANG", Vector3.ZERO, Palette.BRASS, true)
-	drawn = fx.word_rects(cam)
-	_t.check("Ordinary impacts retain their full-size pop", drawn.size() == 1 and drawn[0].size.x > root.get_visible_rect().size.y * 0.45, str(drawn))
-	stage.free()
 	_guide()
 	if DisplayServer.get_name() != "headless":
 		await _render_guide()

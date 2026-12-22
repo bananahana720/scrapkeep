@@ -245,18 +245,20 @@ void fragment() {
 		// Scalloped hand-painted Spillway foam rings OR serrated shockwave/relay rings!
 		float ang = atan(p.y, p.x) / 6.283185 + 0.5;
 		if (style == 1) {
+			// A ripple on water, never a drawn hoop: short uneven arcs from the first
+			// frame, which shorten and thin away as they spread.
+			float turn = atan(p.y, p.x);
+			float seed = v_seed * 6.283185;
+			float age = clamp(v_life, 0.0, 1.0);
+			float wobble = 0.045 * sin(3.0 * turn + seed) + 0.025 * sin(7.0 * turn - 2.0 * seed);
 			float foam = texture(wind_mask, vec2(ang * 2.0 + v_seed * 0.7, r * 1.4 + v_life * 0.3)).g;
-			float ring_band = 1.0 - smoothstep(0.04, 0.20, abs(r - 0.78));
-			float field = ring_band * (0.44 + 0.74 * foam) * step(r, 1.0);
-			float aa = max(fwidth(field), 0.015);
-			float thresh = mix(0.18, 0.74, pow(clamp(v_life, 0.0, 1.0), 1.25));
-			float band = field - thresh;
-			a = smoothstep(-aa, aa * 1.2, band);
-			float hi = smoothstep(0.14 - aa, 0.26 + aa, max(band, 0.0));
-			col = mix(vec3(0.36, 0.63, 0.61), vec3(0.89, 0.91, 0.83), hi);
-			rim = 1.0 - smoothstep(0.0, max(0.095, aa * 1.5), max(band, 0.0));
-			contour_ink = vec3(0.16, 0.21, 0.23);
-			edge_weight = 0.88;
+			float crest = abs(r - 0.78 - wobble);
+			float aa = max(fwidth(crest), 0.01);
+			float line = 1.0 - smoothstep(mix(0.055, 0.015, age), mix(0.055, 0.015, age) + aa * 1.5, crest);
+			float arcs = 0.5 + 0.34 * sin(3.0 * turn + 1.7 * seed) + 0.16 * sin(5.0 * turn - seed);
+			float open = 0.34 + 0.44 * age;
+			a = line * smoothstep(open, open + 0.22, arcs + 0.5 * (foam - 0.5)) * (1.0 - smoothstep(0.15, 1.0, age));
+			col = mix(vec3(0.36, 0.63, 0.61), vec3(0.89, 0.91, 0.83), 0.35 + 0.65 * foam);
 		} else {
 			float shock = texture(wind_mask, uv_p).b;
 			float aa = max(fwidth(shock), 0.015);
@@ -334,6 +336,8 @@ static func facing_of(shape: String) -> int:
 
 
 static func style_of(id: String) -> int:
+	if id in ["spill_surge_mist", "spill_surge_plume", "spill_bridge_dust"]:
+		return 4
 	if id in ["spill_mist", "dig_haze"]:
 		return 8
 	if id == "spill_midges":
@@ -344,13 +348,12 @@ static func style_of(id: String) -> int:
 		return 6
 	if id in ["dig_rockfall_dust", "dig_vent_steam", "dig_drill_grit"]:
 		return 5
-	if id.begins_with("spill_powerhouse") or id.begins_with("lm_penstock") or id.begins_with("camp_fire_smoke") \
-			or id.begins_with("camp_kettle") or id in ["lm_island_dust_trail", "mod_hidden_haze"]:
+	if id.begins_with("spill_powerhouse") or id.begins_with("lm_penstock") or id in ["lm_island_dust_trail", "mod_hidden_haze"]:
 		return 2
 	if id.begins_with("spill_") or id.begins_with("lm_dam"):
 		return 1
 	if id.begins_with("relay_") or id in ["dig_lamp_specks", "dig_drill_sparks", "lm_headframe_beam_dust",
-			"lm_headframe_sheave_sparks", "lm_island_tether_sparks", "camp_fire_embers", "camp_fireflies"]:
+			"lm_headframe_sheave_sparks", "lm_island_tether_sparks", "camp_fire_embers"]:
 		return 3
 	if id.begins_with("hd_") or id.begins_with("lm_spire") or id == "weather_storm_rain":
 		return 4

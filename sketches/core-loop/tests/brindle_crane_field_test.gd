@@ -21,8 +21,9 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Ship := preload("res://src/boss/requisition.gd")
-const WardenRing := preload("res://src/presentation/warden_ring.gd")
 const T := preload("res://tests/support/t.gd")
+
+const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 
 var _t := T.new("brindle_crane_field_test")
 var _game
@@ -208,10 +209,6 @@ func _physics_process(_delta: float) -> bool:
 	Harness.start_run(_game)
 	Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
 	_boss = _game.boss
-	# The spawner double skips the presentation listener that binds the hull's ring.
-	var ring := WardenRing.new()
-	_boss.ship.hull.add_child(ring)
-	ring.bind(_boss.ship.hull)
 	Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 30.0)
 	var motion := MotionPrefs.reduced_motion
 	var guard := FlashGuard.on
@@ -235,8 +232,6 @@ func _check_sweeps(hz: int) -> void:
 	var struck := [false, false]
 	var passed := [false, false]
 	var ended := [false, false]
-	var ring = _boss.ship.hull.get_node("WardenRing")
-	var quiet_ring := true
 	var aligned := true
 	var timed := true
 	var peak_error := 0.0
@@ -260,7 +255,21 @@ func _check_sweeps(hz: int) -> void:
 	var markers = _game.hud.edge_markers
 	markers.objective_id = "shoot_magnets"
 	_check_winding_house(hz)
-	for _tick in 14 * hz:
+	# Take starboard first and port on the next pass, reversing the
+	# order of the handover for the second pair of sweeps.
+	var starboard_at := -1
+	var together := false
+	# The boss may hold its first attack this long for the player to see it (opening_beat.gd).
+	for _tick in int(23.0 + OpeningBeat.CAP_SECONDS) * hz:
+		var loads = _boss.works.loads
+		if starboard_at < 0 and not loads[1].is_dead():
+			together = not loads[0].is_dead()
+			starboard_at = _tick
+			Harness.put_ball(_game, loads[1].global_position, Vector3.RIGHT * 15.0)
+		elif starboard_at >= 0 and _tick - starboard_at >= hz and not loads[0].is_dead():
+			Harness.put_ball(_game, loads[0].global_position, Vector3.RIGHT * 15.0)
+		else:
+			Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 30.0)
 		_boss.advance(1.0 / hz)
 		var active := [null, null]
 		var hazards: Array = _boss.active_hazards()
@@ -310,7 +319,6 @@ func _check_sweeps(hz: int) -> void:
 				var targets: Array = markers.targets()
 				clear_tags = clear_tags and targets.size() <= 1 and targets.all(func(m): return m.at != _boss.ship.magnets[i].global_position and m.tag == "")
 			struck[i] = true
-			quiet_ring = quiet_ring and ring.arc_color(0).a < 0.3
 			if not passed[i] and h.live_fraction() >= 0.5:
 				passed[i] = true
 				_check_floor(h.descriptor(), hz, i)
@@ -334,8 +342,9 @@ func _check_sweeps(hz: int) -> void:
 			strokes[i].observe(_boss.ship, active[i], hz, snap and i == 0, locked and i == 0)
 			timed = timed and fields[i].is_visible_in_tree() == (active[i] != null)
 			ended[i] = ended[i] or (struck[i] and active[i] == null)
-		if strokes.all(func(s): return s.settled and s.cooled) and active != [null, null]:
+		if strokes.all(func(s): return s.settled and s.cooled) and revealed == [true, true] and active != [null, null]:
 			break
+	_t.check("%d Hz both arms offer cargo together" % hz, together)
 	for stroke in strokes:
 		_t.check("%d Hz arm %d closes the charge ring on release" % [hz, stroke.arm],
 			stroke.closing and stroke.widest > 4.0 and stroke.tightest < 1.5)
@@ -369,7 +378,6 @@ func _check_sweeps(hz: int) -> void:
 		aligned and peak_error < 0.002, "max offset %.5f m" % peak_error)
 	var lit: bool = fields.any(func(f): return f.visible)
 	_boss.jump_to_phase(2)
-	_t.check("%d Hz the base ring recedes under the sweep and returns for the vents" % hz, quiet_ring and ring.arc_color(0).a > 0.7)
 	_t.check("%d Hz changing phase cancels an in-flight charge" % hz, lit and not fields.any(func(f): return f.visible)
 		and not strokes.any(func(s): return s.track.visible)
 		and _boss.ship.model.global_basis.is_equal_approx(_boss.ship.global_basis) and not _boss.ship.get_node("Boom0").visible

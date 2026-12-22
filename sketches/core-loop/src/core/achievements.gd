@@ -24,7 +24,7 @@ const ROWS := {
 		"count": 1, "reward": {"cosmetic": "paint_any_night"}},
 	"brindle_routed": {"name": "Brindle Routed", "text": "Rout Admiral Brindle.", "on": "enemy_killed",
 		"where": {"kind": "brindle"}, "count": 1, "beat": "Tarn signed on the day Brindle fell. Brought a claw nobody issued.", "reward": {"pilot": "tarn"}},
-	"rivet_rescued": {"name": "Runner Rescued", "text": "Rescue the stranded runner in world one.", "on": "rescue_completed",
+	"rivet_rescued": {"name": "Wrong Runner", "text": "Open the first cage.", "on": "rescue_completed",
 		"where": {"quest_id": "rivet"}, "count": 1, "beat": "Rivet's back on the roster. Asked who locked the cage from inside.", "reward": {"pilot": "runner_gunner"}},
 	"dig_rescued": {"name": "Digger Rescued", "text": "Rescue the buried digger.", "on": "rescue_completed",
 		"where": {"quest_id": "dig"}, "count": 1, "beat": "Kest dug out. Says the wall knocked back the whole time.", "reward": {"pilot": "demolitions_caster"}},
@@ -72,7 +72,7 @@ const ROWS := {
 	"ach_d7_forge_chips": {"name": "Forge Chips", "text": "Break 250 machines.", "on": "enemy_killed", "count": 250, "reward": {"cosmetic": "trail_forge_chips"}},
 	"ach_d7_moth_tuft": {"name": "Moth Tuft", "text": "Discover five distinct synergies.", "on": "synergy_discovered", "count": 5, "where": {"first_time": true}, "reward": {"cosmetic": "trail_moth_tuft"}},
 	"ach_d7_rose_wash": {"name": "Rose Wash", "text": "Win five world events.", "on": "milestone_won", "count": 5, "reward": {"cosmetic": "trail_rose_wash"}},
-	"ach_d7_fern": {"name": "Fern", "text": "Rescue the stranded runner.", "on": "rescue_completed", "count": 1, "where": {"quest_id": "rivet"}, "reward": {"cosmetic": "decal_fern"}},
+	"ach_d7_fern": {"name": "Fern", "text": "Open the first cage.", "on": "rescue_completed", "count": 1, "where": {"quest_id": "rivet"}, "reward": {"cosmetic": "decal_fern"}},
 	"ach_d7_patch": {"name": "Patch", "text": "Finish five runs.", "on": "run_ended", "count": 5, "reward": {"cosmetic": "decal_patch"}},
 	"ach_d7_snail_shell": {"name": "Snail Shell", "text": "Release 100 harpoon lines.", "on": "grapple_released", "count": 100, "reward": {"cosmetic": "decal_snail_shell"}},
 	"ach_d7_thimble": {"name": "Thimble", "text": "Collect 1000 cogs across your runs.", "on": "cogs_collected", "count": 1000, "sum": "amount", "reward": {"cosmetic": "decal_thimble"}},
@@ -184,7 +184,7 @@ const ROWS := {
 }
 
 const MASTERY_ROWS := {
-	"dig_warden_broken": {"name": "Swarm Breaker", "text": "Break a Swarm Warden in the Dig.", "on": "beacon_unsealed",
+	"dig_warden_broken": {"name": "Swarm Breaker", "text": "Break a Hive Warden in the Dig.", "on": "beacon_unsealed",
 		"count": 1, "need": "world", "min": 2, "max": 2, "reward": {}},
 	"highdraft_warden_broken": {"name": "Crown Breaker", "text": "Break a Mind Warden in the Highdraft.", "on": "beacon_unsealed",
 		"count": 1, "need": "world", "min": 3, "max": 3, "reward": {}},

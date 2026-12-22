@@ -7,6 +7,7 @@ const Panels := preload("res://src/build/panels.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const T := preload("res://tests/support/t.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # W1-11 (PF-14): a grey panel's pickup line rises at the HUD's edge, not over the fight. On a real
@@ -72,6 +73,7 @@ func _process(delta: float) -> bool:
 		"settle":
 			if _wait == 10:
 				_words_before = int(_game.presentation.machine_fx.spawned.get("word", 0))
+				ClearScreen.now(_game)
 				var ids: Array = Panels.ids()
 				_game.events.panel_gained.emit(ids[0], 1, _game.player.shown_position(), false)
 				_game.events.panel_gained.emit(ids[1], 1, _game.player.shown_position(), true)
@@ -106,8 +108,10 @@ func _check_shown() -> void:
 	_t.check("they take two rows", lines.lines.map(func(l): return int(l[2])) == [0, 1], "%s" % [lines.lines])
 	var rect: Rect2 = lines.rect()
 	var bottom := ScreenRegions.rect("bottom", size)
-	_t.check("the column sits on the bottom band's top edge at the left", rect.has_area() and rect.end.y <= bottom.position.y and bottom.position.y - rect.end.y <= 8.0
-		and rect.position.x < size.x * 0.1, "column %s, bottom band %s" % [rect, bottom])
+	var under: Array = _hud.piece_rects()["bottom"]
+	_t.check("the column stands at the left just over the gauge and the purse, on none of them", rect.has_area() and rect.end.y <= bottom.position.y
+		and not under.any(func(piece): return piece.intersects(rect)) and bottom.position.y - rect.end.y <= 90.0
+		and rect.position.x < size.x * 0.1, "column %s, bottom band %s, pieces %s" % [rect, bottom, under])
 	_t.check("the column is clear of the ball, the reticle and the other bands", _clear(rect, size), "column %s ball %s reticle %s" % [rect, _ball_rect(), _hud.part_name.avoid])
 	var words_now := int(_game.presentation.machine_fx.spawned.get("word", 0))
 	_t.eq("no word is stamped at the ball for the pickup", words_now, _words_before)
@@ -138,3 +142,12 @@ func _check_prompt() -> void:
 	var placed: Array = _hud.prompt_rects.keys().filter(func(p): return p.get_parent() == _anchor)
 	_t.check("a prompt in the lines' corner stands clear of them", placed.size() == 1 and not (_hud.prompt_rects[placed[0]] as Rect2).intersects(rect),
 		"prompt %s, lines %s" % [placed.map(func(p): return _hud.prompt_rects[p]), rect])
+	# A stake's price sign whose anchor is behind the ball is drawn beside the ball instead.
+	for child in _anchor.get_children():
+		child.set_stakes({"reward_kind": "starter", "cogs": 240})
+	_anchor.global_position = _game.player.shown_position()
+	_hud.place_prompts(root.get_visible_rect().size, true)
+	var ball := _ball_rect()
+	var spots: Array = _hud.prompt_rects.keys().filter(func(p): return p.get_parent() == _anchor).map(func(p): return _hud.prompt_rects[p])
+	_t.check("a price sign anchored at the ball stands clear of it", ball.has_area() and spots.size() == 1 and not (spots[0] as Rect2).intersects(ball),
+		"prompt %s, ball %s" % [spots, ball])

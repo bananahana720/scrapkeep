@@ -18,7 +18,6 @@ void vertex() {
 		mat2 drift = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn)));
 		VERTEX.xz = drift * VERTEX.xz;
 		NORMAL.xz = drift * NORMAL.xz;
-		VERTEX.y += .14 * sin(phase * 1.5) * motion;
 	}
 }
 

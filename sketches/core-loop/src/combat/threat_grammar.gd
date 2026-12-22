@@ -7,6 +7,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const GroundMark := preload("res://src/combat/ground_mark.gd")
 const BatchPool := preload("res://src/combat/threat_batch_pool.gd")
 
 enum Type { INSTANT, WAVE, PROJECTILE, LANE }
@@ -113,7 +114,12 @@ const AIR_LIVE_ALPHA := 0.61
 const LIVE_PULSE_SECONDS := 1.6
 const LIVE_PULSE_MIX := 0.35
 const TELEGRAPH_FLAG := "telegraph"
-const LOOKS := ["classic", "haze", "clear", "edges", "tape"]
+const LOOKS := ["classic", "haze", "clear", "edges", "tape", "lamp"]
+# Red light thrown on the floor: one hard line, bars that fill up to the hit, nothing standing up from it.
+# Handed to the shader in place of an inner lane edge: draw the bars as arrowheads.
+const ARROW_BARS := -2.0
+const LAMP_RAIL := 0.11
+const LAMP_STRIPE_PITCH := 0.72
 const TAPE_SHADE := 0.70
 const TAPE_SHARE := 0.24
 const CLEAR_RAIL_HALF := 0.04
@@ -193,6 +199,16 @@ static func hostile_edge_alpha() -> float:
 
 static func striped() -> bool:
 	return Painter.striped_on()
+
+
+static func lamp() -> bool:
+	return Painter.lamp_on()
+
+
+static func lane_rail(d: Dictionary) -> float:
+	if lamp() and stance(d["tone"]) == "hostile":
+		return LAMP_RAIL
+	return FINE_EDGE * 0.5 if d.has("fine_lines") else RAIL
 
 
 static func soft() -> bool:
@@ -320,7 +336,7 @@ static func fill_share(d: Dictionary) -> float:
 
 static func fill_room(d: Dictionary) -> Vector2:
 	if d["form"] == "lane":
-		return Vector2(0.0, maxf(0.0, float(d["half_width"]) - RAIL))
+		return Vector2(0.0, maxf(0.0, float(d["half_width"]) - lane_rail(d)))
 	var r_in: float = d["r_in"]
 	var r_out: float = d["r_out"]
 	var w := outline_width(d)
@@ -342,7 +358,20 @@ static func outline_width(d: Dictionary) -> float:
 
 
 static func fill_end(d: Dictionary) -> float:
-	return maxf(-float(d["back"]), float(d["length"]) - CAP)
+	var back := -float(d["back"])
+	var end := maxf(back, float(d["length"]) - CAP)
+	return lerpf(back, end, fill_share(d)) if travels(d) else end
+
+
+# The bars fill the way the blow travels. A body that comes down its lane fills it lengthwise,
+# with arrowheads; a jet or a beam hits its whole length at once and fills from the middle line;
+# a shell fills from the rim to the point it lands on; a burst fills outward.
+static func travels(d: Dictionary) -> bool:
+	return lamp() and d["form"] == "lane" and (d.has("body_m") or d.has("front_m")) and stance(d["tone"]) == "hostile"
+
+
+static func _closes_in(d: Dictionary) -> bool:
+	return lamp() and int(d["type"]) == Type.PROJECTILE and d["form"] == "radial"
 
 
 static func _live_lane(d: Dictionary) -> bool:
@@ -358,6 +387,10 @@ static func fill_span(d: Dictionary) -> Vector2:
 		return Vector2(0.0, float(d["half_width"]) * LIVE_LANE) if d["form"] == "lane" else Vector2(d["r_in"], d["r_out"])
 	var p := fill_share(d)
 	var room := fill_room(d)
+	if travels(d):
+		return Vector2(0.0, room.y)
+	if _closes_in(d):
+		return Vector2(lerpf(room.y, room.x, p), room.y)
 	if d["form"] == "lane" or room.x <= 0.0:
 		return Vector2(0.0, room.y * p)
 	var mid := (room.x + room.y) * 0.5
@@ -402,7 +435,7 @@ static func marks(d: Dictionary, motion: bool, include_fill := true) -> Array:
 		return out
 	if not motion and d.has("owner"):
 		_lined(d, out, "owner", false, Color(d["owner"], 1.0), func(grow: float): return _owner_ticks(d, grow), {"owner": d["owner"]})
-	if not motion and int(d["type"]) != Type.WAVE:
+	if not motion and int(d["type"]) != Type.WAVE and not (lamp() and stance(d["tone"]) == "hostile"):
 		_fence(out, d)
 	match int(d["type"]):
 		Type.INSTANT:
@@ -501,7 +534,7 @@ static func _span_clip(d: Dictionary, alpha: float) -> Dictionary:
 	var span := fill_span(d)
 	var clip := Vector4(span.x, span.y, 0.0, 0.0)
 	if d["form"] == "lane":
-		clip = Vector4(-FAR, float(d["length"]) if _live_lane(d) else fill_end(d), -1.0, span.y)
+		clip = Vector4(-FAR, float(d["length"]) if _live_lane(d) else fill_end(d), ARROW_BARS if travels(d) else -1.0, span.y)
 	return {"clip": clip, "alpha": alpha, "span": span, "share": fill_share(d)}
 
 
@@ -1061,7 +1094,7 @@ static func _edge_tris(d: Dictionary, grow: float) -> PackedVector3Array:
 		var length: float = d["length"]
 		var half: float = d["half_width"]
 		var end_grow := minf(grow, UNDERLAY)
-		var rail := FINE_EDGE * 0.5 if d.has("fine_lines") else RAIL
+		var rail := lane_rail(d)
 		for side in [-1.0, 1.0]:
 			tris.append_array(_lane_strip(d, -back - end_grow, length + end_grow, side * half - rail - grow, side * half + rail + grow))
 		tris.append_array(_lane_strip(d, length - 2.0 * rail - end_grow, length + end_grow, -half, half))
@@ -1082,7 +1115,7 @@ static func _edge_tris(d: Dictionary, grow: float) -> PackedVector3Array:
 
 
 static func _emit_hostile_ornament(out: Array, d: Dictionary, tone: Color) -> void:
-	if visual_proto == "before" or visual_proto == "washed_control":
+	if lamp() or visual_proto == "before" or visual_proto == "washed_control":
 		return
 	var base_tris := _hostile_ornament_tris(d, 0.0)
 	if base_tris.is_empty():
@@ -1458,7 +1491,6 @@ class Painter:
 	var _batched := {}
 	var _layer_tints := {}
 	var _exact_heights := {}
-	var _coarse_heights := {}
 	var _ground_planar := false
 	var _plane_fit_done := false
 	var _plane_cx := 0.0
@@ -1508,10 +1540,13 @@ class Painter:
 		return look_now() != "classic"
 
 	static func soft_on() -> bool:
-		return look_now() in ["clear", "edges", "tape"]
+		return look_now() in ["clear", "edges", "tape", "lamp"]
+
+	static func lamp_on() -> bool:
+		return look_now() == "lamp"
 
 	static func striped_on() -> bool:
-		return look_now() in ["classic", "tape"]
+		return look_now() in ["classic", "tape", "lamp"]
 
 	static var _materials := {}
 	static var materials_built := 0
@@ -1521,7 +1556,7 @@ class Painter:
 		# Crowd warnings share one material. The instance selects a density-scaled fill or an exempt rim.
 		if fill_class == "crowd":
 			governed = false
-		return "%s/%s/%d/%s/%s" % [fill_class, stripes, priority, governed, soft_on()]
+		return "%s/%s/%d/%s/%s" % [fill_class, stripes, priority, governed, look_now() if lamp_on() else str(soft_on())]
 
 	static func mark_material(fill_class: String, stripes: bool, priority: int, governed: bool) -> ShaderMaterial:
 		var depth := soft_on()
@@ -1552,6 +1587,7 @@ class Painter:
 		if fill_class == "crowd":
 			mat.set_shader_parameter("hazard_col", Palette.HAZARD)
 			mat.set_shader_parameter("floor_dot", Tuning.MAX_SLOPE_DOT)
+			mat.set_shader_parameter("stripe_lamp", 1.0 if lamp_on() else 0.0)
 		else:
 			mat.set_shader_parameter("governed", 1.0 if governed else 0.0)
 			mat.set_shader_parameter("is_fill", 1.0 if fill_class in ["fill", "run", "swept"] else 0.0)
@@ -1559,7 +1595,8 @@ class Painter:
 		if stripes and fill_class != "crowd":
 			mat.set_shader_parameter("texture_albedo", stripe_texture())
 			mat.set_shader_parameter("uv1_scale", Vector3.ONE / (STRIPE_PITCH * sqrt(2.0)))
-			mat.set_shader_parameter("stripe_pitch", STRIPE_PITCH)
+			mat.set_shader_parameter("stripe_pitch", LAMP_STRIPE_PITCH if lamp_on() else STRIPE_PITCH)
+			mat.set_shader_parameter("stripe_lamp", 1.0 if lamp_on() else 0.0)
 			mat.set_shader_parameter("stripe_tape", 1.0 if soft_on() else 0.0)
 			mat.set_shader_parameter("tape_dark", Color(TAPE_SHADE, TAPE_SHADE, TAPE_SHADE))
 			mat.set_shader_parameter("tape_share", TAPE_SHARE)
@@ -1739,7 +1776,8 @@ class Painter:
 			"lens": Vector2(FENCE_CLEAR, FENCE_FULL) if layer == "fence" else Vector2(LENS_CLEAR, LENS_FULL),
 			"ink_col": Palette.CHARCOAL,
 			"depth_pull": DEPTH_PULL,
-			"stripe_pitch": STRIPE_PITCH,
+			"stripe_pitch": LAMP_STRIPE_PITCH if lamp_on() else STRIPE_PITCH,
+			"stripe_lamp": 1.0 if lamp_on() else 0.0,
 			"tape_dark": Color(TAPE_SHADE, TAPE_SHADE, TAPE_SHADE),
 			"tape_share": TAPE_SHARE,
 			"hazard_col": Palette.HAZARD,
@@ -1815,7 +1853,6 @@ class Painter:
 
 	func invalidate_ground() -> void:
 		_exact_heights.clear()
-		_coarse_heights.clear()
 		_ground_planar = false
 		_plane_fit_done = false
 
@@ -1918,8 +1955,7 @@ class Painter:
 			pool.submit_tris(info["key"], info["id"], packed, int(info["verts"]) / 3, kind, stripes, priority, soft, sort_off, cfg)
 			info["submitted"] = true
 
-	# Adjacent triangles and stacked warning layers share floor samples. Keep
-	# the original vertex order, including the last write to each coarse cell.
+	# Adjacent triangles and stacked warning layers share floor samples. Keep vertex order.
 	func _sample_heights(all: Array, layers: Array, cache: bool) -> PackedFloat64Array:
 		var indices := {}
 		var keys := PackedVector2Array()
@@ -1948,7 +1984,6 @@ class Painter:
 			if cache:
 				var pt := keys[idx]
 				_exact_heights[pt] = heights[idx]
-				_coarse_heights[Vector2i(roundi(pt.x), roundi(pt.y))] = heights[idx]
 		return result
 
 	func _paint_batched(all: Array, layers: Array, is_motion: bool) -> void:
@@ -1956,6 +1991,8 @@ class Painter:
 		if pool == null:
 			return
 		var shown := visible and is_visible_in_tree()
+		if is_motion and not _ground_planar:
+			_exact_heights.clear()
 		var batch_ys := PackedFloat64Array()
 		if not flat_ground and not _ground_planar and ground_many.is_valid():
 			batch_ys = _sample_heights(all, layers, true)
@@ -2084,29 +2121,16 @@ class Painter:
 					if not ground_checked:
 						ground_checked = true
 						has_ground = ground.is_valid()
-					if is_motion:
-						for k in mlen:
-							var v := mtris[k]
-							var ck := Vector2i(roundi(v.x), roundi(v.z))
-							var h: float
-							if _coarse_heights.has(ck):
-								h = float(_coarse_heights[ck])
-							else:
-								h = float(ground.call(Vector3(v.x, floor_y, v.z))) if has_ground else floor_y
-								_coarse_heights[ck] = h
-							verts[write + k] = Vector3(v.x, h + lift + v.y, v.z)
-					else:
-						for k in mlen:
-							var v := mtris[k]
-							var key := Vector2(v.x, v.z)
-							var h: float
-							if _exact_heights.has(key):
-								h = float(_exact_heights[key])
-							else:
-								h = float(ground.call(Vector3(v.x, floor_y, v.z))) if has_ground else floor_y
-								_exact_heights[key] = h
-								_coarse_heights[Vector2i(roundi(v.x), roundi(v.z))] = h
-							verts[write + k] = Vector3(v.x, h + lift + v.y, v.z)
+					for k in mlen:
+						var v := mtris[k]
+						var key := Vector2(v.x, v.z)
+						var h: float
+						if _exact_heights.has(key):
+							h = float(_exact_heights[key])
+						else:
+							h = float(ground.call(Vector3(v.x, floor_y, v.z))) if has_ground else floor_y
+							_exact_heights[key] = h
+						verts[write + k] = Vector3(v.x, h + lift + v.y, v.z)
 				if not fill_single:
 					for k in mlen:
 						colors[write + k] = tone
@@ -2148,6 +2172,8 @@ class Painter:
 		return pool.alloc_entry_id()
 
 	func paint(all: Array, layers: Array) -> void:
+		if not flat_ground and not _ground_planar and ground.is_valid():
+			all = GroundMark.new().fit(all, ground, ground_many, lift)
 		if batching_enabled and is_inside_tree():
 			var driven_list: Array = []
 			var batch_list: Array = []

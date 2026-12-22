@@ -14,14 +14,7 @@ const STATION_ID := "scrapbook"
 const STATION_KEY := "key_b"
 const STATION_LABEL := "Scrapbook"
 const STATION_RADIUS := 4.0
-const FIRE_PIT := "camp_fire_pit"
-const LECTERN_PATH := "res://assets/models/camp/camp_scrapbook_lectern.glb"
-const LECTERN_OFFSET := Vector3(6.8, 0.0, 13.0)
-const LECTERN_SCALE := 1.42
-const LECTERN_COL_RADIUS := 0.72
-const LECTERN_COL_HEIGHT := 2.0
-const LECTERN_AO_RADIUS := 0.92
-const LECTERN_GLOW_COLOR := Color("ffd48a")
+const STAND := "camp_book"
 const EMPTY_LINE := "Nothing pasted in yet. The paste pot is full and has been waiting."
 const LINE_SECONDS := 5.0
 const LINE_GROUP := "camp_line"
@@ -140,94 +133,6 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-static func dress_lectern_materials(model: Node3D) -> void:
-	for node in model.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			continue
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		for s in mi.mesh.get_surface_count():
-			var active := mi.get_active_material(s)
-			if not (active is StandardMaterial3D):
-				continue
-			var std := active as StandardMaterial3D
-			var has_vc := (mi.mesh is ArrayMesh) and ((mi.mesh as ArrayMesh).surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0
-			if not has_vc or std.vertex_color_use_as_albedo:
-				continue
-			var copy := std.duplicate() as StandardMaterial3D
-			copy.vertex_color_use_as_albedo = true
-			if String(copy.resource_name).contains("trim"):
-				copy.emission_enabled = true
-				copy.emission = LECTERN_GLOW_COLOR
-				copy.emission_energy_multiplier = 0.38
-			Palette.override_surface(mi, s, copy)
-
-
-static func mount_lectern(hub) -> Node3D:
-	var pit: Node3D = hub.piece(FIRE_PIT)
-	if pit == null or not ResourceLoader.exists(LECTERN_PATH):
-		return null
-	var packed := load(LECTERN_PATH) as PackedScene
-	if packed == null:
-		return null
-	var model := packed.instantiate() as Node3D
-	if model == null:
-		return null
-	model.name = "ScrapbookLectern"
-	dress_lectern_materials(model)
-	var holder := Node3D.new()
-	holder.name = "ScrapbookStand"
-	pit.add_child(holder)
-	holder.position = LECTERN_OFFSET
-	holder.scale = Vector3.ONE * LECTERN_SCALE
-	var origin: Vector3 = hub.root.global_position if hub.get("root") != null else Vector3.ZERO
-	var to_cam := holder.global_position - origin
-	to_cam.y = 0.0
-	if to_cam.length_squared() > 0.01:
-		var yaw := atan2(-to_cam.x, to_cam.z) + 0.45
-		holder.global_rotation = Vector3(0.0, yaw, 0.0)
-	holder.add_child(model)
-	var col_body := StaticBody3D.new()
-	col_body.name = "LecternCollider"
-	col_body.collision_layer = 0
-	col_body.collision_mask = 0
-	col_body.set_collision_layer_value(1, true)
-	var col_shape := CollisionShape3D.new()
-	var cyl := CylinderShape3D.new()
-	cyl.radius = LECTERN_COL_RADIUS
-	cyl.height = LECTERN_COL_HEIGHT
-	col_shape.shape = cyl
-	col_shape.position.y = LECTERN_COL_HEIGHT * 0.5
-	col_body.add_child(col_shape)
-	holder.add_child(col_body)
-	var ao := MeshInstance3D.new()
-	ao.name = "LecternAO"
-	var disc := SurfaceTool.new()
-	disc.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 24:
-		disc.set_color(Color.WHITE)
-		disc.add_vertex(Vector3.ZERO)
-		disc.set_color(Color(Color.WHITE, 0.0))
-		for k in [i, i + 1]:
-			var edge := Vector2.from_angle(TAU * k / 24.0) * LECTERN_AO_RADIUS
-			disc.add_vertex(Vector3(edge.x, 0.0, edge.y))
-	ao.mesh = disc.commit()
-	var ao_mat := StandardMaterial3D.new()
-	ao_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ao_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ao_mat.vertex_color_use_as_albedo = true
-	ao_mat.albedo_color = Color(0.08, 0.06, 0.05, 0.44)
-	ao.material_override = ao_mat
-	ao.position.y = 0.018
-	ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(ao)
-	if hub.has_method("plaza_top") and hub.get("root") != null:
-		var top: float = hub.plaza_top(Vector2(holder.global_position.x - origin.x, holder.global_position.z - origin.z))
-		if top > -INF:
-			holder.global_position.y = origin.y + top
-	return holder
-
-
 static func attach(hub) -> void:
 	var game = hub.game
 	var dir: String = game.storage_dir if game != null and game.get("storage_dir") != null else "user://"
@@ -236,9 +141,7 @@ static func attach(hub) -> void:
 	book.name = "CampScrapbook"
 	book.store = store
 	book.visible = false
-	var pit: Node3D = hub.piece(FIRE_PIT)
-	var lectern: Node3D = mount_lectern(hub)
-	var at: Vector3 = (lectern.global_position if lectern != null else (pit.global_position if pit != null else Vector3.ZERO)) + Vector3(0.0, 1.0, 0.0)
+	var at: Vector3 = hub.piece(STAND).global_position + Vector3(0.0, 1.0, 0.0)
 	var open := func():
 		book.show_pages(store.summaries())
 		game.screens.open_walk_page(book)

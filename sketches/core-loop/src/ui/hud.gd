@@ -12,40 +12,40 @@ const Icons := preload("res://src/ui/icons.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
-const Gauge := preload("res://src/ui/gauge.gd")
+const BallGauge := preload("res://src/ui/ball_gauge.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const KeycapView := preload("res://src/ui/keycap_view.gd")
-const SpeedGlyph := preload("res://src/ui/speed_glyph.gd")
 const RunStatus := preload("res://src/ui/run_status.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
-const RestartMeter := preload("res://src/ui/restart_meter.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const StopRing := preload("res://src/ui/stop_ring.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const StopWarning := preload("res://src/presentation/stop_warning.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
-const FieldTips := preload("res://src/ui/field_tips.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
+const MetTools := preload("res://src/ui/met_tools.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
-const FieldTools := preload("res://src/core/field_tools.gd")
 const PartName := preload("res://src/ui/part_name.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
 const Radio := preload("res://src/core/radio.gd")
 const StrikeRing := preload("res://src/ui/strike_ring.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
+const BossSpot := preload("res://src/ui/boss_spot.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
 const NixieRail := preload("res://src/ui/nixie_rail.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const PickupLines := preload("res://src/ui/pickup_lines.gd")
@@ -53,65 +53,80 @@ const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const Companion := preload("res://src/core/companion.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
 const RunState := preload("res://src/core/run_state.gd")
-const Interactables := preload("res://src/world/interactables.gd")
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
+# Money: a bare figure beside the gauge. It comes when the amount changes and leaves again.
 class CogChip extends Control:
 	const IconShapes := preload("res://src/core/icon_shapes.gd")
 	const ICON := "res_scrap"
-	const COLOR := Palette.STEEL
 	const HOOK_ICON := "res_heft"
-	const WIDTH := 80.0
+	const WIDTH := 96.0
 	const PIN_WIDTH := 60.0
-	const PAD_X := 10.0
+	const STAY_S := 3.0
+	const FADE_S := 0.35
 
 	var amount := 0
 	var hook_class := 0
+	var _left := 0.0
 	var _gear := IconShapes.raster(Icons.glyph_of(ICON))
-	var _plate := UiDraw.instrument_plate()
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		custom_minimum_size = Vector2(WIDTH, 34.0)
 		size = custom_minimum_size
+		modulate.a = 0.0
 
 	func set_amount(value: int) -> void:
 		if value != amount:
 			amount = value
-			queue_redraw()
+			wake()
 
 	func set_hook(heft_class: int) -> void:
 		if heft_class == hook_class:
 			return
 		hook_class = heft_class
 		size.x = WIDTH + (PIN_WIDTH if hook_class > 0 else 0.0)
+		wake()
+
+	func wake() -> void:
+		_left = STAY_S
+		modulate.a = 1.0
 		queue_redraw()
 
+	func _process(delta: float) -> void:
+		if _left <= 0.0:
+			return
+		_left = maxf(0.0, _left - delta)
+		modulate.a = clampf(_left / FADE_S, 0.0, 1.0)
+
+	func drawn_marks() -> bool:
+		return _left > 0.0
+
 	func drawn_words() -> PackedStringArray:
+		if _left <= 0.0:
+			return PackedStringArray()
 		var out := PackedStringArray([str(amount)])
 		if hook_class > 0:
 			out.append(RunState.roman(hook_class))
 		return out
 
 	func word_colors() -> Array[Color]:
-		return [Palette.SAND, Palette.AMBER] if hook_class > 0 else [Palette.SAND]
+		return [Palette.LEDGER_CREAM]
 
 	func _draw() -> void:
-		draw_style_box(_plate, Rect2(Vector2.ZERO, size).grow(-1.0))
 		var mid := size.y * 0.5
-		UiDraw.icon(self, _gear, Rect2(Vector2(3.0, mid - 16.0), Vector2(32.0, 32.0)), COLOR)
-		var font_size := UiTokens.BODY if amount < 1000 else UiTokens.CAPTION
-		UiDraw.text(self, PAD_X + 25.0, mid, str(amount), font_size, Palette.SAND, true)
+		UiDraw.icon(self, _gear, Rect2(Vector2(0.0, mid - 13.0), Vector2(26.0, 26.0)), Palette.LEDGER_CREAM)
+		UiDraw.text(self, 32.0, mid, str(amount), UiTokens.LABEL, Palette.LEDGER_CREAM, true)
 		if hook_class > 0:
-			UiDraw.icon(self, Icons.texture(HOOK_ICON), Rect2(Vector2(WIDTH - 4.0, mid - 10.0), Vector2(20.0, 20.0)), Icons.tint(HOOK_ICON, Palette.AMBER))
-			UiDraw.text(self, WIDTH + 18.0, mid, RunState.roman(hook_class), UiTokens.BODY, Palette.AMBER, true)
+			UiDraw.icon(self, Icons.texture(HOOK_ICON), Rect2(Vector2(WIDTH - 4.0, mid - 10.0), Vector2(20.0, 20.0)), Palette.LEDGER_CREAM)
+			UiDraw.text(self, WIDTH + 18.0, mid, RunState.roman(hook_class), UiTokens.BODY, Palette.LEDGER_CREAM, true)
 
 
 const TOAST_IN := 0.12
 const TOAST_OUT := 0.2
 const TOAST_HOLD := {3: 2.4, 2: 1.6}
 const TOAST_MIN_CONTRAST := 6.5
-const GLANCE_TOAST_COOL := 4.0
-const EVENT_LINE_CAP := 12.0
 const TOAST_FONT := {3: UiTokens.LABEL, 2: UiTokens.BODY}
 const TOAST_WORDS := 4
 const CORE_WORDS := ["", "Gates may offer rares", "Gates offer rares, relics", "Gates at their best"]
@@ -130,24 +145,47 @@ const LORE_TOTAL := 3.0
 const LORE_TOP := 66.0
 const CORNER_GAP := float(UiTokens.GAP_S)
 const PROMPT_HOLD_S := 0.25
+const BALL_SIGN_RELEASE := 16.0
+# Over this speed no pickup prompt stands in the middle third of the picture, until a little under it.
+const FAST_PROMPT_MPS := 20.0
+const FAST_PROMPT_RELEASE_MPS := 18.0
+const OFF_BALL := &"off_ball"
 const CORNER_SLIDE := 480.0
 const OBJECTIVE_WORDS := Objectives.MAX_WORDS
 const TOAST_ICON := 26.0
 const PRESENTATION_OWNED := ["synergy_discovered"]
 const CARD_OWNED := ["run_started", "world_entered", "stage_entered", "stage_cleared", "launched", "boss_arena_entered"]
 const NOTABLE := ["scrap_lost"]
-const RETIRED_TOASTS := ["part_gained", "reward_chosen", "heft_class_changed", "heft_class_dropped"]
+const RETIRED_TOASTS := ["part_gained", "reward_chosen", "heft_class_changed", "heft_class_dropped", "scrap_lost", "event_ended", "core_gained"]
 const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_engaged", "smash_core": "warden_engaged",
 	"grow_return": "warden_engaged", "break_warden": "warden_engaged", "charge_beacon": "beacon_charge_changed",
 	"find_activity": "activity_done", "roll_gate": "reward_offered", "hold_line": "launched", "break_brindle": "boss_arena_entered",
 	"break_yard_crew": "pack_arrived",
 	"ride_sheet": "warden_engaged", "line_fight": "warden_engaged",
+	"slam_skip": "warden_engaged", "clear_skip": "warden_engaged", "ram_warden": "warden_engaged", "knock_prop": "warden_engaged",
+	"mind_dodge": "warden_engaged", "mind_strike": "boss_arena_entered", "mind_over": "boss_arena_entered", "mind_side": "boss_arena_entered",
+	"mind_weight": "boss_arena_entered", "mind_behind": "boss_arena_entered", "mind_run_up": "boss_arena_entered",
 	"shoot_magnets": "boss_arena_entered", "slam_caps": "boss_arena_entered", "bait_charge": "boss_arena_entered",
 	"ram_scooter": "boss_arena_entered"}
 const RING_ROWS := ["find_warden", "break_guard", "smash_core", "grow_return", "break_warden", "charge_beacon",
-	"ride_sheet", "line_fight"]
+	"ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
 const DONE_FACTS := {"yard_won": "yard"}
 const NOTE_KEY := "hud:note"
+const TOAST_KEY := "hud:toast"
+const RADIO_KEY := "hud:radio"
+# What a hit did is read off the machine that took it, not off a figure over it.
+const DAMAGE_NUMBERS := false
+const REST_MPS := 2.0
+const REST_LEAVE_MPS := 5.0
+const REST_AFTER_S := 0.8
+const BAR_BEHIND_A := 0.5
+const BAR_RELEASE := 12.0
+const BAR_FADE_S := 0.15
+const LAUNCH_KEY := "hud:launch"
+const PART_KEY := "hud:part"
+const TEACH_KEY := "hud:teach"
+# A message that has waited this long behind a bigger card is old news.
+const TOAST_WAIT := 4.0
 const OPEN_ROWS := ["shoot_magnets", "slam_caps", "bait_charge"]
 const PLATE_TOP := 6.0
 const PLATE_GAP := float(UiTokens.GAP_M)
@@ -155,9 +193,7 @@ const TOAST_WIDTH := 800.0
 const MARGIN := 18.0
 const BOTTOM_GAP := float(UiTokens.GAP_L)
 const WALLET_GAP := float(UiTokens.GAP_XS)
-const HEALTH_BAR := 360.0
-const ARMOR_WORD := "Armour"
-const LOW_HEALTH := Gauge.LOW_HEALTH
+const LOW_HEALTH := BallGauge.LOW_HEALTH
 const FIELD_ARGS := {
 	"stage_cleared": "stage",
 	"event_announced": "event",
@@ -174,7 +210,6 @@ var key_glyphs
 var stop_ring
 var stop_warning
 var first_steps
-var field_tips
 var edge_markers
 var part_name
 var danger_mark
@@ -206,7 +241,14 @@ var _held_key_prompt_left := 0.0
 var _cards := {}
 var _card_count := 0
 var _busy = null
+# True while the words are down because something is carrying the player.
+var _rode := false
+# True while the ball is behind the ability bar, which then lets it show through.
+var _fast := false
+var _bar_covers := false
 var _quiet := false
+var _still_s := REST_AFTER_S
+var _met := MetTools.new()
 var _quiet_hid: Array = []
 var _take_tiers := {}
 var _ach_word: Label
@@ -217,31 +259,25 @@ var _lore_left := 0.0
 var _lore_due := false
 var _lore_age := 0.0
 var _lore_cap: KeycapView
-var _waiting_incoming: Dictionary = {}
 var _called_shot_row: HBoxContainer
 var _called_shot_cap: KeycapView
-var _glance_toast_left := 0.0
 var _glyph_device := ""
 var _glyph_consumable := ""
 var _glyph_fire := ""
 var _glyph_interact := ""
 var _corner_chip: Control
 var _lower: Control
-var _restart: Control
 var _health: Control
-var _speed: Control
 var _plate: Control
 var _plate_floor := Vector2.ZERO
 var boss_plate: Control
+var boss_spot: Control
 var _engaged := false
 var _struggle := Objectives.Struggle.new()
+var _stuck := Objectives.StuckLine.new()
 var _done := Objectives.Done.new()
-var _detour_site = null
-var _detour_ticked = null
-var _detour_done := Objectives.Done.new()
 var _site = null
-const ARMOR_BAR := HEALTH_BAR
-const ARMOR_FLASH := 0.35
+# Shorter than this on screen, a line that is only said once has not been read.
 const ARMOR_PEAK_FLOOR := 100.0
 class ConsumableSlot:
 	extends Control
@@ -437,14 +473,12 @@ class OutlinedIcon:
 			_plate.size = size + Vector2.ONE * (PAD * 2.0)
 
 
-var _armor: Control
 var _cogs: CogChip
 var chain_counter: Control
 var nixie_rail: Control
 var consumable_slot: Control
 var damage_numbers: Control
 var pickup_lines: Control
-var _armor_flash := 0.0
 var _armor_peak := ARMOR_PEAK_FLOOR
 var _companion: TextureRect
 var _companion_state := "none"
@@ -464,6 +498,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	layer = 1
 	Icons.warm_common()
 	add_to_group(PlayerFx.KEEP_GROUP)
+	add_to_group(ScreenCards.GROUP)
 	profile = menu_profile if menu_profile != null else UiProfile.new(game.storage_dir)
 
 	var instruments := Control.new()
@@ -488,9 +523,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	first_steps = FirstSteps.new()
 	instruments.add_child(first_steps)
 	first_steps.setup(game, profile)
-	field_tips = FieldTips.new()
-	add_child(field_tips)
-	field_tips.setup(game, profile, self)
+	_met.setup(profile, game.events, func() -> bool: return game.ctx.profile != null and game.ctx.profile.stat("habit.runs_total") > 0.0)
 
 	_heading = CenterContainer.new()
 	_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -501,6 +534,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	_heading.add_child(launch_card)
 	launch_card.visibility_changed.connect(_sync_objective)
 	_status = RunStatus.new()
+	_status.visible = false
 	instruments.add_child(_status)
 
 	_toasts = VBoxContainer.new()
@@ -514,7 +548,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	_toasts.add_child(_toast_row)
 	_toast_plate = PanelContainer.new()
 	_toast_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var toast_style := UiTokens.plate(UiTokens.LINE)
+	var toast_style := UiDraw.instrument_plate(UiTokens.STEEL_FILL)
 	toast_style.content_margin_left = UiTokens.GAP_L
 	toast_style.content_margin_right = UiTokens.GAP_L
 	toast_style.content_margin_top = UiTokens.GAP_S
@@ -537,20 +571,12 @@ func setup(game_ref, menu_profile = null) -> void:
 	_lower.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lower.custom_minimum_size = Vector2(0.0, 30.0)
 	_toasts.add_child(_lower)
-	_restart = RestartMeter.new()
-	_lower.add_child(_restart)
-	_restart.set_anchors_preset(Control.PRESET_FULL_RECT)
 
 	ability_bar = AbilityBar.new()
 	instruments.add_child(ability_bar)
 	ability_bar.hidden_source = key_glyphs.shown_glyphs
-	_speed = SpeedGlyph.new()
-	instruments.add_child(_speed)
-	_health = Gauge.new("res_health", HEALTH_BAR, true)
+	_health = BallGauge.new()
 	instruments.add_child(_health)
-	_armor = Gauge.new("res_mass", ARMOR_BAR, true, ARMOR_WORD)
-	instruments.add_child(_armor)
-	_armor.visible = false
 	_cogs = CogChip.new()
 	instruments.add_child(_cogs)
 	chain_counter = ChainCounter.new()
@@ -562,27 +588,26 @@ func setup(game_ref, menu_profile = null) -> void:
 	damage_numbers = DamageNumbers.new()
 	damage_numbers.project = _project_to_screen
 	damage_numbers.keep_off = func() -> Dictionary:
-		return {"ring": [reticle.rect(), _ball_rect()], "tags": edge_markers.tag_rects()}
+		return {"ring": [reticle.rect(), ball_rect()], "tags": edge_markers.tag_rects()}
+	damage_numbers.open_core = open_core_rect
 	add_child(damage_numbers)
 	pickup_lines = PickupLines.new()
 	add_child(pickup_lines)
 	var panel_fx = game.presentation.get("panel_fx") if game.get("presentation") != null else null
 	if panel_fx != null:
 		panel_fx.popped.connect(pickup_lines.show_line)
-	if game.presentation != null and game.presentation.get("juice") != null:
+	if DAMAGE_NUMBERS and game.presentation != null and game.presentation.get("juice") != null:
 		game.presentation.juice.number_sink = Callable(damage_numbers, "add")
 	_companion = OutlinedIcon.new()
 	_companion.custom_minimum_size = Vector2(TOAST_ICON, TOAST_ICON)
 	_companion.size = Vector2(TOAST_ICON, TOAST_ICON)
 	_companion.visible = false
 	instruments.add_child(_companion)
-	game.run.armor_hit.connect(func(_removed: float, _spill: int, _source: String): _armor_flash = ARMOR_FLASH)
 
 	reticle = AimReticle.new()
 	instruments.add_child(reticle)
 	reticle.setup(game.player, game.camera.cam)
 	game.events.verb_failed.connect(_on_verb_failed)
-	game.events.strike_deflected.connect(_on_strike_deflected)
 	var called_shot = game.build.get("called_shot") if game.build != null else null
 	if called_shot != null and called_shot.has_signal("changed"):
 		called_shot.changed.connect(_on_called_shot_changed)
@@ -590,21 +615,29 @@ func setup(game_ref, menu_profile = null) -> void:
 	why_callout = WhyCallout.new()
 	add_child(why_callout)
 	why_callout.setup(game, profile)
+	why_callout.ball_box = ball_rect
 	part_name = PartName.new()
 	add_child(part_name)
+	boss_spot = BossSpot.new()
+	add_child(boss_spot)
 	danger_mark = DangerMark.new()
 	add_child(danger_mark)
+	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
 	add_child(_strike_ring)
-	_play_pieces.assign([_heading, _status, _toasts, ability_bar, _health, _speed, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
 	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
 
 	_build_ach_toast()
 	_build_lore_pulse()
 	_busy = game.ctx.screen_busy
+	pickup_lines.busy = _busy
+	_busy.lost.connect(_on_card_lost)
 	_busy.add_source(holding_dialogue)
+	# Nothing may start between the stage card and the first driving lesson only to be taken down.
+	_busy.add_source(func(): return first_steps != null and first_steps.drive_leads())
 	_busy.opening_line = _opening_line
 	if game.presentation != null and game.presentation.get("flourish") != null:
 		game.presentation.flourish.hold_intro = _hold_crew
+		game.presentation.flourish.in_the_way = plate_in_the_way
 	game.codex.lore_found.connect(func(_id: String): _show_lore())
 	game.events.achievement_earned.connect(func(id: String): _raise_card(Achievements.toast_text(id), false))
 	var progress = game.get("progress")
@@ -613,19 +646,12 @@ func setup(game_ref, menu_profile = null) -> void:
 			progress.work_order_changed.connect(_on_work_order_changed)
 		if progress.has_signal("story_chapter_punched"):
 			progress.story_chapter_punched.connect(_on_story_chapter_punched)
-	game.events.run_ended.connect(func(_won: bool): clear_achievement_toasts())
 	game.opening.turned.connect(_on_turned)
 	_connect_toasts(game.events)
-	game.events.boss_phase_changed.connect(func(_phase: int, phase_name: String):
-		toast_kind("boss_phase_changed", {"name": phase_name.capitalize()}))
-	game.events.event_ended.connect(_on_event_ended)
-	game.events.event_started.connect(_end_event_line)
-	game.events.event_announced.connect(_on_event_announced)
-	game.events.stage_content_cleared.connect(func(_reason: String): _waiting_incoming.clear())
 	game.events.part_gained.connect(func(part_id: String, source: String):
-		if source != StartPicks.SOURCE:
-			part_name.show_part(part_id)
-		elif launch_card.showing() and launch_card.title == game.ctx.stages.of(game.run.stage).name:
+		if not source in EventKinds.CHOSEN_SOURCES:
+			_name_part(part_id)
+		elif source == StartPicks.SOURCE and launch_card.showing() and launch_card.title == game.ctx.stages.of(game.run.stage).name:
 			launch_card.stamp_part(EquipmentMarks.for_id(part_id)))
 	game.events.field_tool.connect(func(id: String, phase: String, _at: Vector3):
 		if phase == "fit":
@@ -634,15 +660,14 @@ func setup(game_ref, menu_profile = null) -> void:
 			part_name.beside_tool = true)
 	game.events.warden_engaged.connect(func(_stage: int): _begin_engagement(true))
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
+	game.events.boss_arena_entered.connect(_stuck.begin)
 	game.world.rogue_changed.connect(_on_rogue_changed)
 	game.events.beacon_unsealed.connect(func(_stage: int): _begin_engagement(false))
 	game.events.activity_done.connect(func(id: String, _at: Vector3): _done.note(Objectives.done_words(id, game.world.activities.called(id))))
-	game.events.activity_done.connect(func(id: String, _at: Vector3): _note_detour(id, true))
 	game.events.trade_taken.connect(func(kind: String, _at: Vector3): _done.note(Objectives.done_words(kind)))
 	game.events.event_ended.connect(func(id: String, outcome: String):
 		if outcome == "lost":
-			_done.note(Objectives.lost_words(id), false)
-			_note_detour(id, false))
+			_done.note(Objectives.lost_words(id), false))
 	game.events.beacon_unsealed.connect(func(_stage: int): _done.note(Objectives.done_words("warden")))
 	game.events.world_fact.connect(func(kind: String, _at: Vector3):
 		if DONE_FACTS.has(kind):
@@ -652,6 +677,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.stage_entered.connect(_on_stage_entered)
 	game.events.threat_rose.connect(func(tier: int): _threat = maxi(_threat, tier))
 	game.events.boss_arena_entered.connect(func():
+		if game.flow.door_quiet():
+			return
 		var presentation = game.get("presentation")
 		if presentation == null or not presentation.names_boss():
 			var row: Dictionary = game.flow.boss_row(game.ctx.stages.world_of(game.run.stage))
@@ -666,10 +693,8 @@ func setup(game_ref, menu_profile = null) -> void:
 		_begin_engagement(false)
 		_armor_peak = ARMOR_PEAK_FLOOR
 		_hud_last_armor_share = -1.0
-		_armor_flash = 0.0
 		part_name.clear()
-		_health.clear()
-		_armor.clear())
+		_health.clear())
 	_hud_setup = true
 	layout(_screen_size())
 
@@ -752,8 +777,14 @@ func _build_lore_pulse() -> void:
 
 func _show_lore() -> void:
 	_lore_due = true
-	_busy.request(NOTE_KEY)
 	_step_lore(0.0)
+
+
+# Unlock notes are never read while rolling: they wait for the end of the run, the title or Camp.
+func _notes_time() -> bool:
+	var flow = game.flow
+	return flow == null or not (flow.in_play() or flow.state_name() == "victory") \
+		and not (game.screens != null and game.screens.ending_open())
 
 
 func _reading() -> bool:
@@ -781,6 +812,11 @@ func _moss_speaking() -> bool:
 
 func _hold_crew() -> bool:
 	return holding_dialogue() or (not game.presentation.flourish.short and first_steps.drive_leads())
+
+
+# The dial's open card is a card like any other: a turn asks for it, a find only if nothing else is up.
+func _open_radio(asked: bool) -> bool:
+	return _busy == null or _busy.claim(RADIO_KEY, ScreenBusy.Rank.STORY if asked else ScreenBusy.Rank.NOTE)
 
 
 func _hold_radio() -> bool:
@@ -818,7 +854,14 @@ func _sync_glyphs() -> void:
 
 
 func _step_lore(delta: float) -> void:
-	if _lore_due and not _reading() and _busy.may_show(NOTE_KEY):
+	if not _notes_time():
+		if _lore_left > 0.0:
+			_lore_left = 0.0
+			_lore_panel.visible = false
+			_lore_due = true
+			_free_slot(NOTE_KEY)
+		return
+	if _lore_due and not _reading() and _busy.may_show(NOTE_KEY, ScreenBusy.SETTLE, ScreenBusy.Rank.NOTE):
 		_lore_due = false
 		_lore_left = LORE_TOTAL
 		_lore_age = 0.0
@@ -839,6 +882,7 @@ func mount_corner(chip: Control) -> void:
 	chip.process_priority = process_priority - 1
 	if chip is RadioDial:
 		chip.hold_peek = _hold_radio
+		chip.may_open = _open_radio
 	add_child(chip)
 	_corner_chip = chip
 
@@ -892,6 +936,12 @@ func _drop_tune_cards() -> void:
 		_free_slot(_ach_entry["key"])
 		_ach_entry = {}
 		_ach_panel.visible = false
+
+
+# The boxes a card of the HUD's is drawn in, by name, whether or not it is up this frame.
+func card_nodes() -> Dictionary:
+	return {"message": _toast_plate, "unlock note": _ach_panel, "note pill": _lore_panel, "radio chip": _corner_chip,
+		"job line": _heading, "key prompts": key_glyphs}
 
 
 func corner_rects() -> Array[Dictionary]:
@@ -949,24 +999,20 @@ func tune_waiting() -> Array[String]:
 
 func _waiting_texts(tune: bool) -> Array[String]:
 	var out: Array[String] = []
-	for key in _busy.waiting():
-		if _cards.has(key) and _cards[key]["tune"] == tune:
+	for key in _cards:
+		if _cards[key]["tune"] == tune:
 			out.append(_cards[key]["text"])
 	return out
 
 
 func _head_card() -> String:
-	for key in _busy.waiting():
-		if _cards.has(key):
-			return key
-	return ""
+	return "" if _cards.is_empty() else String(_cards.keys()[0])
 
 
 func _raise_card(text: String, tune: bool) -> void:
 	_card_count += 1
 	var key := "hud:%d" % _card_count
 	_cards[key] = {"tune": tune, "text": text}
-	_busy.request(key)
 
 
 func _free_slot(key: String) -> void:
@@ -1017,15 +1063,14 @@ func clear_toasts() -> void:
 	_after_kit.clear()
 	_toast = {}
 	_held_toast = {}
-	_waiting_incoming.clear()
-	_glance_toast_left = 0.0
 	_toast_row.visible = false
 	_sync_called_shot_cue(false)
 
 
 func _step_ach(delta: float) -> void:
-	if game.screens != null and game.screens.ending_open():
-		clear_achievement_toasts()
+	if not _notes_time():
+		if not _ach_entry.is_empty():
+			_yield_card()
 		return
 	if _radio_off():
 		_drop_tune_cards()
@@ -1037,7 +1082,7 @@ func _step_ach(delta: float) -> void:
 	if head != "" and not _ach_entry.is_empty():
 		_busy.ready(head)
 	if _ach_entry.is_empty() and head != "" and _corner_settled() and not game.opening.waits("plate") and not _reading() \
-			and _busy.may_show(head):
+			and _busy.may_show(head, ScreenBusy.SETTLE, ScreenBusy.Rank.NOTE):
 		var card: Dictionary = _cards[head]
 		_cards.erase(head)
 		var tune: bool = card["tune"]
@@ -1072,7 +1117,10 @@ func _step_ach(delta: float) -> void:
 # the head of the line, whole, until the chip settles again.
 func _yield_card() -> void:
 	var key: String = _ach_entry["key"]
-	_cards[key] = {"tune": _ach_entry["tune"], "text": _ach_entry["text"]}
+	# Back to the head of the line.
+	var first := {key: {"tune": _ach_entry["tune"], "text": _ach_entry["text"]}}
+	first.merge(_cards)
+	_cards = first
 	_busy.give_back(key)
 	_ach_entry = {}
 	_ach_panel.visible = false
@@ -1134,6 +1182,7 @@ static func core_words(count: int) -> String:
 func _begin_engagement(engaged: bool) -> void:
 	_engaged = engaged
 	_struggle.begin()
+	_stuck.begin()
 	_seat_boss_plate()
 
 
@@ -1192,53 +1241,6 @@ func _on_posture(enemy: Node3D, posture: float, staggered: bool) -> void:
 		_struggle.note_posture(posture, staggered)
 
 
-func _on_event_announced(event_id: String, seconds_until: float, _at: Vector3) -> void:
-	if seconds_until > 0.0:
-		if event_id == "stocktake_muster":
-			_waiting_incoming[event_id] = true
-		var called: String = game.world.activities.called(event_id)
-		var life := minf(seconds_until, EVENT_LINE_CAP)
-		_on_field_fact(called if called != "" else event_id, "event_announced", maxf(life - TOAST_IN - TOAST_OUT, 0.0), Palette.SLATE_INK)
-		var line := _held_toast if launch_card.showing() else _toast
-		if not line.is_empty():
-			line["event"] = event_id
-	else:
-		_waiting_incoming.erase(event_id)
-
-
-func _keep_event_line(delta: float) -> void:
-	if edge_markers == null:
-		return
-	var held: Array = edge_markers.held_ids()
-	for id in _waiting_incoming:
-		if not id in held:
-			held.append(id)
-	if held.is_empty():
-		return
-	if _toast.is_empty():
-		if _held_toast.is_empty() and not launch_card.showing():
-			_on_event_announced(String(held[0]), TOAST_IN + TOAST_OUT, Vector3.ZERO)
-	elif String(_toast.get("event", "")) in held:
-		_toast["left"] = maxf(_toast["left"], TOAST_OUT + delta)
-
-
-func _end_event_line(event_id: String) -> void:
-	if event_id == "":
-		return
-	_waiting_incoming.erase(event_id)
-	for entry in [_toast, _held_toast]:
-		if entry.has("event") and entry["event"] == event_id:
-			entry["left"] = minf(entry["left"], TOAST_OUT)
-			entry["event"] = ""
-
-
-func _on_event_ended(event_id: String, outcome: String) -> void:
-	_end_event_line(event_id)
-	if outcome == "lost":
-		var called: String = game.world.activities.called(event_id)
-		toast(toast_text("event_ended", {"event": called if called != "" else event_id.replace("_", " ").capitalize()}), Palette.RUST, "wave", 2)
-
-
 func toast_kind(kind: String, fields := {}, hold := -1.0, tint := Color(0, 0, 0, 0)) -> void:
 	var shape: String = EventKinds.row(kind).get("shape", "none")
 	if tint.a > 0.0:
@@ -1273,7 +1275,9 @@ func confirm_kit(text: String, mark: Texture2D, ink: Color, slot := "") -> void:
 		ability_bar.update_slots(_slots.slots(game), ability_bar.tint, ability_bar.motif)
 		_sync_objective()
 		return
-	# A paired pick or a deal before the sockets exist still needs a receipt.
+	# One tool the player just chose needs no receipt. A pair or a deal does.
+	if slot != "":
+		return
 	_offer_toast(text, ink, "diamond", 3, 0.72, mark)
 
 
@@ -1303,7 +1307,7 @@ func _cancel_kit() -> void:
 
 
 func _offer_toast(text: String, color: Color, shape: String, priority: int, hold_s: float, kit_mark: Texture2D = null) -> void:
-	if text == "":
+	if text.strip_edges() == "":
 		return
 	var hold: float = hold_s if hold_s >= 0.0 else TOAST_HOLD.get(priority, TOAST_HOLD[2])
 	if not _toast.is_empty() and _toast["text"] == text:
@@ -1343,17 +1347,18 @@ static func toast_color(tint: Color) -> Color:
 
 func _show_toast(entry: Dictionary) -> void:
 	_toast = entry
-	var shown_color := toast_color(entry["color"])
+	var shown_color := Palette.LEDGER_CREAM
 	_toast_label.text = entry["text"]
 	_toast_label.add_theme_color_override("font_color", shown_color)
 	_toast_label.add_theme_font_size_override("font_size", TOAST_FONT.get(entry["priority"], TOAST_FONT[2]))
+	_toast_icon.visible = entry.has("kit")
 	_toast_icon.texture = entry.kit if entry.has("kit") else Icons.shape(entry["shape"])
 	_toast_icon.modulate = Color.WHITE
 	_toast_icon.self_modulate = Color.WHITE if entry.has("kit") else shown_color
 	if _toast_plate != null:
 		var plate_style := _toast_plate.get_theme_stylebox("panel") as StyleBoxFlat
 		if plate_style != null:
-			plate_style.border_color = shown_color
+			plate_style.border_color = UiTokens.STEEL_EDGE
 	_toast_row.visible = true
 	_toast_row.modulate.a = 0.0
 
@@ -1391,6 +1396,78 @@ func toast_texts() -> Array[String]:
 	return out
 
 
+# The stage card and the part name at the ball each hold the one card slot while they are up.
+func _step_cards() -> void:
+	if _busy == null:
+		return
+	# The first driving lesson has the screen: crew lines, finds and messages wait for it.
+	if first_steps != null and first_steps.drive_leads():
+		_busy.claim(TEACH_KEY, ScreenBusy.Rank.TEACH)
+	else:
+		_busy.done(TEACH_KEY)
+	if launch_card.visible:
+		launch_card.wait(not _busy.claim(LAUNCH_KEY, ScreenBusy.Rank.STAGE))
+	else:
+		_busy.done(LAUNCH_KEY)
+	# A card made to wait stays "visible", so no signal tells the job line it may return.
+	_sync_objective()
+	if _corner_chip is RadioDial and not (_corner_chip.visible and _corner_chip.swollen()):
+		_busy.done(RADIO_KEY)
+	if part_name.visible and not _busy.holds(PART_KEY):
+		part_name.clear()
+	elif not part_name.visible:
+		_busy.done(PART_KEY)
+
+
+func _on_card_lost(key: String) -> void:
+	match key:
+		TOAST_KEY:
+			_toast_row.visible = false
+		LAUNCH_KEY:
+			launch_card.wait(true)
+		PART_KEY:
+			part_name.clear()
+		RADIO_KEY:
+			_corner_chip.fold()
+		PickupLines.SLOT:
+			pickup_lines.clear()
+		WhyCallout.SLOT:
+			why_callout.clear()
+		NOTE_KEY:
+			_lore_left = 0.0
+			_lore_panel.visible = false
+			_lore_due = true
+		_:
+			if not _ach_entry.is_empty() and _ach_entry["key"] == key:
+				_yield_card()
+
+
+func _take_toast_slot() -> bool:
+	if _busy == null:
+		return true
+	# A kit flying in stands where the job line stood, so it waits for no card.
+	if _toast.has("kit"):
+		_busy.done(TOAST_KEY)
+		return true
+	# A warning about something incoming takes the card: it is never held behind a story beat.
+	if String(_toast.get("event", "")) != "":
+		return _busy.claim(TOAST_KEY, ScreenBusy.Rank.BOSS)
+	return _busy.claim(TOAST_KEY, ScreenBusy.Rank.FIND if _toast["priority"] >= 3 else ScreenBusy.Rank.EVENT)
+
+
+func _toast_top() -> float:
+	return ScreenRegions.rect("toasts", _screen_size()).position.y + 2.0
+
+
+func _name_part(part_id: String) -> void:
+	var presentation = game.get("presentation")
+	# A find's card says its name; in a fight that card is held, so the ball says it now.
+	if presentation != null and presentation.has_find_card(part_id) and not (_busy != null and _busy.fighting()):
+		return
+	if _busy == null or _busy.claim(PART_KEY, ScreenBusy.Rank.EVENT):
+		part_name.show_part(part_id)
+
+
 func _on_launched(_velocity: Vector3) -> void:
 	var next: int = game.run.stage + 1
 	var stages = game.ctx.stages
@@ -1403,13 +1480,9 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 		profile.flush_pending()
 	part_name.clear()
 	_threat = 0
-	_waiting_incoming.clear()
 	_sync_called_shot_cue(false)
 	_begin_engagement(false)
 	_done.clear()
-	_detour_done.clear()
-	_detour_site = null
-	_detour_ticked = null
 	_site = null
 	if retry:
 		return
@@ -1492,10 +1565,10 @@ func layout(size: Vector2) -> void:
 		_plate.position = Vector2((size.x - plate_size.x) * 0.5, top.position.y + PLATE_TOP)
 		if _heading != null:
 			_heading.position.y = _plate.position.y + plate_size.y + PLATE_GAP
-			# Keep the sightline below the phase diamonds clear for the raised weak point.
-			if _plate == boss_plate and _objective.visible and edge_markers.objective_id in OPEN_ROWS \
-					and MARGIN + _heading.size.x <= _plate.position.x:
-				_heading.position.x = MARGIN
+			# Beside the plate, not under it: the raised weak point is seen below the phase marks.
+			var beside: float = _plate.position.x - _heading.size.x - PLATE_GAP * 2.0
+			if _plate == boss_plate and _objective.visible and edge_markers.objective_id in OPEN_ROWS and beside >= MARGIN:
+				_heading.position = Vector2(beside, _plate.position.y + (BossPlate.SIZE.y - _heading.size.y) * 0.5)
 	if part_name != null:
 		part_name.position = Vector2.ZERO
 		part_name.size = size
@@ -1504,7 +1577,6 @@ func layout(size: Vector2) -> void:
 		if danger_mark != null:
 			danger_mark.position = Vector2.ZERO
 			danger_mark.size = size
-			danger_mark.avoid = part_name.avoid
 	if _status != null:
 		_status.position = Vector2(MARGIN, top.position.y + 12.0)
 
@@ -1517,25 +1589,22 @@ func layout(size: Vector2) -> void:
 	if ability_bar != null:
 		var bar_size: Vector2 = ability_bar.bar_size(maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2))
 		var bar_y := bottom.position.y + (bottom.size.y - bar_size.y) * 0.5
-		ability_bar.position = Vector2((size.x - bar_size.x) * 0.5, bar_y)
+		var beside := MARGIN + BallGauge.EXTENT + float(UiTokens.GAP_L)
+		ability_bar.position = Vector2(beside, maxf(minf(bar_y, size.y - MARGIN - bar_size.y), bottom.position.y))
 		var slot_mid := bar_y + AbilityBar.SLOT * 0.5
-		if _health != null and _armor != null and _companion != null and _speed != null and _cogs != null:
-			# Reserve the hook even while empty so pinning it never shrinks a live health bar.
-			var room: float = ability_bar.position.x - MARGIN - BOTTOM_GAP - UiTokens.GAP_S - CogChip.WIDTH - CogChip.PIN_WIDTH
-			_health.fit_width(room)
-			_armor.fit_width(room)
-			var middle := bottom.get_center().y
-			_health.position = Vector2(MARGIN, middle + WALLET_GAP * 0.5)
-			_armor.position = Vector2(MARGIN, middle - WALLET_GAP * 0.5 - _armor.size.y)
-			var column := MARGIN + _health.size.x + UiTokens.GAP_S
-			_speed.position = Vector2(column, _armor.position.y + (_armor.size.y - _speed.size.y) * 0.5)
-			_cogs.position = Vector2(column, _health.position.y + (_health.size.y - _cogs.size.y) * 0.5)
-			_companion.position = Vector2(column + _speed.size.x + UiTokens.GAP_S,
-				_speed.position.y + (_speed.size.y - _companion.size.y) * 0.5)
+		if _health != null and _companion != null and _cogs != null:
+			_health.position = Vector2(MARGIN, size.y - MARGIN - _health.size.y)
+			var column: float = _health.position.x + _health.size.x + UiTokens.GAP_S
+			_cogs.position = Vector2(column, ability_bar.position.y - _cogs.size.y - AbilityBar.GLYPH_H - UiTokens.GAP_L)
+			_companion.position = Vector2(column, _cogs.position.y - _companion.size.y - UiTokens.GAP_XS)
 		if chain_counter != null:
 			chain_counter.position = Vector2(ability_bar.position.x + bar_size.x + BOTTOM_GAP, slot_mid - chain_counter.size.y * 0.5)
 	if pickup_lines != null:
 		pickup_lines.layout(size, PanelFx.POP_ROWS)
+		# Over the gauge and the purse, not across them.
+		for piece in [_health, _cogs]:
+			if piece != null:
+				pickup_lines.position.y = minf(pickup_lines.position.y, piece.position.y - pickup_lines.size.y)
 	if nixie_rail != null:
 		nixie_rail.place(Vector2(size.x - MARGIN, bottom.end.y - NixieRail.FLOOR))
 		if consumable_slot != null:
@@ -1547,27 +1616,25 @@ func layout(size: Vector2) -> void:
 func _piece_sizes_match() -> bool:
 	if not _hud_setup:
 		return true
-	if _laid_pieces.size() != 12:
+	if _laid_pieces.size() != 10:
 		return false
 	return _laid_pieces[0] == _heading.get_combined_minimum_size() \
 		and _laid_pieces[1] == _health.size \
-		and _laid_pieces[2] == _armor.size \
-		and int(_laid_pieces[3]) == maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2) \
-		and _laid_pieces[4] == _plate_size() \
-		and _laid_pieces[5] == _cogs.size \
-		and bool(_laid_pieces[6]) == _armor.visible \
-		and bool(_laid_pieces[7]) == _companion.visible \
-		and bool(_laid_pieces[8]) == consumable_slot.showing() \
-		and float(_laid_pieces[9]) == consumable_slot.piece_rect().size.x \
-		and bool(_laid_pieces[10]) == nixie_rail.showing() \
-		and float(_laid_pieces[11]) == nixie_rail.piece_rect().size.x
+		and int(_laid_pieces[2]) == maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2) \
+		and _laid_pieces[3] == _plate_size() \
+		and _laid_pieces[4] == _cogs.size \
+		and bool(_laid_pieces[5]) == _companion.visible \
+		and bool(_laid_pieces[6]) == consumable_slot.showing() \
+		and float(_laid_pieces[7]) == consumable_slot.piece_rect().size.x \
+		and bool(_laid_pieces[8]) == nixie_rail.showing() \
+		and float(_laid_pieces[9]) == nixie_rail.piece_rect().size.x
 
 
 func _piece_sizes() -> Array:
-	if _heading == null or _health == null or _armor == null or ability_bar == null or _cogs == null or _companion == null or consumable_slot == null or nixie_rail == null:
+	if _heading == null or _health == null or ability_bar == null or _cogs == null or _companion == null or consumable_slot == null or nixie_rail == null:
 		return []
-	return [_heading.get_combined_minimum_size(), _health.size, _armor.size, maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2), _plate_size(),
-		_cogs.size, _armor.visible, _companion.visible, consumable_slot.showing(), consumable_slot.piece_rect().size.x, nixie_rail.showing(), nixie_rail.piece_rect().size.x]
+	return [_heading.get_combined_minimum_size(), _health.size, maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2), _plate_size(),
+		_cogs.size, _companion.visible, consumable_slot.showing(), consumable_slot.piece_rect().size.x, nixie_rail.showing(), nixie_rail.piece_rect().size.x]
 
 
 func mount_plate(plate: Control) -> void:
@@ -1594,12 +1661,12 @@ func _plate_size() -> Vector2:
 	return _plate.get_combined_minimum_size().max(_plate.custom_minimum_size).max(_plate_floor) if _plate != null else Vector2.ZERO
 
 
+# The panels along the edge, in screen pixels, for marks drawn on another layer.
 func piece_rects() -> Dictionary:
 	return {
-		"top": [_rect_of(_heading), _rect_of(_status)] + ([_rect_of(_plate)] if _plate != null else []),
+		"top": [_rect_of(_heading)] + ([_rect_of(_plate)] if _plate != null else []),
 		"toasts": [_rect_of(_toasts)],
-		"bottom": [_rect_of(ability_bar), _rect_of(_health), _rect_of(_speed), _rect_of(_cogs), _rect_of(chain_counter)]
-			+ ([_rect_of(_armor)] if _armor.visible else [])
+		"bottom": [_rect_of(ability_bar), _rect_of(_health), _rect_of(_cogs), _rect_of(chain_counter)]
 			+ ([_rect_of(_companion)] if _companion.visible else [])
 			+ ([nixie_rail.piece_rect()] if nixie_rail.showing() else [])
 			+ ([consumable_slot.piece_rect()] if consumable_slot.showing() else []),
@@ -1694,7 +1761,7 @@ func _ball_readouts() -> Array[Rect2]:
 	for rect in prompt_rects.values():
 		out.append(rect)
 	out.append_array(first_steps.word_rects())
-	var ball := _ball_rect()
+	var ball := ball_rect()
 	if not ball.has_area():
 		return out
 	out.append(ball)
@@ -1705,16 +1772,63 @@ func _ball_readouts() -> Array[Rect2]:
 
 
 func keep_clear_rects() -> Array[Rect2]:
-	var out: Array[Rect2] = [reticle.rect(), _ball_rect()]
+	var out: Array[Rect2] = [reticle.rect(), ball_rect()]
 	out.append_array(edge_markers.drawn_rects())
 	for rect in prompt_rects.values():
 		out.append(rect)
 	out.append(part_name.rect())
 	out.append(danger_mark.rect())
+	out.append(open_core_rect())
 	return out
 
 
-func _ball_rect() -> Rect2:
+# While a boss's core is open the middle third is for aiming: numbers go beside it and words stay out.
+func open_core_rect() -> Rect2:
+	if game == null or game.flow == null:
+		return Rect2()
+	var warden = game.flow.warden
+	var boss = game.ctx.boss
+	var open: bool = is_instance_valid(warden) and warden.has_method("weak_points") and not warden.weak_points().is_empty()
+	open = open or is_instance_valid(boss) and boss.has_method("weak_open") and not boss.weak_open().is_empty()
+	# A last boss with its guard broken lists no weak point, but the job line says smash.
+	var hull = _brindle_hull()
+	open = open or hull != null and hull.has_method("staggered") and hull.staggered()
+	var size := _screen_size()
+	return Rect2(size.x / 3.0, 0.0, size.x / 3.0, size.y) if open else Rect2()
+
+
+# The job line and every card the HUD has up.
+func card_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = [objective_rect()]
+	for control in [_toast_plate, _ach_panel, _lore_panel, _corner_chip, launch_card]:
+		if control != null and control.is_visible_in_tree():
+			out.append(control.get_global_rect())
+	if pickup_lines.showing():
+		out.append(pickup_lines.rect())
+	if part_name.visible:
+		out.append(part_name.rect())
+	for piece in why_callout.callouts():
+		out.append(piece.get_global_rect())
+	return out.filter(func(rect: Rect2): return rect.has_area())
+
+
+# True while the ball or the thing to hit (a tag, the Warden, a weak point) is behind a plate. One
+# that is already waiting asks for room to spare, so it does not blink at the edge.
+func plate_in_the_way(plates: Array, waiting: bool) -> bool:
+	var play: Array[Rect2] = [ball_rect()]
+	play.append_array(edge_markers.tag_rects())
+	var warden = game.flow.warden
+	var cam: Camera3D = game.camera.cam
+	if cam != null and is_instance_valid(warden) and warden.has_method("weak_points"):
+		for at in [warden.global_position] + warden.weak_points().map(func(point): return point["at"]):
+			if not cam.is_position_behind(at):
+				play.append(Rect2(cam.unproject_position(at), Vector2.ONE))
+	var room := BALL_SIGN_RELEASE if waiting else 0.0
+	return plates.any(func(plate): return play.any(func(thing): return thing.has_area() and plate.grow(room).intersects(thing)))
+
+
+# Where the ball is drawn, in screen pixels; empty when it is behind the camera.
+func ball_rect() -> Rect2:
 	var cam: Camera3D = game.camera.cam
 	var at: Vector3 = game.player.shown_position()
 	if cam == null or cam.is_position_behind(at):
@@ -1735,6 +1849,9 @@ func objective_reading() -> Dictionary:
 	var gate = flow.gate
 	var activities = game.world.activities if game.world != null else null
 	var site = _site if is_instance_valid(_site) and not _site.done and not _site.failed else null
+	# By the Warden only a race already running keeps its line.
+	if site != null and not site.surge_live and edge_markers.near_warden():
+		site = null
 	var reading := {
 		"state": flow.state_name(),
 		"sealed": flow.sealed,
@@ -1767,8 +1884,14 @@ func objective_reading() -> Dictionary:
 		words = flow.objective_text()
 	var icon := Objectives.glyph(id)
 	var color := row_color(id)
+	# In a fight the lamp and the mark on the machine say it. Words come only for one who is stuck.
+	var shown: bool = KeyGlyphs.fight_live(flow) and not _stuck.saying
 	if id == "find_activity":
 		words = Objectives.activity_words(String(site.id), activities.called(String(site.id)))
+		# What is written nowhere in the world: a stake, a count, a surge's state.
+		var said: String = site.view.status() if site.view != null else ""
+		if said != "":
+			words = said
 	elif id in OPEN_ROWS and reading.get("open", false):
 		icon = Objectives.COCKPIT_GLYPH
 	elif id == "break_brindle":
@@ -1779,107 +1902,12 @@ func objective_reading() -> Dictionary:
 			words = String(boss_row["obj_open"]) if boss_open else String(boss_row["obj_closed"])
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
-	return {"id": id, "icon": icon, "words": words, "color": color,
+	return {"id": id, "icon": icon, "words": "" if shown else words, "color": color,
 		"progress": gate.yard_fraction() if id == "break_yard_crew" \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
-		"step": Objectives.live_step(id, String(asked[0]["what"]) if not asked.is_empty() else "")}
-
-
-func detour_reading(goal: Dictionary) -> Dictionary:
-	if game.world == null:
-		return {}
-	var goal_id := String(goal.get("id", ""))
-	var held_run: bool = is_instance_valid(_detour_site) and _detour_site == _site
-	if (held_run or _detour_done.showing()) and goal_id in ["find_warden", "find_activity"]:
-		return _held_detour(held_run)
-	if game.flow.pick_on_stop() and goal_id in ["find_warden", "find_activity", "roll_gate"]:
-		return {"what": "start_pick", "icon": "obj_scrapper", "color": Palette.AMBER,
-			"words": "%s  Brake for gear" % Keycap.label(Glyphs.of("haul")), "distance": -1}
-	if not Objectives.detour_shown(goal_id):
-		return {}
-	var ball: Vector3 = game.player.shown_position()
-	var warden = game.flow.warden if is_instance_valid(game.flow.warden) else null
-	var rescue = game.world.get("rescue")
-	if rescue != null:
-		for waiting in rescue.waiting():
-			var at: Vector3 = waiting["at"]
-			var range_m := EdgeMarkers.FAR + (EdgeMarkers.NEAR if edge_markers.detour_at == at else 0.0)
-			if warden != null and ball.distance_to(at) > range_m and not _ahead_of(ball, at, warden.global_position):
-				continue
-			var cage = rescue.cage(String(waiting["quest"]))
-			return {"what": "cage", "at": at, "icon": Interactables.row("ally")["icon"], "color": Interactables.color("ally"),
-				"words": Objectives.cage_words(cage.terms() if cage != null else ""),
-				"distance": int(ball.distance_to(at))}
-	var best = null
-	var best_m := INF
-	for site in edge_markers.unfinished_sites():
-		if site.started or site.failed:
-			continue
-		if warden != null and not _ahead_of(ball, site.global_position, warden.global_position):
-			continue
-		var m := ball.distance_to(site.global_position)
-		if m < best_m:
-			best = site
-			best_m = m
-	if is_instance_valid(_detour_site) and _detour_site.started and not _detour_site.done and not _detour_site.failed \
-			and _detour_site.rule.finishes != "trade":
-		var to_kept: Vector3 = _detour_site.global_position - ball
-		if _detour_site.surge_live or Vector2(to_kept.x, to_kept.z).length() <= game.world.activities.LET_GO_M:
-			return _site_row(_detour_site, int(to_kept.length()))
-	var interact = game.world.get("interact")
-	if interact != null:
-		for device in interact.devices:
-			if not is_instance_valid(device) or not device.has_method("displayed_tool"):
-				continue
-			var id: String = device.displayed_tool()
-			if id.is_empty():
-				continue
-			var at: Vector3 = device.global_position
-			var kept: bool = edge_markers.detour_at == at
-			var metres := ball.distance_to(at)
-			if warden != null and not _ahead_of(ball, at, warden.global_position) and metres > EdgeMarkers.NEAR + (5.0 if kept else 0.0):
-				continue
-			if metres < best_m + (5.0 if kept else 0.0):
-				_detour_site = null
-				var tool: Dictionary = FieldTools.ROWS[id]
-				return {"what": id, "at": at, "icon": tool.icon, "color": EventKinds.color("field_tool"),
-					"words": tool.name, "distance": int(metres)}
-	_detour_site = best
-	if best == null:
-		return {}
-	return _site_row(best, int(best_m))
-
-
-static func _ahead_of(ball: Vector3, point: Vector3, goal: Vector3) -> bool:
-	var to_point := Vector2(point.x - ball.x, point.z - ball.z)
-	var to_goal := Vector2(goal.x - ball.x, goal.z - ball.z)
-	return to_point.dot(to_goal) > 0.0
-
-
-func _site_row(site, metres: int, words := "") -> Dictionary:
-	var kind := String(site.id)
-	return {"what": kind, "at": site.global_position, "icon": Objectives.glyph("find_activity"),
-		"color": EdgeMarkers.marker_color({"activity": String(site.rule.get("cue", {}).get("view", kind))}),
-		"words": words if words != "" else Objectives.activity_words(kind, game.world.activities.called(kind)), "distance": metres}
-
-
-func _held_detour(running: bool) -> Dictionary:
-	if running or (_done.showing() and _done.words == _detour_done.words):
-		return {}
-	var row := _site_row(_detour_site, -1, _detour_done.words) if is_instance_valid(_detour_site) else {"what": "", "icon": "", "words": _detour_done.words, "color": Color.WHITE, "distance": -1}
-	row["color"] = EventKinds.color("activity_done") if _detour_done.won else toast_color(Palette.RUST)
-	row["done"] = "won" if _detour_done.won else "lost"
-	return row
-
-
-func _note_detour(id: String, good: bool) -> void:
-	if not Objectives.detour_site_matches(_detour_site, id, good, _detour_ticked):
-		return
-	if good:
-		_detour_ticked = _detour_site
-	var text := Objectives.done_words(id, game.world.activities.called(id)) if good else Objectives.lost_words(id)
-	_detour_done.note(text, good)
+		# The line for a stuck player is read whole.
+		"step": -1 if _stuck.saying else Objectives.live_step(id, String(asked[0]["what"]) if not asked.is_empty() else "")}
 
 
 func plate_shown(reading := {}) -> Dictionary:
@@ -1893,6 +1921,11 @@ func plate_shown(reading := {}) -> Dictionary:
 
 func place_prompts(size: Vector2, playing: bool) -> void:
 	var previous := prompt_rects.keys()
+	var speed: float = game.player.planar_velocity().length()
+	_fast = speed > (FAST_PROMPT_RELEASE_MPS if _fast else FAST_PROMPT_MPS)
+	var ahead := Rect2(size.x / 3.0, 0.0, size.x / 3.0, size.y)
+	var owner = game.ctx.get("screen_busy")
+	var settling: bool = owner != null and owner.settling()
 	prompt_rects.clear()
 	var cam: Camera3D = game.camera.cam
 	var ball: Vector3 = game.player.shown_position()
@@ -1914,6 +1947,10 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 	var pickups: Rect2 = pickup_lines.rect()
 	if pickups.has_area():
 		taken.append(pickups)
+	var ball_box := ball_rect()
+	# A ball filling the frame is a camera moment, not a spot to route signs around.
+	if ball_box.size.x >= size.x * 0.3:
+		ball_box = Rect2()
 	var band_placed := 0
 	var brief_offers: bool = kit_confirming() or first_steps.drive_leads()
 	_held_key_prompt_left = maxf(0.0, _held_key_prompt_left - (get_process_delta_time() if is_inside_tree() else 0.0))
@@ -1938,13 +1975,27 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 		var prompt: Label = entry[1]
 		var is_key_prompt: bool = prompt is WorldPrompt and prompt.keycap != ""
 		if is_key_prompt:
-			if key_prompt_shown or prompt != chosen_key_prompt:
+			if key_prompt_shown or prompt != chosen_key_prompt or key_glyphs.calls_first():
 				continue
 		prompt.near = entry[0] <= prompt.detail_range + (1.5 if prompt.near and prompt.visible else 0.0)
 		if prompt is WorldPrompt and not prompt.limit_offer(brief_offers):
 			continue
-		var spot := prompt_spot(prompt, cam.unproject_position(entry[2]), size, taken)
-		if spot.size == Vector2.ZERO:
+		var screen_at := cam.unproject_position(entry[2])
+		var blocked := taken
+		# A stake's price sign is read on the way in, so it steps beside the ball and out from
+		# under a card.
+		if prompt is WorldPrompt and prompt.route_preview:
+			blocked = taken.duplicate()
+			blocked.append_array(ScreenCards.rects(get_tree()))
+			if ball_box.has_area():
+				# One already beside the ball waits for more room before it steps back.
+				var keep_off := ball_box.grow(BALL_SIGN_RELEASE if prompt.get_meta(OFF_BALL, false) else 0.0)
+				prompt.set_meta(OFF_BALL, _wanted(prompt, screen_at, size).intersects(keep_off))
+				blocked.append(keep_off)
+		var spot := prompt_spot(prompt, screen_at, size, blocked)
+		# Thrown or just hit, no new sign comes up; at speed none stands where the ball is heading.
+		if spot.size == Vector2.ZERO or settling and prompt not in previous or _fast and spot.intersects(ahead) \
+				or prompt is WorldPrompt and prompt.says_nothing():
 			continue
 		prompt.position = spot.position
 		prompt.size = spot.size
@@ -1957,6 +2008,10 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 	for prompt in previous:
 		if is_instance_valid(prompt) and not prompt.owner_placed and not prompt_rects.has(prompt):
 			prompt.hide()
+
+
+func key_sign_up() -> bool:
+	return prompt_rects.keys().any(func(prompt): return is_instance_valid(prompt) and prompt is WorldPrompt and prompt.keycap != "")
 
 
 static func prompt_spot(prompt, at: Vector2, size: Vector2, taken: Array[Rect2]) -> Rect2:
@@ -1999,11 +2054,7 @@ var _hud_poll_tick := 0
 var _hud_last_state := ""
 var _hud_last_arena := false
 var _hud_last_cogs := -1
-var _hud_last_tier := -1
-var _hud_last_tip := "__unset__"
 var _hud_last_armor_share := -1.0
-var _hud_last_armor_flash := false
-var _hud_last_armor_vis := -1
 var _hud_mid_accum := 0.0
 var _hud_slow_accum := 0.0
 var _hud_phys_tick := 0
@@ -2039,6 +2090,9 @@ func _process(delta: float) -> void:
 		_strike_ring.track(game.camera.cam, game.player.shown_position(), field)
 	else:
 		_strike_ring.visible = false
+	_step_ride()
+	if playing:
+		_step_bar(delta)
 	_hud_mid_accum += delta
 	_hud_slow_accum += delta
 	var step_dt := delta
@@ -2056,7 +2110,6 @@ func _process(delta: float) -> void:
 		_hud_poll_tick = 0
 		layout(size)
 	_step_toast(step_dt)
-	_glance_toast_left = maxf(0.0, _glance_toast_left - step_dt)
 	damage_numbers.step(step_dt)
 	if reticle != null:
 		reticle.horde_active = horde_on
@@ -2066,7 +2119,7 @@ func _process(delta: float) -> void:
 	if hud_mid:
 		_hud_mid_accum = 0.0
 		pickup_lines.step(mid_delta)
-		if not holding_dialogue():
+		if playing and not holding_dialogue():
 			_step_lore(mid_delta)
 			_step_ach(mid_delta)
 		_step_curse()
@@ -2074,7 +2127,7 @@ func _process(delta: float) -> void:
 
 	if hud_mid or not playing:
 		_sync_called_shot_cue(playing)
-		place_prompts(size, playing)
+		place_prompts(size, playing and not (_busy != null and _busy.signs_wait()))
 	var playing_int := 1 if playing else 0
 	var confirming := kit_confirming()
 	var lead: bool = first_steps.drive_leads()
@@ -2104,18 +2157,19 @@ func _process(delta: float) -> void:
 				piece.visible = false
 	elif not _quiet:
 		_hud_last_quiet = false
+	if playing:
+		_health.follow(game.camera.cam, game.player.shown_position(), Tuning.RADIUS)
+		if boss_plate != null:
+			boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left(), ball_rect(), game.player.shown_position())
+		else:
+			boss_spot.step(delta, null, null, 0.0, 0.0)
 	if hud_mid or not playing:
 		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
 		if playing:
-			danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape())
+			danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape(), game.player.state.velocity)
 		else:
 			danger_mark.aim(null, Vector3.ZERO, {})
-		danger_mark.visible = danger_mark.shown()
-	var want_armor_vis: bool = playing and game.run.armor_mode
-	var armor_vis_int := 1 if want_armor_vis else 0
-	if armor_vis_int != _hud_last_armor_vis:
-		_hud_last_armor_vis = armor_vis_int
-		_armor.visible = want_armor_vis
+		danger_mark.visible = danger_mark.shown() and not stop_ring.shown()
 	if hud_mid or not playing:
 		_step_companion(playing)
 	if not playing:
@@ -2123,13 +2177,10 @@ func _process(delta: float) -> void:
 		_hud_mid_accum = 0.0
 		_hud_slow_accum = 0.0
 		_hud_last_state = ""
-		_hud_last_armor_vis = -1
 		_hud_last_armor_share = -1.0
-		_hud_last_armor_flash = false
-		_restart.set_fraction(0.0)
-		_restart.visible = false
 		pickup_lines.step(delta)
 		_step_lore(delta)
+		_step_ach(delta)
 		chain_counter.step(delta, 0)
 		chain_counter.visible = false
 		nixie_rail.clear()
@@ -2146,9 +2197,13 @@ func _process(delta: float) -> void:
 	_hud_last_arena = flow_arena
 	if hud_mid:
 		chain_counter.step(mid_delta, game.player.chain.combo)
+		var machine: Node3D = boss_plate.body() if boss_plate != null else null
+		if machine != null:
+			boss_plate.watch(edge_markers.in_picture(machine, size, boss_plate.rogue()), mid_delta)
 	var run = game.run
 	if hud_slow:
-		var rows := buff_rows()
+		# Read at rest. A rolling ball has no use for a row of tubes.
+		var rows := buff_rows() if ability_bar.resting else []
 		if not rows.is_empty() or nixie_rail.showing():
 			nixie_rail.set_rows(rows)
 		consumable_slot.set_belt(run.consumables, run.consumable_capacity())
@@ -2157,16 +2212,14 @@ func _process(delta: float) -> void:
 		var goal := objective_reading()
 		var reading := plate_shown(goal)
 		_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
-		var detour := detour_reading(goal)
-		_objective.set_detour(detour.get("icon", ""), detour.get("words", ""), detour.get("color", Color.WHITE), detour.get("distance", -1), detour.get("done", ""))
 		# Kit confirmations hide the objective, so align notices when the goal changes.
 		if edge_markers.objective_id != goal["id"]:
 			_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if goal["id"] in OPEN_ROWS else BoxContainer.ALIGNMENT_CENTER
 		edge_markers.objective_id = goal["id"]
 		edge_markers.objective_icon = goal["icon"]
-		edge_markers.detour_at = _site.global_position if goal["id"] == "find_activity" else detour.get("at", Vector3.INF)
-		edge_markers.tool_icon = detour.icon if FieldTools.ROWS.has(detour.get("what", "")) else ""
 		edge_markers.engaged = _engaged
+		edge_markers.foe = boss_plate.body() if boss_plate != null and not boss_plate.rogue() else null
+		edge_markers.foe_open = boss_spot.open()
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
 		var signs: Array[Rect2] = []
@@ -2187,17 +2240,12 @@ func _process(delta: float) -> void:
 	_health.set_health(run.hp, run.max_hp, HullMark.held(run))
 	if run.armor_mode:
 		_armor_peak = maxf(_armor_peak, run.mass)
-		_armor_flash = maxf(0.0, _armor_flash - step_dt)
 		var armor_share := clampf(run.mass / _armor_peak, 0.0, 1.0)
-		var armor_flash_on := _armor_flash > 0.0
-		if absf(armor_share - _hud_last_armor_share) > 0.0005 or armor_flash_on != _hud_last_armor_flash:
+		if absf(armor_share - _hud_last_armor_share) > 0.004:
 			_hud_last_armor_share = armor_share
-			_hud_last_armor_flash = armor_flash_on
-			_armor.set_reading(armor_share, EventKinds.color("scrap_collected"), "%d%%" % roundi(armor_share * 100.0), armor_flash_on, Palette.AMBER)
-	var tier_now: int = game.player.state.tier
-	if tier_now != _hud_last_tier:
-		_hud_last_tier = tier_now
-		_speed.set_tier(tier_now)
+			_health.set_armour(armor_share)
+	else:
+		_health.set_armour(-1.0)
 	if run.cogs != _hud_last_cogs:
 		_hud_last_cogs = run.cogs
 		_cogs.set_amount(run.cogs)
@@ -2205,14 +2253,15 @@ func _process(delta: float) -> void:
 	var tint: Color = run.class_def.color if run.class_def != null else Palette.SAND
 	var shape: String = run.class_def.shape if run.class_def != null else "ring"
 	if hud_mid:
+		_step_rest(mid_delta)
 		var slots: Array = _slots.slots(game, _kit_arriving)
+		if not slots.is_empty():
+			slots.append(AbilitySlots.ultimate_slot(game))
+		slots = _met.known(slots)
 		ability_bar.update_slots(slots, tint, shape)
+		ability_bar.key_elsewhere = key_sign_up() or not key_glyphs.shown_glyphs().is_empty()
 		if hud_slow:
 			ability_bar.hide_keys(key_glyphs.shown_glyphs())
-		var next_tip: String = tip_slot(field_tips.showing, slots)
-		if next_tip != _hud_last_tip:
-			_hud_last_tip = next_tip
-			ability_bar.point_at(next_tip)
 		reticle.gauge_color = tint
 		var combat = game.get("combat")
 		var driver = combat.get("weapon_driver") if combat != null else null
@@ -2221,38 +2270,30 @@ func _process(delta: float) -> void:
 		_step_ultimate(tint)
 		nixie_rail.set_piece = ability_bar.set_piece
 		consumable_slot.set_piece = ability_bar.set_piece
-	if (hud_mid or not playing) and (part_name.visible or danger_mark.visible):
+	if (hud_mid or not playing) and part_name.visible:
 		var cam := get_viewport().get_camera_3d()
 		if cam == null:
 			cam = game.camera.cam
 		var top: Vector3 = game.player.shown_position() + cam.global_basis.y * Tuning.RADIUS
 		if not cam.is_position_behind(top):
 			var over: Vector2 = cam.unproject_position(top)
-			danger_mark.follow(over)
 			if part_name.beside_tool and part_name.visible:
 				# The hardware settles on top of the cage. Keep the other prize beside it.
 				var edge := cam.unproject_position(top + cam.global_basis.x * Tuning.RADIUS * 2.25)
 				var width: float = part_name.rect().size.x
 				over.x = clampf(edge.x + width * 0.5, MARGIN + width * 0.5, size.x - MARGIN - width * 0.5)
-			part_name.follow(Vector2(over.x, danger_mark.rect().position.y) if danger_mark.visible else over)
-		else:
-			danger_mark.visible = false
+			part_name.follow(over)
 	if (hud_mid or not playing) and not _piece_sizes_match():
 		layout(size)
 
-	var hold: float = game.restart_hold_fraction()
-	if hold > 0.0 or _restart.visible:
-		_restart.set_fraction(hold)
-		_restart.visible = hold > 0.0
 
-
-static func tip_slot(tip: String, slots: Array) -> String:
-	if tip == "active":
+static func verb_slot(verb: String, slots: Array) -> String:
+	if verb == "active":
 		for entry in slots:
 			if String(entry.get("id", "")).begins_with("active_"):
 				return AbilityBar.slot_name(entry)
 		return ""
-	if tip == "harpoon":
+	if verb == "harpoon":
 		var harpoon_key := Glyphs.of("harpoon")
 		for entry in slots:
 			if String(entry.get("key", "")) == harpoon_key or String(entry.get("id", "")) == "grapple":
@@ -2265,10 +2306,8 @@ func _step_ultimate(tint: Color) -> void:
 	var ult: Dictionary = AbilitySlots.ultimate_of(game)
 	var active: bool = ult["state"] == "active"
 	reticle.meter_active = active
-	reticle.meter_full = ult["state"] == "ready"
-	reticle.meter = _set_piece_left(float(ult["fill"])) if active else float(ult["fill"])
+	reticle.meter = _set_piece_left(float(ult["fill"])) if active else 0.0
 	reticle.meter_color = AimReticle.meter_fill_color(tint)
-	reticle.hide_q = key_glyphs.shown_glyphs().has(reticle.q_glyph())
 	ability_bar.set_piece = active
 	var combat = game.get("combat")
 	ability_bar.line_loaded = combat != null and combat.has_method("line_load") and not (combat.line_load() as Dictionary).is_empty()
@@ -2302,12 +2341,8 @@ func _build_called_shot_cue() -> void:
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_theme_constant_override("separation", UiTokens.GAP_S)
 	badge.add_child(line)
-	_called_shot_cap = KeycapView.new(Glyphs.of("interact"), Palette.SAND, 24.0)
+	_called_shot_cap = KeycapView.new(Glyphs.of("interact"), Palette.LEDGER_CREAM, 28.0)
 	line.add_child(_called_shot_cap)
-	var label := _label(UiTokens.BODY)
-	label.text = "Press to call shot"
-	label.add_theme_color_override("font_color", Palette.SAND)
-	line.add_child(label)
 
 
 func _on_called_shot_changed(state: String, _call: String) -> void:
@@ -2326,19 +2361,6 @@ func _sync_called_shot_cue(playing: bool) -> void:
 	_called_shot_row.visible = active
 
 
-func _on_strike_deflected(enemy: Node3D, _kind: String, _punch: float, plating: float) -> void:
-	if _glance_toast_left > 0.0 or game == null or game.flow == null or not game.flow.in_play():
-		return
-	if profile == null or profile.uses("plate") > 0:
-		return
-	if plating <= 0.0 or not is_instance_valid(enemy) or enemy.get("tint_state") != "slate":
-		return
-	if enemy.has_method("is_guarded") and bool(enemy.is_guarded()):
-		return
-	_glance_toast_left = GLANCE_TOAST_COOL
-	toast("Gain speed", Palette.AMBER, "chevron", 2, 1.8)
-
-
 func _on_verb_failed(verb: String, reason: String, _at: Vector3) -> void:
 	match verb:
 		"interact":
@@ -2349,13 +2371,13 @@ func _on_verb_failed(verb: String, reason: String, _at: Vector3) -> void:
 		"boost":
 			ability_bar.refuse(AbilitySlots.AbilityState.MOVEMENT)
 		"harpoon":
-			var harpoon_slot := tip_slot("harpoon", ability_bar.slots)
+			var harpoon_slot := verb_slot("harpoon", ability_bar.slots)
 			if harpoon_slot == "" and ability_bar.slots.any(func(entry): return AbilityBar.slot_name(entry) == AbilitySlots.AbilityState.LINE):
 				harpoon_slot = AbilitySlots.AbilityState.LINE
 			if harpoon_slot != "":
 				ability_bar.refuse(harpoon_slot)
 		"active":
-			var active_slot := tip_slot("active", ability_bar.slots)
+			var active_slot := verb_slot("active", ability_bar.slots)
 			if active_slot != "":
 				ability_bar.refuse(active_slot)
 		"fire", "select":
@@ -2380,6 +2402,10 @@ func _physics_process(delta: float) -> void:
 		reticle.gauge = maxf(reticle.gauge, game.world.interact.hold_fraction())
 	if _engaged:
 		_struggle.step(delta)
+	if game.flow != null:
+		var boss = game.ctx.boss
+		var lost: bool = is_instance_valid(boss) and boss.has_method("plate_reading") and boss.plate_reading().get("stuck", false)
+		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or lost), get_tree().get_node_count_in_group(Threat.GROUP) > 0)
 	_hud_phys_tick += 1
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
 	var slow_phys: bool = not horde_on or (_hud_phys_tick % 6) == 0
@@ -2390,8 +2416,6 @@ func _physics_process(delta: float) -> void:
 		if slow_phys or _hud_done_words == "":
 			_hud_done_words = String(objective_reading()["words"])
 		_done.step(delta, _hud_done_words)
-	if _detour_done.showing():
-		_detour_done.step(delta, "")
 	if not kit_confirming():
 		part_name.step(delta)
 	if (_hud_phys_tick % 3) == 0:
@@ -2413,6 +2437,10 @@ func _step_fight_hint() -> void:
 	if audio != null and audio.has_method("play"):
 		audio.play(kind, 0.0, 1.0, "UI")
 	game.events.prompt_shown.emit(kind)
+
+
+func toast_visible() -> bool:
+	return _toast_row.is_visible_in_tree()
 
 
 func toast_on_screen() -> String:
@@ -2440,7 +2468,7 @@ func _drive_prompts(playing: bool, confirming: bool, lead: bool) -> void:
 func quiet(on: bool) -> void:
 	_quiet = on
 	# Leave the socket geometry available for a transfer on the very first frame.
-	for piece in [_instruments, edge_markers, danger_mark, pickup_lines, _corner_chip]:
+	for piece in [_instruments, edge_markers, boss_spot, danger_mark, pickup_lines, _corner_chip]:
 		if piece != null:
 			piece.modulate.a = 0.0 if on else 1.0
 	if on:
@@ -2455,20 +2483,66 @@ func quiet(on: bool) -> void:
 	_quiet_hid.clear()
 
 
+# On a ride only danger speaks: the job line, the key prompts and the radio's take go too.
+func _step_ride() -> void:
+	var riding: bool = _busy != null and _busy.riding()
+	if riding == _rode:
+		return
+	_rode = riding
+	_objective.unseen = riding
+	for piece in [_heading, key_glyphs, _corner_chip]:
+		if piece != null:
+			piece.modulate.a = 0.0 if riding or (_quiet and piece == _corner_chip) else 1.0
+
+
+# Standing still for a moment is when a player looks down: the tools and their keys come up then.
+func _step_rest(delta: float) -> void:
+	var speed: float = game.player.planar_velocity().length()
+	if speed > REST_LEAVE_MPS:
+		_still_s = 0.0
+	elif speed < REST_MPS:
+		_still_s += delta
+	ability_bar.resting = _still_s >= REST_AFTER_S and not _engaged
+
+
+# Going and coming have their own limits, so a ball at the bar's edge cannot make it flicker.
+static func bar_behind(ball: Rect2, bar: Rect2, was: bool) -> bool:
+	return ball.has_area() and ball.intersects(bar.grow(BAR_RELEASE if was else 0.0))
+
+
+# The tools have one place. A ball that rolls behind them shows through.
+func _step_bar(delta: float) -> void:
+	_bar_covers = bar_behind(ball_rect(), ability_bar.drawn_rect(), _bar_covers)
+	ability_bar.modulate.a = move_toward(ability_bar.modulate.a, BAR_BEHIND_A if _bar_covers else 1.0, delta / BAR_FADE_S)
+
+
 func _step_toast(delta: float) -> void:
 	if launch_card == null or _toast_row == null:
 		return
+	_step_cards()
 	if not launch_card.showing() and not _held_toast.is_empty():
 		_show_toast(_held_toast)
 		_held_toast = {}
 	if not _after_kit.is_empty() and _toast.is_empty() and not kit_confirming() and not launch_card.showing():
 		_show_toast(_after_kit.pop_front())
-	_keep_event_line(delta)
 	_toast_row.visible = not _toast.is_empty() and not launch_card.showing() and not _quiet
+	if _toast_row.visible and not _take_toast_slot():
+		_toast_row.visible = false
+		_toast["waited"] = float(_toast.get("waited", 0.0)) + delta
+		if _toast["waited"] > TOAST_WAIT and not _toast.has("kit") and not _toast.has("queued"):
+			_toast = {}
+	if _busy != null and not _toast_row.visible:
+		_busy.done(TOAST_KEY)
 	if _toast.is_empty():
 		return
 	if not _toast_row.visible:
 		return
+	_toasts.position.y = maxf(_toast_top(), _heading.position.y + _heading.size.y + PLATE_GAP if _heading.visible else 0.0)
+	# A kit flying in waits for no card, so it stands under one.
+	var presentation = game.get("presentation")
+	var card: Rect2 = presentation.banner.card_rect() if presentation != null and presentation.get("banner") != null else Rect2()
+	if card.has_area():
+		_toasts.position.y = maxf(_toasts.position.y, card.end.y + PLATE_GAP)
 	_toast["left"] -= delta
 	_toast["age"] += delta
 	_toast_row.modulate.a = clampf(minf(_toast["age"] / TOAST_IN, _toast["left"] / TOAST_OUT), 0.0, 1.0)

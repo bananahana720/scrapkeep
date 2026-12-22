@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Sample := preload("res://tests/support/park_sample.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -203,6 +204,8 @@ func _run() -> void:
 	game.ctx.calm = true
 	game.flow.force_warden = false
 	game.player.source = Intent.Scripted.new()
+	# The shipped row is off; this run's copy is switched on as the sample.
+	Sample.switch_on(game.ctx.terrain.map_for(1).park, ["slot_flash_flood"])
 	game.flow.press_start()
 	var park: Dictionary = game.ctx.terrain.maps[0].park
 	var fixture_row: Dictionary = park.event_rows[0].duplicate(true)
@@ -219,7 +222,7 @@ func _run() -> void:
 	Engine.time_scale = 10.0
 	for frame in 4200:
 		await physics_frame
-		var state: Dictionary = handler.active.get("west_wash_flash_flood", {})
+		var state: Dictionary = handler.active.get("slot_flash_flood", {})
 		if not state.is_empty():
 			var phase: String = "telegraph" if state.phase == "telegraph" else "land"
 			if not phases.has(phase):

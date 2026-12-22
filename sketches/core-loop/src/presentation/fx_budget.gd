@@ -17,7 +17,7 @@ const ROWS := {
 	"impact_spray": {"unit": "draws", "owner": "res://src/presentation/impact_spray.gd",
 		"const": "POOL", "worlds": "all", "what": "one MultiMesh of flying chips and sparks per heavy impact"},
 	"pickup_flight": {"unit": "draws", "owner": "res://src/presentation/pickup_flight.gd",
-		"const": "DRAWS", "worlds": "all", "what": "stamped scrap, brass gears and their return trails and glints"},
+		"const": "DRAWS", "worlds": "all", "what": "torn steel scrap and brass cogs flying back to the ball"},
 	"machines": {"unit": "particles", "owner": "res://src/presentation/fx_library.gd",
 		"const": "MACHINE_CEILING", "worlds": "all", "what": "what enemies and bosses throw off (owner machine)"},
 	"dig_pools": {"unit": "particles", "owner": "res://src/presentation/fx_library.gd",
@@ -40,13 +40,11 @@ const ROWS := {
 		"const": "WORD_POOL", "worlds": "all", "what": "KRNK, EJECT and the other machine words"},
 	"landmark_beam": {"unit": "draws", "owner": "res://src/presentation/landmark_beam.gd",
 		"read": "beam_layers", "worlds": "all", "what": "the ancient beam's core and veil cylinders"},
-	"still_quads": {"unit": "draws", "owner": "res://src/presentation/world_fx/world_fx_specs.gd",
-		"read": "still_quads", "worlds": "all", "what": "still quads a set carries (the dam spray's rainbow); counted in every world as an upper bound"},
 	"water_mist": {"unit": "draws", "owner": "res://src/presentation/spillway_scenery.gd",
 		"read": "one", "worlds": "water", "what": "the falls' mist cards, batched into one mesh per scenery build"},
 	"sable_charge": {"unit": "particles", "owner": "res://src/presentation/charge_halo.gd",
 		"const": "SPARKS", "more": {"draws": "DRAWS"}, "worlds": "all",
-		"what": "Sable's charge sparks; the halo and its release rings are DRAWS (owner player_fx)"},
+		"what": "Sable's charge sparks; the halo is DRAWS (owner player_fx)"},
 	"rivet_fire": {"unit": "draws", "owner": "res://src/presentation/player_fx.gd",
 		"const": "RIVET_DRAWS", "more": {"nodes": "CASINGS"}, "worlds": "all",
 		"what": "Rivet's muzzle flashes and spent casings, one MultiMesh each; CASINGS alive at most"},
@@ -85,11 +83,6 @@ static func ceiling(id: String) -> int:
 			return THERMAL_VIEWS
 		"beam_layers":
 			return BEAM_LAYERS
-		"still_quads":
-			var n := 0
-			for set_id in Specs.EXTRAS:
-				n += (Specs.EXTRAS[set_id] as Array).size()
-			return n
 		"one":
 			return 1
 	return 0

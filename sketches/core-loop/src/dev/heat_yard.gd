@@ -4,6 +4,7 @@ extends Node3D
 # Nothing here ships in a park.
 
 const HeatWorks := preload("res://src/world/heat_works.gd")
+const GRAIN := preload("res://assets/textures/pbr/w1_concrete_normal.png")
 
 const UP_M := 420.0
 const GREY := Color(0.42, 0.42, 0.44)
@@ -319,6 +320,11 @@ static func _paint(color: Color, glow: float) -> StandardMaterial3D:
 	var look := StandardMaterial3D.new()
 	look.albedo_color = color
 	look.roughness = 0.5
+	# Scanned plaster grain, laid on from three sides, so that a cube is a thing and not a hole in the picture.
+	look.normal_enabled = true
+	look.normal_texture = GRAIN
+	look.uv1_triplanar = true
+	look.uv1_scale = Vector3.ONE * 0.5
 	if color.a < 1.0:
 		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if glow > 0.0:

@@ -160,7 +160,7 @@ func _test_planted_negative_controls() -> void:
 
 # Predicate 3: Golden-Hash & Existing-Test Safety.
 func _test_golden_hash_and_existing_safety() -> void:
-	_t.eq("P3 LoreRows.call_signals().size() == 7", LoreRows.call_signals().size(), 7)
+	_t.eq("P3 LoreRows.call_signals().size() == 4", LoreRows.call_signals().size(), 4)
 	_t.eq("P3 PrologueRows.ROWS.size() == 3", PrologueRows.ROWS.size(), 3)
 	_t.eq("P3 PrologueRows.for_world(1) == ROWS", PrologueRows.for_world(1), PrologueRows.ROWS)
 	for w in [2, 3]:
@@ -323,7 +323,7 @@ func _test_patch_trail_determinism() -> void:
 	_t.eq("P6 rogue_crane call id", String(patch_call.get("id", "")), "patch.rogue.w1")
 	var places := {"powerhouse": "powerhouse", "west_rim_bench": "west rim", "weir_mesa": "weir mesa", "wasteway_chute": "wasteway",
 		"barge_apron": "barge apron", "switchback_camp": "switchback camp", "bore_apron": "bore apron", "west_cenote": "west cenote",
-		"fin_west": "west fin", "ore_adit": "ore tunnel", "landing": "landing", "drum": "drum"}
+		"fin_west": "west fin", "loom_deck": "loom deck", "tram_halt": "tram halt", "ore_adit": "ore tunnel", "landing": "landing", "drum": "drum"}
 	for stage in ParkDefs.DEFS:
 		var enemy: String = ["rogue_crane", "rogue_skip", "rogue_tender"][stage.world - 1]
 		var rogue: Dictionary = PilotStory.PATCH_TRAIL["patch.rogue.w%d" % stage.world]

@@ -4,15 +4,16 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const PartCard := preload("res://src/ui/part_card.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # The FIRST-TIMER lessons (ui/first_steps.gd) on a fresh profile:
-#   - the drive keys show at the ball on the drop with the word DRIVE, and say so on the bus;
+#   - the drive keys show at the ball on the drop, as keys and no word, and say so on the bus;
 #   - a chosen part waits for Drive and the crew. A field pickup rides above the ball's top edge, clear
 #     of the drive row, of the ball verbs' row at the same height and of the aim reticle;
 #   - DRIVE_LEARNED seconds of steering takes them down and counts one use; three uses retire them;
-#   - a staggered Warden shows Space Ctrl SLAM on the ground and Ctrl SLAM alone in the air;
+#   - a staggered Warden shows the keys Space and Ctrl on the ground, and Ctrl alone in the air;
 #   - a slam at the open core counts, one far from it does not, three retire the lesson, and the
 #     count persists.
 
@@ -23,8 +24,42 @@ const NAME_CLEAR := 16.0
 class OpenCore:
 	extends Node3D
 
+	var mount_driver = null
+
 	func staggered() -> bool:
 		return true
+
+
+class PlateStub:
+	extends Node
+
+	var at := Vector3.ZERO
+	var state := "intact"
+
+	func ids() -> Array[String]:
+		return ["crate", "plate"]
+
+	func break_by_of(id: String) -> String:
+		return "slam" if id == "plate" else "any"
+
+	func state_of(_id: String) -> String:
+		return state
+
+	func bounds_of(_id: String) -> AABB:
+		return AABB(at - Vector3(2.5, 0.12, 2.5), Vector3(5.0, 0.24, 5.0))
+
+
+class HoistStub:
+	extends RefCounted
+
+	var what := "skip"
+	var at := Vector3.ZERO
+
+	func machine_runs() -> bool:
+		return true
+
+	func plate_targets(_warden) -> Array:
+		return [{"what": what, "at": at}]
 
 
 var _game
@@ -67,7 +102,7 @@ func _physics_process(_delta: float) -> bool:
 	var lessons = _game.hud.first_steps
 	var profile = _game.hud.profile
 	lessons.step(0.016)
-	_report("drive shows on the drop", "roll" in lessons.shown_ids() and "DRIVE" in _words(lessons) and "roll" in _prompts,
+	_report("drive shows on the drop", "roll" in lessons.shown_ids() and _words(lessons).size() == 4 and "roll" in _prompts,
 		"shown %s, words %s, prompts %s" % [lessons.shown_ids(), _words(lessons), _prompts])
 	var ball_x: float = _game.camera.cam.unproject_position(_game.player.shown_position()).x
 	var placed: Array = lessons._placements()
@@ -87,6 +122,13 @@ func _physics_process(_delta: float) -> bool:
 	_report("the starter badge keeps the pickup flare off the reticle", fitted == before, str(effects))
 	_game.run.add_part("rivet_plating", "pickup")
 	_report("a field pickup still fires its flare", int(effects.get("part_gained", 0)) == fitted + 1, str(effects))
+	_game.hud._process(0.0)
+	_report("a pickup during the driving lesson puts no name card over it", not _game.hud.part_name.visible,
+		"showing %s" % _game.ctx.screen_busy.showing())
+	# Where the name sits when it is up, against the lesson's rows as they stood.
+	_game.ctx.screen_busy.drop_all()
+	_game.ctx.screen_busy.claim("hud:part", ScreenBusy.Rank.VICTORY)
+	_game.hud.part_name.show_part("rivet_plating")
 	_game.hud._process(0.0)
 	var name_rect: Rect2 = _game.hud.part_name.rect()
 	_report("a part's name rides above the ball, clear of the prompts beside it",
@@ -146,9 +188,28 @@ func _physics_process(_delta: float) -> bool:
 	_game.player.state.grounded = false
 	lessons.step(0.016)
 	var airborne := _words(lessons)
-	_report("the open core teaches the slam", "slam" in lessons.shown_ids() and grounded == ["Space", "Ctrl", "SLAM"]
-		and airborne == ["Ctrl", "SLAM"] and "slam" in _prompts,
+	_report("the open core teaches the slam", "slam" in lessons.shown_ids() and grounded == ["Space", "Ctrl"]
+		and airborne == ["Ctrl"] and "slam" in _prompts,
 		"ground %s, air %s, prompts %s" % [grounded, airborne, _prompts])
+	var hoist := HoistStub.new()
+	var ball: Vector3 = _game.player.shown_position()
+	core.mount_driver = hoist
+	core.global_position = ball + Vector3(lessons.SKIP_LESSON_REACH * 2.0, 0.0, 0.0)
+	hoist.at = ball + Vector3(lessons.SKIP_LESSON_REACH + 5.0, 0.0, 0.0)
+	lessons.step(0.016)
+	var far_off: bool = "slam" in lessons.shown_ids()
+	hoist.at = ball + Vector3(lessons.SKIP_LESSON_REACH - 5.0, 0.0, 0.0)
+	lessons.step(0.016)
+	_report("a skip in reach teaches the slam, and an open core on that machine does not", not far_off and "slam" in lessons.shown_ids() and not lessons.core_open(),
+		"far %s, near %s, core open %s" % [far_off, lessons.shown_ids(), lessons.core_open()])
+	core.global_position = ball + Vector3(-5.0, 0.0, 0.0)
+	lessons.step(0.016)
+	_report("no slam keys on the Warden's side of the skip", not "slam" in lessons.shown_ids(), "shown %s" % [lessons.shown_ids()])
+	core.global_position = ball + Vector3(lessons.SKIP_LESSON_REACH * 2.0, 0.0, 0.0)
+	hoist.what = "ram"
+	lessons.step(0.016)
+	_report("a machine that asks for a ram shows no slam keys", not "slam" in lessons.shown_ids(), "shown %s" % [lessons.shown_ids()])
+	core.mount_driver = null
 	_game.events.slammed.emit(core.global_position + Vector3(lessons.SLAM_REACH + 1.0, 0.0, 0.0), 1.0, 1.0)
 	var far_uses: int = profile.uses("slam")
 	for i in 3:
@@ -163,9 +224,43 @@ func _physics_process(_delta: float) -> bool:
 	var reread := UiProfile.new(_game.storage_dir)
 	_report("persisted", reread.uses("roll") == 3 and reread.uses("slam") == 3,
 		"a profile read back holds roll %d, slam %d (a slam with no open core adds none)" % [reread.uses("roll"), reread.uses("slam")])
+	_plate_lesson(lessons)
 	print("first_steps_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
 	return true
+
+
+# A plate only a slam breaks: its key stands at the far edge, and only for a ball in the air above it.
+func _plate_lesson(lessons) -> void:
+	var kept: Dictionary = lessons.profile.glyph_uses.duplicate()
+	var pieces = _game.ctx.destructibles
+	lessons.profile.glyph_uses["slam"] = 0
+	_game.flow.warden = null
+	var stub := PlateStub.new()
+	var ball: Vector3 = _game.player.shown_position()
+	var ahead: Vector3 = (-_game.camera.cam.global_basis.z * Vector3(1.0, 0.0, 1.0)).normalized()
+	stub.at = ball + ahead * 8.0 + Vector3.DOWN * 3.0
+	_game.ctx.destructibles = stub
+	_game.player.state.grounded = false
+	lessons.step(0.016)
+	var key: Vector3 = lessons.shown[0]["world"] if "slam" in lessons.shown_ids() else Vector3.INF
+	_report("the slam key stands past the cracked plate, for a ball in the air", key.is_finite()
+		and (key - stub.at).dot(ahead) > 2.4 and _words(lessons) == ["Ctrl"], "plate %s, key %s, words %s" % [stub.at, key, _words(lessons)])
+	_game.player.state.grounded = true
+	lessons.step(0.016)
+	var rolling: bool = "slam" in lessons.shown_ids()
+	_game.player.state.grounded = false
+	stub.state = "shattered"
+	lessons.step(0.016)
+	_report("not on the ground, and not once the plate is broken", not rolling and not "slam" in lessons.shown_ids(), "rolling %s, broken %s" % [rolling, lessons.shown_ids()])
+	# A saved count only rises, so count on from one above the file's.
+	lessons.profile.glyph_uses["slam"] = 5
+	_game.events.slammed.emit(stub.at, 1.0, 1.0)
+	_report("a slam on it counts", lessons.profile.uses("slam") == 6, "%d" % lessons.profile.uses("slam"))
+	_game.ctx.destructibles = pieces
+	stub.free()
+	lessons.profile.glyph_uses.clear()
+	lessons.profile.glyph_uses.merge(kept)
 
 
 func _starting_part(lessons) -> void:
@@ -182,18 +277,18 @@ func _starting_part(lessons) -> void:
 	_report("the selected picture confirms in the stage badge without growing the heading", shown != null
 		and shown.atlas == picked.atlas and shown.region == picked.region and banner.extent() == old_size
 		and banner.drawn_words() == heading and not heading.is_empty(), str(heading))
-	_report("the selected part waits off the ball and out of Drive's way",
-		not _game.hud.part_name.visible and kit.view.card.is_empty() and gate.showing() == "" and key in gate.waiting(),
+	_report("the selected part raises no card of its own: the stage badge confirms it",
+		not _game.hud.part_name.visible and kit.view.card.is_empty() and not key in gate.waiting(),
 		"part %s, showing %s, waiting %s" % [_game.hud.part_name.text, gate.showing(), gate.waiting()])
 	lessons.step(lessons.DRIVE_LEAD)
 	gate.step(gate.FIND_HOLD)
 	kit.advance(0.01)
-	_report("the field kit cannot slip in between Drive and the crew's first frame",
-		not lessons.drive_leads() and crew.reading() and kit.view.card.is_empty() and not gate.may_show("part:long_barrel"),
-		"crew %.3f, showing %s" % [crew.clock, gate.showing()])
+	_report("and none slips in between Drive and the crew's first frame",
+		not lessons.drive_leads() and crew.reading() and kit.view.card.is_empty(), "crew %.3f, showing %s" % [crew.clock, gate.showing()])
 	crew.stop_all()
+	gate.step(gate.FIND_HOLD)
 	kit.advance(0.01)
-	_report("the part still arrives after the crew finishes", gate.showing() == key and not kit.view.card.is_empty(),
+	_report("nor after the crew finishes", kit.view.card.is_empty() and not _game.presentation.banner.has_queued("part:long_barrel"),
 		"showing %s, waiting %s" % [gate.showing(), gate.waiting()])
 	banner.show_stage(_game.ctx.stages, _game.run.stage, Color.WHITE, "")
 	_report("the next heading clears the fitted badge", banner.starter_mark() == null, str(banner.drawn_words()))

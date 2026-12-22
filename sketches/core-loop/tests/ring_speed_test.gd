@@ -278,7 +278,26 @@ func _check_badge_bounds() -> void:
 			"rect=%s topper_y=%.1f" % [hidden_rect, cam.unproject_position(at + Vector3.UP * topper_y).y])
 		sv.queue_free()
 	await process_frame
+	_badge_keeps_off_cards()
 	_finish()
+
+
+# The price badge is drawn over the HUD, so it steps off any card, and a card never hides it.
+func _badge_keeps_off_cards() -> void:
+	var screen := Vector2(1600.0, 900.0)
+	var want := Rect2(700.0, 200.0, 180.0, 60.0)
+	var clear: Dictionary = Fabricators.beside_cards(want, screen, [Rect2(20.0, 600.0, 300.0, 80.0)], 0)
+	_report("badge stays put with no card in the way", clear["rect"] == want and clear["side"] == 0, str(clear))
+	var card := Rect2(650.0, 150.0, 300.0, 120.0)
+	var moved: Dictionary = Fabricators.beside_cards(want, screen, [card], 0)
+	var spot: Rect2 = moved["rect"]
+	_report("badge steps off a card", spot.has_area() and not spot.intersects(card) and Rect2(Vector2.ZERO, screen).encloses(spot), str(moved))
+	var past := Rect2(Vector2(want.position.x, card.end.y + 10.0), want.size)
+	var held: Dictionary = Fabricators.beside_cards(past, screen, [card], int(moved["side"]))
+	var fresh: Dictionary = Fabricators.beside_cards(past, screen, [card], 0)
+	_report("badge holds its side until well clear", held["side"] != 0 and fresh["side"] == 0, "held %s, fresh %s" % [held, fresh])
+	var whole: Dictionary = Fabricators.beside_cards(want, screen, [Rect2(Vector2.ZERO, screen)], 0)
+	_report("badge hides under a card that takes the whole screen", not (whole["rect"] as Rect2).has_area(), str(whole))
 
 
 func _planar() -> float:

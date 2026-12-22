@@ -10,6 +10,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
+const OwnFx := preload("res://src/presentation/own_fx.gd")
 
 const MODEL_DIR := "res://assets/models/companion/assembled/"
 const PART_DIR := "res://assets/models/companion/"
@@ -24,8 +25,13 @@ const HALO_ENERGY := {"empty": 0.15, "full": 3.0}
 const WORD_LIFE := 0.7
 const WORD_SIZE := 0.012
 const HULL_LIFT := 0.51
-const SIDE := 2.0
-const BEHIND := 0.8
+const SIDE := 2.3
+# Past the ball as the player sees it, so it never stands in front of the floor marks.
+const BEYOND := 0.9
+# Smaller than its mark scale: a companion, not a second ball.
+const SHOWN_SIZE := 0.62
+const DUCKED_SIZE := 0.6
+const SIDE_HOLD_S := 1.0
 const FOLLOW_RATE := 8.0
 const TURN_RATE := 6.0
 const MOVING_SPEED := 1.0
@@ -48,6 +54,9 @@ var _key := ""
 var _model: Node3D
 var _anim: AnimationPlayer
 var _heading := Vector3.FORWARD
+var _aside := 1.0
+var _aside_held := 0.0
+var _duck := false
 var _snap := true
 var _moving := false
 var _primed := false
@@ -773,7 +782,7 @@ func _follow(delta: float) -> void:
 		_chirp_lean = maxf(0.0, _chirp_lean - delta * 2.6)
 		_cheer_impulse = maxf(0.0, _cheer_impulse - delta * 2.4)
 		_startle_impulse = maxf(0.0, _startle_impulse - delta * 3.2)
-	var target := ball - _heading * BEHIND + right * SIDE * _grown
+	var target := _beside(delta, ball, right)
 	target.y = ball.y - Tuning.RADIUS + HULL_LIFT + _bob_offset
 	if _snap:
 		global_position = target
@@ -791,6 +800,34 @@ func _follow(delta: float) -> void:
 			_play(_state)
 
 
+# Where the player is looking: at the ball's side and a little past it. A warning under it
+# sends it to the other side, or, with both sides taken, makes it small until there is room.
+func _beside(delta: float, ball: Vector3, right: Vector3) -> Vector3:
+	var cam := get_viewport().get_camera_3d()
+	var across := right
+	var away := _heading
+	if cam != null:
+		across = Vector3(cam.global_basis.x.x, 0.0, cam.global_basis.x.z).normalized()
+		away = Vector3(-cam.global_basis.z.x, 0.0, -cam.global_basis.z.z).normalized()
+	var spot := func(side: float) -> Vector3: return ball + across * side * SIDE + away * BEYOND
+	_aside_held = maxf(0.0, _aside_held - delta)
+	_duck = false
+	if cam != null and OwnFx.under_warning(_screen_patch(cam, spot.call(_aside))):
+		if OwnFx.under_warning(_screen_patch(cam, spot.call(-_aside))):
+			_duck = true
+		elif _aside_held <= 0.0:
+			_aside = -_aside
+			_aside_held = SIDE_HOLD_S
+	return spot.call(_aside)
+
+
+func _screen_patch(cam: Camera3D, at: Vector3) -> Rect2:
+	if cam.is_position_behind(at):
+		return Rect2()
+	var middle := cam.unproject_position(at)
+	return Rect2(middle, Vector2.ZERO).grow(middle.distance_to(cam.unproject_position(at + cam.global_basis.x * HALO_RADIUS * _grown)))
+
+
 # Only scale the drawing. Keep the leash, mark growth and assist origin.
 func _picture_scale(ball: Vector3) -> float:
 	var cam := get_viewport().get_camera_3d()
@@ -801,7 +838,7 @@ func _picture_scale(ball: Vector3) -> float:
 	if pod.length_squared() < 0.001:
 		return 0.001
 	var across := (eye - eye.project(pod)).length()
-	var size := minf(_grown, 0.12 * maxf(0.0, -eye.z))
+	var size := minf(_grown * SHOWN_SIZE, 0.08 * maxf(0.0, -eye.z)) * (DUCKED_SIZE if _duck else 1.0)
 	var clear := maxf(smoothstep(1.0, 2.0, across), smoothstep(0.0, 1.0, pod.z - eye.z))
 	return maxf(0.001, size * clear * smoothstep(2.5, 5.0, -eye.z))
 

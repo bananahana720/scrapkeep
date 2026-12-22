@@ -5,7 +5,7 @@ const Metal := preload("res://src/presentation/pickup_metal.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const SHADER := preload("res://assets/shaders/pickup_flight.gdshader")
 
-const DRAWS := 3
+const DRAWS := 2
 const PACKETS := 5
 const PER_KIND := 4
 const GATHER := 0.10
@@ -17,8 +17,6 @@ const STAGGER := 0.070
 const REVEAL_GAP := 0.115
 const LAUNCH_WINDOW := 0.65
 const LAUNCH_REACH := 10.0
-const GLINT := 0.102
-const TRAIL := 0.135
 
 
 class Packet:
@@ -36,7 +34,7 @@ class Packet:
 
 	func lifetime() -> float:
 		var last_rank := maxi(scrap * 2 - 2, cogs * 2 - 1)
-		return THROW + RETURN + catch_delay + last_rank * STAGGER + GLINT
+		return THROW + RETURN + catch_delay + last_rank * STAGGER
 
 
 var _packets: Array[Packet] = []
@@ -46,12 +44,9 @@ var _delays := PackedFloat32Array()
 var _serial := 0
 var _plates: MultiMesh
 var _gears: MultiMesh
-var _traces: MultiMesh
-var _trace_count := 0
 var _next_change := 0.0
 var _origins := PackedVector4Array()
 var _metal: ShaderMaterial
-var _trail: ShaderMaterial
 
 
 func _init() -> void:
@@ -60,27 +55,18 @@ func _init() -> void:
 	_origins.resize(PACKETS)
 	_fans.resize(PACKETS)
 	_delays.resize(PACKETS)
-	_metal = _finish(-1)
-	_trail = _finish(-2)
-	var ribbon := QuadMesh.new()
-	ribbon.subdivide_depth = 7
-	# Both a trailing ribbon and a glint can be visible as each part lands.
-	_traces = _batch("Traces", ribbon, PACKETS * PER_KIND * 4, _trail)
-	_plates = _batch("Plates", Metal.plate(), PACKETS * PER_KIND, _metal)
-	_gears = _batch("Gears", Metal.cog(), PACKETS * PER_KIND, _metal)
+	_metal = ShaderMaterial.new()
+	_metal.shader = SHADER
+	# Under every warning's line.
+	_metal.render_priority = -1
+	_metal.set_shader_parameter("timing", Vector4(THROW, RETURN, LAUNCH_STEP, STAGGER))
+	_metal.set_shader_parameter("ball_radius", Tuning.RADIUS)
+	_plates = _batch("Plates", Metal.scrap(), PACKETS * PER_KIND)
+	_gears = _batch("Gears", Metal.cog(), PACKETS * PER_KIND)
 	hide()
 
 
-func _finish(priority: int) -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = SHADER
-	material.render_priority = priority
-	material.set_shader_parameter("timing", Vector4(THROW, RETURN, LAUNCH_STEP, STAGGER))
-	material.set_shader_parameter("catch_fx", Vector3(GLINT, TRAIL, Tuning.RADIUS))
-	return material
-
-
-func _batch(label: String, mesh: Mesh, capacity: int, material: ShaderMaterial) -> MultiMesh:
+func _batch(label: String, mesh: Mesh, capacity: int) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -95,7 +81,7 @@ func _batch(label: String, mesh: Mesh, capacity: int, material: ShaderMaterial) 
 	node.name = label
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.multimesh = mm
-	node.material_override = material
+	node.material_override = _metal
 	add_child(node)
 	return mm
 
@@ -207,7 +193,6 @@ func clear() -> void:
 	_next_change = 0.0
 	_plates.visible_instance_count = 0
 	_gears.visible_instance_count = 0
-	_traces.visible_instance_count = 0
 	hide()
 
 
@@ -230,17 +215,14 @@ func step(delta: float, ball: Vector3, view: Basis, governed: Vector3) -> void:
 		var reach := 4.0 if group.origin == group.receipt else 8.0
 		var from := (group.origin - ball).limit_length(reach) + Vector3.UP * 0.25
 		_origins[i] = Vector4(from.x, from.y, from.z, group.age)
-	var finish := Vector4(FlashGuard.info(governed.x), governed.y, FlashGuard.alpha(governed.x), FlashGuard.whiten(1.0))
+	var finish := Vector2(FlashGuard.info(governed.x), governed.y)
 	_metal.set_shader_parameter("flights", _origins)
-	_trail.set_shader_parameter("flights", _origins)
 	_metal.set_shader_parameter("finish", finish)
-	_trail.set_shader_parameter("finish", finish)
 
 
-# Between launches, catches and glint expiries only the handfuls' origins and clocks change.
+# Between launches and catches only the handfuls' origins and clocks change.
 func _repack() -> void:
 	_next_change = INF
-	_trace_count = 0
 	var plates := 0
 	var gears := 0
 	for i in range(_packets.size() - 1, -1, -1):
@@ -254,12 +236,9 @@ func _repack() -> void:
 			if _piece(i, j * 2 + 1, _gears, gears):
 				gears += 1
 	_metal.set_shader_parameter("fans", _fans)
-	_trail.set_shader_parameter("fans", _fans)
 	_metal.set_shader_parameter("delays", _delays)
-	_trail.set_shader_parameter("delays", _delays)
 	_plates.visible_instance_count = plates
 	_gears.visible_instance_count = gears
-	_traces.visible_instance_count = _trace_count
 
 
 func _piece(packet: int, rank: int, mesh: MultiMesh, slot: int) -> bool:
@@ -269,18 +248,11 @@ func _piece(packet: int, rank: int, mesh: MultiMesh, slot: int) -> bool:
 		_next_change = minf(_next_change, launch)
 		return false
 	var arrival := THROW + RETURN + group.catch_delay + rank * STAGGER - group.age
-	if arrival <= -GLINT:
+	if arrival <= 0.0:
 		return false
 	# Signed lanes keep the plates on the left and brass on the right, even
 	# through a camera turn. Successive pairs catch progressively wider.
 	var lane := (0.17 + 0.24 * (rank >> 1) + 0.08 * cos(group.turn)) * (-1.0 if rank % 2 == 0 else 1.0)
-	_stamp(_traces, _trace_count, Color(2.0, packet, rank, lane))
-	_trace_count += 1
-	if arrival <= 0.0:
-		_next_change = minf(_next_change, arrival + GLINT)
-		_stamp(_traces, _trace_count, Color(3.0, packet, rank, lane))
-		_trace_count += 1
-		return false
 	_next_change = minf(_next_change, arrival)
 	_stamp(mesh, slot, Color(rank % 2, packet, rank, lane))
 	return true

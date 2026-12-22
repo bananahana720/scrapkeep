@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Target := preload("res://src/boss/boss_target.gd")
@@ -50,6 +51,7 @@ static func reset_for_tests() -> void:
 	scooter_path = SCOOTER_MODEL
 	_phase_mesh_cache.clear()
 	_cutaway_mat = null
+	_claims.clear()
 
 
 static func _cutaway_material() -> StandardMaterial3D:
@@ -180,6 +182,7 @@ func _build_hull(boss) -> void:
 	_deck.name = "Suspension"
 	add_child(_deck)
 	hull = Target.new()
+	hull.set_meta("head", "brindle")
 	hull.setup(boss, "hull", "hull", HULL, Vector2(6.0, 3.0))
 	hull.position = Vector3.UP * HULL.y * 0.5
 	add_child(hull)
@@ -600,9 +603,6 @@ func brace_cranes(port, starboard, delta: float) -> void:
 	var reduced := _reduced_motion()
 	_scorches[0].trace(port, delta, reduced)
 	_scorches[1].trace(starboard, delta, reduced)
-	var ring: Node = hull.get_node_or_null("WardenRing")
-	if ring != null:
-		ring.yield_to_sweep(maxf(CraneBoom.sweep_weight(port), CraneBoom.sweep_weight(starboard)))
 	var calm := reduced or _staggered
 	var bowed := _breach.spread if _breach != null and not reduced and _phase == 1 and delta > 0.0 else 0.0
 	_buckle = _breach.recoil() if _breach != null and not reduced and delta > 0.0 else 0.0
@@ -921,6 +921,11 @@ func trigger_strike_flash(color := Palette.HAZARD, duration := 0.22) -> void:
 	_strike_flash_duration = maxf(0.05, duration * (0.75 if FlashGuard.on else 1.0))
 	_strike_flash_left = _strike_flash_duration
 	_apply_strike_flash(1.0)
+
+
+# Its blow cost the ball something: the red light stays, so the eye finds who it was.
+func hold_strike_light(seconds: float) -> void:
+	trigger_strike_flash(Palette.HAZARD, seconds)
 
 
 func strike_flashing() -> bool:
@@ -1606,6 +1611,7 @@ static func dress_scooter(parent: Node3D) -> AnimationPlayer:
 
 static var _ahead := {}
 static var _ahead_reads := {}
+static var _claims := {}
 static var _dressing := {}
 
 
@@ -1620,13 +1626,12 @@ static func warm(views_only := false) -> bool:
 			elif AppShell.headless():
 				_ahead_reads[path] = load(path)
 			else:
-				var status := ResourceLoader.load_threaded_get_status(path)
-				if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-					ResourceLoader.load_threaded_request(path)
+				if not _claims.has(path):
+					BackgroundLoads.claim(_claims, path)
 					return false
-				if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 					return false
-				_ahead_reads[path] = ResourceLoader.load_threaded_get(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+				_ahead_reads[path] = BackgroundLoads.take_claimed(_claims, path)
 			return false
 		if not _dressing.has(path):
 			var scene := BossModel.load_scene(path, false)
@@ -1660,6 +1665,7 @@ static func drop_ahead() -> void:
 			scene.free()
 	_ahead.clear()
 	_ahead_reads.clear()
+	BackgroundLoads.drop_claims(_claims)
 	for entry in _dressing.values():
 		if is_instance_valid(entry.scene):
 			entry.scene.free()

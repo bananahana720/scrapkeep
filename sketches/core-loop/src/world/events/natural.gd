@@ -473,6 +473,10 @@ func handle(action: String, row: Dictionary, ctx: Dictionary) -> void:
 			if row.kind in ["collapse", "cave_in"]:
 				var fill_s := maxf(0.0, float(row.effect.fill_s))
 				_advance_collapse(row, clampf(state.elapsed_s / fill_s, 0.0, 1.0) if fill_s > 0.0 else 1.0)
+			# Water on its way out warns of nothing and pushes nothing.
+			if ctx.get("draining", false):
+				state.mark.hide()
+				return
 			_hazard(row, state, ctx)
 		"end":
 			_end(row)
@@ -733,9 +737,8 @@ func _strike_ball(row: Dictionary, ball: Vector3) -> void:
 	var amount := maxi(0, ceili(float(row.effect.get("damage", 0.0))))
 	var taken: int = world.ctx.run.lose_scrap(amount, ball, row.kind)
 	if taken < amount or amount == 0:
-		var velocity: Vector3 = world.ctx.player.state.velocity
-		velocity.y = maxf(velocity.y, float(KINDS[row.kind].lift_mps))
-		world.ctx.player.set_velocity_now(velocity, "natural_event")
+		var rise: float = world.ctx.player.state.velocity.y
+		world.ctx.player.shove(Vector3.UP * maxf(0.0, float(KINDS[row.kind].lift_mps) - rise))
 
 
 func _seek(row: Dictionary, state: Dictionary, ctx: Dictionary) -> void:

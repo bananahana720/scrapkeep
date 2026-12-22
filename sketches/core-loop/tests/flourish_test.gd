@@ -119,9 +119,9 @@ func _ticket_timing(player) -> void:
 
 func _rows() -> void:
 	for id in Rows.ROWS:
-		_t.check("01 %s full form within %s s" % [id, Rows.MAX_SECONDS], Rows.length(id, false) > 0.0 and Rows.length(id, false) <= Rows.MAX_SECONDS,
+		_t.check("01 %s full form within %s s" % [id, Rows.cap(id, false)], Rows.length(id, false) > 0.0 and Rows.length(id, false) <= Rows.cap(id, false),
 			"%.2f s" % Rows.length(id, false))
-		_t.check("02 %s short form within %s s" % [id, Rows.MAX_SHORT_SECONDS], Rows.length(id, true) > 0.0 and Rows.length(id, true) <= Rows.MAX_SHORT_SECONDS,
+		_t.check("02 %s short form within %s s" % [id, Rows.cap(id, true)], Rows.length(id, true) > 0.0 and Rows.length(id, true) <= Rows.cap(id, true),
 			"%.2f s" % Rows.length(id, true))
 		var bad: Array = []
 		for form in ["full", "short"]:
@@ -175,12 +175,12 @@ func _named_once() -> void:
 
 
 func _seeds() -> void:
-	_t.eq("20 the same seed gives the same words", Rows.resolve("spillway_clear", false, 7), Rows.resolve("spillway_clear", false, 7))
+	_t.eq("20 the same seed gives the same words", Rows.resolve("rivet_freed", false, 7), Rows.resolve("rivet_freed", false, 7))
 	var seen := {}
 	for s in 16:
-		seen[Rows.resolve("spillway_clear", false, s)[2].text] = true
-	_t.check("21 sixteen seeds show more than one crew-log line", seen.size() > 1, "%d distinct" % seen.size())
-	var piece: Dictionary = Rows.resolve("rivet_freed", false, 3)[1]
+		seen[Rows.resolve("rivet_freed", false, s)[0].texts[1]] = true
+	_t.check("21 sixteen seeds show more than one panel line", seen.size() > 1, "%d distinct" % seen.size())
+	var piece: Dictionary = Rows.resolve("rivet_freed", false, 3)[0]
 	_t.check("22 every panel resolves to a line", piece.texts.size() == 3 and piece.texts.all(func(x): return x is String and x != ""), str(piece.texts))
 
 
@@ -203,23 +203,32 @@ func _caption_arrow(player, size: Vector2) -> void:
 	var home := Vector2(view.position.x, caption.get_center().y)
 	var cam: Camera3D = _game.camera.cam
 	var target := cam.project_position(centre + (home - centre) * 1.5, 20.0)
-	marks.note_incoming("dome_lightning", 6.0, target)
+	# One lamp stands at the edge, and it is the goal's: so the goal itself is put there.
+	var warden: Node3D = _game.flow.warden
+	var stood := warden.global_position
+	warden.global_position = target
 	var heading := (home - centre).normalized()
 	var arrows: Array = marks.markers(size).filter(func(row):
-		return row.get("icon") == "obj_event" and row.has("dir") and row.dir.dot(heading) > 0.999999)
-	marks.note_incoming("dome_lightning", 0.0, target)
-	if not _t.eq("A warning aimed through a shift note remains on the edge", arrows.size(), 1):
+		return row.has("dir") and row.dir.dot(heading) > 0.999999)
+	warden.global_position = stood
+	if not _t.eq("The goal's lamp aimed through a shift note remains on the edge", arrows.size(), 1):
 		return
 	var arrow: Dictionary = arrows.front()
 	var home_box := EdgeMarkers.edge_footprint(home, arrow.dir, arrow.size)
 	var actual := EdgeMarkers.edge_footprint(arrow.at, arrow.dir, arrow.size)
-	_t.check("The offscreen warning clears the visible shift note", home_box.intersects(caption) and not actual.intersects(caption),
+	_t.check("The goal's lamp clears the visible shift note", home_box.intersects(caption) and not actual.intersects(caption),
 		"note %s, home %s, drawn %s" % [caption, home_box, actual])
 
 
 func _live(player) -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
+	# A run opens with the ball falling in, and nothing new comes up in flight: these checks are about
+	# the card, so the ball is held at rest.
+	_game.player.set_frozen(true)
+	_game.player.set_physics_process(false)
+	_game.player.state.grounded = true
+	_game.player.state.velocity = Vector3.ZERO
 	await _frames(3)
 	_t.check("40 a fresh run's stage 1 entry plays cold_open", player.playing and player.id == "cold_open", "%s %s" % [player.playing, player.id])
 	_t.check("41 first play is the full form", not player.short, "short %s" % player.short)
@@ -230,6 +239,10 @@ func _live(player) -> void:
 	var gate = _game.ctx.screen_busy
 	_t.check("a hidden crew line leaves discovery chimes free", not gate.opening_line.call())
 	lessons.step(lessons.DRIVE_LEAD + 0.05)
+	await _frames(2)
+	_t.check("the crew line waits behind the stage card", gate.showing() == "hud:launch" and not player.live_nodes()[0].is_visible_in_tree(),
+		"holder '%s'" % gate.showing())
+	_game.hud.launch_card.hide()
 	await _frames(2)
 	player.advance(1.6)
 	await _frames(1)

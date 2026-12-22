@@ -1,6 +1,6 @@
 extends "res://src/world/camp_salvage_mesh.gd"
 
-const Layout := preload("res://src/world/camp_layout.gd")
+const Layout := preload("res://src/world/camp_fair_layout.gd")
 const Banks := preload("res://src/world/camp_banks.gd")
 const Crossing := preload("res://src/world/camp_crossing.gd")
 const HONEY := Color("ffad42")
