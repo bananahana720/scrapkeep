@@ -2600,6 +2600,48 @@ func hold_off_warden_line(seconds: float) -> void:
 	_line_hold_off = maxf(_line_hold_off, seconds)
 
 
+func _swing_pump(target, delta: float) -> void:
+	var driver = target.mount_driver
+	var pilot = game.player
+	var ball: Vector3 = pilot.shown_position()
+	var mark: Vector3 = driver.core_point() if target.staggered() else driver.grip_point()
+	var to := Vector3(mark.x - ball.x, 0.0, mark.z - ball.z)
+	var distance := to.length()
+	_harpoon_commit = false
+	_harpoon_held = false
+	if not game.flow.engaged() or distance > 43.0:
+		_goal = "reach pump"
+		_act(mark, target, delta, target)
+		return
+	_look(ball, mark, true, delta)
+	var inward := to.normalized()
+	var along := Vector3(-inward.z, 0.0, inward.x)
+	var v: Vector3 = pilot.planar_velocity()
+	if v.dot(along) < -2.0:
+		along = -along
+	var wish := along * 17.0 + inward * clampf((distance - 28.0) * 2.0, -21.0, 23.0) - v
+	_goal = "round the bank"
+	if target.staggered():
+		_goal = "hit the core"
+		wish = inward * 25.0 - v
+		if v.dot(inward) < 5.0 or target.stagger_left() < 3.5:
+			source.hold["fire_held"] = true
+			source.press["fire_pressed"] = true
+	elif pilot.kit.hooked:
+		_goal = "swing the lid"
+		wish = along
+		if pilot.kit.anchor_body != target or driver.swing.heat >= 0.65 or (distance < 5.0 and not driver.swing.taut):
+			source.press["harpoon_released"] = true
+		else:
+			_harpoon_held = true
+			source.hold["harpoon_held"] = true
+	elif distance >= maxf(17.0, driver.swing.minimum_radius() + 1.0) and distance < 35.0 and v.dot(along) >= 9.0:
+		_anchor_bite(target, ball)
+		if _harpoon_held:
+			source.hold["harpoon_held"] = true
+	source.hold["move"] = _world_to_stick(wish.normalized())
+
+
 func _ride_gate(target, ball: Vector3, delta: float) -> void:
 	var driver = target.mount_driver
 	var foot: Vector3 = driver.foot(target)
@@ -2660,6 +2702,9 @@ func _anchor_fight(target: Node3D, short: bool, delta: float) -> void:
 		if not game.player.state.grounded:
 			_count("latch_bites_air")
 	_anchor_lined = lined
+	if _is_flume_warden(target) and target.mount_driver != null and target.mount_driver.has_method("grip_point"):
+		_swing_pump(target, delta)
+		return
 	if _sheet_warden(target):
 		_ride_gate(target, ball, delta)
 		return
