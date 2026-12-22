@@ -6,6 +6,7 @@ extends SceneTree
 # (b) so it does on a ball that comes across its landing place at 25 m/s, and takes no speed from it;
 # (c) its staves fly clear of the ball;
 # (d) a half with nobody under it stays whole and solid, unless it would lie across the way down.
+# `-- spans=0-3` drops only these, so that several runs can share the work. (d) goes with the last span.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -33,6 +34,24 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	await _boot()
+	for first_fast: bool in [false, true]:
+		await _build()
+		for i: int in _which():
+			await _come_down(i, first_fast)
+	if _which().has(_course.trough.spans.size() - 1):
+		await _build()
+		await _alone()
+	await _leave()
+
+
+func _leave() -> void:
+	_game.free()
+	await physics_frame
+	quit(_t.verdict())
+
+
+func _boot() -> void:
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -44,15 +63,14 @@ func _run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(99999.0)
-	for first_fast: bool in [false, true]:
-		await _build()
-		for i in _course.trough.spans.size():
-			await _come_down(i, first_fast)
-	await _build()
-	await _alone()
-	_game.free()
-	await physics_frame
-	quit(_t.verdict())
+
+
+func _which() -> Array:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("spans="):
+			var ends := arg.trim_prefix("spans=").split("-")
+			return range(int(ends[0]), int(ends[-1]) + 1)
+	return range(_course.trough.spans.size())
 
 
 func _build() -> void:
@@ -97,6 +115,10 @@ func _middle(i: int, half: int) -> float:
 func _come_down(i: int, first_fast: bool) -> void:
 	_drop(i)
 	for half in 1 if _is_bridge(i) else 2:
+		# It was down before the ball could be under it, so it comes down once more.
+		if not _pieces(i, half)[0].visible:
+			await _build()
+			_drop(i)
 		await _under(i, half, first_fast == (half == 0))
 		# The next one is on its way while this one still lands, unless it stands so low that it would be down too soon.
 		if half == 0 and i + 1 < _course.trough.spans.size() and _pieces(i + 1, 0)[0].position.y - _pieces(i + 1, 0)[1].position.y > HIGH_M:
