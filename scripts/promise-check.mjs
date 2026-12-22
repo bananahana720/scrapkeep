@@ -180,6 +180,7 @@ const PARK_TABLE_ALIASES = {
   event_rows: ["event_rows", "_park_states", "natural_footprint", "NaturalFootprint"],
   park_rows: ["park_rows", "ParkSites", "in_clear_view", "talus_mesa"],
   wear_rows: ["wear_rows"],
+  sunk_rows: ["sunk_rows"],
   cable_rows: ["cable_rows"],
   district_rows: ["district_rows", "DistrictGrade"],
   approach: ["approach", "far_card"],

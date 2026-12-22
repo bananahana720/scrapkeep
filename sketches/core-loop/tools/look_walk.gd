@@ -1,0 +1,368 @@
+extends "res://tools/capture_rig.gd"
+
+# Sharp stills through the game's own chase camera, from places a ball rolls
+# through between the start of a park and its Warden. scripts/look-walk.mjs
+# starts it. --jitter also draws a stop nine times with the picture shifted by
+# parts of a pixel while the world stands still, so anything that shimmers in
+# motion differs between those pictures. --stay keeps the game open afterwards
+# and obeys the lines that scripts/look-walk.mjs --do hands over (see _obey).
+const Parks := preload("res://src/core/park_defs.gd")
+const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const SHIFTS := [Vector2.ZERO, Vector2(0.25, 0.1), Vector2(0.5, 0.2), Vector2(0.75, 0.3), Vector2(1.0, 0.0),
+	Vector2(0.1, 0.25), Vector2(0.2, 0.5), Vector2(0.3, 0.75), Vector2(0.0, 1.0)]
+
+var stage := 1
+var every := 90.0
+var turns := PackedFloat32Array([0.0, 115.0])
+var jitter := 0
+var travel := 0
+var rays := {}
+var hud := false
+var stay := 0.0
+var take := 1
+var views := 0
+var picked: Array[Vector3] = []
+var stops: Array[Dictionary] = []
+
+
+func _tool_tag() -> String:
+	return "look_walk"
+
+
+func _initialize() -> void:
+	_parse_out_arg()
+	var size := Vector2i(2560, 1440)
+	for arg in OS.get_cmdline_user_args():
+		var value := arg.get_slice("=", 1)
+		match arg.get_slice("=", 0):
+			"--stage": stage = value.to_int()
+			"--every": every = value.to_float()
+			"--turns": turns = PackedFloat32Array(Array(value.split(",")).map(func(t): return float(t)))
+			"--jitter": jitter = value.to_int()
+			"--travel": travel = value.to_int()
+			"--hud": hud = true
+			"--stay": stay = value.to_float()
+			"--size": size = Vector2i(value.get_slice("x", 0).to_int(), value.get_slice("x", 1).to_int())
+			"--at":
+				for spot in value.split(";"):
+					var part := spot.split_floats(",")
+					picked.append(Vector3(part[0], part[2] if part.size() > 2 else NAN, part[1]))
+	if not _require_out_dir():
+		return
+	root.size = size
+	root.content_scale_size = size
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	_run.call_deferred()
+
+
+func _run() -> void:
+	seed(1)
+	game = Game.new()
+	root.add_child(game)
+	for i in WAIT_TICKS:
+		await process_frame
+		if game.flow != null and game.gameplay_ready():
+			break
+	game.run_menu_modules()
+	game.ctx.rng.seed = 1
+	game.run.run_seed_override = 1
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	if stage != 1:
+		game.flow.enter_stage(stage, Vector3.ZERO, false)
+	game.flow.take_start_pick(0)
+	var terrain = game.ctx.terrain
+	for i in WAIT_TICKS:
+		if terrain.is_ready(stage) and terrain.rows_ready(stage):
+			break
+		await process_frame
+	if not terrain.rows_ready(stage):
+		_fail("the park never finished loading")
+		return
+	terrain.finish_scatter(stage)
+	game.presentation.park_props.finish()
+	game.ctx.calm = true
+	game.run.set_max_hp(999999.0)
+	game.player.source = Intent.Scripted.new()
+	await _frames(30)
+	var map: String = Parks.of(stage).map
+	for spot in _spots(map, terrain):
+		await _stop(spot, terrain)
+	_write_json(out.path_join("stops.json"), {"stage": stage, "map": map, "size": [root.size.x, root.size.y], "stops": stops})
+	print("look_walk: %d stops, %s" % [stops.size(), out])
+	if stay > 0.0:
+		await _serve(terrain)
+	game.queue_free()
+	await _frames(4)
+	quit()
+
+
+# x, z and the compass direction in degrees, one per stop.
+func _spots(map: String, terrain) -> Array[Vector3]:
+	if not picked.is_empty() and not is_nan(picked[0].y):
+		return picked
+	var graph = ParkGraph.read("res://assets/park/%s/graph.bin" % map)
+	var spawn: Vector3 = terrain.spawn_point(stage)
+	var goal: Vector3 = terrain.beacon_point(stage)
+	var first: int = graph.nearest(Vector2(spawn.x, spawn.z))
+	var node: int = graph.nearest(Vector2(goal.x, goal.z))
+	var previous: PackedInt32Array = graph.search_prev(first).prev
+	var road := PackedVector3Array()
+	while node != -1:
+		road.insert(0, graph.position(node))
+		node = previous[node]
+	var spots: Array[Vector3] = []
+	var walked := every
+	for i in road.size():
+		walked += road[i].distance_to(road[maxi(0, i - 1)])
+		if walked >= every or not picked.is_empty():
+			walked = 0.0
+			var ahead := _flat(road[mini(road.size() - 1, i + 6)] - road[maxi(0, i - 2)])
+			spots.append(Vector3(road[i].x, rad_to_deg(atan2(ahead.x, ahead.z)), road[i].z))
+	if picked.is_empty():
+		return spots
+	var near: Array[Vector3] = []
+	for want in picked:
+		var best := spots[0]
+		for spot in spots:
+			if Vector2(spot.x - want.x, spot.z - want.z).length() < Vector2(best.x - want.x, best.z - want.z).length():
+				best = spot
+		near.append(Vector3(want.x, best.y, want.z))
+	return near
+
+
+func _stop(spot: Vector3, terrain) -> void:
+	stops.append({"at": [spot.x, spot.z], "height": terrain.height(spot.x, spot.z), "heading": spot.y})
+	await _draw_stop(stops.size() - 1, terrain)
+
+
+func _draw_stop(index: int, terrain) -> void:
+	var spot := Vector3(stops[index].at[0], stops[index].heading, stops[index].at[1])
+	var point := Vector3(spot.x, terrain.height(spot.x, spot.z) + 0.95, spot.z)
+	for turn in turns.size():
+		var heading := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(spot.y + turns[turn]))
+		await _place(point, heading, SETTLE, -0.2)
+		if not hud:
+			_hide_overlay()
+		for i in 2:
+			await RenderingServer.frame_post_draw
+		var id := "%02d%s%s" % [index, String.chr(97 + turn), "" if take == 1 else "-t%d" % take]
+		root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+		print("look_walk: %s at %.0f %.0f heading %.0f" % [id, spot.x, spot.z, spot.y + turns[turn]])
+		var shifts := jitter > 0 and index % jitter == 0
+		var steps := travel > 0 and index % travel == 0
+		if turn == 0 and (shifts or steps):
+			await _probe(id, shifts, steps, point, terrain)
+
+
+# Waits for do.txt, carries out its lines and answers in done.txt.
+func _serve(terrain) -> void:
+	var orders := out.path_join("do.txt")
+	var last := Time.get_ticks_msec()
+	print("look_walk: ready for orders")
+	var pace := Engine.max_fps
+	while Time.get_ticks_msec() - last < stay * 1000.0:
+		# Several sessions share one machine, so an idle one stands still and hardly draws.
+		paused = true
+		Engine.max_fps = 8
+		await process_frame
+		if not FileAccess.file_exists(orders):
+			continue
+		paused = false
+		Engine.max_fps = pace
+		var lines := FileAccess.get_file_as_string(orders).split("\n", false)
+		DirAccess.remove_absolute(orders)
+		var answers := PackedStringArray()
+		for line in lines:
+			answers.append(await _obey(line.split(" ", false), terrain))
+		var note := FileAccess.open(out.path_join("done.txt.part"), FileAccess.WRITE)
+		note.store_string("\n".join(answers) + "\n")
+		note.close()
+		DirAccess.rename_absolute(out.path_join("done.txt.part"), out.path_join("done.txt"))
+		if "quit" in lines:
+			return
+		last = Time.get_ticks_msec()
+
+
+# reload <res path>...            read shaders and includes from disk again
+# global <name> <value>           set a global shader value, written as in GDScript without spaces
+# image <name> <absolute path>    set a global shader texture from a picture on disk
+# at <x> <z> [heading]            a new stop
+# snap [stop]...                  draw these stops again, or all of them
+# view <x> <y> <z> <heading> <pitch> [fov]   a still from a free camera, y above the ground there
+# what <x> <y> [id] [step]        names hits at the last stop or stored probe pose
+func _obey(order: PackedStringArray, terrain) -> String:
+	if order.is_empty():
+		return ""
+	match order[0]:
+		"reload":
+			for path in order.slice(1):
+				# CACHE_MODE_REPLACE recompiles dependants while the include
+				# is still loading, so their #include directives fail.
+				if path.ends_with(".gdshaderinc") and FileAccess.file_exists(path):
+					var include := load(path) as ShaderInclude
+					if include != null:
+						include.code = FileAccess.get_file_as_string(path)
+						continue
+				if ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE) == null:
+					return "failed: reload %s" % path
+			await _frames(3)
+			return "reloaded %d" % (order.size() - 1)
+		"global":
+			RenderingServer.global_shader_parameter_set(order[1], str_to_var(order[2]))
+			return "set %s" % order[1]
+		"image":
+			var picture := Image.load_from_file(order[2])
+			if picture == null:
+				return "failed: image %s" % order[2]
+			picture.generate_mipmaps()
+			RenderingServer.global_shader_parameter_set(order[1], ImageTexture.create_from_image(picture))
+			return "set %s" % order[1]
+		"at":
+			await _stop(Vector3(order[1].to_float(), order[3].to_float() if order.size() > 3 else 0.0, order[2].to_float()), terrain)
+			return "stop %d" % (stops.size() - 1)
+		"snap":
+			take += 1
+			for index in (Array(order.slice(1)).map(func(id): return int(id)) if order.size() > 1 else range(stops.size())):
+				await _draw_stop(index, terrain)
+			return "take %d" % take
+		"view":
+			return await _view(order.slice(1), terrain)
+		"what":
+			var key := ""
+			if order.size() > 3:
+				key = order[3] + ("-step" + order[4] if order.size() > 4 else "")
+				if not rays.has(key):
+					return "failed: unknown probe %s" % key
+			return _what(Vector2(order[1].to_float(), order[2].to_float()), terrain, key)
+		"quit":
+			return "bye"
+	return "failed: %s is not an order" % order[0]
+
+
+func _view(row: PackedStringArray, terrain) -> String:
+	var number := Array(row).map(func(text): return float(text))
+	var lens: Camera3D = game.camera.cam
+	var free := Camera3D.new()
+	free.environment = lens.environment
+	free.attributes = lens.attributes
+	free.cull_mask = lens.cull_mask
+	free.near = lens.near
+	free.far = lens.far
+	free.fov = number[5] if number.size() > 5 else lens.fov
+	root.add_child(free)
+	free.position = Vector3(number[0], terrain.height(number[0], number[2]) + number[1], number[2])
+	free.rotation_degrees = Vector3(number[4], number[3] + 180.0, 0.0)
+	free.current = true
+	await _frames(SETTLE)
+	await RenderingServer.frame_post_draw
+	var id := "view%02d" % views
+	views += 1
+	root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+	lens.current = true
+	free.queue_free()
+	return "%s.jpg" % id
+
+
+# A frustum offset moves every pixel by the same amount at every depth, so a
+# steady picture only slides. The world's clock and the shaders stand still.
+func _probe(id: String, shifts: bool, steps: bool, point: Vector3, terrain) -> void:
+	var lens: Camera3D = game.camera.cam
+	var probe := Camera3D.new()
+	probe.environment = lens.environment
+	probe.attributes = lens.attributes
+	probe.cull_mask = lens.cull_mask
+	root.add_child(probe)
+	probe.global_transform = lens.get_camera_transform()
+	var height := 2.0 * lens.near * tan(deg_to_rad(lens.fov) * 0.5)
+	Engine.time_scale = 0.0
+	paused = true
+	probe.current = true
+	var home := probe.global_transform
+	rays[id] = [home, lens.fov]
+	for i in (SHIFTS.size() if shifts else 1):
+		probe.set_frustum(height, SHIFTS[i] * height / root.size.y, lens.near, lens.far)
+		await _save_probe("%s-shift%d" % [id, i])
+	if steps:
+		probe.set_frustum(height, Vector2.ZERO, lens.near, lens.far)
+		var ahead := _flat(-home.basis.z).normalized()
+		for axis in ["side", "forward"]:
+			for mm in [1, 2]:
+				probe.position = home.origin + (home.basis.x if axis == "side" else ahead) * mm * 0.001
+				await _save_probe("%s-%s%d" % [id, axis, mm])
+		# Start above the ball so the camera never travels through its shell.
+		var clearance := maxf(2.5, home.origin.y - terrain.height(home.origin.x, home.origin.z))
+		for i in 61:
+			var eye := point + ahead * (i * 0.5)
+			eye.y = terrain.height(eye.x, eye.z) + clearance
+			probe.position = eye
+			var key := "%s-step%d" % [id, i]
+			rays[key] = [probe.global_transform, lens.fov]
+			await _save_probe(key)
+	lens.current = true
+	probe.queue_free()
+	paused = false
+	Engine.time_scale = 1.0
+
+
+func _save_probe(key: String) -> void:
+	for frame in 3:
+		await RenderingServer.frame_post_draw
+	if root.get_texture().get_image().save_png(out.path_join(key + ".png")) != OK:
+		_fail("cannot write " + key)
+
+
+func _what(pixel: Vector2, terrain, key: String) -> String:
+	var lens: Camera3D = game.camera.cam
+	var from := lens.project_ray_origin(pixel)
+	var along := lens.project_ray_normal(pixel)
+	if not key.is_empty():
+		# Use the stored pose, even after looking elsewhere. A pixel refers to its centre.
+		var pose: Transform3D = rays[key][0]
+		var offset := (pixel + Vector2(0.5, 0.5) - Vector2(root.size) * 0.5) * (2.0 * tan(deg_to_rad(rays[key][1]) * 0.5) / root.size.y)
+		from = pose.origin
+		along = pose.basis * Vector3(offset.x, -offset.y, -1.0).normalized()
+	var found: Array[Array] = []
+	for metre in range(1, 1600):
+		var point := from + along * metre
+		if point.y < terrain.height(point.x, point.z):
+			found.append([float(metre), "the ground"])
+			break
+	for node: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		if not node.is_visible_in_tree() or node.layers & lens.cull_mask == 0:
+			continue
+		var mesh: Mesh = node.get("mesh")
+		var places: Array[Transform3D] = [node.global_transform]
+		if node is MultiMeshInstance3D and node.multimesh != null:
+			mesh = node.multimesh.mesh
+			places.clear()
+			var visible: int = node.multimesh.visible_instance_count
+			for i in (node.multimesh.instance_count if visible < 0 else visible):
+				places.append(node.global_transform * node.multimesh.get_instance_transform(i))
+		if mesh == null:
+			continue
+		var solid: TriangleMesh
+		for place in places:
+			# Pools also hide spare instances by scaling them to zero.
+			if place.basis.determinant() == 0.0:
+				continue
+			var back := place.affine_inverse()
+			var start := back * from
+			var aim := (back.basis * along).normalized()
+			if mesh.get_aabb().intersects_ray(start, aim) == null:
+				continue
+			if solid == null:
+				solid = mesh.generate_triangle_mesh()
+			var hit := solid.intersect_ray(start, aim) if solid != null else {}
+			if hit.is_empty():
+				continue
+			var far := from.distance_to(place * hit.position)
+			if far < node.visibility_range_begin or (node.visibility_range_end > 0.0 and far > node.visibility_range_end):
+				continue
+			var paint: Material = node.material_override if node.material_override != null else mesh.surface_get_material(0)
+			var paint_name := "no material" if paint == null else paint.resource_path.get_file() if not paint.resource_path.is_empty() else paint.resource_name
+			if paint is ShaderMaterial and paint.shader != null:
+				paint_name += " " + paint.shader.resource_path.get_file()
+			found.append([far, "%s, mesh %s, %s" % [root.get_path_to(node), mesh.resource_path.get_file() if not mesh.resource_path.is_empty() else mesh.resource_name, paint_name]])
+	found.sort_custom(func(a, b): return a[0] < b[0])
+	return "\n".join(found.slice(0, 5).map(func(row): return "%.1f m  %s" % row))

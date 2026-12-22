@@ -1909,6 +1909,9 @@ func column(tint: Color, at := Vector3.INF) -> void:
 	p.set_instance_shader_parameter("tint", _glow(heat_tint(tint), 1.15))
 	p.amount_ratio = clampf(0.5 + 0.5 * might, 0.0, 1.0)
 	FxLibrary.set_heat(p)
+	# The pool survives park changes. Refresh Godot 4.7's cached particle
+	# transforms before drawing a column after its old park was freed.
+	p.set_process_material(p.process_material)
 	if not p.visible:
 		p.visible = true
 	p.restart()

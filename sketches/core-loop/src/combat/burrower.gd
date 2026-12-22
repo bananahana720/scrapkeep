@@ -18,7 +18,7 @@ const WARN := 1.0
 const BURST_REACH := 18.0
 const PRIMARY_LIVE := 1.2
 
-const WALL_SKIM_WARN := 0.85
+const WALL_SKIM_WARN := 0.9
 const WALL_SKIM_LIVE := 1.1
 const WALL_SKIM_LENGTH := 16.0
 const WALL_SKIM_WIDTH := 2.8
@@ -37,6 +37,7 @@ var next_attack := ""
 var last_pin := {}
 var _ring_had_ball := false
 var _wall_skim := false
+var _tunnel_from := Vector3.ZERO
 var _skim_origin := Vector3.ZERO
 var _skim_dir := Vector3.FORWARD
 var _skim_base_y := 0.0
@@ -165,11 +166,7 @@ func _tunnel(progress: float, motion: float) -> void:
 		if _spoil != null:
 			_spoil.hide()
 		return
-	var point := global_position
-	var ring := telegraph()
-	if phase == Phase.WARN and not _wall_skim and ring != null:
-		point = point.lerp(ring.center, smoothstep(0.0, 0.83, progress))
-	point = _floor_point(point)
+	var point := _floor_point(global_position)
 	var age := _t if _surfaced else -1.0
 	_spoil.pose(point, _pose_clock, progress, age, _t if _dived and phase == Phase.ROAM else -1.0, motion)
 	_claws.visible = hidden or (_surfaced and age < 0.28 and motion > 0.0)
@@ -182,9 +179,9 @@ func _tunnel(progress: float, motion: float) -> void:
 	if phase == Phase.ROAM:
 		# Bake the closed claws with the marker at the foot of the rig.
 		# A spawn can still be above the ground when its batch is built.
-		_claws.transform = Transform3D(spin, Vector3.DOWN * (half_height + 0.61))
+		_claws.transform = Transform3D(spin, Vector3.DOWN * (half_height / body_size + 0.61))
 	else:
-		_claws.global_transform = Transform3D(spin, point + Vector3.UP * (-0.61 + 0.51 * rise - burst * 0.55))
+		_claws.global_transform = Transform3D(spin.scaled(Vector3.ONE * body_size), point + Vector3.UP * (-0.61 + 0.51 * rise - burst * 0.55) * body_size)
 	for index in 6:
 		var turn := Basis(Vector3.UP, TAU * index / 6.0)
 		var angle := -0.16 + 0.46 * rise + 0.62 * snap - 1.27 * burst
@@ -212,7 +209,7 @@ func _pose() -> void:
 		var pulse := 1.0 + (0.04 * sin(_pose_clock * 4.5) + 0.10 * progress * progress) * motion
 		_marker.rotation.y = (0.35 * _pose_clock + 0.9 * progress * progress) * motion
 		_marker.scale = Vector3(pulse, 1.0 + 0.25 * progress * motion, pulse)
-		_marker.position.y = _marker_y + (half_height + _marker_y) * (_marker.scale.y - 1.0)
+		_marker.position.y = _marker_y + (half_height / body_size + _marker_y) * (_marker.scale.y - 1.0)
 	if _crew != null and not hidden:
 		if _surfaced and _t < 0.28:
 			var u := _t / 0.28
@@ -234,6 +231,21 @@ func _pose() -> void:
 	elif _crew != null:
 		_crew.rotation = Vector3.ZERO
 		_crew.scale = Vector3.ONE
+
+
+# The hidden hull follows the travelling spoil. It is already seated
+# at the ring when the warning ends and the collision layer comes back.
+func _move_body(delta: float, desired: Vector3) -> void:
+	if phase == Phase.WARN and not _wall_skim and telegraph() != null:
+		_follow_ring(telegraph(), _warn_progress())
+		return
+	super(delta, desired)
+
+
+func _follow_ring(ring: Node3D, progress: float) -> void:
+	var f := smoothstep(0.0, 0.83, progress)
+	var point := _tunnel_from.lerp(ring.center, f)
+	global_position = _floor_point(point) + Vector3.UP * half_height
 
 
 func _step_counter(delta: float, tick_dt: float) -> void:
@@ -285,13 +297,14 @@ func _commit(to_ball: Vector3) -> Node3D:
 		return _commit_lane(Threat.Type.LANE, global_position, _skim_dir, WALL_SKIM_LENGTH, WALL_SKIM_WIDTH, 3.0)
 	warn_seconds = WARN
 	live_seconds = PRIMARY_LIVE
+	_tunnel_from = global_position
 	var aim: Vector3 = _ball() + target.planar_velocity() * LEAD
 	var reach: Vector3 = aim - global_position
 	reach.y = 0.0
 	if reach.length() > BURST_REACH:
 		aim = global_position + reach.normalized() * BURST_REACH + Vector3.UP * (aim.y - global_position.y)
 	_facing(aim - global_position)
-	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, BURST_RADIUS, 2.0, Palette.HAZARD, true))
+	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(BURST_RADIUS), 2.0, Palette.HAZARD, true))
 	_ring_had_ball = ring != null and ring.contains(_real_ball())
 	return ring
 
@@ -312,7 +325,7 @@ func _go_live() -> void:
 		return
 	var ring := telegraph()
 	if ring != null:
-		global_position = Vector3(ring.center.x, Telegraph.ground_under(terrain, ring.center) + half_height, ring.center.z)
+		_follow_ring(ring, 1.0)
 	_spoil.breach(_floor_point(global_position))
 	_set_hidden(false)
 	bursts += 1
@@ -393,11 +406,11 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float) -> void:
 	if is_dead():
 		return
 	if airborne_skim:
-		if Vector2(at.x - global_position.x, at.z - global_position.z).length() <= AIRBORNE_PIN_RADIUS:
+		if Vector2(at.x - global_position.x, at.z - global_position.z).length() <= grown(AIRBORNE_PIN_RADIUS):
 			_pin_airborne(at)
 		return
 	if not hidden:
 		return
-	if Vector2(at.x - global_position.x, at.z - global_position.z).length() <= MARKER_RADIUS:
+	if Vector2(at.x - global_position.x, at.z - global_position.z).length() <= MARKER_RADIUS * body_size:
 		slam_kills += 1
 		take_damage(hp)

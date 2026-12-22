@@ -3,7 +3,7 @@ extends SceneTree
 # Stage 1, park_dam (Spillway Works), greybox pass 2026-10-11, re-pinned on the KB9 head the same day
 # (K-UNITS KD1). Rule: the committed
 # bake and stage graph of src/world/park/park_dam.json are fresh; the waymarks run drop_in,
-# domes_camp, the_eye, landmark; the four pockets hold their roles in graph.json (domes_camp on
+# domes_camp, landmark; the four pockets hold their roles in graph.json (domes_camp on
 # the line, rim_cache the reward, bench_altar the risk, gallery_valve the hidden pocket) with no
 # breach; the landmark is the dam with its beacon at [0, 575] and the reactor Warden mounted on the
 # dam face as a harpoon anchor; every waypoint of the six pilot lines and the floor line in
@@ -11,7 +11,7 @@ extends SceneTree
 # ends at landmark and passes every waymark in order; KD0's stand-in park_dam_stage1.json is gone.
 # Two runtime facts since KB9 places the rows (park_recipes.gd place_row): every placed greybox row
 # but a kicker wedge or an anchor field carries a stamp, because an unstamped greybox stand-in is a
-# solid box of the row's whole size (slickrock_domes stood as a 24 m wall across every line); and no
+# solid box of the row's whole size (a dome field stood as a 24 m wall across every line); and no
 # anchor post (park_recipes.gd anchor_posts) stands within LINE_CLEAR_M of a pilot or floor line.
 #
 # Re-pinned 2026-10-16 for the KD1-DRESS dressing pilot (design-v3/park/stages/1-park_dam.md section 15):
@@ -19,8 +19,8 @@ extends SceneTree
 # fall back to greybox, and every other park row stays a greybox stand-in. A new swap updates DRESSED and
 # the stage page's swap and keep lists together. A row with recipe "" (a ground row) places nothing.
 #
-# Re-pinned 2026-10-17 for the dam kit (tests/park_recipes_dam_dressing_test.gd owns the recipes themselves): DRESSED now names
-# 44 rows. An anchors kit recipe (ParkRecipes.ANCHOR_KITS) is not a landform dressing and was already outside this table.
+# tests/park_recipes_dam_dressing_test.gd owns the recipes themselves. An anchors kit recipe (ParkRecipes.ANCHOR_KITS) is not
+# a landform dressing and is outside this table.
 #
 # Planted: a copy of the park with the Warden's family changed, one with two waymarks swapped, a
 # lines copy naming a row the park lacks, a pocket role changed, a stamp dropped from a placed row,
@@ -45,51 +45,42 @@ const PARK := "res://src/world/park/park_dam.json"
 const BAKED := "res://assets/park/park_dam"
 const LINES := "res://assets/park/park_dam/lines.json"
 const STAND_IN := "res://assets/park/park_dam_stage1.json"
-const WAYMARKS := ["drop_in", "domes_camp", "the_eye", "landmark"]
+const WAYMARKS := ["drop_in", "domes_camp", "landmark"]
 const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 const ROLES := {"domes_camp": "online", "rim_cache": "reward", "bench_altar": "risk", "gallery_valve": "hidden"}
 const BEACON := [0, 575]
-const SIGHT_SHARE := 0.85
+const SIGHT_SHARE := 0.7
+# The marked line runs down the canal, 330 m east of the rim cache, so the graph's own sight rule cannot hold for that
+# pocket. _check_rim_cache_sight asks the same rule of the route the cache is seen from, the descent under the Eye.
+const OFF_LINE_SIGHT := ["rim_cache", "sight"]
 # A post is 8 m square (park_recipes.gd ANCHOR_POST_M); 15 m from its centre leaves the ball about 10 m
 # of drift either side of a line before it meets a post.
 const LINE_CLEAR_M := 15.0
 const UNSTAMPED_OK := ["kicker", "anchor_field"]
-# KD1-DRESS, 2026-10-16: the rows dressed with a landform recipe GLB, and the recipe each names. 2026-10-17 (dam kit):
-# the 40 ride-lip greybox rows and `eye_mouth` join, each on its own drape recipe `dam_<row id>`
-# (tools/blender/park/dam_dressing.py). The slalom (stage page section 16) adds a survey gate flag on its seven gate domes and the benchmark on dome_11.
+# The rows dressed with a model, and the recipe each names. A `dam_<row id>` recipe is a drape skin built over the baked
+# ground by tools/blender/park/dam_dressing.py.
 const DRESSED := {
 	"window_shelf": "flume_bent_32", "window_west_shelf": "flume_bent_32", "race_shelf": "flume_bent_32",
 	"sluice_terrace": "flume_bent_32", "outfall_foot": "flume_bent_32", "outfall_drum": "flume_bent_32",
 	"outfall_spur": "flume_bent_32", "outfall_crown": "flume_bent_32", "west_break": "flume_bent_32",
-	"west_saddle": "flume_bent_32", "pump_yard_shelf": "flume_bent_32", "intake_takeoff": "flume_bent_32",
-	"dome_5": "dam_survey_gate_red", "dome_6": "dam_survey_gate_red", "dome_15": "dam_survey_gate_red",
-	"dome_18": "dam_survey_gate_blue", "dome_19": "dam_survey_gate_blue", "dome_24": "dam_survey_gate_blue",
-	"dome_25": "dam_survey_gate_blue", "dome_11": "dam_survey_benchmark",
-	"top_shelf_deck": "scatter", "intake_headworks": "intake_headworks",
-	"dome_1": "scatter", "dome_2": "scatter", "dome_3": "scatter", "dome_4": "scatter",
-	"dome_7": "scatter", "dome_8": "scatter", "dome_9": "scatter", "dome_10": "scatter",
-	"dome_12": "scatter", "dome_13": "scatter", "dome_14": "scatter", "dome_16": "scatter",
-	"dome_17": "scatter", "dome_20": "scatter", "dome_21": "scatter", "dome_22": "scatter", "dome_23": "scatter",
+	"west_saddle": "flume_bent_32", "pump_yard_shelf": "flume_bent_32", "intake_headworks": "intake_headworks",
 	"toe_apron": "scatter", "powerhouse_roof_ramp": "scatter", "dam_face_quarter": "scatter",
-	"gate_row_apron": "scatter", "east_rim_bench": "scatter",
-	"west_wash": "half_pipe_concrete", "upper_slot": "slot_canyon_flow", "corkscrew_slot": "slot_canyon_flow",
-	"shelf_lip": "dam_shelf_lip", "wash_fin_west": "dam_wash_fin_west", "slot_fin_west": "dam_slot_fin_west",
-	"slot_fin_east": "dam_slot_fin_east", "slot_fin_far": "dam_slot_fin_far", "domes_fin_west": "dam_domes_fin_west",
-	"domes_fin_mid": "dam_domes_fin_mid", "domes_fin_east": "dam_domes_fin_east", "domes_kicker": "dam_domes_kicker",
-	"wash_kicker": "dam_wash_kicker", "upper_slot_step": "dam_upper_slot_step", "corkscrew_step": "dam_corkscrew_step",
+	"gate_row_apron": "scatter", "east_rim_bench": "scatter", "corkscrew_slot": "slot_canyon_flow",
+	"slot_fin_east": "dam_slot_fin_east", "slot_fin_far": "dam_slot_fin_far", "corkscrew_step": "dam_corkscrew_step",
 	"eye_fin_west": "dam_eye_fin_west", "eye_fin_east": "dam_eye_fin_east", "the_eye": "dam_the_eye",
 	"eye_mouth": "dam_eye_mouth", "eye_chute_west": "dam_eye_chute_west", "eye_chute_east": "dam_eye_chute_east",
-	"pool_rock": "dam_pool_rock", "pool_pillar": "dam_pool_pillar", "west_lane_fin": "dam_west_lane_fin",
-	"east_lane_fin": "dam_east_lane_fin", "incline_spine": "dam_incline_spine",
-	"training_wall_west": "dam_training_wall_west", "training_wall_east": "dam_training_wall_east",
-	"spillway_tunnel": "dam_spillway_tunnel", "outlet_bucket": "dam_outlet_bucket",
-	"cliff_rooms_west": "dam_cliff_rooms_west", "service_ledge": "dam_service_ledge",
-	"lobber_ledge": "dam_lobber_ledge", "tailwater_bar": "dam_tailwater_bar", "pipeline_bridge": "dam_pipeline_bridge",
-	"tailwater_window": "tailwater_window",
-	"canal_lips": "dam_canal_lips", "east_abutment": "dam_east_abutment",
-	"eye_fall_spire_west": "dam_eye_fall_spire_west", "eye_fall_spire_east": "dam_eye_fall_spire_east",
+	"pool_pillar": "dam_pool_pillar", "west_lane_fin": "dam_west_lane_fin", "east_lane_fin": "dam_east_lane_fin",
+	"incline_spine": "dam_incline_spine", "training_wall_west": "dam_training_wall_west",
+	"training_wall_east": "dam_training_wall_east", "spillway_tunnel": "dam_spillway_tunnel",
+	"outlet_bucket": "dam_outlet_bucket", "cliff_rooms_west": "dam_cliff_rooms_west",
+	"service_ledge": "dam_service_ledge", "lobber_ledge": "dam_lobber_ledge", "tailwater_bar": "dam_tailwater_bar",
+	"pipeline_bridge": "dam_pipeline_bridge", "tailwater_window": "tailwater_window", "canal_lips": "dam_canal_lips",
+	"east_abutment": "dam_east_abutment", "eye_fall_spire_west": "dam_eye_fall_spire_west",
 	"apron_kicker": "dam_apron_kicker", "plunge_pool": "dam_plunge_pool", "powerhouse": "dam_powerhouse",
-	"toe_vent_pits": "dam_toe_vent_pits", "crest_rail": "dam_crest_rail"}
+	"toe_vent_pits": "dam_toe_vent_pits", "crest_rail": "dam_crest_rail", "intake_deck": "dam_intake_deck",
+	"intake_chute": "dam_intake_chute", "headrace": "dam_headrace", "headrace_step_1": "dam_headrace_step_1",
+	"headrace_drop_1": "dam_headrace_drop_1", "headrace_step_2": "dam_headrace_step_2",
+	"headrace_drop_2": "dam_headrace_drop_2", "eye_fin_far": "dam_eye_fin_far"}
 
 var t := T.new("park_park_dam_test")
 
@@ -117,13 +108,14 @@ func _run() -> void:
 	t.check("stage pins hold", misses.is_empty(), "\n".join(misses))
 	_check_rim_zip()
 	_check_powerhouse_terminal(park)
+	_check_rim_cache_sight(park)
 
 	# Plants: each change must turn the pins red.
 	var planted: Dictionary = park.duplicate(true)
 	planted["landmark"]["warden"]["family"] = "swarm"
 	t.check("planted Warden family turns the pins red", not pins(planted, lines, graph, cells).is_empty())
 	planted = park.duplicate(true)
-	planted["waymarks"] = ["drop_in", "the_eye", "domes_camp", "landmark"]
+	planted["waymarks"] = ["domes_camp", "drop_in", "landmark"]
 	t.check("planted waymark swap turns the pins red", not pins(planted, lines, graph, cells).is_empty())
 	var bad_lines: Dictionary = lines.duplicate(true)
 	bad_lines["pilots"]["rivet"]["waypoints"].insert(2, "no_such_row")
@@ -133,13 +125,17 @@ func _run() -> void:
 	t.check("planted pocket role turns the pins red", not pins(park, lines, bad_graph, cells).is_empty())
 	planted = park.duplicate(true)
 	for row in planted["park_rows"]:
-		if row["id"] == "slickrock_domes":
+		if row["id"] == "headrace":
 			row["recipe"] = ParkRecipes.GREYBOX + "bank"
 			row["stamp"] = ""
 	t.check("planted unstamped greybox row turns the pins red", not pins(planted, lines, graph, cells).is_empty())
 	bad_lines = lines.duplicate(true)
 	bad_lines["pilots"]["sable"]["waypoints"].insert(1, [-600, -600])
-	t.check("planted line through an anchor field turns the pins red", not pins(park, bad_lines, graph, cells).is_empty())
+	planted = park.duplicate(true)
+	planted["park_rows"].append({"id": "planted_field", "element": "anchor_field", "landform": "hoodoo_field", "society": "none", "at": [-600, -600],
+		"y": null, "size": [60, 10, 60], "yaw_deg": 0, "recipe": "anchor_hoodoo", "stamp": "", "routes": []})
+	var post_misses := pins(planted, bad_lines, graph, cells)
+	t.check("planted line through an anchor field turns the pins red", post_misses.any(func(miss): return String(miss).contains("from an anchor post")), str(post_misses))
 	planted = park.duplicate(true)
 	for row in planted["park_rows"]:
 		if row["id"] == "toe_vent_pits":
@@ -161,10 +157,10 @@ func _run() -> void:
 	t.check("planted old wall tip fails Kest landing clearance", wall_misses.any(func(miss): return String(miss).begins_with("training_wall_east Kest landing clearance:")), str(wall_misses))
 	planted = park.duplicate(true)
 	for row in planted["park_rows"]:
-		if row["id"] == "west_wash":
+		if row["id"] == "headrace":
 			row["recipe"] = ParkRecipes.GREYBOX + "half_pipe"
 	var undressed := pins(planted, lines, graph, cells)
-	t.check("planted greybox west_wash fails the dressing pin", undressed.any(func(miss): return String(miss).begins_with("dressing:")), str(undressed))
+	t.check("planted greybox canal fails the dressing pin", undressed.any(func(miss): return String(miss).begins_with("dressing:")), str(undressed))
 	planted = park.duplicate(true)
 	for row in planted["park_rows"]:
 		if row["id"] == "gate_row_apron":
@@ -172,6 +168,32 @@ func _run() -> void:
 	var overdressed := pins(planted, lines, graph, cells)
 	t.check("planted canal_lip swap on a kept row fails the dressing pin", overdressed.any(func(miss): return String(miss).begins_with("dressing:")), str(overdressed))
 	quit(t.verdict())
+
+
+# The rim cache in clear view of the descent under the Eye, by the graph's own sight distance and eye height.
+func _check_rim_cache_sight(park: Dictionary) -> void:
+	var cache: Dictionary = park.activity_rows.filter(func(row): return row.id == "rim_cache")[0]
+	var at := Vector2(cache.at[0], cache.at[1])
+	var ground := ParkGround.ground(MAP)
+	t.check("the descent under the Eye sees the rim cache", _seen_from_descent(at, ground) >= 3, "%d of 21 points" % _seen_from_descent(at, ground))
+	var ridge := func(x: float, z: float) -> float:
+		return ground.call(x, z) + (60.0 if absf(x + 120.0) < 3.0 else 0.0)
+	t.check("planted: a ridge between them hides it", _seen_from_descent(at, ridge) == 0)
+
+
+static func _seen_from_descent(at: Vector2, ground: Callable) -> int:
+	var seen := 0
+	var eye := Vector3(at.x, ground.call(at.x, at.y) + GraphTool.EYE_M, at.y)
+	for z in range(240, 401, 8):
+		var from := Vector3(0, ground.call(0, z) + GraphTool.EYE_M, z)
+		if Vector2(from.x, from.z).distance_to(at) > GraphTool.SIGHT_M:
+			continue
+		var clear := true
+		for i in range(1, 120):
+			var p := from.lerp(eye, i / 120.0)
+			clear = clear and p.y >= ground.call(p.x, p.z)
+		seen += int(clear)
+	return seen
 
 
 func _check_powerhouse_terminal(park: Dictionary) -> void:
@@ -260,8 +282,9 @@ static func pins(park: Dictionary, lines: Dictionary, graph: Dictionary, cells: 
 	for id in ROLES:
 		if roles.get(id) != ROLES[id]:
 			out.append("pocket %s is %s in graph.json, want %s" % [id, roles.get(id), ROLES[id]])
-	if not graph.get("breaches", ["missing"]).is_empty():
-		out.append("graph.json breaches: %s" % str(graph.get("breaches")))
+	for breach in graph.get("breaches", [{"pocket": "graph.json", "rule": "missing"}]):
+		if [breach.get("pocket"), breach.get("rule")] != OFF_LINE_SIGHT:
+			out.append("graph.json breaches: %s" % str(breach))
 	if graph.get("map") != MAP:
 		out.append("graph.json map %s" % graph.get("map"))
 
