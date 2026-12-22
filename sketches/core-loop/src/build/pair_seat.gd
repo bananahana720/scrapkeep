@@ -176,7 +176,8 @@ func _lock(delta: float) -> void:
 
 static func _metal(side: int) -> StandardMaterial3D:
 	if not _metals.has(side):
-		var mat := Palette.solid(Palette.COPPER if side == 0 else Palette.BRASS, 0.0, false)
+		# A faint glow of its own colour keeps the outline readable on a guard that stands in shade.
+		var mat := Palette.solid(Palette.COPPER if side == 0 else Palette.BRASS, 0.35, false)
 		mat.metallic = 0.35
 		mat.roughness = 0.4
 		_metals[side] = mat
