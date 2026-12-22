@@ -23,6 +23,9 @@ const CASES := {
 	"rush": {"from": Vector3(0, 0, -20), "keys": W},
 	"slant": {"from": Vector3(-12, 0, -16), "keys": W},
 	"boxed": {"from": Vector3(0, 0, -20), "keys": W, "block": true},
+	"glance": {"from": Vector3(-24, 0, -7), "keys": W},
+	"glance back": {"from": Vector3(-24, 0, -7), "later": D},
+	"square": {"from": Vector3(0, 0, -35), "keys": W},
 	"slow": {"from": Vector3(0, 0, -3), "keys": W},
 	"right": {"from": Vector3(0, 0, -20), "later": D},
 	"left": {"from": Vector3(0, 0, -20), "later": A},
@@ -144,6 +147,12 @@ func _judge() -> void:
 		t.check("W held through a mount at full speed lets go in time", rush["s"] > 0.0 and rush["s"] <= 0.6 and rush["speed"] >= 8.0, rate + rush["text"])
 		t.check("but not at once", rush["s"] >= 0.45, rate + rush["text"])
 		t.check("it keeps the speed it came with, up to cruise", absf(rush["speed"] - cruise) < 0.6, rate + rush["text"])
+		var glance := _off(seen, "glance", hz)
+		t.check("a glancing ball keeps its speed along the wall", glance["v"].x <= -24.0 * 0.9, rate + glance["text"])
+		var turned := _off(seen, "glance back", hz)
+		t.check("but not the other way", turned["v"].x > 0.0 and absf(turned["speed"] - cruise) < 0.6, rate + turned["text"])
+		var square := _off(seen, "square", hz)
+		t.check("a square hit gives no more than cruise sideways", absf(square["speed"] - cruise) < 0.6, rate + square["text"])
 		var slow := _off(seen, "slow", hz)
 		t.check("a slow ball still rolls off", absf(slow["speed"] - 8.0) < 0.6, rate + slow["text"])
 		var slant := _off(seen, "slant", hz)

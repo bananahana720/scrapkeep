@@ -686,8 +686,8 @@ static func _rolls_off(kit, intent, charging: bool, step: float) -> bool:
 	return kit.mount_key_s + slack >= MOUNT_KEY_S and (not kit.mount_key_old or kit.mount_age + slack >= MOUNT_KEY_OLD_S)
 
 
-# The way the keys ask for as the camera sees it, or along the wall if they point into it. It keeps the
-# speed the ball came with.
+# The way the keys ask for as the camera sees it, or along the wall if they point into it. Speed the ball
+# already had that way stays whole. Speed it only had into the wall comes back up to cruise.
 static func _roll_off(kit, tuning, intent, aim: Basis, space: PhysicsDirectSpaceState3D) -> Vector3:
 	var way := Rules.level_way(intent, aim).normalized()
 	var out := Vector3(kit.mount_normal.x, 0.0, kit.mount_normal.z).normalized()
@@ -697,7 +697,8 @@ static func _roll_off(kit, tuning, intent, aim: Basis, space: PhysicsDirectSpace
 		if way.length() < 0.1:
 			way = _side_along(kit, aim, Vector3.UP.cross(out), space)
 		way = way.normalized()
-	return way * clampf(kit.mount_banked, MOUNT_ROLL_MIN, maxf(MOUNT_ROLL_MIN, tuning.f("cruise")))
+	var had: float = kit.mount_along.dot(way)
+	return way * maxf(maxf(had, minf(kit.mount_banked, tuning.f("cruise"))), MOUNT_ROLL_MIN)
 
 
 # With the keys straight into the wall the ball goes on the way it came along it. If it came in almost
