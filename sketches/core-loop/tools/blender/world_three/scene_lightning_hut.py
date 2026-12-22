@@ -98,8 +98,69 @@ def _board_col(idx):
     return (C_BOARD_A, C_BOARD_B, C_BOARD_C)[idx % 3]
 
 
-def _add_board_walls_and_lamp_door(p, lamp_p):
-    """Upright silver-grey boards with vertical gaps; whole doorway glows steady amber."""
+def _paint_quad_grid(p, slot, x0, x1, y0, y1, z_front, z_back, nx, ny, color_fn):
+    """Closed manifold grid slab with smooth per-vertex color interpolation for lamp depth."""
+    fg, bg = [], []
+    if slot not in p.slots:
+        p.slots.append(slot)
+    slot_i = p.slots.index(slot)
+    for j in range(ny + 1):
+        tv = j / float(ny)
+        y = y0 + (y1 - y0) * tv
+        rf, rb = [], []
+        for i in range(nx + 1):
+            tu = i / float(nx)
+            x = x0 + (x1 - x0) * tu
+            rf.append(p.bm.verts.new(w3.g(x, y, z_front)))
+            rb.append(p.bm.verts.new(w3.g(x, y, z_back)))
+        fg.append(rf)
+        bg.append(rb)
+    faces = []
+    for j in range(ny):
+        for i in range(nx):
+            faces.append(p.bm.faces.new((fg[j][i], fg[j][i + 1], fg[j + 1][i + 1], fg[j + 1][i])))
+            faces.append(p.bm.faces.new((bg[j][i + 1], bg[j][i], bg[j + 1][i], bg[j + 1][i + 1])))
+    for i in range(nx):
+        faces.append(p.bm.faces.new((bg[0][i], bg[0][i + 1], fg[0][i + 1], fg[0][i])))
+        faces.append(p.bm.faces.new((fg[ny][i], fg[ny][i + 1], bg[ny][i + 1], bg[ny][i])))
+    for j in range(ny):
+        faces.append(p.bm.faces.new((fg[j][0], fg[j + 1][0], bg[j + 1][0], bg[j][0])))
+        faces.append(p.bm.faces.new((bg[j][nx], bg[j + 1][nx], fg[j + 1][nx], fg[j][nx])))
+    for f in faces:
+        f.material_index = slot_i
+        for loop in f.loops:
+            gx, gy, _gz = w3.vec_g(loop.vert.co)
+            r, g, b = color_fn(gx, gy)
+            loop[p.col] = (r, g, b, 1.0)
+
+
+def _amber_depth(x, y):
+    """Bright golden amber low-left, darker deep amber toward top and edges (no red)."""
+    # Hotspot low down and slightly left (-0.22, 0.58)
+    dx = (x + 0.22) / 0.85
+    dy = (y - 0.56) / 1.15
+    d2 = dx * dx + dy * dy
+    glow = max(0.0, 1.0 - min(1.0, d2 * 0.78))
+    # Extra vertical darkening toward the rafters/ceiling
+    top_fade = max(0.0, min(1.0, (1.88 - y) / 1.35))
+    k = (glow ** 1.15) * (0.28 + 0.72 * (top_fade ** 0.85))
+    # Rich amber/brown-umber edges -> warm golden cream core (always g >= 0.48 * r)
+    r = 0.11 + 0.89 * k
+    g = 0.055 + 0.745 * (k ** 1.18)
+    b = 0.015 + 0.305 * (k ** 1.55)
+    return (r, g, b)
+
+
+def _amber_slit(x, y):
+    """Softer vertical amber falloff seen through gaps between upright boards."""
+    top_fade = max(0.0, min(1.0, (1.88 - y) / 1.45))
+    side_fade = max(0.0, min(1.0, 1.0 - abs(x) / 1.85))
+    k = (0.22 + 0.78 * (top_fade ** 0.9)) * (0.55 + 0.45 * side_fade)
+    return (0.14 + 0.78 * k, 0.075 + 0.58 * (k ** 1.15), 0.02 + 0.21 * (k ** 1.45))
+
+
+def _add_board_walls_and_lamp_door(p, lamp_p, detail=True):
+    """Upright silver-grey boards with vertical gaps; recessed glowing doorway with silhouette."""
     # Four sturdy corner posts (ash_spar) + horizontal sill & top plate rails (ash_beam)
     for sx in (-1.44, 1.44):
         for sz in (-1.18, 1.18):
@@ -111,8 +172,38 @@ def _add_board_walls_and_lamp_door(p, lamp_p):
         cbox(p, "ash_beam", (0.14, 0.12, 2.50), (sx, 1.92, 0.0), w3.C_HD_WOOD_DK, ch=0.015)
         cbox(p, "ash_beam", (0.14, 0.10, 2.50), (sx, 0.14, 0.0), w3.C_HD_WOOD_DK, ch=0.012)
 
-    # Interior warm amber lamp core box slightly inset so glow shines out the open door AND every board gap!
-    cbox(lamp_p, "lamp", (2.68, 1.66, 2.18), (0.0, 1.00, 0.0), C_AMBER, ch=0.02)
+    gn = 8 if detail else 4
+    # Recessed doorway interior glow panel at z = 0.52 (67 cm deep behind outer wall!)
+    _paint_quad_grid(lamp_p, "lamp", -0.68, 0.68, 0.08, 1.86, 0.52, 0.46, gn, gn, _amber_depth)
+    # Front-wing slit glow panels behind left/right board gaps (z = 1.08)
+    sn_x, sn_y = (3, 5) if detail else (2, 3)
+    _paint_quad_grid(lamp_p, "lamp", -1.36, -0.52, 0.08, 1.84, 1.09, 1.04, sn_x, sn_y, _amber_slit)
+    _paint_quad_grid(lamp_p, "lamp", 0.52, 1.36, 0.08, 1.84, 1.09, 1.04, sn_x, sn_y, _amber_slit)
+    # Side & back inner slit liners behind the gaps between side/back upright boards
+    cbox(lamp_p, "lamp", (0.06, 1.76, 2.16), (-1.34, 0.96, 0.0), _amber_slit(-1.3, 0.9), ch=0.01)
+    cbox(lamp_p, "lamp", (0.06, 1.76, 2.16), (1.34, 0.96, 0.0), _amber_slit(1.3, 0.9), ch=0.01)
+    cbox(lamp_p, "lamp", (2.64, 1.76, 0.06), (0.0, 0.96, -1.08), _amber_slit(0.0, 0.9), ch=0.01)
+
+    # Dark interior doorway reveal walls (gives real parallax depth on angled shots!)
+    for sx in (-0.54, 0.54):
+        cbox(p, "ash_beam", (0.06, 1.78, 0.68), (sx, 0.97, 0.85), (0.28, 0.24, 0.20), ch=0.006)
+    cbox(p, "ash_beam", (1.14, 0.06, 0.68), (0.0, 1.83, 0.85), (0.24, 0.20, 0.17), ch=0.006)
+
+    # Dark interior silhouette inside the doorway in front of the amber glow:
+    # heavy oilskin coat hanging on a right-side hook + chair back edge on the left!
+    c_sil = (0.10, 0.09, 0.09)
+    # Hook anchored into inner right jamb (x = 0.54)
+    gbeam(p, "canvas", (0.54, 1.54, 0.84), (0.26, 1.50, 0.84), 0.022, c_sil)
+    # Draped hanging oilskin coat (peaked collar/yoke, sloped shoulders, hanging sleeves, flared hem)
+    gbeam(p, "canvas", (0.26, 1.50, 0.84), (0.26, 1.40, 0.84), 0.065, c_sil)
+    cbox(p, "canvas", (0.26, 0.16, 0.13), (0.26, 1.38, 0.84), c_sil, ch=0.03, rot=(0.0, 0.04, 0.06))
+    cbox(p, "canvas", (0.32, 0.44, 0.12), (0.25, 1.13, 0.84), c_sil, ch=0.03, rot=(0.01, 0.0, 0.04))
+    cbox(p, "canvas", (0.39, 0.30, 0.13), (0.24, 0.82, 0.84), c_sil, ch=0.03, rot=(0.02, 0.0, 0.06))
+    cbox(p, "canvas", (0.095, 0.44, 0.095), (0.08, 1.14, 0.85), c_sil, ch=0.02, rot=(0.0, 0.0, 0.16))
+    # Subtle dark stool/chair back silhouette low-left seated down into the deck floor (y = 0.08)
+    cbox(p, "ash_spar", (0.06, 0.88, 0.06), (-0.42, 0.52, 0.90), c_sil, ch=0.008)
+    cbox(p, "ash_beam", (0.28, 0.10, 0.05), (-0.30, 0.88, 0.90), c_sil, ch=0.008)
+    cbox(p, "ash_beam", (0.26, 0.08, 0.05), (-0.30, 0.68, 0.90), c_sil, ch=0.008)
 
     # Upright weathered grey boards with ~3.5 cm gaps between boards!
     # Back wall (-Z)
@@ -316,11 +407,12 @@ def _add_hit_spool(parent):
 
 def build(detail=True):
     w3.setup_w3_slots()
+    common.SLOTS["lamp"]["vc"] = True
     root = common.empty("w3_lightning_hut")
     base = Part("Base")
     lamp_p = Part("Lamp")
     _add_post_platform_and_steps(base)
-    _add_board_walls_and_lamp_door(base, lamp_p)
+    _add_board_walls_and_lamp_door(base, lamp_p, detail=detail)
     _add_bent_pole_tarred_roof_and_rod(base)
     _add_front_bench_and_props(base, detail=detail)
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)

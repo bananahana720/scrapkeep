@@ -36,20 +36,14 @@ const SCENES := [
 		"yaw_deg": -150.3,
 		"y_offset": 0.36,
 		"slope_span_z": 0.0,
-		"door_patch": {"at": Vector3(-0.08, 0.125, 2.10), "size": Vector2(4.2, 3.6), "color": Color(1.0, 0.72, 0.28, 0.44)},
+		"door_patch": {
+			"deck_at": Vector3(0.0, 0.105, 1.69),
+			"deck_size": Vector2(2.60, 0.98),
+			"deck_color": Color(1.0, 0.72, 0.26, 0.36),
+			"cloth_color": Color(1.0, 0.68, 0.22, 0.28),
+		},
 		"node_materials": {
 			"Lamp": "amber_lamp",
-		},
-	},
-	{
-		"id": "net_frame",
-		"marker_row": "loom_deck",
-		"model": "w3_net_frame",
-		"at": Vector2(28.0, 92.0),
-		"yaw_deg": -135.0,
-		"slope_span_z": 3.0,
-		"node_materials": {
-			"Hit_frame": "hemp",
 		},
 	},
 ]
@@ -121,36 +115,86 @@ static func _build_scene(spec: Dictionary, map, ground: Callable) -> Node3D:
 		node.add_child(inst)
 	if spec.has("door_patch"):
 		var dp: Dictionary = spec["door_patch"]
-		node.add_child(_build_warm_patch(dp["at"], dp["size"], dp["color"]))
+		node.add_child(_build_deck_warm_patch(dp["deck_at"], dp["deck_size"], dp["deck_color"]))
+		node.add_child(_build_cloth_warm_patch(node.position, yaw, map, ground, dp["cloth_color"]))
 	return node
 
 
-static func _build_warm_patch(at: Vector3, sz: Vector2, col: Color) -> MeshInstance3D:
+static func _make_soft_patch_material(label: String, col: Color) -> StandardMaterial3D:
 	var grad := Gradient.new()
-	grad.set_color(0, col)
-	grad.set_color(1, Color(col.r, col.g, col.b, 0.0))
+	grad.offsets = PackedFloat32Array([0.0, 0.35, 0.72, 1.0])
+	grad.colors = PackedColorArray([
+		col,
+		Color(col.r, col.g, col.b, col.a * 0.56),
+		Color(col.r, col.g, col.b, col.a * 0.14),
+		Color(col.r, col.g, col.b, 0.0),
+	])
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
 	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.35)
-	tex.fill_to = Vector2(0.5, 1.0)
+	# Radius 0.40 < 0.50 guarantees alpha hits exact 0.0 before all four edges.
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.90)
 	tex.width = 128
 	tex.height = 128
 	var mat := StandardMaterial3D.new()
-	mat.resource_name = "w3_scene_door_patch"
+	mat.resource_name = label
 	mat.albedo_texture = tex
 	mat.albedo_color = Color.WHITE
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	return mat
+
+
+static func _build_deck_warm_patch(at: Vector3, sz: Vector2, col: Color) -> MeshInstance3D:
 	var qm := PlaneMesh.new()
 	qm.size = sz
 	var mi := MeshInstance3D.new()
-	mi.name = "DoorWarmPatch"
+	mi.name = "DoorDeckWarmPatch"
 	mi.mesh = qm
 	mi.position = at
-	mi.material_override = mat
+	mi.material_override = _make_soft_patch_material("w3_scene_door_deck_patch", col)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+static func _build_cloth_warm_patch(origin: Vector3, yaw: float, map, ground: Callable, col: Color) -> MeshInstance3D:
+	var xf := Transform3D(Basis(Vector3.UP, yaw), origin)
+	var nx := 6
+	var nz := 6
+	var x0 := -2.5
+	var x1 := 2.5
+	var z0 := 1.7
+	var z1 := 5.1
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in nz:
+		for i in nx:
+			var u0 := float(i) / float(nx)
+			var u1 := float(i + 1) / float(nx)
+			var v0 := float(j) / float(nz)
+			var v1 := float(j + 1) / float(nz)
+			var corners := [
+				Vector2(lerp(x0, x1, u0), lerp(z0, z1, v0)),
+				Vector2(lerp(x0, x1, u1), lerp(z0, z1, v0)),
+				Vector2(lerp(x0, x1, u1), lerp(z0, z1, v1)),
+				Vector2(lerp(x0, x1, u0), lerp(z0, z1, v1)),
+			]
+			var uvs := [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)]
+			var pts: Array[Vector3] = []
+			for c: Vector2 in corners:
+				var wp := xf * Vector3(c.x, 0.0, c.y)
+				var ly := _ground_y(ground, map, wp.x, wp.z) - origin.y + 0.035
+				pts.append(Vector3(c.x, ly, c.y))
+			for idx in [0, 1, 2, 0, 2, 3]:
+				st.set_uv(uvs[idx])
+				st.add_vertex(pts[idx])
+	var mi := MeshInstance3D.new()
+	mi.name = "DoorClothWarmPatch"
+	mi.mesh = st.commit()
+	mi.material_override = _make_soft_patch_material("w3_scene_door_cloth_patch", col)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
@@ -179,11 +223,11 @@ static func _scene_material(kind: String, mat_cache: Dictionary) -> StandardMate
 	elif kind == "amber_lamp":
 		mat = StandardMaterial3D.new()
 		mat.resource_name = "w3_scene_amber_lamp"
-		mat.albedo_color = Color(0.98, 0.76, 0.34)
-		mat.emission_enabled = true
-		mat.emission = Color(0.96, 0.66, 0.22)
-		FlashGuard.set_emission(mat, 1.35, 1.8)
-		mat.roughness = 0.55
+		mat.vertex_color_use_as_albedo = true
+		mat.albedo_color = Color(1.18, 1.08, 0.94)
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.emission_enabled = false
+		mat.roughness = 0.85
 		mat.metallic = 0.0
 	if mat != null:
 		mat_cache[kind] = mat
