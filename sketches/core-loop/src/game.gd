@@ -605,6 +605,10 @@ func _step_gameplay_bg_load() -> void:
 		screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 	if _gameplay_bg_inflight.is_empty() and _gameplay_bg_queue.is_empty():
 		_boot("bg_scripts_loaded")
+		# A queued Play enters class selection in the same frame as setup
+		# completes. Read its required menu scripts while we build the world.
+		for step in RUN_MENU_STEPS:
+			_bg_queue.append(MENU_PATHS[step])
 		_gameplay_setup_step = 0
 
 
@@ -828,7 +832,8 @@ func _finish_gameplay_ready() -> void:
 	_boot("gameplay_ready")
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
-		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], MENU_PATHS[2], MENU_PATHS[3]]
+		for step in range(RUN_MENU_STEPS, MENU_STEPS):
+			_bg_queue.append(MENU_PATHS[step])
 		_prepare_chase_view()
 	if screens != null:
 		screens.sync_play_waiting(false, 1.0)
@@ -1191,7 +1196,7 @@ func workshop() -> Node:
 
 # Poll one ResourceLoader.load_threaded_request at a time; parallel preload requests deadlock in Godot.
 func _step_menu_modules_later() -> void:
-	if not _gameplay_ready:
+	if not _gameplay_ready and _gameplay_setup_step < 0:
 		return
 	if not _bg_inflight.is_empty():
 		match ResourceLoader.load_threaded_get_status(_bg_inflight):
@@ -1213,7 +1218,7 @@ func _step_menu_modules_later() -> void:
 			if ResourceLoader.load_threaded_request(next_path, "", false) == OK:
 				_bg_inflight = next_path
 				break
-	if _menu_wait < 0 or _menu_step >= MENU_STEPS:
+	if not _gameplay_ready or _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
 	if get_tree().root.get_node_or_null("Boot") != null:
 		return
