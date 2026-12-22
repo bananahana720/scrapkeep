@@ -572,6 +572,8 @@ func setup(game_ref, menu_profile = null) -> void:
 		panel_fx.popped.connect(pickup_lines.show_line)
 	if game.presentation != null and game.presentation.get("juice") != null:
 		game.presentation.juice.number_sink = Callable(damage_numbers, "add")
+	if game.presentation != null and game.presentation.get("vfx") != null and game.presentation.vfx.edge != null:
+		game.presentation.vfx.edge.keep_off = _numbers_on_screen
 	_companion = OutlinedIcon.new()
 	_companion.custom_minimum_size = Vector2(TOAST_ICON, TOAST_ICON)
 	_companion.size = Vector2(TOAST_ICON, TOAST_ICON)
@@ -1593,6 +1595,17 @@ func unmount_plate() -> void:
 
 func _plate_size() -> Vector2:
 	return _plate.get_combined_minimum_size().max(_plate.custom_minimum_size).max(_plate_floor) if _plate != null else Vector2.ZERO
+
+
+# The panels along the edge, in screen pixels, for marks drawn on another layer.
+func _numbers_on_screen() -> Array:
+	var out: Array = []
+	var pieces := piece_rects()
+	var to_screen := get_final_transform()
+	for rect: Rect2 in pieces["bottom"] + pieces["top"]:
+		if rect.has_area():
+			out.append(to_screen * rect)
+	return out
 
 
 func piece_rects() -> Dictionary:

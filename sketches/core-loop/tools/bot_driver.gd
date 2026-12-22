@@ -3639,70 +3639,60 @@ func _fight_boss(delta: float) -> void:
 		_goal = "boss wait"
 		_act(game.player.ball_position() + game.player.planar_velocity(), null, delta)
 		return
-	_ring_fight = boss
-	var ball: Vector3 = game.player.ball_position()
+	var ball: Vector3 = game.player.shown_position()
+	var phase := int(boss.phase)
+	var kit = game.player.kit
 	var hull: Node3D = ship.hull
-	var punch: float = _punch_seen
-	var phase: int = int(boss.phase)
-	var scooter = boss.get("scooter")
-	if scooter != null and is_instance_valid(scooter):
+	if phase == 4:
+		var scooter: Node3D = boss.scooter
 		_goal = "boss scooter"
-		_ram_laps(scooter, scooter, delta)
+		var lead := minf(1.45, _flat(ball, scooter.global_position) / maxf(16.0, game.player.planar_velocity().length()))
+		_drive(scooter.global_position - scooter.global_basis.z * boss.scooter_speed() * lead, scooter, delta)
 		return
-	var hold := _ring_hold(boss, arena, ball)
-	if hold != Vector3.INF:
-		_goal = "boss ring out"
-		_act(hold, hull, delta, hull, arena.radius_of(ball) >= _rings.safe_radius())
+	if phase == 3:
+		_goal = "boss bait"
+		_act(_orbit_point(arena, ball, 47.0), {"at": hull.global_position + Vector3.UP * 3.5}, delta)
 		return
-	var pickup := _nearest_pickup(boss, ball)
-	if hull.has_method("fight") and hull.fight() == "posture":
-		if phase >= 3 and not hull.staggered() and _charge_plan(boss, hull, ball, punch, delta):
+	if phase == 2:
+		_ring_fight = boss
+		var exit := _ring_hold(boss, arena, ball)
+		if exit != Vector3.INF and arena.radius_of(ball) < _rings.safe_radius():
+			_goal = "boss ring out"
+			_act(exit, hull, delta, hull, false)
 			return
-		if pickup != Vector3.INF and not hull.staggered():
-			_goal = "boss pickup"
-			if game.player.kit.hooked:
-				source.press["harpoon_released"] = true
-			_act(pickup, hull, delta)
+	var target: Node3D = boss.works.nearest(ball, phase)
+	if kit.hooked:
+		_off_line += delta
+		if phase != 1 or _off_line > 0.72 or not boss.works.loads.has(kit.anchor_body):
+			source.press["harpoon_released"] = true
+			_harpoon_held = false
+		else:
+			_harpoon_held = true
+			_goal = "boss swing"
+			_drive(_orbit_point(arena, ball, 34.0), {"at": boss.works.mouth()}, delta)
 			return
-		if hull.staggered():
-			_goal = "boss open cockpit"
-			_harpoon_hand(hull, delta)
-			_act(hull.global_position, hull, delta, hull, false)
-			if not game.player.kit.hooked and _flat(ball, hull.global_position) < hull.radius + 3.0:
-				if game.player.state.grounded:
-					source.press["jump_pressed"] = true
-				else:
-					source.hold["brake_held"] = true
-			return
-		_fight(hull, delta)
+	else:
+		_off_line = 0.0
+		_harpoon_held = false
+	if phase == 1 and boss.works.returning():
+		_goal = "boss furnace"
+		_drive(_orbit_point(arena, ball, 32.0), {"at": boss.works.mouth()}, delta)
 		return
-	match phase:
-		1:
-			var magnet: Node3D = _live_part(boss, ship.magnets, ball) if _kit("weak_points") else null
-			if pickup != Vector3.INF:
-				_goal = "boss pickup"
-				_act(pickup, magnet if magnet != null else hull, delta)
-			elif punch >= _plating(hull) or not _kit("weak_points"):
-				_goal = "boss ram"
-				_ram_laps(hull, magnet if magnet != null else hull, delta)
-			else:
-				_goal = "boss magnets"
-				_act(_orbit_point(arena, ball, BOSS_ORBIT), magnet if magnet != null else hull, delta)
-		2:
-			if punch >= _plating(hull) or not _kit("weak_points"):
-				_goal = "boss ram"
-				_ram_laps(hull, hull, delta)
-			else:
-				_ramp_to_cap(boss, arena, ship, delta)
-		_:
-			if boss.has_method("stunned") and boss.stunned():
-				_goal = "boss stunned"
-				_ram_laps(hull, hull, delta)
-			elif _charge_plan(boss, hull, ball, punch, delta):
-				pass
-			else:
-				_goal = "boss bait"
-				_act(arena.point_at(arena.angle_of(ball), BAIT_RADIUS), hull, delta, hull)
+	if target == null:
+		_goal = "boss circle"
+		_drive(_orbit_point(arena, ball, 32.0), hull, delta)
+		return
+	if phase == 1 and kit.on(Augments.GRAPPLE) and kit.aim.get("body") == target:
+		source.press["harpoon_pressed"] = true
+		_harpoon_held = true
+	_goal = "boss load" if phase == 1 else "boss quench"
+	var goal: Vector3 = boss.works.run_up(target, ball) if phase == 2 else target.global_position
+	var centre := Vector3(hull.global_position.x, ball.y, hull.global_position.z)
+	var path := (goal - ball).slide(Vector3.UP)
+	if path.length() > 6.0 and Geometry3D.get_closest_point_to_segment(centre, ball, ball + path).distance_to(centre) < 8.5:
+		var side := path.normalized().cross(Vector3.UP)
+		goal = centre + side * (12.0 if (ball - centre).dot(side) >= 0.0 else -12.0)
+	_drive(goal, {"at": target.global_position}, delta)
 
 
 func _charge_lane(boss):

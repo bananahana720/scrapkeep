@@ -2073,6 +2073,11 @@ func resolving_contact(enemy: Node3D, kind: String) -> bool:
 	return _strike_target == enemy and _strike_kind == kind
 
 
+# Does the ball meet this body now? The solver's own contacts, or the strike it is resolving.
+func touches(other: Node3D) -> bool:
+	return _rigid.touching(other) or (is_instance_valid(other) and _strike_target == other)
+
+
 func contact_speed_for(enemy: Node3D, kind: String) -> float:
 	if resolving_contact(enemy, kind):
 		return _approach_speed
