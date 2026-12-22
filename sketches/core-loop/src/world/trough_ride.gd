@@ -39,6 +39,8 @@ const SPAN_GAP_S := 0.55
 # The span ahead goes this many seconds before the ball gets there, and never nearer than this.
 const BREAK_LEAD_S := 2.3
 const BREAK_NEAR_M := 42.0
+# It groans this much earlier.
+const GROAN_S := 0.9
 const FLOAT_ACCEL := 40.0
 const FLOAT_DAMP := 5.0
 
@@ -226,12 +228,17 @@ func _riding() -> bool:
 
 
 # The one span that goes in front of the rider, early enough to be seen going.
-func _breaks_ahead(at: Vector3) -> bool:
+func _breaks_ahead(at: Vector3, early_s := 0.0) -> bool:
 	var i := trough.break_span
 	if i < 0 or fallen[i] == 1 or on_ground_line or _ended or not in_trough(at):
 		return false
 	var ahead := trough.spans[i].x - at.x
-	return ahead > SPAN_CLEAR_M and ahead < maxf(BREAK_NEAR_M, _speed * BREAK_LEAD_S)
+	return ahead > SPAN_CLEAR_M and ahead < maxf(BREAK_NEAR_M, _speed * BREAK_LEAD_S) + _speed * early_s
+
+
+# The span ahead is about to go.
+func groans(ball: Vector3) -> bool:
+	return phase == RUNNING and _breaks_ahead(trough.line.locate(ball), GROAN_S)
 
 
 # Drops at most one span, and says which, or -1. `finished` lets the rest go once nobody is riding.

@@ -582,10 +582,7 @@ func _reset_built_item(kind: String, d: Dictionary) -> void:
 			d["velocity"] = Vector3.ZERO
 			_place_barge(d, Vector3.INF)
 		"lift":
-			d["cycle"] = SteamCycle.new(SteamCycle.WAITING if d["spec"].get("waits", false) else SteamCycle.PERIODIC, d["spec"]["charge"], d["spec"]["offset"])
-			d["aim"] = {}
-			d["cycle"].rise = d["spec"].get("rise_seconds", 0.85)
-			_place_lift(d)
+			_rest_lift(d)
 		"launcher":
 			d["cycle"] = SteamCycle.new(SteamCycle.ON_DEMAND, d["spec"]["charge"], 0.0)
 		"cable":
@@ -680,9 +677,7 @@ func reset() -> void:
 		b["velocity"] = Vector3.ZERO
 		_place_barge(b, Vector3.INF)
 	for l in lifts:
-		l["cycle"] = SteamCycle.new(SteamCycle.PERIODIC, l["spec"]["charge"], l["spec"]["offset"])
-		l["cycle"].rise = l["spec"].get("rise_seconds", 0.85)
-		_place_lift(l)
+		_rest_lift(l)
 	for l in launchers:
 		l["cycle"] = SteamCycle.new(SteamCycle.ON_DEMAND, l["spec"]["charge"], 0.0)
 		_set_bite_enabled(l.get("bite_body"), true)
@@ -1662,6 +1657,13 @@ static func _lathe(st: SurfaceTool, outline: Array, shade_bottom := INF, shade_t
 					st.set_color(cols[j])
 				st.set_normal(normals[j])
 				st.add_vertex(quad[j])
+
+
+func _rest_lift(l: Dictionary) -> void:
+	l["cycle"] = SteamCycle.new(SteamCycle.WAITING if l["spec"].get("waits", false) else SteamCycle.PERIODIC, l["spec"]["charge"], l["spec"]["offset"])
+	l["cycle"].rise = l["spec"].get("rise_seconds", 0.85)
+	l["aim"] = {}
+	_place_lift(l)
 
 
 func _place_lift(l: Dictionary) -> void:

@@ -17,6 +17,7 @@ extends SceneTree
 const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
+const TroughFlood := preload("res://src/world/trough_flood.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
@@ -238,7 +239,7 @@ func _again() -> void:
 
 
 func _shader() -> void:
-	var code: String = TroughCourse.WATER.code
+	var code: String = TroughFlood.WATER.code
 	for line in ["crest_deep_m * smoothstep(0.0, 5.0, back)", "smoothstep(5.0, 26.0, back)", "smoothstep(body_m - 40.0, body_m, back)"]:
 		t.check("(g) the shader keeps %s" % line, code.contains(line))
 	t.check("(g) the depth peaks behind the front and runs out", is_equal_approx(TroughRide.depth_behind(5.0), TroughRide.CREST_M)

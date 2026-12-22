@@ -314,7 +314,10 @@ func piece(from: float, to: float, origin := Transform3D.IDENTITY) -> Dictionary
 	var faces := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
 	for i in count:
+		var starts := lerpf(from, to, float(i) / count)
+		var ends := lerpf(from, to, float(i + 1) / count)
 		var hoop := roundi((from + (to - from) * i / count) / STEP_M) % HOOP_EVERY == 0
 		for k in PROFILE:
 			var a := rings[i][k]
@@ -329,11 +332,15 @@ func piece(from: float, to: float, origin := Transform3D.IDENTITY) -> Dictionary
 			for v in 6:
 				normals.append(normal)
 				colors.append(tone)
+			var left := float(k) / PROFILE * 2.0 - 1.0
+			var right := float(k + 1) / PROFILE * 2.0 - 1.0
+			uvs.append_array([Vector2(starts, left), Vector2(ends, right), Vector2(ends, left), Vector2(starts, left), Vector2(starts, right), Vector2(ends, right)])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = faces
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	return {"faces": faces, "arrays": arrays}
 
 
