@@ -44,6 +44,7 @@ func _run() -> void:
 	await _pot()
 	await _enter(6, false)
 	await _storm()
+	await _event()
 	g.free()
 	quit(t.verdict())
 
@@ -183,6 +184,67 @@ func _pot() -> void:
 	t.eq("no step, no pot", gained.filter(func(row): return row[1] == "overtime").size(), 0)
 	await _enter(5, true)
 	t.check("the yard keeps no second pot", not g.world.locks.offers_bell())
+
+
+# A place that owns an event, as the Pit will: the row the blast gets, with a slump of the Pit in the blast's stead.
+const BLAST := {"id": "siren_crank", "hit": {"at": [-246, 70], "yaw_deg": 90, "reach_m": 3.5, "model": "world_one/overtime_sluice_wheel", "scale": 1.4},
+	"event": {"id": "tailings_slump", "still_s": 3.0}, "steps": [{"find": "none"}, {"find": "rare"}, {"find": "relic"}],
+	"company": [{"from_step": 2, "kind": "burrower", "count": 2, "from": [-296, 66], "every_s": 12.0},
+		{"from_step": 3, "kind": "drill_crew", "count": 1, "from": [-268, 30], "every_s": 15.0}], "calls": []}
+
+
+func _event() -> void:
+	var park: Dictionary = g.ctx.terrain.map_for(3).park
+	park["stay_rows"] = [BLAST.duplicate(true)]
+	t.eq("a place that owns an event loads clean", ParkSchema.describe(ParkSchema.validate(park)), "")
+	for plant in [
+		["an event that is not there", "reference", func(r): r.event.id = "nothing"],
+		["a later step for nothing", "find", func(r): r.steps[2].find = "none"],
+		["a first step for nothing and no event", "find", func(r): r.erase("event")],
+		["a paid step nobody comes with", "company", func(r): r.company.pop_back()],
+	]:
+		var bad: Dictionary = park.duplicate(true)
+		plant[2].call(bad.stay_rows[0])
+		t.check("%s fails as %s" % [plant[0], plant[1]], ParkSchema.validate(bad).any(func(e): return e.id == "siren_crank" and e.rule == plant[1]))
+	var hz := Engine.physics_ticks_per_second
+	var waits := []
+	for rate in [60, 90, 120]:
+		Engine.physics_ticks_per_second = rate
+		waits.append(await _siren(rate, 1))
+	Engine.physics_ticks_per_second = hz
+	t.check("one hit and the way opens after its warning, at every rate", waits.min() >= 6.0 and waits.max() - waits.min() <= 0.1, str(waits))
+	gained.clear()
+	var stayed: float = await _siren(hz, 3)
+	t.check("each hit while it waits gives it the whole warning again", stayed >= waits[0] + 7.0, "%.1f against %.1f s" % [stayed, waits[0]])
+	var place := _place()
+	t.check("it has begun, so no hit counts any more", not place.can_raise() and not place.raise())
+	t.eq("nothing is paid while the rock moves", gained.size(), 0)
+	for i in int(3.2 * hz):
+		await physics_frame
+	t.check("the finds come when it lies still", gained.any(func(row): return row[1] == "overtime"), str(gained))
+	var paid := gained.size()
+	g.flow.unseal()
+	t.eq("and the Warden pays them no second time", gained.filter(func(row): return row[1] == "overtime").size(), paid)
+	await _enter(3, true)
+	g.events.enemy_struck.emit(g.flow.warden, "ram", 1.0)
+	t.check("the way opens even in the Warden fight, and nobody can stay then", _place().raise() and not _place().raise())
+	park.erase("stay_rows")
+
+
+# Start the event, hit again every 4 s until that many hits are in, and time it to its start.
+func _siren(rate: int, hits: int) -> float:
+	await _enter(3, true)
+	var place := _place()
+	var at: Vector3 = place.hit_at() + Vector3(-12, 1.5, 0)
+	g.player.reset_to(at, Vector3.ZERO)
+	place.raise()
+	var ticks := 0
+	while not place.is_over() and ticks < rate * 40:
+		await physics_frame
+		ticks += 1
+		if ticks % (4 * rate) == 0 and place.step < hits:
+			place.raise()
+	return float(ticks) / rate
 
 
 func _storm() -> void:

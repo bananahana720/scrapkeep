@@ -5,6 +5,9 @@ extends Node3D
 # find in the pot. The pot is paid at once when the Warden falls. The step shows as a big piece that moves into place,
 # so it can be counted from anywhere without a word. Leaving it alone is always fine.
 # It takes hits until the Warden fight begins: a step has to stand through the park, not just the last blow.
+# A row can own an event instead. Then the first step starts that event and always may; each later one, while the event
+# still waits, gives it its whole warning again; and the pot is paid when what came down lies still, not when the
+# Warden falls. Whoever stops hitting gets the event. The event shows the steps itself, so its row needs no pieces.
 # It has no body and never touches the ball. Nothing here is saved: a stage entered again starts at step 0.
 
 const Activities := preload("res://src/world/activities.gd")
@@ -42,6 +45,8 @@ var _company: Array[Dictionary] = []
 var _calls: Array[Dictionary] = []
 var _pieces: Array[Dictionary] = []
 var _wheel: Node3D
+var _still := -1.0
+var _over := false
 
 
 static func rows_in(park: Dictionary) -> Array:
@@ -61,6 +66,7 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 		_calls.append({"row": call_row, "left": 0.0, "done": false})
 	_ctx.events.activity_done.connect(_on_job_done)
 	_ctx.events.beacon_unsealed.connect(_on_warden_down)
+	_ctx.events.event_started.connect(_on_event_started)
 	if draw:
 		_build()
 
@@ -78,16 +84,28 @@ func shown(index: int) -> float:
 	return float(_pieces[index].t) if index < _pieces.size() else 0.0
 
 
+func is_over() -> bool:
+	return _over
+
+
 func can_raise() -> bool:
-	return step < steps() and _standing() and not _ctx.flow.engaged() \
-		and _ctx.player.tuning.option("overtime") == "on"
+	if _over or step >= steps():
+		return false
+	if _row.has("event") and step == 0:
+		return _ctx.flow.in_stage()
+	return _standing() and not _ctx.flow.engaged() and _ctx.player.tuning.option("overtime") == "on"
 
 
 func raise() -> bool:
 	if not can_raise():
 		return false
+	if _row.has("event") and not _world().reach_event_step(String(_row.event.id), step + 1):
+		return false
 	step += 1
-	_world().director.trigger_risk_beacon()
+	if _row.steps[step - 1].find != "none":
+		_world().director.trigger_risk_beacon()
+		if _row.has("event"):
+			pot.append(String(_row.steps[step - 1].find))
 	for group in _company + _calls:
 		if int(group.row.from_step) == step:
 			group.left = FIRST_COMPANY_S
@@ -111,10 +129,14 @@ func _ground(at: Array) -> Vector3:
 
 func _physics_process(delta: float) -> void:
 	_move_pieces(delta)
-	if not _standing():
+	if _still >= 0.0:
+		_still -= delta
+		if _still < 0.0:
+			_pay()
+	if not (_standing() or _row.has("event") and _ctx.flow.in_stage()):
 		return
 	_watch_ball(_ctx.player.shown_position(), _ctx.player.state.velocity.length())
-	if step > 0 and _ctx.can_spawn():
+	if step > 0 and not _over and _standing() and _ctx.can_spawn():
 		_send(delta)
 
 
@@ -167,19 +189,29 @@ func way(group: Dictionary, ball: Vector2) -> Vector2:
 
 
 func _on_job_done(_id: String, _at: Vector3) -> void:
-	if step > 0 and _standing():
+	if step > 0 and _standing() and not _row.has("event"):
 		pot.append(String(_row.steps[step - 1].find))
 
 
 func _on_warden_down(_stage: int) -> void:
-	if step <= 0:
-		return
+	if step > 0 and not _row.has("event"):
+		_pay()
+
+
+func _on_event_started(id: String) -> void:
+	if _row.has("event") and id == String(_row.event.id) and step > 0 and not _over:
+		_over = true
+		_still = float(_row.event.still_s)
+
+
+func _pay() -> void:
 	var at: Vector3 = _ctx.player.shown_position()
 	var finds := pot.duplicate()
-	var last := step
+	var last := (_row.steps as Array).slice(0, step).filter(func(row): return row.find != "none").size()
 	_world().director.clear_risk_beacons()
-	_ctx.build.overtime_paid(at, step, finds)
-	_ctx.events.world_fact.emit("overtime_paid", at)
+	if last > 0:
+		_ctx.build.overtime_paid(at, last, finds)
+		_ctx.events.world_fact.emit("overtime_paid", at)
 	step = 0
 	pot.clear()
 	paid.emit(last, finds)
@@ -196,6 +228,8 @@ func _build() -> void:
 	for stand in _row.get("stands", []):
 		_box(stand.size, "steel").position = _ground(stand.at) + Vector3.UP * float(stand.size[1]) * 0.5
 	for index in steps():
+		if not _row.steps[index].has("piece"):
+			continue
 		var piece: Dictionary = _row.steps[index].piece
 		var body := _box(piece.size, String(piece.look))
 		body.rotation.y = deg_to_rad(float(piece.yaw_deg))

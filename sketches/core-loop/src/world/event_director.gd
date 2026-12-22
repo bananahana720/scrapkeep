@@ -396,6 +396,17 @@ func trigger_event(row_id: String) -> bool:
 	return false
 
 
+# Push a row that is called or announced back to its full warning. False when it has begun, or was never called.
+func hold_back(row_id: String) -> bool:
+	for state in _park_states:
+		if state.row.id == row_id and not state.weather:
+			if state.phase == ANNOUNCED:
+				state.due_s = maxf(state.due_s, stage_time + maxf(float(state.row.telegraph.lead_s), ParkSchema._lead_floor(state.row)))
+				return true
+			return int(state.pending) > 0
+	return false
+
+
 func finish_activity(row_id: String) -> Array:
 	var facts := []
 	for state in _park_states:

@@ -570,6 +570,11 @@ func _host_park_works(map) -> void:
 			_park_works.append(work)
 
 
+# A stay row can own an event: its first step starts it, and a later one pushes the start back while it still can.
+func reach_event_step(id: String, step: int) -> bool:
+	return events.trigger_event(id) if step == 1 else events.hold_back(id)
+
+
 func _release_park_works() -> void:
 	for work in _park_works:
 		if is_instance_valid(work):

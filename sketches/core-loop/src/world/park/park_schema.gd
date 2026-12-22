@@ -213,10 +213,13 @@ const CHUTE_FIELDS := {
 }
 # Stay or go (stay_place.gd): the thing a ball hits, what each step moves and which find a job then leaves in the pot,
 # who comes ("from" is the place they come from) and which event rows a step calls (every_s 0 calls once).
-# Optional: "stands", grey blocks that hold the pieces until a model does.
+# Optional: "stands", grey blocks that hold the pieces until a model does; "event", for a place that owns an event row:
+# the first step starts it, later ones push it back, and the pot is paid still_s after it begins. Its steps may leave
+# out the piece, and a step that only starts it pays "none" and needs no company.
 const STAY_FIELDS := {"id": "s", "hit": "o", "steps": "a", "company": "a", "calls": "a"}
 const STAY_HIT_FIELDS := {"at": "v2", "yaw_deg": "n", "reach_m": "n", "model": "s", "scale": "n"}
-const STAY_STEP_FIELDS := {"find": ["common", "rare", "relic"], "piece": "o"}
+const STAY_STEP_FIELDS := {"find": ["none", "common", "rare", "relic"]}
+const STAY_EVENT_FIELDS := {"id": "s", "still_s": "n"}
 const STAY_PIECE_FIELDS := {"move": ["rise", "unfurl"], "look": ["cloth", "steel"], "at": "v2", "size": "v3", "yaw_deg": "n", "low": "n", "high": "n"}
 const STAY_COMPANY_FIELDS := {"from_step": "n", "kind": "s", "count": "n", "from": "v2", "every_s": "n"}
 const STAY_CALL_FIELDS := {"from_step": "n", "event": "s", "every_s": "n"}
@@ -628,11 +631,21 @@ static func _stay_row(out: Array, id: String, row: Dictionary, events: Dictionar
 	if steps < 1 or steps > STAY_MAX_STEPS:
 		_add(out, id, "range", "a place has 1 to %d steps, not %d" % [STAY_MAX_STEPS, steps])
 	for step in row["steps"]:
-		if _fields(out, id, step, STAY_STEP_FIELDS):
-			_fields(out, id, step["piece"], STAY_PIECE_FIELDS)
+		if _fields(out, id, step, STAY_STEP_FIELDS) and (step.has("piece") or not row.has("event")):
+			_fields(out, id, step.get("piece"), STAY_PIECE_FIELDS)
+	if row.has("event") and _fields(out, id, row["event"], STAY_EVENT_FIELDS):
+		if not events.has(row["event"]["id"]):
+			_add(out, id, "reference", "owns %s, no event row" % row["event"]["id"])
+		if float(row["event"]["still_s"]) < 0.0:
+			_add(out, id, "range", "still_s is a time after the event begins")
 	for stand in row.get("stands", []):
 		_fields(out, id, stand, STAY_STAND_FIELDS)
 	for step in steps:
+		var find: String = row["steps"][step].get("find", "") if row["steps"][step] is Dictionary else ""
+		if find == "none":
+			if step > 0 or not row.has("event"):
+				_add(out, id, "find", "only the step that starts a place's event may pay nothing")
+			continue
 		if not row["company"].any(func(group): return group is Dictionary and int(group.get("from_step", 0)) == step + 1):
 			_add(out, id, "company", "nobody new comes with step %d, so it is a gift" % (step + 1))
 	for group in row["company"]:
