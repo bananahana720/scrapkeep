@@ -378,9 +378,24 @@ func _check_socket_target() -> void:
 		var aim := Harpoon.target(stub.kit, tuning, space, [], ball, ball.direction_to(contact), ball)
 		t.check("rotated eye %s keeps the original physics hit" % side, contact.distance_to(aim.point) < 0.001, str(aim))
 		t.check("rotated eye %s points to the raised centre" % side, socket.is_equal_approx(aim.get("socket", Vector3.ZERO)), str(aim))
-	var outside := mount.to_global(Vector3(1.96, 19.33, 30.0))
-	var rim := Harpoon.target(stub.kit, tuning, space, [], outside, -mount.global_basis.z, outside)
-	t.check("outside the eye retains free aim", rim.state == Augments.AIM_REACH and not rim.has("socket"), str(rim))
+	# A plain wall round the eye, so that a look beside it still ends on something.
+	var wall := StaticBody3D.new()
+	var plate := CollisionShape3D.new()
+	plate.shape = BoxShape3D.new()
+	plate.shape.size = Vector3(20.0, 6.0, 1.0)
+	wall.add_child(plate)
+	root.add_child(wall)
+	wall.global_transform = mount.global_transform.translated_local(Vector3(0.0, 19.33, 2.0))
+	await physics_frame
+	var eye: Dictionary = Harpoon.CABLE_EYES["intake_headworks"]
+	for past: bool in [false, true]:
+		var beside := deg_to_rad(Harpoon.POINT_DEG + (0.2 if past else -0.2))
+		var from := mount.to_global(Vector3(eye.radius + tan(beside) * (30.0 - eye.barrel), eye.centre.y, 30.0))
+		var rim := Harpoon.target(stub.kit, tuning, space, [], from, -mount.global_basis.z, from)
+		t.check("%.1f degrees beside the eye %s" % [rad_to_deg(beside), "retains free aim" if past else "still hooks it"],
+			rim.state == Augments.AIM_REACH and rim.has("socket") != past, str(rim))
+	wall.free()
+	await physics_frame
 	var blocker := CollisionShape3D.new()
 	blocker.shape = BoxShape3D.new()
 	blocker.position = Vector3(0.35, 19.17, 9.25)
