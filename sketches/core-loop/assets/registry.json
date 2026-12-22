@@ -4593,6 +4593,437 @@
    "exception_why": "Base curb and hub plus rotating plate node with worn rail guides."
   },
   {
+   "id": "hole_board",
+   "path": "res://assets/models/camp/story/hole_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/round_holes.py",
+    "note": "Weathered timber board with one clean 6 cm round through-hole."
+   }
+  },
+  {
+   "id": "hole_brick",
+   "path": "res://assets/models/camp/story/hole_brick.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/round_holes.py",
+    "note": "Kiln brick with one clean 6 cm round through-hole."
+   }
+  },
+  {
+   "id": "hole_cage_floor",
+   "path": "res://assets/models/camp/story/hole_cage_floor.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 2/3 trace prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Mine cage plank floor (2.6 x 2.6 m) with one clean 0.50 m round through-hole."
+   }
+  },
+  {
+   "id": "hole_canvas",
+   "path": "res://assets/models/camp/story/hole_canvas.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/round_holes.py",
+    "note": "Stitched canvas swatch with brass grommets and one clean 6 cm round through-hole."
+   }
+  },
+  {
+   "id": "hole_card_wall",
+   "path": "res://assets/models/camp/story/hole_card_wall.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 2/3 trace prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Time-card rack wall (4 x 2.5 m, 200 cards) with one card mostly round through-hole."
+   }
+  },
+  {
+   "id": "hole_sailcloth",
+   "path": "res://assets/models/camp/story/hole_sailcloth.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 2/3 trace prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_holes.py",
+    "note": "Stitched sailcloth sheet (12 x 8 m) with turned hem and clean 1.20 m round hole."
+   }
+  },
+  {
+   "id": "hole_tin",
+   "path": "res://assets/models/camp/story/hole_tin.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/round_holes.py",
+    "note": "Corrugated tin sheet with one clean 6 cm round through-hole."
+   }
+  },
+  {
+   "id": "lunch_tin_closed",
+   "path": "res://assets/models/camp/story/lunch_tin_closed.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "Closed dented enamel lunch tin (24x16x10 cm), bottom-center origin, wire catches, wooden handle grip."
+   }
+  },
+  {
+   "id": "lunch_tin_closed_lod1",
+   "path": "res://assets/models/camp/story/lunch_tin_closed_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_closed LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD1 for lunch_tin_closed."
+   }
+  },
+  {
+   "id": "lunch_tin_closed_lod2",
+   "path": "res://assets/models/camp/story/lunch_tin_closed_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_closed LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD2 for lunch_tin_closed."
+   }
+  },
+  {
+   "id": "lunch_tin_open_empty",
+   "path": "res://assets/models/camp/story/lunch_tin_open_empty.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "Open clean empty lunch tin, lid swung back 112 deg, loose catches."
+   }
+  },
+  {
+   "id": "lunch_tin_open_empty_lod1",
+   "path": "res://assets/models/camp/story/lunch_tin_open_empty_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_open_empty LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD1 for lunch_tin_open_empty."
+   }
+  },
+  {
+   "id": "lunch_tin_open_empty_lod2",
+   "path": "res://assets/models/camp/story/lunch_tin_open_empty_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_open_empty LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD2 for lunch_tin_open_empty."
+   }
+  },
+  {
+   "id": "lunch_tin_open_full",
+   "path": "res://assets/models/camp/story/lunch_tin_open_full.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "Open lunch tin with bread loaf in wax paper, green leaves, and yellow dandelions."
+   }
+  },
+  {
+   "id": "lunch_tin_open_full_lod1",
+   "path": "res://assets/models/camp/story/lunch_tin_open_full_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_open_full LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD1 for lunch_tin_open_full."
+   }
+  },
+  {
+   "id": "lunch_tin_open_full_lod2",
+   "path": "res://assets/models/camp/story/lunch_tin_open_full_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_open_full LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD2 for lunch_tin_open_full."
+   }
+  },
+  {
+   "id": "lunch_tin_string",
+   "path": "res://assets/models/camp/story/lunch_tin_string.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "Closed lunch tin wrapped in butcher paper and twine string with bow."
+   }
+  },
+  {
+   "id": "lunch_tin_string_lod1",
+   "path": "res://assets/models/camp/story/lunch_tin_string_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_string LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD1 for lunch_tin_string."
+   }
+  },
+  {
+   "id": "lunch_tin_string_lod2",
+   "path": "res://assets/models/camp/story/lunch_tin_string_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_string LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD2 for lunch_tin_string."
+   }
+  },
+  {
+   "id": "mine_lift_dismantled",
+   "path": "res://assets/models/camp/story/mine_lift_dismantled.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 2/3 trace prop",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Dismantled mine lift (8 x 5 m): torch-cut cage, rails, halved sheave wheel, coiled rope on sleepers."
+   }
+  },
+  {
+   "id": "rota_board",
+   "path": "res://assets/models/camp/story/rota_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/rota_board.py",
+    "note": "Framed chalk-ruled slate board with 10 hooks and 9 brass crew tags."
+   }
+  },
+  {
+   "id": "signal_horns",
+   "path": "res://assets/models/camp/story/signal_horns.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 3 mast attachment",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Two-size brass signal horns on a forged cast-iron mast clamp."
+   }
+  },
+  {
+   "id": "story_cup",
+   "path": "res://assets/models/camp/story/story_cup.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/story_cup.py",
+    "note": "Enamel mug (~10x11 cm) with chipped dark rolled rim, D-handle, separate tea node surface."
+   }
+  },
+  {
+   "id": "ticket_desk",
+   "path": "res://assets/models/camp/story/ticket_desk.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands ticket desk prop",
+   "desk_height_m": 0.7,
+   "seat_height_m": 0.36,
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Folding ticket desk (desk height 0.70 m, leg room to 0.62 m, stool seat height 0.36 m, free leg/stool room behind desk). Separate nodes: Stool, Stamp, TicketPile (0.08x0.12x0.04 m), CashTin (child CashTinLid on -Z hinge), PriceBoard (child price_board_face)."
+   }
+  },
+  {
+   "id": "time_clock",
+   "path": "res://assets/models/camp/story/time_clock.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/time_clock.py",
+    "note": "Oak-case wall time clock with bell, 12-card rack, tick dial, movable nodes Lever/HandHour/HandMinute/Punch."
+   }
+  },
+  {
+   "id": "trace_board",
+   "path": "res://assets/models/camp/story/trace_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Weathered oak board (0.60 x 0.40 m) with one clean 6 cm round through-hole, origin on ground."
+   }
+  },
+  {
+   "id": "trace_button",
+   "path": "res://assets/models/camp/story/trace_button.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Brass coat button with four thread holes and dark thread stub, origin on ground."
+   }
+  },
+  {
+   "id": "trace_crumbs",
+   "path": "res://assets/models/camp/story/trace_crumbs.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Dandelion heads and bread crumbs on butcher paper square, origin on ground."
+   }
+  },
+  {
+   "id": "trace_glove",
+   "path": "res://assets/models/camp/story/trace_glove.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Single small sculpted collapsed left leather work glove, real size, origin on ground."
+   }
+  },
+  {
+   "id": "trace_glove_big",
+   "path": "res://assets/models/camp/story/trace_glove_big.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track (1.6x scale variant)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "1.6x scale variant of trace_glove for visibility beside track, origin on ground."
+   }
+  },
+  {
+   "id": "trace_glove_post",
+   "path": "res://assets/models/camp/story/trace_glove_post.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Roadside elevated trace",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "1.6x worn leather left glove pulled fingers-up over a leaning ~1.5 m weathered stave, index finger bent."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod1",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "trace_glove_post LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "LOD1 for trace_glove_post."
+   }
+  },
+  {
+   "id": "trace_glove_post_lod2",
+   "path": "res://assets/models/camp/story/trace_glove_post_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "trace_glove_post LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "LOD2 for trace_glove_post."
+   }
+  },
+  {
+   "id": "trace_lunch_crate",
+   "path": "res://assets/models/camp/story/trace_lunch_crate.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Roadside elevated trace",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "Upturned weathered wooden crate (~0.80 m high) with pale draped butcher paper, crumbs, dandelion cushions, and 4-hole brass button on thread."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod1",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "trace_lunch_crate LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "LOD1 for trace_lunch_crate."
+   }
+  },
+  {
+   "id": "trace_lunch_crate_lod2",
+   "path": "res://assets/models/camp/story/trace_lunch_crate_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "trace_lunch_crate LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_elevated.py",
+    "note": "LOD2 for trace_lunch_crate."
+   }
+  },
+  {
+   "id": "trace_pencil",
+   "path": "res://assets/models/camp/story/trace_pencil.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Stub of flat red carpenter's pencil with whittled pine tip, origin on ground."
+   }
+  },
+  {
+   "id": "trace_planks",
+   "path": "res://assets/models/camp/story/trace_planks.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace across path",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Eight separate 2.5 m weathered oak planks across a path with chalk numbers 53 to 60 in order."
+   }
+  },
+  {
+   "id": "trace_washer",
+   "path": "res://assets/models/camp/story/trace_washer.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Aged brass flat washer, real size, origin on ground."
+   }
+  },
+  {
    "id": "cannon_launcher_body",
    "path": "res://assets/models/cannon_launcher_body.glb",
    "class": "landmark",
@@ -57864,6 +58295,160 @@
    }
   },
   {
+   "id": "dandelion_head",
+   "path": "res://assets/textures/camp/story/dandelion_head.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "trace_crumbs & lunch_tin_open_full dandelions",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/_glove_mesh.py",
+    "note": "Procedural 512px RGBA dense layered dandelion cushion texture."
+   }
+  },
+  {
+   "id": "leather_glove",
+   "path": "res://assets/textures/camp/story/leather_glove.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "trace_glove & glove_bench_a worn leather",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/_glove_mesh.py",
+    "note": "Procedural 512px worn cowhide glove leather with knuckle & fingertip darkening."
+   }
+  },
+  {
+   "id": "leather_glove_palm",
+   "path": "res://assets/textures/camp/story/leather_glove_palm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "trace_glove & glove_bench_a dark palm/interior",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/_glove_mesh.py",
+    "note": "Darkened worn palm and open cuff interior leather."
+   }
+  },
+  {
+   "id": "oak_end_grain",
+   "path": "res://assets/textures/camp/story/oak_end_grain.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Story prop cut wood end faces",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/_story_common.py",
+    "note": "Procedural 256px end-grain growth rings for cut plank and beam ends."
+   }
+  },
+  {
+   "id": "oak_wood",
+   "path": "res://assets/textures/camp/story/oak_wood.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Story prop oak surfaces",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/time_clock.py",
+    "note": "Procedural 512px aged oak wood grain."
+   }
+  },
+  {
+   "id": "pine_wood",
+   "path": "res://assets/textures/camp/story/pine_wood.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Story prop structural wood surfaces",
+   "provenance": {
+    "recipe": "assets/textures/pbr/w1_timber_beam_albedo.png",
+    "note": "Downsampled 512px straight-grain weathered pine/oak beam (CC0 Poly Haven, see wood.LICENSE.txt)."
+   }
+  },
+  {
+   "id": "plank_numbers_atlas",
+   "path": "res://assets/textures/camp/story/plank_numbers_atlas.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "trace_planks.glb chalk numbers",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Chalk number atlas 53 to 60 (digits only, no words)."
+   }
+  },
+  {
+   "id": "punch_card",
+   "path": "res://assets/textures/camp/story/punch_card.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "time_clock.glb card rack stock",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/time_clock.py",
+    "note": "Procedural 512px ruled manila card stock."
+   }
+  },
+  {
+   "id": "rota_slate",
+   "path": "res://assets/textures/camp/story/rota_slate.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "rota_board.glb slate face",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/rota_board.py",
+    "note": "Procedural 1K dusty chalk-ruled slate surface (no text)."
+   }
+  },
+  {
+   "id": "story_brick",
+   "path": "res://assets/textures/camp/story/story_brick.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "hole_brick.glb clay surface",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/round_holes.py",
+    "note": "Procedural 512px kiln-fired clay brick surface."
+   }
+  },
+  {
+   "id": "story_canvas",
+   "path": "res://assets/textures/camp/story/story_canvas.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "hole_canvas.glb weave surface",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/round_holes.py",
+    "note": "Procedural 512px heavy woven canvas swatch."
+   }
+  },
+  {
+   "id": "ticket_price_board",
+   "path": "res://assets/textures/camp/story/ticket_price_board.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "ticket_desk.glb price board face",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_props.py",
+    "note": "Hand-painted fare board graphic (no text)."
+   }
+  },
+  {
+   "id": "time_clock_dial",
+   "path": "res://assets/textures/camp/story/time_clock_dial.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "time_clock.glb dial face",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/time_clock.py",
+    "note": "Procedural 1K aged cream clock dial with plain ticks (no text/numbers)."
+   }
+  },
+  {
+   "id": "tin_enamel",
+   "path": "res://assets/textures/camp/story/tin_enamel.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Story prop enamel tin surfaces",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "Procedural 512px speckled weathered enamel tin."
+   }
+  },
+  {
    "id": "combat_floor_apron_detail.png",
    "path": "res://assets/textures/craft/combat_floor_apron_detail.png",
    "class": "texture",
@@ -60713,6 +61298,7 @@
   "dam_west_lane_fin",
   "dam_west_lane_fin_detail1",
   "dam_west_lane_fin_detail2",
+  "dandelion_head",
   "decal_atlas.png",
   "decal_curtain_call_mask.png",
   "decal_fern_mask.png",
@@ -62147,6 +62733,13 @@
   "highdraft_wind_fleet",
   "highdraft_wind_horizon",
   "highdraft_wind_mesas",
+  "hole_board",
+  "hole_brick",
+  "hole_cage_floor",
+  "hole_canvas",
+  "hole_card_wall",
+  "hole_sailcloth",
+  "hole_tin",
   "hooker_clips",
   "hr_ledge_bush",
   "hr_ledge_grass",
@@ -62283,6 +62876,8 @@
   "lava_wash_v1",
   "lava_wash_v2",
   "lava_wash_v3",
+  "leather_glove",
+  "leather_glove_palm",
   "leeward_mesa",
   "leeward_mesa_detail1",
   "leeward_mesa_detail2",
@@ -62341,6 +62936,18 @@
   "lockers_turntable",
   "lockers_turntable_lod1",
   "lockers_turntable_lod2",
+  "lunch_tin_closed",
+  "lunch_tin_closed_lod1",
+  "lunch_tin_closed_lod2",
+  "lunch_tin_open_empty",
+  "lunch_tin_open_empty_lod1",
+  "lunch_tin_open_empty_lod2",
+  "lunch_tin_open_full",
+  "lunch_tin_open_full_lod1",
+  "lunch_tin_open_full_lod2",
+  "lunch_tin_string",
+  "lunch_tin_string_lod1",
+  "lunch_tin_string_lod2",
   "mag_trapper_clips",
   "mend_ward_post",
   "mesa_lip_kicker",
@@ -62385,6 +62992,7 @@
   "mind_hand",
   "mind_hand_M1_M2_cast_atlas.png",
   "mind_hand_M4_signal_atlas.png",
+  "mine_lift_dismantled",
   "miners_cap",
   "miners_cap_detail1",
   "miners_cap_detail2",
@@ -62493,6 +63101,8 @@
   "net_shoe",
   "net_tile",
   "netcaster_clips",
+  "oak_end_grain",
+  "oak_wood",
   "old_workings",
   "orbital_flywheel_sat",
   "ordnance_lobber_mortar",
@@ -62656,6 +63266,7 @@
   "pilot_tally_anim_tripo",
   "pilot_tarn_anim",
   "pilot_tarn_anim_tripo",
+  "pine_wood",
   "pipeline_rail",
   "pipeline_rail_detail1",
   "pipeline_rail_detail2",
@@ -62690,6 +63301,7 @@
   "pit_pump_housing_broken",
   "pit_shored_brow",
   "pit_shored_brow_fallen",
+  "plank_numbers_atlas",
   "plant_w1_bark_grey_n_png",
   "plant_w1_bark_grey_png",
   "plant_w1_bark_n_png",
@@ -62806,6 +63418,7 @@
   "prop_scrap_ingot",
   "prop_spool",
   "pump_relay",
+  "punch_card",
   "quarry_bellows",
   "radio_cache",
   "rail_run",
@@ -62840,6 +63453,8 @@
   "rogue_cable_tender",
   "rogue_gate_crane",
   "rogue_haul_skip",
+  "rota_board",
+  "rota_slate",
   "rubble_cluster",
   "sable_stake",
   "salvage_corrosive_brine_mask.png",
@@ -62896,6 +63511,7 @@
   "shell_tarn_c4",
   "shell_tarn_c5",
   "shell_tarn_redjaw_teeth",
+  "signal_horns",
   "sink_caisson_plate",
   "sink_caisson_plate_dented",
   "sink_caisson_plate_torn",
@@ -62999,6 +63615,9 @@
   "station_part_press",
   "station_scrapper",
   "station_tri_terminal",
+  "story_brick",
+  "story_canvas",
+  "story_cup",
   "strut_bent",
   "strut_tall",
   "sunwheel_bend",
@@ -63026,9 +63645,17 @@
   "tailwater_window",
   "thermal_air",
   "thermal_vent",
+  "ticket_desk",
+  "ticket_price_board",
   "timber_portal",
   "timber_portal_detail1",
   "timber_portal_detail2",
+  "time_clock",
+  "time_clock_dial",
+  "tin_enamel",
+  "trace_board",
+  "trace_button",
+  "trace_crumbs",
   "trace_dust_boot_print_colour.png",
   "trace_dust_boot_print_normal.png",
   "trace_dust_boot_print_surface.png",
@@ -63058,6 +63685,11 @@
   "trace_dust_stop_colour.png",
   "trace_dust_stop_normal.png",
   "trace_dust_stop_surface.png",
+  "trace_glove",
+  "trace_glove_big",
+  "trace_glove_post",
+  "trace_glove_post_lod1",
+  "trace_glove_post_lod2",
   "trace_hard_grease_colour.png",
   "trace_hard_grease_surface.png",
   "trace_hard_run_a_colour.png",
@@ -63074,6 +63706,11 @@
   "trace_hard_start_surface.png",
   "trace_hard_stop_colour.png",
   "trace_hard_stop_surface.png",
+  "trace_lunch_crate",
+  "trace_lunch_crate_lod1",
+  "trace_lunch_crate_lod2",
+  "trace_pencil",
+  "trace_planks",
   "trace_wall_arrow_colour.png",
   "trace_wall_arrow_surface.png",
   "trace_wall_hello_colour.png",
@@ -63087,6 +63724,7 @@
   "trace_wall_knock_c_colour.png",
   "trace_wall_knock_c_normal.png",
   "trace_wall_knock_c_surface.png",
+  "trace_washer",
   "trail_any_downbeat",
   "trail_atlas.png",
   "trail_cannon_recital",

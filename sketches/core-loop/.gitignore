@@ -12,6 +12,7 @@ assets/music_ace/.gdignore
 !assets/textures/ui/*.png.import
 !assets/textures/camp/*.png.import
 !assets/textures/rubble/*.jpg.import
+!assets/textures/camp/story/*.png.import
 !assets/cosmetics/decals/*.png.import
 !assets/models/warden_mantle_*.png.import
 !assets/models/world_one/dw_*.png.import
