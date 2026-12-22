@@ -159,6 +159,8 @@ const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest
 const COUNTERWEIGHT_FIELDS := {"by": ["counterweight"], "skip": "v2", "wheel": "v2", "skip_yaw_deg": "n"}
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
 const SPILL_FIELDS := {"at": "v2", "up_deg": "n", "wall_m": "n", "notch_m": "n", "wide_m": "n", "cone_m": "n", "bend": "b"}
+# See src/world/park/park_rock.gd.
+const ROCK_FIELDS := {"id": "s", "box": "v4", "high_m": "n", "bed": "a", "roads": "a"}
 const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
 # "y" is optional: the foot of a ring that hangs in the air on a glide, instead of standing on the ground.
@@ -345,6 +347,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_wear_row(out, id, lanes[id])
 	if park.has("spill_rows"):
 		_rows(out, park, "spill_rows", SPILL_FIELDS)
+	if park.has("rock_rows"):
+		var blocks := _rows(out, park, "rock_rows", ROCK_FIELDS)
+		for id in blocks:
+			_rock_row(out, id, blocks[id], rows)
 	if park.has("sunk_rows"):
 		var sunk := _rows(out, park, "sunk_rows", SUNK_FIELDS)
 		for id in sunk:
@@ -585,6 +591,27 @@ static func _wear_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "width", "width_m %s must be above 0" % str(row["width_m"]))
 	if row.has("runner"):
 		_fields(out, id, row["runner"], RUNNER_FIELDS)
+
+
+static func _rock_row(out: Array, id: String, row: Dictionary, places: Dictionary) -> void:
+	if float(row["box"][2]) <= float(row["box"][0]) or float(row["box"][3]) <= float(row["box"][1]) or float(row["high_m"]) <= 0.0:
+		_add(out, id, "box", "box must be [x0, z0, x1, z1] with room between, and high_m above 0")
+	if row["bed"].size() != 2 or not row["bed"].all(func(end): return _is_vec(end, 2)) or float(row["bed"][0][0]) == float(row["bed"][1][0]):
+		_add(out, id, "bed", "bed must be two different [z, y] places")
+	if not _is_num(row.get("ride_m", 0)):
+		_add(out, id, "type", "ride_m %s is not a number" % str(row["ride_m"]))
+	for road in row["roads"]:
+		if not road is Dictionary or not _is_num(road.get("half_m")) or float(road["half_m"]) <= 0.0:
+			_add(out, id, "road", "every road needs a half_m above 0")
+			continue
+		var by_rows: bool = road.get("rows") is Array
+		var line: Array = road["rows"] if by_rows else (road["points"] if road.get("points") is Array else [])
+		if line.size() < 2 or not line.all(func(p): return places.has(p) if by_rows else _is_vec(p, 2)):
+			_add(out, id, "road", "a road runs along two or more park rows or [x, z] points")
+	for key in ["rooms", "sides"]:
+		for room in row.get(key, []):
+			if not room is Dictionary or not _is_vec(room.get("at"), 2) or not _is_num(room.get("r")) or float(room["r"]) <= 0.0:
+				_add(out, id, "room", "%s need at [x, z] and r above 0" % key)
 
 
 static func _sunk_row(out: Array, id: String, row: Dictionary) -> void:

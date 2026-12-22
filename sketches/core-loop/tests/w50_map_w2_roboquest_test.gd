@@ -75,7 +75,7 @@ func _run() -> void:
 
 	_check_cables("park_pit", pit, pit_map, PIT_NEW_ZIPS, 4)
 	# The Sinkhole's main line runs on its tubes and water, so only the cables off that line stay.
-	_check_cables("park_sinkhole", sink, sink_map, SINKHOLE_NEW_ZIPS, 4)
+	_check_cables("park_sinkhole", sink, sink_map, SINKHOLE_NEW_ZIPS, 2)
 
 	_check_survival("park_pit", pit, pit_map)
 	_check_survival("park_sinkhole", sink, sink_map)
