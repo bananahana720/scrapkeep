@@ -341,7 +341,9 @@ func _push_along(ball: Vector3, velocity: Vector3) -> void:
 		var across := rel.dot(near.right)
 		if absf(rel.dot(near.forward)) > PipeSweep.STEP_M * 2.0 or absf(across) > near.half + 1.0:
 			continue
-		if rel.dot(near.up) - PipeSweep.rise(near, across) > WET_M:
+		# Under the floor is dry: a roof's water must not reach the ball on the ground below it.
+		var height := rel.dot(near.up) - PipeSweep.rise(near, across)
+		if height < 0.0 or height > WET_M:
 			continue
 		var accel := _round_the_bend(velocity, near.forward, flow.carry)
 		if velocity.dot(near.forward) < flow.speed:

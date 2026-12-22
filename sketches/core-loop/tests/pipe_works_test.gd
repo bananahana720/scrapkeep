@@ -19,6 +19,7 @@ const T := preload("res://tests/support/t.gd")
 #  - the high road is reached from the crest and leaves higher than the roof way; planted, without
 #    its kick the same keys stay low;
 #  - skill pays: a boost, the grate and the high road each leave faster than holding forward;
+#  - water carries only a ball in its channel, never one under it;
 #  - the ball is never hidden: every face of the building carries the see-through cut; planted, a
 #    plain mesh does not.
 # The harpoon also cannot take the gantry's hook, which no line may hang from.
@@ -59,6 +60,7 @@ func _run() -> void:
 	await _grate(over)
 	await _high_road(over)
 	await _skill_pays(over)
+	await _dry_underneath()
 	_ball_in_sight()
 	var hook: CollisionObject3D = _game.world.pipe_works.crane("gantry").hook
 	_t.check("the harpoon cannot take the crane's hook", hook.collision_layer == 0
@@ -166,6 +168,28 @@ func _skill_pays(over: Dictionary) -> void:
 	var unboosted: Dictionary = await _drive("over -3 v19")
 	_t.check("a boost on the bend pays over the same keys without it",
 		boosted.exit_mps >= unboosted.exit_mps + PAYS_MPS, "%.0f against %.0f" % [boosted.exit_mps, unboosted.exit_mps])
+
+
+## A still ball on the ground under the roof chute stays put. The control is the same ball on the
+## chute, which the water carries off.
+func _dry_underneath() -> void:
+	var under: float = await _drift(Vector3(135.0, 1.3, 508.0))
+	var on: float = await _drift(Vector3(135.0, 21.3, 508.0))
+	_t.check("the roof's water does not reach the ground under it", under < 0.5, "drifted %.1f m" % under)
+	_t.check("control: on the chute the same still ball is carried off", on > 3.0, "drifted %.1f m" % on)
+
+
+## How far a ball put down still moves in a second and a half.
+func _drift(from: Vector3) -> float:
+	_game.world.rebuild_pipe_works()
+	for i in 3:
+		await physics_frame
+	_game.player.source.hold = {}
+	_game.player.reset_to(from, Vector3.ZERO)
+	for i in int(1.5 * Engine.physics_ticks_per_second):
+		await physics_frame
+	var at: Vector3 = _game.player.shown_position()
+	return Vector2(at.x - from.x, at.z - from.z).length()
 
 
 ## Names of solid-coloured meshes under `from` that would hide the ball.
