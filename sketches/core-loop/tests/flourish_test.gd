@@ -119,10 +119,10 @@ func _ticket_timing(player) -> void:
 
 func _rows() -> void:
 	for id in Rows.ROWS:
-		_t.check("01 %s full form within %s s" % [id, Rows.MAX_SECONDS], Rows.length(id, false) > 0.0 and Rows.length(id, false) <= Rows.MAX_SECONDS,
+		_t.check("01 %s full form within %s s" % [id, Rows.cap(id, false)], Rows.length(id, false) > 0.0 and Rows.length(id, false) <= Rows.cap(id, false),
 			"%.2f s" % Rows.length(id, false))
-		_t.check("02 %s short form holds %s s at most" % [id, Rows.MAX_SHORT_SECONDS], Rows.short_hold(id) > 0.0 and Rows.short_hold(id) <= Rows.MAX_SHORT_SECONDS and Rows.length(id, true) <= Rows.MAX_SECONDS,
-			"%.2f of %.2f s" % [Rows.short_hold(id), Rows.length(id, true)])
+		_t.check("02 %s short form within %s s" % [id, Rows.cap(id, true)], Rows.length(id, true) > 0.0 and Rows.length(id, true) <= Rows.cap(id, true),
+			"%.2f s" % Rows.length(id, true))
 		var bad: Array = []
 		for form in ["full", "short"]:
 			for piece in Rows.pieces(id, form == "short"):
@@ -203,17 +203,20 @@ func _caption_arrow(player, size: Vector2) -> void:
 	var home := Vector2(view.position.x, caption.get_center().y)
 	var cam: Camera3D = _game.camera.cam
 	var target := cam.project_position(centre + (home - centre) * 1.5, 20.0)
-	marks.note_incoming("dome_lightning", 6.0, target)
+	# One lamp stands at the edge, and it is the goal's: so the goal itself is put there.
+	var warden: Node3D = _game.flow.warden
+	var stood := warden.global_position
+	warden.global_position = target
 	var heading := (home - centre).normalized()
 	var arrows: Array = marks.markers(size).filter(func(row):
-		return row.get("icon") == "obj_event" and row.has("dir") and row.dir.dot(heading) > 0.999999)
-	marks.note_incoming("dome_lightning", 0.0, target)
-	if not _t.eq("A warning aimed through a shift note remains on the edge", arrows.size(), 1):
+		return row.has("dir") and row.dir.dot(heading) > 0.999999)
+	warden.global_position = stood
+	if not _t.eq("The goal's lamp aimed through a shift note remains on the edge", arrows.size(), 1):
 		return
 	var arrow: Dictionary = arrows.front()
 	var home_box := EdgeMarkers.edge_footprint(home, arrow.dir, arrow.size)
 	var actual := EdgeMarkers.edge_footprint(arrow.at, arrow.dir, arrow.size)
-	_t.check("The offscreen warning clears the visible shift note", home_box.intersects(caption) and not actual.intersects(caption),
+	_t.check("The goal's lamp clears the visible shift note", home_box.intersects(caption) and not actual.intersects(caption),
 		"note %s, home %s, drawn %s" % [caption, home_box, actual])
 
 

@@ -11,7 +11,8 @@ const AimReticle := preload("res://src/ui/aim_reticle.gd")
 
 # Integration I2, the screen layout from the first windowed visual QA pass:
 #   - the four bands (top, toasts, prompts, bottom) never overlap at 1600x900 or
-#     1280x720, and every HUD piece sits inside its own band at both sizes;
+#     1280x720, and every HUD piece sits inside its own band at both sizes, the gauge and
+#     the purse in their corner, which no prompt enters;
 #   - at both sizes no two bottom pieces overlap, the cog wallet and the chain counter
 #     included, with every gauge shown, Moss's hook pinned on the wallet and four tubes on the rail;
 #   - three identical toasts show once, and the band holds one (v2: the newest wins);
@@ -100,8 +101,7 @@ static func _span(r: Rect2) -> String:
 	return "%d-%d" % [int(r.position.y), int(r.end.y)]
 
 
-# Worst case per band: the stage card over the toast row, then a long toast, each with
-# the restart meter under it; the objective with its punch and plating bars and three
+# Worst case per band: the stage card over the toast row, then a long toast; the objective with its punch and plating bars and three
 # cores; every bottom gauge beside the full ability bar.
 func _check_pieces() -> void:
 	_hud.toast("Warden broken: gates open")
@@ -114,8 +114,6 @@ func _check_pieces() -> void:
 		else:
 			_hud.launch_card.visible = false
 		_hud._process(0.0)
-		_hud._restart.set_fraction(1.0)
-		_hud._restart.visible = true
 		for size in SIZES:
 			_hud.layout(size)
 			var outside := []
@@ -123,11 +121,15 @@ func _check_pieces() -> void:
 			for region in pieces:
 				var band := ScreenRegions.rect(region, size)
 				for r in pieces[region]:
-					if not band.grow(0.5).encloses(r):
+					var cornered: bool = region == "bottom" and ScreenRegions.corner(size).encloses(r)
+					if not cornered and not band.grow(0.5).encloses(r):
 						outside.append("%s %s in %s" % [region, r, band])
 			_report("hud pieces %dx%d%s" % [size.x, size.y, " with the stage card" if card else ""], outside.is_empty(),
 				"every HUD piece inside its band; outside: %s" % [outside])
-	_hud._restart.set_fraction(0.0)
+			var low := Vector2(120.0, 40.0)
+			var prompt := Rect2(ScreenRegions.clamp_prompt(Vector2(0.0, size.y), low, size), low)
+			_report("a prompt stays out of the gauge's corner %dx%d" % [size.x, size.y], not prompt.intersects(ScreenRegions.corner(size))
+				and Rect2(Vector2.ZERO, size).encloses(prompt), "prompt %s" % prompt)
 	for size in SIZES:
 		_check_bottom_apart(size)
 	_hud.layout(_hud._screen_size())
@@ -139,7 +141,6 @@ func _check_bottom_apart(size: Vector2) -> void:
 	for i in 4:
 		tubes.append({"id": "t%d" % i, "filament": "heat", "seconds_left": 8.0, "seconds_total": 12.0})
 	for crowded in [false, true]:
-		_hud._armor.visible = crowded
 		_hud._companion.visible = crowded
 		_hud._cogs.set_hook(3 if crowded else 0)
 		_hud.chain_counter.visible = crowded
@@ -153,7 +154,7 @@ func _check_bottom_apart(size: Vector2) -> void:
 					clash.append([pieces[i], pieces[j]])
 		var listed: bool = pieces.has(Hud._rect_of(_hud._cogs)) and pieces.has(Hud._rect_of(_hud.chain_counter))
 		_report("bottom pieces apart at %dx%d%s" % [size.x, size.y, ", every gauge, hook pinned, four tubes" if crowded else ""], clash.is_empty() and listed
-			and pieces.size() == (8 if crowded else 5), "%d pieces, wallet and chain counter listed %s; overlaps %s" % [pieces.size(), listed, clash])
+			and pieces.size() == (6 if crowded else 4), "%d pieces, wallet and chain counter listed %s; overlaps %s" % [pieces.size(), listed, clash])
 	_hud.nixie_rail.clear()
 	_hud._cogs.set_hook(0)
 	_hud._companion.visible = false

@@ -16,6 +16,9 @@ const SENT_UP_M := 1.0
 # The hump's side line as the model has it, [along, up], its ramp towards the ball. Rack slots: across, up, along.
 const HUMP := [[-4.5, 0.0], [-3.2, 0.22], [-2.0, 0.68], [-0.9, 1.3], [0.0, 1.9], [3.3, 1.9], [4.5, 0.55], [4.5, 0.0]]
 const HUMP_HALF_M := 6.0
+# Where a sign about the hump stands: beside its foot, on the ramp's side and off the ball's line.
+const HUMP_GROUP := "launch_hump"
+const SIGN := Vector3(7.0, 1.6, -5.0)
 const RACK_PIGS := 5
 const RACK_SLOT := Vector3(2.2, 3.0, 1.6)
 const TRIP_M := 7.0
@@ -41,6 +44,15 @@ static func rows_in(park: Dictionary) -> Array:
 	return park.get("pig_rows", [])
 
 
+func sign_place() -> Vector3:
+	return _rack * SIGN
+
+
+# Is a ball at `at` still before the ramp, and so has a use for the sign?
+func before_hump(at: Vector3) -> bool:
+	return (_rack.affine_inverse() * at).z < HUMP[4][0]
+
+
 func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	name = "Pigs_" + String(row.id)
 	top_level = true
@@ -49,6 +61,7 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	_crew = String(row.crew)
 	_period = float(row.period_s)
 	_wait = _period * 0.25
+	add_to_group(HUMP_GROUP)
 	_muzzle = Vector2(row.muzzle[0], row.muzzle[1])
 	_channel = Roller.Channel.new(row.run)
 	_build_hump(Vector2(row.rack[0], row.rack[1]), float(row.rack_yaw_deg), draw)

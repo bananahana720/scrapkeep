@@ -95,7 +95,7 @@ func _check_park_game() -> void:
 	var waking_plate = game.hud.boss_plate
 	_t.eq("Waking boss plate title is The Waking", waking_plate.plate_name(), "The Waking")
 	var waking_obj: Dictionary = game.hud.objective_reading()
-	_t.eq("Waking boss sub-bar uses Waking objective instead of Brindle", waking_obj["words"], "Break the Waking's plates")
+	_t.eq("the Waking's fight has no objective line either", waking_obj["words"], "")
 	_t.check("Dig cold-open card clears on boss entry", not is_instance_valid(dig_story))
 
 	game.flow.enter_stage(6, Vector3.ZERO, false)

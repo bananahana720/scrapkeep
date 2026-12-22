@@ -81,6 +81,8 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 	var peak := 0.0
 	var high := 0.0
 	var ticks := 0
+	var climbing := 0
+	var held := 0
 	while game.run.stage == 1 and ticks < hz * (44 if idle else 14):
 		if matrix:
 			_step_lanes(hz)
@@ -88,6 +90,9 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 		ticks += 1
 		peak = maxf(peak, player.state.velocity.y)
 		high = maxf(high, player.shown_position().y)
+		if game.run.stage == 1 and player.shown_position().y > at.y + 10.0:
+			climbing += 1
+			held += int(game.flow.ride_carrying() and game.ctx.screen_busy.held_back())
 		if idle and ticks == 18 * hz and T.plant_active("--plant-early"):
 			game.build.gates.close()
 			game.events.reward_chosen.emit("")
@@ -113,6 +118,7 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 		player.reset_to(player.shown_position())
 		arrived = player.state.velocity.length()
 	print("RIVER %d %d %d %.2f %.2f %.2f %.2f %s" % [hz, lane, speed, peak, crest.length(), arrived, float(ticks) / hz, crest_at])
+	t.check(label + " is a ride all the way up, so no card opens on it", climbing > 0 and held == climbing, "%d of %d ticks" % [held, climbing])
 	t.check(label + " force only", writes == 0, str(writes))
 	t.check(label + " clears the parapet", game.run.stage == 2 and high > 141.0 and crest_at.z >= 701.0 and peak >= 35.0,
 		str([player.shown_position(), high, peak, game.flow.state_name()]))
