@@ -1304,3 +1304,25 @@ static func _ease_out(f: float) -> float:
 
 static func _ease_in(f: float) -> float:
 	return f * f
+
+
+# A fixed seated pose for the build-time portrait. No idle joke or move can take the pilot out of frame.
+func pose_for_portrait() -> bool:
+	if _pilot == null or _shell_rec.is_empty():
+		return false
+	process_mode = Node.PROCESS_MODE_DISABLED
+	for prop in _props.values():
+		prop.hide()
+	seat_pilot()
+	if _animator != null:
+		_animator.advance(0.0)
+	_pod.rotation.y = PI
+	var centre := ball.position + Vector3.UP * 0.12
+	var eye := ball.position + Vector3(0.12, 0.35, 2.84)
+	_camera.transform = Transform3D(Basis.looking_at(centre - eye), eye)
+	_camera.fov = NEAR_FOV
+	return true
+
+
+func portrait_image() -> Image:
+	return _viewport.get_texture().get_image()
