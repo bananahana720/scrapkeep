@@ -68,7 +68,11 @@ def setup_w2_slots():
     common.reset()
     common.SLOTS["steel"] = {"vc": True, "rough": 0.78, "metal": 0.42}
     common.SLOTS["timber"] = {"vc": True, "rough": 0.86, "metal": 0.06}
+    common.SLOTS["timber_post"] = {"vc": True, "rough": 0.84, "metal": 0.04}
+    common.SLOTS["timber_beam"] = {"vc": True, "rough": 0.84, "metal": 0.04}
     common.SLOTS["rock"] = {"vc": True, "rough": 0.92, "metal": 0.02}
+    common.SLOTS["basalt_columns"] = {"vc": True, "rough": 0.88, "metal": 0.02}
+    common.SLOTS["basalt_hex"] = {"vc": True, "rough": 0.86, "metal": 0.02}
     common.SLOTS["scorch"] = {"vc": True, "rough": 0.96, "metal": 0.0}
     common.SLOTS["lamp"] = {"color": C_LAMP_HEX, "emit": 0.85, "rough": 0.22}
 

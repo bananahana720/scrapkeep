@@ -290,6 +290,72 @@
     "recipe": "tools/blender/world_two/pit_hoist_house.py",
     "note": "Roof ridge louver ventilator, lamp hoods, and cable guide rollers overlay for pit_hoist_house."
    }
+  },
+  {
+   "id": "w2_basalt_columns_albedo.png",
+   "path": "res://assets/textures/pbr/w2_basalt_columns_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[basalt_columns]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable fluted vertical basalt columns albedo (zero level courses)."
+   }
+  },
+  {
+   "id": "w2_basalt_columns_normal.png",
+   "path": "res://assets/textures/pbr/w2_basalt_columns_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[basalt_columns]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable normal map for fluted vertical basalt columns."
+   }
+  },
+  {
+   "id": "w2_basalt_columns_roughness.png",
+   "path": "res://assets/textures/pbr/w2_basalt_columns_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[basalt_columns]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable roughness map for fluted vertical basalt columns."
+   }
+  },
+  {
+   "id": "w2_basalt_hex_albedo.png",
+   "path": "res://assets/textures/pbr/w2_basalt_hex_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[basalt_hex]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable 6-sided basalt column ends albedo (varied depth)."
+   }
+  },
+  {
+   "id": "w2_basalt_hex_normal.png",
+   "path": "res://assets/textures/pbr/w2_basalt_hex_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[basalt_hex]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable normal map for 6-sided basalt column ends."
+   }
+  },
+  {
+   "id": "w2_basalt_hex_roughness.png",
+   "path": "res://assets/textures/pbr/w2_basalt_hex_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[basalt_hex]",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
+    "note": "1024x1024 tileable roughness map for 6-sided basalt column ends."
+   }
   }
  ]
 }
