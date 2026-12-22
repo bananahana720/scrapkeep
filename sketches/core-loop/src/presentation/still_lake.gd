@@ -21,6 +21,9 @@ const NEAR_M := 90.0
 const LIT_AIR := ["SkylightShaft_*", "LightShafts"]
 const ROOF := {"BrokenArch": 1.0, "PendantStone": 1.0, "Vault*": 0.0}
 const GLOOM := Color(0.016, 0.0135, 0.0135)
+const STANDING_TALL_M := 0.8
+const STANDING_WIDE_M := 14.0
+const STANDING_BATCH_M := 3.0
 const MAP_PER_M := 2.0
 const BALL_R := 1.0
 const WAY_ROOM := 48
@@ -122,6 +125,7 @@ func _process(delta: float) -> void:
 	if _ball_wait <= 0.0:
 		_ball_wait = 0.5
 		_show_ball()
+		_show_standing()
 	_tell()
 
 
@@ -249,6 +253,19 @@ func _follow_eye() -> void:
 func _show_ball() -> void:
 	for part: VisualInstance3D in _player.find_children("*", "GeometryInstance3D", true, false):
 		if part.layers & 1 and not part is GPUParticles3D:
+			part.layers |= MIRROR_BIT
+
+
+# Whatever stands in the water, a wading machine too, stands in the mirror as well.
+func _show_standing() -> void:
+	var water := AABB(Vector3(_box.position.x, _level, _box.position.y), Vector3(_box.size.x, 1.0, _box.size.y))
+	for id in RenderingServer.instances_cull_aabb(water, get_world_3d().scenario):
+		var part := instance_from_id(id) as GeometryInstance3D
+		if part == null or part.layers & MIRROR_BIT or not part.layers & 1 or not (part is MeshInstance3D or part is MultiMeshInstance3D):
+			continue
+		var space: AABB = part.global_transform * part.get_aabb()
+		var single := part is MeshInstance3D and maxf(space.size.x, space.size.z) < STANDING_WIDE_M
+		if space.end.y > _level + STANDING_TALL_M and space.position.y > _level - 3.0 and (single or space.size.y < STANDING_BATCH_M):
 			part.layers |= MIRROR_BIT
 
 

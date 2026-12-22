@@ -30,6 +30,8 @@ func _run() -> void:
 		_landing(hz)
 	_far_away()
 	_shore()
+	_cave()
+	_floor()
 	quit(t.verdict())
 
 
@@ -125,3 +127,30 @@ func _shore() -> void:
 		t.check("the lamp at %s hangs low over the waterline" % at, lamp.y > level + 0.3 and lamp.y < level + 2.0 and SHORE.grow(1.5).has_point(at) and not SHORE.grow(-2.5).has_point(at))
 		t.check("the lamp at %s leaves the quiet shore alone" % at, not quiet.has_point(at))
 	_drop(lake, ball)
+
+
+# The mirror's eye sees the shafts of light themselves and a plain twin of the roof, and no other eye sees the twin.
+func _cave() -> void:
+	var ball := Ball.new()
+	var lake := _lake(ball)
+	var cave := Node3D.new()
+	root.add_child(cave)
+	for label: String in ["SkylightShaft_3", "Vault0_40", "Land0_40"]:
+		var part := MeshInstance3D.new()
+		part.name = label
+		part.mesh = BoxMesh.new()
+		part.position = Vector3(3, 20, 4)
+		cave.add_child(part)
+	lake.mirror_cave(cave)
+	var twins := lake.get_node("Roof").get_children()
+	t.check("a shaft of light stands in the mirror", cave.get_node("SkylightShaft_3").layers == 1 | StillLake.MIRROR_BIT)
+	t.check("the roof stands in it as one plain twin", twins.size() == 1 and twins[0].layers == StillLake.MIRROR_BIT and twins[0].global_position == Vector3(3, 20, 4))
+	t.check("the rock itself and the land above stay out of it", cave.get_node("Vault0_40").layers == 1 and cave.get_node("Land0_40").layers == 1)
+	cave.free()
+	_drop(lake, ball)
+
+
+func _floor() -> void:
+	t.check("ground under the lake is wet", LakeRows.wet("park_sinkhole", Vector2(5, 165), level - 0.1))
+	t.check("a bank inside its box is dry", not LakeRows.wet("park_sinkhole", Vector2(5, 165), level + 0.1))
+	t.check("low ground elsewhere is dry", not LakeRows.wet("park_sinkhole", Vector2(5, 300), level - 0.1) and not LakeRows.wet("park_dam", Vector2(5, 165), level - 0.1))

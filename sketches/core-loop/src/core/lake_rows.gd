@@ -5,6 +5,8 @@ extends RefCounted
 const ROWS := {
 	"park_sinkhole": {
 		"level": -101.66, "box": Rect2(-98, 116, 206, 98),
+		# Of all that lies about on the ground, only this stands in the water. The rest would float on the mirror.
+		"stands": ["hose_reel"],
 		"strings": [
 			{"way": [Vector2(-68, 122), Vector2(-38, 151), Vector2(5, 164), Vector2(50, 180), Vector2(80, 207)], "high": 7.6, "sag": 1.3, "span": 17.0, "every": 2.3},
 			{"way": [Vector2(-80, 134), Vector2(-50, 160), Vector2(0, 177), Vector2(45, 193), Vector2(70, 208)], "high": 8.6, "sag": 1.6, "span": 21.0, "every": 2.6},
@@ -23,3 +25,9 @@ const ROWS := {
 
 static func of(map_id: String) -> Dictionary:
 	return ROWS.get(map_id, {})
+
+
+## Whether a lake covers the ground at this place, whose height is `foot`.
+static func wet(map_id: String, at: Vector2, foot: float) -> bool:
+	var row := of(map_id)
+	return not row.is_empty() and foot < float(row["level"]) and (row["box"] as Rect2).has_point(at)
