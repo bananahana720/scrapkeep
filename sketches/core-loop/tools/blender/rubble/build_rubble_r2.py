@@ -186,21 +186,21 @@ def _build_one_body_spire(height, base_rx, base_ry, sink, seed, bed_phase, taper
     return obj
 
 
-def _make_foot_scree_apron(radius_x, radius_y, seed):
-    """Low grounded scree apron around a spire's foot so foot runs naturally into fallen stones."""
+def _make_foot_scree_apron(radius_x, radius_y, seed, peak_h=1.95):
+    """High grounded scree apron rising solidly up to bury the narrow neck right above the spire foot."""
     rng = random.Random(seed)
     bm = bmesh.new()
     fresh_layer = bm.faces.layers.int.new("fresh")
-    segs_a = 20
+    segs_a = 22
     rings = []
-    for r_frac, hz in ((0.35, 0.55), (0.68, 0.28), (1.0, -0.05), (1.0, -0.45)):
+    for r_frac, hz in ((0.28, peak_h), (0.56, peak_h * 0.56), (0.82, peak_h * 0.22), (1.0, -0.06), (1.0, -0.55)):
         ring = []
         for ia in range(segs_a):
             ang = (ia / segs_a) * math.tau
             jit = 0.86 + 0.22 * math.sin(ang * 3.0 + seed) + 0.10 * math.cos(ang * 5.0 - seed)
             x = math.cos(ang) * radius_x * r_frac * jit
             y = math.sin(ang) * radius_y * r_frac * jit
-            z = hz + (rng.uniform(-0.08, 0.12) if r_frac < 0.99 else 0.0)
+            z = hz + (rng.uniform(-0.14, 0.22) if r_frac < 0.99 else 0.0)
             ring.append(bm.verts.new((x, y, z)))
         rings.append(ring)
     for ir in range(len(rings) - 1):
@@ -208,26 +208,27 @@ def _make_foot_scree_apron(radius_x, radius_y, seed):
             na = (ia + 1) % segs_a
             f = bm.faces.new((rings[ir][ia], rings[ir][na], rings[ir + 1][na], rings[ir + 1][ia]))
             f[fresh_layer] = 0
-    top_c = bm.verts.new((0.0, 0.0, 0.65))
-    bot_c = bm.verts.new((0.0, 0.0, -0.45))
+    top_c = bm.verts.new((0.0, 0.0, peak_h + 0.15))
+    bot_c = bm.verts.new((0.0, 0.0, -0.55))
     for ia in range(segs_a):
         na = (ia + 1) % segs_a
         f1 = bm.faces.new((rings[0][ia], rings[0][na], top_c))
         f2 = bm.faces.new((rings[-1][na], rings[-1][ia], bot_c))
         f1[fresh_layer] = 0
         f2[fresh_layer] = 0
-    # Add 6-10 embedded angular scree chunks around apron perimeter
-    for k in range(8):
-        ang = (k / 8.0) * math.tau + rng.uniform(-0.22, 0.22)
-        dist = rng.uniform(0.55, 0.90)
+    # Embed 10 chunky talus blocks tumbling down the risen foot apron
+    for k in range(10):
+        ang = (k / 10.0) * math.tau + rng.uniform(-0.22, 0.22)
+        dist = rng.uniform(0.42, 0.88)
         cx = math.cos(ang) * radius_x * dist
         cy = math.sin(ang) * radius_y * dist
-        sr = rng.uniform(0.28, 0.56)
+        sr = rng.uniform(0.36, 0.72)
         ret = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=sr)
+        z_mid = peak_h * max(0.05, (1.0 - dist)) * 0.85
         for v in ret["verts"]:
-            v.co.x = cx + v.co.x * rng.uniform(0.9, 1.35)
-            v.co.y = cy + v.co.y * rng.uniform(0.85, 1.25)
-            v.co.z = 0.02 + v.co.z * rng.uniform(0.45, 0.72)
+            v.co.x = cx + v.co.x * rng.uniform(0.88, 1.38)
+            v.co.y = cy + v.co.y * rng.uniform(0.82, 1.28)
+            v.co.z = z_mid + v.co.z * rng.uniform(0.48, 0.78)
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     me = bpy.data.meshes.new(f"apron_{seed}")
@@ -286,29 +287,29 @@ def _export_one_body_rock(obj, stem, wet_height=0.85, mat_name="world_rock", sol
 
 
 def build_spires():
-    # a = single 8 m spire + foot scree
+    # a = single 8 m spire + raised foot scree burying the lower neck
     rc.reset_scene()
     s1 = _build_one_body_spire(8.0, 1.38, 1.18, 0.65, seed=101, bed_phase=2.8, taper_end=0.40, n_flutes=7)
-    ap = _make_foot_scree_apron(2.45, 2.15, seed=102)
+    ap = _make_foot_scree_apron(2.85, 2.45, seed=102, peak_h=2.15)
     _export_one_body_rock(rc.join_objects([s1, ap], "w1_spire_a"), "w1_spire_a", wet_height=0.85, mat_name="world_rock", solid=True, is_joined=True)
 
-    # b = TWINS joined at foot (11.0 m hero + 6.9 m sibling + foot scree)
+    # b = TWINS joined at foot (11.0 m hero + 6.9 m sibling + raised foot scree)
     rc.reset_scene()
     m1 = _build_one_body_spire(11.0, 1.56, 1.34, 0.70, seed=201, bed_phase=19.2, taper_end=0.38, n_flutes=8)
     m2 = _build_one_body_spire(6.9, 1.12, 0.98, 0.70, seed=202, bed_phase=19.2, taper_end=0.46, n_flutes=6)
     m2.data.transform(Matrix.Translation((1.42, 0.38, 0.0)))
-    ap = _make_foot_scree_apron(3.10, 2.35, seed=203)
+    ap = _make_foot_scree_apron(3.55, 2.80, seed=203, peak_h=2.65)
     ap.data.transform(Matrix.Translation((0.55, 0.15, 0.0)))
     _export_one_body_rock(rc.join_objects([m1, m2, ap], "w1_spire_b"), "w1_spire_b", wet_height=0.90, mat_name="world_rock", solid=True, is_joined=True)
 
-    # c = TRIPLETS joined at foot (14.0 m hero + 9.4 m + 5.8 m siblings + foot scree)
+    # c = TRIPLETS joined at foot (14.0 m hero + 9.4 m + 5.8 m siblings + raised foot scree)
     rc.reset_scene()
     t1 = _build_one_body_spire(14.0, 1.72, 1.50, 0.75, seed=301, bed_phase=35.4, taper_end=0.36, n_flutes=9)
     t2 = _build_one_body_spire(9.4, 1.24, 1.08, 0.75, seed=302, bed_phase=35.4, taper_end=0.44, n_flutes=6)
     t2.data.transform(Matrix.Translation((-1.55, 0.42, 0.0)))
     t3 = _build_one_body_spire(5.8, 1.04, 0.94, 0.75, seed=303, bed_phase=35.4, taper_end=0.50, n_flutes=5)
     t3.data.transform(Matrix.Translation((1.58, -0.32, 0.0)))
-    ap = _make_foot_scree_apron(3.65, 2.65, seed=304)
+    ap = _make_foot_scree_apron(4.15, 3.10, seed=304, peak_h=3.10)
     _export_one_body_rock(rc.join_objects([t1, t2, t3, ap], "w1_spire_c"), "w1_spire_c", wet_height=0.95, mat_name="world_rock", solid=True, is_joined=True)
 
 
@@ -685,6 +686,7 @@ def _make_sawn_board(length, width, thickness, loc, rot, seed=1):
 
 
 def _export_wood(obj, stem):
+    obj.data.validate(clean_customdata=False)
     path = os.path.join(rc.OUT_DIR, f"{stem}.glb")
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
@@ -747,51 +749,152 @@ def _build_drift_tangle(stem, target_len, seed, log_specs, branch_specs, board_s
         bpy.data.objects.remove(o, do_unlink=True)
 
 
+def _load_real_wood_scan(scan_id, mesh_idx, dec_tris, uv_rect, loc, rot, target_len=None, clip_min_z=None):
+    """Import a real CC0 wood scan, strip dirt base if requested, decimate cleanly, remap UV into shared 1024 atlas."""
+    files = sorted(glob.glob(os.path.join(rc.RAW_DIR, scan_id, "*.gltf")))
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=files[0])
+    objs = sorted([o for o in bpy.data.objects if o not in before and o.type == "MESH"], key=lambda o: o.name)
+    pick = objs[min(mesh_idx, len(objs) - 1)]
+    for o in objs:
+        if o != pick:
+            bpy.data.objects.remove(o, do_unlink=True)
+    bpy.ops.object.select_all(action="DESELECT")
+    pick.select_set(True)
+    bpy.context.view_layer.objects.active = pick
+    bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    pick.data.materials.clear()
+    for img in list(bpy.data.images):
+        if "w1_drift_wood" not in img.name:
+            bpy.data.images.remove(img, do_unlink=True)
+    for m in list(bpy.data.materials):
+        if m.name != "w1_drift_wood":
+            bpy.data.materials.remove(m, do_unlink=True)
+    if clip_min_z is not None:
+        bm = bmesh.new(); bm.from_mesh(pick.data)
+        drop = [v for v in bm.verts if v.co.z < clip_min_z]
+        if drop:
+            bmesh.ops.delete(bm, geom=drop, context="VERTS")
+        bm.to_mesh(pick.data); bm.free(); pick.data.update()
+    # Weld UV seams before decimating/filtering so Poly Haven scans stay whole.
+    bm = bmesh.new(); bm.from_mesh(pick.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-3)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(pick.data); bm.free(); pick.data.update()
+    rc.decimate_to(pick, dec_tris, allow_voxel=False)
+    if scan_id not in ("dry_branches_medium_01", "bark_debris_01"):
+        rc.keep_largest_component(pick)
+    bm = bmesh.new(); bm.from_mesh(pick.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(pick.data); bm.free(); pick.data.update()
+    xs = [v.co.x for v in pick.data.vertices]
+    ys = [v.co.y for v in pick.data.vertices]
+    zs = [v.co.z for v in pick.data.vertices]
+    cx, cy, cz = (min(xs) + max(xs)) * 0.5, (min(ys) + max(ys)) * 0.5, (min(zs) + max(zs)) * 0.5
+    pick.data.transform(Matrix.Translation((-cx, -cy, -cz)))
+    if target_len is not None:
+        span = max(1e-4, max(max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs)))
+        s = target_len / span
+        pick.data.transform(Matrix.Diagonal((s, s, s, 1.0)))
+    pick.data.transform(Euler(rot).to_matrix().to_4x4())
+    z_lo = min(v.co.z for v in pick.data.vertices)
+    pick.data.transform(Matrix.Translation((loc[0], loc[1], -z_lo)))
+    pick.data.update()
+    uv = pick.data.uv_layers[0] if pick.data.uv_layers else pick.data.uv_layers.new(name="UVMap")
+    u0, v0, u1, v1 = uv_rect[0] + 0.008, uv_rect[1] + 0.008, uv_rect[2] - 0.008, uv_rect[3] - 0.008
+    for d in uv.data:
+        uu = d.uv.x % 1.0
+        vv = d.uv.y % 1.0
+        d.uv.x = u0 + uu * (u1 - u0)
+        d.uv.y = v0 + vv * (v1 - v0)
+    return pick
+
+
+def _build_drift_scan_tangle(stem, target_len, specs):
+    """Build driftwood tangle directly from real CC0 scans, lying low and grounded flush to clear L34/L35."""
+    rc.reset_scene()
+    wood_mat = _make_wood_mat()
+    parts = [_load_real_wood_scan(*sp) for sp in specs]
+    # Keep only the primary trunk(s) for LOD1/LOD2 so decimation never leaves floating specks (L35).
+    main_parts = [p for p in parts[:2]]
+
+    def _finish(piece_list, name):
+        obj = rc.join_objects([p.copy() for p in piece_list], name)
+        for o in obj.data.users if False else ():
+            pass
+        return obj
+
+    def _normalize_and_export(obj, out_stem, dec_tris=None):
+        xs = [v.co.x for v in obj.data.vertices]
+        ys = [v.co.y for v in obj.data.vertices]
+        zs = [v.co.z for v in obj.data.vertices]
+        cx, cy = (min(xs) + max(xs)) * 0.5, (min(ys) + max(ys)) * 0.5
+        span = max(max(xs) - min(xs), max(ys) - min(ys))
+        s = target_len / max(1e-4, span)
+        obj.data.transform(Matrix.Translation((-cx, -cy, -min(zs))))
+        obj.data.transform(Matrix.Diagonal((s, s, s, 1.0)))
+        obj.data.transform(Matrix.Translation((0.0, 0.0, -0.06)))
+        if dec_tris is not None:
+            rc.decimate_to(obj, dec_tris, allow_voxel=False)
+        bm = bmesh.new(); bm.from_mesh(obj.data)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.to_mesh(obj.data); bm.free()
+        obj.data.materials.clear()
+        obj.data.materials.append(wood_mat)
+        for p in obj.data.polygons:
+            p.material_index = 0
+            p.use_smooth = True
+        obj.data.update()
+        rc.print_dims(obj, out_stem)
+        _export_wood(obj, out_stem)
+
+    # Copy parts before joining so LOD0 gets all parts and LOD1/LOD2 get main grounded trunks only.
+    def _dup(p):
+        c = p.copy(); c.data = p.data.copy(); bpy.context.collection.objects.link(c); return c
+
+    lod0 = rc.join_objects([_dup(p) for p in parts], stem)
+    _normalize_and_export(lod0, stem)
+    # Build LOD1 and LOD2 from the grounded main trunks so zero specks float and tris stay tight.
+    xs = [v.co.x for v in lod0.data.vertices]
+    ys = [v.co.y for v in lod0.data.vertices]
+    zs = [v.co.z for v in lod0.data.vertices]
+    l1 = rc.join_objects([_dup(p) for p in main_parts], f"{stem}_lod1")
+    _normalize_and_export(l1, f"{stem}_lod1", dec_tris=900)
+    l2 = rc.join_objects([_dup(p) for p in main_parts], f"{stem}_lod2")
+    _normalize_and_export(l2, f"{stem}_lod2", dec_tris=280)
+    for o in parts + [lod0, l1, l2]:
+        bpy.data.objects.remove(o, do_unlink=True)
+
+
 def build_driftwood():
-    _build_drift_tangle(
-        "w1_drift_a", 4.8, 101,
-        log_specs=[((-2.3, -0.25, 0.0), (2.2, 0.35, 0.14), (0.0, 0.22, 0.18), 0.14, 0.075)],
-        branch_specs=[
-            ((-1.4, -0.4, 0.0), (0.8, 0.9, 0.55), (0.2, 0.1, 0.22), 0.055, 0.018),
-            ((-0.2, 0.35, 0.0), (2.1, -0.65, 0.32), (0.15, -0.2, 0.16), 0.050, 0.016),
-            ((-2.0, 0.3, 0.0), (-0.1, -0.85, 0.42), (-0.1, 0.15, 0.18), 0.042, 0.015),
-            ((0.6, 0.1, 0.0), (2.3, 0.85, 0.65), (-0.1, 0.2, 0.15), 0.036, 0.014),
-            ((-0.8, 0.1, 0.0), (1.1, -0.9, 0.18), (0.1, -0.1, 0.14), 0.032, 0.012),
-        ],
-    )
-    _build_drift_tangle(
-        "w1_drift_b", 6.4, 202,
-        log_specs=[
-            ((-3.1, -0.1, 0.0), (2.8, 0.4, 0.12), (0.0, -0.25, 0.20), 0.16, 0.08),
-            ((-1.2, 0.85, 0.0), (2.9, -0.75, 0.24), (0.15, 0.20, 0.14), 0.11, 0.05),
-        ],
-        branch_specs=[
-            ((-2.5, 0.45, 0.0), (0.2, -0.95, 0.52), (0.1, 0.2, 0.18), 0.058, 0.018),
-            ((-0.8, -0.45, 0.0), (2.1, 1.05, 0.68), (0.2, -0.1, 0.22), 0.052, 0.016),
-            ((0.9, 0.3, 0.0), (3.1, -0.25, 0.44), (-0.1, 0.25, 0.16), 0.045, 0.015),
-            ((-1.9, -0.6, 0.0), (0.8, 0.7, 0.28), (-0.15, 0.15, 0.14), 0.040, 0.014),
-            ((0.2, -0.8, 0.0), (2.6, 0.55, 0.38), (0.1, -0.2, 0.12), 0.035, 0.012),
-            ((-2.8, -0.3, 0.0), (-0.6, 1.0, 0.45), (0.1, 0.1, 0.18), 0.038, 0.014),
-        ],
-        board_spec=(1.55, 0.24, 0.04, (0.45, -0.32, 0.0), (0.24, 0.32, -0.42)),
-    )
-    _build_drift_tangle(
-        "w1_drift_c", 7.8, 303,
-        log_specs=[
-            ((-3.8, 0.0, 0.0), (3.5, 0.45, 0.16), (0.0, 0.32, 0.22), 0.18, 0.09),
-            ((-0.6, -1.0, 0.0), (3.6, 0.85, 0.22), (-0.2, 0.15, 0.18), 0.12, 0.06),
-        ],
-        branch_specs=[
-            ((-3.4, -0.6, 0.0), (-0.4, 1.15, 0.62), (0.2, -0.1, 0.24), 0.060, 0.018),
-            ((-2.0, 0.7, 0.0), (1.1, -1.05, 0.48), (-0.1, 0.2, 0.18), 0.055, 0.017),
-            ((-0.4, -0.2, 0.0), (2.9, 1.25, 0.78), (0.15, 0.2, 0.25), 0.052, 0.016),
-            ((1.1, -0.9, 0.0), (3.7, 0.35, 0.50), (0.1, -0.2, 0.18), 0.048, 0.016),
-            ((-2.9, 0.2, 0.0), (-0.1, -0.8, 0.26), (0.1, 0.15, 0.14), 0.042, 0.015),
-            ((0.3, 0.9, 0.0), (3.4, -0.85, 0.36), (-0.15, 0.15, 0.14), 0.040, 0.014),
-            ((-1.4, -0.9, 0.0), (1.8, 0.75, 0.42), (0.1, -0.1, 0.16), 0.036, 0.013),
-            ((1.8, 0.4, 0.0), (3.8, -0.5, 0.62), (0.05, 0.2, 0.18), 0.032, 0.012),
-        ],
-    )
+    # Blender bottom-up UV rects matching the rebuilt real-scan 1024 atlas:
+    UV_T1 = (0.0, 0.5, 0.5, 1.0)     # dead_tree_trunk
+    UV_T2 = (0.5, 0.5, 1.0, 1.0)     # dead_tree_trunk_02
+    UV_BR = (0.5, 0.25, 1.0, 0.5)    # dry_branches_medium_01
+    UV_BK = (0.75, 0.0, 1.0, 0.25)   # bark_debris_01
+
+    _build_drift_scan_tangle("w1_drift_a", 4.8, [
+        ("dead_tree_trunk_02", 0, 920, UV_T2, (0.0, 0.0, 0.0), (0.02, 0.03, 0.14), 4.0, None),
+        ("dead_tree_trunk", 0, 720, UV_T1, (0.4, 0.36, 0.0), (-0.02, 0.04, -0.38), 3.4, None),
+        ("dry_branches_medium_01", 0, 260, UV_BR, (-0.8, -0.32, 0.0), (0.08, 0.10, 0.55), 1.9, None),
+        ("bark_debris_01", 0, 180, UV_BK, (1.0, -0.28, 0.0), (0.04, -0.05, 0.8), 0.72, None),
+    ])
+    _build_drift_scan_tangle("w1_drift_b", 6.4, [
+        ("dead_tree_trunk_02", 0, 880, UV_T2, (-0.3, 0.0, 0.0), (-0.02, 0.03, -0.12), 5.0, None),
+        ("dead_tree_trunk", 0, 680, UV_T1, (0.7, -0.26, 0.0), (0.03, -0.04, 0.42), 4.3, None),
+        ("dead_tree_trunk_02", 0, 520, UV_T2, (-1.1, 0.38, 0.0), (0.03, 0.02, 0.68), 2.9, None),
+        ("dry_branches_medium_01", 1, 240, UV_BR, (1.3, 0.42, 0.0), (0.12, -0.08, 1.35), 2.1, None),
+        ("bark_debris_01", 1, 160, UV_BK, (0.0, -0.52, 0.0), (0.05, 0.04, -0.5), 0.82, None),
+    ])
+    _build_drift_scan_tangle("w1_drift_c", 7.8, [
+        ("dead_tree_trunk_02", 0, 740, UV_T2, (-0.5, 0.0, 0.0), (0.02, -0.02, 0.10), 5.8, None),
+        ("dead_tree_trunk", 0, 560, UV_T1, (1.0, 0.36, 0.0), (-0.02, 0.04, -0.34), 4.9, None),
+        ("dead_tree_trunk", 0, 420, UV_T1, (-1.6, -0.32, 0.0), (0.04, 0.02, 0.82), 3.2, None),
+        ("dry_branches_medium_01", 0, 200, UV_BR, (-0.7, 0.56, 0.0), (0.10, 0.08, -1.1), 2.2, None),
+        ("dry_branches_medium_01", 2, 180, UV_BR, (1.7, -0.36, 0.0), (0.08, -0.10, 0.8), 1.9, None),
+        ("bark_debris_01", 2, 150, UV_BK, (0.5, -0.56, 0.0), (0.04, -0.05, 1.4), 0.86, None),
+    ])
 
 
 def _retag_and_fix_w1_blocks_and_scree():

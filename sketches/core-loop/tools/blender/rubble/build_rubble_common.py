@@ -199,7 +199,7 @@ def _fan_cap_loops(bm, boundary_edges):
     return created
 
 
-def decimate_to(obj, target_tris, keep_sharp=True):
+def decimate_to(obj, target_tris, keep_sharp=True, allow_voxel=True):
     """Collapse-decimate mesh cleanly to target_tris (always selects active object, guaranteed fast)."""
     me = obj.data
     bpy.ops.object.select_all(action="DESELECT")
@@ -216,7 +216,7 @@ def decimate_to(obj, target_tris, keep_sharp=True):
         bpy.ops.object.modifier_apply(modifier=mod.name)
     # Remove any loose/non-manifold debris if collapse got stuck above 1.25x target
     cur = sum(max(0, len(p.vertices) - 2) for p in me.polygons)
-    if cur > int(target_tris * 1.35):
+    if allow_voxel and cur > int(target_tris * 1.35):
         mod_r = obj.modifiers.new("Rem", "REMESH")
         mod_r.mode = "VOXEL"
         xs = [v.co.x for v in me.vertices]
