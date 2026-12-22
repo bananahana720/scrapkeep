@@ -522,6 +522,10 @@ func _lockers() -> void:
 			kit.box(Vector3(0.5, 0.03, 0.03), door * Transform3D(Basis.IDENTITY, Vector3(0.5, y, 0.04)), "plate")
 		kit.box(Vector3(0.05, 0.3, 0.09), door * Transform3D(Basis.IDENTITY, Vector3(0.85, 0.0, 0.05)), "worn")
 	kit.box(Vector3(7.0, 0.22, 1.3), Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, -0.2)), "timber")
+	# Block under the bearer, down to wherever the ground is.
+	for x: float in [-3.1, -1.05, 1.05, 3.1]:
+		var foot := minf(minf(_drop("lockers", x, 0.35), _drop("lockers", x, -0.75)), 0.0) - 0.15
+		kit.box(Vector3(0.55, -foot, 1.2), Transform3D(Basis.IDENTITY, Vector3(x, foot * 0.5, -0.2)), "concrete")
 	for x: float in [-3.7, 3.7]:
 		kit.rod(Vector3(x, _drop("lockers", x, 2.2) - 0.3, 2.2), Vector3(x, 3.7, 2.2), 0.08, "iron")
 		kit.rod(Vector3(x, _drop("lockers", x, -1.0) - 0.3, -1.0), Vector3(x, 4.3, -1.0), 0.08, "iron")
@@ -534,8 +538,12 @@ func _lockers() -> void:
 				line.append(Vector3(-4.1 + k * 1.17 + i * 0.15, lerpf(3.72, 4.4, j) + 0.035 * (i % 2) + 0.01 * (k % 2), lerpf(2.7, -1.5, j)))
 			rows.append(line)
 		kit.sheet(rows, "plate")
-	kit.rod(Vector3(0.0, -0.1, 4.2), Vector3(0.0, 0.1, 4.2), 1.6, "plate", 28)
-	kit.arc(Vector3(0.0, 0.08, 4.2), Vector3.RIGHT, Vector3.BACK, 1.6, 0.0, 360.0, 0.1, 0.12, "worn", false, 28)
+	# The turntable lies clear of the highest ground under it.
+	var plate := 0.0
+	for k in 12:
+		plate = maxf(plate, _drop("lockers", 1.7 * sin(k * TAU / 12.0), 4.2 + 1.7 * cos(k * TAU / 12.0)) + 0.07)
+	kit.rod(Vector3(0.0, plate - 0.4, 4.2), Vector3(0.0, plate, 4.2), 1.6, "plate", 28)
+	kit.arc(Vector3(0.0, plate - 0.02, 4.2), Vector3.RIGHT, Vector3.BACK, 1.6, 0.0, 360.0, 0.1, 0.12, "worn", false, 28)
 	_hold(kit, "lockers", {"interact": Vector3(0.0, 1.1, 4.2), "lamp": Vector3(0.0, 3.4, 1.6)})
 
 

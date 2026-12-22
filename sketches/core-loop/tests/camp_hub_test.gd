@@ -26,7 +26,7 @@ const STATIONS := [
 	{"id": "spil9", "key": KEY_M, "label": "SPIL-9 bench"},
 	{"id": "jukebox", "key": KEY_J, "label": "Jukebox"},
 	{"id": "radio", "key": KEY_R, "label": "Radio"},
-	{"id": "achieve", "key": KEY_A, "label": "Trophy wall"},
+	{"id": "achieve", "key": KEY_E, "label": "Trophy wall"},
 ]
 
 var _t := T.new("camp_hub_test")
@@ -223,10 +223,14 @@ func _run() -> void:
 	await _frames(2)
 	_t.check("pad B on a page returns to the walk", not _screens.radio_open() and _screens.walk_live(), "")
 	await _put_in("achieve")
-	_t.eq("pad A in the trophy wall's zone is A", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_A)
-	_game.screen_key(KEY_A)
+	_t.eq("pad A in the trophy wall's zone is E", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_E)
+	for rolls: int in [KEY_W, KEY_A, KEY_S, KEY_D]:
+		_game.screen_key(rolls)
+	await _frames(1)
+	_t.check("the keys that roll the ball open nothing there", _screens.walk_live())
+	_game.screen_key(KEY_E)
 	await _frames(2)
-	_t.check("A opens the trophy wall over the walk", _screens.achievements_open() and _screens.walking(), "")
+	_t.check("E opens the trophy wall over the walk", _screens.achievements_open() and _screens.walking(), "")
 	_t.eq("the trophy wall's Back shows Esc over the walk", _screens.button_for("back").key, "key_esc")
 	_screens.button_for("back").pressed.emit()
 	await _frames(2)
@@ -307,7 +311,7 @@ func _run() -> void:
 	# No title hotkey leaks through a page opened over the walk, and pad B boosts instead of leaving.
 	var leak_pages := [
 		{"id": "lockers", "key": KEY_C}, {"id": "spil9", "key": KEY_M}, {"id": "jukebox", "key": KEY_J},
-		{"id": "radio", "key": KEY_R}, {"id": "achieve", "key": KEY_A},
+		{"id": "radio", "key": KEY_R}, {"id": "achieve", "key": KEY_E},
 		{"id": "scrapbook", "key": KEY_B},
 	]
 	for row in leak_pages:

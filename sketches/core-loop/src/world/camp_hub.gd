@@ -361,9 +361,7 @@ func enter_walk() -> void:
 	GraphicsPreset.enter_world(_look_owner, game.ctx.terrain.environment, WorldLook.CAMP, "camp")
 	game.ctx.terrain.veil(true)
 	land.surface.activate()
-	if horizon == null:
-		horizon = Horizon.new()
-		FarLand.stand(land, Ground.ID, game.ctx.terrain.environment, horizon.views(HUB_ORIGIN))
+	_far_land().visible = true
 	horizon.light(Progress.worlds_beaten(game.ctx.profile))
 	_place_ball()
 	if game.has_method("gate_label"):
@@ -396,6 +394,7 @@ func leave_walk() -> void:
 	_near_shop = false
 	_set_zones_monitoring(false)
 	root.visible = false
+	_far_land().visible = false
 	_prompts.visible = false
 	GraphicsPreset.clear_lighting(game.ctx.terrain.environment, "camp")
 	game.ctx.terrain.veil(false)
@@ -430,6 +429,8 @@ func _title_stage():
 
 
 func _process(delta: float) -> void:
+	if not built and root != null and root.visible and not walking:
+		root.visible = game.flow.state_name() == "title"
 	if _quip_hold > 0.0:
 		_quip_hold -= delta
 		if _quip_hold <= 0.0:
@@ -593,7 +594,6 @@ func build_a_little() -> bool:
 		root = Node3D.new()
 		root.name = "CampRoot"
 		root.position = HUB_ORIGIN
-		root.visible = false
 		add_child(root)
 		land = Ground.new()
 		root.add_child(land)
@@ -603,10 +603,15 @@ func build_a_little() -> bool:
 		_to_build.append_array(land.pieces(HUB_ORIGIN, WorldLook.CAMP.last_sun, WorldSurface.new()))
 		_to_build.append_array(yard.pieces(root, land))
 		_to_build.append(_furnish)
+		_to_build.append(_raise_horizon)
+		if game.screens.has_method("prepare_camp_page"):
+			_to_build.append(game.screens.prepare_camp_page)
 		for feature in FEATURES:
 			_to_build.append(feature.attach.bind(self))
 		_pieces_of_it = _to_build.size()
 	else:
+		# Three kilometres off nobody sees it, but the card prepares to draw whatever is shown.
+		root.visible = true
 		_to_build.pop_front().call()
 		if _to_build.is_empty():
 			var lane := root.get_node_or_null("CampSkee")
@@ -614,7 +619,19 @@ func build_a_little() -> bool:
 				lane.scored.connect(_on_ring)
 			_read.clear()
 			built = true
+			root.visible = walking
 	return built
+
+
+# The country beyond the canyon surrounds every lens there is, so it hides until somebody walks here.
+func _raise_horizon() -> void:
+	horizon = Horizon.new()
+	FarLand.stand(land, Ground.ID, game.ctx.terrain.environment, horizon.views(HUB_ORIGIN))
+	_far_land().visible = false
+
+
+func _far_land() -> Node3D:
+	return land.get_node(FarLand.NAME)
 
 
 # One file off the disk in a frame of its own, and kept until what is made of it stands.
@@ -777,7 +794,7 @@ func _build_stations() -> void:
 	if cabinet != null:
 		add_station("jukebox", cabinet.global_position + Vector3(0.0, 1.0, 0.0), "Jukebox", "key_j", 3.0, func(): screens.toggle_jukebox())
 	add_station("logbook", socket("camp_moss_stall", "interact").origin, "Logbook", "key_l", 3.0, func(): screens.toggle_logbook())
-	add_station("achieve", socket("camp_trophies", "interact").origin, "Trophy wall", "key_a", ZONE_RADIUS, func(): screens.toggle_achievements())
+	add_station("achieve", socket("camp_trophies", "interact").origin, "Trophy wall", "interact", ZONE_RADIUS, func(): screens.toggle_achievements())
 	add_station("radio", socket("camp_radio", "interact").origin, "Radio", "key_r", ZONE_RADIUS, func(): screens.toggle_radio())
 	add_station("dispatch", socket("camp_shift_board", "interact").origin, "Work orders", "interact", 3.5, screens.toggle_work_orders)
 	if _fetch != null:

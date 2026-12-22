@@ -31,11 +31,14 @@ vec3 last_sun(vec3 place, vec3 normal, float open) {
 }
 
 // What a mirror on the ground sees: the sky that deepens upwards, and in the west the wall with its lit crown.
-uniform vec3 evening_low : source_color = vec3(0.86, 0.66, 0.60);
-uniform vec3 evening_high : source_color = vec3(0.30, 0.45, 0.72);
+uniform vec3 evening_low : source_color = vec3(0.70, 0.60, 0.57);
+uniform vec3 evening_high : source_color = vec3(0.29, 0.40, 0.60);
 
 vec3 evening(vec3 place, vec3 way) {
 	vec3 sky = mix(evening_low, evening_high, smoothstep(0.0, 0.55, way.y));
+	// Low down it is not sky but the far country, as blue as it stands on the horizon.
+	float mesas = 0.075 + 0.05 * (world_patch(vec2(way.x, way.z) * 5.0) - 0.5);
+	sky = mix(vec3(0.075, 0.080, 0.125), sky, smoothstep(mesas - 0.012, mesas + 0.012, way.y));
 	float west = max(-way.x, 0.001);
 	float up = place.y + way.y / west * max(place.x + 92.0, 1.0);
 	float along = place.z + way.z / west * max(place.x + 92.0, 1.0);

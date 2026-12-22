@@ -7,6 +7,10 @@ const Recipes := preload("res://src/world/park/park_recipes.gd")
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
+const SCRAP := "res://assets/park/camp/camp_scrap.gdshader"
+const CLOTH := "res://assets/park/camp/camp_cloth.gdshader"
+const PLATE := "res://assets/textures/rusted-salvaged-plate-worn.webp"
+const SOOT := Color(0.15, 0.11, 0.09)
 const PBR := "res://assets/textures/pbr/%s_%s.png"
 # name: scan, metres a tile of it covers, tint, metal, roughness times, and whether it is one plain colour
 const MATERIALS := {
@@ -33,33 +37,37 @@ var _solids: Array[Dictionary] = []
 static func material(key: String) -> Material:
 	if _cache.has(key):
 		return _cache[key]
-	var made := StandardMaterial3D.new()
+	var made := _glowing(GLOW[key]) if GLOW.has(key) else _scanned(MATERIALS[key]) if MATERIALS.has(key) else StandardMaterial3D.new()
 	made.resource_name = "camp_" + key
-	if GLOW.has(key):
-		made.albedo_color = Color.BLACK
-		made.emission_enabled = true
-		made.emission = GLOW[key][0]
-		made.emission_energy_multiplier = FlashGuard.info(GLOW[key][1])
-	elif MATERIALS.has(key):
-		var row: Array = MATERIALS[key]
-		var look := PBR % [row[0], "albedo"]
-		if key == "plate":
-			made.albedo_texture = load("res://assets/textures/rusted-salvaged-plate-worn.webp")
-		elif row.size() < 6:
-			made.albedo_texture = load(look)
-		made.albedo_color = row[2]
-		made.normal_enabled = true
-		made.normal_texture = load(PBR % [row[0], "normal"])
-		made.roughness_texture = load(PBR % [row[0], "roughness"])
-		made.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-		made.roughness = row[4]
-		made.metallic = row[3]
-		made.uv1_triplanar = true
-		made.uv1_triplanar_sharpness = 6.0
-		made.uv1_scale = Vector3.ONE / float(row[1])
-		if key == "canvas":
-			made.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_cache[key] = made
+	return made
+
+
+static func _glowing(row: Array) -> Material:
+	var made := StandardMaterial3D.new()
+	made.albedo_color = Color.BLACK
+	made.emission_enabled = true
+	made.emission = row[0]
+	made.emission_energy_multiplier = FlashGuard.info(row[1])
+	return made
+
+
+static func _scanned(row: Array) -> Material:
+	var cloth := row.size() > 5
+	var made := ShaderMaterial.new()
+	made.shader = load(CLOTH if cloth else SCRAP)
+	if not cloth:
+		made.set_shader_parameter("look", load(PLATE if row[0] == "nb3_rusted_salvaged_plate_worn" else PBR % [row[0], "albedo"]))
+	made.set_shader_parameter("relief", load(PBR % [row[0], "normal"]))
+	made.set_shader_parameter("rough", load(PBR % [row[0], "roughness"]))
+	var tint: Color = row[2].srgb_to_linear()
+	made.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+	made.set_shader_parameter("tile_m", row[1])
+	made.set_shader_parameter("metal", row[3])
+	made.set_shader_parameter("roughness", row[4])
+	made.set_shader_parameter("weathered", 0.0 if cloth else 1.0)
+	if row[3] <= 0.0:
+		made.set_shader_parameter("stain", SOOT)
 	return made
 
 
@@ -252,6 +260,9 @@ func sheet(rows: Array, of: String) -> void:
 			var d: Vector3 = rows[j + 1][i]
 			var n := (b - a).cross(d - a).normalized()
 			_quad(tool, Transform3D.IDENTITY, [a, b, c, d], n if n.y >= 0.0 else -n)
+			# Cloth is drawn from both sides already, a roof needs an underside.
+			if MATERIALS[of].size() < 6:
+				_quad(tool, Transform3D.IDENTITY, [a, b, c, d], -n if n.y >= 0.0 else n)
 
 
 # Hangs everything made so far under a new node, drawn and solid at `size` times its measure, and starts afresh.
@@ -306,6 +317,8 @@ static func _along(way: Vector3, up: Vector3) -> Basis:
 
 static func _corner(tool: SurfaceTool, at: Vector3, normal: Vector3) -> void:
 	tool.set_normal(normal)
+	# Dust lies on whatever faces the sky (camp_scrap.gdshaderinc).
+	tool.set_color(Color(smoothstep(0.35, 0.95, normal.y), 0.0, 0.0))
 	tool.add_vertex(at)
 
 

@@ -16,14 +16,23 @@ const float MARKS_M = 256.0;
 const float RUT_M = 9.0;
 
 varying vec3 place;
+// How far the ground is drawn back behind the canyon wall, in metres.
+varying float sunk;
+
+float under_cliff(vec2 p) {
+	return texture(cliff_mask, (p + 801.0) / 1602.0).r * 255.0;
+}
 
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - home;
+	// The wall opens for the lens when the ball hugs it (chase_cut). Without this there is sky behind it.
+	sunk = 1.8 * smoothstep(225.0, 252.0, under_cliff(place.xz));
+	VERTEX -= NORMAL * sunk;
 }
 
 void fragment() {
-	// Steep rock is drawn by the cliffs, see CliffShape.Ground.mask().
-	if (texture(cliff_mask, (place.xz + 801.0) / 1602.0).r * 255.0 > 220.0) {
+	// Steep rock is drawn by the cliffs, see CliffShape.Ground.mask(); what lies deep enough behind them stays.
+	if (sunk < 1.2 && under_cliff(place.xz) > 220.0) {
 		discard;
 	}
 	vec3 normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -90,9 +99,10 @@ void fragment() {
 		float shiver = 0.010 * (world_patch(place.xz * 2.1 + TIME * vec2(0.16, 0.11)) - 0.5);
 		vec3 face = normalize(vec3(shiver, 1.0, shiver * 0.7));
 		vec3 back = reflect(toward, face);
-		float mirror = 0.07 + 0.93 * pow(1.0 - max(dot(-toward, face), 0.0), 5.0);
+		float mirror = 0.02 + 0.98 * pow(1.0 - max(dot(-toward, face), 0.0), 5.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(mix(soil.normal, face, water), 0.0)).xyz);
-		ALBEDO = mix(ALBEDO, soil.albedo * vec3(0.62, 0.56, 0.52), water);
+		// Fine silt has settled over the cracks of the bed.
+		ALBEDO = mix(ALBEDO, mix(vec3(0.105, 0.064, 0.044), soil.albedo * vec3(0.62, 0.56, 0.52), 0.25), water);
 		ROUGHNESS = water > 0.6 ? 0.05 : ROUGHNESS;
 		AO = mix(AO, 1.0, water);
 		EMISSION = mix(EMISSION, evening(place, back) * mirror, water);

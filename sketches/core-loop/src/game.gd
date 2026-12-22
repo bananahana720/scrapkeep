@@ -269,6 +269,9 @@ var _menu_ready := false
 var _gameplay_ready := false
 var _pending_play_action := ""
 var _camp_wanted := false
+# Set for as long as the game runs. The card takes its own mark away once it has faded.
+var _booted_in_steps := false
+const CAMP_WAIT := "Lighting the lamps"
 var _pending_pilot := -1
 var _gameplay_bg_queue: Array[String] = []
 var _gameplay_bg_inflight := ""
@@ -363,7 +366,7 @@ func _step_roster() -> void:
 
 # Camp goes up in short pieces on the title. Whoever wants in before it stands waits for the rest of them.
 func wait_for_camp() -> bool:
-	if camp_hub == null or camp_hub.built or not use_staged_boot():
+	if not (_booted_in_steps or staged_boot_override) or _menu_step >= MENU_STEPS and camp_hub.built:
 		return false
 	_camp_wanted = true
 	return true
@@ -374,11 +377,16 @@ func _step_camp() -> void:
 	if flow.state_name() != "title":
 		_camp_wanted = false
 		return
+	if _menu_step < MENU_STEPS:
+		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
+			_menu_step_once()
+		screens.sync_play_waiting(true, 0.0, CAMP_WAIT)
+		return
 	var from := Time.get_ticks_usec()
 	var up: bool = camp_hub.build_a_little()
 	while not up and Time.get_ticks_usec() - from < FRAME_USEC:
 		up = camp_hub.build_a_little()
-	screens.sync_play_waiting(not up, camp_hub.how_built(), "Lighting the lamps")
+	screens.sync_play_waiting(not up, camp_hub.how_built(), CAMP_WAIT)
 	if up:
 		_camp_wanted = false
 		screens.toggle_camp()
@@ -452,6 +460,7 @@ func cover_park(covered: bool) -> void:
 
 func prepare(report := Callable()) -> void:
 	if use_staged_boot():
+		_booted_in_steps = true
 		var menu_tasks: Dictionary[String, Callable] = {
 			"Waking the yard": _prepare_menu_core,
 			"Drawing the ledger": _prepare_menu_ui,

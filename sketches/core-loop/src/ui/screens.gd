@@ -1099,6 +1099,11 @@ func toggle_camp() -> void:
 	_begin_walk()
 
 
+# The page over Camp takes a while to make, so Camp has it made while it goes up.
+func prepare_camp_page() -> void:
+	_ensure_camp()
+
+
 func _begin_walk() -> void:
 	_walking = true
 	_camp.set_walk(true)
