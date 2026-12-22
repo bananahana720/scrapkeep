@@ -84,7 +84,7 @@ func start_relay(warden) -> void:
 func strike_ground(hand, ring, scale: float) -> void:
 	lightning_at.emit(ring.center)
 	if ring.contains(hand.target.shown_position()):
-		hand.deal_big_hit(Vector3.UP * 5.0, scale)
+		hand.deal_big_hit(Vector3.UP * 4.0, scale)
 
 
 func charge_allowed(warden) -> bool:

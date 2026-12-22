@@ -117,4 +117,4 @@ func _mark(hand, roller, bowl, arena, hz: int) -> void:
 	t.check("cruise and jump evade", hits.is_empty())
 	roller.global_position = Vector3(0, 129, 0)
 	mind.strike_ground(hand, ring, 1.0)
-	t.check("one marked hit inside", hits == [[Vector3.UP * 5, 1.0]])
+	t.check("one marked hit inside", hits == [[Vector3.UP * 4, 1.0]])
