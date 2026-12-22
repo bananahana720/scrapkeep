@@ -87,10 +87,10 @@ const SINKHOLE_VAULT := {
 	"low": 27.0, "high": 43.0, "top": 66.0,
 	"domes": [{"at": Vector2(0, -10), "r": 150.0, "high": 60.0}, {"at": Vector2(0, 350), "r": 150.0, "high": 58.0},
 		{"at": Vector2(-235, -590), "r": 120.0, "high": 56.0}],
-	"holes": [{"at": Vector2(-240, -600), "r": 50.0}, {"at": Vector2(-188, -440), "r": 11.0}, {"at": Vector2(6, -372), "r": 17.0},
+	"holes": [{"at": Vector2(-256, -582), "r": 50.0}, {"at": Vector2(-188, -440), "r": 11.0}, {"at": Vector2(-7, -336), "r": 17.0},
 		{"at": Vector2(-318, -190), "r": 20.0}, {"at": Vector2(205, -180), "r": 14.0}, {"at": Vector2(-12, 34), "r": 25.0},
 		{"at": Vector2(68, -8), "r": 13.0}, {"at": Vector2(172, 62), "r": 12.0}, {"at": Vector2(-226, 6), "r": 13.0},
-		{"at": Vector2(-84, 128), "r": 13.0}, {"at": Vector2(74, 236), "r": 15.0}, {"at": Vector2(0, 352), "r": 58.0}],
+		{"at": Vector2(-84, 128), "r": 13.0}, {"at": Vector2(74, 236), "r": 15.0}, {"at": Vector2(-4, 368), "r": 54.0}],
 }
 const SKY_GROUND := {"deck_lanes": true, "mesh_size": 12, "maps": ["w3_aerial_deck", "w3_cloud_stone"], "metres": [24.0, 12.0], "tint": Color(0.88, 0.94, 1.0)}
 # Broad, straight plates at the lookout, tapering into the haul ruts by the lip.

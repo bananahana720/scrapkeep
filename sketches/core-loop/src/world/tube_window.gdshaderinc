@@ -23,8 +23,11 @@ float window_edge(vec3 world, out vec2 at) {
 	return least;
 }
 
-// The iron bars that hold the glass.
-bool window_bar(vec2 at) {
-	vec2 bar = abs(fract(at * vec2(1.5, 1.0) + vec2(0.5, 0.0)) - 0.5);
-	return min(bar.x, bar.y * 0.55) < 0.022;
+// Metres from the rim outward, and metres along it, for the opening `at` lies nearest to.
+vec2 window_rim(vec3 world, vec2 at, float edge) {
+	mat4 seat = window_count > 1 && distance((window_b * vec4(world, 1.0)).xy, at) < 0.001 ? window_b : window_a;
+	vec2 span = 1.0 / vec2(length(vec3(seat[0].x, seat[1].x, seat[2].x)), length(vec3(seat[0].y, seat[1].y, seat[2].y)));
+	vec2 slope = at * at * at / (edge * edge * edge) / span;
+	vec2 metres = at * span;
+	return vec2((edge - 1.0) / max(length(slope), 0.001), abs(slope.x) > abs(slope.y) ? metres.y : metres.x);
 }

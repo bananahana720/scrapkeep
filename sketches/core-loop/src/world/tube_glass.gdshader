@@ -13,7 +13,7 @@ void vertex() {
 void fragment() {
 	vec2 at;
 	float edge = window_edge(world, at);
-	if (edge >= 1.0 || window_bar(at)) {
+	if (edge >= 1.0) {
 		discard;
 	}
 	float slant = pow(1.0 - abs(dot(NORMAL, VIEW)), 3.0);

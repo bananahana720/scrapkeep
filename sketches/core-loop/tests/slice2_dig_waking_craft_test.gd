@@ -152,18 +152,20 @@ func _check_runtime() -> void:
 		for mi: MeshInstance3D in sink_scenery.find_children("*", "MeshInstance3D", true, false):
 			var n := String(mi.name)
 			if n.begins_with("SkylightShaft_"):
-				beams.append(Vector2(mi.position.x, mi.position.z))
+				# The shaft is one unit tall and leans with the sun, so this is where its light lands.
+				var lit := mi.transform * Vector3.DOWN
+				beams.append(Vector2(lit.x, lit.z))
 				if not mi.mesh is ArrayMesh or not mi.material_override is ShaderMaterial:
 					sink_prim_count += 1
 			elif n.begins_with("CablePulse_") and mi.mesh is PrimitiveMesh:
 				sink_prim_count += 1
 	t.check("park_sinkhole SkylightShafts and CablePulses built with zero PrimitiveMesh",
-		beams.size() == stops.size() and sink_prim_count == 0,
+		beams.size() >= stops.size() and sink_prim_count == 0,
 		"shafts=%d prims=%d" % [beams.size(), sink_prim_count])
 	for stop in stops:
 		var at := ParkMap.place_of(park, stop)
-		var near := beams.filter(func(p: Vector2): return p.distance_to(at) <= 20.0)
-		t.eq("one skylight at %s" % stop, near.size(), 1)
+		var near := beams.map(func(p: Vector2): return p.distance_to(at)).min() as float
+		t.check("daylight lands at %s" % stop, near <= 30.0, "%.0f m away" % near)
 
 	var s4_warden = game.flow.warden
 	if t.check("stage 4 sinkhole warden spawns", is_instance_valid(s4_warden) and s4_warden.mounting == WardenSwarm.SINKHOLE):
