@@ -30,6 +30,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const SteelRope := preload("res://src/world/steel_rope.gd")
 
 
 class ContraptionBiteBody extends StaticBody3D:
@@ -1971,12 +1972,16 @@ func _launcher_pose(l: Dictionary) -> void:
 func _build_cable(spec: Dictionary) -> Dictionary:
 	var from: Vector3 = spec["from"]
 	var to: Vector3 = spec["to"]
-	var cable := MeshInstance3D.new()
-	cable.mesh = PropMeshes.grapple_cable_span(from.distance_to(to))
-	cable.material_override = _needle_mat
-	cable.position = (from + to) * 0.5
-	cable.basis = Basis.looking_at((to - from).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
-	add_child(cable)
+	var roped: bool = spec.has("sag_m")
+	if roped:
+		add_child(SteelRope.build(from, to, float(spec["sag_m"])))
+	else:
+		var cable := MeshInstance3D.new()
+		cable.mesh = PropMeshes.grapple_cable_span(from.distance_to(to))
+		cable.material_override = _needle_mat
+		cable.position = (from + to) * 0.5
+		cable.basis = Basis.looking_at((to - from).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
+		add_child(cable)
 	var from_dir := to - from
 	var flat_from_dir := Vector3(from_dir.x, 0.0, from_dir.z)
 	if _zip_ring_scene == null and ResourceLoader.exists(ZIP_RING_MODEL):
@@ -2017,7 +2022,7 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
 	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true)
 	var lamps: Node3D
-	if guide_marks != null and is_instance_valid(guide_marks):
+	if not roped and guide_marks != null and is_instance_valid(guide_marks):
 		lamps = guide_marks.cable(String(spec["id"]), from, to, spec)
 	return {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
 		"bite_was_hooked": false}

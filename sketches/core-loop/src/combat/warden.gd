@@ -521,6 +521,11 @@ func _hook(method: String, args: Array) -> void:
 		mount_driver.callv(method, args)
 
 
+# A Warden whose fight waits until the player has it before them says so here. Every other one is always ready.
+func in_sight_of(ball: Vector3) -> bool:
+	return mount_driver == null or not mount_driver.has_method("in_sight_of") or mount_driver.in_sight_of(self, ball)
+
+
 func _charge_allowed() -> bool:
 	var gate = spec.get("charge_allowed")
 	if gate is Callable and gate.is_valid() and not gate.call():

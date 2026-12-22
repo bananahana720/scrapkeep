@@ -7,7 +7,8 @@ const RESET := 3.5
 const HELP := 20.0
 const JAM := 12.0
 const PITCH := 22.0
-const SKIM := 16.0
+# Below what a ball reaches from rest without boost (14), so holding forward is enough to ride.
+const SKIM := 13.0
 const RUN := 34.0
 const LAMP_RUN := 18.0
 const FIRST_LIGHT := 1.7
@@ -44,6 +45,11 @@ func travel() -> float:
 	return lerpf(from_x, PITCH * lane, smoothstep(-RESET, 0.7, time))
 
 
+# The gate stays open under a ball that is already on the water.
+func hold(dt: float) -> void:
+	duration = maxf(duration, time - COUNT + 2.0 * dt)
+
+
 func jam(seconds: float) -> void:
 	if seconds > 0.0:
 		broken = true
@@ -75,6 +81,12 @@ func approach(distance: float, across: float, velocity: Vector3) -> void:
 	lane = clampi(roundi(aim / PITCH), -1, 1)
 	from_x = lane * PITCH
 	time = clampf(COUNT + 1.0 - eta, maxf(0.01, time), COUNT)
+
+
+# Nobody is looking: the lamps an approaching ball had started go out again.
+func rest() -> void:
+	time = 0.0
+	from_x = travel()
 
 
 func advance(dt: float, across: float) -> void:
