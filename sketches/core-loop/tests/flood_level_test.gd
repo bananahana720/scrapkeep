@@ -25,7 +25,8 @@ class Ground:
 	var heights: PackedFloat32Array
 	var stage := 1
 	func _init(id: String) -> void:
-		heights = ParkTerrain._read_zstd(ParkTerrain.bake_dir(id) + "/ground.bin", ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
+		var packed := FileAccess.get_file_as_bytes(ParkTerrain.bake_dir(id) + "/ground.bin")
+		heights = packed.decompress(ParkTerrain.SIDE * ParkTerrain.SIDE * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()
 	func map():
 		return null
 	func height(x: float, z: float) -> float:

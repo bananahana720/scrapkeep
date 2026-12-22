@@ -2,6 +2,10 @@ extends RefCounted
 
 # A current, in metres relative to the foot of the spillway. Leave either
 # bank and gravity takes over. Only the idle pickup reaches beyond the banks.
+# The eye drops for 0.3 s. Let the player see the empty opening
+# for another half second before presenting the rewards.
+const APRON := -38.0
+var reveal_in := 0.8
 var foot: Vector3
 var axis: String
 var profile: String
@@ -23,6 +27,7 @@ var _collecting := false
 var _climbed := false
 var _entered := false
 var _run_up := false
+var _carrying := false
 var _rig
 var _spray: ColorRect
 # How deep the water stands over its bed: on the crest at the gates, this far behind it, and in the pool at its end. A ball
@@ -117,10 +122,19 @@ func clear() -> void:
 		_rig.reset_gates()
 
 
+# Whether the water had the ball on the last step, not just whether this ride is set up.
+func carrying() -> bool:
+	return _carrying
+
+
 func step(delta: float, player, offers: Array, chosen: bool) -> bool:
+	reveal_in = maxf(0.0, reveal_in - delta)
+	_carrying = false
 	var pos: Vector3 = player.shown_position() - foot
 	var v: Vector3 = player.state.velocity
 	var gravity: float = player.tuning.f("gravity")
+	if is_instance_valid(_rig):
+		_rig.reflect_surge(foot + pos, v)
 	if player.intent.move.length_squared() >= 0.02 or player.intent.brake_held:
 		_idle = 0.0
 		_collecting = false
@@ -131,7 +145,10 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		_idle = 0.0
 	if _idle >= pickup:
 		_collecting = true
-	if not chosen:
+	# The submerged apron starts on the yard side of the arches. Even a missed arch,
+	# a side entry or a dive under the bend is in the same current.
+	var wet: bool = profile != "channel" and pos.z >= APRON and absf(pos.x) <= width * 0.5 + player.tuning.RADIUS
+	if not chosen and not wet and not _entered:
 		if _collecting and not offers.is_empty():
 			var gate: Dictionary = offers[offers.size() >> 1]
 			var to: Vector3 = gate.at - foot - pos
@@ -151,26 +168,43 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		return false
 	if profile == "channel":
 		return _step_channel(pos, v, player)
-	if absf(pos.x) > width * 0.5 or pos.z < -100.0:
+	# The 84 m banks end at the crest. Past them the rider is already
+	# skimming the reservoir. Don't drop a diagonal exit through the lake.
+	if (not _climbed and not wet and absf(pos.x) > width * 0.5) or pos.z < -100.0:
 		if is_instance_valid(_spray):
 			_spray.material.set_shader_parameter("wash", 0.0)
 		if _collecting:
 			_push_toward(player, Vector3(-pos.x, 0.0, -pos.z - 20.0), v)
 		return false
 	_collecting = false
+	_carrying = wet or _entered or pos.z >= 0.0
+	if wet and not _entered:
+		spill = maxf(spill, v.z)
 	if not _entered and pos.z >= 0.0:
 		_entered = true
+		_trace("lift", v)
 		spill = maxf(spill, v.z)
-	if pos.y >= rise - 5.0:
+	if not _climbed and pos.y >= rise - 5.0:
 		_climbed = true
+		_trace("crest", v)
 	if _climbed and not AppShell.headless():
 		if _spray == null:
 			_spray = _make_spray(player)
 		_spray.material.set_shader_parameter("wash", smoothstep(run - 15.0, run - 3.5, pos.z) * smoothstep(rise - 16.0, rise - 10.0, pos.y))
 	if _climbed and pos.z >= run and pos.y > rise - 10.0:
+		_trace("crossing", v)
 		return true
-	player.add_external_accel(current(pos, v, gravity))
+	var force := current(pos, v, gravity)
+	# Pressure at the outer lip sheds outward drift. Inward steering is free.
+	if wet and not _climbed and absf(pos.x) > width * 0.5 - 3.0:
+		force.x = -signf(pos.x) * clampf(signf(pos.x) * v.x * 12.0 + 6.0, 0.0, 120.0)
+	player.add_external_accel(force)
 	return false
+
+
+func _trace(event: String, velocity: Vector3) -> void:
+	if OS.has_environment("DAM_TRACE"):
+		print("SPILL %d %s %.2f %.2f" % [Engine.get_process_frames(), event, Vector2(velocity.x, velocity.z).length(), velocity.y])
 
 
 func _step_channel(pos: Vector3, v: Vector3, player) -> bool:
@@ -188,6 +222,7 @@ func _step_channel(pos: Vector3, v: Vector3, player) -> bool:
 			_push_toward(player, push_in, v)
 		return false
 	_collecting = false
+	_carrying = true
 	if not _entered:
 		_entered = true
 		spill = maxf(spill, v_along)

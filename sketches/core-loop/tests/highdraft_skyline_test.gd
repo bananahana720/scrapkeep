@@ -6,6 +6,8 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Scenery := preload("res://src/presentation/highdraft_scenery.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+## The park's ground ends at 800 m. Past it stands the real land of far_land.gd.
+const RIM_M := 850.0
 
 var t := T.new("highdraft_skyline_test")
 
@@ -38,10 +40,14 @@ func _run() -> void:
 		var flat := func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, lift, z)
 		var scenery := Scenery.build_park(stage, map, null, flat, rider)
 		var valley := scenery.get_node("ValleyDress")
+		if map.sky_below() > -INF:
+			var riding := scenery.get_node("Sky").get_children().map(func(piece: Node) -> String: return piece.name)
+			t.eq("%s shows no place over the net that rides along with the ball" % park, riding, ["CloudPlane"])
 		t.check("%s skyline has no collision" % park, valley.find_children("*", "CollisionObject3D", true, false).is_empty())
 		var obstructions := []
 		var batches := 0
 		var silhouettes := 0
+		var beyond := PackedStringArray()
 		for label in ["HangingMesas", "WindNeedles", "WindCollectors"]:
 			var view := valley.get_node_or_null(label) as Node3D
 			if not t.check("%s %s stand in the valley, independent of the moving sky" % [park, label],
@@ -54,10 +60,18 @@ func _run() -> void:
 					silhouettes += formation.multimesh.instance_count
 					t.eq(label + " batches every placement", formation.multimesh.instance_count, placements.size())
 					for pose: Transform3D in placements:
+						if label != "WindCollectors" and Vector2(pose.origin.x, pose.origin.z).length() > RIM_M:
+							beyond.append(str(pose.origin))
 						obstructions.append_array(_blocked(map, pose * formation.multimesh.mesh.get_aabb()))
 				else:
+					if label != "WindCollectors" and Vector2(formation.position.x, formation.position.z).length() > RIM_M:
+						beyond.append(str(formation.position))
 					obstructions.append_array(_blocked(map, formation.transform * formation.mesh.get_aabb()))
-		t.check(park + " groups distant spires without losing the skyline", silhouettes >= 32 and batches * 2 <= silhouettes)
+		var rotors := valley.get_node("WindCollectors").get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("Rotor_"))
+		t.check(park + " loads spinning wind wheel rotors (not VehicleWheel3D)", rotors.size() >= 2, str(rotors.size()))
+		# Past the rim real land takes over (far_land.gd), so only spires over the park are left to group.
+		t.check(park + " groups its hanging spires", silhouettes >= 18 and batches * 3 <= silhouettes * 2, "%d spires in %d batches" % [silhouettes, batches])
+		t.check(park + " hangs no paper rock beyond its rim", beyond.is_empty(), ", ".join(beyond))
 		t.check("%s keeps the landmark, updrafts, lifts and cables clear" % park, obstructions.is_empty(), str(obstructions))
 		var kites := valley.get_node_or_null("SalvageFlight") as MultiMeshInstance3D
 		t.check("%s carries a fleet beyond both sides of the first crossing" % park, kites != null
@@ -128,32 +142,37 @@ func _crossings(sky: Dictionary, batch: MultiMesh) -> void:
 	# positions and the populated batch separately.
 	t.check("the crossings share one populated wind batch", batch.use_custom_data
 		and batch.instance_count > sky.banks.size() + sky.wisps.size())
-	for gap: Vector3 in [Vector3(0, 236, -591), Vector3(0, 228, -533), Vector3(0, 214, -478)]:
-		var low := INF
-		var high := -INF
-		var wisp := false
+	# The first gap, where the ball crosses it: mist stands low on both sides, and none of it hides the next deck.
+	for gap: Vector3 in [Vector3(0, 110, -594), Vector3(0, 104, -555), Vector3(0, 96, -520)]:
+		var left := false
+		var right := false
+		var hidden := false
 		for row in sky.banks:
 			var relative: Vector3 = row[0] - gap
-			if absf(relative.z) <= 21.0 and absf(relative.x) <= 48.0:
-				low = minf(low, relative.y)
-				high = maxf(high, relative.y)
+			if absf(relative.z) > 60.0:
+				continue
+			hidden = hidden or absf(relative.x) - row[1] * 0.5 < 40.0
+			if relative.y < -18.0 and absf(relative.x) <= 150.0:
+				left = left or relative.x < 0.0
+				right = right or relative.x > 0.0
+		var wisp := false
 		for row in sky.wisps:
 			var relative: Vector3 = row[0] - gap
-			if absf(relative.z) < 10.0 and absf(relative.y) < 6.0 and absf(relative.x) < 17.0:
-				wisp = wisp or (row[1] > 12.0 and row[2] < 2.5)
-		t.check("broken banks below %s" % gap, low < -18.0 and high - low > 12.0)
+			wisp = wisp or (absf(relative.z) < 24.0 and absf(relative.y) < 14.0 and absf(relative.x) < 40.0 and row[1] > 12.0 and row[2] < 2.5)
+		t.check("banks below both sides of %s" % gap, left and right)
+		t.check("no bank hides the way at %s" % gap, not hidden)
 		t.check("wind at flight height over %s" % gap, wisp)
 
 
 func _shelves(park: String, light: Dictionary, batch: MultiMesh) -> void:
 	var coverage := {
 		"park_islands": [
-			Vector3(0, 170, -225), Vector3(-358, 144, 235), Vector3(-440, 171, 470), Vector3(402, 150, 473),
-			Vector3(-143, 186, 449), Vector3(143, 186, 449), Vector3(-130, 105, 460), Vector3(155, 105, 438),
+			Vector3(60, 98, -640), Vector3(-70, 78, -430), Vector3(-174, 80, 10), Vector3(140, 74, 110),
+			Vector3(-346, 72, 30), Vector3(330, 68, -15), Vector3(-206, 48, 520), Vector3(206, 48, 520),
 		],
 		"park_crown": [
-			Vector3(8, 189, -520), Vector3(110, 55, -185), Vector3(55, 47, -62), Vector3(-411, 188, 281),
-			Vector3(249, 65, 321), Vector3(98, 118, 363), Vector3(90, 38, 370),
+			Vector3(-75, 44, -710), Vector3(0, 24, -412), Vector3(0, 48, -342), Vector3(105, 66, -195),
+			Vector3(0, 74, 18), Vector3(0, 92, 315), Vector3(0, 88, 635),
 		],
 	}
 	for point: Vector3 in coverage[park]:

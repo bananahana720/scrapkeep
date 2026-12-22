@@ -7,6 +7,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const CrewSign := preload("res://src/world/crew_sign.gd")
 const MODEL := "res://assets/models/world_one/radio_cache.glb"
 const REQUIRED := ["RadioMast", "RadioLamp", "RadioPulse"]
 const LAMP_AT := Vector3(0.0, 2.66, 0.05)
@@ -15,6 +16,8 @@ const LAMP_AT := Vector3(0.0, 2.66, 0.05)
 const SPOTS := "res://assets/radio/cache_spots.json"
 const REACH := 3.5
 const BLINK := 0.9
+# A cache hung out of reach stands on its own aerial, down to whatever is under it.
+const AERIAL_REACH_M := 200.0
 const GROUP := "radio_cache"
 
 var take_id := ""
@@ -25,6 +28,7 @@ var _ring: MeshInstance3D
 var _dish: Node3D
 var _age := 0.0
 var collected := false
+var _stood := false
 
 
 static func reset_for_tests() -> void:
@@ -188,7 +192,25 @@ func _process(delta: float) -> void:
 			_ring.set_instance_shader_parameter("fade_alpha", 1.0 - FlashGuard.alpha(pulse))
 
 
+func _stand() -> void:
+	_stood = true
+	var from := global_position + Vector3.UP * 0.2
+	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * AERIAL_REACH_M)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	var drop: float = global_position.y - (hit.position as Vector3).y if not hit.is_empty() else 0.0
+	if drop <= 0.1:
+		return
+	var aerial := CrewSign.post_piece(drop)
+	aerial.name = "Aerial"
+	# Thicker the longer it is, so the far end does not break up into a dotted line.
+	aerial.scale = Vector3(1.0 + drop * 0.04, drop, 1.0 + drop * 0.04)
+	aerial.position.y = -drop * 0.5
+	add_child(aerial)
+
+
 func _physics_process(_delta: float) -> void:
+	if not _stood:
+		_stand()
 	if player == null or not is_instance_valid(player) or deck == null:
 		return
 	var ball: Vector3 = player.ball_position() if player.has_method("ball_position") else player.global_position

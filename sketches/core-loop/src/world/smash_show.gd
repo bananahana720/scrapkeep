@@ -1,0 +1,631 @@
+extends Node3D
+
+# How the things in smash_groups.gd look when they break: threads that snap and whip back, a frame that topples the
+# way you roll, cloths the wind takes, dye that runs over the deck in your colour, a lid that swings down, a veil
+# that falls. Pictures only, no collision.
+
+const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const NET := preload("res://assets/materials/highdraft/sky_net.gdshader")
+const DYE := preload("res://assets/materials/highdraft/dye_run.gdshader")
+const SAILCLOTH := preload("res://assets/materials/highdraft/sailcloth.gdshader")
+const WEAVE := preload("res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png")
+const PLANKS := preload("res://assets/textures/pbr/w3_ash_planks_albedo.png")
+
+const WORLD := 3
+const DIR := "res://assets/models/world_three/"
+# "lies": the part of a whole model that topples and stays. "blows": the part the wind takes. "part": one named part
+# of a model per piece. "broken": a second model of what is left.
+const LOOKS := {
+	"warp_frame": {"model": "hd_warp_frame", "scale": FRAME_SCALE, "lies": "Base", "drops": "Threads"},
+	"dye_vat": {"model": "isle_dye_vat", "broken": "isle_dye_vat_broken", "dyed": "Dye"},
+	"wind_screen": {"model": "isle_wind_screen", "blows": "Foot"},
+	"rope_spool": {"model": "isle_rope_spool"},
+	# Where the cloths hang on their rope. The middle stays open, so a ball that lets go of the tram sees the next deck.
+	"cloth_line": {"cloths": [-2, -1, 1, 2]},
+	"stone_basket": {"model": "isle_stone_basket", "broken": "isle_stone_basket_empty"},
+	"deck_kite": {"model": "isle_deck_kite", "broken": "isle_deck_kite_broken"},
+	"cage_rope": {"model": "isle_cage_rope", "part": "Taut", "left": "Cut"},
+	"wheel_cover": {"model": WHEEL, "part": "Part_%d", "blows": "Part_%d"},
+}
+const FRAME_SCALE := 1.4
+const WHEEL := "hd_bullwheel"
+const WHEEL_TURN := 0.7
+# Where the middle of each of the wheel's four covers is, seen from the foot of the wheel.
+const COVER_AT := [Vector3(3.6, 5.4, -3.6), Vector3(-3.6, 5.4, -3.6), Vector3(-3.6, 5.4, 3.6), Vector3(3.6, 5.4, 3.6)]
+const SEEN_M := 340.0
+const THREADS := 19
+const THREAD_SPAN_M := 4.3
+const THREAD_LOW_M := 0.6
+const THREAD_HIGH_M := 8.5
+const THREAD_M := 0.065
+const SNAP_S := 0.85
+const TOPPLE_S := 0.6
+const TOPPLE_RAD := 1.52
+const TOPPLE_SINK_M := 0.35
+const TOPPLE_SLIDE_M := 4.0
+const YARN_M := 0.10
+const YARN_FROM_M := 8.9 * FRAME_SCALE
+const YARN_TO_M := 6.6
+const YARN_BACK_S := 0.35
+const DYE_LIFT_M := 0.09
+const DYE_CELL_M := 2.0
+const DYE_RUN_S := 1.5
+const LID_FALL_S := 0.9
+const LID_HANG_RAD := 1.48
+const THREAD_COLOUR := Color("f7e9c8")
+const YARN_COLOURS := [Color("f8e8c0"), Color("e2603c"), Color("5f93cf"), Color("f0b44c")]
+const CLOTH_COLOURS := [Color("f3d9a6"), Color("a93e27"), Color("cc8f3a"), Color("38608a")]
+const CLOTH_M := Vector2(8.6, 10.5)
+const CLOTH_GAP_M := 10.6
+const LINE_HALF_M := 29.0
+const LINE_UP_M := 6.2
+const LINE_SAG_M := 2.4
+const LINE_FALL_S := 1.1
+const BLOW_S := 2.4
+const BLOW_M := 46.0
+const VEIL_FALL_S := 1.7
+const LAMP_BACK_M := 10.0
+const BOARD_M := 1.1
+const LAMP_CORD_M := 9.0
+const LAMP_COLOUR := Color("ffbe6a")
+const ROPE_COLOUR := Color("4a3b2e")
+
+var _colour := Color.WHITE
+var _height := Callable()
+var _models := {}
+var _running: Array[Callable] = []
+var _yarn := {}
+var _lids := {}
+var _veils := {}
+var _spinning: Array[Node3D] = []
+var _thread_box: BoxMesh
+var _warp_box: BoxMesh
+var _cloth: ArrayMesh
+var _half_line: ArrayMesh
+var _cloth_mats: Array[ShaderMaterial] = []
+
+
+func setup(colour: Color, height: Callable) -> void:
+	_colour = colour
+	_height = height
+	_thread_box = BoxMesh.new()
+	var thread := StandardMaterial3D.new()
+	thread.albedo_color = THREAD_COLOUR
+	thread.emission_enabled = true
+	thread.emission = THREAD_COLOUR
+	thread.emission_energy_multiplier = FlashGuard.whiten(0.3)
+	thread.roughness = 0.9
+	_thread_box.material = thread
+	_warp_box = BoxMesh.new()
+	var warp := thread.duplicate() as StandardMaterial3D
+	warp.albedo_color = Color.WHITE
+	warp.vertex_color_use_as_albedo = true
+	warp.emission_energy_multiplier = FlashGuard.whiten(0.22)
+	_warp_box.material = warp
+
+
+func step(delta: float) -> void:
+	for wheel in _spinning:
+		wheel.rotate_object_local(Vector3.UP, WHEEL_TURN * delta)
+	for i in range(_running.size() - 1, -1, -1):
+		if not _running[i].call(delta):
+			_running.remove_at(i)
+
+
+# The whole and the broken picture of one piece, hung at the middle of its box.
+func dress(kind: String, half_height: float, id: String, index: int) -> Dictionary:
+	var look: Dictionary = LOOKS[kind]
+	if look.has("cloths"):
+		var line := _cloth_line(index)
+		var torn := _cloth_line(index)
+		_models[id] = {"kind": kind, "rest": torn}
+		return {"visual": line, "remains": torn}
+	var whole := _picture(look, half_height, index)
+	var rest: Node3D
+	if look.has("lies"):
+		rest = _picture(look, half_height, index)
+		_threads(whole.get_child(0), index)
+	elif look.has("blows"):
+		rest = _picture(look, half_height, index)
+	elif look.has("left"):
+		rest = _picture({"model": look["model"], "part": look["left"]}, half_height, index)
+	elif look.has("broken"):
+		rest = _model(String(look["broken"]), half_height)
+	if look.has("dyed"):
+		for model: Node3D in [whole, rest]:
+			_dye(model.find_child(String(look["dyed"]), true, false) as MeshInstance3D)
+	_models[id] = {"kind": kind, "rest": rest}
+	return {"visual": whole, "remains": rest} if rest != null else {"visual": whole}
+
+
+func loose(kind: String, half_height: float) -> Node3D:
+	return _model(String(LOOKS[kind]["model"]), half_height)
+
+
+func broke(id: String, group_id: String, index: int, ball: Vector3, going: Vector3) -> void:
+	var look: Dictionary = LOOKS[_models[id]["kind"]]
+	var rest: Node3D = _models[id]["rest"]
+	if look.has("cloths"):
+		_tear(rest, ball, going)
+	elif look.has("lies"):
+		var side := signf(going.dot(rest.global_basis.z))
+		side = side if side != 0.0 else 1.0
+		var low: Node3D = rest.get_child(0)
+		var foot := rest.to_global(low.position)
+		_run(_topple.bind(low, side), TOPPLE_S)
+		_snap(Transform3D(rest.global_basis.scaled_local(Vector3.ONE * FRAME_SCALE), foot), clampf((ball.y - foot.y) / FRAME_SCALE, 1.5, 7.0), side)
+	elif look.has("blows"):
+		_blow_off(rest.find_child(_named(look["blows"], index), true, false), going, 0.0, index)
+	if _yarn.has(group_id):
+		_run(_wind_in.bind(_yarn[group_id], index), YARN_BACK_S)
+
+
+func _run(play: Callable, seconds: float) -> void:
+	var clock := [0.0]
+	_running.append(func(delta: float) -> bool:
+		clock[0] += delta
+		play.call(minf(clock[0] / seconds, 1.0))
+		return clock[0] < seconds)
+
+
+func _named(part: String, index: int) -> String:
+	return part % (index % 4 + 1) if "%" in part else part
+
+
+func _picture(look: Dictionary, half_height: float, index: int) -> Node3D:
+	var pivot := _model(String(look["model"]), half_height)
+	var low: Node3D = pivot.get_child(0)
+	low.scale = Vector3.ONE * float(look.get("scale", 1.0))
+	if look.has("drops"):
+		(low.find_child(String(look["drops"]), true, false) as Node3D).hide()
+	if look.has("part"):
+		if String(look["model"]) == WHEEL:
+			low.position = -COVER_AT[index % 4]
+		for part: MeshInstance3D in low.find_children("*", "MeshInstance3D", true, false):
+			part.visible = String(part.name) == _named(look["part"], index)
+	return pivot
+
+
+func _threads(low: Node3D, index: int) -> void:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.mesh = _warp_box
+	many.instance_count = THREADS
+	var long := THREAD_HIGH_M - THREAD_LOW_M
+	for i in THREADS:
+		var x := (float(i) / (THREADS - 1) - 0.5) * THREAD_SPAN_M
+		many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(THREAD_M, long, THREAD_M)), Vector3(x, THREAD_LOW_M + long * 0.5, 0.0)))
+		many.set_instance_color(i, YARN_COLOURS[index % YARN_COLOURS.size()] if i % 6 < 4 else YARN_COLOURS[0])
+	var view := MultiMeshInstance3D.new()
+	view.name = "Warp"
+	view.multimesh = many
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.visibility_range_end = SEEN_M
+	low.add_child(view)
+
+
+# The wind has it: up and away the way the ball went, tumbling, and gone.
+func _blow_off(part: Node3D, going: Vector3, wait: float, index: int) -> void:
+	if part == null:
+		return
+	var from := part.global_transform
+	var way := Vector3(going.x, 0.0, going.z)
+	way = way.normalized() if way.length_squared() > 1.0 else Vector3.BACK
+	var side := way.cross(Vector3.UP) * (0.35 if index % 2 == 0 else -0.35)
+	var turn := (Vector3.UP.cross(way) + side * 0.8).normalized()
+	_run(func(t: float) -> void:
+		var mine := clampf((t * (BLOW_S + wait) - wait) / BLOW_S, 0.0, 1.0)
+		if mine <= 0.0 or not is_instance_valid(part):
+			return
+		var gone := smoothstep(0.86, 1.0, mine)
+		var push := mine * (0.55 + 0.45 * mine)
+		part.global_transform = Transform3D(Basis(turn, mine * 8.5) * from.basis.scaled(Vector3.ONE * maxf(1.0 - gone, 0.001)),
+			from.origin + (way + side * mine) * BLOW_M * push + Vector3.UP * (15.0 * sin(mine * PI * 0.62) - 5.0 * mine * mine))
+		part.visible = mine < 1.0, BLOW_S + wait)
+
+
+func _model(file: String, half_height: float) -> Node3D:
+	var pivot := Node3D.new()
+	var low := (load(DIR + file + ".glb") as PackedScene).instantiate() as Node3D
+	low.position.y = -half_height
+	low.set_meta("half", half_height)
+	pivot.add_child(low)
+	Bodies.apply_surfaces(low, WORLD, false)
+	for part: GeometryInstance3D in low.find_children("*", "GeometryInstance3D", true, false):
+		part.visibility_range_end = SEEN_M
+		part.visibility_range_end_margin = 20.0
+	return pivot
+
+
+func _dye(pool: MeshInstance3D) -> void:
+	if pool == null:
+		return
+	var wet := StandardMaterial3D.new()
+	wet.albedo_color = _colour
+	wet.roughness = 0.18
+	wet.emission_enabled = true
+	wet.emission = _colour
+	wet.emission_energy_multiplier = 0.35
+	pool.material_override = wet
+
+
+func _topple(t: float, low: Node3D, side: float) -> void:
+	var fall := t * t * (1.0 + 0.09 * sin(t * PI) * t)
+	low.rotation.x = side * TOPPLE_RAD * minf(fall, 1.0)
+	low.position.z = side * TOPPLE_SLIDE_M * t
+	low.position.y = -float(low.get_meta("half")) - TOPPLE_SINK_M * t
+
+
+# Every thread parts where the ball went through. Both ends whip back to the beams, swinging the way it went.
+func _snap(at: Transform3D, cut: float, side: float) -> void:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = _thread_box
+	many.instance_count = THREADS * 2
+	var view := MultiMeshInstance3D.new()
+	view.multimesh = many
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.custom_aabb = AABB(Vector3(-8, -1, -8), Vector3(16, 12, 16))
+	add_child(view)
+	view.global_transform = at
+	_whip(0.0, view, cut, side)
+	_run(func(t: float) -> void:
+		_whip(t, view, cut, side)
+		if t >= 1.0:
+			view.queue_free(), SNAP_S)
+
+
+func _whip(t: float, view: MultiMeshInstance3D, cut: float, side: float) -> void:
+	for i in THREADS:
+		var x := (float(i) / (THREADS - 1) - 0.5) * THREAD_SPAN_M
+		# The threads nearest the ball go first, and the outer ones a beat later.
+		var late := absf(x) / THREAD_SPAN_M * 0.24
+		var mine := clampf((t - late) / (1.0 - late), 0.0, 1.0)
+		var left := lerpf(1.0, 0.16, 1.0 - pow(1.0 - mine, 3.0)) * (1.0 - smoothstep(0.75, 1.0, mine))
+		var swing := side * (1.5 * sin(minf(mine * 2.6, PI)) + 0.35 * sin(mine * 17.0 + i) * (1.0 - mine))
+		for up in 2:
+			var root := Vector3(x, THREAD_HIGH_M if up == 1 else THREAD_LOW_M, 0.0)
+			var length := maxf(absf(root.y - cut) * left, 0.001)
+			var down := Vector3(0.12 * sin(i * 2.1) * mine, -cos(swing) if up == 1 else cos(swing), sin(swing)).normalized()
+			var flat := down.cross(Vector3.FORWARD if absf(down.z) < 0.9 else Vector3.RIGHT).normalized()
+			view.multimesh.set_instance_transform(i * 2 + up,
+				Transform3D(Basis(flat * THREAD_M, down * length, down.cross(flat) * THREAD_M), root + down * length * 0.5))
+
+
+# ---- cloths on a line between two walls ----
+
+func _cloth_mat(index: int) -> ShaderMaterial:
+	if _cloth_mats.is_empty():
+		for colour: Color in CLOTH_COLOURS:
+			_cloth_mats.append(_sail(colour, 4.3))
+	return _cloth_mats[index % _cloth_mats.size()]
+
+
+func _sail(colour: Color, strip: float) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = SAILCLOTH
+	mat.set_shader_parameter("weave", WEAVE)
+	mat.set_shader_parameter("canvas", colour)
+	mat.set_shader_parameter("strip_m", strip)
+	mat.set_shader_parameter("dent", Vector4(0.0, 900.0, 1.0, 1.0))
+	mat.set_shader_parameter("across", Vector3.RIGHT)
+	mat.set_shader_parameter("along", Vector3.UP)
+	return mat
+
+
+# A cloth that hangs from its upper edge, middle of that edge at the origin. Looser the further down.
+func _hung(size: Vector2, cells: Vector2i, loosest: float) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in cells.y + 1:
+		for i in cells.x + 1:
+			var u := (float(i) / cells.x - 0.5) * size.x
+			var down := float(j) / cells.y
+			tool.set_uv(Vector2(u, -down * size.y))
+			tool.set_color(Color(down * loosest, 0.0, 0.0))
+			tool.add_vertex(Vector3(u, -down * size.y, 0.5 * sin(u * 1.1) * down))
+	for j in cells.y:
+		for i in cells.x:
+			var a := j * (cells.x + 1) + i
+			for index in [a, a + 1, a + cells.x + 1, a + 1, a + cells.x + 2, a + cells.x + 1]:
+				tool.add_index(index)
+	tool.generate_normals()
+	return tool.commit()
+
+
+func _sag(x: float) -> float:
+	return LINE_UP_M - LINE_SAG_M * (1.0 - pow(x / LINE_HALF_M, 2.0))
+
+
+func _rope_material() -> StandardMaterial3D:
+	var rope := StandardMaterial3D.new()
+	rope.albedo_color = ROPE_COLOUR
+	rope.roughness = 0.95
+	return rope
+
+
+# One half of the line, from the wall it is tied to (the origin) to the middle of the gap.
+func _rope_half() -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steps := 8
+	for i in steps + 1:
+		var x := LINE_HALF_M * float(i) / steps
+		for corner: Vector2 in [Vector2(0.0, 0.14), Vector2(0.12, -0.08), Vector2(-0.12, -0.08)]:
+			tool.add_vertex(Vector3(x, _sag(LINE_HALF_M - x) - LINE_UP_M + corner.x, corner.y))
+	for i in steps:
+		for k in 3:
+			var a := i * 3 + k
+			var b := i * 3 + (k + 1) % 3
+			for index in [a, a + 3, b, b, a + 3, b + 3]:
+				tool.add_index(index)
+	tool.generate_normals()
+	tool.set_material(_rope_material())
+	return tool.commit()
+
+
+func _cloth_line(index: int) -> Node3D:
+	if _cloth == null:
+		_cloth = _hung(CLOTH_M, Vector2i(6, 7), 0.8)
+		_half_line = _rope_half()
+	var root := Node3D.new()
+	for side: float in [-1.0, 1.0]:
+		var rope := MeshInstance3D.new()
+		rope.name = "RopeW" if side < 0.0 else "RopeE"
+		rope.mesh = _half_line
+		rope.position = Vector3(side * LINE_HALF_M, LINE_UP_M, 0.0)
+		rope.rotation.y = 0.0 if side < 0.0 else PI
+		root.add_child(rope)
+	var places: Array = LOOKS["cloth_line"]["cloths"]
+	for i in places.size():
+		var x := float(places[i]) * CLOTH_GAP_M
+		var cloth := MeshInstance3D.new()
+		cloth.name = "Cloth%d" % i
+		cloth.mesh = _cloth
+		cloth.material_override = _cloth_mat(i + index * 3)
+		cloth.position = Vector3(x, _sag(x), 0.0)
+		cloth.extra_cull_margin = 2.0
+		root.add_child(cloth)
+	return root
+
+
+# The cloth nearest the ball goes first and the rope parts, then the others come off it one by one.
+func _tear(torn: Node3D, ball: Vector3, going: Vector3) -> void:
+	var here := torn.to_local(ball).x
+	for i in (LOOKS["cloth_line"]["cloths"] as Array).size():
+		var cloth: Node3D = torn.get_node("Cloth%d" % i)
+		_blow_off(cloth, going, absf(cloth.position.x - here) * 0.022, i)
+	for side: float in [-1.0, 1.0]:
+		var rope: Node3D = torn.get_node("RopeW" if side < 0.0 else "RopeE")
+		var yaw := rope.rotation.y
+		_run(func(t: float) -> void:
+			var swing := t * t * 1.42 if t < 0.7 else 0.696 + 0.75 * sin((t - 0.7) / 0.3 * PI * 0.5)
+			rope.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, -swing), LINE_FALL_S)
+
+
+# ---- a veil with a lamp behind it ----
+
+func hang_veil(group_id: String, at: Transform3D, size: Vector2) -> void:
+	var holder := Node3D.new()
+	add_child(holder)
+	holder.global_transform = at
+	var sheet := MeshInstance3D.new()
+	sheet.mesh = _hung(size, Vector2i(18, 10), 0.55)
+	var mat := _sail(CLOTH_COLOURS[0], 5.0)
+	mat.set_shader_parameter("lamp", Vector4(0.0, -size.y * 0.62, 9.0, 0.9))
+	sheet.material_override = mat
+	sheet.position.y = size.y * 0.5
+	sheet.extra_cull_margin = 3.0
+	holder.add_child(sheet)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = LAMP_COLOUR
+	glass.emission_enabled = true
+	glass.emission = LAMP_COLOUR
+	glass.emission_energy_multiplier = FlashGuard.whiten(0.7)
+	var ball := SphereMesh.new()
+	ball.radius = 0.9
+	ball.height = 2.2
+	ball.radial_segments = 10
+	ball.rings = 5
+	ball.material = glass
+	for x: float in [-15.0, -5.0, 5.0, 15.0]:
+		var lamp := MeshInstance3D.new()
+		lamp.mesh = ball
+		lamp.position = Vector3(x, -size.y * 0.12 + absf(x) * 0.12, -LAMP_BACK_M)
+		holder.add_child(lamp)
+		var cord := MeshInstance3D.new()
+		cord.mesh = BoxMesh.new()
+		(cord.mesh as BoxMesh).size = Vector3(0.12, LAMP_CORD_M, 0.12)
+		cord.material_override = _rope_material()
+		cord.position = lamp.position + Vector3.UP * LAMP_CORD_M * 0.5
+		holder.add_child(cord)
+	# The light of the lamps on a cloth at the back of the slot. No real light, so nothing goes with the stage.
+	var back := MeshInstance3D.new()
+	back.mesh = _hung(size * Vector2(0.94, 0.62), Vector2i(8, 6), 0.35)
+	var lit := _sail(CLOTH_COLOURS[2], 5.0)
+	lit.set_shader_parameter("lamp", Vector4(0.0, -size.y * 0.3, 11.0, 0.8))
+	back.material_override = lit
+	back.position = Vector3(0.0, size.y * 0.14, -LAMP_BACK_M * 1.5)
+	holder.add_child(back)
+	_veils[group_id] = sheet
+
+
+func drop_veil(group_id: String, going: Vector3) -> void:
+	var sheet: Node3D = _veils[group_id]
+	var from := sheet.transform
+	var way := (sheet.global_basis.inverse() * going).normalized()
+	_run(func(t: float) -> void:
+		sheet.transform = Transform3D(Basis(Vector3.RIGHT, 0.7 * t) * from.basis.scaled(Vector3(1.0, 1.0 - 0.5 * t, 1.0)),
+			from.origin + Vector3.DOWN * 62.0 * t * t + Vector3(way.x * 16.0 * t, 0.0, 7.0 * t))
+		sheet.visible = t < 1.0, VEIL_FALL_S)
+
+
+# ---- the deck that tips ----
+
+func plank(deck: Node3D) -> void:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	var board := BoxMesh.new()
+	var wood := StandardMaterial3D.new()
+	wood.albedo_texture = PLANKS
+	wood.vertex_color_use_as_albedo = true
+	wood.uv1_triplanar = true
+	wood.uv1_scale = Vector3.ONE * 0.35
+	wood.roughness = 0.9
+	board.material = wood
+	many.mesh = board
+	var count := int(deck.length / BOARD_M)
+	many.instance_count = count
+	for i in count:
+		var tint := 0.86 + 0.24 * fposmod(sin(i * 12.9) * 437.5, 1.0)
+		many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(deck.width + 0.5 * sin(i * 5.1), 0.24, BOARD_M - 0.07)),
+			Vector3(0.0, -0.04, (i + 0.5) * BOARD_M)))
+		# Two bright boards at the end mark where you leave it.
+		many.set_instance_color(i, CLOTH_COLOURS[1] * 1.3 if i in [count - 1, count - 3] else Color(tint, tint, tint))
+	var view := MultiMeshInstance3D.new()
+	view.name = "Boards"
+	view.multimesh = many
+	deck.add_child(view)
+	var skirt := SurfaceTool.new()
+	skirt.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var p: PackedVector3Array = deck.corners()
+	for quad: Array in [[p[2], p[0], p[4], p[6]], [p[1], p[3], p[7], p[5]], [p[3], p[2], p[6], p[7]]]:
+		var long: float = (quad[0] as Vector3).distance_to(quad[1])
+		var uv := [Vector2(0, 0), Vector2(long, 0), Vector2(long, -5), Vector2(0, -5)]
+		for k in [0, 1, 2, 0, 2, 3]:
+			skirt.set_uv(uv[k])
+			skirt.set_color(Color.BLACK)
+			skirt.add_vertex(quad[k])
+	skirt.generate_normals()
+	var cloth := MeshInstance3D.new()
+	cloth.name = "Skirt"
+	cloth.mesh = skirt.commit()
+	cloth.material_override = _cloth_mat(0)
+	deck.add_child(cloth)
+
+
+# ---- the wheel at the end of a cable line ----
+
+func stand_wheel(seat: Transform3D) -> void:
+	var wheel := _model(WHEEL, 0.0)
+	add_child(wheel)
+	wheel.global_transform = seat
+	for part: MeshInstance3D in wheel.find_children("Part_*", "MeshInstance3D", true, false):
+		part.hide()
+	_spinning.append(wheel.find_child("Spin", true, false) as Node3D)
+
+
+# ---- yarn over the way, from every frame to the machine it feeds ----
+
+func string_yarn(group_id: String, spots: Array[Vector3], to: Vector3) -> void:
+	to.y = float(_height.call(to.x, to.z)) + YARN_TO_M
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	var cord := BoxMesh.new()
+	var wool := StandardMaterial3D.new()
+	wool.vertex_color_use_as_albedo = true
+	wool.roughness = 0.95
+	cord.material = wool
+	many.mesh = cord
+	many.instance_count = spots.size()
+	var view := MultiMeshInstance3D.new()
+	view.name = "Yarn_" + group_id
+	view.multimesh = many
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
+	_yarn[group_id] = {"many": many, "to": to, "from": spots.map(func(s: Vector3) -> Vector3: return s + Vector3.UP * YARN_FROM_M)}
+	for i in spots.size():
+		many.set_instance_color(i, YARN_COLOURS[i % YARN_COLOURS.size()])
+		_wind_in(0.0, _yarn[group_id], i)
+
+
+func _wind_in(t: float, yarn: Dictionary, index: int) -> void:
+	var to: Vector3 = yarn["to"]
+	var from: Vector3 = (yarn["from"][index] as Vector3).lerp(to, t * t)
+	var way := to - from
+	var length := way.length()
+	if t >= 1.0 or length < 0.1:
+		yarn["many"].set_instance_transform(index, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), to))
+		return
+	var side := way.cross(Vector3.UP).normalized()
+	yarn["many"].set_instance_transform(index, Transform3D(Basis(side * YARN_M, way.cross(side).normalized() * YARN_M, way), (from + to) * 0.5))
+
+
+# ---- dye that runs over the deck ----
+
+func stain(at: Vector3, yaw: float, length: float, width: float) -> void:
+	var along := Vector3(sin(yaw), 0.0, cos(yaw))
+	var across := Vector3(along.z, 0.0, -along.x)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wide := int(ceilf(width / DYE_CELL_M))
+	var long := int(ceilf(length / DYE_CELL_M))
+	for j in long + 1:
+		for i in wide + 1:
+			var u := (float(i) / wide - 0.5) * width
+			var v := float(j) / long * length
+			var p := at + across * u + along * v
+			p.y = float(_height.call(p.x, p.z)) + DYE_LIFT_M
+			tool.set_uv(Vector2(u, v))
+			tool.add_vertex(p)
+	for j in long:
+		for i in wide:
+			var a := j * (wide + 1) + i
+			for index in [a, a + 1, a + wide + 1, a + 1, a + wide + 2, a + wide + 1]:
+				tool.add_index(index)
+	tool.generate_normals()
+	var wet := ShaderMaterial.new()
+	wet.shader = DYE
+	wet.set_shader_parameter("dye", _colour)
+	wet.set_shader_parameter("size", Vector2(width, length))
+	wet.set_shader_parameter("seed", fposmod(at.x * 0.37 + at.z * 0.71, 50.0))
+	wet.set_shader_parameter("run", 0.0)
+	var view := MeshInstance3D.new()
+	view.mesh = tool.commit()
+	view.material_override = wet
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
+	_run(func(t: float) -> void: wet.set_shader_parameter("run", 1.0 - pow(1.0 - t, 2.4)), DYE_RUN_S)
+
+
+# ---- a lid that swings down ----
+
+func lay_lid(floor_id: String, faces: PackedVector3Array, hinge: Vector3) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p in faces:
+		tool.add_vertex(p - hinge + Vector3.UP * 0.05)
+	tool.generate_normals()
+	var net := ShaderMaterial.new()
+	net.shader = NET
+	net.set_shader_parameter("cord", Color("f6e6bd"))
+	net.set_shader_parameter("carrier", Color("c8553a"))
+	net.set_shader_parameter("cord_step", 1.5)
+	net.set_shader_parameter("cord_width", 0.2)
+	net.set_shader_parameter("carrier_step", 6.0)
+	net.set_shader_parameter("carrier_width", 0.42)
+	var view := MeshInstance3D.new()
+	view.name = "Lid_" + floor_id
+	view.mesh = tool.commit()
+	view.material_override = net
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
+	view.global_position = hinge
+	_lids[floor_id] = view
+
+
+# While the lid still carries a ball its picture turns with it.
+func tip_lid(floor_id: String, turned: Basis) -> void:
+	(_lids[floor_id] as Node3D).basis = turned
+
+
+# Then it swings down the rest of the way, from where it had tipped to.
+func drop_lid(floor_id: String, axis: Vector3, from: float) -> void:
+	var view: Node3D = _lids[floor_id]
+	_run(func(t: float) -> void:
+		var swing := t * t if t < 0.6 else 1.0 - 0.64 * pow(1.0 - (t - 0.6) / 0.4, 2.0) + 0.05 * sin((t - 0.6) * 15.0) * (1.0 - t)
+		view.basis = Basis(axis, -lerpf(from, LID_HANG_RAD, swing)), LID_FALL_S)

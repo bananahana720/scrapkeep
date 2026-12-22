@@ -23,7 +23,7 @@ const LANDFORMS := ["slot_canyon", "arroyo", "dry_wash", "slickrock", "canal", "
 const SOCIETIES := ["none", "hohokam", "ancestral_puebloan", "mining", "dam_era", "fleet", "ancient", "net_weaver"]
 const VERBS := ["roll", "pump", "grind", "launch", "drop", "swing", "glide", "lift", "bank", "slam", "cast"]
 const STAMPS := ["", "wash", "channel", "ridge", "mesa", "butte", "spire", "bowl", "terrace", "crater",
-	"sinkhole", "ramp", "talus_ramp", "talus_mesa", "plateau"]
+	"sinkhole", "ramp", "talus_ramp", "talus_mesa", "plateau", "canopy", "catch"]
 const BUDGETS := ["landform", "park_large", "hero_landmark", "detail"]
 const LANDMARK_KINDS := ["dam", "penstock_tower", "headframe", "sinkhole", "sky_island", "spire"]
 const LIGHTS := ["ancient_beam", ""]
@@ -61,8 +61,11 @@ const CONTRAPTION_KEYS := {
 	"cinder": ["strips", "drag"],
 	"glaze": ["strips", "push", "cap"],
 	"sluice_valve": ["at", "lane", "charge", "price"],
+	"water_tube": ["from", "heading_deg", "bore", "mouth", "lip", "lead_m", "turns", "turn_m", "tail_m",
+		"rise_deg", "yaw_deg", "bend_r", "water", "grip"],
+	"catch_wall": ["from", "heading_deg", "radius", "turn_deg", "lead", "height", "foot", "lean"],
 }
-const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve"]
+const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve", "water_tube", "catch_wall"]
 const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge"]
 
 const ACTIVITY_KINDS := ["enemy_camp", "surge_run", "ambush_altar", "cracked_cache", "hauler_bounty", "movement_course", "arena", "elite_arena", "objective_limit", "round_arena", "ambush", "scattered_marks", "hold_the_relay"]
@@ -128,12 +131,45 @@ const PARK_FIELDS := {
 const FITS := ["seat", "tile", "drape"]
 const COVERS := ["hard", "soft", "surface"]
 const CLEAR_VIEW_FIELDS := {"depth_m": "n", "half_width_m": "n"}
+const CANOPY_FIELDS := {"y_end": "n"}
+const CANOPY_OPT_NUMS := ["sag", "sag_ramp_m", "end_lip_m", "end_slope", "gap_side", "gap_at", "gap_inner", "gap_outer", "curve"]
+# A landing curve (stamp "catch"): size[1] is the height of its edge; the slopes are rise over run at its foot and edge.
+# A butte with this field has one all the way round instead of its slope, and may say how far it reaches in ("side_m").
+const CATCH_FIELDS := {"drop": "n", "foot_slope": "n", "edge_slope": "n"}
+const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope"]
+# Things to smash that stand in groups: "at" is [x, z, yaw] for each, and [x, z, yaw, y] for one that hangs. Optional:
+# "after" (how many must go before the group changes something, else all), "opens" (a park row whose hole they keep
+# covered), "stops_nest" (a home row), "veil" (a cloth that then falls), "tips" (a deck that then rises on its hinge),
+# "frees" (the quest of a cage on a gallows, which then falls), "gust" (the wind then takes the rest), "yarn_to" ([x, z]), "wheel" ([x, z, yaw], the wheel they cover) and "spill"
+# (each piece leaves a slick along its yaw).
+const SMASH_FIELDS := {"id": "s", "piece": SMASH_PIECES, "at": "a"}
+const SLICK_FIELDS := {"length_m": "n", "width_m": "n", "push": "n", "cap": "n"}
+const VEIL_FIELDS := {"at": "v3", "size": "v2", "yaw_deg": "n"}
+const TIP_FIELDS := {"at": "v2", "size": "v2", "yaw_deg": "n", "rise_deg": "n"}
+# A worn way can have a cloth runner over it: its colour and, for whoever cannot tell the colours, its own mark.
+const RUNNER_COLOURS := ["madder", "indigo", "ochre"]
+const RUNNER_MARKS := ["chevron", "diamond", "bar"]
+const RUNNER_FIELDS := {"colour": RUNNER_COLOURS, "mark": RUNNER_MARKS}
+# Small things that give a secret away: a mat a ball came down on, one new square on old cloth, a torn sail on a mast.
+const TRACE_FIELDS := {"id": "s", "kind": ["dent", "patch", "split_sail"], "at": "v2", "yaw_deg": "n"}
 const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
+const COUNTERWEIGHT_FIELDS := {"by": ["counterweight"], "skip": "v2", "wheel": "v2", "skip_yaw_deg": "n"}
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
+const SPILL_FIELDS := {"at": "v2", "up_deg": "n", "wall_m": "n", "notch_m": "n", "wide_m": "n", "cone_m": "n", "bend": "b"}
 const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
+# "y" is optional: the foot of a ring that hangs in the air on a glide, instead of standing on the ground.
 const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "heading_deg": "n"}
+# A park over open sky. sail: every pilot can glide here. net_y: the height of the catch net; land below it is sky,
+# not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
+const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n"}
+
+const FALL_KINDS := ["ore_cart", "rail_cart", "drop_deck", "ore_bin", "shored_brow", "log_rick"]
+const FALL_FIELDS := {"id": "s", "kind": FALL_KINDS, "at": "v2", "yaw_deg": "n"}
+# Fields a falling load may add: the nest it lands on, the point it lands at, what it opens,
+# how many of its holds must go, a deck's tilt and hinge height, how far logs roll.
+const FALL_OPTIONS := {"falls_on": "s", "lands": "v2", "opens": "s", "needs": "n", "tilt_deg": "n", "y": "n", "roll_m": "n", "leaves_s": "n", "via": "v2"}
 const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
 const CABLE_FIELDS := {"id": "s", "pip": "n", "to": "s", "via": "a"}
@@ -174,7 +210,22 @@ const TROUGH_FIELDS := {
 	"id": "s", "points": "a", "bend_radius_m": "n", "ease_m": "n", "lean_deg": "n", "radius_m": "n", "flat_m": "n", "arc_deg": "n", "mouth_m": "n",
 	"mouth_len_m": "n", "stands_m": "n", "spans": "n", "held_spans": "n", "ground_points": "a", "low_wall_m": "n",
 }
+const STOPLOG_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "bays": "n", "pond": "a", "level": "n", "run": "a", "wrecks": "a"}
+const RAKE_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "span": "n", "rise": "n", "travel": "n", "period_s": "n", "scrap": "n", "crew": "s"}
+const PIG_FIELDS := {"id": "s", "muzzle": "v2", "period_s": "n", "crew": "s", "run": "a", "rack": "v2", "rack_yaw_deg": "n"}
+const TANK_FIELDS := {"id": "s", "run": "a"}
+const DRESSING_FIELDS := {"id": "s", "model": "s", "from": "v2", "to": "v2", "lean_deg": "n"}
 const TROUGH_GAP_FIELDS := {"at_m": "n", "len_m": "n", "drop_m": "n", "sags_m": "n", "sag_m": "n", "lip_m": "n", "open_wall_m": "n"}
+# A still trough (flume_chute.gd) and a run of slabs that goes over (domino_run.gd).
+const CHUTE_FIELDS := {
+	"id": "s", "points": "a", "radius_m": "n", "flat_m": "n", "arc_deg": "n", "bend_radius_m": "n", "ease_m": "n",
+	"boards": "v2", "rails": "a", "logs": "a",
+}
+const DOMINO_FIELDS := {
+	"id": "s", "slabs": "a", "first_s": "n", "quicken": "n", "ram_mps": "v2", "pace": "v2", "ramp_deg": "n",
+	"wedge": "v3", "wedge_reach_m": "v2", "stay_m": "n",
+}
+const RAMP_MAX_DEG := 22.0
 const FOG_FIELDS := {"density": "n", "color": "s"}
 const ACTIVITY_FIELDS := {"id": "s", "activity": ACTIVITY_KINDS, "site": "s", "at": "v2", "pack": "a", "pay": "o"}
 const ROUTE_FIELDS := {"id": "s", "from": "s", "to": "s", "via": "a"}
@@ -189,6 +240,7 @@ static func map_stage(stages = ParkDefs) -> Dictionary:
 	for row in stages.DEFS:
 		out[String(row["map"])] = int(row["stage"])
 	out["park_test"] = 1
+	out["park_pit_falls"] = 3
 	return out
 
 
@@ -264,6 +316,19 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_rows(out, park, "survival_rows", SURVIVAL_FIELDS)
 	if park.has("ring_rows"):
 		_rows(out, park, "ring_rows", RING_FIELDS)
+		for row in park["ring_rows"]:
+			if row is Dictionary and row.has("y") and not (_is_num(row["y"]) and park.has("air")):
+				_add(out, String(row.get("id", "ring_rows")), "ring_height", "a ring hangs in the air only in a park with an air row, at a number y")
+	if park.has("trace_rows"):
+		_rows(out, park, "trace_rows", TRACE_FIELDS)
+	if park.has("smash_rows"):
+		var groups := _rows(out, park, "smash_rows", SMASH_FIELDS)
+		for id in groups:
+			_smash_row(out, id, groups[id], rows, homes, rescues)
+	if park.has("air"):
+		_fields(out, "air", park["air"], AIR_FIELDS)
+	if park.has("fall_rows"):
+		_fall_rows(out, park, homes)
 	if park.has("far_rooms"):
 		_fields(out, "park", park, {"far_rooms": "b"})
 	if park.has("outer_places"):
@@ -274,6 +339,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		var lanes := _rows(out, park, "wear_rows", WEAR_FIELDS)
 		for id in lanes:
 			_wear_row(out, id, lanes[id])
+	if park.has("spill_rows"):
+		_rows(out, park, "spill_rows", SPILL_FIELDS)
 	if park.has("sunk_rows"):
 		var sunk := _rows(out, park, "sunk_rows", SUNK_FIELDS)
 		for id in sunk:
@@ -281,6 +348,33 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	var troughs := _rows(out, park, "trough_rows", TROUGH_FIELDS) if park.has("trough_rows") else {}
 	for id in troughs:
 		_trough_row(out, id, troughs[id])
+	var walls := _rows(out, park, "stoplog_rows", STOPLOG_FIELDS) if park.has("stoplog_rows") else {}
+	for id in walls:
+		_stoplog_row(out, id, walls[id], homes)
+	var rakes := _rows(out, park, "rake_rows", RAKE_FIELDS) if park.has("rake_rows") else {}
+	for id in rakes:
+		if float(rakes[id]["period_s"]) <= 0.0 or float(rakes[id]["travel"]) * 2.0 >= float(rakes[id]["span"]):
+			_add(out, id, "range", "the magnet needs a period above 0 and a beam longer than its travel")
+	var pigs := _rows(out, park, "pig_rows", PIG_FIELDS) if park.has("pig_rows") else {}
+	for id in pigs:
+		if float(pigs[id]["period_s"]) <= 0.0:
+			_add(out, id, "range", "the machine needs a period above 0")
+		_run_points(out, id, pigs[id]["run"])
+	var dressings := _rows(out, park, "dressing_rows", DRESSING_FIELDS) if park.has("dressing_rows") else {}
+	for id in dressings:
+		if not ResourceLoader.exists("res://assets/models/%s.glb" % String(dressings[id]["model"])):
+			_add(out, id, "reference", "no model %s" % dressings[id]["model"])
+	var tanks := _rows(out, park, "tank_rows", TANK_FIELDS) if park.has("tank_rows") else {}
+	for id in tanks:
+		_run_points(out, id, tanks[id]["run"])
+	if park.has("chute_rows"):
+		var chutes := _rows(out, park, "chute_rows", CHUTE_FIELDS)
+		for id in chutes:
+			_chute_row(out, id, chutes[id])
+	if park.has("domino_rows"):
+		var dominoes := _rows(out, park, "domino_rows", DOMINO_FIELDS)
+		for id in dominoes:
+			_domino_row(out, id, dominoes[id], homes)
 	if park.has("approach"):
 		_approach(out, park["approach"], park["play_rect"])
 	if park.has("cable_rows"):
@@ -315,12 +409,29 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 
 	for id in rows:
 		_park_row(out, id, rows[id], homes, routes, events)
+	var has_needles := false
 	for id in events:
 		_event_row(out, id, events[id], rows, homes, routes, activities)
+		var event: Dictionary = events[id]
+		if event.effect.has("needles"):
+			var points = event.effect.needles
+			if event.kind != "lightning" or not points is Array or points.is_empty() or not points.all(func(point): return _is_vec(point, 2)):
+				_add(out, id, "needles", "needles require a lightning event and a list of ground positions")
+			else:
+				has_needles = true
+	if landmark.get("warden") is Dictionary and landmark.warden.has("strike_relay"):
+		var hand: Dictionary = landmark.warden
+		var path = hand.get("path")
+		if not hand.strike_relay is bool or (hand.strike_relay and (not has_needles or hand.get("mounting") != "spires" \
+				or not hand.get("harpoon_anchor", false) or not path is Array or path.size() != 3 \
+				or not path.all(func(point): return _is_vec(point, 3)) or path[0] != hand.get("anchor"))):
+			_add(out, "landmark", "strike_relay", "a lightning relay needs needles and three perches starting at the anchor")
 	for id in homes:
 		_home_row(out, id, homes[id], rows, ctx)
 	for id in contraptions:
 		var row: Dictionary = contraptions[id]
+		if row.has("wants") and (row.kind != "launcher" or row.wants not in ["strike", "strike_once"] or not has_needles):
+			_add(out, id, "wants", "a strike launcher needs a lightning event with needles")
 		_site(out, id, row, rows)
 		if row.has("finish") and not IndustrialKit.FINISHES.has(row.finish):
 			_add(out, id, "finish", "unknown machinery finish")
@@ -347,12 +458,29 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_activity_alts(out, id, activities[id])
 	for id in rescues:
 		_site(out, id, rescues[id], rows)
+		if rescues[id].has("by"):
+			_counterweight(out, id, rescues[id])
 		if String(rescues[id]["quest"]) == "":
 			_add(out, id, "missing", "a rescue names its quest")
+		if rescues[id].has("hang") and not _is_vec(rescues[id]["hang"], 3):
+			_add(out, id, "type", "hang is [x, y, z] from the cage's place, in the way it faces")
 		var pilot := String(rescues[id]["pilot"])
 		if pilot != "" and ClassDef.by_id(pilot) == null:
 			_add(out, id, "reference", "pilot %s is no class id" % pilot)
 	return out
+
+
+# One rope over one wheel: the skip and the cage hang a wheel's width apart with the wheel between them.
+static func _counterweight(out: Array, id: String, row: Dictionary) -> void:
+	if not _fields(out, id, row, COUNTERWEIGHT_FIELDS):
+		return
+	var cage := Vector2(row["at"][0], row["at"][1])
+	var skip := Vector2(row["skip"][0], row["skip"][1])
+	var apart := cage.distance_to(skip)
+	if apart < 5.4 or apart > 6.5:
+		_add(out, id, "value", "skip and cage are %.1f m apart, a 5 m wheel wants 5.4 to 6.5" % apart)
+	if Vector2(row["wheel"][0], row["wheel"][1]).distance_to((cage + skip) * 0.5) > 0.5:
+		_add(out, id, "value", "the wheel is not between the skip and the cage")
 
 
 static func pilot_classes() -> Dictionary[String, String]:
@@ -451,6 +579,8 @@ static func _wear_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "points", "points must be two or more [x, z] pairs")
 	if float(row["width_m"]) <= 0.0:
 		_add(out, id, "width", "width_m %s must be above 0" % str(row["width_m"]))
+	if row.has("runner"):
+		_fields(out, id, row["runner"], RUNNER_FIELDS)
 
 
 static func _sunk_row(out: Array, id: String, row: Dictionary) -> void:
@@ -471,6 +601,46 @@ static func _trough_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "range", "the span that breaks stands behind the first one")
 	if float(row["held_spans"]) > 0.0 and not row.has("gap"):
 		_add(out, id, "range", "held spans are the ones behind the span that breaks, so there must be one")
+
+
+static func _run_points(out: Array, id: String, line: Array) -> void:
+	if line.size() < 2 or not line.all(func(p): return _is_vec(p, 3) and float(p[2]) > 0.0):
+		_add(out, id, "points", "run must be two or more [x, z, half width] points")
+
+
+static func _stoplog_row(out: Array, id: String, row: Dictionary, homes: Dictionary) -> void:
+	if float(row["bays"]) < 1.0 or float(row["bays"]) != floorf(float(row["bays"])):
+		_add(out, id, "range", "bays must be a whole number from 1")
+	if not _is_vec(row["pond"], 4) or float(row["pond"][2]) <= 0.0 or float(row["pond"][3]) <= 0.0:
+		_add(out, id, "points", "pond must be [x, z, width, length]")
+	_run_points(out, id, row["run"])
+	for home in row["wrecks"]:
+		if not homes.has(home):
+			_add(out, id, "reference", "wrecks %s is no home row" % str(home))
+
+
+static func _chute_row(out: Array, id: String, row: Dictionary) -> void:
+	var points: Array = row["points"]
+	if points.size() < 2 or not points.all(func(p): return _is_vec(p, 3)):
+		_add(out, id, "points", "points must be two or more [x, y, z] points")
+	if not (row["rails"] as Array).all(func(p): return _is_vec(p, 3)):
+		_add(out, id, "points", "a rail is [x, z, degrees up the wall]")
+	if not (row["logs"] as Array).all(func(p): return _is_vec(p, 4)):
+		_add(out, id, "points", "a log is [x, z, metres off the middle, degrees turned]")
+
+
+static func _domino_row(out: Array, id: String, row: Dictionary, homes: Dictionary) -> void:
+	var slabs: Array = row["slabs"]
+	if slabs.size() < 2 or not slabs.all(func(p): return _is_vec(p, 2)):
+		_add(out, id, "points", "slabs must be two or more [x, z] points")
+	if float(row["ramp_deg"]) <= 0.0 or float(row["ramp_deg"]) > RAMP_MAX_DEG:
+		_add(out, id, "range", "the last slab is a ramp a ball can climb: over 0 and at most %d degrees" % RAMP_MAX_DEG)
+	if float(row["first_s"]) <= 0.0 or float(row["quicken"]) <= 0.0 or float(row["quicken"]) > 1.0:
+		_add(out, id, "range", "each slab is struck no later after the last than that one was")
+	for smash in row.get("smash", []):
+		if not smash is Dictionary or int(smash.get("slab", 0)) < 1 or int(smash.get("slab", 0)) > slabs.size() \
+				or not homes.has(String(smash.get("piece", "")).trim_prefix("camp_")):
+			_add(out, id, "reference", "smash names a slab by number and a home's machine as camp_<home>")
 
 
 static func _approach(out: Array, approach, play_rect: Array) -> void:
@@ -586,16 +756,32 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 			_add(out, id, "enum", "fit %s is not in its list" % str(row["fit"]))
 		elif String(row["recipe"]) == "" or String(row["recipe"]).begins_with("greybox:"):
 			_add(out, id, "fit", "fit %s needs a GLB recipe, not %s" % [row["fit"], str(row["recipe"])])
+	if row.has("water_falls") and not row["water_falls"] is bool:
+		_add(out, id, "type", "water_falls is not true or false")
 	if row.has("cover") and not COVERS.has(row["cover"]):
 		_add(out, id, "enum", "cover %s is not in its list" % str(row["cover"]))
 	if row.has("off_spine") and not row["off_spine"] is bool:
 		_add(out, id, "type", "off_spine %s is no bool" % str(row["off_spine"]))
+	if row.has("roped") and not row["roped"] is bool:
+		_add(out, id, "type", "roped %s is no bool" % str(row["roped"]))
 	if row.has("lip_lamps") and not row["lip_lamps"] is bool:
 		_add(out, id, "type", "lip_lamps %s is no bool" % str(row["lip_lamps"]))
 	if row.has("clear_view"):
 		if _fields(out, id, row["clear_view"], CLEAR_VIEW_FIELDS) \
 				and (float(row["clear_view"]["depth_m"]) <= 0.0 or float(row["clear_view"]["half_width_m"]) <= 0.0):
 			_add(out, id, "clear_view", "clear_view needs a depth_m and half_width_m above 0")
+	if row.has("canopy"):
+		if _fields(out, id, row["canopy"], CANOPY_FIELDS):
+			for key in row["canopy"]:
+				if key != "y_end" and not (CANOPY_OPT_NUMS.has(key) and _is_num(row["canopy"][key])):
+					_add(out, id, "canopy", "canopy.%s %s is not a valid canopy parameter" % [str(key), str(row["canopy"][key])])
+	if row["stamp"] != "butte" and (row["stamp"] == "catch") != row.has("catch"):
+		_add(out, id, "catch", "the catch stamp and the catch field need each other")
+	elif row.has("catch"):
+		if _fields(out, id, row["catch"], CATCH_FIELDS) and row["catch"].has("side_m"):
+			var side = row["catch"]["side_m"]
+			if row["stamp"] != "butte" or not _is_num(side) or side <= 0.0 or side > minf(row["size"][0], row["size"][2]) * 0.5:
+				_add(out, id, "catch", "side_m belongs to a butte and fits inside it")
 	if row.has("music_layer"):
 		var layer = row["music_layer"]
 		if not layer is String or not String(layer).begins_with(MUSIC_LAYER_PREFIX) or not EventKinds.WORLD_ROWS.has(layer):
@@ -718,6 +904,31 @@ static func _activity_pack(out: Array, id: String, row: Dictionary) -> void:
 			_add(out, id, "reference", "pack kind %s is no roster kind" % str(kind))
 
 
+static func _smash_row(out: Array, id: String, row: Dictionary, rows: Dictionary, homes: Dictionary, rescues: Dictionary) -> void:
+	for spot in row["at"]:
+		if not _is_vec(spot, 3) and not _is_vec(spot, 4):
+			_add(out, id, "type", "a piece stands at [x, z, yaw] or hangs at [x, z, yaw, y], not %s" % str(spot))
+	var after = row.get("after", 1)
+	if not _is_num(after) or int(after) < 1 or int(after) > (row["at"] as Array).size():
+		_add(out, id, "range", "after %s must be 1 to the %d pieces of the group" % [str(after), (row["at"] as Array).size()])
+	if row.has("frees") and not rescues.values().any(func(r: Dictionary) -> bool: return r["quest"] == row["frees"] and r.has("hang")):
+		_add(out, id, "reference", "frees %s is no quest of a hanging cage" % str(row["frees"]))
+	if row.has("veil"):
+		_fields(out, id, row["veil"], VEIL_FIELDS)
+	if row.has("tips"):
+		_fields(out, id, row["tips"], TIP_FIELDS)
+	if row.has("wheel") and not _is_vec(row["wheel"], 3):
+		_add(out, id, "type", "wheel is [x, z, yaw]")
+	if row.has("opens") and float(rows.get(row["opens"], {}).get("size", [0, 0, 0])[1]) >= 0.0:
+		_add(out, id, "reference", "opens names a park row that is a hole (a height below 0), not %s" % str(row["opens"]))
+	if row.has("stops_nest") and not homes.has(row["stops_nest"]):
+		_add(out, id, "reference", "stops_nest %s is no home row" % str(row["stops_nest"]))
+	if row.has("yarn_to") and not _is_vec(row["yarn_to"], 2):
+		_add(out, id, "type", "yarn_to is [x, z]")
+	if row.has("spill"):
+		_fields(out, id, row["spill"], SLICK_FIELDS)
+
+
 static func _home_row(out: Array, id: String, row: Dictionary, rows: Dictionary, ctx: Dictionary) -> void:
 	var site := _site(out, id, row, rows)
 	if not Director.KIND_NAMES.has(row["enemy"]):
@@ -730,7 +941,8 @@ static func _home_row(out: Array, id: String, row: Dictionary, rows: Dictionary,
 	if _fields(out, id, row["reinforce"], REINFORCE_FIELDS) and not ctx.is_empty():
 		if not ctx["packs"].has(row["reinforce"]["pack"]):
 			_add(out, id, "pack", "pack %s is not one of world %s's packs %s" % [row["reinforce"]["pack"], ctx["world"], str(ctx["packs"])])
-	_fields(out, id, row["break"], BREAK_FIELDS)
+	if _fields(out, id, row["break"], BREAK_FIELDS) and row["break"].has("only_by"):
+		_fields(out, id, row["break"], {"only_by": HOME_BREAK})
 	if row.has("post"):
 		_fields(out, id, row["post"], POST_FIELDS)
 
@@ -812,6 +1024,23 @@ static func _rows(out: Array, park: Dictionary, table: String, spec: Dictionary)
 		if _fields(out, name, row, spec):
 			by_id[name] = row
 	return by_id
+
+
+static func _fall_rows(out: Array, park: Dictionary, homes: Dictionary) -> void:
+	var loads := _rows(out, park, "fall_rows", FALL_FIELDS)
+	for id in loads:
+		var row: Dictionary = loads[id]
+		for key in row:
+			if FALL_FIELDS.has(key):
+				continue
+			if not FALL_OPTIONS.has(key):
+				_add(out, id, "unknown", "no falling load field " + key)
+			elif not _typed(row[key], FALL_OPTIONS[key]):
+				_add(out, id, "type", "%s %s is not %s" % [key, str(row[key]), FALL_OPTIONS[key]])
+		if row.get("kind") == "rail_cart" and not row.has("roll_m"):
+			_add(out, id, "type", "a rail_cart needs roll_m")
+		if row.has("falls_on") and not homes.has(row["falls_on"]):
+			_add(out, id, "reference", "falls_on %s is no home row" % row["falls_on"])
 
 
 static func _fields(out: Array, id: String, value, spec: Dictionary) -> bool:

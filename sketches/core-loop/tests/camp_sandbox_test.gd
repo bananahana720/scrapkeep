@@ -7,6 +7,7 @@ const Scrapbook := preload("res://src/ui/camp_scrapbook.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
+const Practice := preload("res://tests/support/camp_practice.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The camp's any-enemy sandbox: the kind list, the picker page, and the yard against a real
@@ -130,7 +131,7 @@ func _yard() -> void:
 	_t.eq("the walk runs on the title state", game.flow.state_name(), "title")
 	var hub = game.camp_hub
 	hub.ensure_built()
-	var sandbox: Node = hub.root.get_node("CampSandbox")
+	var sandbox: Node = Practice.stand(hub)
 	var yard: Vector3 = hub.piece("camp_sandbox_yard").global_position
 	var entry: Vector3 = hub.socket("camp_sandbox_yard", "entry").origin
 	var box: Vector3 = hub.socket("camp_call_box", "interact").origin

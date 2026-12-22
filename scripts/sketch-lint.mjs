@@ -287,6 +287,11 @@ export const LIGHT_OWNERS = {
     sites: 1,
     owner: "ending screen, directional, after the last stage",
   },
+  "src/presentation/ending_stage.gd": {
+    sites: 3,
+    owner:
+      "the ending screen's own SubViewport world, never under a stage and freed whole with the screen",
+  },
   "src/dev/dev_turntable.gd": {
     sites: 3,
     owner: "dev console studio rig, directional key/fill/rim, session-lived under DevConsole",
@@ -305,8 +310,13 @@ export const LIGHT_OWNERS = {
   },
   "src/world/terrain.gd": { sites: 1, owner: "the world sun, session-lived" },
   "src/world/camp_hub.gd": {
-    sites: 1,
+    sites: 2,
     owner: "the camp hub's root under the game node, session-lived and hidden outside the walk",
+  },
+  "src/presentation/arena_bowl_lighting.gd": {
+    sites: 1,
+    owner:
+      "BrindlePour and BrindleThroat under ctx.root, session-lived and darkened on closure or exit",
   },
   "src/presentation/arena_waking_dress.gd": {
     sites: 4,
@@ -624,8 +634,8 @@ export const ID_COMPARE_LEGACY = {
   "src/presentation/world_look.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
   "src/ui/class_preview.gd": { sites: 10, why: "pre-MG-16 pilot match arms" },
   "src/ui/ending_sequence.gd": {
-    sites: 7,
-    why: "pre-MG-16 pilot ending branches and park prefix checks",
+    sites: 2,
+    why: "pre-MG-16 pilot branch for the quiet gun and park prefix check for the picture order",
   },
   "src/world/director.gd": { sites: 2, why: "pre-MG-16 park prefix checks" },
   "src/world/terrain.gd": { sites: 2, why: "pre-MG-16 park prefix checks" },
@@ -1239,7 +1249,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/ui/boss_plate.gd:reduced_motion",
   "src/ui/caller_tile.gd:reduced_motion",
   "src/ui/class_card.gd:reduced_motion",
-  "src/ui/ending_sequence.gd:_highdraft_skies",
   "src/ui/field_notes.gd:CONTROLS",
   "src/ui/icons.gd:_cache",
   "src/ui/icons.gd:_from_file",
@@ -1432,7 +1441,7 @@ export const L15_HZ_BASELINE = {
   "tests/cast_motion_test.gd": 1,
   "tests/challenge_dials_brindle_test.gd": 2,
   "tests/challenge_dials_stage_test.gd": 1,
-  "tests/challenge_dials_test.gd": 2,
+  "tests/challenge_dials_test.gd": 1,
   "tests/challenge_dials_warden_test.gd": 1,
   "tests/chaser_lobber_plated_brute_hooker_secondary_test.gd": 1,
   "tests/combat_bolt_test.gd": 3,
@@ -1981,10 +1990,6 @@ export function lintL26(file, text) {
 }
 
 export const CONTACT_OWNERS = {
-  "src/combat/warden_reactor.gd": {
-    sites: 1,
-    why: "order-independent membership check (.get_colliding_bodies().has(warden))",
-  },
   "src/experimental/dynamic_setpieces.gd": {
     sites: 1,
     why: "legacy experimental pad overlap loop; sort bodies deterministically before promoting out of experimental",
@@ -2273,18 +2278,14 @@ export function lintL30(file, rel, text) {
 
 const velocitySites = new Map(
   Object.entries({
-    "src/boss/boss.gd:_shove_ball": ["Existing boss shove after crowd-control immunity"],
     "src/combat/combat.gd:_on_cannon_dashed": ["Piton intentionally stakes the player's dash"],
     "src/combat/combat.gd:_fire_sonic_snap_sling": ["Player-triggered sonic sling release"],
     "src/combat/consumables_runtime.gd:_step_nitro_siphon": [
       "Nitro consumable raises the speed floor",
     ],
     "src/combat/deflector.gd:_on_jumped": ["Player jumps off a deflector"],
-    "src/combat/gap_net.gd:_live": ["Existing net reflection"],
-    "src/combat/gap_net.gd:_grant_electric_aura": ["Electric net tear grants a forward kick"],
     "src/combat/kest_kit.gd:_fly": ["Player steers Kest's flight"],
     "src/combat/kest_kit.gd:_land": ["Kest releases banked speed"],
-    "src/combat/kite_drone.gd:_step_slipstream": ["Drone slipstream boosts the flight line"],
     "src/combat/pit_jaw.gd:_fire_bench_skip_cannon": ["Bench cannon launch"],
     "src/combat/ramp_flipper.gd:_turbo_launch": ["Ramp launch"],
     "src/combat/rivet_kit.gd:on_world": ["Rivet takes a rail from the world"],
@@ -2300,10 +2301,8 @@ const velocitySites = new Map(
     "src/combat/ultimate.gd:_begin_flight": ["Ultimate takes off"],
     "src/combat/ultimate.gd:_fly": ["Ultimate steers in flight"],
     "src/combat/ultimate.gd:_land": ["Ultimate releases into a roll"],
-    "src/combat/warden_reactor.gd:_ride": ["Reactor updraft ride"],
     "src/dev/dev_fight.gd:_cmd_vel": ["Developer velocity command"],
     "src/dev/dev_fight.gd:_cmd_speed": ["Developer speed command"],
-    "src/experimental/live_world_actors.gd:_hull_hazard": ["Existing experimental hull hit"],
     "src/game.gd:_fire_gate": ["Gate launches the next stage"],
     "src/movement/player_ball.gd:set_velocity_now": ["Player API forwards to Jolt"],
     "src/movement/player_ball.gd:_bank_release": ["Player releases stored speed"],
@@ -2317,14 +2316,8 @@ const velocitySites = new Map(
     "src/movement/player_ball.gd:_rebound": ["Heavy contact rebounds"],
     "src/movement/player_ball.gd:_step_kest_wall_kick": ["Player wall kick"],
     "src/presentation/reward_ceremony.gd:_hold": ["Ceremony restores the held roll"],
-    "src/world/contraptions.gd:_apply_surge": ["Existing contraption surge toss"],
-    "src/world/events/cave_ins.gd:_hit_ball": ["Existing cave-in lift on damage"],
-    "src/world/events/industrial.gd:_strike": ["Existing industrial impact lift"],
-    "src/world/events/natural.gd:_strike_ball": ["Existing natural impact lift"],
-    "src/world/sluice_valves.gd:_apply_wash": ["Existing valve wash toss"],
     "src/world/victory_lap.gd:_vent": ["Victory vent launch"],
     "src/world/world.gd:_on_stage_entered": ["Stage entry launch"],
-    "src/world/world.gd:_on_neutral_player_hit": ["Existing machinery hit"],
     "src/world/world.gd:_physics_process": ["Launch rail follows its path"],
     "src/world/world.gd:_on_reward_chosen": ["Reward gate starts a ride"],
     "src/world/world.gd:_hold_ride": ["Ride follows its path", "Ride restores exit velocity"],
@@ -2364,6 +2357,27 @@ export function lintL38(file, rel, text) {
     }
   }
   return findings;
+}
+
+const backgroundLoadOwners = new Set(["src/boot/boot.gd", "src/core/background_loads.gd"]);
+
+export function lintL39(file, rel, text) {
+  if (backgroundLoadOwners.has(rel) || !text.includes("load_threaded_request")) return [];
+  return maskGdStringsAndComments(text)
+    .split("\n")
+    .flatMap((line, i) =>
+      /\bload_threaded_request\b/.test(line)
+        ? [
+            finding(
+              "L39",
+              file,
+              i + 1,
+              "Use BackgroundLoads.request (src/core/background_loads.gd). Loads side by side can freeze the game for good.",
+              { unconditional: true },
+            ),
+          ]
+        : [],
+    );
 }
 
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
@@ -2488,6 +2502,7 @@ export function lintSketch(sketch) {
     findings.push(...lintL29(file.path, rel, file.text));
     findings.push(...lintL30(file.path, rel, file.text));
     findings.push(...lintL38(file.path, rel, file.text));
+    findings.push(...lintL39(file.path, rel, file.text));
   }
   if (sketch === "core-loop") {
     for (const file of sources(path.join(directory, "assets"), new Set([".import"])))

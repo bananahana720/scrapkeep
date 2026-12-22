@@ -26,8 +26,8 @@ const POUR_PAST_M := 1.6
 const SPREADS := 0.7
 # Its foam boils this far round the place where it lands.
 const BOILS_M := 9.0
-const QUIET := 0.5
-const CHANNEL_QUIET := 0.8
+const QUIET := 0.8
+const BREAKTHROUGH := 0.3
 const STAGGER := 0.32
 
 const SPAN := "res://assets/models/park/flume_span.glb"
@@ -37,6 +37,7 @@ var props
 var _elapsed := 0.0
 var _water: MeshInstance3D
 var _pour: MeshInstance3D
+var _reflection: Decal
 var _surface: ShaderMaterial
 var _lake: MeshInstance3D
 var _spans: Node3D
@@ -50,6 +51,8 @@ var warden: Node3D = null
 var openness := 0.0
 var _seek_left := 0.0
 var _released := false
+var _jam := 0.0
+var _curtain: Node3D
 var _channel_mode := false
 
 
@@ -93,7 +96,8 @@ func release_gates(ride, heading: Vector3) -> void:
 	_start = smoothstep(0.0, 1.0, openness)
 	if AppShell.headless():
 		return
-	_drop_reactor()
+	if not _channel_mode:
+		_drop_reactor()
 	var music := AudioServer.get_bus_index("Music")
 	if music >= 0:
 		_swell = AudioEffectAmplify.new()
@@ -107,6 +111,19 @@ func release_gates(ride, heading: Vector3) -> void:
 		var foot := _pours_at(ride)
 		_races[0].global_position = ride.foot + Vector3(foot, _path_y(ride.sample_path(foot), foot) + 0.5, 0.0)
 		return
+	# Project reflected foam onto the actual sloping yard. No stage-owned
+	# runtime lights can survive the Forward+ terrain handoff.
+	var pool := GradientTexture2D.new()
+	pool.fill = GradientTexture2D.FILL_RADIAL
+	pool.fill_from = Vector2(0.5, 0.5)
+	pool.fill_to = Vector2(0.5, 1.0)
+	pool.gradient = Gradient.new()
+	pool.gradient.colors = PackedColorArray([Color("63e6e2"), Color.BLACK])
+	_reflection = Decal.new()
+	_reflection.size = Vector3(18, 36, 26)
+	_reflection.texture_emission = pool
+	_reflection.emission_energy = 0.0
+	_water.add_child(_reflection)
 	var crown: Vector3 = ride.foot + Vector3(0.0, ride.rise, ride.run)
 	_lake.global_transform = Transform3D(Basis.IDENTITY, crown + Vector3(0.0, -1.5, 92.0))
 	var course := Basis(Vector3.UP, atan2(heading.x, heading.z))
@@ -162,7 +179,20 @@ func _exit_tree() -> void:
 	_restore_music()
 
 
+func bind_curtain(anchor: Node3D) -> void:
+	_curtain = anchor
+	_curtain.visible = _released
+
+
+func jam_gates(seconds: float) -> void:
+	if not _released:
+		_jam = maxf(_jam, seconds)
+
+
 func reset_gates() -> void:
+	_jam = 0.0
+	if is_instance_valid(_curtain):
+		_curtain.visible = false
 	_restore_music()
 	for view in [_water, _pour]:
 		if is_instance_valid(view):
@@ -178,33 +208,41 @@ func reset_gates() -> void:
 	pose(null, 0.0)
 
 
+func reflect_surge(at: Vector3, velocity: Vector3) -> void:
+	if not is_instance_valid(_reflection):
+		return
+	var ahead := Vector3(velocity.x, 0, velocity.z).normalized()
+	_reflection.global_position = at + ahead * 7.0 + Vector3.UP * 3.0
+	_reflection.emission_energy = FlashGuard.emit(1.4) * smoothstep(BREAKTHROUGH, 0.8, _elapsed) * (1.0 - smoothstep(1.8, 3.5, _elapsed))
+
+
 func _open_river(delta: float) -> void:
 	var previous := _elapsed
 	_elapsed += delta
 	var sound = props.Anchor.WorldSound.audio
 	if _channel_mode:
 		# Wait 0.8 s (0.3 s bell blow-off + 0.5 s silence) with channel dry before opening and surging.
-		if _elapsed < CHANNEL_QUIET:
+		if _elapsed < QUIET:
 			return
 		for k in leaves.size():
-			var fraction := smoothstep(CHANNEL_QUIET, CHANNEL_QUIET + OPEN_SECONDS, _elapsed)
+			var fraction := smoothstep(QUIET, QUIET + OPEN_SECONDS, _elapsed)
 			var turn := Basis(Vector3.UP, (1.0 if k == 0 else -1.0) * OPEN_CHANNEL_RAD * lerpf(_start, 1.0, fraction))
 			leaves[k].transform = rests[k] * Transform3D(turn, Vector3.ZERO)
-		if previous < CHANNEL_QUIET:
+		if previous < QUIET:
 			openness = 1.0
 			if is_instance_valid(sound):
 				sound.play_at("ride_sheet", _water.global_position if is_instance_valid(_water) else leaves[0].global_position, 5.0, 1.0, "SFX", "sluice_gush_roar")
 			_races[0].visible = true
 		if is_instance_valid(_pour):
-			_pour.material_override.set_shader_parameter("flow", smoothstep(CHANNEL_QUIET, CHANNEL_QUIET + 1.2, _elapsed))
+			_pour.material_override.set_shader_parameter("flow", smoothstep(QUIET, QUIET + 1.2, _elapsed))
 		if _swell != null:
-			_swell.volume_db = lerpf(-55.0, 0.0, smoothstep(CHANNEL_QUIET, CHANNEL_QUIET + 0.7, _elapsed))
-			if _elapsed >= CHANNEL_QUIET + 0.7:
+			_swell.volume_db = lerpf(-55.0, 0.0, smoothstep(QUIET, QUIET + 0.7, _elapsed))
+			if _elapsed >= QUIET + 0.7:
 				_restore_music()
 		if is_instance_valid(_water):
 			_water.visible = true
-			_surface.set_shader_parameter("front", (_elapsed - CHANNEL_QUIET) * 97.0)
-		if _elapsed > CHANNEL_QUIET + 4.0:
+			_surface.set_shader_parameter("front", (_elapsed - QUIET) * 97.0)
+		if _elapsed > QUIET + 4.0:
 			set_physics_process(false)
 		return
 	for k in leaves.size():
@@ -214,13 +252,20 @@ func _open_river(delta: float) -> void:
 		var fraction := smoothstep(start, start + OPEN_SECONDS, _elapsed)
 		var turn := Basis(Vector3.RIGHT, OPEN_RAD * lerpf(_start, 1.0, fraction))
 		leaves[k].transform = rests[k] * Transform3D(turn, Vector3.ZERO)
+	# The first wash comes down the apron while the drum is still
+	# falling. The climb starts behind it as the leaves swing clear.
+	if _elapsed >= BREAKTHROUGH and is_instance_valid(_water):
+		_water.visible = true
+		_surface.set_shader_parameter("front", (_elapsed - BREAKTHROUGH) * 97.0)
+		if previous < BREAKTHROUGH and is_instance_valid(sound):
+			sound.play_at("ride_sheet", _reflection.global_position, 5.0, 0.84, "SFX", "sluice_gush_roar")
 	var surge := QUIET + STAGGER + OPEN_SECONDS
 	if _elapsed < surge:
 		return
 	openness = 1.0
 	if previous < surge:
-		if is_instance_valid(sound):
-			sound.play_at("ride_sheet", _water.global_position if is_instance_valid(_water) else leaves[0].global_position, 5.0, 1.0, "SFX", "sluice_gush_roar")
+		if is_instance_valid(_curtain):
+			_curtain.visible = true
 		for falls in _races:
 			falls.visible = true
 	if _swell != null:
@@ -228,10 +273,8 @@ func _open_river(delta: float) -> void:
 		if _elapsed >= surge + 0.7:
 			_restore_music()
 	if is_instance_valid(_water):
-		_water.visible = true
 		_lake.visible = true
 		_spans.visible = true
-		_surface.set_shader_parameter("front", (_elapsed - surge) * 97.0)
 	if _elapsed > surge + 4.0:
 		set_physics_process(false)
 
@@ -245,7 +288,11 @@ func _physics_process(delta: float) -> void:
 		if _seek_left <= 0.0:
 			_seek_left = SEEK_EVERY
 			warden = find_reactor(get_tree(), landmark.global_position)
-	pose(_driver(), delta)
+	var driver = _driver()
+	if _jam > 0.0 and driver != null:
+		driver.jam_gates(_jam)
+		_jam = 0.0
+	pose(driver, delta)
 
 
 func pose(driver, delta: float) -> void:
@@ -301,14 +348,14 @@ func _river_sheet(ride) -> MeshInstance3D:
 	var bend: float = ride.bend
 	var height: float = ride.rise
 	var path := PackedVector2Array([
-		Vector2(-44.0, -3.1), Vector2(-34.0, -2.8), Vector2(-28.0, -1.1),
+		Vector2(ride.APRON, -3.1), Vector2(-34.0, -2.8), Vector2(-28.0, -1.1),
 		Vector2(-20.0, -0.65), Vector2(0.0, 0.1), Vector2(9.0, 2.4),
 		Vector2(17.5, 10.0), Vector2(23.0, 23.0), Vector2(bend, 40.0),
 		Vector2(bend, height - 30.0), Vector2(bend + 2.0, height - 18.0),
 		Vector2(bend + 6.0, height - 11.0), Vector2(bend + 12.0, height - 5.0),
 		Vector2(bend + 20.0, height - 1.5), Vector2(bend + 29.0, height),
 		Vector2(ride.run + 10.0, height)])
-	return _sheet("Spillway", ride, path, -44.0)
+	return _sheet("Spillway", ride, path, ride.APRON)
 
 
 func _channel_sheet(ride) -> MeshInstance3D:

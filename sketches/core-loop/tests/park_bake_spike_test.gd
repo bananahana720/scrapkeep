@@ -21,6 +21,9 @@ extends SceneTree
 #   narrow rows  points inside the footprint of a stamped row whose shorter side is at most
 #                NARROW_M: park_sinkhole's 4 m greybox posts, pillars and kicker spires stand 20 m
 #                on one or two 2 m points by design.
+#   deck teeth   on a park with open sky (an "air" row), a point at a floating deck's rim whose neighbours along one
+#                axis are both under the net while the deck runs on beside it: the 2 m grid cuts a round rim into
+#                teeth. A wall standing up from a deck, or one alone in the sky, still fails.
 # (The former KNOWN park_sinkhole z=400 wall pin was fixed when rim_south/rim_east/rim_west and
 # dig_floor were updated, and its pin deleted.)
 #
@@ -67,9 +70,9 @@ func _run() -> void:
 			continue
 		var exempt := _narrow(PARK_DIR + "/" + map_id + ".json")
 		var pins: Array = KNOWN_POINTS.get(map_id, [])
-		var worst := scan(h, exempt, KNOWN.get(map_id, {}), pins)
-		print("park_bake_spike_test: %s worst %.3f m at (%.0f, %.0f) height %.3f across %s, %d points over %.1f m, %d narrow-row points exempt, %d on the known line, %d pinned points" % [
-			map_id, worst["excess"], worst["x"], worst["z"], worst["height"], worst["axis"], worst["over"], RIDGE_BAR_M, worst["narrow"], worst["known"], worst["pinned"]])
+		var worst := scan(h, exempt, KNOWN.get(map_id, {}), pins, _net_y(map_id))
+		print("park_bake_spike_test: %s worst %.3f m at (%.0f, %.0f) height %.3f across %s, %d points over %.1f m, %d narrow-row points exempt, %d on the known line, %d pinned points, %d deck teeth" % [
+			map_id, worst["excess"], worst["x"], worst["z"], worst["height"], worst["axis"], worst["over"], RIDGE_BAR_M, worst["narrow"], worst["known"], worst["pinned"], worst["teeth"]])
 		t.check("%s has no one-cell spike or wall over %.1f m" % [map_id, RIDGE_BAR_M], worst["over"] == 0,
 			"%d points, worst %.3f m at (%.0f, %.0f) across %s; first points %s" % [worst["over"], worst["excess"], worst["x"], worst["z"], worst["axis"], str(worst["points"])])
 		if KNOWN.has(map_id):
@@ -81,7 +84,13 @@ func _run() -> void:
 			plant_h = h
 			plant_exempt = exempt
 	_planted(plant_map, plant_h, plant_exempt)
+	_planted_over_sky("park_crown")
 	quit(t.verdict())
+
+
+static func _net_y(map_id: String) -> float:
+	var park = JSON.parse_string(FileAccess.get_file_as_string(PARK_DIR + "/" + map_id + ".json"))
+	return float(park["air"]["net_y"]) if park is Dictionary and park.has("air") else -INF
 
 
 func _maps() -> Array:
@@ -134,9 +143,21 @@ static func excess_at(h: PackedFloat32Array, k: int, d: int) -> float:
 	return minf(rise, v - maxf(a + (a - h[k - 2 * d]), b + (b - h[k + 2 * d])))
 
 
+# Whether the point k, a spike along the axis d, is a tooth of a deck's rim: sky on both sides along d, and across it
+# a neighbour level with it that is itself no spike.
+static func tooth(h: PackedFloat32Array, k: int, d: int, net_y: float) -> bool:
+	if h[k - d] >= net_y or h[k + d] >= net_y:
+		return false
+	var across := SIDE if d == 1 else 1
+	for beside in [k - across, k + across]:
+		if h[beside] >= net_y and absf(h[beside] - h[k]) < RIDGE_BAR_M * 0.25 and excess_at(h, beside, d) <= RIDGE_BAR_M:
+			return true
+	return false
+
+
 # The worst unexempted excess, where it is, and how many unexempted points exceed RIDGE_BAR_M.
-static func scan(h: PackedFloat32Array, exempt: PackedByteArray, known: Dictionary, pins: Array = []) -> Dictionary:
-	var worst := {"excess": -INF, "x": 0.0, "z": 0.0, "height": 0.0, "axis": "", "over": 0, "narrow": 0, "known": 0, "pinned": 0, "points": []}
+static func scan(h: PackedFloat32Array, exempt: PackedByteArray, known: Dictionary, pins: Array = [], net_y := -INF) -> Dictionary:
+	var worst := {"excess": -INF, "x": 0.0, "z": 0.0, "height": 0.0, "axis": "", "over": 0, "narrow": 0, "known": 0, "pinned": 0, "teeth": 0, "points": []}
 	var known_j := -1
 	if not known.is_empty():
 		known_j = int((float(known["z"]) + HALF) / STEP)
@@ -148,6 +169,9 @@ static func scan(h: PackedFloat32Array, exempt: PackedByteArray, known: Dictiona
 			var ex := excess_at(h, k, 1)
 			var e := maxf(ez, ex)
 			if e <= RIDGE_BAR_M and e <= worst["excess"]:
+				continue
+			if net_y > -INF and e > RIDGE_BAR_M and (ez <= RIDGE_BAR_M or tooth(h, k, SIDE, net_y)) and (ex <= RIDGE_BAR_M or tooth(h, k, 1, net_y)):
+				worst["teeth"] += 1
 				continue
 			if exempt[k] == 1:
 				if e > RIDGE_BAR_M:
@@ -213,3 +237,20 @@ func _planted(map_id: String, base: PackedFloat32Array, exempt: PackedByteArray)
 	var walled := scan(wall, exempt, known, pins)
 	t.check("planted: a one-row wall fails the scan (%s)" % map_id, added > 150 and walled["over"] - clean["over"] >= added,
 		"over %d (clean %d), %d wall points" % [walled["over"], clean["over"], added])
+
+
+# A wall on a deck and a wall alone in the sky both still fail on a park with open sky.
+func _planted_over_sky(map_id: String) -> void:
+	var h := _ground(PARK_ASSETS + "/" + map_id + "/ground.bin")
+	var net_y := _net_y(map_id)
+	if not t.check("%s has open sky to plant on" % map_id, net_y > -INF and h.size() == SIDE * SIDE):
+		return
+	var exempt := _narrow(PARK_DIR + "/" + map_id + ".json")
+	var clean := scan(h, exempt, {}, [], net_y)
+	for plant in [["on the Yard", Vector2(0, -200)], ["alone in the sky", Vector2(-400, 300)]]:
+		var wall := h.duplicate()
+		var c := int((plant[1].y + HALF) / STEP) * SIDE + int((plant[1].x + HALF) / STEP)
+		for i in 15:
+			wall[c + i] = h[c + i] + net_y + RIDGE_BAR_M
+		var got := scan(wall, exempt, {}, [], net_y)
+		t.check("planted: a one-row wall %s fails the scan (%s)" % [plant[0], map_id], got["over"] >= clean["over"] + 13, "over %d (clean %d)" % [got["over"], clean["over"]])

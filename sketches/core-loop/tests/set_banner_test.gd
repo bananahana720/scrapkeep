@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 # Waking a told-on-wake maker trick says so (world 1 design pass, 9 Nov: "Finishing a part set
 # shows nothing"; the former three-part sets are maker tricks since systems audit pass D). The
@@ -47,6 +48,7 @@ func _run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	await physics_frame
+	ClearScreen.now(_game)
 	_check()
 	_game.free()
 	quit(_t.verdict())

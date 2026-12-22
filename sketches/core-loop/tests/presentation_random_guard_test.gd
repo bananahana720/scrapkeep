@@ -1,4 +1,4 @@
-# smoke: solo
+# smoke: solo timeout=300s (two traced bot children at once on the park table; about 170 s, and the cap catches a hang)
 # 2026-10-12 FIXTURE-ADAPT: 5f95fb5 parsed a killed child's truncated JSON into Dictionary and never quit.
 # 2026-10-12 R2/m6: malformed child records are skipped safely and fail trace integrity with a verdict.
 extends SceneTree
