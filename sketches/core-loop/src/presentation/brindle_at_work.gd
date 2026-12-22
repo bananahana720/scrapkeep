@@ -6,6 +6,7 @@ extends Node3D
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Jobs := preload("res://src/core/brindle_jobs.gd")
+const RunFacts := preload("res://src/core/run_facts.gd")
 const BallSense := preload("res://src/combat/ball_sense.gd")
 const Figure := preload("res://src/presentation/brindle_figure.gd")
 
@@ -29,9 +30,9 @@ func setup(context) -> void:
 		_enter(ctx.terrain.stage)
 
 
-# Whether the player hooked him out of his wreck. The run does not keep that yet, so he counts as saved.
+# He is singed only in a run that noted the player left him in his wreck. Without a note he counts as saved.
 func _was_hooked() -> bool:
-	return true
+	return not RunFacts.happened(ctx.run, "brindle_hooked=false")
 
 
 # Shows the other version of him on the spot: coat, moves and ticket.
