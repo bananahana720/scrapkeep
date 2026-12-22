@@ -65,7 +65,12 @@ func _run() -> void:
 			Vector2(end.x, end.z).distance_to(spot), g.player.state.velocity.length()])
 	for heading in 8:
 		var dir := Vector2.from_angle(heading * TAU / 8.0)
-		var from := spot - dir * 25.0
+		# Never from past a rim: the run in starts on the ground that hangs together with the thing.
+		var out := 0.0
+		while out < 25.0 and absf(g.ctx.terrain.height(spot.x - dir.x * (out + 1.0), spot.y - dir.y * (out + 1.0)) - g.ctx.terrain.height(spot.x - dir.x * out, spot.y - dir.y * out)) < 3.0:
+			out += 1.0
+		out = maxf(out - 3.0, 0.0) if out < 25.0 else out
+		var from := spot - dir * out
 		var speed: float = g.player.tuning.tier_cruise()
 		g.player.reset_to(g.ctx.terrain.drop_point(from.x, from.y, 1.3), Vector3(dir.x, 0, dir.y) * speed)
 		var best := INF
@@ -77,6 +82,6 @@ func _run() -> void:
 			if d < best:
 				best = d
 				fast = g.player.state.velocity.length()
-		print("roll in from %3d deg at %.0f m/s, no keys: nearest %.1f m at %.1f m/s" % [heading * 45, speed, best, fast])
+		print("roll in from %3d deg at %.0f m/s, %.0f m out, no keys: nearest %.1f m at %.1f m/s" % [heading * 45, speed, out, best, fast])
 	g.free()
 	quit(0)
