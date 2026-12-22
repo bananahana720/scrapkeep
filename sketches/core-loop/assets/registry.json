@@ -63809,6 +63809,17 @@
    }
   },
   {
+   "id": "lantern_glass",
+   "path": "res://assets/textures/camp/lantern_glass.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "table_ware.glb lantern glass chimney",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "Procedural warm amber hurricane-lantern glass with soot darkened at top neck."
+   }
+  },
+  {
    "id": "combat_floor_apron_detail.png",
    "path": "res://assets/textures/craft/combat_floor_apron_detail.png",
    "class": "texture",
@@ -64073,8 +64084,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
    }
   },
   {
@@ -64084,8 +64095,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
    }
   },
   {
@@ -64095,8 +64106,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
    }
   },
   {
@@ -64139,8 +64150,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
    }
   },
   {
@@ -64150,8 +64161,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
    }
   },
   {
@@ -64161,8 +64172,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
    }
   },
   {
@@ -64370,8 +64381,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -64381,8 +64392,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -64392,8 +64403,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -64436,8 +64447,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -64447,8 +64458,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -64458,8 +64469,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -64491,8 +64502,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_normal()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -64502,8 +64513,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_roughness()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -64534,8 +64545,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless procedural bake, wrap diff <= 0.0002)"
    }
   },
   {
@@ -64545,8 +64555,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
    }
   },
   {
@@ -64556,8 +64565,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
    }
   },
   {
@@ -64600,8 +64608,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless pale dry 3-strand helical manila/hemp rope albedo (runs along V, wraps U)."
    }
   },
   {
@@ -64611,8 +64619,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless tangent-space normal map (+Y up) for mooring rope."
    }
   },
   {
@@ -64622,8 +64630,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless roughness map for mooring rope."
    }
   },
   {
@@ -64633,8 +64641,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
+    "note": "1024x1024 tileable vivid signal-orange painted surface albedo (no wood grain)."
    }
   },
   {
@@ -64644,8 +64652,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
+    "note": "1024x1024 tileable normal map for signal-orange paint."
    }
   },
   {
@@ -64655,8 +64663,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
+    "note": "1024x1024 tileable roughness map for signal-orange paint."
    }
   },
   {
@@ -64666,8 +64674,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless riveted teal enamel bake, wrap diff <= 0.0002)"
    }
   },
   {
@@ -64677,8 +64684,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
    }
   },
   {
@@ -64688,8 +64694,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
    }
   },
   {
@@ -64809,8 +64814,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless wired glass bake, wrap diff <= 0.0004)"
    }
   },
   {
@@ -64820,8 +64824,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
    }
   },
   {
@@ -64831,8 +64834,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
    }
   },
   {
@@ -65073,8 +65075,9 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze hammered bronze)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "none",
+    "note": "Plain cast hammered bronze, soft overlapping peen marks, subtle green patina in lows, bright worn highs. No panels or rivets."
    }
   },
   {
@@ -65084,8 +65087,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze tangent-space normal)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "none"
    }
   },
   {
@@ -65095,8 +65098,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze roughness)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "none"
    }
   },
   {
@@ -65106,8 +65109,9 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope laid hemp rope)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "v",
+    "note": "Single thick 3-strand laid rope along V, near black tarred valleys with brown hemp strands."
    }
   },
   {
@@ -65117,8 +65121,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope tangent-space normal)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "v"
    }
   },
   {
@@ -65128,8 +65132,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope roughness)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "v"
    }
   },
   {
@@ -66477,8 +66481,8 @@
    "ships": true,
    "loader": "assets/materials/dig_mechanical/enamel.tres (Camp Hub and Dig enamel)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/nano_banana/generate_pbr_suite.py + process_pbr_suite.py",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -70074,6 +70078,7 @@
   "lantern_beacon_detail2",
   "lantern_beacon_frame",
   "lantern_beacon_lens",
+  "lantern_glass",
   "lava_channel",
   "lava_channel_detail1",
   "lava_channel_detail2",

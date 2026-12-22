@@ -232,21 +232,72 @@ def build_table_ware():
     bb.auto_wear(seed=29)
     bb.to_object(parent=root)
 
-    # 6. `lantern`: storm hurricane lantern
+    # 6. `lantern`: storm hurricane lantern with visible flame core + warm sooty glass globe!
     lpos = (1.58, 0.0, 0.08)
     lb = ca.Builder("lantern", lpos)
     lx, _, lz = lpos
-    lb.cyl("camp_iron", (lx, 0.0, lz), (lx, 0.14, lz), 0.17, 0.15, segs=12, smooth=True)  # fuel font
-    lb.cyl("camp_lamp", (lx, 0.14, lz), (lx, 0.42, lz), 0.105, 0.115, segs=12, smooth=True)  # glowing chimney
-    lb.cyl("camp_iron", (lx, 0.42, lz), (lx, 0.56, lz), 0.145, 0.09, segs=12, smooth=True)  # hood
+    lb.cyl("camp_iron", (lx, 0.0, lz), (lx, 0.14, lz), 0.17, 0.15, segs=14, smooth=True)  # fuel font
+    # Brass wick burner cone + warm glowing teardrop flame right inside the glass!
+    lb.cyl("camp_iron", (lx, 0.14, lz), (lx, 0.185, lz), 0.062, 0.042, segs=10, smooth=True)
+    lb.cyl("camp_ember", (lx, 0.185, lz), (lx, 0.255, lz), 0.032, 0.044, segs=10, smooth=True)
+    lb.cyl("camp_ember", (lx, 0.255, lz), (lx, 0.315, lz), 0.044, 0.010, segs=10, smooth=True)
+    lb.cyl("camp_iron", (lx, 0.42, lz), (lx, 0.56, lz), 0.145, 0.09, segs=14, smooth=True)  # hood
     for sa in (0.0, math.pi):
         lb.cyl("camp_iron", (lx + math.cos(sa) * 0.15, 0.12, lz + math.sin(sa) * 0.15),
                (lx + math.cos(sa) * 0.13, 0.48, lz + math.sin(sa) * 0.13), 0.018, 0.018, segs=6)
     lb.swept_tube("camp_iron", [
         (lx - 0.13, 0.46, lz), (lx - 0.11, 0.66, lz), (lx, 0.72, lz), (lx + 0.11, 0.66, lz), (lx + 0.13, 0.46, lz)
     ], radius=0.014, segs=5)
-    lb.auto_wear(seed=31, skip_slots=("camp_lamp",))
-    lb.to_object(parent=root)
+    lb.auto_wear(seed=31, skip_slots=("camp_ember",))
+    lobj = lb.to_object(parent=root)
+
+    # Separate translucent bulged glass chimney (`lantern_glass`) so flame reads behind warm sooty glass!
+    import bmesh as _bm, bpy as _bpy
+    gbm = _bm.new()
+    guv = gbm.loops.layers.uv.new("UVMap")
+    gcol = gbm.loops.layers.float_color.new("Color")
+    prof = [(0.145, 0.088), (0.20, 0.112), (0.28, 0.124), (0.36, 0.112), (0.425, 0.094)]
+    nsegs = 16
+    rings = []
+    for py, pr in prof:
+        ring = []
+        for k in range(nsegs):
+            a = k * math.tau / nsegs
+            ring.append(gbm.verts.new(ca.g(math.cos(a) * pr, py, math.sin(a) * pr)))
+        rings.append(ring)
+    for j in range(len(rings) - 1):
+        v0 = j / float(len(rings) - 1)
+        v1 = (j + 1) / float(len(rings) - 1)
+        for k in range(nsegs):
+            kn = (k + 1) % nsegs
+            fc = gbm.faces.new((rings[j][k], rings[j][kn], rings[j + 1][kn], rings[j + 1][k]))
+            fc.smooth = True
+            u0 = k / float(nsegs)
+            u1 = (k + 1) / float(nsegs)
+            uvs = ((u0, v0), (u1, v0), (u1, v1), (u0, v1))
+            for lp, uv in zip(fc.loops, uvs):
+                lp[guv].uv = uv
+                lp[gcol] = (0.0, 0.0, 0.0, 1.0)
+    _bm.ops.recalc_face_normals(gbm, faces=gbm.faces[:])
+    gm = _bpy.data.meshes.new("lantern_glass")
+    gbm.to_mesh(gm)
+    gbm.free()
+    gmat = _bpy.data.materials.new("lantern_glass")
+    gmat.use_nodes = True
+    gmat.surface_render_method = "BLENDED"
+    gnt = gmat.node_tree
+    gbsdf = gnt.nodes.get("Principled BSDF")
+    gbsdf.inputs["Roughness"].default_value = 0.25
+    gbsdf.inputs["Metallic"].default_value = 0.0
+    gtex = gnt.nodes.new("ShaderNodeTexImage")
+    gtex.image = _bpy.data.images.load(os.path.join(ca.SKETCH, "assets", "textures", "camp", "lantern_glass.png"), check_existing=True)
+    gnt.links.new(gtex.outputs["Color"], gbsdf.inputs["Base Color"])
+    gnt.links.new(gtex.outputs["Alpha"], gbsdf.inputs["Alpha"])
+    gm.materials.append(gmat)
+    gobj = _bpy.data.objects.new("lantern_glass", gm)
+    gobj.location = (0.0, 0.0, 0.0)
+    _bpy.context.scene.collection.objects.link(gobj)
+    gobj.parent = lobj
 
     # 7. `bread_board`: thick bevelled plank cutting board with handle hole end
     bbpos = (-1.75, 0.0, 0.06)
