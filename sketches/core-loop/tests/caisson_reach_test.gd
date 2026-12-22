@@ -100,7 +100,7 @@ func _mouth(fight: Fight, index: int) -> void:
 			ball.body().add_collision_exception_with(other.ball.body())
 		var line := (tube.course.frame(-tube.course.mouth_m).origin - (start[1] as Vector3)) * Vector3(1, 0, 1)
 		var away := (start[3] as Vector3).dot(line) < -0.01
-		balls.append({"ball": ball, "name": start[0], "view": start[3], "in": -1.0, "away": away,
+		balls.append({"ball": ball, "name": start[0], "view": start[3], "in": -1.0, "away": away, "path": [],
 			"limit": AWAY_SECONDS if away else SECONDS})
 	var way := tube.course
 	var hz := Engine.physics_ticks_per_second
@@ -122,6 +122,8 @@ func _mouth(fight: Fight, index: int) -> void:
 			if one.in >= 0.0:
 				continue
 			var p: Vector3 = one.ball.shown_position()
+			if tick % (hz / 4) == 0:
+				one.path.append([float(tick + 1) / hz, p, one.ball.state.velocity.length(), terrain.height(p.x, p.z)])
 			if way.contains(p) and way.locate(p).x >= 1.0 - way.mouth_m:
 				one.in = float(tick + 1) / hz
 				one.ball.body().freeze = true
@@ -129,6 +131,13 @@ func _mouth(fight: Fight, index: int) -> void:
 	for one in late:
 		print("LATE mouth %d, %s%s: %s" % [index, one.name, " (turned away)" if one.away else "",
 			"not in after %d s, at %s" % [int(WATCH), str(one.ball.shown_position().round())] if one.in < 0.0 else "%.2f s" % one.in])
+	# One trace says why: the way of the first ball that never gets there.
+	var lost := balls.filter(func(b): return b.in < 0.0)
+	if not lost.is_empty():
+		for mark: Array in lost[0].path:
+			var at: Vector3 = mark[1]
+			print("TRACE mouth %d, %s, %.2f s: at %s, %.1f m/s, %.1f m over the ground" % [index, lost[0].name, mark[0],
+				str(at.snapped(Vector3.ONE * 0.1)), mark[2], at.y - Tuning.RADIUS - mark[3]])
 	for away: bool in [false, true]:
 		var group := balls.filter(func(b): return b.away == away)
 		var slowest := 0.0

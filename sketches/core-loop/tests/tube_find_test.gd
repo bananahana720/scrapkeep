@@ -92,6 +92,8 @@ func _run() -> void:
 	ParkTerrain.draw_regions = false
 	world = Node3D.new()
 	root.add_child(world)
+	# The ground's plugin asks for the camera as it is built.
+	world.add_child(Camera3D.new())
 	terrain = Terrain.new({"DEFS": Parks.DEFS.filter(func(d): return d["map"] == "park_sinkhole")})
 	terrain.build(world)
 	terrain.use(1)
