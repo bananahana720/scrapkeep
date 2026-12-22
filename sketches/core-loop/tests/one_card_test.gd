@@ -552,6 +552,15 @@ func _check_settling() -> void:
 	var ahead := Rect2(size.x / 3.0, 0.0, size.x / 3.0, size.y)
 	player.state.velocity = Vector3.ZERO
 	hud.place_prompts(size, true)
+	sign.set_interact("obj_vault", "", "", -1.0)
+	hud.place_prompts(size, true)
+	_t.check("a sign with nothing to say draws no plate", not sign.visible)
+	sign.set_interact("obj_vault", "", "", 0.4)
+	hud.place_prompts(size, true)
+	_t.check("a filling ring is something to say", sign.visible)
+	sign.set_parts("Cache")
+	sign.gauge = -1.0
+	hud.place_prompts(size, true)
 	var slow: bool = sign.visible and Rect2(sign.position, sign.size).intersects(ahead)
 	player.state.velocity = Vector3(0.0, 0.0, -25.0)
 	hud.place_prompts(size, true)

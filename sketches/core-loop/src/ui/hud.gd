@@ -1995,7 +1995,8 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 				blocked.append(keep_off)
 		var spot := prompt_spot(prompt, screen_at, size, blocked)
 		# Thrown or just hit, no new sign comes up; at speed none stands where the ball is heading.
-		if spot.size == Vector2.ZERO or settling and prompt not in previous or _fast and spot.intersects(ahead):
+		if spot.size == Vector2.ZERO or settling and prompt not in previous or _fast and spot.intersects(ahead) \
+				or prompt is WorldPrompt and prompt.says_nothing():
 			continue
 		prompt.position = spot.position
 		prompt.size = spot.size
