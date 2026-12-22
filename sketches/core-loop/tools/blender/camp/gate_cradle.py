@@ -190,8 +190,8 @@ def _build_bed(root):
     b.cyl("camp_worn", (-1.35, 0.26, -2.55), (1.35, 0.26, -2.55), 0.085, 0.085, segs=10)
 
     # Reclaimed history: torch-cut leftover hoist lug with 2 empty bolt holes on front-left outer skid
-    b.box("camp_plate", (0.14, 0.46, 0.48), (-4.24, 0.22, 2.38), rot_g=(0.0, 0.0, 0.09), ch=0.012)
-    b.cyl("camp_iron", (-4.32, 0.34, 2.38), (-4.16, 0.34, 2.38), 0.072, 0.072, segs=8)
+    b.box("camp_plate", (0.16, 0.46, 0.48), (-4.18, 0.22, 2.38), rot_g=(0.0, 0.0, 0.09), ch=0.012)
+    b.cyl("camp_iron", (-4.28, 0.34, 2.38), (-4.10, 0.34, 2.38), 0.072, 0.072, segs=8)
 
     b.auto_wear(seed=11, oil_pts_g=OIL_PTS)
     b.to_object(parent=root)
@@ -351,8 +351,8 @@ def _build_breech(root):
     b = ca.Builder("breech", origin)
     # Main curved/slanted plate (1.6 m tall above hinge, 2.3 m wide)
     b.box("camp_plate", (2.34, 1.62, 0.14), (0.0, 1.07, -2.55), ch=0.02)
-    # Bright worn impact pad stepped cleanly proud (+0.045 m) on +Z face so zero coplanar seam!
-    b.box("camp_worn", (1.68, 1.18, 0.06), (0.0, 1.06, -2.445), ch=0.015)
+    # Bright worn impact pad stepped cleanly proud on +Z face so zero coplanar seam (deeply seated for LOD2).
+    b.box("camp_worn", (1.68, 1.18, 0.14), (0.0, 1.06, -2.495), ch=0.0)
     b.rivet_row("camp_iron", (-0.76, 1.56, -2.412), (0.76, 1.56, -2.412), (0, 0, 1), 6, r=0.024, h=0.02, segs=5)
     b.rivet_row("camp_iron", (-0.76, 0.54, -2.412), (0.76, 0.54, -2.412), (0, 0, 1), 6, r=0.024, h=0.02, segs=5)
     # Heavy vertical I-beam stiffener ribs behind plate (-Z)

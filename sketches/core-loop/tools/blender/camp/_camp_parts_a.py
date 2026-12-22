@@ -473,14 +473,73 @@ def export_glb(root, path):
     print(f"EXPORT {path} ({os.path.getsize(path)} B, {tri_count(root)} tris)")
 
 
-def build_lods_and_export(name, root, near_cap, skip_decimate=()):
-    """Export near + _lod1 (~35%) + _lod2 (~8%) glBs cleanly."""
+def _fix_winding_and_strip(mesh, min_diag=0.0):
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    if len(bm.verts) == 0:
+        bm.free()
+        return
+    seen = set()
+    drop_verts = []
+    flip_faces = []
+    for v in bm.verts:
+        if v in seen:
+            continue
+        stack = [v]
+        comp_v = []
+        comp_f = set()
+        seen.add(v)
+        min_x = max_x = v.co.x
+        min_y = max_y = v.co.y
+        min_z = max_z = v.co.z
+        while stack:
+            cur = stack.pop()
+            comp_v.append(cur)
+            cx, cy, cz = cur.co.x, cur.co.y, cur.co.z
+            if cx < min_x: min_x = cx
+            if cx > max_x: max_x = cx
+            if cy < min_y: min_y = cy
+            if cy > max_y: max_y = cy
+            if cz < min_z: min_z = cz
+            if cz > max_z: max_z = cz
+            for f in cur.link_faces:
+                comp_f.add(f)
+            for e in cur.link_edges:
+                ov = e.other_vert(cur)
+                if ov not in seen:
+                    seen.add(ov)
+                    stack.append(ov)
+        dx, dy, dz = max_x - min_x, max_y - min_y, max_z - min_z
+        diag = math.sqrt(dx * dx + dy * dy + dz * dz)
+        if min_diag > 0.0 and diag < min_diag:
+            drop_verts.extend(comp_v)
+            continue
+        # Signed volume check on closed connected islands (exact match for model-check L33!)
+        edges = {e for f in comp_f for e in f.edges}
+        if all(len(e.link_faces) == 2 for e in edges) and comp_f:
+            vol = 0.0
+            for f in comp_f:
+                vs = f.verts
+                p0 = vs[0].co
+                for i in range(1, len(vs) - 1):
+                    vol += p0.dot(vs[i].co.cross(vs[i + 1].co))
+            if vol < 0.0:
+                flip_faces.extend(comp_f)
+    if flip_faces:
+        bmesh.ops.reverse_faces(bm, faces=flip_faces)
+    if drop_verts and len(drop_verts) < len(bm.verts):
+        bmesh.ops.delete(bm, geom=drop_verts, context="VERTS")
+    bm.to_mesh(mesh)
+    bm.free()
+
+
+def build_lods_and_export(name, root, near_cap, skip_decimate=(), lod2_min_diag=0.30, lod2_ratio=0.22):
+    """Export near + _lod1 (~35%) + _lod2 (~22% after stripping tiny detail islands)."""
     near_tris = tri_count(root)
     print(f"BUDGET {name} near={near_tris} (cap {near_cap})")
     export_glb(root, os.path.join(OUT_DIR, f"{name}.glb"))
 
-    for tag, ratio in (("lod1", 0.35), ("lod2", 0.085)):
-        # Apply decimate modifiers only to non-colonly meshes, copying mesh data first.
+    for tag, ratio, min_d in (("lod1", 0.35, 0.0), ("lod2", lod2_ratio, lod2_min_diag)):
         saved = []
         for o in bpy.context.scene.objects:
             if o.type != "MESH" or o.name.endswith("-colonly") or o.name in skip_decimate:
@@ -497,12 +556,15 @@ def build_lods_and_export(name, root, near_cap, skip_decimate=()):
             orig_mesh = o.data
             copy_mesh = orig_mesh.copy()
             o.data = copy_mesh
+            if min_d > 0.0:
+                _fix_winding_and_strip(o.data, min_diag=min_d)
             mod = o.modifiers.new("lod_dec", "DECIMATE")
             mod.decimate_type = "COLLAPSE"
             mod.ratio = ratio
             mod.use_collapse_triangulate = False
             bpy.context.view_layer.objects.active = o
             bpy.ops.object.modifier_apply(modifier=mod.name)
+            _fix_winding_and_strip(o.data, min_diag=0.0)
             while len(o.data.color_attributes) > 1:
                 o.data.color_attributes.remove(o.data.color_attributes[-1])
             saved.append((o, orig_mesh, copy_mesh))

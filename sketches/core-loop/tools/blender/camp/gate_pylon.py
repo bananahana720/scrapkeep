@@ -184,6 +184,8 @@ def _build_top_cap_and_details(b, bent=False):
 def _build_lamp_shade(root, bent=False):
     pos = _bend_pt(Vector((1.72, 7.60, 0.35)), 8.20, 12.0 if bent else 0.0)
     lb = ca.Builder("lamp_shade", pos)
+    # Short vertical pipe nipple anchoring hood straight to the bracket arm at y=7.82
+    lb.cyl("camp_iron", pos + Vector((-0.08, 0.25, 0.0)), pos + Vector((0.0, -0.02, 0.0)), 0.045, 0.045, segs=8, smooth=True)
     # Enamel reflector hood tilted inward and downward
     aim = Vector((0.62, -0.78, 0.08)).normalized()
     lb.cyl("camp_iron", pos - aim * 0.12, pos + aim * 0.14, 0.12, 0.34, segs=12, smooth=True)
