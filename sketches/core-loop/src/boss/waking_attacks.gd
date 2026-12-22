@@ -18,7 +18,6 @@ const BORE_WARN := 1.6
 const BORE_LIVE := 0.8
 const PIT_SPRAY := 3
 
-const DAMAGE := {"burrow": 8.0, "cave_in": 8.0, "bore": 12.0}
 const FALLBACK_PATHS := ["drop", "none"]
 
 

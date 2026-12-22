@@ -84,6 +84,8 @@ var _bite_mask := PackedByteArray()
 var holes := PackedByteArray()
 var under := PackedFloat32Array()
 var terrain3d: Node3D
+# Id of the camera terrain3d follows. Its get_camera() crashes once that camera is freed.
+var _followed := 0
 var tiles: Array[StaticBody3D] = []
 var worker_pieces := 0
 var phase := Phase.IDLE
@@ -99,6 +101,7 @@ var _apron := PackedFloat32Array()
 var _apron_rows := PackedInt32Array()
 var _hole_cells := PackedInt32Array()
 var _tints: Image
+var _sunk := []
 var _surface_slots := PackedByteArray()
 var _deck: Dictionary
 var _regions: Array = []
@@ -123,6 +126,7 @@ class BuildCancel extends RefCounted:
 # Worker-safe snapshot of build data: avoids capturing `self` (Node3D) in WorkerThreadPool tasks.
 class BuildState extends RefCounted:
 	var map_id := ""
+	var surface: RefCounted
 	var baked := false
 	var map: RefCounted
 	var berm_rows: Dictionary = {}
@@ -139,6 +143,7 @@ class BuildState extends RefCounted:
 	var apron_rows := PackedInt32Array()
 	var surface_slots := PackedByteArray()
 	var tints: Image
+	var sunk := []  # [Rect2i, metres] pairs, see sink_drawn
 	var deck: Dictionary = {}
 	var bite_masked := 0
 	var bite_mask := PackedByteArray()
@@ -194,6 +199,14 @@ static func bite_multiplier(slot_mult: Color, n_y: float, w: float) -> Color:
 			clampf(lerpf(slot_mult.g, tint.g / d.g, w), 0.0, 1.0),
 			clampf(lerpf(slot_mult.b, tint.b / d.b, w), 0.0, 1.0),
 			float(COLOR_ALPHA_BYTE) / 255.0)
+
+
+static func overlay_material(finish: String) -> ShaderMaterial:
+	if finish != "tailings":
+		return Palette.ground_material()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/park/tailings.gdshader")
+	return mat
 
 
 static func board_multiplier(material: Vector3, ground: Vector3) -> Color:
@@ -358,6 +371,8 @@ static func make_render(parent: Node, label: String, id := "", ahead := "") -> N
 
 const FLOOR_PATCHES := ParkDefs.FLOOR_PATCHES
 const SCARP := preload("res://assets/park/spillway_scarp.gdshaderinc")
+const SINKHOLE_STRATA := preload("res://assets/park/sinkhole_strata.gdshaderinc")
+const PIT_STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const PATCH_NOISE_PX := 256
@@ -463,6 +478,8 @@ static func _override_shader(material: Object, slickrock: bool, banks: ShaderInc
 		}
 	}
 """)
+	if banks in [SLICKROCK, PIT_STRATA, SINKHOLE_STRATA]:
+		code = code.insert(code.find("void vertex()"), '#include "res://assets/shaders/world_surface.gdshaderinc"\n')
 	if slickrock:
 		var vertex := code.find("void vertex()")
 		code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)
@@ -557,6 +574,8 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 func _make_build_state() -> BuildState:
 	var state := BuildState.new()
 	state.map_id = map_id
+	if terrain3d != null:
+		state.surface = MaterialSlots.row("ground").park_surface.new()
 	state.baked = baked
 	state.map = _map
 	state.berm_rows = berm_rows
@@ -570,6 +589,9 @@ func _make_build_state() -> BuildState:
 
 
 func _adopt_load(state: BuildState) -> void:
+	if state.surface != null:
+		terrain3d.visibility_changed.connect(_show_surface)
+		_show_surface()
 	heights = state.heights
 	holes = state.holes
 	under = state.under
@@ -578,8 +600,14 @@ func _adopt_load(state: BuildState) -> void:
 	_apron_rows = state.apron_rows
 	_hole_cells = state.hole_cells
 	_tints = state.tints
+	_sunk = state.sunk
 	_surface_slots = state.surface_slots
 	_deck = state.deck
+
+
+func _show_surface() -> void:
+	if terrain3d.is_visible_in_tree():
+		_build.surface.activate()
 
 
 func _adopt_build(state: BuildState) -> void:
@@ -615,15 +643,18 @@ func _align_on_cut() -> void:
 	var camera := terrain3d.get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	if camera.get_instance_id() != _followed:
+		_followed = camera.get_instance_id()
+		terrain3d.set_camera(camera)
 	var offset: Vector3 = camera.global_position - terrain3d.get_snapped_position()
 	if maxf(absf(offset.x), absf(offset.z)) < terrain3d.mesh_size * VERTEX_SPACING * 0.5:
 		return
-	if terrain3d.get_camera() != camera:
-		terrain3d.set_camera(camera)
 	terrain3d.notification(NOTIFICATION_PHYSICS_PROCESS)
 
 
 func stop_build() -> void:
+	if is_instance_valid(terrain3d) and terrain3d.visibility_changed.is_connected(_show_surface):
+		terrain3d.visibility_changed.disconnect(_show_surface)
 	if RenderingServer.frame_pre_draw.is_connected(_align_on_cut):
 		RenderingServer.frame_pre_draw.disconnect(_align_on_cut)
 	_cancel.stop()
@@ -634,6 +665,8 @@ func stop_build() -> void:
 	if _group != -1:
 		WorkerThreadPool.wait_for_group_task_completion(_group)
 		_group = -1
+	if _build != null and _build.surface != null:
+		_build.surface.release()
 	_end_shape_build()
 	for holder_group in _holders:
 		if holder_group is Array:
@@ -725,6 +758,9 @@ func _load() -> void:
 static func _load_state(state: BuildState) -> void:
 	if state.cancel.is_stopped():
 		return
+	if state.surface != null:
+		var rows: Array = state.map.park.get("park_rows", []) if state.map != null and "park" in state.map else []
+		state.surface.load_park(state.map_id, rows)
 	var dir := bake_dir(state.map_id)
 	if state.baked:
 		state.heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
@@ -822,6 +858,8 @@ static func _load_tints_state(state: BuildState, path: String) -> void:
 		var wear := paint_wear(state.tints, state.map.park.get("wear_rows", []) + patch.get("aprons", []), state.cancel)
 		if state.draw_regions and patch.get("ground", {}).get("deck_lanes", false):
 			state.deck = wear
+		for row: Dictionary in state.map.park.get("sunk_rows", []):
+			state.sunk.append([Rect2i(int(row.rect[0]), int(row.rect[1]), int(row.rect[2]) + 1, int(row.rect[3]) + 1), row.drop_m])
 
 
 static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null) -> Dictionary:
@@ -1060,6 +1098,7 @@ func _build_region(location: Vector2i) -> Array:
 	state.apron_rows = _apron_rows
 	state.hole_cells = _hole_cells
 	state.tints = _tints
+	state.sunk = _sunk
 	state.deck = _deck
 	return _build_region_state(state, location)
 
@@ -1136,6 +1175,7 @@ static func _build_region_state(state: BuildState, location: Vector2i) -> Array:
 				low = v
 			if v > high:
 				high = v
+	low = minf(low, sink_drawn(data, x0, z0, state.sunk))
 	var control := PackedInt32Array()
 	control.resize(REGION_SIZE * REGION_SIZE)
 	if state.deck.is_empty():
@@ -1160,6 +1200,20 @@ static func _build_region_state(state: BuildState, location: Vector2i) -> Array:
 	return [location, Image.create_from_data(REGION_SIZE, REGION_SIZE, false, Image.FORMAT_RF, data.to_byte_array()),
 		Image.create_from_data(REGION_SIZE, REGION_SIZE, false, Image.FORMAT_RF, control.to_byte_array()),
 		color_map(state.tints, -inner - FEATHER_MARGIN - x0, -inner - FEATHER_MARGIN - z0), Vector2(low, high)]
+
+
+# Far terrain rings skip vertices, so the drawn ground bridges a concave floor and shows through the thin skin laid on it.
+# A sunk row lowers the drawn ground under such a skin. Heights that the game reads and the ball rolls on stay as baked.
+static func sink_drawn(data: PackedFloat32Array, x0: int, z0: int, sunk: Array) -> float:
+	var low := INF
+	for spot: Array in sunk:
+		var rect := Rect2i((spot[0] as Rect2i).position - Vector2i(x0, z0), (spot[0] as Rect2i).size) \
+			.intersection(Rect2i(0, 0, REGION_SIZE, REGION_SIZE))
+		for z in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				data[z * REGION_SIZE + x] -= float(spot[1])
+				low = minf(low, data[z * REGION_SIZE + x])
+	return low
 
 
 static func color_map(tints: Image = null, x := 0, z := 0) -> Image:

@@ -1,6 +1,7 @@
 # smoke: solo (the dials as pure rules, then the Waking and the Mind on the real ball)
 extends SceneTree
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Waking := preload("res://src/boss/waking.gd")
@@ -63,24 +64,24 @@ func _rules() -> void:
 	for key in ChallengeDials.DEFAULTS:
 		if not ChallengeDials.value(key) == ChallengeDials.DEFAULTS[key]:
 			_t.check("default " + key, false)
-	_t.eq("default damage_by_phase", ChallengeDials.value("waking.damage_by_phase"), [2.2, 2.8, 3.2, 3.5])
-	_t.near("default damage is the phase-2 calibrated value", ChallengeDials.damage("mind", 10.0, 2), 95.0, 1e-6)
-	# Brindle ships tuned (Spillway PR, W46-S1): the per-phase lists carry the band-swept values, every other key is identity.
+	_t.eq("default damage_by_phase", ChallengeDials.value("waking.damage_by_phase"), ChallengeDials.ONES4)
+	_t.near("default damage is the base: the damage rule sizes the hit", ChallengeDials.damage("mind", 10.0, 2), 10.0, 1e-6)
+	# Brindle's periods ship tuned (Spillway PR, W46-S1); its damage, and every other key, is identity.
 	_t.eq("brindle tuned period_by_phase", ChallengeDials.value("brindle.period_by_phase"), [0.6, 0.35, 0.5, 1.0])
-	_t.eq("brindle tuned damage_by_phase", ChallengeDials.value("brindle.damage_by_phase"), [2.5, 3.2, 2.5, 1.0])
+	_t.eq("brindle damage_by_phase is identity", ChallengeDials.value("brindle.damage_by_phase"), ChallengeDials.ONES4)
 	_t.near("tuned Requisition period", ChallengeDials.period("brindle", Rules.CRANE_PERIOD, 1), Rules.CRANE_PERIOD * 0.6, 1e-6)
 	_t.near("tuned Furnace period", ChallengeDials.period("brindle", 2.0, 2), 0.7, 1e-6)
 	_t.near("tuned Scuttle period", ChallengeDials.period("brindle", 2.0, 3), 1.0, 1e-6)
 	_t.near("the chase period is the base", ChallengeDials.period("brindle", 2.0, 4), 2.0, 0.0)
-	_t.near("tuned Furnace damage", ChallengeDials.damage("brindle", 10.0, 2), 32.0, 1e-6)
+	_t.near("Furnace damage is the base", ChallengeDials.damage("brindle", 10.0, 2), 10.0, 1e-6)
 	_t.near("chase damage is the base", ChallengeDials.damage("brindle", 10.0, 4), 10.0, 0.0)
 	_t.eq("a --tune/override REPLACES the tuned list: 1/1/1/1 is the raw identity", _raw_identity(), 3.4)
 	_t.eq("and the tuned default returns after reset", ChallengeDials.value("brindle.period_by_phase"), [0.6, 0.35, 0.5, 1.0])
 	for key in ChallengeDials.DEFAULTS:
 		# The tuned lists, and the fight-phase follow-up counts (a count, not a multiplier; Andrew's
 		# 23 Oct phase ruling sets them, fight_phases.gd).
-		# The silt boils ship on world 1 (pack pressure E, 24 Oct); W46-S1 raises world 1 mob, lead and Warden slag/counter defaults.
-		if key in ["brindle.period_by_phase", "brindle.damage_by_phase", "brindle.follow_ups_by_phase", "waking.period_by_phase", "waking.damage_by_phase", "mind.period_by_phase", "mind.damage_by_phase", "hazard.boil_by_stage", "mobs.damage_by_stage", "pack.lead_by_stage", "pack.lead_cruise_by_stage", "warden.slag_damage_by_stage"]:
+		# The silt boils ship on world 1 (pack pressure E, 24 Oct); W46-S1 raises the world 1 lead defaults.
+		if key in ["brindle.period_by_phase", "brindle.follow_ups_by_phase", "waking.period_by_phase", "mind.period_by_phase", "hazard.boil_by_stage", "pack.lead_by_stage", "pack.lead_cruise_by_stage"]:
 			continue
 		# World 1's hazards hit enemies too (W44, PR 1123), an on/off flag pinned below.
 		if key == "hazard.hits_enemies_by_stage":
@@ -101,12 +102,12 @@ func _rules() -> void:
 	_t.eq("wave 37 D4: terrain stops shells across all stages", ChallengeDials.value("hazard.shell_cover_by_stage"), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
 	_t.eq("wave 37 D4: lobbers lead 0.75 across all stages", ChallengeDials.value("mobs.lobber_lead_by_stage"), [0.75, 0.75, 0.75, 0.75, 0.75, 0.75])
 	_t.eq("wave 37 D4: the lobber share step ships at the old 0.07 on every stage", ChallengeDials.value("mobs.lobber_share_step_by_stage"), [0.07, 0.07, 0.07, 0.07, 0.07, 0.07])
-	_t.eq("calibrated W1/W2 mob hits, W3 at identity", ChallengeDials.value("mobs.damage_by_stage"), [2.6, 2.5, 11.2, 12.5, 1.0, 1.0])
+	_t.eq("mob hits ship at identity: the damage rule sizes them", ChallengeDials.value("mobs.damage_by_stage"), ChallengeDials.ONES6)
 	_t.eq("and that lead is gone at cruise across all stages", ChallengeDials.value("pack.lead_cruise_by_stage"), [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	_t.eq("W46-S1: crews lead 0.7 on stage 1 and 0.5 on stages 2 to 6", ChallengeDials.value("pack.lead_by_stage"), [0.7, 0.5, 0.5, 0.5, 0.5, 0.5])
 	_t.eq("chasers run at 9 m/s across all stages", ChallengeDials.value("mobs.chaser_speed_by_stage"), [9.0, 9.0, 9.0, 9.0, 9.0, 9.0])
-	_t.eq("calibrated W1/W2 Warden pulse damage, W3 at identity", ChallengeDials.value("warden.pulse_damage_by_stage"), [4.0, 4.5, 36.0, 34.0, 1.0, 1.0])
-	_t.eq("W46-S1: the flume Warden meltdown slag ships at x4.5, the rest at identity", ChallengeDials.value("warden.slag_damage_by_stage"), [1.0, 4.5, 1.0, 1.0, 1.0, 1.0])
+	_t.eq("Warden pulse damage ships at identity", ChallengeDials.value("warden.pulse_damage_by_stage"), ChallengeDials.ONES6)
+	_t.eq("Warden slag damage ships at identity", ChallengeDials.value("warden.slag_damage_by_stage"), ChallengeDials.ONES6)
 	_t.eq("the Warden counter-pulse ships off across all stages", ChallengeDials.value("warden.counter_damage_by_stage"), [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	_t.eq("the Warden counter-pulse delay ships at 1.0s across all stages", ChallengeDials.value("warden.counter_delay_by_stage"), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
 	_t.eq("calibrated W1/W2 Warden pulse cycle", ChallengeDials.value("warden.pulse_cycle_by_stage"), [1.0, 0.85, 0.78, 0.52, 1.0, 1.0])
@@ -233,12 +234,12 @@ func _run() -> void:
 		await physics_frame
 	Harness.boot(_game)
 	_game.ctx.events.player_hit.connect(func(amount: float, source: String): _hits.append([source, amount]))
-	await _hazard("The Waking", 2, "waking", "cave_in", "waking_cave_in", ChallengeDials.damage("waking", WakingAttacks.DAMAGE["cave_in"], 1))
+	await _hazard("The Waking", 2, "waking", "cave_in", "waking_cave_in", DamageRule.marked())
 	await _combo("The Waking", 2, "waking")
 	await _period("The Waking", 2, "waking", ChallengeDials.period("waking", Waking.ATTACK_PERIOD, 1))
 	await _waking_punish()
 	await _waking_clock_after_jam()
-	await _hazard("The Mind", 3, "mind", "rush", "mind_rush", ChallengeDials.damage("mind", 10.0, 1))
+	await _hazard("The Mind", 3, "mind", "rush", "mind_rush", DamageRule.marked())
 	await _combo("The Mind", 3, "mind")
 	await _period("The Mind", 3, "mind", ChallengeDials.period("mind", 3.5, 1))
 	await _mind_punish()

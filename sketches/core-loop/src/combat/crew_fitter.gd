@@ -184,7 +184,7 @@ func _fly(delta: float, desired: Vector3) -> void:
 	move_and_slide()
 	_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
 	if horizontal.length() > 0.5:
-		rotation.y = atan2(horizontal.x, horizontal.z)
+		_turn_body(atan2(horizontal.x, horizontal.z), 1.0 / SLOT_GAIN)
 
 
 func seam_energy() -> float:
