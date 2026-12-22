@@ -12,6 +12,7 @@ const Reach := preload("res://src/world/map_reach.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const TARGET_AIR_SHADER := preload("res://assets/shaders/target_air.gdshader")
+const DUST_SHADER := preload("res://assets/shaders/air_dust.gdshader")
 const KIT_PATH := "res://assets/models/world_one/clutter_kit.glb"
 const ROUTES := "res://src/world/reach_routes.json"
 const KIT_ORDER := ["rock_a", "rock_b", "rock_c", "slab_a", "slab_b", "plate_a", "plate_b", "stub_a", "tuft_a", "tuft_b"]
@@ -139,7 +140,6 @@ func _build_stage(defer := false) -> void:
 		_build_props(planned)
 	if planned.has("dust"):
 		_dust = _batch("DustMotes", _quad(Vector2.ONE), planned.dust, Palette.SAND, true)
-		_dust.material_override.set_shader_parameter("opacity", 0.025)
 		_air_materials.append(_dust.material_override)
 	if planned.has("streaks"):
 		var streaks := _batch("SandStreaks", _quad(Vector2(1.8, 0.10)), planned.streaks, Palette.SAND, true)
@@ -219,7 +219,6 @@ func _run_batch_step(step: Dictionary) -> void:
 			_batch("BrokenRock", _broken_rock, _pending_planned.rock, Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.28), false)
 		"dust":
 			_dust = _batch("DustMotes", _quad(Vector2.ONE), _pending_planned.dust, Palette.SAND, true)
-			_dust.material_override.set_shader_parameter("opacity", 0.025)
 			_air_materials.append(_dust.material_override)
 		"streaks":
 			var streaks := _batch("SandStreaks", _quad(Vector2(1.8, 0.10)), _pending_planned.streaks, Palette.SAND, true)
@@ -683,6 +682,8 @@ func _batch(label: String, mesh: Mesh, buffer: PackedFloat32Array, color: Color,
 	multi.buffer = buffer
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/shaders/target_air.gdshader") if air else preload("res://assets/shaders/target_dressing.gdshader")
+	if label == "DustMotes":
+		material.shader = DUST_SHADER
 	material.set_shader_parameter("base_color", color)
 	var view := MultiMeshInstance3D.new()
 	view.name = label
