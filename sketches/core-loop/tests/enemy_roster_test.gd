@@ -20,7 +20,6 @@ const Icons := preload("res://src/ui/icons.gd")
 #   fac_ icon; a chaser alone is not a pack.
 
 const OWN_ACTIONS := ["boost", "jump", "smash"]
-const OUTPOST_KINDS := ["winch_drone"]
 # They could stand anywhere, so no park sends them.
 const HOMELESS := ["bola_thrower", "catch_trap", "deflector", "gyro_jammer", "jolt_layer", "linker", "netcaster", "splitter", "splitter_pod", "swatter"]
 
@@ -48,10 +47,13 @@ func _data() -> void:
 	for stage in ParkDefs.DEFS:
 		sent.append_array(Director.kinds_sent(stage, ParkDefs))
 		sent.append_array(Roster.THREAT_REINFORCEMENTS.get(stage.ancient, []))
+		var director := Director.new()
+		director.use_row(stage)
+		for home: Dictionary in director.homes:
+			if not home.dormant and not home.get("reinforce", {}).is_empty():
+				sent.append(home.enemy)
 	var homeless := Roster.homeless()
 	var missing := Roster.ROWS.keys().filter(func(kind): return not kind in sent and not kind in homeless)
-	# A waking machine's own event brings it in, and the outposts keep the winch drone.
-	missing = missing.filter(func(kind): return not kind in OUTPOST_KINDS)
 	_report("park packs, rising threat and dedicated spawns cover every kind with a home", missing.is_empty(), str(missing))
 	homeless.sort()
 	_report("no other kind has lost its home", homeless == HOMELESS and homeless.all(func(kind): return kind == "splitter_pod" or not kind in sent), str(homeless))
