@@ -191,8 +191,8 @@ void fragment() {
 
 		// Drawn spalled holes showing rusted cast-iron cooling staves behind the brick.
 		float spall_field = n2(vec2(ang * 22.0 + 3.1, s * 0.38 - 1.4)) * 0.62 + n2(vec2(ang * 44.0 - 1.2, s * 0.76 + 2.3)) * 0.38;
-		float spall_zone = smoothstep(0.73, 0.77, spall_field) * smoothstep(0.12, 0.25, slope_frac) * (1.0 - smoothstep(0.78, 0.90, slope_frac));
-		float spall_rim = smoothstep(0.69, 0.73, spall_field) * (1.0 - spall_zone);
+		float spall_zone = smoothstep(0.82, 0.85, spall_field) * smoothstep(0.12, 0.25, slope_frac) * (1.0 - smoothstep(0.78, 0.90, slope_frac));
+		float spall_rim = smoothstep(0.79, 0.82, spall_field) * (1.0 - spall_zone);
 		if (spall_zone > 0.01) {
 			vec2 st_uv = vec2(arc_u, -s) / vec2(1.8, 1.8);
 			SamplePBR stave = tex_grad(5.0, st_uv, vec2(du.x, -ds.x) / 1.8, vec2(du.y, -ds.y) / 1.8);
