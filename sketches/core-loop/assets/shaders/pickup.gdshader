@@ -11,10 +11,14 @@ uniform float glint_strength = 0.28;
 uniform float body_tone = 1.0;
 uniform float flash_scale = 1.0;
 // A dropped piece's fall: INSTANCE_CUSTOM is where it burst, seen from where it lies, and when.
-// The same path as ScrapField._flight.
+// The same path as ScrapField._flight. A negative time marks a piece jumping to the ball.
 uniform float fall_clock = 0.0;
+// Bare metal while a piece lies about, the glow only on its way to the ball. No alpha, no change.
+uniform vec4 worn_color : source_color = vec4(0.0);
+varying float worn;
 
 void vertex() {
+	worn = worn_color.a > 0.0 && INSTANCE_CUSTOM.w >= 0.0 ? 1.0 : 0.0;
 	if (INSTANCE_CUSTOM.w > 0.0) {
 		float u = clamp((fall_clock - INSTANCE_CUSTOM.w) / 0.5, 0.0, 1.0);
 		float left = (1.0 - u) * (1.0 - u);
@@ -27,6 +31,8 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = COLOR.rgb;
+	// The pale paint takes the metal; the dark joints stay dark.
+	ALBEDO = mix(ALBEDO, worn_color.rgb * min(dot(COLOR.rgb, vec3(0.3, 0.6, 0.1)) * 1.5, 1.0), worn);
 	vec3 n = normalize(NORMAL);
 	vec3 v = normalize(VIEW);
 	float facing = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
@@ -50,5 +56,6 @@ void fragment() {
 	float rim = pow(1.0 - facing, 1.55) + smoothstep(0.36, 0.84, 1.0 - facing) * 0.72;
 	float pulse = 0.9 + 0.1 * sin(TIME * 2.0);
 	float flare = (rim_energy * rim + spec_glint) * mix(0.55, 1.0, clamp(flash_scale, 0.0, 1.0));
-	EMISSION = glow_color.rgb * min(face_energy + flare * pulse, emission_ceiling);
+	EMISSION = glow_color.rgb * min(face_energy + flare * pulse, emission_ceiling) * (1.0 - worn);
+	EMISSION += worn_color.rgb * spec_glint * 0.25 * worn;
 }

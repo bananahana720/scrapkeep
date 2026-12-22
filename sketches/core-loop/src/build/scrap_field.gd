@@ -132,6 +132,11 @@ const BURST_FAR_M := 2.8
 const BURST_FAN := PI * 0.85
 const GROUND_LOOKS_PER_STEP := 12
 const WORLD_MASK := 1
+const WORN_STEEL := Color("80838a")
+const WORN_BRASS := Color("7f6b47")
+# The born of a piece on its way to the ball; the shader lets it shine.
+const PULLED := -1.0
+var ground_looks_per_step := GROUND_LOOKS_PER_STEP
 var _fall_clock := 1.0
 var _fall_ends := 0.0
 var _looks: Array[PickupItem] = []
@@ -251,11 +256,13 @@ func setup() -> void:
 	if not _pickup_meshes().is_empty():
 		_material = _pickup_material(Palette.ARC)
 		_cluster_material = _pickup_material(Palette.AMBER)
+		(_material as ShaderMaterial).set_shader_parameter("worn_color", WORN_STEEL)
 		_material.resource_name = "field"
 		_cluster_material.resource_name = "field"
 	if _cog_model != null:
 		_cog_mesh = _cog_model
 		_cog_material = _cog_glow()
+		(_cog_material as ShaderMaterial).set_shader_parameter("worn_color", WORN_BRASS)
 	_rebuild_multimeshes()
 
 
@@ -952,9 +959,7 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 			if not _caught.has(item):
 				_caught[item] = _catch_side(item)
 				if item is PickupItem:
-					var pi := item as PickupItem
-					pi.is_caught = true
-					_move_to_dynamic(pi)
+					_pulled(item as PickupItem)
 			if item is PickupItem:
 				_mark_mm_dirty(item as PickupItem)
 			pulled += 1
@@ -1237,6 +1242,21 @@ func airborne() -> int:
 	return total
 
 
+# Every scrap piece and gear as it is now: where it is, where it comes to lie, how far its shape reaches under it,
+# whether it is on its way to the ball and whether it shines.
+func loose() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for item in _items:
+		if item is PickupItem:
+			var pi := item as PickupItem
+			var at := pi.global_position
+			if _in_flight(pi):
+				at += _flight(pi)
+			out.append({"at": at, "rest": pi.global_position, "under": -pi.mesh.get_aabb().position.y,
+				"caught": pi.is_caught, "shines": pi.born == PULLED})
+	return out
+
+
 # Away from the ball, so a burst never covers it; with the ball right on top, the way it was going.
 func _burst_way(at: Vector3) -> Vector3:
 	if _ball_at == Vector3.INF:
@@ -1273,7 +1293,7 @@ func _burst(item: PickupItem, at: Vector3, spot: Vector3) -> void:
 # One look at the ground for each piece, a few pieces a step.
 func _look_down() -> void:
 	var done := 0
-	while done < _looks.size() and done < GROUND_LOOKS_PER_STEP:
+	while done < _looks.size() and done < ground_looks_per_step:
 		var item := _looks[done]
 		done += 1
 		if item.items_slot < 0 or item.born != FALL_PENDING or item.is_caught:
@@ -1329,6 +1349,17 @@ func _end_flight(item: PickupItem) -> void:
 	item.position += _flight(item)
 	item.born = 0.0
 	item.fall_from = Vector3.ZERO
+	_move_to_dynamic(item)
+	_mark_mm_dirty(item, Upload.PLACE)
+
+
+# A piece leaves the ground for the ball.
+func _pulled(item: PickupItem) -> void:
+	if _in_flight(item):
+		_end_flight(item)
+	item.is_caught = true
+	item.lies = false
+	item.born = PULLED
 	_move_to_dynamic(item)
 	_mark_mm_dirty(item, Upload.PLACE)
 
@@ -1496,10 +1527,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 				_caught[item] = _catch_side(item)
 				is_caught = true
 				if pi != null:
-					if _in_flight(pi):
-						_end_flight(pi)
-					pi.is_caught = true
-					pi.lies = false
+					_pulled(pi)
 					_move_to_dynamic(pi)
 			var phase: float = pi.phase if pi != null else float(_phase.get(item, 0.0))
 			var is_panel := pi == null and _panels.has(item)

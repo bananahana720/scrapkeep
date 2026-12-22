@@ -39,6 +39,8 @@ func _field() -> Field:
 	var field := Field.new()
 	root.add_child(field)
 	field.setup()
+	if "plant_never_lands" in OS.get_cmdline_user_args():
+		field.ground_looks_per_step = 0
 	return field
 
 
@@ -48,8 +50,6 @@ func _smash(field: Field, at: Vector3, ball: Vector3) -> void:
 	rng.seed = 5
 	field.drop(at, SCRAP, rng)
 	field.drop_cogs(at, COGS)
-	if "plant_never_lands" in OS.get_cmdline_user_args():
-		field._looks.pop_back()
 
 
 func _run_for(field: Field, ball: Vector3, seconds: float, hz: int) -> Array:
@@ -65,16 +65,15 @@ func _run_for(field: Field, ball: Vector3, seconds: float, hz: int) -> Array:
 # How far the underside of each piece is above the ground below it.
 func _clearances(field: Field) -> Array:
 	var out := []
-	for item in field._items:
-		var bottom: float = item.position.y + field._flight(item).y * float(field._in_flight(item)) + item.mesh.get_aabb().position.y
-		out.append(bottom - _ground(item.position))
+	for piece in field.loose():
+		out.append(piece.at.y - piece.under - _ground(piece.at))
 	return out
 
 
 func _spots(field: Field) -> Array:
 	var out := []
-	for item in field._items:
-		out.append(item.position.snappedf(0.001))
+	for piece in field.loose():
+		out.append(piece.rest.snappedf(0.001))
 	return out
 
 
@@ -90,7 +89,9 @@ func _lands(name: String, at: Vector3, ball: Vector3, hz: int) -> Array:
 		gaps.all(func(gap): return absf(gap) < 0.1), "gaps %.2f to %.2f m" % [gaps.min(), gaps.max()])
 	var way := Vector3(at.x - ball.x, 0.0, at.z - ball.z).normalized()
 	t.check("%s: none comes back over the ball's side (%d Hz)" % [name, hz],
-		field._items.all(func(item): return (item.position - at).dot(way) > 0.0))
+		field.loose().all(func(piece): return (piece.rest - at).dot(way) > 0.0))
+	t.check("%s: what lies about is not marked to shine (%d Hz)" % [name, hz],
+		field.loose().all(func(piece): return not piece.shines))
 	var spots := _spots(field)
 	field.free()
 	return spots
@@ -119,7 +120,7 @@ func _stays(name: String, at: Vector3) -> void:
 	_smash(field, at, ball)
 	_run_for(field, ball, 0.6, 90)
 	t.check("%s: the pieces stay at the machine's height" % name,
-		field.airborne() == 0 and field._items.all(func(item): return is_equal_approx(item.position.y, at.y + 1.2)))
+		field.airborne() == 0 and field.loose().all(func(piece): return is_equal_approx(piece.rest.y, at.y + Field.FALL_FROM)))
 	_pays(name, field)
 
 
@@ -128,9 +129,9 @@ func _pays(name: String, field: Field) -> void:
 	var taken := 0
 	var cogs := 0
 	var guard := 0
-	while not field._items.is_empty() and guard < 200:
+	while not field.loose().is_empty() and guard < 200:
 		guard += 1
-		var paid := _run_for(field, field._items[0].global_position, 0.1, 90)
+		var paid := _run_for(field, field.loose()[0].rest, 0.1, 90)
 		taken += paid[0]
 		cogs += paid[1]
 	t.eq("%s: every unit is paid once" % name, [taken, cogs], [SCRAP, COGS])
@@ -141,8 +142,11 @@ func _pulled_in_flight() -> void:
 	var field := _field()
 	var ball := Vector3(-3.0, 1.0, 0.0)
 	_smash(field, Vector3(0.0, 1.0, 0.0), ball)
-	var first := _run_for(field, ball, 1.0 / 90.0, 90)
-	var caught := field._items.filter(func(item): return item.is_caught).size()
+	var tick := Engine.physics_ticks_per_second
+	var first := _run_for(field, ball, 1.0 / tick, tick)
+	var caught := field.loose().filter(func(piece): return piece.caught).size()
+	t.check("what jumps to the ball is marked to shine",
+		field.loose().all(func(piece): return piece.shines == piece.caught))
 	t.check("a piece still flying is already pulled", caught + first[0] + first[1] == SCRAP + COGS, "%d caught" % caught)
 	var rest := _run_for(field, ball, 1.0, 90)
 	t.eq("and all of them arrive", [first[0] + rest[0], first[1] + rest[1]], [SCRAP, COGS])
