@@ -4,6 +4,7 @@ extends RefCounted
 # colour, energy, reach, throws shadows, and for a lamp that points somewhere the point it lights and how wide.
 
 const Ground := preload("res://src/world/camp_ground.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const ROWS := [
 	{"place": "fire", "at": Vector3(0.0, 2.3, 0.0), "color": Color("ff8a3a"), "energy": 7.0, "range": 26.0, "shadow": true, "flicker": 0.16},
@@ -63,4 +64,5 @@ func flicker(clock: float, live: bool) -> void:
 		var share := float(light.get_meta("flicker"))
 		if share > 0.0:
 			var flare := sin(clock * 11.3) * 0.45 + sin(clock * 17.9 + 1.0) * 0.35 + sin(clock * 5.1) * 0.2 if live else 0.0
-			light.light_energy = float(light.get_meta("energy")) * (1.0 + share * flare)
+			var energy := float(light.get_meta("energy"))
+			light.light_energy = FlashGuard.spike(energy, energy * (1.0 + share * flare))
