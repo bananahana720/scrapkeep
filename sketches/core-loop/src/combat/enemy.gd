@@ -939,7 +939,7 @@ func _step_press(delta: float) -> Vector3:
 func _forced_stride(stride: Vector3, pressed: Vector3) -> Vector3:
 	if _reel_left > 0.0 and not _braced():
 		stride = Vector3.ZERO
-	return stride * (1.0 - minf(1.0, pressed.length() / EventKinds.PRESS_CAP)) + pressed
+	return stride * (1.0 - minf(1.0, pressed.length() / EventKinds.PRESS_STOPS_WALK)) + pressed
 
 
 func flash() -> void:

@@ -250,6 +250,8 @@ const FORCE_CLASS := [
 # Added-up shots stay under every speed that breaks an attack, and far under any ram or slam.
 const PRESS_CAP := 3.0
 const PRESS_DECAY := 5.0
+# Pressed this hard, a machine takes no step of its own.
+const PRESS_STOPS_WALK := 1.8
 const IMPACT_STOPS := ["none", "hit", "heavy"]
 const IMPACT_REACTS := ["flinch", "stagger", "launch", "reel"]
 const IMPACT_FALLBACK := {"knock": 0.0, "lift": 0.0, "stop": "hit", "shake": 0.1, "react": "flinch"}
