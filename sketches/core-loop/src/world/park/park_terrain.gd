@@ -13,6 +13,8 @@ const PylonBite := preload("res://src/world/pylon_bite.gd")
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ThreadGuard := preload("res://src/core/thread_guard.gd")
+const Rubble := preload("res://src/world/park/rubble.gd")
+const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const GROUND_FLOOR_ID := 0
 const GROUND_STRATA_ID := 1
 const GROUND_FLOOR_METRES := 5.0
@@ -105,6 +107,7 @@ var _sunk := []
 var _surface_slots := PackedByteArray()
 var _deck: Dictionary
 var _regions: Array = []
+var _skin: CliffSkin
 var _collision_tiles: Array[CollisionTile] = []
 # Loading, surface building and Jolt preparation can all be interrupted by a stage switch.
 class BuildCancel extends RefCounted:
@@ -335,7 +338,7 @@ static func build_region_maps(id: String, map: RefCounted) -> Dictionary:
 
 
 func is_ready() -> bool:
-	return phase == Phase.READY
+	return phase == Phase.READY and (_skin == null or _skin.is_ready())
 
 
 static func make_render(parent: Node, label: String, id := "", ahead := "") -> Node3D:
@@ -346,6 +349,8 @@ static func make_render(parent: Node, label: String, id := "", ahead := "") -> N
 	node.visible = false
 	var material: Object = ClassDB.instantiate("Terrain3DMaterial")
 	material.auto_shader = true
+	# No endless flat plane past the last region. Real land stands there (far_land.gd).
+	material.world_background = 0
 	# Terrain3D rewrites its live shader even for a disabled override.
 	# Attach the next floor's shader before the slot has any pipelines.
 	if not ahead.is_empty() and not _generated_shader_code.is_empty():
@@ -439,6 +444,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	elif material.shader_override_enabled:
 		material.shader_override_enabled = false
 	material.set_shader_param("noise_texture", EROSION_TILE if banks != null else patch_noise())
+	material.set_shader_param("cliff_mask", CliffSkin.mask(id) if banks != null and CliffSkin.has_bake(id) else null)
 
 
 static func _override_shader(material: Object, banks: ShaderInclude, keep_enabled: bool) -> Shader:
@@ -461,9 +467,11 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	# A concave bank can rise between a legal lens position and the pod,
 	# especially when looking up from below. Cut only rays through the
 	# sphere, only before the closest approach. Keep its floor and shadow.
-	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\n")
+	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nuniform sampler2D cliff_mask : filter_linear, repeat_disable, hint_default_black;\n")
 	var fragment := code.find("{", code.find("void fragment()"))
 	code = code.insert(fragment + 1, """
+	// Steep rock is drawn by cliff_skin.gd, see CliffShape.Ground.mask().
+	if (texture(cliff_mask, (v_vertex.xz + 801.0) / 1602.0).r * 255.0 > 220.0) { discard; }
 	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
 		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
 		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
@@ -547,6 +555,11 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 			RenderingServer.frame_pre_draw.connect(_align_on_cut)
 	baked = has_bake(id)
 	name = "Ground"
+	if terrain3d != null and CliffSkin.has_bake(id):
+		hang_rock(id, threaded)
+		var stones := Rubble.new()
+		add_child(stones)
+		stones.start(id, threaded)
 	_regions.resize(REGION_COUNT)
 	_collision_tiles.resize(COLLISION_PIECES)
 	_build = _make_build_state()
@@ -613,9 +626,18 @@ func _start_build(tasks: int) -> void:
 	_group = WorkerThreadPool.add_group_task(_build_piece_state.bind(_build), PIECES, workers, tasks < 0, "park_terrain build %s" % map_id)
 
 
+func hang_rock(map_id: String, threaded: bool) -> CliffSkin:
+	_skin = CliffSkin.new()
+	add_child(_skin)
+	_skin.start(map_id, threaded)
+	return _skin
+
+
 func finish() -> void:
 	while phase != Phase.IDLE and phase != Phase.READY:
 		_pump(true)
+	if _skin != null:
+		_skin.finish()
 
 
 func _ready() -> void:

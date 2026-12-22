@@ -1,30 +1,30 @@
 {
-  "bake_sha256": "3dc3d92ae6961b674bed8368441ee266593e4325fa6047363bae53ef46cecc28",
+  "bake_sha256": "7a5d2fa8ce4a4b8047b9f8ffd56ee68e157c09e17b3ad2b2dbf9a74900bd1f75",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 986196,
-  "edges": 300135,
+  "bytes": 992363,
+  "edges": 300093,
   "files": {
-    "deposits.bin": "61a6cff10a7a12072deb41480987ca0cc8af613629178327c898a12d64b71156"
+    "deposits.bin": "62689685739a3f877c2f2ffd52cb197288c776314e77bf0ae6f7c66359f7e341"
   },
   "first_failed": "",
   "flags": {
     "deck": 327,
-    "door_ok": 39919,
-    "line": 387,
+    "door_ok": 39910,
+    "line": 396,
     "open": 40630,
-    "sight_ok": 8766,
+    "sight_ok": 8350,
     "under": 0
   },
-  "full_visit_m": 2005,
-  "full_visit_ratio": "1.402",
-  "graph_sha256": "fc275c1b90df7a6d84bec81a4605d9e8b422beb68776ef88fcf7f486aa27f6bc",
+  "full_visit_m": 2003,
+  "full_visit_ratio": "1.401",
+  "graph_sha256": "c8fb9f0dab8776ef9987c082c734cd660907112e7e9f85e993ee2287cada5ad2",
   "line_errors": [],
   "line_path_nodes": 134,
   "longest_est_m": 5559,
   "map": "park_flume",
   "nodes": 40728,
-  "park_sha256": "2af11e8e0c60646c9879940ebda766044deed70f5c16af6f79453d184b68316b",
+  "park_sha256": "1489ffef835f5f4895d0154e6e531763002ba2ca0f30f0fcd0c2136af074c971",
   "pockets": [
     {
       "clear_ring": [],
@@ -224,7 +224,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.402
+      "value": 1.401
     }
   ],
   "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
@@ -476,14 +476,14 @@
         "name": "weir_deck",
         "on_route": true,
         "rank": 0,
-        "viable": true
+        "viable": false
       }
     ],
     "count": 132,
     "crossings": {
-      "drop": 61,
+      "drop": 62,
       "ride": 51,
-      "walk": 235
+      "walk": 234
     },
     "hidden": [
       {

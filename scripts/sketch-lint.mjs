@@ -278,6 +278,11 @@ export const LIGHT_OWNERS = {
     sites: 1,
     owner: "ending screen, directional, after the last stage",
   },
+  "src/presentation/ending_stage.gd": {
+    sites: 3,
+    owner:
+      "the ending screen's own SubViewport world, never under a stage and freed whole with the screen",
+  },
   "src/dev/dev_turntable.gd": {
     sites: 3,
     owner: "dev console studio rig, directional key/fill/rim, session-lived under DevConsole",
@@ -296,7 +301,7 @@ export const LIGHT_OWNERS = {
   },
   "src/world/terrain.gd": { sites: 1, owner: "the world sun, session-lived" },
   "src/world/camp_hub.gd": {
-    sites: 1,
+    sites: 2,
     owner: "the camp hub's root under the game node, session-lived and hidden outside the walk",
   },
   "src/presentation/arena_waking_dress.gd": {
@@ -615,8 +620,8 @@ export const ID_COMPARE_LEGACY = {
   "src/presentation/world_look.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
   "src/ui/class_preview.gd": { sites: 10, why: "pre-MG-16 pilot match arms" },
   "src/ui/ending_sequence.gd": {
-    sites: 7,
-    why: "pre-MG-16 pilot ending branches and park prefix checks",
+    sites: 2,
+    why: "pre-MG-16 pilot branch for the quiet gun and park prefix check for the picture order",
   },
   "src/world/director.gd": { sites: 2, why: "pre-MG-16 park prefix checks" },
   "src/world/terrain.gd": { sites: 2, why: "pre-MG-16 park prefix checks" },
@@ -1230,7 +1235,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/ui/boss_plate.gd:reduced_motion",
   "src/ui/caller_tile.gd:reduced_motion",
   "src/ui/class_card.gd:reduced_motion",
-  "src/ui/ending_sequence.gd:_highdraft_skies",
   "src/ui/field_notes.gd:CONTROLS",
   "src/ui/icons.gd:_cache",
   "src/ui/icons.gd:_from_file",

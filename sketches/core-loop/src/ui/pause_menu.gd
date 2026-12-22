@@ -22,6 +22,7 @@ const FADE_OUT := 0.12
 const WIDTH := 500.0
 const ROWS := [
 	{"id": "resume", "key": "key_p", "words": "Resume"},
+	{"id": "head_home", "key": "key_h", "words": "Head home"},
 	{"id": "restart", "key": "key_n", "words": "New run"},
 	{"id": "notes", "key": "key_tab", "words": "Field notes"},
 	{"id": "radio", "key": "key_v", "words": "Radio"},
@@ -246,6 +247,7 @@ func open() -> void:
 		game.toggle_pause()
 	game.capture_mouse(false)
 	sync_glyphs(true)
+	_show_head_home()
 	_show_build()
 	_show_radio()
 	_show_breath()
@@ -293,6 +295,11 @@ func confirm(id: String) -> void:
 	match id:
 		"resume":
 			close()
+		"head_home":
+			# The ride after the win is the player's to end; nothing in it runs a clock.
+			if game.flow.state == game.flow.LAP:
+				close()
+				game.flow.lap.leave()
 		"restart":
 			if _restart_shut():
 				return
@@ -367,6 +374,11 @@ func step_arm(delta: float) -> void:
 		_disarm()
 
 
+# Only the ride after the win has a way home to offer.
+func _show_head_home() -> void:
+	_rows["head_home"].visible = game.flow.state == game.flow.LAP
+
+
 func _enter_settings() -> void:
 	_in_settings = true
 	if _menu_frame != null:
@@ -389,6 +401,7 @@ func _leave_settings(focus_settings: bool) -> void:
 	for id in _order:
 		_rows[id].visible = true
 	build_read.visible = true
+	_show_head_home()
 	_show_breath()
 	if focus_settings:
 		_rows["settings"].grab_focus()
@@ -542,6 +555,9 @@ func _menu_key(event: InputEvent) -> bool:
 		match code:
 			KEY_N:
 				press("restart")
+				return true
+			KEY_H:
+				press("head_home")
 				return true
 			KEY_G:
 				press("settings")

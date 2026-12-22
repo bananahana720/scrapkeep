@@ -154,8 +154,8 @@ const MENU_MODULES_FRAMES_APART := 2
 
 
 const RESTART_HOLD := 0.5
-const GATE_OUT := 9.0
-const GATE_UP := 15.0
+const GATE_OUT := 34.0
+const GATE_UP := 12.0
 const HIT_STOP_MIN := 0.035
 const HIT_STOP_MAX := 0.08
 const HIT_STOP_SCALE := 1.0
@@ -1293,6 +1293,8 @@ func _step_menu_modules_later() -> void:
 			if ResourceLoader.load_threaded_request(next_path, "", false) == OK:
 				_bg_inflight = next_path
 				break
+	if _gameplay_ready and _menu_step >= MENU_STEPS and flow != null and flow.state_name() == "title" and camp_hub != null and _bg_inflight.is_empty():
+		camp_hub.build_a_little()
 	if not _gameplay_ready or _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
 	if get_tree().root.get_node_or_null("Boot") != null:
@@ -2096,8 +2098,9 @@ func _fire_gate() -> void:
 	var out: Vector3 = camp_hub.zone_position("gate") - camp_hub.root.global_position
 	out.y = 0.0
 	out = out.normalized() if out.length() > 0.01 else Vector3.FORWARD
+	camp_hub.gate.fire()
 	player.set_frozen(false)
-	player.set_velocity_now(out * GATE_OUT + Vector3.UP * GATE_UP)
+	player.set_velocity_now(out * maxf(GATE_OUT, player.planar_velocity().length()) + Vector3.UP * GATE_UP)
 	_launch_whoosh()
 
 
@@ -2611,6 +2614,10 @@ func screen_key(key: int) -> bool:
 			if summary_shut():
 				if summary_latched:
 					screens.latch_pressed()
+				return true
+			if flow.supper_due:
+				if key == KEY_SPACE or key == KEY_ENTER:
+					flow.go_to_supper()
 				return true
 			if key == KEY_K or key == KEY_ESCAPE:
 				screens.open_camp_from_summary()

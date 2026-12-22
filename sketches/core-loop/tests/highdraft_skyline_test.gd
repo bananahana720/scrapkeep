@@ -6,6 +6,8 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Scenery := preload("res://src/presentation/highdraft_scenery.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+## The park's ground ends at 800 m. Past it stands the real land of far_land.gd.
+const RIM_M := 850.0
 
 var t := T.new("highdraft_skyline_test")
 
@@ -42,6 +44,7 @@ func _run() -> void:
 		var obstructions := []
 		var batches := 0
 		var silhouettes := 0
+		var beyond := PackedStringArray()
 		for label in ["HangingMesas", "WindNeedles", "WindCollectors"]:
 			var view := valley.get_node_or_null(label) as Node3D
 			if not t.check("%s %s stand in the valley, independent of the moving sky" % [park, label],
@@ -54,10 +57,16 @@ func _run() -> void:
 					silhouettes += formation.multimesh.instance_count
 					t.eq(label + " batches every placement", formation.multimesh.instance_count, placements.size())
 					for pose: Transform3D in placements:
+						if label != "WindCollectors" and Vector2(pose.origin.x, pose.origin.z).length() > RIM_M:
+							beyond.append(str(pose.origin))
 						obstructions.append_array(_blocked(map, pose * formation.multimesh.mesh.get_aabb()))
 				else:
+					if label != "WindCollectors" and Vector2(formation.position.x, formation.position.z).length() > RIM_M:
+						beyond.append(str(formation.position))
 					obstructions.append_array(_blocked(map, formation.transform * formation.mesh.get_aabb()))
-		t.check(park + " groups distant spires without losing the skyline", silhouettes >= 32 and batches * 2 <= silhouettes)
+		# Past the rim real land takes over (far_land.gd), so only spires over the park are left to group.
+		t.check(park + " groups its hanging spires", silhouettes >= 18 and batches * 3 <= silhouettes * 2, "%d spires in %d batches" % [silhouettes, batches])
+		t.check(park + " hangs no paper rock beyond its rim", beyond.is_empty(), ", ".join(beyond))
 		t.check("%s keeps the landmark, updrafts, lifts and cables clear" % park, obstructions.is_empty(), str(obstructions))
 		var kites := valley.get_node_or_null("SalvageFlight") as MultiMeshInstance3D
 		t.check("%s carries a fleet beyond both sides of the first crossing" % park, kites != null
