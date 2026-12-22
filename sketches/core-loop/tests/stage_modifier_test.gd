@@ -234,7 +234,11 @@ func _draws(stage: int) -> void:
 		t.check(label + ": Surplus Yard draws more pockets", counts.surplus > counts.base, "%d against %d over %d seeds" % [counts.surplus, counts.base, DRAW_SEEDS])
 	if Modifier.slots(_row("lean"), stage, authored) < Modifier.base_slots(stage, authored):
 		t.check(label + ": Lean Haul draws fewer pockets", counts.lean < counts.base, "%d against %d" % [counts.lean, counts.base])
-	t.check(label + ": Far Haul pockets sit only on the farthest anchors", far_ok and far_n > 0, "%d pockets, %d far anchors of %d" % [far_n, far_set.size(), prepared.anchors.size()])
+	if Modifier.has_far_rooms(map):
+		t.check(label + ": Far Haul pockets sit only on the farthest anchors", far_ok and far_n > 0, "%d pockets, %d far anchors of %d" % [far_n, far_set.size(), prepared.anchors.size()])
+	else:
+		var promised := range(PICK_SEEDS).any(func(s): return Modifier.pick(s, stage, authored, true, null, false).get("far", false))
+		t.check(label + ": a park without outer rooms never promises them", far_set.is_empty() and not promised, "%d far anchors" % far_set.size())
 	if base_n > 0 and far_n > 0:
 		t.check(label + ": Far Haul pockets sit farther off the line", far_sum / far_n > base_sum / base_n, "mean %.0f m against %.0f m" % [far_sum / far_n, base_sum / base_n])
 	print("%s: pockets over %d seeds base %d, surplus %d, lean %d, far %d" % [label, DRAW_SEEDS, counts.base, counts.surplus, counts.lean, far_n])
@@ -283,6 +287,11 @@ func _step(row: Dictionary, map, prepared: Dictionary) -> Dictionary:
 	return {"trace": trace, "tuning_same": _snapshot(tuning) == before}
 
 
+func _expected(game, s: int, stage: int) -> Dictionary:
+	var map = game.ctx.terrain.map_for(stage)
+	return Modifier.pick(s, stage, Modifier.authored(map), true, null, Modifier.has_far_rooms(map))
+
+
 # A park game enters stages 1 to 6 for three run seeds. On every entry the activities' applied row
 # equals the pick, the stage card shows its memo (the caption, or a nominal Foreman line when none
 # rolled), and the card shown at launch for the next stage in the world carries the same memo. A retry keeps the row.
@@ -319,7 +328,7 @@ func _runtime() -> void:
 		game.run.run_seed = s
 		game.run.pocket_draw_cache = {}
 		for stage in range(1, Park.COUNT + 1):
-			var expected := Modifier.pick(s, stage, Modifier.authored(game.ctx.terrain.map_for(stage)))
+			var expected := _expected(game, s, stage)
 			hud.launch_card.visible = false
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
 			await physics_frame
@@ -342,7 +351,7 @@ func _runtime() -> void:
 			if next <= game.ctx.stages.last_of(game.ctx.stages.world_of(stage)):
 				hud.launch_card.visible = false
 				hud._on_launched(Vector3.ZERO)
-				launch_ok = launch_ok and hud.launch_card.line == Modifier.memo(s, next, Modifier.pick(s, next, Modifier.authored(game.ctx.terrain.map_for(next))))
+				launch_ok = launch_ok and hud.launch_card.line == Modifier.memo(s, next, _expected(game, s, next))
 	t.eq("every stage entry shows the applied modifier on its card", shown_ok, entries)
 	t.check("the runtime saw modifiers applied", applied > 0, "%d of %d entries" % [applied, entries])
 	t.check("the launch card for the next stage carries its modifier", launch_ok)
