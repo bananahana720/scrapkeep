@@ -49,15 +49,22 @@ static func grate(offset: float, speed: float) -> Dictionary:
 		[0.0, 590.0]])
 
 
-## Up the kicker on the crest and along the high road.
+## A boost into the kicker on the crest, then along the high road.
 static func high(offset: float, speed: float) -> Dictionary:
+	var out := short(offset, speed)
+	out["via"][6] = [121.0, 496.0, {"boost": true, "within": 18.0}]
+	return out
+
+
+## The high road's keys without the boost: the kicker is not reached and the ball rides on below.
+static func short(offset: float, speed: float) -> Dictionary:
 	return _from_lip(offset, speed, [[121.0, 420.0], [121.0, 466.0], [121.0, 496.0],
 		[121.0, 538.0, {"follow": true}], [110.0, 562.0], [85.0, 576.0], [0.0, 590.0]])
 
 
 ## Every way from every lane, and the one line of each skill that a test can name.
 static func all() -> Dictionary:
-	var ways := {"over": over, "through": through, "boost": boost, "grate": grate, "high": high}
+	var ways := {"over": over, "through": through, "boost": boost, "grate": grate, "high": high, "short": short}
 	var out := {}
 	for way: String in ways:
 		for x in OFFSETS:
