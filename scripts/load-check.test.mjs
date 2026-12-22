@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
+  budgetSeconds,
   buildShadow,
   passed,
   readErrors,
@@ -123,4 +124,9 @@ test("a full load that ran out of time is not a pass", () => {
   assert.match(render(short, 900), /500 scripts not read/);
   assert.equal(passed({ ...short, loaded: 900 }), true);
   assert.equal(passed({ ...short, all: false }), true);
+});
+
+test("a change with a thousand users is given the time to reach the last one", () => {
+  assert.ok(budgetSeconds(31, 1199) >= 1230 * 0.06, "a busy PC must reach the last user");
+  assert.equal(budgetSeconds(1, 3), 22);
 });

@@ -150,6 +150,10 @@ export function readErrors(log) {
   return causes.length ? causes : errors;
 }
 
+// quirk: a script loads in about 30 ms on a busy PC; a change to a core file has over 1000 users.
+export const budgetSeconds = (changed, users) =>
+  BUDGET_S + Math.ceil(changed / 4) + Math.ceil(users / 20);
+
 export function loadCheck(
   root,
   { changed, all = false, sketch = DEFAULT_SKETCH, godot = resolveGodotBinary(), budget },
@@ -190,7 +194,7 @@ export function loadCheck(
       steps.push({ load: bundle(group, `users_${at}`), scripts: group.length });
     }
     writeFileSync(listFile, steps.map((step) => step.load).join("\n"));
-    const seconds = budget ?? (all ? ALL_BUDGET_S : BUDGET_S + Math.ceil(first.length / 4));
+    const seconds = budget ?? (all ? ALL_BUDGET_S : budgetSeconds(first.length, rest.length));
     const ran = spawnSync(
       godot,
       ["--headless", "--audio-driver", "Dummy", "--path", shadow, "-s", `res://${LOADER}`].concat([
