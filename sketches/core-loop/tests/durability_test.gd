@@ -305,7 +305,7 @@ func _armor_game_checks() -> void:
 	run.remove_part("scrap_geyser")
 	build.recompute()
 	build.bus.clear()
-	# A hit spills clusters into the field and the HUD's armour gauge flashes.
+	# A hit spills clusters into the field and the gauge on the HUD loses plates.
 	var spill_from: float = run.mass
 	var hull_from: float = run.hp
 	run.damage(10.0, "test")
@@ -314,10 +314,9 @@ func _armor_game_checks() -> void:
 			and is_equal_approx(hull_from - run.hp, (spill_from - run.mass) / run.scrap_per_hp),
 		"mass %.0f -> %.0f, %d clusters worth %d, hull %.0f" % [spill_from, run.mass, build.scrap.recovery_count(), build.scrap.recovery_value(), run.hp])
 	# Mass lost to the hit above must not lower the hull ceiling at the next recompute.
-	_check("hud armour readout", _game.hud._armor.visible and _game.hud._armor_flash > 0.0 and _game.hud._armor.label.ends_with("%")
-			and _game.hud._armor.fraction > 0.0,
-		"armour gauge visible %s, flash %.2f, bar %.2f, label \"%s\"" % [_game.hud._armor.visible, _game.hud._armor_flash,
-			_game.hud._armor.fraction, _game.hud._armor.label])
+	_game.hud._process(0.2)
+	_check("hud armour readout", _game.hud._health.armour > 0.0 and _game.hud._health.armour < 1.0,
+		"plates left on the gauge's rim %.2f" % _game.hud._health.armour)
 	# Wear runs only in grounded stage play: not in flight, not paused.
 	var flow = _game.flow
 	_game.player.state.grounded = true
@@ -459,8 +458,8 @@ func _off_game_checks() -> void:
 		"12 damage: hp %.0f -> %.0f, mass %.0f untouched, no spill" % [hp_before, run.hp, run.mass])
 	_check("off: heft", is_equal_approx(run.heft(), 1.0 + run.mass / 450.0 + 0.2), "heft %.4f counts the part" % run.heft())
 	var bottom: Array = hud.piece_rects()["bottom"]
-	_check("off: hud", not hud._armor.visible and bottom.size() == 5 and not bottom.has(hud._rect_of(hud._armor)),
-		"armour gauge hidden and unlisted, %d bottom pieces (ability bar, health, speed, cog wallet, chain counter)" % bottom.size())
+	_check("off: hud", hud._health.armour < 0.0 and bottom.size() == 4,
+		"no armour plates on the gauge, %d bottom pieces (ability bar, gauge, cog wallet, chain counter)" % bottom.size())
 	_game.build._step_armor(_game.player.ball_position(), 60.0)
 	_game.run_log._write("lost")
 	var line := _last_line(_game.run_log.storage_dir.path_join("runs.ndjson"))

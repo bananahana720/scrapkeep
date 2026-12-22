@@ -75,9 +75,9 @@ Surface high_ground(vec3 p, vec3 n) {
 	float chips = smoothstep(0.415, 0.47, soil + 0.05 * (grit - 0.5) + 0.30 * smoothstep(0.35, 0.05, tops.b) * (1.0 - bare));
 	chips = max(chips, 0.9 * (1.0 - smoothstep(1.0, 5.0, field.g)) * smoothstep(0.3, 0.6, fine));
 	if (chips > 0.0) {
-		WorldScan loose = high_flat(HIGH_CHIPS, p.xz, dx, dy, 3.0, mid);
-		loose.ah.rgb *= vec3(1.55, 1.48, 1.40);
-		s = world_blend(s, loose, chips);
+		WorldScan scree = high_flat(HIGH_CHIPS, p.xz, dx, dy, 3.0, mid);
+		scree.ah.rgb *= vec3(1.55, 1.48, 1.40);
+		s = world_blend(s, scree, chips);
 	}
 	float turf = smoothstep(0.462, 0.535, soil + 0.045 * (grit - 0.5) + 0.10 * (s.ah.a - 0.5) * (1.0 - chips));
 	if (turf > 0.0) {

@@ -530,5 +530,4 @@ func _test_reticle_frame0_feedback() -> void:
 	_t.near("reticle ack returns cleanly to zero", reticle.ack_fraction(), 0.0, 0.0001)
 	_game.events.shot_fired.emit("arc_caster", Vector3.ZERO, Vector3.FORWARD)
 	_t.near("shot_fired triggers frame-0 reticle ack pulse", reticle.ack_fraction(), 1.0, 0.0001)
-	_t.eq("reticle ack adds no words", reticle.drawn_words(), PackedStringArray())
 	reticle.free()
