@@ -19,6 +19,7 @@ const NOT_KEPT := {
 	"scrap_per_hp": "a rule set when the run is set up",
 	"wear_on": "a rule set when the run is set up",
 	"mitigation": "worked out from the parts",
+	"armour_share": "worked out from the parts; run_continue_warden_test takes the shell that changes it",
 	"brace_hook": "wiring", "deflect_hook": "wiring", "ward_hook": "wiring", "death_save_hook": "wiring", "defend_hook": "wiring",
 	"ride_hook": "wiring", "ride_out_hook": "wiring", "fight_scale_hook": "wiring", "fight_at_hook": "wiring", "taken_hook": "wiring", "won_hook": "wiring",
 	"_parts_ref": "wiring", "_id_rng": "names new runs, never this one",

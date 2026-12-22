@@ -49,7 +49,7 @@ func _run() -> void:
 			"window":
 				game.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 			"pause":
-				game.pause_menu.open()
+				game.get_node("PauseMenu").open()
 				paused = false
 			"title":
 				game.flow.show_title()
