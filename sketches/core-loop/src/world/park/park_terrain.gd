@@ -326,12 +326,18 @@ static func make_render(parent: Node, label: String, id := "") -> Node3D:
 	node.mesh_lods = MESH_LODS
 	node.mesh_size = MESH_SIZE
 	node.visible = false
+	# Configure the shader before the first mesh. Replacing the default
+	# shader on tree entry waits for all its outstanding surface builds.
+	var material: Object = ClassDB.instantiate("Terrain3DMaterial")
+	material.auto_shader = true
+	# Setting a material also creates an empty in-memory asset list.
+	# Terrain3D otherwise tries to reload that list from an empty path.
+	node.free_editor_textures = false
+	node.material = material
 	parent.add_child(node)
 	node.collision.mode = COLLISION_DISABLED
 	node.region_size = REGION_SIZE
 	node.vertex_spacing = VERTEX_SPACING
-	var material: Object = node.material
-	material.auto_shader = true
 	material.set_shader_param("auto_base_texture", GROUND_STRATA_ID)
 	material.set_shader_param("auto_overlay_texture", GROUND_FLOOR_ID)
 	material.set_shader_param("auto_slope", 1.0)
