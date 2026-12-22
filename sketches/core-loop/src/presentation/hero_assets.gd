@@ -455,8 +455,7 @@ func material(slot: String, tint := Color.WHITE) -> Material:
 		return _materials[key]
 	if slot == "glass":
 		var glass := ShaderMaterial.new()
-		var shader := Shader.new()
-		shader.code = """shader_type spatial;
+		glass.shader = _paint_shader("glass", """shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 void fragment() {
 	float edge = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 3.0);
@@ -467,8 +466,7 @@ void fragment() {
 	ROUGHNESS = 0.32;
 	SPECULAR = 0.08 + edge * 0.5;
 }
-"""
-		glass.shader = shader
+""")
 		glass.resource_name = slot
 		_materials[key] = glass
 		return glass
@@ -1120,8 +1118,7 @@ func kest_fuse_material(bright: bool) -> ShaderMaterial:
 	if _materials.has(key):
 		return _materials[key]
 	var mat := ShaderMaterial.new()
-	var shader := Shader.new()
-	shader.code = """shader_type spatial;
+	mat.shader = _paint_shader("kest_fuse", """shader_type spatial;
 uniform vec4 class_color : source_color = vec4(1.0);
 uniform float strength = 0.5;
 instance uniform float fuse_glow = 0.2;
@@ -1134,8 +1131,7 @@ void fragment() {
 	float glow = fuse_loaded && tip_side < 0.0 ? 0.0 : fuse_glow;
 	EMISSION = class_color.rgb * strength * glow;
 }
-"""
-	mat.shader = shader
+""")
 	mat.resource_name = key
 	mat.set_shader_parameter("class_color", ClassDef.KEST_COLOR)
 	mat.set_shader_parameter("strength", READY_EMIT if bright else 0.5)

@@ -202,21 +202,27 @@ func map_for(index: int) -> RefCounted:
 	return maps[_index(index)]
 
 
-func build(parent: Node3D, threaded_first := false) -> void:
+func build(parent: Node3D, threaded_first := false, staged := false) -> void:
 	_parent = parent
 	_threaded_first = threaded_first
 	_build_sky(parent)
 	_pad_rows()
 	if _is_park.has(true) and parent.is_inside_tree():
 		for n in mini(2, _is_park.count(true)):
+			if staged:
+				await parent.get_tree().process_frame
 			_render.append(ParkTerrain.make_render(parent, "ParkRender%d" % (n + 1)))
 			_render_owner.append(-1)
+	if staged:
+		await parent.get_tree().process_frame
 	for i in maps.size():
 		if _worlds[i] == _worlds[0] and (not _is_park[i] or i == 0):
 			if _is_park[i] and threaded_first and worker_builds():
 				_build_park_stage(i, true)
 			else:
 				_build_stage(i)
+	if staged:
+		await parent.get_tree().process_frame
 	_prewarm_next_park()
 
 

@@ -88,11 +88,15 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	vfx = Vfx.new()
 	add_child(vfx)
-	vfx.setup(ctx)
+	await vfx.setup(ctx, staged)
+	if staged:
+		await get_tree().process_frame
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
+	if staged:
+		await get_tree().process_frame
 	if ctx.events != null and ctx.events.has_signal("stage_entered"):
 		ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
 			var w := int(ctx.stages.world_of(stage)) if ctx.stages != null and ctx.stages.has_method("world_of") else 1
@@ -105,7 +109,9 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	player_fx = PlayerFx.new()
 	add_child(player_fx)
-	player_fx.setup(ctx, vfx)
+	await player_fx.setup(ctx, vfx, staged)
+	if staged:
+		await get_tree().process_frame
 	audio.hit_on_beat.connect(player_fx.on_beat_hit)
 	line_view = LineView.new()
 	add_child(line_view)
@@ -113,6 +119,8 @@ func setup(ctx_ref, staged := false) -> void:
 		line_view.setup(ctx.player, ctx.camera.cam, ctx.events, ctx.spawner.relic_swaps.active_vfx_snapshot().chords)
 	juice.audio = audio
 	juice.vfx = vfx
+	if staged:
+		await get_tree().process_frame
 	status_marks = StatusMarks.new()
 	add_child(status_marks)
 	status_marks.setup(ctx, vfx)
@@ -132,6 +140,8 @@ func setup(ctx_ref, staged := false) -> void:
 	var companion_body := CompanionBody.new()
 	add_child(companion_body)
 	companion_body.setup(ctx)
+	if staged:
+		await get_tree().process_frame
 	title_stage = TitleStage.new()
 	add_child(title_stage)
 	await title_stage.setup(ctx, staged)

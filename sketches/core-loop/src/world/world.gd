@@ -115,12 +115,14 @@ var _home_enemy_map := {}
 var _home_alive_scans := 0
 
 
-func setup(ctx_ref) -> void:
+func setup(ctx_ref, staged := false) -> void:
 	ctx = ctx_ref
 	name = "World"
 	terrain = Terrain.new(ctx.stages)
 	terrain.publish = ctx.events.world_fact.emit
-	terrain.build(ctx.root, ctx.root.get("ground_behind_menu") == true)
+	await terrain.build(ctx.root, ctx.root.get("ground_behind_menu") == true, staged)
+	if staged:
+		await get_tree().process_frame
 	ctx.terrain = terrain
 	_wire_terrain()
 	flood = Flood.new()
