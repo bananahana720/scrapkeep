@@ -1,14 +1,17 @@
 extends SceneTree
+# smoke: fixed-fps=90
 
 # The closed tube with running water (src/world/water_tube.gd) in its real place, park_sinkhole's
 # corkscrew_1, and with the 60 degree bend another room may ask for. Rules:
 # - a plain roll goes in, over the ceiling and out at 60, 90 and 120 Hz, and nothing gets through the wall
 # - a ball that stands still anywhere inside is carried out with no key held
 # - the lens stays inside the bore while the ball is in it, with and without reduced motion
+# - the ball stays in the picture all the way, at the default tilt and with the lens tilted further down
 # - things are set down on the rock over the tube, and a thing inside it still finds the tube's own floor
 # - the tube goes up in pieces, one a frame
 # Plants: still water leaves a resting ball inside, slow water never reaches the ceiling, a ball
-# outside the bore counts as a leak, and a lens nobody holds leaves the bore.
+# outside the bore counts as a leak, a lens nobody holds leaves the bore, and a lens that never falls
+# back loses the ball over the top of the picture.
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -20,10 +23,32 @@ const Player := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Events := preload("res://src/core/game_events.gd")
+const Chase := preload("res://src/movement/chase_camera.gd")
 
 const CEILING_M := 2.0
 const RIDE_S := 12.0
 const LENS_BACK := Vector3(0.0, 4.0, -9.0)
+const BOOSTED := 38.0
+
+
+class NearLens extends Chase:
+	func _in_picture(_ball: Vector3, desired: Vector3) -> Vector3:
+		return desired
+
+
+# Runs after the lens, as the presentation does, and keeps how far up the picture the ball's top reached.
+class Picture extends Node:
+	var lens: Chase
+	var tube: WaterTube
+	var top := 0.0
+
+	func _process(_delta: float) -> void:
+		var ball: Vector3 = lens.target.shown_position()
+		lens.set_room(tube if tube.has_lens(ball) else null)
+		lens.frame_pod()
+		var seen := lens.cam.to_local(ball)
+		if tube.contains(ball):
+			top = maxf(top, (absf(seen.y) + 1.0) / (maxf(-seen.z, 0.1) * tan(deg_to_rad(lens.cam.fov) * 0.5)))
 
 var t := T.new("water_tube_test")
 var world: Node3D
@@ -58,6 +83,11 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = 90
 	var rests := await _ride(tube, _rests(tube.course))
 	t.check("a resting ball is carried out hands off", rests.all(func(r): return r.out and not r.leak), str(rests.map(_line)))
+	for tilt: float in [-0.30, -0.45]:
+		var seen := await _picture(tube, Chase.new(), tilt)
+		t.check("the ball stays in the picture with the lens tilted %.2f" % tilt, seen < 1.0, "%.2f of the way to the edge" % seen)
+	var lost := await _picture(tube, NearLens.new(), -0.45)
+	t.check("plant: a lens that never falls back loses the ball", lost > 1.0, "%.2f" % lost)
 	tube.free()
 	await physics_frame
 
@@ -152,6 +182,23 @@ func _lens(tube: WaterTube) -> void:
 	t.check("plant: a ball beside the bore counts as a leak", not way.contains(way.frame(60.0).origin + way.first.x * 10.0, 1.0))
 
 
+func _picture(tube: WaterTube, lens: Chase, tilt: float) -> float:
+	var picture := Picture.new()
+	var begin := func(ball: Player) -> void:
+		world.add_child(lens)
+		lens.setup(ball, Tuning.new())
+		lens.snap(tube.course.first.z, tilt)
+		lens.cam.current = true
+		picture.lens = lens
+		picture.tube = tube
+		world.add_child(picture)
+	await _ride(tube, _rolls(tube.course, BOOSTED).slice(1, 2), RIDE_S, begin)
+	var top := picture.top
+	lens.free()
+	picture.free()
+	return top
+
+
 func _rolls(way: WaterTube.Course, speed := 14.0) -> Array:
 	var out := []
 	for x in [-6.0, 0.0, 6.0]:
@@ -167,7 +214,7 @@ func _rests(way: WaterTube.Course) -> Array:
 	return out
 
 
-func _ride(tube: WaterTube, starts: Array, seconds := RIDE_S) -> Array:
+func _ride(tube: WaterTube, starts: Array, seconds := RIDE_S, begin := Callable()) -> Array:
 	var way := tube.course
 	var rides := []
 	for start in starts:
@@ -184,6 +231,8 @@ func _ride(tube: WaterTube, starts: Array, seconds := RIDE_S) -> Array:
 		for other in rides:
 			ball.body().add_collision_exception_with(other.ball.body())
 		rides.append({"ball": ball, "events": events, "out": false, "over": false, "leak": false, "t": 0.0, "speed": 0.0})
+	if begin.is_valid():
+		begin.call(rides[0].ball)
 	for k in int(seconds * Engine.physics_ticks_per_second):
 		await physics_frame
 		for ride in rides:
@@ -200,6 +249,9 @@ func _ride(tube: WaterTube, starts: Array, seconds := RIDE_S) -> Array:
 			ride.speed = ride.ball.state.velocity.length()
 		if rides.all(func(r): return r.out):
 			break
+	if begin.is_valid():
+		for node in world.get_children().filter(func(n): return n is Picture or n is Chase):
+			node.process_mode = Node.PROCESS_MODE_DISABLED
 	for ride in rides:
 		ride.ball.queue_free()
 		ride.events.queue_free()
