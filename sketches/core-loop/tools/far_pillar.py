@@ -16,8 +16,8 @@ All lengths are metres before --scale. y 0 is where the cloud lies, the foot rea
   split   0 to 1: a gap down through the middle    lean    metres it leans sideways to the top   seed  another stone
 Kinds as they are, width by depth by height: tower 60x46x268, blade 92x30x236, table 104x80x172, needle 34x28x300,
 twins 88x40x250, steps 90x60x214, stub 64x54x118, wall 124x38x188. A block is 153 m wide, 410 m high at most.
-Levels 0, 1 and 2 have 7000, 1900 and 460 triangles (--faces to choose). They are carved on a grid of 0.8 m, so at
---scale 0.3 a body 18 m wide has edges true to 0.25 m. That holds from about 25 m on. Closer than that 7000 triangles look
+Levels 0, 1 and 2 have 5000, 1600 and 400 triangles (--faces to choose). They are carved on a grid of 0.8 m, so at
+--scale 0.3 a body 18 m wide has edges true to 0.25 m. That holds from about 25 m on. Closer than that 5000 triangles look
 soft: take the shape, cut it in parts with more faces and leave cracks to the surface shader (highdraft_surface.gdshaderinc).
 Needs numpy, scipy, numba, scikit-image, pillow and fast-simplification 0.1.12.
 """
@@ -43,7 +43,7 @@ SIDE = 96        # samples across, so a pillar may be 150 m wide
 TALL = 256       # samples up, 410 m
 FOOT = -70.0     # where the volume starts, 0 is the mean top of the cloud
 REACH = 8.0      # metres of distance the volume keeps on either side of the surface
-LEVELS = (7000, 1900, 460)
+LEVELS = (5000, 1600, 400)
 
 # half width and half depth at the head, height over the cloud, how unlike each other the columns' tops are,
 # how much of the skirt has broken away, joint spacing, how far the lower beds step out.
@@ -142,6 +142,8 @@ def carve(spec, dx):
     rows = beds(rng, FOOT, top + 60)
     edges = np.array([r[0] for r in rows])
     out_from = (np.abs(gu / a) ** 2.3 + np.abs(gv / b) ** 2.3) ** (1 / 2.3) + rng.uniform(-0.14, 0.14, gu.shape)
+    # Bays and noses, so the plan is no box.
+    out_from *= 1 + 0.5 * (ndimage.map_coordinates(lie(12, 48), [np.clip((gu + half) / dx, 0, len(c) - 1), np.clip((gv + half) / dx, 0, len(c) - 1)], order=1) - 0.5)
     high = top * (1 - spec["crown"] * np.clip(out_from, 0, 1.2) ** 1.6 * rng.uniform(0.25, 1.0, gu.shape))
     if "split" in spec:
         gap = np.abs(gu - a * 0.12) < spec["joint"][1] * 0.55
@@ -150,7 +152,9 @@ def carve(spec, dx):
     skirt = (out_from > 0.68) & (rng.random(gu.shape) < spec["broken"] * 1.4)
     high = np.where(skirt, top * rng.uniform(0.22, 0.86, gu.shape), high)
     beyond = np.clip((out_from - 1.0) * min(a, b), 0, None)
-    high = np.where(out_from > 1.0, top * np.clip(0.50 - beyond / (2.0 * spec["step"]) + rng.uniform(-0.28, 0.16, gu.shape), -1, 0.8), high)
+    high = np.where(out_from > 1.0, top * np.clip(0.62 - beyond / (2.2 * spec["step"]) + rng.uniform(-0.34, 0.16, gu.shape), -1, 0.8), high)
+    # No column so far out that the block's own side would cut it.
+    high = np.where(np.maximum(np.abs(gu), np.abs(gv)) > half - 17, FOOT, high)
     snapped = edges[np.clip(np.searchsorted(edges, high) - 1, 0, None)]
     high = np.where(rng.random(gu.shape) < 0.7, snapped, high) - rng.uniform(0, 5, gu.shape)
     column = high[cu, cv]
@@ -207,7 +211,8 @@ def carve(spec, dx):
     field += 8.0 * (noise(seed + 5, c, y, c, 37, 58) - 0.5)
     field += 2.6 * (noise(seed + 6, c, y, c, 10, 15) - 0.5)
     field += 1.5 * (noise(seed + 7, c, y, c, 4.2, 5.0) - 0.5)
-    field -= 3.5 * np.exp(-((y - 0.22 * top) / (0.16 * top)) ** 2)[None, :, None]
+    # Walls lean back: the foot stands wider than the head.
+    field -= (11.0 * (np.clip(y, 0, None) / top - 0.45))[None, :, None] * min(1.0, b / 24)
     field = 0.6 * field + 0.4 * ndimage.gaussian_filter(field, 2.0 / dx)
     # Turf and soil round the heads off.
     head = np.clip(1 - (column[:, None, :] - y[None, :, None]) / 9, 0, 1) * 0.7
@@ -228,13 +233,16 @@ def carve(spec, dx):
 
 
 def largest(field, dx):
-    """Slivers and loose crumbs fall away."""
+    """Slivers and loose crumbs fall away, and so does whatever nothing below holds up."""
     core = ndimage.binary_opening(field > 0, np.ones((3, 3, 3), bool), iterations=max(1, int(1.6 / dx)))
     spots, _ = ndimage.label(core)
     size = np.bincount(spots.ravel())
     size[0] = 0
     near = ndimage.binary_dilation(spots == size.argmax(), iterations=max(2, int(2.4 / dx)))
-    return np.where((field > 0) & ~near, -0.8, field)
+    kept = (field > 0) & near
+    for k in range(1, field.shape[1]):
+        kept[:, k] &= ndimage.binary_dilation(kept[:, k - 1], iterations=2)
+    return np.where((field > 0) & ~kept, -0.8, field)
 
 
 def skin(field, c, y, dx):
@@ -272,21 +280,115 @@ def volume(path, field, dx):
     return path.stat().st_size
 
 
+def pad(at, wide, rng, sides):
+    """One flat layer of needles: a shallow cap with a torn rim, dark underneath."""
+    turn = rng.uniform(0, 2 * np.pi)
+    a = turn + 2 * np.pi * np.arange(sides) / sides
+    r = wide * np.where(np.arange(sides) % 2 == 0, rng.uniform(0.8, 1.15, sides), rng.uniform(0.5, 0.78, sides))
+    rim = np.stack([np.cos(a) * r, rng.uniform(-0.12, 0.06, sides) * wide, np.sin(a) * r], 1)
+    pos = np.vstack([[0, 0.34 * wide, 0], rim, [0, -0.10 * wide, 0]]) + at
+    nor = np.vstack([[0, 1, 0], rim / wide * 0.75 + [0, 0.55, 0], [0, -1, 0]])
+    here, after = 1 + np.arange(sides), 1 + (np.arange(sides) + 1) % sides
+    tri = np.vstack([np.stack([after, here, 0 * here], 1), np.stack([here, after, 0 * here + sides + 1], 1)])
+    return pos, nor / np.linalg.norm(nor, axis=1, keepdims=True), tri, np.ones(len(pos))
+
+
+def tuft(wide, high, rng, sides):
+    """A bush, or a tree too far off to show its trunk: a rough cone that stands on the ground."""
+    pos, nor, tri, leaf = pad(np.zeros(3), wide, rng, sides)
+    pos[0, 1], pos[1:, 1] = high, -0.3 * wide
+    return pos[:-1], nor[:-1], tri[:sides], leaf[:-1]
+
+
+def rod(a, b, thick, thin):
+    turn = 2 * np.pi * np.arange(3) / 3
+    ring = np.stack([np.cos(turn), 0 * turn, np.sin(turn)], 1)
+    pos = np.vstack([a + ring * thick, b + ring * thin])
+    tri = np.array([[i, (i + 1) % 3, 3 + i] for i in range(3)] + [[(i + 1) % 3, 3 + (i + 1) % 3, 3 + i] for i in range(3)])
+    return pos, np.vstack([ring, ring]), tri[:, ::-1], np.zeros(6)
+
+
+def pine(rng, tall, level):
+    """A cliff pine: a bare bent trunk under a few flat pads. The shader leans it with the wind."""
+    if level == 2:
+        # So far out only a dark tuft shows. It sits on the ground, or it would seem to fly.
+        return [tuft(0.42 * tall, 0.85 * tall, rng, 4)]
+    knee = np.array([rng.uniform(-0.10, 0.10), 0.42, rng.uniform(-0.10, 0.10)]) * tall
+    out = []
+    if level == 0:
+        head = np.array([rng.uniform(-0.06, 0.06), 0.86, rng.uniform(-0.06, 0.06)]) * tall
+        out = [rod(np.array([0, -0.12 * tall, 0]), knee, 0.045 * tall, 0.035 * tall), rod(knee, head, 0.035 * tall, 0.012 * tall)]
+        for high, wide in ((0.52, 0.30), (0.71, 0.34), (0.90, 0.24)):
+            a = rng.uniform(0, 2 * np.pi)
+            out.append(pad(np.array([np.cos(a) * 0.14, high, np.sin(a) * 0.14]) * tall, wide * tall, rng, 6))
+        return out
+    return [rod(np.array([0, -0.12 * tall, 0]), knee * [1, 1.8, 1], 0.045 * tall, 0.02 * tall),
+            pad(np.array([0.05 * tall, 0.55 * tall, 0]), 0.36 * tall, rng, 5), pad(np.array([-0.04 * tall, 0.84 * tall, 0]), 0.27 * tall, rng, 4)]
+
+
+def grove(field, c, y, dx, seed, high):
+    """Where trees hold: on heads and ledges, thickest up there, none where the cloud lies. x, y, z and size."""
+    rng = np.random.default_rng(seed + 500)
+    solid = field > 0
+    top = solid[:, :-1] & ~solid[:, 1:]
+    i, k, j = np.nonzero(top)
+    at = np.stack([c[i], y[k] + field[i, k, j], c[j]], 1)
+    n = np.stack([ndimage.gaussian_filter(field, 1.2 / dx)[np.clip(i + a, 0, len(c) - 1), np.clip(k + b, 0, len(y) - 1), np.clip(j + d, 0, len(c) - 1)] for a, b, d in
+                  ((2, 0, 0), (-2, 0, 0), (0, 2, 0), (0, -2, 0), (0, 0, 2), (0, 0, -2))], 1)
+    way = np.stack([n[:, 1] - n[:, 0], n[:, 3] - n[:, 2], n[:, 5] - n[:, 4]], 1)
+    flat = way[:, 1] / np.maximum(np.linalg.norm(way, axis=1), 1e-6)
+    holds = (flat > 0.72) & (at[:, 1] > 16)
+    at = at[holds]
+    chance = (0.25 + (at[:, 1] / high) ** 2) * (0.3 + noise(seed + 20, c, y, c, 14, 40)[i[holds], k[holds], j[holds]] ** 2 * 3)
+    out = []
+    for each in rng.choice(len(at), min(len(at), 6000), replace=False, p=chance / chance.sum()):
+        p, size = at[each], rng.uniform(6.5, 14.0) * (1.0 if at[each, 1] > 0.7 * high else 0.75)
+        if all(np.hypot(p[0] - q[0], p[2] - q[2]) > 0.34 * (size + q[3]) or abs(p[1] - q[1]) > 14 for q in out):
+            out.append((*p, size))
+        if len(out) == 48:
+            break
+    # Bushes fill in between them, down to the last ledge.
+    low = [(*at[k], rng.uniform(2.6, 5.5)) for k in rng.choice(len(at), min(len(at), 150), replace=False)]
+    return np.array(out), np.array(low)
+
+
+def trees(spots, bushes, level, seed):
+    parts, first = [], 0
+    share, grown, low = ((1.0, 1.0, 1.0), (0.75, 1.0, 0.5), (0.7, 0.9, 0.0))[level]
+    for n, (x, up, z, size) in enumerate(bushes[:int(len(bushes) * low)]):
+        rng = np.random.default_rng(seed + 900 + n)
+        pos, nor, tri, leaf = tuft(0.62 * size, 0.55 * size, rng, 4)
+        parts.append((pos + [x, up, z], nor, tri + first, np.stack([leaf, 0 * leaf], 1)))
+        first += len(pos)
+    for n, (x, up, z, size) in enumerate(spots[:int(len(spots) * share)]):
+        rng = np.random.default_rng(seed + n)
+        for pos, nor, tri, leaf in pine(rng, size * grown, level):
+            high = np.clip(pos[:, 1], 0, None)
+            parts.append((pos + [x, up, z], nor, tri + first, np.stack([leaf, high / 20.0], 1)))
+            first += len(pos)
+    return [np.concatenate([p[i] for p in parts]).astype(t) for i, t in enumerate((np.float32, np.float32, np.uint32, np.float32))]
+
+
 def make(name, spec, out, dx=0.8, scale=1.0, faces=LEVELS, solid=True):
     field, c, y = carve(spec, dx)
     field = largest(field, dx)
     pos, tri = skin(field, c, y, dx)
     size = volume(out / f"{name}.webp", field, dx) if solid else 0
     counts = []
+    spots = grove(field, c, y, dx, spec["seed"], spec["high"]) if solid else ()
     for level, most in enumerate(faces):
         p, t = fewer(pos, tri, most)
         used, back = np.unique(t, return_inverse=True)
         p, t = p[used].astype(np.float32), back.reshape(-1, 3).astype(np.uint32)
-        write_glb(out / f"{name}_{level}.glb", {"Pillar": (p * np.float32(scale), slopes(field, p, c, y, dx, 1.0 + 1.5 * level), t)})
+        meshes = {"Pillar": (p * np.float32(scale), slopes(field, p, c, y, dx, 1.0 + 1.5 * level), t)}
+        if solid:
+            meshes["Trees"] = trees(*spots, level, spec["seed"] * 100)
+            counts.append(len(meshes["Trees"][2]))
+        write_glb(out / f"{name}_{level}.glb", meshes)
         counts.append(len(t))
     wide = pos[pos[:, 1] > 0.5 * spec["high"]]
     box = (wide.max(0) - wide.min(0)) * scale
-    print(f"{name}: {counts} triangles, upper half {box[0]:.0f} x {box[2]:.0f} m, head at {pos[:, 1].max() * scale:.0f} m, volume {size / 1000:.0f} kB", flush=True)
+    print(f"{name}: {counts} triangles of trees and stone, upper half {box[0]:.0f} x {box[2]:.0f} m, head at {pos[:, 1].max() * scale:.0f} m, volume {size / 1000:.0f} kB", flush=True)
 
 
 def value(text):

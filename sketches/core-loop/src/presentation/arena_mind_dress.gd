@@ -4,6 +4,8 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
+const FarLand := preload("res://src/presentation/far_land.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -13,12 +15,10 @@ const PARTS := {
 	"Island": ["island_large.glb", "IslandStone"],
 	"Rim": ["island_rim.glb", "HardwareSkin"],
 	"Rib": ["island_rib.glb", "HardwareSkin"],
-	"Cloud": ["sky_cloud.glb", "CloudHull"],
-	"Mesa": ["sky_mesa.glb", "MesaHull"],
 	"Post": ["w3_deck_post.glb", "DeckPost"],
 }
+const DISTANCE_MAP := "park_crown"
 const FLOOR_LIFT := 0.02
-const SKY_RING := 460.0
 const INLAY_LIFT := 0.035
 const INLAY_WIDTH := 0.78
 const INLAY_RINGS := [6.5, 13.5, 22.0, 30.0, 34.2]
@@ -38,6 +38,8 @@ static var _kit_ahead := {}
 static var _boss_ceramic_cache := {}
 
 var _saved := {}
+var _distance: Node3D
+var _stage_root: WeakRef
 var _greybox: Array[Dictionary] = []
 var _module
 var _edge_posts: MultiMeshInstance3D
@@ -189,9 +191,6 @@ static func _kit_part(key: String) -> Mesh:
 		return null
 	if key == "Rim":
 		return _rim_skirt(mesh)
-	if key == "Mesa":
-		var aerial := Finishes.aerial_mesh(mesh)
-		return _terraced_spire(aerial) if aerial != null else null
 	return mesh
 
 
@@ -228,14 +227,14 @@ static func warm_materials() -> Array[StandardMaterial3D]:
 
 
 static func _slot_material(slot: String, texture: Texture2D) -> StandardMaterial3D:
-	if slot not in ["stone", "M1_stone", "steel", "glass"]:
+	if slot not in ["stone", "M1_stone", "world_rock", "steel", "glass"]:
 		return null
 	var craft := preload("res://src/presentation/world23_chunk_craft.gd")
 	var material := StandardMaterial3D.new()
 	material.resource_name = slot
 	material.vertex_color_use_as_albedo = true
 	material.albedo_texture = texture
-	material.roughness = 0.92 if slot in ["stone", "M1_stone"] else 0.52
+	material.roughness = 0.92 if slot in ["stone", "M1_stone", "world_rock"] else 0.52
 	if slot == "steel":
 		material.metallic = 0.32
 		material.metallic_specular = 0.65
@@ -274,6 +273,7 @@ func _build(meshes: Dictionary, radius: float) -> void:
 	_ribs = get_node_or_null("UndersideRibs") as MultiMeshInstance3D
 	_rib_base_xfs = ribs.duplicate()
 	_wet_deck(island)
+	WorldSurface.dress(island)
 	_inlays(radius)
 	var posts: Array[Transform3D] = []
 	for k in POST_COUNT:
@@ -285,7 +285,6 @@ func _build(meshes: Dictionary, radius: float) -> void:
 	_multi("EdgePosts", meshes["Post"], posts)
 	_edge_posts = get_node_or_null("EdgePosts") as MultiMeshInstance3D
 	_post_base_xfs = posts.duplicate()
-	_sky_pieces(meshes)
 
 
 func phase_visual_state() -> Dictionary:
@@ -450,43 +449,6 @@ func _multi(label: String, mesh: Mesh, transforms: Array[Transform3D]) -> void:
 	add_child(view)
 
 
-func _sky_pieces(meshes: Dictionary) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7_310_006
-	var clouds: Array[Transform3D] = []
-	for k in 36:
-		var angle := TAU * k / 36.0 + rng.randf_range(-0.05, 0.05)
-		var reach := rng.randf_range(250.0, 560.0)
-		var wide := rng.randf_range(1.6, 3.0)
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(wide, 1.0, wide))
-		clouds.append(Transform3D(basis, Vector3(cos(angle) * reach, minf(-64.0, -26.0 - global_position.y), sin(angle) * reach)))
-	_multi("CloudDeck", meshes["Cloud"], clouds)
-	var mesas: Array[Transform3D] = []
-	for k in 7:
-		var angle := TAU * k / 7.0 + rng.randf_range(-0.2, 0.2)
-		var reach := rng.randf_range(SKY_RING, SKY_RING + 80.0)
-		var scale := rng.randf_range(2.0, 3.2)
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * scale)
-		var base := Vector3(cos(angle) * reach, -100.0, sin(angle) * reach)
-		mesas.append(Transform3D(basis, base))
-	_multi("DistantMesas", meshes["Mesa"], mesas)
-
-
-static func _terraced_spire(mesa: Mesh) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.append_from(mesa, 0, Transform3D.IDENTITY)
-	var height := mesa.get_aabb().size.y
-	# The shoulder ends at 29 of the model's 50 m. Sink each narrower tier into it.
-	for tier in range(1, 4):
-		var wide := pow(0.71, tier)
-		var basis := Basis(Vector3.UP, tier * 0.45).scaled(Vector3(wide, 0.52, wide))
-		var foot := Vector3.UP * height * (0.54 + 0.28 * (tier - 1))
-		st.append_from(mesa, 0, Transform3D(basis, foot))
-	st.set_material(mesa.surface_get_material(0))
-	return st.commit()
-
-
 func _apply_environment(terrain, root: Node) -> void:
 	if terrain == null or terrain.environment == null:
 		return
@@ -509,12 +471,27 @@ func _apply_environment(terrain, root: Node) -> void:
 	_saved = GraphicsPreset.set_lighting(self, env, values, WorldLook.lights(look, sun), "arena", look)
 
 
+# The stage's own distance goes on behind the fight: the sea of cloud, the pillars, and dead clock towers far out.
+func take_distance(stage_root: Node3D, environment: Environment) -> void:
+	_stage_root = weakref(stage_root)
+	_distance = FarLand.lend(stage_root, self, DISTANCE_MAP, environment)
+
+
+# The fight is won: all lights out there go down one notch.
+func lights_down() -> void:
+	if is_instance_valid(_distance):
+		_distance.lights_down()
+
+
 func restore_environment() -> void:
 	GraphicsPreset.release_lighting(get_instance_id())
 	_saved = {}
 
 
 func release() -> void:
+	if is_instance_valid(_distance):
+		_distance.give_back(_stage_root.get_ref() as Node3D)
+	_distance = null
 	restore_environment()
 	for row in _greybox:
 		if is_instance_valid(row["view"]):

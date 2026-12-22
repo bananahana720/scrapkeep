@@ -10,10 +10,17 @@ const MOST_TRIANGLES := 150000
 # All slices in every direction, and the most one 75 degree view may draw.
 const MOST_SLICES := 30
 const MOST_DRAWS := 16
-# A park in the clouds: some hundred pillars, each one draw, and what a view of them may cost in triangles.
+# A park in the clouds: some hundred pillars, each with its trees, and what a view of them may cost in triangles.
 const MOST_HIGH_TRIANGLES := 200000
 const MOST_PILLARS := 140
-const MOST_HIGH_DRAWS := 64
+const OPEN_AIR := 150.0
+const DECKS := {
+	"park_islands": [Vector2(-344, -88), Vector2(-56, -768), Vector2(56, -768), Vector2(328, -88), Vector2(328, 56), Vector2(176, 624),
+		Vector2(48, 720), Vector2(-48, 720), Vector2(-192, 592), Vector2(-344, 144)],
+	"park_crown": [Vector2(-296, -248), Vector2(-64, -768), Vector2(64, -768), Vector2(296, -480), Vector2(296, -336), Vector2(264, 200),
+		Vector2(112, 544), Vector2(32, 600), Vector2(-32, 600), Vector2(-112, 544), Vector2(-296, -112)],
+}
+const MOST_HIGH_DRAWS := 110
 # The lowest the calm cloud lies under a park (far_cloud.gdshaderinc).
 const CALM_FLOOR := -55.0
 const LAYERS := {"shape": 4, "clear": 1}
@@ -74,7 +81,7 @@ func _park(park: String) -> void:
 	var row: Dictionary = FarLand.ROWS[park]
 	var wanted := ["Sky"]
 	if row.has("land"):
-		wanted.append_array(["Pillar", "Wide"] if row.has("sea") else ["Collar", "Near", "Wide"])
+		wanted.append_array(["Pillar", "Trees", "Wide"] if row.has("sea") else ["Collar", "Near", "Wide"])
 	if row.has("lake"):
 		wanted.append("Lake")
 	if row.has("sea"):
@@ -116,11 +123,24 @@ func _park(park: String) -> void:
 	stage.free()
 
 
+# How far a point lies outside an outline, 0 inside.
+static func _off(outline: PackedVector2Array, at: Vector2) -> float:
+	if Geometry2D.is_point_in_polygon(at, outline):
+		return 0.0
+	var near := INF
+	for i in outline.size():
+		near = minf(near, at.distance_to(Geometry2D.get_closest_point_to_segment(at, outline[i], outline[(i + 1) % outline.size()])))
+	return near
+
+
 # Stone stands: every foot is under the cloud, no two of a kind stand side by side, and any view keeps its budget.
 func _pillars(park: String, land: Node3D, views: Array) -> void:
-	var pillars := views.filter(func(view: MeshInstance3D) -> bool:
-		return view.material_override is ShaderMaterial and view.material_override.get_shader_parameter("solid") is Texture3D)
-	t.check(park + " has a forest of pillars, each one draw", pillars.size() >= 60 and pillars.size() <= MOST_PILLARS, str(pillars.size()))
+	var pillars := []
+	for view: MeshInstance3D in views:
+		var paint := view.material_override as ShaderMaterial
+		if paint != null and paint.shader.resource_path.ends_with("far_pillar.gdshader") and paint.get_shader_parameter("solid") is Texture3D:
+			pillars.append(view)
+	t.check(park + " has a forest of pillars", pillars.size() >= 60 and pillars.size() <= MOST_PILLARS, str(pillars.size()))
 	var hanging := PackedStringArray()
 	var twins := PackedStringArray()
 	for view: MeshInstance3D in pillars:
@@ -137,6 +157,18 @@ func _pillars(park: String, land: Node3D, views: Array) -> void:
 			twins.append(str(view.position))
 	t.check(park + " hangs no stone in the air", hanging.is_empty(), ", ".join(hanging))
 	t.check(park + " never shows the same pillar twice side by side", twins.is_empty(), ", ".join(twins))
+	# No straight way from deck to deck leaves this outline, and a ball in the air needs room beside it.
+	land.show_levels(Vector3(0, 99000, 0))
+	var in_the_way := PackedStringArray()
+	for view: MeshInstance3D in pillars:
+		var near := INF
+		for corner: Vector3 in view.mesh.get_faces():
+			var at := view.global_transform * corner
+			if at.y > CALM_FLOOR:
+				near = minf(near, _off(DECKS[park], Vector2(at.x, at.z)))
+		if near < OPEN_AIR:
+			in_the_way.append("%.0v %.0f m" % [view.position, near])
+	t.check(park + " keeps the air between its decks free of far stone", in_the_way.is_empty(), ", ".join(in_the_way))
 	var count := {}
 	for view: MeshInstance3D in views:
 		count[view.mesh] = 0

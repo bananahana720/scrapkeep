@@ -95,26 +95,13 @@ func _crossings(sky: Dictionary, batch: MultiMesh) -> void:
 	# Headless MultiMesh returns identity for every transform. Check the source
 	# positions and the populated batch separately.
 	t.check("the crossings share one populated wind batch", batch.use_custom_data
-		and batch.instance_count > sky.banks.size() + sky.wisps.size())
-	# The first gap, where the ball crosses it: mist stands low on both sides, and none of it hides the next deck.
+		and batch.instance_count > sky.wisps.size())
+	# The first gap, where the ball crosses it: only wind, no pasted cloud. The one sea lies far below.
 	for gap: Vector3 in [Vector3(0, 110, -594), Vector3(0, 104, -555), Vector3(0, 96, -520)]:
-		var left := false
-		var right := false
-		var hidden := false
-		for row in sky.banks:
-			var relative: Vector3 = row[0] - gap
-			if absf(relative.z) > 60.0:
-				continue
-			hidden = hidden or absf(relative.x) - row[1] * 0.5 < 40.0
-			if relative.y < -18.0 and absf(relative.x) <= 150.0:
-				left = left or relative.x < 0.0
-				right = right or relative.x > 0.0
 		var wisp := false
 		for row in sky.wisps:
 			var relative: Vector3 = row[0] - gap
 			wisp = wisp or (absf(relative.z) < 24.0 and absf(relative.y) < 14.0 and absf(relative.x) < 40.0 and row[1] > 12.0 and row[2] < 2.5)
-		t.check("banks below both sides of %s" % gap, left and right)
-		t.check("no bank hides the way at %s" % gap, not hidden)
 		t.check("wind at flight height over %s" % gap, wisp)
 
 
@@ -132,8 +119,8 @@ func _shelves(park: String, light: Dictionary, batch: MultiMesh) -> void:
 	for point: Vector3 in coverage[park]:
 		var nearby: bool = light.shelves.any(func(row: Array) -> bool:
 			return point.distance_to(row[0]) <= 22.0 and absf(row[1]) >= 30.0 and row[2] >= 10.0)
-		t.check("%s has layered cloud and wind at %s" % [park, point], nearby)
-	t.check("%s batches local shelves and crosswind" % park, batch.instance_count >= light.shelves.size() * 5)
+		t.check("%s has wind at %s" % [park, point], nearby)
+	t.check("%s batches local shelves and crosswind" % park, batch.instance_count >= light.shelves.size() * 2 and not light.pools)
 
 
 func _wind(fx: Node, material: ShaderMaterial, fleet: ShaderMaterial) -> void:

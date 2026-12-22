@@ -291,6 +291,18 @@
    }
   },
   {
+   "id": "far_high_wide_7",
+   "path": "res://assets/far/high/wide_7.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
    "id": "far_mine_near_0",
    "path": "res://assets/far/mine/near_0.glb",
    "class": "landform",
@@ -1034,7 +1046,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1046,7 +1058,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1058,7 +1070,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1081,7 +1093,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1093,7 +1105,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1105,7 +1117,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1128,7 +1140,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1140,7 +1152,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1152,7 +1164,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1175,7 +1187,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1187,7 +1199,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1199,7 +1211,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1222,7 +1234,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1234,7 +1246,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1246,7 +1258,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1269,7 +1281,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1281,7 +1293,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1293,7 +1305,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1316,7 +1328,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1328,7 +1340,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1340,7 +1352,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1363,7 +1375,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1375,7 +1387,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -1387,7 +1399,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-    "recipe": "python tools/far_pillar.py: one of three levels of detail."
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
    }
   },
   {
@@ -2061,6 +2073,18 @@
     "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_towers_0",
+   "path": "res://assets/far/towers_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original dead clock towers of cut stone made in tools/far_tower.py",
+    "recipe": "python tools/far_tower.py."
    }
   }
  ]

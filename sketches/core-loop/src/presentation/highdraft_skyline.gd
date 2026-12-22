@@ -264,7 +264,7 @@ static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts:
 		veil = rows.size()
 		rows.append([run[0].lerp(run[1], 0.5), 125, 1, 0.97])
 	var first_pool := rows.size()
-	rows.append_array(light.get("banks", []))
+	rows.append_array(light.get("banks", []) if light.get("pools", true) else [])
 	var first_shelf := rows.size()
 	var wisps: Array = light.get("wisps", []).duplicate()
 	# A shoulder below the lip, a broken upper collar and spindrift at
@@ -273,10 +273,11 @@ static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts:
 		var lip: Vector3 = ledge[0]
 		var across: float = ledge[1]
 		var fall: float = ledge[2]
-		var foot := lip + Vector3(across, -fall, 0)
-		rows.append([foot, 1.75 * absf(across), fall * 0.76, 0.85])
-		rows.append([foot + Vector3(-0.21 * across, fall * 0.62, -11), 1.32 * absf(across), fall * 0.29, 0.71])
-		rows.append([lip + Vector3(-across * 0.86, -fall * 0.61, 22), 1.54 * absf(across), fall * 0.85, 0.86])
+		if light.get("pools", true):
+			var foot := lip + Vector3(across, -fall, 0)
+			rows.append([foot, 1.75 * absf(across), fall * 0.76, 0.85])
+			rows.append([foot + Vector3(-0.21 * across, fall * 0.62, -11), 1.32 * absf(across), fall * 0.29, 0.71])
+			rows.append([lip + Vector3(-across * 0.86, -fall * 0.61, 22), 1.54 * absf(across), fall * 0.85, 0.86])
 		wisps.append([lip + Vector3(0, 3, 0), 32, 1.82, 0.73])
 		wisps.append([lip + Vector3(across * 0.61, -fall * 0.24, 5), 35, 2.4, 0.67])
 	for point in gusts:
