@@ -219,7 +219,7 @@ func on_chunk_lost(w, left: int) -> void:
 	if w.posture_model().passing:
 		_cue(w, "pass")
 	if left == 0 and _trace:
-		var tick := w.get_tree().create_timer(0.12, false, true)
+		var tick: SceneTreeTimer = w.get_tree().create_timer(0.12, false, true)
 		tick.timeout.connect(_exit_speed.bind(w.fleet.ctx.player), CONNECT_ONE_SHOT)
 	_cue(w, "win" if left == 0 else "chunk")
 	var activities = w.fleet.ctx.root.world.activities

@@ -2,6 +2,7 @@ extends Node3D
 
 const Pressure := preload("res://src/combat/flume_pressure.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CLEAR := 10.0
 
 var _iron := _paint("34444a")
