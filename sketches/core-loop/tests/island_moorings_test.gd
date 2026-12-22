@@ -99,7 +99,8 @@ func _pass(hz: int) -> void:
 	t.eq("nothing is marked once the Warden falls", driver.plate_targets(hand), [])
 	await _comes_down(player, hand, rig, hz)
 	t.check("the Warden is gone", not is_instance_valid(hand))
-	t.near("the mountain's tip meets the road", rig.tip_point().y, 52.0, 0.1)
+	t.near("the mountain's tip is stuck in the ground", rig.tip_point().y, 46.0 - IsleRig.STUCK_M, 0.1)
+	t.near("the tip stands beside the road", absf(rig.tip_point().x), IsleRig.ASIDE_M, 0.1)
 	var road := island.get_node_or_null("KeelRoad")
 	if t.check("road has a collision surface", road is StaticBody3D):
 		if T.plant_active("--plant-road"):
@@ -170,7 +171,7 @@ func _comes_down(player: Player, hand: Warden, rig, hz: int) -> void:
 	t.check("a blow that counts is never called guarded", hand.laid_open())
 	var away := player.state.velocity.z < 0.0
 	var tick := 0
-	while rig.tip_point().y > 52.1 and tick < hz * 12:
+	while rig.tip_point().y > 46.1 - IsleRig.STUCK_M and tick < hz * 12:
 		await physics_frame
 		tick += 1
 		if away and tick == hz * 3:
@@ -234,5 +235,5 @@ func _roll_out(player: Player, hz: int) -> void:
 		slowest = minf(slowest, player.state.velocity.z)
 		if at.z >= 660.0 or at.z < 430.0:
 			break
-	t.check("roll over the crest to the gate without a stop", high >= 52.6 and at.z >= 660.0 and absf(at.x) < 10.0 and slowest > 0.0,
+	t.check("roll over the crest to the gate without a stop", high >= 46.0 + IsleRig.ROAD_RISE_M + 0.8 and at.z >= 660.0 and absf(at.x) < 10.0 and slowest > 0.0,
 			"peak %.2f, low speed %.2f, exit %s" % [high, slowest, at])

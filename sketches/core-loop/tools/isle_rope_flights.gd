@@ -128,12 +128,12 @@ func _roads(world: Node3D) -> void:
 	var gates := CENTRE.z + IsleRig.GATES_AT
 	for ahead: float in [IsleRig.CREST_NEAR, IsleRig.CREST_FAR]:
 		var crest := Vector3(0, 0, CENTRE.z + ahead)
-		crest.y = terrain.height(0, crest.z) + 6.0
+		crest.y = terrain.height(0, crest.z) + IsleRig.ROAD_RISE_M
 		var from := Vector3(0, 0, crest.z - IsleRig.IN_FRONT_M)
 		from.y = terrain.height(0, from.z) + Tuning.RADIUS * 1.05
-		var road := IsleRig.build_road(crest, terrain, from, IsleRig.GATES_AT - ahead)
+		var road := IsleRig.build_road(crest, crest + Vector3(IsleRig.ASIDE_M, -IsleRig.ROAD_RISE_M, 0.0), terrain, IsleRig.GATES_AT - ahead)
 		world.add_child(road)
-		for speed: float in [14.0, 20.0, 27.0]:
+		for speed: float in [16.0, 20.0, 27.0]:
 			for held in [false, true]:
 				player.source.hold = {"move": Vector2(0, 1)} if held else {}
 				player.reset_to(from, Vector3.BACK * speed)
