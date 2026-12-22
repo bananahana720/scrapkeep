@@ -21,6 +21,10 @@ const PLATE_LIFT := 0.14
 const PLATE_IN := 0.12
 const PLATE_OUT := 0.4
 const PLATE_PACE := 1.1
+# A surface facing less up than this, or a step this much above the ring inside it, is a wall: the plate runs into it
+# and does not climb it.
+const PLATE_FLOOR := 0.7
+const PLATE_RISE := 1.2
 const BLAST_LIFE := 0.42
 const BLAST_CAP := 10
 const SPLICE_LIFE := 0.48
@@ -245,6 +249,14 @@ func tally_plate_ids() -> Array:
 	return _tally_plates.keys()
 
 
+# How far above its middle the plate's mark reaches.
+func tally_plate_highest(id: String) -> float:
+	var highest := 0.0
+	for y in _tally_plates.get(id, {}).get("lie", PackedFloat32Array()):
+		highest = maxf(highest, y)
+	return highest
+
+
 # The ground's height under the plate, round each of its rings from the middle out.
 func _lie_on_ground(at: Vector3, radius: float) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
@@ -252,10 +264,10 @@ func _lie_on_ground(at: Vector3, radius: float) -> PackedFloat32Array:
 	for ring in 3:
 		for i in PLATE_SIDES * PLATE_STEPS:
 			var point: Vector3 = at + _plate_way(i) * radius * float([0.35, 0.75, 1.1][ring])
-			var y := at.y
+			var y := at.y if ring == 0 else at.y + out[(ring - 1) * PLATE_SIDES * PLATE_STEPS + i]
 			if space != null:
 				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(point + Vector3.UP * 3.0, point + Vector3.DOWN * 10.0, 1))
-				if not hit.is_empty():
+				if not hit.is_empty() and float(hit["normal"].y) >= PLATE_FLOOR and float(hit["position"].y) - y <= PLATE_RISE:
 					y = hit["position"].y
 			out.append(y - at.y)
 	return out

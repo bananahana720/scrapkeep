@@ -117,6 +117,17 @@ func _check_charges(combat) -> void:
 	combat.effects.clear()
 
 
+func _box(at: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = size
+	body.add_child(shape)
+	root.add_child(body)
+	body.global_position = at
+	return body
+
+
 func _check_plate(combat) -> void:
 	var fx = _game.presentation.vfx.hero_fx
 	var at: Vector3 = _game.player.shown_position() + Vector3(6.0, 0.0, 0.0)
@@ -129,3 +140,14 @@ func _check_plate(combat) -> void:
 	combat.tally.run_gather(at, true)
 	combat.tally.reset()
 	_t.eq("a reset takes the mark with the plate", fx.tally_plate_ids(), [])
+
+	var high := at + Vector3.UP * 400.0
+	var floor_body := _box(high + Vector3.DOWN * 0.5, Vector3(20.0, 1.0, 20.0))
+	var wall := _box(high + Vector3(3.0, 1.0, 0.0), Vector3(2.0, 2.0, 20.0))
+	await _settle(0.2)
+	fx.set_tally_plate("wall", high, 4.0, 1.0)
+	_t.check("the plate runs into a wall and does not climb it", fx.tally_plate_highest("wall") < 0.1,
+		"%.2f" % fx.tally_plate_highest("wall"))
+	fx.drop_tally_plates()
+	floor_body.free()
+	wall.free()
