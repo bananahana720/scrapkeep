@@ -1,18 +1,33 @@
 extends Node3D
 
 # The launch gate at work. Pressure climbs in its gauges as a ball comes near, steam leaks from the
-# cylinders, and a ball that rolls into the cradle at speed is thrown: the arms close over it and the run starts.
+# cylinders and the lamps swing in its wind. A ball that rolls into the cradle is thrown: the arms close
+# over it and the run starts. Whoever rolls out into the country past the gate starts it too, unthrown.
 
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 
-const ROLL_IN_MPS := 6.0
+# Slower than this a ball stands.
+const STANDS_MPS := 0.6
+# North of this, in Camp's metres, over the last bank, a ball on its way out has left.
+const GONE_Z := -124.0
 # In the gate's own metres, its mouth towards +Z.
 const CRADLE_X := 2.3
 const CRADLE_Z := [-3.4, 2.9]
+# From here on the arms still reach a ball that asks for it.
+const REACH_Z := 4.8
 const HEARS_M := 34.0
 const OPEN_DEG := 44.0
 const CLOSE_S := 0.16
 const LEAK_EVERY_S := [2.6, 0.35]
+# A lamp on its bracket: how fast it swings back and forth and comes to rest, how far off it feels a ball
+# go by, how hard, and how far it can swing.
+const SWING_RATE := 3.4
+const SWING_REST := 0.32
+const SWING_HEARS_M := 15.0
+const SWING_PUSH := 0.0085
+# This many m/s are added to every ball, so that a slow one moves them too.
+const SWING_EASY := 16.0
+const SWING_MOST := 0.85
 
 # Steam came out there, in Camp's metres.
 signal leaked(at: Vector3, many: int)
@@ -26,6 +41,10 @@ var _frame := Transform3D.IDENTITY
 var _arms: Array[Node3D] = []
 var _solids: Array[StaticBody3D] = []
 var _needles: Array[Node3D] = []
+var _lamps: Array[Node3D] = []
+# Of each lamp: how far it hangs aside, across and along the gate, and how fast that changes.
+var _aside: Array[Vector2] = []
+var _swing: Array[Vector2] = []
 var _leak := 0.0
 var _clock := 0.0
 var _side := 0
@@ -37,6 +56,10 @@ func setup(yard) -> void:
 	_frame = yard.places["gate"].transform
 	_arms = yard.arms
 	_needles = yard.needles
+	_lamps = yard.gate_lamps
+	for lamp in _lamps:
+		_aside.append(Vector2.ZERO)
+		_swing.append(Vector2.ZERO)
 	for arm in _arms:
 		_solids.append(arm.get_node("Collider"))
 	open()
@@ -52,7 +75,18 @@ func open() -> void:
 
 # Whether a ball there, moving so, is a ball that wants to leave.
 static func takes(at: Vector3, velocity: Vector3) -> bool:
-	return absf(at.x) < CRADLE_X and at.z > CRADLE_Z[0] and at.z < CRADLE_Z[1] and at.y < 3.0 and velocity.z < -ROLL_IN_MPS
+	return absf(at.x) < CRADLE_X and at.z > CRADLE_Z[0] and at.z < CRADLE_Z[1] and at.y < 3.0 and velocity.z < -STANDS_MPS
+
+
+# Whether a ball there, in Camp's metres, lies in the cradle, so that the gate can throw it.
+func holds(at: Vector3) -> bool:
+	var here := _frame.affine_inverse() * at
+	return absf(here.x) < CRADLE_X and here.z > CRADLE_Z[0] and here.z < REACH_Z and here.y < 3.0
+
+
+# Whether a ball there, moving so, both in Camp's metres, is on its way out into the country.
+static func leaves(at: Vector3, velocity: Vector3) -> bool:
+	return at.z < GONE_Z and velocity.z < -STANDS_MPS
 
 
 # `at` and `velocity` are the ball's in Camp's metres. True in the one step that takes the ball,
@@ -67,6 +101,7 @@ func step(delta: float, at: Vector3, velocity: Vector3, ready: bool, motion: boo
 	if fired:
 		closed = move_toward(closed, 1.0, delta / CLOSE_S)
 	_pose(motion)
+	_swing_lamps(delta, here, going, motion)
 	_leak -= delta
 	if _leak <= 0.0 and near > 0.05:
 		_leak = lerpf(LEAK_EVERY_S[0], LEAK_EVERY_S[1], pressure)
@@ -85,6 +120,32 @@ func fire() -> void:
 		solid.set_collision_layer_value(Recipes.WORLD_LAYER, false)
 	for socket: String in ["steam_a", "steam_b", "steam_c"]:
 		leaked.emit(_yard.point("gate", socket), 12)
+
+
+# The wind of a ball going by takes the lamps along, a fast one further. Afterwards they swing out.
+func _swing_lamps(delta: float, here: Vector3, going: Vector3, motion: bool) -> void:
+	for k in _lamps.size():
+		if not motion:
+			_aside[k] = Vector2.ZERO
+			_swing[k] = Vector2.ZERO
+		else:
+			var hangs := _lamps[k].position
+			var near := 1.0 - clampf(Vector2(here.x - hangs.x, here.z - hangs.z).length() / SWING_HEARS_M, 0.0, 1.0)
+			var flow := Vector2(going.x, going.z)
+			var push := flow * (flow.length() + SWING_EASY) * near * SWING_PUSH
+			# Never quite still: there is always a little wind.
+			push += Vector2(sin(_clock * 1.9 + k * 2.0), sin(_clock * 2.7 + k)) * 0.09
+			_swing[k] += (push - _aside[k] * SWING_RATE * SWING_RATE - _swing[k] * 2.0 * SWING_REST) * delta
+			_aside[k] = (_aside[k] + _swing[k] * delta).limit_length(SWING_MOST)
+		_lamps[k].basis = Basis.from_euler(Vector3(-_aside[k].y, 0.0, _aside[k].x))
+
+
+# How far the lamp that swings most hangs aside, in radians.
+func sway() -> float:
+	var most := 0.0
+	for aside in _aside:
+		most = maxf(most, aside.length())
+	return most
 
 
 func _pose(motion := true) -> void:

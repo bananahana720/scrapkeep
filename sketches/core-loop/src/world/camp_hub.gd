@@ -46,6 +46,7 @@ const HUB_ORIGIN := Vector3(3000.0, 0.0, 3000.0)
 const ZONE_RADIUS := 2.5
 const SHOP_ZONES := ["lockers", "spil9", "jukebox", "dispatch", "logbook", "radio"]
 const FALL_BELOW := -12.0
+const RESCUE_FADE_S := [0.16, 0.12, 0.4]
 
 const CREW_ZONE_M := 6.0
 const CREW_SCALE := 1.6
@@ -123,6 +124,7 @@ var _quip_label: Label
 var _quip_hold := 0.0
 var _quip_rest := 0.0
 var _quip_tween: Tween
+var _rescue: Tween
 var _bins: MultiMeshInstance3D
 var _sleeves: MultiMeshInstance3D
 var _shelved: Array = []
@@ -554,11 +556,37 @@ func _physics_process(delta: float) -> void:
 		_near_shop = near
 		_camp_activity(near, "shop")
 	var here := to_local_point(game.player.ball_position())
-	if gate.step(delta, here, game.player.planar_velocity(), _takes_station_input(), _motion_enabled()):
+	var going: Vector3 = game.player.planar_velocity()
+	var ready := _takes_station_input()
+	if gate.step(delta, here, going, ready, _motion_enabled()) or ready and Gate.leaves(here, going):
 		game.launch_from_gate()
-	fence.step(delta, here, game.player.planar_velocity())
-	if not gate.fired and not land.is_on(here) or here.y < land.height(here.x, here.z) + FALL_BELOW:
-		_place_ball()
+	fence.step(delta, here, going)
+	if here.y < land.height(here.x, here.z) + FALL_BELOW and _rescue == null and not game.launch_take.busy():
+		_rescue_ball()
+
+
+# A ball that fell out of the world comes back to the start, behind a short dark.
+func _rescue_ball() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "CampRescue"
+	layer.layer = 100
+	add_child(layer)
+	var dark := ColorRect.new()
+	dark.color = Palette.CHARCOAL
+	dark.modulate.a = 0.0
+	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dark)
+	_rescue = create_tween()
+	_rescue.tween_property(dark, "modulate:a", 1.0, RESCUE_FADE_S[0])
+	_rescue.tween_callback(func():
+		if walking:
+			_place_ball())
+	_rescue.tween_interval(RESCUE_FADE_S[1])
+	_rescue.tween_property(dark, "modulate:a", 0.0, RESCUE_FADE_S[2])
+	_rescue.tween_callback(func():
+		layer.queue_free()
+		_rescue = null)
 
 
 func puff(at: Vector3, many: int, colour := Breath.STEAM) -> void:

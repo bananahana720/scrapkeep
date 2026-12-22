@@ -2083,6 +2083,7 @@ func gate_label() -> String:
 	return "Launch as %s" % def.display_name if def != null and def.display_name != "" else "Launch"
 
 
+# The run starts from Camp: the gate throws a ball that lies in it, any other rolls on as it is.
 func launch_from_gate() -> void:
 	var def := gate_pilot()
 	if def == null or screens.prologue_due():
@@ -2090,12 +2091,13 @@ func launch_from_gate() -> void:
 		return
 	launch_take.live = _take_live()
 	launch_take.destination(ctx.stages.of(1))
+	var thrown: bool = camp_hub.gate.holds(camp_hub.to_local_point(player.ball_position()))
 	launch_take.play(func():
 		if flow.state_name() != "title":
 			return
 		screens.stop_walk_for_launch()
 		_begin_opening()
-		flow.launch_from_title(def), _fire_gate, _dam_drawn, _first_ground_ready)
+		flow.launch_from_title(def), _fire_gate if thrown else _roll_out, _dam_drawn, _first_ground_ready)
 
 
 func _fire_gate() -> void:
@@ -2107,6 +2109,12 @@ func _fire_gate() -> void:
 	camp_hub.gate.fire()
 	player.set_frozen(false)
 	player.set_velocity_now(out * maxf(GATE_OUT, player.planar_velocity().length()) + Vector3.UP * GATE_UP)
+	_launch_whoosh()
+
+
+# The player keeps the ball in hand until the picture covers it.
+func _roll_out() -> void:
+	camp_hub.set_prompts_visible(false)
 	_launch_whoosh()
 
 

@@ -1,14 +1,14 @@
 extends RefCounted
 
-# Every lamp in Camp and why it burns: place, socket, colour, energy, reach, throws shadows, and
-# for a lamp that points somewhere the point it lights and how wide.
+# Every lamp in Camp and why it burns: place, the moving part it hangs in if any, where in the place,
+# colour, energy, reach, throws shadows, and for a lamp that points somewhere the point it lights and how wide.
 
 const Ground := preload("res://src/world/camp_ground.gd")
 
 const ROWS := [
 	{"place": "fire", "at": Vector3(0.0, 2.3, 0.0), "color": Color("ff8a3a"), "energy": 7.0, "range": 26.0, "shadow": true, "flicker": 0.16},
-	{"place": "gate", "at": Vector3(4.5, 7.3, 1.9), "color": Color("ffc98a"), "energy": 20.0, "range": 34.0, "shadow": true, "to": Vector3(-1.0, 0.0, 5.0), "angle": 48.0},
-	{"place": "gate", "at": Vector3(-4.5, 7.3, 1.9), "color": Color("ffc98a"), "energy": 26.0, "range": 42.0, "to": Vector3(0.5, 0.0, 17.0), "angle": 40.0},
+	{"place": "gate", "in": "LampRight", "at": Vector3(4.5, 7.3, 1.9), "color": Color("ffc98a"), "energy": 20.0, "range": 34.0, "shadow": true, "to": Vector3(-1.0, 0.0, 5.0), "angle": 48.0},
+	{"place": "gate", "in": "LampLeft", "at": Vector3(-4.5, 7.3, 1.9), "color": Color("ffc98a"), "energy": 26.0, "range": 42.0, "to": Vector3(0.5, 0.0, 17.0), "angle": 40.0},
 	{"place": "table", "at": Vector3(0.0, 4.4, 0.0), "color": Color("ffb765"), "energy": 5.6, "range": 16.0},
 	{"place": "cradle", "at": Vector3(0.0, 3.55, 0.0), "color": Color("ffc27a"), "energy": 7.5, "range": 13.0, "to": Vector3.ZERO, "angle": 58.0},
 	{"place": "moss", "at": Vector3(0.2, 2.7, 0.9), "color": Color("ffa850"), "energy": 5.0, "range": 13.0},
@@ -22,7 +22,10 @@ func hang(places: Dictionary) -> void:
 	for i in ROWS.size():
 		var row: Dictionary = ROWS[i]
 		var place: Node3D = places.get(row.place)
-		if place == null or place.has_node("Light_%d" % i):
+		if place == null:
+			continue
+		var holder: Node3D = place.get_node(row.in) if row.has("in") else place
+		if holder.has_node("Light_%d" % i):
 			continue
 		var light: Light3D
 		if row.has("to"):
@@ -48,7 +51,9 @@ func hang(places: Dictionary) -> void:
 		light.position = row.at
 		light.set_meta("energy", row.energy)
 		light.set_meta("flicker", row.get("flicker", 0.0))
-		place.add_child(light)
+		holder.add_child(light)
+		if holder != place:
+			light.transform = holder.transform.affine_inverse() * light.transform
 		lights.append(light)
 
 
