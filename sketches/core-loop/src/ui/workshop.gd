@@ -38,6 +38,7 @@ var _bubble_hid := false
 var _pick_quiet := false
 var companion_panel
 var _offer_pending := false
+var _offer_after_ride := false
 var _held := false
 var _brief_hush: Array = []
 var _paused := false
@@ -96,8 +97,13 @@ func setup(game_ref) -> void:
 			game.flow.persist_companion())
 	game.events.tree_offered.connect(func(_c: String, _d: int, _choices: Array): _offer_later())
 	game.events.tree_picked.connect(func(_c: String, _n: String, _d: int): _offer_later())
-	game.events.run_started.connect(func(_c: String): close_all())
+	game.events.run_started.connect(func(_c: String):
+		_offer_after_ride = false
+		close_all())
 	game.events.stage_entered.connect(func(_i: int, retry: bool):
+		if _offer_after_ride:
+			_offer_after_ride = false
+			_offer_later()
 		if retry:
 			close_all())
 	game.events.flow_changed.connect(func(_s: String):
@@ -158,6 +164,10 @@ func _sync_pick() -> void:
 			close_pick()
 		else:
 			_resync_start_card()
+		return
+	# Keep the kit choice, but don't pause the river between impact and the crest.
+	if game.flow.riding_exit():
+		_offer_after_ride = true
 		return
 	if pick.is_open() and pick.depth == t.path().size() + 1:
 		return
