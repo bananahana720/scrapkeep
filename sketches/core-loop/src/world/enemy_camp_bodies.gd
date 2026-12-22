@@ -294,6 +294,12 @@ static func set_damage_applier(cb: Callable) -> void:
 	_damage_applier = cb
 
 
+## Puts the world's surfaces on a model built outside this file, when presentation is up.
+static func dress(model: Node, world_num: int) -> void:
+	if _surface_applier.is_valid():
+		_surface_applier.call(model, world_num, false)
+
+
 static func spec_for(enemy_kind: String) -> Dictionary:
 	return (SPECS.get(enemy_kind, DEFAULT_SPEC) as Dictionary).duplicate()
 
