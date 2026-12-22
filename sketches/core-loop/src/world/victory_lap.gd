@@ -205,10 +205,8 @@ func _vent(off: Vector3, delta: float) -> void:
 	_untouched = 0 if _touched else _untouched + 1
 	_touched = false
 	# Nobody has steered for a while, so the vent leans them home.
-	if _untouched >= LEAN_AFTER:
-		ctx.player.set_velocity_now(Shape.lean_velocity(ctx.player.ball_position(), home_point()))
-	else:
-		ctx.player.set_velocity_now(Shape.throw_velocity(planar, _heading))
+	ctx.player.set_velocity_now(Shape.lean_velocity(ctx.player.ball_position(), home_point())
+		if _untouched >= LEAN_AFTER else Shape.throw_velocity(planar, _heading))
 	_vent_cool = VENT_COOL
 	vent_shots += 1
 	_air = 0.0
