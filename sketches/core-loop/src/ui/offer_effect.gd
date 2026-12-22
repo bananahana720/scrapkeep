@@ -80,7 +80,7 @@ static func compare(id: String, held: Array) -> Array:
 		"slack_coil":
 			return ["−" + _percent(Parts.BURDEN_MAGNET_LOSS), "magnet"]
 	if id == "riveted_shell":
-		return ["×%d" % Hotwire.RIVETED_ARMOUR, "armour"]
+		return [_percent(Hotwire.RIVETED_SHARE), "into armour"]
 	if id == "spark_tread":
 		return ["+" + _percent(Hotwire.BONUS), "impact"]
 	var d := Parts.offer_def(id, held)

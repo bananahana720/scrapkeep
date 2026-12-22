@@ -9,6 +9,9 @@ const BED_PIXELS_PER_METRE := 20
 const CANYON := Vector4(RockBeds.PERIOD, 0, 1, 2)
 const SPILLWAY := Vector4(4, 5, 7, 6)
 const HIGHDRAFT := Vector4(6, 5, 7, 4)
+# Dry granite seen without the scans, on the title.
+const GRANITE_PLAIN := "res://assets/textures/surfaces/granite_plain%s.webp"
+const POST_FOOT_M := 5.0
 const GRANITE_TOPS := "res://assets/textures/surfaces/granite_tops.webp"
 const PARKS := {
 	"park_dam": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
@@ -97,6 +100,51 @@ static func model_rock(source: Material) -> ShaderMaterial:
 		material.resource_name = slot
 		_model_materials[slot] = material
 	return _model_materials[slot]
+
+
+# Granite for a place where no park's scans are loaded. One tile of the scan from three sides, in metres of the model.
+static func plain_granite(source: BaseMaterial3D) -> BaseMaterial3D:
+	var material := source.duplicate() as BaseMaterial3D
+	# On rock the vertex colours are a mask for its shader.
+	material.vertex_color_use_as_albedo = false
+	material.albedo_color = Color(0.62, 0.60, 0.57)
+	material.albedo_texture = load(GRANITE_PLAIN % "")
+	material.normal_enabled = true
+	material.normal_texture = load(GRANITE_PLAIN % "_n")
+	material.normal_scale = 1.6
+	material.uv1_triplanar = true
+	material.uv1_triplanar_sharpness = 6.0
+	material.uv1_scale = Vector3.ONE / 20.0
+	material.roughness = 0.92
+	return material
+
+
+# The rock of the world the player is in, for a model that carries plain paint where others have a mask.
+# It follows the model through a tilt.
+static func unpainted_rock() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = load("res://assets/shaders/world_rock.gdshader")
+	material.set_shader_parameter("loose", true)
+	material.set_shader_parameter("painted", false)
+	return material
+
+
+# The rock of a standing post. In a granite world its painted varnish gives way to a dark foot.
+static func post_rock(source: Material) -> ShaderMaterial:
+	var rock := model_rock(source)
+	if rock == null:
+		return null
+	var slot := rock.resource_name + "_post"
+	if not _model_materials.has(slot):
+		var post := rock.duplicate() as ShaderMaterial
+		post.resource_name = slot
+		post.set_shader_parameter("foot_m", POST_FOOT_M)
+		_model_materials[slot] = post
+	return _model_materials[slot]
+
+
+static func is_granite(id: String) -> bool:
+	return PARKS.get(id, {}).has("tops")
 
 
 static func rock_material(id: String) -> ShaderMaterial:
@@ -257,6 +305,7 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_column_m", _row.get("column_m", 0.0))
 	RenderingServer.global_shader_parameter_set(&"world_excavation", _row.get("excavation", Vector3.ZERO))
 	RenderingServer.global_shader_parameter_set(&"world_beds", _row.beds)
+	RenderingServer.global_shader_parameter_set(&"world_granite", 1.0 if _tops != null else 0.0)
 
 
 # Whether this row's scans are the ones on the card.
@@ -276,6 +325,7 @@ static func reset() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_column_m", 0.0)
 	RenderingServer.global_shader_parameter_set(&"world_excavation", Vector3.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_beds", Vector4.ZERO)
+	RenderingServer.global_shader_parameter_set(&"world_granite", 0.0)
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_deposits", null)
 	RenderingServer.global_shader_parameter_set(&"world_lava", null)

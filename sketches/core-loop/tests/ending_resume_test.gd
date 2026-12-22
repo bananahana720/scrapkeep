@@ -97,6 +97,7 @@ func _run() -> void:
 	for name in DirAccess.get_files_at(DIR):
 		DirAccess.remove_absolute(DIR + name)
 	_game.free()
+	await _late_trophy_leaves_the_pictures_seen()
 	_cleared_props_stay_cleared()
 	quit(_t.verdict())
 
@@ -109,6 +110,32 @@ func _quick_continue_counts_the_win() -> void:
 	_t.check("a quick Continue into the ending still counts the won run",
 		_game.flow.state_name() == "victory" and _game.ctx.profile.earned("first_win"),
 		"flow %s, run won %s" % [_game.flow.state_name(), _game.ctx.profile.earned("first_win")])
+	_game.free()
+
+
+# The win waits for the trophy only so long, and the ending may start with it still to come.
+func _late_trophy_leaves_the_pictures_seen() -> void:
+	_game = _boot()
+	await _frames(2)
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	await _frames(5)
+	_game.flow.enter_stage(StageDefs.COUNT, Vector3(0.0, 0.0, 14.0), false)
+	_game.flow.enter_boss(Vector3(15.0, 0.0, 0.0))
+	await _frames(60)
+	var hidden_in_the_fight: bool = not _game.screens.visible
+	_game.flow.victory_waits = func(): return true
+	_game.events.boss_defeated.emit()
+	var most := 40 * Engine.physics_ticks_per_second
+	var frames := 0
+	while not is_instance_valid(_game.screens.ending_sequence) and frames < most:
+		await physics_frame
+		frames += 1
+	await _frames(5)
+	var seq = _game.screens.ending_sequence
+	_t.check("the pictures are seen when the trophy is still to come",
+		hidden_in_the_fight and is_instance_valid(seq) and seq.is_visible_in_tree(),
+		"hidden in the fight %s, flow %s, pictures %s after %d of %d frames, seen %s" % [hidden_in_the_fight, _game.flow.state_name(), is_instance_valid(seq), frames, most, is_instance_valid(seq) and seq.is_visible_in_tree()])
 	_game.free()
 
 
