@@ -24,6 +24,8 @@ func _initialize() -> void:
 		_scatters_and_returns(hz)
 	_scatters_and_returns_on_a_slope()
 	_every_group_stays_in_the_picture()
+	_stays_in_the_picture_of_a_ball_going_sideways()
+	_hops_over_the_ball_in_a_canal()
 	_overruns_a_ball_that_brakes()
 	_works_to_keep_up()
 	_keeps_off_marks_and_out_of_the_line()
@@ -122,6 +124,51 @@ func _every_group_stays_in_the_picture() -> void:
 		if worst[0] > 0.0:
 			bad.append("group %d of %d at %d m/s: %.2f s" % [group, flock.tins.size(), pace, worst[0]])
 	_t.check("two of every group stay in the picture", bad.is_empty(), str(bad))
+
+
+# The ball goes at an angle to the way the camera looks, first to one side, then to the other.
+func _stays_in_the_picture_of_a_ball_going_sideways() -> void:
+	var flock := _flock()
+	_roll_until_beside(flock, 18.0)
+	for off: float in [-0.7, 0.7]:
+		var velocity := Vector3.BACK.rotated(Vector3.UP, off) * 18.0
+		var out := 0
+		var nearest := INF
+		for i in 60 * 5:
+			_ball += velocity / 60.0
+			flock.step(1.0 / 60.0, _ball, velocity, true, PackedVector3Array(), Callable(), Vector3.BACK)
+			for tin in flock.tins:
+				nearest = minf(nearest, tin.pos.distance_to(_ball))
+			out += 1 if i > 60 and _seen(flock) < 2 else 0
+		_t.eq("the ball goes %.1f rad off the view: two are still seen" % off, out, 0)
+		_t.check("the ball goes %.1f rad off the view: it touches nobody" % off, nearest > FloatFlock.BALL_M + FloatFlock.RADIUS, "%.2f m" % nearest)
+
+
+# A canal with round walls, and a ball that swings from one to the other. They change sides over it, not through it.
+func _hops_over_the_ball_in_a_canal() -> void:
+	var canal := func(x: float, _z: float) -> float: return pow(maxf(absf(x) - 14.0, 0.0), 2.0) * 0.12
+	for hz: int in [30, 60, 90]:
+		for pace: float in [16.0, 24.0]:
+			var flock := FloatFlock.new()
+			flock.setup(ROWS, 7, canal)
+			_ball = Vector3(0.0, 1.0, -90.0)
+			_fall = 0.0
+			_roll_until_beside(flock, pace, hz)
+			var out := 0
+			var over := 0
+			var nearest := INF
+			for i in hz * 12:
+				var velocity := Vector3(cos(i * TAU / (hz * 6.0)) * 14.0 * TAU / 6.0, 0.0, pace)
+				_ball += velocity / hz
+				flock.step(1.0 / hz, _ball, velocity, true, PackedVector3Array(), Callable(), Vector3.BACK)
+				out += 1 if _seen(flock) < 2 else 0
+				for tin in flock.tins:
+					nearest = minf(nearest, tin.pos.distance_to(_ball))
+					over += 1 if absf(tin.pos.x - _ball.x) < 1.0 and tin.pos.y > _ball.y + 1.0 else 0
+			var what := "a canal at %d m/s, %d Hz" % [pace, hz]
+			_t.check(what + ": two stay in the picture", out == 0, "%.2f s without" % (float(out) / hz))
+			_t.check(what + ": they go over the ball", over > 0)
+			_t.check(what + ": and never touch it", nearest > FloatFlock.BALL_M + FloatFlock.RADIUS, "%.2f m" % nearest)
 
 
 func _jumps_in_turn(hz: int) -> void:

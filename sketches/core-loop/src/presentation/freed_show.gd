@@ -23,7 +23,9 @@ const PEOPLE := {
 const MARKS := {"dam_judge.freed.1": "9", "dam_judge.freed.2": "4", "dam_judge.freed.3": "7"}
 const INK := Color(0.1, 0.12, 0.16)
 const RUN_CLIPS := ["move", "idle_loop"]
-const ACT_CLIPS := ["react", "big_cheer"]
+# Pilots have a cheer. The others keep running on the spot and jump for joy.
+const ACT_CLIPS := ["big_cheer", "move", "idle_loop"]
+const JOY_M := 0.45
 const STRIDE := 13.0
 const THROWN_G := 16.0
 
@@ -116,6 +118,8 @@ func _draw() -> void:
 		bob = lerpf(bob, 1.7, pulse)
 	elif does == "haul":
 		lean = -0.6 * pulse
+	elif does in ["hold_up", "wave"]:
+		bob = maxf(bob, JOY_M * absf(sin(TAU * act)))
 	var turned := Basis(Vector3.RIGHT, run.spin + lean) * Basis(Vector3.BACK, sin(_t * STRIDE) * 0.13 * (1.0 - pulse))
 	var middle := Vector3.UP * _tall * 0.5
 	_body.transform = Transform3D(turned * Basis(Vector3.UP, PI).scaled(_body.scale), turned * (Vector3.UP * _feet - middle) + middle + Vector3.UP * bob)

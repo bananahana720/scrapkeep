@@ -24,7 +24,13 @@ const PLACES := [Vector2(0.4, 4.4), Vector2(-0.2, 5.5), Vector2(0.4, 6.5), Vecto
 const ON_ONE_SIDE := 3
 const WARY_M := 1.2
 const TURN_RATE := 5.0
-const WALL_UP_M := 3.0
+# Beside means beside in the picture: they go by the way the camera looks, as long as the ball goes roughly there too.
+const LOOK_MOST := 0.8
+const WALL_UP_M := 2.0
+const WALL_SOON_S := 0.35
+# To the other side they go over the ball, one after the other, high enough to clear it.
+const VAULT_OVER_M := 3.0
+const VAULT_GAP_S := 0.16
 const FASTEST := 66.0
 const REACH := 3.4
 const LAG_M := 1.9
@@ -39,12 +45,15 @@ const BRAKE_LOSS := 7.0
 const SMASH_M := 24.0
 const SCATTER_GAP_S := 3.5
 const SCATTER_S := 1.0
+const SCATTER_FAR_M := 7.0
 const LOST_M := 120.0
 const LOST_S := 8.0
 const SAD_S := 1.6
 const HOME_M := 70.0
 const WALL_M := 0.9
 const SLOPE_MOST := 0.5
+# A wall is no ramp: going up, the ground throws them no higher than this.
+const RAMP_MPS := 2.0
 const AFLOAT_M := 0.08
 const LIE := 1.15
 const ROCK := 0.3
@@ -73,6 +82,9 @@ class Tin:
 	var sprint := 0
 	var leap_in := -1.0
 	var aloft := false
+	# How fast it crosses while it is over the ball, zero when it is not.
+	var vault := 0.0
+	var side_wait := 0.0
 	var hop := 0.0
 	var hop_v := 0.0
 	# Where it goes instead, because its place is marked or in a line of fire.
@@ -118,9 +130,8 @@ var _pace := 0.0
 var _in_air := false
 var _leap := 0.0
 var _side := 1.0
-var _side_wait := 0.0
+var _vault_wait := 0.0
 var _apart := false
-var _one_side := false
 var _wary := false
 var _enemies := PackedVector3Array()
 var _marked: Callable
@@ -170,23 +181,23 @@ func beside() -> Array[Tin]:
 
 
 # ball: its middle. enemies: nobody stands between one of these and the ball. marked: whether something is about to
-# land on a point.
-func step(dt: float, ball: Vector3, velocity: Vector3, grounded: bool, enemies := PackedVector3Array(), marked := Callable()) -> void:
+# land on a point. look: which way the camera looks, zero for the way the ball goes.
+func step(dt: float, ball: Vector3, velocity: Vector3, grounded: bool, enemies := PackedVector3Array(), marked := Callable(), look := Vector3.ZERO) -> void:
 	if dt <= 0.0:
 		return
 	_clock += dt
 	_scatter_wait -= dt
-	_side_wait -= dt
+	_vault_wait -= dt
 	_marked = marked
-	_follow_ball(dt, ball, velocity, grounded)
+	_follow_ball(dt, ball, velocity, grounded, _flat(look))
 	_enemies.clear()
 	for enemy in enemies:
 		if enemy.distance_squared_to(ball) < ENEMY_M * ENEMY_M:
 			_enemies.append(enemy)
 	_wary = not _enemies.is_empty()
 	_hold_back = _behind.any(func(place: Rect2) -> bool: return place.has_point(Vector2(ball.x, ball.z)))
-	_line_up()
 	for tin in tins:
+		_pick_side(tin, dt)
 		_wet(tin)
 		_step_tin(tin, dt, ball, velocity)
 		_body(tin, dt)
@@ -196,7 +207,7 @@ func step(dt: float, ball: Vector3, velocity: Vector3, grounded: bool, enemies :
 
 
 # Which way it goes, whether it brakes, and whether it jumps.
-func _follow_ball(dt: float, ball: Vector3, velocity: Vector3, grounded: bool) -> void:
+func _follow_ball(dt: float, ball: Vector3, velocity: Vector3, grounded: bool, look: Vector3) -> void:
 	var foot := ball - Vector3.UP * BALL_M
 	if _placed and foot.distance_to(_foot) > BREAK_M:
 		for tin in tins:
@@ -210,7 +221,10 @@ func _follow_ball(dt: float, ball: Vector3, velocity: Vector3, grounded: bool) -
 	_pace = pace
 	_still = _still + dt if velocity.length() < STOP_MPS else 0.0
 	if pace > STOP_MPS:
-		var turn := _way.signed_angle_to(level, Vector3.UP)
+		var to := level
+		if look.length() > 0.1:
+			to = level.rotated(Vector3.UP, clampf(level.signed_angle_to(look, Vector3.UP), -LOOK_MOST, LOOK_MOST))
+		var turn := _way.signed_angle_to(to, Vector3.UP)
 		_way = _way.rotated(Vector3.UP, turn * (1.0 - exp(-TURN_RATE * dt))).normalized()
 	_was_fast = maxf(pace, _was_fast - 9.0 * dt)
 	if grounded and _was_fast > 9.0 and _was_fast - pace > BRAKE_LOSS and not _hold_back:
@@ -241,7 +255,7 @@ func scare(at: Vector3, force := 1.0) -> void:
 		# Apart, but not so far back that the camera loses them.
 		var forward := out.dot(_way)
 		out += _way * ((0.0 if _hold_back else absf(forward) * 0.6) - forward)
-		out *= clampf((9.0 - absf((tin.pos - _foot).dot(_across()))) / 4.0, 0.15, 1.0)
+		out *= clampf((7.5 - absf((tin.pos - _foot).dot(_across()))) / 4.0, 0.1, 1.0)
 		var on := _way * maxf(_pace, tin.vel.dot(_way))
 		tin.vel = out * _rng.randf_range(2.0, 4.5) * force + on + Vector3.UP * _rng.randf_range(5.0, 7.5)
 		tin.spin_v = Vector3(_rng.randf_range(-9.0, 9.0), _rng.randf_range(-4.0, 4.0), _rng.randf_range(-9.0, 9.0))
@@ -273,6 +287,7 @@ func _wet(tin: Tin) -> void:
 func _turn_to(tin: Tin, state: int) -> void:
 	tin.state = state
 	tin.t = 0.0
+	tin.vault = 0.0
 
 
 func _go_home(tin: Tin) -> void:
@@ -301,18 +316,34 @@ func _free_slot() -> int:
 	return MOST - 1
 
 
-# Three on the side they came from, the next three on the other. If a wall is there, the bunch changes over.
-func _line_up() -> void:
-	if _side_wait <= 0.0 and _walled(_side) and not _walled(-_side):
-		_side = -_side
-		_side_wait = 1.5
-	_one_side = _walled(-_side)
-	for tin in tins:
-		tin.side = _side * (1.0 if _one_side or (maxi(tin.slot, 0) / ON_ONE_SIDE) % 2 == 0 else -1.0)
+# Where a wall comes, it changes over to the other side and stays there until a wall comes on that one.
+func _pick_side(tin: Tin, dt: float) -> void:
+	tin.side_wait -= dt
+	if tin.slot >= 0 and tin.state != BESIDE and _wants_over(tin):
+		tin.side = -tin.side
+		tin.side_wait = 1.5
 
 
-func _walled(side: float) -> bool:
-	var at := _foot + _across() * side * (PLACES[0] as Vector2).y + _way * 3.0
+func _wants_over(tin: Tin) -> bool:
+	return tin.side_wait <= 0.0 and _walled(tin.side, _spot(tin).y) and not _walled(-tin.side, PLACES[0].y)
+
+
+func _vault(tin: Tin) -> void:
+	_vault_wait = VAULT_GAP_S
+	tin.side = -tin.side
+	tin.side_wait = 1.5
+	var rise := maxf(_foot.y + VAULT_OVER_M - tin.pos.y, 0.4)
+	var top := tin.pos.y + rise - _foot.y
+	tin.vault = (place_of(tin) - tin.pos).dot(_across()) / (sqrt(2.0 * rise / GRAVITY) + sqrt(2.0 * top / GRAVITY))
+	tin.vel.y = sqrt(2.0 * rise * GRAVITY)
+	tin.landed = false
+	tin.squash_v += 8.0
+	tin.spin_v = _way * signf(tin.vault) * 7.0
+	happened.append(["hop", tin.pos, 1.0])
+
+
+func _walled(side: float, out: float) -> bool:
+	var at := _foot + _across() * side * out + _way * maxf(3.0, _pace * WALL_SOON_S)
 	return float(_floor.call(at.x, at.z)) - _foot.y > WALL_UP_M
 
 
@@ -320,9 +351,15 @@ func _across() -> Vector3:
 	return _way.cross(Vector3.UP)
 
 
+func _spot(tin: Tin) -> Vector2:
+	var taken := tin.slot >= ON_ONE_SIDE * 2 or tins.any(func(other: Tin) -> bool:
+		return other.slot >= 0 and other.slot < tin.slot and other.slot % ON_ONE_SIDE == tin.slot % ON_ONE_SIDE and other.side == tin.side)
+	return PLACES[tin.slot if taken else tin.slot % ON_ONE_SIDE]
+
+
 # Its place on the ground beside the ball right now.
 func place_of(tin: Tin) -> Vector3:
-	var spot: Vector2 = PLACES[tin.slot if _one_side or tin.slot >= ON_ONE_SIDE * 2 else tin.slot % ON_ONE_SIDE]
+	var spot := _spot(tin)
 	var along := spot.x - tin.lag
 	var out := spot.y + sin(_clock * 1.7 + tin.phase) * 0.45 + (WARY_M if _wary else 0.0)
 	var now := (tin.pos - _foot).dot(_across())
@@ -331,7 +368,7 @@ func place_of(tin: Tin) -> Vector3:
 	if ahead < -9.0:
 		return _foot - _way * 3.6 + _across() * tin.side * 1.6
 	# On the wrong side of the ball: round behind it.
-	if now * tin.side < 1.5:
+	if tin.vault == 0.0 and now * tin.side < 1.5:
 		along = -3.6
 		if ahead > -2.4:
 			return _foot + _way * along + _across() * signf(now) * maxf(absf(now), 2.6)
@@ -360,7 +397,7 @@ func _step_tin(tin: Tin, dt: float, ball: Vector3, velocity: Vector3) -> void:
 				tin.wait = _rng.randf_range(0.0, 0.5)
 		SCATTERED:
 			_fly(tin, dt)
-			if (tin.landed and tin.t > tin.wait) or tin.t > SCATTER_S:
+			if (tin.landed and tin.t > tin.wait) or tin.t > SCATTER_S or (tin.t > 0.45 and absf((tin.pos - _foot).dot(_across())) > SCATTER_FAR_M):
 				tin.spin_v = Vector3.ZERO
 				_start(tin, 0.0)
 		OVERRUN:
@@ -427,6 +464,7 @@ func tin_starts(tin: Tin, after: float) -> void:
 func _start(tin: Tin, after: float) -> void:
 	if tin.slot < 0:
 		tin.slot = _free_slot()
+		tin.side = _side * (1.0 if (tin.slot / ON_ONE_SIDE) % 2 == 0 else -1.0)
 	_turn_to(tin, JOIN)
 	tin.wait = after
 
@@ -487,6 +525,17 @@ func _beside(tin: Tin, dt: float, velocity: Vector3) -> void:
 		_start(tin, 0.0)
 		return
 	var level := _flat(velocity)
+	if tin.vault != 0.0:
+		var over := level + _across() * tin.vault
+		tin.vel = Vector3(over.x, tin.vel.y, over.z)
+		if tin.landed or (tin.pos - _foot).dot(_across()) * tin.side > (PLACES[0] as Vector2).y and tin.vel.y < 0.0:
+			tin.vault = 0.0
+			tin.spin_v = Vector3.ZERO
+			tin.lag = 0.0
+		return
+	if tin.landed and _vault_wait <= 0.0 and _wants_over(tin):
+		_vault(tin)
+		return
 	var pace := level.length()
 	if tin.leap_in > 0.0:
 		tin.leap_in -= dt
@@ -673,7 +722,7 @@ func _fly(tin: Tin, dt: float) -> void:
 		next.y = floor_y
 		# On a slope the ground itself rises or falls under them. They bounce off that, not off the level.
 		var most := _flat(tin.vel).length() * SLOPE_MOST
-		var slope := 0.0 if surface > floor_y - RADIUS - AFLOAT_M else clampf((floor_y - float(_floor.call(tin.pos.x, tin.pos.z)) - RADIUS) / dt, -most, most)
+		var slope := 0.0 if surface > floor_y - RADIUS - AFLOAT_M else clampf((floor_y - float(_floor.call(tin.pos.x, tin.pos.z)) - RADIUS) / dt, -most, minf(most, RAMP_MPS))
 		var hit := tin.vel.y - slope
 		if hit < -2.5:
 			happened.append(["land", next, clampf(-hit / 14.0, 0.2, 1.0)])
@@ -693,7 +742,7 @@ func _body(tin: Tin, dt: float) -> void:
 	var h := minf(dt, 0.02)
 	tin.squash_v += (-tin.squash * 420.0 - tin.squash_v * 17.0) * h
 	tin.squash = clampf(tin.squash + tin.squash_v * h, -0.35, 0.3)
-	var loose: bool = tin.state in [SCATTERED, KNOCKED] or (tin.state == BESIDE and tin.aloft)
+	var loose: bool = tin.state in [SCATTERED, KNOCKED] or (tin.state == BESIDE and (tin.aloft or tin.vault != 0.0))
 	if loose and tin.spin_v.length_squared() > 0.01:
 		tin.spin = (Quaternion(tin.spin_v.normalized(), tin.spin_v.length() * dt) * tin.spin).normalized()
 	else:

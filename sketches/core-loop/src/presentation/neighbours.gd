@@ -157,7 +157,7 @@ func _process(delta: float) -> void:
 		_look_wait = LOOK_EVERY_S
 		_look_out()
 	var state = ctx.player.state
-	flock.step(minf(delta, 0.1), ctx.player.shown_position(), state.velocity, state.grounded, _enemies, _marked)
+	flock.step(minf(delta, 0.1), ctx.player.shown_position(), state.velocity, state.grounded, _enemies, _marked, -ctx.camera.yaw_basis().z)
 	_sound_wait -= delta
 	for thing in flock.happened:
 		_tell(thing[0], thing[1], thing[2])
