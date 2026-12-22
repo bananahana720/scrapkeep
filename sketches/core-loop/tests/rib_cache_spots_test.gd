@@ -80,8 +80,7 @@ func _park(map_id: String, spawn: Vector2) -> void:
 				old[Vector2(p.x, p.z)] = true
 		_t.check("park_flume control: the graph's own door floor draws only %d spots" % COUNT, old.size() == COUNT, "%d spots" % old.size())
 		_t.check("park_flume: no spot by the drum lip notch", not near_notch)
-		# Control: W50-MAP-W1-ROBOQUEST connected siphon_span via weir_trestle_zip and
-		# siphon_overlook_cannon so no off-route flume anchor sits on a grind_line anymore; plant
+		# Control: no off-route flume anchor sits on a grind_line; plant
 		# drawn flume rows as grind rows to verify Director.rib_spots excludes grind-deck nodes.
 		var planted_grind := {"crew_ledges": true, "spill_leap_kicker": true}
 		var drawn_without := false

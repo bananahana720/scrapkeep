@@ -8,13 +8,11 @@ const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const SHELL := preload("res://src/world/trough_shell.gdshader")
-const WATER := preload("res://src/world/trough_water.gdshader")
 
 const BENT_EVERY_M := 12.0
 const LEG_M := 0.9
 const LEG_SPLAY := 0.16
 const TIMBER := Color(0.50, 0.47, 0.44)
-const DECK := Color(0.58, 0.56, 0.52)
 # A dropped span breaks in two, and the stretch between the halves is gone, so the hollow can still be crossed.
 const WRECK_SHARE := 0.40
 const FALL_GRAVITY := 16.0
@@ -25,8 +23,17 @@ const RIDE_LEAD_M := Vector2(13.0, 28.0)
 const RIDE_LOOK_S := 0.5
 const RIDE_TURN := 1.4
 const MISSED_M := 80.0
+# The lift throws this far ahead of itself, or this far into the mouth when there is no trough left to throw to.
+const LIFT_AHEAD_M := 70.0
+const LIFT_MOUTH_M := 16.0
+const LIFT_DROP_M := 2.5
 const ROUND_M := 14.0
 const RECOCK_S := 6.0
+# A held span falls clear of where the ball and the camera are, and of where they will be this much later.
+const FALL_LOOK_S: Array[float] = [0.0, 0.6, 1.2, 1.8]
+
+# Makes the node that shows the flood. Presentation sets it, so a game without pictures runs the same ride.
+static var _flood_view := Callable()
 
 var model: TroughRide
 var trough: Trough
@@ -36,11 +43,16 @@ var _ground := Callable()
 var _spans: Array[Span] = []
 # One body carries the whole running surface. Between two bodies the physics keeps the edges of a joint, and a fast ball trips on them.
 var _deck: StaticBody3D
-var _water: ShaderMaterial
-var _water_views: Array[MeshInstance3D] = []
+var _flood: Node3D
 var _task := -1
 var _baked := {}
 var _recock := 0.0
+var _owed := 0
+var _groaned := false
+var _lift := Vector3.INF
+var _lift_armed := false
+# How far along the trough and along the ground below it the lift stands.
+var _lift_past := Vector2.ZERO
 
 
 class Span extends Node3D:
@@ -53,6 +65,14 @@ class Span extends Node3D:
 	var falling := -1.0
 
 
+static func reset_for_tests() -> void:
+	_flood_view = Callable()
+
+
+static func set_flood_view(make: Callable) -> void:
+	_flood_view = make
+
+
 func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 	name = "TroughCourse"
 	top_level = true
@@ -62,7 +82,7 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 	trough = Trough.from_row(row)
 	trough.seat_mouth(_ground)
 	model = TroughRide.new(trough)
-	var bake := _bake.bind(trough, _wreck_frames(), _baked)
+	var bake := _bake.bind(trough, _wreck_frames(), _edge_drop(), _baked)
 	if threaded:
 		_task = WorkerThreadPool.add_task(bake, false, "trough")
 	else:
@@ -88,13 +108,23 @@ func _wreck_frames() -> Array:
 	return out
 
 
-static func _bake(of: Trough, frames: Array, out: Dictionary) -> void:
+# How far the water falls off the edge the breaking span leaves.
+func _edge_drop() -> float:
+	if trough.break_span < 0:
+		return 0.0
+	var edge := trough.line.at(trough.spans[trough.break_span].x)
+	var foot := edge + trough.line.tangent(trough.spans[trough.break_span].x) * Trough.FALL_MPS * 2.0
+	return maxf(edge.y - float(_ground.call(foot.x, foot.z)), 4.0)
+
+
+static func _bake(of: Trough, frames: Array, edge_drop: float, out: Dictionary) -> void:
 	out["mouth"] = _shape_and_mesh(of.piece(of.mouth_m, of.spans[0].x))
 	out["spans"] = of.spans.map(func(span: Vector2) -> ConcavePolygonShape3D: return _shape(of.piece(span.x, span.y).faces))
 	out["halves"] = frames.map(func(f: Dictionary) -> Array: return _shape_and_mesh(of.piece(f.from, f.to, f.frame)))
 	out["middles"] = of.spans.map(func(span: Vector2) -> Array:
 		var length := span.y - span.x
 		return _shape_and_mesh(of.piece(span.x + length * WRECK_SHARE, span.y - length * WRECK_SHARE)))
+	out["fall"] = _mesh(of.fall_sheet(edge_drop)) if of.break_span >= 0 else null
 	out["water"] = [_mesh(Trough.sheet(of.line, 0.0, of.lean)), _mesh(Trough.sheet(of.ground_line, 0.0))]
 
 
@@ -129,24 +159,10 @@ func _attach() -> void:
 		deck.add_child(_spans[i].deck)
 	_deck = deck
 	add_child(_deck)
-	_build_return()
-	_water = ShaderMaterial.new()
-	_water.shader = WATER
-	_water.set_shader_parameter("radius_m", trough.radius)
-	_water.set_shader_parameter("flat_m", trough.flat)
-	_water.set_shader_parameter("body_m", TroughRide.BODY_M)
-	_water.set_shader_parameter("crest_deep_m", TroughRide.CREST_M)
-	_water.set_shader_parameter("body_deep_m", TroughRide.BODY_DEEP_M)
-	_water.set_shader_parameter("tongue_m", TroughRide.SURF_AHEAD_M)
-	for i in 2:
-		var view := _view(_baked.water[i], _water.duplicate())
-		view.name = ["TroughWater", "GroundWater"][i]
-		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		view.extra_cull_margin = 24.0
-		view.material_override.set_shader_parameter("wide_half_m", TroughRide.GROUND_HALF_M)
-		view.material_override.set_shader_parameter("wide_until_m", trough.mouth_m + trough.mouth_len_m if i == 0 else 1e6)
-		add_child(view)
-		_water_views.append(view)
+	if _flood_view.is_valid():
+		_flood = _flood_view.call()
+		add_child(_flood)
+		_flood.setup(trough, _baked.water, _baked.fall, shell)
 	_baked.clear()
 
 
@@ -198,7 +214,7 @@ func _build_span(i: int, shell: ShaderMaterial) -> Span:
 		span.add_child(wreck)
 		wreck.transform = rest
 		span.wrecks.append(wreck)
-		span.smashed.append(_across_the_way_down(rest, trough.line.tangent(from + share * 0.5), share))
+		span.smashed.append(i >= trough.spans.size() - trough.held_spans or _across_the_way_down(rest, trough.line.tangent(from + share * 0.5), share))
 	var middle_view := _view(_baked.middles[i][1], shell)
 	middle_view.name = "Middle"
 	span.add_child(middle_view)
@@ -221,7 +237,8 @@ func _rest(from: float, length: float, seed_n: int) -> Transform3D:
 	return Transform3D(turn, Vector3(middle.x, floor_y - 0.6, middle.z))
 
 
-# A half that would lie across the second ride goes to pieces instead, so the way down is never walled off.
+# A half that would lie across the second ride goes to pieces instead, so the way down is never walled off. So does every
+# held one, which comes down among the ways round the drum.
 func _across_the_way_down(rest: Transform3D, along: Vector3, length: float) -> bool:
 	for i in 5:
 		var p := rest.origin + rest.basis * along * length * (i * 0.25 - 0.5)
@@ -280,23 +297,6 @@ static func _beam(a: Vector3, b: Vector3, thick: float) -> Transform3D:
 	return Transform3D(Basis(across * thick, b - a, across.cross(up) * thick), (a + b) * 0.5)
 
 
-# The way back to the mouth for a ball that fell: a plank ramp from the top of the hollow's lift.
-func _build_return() -> void:
-	for i in range(1, trough.return_points.size()):
-		var a: Vector3 = trough.return_points[i - 1]
-		var b: Vector3 = trough.return_points[i]
-		var shape := BoxShape3D.new()
-		shape.size = Vector3(trough.return_width, 0.6, a.distance_to(b) + 0.5)
-		var body := _solid("ReturnRamp%d" % i, shape)
-		body.transform = Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) * 0.5 + Vector3.DOWN * 0.3)
-		var box := BoxMesh.new()
-		box.size = shape.size
-		var material := StandardMaterial3D.new()
-		material.albedo_color = DECK
-		body.add_child(_view(box, material))
-		add_child(body)
-
-
 func settle() -> void:
 	pass
 
@@ -324,6 +324,8 @@ func lead_point(ball: Vector3, ahead: float) -> Vector3:
 	if not model.on_ground_line and at.x > trough.mouth_m - 4.0 and at.x < trough.mouth_m + MISSED_M and absf(at.y) > trough.inside_half(at.x):
 		return over.at(trough.mouth_m - ROUND_M)
 	var d := at.x + minf(ahead, clampf(speed * RIDE_LEAD_S, RIDE_LEAD_M.x, RIDE_LEAD_M.y))
+	if model.on_ground_line and _lift_armed and at.x < _lift_past.y:
+		return _lift
 	if model.on_ground_line or d < trough.mouth_m + trough.mouth_len_m:
 		return over.at(d)
 	return trough.on_wall(d, trough.lean(d))
@@ -363,27 +365,74 @@ func _physics_process(delta: float) -> void:
 		return
 	_step_falls(delta)
 	var ball: Vector3 = _ctx.player.ball_position()
+	_aim_lift()
 	if model.phase == TroughRide.RUNNING:
 		var velocity: Vector3 = _ctx.player.state.velocity
 		_ctx.player.add_external_accel(EventDirector.never_brake(model.push(ball, velocity), velocity))
 		# Activities stops asking once the ride is decided. The water still has to run out.
 		if model.finished():
 			model.step(delta, ball, velocity)
+	var groans := model.groans(ball)
+	if groans and not _groaned:
+		_ctx.events.world_fact.emit("trestle_groan", trough.line.at(trough.spans[trough.break_span].x))
+	_groaned = groans
 	if model.phase != TroughRide.DRY:
 		var dropped := model.drop_span(delta, ball)
 		if dropped >= 0:
 			_drop(dropped)
-	if model.over() and not model.fallen.has(0):
+	if _owed > 0:
+		_drop_owed()
+	if model.over() and model.standing() == 0:
 		_recock += delta
 		if _recock >= RECOCK_S:
 			_recock = 0.0
 			model.ready_again()
 
 
-func _process(_delta: float) -> void:
-	for i in _water_views.size():
-		var live := model.phase == TroughRide.RUNNING and (i == 1) == model.on_ground_line
-		_water_views[i].material_override.set_shader_parameter("front_m", model.front if live else -1.0)
+# Onto the trough ahead while a fallen ball rides below it, into the mouth between rides, and nowhere otherwise:
+# nobody who is on the way down gets thrown back.
+func _aim_lift() -> void:
+	var to := Vector3.ZERO
+	var heading := Vector3.ZERO
+	if model.phase == TroughRide.DRY:
+		to = trough.line.at(trough.mouth_m + LIFT_MOUTH_M)
+		heading = trough.line.tangent(trough.mouth_m + LIFT_MOUTH_M)
+	elif model.on_ground_line and not model.finished() and _lift_past != Vector2.ZERO:
+		var d := _lift_past.x + LIFT_AHEAD_M
+		var span := model.span_at(d)
+		if span >= 0 and model.fallen[span] == 0:
+			to = trough.line.at(d)
+			heading = trough.line.tangent(d)
+	var world = _ctx.root.get("world") if _ctx.root != null else null
+	if trough.lift_id == "" or world == null:
+		return
+	_lift_armed = heading != Vector3.ZERO
+	_lift = world.aim_lift(trough.lift_id, to + Vector3.UP * LIFT_DROP_M, heading)
+	if _lift_past == Vector2.ZERO and _lift != Vector3.INF:
+		_lift_past = Vector2(trough.line.locate(_lift).x, trough.ground_line.locate(_lift).x)
+
+
+func _process(delta: float) -> void:
+	if _flood != null:
+		_flood.show_ride(model, _ctx.player.shown_position(), _ctx.player.state.velocity, delta)
+
+
+# For the fight at the end of the ride: one of the held spans comes down, as soon as one is clear of the player.
+func drop_next_span() -> void:
+	_owed = mini(_owed + 1, model.held_standing())
+
+
+func _drop_owed() -> void:
+	var velocity: Vector3 = _ctx.player.state.velocity
+	var places: Array[Vector3] = []
+	for late in FALL_LOOK_S:
+		places.append(_ctx.player.ball_position() + velocity * late)
+		if _ctx.camera != null:
+			places.append(_ctx.camera.global_position + velocity * late)
+	var i := model.drop_held(places)
+	if i >= 0:
+		_owed -= 1
+		_drop(i)
 
 
 func _drop(i: int) -> void:

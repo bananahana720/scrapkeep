@@ -14,8 +14,11 @@ uniform float radius_m = 7.0;
 uniform float flat_m = 2.0;
 uniform float wide_half_m = 0.0;
 uniform float wide_until_m = 0.0;
-uniform vec3 deep : source_color = vec3(0.16, 0.36, 0.36);
-uniform vec3 foam : source_color = vec3(0.86, 0.90, 0.88);
+// Between these two there is no floor: the water breaks up and falls white.
+uniform vec2 gap_m = vec2(-1.0, -1.0);
+uniform vec3 deep : source_color = vec3(0.10, 0.31, 0.35);
+uniform vec3 bright : source_color = vec3(0.33, 0.62, 0.61);
+uniform vec3 foam : source_color = vec3(0.86, 0.95, 0.92);
 
 const float FILM_HALF_M = 3.2;
 const float FILM_M = 0.22;
@@ -23,6 +26,19 @@ uniform float tongue_m = 14.0;
 
 varying float back_m;
 varying vec2 flow;
+varying float loose;
+
+float grain(vec2 cell) {
+	vec3 p = fract(cell.xyx * vec3(0.1031, 0.11369, 0.13787));
+	p += dot(p, p.yzx + 19.19);
+	return fract((p.x + p.y) * p.z);
+}
+
+float eddy(vec2 p) {
+	vec2 base = floor(p);
+	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
+	return mix(mix(grain(base), grain(base + vec2(1.0, 0.0)), f.x), mix(grain(base + vec2(0.0, 1.0)), grain(base + vec2(1.0)), f.x), f.y);
+}
 
 float depth_behind(float back) {
 	if (back <= 0.0 || back >= body_m) {
@@ -41,6 +57,10 @@ void vertex() {
 	float film = (1.0 - smoothstep(0.0, 3.0, back_m)) * (1.0 - wide);
 	float half_m = max(max(held, wide_half_m * wide), FILM_HALF_M * film * smoothstep(-tongue_m, -tongue_m * 0.4, back_m));
 	float chop = sin(UV.x * 0.9 + TIME * 7.0 + UV.y * 3.0) * 0.18 + sin(UV.x * 0.37 - TIME * 5.0 - UV.y * 5.0) * 0.22;
+	// The head tumbles: its crest is never one straight line.
+	float tumble = smoothstep(-1.0, 4.0, back_m) * (1.0 - smoothstep(10.0, 24.0, back_m));
+	chop += (eddy(vec2(UV.x * 0.55 - TIME * 5.0, UV.y * 3.0 + TIME * 1.3)) - 0.5) * 2.2 * tumble;
+	half_m += (eddy(vec2(UV.x * 0.45 - TIME * 4.0, sign(UV.y) * 7.0)) - 0.5) * 1.4 * step(0.4, deep_m);
 	float edge = 1.0 - UV.y * UV.y * 0.35;
 	float across = UV.y * half_m;
 	float bowl = radius_m - sqrt(max(radius_m * radius_m - across * across, 0.0));
@@ -50,16 +70,29 @@ void vertex() {
 	off = vec2(off.x * cos(lean) - off.y * sin(lean), off.x * sin(lean) + off.y * cos(lean));
 	VERTEX += side * (off.x + sin(lean) * flat_m * 0.5) + vec3(0.0, off.y + radius_m, 0.0);
 	NORMAL = normalize(vec3(-cos(UV.x * 0.9 + TIME * 7.0) * 0.18, 1.0, -cos(UV.x * 0.37 - TIME * 5.0) * 0.14));
+	loose = smoothstep(gap_m.x - 2.0, gap_m.x + 3.0, UV.x) * (1.0 - smoothstep(gap_m.y, gap_m.y + 6.0, UV.x));
 	flow = vec2(UV.x - TIME * 24.0, UV.y * half_m);
 }
 
 void fragment() {
-	if (back_m < -tongue_m || back_m > body_m || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+	// Torn along its front, so the head arrives in tongues and not as an edge.
+	float torn = back_m + (eddy(vec2(flow.y * 0.8, TIME * 2.5)) - 0.5) * 5.0;
+	if (torn < -tongue_m || back_m > body_m || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
 		discard;
 	}
-	float streak = smoothstep(0.62, 0.95, sin(flow.y * 2.1 + sin(flow.x * 0.23) * 2.0) * 0.5 + 0.5 + sin(flow.x * 0.8) * 0.12);
-	float white = clamp(1.0 - abs(back_m) / 9.0, 0.25 * step(back_m, 0.0), 1.0) + streak * 0.35;
-	ALBEDO = mix(deep, foam, clamp(white, 0.0, 1.0));
-	ROUGHNESS = 0.2;
-	ALPHA = mix(0.80, 0.96, clamp(white, 0.0, 1.0));
+	vec2 run = vec2(flow.x * 0.16, flow.y * 0.75);
+	run.y += eddy(run * 0.7) * 1.1;
+	float cells = eddy(run) * 0.6 + eddy(run * vec2(2.6, 2.3) + 17.0) * 0.4;
+	float head = 1.0 - smoothstep(3.0, 20.0, torn);
+	float wall = smoothstep(0.80, 1.0, abs(UV.y) + (cells - 0.5) * 0.3) * step(0.0, back_m);
+	float white = smoothstep(0.66 - head * 0.36, 0.74 - head * 0.30, cells + wall * 0.35 + loose * 0.3);
+	float shine = smoothstep(0.40, 0.52, cells);
+	ALBEDO = mix(mix(deep, bright, shine * 0.75), foam, white);
+	ROUGHNESS = mix(0.15, 0.6, white);
+	EMISSION = foam * white * 0.10;
+	// Ahead of the head only its foam runs, in lace. In the gap it falls in threads.
+	float lace = smoothstep(0.42, 0.58, cells + smoothstep(-tongue_m, 0.0, torn) * 0.4);
+	float solid = mix(lace * 0.9, mix(0.86, 0.97, white), smoothstep(-1.5, 1.0, torn));
+	float threads = sin(flow.y * 3.7 + sin(flow.x * 0.4)) * 0.5 + 0.5 + sin(flow.x * 1.1) * 0.25;
+	ALPHA = solid * mix(1.0, smoothstep(0.35, 0.75, threads), loose);
 }

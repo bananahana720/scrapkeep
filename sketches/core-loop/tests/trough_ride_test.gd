@@ -1,23 +1,32 @@
 extends SceneTree
 
 # The Flume's ride rules (trough.gd, trough_ride.gd) with made-up balls and no world.
-# (a) the shape: 16 m across, walls over 8 m that curl in at the top, and a mouth twice as wide;
+# (a) the shape: 16 m across, walls over 8 m that curl in at the top, and a mouth twice as wide; in a bend the outside
+#     wall stays so and the inside one drops to under 2 m, so the ball sees out;
 # (b) the water pushes along the trough only: never up, never sideways, never against the ball, and not above its cap;
 # (c) a stopped ball is caught, carried, and never held;
-# (d) a span drops only behind the ball and never within 20 m of it, at 60, 90 and 120 Hz, riding, stopped or fallen out;
-# (e) reaching the end wins, going over the wall loses, and the water still drains and the rest still falls;
+#     a ball rolling against it is lifted, never braked;
+# (d) a span drops never within 20 m of the ball, at 60, 90 and 120 Hz, riding, stopped or fallen out. One span drops in
+#     front of the ball, all others behind it, and above a fallen ball what lies ahead still stands;
+# (e) reaching the end wins; going over the wall carries on below and can still win; leaving the canyon loses; and the
+#     water still drains and the rest still falls;
 # (f) with the trestle down the next ride runs along the hollow, and it can be won;
 # (g) the shader draws the depth the rules use;
-# (h) no working machine stands in the trough, where the camera would fly through it.
+# (h) no working machine stands in the trough, where the camera would fly through it;
+# (i) the flood is announced: its roar and spray grow as it nears, jets go over both rims in front of it, the span that
+#     breaks groans first and pours afterwards, and a dry trough is still;
+# (j) the last three spans are kept from the flood and come down one a call, never one the player is near.
 
 const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
+const TroughFlood := preload("res://src/presentation/trough_flood.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
 
 const MACHINE_CLEAR_M := 8.0
+const HELD := 3
 
 var t := preload("res://tests/support/t.gd").new("trough_ride_test")
 var row := {}
@@ -38,6 +47,8 @@ func _initialize() -> void:
 	_again()
 	_shader()
 	_clear_of_machines()
+	_announced()
+	_held()
 	quit(t.verdict())
 
 
@@ -51,17 +62,28 @@ func _at(ride: TroughRide, d: float, up := 1.0) -> Vector3:
 
 func _shape() -> void:
 	var trough := Trough.from_row(row)
-	var ring := trough.ring(400.0)
-	var side := trough.line.side(400.0)
+	var straight := _leaning(trough, false)
+	var ring := trough.ring(straight)
+	var side := trough.line.side(straight)
 	var across := ring[0].distance_to(ring[Trough.PROFILE])
 	var widest := 0.0
 	for p in ring:
-		widest = maxf(widest, absf((p - trough.line.at(400.0)).dot(side)) * 2.0)
+		widest = maxf(widest, absf((p - trough.line.at(straight)).dot(side)) * 2.0)
 	t.check("(a) 16 m across", absf(widest - 16.0) < 0.2, str(widest))
 	t.check("(a) walls over 8 m that curl in", trough.wall_height() > 8.0 and across < widest - 1.0, "%.1f m, %.1f at the lip" % [trough.wall_height(), across])
+	var bend := _leaning(trough, true)
+	var walls := _walls(trough, bend)
+	t.check("(a) in a bend the outside wall stands and the inside one is 1.5 to 2 m", walls.x > 8.0 and walls.y >= 1.5 and walls.y <= 2.0, "%.2f and %.2f m at %.0f" % [walls.x, walls.y, bend])
+	var closed := row.duplicate(true)
+	closed.low_wall_m = 8.0
+	t.check("(a) a bend walled in on both sides is caught", _walls(Trough.from_row(closed), bend).y > 2.0)
 	var last := trough.line.total - 8.0
 	trough.line.locate(trough.line.at(last - 60.0))
 	t.near("(a) a ball that jumps straight ahead is found where it is", trough.line.locate(trough.line.at(last)).x, last, 0.5)
+	var worst := 0.0
+	for d in range(1, floori(trough.line.total)):
+		worst = maxf(worst, absf(trough.line.locate(trough.line.at(d)).x - d))
+	t.near("(a) every metre of the floor is found where it was asked for, past the step down too", worst, 0.0, 0.05)
 	t.check("(a) a mouth at least twice as wide", trough.half_width(trough.mouth_m) * 2.0 > 32.0)
 	var open_m := trough.mouth_m + 20.0
 	var ride := TroughRide.new(trough)
@@ -74,6 +96,23 @@ func _shape() -> void:
 	for p in edge:
 		highest = maxf(highest, p.y - low.call(p.x, p.z))
 	t.check("(a) the front edge lies in the ground, not a step above it", highest < 0.0, "%.2f m" % highest)
+
+
+# The place on the spans that leans the most, or the least.
+func _leaning(trough: Trough, most: bool) -> float:
+	var best := trough.spans[0].x
+	for d in range(ceili(trough.spans[0].x), floori(trough.line.total), 3):
+		if (absf(trough.lean(d)) > absf(trough.lean(best))) == most:
+			best = d
+	return best
+
+
+# x: how high the outside wall stands over the floor here, y: the inside one.
+func _walls(trough: Trough, d: float) -> Vector2:
+	var ring := trough.ring(d)
+	var left := ring[0].y - trough.line.at(d).y
+	var right := ring[Trough.PROFILE].y - trough.line.at(d).y
+	return Vector2(right, left) if trough.lean(d) > 0.0 else Vector2(left, right)
 
 
 func _push() -> void:
@@ -89,6 +128,10 @@ func _push() -> void:
 				push.length() < 0.01 or push.normalized().dot(along) > 0.999, str(push))
 			var against := EventDirector.never_brake(ride.push(_at(ride, d), -along * 10.0), -along * 10.0)
 			t.check("(b) rolling the wrong way it never brakes", against.dot(-along) >= -0.01, str(against))
+	var lifted := ride.push(_at(ride, 380.0), ride.line().tangent(380.0) * -10.0)
+	t.check("(b) water that meets a ball rolling against it lifts it", lifted.y > 5.0 and Vector2(lifted.x, lifted.z).length() < 0.01, str(lifted))
+	t.eq("(b) and lets go of one already on top of it", TroughRide.floats(-0.5, 0.0), 0.0)
+	t.check("(b) and never throws it", TroughRide.floats(3.0, 9.0) < 1.0, str(TroughRide.floats(3.0, 9.0)))
 	var beside := ride.trough.on_wall(405.0, ride.trough.lean(405.0) + deg_to_rad(40.0))
 	var on := ride.trough.on_wall(405.0, ride.trough.lean(405.0))
 	t.check("(b) at the front the fast water pushes at least five times harder than the water beside it",
@@ -109,6 +152,8 @@ func _spans(hz: int) -> void:
 		var ahead := INF
 		var order := []
 		var out := false
+		var seen_ahead := INF
+		var fell_ahead := 0
 		for tick in 120 * hz:
 			var time := float(tick) / hz
 			var speed := 0.0 if plan == "stop" and time > 8.0 and time < 14.0 else 27.0
@@ -116,18 +161,33 @@ func _spans(hz: int) -> void:
 			if not out:
 				d = minf(d + speed / hz, ride.trough.line.total + 60.0)
 			var over := d - ride.trough.line.total
-			var ball := _at(ride, d) + ride.trough.line.tangent(d) * maxf(over, 0.0)
+			var ball := _at(ride, d) if not out else _below(ride, minf(d + maxf(time - 20.0, 0.0) * 12.0, ride.trough.line.total))
 			if out:
-				ball += ride.trough.line.side(d) * 14.0 + Vector3.DOWN * 12.0 + ride.trough.line.tangent(d) * maxf(time - 30.0, 0.0) * 6.0
-			ride.step(1.0 / hz, ball, Vector3.ZERO)
+				over = d + maxf(time - 20.0, 0.0) * 12.0 - ride.trough.line.total
+			ball += ride.trough.line.tangent(ride.trough.line.total) * clampf(over, 0.0, 60.0)
+			ride.step(1.0 / hz, ball, ride.trough.line.tangent(d) * speed)
 			var dropped := ride.drop_span(1.0 / hz, ball)
-			if dropped >= 0:
-				order.append(dropped)
-				nearest = minf(nearest, ride.span_distance(dropped, ball))
-				if not out:
-					ahead = minf(ahead, d - ride.trough.spans[dropped].y)
-		t.check("(d) %s at %d Hz: every span drops" % [plan, hz], order.size() == ride.trough.spans.size(), str(order))
+			if dropped < 0:
+				continue
+			order.append(dropped)
+			nearest = minf(nearest, ride.span_distance(dropped, ball))
+			if not ride.finished() and ride.trough.spans[dropped].x > ride.trough.line.locate(ball).x:
+				fell_ahead += 1
+				seen_ahead = ride.trough.spans[dropped].x - ride.trough.line.locate(ball).x
+			elif not out:
+				ahead = minf(ahead, d - ride.trough.spans[dropped].y)
+		t.check("(d) %s at %d Hz: every span drops but the held ones" % [plan, hz], order.size() == ride.trough.spans.size() - HELD and ride.standing() == 0 and ride.held_standing() == HELD, str(order))
 		t.check("(d) %s at %d Hz: none within 20 m of the ball" % [plan, hz], nearest >= 20.0 and ahead >= 20.0, "%.1f m, %.1f behind" % [nearest, ahead])
+		if plan == "fall":
+			t.eq("(d) fall at %d Hz: nothing ahead of a ball below comes down" % hz, fell_ahead, 0)
+		else:
+			t.check("(d) %s at %d Hz: one span drops in front, 30 to 60 m ahead" % [plan, hz], fell_ahead == 1 and seen_ahead >= 30.0 and seen_ahead <= 60.0, "%d, %.1f m" % [fell_ahead, seen_ahead])
+
+
+# On the ground under this place on the trough.
+func _below(ride: TroughRide, d: float) -> Vector3:
+	var ground := ride.trough.ground_line
+	return ground.at(ground.locate(ride.trough.line.at(d)).x) + Vector3.UP
 
 
 func _ends() -> void:
@@ -141,23 +201,41 @@ func _ends() -> void:
 	t.eq("(e) the end of the trough wins", end, "won")
 	ride = _ride()
 	ride.begin()
-	ride.step(0.01, _at(ride, 400.0), Vector3.ZERO)
+	# The water has been under the ball once, and the ball is 20 m ahead of it again when it goes over the wall.
+	while ride.front < 484.0:
+		ride.step(1.0 / 90.0, _at(ride, minf(140.0 + ride.elapsed * 27.0, 480.0)), Vector3.ZERO)
+	var over := ride.front + 20.0
+	var lead := ride.trough.line.locate(_below(ride, over)).x - ride.front
 	end = ""
 	for i in 120:
-		end = ride.step(0.01, _at(ride, 400.0) + ride.line().side(400.0) * 18.0 + Vector3.DOWN * 6.0, Vector3.ZERO)
+		end = ride.step(0.01, _below(ride, over), Vector3.ZERO)
+	var on := ride.line().locate(_below(ride, over)).x
+	t.check("(e) over the wall the ride goes on below", end == "" and ride.on_ground_line and ride.phase == TroughRide.RUNNING)
+	t.near("(e) with the water as far behind as it was", on - ride.front, lead - TroughRide.FRONT_MPS * 1.2, 2.0)
+	while end == "" and on < ride.line().total:
+		on += 0.3
+		end = ride.step(1.0 / 90.0, _at(ride, on), Vector3.ZERO)
+	t.eq("(e) and can still be won there", end, "won")
+	ride = _ride()
+	ride.begin()
+	ride.step(0.01, _at(ride, 400.0), Vector3.ZERO)
+	var far := Vector3(-700.0, 60.0, -700.0)
+	end = ""
+	for i in 120:
+		end = ride.step(0.01, far, Vector3.ZERO)
 		if end != "":
 			break
-	t.eq("(e) over the wall loses", end, "lost")
-	var far := Vector3(-700.0, 60.0, -700.0)
+	t.eq("(e) out of the canyon loses", end, "lost")
 	for i in 120 * 90:
 		ride.step(1.0 / 90.0, far, Vector3.ZERO)
 		ride.drop_span(1.0 / 90.0, far)
-	t.check("(e) the water drains and the rest still falls", ride.phase == TroughRide.DRAINED and not ride.fallen.has(0), str(ride.fallen))
+	t.check("(e) the water drains and the rest still falls", ride.phase == TroughRide.DRAINED and ride.standing() == 0, str(ride.fallen))
 
 
 func _again() -> void:
 	var ride := _ride()
-	ride.fallen.fill(1)
+	for i in ride.trough.spans.size() - HELD:
+		ride.fallen[i] = 1
 	ride.ready_again()
 	ride.begin()
 	t.check("(f) the next ride runs along the hollow", ride.on_ground_line and ride.line().at(400.0).y < ride.trough.line.at(400.0).y - 8.0)
@@ -170,8 +248,24 @@ func _again() -> void:
 	t.eq("(f) and can be won", end, "won")
 
 
+# The fight at the end drops the held spans, one a call, and never one the player is near.
+func _held() -> void:
+	var ride := _ride()
+	var first := ride.trough.spans.size() - HELD
+	t.eq("(j) the held spans are the last %d, behind the one that breaks" % HELD, first, ride.trough.break_span + 1)
+	var away: Array[Vector3] = [Vector3(230.0, 0.0, 480.0)]
+	var under: Array[Vector3] = [away[0], _below(ride, (ride.trough.spans[first].x + ride.trough.spans[first].y) * 0.5)]
+	t.eq("(j) with somebody under the first one the next one goes", ride.drop_held(under), first + 1)
+	t.eq("(j) with nobody near, the first", ride.drop_held(away), first)
+	var on_last: Array[Vector3] = [_at(ride, ride.trough.spans[first + 2].x + 20.0)]
+	t.eq("(j) nothing goes while the player is on the only one left", ride.drop_held(on_last), -1)
+	t.eq("(j) and then the last", ride.drop_held(away), first + 2)
+	t.eq("(j) and no more after that", ride.drop_held(away), -1)
+	t.check("(j) none of it counts as the flood's work", ride.standing() == first and ride.held_standing() == 0)
+
+
 func _shader() -> void:
-	var code: String = TroughCourse.WATER.code
+	var code: String = TroughFlood.WATER.code
 	for line in ["crest_deep_m * smoothstep(0.0, 5.0, back)", "smoothstep(5.0, 26.0, back)", "smoothstep(body_m - 40.0, body_m, back)"]:
 		t.check("(g) the shader keeps %s" % line, code.contains(line))
 	t.check("(g) the depth peaks behind the front and runs out", is_equal_approx(TroughRide.depth_behind(5.0), TroughRide.CREST_M)
@@ -195,3 +289,58 @@ func _machine_gap(of: Dictionary) -> float:
 				var on := trough.line.points[i]
 				best = minf(best, Vector2(on.x, on.z).distance_to(corner) - trough.half_width(trough.line.runs[i]))
 	return best
+
+
+func _announced() -> void:
+	var trough := Trough.from_row(row)
+	var ride := TroughRide.new(trough)
+	var flood := TroughFlood.new()
+	root.add_child(flood)
+	var shell := ShaderMaterial.new()
+	shell.shader = TroughCourse.SHELL
+	flood.setup(trough, [_drawn(Trough.sheet(trough.line, 0.0, trough.lean)), _drawn(Trough.sheet(trough.ground_line, 0.0))],
+		_drawn(trough.fall_sheet(24.0)), shell)
+	t.check("(i) a dry trough is still", flood.still())
+	ride.begin()
+	var ball := _at(ride, 400.0)
+	var levels := []
+	for gap in [150.0, 80.0, 20.0]:
+		ride.front = 400.0 - gap
+		flood.show_ride(ride, ball, ride.line().tangent(400.0) * 26.0, 0.1)
+		levels.append(flood.roar())
+	t.check("(i) roar and spray grow as the water nears", levels[0] > 0.0 and levels[1] > levels[0] and levels[2] > levels[1] and not flood.still(), str(levels))
+	var over := []
+	for rim: Vector3 in flood.jets():
+		var at := trough.line.locate(rim)
+		over.append([at.x - ride.front, at.z])
+	t.check("(i) jets stand on both rims in front of the water", over.all(func(o): return o[0] > 15.0 and o[1] > 1.0), str(over))
+	t.eq("(i) nothing pours off a span that stands", flood.pour(), 0.0)
+	var span := trough.spans[trough.break_span]
+	var fast := ride.line().tangent(span.x) * 26.0
+	var groaned := -1.0
+	var broke := -1.0
+	for i in 400:
+		var d := span.x - 130.0 + i * 26.0 / 90.0
+		ride.front = d - 10.0
+		ride.trough_front = d - 10.0
+		ride.step(1.0 / 90.0, _at(ride, d), fast)
+		if groaned < 0.0 and ride.groans(_at(ride, d)):
+			groaned = i / 90.0
+		if ride.drop_span(1.0 / 90.0, _at(ride, d)) == trough.break_span:
+			broke = i / 90.0
+			break
+	t.check("(i) the span groans over half a second before it breaks", groaned >= 0.0 and broke - groaned > 0.5, "%.2f and %.2f s" % [groaned, broke])
+	for i in 30:
+		flood.show_ride(ride, ball, Vector3.ZERO, 0.1)
+	t.check("(i) and pours off its edge afterwards", flood.pour() > 0.3, str(flood.pour()))
+	ride.phase = TroughRide.DRAINED
+	for i in 30:
+		flood.show_ride(ride, ball, Vector3.ZERO, 0.1)
+	t.check("(i) and all is still when the water has gone", flood.still() and flood.pour() == 0.0)
+	flood.free()
+
+
+func _drawn(arrays: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh

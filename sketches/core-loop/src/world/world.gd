@@ -1203,6 +1203,12 @@ func _hold_ride(delta: float) -> void:
 	ride = null
 
 
+# Contraptions.aim_lift for the stage being played.
+func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
+	var stage: int = ctx.flow.stage()
+	return contraptions[stage].aim_lift(id, to, heading) if contraptions.has(stage) else Vector3.INF
+
+
 func _show_ride() -> void:
 	var presentation = ctx.root.get("presentation") if ctx.root != null else null
 	if presentation != null and presentation.get("line_view") != null:

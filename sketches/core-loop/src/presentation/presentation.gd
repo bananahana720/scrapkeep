@@ -36,6 +36,8 @@ const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
+const TroughCourse := preload("res://src/world/trough_course.gd")
+const TroughFlood := preload("res://src/presentation/trough_flood.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 
@@ -104,6 +106,7 @@ func setup(ctx_ref, staged := false) -> void:
 	vfx.setup(ctx)
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
+	TroughCourse.set_flood_view(TroughFlood.new)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
 	if ctx.events != null and ctx.events.has_signal("stage_entered"):
