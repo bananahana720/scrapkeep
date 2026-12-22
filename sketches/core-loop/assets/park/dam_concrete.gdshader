@@ -33,7 +33,13 @@ void fragment() {
 	Pour s = world_concrete(world, n);
 	float chroma = max(COLOR.r, max(COLOR.g, COLOR.b)) - min(COLOR.r, min(COLOR.g, COLOR.b));
 	bool paint = chroma > 0.05 * max(COLOR.r, max(COLOR.g, COLOR.b));
-	if (paint) {
+	// The dark of an opening is a hole, not paint: no pour shows through it.
+	bool hollow = paint && max(COLOR.r, COLOR.g) < 0.06;
+	if (hollow) {
+		s.albedo = COLOR.rgb;
+		s.normal = n;
+		s.roughness = 0.9;
+	} else if (paint) {
 		// Sprayed on: the joints and runs of the wall still read through it, and it has flaked.
 		float grain = dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)) / 0.44;
 		float flake = smoothstep(0.74, 0.82, world_patch(world.xy * 1.7) * 0.6 + world_patch(world.xy * 0.31) * 0.5);
