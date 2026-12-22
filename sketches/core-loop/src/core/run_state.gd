@@ -247,6 +247,7 @@ func begin(chosen_class: Resource) -> void:
 	stage_time = 0.0
 	since_damage = 99.0
 	_big_hit_wait = 0.0
+	_big_hit_tick = -1
 	retries = 0
 	over = false
 	anomalies.clear()
@@ -1128,6 +1129,8 @@ func enter_stage(index: int) -> void:
 
 func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: float) -> void:
 	stage_time = 0.0
+	_big_hit_wait = 0.0
+	_big_hit_tick = -1
 	_snapshot = {
 		"stage": stage,
 		"trade_memory": trade_memory.duplicate(true),
@@ -1251,6 +1254,7 @@ func restore() -> void:
 	stage_time = 0.0
 	since_damage = 99.0
 	_big_hit_wait = 0.0
+	_big_hit_tick = -1
 	retries += 1
 	over = false
 	if armor_mode:
@@ -1648,6 +1652,7 @@ func from_entrance_doc(doc) -> bool:
 	stage_time = 0.0
 	since_damage = 99.0
 	_big_hit_wait = 0.0
+	_big_hit_tick = -1
 	_stage_starts = {}
 	part_offers = doc.get("part_offers", {}).duplicate()
 	pocket_draw_cache = PocketDraw.from_doc(doc.pocket_draw_cache) if doc.has("pocket_draw_cache") else {}

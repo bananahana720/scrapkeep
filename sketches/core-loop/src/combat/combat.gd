@@ -5970,6 +5970,8 @@ func _on_stage_content_cleared(_reason: String) -> void:
 
 
 func _start_attempt() -> void:
+	AttackBudget.reset_tree(get_tree())
+	last_player_hit = {}
 	_clear_fight()
 	_clear_input_buffers()
 	_deferred_procs.clear()
