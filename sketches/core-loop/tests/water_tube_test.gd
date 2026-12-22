@@ -60,12 +60,15 @@ class Picture extends Node:
 	var tube: WaterTube
 	var most := 0.0
 	var some_s := 0.0
+	var ground: Callable
+	var _eye := Vector3.INF
 
 	func _process(delta: float) -> void:
 		var ball: Vector3 = lens.target.shown_position()
 		lens.cam.current = true
 		lens.set_room(tube if tube.has_lens(ball) else null)
-		lens.frame_pod()
+		lens.frame_pod(ground, Callable(), _eye)
+		_eye = lens.cam.global_position - ball
 		if tube.contains(ball) and tube.has_lens(ball):
 			var gone := _lost(ball)
 			most = maxf(most, gone)
@@ -245,6 +248,7 @@ func _pictures(tube: WaterTube, tilt: float, make: Callable, calm := false) -> A
 			var picture := Picture.new()
 			picture.lens = lens
 			picture.tube = tube
+			picture.ground = terrain.floor_height
 			world.add_child(picture)
 			pictures.append(picture)
 	var starts := []
