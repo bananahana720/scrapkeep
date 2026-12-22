@@ -247,6 +247,7 @@ var _rode := false
 # True while the ball is behind the ability bar, which then lets it show through.
 var _fast := false
 var _bar_home := Rect2()
+var _bar_covers := false
 var _quiet := false
 var _still_s := REST_AFTER_S
 var _met := MetTools.new()
@@ -2512,37 +2513,12 @@ static func bar_behind(ball: Rect2, bar: Rect2, was: bool) -> bool:
 	return ball.has_area() and ball.intersects(bar.grow(BAR_RELEASE if was else 0.0))
 
 
-# Where the bar stands: home, or while the ball is behind home the first edge spot clear of it.
-static func bar_x(ball: Rect2, home: Rect2, spots: Array, at: float) -> float:
-	if not bar_behind(ball, home, at != home.position.x):
-		return home.position.x
-	if at in spots and not ball.intersects(Rect2(Vector2(at, home.position.y), home.size)):
-		return at
-	for x: float in spots:
-		if not ball.intersects(Rect2(Vector2(x, home.position.y), home.size).grow(BAR_RELEASE)):
-			return x
-	return at
-
-
+# The tools have one place. A ball that rolls behind them shows through.
 func _step_bar(delta: float) -> void:
-	if not _bar_home.has_area() or _health == null or nixie_rail == null:
+	if not _bar_home.has_area():
 		return
-	var ball := ball_rect()
-	var right := _screen_size().x - MARGIN
-	for piece in [consumable_slot, nixie_rail]:
-		if piece != null and piece.showing():
-			right = minf(right, piece.piece_rect().position.x - BOTTOM_GAP)
-	var x := bar_x(ball, _bar_home, [right - _bar_home.size.x], ability_bar.position.x)
-	if x != ability_bar.position.x:
-		# It jumps and fades in: sliding there would cross the ball.
-		ability_bar.position.x = x
-		ability_bar.modulate.a = 0.0
-		if chain_counter != null:
-			chain_counter.position.x = x + _bar_home.size.x + BOTTOM_GAP if x == _bar_home.position.x \
-				else x - chain_counter.size.x - BOTTOM_GAP
-	# With no spot clear of the ball it stays and lets the ball show through.
-	var covering := ball.has_area() and ball.intersects(Rect2(ability_bar.position, _bar_home.size))
-	ability_bar.modulate.a = move_toward(ability_bar.modulate.a, BAR_BEHIND_A if covering else 1.0, delta / BAR_FADE_S)
+	_bar_covers = bar_behind(ball_rect(), _bar_home, _bar_covers)
+	ability_bar.modulate.a = move_toward(ability_bar.modulate.a, BAR_BEHIND_A if _bar_covers else 1.0, delta / BAR_FADE_S)
 
 
 func _step_toast(delta: float) -> void:

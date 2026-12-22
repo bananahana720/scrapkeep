@@ -563,18 +563,26 @@ func _check_settling() -> void:
 
 
 func _check_bar() -> void:
-	var home := Rect2(600, 750, 400, 90)
-	var clear := Rect2(700, 500, 160, 160)
-	var near := Rect2(700, 575, 160, 160)
-	var behind := Rect2(700, 620, 160, 160)
 	var hud = _game.hud
-	var spots := [1180.0, 150.0]
-	var moved: float = hud.bar_x(behind, home, spots, home.position.x)
-	_t.check("the bar leaves the middle for a ball behind it, and comes back with room to spare",
-		hud.bar_x(clear, home, spots, home.position.x) == home.position.x and moved == 1180.0
-			and hud.bar_x(near, home, spots, home.position.x) == home.position.x and hud.bar_x(near, home, spots, moved) == moved
-			and hud.bar_x(clear, home, spots, moved) == home.position.x
-			and hud.bar_x(Rect2(1150, 700, 260, 160).merge(behind), home, spots, moved) == 150.0, "moved to %.0f" % moved)
+	var home: Vector2 = hud.ability_bar.position
+	var bar := Rect2(home, Vector2(400, 90))
+	_t.check("a ball at the tools' edge has its own limit for leaving", not hud.bar_behind(Rect2(home - Vector2(170, 0), Vector2(160, 90)), bar, false)
+		and hud.bar_behind(Rect2(home - Vector2(170, 0), Vector2(160, 90)), bar, true))
+	var player = _game.player
+	var was: Vector3 = player.shown_position()
+	var cam: Camera3D = _game.camera.cam
+	var covered := 0
+	var moved := 0
+	var dimmed := 1.0
+	for i in 12:
+		player.reset_to(cam.project_position(home + Vector2(60, 30), 8.0), Vector3.ZERO)
+		await process_frame
+		covered += int(hud.ball_rect().intersects(Rect2(home, Vector2(200, 60))))
+		moved += int(hud.ability_bar.position != home)
+		dimmed = minf(dimmed, hud.ability_bar.modulate.a)
+	_t.check("the tools keep their place when the ball rolls behind them, and let it show through",
+		covered > 0 and moved == 0 and dimmed < 1.0, "covered %d of 12 frames, moved in %d, seen at %.2f" % [covered, moved, dimmed])
+	player.reset_to(was, Vector3.ZERO)
 
 
 func _watch(moment: String, seconds := WATCH_S) -> void:
@@ -710,7 +718,7 @@ func _run() -> void:
 		else:
 			faller.remove_from_group(ScreenCards.FALLING), [])
 
-	_check_bar()
+	await _check_bar()
 	_check_settling()
 	await _check_plate()
 	await _check_empty_boxes()
