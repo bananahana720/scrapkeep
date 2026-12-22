@@ -92,6 +92,14 @@ func _buy_time(hz: int) -> void:
 		t.near("shorter fuse on each break", at, 1.2 - phase * 0.30, dt + 0.0001)
 		if phase < 2:
 			s.advance()
+		else:
+			t.eq("last blast raises the handle", s.return_left, Swing.CREST)
+			s.step(Swing.CREST, Vector2.RIGHT * 30, Vector2.ZERO, false, 0.0, false)
+			t.near("hot pawl stays put", s.lift, 0.65)
+			t.near("vent cannot push the ring past the cap", s.answer_height() + s.lift * 4.0, 9.0)
+			s.catch_crest()
+			s.step(Swing.CREST, Vector2.RIGHT * 30, Vector2.ZERO, false, 0.0, false)
+			t.eq("handle returns with the wave", s.return_left, 0.0)
 
 
 func _help(hz: int) -> void:

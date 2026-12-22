@@ -50,7 +50,7 @@ func answer_height() -> float:
 	if phase == 1:
 		return 0.0
 	var duration := REVERSE if phase == 2 else CREST
-	return 9.0 * sin(PI * return_left / duration)
+	return (9.0 - lift * 4.0) * sin(PI * return_left / duration)
 
 
 func advance() -> void:
@@ -134,6 +134,11 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 		_burn += dt
 		if _burn + 0.000001 >= fuse_seconds():
 			lift = 0.65
+			if phase == 3:
+				# The blow takes the handle back up. Keep the pawl
+				# where it caught and ride the next crest to retry.
+				return_left = CREST
+				_wait_for_ride = true
 			_clear_line()
 			return Beat.VENT
 		_extra += paid

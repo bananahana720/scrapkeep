@@ -156,6 +156,8 @@ func step(w, dt: float) -> void:
 			_cue(w, "early")
 		Swing.Beat.VENT:
 			pilot.cut_line("vent")
+			if swing.return_left > 0.0:
+				w.set_harpoon_anchor(false)
 			_cue(w, "vent")
 			_hurt(w, "vent", rel.normalized() * 9.0 + Vector3.UP * 3.0)
 
