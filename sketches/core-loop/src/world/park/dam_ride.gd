@@ -4,6 +4,7 @@ extends RefCounted
 # bank and gravity takes over. Only the idle pickup reaches beyond the banks.
 # The eye drops for 0.3 s. Let the player see the empty opening
 # for another half second before presenting the rewards.
+const APRON := -44.0
 var reveal_in := 0.8
 var foot: Vector3
 var width: float
@@ -66,7 +67,10 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		_idle = 0.0
 	if _idle >= pickup:
 		_collecting = true
-	if not chosen:
+	# The submerged apron starts on the yard side of the arches. Even a missed arch,
+	# a side entry or a dive under the bend is in the same current.
+	var wet: bool = pos.z >= APRON and absf(pos.x) <= width * 0.5 + player.tuning.RADIUS
+	if not chosen and not wet and not _entered:
 		if _collecting and not offers.is_empty():
 			var gate: Dictionary = offers[offers.size() >> 1]
 			var to: Vector3 = gate.at - foot - pos
@@ -82,13 +86,15 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		return false
 	# The 84 m banks end at the crest. Past them the rider is already
 	# skimming the reservoir. Don't drop a diagonal exit through the lake.
-	if (not _climbed and absf(pos.x) > width * 0.5) or pos.z < -100.0:
+	if (not _climbed and not wet and absf(pos.x) > width * 0.5) or pos.z < -100.0:
 		if is_instance_valid(_spray):
 			_spray.material.set_shader_parameter("wash", 0.0)
 		if _collecting:
 			_push_toward(player, Vector3(-pos.x, 0.0, -pos.z - 20.0), v)
 		return false
 	_collecting = false
+	if wet and not _entered:
+		spill = maxf(spill, v.z)
 	if not _entered and pos.z >= 0.0:
 		_entered = true
 		_trace("lift", v)
@@ -103,7 +109,11 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	if _climbed and pos.z >= run and pos.y > rise - 10.0:
 		_trace("crossing", v)
 		return true
-	player.add_external_accel(current(pos, v, gravity))
+	var force := current(pos, v, gravity)
+	# Pressure at the outer lip sheds outward drift. Inward steering is free.
+	if wet and not _climbed and absf(pos.x) > width * 0.5 - 3.0:
+		force.x = -signf(pos.x) * clampf(signf(pos.x) * v.x * 12.0 + 6.0, 0.0, 120.0)
+	player.add_external_accel(force)
 	return false
 
 

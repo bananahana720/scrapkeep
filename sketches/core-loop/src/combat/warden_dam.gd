@@ -119,6 +119,10 @@ func step(w, delta: float) -> void:
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
 	_clock += delta
+	# Breaking water behind the doors. The undertow reaches all the
+	# way down to the bed so even a slow roll cannot park inside.
+	if ball.z >= w.home.z - 10.0 and absf(ball.x - w.home.x) <= 46.0:
+		player.add_external_accel(Vector3.FORWARD * clampf((v.z + 28.0) * 6.0, 0.0, 95.0))
 	_recoil = move_toward(_recoil, 0.0, delta * 0.55)
 	# On the first ride the winch follows the ball across a lane seam.
 	# Keep the carriage on the rail. Later gates demand a straighter line.

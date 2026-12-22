@@ -280,7 +280,7 @@ func _river_sheet(ride) -> MeshInstance3D:
 	var height: float = ride.rise
 	var width: float = ride.width
 	var path := PackedVector2Array([
-		Vector2(-44.0, -3.1), Vector2(-34.0, -2.8), Vector2(-28.0, -1.1),
+		Vector2(ride.APRON, -3.1), Vector2(-34.0, -2.8), Vector2(-28.0, -1.1),
 		Vector2(-20.0, -0.65), Vector2(0.0, 0.1), Vector2(9.0, 2.4),
 		Vector2(17.5, 10.0), Vector2(23.0, 23.0), Vector2(bend, 40.0),
 		Vector2(bend, height - 30.0), Vector2(bend + 2.0, height - 18.0),
@@ -291,7 +291,7 @@ func _river_sheet(ride) -> MeshInstance3D:
 	for edge in [false, true]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var distance := -44.0
+		var distance: float = ride.APRON
 		for i in path.size():
 			if i > 0:
 				distance += path[i].distance_to(path[i - 1])

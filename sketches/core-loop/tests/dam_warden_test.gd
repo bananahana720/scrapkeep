@@ -42,6 +42,21 @@ func _run() -> void:
 		await physics_frame
 	t.eq("dry impact leaves all three", w.chunks_left(), 3)
 	t.check("external boiler reaches the parked winch", d.count.jammed and d.count.duration == 7.0)
+	for tick in 4 * Engine.physics_ticks_per_second:
+		if d.sheet_live():
+			break
+		await physics_frame
+	t.check("door is open", d.sheet_live())
+	p.reset_to(game.ctx.terrain.drop_point(0, 578, 1.1), Vector3.BACK * 34.0)
+	var entered := false
+	var returned := false
+	for tick in 3 * Engine.physics_ticks_per_second:
+		await physics_frame
+		entered = entered or p.shown_position().z > 580.0
+		if entered and p.shown_position().z < 578.0 and p.planar_velocity().z < -20.0:
+			returned = true
+			break
+	t.check("undertow returns a miss inside three seconds", returned, str([p.shown_position(), p.planar_velocity()]))
 	game.run.damage(1000000.0, "warden")
 	await physics_frame
 	game.flow.retry_stage()
