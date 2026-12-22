@@ -1,6 +1,6 @@
 {
   "map": "park_islands",
-  "cage_guest": "net_weaver",
+  "cage_guest": {"kind": "net_weaver", "who": "rope_hand"},
   "kinds": [
     "bighorn_lamb",
     "canyon_wren",

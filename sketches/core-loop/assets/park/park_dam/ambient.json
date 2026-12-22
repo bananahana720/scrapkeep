@@ -1,6 +1,6 @@
 {
   "map": "park_dam",
-  "cage_guest": "weir_keeper",
+  "cage_guest": {"kind": "weir_keeper", "who": "dam_judge"},
   "kinds": [
     "dam_swift",
     "dusk_quail",

@@ -218,9 +218,9 @@ static func floats_behind(map_id: String) -> Array[Rect2]:
 	return out
 
 
-# Who sits in this park's cage once its pilot has been freed: a kind above, "" for nobody.
-static func cage_guest(map_id: String) -> String:
-	return String(_read(map_id).get("cage_guest", ""))
+# Who sits in this park's cage once its pilot has been freed: {"kind": one above, "who": the person the lines know}.
+static func cage_guest(map_id: String) -> Dictionary:
+	return _read(map_id).get("cage_guest", {})
 
 
 static func _read(map_id: String) -> Dictionary:

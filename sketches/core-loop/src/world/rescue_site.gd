@@ -52,7 +52,7 @@ var ctx
 var system
 var cages: Array = []
 var _done := {}
-# Who was found in which cage this run: "" for its pilot, else the neighbour's kind.
+# Who was found in which cage this run: {} for its pilot, else the neighbour's kind and name.
 var _sat := {}
 var _pending_specs: Array = []
 var _pending_stage_id := -1
@@ -581,9 +581,9 @@ func clear() -> void:
 
 
 # Nobody is in two places at once. A pilot who has been freed before, or who is driving, is not in the cage:
-# one of the park's neighbours is. "" while it is the pilot's own.
+# one of the park's neighbours is. This is their kind, "" while the cage is the pilot's own.
 func guest_in(quest: String) -> String:
-	return String(_sat.get(quest, ""))
+	return String(_sat.get(quest, {}).get("kind", ""))
 
 
 func _seat(spec: Dictionary) -> void:
@@ -593,7 +593,7 @@ func _seat(spec: Dictionary) -> void:
 		return
 	var free: bool = ctx.run.class_id() == def.id or (ctx.root != null and ctx.root.has_method("pilot_unlocked") and ctx.root.pilot_unlocked(def))
 	var map = ctx.terrain.map()
-	_sat[quest] = AmbientKinds.cage_guest(String(map.park.get("map", ""))) if free and "park" in map and map.park is Dictionary else ""
+	_sat[quest] = AmbientKinds.cage_guest(String(map.park.get("map", ""))) if free and "park" in map and map.park is Dictionary else {}
 
 
 func is_done(quest: String) -> bool:
@@ -633,5 +633,5 @@ func complete(quest: String) -> void:
 		ctx.run.add_scrap(salvage, at)
 	ctx.events.rescue_completed.emit(quest)
 	if guest_in(quest) != "":
-		var opened = cage(quest)
-		ctx.events.world_fact.emit("cage_guest_freed", opened.global_position if opened != null else Vector3.ZERO)
+		if ctx.events.has_signal("moment_seen"):
+			ctx.events.emit_signal("moment_seen", "cage_thanks", {"by": _sat[quest]["who"]})

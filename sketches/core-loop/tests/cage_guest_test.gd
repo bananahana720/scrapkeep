@@ -10,15 +10,15 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 const CAGES := [
-	{"stage": 1, "quest": "rivet", "pilot": "runner_gunner"},
-	{"stage": 3, "quest": "dig", "pilot": "demolitions_caster"},
-	{"stage": 5, "quest": "isles", "pilot": "tally"},
+	{"stage": 1, "quest": "rivet", "pilot": "runner_gunner", "who": "dam_judge"},
+	{"stage": 3, "quest": "dig", "pilot": "demolitions_caster", "who": "pit_diner"},
+	{"stage": 5, "quest": "isles", "pilot": "tally", "who": "rope_hand"},
 ]
 
 var _t := preload("res://tests/support/t.gd").new("cage_guest_test")
 var _game
 var _rescued: Array = []
-var _facts: Array = []
+var _moments: Array = []
 
 
 func _initialize() -> void:
@@ -34,7 +34,9 @@ func _run() -> void:
 		await physics_frame
 	_game.player.source = Intent.Scripted.new()
 	_game.events.rescue_completed.connect(func(quest: String): _rescued.append(quest))
-	_game.events.world_fact.connect(func(kind: String, _at: Vector3): _facts.append(kind))
+	if not _game.events.has_signal("moment_seen"):
+		_game.events.add_user_signal("moment_seen", [{"name": "id", "type": TYPE_STRING}, {"name": "facts", "type": TYPE_DICTIONARY}])
+	_game.events.connect("moment_seen", func(id: String, facts: Dictionary): _moments.append([id, facts]))
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.ctx.calm = true
@@ -60,11 +62,11 @@ func _one(row: Dictionary) -> void:
 	_expect_guest(quest, "freed earlier")
 
 	_rescued.clear()
-	_facts.clear()
+	_moments.clear()
 	rescue.cage(quest).fire()
 	rescue.cage(quest).tick(RescueSites.BREAK_SECONDS + 0.1)
 	_t.eq("%s: opening it for a neighbour still completes the rescue" % quest, _rescued, [quest])
-	_t.check("%s: and says whom it was" % quest, _facts.has("cage_guest_freed"))
+	_t.check("%s: and the right one says thank you" % quest, _moments == [["cage_thanks", {"by": row["who"]}]], str(_moments))
 
 
 func _expect_guest(quest: String, why: String) -> void:
