@@ -282,6 +282,7 @@ func _check_slag_hitstop_end() -> void:
 	var arena = _boss.arena
 	var mid := (Arena.RING_A.x + Arena.RING_A.y) * 0.5
 	var spot: Vector3 = arena.point_at(deg_to_rad(200.0), mid, Tuning.RADIUS + 0.02)
+	var aside: Vector3 = arena.point_at(deg_to_rad(290.0), mid, Tuning.RADIUS + 0.02)
 	var hit_tick := -1
 	var hit_delta := -1.0
 	var max_spd := 0.0
@@ -291,10 +292,15 @@ func _check_slag_hitstop_end() -> void:
 	var began := Engine.get_physics_frames()
 	while Engine.get_physics_frames() - began < 90 * 18:
 		if hit_tick < 0:
-			Harness.put_ball(_game, spot)
+			# A crate is thrown at the place where the ball waits, and its blow would take the slag's turn.
+			# So the ball waits a quarter of the way round until the ring burns.
+			var at := aside
 			for h in _boss.active_hazards():
-				if h.attack_id == "slag_ring_a" and h.age >= h.warn_seconds + 0.46:
-					Engine.time_scale = HIT_STOP_SCALE
+				if h.attack_id == "slag_ring_a" and h.is_live():
+					at = spot
+					if h.age >= h.warn_seconds + 0.46:
+						Engine.time_scale = HIT_STOP_SCALE
+			Harness.put_ball(_game, at)
 		await process_frame
 		var tick := Engine.get_physics_frames() - began
 		if hit_tick < 0 and _hits.any(func(h): return h["source"] == "brindle_slag"):
