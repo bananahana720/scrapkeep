@@ -43,7 +43,7 @@ var boots: Array[Node3D] = []
 func pieces(under: Node3D, land) -> Array[Callable]:
 	root = under
 	ground = land
-	var out: Array[Callable] = [_gate, _table, _fire, _wagon, _lockers, _moss, _generator, _music, _radio, _trophies, _book, _board, _pen, _lane, _slab, _stools, _bulb_string,
+	var out: Array[Callable] = [_gate, _table, _fire, _wagon, _lockers, _moss, _generator, _music, _radio, _trophies, _book, _board, _pen, _lane, _slab, _flatcar, _stools, _bulb_string,
 		_leaves, _dust]
 	for key: String in Kit.MATERIALS:
 		out.push_front(Kit.material.bind(key))
@@ -683,6 +683,75 @@ func _slab() -> void:
 		if high - low > 0.35:
 			kit.box(Vector3(1.6, high - low + 0.5, 1.5), Transform3D(Basis(Vector3.UP, 0.4 * sin(k * 3.3)), Vector3(x, (high + low) * 0.5 - 0.25, z)), "concrete", true)
 	_hold(kit, "slab", {"lip": edge})
+
+
+# A flat wagon that somebody winched across the wash: the way over, and a jump for a ball that takes it at speed.
+func _flatcar() -> void:
+	var kit := Kit.new()
+	const LONG := 17.0
+	const WIDE := 4.4
+	var near := _drop("flatcar", -LONG * 0.5, 0.0)
+	var over := _drop("flatcar", LONG * 0.5, 0.0)
+	var from := Vector3(-LONG * 0.5, near + 0.42, 0.0)
+	var to := Vector3(LONG * 0.5, over + 0.42, 0.0)
+	# Tipped a little to one side, as it settled.
+	var along := (to - from).normalized()
+	var up := (Vector3.UP + Vector3(0.0, 0.0, 0.045)).slide(along).normalized()
+	var lie := Transform3D(Basis(along, up, along.cross(up)), (from + to) * 0.5)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	# Boards across, a few gone, a few lifted.
+	var count := int(LONG / 0.44)
+	for k in count:
+		if k in [11, 12, 27]:
+			continue
+		var x := -LONG * 0.5 + (k + 0.5) * LONG / count
+		var turn := Basis(Vector3.UP, rng.randfn(0.0, 0.008)) * Basis(Vector3.RIGHT, rng.randfn(0.0, 0.004))
+		kit.box(Vector3(0.41, 0.09, WIDE + rng.randf_range(-0.16, 0.10)), lie * Transform3D(turn, Vector3(x, rng.randf_range(-0.012, 0.012), 0.0)), "plank")
+	# Sills, fish-bellied in the middle, and the headstocks with their buffers.
+	for z: float in [-WIDE * 0.46, -0.75, 0.75, WIDE * 0.46]:
+		kit.box(Vector3(LONG, 0.36, 0.16), lie * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.23, z)), "iron")
+	for z: float in [-0.75, 0.75]:
+		kit.box(Vector3(LONG * 0.42, 0.34, 0.12), lie * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.55, z)), "iron")
+		for side: float in [-1.0, 1.0]:
+			kit.bar(lie * Vector3(side * LONG * 0.21, -0.64, z), lie * Vector3(side * LONG * 0.33, -0.38, z), 0.11, 0.14, "iron")
+	for k in 6:
+		kit.box(Vector3(0.14, 0.26, WIDE * 0.94), lie * Transform3D(Basis.IDENTITY, Vector3(-LONG * 0.4 + k * LONG * 0.16, -0.24, 0.0)), "iron")
+	for side: float in [-1.0, 1.0]:
+		kit.box(Vector3(0.24, 0.5, WIDE + 0.1), lie * Transform3D(Basis.IDENTITY, Vector3(side * (LONG * 0.5 - 0.14), -0.32, 0.0)), "plate")
+	# Stake pockets along the sides; two still hold their stakes.
+	for k in 7:
+		for side: float in [-1.0, 1.0]:
+			var x := -LONG * 0.42 + k * LONG * 0.14
+			kit.box(Vector3(0.24, 0.24, 0.12), lie * Transform3D(Basis.IDENTITY, Vector3(x, -0.18, side * (WIDE * 0.5 + 0.04))), "worn")
+			if (k == 1 and side > 0.0) or (k == 5 and side < 0.0):
+				kit.box(Vector3(0.12, 1.5, 0.1), lie * Transform3D(Basis(Vector3.BACK, 0.09 * side), Vector3(x, 0.55, side * (WIDE * 0.5 + 0.04))), "timber")
+	# One truck still hangs under it, the other rolled down into the wash.
+	_truck(kit, lie * Transform3D(Basis.IDENTITY, Vector3(LONG * 0.26, -0.95, 0.0)))
+	var down := Vector3(-1.6, _drop("flatcar", -1.6, 5.4) + 0.38, 5.4)
+	_truck(kit, Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, 0.32), down))
+	# The bank is packed up to the boards at both ends.
+	for side: float in [-1.0, 1.0]:
+		for k in 5:
+			var x := side * (LONG * 0.5 + 0.35 + k * 0.42)
+			var foot := _drop("flatcar", x, 0.0)
+			var top := lerpf((from if side < 0.0 else to).y, foot + 0.06, (k + 1) / 5.5)
+			kit.box(Vector3(0.36, 0.2, WIDE - 0.3 + 0.2 * sin(k * 2.3)), Transform3D(Basis(Vector3.UP, 0.05 * sin(k * 4.1)) * Basis(Vector3.BACK, -side * 0.16), Vector3(x, top - 0.10, 0.06 * sin(k * 3.0))), "timber")
+		var low := Vector3(side * (LONG * 0.5 + 2.7), _drop("flatcar", side * (LONG * 0.5 + 2.7), 0.0) - 0.12, 0.0)
+		var high := from if side < 0.0 else to
+		kit.solid_bar(low - Vector3.UP * 0.1, high - Vector3.UP * 0.07, WIDE - 0.2, 0.24)
+	kit.solid_box(Vector3(LONG, 0.4, WIDE), lie * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.155, 0.0)))
+	_hold(kit, "flatcar", {"deck": lie * Vector3.ZERO})
+
+
+func _truck(kit: Kit, at: Transform3D) -> void:
+	for side: float in [-1.0, 1.0]:
+		kit.box(Vector3(2.5, 0.26, 0.14), at * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, side * 0.98)), "iron")
+		kit.rod(at * Vector3(side * 0.85, -0.06, -1.12), at * Vector3(side * 0.85, -0.06, 1.12), 0.08, "worn", 10)
+		for z: float in [-0.74, 0.74]:
+			kit.rod(at * Vector3(side * 0.85, -0.06, z - 0.05), at * Vector3(side * 0.85, -0.06, z + 0.05), 0.42, "iron", 20)
+			kit.rod(at * Vector3(side * 0.85, -0.06, z * 0.93 - 0.025), at * Vector3(side * 0.85, -0.06, z * 0.93 + 0.025), 0.48, "worn", 20)
+	kit.box(Vector3(0.42, 0.3, 2.0), at, "plate")
 
 
 # Moss's music: a chest of planks with a brass horn and a dial that is always warm.
