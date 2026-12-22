@@ -278,7 +278,10 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 		_mark(lane, "pluck", PLUCK_WARN, index)
 		plucks += 1
 		var cut := cleared + int(open)
-		_sound(w, "line_twang", lane.center, 0.85 if cut == 1 else 1.28, "threat_lane")
+		# The far drum can be beyond the audio pool's range. Let the string
+		# ring beside the pilot, still in the direction of the plucked foot.
+		var note := at.move_toward(lane.center, 24.0)
+		_sound(w, "line_twang", note, 0.85 if cut == 1 else 1.28, "threat_lane")
 		_next_string = index + 1 if index + 1 < FEET.size() else first
 		_beats_left -= 1
 		_reload = BEATS[cut - 1] if _beats_left > 0 else 8.5
