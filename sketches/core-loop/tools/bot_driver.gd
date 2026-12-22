@@ -3392,7 +3392,9 @@ func _fight_sorter(boss, delta: float) -> void:
 				target = -target
 		_goal = "slam leaf" if slam else "ram rivet"
 	_drive(boss.arena_center() + target, null, delta)
-	if slam and flat.distance_to(target) < 8.0 and f.opening < 0:
+	# A new target can be directly below a hole. Finish the descent
+	# before pressing slam again on the next deck.
+	if slam and flat.distance_to(target) < 8.0 and f.opening < 0 and f.age >= 1.0:
 		if player.state.grounded:
 			source.press["jump_pressed"] = true
 		elif player.state.velocity.y < 3.0:
