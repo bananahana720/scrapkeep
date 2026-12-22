@@ -1412,6 +1412,212 @@
    "class": "park_large",
    "collision_boxes": [
     {
+     "center": [
+      -4.725,
+      4.0,
+      -0.02
+     ],
+     "name": "post_neg_x",
+     "node": "Bulkhead",
+     "shape": "box",
+     "size": [
+      0.55,
+      8.0,
+      0.8
+     ]
+    },
+    {
+     "center": [
+      -4.685,
+      0.15,
+      -0.025
+     ],
+     "name": "shoe_neg_x",
+     "node": "Bulkhead",
+     "shape": "box",
+     "size": [
+      0.63,
+      0.3,
+      1.05
+     ]
+    },
+    {
+     "center": [
+      4.725,
+      4.0,
+      -0.02
+     ],
+     "name": "post_pos_x",
+     "node": "Bulkhead",
+     "shape": "box",
+     "size": [
+      0.55,
+      8.0,
+      0.8
+     ]
+    },
+    {
+     "center": [
+      4.685,
+      0.15,
+      -0.025
+     ],
+     "name": "shoe_pos_x",
+     "node": "Bulkhead",
+     "shape": "box",
+     "size": [
+      0.63,
+      0.3,
+      1.05
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      0.13,
+      -0.036
+     ],
+     "name": "sill",
+     "node": "Bulkhead",
+     "shape": "box",
+     "size": [
+      8.9,
+      0.33,
+      0.752
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      3.955,
+      -0.092
+     ],
+     "name": "plate",
+     "node": "Bulkhead",
+     "shape": "box",
+     "size": [
+      9.0,
+      7.67,
+      0.585
+     ]
+    }
+   ],
+   "draws": 3,
+   "id": "slot_bulkhead",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "Bulkhead"
+   ],
+   "path": "res://assets/models/world_one/slot_bulkhead.glb",
+   "pivot": "floor, middle; face towards -z (the slot's approach)",
+   "provenance": {
+    "note": "Riveted teal plate on five beams between two posts, sill with hazard paint, a rusted split with two branches where it will give",
+    "recipe": "tools/blender/world_one/canal_bulkhead.py"
+   },
+   "ships": true,
+   "size_m": [
+    10.0,
+    8.03,
+    1.05
+   ],
+   "tris": 2983
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 16,
+   "id": "slot_bulkhead_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "BulkheadFrame",
+    "BulkheadPanel1",
+    "BulkheadPanel2",
+    "BulkheadPanel3",
+    "BulkheadPanel4",
+    "BulkheadPanel5",
+    "BulkheadPanel6"
+   ],
+   "path": "res://assets/models/world_one/slot_bulkhead_broken.glb",
+   "pivot": "model origin as the whole bulkhead; each panel's node sits at its own middle",
+   "provenance": {
+    "note": "Posts and sill (they stay) and six torn panels that fit together in place; panels are visual chunks",
+    "recipe": "tools/blender/world_one/canal_bulkhead.py"
+   },
+   "ships": true,
+   "size_m": [
+    10.0,
+    8.03,
+    1.05
+   ],
+   "tris": 2660
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "name": "plank",
+     "node": "Plank",
+     "shape": "box",
+     "size": [
+      6.0,
+      0.28,
+      1.22
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "slot_plank",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "Plank"
+   ],
+   "path": "res://assets/models/world_one/slot_plank.glb",
+   "pivot": "middle of the plank; long axis x, top at y = +0.11",
+   "provenance": {
+    "note": "A thick checked plank, strapped with iron at both ends; the slot's walk is five of them",
+    "recipe": "tools/blender/world_one/canal_bulkhead.py"
+   },
+   "ships": true,
+   "size_m": [
+    6.0,
+    0.3,
+    1.21
+   ],
+   "tris": 348
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 4,
+   "id": "slot_plank_snap",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "PlankHalfNegX",
+    "PlankHalfPosX"
+   ],
+   "path": "res://assets/models/world_one/slot_plank_snap.glb",
+   "pivot": "model origin as the whole plank; each half's node sits at its own middle",
+   "provenance": {
+    "note": "The plank in two splintered halves; visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_bulkhead.py"
+   },
+   "ships": true,
+   "size_m": [
+    6.0,
+    0.3,
+    1.21
+   ],
+   "tris": 448
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
      "axis": "x",
      "center": [
       0,

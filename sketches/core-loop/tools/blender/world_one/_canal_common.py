@@ -84,9 +84,17 @@ DIGITS = {
 
 
 def solid(b, faces):
-    """Turns a closed set of faces outward."""
+    """Turns a closed set of faces outward. Blender's recalculation can pick the wrong side of a
+    strongly bent shell, so the enclosed volume has the last word."""
     b.bm.normal_update()
     bmesh.ops.recalc_face_normals(b.bm, faces=faces)
+    volume = 0.0
+    for f in faces:
+        first = f.verts[0].co
+        for i in range(1, len(f.verts) - 1):
+            volume += first.dot(f.verts[i].co.cross(f.verts[i + 1].co))
+    if volume < 0.0:
+        bmesh.ops.reverse_faces(b.bm, faces=faces)
     return faces
 
 
