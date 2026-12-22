@@ -38,8 +38,7 @@ func _run() -> void:
 		if booked.is_empty() or booked[0] != blow:
 			unannounced += 1
 		booked.erase(blow))
-	if t.check("a beat that ends early says so", game.ctx.deep_beat.has_signal("dropped")):
-		game.ctx.deep_beat.connect("dropped", func(_beat: Dictionary): booked.clear())
+	game.ctx.deep_beat.dropped.connect(func(_beat: Dictionary): booked.clear())
 	for blow in [1, 2]:
 		await _enter_before(blow)
 		await _die_before(blow)
@@ -115,10 +114,10 @@ func _ending_paused(blow: int) -> void:
 		ticks += 1
 	await _wait(0.05)
 	var early := blows.size() == blow - 1
-	paused = true
+	game.freeze_for_dev(true)
 	await _wait(0.9)
-	var silent := blows.size() == blow - 1 and booked.is_empty()
-	paused = false
+	var silent := paused and blows.size() == blow - 1 and booked.is_empty()
+	game.freeze_for_dev(false)
 	while boss.active():
 		await physics_frame
 		ticks += 1

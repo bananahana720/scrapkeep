@@ -59,8 +59,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.slammed.connect(_slam_at)
 	ctx.deep_beat.falls.connect(func(beat: Dictionary): _heard(beat, true))
 	ctx.deep_beat.struck.connect(_knocked)
-	if ctx.deep_beat.has_signal("dropped"):
-		ctx.deep_beat.connect("dropped", func(beat: Dictionary): _heard(beat, false))
+	ctx.deep_beat.dropped.connect(func(beat: Dictionary): _heard(beat, false))
 	ctx.events.shot_fired.connect(_shot)
 
 
