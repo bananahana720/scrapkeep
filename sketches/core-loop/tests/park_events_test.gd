@@ -39,6 +39,7 @@ func _initialize() -> void:
 		_full_water_at_entry()
 		_overlap()
 		_held_announcements()
+		_called_by_an_activity()
 		_corridors()
 		_lifecycle()
 		_teardown_announcements()
@@ -656,6 +657,32 @@ func _held_announcements() -> void:
 	_check("held announcements do not reserve live capacity", announced.has("held_a") and announced.has("held_b")
 		and announced.has("clear") and starts == ["clear"] and land == ["clear"],
 		"announced=%s starts=%s land=%s" % [announced.keys(), starts, land])
+
+
+# While the event an activity called is on, the clock announces no other. Afterwards it does again.
+func _called_by_an_activity() -> void:
+	for planted in [false, true]:
+		var called := _row("called", "sluice_surge", "industrial")
+		called.trigger = {"on": "clock_tier", "value": 1} if planted else {"on": "activity", "value": "ride"}
+		var d = _director([called, _row("clock")])
+		d.notify_activity("ride")
+		var during := _announced(d, 3.0)
+		if planted:
+			_check("control: the clock announces a second event beside one of its own", during.size() == 2, str(during))
+			continue
+		_check("nothing else is announced while an activity's event is on", during == ["called"], str(during))
+		d.finish_activity("ride")
+		var after := _announced(d, 3.0)
+		_check("and the clock goes on calling afterwards", after == ["clock"], str(after))
+
+
+func _announced(d, seconds: float) -> Array:
+	var out := []
+	for i in int(seconds / H):
+		for f in _step(d):
+			if f.kind == "announced":
+				out.append(f.id)
+	return out
 
 
 func _corridors() -> void:

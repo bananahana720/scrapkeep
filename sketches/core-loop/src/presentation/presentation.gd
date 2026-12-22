@@ -18,6 +18,7 @@ const WardenScript := preload("res://src/combat/warden.gd")
 const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const SpillwayStory := preload("res://src/presentation/spillway_story.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const FlourishCues := preload("res://src/presentation/flourish_cues.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -34,9 +35,17 @@ const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
+const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
+const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
+const Stoplogs := preload("res://src/world/stoplogs.gd")
+const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const DestructibleVisuals := preload("res://src/presentation/destructible_visuals.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
+const TroughCourse := preload("res://src/world/trough_course.gd")
+const TroughFlood := preload("res://src/presentation/trough_flood.gd")
+const TroughTimber := preload("res://src/presentation/trough_timber.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 
 
@@ -98,6 +107,11 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
+	PieceSurfaces.set_material_for(SpillwayScenery.w1_riding_material)
+	Stoplogs.set_foam_maker(WorldFxAnchor.make.bind("spill_flood"))
+	PieceSurfaces.set_visual_builder(DestructibleVisuals.build)
+	TroughCourse.set_flood_view(TroughFlood.new)
+	TroughCourse.set_timber_view(TroughTimber.new)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
 	if staged:
@@ -222,11 +236,17 @@ func _process(_delta: float) -> void:
 	if ctx != null and ctx.camera != null and ctx.flow != null and ctx.flow.in_play():
 		var stage: bool = ctx.flow.in_stage()
 		ctx.camera.frame_pod(ctx.terrain.floor_height if stage else Callable(), _cut_rock, _last_eye)
+		ctx.camera.stay_in_room()
 		_last_eye = ctx.camera.cam.global_position - ctx.player.shown_position() if stage and ctx.camera.cam.current else Vector3.INF
 	else:
 		_last_eye = Vector3.INF
 	if previous != _cliff_cut:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", _cliff_cut)
+
+
+# What the shaders last got as cliff_cut. A running game cannot read a global shader value back.
+func cliff_cut() -> Vector4:
+	return _cliff_cut
 
 
 func _cut_rock(eye: Vector3, ball: Vector3, depth: float) -> void:
@@ -344,6 +364,9 @@ func _ring_warden(warden) -> void:
 	if warden.get_script() != WardenScript and not (warden.get("role") == "hull" and warden.get("boss") != null):
 		return
 	if warden.fight() != "posture" or warden.has_node("WardenRing"):
+		return
+	# The pump already marks its open eye and its next strike.
+	if warden is WardenScript and warden.mount_driver != null and warden.mount_driver.has_method("bind_pump"):
 		return
 	var ring := WardenRing.new()
 	warden.add_child(ring)
@@ -472,6 +495,16 @@ func _codex_entry(id: String) -> Dictionary:
 	if codex.has_method("name_of"):
 		return {"name": codex.name_of(id)}
 	return {}
+
+
+# The World 1 surfaces, for world code that dresses its own pieces.
+func w1_material(kind: String) -> Material:
+	return SpillwayScenery.w1_pbr_material(kind)
+
+
+# Gives every `world_rock` slot under `root` the one shared stone, for world code that draws its own rock.
+func dress_world_rock(root: Node) -> void:
+	WorldSurface.dress(root)
 
 
 func hide_ui() -> void:

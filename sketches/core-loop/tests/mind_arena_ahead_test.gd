@@ -10,6 +10,7 @@ extends SceneTree
 # thread; entering the arena takes the kit and the worker's panorama, and that panorama equals one
 # painted on the main thread.
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Dress := preload("res://src/presentation/arena_mind_dress.gd")
@@ -46,7 +47,7 @@ func _run() -> void:
 	_t.check("the last stage's gates read mind.gd on a loader thread before the module exists",
 		flow._boss_reads.get(MIND) is Script and not flow._row_modules.has(MIND), "after %d ticks: %s" % [waited, flow._boss_reads])
 	var paths := _ahead_paths()
-	var requested := paths.filter(func(p): return ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE)
+	var requested := paths.filter(func(p): return BackgroundLoads.status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE)
 	_t.check("headless, prepare_arena asks no loader thread for a GLB (the dummy rasterizer's mesh RIDs are not thread-safe)",
 		requested.is_empty(), str(requested))
 	var sizes := [Dress._kit_ahead.size()]
@@ -70,7 +71,7 @@ func _run() -> void:
 	var ahead_meshes: Array = Dress._kit_ahead.values()
 	flow.enter_boss(Vector3.ZERO)
 	var mod = Harness.module(_game, WORLD)
-	var left := paths.filter(func(p): return ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE)
+	var left := paths.filter(func(p): return BackgroundLoads.status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE)
 	_t.check("entering the arena took every file read ahead and every kit part rebuilt ahead", left.is_empty() and Dress._kit_ahead.is_empty(), "%s, %d parts left" % [left, Dress._kit_ahead.size()])
 	var used := _dress_meshes(mod.pad.get_node_or_null(Dress.NODE_NAME) if mod != null else null)
 	var unused := ahead_meshes.filter(func(m): return not used.has(m))

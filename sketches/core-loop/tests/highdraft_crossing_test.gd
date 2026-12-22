@@ -1,12 +1,19 @@
 extends SceneTree
 # smoke: timeout=360s
 
-# Drive the lookout and watch butte with ordinary forward input. Detect a filled gap, a ball
-# slipping below a landing, and a collision that kills forward speed.
+# Roll the road of the Islands from the first deck to the bowl, once with the sail held in the air and once without ever
+# touching Space, and drive the Crown's watch butte. Detect a filled gap, a deck the road misses, a ball that is lost on
+# the way, and a collision that kills forward speed.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
+
+# The middle of the road over each deck of the Islands, and of the sky between them.
+const DECKS := [Vector2(0, -690), Vector2(0, -432), Vector2(-17, 0), Vector2(0, 400)]
+const GAPS := [Vector2(0, -580), Vector2(0, 220)]
+const WAY := [Vector2(0, -640), Vector2(0, -432), Vector2(-21, -287), Vector2(-17, -80), Vector2(-10, 110), Vector2(0, 400)]
+const ON_DECK_M := 60.0
 
 var t := T.new("highdraft_crossing_test")
 var game
@@ -33,39 +40,29 @@ func _run() -> void:
 	await _enter(5)
 	var terrain = game.ctx.terrain
 	t.eq("stage 5 rides the islands", terrain.map().title, "park_islands")
-	for z in [-591, -533, -478]:
-		t.check("open gap at %d with a lower run" % z, _open_gap(z))
-	for approach in [Vector2(-1.5, 9), Vector2(0, 14), Vector2(1.5, 21)]:
-		var ride := await _roll(approach.x, approach.y, true)
-		t.check("all jumps and landings at %.0f m/s" % approach.y, ride.gaps == 7 and ride.landings == 7, str(ride))
-		t.check("the middle jump hangs above the lower shelf before diving onto it",
-			ride.flight_s > 1.3 and ride.drop_m > 15.0, str(ride))
-		t.check("the bank turns the ball back toward the chute", ride.returning, str(ride))
-		t.check("carries speed beyond the bank", ride.clear and ride.slowest > 15.0, str(ride))
-	var under := await _roll(0, 14, false)
-	t.check("a missed jump rolls out under the islands", under.clear and under.slowest > 10.0, str(under))
-	var low := Vector3(10, game.ctx.terrain.floor_height(10, -460) + 1.1, -460)
-	var keel := await _drive(low, Vector3.BACK * 14.0, -374.0)
-	t.check("the recovery path passes under the deepest part of the bend", keel.clear and keel.slowest > 10.0, str(keel))
-	# Short arcs that meet the leading edge at ball height. The ball may glance
-	# sideways into the lower line but must never be thrown back at the launch.
-	for lip in [Vector3(0, 236.3, -599.45), Vector3(0, 228.4, -540.47), Vector3(-3, 211.5, -480.8)]:
-		var speed := 16.5 if lip.z < -580 else 16.0
-		var glance := await _drive(lip, Vector3(0, speed * 0.235, speed), lip.z + 35.0)
-		t.check("short jump from %s keeps moving forward" % lip, glance.clear and glance.slowest > 5.0, str(glance))
+	for gap in GAPS:
+		t.check("open sky at %s" % gap, _open_sky(gap))
+	for speed in [9.0, 14.0, 26.0]:
+		var sailed := await _road(speed, true)
+		t.check("from %.0f m/s with the sail the road reaches the bowl" % speed, sailed.decks == DECKS.size(), str(sailed))
+		t.eq("the sail carries it over every gap", sailed.nets, 0)
+		t.check("it is there within 40 seconds", sailed.seconds <= 40.0, str(sailed))
+	var rolled := await _road(14.0, false)
+	t.check("a ball that never touches Space reaches the bowl", rolled.decks == DECKS.size(), str(rolled))
+	t.check("the net carries it, and within 75 seconds", rolled.nets >= 1 and rolled.seconds <= 75.0, str(rolled))
 	var wall := StaticBody3D.new()
 	wall.collision_layer = 0
 	wall.set_collision_layer_value(ParkRecipes.WORLD_LAYER, true)
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(12, 30, 2)
+	shape.shape.size = Vector3(400, 150, 4)
 	wall.add_child(shape)
 	root.add_child(wall)
-	wall.global_position = Vector3(0, 230, -591)
+	wall.global_position = Vector3(0, 100, GAPS[0].y)
 	await physics_frame
-	t.check("a planted wall closes the gap", not _open_gap(-591))
-	var blocked := await _roll(0, 14, true)
-	t.check("the speed check catches the wall", not blocked.clear and blocked.slowest < 10.0, str(blocked))
+	t.check("a planted wall closes the gap", not _open_sky(GAPS[0]))
+	var blocked := await _road(14.0, true, 12.0)
+	t.check("and stops the road", blocked.decks <= 1, str(blocked))
 	wall.free()
 	await _enter(6)
 	t.eq("stage 6 rides the Crown", terrain.map().title, "park_crown")
@@ -90,25 +87,50 @@ func _enter(stage: int) -> void:
 		await physics_frame
 
 
-func _open_gap(z: float) -> bool:
-	var ray := PhysicsRayQueryParameters3D.create(Vector3(0, 255, z), Vector3(0, 150, z), 1 << (ParkRecipes.WORLD_LAYER - 1))
+func _open_sky(at: Vector2) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x, 220, at.y), Vector3(at.x, 0, at.y), 1 << (ParkRecipes.WORLD_LAYER - 1))
 	var space: PhysicsDirectSpaceState3D = game.player.body().get_world_3d().direct_space_state
 	var hit := space.intersect_ray(ray)
-	return not hit.is_empty() and hit.position.y < 190.0
+	return hit.is_empty() or hit.position.y < game.ctx.terrain.map().sky_below()
 
 
-func _roll(x: float, speed: float, upper: bool) -> Dictionary:
-	var start := -642.0 if upper else -595.0
-	var y: float = game.ctx.terrain.floor_height(x, start)
-	return await _drive(Vector3(x, y + 1.1, start), Vector3.BACK * speed, -332.0)
+# Rolls from the first deck towards one mark after the other. With the sail: Space once in the air, then held.
+func _road(speed: float, sail: bool, limit_s := 90.0) -> Dictionary:
+	var player = game.player
+	var from := Vector3(0, game.ctx.terrain.floor_height(0, -730) + 1.1, -730)
+	player.reset_to(from, Vector3.BACK * speed)
+	var ride := {"decks": 0, "nets": 0, "seconds": 0.0, "at": from}
+	var next := 0
+	var caught := false
+	while ride.seconds < limit_s and ride.decks < DECKS.size():
+		var p: Vector3 = player.shown_position()
+		while next < WAY.size() - 1 and p.z > WAY[next].y - 12.0:
+			next += 1
+		var to: Vector2 = WAY[next] - Vector2(p.x, p.z)
+		game.camera.snap(Vector3(to.x, 0, to.y).normalized())
+		var opens: bool = sail and not player.state.grounded and player.state.velocity.y < 3.0
+		source.hold = {"move": Vector2(0, 1), "jump_held": sail and not player.state.grounded}
+		if opens and player.state.air_actions > 0:
+			source.press = {"jump_pressed": true}
+		player.grant_immunity(1.0)
+		await physics_frame
+		ride.seconds += 1.0 / Engine.physics_ticks_per_second
+		ride.at = p.round()
+		var low: bool = p.y < game.ctx.terrain.map().air()["net_y"]
+		ride.nets += int(low and not caught)
+		caught = low
+		for i in range(ride.decks, DECKS.size()):
+			if player.state.grounded and Vector2(p.x, p.z).distance_to(DECKS[i]) < ON_DECK_M:
+				ride.decks = i + 1
+	source.hold = {}
+	return ride
 
 
-func _drive(at: Vector3, velocity: Vector3, finish_z: float, flight := Vector2(-541, -504)) -> Dictionary:
+func _drive(at: Vector3, velocity: Vector3, finish_z: float, flight: Vector2) -> Dictionary:
 	var player = game.player
 	player.reset_to(at, velocity)
 	source.hold = {"move": Vector2(0, 0.8)}
-	var ride := {"clear": false, "slowest": INF, "gaps": 0, "landings": 0, "returning": false,
-		"flight_s": 0.0, "drop_m": 0.0}
+	var ride := {"clear": false, "slowest": INF, "flight_s": 0.0, "drop_m": 0.0}
 	var takeoff := -1
 	var peak := -INF
 	for tick in Engine.physics_ticks_per_second * 24:
@@ -130,21 +152,6 @@ func _drive(at: Vector3, velocity: Vector3, finish_z: float, flight := Vector2(-
 			elif takeoff >= 0:
 				ride.flight_s = float(tick - takeoff) / Engine.physics_ticks_per_second
 				ride.drop_m = peak - p.y
-		if not player.state.grounded:
-			if absf(p.z + 591.0) < 1.0 and p.y > 230.0:
-				ride.gaps |= 1
-			if absf(p.z + 533.0) < 1.0 and p.y > 220.0:
-				ride.gaps |= 2
-			if absf(p.z + 478.0) < 1.0 and p.y > 211.0:
-				ride.gaps |= 4
-		elif absf(p.z + 562.0) < 4.0 and p.y > 223.0:
-			ride.landings |= 1
-		elif absf(p.z + 500.0) < 4.0 and p.y > 209.0 and p.y < 214.0:
-			ride.landings |= 2
-		elif absf(p.z + 414.0) < 5.0 and p.y > 200.0 and p.x > 4.0:
-			ride.landings |= 4
-		if absf(p.z + 381.0) < 5.0 and p.x > 3.0 and player.planar_velocity().x < 0.0:
-			ride.returning = true
 		if p.z >= finish_z:
 			ride.clear = true
 			break

@@ -17,8 +17,8 @@ class Player:
 	var state := {"velocity": Vector3(17, -2, 9), "grounded": true}
 	var chain := {"combo": 1}
 	var kit := {"line_state": 0}
-	func set_velocity_now(v: Vector3, _cause := "") -> void:
-		state.velocity = v
+	func shove(push: Vector3) -> void:
+		state.velocity += push
 
 class Run:
 	extends RefCounted

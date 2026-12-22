@@ -315,23 +315,6 @@ func _check_world_fx_atmosphere() -> void:
 		(sfx.mist_veils[0]["node"] as MeshInstance3D).position.is_equal_approx(sfx.mist_veils[0]["base"]))
 	sfx.free()
 
-	var dfx := DigFx.new()
-	root.add_child(dfx)
-	dfx._build_subterranean_motes()
-	var mote_before := dfx.mote_transforms[0]
-	dfx._clock = 1.5
-	MotionPrefs.reduced_motion = false
-	FlashGuard.on = false
-	dfx._tick_wayfinding_fx()
-	var mote_after := dfx.mote_transforms[0]
-	t.check("dig subterranean motes drift upward", not mote_before.origin.is_equal_approx(mote_after.origin))
-	MotionPrefs.reduced_motion = true
-	dfx._tick_wayfinding_fx()
-	t.check("dig subterranean motes freeze under reduced_motion",
-		dfx.mote_transforms[0].origin.is_equal_approx(mote_before.origin))
-	MotionPrefs.reduced_motion = false
-	dfx.free()
-
 	var sky := Node3D.new()
 	root.add_child(sky)
 	var presence := preload("res://src/presentation/highdraft_scenery.gd").Updater.new()

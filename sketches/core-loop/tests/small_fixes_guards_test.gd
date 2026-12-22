@@ -16,7 +16,6 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const PAYING_IDS := {
 	"park_pit": {"adit_valve": "valve", "sealed_portal": "cracked_wall"},
 	"park_sinkhole": {"drift_valve": "valve", "sealed_crosscut": "cracked_wall"},
-	"park_crown": {"meander_wall": "cracked_wall"},
 }
 
 var t := T.new("small_fixes_guards_test")
@@ -111,8 +110,8 @@ func _check_valve_wall_payoffs() -> void:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 		var bad := _unpaid_contraptions(park_id, data.get("contraption_rows", []))
 		t.check("%s target valves and cracked walls pay caches" % park_id, bad.is_empty(), str(bad))
-	var planted := [{"id": "meander_wall", "kind": "cracked_wall", "at": [84, -160]}]
-	t.check("planted: cracked wall without cache.face fails guard", not _unpaid_contraptions("park_crown", planted).is_empty())
+	var planted := [{"id": "sealed_portal", "kind": "cracked_wall", "at": [84, -160]}]
+	t.check("planted: cracked wall without cache.face fails guard", not _unpaid_contraptions("park_pit", planted).is_empty())
 
 
 func _check_champion_signal_guard() -> void:

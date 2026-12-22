@@ -3632,6 +3632,8 @@ func wire_optional() -> void:
 		engine.set_reactor_pedal(false))
 	_listen_optional(events, "world_fact", func(kind: String, at: Vector3):
 		var row := EventKinds.world_row(kind)
+		if kind in ["lightning_mark_landed", "crust_crack_landed"]:
+			_duck(0.48, 0.55)
 		if kind == "kindness_offered" and not row.is_empty():
 			_play_kindness_chime(row)
 		elif not row.is_empty():
