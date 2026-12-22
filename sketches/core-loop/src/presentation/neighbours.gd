@@ -104,9 +104,18 @@ func _step_freed(delta: float) -> void:
 	_freed.step(minf(delta, 0.1), ctx.player.shown_position(), ctx.player.state.velocity)
 	if not _thanked and _freed.seen_by(get_viewport().get_camera_3d()):
 		_thanked = true
-		ctx.events.moment_seen.emit("cage_thanks", {"by": _freed.who})
+		_thank()
 	if _freed.over():
 		_drop_freed()
+
+
+# They say one line, and what they hold up belongs to it. Whoever chooses the lines picks it now and names it.
+func _thank() -> void:
+	var lines: Node = ctx.get("lines")
+	if lines == null:
+		ctx.events.moment_seen.emit("cage_thanks", {"by": _freed.who})
+	else:
+		_freed.says(lines.freed(_freed.who))
 
 
 func _ground(stage: int) -> Callable:

@@ -19,6 +19,9 @@ const PEOPLE := {
 	"pit_diner": {"holds": "spoon", "does": "wave"},
 	"rope_hand": {"holds": "rope", "does": "haul"},
 }
+# The number on the plate, by the line they say. A line without one leaves the plate blank.
+const MARKS := {"dam_judge.freed.1": "9", "dam_judge.freed.2": "4", "dam_judge.freed.3": "7"}
+const INK := Color(0.1, 0.12, 0.16)
 const RUN_CLIPS := ["move", "idle_loop"]
 const ACT_CLIPS := ["react", "big_cheer"]
 const STRIDE := 13.0
@@ -71,6 +74,23 @@ func step(dt: float, ball: Vector3, velocity: Vector3) -> void:
 		_thrown.position += _throw_v * dt
 		_thrown.rotate_object_local(Vector3.RIGHT, 9.0 * dt)
 	_draw()
+
+
+# The id of the line they are saying, "" for none.
+func says(line: String) -> void:
+	if _held == null or not MARKS.has(line):
+		return
+	for face: float in [1.0, -1.0]:
+		var digit := Label3D.new()
+		digit.text = MARKS[line]
+		digit.font_size = 160
+		digit.pixel_size = 0.0036
+		digit.outline_size = 0
+		digit.modulate = INK
+		digit.double_sided = false
+		digit.position.z = 0.045 * face
+		digit.rotation.y = 0.0 if face > 0.0 else PI
+		_held.add_child(digit)
 
 
 func over() -> bool:
