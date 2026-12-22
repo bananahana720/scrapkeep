@@ -2,12 +2,14 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
+const Flight := preload("res://tests/support/band_flight.gd")
 const T := preload("res://tests/support/t.gd")
 
 # In the live game a stalled frame gets a cushion of music as soon as the game notices it, before the
-# frame draws: while a burst of new nodes joins the tree, and at a stage's entrance. While a record
-# has turned the recorded band off, the synth plays the ring and the band keeps time silently; each
-# cushion moves both on together, and a stage's entrance also warms the next pumps.
+# frame draws: while a burst of new nodes joins the tree, and at a stage's entrance. While an
+# ultimate's flight has turned the recorded band off, the synth plays the ring and the band keeps
+# time silently; each cushion moves both on together, and a stage's entrance also warms the next
+# pumps.
 #
 # A stand-in device steps the music clock at 60, 90 and 120 Hz and stalls one frame where the game
 # would notice it. The Oggs are gitignored, so a cloud checkout plays the stub tone tree: this proves
@@ -39,8 +41,9 @@ func _cushions(hz: int) -> void:
 	var engine = audio.engine
 	var tick := 1000000 / hz
 	_pump(audio, tick, 3.3)
-	t.check("%d Hz: the miniboss record turns the band off" % hz, audio.radio_play("miniboss", "miniboss", false) and not audio.ace_playing(),
-		"radio %s, band %s" % [audio.radio_hold, audio.ace_playing()])
+	Flight.take_off(game)
+	t.check("%d Hz: an ultimate's flight turns the band off" % hz, not audio.ace_playing() and not engine.band_muted,
+		"band %s, synth muted %s" % [audio.ace_playing(), engine.band_muted])
 	_pump(audio, tick, 2.0)
 	var label := "%d Hz, a stalled frame while %d nodes join the tree" % [hz, NODE_BURST]
 	_band_off(label, audio)
@@ -68,7 +71,7 @@ func _cushions(hz: int) -> void:
 
 
 func _band_off(label: String, audio) -> void:
-	t.check("%s: the band is off as the frame stalls" % label, not audio.ace_playing(), "radio %s, band %s" % [audio.radio_hold, audio.ace_playing()])
+	t.check("%s: the band is off as the frame stalls" % label, not audio.ace_playing(), "band %s" % audio.ace_playing())
 
 
 func _cushioned(label: String, audio, before: int) -> void:

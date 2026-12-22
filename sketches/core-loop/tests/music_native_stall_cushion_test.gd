@@ -2,12 +2,13 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
+const Flight := preload("res://tests/support/band_flight.gd")
 const T := preload("res://tests/support/t.gd")
 
-# In the live game a frame that stalls gets a cushion of music rendered before it draws. While a
-# record has turned the recorded band off, the synth plays and the band keeps time silently; the
-# cushion moves both on together, so when the Warden engages, the band comes back and pivots into
-# the fight on the engine's bar lines.
+# In the live game a frame that stalls gets a cushion of music rendered before it draws. While an
+# ultimate's flight has turned the recorded band off, the synth plays and the band keeps time
+# silently; the cushion moves both on together, so when the Warden engages, the band comes back and
+# pivots into the fight on the engine's bar lines.
 #
 # A stand-in device steps the music clock at 60, 90 and 120 Hz and stalls one frame where the
 # renderer would cushion it, so the live path runs headless. The Oggs are gitignored, so a cloud
@@ -52,10 +53,11 @@ func _stall(hz: int) -> void:
 	var engine = audio.engine
 	var tick := 1000000 / hz
 	_pump(audio, tick, 3.3)
-	t.check("%s: the miniboss record turns the band off" % label, audio.radio_play("miniboss", "miniboss", false) and not audio.ace_playing(),
-		"radio %s, band %s" % [audio.radio_hold, audio.ace_playing()])
+	Flight.take_off(game)
+	t.check("%s: an ultimate's flight turns the band off" % label, not audio.ace_playing() and not engine.band_muted,
+		"band %s, synth muted %s" % [audio.ace_playing(), engine.band_muted])
 	_pump(audio, tick, 2.0)
-	t.check("%s: the silent band keeps the engine's clock while the record plays" % label, audio.ace.clock == engine.clock,
+	t.check("%s: the silent band keeps the engine's clock through the flight" % label, audio.ace.clock == engine.clock,
 		"engine %d, band %d" % [engine.clock, audio.ace.clock])
 	var before := "engine %d, band %d" % [engine.clock, audio.ace.clock]
 	audio.advance_device(STALL_USEC, false)
@@ -69,6 +71,8 @@ func _stall(hz: int) -> void:
 		if reason == "":
 			_commits.append(at))
 	game.events.warden_engaged.emit(1)
+	# The flight ends with the fight on, so the music it hands back is the Warden's.
+	Flight.recall(game)
 	_pump(audio, tick, 4.0)
 	var ace = audio.ace
 	t.check("%s: the stage's band has pivoted into the fight" % label, audio.ace_playing() and ace.mode == "warden" and ace.section not in ["", "calm", "travel", "pivot"],
