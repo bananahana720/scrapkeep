@@ -33,6 +33,8 @@ const RunTier := preload("res://src/core/run_tier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const CrownWorks := preload("res://src/world/crown_works.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const FlumeChute := preload("res://src/world/flume_chute.gd")
+const DominoRun := preload("res://src/world/domino_run.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -103,6 +105,8 @@ var layer := ""
 var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
+var domino_runs: Array[DominoRun] = []
+var _set_pieces: Array[Node3D] = []
 var _neutral_works_cache := {}
 var _park_works: Array[Node3D] = []
 var baited_kills := 0
@@ -392,6 +396,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	var m = terrain.map()
 	_host_destructibles(m)
 	_host_park_works(m)
+	_host_set_pieces(stage, m)
 	if "park" in m and m.park.get("event_rows", []).any(func(row): return row.effect.has("jars")):
 		_ensure_destructibles(m)
 	if "swaps" in m:
@@ -467,6 +472,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
 	_release_park_works()
+	_release_set_pieces()
 	_release_destructibles()
 	_release_neutral_works()
 	_home_alive.clear()
@@ -738,6 +744,43 @@ func _release_destructibles(immediate := false) -> void:
 		else:
 			pieces.teardown()
 			pieces.queue_free()
+
+
+# The troughs and slab runs a park lays out. A stage entered again builds them new, so a retry finds them standing.
+func _host_set_pieces(stage: int, map) -> void:
+	_release_set_pieces()
+	if not "park" in map:
+		return
+	var park: Dictionary = map.park
+	# The terrain hands out a point at a clearance; the set pieces ask for a height.
+	var stand: Callable = terrain.ground_callable(stage)
+	var ground := func(x: float, z: float) -> float: return (stand.call(x, z, 0.0) as Vector3).y
+	var presentation = ctx.root.get("presentation")
+	var dress := Callable()
+	if ParkTerrain.draw_regions and presentation != null:
+		dress = presentation.w1_material
+	for row in park.get("chute_rows", []):
+		var chute := FlumeChute.new()
+		ctx.root.add_child(chute)
+		chute.setup(row, ground, _ensure_destructibles(map), dress)
+		_set_pieces.append(chute)
+	for row in park.get("domino_rows", []):
+		var run := DominoRun.new()
+		ctx.root.add_child(run)
+		run.setup(ctx, row, ground, dress)
+		if dress.is_valid():
+			presentation.dress_world_rock(run)
+		domino_runs.append(run)
+		_set_pieces.append(run)
+
+
+func _release_set_pieces() -> void:
+	for piece in _set_pieces:
+		if is_instance_valid(piece):
+			piece.get_parent().remove_child(piece)
+			piece.queue_free()
+	_set_pieces.clear()
+	domino_runs.clear()
 
 
 func _host_neutral_works(stage: int, map) -> void:

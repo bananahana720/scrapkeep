@@ -18,6 +18,7 @@ const WardenScript := preload("res://src/combat/warden.gd")
 const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const SpillwayStory := preload("res://src/presentation/spillway_story.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const FlourishCues := preload("res://src/presentation/flourish_cues.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -485,6 +486,16 @@ func _codex_entry(id: String) -> Dictionary:
 	if codex.has_method("name_of"):
 		return {"name": codex.name_of(id)}
 	return {}
+
+
+# The World 1 surfaces, for world code that dresses its own pieces.
+func w1_material(kind: String) -> Material:
+	return SpillwayScenery.w1_pbr_material(kind)
+
+
+# Gives every `world_rock` slot under `root` the one shared stone, for world code that draws its own rock.
+func dress_world_rock(root: Node) -> void:
+	WorldSurface.dress(root)
 
 
 func hide_ui() -> void:
