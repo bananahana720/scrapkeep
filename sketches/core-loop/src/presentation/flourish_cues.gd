@@ -2,12 +2,11 @@ extends Node
 
 const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
 const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
-const Worlds := preload("res://src/core/worlds.gd")
 
 
 const HOLD_CAP := 2.0
 const SHOWN_SECONDS := 0.5
-const STOP_ON_ENGAGE := ["world_clear", "stage_clear", "cold_open", "warden_reveal", "handoff"]
+const STOP_ON_ENGAGE := ["world_clear", "stage_clear", "cold_open", "warden_reveal"]
 const RISE_OUT := 16.0
 const RISE_UP := 12.0
 
@@ -232,12 +231,6 @@ func _on_beacon_unsealed(stage: int) -> void:
 			continue
 		_played_this_run[id] = true
 		_play(id)
-	if _boss_built(world):
-		for id in matching_world("handoff", world):
-			if _played_this_run.has(id):
-				continue
-			_played_this_run[id] = true
-			_play(id)
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
@@ -318,11 +311,6 @@ func _clear_pending() -> bool:
 	var host = get_parent()
 	var story = host.get("spillway_story") if host != null else null
 	return story != null and bool(story.get("_clear_due"))
-
-
-func _boss_built(world: int) -> bool:
-	var row: Dictionary = Worlds.boss_of(world)
-	return bool(row.get("built", false))
 
 
 func _on_warden_engaged(_stage: int) -> void:

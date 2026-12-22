@@ -4,23 +4,21 @@ const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
-const Worlds := preload("res://src/core/worlds.gd")
 
 const WORLD := 1
 const CLEAR_KEY := "spillway_clear"
 const SHOWN_SECONDS := 0.5
 const STOP_SCREENS := ["title", "class_select", "dead", "summary"]
 const STINGS := {"cold_open": "sting_cold_open", "rivet_freed": "sting_rivet_cage", "flume_warden_reveal": "sting_warden_reveal",
-	"bowl_handoff": "sting_bowl_handoff", "spillway_clear": "sting_spillway_clear"}
+	"spillway_clear": "sting_spillway_clear"}
 const WORLD_STINGS := {"dig_cold_open": "sting_cold_open", "kest_freed": "sting_rivet_cage", "swarm_warden_reveal": "sting_warden_reveal",
-	"waking_handoff": "sting_bowl_handoff", "highdraft_cold_open": "sting_cold_open", "tally_freed": "sting_rivet_cage",
-	"hand_warden_reveal": "sting_warden_reveal", "crown_handoff": "sting_bowl_handoff"}
-const ROWS := ["cold_open", "rivet_freed", "flume_warden_reveal", "bowl_handoff", "spillway_clear"]
+	"highdraft_cold_open": "sting_cold_open", "tally_freed": "sting_rivet_cage",
+	"hand_warden_reveal": "sting_warden_reveal"}
+const ROWS := ["cold_open", "rivet_freed", "flume_warden_reveal", "spillway_clear"]
 
 var ctx
 var player
 var _revealed := false
-var _handed_off := false
 var _brindle_beaten := false
 var _asked := {}
 var _after_fight: Array = []
@@ -56,7 +54,6 @@ func setup(ctx_ref, flourish_player) -> void:
 
 func _on_run_started(_class_id: String) -> void:
 	_revealed = false
-	_handed_off = false
 	_brindle_beaten = false
 	_asked.clear()
 	_after_fight.clear()
@@ -146,9 +143,6 @@ func _on_beacon_unsealed(stage: int) -> void:
 	for held in _after_fight:
 		player.play(held[0], -1, held[1])
 	_after_fight.clear()
-	if not _handed_off and not _pending("bowl_handoff") and _in_world_one(stage) and _stages().is_world_last(stage) and _boss_built():
-		_asked["bowl_handoff"] = true
-		player.play("bowl_handoff")
 
 
 func _on_world_entered(world: int) -> void:
@@ -242,14 +236,9 @@ func _on_finished(id: String, _skipped: bool) -> void:
 		return
 	if id == "flume_warden_reveal":
 		_revealed = true
-	elif id == "bowl_handoff":
-		_handed_off = true
 
 
 func _pending(id: String) -> bool:
 	return player.id == id or id in player.queued()
 
 
-func _boss_built() -> bool:
-	var row: Dictionary = Worlds.BOSSES.get(String(Worlds.ROWS[WORLD - 1].boss), {})
-	return bool(row.get("built", false))

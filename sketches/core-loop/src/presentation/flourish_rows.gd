@@ -37,13 +37,6 @@ const ROWS := {
 		"short": [
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Slag lane: jump it"]},
 		]},
-	"bowl_handoff": {"priority": 1,
-		"full": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: SLAG BOWL", "colour": "ARC"},
-		],
-		"short": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: SLAG BOWL", "colour": "ARC"},
-		]},
 	"spillway_clear": {"priority": 0,
 		"full": [
 			{"kind": "stamp", "at": 0.0, "for": 1.4, "text": "SHIFT COMPLETE", "colour": "AMBER"},
@@ -134,13 +127,6 @@ const ROWS := {
 		"short": [
 			{"kind": "stamp", "at": 0.2, "for": 1.4, "text": "BACK ON SHIFT", "colour": "ARC"},
 		]},
-	"waking_handoff": {"priority": 1, "on": "handoff", "world_id": 2,
-		"full": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: SINKHOLE", "colour": "ARC"},
-		],
-		"short": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: SINKHOLE", "colour": "ARC"},
-		]},
 	"dig_clear": {"priority": 0, "on": "world_clear", "world_id": 2,
 		"full": [
 			{"kind": "stamp", "at": 0.0, "for": 1.4, "text": "SHIFT COMPLETE", "colour": "AMBER"},
@@ -206,13 +192,6 @@ const ROWS := {
 		],
 		"short": [
 			{"kind": "stamp", "at": 0.2, "for": 1.4, "text": "BACK ON SHIFT", "colour": "ARC"},
-		]},
-	"crown_handoff": {"priority": 0, "on": "handoff", "world_id": 3,
-		"full": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: THE CROWN", "colour": "ARC"},
-		],
-		"short": [
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: THE CROWN", "colour": "ARC"},
 		]},
 	"highdraft_clear": {"priority": 0, "on": "stage_clear", "world_id": 3,
 		"full": [
