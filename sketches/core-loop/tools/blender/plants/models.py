@@ -153,9 +153,9 @@ UPRIGHT = {"lean": (0.0, 0.0), "stump": 0.0,
 LEANING = {"lean": (0.85, 0.2), "stump": 0.0,
            "leaders": [(0.15, 0.3, 2.7, 0.15), (5.6, 0.5, 2.2, 0.12), (0.95, 0.62, 2.0, 0.11), (0.5, 0.05, 1.7, 0.08)],
            "snags": [(3.3, 0.55, 1.0, 1.7), (2.6, 0.1, 0.8, 1.0), (4.0, 0.3, 0.9, 0.7)]}
-# Its top snapped off long ago; two low limbs still live.
+# Its top snapped off long ago; what still lives hangs mostly to one side.
 BROKEN = {"lean": (-0.18, 0.1), "stump": 1.9,
-          "leaders": [(3.3, 0.16, 2.2, 0.13), (1.0, 0.04, 1.8, 0.11)],
+          "leaders": [(3.3, 0.34, 2.5, 0.13), (2.5, 0.06, 1.6, 0.1), (4.1, 0.55, 1.4, 0.085)],
           "snags": [(0.3, 0.45, 1.0, 1.5), (2.3, 0.05, 0.7, 1.1), (4.6, 1.1, 0.9, 0.9)]}
 
 
