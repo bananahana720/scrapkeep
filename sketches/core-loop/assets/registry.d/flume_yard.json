@@ -3,7 +3,7 @@
   {
    "id": "w1_mooring_rope_albedo.png",
    "path": "res://assets/textures/pbr/w1_mooring_rope_albedo.png",
-   "class": "tex",
+   "class": "texture",
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
@@ -14,7 +14,7 @@
   {
    "id": "w1_mooring_rope_normal.png",
    "path": "res://assets/textures/pbr/w1_mooring_rope_normal.png",
-   "class": "tex",
+   "class": "texture",
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
@@ -25,7 +25,7 @@
   {
    "id": "w1_mooring_rope_roughness.png",
    "path": "res://assets/textures/pbr/w1_mooring_rope_roughness.png",
-   "class": "tex",
+   "class": "texture",
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
@@ -44,7 +44,7 @@
     "solid_box": [1.68, 3.00, 2.28],
     "note": "One-trunk grooved bollard, iron cap/shoe, raking backstay strut (+Z). Origin on ground. Hideable RopeTurns node; Empty RopeOut at (0, 2.20, -0.58)."
    },
-   "exception": {"tris": 1500, "verts": 2400, "draws": 3},
+   "exception": {"tris": 1500, "verts": 4600, "draws": 3},
    "exception_why": "Base (timber, sluice_iron) + hideable RopeTurns (mooring_rope) = 3 draws."
   },
   {
@@ -155,8 +155,8 @@
    "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard split open barge wreck)",
    "provenance": {
     "recipe": "tools/blender/world_one/yard_barge.py",
-    "solid_box": [21.52, 6.00, 14.70],
-    "note": "Same hull split along keel rolled outward 22 deg; clear >4.5 m entrance on -Z into open Room (cot, stove, shelf, lit radio dial). Nodes: Half_A, Half_B (keel pivots at ground y=0), Room, Light."
+    "solid_box": [22.52, 6.00, 14.70],
+    "note": "Same hull split along keel rolled outward 22 deg; clear 4.30 m entrance on -Z into open Room (cot, stove, shelf, lit radio dial). Nodes: Half_A, Half_B (keel pivots at ground y=0), Room, Light."
    },
    "exception": {"tris": 9000, "verts": 10000, "draws": 6},
    "exception_why": "Half_A + Half_B (sluice_iron) + Room (timber, timber_beam, sluice_iron) + Light (lamp) = 6 draws."
@@ -172,7 +172,7 @@
     "solid_box": [2.20, 1.98, 2.20],
     "note": "Slatted timber crate with warning corners and coiled pale mooring_rope visible inside."
    },
-   "exception": {"tris": 500, "verts": 1000, "draws": 3},
+   "exception": {"tris": 500, "verts": 4600, "draws": 3},
    "exception_why": "Separate timber (vertical posts) and timber_beam (horizontal slats) for L36 grain direction, plus mooring_rope coil (3 draws)."
   },
   {

@@ -49,12 +49,12 @@ def _build_half(name, sign):
     cbox(p, "sluice_iron", (0.28, 0.26, 0.34), (ex - sign * 0.08, 1.08, 0.0), fl.C_IRON_BRIGHT, ch=0.0)
     gcyl(p, "sluice_iron", 0.18, 0.18, 0.16, (ex - sign * 0.08, 1.06, 0.0), fl.C_IRON_BRIGHT, segs=8, rot=(0, 0, math.pi * 0.5))
 
-    # Hanging clumps of wet dark green river weed along the lower flank
+    # Hanging clumps of olive river weed bright enough to read against dark wet wood
     weed_xs = [sign * x for x in (1.25, 2.75, 4.10)]
     for wi, wx in enumerate(weed_xs):
         wz_side = 0.58 if (wi % 2 == 0) else -0.58
-        cbox(p, "timber_beam", (0.58, 0.42, 0.10), (wx, 0.26, wz_side), yc.C_WEED, ch=0.0)
-        cbox(p, "timber_beam", (0.34, 0.28, 0.12), (wx + sign * 0.18, 0.16, wz_side * 0.94), (0.16, 0.24, 0.12), ch=0.0)
+        cbox(p, "timber_beam", (0.58, 0.42, 0.10), (wx, 0.26, wz_side), (0.36, 0.54, 0.24), ch=0.0)
+        cbox(p, "timber_beam", (0.34, 0.28, 0.12), (wx + sign * 0.18, 0.16, wz_side * 0.94), (0.28, 0.44, 0.18), ch=0.0)
 
     yc.seat_on_ground(p, 0.0)
     return p

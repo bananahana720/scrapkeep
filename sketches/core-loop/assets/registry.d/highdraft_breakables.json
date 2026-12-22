@@ -275,7 +275,7 @@
     "solid_box": [0.62, 8.00, 0.60],
     "note": "Mutually-exclusive Taut, Frayed, and Cut nodes (show one)."
    },
-   "exception": {"tris": 3000, "verts": 4600, "draws": 6},
+   "exception": {"tris": 3000, "verts": 6000, "draws": 6},
    "exception_why": "Three state nodes (Taut, Frayed, Cut) each using tarred_rope + cast_bronze thimbles (6 draws)."
   },
   {

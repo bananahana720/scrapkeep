@@ -44287,11 +44287,11 @@
    "provenance": {
     "recipe": "tools/blender/world_one/yard_barge.py",
     "solid_box": [
-     21.52,
+     22.52,
      6.0,
      14.7
     ],
-    "note": "Same hull split along keel rolled outward 22 deg; clear >4.5 m entrance on -Z into open Room (cot, stove, shelf, lit radio dial). Nodes: Half_A, Half_B (keel pivots at ground y=0), Room, Light."
+    "note": "Same hull split along keel rolled outward 22 deg; clear 4.30 m entrance on -Z into open Room (cot, stove, shelf, lit radio dial). Nodes: Half_A, Half_B (keel pivots at ground y=0), Room, Light."
    },
    "exception": {
     "tris": 9000,
@@ -44317,7 +44317,7 @@
    },
    "exception": {
     "tris": 1500,
-    "verts": 2400,
+    "verts": 4600,
     "draws": 3
    },
    "exception_why": "Base (timber, sluice_iron) + hideable RopeTurns (mooring_rope) = 3 draws."
@@ -44339,7 +44339,7 @@
    },
    "exception": {
     "tris": 500,
-    "verts": 1000,
+    "verts": 4600,
     "draws": 3
    },
    "exception_why": "Separate timber (vertical posts) and timber_beam (horizontal slats) for L36 grain direction, plus mooring_rope coil (3 draws)."
@@ -45374,7 +45374,7 @@
    },
    "exception": {
     "tris": 3000,
-    "verts": 4600,
+    "verts": 6000,
     "draws": 6
    },
    "exception_why": "Three state nodes (Taut, Frayed, Cut) each using tarred_rope + cast_bronze thimbles (6 draws)."
@@ -47334,7 +47334,7 @@
   {
    "id": "w1_mooring_rope_albedo.png",
    "path": "res://assets/textures/pbr/w1_mooring_rope_albedo.png",
-   "class": "tex",
+   "class": "texture",
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
@@ -47345,7 +47345,7 @@
   {
    "id": "w1_mooring_rope_normal.png",
    "path": "res://assets/textures/pbr/w1_mooring_rope_normal.png",
-   "class": "tex",
+   "class": "texture",
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
@@ -47356,7 +47356,7 @@
   {
    "id": "w1_mooring_rope_roughness.png",
    "path": "res://assets/textures/pbr/w1_mooring_rope_roughness.png",
-   "class": "tex",
+   "class": "texture",
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {

@@ -318,22 +318,22 @@ def build_split():
     # For left half (x<0): we want z to go DOWN (smaller) or stay low as top tilts LEFT (-x). At z=5, x=-3: x' = x*cos + z*sin < x => sin < 0 => a < 0 (-22 deg)!
     rot_a = Matrix.Rotation(math.radians(-22.0), 4, Vector((0, 1, 0)))
     bmesh.ops.transform(half_a.bm, matrix=rot_a, verts=half_a.bm.verts[:])
-    # Shift outward left so the split floor gap at -Z is >4.5 m wide and total span ~21 m!
-    bmesh.ops.translate(half_a.bm, verts=half_a.bm.verts[:], vec=Vector((-1.40, 0.0, 0.0)))
+    # Shift outward left so the split floor gap at -Z is 4.30 m wide (>= 4.0 m clear for the ball!)
+    bmesh.ops.translate(half_a.bm, verts=half_a.bm.verts[:], vec=Vector((-1.90, 0.0, 0.0)))
     # Seat lowest rolled corner flush on y=0.0
     min_a = min(v.co.z for v in half_a.bm.verts)
     bmesh.ops.translate(half_a.bm, verts=half_a.bm.verts[:], vec=Vector((0.0, 0.0, -min_a)))
-    yc.finish_yard(half_a, (-1.40, 0.0, 0.0), parent=root, wet_y=0.9, crust=0.14, route_grain=False)
+    yc.finish_yard(half_a, (-1.90, 0.0, 0.0), parent=root, wet_y=0.9, crust=0.14, route_grain=False)
 
     half_b = Part("Half_B")
     _build_half_hull(half_b, 1.0)
     bmesh.ops.translate(half_b.bm, verts=half_b.bm.verts[:], vec=Vector((0.0, 0.0, lift_y)))
     rot_b = Matrix.Rotation(math.radians(22.0), 4, Vector((0, 1, 0)))
     bmesh.ops.transform(half_b.bm, matrix=rot_b, verts=half_b.bm.verts[:])
-    bmesh.ops.translate(half_b.bm, verts=half_b.bm.verts[:], vec=Vector((1.40, 0.0, 0.0)))
+    bmesh.ops.translate(half_b.bm, verts=half_b.bm.verts[:], vec=Vector((1.90, 0.0, 0.0)))
     min_b = min(v.co.z for v in half_b.bm.verts)
     bmesh.ops.translate(half_b.bm, verts=half_b.bm.verts[:], vec=Vector((0.0, 0.0, -min_b)))
-    yc.finish_yard(half_b, (1.40, 0.0, 0.0), parent=root, wet_y=0.9, crust=0.14, route_grain=False)
+    yc.finish_yard(half_b, (1.90, 0.0, 0.0), parent=root, wet_y=0.9, crust=0.14, route_grain=False)
 
     # Room: open-fronted lived-in plank room standing level between the broken hull halves!
     room = Part("Room")
