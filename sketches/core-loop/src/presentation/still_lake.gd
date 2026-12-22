@@ -83,7 +83,7 @@ func setup(row: Dictionary, height: Callable, roof: Callable) -> void:
 	_open_mirror()
 	_lay_water()
 	_hang_lamps()
-	_shore_task = WorkerThreadPool.add_task(Shoreline.trace.bind(_height, _box, _level, _shore_strip), false, "still lake shore")
+	_shore_task = WorkerThreadPool.add_task(Shoreline.read.bind(_height, _box, _level, _shore_strip), false, "still lake shore")
 
 
 ## Puts the cave round the lake into its mirror: the shafts of light and the roof with its lamplight.
@@ -107,7 +107,7 @@ func mirror_cave(scenery: Node3D) -> void:
 		_twin(sky, Transform3D(Basis.IDENTITY, Vector3(space.get_center().x, space.end.y, space.get_center().z)), 0.0, Vector2(-1e6, -1e5))
 
 
-func _twin(mesh: Mesh, stands: Transform3D, baked: float, day := Vector2(1e6, 2e6)) -> void:
+func _twin(mesh: Mesh, stands: Transform3D, baked: float, day := Vector2(1e6, 2e6)) -> MeshInstance3D:
 	var skin := ShaderMaterial.new()
 	skin.shader = ROCK
 	skin.set_shader_parameter("level", _level)
@@ -120,6 +120,7 @@ func _twin(mesh: Mesh, stands: Transform3D, baked: float, day := Vector2(1e6, 2e
 	twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_roof_twins.add_child(twin)
 	twin.global_transform = stands
+	return twin
 
 
 func bind(player) -> void:
@@ -272,7 +273,7 @@ func _follow_eye() -> void:
 	_eye.fov = lens.fov
 	_eye.keep_aspect = lens.keep_aspect
 	_eye.near = lens.near
-	_eye.far = 400.0
+	_eye.far = 700.0
 	_eye.h_offset = -lens.h_offset
 	_eye.v_offset = lens.v_offset
 	var size := Vector2i(get_viewport().get_visible_rect().size * MIRROR_SHARE)
@@ -449,6 +450,13 @@ func _raise_posts(hooks: Array[Transform3D], notes: Array[Color]) -> void:
 
 # A strip of wet stone and a thin line of light along the water's edge.
 func _lay_shore() -> void:
+	# Without the banks the mirror would show its empty background between the roof and the water's far edge.
+	var banks := []
+	banks.resize(Mesh.ARRAY_MAX)
+	banks[Mesh.ARRAY_VERTEX] = _shore_strip["banks"]
+	var land := ArrayMesh.new()
+	land.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, banks)
+	_twin(land, Transform3D.IDENTITY, 0.0).name = "Banks"
 	if _shore_strip["verts"].is_empty():
 		return
 	var arrays := []

@@ -269,7 +269,9 @@ func _park_step() -> bool:
 			if not lake.is_empty():
 				var view := StillLake.new()
 				_scenery.add_child(view)
-				view.setup(lake, _sites.height, _vault.ceiling)
+				# The lake asks for its ground as long as it lives, and `_sites` goes with this builder.
+				var ground := _sites.ground
+				view.setup(lake, func(at: Vector2) -> float: return (ground.call(at.x, at.y, 0.0) as Vector3).y, _vault.ceiling)
 				view.mirror_cave(_scenery)
 				_fx.lamp_centres.append_array(view.shore_lamps)
 			_phase = 8

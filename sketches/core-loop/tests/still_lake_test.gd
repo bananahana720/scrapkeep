@@ -150,6 +150,9 @@ func _edge() -> void:
 			var at := Vector2(point.x, point.z)
 			off += int(not shut.has_point(at) or middle.has_point(at) or point.y < level)
 		t.check("it runs along the shore and nowhere else", points.size() > 1000 and off == 0, "%d of %d off" % [off, points.size()])
+		var banks := lake.get_node("Roof/Banks") as MeshInstance3D
+		t.check("the mirror has the banks, and no other eye", banks != null and banks.layers == StillLake.MIRROR_BIT)
+		t.check("they stand all round behind the lake, higher than the roof", banks != null and banks.get_aabb().encloses(AABB(Vector3(-160, level + 1.0, 50), Vector3(330, 40, 230))))
 	_drop(lake, ball)
 
 
