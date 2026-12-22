@@ -11,7 +11,7 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 # 3. A call is said once a run.
 # 4. A call that cannot come up (a paused screen holds it) goes stale and is dropped.
 # 5. The low-hull call needs a low hull, when it is caused and when it is said.
-# 6. A pilot's line is said by a freed pilot who is not the one flying, one tease a run.
+# 6. A pilot's line is said by a freed pilot who has met the one flying, once a run.
 # 7. A call never talks over a fight: with the boss up nothing is caused, and a call that is up
 #    gives way.
 # 8. A Warden's fall is called by the crew whose gates they were.
@@ -155,36 +155,32 @@ func _check() -> void:
 	_bubble._process(0.1)
 	_t.check("a hull mended before the call's turn calls nobody", not _bubble.visible and _bubble._call.is_empty()
 		and not _bubble._calls_played.has("call.spillway.low_hull"), "bubble '%s'" % _bubble.text)
-	# 6. A freed pilot who is not flying.
+	# 6. A freed pilot who has met the one flying.
 	_quiet()
+	_game.codex.mark_known("pair.rivet_sable.1")
 	events.drop_landed.emit(3)
-	_t.check("with nobody else freed, a big drop calls nobody", not _bubble.visible and _bubble._call.is_empty(), "bubble '%s'" % _bubble.text)
-	_game.ctx.profile.unlock_pilot("tally")
-	_game.ctx.profile.unlock_pilot("tarn")
+	_t.check("a pilot still in the cage says nothing", not _bubble.visible and _bubble._call.is_empty(), "bubble '%s'" % _bubble.text)
+	_game.ctx.profile.unlock_pilot("runner_gunner")
 	events.drop_landed.emit(2)
 	_t.check("a small drop calls nobody", not _bubble.visible and _bubble._call.is_empty(), "bubble '%s'" % _bubble.text)
 	var caller: Dictionary = _bubble.call_caused("drop_landed", [3])
 	var flying: String = _game.run.class_id()
-	var free := false
-	for def in _game.flow.classes:
-		if def.id == caller.get("pilot", ""):
-			free = _game.pilot_unlocked(def)
-	_t.check("a big drop is teased by a freed pilot who is not flying", caller.has("pilot") and caller["pilot"] != flying and free
-		and _said(caller["id"]), "flying %s, caller %s, bubble '%s'" % [flying, caller.get("pilot", ""), _bubble.text])
+	_t.check("a big drop is answered by the friend who is not flying", caller.get("pilot", "") == "runner_gunner" and flying != "runner_gunner"
+		and _bubble.visible and _bubble.text.begins_with("Rivet: "), "caller %s, bubble '%s'" % [caller.get("pilot", ""), _bubble.text])
 	_quiet()
 	events.drop_landed.emit(3)
-	_t.check("one tease a run: the next big drop calls nobody", not _bubble.visible and _bubble._call.is_empty(), "bubble '%s'" % _bubble.text)
+	_t.check("one answer a run: the next big drop calls nobody", not _bubble.visible and _bubble._call.is_empty(), "bubble '%s'" % _bubble.text)
 	# 7. Never over a fight.
 	_quiet()
 	var state: int = _game.flow.state
 	_game.flow.state = _game.flow.BOSS
 	_game.flow.boss_active = true
-	events.evolution_fired.emit("hot_rivets")
+	events.trade_taken.emit("trade_safe", at)
 	_t.check("with the boss up a cause calls nobody", not _bubble.visible and _bubble._call.is_empty(), "bubble '%s'" % _bubble.text)
 	_game.flow.boss_active = false
 	_game.flow.state = state
-	events.evolution_fired.emit("hot_rivets")
-	_t.check("the same cause outside the fight brings Moss's line", _said("call.spillway.evolved"), "bubble '%s'" % _bubble.text)
+	events.trade_taken.emit("trade_safe", at)
+	_t.check("the same cause outside the fight brings the Foreman's line", _said("call.spillway.kindness"), "bubble '%s'" % _bubble.text)
 	_game.flow.state = _game.flow.BOSS
 	_game.flow.boss_active = true
 	_bubble._process(0.1)

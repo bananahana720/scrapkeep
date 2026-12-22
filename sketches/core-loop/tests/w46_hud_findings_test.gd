@@ -214,7 +214,7 @@ func _talk() -> void:
 
 	await _rest()
 	ClearScreen.now(_game)
-	var caller: Dictionary = bubble.call_caused("evolution_fired", [])
+	var caller: Dictionary = bubble.call_caused("trade_taken", ["trade_safe", Vector3.ZERO])
 	var calling: bool = await _until(func(): return bubble.mood == "call" and bubble.showing())
 	var call: Array = await _press("cl_interact")
 	_t.check("refused: E with nothing in reach while a call-in talks (it never reads E)", calling

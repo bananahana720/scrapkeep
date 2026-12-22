@@ -33,9 +33,25 @@ func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "BeatWatch"
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	ctx.events.flow_changed.connect(_on_flow_changed)
 	ctx.events.warden_engaged.connect(func(_stage: int): _fight = true)
 	ctx.events.beacon_unsealed.connect(func(_stage: int): _fight = false)
 	ctx.deep_beat.freed.connect(_on_freed)
+
+
+func _notification(what: int) -> void:
+	if ctx == null:
+		return
+	if what == NOTIFICATION_PAUSED:
+		ctx.deep_beat.hold()
+	elif what == NOTIFICATION_UNPAUSED:
+		ctx.deep_beat.go_on()
+
+
+# No blow follows the player to a boss, the summary or the title.
+func _on_flow_changed(_state: String) -> void:
+	if not ctx.flow.in_stage():
+		ctx.deep_beat.drop()
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
@@ -64,11 +80,16 @@ static func roll(map_id: String, run_seed: int, stage: int, still_owed := Callab
 func _physics_process(delta: float) -> void:
 	if ctx == null:
 		return
+	# A win that is played through still belongs to the player.
+	if not ctx.flow.hands_on():
+		ctx.deep_beat.drop()
+		return
 	ctx.deep_beat.step(delta, Engine.time_scale)
+	# At a boss, and after it, nothing falls by itself, but the boss may ask for it.
 	if not ctx.flow.in_stage() or ctx.player == null or ctx.player.frozen():
 		return
 	clock_s += delta
-	if rows.is_empty() or _fight or ctx.deep_beat.falling():
+	if rows.is_empty() or _fight or ctx.deep_beat.falling() or ctx.deep_beat.is_loose():
 		return
 	var ball: Vector3 = ctx.player.shown_position()
 	var velocity: Vector3 = ctx.player.state.velocity
@@ -81,7 +102,7 @@ func _physics_process(delta: float) -> void:
 			rows.erase(row)
 		if not row.has("after_s"):
 			last_s = clock_s
-		if not row.get("always", false):
+		if not sure(row):
 			some_s = clock_s
 		ctx.deep_beat.fall(String(row["id"]), ball)
 		fallen.append({"id": row["id"], "s": clock_s, "ball": ball, "speed": velocity.length()})
@@ -91,8 +112,8 @@ func _physics_process(delta: float) -> void:
 func due(row: Dictionary, ball: Vector2, velocity: Vector2) -> bool:
 	if row.has("after_s"):
 		return clock_s >= float(row["after_s"])
-	var sure: bool = row.get("always", false)
-	if clock_s - last_s < float(row.get("rest_s", APART_S)) or (not sure and clock_s - some_s < REST_S):
+	var must := sure(row)
+	if clock_s - last_s < float(row.get("rest_s", APART_S)) or (not must and clock_s - some_s < REST_S):
 		return false
 	if owed(row) and clock_s - float(owed_s.get(row["id"], -REST_S)) < REST_S:
 		return false
@@ -100,7 +121,12 @@ func due(row: Dictionary, ball: Vector2, velocity: Vector2) -> bool:
 	if row.has("near_m"):
 		return to.length() <= float(row["near_m"])
 	var first_in: float = ctx.deep_beat.upcoming()["in_s"]
-	return due_on_arrival(to, velocity, first_in) or (sure and due_at_last(to, velocity, first_in))
+	return due_on_arrival(to, velocity, first_in) or (must and due_at_last(to, velocity, first_in))
+
+
+# Whether the beat comes here in every run, and to a slow ball too.
+func sure(row: Dictionary) -> bool:
+	return row.get("always", false) or owed(row)
 
 
 # Whether this player has yet to see the beat free something here.
@@ -108,10 +134,11 @@ func owed(row: Dictionary) -> bool:
 	return row.get("until_seen", false) and ctx.profile != null and not ctx.profile.is_seen(SEEN_KEY + String(row["id"]))
 
 
+# What came loose gets no second beat in this stage, seen or not. It stays owed until the player saw it.
 func _on_freed(place: String, at: Vector3) -> void:
+	rows = rows.filter(func(row: Dictionary): return row["id"] != place)
 	if ctx.profile == null or not in_full_view(get_viewport().get_camera_3d(), at) or not ctx.profile.mark_seen(SEEN_KEY + place):
 		return
-	rows = rows.filter(func(row: Dictionary): return row["id"] != place)
 	if ctx.profile.can_save and not ctx.profile.save():
 		push_warning("beat_watch: profile not saved: %s" % ctx.profile.last_error)
 
