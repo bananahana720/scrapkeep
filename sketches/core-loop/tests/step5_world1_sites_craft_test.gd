@@ -207,8 +207,17 @@ func _check_contraptions_world1_zero_prims() -> void:
 	var prims := _prims_under(c)
 	t.check("World 1 skinned launchers, geysers, cables, grapple hooks, valves, sluice pay rings, thermals, and puffs build zero PrimitiveMesh",
 		prims.is_empty(), str(prims))
-	var shackles := c.find_children("GrappleShackle", "MeshInstance3D", true, false)
-	t.check("Grapple line mounts sculpted grapple_hook_anchor shackle", shackles.size() == 1 and shackles[0].mesh == PropMeshes.grapple_hook_anchor())
+	if ResourceLoader.exists(Contraptions.ZIP_RING_MODEL):
+		var ring := c.get_node_or_null("w1_cable_ShackleRing") as Node3D
+		var shackles := c.find_children("ShackleRing", "MeshInstance3D", true, false)
+		t.check("Grapple line mounts the forged shackle at the cable start",
+			ring != null and ring.scene_file_path == Contraptions.ZIP_RING_MODEL
+			and ring.position.is_equal_approx(c.cables[0].from) and shackles.size() == 1
+			and ring.is_ancestor_of(shackles[0]) and shackles[0].mesh is ArrayMesh
+			and shackles[0].mesh.get_surface_count() == 2)
+	else:
+		var shackles := c.find_children("GrappleShackle", "MeshInstance3D", true, false)
+		t.check("Grapple line mounts sculpted grapple_hook_anchor shackle", shackles.size() == 1 and shackles[0].mesh == PropMeshes.grapple_hook_anchor())
 	holder.free()
 
 

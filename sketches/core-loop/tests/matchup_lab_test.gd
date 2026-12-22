@@ -502,17 +502,24 @@ func _pack_duel() -> void:
 	_pack_capped()
 
 
-# An idle pilot cannot finish the pack inside a 30 s cap: live members must keep it from reading cleared. The
-# cap is past the ~24 s the calm map's beacon needed to charge and change stage (the regression for the
-# "killed, ttk -1, duel_s -10.61" rows), so the duel must run the whole cap on its own stage.
+# At the default range the idle ball rolls into the Chasers and returns the Lobber's
+# shell near 30 s. Also start the same pack farther out so survivors outlast the old
+# ~24 s beacon transition. Neither duel may reset the stage or report a phantom kill.
 func _pack_capped() -> void:
-	var out := OS.get_user_data_dir().path_join("matchup_lab_test").path_join("pack_capped.ndjson")
+	_idle_pack(false)
+	_idle_pack(true)
+
+
+func _idle_pack(distant: bool) -> void:
+	var out := OS.get_user_data_dir().path_join("matchup_lab_test").path_join("pack_capped.ndjson" if distant else "pack_close.ndjson")
 	if FileAccess.file_exists(out):
 		DirAccess.remove_absolute(out)
 	var output := []
 	var args := ["--headless", "--fixed-fps", "90", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tools/matchup_lab.gd", "--",
 			"--out=" + out, "--procs=1", "--seeds=1", "--cap=30", "--idle=1", "--pilots=tarn", "--packs=run_down", "--answer=0",
 			"--bot-no-mix=1", "--bot-no-visuals=1", "--bot-no-pilot-tracks=1"]
+	if distant:
+		args.append("--range=45")
 	var code := OS.execute(OS.get_executable_path(), args, output, true)
 	var rows := []
 	if FileAccess.file_exists(out):
@@ -520,7 +527,13 @@ func _pack_capped() -> void:
 			var parsed = JSON.parse_string(line)
 			if parsed is Dictionary:
 				rows.append(parsed)
-	_check("an idle pilot on a 30 s cap leaves the pack alive: capped, ttk -1", code == 0 and rows.size() == 1 and rows[0]["outcome"] == "capped" and float(rows[0]["ttk_s"]) < 0.0)
+	_check("the idle duel spawns the whole run_down pack", code == 0 and rows.size() == 1 and rows[0]["spawned"] == 4 and rows[0]["skipped"].is_empty())
+	if distant:
+		_check("a live pack on a 30 s cap records capped, ttk -1", rows.size() == 1 and rows[0]["outcome"] == "capped" and float(rows[0]["ttk_s"]) == -1.0)
+	else:
+		_check("the close pack records its last kill after the first", rows.size() == 1 and rows[0]["outcome"] == "killed"
+			and float(rows[0]["first_down_s"]) >= 0.0 and float(rows[0]["first_down_s"]) < float(rows[0]["ttk_s"])
+			and is_equal_approx(float(rows[0]["ttk_s"]), float(rows[0]["duel_s"])))
 	_check("the 30 s duel stays on its stage: stage_changed false and duel_s >= cap - 0.5", rows.size() == 1 and rows[0].get("stage_changed", true) == false and float(rows[0]["duel_s"]) >= 29.5)
 
 

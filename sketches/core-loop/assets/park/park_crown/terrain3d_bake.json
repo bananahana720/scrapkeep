@@ -1,5 +1,5 @@
 {
-  "bake_json_sha256": "071dd6299415746c6d4b58e67bc91ff03b267a1133599f3133d1d2ccc74861ac",
+  "bake_json_sha256": "f69822c2df4431cd8d74f63649d01757448939208a3bc5c9a3e6ec82fc3b888c",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
@@ -7,17 +7,17 @@
     "region_c_1.bin": "ee4516526e09b61f8f3a703cc99c4412b4a98c5e7f68e7b069d23e0d4dbc605e",
     "region_c_2.bin": "b716c82b0d4b8b81aacf537d3b71cd4d00d2c07ebf388b3b520c036a329c3ddc",
     "region_c_3.bin": "66e686d61daa8a2f1b5eacfb1a7bb51891e0a88057071738da1c6b56fb87e479",
-    "region_col_0.bin": "1f96f3d1aa1d435510da330ac526abb64d148d651eebb960f366d4975371f24b",
-    "region_col_1.bin": "37c8bfd76297df8825398f9201c45c25b01fe9dba7a19cd7e6a15647477097a6",
-    "region_col_2.bin": "535f95d2e1fc89ee00994777b68ced2f7861d1ac3b1b64ddb3edc512fa3e7be9",
-    "region_col_3.bin": "cc999e5c3eec4f64b2961a6babe4b332cd52a97d3e25393ffcec09df2a3e4346",
+    "region_col_0.bin": "8ecc482ff3162c007065862017825fae90f98bb0261597ebf16e223ce2db5514",
+    "region_col_1.bin": "1c2a303ffc20a53f14717730998e38cfe510d7adc5082fb75796083b2fabcb6e",
+    "region_col_2.bin": "a373d4209dcfcf27f9c3965e54aa7df80a5ced1a6de95e80d04a92239e68d157",
+    "region_col_3.bin": "13625b10e90f93a281035b4dbc0dadb0c9e126a554ab8e811267d7cf02186b38",
     "region_h_0.bin": "3fd2bc2cc5a5895310eda46d553e93ec4143a5d383634c29fc5fab73cf1b0dc0",
     "region_h_1.bin": "fff4f3bf3d0dfa6d702452ffd3d839821c00bacd3ae6d10a698a03819730b915",
     "region_h_2.bin": "29f00f20e8bf0de5c59e5fd35352651359388ee7d3f1bf7d57a63fa53bc1c6fc",
     "region_h_3.bin": "64bc6a3a67ef155e81a58cc562da2c11cc5331135bfd4227be192cd281f2f41a"
   },
   "map": "park_crown",
-  "park_sha256": "4343e85d1adff0776eb1fbbc6ff29e45c1132772fd66d929555314cf931ad979",
+  "park_sha256": "5877cb2606bbbfbd8a003a07307507bf78a11bab2c09732c302be469fa0517a0",
   "region_size": 1024,
   "regions": [
     {
@@ -74,5 +74,5 @@
     }
   ],
   "schema": "scrapkeep-terrain3d-bake/1",
-  "tool_sha256": "e4d2b763ce46d544fac953aaa5d013129a8f560ee6827608190d98ec3f75298c"
+  "tool_sha256": "b2d1ab7290f3dc2cdeab51bf95c41ff1d86f351d03f372bf214554293cb97b07"
 }

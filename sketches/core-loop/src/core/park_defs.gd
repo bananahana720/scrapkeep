@@ -63,7 +63,7 @@ const PRESSURE := [
 	{"pack_scale": 1.40, "interval_scale": 0.80, "elite_rate": 1.60, "posture_curve": 1.10, "boss_phase_scale": 1.30},
 ]
 
-const COPPER_GALLERY := {"model": "pit", "speed": 23.0, "cars": 14, "dust": .0042, "lift_m": 58.0,
+const COPPER_GALLERY := {"model": "pit", "speed": 23.0, "cars": 14, "dust": .0042,
 	"lode": Color("4ccfff"), "vent": Color("6dcfff"), "cage": Color("61ceff"), "dry_rock": 0.0}
 # Cold blue belongs to the water here, so the dry rock and its lamps stay warm.
 const BASALT_GALLERY := {"model": "sinkhole", "speed": 26.0, "cars": 18, "dust": .0056,
@@ -81,6 +81,7 @@ const SINKHOLE_CARTWAY := {
 	],
 }
 const SKY_GROUND := {"deck_lanes": true, "mesh_size": 12, "maps": ["w3_aerial_deck", "w3_cloud_stone"], "metres": [24.0, 12.0], "tint": Color(0.88, 0.94, 1.0)}
+const CROWN_GROUND := {"deck_lanes": true, "cloth_load": true, "mesh_size": 12, "maps": ["w3_cloud_stone", "w3_sailcloth_canopy"], "metres": [14.0, 22.0], "tint": Color(0.96, 0.92, 0.86)}
 # Broad, straight plates at the lookout, tapering into the haul ruts by the lip.
 const LOOKOUT_DECK := [
 	{"points": [[0, -728], [0, -606]], "width_m": 16.0, "plated": true},
@@ -96,7 +97,7 @@ const FLOOR_PATCHES := {
 	"park_sinkhole": {"ground": SINKHOLE_GROUND, "gallery": BASALT_GALLERY, "cartway": SINKHOLE_CARTWAY,
 		"banks": preload("res://assets/park/sinkhole_strata.gdshaderinc"), "scour": Color(0.61, 0.62, 0.66), "stain": Color(0.82, 0.80, 0.76), "scour_scale": 0.048, "stain_scale": 0.10},
 	"park_islands": {"ground": SKY_GROUND, "aprons": LOOKOUT_DECK, "lookout_lamp": LOOKOUT_LAMP, "scour": Color(0.61, 0.71, 0.78), "stain": Color(0.81, 0.87, 0.96), "scour_scale": 0.05, "stain_scale": 0.11},
-	"park_crown": {"ground": SKY_GROUND, "scour": Color(0.61, 0.71, 0.78), "stain": Color(0.81, 0.87, 0.96), "scour_scale": 0.052, "stain_scale": 0.115},
+	"park_crown": {"ground": CROWN_GROUND, "scour": Color(0.68, 0.65, 0.72), "stain": Color(0.86, 0.82, 0.78), "scour_scale": 0.048, "stain_scale": 0.11},
 }
 
 const PARK_PLACEMENTS := {
@@ -108,7 +109,7 @@ const PARK_PLACEMENTS := {
 		{"id": "flume_bet_crate", "device": "bet_crate", "at": Vector2(-288.0, -496.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_pit": [
-		{"id": "pit_bet_crate", "device": "bet_crate", "at": Vector2(-120.0, -230.0), "face": Vector2(0.0, -1.0)},
+		{"id": "pit_bet_crate", "device": "bet_crate", "at": Vector2(-280.0, -496.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_sinkhole": [
 		{"id": "sinkhole_bet_crate", "device": "bet_crate", "at": Vector2(-150.0, -460.0), "face": Vector2(0.0, -1.0)},
@@ -124,7 +125,7 @@ const PARK_PLACEMENTS := {
 const PARK_RELIC_SPOTS := {
 	"park_dam": Vector2(168.0, -496.0),
 	"park_flume": Vector2(88.0, -496.0),
-	"park_pit": Vector2(200.0, -160.0),
+	"park_pit": Vector2(88.0, -496.0),
 	"park_sinkhole": Vector2(-75.0, -395.0),
 	"park_islands": Vector2(-320.0, 112.0),
 	"park_crown": Vector2(38.0, -560.0),
@@ -133,7 +134,7 @@ const PARK_RELIC_SPOTS := {
 const WORLD_FINDS := {
 	"pit_drill_seep": {
 		"world": 2, "map": "park_pit", "kind": "crack",
-		"spots": [{"site": "pit_bench_4", "at": [-138, -12], "face": [1, 0]}, {"site": "pit_bench_3", "at": [-210, -70], "face": [1, 0]}],
+		"spots": [{"site": "slickrock_4", "at": [-176, -720], "face": [-1, 0]}, {"site": "south_wash", "at": [-304, 720], "face": [-1, 0]}],
 		"name": "Cut Bench Seep",
 		"log": "Pit survey: ground water found the bench cut before the pumps did. Bricked shut; mortar still wet.",
 		"codex": {"id": "dig_pit_seep", "category": "world", "name": "Bench Seep",
@@ -143,7 +144,7 @@ const WORLD_FINDS := {
 	},
 	"pit_hoist_radio": {
 		"world": 2, "map": "park_pit", "kind": "radio",
-		"spots": [{"site": "pit_bench_3", "at": [220, -90], "face": [-1, 0]}, {"site": "pit_bench_2", "at": [230, -155], "face": [-1, 0]}],
+		"spots": [{"site": "leach_pads", "at": [-16, -680], "face": [-1, 0]}, {"site": "spoil_heap_14", "at": [224, -304], "face": [-1, 0]}],
 		"name": "Hoist Shift Wireless",
 		"log": "Hoist house note: spare wireless left humming behind the timber lagging. Crew counted seven knocks and stopped knocking.",
 		"codex": {"id": "dig_hoist_radio", "category": "world", "name": "Seven Knocks",
