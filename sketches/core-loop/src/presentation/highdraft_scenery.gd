@@ -1107,53 +1107,54 @@ const VALLEY := {
 	},
 	"spire": {
 		"skyline": {
-			"sunlight": Color("ffdfc5"), "shadow": Color("646f9e"), "mist_level": 47.0,
-			"mesas": [[Vector3(83, 162, -462), 0.43, 0.76, -45], [Vector3(-64, 120, -388), 0.48, 0.6, 141]],
-			"needles": [[Vector3(-29, 169, -538), 0.28, 0.49, 43], [Vector3(34, 166, -505), 0.21, 0.34, -20],
-				[Vector3(-37, 138, -481), 0.31, 0.56, 88], [Vector3(28, 113, -420), 0.3, 0.45, 56]],
+			"sunlight": Color("ffdfc5"), "shadow": Color("646f9e"), "mist_level": 14.0,
+			"clear_corridor_x": 380.0, "mist_y_shift": -110.0,
+			"mesas": [[Vector3(-420, 92, -480), 0.55, 0.72, -45], [Vector3(410, 108, -320), 0.52, 0.68, 141]],
+			"needles": [[Vector3(-290, 88, -560), 0.34, 0.52, 43], [Vector3(280, 96, -510), 0.30, 0.46, -20],
+				[Vector3(-340, 102, -240), 0.36, 0.58, 88], [Vector3(310, 118, -110), 0.34, 0.50, 56]],
 			"spurs": [
-				[Vector3(-163, 118, -448), 0.74, 0.89, 86], [Vector3(185, 105, -383), 0.57, 0.82, 112],
-				[Vector3(59, 89, -283), 0.56, 0.72, -43], [Vector3(164, 75, -183), 0.49, 0.79, 80],
-				[Vector3(-178, 90, -111), 0.46, 1.04, 62], [Vector3(86, 62, -58), 0.34, 0.48, 9],
-				[Vector3(-275, 85, 166), 0.58, 0.95, 43], [Vector3(285, 154, 93), 0.69, 0.84, 33],
-				[Vector3(-349, 88, 404), 0.68, 0.94, -136], [Vector3(196, 65, 386), 0.45, 0.61, -60],
-				[Vector3(-171, 83, 576), 0.73, 0.54, 124], [Vector3(318, 64, 545), 0.82, 0.86, 82],
+				[Vector3(-290, 62, -448), 0.68, 0.84, 86], [Vector3(285, 68, -383), 0.58, 0.78, 112],
+				[Vector3(260, 74, -220), 0.54, 0.74, -43], [Vector3(295, 86, -80), 0.52, 0.78, 80],
+				[Vector3(-390, 68, -111), 0.54, 0.92, 62], [Vector3(280, 98, 90), 0.50, 0.66, 9],
+				[Vector3(-310, 88, 166), 0.58, 0.95, 43], [Vector3(285, 134, 140), 0.66, 0.84, 33],
+				[Vector3(-349, 108, 404), 0.68, 0.94, -136], [Vector3(265, 105, 386), 0.52, 0.68, -60],
+				[Vector3(-240, 112, 576), 0.73, 0.58, 124], [Vector3(318, 94, 545), 0.82, 0.86, 82],
 			],
 			"shelves": [
-				[Vector3(8, 211, -693), -133, 82], [Vector3(6, 192, -563), 128, 81],
-				[Vector3(6, 189, -519), -43, 21], [Vector3(7, 178, -493), 63, 33],
-				[Vector3(5, 156, -469), -79, 35], [Vector3(0, 125, -428), 72, 33],
-				[Vector3(0, 85, -350), -75, 17], [Vector3(-135, 89, -255), -63, 27],
-				[Vector3(110, 66, -272), -48, 16], [Vector3(110, 57, -183), 56, 10],
-				[Vector3(59, 47, -69), -61, 14], [Vector3(17, 41, 23), 63, 10],
-				[Vector3(-265, 162, -67), 106, 83], [Vector3(405, 73, -40), -66, 24],
-				[Vector3(-168, 120, 179), 73, 67], [Vector3(-411, 188, 281), 93, 92],
-				[Vector3(214, 159, 146), 58, 58], [Vector3(329, 125, 209), -73, 57],
-				[Vector3(249, 65, 321), 79, 48], [Vector3(0, 21, 318), 71, 17],
-				[Vector3(98, 116, 362), 53, 57], [Vector3(88, 39, 371), -45, 25],
-				[Vector3(-86, 66, 485), -123, 42], [Vector3(136, 73, 491), 68, 40],
-				[Vector3(0, 45, 647), 89, 29],
+				# Cloud collars hugging terrace undersides and hiding the sheer south drop-offs.
+				[Vector3(-75, 44, -710), -95, 30], [Vector3(75, 44, -710), 95, 30],
+				[Vector3(-75, 32, -550), -85, 28], [Vector3(75, 32, -550), 85, 28],
+				[Vector3(0, 24, -412), 115, 24],
+				[Vector3(-85, 62, -335), -88, 42], [Vector3(85, 62, -335), 88, 42],
+				[Vector3(0, 48, -342), 110, 38],
+				[Vector3(105, 66, -195), 92, 36], [Vector3(-240, 34, -245), -96, 30],
+				[Vector3(-240, 34, -110), -88, 28],
+				[Vector3(-88, 86, 22), -95, 48], [Vector3(88, 86, 22), 95, 48],
+				[Vector3(0, 74, 18), 118, 42],
+				[Vector3(-108, 98, 145), -90, 40], [Vector3(108, 98, 145), 90, 40],
+				[Vector3(-148, 114, 385), -110, 48], [Vector3(148, 114, 385), 110, 48],
+				[Vector3(0, 92, 315), 135, 44],
+				[Vector3(-175, 118, 485), -120, 46], [Vector3(175, 118, 485), 120, 46],
+				[Vector3(0, 88, 635), 125, 42],
 			],
 			"collectors": [
-				[Vector3(-163, 151, -294), 1.48, 1.39, 22], [Vector3(415, 144, -463), 1.77, 1.6, -57],
-				[Vector3(305, 134, 28), 1.36, 1.13, -28], [Vector3(-547, 196, 241), 1.27, 1.56, 92],
-				[Vector3(-247, 93, 751), 2.24, 2.35, 31], [Vector3(557, 76, 589), 1.81, 1.6, 59],
+				[Vector3(-280, 128, -294), 1.48, 1.39, 22], [Vector3(415, 144, -463), 1.77, 1.6, -57],
+				[Vector3(305, 134, 28), 1.36, 1.13, -28], [Vector3(-547, 176, 241), 1.27, 1.56, 92],
+				[Vector3(-247, 133, 751), 2.24, 2.35, 31], [Vector3(557, 116, 589), 1.81, 1.6, 59],
 			],
 			"traffic": [
-				[Vector3(-10, 236, -539), 1.2, Vector4(82, 35, 4.8, 0.135)],
-				[Vector3(1, 144, -280), 0.93, Vector4(113, 51, 1.3, 0.145)],
-				[Vector3(180, 109, -127), 1.2, Vector4(125, 15, 0.6, 0.123)],
-				[Vector3(-208, 232, -39), 1.62, Vector4(132, 29, 3.5, 0.11)],
-				[Vector3(-323, 250, 281), 1.38, Vector4(147, 80, 5.2, 0.113)],
-				[Vector3(322, 234, 213), 1.55, Vector4(114, 38, 1.7, 0.089)],
-				[Vector3(-26, 86, 308), 1.11, Vector4(158, 43, 3.8, 0.105)],
-				[Vector3(71, 104, 650), 1.29, Vector4(163, 49, 1.6, 0.087)],
+				[Vector3(-240, 148, -539), 1.2, Vector4(82, 35, 4.8, 0.135)],
+				[Vector3(240, 134, -280), 0.93, Vector4(113, 51, 1.3, 0.145)],
+				[Vector3(245, 129, -127), 1.2, Vector4(125, 15, 0.6, 0.123)],
+				[Vector3(-268, 182, -39), 1.62, Vector4(132, 29, 3.5, 0.11)],
+				[Vector3(-323, 210, 281), 1.38, Vector4(147, 80, 5.2, 0.113)],
+				[Vector3(322, 194, 213), 1.55, Vector4(114, 38, 1.7, 0.089)],
+				[Vector3(-226, 156, 308), 1.11, Vector4(158, 43, 3.8, 0.105)],
+				[Vector3(220, 164, 650), 1.29, Vector4(163, 49, 1.6, 0.087)],
 			],
 		},
-		"hoodoos": [[-648.0, -430.0, 20.0, 1.3], [-690.0, -270.0, 70.0, 1.6], [-642.0, -100.0, 140.0, 1.1],
-			[-700.0, 60.0, 200.0, 1.4], [652.0, -470.0, 250.0, 1.5], [694.0, -310.0, 300.0, 1.2], [660.0, -40.0, 330.0, 1.7]],
-		"rods": [[-470.0, 285.0, 0.0, 1.0, -530.0, 330.0], [-432.0, 330.0, 40.0, 0.9, -470.0, 400.0],
-			[402.0, 176.0, 15.0, 1.0, 470.0, 210.0]],
+		"hoodoos": [],
+		"rods": [],
 		"field": {"x": [625.0, 660.0, 695.0, 730.0], "z": [-380.0, -300.0, -220.0, -140.0, -60.0], "scale": 0.8},
 	},
 }
@@ -1256,11 +1257,284 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	_seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground)
 	_seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground)
 	_launch_beacons(root, map, ground)
+	_canopy_rigging(root, map, ground)
 	_tramways(root, state, map, ground, dress)
 	_rods(root, state, map, ground, dress)
 	_kite_rings(root, state)
 	if dress.has("gypsum"):
 		_gypsum(root, state, dress["gypsum"])
+
+
+# Data-driven Highdraft kit along canopy terraces and cables (zero colliders, batched MultiMesh).
+const HD_DIR := "res://assets/models/world_three/"
+const HD_TILE_M := 20.0
+const HD_MIN_LINE_CLEAR_M := 14.0
+
+
+static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
+	if not ("park" in map) or not (map.park is Dictionary):
+		return
+	var park_data: Dictionary = map.park
+	var edges: Array[Transform3D] = []
+	var deck_edges: Array[Transform3D] = []
+	var ends: Array[Transform3D] = []
+	var aprons: Array[Transform3D] = []
+	var masts: Array[Transform3D] = []
+	var wheels: Array[Transform3D] = []
+	var frames: Array[Transform3D] = []
+	var ropes: Array[Transform3D] = []
+	var fallback_masts: Array[Transform3D] = []
+	var has_mast_glb := ResourceLoader.exists(HD_DIR + "hd_mast.glb")
+
+	for row: Dictionary in park_data.get("park_rows", []):
+		if String(row.get("stamp", "")) != "canopy":
+			continue
+		var sz: Array = row.get("size", [0.0, 0.0, 0.0])
+		if sz.size() < 3 or float(sz[0]) < 80.0 or float(sz[2]) < 80.0:
+			continue
+		var is_raft := float(sz[0]) < 160.0
+		var at := Vector2(float(row["at"][0]), float(row["at"][1]))
+		var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
+		var along := Vector2(sin(yaw), cos(yaw))
+		var across := Vector2(cos(yaw), -sin(yaw))
+		var half_l := float(sz[0]) * 0.5
+		var half_w := float(sz[2]) * 0.5
+		var canopy: Dictionary = row.get("canopy", {})
+		var gap_side := float(canopy.get("gap_side", 0.0))
+		var gap_at := float(canopy.get("gap_at", 0.0))
+		var gap_outer := float(canopy.get("gap_outer", 40.0))
+
+		# Side edges: hd_canvas_edge on the slung sheets, hd_deck_edge on the Kite Raft.
+		var edge_count := maxi(1, int(floor(float(sz[0]) / HD_TILE_M)))
+		var edge_step := float(sz[0]) / float(edge_count)
+		for side in [-1.0, 1.0]:
+			var out_v: Vector2 = across * side
+			for i in edge_count:
+				var u := -half_l + (float(i) + 0.5) * edge_step
+				if gap_side != 0.0 and signf(side) == signf(gap_side) and absf(u - gap_at) < (gap_outer - 8.0):
+					continue
+				if is_raft and side > 0.0:
+					continue
+				var p2: Vector2 = at + along * u + out_v * (half_w - 0.6)
+				var py := _height(ground, map, p2.x, p2.y)
+				var xf := _oriented_xf(Vector3(p2.x, py + 0.12, p2.y), Vector3(along.x, 0.0, along.y), Vector3(out_v.x, 0.0, out_v.y))
+				if is_raft:
+					deck_edges.append(xf)
+				else:
+					edges.append(xf)
+
+		if is_raft:
+			# Front/back timber deck edges on the Kite Raft.
+			var z_count := maxi(1, int(floor(float(sz[2]) / HD_TILE_M)))
+			var z_step := float(sz[2]) / float(z_count)
+			for end_s in [-1.0, 1.0]:
+				var out_e: Vector2 = along * end_s
+				var tang_e := Vector2(-out_e.y, out_e.x)
+				for j in z_count:
+					var w_off := -half_w + (float(j) + 0.5) * z_step
+					var p2: Vector2 = at + out_e * (half_l - 0.6) + across * w_off
+					var py := _height(ground, map, p2.x, p2.y)
+					deck_edges.append(_oriented_xf(Vector3(p2.x, py + 0.12, p2.y), Vector3(tang_e.x, 0.0, tang_e.y), Vector3(out_e.x, 0.0, out_e.y)))
+		else:
+			# Hauled-up far end catch wall (leaves a 36 m clear notch around x=0 for the thrower).
+			# Tilt each 20 m panel to match the local cross-slope of the sagging sheet and seat it flush.
+			var back_out := -along
+			var tang_b := across
+			var w_tiles := maxi(1, int(floor(float(sz[2]) / HD_TILE_M)))
+			var w_step := float(sz[2]) / float(w_tiles)
+			for j in w_tiles:
+				var w_off := -half_w + (float(j) + 0.5) * w_step
+				if absf(w_off) < 18.0:
+					continue
+				var p2: Vector2 = at + along * (half_l - 2.2) + across * w_off
+				var p_lo: Vector2 = p2 - across * 9.0
+				var p_hi: Vector2 = p2 + across * 9.0
+				var y_lo := _height(ground, map, p_lo.x, p_lo.y)
+				var y_hi := _height(ground, map, p_hi.x, p_hi.y)
+				var py := minf(_height(ground, map, p2.x, p2.y), (y_lo + y_hi) * 0.5) - 0.55
+				var sloped_x := Vector3(tang_b.x * 18.0, y_hi - y_lo, tang_b.y * 18.0).normalized()
+				ends.append(_oriented_xf(Vector3(p2.x, py, p2.y), sloped_x, Vector3(back_out.x, 0.0, back_out.y)))
+
+			# Landing aprons sloping down off the south drop-off shoulders (hides sheer heightfield cliff).
+			for w_off in [-68.0, -48.0, -28.0, 28.0, 48.0, 68.0]:
+				if absf(w_off) > half_w - 6.0:
+					continue
+				var lip2: Vector2 = at - along * (half_l + 0.5) + across * w_off
+				var lip_y := _height(ground, map, lip2.x, lip2.y)
+				var center2: Vector2 = lip2 - along * 17.0
+				aprons.append(_oriented_xf(Vector3(center2.x, lip_y + 0.05, center2.y), Vector3(across.x, 0.0, across.y), Vector3(-along.x, 0.0, -along.y)))
+
+			# Undone lacing apron leading off the Yard west notch toward the Kite Raft.
+			if gap_side != 0.0:
+				var g_out: Vector2 = across * gap_side
+				var g_tang: Vector2 = along
+				for du in [-10.0, 10.0]:
+					var glip: Vector2 = at + along * (gap_at + du) + g_out * (half_w + 0.5)
+					var gly := _height(ground, map, glip.x, glip.y)
+					var gctr: Vector2 = glip + g_out * 17.0
+					aprons.append(_oriented_xf(Vector3(gctr.x, gly + 0.05, gctr.y), Vector3(g_tang.x, 0.0, g_tang.y), Vector3(g_out.x, 0.0, g_out.y)))
+
+			# Weavers' warp frames flanking the main rolling line (>= 26 m clear, well past 14 m rule).
+			var frame_us: Array = [-105.0, 10.0] if float(sz[0]) >= 280.0 else [-45.0, 45.0]
+			var frame_x := 36.0 if float(sz[0]) >= 280.0 else 44.0
+			for fu in frame_us:
+				for fs in [-1.0, 1.0]:
+					var fw: float = float(fs) * frame_x
+					if absf(fw) < HD_MIN_LINE_CLEAR_M + 4.0:
+						continue
+					var fp: Vector2 = at + along * float(fu) + across * fw
+					var fy: float = _height(ground, map, fp.x, fp.y)
+					frames.append(_oriented_xf(Vector3(fp.x, fy - 0.1, fp.y), Vector3(across.x, 0.0, across.y), Vector3(-along.x, 0.0, -along.y)))
+
+		# Masts at corners & shoulders (skipping the Yard's undone lacing gap).
+		var mast_h := 35.0
+		var steps := 3 if float(sz[0]) >= 200.0 else 2
+		for side in [-1.0, 1.0]:
+			var prev_top := Vector3.INF
+			for i in steps:
+				var u := lerpf(-(half_l - 4.0), half_l - 4.0, float(i) / float(maxi(steps - 1, 1)))
+				if gap_side != 0.0 and signf(side) == signf(gap_side) and absf(u - gap_at) < gap_outer:
+					prev_top = Vector3.INF
+					continue
+				var p2: Vector2 = at + along * u + across * (side * (half_w - 2.8))
+				var base_y := _height(ground, map, p2.x, p2.y)
+				var base := Vector3(p2.x, base_y - 0.4, p2.y)
+				if has_mast_glb:
+					masts.append(_oriented_xf(base, Vector3(along.x, 0.0, along.y), Vector3(across.x * side, 0.0, across.y * side)))
+				else:
+					fallback_masts.append(Transform3D(Basis.from_scale(Vector3(1.1, mast_h, 1.1)), base + Vector3(0.0, mast_h * 0.5, 0.0)))
+				var top := Vector3(p2.x, base_y + 24.5, p2.y)
+				var tie := Vector3(p2.x - across.x * side * 14.0, base_y + 0.5, p2.y - across.y * side * 14.0)
+				ropes.append(_rope_xf(top, tie, 0.20))
+				if prev_top != Vector3.INF:
+					ropes.append(_rope_xf(prev_top, top, 0.20))
+				prev_top = top
+
+	# Bullwheels flanking cable start & end anchors (only if clear of main line).
+	for c: Dictionary in park_data.get("contraption_rows", []):
+		if String(c.get("kind", "")) != "cable":
+			continue
+		for key in ["from", "to"]:
+			var pt: Array = c.get(key, [])
+			if pt.size() < 3:
+				continue
+			var wp := Vector3(float(pt[0]), float(pt[1]), float(pt[2]))
+			if absf(wp.x) < HD_MIN_LINE_CLEAR_M + 8.0:
+				continue
+			var off_x := -10.0 if wp.x < 0.0 else 10.0
+			var bx := wp.x + off_x
+			var by := _height(ground, map, bx, wp.z)
+			wheels.append(Transform3D(Basis.IDENTITY, Vector3(bx, by - 0.2, wp.z)))
+
+	_place_hd_batch(parent, "HdCanvasEdges", "hd_canvas_edge", edges)
+	_place_hd_batch(parent, "HdDeckEdges", "hd_deck_edge", deck_edges)
+	_place_hd_batch(parent, "HdCanvasEnds", "hd_canvas_end", ends)
+	_place_hd_batch(parent, "HdCanvasAprons", "hd_canvas_apron", aprons)
+	_place_hd_batch(parent, "HdMasts", "hd_mast", masts)
+	_place_hd_batch(parent, "HdBullwheels", "hd_bullwheel", wheels)
+	_place_hd_batch(parent, "HdWarpFrames", "hd_warp_frame", frames)
+
+	if not fallback_masts.is_empty():
+		var pole := CylinderMesh.new()
+		pole.top_radius = 0.48
+		pole.bottom_radius = 0.95
+		pole.height = 1.0
+		pole.radial_segments = 8
+		var pole_mat := StandardMaterial3D.new()
+		pole_mat.albedo_color = Color(0.28, 0.22, 0.17)
+		pole_mat.roughness = 0.88
+		_add_mm(parent, "CanopyMasts", pole, pole_mat, fallback_masts)
+	if not ropes.is_empty():
+		var cord := BoxMesh.new()
+		cord.size = Vector3(1.0, 1.0, 1.0)
+		var cord_mat := StandardMaterial3D.new()
+		cord_mat.albedo_color = ROPE_COLOUR
+		cord_mat.roughness = 0.92
+		_add_mm(parent, "CanopyRopes", cord, cord_mat, ropes)
+
+
+static func _oriented_xf(origin: Vector3, x_axis: Vector3, z_axis: Vector3) -> Transform3D:
+	var xn := x_axis.normalized()
+	var zn := z_axis.normalized()
+	var yn := zn.cross(xn).normalized()
+	if yn.y < 0.0:
+		yn = -yn
+	xn = yn.cross(zn).normalized()
+	return Transform3D(Basis(xn, yn, zn), origin)
+
+
+static func _add_mm(parent: Node3D, label: String, mesh: Mesh, mat: Material, xfs: Array[Transform3D]) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+	var view := MultiMeshInstance3D.new()
+	view.name = label
+	view.multimesh = mm
+	view.material_override = mat
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(view)
+
+
+static func _place_hd_batch(parent: Node3D, group_name: String, asset: String, xfs: Array[Transform3D]) -> void:
+	if xfs.is_empty():
+		return
+	var path := HD_DIR + asset + ".glb"
+	if not ResourceLoader.exists(path):
+		return
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return
+	var inst := packed.instantiate()
+	var holder := Node3D.new()
+	holder.name = group_name
+	parent.add_child(holder)
+	var meshes := inst.find_children("*", "MeshInstance3D", true, false)
+	for k in meshes.size():
+		var src := meshes[k] as MeshInstance3D
+		if src == null or src.mesh == null:
+			continue
+		var local_xf := _rel_xf(inst, src)
+		var baked: Array[Transform3D] = []
+		baked.resize(xfs.size())
+		for i in xfs.size():
+			baked[i] = xfs[i] * local_xf
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = src.mesh
+		mm.instance_count = baked.size()
+		for i in baked.size():
+			mm.set_instance_transform(i, baked[i])
+		var view := MultiMeshInstance3D.new()
+		view.name = "%s_%d" % [asset, k]
+		view.multimesh = mm
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if src.material_override != null:
+			view.material_override = src.material_override
+		holder.add_child(view)
+	inst.free()
+
+
+static func _rel_xf(root_node: Node, target: Node3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var cur: Node = target
+	while cur != null and cur != root_node:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
+
+
+static func _rope_xf(a: Vector3, b: Vector3, thick: float) -> Transform3D:
+	var span := b - a
+	var dist := maxf(span.length(), 0.01)
+	var dir := span / dist
+	var ref := Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT
+	var side := dir.cross(ref).normalized()
+	var up := side.cross(dir).normalized()
+	return Transform3D(Basis(side * thick, up * thick, dir * dist), (a + b) * 0.5)
 
 
 static func _island_col_y(recipe: String, lx: float, lz: float, cache: Dictionary) -> float:
