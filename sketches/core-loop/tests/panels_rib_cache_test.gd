@@ -65,6 +65,15 @@ func _run() -> void:
 		await physics_frame
 	var after: Array = scrap.caches().map(func(c): return [c["at"].snapped(Vector3.ONE * 0.01), c["id"]])
 	_t.eq("retry puts back the same caches", after, before)
+	# Clearing the caches takes every lamp with it, the first time and the next.
+	for attempt in 2:
+		_t.eq("one lamp a cache before clear %d" % attempt, _lamps(scrap), Panels.RIB_CACHES)
+		scrap.clear_caches()
+		await process_frame
+		_t.eq("no CacheLamp left after clear %d" % attempt, [_lamps(scrap), scrap.lamps_held()], [0, 0])
+		_game.flow.retry_stage()
+		for i in 30:
+			await physics_frame
 	_t.eq("panels before the take", _game.run.panels.size(), 0)
 	var target: Vector3 = scrap.caches()[0]["at"]
 	var taken_lamp: Node3D = scrap.caches()[0]["lamp"]
@@ -79,3 +88,8 @@ func _run() -> void:
 	_t.check("its lamp goes with it", not is_instance_valid(taken_lamp), "still standing")
 	_game.free()
 	quit(_t.verdict())
+
+
+# The lamp posts standing under the field.
+func _lamps(scrap: Node) -> int:
+	return scrap.get_children().filter(func(n: Node): return n.has_node("Cage") and n.has_node("Lamp")).size()
