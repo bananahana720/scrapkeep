@@ -65,6 +65,8 @@ func extent() -> Vector2:
 
 # Only the step that counts now: what is done, and what comes after, would be two lines to read.
 func line() -> String:
+	if step < 0:
+		return words
 	var steps := words.split(", ")
 	var now := steps[clampi(step, 0, steps.size() - 1)].trim_prefix("then ")
 	return now.left(1).to_upper() + now.substr(1)

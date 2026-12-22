@@ -11,7 +11,7 @@ const WordBudget := preload("res://src/ui/word_budget.gd")
 # The objective board on the slice table (design-v3/LEGIBILITY.md, "A goal exists" and the
 # Warden fight). The plate and the edge marker read one row of objectives.gd in each state:
 # before the Warden "Find the Warden", engaged and staggered no word (the marks on the Warden say
-# it), after ten seconds of weak rams "Get heavy, then return" and at the gates
+# it), after ten seconds of weak rams "Get heavy, then ram it" and at the gates
 # "Roll through a gate". The staggered Warden is driven through combat.strike(), the real
 # contact path, so the rule's own state moves. The HUD then carries no heft dial, bars, core
 # pips, clock or first-run callout and no part or heft toast; a part name rides the ball for
@@ -141,11 +141,16 @@ func _weak_rams() -> void:
 	var early := _plate_state()
 	_report("struggling waits", early["words"] == "" and _warden.posture() < 50.0,
 		"9.5 s into weak rams the posture is %.0f and the plate still reads \"%s\"" % [_warden.posture(), early["words"]])
-	await _seconds(1.0)
+	# The line waits until no red mark is on the ground.
 	var struggling := _plate_state()
-	_report("struggling shows", struggling["words"] == "Get heavy, then return" and _warden.posture() < 50.0 and struggling["marker"] == struggling["icon"]
+	for i in 24:
+		if struggling["words"] != "":
+			break
+		await _seconds(0.25)
+		struggling = _plate_state()
+	_report("struggling shows", struggling["words"] == "Get heavy, then ram it" and struggling["drawn"] == PackedStringArray(["Get heavy, then ram it"]) and _warden.posture() < 50.0 and struggling["marker"] == struggling["icon"]
 			and struggling["icon"] != guard_icon,
-		"10.5 s of weak rams, posture %.0f: the plate reads \"%s\" with glyph %s against the guard's %s" % [_warden.posture(), struggling["words"], struggling["icon"], guard_icon])
+		"after 10 s of weak rams, posture %.0f: the plate reads \"%s\" with glyph %s against the guard's %s" % [_warden.posture(), struggling["words"], struggling["icon"], guard_icon])
 
 
 func _stagger() -> void:

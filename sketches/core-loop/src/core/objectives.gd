@@ -8,7 +8,7 @@ const ROWS := {
 	"find_warden": {"glyph": "obj_warden", "words": "Find the Warden"},
 	"break_guard": {"glyph": "cat_defense", "words": "Break its guard"},
 	"smash_core": {"glyph": "cat_damage", "words": "Smash the core"},
-	"grow_return": {"glyph": "res_heft", "words": "Get heavy, then return"},
+	"grow_return": {"glyph": "res_heft", "words": "Get heavy, then ram it"},
 	"break_warden": {"glyph": "obj_warden", "words": "Break the Warden"},
 	"charge_beacon": {"glyph": "obj_beacon", "words": "Charge the beacon"},
 	"roll_gate": {"glyph": "obj_gate", "words": "Roll through a gate"},
@@ -290,3 +290,31 @@ class Struggle:
 			tally = 0.0
 		if tally >= TRYING_SECONDS:
 			struggling = true
+
+
+# The one line a fight writes, for a player who is stuck: once in a fight, and never while a red
+# mark stands on the ground. A line that a mark cuts off before it could be read comes back.
+class StuckLine:
+	extends RefCounted
+
+	const SECONDS := 4.5
+	const READ_SECONDS := 1.5
+
+	var saying := false
+	var _said := 0.0
+	var _spent := false
+
+	func begin() -> void:
+		saying = false
+		_said = 0.0
+		_spent = false
+
+	func step(delta: float, stuck: bool, marked: bool) -> void:
+		var wanted := stuck and not marked and not _spent
+		if saying:
+			_said += delta
+			if _said >= SECONDS or (not wanted and _said >= READ_SECONDS):
+				_spent = true
+			elif not wanted:
+				_said = 0.0
+		saying = wanted and not _spent

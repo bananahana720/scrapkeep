@@ -8,6 +8,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const Objectives := preload("res://src/core/objectives.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("mind_says_it_test")
@@ -45,10 +46,21 @@ func _lines(game, mod) -> void:
 	var id: String = mod.job()
 	_t.eq("in the fight nothing is written", _words(game), "")
 	_t.eq("and the row is still known by its id", game.hud.objective_reading()["id"], id)
-	mod.guard.idle_cycles = 3
-	_t.eq("a player who is stuck is told", _words(game), Objectives.words(id))
+	var times := 0
+	var over_marks := 0
+	var said := ""
+	for i in Engine.physics_ticks_per_second * 40:
+		mod.guard.idle_cycles = 3
+		await physics_frame
+		var now := _words(game)
+		if now != "":
+			said = now if said == "" else said
+			times += 1
+			over_marks += 1 if get_node_count_in_group(Threat.GROUP) > 0 else 0
 	mod.guard.idle_cycles = 0
-	_t.eq("and the line goes with the next hit", _words(game), "")
+	_t.check("a player who is stuck is told what to do", said != "", said)
+	_t.check("for a few seconds in the whole fight", times <= Engine.physics_ticks_per_second * Objectives.StuckLine.SECONDS * 1.5, "%d ticks" % times)
+	_t.eq("and never while a mark is on the ground", over_marks, 0)
 
 
 # A blow on the open machine, first as it is, then with its mark taken off to prove that this would be seen.

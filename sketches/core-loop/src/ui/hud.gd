@@ -25,6 +25,7 @@ const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const StopRing := preload("res://src/ui/stop_ring.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const StopWarning := preload("res://src/presentation/stop_warning.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -275,6 +276,7 @@ var boss_plate: Control
 var boss_spot: Control
 var _engaged := false
 var _struggle := Objectives.Struggle.new()
+var _stuck := Objectives.StuckLine.new()
 var _done := Objectives.Done.new()
 var _site = null
 # Shorter than this on screen, a line that is only said once has not been read.
@@ -665,6 +667,7 @@ func setup(game_ref, menu_profile = null) -> void:
 			part_name.beside_tool = true)
 	game.events.warden_engaged.connect(func(_stage: int): _begin_engagement(true))
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
+	game.events.boss_arena_entered.connect(_stuck.begin)
 	game.world.rogue_changed.connect(_on_rogue_changed)
 	game.events.beacon_unsealed.connect(func(_stage: int): _begin_engagement(false))
 	game.events.activity_done.connect(func(id: String, _at: Vector3): _done.note(Objectives.done_words(id, game.world.activities.called(id))))
@@ -1186,6 +1189,7 @@ static func core_words(count: int) -> String:
 func _begin_engagement(engaged: bool) -> void:
 	_engaged = engaged
 	_struggle.begin()
+	_stuck.begin()
 	_seat_boss_plate()
 
 
@@ -1890,7 +1894,7 @@ func objective_reading() -> Dictionary:
 	var icon := Objectives.glyph(id)
 	var color := row_color(id)
 	# In a fight the lamp and the mark on the machine say it. Words come only for one who is stuck.
-	var shown: bool = KeyGlyphs.fight_live(flow) and not (reading.get("stuck", false) or _struggle.struggling)
+	var shown: bool = KeyGlyphs.fight_live(flow) and not _stuck.saying
 	if id == "find_activity":
 		words = Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
@@ -1911,7 +1915,8 @@ func objective_reading() -> Dictionary:
 		"progress": gate.yard_fraction() if id == "break_yard_crew" \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
-		"step": Objectives.live_step(id, String(asked[0]["what"]) if not asked.is_empty() else "")}
+		# The line for a stuck player is read whole.
+		"step": -1 if _stuck.saying else Objectives.live_step(id, String(asked[0]["what"]) if not asked.is_empty() else "")}
 
 
 func plate_shown(reading := {}) -> Dictionary:
@@ -2401,6 +2406,10 @@ func _physics_process(delta: float) -> void:
 		reticle.gauge = maxf(reticle.gauge, game.world.interact.hold_fraction())
 	if _engaged:
 		_struggle.step(delta)
+	if game.flow != null:
+		var boss = game.ctx.boss
+		var lost: bool = is_instance_valid(boss) and boss.has_method("plate_reading") and boss.plate_reading().get("stuck", false)
+		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or lost), get_tree().get_node_count_in_group(Threat.GROUP) > 0)
 	_hud_phys_tick += 1
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
 	var slow_phys: bool = not horde_on or (_hud_phys_tick % 6) == 0

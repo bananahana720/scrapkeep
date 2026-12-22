@@ -86,6 +86,7 @@ func run(t) -> void:
 	_fights(t)
 	_mount_reading(t)
 	_struggle(t)
+	_stuck_line(t)
 
 
 class FlatYard extends RefCounted:
@@ -364,6 +365,35 @@ func _feed(tally, seconds: float, gap := 1.0) -> void:
 		tally.step(DT)
 		until_gain -= DT
 		elapsed += DT
+
+
+func _stuck_line(t) -> void:
+	for hz in [60, 90, 120]:
+		var line := Objectives.StuckLine.new()
+		var up := 0.0
+		for i in hz * 20:
+			line.step(1.0 / hz, true, false)
+			up += 1.0 / hz if line.saying else 0.0
+		t.near("the stuck line is up once, for its seconds, at %d Hz" % hz, up, Objectives.StuckLine.SECONDS, 1.5 / hz)
+	var line := Objectives.StuckLine.new()
+	line.step(DT, true, true)
+	t.eq("never while a mark is on the ground", line.saying, false)
+	line.step(DT, true, false)
+	t.eq("it comes when the mark is gone", line.saying, true)
+	line.step(DT, true, true)
+	t.eq("and leaves with the next mark", line.saying, false)
+	line.step(DT, true, false)
+	t.eq("cut off before it could be read, it comes back", line.saying, true)
+	for i in ceili(Objectives.StuckLine.READ_SECONDS / DT) + 1:
+		line.step(DT, true, false)
+	line.step(DT, true, true)
+	line.step(DT, true, false)
+	t.eq("once read, not again in this fight", line.saying, false)
+	line.begin()
+	line.step(DT, true, false)
+	t.eq("a new fight may say it again", line.saying, true)
+	line.step(DT, false, false)
+	t.eq("a player who gets on has no line", line.saying, false)
 
 
 func _struggle(t) -> void:
