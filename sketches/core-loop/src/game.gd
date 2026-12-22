@@ -270,7 +270,6 @@ var _gameplay_ready := false
 var _pending_play_action := ""
 var _pending_pilot := -1
 var _gameplay_bg_queue: Array[String] = []
-var _gameplay_bg_inflight := ""
 var _park_scripts_total := 0
 var _gameplay_bg_total := 0
 var _gameplay_bg_done := 0
@@ -594,14 +593,18 @@ func _begin_gameplay_bg_load() -> void:
 	_gameplay_bg_total = _gameplay_bg_queue.size()
 	_gameplay_bg_done = 0
 	_gameplay_setup_step = -1
-	_gameplay_bg_inflight = ""
+	# Asked all at once: the player waits for these, and asked one by one each would queue behind
+	# every load the world starts meanwhile.
+	for path in _gameplay_bg_queue:
+		if not _bg_loaded.has(path) and ResourceLoader.exists(path):
+			BackgroundLoads.request(path)
 
 
 func _step_gameplay_bg_load() -> void:
 	if _gameplay_ready or not _menu_ready:
 		return
 	# The player and park can be assembled while the same loader continues
-	# through combat and presentation. Keep script requests serial.
+	# through combat and presentation.
 	var loaded := _gameplay_bg_done == _gameplay_bg_total
 	if _gameplay_setup_step < 0 and _gameplay_bg_done >= _park_scripts_total:
 		_gameplay_setup_step = 0
@@ -611,41 +614,27 @@ func _step_gameplay_bg_load() -> void:
 		if play_pending() and not _gameplay_ready and screens != null:
 			screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 		return
-	if not _gameplay_bg_inflight.is_empty():
-		match BackgroundLoads.status(_gameplay_bg_inflight):
-			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-				if play_pending() and screens != null:
-					screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
-				return
-			ResourceLoader.THREAD_LOAD_LOADED:
-				_bg_loaded[_gameplay_bg_inflight] = BackgroundLoads.take(_gameplay_bg_inflight)
-				_boot("loaded " + _gameplay_bg_inflight.get_file())
-				_gameplay_bg_done += 1
-				_gameplay_bg_inflight = ""
-			_:
-				var failed_path := _gameplay_bg_inflight
-				_gameplay_bg_inflight = ""
-				BackgroundLoads.drop(failed_path)
-				var fallback := load(failed_path)
-				if fallback != null:
-					_bg_loaded[failed_path] = fallback
-				_gameplay_bg_done += 1
-	if _gameplay_bg_inflight.is_empty():
-		while not _gameplay_bg_queue.is_empty():
-			var next_path: String = _gameplay_bg_queue.pop_front()
-			if _bg_loaded.has(next_path) or not ResourceLoader.exists(next_path):
-				_gameplay_bg_done += 1
-				continue
-			if ResourceLoader.has_cached(next_path):
-				_bg_loaded[next_path] = load(next_path)
-				_gameplay_bg_done += 1
-				continue
-			BackgroundLoads.request(next_path)
-			_gameplay_bg_inflight = next_path
-			break
+	while not _gameplay_bg_queue.is_empty():
+		var path := _gameplay_bg_queue[0]
+		if _bg_loaded.has(path):
+			BackgroundLoads.drop(path)
+		elif ResourceLoader.exists(path):
+			match BackgroundLoads.status(path):
+				ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+					break
+				ResourceLoader.THREAD_LOAD_LOADED:
+					_bg_loaded[path] = BackgroundLoads.take(path)
+					_boot("loaded " + path.get_file())
+				_:
+					BackgroundLoads.drop(path)
+					var fallback := load(path)
+					if fallback != null:
+						_bg_loaded[path] = fallback
+		_gameplay_bg_queue.pop_front()
+		_gameplay_bg_done += 1
 	if play_pending() and screens != null:
 		screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
-	if _gameplay_bg_inflight.is_empty() and _gameplay_bg_queue.is_empty():
+	if _gameplay_bg_queue.is_empty():
 		_boot("bg_scripts_loaded")
 		# Read the workshop and pause menu while we build the world.
 		for step in RUN_MENU_STEPS:
@@ -1233,8 +1222,8 @@ func _take_script(path: String) -> Script:
 
 
 func _settle_bg_loads() -> void:
-	BackgroundLoads.drop(_gameplay_bg_inflight)
-	_gameplay_bg_inflight = ""
+	for path in _gameplay_bg_queue:
+		BackgroundLoads.drop(path)
 	_gameplay_bg_queue.clear()
 	BackgroundLoads.drop(_bg_inflight)
 	_bg_inflight = ""
