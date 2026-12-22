@@ -10,6 +10,8 @@ const PLACES := {
 	1: {"at": Vector3(-0.78, 0.34, 0.42), "box": AABB(Vector3(-1.08, 0.34, 0.18), Vector3(0.46, 0.34, 0.48))},
 	2: {"at": Vector3(0.78, 0.34, 0.42), "box": AABB(Vector3(0.62, 0.34, 0.18), Vector3(0.46, 0.34, 0.48))},
 	3: {"at": Vector3(0.0, 1.0, 0.0), "box": AABB(Vector3(-0.3, 1.02, -0.16), Vector3(0.6, 0.38, 0.32))},
+	# The last one is a pair, this is its right half.
+	4: {"at": Vector3(0.86, -0.42, -0.1), "box": AABB(Vector3(0.78, -0.76, -0.42), Vector3(0.40, 0.37, 0.64))},
 }
 const NODE := "TurnRig"
 # The poles fan out for the camera behind the ball, so three, two and one read as an outline.
@@ -103,6 +105,10 @@ func _show_turns() -> void:
 				_trolley()
 			"crown_rod":
 				_crown_rod()
+			"yard_claws":
+				_yard_claws()
+			"storm_fins":
+				_storm_fins()
 			"wall_spike":
 				_wall_spike()
 
@@ -277,6 +283,25 @@ func _crown_rod() -> void:
 	_bar(Vector3(0.0, 1.02, 0.0), Vector3(0.0, 1.38, 0.0), copper)
 	for x in [-0.26, 0.26]:
 		_bar(Vector3(0.0, 1.10, 0.0), Vector3(x, 1.34, 0.0), copper)
+
+
+# A big hook on each flank.
+func _yard_claws() -> void:
+	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.42, 0.6)
+	for side in [-1.0, 1.0]:
+		_box(Vector3(0.84 * side, -0.56, -0.1), Vector3(0.10, 0.20, 0.30), _dark())
+		_bar(Vector3(0.90 * side, -0.50, 0.0), Vector3(1.12 * side, -0.50, -0.20), copper)
+		_bar(Vector3(1.12 * side, -0.50, -0.20), Vector3(1.06 * side, -0.72, -0.34), copper)
+
+
+# Three fins swept back on each flank.
+func _storm_fins() -> void:
+	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.42, 0.6)
+	for side in [-1.0, 1.0]:
+		_box(Vector3(0.84 * side, -0.56, -0.1), Vector3(0.10, 0.12, 0.56), _dark())
+		for i in 3:
+			var z := -0.30 + 0.18 * i
+			_bar(Vector3(0.86 * side, -0.56, z), Vector3(1.14 * side, -0.44, z + 0.14), copper)
 
 
 # A drum that gets a ring more for every quarter it is charged.

@@ -34,6 +34,14 @@ const ROWS := {
 				"key": "smash", "icon": "ab_sable_smash", "tags": ["burst", "air"],
 				"rig": "crown_rod", "knob": {"call_home": true}, "dead": []},
 		]},
+		{"after_world": 4, "at_door": true, "pair": [
+			{"id": "turn_s_yard", "name": "The Whole Yard", "effect": "Every hook into the park leaves a pole.",
+				"key": "line", "icon": "ab_sable_special", "tags": ["traps", "mobility"],
+				"rig": "yard_claws", "knob": {"yard_poles": true}, "dead": []},
+			{"id": "turn_s_storm", "name": "Be the Storm", "effect": "At top speed you go through machines.",
+				"key": "movement", "icon": "ab_sable_move", "tags": ["mobility", "burst"],
+				"rig": "storm_fins", "knob": {"be_storm": true}, "dead": []},
+		]},
 	],
 	"runner_gunner": [
 		{"after_world": 1, "pair": [
@@ -104,9 +112,11 @@ static func rows(class_id: String, table: Dictionary = ROWS) -> Array:
 	return table.get(class_id, [])
 
 
-# How many turns a pilot has earned on reaching this world.
-static func due(class_id: String, world: int, table: Dictionary = ROWS) -> int:
-	return rows(class_id, table).filter(func(row): return int(row["after_world"]) < world).size()
+# How many turns a pilot has earned on reaching this world. A row "at_door" is earned at the door of
+# its world's last fight.
+static func due(class_id: String, world: int, table: Dictionary = ROWS, at_door := false) -> int:
+	return rows(class_id, table).filter(func(row):
+		return int(row["after_world"]) < world or (at_door and bool(row.get("at_door", false)) and int(row["after_world"]) == world)).size()
 
 
 static func chain_cap(taken: int) -> int:

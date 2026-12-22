@@ -46,6 +46,7 @@ const KNOBS := {
 	"tie_crash": {"default": false}, "tie_pin": {"default": false},
 	"live_fence": {"default": false}, "storm_drum": {"default": false},
 	"ride_wire": {"default": false}, "call_home": {"default": false},
+	"yard_poles": {"default": false}, "be_storm": {"default": false},
 	"splice_width": {"default": 1.0}, "splice_pulses": {"default": 0},
 	"splice_ground": {"default": false}, "splice_refund": {"default": 0.0},
 	"mount_reach": {"default": 1.0}, "grapple_fling": {"default": 0.0}, "air_charge": {"default": 1.0},
@@ -353,8 +354,8 @@ func open_checkpoint() -> void:
 
 # Opens the turns a pilot has earned on reaching this world. A turn is offered before any
 # upgrade that waits. Returns true when it opened one.
-func open_turns(world: int) -> bool:
-	var due := CraftTurns.due(class_id, world)
+func open_turns(world: int, at_door := false) -> bool:
+	var due := CraftTurns.due(class_id, world, CraftTurns.ROWS, at_door)
 	if due <= turns_allowed:
 		return false
 	turns_allowed = due

@@ -5009,6 +5009,8 @@ func _fire_line(f: float, shape: Dictionary) -> void:
 
 
 func _throw_pole() -> bool:
+	if _knob("yard_poles"):
+		return false
 	var from: Vector3 = ctx.player.ball_position()
 	var pole = poles.throw(from, -ctx.player.drive_basis.z, ctx.player.planar_velocity().length())
 	if pole != null:
@@ -5020,11 +5022,18 @@ func _throw_pole() -> bool:
 
 func _leave_pole(velocity: Vector3) -> void:
 	var kit = ctx.player.kit
+	if _knob("yard_poles"):
+		return
 	if ctx.flow.in_play() and velocity.length() > 0.1 and kit.mount_normal != Vector3.ZERO:
 		sable.launched_from(kit.mount_face)
 	if _knob("throw_poles") and ctx.flow.in_play() and velocity.length() > 0.1 and kit.mount_normal != Vector3.ZERO \
 			and (ultimate == null or not ultimate.active()):
 		poles.stand(kit.mount_face, kit.mount_normal)
+
+
+# Wakes the place the line hangs on, like a pole planted there.
+func wake_place(at: Vector3) -> void:
+	_plant_beachhead_pylon(at)
 
 
 # The pole on the line is the live one: circle it and it strikes, like the one planted on a wall.

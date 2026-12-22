@@ -120,6 +120,7 @@ var _spin_held := false
 var _spin_freeze := false
 var _spin_offset := Basis.IDENTITY
 var _frozen := false
+var _storm := false
 var _was_hooked := false
 var _brake_was_held := false
 var _winch_was_held := false
@@ -625,8 +626,19 @@ func gun_silent() -> bool:
 	return kit.sprinting and tree.knob("sprint_through")
 
 
+# At top speed the ball is a storm that goes through machines and cannot hook. It ends well below the
+# speed it began at.
+func storming() -> bool:
+	return _storm
+
+
+func _step_storm() -> void:
+	var speed := planar_velocity().length()
+	_storm = not _frozen and tree.knob("be_storm") and speed >= (Tuning.STORM_OFF if _storm else Tuning.STORM_ON)
+
+
 func _runs_through(body: Node3D) -> bool:
-	return (gun_silent() or leaping_at(body)) and body.has_method("lets_through") and body.lets_through()
+	return (gun_silent() or storming() or leaping_at(body)) and body.has_method("lets_through") and body.lets_through()
 
 
 # Which machine a claw leap would go for; null when none is in reach.
@@ -685,7 +697,8 @@ func _ran_through(body: Node3D) -> void:
 		return
 	if not _runs_through(body):
 		return
-	kit.sprint_left = maxf(kit.sprint_left, abilities.slot(AbilityState.MOVEMENT).duration)
+	if gun_silent():
+		kit.sprint_left = maxf(kit.sprint_left, abilities.slot(AbilityState.MOVEMENT).duration)
 	if body != smash_landing:
 		link_chain(body)
 		chain.let_go()
@@ -723,7 +736,8 @@ func grapple_to(point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> 
 		if body.has_method("flash"):
 			body.flash()
 		events.harpoon_bit.emit(body, point)
-	if tree.knob("throw_poles") and body != null and body.is_in_group(Augments.STAKE_GROUP):
+	if (tree.knob("throw_poles") and body != null and body.is_in_group(Augments.STAKE_GROUP)) \
+			or (tree.knob("yard_poles") and (body == null or not body.is_in_group("enemy"))):
 		chain.hold()
 	else:
 		_publish_chain(chain.link(body != null and not body.is_in_group(Augments.STAKE_GROUP)
@@ -788,6 +802,7 @@ func grapple_rig_state() -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	exceptions.step(delta)
+	_step_storm()
 	_step_drags(delta)
 	source.poll(intent)
 	_route_slots(delta)
@@ -1147,7 +1162,7 @@ func _harpoon_refusal() -> String:
 		return "rewinding"
 	if kit.aim.get("state", Augments.AIM_NONE) == Augments.AIM_NONE:
 		return "no_aim"
-	if kit.mounted:
+	if kit.mounted or storming():
 		return "busy"
 	return ""
 

@@ -7,6 +7,7 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 # Sable's poles that stay. They stand where they were thrown or launched from, carry a line like
 # a park anchor, and the newest three live until the park is left.
 const CAP := 3
+const YARD_CAP := 6
 const REACH := 34.0
 # How far ahead a pole lands: time to see it and hook it, whatever the speed.
 const AHEAD_S := 0.8
@@ -143,7 +144,7 @@ func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dicti
 
 
 func stand(face: Vector3, normal: Vector3, height := HEIGHT) -> Pole:
-	while nodes.size() >= CAP:
+	while nodes.size() >= cap():
 		_remove(_oldest_free())
 	var out := normal.normalized()
 	var along := Vector3.UP if out.y > GROUND_Y else out
@@ -203,7 +204,7 @@ func _dress(pole: Pole, length: float) -> void:
 
 # The next pole to go wears one ring, the others two, so the count reads without colour.
 func _mark_oldest() -> void:
-	var oldest: Pole = _oldest_free() if nodes.size() >= CAP else null
+	var oldest: Pole = _oldest_free() if nodes.size() >= cap() else null
 	for pole in nodes:
 		pole.gap.visible = pole != oldest
 
@@ -221,9 +222,17 @@ func _oldest_free() -> Pole:
 	return nodes[0]
 
 
-# Poles still on the rack.
+func _yard() -> bool:
+	return ctx.player.tree.knob("yard_poles")
+
+
+func cap() -> int:
+	return YARD_CAP if _yard() else CAP
+
+
+# Poles still on the rack. With the whole yard for poles none are carried.
 func left() -> int:
-	return maxi(0, CAP - nodes.size())
+	return 0 if _yard() else maxi(0, CAP - nodes.size())
 
 
 func owns(body) -> bool:

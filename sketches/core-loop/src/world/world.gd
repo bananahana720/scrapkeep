@@ -1342,6 +1342,12 @@ func offer_turn() -> void:
 		_on_class_rise(ctx.run.heft_class(), 0.0)
 
 
+# The last turn is chosen at the door of the last fight. Whoever owns that door calls this.
+func offer_last_turn() -> bool:
+	var tree = ctx.player.tree if "tree" in ctx.player else null
+	return tree != null and tree.open_turns(ctx.stages.world_of(ctx.run.stage), true)
+
+
 # In the park a turn opens, it is the only choice. Every other card waits one park.
 func turn_park() -> bool:
 	var world: int = ctx.stages.world_of(ctx.run.stage)

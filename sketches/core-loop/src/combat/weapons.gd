@@ -244,6 +244,13 @@ const WIRE_JUMP_UP := 9.0
 const CALL_WIDTH := 5.0
 const CALL_DAMAGE := 60.0
 const CALL_FORCE := 0.4
+# A hook this near an old pole leaves no new one.
+const YARD_GAP := 8.0
+# The storm: how often a machine run through lets a discharge go, how
+# strong it is, and the sparks round the ball.
+const STORM_REST := 0.25
+const STORM_FORCE := 0.6
+const STORM_SPARK_S := 0.1
 # Two hooks in a row: how fast the machine flies, for how long at most, how near counts as there,
 # what the crash does, and how long a machine hangs on a wall.
 const BALE_SIZE := 1.8

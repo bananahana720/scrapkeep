@@ -4,7 +4,7 @@ const DamageDoor := preload("res://src/combat/damage_door.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 
-# Sable's second and third turn. A place is where the pilot last launched from, or a pole that stands.
+# Sable's later turns. A place is where the pilot last launched from, or a pole that stands.
 # - "live_fence": a wire runs between the last two places the pilot launched from or stood a pole.
 #   Machines that touch it are shocked, again and again while they stay.
 # - "storm_drum": rolling charges the ball, and the first hard hit lets all of it go. It runs out
@@ -12,6 +12,8 @@ const Weapons := preload("res://src/combat/weapons.gd")
 # - "ride_wire": the same wire is a road. Rolling along it pushes the ball on its own way and a jump off
 #   it goes far. A live wire does not shock while it is ridden.
 # - "call_home": a slam calls lightning from every place to where it lands, and spends them.
+# - "yard_poles": every hook into the park leaves a pole there. None are carried or left at a kick.
+# - "be_storm": at top speed each machine run through lets a discharge go.
 
 const PLACES := 6
 
@@ -22,6 +24,9 @@ var _shocked := {}
 var _flicker := 0.0
 var _drum := 0.0
 var _ridden := 0.0
+var _storm_rest := 0.0
+var _spark := 0.0
+var _spark_turn := 0.0
 
 
 func setup(ctx_ref, combat_ref) -> void:
@@ -30,7 +35,9 @@ func setup(ctx_ref, combat_ref) -> void:
 	combat = combat_ref
 	ctx.events.enemy_struck.connect(func(enemy: Node3D, kind: String, _force: float):
 		if kind == "ram" and is_instance_valid(enemy):
-			_let_go(enemy.global_position))
+			_let_go(enemy.global_position)
+			_storm_hit(enemy.global_position))
+	ctx.events.grapple_fired.connect(func(_point: Vector3): _yard_hook.call_deferred())
 	ctx.events.harpoon_smashed.connect(func(_enemy: Node3D, at: Vector3, _speed: float): _let_go(at))
 	ctx.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
 		_call_home(at)
@@ -67,7 +74,7 @@ func launched_from(at: Vector3) -> void:
 
 
 func places() -> Array[Vector3]:
-	if not ctx.player.tree.knob("throw_poles"):
+	if not ctx.player.tree.knob("throw_poles") and not ctx.player.tree.knob("yard_poles"):
 		return _walls.duplicate()
 	var out: Array[Vector3] = []
 	for pole in combat.poles.nodes:
@@ -89,6 +96,7 @@ func fence() -> Array[Vector3]:
 
 func step(delta: float) -> void:
 	_step_fence(delta)
+	_step_storm(delta)
 	if not ctx.player.tree.knob("storm_drum"):
 		return
 	var speed: float = ctx.player.planar_velocity().length()
@@ -128,6 +136,43 @@ func _step_fence(delta: float) -> void:
 		combat.effects.arc(enemy.global_position + Vector3.UP * 2.0, enemy.global_position, Palette.ARC)
 		combat.apply_kit_hit(enemy, "arc", damage, Vector3.UP, {"knock": 0.0, "source": "special", "impact": "arc"})
 		ctx.player.keep_chain()
+
+
+# A hook that sits in the park, not in a machine or in a pole that already stands.
+func _yard_hook() -> void:
+	var kit = ctx.player.kit
+	if not ctx.player.tree.knob("yard_poles") or not ctx.flow.in_play() or not kit.hooked:
+		return
+	if is_instance_valid(kit.anchor_body) and (kit.anchor_body.is_in_group("enemy") or combat.poles.owns(kit.anchor_body)):
+		return
+	var at: Vector3 = kit.anchor
+	combat.wake_place(at)
+	if places().any(func(place): return place.distance_to(at) < Weapons.YARD_GAP):
+		return
+	var out: Vector3 = kit.anchor_normal
+	if out == Vector3.ZERO:
+		out = ctx.player.ball_position() - at
+	combat.poles.stand(at, out)
+	combat.effects.ring(at, 2.2, Palette.ARC)
+
+
+func _step_storm(delta: float) -> void:
+	_storm_rest = maxf(0.0, _storm_rest - delta)
+	_spark -= delta
+	if not ctx.player.storming() or _spark > 0.0:
+		return
+	_spark = Weapons.STORM_SPARK_S
+	_spark_turn += 2.4
+	var ball: Vector3 = ctx.player.ball_position()
+	var side := Vector3(cos(_spark_turn), 0.3, sin(_spark_turn))
+	combat.effects.arc(ball + side * 1.2, ball + side.rotated(Vector3.UP, 1.2) * 2.6, Palette.ARC)
+
+
+func _storm_hit(at: Vector3) -> void:
+	if not ctx.player.storming() or _storm_rest > 0.0:
+		return
+	_storm_rest = Weapons.STORM_REST
+	combat.discharge_at(at, Weapons.DISCHARGE_FULL_SPEED * Weapons.STORM_FORCE)
 
 
 func _step_ride(from: Vector3, to: Vector3) -> void:
