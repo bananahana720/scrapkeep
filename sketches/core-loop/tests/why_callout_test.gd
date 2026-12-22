@@ -99,6 +99,11 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	for i in 4:
 		await process_frame
+	# Nothing new comes up in flight, and a run opens with the ball falling in: hold it at rest.
+	_game.player.set_frozen(true)
+	_game.player.set_physics_process(false)
+	_game.player.state.grounded = true
+	_game.player.state.velocity = Vector3.ZERO
 	_why = _game.hud.why_callout
 	_vfx = _game.presentation.vfx
 	_banner = _game.presentation.banner
@@ -199,7 +204,13 @@ func _run() -> void:
 	events.player_hit.emit(1.0, "test")
 	events.cause_fired.emit("shrapnel_bloom", null, AT)
 	events.cause_fired.emit("lightning_rod", null, AT)
-	_check("WY2-4 damage is a fight", _why.fight() and _why.callouts().size() == 1, "after a hit two rows drew %d callout" % _why.callouts().size())
+	# Nothing new comes up in the second after a hit; the row after it still finds a fight.
+	var at_the_hit: int = _why.callouts().size()
+	_game.ctx.screen_busy.step(ScreenBusy.HIT_S + DT)
+	events.cause_fired.emit("shrapnel_bloom", null, AT)
+	events.cause_fired.emit("lightning_rod", null, AT)
+	_check("WY2-4 damage is a fight", at_the_hit == 0 and _why.fight() and _why.callouts().size() == 1,
+		"at the hit %d, a second later two rows drew %d callout" % [at_the_hit, _why.callouts().size()])
 
 	_fresh()
 	# Let the cleared callouts leave the tree, so the counted one keeps the node name "Callout".
