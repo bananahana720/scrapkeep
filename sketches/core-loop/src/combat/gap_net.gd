@@ -17,7 +17,6 @@ const FLAT_TOP := 8.0
 const TEAR_SPEED := 22.0
 const SLING_KEEP := 0.8
 const SLING_LIFT := 4.0
-const CATCH_S := 0.4
 const DEEP_GAP := 16.0
 const STACK_GAP := 6.0
 const POST_HEIGHT := 4.0
@@ -324,7 +323,7 @@ func _go_live() -> void:
 	_paint(true)
 
 
-func _live(delta: float) -> bool:
+func _live(_delta: float) -> bool:
 	var player = _player()
 	if player == null:
 		return false
@@ -335,9 +334,6 @@ func _live(delta: float) -> bool:
 		var s := _side_of(net, ball)
 		var crossed: bool = float(net["last"]) != 0.0 and signf(s) != signf(float(net["last"]))
 		net["last"] = s
-		if net.has("catch"):
-			_swing_back(net, player, s, delta)
-			continue
 		if not crossed or player.state.grounded or not _in_band(net, ball):
 			continue
 		crossings += 1
@@ -350,32 +346,17 @@ func _live(delta: float) -> bool:
 				return false
 			_tear(net)
 			continue
-		_give_way(net, player, -signf(s))
+		# Let the fabric lift a crossing once. Below cruising speed it can
+		# absorb momentum, but never reverse the ball or fake a second crossing.
+		var drag := -Vector3(v.x, 0.0, v.z) * (1.0 - SLING_KEEP)
+		var lift := Vector3.UP * maxf(0.0, SLING_LIFT - v.y)
+		player.shove(drag + lift)
 		slung += 1
 		if _shock_attack and player.speed_tier() < SpeedTier.CRUISE:
 			hit_player.emit(SHOCK_DAMAGE, Vector3.ZERO)
 		if fleet != null:
 			fleet.discover("gap_sling", ball)
 	return _live_nets() > 0
-
-
-# The net gives, stops the ball and swings it back over CATCH_S, as a net does.
-# `home` is the side it came from: the net lets go once the ball is back there.
-func _give_way(net: Dictionary, player, home: float) -> void:
-	var n: Vector3 = net["normal"]
-	var v: Vector3 = player.state.velocity
-	net["catch"] = {"left": CATCH_S, "home": home,
-		"accel": -n * v.dot(n) * (1.0 + SLING_KEEP) / CATCH_S + Vector3.UP * maxf(0.0, SLING_LIFT - v.y) / CATCH_S}
-
-
-func _swing_back(net: Dictionary, player, side: float, delta: float) -> void:
-	var hold: Dictionary = net["catch"]
-	hold["left"] = float(hold["left"]) - delta
-	if float(hold["left"]) >= -0.001:
-		var weight: Vector3 = Vector3.UP * player.tuning.f("gravity")
-		player.add_external_accel((hold["accel"] as Vector3) + weight)
-	elif signf(side) == float(hold["home"]) or float(hold["left"]) < -CATCH_S:
-		net.erase("catch")
 
 
 func _grant_electric_aura(player, net: Dictionary) -> void:

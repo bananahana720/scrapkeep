@@ -56,10 +56,10 @@ const OWN_MOVES := ["game.gd", "movement/player_ball.gd", "combat/combat.gd", "c
 const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug"]
 
 # Every driven place, by `file:function`. `force` acts every tick while the ball
-# is in it; `net` may stop a ball on purpose; `airborne` starts off the ground.
+# is in it; `net` is a wall the ball runs into; `airborne` starts off the ground.
 const PLACES := {
 	"boss/boss.gd:_shove_ball": {"drive": "boss"},
-	"combat/gap_net.gd:_swing_back": {"drive": "net", "net": true, "airborne": true},
+	"combat/gap_net.gd:_live": {"drive": "net", "net": true, "airborne": true},
 	"combat/gap_net.gd:_grant_electric_aura": {"drive": "aura", "airborne": true},
 	"combat/kite_drone.gd:_step_slipstream": {"drive": "kite", "force": true, "airborne": true},
 	"combat/warden_reactor.gd:_ride": {"drive": "updraft", "force": true},
@@ -207,8 +207,8 @@ func _find_places() -> Dictionary:
 			if head != null:
 				inside = head.get_string(2)
 			var code := String(line).get_slice("#", 0).replace("DamageRule.shove(", "")
-			# The updraft and the net act through add_external_accel.
-			var forced: bool = ["combat/warden_reactor.gd", "combat/gap_net.gd"].has(rel) and code.contains(".add_external_accel(")
+			# The updraft acts through add_external_accel.
+			var forced: bool = rel == "combat/warden_reactor.gd" and code.contains(".add_external_accel(")
 			if not forced and pushes.search(code) == null:
 				continue
 			var place := "%s:%s" % [rel, inside]
@@ -393,7 +393,7 @@ func _case(kind: String, row: Dictionary, speed: float, heading: String, hz: int
 			var was: Vector3 = _player.state.velocity
 			apply.call()
 			var push_now: Vector3 = _player.state.velocity - was + _player.body().external_accel * delta
-			_weigh(seen, _flat(was), _flat(push_now), _flat(before).length() if row.get("net", false) else 0.0)
+			_weigh(seen, _flat(was), _flat(push_now))
 		await physics_frame
 		last = _player.state.velocity
 		top_up = maxf(top_up, last.y)
@@ -404,11 +404,11 @@ func _case(kind: String, row: Dictionary, speed: float, heading: String, hz: int
 
 # One push against a rolling ball: the share of its speed it takes, how far it
 # turns it, and how much of it points back against the roll.
-func _weigh(seen: Dictionary, roll: Vector3, push_now: Vector3, entry: float) -> void:
+func _weigh(seen: Dictionary, roll: Vector3, push_now: Vector3) -> void:
 	if roll.length() < ROLLING:
 		return
 	var then := roll + push_now
-	seen.lost = maxf(seen.lost, (roll.length() - then.length()) / (entry if entry > 0.0 else roll.length()))
+	seen.lost = maxf(seen.lost, (roll.length() - then.length()) / roll.length())
 	seen.turned = maxf(seen.turned, rad_to_deg(roll.angle_to(then)))
 	seen.against = maxf(seen.against, -push_now.dot(roll.normalized()))
 
@@ -435,7 +435,6 @@ func _measure(place: String, row: Dictionary, hz: int) -> void:
 	var worst := {"lost": 0.0, "turned": 0.0, "against": 0.0}
 	var moved := 0.0
 	var lifted := 0.0
-	var net: bool = row.get("net", false)
 	for speed in SPEEDS:
 		for heading in HEADINGS:
 			if speed == 0.0 and heading != "with":
@@ -457,10 +456,8 @@ func _measure(place: String, row: Dictionary, hz: int) -> void:
 	var at := "%s at %d Hz" % [place, hz]
 	t.check("the world never takes a tenth of a rolling ball's speed in one step", worst.lost <= MOST_LOST,
 		"%s: %.0f%%" % [at, worst.lost * 100.0])
-	# A net is a wall you can see and tear: it may stop a ball, a little each step.
-	if not net:
-		t.check("a hit never turns a rolling ball", worst.turned <= MOST_TURN_DEG, "%s: %.1f deg in one step" % [at, worst.turned])
-		t.check("the world never brakes a rolling ball", worst.against <= 0.01, "%s: %.2f m/s against the roll" % [at, worst.against])
+	t.check("a hit never turns a rolling ball", worst.turned <= MOST_TURN_DEG, "%s: %.1f deg in one step" % [at, worst.turned])
+	t.check("the world never brakes a rolling ball", worst.against <= 0.01, "%s: %.2f m/s against the roll" % [at, worst.against])
 	if row.get("lifts", false):
 		t.check("a hit that lifts still lifts a standing ball", lifted >= 3.0, "%s: %.1f m/s up" % [at, lifted])
 	else:
