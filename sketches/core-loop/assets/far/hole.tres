@@ -1,0 +1,59 @@
+[gd_resource type="Resource" load_steps=43 format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/far_land.gdshader" id="1"]
+[ext_resource type="Shader" path="res://assets/shaders/far_water.gdshader" id="2"]
+[ext_resource type="Shader" path="res://assets/shaders/far_sky.gdshader" id="3"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/wide_0.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/wide_1.glb" id="5"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/wide_2.glb" id="6"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/wide_3.glb" id="7"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/wide_4.glb" id="8"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/wide_5.glb" id="9"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/wide_6.glb" id="10"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/wide_7.glb" id="11"]
+[ext_resource type="Image" path="res://assets/far/plateau/wide_0.webp" id="12"]
+[ext_resource type="Image" path="res://assets/far/plateau/wide_1.webp" id="13"]
+[ext_resource type="Image" path="res://assets/far/plateau/wide_2.webp" id="14"]
+[ext_resource type="Image" path="res://assets/far/plateau/wide_3.webp" id="15"]
+[ext_resource type="Image" path="res://assets/far/plateau/wide_4.webp" id="16"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/near_0.glb" id="17"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/near_1.glb" id="18"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/near_2.glb" id="19"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/near_3.glb" id="20"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/near_4.glb" id="21"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/near_5.glb" id="22"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/near_6.glb" id="23"]
+[ext_resource type="PackedScene" path="res://assets/far/plateau/near_7.glb" id="24"]
+[ext_resource type="Image" path="res://assets/far/plateau/near_0.webp" id="25"]
+[ext_resource type="Image" path="res://assets/far/plateau/near_1.webp" id="26"]
+[ext_resource type="Image" path="res://assets/far/plateau/near_2.webp" id="27"]
+[ext_resource type="Image" path="res://assets/far/plateau/near_3.webp" id="28"]
+[ext_resource type="Image" path="res://assets/far/plateau/near_4.webp" id="29"]
+[ext_resource type="PackedScene" path="res://assets/far/hole/collar_0.glb" id="30"]
+[ext_resource type="PackedScene" path="res://assets/far/hole/collar_1.glb" id="31"]
+[ext_resource type="PackedScene" path="res://assets/far/hole/collar_2.glb" id="32"]
+[ext_resource type="PackedScene" path="res://assets/far/hole/collar_3.glb" id="33"]
+[ext_resource type="PackedScene" path="res://assets/far/hole/collar_4.glb" id="34"]
+[ext_resource type="PackedScene" path="res://assets/far/hole/collar_5.glb" id="35"]
+[ext_resource type="Image" path="res://assets/far/hole/own_0.webp" id="36"]
+[ext_resource type="Image" path="res://assets/far/hole/own_1.webp" id="37"]
+[ext_resource type="Image" path="res://assets/far/sky/golden_fine_0.webp" id="38"]
+[ext_resource type="Image" path="res://assets/far/sky/golden_fine_1.webp" id="39"]
+[ext_resource type="Image" path="res://assets/far/sky/golden_fine_2.webp" id="40"]
+[ext_resource type="Image" path="res://assets/far/sky/golden_fine_3.webp" id="41"]
+[ext_resource type="Texture2D" path="res://assets/far/sky/golden_light.hdr" id="42"]
+
+[resource]
+metadata/files = {
+"land_shader": ExtResource("1"),
+"water_shader": ExtResource("2"),
+"sky_shader": ExtResource("3"),
+"wide": [ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("10"), ExtResource("11")],
+"wide_maps": [ExtResource("12"), ExtResource("13"), ExtResource("14"), ExtResource("15"), ExtResource("16")],
+"near": [ExtResource("17"), ExtResource("18"), ExtResource("19"), ExtResource("20"), ExtResource("21"), ExtResource("22"), ExtResource("23"), ExtResource("24")],
+"near_maps": [ExtResource("25"), ExtResource("26"), ExtResource("27"), ExtResource("28"), ExtResource("29")],
+"collar": [ExtResource("30"), ExtResource("31"), ExtResource("32"), ExtResource("33"), ExtResource("34"), ExtResource("35")],
+"own_maps": [ExtResource("36"), ExtResource("37")],
+"sky_maps": [ExtResource("38"), ExtResource("39"), ExtResource("40"), ExtResource("41")],
+"light": ExtResource("42"),
+}

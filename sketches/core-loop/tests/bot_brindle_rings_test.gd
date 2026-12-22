@@ -153,7 +153,7 @@ class Probe extends BotDriver:
 		steered = steer
 		evaded = evade
 
-	func _drive(_point: Vector3, _aim, _delta: float) -> void:
+	func _drive(_point: Vector3, _aim, _delta: float, _cornering := false) -> void:
 		rams += 1
 
 	func _count(_key: String, _by: float = 1.0) -> void:
@@ -168,7 +168,7 @@ class DriveProbe extends BotDriver:
 		super(game_ref, "skipper", 1)
 		boss_note = {"hits": 0}
 
-	func _drive(steer: Vector3, _aim, _delta: float) -> void:
+	func _drive(steer: Vector3, _aim, _delta: float, _cornering := false) -> void:
 		driven = steer
 		source.hold = {}
 

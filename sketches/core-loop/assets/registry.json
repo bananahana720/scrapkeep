@@ -825,26 +825,97 @@
    }
   },
   {
-   "id": "far_hole.webp",
-   "path": "res://assets/far/hole.webp",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "provenance": {
-    "recipe": "tools/crater_land.py",
-    "note": "The sun's clearance over the ring round the very old hole, and the collar's slopes."
-   }
-  },
-  {
-   "id": "far_hole_collar",
-   "path": "res://assets/far/hole_collar.glb",
+   "id": "far_hole_collar_0",
+   "path": "res://assets/far/hole/collar_0.glb",
    "class": "landform",
    "ships": true,
    "loader": "src/presentation/far_land.gd",
    "origin": "centre",
    "provenance": {
-    "recipe": "tools/crater_land.py",
-    "note": "The strip from the very old hole's own ground to the shared rings."
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_1",
+   "path": "res://assets/far/hole/collar_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_2",
+   "path": "res://assets/far/hole/collar_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_3",
+   "path": "res://assets/far/hole/collar_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_4",
+   "path": "res://assets/far/hole/collar_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_collar_5",
+   "path": "res://assets/far/hole/collar_5.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_hole_own_0.webp",
+   "path": "res://assets/far/hole/own_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_hole_own_1.webp",
+   "path": "res://assets/far/hole/own_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
    }
   },
   {
@@ -60706,8 +60777,14 @@
   "far_high_wide_4.webp",
   "far_high_wide_5",
   "far_high_wide_6",
-  "far_hole.webp",
-  "far_hole_collar",
+  "far_hole_collar_0",
+  "far_hole_collar_1",
+  "far_hole_collar_2",
+  "far_hole_collar_3",
+  "far_hole_collar_4",
+  "far_hole_collar_5",
+  "far_hole_own_0.webp",
+  "far_hole_own_1.webp",
   "far_mine_near_0",
   "far_mine_near_0.webp",
   "far_mine_near_1",

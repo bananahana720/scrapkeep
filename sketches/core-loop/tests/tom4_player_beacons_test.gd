@@ -160,10 +160,12 @@ func _check_stations_and_marks_craft() -> void:
 	dev.free()
 
 	var chev := Fabricators._crafted_chevron_mesh()
-	var gem := Fabricators._crafted_gem_mesh()
-	_t.check("fabricator chevrons and gem are crafted ArrayMeshes",
-		chev is ArrayMesh and gem is ArrayMesh and _tri_count(chev) >= 40 and _tri_count(gem) >= 40,
-		"chev=%d gem=%d tris" % [_tri_count(chev), _tri_count(gem)])
+	_t.check("fabricator chevrons are crafted ArrayMeshes", chev is ArrayMesh and _tri_count(chev) >= 40,
+		"chev=%d tris" % _tri_count(chev))
+	for shape: String in Fabricators.TOPPER_SHAPES.values():
+		var plate: Mesh = Fabricators.SignMeshes.plate(shape, Fabricators.TOPPER_M)
+		_t.check("fabricator sign %s is cut from plate, with edges" % shape,
+			plate is ArrayMesh and _tri_count(plate) >= 40, "%d tris" % _tri_count(plate))
 
 	var mat := Palette.solid(Palette.AMBER)
 	for rarity in ItemGen.RARITIES:

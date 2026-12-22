@@ -27,7 +27,7 @@ DROP = -162.0
 SUN = (-36.0, -128.0)
 
 
-def crater_heights(_name):
+def crater_heights():
     """The crater's ground, one sample a metre and 2048 wide, as far_land.py takes a park's."""
     two = np.fromfile(LOCAL / "crater" / "heights.f32", np.float32).reshape(801, 801)
     c = (np.arange(2048) - 1024 + 800) / 2.0
@@ -42,8 +42,7 @@ def main():
     world.parks = {"hole": {"sun": SUN, "y": DROP}}
     world.lake = None
     fl.PARK = EDGE
-    fl.park_heights = crater_heights
-    collar, land, mark = fl.make_collar(world, near, near_mark, "hole")
+    collar, land, mark = fl.make_collar(world, near, near_mark, world.parks["hole"], crater_heights())
     c = np.linspace(-fl.JOIN, fl.JOIN, collar.shape[0], dtype=np.float32)
     far = np.maximum(np.abs(c[None, :]), np.abs(c[:, None]))
     # Its triangles are wide: under the crater's ground it follows the low points, not the buttes.
