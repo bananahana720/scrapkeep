@@ -1,6 +1,7 @@
 extends Node3D
 
 const Contact := preload("res://src/movement/contact.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Objectives := preload("res://src/core/objectives.gd")
@@ -449,7 +450,7 @@ func _land_sentry(ball: Vector3, beacon: Vector3) -> void:
 	_sentry_landed = true
 	var toward := Vector3(beacon.x - ball.x, 0.0, beacon.z - ball.z).normalized()
 	var spot := ball + toward * float(sentry.get("ahead_m", 0.0)) + toward.cross(Vector3.UP) * float(sentry.get("side_m", 0.0))
-	var enemy = ctx.spawner.spawn_enemy(String(sentry["kind"]), ctx.terrain.drop_point(spot.x, spot.z, 2.4))
+	var enemy = PackMuster.send(ctx.spawner, _muster([sentry["kind"]])[0], ctx.terrain.drop_point(spot.x, spot.z, 2.4))
 	if enemy is Node3D:
 		_sentry = weakref(enemy)
 		enemy.died.connect(func(_at, _scrap):
@@ -468,15 +469,40 @@ func _waves() -> Array:
 	return lock_row().get("waves", [])
 
 
+func _muster(kinds: Array) -> Array[Dictionary]:
+	var stage := int(ctx.run.stage)
+	return PackMuster.form(kinds, int(ctx.stages.world_of(stage)), stage)
+
+
+func wave_count() -> int:
+	return _waves().size()
+
+
+# Lands one wave or the sentry now, around a point.
+func call_wave(wave: int, at: Vector3) -> void:
+	lock_centre = at
+	_wave = wave
+	_land_wave()
+
+
+func call_sentry(at: Vector3) -> void:
+	_sentry_landed = false
+	_land_sentry(at, at + Vector3.FORWARD)
+
+
+func _wave_crew(wave: int) -> Array[Dictionary]:
+	return _muster(_waves()[wave] if wave < _waves().size() else [])
+
+
 func _land_wave() -> void:
-	var kinds: Array = _waves()[_wave] if _wave < _waves().size() else []
+	var kinds := _wave_crew(_wave)
 	var seq := LOCK_SEQ + int(ctx.run.stage)
 	_drop_wave_marks()
 	if not ctx.can_spawn():
 		return
 	var spots := _wave_spots(_wave)
 	for i in kinds.size():
-		var enemy = ctx.spawner.spawn_enemy(String(kinds[i]), spots[i])
+		var enemy = PackMuster.send(ctx.spawner, kinds[i], spots[i])
 		if enemy is Node3D:
 			enemy.set_meta("pack_seq", seq)
 			enemy.set_meta("yard_crew", true)
@@ -485,7 +511,7 @@ func _land_wave() -> void:
 
 
 func _wave_spots(wave: int) -> Array[Vector3]:
-	var kinds: Array = _waves()[wave] if wave < _waves().size() else []
+	var kinds := _wave_crew(wave)
 	var radius := float(lock_row().get("radius_m", 26.0))
 	var facing := _facing + WAVE_TURN * wave
 	var out: Array[Vector3] = []

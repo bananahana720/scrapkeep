@@ -1,6 +1,7 @@
 extends Node3D
 
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -1899,17 +1900,52 @@ func _elite_clear(s: Site) -> void:
 	_finish(s, s.global_position)
 
 
+# Sites are shared by all three worlds. The crew that answers one is not.
+func muster(kinds: Array) -> Array[Dictionary]:
+	var world: int = ctx.stages.world_of(ctx.run.stage)
+	var local := kinds.map(func(kind) -> String: return miniboss_kind_for_world(world) if String(kind) == "miniboss" else String(kind))
+	return PackMuster.form(local, world, int(ctx.run.stage))
+
+
+const CREW_DOORS := ["pocket", "ring", "relay", "outpost", "stocktake", "hauler"]
+
+
+# Sends a site's crew through one of its doors now, whatever the ball is doing.
+func call_crew(door: String, s: Site) -> void:
+	var ball: Vector3 = ctx.player.ball_position()
+	match door:
+		"pocket":
+			_spawn_pocket_pack(s, s.rule.pack)
+		"ring":
+			_spawn_pack(s)
+		"relay":
+			_relay_pack(s, ball)
+		"outpost":
+			_release_crew(s)
+		"stocktake":
+			s.yard_owed = muster(s.rule.pack).map(func(rank: Dictionary) -> Array: return [rank, 1.0])
+			while not s.yard_owed.is_empty():
+				_yard_arrive(s, ball)
+		"hauler":
+			_spawn_bounty(s)
+
+
+func call_guard(w: MendWard) -> void:
+	_raise_guard(w, ctx.player.ball_position())
+
+
 func _spawn_pocket_pack(s: Site, kinds: Array) -> void:
 	s.pack.clear()
-	var positions := pocket_positions(s, kinds.size())
-	if positions.size() != kinds.size():
+	var ranks := muster(kinds)
+	var positions := pocket_positions(s, ranks.size())
+	if positions.size() != ranks.size():
 		s.failed = true
 		for hazard in s.hazards:
 			hazard.stop()
 		return
-	for i in kinds.size():
+	for i in ranks.size():
 		var spot: Vector3 = positions[i]
-		var enemy = ctx.spawner.spawn_enemy(String(kinds[i]), ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
+		var enemy = PackMuster.send(ctx.spawner, ranks[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
 		if enemy != null:
 			_track_attacker(s.pack, enemy)
 			s.spawn_positions.append(enemy.global_position)
@@ -2074,7 +2110,7 @@ func _camp_destructibles():
 
 
 func _host_camp_machine(s: Site) -> void:
-	var kinds: Array = s.rule.get("pack", [])
+	var kinds: Array = muster(s.rule.get("pack", [])).map(func(rank: Dictionary) -> String: return rank["kind"])
 	var enemy_kind := String(kinds[0]) if not kinds.is_empty() else "chaser"
 	var suffix := s.row_id if s.row_id != "" else "%d_%d" % [roundi(s.global_position.x), roundi(s.global_position.z)]
 	var piece_id := "activity_camp_" + suffix
@@ -2090,7 +2126,7 @@ func _host_camp_machine(s: Site) -> void:
 	var side := s.crew_forward.cross(Vector3.UP)
 	s.crew_exits.clear()
 	for i in kinds.size():
-		var slot := mouth + side * (float(i) - (kinds.size() - 1) * 0.5) * 1.6
+		var slot := mouth + side * (float(i) - (kinds.size() - 1) * 0.5) * 1.6 * PackMuster.CREW_SIZE
 		s.crew_exits.append(ctx.terrain.drop_point(slot.x, slot.z, 1.0))
 	if pieces.has_piece(piece_id):
 		return
@@ -2186,9 +2222,9 @@ func _mouth_clear(s: Site, ball: Vector3) -> bool:
 
 
 func _release_crew(s: Site) -> void:
-	var kinds: Array = s.rule.pack
-	for i in kinds.size():
-		var enemy = ctx.spawner.spawn_enemy(kinds[i], s.crew_exits[i])
+	var ranks := muster(s.rule.pack)
+	for i in ranks.size():
+		var enemy = PackMuster.send(ctx.spawner, ranks[i], s.crew_exits[i])
 		if enemy != null:
 			_track_attacker(s.pack, enemy)
 			enemy.rally_to(s.crew_exits[i] + s.crew_forward * 4.0, 0.65)
@@ -2207,14 +2243,14 @@ func _spawn_pack(s: Site) -> void:
 		if s.started:
 			_begin_hazards(s, 1)
 		return
-	var kinds: Array = s.rule["pack"]
+	var kinds := muster(s.rule["pack"])
 	s.pack.clear()
 	var entry: Vector3 = ctx.player.ball_position() - s.global_position
 	var first := atan2(entry.z, entry.x) + PI + PACK_TURN
 	for i in kinds.size():
 		var a := first + TAU * float(i) / kinds.size()
 		var spot := s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
-		var enemy = ctx.spawner.spawn_enemy(kinds[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
+		var enemy = PackMuster.send(ctx.spawner, kinds[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
 		if enemy != null:
 			_track_attacker(s.pack, enemy)
 	s.started = not s.pack.is_empty()
@@ -2423,13 +2459,13 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 
 
 func _relay_pack(s: Site, ball: Vector3) -> void:
-	var kinds: Array = s.rule["pack"]
+	var kinds := muster(s.rule["pack"])
 	var entry: Vector3 = ball - s.global_position
 	var first := atan2(entry.z, entry.x) + PI + PACK_TURN
 	for i in kinds.size():
 		var a := first + TAU * float(i) / kinds.size()
 		var spot := s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
-		var enemy = ctx.spawner.spawn_enemy(kinds[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
+		var enemy = PackMuster.send(ctx.spawner, kinds[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
 		if enemy != null:
 			_track_attacker(s.pack, enemy)
 	s.relay_gap_s = float(s.rule["pack_gap_s"])
@@ -2585,8 +2621,8 @@ func _keep_off(map) -> Array:
 
 func _yard_owe(s: Site) -> void:
 	var strength: float = s.yard.strength(s.yard.count)
-	for kind in s.yard.pack(s.yard.count):
-		s.yard_owed.append([kind, strength])
+	for rank in muster(s.yard.pack(s.yard.count)):
+		s.yard_owed.append([rank, strength])
 
 
 func _yard_arrive(s: Site, ball: Vector3) -> void:
@@ -2594,7 +2630,7 @@ func _yard_arrive(s: Site, ball: Vector3) -> void:
 	var entry: Vector3 = ball - s.global_position
 	var a := atan2(entry.z, entry.x) + PI + PACK_TURN * float(s.yard_owed.size() % 5 - 2)
 	var spot := s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
-	var enemy = ctx.spawner.spawn_enemy(owed[0], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE), "", Vector3.INF, owed[1])
+	var enemy = PackMuster.send(ctx.spawner, owed[0], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE), owed[1])
 	if enemy != null:
 		_track_attacker(s.pack, enemy)
 	s.yard_wait = float(s.rule["arrive_s"])
@@ -2746,16 +2782,31 @@ func _found(s: Site) -> void:
 
 func _spawn_bounty(s: Site) -> void:
 	var at: Vector3 = ctx.terrain.drop_point(s.global_position.x, s.global_position.z, BRUTE_DROP)
-	var brute = ctx.spawner.spawn_enemy(String(s.rule["kind"]), at)
+	var hauler: Dictionary = muster([s.rule["kind"]])[0]
+	var brute = PackMuster.send(ctx.spawner, hauler, at)
 	if brute == null or not brute.has_method("carry_bounty"):
 		return
-	brute.carry_bounty(s.global_position, EventKinds.activity_color(s.id))
+	brute.carry_bounty(s.global_position, _bounty_crate(brute, EventKinds.activity_color(s.id)))
 	brute.bounty_wake = float(s.rule["wake"])
 	brute.bounty_leash = float(s.rule["leash"])
 	brute.bounty_return_speed = float(s.rule["return_speed"])
 	brute.died.connect(func(where: Vector3, _scrap: int): _bounty_died(s, where))
 	s.brute = brute
 	s.started = true
+
+
+func _bounty_crate(hauler: Node3D, color: Color) -> MeshInstance3D:
+	var glow := Palette.solid(color, 1.6)
+	glow.albedo_texture = Palette.painted_texture()
+	glow.uv1_triplanar = true
+	glow.uv1_scale = Vector3.ONE / 1.4
+	var crate := CrackedCache.model_part("CacheChest", hauler)
+	crate.transform = Transform3D(Basis.from_scale(Vector3(0.7, 0.73, 0.95)), Vector3.ZERO)
+	crate.material_override = glow
+	var lid := CrackedCache.model_part("CacheLid", crate)
+	lid.position = Vector3.UP * 1.35
+	lid.material_override = glow
+	return crate
 
 
 func _bounty_died(s: Site, where: Vector3) -> void:
@@ -3120,10 +3171,11 @@ func _raise_guard(w: MendWard, ball: Vector3) -> void:
 		return
 	var entry: Vector3 = ball - w.global_position
 	var first := atan2(entry.z, entry.x) + PI
-	for i in MendWard.PACK.size():
-		var a := first + TAU * float(i) / MendWard.PACK.size()
+	var guard := muster(MendWard.PACK)
+	for i in guard.size():
+		var a := first + TAU * float(i) / guard.size()
 		var spot := w.global_position + Vector3(cos(a), 0.0, sin(a)) * MendWard.GUARD_M
-		var enemy = ctx.spawner.spawn_enemy(String(MendWard.PACK[i]), ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
+		var enemy = PackMuster.send(ctx.spawner, guard[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
 		if enemy != null:
 			_track_attacker(w.guard, enemy)
 

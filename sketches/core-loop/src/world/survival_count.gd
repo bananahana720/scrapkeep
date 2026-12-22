@@ -7,7 +7,7 @@ const RULE := {
 		["runner", "runner", "runner", "thrower"],
 		["runner", "runner", "runner", "thrower", "trapper"],
 		["runner", "runner", "runner", "thrower", "trapper", "heavy"],
-		["runner", "runner", "runner", "thrower", "trapper", "heavy", "rogue"],
+		["runner", "runner", "thrower", "trapper", "heavy", "rogue"],
 	],
 	"after": {"stronger": 1.35, "rogue_every": 3},
 	"count_s": 25.0,

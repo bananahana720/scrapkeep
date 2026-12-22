@@ -82,19 +82,19 @@ const RETIRED_PARTS := [
 
 const PACKS := COMMON_PACKS
 const PACKS_DAM := [
-	{"id": "run_down", "kinds": ["chaser", "chaser", "chaser", "lobber"]},
-	{"id": "grounded", "kinds": ["mag_trapper", "lobber", "lobber"]},
-	{"id": "live_wire", "kinds": ["jolt_layer", "chaser", "chaser"]},
-	{"id": "sluice_line", "kinds": ["hooker", "chaser", "lobber"]},
-	{"id": "flap_run", "kinds": ["ramp_flipper", "boom_tender", "chaser"]},
+	{"id": "run_down", "kinds": ["lobber", "chaser", "chaser", "chaser"]},
+	{"id": "grounded", "kinds": ["mag_trapper", "chaser", "chaser"]},
+	{"id": "float_line", "kinds": ["boom_tender", "chaser", "chaser"]},
+	{"id": "sluice_line", "kinds": ["hooker", "chaser", "chaser"]},
+	{"id": "flap_run", "kinds": ["lobber", "ramp_flipper", "chaser"]},
 ]
 const PACKS_FLUME := [
-	{"id": "run_down", "kinds": ["chaser", "chaser", "chaser", "lobber"]},
-	{"id": "grounded", "kinds": ["mag_trapper", "lobber", "lobber"]},
+	{"id": "run_down", "kinds": ["lobber", "chaser", "chaser", "chaser"]},
+	{"id": "grounded", "kinds": ["mag_trapper", "chaser", "chaser"]},
 	{"id": "shift_crew", "kinds": ["foreman", "plated_brute", "chaser", "chaser"]},
-	{"id": "crossed_wires", "kinds": ["jolt_layer", "jolt_layer", "boom_tender"]},
+	{"id": "log_jam", "kinds": ["boom_tender", "ramp_flipper", "chaser"]},
 	{"id": "weir_strung", "kinds": ["dispatcher", "hooker", "chaser"]},
-	{"id": "flap_line", "kinds": ["ramp_flipper", "ramp_flipper", "lobber"]},
+	{"id": "flap_line", "kinds": ["lobber", "ramp_flipper", "ramp_flipper"]},
 ]
 const PACKS_DIG_BASE := [
 	{"id": "dig_shallow", "kinds": ["burrower", "burrower", "lamp_swarm"]},
@@ -102,8 +102,8 @@ const PACKS_DIG_BASE := [
 	{"id": "dig_lamps", "kinds": ["lamp_swarm", "lamp_swarm", "drill_crew"]},
 	{"id": "dig_shift", "kinds": ["prop_crew", "drill_crew", "drill_crew", "burrower"]},
 	{"id": "dig_jaws", "kinds": ["pit_jaw", "pit_jaw", "burrower"]},
-	{"id": "dig_rig", "kinds": ["plated_brute", "catch_trap", "splitter"]},
-	{"id": "dig_dispatch", "kinds": ["lamp_swarm", "lobber", "burrower"]},
+	{"id": "dig_rig", "kinds": ["drill_crew", "lamp_swarm", "burrower"]},
+	{"id": "dig_dispatch", "kinds": ["lamp_swarm", "lamp_swarm", "burrower"]},
 ]
 const PACKS_DEEP_BASE := [
 	{"id": "deep_bore", "kinds": ["drill_crew", "burrower", "burrower"]},
@@ -111,35 +111,35 @@ const PACKS_DEEP_BASE := [
 	{"id": "deep_crew", "kinds": ["drill_crew", "drill_crew", "lamp_swarm", "prop_crew"]},
 	{"id": "deep_shift", "kinds": ["prop_crew", "drill_crew", "drill_crew", "burrower"]},
 	{"id": "deep_jaws", "kinds": ["pit_jaw", "pit_jaw", "drill_crew", "burrower"]},
-	{"id": "deep_guard", "kinds": ["deflector", "mag_trapper", "lamp_swarm"]},
-	{"id": "deep_haul", "kinds": ["winch_drone", "splitter", "lamp_swarm"]},
+	{"id": "deep_guard", "kinds": ["pit_jaw", "lamp_swarm", "burrower"]},
+	{"id": "deep_haul", "kinds": ["prop_crew", "lamp_swarm", "lamp_swarm"]},
 ]
 const PACKS_DRAFT_BASE := [
 	{"id": "draft_cut", "kinds": ["line_cutter", "line_cutter", "kite_drone"]},
-	{"id": "draft_anchor", "kinds": ["ballast_heavy", "line_cutter"]},
+	{"id": "draft_anchor", "kinds": ["ballast_heavy", "line_cutter", "line_cutter"]},
 	{"id": "draft_kites", "kinds": ["kite_drone", "kite_drone", "gap_net"]},
-	{"id": "draft_plate", "kinds": ["gap_net", "plated_brute", "catch_trap"]},
-	{"id": "draft_dispatch", "kinds": ["swarm_remnant", "gap_net", "ballast_heavy"]},
-	{"id": "plate_press_draft", "kinds": ["plated_brute", "swatter"]},
+	{"id": "draft_plate", "kinds": ["gap_net", "anchor_crew", "kite_drone"]},
+	{"id": "draft_dispatch", "kinds": ["ballast_heavy", "gap_net", "line_cutter"]},
+	{"id": "plate_press_draft", "kinds": ["anchor_crew", "line_cutter", "line_cutter"]},
 ]
 const PACKS_CROWN_BASE := [
 	{"id": "crown_cut", "kinds": ["line_cutter", "kite_drone", "gap_net"]},
 	{"id": "crown_anchor", "kinds": ["ballast_heavy", "ballast_heavy", "line_cutter"]},
 	{"id": "crown_kites", "kinds": ["kite_drone", "kite_drone", "gap_net", "ballast_heavy"]},
-	{"id": "crown_guard", "kinds": ["swarm_remnant", "deflector", "gap_net"]},
-	{"id": "crown_trap", "kinds": ["gap_net", "mag_trapper", "mag_trapper", "ballast_heavy"]},
-	{"id": "plate_press_crown", "kinds": ["plated_brute", "swatter"]},
+	{"id": "crown_guard", "kinds": ["anchor_crew", "kite_drone", "kite_drone"]},
+	{"id": "crown_trap", "kinds": ["ballast_heavy", "gap_net", "kite_drone"]},
+	{"id": "plate_press_crown", "kinds": ["ballast_heavy", "line_cutter", "line_cutter"]},
 ]
-const ELITE_SPILLWAY := {"id": "elite", "kinds": ["hooker", "jolt_layer", "plated_brute"]}
+const ELITE_SPILLWAY := {"id": "elite", "kinds": ["plated_brute", "hooker", "boom_tender"]}
 const DIG_ELITE := {"id": "dig_elite", "kinds": ["drill_crew", "drill_crew", "pit_jaw"]}
 const ELITE_HIGHDRAFT := {"id": "elite_highdraft", "kinds": ["ballast_heavy", "kite_drone", "kite_drone"]}
 const PRESSURE := [
-	{"pack_scale": 1.03, "interval_scale": 0.95, "elite_rate": 0.60, "posture_curve": 1.00, "boss_phase_scale": 1.00},
-	{"pack_scale": 1.04, "interval_scale": 0.92, "elite_rate": 0.80, "posture_curve": 1.00, "boss_phase_scale": 1.10},
-	{"pack_scale": 1.25, "interval_scale": 0.90, "elite_rate": 1.00, "posture_curve": 1.05, "boss_phase_scale": 1.15},
-	{"pack_scale": 1.30, "interval_scale": 0.88, "elite_rate": 1.20, "posture_curve": 1.05, "boss_phase_scale": 1.20},
-	{"pack_scale": 1.40, "interval_scale": 0.85, "elite_rate": 1.50, "posture_curve": 1.10, "boss_phase_scale": 1.25},
-	{"pack_scale": 1.50, "interval_scale": 0.80, "elite_rate": 1.70, "posture_curve": 1.10, "boss_phase_scale": 1.30},
+	{"pack_scale": 0.84, "interval_scale": 0.95, "elite_rate": 0.60, "posture_curve": 1.00, "boss_phase_scale": 1.00},
+	{"pack_scale": 0.86, "interval_scale": 0.92, "elite_rate": 0.80, "posture_curve": 1.00, "boss_phase_scale": 1.10},
+	{"pack_scale": 0.92, "interval_scale": 0.90, "elite_rate": 1.00, "posture_curve": 1.05, "boss_phase_scale": 1.15},
+	{"pack_scale": 0.96, "interval_scale": 0.88, "elite_rate": 1.20, "posture_curve": 1.05, "boss_phase_scale": 1.20},
+	{"pack_scale": 1.00, "interval_scale": 0.85, "elite_rate": 1.50, "posture_curve": 1.10, "boss_phase_scale": 1.25},
+	{"pack_scale": 1.06, "interval_scale": 0.80, "elite_rate": 1.70, "posture_curve": 1.10, "boss_phase_scale": 1.30},
 ]
 
 const DEFS := [
@@ -162,7 +162,7 @@ const DEFS := [
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[2]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "heavy_ratio": HIVE_HEAVY_RATIO}, "pressure": PRESSURE[2], "warden_hint": "Bowl through its guard rack, then smash the core.",
 		"packs": [
 			PACKS_DIG_BASE[0], PACKS_DIG_BASE[1], PACKS_DIG_BASE[2],
-			{"id": "dig_linked", "kinds": ["linker", "drill_crew", "burrower"]},
+			{"id": "dig_linked", "kinds": ["drill_crew", "burrower", "burrower"]},
 			PACKS_DIG_BASE[3], PACKS_DIG_BASE[4], PACKS_DIG_BASE[5], PACKS_DIG_BASE[6],
 		], "elite": DIG_ELITE, "warden_variant": ""},
 	{"stage": 4, "world": 2, "music": {"theme": 1, "ace": "dig_deep"}, "warden_family": "swarm", "name": STATION_NAMES.dig_deep, "map": "dig_deep", "threat": 1.2,
@@ -172,7 +172,7 @@ const DEFS := [
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[3]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55}, "pressure": PRESSURE[3], "warden_hint": "Bowl through its guard rack, then smash the core.",
 		"packs": [
 			PACKS_DEEP_BASE[0], PACKS_DEEP_BASE[1], PACKS_DEEP_BASE[2],
-			{"id": "deep_linked", "kinds": ["linker", "drill_crew", "lamp_swarm"]},
+			{"id": "deep_linked", "kinds": ["drill_crew", "lamp_swarm", "lamp_swarm"]},
 			PACKS_DEEP_BASE[3], PACKS_DEEP_BASE[4], PACKS_DEEP_BASE[5], PACKS_DEEP_BASE[6],
 		], "elite": DIG_ELITE, "warden_variant": "brood"},
 	{"stage": 5, "world": 3, "music": {"theme": 2, "ace": "highdraft"}, "warden_family": "mind", "name": STATION_NAMES.highdraft, "map": "highdraft", "threat": 1.3,
@@ -182,7 +182,7 @@ const DEFS := [
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[4]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "full_contact_ratio": 0.75, "drain_rate": 10.5, "ranged_heft_scale": 1.95, "ranged_speed_floor": 0.15, "drain_engaged_pause": true}, "pressure": PRESSURE[4], "warden_hint": "Break its guard, then smash the core.",
 		"packs": [
 			PACKS_DRAFT_BASE[0], PACKS_DRAFT_BASE[1], PACKS_DRAFT_BASE[2],
-			{"id": "draft_linked", "kinds": ["linker", "ballast_heavy", "kite_drone"]},
+			{"id": "draft_linked", "kinds": ["ballast_heavy", "kite_drone", "line_cutter"]},
 			PACKS_DRAFT_BASE[3], PACKS_DRAFT_BASE[4], PACKS_DRAFT_BASE[5],
 		], "elite": ELITE_HIGHDRAFT, "warden_variant": ""},
 	{"stage": 6, "world": 3, "music": {"theme": 2, "ace": "highdraft_crown"}, "warden_family": "mind", "name": STATION_NAMES.highdraft_crown, "map": "highdraft_crown", "threat": 1.4,
@@ -192,7 +192,7 @@ const DEFS := [
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[5]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "drain_rate": 10.5, "ranged_heft_scale": 2.5, "ranged_speed_floor": 0.15, "drain_engaged_pause": true}, "pressure": PRESSURE[5], "warden_hint": "Break its guard, then smash the core.",
 		"packs": [
 			PACKS_CROWN_BASE[0], PACKS_CROWN_BASE[1], PACKS_CROWN_BASE[2],
-			{"id": "crown_linked", "kinds": ["linker", "ballast_heavy", "line_cutter", "kite_drone"]},
+			{"id": "crown_linked", "kinds": ["ballast_heavy", "line_cutter", "line_cutter", "kite_drone"]},
 			PACKS_CROWN_BASE[3], PACKS_CROWN_BASE[4], PACKS_CROWN_BASE[5],
 		], "elite": ELITE_HIGHDRAFT, "warden_variant": "choir"},
 ]
