@@ -57,7 +57,7 @@ export function loadSurfaceGrainMap(sketchDir = path.join(REPO_ROOT, "sketches",
     path.join(sketchDir, "src", "presentation", "dig_scenery.gd"),
     "NB3_W2_PBR",
   );
-  const slotMaps = { 1: { ...w1 }, 2: { ...w2 } };
+  const slotMaps = { 1: { ...w1 }, 2: { ...w2 }, 3: {} };
   const bodyPath = path.join(sketchDir, "src", "world", "enemy_camp_bodies.gd");
   if (existsSync(bodyPath)) {
     const src = readFileSync(bodyPath, "utf8");
@@ -65,10 +65,15 @@ export function loadSurfaceGrainMap(sketchDir = path.join(REPO_ROOT, "sketches",
     if (m) {
       let curWorld = 0;
       for (const line of m[1].split("\n")) {
-        const wm = line.match(/^\s*([12])\s*:\s*\{/);
+        const wm = line.match(/^\s*([123])\s*:\s*\{/);
         if (wm) curWorld = Number(wm[1]);
+        const gm = line.match(/"([a-z0-9_]+)"\s*:\s*\{[^}]*"grain"\s*:\s*"(vertical|horizontal)"/);
+        if (curWorld && gm) {
+          slotMaps[curWorld][gm[1]] = gm[2];
+          continue;
+        }
         const sm = line.match(/"([a-z0-9_]+)"\s*:\s*\{[^}]*"kind"\s*:\s*"([a-z0-9_]+)"/);
-        if (curWorld && sm) {
+        if (curWorld && sm && (curWorld === 1 || curWorld === 2)) {
           const table = curWorld === 1 ? w1 : w2;
           if (table[sm[2]]) slotMaps[curWorld][sm[1]] = table[sm[2]];
         }
@@ -1187,7 +1192,13 @@ export function analyzeGlb(
     }
   }
   if (grainMap) {
-    const worldNum = /world_one\//i.test(relPath) ? 1 : /world_two\//i.test(relPath) ? 2 : 0;
+    const worldNum = /world_one\//i.test(relPath)
+      ? 1
+      : /world_two\//i.test(relPath)
+        ? 2
+        : /world_three\//i.test(relPath)
+          ? 3
+          : 0;
     const table = worldNum ? grainMap[worldNum] : null;
     if (table) {
       for (const isl of islands) {
