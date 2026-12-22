@@ -4,6 +4,9 @@
   "breaches": [],
   "bytes": 845402,
   "edges": 307576,
+  "files": {
+    "deposits.bin": "39c1efa2ec070852f76297b279eb6c512972111429f70d1ff3e21a1384001da0"
+  },
   "first_failed": "",
   "flags": {
     "deck": 37,
@@ -231,7 +234,7 @@
       "value": 1.603
     }
   ],
-  "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
+  "tool_sha256": "90706682694d123dce1165350feb16d4e1a5e1c2c13549222a79908c859b12df",
   "zones": {
     "anchors": [
       {

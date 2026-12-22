@@ -1,0 +1,119 @@
+// A mine cuts level benches through a dipping ore body. Keep the ore
+// continuous through bench corners and onto the waste scattered below.
+vec3 quarry_tone(vec3 p, float cut) {
+	float level = (p.y - world_excavation.x) / (world_excavation.y - world_excavation.x);
+	vec2 ore = p.xz + vec2(0.62, -0.81) * p.y;
+	float tear = world_patch(ore / 5.6);
+	vec2 warp = vec2(world_patch(ore / 37.0), world_patch(ore / 28.0 + 7.6));
+	vec2 body = (ore + warp * 29.0 + 4.0 * tear) / 85.0;
+	float vein = world_patch(body) + 0.19 * (world_patch(body * 3.1) - 0.5) + 0.06 * (tear - 0.5);
+	vec3 rust = vec3(0.258, 0.126, 0.112);
+	vec3 gold = vec3(0.423, 0.322, 0.198);
+	vec3 slate = vec3(0.201, 0.185, 0.241);
+	vec3 chalk = vec3(0.531, 0.523, 0.497);
+	vec3 mineral = mix(rust, gold, smoothstep(0.27, 0.37, vein));
+	mineral = mix(mineral, slate, smoothstep(0.42, 0.52, vein));
+	mineral = mix(mineral, chalk, smoothstep(0.64, 0.71, vein));
+	vec3 leached = mix(vec3(0.189, 0.277, 0.264), chalk, smoothstep(0.22, 0.66, vein));
+	float low = 1.0 - smoothstep(0.03, 0.35, level + 0.12 * (warp.x - 0.5));
+	return mix(mineral, leached, low) * (1.12 - 0.41 * cut);
+}
+
+Surface quarry_rock(vec3 p, vec3 n, float cover, float wet) {
+	vec3 facet = world_facet(p, n);
+	vec3 w = max(pow(abs(facet), vec3(8.0)) - 0.001, vec3(0.0));
+	w /= dot(w, vec3(1.0));
+	float h = p.y + dot(p.xz, vec2(-0.19, 0.084));
+	vec2 along = vec2(p.x - p.z, h);
+	float fracture = world_patch(along * vec2(0.19, 0.38));
+	float seam = world_patch(along * vec2(0.027, 0.054)) * 0.72 + 0.28 * fracture;
+	float plane = h + p.x * 0.43 - p.z * 0.64 + 6.0 * (world_patch(p.xz * 0.025) - 0.5);
+	float split = abs(plane - 1.9 * fracture - 125.0 * round(plane / 125.0));
+	float fault = 1.0 - smoothstep(0.21, 1.45, split);
+	vec3 q = vec3(p.x, -h, p.z);
+	vec2 shear = vec2(world_patch(along * 0.047), world_patch(along * 0.065 + 5.3)) - 0.5;
+	q.xz += 0.35 * vec2(fracture, seam) + 4.5 * shear;
+	q.y += 2.4 * (shear.y - shear.x);
+	vec3 dx = dFdx(q);
+	vec3 dy = dFdy(q);
+	float pixel = max(length(dx), length(dy));
+	float lift = (p.y - world_excavation.x) / world_excavation.z;
+	float bench = floor(lift + 0.17 * (fracture - 0.5));
+	float terraced = 1.0 - smoothstep(-2.0, 1.0, p.y);
+	bench = min(bench, floor(-world_excavation.x / world_excavation.z));
+	vec3 offset = vec3(world_grain(vec2(bench, 8.3)), 0.0, world_grain(vec2(bench, 2.7))) * 28.0;
+	WorldScan strata = world_stone(world_beds.y, q + offset, dx, dy, w, 16.28, fracture);
+	WorldScan breccia = world_stone(world_beds.z, q - offset, dx, dy, w, 6.8, 1.0 - fracture);
+	strata.ah.rgb /= vec3(0.294, 0.204, 0.125);
+	breccia.ah.rgb /= vec3(0.294, 0.165, 0.110);
+	WorldScan stone = world_blend(strata, breccia, max(seam, fault));
+	stone.ah.rgb *= 1.0 - 0.42 * fault;
+	stone.ah.rgb *= quarry_tone(p, smoothstep(0.28, 0.76, seam));
+	float value = dot(stone.ah.rgb, vec3(0.23, 0.68, 0.09));
+	stone.ah.rgb = mix(stone.ah.rgb, vec3(value), 0.16);
+
+	// Half-round drill scars run down from the top of each blast.
+	vec2 line = abs(facet.x) > abs(facet.z) ? p.zy : p.xy;
+	float drill = (line.x + 0.036 * line.y + offset.x) / 2.7;
+	float bore = floor(drill);
+	vec2 key = vec2(bore, bench);
+	float centre = 0.33 + 0.34 * world_grain(key);
+	float dist = (fract(drill) - centre) * 2.7;
+	float depth = world_grain(key + 7.23);
+	float trace = 1.0 - smoothstep(0.033, 0.117 + pixel, abs(dist));
+	trace *= smoothstep(0.3, 0.72, depth + 0.34 * fract(lift) - 0.31 * stone.ah.a);
+	trace *= (1.0 - smoothstep(0.04, 0.18, pixel)) * (1.0 - smoothstep(0.32, 0.79, facet.y));
+	stone.slope -= (abs(facet.x) > abs(facet.z) ? WORLD_Z : WORLD_X) * dist * 9.0 * trace;
+	stone.ah.rgb *= 1.0 - 0.53 * trace;
+	float lip = fract(lift + 0.076 * (fracture - 0.5));
+	float broken = smoothstep(0.83, 0.98, lip + 0.11 * (stone.ah.a - 0.5));
+	stone.ah.rgb *= 1.0 - 0.43 * broken * terraced;
+	float dust = cover * smoothstep(0.66, 0.96, facet.y);
+	if (dust > 0.0) {
+		WorldScan spoil = world_flat(world_floor_layers.y, p.xz, dx.xz, dy.xz, 2.0);
+		stone = world_blend(stone, spoil, dust);
+	}
+	return world_finish(stone, p, n, pixel, wet);
+}
+
+Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
+	vec2 dx = dFdx(p.xz);
+	vec2 dy = dFdy(p.xz);
+	float pixel = max(length(dx), length(dy));
+	float fan = world_patch(p.xz * vec2(0.12, 0.07));
+	float grit = world_patch(p.xz * 0.93);
+	float apron = world_patch((p.xz + 2.0 * fan) * 0.049);
+	float foot = 1.0 - smoothstep(1.5, 4.0 + 18.0 * apron * apron, field.g + grit - 1.3 * fan);
+	float berm = smoothstep(4.1, 5.9, field.r) * (1.0 - smoothstep(6.1, 8.6, field.r + grit));
+	float waste = smoothstep(0.07, 0.22, field.b);
+	float slide = 1.0 - smoothstep(2.0, 6.0, field.a);
+	float stones = max(max(foot, 0.82 * waste), max(berm, slide)) * (0.41 + 0.31 * grit + 0.45 * fan);
+	vec3 tone = quarry_tone(p, smoothstep(0.24, 0.84, fan));
+	WorldScan dirt = world_scatter(world_floor_layers.x, p.xz, dx, dy, 2.0);
+	vec3 fines = vec3(0.399, 0.391, 0.376);
+	vec3 dust = mix(tone, fines, 0.27 + 0.48 * waste);
+	dust *= 1.0 - 0.34 * foot - 0.22 * berm;
+	dirt.ah.rgb *= dust / vec3(0.075, 0.051, 0.035) * 0.85;
+	if (stones > 0.0) {
+		WorldScan rubble = world_scatter(world_floor_layers.z, p.xz, dx, dy, 3.7);
+		vec3 spill = quarry_tone(p + WORLD_Y * world_excavation.z * 0.54 * foot, fan);
+		spill = mix(spill, fines, 0.59 * waste * (1.0 - foot));
+		rubble.ah.rgb *= spill / vec3(0.18, 0.161, 0.125) * (0.86 - 0.42 * foot - 0.27 * berm);
+		dirt = world_blend(dirt, rubble, stones + 0.38 * (rubble.ah.a - dirt.ah.a));
+	}
+	float road = masks.r * (1.0 - 0.32 * berm);
+	if (road > 0.0) {
+		WorldScan tyre = world_scatter(world_floor_layers.y, p.xz, dx, dy, 2.0);
+		float rut = abs(field.r - 3.1 + 0.23 * (fan - 0.5));
+		float tread = 1.0 - smoothstep(0.41, 0.79 + pixel, rut);
+		float rail = 1.0 - smoothstep(0.064, 0.171 + 0.46 * pixel, abs(field.r - 0.82));
+		rail *= (1.0 - smoothstep(0.10, 0.29, pixel)) * waste;
+		tyre.ah.rgb *= mix(vec3(0.448, 0.445, 0.437), tone, 0.19) / vec3(0.243, 0.184, 0.125);
+		tyre.ah.rgb *= (1.0 - 0.48 * tread - 0.63 * rail) * (0.96 + grit * 0.26);
+		tyre.slope *= 1.0 - 0.58 * tread;
+		tyre.roughness = mix(tyre.roughness, 0.41, rail);
+		dirt = world_blend(dirt, tyre, road + 0.41 * (tyre.ah.a - dirt.ah.a));
+	}
+	dirt.ah.rgb *= 0.85 + 0.31 * fan;
+	return world_finish(dirt, p, n, pixel, wet);
+}

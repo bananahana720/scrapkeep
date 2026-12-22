@@ -30,7 +30,7 @@ void fragment() {
 		wet = max(wet, max(0.68 * moss, 0.48 * (1.0 - streak)));
 	}
 	Surface stone = world_rock(p, face, 0.78, wet);
-	ALBEDO = stone.albedo * (0.69 + 0.35 * COLOR.r);
+	ALBEDO = stone.albedo;
 	ALBEDO = mix(ALBEDO, ALBEDO + vec3(0.24, 0.21, 0.16), streak);
 	ALBEDO = mix(ALBEDO, vec3(0.096, 0.171, 0.063), moss);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * stone.normal);

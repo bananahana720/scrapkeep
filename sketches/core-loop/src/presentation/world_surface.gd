@@ -1,18 +1,27 @@
 extends RefCounted
 
+const RockBeds := preload("res://src/core/rock_beds.gd")
+const BED_PIXELS_PER_METRE := 20
+
 # Layer indices in assets/textures/surfaces/surfaces.json.
-# Beds hold height in metres, base rock, hard rock and varnish.
+# Beds hold period in metres, base rock, hard rock and varnish.
 # Floor holds soil, packed road, gravel and mud. Slab is layer 3 throughout.
+const CANYON := Vector4(RockBeds.PERIOD, 0, 1, 2)
 const SPILLWAY := Vector4(4, 5, 7, 6)
 const HIGHDRAFT := Vector4(5, 7, 6, 4)
 const PARKS := {
-	"park_dam": {"stack": "world_one", "beds": Vector4(6, 0, 1, 2), "floor": SPILLWAY},
-	"park_flume": {"stack": "world_one", "beds": Vector4(9, 0, 1, 2), "floor": SPILLWAY},
-	"park_pit": {"stack": "world_two", "beds": Vector4(12, 0, 1, 2), "floor": Vector4(4, 4, 3, 7)},
+	"park_dam": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
+	"park_flume": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
+	"park_pit": {
+		"stack": "world_two", "beds": Vector4(12, 0, 1, 2), "floor": Vector4(7, 4, 3, 2),
+		"rock_shader": "res://assets/park/spillway_wall.gdshader",
+		"excavation": Vector3(-100, 50, 20), # Floor, rim and bench lift in metres.
+	},
 	"park_sinkhole": {"stack": "world_two", "beds": Vector4(7, 6, 5, 1), "floor": Vector4(7, 4, 3, 5)},
 	"park_islands": {"stack": "world_three", "beds": Vector4(14, 0, 1, 2), "floor": HIGHDRAFT},
 	"park_crown": {"stack": "world_three", "beds": Vector4(10, 0, 1, 2), "floor": HIGHDRAFT},
 }
+const DEPOSIT_SIDE := 801
 const STACK := "res://assets/textures/surfaces/%s_%s.webp"
 
 static var _active: RefCounted
@@ -20,6 +29,17 @@ static var _active: RefCounted
 var _row: Dictionary
 var _ah: TextureLayered
 var _nr: TextureLayered
+var _bedding: Texture2D
+var _deposits: Texture2D
+
+
+static func rock_material(id: String) -> ShaderMaterial:
+	var row: Dictionary = PARKS.get(id, {})
+	if not row.has("rock_shader"):
+		return null
+	var rock := ShaderMaterial.new()
+	rock.shader = load(row.rock_shader)
+	return rock
 
 
 func load_park(id: String) -> void:
@@ -28,6 +48,46 @@ func load_park(id: String) -> void:
 		return
 	_ah = load(STACK % [_row.stack, "ah"])
 	_nr = load(STACK % [_row.stack, "nr"])
+	_bedding = _bed_texture()
+	_deposits = _read_deposits(id)
+
+
+static func _read_deposits(id: String) -> Texture2D:
+	var path := "res://assets/park/%s/deposits.bin" % id
+	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if file == null or file.get_length() != DEPOSIT_SIDE * DEPOSIT_SIDE * 4:
+		push_error("Missing or invalid park surface map %s" % path)
+		return null
+	var pixels := file.get_buffer(file.get_length())
+	var image := Image.create_from_data(DEPOSIT_SIDE, DEPOSIT_SIDE, false, Image.FORMAT_RGBA8, pixels)
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+# Five centimetres per texel keeps thin dark joints visible up close.
+# Row one records bed identity and distance below the last hard lip.
+# Walk down twice to carry over ledges from the previous period.
+static func _bed_texture() -> Texture2D:
+	var width := roundi(RockBeds.PERIOD * BED_PIXELS_PER_METRE)
+	var strip := Image.create(width, 2, false, Image.FORMAT_RGBA8)
+	for bed: Dictionary in RockBeds.ROWS:
+		var x := roundi(bed.height * BED_PIXELS_PER_METRE)
+		var span := roundi(bed.thickness * BED_PIXELS_PER_METRE)
+		var rock := Color(bed.color, bed.hardness)
+		strip.fill_rect(Rect2i(x, 0, span, 1), rock)
+		strip.fill_rect(Rect2i(x, 0, 2, 1), rock.darkened(0.42))
+	var below := width
+	for i in range(2 * width - 1, -1, -1):
+		var x := i % width
+		var here := strip.get_pixel(x, 0).a
+		var above := strip.get_pixel((x + 1) % width, 0).a
+		below += 1
+		if above >= 0.60 and here < 0.60:
+			below = 0
+		if i < width:
+			var distance := minf(1.0, float(below) / (15.0 * BED_PIXELS_PER_METRE))
+			strip.set_pixel(x, 1, Color(here, distance, 0.0))
+	return ImageTexture.create_from_image(strip)
 
 
 # The next park can finish loading while the player is still in this one.
@@ -40,7 +100,11 @@ func activate() -> void:
 	_active = self
 	RenderingServer.global_shader_parameter_set(&"world_ah", _ah)
 	RenderingServer.global_shader_parameter_set(&"world_nr", _nr)
+	RenderingServer.global_shader_parameter_set(&"world_deposits", _deposits)
+	RenderingServer.global_shader_parameter_set(&"world_bedding", _bedding)
+	RenderingServer.global_shader_parameter_set(&"world_dip", RockBeds.DIP)
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", _row.floor)
+	RenderingServer.global_shader_parameter_set(&"world_excavation", _row.get("excavation", Vector3.ZERO))
 	RenderingServer.global_shader_parameter_set(&"world_beds", _row.beds)
 
 
@@ -52,8 +116,12 @@ func release() -> void:
 static func reset() -> void:
 	if _active == null:
 		return
+	RenderingServer.global_shader_parameter_set(&"world_excavation", Vector3.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_beds", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", Vector4.ZERO)
+	RenderingServer.global_shader_parameter_set(&"world_deposits", null)
+	RenderingServer.global_shader_parameter_set(&"world_bedding", null)
+	RenderingServer.global_shader_parameter_set(&"world_dip", Vector2.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_ah", null)
 	RenderingServer.global_shader_parameter_set(&"world_nr", null)
 	_active = null
