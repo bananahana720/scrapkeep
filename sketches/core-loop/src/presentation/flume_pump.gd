@@ -184,7 +184,7 @@ void fragment() {
 		var angle := TAU * i / 40.0
 		for j in 2:
 			var at := Vector3(0, j * 0.44, Pressure.WALL).rotated(Vector3.UP, angle)
-			var edge := _block(_lip, Vector3(4.4, 0.26, 0.36), at, _white if j else _water, false)
+			var edge := _block(_lip, Vector3(4.4, 0.26, 0.36), at, _white if j else _water)
 			edge.rotation.y = angle
 
 
