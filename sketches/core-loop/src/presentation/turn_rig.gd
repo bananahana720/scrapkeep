@@ -65,6 +65,10 @@ func _show_turns() -> void:
 				_ram_horn()
 			"barrels":
 				_barrels()
+			"nozzle":
+				_nozzle()
+			"charge_stack":
+				_charge_stack()
 
 
 func _pole_rack() -> void:
@@ -126,6 +130,26 @@ func _barrels() -> void:
 	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
 	for x in [-0.97, -0.73]:
 		_drum(Vector3(x, 0.56, 0.42), 0.065, 0.23, steel)
+
+
+func _nozzle() -> void:
+	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
+	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	var bell := CylinderMesh.new()
+	bell.top_radius = 0.19
+	bell.bottom_radius = 0.06
+	bell.height = 0.30
+	bell.radial_segments = 12
+	_part(self, bell, brass, Vector3(-0.85, 0.52, 0.42))
+
+
+func _charge_stack() -> void:
+	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
+	var dark := _dark()
+	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
+	_drum(Vector3(-0.85, 0.51, 0.42), 0.05, 0.33, dark)
+	for i in 3:
+		_drum(Vector3(-0.85, 0.40 + 0.11 * i, 0.42), 0.19, 0.06, brass)
 
 
 func _drum(at: Vector3, radius: float, height: float, material: Material) -> void:

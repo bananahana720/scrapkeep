@@ -29,6 +29,17 @@ const ROWS := {
 				"rig": "barrels", "knob": {"sprint_feed": true}, "dead": ["r_shrug", "r_iron_will", "r_push_back"]},
 		]},
 	],
+	"demolitions_caster": [
+		{"after_world": 1, "pair": [
+			{"id": "turn_k_ride", "name": "Ride the Blast", "effect": "Tap: your own blast throws you onward.",
+				"key": "weapon", "icon": "ab_kest_glide", "tags": ["air", "mobility"],
+				"rig": "nozzle", "knob": {"blast_ride": true, "rocket_auto": true}, "dead": ["k_blast_jumper"]},
+			{"id": "turn_k_wait", "name": "Wait for It", "effect": "Charges wait. Your line sets off all.",
+				"key": "weapon", "icon": "ab_kest_weapon", "tags": ["traps", "burst"],
+				"rig": "charge_stack", "knob": {"sticky_wait": true},
+				"dead": ["k_tripwire", "k_trapper", "k_heavy_charge", "k_hitchhiker", "k_scorched", "k_daisy_chain"]},
+		]},
+	],
 }
 
 

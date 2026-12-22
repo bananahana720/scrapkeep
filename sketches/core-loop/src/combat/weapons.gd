@@ -357,6 +357,12 @@ const ROCKET_REACH := 4.5
 const ROCKET_MIN := 22.0
 const ROCKET_MAX := 30.0
 const ROCKET_COOLDOWN := 1.0
+# A blast that is ridden goes the ball's own way, always adds speed up to the launch ceiling, and hurts less.
+const RIDE_TAP_S := 0.16
+const RIDE_LIFT := 0.5
+const RIDE_PUSH := 7.0
+const RIDE_COOLDOWN := 0.5
+const RIDE_DAMAGE := 0.6
 
 const CLOAK_SECONDS := 1.5
 const CLOAK_SIGHT := 0.6

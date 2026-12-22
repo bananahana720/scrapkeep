@@ -604,6 +604,11 @@ func feed_sprint() -> void:
 		chain.let_go()
 
 
+# A throw by one's own blast, or a call that sets charges off, keeps the hook chain a moment longer.
+func keep_chain() -> void:
+	chain.let_go()
+
+
 # While the sprint goes through machines the gun is silent.
 func gun_silent() -> bool:
 	return kit.sprinting and tree.knob("sprint_through")

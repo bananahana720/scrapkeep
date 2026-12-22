@@ -12,6 +12,8 @@ const CARDS := {
 	"turn_s_pass": [Art.VAULT_ARC, ["Touch a wall. Fly on, faster"], ["No more wall turret"]],
 	"turn_r_through": [Art.RAM, ["Each machine refills your sprint"], ["No gun while sprinting"]],
 	"turn_r_trigger": [Art.TRIGGER, ["Keep hitting. Keep sprinting"], ["Shoves move you again"]],
+	"turn_k_ride": [Art.JET, ["Tap to blast yourself onward"], ["Blasts hurt machines less"]],
+	"turn_k_wait": [Art.BANK, ["Stick charges. Blow all at once"], ["Nothing goes off alone"]],
 	"s_cannonball": [Art.VAULT_ARC, ["Kick off a wall"], ["Zap nearby machines"]],
 	"s_face_runner": [Art.AIR_STEP, ["Kick off a wall"], ["Jump again"]],
 	"s_beachhead": [Art.REACH, ["2×", "wall reach"], ["Plant a pylon from afar"]],

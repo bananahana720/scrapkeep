@@ -2042,6 +2042,7 @@ func _physics_process(delta: float) -> void:
 	if relic_swaps != null and (not horde_active or (tick & 1) == 0):
 		relic_swaps.step(delta * 2.0 if horde_active else delta, mid_range)
 	var has_bolts: bool = int(bolts.live()) > 0
+	_sync_waiting_charges()
 	var has_sticky: bool = not sticky.charges.is_empty()
 	var need_bat_shells: bool = ctx.player.speed_tier() >= SpeedTier.CRUISE or (_air_dash_bat_left > 0.0 and _has_micro_mutation("dash_vane"))
 	var shells: Array = get_tree().get_nodes_in_group("enemy_shot") if ((has_bolts or need_bat_shells) and get_tree().get_node_count_in_group("enemy_shot") > 0) else []
@@ -2051,7 +2052,7 @@ func _physics_process(delta: float) -> void:
 			bolts.step(delta, space, spatial_hash if horde_active else enemies, shells)
 		if has_sticky:
 			for charge in sticky.step(delta, space, enemies):
-				_detonate(charge)
+				_detonate(charge, charge.has("called"))
 	elif not horde_active:
 		sticky.step(delta, null, [])
 	_step_devices(delta)
@@ -4894,14 +4895,28 @@ func _caught_line(shape: Dictionary) -> Array:
 	var live: Array = sticky.charges.duplicate()
 	if ultimate != null:
 		live.append_array(ultimate.caught_charges())
-	return live.filter(func(c): return not c.get("_inert", false) and in_line(shape["from"], shape["to"], shape["width"], c["pos"]))
+	return live.filter(func(c): return not c.get("_inert", false) and ((sticky.waits and sticky.charges.has(c))
+		or in_line(shape["from"], shape["to"], shape["width"], c["pos"])))
+
+
+func _sync_waiting_charges() -> void:
+	var waits: bool = _knob("sticky_wait")
+	if waits != sticky.waits:
+		sticky.waits = waits
+		devices.set_cap(Devices.MINI, Sticky.WAIT_LIVE if waits else Devices.MINI_CAP)
+		devices.set_cap(Devices.STICKY, Sticky.WAIT_LIVE if waits else int(_knob("sticky_max_live")))
 
 
 func _fire_line(f: float, shape: Dictionary) -> void:
 	var caught := []
+	var called: int = sticky.call_all(ctx.player.ball_position()) if sticky.waits else 0
 	for charge in _caught_line(shape):
+		if called > 0 and sticky.charges.has(charge):
+			continue
 		caught.append(sticky.take(charge) if sticky.charges.has(charge) else ultimate.take_charge(charge))
-	var bonus := 1.0 + Weapons.LINE_PER_CHARGE * mini(caught.size(), Weapons.LINE_MAX_CAUGHT)
+	if called > 0:
+		ctx.player.keep_chain()
+	var bonus := 1.0 + Weapons.LINE_PER_CHARGE * mini(caught.size() + called, Weapons.LINE_MAX_CAUGHT)
 	var damage := AbilityState.Gauge.scaled(f, Weapons.LINE_DAMAGE_MIN, Weapons.LINE_DAMAGE_MAX) * bonus \
 		* _damage_mod(Weapons.STICKY_CHARGE) * _cloak_shot()
 	var snapped_tokens := {}
@@ -4931,8 +4946,8 @@ func _fire_line(f: float, shape: Dictionary) -> void:
 		fuse_charge["_source"] = "item_proc"
 	effects.arc(from + Vector3.UP * 0.5, to + Vector3.UP * 0.5, ClassDef.KEST_COLOR)
 	_start_cloak()
-	last_burst = {"at": from, "to": to, "damage": damage, "hit": hit, "kind": "line", "caught": caught.size(),
-		"breaks_props": not caught.is_empty()}
+	last_burst = {"at": from, "to": to, "damage": damage, "hit": hit, "kind": "line", "caught": caught.size() + called,
+		"breaks_props": not caught.is_empty() or called > 0}
 
 
 func _throw_pole() -> bool:
@@ -5137,11 +5152,14 @@ func _throw_landing(f: float, held_s := -1.0) -> Dictionary:
 	var flat: Vector3
 	if p != null and p.trigger == Pattern.TRIGGER_LOB_SNAP:
 		var hold_time := held_s if held_s >= 0.0 else f * Weapons.STICKY_CHARGE_MAX
-		if hold_time < Weapons.STICKY_TAIL_HOLD_S:
+		var ride: bool = _knob("blast_ride")
+		if hold_time < (Weapons.RIDE_TAP_S if ride else Weapons.STICKY_TAIL_HOLD_S):
 			tail_drop = true
 			var pv: Vector3 = ctx.player.planar_velocity()
 			var tail_dir: Vector3 = -pv.normalized() if pv.length() > 0.5 else -_flat_aim()
 			flat = ctx.player.ball_position() + tail_dir * Weapons.STICKY_TAIL_OFFSET
+			if ride:
+				return {"point": flat + Vector3.DOWN * 0.6, "blocked": false, "tail_drop": true}
 		else:
 			var reach := AbilityState.Gauge.scaled(f, 0.0, p.range_m * ctx.tuning.mod("weapon_range"))
 			flat = ctx.player.ball_position() + _flat_aim() * reach
@@ -5184,12 +5202,16 @@ func _throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false) -> voi
 		damage *= Weapons.RAIN_DAMAGE / float(ability_lob)
 		radius *= Weapons.RAIN_RADIUS
 	var live_cap: int = int(p.max_live) if (p != null and int(p.max_live) > 0) else int(_knob("sticky_max_live"))
+	if sticky.waits:
+		live_cap = Sticky.WAIT_LIVE
 	devices.set_cap(Devices.STICKY, live_cap * count)
 	var scatter_r: float = ring if ability_lob > 1 else minf(ring * 0.55, 1.4)
 	for i in count:
 		var live: Array = sticky.live()
 		if live.size() >= devices.cap(Devices.STICKY):
-			_detonate(sticky.take(live[0]))
+			var oldest: Dictionary = sticky.take(live[0])
+			if not sticky.waits:
+				_detonate(oldest)
 		var spot := landing
 		if count > 1:
 			var angle := TAU * float(i) / float(count)
@@ -5199,7 +5221,12 @@ func _throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false) -> voi
 		thrown["_source"] = "weapon"
 		if snap_token > 0 and p != null and p.trigger == Pattern.TRIGGER_LOB_SNAP:
 			thrown["snap_mult"] = float(p.window_mult)
-			sticky.set_snap_cue(thrown, p.window_s, snap_token)
+			if sticky.waits:
+				weapon_driver.notify_lob_charge_gone(snap_token)
+			else:
+				sticky.set_snap_cue(thrown, p.window_s, snap_token)
+		if tail_drop and _knob("blast_ride"):
+			_detonate(sticky.take(thrown))
 	volleys += 1
 	last_shot = {"weapon_id": Weapons.STICKY_CHARGE, "from": origin, "to": landing, "point": landing,
 		"blocked": false, "bolts": count, "volley": volleys, "radius": radius, "tail_drop": tail_drop}
@@ -5216,6 +5243,8 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		damage *= float(charge.get("snap_mult", Weapons.STICKY_SNAP_MULT))
 		radius *= Weapons.STICKY_SNAP_RADIUS_MULT
 		knock *= Weapons.STICKY_SNAP_KNOCK_MULT
+	if _knob("blast_ride") and not charge.has("_kest_cast"):
+		damage *= Weapons.RIDE_DAMAGE
 	if _knob("sticky_grow"):
 		damage *= 1.0 + Weapons.GROW_PER_SECOND * minf(Weapons.GROW_MAX_SECONDS, _clock - float(charge.get("born", _clock)))
 	if bool(charge.get("relay_overclock", false)):
@@ -5279,6 +5308,9 @@ func _rocket_jump(at: Vector3) -> void:
 	var reach := away.length()
 	if reach > Weapons.ROCKET_REACH:
 		return
+	if _knob("blast_ride"):
+		_ride_blast(at)
+		return
 	var dir := (away.normalized() if reach > 0.01 else Vector3.ZERO) + Vector3.UP
 	dir = dir.normalized()
 	var speed := AbilityState.Gauge.scaled(1.0 - reach / Weapons.ROCKET_REACH, Weapons.ROCKET_MIN, Weapons.ROCKET_MAX)
@@ -5286,6 +5318,21 @@ func _rocket_jump(at: Vector3) -> void:
 	var gain := maxf(0.0, speed - v.dot(dir))
 	player.add_external_accel(dir * gain / get_physics_process_delta_time())
 	_rocket_left = AbilityState.floored(Weapons.ROCKET_COOLDOWN, rocket_cooldown_scale)
+	ctx.events.rocket_jumped.emit(at, speed)
+
+
+# The blast throws the ball on along its own way. It never takes speed.
+func _ride_blast(at: Vector3) -> void:
+	var player = ctx.player
+	var v: Vector3 = player.state.velocity
+	var flat: Vector3 = player.planar_velocity()
+	var way: Vector3 = flat.normalized() if flat.length() > 1.0 else _flat_aim()
+	var dir := (way + Vector3.UP * Weapons.RIDE_LIFT).normalized()
+	var along := v.dot(dir)
+	var speed := maxf(along, minf(Augments.LAUNCH_CEILING, maxf(Weapons.ROCKET_MIN, along + Weapons.RIDE_PUSH)))
+	player.add_external_accel(dir * (speed - along) / get_physics_process_delta_time())
+	player.keep_chain()
+	_rocket_left = AbilityState.floored(Weapons.RIDE_COOLDOWN, rocket_cooldown_scale)
 	ctx.events.rocket_jumped.emit(at, speed)
 
 
