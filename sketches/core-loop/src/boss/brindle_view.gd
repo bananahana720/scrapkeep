@@ -1,7 +1,5 @@
 extends Node
 
-const ClearViewProps := preload("res://src/world/clear_view_props.gd")
-
 # Run after frame_pod and the victory dolly. An unobstructed spring end is
 # insufficient when the whole arm has crossed a plate, or starts inside one.
 var rout := false
@@ -32,13 +30,6 @@ func bind(arena, player, ship: Node3D) -> void:
 			guard(child)
 			for brace in child.find_children("*", "MeshInstance3D", true, false):
 				guard(brace)
-		elif child is MeshInstance3D and child.name.begins_with("VentNozzle_"):
-			# The decorative riser has no collider. Seat its lip below the
-			# ball centre, keeping the full width of the outlet and flange.
-			var bounds: AABB = child.get_aabb()
-			child.scale.y = 0.8 / bounds.size.y
-			child.global_position.y = arena.ground(child.global_position) - bounds.position.y * child.scale.y
-			ClearViewProps.mark(child)
 		elif child.name.begins_with("KickerWedge"):
 			for shell in child.find_children("*", "MeshInstance3D", true, false):
 				guard(shell)

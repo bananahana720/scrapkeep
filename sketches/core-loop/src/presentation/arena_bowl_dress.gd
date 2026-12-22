@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Props := preload("res://src/core/craft_prop_meshes.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -186,6 +187,13 @@ static func build(arena: Node3D) -> Node3D:
 
 
 static func bind_yard(arena: Node3D) -> BowlLighting:
+	# The decorative riser has no collider. Seat its lip below the
+	# ball centre, keeping the full width of the outlet and flange.
+	for post: MeshInstance3D in arena.find_children("VentNozzle_*", "MeshInstance3D", false, false):
+		var bounds := post.get_aabb()
+		post.scale.y = 0.8 / bounds.size.y
+		post.global_position.y = arena.ground(post.global_position) - bounds.position.y * post.scale.y
+		ClearViewProps.mark(post)
 	var events = arena.get_parent().get("events") if arena.get_parent() != null else null
 	var yard = arena.get_node_or_null("ArenaBowlDress/FleetYard")
 	if yard != null:

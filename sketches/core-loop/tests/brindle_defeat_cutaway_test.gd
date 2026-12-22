@@ -1,5 +1,6 @@
 extends SceneTree
 
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const View := preload("res://src/boss/brindle_view.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -39,7 +40,7 @@ func _run() -> void:
 		clear = clear and height > 0.5 and height < 1.0
 		for i in post.mesh.get_surface_count():
 			var paint := post.get_active_material(i) as ShaderMaterial
-			clear = clear and paint != null and paint.shader == View.ClearViewProps.PAINT
+			clear = clear and paint != null and paint.shader == ClearViewProps.PAINT
 	_t.check("all four valve lips stay below the rolling centre and fade on the sightline", clear)
 	var ship = boss.ship
 	var hull := ship.model.find_child("Hull", true, false) as MeshInstance3D
