@@ -322,8 +322,8 @@ func strikes_in() -> float:
 	return maxf(0.0, warn_seconds - _t) if phase == Phase.WARN else 0.0
 
 
-func ready_to_strike() -> bool:
-	return phase == Phase.ROAM and _rest <= 0.0 and not stunned() and not recovering() and _knocked_speed() < 1.0 and is_on_floor()
+func ready_to_strike(soon := 0.0) -> bool:
+	return phase == Phase.ROAM and _rest <= soon and not stunned() and not recovering() and _knocked_speed() < 1.0 and is_on_floor()
 
 
 func is_bounty() -> bool:

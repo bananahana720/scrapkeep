@@ -672,8 +672,8 @@ func strikes_in() -> float:
 	return maxf(0.0, WINDUP - _clock) if state == State.WINDUP else 0.0
 
 
-func ready_to_strike() -> bool:
-	return state == State.CHASE and _rest <= 0.0 and _knocked_speed() < 1.0 and is_on_floor()
+func ready_to_strike(soon := 0.0) -> bool:
+	return state == State.CHASE and _rest <= soon and _knocked_speed() < 1.0 and is_on_floor()
 
 
 func _led_aim(lead: float, before := 0.0) -> Vector3:

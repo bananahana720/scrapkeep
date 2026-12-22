@@ -5,7 +5,7 @@ extends RefCounted
 # because the longest arm would otherwise always be first.
 # AttackBudget and LandingBook still decide whether anybody may strike at all.
 #
-# A unit that takes turns has strike_point(), strikes_in(), ready_to_strike(), telegraph() and attack_range.
+# A unit that takes turns has strike_point(), strikes_in(), ready_to_strike(soon), telegraph() and attack_range.
 
 const BallSense := preload("res://src/combat/ball_sense.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
@@ -19,6 +19,8 @@ const ROUND_STRIKE := [-0.1, 0.1, 0.3]
 # A pack that has not struck for this long meets the ball anew and picks an opener.
 const ANEW_S := 3.0
 const OPENER_S := 2.5
+# Whoever has rested by then may open too: a pack that arrives together is ready together.
+const SOON_S := 0.3
 const FAST_MPS := 11.0
 # Whoever stops a blow gets this long before the next one starts, and sees the others jolt.
 const FELT_S := 0.4
@@ -191,7 +193,7 @@ static func _pick_opener(mind: Dictionary, unit: Node3D, pack: int, target) -> i
 
 # The ball is on its way past, and near enough to be reached when it is.
 static func _can_open(unit: Node3D, target) -> bool:
-	if not unit.ready_to_strike():
+	if not unit.ready_to_strike(SOON_S):
 		return false
 	var ball := BallSense.of(target, unit.global_position, unit.radius)
 	return ball.coming() and ball.gap < float(unit.attack_range)

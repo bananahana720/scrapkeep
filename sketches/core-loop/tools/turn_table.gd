@@ -28,6 +28,8 @@ var _game
 var _yard
 var _hurt := 0.0
 var _caught := 0
+var _by := {}
+var _met := 0
 # One entry for each warning: the enemy, its name, when, and the mark as it was last seen.
 var _open := {}
 var _done: Array[String] = []
@@ -54,7 +56,12 @@ func _run() -> void:
 		await physics_frame
 		_yard = Yard.open(_game)
 	_game.player.source = Intent.Scripted.new()
-	_game.events.player_hit.connect(func(amount, _source): _hurt += amount)
+	_game.events.player_hit.connect(func(amount, source):
+		_hurt += amount
+		_by[source] = _by.get(source, 0.0) + amount)
+	# A lunging chaser that meets the ball throws it far and dies of it, so those rolls are counted apart.
+	_game.events.enemy_struck.connect(func(enemy, kind, _force):
+		_met += int(kind == "ram" and enemy.has_method("state_name") and enemy.state_name() == "lunge"))
 	_game.events.hold_started.connect(func(_kind, _at): _caught += 1)
 	print("turn | way | speed | side | who | starts s | ball off m | ball m/s | strikes after s | line is in the mark, s from the strike | came of it")
 	for way in _only("--way=", WAYS):
@@ -78,12 +85,15 @@ func _roll(way: String, speed: float, side: float) -> void:
 	while _yard.pack.is_empty():
 		await physics_frame
 	_game.run.set_max_hp(9999.0)
-	for i in 30:
+	# Everybody rests a moment after arriving.
+	for i in roundi(1.6 * Engine.physics_ticks_per_second):
 		await physics_frame
 	var mid: Vector2 = YardMap.MIDDLE
 	player.reset_to(_game.ctx.terrain.drop_point(mid.x + side, mid.y - RUN_UP, 1.0), Vector3.BACK * speed)
 	_hurt = 0.0
 	_caught = 0
+	_by.clear()
+	_met = 0
 	_most = 0
 	_most_marks = 0
 	_turn_at = INF
@@ -118,8 +128,8 @@ func _roll(way: String, speed: float, side: float) -> void:
 	if not "short" in OS.get_cmdline_user_args():
 		for line in _done:
 			print("turn | " + line)
-	print("roll | %s | hurt %.0f | caught %d | warnings %d | most at once %d | marks at once %d | turns %d | order %s" % [
-		label, _hurt, _caught, _done.size(), _most, _most_marks, _turns, _order()])
+	print("roll | %s | hurt %.0f | caught %d | warnings %d | most at once %d | marks at once %d | turns %d | rams on a lunge %d | hurt by %s | order %s" % [
+		label, _hurt, _caught, _done.size(), _most, _most_marks, _turns, _met, _by, _order()])
 	_yard.pack.clear()
 	_game.flow.retry_stage()
 
@@ -185,7 +195,7 @@ func _look(label: String, now: float) -> void:
 		if not is_instance_valid(enemy) or enemy.is_dead():
 			continue
 		var id: int = enemy.get_instance_id()
-		var state: String = enemy.state_name()
+		var state: String = enemy.state_name() if enemy.has_method("state_name") else ""
 		var starts := state in ["warn", "windup"]
 		warning += int(starts)
 		if starts and not _open.has(id):

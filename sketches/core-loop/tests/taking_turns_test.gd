@@ -29,6 +29,8 @@ const WARNS := ["windup", "warn"]
 var _t := T.new("taking_turns_test")
 var _game
 var _yard
+# Parts begun and not ended: a script error ends one in the middle, and nothing else would tell.
+var _begun := 0
 
 
 func _initialize() -> void:
@@ -42,15 +44,24 @@ func _run() -> void:
 		for hz in [60, 90, 120]:
 			if _asked(str(hz)):
 				Engine.physics_ticks_per_second = hz
+				_begun += 1
 				await _rolls(row, hz)
 		Engine.physics_ticks_per_second = hz_before
 		if _asked("order"):
+			_begun += 1
 			await _order(row)
 		if row == "run_down" and _asked("ram"):
+			_begun += 1
 			await _ram()
 		_game.free()
 		await process_frame
+	_t.eq("every part ran to its end", _begun, 0)
 	quit(_t.verdict())
+
+
+# A lobber has no name for what it does.
+static func _state(enemy: Node3D) -> String:
+	return enemy.state_name() if enemy.has_method("state_name") else ""
 
 
 func _asked(part: String) -> bool:
@@ -76,7 +87,8 @@ func _again(retries: int) -> Array:
 	while _yard.pack.is_empty():
 		await physics_frame
 	_game.run.set_max_hp(9999.0)
-	for i in 20:
+	# Everybody rests a moment after arriving.
+	for i in roundi(1.6 * Engine.physics_ticks_per_second):
 		await physics_frame
 	PackMind.begin_stage(7, 1, retries)
 	SideStep.begin_stage(7, 1, retries)
@@ -104,7 +116,7 @@ func _roll(retries: int, side := 0.0) -> Dictionary:
 			if not is_instance_valid(enemy) or enemy.is_dead():
 				continue
 			var id: int = enemy.get_instance_id()
-			var state: String = enemy.state_name()
+			var state := _state(enemy)
 			if T.plant_active("--plant-no-crouch") and "aside" in enemy:
 				enemy.aside.gather = 0.0
 			if state == "gather":
@@ -148,6 +160,7 @@ func _rolls(row: String, hz: int) -> void:
 	_t.check(label + "a mark stays where it appeared", moved < 0.01, "%.2f m" % moved)
 	if row != "trio":
 		_t.check(label + "a chaser is down for 0.3 s before its mark", low > 0.28, "%.2f s" % low)
+	_begun -= 1
 
 
 func _order(row: String) -> void:
@@ -157,6 +170,7 @@ func _order(row: String) -> void:
 	print("taking_turns %s orders: %s" % [row, orders])
 	_t.eq(row + ": the same try gets the same order", orders[0], orders[1])
 	_t.check(row + ": another try gets another order", orders.slice(2).any(func(order): return order != orders[0]), str(orders))
+	_begun -= 1
 
 
 # A slow ball drives into the chaser that has just gone down.
@@ -175,7 +189,7 @@ func _ram() -> void:
 			await physics_frame
 			if hit == null:
 				for enemy in pack:
-					if is_instance_valid(enemy) and not enemy.is_dead() and enemy.state_name() == "gather":
+					if is_instance_valid(enemy) and not enemy.is_dead() and _state(enemy) == "gather":
 						hit = enemy
 				if hit != null:
 					_game.combat.strike(hit, "ram", 6.0)
@@ -187,7 +201,7 @@ func _ram() -> void:
 				if is_instance_valid(enemy) and enemy != hit and enemy.reaction_pivot != null and enemy.reaction_pivot.basis.get_euler().length() > deg_to_rad(8.0):
 					jolted[enemy.get_instance_id()] = true
 			struck_back = struck_back or (i < at + hz and is_instance_valid(hit) and not hit.is_dead() and hit.telegraph() != null)
-			var next := pack.any(func(enemy): return is_instance_valid(enemy) and not enemy.is_dead() and enemy != hit and enemy.state_name() in WARNS + ["gather"])
+			var next := pack.any(func(enemy): return is_instance_valid(enemy) and not enemy.is_dead() and enemy != hit and _state(enemy) in WARNS + ["gather"])
 			if next:
 				soonest = minf(soonest, (i - at) / float(hz))
 				break
@@ -195,3 +209,4 @@ func _ram() -> void:
 	_t.check("a ram on the one that is down takes its blow away", stopped == 4, "%d of 4" % stopped)
 	_t.check("a stopped blow buys 0.4 s without another", soonest >= PackMind.FELT_S - 0.02 and soonest < 3.0, "%.2f s" % soonest)
 	_t.check("and the others jolt", jolted.size() >= 4, "%d" % jolted.size())
+	_begun -= 1
