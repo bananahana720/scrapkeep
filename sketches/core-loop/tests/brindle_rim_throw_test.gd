@@ -1,6 +1,7 @@
 extends SceneTree
 
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -31,6 +32,7 @@ const MAX_Y_REL := 20.0
 const MAX_R := Arena.BANK_R + 1.5
 const PRESS := 25.0
 
+# PLANT --plant-unscaled-hit -> [90 Hz crane lands on a stopped bare ball]
 # PLANT --plant-late-paint -> [90 Hz crane clears the entire strip at 14 m/s]
 # PLANT --plant-early-bank -> [90 Hz overlapping bank burns wait for landing and share one hit]
 var _t := T.new("brindle_rim_throw_test")
@@ -359,7 +361,7 @@ func _run() -> void:
 		"hit=%s hit_delta=%.5f max_spd=%.1f (<= %.0f) max_y=%.1f (<= %.0f) max_r=%.1f escaped=%s"
 			% [r_end["ok"], r_end["hit_delta"], r_end["max_spd"], MAX_SPEED, r_end["max_y_rel"], MAX_Y_REL, r_end["max_r"], r_end["escaped"]])
 	_t.check("charge hit across hit-stop end deals full damage, limits the moving shove and clears the exception",
-		r_end["ok"] and r_end["delta_ok"] and r_end["dmg"] >= DamageRule.marked() - 0.01
+		r_end["ok"] and r_end["delta_ok"] and r_end["dmg"] >= DamageRule.marked(Worlds.BOSSES.brindle.big_hit) - 0.01
 			and r_end["post_lat_v"] > 0.5 and r_end["post_lat_v"] <= DamageRule.KEEP_SIDE * 10.0 + 0.2
 			and r_end["post_up_v"] > 0.5 and r_end["post_up_v"] <= DamageRule.KEEP_LIFT + 0.2
 			and r_end["exc_on_hit"] and r_end["exc_cleared"],
@@ -428,6 +430,9 @@ func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
 	var source: String = ["", "crane", "brindle_slag", "brindle_charge"][phase]
 	var at: Vector3 = _boss.arena.point_at(0.4, 18.5, 1.0)
 	var mark
+	var scale_hook: Callable = _game.run.fight_scale_hook
+	if hz == 90 and phase == 1 and not cruise and not armored and T.plant_active("--plant-unscaled-hit"):
+		_game.run.fight_scale_hook = Callable()
 	var drive := Vector3.RIGHT * 14.1 if cruise else Vector3.ZERO
 	# A spill pickup on contact can grant a hull upgrade, raising both
 	# current and maximum health. Compare missing health across the hit.
@@ -453,11 +458,12 @@ func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
 				break
 		elif not _hits.is_empty() or mark.is_done():
 			break
+	_game.run.fight_scale_hook = scale_hook
 	var cost: float = _game.run.max_hp - _game.run.hp - missing
 	var landed: bool = not _hits.is_empty() and _hits[0].source == source
 	var valid: bool = mark != null and mark.warn_seconds >= 0.9
 	var share := 1.0 - DamageRule.ARMOUR_SHARE if armored else 1.0
-	var expected: float = DamageRule.marked() * share * (1.0 - _game.run.mitigation if _game.run.armor_mode else 1.0)
+	var expected: float = DamageRule.marked(Worlds.BOSSES.brindle.big_hit) * share * (1.0 - _game.run.mitigation if _game.run.armor_mode else 1.0)
 	valid = valid and landed and is_equal_approx(cost, expected)
 	if cruise and mark != null and phase != 2:
 		_cross(hz, mark, source)
