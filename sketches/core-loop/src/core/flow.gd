@@ -940,10 +940,13 @@ func can_replay_final_stage() -> bool:
 	return boss_active and ctx.run.has_stage_start(final_stage())
 
 
+# A boss, or a Warden that has woken.
+func big_fight_on() -> bool:
+	return state == BOSS or (state in [STAGE, BEACON] and sealed and _engaged and is_instance_valid(warden))
+
+
 func _fight_gap() -> Dictionary:
-	if state == BOSS or (state in [STAGE, BEACON] and sealed and _engaged and is_instance_valid(warden)):
-		return _arrival
-	return {}
+	return _arrival if big_fight_on() else {}
 
 
 func _met(who: String, plating: float) -> Dictionary:
@@ -1063,7 +1066,7 @@ func physics_step(delta: float) -> void:
 	if _pick_on_stop and _pulled_up():
 		show_start_card()
 		return
-	ctx.run.advance(delta, ctx.player.speed_tier() >= SpeedTier.CRUISE)
+	ctx.run.advance(delta, ctx.player.speed_tier() >= SpeedTier.CRUISE, big_fight_on())
 	if state == BEACON or state == GATES or state == LAUNCH:
 		_read_boss_ahead()
 	if state == GATES or state == LAUNCH:

@@ -114,7 +114,7 @@ func _run() -> void:
 		_t.near("default stage %d chaser hit" % stage, got, DamageRule.ordinary(LandingBook.hit_share(stage)))
 	# Mobs: stage 1 triples, stage 3 does not.
 	ChallengeDials.set_overrides({"mobs.damage_by_stage": [3, 1, 1, 1, 1, 1], "warden.slag_damage_by_stage": [3, 1, 1, 1, 1, 1]})
-	for hit in [["chaser", 1], ["chaser", 3], ["warden", 1], ["warden", 3]]:
+	for hit in [["chaser", 1], ["chaser", 3]]:
 		var stage: int = hit[1]
 		_game.run.stage = stage
 		_hits.clear()

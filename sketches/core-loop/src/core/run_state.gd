@@ -77,6 +77,7 @@ var _tallies := {}
 var _seen_wardens := {}
 var stage_time := 0.0
 var since_damage := 99.0
+var _big_hit_wait := 0.0
 var retries := 0
 var over := false
 var bot_driven := false
@@ -244,6 +245,7 @@ func begin(chosen_class: Resource) -> void:
 		_tallies[key] = 0
 	stage_time = 0.0
 	since_damage = 99.0
+	_big_hit_wait = 0.0
 	retries = 0
 	over = false
 	anomalies.clear()
@@ -292,7 +294,7 @@ func base_max_hp() -> float:
 	return base
 
 
-func advance(delta: float, rolling := true) -> void:
+func advance(delta: float, rolling := true, big_fight := false) -> void:
 	if not alive():
 		return
 	run_time += delta
@@ -300,8 +302,10 @@ func advance(delta: float, rolling := true) -> void:
 	escape_window_left = maxf(0.0, escape_window_left - maxf(0.0, delta))
 	consumable_grace_left = maxf(0.0, consumable_grace_left - maxf(0.0, delta))
 	since_damage += delta
+	_big_hit_wait = maxf(0.0, _big_hit_wait - delta)
 	if since_damage > REGEN_DELAY * ChallengeDials.f("pilot.regen_delay_mult") and hp < max_hp and (rolling or not regen_needs_roll()):
-		hp = minf(max_hp, hp + REGEN_RATE * ChallengeDials.f("pilot.regen_rate_mult") * delta)
+		var share := DamageRule.FIGHT_MEND_SHARE if big_fight else 1.0
+		hp = minf(max_hp, hp + REGEN_RATE * share * ChallengeDials.f("pilot.regen_rate_mult") * delta)
 
 
 func regen_needs_roll() -> bool:
@@ -687,10 +691,31 @@ func heal(amount: float) -> void:
 		hp = minf(max_hp, hp + amount)
 
 
+# A piece knocked off a Warden or boss: attacking is how you heal.
+func mend_piece() -> void:
+	heal(max_hp * DamageRule.PIECE_MEND_SHARE)
+
+
+func big_hit_open() -> bool:
+	return _big_hit_wait <= 0.0001
+
+
+# Takes the one big-hit slot. False means another landed too recently, and the
+# caller drops this one whole: no damage, no shove.
+func claim_big_hit() -> bool:
+	if not big_hit_open():
+		return false
+	_big_hit_wait = DamageRule.BIG_HIT_GAP_S
+	return true
+
+
 # A boss's or machine's marked blow. `scale` is for a harder run or a glancing
-# touch; armour, parts and pilots still apply.
-func big_hit(source: String, scale := 1.0) -> void:
+# touch; armour, parts and pilots still apply. False when the blow was refused.
+func big_hit(source: String, scale := 1.0) -> bool:
+	if not claim_big_hit():
+		return false
 	damage(DamageRule.marked(scale), source)
+	return true
 
 
 func damage(amount: float, source: String) -> void:
@@ -1218,6 +1243,7 @@ func restore() -> void:
 	_parts_ref.bind_run(self)
 	stage_time = 0.0
 	since_damage = 99.0
+	_big_hit_wait = 0.0
 	retries += 1
 	over = false
 	if armor_mode:
@@ -1614,6 +1640,7 @@ func from_entrance_doc(doc) -> bool:
 	over = false
 	stage_time = 0.0
 	since_damage = 99.0
+	_big_hit_wait = 0.0
 	_stage_starts = {}
 	part_offers = doc.get("part_offers", {}).duplicate()
 	pocket_draw_cache = PocketDraw.from_doc(doc.pocket_draw_cache) if doc.has("pocket_draw_cache") else {}

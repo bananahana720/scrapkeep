@@ -397,6 +397,7 @@ var ally_husks
 var last_player_hit := {}
 var _hit_attack := ""
 var _hit_big := 0.0
+var _hit_from := Vector3.INF
 var last_impact := {}
 var _cloud := {}
 var _sentry := {}
@@ -874,7 +875,9 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 	if "landed_attack" in enemy:
 		enemy.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_attack = String(enemy.landed_attack))
 	if "big_scale" in enemy:
-		enemy.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_big = enemy.big_scale)
+		enemy.hit_player.connect(func(_amount: float, _shove: Vector3):
+			_hit_big = enemy.big_scale
+			_hit_from = enemy.global_position if enemy.big_scale > 0.0 else Vector3.INF)
 	enemy.hit_player.connect(_on_player_hit.bind(kind))
 	if enemy.has_signal("counter_hit"):
 		enemy.counter_hit.connect(_on_player_hit.bind("warden_counter"))
@@ -5700,18 +5703,20 @@ func _on_launched_off(velocity: Vector3) -> void:
 func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	var attack := _hit_attack
 	var big := _hit_big
+	var from := _hit_from
 	_hit_attack = ""
 	_hit_big = 0.0
+	_hit_from = Vector3.INF
 	if not ctx.flow.in_play():
 		return
 	if ctx.run != null and ctx.run.consumable_grace_active():
+		return
+	if big > 0.0 and ctx.run != null and not ctx.run.claim_big_hit():
 		return
 	# Nothing is a pull or a lure, which shoves and costs nothing. Anything else
 	# costs what the damage rule says, whatever number the attacker carries.
 	if amount > 0.0:
 		amount = DamageRule.marked(big) if big > 0.0 else DamageRule.ordinary(LandingBook.hit_share(ctx.run.stage))
-		if source == "warden" and big == 0.0:
-			amount *= ChallengeDials.stage_mult("warden.slag_damage", ctx.run.stage)
 	if source not in ["warden", "warden_counter", "vault"]:
 		var director = _director()
 		if director != null:
@@ -5725,7 +5730,10 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 			if armor_mult < 1.0:
 				amount *= armor_mult
 				shove *= 0.35
-	last_player_hit = {"from": ctx.player.ball_position() - shove, "shove": shove, "source": source, "frame": Engine.get_physics_frames(), "attack": attack}
+	# A blow that does not push still has a side it came from.
+	if from == Vector3.INF or not shove.is_zero_approx():
+		from = ctx.player.ball_position() - shove
+	last_player_hit = {"from": from, "shove": shove, "source": source, "frame": Engine.get_physics_frames(), "attack": attack}
 	var riding: bool = ultimate != null and ultimate.active()
 	if amount > 0.0:
 		LandingBook.landed()
@@ -5734,6 +5742,8 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 		_charge_assist("hull")
 	if ctx.calm or riding:
 		return
+	if big > 0.0:
+		shove = DamageRule.shove(ctx.player.state.velocity, shove)
 	ctx.player.crowd_control("knock", shove / get_physics_process_delta_time())
 
 

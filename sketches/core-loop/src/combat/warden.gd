@@ -14,6 +14,7 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const HotFloor := preload("res://src/combat/hot_floor.gd")
 
 signal counter_hit(amount: float, shove: Vector3)
 
@@ -42,7 +43,6 @@ const SLAG_LENGTH := 14.0
 const SLAG_WIDTH := 4.0
 const SLAG_SECONDS := 6.0
 const SLAG_WARN := 1.0
-const SLAG_DAMAGE := 4.0
 const MELTDOWN_SEAR_SHARE := 0.60
 const MELTDOWN_SEAR_MAX := 600
 const MELTDOWN_JET_LENGTH := 32.0
@@ -132,7 +132,7 @@ var _armed := 0.0
 var _judged := 0
 var _guard_scatter_frame := -1
 var _guard_paid_scatters := 0
-var _slag_burn := 0.0
+var _slag_floor := HotFloor.new()
 var _lens_clock := 0.0
 var _mount_clock := 0.0
 var _frozen_tick := -1
@@ -392,42 +392,24 @@ func _step_slag(delta: float) -> void:
 			if is_instance_valid(lane["node"]):
 				lane["node"].queue_free()
 			slag_lanes.erase(lane)
-	if slag_lanes.is_empty() or staggered() or target == null:
-		_slag_burn = 0.0
-		return
-	var ball_state = target.get("state")
+	var ball_state = target.get("state") if target != null and not staggered() and not slag_lanes.is_empty() else null
 	if ball_state != null and not ball_state.on_floor() and fleet != null and _over_slag(_ball()):
 		fleet.discover("slag_hop", _ball())
-	if ball_state == null or not ball_state.on_floor() or not _slag_burns(_ball()):
-		_slag_burn = 0.0
-		return
-	_slag_burn += SLAG_DAMAGE * delta
-	if _slag_burn >= SLAG_DAMAGE:
-		_slag_burn -= SLAG_DAMAGE
+	var touching: bool = ball_state != null and ball_state.on_floor() and _slag_burns(_ball())
+	if _slag_floor.step(delta, touching):
 		_meltdown_sear(_ball())
-		hit_player.emit(SLAG_DAMAGE, Vector3.ZERO)
+		deal_big_hit(Vector3.ZERO, ChallengeDials.stage_mult("warden.slag_damage", stage))
 
 
 func _meltdown_sear(ball: Vector3) -> void:
 	if variant != "meltdown" or fleet == null or fleet.ctx == null or target == null:
 		return
-	if _ball_cruising():
-		return
 	var run = fleet.ctx.get("run")
-	if run == null or not run.armor_mode or run.mass < 1.0:
+	if run == null or not run.armor_mode or run.mass < 1.0 or not run.big_hit_open():
 		return
 	var sear := clampi(int(round(run.mass * MELTDOWN_SEAR_SHARE)), 0, MELTDOWN_SEAR_MAX)
 	if sear > 0:
 		run.lose_scrap(sear, ball, "warden")
-
-
-func _ball_cruising() -> bool:
-	if target == null:
-		return false
-	var tuning = target.get("tuning")
-	if tuning == null or not target.has_method("planar_velocity"):
-		return false
-	return target.planar_velocity().length() >= tuning.f("cruise")
 
 
 func _is_mounted_dam() -> bool:
@@ -485,7 +467,7 @@ func _step_splash(delta: float, inside: bool) -> void:
 		_emit_ring_phase(_splash_instance, "W01", PHASE_STRIKE, 1.0, _splash_ring)
 		_splash_phase = PHASE_STRIKE
 		var ball := _ball()
-		if _splash_ring.contains(ball) and not _ball_cruising():
+		if _splash_ring.contains(ball):
 			_meltdown_sear(ball)
 			var mult := MELTDOWN_OVERHEAT_MULT if _splash_overheat else 1.0
 			deal_big_hit(Vector3.ZERO, ChallengeDials.stage_mult("warden.pulse_damage", stage) * mult)
@@ -952,7 +934,8 @@ func _pulse() -> void:
 	var ring := telegraph()
 	last_pulse_lifted = ring != null and ring.contains(ball)
 	if last_pulse_lifted:
-		target.crowd_control("warden_pulse", Vector3.UP * PULSE_LIFT / get_physics_process_delta_time())
+		var lift := DamageRule.shove(target.state.velocity, Vector3.UP * PULSE_LIFT)
+		target.crowd_control("warden_pulse", lift / get_physics_process_delta_time())
 	if is_instance_valid(_core_ring) and not _dead:
 		_strike_frames = STRIKE_FRAMES
 	if is_instance_valid(_core_ring) and _core_ring.contains(ball):
@@ -1243,6 +1226,8 @@ func _apply_posture(result: Dictionary) -> void:
 	var chunks_before: int = _posture.chunks
 	_posture.apply(result, Engine.get_physics_frames())
 	if _posture.chunks < chunks_before:
+		if fleet != null and fleet.ctx != null and fleet.ctx.get("run") != null:
+			fleet.ctx.run.mend_piece()
 		_discharge.burst(CoreDischarge.Beat.BREAK)
 		_armed = float(result["dealt"])
 		if fleet != null:
