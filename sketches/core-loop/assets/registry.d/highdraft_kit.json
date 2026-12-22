@@ -1,0 +1,108 @@
+{
+ "assets": [
+  {
+   "id": "hd_canvas_edge",
+   "path": "res://assets/models/world_three/hd_canvas_edge.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 canvas sheet edge)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_canvas_edge.py",
+    "note": "20 x 2.5 m tileable laced sailcloth sheet edge with rolled hem, bronze grommets, lacing rope, ash spar, and drop valance."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
+   "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze) so world-space PBR surfaces map accurately."
+  },
+  {
+   "id": "hd_canvas_edge_lod1",
+   "path": "res://assets/models/world_three/hd_canvas_edge_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 canvas sheet edge far LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_canvas_edge.py",
+    "note": "Far LOD1 (40%) of hd_canvas_edge for 300 m visibility."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
+   "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze)."
+  },
+  {
+   "id": "hd_mast",
+   "path": "res://assets/models/world_three/hd_mast.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 suspension mast)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_mast.py",
+    "note": "35 m tapered pale-ash mast with rope whippings, cross-trees, 4 guy stays with bronze shackles, pennant, and caged Lamp beacon."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
+   "exception_why": "Uses canvas, deck, rope, and emissive Lamp slots (4 draws)."
+  },
+  {
+   "id": "hd_mast_lod1",
+   "path": "res://assets/models/world_three/hd_mast_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 suspension mast far LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_mast.py",
+    "note": "Far LOD1 (45%) of hd_mast for 300 m visibility."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
+   "exception_why": "Uses canvas, deck, rope, and emissive Lamp slots (4 draws)."
+  },
+  {
+   "id": "hd_cradle",
+   "path": "res://assets/models/world_three/hd_cradle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 Crown thrower cradle)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_cradle.py",
+    "note": "28 x 10 m sprung thrower cradle with Arm node pivoted on horizontal +X axle (0, 2.85, 0) and big caged amber Lamp node."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 6},
+   "exception_why": "Separate Base (4 mats), moving Arm (1 mat bronze), and Lamp (1 mat lamp) = 6 draws."
+  },
+  {
+   "id": "hd_cradle_lod1",
+   "path": "res://assets/models/world_three/hd_cradle_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 Crown thrower cradle far LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_cradle.py",
+    "note": "Far LOD1 (45%) of hd_cradle for 300 m visibility."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 6},
+   "exception_why": "Separate Base (4 mats), moving Arm (1 mat bronze), and Lamp (1 mat lamp) = 6 draws."
+  },
+  {
+   "id": "hd_needle",
+   "path": "res://assets/models/world_three/hd_needle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 Crown lightning needle)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_needle.py",
+    "note": "3 x 26 m lightning collector needle with Base footing, hinged Bend node pivoted at (0, 0.95, 0), and Lamp live/dead material switch."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
+   "exception_why": "Separate Base (deck+bronze), hinged Bend (bronze), and switchable Lamp (lamp) = 4 draws."
+  },
+  {
+   "id": "hd_needle_lod1",
+   "path": "res://assets/models/world_three/hd_needle_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 Crown lightning needle far LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_needle.py",
+    "note": "Far LOD1 (45%) of hd_needle for 300 m visibility."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
+   "exception_why": "Separate Base (deck+bronze), hinged Bend (bronze), and switchable Lamp (lamp) = 4 draws."
+  }
+ ]
+}
