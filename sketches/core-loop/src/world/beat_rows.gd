@@ -31,7 +31,7 @@ const ROWS := {
 	],
 	"park_crown": [
 		{"id": "opening", "after_s": 2.2, "always": true},
-		{"id": "needle_yard", "at": Vector2(0, -200)},
+		{"id": "yard_thrower", "at": Vector2(0, -77)},
 	],
 }
 
