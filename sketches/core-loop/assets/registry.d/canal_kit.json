@@ -463,6 +463,84 @@
    "tris": 1668
   },
   {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      4.0,
+      0.3
+     ],
+     "name": "lining",
+     "node": "CanalLining",
+     "shape": "box",
+     "size": [
+      46.0,
+      8.0,
+      0.6
+     ]
+    }
+   ],
+   "draws": 3,
+   "id": "canal_lining",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "CanalLining"
+   ],
+   "path": "res://assets/models/world_one/canal_lining.glb",
+   "pivot": "floor, middle of the face; face towards -z, 0.6 m deep",
+   "provenance": {
+    "note": "46 x 8 m of poured slabs with joints, one level water line, grass, weep stains and one sunk cracked slab",
+    "recipe": "tools/blender/world_one/canal_lining.py"
+   },
+   "ships": true,
+   "size_m": [
+    45.96,
+    8.91,
+    1.14
+   ],
+   "tris": 6864
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      4.0,
+      0.3
+     ],
+     "name": "lining",
+     "node": "CanalLining",
+     "shape": "box",
+     "size": [
+      46.0,
+      8.0,
+      0.6
+     ]
+    }
+   ],
+   "draws": 3,
+   "id": "canal_lining_b",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "CanalLining"
+   ],
+   "path": "res://assets/models/world_one/canal_lining_b.glb",
+   "pivot": "floor, middle of the face; face towards -z, 0.6 m deep",
+   "provenance": {
+    "note": "The same lining with other joints and no sunk slab, to alternate with canal_lining",
+    "recipe": "tools/blender/world_one/canal_lining.py"
+   },
+   "ships": true,
+   "size_m": [
+    46.37,
+    8.64,
+    0.86
+   ],
+   "tris": 7192
+  },
+  {
    "class": "landmark",
    "collision_boxes": [
     {
