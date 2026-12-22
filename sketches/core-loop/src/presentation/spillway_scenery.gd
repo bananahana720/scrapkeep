@@ -10,6 +10,7 @@ const Spillway := preload("res://src/world/map_spillway.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const PROP_SHADER_PATH := "res://assets/materials/wog_signal.gdshader"
@@ -702,7 +703,7 @@ static func _dress_park_row_node(row_node: Node) -> void:
 	row_node.set_meta("w1_pbr_dressed", true)
 	var row_lower := String(row_node.name).to_lower()
 	var recipe: String = row_node.get_meta("park_recipe", "")
-	if FIELD_MATERIALS.has(recipe):
+	if FIELD_MATERIALS.has(recipe) and not ParkRecipes.has_anchor_visual_override(recipe):
 		for view in row_node.get_children():
 			if view is MultiMeshInstance3D:
 				view.material_override = FIELD_MATERIALS[recipe]
