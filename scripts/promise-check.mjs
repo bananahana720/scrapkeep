@@ -181,6 +181,8 @@ const PARK_TABLE_ALIASES = {
   park_rows: ["park_rows", "ParkSites", "in_clear_view", "talus_mesa"],
   wear_rows: ["wear_rows"],
   cable_rows: ["cable_rows"],
+  chute_rows: ["chute_rows", "flume_chute", "trough"],
+  domino_rows: ["domino_rows", "domino_fall", "domino_run", "domino_view"],
   district_rows: ["district_rows", "DistrictGrade"],
   approach: ["approach", "far_card"],
 };

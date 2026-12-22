@@ -606,15 +606,19 @@ func _host_set_pieces(stage: int, map) -> void:
 		return
 	var park: Dictionary = map.park
 	var ground: Callable = terrain.ground_callable(stage)
+	var presentation = ctx.root.get("presentation")
+	var dress := Callable()
+	if ParkTerrain.draw_regions and presentation != null:
+		dress = presentation.w1_material
 	for row in park.get("chute_rows", []):
 		var chute := FlumeChute.new()
 		ctx.root.add_child(chute)
-		chute.setup(row, ground, _ensure_destructibles(map), ParkTerrain.draw_regions)
+		chute.setup(row, ground, _ensure_destructibles(map), dress)
 		_set_pieces.append(chute)
 	for row in park.get("domino_rows", []):
 		var run := DominoRun.new()
 		ctx.root.add_child(run)
-		run.setup(ctx, row, ground, ParkTerrain.draw_regions)
+		run.setup(ctx, row, ground, dress)
 		domino_runs.append(run)
 		_set_pieces.append(run)
 

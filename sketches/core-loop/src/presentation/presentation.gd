@@ -18,6 +18,7 @@ const WardenScript := preload("res://src/combat/warden.gd")
 const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const SpillwayStory := preload("res://src/presentation/spillway_story.gd")
+const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const FlourishCues := preload("res://src/presentation/flourish_cues.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -420,6 +421,11 @@ func _codex_entry(id: String) -> Dictionary:
 	if codex.has_method("name_of"):
 		return {"name": codex.name_of(id)}
 	return {}
+
+
+# The World 1 surfaces, for world code that dresses its own pieces.
+func w1_material(kind: String) -> Material:
+	return SpillwayScenery.w1_pbr_material(kind)
 
 
 func hide_ui() -> void:

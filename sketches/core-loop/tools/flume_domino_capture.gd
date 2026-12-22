@@ -146,7 +146,7 @@ func _stills() -> void:
 	while run.lying() < run.count():
 		await process_frame
 	var last: Vector3 = run.fall.slabs[run.count() - 1].pivot
-	var ledge := Vector3(-311.7, 70.0, -204.3)
+	var ledge := Vector3(-308.5, 70.0, -205.6)
 	var eye: Vector3 = last + (last - ledge).normalized() * 34.0 + Vector3(14.0, 0.0, 0.0)
 	eye.y = _game.ctx.terrain.height(eye.x, eye.z) + 9.0
 	await _shot(cam, "4_last_slab_and_window", eye, ledge, 55.0)

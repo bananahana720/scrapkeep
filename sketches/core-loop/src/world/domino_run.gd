@@ -36,8 +36,9 @@ var _bodies: Array[AnimatableBody3D] = []
 var _last_ball := Vector3.INF
 
 
-# `ctx_ref` may be null: the rules and the bodies need only the ground.
-func setup(ctx_ref, row: Dictionary, ground: Callable, draw: bool) -> void:
+# `ctx_ref` may be null: the rules and the bodies need only the ground. `dress` hands out the world's
+# material for a surface by name; without one nothing is drawn.
+func setup(ctx_ref, row: Dictionary, ground: Callable, dress: Callable) -> void:
 	name = "DominoRun"
 	top_level = true
 	transform = Transform3D.IDENTITY
@@ -53,10 +54,10 @@ func setup(ctx_ref, row: Dictionary, ground: Callable, draw: bool) -> void:
 	_down.resize(count)
 	for i in count:
 		_bodies.append(_build_body(i))
-	if draw:
+	if dress.is_valid():
 		view = DominoView.new()
 		add_child(view)
-		view.build(row, fall, _wedge, ground)
+		view.build(row, fall, _wedge, ground, dress)
 
 
 func _build_body(i: int) -> AnimatableBody3D:

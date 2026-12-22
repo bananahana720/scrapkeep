@@ -4,7 +4,6 @@ extends Node3D
 # the ground where each slab is about to come down. Everything is built once; a frame only moves it.
 
 const DominoFall := preload("res://src/world/domino_fall.gd")
-const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 
 const MODELS := "res://assets/models/world_one/"
 const VIEW_END_M := 900.0
@@ -34,6 +33,7 @@ var _wedge: Node3D
 var _wedge_home := Transform3D.IDENTITY
 var _wedge_velocity := Vector3.ZERO
 var _stay: MeshInstance3D
+var _material := Callable()
 var _stay_low := Vector3.ZERO
 var _stay_high := 0.0
 var _grit: CPUParticles3D
@@ -43,7 +43,9 @@ var _since_knock := -1.0
 var _creak := 0.0
 
 
-func build(row: Dictionary, fall: DominoFall, wedge: Vector3, ground: Callable) -> void:
+# `dress` hands out the world's material for a surface by name.
+func build(row: Dictionary, fall: DominoFall, wedge: Vector3, ground: Callable, dress: Callable) -> void:
+	_material = dress
 	name = "DominoView"
 	_fall = fall
 	var count := fall.slabs.size()
@@ -80,7 +82,7 @@ func build(row: Dictionary, fall: DominoFall, wedge: Vector3, ground: Callable) 
 	var beam := BoxMesh.new()
 	beam.size = Vector3.ONE
 	_stay.mesh = beam
-	_stay.material_override = SpillwayScenery.w1_pbr_material("signal_orange")
+	_stay.material_override = _material.call("signal_orange")
 	add_child(_stay)
 	_stay_low = wedge + Vector3.UP * 1.6 * float(row.get("wedge_scale", 1.0))
 	_stay_high = float(row["stay_m"])
@@ -214,8 +216,8 @@ func _house(row: Dictionary, ground: Callable) -> void:
 	add_child(house)
 	house.position = Vector3(float(at[0]), float(ground.call(float(at[0]), float(at[1]))) + float(row["lift_m"]), float(at[1]))
 	house.rotation.y = atan2(face.x, face.y)
-	var timber := SpillwayScenery.w1_pbr_material("timber")
-	var iron := SpillwayScenery.w1_pbr_material("sluice_iron")
+	var timber := _material.call("timber")
+	var iron := _material.call("sluice_iron")
 	_box(house, HOUSE_M, Vector3(0.0, HOUSE_M.y * 0.5, 0.0), timber)
 	var roof := PrismMesh.new()
 	roof.size = Vector3(HOUSE_M.x + 1.0, ROOF_M, HOUSE_M.z + 1.2)
@@ -230,7 +232,7 @@ func _house(row: Dictionary, ground: Callable) -> void:
 	glow.albedo_color = LAMP
 	glow.emission_enabled = true
 	glow.emission = LAMP
-	glow.emission_energy_multiplier = 2.2
+	glow.emission_energy_multiplier = 1.0
 	var front := HOUSE_M.z * 0.5
 	_box(house, Vector3(WINDOW_M.x, WINDOW_M.y, 0.1), Vector3(1.4, 2.3, front + 0.02), glow)
 	# Cross bars, so it reads as a window and not as a lamp.
@@ -239,13 +241,6 @@ func _house(row: Dictionary, ground: Callable) -> void:
 	for side in [-1.0, 1.0]:
 		_box(house, Vector3(0.24, WINDOW_M.y + 0.3, 0.3), Vector3(1.4 + side * (WINDOW_M.x * 0.5 + 0.1), 2.3, front), timber)
 	_box(house, Vector3(1.4, 2.8, 0.2), Vector3(-2.2, 1.4, front), iron)
-	var light := OmniLight3D.new()
-	light.light_color = LAMP
-	light.light_energy = 2.0
-	light.omni_range = 11.0
-	light.shadow_enabled = false
-	light.position = Vector3(1.4, 2.3, front + 1.4)
-	house.add_child(light)
 
 
 static func _box(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> void:
@@ -336,13 +331,13 @@ func _dust(amount: int, life: float, one_shot: bool, size: float) -> CPUParticle
 
 
 # [mesh, material] for every surface of a world-one model, finished by the material's name in the model.
-static func _meshes(model: String) -> Array:
+func _meshes(model: String) -> Array:
 	var out := []
 	var scene := (load(MODELS + model + ".glb") as PackedScene).instantiate()
 	for node: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		var authored := node.mesh.surface_get_material(0)
 		var kind := authored.resource_name if authored != null else "dam_concrete"
-		out.append([node.mesh, SpillwayScenery.w1_pbr_material(kind)])
+		out.append([node.mesh, _material.call(kind)])
 	scene.free()
 	return out
 

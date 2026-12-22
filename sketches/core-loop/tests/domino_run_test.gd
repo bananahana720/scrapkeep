@@ -71,9 +71,6 @@ func _run() -> void:
 	row = (park.domino_rows[0] as Dictionary).duplicate(true)
 	chute_row = (park.chute_rows[0] as Dictionary).duplicate(true)
 	ground = ParkGround.ground("park_flume")
-	var began := Time.get_ticks_usec()
-	DominoFall.new(row, ground)
-	print("SETUP the fall is worked out in %.0f ms" % [(Time.get_ticks_usec() - began) / 1000.0])
 	_rows()
 	if T.plant_active("--plant-stop"):
 		var on: Vector3 = FlumeChute.trough_of(chute_row).line.at(340.0)
@@ -98,7 +95,7 @@ func _run() -> void:
 func _fresh(ctx: Ctx = null) -> DominoRun:
 	var run := DominoRun.new()
 	root.add_child(run)
-	run.setup(ctx, row, ground, false)
+	run.setup(ctx, row, ground, Callable())
 	return run
 
 
@@ -248,7 +245,7 @@ func _machine() -> void:
 	run.knock(18.0)
 	var broke_at := -1.0
 	while run.lying() < run.count() and run.seconds() < 20.0:
-		run.step(1.0 / 90.0, Vector3(0.0, 500.0, 0.0), Vector3.ZERO)
+		run.step(1.0 / Engine.physics_ticks_per_second, Vector3(0.0, 500.0, 0.0), Vector3.ZERO)
 		if broke_at < 0.0 and pieces.state_of("camp_weir_lobbers") == "shattered":
 			broke_at = run.seconds()
 	var reach := INF
@@ -268,7 +265,7 @@ func _again() -> void:
 	var run := _fresh()
 	run.knock(18.0)
 	while run.lying() < run.count() and run.seconds() < 20.0:
-		run.step(1.0 / 90.0, Vector3(0.0, 500.0, 0.0), Vector3.ZERO)
+		run.step(1.0 / Engine.physics_ticks_per_second, Vector3(0.0, 500.0, 0.0), Vector3.ZERO)
 	run.free()
 	var again := _fresh()
 	t.check("(h) built again, they stand", again.lying() == 0 and not again.knocked() and again.body_of(0).global_basis.y.y > 0.999)
@@ -314,7 +311,7 @@ func _ride(speed: float, lane: float, dressed: bool, hz: int) -> Dictionary:
 		pieces = Destructibles.new()
 		root.add_child(pieces)
 		pieces.build({"destructible_rows": []}, {"no_visuals": true})
-	chute.setup(chute_row, ground, pieces, false)
+	chute.setup(chute_row, ground, pieces, Callable())
 	var run: DominoRun = _fresh() if dressed else null
 	var line = chute.trough.line
 	var start: Vector3 = line.at(3.0) + line.side(3.0) * lane + Vector3.UP * (1.05 + absf(lane) * 0.3)
@@ -470,6 +467,8 @@ func _parked() -> void:
 	root.add_child(floor_body)
 	var fall := DominoFall.new(row, ground)
 	var worst := INF
+	var worst_at := ""
+	var tried := 0
 	var trapped := []
 	var unfinished := []
 	for i in fall.slabs.size():
@@ -482,6 +481,13 @@ func _parked() -> void:
 			# Only places the slab actually reaches.
 			if DominoFall.distance(spot, fall.pose(i, fall.slabs[i].rest)) > Tuning.RADIUS and where.y == 0.0:
 				continue
+			# Nor places where a slab already stands: no ball can be there.
+			var taken := false
+			for k in fall.slabs.size():
+				taken = taken or DominoFall.distance(spot, fall.pose(k, 0.0)) < Tuning.RADIUS + 0.2
+			if taken:
+				continue
+			tried += 1
 			var run := _fresh()
 			run.knock(18.0)
 			var ball := _ball(spot, Vector3.ZERO)
@@ -497,7 +503,9 @@ func _parked() -> void:
 					nearest = minf(nearest, DominoFall.distance(p, run.transform_of(k)) if run.started(k) else INF)
 				if run.lying() == run.count():
 					break
-			worst = minf(worst, nearest)
+			if nearest < worst:
+				worst = nearest
+				worst_at = "slab %d at %d,%d m" % [i + 1, along, where.y]
 			var final := ball.shown_position()
 			if run.lying() < run.count():
 				unfinished.append("slab %d at %d,%d m, %d down" % [i + 1, along, where.y, run.lying()])
@@ -506,6 +514,7 @@ func _parked() -> void:
 			ball.free()
 			run.free()
 	floor_body.free()
-	t.check("(f) a parked ball is never touched", worst >= Tuning.RADIUS - 0.05, "nearest centre %.2f m" % worst)
+	t.check("(f) a parked ball is never touched", tried >= 8 and worst >= Tuning.RADIUS - 0.05,
+		"nearest centre %.2f m at %s, %d places" % [worst, worst_at, tried])
 	t.check("(f) nor left under a slab", trapped.is_empty(), str(trapped))
 	t.check("(f) and the run still finishes", unfinished.is_empty(), str(unfinished))

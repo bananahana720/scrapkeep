@@ -42,7 +42,7 @@ var _pace_row := Vector4(14.0, 24.0, 1.0, 0.88)
 
 func _init(row: Dictionary, ground: Callable) -> void:
 	var points: Array = row["slabs"]
-	var sinks: Dictionary = row.get("sink_m", {})
+	var sunk: Array = row.get("sunk", [])
 	var alone: Array = row.get("alone", [])
 	var lead := float(row["first_s"])
 	for i in points.size():
@@ -52,7 +52,7 @@ func _init(row: Dictionary, ground: Callable) -> void:
 		var from: Array = points[i] if i + 1 < points.size() else points[i - 1]
 		var to: Array = points[i + 1] if i + 1 < points.size() else points[i]
 		s.yaw = heading_yaw(Vector2(float(to[0]) - float(from[0]), float(to[1]) - float(from[1])))
-		s.sink = float(sinks.get(str(i + 1), 0.0))
+		s.sink = float(row.get("sink_m", 0.0)) if sunk.has(float(i + 1)) or sunk.has(i + 1) else 0.0
 		s.alone = alone.has(float(i + 1)) or alone.has(i + 1)
 		s.embed = maxf(EMBED_M, s.sink) if s.alone else EMBED_M
 		s.lead = lead
