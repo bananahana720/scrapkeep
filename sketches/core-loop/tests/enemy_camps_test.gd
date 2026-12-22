@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Counter := preload("res://src/combat/counter.gd")
 const Game := preload("res://src/game.gd")
 const Director := preload("res://src/world/director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -482,6 +483,14 @@ func _test_flume_body_specs() -> void:
 		for _i in 6:
 			probe.step_fx(0.1)
 		_t.check("GLB %s door opens towards the front" % k, _middle_z(door) > shut + 0.3, "z %.2f -> %.2f" % [shut, _middle_z(door)])
+		if EnemyCampBodies.world_for(k) == 2:
+			var exit := EnemyCampBodies.door_world(k, Vector3(stand, 0, 0), 0.0)
+			var gate := door.global_transform * door.get_aabb()
+			var gap := exit.z - probe.bounds_of(row.id).end.z
+			if gate.position.y < Counter.CREW_HALF * 2.0:
+				gap = minf(gap, exit.z - gate.end.z)
+			_t.check("%s crew clears both open gate and solid front" % k,
+				gap >= Counter.CREW_RADIUS, "forward clearance %.3f m" % gap)
 	probe.add_piece(EnemyCampBodies.make_piece_row("camp_glb_door", "chaser", Vector3.ZERO, 0.0, 60.0, "ram", 12, true))
 	_t.check("GLB door starts closed", probe.door_angle_of("camp_glb_door") < 0.05)
 	_t.check("GLB door open request succeeds", probe.open_piece_door("camp_glb_door", 1.6))
