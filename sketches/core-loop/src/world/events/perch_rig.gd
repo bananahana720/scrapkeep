@@ -131,14 +131,10 @@ static func _part(scene: PackedScene, parent: Node3D) -> Node3D:
 			var source := part.get_active_material(i)
 			var mat := source.duplicate() as BaseMaterial3D
 			if source.resource_name == "stone":
-				mat.albedo_color = Color("e7ab84")
-				mat.albedo_texture = load(CLIFF + "albedo.png")
-				mat.normal_texture = load(CLIFF + "normal.png")
-				mat.normal_enabled = true
-				mat.roughness_texture = load(CLIFF + "roughness.png")
-				mat.uv1_triplanar = true
-				mat.uv1_world_triplanar = true
-				mat.uv1_scale = Vector3.ONE * 0.095
+				var rock := ShaderMaterial.new()
+				rock.shader = load("res://assets/park/highdraft_spire.gdshader")
+				part.set_surface_override_material(i, rock)
+				continue
 			elif source.resource_name == "strike_glass":
 				mat.emission_enabled = true
 				mat.emission = ION

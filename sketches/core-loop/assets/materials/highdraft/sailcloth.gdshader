@@ -49,10 +49,9 @@ void fragment() {
 	float in_strip = UV.x - (strip + 0.5) * strip_m;
 	float pick = hash(vec2(strip, 3.0));
 	vec3 cloth = canvas * mix(0.86, 1.06, hash(vec2(strip, 9.0)));
-	cloth = mix(cloth, madder, step(0.80, pick));
-	cloth = mix(cloth, indigo, step(0.92, pick));
+	cloth = mix(cloth, ochre, step(0.76, pick) * 0.55);
 
-	// Patches: a piece of another sail, sewn on with a border of stitches.
+	// Patches: weathered linen or ochre canvas sewn on with a border of stitches (no bright red/blue patchwork).
 	vec2 cell = vec2(strip, floor(UV.y / 6.5));
 	vec2 size = vec2(strip_m * mix(0.26, 0.42, hash(cell + 4.0)), mix(1.3, 2.7, hash(cell + 7.0)));
 	vec2 from = vec2(in_strip, UV.y - (cell.y + 0.5) * 6.5) - vec2(0.4, 0.5) * (hash(cell + 11.0) - 0.5);
@@ -60,8 +59,8 @@ void fragment() {
 	float edge = min(inside.x, inside.y);
 	float patched = step(0.76, hash(cell + 1.0)) * smoothstep(0.0, max(px.x, px.y), edge);
 	float kind = hash(cell + 2.0);
-	vec3 piece = kind < 0.45 ? ochre : (kind < 0.7 ? canvas * 1.12 : (kind < 0.88 ? madder : indigo));
-	cloth = mix(cloth, mix(piece, canvas, 0.22), patched);
+	vec3 piece = kind < 0.50 ? mix(ochre, canvas, 0.35) : (kind < 0.80 ? canvas * 1.08 : canvas * 0.82);
+	cloth = mix(cloth, mix(piece, canvas, 0.25), patched);
 	float stitch = patched * line(edge - 0.16, 0.035, px.x);
 
 	// Seams between the strips: a folded edge and two rows of thread.

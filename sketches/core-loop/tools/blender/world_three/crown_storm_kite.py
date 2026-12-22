@@ -25,12 +25,12 @@ def build_whole():
 
     # Wide diamond sailcloth kite lifted on a 0.8 m deep keel fin & curved belly (reads from below and side!)
     w3.canvas_sheet(base, "canvas", (-2.92, 0.62, -0.35), (0.0, 1.05, -1.95), (0.0, 1.45, 1.95), (-2.92, 0.62, -0.35),
-                    thick=0.10, sag=0.34, nx=5, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(0, 1, 0))
+                    thick=0.10, sag=0.34, nx=5, nz=4, stripe_v=None, color=w3.C_HD_CANVAS, sag_dir=(0, 1, 0))
     w3.canvas_sheet(base, "canvas", (0.0, 1.05, -1.95), (2.92, 0.62, -0.35), (2.92, 0.62, -0.35), (0.0, 1.45, 1.95),
-                    thick=0.10, sag=0.34, nx=5, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(0, 1, 0))
+                    thick=0.10, sag=0.34, nx=5, nz=4, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, 1, 0))
     # Deep 0.8 m triangular cloth keel fin hanging along the centerline spine down to ground
     w3.canvas_sheet(base, "canvas", (0.0, 0.26, -1.65), (0.0, 0.06, 0.45), (0.0, 1.32, 1.72), (0.0, 1.02, -1.85),
-                    thick=0.09, sag=0.06, nx=4, nz=3, stripe_v=1, stripe_col=w3.C_STRIPE_DK, sag_dir=(1, 0, 0))
+                    thick=0.09, sag=0.06, nx=4, nz=3, stripe_v=None, color=w3.C_HD_CANVAS_DK, sag_dir=(1, 0, 0))
     # Scorched charred patch wrapping the lightning-struck nose tip (+Z)
     cbox(base, "scorch", (1.25, 0.14, 0.85), (0.0, 1.36, 1.55), w3.C_SOOT, ch=0.03, rot=(-0.10, 0, 0))
     # Pale-ash spine spar & cross-spar frame
@@ -54,9 +54,9 @@ def build_broken():
     base = Part("Base")
     # Folded cleanly in two along spine (narrow V shape resting flat on deck, <= 1.15 m!)
     w3.canvas_sheet(base, "canvas", (-1.15, 0.10, -0.25), (0.0, 0.92, -1.85), (0.0, 0.98, 1.85), (-1.15, 0.10, -0.25),
-                    thick=0.09, sag=0.10, nx=4, nz=3, stripe_v=1, stripe_col=w3.C_STRIPE, sag_dir=(0, -1, 0))
+                    thick=0.09, sag=0.10, nx=4, nz=3, stripe_v=None, color=w3.C_HD_CANVAS, sag_dir=(0, -1, 0))
     w3.canvas_sheet(base, "canvas", (0.0, 0.92, -1.85), (0.95, 0.14, -0.45), (0.95, 0.14, -0.45), (0.0, 0.98, 1.85),
-                    thick=0.09, sag=0.10, nx=4, nz=3, stripe_v=1, stripe_col=w3.C_STRIPE, sag_dir=(0, -1, 0))
+                    thick=0.09, sag=0.10, nx=4, nz=3, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, -1, 0))
     # Snapped cross-spar ribs
     gbeam(base, "ash_beam", (0.0, 0.92, -1.85), (0.0, 0.98, 1.85), 0.13, w3.C_DECK_DK)
     gbeam(base, "ash_beam", (-1.15, 0.10, -0.25), (0.0, 0.92, -0.35), 0.12, w3.C_DECK)

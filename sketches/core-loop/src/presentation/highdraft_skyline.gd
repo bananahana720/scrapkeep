@@ -104,10 +104,11 @@ static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMate
 	var rows_a_far: Array = []
 	var rows_b_near: Array = []
 	var rows_b_far: Array = []
+	var deck_rects: Array = light.get("deck_rects", [])
 	for i in light.collectors.size():
 		var row: Array = light.collectors[i]
 		var pos: Vector3 = row[0]
-		var dist_xz := Vector2(pos.x, pos.z).length()
+		var dist_xz := _nearest_deck_dist(Vector2(pos.x, pos.z), deck_rects)
 		var is_far := dist_xz >= 680.0
 		var entry := [row, i]
 		if i % 2 == 0:
@@ -200,6 +201,18 @@ static func _collector_batch(parent: Node3D, models: Node, tower_name: String, w
 
 static func entry_idx(entry: Array) -> int:
 	return int(entry[1])
+
+
+static func _nearest_deck_dist(p: Vector2, rects: Array) -> float:
+	if rects.is_empty():
+		return p.length()
+	var best := INF
+	for rect in rects:
+		var r: Rect2 = rect
+		var dx := maxf(maxf(r.position.x - p.x, p.x - r.end.x), 0.0)
+		var dz := maxf(maxf(r.position.y - p.y, p.y - r.end.y), 0.0)
+		best = minf(best, sqrt(dx * dx + dz * dz))
+	return best
 
 
 static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material, rows: Array, distant := false) -> void:

@@ -40,10 +40,10 @@ def _add_v_canvas(part, z_mid=0.0, thick=0.22):
         fo = part.bm.faces.new((ov_f[i], ov_f[i + 1], mv_f[i + 1], mv_f[i]))
         bo = part.bm.faces.new((ov_b[i + 1], ov_b[i], mv_b[i], mv_b[i + 1]))
         part.paint([fo, bo], "canvas", w3.C_CANVAS)
-        # Inner madder-rust storm chevron band (perfectly symmetrical!)
+        # Inner weathered ochre chevron band (no candy red stripe!)
         fi = part.bm.faces.new((mv_f[i], mv_f[i + 1], iv_f[i + 1], iv_f[i]))
         bi = part.bm.faces.new((mv_b[i + 1], mv_b[i], iv_b[i], iv_b[i + 1]))
-        part.paint([fi, bi], "canvas", w3.C_STRIPE)
+        part.paint([fi, bi], "canvas", w3.C_HD_CANVAS_OCHRE)
     # Perimeter edge loop (8 segments closed watertight)
     ring_f = [ov_f[0], ov_f[1], ov_f[2], mv_f[2], iv_f[2], iv_f[1], iv_f[0], mv_f[0]]
     ring_b = [ov_b[0], ov_b[1], ov_b[2], mv_b[2], iv_b[2], iv_b[1], iv_b[0], mv_b[0]]

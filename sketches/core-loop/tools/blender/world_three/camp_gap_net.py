@@ -83,7 +83,7 @@ def build_whole():
     # Part_3: Top striped sailcloth tension banner spanning above the crosshead
     p3 = Part("Part_3")
     w3.canvas_sheet(p3, "canvas", (-3.15, 6.45, -0.45), (3.15, 6.45, -0.45), (3.05, 6.95, 0.65), (-3.05, 6.95, 0.65),
-                    thick=0.095, sag=-0.16, nx=8, nz=3, stripe_v=1, stripe_col=w3.C_STRIPE)
+                    thick=0.095, sag=-0.16, nx=8, nz=3, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE)
     w3.finish_part_com(p3, parent=root)
 
     # Part_4: Port warp bobbin rack with wound spools

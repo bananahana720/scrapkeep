@@ -54,10 +54,11 @@ def _shoe(p, at_g, yaw=0.0):
 def _deadeye_pair(p, bot_g, top_g, rot_y=0.0):
     bx, by, bz = bot_g
     tx, ty, tz = top_g
-    gcyl(p, "ash_beam", 0.26, 0.26, 0.18, segs=8, at=bot_g, rot=(math.pi / 2, 0, -rot_y), color=w3.C_HD_WOOD_DK)
-    ring_g(p, "worn_iron", 0.22, 0.29, 0.16, segs=8, at=bot_g, rot=(math.pi / 2, 0, -rot_y), color=w3.C_HD_IRON)
-    gcyl(p, "ash_beam", 0.26, 0.26, 0.18, segs=8, at=top_g, rot=(math.pi / 2, 0, -rot_y), color=w3.C_HD_WOOD_DK)
-    ring_g(p, "worn_iron", 0.22, 0.29, 0.16, segs=8, at=top_g, rot=(math.pi / 2, 0, -rot_y), color=w3.C_HD_IRON)
+    # Round wooden deadeyes & forged iron strops (16 segs, no octagonal plates!)
+    gcyl(p, "ash_beam", 0.26, 0.26, 0.18, segs=16, at=bot_g, rot=(math.pi / 2, 0, -rot_y), color=w3.C_HD_WOOD_DK)
+    ring_g(p, "worn_iron", 0.22, 0.29, 0.16, segs=16, at=bot_g, rot=(math.pi / 2, 0, -rot_y), color=w3.C_HD_IRON)
+    gcyl(p, "ash_beam", 0.26, 0.26, 0.18, segs=16, at=top_g, rot=(math.pi / 2, 0, -rot_y), color=w3.C_HD_WOOD_DK)
+    ring_g(p, "worn_iron", 0.22, 0.29, 0.16, segs=16, at=top_g, rot=(math.pi / 2, 0, -rot_y), color=w3.C_HD_IRON)
     rx, rz = math.cos(rot_y) * 0.12, -math.sin(rot_y) * 0.12
     for off in (-1.0, 0.0, 1.0):
         w3.rope_poly(p, "tarred_rope", [
@@ -237,9 +238,9 @@ def build():
 
     # Working amber lantern beside windlass (human height 2.5 m) + apex beacon lantern
     lamp_p = Part("Lamp")
-    gbeam(body, "worn_iron", (3.65, 0.42, 0.65), (3.65, 2.75, 0.65), 0.075, w3.C_HD_IRON)
-    gbeam(body, "worn_iron", (3.65, 2.68, 0.65), (3.15, 2.68, 0.65), 0.06, w3.C_HD_IRON)
-    gbeam(body, "worn_iron", (3.15, 2.68, 0.65), (3.15, 2.34, 0.65), 0.055, w3.C_HD_IRON)
+    gbeam(body, "worn_iron", (3.65, 0.42, 0.65), (3.65, 2.75, 0.65), 0.08, w3.C_HD_IRON)
+    gbeam(body, "worn_iron", (3.65, 2.68, 0.65), (3.15, 2.68, 0.65), 0.07, w3.C_HD_IRON)
+    gbeam(body, "worn_iron", (3.15, 2.70, 0.65), (3.15, 2.24, 0.65), 0.085, w3.C_HD_IRON)
     w3.add_caged_lamp_w3(body, lamp_p, (3.15, 2.45, 0.65), r=0.17, depth=0.28, facing_z=False, cage_slot="worn_iron")
     w3.add_caged_lamp_w3(body, lamp_p, (0.0, apex_y + 1.15, 0.55), r=0.42, depth=0.32, facing_z=True, cage_slot="worn_iron")
 

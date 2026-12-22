@@ -102,7 +102,7 @@ def build_whole():
     # Part_3: Striped sailcloth weather hood sloped off the crosshead
     p3 = Part("Part_3")
     w3.canvas_sheet(p3, "canvas", (-2.25, 6.55, -2.05), (2.25, 6.55, -2.05), (2.15, 6.92, 0.55), (-2.15, 6.92, 0.55),
-                    thick=0.10, sag=-0.16, nx=6, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE)
+                    thick=0.10, sag=-0.16, nx=6, nz=4, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE)
     w3.grommet(p3, (-1.95, 6.62, -1.85), rot=(0, 0, 0), slot="cast_bronze", color=w3.C_BRONZE)
     w3.grommet(p3, (1.95, 6.62, -1.85), rot=(0, 0, 0), slot="cast_bronze", color=w3.C_BRONZE)
     w3.finish_part_com(p3, parent=root)
@@ -162,7 +162,7 @@ def build_remains():
     gbeam(base, "cast_bronze", (-0.50, 1.05, -0.52), (-0.28, 2.90, -0.52), 0.075, w3.C_BRONZE_LT)
     # Torn rag of striped canvas snagged across the top of the upright blade so it catches the eye at 30 m!
     w3.canvas_sheet(base, "canvas", (-0.38, 2.48, -0.46), (1.35, 2.15, -0.95), (1.18, 2.72, -1.05), (-0.36, 2.92, -0.48),
-                    thick=0.07, sag=0.18, nx=5, nz=3, stripe_v=1, stripe_col=w3.C_STRIPE, sag_dir=(0, -1, 0))
+                    thick=0.07, sag=0.18, nx=5, nz=3, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, -1, 0))
     # Reel fallen flat on its side seated cleanly on the sled deck (+X)
     w3.spoked_wheel(base, "ash_beam", (1.65, 0.34, 1.35), axis="y", r_out=0.72, rim_w=0.14, rim_d=0.12, spokes=5, hub_r=0.18, color=w3.C_DECK_LT, rim_col=w3.C_BRONZE, rim_slot="cast_bronze")
     w3.rope_coil(base, "tarred_rope", (1.65, 0.44, 1.35), r_major=0.45, r_tube=0.075, turns=2, axis="y", color=w3.C_ROPE)

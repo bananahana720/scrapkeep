@@ -47,7 +47,7 @@ def build_whole():
         a = math.radians(-120 + k * 30)
         tx = math.sin(a) * 0.34
         ty = 2.02 + math.cos(a) * 0.34
-        cbox(base, "cast_bronze", (0.04, 0.08, 0.05), (tx, ty, 0.29), w3.C_BRONZE_DK if k < 6 else w3.C_STRIPE, ch=0.004)
+        cbox(base, "cast_bronze", (0.04, 0.08, 0.05), (tx, ty, 0.29), w3.C_BRONZE_DK if k < 6 else w3.C_HD_IRON, ch=0.004)
     # Right-side bronze lock hasp & hinges
     cbox(base, "cast_bronze", (0.09, 0.24, 0.08), (0.56, 1.44, 0.44), w3.C_BRONZE_LT, ch=0.01)
     for hy in (0.68, 2.28):
@@ -56,7 +56,7 @@ def build_whole():
 
     # Needle: dial pointer pivoted cleanly at center pin (0.0, 2.02, 0.34), rotates around +Z!
     needle = Part("Needle")
-    gbeam(needle, "cast_bronze", (0.0, 2.02, 0.34), (-0.18, 2.30, 0.34), 0.055, w3.C_STRIPE)
+    gbeam(needle, "cast_bronze", (0.0, 2.02, 0.34), (-0.18, 2.30, 0.34), 0.055, w3.C_HD_IRON_HI)
     gcyl(needle, "cast_bronze", 0.075, 0.075, 0.09, segs=10, at=(0.0, 2.02, 0.34), rot=(math.pi / 2, 0, 0), color=w3.C_BRONZE_DK)
     w3.finish_pivot(needle, (0.0, 2.02, 0.34), parent=root)
 
@@ -83,14 +83,14 @@ def build_broken():
     # Cracked skewed dial face + limp downward bent needle
     gcyl(base, "canvas", 0.42, 0.42, 0.10, segs=16, at=(0.06, 1.96, 0.22), rot=(math.pi / 2, 0, -0.08), color=w3.C_CANVAS_DK)
     ring_g(base, "cast_bronze", 0.38, 0.48, 0.14, segs=16, at=(0.06, 1.96, 0.27), rot=(math.pi / 2, 0, -0.08), color=w3.C_BRONZE_DK)
-    gbeam(base, "cast_bronze", (0.06, 1.96, 0.34), (0.14, 1.62, 0.36), 0.055, w3.C_STRIPE_DK)
+    gbeam(base, "cast_bronze", (0.06, 1.96, 0.34), (0.14, 1.62, 0.36), 0.055, w3.C_HD_IRON_DK)
     # Bent open front wooden door swung outward (-X hinge anchored cleanly into cabinet frame!)
     gbeam(base, "ash_beam", (-0.61, 2.38, 0.36), (-1.18, 2.32, 0.85), 0.15, w3.C_DECK)
     gbeam(base, "ash_beam", (-0.61, 0.36, 0.36), (-1.18, 0.32, 0.85), 0.15, w3.C_DECK)
     gbeam(base, "ash_spar", (-1.18, 0.32, 0.85), (-1.18, 2.32, 0.85), 0.15, w3.C_DECK_LT)
     # Cream ledger sheets hanging & spilling out onto the deck floor
     w3.canvas_sheet(base, "canvas", (-0.36, 0.42, 0.28), (0.18, 0.36, 0.36), (0.28, 1.18, 0.14), (-0.28, 1.24, 0.12),
-                    thick=0.04, sag=0.14, nx=4, nz=3, stripe_v=1, stripe_col=w3.C_STRIPE, sag_dir=(0, 0, 1))
+                    thick=0.04, sag=0.14, nx=4, nz=3, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, 0, 1))
     w3.canvas_sheet(base, "canvas", (0.05, 0.04, 0.56), (0.58, 0.04, 0.48), (0.48, 0.06, 0.92), (-0.06, 0.05, 0.88),
                     thick=0.03, sag=0.02, nx=3, nz=2, color=w3.C_CANVAS, sag_dir=(0, 1, 0))
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)

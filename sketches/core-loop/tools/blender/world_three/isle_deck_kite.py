@@ -24,12 +24,12 @@ def build_whole():
     base = Part("Base")
 
     w3.canvas_sheet(base, "canvas", (-2.42, 0.56, -0.25), (0.0, 0.96, -1.72), (0.0, 1.28, 1.72), (-2.42, 0.56, -0.25),
-                    thick=0.09, sag=0.30, nx=5, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(0, 1, 0))
+                    thick=0.09, sag=0.30, nx=5, nz=4, stripe_v=None, color=w3.C_HD_CANVAS, sag_dir=(0, 1, 0))
     w3.canvas_sheet(base, "canvas", (0.0, 0.96, -1.72), (2.42, 0.56, -0.25), (2.42, 0.56, -0.25), (0.0, 1.28, 1.72),
-                    thick=0.09, sag=0.30, nx=5, nz=4, stripe_v=2, stripe_col=w3.C_BLUE_STRIPE, sag_dir=(0, 1, 0))
+                    thick=0.09, sag=0.30, nx=5, nz=4, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, 1, 0))
     # Deep 0.8 m cloth keel fin underneath spine so kite reads clearly from below and side
     w3.canvas_sheet(base, "canvas", (0.0, 0.22, -1.42), (0.0, 0.06, 0.42), (0.0, 1.18, 1.52), (0.0, 0.94, -1.62),
-                    thick=0.085, sag=0.06, nx=4, nz=3, stripe_v=1, stripe_col=w3.C_BLUE_STRIPE, sag_dir=(1, 0, 0))
+                    thick=0.085, sag=0.06, nx=4, nz=3, stripe_v=None, color=w3.C_HD_CANVAS_DK, sag_dir=(1, 0, 0))
     gbeam(base, "ash_beam", (0.0, 0.96, -1.72), (0.0, 1.28, 1.72), 0.12, w3.C_DECK_LT)
     gbeam(base, "ash_beam", (-2.46, 0.56, -0.25), (0.0, 1.10, -0.25), 0.11, w3.C_DECK)
     gbeam(base, "ash_beam", (0.0, 1.10, -0.25), (2.46, 0.56, -0.25), 0.11, w3.C_DECK)
@@ -46,9 +46,9 @@ def build_broken():
     root = common.empty("isle_deck_kite_broken")
     base = Part("Base")
     w3.canvas_sheet(base, "canvas", (-0.98, 0.10, -0.25), (0.0, 0.78, -1.62), (0.0, 0.84, 1.62), (-0.98, 0.10, -0.25),
-                    thick=0.08, sag=0.08, nx=4, nz=3, stripe_v=1, stripe_col=w3.C_STRIPE, sag_dir=(0, -1, 0))
+                    thick=0.08, sag=0.08, nx=4, nz=3, stripe_v=None, color=w3.C_HD_CANVAS, sag_dir=(0, -1, 0))
     w3.canvas_sheet(base, "canvas", (0.0, 0.78, -1.62), (0.86, 0.12, -0.35), (0.86, 0.12, -0.35), (0.0, 0.84, 1.62),
-                    thick=0.08, sag=0.08, nx=4, nz=3, stripe_v=1, stripe_col=w3.C_BLUE_STRIPE, sag_dir=(0, -1, 0))
+                    thick=0.08, sag=0.08, nx=4, nz=3, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, -1, 0))
     gbeam(base, "ash_beam", (0.0, 0.78, -1.62), (0.0, 0.84, 1.62), 0.11, w3.C_DECK_DK)
     gbeam(base, "ash_beam", (-0.98, 0.10, -0.25), (0.0, 0.78, -0.25), 0.10, w3.C_DECK)
     gbeam(base, "ash_beam", (0.0, 0.78, -0.25), (0.86, 0.12, -0.35), 0.10, w3.C_DECK_DK)

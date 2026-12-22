@@ -37,11 +37,27 @@ def build_capstan():
         a = k * math.tau / 6.0
         gbeam(p, "ash_beam", (math.cos(a) * 0.48, 0.32, math.sin(a) * 0.48),
               (math.cos(a) * 0.40, 0.98, math.sin(a) * 0.40), 0.075, w3.C_HD_WOOD_LT)
-    gcyl(p, "worn_iron", 0.62, 0.58, 0.24, segs=12, at=(0.0, 1.32, 0.0), color=w3.C_HD_IRON)
-    # Two projecting oak capstan bars shipped in sockets (two empty pockets for realism!)
-    for a in (0.35, 0.35 + math.pi):
-        gbeam(p, "ash_beam", (math.cos(a) * 0.54, 1.32, math.sin(a) * 0.54),
-              (math.cos(a) * 1.95, 1.34, math.sin(a) * 1.95), 0.075, w3.C_HD_WOOD_LT)
+    gcyl(p, "worn_iron", 0.62, 0.60, 0.14, segs=18, at=(0.0, 1.28, 0.0), color=w3.C_HD_IRON_DK)
+    ring_g(p, "worn_iron", 0.44, 0.64, 0.09, segs=18, at=(0.0, 1.36, 0.0), color=w3.C_HD_IRON)
+    # Rounded domed capstan head (no flat 12-sided lid!) with stepped bevel & iron crown boss
+    gcyl(p, "worn_iron", 0.60, 0.50, 0.10, segs=18, at=(0.0, 1.43, 0.0), color=w3.C_HD_IRON)
+    gcyl(p, "worn_iron", 0.50, 0.30, 0.10, segs=18, at=(0.0, 1.52, 0.0), color=w3.C_HD_IRON_HI)
+    gcyl(p, "worn_iron", 0.30, 0.12, 0.05, segs=16, at=(0.0, 1.59, 0.0), color=w3.C_HD_IRON_HI)
+    # Four bar sockets with worn raised iron rims around the drum head (2 shipped bars, 2 open pockets)
+    bar_angles = (0.35, 0.35 + math.pi * 0.5, 0.35 + math.pi, 0.35 + math.pi * 1.5)
+    for idx, a in enumerate(bar_angles):
+        ca, sa = math.cos(a), math.sin(a)
+        rot_sock = (math.pi * 0.5, 0.0, -a + math.pi * 0.5)
+        ring_g(p, "worn_iron", 0.068, 0.108, 0.10, segs=12,
+               at=(ca * 0.59, 1.33, sa * 0.59), rot=rot_sock, color=w3.C_HD_IRON_HI)
+        if idx % 2 == 0:
+            # Shipped oak capstan bar exiting cleanly through its collared socket
+            gbeam(p, "ash_beam", (ca * 0.52, 1.33, sa * 0.52),
+                  (ca * 1.95, 1.35, sa * 1.95), 0.072, w3.C_HD_WOOD_LT)
+        else:
+            # Open socket dark interior recess
+            gcyl(p, "ash_beam", 0.062, 0.062, 0.12, segs=10,
+                 at=(ca * 0.57, 1.33, sa * 0.57), rot=rot_sock, color=w3.C_HD_WOOD_DK)
     # 5 tight turns of tarred hemp rope wrapped round the worn waist
     w3.rope_coil(p, "tarred_rope", (0.0, 0.72, 0.0), r_major=0.43, r_tube=0.052, turns=5, axis="y", color=w3.C_HD_ROPE_LT)
     # Trailing slack line coiled cleanly on base beside the pawl rim

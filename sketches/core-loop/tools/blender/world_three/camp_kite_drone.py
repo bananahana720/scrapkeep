@@ -72,13 +72,13 @@ def build_whole():
     p2 = Part("Part_2")
     gbeam(p2, "ash_spar", (0.0, 4.18, -0.45), (0.0, 4.92, -0.45), 0.09, w3.C_DECK_DK)
     w3.canvas_sheet(p2, "canvas", (0.0, 4.25, -0.45), (1.75, 4.48, -1.15), (1.65, 4.88, -1.05), (0.0, 4.90, -0.45),
-                    thick=0.075, sag=0.14, nx=5, nz=3, stripe_v=1, stripe_col=w3.C_STRIPE, sag_dir=(0, 0, 1))
+                    thick=0.075, sag=0.14, nx=5, nz=3, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, 0, 1))
     w3.finish_part_com(p2, parent=root)
 
     # Part_3: Curved striped sailcloth weather canopy protecting the drum back half
     p3 = Part("Part_3")
     w3.canvas_sheet(p3, "canvas", (-1.95, 2.65, -1.55), (1.95, 2.65, -1.55), (1.95, 3.05, 0.55), (-1.95, 3.05, 0.55),
-                    thick=0.09, sag=-0.22, nx=6, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE)
+                    thick=0.09, sag=-0.22, nx=6, nz=4, stripe_v=None, color=w3.C_HD_CANVAS)
     for sx in (-1.0, 1.0):
         gbeam(p3, "ash_spar", (sx * 1.80, 1.65, 0.15), (sx * 1.80, 2.98, 0.50), 0.12, w3.C_DECK_DK)
     w3.finish_part_com(p3, parent=root)
@@ -138,7 +138,7 @@ def build_remains():
     wave = Part("LineWave")
     w3.rope_poly(wave, "tarred_rope", [(-0.18, 1.72, -0.78), (-0.05, 2.65, -0.92), (0.35, 3.45, -1.25), (0.85, 4.10, -1.55)], r=0.068, segs=6, color=w3.C_ROPE_DK)
     w3.canvas_sheet(wave, "canvas", (0.42, 3.35, -1.28), (1.68, 3.68, -1.78), (1.42, 4.12, -1.82), (0.58, 3.92, -1.42),
-                    thick=0.065, sag=0.14, nx=4, nz=2, stripe_v=0, stripe_col=w3.C_STRIPE, sag_dir=(0, 0, 1))
+                    thick=0.065, sag=0.14, nx=4, nz=2, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, 0, 1))
     w3.finish_pivot(wave, (-0.18, 1.72, -0.78), parent=root)
 
     w3.empty_g("SmokeOut", (-0.18, 1.85, -0.78), parent=root)

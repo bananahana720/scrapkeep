@@ -76,7 +76,7 @@ def build_whole():
     p3 = Part("Part_3")
     gcyl(p3, "cast_bronze", 1.32, 0.96, 0.62, segs=12, at=(0.0, 3.96, 0.0), color=w3.C_BRONZE_DK)
     w3.canvas_sheet(p3, "canvas", (-2.25, 4.10, -2.05), (2.25, 4.10, -2.05), (2.05, 5.25, -0.95), (-2.05, 5.25, -0.95),
-                    thick=0.10, sag=-0.18, nx=6, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE)
+                    thick=0.10, sag=-0.18, nx=6, nz=4, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE)
     gbeam(p3, "ash_beam", (0.0, 3.96, -0.35), (0.0, 4.65, -1.48), 0.18, w3.C_DECK_DK)
     w3.finish_part_com(p3, parent=root)
 
@@ -133,7 +133,7 @@ def build_remains():
     gbeam(base, "ash_spar", (-0.65, 1.05, -0.55), (-1.45, 2.48, -1.25), 0.24, w3.C_DECK_LT)
     cbox(base, "cast_bronze", (0.36, 0.36, 0.36), (-1.45, 2.48, -1.25), w3.C_BRONZE, ch=0.03)
     w3.canvas_sheet(base, "canvas", (-1.38, 2.15, -1.20), (-0.42, 1.95, -1.55), (-0.52, 2.42, -1.62), (-1.42, 2.45, -1.22),
-                    thick=0.06, sag=0.10, nx=4, nz=2, stripe_v=0, stripe_col=w3.C_STRIPE, sag_dir=(0, -1, 0))
+                    thick=0.06, sag=0.10, nx=4, nz=2, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, -1, 0))
     # Slack unspooled hawser draped off front
     w3.rope_poly(base, "tarred_rope", [(1.0, 0.92, 0.4), (1.8, 0.32, 1.6), (0.6, 0.22, 2.65), (-1.4, 0.22, 2.15)], r=0.10, segs=6, color=w3.C_ROPE_LT)
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)

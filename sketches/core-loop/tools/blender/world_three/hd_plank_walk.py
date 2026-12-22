@@ -31,23 +31,23 @@ STEP_RISE = 0.18
 STEP_RUN = 0.375  # 16 * 0.375 = 6.0 m exact!
 
 
-def _cliff_bracket(p, z, y_top=0.0, width=WALK_W, pole_len=2.6, drop_y=3.4):
-    """Horizontal cantilevered pole driven into cliff (-X) + diagonal knee strut + iron strap."""
+def _cliff_bracket(p, z, y_top=0.0, width=WALK_W, pole_len=3.4, drop_y=3.2):
+    """Horizontal cantilevered pole driven deep into cliff (-X) + brace angled down-and-back INTO the rock."""
     cx = -HW
     ox = -HW + width
-    # Cantilever ledger pole reaching deep into rock behind x = -1.2
-    rod_g(p, "ash_spar", (cx - pole_len, y_top - 0.22, z), (ox + 0.12, y_top - 0.22, z), r=0.14, segs=7, color=w3.C_HD_WOOD_DK)
-    # Raked diagonal brace pole anchored lower down into the cliff face
-    rod_g(p, "ash_spar", (cx - pole_len * 0.85, y_top - drop_y, z), (ox - 0.18, y_top - 0.26, z), r=0.12, segs=7, color=w3.C_HD_WOOD)
-    # Forged iron strap wrapping outer corner joint
+    # Cantilever ledger pole reaching deep back into rock behind x = -1.2
+    rod_g(p, "ash_spar", (cx - pole_len, y_top - 0.22, z), (ox + 0.14, y_top - 0.22, z), r=0.14, segs=7, color=w3.C_HD_WOOD_DK)
+    # Raked diagonal brace pole anchored lower down AND deeper back INTO the cliff face
+    rod_g(p, "ash_spar", (cx - pole_len * 0.92, y_top - drop_y, z), (ox - 0.16, y_top - 0.26, z), r=0.125, segs=7, color=w3.C_HD_WOOD)
+    # Forged iron strap wrapping outer corner joint + inner rock-socket collar
     cbox(p, "worn_iron", (0.28, 0.34, 0.20), (ox - 0.12, y_top - 0.20, z), w3.C_HD_IRON, ch=0.015)
     w3.hex_bolt(p, "worn_iron", (ox - 0.12, y_top - 0.12, z + 0.10), (0, 0, 1), r=0.032, color=w3.C_HD_IRON_HI)
 
 
 def _rope_rail_bay(p, p_list, height=RAIL_H, sagging=False):
-    """Stanchions at each (x, y, z) base point + twin taut/sagging tarred rope rails + hemp wraps."""
+    """Stanchions seated solidly onto stringer/ledger below each point + twin tarred rope rails."""
     for i, (x, y, z) in enumerate(p_list):
-        cbox(p, "ash_spar", (0.13, height + 0.28, 0.13), (x, y + (height - 0.18) * 0.5, z), w3.C_HD_WOOD_DK, ch=0.015)
+        cbox(p, "ash_spar", (0.14, height + 0.32, 0.14), (x, y + (height - 0.24) * 0.5, z), w3.C_HD_WOOD_DK, ch=0.015)
         w3.rope_coil(p, "tarred_rope", (x, y + height - 0.08, z), r_major=0.10, r_tube=0.028, turns=1, axis="y", color=w3.C_HD_ROPE_LT)
         if i + 1 < len(p_list):
             nx, ny, nz = p_list[i + 1]
@@ -88,39 +88,40 @@ def build_straight_broken():
     intact = Part("Intact")
     broken = Part("Broken")
 
-    # Intact end stringers & solid cliff brackets at z = -2.4, +2.4
+    # Intact end stringers & solid cliff brackets at z = -2.4, +2.4 (extend stringer under end posts!)
     for z in (-2.4, 2.4):
         _cliff_bracket(intact, z, y_top=0.0)
     for sx in (-HW + 0.22, HW - 0.22):
-        cbox(intact, "ash_beam", (0.20, 0.22, 1.65), (sx, -0.14, -2.18), w3.C_HD_WOOD_DK, ch=0.02)
-        cbox(intact, "ash_beam", (0.20, 0.22, 1.65), (sx, -0.14, 2.18), w3.C_HD_WOOD_DK, ch=0.02)
-    # Intact planks on the two safe ends
+        cbox(intact, "ash_beam", (0.22, 0.24, 1.72), (sx, -0.14, -2.14), w3.C_HD_WOOD_DK, ch=0.02)
+        cbox(intact, "ash_beam", (0.22, 0.24, 1.72), (sx, -0.14, 2.14), w3.C_HD_WOOD_DK, ch=0.02)
+    # Intact planks on the two safe ends (cover every stanchion base solidly so zero posts float!)
     for i in range(18):
         pz = -2.83 + i * (6.0 / 18.0)
         if 5 <= i <= 12:
             continue
         col = w3.C_HD_WOOD if i % 2 == 0 else w3.C_HD_WOOD_DK
         cbox(intact, "ash_planks", (WALK_W, 0.08, 0.29), (0.0, -0.02, pz), col, ch=0.015)
-    _rope_rail_bay(intact, [(HW - 0.08, 0.0, -3.0), (HW - 0.08, 0.0, -1.5)])
-    _rope_rail_bay(intact, [(HW - 0.08, 0.0, 1.5), (HW - 0.08, 0.0, 3.0)])
+    # Stanchions placed directly over the intact end cliff brackets & boards (z = +-2.80, +-1.65)
+    _rope_rail_bay(intact, [(HW - 0.08, 0.0, -2.80), (HW - 0.08, 0.0, -1.65)])
+    _rope_rail_bay(intact, [(HW - 0.08, 0.0, 1.65), (HW - 0.08, 0.0, 2.80)])
 
     # Broken node: snapped drooping middle pole & sagging cracked stringer carrying splintered planks!
-    rod_g(broken, "ash_spar", (-HW - 2.4, -0.22, 0.0), (0.15, -0.78, 0.08), r=0.14, segs=7, color=w3.C_HD_WOOD_DK)
-    rod_g(broken, "ash_spar", (-HW - 2.1, -3.4, 0.0), (-0.3, -0.92, 0.05), r=0.12, segs=7, color=w3.C_HD_WOOD)
+    rod_g(broken, "ash_spar", (-HW - 3.2, -0.22, 0.0), (0.15, -0.78, 0.08), r=0.14, segs=7, color=w3.C_HD_WOOD_DK)
+    rod_g(broken, "ash_spar", (-HW - 2.9, -3.2, 0.0), (-0.3, -0.92, 0.05), r=0.125, segs=7, color=w3.C_HD_WOOD)
     # Fractured outer stringer stub still hanging down from both intact ends
-    gbeam(broken, "ash_beam", (-HW + 0.22, -0.14, -1.42), (-HW + 0.22, -0.58, 0.0), 0.16, w3.C_HD_WOOD_DK)
-    gbeam(broken, "ash_beam", (-HW + 0.22, -0.58, 0.0), (-HW + 0.22, -0.14, 1.42), 0.16, w3.C_HD_WOOD_DK)
+    gbeam(broken, "ash_beam", (-HW + 0.22, -0.14, -1.35), (-HW + 0.22, -0.58, 0.0), 0.16, w3.C_HD_WOOD_DK)
+    gbeam(broken, "ash_beam", (-HW + 0.22, -0.58, 0.0), (-HW + 0.22, -0.14, 1.35), 0.16, w3.C_HD_WOOD_DK)
     # Splintered dangling planks resting solidly across the snapped ledger/stringer (zero float!)
-    gbeam(broken, "ash_beam", (-0.32, -0.18, -1.42), (-0.32, -0.58, 0.0), 0.16, w3.C_HD_WOOD_DK)
-    gbeam(broken, "ash_beam", (-0.32, -0.58, 0.0), (-0.32, -0.18, 1.42), 0.16, w3.C_HD_WOOD_DK)
+    gbeam(broken, "ash_beam", (-0.32, -0.18, -1.35), (-0.32, -0.58, 0.0), 0.16, w3.C_HD_WOOD_DK)
+    gbeam(broken, "ash_beam", (-0.32, -0.58, 0.0), (-0.32, -0.18, 1.35), 0.16, w3.C_HD_WOOD_DK)
     for i, pz, tilt_x, tilt_z, dy in ((0, -0.95, 0.06, -0.22, -0.32), (1, -0.45, -0.05, -0.30, -0.46),
                                       (2, 0.72, 0.05, -0.24, -0.34), (3, 1.15, -0.04, -0.16, -0.22)):
         cbox(broken, "ash_planks", (WALK_W * 0.72, 0.09, 0.28), (-0.32, dy, pz),
              w3.C_HD_WOOD_LT if i == 1 else w3.C_HD_WOOD, ch=0.012, rot=(tilt_x, tilt_z, 0.02))
-    # Slack torn rope drooping across the gap
-    w3.rope_sag(broken, "tarred_rope", (HW - 0.08, RAIL_H - 0.04, -1.5), (HW - 0.08, RAIL_H - 0.04, 1.5),
+    # Slack torn rope drooping across the gap between the intact stanchions at +-1.65
+    w3.rope_sag(broken, "tarred_rope", (HW - 0.08, RAIL_H - 0.04, -1.65), (HW - 0.08, RAIL_H - 0.04, 1.65),
                 sag=0.88, r=0.044, segs=5, steps=8, color=w3.C_HD_ROPE)
-    w3.rope_sag(broken, "tarred_rope", (HW - 0.08, 0.56, -1.5), (HW - 0.18, -0.95, -0.35),
+    w3.rope_sag(broken, "tarred_rope", (HW - 0.08, 0.56, -1.65), (HW - 0.18, -0.95, -0.35),
                 sag=0.22, r=0.036, segs=5, steps=6, color=w3.C_HD_ROPE_DK)
 
     w3.finish_pivot(intact, (0.0, 0.0, 0.0), parent=root)

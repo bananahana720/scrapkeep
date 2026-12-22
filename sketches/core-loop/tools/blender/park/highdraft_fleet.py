@@ -76,20 +76,28 @@ def ferry():
 
 
 def kite():
+    """Weathered timber-framed linen & ochre canvas wind-barge (no saffron, no teal, no petrol)."""
     s = Surf("Salvager")
     previous = None
-    for z, y, r, shade in [(-7, .5, .48, COPPER), (-4, 0, 1.68, PETROL),
-                            (1, -.3, 2.05, DARK), (4, -.03, 1.81, COPPER),
-                            (5.3, .36, 1.1, TRIM), (6.6, 1.1, .3, SAFFRON)]:
+    for z, y, r, shade in [(-7, .5, .48, TIMBER_DK), (-4, 0, 1.68, TIMBER),
+                            (1, -.3, 2.05, TIMBER_DK), (4, -.03, 1.81, TIMBER),
+                            (5.3, .36, 1.1, IRON), (6.6, 1.1, .3, IRON_DK)]:
         ring = [(x*r, y+h*r, z) for x, h in [(-1, .5), (1, .5), (.86, -.2), (.34, -.88), (-.34, -.88), (-.86, -.2)]]
         if previous:
             s.ring_solid(previous, ring, shade, caps=(z == -4, z == 6.6))
         previous = ring
-    s.cone((0, .2, 2.3), 1.85, 1.54, 8, GLASS, r_top=1.43)
-    s.cone((0, 1.66, 2.3), 1.58, .42, 8, PETROL, r_top=1.26)
+    # Iron-rimmed cockpit cupola & wooden spar keel (zero teal glass!)
+    s.cone((0, .2, 2.3), 1.85, 1.54, 8, IRON_DK, r_top=1.43)
+    s.cone((0, 1.66, 2.3), 1.58, .42, 8, TIMBER, r_top=1.26)
     for side in (-1, 1):
-        s.rope((0, .18, .6), (side*6.5, 1.5, .1), .74, .9, PETROL)
-        fan(s, (side*6.2, 1.52, .24), 2.4)
+        # Timber outrigger boom bracing twin wooden lift rotors
+        _beam(s, (0, .18, .6), (side*6.5, 1.5, .1), .38, .46, TIMBER_DK)
+        _beam(s, (side*6.2, 1.52, .24), (side*6.2, 1.52, 2.1), .28, .28, IRON)
+        # Wooden four-blade pinwheel rotor inside simple iron ring
+        for k in range(4):
+            ang = k * math.tau / 4.0 + side * 0.25
+            _beam(s, (side*6.2, 1.52, .24),
+                  (side*6.2 + math.cos(ang)*2.1, 1.52, .24 + math.sin(ang)*2.1), .22, .12, SAIL_DK)
         prev = None
         for i, (x, y, fore, aft) in enumerate([(0, 6.4, 4.7, -5.4), (1.7, 6.5, 4.2, -5.1),
                 (4, 6.1, 3.4, -5.3), (7.2, 5.7, 2.5, -6.5), (8.1, 5.3, 2.1, -6.8),
@@ -97,21 +105,22 @@ def kite():
             rib = [(side*x, y-1.1, fore), (side*x, y, fore*.65+aft*.35),
                    (side*x, y-.4, fore*.25+aft*.75), (side*x, y-1.44, aft)]
             if prev:
-                shade = (CLOTH, SAFFRON, SAFFRON, CLOTH, SAFFRON, COPPER, DARK)[i-1]
+                shade = (SAIL, SAIL_OCHRE, SAIL, SAIL_OCHRE, SAIL_DK, SAIL, TIMBER_LT)[i-1]
                 for k in range(3):
-                    paint = dim(shade, (1.0, .92, .76)[k])
+                    paint = dim(shade, (1.0, .92, .78)[k])
                     s.poly([prev[k], prev[k+1], rib[k+1], rib[k]], paint, up=(0, 1, 0))
-                s.rope(prev[0], rib[0], .21, .24, DARK)
+                _beam(s, prev[0], rib[0], .18, .20, TIMBER_DK)
             if i in (2, 4, 6):
-                s.rope(rib[0], (side*1.65, .03, 1.9), .14, .16, DARK)
-                s.rope(rib[-1], (side, .1, -4), .14, .16, DARK)
+                _beam(s, rib[0], (side*1.65, .03, 1.9), .12, .12, ROPE)
+                _beam(s, rib[-1], (side, .1, -4), .12, .12, ROPE)
             prev = rib
         for z in (-2.65, 1.0):
-            s.rope((side*1.63, -.31, z), (side*1.48, -4.28, z), .16, .16, TRIM)
-        s.box((side*1.33, -4.73, -.85), (.32, 1.62, 4.61), COPPER)
-    s.box((0, -4.92, -.82), (2.8, 1.45, 4.4), PETROL)
-    s.box((0, -4.85, -.8), (2.92, 1.42, .59), TRIM)
-    s.rope((0, .28, -.33), (0, 6.57, -.33), .32, .36, DARK)
+            _beam(s, (side*1.63, -.31, z), (side*1.48, -4.28, z), .14, .14, ROPE)
+        s.box((side*1.33, -4.73, -.85), (.32, 1.62, 4.61), TIMBER_LT)
+    # Slung timber cargo crate under the hull with iron corner straps
+    s.box((0, -4.92, -.82), (2.8, 1.45, 4.4), TIMBER)
+    s.box((0, -4.85, -.8), (2.92, 1.42, .59), IRON)
+    _beam(s, (0, .28, -.33), (0, 6.57, -.33), .26, .28, TIMBER_DK)
     return s
 
 

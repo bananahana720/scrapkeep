@@ -1238,7 +1238,9 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	parent.add_child(root)
 	state.valley_root = root
 	if dress.has("skyline"):
-		_airspace(root, state, dress.skyline, _park_gusts(map, ground))
+		var sky_light: Dictionary = dress.skyline.duplicate()
+		sky_light["deck_rects"] = _playable_deck_rects(map)
+		_airspace(root, state, sky_light, _park_gusts(map, ground))
 	if dress.has("keel_banks"):
 		var stage_root: Node = parent.get_parent()
 		var spawn := Vector3(map.spawn.x, _height(ground, map, map.spawn.x, map.spawn.y), map.spawn.y)
@@ -1900,35 +1902,39 @@ static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) 
 	holder.name = "World3BuiltExamples"
 	parent.add_child(holder)
 	# Piece #1: 40 m timber sheerlegs mast on lookout_mesa east shoulder (all 4 stays grounded, clear of bullwheel & 30 m flight line).
+	# Round static colliders on the two splayed legs & rear stiffback so the ball glances off (every foot inside x 28..42).
 	var sy: float = _height(ground, map, 34.0, -660.0)
-	_place_hd_one(holder, "SheerlegsExample", "hd_sheerlegs_40", Vector3(34.0, sy - 0.15, -660.0), deg_to_rad(-118.0))
-	# Piece #2: Mooring capstan, twin bitts, and windlass post beside the sheerlegs yard.
+	var legs_node := _place_hd_one(holder, "SheerlegsExample", "hd_sheerlegs_40", Vector3(34.0, sy - 0.55, -660.0), deg_to_rad(-118.0), true)
+	if legs_node != null:
+		_add_sheerlegs_colliders(legs_node)
+	# Piece #2 (capstan, bitts, windlass) live in park_islands.json smash_rows so they break without stopping the ball.
+	# Piece #4: Modular cliff plank walk hanging 1.6-3.0 m BELOW the east cliff rim of lookout_mesa.
+	# Stairs descend DOWN from the upper rim deck onto the hanging cliff walk (every brace goes down-and-in into rock).
+	# Per Islands' catch-net safety rule, static floor box sits ONLY on the deck side of the rim (|x| < 60).
+	var rim_n: float = _height(ground, map, 57.5, -694.0)
+	var y_top: float = rim_n - 1.35
+	var y_low: float = y_top - 2.88
 	for row: Array in [
-		["hd_mooring_capstan", 22.0, -668.0, 18.0],
-		["hd_mooring_bitts", 26.0, -672.0, -35.0],
-		["hd_mooring_windlass", 21.0, -676.0, 10.0],
+		["hd_walk_deck", 60.4, y_top, -694.0, 0.0],
+		["hd_walk_steps", 61.2, y_low, -687.0, PI],
+		["hd_walk_straight", 61.2, y_low, -681.0, 0.0],
+		["hd_walk_straight_broken", 61.2, y_low, -675.0, 0.0],
+		["hd_walk_corner", 61.2, y_low, -669.0, 0.0],
 	]:
-		var my: float = _height(ground, map, float(row[1]), float(row[2]))
-		_place_hd_one(holder, String(row[0]), String(row[0]), Vector3(float(row[1]), my - 0.05, float(row[2])), deg_to_rad(float(row[3])))
-	# Piece #4: Modular cliff plank walk run cantilevered flush off the east cliff of lookout_mesa.
-	var wy: float = _height(ground, map, 58.0, -680.0) - 0.65
+		var w_node := _place_hd_one(holder, String(row[0]), String(row[0]), Vector3(float(row[1]), float(row[2]), float(row[3])), float(row[4]))
+		if w_node != null and String(row[0]) == "hd_walk_deck":
+			_add_box_collider(w_node, Vector3(3.6, 0.28, 8.0), Vector3(-2.2, -0.14, 0.0))
+	# Piece #5: Three hanging weavers' houses tucked on raked rock braces off the west cliff rim of lookout_mesa,
+	# each suspended by two taut hemp ropes reaching up to a mooring bitt on the deck rim.
 	for row: Array in [
-		["hd_walk_straight", 60.2, wy, -692.0, 0.0],
-		["hd_walk_straight_broken", 60.2, wy, -686.0, 0.0],
-		["hd_walk_corner", 60.2, wy, -680.0, 0.0],
-		["hd_walk_steps", 61.6, wy, -674.0, 0.0],
-		["hd_walk_deck", 60.6, wy + 2.88, -667.0, 0.0],
-		["hd_walk_rail", 64.4, wy + 2.88, -667.0, 0.0],
+		["hd_weaver_house_a", -61.8, -682.0, -5.6, 5.8],
+		["hd_weaver_house_b", -61.8, -668.0, -5.4, 5.6],
+		["hd_weaver_house_c", -61.8, -654.0, -5.0, 5.2],
 	]:
-		_place_hd_one(holder, String(row[0]), String(row[0]), Vector3(float(row[1]), float(row[2]), float(row[3])), deg_to_rad(float(row[4])))
-	# Piece #5: Three hanging weavers' houses tucked on poles off the west cliff rim of lookout_mesa.
-	for row: Array in [
-		["hd_weaver_house_a", -60.2, -682.0, -2.4],
-		["hd_weaver_house_b", -60.2, -668.0, -1.2],
-		["hd_weaver_house_c", -60.2, -654.0, -2.8],
-	]:
-		var hy: float = _height(ground, map, -58.0, float(row[2])) + float(row[3])
-		_place_hd_one(holder, String(row[0]), String(row[0]), Vector3(float(row[1]), hy, float(row[2])), PI)
+		var rim_w: float = _height(ground, map, -58.5, float(row[2]))
+		var hy: float = rim_w + float(row[3])
+		_place_hd_one(holder, String(row[0]), String(row[0]), Vector3(float(row[1]), hy, float(row[2])), PI, true)
+		_place_hd_one(holder, String(row[0]) + "_Bitt", "hd_mooring_bitts", Vector3(-58.8, rim_w - 0.05, float(row[2])), PI * 0.5, true)
 	# Piece #6: Taut ropeway cables carrying basket, sacks & cloth bale between lookout_mesa and tram_halt.
 	var a_top := Vector3(34.0, sy + 33.5, -659.5)
 	var bh: float = _height(ground, map, 48.0, -432.0)
@@ -1962,21 +1968,105 @@ static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) 
 		_place_hd_one(holder, String(load_spec[0]), String(load_spec[0]), p_load, 0.0)
 
 
-static func _place_hd_one(parent: Node3D, label: String, asset: String, at: Vector3, yaw_rad: float) -> void:
+static func _playable_deck_rects(map) -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	if map == null or not ("park" in map) or not (map.park is Dictionary):
+		return rects
+	for r: Dictionary in (map.park as Dictionary).get("park_rows", []):
+		if String(r.get("element", "")) not in ["ground", "sky_island", "bowl", "ledge"]:
+			continue
+		var at: Array = r.get("at", [])
+		var sz: Array = r.get("size", [])
+		if at.size() < 2 or sz.size() < 3:
+			continue
+		var cx := float(at[0])
+		var cz := float(at[1])
+		var hw := maxf(float(sz[0]), float(sz[2])) * 0.5
+		rects.append(Rect2(cx - hw, cz - hw, hw * 2.0, hw * 2.0))
+	return rects
+
+
+static func _add_sheerlegs_colliders(parent: Node3D) -> void:
+	var body := StaticBody3D.new()
+	body.name = "SheerlegsCol"
+	parent.add_child(body)
+	var poles := [
+		[Vector3(-5.2, 1.15, -0.45), Vector3(0.55, 36.8, 0.32), 0.50],
+		[Vector3(5.2, 1.15, 0.45), Vector3(-0.55, 36.8, -0.32), 0.50],
+		[Vector3(0.0, 1.15, -10.6), Vector3(0.0, 36.8, -0.55), 0.44],
+	]
+	for pole: Array in poles:
+		var a: Vector3 = pole[0]
+		var b: Vector3 = pole[1]
+		var cs := CollisionShape3D.new()
+		var cap := CapsuleShape3D.new()
+		cap.radius = float(pole[2])
+		cap.height = a.distance_to(b)
+		cs.shape = cap
+		var up := (b - a).normalized()
+		var side := up.cross(Vector3.FORWARD).normalized()
+		if side.length() < 0.1:
+			side = Vector3.RIGHT
+		cs.transform = Transform3D(Basis(side, up, side.cross(up).normalized()), (a + b) * 0.5)
+		body.add_child(cs)
+
+
+static func _add_box_collider(parent: Node3D, sz: Vector3, offset: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.name = "DeckCol"
+	parent.add_child(body)
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = sz
+	cs.shape = box
+	cs.position = offset
+	body.add_child(cs)
+
+
+static func _place_hd_one(parent: Node3D, label: String, asset: String, at: Vector3, yaw_rad: float, shadows := false) -> Node3D:
 	var path := HD_DIR + asset + ".glb"
 	if not ResourceLoader.exists(path):
-		return
+		return null
 	var packed := load(path) as PackedScene
 	if packed == null:
-		return
+		return null
 	var inst := packed.instantiate() as Node3D
 	inst.name = label
 	inst.position = at
 	inst.rotation.y = yaw_rad
 	CampSurfaces.apply_to_node(inst, 3, false)
+	var has_lod1 := ResourceLoader.exists(HD_DIR + asset + "_lod1.glb")
+	var has_lod2 := ResourceLoader.exists(HD_DIR + asset + "_lod2.glb")
 	for m in inst.find_children("*", "GeometryInstance3D", true, false):
-		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var gi := m as GeometryInstance3D
+		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if has_lod1:
+			gi.visibility_range_end = 45.0
+			gi.visibility_range_end_margin = 5.0
+	if has_lod1:
+		var lod1 := (load(HD_DIR + asset + "_lod1.glb") as PackedScene).instantiate() as Node3D
+		lod1.name = label + "_LOD1"
+		CampSurfaces.apply_to_node(lod1, 3, false)
+		for m in lod1.find_children("*", "GeometryInstance3D", true, false):
+			var gi := m as GeometryInstance3D
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			gi.visibility_range_begin = 45.0
+			gi.visibility_range_begin_margin = 5.0
+			gi.visibility_range_end = 135.0 if has_lod2 else 0.0
+			gi.visibility_range_end_margin = 10.0
+		inst.add_child(lod1)
+	if has_lod2:
+		var lod2 := (load(HD_DIR + asset + "_lod2.glb") as PackedScene).instantiate() as Node3D
+		lod2.name = label + "_LOD2"
+		CampSurfaces.apply_to_node(lod2, 3, false)
+		for m in lod2.find_children("*", "GeometryInstance3D", true, false):
+			var gi := m as GeometryInstance3D
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			gi.visibility_range_begin = 135.0
+			gi.visibility_range_begin_margin = 10.0
+		inst.add_child(lod2)
 	parent.add_child(inst)
+	return inst
 
 
 static func _place_hd_batch(parent: Node3D, group_name: String, asset: String, xfs: Array[Transform3D]) -> void:
@@ -2175,16 +2265,16 @@ void fragment() {
 	float plate = 1.0 - smoothstep(0.74 - aa, 0.78 + aa, r);
 	// Forward chevron notches pointing toward the next island (+Z -> UV.y < 0.5).
 	float chev = smoothstep(0.08, 0.0, abs(abs(p.x) * 0.78 - (p.y + 0.16))) * step(0.18, r) * (1.0 - step(0.56, r)) * step(-0.22, p.y);
-	vec3 gunmetal = vec3(0.11, 0.16, 0.21);
-	vec3 brass = vec3(0.76, 0.54, 0.20);
-	vec3 cyan = vec3(0.18, 0.86, 0.94);
-	vec3 col = mix(vec3(0.09, 0.18, 0.24), gunmetal, bezel);
-	col = mix(col, brass, max(inner_ring * 0.85, chev * 0.90));
-	col = mix(col, cyan, cyan_ring);
+	vec3 iron = vec3(0.20, 0.19, 0.18);
+	vec3 ochre_brass = vec3(0.68, 0.54, 0.30);
+	vec3 linen_mark = vec3(0.78, 0.72, 0.58);
+	vec3 col = mix(vec3(0.26, 0.23, 0.19), iron, bezel);
+	col = mix(col, ochre_brass, max(inner_ring * 0.85, chev * 0.90));
+	col = mix(col, linen_mark, cyan_ring * 0.85);
 	ALBEDO = col;
-	EMISSION = cyan * cyan_ring * 0.85 + brass * max(inner_ring * 0.20, chev * 0.30);
-	ROUGHNESS = mix(0.62, 0.32, max(bezel, cyan_ring));
-	METALLIC = mix(0.25, 0.65, max(bezel, inner_ring));
+	EMISSION = ochre_brass * max(inner_ring * 0.08, chev * 0.14);
+	ROUGHNESS = mix(0.82, 0.52, max(bezel, cyan_ring));
+	METALLIC = mix(0.18, 0.55, max(bezel, inner_ring));
 	ALPHA = clamp(outer * max(max(plate * 0.62, bezel * 0.94), max(cyan_ring * 0.98, max(inner_ring * 0.88, chev * 0.90))), 0.0, 1.0);
 }
 """
@@ -2415,10 +2505,6 @@ static func _sky_pieces(parent: Node3D, drop := 0.0, machines := true) -> Node3D
 	sky.add_child(deck)
 	if not machines:
 		return sky
-	_landmark(sky, "hd_ropeway_bale.glb", "RopewayBale", "Loom", 205.0, SKY_RING + 20.0, -40.0, 2.4)
-	_landmark(sky, "hd_ropeway_basket.glb", "RopewayBasket", "Blades", 335.0, SKY_RING + 40.0, -50.0, 2.0)
-	_landmark(sky, "hd_ropeway_sacks.glb", "RopewaySacks", "CradleA", 95.0, SKY_RING, 30.0, 2.2)
-	_landmark(sky, "hd_ropeway_basket.glb", "RopewayBasket", "CradleB", 265.0, SKY_RING + 60.0, 55.0, 2.6)
 	return sky
 
 
