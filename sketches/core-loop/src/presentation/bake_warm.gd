@@ -562,6 +562,9 @@ func _step_extra(step: Dictionary) -> Node3D:
 				foam.process_mode = Node.PROCESS_MODE_ALWAYS
 				foam.emitting = true
 				foam.preprocess = 0.05
+				# Releasing these shared particle shader users after one draw
+				# invalidates the live mist's transform binding in Godot 4.7.
+				_stage_kept.append(foam.process_material)
 				holder.add_child(foam)
 			_uncull(holder)
 			return holder

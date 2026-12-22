@@ -244,6 +244,7 @@ func _check_covered_draw() -> void:
 	var flood := warmer.mount("flood", 10)
 	var planes := flood.find_children("*", "MeshInstance3D", true, false)
 	var foam := flood.find_children("*", "GPUParticles3D", true, false)
+	var processes := foam.map(func(p): return weakref(p.process_material))
 	var water: WeakRef
 	for plane in planes:
 		var mat = plane.material_override
@@ -276,6 +277,8 @@ func _check_covered_draw() -> void:
 	await process_frame
 	t.check("the first flood retains its water shader after the preview is freed",
 		not is_instance_valid(flood) and water != null and water.get_ref() != null)
+	t.check("both foam process materials survive the preview alongside the live mist",
+		processes.size() == 2 and processes.all(func(ref): return ref.get_ref() != null))
 
 
 func _check_stage_extras(warmer: BakeWarm) -> void:
