@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,12 +13,92 @@ export const DEFAULT_CACHE_FILE = path.join(
   "model-check-cache.json",
 );
 const SELF_PATH = fileURLToPath(import.meta.url);
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 export const MODEL_RULES = {
   L33: "inside-out",
   L34: "disagreeing-faces",
   L35: "hanging-in-air",
+  L36: "grain-direction",
+  L37: "inside-faces-out",
 };
+
+const FIB_RAY_COUNT = 64;
+const INSIDE_RAY_DIRS = (() => {
+  const dirs = [];
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < FIB_RAY_COUNT; i++) {
+    const y = 1 - (i / (FIB_RAY_COUNT - 1)) * 2;
+    const r = Math.sqrt(Math.max(0, 1 - y * y));
+    const theta = golden * i;
+    dirs.push([Math.cos(theta) * r, y, Math.sin(theta) * r]);
+  }
+  return dirs;
+})();
+
+export function loadSurfaceGrainMap(sketchDir = path.join(REPO_ROOT, "sketches", "core-loop")) {
+  const parseGdGrain = (filePath, blockName) => {
+    const out = {};
+    if (!existsSync(filePath)) return out;
+    const src = readFileSync(filePath, "utf8");
+    const m = src.match(new RegExp(`const\\s+${blockName}\\s*:=\\s*\\{([\\s\\S]*?)\\n\\}`));
+    if (!m) return out;
+    for (const line of m[1].split("\n")) {
+      const km = line.match(/"([a-z0-9_]+)"\s*:\s*\{/);
+      const gm = line.match(/"grain"\s*:\s*"(vertical|horizontal)"/);
+      if (km && gm) out[km[1]] = gm[1];
+    }
+    return out;
+  };
+  const w1 = parseGdGrain(
+    path.join(sketchDir, "src", "presentation", "spillway_scenery.gd"),
+    "W1_PBR_SETS",
+  );
+  const w2 = parseGdGrain(
+    path.join(sketchDir, "src", "presentation", "dig_scenery.gd"),
+    "NB3_W2_PBR",
+  );
+  const slotMaps = { 1: { ...w1 }, 2: { ...w2 } };
+  const bodyPath = path.join(sketchDir, "src", "world", "enemy_camp_bodies.gd");
+  if (existsSync(bodyPath)) {
+    const src = readFileSync(bodyPath, "utf8");
+    const m = src.match(/const\s+MATERIAL_SURFACES\s*:=\s*\{([\s\S]*?)\n\}/);
+    if (m) {
+      let curWorld = 0;
+      for (const line of m[1].split("\n")) {
+        const wm = line.match(/^\s*([12])\s*:\s*\{/);
+        if (wm) curWorld = Number(wm[1]);
+        const sm = line.match(/"([a-z0-9_]+)"\s*:\s*\{[^}]*"kind"\s*:\s*"([a-z0-9_]+)"/);
+        if (curWorld && sm) {
+          const table = curWorld === 1 ? w1 : w2;
+          if (table[sm[2]]) slotMaps[curWorld][sm[1]] = table[sm[2]];
+        }
+      }
+    }
+  }
+  return slotMaps;
+}
+
+export function loadInsidePoints(sketchDir = path.join(REPO_ROOT, "sketches", "core-loop")) {
+  const regPath = path.join(sketchDir, "assets", "registry.json");
+  const out = {};
+  if (!existsSync(regPath)) return out;
+  try {
+    const data = JSON.parse(readFileSync(regPath, "utf8"));
+    for (const row of data.assets ?? []) {
+      if (!Array.isArray(row.inside) || !row.inside.length || typeof row.path !== "string")
+        continue;
+      const rel = row.path.replace(/^res:\/\//, "");
+      const norm = path.relative(REPO_ROOT, path.join(sketchDir, rel)).split(path.sep).join("/");
+      const pts = row.inside.filter(
+        (p) => Array.isArray(p) && p.length === 3 && p.every((n) => Number.isFinite(n)),
+      );
+      if (pts.length) out[norm] = pts;
+    }
+  } catch {
+    return out;
+  }
+  return out;
+}
 
 const GLB_MAGIC = 0x46546c67;
 const GLB_JSON = 0x4e4f534a;
@@ -284,9 +365,12 @@ function extractNodeIslands(doc, bin, entry) {
     return id;
   };
   const tris = [];
+  const triMats = [];
   for (const prim of mesh.primitives) {
     const mode = prim.mode ?? 4;
     if (mode !== 4 || prim.attributes?.POSITION === undefined) continue;
+    const matName =
+      prim.material !== undefined ? String(doc.materials?.[prim.material]?.name ?? "") : "";
     const pos = makeAccessorReader(doc, bin, prim.attributes.POSITION);
     const localIds = new Int32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
@@ -298,14 +382,20 @@ function extractNodeIslands(doc, bin, entry) {
         const a = localIds[idx.read(i, 0)];
         const b = localIds[idx.read(i + 1, 0)];
         const c = localIds[idx.read(i + 2, 0)];
-        if (a !== b && b !== c && c !== a) tris.push(a, b, c);
+        if (a !== b && b !== c && c !== a) {
+          tris.push(a, b, c);
+          triMats.push(matName);
+        }
       }
     } else {
       for (let i = 0; i + 2 < pos.count; i += 3) {
         const a = localIds[i];
         const b = localIds[i + 1];
         const c = localIds[i + 2];
-        if (a !== b && b !== c && c !== a) tris.push(a, b, c);
+        if (a !== b && b !== c && c !== a) {
+          tris.push(a, b, c);
+          triMats.push(matName);
+        }
       }
     }
   }
@@ -436,8 +526,11 @@ function extractNodeIslands(doc, bin, entry) {
     const st = islandEdges.get(r);
     const closed = st.nonManifold === 0 && n >= 4;
     const signedVolume = (vol6 / 6) * (entry.mirrored ? -1 : 1);
+    const matName = triMats[faceList[0]] ?? "";
     islands.push({
       node: entry.name,
+      matName,
+      mirrored: Boolean(entry.mirrored),
       triCount: n,
       coords,
       triBounds,
@@ -899,7 +992,45 @@ function makeFinding(rule, file, island, detail) {
   };
 }
 
-export function analyzeGlb(bytes, relPath, { belowBodyCheck = true } = {}) {
+function rayTriHit(ox, oy, oz, dx, dy, dz, coords, o) {
+  const ax = coords[o],
+    ay = coords[o + 1],
+    az = coords[o + 2];
+  const e1x = coords[o + 3] - ax,
+    e1y = coords[o + 4] - ay,
+    e1z = coords[o + 5] - az;
+  const e2x = coords[o + 6] - ax,
+    e2y = coords[o + 7] - ay,
+    e2z = coords[o + 8] - az;
+  const px = dy * e2z - dz * e2y;
+  const py = dz * e2x - dx * e2z;
+  const pz = dx * e2y - dy * e2x;
+  const det = e1x * px + e1y * py + e1z * pz;
+  if (det > -1e-9 && det < 1e-9) return null;
+  const invDet = 1 / det;
+  const tx = ox - ax,
+    ty = oy - ay,
+    tz = oz - az;
+  const u = (tx * px + ty * py + tz * pz) * invDet;
+  if (u < -1e-6 || u > 1 + 1e-6) return null;
+  const qx = ty * e1z - tz * e1y;
+  const qy = tz * e1x - tx * e1z;
+  const qz = tx * e1y - ty * e1x;
+  const v = (dx * qx + dy * qy + dz * qz) * invDet;
+  if (v < -1e-6 || u + v > 1 + 1e-6) return null;
+  const t = (e2x * qx + e2y * qy + e2z * qz) * invDet;
+  if (t <= 1e-4) return null;
+  const nx = e1y * e2z - e1z * e2y;
+  const ny = e1z * e2x - e1x * e2z;
+  const nz = e1x * e2y - e1y * e2x;
+  return { t, dot: nx * dx + ny * dy + nz * dz };
+}
+
+export function analyzeGlb(
+  bytes,
+  relPath,
+  { belowBodyCheck = true, grainMap = null, insidePoints = null } = {},
+) {
   const { doc, bin } = parseGlb(bytes);
   const meshNodes = collectSceneMeshNodes(doc);
   const islands = [];
@@ -1055,6 +1186,75 @@ export function analyzeGlb(bytes, relPath, { belowBodyCheck = true } = {}) {
       }
     }
   }
+  if (grainMap) {
+    const worldNum = /world_one\//i.test(relPath) ? 1 : /world_two\//i.test(relPath) ? 2 : 0;
+    const table = worldNum ? grainMap[worldNum] : null;
+    if (table) {
+      for (const isl of islands) {
+        const grain = isl.matName ? table[isl.matName] : undefined;
+        if (grain !== "vertical" && grain !== "horizontal") continue;
+        const [sx, sy, sz] = isl.size;
+        const sorted = [sx, sy, sz].sort((a, b) => b - a);
+        if (sorted[0] < 2.5 * Math.max(sorted[1], 1e-4)) continue;
+        const upright = sy >= sx && sy >= sz;
+        if (grain === "vertical" && !upright) {
+          findings.push(
+            makeFinding(
+              "L36",
+              relPath,
+              isl,
+              `vertical-grain timber (${isl.matName}) runs horizontally (${sx.toFixed(2)}x${sy.toFixed(2)}x${sz.toFixed(2)})`,
+            ),
+          );
+        } else if (grain === "horizontal" && upright) {
+          findings.push(
+            makeFinding(
+              "L36",
+              relPath,
+              isl,
+              `horizontal-grain timber (${isl.matName}) runs vertically (${sx.toFixed(2)}x${sy.toFixed(2)}x${sz.toFixed(2)})`,
+            ),
+          );
+        }
+      }
+    }
+  }
+  if (Array.isArray(insidePoints) && insidePoints.length > 0) {
+    for (const pt of insidePoints) {
+      const [ox, oy, oz] = pt;
+      let backCount = 0;
+      let firstBack = null;
+      for (const [dx, dy, dz] of INSIDE_RAY_DIRS) {
+        let bestT = Infinity;
+        let bestDot = 0;
+        let bestIsl = null;
+        for (const isl of islands) {
+          const c = isl.coords;
+          for (let i = 0; i < isl.triCount; i++) {
+            const hit = rayTriHit(ox, oy, oz, dx, dy, dz, c, i * 9);
+            if (!hit || hit.t >= bestT) continue;
+            bestT = hit.t;
+            bestDot = isl.mirrored ? -hit.dot : hit.dot;
+            bestIsl = isl;
+          }
+        }
+        if (bestIsl && bestDot > 1e-6) {
+          backCount += 1;
+          if (!firstBack) firstBack = bestIsl;
+        }
+      }
+      if (backCount > 0 && firstBack) {
+        findings.push(
+          makeFinding(
+            "L37",
+            relPath,
+            firstBack,
+            `${backCount}/${INSIDE_RAY_DIRS.length} rays from inside point (${pt.join(",")}) hit backfaces`,
+          ),
+        );
+      }
+    }
+  }
   return {
     findings,
     skippedHanging,
@@ -1149,17 +1349,27 @@ function loadCache(cachePath, scriptHash) {
 }
 
 export function checkModels({
+  sketchDir = path.join(REPO_ROOT, "sketches", "core-loop"),
   modelsDir = path.join(REPO_ROOT, "sketches", "core-loop", "assets", "models"),
   baseDir = REPO_ROOT,
   cachePath = "",
   useCache = Boolean(cachePath),
   scriptHash = sha256File(SELF_PATH),
+  grainMap = loadSurfaceGrainMap(sketchDir),
+  insideMap = loadInsidePoints(sketchDir),
 } = {}) {
+  const effectiveHash = createHash("sha256")
+    .update(scriptHash)
+    .update("\0")
+    .update(JSON.stringify(grainMap))
+    .update("\0")
+    .update(JSON.stringify(insideMap))
+    .digest("hex");
   const files = walkFiles(modelsDir, { baseDir: modelsDir, extensions: new Set([".glb"]) }).sort(
     (a, b) => a.rel.localeCompare(b.rel),
   );
   const canCache = Boolean(useCache && cachePath);
-  const loaded = canCache ? loadCache(cachePath, scriptHash) : { files: {}, rebuilt: false };
+  const loaded = canCache ? loadCache(cachePath, effectiveHash) : { files: {}, rebuilt: false };
   const cachedFiles = loaded.files;
   const nextFiles = {};
   let dirty = loaded.rebuilt;
@@ -1196,7 +1406,10 @@ export function checkModels({
       }
     }
     try {
-      const res = analyzeGlb(readFileSync(entry.full), rel);
+      const res = analyzeGlb(readFileSync(entry.full), rel, {
+        grainMap,
+        insidePoints: insideMap[rel] ?? null,
+      });
       findings.push(...res.findings);
       if (res.skippedHanging) skippedHangingFiles += 1;
       totalIslands += res.stats.islands;
@@ -1222,7 +1435,7 @@ export function checkModels({
     if (dirty && errors.length === 0) {
       writeJsonAtomic(cachePath, {
         version: CACHE_VERSION,
-        scriptHash,
+        scriptHash: effectiveHash,
         files: nextFiles,
       });
     }
@@ -1261,6 +1474,7 @@ export function runModelCheck({
         ? DEFAULT_CACHE_FILE
         : "";
   const result = checkModels({
+    sketchDir,
     modelsDir,
     baseDir,
     cachePath: resolvedCachePath,

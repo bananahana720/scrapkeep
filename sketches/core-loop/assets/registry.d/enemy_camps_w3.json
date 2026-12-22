@@ -1,0 +1,134 @@
+{
+ "assets": [
+  {
+   "id": "camp_line_cutter",
+   "path": "res://assets/models/world_three/camp_line_cutter.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 line_cutter rope shears)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_line_cutter.py",
+    "note": "Rope shears gallows frame with Base (deck+rope), Part_1..Part_5 (Part_1 reel rolls), hinged chopping-block Door, spinning foot spool Spin (+X), Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 22},
+   "exception_why": "Destructible World 3 camp machine with 5 flying parts, hinged door, spinning spool, lamp, and separate wood-grain (ash_spar/ash_beam/ash_planks), cast_bronze, tarred_rope, and canvas surfaces (22 draws total)."
+  },
+  {
+   "id": "camp_line_cutter_remains",
+   "path": "res://assets/models/world_three/camp_line_cutter_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 line_cutter remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_line_cutter.py",
+    "note": "Snapped gallows stumps, chopping block, upright jammed bronze blade with striped canvas rag, fallen reel, cut rope, and SmokeOut empty."
+   },
+   "exception": {"tris": 2500, "verts": 4600, "draws": 6},
+   "exception_why": "Wreck uses distinct ash_spar, ash_beam, ash_planks, cast_bronze, canvas rag, and tarred_rope surfaces (6 draws)."
+  },
+  {
+   "id": "camp_kite_drone",
+   "path": "res://assets/models/world_three/camp_kite_drone.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 kite_drone kite winch)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_kite_drone.py",
+    "note": "Wide A-frame drum winch with Base, Part_1..Part_5, top-hinged Door (+X), spinning kite drum Spin (+X), Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 20},
+   "exception_why": "Destructible World 3 camp machine using separate wood-grain (ash_spar/ash_beam/ash_planks), cast_bronze, tarred_rope, and canvas surfaces (20 draws total)."
+  },
+  {
+   "id": "camp_kite_drone_remains",
+   "path": "res://assets/models/world_three/camp_kite_drone_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 kite_drone remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_kite_drone.py",
+    "note": "Bare wooden winch drum on low skids, snapped fairlead stub, waving loose kite line (LineWave node) with torn pennant rag, and SmokeOut empty."
+   },
+   "exception": {"tris": 2500, "verts": 4600, "draws": 7},
+   "exception_why": "Wreck uses distinct ash_spar, ash_beam, ash_planks, cast_bronze, tarred_rope, and separate LineWave waving line + canvas rag (7 draws)."
+  },
+  {
+   "id": "camp_anchor_crew",
+   "path": "res://assets/models/world_three/camp_anchor_crew.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 anchor_crew mooring capstan)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_anchor_crew.py",
+    "note": "Octagonal mooring capstan with Base, Part_1..Part_5 (4 long ash brake levers), hinged locker Door (+Y), waisted capstan drum Spin (+Y), Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 19},
+   "exception_why": "Destructible World 3 camp machine using separate wood-grain (ash_spar/ash_beam/ash_planks), cast_bronze, tarred_rope, and canvas surfaces (19 draws total)."
+  },
+  {
+   "id": "camp_anchor_crew_remains",
+   "path": "res://assets/models/world_three/camp_anchor_crew_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 anchor_crew remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_anchor_crew.py",
+    "note": "Damaged capstan drum stump, three bent levers flat, one bent lever angled upright with bronze tip and striped rag, slack hawser, and SmokeOut empty."
+   },
+   "exception": {"tris": 2500, "verts": 4600, "draws": 6},
+   "exception_why": "Wreck uses distinct ash_spar, ash_beam, ash_planks, cast_bronze, canvas rag, and tarred_rope surfaces (6 draws)."
+  },
+  {
+   "id": "camp_ballast_heavy",
+   "path": "res://assets/models/world_three/camp_ballast_heavy.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 ballast_heavy ballast crane)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_ballast_heavy.py",
+    "note": "Braced jib crane with Base, Part_1..Part_5 (twin hanging stone baskets), top-hinged Door (+X), spoked bronze hoist wheel Spin (+X), Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 24},
+   "exception_why": "Destructible World 3 camp machine using separate wood-grain (ash_spar/ash_beam/ash_planks), cast_bronze, tarred_rope, and canvas surfaces (24 draws total)."
+  },
+  {
+   "id": "camp_ballast_heavy_remains",
+   "path": "res://assets/models/world_three/camp_ballast_heavy_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 ballast_heavy remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_ballast_heavy.py",
+    "note": "Jib dropped forward as a 3.4 m wide ash-plank ramp (y=0.0 at +Z to y=1.55 at -Z), tipped stone basket beside ramp, RampLow/RampHigh and SmokeOut empties."
+   },
+   "exception": {"tris": 2500, "verts": 4600, "draws": 6},
+   "exception_why": "Wreck uses distinct ash_planks ramp, ash_beam curbs, ash_spar slats, cast_bronze hoops, canvas stone mound, and tarred_rope cable (6 draws)."
+  },
+  {
+   "id": "camp_gap_net",
+   "path": "res://assets/models/world_three/camp_gap_net.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 gap_net net loom)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_gap_net.py",
+    "note": "Two-tower gap-net loom with Base, Part_1 (woven net curtain), Part_2 (wooden toothed comb), Part_3..5, side-hinged Door (+Y), spoked bronze crank wheel Spin (+X), Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {"tris": 16000, "verts": 48000, "draws": 17},
+   "exception_why": "Destructible World 3 camp machine using separate wood-grain (ash_spar/ash_beam/ash_planks), cast_bronze, tarred_rope, woven net, and canvas surfaces (17 draws total)."
+  },
+  {
+   "id": "camp_gap_net_remains",
+   "path": "res://assets/models/world_three/camp_gap_net_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 3 gap_net remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/camp_gap_net.py",
+    "note": "Two battered loom posts wide apart with slack thread draped aside so the ball rolls straight through the middle, plus SmokeOut empty."
+   },
+   "exception": {"tris": 2500, "verts": 4600, "draws": 3},
+   "exception_why": "Wreck uses distinct ash_planks pads, ash_spar posts, and tarred_rope snapped threads (3 draws)."
+  }
+ ]
+}
