@@ -29,8 +29,8 @@ vec3 chr_lamp(vec3 at, vec3 n, vec3 bulb, vec3 glow) {
 }
 
 // The thin bright line the same bulb draws along whatever turns up towards it and away from the eye.
-float chr_edge(vec3 n, vec3 v, float up) {
-	return pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.5) * smoothstep(-0.1, 0.7, up);
+float chr_edge(vec3 n, vec3 v, float upward) {
+	return pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.5) * smoothstep(-0.1, 0.7, upward);
 }
 
 // ---- fur ----------------------------------------------------------------
@@ -120,10 +120,10 @@ ChrEye chr_eye(vec2 p, vec2 slope, vec3 pale, vec3 deep, vec3 white, float iris_
 	float hole = length(q / pupil);
 	iris *= smoothstep(0.90, 1.16, hole);
 	float out_iris = smoothstep(iris_r * 0.93, iris_r * 1.05, r);
-	vec3 ball = mix(white * 0.42, white, smoothstep(iris_r, iris_r * 1.5, r0));
+	vec3 ball = mix(white * 0.72, white, smoothstep(iris_r, iris_r * 1.5, r0));
 	ball *= mix(vec3(1.0), vec3(0.62, 0.36, 0.30), smoothstep(1.05, 1.55, abs(p.x)));
 	e.colour = mix(iris, ball, out_iris);
-	e.colour *= mix(1.0, 0.30, smoothstep(0.30, 0.95, p.y));
+	e.colour *= mix(1.0, 0.50, smoothstep(0.40, 0.95, p.y));
 	e.iris = 1.0 - out_iris;
 	e.rim = in_cornea;
 	return e;

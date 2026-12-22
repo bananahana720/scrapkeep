@@ -9,6 +9,10 @@ const ModelVariants := preload("res://src/presentation/model_variants.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 
+signal stood_on_ring(piece: Node3D)
+
+# Degrees from the back on either side, the best seen first. The gaps are where the wheels and the arms' feet are.
+const RING_PLACES := [59.0, 110.0, 81.0, 132.0, 48.0, 99.0, 70.0, 121.0, 17.0, 163.0, 6.0, 174.0]
 
 const MAX_CHUNKS := 36
 const CRAFTED_NODE := "CraftedHardware"
@@ -51,6 +55,8 @@ var _shell_class := 1
 var _shown_scale_class := -1
 var _shown_scale_lattice := false
 var lattice := false
+# Radius and height of a level ring the parts stand on; zero while they ride the rolling shell.
+var _ring := Vector2.ZERO
 static var _layout := {}
 static var _part_meshes := {}
 static var _piece_materials := {}
@@ -208,6 +214,26 @@ func chunk_count() -> int:
 
 func piece_count() -> int:
 	return _pieces.size()
+
+
+func pieces() -> Array[Node3D]:
+	return _pieces
+
+
+# For a ball whose glass stays level: its parts stand on the ring round it, left and right in turn.
+# Whoever asks for this keeps the node level.
+func stand_on_ring(radius: float, height: float) -> void:
+	_ring = Vector2(radius, height)
+	for i in _pieces.size():
+		_stand(_pieces[i], i)
+
+
+func _stand(piece: Node3D, index: int) -> void:
+	var turn := deg_to_rad(RING_PLACES[index / 2 % RING_PLACES.size()]) * (1.0 if index % 2 == 0 else -1.0)
+	var out := Vector3(sin(turn), 0.0, cos(turn))
+	piece.position = out * _ring.x + Vector3.UP * _ring.y
+	piece.basis = _facing(out).scaled(piece.scale)
+	stood_on_ring.emit(piece)
 
 
 func halo_visible(synergy_id: String) -> bool:
@@ -390,6 +416,8 @@ func _append_piece(index: int, part_id: String, chunk_dirs: Array[Vector3], piec
 	piece.basis = _facing(dir)
 	if index == shown - 1:
 		piece.scale = Vector3.ONE * POP_SCALE
+	if _ring != Vector2.ZERO:
+		_stand(piece, index)
 	add_child(piece)
 	_pieces.append(piece)
 

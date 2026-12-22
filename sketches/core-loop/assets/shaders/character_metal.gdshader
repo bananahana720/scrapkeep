@@ -1,7 +1,7 @@
 shader_type spatial;
 
 // Everything hammered, cast or sewn onto a pilot's ball. COLOR is the coat and its kind:
-// 0 paint on steel, 1/8 bare steel, 2/8 brass and copper, 3/8 glaze, 4/8 leather, 5/8 a burning bulb.
+// 0 paint on steel, 1/8 bare steel, 2/8 brass and copper, 3/8 glaze, 4/8 leather, 5/8 a burning bulb, 6/8 a wheel.
 // UV.x is how far an edge sticks out, UV.y the open sky. UV2.x - 1 is the cowl door, UV2.y = 1 swings with it.
 
 #include "res://assets/shaders/character_surface.gdshaderinc"
@@ -17,6 +17,8 @@ uniform vec3 door_axis[10];
 uniform float door[10];
 uniform vec3 lamp_at = vec3(0.0, 0.865, 0.02);
 uniform vec3 lamp = vec3(0.0);
+// How far a wheel turns while the eye holds one picture, in radians; the sign is the way it turns.
+uniform float smear = 0.0;
 
 varying vec3 at;
 varying vec3 facing;
@@ -24,9 +26,28 @@ varying vec3 lamplight;
 varying flat float kind;
 
 const float SWING = 1.25;
+// The pale plates on a wheel: middle and half length, as in ball.py.
+const vec2 TREADS[5] = { vec2(-1.5708, 0.6283), vec2(-0.4887, 0.2269), vec2(0.2443, 0.2269), vec2(1.0472, 0.1745), vec2(2.4784, 0.2269) };
+const vec3 TYRE = vec3(0.036, 0.029, 0.024);
+const vec3 PLATE = vec3(0.86, 0.77, 0.58);
 
 vec3 swing(vec3 p, vec3 axis, float a) {
 	return p * cos(a) + cross(axis, p) * sin(a) + axis * dot(axis, p) * (1.0 - cos(a));
+}
+
+// How much of a plate passed this place while the picture was held, the newest moment counting most:
+// a sharp front, a fading tail, and at no speed a wheel that seems to turn backwards.
+float tread_cover(float around) {
+	float way = smear < 0.0 ? -1.0 : 1.0;
+	float held = max(abs(smear), 0.015);
+	float cover = 0.0;
+	for (int i = 0; i < 5; i++) {
+		float mid = mod(way * (TREADS[i].x - around) + PI, TAU) - PI;
+		vec2 span = clamp(vec2(mid - TREADS[i].y, mid + TREADS[i].y) / held, 0.0, 1.0);
+		span *= 2.0 - span;
+		cover += span.y - span.x;
+	}
+	return cover;
 }
 
 void vertex() {
@@ -54,12 +75,20 @@ void fragment() {
 	float rubbed = smoothstep(0.62 - wear * 0.42, 0.74 - wear * 0.30, edge * 0.85 + (d.g - 0.5) * 0.9 + (fine - 0.5) * 0.7);
 	float rust = smoothstep(0.42, 0.75, d.r * (1.25 - sky * 0.75)) * wear;
 	vec3 coat = COLOR.rgb;
+	if (kind > 5.5) {
+		float blur = clamp(abs(smear) * 4.0, 0.0, 1.0);
+		coat = mix(TYRE, PLATE, tread_cover(atan(at.z, at.y)));
+		d = mix(d, vec3(0.5), blur);
+		fine = mix(fine, 0.5, blur);
+		rubbed *= 1.0 - blur;
+		rust *= 1.0 - blur;
+	}
 	vec3 bare = vec3(0.43, 0.385, 0.33);
 	vec3 stain = mix(vec3(0.115, 0.045, 0.018), vec3(0.25, 0.10, 0.032), fine);
 	float metal = 0.0;
 	float rough = 0.5;
 	vec3 c = coat * (0.80 + 0.40 * d.g);
-	if (kind < 0.5) {
+	if (kind < 0.5 || kind > 5.5) {
 		c = mix(c, coat * 1.35 + 0.03, smoothstep(0.5, 0.9, d.b) * 0.25);
 		c = mix(c, stain, rust * 0.8);
 		c = mix(c, bare, rubbed);
@@ -85,7 +114,7 @@ void fragment() {
 	}
 	float settled = smoothstep(0.35, 0.95, (1.0 - sky) * 0.9 + d.b * 0.45) * dust.a;
 	ALBEDO = mix(c, dust.rgb, settled) * mix(0.55, 1.0, sky);
-	EMISSION = kind > 4.5 ? coat * (1.0 + 4.0 * lamp) : ALBEDO * lamplight * sky;
+	EMISSION = kind > 4.5 && kind < 5.5 ? coat * (1.0 + 4.0 * lamp) : ALBEDO * lamplight * sky;
 	METALLIC = metal * (1.0 - settled);
 	ROUGHNESS = clamp(mix(rough, 0.9, settled), 0.06, 1.0);
 	SPECULAR = 0.5;

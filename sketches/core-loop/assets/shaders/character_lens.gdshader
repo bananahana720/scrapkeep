@@ -2,7 +2,7 @@ shader_type spatial;
 
 #include "res://assets/shaders/character_surface.gdshaderinc"
 
-uniform vec3 tint : source_color = vec3(0.10, 0.075, 0.045);
+uniform vec3 tint : source_color = vec3(0.20, 0.50, 0.45);
 
 void fragment() {
 	float smear = chr_noise(UV * 9.0) * 0.6 + chr_noise(UV * 31.0) * 0.4;

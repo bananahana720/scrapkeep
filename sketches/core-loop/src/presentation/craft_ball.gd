@@ -1,11 +1,13 @@
 extends Node3D
 
-# The hand-built ball: two rims and a keel roller turn with the roll about the pilot's own left-right axle;
-# the glass dome, the hull with its cowl doors and the weapon ring stay level. It sits under the pod of the
+# The hand-built ball: the two wheels it stands on and a keel roller turn with the roll about the pilot's own
+# left-right axle; the glass dome, the hull with its cowl doors and the weapon ring stay level. It sits under the pod of the
 # old shell and takes the place of everything that shell draws, while the shell's nodes stay where the game
 # looks for them.
 
 const Surface := preload("res://src/presentation/character_surface.gd")
+const BallLooks := preload("res://src/presentation/ball_looks.gd")
+const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const METAL := preload("res://assets/shaders/character_metal.gdshader")
 const GLASS := preload("res://assets/shaders/character_glass.gdshader")
@@ -25,19 +27,42 @@ const DOORS := 10
 const DOOR_RATE := 9.0
 const ARM_RATE := 14.0
 const ARM_FOLDED := deg_to_rad(155.0)
-const KEEL_RATIO := 3.8
-const LAMP := Vector3(1.0, 0.80, 0.55) * 1.5
+const KEEL_RATIO := 7.7
+# The eye holds a picture this much longer than it stands on the screen; slow turning stays sharp.
+const EYE_HOLD := 1.2
+const EYE_SHARP := 0.05
+const SPIN_RATE := 20.0
+const FASTEST := 80.0
+const LAMP := Vector3(1.0, 0.84, 0.62) * 1.7
 const LAMP_AT := Vector3(0.0, 0.865, 0.02)
+const FRONT_LAMP := Vector3(1.0, 0.88, 0.70) * 1.5
+const FRONT_LAMP_AT := Vector3(0.0, 0.765, -0.36)
+# The pilot model is drawn smaller than it sits: the figure fills the dome.
+const SEAT_SCALE := 1.25
+const SEAT_DROP := -0.07
+# Turns the grips of the old yoke into the places of the two levers.
+const GRIPS := Transform3D(Vector3(1.40625, 0.0, 0.0), Vector3.UP, Vector3.BACK, Vector3(0.0, -0.345, -0.50))
 const SWEEP_S := 0.5
+const RING_R := 1.05
+const PART_SIZE := 0.62
+const BARE := Color(0.42, 0.38, 0.33)
+const FITTED := "craft_fitted"
+const RARITY_PLATE := "Foot_"
+const RING_Y := -0.165
 
 # How far all cowl doors stand open together: 0 shut for a roll, 1 wide.
 var open := 0.0
 # Set while the line holds something; the arm then points at it.
 var held_at := Vector3.INF
+# What the pilot's hands hold on to.
+var grips := Node3D.new()
 
 var _rolling: Node3D
 var _turning: Array[Node3D] = []
 var _hull: ShaderMaterial
+var _wheels: ShaderMaterial
+var _spin := 0.0
+var _forged := {}
 var _keel: Node3D
 var _doors := PackedFloat32Array()
 var _wanted := PackedFloat32Array()
@@ -49,6 +74,7 @@ var _arm: Node3D
 var _claw: Node3D
 var _gun: Node3D
 var _last := Basis.IDENTITY
+var _parts: Node3D
 
 
 static func worn(look: String, pilot: String) -> bool:
@@ -87,10 +113,29 @@ static func seat_pilot(pilot: String) -> Node3D:
 	var art := {}
 	for kind in ["fur_c", "fur_f", "gear_c", "gear_n", "gear_m"]:
 		art[kind] = load(ART % [stem, kind])
-	Surface.dress(model, art, {"fur": {"lamp": LAMP, "lamp_at": LAMP_AT}, "gear": {"lamp": LAMP, "lamp_at": LAMP_AT}})
+	Surface.dress(model, art, {"fur": lamps(), "gear": lamps(), "eye": lamps()})
+	fill_dome(model)
 	for view in model.find_children("*", "MeshInstance3D", true, false):
 		view.set_meta("no_ink", true)
+	for player: AnimationPlayer in model.find_children("*", "AnimationPlayer", true, false):
+		for clip in player.get_animation_list():
+			if clip.ends_with("_loop"):
+				player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	return model
+
+
+# On the parts inside, because antics and cards move the pilot's own node.
+static func fill_dome(model: Node3D) -> void:
+	var grown := Transform3D(Basis.from_scale(Vector3.ONE * SEAT_SCALE), Vector3(0.0, SEAT_DROP, 0.0))
+	for part in model.get_children():
+		if part is Node3D:
+			part.transform = grown * part.transform
+
+
+# Both cabin bulbs as the pilot's surfaces need them, in the space of the model before it is grown.
+static func lamps() -> Dictionary:
+	var drop := Vector3(0.0, SEAT_DROP, 0.0)
+	return {"lamp": LAMP, "lamp_at": (LAMP_AT - drop) / SEAT_SCALE, "front": FRONT_LAMP, "front_at": (FRONT_LAMP_AT - drop) / SEAT_SCALE}
 
 
 static func _kept(view: Node, pod: Node) -> bool:
@@ -105,7 +150,7 @@ static func _retire(root: Node) -> void:
 	var views: Array[Node] = []
 	if root.name == &"HeroCore":
 		views = root.find_children("*", "MeshInstance3D", true, false)
-	if root is MeshInstance3D:
+	if root is GeometryInstance3D and root.layers != 0:
 		views.append(root)
 	for view in views:
 		view.set_meta("no_ink", true)
@@ -114,10 +159,13 @@ static func _retire(root: Node) -> void:
 
 
 func build(stem: String, core: Node3D) -> void:
-	_rolling = core.get_parent() as Node3D
+	_rolling = core
 	_pod = get_parent() as Node3D
 	var model := (load(BALL % stem) as PackedScene).instantiate() as Node3D
 	add_child(model)
+	grips.name = "Grips"
+	grips.transform = GRIPS
+	add_child(grips)
 	for view in model.find_children("*", "MeshInstance3D", true, false):
 		view.set_meta("no_ink", true)
 		if view.name == &"Glass":
@@ -128,6 +176,7 @@ func build(stem: String, core: Node3D) -> void:
 		view.material_override = mat
 		if view.name == &"Rims":
 			_turning.append(view)
+			_wheels = mat
 		elif view.name == &"Hull":
 			_hull = mat
 	_keel = model.find_child("Keel", true, false) as Node3D
@@ -207,7 +256,9 @@ func _process(delta: float) -> void:
 		_sweep = SWEEP_S
 		_quiet_latecomers()
 	basis = _pod.get_meta("bank_local", Basis.IDENTITY)
-	_turn()
+	if is_instance_valid(_parts):
+		_parts.global_transform = global_transform
+	_turn(delta)
 	_run_carriages(delta)
 	_swing_doors(delta)
 
@@ -224,20 +275,32 @@ func _swing_doors(delta: float) -> void:
 
 
 # Only the share of the roll that runs about the axle shows, so a rim never sweeps in front of the pilot.
-func _turn() -> void:
+func _turn(delta: float) -> void:
 	if not is_instance_valid(_rolling) or not _rolling.is_inside_tree():
 		return
 	var now := _rolling.global_basis.orthonormalized()
 	var step := (now * _last.inverse()).get_rotation_quaternion()
 	_last = now
 	var angle := step.get_angle()
-	if angle < 0.00001:
+	var along := 0.0
+	if angle > 0.00001:
+		along = step.get_axis().dot(global_basis.x.normalized()) * angle
+		for part in _turning:
+			part.rotate_x(along)
+		if _keel != null:
+			_keel.rotate_x(along * KEEL_RATIO)
+	_blur_wheels(along, delta)
+
+
+# Sharp plates at speed would seem to stand still or run backwards, so they smear along the way they turn.
+func _blur_wheels(along: float, delta: float) -> void:
+	if _wheels == null or delta <= 0.0:
 		return
-	var along := step.get_axis().dot(global_basis.x.normalized()) * angle
-	for part in _turning:
-		part.rotate_x(along)
-	if _keel != null:
-		_keel.rotate_x(along * KEEL_RATIO)
+	var now := along / delta
+	if absf(now) < FASTEST:  # more is a ball that was picked up and put down
+		_spin = lerpf(_spin, now, 1.0 - exp(-SPIN_RATE * delta))
+	var held := _spin * EYE_HOLD * clampf(delta, 1.0 / 60.0, 1.0 / 30.0)
+	_wheels.set_shader_parameter("smear", signf(held) * maxf(absf(held) - EYE_SHARP, 0.0))
 
 
 # The game already turns one carrier toward the line and one toward the aim; ours run round the ring with them.
@@ -259,12 +322,72 @@ func _run_carriages(delta: float) -> void:
 	_claw.visible = not held_at.is_finite()
 
 
+# The parts somebody picked up on the way stay in sight: they stand on the ring.
+func _carry(child: Node) -> Array[Node3D]:
+	for node in [child] + child.get_children():
+		if node.has_method("stand_on_ring"):
+			if node != _parts:
+				_parts = node
+				_parts.stood_on_ring.connect(_draw_whole)
+				_parts.stand_on_ring(RING_R, RING_Y)
+			return _parts.pieces()
+	return []
+
+
+# The rolling shell cuts away whatever faces the camera, so that the pilot shows. A part on the ring hides nobody.
+func _draw_whole(piece: Node3D) -> void:
+	for child in piece.get_children():
+		if child.name.begins_with(RARITY_PLATE):
+			piece.remove_child(child)
+			child.queue_free()
+		elif child is Node3D and not child.has_meta(FITTED):
+			child.set_meta(FITTED, true)
+			child.transform = Transform3D(Basis.from_scale(Vector3.ONE * PART_SIZE), Vector3.ZERO) * child.transform
+	for view: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+		view.set_meta(BallLooks.RIDER_META, true)
+		view.set_meta("no_ink", true)
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var whole := view.material_override
+		view.material_override = null
+		for i in view.get_surface_override_material_count():
+			view.set_surface_override_material(i, forged(InkOutline.strip(BallLooks.unwindowed(whole if whole != null else view.get_active_material(i)))))
+
+
+# The same part in worn metal like the ball it hangs on: its own colour, dulled, and no glow without a lamp.
+func forged(was: Material) -> Material:
+	var base := was as BaseMaterial3D
+	if base == null or base.has_meta(FITTED):
+		return was
+	if not _forged.has(base):
+		var mat := base.duplicate() as BaseMaterial3D
+		mat.set_meta(FITTED, true)
+		mat.next_pass = null
+		mat.emission_enabled = false
+		mat.albedo_color = base.albedo_color.lerp(BARE, 0.35).darkened(0.15)
+		mat.metallic = 0.6
+		mat.roughness = 1.0
+		mat.roughness_texture = DETAIL
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+		mat.normal_enabled = true
+		mat.normal_texture = DETAIL_NORMAL
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3.ONE * 1.6
+		_forged[base] = mat
+	return _forged[base]
+
+
 # The game bolts more of the old look on after the ball is dressed.
 func _quiet_latecomers() -> void:
-	if is_instance_valid(_rolling):
-		for child in _rolling.get_children():
-			if child is Node3D and child.name != &"HeroCore":
-				child.visible = false
+	var mount := _rolling.get_parent() if is_instance_valid(_rolling) else null
+	if mount != null:
+		for child in mount.get_children():
+			# On the choice card the seat hangs on the same node as the rolling shell.
+			if child != _rolling and child != _pod and not child.is_ancestor_of(_pod):
+				_retire(child)
+				var kept: Array[Node3D] = _carry(child)
+				for view in child.find_children("*", "GeometryInstance3D", true, false):
+					if not kept.any(func(piece): return piece.is_ancestor_of(view)):
+						_retire(view)
 	for view in _pod.find_children("*", "MeshInstance3D", true, false):
 		if view.layers != 0 and not _kept(view, _pod):
 			_retire(view)

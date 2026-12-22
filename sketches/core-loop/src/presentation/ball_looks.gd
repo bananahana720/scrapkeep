@@ -11,7 +11,6 @@ const LOOKS := {
 	"forged": "res://assets/models/world_one/ball_look_cutaway.glb",
 }
 
-const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const PLATED := ["cutaway", "forged"]
 const COCKPIT := "res://assets/models/world_one/ball_look_cutaway_cockpit.glb"
 const COCKPIT_NODE := "Cockpit"
@@ -173,9 +172,7 @@ static func furnish(look: String, pod: Node) -> void:
 static func dress(look: String, shell: Dictionary) -> void:
 	if shell.is_empty():
 		return
-	if CraftBall.worn(look, String(shell.get("pilot", ""))):
-		CraftBall.take_over(shell)
-	elif PLATED.has(look):
+	if PLATED.has(look):
 		_cut(shell.core)
 		_cut_kit(shell.pod, String(shell.get("pilot", "")))
 	elif look == "bell":

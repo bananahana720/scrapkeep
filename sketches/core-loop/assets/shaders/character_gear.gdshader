@@ -6,6 +6,8 @@ uniform sampler2D gear_orm : filter_linear_mipmap_anisotropic, repeat_disable, h
 uniform float bump = 1.0;
 uniform vec3 lamp_at = vec3(0.0, 0.865, 0.02);
 uniform vec3 lamp = vec3(0.0);
+uniform vec3 front_at = vec3(0.0, 0.77, -0.36);
+uniform vec3 front = vec3(0.0);
 
 varying vec3 lamplight;
 varying float up;
@@ -13,7 +15,7 @@ varying float up;
 #include "res://assets/shaders/character_surface.gdshaderinc"
 
 void vertex() {
-	lamplight = chr_lamp(VERTEX, NORMAL, lamp_at, lamp);
+	lamplight = chr_lamp(VERTEX, NORMAL, lamp_at, lamp) + chr_lamp(VERTEX, NORMAL, front_at, front);
 	up = NORMAL.y;
 }
 

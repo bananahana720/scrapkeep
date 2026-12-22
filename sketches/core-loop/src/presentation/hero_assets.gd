@@ -1669,7 +1669,7 @@ func warm_shell_step_for(pilot: String = "runner_gunner", step_index := 0, part_
 			BallLooks.replate(look, core)
 			paint(core, {})
 			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
-			BallLooks.dress(look, rec)
+			_dress_ball(look, rec)
 			InkOutline.apply(core, "pilot")
 			pod.free()
 			keep = [core]
@@ -1678,7 +1678,7 @@ func warm_shell_step_for(pilot: String = "runner_gunner", step_index := 0, part_
 			mount_weapon(pod, pilot)
 			paint(pod, {})
 			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
-			BallLooks.dress(look, rec)
+			_dress_ball(look, rec)
 			InkOutline.apply(pod, "pilot")
 			core.free()
 			keep = [pod]
@@ -1689,7 +1689,7 @@ func warm_shell_step_for(pilot: String = "runner_gunner", step_index := 0, part_
 			paint(core, {})
 			paint(pod, {})
 			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
-			BallLooks.dress(look, rec)
+			_dress_ball(look, rec)
 			if BallLooks.PLATED.has(look):
 				PilotGearKit.mount_cockpit_rig(pod, Palette.ARC)
 			InkOutline.apply(core, "pilot")
@@ -1839,9 +1839,16 @@ func start_shell(ball: Node3D, pilot: String, variant: String, heft_class: int, 
 	return rec
 
 
+static func _dress_ball(look: String, rec: Dictionary) -> void:
+	if CraftBall.worn(look, String(rec.get("pilot", ""))):
+		CraftBall.take_over(rec)
+	else:
+		BallLooks.dress(look, rec)
+
+
 func _dress_hull(rec: Dictionary) -> void:
 	var pod: Node3D = rec.pod
-	BallLooks.dress(ball_look(), rec)
+	_dress_ball(ball_look(), rec)
 	if BallLooks.PLATED.has(ball_look()):
 		PilotGearKit.mount_cockpit_rig(pod, rec.tints.get("class", Palette.ARC))
 		if CraftBall.worn(ball_look(), rec.pilot):
@@ -1865,7 +1872,7 @@ func repaint_shell(rec: Dictionary, tints: Dictionary) -> void:
 	rec["tints"] = tints
 	paint(rec.core, tints)
 	paint(rec.pod, tints)
-	BallLooks.dress(ball_look(), rec)
+	_dress_ball(ball_look(), rec)
 	InkOutline.apply(rec.core, "pilot")
 	InkOutline.apply(rec.pod, "pilot")
 
@@ -2354,6 +2361,10 @@ func _dress_live_pilot(rec: Dictionary) -> SkeletonModifier3D:
 
 static func bind_cockpit(live: SkeletonModifier3D, pod: Node3D) -> void:
 	if live == null or pod == null:
+		return
+	var craft := pod.get_node_or_null(CraftBall.NODE_NAME)
+	if craft != null:
+		live.bind_cockpit_controls({"yoke": craft.grips})
 		return
 	var rig := pod.get_node_or_null(BallLooks.COCKPIT_RIG_NODE)
 	if rig == null:
