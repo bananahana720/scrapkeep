@@ -258,8 +258,8 @@ func _dull(at: Vector3) -> void:
 
 # Heard from where it stands, all the time, and louder while it is out of the player's view.
 func _breathe(delta: float) -> void:
-	var to := (_sieve.face_at() - ctx.player.shown_position()) * Vector3(1, 0, 1)
-	var off := to.angle_to(_gaze()) if not to.is_zero_approx() else 0.0
+	var to: Vector3 = (_sieve.face_at() - ctx.player.shown_position()) * Vector3(1, 0, 1)
+	var off: float = to.angle_to(_gaze()) if not to.is_zero_approx() else 0.0
 	_behind = off > (FOUND_AT if _behind else LOST_AT)
 	_breath += delta
 	if _breath >= BREATH:

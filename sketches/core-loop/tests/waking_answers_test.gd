@@ -28,6 +28,7 @@ func _run() -> void:
 	await _slams()
 	await _help()
 	await _found()
+	t.check("every check was reached", t.checks == 12, "%d of 12" % t.checks)
 	game.free()
 	quit(t.verdict())
 

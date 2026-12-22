@@ -37,6 +37,7 @@ func _run() -> void:
 		await _stand_beside(attack)
 	await _broom()
 	await _floor_goes_first()
+	t.check("every check was reached", t.checks == 22, "%d of 22" % t.checks)
 	game.free()
 	quit(t.verdict())
 
