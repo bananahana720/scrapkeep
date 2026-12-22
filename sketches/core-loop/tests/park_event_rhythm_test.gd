@@ -6,7 +6,7 @@ const RunState := preload("res://src/core/run_state.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Director := preload("res://src/world/event_director.gd")
 const FAR := Vector3(3000, 1, 3000)
-const OPENERS := ["plunge_pool_flood", "hollow_trestle_collapse", "tailings_slump", "cenote_drain", "fin_rim_collapse", "needle_strikes"]
+const OPENERS := ["plunge_pool_flood", "wasteway_flash_flood", "tailings_slump", "cenote_drain", "fin_rim_collapse", "needle_strikes"]
 
 var t := T.new("park_event_rhythm_test")
 

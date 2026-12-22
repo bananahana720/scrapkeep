@@ -165,7 +165,7 @@ func _run() -> void:
 	var planted_rules := pocket_rule_failures(rows)
 	print("[planted rules] %s" % "; ".join(planted_rules))
 	t.check("planted pocket rows break the 2.12 rules", planted_rules.size() >= 3, "%d: %s" % [planted_rules.size(), "; ".join(planted_rules)])
-	await collapse_event_pins()
+	await reactor_event_pins()
 	quit(t.verdict())
 
 
@@ -272,85 +272,7 @@ static func line_failures(park: Dictionary, lines: Dictionary) -> Array:
 	return out
 
 
-func span_clearance_pins() -> void:
-	var game := Game.new()
-	game.test_mode = true
-	game.table = "park"
-	root.add_child(game)
-	game.presentation.audio.bake_now()
-	game.player.source = Intent.Scripted.new()
-	game.flow.press_start()
-	game.flow.choose_class(1)
-	game.flow.enter_stage(2, Vector3.ZERO, false)
-	await physics_frame
-	await physics_frame
-	game.process_mode = Node.PROCESS_MODE_DISABLED
-	var world = game.world
-	var director = world.events
-	director._park_states = director._park_states.filter(func(s): return s.row.id == "hollow_trestle_collapse")
-	var state: Dictionary = director._park_states[0]
-	var intact := intact_span_heights(world)
-	var deck_y: float = intact[2]
-	var centre := Vector3(-115.0, deck_y, 5.5)
-	var along := Vector3(sin(deg_to_rad(30.6)), 0.0, cos(deg_to_rad(30.6)))
-	var across := Vector3(cos(deg_to_rad(30.6)), 0.0, -sin(deg_to_rad(30.6)))
-	var context := {"clock_tier": 2, "grounded": true, "bar_s": 240.0 / 172.0, "bar_origin_s": 0.0}
-	var warning_checked := false
-	for step in 260:
-		world._publish(director.advance(0.05, centre, Vector3.ZERO, context))
-		if not warning_checked and world.event_families.natural.active.has(state.row.id):
-			warning_checked = true
-			var record: Dictionary = world.event_families.natural.active[state.row.id]
-			t.eq("span retains authored event site", state.row.site, "trestle_hollow")
-			t.check("warning record uses span centre", record.geometry.at.distance_to(centre) < 0.001)
-			t.check("warning record uses span half extents", record.geometry.half.distance_to(Vector2(4.0, 186.5)) < 0.001)
-			var outline: MeshInstance3D = record.mark.get_node("Footprint").get_child(0)
-			var vertices: PackedVector3Array = outline.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-			var low := Vector2.INF
-			var high := -Vector2.INF
-			var deck_agrees := not vertices.is_empty()
-			var warning_above_intact := not vertices.is_empty()
-			for vertex: Vector3 in vertices:
-				var delta: Vector3 = outline.global_transform * vertex - record.mark.position - centre
-				var local := Vector2(delta.dot(across), delta.dot(along))
-				low = low.min(local)
-				high = high.max(local)
-				deck_agrees = deck_agrees and absf(delta.y) < 0.001
-				var warning_y: float = (outline.global_transform * vertex).y
-				warning_above_intact = warning_above_intact and warning_y > deck_y and warning_y - deck_y <= 0.2
-			t.check("warning footprint matches physical span", low.distance_to(Vector2(-4.0, -186.5)) < 0.01 and high.distance_to(Vector2(4.0, 186.5)) < 0.01)
-			t.check("warning projects onto baseline deck", deck_agrees)
-			t.check("warning lies above independently measured intact top within 0.2 m", warning_above_intact)
-	t.check("span midpoint holds landing after due time", warning_checked and state.phase == director.ANNOUNCED and director.stage_time > state.due_s)
-	var low_end: Vector3 = centre + along * 176.5
-	var crossing: Vector3 = centre + across * 45.0
-	for spec in [["low end", low_end, Vector3.ZERO], ["two second crossing", crossing, -across * 30.0], ["20 m margin", centre + across * 23.0, Vector3.ZERO]]:
-		for step in 40:
-			world._publish(director.advance(0.05, spec[1], spec[2], context))
-		t.eq("span " + spec[0] + " holds landing", state.phase, director.ANNOUNCED)
-	var clear := Vector3(600.0, deck_y, -600.0)
-	for step in 80:
-		world._publish(director.advance(0.05, clear, Vector3.ZERO, context))
-		if state.phase == director.LIVE:
-			break
-	t.eq("span releases landing after clearance", state.phase, director.LIVE)
-	world._publish(director.advance(0.5, clear, Vector3.ZERO, context))
-	var swap: Dictionary = world.terrain.map().swaps["trestle_ramp"]
-	t.check("clearance pause tested during partial fall", float(swap.progress) > 0.0 and float(swap.progress) < 1.0)
-	for spec in [["midpoint", centre, Vector3.ZERO], ["low end", low_end, Vector3.ZERO], ["two second crossing", crossing, -across * 30.0]]:
-		var before: float = swap.progress
-		var vertices: PackedVector3Array = swap.surface.vertices if swap.has("surface") else swap.body.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		world._publish(director.advance(0.25, spec[1], spec[2], context))
-		t.eq("span " + spec[0] + " pauses fall progress", float(swap.progress), before)
-		t.eq("span " + spec[0] + " keeps physical mesh while held", swap.body.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX], vertices)
-	var before: float = swap.progress
-	world._publish(director.advance(0.1, clear, Vector3.ZERO, context))
-	t.check("span fall resumes after clearance", float(swap.progress) > before)
-	game.free()
-
-
-func collapse_event_pins() -> void:
-	await span_clearance_pins()
+func reactor_event_pins() -> void:
 	var game := Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -367,18 +289,9 @@ func collapse_event_pins() -> void:
 	var registered := []
 	for state in world.events._park_states:
 		registered.append(state.row.id)
-	t.check("real stage registers collapse and reactor", registered.has("hollow_trestle_collapse") and registered.has("annex_reactor_blow"))
+	t.check("real stage registers the reactor", registered.has("annex_reactor_blow"))
 	var facts_seen := []
 	var times := {}
-	var land_s := -1.0
-	var observations := {}
-	var intact := intact_span_heights(world)
-	var floor_y := baked_floor(Vector2(-115.0, 5.5))
-	var authored: Dictionary = world.terrain.map().park.event_rows.filter(func(r): return r.id == "hollow_trestle_collapse")[0]
-	t.check("collapse depth independently matches committed floor", absf(float(authored.effect.depth_m) - (float(intact[2]) - floor_y)) < 0.00001)
-	t.eq("collapse authorized fill seconds", float(authored.effect.fill_s), 2.0)
-	for phase in ["telegraph", "land"]:
-		t.check("authored collapse " + phase + " music cue available", not MusicRows.cue(authored.music_cue[phase]).is_empty())
 	t.check("unknown cue control rejected", MusicRows.cue("flume_missing_cue_control").is_empty())
 	var reactor_live_at_land := false
 	var ball: Vector3 = game.player.ball_position()
@@ -388,7 +301,7 @@ func collapse_event_pins() -> void:
 		var facts: Array = world.events.advance(0.05, ball, Vector3.ZERO, context)
 		world._publish(facts)
 		for fact in facts:
-			if fact.id not in ["hollow_trestle_collapse", "annex_reactor_blow"]:
+			if fact.id != "annex_reactor_blow":
 				continue
 			print("[flume event] ", JSON.stringify(fact))
 			if fact.has("fact"):
@@ -397,130 +310,14 @@ func collapse_event_pins() -> void:
 			if fact.kind == "started" and fact.id == "annex_reactor_blow":
 				var active: Dictionary = world.event_families.industrial.active.get(fact.id, {})
 				reactor_live_at_land = not active.is_empty() and active.hazard.is_live() and world.events.route_open("annex_ramp_line")
-			if fact.kind == "started" and fact.id == "hollow_trestle_collapse":
-				land_s = fact.time_s
-		if land_s >= 0.0:
-			var elapsed: float = world.events.stage_time - land_s
-			for sample in [0.0, 0.5, 1.0, 2.0]:
-				if not observations.has(sample) and elapsed + 0.00001 >= sample:
-					observations[sample] = true
-					observe_span(world, elapsed, floor_y, intact)
-			if elapsed + 0.00001 >= 2.0:
-				break
-	for spec in [["trestle_groan", "trestle_landed", 6.0], ["reactor_overload", "reactor_landed", 5.0]]:
+		if times.has("reactor_landed"):
+			break
+	for spec in [["reactor_overload", "reactor_landed", 5.0]]:
 		t.check(spec[0] + " telegraph and land facts", facts_seen.count(spec[0]) == 1 and facts_seen.count(spec[1]) == 1)
 		t.check(spec[0] + " authored lead", float(times.get(spec[1], -1000.0)) - float(times.get(spec[0], 0.0)) >= float(spec[2]))
 		t.check(spec[0] + " presentation uses common kind records", not Kinds.world_row(spec[0]).is_empty() and not Kinds.world_row(spec[1]).is_empty())
-	t.check("collapse route flags", world.events.route_open("trestle_ramp_line") and not world.events.route_open("flume_mid"))
 	t.check("reactor fallout and annex route at land", reactor_live_at_land)
-	var map = world.terrain.map()
-	var swap: Dictionary = map.swaps.get("trestle_ramp", {}) if "swaps" in map else {}
-	if t.check("collapse has a physical swapped surface", not swap.is_empty() and swap.has("target")):
-		t.check("collapse fully lands in two seconds", is_equal_approx(float(swap.progress), 1.0) and swap.body.visible)
-
-	t.eq("physical fall sampled at four elapsed times", observations.size(), 4)
 	game.free()
-
-
-static func collider_y(faces: PackedVector3Array, point: Vector2) -> float:
-	for k in range(0, faces.size(), 3):
-		var a := faces[k]
-		var b := Vector2(faces[k + 1].x - a.x, faces[k + 1].z - a.z)
-		var c := Vector2(faces[k + 2].x - a.x, faces[k + 2].z - a.z)
-		var d := point - Vector2(a.x, a.z)
-		var determinant := b.cross(c)
-		if absf(determinant) < 0.0000001:
-			continue
-		var u := d.cross(c) / determinant
-		var v := b.cross(d) / determinant
-		if u >= -0.00001 and v >= -0.00001 and u + v <= 1.00001:
-			return a.y + u * (faces[k + 1].y - a.y) + v * (faces[k + 2].y - a.y)
-	return -INF
-
-
-static func highest_triangle_y(faces: PackedVector3Array, transform: Transform3D, point: Vector2) -> float:
-	var highest := -INF
-	for k in range(0, faces.size(), 3):
-		var triangle := PackedVector3Array([transform * faces[k], transform * faces[k + 1], transform * faces[k + 2]])
-		highest = maxf(highest, collider_y(triangle, point))
-	return highest
-
-
-func intact_span_heights(world) -> Array:
-	var body: Node3D = world.terrain.geometry_root(world.terrain.stage).find_child("Park_flume_hollow_reach", true, false)
-	var mesh_nodes := body.find_children("*", "MeshInstance3D", true, false)
-	var colliders := body.find_children("*", "CollisionShape3D", true, false)
-	var centre := Vector2(-115.0, 5.5)
-	var axis := Vector2.DOWN.rotated(-deg_to_rad(30.6))
-	var heights := []
-	for fraction in [0.0, 0.25, 0.5, 0.75, 1.0]:
-		var point: Vector2 = centre + axis * (fraction - 0.5) * 373.0
-		var mesh_top := -INF
-		var collider_top := -INF
-		for view: MeshInstance3D in mesh_nodes:
-			mesh_top = maxf(mesh_top, highest_triangle_y(view.mesh.get_faces(), view.global_transform, point))
-		for collider: CollisionShape3D in colliders:
-			if not collider.get_parent() is StaticBody3D:
-				continue
-			var faces := PackedVector3Array()
-			if collider.shape is BoxShape3D:
-				var box := BoxMesh.new()
-				box.size = collider.shape.size
-				faces = box.get_faces()
-			elif collider.shape is ConcavePolygonShape3D:
-				faces = collider.shape.get_faces()
-			collider_top = maxf(collider_top, highest_triangle_y(faces, collider.global_transform, point))
-		print("[intact top] fraction %.2f mesh %.6f collider %.6f" % [fraction, mesh_top, collider_top])
-		t.check("independent intact mesh/collider top %.2f" % fraction, is_finite(mesh_top) and is_finite(collider_top) and absf(mesh_top - collider_top) < 0.001)
-		heights.append(mesh_top)
-	return heights
-
-
-static func baked_floor(point: Vector2) -> float:
-	var bake: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BAKE_DIR + "/bake.json"))
-	var grid: Dictionary = bake.grid
-	var f := FileAccess.open_compressed(BAKE_DIR + "/ground.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	var side := int(grid.side)
-	var heights := f.get_buffer(side * side * 4).to_float32_array()
-	var cell := (point + Vector2.ONE * float(grid.half_m)) / float(grid.step_m)
-	var i := floori(cell.x)
-	var j := floori(cell.y)
-	var u := cell.x - i
-	var v := cell.y - j
-	var a := heights[j * side + i]
-	var b := heights[j * side + i + 1]
-	var c := heights[(j + 1) * side + i]
-	var d := heights[(j + 1) * side + i + 1]
-	var y := a + (b - a) * u + (c - a) * v if u + v <= 1.0 else d + (c - d) * (1.0 - u) + (b - d) * (1.0 - v)
-	print("[independent floor] ", JSON.stringify({"grid": grid, "cell": [i, j], "fraction": [u, v], "vertices": [a, b, c, d], "floor_y": y}))
-	return y
-
-
-func observe_span(world, elapsed: float, floor_y: float, intact: Array) -> void:
-	var swap: Dictionary = world.terrain.map().swaps.get("trestle_ramp", {})
-	if not t.check("span exists at elapsed %.2f" % elapsed, not swap.is_empty()):
-		return
-	var faces: PackedVector3Array = swap.body.get_child(1).shape.get_faces()
-	var view: MeshInstance3D = swap.body.get_child(0)
-	var mesh_vertices: PackedVector3Array = view.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	for k in faces.size():
-		faces[k] = swap.body.global_transform * faces[k]
-	for k in mesh_vertices.size():
-		mesh_vertices[k] = view.global_transform * mesh_vertices[k]
-	var centre := Vector2(-115.0, 5.5)
-	var axis := Vector2.DOWN.rotated(-deg_to_rad(30.6))
-	var progress := clampf(elapsed / 2.0, 0.0, 1.0)
-	for fraction in [0.0, 0.25, 0.5, 0.75, 1.0]:
-		var point: Vector2 = centre + axis * (fraction - 0.5) * 373.0
-		var original: float = intact[int(round(fraction * 4.0))]
-		var expected: float = original - (original - floor_y) * fraction * progress
-		var drawn := collider_y(mesh_vertices, point)
-		var physical := collider_y(faces, point)
-		print("[fallen ramp] elapsed %.2f fraction %.2f xz %s expected %.6f mesh %.6f collider %.6f" % [elapsed, fraction, point, expected, drawn, physical])
-		if elapsed < 0.00001:
-			t.check("replacement starts continuously from intact top %.2f" % fraction, absf(drawn - original) < 0.001 and absf(physical - original) < 0.001)
-		t.check("fallen ramp mesh %.2f at %.2fs" % [fraction, elapsed], absf(drawn - expected) < 0.05)
-		t.check("fallen ramp collider %.2f at %.2fs" % [fraction, elapsed], absf(physical - expected) < 0.05)
 
 
 const DOCUMENTATION_CHECK := """

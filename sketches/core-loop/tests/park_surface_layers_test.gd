@@ -81,7 +81,7 @@ func _run() -> void:
 	_t.eq("(c) a lone surface row takes no lift", ParkRecipes.surface_lifts(lone), {})
 	# (d) One real grind line (it carries its own collider) placed with and without a lift.
 	var rows := ParkRecipes.placed_rows(_park("flume"))
-	var row: Dictionary = rows[_index(rows, "hollow_intake")]
+	var row: Dictionary = rows[_index(rows, "weir_intake")]
 	var flat := func(_x: float, _z: float) -> float: return 0.0
 	var base := Node3D.new()
 	var lifted := Node3D.new()
